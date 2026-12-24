@@ -763,9 +763,10 @@ public static partial class HandsCheck
 
     /// `ByFire`: rod and fish in the hands with the fire beside them, and before them.
     static void ByFire() => Fireside(false);
-    /// A run of its own: after the two others Unity once stood still at it.
+    /// Runs of their own: at a third picture of 2560 by the fire Unity has twice stood still.
+    static void CarpByFire() => Fireside(false, "잉어", 2.8f);
     static void BeforeFire() => Fireside(true);
-    static void Fireside(bool facing) => Run(() =>
+    static void Fireside(bool facing, string kind = "무지개송어", float kg = 1.2f) => Run(() =>
     {
         Directory.CreateDirectory(folder);
         Kindled();
@@ -775,8 +776,7 @@ public static partial class HandsCheck
         {
             Look("찌 낚싯대, 불이 옆", () => Step(2));
             player.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(camper.fire.transform.position - player.transform.position, Vector3.up)) * Quaternion.Euler(0, 105, 0); // it lights the side one sees, and no stake stands behind the head
-            Look("무지개송어, 불이 옆", () => { Land("무지개송어", 1.2f); Step(3); }); Step(6);
-            Look("잉어, 불이 옆", () => { Land("잉어", 2.8f); Step(3); });
+            Look(kind + ", 불이 옆", () => { Land(kind, kg); Step(3); });
             return;
         }
         player.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(camper.fire.transform.position - player.transform.position, Vector3.up));

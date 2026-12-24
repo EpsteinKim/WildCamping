@@ -1073,10 +1073,10 @@ for name in args[2:] or FISH:
     if name == 'eel': c = mix(c, c.mean(-1, keepdims=True) * np.array((1.04, 1.0, .84), np.float32), skin * (1 - ramp(at[..., 1], .10, .15)) * .8)
     if name in THROAT: c = throat(c, normal, at, name, shape, skin)
     if name in PADDLE:
-        _, base, edge, belly = (np.array(k, np.float32) for k in PADDLE[name]); loose = sheets & (ray[..., 2] > .5); g = c.mean(-1); marks = np.clip(g / np.maximum(blur(g[..., None], loose[..., None].astype(np.float32), 30)[..., 0], .02), .45, 1.6)
+        base, edge, belly = (k + (k.mean() - k) * .25 for k in np.array(PADDLE[name][1:], np.float32)); loose = sheets & (ray[..., 2] > .5); g = c.mean(-1); marks = np.clip(g / np.maximum(blur(g[..., None], loose[..., None].astype(np.float32), 30)[..., 0], .02), .45, 1.6)
         c = np.where(loose[..., None], mix(np.broadcast_to(base, c.shape), np.where(((at[..., 1] > max(PAIRED[name][1][0], .3) - .03) & (at[..., 2] < 0))[..., None], belly, edge), ramp(ray[..., 1], .1, .9)) * (marks ** np.where(ray[..., 2] > .9, .4, 1.25))[..., None], c)  # in a long ribbon the rays only just show
-        if name == 'mandarin': c = np.where(loose[..., None], c * (1 - .5 * ramp(np.sin(ray[..., 1] * 26 + 1.5 * ripple(at, 120, 31)), .25, .8))[..., None], c)  # dusky bars across the rays
-        if name in ('carp', 'crucian'): c = mix(c, c.mean(-1, keepdims=True) * np.array({'carp': (1.42, .88, .60), 'crucian': (1.12, 1.0, .70)}[name], np.float32), sheets * ~loose * (.55 if name == 'carp' else .8) * (1 - ramp(at[..., 2], -.03, .02) if name == 'carp' else 1))  # and the hind fin and the lower half of the tail of a carp
+        if name == 'mandarin': c = np.where(loose[..., None], c * (1 - .35 * ramp(np.sin(ray[..., 1] * 26 + 1.5 * ripple(at, 120, 31)), .25, .8))[..., None], c)  # dusky bars across the rays
+        c = mix(c, c.mean(-1, keepdims=True) * belly / belly.mean(), sheets * ~loose * (.8 if name == 'crucian' else .55 * (1 - ramp(at[..., 2], -.03, .02))))  # the hind fin and the lower half of the tail have the colour of the belly fins
     if name != 'eel': root = sheets * (1 - ramp(ray[..., 1], 0, np.where(ray[..., 2] > .5, .20, .07))); below = over(c, at, shape, skin); thin = sheets * (ray[..., 2] > .5) * .15 * (1 - ramp(ray[..., 1], .3, .8)); c = mix(mix(c * (1 + .5 * thin)[..., None], below, thin), below, root)  # a fin grows out of the skin, and the pale skin shows through the ones that lie on it
     wet = np.zeros(used.shape, np.float32)
     if name == 'catfish':  # the lamp burnt out the belly, and the fins are torn red where it was held

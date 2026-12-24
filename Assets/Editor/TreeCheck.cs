@@ -104,7 +104,8 @@ public static class TreeCheck
         }
         var line = Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.InstanceID).Where(l => l.name == "Alder").Select(l => l.transform).OrderBy(t => t.position.x).ThenBy(t => t.position.z).ToArray();
         Debug.Log($"ALDERS {line.Length}: {string.Join(" ", line.Select((t, i) => $"{i}({t.position.x:0},{t.position.z:0})"))}");
-        cam.targetTexture = rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        bool fine = lines.Contains("1440p"); // a line of its own: as large as the game is played
+        cam.targetTexture = rt = new RenderTexture(fine ? 2560 : 1600, fine ? 1440 : 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         foreach (var water in Object.FindObjectsByType<WaterSurface>(FindObjectsSortMode.None)) if (water.geometryType == WaterGeometryType.Custom) water.gameObject.SetActive(false); // far ones, whose shape only a freshly built world has
         cam.transform.SetParent(null);
         const System.Reflection.BindingFlags hidden = (System.Reflection.BindingFlags)36;
@@ -118,7 +119,7 @@ public static class TreeCheck
         bool failed = false;
         Application.logMessageReceived += (_, _, type) => failed |= type == LogType.Exception; // a picture that cannot be drawn fills the memory at each try
         if (lines.Contains("ways")) File.WriteAllLines("Logs/trees/ways.txt", Along(ground.terrainData));
-        foreach (var shot in lines.Where(l => l[0] != '+' && l != "ways").Take(5))
+        foreach (var shot in lines.Where(l => l[0] != '+' && l != "ways" && l != "1440p").Take(5))
         {
             HDCamera.GetOrCreate(cam).Reset(); // or clouds of the hour before stay in blocks along the ridges, white in the dusk
             var w = shot.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries);

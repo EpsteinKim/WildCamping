@@ -811,7 +811,8 @@ public partial class Angler
         if (Way != Tackle.Float || !HookAtHand) return;
         if (!pouch) pouch = GetComponent<Pouch>();
         if (pouch && pouch.Open) return;
-        if (idle > 1 && Day.Hour is (> 19.5f or < 5)) // at the water: it came by the fire, over the meal
+        // At the water, and once a fish has been caught by night on the float: before that the lantern is what matters, and this came first.
+        if (idle > 1 && Day.Hour is (> 19.5f or < 5) && Catches.Count > 0 && Catches[^1].hours % 24 is > 19.5f or < 5)
             Hint.Once("ledger rig", "밤에는 휠로 찌 대신 봉돌(납 추)을 달아 바닥을 노릴 수 있습니다. 입질은 낚싯대 끝이 알려 줍니다");
         float wheel = Controls.Step;
         // Either way of the wheel (either shoulder on a pad) changes it, so that a newcomer told "the wheel" finds it at once; one long scroll
@@ -1060,6 +1061,11 @@ public partial class Angler
         // Towards where the eye looks some 13 m out, from the tip: the rod is held to the right, so a line parallel to the look would land a metre right.
         var look = Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
         cast.Aim = Vector3.ProjectOnPlane(eye.position + look * 13 - tip, Vector3.up).normalized;
+        // The leaned stroke lays a long line across behind the angler, and the fly comes down to the left of the aim: none at 9 m, some 5
+        // degrees at 13 (Logs/tackle-edit/01-rods-flylandings), always that side. The whole cast is turned by as much the other way, as a caster
+        // learns to aim. shortcut: measured on one bank at noon, by line length only; mend it at its cause (the lean of the back stroke) if casts
+        // from other banks or in a wind come down off the aim.
+        cast.Aim = Quaternion.AngleAxis(6.5f * Mathf.InverseLerp(9, 11, cast.Length), Vector3.up) * cast.Aim;
         cast.Sinks = Nymph ? 0.6f : 0;
         cast.Mouth = Nymph && chase?.State == ChaseState.Taken ? chase.At : null; // the fish has the nymph: the indicator stops, dips or is drawn off
         int had = cast.Count;

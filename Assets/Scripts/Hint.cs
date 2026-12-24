@@ -90,6 +90,9 @@ public class Hint : MonoBehaviour
         for (int i = 0; i < n; i++) { var w = waiting.Dequeue(); if (w.key != key) waiting.Enqueue(w); }
     }
 
+    /// What the evening left waiting, or the hours slept through, is not told in the morning: it is kept for the next time. After waking "내일 새벽엔" stood over the dawn itself.
+    public static void Forgo() { Over(); while (waiting.TryDequeue(out var old)) told.Remove(old.key); }
+
     public static void Register() => Save.Part("hints", () => told, list => { told = list ?? new(); waiting.Clear(); });
 
     void Awake() => useGUILayout = false; // nothing here is laid out: half the calls and none of their garbage

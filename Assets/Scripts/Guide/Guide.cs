@@ -80,12 +80,15 @@ public partial class Guide : MonoBehaviour
         Hint.Once("notebook", Notebook.Told); // not when the first fish is kept: there the fire is next
     }
 
+    float rose; // seconds on one's feet until the first morning's second word
     /// The first morning: what the hour is good for, and what now.
     void Risen()
     {
+        Hint.Forgo();
         if (Hint.Told("woke") || Day.Hour is < 4 or > 9) return;
         Think();
         Hint.Once("woke", $"날이 밝아 온다. 새벽에는 물고기가 얕은 데로 나와 잘 문다. 다음은 {goal.words}{(Level == 0 ? "   " + goal.keys : "")}");
+        rose = 20;
     }
 
     public void Begin()
@@ -181,6 +184,7 @@ public partial class Guide : MonoBehaviour
     /// Loaded for 0.4, 0.8 and 1.3 s the 3.7 m float rod lays its float 18, 26 and 31 m out: Fishable asks from 23 to 31. Before the tent fish come from about 22 m on; where half a cast is enough the bank lies 44 m away.
     Vector3? Bank()
     {
+        const float Second = 30; // metres: what the words ask for, a press of about a second
         var from = Flat(camp - transform.position).magnitude < 150 ? camp : transform.position;
         for (float r = 0; r < 160; r += 2)
             for (int i = 0; i < 32; i++)
@@ -192,7 +196,7 @@ public partial class Guide : MonoBehaviour
                 {
                     var over = Quaternion.Euler(0, k * 22.5f, 0) * Vector3.forward;
                     if (!Fishable(p, over)) continue;
-                    lands = new Vector3(p.x, WaterLevel.Still(p), p.z) + over * 27;
+                    lands = new Vector3(p.x, WaterLevel.Still(p), p.z) + over * Second;
                     return new Vector3(p.x, Mathf.Max(h, 0), p.z);
                 }
             }
@@ -305,7 +309,7 @@ public partial class Guide : MonoBehaviour
         }
         if (Level == 0) return;
         // On the bank the mark moves out to where to throw. On the first evening the sun and its glitter stood straight before whoever came from the tent, and there one looked for the float; fish are 34 degrees to the left.
-        if (goal.where == Goals.Bank && bank is { } stand && Flat(stand - transform.position).magnitude < 6) New("던질 곳", lands, true, false);
+        if (Throwing) New(Lands, lands, true, false);
         else Add(goal.where, goal.where == Goals.Ground ? now.ground : null, true);
         if (kept.marked) New("표시", On(new Vector2(kept.x, kept.z)), false, true);
         if (called != null && calledAge < 25) Add(called);
@@ -315,6 +319,9 @@ public partial class Guide : MonoBehaviour
         foreach (var place in SketchMap.Known) Add(place.name);
         Add(Goals.Boat);
     }
+
+    const string Lands = "던질 곳";
+    bool Throwing => goal.where == Goals.Bank && bank is { } stand && Flat(stand - transform.position).magnitude < 6;
 
     /// Things that stand in the camp have no place among the far marks: the camp has.
     static bool InCamp(string name) => name is Goals.Fire or Goals.Pile or Goals.Block or Goals.Bed or Goals.Rest or Goals.Lamp;
@@ -330,6 +337,8 @@ public partial class Guide : MonoBehaviour
     {
         (tickAge, calledAge) = (tickAge + dt, calledAge + dt);
         if ((wait -= dt) < 0) { wait = 0.25f; Think(); }
+        // Without marks nothing else led to the bait: the old trunk by the path is seen from the tent (PlacesBuilder), what it is for is not.
+        if (rose > 0 && !walker.Gazing && (rose -= dt) <= 0 && Level == 0 && goal.key == "bait") Hint.Once("morning bait", "물가로 가는 길가에 쓰러진 줄기가 있다. 그 곁의 썩은 나무토막을 보고 E로 들추면 지렁이가 있습니다");
         Read(dt);
         Casts(dt);
     }
@@ -377,6 +386,7 @@ public partial class Guide : MonoBehaviour
         foreach (var n in Glow.Noted) if (n.called > 0) Glow.At(n.at, n.radius, new Color(1, 0.72f, 0.25f, 0.8f * n.called), Lasts, n.tall);
         if (Busy) return;
         // What the task is about, from farther off: its mark fades as one comes near, and the thing itself takes over.
+        if (Throwing) Glow.At(lands + Vector3.up * 0.1f, 2, Glow.Warm, Lasts, -1);
         if (Wanted is { } thing) Glow.Hum(thing, Glow.Warm, Lasts);
         Useful(Hand);
         if (Under() is { } spot) Glow.Show(spot, Glow.Bright, Lasts);
@@ -656,7 +666,7 @@ public partial class Guide : MonoBehaviour
         float far = Flat(s.at - transform.position).magnitude;
         bool now = s.name == called && calledAge < 12, first = s.goal || s.own || now;
         float text = high / 50, rim = high * 0.07f;
-        var v = cam.worldToCameraMatrix.MultiplyPoint(s.at + Vector3.up * (far < 16 ? Mathf.Lerp(0.6f, 1.6f, (far - 4) / 12) : Mathf.Lerp(1.6f, 4, far / 200)));
+        var v = cam.worldToCameraMatrix.MultiplyPoint(s.at + Vector3.up * (s.name == Lands ? 0.2f : far < 16 ? Mathf.Lerp(0.6f, 1.6f, (far - 4) / 12) : Mathf.Lerp(1.6f, 4, far / 200)));
         float scale = high / 2 / Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2), ahead = -v.z;
         var p = new Vector2(wide / 2 + v.x / Mathf.Max(ahead, 0.01f) * scale, high / 2 - v.y / Mathf.Max(ahead, 0.01f) * scale);
         bool seen = ahead > 0.5f && p.x > rim && p.x < wide - rim && p.y > rim && p.y < high * 0.72f;

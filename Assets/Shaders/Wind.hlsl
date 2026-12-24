@@ -5,7 +5,6 @@
 #include "Assets/Shaders/Rain.hlsl"
 // Feet of the player, and the distance at which ground plants are gone. Set by GroundCover.cs.
 float4 _Walker;
-float _Overcast; // how closed the clouds are by day, set by Day.cs
 
 float WindHash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 
@@ -83,6 +82,7 @@ void GreyAtNight(inout SurfaceData surfaceData, inout BuiltinData builtinData)
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was;
 }
 #ifdef _MATERIAL_FEATURE_TRANSMISSION
+float4 _LightWay; // towards the sun, or the moon by night (GroundCover.cs)
 // HDRP lets whatever light passes through mirror fully at a grazing angle, however rough it is: leaves and grass between the eye and the sun turned white. So no leaf is lit as if seen edge-on.
 void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
 {
@@ -102,9 +102,11 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
 #ifdef STANDS_IN_WATER
     float3 tone = 1; // a bed of reeds is one plant and never dry: patches of straw and mint ran through it, and lily leaves went orange
 #else
-    // Fresh in some places, dry in others, by the stride and by the stone's throw: one picture for a whole meadow looked dyed.
+    // Every tuft its own green, olive, straw or blue, and more straw in some places than in others: of one lime it was an artificial lawn. Photographs of alpine meadows in the sun have red to green .7 to 1.1, blue to green .23 to .49.
     float2 lies = GetAbsolutePositionWS(posInput.positionWS).xz;
-    float3 tone = lerp(float3(0.66, 0.98, 0.72), float3(1.2, 1.06, 0.9), smoothstep(0.25, 0.75, WindNoise(lies / 11) * 0.6 + WindNoise(lies / 2.3) * 0.4));
+    float own = WindHash(GetAbsolutePositionWS(GetObjectToWorldMatrix()._m03_m13_m23).xz);
+    float3 tone = lerp(float3(0.7, 0.98, 0.68), float3(1.35, 1.06, 0.95), smoothstep(0.25, 0.75, WindNoise(lies / 11) * 0.45 + WindNoise(lies / 0.5) * 0.55));
+    tone *= lerp(1, float3(0.86, 0.97, 1.3), smoothstep(0.65, 0.8, own)) * lerp(0.8, 1.2, frac(own * 57.3));
     tone = lerp(1, tone, saturate(4 - 4 * surfaceData.baseColor.b / max(surfaceData.baseColor.g, 0.01))); // no petal is dyed
 #endif
     // Water fills what made it pale: rained on, grass is darker and of a slightly deeper green, and straw goes a dull greyish brown; deepened like the green it glowed orange in all the grey. No gloss: over whole blades it mirrored the white sky, like frost.
@@ -119,12 +121,16 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     float4x4 stands = GetObjectToWorldMatrix();
     foot = 1 - smoothstep(0.005, 0.05, dot(input.positionRWS - stands._m03_m13_m23, normalize(stands._m01_m11_m21)));
     float3 blade = max(surfaceData.baseColor, 0.002);
-    surfaceData.baseColor = lerp(blade, (IN_THE_WOOD ? float3(0.028, 0.022, 0.014) : float3(0.032, 0.047, 0.014)) * lerp(1, 0.7, _Wetness) * clamp(Luminance(blade) / 0.035, 0.4, 1.8), foot); // each blade keeps its own light and dark, or the foot is a flat blot
+    surfaceData.baseColor = lerp(blade, (IN_THE_WOOD ? float3(0.028, 0.022, 0.014) : float3(0.036, 0.045, 0.015)) * lerp(1, 0.7, _Wetness) * clamp(Luminance(blade) / 0.035, 0.4, 1.8), foot); // each blade keeps its own light and dark, or the foot is a flat blot
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / blade;
 #endif
     }
+    surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, normalize(GetObjectToWorldMatrix()._m01_m11_m21), foot)); // before the next line, not after it: towards the morning sun the feet stood edge-on to the eye and shone like scraps of paper
     surfaceData.normalWS = normalize(surfaceData.normalWS + V * max(0, 0.6 - dot(surfaceData.normalWS, V)));
-    surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, normalize(GetObjectToWorldMatrix()._m01_m11_m21), foot));
+    // Against a low sun even that is not enough: the mirrored light stood as grey-brown scraps of paper all over the morning meadow. There the eye sees a leaf's shaded side, and the light that came through it.
+    float against = smoothstep(0.3, 0.8, -dot(_LightWay.xyz, V));
+    surfaceData.normalWS = normalize(surfaceData.normalWS - _LightWay.xyz * 2 * max(0, dot(surfaceData.normalWS, _LightWay.xyz)) * against);
+    if (ON_THE_FLOOR) surfaceData.baseColor *= 1 + 1.2 * against; // after the sky's light: this is the sun's alone
     GreyAtNight(surfaceData, builtinData);
 }
 #define GetSurfaceAndBuiltinData GetLeafAndBuiltinData
@@ -155,12 +161,18 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
         // What lies on the needles (0.85, FloorBuilder) is raised by night as they are (Ground.hlsl), or heaps lay there like holes and branches like cracks.
         float lift = _Thickness > 0.8 ? pow(2.3, saturate(2 - 2 * SkyShare())) * lerp(1, 0.5, Wet(GetAbsolutePositionWS(posInput.positionWS))) : 1; // and darkens in the rain as they do: dry, it lay there like a pink film
         if (_Thickness > 0.8) surfaceData.specularOcclusion *= 0.2; // its shine was a blue film on them, under a grey sky and in the shade at noon, which the needles beside them do not have (Ground.hlsl)
-        float3 bare = max(surfaceData.baseColor, 0.002);
+        float3 bare = max(surfaceData.baseColor, 0.002), trunk = builtinData.bakeDiffuseLighting;
         surfaceData.baseColor *= lift;
         bool rind = input.texCoord0.x > 0.75 && input.texCoord0.y < 0.25; // the bark in that picture (make_floor.py, TILES): roots keep the colour of their trunk
         if (_Thickness > 0.8 && !rind) { surfaceData.baseColor = lerp(surfaceData.baseColor, Luminance(surfaceData.baseColor) * float3(1.3, 0.96, 0.6), 0.6 * saturate(8 * bare.r / bare.g - 7)) + float3(0.0040, 0.0046, 0.0035) * ByDay() * (1 - _Wetness); builtinData.bakeDiffuseLighting *= FloorGlow(); } // lit as the needles round them (Ground.hlsl), or they were red blots
         builtinData.bakeDiffuseLighting *= surfaceData.baseColor / bare;
         GreyAtNight(surfaceData, builtinData);
+        // A root is the bark of the trunk over it: what the floor's brown tint (FloorBuilder), its light (LeafLight.hlsl) and its rain take from it is given back, except to what lies in the litter, fallen boughs and the ends of the roots.
+        float4x4 lies = GetObjectToWorldMatrix();
+        float root = _Thickness > 0.8 && rind ? smoothstep(0.03, 0.08, dot(input.positionRWS - lies._m03_m13_m23, normalize(lies._m01_m11_m21))) : 0;
+        surfaceData.baseColor = lerp(surfaceData.baseColor, bare * float3(2.3, 2.71, 2.73), root);
+        builtinData.bakeDiffuseLighting = lerp(builtinData.bakeDiffuseLighting, trunk * float3(2.3, 2.71, 2.73) * Crowded() / (FloorShare() * FloorGlow()), root);
+        surfaceData.specularColor *= 1 - root;
     }
 }
 #define GetSurfaceAndBuiltinData GetBarkAndBuiltinData

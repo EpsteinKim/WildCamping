@@ -37,13 +37,14 @@ public class Camper : MonoBehaviour
     public void GiveFish(float kg, string kind = "")
     {
         bag.Enqueue((kg, kind));
-        Say("물고기를 챙겼습니다. 모닥불에서 구울 수 있습니다");
+        // By night one who has eaten is sent to bed next (Goals): the fire waits for the morning.
+        Say(Flavour.Tasted.Count > 0 && Day.Hour is > 19.5f or < 4.5f ? "물고기를 챙겼습니다. 아침에 모닥불에서 구워 먹을 수 있습니다" : "물고기를 챙겼습니다. 모닥불에서 구울 수 있습니다");
     }
 
     public int FishInBag => bag.Count;
-    /// The kept fish, the next to be cooked first: the stringer in the shallows shows them.
-    public IEnumerable<(float kg, string kind)> Bag => bag;
-    public (float kg, string kind) TakeFish() => bag.Dequeue();
+    /// The kept fish, the next to be cooked first: the stringer in the shallows shows them. Not the one half roasted.
+    public IEnumerable<(float kg, string kind)> Bag => rested != null ? bag.Skip(1) : bag;
+    public (float kg, string kind) TakeFish() { rested = null; return bag.Dequeue(); }
     public (float kg, string kind) NextFish => bag.Peek();
     public Kettle kettle { get; private set; }
     public HotStone stone { get; private set; }
@@ -62,6 +63,7 @@ public class Camper : MonoBehaviour
     const float Stretch = 1.25f, StickLength = 1.15f * Stretch, FistFromEnd = 0.09f;
 
     readonly Queue<(float kg, string kind)> bag = new();
+    CookingSim rested; // the next fish of the bag, when it was put down half roasted: it goes on from there
     OnStick roast;
     Chore[] chores = Array.Empty<Chore>();
     Pouch pouch;
@@ -81,9 +83,10 @@ public class Camper : MonoBehaviour
     Vector3 seatedEye, leaned; // leaned: how far the eye has come forward over the knees while roasting, in the world
     float lean;
     float spin, spinSpeed, reach, meal = -1, sit, sizzle, holdAge, turnTo, pitchTo;
-    bool beyond;
+    float lift; // metres the wheel has raised the fish over the raked coals, or lowered it
+    bool beyond; // the stick does not reach the coals from here
     float cool; // seconds the side down has not been hot enough to cook
-    float brought, lay; // brought: how far the stick has come from the coals to before the body, 0 to 1; lay: how the fish lay over the coals, beside the stick's own roll
+    float brought; // how far the stick has come from the coals to before the body, 0 to 1
     int bitten;
     bool sitting, turning;
     Quaternion hand;
@@ -93,9 +96,9 @@ public class Camper : MonoBehaviour
     void Start()
     {
         Begin();
-        // The fish on the stick, not bitten into yet, is written back into the bag as the next one.
+        // The fish on the stick, not bitten into yet, is written back into the bag as the next one. The save knows only weight and kind: there it is raw again, as is one put down half roasted.
         IEnumerable<(float kg, string kind)> Whole() => Cooking != null && meal < 0 ? bag.Prepend((Cooking.Kg, roasting)) : bag;
-        Save.Part("bag", () => Whole().Select(f => f.kg).ToList(), list => { bag.Clear(); foreach (float kg in list) bag.Enqueue((kg, "")); });
+        Save.Part("bag", () => Whole().Select(f => f.kg).ToList(), list => { bag.Clear(); rested = null; foreach (float kg in list) bag.Enqueue((kg, "")); });
         Save.Part("tasted", () => Flavour.Tasted.ToList(), list => { Flavour.Tasted.Clear(); if (list != null) Flavour.Tasted.UnionWith(list); });
         // Of its own, after the weights: saves from before the catfish have only those.
         Save.Part("bagKinds", () => Whole().Select(f => f.kind).ToList(), list =>
@@ -162,6 +165,7 @@ public class Camper : MonoBehaviour
     {
         Settle(dt, leave);
         Bend(dt);
+        rested?.Tick(dt, 0, 0);
         empty = Held[0] != null && !(anchor && anchor.Moving) || Held[1] != null ? 0 : empty + dt; // the anchor leaves the rod in the right hand
         Held[0] = Held[1] = null;
 
@@ -214,28 +218,52 @@ public class Camper : MonoBehaviour
     {
         if (meal >= 0 || sit is > 0 and < 1) return "";
         var kind = spot ? spot.kind : (CampSpot.Kind)(-1);
-        if (Cooking != null) return holdAge < 9 ? "아래쪽이 익으면 왼쪽 버튼을 길게 눌러 꼬치를 뒤집습니다   휠  멀리, 가까이" : kind == CampSpot.Kind.Fire ? fire.Sim.Lit ? cool > 12 ? Dying ? "불이 잦아들어 익지 않습니다   E  꼬치를 내려놓고, 장작더미에서 장작을 가져와 넣으세요" : beyond ? "꼬치가 숯에서 멀어 익지 않습니다. 불을 보며 W로 한 걸음 다가서세요" : "불기운이 약해 익지 않습니다. 휠로 꼬치를 불 위에 맞추세요" : Cooking.Line(downLeft, true) : "불이 꺼졌습니다   E  꼬치 내려놓기"
-            : Cooking.Is switch { Doneness.Raw => "아직 덜 익었습니다. 불을 보며 더 구우세요   E  그냥 먹기", Doneness.Burnt => "탔습니다   E  그래도 먹기", _ => "다 익었습니다   E  먹기" };
+        if (Cooking != null) return Skewer(kind == CampSpot.Kind.Fire);
         if (log) return kind != CampSpot.Kind.Fire ? "모닥불을 보면 넣을 수 있습니다   E  장작 내려놓기" : fire.Sim.Logs.Count < FireSim.Most ? "E  장작 넣기" : "장작이 가득 찼습니다";
         return kind switch
         {
-            CampSpot.Kind.Fire when !fire.Sim.Lit => fire.Sim.Logs.Count > 0 ? Dry ? bag.Count > 0 ? "E  불 붙이기. 불이 붙으면 가방의 물고기를 굽습니다" : "E  불 붙이기" : "E  불 붙이기. 숲에서 마른 가지를 주워 오면 더 잘 붙습니다" : Bare ? "장작이 없습니다. 도끼로 통나무를 쪼개세요" : "장작이 없습니다. 장작더미를 보고 E로 가져와 넣으세요",
-            CampSpot.Kind.Fire when fire.Sim.Logs.Count == 0 && fire.Sim.Coals < 0.3f => "불이 잦아듭니다. 장작을 더 넣으세요" + (bag.Count > 0 ? "   E  가방의 물고기 굽기" : seat ? "   E  일어나기" : ""),
-            CampSpot.Kind.Fire when bag.Count > 0 => "E  가방의 물고기 굽기",
+            CampSpot.Kind.Fire when !fire.Sim.Lit => fire.Sim.Logs.Count > 0 ? Dry ? bag.Count > 0 ? rested != null ? "E  불 붙이기. 불이 붙으면 굽던 물고기를 마저 굽습니다" : "E  불 붙이기. 불이 붙으면 가방의 물고기를 굽습니다" : "E  불 붙이기" : "E  불 붙이기. 숲에서 마른 가지를 주워 오면 더 잘 붙습니다" : Bare ? "장작이 없습니다. 도끼로 통나무를 쪼개세요" : "장작이 없습니다. 장작더미를 보고 E로 가져와 넣으세요",
+            CampSpot.Kind.Fire when fire.Sim.Logs.Count == 0 && Dying => "불이 잦아듭니다. 장작을 더 넣으세요" + (bag.Count > 0 ? "   " + Roasting : seat ? "   E  일어나기" : ""),
+            CampSpot.Kind.Fire when bag.Count > 0 => Roasting,
             CampSpot.Kind.Wood => Bare ? "장작더미가 비었습니다. 도끼로 통나무를 쪼개면 다시 쌓입니다" : bag.Count > 0 && !fire.Sim.Lit && fire.Sim.Logs.Count == 0 ? "E  장작 들기. 모닥불에 넣고 불을 붙이면 물고기를 굽습니다" : "E  장작 들기",
             CampSpot.Kind.Seat => "E  앉기",
             _ => seat ? "E  일어나기" : "",
         };
     }
 
+    string Roasting => rested != null ? "E  굽던 물고기 마저 굽기" : "E  가방의 물고기 굽기";
+
+    string Skewer(bool atFire)
+    {
+        if (holdAge < 9) return "아래쪽이 익으면 왼쪽 버튼을 길게 눌러 꼬치를 뒤집습니다   휠  들기, 낮추기";
+        if (Cooking.Is == Doneness.Right) return atFire && fire.Sim.Lit ? Cooking.Line(downLeft, true) : "다 익었습니다   E  먹기";
+        if (atFire) return !fire.Sim.Lit ? "불이 꺼졌습니다   E  꼬치 내려놓기" : cool <= 12 ? Cooking.Line(downLeft, true) : Cold;
+        if (Cooking.Is == Doneness.Burnt) return "탔습니다   E  그래도 먹기";
+        var way = fire.transform.position - transform.position;
+        int side = Mathf.RoundToInt(Vector3.SignedAngle(transform.forward, new Vector3(way.x, 0, way.z), Vector3.up) / 90) & 3;
+        return Elsewhere[side * 4 + (!fire.Sim.Lit || Dying ? 2 : 0) + (Far ? 1 : 0)];
+    }
+
+    const string NoHeat = "불이 약해 잘 익지 않습니다   E  꼬치를 내려놓고, 장작더미에서 장작을 가져와 넣으세요";
+    /// Why the side down does not get hot, and what helps: a sinking fire is first followed down with the wheel, then fed.
+    string Cold => beyond ? "꼬치가 숯에 닿지 않습니다. 불을 보며 W로 한 걸음 다가서세요"
+        : fire.Sim.Flame + fire.Sim.Coals > 0.1f && fire.Sim.Logs.Exists(l => l.Caught < 1) ? "장작에 불이 옮겨붙는 중입니다. 조금만 기다리세요"
+        : lift > Lowest + 0.01f ? "불이 약해 잘 익지 않습니다. 휠로 꼬치를 낮춰 숯에 가까이 대세요" : NoHeat;
+
+    /// Not done yet, and the eyes are not on the fire: where it is, by quarter turns to the right; whether it still cooks; whether the cook has walked off, and may put the stick down.
+    static readonly string[] Elsewhere = (from place in new[] { "앞의", "오른쪽", "등 뒤의", "왼쪽" } from low in new[] { false, true } from far in new[] { false, true }
+        select (low ? $"불이 약해 익지 않습니다. {place} 모닥불을 보세요" : $"아직 덜 익었습니다. {place} 모닥불을 보며 더 구우세요") + (far ? "   E  꼬치 내려놓기" : "")).ToArray();
+    bool Far => Vector3.ProjectOnPlane(fire.transform.position - transform.position, Vector3.up).sqrMagnitude > 2.5f * 2.5f;
+
     void Use(CampSpot spot)
     {
         var kind = spot ? spot.kind : (CampSpot.Kind)(-1);
         if (Cooking != null)
         {
-            // Not while the fish is in the fire's reach: a stray press should not end the roast. Done on both sides it is no stray press.
-            if (kind != CampSpot.Kind.Fire || Cooking.Is == Doneness.Right) { meal = 0; bitten = 0; holdAge = 99; }
-            else if (!fire.Sim.Lit || cool > 12 && Dying) PutUp(); // or the hands were never free for the wood it asks for
+            // Done on both sides it is eaten wherever one looks, burnt only away from the fire, raw never: a stray press should not end the roast.
+            bool atFire = kind == CampSpot.Kind.Fire;
+            if (Cooking.Is == Doneness.Right || Cooking.Is == Doneness.Burnt && !atFire) { meal = 0; bitten = 0; holdAge = 99; }
+            else if (atFire ? !fire.Sim.Lit || cool > 12 && Cold == NoHeat : Far && holdAge >= 9) PutUp(); // where Skewer says so: or the hands were never free for the wood it asks for
         }
         else if (log)
         {
@@ -308,7 +336,8 @@ public class Camper : MonoBehaviour
 
     void TakeStick((float kg, string kind) caught)
     {
-        Cooking = new CookingSim(caught.kg);
+        Cooking = rested ?? new CookingSim(caught.kg);
+        rested = null;
         roasting = caught.kind;
         roast = RoastFor(roasts, caught.kind);
         stick = Instantiate(stickShape).transform;
@@ -328,8 +357,8 @@ public class Camper : MonoBehaviour
         hand = eye.rotation * Quaternion.Euler(50, 0, 0);
         // Start with the fish over the fire when it is looked at.
         float near = Vector3.Distance(eye.position, fire.transform.position + Vector3.up * (fire.Top + 0.35f));
-        (spin, spinSpeed, reach, meal, holdAge) = (90, 0, Mathf.Clamp(near, 0.8f, 1.7f), -1, 0);
-        brought = cool = 0;
+        (spin, spinSpeed, reach, meal, holdAge) = (Cooking.Right.Cooked > Cooking.Left.Cooked ? 270 : 90, 0, Mathf.Clamp(near, 0.8f, 1.7f), -1, 0); // the side that needs it more goes down
+        brought = cool = lift = 0;
     }
 
     /// Whether something saved as standing there can be come to again: a save is a file anyone can edit, and the land may have changed since.
@@ -352,18 +381,18 @@ public class Camper : MonoBehaviour
         turning = turn;
         spinSpeed += ((turn && meal < 0 ? 130 : 0) - spinSpeed) * (1 - Mathf.Exp(-7 * dt));
         spin += spinSpeed * dt;
-        reach = Mathf.Clamp(reach + push * 0.05f, 0.7f, 1.8f);
+        if (meal < 0) lift = Mathf.Clamp(lift + push * 0.02f, Lowest, Highest);
+        if (push < 0 && lift <= Lowest + 0.01f) cool = 0; // all the way down: whether that is enough shows only after a while
 
         var box = roast.shape.bounds;
         float size = Mathf.Pow(Cooking.Kg, 1 / 3f) * roast.lengthAtKg / box.size.z;
         float length = box.size.z * size, along = StickLength - length * 0.5f - 0.05f;
 
         // The stick comes in from low on the right, so that a whole flank of the fish faces the player.
-        // Looking down at the fish where it is drawn (Broadside) holds it no lower than the coals: it cooks where it would when looking at the fire.
+        // This is how one would hold it in the hand alone, and where the meal begins; over the coals it is held as Broadside has it, and cooks there.
         var toward = eye.forward;
         var upright = eye.position - leaned; // the stick is held from where one sits: leaning in to watch moves neither the fish nor its heat
         var overCoals = fire.transform.position + Vector3.up * (fire.Top + 0.12f) - upright;
-        beyond = !seat && overCoals.magnitude > 1.95f; // no turn of the wheel brings it over the coals from here
         float least = overCoals.y / Mathf.Max(overCoals.magnitude, 1e-3f);
         if (toward.y < least) toward = Vector3.ProjectOnPlane(toward, Vector3.up).normalized * Mathf.Sqrt(1 - least * least) + Vector3.up * least;
         var aim = upright + toward * reach;
@@ -380,7 +409,6 @@ public class Camper : MonoBehaviour
             float clearance = 0.13f + length * 0.5f;
             if (past.y is > -0.1f and < 0.3f && new Vector2(past.x, past.z).magnitude < clearance) aim += new Vector3(past.x, 0, past.z).normalized * (clearance - new Vector2(past.x, past.z).magnitude);
         }
-        var heatAt = aim; // where it cooks; it is drawn elsewhere (Broadside)
         var eaten = Vector4.zero;
         float fist = along - FistFromEnd; // from the middle of the fish to the hand
         if (meal >= 0)
@@ -417,20 +445,19 @@ public class Camper : MonoBehaviour
         // Rolled about the line from the fist to the fish; the model points along -z.
         var roll = hand * Quaternion.Euler(0, 0, spin) * Quaternion.Euler(0, 180, 0);
 
-        // The heat as the stick holds it, exactly as before: its place, its roll, which flank faces the coals.
-        Vector3 left = roll * Vector3.left, from = heatAt - fire.Coals;
-        downLeft = Vector3.Dot(left, from) < 0; // the flank that faces the coals
-        float half = box.extents.x * size;
         bool cooking = meal < 0;
-        cool = cooking && Cooking.Cool(downLeft) ? cool + dt : 0;
-        Cooking.Tick(dt, cooking ? fire.Sim.HeatAt(from + left * half, left) : 0, cooking ? fire.Sim.HeatAt(from - left * half, -left) : 0);
-
         // Drawn broadside: across the view before the fire, over the near coals, lying on its side as it is turned, its upper flank to the eye.
         // It eases back to the stick's own pose as the meal begins.
         float keep = meal < 0 ? 1 : 1 - Mathf.SmoothStep(0, 1, meal / 0.6f);
         // Turned away from the fire, as the game says when it is done, the player keeps the fish in view: it comes along, held low before the body.
         if (cooking) brought = Mathf.MoveTowards(brought, !atFire && holdAge > 1.2f && new Vector2(off.x, off.z).magnitude > 0.6f ? 1 : 0, dt / 0.6f);
-        var (drawnMid, drawnRoll, drawnAt, drawnHand, drawnFist) = Broadside(left, heatAt, hand, fist, length * 0.5f + 0.2f);
+        var (drawnMid, drawnRoll, drawnAt, drawnHand, drawnFist, bed) = Broadside(spin + 90, fist, length * 0.5f + 0.2f);
+        // The heat is that of the place where it is seen, over the raked coals, and of the flank seen to face them.
+        float half = box.extents.x * size;
+        Vector3 from = (drawnMid - bed) * Raked, left = Quaternion.AngleAxis(spin + 90, Vector3.forward) * Vector3.down;
+        downLeft = left.y < 0; // the flank that faces the coals
+        cool = cooking && Cooking.Cool(downLeft) ? cool + dt : 0;
+        Cooking.Tick(dt, cooking ? fire.Sim.HeatAt(from + left * half, left) : 0, cooking ? fire.Sim.HeatAt(from - left * half, -left) : 0);
         if (cooking && holdAge < 1.2f) walker.Toward(Vector3.Lerp(drawnMid, drawnAt, 0.35f) - eye.position, 1 - Mathf.Exp(-4 * dt)); // the eyes go to the fish as it is held to the fire, and the hand stays in view
         float useFist = Mathf.Lerp(fist, drawnFist, keep);
         aim = Vector3.Lerp(aim, drawnMid, keep);
@@ -460,7 +487,7 @@ public class Camper : MonoBehaviour
         // The flames round it light its near side too: the cook sees what he is roasting, by night as by day.
         if (cooking) { fire.Show(middle, eye.position); fire.Grill(); }
 
-        fire.Rake(cooking ? aim : null, Mathf.Clamp01(Cooking.Steam + Cooking.Smoke), dt);
+        fire.Rake(cooking ? bed : null, Mathf.Clamp01(Cooking.Steam + Cooking.Smoke), dt);
         // Steam and smoke rise from it and lean away from the cook.
         steam.transform.position = middle + Vector3.up * half + Vector3.ProjectOnPlane(middle - eye.position, Vector3.up).normalized * 0.04f;
         var rate = steam.emission;
@@ -475,20 +502,25 @@ public class Camper : MonoBehaviour
 
     /// Where the fish on the stick is drawn while it roasts: over coals raked to the near edge inside the ring (Campfire.Rake), low over them,
     /// the flames behind it. The right fist closes round the stick where the arm reaches, and of those places the one that turns the stick most
-    /// across the view, so that as much of the flank is seen as a held stick allows. It lies on its side as the stick turns it, the flank the
-    /// heat has below (`left` of the stick's own roll, against the coals) drawn facing away and down, so that a turn brings the browned side up.
-    /// Returns the fish's middle, its turn, the fist, the hand's turn and how far the fist is from the middle.
-    (Vector3 middle, Quaternion roll, Vector3 fist, Quaternion hand, float along) Broadside(Vector3 heatLeft, Vector3 heatAt, Quaternion stickHand, float fist, float close)
+    /// across the view, so that as much of the flank is seen as a held stick allows. It lies on its side as the stick turns it: `turn` is how many
+    /// degrees the left flank stands away from the coals, and the flank towards them faces away and down, so that a turn brings the browned side up.
+    /// Returns the fish's middle, its turn, the fist, the hand's turn, how far the fist is from the middle, and the middle of the raked coals.
+    (Vector3 middle, Quaternion roll, Vector3 fist, Quaternion hand, float along, Vector3 bed) Broadside(float turn, float fist, float close)
     {
         var ahead = Vector3.ProjectOnPlane(fire.Coals - eye.position, Vector3.up);
         float toFire = ahead.magnitude;
         ahead = toFire > 1e-3f ? ahead / toFire : Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
         var right = Vector3.Cross(Vector3.up, ahead);
-        var mid = fire.transform.position - ahead * Mathf.Min(RakedFromMiddle, toFire * 0.5f) + Vector3.up * 0.26f;
-        var sight = (mid - eye.position).normalized;
+        var bed = fire.Coals - ahead * Mathf.Min(RakedFromMiddle, toFire * 0.5f);
+        var mid = bed + Vector3.up * (0.16f + lift);
         // The fist: on the arm's reach round the shoulder, to the right, forward and down; the stick from it through the fish.
         var shoulder = Hands.Shoulder(eye, 1);
         float most = Hands.Grasp - 0.03f, flattest = 9;
+        // From too far off it hangs short of the coals, as far as arm and stick go.
+        var held = shoulder + Vector3.ClampMagnitude(mid - shoulder, most + fist);
+        beyond = (mid - held).sqrMagnitude > 0.05f * 0.05f;
+        mid = held;
+        var sight = (mid - eye.position).normalized;
         var at = shoulder + (mid - shoulder).normalized * most;
         for (int i = 0; i < 64; i++)
         {
@@ -514,20 +546,18 @@ public class Camper : MonoBehaviour
             sight = (mid - eye.position).normalized;
         }
         var tip = (mid - at).normalized;
-        // How the stick's roll stands against the coals, in its own frame; drawn the same about the drawn stick.
-        var axis = stickHand * Vector3.forward;
-        var coals = Vector3.ProjectOnPlane(fire.Coals - heatAt, axis);
-        float turn = coals.sqrMagnitude > 1e-6f ? Vector3.SignedAngle(coals, heatLeft, axis) : 0;
-        if (brought == 0) lay = turn - spin; else turn = lay + spin; // away from the coals the side that was up stays up
         // The flank towards the coals faces away from the eye and down, so the other is seen whole.
         var away = Vector3.ProjectOnPlane(sight + Vector3.down * 0.3f, tip).normalized;
         var leftDir = Quaternion.AngleAxis(turn, tip) * away;
         var roll = Quaternion.LookRotation(-tip, Vector3.Cross(-tip, -leftDir));
-        return (mid, roll, at, Quaternion.LookRotation(tip, Vector3.up), Vector3.Distance(mid, at));
+        return (mid, roll, at, Quaternion.LookRotation(tip, Vector3.up), Vector3.Distance(mid, at), bed);
     }
 
     /// How far from the middle of the fire the coals are raked for roasting: to the near edge, inside the ring (whose stones stand at 0.5 m).
     public const float RakedFromMiddle = 0.33f;
+    /// The raked bed is about a third as wide as the heap FireSim.HeatAt knows, so its heat falls off over as much shorter a way. At the height the fish begins with it cooks as 0.45 m over the heap (CookingTests).
+    const float Raked = 2.8f;
+    const float Lowest = -0.05f, Highest = 0.12f; // from 0.14 on the tail leaves the top of the view
 
     /// Shows how far a fish is and what was bitten off. `box` is the whole mesh; the bones appear with the first bite.
     public static void Paint(MaterialPropertyBlock block, Renderer fish, CookingSim sim, Bounds box, Vector3 spine, Vector4 eaten, Renderer bones)
@@ -568,10 +598,10 @@ public class Camper : MonoBehaviour
         Ate?.Invoke(done);
     }
 
-    /// The fire is out: with the stick in the hand no wood could be fetched, so the fish goes back into the bag, to be the next one.
-    // shortcut: it is raw again, what it had browned is lost; keep its flanks in the bag when somebody minds.
+    /// The fire is out: with the stick in the hand no wood could be fetched, so the fish goes back into the bag, to be the next one, as far done as it is.
     void PutUp()
     {
+        rested = Cooking;
         var rest = bag.ToArray();
         bag.Clear();
         bag.Enqueue((Cooking.Kg, roasting));
@@ -658,11 +688,11 @@ public class Camper : MonoBehaviour
 
     float crouch;
     bool crouched;
-    /// Roasting on one's feet one goes down on a knee before the fire, until one walks: from full height the fish was small and the hand below the view.
+    /// Roasting on one's feet one goes down on a knee before the fire, until one walks: from full height the fish was small and the hand below the view. From 2.3 m the stick still reaches the coals so.
     Vector3 Crouch(float dt, bool may)
     {
         var inward = Vector3.ProjectOnPlane(fire.transform.position - transform.position, Vector3.up);
-        crouch = Mathf.MoveTowards(crouch, may && Cooking != null && meal < 0 && inward.magnitude < 1.8f ? 1 : 0, dt / 0.7f);
+        crouch = Mathf.MoveTowards(crouch, may && Cooking != null && meal < 0 && inward.magnitude < 2.3f ? 1 : 0, dt / 0.7f);
         if (crouch == 0) return Vector3.zero;
         return (transform.InverseTransformDirection(inward.normalized) * Mathf.Clamp(inward.magnitude - 0.95f, 0, 0.4f) + Vector3.down * 0.62f) * Mathf.SmoothStep(0, 1, crouch);
     }

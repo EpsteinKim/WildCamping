@@ -132,7 +132,7 @@ public class Lantern : Chore
                 {
                     float u = (i + 0.5f) * 2 / n - 1, v = (j + 0.5f) * 2 / n - 1;
                     float rise = (f == 2 ? 1 : f == 3 ? -1 : -v) / Mathf.Sqrt(1 + u * u + v * v);
-                    float share = rise < 0 ? Mathf.Min(1, Mathf.Pow(level / -rise, fall)) : up > 0 ? Mathf.Min(1, Mathf.Pow(up / Mathf.Max(rise, 0.01f), fall)) : 1 - Ease(0, 0.37f, rise);
+                    float share = Share(rise, level, fall, up);
                     if (carried) share *= 1 - Ease(0, 0.5f, (f == 5 ? 1 : f == 4 ? -1 : f == 0 ? u : f == 1 ? -u : f == 2 ? -v : v) / Mathf.Sqrt(1 + u * u + v * v));
                     side[j * n + i] = new Color(share, share, share);
                 }
@@ -140,6 +140,16 @@ public class Lantern : Chore
         }
         made.Apply(false);
         return made;
+    }
+
+    static float Share(float rise, float level = 0.2466f, float fall = 3, float up = 0) => rise < 0 ? Mathf.Min(1, Mathf.Pow(level / -rise, fall)) : up > 0 ? Mathf.Min(1, Mathf.Pow(up / Mathf.Max(rise, 0.01f), fall)) : 1 - Ease(0, 0.37f, rise);
+
+    /// Lux that it throws on something at `at` while it stands. In the hand its light goes neither up nor back to it.
+    public float Lux(Vector3 at)
+    {
+        if (carried || !flame.enabled) return 0;
+        Vector3 low = at - flame.transform.position, high = at - beam.transform.position;
+        return flame.intensity / Mathf.Max(0.02f, low.sqrMagnitude) + beam.intensity * Share(high.normalized.y) / Mathf.Max(0.02f, high.sqrMagnitude);
     }
 
     void Board(Boat to)
@@ -173,7 +183,7 @@ public class Lantern : Chore
         if (tell && Day.IsNight && !(TryGetComponent<Angler>(out var angler) && angler.Engaged))
         {
             tell = false;
-            if (Low) Hint.Say("해가 졌다. 야영지에 등불을 낮게 켜 두었으니, 그 불빛을 보고 돌아오세요");
+            if (Low) Hint.Say("해가 졌다. 야영지에 켜 둔 등불을 보고 돌아오세요. 등불을 들고 물가로 오면 밤낚시를 할 수 있습니다");
         }
         if (away < 12 || !near) return;
         near = false;

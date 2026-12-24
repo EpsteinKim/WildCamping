@@ -54,10 +54,10 @@ public static class Goals
         ("chop", Block, s => s.bag && !s.ate && !s.lit && !s.log && s.bare, s => !s.bare, _ => "통나무를 쪼개 장작 만들기", _ => "도끼가 박힌 나무토막을 보고 E"),
         ("log", Pile, s => s.bag && !s.ate && !s.lit, s => s.log || s.lit, _ => "장작더미에서 장작 가져오기", _ => "장작더미를 보고 E"),
         ("fire", Fire, s => s.bag && !s.ate, s => s.lit, _ => "모닥불에 불 피우기", s => s.laid ? "모닥불을 보고 E  불 붙이기" : "모닥불을 보고 E로 장작을 넣고, 다시 E로 불 붙이기"),
-        ("cook", Fire, s => s.bag, s => s.ate, s => s.roasting ? "꼬치를 돌려 굽고, 익으면 먹기" : "모닥불에서 물고기 굽기", s => s.roasting ? "왼쪽 버튼  돌리기   휠  멀리, 가까이   익으면 E  먹기" : "타는 모닥불을 보고 E"),
+        ("cook", Fire, s => s.bag, s => s.ate, s => s.roasting ? "꼬치를 돌려 굽고, 익으면 먹기" : "모닥불에서 물고기 굽기", s => s.roasting ? "왼쪽 버튼  돌리기   휠  들기, 낮추기   익으면 E  먹기" : "타는 모닥불을 보고 E"),
         ("dark", Bank, s => s.night && !Stays(s), s => s.dark > 0, s => s.lamp == 2 ? "등불 곁에서 밤낚시 하기" : s.lamp == 1 && s.aboard ? "배에 등불을 놓고 밤낚시 하기" : "물가에 등불을 내려놓고 밤낚시 하기", s => s.lamp switch { 0 => "등불을 보고 E로 들기", 1 => s.aboard ? "E  배에 등불 놓기" : "물가로 가서, 바닥을 보고 E로 내려놓기", _ => s.afloat ? Fish(s) : Throw(s) }),
-        ("sleep", Bed, s => s.night && !Stays(s), s => s.slept, _ => "침낭에서 자기", _ => "침낭을 보고 E"),
-        ("bait", Bait, _ => true, s => s.bait, _ => "돌이나 나무토막을 들춰 미끼 찾기", _ => "돌이나 나무토막을 보고 E"),
+        ("sleep", Bed, s => s.night && !Stays(s), s => s.slept, _ => "침낭에서 자기", s => s.lamp switch { 2 when !s.aboard => "등불을 들고 야영지로 가서, 침낭을 보고 E", 1 => "야영지에 등불을 내려놓고, 침낭을 보고 E", _ => "침낭을 보고 E" }),
+        ("bait", Bait, _ => true, s => s.bait, _ => "돌이나 나무토막을 들춰 미끼 찾기", _ => "호숫가 길의 썩은 나무토막이나 개울의 납작한 돌을 보고 E"),
         ("rod", Rest, s => s.stream == 0, s => s.rod, _ => "낚싯대 받침에서 루어(가짜 미끼) 낚싯대 들기", _ => "루어 낚싯대를 보고 E"),
         ("stream", Stream, _ => true, s => s.stream > 0, _ => "개울에서 물고기 낚기", s => s.afloat ? Fish(s) : s.brook ? "웅덩이 아래쪽 끝에 서서 위쪽으로 " + (s.way == 1 ? Throw(s) : "왼쪽 버튼을 짧게 눌렀다 놓아 던지기") : s.riffle ? "물을 거슬러 깊은 웅덩이까지 올라가기" : "Shift  달리기   깊은 웅덩이에서 왼쪽 버튼  던지기"),
         ("boat", Boat, _ => true, s => s.boat, _ => "배를 타고 섬 쪽으로 나가기", _ => "배를 보고 E,  W S  노 젓기   A D  돌기"),
@@ -99,7 +99,7 @@ public static class Goals
         if (s.nearing && goal == "stream") return ("to 개울", s.night ? "길가의 옅은 돌을 따라가면 개울이다. 물소리가 커지는 쪽이다" : "어두운 숲 앞에 줄지어 선 밝은 나무들이 개울가다. 길을 따라가면 닿는다");
         if (goal == "dark" && s.lamp == 2) return ("lamp set", "작은 물고기는 불빛에 모이고, 큰 물고기는 그 가장자리에서 노린다. 빛이 끝나는 어두운 물로 던지세요");
         if (alone && goal == "dark") return s.lamp == 1 ? ("lamp in hand", "등불을 물가로 가져가, 바닥을 보고 E로 내려놓으세요") : ("night", "어두워졌다. 등불을 보고 E로 들어 물가에 내려놓으면 밤낚시를 할 수 있습니다");
-        if (alone && goal == "sleep") return ("bed", "밤이 깊었다. 야영지 침낭을 보고 E로 누우면 새벽까지 잘 수 있습니다");
+        if (alone && goal == "sleep") return ("bed", s.lamp == 2 ? "밤이 깊었다. 등불을 들고 야영지로 돌아가 침낭을 보고 E로 누우면 새벽까지 잘 수 있습니다" : "밤이 깊었다. 야영지 침낭을 보고 E로 누우면 새벽까지 잘 수 있습니다");
         if (!alone || !s.hearth || !s.bag || s.ate || s.roasting || s.log && !s.laid && !s.lit) return default; // log: one in the hand or in the fire
         if (s.lit) return ("cook here", "가방에 물고기가 있다. 타는 모닥불을 보고 E를 누르면 구울 수 있습니다");
         if (s.laid) return ("light here", "물고기를 구우려면 불이 있어야 한다. 모닥불을 보고 E로 불을 붙이세요");

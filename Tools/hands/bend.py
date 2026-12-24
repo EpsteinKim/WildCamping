@@ -18,12 +18,12 @@ for d in ((1,0,0),):
             g=o.vertex_groups.new(name=n); [g.add([int(i)],float(W[i]),'REPLACE') for i in np.flatnonzero(W>0)]
         o.modifiers.new('rig','ARMATURE').object=a; return t
     o=view.mesh('sleeve',v,f,view.mat('cloth',(.11,.14,.12),.85)); t=rigged(o,FORE-.055,FORE+.055)
-    ar=[(-.02,.024,.019),(.04,.026,.021),(.09,.034,.029),(.15,.039,.034),(.21,.036,.036),(.27,.033,.038),(.33,.037,.040),(.45,.049,.047),(.70,.053,.053)]; k=40; av=[]
+    ar=[(-.02,.024,.019),(.04,.026,.021),(.09,.031,.026),(.15,.034,.029),(.21,.030,.029),(.27,.025,.028),(.33,.030,.031),(.45,.042,.041),(.70,.047,.047)]; k=40; av=[]
     for y in np.linspace(-.02,.70,90): rx,rz=(np.interp(y,[q[0] for q in ar],[q[i] for q in ar]) for i in (1,2)); av+=[(math.cos(2*math.pi*s/k)*rx,y,math.sin(2*math.pi*s/k)*rz+.0015) for s in range(k)]
-    arm=view.mesh('arm',av,[(r*k+s,(r+1)*k+s,(r+1)*k+(s+1)%k,r*k+(s+1)%k) for r in range(89) for s in range(k)],view.mat('skin',(.6,.42,.33),.5)); rigged(arm,FORE-.045,FORE+.045); arm.modifiers.new('c','COLLISION'); arm.collision.thickness_outer=.0012; arm.collision.cloth_friction=8
+    arm=view.mesh('arm',av,[(r*k+s,(r+1)*k+s,(r+1)*k+(s+1)%k,r*k+(s+1)%k) for r in range(89) for s in range(k)],view.mat('skin',(.6,.42,.33),.5)); rigged(arm,FORE-.045,FORE+.045); arm.modifiers.new('c','COLLISION'); arm.collision.thickness_outer=.0012; arm.collision.cloth_friction=2
     g=o.vertex_groups.new(name='pin')
     for r in list(range(0,14))+list(range(RINGS-10,RINGS)): g.add([r*SIDES+s for s in range(SIDES)],1,'REPLACE')
-    cl=o.modifiers.new('cloth','CLOTH'); s_=cl.settings; s_.quality=10; s_.mass=.25; s_.air_damping=2; s_.tension_stiffness=s_.compression_stiffness=30; s_.shear_stiffness=12; s_.bending_stiffness=25; s_.bending_damping=.6; s_.vertex_group_mass='pin'; s_.effector_weights.gravity=.3
+    cl=o.modifiers.new('cloth','CLOTH'); s_=cl.settings; s_.quality=14; s_.mass=.25; s_.air_damping=2; s_.tension_stiffness=s_.compression_stiffness=30; s_.shear_stiffness=12; s_.bending_stiffness=250; s_.bending_damping=.6; s_.vertex_group_mass='pin'; s_.effector_weights.gravity=.3
     cc=cl.collision_settings; cc.collision_quality=4; cc.distance_min=.0012; cc.use_self_collision=True; cc.self_distance_min=.0012; cl.point_cache.frame_start,cl.point_cache.frame_end=1,150
     for fr in range(1,151):
         sc.frame_set(fr)

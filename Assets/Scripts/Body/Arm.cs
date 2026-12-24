@@ -48,6 +48,9 @@ public class Arm : MonoBehaviour
     static readonly int albedo = Shader.PropertyToID("_DetailAlbedoScale"), normal = Shader.PropertyToID("_DetailNormalScale"), smooth = Shader.PropertyToID("_DetailSmoothnessScale");
     float skinWetAt = -1e4f, cuffWetAt = -1e4f, skinShown = -1, cuffShown = -1;
     Material skinLook, coatLook;
+    const float SleeveLong = 0.585f; // Tools/hands/cloth.py LONG
+    static readonly int soak = Shader.PropertyToID("_DetailMap_ST"), mirror = Shader.PropertyToID("_SpecularColor");
+    float soaked;
 
     /// HDRP mirrors the open sky in everything, also where crowns hide it, and skin turned grey in the wood. Its own shade holds the sky off; Bounce gives as much more soft light.
     public static float Open = 1;
@@ -61,13 +64,13 @@ public class Arm : MonoBehaviour
         // The sleeve is an open tube; a round shoulder closes it for a view straight down.
         var shoulder = Bare(PrimitiveType.Sphere);
         foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (r.name != "skin") coat = r;
+        shoulder.GetComponent<MeshRenderer>().sharedMaterial = coat.sharedMaterial; // stays dry
         coat.sharedMaterial = coatLook = new Material(coat.sharedMaterial); // each arm gets wet by itself; Bounce already gives them a property block
-        shoulder.GetComponent<MeshRenderer>().sharedMaterial = coatLook;
         for (int k = 0; k < coat.sharedMesh.blendShapeCount; k++) folds[coat.sharedMesh.GetBlendShapeName(k).EndsWith("bend_65") ? 0 : 1] = k;
         shoulder.name = "Shoulder";
         (ball = shoulder.transform).SetParent(upper, false);
         shoulder.transform.position = upper.position;
-        shoulder.transform.localScale = Vector3.one * (0.134f / upper.lossyScale.x);
+        shoulder.transform.localScale = Vector3.one * (0.118f / upper.lossyScale.x);
         skin = GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "skin");
         skin.sharedMaterial = skinLook = new Material(skin.sharedMaterial);
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) shapes[f, j] = -1;
@@ -145,9 +148,11 @@ public class Arm : MonoBehaviour
         if (low < water) Wet(1);
         if (pose.Wrist.y < water + 0.03f) cuffWetAt = Time.time;
         Dry();
+        if (cuffShown > 0) Soak(pose, water); else soaked = 0;
     }
 
-    static GameObject Bare(PrimitiveType kind)
+    /// A round thing with no collider.
+    internal static GameObject Bare(PrimitiveType kind)
     {
         var made = GameObject.CreatePrimitive(kind);
         if (Application.isPlaying) Destroy(made.GetComponent<Collider>()); else DestroyImmediate(made.GetComponent<Collider>());
@@ -170,7 +175,7 @@ public class Arm : MonoBehaviour
         {
             skinShown = wet;
             skinLook.SetFloat(albedo, wet * 0.5f); // in full it was orange wax in the sun
-            skinLook.SetFloat(smooth, wet * 0.55f);
+            skinLook.SetFloat(smooth, wet * 0.4f); // above that every edge towards the sun flashed white
             skinLook.SetFloat(normal, wet * wet); // the drops go before the film
         }
         if (Mathf.Abs(cuff - cuffShown) > 0.01f)
@@ -178,7 +183,25 @@ public class Arm : MonoBehaviour
             cuffShown = cuff;
             coatLook.SetFloat(albedo, cuff);
             coatLook.SetFloat(smooth, cuff);
+            coatLook.SetColor(mirror, new Color(0.005f, 0.005f, 0.005f) * cuff); // dry cloth has none
         }
+    }
+
+    /// How far from the hem, in metres along the sleeve, the arm lies under `level`.
+    static float Dipped(HandPose pose, float level)
+    {
+        float Under(float low, float high) => low >= level ? 0 : high < level ? 1 : (level - low) / (high - low);
+        float below = Under(pose.Wrist.y, pose.Elbow.y);
+        return below < 1 ? below * HandShape.Forearm : HandShape.Forearm + Under(pose.Elbow.y, pose.Shoulder.y) * HandShape.UpperArm;
+    }
+
+    /// Lays the wet of Tools/hands/soak.py from the hem to where water has climbed. Left out under the lake, which darkens cloth less, the arm was cut in two at its line: brown above, green below.
+    void Soak(HandPose pose, float water)
+    {
+        float climbed = Dipped(pose, water) + 0.07f;
+        if (climbed < soaked + 0.002f) return;
+        soaked = climbed;
+        coatLook.SetVector(soak, new Vector4(1, 3 * SleeveLong, 0, 0.75f - 3 * soaked));
     }
 
     void OnDestroy()

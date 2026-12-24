@@ -935,6 +935,94 @@ public static partial class TackleCheck
         Debug.Log($"RODS fly take full: taken at {had:0.00} s, {angler.Sim.Fish}, tension {angler.Sim.Tension:0.0} N");
     });
 
+    /// The whole fight from the eye, from the bite to the net, a cell every 0.25 s, sheets of 24: the float, the spinning and the fly rod each
+    /// with a 1.2 kg rainbow trout, played as one who knows how (winding while it eases, letting it run on the drag), the net put in when it is
+    /// offered. The fly's trout rises and takes and is struck; on the others it is hooked under the float or at the lure (a bite waits for its time).
+    public static void RodFightsNoon() => Fights("1200", 12, Tackle.Float, Tackle.Lure, Tackle.Fly);
+    public static void RodFightsDusk() => Fights("1930", 19.5, Tackle.Float, Tackle.Lure, Tackle.Fly);
+    public static void RodFightFlyNoon() => Fights("1200", 12, Tackle.Fly);
+    static void Fights(string name, double hour, params Tackle[] ways) => Run("rods-fights", hour, () =>
+    {
+        const int w = 640, h = 360, per = 24;
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var sheet = new Texture2D(w * 4, h * (per / 4), TextureFormat.RGB24, false);
+        var black = new Color32[w * 4 * h * (per / 4)];
+        var shore = Shore();
+        var trout = Species.Of("무지개송어");
+        foreach (var way in ways)
+        {
+            UnityEngine.Random.InitState(7);
+            cam.targetTexture = small; cam.fieldOfView = 60; // stepped for the size it is drawn at (Angler.Pixel)
+            if (way == Tackle.Fly)
+            {
+                var (fly, _, _) = FlyLaid();
+                Call(angler, "Be", trout, 1.2f);
+                typeof(Angler).GetField("comer", Inside).SetValue(angler, trout); typeof(Angler).GetField("might", Inside).SetValue(angler, trout.might + trout.pull * 1.2f);
+                var from = fly.Fly + Quaternion.Euler(0, 40, 0) * (fly.Fly - cam.transform.position).normalized * 1.6f;
+                from.y = Of<float>(angler, "waterAt") - 0.8f;
+                UnityEngine.Random.InitState(3);
+                Call(angler, "Begin", from, fly.Fly, true);
+                for (int i = 0; i < 84; i++) Step();
+            }
+            else
+            {
+                Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+                angler.TakeUp(way, true);
+                for (int i = 0; i < 150; i++) Step();
+                angler.Hold = true;
+                for (float u = 0; u < 0.6f; u += 1 / 60f) Step();
+                angler.Hold = false;
+                for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+                for (int i = 0; i < 120; i++) Step();
+            }
+            float t = 0, had = -1, hard = 0, soft = 9, landed = -1;
+            int cell = 0, page = 0;
+            var log = new System.Text.StringBuilder();
+            sheet.SetPixels32(black);
+            while (true)
+            {
+                for (int i = 0; i < 15; i++)
+                {
+                    t += 1 / 60f;
+                    if (way == Tackle.Fly)
+                    {
+                        if (had < 0 && angler.Pursuit?.State == ChaseState.Taken) had = t;
+                        angler.Hold = had >= 0 && t > had + 0.25f && t < had + 0.45f;
+                    }
+                    else if (had < 0 && t >= 1) { had = t; Hooked("무지개송어", 1.2f, angler.Sim.FloatPosition + Vector3.down * 0.8f); }
+                    if (angler.Sim.Fish == FishState.Hooked && t > had + 0.6f)
+                    {
+                        (hard, soft) = angler.Sim.Tension > 7.8f ? (hard + 1 / 60f, 0f) : (0f, soft + 1 / 60f);
+                        angler.Reel = hard < 0.7f && soft > 0.7f;
+                        var off = angler.Sim.FishPosition - player.transform.position; off.y = 0;
+                        if (angler.Sim.Stamina < 0.4f && off.magnitude < 10) typeof(Angler).GetField("netDown", Inside).SetValue(angler, true); // F, as the hint offers it
+                    }
+                    else if (angler.Sim.Fish != FishState.Hooked) angler.Reel = false;
+                    Step();
+                    if (landed < 0 && angler.Sim.Fish == FishState.Landed) landed = t;
+                }
+                BodyCheck.Render(cam, 8);
+                RenderTexture.active = small;
+                sheet.ReadPixels(new Rect(0, 0, w, h), (cell % 4) * w, (per / 4 - 1 - cell % per / 4) * h);
+                RenderTexture.active = null;
+                var made = (RodModel)typeof(Angler).GetProperty("Made", Inside).GetValue(angler);
+                var end = made.guides[^1].position - made.guides[^2].position;
+                log.Append($"\n  {cell + 1} {t:0.00} s: {angler.Sim.Fish}, {angler.Sim.Tension:0.0} N, running {Of<float>(angler, "running"):0.00} m/s, lowered {Of<float>(angler, "lowered2"):0.00}, tip {Vector3.Angle(angler.Rod.forward, end):0} deg off the butt, stamina {angler.Sim.Stamina:0.00}{(angler.Reel ? ", winding" : "")}");
+                cell++;
+                bool done = landed >= 0 && t > landed + 2 || had >= 0 && t > had + 1.5f && angler.Sim.Fish == FishState.None || t > 120;
+                if (cell % per == 0 || done)
+                {
+                    System.IO.File.WriteAllBytes($"{folder}/fight-{way.ToString().ToLower()}-{name}-{++page:00}.jpg", sheet.EncodeToJPG(88));
+                    sheet.SetPixels32(black);
+                }
+                if (done) break;
+            }
+            angler.Hold = angler.Reel = false;
+            Debug.Log($"RODS fight {way} {name}: bite at {had:0.00} s, landed at {landed:0.00} s, {page} sheets, {angler.Sim.Fish}{log}");
+        }
+        cam.targetTexture = rt;
+    });
+
     /// Resting, nothing pressed, 1.2 s.
     public static void RodFlyRest() => Run("rods-flyrest", 12, () =>
     {

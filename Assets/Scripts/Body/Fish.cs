@@ -54,6 +54,8 @@ public class Fish : MonoBehaviour
     Vector3[] paddleUp, paddleSide;
     float[] paddleOut, paddleOpen;
     bool[] breast;
+    Transform crest; // the dorsal fin; its weights grow with the height above the back, so that a push lays down every ray from its own root
+    Vector3 crestRest, crestLaid;
     float rowing;
     Quaternion[] gillRest;
     Vector3[] gillUp;
@@ -103,6 +105,8 @@ public class Fish : MonoBehaviour
         breast = paddles.Select(g => g.name.StartsWith("pec")).ToArray();
         paddleSide = paddles.Select(g => g.parent.InverseTransformDirection(transform.right)).ToArray();
         paddleOpen = new float[paddles.Length];
+        crest = GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name == "dorsal");
+        if (crest) (crestRest, crestLaid) = (crest.localPosition, crest.parent.InverseTransformVector(transform.TransformVector(0, -0.1f, -0.06f)));
         headRest = head.localRotation;
         headUp = head.parent.InverseTransformDirection(transform.up);
         jawRest = jaw.localRotation;
@@ -416,6 +420,8 @@ public class Fish : MonoBehaviour
         // The paired fins stand out and row while it holds in the water, fold when it darts, and lie against the body in the air.
         (cup, Cupped) = (Mathf.MoveTowards(cup, Cupped, 5 * dt), 0);
         (sag, Sag) = (Mathf.MoveTowards(sag, Sag, 25 * dt), 0);
+        (comb, Combed) = (Mathf.MoveTowards(comb, Combed, 5 * dt), 0);
+        if (crest) crest.localPosition = crestRest + crestLaid * comb;
         for (int i = 0; i < paddles.Length; i++)
         {
             float open = hanging ? 5 * flap : breast[i] ? Mathf.Lerp(8, 44 + 13 * Mathf.Sin(clock * 3.4f + paddleOut[i]), rowing) : Mathf.Lerp(5, 24 + 4 * Mathf.Sin(clock * 2.1f), rowing);
@@ -429,7 +435,9 @@ public class Fish : MonoBehaviour
     public float Cupped { get; set; }
     /// Set each frame by the hand that carries it in the air: degrees by which its body hangs down behind the hand.
     public float Sag { get; set; }
-    float cup, sag;
+    /// Set each frame, 0 to 1, by the hand that closes over its back: the dorsal fin lies down under it, or the fingers stood through it.
+    public float Combed { get; set; }
+    float cup, sag, comb;
 
     /// 0 to 1 as it turns fast and throws its flank to the light: what one sees of a fighting fish in glare.
     public float Flash => Mathf.Clamp01(Mathf.Max((Mathf.Abs(turn) - 60) / 180, Mathf.Abs(Mathf.Sin((spinning + rolled) * Mathf.Deg2Rad)) * 0.8f));

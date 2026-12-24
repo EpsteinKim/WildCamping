@@ -16,7 +16,7 @@ public static class Glow
     {
         public Renderer look; // none: a ring
         public Vector3 at;
-        public float radius, tall, until, level; // tall: half the straight side of an upright one, a column's; below 0 it lies flat
+        public float radius, tall, until, level; // tall: half the straight side of an upright one, a column's; below 0 it lies flat, at -2 in pieces, a little raised, and seen through what stands before it
         public Color colour;
         public int parts; // 0 for a ring
         public Texture cut; // the picture a leaf is cut out of
@@ -102,13 +102,15 @@ public static class Glow
         return all.ToArray();
     }
 
-    public static void At(Vector3 at, float radius, Color colour, float seconds, float tall = 0)
+    /// Given `last`, what it returned the time before, that ring moves on however fast the place does.
+    public static Shape At(Vector3 at, float radius, Color colour, float seconds, float tall = 0, Shape last = null)
     {
-        if (Off) return;
-        Shape s = null;
-        foreach (var o in Shapes) if (o.parts == 0 && (o.at - at).sqrMagnitude < Same * Same) { s = o; break; }
+        if (Off) return null;
+        var s = last != null && Shapes.Contains(last) ? last : null;
+        if (s == null) foreach (var o in Shapes) if (o.parts == 0 && (o.at - at).sqrMagnitude < Same * Same) { s = o; break; }
         if (s == null) Shapes.Add(s = new Shape());
         (s.at, s.radius, s.tall, s.colour, s.until) = (at, radius, tall, colour, Time.time + seconds);
+        return s;
     }
 
     /// Nothing glows any more, at once: between the pictures of a check.

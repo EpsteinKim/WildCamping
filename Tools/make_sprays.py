@@ -201,7 +201,7 @@ for name, (l, b, w, h) in tiles.items():
 
 # ---------------------------------------------------------------- the three pictures: bare colour, sky light, normal
 PICS |= {'twig': (f'{out}/twig_d.png', f'{out}/twig_n.jpg', None), 'alder': (f'{scans}/AlderLeaves/AlderLeaves_',)}
-GRADE = {'twig': (.70, .86, .74), 'alder': (1.6, 1.55, 1.25), 'wood': (1, 1, 1), 'grey': (1.1, 1.4, 1.75), 'bilberry': (1, 1, 1), 'stalk': (1.8, 1.15, .78)}
+GRADE = {'twig': (.70, .86, .74), 'alder': (1.6, 1.55, 1.25), 'wood': (1, 1, 1), 'grey': (1.0, 1.27, 1.05), 'bilberry': (1, 1, 1), 'stalk': (1.8, 1.15, .78)}  # the grey of dead twigs is brownish here: Forest.Skin tints the sheet towards blue, and they were lilac
 mats = {}
 def material(name):
     m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N, L = t.nodes.new, t.links.new

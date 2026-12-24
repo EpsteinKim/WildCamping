@@ -85,6 +85,8 @@ public static class Forest
                 }
                 else if (gap > 1.9f) { float old = 0.78f + 0.32f * R(); (t.prototypeIndex, t.rotation) = (0, open - front + R() - 0.5f); t.heightScale *= old; t.widthScale *= old * (0.88f + 0.3f * R()); } // as high as one another they stood like a fence
                 else { t.prototypeIndex = 1; float thick = R(); t.widthScale *= 0.76f + 0.72f * thick * thick; }
+                // In the open on nearly all sides a spruce keeps its boughs all round, hanging to the grass, and hides its trunk: the young model, grown up. Turned to one side, a lone one stood there with a bare trunk.
+                if (t.prototypeIndex == 0 && gap > 4) (t.prototypeIndex, t.heightScale, t.widthScale) = (2, t.heightScale * 1.6f, t.widthScale * 1.75f);
                 count[t.prototypeIndex]++;
                 t.lightmapColor.a = ways.Count < 2 ? GroundCover.Lone : shaped;
                 trees[i] = t;
@@ -203,6 +205,7 @@ public static class Forest
             m.SetFloat("_NormalScale", name == "alder_bark" ? 0.7f : 1.3f); // young alder bark is smooth
             m.SetColor("_BaseColor", name == "alder_bark" ? new Color(0.76f, 0.75f, 0.76f) : Color.white); // the scan is a pale bark: after sunset stems stood whitish
         }
+        if (name == "alder_bark") m.SetFloat("_Thickness", 0.98f); // bark, but no spruce's (Wind.hlsl)
         if (name == "spruce_bark") m.SetTextureScale("_BaseColorMap", new Vector2(2, 2.4f)); // 60 cm a picture, for scales of 1.5 to 2 cm; it goes round the trunk in whole turns
         if (picture == "leafy") Thin(m);
         if (name == "spruce_leaf") HDMaterial.SetDiffusionProfile(m, Needles());

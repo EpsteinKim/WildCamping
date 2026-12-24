@@ -310,28 +310,29 @@ public static class BoatBuilder
         var wood = Skin("boat_wood", new Color(0.8f, 0.77f, 0.73f)); // ribs, rail and knees, oiled once
         var thwarts = Skin("boat_thwarts", Color.white);
         var floor = Skin("boat_floor", new Color(0.8f, 0.84f, 0.86f));
-        // Shafts are planed round and rubbed smooth by hands.
-        var shaft = Skin("boat_oar", new Color(0.94f, 0.93f, 0.9f));
-        AssetDatabase.LoadAssetAtPath<Material>(shaft).SetFloat("_NormalScale", 0.25f);
+        // The oar has a picture of its own (Tools/make_oar.py), and its second layer is the water on it: none on a dry one (Boat.soaked).
+        var oar = Skin("boat_oar", Color.white, look: "oar", worn: "oar_wet.png");
+        var grip = AssetDatabase.LoadAssetAtPath<Material>(oar);
+        foreach (var how in new[] { "Albedo", "Smoothness", "Normal" }) grip.SetFloat($"_Detail{how}Scale", 0);
         AssetDatabase.LoadAssetAtPath<Material>(thwarts).SetFloat("_NormalScale", 0.45f); // planed, and polished by sitting
         var iron = Skin("boat_iron", new Color(0.15f, 0.12f, 0.1f), false); // old iron, brown and dull
-        var leather = Skin("boat_leather", new Color(0.045f, 0.026f, 0.017f), false);
         CampBuilder.Skin("cord", "cord", Color.white, 1);
-        return n => n switch { "boat_plank" => plank, "boat_wood" => wood, "oar_wood" => shaft, "boat_iron" => iron, "leather" => leather, "planks_warm" => thwarts, "planks_grey" => floor, "rope" => World + "camp_cord.mat", _ => World + n + ".mat" };
+        return n => n switch { "boat_plank" => plank, "boat_wood" => wood, "oar" => oar, "boat_iron" => iron, "planks_warm" => thwarts, "planks_grey" => floor, "rope" => World + "camp_cord.mat", _ => World + n + ".mat" };
     }
 
-    static string Skin(string name, Color tint, bool grain = true)
+    static string Skin(string name, Color tint, bool grain = true, string look = "boat_plank", string worn = "boat_worn.png")
     {
-        var m = Forest.Surface(name, "boat_plank_d.jpg", "boat_plank_n.jpg", false, Art, "HDRP/Lit");
-        m.SetTexture("_MaskMap", Flat("boat_plank_m.png"));
+        var m = Forest.Surface(name, look + "_d.jpg", look + "_n.jpg", false, Art, "HDRP/Lit");
+        m.SetTexture("_MaskMap", Flat(look + "_m.png"));
         m.SetColor("_BaseColor", tint);
         m.SetFloat("_Smoothness", 1);
         if (!grain) { m.SetTexture("_BaseColorMap", null); m.SetTexture("_NormalMap", null); }
         // Wet, dirt and wear lie over the whole boat on its second layout.
-        m.SetTexture("_DetailMap", Flat("boat_worn.png"));
+        m.SetTexture("_DetailMap", Flat(worn));
         m.SetFloat("_LinkDetailsWithBase", 0);
-        m.SetFloat("_UVDetail", 1);
-        m.SetVector("_UVDetailsMappingMask", new Vector4(0, 1, 0, 0));
+        bool second = worn == "boat_worn.png"; // the boat's lies on its second layout
+        m.SetFloat("_UVDetail", second ? 1 : 0);
+        m.SetVector("_UVDetailsMappingMask", second ? new Vector4(0, 1, 0, 0) : new Vector4(1, 0, 0, 0));
         HDMaterial.ValidateMaterial(m);
         return World + name + ".mat";
     }

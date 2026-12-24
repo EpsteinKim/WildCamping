@@ -219,9 +219,10 @@ public static class CampLifeCheck
     /// Cooking from the player's eye with what the game says under each picture (LIFE SHOT lines): the hot stone and the stew, noon and night,
     /// five pictures a run (A, then B; B plays A again without drawing it).
     public static void StoneNoonA() { at = 12; Stone(0); }
-    static float stoneKg = 0.7f; // over Platter.Whole: two steaks
+    static float stoneKg = 0.4f; // under Platter.Whole: a longer fish no longer goes on the stone
     public static void StoneWholeNoonA() { at = 12; stoneKg = 0.4f; Stone(0); }
     public static void StoneWholeNoonB() { at = 12; stoneKg = 0.4f; Stone(1); }
+    public static void StoneWholeNightA() { at = 21.5; stoneKg = 0.4f; Stone(0); }
     public static void StoneWholeNightB() { at = 21.5; stoneKg = 0.4f; Stone(1); }
     public static void StoneNoonB() { at = 12; Stone(1); }
     public static void StoneNightA() { at = 21.5; Stone(0); }

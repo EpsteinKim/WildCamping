@@ -9,7 +9,7 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 
 나무(전나무 세 그루, 오리나무 세 그루): 바늘잎과 줄기와 가지 모양은 Poly Haven fir_tree_01과 fir_sapling_medium, 오리나무의 줄기와 가지는 Poly Haven jacaranda_tree, 전나무와 그 뿌리, 떨어진 가지의 껍질은 ambientCG Bark006, 모두 CC0. 오리나무의 잎과 껍질은 Wikimedia Commons의 사진에서 떴다(Tools/make_alder_sources.py): Alnus incana 010701(퍼블릭 도메인), Ольха чёрная листья(CC0), AnRo0002의 20130711Grauerle Marlach5(CC0), Common alder trunk with leaves(CC0). 숲 바닥(이끼, 솔잎 더미, 떨어진 가지, 어린 전나무, Tools/make_floor.py)은 Poly Haven moss_01, dry_branches_medium_01, bark_debris_01과 위의 바늘잎, CC0. 바닥에 깔린 솔잎과 이끼 그림(Assets/Art/Ground/forest_d.jpg, forest_n.jpg, forest_m.jpg, moss.png, Tools/make_litter.py)은 Poly Haven forrest_ground_03 위에 같은 재료를 뿌려 구웠다, CC0. 솔방울은 직접 만들었다. 가지 그림(Tools/make_sprays.py), 껍질(Tools/make_barks.py), 거리별 모델(Tools/make_wood.py), 먼 카드(Tools/make_fir_cards.py)는 직접 만들었다.
 
-풀, 고사리, 바위, 쓰러진 나무: Poly Haven grass_medium_01, grass_medium_02, fern_02, rock_moss_set_01, rock_moss_set_02, dead_tree_trunk, tree_stump_01, CC0. Tools/make_cover.py로 변환했다. 지렁이가 숨는 썩은 나무토막은 dead_tree_trunk의 부러진 끝이다(Tools/make_rotten.py). 바위의 빛깔(Tools/make_rock_skin.py)은 같은 스캔을 마른 화강암 밝기로 고친 것이고, 바위의 알갱이(boulder_grain)는 Poly Haven rock_08, CC0에서 만들었다.
+풀, 고사리, 바위, 쓰러진 나무: Poly Haven grass_medium_01, grass_medium_02, fern_02, rock_moss_set_01, rock_moss_set_02, dead_tree_trunk, tree_stump_01, CC0. Tools/make_cover.py로 변환했다. 지렁이가 숨는 썩은 나무토막은 dead_tree_trunk의 부러진 끝이다(Tools/make_rotten.py). 뜯긴 자리의 밝은 속살은 야영지 장작의 재질이다. 바위의 빛깔(Tools/make_rock_skin.py)은 같은 스캔을 마른 화강암 밝기로 고친 것이고, 바위의 알갱이(boulder_grain)는 Poly Haven rock_08, CC0에서 만들었다.
 길가의 돌탑(waymark_0~3): 위의 rock_moss_set_02 스캔 돌을 납작하게 눌러 쌓고, 무늬는 바닥 재질의 rock(rock_boulder_dry)을 네 가지 빛깔로 쓴다. 모두 CC0. Tools/make_cairns.py로 만들었다.
 
 정상의 돌탑, 고개의 돌담, 옛 모닥불 자리(cairn, windbreak, firering): 같은 rock_moss_set_02 스캔 돌을 하나씩 쌓았다. 타다 남은 막대의 그림(rest_d, rest_n)은 야영지의 장대(pole)와 숯(char) 그림에서, 재와 숯 조각은 야영지 모닥불에서 왔다. Tools/make_rest.py로 만들었다.
@@ -28,9 +28,11 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 
 물가(떠밀려 온 나무와 나뭇결, 조약돌): Tools/make_shore.py로 직접 만들었다. 조약돌의 겉은 바닥 재질의 rock(rock_boulder_dry)이다.
 
-배: 나무배와 노는 Tools/make_boat.py로 직접 만들었다. 나뭇결은 Poly Haven hinoki_planks, CC0. 물때와 닳은 자국은 직접 만들었다. 섬의 쪽지는 Tools/make_pages.py가 쓴다.
+배: 나무배는 Tools/make_boat.py로, 노는 Tools/make_oar.py로 직접 만들었다. 닻돌은 Poly Haven rock_moss_set_02의 스캔 돌(CC0)을 물에 닳은 듯 둥글게 다듬은 것이다(Tools/make_tackle.py). 나뭇결은 Poly Haven hinoki_planks, CC0. 물때와 닳은 자국은 직접 만들었다. 섬의 쪽지는 Tools/make_pages.py가 쓴다.
 
-낚시 도구와 미끼: 파리, 스푼 루어, 바늘, 플라이 릴, 지렁이, 날도래 애벌레, 메뚜기, 낚싯대 받침은 코드(Tube.cs, TackleBuilder.cs)로 직접 만들었다. 들추는 돌과 나무토막은 위의 바위와 장작이다.
+낚시 도구와 미끼: 파리, 스푼 루어, 바늘, 플라이 릴, 날도래 애벌레, 낚싯대 받침은 코드(Tube.cs, TackleBuilder.cs)로 직접 만들었다. 지렁이는 사진을 보고 Tools/make_baits.py로 직접 만들고 칠했다.
+- 메뚜기: "CC0 ハネナガイナゴ ♀ Long-winged Rice Grasshopper" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/11056cd43a844f8abc67831314dfc762, CC0, 표시 의무 없음. Objaverse에서 로그인 없이 받아 Tools/make_baits.py로 면을 줄이고, 마르면서 바랜 풀빛을 되살리고, 더듬이를 다시 이었다. (Tackle/hopper)
+ 들추는 돌과 나무토막은 위의 바위와 장작이다.
 
 ## 소리와 음악
 
@@ -121,6 +123,8 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 글꼴: 고운바탕(Gowun Batang) Regular, The Gowun Batang Project Authors, SIL Open Font License 1.1. 원문은 Assets/Art/Frame/GowunBatang-OFL.txt. 종이와 붓 자국은 Tools/make_paper.py로 직접 만들었다.
 
 장소(대피소, 돌탑, 휘어진 나무, 잠긴 나무): Poly Haven wood_planks_grey, old_planks_02, Lantern_01, wooden_stool_01, barrel_stove, wooden_bucket_01, can_rusted, dead_tree_trunk_02, CC0. 전나무와 바위는 위의 모델을 다시 썼다. Tools/make_places.py로 만들었다. 잠긴 전나무의 가지와 나무껍질의 이끼는 Tools/make_dead_firs.py로 직접 만들었다.
+
+이정표: 판자는 Poly Haven wood_planks_grey, 기둥은 야영지의 막대 재질, CC0. 모양은 Tools/make_signs.py, 그림은 Tools/make_sign_pictures.py로 만들었다. 새긴 글자는 나눔고딕 Bold(Nanum Gothic), Copyright (c) 2010 NHN Corporation, SIL Open Font License 1.1로 그렸다. 글꼴 파일은 게임에 들지 않는다.
 
 일지 글씨: 나눔손글씨 펜(Nanum Pen Script), Copyright (c) 2010 NHN Corporation, SIL Open Font License 1.1 (fonts.google.com/specimen/Nanum+Pen+Script). 앞 일곱 장은 Tools/make_pages.py가 그림으로 만들고, 마지막 장은 게임에 든 글꼴 파일(Assets/Art/Places/NanumPen.ttf, 라이선스 NanumPen-OFL.txt)로 쓴다. 종이는 직접 생성했다.
 

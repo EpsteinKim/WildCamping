@@ -1,4 +1,4 @@
-"""Blender: the rowing boat and its oar, all made here. All of it is one wood, from one scan (Tools/camp/fetch.py ph hinoki_planks), weathered here; wet, dirt and wear are laid over the whole boat on its second layout.
+"""Blender: the rowing boat, made here (its oar: Tools/make_oar.py). All of it is one wood, from one scan (Tools/camp/fetch.py ph hinoki_planks), weathered here; wet, dirt and wear are laid over the whole boat on its second layout.
 Tools/blender.sh --factory-startup -b -P Tools/make_boat.py -- Assets/Art/Boat <folder of fetch.py> [look <folder>] [grey <folder>: the shape alone in grey, nothing is written into the game]
 Measures are in Unity's axes: x right, y up from the waterline, z to the bow."""
 import bpy, bmesh, sys, os, math
@@ -86,7 +86,6 @@ class Solid:
         for k in range(c): edge.append(edge[-1] + np.linalg.norm(np.subtract(rings[n // 2][(k + 1) % c], rings[n // 2][k])))
         wide = [u0 + (u1 - u0) * (1 - abs(2 * e / edge[-1] - 1)) for e in edge]
         if mat == 'rope': wide = [k / c for k in range(c + 1)]; along = [a * 2.2 / .066 for a in along]   # one turn of its strands to the picture
-        if mat == 'oar_wood': along = [a * .5 for a in along]   # shafts are split along the grain: drawn out, the slant of the scan goes
         if mat == 'boat_iron': along = [a * 8 for a in along]   # a rivet's rim is 2 mm high: a sliver of the picture otherwise
         share = [min(1, sum(np.linalg.norm(np.subtract(r[(k + 1) % c], r[k])) for k in range(c)) / edge[-1]) if taper else 1 for r in rings]; at = lambda i, k: u1 - (u1 - wide[k]) * share[i]   # a plank that narrows shows less of its picture, not a squeezed one
         for i in range(n - 1):
@@ -305,31 +304,16 @@ lid = shell('boat_LID', [(s * max(beam(z) - .002, .004), sheer(z) - .012, z) for
 if lid.data.polygons[0].normal.z < 0: lid.data.flip_normals()
 export('boat', [hull, lod(hull, 'boat_LOD1', 3500), lod(hull, 'boat_LOD2', 600), col, lid])
 
-# ---------------------------------------------------------------- the oar: origin where it lies in the rowlock, blade to +z and upright
-o = Solid()
-o.tube([(0, 0, -.08), (0, 0, -.078), (0, 0, .078), (0, 0, .08)], [.024, .027, .027, .024], 'leather', 20)
-half = lambda z: np.interp(z, (1.33, 1.38, 1.5, 1.68, 1.94, 1.98, 2), (.019, .022, .050, .066, .065, .058, .044)); ridge = lambda z: np.interp(z, (1.33, 1.38, 1.55, 1.8, 2), (.0195, .018, .0135, .0085, .006))   # the shaft flattens into the ridge of the blade
-# Shaft and blade are one piece of wood, and the grain runs through.
-rings = [[np.array([r * math.cos(q), r * math.sin(q), z]) for q in np.arange(20) * TAU / 20] for z, r in ((-.64, .013), (-.632, .0165), (-.5, .0165), (-.46, .022), (-.3, .0235), (0, .0235), (.6, .021), (1.28, .0188))]
-for z in (1.36, 1.4, 1.45, 1.5, 1.56, 1.63, 1.7, 1.78, 1.86, 1.94, 1.98, 2):
-    flat = float(ease(1.35, 1.56, z)); ring = []
-    for q in np.arange(20) * TAU / 20:
-        c, n = math.cos(q), math.sin(q); edge = .004 + (ridge(z) - .004) * math.exp(-(n * half(z) / .017) ** 2)   # a ridge down the middle, thin towards the edges
-        ring.append(np.array([ridge(z) * c * (1 - flat) + math.copysign(edge * abs(c) ** .45, c) * flat, half(z) * n, z]))
-    rings.append(ring)
-o.loft(rings, 'oar_wood', plank=(.42, .54))   # the plainest board of the scan
-oar = o.done('oar_LOD0')   # the second layout: two spots of boat_worn, dark and smooth where hands hold it
-layer = oar.data.uv_layers.new(name='UV2'); co = oar.data.vertices; layer.data.foreach_set('uv', [q for f in oar.data.polygons for l in f.loop_indices for q in ((62 if all(-co[k].co.y < -.48 for k in f.vertices) else 20) / 2048, 20 / 2048)]); oar.data.uv_layers['UVMap'].active = True; export('oar', [oar, lod(oar, 'oar_LOD1', 160)])
 if 'look' in args:
     kit.clean(); [bpy.data.meshes.remove(m) for m in list(bpy.data.meshes)]; [bpy.data.materials.remove(m) for m in list(bpy.data.materials)]; folder = args[args.index('look') + 1]; kit.sky((.8, 0, .9), 4.2)
-    for name, at in (('boat', (0, 0, .19)), ('oar', (1.35, .3, .05))):
+    for name, at in (('boat', (0, 0, .19)),):
         was = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=f'{out}/{name}.fbx')
         for o in set(bpy.data.objects) - was:
             o.hide_render = not o.name.endswith('LOD0')
             if o.name.endswith('LOD0'): w = o.matrix_world.copy(); o.parent = None; o.matrix_world = kit.Matrix.Translation(at) @ w
     for m in bpy.data.materials:
         if m.name == 'rope': m.name = 'cord'
-    kit.dress({'planks_warm': ('boat_plank', (1, 1, 1), 1), 'planks_grey': ('boat_plank', (.8, .84, .86), 1), 'boat_wood': ('boat_plank', (.84, .77, .70), 1), 'oar_wood': ('boat_plank', (1, .96, .9), 1), 'boat_iron': (None, (.05, .04, .035), .4), 'leather': (None, (.05, .03, .02), .45), 'cord': (None, (.3, .24, .16), .1)})
+    kit.dress({'planks_warm': ('boat_plank', (1, 1, 1), 1), 'planks_grey': ('boat_plank', (.8, .84, .86), 1), 'boat_wood': ('boat_plank', (.84, .77, .70), 1), 'boat_iron': (None, (.05, .04, .035), .4), 'cord': (None, (.3, .24, .16), .1)})
     for m in bpy.data.materials:   # the second layer as the game lays it on
         if m.name.split('.')[0] in ('boat_plank', 'boat_wood', 'planks_warm', 'planks_grey'):
             t = m.node_tree; b_ = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED'); uv = t.nodes.new('ShaderNodeUVMap'); uv.uv_map = 'UV2'; i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(out + '/boat_worn.png', check_existing=True); i.image.colorspace_settings.name = 'Non-Color'; i.image.alpha_mode = 'CHANNEL_PACKED'; t.links.new(uv.outputs[0], i.inputs[0]); sep = t.nodes.new('ShaderNodeSeparateColor'); t.links.new(i.outputs[0], sep.inputs[0])

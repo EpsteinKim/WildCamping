@@ -63,6 +63,27 @@ Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shou
 - Rejected: a thumb laid aside along the belly; an elbow level with the eye for the tail hand.
 - Items of HandsReview (Logs/hands/what.txt, at most two a run): Full with Verdict / Fishes / Lights / ByFire (1440p stills for a judge), Films (three strips), Contact, ByLamp, DoingsLake, DoingsCamp.
 
+## The hands without a fish (2026-12-25)
+Strips of eight, `HandsReview.BareLake` / `BareMatch` / `BareStick` / `BareLamp` / `BareLog` / `BareRest` (two a run), and `Full,BareLooks` for large ones. In a strip the light on the hands is only right after `Bounce.Refresh` (`Lit`).
+- Roasting stick: `Grips.Stick` (job `stick` in Tools/hands/holds.py): thumb on top of it, the wrist on the shoulder's side. A fist round it showed three dark holes from above. While it turns the wrist goes over with the stick for 0.7 of each 75 degrees and slips back with the fingers a little open (`stroke` in Camper.Roast).
+- Lantern: held 10 cm higher (Lantern.Tick), so that it hangs in the picture and not only a grey fist.
+- Match: `Matches.Light` looks for a place at the wood where neither head, fingers nor wrist go behind a log (`Campfire.Hides`); the flame leans from the eye, or seen from above it is a dot.
+- Log: the hands go by the bounds of the wedge itself, the fist over its top at the right end (`TakeLog`); before, by a round bar of 62 mm that no log is. From standing height the arm ends short of the pile, so the body bows as far as the arm lacks (`stoop` in Camper), and the log lies still until the hand has closed on it.
+- By the fire: sitting within 3 m of it when `Warmth.ColdAt` is over 0.1 (about 20 to 11 o'clock) and nothing is in hand, the rod is laid by and the hands are held out, rubbed and sink again (Warming.cs). A line in the water keeps the rod in the hand (`Angler.Thrown`). It changes no number of the game.
+- A pinch opens by 14 degrees at the knuckle, not as a fist does (HandHold.Place): the forefinger shot up straight.
+- From empty hands to the next thing the hand goes over in 0.3 s (`HandHold.Empty`).
+- Tried and taken out again, both on the fish: (1) the tail hand 12 mm further up the fish: the upper lobe of the tail fin still comes out through the back of the hand (Logs/hands/321 and 335, touch.jpg). It lies across the wrist, so the fin has to bend or the forearm to come more from the side. (2) The thumb of the belly hand turned to where it is least deep: on the catfish still 19.6 mm in (Contact, runs 335 and 340), and scored by the thumb's own joints it sent a fingertip over the back of a char. Perhaps `Fish.Off` and the catfish's mesh differ there: measure again with fish-art's new body.
+- In these strips the first two frames after the start have the hands too dark: the camera's exposure comes back two frames late. In the game it is read all the time.
+- Still odd: the edges of the fingers before the fire are cream where flesh glows red; by the lantern worm and hook are dark before dark water.
+
+## The holds as the angler sees them (2026-12-25)
+- Tail hand (`Hands.Tail`): copied from an angler's own eye, YouTube 7lYG4CjzNOE at 1246 to 1261 s. Forearm from the lower right (elbow 0.9, -0.25, -0.35), hand 25 degrees aslant towards the head, turned 20 degrees down at most (60 before: a lump without fingers), thumb on the near flank. Seen are thumb, the web, three fingertips below and the tail fin; four knuckles are not, nor in the footage. The fish lies with its tail a little lower and nearer (`Armful`).
+- A small fish (`Palmed`) lies aslant over the open fingers, head to the forefinger, forearm from the left, palm to the eye, as in the minnow photograph. Letting go it turns into the old open palm (`lowered`).
+- One hand in the air: the belly bears on the fingers (`Press`, up to 1.2 cm three times), or index and middle finger hooked round nothing.
+- Letting go: with one hand the hold changes while it goes down (`Borne`), and only free of the hook the hand swings the fish to the left (`Across`, 1.4 s; 0.6 s for both before looked like a flip through the fish). With both, `Hookless` comes 0.95 s later, so that the belly hand lays the fish down before it goes to the mouth. In the water a hand needs 0.35 s for its own width; to the rod about 1 s. Once the fish is in the hand the rod sinks over 1.1 s (`hanging`).
+- Touch (Contact, run 321), belly hand in both arms: palm 5 mm at most (catfish 10 deep), four fingers within 4; its thumb hangs 3 to 8 mm off, 13 to 14 on carp and taimen, unseen from the eye. Tail hand: palm, thumb and first finger within 6 (palm of the crucian 12); ring and little finger of crucian and mandarin fish 17 to 33 off, outside the fin.
+- Films under water are to be judged only once `shore` bends by the true depth.
+
 ## Lighting the fire (Camp/Matches.cs, 2026-12-24)
 - E at a cold fire with wood: down on a knee, a match struck on the box (1.1 s), under the wood (2 s), the fire takes (2.9 s), shaken out and thrown in. A second E once the match burns (1.17 s), or a step begun after the key, breaks it off; nothing burns then. An E before that is ignored: players pressed again because nothing burned yet, and that put an end to it. In rain the left hand is held round the flame (strip-match-rain, strip-match-broken).
 - `match` and `matchbox` are parents whose z runs to the head; the models in them are turned by 180 degrees. After the stroke the picture is shifted by 18 mm to the burnt match. Made by Tools/make_matches.py, put on the player by CampLifeBuilder.Matchbox.

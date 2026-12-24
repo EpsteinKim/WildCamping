@@ -87,8 +87,9 @@ public class SpeciesTests
         foreach (var s in Species.All.Where(s => !s.spared))
             foreach (float kg in new[] { s.haunts.Min(h => h.small), s.haunts.Max(h => h.large) })
             {
-                // As HotStone cuts it: a small one whole, a larger one as two fillets.
-                bool whole = kg <= Platter.Whole;
+                // HotStone takes only a fish that lies on it whole; a longer one goes on the stick (its own tests).
+                if (kg > Platter.Whole) continue;
+                bool whole = true;
                 var on = new Platter();
                 var piece = new Platter.Piece { food = Food.Fish, kind = s.name, whole = whole, kg = whole ? kg : Mathf.Clamp(kg * 0.3f, 0.09f, 0.17f), slot = on.Free(whole) };
                 on.pieces.Add(piece);

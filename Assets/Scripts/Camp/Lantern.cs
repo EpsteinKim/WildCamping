@@ -104,7 +104,7 @@ public class Lantern : Chore
         flame.intensity = (carried ? Carried : Standing) * (Low ? Turned : 1);
         flame.range = carried ? 1.5f : 7;
         beam.enabled = on;
-        Bounce.Lamp = on && carried ? Mathf.CorrelatedColorTemperatureToRGB(beam.colorTemperature) * 0.15f : Color.black; // by eye: at 0.4 the hand lost its shape
+        Bounce.Lamp = on && carried ? Mathf.CorrelatedColorTemperatureToRGB(beam.colorTemperature) * 0.22f : Color.black; // by eye: at 0.4 the hand lost its shape
         beam.intensity = boat ? InBoat : Low ? Beam * Turned : Beam; // there the hands are close before it
         beam.cookie = carried ? inHand : standing;
         beam.transform.SetPositionAndRotation(flame.transform.position + Vector3.up * (carried ? 0 : Over), Level);
@@ -255,7 +255,7 @@ public class Lantern : Chore
         }
         var hang = Quaternion.Euler(swing, 20, roll);
         // Held out so far that one sees it hang from the hand, its flame at the lower edge of the view.
-        if (reach >= 1) grip.Hold(dt, new Vector3(-0.32f, -0.2f, 0.55f) + hang * Vector3.down * top, hang, 0.8f);
+        if (reach >= 1) grip.Hold(dt, new Vector3(-0.35f, -0.1f, 0.52f) + hang * Vector3.down * top, hang, 0.8f);
         beam.transform.SetPositionAndRotation(flame.transform.position, Level); // it swings along, its light stays level
         // Its strength is meant for level ground. What rises before it stood in the full beam, and the pale sand of a path up a bank burnt.
         beam.intensity = Mathf.MoveTowards(beam.intensity, Beam * Mathf.Lerp(1, 0.5f, Mathf.InverseLerp(0.3f, 0.9f, Mathf.Max(Rise(-40), Rise(40)))), Beam * dt);

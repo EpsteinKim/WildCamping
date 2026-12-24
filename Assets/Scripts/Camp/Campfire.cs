@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 /// Shows a FireSim: flame, sparks, smoke, light, charring logs and the glowing bed under them.
@@ -142,6 +143,19 @@ public class Campfire : MonoBehaviour
         return true;
     }
 
+    /// Whether a log lies between an eye and a place in the hearth.
+    public bool Hides(Vector3 eye, Vector3 at)
+    {
+        var sight = at - eye;
+        foreach (var w in woods)
+            for (int k = -3; k <= 3; k++)
+            {
+                var p = w.body.position + w.body.forward * (0.065f * k);
+                if ((p - eye - sight * Mathf.Clamp01(Vector3.Dot(p - eye, sight) / sight.sqrMagnitude)).sqrMagnitude < 0.085f * 0.085f) return true;
+            }
+        return false;
+    }
+
     /// Takes over a log from the hand; it swings over and settles on the stack. False when the fire is full.
     public bool Feed(Transform held) => Lay(held);
 
@@ -165,7 +179,7 @@ public class Campfire : MonoBehaviour
         Find(wood);
         if (held) return;
         Stack();
-        (wood.body.localPosition, wood.body.localRotation) = (wood.at, wood.turn);
+        (wood.body.localPosition, wood.body.localRotation) = (wood.at + pushed, wood.turn);
     }
 
     const float Bed = 0.03f; // the ashes the lowest logs lie in
@@ -219,14 +233,31 @@ public class Campfire : MonoBehaviour
     void Stack()
     {
         for (int i = 0; i < woods.Count; i++) Lie(i);
+        float reach = Free;
+        if (cleared > 0) foreach (var w in woods) reach = Mathf.Max(reach, Vector3.Dot(w.at, cookSide) + Half(w) * Mathf.Abs(Vector3.Dot(w.along, cookSide)) + Wide(w) * 0.5f);
+        pushed = cookSide * (Mathf.Max(Free - reach, -0.25f) * Mathf.SmoothStep(0, 1, cleared));
     }
+
+    // While something roasts the wood lies on the far side, across the cook's view, as one pushes it there to roast over the coals (Rake).
+    Vector3 cookSide; // the way to the cook from the middle
+    float cleared; // 0 to 1
+    Vector3 pushed, shift; // how far the stack is to go, and how far the flames went with it
+    const float Free = 0.05f; // from the middle, no wood lies further to the cook's side
+    static readonly float[] Across = { 0, 0, 32, -32, 0, 12 }; // degrees by which the logs of each place cross there: enough to bear each other, too little to reach over the coals
 
     void Lie(int index)
     {
         var w = woods[index];
         int level = w.place / 2;
         float side = w.place % 2 == 0 ? -1 : 1, slant = level > 0 && side > 0 ? (level % 2 == 0 ? -38 : 38) : 0;
-        var pair = Quaternion.Euler(0, level % 2 * 90 + 25 + Mathf.Sin((w.place / 2 * 2 + 1) * 7) * 8, 0);
+        float yaw = level % 2 * 90 + 25 + Mathf.Sin((w.place / 2 * 2 + 1) * 7) * 8;
+        if (cleared > 0)
+        {
+            float share = Mathf.SmoothStep(0, 1, cleared);
+            yaw += (Mathf.Repeat(Mathf.Atan2(cookSide.x, cookSide.z) * Mathf.Rad2Deg - yaw, 180) - 90) * share; // the short way round to lying across the cook's view
+            slant = Mathf.Lerp(slant, Across[Mathf.Min(w.place, Across.Length - 1)], share);
+        }
+        var pair = Quaternion.Euler(0, yaw, 0);
         var at = pair * new Vector3(side * ((level == 0 ? 0.095f : side < 0 ? 0.06f : 0.035f) + 0.015f * Mathf.Sin(w.seed * 3)), 0, 0.02f * Mathf.Sin(w.seed * 5));
         w.along = pair * Quaternion.Euler(0, slant + Mathf.Sin(w.seed * 7) * 6, 0) * Vector3.forward;
         float height = Bed;
@@ -329,13 +360,14 @@ public class Campfire : MonoBehaviour
         if (was && !Sim.Lit) WentOut?.Invoke();
         float flames = Sim.Flame, coals = Sim.Coals;
 
+        Clear(dt);
         Top = 0.12f;
         Stack();
         for (int i = woods.Count - 1; i >= 0; i--)
         {
             var w = woods[i];
             if (w.log.Burnt >= 1) { if (w.looks.Length > 0) painted.Remove(w.looks[0]); Discard(w.body.gameObject); woods.RemoveAt(i); continue; }
-            var (at, turn) = (w.at, w.turn);
+            var (at, turn) = (w.at + pushed, w.turn);
             if (w.air > 0)
             {
                 w.air = Mathf.Max(0, w.air - dt);
@@ -369,11 +401,11 @@ public class Campfire : MonoBehaviour
         if (!burning) flame.sharedMaterial = burning = new Material(flame.sharedMaterial);
         burning.SetVector(FireId, new Vector4(flames, coals, breeze.x * 0.24f, breeze.z * 0.24f));
         burning.SetVector(BoxId, flame.transform.lossyScale);
-        if (flames > 0 && (!map || clock - mapped > 0.4f || clock < mapped)) Map();
+        if (flames > 0 && (!map || clock - mapped > (cleared is > 0 and < 1 ? 0.05f : 0.4f) || clock < mapped)) Map();
         // From a flame as long as a finger to the whole fire.
         float grown = Mathf.Clamp01(Sim.Age / 6);
         Shader.SetGlobalFloat(SmallId, Mathf.Lerp(0.25f, 1, grown)); // the smoke reads it too
-        flame.transform.localPosition = Vector3.Lerp(middle + touched - Vector3.up * 0.08f, middle, grown); // its foot stands 6 cm up
+        flame.transform.localPosition = Vector3.Lerp(middle + touched - Vector3.up * 0.08f, middle, grown) + shift; // its foot stands 6 cm up
         bool burns = flames + coals > 0.02f;
         if (flame.enabled != burns) flame.enabled = burns;
 
@@ -392,7 +424,7 @@ public class Campfire : MonoBehaviour
         float wanted = grilling ? Top + 0.3f + 0.04f * flicker : Top + 0.35f + 0.1f * flicker;
         if (pot.w > 0) wanted = Mathf.Min(wanted, transform.InverseTransformPoint(pot).y - 0.06f - 0.08f);
         lightHeight = Mathf.MoveTowards(lightHeight < 0 ? wanted : lightHeight, Mathf.Max(wanted, 0.12f), dt * 0.6f);
-        glow.transform.localPosition = new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), lightHeight, breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
+        glow.transform.localPosition = shift + new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), lightHeight, breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
         if (grown < 1) glow.transform.localPosition = Vector3.Lerp(touched + Vector3.up * 0.35f, glow.transform.localPosition, grown); // nearer, it burnt the logs beside it white
 
         var drift = new Vector3(breeze.x, 0, breeze.z);
@@ -407,7 +439,7 @@ public class Campfire : MonoBehaviour
         rate.rateOverTime = Sim.Lit ? 20 + 20 * (1 - grown) + 10 * Mathf.Min(1, raw) + 8 * Mathf.Clamp01(coals - flames) + 12 * steam : 0;
         var look = smoke.main;
         look.startColor = new Color(0.62f, 0.62f, 0.63f, 0.12f + 0.2f * Mathf.Min(1, raw) + 0.1f * Mathf.Clamp01(1 - flames * 2) + 0.16f * steam + 0.45f * (1 - grown));
-        smoke.transform.localPosition = Vector3.Lerp(touched + Vector3.up * 0.06f, new Vector3(breeze.x * 0.15f, 0.35f + 0.4f * flames, breeze.z * 0.15f), grown);
+        smoke.transform.localPosition = Vector3.Lerp(touched + Vector3.up * 0.06f, new Vector3(breeze.x * 0.15f, 0.35f + 0.4f * flames, breeze.z * 0.15f) + shift, grown);
         // A thread at first, white from the twigs on and soon torn.
         look.startLifetime = new ParticleSystem.MinMaxCurve(lasts.x * Mathf.Lerp(0.3f, 1, grown), lasts.y * Mathf.Lerp(0.3f, 1, grown));
         look.startSize = new ParticleSystem.MinMaxCurve(puff.x * Mathf.Lerp(0.12f, 1, grown), puff.y * Mathf.Lerp(0.12f, 1, grown));
@@ -474,38 +506,63 @@ public class Campfire : MonoBehaviour
     bool showMirror, shownMirror;
     float showKelvin = 1900, showWarm = 0.3f;
 
-    GameObject raked;
+    Transform[] raked;
     Renderer[] rakedLooks;
+    Vector3 rakedAt;
+    bool raking;
 
-    /// Coals raked out to the near side to grill over (Camper), shown while something grills there; `fat` 0..1 is how often its drops flare on them.
-    /// None (null) takes them back into the fire.
     /// A drop of fat fell on the raked coals and flared (CampSounds spits).
     public event Action<Vector3> Dripped;
 
+    /// Coals raked out to the near side to grill over (Camper), shown while something grills there; `fat` 0..1 is how often its drops flare on them.
+    /// None (null) takes them back into the fire. The wood is pushed to the far side as they come out (Clear).
     public void Rake(Vector3? at, float fat, float dt)
     {
-        if (at is not { } p) { if (raked && raked.activeSelf) raked.SetActive(false); return; }
-        if (!raked)
-        {
-            // A flat bed two or three coals deep and 36 cm across (Tools/make_coals.py), in its own ash.
-            raked = Instantiate(rakedShape, transform);
-            raked.name = "raked coals";
-            rakedLooks = raked.GetComponentsInChildren<Renderer>();
-        }
-        if (!raked.activeSelf) raked.SetActive(true);
-        // On the ash of the hearth, which slopes down from its middle (Tools/make_coals.py, ground).
-        var away = new Vector2(p.x - transform.position.x, p.z - transform.position.z);
-        raked.transform.SetPositionAndRotation(new Vector3(p.x, transform.position.y + 0.034f * (1 - Mathf.Min(1, away.sqrMagnitude * 4)) + 0.012f * Mathf.Exp(-away.sqrMagnitude / (0.15f * 0.15f)) - 0.004f, p.z), Quaternion.FromToRotation(Vector3.up, new Vector3(away.x * 0.27f, 1, away.y * 0.27f)));
-        // As red as what cooks over them is hot (0.45 m over the heap, where Camper begins to roast): over a fresh fire, whose heap is not yet coals, burning ends were raked out, and black they seemed to cook by nothing.
-        Paint(rakedLooks, 1, Mathf.Clamp01(Sim.HeatAt(new Vector3(0, 0.45f, 0), Vector3.down) / 110), 0.5f, 1);
+        raking = at.HasValue;
+        if (at is not { } p) return;
+        rakedAt = p;
         // A drop of fat on the coals flares up for a moment.
-        if (Sim.Lit && UnityEngine.Random.value < dt * fat * 3)
+        if (raked != null && Sim.Lit && UnityEngine.Random.value < dt * fat * 3)
         {
-            var spot = raked.transform.position + Vector3.up * 0.03f + UnityEngine.Random.insideUnitSphere * 0.05f;
+            var spot = raked[0].position + Vector3.up * 0.03f + UnityEngine.Random.insideUnitSphere * 0.05f;
             if (sparks.main.simulationSpace == ParticleSystemSimulationSpace.Local) spot = sparks.transform.InverseTransformPoint(spot);
             sparks.Emit(new ParticleSystem.EmitParams { position = spot, velocity = Vector3.up * 0.5f, startSize = 0.0015f, startLifetime = 0.35f, applyShapeToPosition = false }, 2);
-            Dripped?.Invoke(raked.transform.position); // and it spits
+            Dripped?.Invoke(raked[0].position); // and it spits
         }
+    }
+
+    /// The wood goes aside and the coals come out of the ash in a second and a half, and back when nothing roasts any more.
+    void Clear(float dt)
+    {
+        var to = Vector3.ProjectOnPlane(rakedAt - transform.position, Vector3.up).normalized;
+        var here = transform.InverseTransformDirection(to);
+        if (raking && cleared == 0) cookSide = here;
+        // A cook who walks round the fire: first back, then to the other side.
+        cleared = Mathf.MoveTowards(cleared, raking && Vector3.Angle(cookSide, here) < 60 ? 1 : 0, dt / 1.5f);
+        shift = Vector3.Lerp(shift, pushed, 1 - Mathf.Exp(-3 * dt));
+        bool shown = cleared > 0;
+        if (raked == null)
+        {
+            if (!shown) return;
+            // Two flat beds two or three coals deep (Tools/make_coals.py), each red a hand's breadth across, end to end.
+            raked = new[] { Instantiate(rakedShape, transform).transform, Instantiate(rakedShape, transform).transform };
+            foreach (var bed in raked) bed.name = "raked coals";
+            rakedLooks = Array.ConvertAll(raked, bed => bed.GetComponentsInChildren<Renderer>()).SelectMany(l => l).ToArray();
+        }
+        foreach (var bed in raked) if (bed.gameObject.activeSelf != shown) bed.gameObject.SetActive(shown);
+        if (!shown) return;
+        // They lie where one who stands there sees the fish against the ground, along it, so that red shows on both sides of it.
+        var along = Quaternion.Euler(0, -24, 0) * -to * 0.07f;
+        for (int i = 0; i < raked.Length; i++)
+        {
+            // On the ash of the hearth, which slopes down from its middle and up again to the stones (Tools/camp/kit.py, hearth_floor).
+            var p = rakedAt - to * 0.08f + Vector3.Cross(to, Vector3.up) * 0.05f + along * (i == 0 ? -1 : 1);
+            var away = new Vector2(p.x - transform.position.x, p.z - transform.position.z);
+            float high = 0.034f * (1 - Mathf.Min(1, away.sqrMagnitude * 4)) + 0.012f * Mathf.Exp(-away.sqrMagnitude / (0.15f * 0.15f)) + 0.012f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.3f, 0.42f, away.magnitude)) - 0.004f - 0.05f * (1 - Mathf.SmoothStep(0, 1, cleared));
+            raked[i].SetPositionAndRotation(new Vector3(p.x, transform.position.y + high, p.z), Quaternion.FromToRotation(Vector3.up, new Vector3(away.x * 0.27f, 1, away.y * 0.27f)) * Quaternion.Euler(0, 140 * i, 0));
+        }
+        // As red as what cooks over them is hot (0.45 m over the heap, where Camper begins to roast): over a fresh fire, whose heap is not yet coals, burning ends were raked out, and black they seemed to cook by nothing.
+        Paint(rakedLooks, 1, Mathf.Clamp01(Sim.HeatAt(new Vector3(0, 0.45f, 0), Vector3.down) / 110), 0.5f, 1);
     }
 
     void Paint(Renderer[] looks, float burnt, float glowing, float seed, float loose = 0)

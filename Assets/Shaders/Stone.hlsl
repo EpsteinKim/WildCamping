@@ -80,12 +80,12 @@ float4 Heap(float2 p, float2 dx, float2 dy, float size, float drift)
     float4 k = SAMPLE_TEXTURE2D_GRAD(_GroundScree, STONE_SAMPLER, (odd > 0 ? float2(p.y, -p.x) : p) / size + at, (odd > 0 ? float2(dx.y, -dx.x) : dx) / size, (odd > 0 ? float2(dy.y, -dy.x) : dy) / size);
     return odd > 0 ? float4(k.rg, 1 - k.a, k.b) : k;
 }
-// `coarse`: how many blocks four times as large stand out between them. All of one size, it was a paved bank.
+// `coarse`: how many blocks nearly three times as large stand out between them. All of one size, it was a paved bank.
 Look Heaped(float grow, float2 p, float2 dx, float2 dy, float drift, float coarse)
 {
     float size = 3.4 * exp2(floor(grow));
     float next = smoothstep(0.2, 0.8, frac(grow)), least = lerp(0.78, 0.6, coarse);
-    float4 k = lerp(Heap(p, dx, dy, size, drift), Heap(p, dx, dy, size * 2, drift), next), block = lerp(Heap(p, dx, dy, size * 4, drift), Heap(p, dx, dy, size * 8, drift), next);
+    float4 k = lerp(Heap(p, dx, dy, size, drift), Heap(p, dx, dy, size * 2, drift), next), block = lerp(Heap(p, dx, dy, size * 2.7, drift), Heap(p, dx, dy, size * 5.4, drift), next);
     k = lerp(k, block, smoothstep(least, least + 0.1, block.g));
     Look l;
     l.colour = k.r * 3 * (0.3 + 1.2 * k.g); l.slope = float3(k.b * 4 - 2, 0, k.a * 4 - 2); l.mask = float3(0.05, lerp(0.35, 1, k.g), k.g);

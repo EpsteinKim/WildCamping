@@ -206,7 +206,8 @@ public class GroundCover : MonoBehaviour
         {
             var up = data.GetInterpolatedNormal(u, v);
             float y = data.GetInterpolatedHeight(u, v) + origin.y;
-            if (kind >= plants.Length || up.y < 0.8f || y < 0.2f) return;
+            if (kind >= plants.Length || up.y < (kind < Flowers ? 0.68f : 0.8f) || y < 0.2f) return; // turf holds on 45 degrees: bare from 37 on, the slopes by the hut were a green sheet
+            if (up.y < 0.8f) up = (up + Vector3.up).normalized; // there it grows up, not out
             low = Mathf.Min(low, y); top = Mathf.Max(top, y);
             lists[kind].Add(Matrix4x4.TRS(new Vector3(origin.x + u * data.size.x, y, origin.z + v * data.size.z), Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, turn, 0), size));
         }

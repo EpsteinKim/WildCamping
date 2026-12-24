@@ -88,11 +88,11 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float2 upright = Upright(p, lie);
     float pixel = 2.5 * (lie.y > 0.97 ? sqrt(length(sx) * length(sy)) : min(length(sx), length(sy))); // the smallest thing worth drawing, metres
     // The wood's floor frays out into the turf over a metre or two: the paint has cells of two metres, and its edge ran through the grass as if cut.
-    float poor = w[1]; // a third in the open, where the grass stands thin (FloorBuilder.Paint)
+    float poor = w[1]; // a third in the open, where the grass stands thin (FloorBuilder.Paint): below, only more than that frays, or whole slopes were spotted like a leopard
     UNITY_BRANCH if (min(w[0], w[1]) > 0.01 && away < 300)
     {
         float both = w[0] + w[1], share = w[1] / both, fringe = Spots(p.xz, 1.3, pixel) * 0.6 + Spots(p.zx, 0.35, pixel) * 0.4;
-        share = saturate((share - 0.5 + (fringe - 0.5) * 1.5 * saturate((share - 0.3) * 4)) * 2.2 + 0.5);
+        share = saturate((share - 0.5 + (fringe - 0.5) * 1.5 * saturate((share - 0.42) * 6)) * 2.2 + 0.5);
         w[1] = both * share; w[0] = both - w[1];
     }
     UNITY_BRANCH if (min(w[0], w[3]) > 0.01 && p.y > 20 && away < 600) // and the last stones of a fan lie singly in the turf
@@ -134,7 +134,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             UNITY_BRANCH if (rows < 1) // there one looks down on single tufts, which run together the smaller they are to the eye: as strong from afar, they were a leopard's skin
             {
                 float calm = smoothstep(0.12, 0.5, pixel);
-                seen = float2(lerp(smoothstep(0.1, 0.75, Spots(upright, 0.3, pixel)), 0.62, 0.65 * calm), 0.5 + 0.5 * (1 - 0.7 * calm) * (Spots(upright.yx, 0.7, pixel) - 0.5));
+                seen = float2(lerp(smoothstep(0.1, 0.75, Spots(upright, 0.3, pixel)), 0.62, 0.8 * calm), 0.5 + 0.5 * (1 - 0.7 * calm) * (Spots(upright.yx, 0.7, pixel) - 0.5));
             }
             UNITY_BRANCH if (rows > 0)
             {
@@ -143,10 +143,11 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
                 UNITY_BRANCH if (side < 1) met += (1 - side) * Rows(wavy.yx, ray.zx, sink, level, gust);
                 seen = lerp(seen, met, rows);
             }
-            float3 blades = looks[0].colour * float3(0.7, 0.84, 0.56) * lerp(0.12, 1, seen.x) * lerp(0.65, 1.35, seen.y) * lerp(0.75, 1.2, smoothstep(0.35, 0.65, field.r)) * (1 + 0.35 * gust * seen.x);
+            float3 blades = looks[0].colour * float3(0.7, 0.84, 0.56) * lerp(0.12, 1, seen.x) * lerp(0.65, 1.35, seen.y) * lerp(0.75, 1.2, lerp(0.55, smoothstep(0.35, 0.65, field.r), 0.35 + 0.65 * rows)) * (1 + 0.35 * gust * seen.x);
             blades = lerp(blades, Grey(blades) * float3(1.6, 1.3, 0.75), saturate(seen.x * 2.5 - 1.5) * smoothstep(0.4, 0.62, field.a) * 0.55); // heads of straw, more of them in some places
-            looks[0].colour = lerp(looks[0].colour, lerp(ByNight(blades), blades, smoothstep(80, 300, away)), stand); // far slopes are greyed below
+            looks[0].colour = lerp(looks[0].colour, blades, stand);
         }
+        looks[0].colour = lerp(ByNight(looks[0].colour), looks[0].colour, smoothstep(80, 300, away)); // or it is a billiard table under the moon; far slopes are greyed below
     }
     UNITY_BRANCH if (w[1] > 0.01)
     {
@@ -181,9 +182,10 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         // From afar, litter in the open is half overgrown.
         looks[1].colour = lerp(looks[1].colour, float3(0.034, 0.04, 0.017), 0.6 * saturate((away - 30) / 200));
     }
+    float lying = lerp(Lying, 0.95, smoothstep(780, 850, p.y)); // round the tarn one walks on slopes of 30 to 40 degrees: from the side its lichen was drawn out to streaks
     UNITY_BRANCH if (w[2] > 0.01 && away < 150)
     {
-        looks[2] = Wall(_Splat2, _Normal2, _Mask2, 4, rockLevel, bent, sx, sy, lay);
+        looks[2] = Wall(_Splat2, _Normal2, _Mask2, 4, rockLevel, bent, sx, sy, lay, false, lying);
         looks[2].colour *= _DiffuseRemapScale2.rgb;
     }
     UNITY_BRANCH if (w[3] > 0.01)
@@ -209,14 +211,14 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
                 heap = Heaped(0.6 * log2(max(away, 7) / 20) + coarse - 0.6, bent.xz, dx.xz, dy.xz, near.b, coarse);
                 heap.colour *= lerp(0.85, 1, smoothstep(150, 900, away)); // the shade in all the gaps
             }
-            stones.colour = lerp(stones.colour, heap.colour, fan) * float3(0.168, 0.161, 0.151) * (0.4 + 0.5 * near.a + 0.7 * Cloud(q.yx / 43).g) * lerp(0.6, 1.4, shape.g);
+            stones.colour = lerp(stones.colour, heap.colour, fan) * float3(0.158, 0.146, 0.13) * (0.4 + 0.5 * near.a + 0.7 * Cloud(q.yx / 43).g) * lerp(0.6, 1.4, shape.g);
             stones.slope = lerp(stones.slope, heap.slope, fan); stones.mask = lerp(stones.mask, heap.mask, fan);
             looks[3] = Mix(looks[3], stones, scree);
         }
     }
     UNITY_BRANCH if (w[4] > 0.01 && away < 150)
     {
-        looks[4] = Wall(_Splat5, _Normal5, _Mask5, 5, rockLevel, bent, sx, sy, lay);
+        looks[4] = Wall(_Splat5, _Normal5, _Mask5, 5, rockLevel, bent, sx, sy, lay, false, lying);
         looks[4].colour *= _DiffuseRemapScale5.rgb * lift;
     }
 

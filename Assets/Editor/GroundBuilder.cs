@@ -233,6 +233,7 @@ public static class GroundBuilder
                 {
                     var p = new Vector2(x * cell - size / 2, z * cell - size / 2);
                     float off = Mathf.Min((p - Sites.Foot).magnitude, (p - Sites.Pond).magnitude, (p - Basins.Centre).magnitude + 10); // the climb begins on the ground as it was, and pond and spring keep their shores
+                    h[z, x] += Mathf.Max(0, level[z, x] - h[z, x]) * Soft(16, 8, (p - new Vector2(1495, -311)).magnitude); // a nook in the rock that looked like a hole from the way to the spring
                     h[z, x] += Mathf.Clamp(level[z, x] - h[z, x], 0, 3 / Landscape.Height) * Soft(0.2f, 0.7f, strewn[z * (res - 1) / (n - 1), x * (res - 1) / (n - 1)]) * Soft(40, 70, off);
                 }
             });

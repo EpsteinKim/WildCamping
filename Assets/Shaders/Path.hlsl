@@ -43,7 +43,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float middle = smoothstep(0.45, 0.8, trod + (earth - 0.25) * 0.5 - (needles.mask.b - 0.45) * 0.5);
     float3 rotten = surfaceData.baseColor * lerp(float3(0.21, 0.165, 0.13), float3(0.25, 0.21, 0.175), smoothstep(0.45, 0.95, trod + (earth - 0.25) * 0.8)) * lerp(1, float3(0.74, 0.7, 0.66), day);
     float3 heaped = needles.colour * (0.25 + 1.75 * needles.mask.b) * float3(0.52, 0.45, 0.35);
-    soil = ByNight(lerp(soil, lerp(heaped, rotten, middle), input.color.a)) / lerp(0.85, 1, SkyShare()); // its colour goes by night, not its light
+    soil = lerp(soil, lerp(heaped, rotten, middle), input.color.a);
+    soil = lerp(ByNight(soil) / lerp(0.85, 1, SkyShare()), soil * float3(1.1, 1, 0.86), 0.7 * input.color.a * (1 - SkyShare())); // its colour goes by night, not its light; under firs it stays earth, or the moon made blue gravel of it
     fir *= 1 - middle;
     // Over gravel, grit of the same stones, darker the more it is trodden.
     float fill = smoothstep(0.1, -0.1, stones.mask.b - (0.2 + 0.55 * trod));
@@ -52,6 +53,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // High up feet have worn the lichen off and crushed what they press flat: there it is the paler line. Snow is trodden grey, with grit in it.
     float height = smoothstep(600, 800, p.y);
     float3 worn = lerp(stones.colour * 0.9, lerp(grit.colour, lerp(surfaceData.baseColor, Grey(surfaceData.baseColor), 0.8 * height), 0.35) * lerp(lerp(0.7, 0.4, saturate(trod)), 1.25, height), fill);
+    // Up there it is grit and dust of the brown rock it lies on, with every splinter to be seen: blended into one grey it was cement.
+    float3 dust = Grey(grit.colour) * (0.3 + 1.5 * grit.mask.b) * lerp(1.1, 1.6, Cloud(p.xz / 5.3).b) * float3(1.08, 0.98, 0.86);
+    worn = lerp(worn, lerp(stones.colour * float3(1, 0.93, 0.82), dust, smoothstep(0.1, -0.1, stones.mask.b - (0.1 + 0.4 * trod))), height);
     worn = lerp(worn, float3(0.4, 0.41, 0.43) * (0.6 + 0.6 * grit.mask.b), input.color.b * smoothstep(0.75, 0.45, stones.mask.b));
     float3 slope = lerp(stones.slope, grit.slope * 0.7, fill);
     surfaceData.baseColor = lerp(soil, worn, gravel);

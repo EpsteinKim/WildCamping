@@ -408,9 +408,9 @@ public static class PlacesBuilder
             {
                 float t = s / (wide - 1f) * 2 - 1;
                 var q = line[i] + new Vector2(-d.y, d.x) * t * half;
-                float y = Y(q.x, q.y) + 0.05f * (1 - t * t) - 0.015f;
+                float y = Y(q.x, q.y) + 0.02f + 0.02f * (1 - t * t);
                 verts.Add(new Vector3(q.x, i < 7 ? Mathf.Max(y, Mathf.Min(Sites.PondLevel - 0.02f, y + 0.1f)) : y, q.y));
-                uv.Add(new Vector2(t * half * 0.4f, -i * 0.24f));
+                uv.Add(new Vector2(t / 2 + 0.5f, -i * 0.45f));
                 if (i == 0 || s == 0) continue;
                 int a = i * wide + s;
                 tris.AddRange(new[] { a, a - 1, a - wide, a - 1, a - wide - 1, a - wide });
@@ -426,6 +426,13 @@ public static class PlacesBuilder
         wet.SetColor("_BaseColor", new Color(0.02f, 0.025f, 0.025f, 0.5f));
         wet.SetFloat("_NormalScale", 0.9f);
         wet.SetFloat("_SurfaceType", 1);
+        // It thins out to both sides. Where it dived into the ground instead, the corners of both cut it off like broken glass.
+        var thin = new Texture2D(64, 4, TextureFormat.RGBA32, true, false) { wrapModeU = TextureWrapMode.Clamp };
+        thin.SetPixels(Enumerable.Range(0, 256).Select(i => new Color(1, 1, 1, Mathf.SmoothStep(0, 1, (1 - Mathf.Abs(i % 64 / 31.5f - 1)) * 1.8f))).ToArray());
+        thin.Apply();
+        AssetDatabase.CreateAsset(thin, World + "Spill edge.asset");
+        wet.SetTexture("_BaseColorMap", thin);
+        wet.SetFloat("_EnableBlendModePreserveSpecularLighting", 0); // else the sky lies blue on what is thinned out as well
         HDMaterial.ValidateMaterial(wet);
         var go = new GameObject("Spill", typeof(MeshFilter), typeof(MeshRenderer), typeof(Trickle));
         go.transform.SetParent(root, false);
@@ -950,6 +957,11 @@ public static class PlacesBuilder
             mesh.RecalculateBounds();
             EditorUtility.SetDirty(mesh);
         }
+        // The pond's overflow was laid on the ground as it was before Refine.
+        var spill = GameObject.Find("Spill").GetComponent<MeshFilter>().sharedMesh;
+        spill.vertices = spill.vertices.Select((v, i) => i < 7 * 5 ? v : On(Flat(v), 0.02f + 0.01f * (2 - Mathf.Abs(i % 5 - 2)))).ToArray();
+        spill.RecalculateNormals();
+        EditorUtility.SetDirty(spill);
         Physics.SyncTransforms();
         var gone = new HashSet<GameObject>();
         for (int i = 1; i < line.Count; i++)

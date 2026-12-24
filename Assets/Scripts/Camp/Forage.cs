@@ -487,7 +487,7 @@ public class Forage : Chore
         pouch.Put(picking.food);
         if (Baiting.Is(picking.food)) Hint.Once("bait", "Tab  주머니를 펴서 미끼를 바늘에 꿸 수 있습니다");
         if (picking.food is Food.Feather or Food.Hair) Hint.Once("tying stuff", "깃털과 사슴 털이 모이면 모닥불 곁에서 Tab  주머니를 펴 플라이를 맬 수 있습니다");
-        taken[picking.key] = Save.Clock() + 26 + picking.key % 37; // hours
+        taken[picking.key] = Save.Clock() + (picking.key % 256 is 201 or 209 ? 10 : 26 + picking.key % 37); // hours; under the log and the slab that are there for certain others have crept by the next morning
         picking.food = (Food)(-1);
         picking = null;
         eye.localPosition = lean;

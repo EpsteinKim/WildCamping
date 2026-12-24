@@ -490,21 +490,26 @@ public class HotStone : Chore
         {
             // Small puffs born over the whole piece, 2 cm at birth and 18 when they fade 40 to 60 cm up, as the campfire's (not cotton balls).
             var made = steam.main;
-            made.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.18f);
-            made.startLifetime = new ParticleSystem.MinMaxCurve(1.1f, 1.6f);
+            made.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.08f);
+            made.startLifetime = new ParticleSystem.MinMaxCurve(1.3f, 1.9f);
             var grow = steam.sizeOverLifetime;
-            grow.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.12f), new Keyframe(0.5f, 0.55f), new Keyframe(1, 1)));
+            grow.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.3f), new Keyframe(0.5f, 0.65f), new Keyframe(1, 1)));
             var born = steam.shape;
-            born.radius = 0.05f;
+            born.radius = 0.04f;
+            // Drawn stretched along their rise, many thin overlapping wisps join into a rising thread: round, they read as cotton balls in every verdict.
+            var drawn = steam.GetComponent<ParticleSystemRenderer>();
+            drawn.renderMode = ParticleSystemRenderMode.Stretch;
+            drawn.velocityScale = 0.4f;
+            drawn.lengthScale = 2.2f;
             puffsSized = true;
         }
         if (act != Act.Eat) steam.transform.position = (smoky != null ? Middle(smoky, 0) : slab.position) + Vector3.up * 0.02f;
         var rate = steam.emission;
         float smoke = smoky != null ? most : 0;
-        rate.rateOverTime = On.Steam * 10 + smoke * 18 + dancing * 26; // ten to twenty puffs alive when it burns
+        rate.rateOverTime = On.Steam * 14 + smoke * 40 + dancing * 26; // forty to seventy thin wisps alive when it burns, a few square centimetres each
         var main = steam.main;
         float grey = Mathf.Lerp(0.92f, 0.72f, smoke); // fish smoke is a pale blue-grey, seen against the dark stone
-        main.startColor = new Color(grey, grey, grey, Mathf.Clamp(0.22f * On.Steam + 1.5f * smoke + 0.3f * dancing + 0.25f * spit, 0.06f, 0.9f)); // few and small: each the denser
+        main.startColor = new Color(grey, grey, grey, Mathf.Clamp(0.18f * On.Steam + 0.6f * smoke + 0.3f * dancing + 0.2f * spit, 0.05f, 0.55f)); // many and thin: each faint, together a thread
 
         // Wet stone is dark and shines; heat drives the damp out and leaves it pale.
         float dry = Laid ? Mathf.InverseLerp(40, 160, sim.SlabHeat) : 0, wet = Mathf.Max(sim.SlabWet, Laid ? 0 : Weather.Now.Wet) - dry * 0.25f;
@@ -646,7 +651,7 @@ public class HotStone : Chore
         {
             Camper.Paint(block, s.bodies[0].GetComponent<Renderer>(), p.Sim, p.whole ? s.look.shape.bounds : ChunksOf(p)[p.slot % 2].bounds, s.look.spine, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null);
             // The cut end turns from glassy to opaque once the side below is done: one swap, not every frame.
-            if (s.end && !s.endCooked && p.Sim.Left.Cooked + p.Sim.Right.Cooked > 1)
+            if (s.end && !s.endCooked && p.Sim.Left.Cooked + p.Sim.Right.Cooked > 0.7)
             {
                 s.endCooked = true;
                 s.end.SetTexture("_BaseColorMap", Species.Of(p.kind) is { white: true } ? whiteCutCooked : cutCooked);

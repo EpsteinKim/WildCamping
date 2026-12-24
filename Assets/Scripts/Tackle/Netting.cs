@@ -40,6 +40,7 @@ public partial class Angler
     Vector3 slid; // from its place in the bag to where it was when it came over the hoop: it slides in, or it leapt half a metre in one frame
     float unwound = 1, netHip;
     float stoop;
+    float netHeld = NetPole; // from the hoop to the hand along the pole: less than all of it in deep water (NetReach)
     /// How far the hand on the pole is lowered now, on its way to NetBend.
     public float Stoop => stoop;
     Vector3 lastRaised, lastArm;
@@ -70,6 +71,7 @@ public partial class Angler
         {
             netTurn = netBlend > 0 ? Mathf.SmoothDamp(netTurn, netAside, ref netTurning, 0.1f, Mathf.Infinity, dt) : netAside;
             hoop = lastHoop = Grip + Quaternion.Euler(0, netTurn - netAside, 0) * (h - Grip);
+            netHeld = Mathf.Min(NetPole, (h - Grip + Vector3.up * NetBend).magnitude);
         }
         Sim.Net = netDown && netBlend > 0.95f ? hoop : null; // where it is seen, or the fish would come up beside it
         if (!net) return;
@@ -115,16 +117,16 @@ public partial class Angler
         var into = (lastHoop - Vector3.Lerp(grip, Hip(turned), Mathf.SmoothStep(0, 1, netHip))).normalized;
         var held = turned * new Vector3(-0.35f, 0.2f, 0.9f).normalized;
         var way = Vector3.Slerp(Vector3.Slerp(turned * new Vector3(-0.85f, 0.25f, -0.45f).normalized, held, t), Vector3.Slerp(held, into, t), t);
-        PutNet(netHip > 0 ? lastHoop - way * NetPole : grip, way);
+        PutNet(netHip > 0 ? lastHoop - way * NetPole : grip - way * (NetPole - netHeld), way);
         HoldPole(grip);
     }
 
-    /// Where the end of the pole rests against the hip, the hoop where it is in the water.
+    /// Where the end of the pole rests against the hip, the hoop where it is in the water. Held further down, its end is under the arm already and it stays there.
     Vector3 Hip(Quaternion turned)
     {
         var hip = eye.position + turned * new Vector3(-0.27f, 0, 0.12f);
         float off = Mathf.Min(Flat(lastHoop - hip).magnitude, NetPole * 0.97f);
-        return lastHoop - Flat(lastHoop - hip).normalized * off + Vector3.up * Mathf.Sqrt(NetPole * NetPole - off * off);
+        return Vector3.Lerp(Grip + Vector3.down * stoop, lastHoop - Flat(lastHoop - hip).normalized * off + Vector3.up * Mathf.Sqrt(NetPole * NetPole - off * off), Mathf.InverseLerp(0.85f, 1, netHeld / NetPole));
     }
 
     /// Up with the fish in it: the left hand slides down the pole towards the hoop, as one does with a weight in it, and the pole goes back past the hip.

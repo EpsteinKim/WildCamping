@@ -249,9 +249,26 @@ public static partial class HandsCheck
                 Sheet($"in-{name}");
                 Step(1.5f);
                 angler.Reel = true; Step(Dt); angler.Reel = false;
-                for (int i = 0; i < 48; i++) { Step(0.1f); Seen(Eyes); }
+                Step(1.8f);
+                for (int i = 0; i < 42; i++) { Step(0.1f); Seen(Eyes); }
                 Sheet($"go-{name}");
             });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
+    /// `Freed`: a trout let go with both hands, every 0.15 s.
+    static void Freed()
+    {
+        (Wide, High, Columns) = (640, 400, 6);
+        Run(() =>
+        {
+            Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable");
+            Step(1);
+            Land("무지개송어", 1.2f); Step(3.3f);
+            angler.Reel = true; Step(Dt); angler.Reel = false;
+            for (int i = 0; i < 54; i++) { Step(0.15f); Seen(Eyes); }
+            Sheet("go-rainbow");
+        });
         (Wide, High, Columns) = (800, 600, 4);
     }
 

@@ -424,8 +424,9 @@ public class Hands : MonoBehaviour
         }
         // In the air as photographs show it, from the angler's own eye (Grips). Down at the water it may head any way, and the hand lies as above.
         // One that turns on the line is taken as it will lie, whatever flank it shows just then (Angler.FishGrip).
-        inAir = angler.StaysHeld ? 1 : 1 - lowered;
+        inAir = angler.StaysHeld ? 1 - angler.Borne : 1 - lowered;
         var held = angler.Caught.GetComponent<Fish>();
+        if (angler.Borne > 0) LayOn(borneHold, to, side, held, angler.Borne, flat: true); // cupped round it: flat, the fish lay on the hand as on a plate
         held.Sag = (1 - lowered) * (1 - open) * (angler.InArms ? 5 + 8 * angler.Load : angler.Palmed ? 0 : 6);
         if (inAir > 0 && !angler.Palmed)
         {
@@ -484,7 +485,7 @@ public class Hands : MonoBehaviour
         Mix(hand, laid, all);
     }
     class Hold { public readonly HandPose laid = new(); public Fish fish; public float length; public Vector3 wrist, bent; public Quaternion turn; }
-    readonly Hold tailHold = new(), bellyHold = new(), palmHold = new();
+    readonly Hold tailHold = new(), bellyHold = new(), palmHold = new(), borneHold = new();
 
     void Press(HandPose hand, int side, Fish fish, bool flat, float reach)
     {

@@ -141,8 +141,8 @@ public class HotStone : Chore
 
     /// The next fish in the bag finds room. Only a fish that lies on the stone whole goes on it: steaks cut from a longer one never looked like
     /// fish in two rounds of judging (2026-12-25), so a longer one goes on the stick, and the stone says so (TooLong).
-    bool Room => camper.FishInBag > 0 && !TooBig && On.Free(true) >= 0;
-    bool TooBig => camper.FishInBag > 0 && camper.NextFish.kg > Platter.Whole;
+    bool Room => camper.Holds(Platter.Whole) && On.Free(true) >= 0;
+    bool TooBig => camper.FishInBag > 0 && !camper.Holds(Platter.Whole); // the line about the stick only when none in the bag fits
     const string TooLong = "이 물고기는 돌판에 다 눕지 않습니다. 모닥불을 보고 E로 꼬치에 꿰어 구우세요";
 
     public override bool Wants(CampSpot spot) => Busy || kneel > 0 || Laid && On.pieces.Count > 0 && Looked(out _);
@@ -169,7 +169,7 @@ public class HotStone : Chore
         if (piece is { Edible: true }) Work(Act.Eat, piece);
         else if (Room)
         {
-            var (kg, kind) = camper.TakeFish(out var was);
+            var (kg, kind) = camper.TakeFish(Platter.Whole, out var was);
             // Half roasted on the stick and put down: it goes on as it was, flank for flank.
             CookingSim.Side From(CookingSim.Side a) => a == null ? new() : new() { Temperature = a.Temperature, Wet = a.Wet, Cooked = a.Cooked, Brown = a.Brown };
             Add(new Platter.Piece { food = Food.Fish, kg = kg, kind = kind, whole = true, left = From(was?.Left), right = From(was?.Right) });

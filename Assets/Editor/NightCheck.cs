@@ -64,6 +64,27 @@ public static class NightCheck
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
     }
 
+    /// Float and line before a bed of reeds, the float 13 and 19 m off.
+    public static void Reeds()
+    {
+        Open("reeds-2100", 21, m => m is > 0.4f and < 0.75f);
+        foreach (var (name, hour) in new[] { ("reeds-2100", 21), ("reeds-1200", 12) })
+        {
+            moment = name;
+            double clock = When(hour, m => hour < 20 || m is > 0.4f and < 0.75f, false);
+            Save.Clock = () => clock;
+            Object.FindAnyObjectByType<Day>().Show(clock);
+            foreach (var (place, far) in new[] { ("13m", 9f), ("19m", 17f) })
+            {
+                Call(angler, "NewRig");
+                var p = new Vector3(1040, 0, 14);
+                p.y = Ground(p);
+                Stand(p, 235, 8); Cast(far, 235); Shot(place);
+            }
+        }
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
     static void At(Day day, string name, float hour, System.Func<float, bool> moon, bool cloud)
     {
         moment = name;
@@ -562,11 +583,11 @@ public static class NightCheck
 
     static void Put(Vector3 at, float yaw) { lantern.lantern.SetPositionAndRotation(at, Quaternion.Euler(0, player.transform.eulerAngles.y + 20, 0)); Call(lantern, "Light", true); }
 
-    static void Cast(float far)
+    static void Cast(float far, float yaw = -90)
     {
         // A throw that comes down about there.
         float v = Mathf.Sqrt(far * 9.81f);
-        angler.Sim.Cast(new Vector3(-v * 0.72f, v * 0.6f, 0)); Set(angler, "thrown", true); Set(angler, "splashed", true);
+        angler.Sim.Cast(Quaternion.Euler(0, yaw, 0) * new Vector3(0, v * 0.6f, v * 0.72f)); Set(angler, "thrown", true); Set(angler, "splashed", true);
         for (int i = 0; i < 60 * 8; i++) { angler.Tick(Dt); hands.Draw(Dt); }
         Debug.Log($"NIGHT float {Vector3.Distance(angler.Sim.FloatPosition, cam.transform.position):0.0} m off");
     }

@@ -160,7 +160,7 @@ public static class GrillCheck
         }
         if (low)
         {
-            if (worst < 0) { worst = Evening(fire, pot, 150); Stew(hour, true); return; }
+            if (worst < 0) { Evening(fire, pot, 40, true); worst = Evening(fire, pot, 150); Stew(hour, true); return; }
             Evening(fire, pot, worst);
             feeding = false;
             Play(2);
@@ -184,13 +184,15 @@ public static class GrillCheck
     }
 
     /// Three hours of feeding the fire whenever it takes a log, the pot let down as far as it goes each time. Stops at log `until`; tells which one came nearest to the pot.
-    static int Evening(Campfire fire, Pot pot, int until)
+    /// `cooks`: before each measure something roasts from another side, and the wood must leave that side free (Campfire.Rake).
+    static int Evening(Campfire fire, Pot pot, int until, bool cooks = false)
     {
         var rng = new System.Random(4);
         var woods = (System.Collections.IEnumerable)typeof(Campfire).GetField("woods", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(fire);
         var shape = pot.GetComponentsInChildren<MeshRenderer>().First(r => r.name.StartsWith("pot"));
         float wide = Mathf.Max(shape.bounds.extents.x, shape.bounds.extents.z), least = 1, highest = 0;
         int worst = 0, touching = 0;
+        float nearest = -1, furthest = 0;
         for (int n = 0; n <= until; n++)
         {
             var log = Object.Instantiate(fire.logShapes[n % fire.logShapes.Length], fire.transform.position, Quaternion.identity).transform;
@@ -198,6 +200,8 @@ public static class GrillCheck
             for (int t = 0; t < 8; t++) { fire.Tick(0.5f); pot.Tick(0.5f); }
             while (pot.Shift(-1)) { }
             for (int t = 0; t < 8; t++) { fire.Tick(0.5f); pot.Tick(0.5f); }
+            var side = Quaternion.Euler(0, n * 137, 0) * Vector3.forward;
+            if (cooks) { fire.Rake(null, 0, 0); for (int t = 0; t < 20; t++) fire.Tick(0.1f); fire.Rake(fire.Coals + side * Camper.RakedFromMiddle, 0, 0); for (int t = 0; t < 40; t++) { fire.Tick(0.1f); pot.Tick(0.1f); } }
             float gap = 1;
             foreach (var wood in woods)
             {
@@ -205,6 +209,7 @@ public static class GrillCheck
                 foreach (var v in look.GetComponent<MeshFilter>().sharedMesh.vertices)
                 {
                     var off = look.transform.TransformPoint(v) - pot.transform.position;
+                    if (cooks && look.transform.TransformPoint(v) - fire.transform.position is var from) (nearest, furthest) = (Mathf.Max(nearest, Vector3.Dot(from, side)), Mathf.Max(furthest, new Vector2(from.x, from.z).magnitude));
                     if (new Vector2(off.x, off.z).magnitude < wide) gap = Mathf.Min(gap, -off.y);
                 }
             }
@@ -213,6 +218,7 @@ public static class GrillCheck
             highest = Mathf.Max(highest, fire.Top);
             if (n < until) for (int t = rng.Next(5, 90); t > 0; t--) { fire.Tick(1); pot.Tick(1); }
         }
+        if (cooks) { fire.Rake(null, 0, 0); for (int t = 0; t < 20; t++) fire.Tick(0.1f); Debug.Log($"GRILL CLEARED: wood reaches {nearest * 100:0.0} cm to the cook's side of the middle, {furthest * 100:0.0} cm from the middle at most"); }
         Debug.Log($"GRILL GAP {until + 1} logs under a pot {wide * 200:0} cm wide: least {least * 100:0.0} cm at log {worst}, touching {touching} times, wood up to {highest * 100:0} cm");
         return worst;
     }

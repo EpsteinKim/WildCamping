@@ -117,6 +117,7 @@ What did not:
 - **By day a flame is pale yellow-orange and its thin parts vanish** against sunlit stones; it is strong only where folds lie together or before something dark (six daylight photographs). Weighed by the eye's exposure, from 9 EV on, so dusk and night keep their red-orange.
 - **By night a flame must stay under the top of the screen's curve:** brighter, all of it turns white and pink at the rim. Dim it until the body is yellow (2.4 after exposure), and let it hide 60 % of what is behind: pale wood and ash added to it made it white again.
 - **Firelight at 2900 K, not at its real 2000:** an eye beside the fire takes about half of the orange for white. At 2200 K every stone was the same orange; at 2900 K grey, red and brown ones can be told apart and still look warm (Campfire.cs).
+- **One exposure cannot show a fire from afar:** opened for the starlight, it burnt the camp white and hid the flame in a halo ten metres wide. The fire's light on things falls to a twentieth for an eye 12 m away (`Dazzle` in Campfire.cs), the flame itself rises: flame, warm camp, stars and forest are all seen, as in photographs of a camp at night.
 - **Guard sums of light against values below 0 before `pow`:** rounding in tanh gave a tiny minus, pow gave no number, and one such pixel made the whole picture black.
 
 ## Brook and falls (2026-12-24)

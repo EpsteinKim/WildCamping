@@ -113,6 +113,20 @@ public class Campfire : MonoBehaviour
         Tick(Mathf.Min(Time.deltaTime, 0.1f));
     }
 
+    Transform eye;
+    float open;
+
+    /// The share of the fire's light on things that is shown to an eye away from it. There Day opens the eye for the dark, and the camp burnt white round flames darker than its ground;
+    /// a real eye with a fire in view closes to it and still sees the dark elsewhere, which one exposure for the whole picture cannot do. 1 within 3 m or by a lantern, a twentieth from 12 m.
+    float Dazzle(float dt)
+    {
+        if (!eye && Camera.main) eye = Camera.main.transform;
+        float wanted = eye ? Mathf.InverseLerp(Mathf.Log(3), Mathf.Log(12), Mathf.Log(Mathf.Max(1, (eye.position - transform.position).magnitude))) : 0;
+        if (eye && Lamplight.Lit is { } lamp && (lamp.flame.transform.position - eye.position).sqrMagnitude < 9) wanted = 0;
+        open = Application.isPlaying ? Mathf.MoveTowards(open, wanted, dt / 1.5f) : wanted; // as fast as Day opens it
+        return Mathf.Pow(0.05f, open);
+    }
+
     /// Candela the fire gives just now, flicker and all.
     public float Lit { get; private set; }
 
@@ -310,7 +324,7 @@ public class Campfire : MonoBehaviour
         float flicker = 0.72f + 0.38f * Mathf.PerlinNoise(clock * 5.3f, 0.5f) + 0.18f * (Mathf.PerlinNoise(clock * 13, 4.5f) - 0.5f);
         float candela = Candela * (flames * flicker * Mathf.Lerp(0.06f, 1, grown * grown) + coals * 0.12f);
         glow.enabled = candela > 2;
-        glow.intensity = candela;
+        glow.intensity = candela * Dazzle(dt);
         bool grilling = clock < grillUntil;
         // Embers and flame; while grilling the coals give the light. Real ones have 1500 to 2000 K, but an eye by the fire takes about half of that for white: at 2200 K all stones were one orange.
         glow.colorTemperature = Mathf.MoveTowards(glow.colorTemperature, grilling ? 1850 : Mathf.Lerp(2200, 2900, flames), 1500 * dt);
@@ -346,7 +360,7 @@ public class Campfire : MonoBehaviour
         var fly = sparks.emission;
         fly.rateOverTime = flames * 9 * gust * gust * 2.5f;
 
-        LightSmoke(candela);
+        LightSmoke(glow.intensity);
         if (cook)
         {
             bool showing = clock < showUntil && candela > 2;

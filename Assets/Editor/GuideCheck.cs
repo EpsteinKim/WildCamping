@@ -197,7 +197,7 @@ public static class GuideCheck
         Debug.Log((good ? "GUIDE CHECKED " : "GUIDE TESTS FAILED ") + Path.GetFullPath(folder));
     }
 
-    /// The spread as the notebook shows it, with the red pencil of the guide.
+    /// The spread as the notebook shows it, with the red pencil of the guide, in the hand of the notebook: the screen's letters are a third wider, and words lay over each other that do not in the game.
     internal static void Page(SketchMap map, Guide guide, string file)
     {
         guide.Think();
@@ -209,12 +209,15 @@ public static class GuideCheck
         var page = new RenderTexture(ink.width, ink.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         Graphics.Blit(sheet, page);
         RenderTexture.active = page;
+        var font = typeof(Ink).GetField("font", BindingFlags.NonPublic | BindingFlags.Static);
+        void Letters(Font hand) { font.SetValue(null, hand); ((System.Collections.IDictionary)typeof(Ink).GetField("known", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null)).Clear(); }
+        Letters(map.GetComponent<LastPage>().hand);
         Ink.Begin(ink.width, ink.height);
         foreach (var (title, note, at) in written)
         {
-            float y = ink.height - at.yMax + 31;
+            float y = ink.height - at.yMax + 37;
             Ink.Text(title, new Vector2(at.x, y), 62, new Color(0.1f, 0.1f, 0.14f));
-            foreach (var row in note.Split('\n')) Ink.Text(row, new Vector2(at.x, y += 50), 44, new Color(0.1f, 0.1f, 0.14f));
+            foreach (var row in note.Split('\n')) Ink.Text(row, new Vector2(at.x, y += 44), 44, new Color(0.1f, 0.1f, 0.14f));
         }
         foreach (var (icon, dot, size, words, turn) in guide.OnMap())
         {
@@ -223,6 +226,7 @@ public static class GuideCheck
             Ink.Text(words, p + new Vector2(size * 0.6f + 6, 0), Guide.Letters(size), Guide.Red);
         }
         Ink.End();
+        Letters(null);
         var drawn = new Texture2D(ink.width, ink.height, TextureFormat.RGB24, false);
         drawn.ReadPixels(new Rect(0, 0, ink.width, ink.height), 0, 0);
         File.WriteAllBytes(file, drawn.EncodeToJPG(90));

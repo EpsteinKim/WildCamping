@@ -1161,16 +1161,18 @@ public partial class Angler : MonoBehaviour
         line.SetPosition(n, Sim.LineBroken || Sim.Lure && Bare ? Sim.Line[^1] : Sim.Lure && Sim.Fish is not (FishState.Hooked or FishState.Landed) ? Sim.FloatPosition : lipAt);
         Drown(n);
         if (splashed || Sim.Lure) Afloat(n);
+        // On a drawn fish the float rod's hook and its bait sit where the line ends, in the corner of the mouth, not on the nose where the sim has it.
+        var hookAt = onFish ? lipAt : Sim.HookPosition;
         if (rigHook)
         {
-            // The hook hangs from the line by its eye, its bend seen side on; the bait is threaded on the bend.
-            var shank = Sim.HookPosition - Sim.FloatPosition;
+            // The hook hangs from the line by its eye, its bend seen side on; the bait is threaded on the bend. On a fish it lies along the line's last piece.
+            var shank = hookAt - (onFish && n > 0 ? line.GetPosition(n - 1) : Sim.FloatPosition);
             shank = shank.sqrMagnitude > 1e-6f ? shank.normalized : Vector3.down;
-            var across = Vector3.Cross(shank, (Sim.HookPosition - eye.position).normalized);
-            rigHook.SetPositionAndRotation(Sim.HookPosition, Quaternion.LookRotation(-shank, across.sqrMagnitude > 1e-6f ? across : Vector3.forward));
+            var across = Vector3.Cross(shank, (hookAt - eye.position).normalized);
+            rigHook.SetPositionAndRotation(hookAt, Quaternion.LookRotation(-shank, across.sqrMagnitude > 1e-6f ? across : Vector3.forward));
             rigHook.gameObject.SetActive(bobber.gameObject.activeSelf);
         }
-        if (onHook) onHook.SetPositionAndRotation(Sim.HookPosition, rigHook ? rigHook.rotation : Quaternion.LookRotation(Vector3.up));
+        if (onHook) onHook.SetPositionAndRotation(hookAt, rigHook ? rigHook.rotation : Quaternion.LookRotation(Vector3.up));
         // Real line is thinner than a pixel; widen it with distance so it stays a hair on screen. In the sun a mono line in the air shows as a pale
         // curve from the tip to the float: a pixel and a quarter at least, or a beginner lost it in the eye's pictures (Logs/tackle-edit/*-rods-flight).
         // Its widths are set when the line has its last shape for the frame (Widen, from Tick).

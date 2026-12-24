@@ -1058,7 +1058,7 @@ public static partial class TackleCheck
                             Vector3 p0 = drawnLine.GetPosition(i - 1), p1 = drawnLine.GetPosition(i), p2 = drawnLine.GetPosition(i + 1);
                             bends.Append($" {Vector3.Angle(p1 - p0, p2 - p1):0}deg/{Vector3.Distance(p1, p2):0.00}m/{p1.y - Of<float>(angler, "waterAt"):0.00}");
                         }
-                        Debug.Log($"RODS lip {way} {shoot}: the line's last joints (bend, piece, over the water):{bends}, the end {drawnLine.GetPosition(drawnLine.positionCount - 1).y - Of<float>(angler, "waterAt"):0.00} over the water, {Vector3.Distance(drawnLine.GetPosition(drawnLine.positionCount - 1), body.position):0.00} m from the fish's middle");
+                        Debug.Log($"RODS lip {way} {shoot}: the line's last joints (bend, piece, over the water):{bends}, the end {drawnLine.GetPosition(drawnLine.positionCount - 1).y - Of<float>(angler, "waterAt"):0.00} over the water, {Vector3.Distance(drawnLine.GetPosition(drawnLine.positionCount - 1), body.position):0.00} m from the fish's middle{(typeof(Angler).GetField("rigHook", Inside).GetValue(angler) is Transform hook && hook.gameObject.activeInHierarchy ? $", the float's hook {Vector3.Distance(hook.position, Of<Vector3>(angler, "lipAt")) * 100:0} cm from the line's end on the fish" : "")}");
                         Debug.Log($"RODS lip {way} {shoot}: the fish {(body.gameObject.activeInHierarchy ? "shown" : "hidden")} {Vector3.Distance(body.position, cam.transform.position):0.0} m from the eye, {Vector3.Distance(body.position, angler.Sim.FishPosition):0.00} m from the sim's, {body.position.y - Of<float>(angler, "waterAt"):0.00} m over the water");
                     }
                 }

@@ -143,6 +143,15 @@ Mended since, by my own eyes beside the photographs only: R5, R6, R8, strip B 1 
 - Still without a hand: wheel of the pot crane, thermos taken from its place, sleeping bag, stepping into the boat, a log put back on the pile.
 - Next in line: the hung float (sleeve before the hand).
 
+## The four commonest deeds in motion (2026-12-25)
+- `DeedsLure`, `DeedsFloat` in what.txt: cast, winding, strike, hook out, every 0.1 s (`move-<deed>-<rod>.jpg`) and every frame as numbers (`move-*.csv`). `python3 Tools/hands/moves.py Logs/hands/<number>`: fastest speeds, worst change between two frames per joint, slip on the rod, pads to the knob. Footage and its times: reference-rods.md, last section.
+- Jumps found and mended (worst change of the right wrist's speed in one frame, m/s): cast 7.3 to 1.4 with the lure rod and 3.6 to 0.9 with the float (`CastArm.Blend`, and `through` in PoseRod: the hand leapt 9 cm back at the release); strike 5.5 to 1.6 and 3.7 to 1.2 (the flick is spread over time, not put on in one frame); 2 to 3 cm of trembling at a pull of about 1 N (`drawnTo` instead of a switch). Elbows that flipped over in one frame while kneeling: `rolled`, `wrists` in Hands.cs.
+- After a strike that hooks, the rod is held up for a second, as in the footage; it sank from 48 to 21 degrees in 0.4 s.
+- A judge of motion only (four strips beside four of footage, 376 and 378): the footage won all four, cast 2 of 5, winding 3, strike 2, hook out 3. First complaint: the hand that is not doing the work is dead. Since then the rod hand gives with each turn of the crank and wanders 1 cm winding or with a fish on (`Stray`), no two turns take the same time (`cranked`), the strike starts softly (0.18 s), the fingers work at the hook (`Works`) and the fish hand yields to them (`Tug`), the rod comes back slower (`Back`).
+- Left, and `method`'s: hand and rod start in the same frame; the way back of the cast is even and never leaves the view; after the throw our arms come down in 0.15 s where real ones stay stretched out for 0.9 s. The eye does not move in cast and strike.
+- Stooping at the block (`Stooping`): 0.75 s down, 0.75 s up; looking away more than 45 degrees from the log stops it at once.
+- Letting go (`FreedOne`, 379): the calm patch in the net of light goes with the fish (`Going`, `hush`). The pale flash and the dark spot 2.3 s into the strip are its flank and its shadow, meant so.
+
 ## Motion from motion capture
 - Tools/hands/mocap.py reads the CMU clips named in it. Taken from them: the path of the casting hand (CastArm.cs), where the elbow goes (HandShape.Pole; error 43 to 16.5 degrees), pace and bow of a reach (0.39 + 0.81 s per metre, start and stop like people).
 - The cast is cut short on the way back: a real hand goes behind the ear, and the player would not see how far the rod is drawn.

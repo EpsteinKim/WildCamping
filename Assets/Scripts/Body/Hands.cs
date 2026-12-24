@@ -119,7 +119,7 @@ public class Hands : MonoBehaviour
         if (trunk.gameObject.activeSelf != over) trunk.gameObject.SetActive(over);
     }
     Transform trunk;
-    float hush;
+    float hush, beat;
     static readonly int netHush = Shader.PropertyToID("_NetHush");
 
     void Fish(float dt)
@@ -438,9 +438,12 @@ public class Hands : MonoBehaviour
         var back = Shoulder(eye, side) - fish.position;
         var (easy, wrist) = HandHold.Pinched(side, -angler.Out, Vector3.ProjectOnPlane(back, angler.Out));
         float drawn = angler.Drawing, twist = Mathf.Sin(Mathf.PI * drawn);
-        var turned = fish.rotation * Quaternion.Euler(-28 * twist, 0, 24 * side * twist) * Quaternion.Inverse(fish.rotation);
+        beat += 3.1f * step;
+        // Before it comes the fingers work at it, never evenly; still, they seemed to rest there.
+        float Works(float seed) => (Mathf.PerlinNoise(beat, seed) - 0.5f) * 2 * t * (1 - drawn);
+        var turned = fish.rotation * Quaternion.Euler(-28 * twist + 16 * Works(61), 12 * Works(62), 24 * side * twist + 20 * Works(63)) * Quaternion.Inverse(fish.rotation);
         var turn = turned * easy;
-        var at = fish.position + angler.Out * (0.012f + 0.07f * drawn) + turned * wrist;
+        var at = fish.position + angler.Out * (0.012f + 0.07f * drawn + 0.006f * Works(64)) + turned * wrist;
         float open = Mathf.Sin(t * Mathf.PI);
         to.Wrist = Vector3.Lerp(to.Wrist, at, t) + eye.rotation * new Vector3(0.04f * side, 0.05f, 0) * open;
         to.Rotation = Quaternion.Slerp(to.Rotation, turn, t);

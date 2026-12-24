@@ -262,6 +262,64 @@ public static partial class WalkCheck
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
+    /// Calmly up to the ledge as the chalk shows; both hands resting in time; then one arm that is given no rest: when does it open? Tools/unity.sh WalkCheck.Tired "WALKED".
+    public static void Tired()
+    {
+        float Held(float strength, float seconds, float spent = 0) { for (float t = 0; t < seconds; t += 0.01f) spent = ClimbSim.Spend(spent, strength, 0.01f); return ClimbSim.Grip(strength, spent); }
+        Must(Mathf.Abs(Held(0.12f, 60) - 0.516f) < 1e-3f && Held(0, 0.5f) > 0.35f && Held(0, 3.1f) < 0.06f && Mathf.Abs(Held(0.2f, 1.1f, 1) - 0.56f) < 1e-3f, "the grip alone: weak it holds, spent it opens within three seconds, rested it closes again");
+        var cliff = AtCliff(11, 2);
+        var l = climber.Sim.Limbs;
+        float weakest = 1;
+        void Climb(System.Collections.Generic.List<(int hand, Hold hold)> way, int most = 99)
+        {
+            foreach (var limb in l) limb.Strength = 1;
+            foreach (var (hand, hold) in way.Take(most))
+                for (int i = 0; i < 3 && climber.Climbing && climber.Sim.State == ClimbState.OnWall; i++)
+                {
+                    Hang(0.5f, new ClimbInput { Rise = 1 }); Reach(hand, hold.Point, 1);
+                    weakest = Mathf.Min(weakest, l[0].Strength, l[1].Strength);
+                    if (l[hand].On && (l[hand].At - hold.Point).magnitude < 0.12f) break;
+                }
+        }
+        Climb(Up(cliff));
+        for (float t = 0; t < 5 && climber.Climbing; t += Dt) Hang(Dt * 0.5f, new ClimbInput { Rise = 1 });
+        Hang(4); Hangs("on the ledge"); Must(!climber.Climbing && weakest > 0.1f, $"up calmly, the arms never below {weakest:0.00}"); Hang(8);
+
+        // From every pair of holds on the way: both hands stay, nothing pressed. Weak as when the words ask for a rest, and nearly spent.
+        int stood = 0, saved = 0, late = 0; // on edges deep enough to rest at
+        foreach (bool ledge in new[] { false, true })
+            for (int n = 1; n < 30; n += 2)
+            {
+                var way = Up(cliff, ledge);
+                if (n > way.Count) { if (climber.Climbing) Hang(Dt * 0.5f, new ClimbInput { Let = true }); Hang(8); break; }
+                Climb(way, n);
+                if (!climber.Climbing || climber.Sim.State != ClimbState.OnWall) { Hang(8); continue; }
+                bool rests = Mathf.Min(l[0].Hold.Quality, l[1].Hold.Quality) > 0.3f;
+                if (rests) stood++;
+                foreach (float weak in new[] { 0.33f, 0.12f })
+                {
+                    l[0].Strength = l[1].Strength = weak; l[0].Spent = l[1].Spent = 0;
+                    string deep = $"q {l[0].Hold.Quality:0.00} {l[1].Hold.Quality:0.00}";
+                    for (float t = 0; t < 8 && climber.Climbing && climber.Sim.State == ClimbState.OnWall; t += Dt) Hang(Dt * 0.5f);
+                    bool stays = climber.Climbing && climber.Sim.State == ClimbState.OnWall && l[0].On && l[1].On && Mathf.Min(l[0].Strength, l[1].Strength) > weak;
+                    if (stays && rests) { if (weak > 0.3f) saved++; else late++; }
+                    Hangs($"{(ledge ? "upper" : "lower")} {n}, {deep}, rests from {weak:0.00}: {(stays ? "comes back" : "GIVES OUT")}");
+                    if (!climber.Climbing || climber.Sim.State != ClimbState.OnWall) break;
+                }
+                if (climber.Climbing) Hang(Dt * 0.5f, new ClimbInput { Let = true });
+                Hang(8);
+            }
+        Must(saved == stood, $"of {stood} stands with both hands deep a rest at the words' asking saves {saved}, one far too late {late}");
+
+        Climb(Up(cliff, true), 5);
+        l[0].Strength = l[1].Strength = 0.12f;
+        float from = clock;
+        var tremble = typeof(Climber).GetMethod("Tremble", BindingFlags.NonPublic | BindingFlags.Instance);
+        while (clock - from < 30 && climber.Climbing && climber.Sim.State == ClimbState.OnWall) { Hang(0.5f, new ClimbInput { Left = true }); Hangs($"one arm, spent {l[1].Spent:0.00}, trembles {tremble.Invoke(climber, new object[] { 1 }):0.00}, on {l[1].On}"); }
+        Must(climber.Sim.State != ClimbState.OnWall, $"the arm opened after {clock - from:0.0} s"); Hang(14); Hangs("after it");
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
     static void OnWall(float hour, int guided, string shot)
     {
         var cliff = AtCliff(hour, guided);

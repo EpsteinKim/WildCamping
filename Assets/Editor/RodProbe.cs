@@ -947,9 +947,10 @@ public static partial class TackleCheck
     /// narrowest, the usual and the widest field of view of the settings (50, 65, 85).
     public static void RodFightShares() { sharesOnly = true; Fights("shares", 12, Tackle.Float, Tackle.Lure, Tackle.Fly); }
     static bool sharesOnly;
-    /// Where the spoon and the fly sit on the fish: the same fights at noon, a picture from the eye when the tired trout is at the surface within
+    /// Where the spoon and the float rod's hook sit on the fish: the same fights at noon, a picture from the eye when the tired trout is at the surface within
     /// 3.5 m (the eye turned to it), and one 1.5 s after it is in the hand. Four pictures.
-    public static void RodLip() { sharesOnly = lipShots = true; Fights("lip", 12, Tackle.Lure, Tackle.Fly); }
+    public static void RodLip() { sharesOnly = lipShots = true; Fights("lip", 12, Tackle.Lure, Tackle.Float); }
+    public static void RodLipLure() { sharesOnly = lipShots = true; Fights("lip", 12, Tackle.Lure); }
     static bool lipShots;
     static void Fights(string name, double hour, params Tackle[] ways) => Run("rods-fights", hour, () =>
     {
@@ -1030,6 +1031,14 @@ public static partial class TackleCheck
                         cam.fieldOfView = 65;
                         EyeShot($"lip-{way.ToString().ToLower()}-{shoot}");
                         cam.fieldOfView = 60;
+                        var drawnLine = (LineRenderer)typeof(Angler).GetField("line", Inside).GetValue(angler);
+                        var bends = new System.Text.StringBuilder();
+                        for (int i = Mathf.Max(1, drawnLine.positionCount - 8); i < drawnLine.positionCount - 1; i++)
+                        {
+                            Vector3 p0 = drawnLine.GetPosition(i - 1), p1 = drawnLine.GetPosition(i), p2 = drawnLine.GetPosition(i + 1);
+                            bends.Append($" {Vector3.Angle(p1 - p0, p2 - p1):0}deg/{Vector3.Distance(p1, p2):0.00}m/{p1.y - Of<float>(angler, "waterAt"):0.00}");
+                        }
+                        Debug.Log($"RODS lip {way} {shoot}: the line's last joints (bend, piece, over the water):{bends}, the end {drawnLine.GetPosition(drawnLine.positionCount - 1).y - Of<float>(angler, "waterAt"):0.00} over the water, {Vector3.Distance(drawnLine.GetPosition(drawnLine.positionCount - 1), body.position):0.00} m from the fish's middle");
                         Debug.Log($"RODS lip {way} {shoot}: the fish {(body.gameObject.activeInHierarchy ? "shown" : "hidden")} {Vector3.Distance(body.position, cam.transform.position):0.0} m from the eye, {Vector3.Distance(body.position, angler.Sim.FishPosition):0.00} m from the sim's, {body.position.y - Of<float>(angler, "waterAt"):0.00} m over the water");
                     }
                 }

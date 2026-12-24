@@ -1141,18 +1141,23 @@ public partial class Angler : MonoBehaviour
         // How far the hooked fish is drawn above where the sim has it (the seen stones of a brook); the line's last metre and a half and the hook go with it.
         raised = Sim.Fish is FishState.Hooked or FishState.Taking or FishState.Approaching or FishState.Nibbling ? Raised(Sim.FishPosition) : 0;
         if (Topped > 0 && Sim.Fish == FishState.Hooked) raised = Mathf.Max(raised, Mathf.SmoothStep(0, 1, Topped) * (waterAt - 0.01f * fish.Length - Sim.FishPosition.y));
-        for (int i = 0; i < n; i++)
-        {
-            var p = Sim.Line[i];
-            if (raised > 0) p.y += raised * Mathf.Clamp01(1 - Vector3.Distance(p, Sim.HookPosition) / 1.5f);
-            p.y = Mathf.Max(p.y, GroundAt(p) + 0.005f);
-            if (i > 0 && Rower.Under) p = Rower.Under.Round(p);
-            line.SetPosition(i, p);
-        }
         // On a fish that is drawn the line ends in the corner of its mouth on the side it comes from (Fish.Lip), not at the snout or under the
         // chin. Moved with dt while it is on the line; landed, ToMouth moves it (once a frame).
         bool onFish = fish.gameObject.activeSelf && Sim.Fish is FishState.Hooked or FishState.Landed;
         lipAt = onFish ? fish.Lip(tip, Sim.Fish == FishState.Hooked ? dt : 0) : Sim.HookPosition + Vector3.up * raised;
+        // The way from where the sim's line ends to the mouth, given out over the line's last metre and a half. The lure's line ends at the
+        // lure, which the sim keeps some 0.7 m from the fish: moved at its end alone, the line broke there in a corner of 120 degrees just before
+        // the mouth (Logs/tackle-edit/16-rods-fights/lip-lure-surface). The float's line ends at the float, which stays on the top; the hook below it moves.
+        var from = Sim.Lure && n > 0 ? Sim.Line[n - 1] : Sim.HookPosition;
+        var toMouth = onFish ? lipAt - from : Vector3.up * raised;
+        for (int i = 0; i < n; i++)
+        {
+            var p = Sim.Line[i];
+            p += toMouth * Mathf.Clamp01(1 - Vector3.Distance(p, from) / 1.5f);
+            p.y = Mathf.Max(p.y, GroundAt(p) + 0.005f);
+            if (i > 0 && Rower.Under) p = Rower.Under.Round(p);
+            line.SetPosition(i, p);
+        }
         line.SetPosition(n, Sim.LineBroken || Sim.Lure && Bare ? Sim.Line[^1] : Sim.Lure && Sim.Fish is not (FishState.Hooked or FishState.Landed) ? Sim.FloatPosition : lipAt);
         Drown(n);
         if (splashed || Sim.Lure) Afloat(n);

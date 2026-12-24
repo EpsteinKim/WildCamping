@@ -413,7 +413,7 @@ public class Hands : MonoBehaviour
             float stands = Vector3.Dot(palm, angler.Caught.up), high = (size.z - size.y) / 2;
             float low = (size.y + size.z) / 2 * stands - Mathf.Sqrt(high * high * stands * stands + size.x * size.x * (1 - stands * stands));
             (onPalm.Wrist, onPalm.Rotation) = (angler.Cradle + snout * 0.02f + palm * (low - 0.015f) - way * 0.108f, Quaternion.LookRotation(way, -palm));
-            onPalm.Thumb = new Vector3(0.5f, -0.05f, 0.86f);
+            onPalm.Thumb = new Vector3(0.72f, -0.05f, 0.69f); // well away from the fingers, or its snout ran into the thumb
             for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) onPalm.Bend[f, j] = f == 0 ? 6 * j : j == 1 ? 16 : f == 4 && j == 0 ? -2 : 10; // the little finger low, or the tail goes through it
             for (int f = 1; f < 5; f++) onPalm.Splay[f] = together[f];
             Mix(to, onPalm, flat);

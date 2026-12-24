@@ -30,7 +30,7 @@ Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shou
 - Dusk: `Bounce.Paler` takes the violet out of the sky's light for what is held, `Day.Twilight` says when; in a wood a fifth of that sky is left, or the hand is chalk white before dark trunks. Look at `SeatFly` (row 2) and `Wood` side by side.
 - The net's pole is bent at the yoke: hold it with `Netting.HoldPole`, not on the line from its end to the middle of the hoop. The net rises at a third of its pace until the hand is back from the reel.
 - A thing that is tipped over (`HandHold.Turns`): the fist goes round it towards the elbow, or the sleeve lies across the view (flask).
-- `SeatFly`, `SeatLure`, `SeatFish` (one hand), `SeatBig` (both), `Seat` in what.txt: large pictures of the eye's view and close by, 1280 x 720, two in a row. These are the ones to judge by. Not more than three or four sheets a run, or the memory guard stops it.
+- `SeatFly`, `SeatLure`, `SeatFish` (one hand), `SeatClose` (the four small ones), `SeatBig` (both), `Seat` in what.txt: large pictures of the eye's view and close by, 1280 x 720, two in a row. These are the ones to judge by. Not more than three or four sheets a run, or the memory guard stops it.
 
 ## From the water into the hands (Tackle/Landing.cs, 2026-12-24)
 - One rule: a landed fish stays where the net, the shallows or the line has it until a hand has closed round it (`InHand`); from then on it goes only where that hand goes. `lift` waits at `Taken` (0.6), the net too. A press for the next thing waits for the hands (`toKeep`).
@@ -142,6 +142,7 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 
 ## Weak
 
+- On a fish in one hand thumb and forefinger close until they touch its body (`Hands.Touch`); the hold itself is solved for a loose one, and they stood stiffly beside crucian and minnow. Under 17 cm it lies on the open palm, the thumb well away.
 - Fins go through fingers: belly fins of masu, mandarin and lenok (fish-art makes bones); the crucian's dorsal fin hardly lies down (weights of `dorsal` at most 0.48), so its hold is further ahead (`Angler.InHandAt`), the thumb before the first ray.
 - The fly rod at rest: tip 0.9 m over the water, 8 degrees left of the fly (Angler.PoseRod), wrist up to 47 degrees. With the tip at 0.2 m no wrist brings the elbow below the hand.
 - The right wrist on a trout held in both hands still rises in an arch; on a carp none of the four fingers under the tail is seen.

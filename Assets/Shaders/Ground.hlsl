@@ -107,6 +107,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     // Two scans of rock share the walls. Close by, their soft edges into each other hung on the stone like smoke: there the sharper one has it alone, as light as both were.
     float alone = w[2] * saturate(w[4] * 2) * (1 - smoothstep(30, 150, away)), lift = 1 + 0.75 * alone / max(w[2] + w[4], 0.01);
     w[2] -= alone; w[4] += alone;
+    // The wall's scan has its grain along the beds: lying, as round the tarn, that was lichen drawn out to streaks. What one walks on up there wears the other, which has none.
+    float lies = smoothstep(780, 850, p.y) * smoothstep(0.45, 0.65, n.y) * (1 - smoothstep(60, 200, away)), trodden = w[4] * lies;
+    w[4] -= trodden; w[2] += trodden;
 
     float rockLevel = RockLevel(away), soilLevel = max(0, 0.5 * log2(max(away, 1) / 14));
     Look looks[5];
@@ -187,7 +190,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     UNITY_BRANCH if (w[2] > 0.01 && away < 150)
     {
         looks[2] = Wall(_Splat2, _Normal2, _Mask2, 4, rockLevel, bent, sx, sy, lay, false, lying);
-        looks[2].colour *= _DiffuseRemapScale2.rgb;
+        looks[2].colour *= _DiffuseRemapScale2.rgb * lerp(1, 0.75, lies); // as dark as the walls beside it
     }
     UNITY_BRANCH if (w[3] > 0.01)
     {
@@ -229,6 +232,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         // What breaks off a wall lies at its foot as steep as it can, some 35 degrees, and from afar it is one even grey.
         float talus = smoothstep(-0.03, 0.03, n.y - 0.78 + (0.8 - open) * 0.3 + (0.5 - crag.mask.b) * 0.14 + (near.g - 0.5) * 0.1); // highest up in the gullies
         crag.colour = lerp(crag.colour, 1.5 + 0.3 * (near.a - 0.5), talus); crag.slope *= 1 - 0.85 * talus; crag.mask.g = lerp(crag.mask.g, 1, talus);
+        crag.colour = lerp(crag.colour, 1, 0.7 * lies); crag.slope *= 1 - 0.3 * lies; crag.mask.g = lerp(crag.mask.g, 1, 0.7 * lies); // its upright cracks ran down the humps like fur
         looks[2] = Afar(looks[2], crag, SAMPLE_TEXTURE2D_LOD(_Splat2, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale2.rgb, away, 3);
         looks[4] = Afar(looks[4], crag, SAMPLE_TEXTURE2D_LOD(_Splat5, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale5.rgb * lift, away, 3);
     }

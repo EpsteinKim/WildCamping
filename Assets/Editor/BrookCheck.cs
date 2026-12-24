@@ -66,6 +66,7 @@ public static class BrookCheck
             var k = Brook.Down.First(d => d.s >= from);
             var to = Brook.Down.First(d => d.s >= Mathf.Max(0, from - on));
             var at = On(k.at + new Vector2(k.along.y, -k.along.x) * (side * (k.half + 0.4f)));
+            if (title.StartsWith("knees")) at.y -= 0.65f;
             cam.transform.root.position = at - Vector3.up * 1.65f;
             cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(new Vector3(to.at.x, to.level, to.at.y) - at));
             for (int i = 0; i < 26; i++)
@@ -85,6 +86,8 @@ public static class BrookCheck
         Debug.Log($"BROOK SEEN {Path.GetFullPath(folder)}");
     }
 
+    /// Kneeling at the brook: the water an arm's length off.
+    public static void Knees() => Look("knees", 12.3, ("knees-glide", 369, 1, 1.5f, 0), ("knees-riffle", 410, -1, 1.5f, 0), ("knees-mouth", 438, 1, 1.5f, 0), ("glide", 369, 1, 12, 0));
     public static void Noon() => Look("noon", 12.3, ("glide", 369, 1, 12, 0), ("riffle", 410, -1, 9, 0), ("pool", 300, 1, 9, 0), ("mouth", 438, 1, 5, 0), ("rock", 0, 1, 0, 0));
     public static void Dusk() => Look("dusk", 18.3, ("glide", 369, 1, 12, 0), ("riffle", 410, -1, 9, 0), ("pool", 300, 1, 9, 0), ("mouth", 438, 1, 5, 0), ("down", 340, -1, -14, 0));
 }

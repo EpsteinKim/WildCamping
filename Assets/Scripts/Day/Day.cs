@@ -191,10 +191,10 @@ public class Day : MonoBehaviour
         }
         colours.saturation.value = -10 * weather.Cloud * (1 - dark); // under cloud no glare washes the green out: in photographs it is deeper than in the sun
 
-        // By day closed cloud needs none of these: Overcast gives it its light.
-        float shut = weather.Cloud * (1 - dark);
-        colours.colorFilter.value = Color.Lerp(Color.white, new Color(0.94f, 0.98f, 1.02f), weather.Cloud * dark)
-            * Color.Lerp(Color.white, new Color(0.9f, 1, 1.12f), grey) // HDRP's closed cloud lights the ground brown
+        // The grey of closed cloud by day (Overcast) gives way to the night's over an hour, with all that keeps the night from being brown: with the sun 4 degrees down half of it was the night's, and the land went from grey to ink blue in half an hour and back again.
+        float late = Ease(-4, -17, height), shut = weather.Cloud * (1 - late);
+        colours.colorFilter.value = Color.Lerp(Color.white, new Color(0.94f, 0.98f, 1.02f), weather.Cloud * late)
+            * Color.Lerp(Color.white, new Color(0.9f, 1, 1.12f), grey * late) // HDRP's closed cloud lights the ground brown
             * Color.Lerp(Color.white, new Color(0.88f, 0.98f, 1.17f), twilight * (1 - shut)); // HDRP's twilight, without the ozone that makes the real one blue, is brown
         // Eyes used to the dark find shapes where a film shows black: the deepest shade by night is lifted, what fire and moon light is not.
         deep.shadows.value = new Vector4(1, 1, 1, 0.2f * dark);
@@ -212,17 +212,15 @@ public class Day : MonoBehaviour
 
         // Cover drifts over hours between nearly clear and broken cloud.
         clouds.shapeFactor.value = 0.95f - 0.06f * Ease(0.45f, 0.8f, Mathf.PerlinNoise((float)(clock / 5 % 256), 3.3f));
-        Overcast(weather, dark, height);
+        Overcast(weather, dark, late, shut, height);
 
         // Calm before dawn, strongest in mid afternoon, never quite steady.
         float daily = 3.78f + 1.82f * Mathf.Cos((hour - 14.5f) * 15 * Mathf.Deg2Rad);
         wind.Blow(daily * (0.8f + 0.4f * Mathf.PerlinNoise((float)(clock * 1.3 % 256), 7.7f)) * weather.Wind);
     }
 
-    void Overcast(Weather.Sky weather, float dark, float height)
+    void Overcast(Weather.Sky weather, float dark, float late, float shut, float height)
     {
-        // The grey of the day gives way to the night's own only once the glow in the west is out: changed about in its midst, the land went from grey to ink blue in half an hour and back again.
-        float late = Ease(-7, -14, height), shut = weather.Cloud * (1 - late);
         clouds.shapeFactor.value = Mathf.Lerp(clouds.shapeFactor.value, 0.45f + 0.18f * dark, weather.Cloud);
         // A closed deck by night has no light and shade to show it, only thicker and thinner places. What else tells it from a clear sky is that it hides the peaks, though never the place where one stands.
         clouds.bottomAltitude.Override(Mathf.Lerp(2200, eye ? Mathf.Max(500, eye.position.y + 350) : 500, weather.Cloud * dark));

@@ -80,7 +80,7 @@ textures('fern_02', True)  # then run Tools/make_far_ferns.py on the folder: LOD
 
 k = 0
 for asset, pick, sink in (('rock_moss_set_01', lambda n: 'rock' in n, .22), ('rock_moss_set_02', lambda n: 'rock' in n, .2),
-                          ('dead_tree_trunk', lambda n: 'trunk' in n, .18), ('tree_stump_01', lambda n: 'stump' in n, .08)):
+                          ('dead_tree_trunk', lambda n: 'trunk' in n, .18)):
     for o in load(asset, pick):
         if o.type != 'MESH': continue
         name = f'rock_{k}' if 'rock' in asset else asset; k += 'rock' in asset

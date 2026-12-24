@@ -6,6 +6,7 @@ here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here)
 from floor_parts import *
 from mathutils.kdtree import KDTree
 SIZE, METRES = 2048, 2.0
+STRANDS[:] = take('moss_01', [f'moss_01_{k}_LOD1' for k in 'abcdefghi'] + ['moss_01_tall_a_LOD1', 'moss_01_tall_b_LOD1'])
 SPRAYS = next(eval(compile(ast.Expression(n.value), 'sheets', 'eval')) for n in ast.parse(open(here + '/make_sprays.py').read()).body if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'SHEETS')['spruce'][1]
 TILES = {'ring': (0, 1.5, 2, .5), 'cone': (.05, .8, .22, .64), 'long': (1.5, .5, .5, 1), 'litter0': (0, 0, .75, .75), 'litter1': (.75, 0, .75, .75), 'bark': (1.5, 0, .5, .5)}  # left, bottom, width, height in metres
 # ---------------------------------------------------------------- the picture
@@ -24,19 +25,20 @@ for name, seed, big in (('litter0', 41, .50), ('litter1', 42, .40), ('long', 43,
     e = round_(name, seed, big); x, y, w, h = TILES[name]; mat_of(lambda a, b, e=e: e(a, b) - .04, x, y, w, h, 0, .95); s = place(name, e); loose = place(name, lambda a, b, e=e: e(a, b) + .28)
     strew(9000, s); strew(4500, loose); sprays(9, s); bits(9, s); bits(3, loose, (.10, .22)); bark(7, s)
     tuft = lambda a, b, e=e, seed=seed: np.minimum(e(a, b), rough(a * 3, b * 3, seed + 9) - .55); carpet(1500, place(name, tuft), lambda *p: .006)
-x0, y0, _, _ = TILES['ring']; top = lambda px: .30 + .10 * rough(px, px * 0 + .3, 61); low = lambda px: .10 + .05 * rough(px, px * 0 + .8, 62)
+x0, y0, _, _ = TILES['ring']; top = lambda px: .60 + px * 0; # it runs on up to the trunk: where it broke off, bare ground lay in its shade as a black gap
+low = lambda px: .10 + .05 * rough(px, px * 0 + .8, 62)
 band = lambda a, b: np.minimum(b - y0 - low(a), top(a) - (b - y0)); s = place('ring', band)
 mat_of(lambda a, b: band(a, b) - .01, x0, y0, 2, .5, 0, .85); strew(15000, s); strew(5000, place('ring', lambda a, b: band(a, b) + .06)); sprays(10, lambda: s(.03)); bits(9, lambda: s(.02), (.08, .20)); bark(10, s)
-green = lambda a, b: np.minimum(band(a, b), .35 * rough(a, b * 1.3, 63) + .12 * rough(a * 4, b * 4, 64) + (b - y0 - .26)); carpet(6000, place('ring', green), lambda *p: .012, lean=1.0)
-x, y, w, h = TILES['bark']; soil_bark = Heap(); soil_bark.v.append(QUAD * V(w, h, 1) + V(x, y, .02)); soil_bark.uv.append(QUAD[:, :2]); soil_bark.tone.append(np.ones(6))
+green = lambda a, b: np.minimum(band(a, b), .35 * rough(a, b * 1.3, 63) + .12 * rough(a * 4, b * 4, 64) + np.minimum(b - y0 - .26, -.08)); carpet(6000, place('ring', green), lambda *p: .012, lean=1.0)
+x, y, w, h = TILES['bark']; soil_bark = Heap(); soil_bark.v.append(QUAD * V(w, h, 1) + V(x, y, .02)); soil_bark.uv.append(QUAD[:, :2] * 2); soil_bark.tone.append(np.ones(6))  # twice as fine as on a trunk
 
-x, y, w, h = TILES['bark']; first = len(moss.tone); carpet(9000, lambda: (lambda p: p if rough(p[0] * 3, p[1] * 1.5, 72) > .25 else None)((U(x, x + w), U(y, y + h))), lambda *p: .03, size=(1.2, 2.0)); moss.tone[first:] = [t * .5 for t in moss.tone[first:]]  # on roots and fallen boughs; this tile gets no shade of its own
+x, y, w, h = TILES['bark']; first = len(moss.tone); carpet(9000, lambda: (lambda p: p if rough(p[0] * 3, p[1] * 1.5, 72) > .45 else None)((U(x, x + w), U(y, y + h))), lambda *p: .03, size=(1.2, 2.0)); moss.tone[first:] = [t * .55 for t in moss.tone[first:]]  # on roots and fallen boughs; this tile gets no shade of its own
 cones = Heap(); x, y, w, h = TILES['cone']; cone(cones, V(x + w / 2, y + h / 2 - .03, .1), (0, 0, math.pi / 2), .55)
-mats = [material('moss', P('moss_01', 'diff_2k.jpg'), P('moss_01', 'alpha_2k.png'), grade=(.62, .72, .68)), material('wood', P('dry_branches_medium_01', 'diff_2k.jpg')), material('flake', P('bark_debris_01', 'diff_2k.jpg'), grade=(.9, .8, .75)),
-        material('soil', art + '/Ground/forest_d.jpg'), material('needle', None, colour=(.062, .042, .026)), material('spray', art + '/Trees/spruce_d.png', 'own', grade=(1.02, .72, .48), grey=True), material('bark', art + '/Trees/spruce_bark_d.jpg', grade=(1.53, 1.79, 2.25)), material('cone', None, colour=(.105, .064, .036))]
-for h_, (m, _, _) in zip((moss, wood, flake, soil, needle, spray, soil_bark, cones), mats): h_.make(m.name, m)
+mats = [material('moss', P('moss_01', 'diff_2k.jpg'), P('moss_01', 'alpha_2k.png'), grade=(.54, .98, 1.1)), material('wood', P('dry_branches_medium_01', 'diff_2k.jpg')), material('flake', P('bark_debris_01', 'diff_2k.jpg'), grade=(.9, .8, .75)),
+        material('soil', art + '/Ground/forest_d.jpg'), material('needle', None, colour=(.062, .042, .026)), material('spray', art + '/Trees/spruce_d.png', 'own', grade=(1.02, .72, .48), grey=True), material('bark', art + '/Trees/spruce_bark_d.jpg', grade=(1.45, 1.72, 1.9)), material('cone', None, colour=(.105, .064, .036))]
+for h_, (m, _, _) in zip((moss, wood, flake, soil, needle, spray, soil_bark, cones), mats): h_.make(m.name, m); h_.v = h_.uv = h_.tone = None  # or two such runs beside Unity fill the memory
 
-camera(SIZE, METRES)
+camera(SIZE, METRES); scene.cycles.device = 'CPU'; scene.cycles.samples = 32  # on the graphics card it took so much memory beside Unity that the watcher stopped it
 bare, lit, facing = shot('bare', mats), shot('lit', mats), shot('facing', mats); seen = bare[..., 3] > .4; light = lit[..., :3].mean(-1); light = np.clip(light / light[seen].mean(), .25, 1.6); light[:int(SIZE * .25), int(SIZE * .75):] = 1
 colour = bare[..., :3] * light[..., None]
 for n, (x, y, w, h) in TILES.items(): q = SIZE / METRES; r = np.s_[int(y * q):int((y + h) * q), int(x * q):int((x + w) * q)]; print('TILE', n, 'covered', round(float(seen[r].mean()), 2), 'colour', colour[r][seen[r]].mean(0).round(3))
@@ -48,7 +50,7 @@ t_ = np.s_[:int(SIZE * .25), int(SIZE * .75):]; g = colour[t_].mean((0, 1)); col
 colour[~seen] = colour[seen].mean(0); colour = np.where(colour <= .0031308, colour * 12.92, 1.055 * np.maximum(colour, 1e-9) ** (1 / 2.4) - .055)
 def save(name, a, fmt): j = bpy.data.images.new(name, SIZE, SIZE, alpha=True); j.pixels.foreach_set(np.clip(a, 0, 1).astype(np.float32).ravel()); j.file_format = fmt; j.filepath_raw = f'{out}/{name}'; j.save(quality=93) if fmt == 'JPEG' else j.save()
 save('floor_d.png', np.dstack([colour, bare[..., 3]]), 'PNG'); facing[bare[..., 3] <= .4, :3] = (.5, .5, 1); n = facing[..., :3] * 2 - 1; n = n * V(.8, .8, 1)
-q = int(TILES['bark'][2] * SIZE / METRES); i = bpy.data.images.load(art + '/Trees/spruce_bark_n.jpg'); i.scale(q, q); rough_ = np.empty(q * q * 4, np.float32); i.pixels.foreach_get(rough_); n[:q, -q:, :2] += (rough_.reshape(q, q, 4)[..., :2] * 2 - 1) * 2.2  # the bark tile, the lower right corner, is one flat sheet; its grade above takes back what the floor's tint (FloorBuilder) takes from the trunk's colour
+q = int(TILES['bark'][2] * SIZE / METRES); i = bpy.data.images.load(art + '/Trees/spruce_bark_n.jpg'); i.scale(q // 2, q // 2); rough_ = np.empty(q * q, np.float32); i.pixels.foreach_get(rough_); n[:q, -q:, :2] += (np.tile(rough_.reshape(q // 2, q // 2, 4), (2, 2, 1))[..., :2] * 2 - 1) * 2.2  # the bark tile, the lower right corner, is one flat sheet; its grade above takes back what the floor's tint (FloorBuilder) takes from the trunk's colour
 n /= np.linalg.norm(n, axis=-1, keepdims=True); save('floor_n.jpg', np.dstack([n * .5 + .5, np.ones((SIZE, SIZE))]), 'JPEG')
 
 # ---------------------------------------------------------------- the pieces

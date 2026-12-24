@@ -461,7 +461,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float hotDone = saturate(under.y);
     float reachUp = 2 * (hotDone < 0.5 ? hotDone * 0.8 : 0.4 + (hotDone - 0.5) * 0.4); // in fromLow: 0 at the lowest edge, 2 at the highest
     float lead = reachUp - fromLow + (own - 1) * 0.06 + (mottle - 0.5) * 0.04;
-    float climb = whole * (1 - onStone) * (1 - finny) * step(0.02, hotDone) * smoothstep(-0.04, 0.05, lead);
+    float climb = whole * (1 - onStone) * (1 - finny) * step(0.02, hotDone) * smoothstep(-0.04, 0.05, lead) * (1 - smoothstep(0.3, 0.7, flank.y)); // on the seen flank while it is not yet cooked itself (over a cooked one it laid milk on the scan's gold)
     colour = lerp(colour, lerp(lum.xxx, skin, 0.45) * 1.05 + 0.025, climb * (1 - smoothstep(0.08, 0.28, lead)) * 0.85); // milky and dull, the newest
     colour = lerp(colour, float3(0.30, 0.18, 0.065) * (0.8 + 0.4 * lum) * clamp(pow(own, 1.2), 0.5, 1.5), climb * smoothstep(0.08, 0.28, lead) * 0.85); // gold, lighter than the stone or the embers
     colour = lerp(colour, float3(0.12, 0.06, 0.02) * clamp(pow(own, 1.2), 0.5, 1.5), climb * (1 - smoothstep(0.03, 0.14, fromLow)) * smoothstep(0.35, 0.75, hotDone) * 0.8); // brown only at the very edge

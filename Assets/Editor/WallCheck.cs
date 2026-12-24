@@ -225,6 +225,13 @@ public static class WallCheck
 
     static string[] only = { }; // the pictures wanted, all without names: a full set is eight a pitch
 
+    /// Whether rock stands before the middle of the forearm: the sleeve goes in on one side of a ledge and comes out on the other.
+    static bool Through(HandPose arm, Vector3 outward)
+    {
+        for (float t = 0; t < 0.8f; t += 0.2f) if (Physics.Raycast(Vector3.Lerp(arm.Elbow, arm.Wrist, t) + outward * 0.3f, -outward, 0.285f, ~0, QueryTriggerInteraction.Ignore)) return true;
+        return false;
+    }
+
     /// One plain climber as the real player on the pitches named in Logs/wall/eyes.txt, with pictures from below, through his eyes and from beside him. Also how deep palms sink.
     /// "p01 p02 only d-down-1 e-shoe" takes just those two of each.
     public static void Eyes()
@@ -252,13 +259,13 @@ public static class WallCheck
             Physics.SyncTransforms();
             if (only.Length == 0 || only.Contains("a-below")) Shot(name + "-a-below", p.At(-2, 1.65f, 3.4f), p.At(0.5f, p.high * 0.6f, 0));
             var bot = new WallBot(5, climber);
-            int shots = 0, palms = 0, sunk = 0;
+            int shots = 0, palms = 0, sunk = 0, through = 0;
             float deepest = 0;
             bot.Moved = () =>
             {
                 var sim = climber.Sim;
                 for (int h = 0; h < 2; h++)
-                    if (sim.Limbs[h].On) { float deep = HandShape.Sunk(climber.Hands[h], h == 0 ? -1 : 1); palms++; if (deep > 0.004f) sunk++; deepest = Mathf.Max(deepest, deep); }
+                    if (sim.Limbs[h].On) { float deep = HandShape.Sunk(climber.Hands[h], h == 0 ? -1 : 1); palms++; if (deep > 0.004f) sunk++; deepest = Mathf.Max(deepest, deep); if (Through(climber.Hands[h], sim.Out)) through++; }
                 if (sim.Hips.y - p.foot.y < p.high * (0.3f + 0.4f * shots) || shots > 1) return;
                 shots++;
                 player.GetComponent<StandInLegs>().Draw();
@@ -284,7 +291,7 @@ public static class WallCheck
                 cam.transform.SetPositionAndRotation(at, turn);
             };
             bool up = bot.Climb(p);
-            Debug.Log($"WALLEYES {name} {(up ? "up" : "NOT")} {bot.time:0} s, {bot.moves} moves,{bot.log} palms in the rock {sunk} of {palms}, deepest {deepest * 1000:0} mm; weakest hand {bot.weakest:0.00} at {bot.weakAt - p.foot.y:0.0} m, longest without a rest {bot.longest:0.0} m at {bot.longAt - p.foot.y:0.0} of {p.high:0.0} m, {bot.slips} slips, {bot.falls} falls");
+            Debug.Log($"WALLEYES {name} {(up ? "up" : "NOT")} {bot.time:0} s, {bot.moves} moves,{bot.log} palms in the rock {sunk} of {palms}, deepest {deepest * 1000:0} mm, forearms {through}; weakest hand {bot.weakest:0.00} at {bot.weakAt - p.foot.y:0.0} m, longest without a rest {bot.longest:0.0} m at {bot.longAt - p.foot.y:0.0} of {p.high:0.0} m, {bot.slips} slips, {bot.falls} falls");
         }
         Debug.Log("WALL SEEN");
     }

@@ -7,12 +7,12 @@
 float _Overcast; // how closed the clouds are by day, set by Day.cs
 #ifdef MODIFY_BAKED_DIFFUSE_LIGHTING
 // A crown hides the sky from itself. In the sun its shadows show that; under closed cloud and in the evening nothing did, and boughs stood brighter than their trunk, one flat lime (photographs under cloud: a third as bright as the trunk, near black inside).
-// Darker towards the trunk and on the undersides. In merged far cells the root is the cell's, so that only the undersides count.
+// Darker towards the trunk and on the undersides. In merged far cells the root is the cell's: there a mean of it.
 // shortcut: the crown is taken to narrow above 14 m, whatever the tree; store its height when small firs come out too dark within
 float3 InTheCrown(float3 at, float3 normal)
 {
     float3 arm = at - GetObjectToWorldMatrix()._m03_m13_m23;
-    float open = lerp(0.25, 1, saturate(length(arm.xz) / 2.5 + max(0, arm.y - 14) / 10)) * lerp(0.4, 1, saturate(0.4 + normal.y));
+    float off = length(arm.xz), open = off > 9 ? 0.7 : lerp(0.25, 1, saturate(off / 2.5 + max(0, arm.y - 14) / 10)) * lerp(0.4, 1, saturate(0.4 + normal.y));
     return lerp(1, 0.65 * open * float3(1.15, 1, 1.08), max(_Overcast, 0.7 - 0.7 * _LightNet));
 }
 void DimSkyBehind(float3 V, PositionInputs posInput, PreLightData preLightData, BSDFData bsdfData, inout BuiltinData builtinData)

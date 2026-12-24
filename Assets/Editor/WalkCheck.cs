@@ -58,6 +58,7 @@ public static partial class WalkCheck
         inHand = true;
         camper.Begin();
         hands.Setup();
+        GuideBuilder.Trails(guide);
         GuideBuilder.Survey(player.GetComponent<SketchMap>());
         player.GetComponent<SketchMap>().Begin();
         Call(guide, "Start");
@@ -800,7 +801,10 @@ public static partial class WalkCheck
     public static void EveningBare() => Through(0);
 
     /// From the first fish kept to the first meal and the notebook, by one who does what the words say and nothing else; then a second fish over a fire that burns low. Tools/unity.sh WalkCheck.FirstMeal "WALKED". The words with their seconds are in the log ("WALK line", "WALK corner").
-    public static void FirstMeal()
+    public static void FirstMeal() => Meal(true);
+    /// Only its beginning: the fish over a fresh fire, and the wheel all the way up. Tools/unity.sh WalkCheck.FreshFire "WALKED".
+    public static void FreshFire() => Meal(false);
+    static void Meal(bool whole)
     {
         (W, H) = (2560, 1440);
         Begin(18.1f);
@@ -818,7 +822,8 @@ public static partial class WalkCheck
         Walk(fire, 1.6f); Look(fire + Vector3.up * 0.2f); Play(5); Said("before the hearth");
         if (camper.fire.Sim.Logs.Count == 0) Wood();
         Await("불 붙이기", 20); Play(0.1f, true); Play(3); Said("matches"); if (!Await("물고기 굽기", 12)) { Look(fire + Vector3.up * 0.2f); Await("물고기 굽기", 12); } Play(0.1f, true); Play(2); Said("on the stick");
-        Play(8); Shot("m1-held"); Wheel(10); Play(8); Heat("raised by ten notches"); Shot("m2-high"); Wheel(-10); Play(8); Heat("back again");
+        if (!whole) { Shot("m0-fresh"); Heat("fresh"); }
+        Play(8); Shot("m1-held"); Wheel(10); Play(8); Heat("raised by ten notches"); Shot("m2-high"); if (!whole) { Play(25); Heat("half a minute on"); Shot("m3-later"); Debug.Log($"WALKED {Path.GetFullPath(folder)}"); return; } Wheel(-10); Play(8); Heat("back again");
         Grill(null);
         Until(() => camper.Cooking == null, 12); Step("eaten");
         for (int i = 0; i < 8; i++) { Play(4); Said("after the meal"); if (line.Contains("수첩")) break; }
@@ -952,21 +957,29 @@ public static partial class WalkCheck
             trail.Add(Brook.Down[i].at + side * ((Brook.Down[i].half + 6) * Mathf.Sign(Vector2.Dot(side, Flat(camper.fire.transform.position) - Brook.Down[i].at))));
         }
         trail.Add(Flat(brook));
-        Stand(bed + (bank - bed).normalized * 3, bank); Step("before the tent"); Play(guided == 0 ? 60 : 12);
-        if (guided > 0)
+        Stand(bed + (bank - bed).normalized * 3, bank); Step("before the tent"); Play(12);
+        // Without the corner by what the line says.
+        if (guided > 0 || line.Contains("받침") || Hint.Told("brook rods"))
         {
             var rod = player.GetComponent<Rods>().resting[2].transform.position;
             Look(rod); Play(2); Said("the rods from the tent"); Walk(rod, 1.6f); Look(rod + Vector3.down * 0.5f); Play(3); Step("at the rods"); TakeRod(2); Step("lure rod in hand"); Play(8);
         }
-        if (guided > 0) Look(brook + Vector3.up * 2); else { Stand(new Vector3(trail[3].x, 0, trail[3].y), new Vector3(trail[14].x, player.transform.position.y + 1.2f, trail[14].y)); }
+        if (guided > 0) Look(guide.GoalMark.Value + Vector3.up * 2); else { Stand(new Vector3(trail[3].x, 0, trail[3].y), new Vector3(trail[14].x, player.transform.position.y + 1.2f, trail[14].y)); }
         Play(3); Shot(shot + "1-from-the-camp");
-        var way = guided > 0 ? new System.Collections.Generic.List<Vector2> { Flat(player.transform.position), Flat(brook) } : trail;
+        if (guided > 0)
+        {
+            player.GetComponent<SketchMap>().Glance(); GuideCheck.Page(player.GetComponent<SketchMap>(), guide, $"{folder}/{shot}3-map.jpg");
+            var took = System.Diagnostics.Stopwatch.StartNew(); guide.Think(); Debug.Log($"WALK thinking {took.Elapsed.TotalMilliseconds:0.00} ms");
+            ((System.Collections.IDictionary)Of(guide, "ways")).Clear(); took.Restart(); guide.Think(); Debug.Log($"WALK thinking of a new way {took.Elapsed.TotalMilliseconds:0.00} ms");
+        }
+        int on = 1;
         float gone = 0, noted = -99, metres = 0; bool half = false;
-        for (int i = 1; i < way.Count && Flat(player.transform.position - brook).magnitude > 5; i++)
-            while ((way[i] - Flat(player.transform.position)).magnitude > 0.4f && Flat(player.transform.position - brook).magnitude > 5 && gone < 1200)
+        while (Flat(player.transform.position - brook).magnitude > 5 && gone < 1200)
             {
-                var to = way[Mathf.Min(way.Count - 1, i + (guided > 0 ? 0 : 6))] - Flat(player.transform.position);
-                var step = (way[i] - Flat(player.transform.position)).normalized * 2.2f * Dt;
+                while (on < trail.Count - 1 && (trail[on] - Flat(player.transform.position)).magnitude < 0.4f) on++;
+                // With marks towards the mark, wherever it stands, and else along the path.
+                var to = (guided > 0 ? Flat(guide.GoalMark.Value) : trail[Mathf.Min(trail.Count - 1, on + 6)]) - Flat(player.transform.position);
+                var step = (guided > 0 ? to : trail[on] - Flat(player.transform.position)).normalized * 2.2f * Dt;
                 var at = player.transform.position + new Vector3(step.x, 0, step.y);
                 float before = player.transform.position.y;
                 Stand(at, at + new Vector3(to.x, 0, to.y).normalized * 20 + Vector3.up * 1.2f); Play(Dt * 0.5f);
@@ -977,12 +990,12 @@ public static partial class WalkCheck
                     var here = Flat(player.transform.position);
                     var near = Brook.Down.OrderBy(k => (k.at - here).sqrMagnitude).First();
                     var path = trail.Min(p => (p - here).magnitude);
-                    Debug.Log($"WALK way {metres,4:0} m: {Flat(brook - player.transform.position).magnitude:0} m to the pool, {path:0.0} m from the path, {(near.at - here).magnitude:0} m from the nearest water of the brook ({near.deep:0.0} deep), ground {player.transform.position.y:0.0}, rises {(player.transform.position.y - before) / step.magnitude:0.00}; in the way: {string.Join(", ", Physics.OverlapCapsule(player.transform.position + Vector3.up * 0.6f, player.transform.position + Vector3.up * 1.4f, 0.4f).Where(c => !c.transform.IsChildOf(player.transform)).Select(c => c.name))}");
+                    Debug.Log($"WALK way {metres,4:0} m: mark {(guide.GoalMark is { } m ? Flat(m - player.transform.position).magnitude : 0):0} m ahead, {Flat(brook - player.transform.position).magnitude:0} m to the pool, {path:0.0} m from the path, {(near.at - here).magnitude:0} m from the nearest water of the brook ({near.deep:0.0} deep), ground {player.transform.position.y:0.0}, rises {(player.transform.position.y - before) / step.magnitude:0.00}; in the way: {string.Join(", ", Physics.OverlapCapsule(player.transform.position + Vector3.up * 0.6f, player.transform.position + Vector3.up * 1.4f, 0.4f).Where(c => !c.transform.IsChildOf(player.transform)).Select(c => c.name))}");
                 }
-                if (!half && (guided > 0 ? Flat(player.transform.position - brook).magnitude < 110 : i > ends)) { half = true; Step("on the way"); Shot(shot + "2-half-way"); }
+                if (!half && (guided > 0 ? Flat(player.transform.position - brook).magnitude < 110 : on > ends)) { half = true; Step("on the way"); Shot(shot + "2-half-way"); }
             }
-        Step("at the pool"); Play(4); Shot(shot + "3-pool"); Play(20);
-        Step("first cast"); angler.Hold = true; Play(0.45f); angler.Hold = false; Play(3);
+        Step("at the pool"); Play(4); if (guided == 0) Shot(shot + "3-pool"); Play(20);
+        Step("first cast"); angler.Hold = true; Play(0.2f); angler.Hold = false; Play(3);
         var lies = angler.Way == Tackle.Float ? angler.Sim.FloatPosition : angler.Sim.HookPosition;
         Debug.Log($"WALK cast with {angler.Way}: {Flat(lies - player.transform.position).magnitude:0.0} m off, {(Brook.Down.OrderBy(k => (k.at - Flat(lies)).sqrMagnitude).First() is var n ? $"{(n.at - Flat(lies)).magnitude:0.0} m from the middle of the water, half {n.half:0.0}, deep {n.deep:0.0}" : "")}, aground {angler.Aground}, shallow {angler.TooShallow}");
         Shot(shot + "4-cast"); Play(25);
@@ -993,7 +1006,9 @@ public static partial class WalkCheck
     static Vector2 Flat(Vector3 p) => new(p.x, p.z);
 
     static void Wheel(int notches) { for (int i = 0; i < Mathf.Abs(notches); i++) { wheel = Mathf.Sign(notches); Play(Dt * 0.5f); } }
-    static void Heat(string what) { var c = camper.Cooking; Step($"{what}: " + (c == null ? "no fish" : $"left {c.Left.Cooked:0.00} {c.Left.Temperature:0} C, right {c.Right.Cooked:0.00} brown {c.Right.Brown:0.00} {c.Right.Temperature:0} C, {(bool)Of(camper, "beyond")} beyond, lift {(float)Of(camper, "lift"):0.00}, flame {camper.fire.Sim.Flame:0.00} coals {camper.fire.Sim.Coals:0.00}, fish {((Transform)Of(camper, "fish")).GetComponent<Renderer>().bounds.center - camper.fire.transform.position}")); }
+    static void Heat(string what) { var c = camper.Cooking; Step($"{what}: " + (c == null ? "no fish" : $"left {c.Left.Cooked:0.00} {c.Left.Temperature:0} C, right {c.Right.Cooked:0.00} brown {c.Right.Brown:0.00} {c.Right.Temperature:0} C, {(bool)Of(camper, "beyond")} beyond, lift {(float)Of(camper, "lift"):0.00}, flame {camper.fire.Sim.Flame:0.00} coals {camper.fire.Sim.Coals:0.00}, fish {((Transform)Of(camper, "fish")).GetComponent<Renderer>().bounds.center - camper.fire.transform.position}, in the view from {Tall(((Transform)Of(camper, "fish")).GetComponent<Renderer>().bounds)}")); }
+    /// Lowest and highest corner of the box, as shares of the picture's height.
+    static string Tall(Bounds b) { var ys = Enumerable.Range(0, 8).Select(i => cam.WorldToViewportPoint(b.min + Vector3.Scale(b.size, new Vector3(i & 1, i >> 1 & 1, i >> 2))).y).ToList(); return $"{ys.Min():0.00} to {ys.Max():0.00}"; }
 
     /// The fish on the stick, turned and taken off as the words say, a little late.
     static void Grill(string shot)

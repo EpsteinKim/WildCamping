@@ -51,6 +51,18 @@ Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shou
 - `Handover` in what.txt: trout 2.4 kg in the net, crucian 0.5, carp 5, every 0.1 s, with `HANDOVER` lines (when it is held, how far the hand is off).
 - Editor pictures of the arms only through `BodyCheck.Render`: outside play mode a skinned mesh keeps the shape of its first picture, and the hand stands beside what it holds.
 
+## Hands on the fish, the living rod hand, sleeve and lantern (2026-12-24, evening)
+- Tail hand (`Hands.Tail`): fist squared across the stem (`Square`), turned to the near side as it comes out of the net, then slid along its own fingers until the far edge of the stem lies in the fold at their roots (`Fold` 7.4 cm). Without that slide only the carp was gripped: on six other fish the fingers stood up or arched over nothing, and the pictures from the eye did not show it. Always look from across too.
+- `Press`: the ball of the thumb is no longer part of the palm's table for belly and tail holds; it goes with the thumb (`Close`, `ball`). A thumb that finds no room lies flat beside the palm; if its ball is still too deep the hand rolls off it, 5 degrees at most. Round a tail the thumb picks once a fish (`thumbAside`) between under it and along its flank.
+- `Contact` measures ball, palm and fingers on 15 fish and draws `touch.jpg`: every fish in both arms from the eye and from across. Under the belly palm and fingers are within about 5 mm, the ball of the thumb sinks 3 to 8 (carp 14); round the tail palm and forefinger within 6, the last fingers of small fish lie on the fin.
+- Living rod hand: `Stir` (a finger at a time, every few seconds, never evenly), `Swayed` (the other arm and the weight of a fish), breath and drift in Angler.PoseRod. Measured 4.6 by 7.1 mm in 20 s at rest.
+- Fingers round a rod: `uneven` opens and closes the scanned fist finger by finger.
+- Wetness: one band from below the water to 7 cm above it (sleeve_w, soak.py, `Arm.Soak`). In the water itself nothing shines (`Arm.Dry(under)`).
+- Lantern: Bounce.Firelight takes the stronger of fire and lantern, reckoned at the middle of each thing. Without it a hand beside the lantern glowed like molten metal.
+- While kneeling `trunk` casts the shadow of head and body, and the global `_NetHush` (x, z, radius, share left) asks the water for a fainter net and less bending round the fish. shore reads it; until then it does nothing. The water bends all that is near as if it lay 28 cm deep, 3 to 5 times too much for a hand 6 to 10 cm down.
+- Rejected: a thumb laid aside along the belly; an elbow level with the eye for the tail hand.
+- Items of HandsReview (Logs/hands/what.txt, at most two a run): Full with Verdict / Fishes / Lights / ByFire (1440p stills for a judge), Films (three strips), Contact, ByLamp, DoingsLake, DoingsCamp.
+
 ## Lighting the fire (Camp/Matches.cs, 2026-12-24)
 - E at a cold fire with wood: down on a knee, a match struck on the box (1.1 s), under the wood (2 s), the fire takes (2.9 s), shaken out and thrown in. A second E once the match burns (1.17 s), or a step begun after the key, breaks it off; nothing burns then. An E before that is ignored: players pressed again because nothing burned yet, and that put an end to it. In rain the left hand is held round the flame (strip-match-rain, strip-match-broken).
 - `match` and `matchbox` are parents whose z runs to the head; the models in them are turned by 180 degrees. After the stroke the picture is shifted by 18 mm to the burnt match. Made by Tools/make_matches.py, put on the player by CampLifeBuilder.Matchbox.

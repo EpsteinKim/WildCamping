@@ -147,7 +147,7 @@ public class Arm : MonoBehaviour
         }
         if (low < water) Wet(1);
         if (pose.Wrist.y < water + 0.03f) cuffWetAt = Time.time;
-        Dry();
+        Dry(pose.Wrist.y < water - 0.02f);
         if (cuffShown > 0) Soak(pose, water); else soaked = 0;
     }
 
@@ -168,23 +168,27 @@ public class Arm : MonoBehaviour
     /// Water on the skin: 1 straight out of the lake, less from a wet fish. It never makes a wet hand drier.
     public void Wet(float amount) => skinWetAt = Mathf.Max(skinWetAt, Time.time - SkinDries * (1 - amount));
 
-    void Dry()
+    bool dived;
+
+    /// `under`: in the water itself nothing wet shines. Skin and sleeve looked like wax there.
+    void Dry(bool under)
     {
         float wet = Mathf.Clamp01(1 - (Time.time - skinWetAt) / SkinDries), cuff = Mathf.Clamp01(1 - (Time.time - cuffWetAt) / CuffDries);
-        if (Mathf.Abs(wet - skinShown) > 0.01f)
+        if (Mathf.Abs(wet - skinShown) > 0.01f || under != dived)
         {
             skinShown = wet;
             skinLook.SetFloat(albedo, wet * 0.5f); // in full it was orange wax in the sun
-            skinLook.SetFloat(smooth, wet * 0.4f); // above that every edge towards the sun flashed white
+            skinLook.SetFloat(smooth, under ? 0 : wet * 0.4f); // above that every edge towards the sun flashed white
             skinLook.SetFloat(normal, wet * wet); // the drops go before the film
         }
-        if (Mathf.Abs(cuff - cuffShown) > 0.01f)
+        if (Mathf.Abs(cuff - cuffShown) > 0.01f || under != dived)
         {
             cuffShown = cuff;
             coatLook.SetFloat(albedo, cuff);
-            coatLook.SetFloat(smooth, cuff);
-            coatLook.SetColor(mirror, new Color(0.005f, 0.005f, 0.005f) * cuff); // dry cloth has none
+            coatLook.SetFloat(smooth, under ? 0 : cuff);
+            coatLook.SetColor(mirror, new Color(0.005f, 0.005f, 0.005f) * (under ? 0 : cuff)); // dry cloth has none
         }
+        dived = under;
     }
 
     /// How far from the hem, in metres along the sleeve, the arm lies under `level`.

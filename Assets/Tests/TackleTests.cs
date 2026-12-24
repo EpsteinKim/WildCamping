@@ -484,7 +484,8 @@ public class TackleTests
             for (int i = 0; i < line.Count; i++) sum += line.Points[i].x * 1.7 + line.Points[i].y * 3.1 + line.Points[i].z * 0.7;
             sum += line.Length + line.Tension + line.Count;
         }
-        Assert.That(sum, Is.EqualTo(779.93237481663539).Within(1e-6), $"{sum:R}");
+        // 779.93237481663539 until the strokes were made after real footage (2026-12-23) and each joint of the line turned 90 degrees at most (FlyLine.Bend, 2026-12-24).
+        Assert.That(sum, Is.EqualTo(822.05214778287291).Within(1e-6), $"{sum:R}");
     }
 
     [Test]
@@ -840,7 +841,9 @@ public class TackleTests
         // 783.81730562448843 until the mend kept the line's length (it is made at t = 5 here); without a mend: TheDryFlyPathWithoutAMendIsUnchanged.
         // 784.54881304214655 with the mend laid over in one go; since it is laid only as far as the slack allows, this taut line is not mended
         // at all (the same number as TheDryFlyPathWithoutAMendIsUnchanged).
-        Assert.That(sum, Is.EqualTo(779.93237481663539).Within(1e-6), $"{sum:R}");
+        // 779.93237481663539 until the strokes were made after real footage (2026-12-23) and each joint of the line turned 90 degrees at most
+        // (FlyLine.Bend, 2026-12-24); since then the line lies slacker and is mended a little, so the two numbers differ.
+        Assert.That(sum, Is.EqualTo(817.90932475684667).Within(1e-6), $"{sum:R}");
     }
 
     /// A nymph hangs some 60 cm down while the indicator rides the surface; held by a fish, the fly goes where the mouth goes and drags the indicator after it.

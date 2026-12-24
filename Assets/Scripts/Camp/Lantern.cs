@@ -68,6 +68,7 @@ public class Lantern : Chore
     /// From some ten metres on, where the flame itself begins to be too small, and after sunset only.
     void Shine()
     {
+        Tell();
         float bright = flame.enabled && !carried ? Mathf.InverseLerp(10, 40, Vector3.Distance(eye.position, lantern.position)) * Mathf.InverseLerp(2.3f, 4, Day.Raise) : 0;
         star.intensity = 1.5f * bright;
         if (star.enabled != bright > 0) star.enabled = bright > 0;
@@ -106,7 +107,12 @@ public class Lantern : Chore
         beam.intensity = boat ? InBoat : Low ? Beam * Turned : Beam; // there the hands are close before it
         beam.cookie = carried ? inHand : standing;
         beam.transform.SetPositionAndRotation(flame.transform.position + Vector3.up * (carried ? 0 : Over), Level);
+        Tell();
     }
+
+    static readonly int LanternId = Shader.PropertyToID("_Lantern");
+    /// For what throws its light back (Wet.hlsl).
+    void Tell() { var at = beam.transform.position; Shader.SetGlobalVector(LanternId, new Vector4(at.x, at.y, at.z, beam.enabled ? beam.intensity : 0)); }
 
     Quaternion Level => Quaternion.Euler(0, transform.eulerAngles.y, 0);
 

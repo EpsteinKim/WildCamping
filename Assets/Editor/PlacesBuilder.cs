@@ -914,6 +914,7 @@ public static class PlacesBuilder
         var data = ground.terrainData;
         var skin = Skin("waymark", "Places/waymark_d.jpg", "Places/waymark_n.jpg", 0.2f);
         skin.SetFloat("_Thickness", 0); // the mark for Wet.hlsl: less of the raised night sky
+        skin.shader = Shader.Find("WildCamping/Wet"); // the tarn's are laid after RainBuilder has given it to all others, and Skin takes it away again
         int next = 0;
         var put = new List<GameObject>();
         foreach (var c in cairns)
@@ -930,23 +931,49 @@ public static class PlacesBuilder
         return put;
     }
 
+    /// A weathered pole wedged into the side of each, with a band near its top that throws the lantern's light back: by lamp alone a pale stone was one more patch of snow. Tools/make_waypole.py.
+    static List<GameObject> Poles(List<Vector2> cairns)
+    {
+        var skin = Skin("waypole", "Camp/pole_d.jpg", "Camp/pole_n.jpg", 0.12f);
+        skin.SetFloat("_Thickness", 0.05f); // Wet.hlsl knows it by this
+        skin.shader = Shader.Find("WildCamping/Wet");
+        skin.EnableKeyword("_TWIGS"); // the vertex colours
+        return cairns.Select((c, i) =>
+        {
+            var pole = Model($"waypole_{i % 4}", (_, _) => skin);
+            float turn = R(0, 360);
+            pole.transform.SetPositionAndRotation(On(c + new Vector2(Mathf.Sin(turn * Mathf.Deg2Rad), Mathf.Cos(turn * Mathf.Deg2Rad)) * 0.2f, 0), Quaternion.Euler(0, turn, 0) * Quaternion.Euler(R(2, 9), 0, R(-4, 4)) * Quaternion.Euler(0, R(0, 360), 0));
+            return pole;
+        }).ToList();
+    }
+
     /// Draws four neighbours at a time as one; all in one would be drawn as finely as the nearest of them.
-    static void Join(List<GameObject> heaps)
+    static void Join(List<GameObject> heaps, List<GameObject> poles)
     {
         for (int n = 0; n < heaps.Count; n += 4)
         {
-            var four = heaps.Skip(n).Take(4).Select(h => h.GetComponentsInChildren<MeshRenderer>().OrderBy(r => r.name).ToArray()).ToArray();
+            MeshRenderer[][] Four(List<GameObject> of) => of.Skip(n).Take(4).Select(h => h.GetComponentsInChildren<MeshRenderer>().OrderBy(r => r.name).ToArray()).ToArray();
+            MeshRenderer[][] stones = Four(heaps), wood = Four(poles);
             var part = new GameObject("Cairns").transform;
             part.SetParent(root, false);
             Renderer[] Look(int level)
             {
+                Mesh One(MeshRenderer[][] of)
+                {
+                    var one = new Mesh();
+                    one.CombineMeshes(of.Select(h => new CombineInstance { mesh = h[level].GetComponent<MeshFilter>().sharedMesh, transform = h[level].localToWorldMatrix }).ToArray());
+                    return one;
+                }
                 var mesh = new Mesh { name = $"cairns_{n / 4}_{level}" };
-                mesh.CombineMeshes(four.Select(h => new CombineInstance { mesh = h[level].GetComponent<MeshFilter>().sharedMesh, transform = h[level].localToWorldMatrix }).ToArray());
+                mesh.CombineMeshes(new[] { One(stones), One(wood) }.Select(m => new CombineInstance { mesh = m }).ToArray(), false, false);
                 AssetDatabase.CreateAsset(mesh, World + mesh.name + ".asset");
-                return new[] { StreamBuilder.Put(part, "cairns", mesh, four[0][0].sharedMaterial, level < 2) };
+                var look = StreamBuilder.Put(part, "cairns", mesh, stones[0][0].sharedMaterial, level < 2);
+                look.sharedMaterials = new[] { stones[0][0].sharedMaterial, wood[0][0].sharedMaterial };
+                return new[] { look };
             }
             StreamBuilder.Levels(part, (0.9f, Look(0)), (0.3f, Look(1)), (0.04f, Look(2)));
             foreach (var h in heaps.Skip(n).Take(4)) { Object.DestroyImmediate(h.GetComponent<LODGroup>()); foreach (var r in h.GetComponentsInChildren<MeshRenderer>()) Object.DestroyImmediate(r); }
+            foreach (var p in poles.Skip(n).Take(4)) Object.DestroyImmediate(p);
         }
     }
 
@@ -983,7 +1010,7 @@ public static class PlacesBuilder
         var bare = new HashSet<Vector2Int>();
         Lay(name, way, AssetDatabase.LoadAssetAtPath<Material>(World + "stream_path.mat"), new(), bare, new());
         Seat(name + " ");
-        Join(Heaps(cairns, 1.4f)); // on a slope they stand deep in the ground, and there is nothing else to go by
+        Join(Heaps(cairns, 1.4f), Poles(cairns)); // on a slope they stand deep in the ground, and there is nothing else to go by
         var cover = Object.FindAnyObjectByType<GroundCover>();
         cover.trodden = cover.trodden.Concat(bare).ToArray();
     }

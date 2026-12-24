@@ -1,6 +1,7 @@
 #include "Assets/Shaders/Rain.hlsl"
 #include "Assets/Shaders/SkyShare.hlsl"
 float4 _SunLight, _SunWay; // set by Campfire.cs
+float4 _Lantern; // set by Lantern.cs: where it is, and its candela, 0 while it is out
 
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
 {
@@ -9,6 +10,17 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 was = max(surfaceData.baseColor, 0.02);
 #ifdef _TWIGS
     surfaceData.baseColor *= input.color.r;
+    // The old reflecting band on the poles by the tarn's path (0.05: PlacesBuilder.Poles). It sends the lantern's light back to where it came from, so whoever carries the lamp sees it from afar; from the side, and by any other light, it is a dull strip.
+    UNITY_BRANCH if (abs(_Thickness - 0.05) < 0.01 && input.color.g > 0.5)
+    {
+        float worn = smoothstep(0.03, 0.16, surfaceData.baseColor.g); // the wood's dark cracks are its scratches
+        surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.36, 0.31, 0.21), 0.35 + 0.5 * worn);
+        surfaceData.perceptualSmoothness = 0.45;
+        float3 lamp = GetCameraRelativePositionWS(_Lantern.xyz) - posInput.positionWS;
+        float far2 = dot(lamp, lamp), back = saturate(1 - acos(min(1, dot(lamp, -posInput.positionWS) / sqrt(far2 * dot(posInput.positionWS, posInput.positionWS)))) / 0.4);
+        // Near by it would be a lamp itself: the 60 holds it down.
+        builtinData.emissiveColor += float3(1, 0.66, 0.3) * (_Lantern.w * 8 / (far2 + 60) * back * back * sqrt(saturate(dot(surfaceData.normalWS, lamp) / sqrt(far2))) * lerp(0.25, 1, worn));
+    }
 #endif
     UNITY_BRANCH if (_Wetness > 0)
     {

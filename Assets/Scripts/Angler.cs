@@ -131,6 +131,7 @@ public partial class Angler : MonoBehaviour
     WaterSearchResult found;
     WaterSurface last;
     float running;
+    bool turnedHooked; // hooked at the last Turn
     bool held, deep, thrown, splashed, mayRelease;
     float idle, lift, follow, winding, lastLength, clock, load, swing, swingSpeed, wait, over, kg, waterAt;
     Vector3 bend, bendSpeed, tip, lastTip;
@@ -684,6 +685,10 @@ public partial class Angler : MonoBehaviour
         float paid = Sim.LineLength - lastLength, quick = 1 - Mathf.Exp(-9 * dt);
         lastLength = Sim.LineLength;
         bool fighting = Sim.Fish == FishState.Hooked;
+        // Hooked, the line is set to the way to the fish at once (FishingSim.Hook): not line paid out. Counted, it read as a run of 30 m/s
+        // that lowered the rod to the fish for a second, straight on a taut line (Logs/tackle-edit/04-rods-flytake).
+        if (fighting && !turnedHooked) paid = 0;
+        turnedHooked = fighting;
         winding = Mathf.Lerp(winding, turned ? Mathf.Clamp(-paid / dt, fighting ? Winding * 0.45f : 0, Winding) / 0.7f : 0, quick);
         running = Mathf.Lerp(running, fighting ? Mathf.Max(0, paid / dt) : 0, quick);
         LetRun = Mathf.MoveTowards(LetRun, !turned && running > 0.15f ? 1 : 0, dt / 0.2f); // off the handle as the drag gives, on any reel

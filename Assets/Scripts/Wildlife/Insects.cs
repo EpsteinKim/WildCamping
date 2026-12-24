@@ -8,6 +8,7 @@ public class Midges : Creature
 {
     /// Each is in Swarm.shader too, which places, moves and lights every speck from its number.
     const int Each = 400, Clouds = 3;
+    const float Glint = 0.2f; // how steeply the ripples of a calm evening throw the sky back to an eye 20 m off
     const float Low = 0.4f; // how far a column's foot hangs under its middle point
     readonly Vector3[] middle = new Vector3[Clouds];
     /// Clouds over the water in a hatch, seen now: the fish rise under them (Lake).
@@ -115,17 +116,29 @@ public class Midges : Creature
     Vector3? Hatched(int c, float ahead)
     {
         bool dim = w.Sunward == Vector3.zero;
+        // First where the sky lies on the water: there the ring of a fish under them is a dark line, and on the image of a hill it is not seen at all.
+        int open = 0;
+        if (dim && c > 0)
+            for (int k = 0; k < 9; k++)
+            {
+                var way = Quaternion.Euler(0, ahead + 8 * (k - 4), 0) * Vector3.forward;
+                var off = w.Feet + way * 20; off.y = Wildlife.Still(off) + 2;
+                if (!Physics.Raycast(off, way + Vector3.up * Glint, 3000)) open |= 1 << k;
+            }
         Vector3? before = null; // one with a hill behind it, when no other is found
-        for (int i = 0; i < 24; i++)
+        for (int i = 0; i < 40; i++)
         {
-            bool front = c == 0 ? i < 10 : i % 3 > 0;
-            float far = c > 0 ? 14 + i + Random.Range(0, 5f) : front ? Random.Range(4.5f, 8f) : Random.Range(6f, i < 16 ? 15f : 34f); // from the camp over the shallows of the bank
-            var p = w.Feet + Quaternion.Euler(0, front || i > 17 ? ahead + Random.Range(-35f, 35f) : Random.value * 360, 0) * Vector3.forward * far;
+            bool front = c == 0 ? i < 10 || i > 17 : i % 3 > 0;
+            float turn = front ? ahead + Random.Range(-35f, 35f) : Random.value * 360;
+            if (open != 0 && i < 26) { int k; do k = Random.Range(0, 9); while ((open >> k & 1) == 0); turn = ahead + 8 * (k - 4) + Random.Range(-4f, 4f); }
+            // The nearest first; the first of them, seen from the camp, over the shallows of the bank.
+            float far = c > 0 ? 14 + (i < 26 ? i : 2 * (i - 26)) + Random.Range(0, 4f) : i < 10 ? Random.Range(4.5f, 8f) : i < 18 ? Random.Range(6f, 15f) : Random.Range(18f, 34f);
+            var p = w.Feet + Quaternion.Euler(0, turn, 0) * Vector3.forward * far;
             float still = Wildlife.Still(p);
             bool apart = true;
             for (int o = 0; o < Clouds; o++) if (o != c && Flat(p, middle[o]) < 4) apart = false;
-            if (!apart || still - w.GroundAt(p) < (c == 0 ? 0.5f : Appetite.Deep) || Wildlife.Kind(p) == 0) continue;
-            (told[c], reach[c], grand[c]) = (false, c == 0 && far < 15 ? 14 : 42, Mathf.Lerp(1, 1.7f, Mathf.InverseLerp(12, 28, far)));
+            if (!apart || still - w.GroundAt(p) < (c == 0 ? 0.5f : Appetite.Deep + 0.3f) || Wildlife.Kind(p) == 0) continue;
+            (told[c], reach[c], grand[c]) = (false, c == 0 && far < 15 ? 14 : 48, Mathf.Lerp(1, 1.7f, Mathf.InverseLerp(12, 28, far)));
             p.y = still + (dim ? 1.9f : 0.9f);
             if (!dim) return p;
             // As high as it takes to stand before the sky: over open water they dance up to a few metres above it.

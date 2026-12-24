@@ -921,8 +921,8 @@ public static partial class WalkCheck
             var way = Vector3.ProjectOnPlane(p - cam.transform.position, Vector3.up);
             bool below = Midges.Over.Any(m => Vector3.ProjectOnPlane(m - p, Vector3.up).magnitude < 2), before = Vector3.Angle(way, Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up)) < 38;
             if (below) under++;
-            Debug.Log($"WALK rise {way.magnitude:0} m off{(below ? " under a swarm" : "")}{(before ? ", in view" : "")}");
-            if (below && before && !shot) { shot = true; Play(1); Shot("m3-rise"); }
+            Debug.Log($"WALK rise {way.magnitude:0} m off, {Vector3.SignedAngle(Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up), way, Vector3.up):0} degrees{(below ? " under a swarm" : "")}{(before ? ", in view" : "")}");
+            if (below && !shot && Vector3.SignedAngle(Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up), way, Vector3.up) is > 0 and < 30) { shot = true; Play(2.5f); Shot("m3-rise"); } // a sip breaks the surface after 1.3 s; to the right the sky lies on the water
             return false;
         }, 30);
         Step($"{rings.Shown - seen} rises in half a minute, {under} under a swarm");
@@ -994,7 +994,8 @@ public static partial class WalkCheck
         camper.fire.Sim.Light(); camper.GiveFish(0.6f, "무지개송어"); Walk(fire, 1.7f); Look(fire + Vector3.up * 0.2f); Play(12); Step("at the fire"); Shot(shot + "2-fire"); Play(6);
         angler.TakeUp(Tackle.Lure, true); while (angler.Spares > 0) angler.TieSpare();
         Shore(); Cast(); angler.Sim.Break(); Play(5); Step("the last lure lost"); if (guided == 0) Shot(shot + "3-lost"); Play(6);
-        hours = 24 + 17.2; Play(20); Step($"the rain is over, {Weather.Now.Rain:0.0}"); Shot(shot + "4-clear"); if (guided > 0) { var sky = Weather.Now; var dry = sky; dry.Wet = 0; Weather.Now = dry; Shot(shot + "5-as-if-dry"); Weather.Now = sky; } Play(8);
+        hours = 24 + 17.2; Play(20); Step($"the rain is over, {Weather.Now.Rain:0.0}"); Shot(shot + "4-clear"); Play(8);
+        if (guided > 0) { Evening(24 + 17.2f, guided); Shore(); Play(8); Shot(shot + "5-fresh"); } // the same hour without the leap: are the far slopes white in the game too?
         Close();
     }
 

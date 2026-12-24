@@ -329,7 +329,7 @@ public class Fish : MonoBehaviour
         strength *= Mathf.Lerp(1, 0.2f + 0.8f * burst, gait.glide * Mathf.Clamp01(1 - fight * 3));
         // A fighting fish also shakes its whole body, in bursts (shake, above).
         Shaking = Mathf.Abs(shake) * (gait.spin > 0 || gait.rolls > 0 ? 0 : 1); // trout and their kin shake their heads; the others spin or roll instead
-        float slap = -side * 24 * Mathf.Sin(2 * Mathf.PI * slapping); // up out of the water first, then down on it
+        float lift = Mathf.Sin(2 * Mathf.PI * slapping), slap = -side * (lift < 0 ? 24 : 11) * lift; // up out of the water first, then down on it: the water stops it there, as far down as up it curled like a shrimp
         for (int k = 0; k < Bones; k++)
         {
             float t = (k + 1f) / Bones;

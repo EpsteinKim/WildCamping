@@ -49,7 +49,7 @@ public static class Goals
         ("sleep", Bed, s => s.night && !Stays(s), s => s.slept, _ => "침낭에서 자기", _ => "침낭을 보고 E"),
         ("bait", Bait, _ => true, s => s.bait, _ => "돌이나 나무토막을 들춰 미끼 찾기", _ => "돌이나 나무토막을 보고 E"),
         ("rod", Rest, s => s.stream == 0, s => s.rod, _ => "낚싯대 받침에서 루어(가짜 미끼) 낚싯대 들기", _ => "루어 낚싯대를 보고 E"),
-        ("stream", Stream, _ => true, s => s.stream > 0, _ => "개울에서 물고기 낚기", s => s.afloat ? Fish(s) : s.brook ? "웅덩이 위쪽을 보고 " + (s.way == 1 ? Throw(s) : "왼쪽 버튼을 짧게 눌렀다 놓아 던지기") : s.riffle ? "물을 거슬러 깊은 웅덩이까지 올라가기" : "Shift  달리기   깊은 웅덩이에서 왼쪽 버튼  던지기"),
+        ("stream", Stream, _ => true, s => s.stream > 0, _ => "개울에서 물고기 낚기", s => s.afloat ? Fish(s) : s.brook ? "웅덩이 아래쪽 끝에 서서 위쪽으로 " + (s.way == 1 ? Throw(s) : "왼쪽 버튼을 짧게 눌렀다 놓아 던지기") : s.riffle ? "물을 거슬러 깊은 웅덩이까지 올라가기" : "Shift  달리기   깊은 웅덩이에서 왼쪽 버튼  던지기"),
         ("boat", Boat, _ => true, s => s.boat, _ => "배를 타고 섬 쪽으로 나가기", _ => "배를 보고 E,  W S  노 젓기   A D  돌기"),
         ("kinds", Ground, _ => true, s => s.kinds >= Kinds, s => $"새 물고기 찾기  {s.kinds} / {Kinds}", s => $"오늘은 {s.ground}에 모인다   M  지도 보기"),
         ("ground", Ground, _ => true, _ => false, s => $"오늘 물고기는 {s.ground}에 모인다", _ => "M  지도 보기"),

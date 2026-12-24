@@ -419,9 +419,10 @@ public static class WalkCheck
         var mouth = Brook.Mouth;
         Stand(new Vector3(mouth.x + 6, 0, mouth.y), new Vector3(pool.at.x, pool.level, pool.at.y)); Play(9); Said("at the mouth");
         Vector3 On(float up, float wide) => new(pool.at.x + side.x * wide - pool.along.x * up, pool.level, pool.at.y + side.y * wide - pool.along.y * up);
-        Stand(On(-1, 1), On(9, 0)); Play(9); Shot("y1-pool");
+        var tail = guide.Where(Goals.Stream).Value; // where the mark leads
+        Stand(new Vector3(tail.x, 0, tail.z) + new Vector3(side.x, 0, side.y) * 0.8f, On(3, 0)); Play(9); Shot("y1-pool");
         angler.Hold = true; Play(0.2f); angler.Hold = false; Play(0.6f);
-        angler.Reel = true; Until(() => angler.Sim.Stuck || angler.Sim.LineLength < 1.15f, 30); Said("wound at once in the pool"); Play(0.2f); angler.Reel = false; Play(3);
+        angler.Reel = true; Until(() => angler.Sim.Stuck || angler.Sim.LineLength < 1.15f, 30); Said("wound at once in the pool"); for (int i = 0; i < 2 && !angler.Sim.Stuck; i++) { Play(0.4f); angler.Reel = false; Play(1); angler.Hold = true; Play(0.2f); angler.Hold = false; Play(0.6f); angler.Reel = true; Until(() => angler.Sim.Stuck || angler.Sim.LineLength < 1.15f, 30); Said("and again"); } Play(0.2f); angler.Reel = false; Play(3);
         angler.TakeUp(Tackle.Fly, true);
         Stand(On(-5, 1), On(4, 0)); Play(2); Soon(99);
         Stroked(); Said("fly on the pool"); Play(24);

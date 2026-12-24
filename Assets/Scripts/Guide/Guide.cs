@@ -115,9 +115,11 @@ public partial class Guide : MonoBehaviour
     Vector3 Brookside()
     {
         var here = Flat(transform.position);
-        var best = Vector2.one * 1e6f;
-        foreach (var n in Brook.Down) if (n.deep > 0.7f && (n.at - here).sqrMagnitude < (best - here).sqrMagnitude) best = n.at;
-        return On(best);
+        int best = -1;
+        for (int i = 0; i < Brook.Down.Length; i++) if (Brook.Down[i].deep > 0.7f && (best < 0 || (Brook.Down[i].at - here).sqrMagnitude < (Brook.Down[best].at - here).sqrMagnitude)) best = i;
+        // Its lower end: trout stand facing the current, and a cast from below goes up the pool and comes back through it. From its middle the lure flew over its head among the stones.
+        while (best < Brook.Down.Length - 1 && Brook.Down[best].deep > 0.55f) best++;
+        return On(Brook.Down[best].at);
     }
 
     bool atBrook;
@@ -252,6 +254,7 @@ public partial class Guide : MonoBehaviour
         goal = next;
         if (goal.where == Goals.Bank && (bank == null || (search -= 0.25f) < 0)) { search = 3; if (bank is not { } b || (b - transform.position).magnitude > 60) bank = Bank(); }
         goalAt = Where(goal.where);
+        if (now.lit || now.log && !now.laid) Hint.Drop("물고기를 구우려면"); // done, it came back under the words of the fire
         if (Goals.Beside(now, goal.key, Level == 0) is { key: { } key } here) Hint.While(key, here.words);
 
         foreach (var s in spots) spare.Push(s);

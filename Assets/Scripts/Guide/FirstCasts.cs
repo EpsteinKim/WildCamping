@@ -8,7 +8,7 @@ public partial class Guide
     int own, ownOf = -1; // fish landed with the rod in the hand, counted for so many catches of all
     object ownList;
     Tackle ownWay;
-    float lying, dragged, almost; // almost: seconds the rig has hung just short of the tip
+    float lying, dragged, dry, almost; // almost: seconds the rig has hung just short of the tip
     bool taking, explained, wound, snagged;
 
     /// Fish landed with the rod in the hand.
@@ -66,7 +66,6 @@ public partial class Guide
         var out_ = Flat(line.Fly - transform.position);
         beat = kept.stroke.Tick(dt, line.Back, line.Casting, line.Ripe, line.Loaded, Vector3.Dot(out_, Flat(transform.forward).normalized), line.Straight, line.Length, line.Wet, atBrook ? 8 : 10, out var fell);
         if (fell != Stroke.Why.None) Hint.Say(fell == Stroke.Why.Land && line.Length > 10 ? "물을 넘어 뭍에 떨어졌다. 오른쪽 버튼으로 줄을 조금 감아 들인 뒤, 물을 바라보고 다시 던지세요" : Spoiled(fell));
-        else if (kept.stroke.good > 0 && !line.Casting && line.Length < 9) Hint.While("far", "더 멀리 던지려면, 파리가 내려앉기 전에 왼쪽 버튼을 다시 눌러 앞뒤로 두세 번 되풀이하세요");
         if (beat != Stroke.Act.None) Hint.Offer(beat switch
         {
             Stroke.Act.Wait => "줄이 등 뒤로 펴진다. 왼쪽 버튼을 누른 채 기다리세요",
@@ -77,11 +76,12 @@ public partial class Guide
         if (angler.Hold) Hint.Drop("줄이 짧아", "fly short");
         // In a riffle it is off the water for a moment now and then: that is still one wait.
         bool still = !line.Casting && !angler.Hold && !angler.Reel && angler.Pursuit == null, short_ = line.Length < FlyLine.Least + 0.8f;
+        dry = angler.LineOut ? 0 : dry + dt;
         lying = !still ? 0 : angler.LineOut || !short_ ? lying + dt : lying;
         dragged = still && !short_ && angler.Dragging > 0.35f ? dragged + dt : 0; // from there on no fish comes to it (Angler.Drift)
         if (!learning) return;
         if (dragged > 1.5f) Hint.Offer("줄이 물살에 끌려 " + (angler.Nymph ? "님프가" : "파리가") + " 따라 끌린다. 그러면 물지 않으니, 왼쪽 버튼을 눌러 걷어 올려 다시 던지세요");
-        else if ((angler.LineOut || !short_) && Due(lying, Still)) Hint.Offer(!angler.LineOut ? Spoiled(Stroke.Why.Land) : short_ ? "줄이 짧아 물고기가 오지 않는다. 왼쪽 버튼을 눌렀다 놓기를 두세 번 되풀이해 줄을 늘리세요" : "한참 잠잠하다. 왼쪽 버튼을 눌러 걷어 올려, 두세 걸음 옆에 다시 던지세요");
+        else if ((dry < 2 || !short_) && Due(lying, Still)) Hint.Offer(dry > 2 ? Spoiled(Stroke.Why.Land) : short_ ? "줄이 짧아 물고기가 오지 않는다. 왼쪽 버튼을 눌렀다 놓기를 두세 번 되풀이해 줄을 늘리세요" : "한참 잠잠하다. 왼쪽 버튼을 눌러 걷어 올려, 두세 걸음 옆에 다시 던지세요");
     }
 
     /// Seconds a lure lies untouched since it was thrown, and a fly without a fish, until something is said.

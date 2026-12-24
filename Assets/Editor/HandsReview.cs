@@ -42,16 +42,18 @@ public static partial class HandsCheck
         {
             var walker = player.GetComponent<Walker>();
             walker.Pitch = 8; Gaze(0.5f);
-            angler.Change(Tackle.Lure);
-            Steps("등에 멘 것과 바꾸기", 0.15f, 9);
-            Gaze(0.5f);
+            foreach (var next in new[] { Tackle.Lure, Tackle.Fly, Tackle.Float }) { angler.Change(next); Steps($"등에서 {next}", 0.15f, 10); Gaze(0.5f); }
             var rods = player.GetComponent<Rods>();
             var rest = GameObject.Find("Rod rest").transform;
             player.transform.SetPositionAndRotation(rest.position - rest.forward * 1.25f, Quaternion.LookRotation(rest.forward));
             walker.Pitch = 24; Gaze(1);
-            Set(rods, "spare", (int)Tackle.Float); Call(rods, "Lay", (int)Tackle.Lure);
-            rods.Use(rods.resting[(int)Tackle.Fly].GetComponent<CampSpot>());
-            Steps("받침에서 바꾸기", 0.15f, 11);
+            foreach (var next in new[] { Tackle.Fly, Tackle.Lure, Tackle.Float })
+            {
+                Set(rods, "spare", 3 - (int)angler.Way - (int)next); Call(rods, "Lay", (int)angler.Way);
+                rods.Use(rods.resting[(int)next].GetComponent<CampSpot>());
+                Steps($"받침에서 {next}", 0.15f, 12);
+                Gaze(0.5f);
+            }
         });
         Run(() =>
         {

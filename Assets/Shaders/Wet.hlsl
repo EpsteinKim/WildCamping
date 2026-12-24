@@ -11,9 +11,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #if defined(_TWIGS) || defined(_SOOT)
     surfaceData.baseColor *= input.color.r;
     // The old reflecting band on the poles by the tarn's path (0.05: PlacesBuilder.Poles). It sends the lantern's light back to where it came from, so whoever carries the lamp sees it from afar; from the side, and by any other light, it is a dull strip.
-    UNITY_BRANCH if (abs(_Thickness - 0.05) < 0.01 && input.color.g > 0.5)
+    bool pole = abs(_Thickness - 0.05) < 0.01;
+    float grain = surfaceData.baseColor.g;
+    if (pole) surfaceData.baseColor *= float3(2.4, 2.7, 3.2); // sun and frost have silvered it: brown, it was lost by day before brown rock
+    UNITY_BRANCH if (pole && input.color.g > 0.5)
     {
-        float worn = smoothstep(0.03, 0.16, surfaceData.baseColor.g); // the wood's dark cracks are its scratches
+        float worn = smoothstep(0.03, 0.16, grain); // the wood's dark cracks are its scratches
         surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.36, 0.31, 0.21), 0.35 + 0.5 * worn);
         surfaceData.perceptualSmoothness = 0.45;
         float3 lamp = GetCameraRelativePositionWS(_Lantern.xyz) - posInput.positionWS;

@@ -224,7 +224,10 @@ What did not:
 ## Lures (2026-12-24)
 - One picture set of 512 px for both lures (Tools/make_tackle.py, `lures_d/n/m.png`): colour, brass, nickel, lacquer and glass eye differ in the mask, so a lure is one material plus the common steel, and the minnow its clear lip. Before: eight materials without pictures and twice the triangles.
 - Paint that runs from back to belly: blend by the angle round the body with a wide step, then break the edge with noise. A step along the height of the mesh gives the ruled edge.
-- **Bare metal in the game mirrors a plain sky.** Nickel turned towards the player is flat grey whatever its smoothness (0.68, 0.80 and 0.92 look alike) and dents show only as dark specks. Brass keeps its own colour there, so the side the player sees is brass and the nickel lies in the hollow.
+- **Bare metal in the game mirrors a plain sky.** Nickel turned towards the player is flat grey whatever its smoothness (0.68, 0.80 and 0.92 look alike) and dents show only as dark specks. What works without a probe: `_SpecularOcclusionMode` 2 with a flat 8 px `_BentNormalMap` and 0.6 in the mask's green on the metal. A dent that mirrors past the cone round the blade's own normal is dark, and it changes as the thing turns. At 0.45 it looks like bronze scales.
+- A second probe that borrows the water's picture (Mirror) is no way: HDRP then filters the 1024 cube twice a frame, for its two probes never agree on the picture's hash, and the picture exists only where open water is seen. One with cameras of its own keeps 190 MB of terrain for each.
+- Take the metal's true mirror colour. Brass is (.95, .87, .62) in sRGB; the ochre one has in mind (.86, .64, .30) is painted clay.
+- Fade dents out over the last half millimetre before an edge, or it is drawn as a broken white line.
 - Red lacquer is metal 1 with a red base colour, not paint: the dents shine through it.
 - Hammer marks: cells of uneven size from a jittered grid, the normal picture about twice as deep as real. Colour in the bowls makes snake skin.
 - Hooks are larger than one thinks: the gape of a treble is a sixth to a quarter of the lure's length. Wire thickness grows more slowly than the hook.

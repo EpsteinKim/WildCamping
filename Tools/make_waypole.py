@@ -17,13 +17,17 @@ def ring(rows, uv):
         for k in range(SIDES):
             j = (k + 1) % SIDES; F.append((i * SIDES + k, (i + 1) * SIDES + k, (i + 1) * SIDES + j, i * SIDES + j)); U += [(uv + a / SIDES * .4, uv + b * .03) for a, b in ((k, i), (k, i + 1), (k + 1, i + 1), (k + 1, i))]
     return mesh('band', V, F, U, ['pole'])
-for n, (high, thick, bow, tone) in enumerate(((1.42, .029, .035, .95), (1.24, .033, -.02, .8), (1.5, .027, .05, 1.05), (1.33, .031, -.045, .88))):
+for n, (high, thick, bow, tone) in enumerate(((1.72, .033, .04, .95), (1.6, .036, -.025, .85), (1.8, .031, .055, 1.05), (1.66, .034, -.05, .9))):
     rng = np.random.default_rng(60 + n)
     line = [(bow * math.sin((z + .4) / (high + .4) * math.pi) + rng.normal(0, .003), rng.normal(0, .004), z) for z in np.linspace(-.4, high, 9)]
-    pole = branch(line, thick, thick * .8, 60 + n, SIDES, 6, end=None, tile=.75)[0]
+    pole = branch(line, thick, thick * .8, 60 + n, SIDES, 0, end=None, tile=.75)[0]
     v = np.array([p.co[:] for p in pole.data.vertices]); rows = v.reshape(-1, SIDES, 3)
+    a = np.arange(SIDES) / SIDES * TAU
+    # The stumps of its twigs, each on one side: kit's go all round, and so many of them made bamboo of it.
+    axis = rows.mean(1, keepdims=True); out = rows - axis
+    for _ in range(9): z, way = rng.uniform(.1, high - .3), rng.uniform(0, TAU); rows += out * (rng.uniform(.25, .5) * np.exp(-((axis[..., 2:] - z) / (thick * .7)) ** 2) * np.clip(np.cos(a - way), 0, 1)[None, :, None] ** 3)
     # It broke or was hacked off: the top is no plane.
-    cut = rng.uniform(0, TAU, 2); a = np.arange(SIDES) / SIDES * TAU
+    cut = rng.uniform(0, TAU, 2)
     for r, share in ((-1, 1), (-2, .5)): rows[r, :, 2] += share * (.016 * np.sin(a + cut[0]) + .008 * np.sin(3 * a + cut[1]))
     pole.data.vertices.foreach_set('co', rows.ravel()); pole.data.update()
     at = high - .15; i = np.argmin(abs(rows[:, :, 2].mean(1) - at)); wide = np.linalg.norm(rows - rows.mean(1, keepdims=True), axis=-1).mean(1); i = min(range(i - 5, i + 2), key=lambda q: np.ptp(wide[q:q + 7])); mid = rows[i:i + 7].mean(1, keepdims=True); band = (rows[i:i + 7] - mid) * (1 + .0018 / thick) + mid

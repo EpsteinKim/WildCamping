@@ -1614,7 +1614,7 @@ public partial class Angler : MonoBehaviour
         var at = Sim.FishPosition;
         at.y = waterAt;
         if (!life) return;
-        if (last == water || last && last == Tarn.Water) life.Get<Rings>().Drop(at, reach, 1);
+        life.Get<Rings>().Drop(at, reach, 1); // on a brook too: Rings gives it to the running water
         life.Get<Rings>().Spray(at, drops, heft);
     }
 

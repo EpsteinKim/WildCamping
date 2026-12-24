@@ -1612,6 +1612,54 @@ public static partial class TackleCheck
         Debug.Log("RODS cast curve" + log);
     });
 
+    /// A small trout rising to the dry fly on the brook's first pool at 9:00, from the eye with a narrow lens: twelve pictures 0.15 s apart
+    /// from a second after it is sent, so that the ring, the fly going and the leader are in them. One sheet.
+    public static void RodBrookTake() => Run("rods-brooktake", 9, () =>
+    {
+        angler.TakeUp(Tackle.Fly, true);
+        var edge = global::Brook.Place(5, global::Brook.PoolOut + global::Brook.PoolLong + 0.3f);
+        var aim = global::Brook.Place(-1, global::Brook.PoolOut + 3.5f);
+        Stand(new Vector3(edge.x, 0, edge.y), new Vector3(aim.x, global::Brook.Floor + 1.2f, aim.y));
+        for (int i = 0; i < 90; i++) Step();
+        var line = Of<FlyLine>(angler, "cast");
+        for (int stroke = 0; stroke < 2; stroke++)
+        {
+            angler.Hold = stroke == 0;
+            for (float t = 0; t < 0.45f || angler.Lifting is > 0 and < 1 || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f) Step();
+        }
+        angler.Hold = false;
+        for (int i = 0; i < 400 && !(line.Wet && !line.Casting); i++) Step();
+        for (int i = 0; i < 60; i++) Step();
+        var trout = Species.Of("무지개송어");
+        Call(angler, "Be", trout, 0.3f);
+        typeof(Angler).GetField("comer", Inside).SetValue(angler, trout); typeof(Angler).GetField("might", Inside).SetValue(angler, trout.might + trout.pull * 0.3f);
+        var from = line.Fly + Quaternion.Euler(0, 40, 0) * (line.Fly - cam.transform.position).normalized * 1.2f;
+        from.y = Of<float>(angler, "waterAt") - 0.6f;
+        UnityEngine.Random.InitState(3);
+        Call(angler, "Begin", from, line.Fly, true);
+        Stand(player.transform.position, line.Fly);
+        const int w = 640, h = 360;
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = small; cam.fieldOfView = 35;
+        // The water's rings age with the wildlife, which the angler's step alone does not move.
+        void Live() { Step(); life.Tick(1 / 60f); }
+        for (int i = 0; i < 60; i++) Live();
+        var sheet = new Texture2D(w * 4, h * 3, TextureFormat.RGB24, false);
+        var log = new System.Text.StringBuilder();
+        for (int k = 0; k < 12; k++)
+        {
+            if (k > 0) for (int i = 0; i < 9; i++) Live();
+            BodyCheck.Render(cam, 8);
+            RenderTexture.active = small;
+            sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (2 - k / 4) * h);
+            RenderTexture.active = null;
+            log.Append($" {k * 0.15f:0.00}s:{angler.Pursuit?.State}");
+        }
+        System.IO.File.WriteAllBytes($"{folder}/rise.jpg", sheet.EncodeToJPG(88));
+        cam.targetTexture = rt;
+        Debug.Log($"RODS brook take: the fly {Vector3.Distance(line.Fly, cam.transform.position):0.0} m from the eye, in running water {!float.IsNaN(global::Brook.Level(line.Fly))};{log}");
+    });
+
     /// Where the fly comes down against where the eye aims: straight out and 20 degrees either side, with two strokes (some 8 m of line) and
     /// four (13 m), each let go when the line is straight behind and once early (a hurried stroke). No pictures.
     public static void RodFlyLandings() => Run("rods-flylandings", 12, () =>

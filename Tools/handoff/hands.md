@@ -63,6 +63,14 @@ Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shou
 - Rejected: a thumb laid aside along the belly; an elbow level with the eye for the tail hand.
 - Items of HandsReview (Logs/hands/what.txt, at most two a run): Full with Verdict / Fishes / Lights / ByFire (1440p stills for a judge), Films (three strips), Contact, ByLamp, DoingsLake, DoingsCamp.
 
+## The holds as the angler sees them (2026-12-25)
+- Tail hand (`Hands.Tail`): copied from an angler's own eye, YouTube 7lYG4CjzNOE at 1246 to 1261 s. Forearm from the lower right (elbow 0.9, -0.25, -0.35), hand 25 degrees aslant towards the head, turned 20 degrees down at most (60 before: a lump without fingers), thumb on the near flank. Seen are thumb, the web, three fingertips below and the tail fin; four knuckles are not, nor in the footage. The fish lies with its tail a little lower and nearer (`Armful`).
+- A small fish (`Palmed`) lies aslant over the open fingers, head to the forefinger, forearm from the left, palm to the eye, as in the minnow photograph. Letting go it turns into the old open palm (`lowered`).
+- One hand in the air: the belly bears on the fingers (`Press`, up to 1.2 cm three times), or index and middle finger hooked round nothing.
+- Letting go: with one hand the hold changes while it goes down (`Borne`), and only free of the hook the hand swings the fish to the left (`Across`, 1.4 s; 0.6 s for both before looked like a flip through the fish). With both, `Hookless` comes 0.95 s later, so that the belly hand lays the fish down before it goes to the mouth. In the water a hand needs 0.35 s for its own width; to the rod about 1 s. Once the fish is in the hand the rod sinks over 1.1 s (`hanging`).
+- Touch (Contact, run 321), belly hand in both arms: palm 5 mm at most (catfish 10 deep), four fingers within 4; its thumb hangs 3 to 8 mm off, 13 to 14 on carp and taimen, unseen from the eye. Tail hand: palm, thumb and first finger within 6 (palm of the crucian 12); ring and little finger of crucian and mandarin fish 17 to 33 off, outside the fin.
+- Films under water are to be judged only once `shore` bends by the true depth.
+
 ## Lighting the fire (Camp/Matches.cs, 2026-12-24)
 - E at a cold fire with wood: down on a knee, a match struck on the box (1.1 s), under the wood (2 s), the fire takes (2.9 s), shaken out and thrown in. A second E once the match burns (1.17 s), or a step begun after the key, breaks it off; nothing burns then. An E before that is ignored: players pressed again because nothing burned yet, and that put an end to it. In rain the left hand is held round the flame (strip-match-rain, strip-match-broken).
 - `match` and `matchbox` are parents whose z runs to the head; the models in them are turned by 180 degrees. After the stroke the picture is shifted by 18 mm to the burnt match. Made by Tools/make_matches.py, put on the player by CampLifeBuilder.Matchbox.

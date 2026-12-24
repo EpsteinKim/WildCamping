@@ -536,6 +536,48 @@ public static partial class HandsCheck
         (Wide, High, Columns) = (800, 600, 4);
     }
 
+    /// `OneHand`: crucian and cherry trout as the judge saw them, how far each finger's pad is off the scales, and the trout let go, every 0.28 s.
+    static void OneHand() => Run(() =>
+    {
+        BareSize();
+        Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable"); // or it lies milky on the water
+        Step(1);
+        foreach (var (kind, kg) in new[] { ("붕어", 0.3f), ("산천어", 0.3f) })
+        {
+            Land(kind, kg); Step(3); Seen(Eyes);
+            var pose = Of<HandPose>(hands, "photo");
+            var fish = angler.Caught.GetComponent<Fish>();
+            var flesh = (float[])typeof(Hands).GetField("flesh", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+            string pads = "";
+            for (int f = 0; f < 5; f++)
+            {
+                var (joints, turns) = (new Vector3[4], new Quaternion[3]);
+                HandShape.Finger(pose, -1, f, joints, turns);
+                pads += $" {(fish.Off(Vector3.Lerp(joints[2], joints[3], 0.6f)) - flesh[f]) * 1000:0.0} ({pose.Bend[f, 0]:0} {pose.Bend[f, 1]:0} {pose.Bend[f, 2]:0})";
+            }
+            Debug.Log($"HANDS pads {kind}, thumb to little:{pads}");
+            if (kind == "붕어") Step(6);
+        }
+        angler.Reel = true; Step(Dt); angler.Reel = false;
+        for (int i = 0; i < 18; i++) { Step(0.28f); Seen(Eyes); }
+        Sheet("one-hand");
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+
+    /// `BothHands`: a big carp held, then a trout let go with both, every 0.32 s, large.
+    static void BothHands() => Run(() =>
+    {
+        BareSize();
+        Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable"); // or it lies milky on the water
+        Step(1);
+        Land("잉어", 2.8f); Step(3); Seen(Eyes); Step(6);
+        Land("무지개송어", 1.2f); Step(3);
+        angler.Reel = true; Step(Dt); angler.Reel = false; Step(1.2f);
+        for (int i = 0; i < 16; i++) { Step(0.32f); Seen(Eyes); }
+        Sheet("both-hands");
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+
     /// `Freed`: a trout let go with both hands, every 0.15 s.
     static void Freed()
     {
@@ -914,7 +956,7 @@ public static partial class HandsCheck
     static void Camp()
     {
         CampLifeCheck.Open();
-        if (!made) { BodyBuilder.ArmPrefab("arm_L", -1); BodyBuilder.ArmPrefab("arm_R", 1); made = true; CampLifeCheck.Open(); } // the scene's volume has to list the skin's light
+        if (!made) { BodyBuilder.ArmPrefab("arm_L", -1); BodyBuilder.ArmPrefab("arm_R", 1); made = true; }
         (cam, player) = (Camera.main, GameObject.Find("Player"));
         (hands, camper, ground) = (player.GetComponent<Hands>(), player.GetComponent<Camper>(), GameObject.Find("Ground").GetComponent<Terrain>());
         Set(player.GetComponent<Bather>(), "life", null); // no wildlife wakes in the editor

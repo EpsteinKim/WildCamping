@@ -120,6 +120,7 @@ public static class TreeCheck
         if (lines.Contains("ways")) File.WriteAllLines("Logs/trees/ways.txt", Along(ground.terrainData));
         foreach (var shot in lines.Where(l => l[0] != '+' && l != "ways").Take(5))
         {
+            HDCamera.GetOrCreate(cam).Reset(); // or clouds of the hour before stay in blocks along the ridges, white in the dusk
             var w = shot.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries);
             var n = w.Skip(1).Where(t => t != "alder" && t != "fire" && !t.StartsWith("cut=")).Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             var ends = (w.FirstOrDefault(t => t.StartsWith("cut="))?[4..] ?? "18,135,0").Split(',').Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
@@ -162,8 +163,28 @@ public static class TreeCheck
             }
             Shot(w[0], 1);
             Debug.Log($"EYES {w[0]} at {cam.transform.position} {cam.transform.eulerAngles} eye set for {Light(cam):0.0} EV, sky's light {Sky(Vector3.up)} from above, {Sky(Vector3.down)} from below");
+            Debug.Log($"COVER {w[0]} {Grown(cover, cam.transform.position)}");
         }
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// What GroundCover has grown round a place, in sight or behind: pieces and triangles, the wood's floor by itself.
+    static string Grown(GroundCover cover, Vector3 from)
+    {
+        var cells = (System.Collections.IDictionary)typeof(GroundCover).GetField("cells", (System.Reflection.BindingFlags)36).GetValue(cover);
+        var (pieces, faces) = (new int[cover.plants.Length], new long[cover.plants.Length]);
+        foreach (var patch in cells.Values)
+        {
+            if (patch == null) continue;
+            var at = (Matrix4x4[][])patch.GetType().GetField("at").GetValue(patch);
+            for (int k = 0; k < at.Length; k++)
+                foreach (var m in at[k])
+                {
+                    float away = Vector3.Distance(from, m.GetPosition());
+                    if (away < GroundCover.Reach) (pieces[k], faces[k]) = (pieces[k] + 1, faces[k] + cover.plants[k].lods[away < 10 ? 0 : away < 20 ? 1 : 2].triangles.Length / 3);
+                }
+        }
+        return $"all {pieces.Sum()} pieces {faces.Sum()} triangles; floor " + string.Join(", ", Enumerable.Range(GroundCover.Floor, pieces.Length - GroundCover.Floor).Select(k => $"{cover.plants[k].lods[0].name} {pieces[k]}/{faces[k]}"));
     }
 
     /// The sky's soft light on a face turned that way, red green blue, before Day raises it.

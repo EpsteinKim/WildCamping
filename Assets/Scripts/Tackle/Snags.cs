@@ -17,6 +17,9 @@ public partial class Angler
     Vector3 caughtWay;
     float chafe, strain, spared, singing; // singing: seconds the line has been hauled past the warning
     bool tying, warned;
+    int shakes; // in vain, on the snag it hangs in
+    public bool Fast => Sim.Stuck && shakes >= Vain;
+    const int Vain = 7;
 
     void LoseLure()
     {
@@ -51,7 +54,7 @@ public partial class Angler
         }
         if (by == null && low && Chance((new Vector2(at.x, at.z) - Sites.Bay).magnitude < 90 ? 0.2f : 0.03f)) by = Grab.Ground;
         if (by == null) return;
-        (hold, Sim.Stuck, strain, singing, warned, caughtWay) = (by.Value, true, 0, 0, false, Flat(tip - at));
+        (hold, Sim.Stuck, strain, singing, warned, shakes, caughtWay) = (by.Value, true, 0, 0, false, 0, Flat(tip - at));
         if (chase != null) Lose();
         bendSpeed += (at - tip).normalized * 5;
         Did?.Invoke(TackleSound.Snag, at);
@@ -60,6 +63,34 @@ public partial class Angler
     }
 
     static Vector3 Flat(Vector3 v) => new(v.x, 0, v.z);
+
+    /// Came down on something other than water, and lies there.
+    public bool Aground => thrown && cameDown && !splashed && Sim.LineLength > 2;
+    Vector3 rigAt; // where the rig was a frame ago
+    float under, jammed; // height of what lies close under the rig; seconds it has been wound against something without coming on
+
+    /// Stones, logs and the bank stop the rig: it lies on them, slides off where they are steep, and is drawn up their side as it is wound in. It flew and was wound through them, and lay inside a boulder.
+    void Bump(float dt)
+    {
+        Vector3 from = rigAt, at = rigAt = Sim.FloatPosition, way = at - from;
+        under = float.NegativeInfinity;
+        if (!thrown || Sim.Stuck || Sim.LineBroken || Sim.Fish != FishState.None || chase?.State == ChaseState.Taken || way.sqrMagnitude > 9) { jammed = 0; return; }
+        const float Off = 0.02f;
+        bool met = Meets(from, way, way.magnitude + Off, out var hit);
+        jammed = met && Reel && way.magnitude < 0.1f * dt ? jammed + dt : Mathf.Max(0, jammed - 2 * dt);
+        // shortcut: under an overhang the line would hold it for good; after a second it slips through. A wedge one has to pull out from another side, if that is ever wanted.
+        if (met && jammed < 1)
+        {
+            cameDown = true;
+            // Where it is flat enough, up to some 41 degrees, what only creeps is held where it lies; the line drawn tight or a twitch still moves it.
+            bool lies = hit.normal.y > 0.75f && !Reel && way.magnitude < 0.3f * dt;
+            Sim.Rest(rigAt = lies ? from : hit.point + hit.normal * Off, hit.normal, lies ? 0 : hit.normal.y > 0.75f && !Reel ? Mathf.Exp(-30 * dt) : Mathf.Exp(-3 * dt));
+        }
+        if (Meets(rigAt + Vector3.up * 0.05f, Vector3.down, 0.3f, out hit)) under = hit.point.y;
+    }
+
+    bool Meets(Vector3 from, Vector3 way, float far, out RaycastHit hit) =>
+        Physics.Raycast(from, way, out hit, far, ~(1 << Bather.Water), QueryTriggerInteraction.Ignore) && hit.collider is not CharacterController && !hit.collider.GetComponentInParent<Boat>();
 
     void Held(Vector3 at, float dt)
     {
@@ -82,6 +113,11 @@ public partial class Angler
         Did?.Invoke(TackleSound.Snag, tip);
         if (Reel) return;
         if (Random.value < (hold == Grab.Wood ? 0.2f : 0.4f)) Free("빠져나왔다");
+        else if (++shakes == Vain)
+        {
+            warned = true; // hauling until it parts is what is told now
+            Say("좀처럼 빠지지 않는다. 옆으로 걸어가 당겨 보고, 그래도 안 되면 오른쪽 버튼을 누르고 버텨 줄을 끊으세요. 새 루어는 야영지에 있습니다");
+        }
     }
 
     void Free(string how)

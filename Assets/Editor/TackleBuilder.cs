@@ -121,6 +121,9 @@ public static class TackleBuilder
         m.SetTexture("_BaseColorMap", Picture("d", TextureImporterType.Default, true));
         m.SetTexture("_NormalMap", Picture("n", TextureImporterType.NormalMap, false));
         m.SetTexture("_MaskMap", Picture("m", TextureImporterType.Default, false));
+        // Metal mirrors only the plain sky here, and the spoon was flat mustard: a dent that looks aside of the blade's own normal is darkened instead, and changes as it turns.
+        m.SetTexture("_BentNormalMap", Picture("b", TextureImporterType.NormalMap, false));
+        m.SetFloat("_SpecularOcclusionMode", 2);
         if (clear)
         {
             m.SetFloat("_SurfaceType", 1);

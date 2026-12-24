@@ -142,7 +142,7 @@ public class Rain : MonoBehaviour
         pooled = step;
         puddles.enabled = step > 0;
         var mud = puddle.GetColor(ColourId);
-        mud.a = 0.85f * step;
+        mud.a = Mathf.Min(0.96f, 1.5f * step); // the trodden earth showed through one that was two thirds full like through milk glass
         puddle.SetColor(ColourId, mud);
     }
 

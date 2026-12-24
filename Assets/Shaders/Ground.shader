@@ -125,8 +125,8 @@ Shader "WildCamping/Ground"
 
             Stencil
             {
-                WriteMask [_StencilWriteMaskGBuffer]
-                Ref [_StencilRefGBuffer]
+                WriteMask 79 // what HDRP sets on the material (15 and 10) and its UserBit0: here the water may thin out (WaterLighting.compute). On the material it did not stay, HDRP sets both anew
+                Ref 74
                 Comp Always
                 Pass Replace
             }

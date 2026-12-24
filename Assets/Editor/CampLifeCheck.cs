@@ -322,6 +322,7 @@ public static class CampLifeCheck
         eye = cam.transform;
         camper = player.GetComponent<Camper>();
         stone = player.GetComponent<HotStone>();
+        if (stone) stone.steam.GetComponent<ParticleSystemRenderer>().renderMode = ParticleSystemRenderMode.Billboard; // as StoneBuilder makes it now, in a world built before
         if (!player.GetComponent<Matches>()) CampLifeBuilder.Matchbox(player, GameObject.Find("Camp").transform); // a scene from before 2026-12-24
         walker = player.GetComponent<Walker>();
         fire = Object.FindAnyObjectByType<Campfire>();

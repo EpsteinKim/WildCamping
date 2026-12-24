@@ -90,11 +90,10 @@ public static class StoneBuilder
 
         var stone = player.AddComponent<HotStone>();
         (stone.slab, stone.laid, stone.embers) = (slab, laid, embers.gameObject);
-        // Fish smoke off the stone is a thin rising thread that thickens as it burns (HotStone gives more of them): many small ones, drawn out
-        // along their way, cover less than a few large balls did.
+        // Fish smoke off the stone is a thin rising thread that thickens as it burns (HotStone gives more of them): many small ones cover less
+        // than a few large balls did.
         stone.steam = CampBuilder.Particles("Stone steam", camp, 1.9f, 0.5f, 0.012f, 0.07f, 0.03f);
-        var thread = stone.steam.GetComponent<ParticleSystemRenderer>();
-        (thread.renderMode, thread.velocityScale, thread.lengthScale) = (ParticleSystemRenderMode.Stretch, 0.12f, 1.4f);
+        // Plain billboards: drawn out along their way they rose straight at the kneeling cook's eye and, seen end on, vanished.
         var many = stone.steam.main;
         many.maxParticles = 400;
         FoodBuilder.Add(stone, player.GetComponent<Kettle>() ? player.GetComponent<Kettle>().pot : null);

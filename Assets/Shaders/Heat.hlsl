@@ -29,10 +29,13 @@ float Flesh(float3 p)
     // Three bites (_Eaten: the back behind the head, the back towards the tail, the belly), each eaten from its head end on towards the tail
     // (z runs from the tail, 0, to the head, 1): the mouth begins behind the head, not as a band in the middle of the flank. The front of a bite
     // is round, furthest at the spine, nibbled into small arcs; the flesh tears unevenly along its flakes, not in a row of teeth.
-    float3 lo = float3(0.44, 0.14, 0.14), hi = float3(0.80, 0.47, 0.80);
+    // Nothing straight: the ends and the face left along the spine are torn, as flakes come away unevenly (a plate with straight edges otherwise).
+    float rag = Grain(p * _Low.w * 5 + 1.3) - 0.5;
+    float3 lo = float3(0.44, 0.14, 0.14) + 0.03 * rag, hi = float3(0.80, 0.47, 0.80) - 0.03 * rag;
     float3 front = lerp(hi - 0.02, lo, saturate(_Eaten.xyz)) + 3 * up * up + 0.008 * abs(sin(up * 90 + Grain(p * _Low.w * 4) * 4));
     float3 away = max(max(lo - at.z, at.z - hi), front - at.z);
-    away = max(away, float3(-up, -up, up)) - 0.004 + step(_Eaten.xyz, 0);
+    float deep = up + 0.012 * (Grain(p * _Low.w * 7 + 5) - 0.5);
+    away = max(away, float3(-deep, -deep, deep)) - 0.004 + step(_Eaten.xyz, 0);
     float torn = 0.012 * (Grain(p * _Low.w * 3) - 0.5) + 0.004 * Grain(p * _Low.w * 11);
     return min(away.x, min(away.y, away.z)) + torn;
 }
@@ -272,7 +275,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float3 slope = float3(Flesh(cut + float3(g, 0, 0)), Flesh(cut + float3(0, g, 0)), Flesh(cut + float3(0, 0, g))) - f;
         float3 q = (cut - _Low.xyz) * _Low.w;
         float up = q.y - lerp(_Spine.x, _Spine.y, q.z), flake = abs(frac((q.z + abs(up) * 0.8 + 0.02 * Grain(cut * _Low.w * 7)) * 42) - 0.5) * 2;
-        float3 meat = lerp(float3(0.80, 0.64, 0.52), float3(0.84, 0.78, 0.68), _Spine.z);
+        float3 meat = lerp(float3(0.72, 0.56, 0.45), float3(0.76, 0.70, 0.60), _Spine.z); // moist off-white, not paper: shaded by its flakes
         meat *= lerp(0.72, 1, smoothstep(0.05, 0.45, flake)) * (0.85 + 0.3 * Grain(cut * _Low.w * 11));
         float3 was = max(surfaceData.baseColor, 0.03);
         surfaceData.baseColor = open ? meat : meat * 0.75; // a ray that missed the bitten face: flesh in shadow, not black (it drew black and white teeth)
@@ -439,7 +442,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Raw flesh is wet and glassy, cooked flesh dull, the crust a little greasy.
     // Raw flesh is wet, not plastic: less of a mirror, broken by its lines of fat (the light ones in its picture) and by the grain.
     float rawWet = (0.64 + 0.08 * (Grain(p * _Low.w * 6 + 2) - 0.5)) * (1 - 0.25 * smoothstep(0.62, 0.8, dot(skin, 0.333)));
-    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(lerp(lerp(rawWet, 0.8, skinSide), lerp(0.45, 0.6, skinSide), smoothstep(0.1, 0.9, flank.y)), 0.62, smoothstep(0.2, 0.9, brown)) * (1 - 0.8 * black), fishCut);
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(lerp(lerp(rawWet, 0.8, skinSide), lerp(0.45, 0.6, skinSide), smoothstep(0.1, 0.9, flank.y)), lerp(0.36, 0.5, skinSide), smoothstep(0.2, 0.9, brown)) * (1 - 0.8 * black), fishCut); // a seared face is dry: at 0.62 the sky it mirrored, seen low in the hand, washed the brown out to beige
     // Cooked skin is dull: the sky it mirrors greys it over by day. A few sharp glints of fat instead of a broad sheen.
     float cookedSkin = whole * smoothstep(0.3, 0.8, flank.y);
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.18, cookedSkin * (1 - black));

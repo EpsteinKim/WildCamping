@@ -24,6 +24,8 @@ Cove south of the camp (1020,-12) with its ledge; ledge with weed (1040,215); no
 - The waterMask (512 px) takes the waves out around plants, so leaves do not drown and beds show as smooth patches.
 - The mud under the plants is painted as forest floor; GroundCover leaves out everything below the lake's surface, or ferns grow there.
 - Minnows, the damselfly and rises are called to the plants through Shoal.Settle, Damselfly.Settle and Rings.Rise.
+- Reeds against photographs (2026-12-24): leaves are straightened out of a photograph of real reed and fill their picture, the mesh tapers them (no cut-outs but the plumes); bare bleached stems with last year's stalks below, leaves from a third of the height, all turned to the lee. `Shallows.Sow` turns the whole bed off the wind (`Wind.Heading`), so a bed leans one way. Colour is held to photographs: red to green .86 (.87), blue to green .67 (.70); the material's blue is 1 for that. `_Thickness` .7 as grass: at .6 they were lit as needles in a wood.
+- `ShallowsBuilder.Plants()` makes models and materials; `TreeCheck.Eyes` puts them on the saved world, so a change shows without a build. Look from (1029,4) yaw 208 and (1040,14) yaw 235.
 - Models: Tools/make_shallows.py (sources in CREDITS.md). Shader: Tools/make_shallows_shader.py, after make_foliage_shader.py.
 
 ## Looking at it

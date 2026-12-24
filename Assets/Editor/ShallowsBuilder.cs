@@ -74,10 +74,21 @@ public static class ShallowsBuilder
 
         var s = root.gameObject.AddComponent<Shallows>();
         s.player = player.transform;
+        s.plants = Plants();
+        (s.stands, s.haunts) = (stands.ToArray(), haunts.ToArray());
+        s.rustles = SoundBuilder.Takes("Water/reed");
+        Calm(stands);
+        AssetDatabase.SaveAssets();
+        Debug.Log($"SHALLOWS ADDED {stands.Count} stands ({string.Join(" ", s.plants.Select((p, k) => p.kind + ":" + stands.Count(t => t.plant == k)))}), {haunts.Count} haunts, way to the island {(Clear(landing, isle) ? "open" : "BLOCKED")}");
+    }
+
+    /// Models and materials of all that grows; TreeCheck puts them on a saved world as well.
+    public static Shallows.Plant[] Plants()
+    {
         var reeds = Look("shallows_reeds", null);
         var pads = Look("shallows_pads", "_WATER_PAD");
         var weeds = Look("shallows_weed", "_WATER_WEED");
-        s.plants = new[]
+        return new[]
         {
             Plant("reed_0", Shallows.Kind.Reed, reeds, Look("shallows_reed_0", null, "reed_0_card.png"), 13, 42, 700), Plant("reed_1", Shallows.Kind.Reed, reeds, Look("shallows_reed_1", null, "reed_1_card.png"), 13, 42, 700),
             Plant("sedge_0", Shallows.Kind.Sedge, reeds, reeds, 8, 24, 150), Plant("sedge_1", Shallows.Kind.Sedge, reeds, reeds, 8, 24, 150),
@@ -85,11 +96,6 @@ public static class ShallowsBuilder
             Plant("pondweed_0", Shallows.Kind.Pondweed, pads, pads, 7, 22, 140),
             Plant("weed_0", Shallows.Kind.Weed, weeds, weeds, 7, 18, 55), Plant("weed_1", Shallows.Kind.Weed, weeds, weeds, 7, 18, 55),
         };
-        (s.stands, s.haunts) = (stands.ToArray(), haunts.ToArray());
-        s.rustles = SoundBuilder.Takes("Water/reed");
-        Calm(stands);
-        AssetDatabase.SaveAssets();
-        Debug.Log($"SHALLOWS ADDED {stands.Count} stands ({string.Join(" ", s.plants.Select((p, k) => p.kind + ":" + stands.Count(t => t.plant == k)))}), {haunts.Count} haunts, way to the island {(Clear(landing, isle) ? "open" : "BLOCKED")}");
     }
 
     /// Downhill, which is out into the lake.
@@ -252,7 +258,8 @@ public static class ShallowsBuilder
         var m = Forest.Surface(name, picture, card ? null : "shallows_n.jpg", true, Art, "WildCamping/Shallows");
         foreach (var k in new[] { "_WATER_PAD", "_WATER_WEED" }) if (k == moves) m.EnableKeyword(k); else m.DisableKeyword(k);
         m.SetFloat("_Smoothness", moves == "_WATER_PAD" ? 0.3f : 0.25f);
-        m.SetColor("_BaseColor", moves == "_WATER_WEED" ? new Color(0.8f, 0.83f, 0.5f) : new Color(0.82f, 0.82f, 0.74f));
+        m.SetColor("_BaseColor", moves == "_WATER_WEED" ? new Color(0.8f, 0.83f, 0.5f) : new Color(0.82f, 0.82f, name.StartsWith("shallows_reed") ? 1 : 0.74f)); // reed is a grey, bluish green: 0.72 as much blue as green in photographs, 0.5 here without this
+        m.SetFloat("_Thickness", 0.7f); // under the open sky, as grass (SkyShare.hlsl): as needles they got a wood's light
         EditorUtility.SetDirty(m);
         return m;
     }

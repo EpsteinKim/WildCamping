@@ -137,6 +137,20 @@ public static partial class HandsCheck
     static void Against() => Beside(12, "한낮");
     static void AgainstDusk() => Beside(19.4f, "해 질 녘");
     static void AgainstFire() => Beside(22.5f, "불 곁");
+    /// Four of them in one run, for a verdict beside photographs.
+    static void Verdict() => Run(() =>
+    {
+        Directory.CreateDirectory(folder);
+        Object.FindAnyObjectByType<Day>().Show(12);
+        Settle(cam, player);
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly })
+        {
+            if (way != Tackle.Float) Take(way);
+            angler.Reel = false; Step(2);
+            if (way == Tackle.Fly) Look($"{way} 쉬기, 한낮", () => Step(0.5f));
+            angler.Reel = true; Look($"{way} 감기, 한낮", () => Step(1.5f));
+        }
+    });
     /// The fire burns well and the player stands an arm's length and a half beside it.
     static void Kindled()
     {
@@ -150,19 +164,32 @@ public static partial class HandsCheck
     }
 
     /// `ByFire`: rod and fish in the hands with the fire beside them, and before them.
-    static void ByFire() => Run(() =>
+    static void ByFire() => Fireside(false);
+    /// A run of its own: after the two others Unity once stood still at it.
+    static void BeforeFire() => Fireside(true);
+    static void Fireside(bool facing) => Run(() =>
     {
         Directory.CreateDirectory(folder);
         Kindled();
         Object.FindAnyObjectByType<Day>().Show(21.5f);
         Settle(cam, player);
-        Look("찌 낚싯대, 불이 옆", () => Step(2));
-        Look("무지개송어, 불이 옆", () => { Land("무지개송어", 1.2f); Step(3); });
-        Look("무지개송어, 불이 앞", () =>
+        if (!facing)
         {
-            player.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(camper.fire.transform.position - player.transform.position, Vector3.up));
-            Step(2);
-        });
+            Look("찌 낚싯대, 불이 옆", () => Step(2));
+            Look("무지개송어, 불이 옆", () => { Land("무지개송어", 1.2f); Step(3); });
+            return;
+        }
+        player.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(camper.fire.transform.position - player.transform.position, Vector3.up));
+        // Whether light leaks in under logs and pot.
+        foreach (float bias in new[] { 0.75f, 2 })
+            Look($"불을 내려다봄, normalBias {bias}", () =>
+            {
+                camper.fire.glow.GetComponent<HDAdditionalLightData>().normalBias = bias;
+                cam.transform.localRotation = Quaternion.Euler(48, 0, 0);
+                Step(2);
+            });
+        cam.transform.localRotation = Quaternion.identity;
+        Look("무지개송어, 불이 앞", () => { Land("무지개송어", 1.2f); Step(3); });
     });
 
     static void Beside(float hour, string when)

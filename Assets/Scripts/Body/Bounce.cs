@@ -21,6 +21,7 @@ public class Bounce : MonoBehaviour
 
     static readonly List<Renderer> held = new();
     static readonly HashSet<Renderer> cloth = new();
+    static readonly Dictionary<Renderer, Fish> fishes = new();
     static bool fresh;
 
     /// What comes back from the ground and the things that a lantern in the hand lights. Its own light goes neither up nor back, and the hand over it was grey as stone.
@@ -35,12 +36,17 @@ public class Bounce : MonoBehaviour
     Campfire fire;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Forget() { held.Clear(); cloth.Clear(); lamp = default; opened = 0; Arm.Open = 1; }
+    static void Forget() { held.Clear(); cloth.Clear(); fishes.Clear(); lamp = default; opened = 0; Arm.Open = 1; }
 
     /// For everything made while playing that is held before the eye.
     public static void On(Component thing)
     {
-        foreach (var r in thing.GetComponentsInChildren<Renderer>(true)) if (r is MeshRenderer or SkinnedMeshRenderer) { held.Add(r); if (r.name is "sleeve" or "Shoulder" or "Yoke") cloth.Add(r); }
+        foreach (var r in thing.GetComponentsInChildren<Renderer>(true)) if (r is MeshRenderer or SkinnedMeshRenderer)
+        {
+            held.Add(r);
+            if (r.name is "sleeve" or "Shoulder" or "Yoke") cloth.Add(r);
+            if (r.GetComponentInParent<Fish>(true) is { } fish) fishes[r] = fish;
+        }
         fresh = true;
     }
 
@@ -95,15 +101,17 @@ public class Bounce : MonoBehaviour
         near.AddAmbientLight(bright * 0.5f);
         near.AddDirectionalLight(Vector3.down, bright, 0.5f);
         // Lit pebbles and the player's own face and coat: before the flames a hand was black. Half from all round, or the far side is given less than nothing, and what stood there turned blue.
-        near.AddAmbientLight(glow * (0.05f / Mathf.PI));
-        near.AddDirectionalLight(from, glow * (0.1f / Mathf.PI), 0.5f);
+        var thrown = glow / (Mathf.PI * Day.Raise);
+        near.AddAmbientLight(thrown * 0.05f);
+        near.AddDirectionalLight(from, thrown * 0.1f, 0.5f);
         Arm.Open = Mathf.Lerp(1, 0.35f, wood);
         foreach (var r in held)
         {
             var own = (cloth.Contains(r) ? sleeve : dusk) + near;
             // An arm's own colour is turned down and the light from all round up by as much: only what comes straight from the sun is less.
             bool arm = Arms(r);
-            if (arm) own *= 1 / bears;
+            if (fishes.TryGetValue(r, out var fish)) fish.Bears = bears; // it paints itself
+            if (arm || fish) own *= 1 / bears;
             Give(r, r.name == "skin" ? own * (1 / Arm.Open) : own, arm ? bears : 0);
         }
         foreach (var r in props) if (r) Give(r, light);

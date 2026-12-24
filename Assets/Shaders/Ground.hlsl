@@ -119,6 +119,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float drop = smoothstep(0.1, 0.35, n.y - lie.y);
     w[2] += (w[0] + w[1] + w[3]) * drop;
     w[0] *= 1 - drop; w[1] *= 1 - drop; w[3] *= 1 - drop;
+    float slip = smoothstep(0.72, 0.62, lie.y) * saturate((p.y - 6) / 20); // nor does loose stone lie on what is steeper than some 45 degrees
+    w[4] += w[3] * slip; w[3] *= 1 - slip;
     float2 upright = Upright(p, lie);
     float pixel = 2.5 * (lie.y > 0.97 ? sqrt(length(sx) * length(sy)) : min(length(sx), length(sy))); // the smallest thing worth drawing, metres
     // The wood's floor frays out into the turf over a metre or two: the paint has cells of two metres, and its edge ran through the grass as if cut.
@@ -128,6 +130,12 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         float both = w[0] + w[1], share = w[1] / both, fringe = Spots(p.xz, 1.3, pixel) * 0.6 + Spots(p.zx, 0.35, pixel) * 0.4;
         share = saturate((share - 0.5 + (fringe - 0.5) * 1.5 * saturate((share - 0.3) * 4)) * 2.2 + 0.5);
         w[1] = both * share; w[0] = both - w[1];
+    }
+    UNITY_BRANCH if (min(w[0], w[3]) > 0.01 && p.y > 20 && away < 600) // and the last stones of a fan lie singly in the turf
+    {
+        float both = w[0] + w[3], share = w[3] / both, fringe = Spots(p.xz, 0.9, pixel) * 0.5 + Spots(p.zx, 2.7, pixel) * 0.5;
+        share = saturate((share - 0.5 + (fringe - 0.5) * 1.6 * saturate(min(share, 1 - share) * 6)) * 3 + 0.5);
+        w[3] = both * share; w[0] = both - w[3];
     }
     float2 shape = SAMPLE_TEXTURE2D(_GroundShape, s_linear_clamp_sampler, uv).rg;
     float open = shape.r;
@@ -159,7 +167,11 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             gust = saturate(gust * 4 - 1.6) * saturate(_Wind.z / 8);
             float sink = max(dot(-ray, n), 0.004), level = log2(max(length(sx), 1e-3) * 512 / 1.6) - 0.5, side = saturate((abs(ray.x) - abs(ray.z)) * 5 + 0.5);
             float2 seen = float2(0.62, 0.5); float rows = smoothstep(0.14, 0.07, sink) * (1 - smoothstep(130, 240, away)); // on a slope one would see how the rows run
-            UNITY_BRANCH if (rows < 1) seen = float2(smoothstep(0.1, 0.75, Spots(upright, 0.4, pixel)), 0.25 + 0.5 * Spots(upright.yx, 0.9, pixel * 1.5)); // there one looks down on single tufts
+            UNITY_BRANCH if (rows < 1) // there one looks down on single tufts, which run together the smaller they are to the eye: as strong from afar, they were a leopard's skin
+            {
+                float calm = smoothstep(0.12, 0.5, pixel);
+                seen = float2(lerp(smoothstep(0.1, 0.75, Spots(upright, 0.3, pixel)), 0.62, 0.65 * calm), 0.5 + 0.5 * (1 - 0.7 * calm) * (Spots(upright.yx, 0.7, pixel) - 0.5));
+            }
             UNITY_BRANCH if (rows > 0)
             {
                 float2 wavy = p.xz + (field.gb - 0.5) * 13, met = 0; // straight rows looked sown
@@ -230,7 +242,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             UNITY_BRANCH if (fan < 1) stones = Scree(coarse, bent.xz, dx.xz, dy.xz);
             UNITY_BRANCH if (fan > 0)
             {
-                heap = Heaped(0.6 * log2(max(away, 7) / 20) + coarse - 0.6, bent.xz, dx.xz, dy.xz, near.b);
+                heap = Heaped(0.6 * log2(max(away, 7) / 20) + coarse - 0.6, bent.xz, dx.xz, dy.xz, near.b, coarse);
                 heap.colour *= lerp(0.85, 1, smoothstep(150, 900, away)); // the shade in all the gaps
             }
             stones.colour = lerp(stones.colour, heap.colour, fan) * float3(0.168, 0.161, 0.151) * (0.4 + 0.5 * near.a + 0.7 * Cloud(q.yx / 43).g) * lerp(0.6, 1.4, shape.g);

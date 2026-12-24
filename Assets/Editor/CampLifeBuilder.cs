@@ -229,7 +229,7 @@ public static class CampLifeBuilder
         lantern.beam.enabled = false;
 
         var forage = player.AddComponent<Forage>();
-        (forage.log, forage.slab) = (PlacesBuilder.Log, PlacesBuilder.Slab);
+        (forage.log, forage.logTurn, forage.slab) = (PlacesBuilder.Log, PlacesBuilder.LogTurn, PlacesBuilder.Slab);
         forage.ground = ground;
         forage.pouch = pouch;
         forage.mushrooms = new[] { Bare("porcini_0"), Bare("porcini_1") };

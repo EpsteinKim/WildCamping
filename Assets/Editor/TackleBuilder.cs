@@ -27,6 +27,7 @@ public static class TackleBuilder
         forage.stone = Scaled("Assets/World/rock_3_look.prefab", "stone", 0.3f);
         // The stones of the stream itself, wet and grey; the forest's are yellow with lichen.
         foreach (var r in forage.stone.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(_ => StreamStone()).ToArray();
+        forage.stone.transform.localScale = Vector3.Scale(forage.stone.transform.localScale, new(1.15f, 0.5f, 1.15f)); // case-bearers sit under flat ones; this stood on its edge like a shard
         EditorUtility.SetDirty(forage.stone);
         forage.wood = Scaled("Assets/World/camp_round.prefab", "wood", 0.34f);
         forage.blade = Blade();
@@ -61,7 +62,7 @@ public static class TackleBuilder
         m.shader = Shader.Find("HDRP/Lit");
         m.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Cover/rock_moss_set_02_d.jpg"));
         m.SetTexture("_NormalMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Cover/rock_moss_set_02_n.jpg"));
-        m.SetColor("_BaseColor", new Color(0.4f, 0.41f, 0.42f));
+        m.SetColor("_BaseColor", new Color(0.7f, 0.71f, 0.71f));
         m.SetFloat("_Smoothness", 0.78f);
         HDMaterial.ValidateMaterial(m);
         EditorUtility.SetDirty(m);

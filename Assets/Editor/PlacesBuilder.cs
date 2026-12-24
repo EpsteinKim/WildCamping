@@ -684,6 +684,7 @@ public static class PlacesBuilder
     };
 
     internal static Vector2 Log, Slab;
+    internal static float LogTurn;
 
     /// Dry ground beside the brook, on the camp's side.
     static Vector2 Bank(in Brook.Node k, Vector2 camp, float dry = 6)
@@ -820,9 +821,17 @@ public static class PlacesBuilder
             if (name == "brook stand") Slab = at;
             if (name == "lake stand")
             {
-                Log = Enumerable.Range(3, steps - 3).SelectMany(i => new[] { 1f, -1f }.Select(side => way[i] + Vector2.Perpendicular((way[i] - way[i - 1]).normalized) * side))
-                    .First(p => (p - camp).magnitude > 9 && Y(p.x, p.y) > 0.4f && !trees.Any(t => (Flat(At(t)) - p).magnitude < 1.5f));
-                for (int i = 0; i < 25; i++) if (new Vector2(i % 5 - 2, i / 5 - 2).magnitude < 2.5f) bare.Add(Vector2Int.FloorToInt((Log + new Vector2(i % 5 - 2, i / 5 - 2) * 0.4f) * 2));
+                // On soil, where worms are, not on the shingle; lying across the view of one who comes from the camp, on dark ground where nothing grows, against an old trunk that is seen from the tent.
+                float Soil(Vector2 p) { int x = (int)((p.x / Landscape.Size + 0.5f) * paint.GetLength(1)), z = (int)((p.y / Landscape.Size + 0.5f) * paint.GetLength(0)); return paint[z, x, Grass] + paint[z, x, Litter]; }
+                var (step, side) = Enumerable.Range(1, steps - 1).SelectMany(i => new[] { (i, 1f), (i, -1f) }).Where(o => (way[o.i] - camp).magnitude > 5)
+                    .OrderBy(o => Mathf.Abs(o.i - steps * 0.5f) - 40 * Mathf.Min(0.6f, Soil(way[o.i] + Aside(o.i) * o.Item2 * 1.7f))).First();
+                Vector2 Aside(int i) => Vector2.Perpendicular((way[i] - way[i - 1]).normalized);
+                Log = way[step] + Aside(step) * side * 1.7f;
+                var ahead = way[step - 1] - way[step];
+                LogTurn = Mathf.Atan2(ahead.x, ahead.y) * Mathf.Rad2Deg + 70;
+                Stone("dead_tree_trunk", Log + Aside(step) * side * 1.3f, LogTurn - 50, 0.8f);
+                Tint(Log + Aside(step) * side * 0.6f, 2.2f, Litter, 0.95f);
+                for (int i = 0; i < 49; i++) if (new Vector2(i % 7 - 3, i / 7 - 3).magnitude < 3.3f) bare.Add(Vector2Int.FloorToInt((Log + new Vector2(i % 7 - 3, i / 7 - 3) * 0.4f) * 2));
                 log.Write($"| bait {Log} ");
             }
             Vector2 to = (water - at).normalized, stick = at + to * 0.5f + new Vector2(to.y, -to.x) * 0.45f;

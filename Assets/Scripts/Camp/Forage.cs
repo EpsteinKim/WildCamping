@@ -16,6 +16,7 @@ public class Forage : Chore
     public GameObject stone, wood, blade;
     /// On the map: where a log lies for certain, beside the way to the water, and at which bank of the brook a stone (PlacesBuilder).
     public Vector2 log, slab;
+    public float logTurn;
 
     /// For sound: what is being loosened, and what went into the pouch.
     public event Action<Food, Vector3> Touched, Picked;
@@ -211,7 +212,7 @@ public class Forage : Chore
         bool Here(Vector2 p) => p != default && Mathf.FloorToInt(p.x / Cell) == key.x && Mathf.FloorToInt(p.y / Cell) == key.y;
         var own = rng; // so that the certain ones do not shift the others
         rng = new System.Random(3);
-        if (Here(log)) { var at = new Vector3(log.x, 0, log.y); at.y = Height(at); finds.Add(Lid(Food.Worm, Key(209), at, Up(at), wood, R(0, 360), 1.15f, root)); }
+        if (Here(log)) { var at = new Vector3(log.x, 0, log.y); at.y = Height(at); finds.Add(Lid(Food.Worm, Key(209), at, Up(at), wood, logTurn, 1.5f, root)); }
         if (Here(slab))
         {
             var k = Brook.Down.OrderBy(n => (n.at - slab).sqrMagnitude).First();

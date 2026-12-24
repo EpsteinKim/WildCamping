@@ -19,7 +19,7 @@ float4 _FishLie[4], _FishWay[4], _FishSide[4], _FishSun; // _FishSun: xy how far
 void Fishes(inout float3 bed, float dim, float2 seen)
 {
     float3 at = GetAbsolutePositionWS(ComputeWorldSpacePosition(seen, LoadCameraDepth(saturate(seen) * _ScreenSize.xy), UNITY_MATRIX_I_VP));
-    float shade = 0, silver = 0;
+    float shade = 0, silver = 0, bright = 0;
     [unroll] for (int i = 0; i < 4; i++)
     {
         float reach = _FishLie[i].w;
@@ -33,11 +33,14 @@ void Fishes(inout float3 bed, float dim, float2 seen)
             float soft = 0.05 + 0.25 * max(up, 0);
             shade = max(shade, _FishWay[i].w * smoothstep(soft, -soft, b - wide) * smoothstep(1 + soft, 1 - soft, abs(a)) * saturate((up - 0.06) * 25));
             float along = dot(d, way) / reach, high = dot(d, cross(way, side)) / reach;
-            silver = max(silver, _FishSide[i].w * step(abs(dot(d, side)), 0.3 * reach) * smoothstep(0.11, 0.05, abs(high)) * smoothstep(-0.7, -0.45, along) * smoothstep(0.68, 0.5, along));
+            // Near by a line along the scales, no brighter than a pebble. From 8 m on the whole flank and a true mirror's flash: at a pebble's brightness the dark fish only vanished for that moment. Never less than three pixels of 1440 high.
+            float off = distance(_FishLie[i].xyz, _WorldSpaceCameraPos), far = smoothstep(4, 8, off), tall = max(lerp(0.08, 0.24, far), 3.0 / 1440 * off / (abs(UNITY_MATRIX_P._m11) * reach));
+            float s = _FishSide[i].w * step(abs(dot(d, side)), 0.3 * reach) * smoothstep(tall + 0.03, tall - 0.03, abs(high)) * smoothstep(-0.7, -0.45, along) * smoothstep(0.68, 0.5, along);
+            if (s > silver) { silver = s; bright = lerp(_FishSun.z, 5.5, far); }
         }
     }
     bed *= 1 - shade;
-    UNITY_BRANCH if (silver > 0.01) bed = lerp(bed, SampleCameraColor(seen, 5) * dim * _FishSun.z, silver);
+    UNITY_BRANCH if (silver > 0.01) bed = lerp(bed, SampleCameraColor(seen, 5) * dim * bright, silver);
 }
 #endif
 

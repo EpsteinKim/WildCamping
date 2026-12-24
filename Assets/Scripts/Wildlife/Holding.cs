@@ -322,8 +322,9 @@ public class Holding : Creature
                         ways[n] = t.forward;
                         ways[n].w = strong * f.lit;
                         sides[n] = t.right * Mathf.Sign(f.leans);
-                        // The mirrors stand right for the eye for a fifth of a second of the roll.
-                        sides[n++].w = f.roll > 0 ? Mathf.Exp(-Mathf.Pow((f.roll - 0.5f) / 0.15f, 2)) : 0;
+                        // The mirrors stand right for the eye for a fifth of a second of the roll; far off, where that is missed, for nearly half a second.
+                        float off = w.eye ? Mathf.SmoothStep(0.15f, 0.3f, Mathf.InverseLerp(4, 8, Vector3.Distance(w.eye.transform.position, t.position))) : 0.15f;
+                        sides[n++].w = f.roll > 0 ? Mathf.Exp(-Mathf.Pow((f.roll - 0.5f) / off, 2)) : 0;
                     }
         for (; n < lies.Length; n++) lies[n] = Vector4.zero;
         var flat = new Vector2(sun.x, sun.z) / 1.33f; // water bends the ray down
@@ -489,11 +490,15 @@ public class Holding : Creature
                         var side = Vector3.Cross(Vector3.up, g.face).normalized;
                         (f.feed, f.taking, f.roll) = (Random.Range(3f, 8f), 0.45f, 1);
                         f.take = side * Random.Range(-0.45f, 0.45f) + Vector3.up * Random.Range(0.05f, 0.2f) + g.face * Random.Range(0.1f, 0.35f);
+                        // With the sun off the water trout feed at the top, and under the glitter of quick water nothing else of them is to be seen: the ring shows where.
+                        bool dusk = w.Sunward.y < 0.25f;
+                        if (dusk) f.take.y = 0.9f;
                         f.take.y = Mathf.Min(f.take.y, g.level - 0.06f - lie.y); // not out of the water
                         // The mouth opens on it, white inside, and close under the top the water bulges over the turn.
                         f.body.Take(0.6f);
                         var top = lie + f.take;
-                        if (g.level - top.y < 0.3f) w.Get<Rings>().Drop(new Vector3(top.x, g.level, top.z), 0.6f, 0.4f);
+                        var over = new Vector3(top.x, g.level, top.z);
+                        if (g.level - top.y < 0.3f) w.Get<Rings>().Drop(over, dusk ? 1 : 0.6f, dusk ? 1 : 0.4f);
                         if (f.Seen) Glow.Note("먹는 고기", f.at, 0.4f, 3);
                         if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Lore("nymphing", "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그 위쪽에서 미끼를 흘려 보세요");
                     }
@@ -630,8 +635,9 @@ public class Holding : Creature
     /// Whether one can make it out from where the eye is: glare towards the sun, the dark of a bank mirrored in the water, wind on it, cloud and dusk (Wary.Sight).
     void Glare(Group g, One f, Vector3 at, float dt)
     {
-        // A flank turned to the light shows for a moment through any glare: rushing into the lamplight, or turning hard as a follower or a feeder does.
-        float flash = Mathf.Max(f.dashing ? 1.3f * w.LampLit(new Vector3(at.x, g.level, at.z)) : 0, f.body.Flash);
+        // A flank turned to the light shows for a moment through any glare: rushing into the lamplight, turning hard as a follower or a feeder does, or rolling as it flees.
+        // In the brook the water itself draws that flank (Shown). No brighter than its paint: half as bright again, a crucian in the sun was white paper without scales.
+        float side = g.habit == Habit.Current ? 0 : Mathf.Abs(f.leans) / 55, flash = Mathf.Max(f.dashing ? 1.3f * w.LampLit(new Vector3(at.x, g.level, at.z)) : 0, f.body.Flash, side);
         f.body.Veil(f.sight.Hidden(w, at, g.level, (g.habit == Habit.Current ? 0.35f : 0) + (Shallows.Shaded(at) ? -1 : 0), dt, flash), Coloured(g), g.level - w.GroundAt(at));
     }
 

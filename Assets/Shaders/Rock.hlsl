@@ -75,7 +75,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float home = input.color.b * step(0.01, input.color.r); // the practice cliff
     float crumbs = Crumbs(_RockM, p.xz), hold = 0;
 #ifndef NO_HOLD // the wall of the fall and the stones of the spring are nobody's to climb
-    hold = saturate((10 - away) / 3) * step(home, 0);
+    hold = saturate((10 - away) / 3);
 #endif
     UNITY_BRANCH if (away < 150 && hold < 1) // farther off only Crag is left
     {
@@ -108,7 +108,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // The practice cliff is of the same stone as the boulders at its foot (blue; make_cliff_back.py).
     k.colour = lerp(k.colour, Grey(k.colour) * float3(1.09, 1.07, 1.03), 0.95 * home);
     // The practice cliff's own scan is soft and blotched seen from near: the relief of the stone gives it its edges back.
-    float practice = home * saturate((16 - away) / 8);
+    float practice = home * saturate((16 - away) / 8) * (1 - hold);
     UNITY_BRANCH if (practice > 0)
     {
         float4 g = Grain(_CliffN, _CliffM, 1.3, p, sx, sy, lie);

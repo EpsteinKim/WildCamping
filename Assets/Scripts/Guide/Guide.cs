@@ -80,12 +80,14 @@ public partial class Guide : MonoBehaviour
         Hint.Once("notebook", Notebook.Told); // not when the first fish is kept: there the fire is next
     }
 
+    float rose; // seconds on one's feet until the first morning's second word
     /// The first morning: what the hour is good for, and what now.
     void Risen()
     {
         if (Hint.Told("woke") || Day.Hour is < 4 or > 9) return;
         Think();
         Hint.Once("woke", $"날이 밝아 온다. 새벽에는 물고기가 얕은 데로 나와 잘 문다. 다음은 {goal.words}{(Level == 0 ? "   " + goal.keys : "")}");
+        rose = 20;
     }
 
     public void Begin()
@@ -334,6 +336,8 @@ public partial class Guide : MonoBehaviour
     {
         (tickAge, calledAge) = (tickAge + dt, calledAge + dt);
         if ((wait -= dt) < 0) { wait = 0.25f; Think(); }
+        // Without marks nothing else led to the bait: the old trunk by the path is seen from the tent (PlacesBuilder), what it is for is not.
+        if (rose > 0 && !walker.Gazing && (rose -= dt) <= 0 && Level == 0 && goal.key == "bait") Hint.Once("morning bait", "물가로 가는 길가에 쓰러진 줄기가 있다. 그 곁의 썩은 나무토막을 보고 E로 들추면 지렁이가 있습니다");
         Read(dt);
         Casts(dt);
     }

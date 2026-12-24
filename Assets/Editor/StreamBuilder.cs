@@ -239,6 +239,9 @@ public static class StreamBuilder
                 float hollow = Ease(1.15f, 0.65f, new Vector2(local.x / 27, (local.y - 13) / 22).magnitude + (Noise(p.x / 8 + 40, p.y / 8) - 0.5f) * 0.9f), heap = Noise(p.x / 3.7f, p.y / 3.7f + 60) * 0.6f + patch * 0.4f;
                 if (hollow > 0)
                 {
+                    float slide = Ease(30, 36, data.GetSteepness((p.x + half) / data.size.x, (p.y + half) / data.size.z)); // beside the wall lies what fell from it, and no turf holds on that
+                    Put(Pebble, 0.95f * slide);
+                    hollow *= 1 - slide;
                     Put(Grass, 0.85f * hollow);
                     Put(Litter, 0.85f * hollow * Ease(0.43f, 0.58f, heap));
                 }

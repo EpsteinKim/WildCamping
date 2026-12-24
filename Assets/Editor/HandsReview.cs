@@ -141,6 +141,12 @@ public static partial class HandsCheck
             Hooked(1.6f, 9);
             for (int i = 1; i <= 8; i++) Look($"플라이에 걸림 {i * 0.2f:0.0}초", () => Step(0.2f));
             Step(1); Look("줄을 잡고 버팀", () => Step(0.2f));
+            // The hand itself: holding on, a second of the fish taking line, and holding on again.
+            void Hand() { Step(0.2f); Near(Wrist(0), null, 20); Debug.Log($"ONLINE {panels.Count}: LetRun {angler.LetRun:0.0}, Gripping {angler.Gripping:0.0}, taking {angler.Giving:0.00} m/s"); }
+            Hand();
+            Set(angler.Sim, "running", true); for (int i = 0; i < 5; i++) Hand();
+            Set(angler.Sim, "running", false); for (int i = 0; i < 2; i++) Hand();
+            Sheet("line-hand");
             angler.Reel = true; for (int i = 1; i <= 4; i++) Look($"크랭크로 {i * 0.2f:0.0}초", () => Step(0.2f));
             angler.Reel = false; for (int i = 1; i <= 4; i++) Look($"다시 줄로 {i * 0.2f:0.0}초", () => Step(0.2f));
         });

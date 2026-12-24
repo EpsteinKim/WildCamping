@@ -65,7 +65,9 @@ public static class PlacesBuilder
         Summit(Page);
 
         data.SetAlphamaps(0, 0, paint);
+        var before = data.treeInstances;
         data.SetTreeInstances(trees.ToArray(), true);
+        FloorBuilder.Regrow(data, before);
 
         var places = root.gameObject.AddComponent<Places>();
         places.player = player.transform;
@@ -195,8 +197,8 @@ public static class PlacesBuilder
         Clear(Sites.Pass, 20);
         var tree = Model("bent_tree", (n, _) =>
         {
-            // Bleached trunk and lighter needles, so that it stands out against the dark wall behind.
-            if (n != "twig") return Forest.Surface("bent_bark", "Places/deadwood_d.jpg", "Trees/bark_n.jpg", false, "Assets/Art/");
+            // Lighter bark and needles, so that it stands out against the dark wall behind.
+            if (n != "twig") return Forest.BentBark();
             var needles = Forest.Surface("bent_twig", "Trees/twig_d.png", "Trees/twig_n.jpg", true, "Assets/Art/");
             needles.SetColor("_BaseColor", new Color(1, 0.98f, 0.8f));
             return needles;
@@ -406,9 +408,9 @@ public static class PlacesBuilder
             {
                 float t = s / (wide - 1f) * 2 - 1;
                 var q = line[i] + new Vector2(-d.y, d.x) * t * half;
-                float y = Y(q.x, q.y) + 0.05f * (1 - t * t) - 0.015f;
+                float y = Y(q.x, q.y) + 0.02f + 0.02f * (1 - t * t);
                 verts.Add(new Vector3(q.x, i < 7 ? Mathf.Max(y, Mathf.Min(Sites.PondLevel - 0.02f, y + 0.1f)) : y, q.y));
-                uv.Add(new Vector2(t * half * 0.4f, -i * 0.24f));
+                uv.Add(new Vector2(t / 2 + 0.5f, -i * 0.45f));
                 if (i == 0 || s == 0) continue;
                 int a = i * wide + s;
                 tris.AddRange(new[] { a, a - 1, a - wide, a - 1, a - wide - 1, a - wide });
@@ -421,9 +423,16 @@ public static class PlacesBuilder
         mesh.RecalculateBounds();
         AssetDatabase.CreateAsset(mesh, World + "Spill.asset");
         var wet = Skin("spill", null, "Ground/rock_n.jpg", 0.94f);
-        wet.SetColor("_BaseColor", new Color(0.02f, 0.025f, 0.025f, 0.5f));
+        wet.SetColor("_BaseColor", new Color(0.02f, 0.025f, 0.025f, 0.8f));
         wet.SetFloat("_NormalScale", 0.9f);
         wet.SetFloat("_SurfaceType", 1);
+        // It thins out to both sides. Where it dived into the ground instead, the corners of both cut it off like broken glass.
+        var thin = new Texture2D(64, 4, TextureFormat.RGBA32, true, false) { wrapModeU = TextureWrapMode.Clamp };
+        thin.SetPixels(Enumerable.Range(0, 256).Select(i => new Color(1, 1, 1, Mathf.SmoothStep(0, 1, (1 - Mathf.Abs(i % 64 / 31.5f - 1)) * 1.8f))).ToArray());
+        thin.Apply();
+        AssetDatabase.CreateAsset(thin, World + "Spill edge.asset");
+        wet.SetTexture("_BaseColorMap", thin);
+        wet.SetFloat("_EnableBlendModePreserveSpecularLighting", 0); // else the sky lies blue on what is thinned out as well
         HDMaterial.ValidateMaterial(wet);
         var go = new GameObject("Spill", typeof(MeshFilter), typeof(MeshRenderer), typeof(Trickle));
         go.transform.SetParent(root, false);
@@ -681,6 +690,9 @@ public static class PlacesBuilder
         ("foot of the wall", Sites.Foot, new Color(1, 0.3f, 0.8f)), ("cliff", Flat(ClimbBuilder.Before(ground, camp)), new Color(0.9f, 0.9f, 0.4f)),
     };
 
+    internal static Vector2 Log, Slab;
+    internal static float LogTurn;
+
     /// Dry ground beside the brook, on the camp's side.
     static Vector2 Bank(in Brook.Node k, Vector2 camp, float dry = 6)
     {
@@ -812,6 +824,23 @@ public static class PlacesBuilder
             var fork = joins + (at - joins).normalized * 1.6f + aside.normalized * 1.2f;
             if (name != "lake stand" && !cairns.Exists(c => (c - fork).sqrMagnitude < 36)) cairns.Add(fork);
             foreach (var p in way) { Tint(p, 1.5f, Litter, 0.3f); Clear(p, 2.5f); }
+            // Here bait lies for certain (Forage), beside the way where one sees it while walking: whoever has the marks turned off would otherwise find none.
+            if (name == "brook stand") Slab = at;
+            if (name == "lake stand")
+            {
+                // On soil, where worms are, not on the shingle; lying across the view of one who comes from the camp, on dark ground where nothing grows, against an old trunk that is seen from the tent.
+                float Soil(Vector2 p) { int x = (int)((p.x / Landscape.Size + 0.5f) * paint.GetLength(1)), z = (int)((p.y / Landscape.Size + 0.5f) * paint.GetLength(0)); return paint[z, x, Grass] + paint[z, x, Litter]; }
+                var (step, side) = Enumerable.Range(1, steps - 1).SelectMany(i => new[] { (i, 1f), (i, -1f) }).Where(o => (way[o.i] - camp).magnitude > 5)
+                    .OrderBy(o => Mathf.Abs(o.i - steps * 0.5f) - 40 * Mathf.Min(0.6f, Soil(way[o.i] + Aside(o.i) * o.Item2 * 1.7f))).First();
+                Vector2 Aside(int i) => Vector2.Perpendicular((way[i] - way[i - 1]).normalized);
+                Log = way[step] + Aside(step) * side * 1.7f;
+                var ahead = way[step - 1] - way[step];
+                LogTurn = Mathf.Atan2(ahead.x, ahead.y) * Mathf.Rad2Deg + 70;
+                Stone("dead_tree_trunk", Log + Aside(step) * side * 1.3f, LogTurn - 50, 0.8f);
+                Tint(Log + Aside(step) * side * 0.6f, 2.2f, Litter, 0.95f);
+                for (int i = 0; i < 49; i++) if (new Vector2(i % 7 - 3, i / 7 - 3).magnitude < 3.3f) bare.Add(Vector2Int.FloorToInt((Log + new Vector2(i % 7 - 3, i / 7 - 3) * 0.4f) * 2));
+                log.Write($"| bait {Log} ");
+            }
             Vector2 to = (water - at).normalized, stick = at + to * 0.5f + new Vector2(to.y, -to.x) * 0.45f;
             var rest = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Tackle/tackle.fbx").transform.Find("rest").gameObject, root);
             rest.name = "Forked stick";
@@ -928,6 +957,11 @@ public static class PlacesBuilder
             mesh.RecalculateBounds();
             EditorUtility.SetDirty(mesh);
         }
+        // The pond's overflow was laid on the ground as it was before Refine.
+        var spill = GameObject.Find("Spill").GetComponent<MeshFilter>().sharedMesh;
+        spill.vertices = spill.vertices.Select((v, i) => i < 7 * 5 ? v : On(Flat(v), 0.02f + 0.01f * (2 - Mathf.Abs(i % 5 - 2)))).ToArray();
+        spill.RecalculateNormals();
+        EditorUtility.SetDirty(spill);
         Physics.SyncTransforms();
         var gone = new HashSet<GameObject>();
         for (int i = 1; i < line.Count; i++)

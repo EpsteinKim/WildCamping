@@ -20,6 +20,7 @@ public static class CampLifeCheck
     static Walker walker;
     static Campfire fire;
     static Pot pot;
+    static float owed;
     static HotStone stone; // its Update cooks and moves the hand jobs: without Step nothing on it ever cooked
     static Hands hands;
     static RenderTexture rt;
@@ -238,6 +239,7 @@ public static class CampLifeCheck
             var burn = new MaterialPropertyBlock();
             if (coal) coal.GetPropertyBlock(burn);
             if (coal) Debug.Log($"LIFE EMBERS {name}: in the fire's bed {fire.bed.Contains(coal)}, shader {coal.sharedMaterial.shader.name}, charred {coal.sharedMaterial.IsKeywordEnabled("_CHARRED")}, burn {burn.GetVector("_Burn")}, colour {coal.sharedMaterial.GetColor("_BaseColor")}, map {(coal.sharedMaterial.GetTexture("_BaseColorMap") ? coal.sharedMaterial.GetTexture("_BaseColorMap").name : "none")}");
+            Debug.Log($"LIFE STEAM {name}: {stone.steam.particleCount} particles, rate {stone.steam.emission.rateOverTime.constant:0.0}, colour {stone.steam.main.startColor.color}, at {stone.steam.transform.position - stone.slab.position}, playing {stone.steam.isPlaying}, in all {all.Contains(stone.steam)}, space {stone.steam.main.simulationSpace}");
             Debug.Log($"LIFE STATE {name}: act {typeof(HotStone).GetField("act", F).GetValue(stone)}, stone looked {looked} at {args[0]}, spot {(spot ? spot.kind.ToString() : "none")}, hands free {camper.HandsFree}, busy {camper.GetComponents<Chore>().FirstOrDefault(c => c.Busy)?.GetType().Name ?? "none"}, eye {eye.position - stone.slab.position}");
         }
         if (part == now) Shot(name + "-" + (at < 18 ? "noon" : "night"), 20, 50); else Debug.Log($"LIFE SHOT {name}-{(at < 18 ? "noon" : "night")} (not drawn) [{offer}]"); }
@@ -349,6 +351,8 @@ public static class CampLifeCheck
             fire.Tick(dt);
             pot.Tick(dt);
             if (stone) stone.Step(dt); // its own Update in the game; without it the food on the stone has no colour
+            // Simulate in small steps out of play mode drops the fraction of a particle each step: the stone's smoke, by its rate, all but vanished.
+            if (stone && stone.steam.gameObject.activeInHierarchy) { owed += stone.steam.emission.rateOverTime.constant * dt; if (owed >= 1) { stone.steam.Emit((int)owed); owed -= (int)owed; } }
             eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
             camper.Tick(dt, use, hold, push, leave, tab, thermos);
             use = tab = thermos = false; push = 0;

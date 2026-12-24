@@ -783,6 +783,11 @@ public static partial class HandsCheck
         at.y = Of<float>(angler, "waterAt") - 0.25f;
         angler.Sim.Hook(at, 2.4f, 26);
         float led = 0;
+        var life = Of<Wildlife>(angler, "life");
+        var rings = life.Get<Rings>();
+        var drops = Of<ParticleSystem>(rings, "spray");
+        life.water.decalRegionAnchor = cam.transform; // only play mode follows the camera by itself
+        angler.Sim.Happened += e => Debug.Log($"FETCH event {e}, led {led:0.0} s, line {angler.Sim.LineLength:0.00} m, pull {angler.Sim.Tension:0.0} N, worn {angler.Sim.Worn:0.00}");
         void Wind(float seconds)
         {
             for (float t = 0; t < seconds - 1e-4f; t += 0.1f)
@@ -793,6 +798,8 @@ public static partial class HandsCheck
                     if (angler.Sim.Fish == FishState.Hooked) typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, runs && led is > 0.8f and < 2.3f ? 0.6f : angler.Sim.Net == null ? 0.21f : 0.05f);
                     angler.Reel = angler.Sim.Fish == FishState.Hooked;
                     Step(Dt);
+                    rings.Tick(Dt);
+                    drops.Simulate(Dt, true, false, false);
                     cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); // Walker does this in play
                 }
                 Seen(Eyes);

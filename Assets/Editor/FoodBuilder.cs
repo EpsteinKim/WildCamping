@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
@@ -14,11 +15,16 @@ public static class FoodBuilder
 
     public static void Add(HotStone stone, Pot pot)
     {
-        // Cut from our own trout and crucian (Tools/make_fillets.py): their skin with its own spots and scales, flesh drawn here. The drawn ones if not there.
-        stone.fillets = CutFillets("trout") ?? Array.ConvertAll(new[] { 1, 0.64f, 0.34f }, left => Keep(Fillet(left), $"fillet_{left * 100:0}"));
-        stone.whiteFillets = CutFillets("crucian");
-        stone.fillet = Skin("fillet", stone.whiteFillets != null ? Atlas("trout", false) : Flesh(false), 0.55f);
-        stone.whiteFillet = Skin("fillet_white", stone.whiteFillets != null ? Atlas("crucian", true) : Flesh(true), 0.55f);
+        // A fish too long for a row goes on the stone in two chunks cut across with the skin on (Tools/make_chunks.py), not as fillets: their
+        // skin is the fish's own and roasts as on the stick; only the round cut end shows flesh (the pot's steak pictures, raw and cooked).
+        Mesh Chunk(string name) => AssetDatabase.LoadAllAssetsAtPath($"Assets/Art/Camp/{name}.fbx").OfType<Mesh>().OrderBy(m => m.name.EndsWith("_LOD0") ? 0 : 1).First();
+        stone.chunks = new[] { Chunk("chunk_trout_stone_front"), Chunk("chunk_trout_stone_back") };
+        stone.whiteChunks = new[] { Chunk("chunk_crucian_stone_front"), Chunk("chunk_crucian_stone_back") };
+        Texture2D Picture(string name) => AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Camp/{name}.jpg");
+        (stone.cutRaw, stone.cutCooked, stone.whiteCutRaw, stone.whiteCutCooked) = (Picture("steak_d"), Picture("steak_cooked_d"), Picture("steak_white_d"), Picture("steak_white_cooked_d"));
+        stone.cut = CampBuilder.Asset("stone_cut", "HDRP/Lit");
+        stone.cut.SetTexture("_BaseColorMap", stone.cutRaw);
+        stone.cut.SetFloat("_Smoothness", 0.55f); // wet flesh
         stone.slices = new[] { Keep(Slice(0), "slice_0"), Keep(Slice(1), "slice_1"), Keep(Slice(2), "slice_2") };
         var cap = Cap();
         stone.slice = Skin("slice", cap, 0.3f);

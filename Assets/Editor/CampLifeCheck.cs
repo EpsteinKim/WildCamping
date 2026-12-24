@@ -249,7 +249,7 @@ public static class CampLifeCheck
         Lay("Assets/Art/Camp/chunk_crucian_stone_front.fbx", -0.118f, 0, 1);
         Lay("Assets/Art/Camp/chunk_crucian_stone_back.fbx", 0.118f, 0, 1);
         var trout = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Fish/trout.fbx");
-        var size = trout.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.size;
+        var size = trout.GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh.bounds.size; // the fish is skinned
         Lay("Assets/Art/Fish/trout.fbx", 0, 0.1f, 0.35f / Mathf.Max(size.x, Mathf.Max(size.y, size.z)));
         Play(0.5f); Look(mid); Play(0.3f);
         Shot("chunk-sizes-noon", 20, 50);
@@ -292,7 +292,7 @@ public static class CampLifeCheck
         var mid = stone.laid.position;
         var side = (mid - Hearth); side.y = 0; side = side.normalized;
         Stand(mid + side * 0.85f, stone.slab.position);
-        Play(0.3f); Moment("stone-1-before-laid", part, 0);
+        Play(0.3f); Moment("stone-1-before-laid", part, -1); // four pictures a run
         Play(0.1f, use: true); Play(5);
         Look(mid); Play(20); Moment("stone-2-laid-hot", part, 0);
         // Two fillets lie side by side; the eye stays on the first, and only that one is turned: the other burns meanwhile.

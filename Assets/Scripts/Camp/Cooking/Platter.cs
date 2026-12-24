@@ -29,7 +29,7 @@ public class Platter
     }
 
     public const int Slots = 6; // three rows of two, the nearest first
-    public const float Whole = 0.25f; // kilograms up to which a fish is not cut
+    public const float Whole = 0.5f; // kilograms up to which a fish goes on the stone whole: a 35 cm trout lies in a row of the slab (56 cm); a larger one is cut across in two
 
     public List<Piece> pieces = new();
 

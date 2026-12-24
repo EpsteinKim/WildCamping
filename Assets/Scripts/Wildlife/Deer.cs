@@ -61,7 +61,7 @@ public class Deer
         public int top, mid, low, hoof;
         public Vector3 tip, at, from; // `from` is seen from the body
         public bool down = true, done, far; // `far`: the leg can no longer reach where the hoof stands
-        public float swing, plant;
+        public float swing, plant, heel;
     }
 
     readonly Wildlife w;
@@ -303,8 +303,8 @@ public class Deer
 
         float sway = Mathf.Clamp(steer * 0.05f, -9, 9), tuck = Mathf.Cos(round - 0.82f * Mathf.PI * 2);
         r.Set(pelvis, Quaternion.Euler(run * (-5.5f * rear + 4 * tuck) + 1.5f * eat, -sway * 0.5f, walk * 1.6f * Mathf.Sin(round) + steer * 0.05f * run));
-        r.Set(spine1, Quaternion.Euler(run * 7 * -tuck, sway * 0.5f, 0));
-        r.Set(spine2, Quaternion.Euler(run * 7 * -tuck + 1.5f * eat, sway * 0.5f, 0));
+        r.Set(spine1, Quaternion.Euler(run * 11 * -tuck, sway * 0.5f, 0));
+        r.Set(spine2, Quaternion.Euler(run * 11 * -tuck + 1.5f * eat, sway * 0.5f, 0));
         r.Set(chest, Quaternion.Euler(run * 5 * rear + 10 * eat + 0.25f * breath, sway * 0.5f, -walk * 1.6f * Mathf.Sin(round)));
 
         float worst = 0;
@@ -320,8 +320,8 @@ public class Deer
                 r.Set(f.top, Quaternion.identity);
             }
             else r.Set(f.top, Quaternion.identity);
-            float heel = f.down ? 52 * Bump(0.55f, 1, f.plant) : f.swing < 0.35f ? Mathf.Lerp(52, 78, f.swing / 0.35f) : Mathf.Lerp(78, -6, Bump(0.35f, 0.95f, f.swing));
-            if (!moving && f.down) heel = 52 * Bump(0.55f, 1, f.plant);
+            // The slower the step, the less the hoof folds under: standing, he set his feet like one walking on his ankles.
+            float fold = Mathf.Lerp(28, 78, speed / 1.3f), heel = f.down ? f.heel = 52 * Bump(0.55f, 1, f.plant) : f.swing < 0.35f ? Mathf.Lerp(f.heel, fold, f.swing / 0.35f) : Mathf.Lerp(fold, -6, Bump(0.35f, 0.95f, f.swing));
             var tilted = Nod(heel);
             var goal = tip + tilted * (r.at[f.hoof] - f.tip);
             float over = r.Reach(f.top, f.mid, f.low, r.at[f.hoof], goal, Quaternion.identity);
@@ -377,9 +377,9 @@ public class Deer
         float turnL = Mathf.PerlinNoise(seed + 5, clock * 0.5f) * 70 - 35, turnR = Mathf.PerlinNoise(seed + 9, clock * 0.5f) * 70 - 35;
         turnL = Mathf.Lerp(turnL, 25, alert); turnR = Mathf.Lerp(turnR, -25, alert);
         float flick = Mathf.PerlinNoise(seed + 3, clock * 0.9f) > 0.72f ? Mathf.Sin(clock * 34) * 16 : 0;
-        r.Set(earL, Quaternion.Euler(0, -turnL - run * -50, 8 * alert + flick)); r.Set(earR, Quaternion.Euler(0, -turnR - run * 50, -8 * alert - flick * 0.4f));
+        r.Set(earL, Quaternion.Euler(0, -turnL - run * 50, 8 * alert + flick)); r.Set(earR, Quaternion.Euler(0, -turnR + run * 50, -8 * alert - flick * 0.4f));
         flag = Mathf.MoveTowards(flag, Fleeing ? 1 : Fear > 0.6f ? 0.5f : 0, dt * 3);
         float wag = Mathf.PerlinNoise(seed + 7, clock * 0.4f) > 0.62f ? Mathf.Sin(clock * 16) * 18 : 0;
-        r.Set(tail, Quaternion.Euler(Mathf.Lerp(-38, -4, flag), wag * (1 - flag) + flag * run * 14 * Mathf.Sin(clock * 15), 0));
+        r.Set(tail, Quaternion.Euler(Mathf.Lerp(-38, -24, flag), wag * (1 - flag) + flag * run * 14 * Mathf.Sin(clock * 15), 0));
     }
 }

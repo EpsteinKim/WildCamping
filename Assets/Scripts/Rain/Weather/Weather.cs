@@ -14,6 +14,8 @@ public static class Weather
         public float Wind;          // times the wind of the hour
         /// Share of the sun that gets through.
         public float Sun => (1 - 0.3f * High) * (1 - 0.996f * Cloud);
+        /// The share the picture shows. Under a sky grey from end to end an eighth of the sun still came through, three times the sky's own light. Fish and their appetite go by `Sun`.
+        public float Shine => Sun * (1 - 0.98f * Cloud);
     }
 
     /// A spell over the camp, in hours since the first midnight. Strength 0 is cloud that brings no rain.

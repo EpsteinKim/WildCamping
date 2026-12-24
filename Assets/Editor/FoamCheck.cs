@@ -43,20 +43,22 @@ public static partial class HandsCheck
         Sheet("scum");
     });
 
-    /// `Clear`: a masu held in the lake before it is let go, large: without the water, with it, a third of a second later, and under a closed sky.
+    /// `Clear`: a masu held in the lake before it is let go, large, with the rings its moving makes: half a second apart, in the afternoon, and under a closed sky.
     static void Clear()
     {
         (Wide, High, Columns) = (1280, 800, 2);
         Run(() =>
         {
             Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable");
+            var life = Of<Wildlife>(angler, "life");
+            life.water.decalRegionAnchor = cam.transform; // only play mode follows the camera by itself
+            void Hold(float seconds) { for (float t = 0; t < seconds; t += Dt) { Step(Dt); life.Get<Rings>().Tick(Dt); } }
             Step(1); Land("산천어", 0.2f); Step(3.3f);
             angler.Reel = true; Step(Dt); angler.Reel = false;
-            Step(3.2f);
-            var lake = GameObject.Find("Lake").GetComponent<UnityEngine.Rendering.HighDefinition.WaterSurface>();
-            lake.enabled = false; Seen(Eyes);
-            lake.enabled = true; Seen(Eyes);
-            Step(0.3f); Seen(Eyes);
+            Hold(3.2f); Seen(Eyes);
+            Hold(0.5f); Seen(Eyes);
+            Debug.Log($"CLEAR rings {Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterDecal>().Length}, hand {angler.Cradle}");
+            Object.FindAnyObjectByType<Day>().Show(15); Settle(cam, player); Seen(Eyes);
             Object.FindAnyObjectByType<Day>().Show(898); Settle(cam, player); Seen(Eyes);
             Sheet("clear");
         });

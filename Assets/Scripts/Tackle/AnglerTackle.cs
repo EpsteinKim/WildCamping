@@ -622,7 +622,7 @@ public partial class Angler
     public bool InWater => splashed;
     /// Out of the water and all but wound in: a press strikes until the last of it is in, and throws nothing.
     public bool Almost => thrown && Sim.LineLength < 2 && (Way == Tackle.Lure || Sim.FloatPosition.y > waterAt + 0.15f);
-    public bool LineOut => Way == Tackle.Fly ? lies : Sim is { LineLength: > 3 };
+    public bool LineOut => Way == Tackle.Fly ? lies : thrown && Sim is { LineLength: > 3 }; // thrown: a quick turn of the body swings line off the reel
 
     /// A fish in sight goes after the fly or the lure. Returns the body it wears from now on, or null when it cannot.
     public Fish Pursue(Species who, float weight, float strength, Vector3 from, bool bold)

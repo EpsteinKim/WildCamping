@@ -101,13 +101,20 @@ public static class BodyBuilder
         skins[1].SetFloat("_DoubleSidedEnable", 1); // one thin sheet
         skins[1].SetFloat("_DoubleSidedNormalMode", 1);
         HDMaterial.SetDiffusionProfile(skins[1], Forest.Leaves);
-        // What is behind a fin shows between its rays. Drawn before the water, which then lies over it; Fish.Aired puts it after the water when it is out of it.
+        // What is behind a fin shows between its rays. Under water Fish.Aired gives them the solid material below.
         skins[1].SetTexture("_BaseColorMap", Picture(FishArt + name + "_f.png", false, true));
         HDMaterial.SetSurfaceType(skins[1], true);
-        HDMaterial.SetRenderingPass(skins[1], HDMaterial.RenderingPass.BeforeRefraction);
+        HDMaterial.SetRenderingPass(skins[1], HDMaterial.RenderingPass.Default);
         skins[1].SetFloat("_TransparentWritingMotionVec", 1);
         skins[1].SetFloat("_TransparentDepthPrepassEnable", 0); // it hid the water behind a fin: a black rim beside the tail
         foreach (var skin in skins) Done(skin);
+        var sunk = Lit(FishArt + name + "_sunk.mat");
+        sunk.CopyPropertiesFromMaterial(skins[1]);
+        HDMaterial.SetSurfaceType(sunk, false);
+        HDMaterial.SetAlphaClipping(sunk, true);
+        HDMaterial.SetAlphaCutoff(sunk, 0.3f);
+        sunk.SetFloat("_ReceivesSSR", 0);
+        Done(sunk);
 
         var root = new GameObject(name);
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(FishArt + name + ".fbx"));
@@ -122,7 +129,7 @@ public static class BodyBuilder
         group.SetLODs(lods.Select((r, k) => new LOD(until[k], new Renderer[] { r })).ToArray());
         group.RecalculateBounds();
         var made = root.AddComponent<Fish>();
-        (made.lengthAtKg, made.kind) = (lengthAtKg, name);
+        (made.lengthAtKg, made.kind, made.sunk) = (lengthAtKg, name, sunk);
         (made.belly, made.tail, made.loin, made.scales) = Girths(made, lods[0]);
         made.round = Skin(made, lods[0]);
         made.lip = Lip(made, lods[0]);

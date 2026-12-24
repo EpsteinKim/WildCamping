@@ -37,6 +37,7 @@ public static class LandingCheck
         Object.FindAnyObjectByType<Day>().Show(hour);
         Physics.SyncTransforms();
         cam = Camera.main;
+        Settings.Apply(); // the sun's near shadow map as sharp as in the game: without it no hand and no fish cast a shadow in these pictures (HandsCheck)
         GameObject.Find("Lake").GetComponent<UnityEngine.Rendering.HighDefinition.WaterSurface>().absorptionDistance = 12; // as WorldBuilder now builds it; the saved scene may be older
         rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         int n = 1;
@@ -147,6 +148,10 @@ public static class LandingCheck
     public static void WholeB() => ArtAt(36, true, "-b");
     public static void WholeC() => ArtAt(36, true, "-c");
     public static void WholeEvening() => ArtAt(41.7, true, "-evening");
+    /// The same under closed cloud and in full sun, for how a wet skin shines.
+    public static void WholeGrey() => ArtAt(Noon(w => w.Cloud > 0.8f && w.Wet == 0), true, "-grey");
+    public static void WholeSun() => ArtAt(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), true, "-sun");
+    static double Noon(System.Func<Weather.Sky, bool> sky) => Enumerable.Range(2, 400).Select(d => d * 24 + 12.0).First(c => sky(Weather.At(c)));
     static void ArtAt(double hour, bool whole = false, string list = "")
     {
         Open(hour);
@@ -362,6 +367,7 @@ public static class LandingCheck
             var lantern = player.GetComponent<Lantern>();
             typeof(Lantern).GetMethod("Drop", Own).Invoke(lantern, new object[] { new Pose(at, Quaternion.identity) });
             typeof(Lantern).GetMethod("Light", Own).Invoke(lantern, new object[] { true });
+            angler.Reel = false; // wound on, it was lifted out and hung in the air
             Go(0.6f); // the fish is told of the lamp only as it swims
             Shot("spent-4m-lantern");
         }
@@ -647,7 +653,7 @@ public static class LandingCheck
         var readable = new RenderTexture(256, 256, 0); Graphics.Blit(mask, readable); RenderTexture.active = readable;
         var small = new Texture2D(256, 256, TextureFormat.RGBA32, false); small.ReadPixels(new Rect(0, 0, 256, 256), 0, 0); RenderTexture.active = null;
         var px = small.GetPixels(); Debug.Log($"LANDING trout mask mean r {px.Average(c => c.r):0.00} g(ao) {px.Average(c => c.g):0.00} b {px.Average(c => c.b):0.00} a(smooth) {px.Average(c => c.a):0.00}, g below 0.5 on {px.Count(c => c.g < 0.5f) * 100 / px.Length}%");
-        Debug.Log($"LANDING skins: {string.Join(", ", skins.Select(m => $"{m.name} smooth {m.GetFloat("_Smoothness"):0.00} coat {m.GetFloat("_CoatMask"):0.00} base {m.GetColor("_BaseColor")}"))}");
+        Debug.Log($"LANDING skins: {string.Join(", ", skins.Select(m => $"{m.name} smooth {m.GetFloat("_SmoothnessRemapMax"):0.00} coat {m.GetFloat("_CoatMask"):0.00} base {m.GetColor("_BaseColor")}"))}");
         var dryField = typeof(Fish).GetMethod("Wet", BindingFlags.NonPublic | BindingFlags.Instance);
         var eye = cam.transform.position;
         void Four(string where, Vector3 at, Vector3 from, float lens)
@@ -781,13 +787,16 @@ public static class LandingCheck
     }
 
     /// From the moment the hand is open: a trout and a crucian for 3.2 s each, every 0.2 s, to lay beside film. Logs/landing/<n>/off-*.jpg
-    public static void SwimsOff()
+    public static void SwimsOff() => Off(("산천어", "masu", 0.2f), ("무지개송어", "trout", 0.45f));
+    public static void SwimsOffOthers() => Off(("잉어", "carp", 3.5f), ("피라미", "minnow", 0.06f));
+    static void Off(params (string, string, float)[] which)
     {
-        Open(36); Wildlife.Hour = () => 12; Save.Clock = () => 36;
+        double noon = Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0); // its shadow on the stones is half of what the eye follows
+        Open(noon); Wildlife.Hour = () => 12; Save.Clock = () => noon;
         var life = Object.FindAnyObjectByType<Wildlife>();
         life.water.decalRegionAnchor = cam.transform;
         (life.water.deformation, life.water.deformationRes) = (true, WildlifeBuilder.LakeRings);
-        foreach (var (kind, model, kg) in new[] { ("산천어", "masu", 0.2f), ("무지개송어", "trout", 0.45f) })
+        foreach (var (kind, model, kg) in which)
         {
             Land(kind, kg, 2.5f); Release();
             if (!angler.Kneeling) throw new System.Exception("it did not kneel");
@@ -795,12 +804,22 @@ public static class LandingCheck
             while (Of<float>(angler, "letting") < free - 0.2f) Step(1 / 60f);
             var fish = Of<Fish>(angler, "fish"); var from = fish.transform.position;
             for (int half = 1; half <= 2; half++)
+            {
+                if (half == 2)
+                {
+                    var was = cam.transform.rotation; cam.transform.LookAt(fish.transform.position);
+                    var middle = fish.transform.TransformPoint(0, 0, -0.45f); var sun = RenderSettings.sun ? RenderSettings.sun.transform.forward : Vector3.down;
+                    float over = middle.y - Ground(middle); var falls = middle + sun * (over / Mathf.Max(0.05f, -sun.y)); cam.fieldOfView = 24;
+                    Debug.Log($"LANDING shadow {model}: {over:0.00} m over the bed, sun {Mathf.Asin(-sun.y) * Mathf.Rad2Deg:0} deg high, body at {cam.WorldToViewportPoint(middle):0.00}, its shadow {Vector3.Distance(falls, middle):0.00} m on at {cam.WorldToViewportPoint(falls):0.00}");
+                    Shot($"off-{model}-near", 24, 24); cam.transform.rotation = was; cam.fieldOfView = 60;
+                }
                 Strip($"off-{model}-{half}", _ =>
                 {
                     for (float t = 0; t < 0.2f; t += 1 / 60f) { Step(1 / 60f); life.Get<Rings>().Tick(1 / 60f); }
                     var off = fish.transform.position - from;
                     Debug.Log($"LANDING off {model} {Of<float>(angler, "letting") - free:0.0} s: {off.magnitude / fish.Length:0.0} lengths of {fish.Length:0.00} m, sunk {-off.y:0.00} m, {Vector3.Distance(fish.transform.position, cam.transform.position):0.0} m from the eye, heads {Vector3.SignedAngle(cam.transform.forward, fish.transform.forward, Vector3.up):0} deg, leans {fish.Leans:0}");
                 });
+            }
             Step(5);
         }
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));

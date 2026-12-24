@@ -2,6 +2,8 @@
 Tools/blender.sh --factory-startup -b -P Tools/make_fish.py -- <folder with the .glb scans> Assets/Art/Fish [trout minnow char catfish masu lenok mandarin carp crucian smelt taimen eel]"""
 import bpy, bmesh, sys, os, math
 import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fish_slits import slit, THROAT, LONG
 
 args = sys.argv[sys.argv.index('--') + 1:]
 src, out = (os.path.abspath(p) for p in args[:2])
@@ -96,11 +98,11 @@ def outline(p):
 
 def settle(o):
     """Reducing and stretching leave a few slivers standing on edge; each bent the light on the cheek round it into a small step."""
-    bm = bmesh.new(); bm.from_mesh(o.data); first = None
+    bm = bmesh.new(); bm.from_mesh(o.data); first = None; sewn = SEWN.get(o.name, ())
     for _ in range(8):
         bm.normal_update(); bad = set()
         for f in bm.faces:
-            if any(v.is_boundary for v in f.verts): continue
+            if any(v.is_boundary or v.index in sewn for v in f.verts): continue
             round_ = sum((g.normal * g.calc_area() for g in {g for v in f.verts for g in v.link_faces} - {f}), f.normal * 0)
             if round_.length and f.normal.dot(round_.normalized()) < .35: bad.update(f.verts)
         first = len(bad) if first is None else first
@@ -800,16 +802,17 @@ def even(c, p, skin, up):
     return c
 
 def lipline(name, shape, y):
+    if name in GAPE: ys, zs = zip(*GAPE[name][1]); return np.interp(y, ys, zs) + np.maximum(y - ys[-1], 0) * (zs[-1] - zs[-2]) / (ys[-1] - ys[-2])
     return np.interp(.06, shape[0], (shape[1] + shape[2]) / 2) + MOUTH[name][0] + (y - .06) * MOUTH[name][1]
 
 def lips(c, normal, p, name, shape, skin):
     """Paints what mouth() formed."""
-    corner = LIPS[name][0]; cs, lo, hi, _ = shape; y = p[..., 1]; d = p[..., 2] - lipline(name, shape, y); own = skin[..., None].astype(np.float32); calm = blur(c, own, 30)
+    corner = (GAPE if name in GAPE else LIPS)[name][0]; cs, lo, hi, _ = shape; y = p[..., 1]; d = p[..., 2] - lipline(name, shape, y); own = skin[..., None].astype(np.float32); calm = blur(c, own, 30)
     near = skin * (1 - ramp(y, corner + .006, corner + .024)) * (1 - ramp(np.abs(d), .014, .026)); c = mix(c, calm, near)
     normal[:] = mix(normal, blur(normal, own, 14), skin * (1 - ramp(y, corner + .02, corner + .03)) * (1 - ramp(np.abs(d), .022, .028)) * np.maximum(ramp(np.abs(d), .0075, .010), ramp(y, corner - .002, corner + .004)))
     if name == 'minnow': low = skin * ramp(y, .02, .05) * (1 - ramp(y, .148, .165)) * (1 - ramp(p[..., 2], np.interp(y, cs, lo + (hi - lo) * .40), np.interp(y, cs, lo + (hi - lo) * .5))); c = mix(c, blur(c, own, 60), low * .9); normal[:] = mix(normal, blur(normal, own, 24), low * .9)
     inside = skin * (1 - ramp(y, corner - .004, corner + .004)); lip = np.exp(-((np.abs(d) - .006) / .004) ** 2) * inside
-    c = mix(c, c * np.array((1.12, 1.0, .95), np.float32), lip * .7); return mix(c, np.array((.05, .025, .02), np.float32), inside * np.exp(-(d / .0011) ** 2) * .9)
+    c = mix(c, c * np.array((1.12, 1.0, .95), np.float32), lip * .7); return mix(c, np.array((.05, .025, .02), np.float32), inside * np.exp(-(d / .0009) ** 2) * .55)
 
 def paint_plain(c, p, used, shape):
     """The minnow most of them are: silver flanks, an olive back, a faint blue-grey band along the middle and a hint of the bars."""
@@ -878,6 +881,43 @@ SPECKLED = {'trout': ((.40, .39, .35), (.46, .41, .35)), 'taimen': ((.37, .34, .
 SCALES = {'crucian': (30, 14, .0013, .30, .252), 'carp': (37, 14, .0011, .5, .247), 'minnow': (44, 14, .0004, .22, .222), 'trout': (118, 42, .00016, .16, .205)}  # scales along the lateral line, rows from back to belly, how far an edge stands up in body lengths, how dark the pocket behind it, where the gill cover ends
 SILVER = {'trout': .5, 'minnow': .55, 'char': .22, 'catfish': 0, 'masu': .55, 'lenok': .22, 'mandarin': .06, 'carp': .2, 'crucian': .3, 'smelt': .38, 'taimen': .52, 'eel': 0}
 
+GULLET = (ROOM + .003, .16, PATCH, .10)  # its place in the picture, above the eyes
+
+def gullet(c, wet, size):
+    """The inside of the mouth: pale gums, red further in, black in the throat."""
+    u, v, w, h = (int(k * size) for k in GULLET); r, a = np.mgrid[0:h + 8, 0:w + 6]; r, a = np.clip((r - 3) / h, 0, 1), a / w; s = np.s_[v - 3:v + h + 5, u - 3:u + w + 3]
+    skin = np.stack([np.interp(r, (0, .10, .22, .5, 1), k) for k in ((.50, .56, .50, .25, .02), (.40, .38, .27, .08, .006), (.36, .34, .24, .07, .005))], -1)
+    c[s] = skin * (1 + .10 * np.sin(a * 190 + 3 * np.sin(r * 9)) * ramp(r, .1, .3) + .06 * np.sin(a * 61 + r * 40))[..., None]; wet[s] = .8
+
+GILLS = (ROOM + .003, .28, PATCH, .10)
+
+def gills(c, wet, size):
+    """Under the gill cover: a pale rim, then the red comb of the gills, black behind."""
+    u, v, w, h = (int(k * size) for k in GILLS); r, a = np.mgrid[0:h + 8, 0:w + 6]; r, a = np.clip((r - 3) / h, 0, 1), a / w; s = np.s_[v - 3:v + h + 5, u - 3:u + w + 3]
+    skin = np.stack([np.interp(r, (0, .06, .14, .6, 1), k) for k in ((.40, .42, .40, .20, .02), (.30, .16, .05, .02, .004), (.26, .14, .045, .02, .004))], -1)
+    c[s] = skin * (1 + .35 * np.sin(a * 330 + 2 * np.sin(r * 5)) * ramp(r, .08, .2))[..., None]; wet[s] = .8
+
+def gape(lods, name, shape):
+    """Parts the lips of the two near models along the line of the mouth, and says how far each point goes with the jaw. Until 2026-12-24 the skin was drawn out over the open mouth like a muzzle."""
+    corner = (GAPE if name in GAPE else LIPS)[name][0]; line = lambda y: lipline(name, shape, y); up = lambda p: p[:, 2] - line(p[:, 1]); cs, lo, hi, wide = shape
+    def throat(p): q = p.copy(); q[:, 0] *= .5; q[:, 1] = corner + .022; q[:, 2] = line(q[:, 1]); return q
+    def bulge(side, q, r):
+        y = q[:, 1]; room = np.interp(y, cs, hi) - line(y) if side > 0 else line(y) - np.interp(y, cs, lo); out_ = np.zeros(q.shape)
+        out_[:, 2] = side * (.42 if side > 0 else .30) * np.maximum(room, .002) * np.sqrt(np.clip(1 - (q[:, 0] / np.interp(y, cs, wide)) ** 2, 0, 1)) * math.sin(math.pi * min(r * 1.25, 1)) * (1 if side > 0 else 1 - .85 * np.exp(-(q[:, 0] / np.interp(y, cs, wide) / .42) ** 2)); return out_  # the tongue fills the middle: without it one saw out at the other side
+    for k, o in enumerate(lods):
+        got = slit(o, up, lambda p: p[:, 1] < corner, (0, 0, 1), throat, bulge, GULLET, ((.10, .25, .55), (.2,), ())[k]) if k < 2 else None; v = coords(o); y = v[:, 1]
+        h, side, deep = got if got is not None else (up(v), np.zeros(len(v)), np.zeros(len(v))); t = ramp(y, corner - .014, corner + .002); skin = np.where((h < 0) | (side < 0), 1 - t + t * ramp(-h, 0, .024), 0)  # the corner itself stays with the skull
+        SEWN[o.name] = set(np.flatnonzero((side != 0) | (deep > 0)).tolist())
+        JAWED[o.name] = (1 - ramp(y, .075, .115)) * np.where(deep > 0, (side < 0) * (1 - deep ** 2), skin * (side <= 0))
+
+# Where the scan's own lips meet, read off its head from the side (metres on a fish 1 m long): the corner, then points from the snout back. The others have LIPS.
+GAPE = {'smelt': (.044, ((0, .029), (.012, .025), (.022, .021), (.032, .016), (.042, .011), (.052, .005))),
+        'masu': (.072, ((0, .0185), (.010, .0137), (.0195, .007), (.029, .0012), (.040, -.004), (.049, -.0096), (.062, -.016), (.078, -.023))),
+        'lenok': (.070, ((0, -.007), (.007, -.012), (.0195, -.0185), (.035, -.0245), (.049, -.0285), (.062, -.034), (.075, -.041))),
+        'char': (.085, ((0, .0345), (.0025, .033), (.009, .0305), (.019, .0225), (.030, .016), (.040, .011), (.050, .0075), (.060, .001), (.070, -.0045), (.080, -.010), (.090, -.015))),
+        'mandarin': (.100, ((0, -.002), (.007, -.004), (.010, -.0075), (.020, -.0115), (.030, -.0155), (.040, -.0195), (.050, -.0235), (.060, -.029), (.070, -.034), (.080, -.038), (.090, -.0425), (.100, -.047), (.110, -.051)))}
+JAWED, SEWN = {}, {}  # how far each point goes with the jaw; those on the lips and inside the mouth, which stay folded
+
 def rig(lods, name, p, whiskers={}):
     """Skull, jaw and a chain of BONES bones back to the tail."""
     a = bpy.data.objects.new(name, bpy.data.armatures.new(name)); scene.collection.objects.link(a); only(a); bpy.ops.object.mode_set(mode='EDIT')
@@ -903,7 +943,7 @@ def rig(lods, name, p, whiskers={}):
         own = {g.index for g in o.vertex_groups} - paddles  # set before the reduction, as on the catfish
         taken = np.array([min(1, sum(g.weight for g in x.groups if g.group in own)) for x in o.data.vertices]) if own else np.zeros(len(v))
         # The jaw: in front of the hinge and below the mouth.
-        gape = mid(.06) + MOUTH[name][0] + (v[:, 1] - .06) * MOUTH[name][1]; j = taken if own else (1 - ramp(v[:, 1], .075 * small, .115 * small)) * (1 - ramp(v[:, 2], gape - .003, gape + .003))
+        gape = mid(.06) + MOUTH[name][0] + (v[:, 1] - .06) * MOUTH[name][1]; j = taken if own else JAWED[o.name] if o.name in JAWED else (1 - ramp(v[:, 1], .075 * small, .115 * small)) * (1 - ramp(v[:, 2], gape - .003, gape + .003))
         groups = {n: o.vertex_groups.get(n) or o.vertex_groups.new(name=n) for n in names + ['jaw']}
         for i in range(len(v)):
             if own and j[i] > .996: continue
@@ -919,20 +959,17 @@ def stretch(lods, a, name, eyes):
     if name not in LONG: return
     old, new = LONG[name]; to = lambda y: np.interp(y, old, new) - y; ey, ez = np.mean([q[:2] for q in eyes], 0); r = IRIS[name][0]; shape = outline(coords(lods[0]))
     v = coords(lods[0]); up = v[:, 2] - lipline(name, shape, v[:, 1]); hs = np.linspace(-.03, .05, 41); mid = np.abs(v[:, 0]) < .012
-    tip = np.array([v[mid & (np.abs(up - h) < .003), 1].min(initial=.06) for h in hs]); tip = np.convolve(np.pad(tip, 2, 'edge'), np.ones(5) / 5, 'valid'); blunt = .006 + 14 * (hs - .009) ** 2  # stretched, its nose stood ahead of the jaws like a beak
+    tip = np.array([v[mid & (np.abs(up - h) < .003), 1].min(initial=.06) for h in hs]); tip = np.convolve(np.pad(tip, 2, 'edge'), np.ones(5) / 5, 'valid'); ahead = np.clip(.008 + 26 * (hs - .006) ** 2 - tip, -.016, .03) * ramp(hs, -.024, -.012)  # stretched, its nose stood ahead of the jaws like a beak, or like a shark's: both come to one blunt line
     for o in lods:
-        v = coords(o); up = v[:, 2] - lipline(name, shape, v[:, 1]); ahead = np.interp(up, hs, np.maximum(blunt - tip, 0)); v[:, 1] += ahead * (1 - ramp(v[:, 1] - np.interp(up, hs, tip), 0, .045)) * (1 - ramp(up, .042, .05)); v[:, 1] -= .006 * (1 - ramp(v[:, 1], 0, .1))
+        v = coords(o); up = v[:, 2] - lipline(name, shape, v[:, 1]); v[:, 1] += np.interp(up, hs, ahead) * (1 - ramp(v[:, 1] - np.interp(up, hs, tip), 0, np.where(up < 0, .075, .045))) * (1 - ramp(up, .042, .05)); v[:, 1] -= .006 * (1 - ramp(v[:, 1], 0, .1))
         near = 1 - ramp(np.hypot(v[:, 1] - ey, v[:, 2] - ez), r * 1.1, r * 2.2); v[:, 1] += to(v[:, 1]) * (1 - near) + to(ey) * near; put(o, v); settle(o)
     only(a); bpy.ops.object.mode_set(mode='EDIT'); ends = [(b, b.head.copy(), b.tail.copy()) for b in a.data.edit_bones]
     for b, h, t in ends: h.y += float(to(h.y)); t.y += float(to(t.y)); b.head, b.tail = h, t
     bpy.ops.object.mode_set(mode='OBJECT')
 
-LONG = {'taimen': ((0, .045, .072, .11, .205, 1), (0, .062, .094, .138, .243, 1))}
 # Height of the mouth against the middle of the head, and how steeply it runs back.
 MOUTH = {'trout': (-.008, -.25), 'minnow': (-.02, .1), 'char': (-.018, -.1), 'catfish': (0, 0),
          'masu': (-.036, -.5), 'lenok': (-.022, -.28), 'mandarin': (-.034, -.6), 'carp': (-.012, -.32), 'crucian': (-.033, -.6), 'smelt': (-.021, -.58), 'taimen': (-.008, -.25), 'eel': (-.012, 0)}
-THROAT = {'masu': (.110, .130, .165, .190, .205, .215), 'lenok': (.095, .110, .140, .160, .175, .190), 'trout': (.105, .125, .153, .170, .184, .193), 'taimen': (.105, .125, .153, .170, .184, .193), 'smelt': (.105, .120, .145, .165, .180, .190), 'minnow': (.115, .128, .150, .166, .178, .187),
-          'carp': (.122, .130, .150, .175, .195, .210), 'crucian': (.135, .145, .170, .190, .205, .215)}  # how far back the gill cover ends at the belly and 15, 30, 45, 60, 90 degrees up
 UPPER = {'masu': (75, 100), 'smelt': (75, 100)}
 SCAR = {'minnow': (.165, .48, -.06, .22), 'carp': (.205, .42, .08, .30), 'crucian': (.245, .41, .14, .36), 'trout': [(.20, .33, -.05, .20), (.48, .56, -.4, .06)], 'taimen': [(.20, .33, -.05, .20), (.48, .56, -.4, .06)], 'masu': [(.175, .27, -.5, .25), (.43, .52, -.5, .30)], 'mandarin': [(.300, .43, .12, .62), (.265, .46, -.6, .10)], 'smelt': [(.036, .28, -.8, .15), (.44, .53, -.5, .14)], 'lenok': [(.165, .27, -.5, .25), (.42, .53, -.5, .30)], 'char': [(.175, .27, -.5, .25), (.43, .50, -.5, .30)], 'catfish': [(.185, .33, .08, .58), (.38, .88, -.9, .06)]}  # where the scan's breast fin lies grown into the side: ironed flat
 LIPS = {'carp': (.050, 17, (-.0235, -.2)), 'crucian': (.042, 10, None), 'minnow': (.055, 3, None), 'trout': (.074, 19, None), 'taimen': (.088, 19, None), 'smelt': (.027, 16, (-.027, -.5))}  # where the corner of the mouth lies, by how many degrees the scan gapes, and the line that parts its jaws where it is not MOUTH
@@ -1024,11 +1061,12 @@ for name in args[2:] or FISH:
     low.data.polygons.foreach_set('material_index', kinds)
     lod = [low, copy(low, f'{name}_LOD1', 4500), copy(low, f'{name}_LOD2', 1100)]
     for o in lod: only(o); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.delete_loose(use_verts=True, use_edges=True, use_faces=False); bpy.ops.object.mode_set(mode='OBJECT')
-    c = look(c, wet, normal, name, size); silver *= 1 - wet
+    c = look(c, wet, normal, name, size); gullet(c, wet, size); gills(c, wet, size); silver *= 1 - wet
     if name == 'minnow': save('minnow_dress_d', np.where((sheets | (wet > 0))[..., None], c, paint_minnow(c.copy(), at, used & ~sheets, shape)[0].clip(0, .95)), 'JPEG')  # a courting male, rare
     save(f'{name}_d', c, 'JPEG'); save(f'{name}_n', normal, 'JPEG')
     silver = np.where(sheets, ray[..., 2] <= .5, silver)  # on fins: whether light passes, for those that lie on the body have it behind them
     save(f'{name}_m', np.stack([silver, np.ones_like(grey), np.zeros_like(grey), np.maximum(.66 + .14 * body - .10 * ramp(grey, .5, .05), .97 * wet) + {'catfish': .12, 'eel': .16}.get(name, 0) - .22 * sheets * (name != 'eel')], -1))
+    if name in GAPE or name in LIPS: gape(lod, name, shape)
     a = rig(lod, name, p, whiskers); stretch(lod, a, name, eyes); bpy.data.objects.remove(high); bpy.data.orphans_purge()
     bpy.ops.object.select_all(action='DESELECT'); a.select_set(True)
     for o in lod: o.select_set(True)

@@ -4,6 +4,8 @@ blender --factory-startup -b -P Tools/make_gills.py -- Assets/Art/Fish [trout mi
 Runs on the exported fbx, so it can be run again after make_fish.py without the scans."""
 import bpy, sys, os
 import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fish_slits import slit, THROAT, LONG
 
 args = sys.argv[sys.argv.index('--') + 1:]
 folder = os.path.abspath(args[0])
@@ -26,23 +28,40 @@ for name in args[1:] or EDGE:
     near = np.abs(p[:, 1] - (F + E) / 2) < .03
     lo, hi = np.percentile(p[near, 2], (4, 96)); mid, half = (lo + hi) / 2, (hi - lo) / 2; wide = np.percentile(np.abs(p[near, 0]), 97)
 
+    ys = np.linspace(.08, .32, 25); axis = [np.mean(np.percentile(p[(np.abs(p[:, 1] - c) < .012) & (np.abs(p[:, 0]) > wide * .3), 2], (1, 99))) for c in ys]
+    def line(q):
+        """The rear edge of the cover: as it is drawn where THROAT says so, else a bow backwards."""
+        if name not in THROAT: return E + .014 * (1 - np.clip((q[2] - mid) / half, -1, 1) ** 2)
+        a = np.degrees(np.arctan2(np.abs(q[0]), np.interp(q[1], ys, axis) - q[2])); return np.interp(a, (0, 15, 30, 45, 60, 90), np.interp(THROAT[name], *LONG[name]) if name in LONG else THROAT[name]) - .012 * np.clip((a - 90) / 40, 0, 1.5) ** 2
     bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')
     e = arm.data.edit_bones
     for side, n in ((1, 'gill_l'), (-1, 'gill_r')):  # the fish's left is +x
         b = e.new(n); b.head = (side * wide * .8, F, mid); b.tail = (side * wide * .8, E, mid); b.roll = 0; b.parent = e['head']
     bpy.ops.object.mode_set(mode='OBJECT')
 
-    for o in lods:
+    for k, o in enumerate(lods):
+        cut = np.zeros(len(o.data.vertices)); deep = cut.copy()
+        if k < 2:  # the two near models: the cover is parted from the body along its rear edge, the red gills lie under it
+            for side in (1, -1):
+                def throat(q): t = q.copy(); t[:, 0] *= .72; t[:, 1] = F + .012; return t
+                def bulge(way, q, r): t = np.zeros(q.shape); t[:, 0] = -side * (.013 if way > 0 else .005) * np.sin(np.pi * r); return t  # both under the skin, the comb deeper
+                old = len(cut); got = slit(o, lambda q: q[:, 1] - line(q.T), lambda q: (q[:, 0] * side > wide * .3) & (np.abs((q[:, 2] - mid) / half + .08) < .74), (0, 1, 0), throat, bulge, (.938, .28, .06, .10), ((.12, .5), (.3,))[k])
+                if got is None: cut, deep = (np.r_[q, np.zeros(len(o.data.vertices) - old)] for q in (cut, deep)); continue
+                keep = np.zeros((2, got.shape[1])); keep[:, :old] = cut, deep; keep[:, np.abs(got[1]) > 0] = got[1:, np.abs(got[1]) > 0]; keep[1, got[2] == 1] = 1; cut, deep = keep
         v = coords(o); x, y, z = v.T
         u = (z - mid) / half
-        edge = E + .014 * (1 - np.clip(u, -1, 1) ** 2)  # the rear edge bows backwards
-        g = ramp(y, F, F + .03) * (1 - ramp(y, edge - .004, edge + .005)) * (1 - ramp(np.abs(u + .08), .5, .78)) * ramp(np.abs(x) / wide, .25, .55)
+        edge = line(v.T)
+        g = ramp(y, F, F + .03) * np.where(cut < 0, 1, np.where(cut > 0, 0, 1 - ramp(y, edge - .0005, edge + .0005) if k < 2 else 1 - ramp(y, edge - .004, edge + .005))) * (1 - ramp(np.abs(u + .08), .5, .78)) * ramp(np.abs(x) / wide, .25, .55)
         groups = {gr.index: gr for gr in o.vertex_groups}
         gl, gr_ = o.vertex_groups.new(name='gill_l'), o.vertex_groups.new(name='gill_r')
+        skull = o.vertex_groups['head']; [skull.add([int(i)], 1, 'REPLACE') for i in np.flatnonzero(deep > 0) if not len(o.data.vertices[i].groups)]  # the lining is new and hangs on nothing yet
         for i in np.flatnonzero(g > .002):
             w = float(g[i])
             for el in o.data.vertices[i].groups: groups[el.group].add([int(i)], el.weight * (1 - w), 'REPLACE')
             (gl if x[i] > 0 else gr_).add([int(i)], w, 'REPLACE')
+        for q in o.data.vertices:
+            full = sum(el.weight for el in q.groups)
+            if abs(full - 1) > .001: [groups_[el.group].add([q.index], el.weight / full, 'REPLACE') for groups_ in ({gr.index: gr for gr in o.vertex_groups},) for el in list(q.groups)]
         print('GILL', name, o.name, int((g > .5).sum()), 'of', len(v))
 
     bpy.ops.object.select_all(action='DESELECT'); arm.select_set(True)

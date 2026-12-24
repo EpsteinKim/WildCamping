@@ -148,6 +148,8 @@ What worked (Tools/make_fish.py, one table row a species):
 - **Settle slivers after each reduction or stretch** (`settle`). A sliver between three points in a row bent the light on the cheek into a small step.
 - **Even the line of the belly** (`fair`): steps of 4 mm where fins were cut off are seen at once in the outline.
 - **Look at the final head, not at the numbers for it.** Pressing the taimen's snout before the head was stretched made a beak four times; shaping the tip once, after the stretch, was right.
+- **Move every bone to its end and look, before calling a fish done.** Ten of the twelve had no mouth: the skin was drawn out over the falling jaw like a muzzle, and a caught fish gasps all the time. Tools/fish_slits.py parts the skin along a line, folds a lining in from both lips and closes it in the throat; mouth and gill covers are the same cut. 1000 to 2000 triangles, near models only.
+- **Cut where the picture shows the line.** Read it off the head from the side, with a ruler over it, not off the bone table: on four kinds it lay up to 1 cm beside the lips.
 - **Little mirror over dark shingle.** At 0.75 the smelt mirrored the stones and went black; 0.38 and a lighter colour look like silver.
 
 What did not:

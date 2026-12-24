@@ -20,6 +20,7 @@ public static class CampLifeCheck
     static Walker walker;
     static Campfire fire;
     static Pot pot;
+    static HotStone stone; // its Update cooks and moves the hand jobs: without Step nothing on it ever cooked
     static Hands hands;
     static RenderTexture rt;
     static Texture2D image;
@@ -276,6 +277,7 @@ public static class CampLifeCheck
         cam = Camera.main;
         eye = cam.transform;
         camper = player.GetComponent<Camper>();
+        stone = player.GetComponent<HotStone>();
         if (!player.GetComponent<Matches>()) CampLifeBuilder.Matchbox(player, GameObject.Find("Camp").transform); // a scene from before 2026-12-24
         walker = player.GetComponent<Walker>();
         fire = Object.FindAnyObjectByType<Campfire>();
@@ -308,6 +310,7 @@ public static class CampLifeCheck
         {
             fire.Tick(dt);
             pot.Tick(dt);
+            if (stone) stone.Step(dt);
             eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
             camper.Tick(dt, use, hold, push, leave, tab, thermos);
             use = tab = thermos = false; push = 0;

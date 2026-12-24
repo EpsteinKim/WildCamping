@@ -143,13 +143,17 @@ public class Day : MonoBehaviour
         moon.intensity = Moonlight * Ease(5, -6, height) * Moon.Light(lit); // as before at the half moon
         moonMore.moonPhase = 1 - (float)(Moon.Age(clock) / Moon.Month); // HDRP's turn round the month: 0 new, 0.5 full; counted backwards, a waxing moon is lit on its right
         // Dimmed for the ground only: above the clouds the sun shines on, and they stay bright with it.
-        sunMore.lightDimmer = moonMore.lightDimmer = moonMore.volumetricDimmer = weather.Sun;
+        moonMore.lightDimmer = moonMore.volumetricDimmer = weather.Sun;
+        // A low sun goes through closed cloud the long way and does not come out: a mountain side burned orange under a grey sky.
+        float through = sunMore.lightDimmer = weather.Sun * (1 - 0.98f * Ease(25, 6, height) * Ease(0.3f, 0.7f, weather.Cloud));
         // HDRP does not know that mountains stand before a low sun: its red light filled every bit of mist in the valley, and the whole picture was one orange.
-        sunMore.volumetricDimmer = weather.Sun * Ease(-1, 6, height);
+        sunMore.volumetricDimmer = through * Ease(-1, 6, height);
         // Even the hundredth part of the sun that comes through closed cloud would stand in smooth water as a white disc.
         // And the light that stands in for the stars around new moon has no disc to mirror.
         sunMore.affectSpecular = weather.Sun > 0.02f;
-        sunMore.angularDiameter = Mathf.Lerp(0.6f, 40, weather.Cloud * weather.Cloud); // through closed cloud it is a wide pale patch: as a point it lay on wet rock in white scraps like torn paper
+        // Through closed cloud sun and moon are a wide pale patch: as points they lay on wet rock in white scraps like torn paper. (Their discs in the sky have a size of their own.)
+        sunMore.angularDiameter = Mathf.Lerp(0.6f, 40, weather.Cloud * weather.Cloud);
+        moonMore.angularDiameter = Mathf.Lerp(1.3f, 40, weather.Cloud * weather.Cloud);
         moonMore.affectSpecular = weather.Sun > 0.02f && lit > 0.08f;
         float open = weather.Sun * Ease(8, 30, height);
         Shader.SetGlobalFloat(NetId, open);
@@ -245,11 +249,15 @@ public class Day : MonoBehaviour
         // The land all round lies in the shade of the cloud. HDRP lets the sun shine on it, and it lit the boulders from below.
         // Under a high sun pale gravel and rock throw much light back: without it a shaded side by the hearth was five stops under the sunlit one, on photographs it is three to four.
         var land = Color.Lerp(new Color(0.12f, 0.1f, 0.09f), new Color(0.21f, 0.18f, 0.155f), Mathf.Round(4 * Ease(8, 28, height)) / 4);
+        // After sunset HDRP's land glows in the last red light and its sky is violet nearly down to the ground: grey stones and needles were pink. In a real dusk the high sky alone lights them, and it is blue.
+        float after = Ease(-16, -9, height) * Ease(4, -2, height) * (1 - weather.Cloud);
+        land = Color.Lerp(land, new Color(0.05f, 0.1f, 0.12f), Mathf.Round(4 * after) / 4);
         sky.groundTint.Override(Color.Lerp(land, new Color(0.03f, 0.035f, 0.04f), Mathf.Round(3 * shut) / 3));
         // The thin cloud is painted again whenever it changes, so it changes in steps.
         // Overhead a real twilight is blue however red the sun, and so is the shade; HDRP's sky is brown there. Near the horizon it keeps its fire.
         float low = Ease(-16, -9, height) * Ease(12, 0, height) * (1 - weather.Cloud);
-        sky.zenithTint.Override(Color.Lerp(Color.white, new Color(0.48f, 0.98f, 1.7f), low));
+        sky.zenithTint.Override(Color.Lerp(Color.Lerp(Color.white, new Color(0.48f, 0.98f, 1.7f), low), new Color(0.32f, 1.05f, 1.8f), after));
+        sky.horizonZenithShift.Override(-0.35f * after);
         if (!veil) return;
         // A real veil of thin cloud glows near a low sun only; HDRP's is lit alike on every side, and at dawn the whole land stood in orange light.
         veil.layerA.tint.Override(Color.Lerp(Color.white, new Color(0.08f, 0.25f, 1), low));

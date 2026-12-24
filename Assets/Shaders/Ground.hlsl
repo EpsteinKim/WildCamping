@@ -302,7 +302,6 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         k.colour *= lerp(1, float3(0.86, 0.84, 0.58), smoothstep(0.15, 0.7, deep) * 0.8);
         k.colour = lerp(k.colour, float3(0.27, 0.235, 0.165) * (0.75 + 0.5 * drift), silt * 0.88);
         k.slope *= 1 - silt * 0.8;
-        k.colour *= NetLight(p.xz, deep, away);
     }
 
     float3 facing = normalize(n - (k.slope - n * dot(n, k.slope)) * 1.2);
@@ -343,7 +342,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     // Wet stones keep a good half of their brightness and gain in colour. Litter is dark when dry: darkened as much as they are it was a bank of tar.
     // Rain does more to pebbles, all of them and those the waves had wetted too: the shore looked the same as on a dry day.
     float litter = saturate(w[1]), rain = Wet(p) * (1 - under), soaked = rain * saturate(w[3]), dark = max(wet, soaked);
-    k.colour = max(0, lerp(Grey(k.colour).xxx, k.colour, 1 + lerp(0.25, 0.5, soaked) * dark * (1 - drowned))) * lerp(1, lerp(lerp(0.55, 0.38, soaked), 0.72, max(drowned, litter)), dark);
+    k.colour = max(0, lerp(Grey(k.colour).xxx, k.colour, 1 + lerp(0.25, 0.5, soaked) * dark * (1 - drowned))) * lerp(1, lerp(lerp(0.55, 0.5, soaked), 0.72, max(drowned, litter)), dark);
 
     surface.albedo = saturate(k.colour * lerp(0.72, 1, open));
     // The sky's light is raised at night for the ground one walks on. Far slopes had it too, and rock stood paler than the sky behind it: there it is as real as the sky.

@@ -2,6 +2,7 @@
 #define WILDCAMPING_RINGS
 #ifndef SHADERGRAPH_PREVIEW
 #include "Assets/Shaders/Rain.hlsl"
+#include "Assets/Shaders/LightNet.hlsl"
 
 // Slope of the rings that drops draw in one layer of cells. Each ring stays inside its own cell, so no neighbours are needed.
 float2 RingLayer(float2 p, float cell, uint layer)
@@ -40,10 +41,11 @@ void Rings_float(float3 P, out float3 N)
     // Metres a pixel covers. The drops' rings are a few centimetres across: once a pixel is as wide they only glitter, and from some ten metres on
     // the rain is drawn as what the eye sees there, the whole surface pocked and its mirror broken up, which a fish's single spreading ring stands out against.
     float footprint = length(fwidth(P.xz)), blur = smoothstep(0.02, 0.06, footprint);
+    N.xz = Rippled(P.xz, footprint, away);
     UNITY_BRANCH if (_Rain.x > 0.01 && near * (1 - blur) > 0)
     {
         float2 slope = RingLayer(P.xz, 0.31, 1) + RingLayer(P.xz + 0.137, 0.43, 2) + RingLayer(P.zx + 0.391, 0.23, 3) * 0.8;
-        N = float3(slope.x, 0, slope.y) * 0.42 * near * (1 - blur);
+        N += float3(slope.x, 0, slope.y) * 0.42 * near * (1 - blur);
     }
     UNITY_BRANCH if (_Rain.x > 0.01 && blur > 0)
     {

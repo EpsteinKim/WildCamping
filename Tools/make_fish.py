@@ -1033,6 +1033,13 @@ def stretch(lods, a, name, eyes):
     for b, h, t in ends: h.y += float(to(h.y)); t.y += float(to(t.y)); b.head, b.tail = h, t
     bpy.ops.object.mode_set(mode='OBJECT')
 
+def fleshy(lods, name, shape):
+    """A carp's blunt nose over thick lips; the scan's ran out into a cone over a slit."""
+    for o in lods:
+        v = coords(o); n = np.zeros(len(v) * 3, np.float32); o.data.vertices.foreach_get('normal', n); y = v[:, 1]; up = v[:, 2] - lipline(name, shape, y)
+        v = v + n.reshape(-1, 3) * (.0036 * np.exp(-((up - .001) / .0060) ** 2) * (1 - ramp(y, .034, .052)))[:, None]
+        v[:, 2] += .0040 * np.exp(-((y - .026) / .024) ** 2) * ramp(up, .006, .030); v[:, 1] += .0050 * (1 - ramp(y, 0, .040)) * np.exp(-((up - .009) / .010) ** 2); put(o, v); settle(o)
+
 def shovel(lods, a, eyes):
     """The scanned catfish has a deep, round muzzle with the jaw turned up to the tip of the nose. Silurus asotus has a wedge: seen from the side it falls from the nape to the mouth, seen from above it is as broad as the body, and the eyes lie behind the corners of the mouth."""
     def moved(p, jaw):
@@ -1201,7 +1208,7 @@ for name in args[2:] or FISH:
     if name in GAPE or name in LIPS: gape(lod, name, shape)
     if name == 'eel': line = (shape[0], (shape[1] + shape[2]) / 2, (shape[2] - shape[1]) / 2); [rounded(o, line) for o in lod]
     else: [thinned(o) for o in lod]
-    a = rig(lod, name, p, whiskers); stretch(lod, a, name, eyes); shovel(lod, a, eyes) if name == 'catfish' else None; bpy.data.objects.remove(high); bpy.data.orphans_purge()
+    a = rig(lod, name, p, whiskers); stretch(lod, a, name, eyes); shovel(lod, a, eyes) if name == 'catfish' else fleshy(lod, name, shape) if name == 'carp' else None; bpy.data.objects.remove(high); bpy.data.orphans_purge()
     bpy.ops.object.select_all(action='DESELECT'); a.select_set(True)
     for o in lod: o.select_set(True)
     bpy.ops.export_scene.fbx(filepath=f'{out}/{name}.fbx', use_selection=True, object_types={'MESH', 'ARMATURE'}, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False, bake_anim=False, use_armature_deform_only=False)

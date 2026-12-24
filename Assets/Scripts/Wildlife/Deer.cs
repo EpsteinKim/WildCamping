@@ -61,7 +61,7 @@ public class Deer
         public int top, mid, low, hoof;
         public Vector3 tip, at, from; // `from` is seen from the body
         public bool down = true, done, far; // `far`: the leg can no longer reach where the hoof stands
-        public float swing, plant;
+        public float swing, plant, heel;
     }
 
     readonly Wildlife w;
@@ -296,16 +296,16 @@ public class Deer
         float breath = Mathf.Sin(clock * (1.3f + 3 * run) + seed);
         // Bounding: the hind feet throw the body up, it hangs, and the fore feet catch it.
         float hang = Mathf.Cos(round - 0.3f * Mathf.PI * 2), rear = Mathf.Cos(round - 0.06f * Mathf.PI * 2);
-        float bob = run * (0.14f * hang + 0.015f) - walk * 0.012f * Mathf.Cos(round * 2);
+        float bob = run * (0.09f * hang + 0.015f) - walk * 0.012f * Mathf.Cos(round * 2);
         down = Mathf.MoveTowards(down, graze, dt * (graze > down ? 0.75f : Fear > 0.22f ? 2.4f : 0.9f));
         float eat = Mathf.SmoothStep(0, 1, down);
-        r.shift = new Vector3(walk * 0.008f * Mathf.Sin(round), bob - drop - 0.025f * eat, 0);
+        r.shift = new Vector3(walk * 0.008f * Mathf.Sin(round), bob - drop - 0.05f * eat, 0);
 
         float sway = Mathf.Clamp(steer * 0.05f, -9, 9), tuck = Mathf.Cos(round - 0.82f * Mathf.PI * 2);
         r.Set(pelvis, Quaternion.Euler(run * (-5.5f * rear + 4 * tuck) + 1.5f * eat, -sway * 0.5f, walk * 1.6f * Mathf.Sin(round) + steer * 0.05f * run));
-        r.Set(spine1, Quaternion.Euler(run * 7 * -tuck, sway * 0.5f, 0));
-        r.Set(spine2, Quaternion.Euler(run * 7 * -tuck + 1.5f * eat, sway * 0.5f, 0));
-        r.Set(chest, Quaternion.Euler(run * 5 * rear + 4 * eat + 0.25f * breath, sway * 0.5f, -walk * 1.6f * Mathf.Sin(round)));
+        r.Set(spine1, Quaternion.Euler(run * 11 * -tuck, sway * 0.5f, 0));
+        r.Set(spine2, Quaternion.Euler(run * 11 * -tuck + 1.5f * eat, sway * 0.5f, 0));
+        r.Set(chest, Quaternion.Euler(run * 5 * rear + 10 * eat + 0.25f * breath, sway * 0.5f, -walk * 1.6f * Mathf.Sin(round)));
 
         float worst = 0;
         for (int i = 0; i < 4; i++)
@@ -320,8 +320,8 @@ public class Deer
                 r.Set(f.top, Quaternion.identity);
             }
             else r.Set(f.top, Quaternion.identity);
-            float heel = f.down ? 52 * Bump(0.55f, 1, f.plant) : f.swing < 0.35f ? Mathf.Lerp(52, 78, f.swing / 0.35f) : Mathf.Lerp(78, -6, Bump(0.35f, 0.95f, f.swing));
-            if (!moving && f.down) heel = 52 * Bump(0.55f, 1, f.plant);
+            // The slower the step, the less the hoof folds under: standing, he set his feet like one walking on his ankles.
+            float fold = Mathf.Lerp(28, 78, speed / 1.3f), heel = f.down ? f.heel = 52 * Bump(0.55f, 1, f.plant) : f.swing < 0.35f ? Mathf.Lerp(f.heel, fold, f.swing / 0.35f) : Mathf.Lerp(fold, -6, Bump(0.35f, 0.95f, f.swing));
             var tilted = Nod(heel);
             var goal = tip + tilted * (r.at[f.hoof] - f.tip);
             float over = r.Reach(f.top, f.mid, f.low, r.at[f.hoof], goal, Quaternion.identity);
@@ -335,11 +335,12 @@ public class Deer
             r.Set(f.hoof, Quaternion.identity);
             r.SetAll(f.hoof, tilted);
         }
-        drop = Mathf.Lerp(drop, Mathf.Min(drop + worst, 0.16f), 1 - Mathf.Exp(-25 * dt));
+        drop = Mathf.Lerp(drop, Mathf.Min(drop + worst, Mathf.Lerp(0.16f, 0.07f, run)), 1 - Mathf.Exp(-25 * dt));
         if (worst <= 0) drop = Mathf.Max(0, drop - dt * 0.12f);
 
         Head(dt, run, walk, round, eat);
         r.Apply();
+        r.bones[neck2].position = r.transform.TransformPoint(r.now[neck2]); r.bones[neck3].position = r.transform.TransformPoint(r.now[neck3]); r.bones[head].position = r.transform.TransformPoint(r.now[head]);
     }
 
     void Head(float dt, float run, float walk, float round, float eat)
@@ -360,13 +361,15 @@ public class Deer
         float nod = walk * 2.5f * Mathf.Sin(round * 2), up = alert * (1 - eat), q = lookYaw;
 
         Quaternion Part(float share, float down_, float raise, float gallop) => Quaternion.Euler(0, q * share + side * 0.3f, 0) * Nod((down_ + bend * 0.33f) * eat - raise * up + gallop * run + nod * 0.5f);
-        r.Set(neck1, Part(0.22f, 50, 9, 9 + 5 * Mathf.Cos(round)));
-        r.Set(neck2, Part(0.24f, 38, 8, 6));
-        r.Set(neck3, Part(0.24f, 24, 5, 2));
-        r.Set(head, Quaternion.Euler(0, q * 0.3f, 0) * Nod((-60 - bend * 0.8f) * eat + 17 * up - 15 * run - nod + tear + lookPitch * (1 - eat)));
+        // Grazing, the neck slopes forward from the withers and stretches, the muzzle stands upright in the grass; without the stretch it hung down like a tube and ended above it.
+        r.longer[neck2] = r.longer[neck3] = r.longer[head] = 1 + 0.35f * eat;
+        r.Set(neck1, Part(0.22f, 58, 9, 9 + 5 * Mathf.Cos(round)));
+        r.Set(neck2, Part(0.24f, 30, 8, 6));
+        r.Set(neck3, Part(0.24f, 12, 5, 2));
+        r.Set(head, Quaternion.Euler(0, q * 0.3f, 0) * Nod((-51 - bend * 0.8f) * eat + 17 * up - 15 * run - nod + tear + lookPitch * (1 - eat)));
         // The neck keeps the mouth at the grass, whatever the slope.
         var nose = r.World(head, Nose);
-        if (eat > 0.5f) bend = Mathf.Clamp(bend + Mathf.Clamp(nose.y - w.GroundAt(nose) - 0.05f, -0.1f, 0.1f) * 160 * dt, -40, 40);
+        if (eat > 0.5f) bend = Mathf.Clamp(bend + Mathf.Clamp(nose.y - w.GroundAt(nose) - 0.015f, -0.1f, 0.1f) * 160 * dt, -40, 40);
 
         float chew = eat > 0.9f ? Mathf.Max(0, Mathf.Sin(clock * 11)) * 6 : Fear < 0.2f && Mathf.PerlinNoise(seed, clock * 0.1f) > 0.45f ? (1 + Mathf.Sin(clock * 9)) * 2.5f : run * 3;
         r.Set(jaw, Nod(chew));
@@ -374,9 +377,9 @@ public class Deer
         float turnL = Mathf.PerlinNoise(seed + 5, clock * 0.5f) * 70 - 35, turnR = Mathf.PerlinNoise(seed + 9, clock * 0.5f) * 70 - 35;
         turnL = Mathf.Lerp(turnL, 25, alert); turnR = Mathf.Lerp(turnR, -25, alert);
         float flick = Mathf.PerlinNoise(seed + 3, clock * 0.9f) > 0.72f ? Mathf.Sin(clock * 34) * 16 : 0;
-        r.Set(earL, Quaternion.Euler(0, -turnL - run * -50, 8 * alert + flick)); r.Set(earR, Quaternion.Euler(0, -turnR - run * 50, -8 * alert - flick * 0.4f));
+        r.Set(earL, Quaternion.Euler(0, -turnL - run * 50, 8 * alert + flick)); r.Set(earR, Quaternion.Euler(0, -turnR + run * 50, -8 * alert - flick * 0.4f));
         flag = Mathf.MoveTowards(flag, Fleeing ? 1 : Fear > 0.6f ? 0.5f : 0, dt * 3);
         float wag = Mathf.PerlinNoise(seed + 7, clock * 0.4f) > 0.62f ? Mathf.Sin(clock * 16) * 18 : 0;
-        r.Set(tail, Quaternion.Euler(Mathf.Lerp(-38, 105, flag), wag * (1 - flag) + flag * run * 14 * Mathf.Sin(clock * 15), 0));
+        r.Set(tail, Quaternion.Euler(Mathf.Lerp(-38, -24, flag), wag * (1 - flag) + flag * run * 14 * Mathf.Sin(clock * 15), 0));
     }
 }

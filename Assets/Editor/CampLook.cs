@@ -28,8 +28,9 @@ public static class CampLook
         // The saved world may still hold an older block, which stood otherwise.
         (CampBuilder.land, CampBuilder.camp) = (ground, GameObject.Find("Camp").transform);
         CampBuilder.hearth = CampBuilder.camp.position;
-        foreach (var old in new[] { "Chopping block", "camp_hatchet" }) Object.DestroyImmediate(GameObject.Find(old));
+        foreach (var old in new[] { "Chopping block", "camp_hatchet", "camp_chips" }) Object.DestroyImmediate(GameObject.Find(old));
         CampBuilder.Chopping();
+        if (GameObject.Find("Rounds") is { } rounds) CampLifeBuilder.Lay(rounds.transform);
         if (!GameObject.Find("camp_airer")) CampBuilder.Airer();
         // So may it hold the rods' rest of plain tubes.
         if (GameObject.Find("Rod rest") is { } rest)
@@ -107,6 +108,7 @@ public static class CampLook
                     if (until - burnt < 6) foreach (var p in puffs) p.Simulate(1 / 30f, true, false);
                 }
             }
+            if (w[0].StartsWith("burn")) Debug.Log($"TOP of the wood {fire.Top:0.000} m, {burnt:0} s"); // a pot hangs over it (Pot)
             if (w[0].Contains("bare")) foreach (var r in fire.GetComponentsInChildren<Renderer>()) if (r.sharedMaterial && r.sharedMaterial.shader.name.EndsWith("Flame")) r.enabled = false;
             // A scene from before these were built.
             if (GameObject.Find("camp_tarp") is { } tent) (tent.GetComponentInChildren<ClothShade>() is var shade && shade ? shade : CampBuilder.Shade(tent.transform)).Follow();

@@ -45,6 +45,8 @@ public class Campfire : MonoBehaviour
         public Quaternion turned;
         // As it lies in the stack: how far it reaches below and above its middle, its upper edge there, how steeply it leans.
         public float low, high, crown, slope;
+        public readonly float[] under = new float[8], over = new float[8]; // the same in eighths of its length: split wood is nowhere as thick as at its thickest
+        public float flat = 1; // how much of its length is seen from above while it leans
         public Vector3 at, along;
         public Quaternion turn;
     }
@@ -96,7 +98,7 @@ public class Campfire : MonoBehaviour
         twig = kindling[0].transform.localScale;
         if (middle == Vector3.zero) (middle, puff, lasts) = (flame.transform.localPosition, new Vector2(smoke.main.startSize.constantMin, smoke.main.startSize.constantMax), new Vector2(smoke.main.startLifetime.constantMin, smoke.main.startLifetime.constantMax));
         // A wide light: the logs right under it would burn out white under a small one (older scenes have 0.12).
-        if (glow && glow.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var wide)) wide.shapeRadius = Mathf.Max(wide.shapeRadius, 0.25f);
+        if (glow && glow.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var wide)) (wide.shapeRadius, wide.volumetricDimmer) = (Mathf.Max(wide.shapeRadius, 0.25f), 0.15f); // the haze it lit was a ball of light beside and above the flames, as if a second lamp hung there; the air round a real fire is black
         // Little of it straight down, or logs, ash and the ring of stones burn out white, and little straight up at the pot's pole; all of it to the sides, for the tent, faces and trees.
         if (glow) { glow.cookie = spread ? spread : spread = Lantern.Spread(0.19f, 1.6f, 0.45f); glow.transform.rotation = Quaternion.identity; }
         Points(sparks);
@@ -177,12 +179,24 @@ public class Campfire : MonoBehaviour
         var turn = Quaternion.Euler(0, 0, Roll(w));
         (w.low, w.high) = (float.MaxValue, float.MinValue);
         var shape = w.body.GetComponentsInChildren<MeshFilter>()[^1];
-        foreach (var v in shape.sharedMesh.vertices)
-        {
-            float y = (turn * w.body.InverseTransformPoint(shape.transform.TransformPoint(v))).y;
-            (w.low, w.high) = (Mathf.Min(w.low, y), Mathf.Max(w.high, y));
-        }
+        System.Array.Fill(w.under, float.MaxValue);
+        System.Array.Fill(w.over, float.MinValue);
+        var points = System.Array.ConvertAll(shape.sharedMesh.vertices, v => turn * w.body.InverseTransformPoint(shape.transform.TransformPoint(v)));
+        var corners = shape.sharedMesh.triangles;
+        // Along the edges, for the coarse mesh has hardly a point between its ends.
+        for (int i = 0; i < corners.Length; i++)
+            for (int step = 0; step < 6; step++)
+            {
+                var p = Vector3.Lerp(points[corners[i]], points[corners[i % 3 == 2 ? i - 2 : i + 1]], step / 6f);
+                int k = Eighth(p.z);
+                (w.low, w.high) = (Mathf.Min(w.low, p.y), Mathf.Max(w.high, p.y));
+                (w.under[k], w.over[k]) = (Mathf.Min(w.under[k], p.y), Mathf.Max(w.over[k], p.y));
+            }
     }
+
+    static int Eighth(float z) => Mathf.Clamp((int)((z / 0.4f + 0.5f) * 8), 0, 7);
+    /// Which eighth of a log lies `along` metres from its middle, seen from above.
+    static int Eighth(Wood w, float along) => Eighth((w.place % 2 == 0 ? -along : along) / w.flat / Mathf.Lerp(1, 0.7f, w.log.Burnt));
 
     /// The free place where a log comes to lie lowest. Counted on and on, new ones went on top after the first had burnt away: a tower of 90 cm by the end of an evening.
     void Find(Wood w)
@@ -216,8 +230,9 @@ public class Campfire : MonoBehaviour
         var at = pair * new Vector3(side * ((level == 0 ? 0.095f : side < 0 ? 0.06f : 0.035f) + 0.015f * Mathf.Sin(w.seed * 3)), 0, 0.02f * Mathf.Sin(w.seed * 5));
         w.along = pair * Quaternion.Euler(0, slant + Mathf.Sin(w.seed * 7) * 6, 0) * Vector3.forward;
         float height = Bed;
-        // Too steep on what bears it, a log would slide: it is laid on further along, its middle over the higher of the two.
-        for (int turn = 0; turn < 3; turn++)
+        w.flat = 1;
+        // Too steep on what bears it, it is pulled back until only its upper part rests there and its foot stands in the ash, as one leans wood on a fire. Laid with its middle on the higher of the two it hung in the air over a single log.
+        for (int turn = 0; turn < 5; turn++)
         {
             float high = 0;
             (height, w.slope) = (Bed, 0);
@@ -234,25 +249,28 @@ public class Campfire : MonoBehaviour
                 // One that runs along beside it, too near for both to lie on the ground.
                 if (i >= 0 && Beside(w, woods[i]) && Vector3.Cross(w.along, at - woods[i].at) is var off && Mathf.Abs(off.y) < (Wide(w) + Wide(woods[i])) * 0.4f && woods[i].crown > height) (height, w.slope) = (woods[i].crown, 0);
             }
-            if (Mathf.Abs(w.slope) <= Steep) break;
-            at = Vector3.ClampMagnitude(at + w.along * high, 0.14f);
+            float flat = 1 / Mathf.Sqrt(1 + Mathf.Min(w.slope * w.slope, Steep * Steep));
+            if (Mathf.Abs(w.slope) > Steep) at = Vector3.ClampMagnitude(at + w.along * (high - Mathf.Sign(w.slope) * 0.13f * flat), 0.2f);
+            else if (level > 0 && turn < 2 && Mathf.Abs(w.slope) < 0.3f) at = Vector3.ClampMagnitude(at + w.along * (0.1f * side), 0.2f); // a log level on top of others seems to float: it tips until one end stands in the ash
+            else if (Mathf.Abs(flat - w.flat) < 0.02f) break;
+            w.flat = flat;
         }
         w.slope = Mathf.Clamp(w.slope, -Steep, Steep);
         w.crown = height + Wide(w);
-        w.at = at + Vector3.up * (height - w.low * Left(w));
+        w.at = at + Vector3.up * (height - w.low * Left(w) / w.flat);
         w.turn = Quaternion.LookRotation(w.along + Vector3.up * w.slope) * Quaternion.Euler(0, side > 0 ? 0 : 180, Roll(w));
     }
 
-    const float Steep = 0.55f;
+    const float Steep = 1.1f;
     static float Unsteady(float slope) => slope == 0 ? Steep : Mathf.Abs(slope);
     static bool Beside(Wood a, Wood b) => Mathf.Abs(a.along.x * b.along.z - a.along.z * b.along.x) < 0.2f;
-    static float Wide(Wood w) => (w.high - w.low) * Left(w);
-    static float Half(Wood w) => 0.19f * Mathf.Lerp(1, 0.7f, w.log.Burnt);
+    static float Wide(Wood w) => (w.high - w.low) * Left(w) / w.flat;
+    static float Half(Wood w) => 0.19f * Mathf.Lerp(1, 0.7f, w.log.Burnt) * w.flat;
 
     /// Where along a log, on the side `way` of its middle, it crosses log i below it, and how high that one is there; i -1 is the ash under its end.
     bool Under(int i, int way, Wood w, Vector3 at, out float along, out float height)
     {
-        (along, height) = (way * Half(w), Bed);
+        (along, height) = (way * Half(w), Bed - Spare(w, way * Half(w)) - 0.035f * Mathf.InverseLerp(0.1f, 0.9f, w.log.Burnt)); // Heat.hlsl draws a burnt end thinner: it goes that much deeper into the ash
         if (i < 0) return true;
         var b = woods[i];
         if (Beside(w, b)) return false;
@@ -260,9 +278,12 @@ public class Campfire : MonoBehaviour
         var to = b.at - at;
         along = (to.x * b.along.z - to.z * b.along.x) / turned;
         float on = (to.x * w.along.z - to.z * w.along.x) / turned;
-        height = b.crown + b.slope * on;
+        height = b.crown + b.slope * on - (b.high - b.over[Eighth(b, on)]) * Left(b) / b.flat - Spare(w, along);
         return along * way >= -0.001f && Mathf.Abs(along) < Half(w) && Mathf.Abs(on) < Half(b);
     }
+
+    /// How much higher than its lowest point the under side of a log is there.
+    static float Spare(Wood w, float along) => (w.under[Eighth(w, along)] - w.low) * Left(w) / w.flat;
 
     public void Tick(float dt)
     {

@@ -147,8 +147,8 @@ def pictures():
     h += .0014 * front * ramp(v, up - bow - .0006, up - bow + .0002) * (1 - ramp(v, low + bow - .0002, low + bow + .0006))
     for at, s in ((up, -1), (low, 1)): stitches(v - s * bow, u, at - s * .0025, front); stitches(v - s * bow, u, at - s * .0085, front)
     # creases worn in: at the hollow of the knee, at the hip and over the shoe
-    hollow = np.exp(-((v + TOP - KNEE) / .07) ** 2) * (1 - .75 * np.exp(-((u / ROUND - .75) / .13) ** 2)); near = hollow + .15 * np.exp(-((v - .03) / .06) ** 2) + .6 * np.exp(-((v - LONG + .06) / .05) ** 2) + .10
-    for nu, nv, s, amp in ((6, 34, .06, .0010), (13, 80, -.05, .0005), (30, 160, .03, .00020)): x = noise(nu, nv, s) + .4 * noise(nu * 2, nv * 2, s); ridge = np.exp(-np.abs(x) * 4); h += amp * ridge * near; wear += .25 * np.clip(ridge - .75, 0, 1) * 4 * near
+    hollow = np.exp(-((v + TOP - KNEE) / .07) ** 2) * (1 - .75 * np.exp(-((u / ROUND - .75) / .13) ** 2)); near = hollow + .15 * np.exp(-((v - .03) / .06) ** 2) + .6 * np.exp(-((v - LONG + .06) / .05) ** 2) + .15
+    for nu, nv, s, amp in ((6, 34, .06, .0017), (13, 80, -.05, .0007), (30, 160, .03, .00020)): x = noise(nu, nv, s) + .4 * noise(nu * 2, nv * 2, s); ridge = np.exp(-np.abs(x) * 4); h += amp * ridge * near; wear += .25 * np.clip(ridge - .75, 0, 1) * 4 * near
     # the folds that the game's few rings leave out, from the leg bent by 90 degrees
     fine = q[90]; ring = np.arange(r); few = thin(fine[PICK]); few = np.stack([[np.interp(np.arange(n), np.arange(ROUND_ + 1) * n / ROUND_, np.append(row[:, k], row[0, k])) for k in range(3)] for row in few]); few = np.stack([[np.interp(ring, PICK, few[:, k, s]) for s in range(n)] for k in range(3)]).transpose(2, 1, 0)
     def soft(a, s, t):
@@ -157,11 +157,11 @@ def pictures():
     out = np.cross(np.roll(few, -1, 1) - np.roll(few, 1, 1), np.gradient(few, axis=0)); out /= np.linalg.norm(out, axis=-1, keepdims=True) + 1e-9; axis = few.mean(1, keepdims=True); out *= np.sign(((few - axis) * out).sum(-1).mean()); lost = ((fine - few) * out).sum(-1)
     yi = np.clip(v[:, 0] / LONG * (r - 1), 0, r - 1.001); xi = u[0] / ROUND * n; i, j = yi.astype(int), xi.astype(int) % n; p, z = (yi - i)[:, None], (xi % 1)[None]; J = (j + 1) % n
     over = lambda a: (a[i][:, j] * (1 - p) + a[i + 1][:, j] * p) * (1 - z) + (a[i][:, J] * (1 - p) + a[i + 1][:, J] * p) * z
-    print('LOST mm', round(1000 * float(np.abs(lost).max()), 1), round(1000 * float(np.abs(lost).mean()), 2)); h = h + soft(np.clip(over(lost), -.004, .004).astype(np.float32), .8 * W / n, .8 * H / r)
+    print('LOST mm', round(1000 * float(np.abs(lost).max()), 1), round(1000 * float(np.abs(lost).mean()), 2)); h = h + soft(np.clip(over(lost) * 1.5, -.005, .005).astype(np.float32), .8 * W / n, .8 * H / r)
     # how deep each place lies in its fold
     deep = over(((np.stack([soft(fine[..., k], 6, 6) for k in range(3)], -1) - fine) * out).sum(-1))
     # ripstop: every 6 mm a thicker thread both ways. A plain weave is finer than a pixel from 1 m, and the leg read as skin
-    grid = lambda x, many: np.exp(-(((x * many) % 1 - .5) * 6 / .55) ** 2); rip = np.maximum(grid(u / ROUND, 78), grid(v / LONG, round(LONG / .0059))).astype(np.float32); h += .00013 * rip
+    grid = lambda x, many: np.exp(-(((x * many) % 1 - .5) * 6 / .55) ** 2); rip = np.maximum(grid(u / ROUND, 78), grid(v / LONG, round(LONG / .0059))).astype(np.float32); rip *= np.clip(.55 + .35 * noise(30, 45) + .3 * noise(7, 12), 0, 1); h += .00007 * rip   # the threads show here and there: drawn evenly all over they were a printed grid
     gy = -np.gradient(h, LONG / H, axis=0); gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * ROUND / W); nn = read(HANDS + 'cloth_n.jpg') * 2 - 1
     N = np.stack([nn[..., 0] * 2 - gx, nn[..., 1] * 2 + gy, np.ones((H, W), np.float32)], -1); N /= np.linalg.norm(N, axis=-1, keepdims=True); save('trousers_n', N * .5 + .5)
     weave = read(HANDS + 'cloth_d.jpg').mean(-1); weave = 1 + (weave / weave.mean() - 1) * 2.4
@@ -170,8 +170,8 @@ def pictures():
     kneel = np.exp(-((v + TOP - KNEE - .02) / .055) ** 2 - ((u / ROUND - .75) / .15) ** 2) + .45 * np.exp(-((v + TOP - .66) / .12) ** 2 - ((u / ROUND - .75) / .12) ** 2) + .35 * np.exp(-((LONG - v) / .03) ** 2)
     dust = np.clip(kneel * np.clip(.55 + .5 * noise(9, 20) + .35 * noise(28, 60) + .25 * noise(90, 190), 0, 1.3) * (1 - .6 * ramp(deep, .000, .004)), 0, 1) * .8
     slub = 1 + .03 * noise(260, 40) + .04 * noise(10, 560)   # threads of uneven thickness, down and across
-    pale = np.clip(.85 * kneel * (.75 + .3 * noise(9, 20) + .2 * noise(40, 90)) * (.8 + .5 * rip) + .45 * rubbed + .35 * wear, 0, 1)   # the dye goes first where the cloth is rubbed: knee, edges of seams, ridges
-    col = np.array((.038, .042, .046), np.float32) * (weave * slub * (1 + .32 * rip) * (1 - .15 * ramp(noise(5, 11), .2, 1.4)))[..., None]
+    pale = np.clip(.85 * kneel * (.75 + .3 * noise(9, 20) + .2 * noise(40, 90)) * (.95 + .15 * rip) + .45 * rubbed + .35 * wear, 0, 1)   # the dye goes first where the cloth is rubbed: knee, edges of seams, ridges
+    col = np.array((.038, .042, .046), np.float32) * (weave * slub * (1 + .14 * rip) * (1 - .15 * ramp(noise(5, 11), .2, 1.4)))[..., None]
     for much, to in ((.85 * pale, (.182, .192, .200)), (.35 * dust, (.26, .25, .235)), (.8 * sewn, (.20, .205, .21))): col += (np.array(to, np.float32) * weave[..., None] - col) * much[..., None]
     save('trousers_d', np.where(col <= .0031308, col * 12.92, 1.055 * np.clip(col, 1e-6, 1) ** (1 / 2.4) - .055)); save('trousers_m', np.stack([np.zeros((H, W)), shade, np.zeros((H, W)), .22 - .10 * dust + .05 * np.clip(wear, 0, 1)], -1), 4)
     print('PICTURES colour', float(col.mean()), 'height mm', h.min() * 1000, h.max() * 1000, 'deep mm', deep.min() * 1000, deep.max() * 1000)

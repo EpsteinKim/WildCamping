@@ -38,7 +38,12 @@ float4 Carried(float2 uv, float2 way, float scale, float time, float life)
     float a = frac(time / life), b = frac(time / life + 0.5);
     float4 one = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, (uv - way * (a - 0.5) * life) * scale + floor(time / life) * float2(0.37, 0.61));
     float4 two = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, (uv - way * (b - 0.5) * life) * scale + floor(time / life + 0.5) * float2(0.71, 0.23) + 0.5);
-    return lerp(one, two, abs(a * 2 - 1));
+    float w = abs(a * 2 - 1);
+#ifdef WARM
+    return lerp(one, two, w);
+#else
+    return 0.5 + (lerp(one, two, w) - 0.5) / sqrt(w * w + (1 - w) * (1 - w)); // a mean of two is flatter than either: twice a turn all foam sank below its threshold together
+#endif
 }
 
 // Uv0: metres across the stream, and how far along the pattern is (Brook.Node.laid; in the hot spring metres). Vertex colour red: speed / 5, green: broken water, blue: 1 in the pool, where the flow runs outwards; below a half how sharp a seam between quick and slow water is there (Lies.Seam), alpha: where the sheet begins and ends.
@@ -68,8 +73,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float quick = saturate(speed / 1.7);
     float2 drawn = float2(1, pool ? 1 : lerp(1, 0.55, quick)), laid = uv;
 #endif
+#ifdef WARM
+    const float facets = 0.62;
+#else
+    float facets = pool ? 0.62 : 1.25; // quick water is chopped into facets of a hand's breadth, that glitter and break up the bed
+#endif
     float4 big = Carried(laid, way * drawn, 0.21, time, 1.4), small = 0.5;
-    UNITY_BRANCH if (away < 60) small = lerp(0.5, Carried(laid.yx + 3.1, way.yx * drawn.yx, 0.62, time, 0.9), saturate((60 - away) / 15));
+    UNITY_BRANCH if (away < 60) small = lerp(0.5, Carried(laid.yx + 3.1, way.yx * drawn.yx, facets, time, 0.9), saturate((60 - away) / 15));
 #ifdef WARM
     float rough = lerp(0.1, 0.55, quick) + 0.5 * broken;
 #else
@@ -79,7 +89,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     if (pool) rough = max(rough, 0.6 * smoothstep(9.5, 3, input.texCoord0.y)); // what lands there keeps half the pool in a chop, and breaks up the fall's picture in it
 #endif
     float calm = 1 / (1 + away * 0.018);
-    float2 slope = (big.xy - 0.5) * 1.5 + (small.yx - 0.5) * 1.1;
+    float2 slope = (big.xy - 0.5) * 1.5 + (small.yx - 0.5) * (facets > 1 ? 1.7 : 1.1);
     slope *= rough * calm;
     float3 rings = 0;
     Rings_float(p, rings);
@@ -98,6 +108,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         rings += normalize(input.tangentToWorld[0].xyz) * (sin(from * 6.5 - _Brook.y * 6 + big.z * 5) * 0.3 * smoothstep(7.5, 2, from) * calm);
     }
 #endif
+#ifdef WARM
+    float3 even = n;
+#else
+    float3 run = normalize(input.tangentToWorld[0].xyz), even = pool ? n : normalize(cross(run, cross(float3(0, 1, 0), run))); // the water without its standing waves: they bend the look to the bed too
+#endif
     float3 normal = normalize(n - aside * slope.x - along * slope.y - rings * 0.6);
 
 #if SHADERPASS == SHADERPASS_FORWARD || SHADERPASS == SHADERPASS_TRANSPARENT_DEPTH_PREPASS
@@ -114,9 +129,14 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #ifdef WARM
     const float bend = 0.35;
 #else
-    float bend = lerp(0.28, 0.18, quick); // more of it drew the stones of the bed out into brush strokes
+    // Water bends the look aside by a quarter of the ripple's slope for each metre of depth. Five times that, the bed of the first glide was combed into rows of teeth.
+    float bend = 0.18 * min(through * length(posInput.positionWS) / max(own, 0.01) * max(V.y, 0.05), 1);
 #endif
-    float2 bent = posInput.positionNDC + mul((float3x3)UNITY_MATRIX_V, normal - n).xy * bend * saturate(through * 2) / max(own, 1.2);
+#ifdef WARM
+    float2 bent = posInput.positionNDC + mul((float3x3)UNITY_MATRIX_V, normal - even).xy * bend * saturate(through * 2) / max(own, 1.2);
+#else
+    float2 bent = posInput.positionNDC + mul((float3x3)UNITY_MATRIX_V, normal - even).xy * bend / max(own, 1.2);
+#endif
 #ifdef WARM
     bent = min(bent, 1 - _ScreenSize.zw); // beyond the last pixel there is no depth, and the water would look bottomless
 #endif
@@ -124,6 +144,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     if (there < 0.02) { bent = posInput.positionNDC; there = through; }
     float ray = length(posInput.positionWS) / max(own, 0.01), path = there * ray, deep = path * max(V.y, 0.05);
     float3 bed = SampleCameraColor(bent, 0);
+#ifndef WARM
+    bed *= lerp(1, 0.45, quick); // the facets of quick water throw a good part of the light back before it reaches the stones: as bright as in a glide, the bed drowned the sky in them
+#endif
 
     // Light drawn together by the ripples dances on a shallow bed.
     UNITY_BRANCH if (away < 45 && deep < 2.5 && broken < 0.8)
@@ -154,8 +177,15 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float2 pulled = float2(1, pool ? 1 : 0.8), torn = laid * pulled;
     pulled *= drawn;
 #endif
-    float seam = smoothstep(0.16, 0.02, deep) * saturate(speed * 0.7 - 0.25);
-    float white = broken + seam * 0.55;
+#ifdef WARM
+    float white = broken + smoothstep(0.16, 0.02, deep) * saturate(speed * 0.7 - 0.25) * 0.55;
+#else
+    // It piles up white against the side of a stone that faces it; behind the stone and along the banks it slips by.
+    float3 ground = p - V * through * ray, lie = cross(ddx(ground), ddy(ground));
+    lie *= (dot(lie, V) < 0 ? -1 : 1) / max(length(lie), 1e-9);
+    float meets = pool ? 0.3 : lerp(0.15, 1, smoothstep(0.15, 0.6, -dot(lie, along)));
+    float white = broken + smoothstep(0.12, 0.03, deep) * saturate(speed * 1.2 - 0.35) * meets * 0.8;
+#endif
 #ifndef WARM
     white += _Brook.w * 0.4 * saturate(speed * 0.8 - 0.1); // a spate carries streaks of foam down its quick middle
     white += pool ? 0 : input.color.b * 0.85; // flecks gather where quick water runs beside slow, and there the trout lie
@@ -168,22 +198,26 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #ifdef WARM
         float2 combed = 1;
 #else
-        float2 combed = pool ? 1 : float2(2.2, 0.7); // the current draws it out into streaks, that tear and end
+        float2 combed = pool ? 1 : float2(1.1, 2.1); // the pattern lies drawn out along the stream (Brook.Drawn): foam takes that back, for below a step it churns on the spot, and in long streaks it lay there like torn cloth
 #endif
-        float4 rafts = Carried(torn * combed, way * pulled * combed, 0.33, time, 1.1), bubbles = Carried(torn.yx + 5.3, way.yx * pulled.yx, 1.35, time, 0.7);
+#ifdef WARM
+        const float2 grains = 1;
+#else
+        float2 grains = pool ? 1 : float2(1, 1.8);
+#endif
+        float4 rafts = Carried(torn * combed, way * pulled * combed, 0.33, time, 1.1), bubbles = Carried((torn * grains).yx + 5.3, (way * pulled * grains).yx, pool ? 1.35 : 1.05, time, pool ? 0.7 : 0.45); // three times as fine it came round every 31 cm, and of each round the same one lump rose over the threshold: a carpet of white dots in rows
         float foamy = rafts.w * 0.62 + lerp(0.5, bubbles.w, calm) * 0.38, from = lerp(0.98, 0.26, saturate(white));
-        float3 beads = 0.5;
 #ifndef WARM
-        if (!pool) from = lerp(0.98, lerp(0.2, 0.34, saturate((away - 8) / 12)), saturate(white)); // more rents further off, where a chute in the sun was one white cloth; a chute is white all the time and streaks run through it: with less it came and went as a whole
-        if (!pool) foamy = 0.5 + (rafts.z - 0.5) * 1.4 + (bubbles.w - 0.5) * 0.45 * saturate((14 - away) / 9); // of bubbles only close by: from ten steps off the net of them looked like lace
-        // At one's feet it is lumps and beads the size of a fingertip that glint one by one: without them it slid down like a cloth, as in a long exposure.
+        // In a riffle white is the smaller part: the mesh lays it on crests below stones (StreamBuilder.Wake), and there it is a scatter of beads, thin at its edges, not a cloth.
         float near = saturate((26 - away) / 16);
-        UNITY_BRANCH if (near > 0) beads = lerp(0.5, Carried(torn.yx + 9.7, way.yx * pulled.yx, 3.6, time, 0.35).yxz, near);
-        foamy += (beads.z - 0.5) * (pool ? 0.6 : 1.1);
+        if (!pool) { from = lerp(0.95, 0.36, saturate(white)); foamy = 0.5 + (rafts.z - 0.5) * 0.9 + ((bubbles.z - 0.5) * 0.8 + (bubbles.w - 0.5) * 1.2) * near; }
 #endif
-        foam = smoothstep(from, from + (pool ? 0.4 : lerp(0.42, 0.28, saturate((26 - away) / 16))), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool
-        thick = smoothstep(from + 0.04, from + (pool ? 0.42 : 0.75), foamy); // lumps and hollows in it, not a white cloth
-        float2 heap = (rafts.xy - 0.5) * 1.5 + (bubbles.yx - 0.5) * 1.3 * calm + (beads.xy - 0.5) * 2;
+        foam = smoothstep(from, from + (pool ? 0.4 : 0.42), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool
+        thick = smoothstep(from + 0.04, from + (pool ? 0.42 : 0.6), foamy); // lumps and hollows in it, not a white cloth
+#ifndef WARM
+        if (!pool) foam *= lerp(0.55, 1, thick) * smoothstep(0.004, 0.03, deep); // none on a stone that the water only wets
+#endif
+        float2 heap = (rafts.xy - 0.5) * 1.5 + (bubbles.yx - 0.5) * (pool ? 1.3 : 2) * calm;
         lumps = normalize(n - aside * heap.x - along * heap.y);
     }
     float air = 0.16 * broken; // bubbles under the surface
@@ -199,8 +233,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // It runs in between the pebbles and leaves their tops dry: the height picture of the gravel, laid on the map as StreamBuilder lays it. Cut by the triangles alone it ended like a sheet of film.
     // Not on the side of a block: there it cut a row of teeth.
     float skin = through * ray * max(V.y, 0.05);
-    float3 ground = p - V * through * ray, lie = cross(ddx(ground), ddy(ground));
-    UNITY_BRANCH if (skin < 0.07) skin -= 0.1 * saturate(SAMPLE_TEXTURE2D(_HeightMap, sampler_StreamNoise, ground.xz / 2.6).b - 0.25) * smoothstep(0.5, 0.8, abs(lie.y) / max(length(lie), 1e-9));
+    UNITY_BRANCH if (skin < 0.07) skin -= 0.1 * saturate(SAMPLE_TEXTURE2D(_HeightMap, sampler_StreamNoise, ground.xz / 2.6).b - 0.25) * smoothstep(0.5, 0.8, abs(lie.y));
     float edge = smoothstep(0, 0.006, skin) * input.color.a, rim = 0.25 * smoothstep(0.012, 0.005, skin) * smoothstep(0.42, 0.66, small.z) * calm; // its skin climbs the stones and shines there
 #endif
     float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normal, V)), 5);

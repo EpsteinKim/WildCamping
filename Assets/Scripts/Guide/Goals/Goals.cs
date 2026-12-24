@@ -7,7 +7,7 @@ public static class Goals
     /// The state of the journey.
     public struct Now
     {
-        public bool cast, afloat, shallow, fight, held, bag, roasting, log, laid, bare, lit, ate, bait, night, slept, rod, boat, brook; // afloat: a line is out; shallow: it lies where nothing bites; fight: a fish is on the line; held: one is in the hands or on its way there; bag: a fish to cook, also the one over the fire; log: in the hands or on the fire; laid: on the fire; bare: none left on the pile; rod: another than the float rod was taken; brook: one stands by it
+        public bool cast, afloat, shallow, fight, held, bag, roasting, log, laid, bare, lit, ate, bait, night, slept, rod, boat, brook, nearing, hearth; // afloat: a line is out; shallow: it lies where nothing bites; fight: a fish is on the line; held: one is in the hands or on its way there; bag: a fish to cook, also the one over the fire; log: in the hands or on the fire; laid: on the fire; bare: none left on the pile; rod: another than the float rod was taken; brook: one stands by it; nearing: half way there; hearth: one stands at the fire
         public int fish, kinds, stream, dark; // caught: all, of how many kinds, in running water, by night
         public string ground; // where the fish gather today
     }
@@ -50,6 +50,17 @@ public static class Goals
 
     /// Whether what `key` asks for has been done: the line is ticked off, and not only changed for something more pressing.
     public static bool Done(string key, Now s) => Array.Find(all, g => g.key == key) is { done: { } done } && done(s);
+
+    /// What is worth a sentence at the place one has come to, each once in a journey, or a null key. What the goal in the corner says already is only said here without it.
+    public static (string key, string words) Beside(Now s, string goal, bool alone)
+    {
+        if (s.brook) return ("at 개울", s.rod ? "개울에 닿았다. 송어는 물살이 느려지는 깊은 웅덩이와 큰 돌 뒤에 선다" : "개울에 닿았다. 송어는 깊은 웅덩이에 선다. 여기서는 루어 낚싯대가 낫고, 야영지의 낚싯대 받침에 있다");
+        if (s.nearing && goal == "stream") return ("to 개울", s.night ? "길가의 옅은 돌을 따라가면 개울이다. 물소리가 커지는 쪽이다" : "어두운 숲 앞에 줄지어 선 밝은 나무들이 개울가다. 길을 따라가면 닿는다");
+        if (!alone || !s.hearth || !s.bag || s.ate || s.roasting || s.log) return default;
+        if (s.lit) return ("cook here", "가방에 물고기가 있다. 타는 모닥불을 보고 E를 누르면 구울 수 있습니다");
+        if (s.laid) return ("light here", "물고기를 구우려면 불이 있어야 한다. 모닥불을 보고 E로 불을 붙이세요");
+        return ("wood here", s.bare ? "물고기를 구우려면 장작이 있어야 한다. 도끼가 박힌 나무토막을 보고 E로 통나무를 쪼개세요" : "물고기를 구우려면 장작이 있어야 한다. 장작더미를 보고 E로 들어 모닥불에 넣으세요");
+    }
 
     static readonly (string word, string place)[] named =
     {

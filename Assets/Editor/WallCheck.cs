@@ -227,7 +227,8 @@ public static class WallCheck
     {
         Open();
         Physics.SyncTransforms();
-        Object.FindAnyObjectByType<Day>().Show(10.5f);
+        var day = Object.FindAnyObjectByType<Day>();
+        day.Show(12);
         var player = GameObject.Find("Player");
         var climber = player.GetComponent<Climber>();
         climber.bot = true;
@@ -256,6 +257,7 @@ public static class WallCheck
                 var (at, turn) = (cam.transform.position, cam.transform.rotation);
                 cam.targetTexture = rt;
                 Body(name + "-b-eyes-" + shots);
+                if (shots == 1) { day.Show(19.5f); Body(name + "-b-eyes-dusk"); day.Show(12); }
                 cam.transform.SetPositionAndRotation(sim.Hips + sim.Out * 2.6f + sim.Right * 2 + Vector3.up * 0.9f, default);
                 cam.transform.LookAt(sim.Hips + Vector3.up * 0.2f);
                 if (shots == 2) Body(name + "-c-beside");

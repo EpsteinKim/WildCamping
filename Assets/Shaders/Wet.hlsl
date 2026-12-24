@@ -1,5 +1,6 @@
 #include "Assets/Shaders/Rain.hlsl"
 #include "Assets/Shaders/SkyShare.hlsl"
+#include "Assets/Shaders/Fire.hlsl"
 float4 _SunLight, _SunWay; // set by Campfire.cs
 float4 _HungPot, _Hearth, _HearthTint; // a pot hung over the fire: xyz 6 cm over its bottom, w 0 for none (Pot); the fire's light: xyz where, w candela (Campfire)
 float4 _Lantern; // set by Lantern.cs: where it is, and its candela, 0 while it is out
@@ -44,7 +45,15 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     {
         float3 off = GetAbsolutePositionWS(posInput.positionWS) - _HungPot.xyz;
         float far = length(off.xz);
-        if (far < 0.16) licked = _HearthTint.rgb * (_Hearth.w * 0.35 * exp(-max(off.y + 0.06, 0) * 12) * smoothstep(0.24, 0.16, abs(off.y)) * saturate(saturate(-surfaceData.normalWS.y) + 0.8 * dot(surfaceData.normalWS.xz, off.xz) / max(far, 0.01)));
+        if (far < 0.16)
+        {
+            // Tongues of it, climbing with the flames: bright where one just licks, next to nothing between them.
+            float tongue = Grain(float3(off.x * 2.6, off.y * 1.1 - _FireTime * 0.9, off.z * 2.6)) * 0.65 + Grain(float3(off.x * 6 + 0.3, off.y * 2.5 - _FireTime * 1.6, off.z * 6)) * 0.35;
+            licked = _HearthTint.rgb * (_Hearth.w * 0.4 * (0.12 + smoothstep(0.42, 0.78, tongue)) * exp(-max(off.y + 0.06, 0) * 14) * smoothstep(0.24, 0.16, abs(off.y)) * saturate(saturate(-surfaceData.normalWS.y) + 0.8 * dot(surfaceData.normalWS.xz, off.xz) / max(far, 0.01)));
+            // Bare metal has no colour of its own to light: it mirrors the flames, and only where they stand in the mirror. Lit like clay it looked painted orange.
+            float3 mirrored = reflect(normalize(posInput.positionWS), surfaceData.normalWS);
+            licked *= lerp(1, 1.1 * smoothstep(0.35, -0.45, mirrored.y), surfaceData.metallic);
+        }
     }
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was; // LitSurface has already lit the dry colour with the sky
     // _Thickness 0 marks the cairns by the ways (PlacesBuilder; tarp, linen, cut wood and moths have 0.2 and more; Lit itself reads it only where light passes through). By night, when Day.cs raises the sky's light, they stood like snowmen two stops over the path: one is enough to find them by.

@@ -40,7 +40,17 @@ public class GoalTests
         Assert.That(Goals.Next(s).words, Is.Not.EqualTo(before), "over the fire it says when and how to eat");
         (s.ate, s.bag, s.roasting) = (true, false, false);
         Assert.That(Next(s), Is.EqualTo("bait"));
-        s.bait = true;
+        Assert.That(Goals.Next(s).where, Is.EqualTo(Goals.Bait));
+        s.worm = true;
+        Assert.That(Next(s), Is.EqualTo("bait"), "in the pouch it catches nothing yet");
+        Assert.That(Goals.Next(s).keys, Does.Contain("Tab"));
+        Assert.That(Goals.Next(s).where, Is.Empty);
+        (s.worm, s.baited, s.afloat) = (false, true, false);
+        Assert.That(Goals.Next(s).where, Is.EqualTo(Goals.Bank));
+        Assert.That(Goals.Next(s).keys, Does.Contain("던지기"));
+        s.afloat = true;
+        Assert.That(Goals.Next(s).keys, Does.Contain("채기"), "the float is watched before anything else is asked");
+        (s.baited, s.bait) = (false, true);
         Assert.That(Next(s), Is.EqualTo("rod"));
         s.rod = true;
         Assert.That(Next(s), Is.EqualTo("stream"));
@@ -179,7 +189,8 @@ public class GoalTests
         Assert.That(Cast(1, 1.2f, 0, 6.5f), Is.EqualTo(Stroke.Why.Early));
         Assert.That(Cast(1, 1.2f, 0, 9), Is.EqualTo(Stroke.Why.None), "early, but it went out well enough");
         Cast(1.5f, 1.2f, 1, 9); Cast(1.5f, 1.2f, 1, 9);
-        Assert.That((Cast(0.4f, 1.2f, 0, 3), now), Is.EqualTo((Stroke.Why.Early, Stroke.Act.None)), "learnt: only what went wrong is said");
+        Assert.That((Cast(0.4f, 1.2f, 0, 3), now), Is.EqualTo((Stroke.Why.None, Stroke.Act.None)), "learnt, and said twice already");
+        Assert.That((Cast(0.4f, 1.2f, 0, 3), Cast(0.4f, 1.2f, 0, 3)), Is.EqualTo((Stroke.Why.None, Stroke.Why.Early)), "the third running");
     }
 
     [Test]

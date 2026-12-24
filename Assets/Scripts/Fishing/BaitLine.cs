@@ -19,6 +19,20 @@ public static class BaitLine
         return (new Vector3(0, 0, -size + s - leg - bend), Vector3.forward);
     }
 
+    /// Of a grasshopper's length from its tail: behind the shield of its neck, where the hook goes through, and where the fingers hold it, by belly and wings.
+    public const float Collar = 0.64f, Grasp = 0.3f;
+    /// The lowest place of the bend, in metres back from the point; there it hangs.
+    public static float Seat(float size) => (0.28f + 0.14f * Mathf.PI) * size;
+
+    /// What does not bend stays straight across the wire, `s` metres back from the point, its tail to the outside; in the hook's space. Returns where its back is.
+    public static Vector3 Skewer(Vector3[] line, float size, float length, float s)
+    {
+        var (at, way) = Wire(size, s);
+        var tail = Vector3.Cross(Vector3.right, way);
+        for (int k = 0; k < Points; k++) line[k] = at + tail * (length * (Collar - k / (Points - 1f)));
+        return -way;
+    }
+
     /// An end that hangs free from `at`, setting out along `way` and falling over towards `down`; `limp` 1 for a worm. It writhes with `time`. Every step is `step` long.
     public static void Hang(Vector3[] line, int first, int last, Vector3 at, Vector3 way, Vector3 down, float step, float limp, float time)
     {

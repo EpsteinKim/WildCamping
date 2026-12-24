@@ -10,31 +10,36 @@ SAMPLER(sampler_StreamNoise);
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
 {
     LitSurface(input, V, posInput, surfaceData, builtinData);
-    // The gaps between the stones go first, then patches and the darker stones; single pale ones lie furthest out in the grass.
+    // Towards the meadow the grit goes first, then stone after stone, whole: cut from pixel to pixel by their brightness they lay in the grass like torn paper.
     UNITY_BRANCH if (input.color.g > 0.004)
     {
         float2 at = GetAbsolutePositionWS(posInput.positionWS).xz;
-        float stays = saturate(dot(surfaceData.baseColor, 0.333) * 2.4) * 0.6 + SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 0.23).z * 0.4;
-        clip(stays - lerp(0.05, 1.12, input.color.g));
+        float stays = SAMPLE_TEXTURE2D(_HeightMap, sampler_BaseColorMap, input.texCoord0.xy * _BaseColorMap_ST.xy + _BaseColorMap_ST.zw).r * 0.7 + SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 0.23).z * 0.4;
+        clip(stays - 1.08 * input.color.g);
     }
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     float3 p = GetAbsolutePositionWS(posInput.positionWS);
+    // Gravel (StreamBuilder marks it by its thickness): red as above, green how much sky reaches a place, blue how high it lies. As dark as the same pebbles at the lake (Ground.hlsl) and shaded in its gaps: without either the banks were a printed sheet, six times as bright as the turf, wet or dry.
+    bool gravel = _Thickness < 0.9;
+    float3 lay = float3(0, 1, 0);
+    UNITY_BRANCH if (gravel) lay = SAMPLE_TEXTURE2D(_HeightMap, sampler_BaseColorMap, input.texCoord0.xy * _BaseColorMap_ST.xy + _BaseColorMap_ST.zw).rgb;
     float grey = dot(surfaceData.baseColor, 0.333);
-    surfaceData.baseColor *= input.color.r * 2 * lerp(1, 0.6, input.color.g); // red: brighter and darker stones, 0.5 as scanned; the last pale ones lay on the darker ground like chips of paper
+    surfaceData.baseColor *= input.color.r * 2 * lerp(1, 0.6, input.color.g) * (gravel ? 0.72 : 1); // red: brighter and darker stones, 0.5 as scanned; the last pale ones lay on the darker ground like chips of paper
     // Moss in cushions of every size, whatever the triangles are like.
     float2 lie = p.xz + p.y * float2(0.6, -0.5);
     float cushions = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, lie * 0.29).z * 0.6 + SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, lie.yx * 1.7).z * 0.4;
     float wet = smoothstep(0, 0.5, input.color.b), under = saturate(input.color.b * 2 - 1);
     float moss = input.color.a * (under > 0 ? 0 : 1) * smoothstep(0.42, 0.58, cushions) * saturate(1.5 - grey * 2.6); // in the gaps and on the dark ones; a coat over all of them looked dyed
-    // Between pebbles it fills the gaps from below and leaves their tops grey. Boulders have no height picture (black): there this changes nothing.
-    UNITY_BRANCH if (moss > 0.01) moss *= smoothstep(0.07, -0.07, SAMPLE_TEXTURE2D(_HeightMap, sampler_BaseColorMap, input.texCoord0.xy * _BaseColorMap_ST.xy + _BaseColorMap_ST.zw).b - 0.4 * moss);
+    moss *= smoothstep(0.07, -0.07, lay.b - 0.4 * moss); // between pebbles it fills the gaps from below and leaves their tops grey; boulders have no height
     Overgrow(moss, 0.4, saturate(grey * 3), surfaceData);
     float rain = Wet(p);
-    surfaceData.baseColor *= lerp(1, 0.65, rain * (1 - wet) * saturate(grey * 2.5)); // the palest pebbles are the most porous: rained on they lay there like chalk
+    surfaceData.baseColor = max(0, lerp(dot(surfaceData.baseColor, 0.333).xxx, surfaceData.baseColor, 1 + 0.5 * rain * (1 - wet))) * lerp(1, Porous(surfaceData.baseColor), rain * (1 - wet));
+    surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = Sheen(rain * (1 - under) * ByDay() * (gravel ? 1 : 0.4), surfaceData.normalWS.y, length(posInput.positionWS), 0);
     Soak(rain, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness, 0.75);
     float film = Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     Drench(wet, 1 - saturate(grey * 2), surfaceData);
-    surfaceData.specularOcclusion = lerp(1, 0.4, wet) * film; // pebbles shade each other from the sky: soaked gravel in the shade of the wall shone lilac
+    surfaceData.specularOcclusion = lerp(1, 0.4, wet) * film * lay.g;
+    surfaceData.ambientOcclusion *= lay.g; // pebbles shade each other from the sky: soaked gravel in the shade of the wall shone lilac
     // Under water no film of it shines or swallows light a second time. Where the current slackens silt fills the gaps, then covers the smaller stones.
     UNITY_BRANCH if (under > 0)
     {
@@ -43,9 +48,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.12, 0.1, 0.062) * (0.55 + 0.9 * cushions), smoothstep(0.09, 0.02, dot(surfaceData.baseColor, 0.333)) * 0.8 * saturate(under * 4));
         surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.1, saturate(under * 6));
         // It rises between the pebbles and their tops stay out the longest: laid on stones and gaps alike it ended in the brook like a sheet of paper, along a line of the mesh.
-        float top = SAMPLE_TEXTURE2D(_HeightMap, sampler_BaseColorMap, input.texCoord0.xy * _BaseColorMap_ST.xy + _BaseColorMap_ST.zw).b;
         float drift = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, lie.yx * 0.37 + 0.4).z - 0.5 + (cushions - 0.5) * 0.8;
-        float silt = smoothstep(-0.1, 0.16, input.color.a * 1.15 - 0.3 + drift * 1.5 - top) * under;
+        float silt = smoothstep(-0.1, 0.16, input.color.a * 1.15 - 0.3 + drift * 1.5 - lay.b) * under;
         surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.17, 0.145, 0.1) * (0.6 + 0.8 * cushions), silt * 0.85);
         surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, normalize(input.tangentToWorld[2]), silt * 0.8));
     }

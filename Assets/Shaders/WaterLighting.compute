@@ -698,12 +698,12 @@ DirectLighting EvaluateBSDF_Directional(LightLoopContext lightLoopContext,
 {
     // Compute the direct lighting
     DirectLighting directLighting = ShadeSurface_Directional(lightLoopContext, posInput, builtinData, preLightData, lightData, bsdfData, V);
-    float3 tilt = normalize(bsdfData.normalWS * float3(2.5, 1, 2.5));
-    directLighting.specular += directLighting.diffuse * 25 * smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0.3, 0.6, -lightData.forward.y) * smoothstep(0.9993, 0.9997, dot(tilt, normalize(V - lightData.forward)));
     // The road of a low sun on the water: HDRP loses the slope of every ripple finer than a pixel, and between the far shore and one's feet nothing was left of it. As Cox and Munk found it on the sea: how many ripples lean just so
     // that they throw the sun into the eye. Near by they are drawn one by one, farther off only their number counts. A twelfth of its true strength, which would hide the float.
     float3 half_ = normalize(V - lightData.forward);
     float2 want = half_.xz / max(half_.y, 0.01);
+    float sparks = smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0.3, 0.6, -lightData.forward.y);
+    UNITY_BRANCH if (sparks > 0) directLighting.specular += directLighting.diffuse * 60 * sparks * Sparks(GetAbsolutePositionWS(posInput.positionWS).xz, 2.5 * bsdfData.normalWS.xz / max(bsdfData.normalWS.y, 0.1), want, 2 * posInput.linearDepth / (_ScreenSize.y * abs(UNITY_MATRIX_P._m11)));
     UNITY_BRANCH if (bsdfData.frontFace && lightData.forward.y > -0.6 && dot(want, want) < 0.12 && dot(-lightData.forward, _SunWay.xyz) > 0.999)
     {
         float wide = 0.7 * length(posInput.positionWS) / (_ScreenSize.y * abs(UNITY_MATRIX_P._m11) * max(V.y, 0.01));
@@ -909,17 +909,25 @@ IndirectLighting EvaluateBSDF_ScreenspaceRefraction(LightLoopContext lightLoopCo
     float3 refractedWaterPosRWS;
     float2 distortedWaterNDC;
     float3 absorptionTint;
-    float3 bends = bsdfData.normalWS;
+    float3 bends = 0.25 * bsdfData.normalWS;
+    float under = 0;
     if (bsdfData.frontFace)
     {
-        float under = length(ComputeWorldSpacePosition(posInput.positionNDC, LoadCameraDepth(posInput.positionSS), UNITY_MATRIX_I_VP) - positionWS);
-        bends *= 0.25 * max(1, 0.28 * smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0, 0.04, under) / max(under, 0.001));
+        under = length(ComputeWorldSpacePosition(posInput.positionNDC, LoadCameraDepth(posInput.positionSS), UNITY_MATRIX_I_VP) - positionWS);
+        bends *= max(1, 0.015 * smoothstep(0, 0.015, under) / max(under, 0.001));
     }
+    else bends *= 4;
     BentLook(positionWS, posInput.positionNDC, V,
         bends, bsdfData.lowFrequencyNormalWS, bsdfData.frontFace,
         preLightData.disableIOR, preLightData.upDirection, preLightData.maxRefractionDistance,
         preLightData.extinction,
         refractedWaterPosRWS, distortedWaterNDC, absorptionTint);
+    UNITY_BRANCH if (bsdfData.frontFace && posInput.linearDepth < 8 && under > 0.05)
+    {
+        distortedWaterNDC = FirstMet(posInput.positionNDC, distortedWaterNDC, posInput.linearDepth, Behind(posInput.positionNDC, posInput.linearDepth));
+        refractedWaterPosRWS = ComputeWorldSpacePosition(distortedWaterNDC, SampleCameraDepth(distortedWaterNDC), UNITY_MATRIX_I_VP);
+        absorptionTint = exp(-length(refractedWaterPosRWS - positionWS) * preLightData.extinction);
+    }
 
     // Read the camera color for the refracted ray
     float2 pixelCoordinates = min(distortedWaterNDC * _ScreenSize.xy, _ScreenSize.xy - 1);
@@ -1288,7 +1296,7 @@ void WATER_DEFERRED_LIGHTING(uint3 dispatchThreadId : SV_DispatchThreadID)
         float3 off = abs(float3(LinearEyeDepth(rim, _ZBufferParams), LinearEyeDepth(LoadCameraDepth(above + aside), _ZBufferParams), LinearEyeDepth(LoadCameraDepth(above - int2(aside.x, up)), _ZBufferParams)) - posInput.linearDepth);
         if (max(off.x, max(off.y, off.z)) < 0.12 && (GetStencilValue(LOAD_TEXTURE2D_X(_StencilTexture, above)) & 64) == 0
             && ComputeWorldSpacePosition((above + 0.5) * _ScreenSize.zw, rim, UNITY_MATRIX_I_VP).y > posInput.positionWS.y)
-            finalColor += 0.22 * EvaluateAmbientProbe(float3(0, 1, 0)) * GetCurrentExposureMultiplier() + 0.8 * SampleCameraColor(posInput.positionNDC, 5);
+            finalColor += (0.22 * EvaluateAmbientProbe(float3(0, 1, 0)) * GetCurrentExposureMultiplier() + 0.8 * SampleCameraColor(posInput.positionNDC, 5)) * smoothstep(1, 1.6, posInput.linearDepth); // not on a sleeve at arm's length: there it was a white cut four pixels wide
     }
 
     // Output to the color buffer

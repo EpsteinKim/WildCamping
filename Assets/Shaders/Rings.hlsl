@@ -4,21 +4,24 @@
 #include "Assets/Shaders/Rain.hlsl"
 #include "Assets/Shaders/LightNet.hlsl"
 
-// Slope of the rings that drops draw in one layer of cells. Each ring stays inside its own cell, so no neighbours are needed.
-float2 RingLayer(float2 p, float cell, uint layer)
+// Slope of the rings that drops draw in one layer of cells. Each ring stays inside its own cell, so no neighbours are needed. `wide`: metres a pixel covers.
+// Drops are of all sizes: most rings stay small and faint, one in some ten grows large and clear. All of one size and strength on smooth water they were stamped on it.
+float2 RingLayer(float2 p, float cell, uint layer, float wide)
 {
     float2 q = p / cell, i = floor(q), f = q - i - 0.5;
     uint id = asuint((int)i.x) * 73856093u ^ asuint((int)i.y) * 19349663u ^ layer * 83492791u;
     float2 own = RainHash(id);
-    float life = 0.7 + 0.5 * own.x, t = _RainMove.w / life + own.y * 17;
-    float2 now = RainHash(id + (uint)t * 2654435u);
+    float life = 0.6 + 0.7 * own.x, t = _RainMove.w / life + own.y * 17;
+    uint drop = id + (uint)t * 2654435u;
     if (RainHash(id * 3 + (uint)t * 7u).x > _Rain.x * 0.95) return 0;
+    float2 now = RainHash(drop), kind = RainHash(drop * 5u + 1u);
+    float size = lerp(0.4, 1, kind.x * kind.x), strong = lerp(0.2, 1, kind.y * kind.y);
     t = frac(t);
-    f -= (now - 0.5) * 0.36;
-    float away = length(f), front = t * 0.31;
-    // A packet of two or three short waves behind the front.
-    float wave = (away - front) * 34, packet = exp(-wave * wave * 0.055);
-    return f / max(away, 0.02) * sin(wave) * packet * (1 - t) * (1 - t) * smoothstep(0, 0.06, t);
+    f -= (now - 0.5) * (1 - 0.84 * size);
+    float away = length(f), front = t * 0.36 * size;
+    // Four or five fine waves run behind the front, some three centimetres each, as capillary waves are; the older the longer.
+    float fine = lerp(200, 130, t) * cell, wave = (away - front) * fine, packet = exp(-wave * wave * (wave > 0 ? 0.3 : 0.007)) * smoothstep(0.42, 0.36, away);
+    return f / max(away, 0.02) * sin(wave) * packet * strong * (1 - t) * smoothstep(0, 0.08, t) * smoothstep(0.024, 0.01, wide);
 }
 
 // A soft random tilt over patches one unit wide, another at every beat.
@@ -40,12 +43,15 @@ void Rings_float(float3 P, out float3 N)
     float near = 1 - smoothstep(14, 46, away);
     // Metres a pixel covers. The drops' rings are a few centimetres across: once a pixel is as wide they only glitter, and from some ten metres on
     // the rain is drawn as what the eye sees there, the whole surface pocked and its mirror broken up, which a fish's single spreading ring stands out against.
-    float footprint = length(fwidth(P.xz)), blur = smoothstep(0.02, 0.06, footprint);
+    float footprint = length(fwidth(P.xz)), blur = smoothstep(0.012, 0.04, footprint);
     N.xz = Rippled(P.xz, footprint, away);
     UNITY_BRANCH if (_Rain.x > 0.01 && near * (1 - blur) > 0)
     {
-        float2 slope = RingLayer(P.xz, 0.31, 1) + RingLayer(P.xz + 0.137, 0.43, 2) + RingLayer(P.zx + 0.391, 0.23, 3) * 0.8;
-        N += float3(slope.x, 0, slope.y) * 0.42 * near * (1 - blur);
+        float2 slope = RingLayer(P.xz, 0.37, 1, footprint) + RingLayer(P.xz + 0.137, 0.61, 2, footprint) + RingLayer(P.zx + 0.391, 0.23, 3, footprint) + RingLayer(P.zx + 0.713, 0.16, 4, footprint);
+        // What is left of all the older ones crosses everywhere: no spot between the rings is smooth.
+        float beat = _RainMove.w * 6; uint now = (uint)beat;
+        slope = slope * 0.75 + lerp(Pocks(P.xz / 0.03, now * 83492791u), Pocks(P.xz / 0.03, (now + 1u) * 83492791u), frac(beat)) * 0.17 * _Rain.x;
+        N += float3(slope.x, 0, slope.y) * near * (1 - blur);
     }
     UNITY_BRANCH if (_Rain.x > 0.01 && blur > 0)
     {

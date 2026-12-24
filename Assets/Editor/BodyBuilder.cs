@@ -101,13 +101,20 @@ public static class BodyBuilder
         skins[1].SetFloat("_DoubleSidedEnable", 1); // one thin sheet
         skins[1].SetFloat("_DoubleSidedNormalMode", 1);
         HDMaterial.SetDiffusionProfile(skins[1], Forest.Leaves);
-        // What is behind a fin shows between its rays. Drawn before the water, which then lies over it; Fish.Aired puts it after the water when it is out of it.
+        // What is behind a fin shows between its rays. Under water Fish.Aired gives them the solid material below.
         skins[1].SetTexture("_BaseColorMap", Picture(FishArt + name + "_f.png", false, true));
         HDMaterial.SetSurfaceType(skins[1], true);
-        HDMaterial.SetRenderingPass(skins[1], HDMaterial.RenderingPass.BeforeRefraction);
+        HDMaterial.SetRenderingPass(skins[1], HDMaterial.RenderingPass.Default);
         skins[1].SetFloat("_TransparentWritingMotionVec", 1);
         skins[1].SetFloat("_TransparentDepthPrepassEnable", 0); // it hid the water behind a fin: a black rim beside the tail
         foreach (var skin in skins) Done(skin);
+        var sunk = Lit(FishArt + name + "_sunk.mat");
+        sunk.CopyPropertiesFromMaterial(skins[1]);
+        HDMaterial.SetSurfaceType(sunk, false);
+        HDMaterial.SetAlphaClipping(sunk, true);
+        HDMaterial.SetAlphaCutoff(sunk, 0.3f);
+        sunk.SetFloat("_ReceivesSSR", 0);
+        Done(sunk);
 
         var root = new GameObject(name);
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(FishArt + name + ".fbx"));
@@ -122,7 +129,7 @@ public static class BodyBuilder
         group.SetLODs(lods.Select((r, k) => new LOD(until[k], new Renderer[] { r })).ToArray());
         group.RecalculateBounds();
         var made = root.AddComponent<Fish>();
-        (made.lengthAtKg, made.kind) = (lengthAtKg, name);
+        (made.lengthAtKg, made.kind, made.sunk) = (lengthAtKg, name, sunk);
         (made.belly, made.tail, made.loin, made.scales) = Girths(made, lods[0]);
         made.round = Skin(made, lods[0]);
         made.lip = Lip(made, lods[0]);
@@ -148,7 +155,11 @@ public static class BodyBuilder
         Water(skin, "skin_w.png", 9.5f);
         skin.SetTexture("_ThicknessMap", null);
         skin.SetFloat("_MaterialID", 0); // light goes a little way into skin
-        skin.SetFloat("_TransmissionEnable", 0); // HDRP lets the sun through thick things without shadow: fingers glowed red behind rock
+        // Red light through fingers and webs, as thick as the fire's shadow map says they are. Bounce turns it up before the hearth only: the sun goes through thick things without shadow, and fingers glowed red behind rock.
+        skin.SetFloat("_TransmissionEnable", 1);
+        skin.SetFloat("_TransmissionMask", 0);
+        skin.SetFloat("_CoatMask", 0.01f); // above 0 for the shader to know it: Bounce
+        skin.SetFloat("_Thickness", 0.6f); // of 8 mm, the least there is; Bounce.Facing goes by it and by `Through`
         HDMaterial.SetDiffusionProfile(skin, SkinLight());
         Done(skin);
         var coat = Lit(HandArt + "sleeve.mat");
@@ -190,9 +201,26 @@ public static class BodyBuilder
         foreach (var scale in new[] { "_DetailAlbedoScale", "_DetailNormalScale", "_DetailSmoothnessScale" }) m.SetFloat(scale, 0);
     }
 
+    /// Worlds built before the skin had its own light do not list it, and there the hands are magenta: every check that opens the scene has it listed.
+    [InitializeOnLoadMethod] static void Listed() => UnityEditor.SceneManagement.EditorSceneManager.sceneOpened += (_, _) => { if (AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>(HandArt + "skin_light.asset")) SkinLight(); };
+
+    static readonly Color Through = new(4.8f, 0.9f, 0.3f);
     static DiffusionProfileSettings SkinLight()
     {
-        var profile = AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>("Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/SkinDiffusionProfile.asset");
+        // HDRP's own for skin, but more red comes through.
+        const string path = HandArt + "skin_light.asset";
+        var profile = AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>(path);
+        if (!profile)
+        {
+            AssetDatabase.CopyAsset("Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/SkinDiffusionProfile.asset", path);
+            profile = AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>(path);
+        }
+        if (profile.transmissionTint != Through)
+        {
+            profile.transmissionTint = Through;
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssetIfDirty(profile);
+        }
         // A profile works only when the scene's volume lists it.
         foreach (var volume in Object.FindObjectsByType<UnityEngine.Rendering.Volume>())
             if (volume.sharedProfile && volume.sharedProfile.TryGet<DiffusionProfileList>(out var list) && !list.diffusionProfiles.value.Contains(profile))

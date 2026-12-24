@@ -16,7 +16,7 @@ public static class Glow
     {
         public Renderer look; // none: a ring
         public Vector3 at;
-        public float radius, tall, until, level; // tall: half the straight side of an upright one, a column's; below 0 it lies flat
+        public float radius, tall, until, level; // tall: half the straight side of an upright one, a column's; below 0 it lies flat, at -1.25 filled, at -2 in pieces, a little raised, and seen through what stands before it
         public Color colour;
         public int parts; // 0 for a ring
         public Texture cut; // the picture a leaf is cut out of

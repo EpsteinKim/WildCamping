@@ -9,7 +9,7 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 
 나무(전나무 세 그루, 오리나무 세 그루): 바늘잎과 줄기와 가지 모양은 Poly Haven fir_tree_01과 fir_sapling_medium, 오리나무의 줄기와 가지는 Poly Haven jacaranda_tree, 전나무와 그 뿌리, 떨어진 가지의 껍질은 ambientCG Bark006, 모두 CC0. 오리나무의 잎과 껍질은 Wikimedia Commons의 사진에서 떴다(Tools/make_alder_sources.py): Alnus incana 010701(퍼블릭 도메인), Ольха чёрная листья(CC0), AnRo0002의 20130711Grauerle Marlach5(CC0), Common alder trunk with leaves(CC0). 숲 바닥(이끼, 솔잎 더미, 떨어진 가지, 어린 전나무, Tools/make_floor.py)은 Poly Haven moss_01, dry_branches_medium_01, bark_debris_01과 위의 바늘잎, CC0. 바닥에 깔린 솔잎과 이끼 그림(Assets/Art/Ground/forest_d.jpg, forest_n.jpg, forest_m.jpg, moss.png, Tools/make_litter.py)은 Poly Haven forrest_ground_03 위에 같은 재료를 뿌려 구웠다, CC0. 솔방울은 직접 만들었다. 가지 그림(Tools/make_sprays.py), 껍질(Tools/make_barks.py), 거리별 모델(Tools/make_wood.py), 먼 카드(Tools/make_fir_cards.py)는 직접 만들었다.
 
-풀, 고사리, 바위, 쓰러진 나무: Poly Haven grass_medium_01, grass_medium_02, fern_02, rock_moss_set_01, rock_moss_set_02, dead_tree_trunk, CC0. Tools/make_cover.py로 변환했다. 지렁이가 숨는 썩은 나무토막은 dead_tree_trunk의 부러진 끝이다(Tools/make_rotten.py). 뜯긴 자리의 밝은 속살은 야영지 장작의 재질이다. 바위의 빛깔(Tools/make_rock_skin.py)은 같은 스캔을 마른 화강암 밝기로 고친 것이고, 바위의 알갱이(boulder_grain)는 Poly Haven rock_08, CC0에서 만들었다.
+풀, 고사리, 바위, 쓰러진 나무: Poly Haven grass_medium_01, grass_medium_02, fern_02, rock_moss_set_01, rock_moss_set_02, dead_tree_trunk, CC0. Tools/make_cover.py로 변환했다. 지렁이가 숨는 썩은 나무토막은 dead_tree_trunk의 부러진 끝이다(Tools/make_rotten.py). 뜯긴 자리와 그 밑의 찢긴 토막(Places/sliver_0~2)의 속살은 야영지 장작의 그림을 썩은 빛으로 물들인 것이다. 바위의 빛깔(Tools/make_rock_skin.py)은 같은 스캔을 마른 화강암 밝기로 고친 것이고, 바위의 알갱이(boulder_grain)는 Poly Haven rock_08, CC0에서 만들었다.
 길가의 돌탑(waymark_0~3): 위의 rock_moss_set_02 스캔 돌을 납작하게 눌러 쌓고, 무늬는 바닥 재질의 rock(rock_boulder_dry)을 네 가지 빛깔로 쓴다. 모두 CC0. Tools/make_cairns.py로 만들었다.
 
 정상의 돌탑, 고개의 돌담, 옛 모닥불 자리(cairn, windbreak, firering): 같은 rock_moss_set_02 스캔 돌을 하나씩 쌓았다. 타다 남은 막대의 그림(rest_d, rest_n)은 야영지의 장대(pole)와 숯(char) 그림에서, 재와 숯 조각은 야영지 모닥불에서 왔다. Tools/make_rest.py로 만들었다.
@@ -18,7 +18,7 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 먼 산의 바위 면(Ground/crag.png): Poly Haven marble_cliff_02, CC0. 높이와 기울기와 밝기만 뽑아 Tools/make_crag.py로 만들었다.
 너덜의 깨진 돌(Ground/scree.png): Poly Haven gray_rocks, CC0. 돌 사이의 낙엽과 풀을 지우고 밝기와 높이와 기울기만 뽑아 Tools/make_scree.py로 만들었다.
 
-야영지: Poly Haven folding_wooden_stool, Lantern_01, brass_pot_01, modified_thermos, dry_branches_medium_01(모델)과 pine_bark, rough_wood, rough_linen, burned_ground_01(재질), CC0. 장작, 통나무, 꼬챙이, 숯, 천막, 침낭, 줄에 넌 담요는 직접 만들었다. 모두 Tools/make_camp.py로 변환하거나 만들었다. 장작, 통나무, 모탕, 냄비대는 pine_bark와 rough_wood에서 Tools/make_firewood.py로, 천막은 Tools/make_tent.py로, 침낭과 베개는 Tools/make_gear.py로 새로 만들었다. 손도끼는 Poly Haven wooden_axe_02, CC0를 줄이고 날을 갈아 넣은 것이다.
+야영지: Poly Haven folding_wooden_stool, Lantern_01, brass_pot_01, modified_thermos, dry_branches_medium_01(모델)과 pine_bark, rough_wood, rough_linen, burned_ground_01(재질), CC0. 장작, 통나무, 꼬챙이, 숯, 천막, 침낭, 줄에 넌 담요는 직접 만들었다. 모두 Tools/make_camp.py로 변환하거나 만들었다. 꼬챙이는 Tools/make_stick.py로 새로 만들었다(깎은 속나무는 Poly Haven hinoki_planks, CC0, 껍질은 직접 그림). 냄비의 그을음은 Tools/make_soot.py가 그 그림 위에 그린다. 장작, 통나무, 모탕, 냄비대는 pine_bark와 rough_wood에서 Tools/make_firewood.py로, 천막은 Tools/make_tent.py로, 침낭과 베개는 Tools/make_gear.py로 새로 만들었다. 손도끼는 Poly Haven wooden_axe_02, CC0를 줄이고 날을 갈아 넣은 것이다.
 - "Surface of Yakisugi" by japanese_craft_construction, https://commons.wikimedia.org/wiki/File:Surface_of_Yakisugi.jpg, licensed under CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/). Modified: cropped, made to repeat, turned into maps of cracks, ash and slope, and laid on the coals. (Camp/char.png, coal_*.jpg/png)
 - "Spargel Zander Kartoffeln" by Benreis, https://commons.wikimedia.org/wiki/File:Spargel_Zander_Kartoffeln.JPG, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modified: the fried skin cropped, its relief, browning and shine taken apart into a pattern for cooked fish skin. (Camp/crisp_skin.png)
 - "Slicing salmon steaks" by Jakub Kapusnak, https://www.rawpixel.com/image/448360/slicing-salmon-steaks, CC0 1.0 (public domain). Its cut face set square, the light evened out, the gut cavity filled, stretched onto our own trout and crucian sections (grey for the white fish) for the steaks on the hot stone (Assets/Art/Camp/steak_*_d.png, Tools/make_steak_faces.py).
@@ -28,9 +28,11 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 
 물가(떠밀려 온 나무와 나뭇결, 조약돌): Tools/make_shore.py로 직접 만들었다. 조약돌의 겉은 바닥 재질의 rock(rock_boulder_dry)이다.
 
-배: 나무배와 노는 Tools/make_boat.py로 직접 만들었다. 나뭇결은 Poly Haven hinoki_planks, CC0. 물때와 닳은 자국은 직접 만들었다. 섬의 쪽지는 Tools/make_pages.py가 쓴다.
+배: 나무배는 Tools/make_boat.py로, 노는 Tools/make_oar.py로 직접 만들었다. 닻돌은 Poly Haven rock_moss_set_02의 스캔 돌(CC0)을 물에 닳은 듯 둥글게 다듬은 것이다(Tools/make_tackle.py). 나뭇결은 Poly Haven hinoki_planks, CC0. 물때와 닳은 자국은 직접 만들었다. 섬의 쪽지는 Tools/make_pages.py가 쓴다.
 
-낚시 도구와 미끼: 파리, 스푼 루어, 바늘, 플라이 릴, 지렁이, 날도래 애벌레, 메뚜기, 낚싯대 받침은 코드(Tube.cs, TackleBuilder.cs)로 직접 만들었다. 들추는 돌과 나무토막은 위의 바위와 장작이다.
+낚시 도구와 미끼: 파리, 스푼 루어, 바늘, 플라이 릴, 날도래 애벌레, 낚싯대 받침은 코드(Tube.cs, TackleBuilder.cs)로 직접 만들었다. 지렁이는 사진을 보고 Tools/make_baits.py로 직접 만들고 칠했다.
+- 메뚜기: "CC0 ハネナガイナゴ ♀ Long-winged Rice Grasshopper" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/11056cd43a844f8abc67831314dfc762, CC0, 표시 의무 없음. Objaverse에서 로그인 없이 받아 Tools/make_baits.py로 면을 줄이고, 마르면서 바랜 풀빛을 되살리고, 더듬이를 다시 이었다. (Tackle/hopper)
+ 들추는 돌과 나무토막은 위의 바위와 장작이다.
 
 ## 소리와 음악
 

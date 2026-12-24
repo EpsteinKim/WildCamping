@@ -31,7 +31,7 @@ public class Campfire : MonoBehaviour
 
     const int Laid = 4;
     const float Candela = 750;
-    static readonly int BurnId = Shader.PropertyToID("_Burn"), FireId = Shader.PropertyToID("_Fire"), BoxId = Shader.PropertyToID("_Box"), WindId = Shader.PropertyToID("_Wind"),
+    static readonly int WoodId = Shader.PropertyToID("_Wood"), BurnId = Shader.PropertyToID("_Burn"), FireId = Shader.PropertyToID("_Fire"), BoxId = Shader.PropertyToID("_Box"), WindId = Shader.PropertyToID("_Wind"),
         TimeId = Shader.PropertyToID("_FireTime"), GrainId = Shader.PropertyToID("_Grain"), CharId = Shader.PropertyToID("_Char"), SunId = Shader.PropertyToID("_SunLight"), WayId = Shader.PropertyToID("_SunWay"), HearthId = Shader.PropertyToID("_Hearth"), HearthTintId = Shader.PropertyToID("_HearthTint"), SmallId = Shader.PropertyToID("_Small");
 
     class Wood
@@ -285,6 +285,40 @@ public class Campfire : MonoBehaviour
     /// How much higher than its lowest point the under side of a log is there.
     static float Spare(Wood w, float along) => (w.under[Eighth(w, along)] - w.low) * Left(w) / w.flat;
 
+    const int Cells = 24;
+    readonly ushort[] cells = new ushort[Cells * Cells * 2];
+    Texture2D map;
+    float mapped;
+
+    /// Where wood burns, seen from above, for the flames to rise from (Flame.shader, _Wood).
+    void Map()
+    {
+        mapped = clock;
+        if (!map) burning.SetTexture(WoodId, map = new Texture2D(Cells, Cells, TextureFormat.RG32, false, true) { wrapMode = TextureWrapMode.Clamp });
+        var foot = flame.transform.position - Vector3.up * (flame.transform.lossyScale.y * 0.5f);
+        for (int i = 0; i < Cells * Cells; i++)
+        {
+            float x = ((i % Cells + 0.5f) / Cells - 0.5f) * 0.6f, z = ((i / Cells + 0.5f) / Cells - 0.5f) * 0.6f;
+            // The bed burns a little by itself, and well while there are twigs in it.
+            float all = Mathf.Max(Sim.Kindling, 0.35f) * Mathf.Exp(-(x * x + z * z) / 0.0064f), none = 1 - all, heights = 0;
+            foreach (var w in woods)
+            {
+                if (w.air > 0 || w.log.Caught <= 0) continue;
+                Vector3 at = w.body.position - foot, way = w.body.forward;
+                float half = 0.19f * w.body.localScale.z, along = Mathf.Clamp(((x - at.x) * way.x + (z - at.z) * way.z) / Mathf.Max(way.x * way.x + way.z * way.z, 0.01f), -half, half);
+                float dx = x - at.x - along * way.x, dz = z - at.z - along * way.z;
+                float s = w.log.Caught * Mathf.Clamp01((1 - w.log.Burnt) * 5) * (1 - 0.6f * Mathf.SmoothStep(0, 1, Mathf.Abs(along) / half * 2.5f - 1.5f)) * Mathf.Exp(-(dx * dx + dz * dz) / 0.0025f);
+                (all, none, heights) = (all + s, none * (1 - s), heights + s * Mathf.Max(at.y + along * way.y, 0));
+            }
+            cells[i * 2] = (ushort)(65535 * (1 - none));
+            cells[i * 2 + 1] = (ushort)(65535 * Mathf.Clamp01(heights / (all + 1e-4f) * 2));
+        }
+        map.SetPixelData(cells, 0);
+        map.Apply(false);
+    }
+
+    void OnDestroy() { if (map) Destroy(map); }
+
     public void Tick(float dt)
     {
         clock += dt;
@@ -335,6 +369,7 @@ public class Campfire : MonoBehaviour
         if (!burning) flame.sharedMaterial = burning = new Material(flame.sharedMaterial);
         burning.SetVector(FireId, new Vector4(flames, coals, breeze.x * 0.24f, breeze.z * 0.24f));
         burning.SetVector(BoxId, flame.transform.lossyScale);
+        if (flames > 0 && (!map || clock - mapped > 0.4f || clock < mapped)) Map();
         // From a flame as long as a finger to the whole fire.
         float grown = Mathf.Clamp01(Sim.Age / 6);
         Shader.SetGlobalFloat(SmallId, Mathf.Lerp(0.25f, 1, grown)); // the smoke reads it too

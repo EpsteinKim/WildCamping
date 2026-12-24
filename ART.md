@@ -217,3 +217,12 @@ What did not:
 - A resting pose is not a frame of the run. The hare "sat" on its hind toes; now flat hind feet, rump down and straight fore legs come from two-bone reach to the ground (`seat`). The paws stand a hand's breadth before the hind toes and the back is one slope; with 2 cm it squatted like a kangaroo.
 - Antlers, horns and beaks: use a scan of the thing itself. One real antler, mirrored, did more than any paint. Its picture went into the largest free square of the coat's atlas.
 - An albedo that looks right on a grey background can glow in the low sun: brown fur reflects 15 to 25 % of the light.
+
+## Lures (2026-12-24)
+- One picture set of 512 px for both lures (Tools/make_tackle.py, `lures_d/n/m.png`): colour, brass, nickel, lacquer and glass eye differ in the mask, so a lure is one material plus the common steel, and the minnow its clear lip. Before: eight materials without pictures and twice the triangles.
+- Paint that runs from back to belly: blend by the angle round the body with a wide step, then break the edge with noise. A step along the height of the mesh gives the ruled edge.
+- **Bare metal in the game mirrors a plain sky.** Nickel turned towards the player is flat grey whatever its smoothness (0.68, 0.80 and 0.92 look alike) and dents show only as dark specks. Brass keeps its own colour there, so the side the player sees is brass and the nickel lies in the hollow.
+- Red lacquer is metal 1 with a red base colour, not paint: the dents shine through it.
+- Hammer marks: cells of uneven size from a jittered grid, the normal picture about twice as deep as real. Colour in the bowls makes snake skin.
+- Hooks are larger than one thinks: the gape of a treble is a sixth to a quarter of the lure's length. Wire thickness grows more slowly than the hook.
+- A clear lip needs a clear edge: a light rim of 0.4 mm looked like a cardboard frame.

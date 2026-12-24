@@ -947,6 +947,26 @@ public static partial class TackleCheck
     /// narrowest, the usual and the widest field of view of the settings (50, 65, 85).
     public static void RodFightShares() { sharesOnly = true; Fights("shares", 12, Tackle.Float, Tackle.Lure, Tackle.Fly); }
     static bool sharesOnly;
+    /// The fly line between ring, finger, left hand and reel: its sharpest turn and where, and how far the left hand has it (Thread).
+    static string LooseBend()
+    {
+        var pts = new System.Collections.Generic.List<Vector3>();
+        foreach (var f in new[] { "loose", "looseOn" })
+        {
+            var r = (LineRenderer)typeof(Angler).GetField(f, Inside).GetValue(angler);
+            if (!r || !r.enabled) continue;
+            for (int i = 0; i < r.positionCount; i++) pts.Add(r.GetPosition(i));
+        }
+        float most = 0; int at = -1;
+        for (int i = 1; i + 1 < pts.Count; i++)
+        {
+            Vector3 a = pts[i] - pts[i - 1], b = pts[i + 1] - pts[i];
+            if (a.sqrMagnitude < 1e-8f || b.sqrMagnitude < 1e-8f) continue;
+            float bend = Vector3.Angle(a, b);
+            if (bend > most) (most, at) = (bend, i);
+        }
+        return $", loose line: sharpest {most:0} deg at point {at} of {pts.Count}, the hand has it {Of<float>(angler, "heldLine"):0.00}, gripping {Of<float>(angler, "gripping"):0.00}";
+    }
     /// Where the spoon and the float rod's hook sit on the fish: the same fights at noon, a picture from the eye when the tired trout is at the surface within
     /// 3.5 m (the eye turned to it), and one 1.5 s after it is in the hand. Four pictures.
     public static void RodLip() { sharesOnly = lipShots = true; Fights("lip", 12, Tackle.Lure, Tackle.Float); }
@@ -1066,7 +1086,7 @@ public static partial class TackleCheck
                     RenderTexture.active = null;
                 }
                 var end = made.guides[^1].position - made.guides[^2].position;
-                log.Append($"\n  {cell + 1} {t:0.00} s: {angler.Sim.Fish}, {angler.Sim.Tension:0.0} N, running {Of<float>(angler, "running"):0.00} m/s, lowered {Of<float>(angler, "lowered2"):0.00}, tip {Vector3.Angle(angler.Rod.forward, end):0} deg off the butt, stamina {angler.Sim.Stamina:0.00}{(angler.Reel ? ", winding" : "")}{(seen50 ? "" : $", tip out at 50 ({at50.x:0.00}, {at50.y:0.00})")}{(Of<bool>(angler, "netDown") ? ", net" : "")}");
+                log.Append($"\n  {cell + 1} {t:0.00} s: {angler.Sim.Fish}, {angler.Sim.Tension:0.0} N, running {Of<float>(angler, "running"):0.00} m/s, lowered {Of<float>(angler, "lowered2"):0.00}, tip {Vector3.Angle(angler.Rod.forward, end):0} deg off the butt, stamina {angler.Sim.Stamina:0.00}{(angler.Reel ? ", winding" : "")}{(seen50 ? "" : $", tip out at 50 ({at50.x:0.00}, {at50.y:0.00})")}{(Of<bool>(angler, "netDown") ? ", net" : "")}{(way == Tackle.Fly ? LooseBend() : "")}");
                 cell++;
                 bool done = landed >= 0 && t > landed + (lipShots ? 3.5f : 2) || had >= 0 && t > had + 1.5f && angler.Sim.Fish == FishState.None || t > 120;
                 if (!sharesOnly && (cell % per == 0 || done))

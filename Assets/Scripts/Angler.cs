@@ -1561,7 +1561,8 @@ public partial class Angler : MonoBehaviour
         if (fly && line.sharedMaterial != look) line.sharedMaterial = loose.sharedMaterial = look; // the line outside and the loose line the same, in one frame
         // The loose line to the hand and reel as wide as the rest where it is furthest, at the first ring: at its 1.3 mm it was some two pixels
         // there and fell into dashes as the line outside did.
-        if (fly) loose.widthMultiplier = Mathf.Max(0.0013f, Vector3.Distance(eye.position, Made.guides[0].position) * pixel * 3.2f);
+        // Reckoned at the forefinger, the middle of this short line: at the first ring, twice as far as the reel, it came out as thick as a pencil beside the reel.
+        if (fly) loose.widthMultiplier = Mathf.Max(0.0013f, Vector3.Distance(eye.position, Forefinger()) * pixel * 3.2f);
         const int Between = 3; // points in each stretch between two rings, for the slack
         int rings = Made.guides.Length + 2, most = (rings - 1) * Between + 1;
         if (threadPath.Length != rings) (threadPath, ringPath, widthKeys, innerWidths) = (new Vector3[rings], new Vector3[most], new Keyframe[0], new AnimationCurve());

@@ -173,9 +173,13 @@ public class HotStone : Chore
         if (piece is { Edible: true }) Work(Act.Eat, piece);
         else if (Room)
         {
-            var (kg, kind) = camper.TakeFish();
+            var (kg, kind) = camper.TakeFish(out var was);
             bool whole = kg <= Platter.Whole;
-            for (int i = 0; i < (whole ? 1 : 2); i++) Add(new Platter.Piece { food = Food.Fish, kg = whole ? kg : Mathf.Clamp(kg * 0.3f, 0.09f, 0.17f), kind = kind, whole = whole });
+            // Half roasted on the stick and put down: a whole one goes on as it was, flank for flank; steaks cut from it start from the mean of both.
+            CookingSim.Side From(CookingSim.Side a, CookingSim.Side b) => was == null ? new() : new() { Temperature = (a.Temperature + b.Temperature) / 2, Wet = (a.Wet + b.Wet) / 2, Cooked = (a.Cooked + b.Cooked) / 2, Brown = (a.Brown + b.Brown) / 2 };
+            for (int i = 0; i < (whole ? 1 : 2); i++)
+                Add(new Platter.Piece { food = Food.Fish, kg = whole ? kg : Mathf.Clamp(kg * 0.3f, 0.09f, 0.17f), kind = kind, whole = whole,
+                    left = whole ? From(was?.Left, was?.Left) : From(was?.Left, was?.Right), right = whole ? From(was?.Right, was?.Right) : From(was?.Left, was?.Right) });
         }
     }
 
@@ -535,11 +539,11 @@ public class HotStone : Chore
         if (piece.food == Food.Fish)
         {
             s.look = Camper.RoastFor(camper.roasts, piece.kind);
-            // A steak: the two pieces of one fish are its two steaks, as large as the fish they were cut from (two pieces of its weight).
+            // A steak: the two pieces of one fish are its two steaks, as large as the fish they were cut from.
             bool white = Species.Of(piece.kind) is { white: true } && whiteSteaks is { Length: > 0 };
             var mesh = piece.whole ? s.look.shape : SteaksOf(piece)[piece.slot % 2 * 3];
             var box = mesh.bounds;
-            s.size = piece.whole ? Mathf.Pow(piece.kg, 1 / 3f) * s.look.lengthAtKg / box.size.z : Mathf.Pow(2 * piece.kg, 1 / 3f) * s.look.lengthAtKg / (white ? WhiteSteakFrom : SteakFrom);
+            s.size = piece.whole ? Mathf.Pow(piece.kg, 1 / 3f) * s.look.lengthAtKg / box.size.z : Mathf.Pow(piece.kg / 0.3f, 1 / 3f) * s.look.lengthAtKg / (white ? WhiteSteakFrom : SteakFrom); // a piece weighs 0.3 of its fish (Use)
             var body = Body("Fish on the stone", mesh, piece.whole ? s.look.skin : white ? whiteSteak : steak);
             if (piece.whole)
             {

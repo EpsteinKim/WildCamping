@@ -13,11 +13,18 @@ public partial class Guide : MonoBehaviour
     public Terrain ground;
     public CustomPassVolume glow;
     public Shader ink;
+    /// The middles of the trodden paths (GuideBuilder).
+    [Serializable] public class Trail { public Vector2[] at; }
+    public Trail[] trails = Array.Empty<Trail>();
 
     [Serializable] class Kept { public List<string> heard = new(); public bool slept, boat, bait, rod, ate, cast, marked; public float x, z; public Bout bout = new(); public Stroke stroke = new(); }
     Kept kept = new();
 
-    class Spot { public string name; public Vector3 at; public bool goal, own, aside; }
+    class Spot { public string name; public Vector3 at; public bool goal, own, aside; public Led led; }
+    /// The way to a place along the paths. Its mark goes before the walker, at `now` on the way to where it belongs, `to`.
+    class Led { public Trails.Way way; public int from; public float metres; public Vector3 to, now; }
+    readonly Dictionary<string, Led> ways = new();
+    Trails net;
     readonly List<Spot> spots = new();
     readonly Stack<Spot> spare = new();
 
@@ -34,6 +41,7 @@ public partial class Guide : MonoBehaviour
     Journal journal;
     Notebook notebook;
     Lantern lantern;
+    Rods rods;
     CampSpot[] things = Array.Empty<CampSpot>();
     Vector3 camp;
     Vector3? bank, goalAt;
@@ -97,10 +105,43 @@ public partial class Guide : MonoBehaviour
         Glow.Ground = ground;
         cam = GetComponentInChildren<Camera>();
         eye = cam.transform;
-        (lantern, climber) = (GetComponent<Lantern>(), GetComponent<Climber>());
+        (lantern, climber, rods) = (GetComponent<Lantern>(), GetComponent<Climber>(), GetComponent<Rods>());
         (walker, angler, camper, forage, journal, notebook) = (GetComponent<Walker>(), GetComponent<Angler>(), GetComponent<Camper>(), GetComponent<Forage>(), GetComponent<Journal>(), GetComponent<Notebook>());
         things = FindObjectsByType<CampSpot>(FindObjectsInactive.Include);
         camp = FindAnyObjectByType<Places>().spots.First(s => s.place == Place.Camp).at;
+        net = new Trails(trails.Select(t => t.at), Barred, Shows);
+        ways.Clear();
+    }
+
+    /// Water over the ankles (at 0.35 m the mark still cut a corner of the bay, 11 m beside the path), or a slope one does not walk up: to the hut it led past the path's bends, straight up 58 degrees.
+    bool Barred(Vector2 p)
+    {
+        if (ground.terrainData.GetSteepness(p.x / Landscape.Size + 0.5f, p.y / Landscape.Size + 0.5f) > 30) return true;
+        var at = new Vector3(p.x, 0, p.y);
+        at.y = Height(at);
+        return WaterLevel.Still(at) - at.y > 0.15f;
+    }
+
+    /// No hump of the ground hides a mark there.
+    bool Shows(Vector2 p)
+    {
+        Vector3 from = eye.position, to = On(p) + Vector3.up * 1.6f;
+        float far = (to - from).magnitude;
+        for (float d = 4; d < far - 4; d += 4) if (Vector3.Lerp(from, to, d / far) is var q && Height(q) > q.y) return false;
+        return true;
+    }
+
+    /// Where to walk to get there, or null when the place itself is the mark: near by, from the boat, and where no path leads.
+    Led Along(string name, Vector3 place)
+    {
+        Vector2 here = Flat(transform.position), there = Flat(place);
+        if (Rower.Under || (there - here).sqrMagnitude < 30 * 30) return null;
+        if (!ways.TryGetValue(name, out var led)) ways[name] = led = new();
+        if (led.way == null || (led.way.goal - there).sqrMagnitude > 8 * 8) led.way = net.To(there);
+        if (net.From(led.way, here) is not { } from || from < 0) return null;
+        (led.from, led.metres, led.to) = (from, net.Metres(led.way, from, here), On(net.Ahead(led.way, from, here)));
+        if ((led.now - led.to).sqrMagnitude > 60 * 60) led.now = led.to;
+        return led;
     }
 
     /// Words on screen that speak of a place put a mark there: bright for a while, and it stays among the known ones.
@@ -273,7 +314,7 @@ public partial class Guide : MonoBehaviour
         {
             fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, way = (int)angler.Way, lost = angler.Way == Tackle.Lure && angler.Bare, spares = angler.Spares, nymph = angler.Nymph, cast = kept.cast |= angler.LineOut && (angler.Way == Tackle.Fly || angler.InWater), afloat = angler.LineOut && !angler.Aground, shallow = angler.TooShallow, away = away = !Rower.Under && !atBrook && Inland(), dry = angler.Aground, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
             ate = kept.ate, bait = kept.bait |= Hint.Told("bait") || angler.Way == Tackle.Float && angler.Bait != Angler.None, slept = kept.slept,
-            rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under && angler.LineOut, aboard = Rower.Under, rowing = Rower.Under && Rower.Under.Stowed < 1, moored = Rower.Under && Rower.Under.Sim.Anchor != null, over = Rower.Under && Over(Rower.Under.Sim.At), lamp = lantern && lantern.Busy ? 1 : Lamplight.Set ? 2 : 0, night = Day.Hour is > 19.5f or < 4.5f, brook = far < 25, riffle = far >= 25 && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6,
+            rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under && angler.LineOut, aboard = Rower.Under, rowing = Rower.Under && Rower.Under.Stowed < 1, moored = Rower.Under && Rower.Under.Sim.Anchor != null, over = Rower.Under && Over(Rower.Under.Sim.At), lamp = lantern && lantern.Busy ? 1 : Lamplight.Set ? 2 : 0, night = Day.Hour is > 19.5f or < 4.5f, brook = far < 25, riffle = far >= 25 && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6, camp = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 40 * 40, slung = rods && rods.Slung > 0,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
             ground = Brief(Grounds.Name(Grounds.Now)),
         };
@@ -301,6 +342,7 @@ public partial class Guide : MonoBehaviour
             foreach (var s in spots) if (s.name == name) return;
             if (!spare.TryPop(out var spot)) spot = new Spot();
             (spot.name, spot.at, spot.goal, spot.own) = (name, at, goal, own);
+            spot.led = name != Lands && (goal || own || name == called) ? Along(name, at) : null; // the others show where places lie, not how one gets there
             spots.Add(spot);
         }
         void Add(string name, string as_ = null, bool goal = false)
@@ -337,6 +379,7 @@ public partial class Guide : MonoBehaviour
     {
         (tickAge, calledAge) = (tickAge + dt, calledAge + dt);
         if ((wait -= dt) < 0) { wait = 0.25f; Think(); }
+        foreach (var led in ways.Values) led.now = Vector3.Lerp(led.now, led.to, 1 - Mathf.Exp(-3 * dt));
         // Without marks nothing else led to the bait: the old trunk by the path is seen from the tent (PlacesBuilder), what it is for is not.
         if (rose > 0 && !walker.Gazing && (rose -= dt) <= 0 && Level == 0 && goal.key == "bait") Hint.Once("morning bait", "물가로 가는 길가에 쓰러진 줄기가 있다. 그 곁의 썩은 나무토막을 보고 E로 들추면 지렁이가 있습니다");
         Read(dt);
@@ -490,6 +533,8 @@ public partial class Guide : MonoBehaviour
     /// Dots within which two things are one drawing on the map.
     public const float Together = 40;
     public Vector3? GoalAt => goalAt;
+    /// Where the mark of a place stands now: on the way there, when a path leads to it. For the checks, which walk after it.
+    public Vector3? Mark(string name) => spots.Find(s => s.name == name) is { } s ? s.led?.now ?? s.at : null;
 
     /// Red pencil on the page: the way to the goal, here, the goal, the boat, places heard of and one's own mark; then the key to these signs. `turn` in degrees, clockwise.
     public IEnumerable<(Ink.Icon icon, Vector2 dot, float size, string words, float turn)> OnMap()
@@ -500,9 +545,15 @@ public partial class Guide : MonoBehaviour
         {
             var dot = SketchMap.Dot(s.at);
             if (!s.goal || !SketchMap.Inside(dot)) continue;
-            // Straight there, as the pencil goes.
-            float far = (dot - here).magnitude, turn = 90 - Mathf.Atan2(dot.y - here.y, dot.x - here.x) * Mathf.Rad2Deg;
-            for (float at = 44; at < far - 40; at += 26) if (Vector2.Lerp(here, dot, at / far) is var p && SketchMap.Inside(p)) yield return (Ink.Icon.Dash, p, 20, null, turn);
+            // Along the path, or straight there where none leads.
+            float far = (dot - here).magnitude, at = 44;
+            var last = here;
+            foreach (var next in s.led != null ? net.Points(s.led.way, s.led.from).Select(p => SketchMap.Dot(new Vector3(p.x, 0, p.y))) : new[] { dot })
+            {
+                float step = (next - last).magnitude, turn = 90 - Mathf.Atan2(next.y - last.y, next.x - last.x) * Mathf.Rad2Deg;
+                for (; at < step; at += 26) if (Vector2.Lerp(last, next, at / step) is var p && SketchMap.Inside(p) && (p - dot).magnitude > 40) yield return (Ink.Icon.Dash, p, 20, null, turn);
+                (at, last) = (at - step, next);
+            }
             yield return (Ink.Icon.Ring, dot, 64, s.name, 0);
             close = far < 160; // its ring is enough of a word
         }
@@ -625,7 +676,7 @@ public partial class Guide : MonoBehaviour
             Ink.Text(i % 2 == 0 ? Winds[i / 2] : "|", new Vector2(X(i * 45), y), i % 2 == 0 ? text : text * 0.6f, Fade(Ink.White, Edge(X(i * 45)) * (i % 2 == 0 ? 1 : 0.5f)), 0.5f);
         foreach (var s in spots)
         {
-            var to = s.at - transform.position;
+            var to = (s.led?.now ?? s.at) - transform.position;
             if (Flat(to).magnitude < (s.goal ? InCamp(s.name) ? 0.5f : 4 : s.own ? Near : 25)) continue;
             float px = X(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
             if (s.goal || s.own) px = Mathf.Clamp(px, wide / 2 - half, wide / 2 + half);
@@ -663,10 +714,11 @@ public partial class Guide : MonoBehaviour
     /// A mark over a place, with its name and how far it is; the goal and one's own mark at the edge of the screen when they lie elsewhere.
     void Place_(Spot s, float wide, float high)
     {
-        float far = Flat(s.at - transform.position).magnitude;
+        var mark = s.led?.now ?? s.at;
+        float off = Flat(mark - transform.position).magnitude, far = s.led?.metres ?? off;
         bool now = s.name == called && calledAge < 12, first = s.goal || s.own || now;
         float text = high / 50, rim = high * 0.07f;
-        var v = cam.worldToCameraMatrix.MultiplyPoint(s.at + Vector3.up * (s.name == Lands ? 0.2f : far < 16 ? Mathf.Lerp(0.6f, 1.6f, (far - 4) / 12) : Mathf.Lerp(1.6f, 4, far / 200)));
+        var v = cam.worldToCameraMatrix.MultiplyPoint(mark + Vector3.up * (s.name == Lands ? 0.2f : off < 16 ? Mathf.Lerp(0.6f, 1.6f, (off - 4) / 12) : Mathf.Lerp(1.6f, 4, off / 200)));
         float scale = high / 2 / Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2), ahead = -v.z;
         var p = new Vector2(wide / 2 + v.x / Mathf.Max(ahead, 0.01f) * scale, high / 2 - v.y / Mathf.Max(ahead, 0.01f) * scale);
         bool seen = ahead > 0.5f && p.x > rim && p.x < wide - rim && p.y > rim && p.y < high * 0.72f;

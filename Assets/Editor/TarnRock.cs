@@ -380,18 +380,24 @@ public static class TarnRock
                         if (up(p + way * (tall * like.Slope + 0.55f * scale + back) + aside * (a * 0.38f * like.wide * scale)) < top + 0.3f - spare - Mathf.Max(0, back - 2 * scale) * 0.4f) return false;
                 return true;
             }
-            while (high >= least && !Buried(high)) high -= 0.5f;
-            if (high < least) continue;
-            var s = new Slab { like = like, size = high / like.high, foot = new Vector3(p.x, up(p) - 0.9f, p.y), into = Quaternion.Euler(0, Any(-14, 14), 0) * new Vector3(way.x, 0, way.y), soft = apart < 49 };
-            bool fits = true;
-            for (int a = -2; a <= 2 && fits; a++)
-                for (int b = 0; b <= 2 && fits; b++)
-                {
-                    var q = s.foot + s.Right * (a * s.Wide * 0.24f) + s.into * (b * 0.5f * s.Depth);
-                    var at = new Vector2(q.x, q.z);
-                    fits = !taken(at) && path.All(c => (new Vector2(c.x, c.z) - at).magnitude > 2.9f) && (a == 0 || b == 2 || Mathf.Abs(up(at) - up(p)) < high * (first ? 1.6f : 0.8f));
-                }
-            if (fits) all.Add(s);
+            var into_ = Quaternion.Euler(0, Any(-14, 14), 0) * new Vector3(way.x, 0, way.y);
+            // Lower too until it stands clear of the path: beside it only the small ones have room, and the flanks there stayed bare.
+            for (; high >= least; high -= 0.5f)
+            {
+                if (!Buried(high)) continue;
+                var s = new Slab { like = like, size = high / like.high, foot = new Vector3(p.x, up(p) - 0.9f, p.y), into = into_, soft = apart < 49 };
+                bool fits = true;
+                for (int a = -2; a <= 2 && fits; a++)
+                    for (int b = 0; b <= 2 && fits; b++)
+                    {
+                        var q = s.foot + s.Right * (a * s.Wide * 0.24f) + s.into * (b * 0.5f * s.Depth);
+                        var at = new Vector2(q.x, q.z);
+                        fits = !taken(at) && path.All(c => (new Vector2(c.x, c.z) - at).magnitude > 2.9f) && (a == 0 || b == 2 || Mathf.Abs(up(at) - up(p)) < high * (first ? 1.6f : 0.8f));
+                    }
+                if (!fits) continue;
+                all.Add(s);
+                break;
+            }
         }
         return all;
     }

@@ -197,12 +197,12 @@ public static partial class HandsCheck
     static void Seat() => Run(() => { SeatRows(Tackle.Float); });
     static void SeatLure() => Run(() => { Take(Tackle.Lure); SeatRows(Tackle.Lure); });
     static void SeatFly() => Run(() => { Take(Tackle.Fly); SeatRows(Tackle.Fly); });
-    /// Four fish in the hands and the net from the winding to the lift, as the player sees them.
+    /// The twelve fish in the hands, each as the player sees it and close by; those that come small and large in both sizes.
     static void SeatFish() => Run(() =>
     {
-        (Wide, High, Columns) = (1280, 720, 2);
+        (Wide, High, Columns) = (1280, 720, 4);
         rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        foreach (var (kind, kg) in new[] { ("피라미", 0.02f), ("붕어", 0.15f), ("붕어", 0.3f), ("붕어", 0.5f), ("무지개송어", 0.3f), ("무지개송어", 0.8f), ("산천어", 0.3f), ("쏘가리", 1), ("잉어", 2.8f) })
+        foreach (var (kind, kg) in new[] { ("빙어", 0.02f), ("피라미", 0.03f), ("붕어", 0.15f), ("붕어", 0.4f), ("산천어", 0.2f), ("곤들매기", 0.35f), ("쏘가리", 0.4f), ("쏘가리", 1.2f), (Species.Catfish, 0.4f), (Species.Catfish, 2f), ("무지개송어", 0.35f), ("무지개송어", 1.2f), ("열목어", 1.5f), (Species.Taimen, 6f), ("잉어", 3f), (Species.Eel, 0.6f) })
         {
             Land(kind, kg); Step(3); Seen(Eyes); Near(angler.Cradle, null, 34); Step(6);
         }
@@ -764,12 +764,57 @@ public static partial class HandsCheck
         }
     });
 
-    /// From the net, the line and the water into the hands, every 0.1 s from the eye. Nothing may move the fish but what holds it.
-    static void Handover() => Run(() =>
+    /// The net fetched with the winding button held all the time: no line comes in before the hoop is in the water, and then it does again.
+    static void Fetch() { foreach (float hour in new[] { 11f, 22f }) Fetched(hour); }
+    static void Fetched(float hour) => Run(() =>
     {
-        (Wide, High, Columns) = (800, 450, 5);
+        (Wide, High, Columns) = (640, 360, 6);
         rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        cam.transform.localRotation = Quaternion.Euler(24, 0, 0);
+        ToWater();
+        var walker = player.GetComponent<Walker>();
+        void Level(float down) => cam.transform.localRotation = Quaternion.Euler(walker.Pitch = down, 0, 0); // looking across the lake, as one who fights a fish does
+        Level(2);
+        if (hour > 20) Hour(hour);
+        Call(angler, "NewRig");
+        Call(angler, "Be", Species.Of("무지개송어"), 2.4f);
+        foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
+        var at = player.transform.position + new Vector3(-9, 0, 0);
+        at.y = Of<float>(angler, "waterAt") - 0.25f;
+        angler.Sim.Hook(at, 2.4f, 26);
+        void Wind(float seconds)
+        {
+            for (float t = 0; t < seconds - 1e-4f; t += 0.1f)
+            {
+                for (int i = 0; i < 6; i++)
+                {
+                    if (angler.Sim.Fish == FishState.Hooked) typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, angler.Sim.Net == null ? 0.21f : 0.05f);
+                    angler.Reel = angler.Sim.Fish == FishState.Hooked;
+                    Step(Dt);
+                    cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); // Walker does this in play
+                }
+                Seen(Eyes);
+            }
+        }
+        Wind(0.4f);
+        Set(angler, "netDown", true);
+        float before = angler.Sim.LineLength, took = 0;
+        Wind(0.1f);
+        while (angler.Sim.Net == null && took < 2) { Wind(0.1f); took += 0.1f; }
+        float sunk = angler.Sim.LineLength;
+        Wind(0.6f);
+        float after = angler.Sim.LineLength;
+        Debug.Log($"{(before - sunk < 0.1f && sunk - after > 0.1f && took < 1.6f ? "FETCH right" : "Exception: FETCH wrong")}: line {before:0.00} m at the key, {sunk:0.00} m with the hoop in the water after {took + 0.1f:0.0} s, {after:0.00} m 0.6 s later");
+        for (int i = 0; i < 100 && angler.Sim.Fish == FishState.Hooked; i++) Wind(0.1f);
+        Debug.Log($"FETCH {angler.Sim.Fish}, {angler.NetWhy}, after {panels.Count * 0.1f:0.0} s, the eyes {walker.Pitch:0} degrees down");
+        Wind(3.5f);
+        Sheet($"net-{hour:0}");
+        angler.Reel = false;
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+
+    /// Along the bank until the net has water under it.
+    static void ToWater()
+    {
         Step(Dt);
         for (int i = 0; i < 80 && typeof(Angler).GetMethod("NetHoop", Own).Invoke(angler, null) == null; i++)
         {
@@ -778,7 +823,16 @@ public static partial class HandsCheck
             player.transform.position = p;
             Step(Dt);
         }
-        foreach (var (kind, kg, net) in new[] { ("산천어", 0.3f, false), ("무지개송어", 2.4f, true), ("붕어", 0.5f, false), ("잉어", 5f, false) })
+    }
+
+    /// From the net, the line and the water into the hands, every 0.1 s from the eye. Nothing may move the fish but what holds it.
+    static void Handover() => Run(() =>
+    {
+        (Wide, High, Columns) = (800, 450, 5);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.transform.localRotation = Quaternion.Euler(24, 0, 0);
+        ToWater();
+        foreach (var (kind, kg, net) in new[] { ("산천어", 0.3f, false), ("무지개송어", 2.4f, true), ("붕어", 0.5f, false), (Species.Eel, 0.6f, false), ("잉어", 5f, false) })
         {
             cam.transform.localRotation = Quaternion.Euler(24, 0, 0);
             if (net)
@@ -789,6 +843,12 @@ public static partial class HandsCheck
                 var at = player.transform.position + new Vector3(-3.6f, 0, 0);
                 at.y = Of<float>(angler, "waterAt") - 0.25f;
                 angler.Sim.Hook(at, kg, 26);
+                var tired = typeof(FishingSim).GetProperty("Stamina");
+                void Film(float seconds) { for (float t = 0; t < seconds; t += 0.1f) { for (int i = 0; i < 6; i++) { tired.SetValue(angler.Sim, 0.2f); Step(Dt); } Seen(Eyes); } }
+                Film(0.5f);
+                Set(angler, "netDown", true); Film(1.2f);
+                Set(angler, "netDown", false); Film(1);
+                Sheet($"net-in-out-{kg:0.0}");
                 Set(angler, "netDown", true);
                 angler.Reel = true;
                 for (int i = 0; i < 60 * 25 && angler.Sim.Fish == FishState.Hooked; i++) { typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, 0.05f); Step(Dt); }
@@ -871,6 +931,71 @@ public static partial class HandsCheck
     });
 
     static void Away() { angler.enabled = false; Call(angler, "Stow", false); }
+
+    /// All the hands do before the line lies in the water, every 0.1 s from the eye: bait, fly and lure, rod for rod, down on the forked rests and up, the throws. By day, and what is done most by the lantern.
+    static void Prelude() { foreach (float hour in new[] { 11f, 22f }) Preluded(hour); }
+    static void Preluded(float hour)
+    {
+        bool day = hour < 20;
+        string dark = day ? "" : "-night";
+        void Film(string name, int frames, Action<float> step)
+        {
+            for (int i = 0; i < frames; i++) { step(0.1f); Seen(Eyes); }
+            Sheet(name + dark);
+        }
+        void Start(float down)
+        {
+            (Wide, High, Columns) = (640, 360, 6);
+            rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            cam.transform.localRotation = Quaternion.Euler(down, 0, 0);
+            if (!day) Hour(hour);
+            Step(0.5f);
+        }
+        void Throw(string name)
+        {
+            angler.Hold = true; Step(0.1f);
+            Film(name, 42, s => { if (panels.Count == 9) angler.Hold = false; if (panels.Count == 30) angler.Reel = true; Step(s); });
+            angler.Reel = false; Call(angler, "NewRig"); Step(1);
+        }
+        Run(() =>
+        {
+            Start(12);
+            Away();
+            var baiting = player.GetComponent<Baiting>();
+            baiting.Begin(Food.Worm);
+            Film("before-bait", 30, s => Chore(baiting, s));
+            Chore(baiting, 0.3f); angler.enabled = true; Call(angler, "Stow", true); Step(1.5f);
+            Throw("before-cast-float");
+            if (!day) return;
+            Set(angler, "<Ledger>k__BackingField", true); Call(angler, "NewRig");
+            angler.Sim.Cast(new Vector3(-9, 7, 0));
+            foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
+            Step(4); cam.transform.localRotation = Quaternion.Euler(24, 0, 0); Step(0.5f);
+            // The eyes follow the hand down, as Walker does it in play.
+            var walker = player.GetComponent<Walker>();
+            walker.Pitch = 24;
+            void Followed(float s) { Step(s); cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); }
+            Call(angler, "Lay"); Film("before-lay", 18, Followed);
+            Set(angler, "laid", false); Film("before-take", 18, _ => Followed(0.05f));
+            Set(angler, "<Ledger>k__BackingField", false); Set(angler, "fitting", 0.55f); Set(angler, "fitted", 1f); Call(angler, "NewRig"); Film("before-to-float", 12, Step);
+        });
+        Run(() =>
+        {
+            Start(12);
+            angler.Change(Tackle.Lure); Film("before-float-to-lure", 16, Step); Step(1);
+            Throw("before-cast-lure");
+            if (!day) return;
+            angler.Tie(true); Film("before-lure", 16, Step); Step(1);
+            angler.Change(Tackle.Fly); Film("before-lure-to-fly", 16, Step); Step(1);
+            Set(angler, "fitting", 0.55f); Set(angler, "fitted", 1f); angler.Tie(2); Film("before-fly-box", 16, Step); Step(1);
+            angler.Change(Tackle.Float); Film("before-fly-to-float", 16, Step); Step(1);
+            Away();
+            var tying = player.GetComponent<Tying>();
+            tying.Begin();
+            Film("before-tie", 34, s => Chore(tying, s));
+        });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
 
     static void Bait() => Run(() =>
     {

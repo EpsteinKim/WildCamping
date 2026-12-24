@@ -50,8 +50,8 @@ public partial class Angler
         if (chase != null) Lose();
         bendSpeed += (at - tip).normalized * 5;
         Did?.Invoke(TackleSound.Snag, at);
-        if (hold == Grab.Weed) Teach("weed", "물풀에 걸렸다. 오른쪽 버튼으로 꾸준히 당기면 뜯겨 나옵니다", "물풀에 걸렸다");
-        else Teach("snag", "무언가에 걸렸다. 그만 감고 왼쪽 버튼으로 톡톡 털거나, 반대쪽에서 당겨 보세요", "걸렸다");
+        if (hold == Grab.Weed) Teach("weed", "물풀에 걸렸다. 오른쪽 버튼으로 꾸준히 당기면 뜯겨 나옵니다", "물풀에 걸렸다. 오른쪽 버튼으로 꾸준히 당기세요");
+        else Teach("snag", "무언가에 걸렸다. 그만 감고 왼쪽 버튼으로 톡톡 털거나, 반대쪽에서 당겨 보세요", "걸렸다. 그만 감고 왼쪽 버튼으로 톡톡 터세요" + (waterAt - ground < 1.2f ? ". 얕은 데서는 닿자마자 쉬지 않고 감아야 덜 걸립니다" : ""));
     }
 
     static Vector3 Flat(Vector3 v) => new(v.x, 0, v.z);
@@ -64,7 +64,7 @@ public partial class Angler
         Sim.Drag = !Reel ? 8 : singing < Patience ? Warning + 4 : Parts * 1.5f;
         bendSpeed += (at - tip).normalized * ((Mathf.PerlinNoise(clock * 7, 11) - 0.5f) * pull * 0.8f * dt * 60 * 0.15f);
         strain = pull > 5 ? strain + dt : Mathf.Max(0, strain - dt);
-        if (pull > Warning && !warned) { warned = true; Say(hold == Grab.Weed ? "물풀이 버틴다" : "줄이 운다. 더 감으면 끊어진다"); }
+        if (pull > Warning && !warned) { warned = true; Say(hold == Grab.Weed ? "물풀이 버틴다. 오른쪽 버튼을 놓지 말고 꾸준히 당기세요" : "줄이 운다! 오른쪽 버튼에서 손을 떼고, 왼쪽 버튼으로 톡톡 터세요"); }
         if (hold == Grab.Weed && strain > 1) { Free("물풀이 뜯겨 나왔다"); return; }
         // From another side, or from right above, the hook slips out as it went in.
         if (global::Snag.Slips(Flat(tip - at), caughtWay, tip.y - at.y, pull, hold == Grab.Wood)) Free("다른 쪽에서 당기니 빠져나왔다");

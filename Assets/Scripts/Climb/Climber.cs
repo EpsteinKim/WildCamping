@@ -269,6 +269,7 @@ public class Climber : MonoBehaviour
         // The view: carried by the hips, breathing, rolling a little with the lean, shaking when the grip goes.
         float tremble = 0;
         for (int i = 0; i < 2; i++) tremble = Mathf.Max(tremble, Tremble(i));
+        Grope(dt);
         if (Mathf.Min(Sim.Limbs[0].Strength, Sim.Limbs[1].Strength) < 0.5f) Hint.While("tired", "팔이 떨린다. 두 손으로 큰 턱을 잡고 가만히 매달리면 힘이 돌아온다");
         // One thing at a time, by the seconds spent on rock: the hands were told at the first touch.
         if (clock > 7) Hint.While("climb feet", "Shift 와 버튼  발 옮기기.  발로 서면 팔이 덜 지칩니다");
@@ -290,6 +291,21 @@ public class Climber : MonoBehaviour
         eye.localRotation = Quaternion.Euler(pitch + move * breath * Mathf.Lerp(0.1f, 0.5f, Sim.Effort), 0, roll * move);
         for (int i = 0; i < 2; i++) Arm(i, dt);
         Rope();
+    }
+
+    float groping; // seconds a hand or foot has been held out to where it cannot hold
+    void Grope(float dt)
+    {
+        string why = null;
+        for (int i = 0; i < 4; i++)
+        {
+            var l = Sim.Limbs[i];
+            if (l.State != LimbState.Reaching || i == Sim.PitonHand) continue;
+            if (!l.Hold.Found) why = i < 2 ? "여기는 잡을 턱이 없다. 그대로 누른 채 튀어나온 턱이나 금으로 눈을 옮기세요" : "여기는 발 디딜 턱이 없다. 그대로 누른 채 튀어나온 턱으로 눈을 옮기세요";
+            else if (i < 2 && Vector3.Distance(Sim.Shoulder(i, Sim.Hips), l.Hold.Point) > ClimbSim.ArmReach + 0.05f) why = "턱이 팔보다 멀다   W  몸 올리기   Shift 와 버튼  발 먼저 옮기기";
+        }
+        groping = why == null ? 0 : groping + dt;
+        if (groping > 0.7f) Hint.Offer(why);
     }
 
     float Tremble(int hand)
@@ -372,9 +388,44 @@ public class Climber : MonoBehaviour
         float shake = Tremble(i);
         var hint = Vector3.down * 0.8f + Sim.Right * (side * 0.55f) + Sim.Out * 0.45f;
         pose.Elbow = HandShape.Middle(pose.Shoulder, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, hint + Shake(i * 40 + 3, shake * 0.16f));
+        // An arm that comes up beside the eye keeps clear of it (Gap): shoulder and elbow give way, the hand stays on the rock.
+        for (int n = 0; n < 4; n++)
+        {
+            float above = Nearest(pose.Shoulder, pose.Elbow, eye, out var off), below = Nearest(pose.Elbow, Cuff(pose), eye, out var aside);
+            float lacks = Clear - Mathf.Min(above, below);
+            if (lacks <= 0) break;
+            var give = above < below ? off : aside;
+            give = give.sqrMagnitude > 1e-4f ? give.normalized : (eye.right * side - eye.up).normalized;
+            if (above < Clear) pose.Shoulder = pose.Wrist + Vector3.ClampMagnitude(pose.Shoulder + give * ((Clear - above) * 1.5f) - pose.Wrist, full);
+            hint += give * (lacks * 12);
+            pose.Elbow = HandShape.Middle(pose.Shoulder, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, hint);
+        }
         if (!limb.On) pose.Wrist += Shake(i * 40, shake * 0.004f);
 
         if (i == 0 && Sim.PitonHand < 0 && hatchet) hatchet.gameObject.SetActive(false);
+    }
+
+    /// How far the middle of a sleeve stays from the small window, 10 cm before the eye, through which the picture is seen: nearer than a sleeve is
+    /// thick (7 cm), the window cuts it open and one looks into it.
+    public static float Gap(HandPose pose, Transform eye) => Mathf.Min(Nearest(pose.Shoulder, pose.Elbow, eye, out _), Nearest(pose.Elbow, Cuff(pose), eye, out _));
+
+    const float Clear = 0.085f;
+    static Vector3 Cuff(HandPose pose) => Vector3.Lerp(pose.Elbow, pose.Wrist, 0.85f); // the hand itself stays on the rock, however near
+
+    static float Nearest(Vector3 a, Vector3 b, Transform eye, out Vector3 away)
+    {
+        const float Near = 0.1f;
+        float up = Near * Mathf.Tan(Settings.Now.fieldOfView * 0.5f * Mathf.Deg2Rad), wide = up * 16 / 9;
+        (a, b, away) = (eye.InverseTransformPoint(a), eye.InverseTransformPoint(b), default);
+        float least = 9;
+        for (int i = 0; i <= 16; i++)
+        {
+            var p = Vector3.Lerp(a, b, i / 16f);
+            var off = p - new Vector3(Mathf.Clamp(p.x, -wide, wide), Mathf.Clamp(p.y, -up, up), Near);
+            if (off.magnitude < least) (least, away) = (off.magnitude, off);
+        }
+        away = eye.TransformDirection(away);
+        return least;
     }
 
     readonly List<Vector3> path = new(), fixed_ = new();

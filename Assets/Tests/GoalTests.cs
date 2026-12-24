@@ -85,6 +85,105 @@ public class GoalTests
     }
 
     [Test]
+    public void AFightIsToldAsItGoesUntilItIsDoneRight()
+    {
+        var bout = new Bout();
+        Bout.Act now = default;
+        void Go(float seconds, bool slips, bool winds, bool loose = false, bool near = false, bool novice = false, float worn = 0) { for (float t = 0; t < seconds; t += 0.02f) now = bout.Tick(0.02f, true, slips, winds, loose, near, novice, worn); }
+        void Over() => bout.Tick(0.02f, false, false, false, false, false, false, 0);
+        Go(1, false, false);
+        Assert.That(now, Is.EqualTo(Bout.Act.None), "the strike has words of its own");
+        Go(0.5f, true, true);
+        Assert.That(now, Is.EqualTo(Bout.Act.Let));
+        Go(0.3f, true, false);
+        Assert.That(now, Is.EqualTo(Bout.Act.Stay));
+        Go(1, true, false); Go(0.7f, false, false);
+        Assert.That((now, bout.let), Is.EqualTo((Bout.Act.Again, 1)));
+        Go(1, false, true);
+        Assert.That((now, bout.wound), Is.EqualTo((Bout.Act.None, 1)), "wound when it had stopped");
+        Go(1, false, false, true);
+        Assert.That(now, Is.EqualTo(Bout.Act.Slack));
+        Go(1, false, true, near: true);
+        Assert.That(now, Is.EqualTo(Bout.Act.Lift));
+        for (int i = 0; i < 2; i++) { Go(1.5f, true, false); Go(1.5f, false, true); }
+        Over();
+        Go(6, false, false);
+        Assert.That((now, bout.let, bout.wound), Is.EqualTo((Bout.Act.None, 3, 3)), "learnt: no more words");
+        Go(1, true, true);
+        Assert.That(now, Is.EqualTo(Bout.Act.None));
+        Go(0.1f, true, true, worn: 0.4f);
+        Assert.That(now, Is.EqualTo(Bout.Act.Break), "what is about to lose the fish is said always");
+        Go(2, false, false, true);
+        Assert.That(now, Is.EqualTo(Bout.Act.Slack));
+        Over();
+        Go(6, false, false, novice: true);
+        Assert.That(now, Is.EqualTo(Bout.Act.Wind), "before the first fish always");
+    }
+
+    [Test]
+    public void AFlyCastIsToldUntilItIsLetGoInTime()
+    {
+        var stroke = new Stroke();
+        Stroke.Act now = default;
+        Stroke.Why Cast(float held, float ripeAt, float loaded, float ahead, bool wet = true)
+        {
+            for (float t = 0; t < held; t += 0.02f) now = stroke.Tick(0.02f, true, true, t > ripeAt, 0.8f, 0, 1, 5, false, 9, out _);
+            stroke.Tick(0.02f, false, true, false, loaded, 0, 1, 5, false, 9, out _);
+            stroke.Tick(0.02f, false, false, false, loaded, ahead, 0.7f, 9, wet, 9, out var fell);
+            return fell;
+        }
+        Assert.That((Cast(0.4f, 1.2f, 0, 3), now), Is.EqualTo((Stroke.Why.Early, Stroke.Act.Wait)));
+        Assert.That((Cast(1.5f, 1.2f, 1, 9), now, stroke.good), Is.EqualTo((Stroke.Why.None, Stroke.Act.Loose, 1)));
+        Assert.That(Cast(1.9f, 1.2f, 0.1f, 4), Is.EqualTo(Stroke.Why.Late));
+        Assert.That(Cast(1.9f, 1.2f, 1, 4), Is.EqualTo(Stroke.Why.Late), "the line sank behind");
+        Assert.That(Cast(2.5f, 9, 0.1f, 4), Is.EqualTo(Stroke.Why.Hasty));
+        for (int i = 0; i < 40; i++) now = stroke.Tick(0.02f, false, true, false, 1, 5, 0.9f, 7, false, 9, out _);
+        Assert.That((now, stroke.Tick(0.02f, false, true, false, 1, 5, 0.9f, 10, false, 9, out _)), Is.EqualTo((Stroke.Act.Again, Stroke.Act.Rest)));
+        Assert.That(Cast(1.5f, 1.2f, 1, 9, false), Is.EqualTo(Stroke.Why.Land));
+        Assert.That(Cast(1, 1.2f, 0, 9), Is.EqualTo(Stroke.Why.None), "early, but it went out well enough");
+        Cast(1.5f, 1.2f, 1, 9); Cast(1.5f, 1.2f, 1, 9);
+        Assert.That((Cast(0.4f, 1.2f, 0, 3), now), Is.EqualTo((Stroke.Why.Early, Stroke.Act.None)), "learnt: only what went wrong is said");
+    }
+
+    [Test]
+    public void TheCornerSpeaksOfTheRodInTheHand()
+    {
+        string Keys(Goals.Now s) => Goals.Next(s).keys;
+        Assert.That(Goals.Next(new Goals.Now { way = 2 }).words, Does.Contain("루어"));
+        Assert.That(Keys(new Goals.Now { cast = true, afloat = true, way = 2 }), Does.Contain("감다가"));
+        Assert.That(Keys(new Goals.Now { cast = true, afloat = true, way = 1 }), Does.Contain("파리가 사라지면"));
+        var brook = new Goals.Now { fish = 1, ate = true, bait = true, rod = true, brook = true, way = 1 };
+        Assert.That(Keys(brook), Does.Contain("하나, 둘"));
+        (brook.afloat, brook.nymph) = (true, true);
+        Assert.That(Keys(brook), Does.Contain("털뭉치"));
+    }
+
+    [Test]
+    public void WithoutTheGoalInTheCornerTheHearthIsSpokenOf()
+    {
+        var s = new Goals.Now { fish = 1, bag = true, hearth = true };
+        string At(bool alone = true) => Goals.Beside(s, Goals.Next(s).key, alone).key;
+        Assert.That(At(false), Is.Null, "the corner says it");
+        Assert.That(At(), Is.EqualTo("wood here"));
+        s.log = true;
+        Assert.That(At(), Is.Null, "it is in the hand, which has words of its own");
+        s.laid = true;
+        Assert.That(At(), Is.EqualTo("light here"));
+        s.lit = true;
+        Assert.That(At(), Is.EqualTo("cook here"));
+        s.roasting = true;
+        Assert.That(At(), Is.Null);
+        s = new Goals.Now { fish = 1, ate = true, bait = true, rod = true, riffle = true };
+        Assert.That((At(false), Goals.Next(s).keys), Is.EqualTo(("shallow 개울", "물을 거슬러 깊은 웅덩이까지 올라가기")));
+        s = new Goals.Now { fish = 1, ate = true, bait = true, rod = true, nearing = true };
+        Assert.That(At(false), Is.EqualTo("to 개울"));
+        Assert.That(Goals.Named(Goals.Beside(s, "stream", false).words), Is.EqualTo(Goals.Stream));
+        Assert.That(Goals.Beside(s, "bait", false).key, Is.Null, "not on the way there");
+        (s.nearing, s.brook) = (false, true);
+        Assert.That(At(false), Is.EqualTo("at 개울"));
+    }
+
+    [Test]
     public void WordsThatNameAPlaceLeadThere()
     {
         Assert.That(Goals.Named("비로 개울이 불고 흐려졌다"), Is.EqualTo("개울"));

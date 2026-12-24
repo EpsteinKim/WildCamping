@@ -18,6 +18,8 @@ public class HandHold
     readonly float radius, half;
     readonly bool palm, pinch, over;
     bool across, leaf;
+    /// A fist on something small and light: each finger curled for itself, the index finger a little off the rest.
+    public bool Easy;
     HandPose pose, grip, mixed;
 
     /// Where the wrist is and how far the fingers are bent, in the world. The thing may be drawn larger or smaller; the hand is not.
@@ -28,7 +30,10 @@ public class HandHold
         {
             var other = Regrip.to.Pose(side);
             mixed ??= new HandPose();
-            (mixed.Wrist, mixed.Rotation) = (Vector3.Lerp(held.Wrist, other.Wrist, Regrip.t), Quaternion.Slerp(held.Rotation, other.Rotation, Regrip.t));
+            // The hand turns about what it holds: with wrist and turn each going its own way, the thing left the fingers in between.
+            Vector3 From(HandPose p, HandHold of) => Quaternion.Inverse(p.Rotation) * (of.at - p.Wrist);
+            mixed.Rotation = Quaternion.Slerp(held.Rotation, other.Rotation, Regrip.t);
+            mixed.Wrist = Vector3.Lerp(at, Regrip.to.at, Regrip.t) - mixed.Rotation * Vector3.Lerp(From(held, this), From(other, Regrip.to), Regrip.t);
             mixed.Fingers(held, other, Regrip.t);
             held = mixed;
         }
@@ -103,6 +108,7 @@ public class HandHold
         if (!palm)
         {
             Hands.Fist(pose, side, at, index, back, radius, half);
+            if (Easy) Grips.Ease(pose);
             return pose;
         }
         pose.Rotation = Quaternion.LookRotation(index, Vector3.down);

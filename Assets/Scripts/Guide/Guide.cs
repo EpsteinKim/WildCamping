@@ -14,10 +14,10 @@ public partial class Guide : MonoBehaviour
     public CustomPassVolume glow;
     public Shader ink;
 
-    [Serializable] class Kept { public List<string> heard = new(); public bool slept, boat, bait, rod, ate, cast, marked; public float x, z; }
+    [Serializable] class Kept { public List<string> heard = new(); public bool slept, boat, bait, rod, ate, cast, marked; public float x, z; public Bout bout = new(); public Stroke stroke = new(); }
     Kept kept = new();
 
-    class Spot { public string name; public Vector3 at; public bool goal, own; }
+    class Spot { public string name; public Vector3 at; public bool goal, own, aside; }
     readonly List<Spot> spots = new();
     readonly Stack<Spot> spare = new();
 
@@ -56,12 +56,23 @@ public partial class Guide : MonoBehaviour
         Begin();
         Hint.Shown += Listen;
         if (TryGetComponent<Sleeper>(out var sleeper)) sleeper.FellAsleep += () => kept.slept = true;
-        camper.Ate += _ => kept.ate = true;
+        camper.Ate += _ => Fed();
+        if (TryGetComponent<Kettle>(out var kettle)) kettle.Ate += _ => Fed();
+        if (TryGetComponent<HotStone>(out var stone)) stone.Ate += _ => Fed();
         Save.Part("guide", () => kept, k => { kept = k ?? new(); goal = default; }, k =>
         {
             if (k is { marked: true }) { var at = Land.At(new Vector3(k.x, 0, k.z), out _); (k.x, k.z) = (at.x, at.z); }
             return k;
         });
+    }
+
+    /// The first meal is the end of what was asked for one after the other: what now is said once, and how as well where no goal stands in the corner.
+    void Fed()
+    {
+        kept.ate = true;
+        if (Hint.Told("fed")) return;
+        Think();
+        Hint.Once("fed", $"배를 채웠다. 다음은 {goal.words}{(Level == 0 ? "   " + goal.keys : "")}");
     }
 
     public void Begin()
@@ -100,12 +111,24 @@ public partial class Guide : MonoBehaviour
         return best;
     }
 
+    /// The nearest of the brook's deep still pools; from the camp the one PlacesBuilder.Stands leads the path to. Its mouth lies 80 m nearer, but the water there is 0.2 m deep and nothing bites.
     Vector3 Brookside()
     {
-        Vector2 here = Flat(transform.position), best = Brook.Mouth;
-        foreach (var n in Brook.Down) if ((n.at - here).sqrMagnitude < (best - here).sqrMagnitude) best = n.at;
-        foreach (var n in Brook.Up) if ((n.at - here).sqrMagnitude < (best - here).sqrMagnitude) best = n.at;
-        return On(best);
+        var here = Flat(transform.position);
+        int best = -1;
+        for (int i = 0; i < Brook.Down.Length; i++) if (Brook.Down[i].deep > 0.7f && (best < 0 || (Brook.Down[i].at - here).sqrMagnitude < (Brook.Down[best].at - here).sqrMagnitude)) best = i;
+        // Its lower end: trout stand facing the current, and a cast from below goes up the pool and comes back through it. From its middle the lure flew over its head among the stones.
+        while (best < Brook.Down.Length - 1 && Brook.Down[best].deep > 0.55f) best++;
+        return On(Brook.Down[best].at);
+    }
+
+    bool atBrook;
+    /// Beside the brook, at whatever place of it.
+    bool Beside()
+    {
+        var here = Flat(transform.position);
+        for (int i = 0; i < Brook.Down.Length; i += 8) if ((Brook.Down[i].at - here).sqrMagnitude < 12 * 12) return true; // every four metres
+        return false;
     }
 
     /// Something to be turned over for bait.
@@ -202,7 +225,9 @@ public partial class Guide : MonoBehaviour
         var all = Angler.Catches;
         var sim = camper.fire.Sim;
         int stream = 0, dark = 0;
+        float far = Flat(Brookside() - transform.position).magnitude;
         kinds.Clear();
+        atBrook = Beside();
         foreach (var c in all)
         {
             kinds.Add(c.kind);
@@ -211,9 +236,9 @@ public partial class Guide : MonoBehaviour
         }
         return new Goals.Now
         {
-            fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, cast = kept.cast |= angler.Sim is { LineLength: > 3 }, afloat = angler.Sim is { LineLength: > 3 }, shallow = angler.TooShallow, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
+            fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, way = (int)angler.Way, lost = angler.Way == Tackle.Lure && angler.Bare, nymph = angler.Nymph, cast = kept.cast |= angler.LineOut, afloat = angler.LineOut, shallow = angler.TooShallow, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
             ate = kept.ate, bait = kept.bait |= Hint.Told("bait") || angler.Way == Tackle.Float && angler.Bait != Angler.None, slept = kept.slept,
-            rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under, night = Day.Hour is > 20 or < 4.5f, brook = (Flat(Brookside()) - Flat(transform.position)).sqrMagnitude < 25 * 25,
+            rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under, night = Day.Hour is > 20 or < 4.5f, brook = far < 25, riffle = far >= 25 && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
             ground = Brief(Grounds.Name(Grounds.Now)),
         };
@@ -229,6 +254,8 @@ public partial class Guide : MonoBehaviour
         goal = next;
         if (goal.where == Goals.Bank && (bank == null || (search -= 0.25f) < 0)) { search = 3; if (bank is not { } b || (b - transform.position).magnitude > 60) bank = Bank(); }
         goalAt = Where(goal.where);
+        if (now.lit || now.log && !now.laid) Hint.Drop("물고기를 구우려면"); // done, it came back under the words of the fire
+        if (Goals.Beside(now, goal.key, Level == 0) is { key: { } key } here) Hint.While(key, here.words);
 
         foreach (var s in spots) spare.Push(s);
         spots.Clear();
@@ -269,6 +296,7 @@ public partial class Guide : MonoBehaviour
         (tickAge, calledAge) = (tickAge + dt, calledAge + dt);
         if ((wait -= dt) < 0) { wait = 0.25f; Think(); }
         Read(dt);
+        Casts(dt);
     }
 
     void Update()
@@ -564,6 +592,17 @@ public partial class Guide : MonoBehaviour
         return null;
     }
 
+    /// Where across the screen the rod in the hand passes a sign about p, its leftmost; infinite when it does not. `aside`: the sign has moved already, and a sway of the rod does not send it back.
+    float RodAt(Vector2 p, float half, float tall, float wide, float high, bool aside)
+    {
+        if (!angler || !angler.Rod.gameObject.activeInHierarchy || OnScreen(angler.Rod.position, wide, high) is not { } butt || OnScreen(angler.Tip, wide, high) is not { } tip) return float.PositiveInfinity;
+        float top = Mathf.Max(p.y - tall, Mathf.Min(butt.y, tip.y)), low = Mathf.Min(p.y + tall, Mathf.Max(butt.y, tip.y));
+        if (top > low || Mathf.Abs(butt.y - tip.y) < 1) return float.PositiveInfinity;
+        float X(float y) => Mathf.Lerp(tip.x, butt.x, (y - tip.y) / (butt.y - tip.y));
+        float left = Mathf.Min(X(top), X(low)), right = Mathf.Max(X(top), X(low)), room = tall * (aside ? 1.4f : 0.6f);
+        return p.x + half + room < left || p.x - half - room > right ? float.PositiveInfinity : left;
+    }
+
     /// A mark over a place, with its name and how far it is; the goal and one's own mark at the edge of the screen when they lie elsewhere.
     void Place_(Spot s, float wide, float high)
     {
@@ -600,8 +639,11 @@ public partial class Guide : MonoBehaviour
         }
         // Out of the way of what is being looked at.
         if (!s.goal) alpha *= Mathf.Lerp(0.55f, 1, Mathf.InverseLerp(high * 0.04f, high * 0.12f, (p - new Vector2(wide, high) / 2).magnitude));
-        Ink.Mark(s.own ? Ink.Icon.Cross : Ink.Icon.Diamond, p, text * (first ? 0.85f : 0.6f), Fade(colour, alpha));
+        // The rod in the hand would lie under the words: both stand left of it, the mark as near as it can.
         var under = p + new Vector2(0, -text * 1.25f);
+        float rod = RodAt(under, span / 2, text * 1.5f, wide, high, s.aside);
+        if (s.aside = rod < float.PositiveInfinity) (p.x, under.x) = (Mathf.Min(p.x, rod - text), Mathf.Min(under.x, rod - text * 0.9f - span / 2));
+        Ink.Mark(s.own ? Ink.Icon.Cross : Ink.Icon.Diamond, p, text * (first ? 0.85f : 0.6f), Fade(colour, alpha));
         if (Room(under, span, text) is not { } room) return;
         under = room;
         placed.Add(s.name);

@@ -150,17 +150,18 @@ public class Fish : MonoBehaviour
 
     /// `brown`: how far the water it is in is up and coloured (Spate.At): there it fades into brown, not the clear water's green.
     /// `bottom`: metres of water under the surface there; within about a metre and a half the bed shows through, and the fish fades into it.
-    public void Veil(float hidden, float brown, float bottom = 9)
+    /// `gleam`: how much brighter than its paint a flank turned to the light is just now; its scales are small mirrors.
+    public void Veil(float hidden, float brown, float bottom = 9, float gleam = 0)
     {
         veil = hidden;
-        if (Mathf.Abs(hidden - shownVeil) < 0.02f && Mathf.Abs(brown - shownBrown) < 0.05f && Mathf.Abs(bottom - this.bottom) < 0.2f) return;
-        (shownVeil, shownBrown, this.bottom) = (hidden, brown, bottom);
+        if (Mathf.Abs(hidden - shownVeil) < 0.02f && Mathf.Abs(brown - shownBrown) < 0.05f && Mathf.Abs(bottom - this.bottom) < 0.2f && Mathf.Abs(gleam - shownGleam) < 0.05f) return;
+        (shownVeil, shownBrown, this.bottom, shownGleam) = (hidden, brown, bottom, gleam);
         Own();
         var into = Color.Lerp(Color.Lerp(Bed, Water, Mathf.InverseLerp(1.2f, 3, bottom)), Muddy, Mathf.Clamp01(brown * 1.5f));
-        for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint * tone, into, hidden));
+        for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint * tone, into, hidden) * (1 + gleam));
     }
     static readonly Color Muddy = new(0.13f, 0.09f, 0.045f);
-    float shownBrown;
+    float shownBrown, shownGleam;
 
     Renderer looks;
     /// The nearest picture of the body, for where water runs off it.
@@ -363,7 +364,8 @@ public class Fish : MonoBehaviour
             float h = Mathf.Min(left, 1 / 240f);
             var pivot = Vector3.Lerp(at, lastPivot, (left - h) / dt);
             comSpeed += (Vector3.down * 9.81f - comSpeed * 1.1f) * h;
-            var to = pivot + (com + comSpeed * h - pivot).normalized * below;
+            // Swung in to the hand it goes no further than this to either side: from the rod's tip it went right over the hand, and the arm with it.
+            var to = pivot + Vector3.RotateTowards(Vector3.down, com + comSpeed * h - pivot, 50 * Mathf.Deg2Rad, 0).normalized * below;
             comSpeed = Vector3.ClampMagnitude((to - com) / h, 4);
             com = to;
             twistSpeed += (-twist * 9 - twistSpeed * 1.3f) * h;

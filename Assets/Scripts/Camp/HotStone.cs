@@ -41,6 +41,7 @@ public class HotStone : Chore
         public Vector3 middle;     // of the mesh, in its own space
         public float size, far;    // far: from the middle to where the fingers take it
         public float round;        // radius that the fingers close on
+        public float aside;        // that much beyond its middle: the thumb comes down on a broad piece, not beside it on the stone
         public Transform bones;
         public Camper.OnStick look;
         public SkinnedMeshRenderer[] soft; // what shrinks and curls
@@ -52,7 +53,7 @@ public class HotStone : Chore
     readonly Dictionary<Platter.Piece, Shown> shown = new();
     readonly Queue<(Shown thing, int body)> jobs = new();
     readonly HandHold[] edges = new HandHold[2];
-    readonly Dictionary<float, HandHold> pinches = new();
+    readonly Dictionary<(float, float), HandHold> pinches = new();
     static readonly int Colour = Shader.PropertyToID("_BaseColor"), Smooth = Shader.PropertyToID("_Smoothness");
     MaterialPropertyBlock block;
     Renderer[] looks;
@@ -112,7 +113,21 @@ public class HotStone : Chore
 
     const float Row = 0.1f, Column = 0.118f;
     static Vector3 Place(int slot, bool whole) => new(whole ? 0 : (slot % 2 * 2 - 1) * Column, 0, (slot / 2 - 1) * Row);
-    Platter.Piece Under(Vector3 at) => On.At(Mathf.Clamp(Mathf.RoundToInt(at.z / Row) + 1, 0, 2) * 2 + (at.x > 0 ? 1 : 0));
+    Platter.Piece Under(Vector3 at) => On.At(Mathf.Clamp(Mathf.RoundToInt(at.z / Row) + 1, 0, 2) * 2 + (at.x > 0 ? 1 : 0)) ?? (Room ? null : Nearest(at));
+
+    /// Looked at between the pieces with nothing more to put down, the nearest answers: the empty middle of the stone said nothing at all.
+    Platter.Piece Nearest(Vector3 at)
+    {
+        Platter.Piece best = null;
+        float least = float.MaxValue;
+        foreach (var p in On.pieces)
+        {
+            var off = Place(p.slot, p.whole) - at;
+            off.y = 0;
+            if (off.sqrMagnitude < least) (best, least) = (p, off.sqrMagnitude);
+        }
+        return best;
+    }
 
     /// The next fish in the bag finds room: a small one whole, a larger one as two fillets.
     bool Room
@@ -135,7 +150,7 @@ public class HotStone : Chore
         var piece = Under(at);
         string use = piece is { Edible: true } ? "E  집어 먹기" : Room ? "E  생선 올리기" : "", turn = piece is { Herb: false } ? "왼쪽 버튼  뒤집기" : "";
         // How the piece looked at is doing on its side down, plainly (CookingSim.Line), before what the keys do.
-        string state = piece is { Herb: false, held: false } ? piece.Sim.Is == Doneness.Right ? "다 익었습니다" : piece.Sim.Line(piece.turned) : "";
+        string state = piece is { Herb: false, held: false } ? piece.Sim.Is == Doneness.Right ? (piece.turned ? piece.Sim.Left : piece.Sim.Right).Brown > 1.25f ? "다 익었고 아래쪽이 타기 직전입니다" : "다 익었습니다" : piece.Sim.Line(piece.turned).Replace("불에서 떼세요", "집어 내세요") : ""; // the stick's words; a piece on the stone is taken up, not drawn from the fire
         string keys = use != "" && turn != "" ? use + "   " + turn : use + turn;
         return state != "" && keys != "" ? state + "   " + keys : state + keys;
     }
@@ -296,14 +311,14 @@ public class HotStone : Chore
     /// The elbow beside the hand and a little towards the player, over the stone; and before the mouth, below it to the right.
     static readonly Vector3 Beside = new(0.7f, 0.3f, -0.65f), Below = new(0.62f, -0.6f, -0.5f);
     /// Before the mouth a piece shows its face, in degrees about its length, and its free end points up to the left.
-    const float Lie = -75, Flank = -40, Rolled = -20;
+    const float Lie = -75, Rolled = -20;
 
     /// The fingers come over it from the right and take it at its right end. `raised`: how far it is up before the mouth.
     void Pinch(Shown s, Vector3 middle, Quaternion frame, float closed, float raised = 0)
     {
-        if (!pinches.TryGetValue(s.round, out var hold)) pinches[s.round] = hold = new HandHold(tip, new Vector3(0, 0.3f * s.round + 0.011f, 0), Grasp * Vector3.back, Grasp * Vector3.up, s.round, 0.03f);
+        if (!pinches.TryGetValue((s.round, s.aside), out var hold)) pinches[(s.round, s.aside)] = hold = new HandHold(tip, new Vector3(0, 0.3f * s.round + 0.011f, s.aside), Grasp * Vector3.back, Grasp * Vector3.up, s.round, 0.03f) { Easy = true };
         // Lifted, the fingers slide to its two faces, the thumb on the near one, so that it is seen whole.
-        if (raised > 0 && hold.Regrip.to == null) hold.Regrip.to = HandHold.Pinch(tip, Vector3.zero, Vector3.left, Quaternion.Euler((s.piece.whole ? Flank : Lie) + 12, 0, 0) * Vector3.up, Grips.Knob);
+        if (raised > 0 && hold.Regrip.to == null) hold.Regrip.to = HandHold.Pinch(tip, Vector3.zero, Vector3.left, Quaternion.Euler(Lie + 12, 0, 0) * Vector3.up, Grips.Knob);
         hold.Regrip.t = raised;
         hold.Elbow = Vector3.Slerp(slab.rotation * Beside, Quaternion.Euler(0, eye.eulerAngles.y, 0) * Below, raised);
         tip.SetPositionAndRotation(middle + frame * Vector3.right * s.far + Vector3.up * (0.22f * (1 - closed) + (s.bodies.Length > 1 ? 0.009f : 0)), frame); // in from above, not through the stone
@@ -390,7 +405,7 @@ public class HotStone : Chore
         if (breath > 0.5f && !done) { done = true; steam.transform.position = at; steam.Emit(10); }
         float down = s.piece.whole ? Ease(end + 0.35f, gone, t) : 0; // only bones are left to put down
         at += Vector3.down * (0.5f * down) + before * Vector3.forward * (0.02f * breath);
-        var lie = Quaternion.AngleAxis(s.piece.whole ? Mathf.Lerp(180 + Flank, Flank, Ease(1.75f, 2.1f, along)) : Lie, Vector3.right) * s.rest;
+        var lie = Quaternion.AngleAxis(s.piece.whole ? Mathf.Lerp(180 + Lie, Lie, Ease(1.75f, 2.1f, along)) : Lie, Vector3.right) * s.rest;
         var middle = Vector3.Lerp(start.position, at, raised) + Vector3.up * (0.06f * Mathf.Sin(Mathf.PI * raised));
         if (s.bodies[i].gameObject.activeSelf) Set(s, i, middle, Quaternion.Slerp(start.rotation, before * Quaternion.Euler(0, 0, Rolled) * lie, raised)); // its free end up, for the hand has it from below
         Pinch(s, middle, Quaternion.Slerp(slab.rotation, before * Quaternion.Euler(-12, 0, Rolled), raised), Ease(0, held, t) * (1 - (s.piece.whole ? 0 : Ease(end - 0.3f, gone, t))), raised);
@@ -452,7 +467,14 @@ public class HotStone : Chore
         spit = Mathf.MoveTowards(spit, 0, dt / 1.6f);
         // Water on a hot stone dances and is gone.
         float dancing = Laid ? sim.SlabWet * Mathf.InverseLerp(70, 130, sim.SlabHeat) : 0;
-        if (act != Act.Eat) steam.transform.position = slab.position + Vector3.up * 0.03f;
+        // The smoke rises from the piece that gives the most of it: the one burning shows itself while one looks at another.
+        Shown smoky = null; float most = 0.05f;
+        foreach (var p in On.pieces)
+        {
+            float k = p.held ? 0 : p.Herb ? Mathf.InverseLerp(3, 5, p.cooked) * 0.5f : p.Sim.Smoke;
+            if (k > most && shown.TryGetValue(p, out var s)) (smoky, most) = (s, k);
+        }
+        if (act != Act.Eat) steam.transform.position = (smoky != null ? Middle(smoky, 0) : slab.position) + Vector3.up * 0.03f;
         var rate = steam.emission;
         rate.rateOverTime = On.Steam * 12 + On.Smoke * 24 + dancing * 26;
         var main = steam.main;
@@ -495,8 +517,20 @@ public class HotStone : Chore
         if (now <= s.told) return;
         s.told = now;
         if (act == Act.Eat || (eye.position - slab.position).sqrMagnitude > 3 * 3) return;
-        Hint.Say(now == 2 ? "김에 매캐한 탄내가 섞인다" : p.food switch { Food.Garlic => "산마늘 향이 알싸하게 퍼진다", Food.Berries => "베리가 터지며 달큰한 김이 오른다", Food.Mushroom => "버섯에서 구수한 흙내가 올라온다", _ => "아래쪽에서 노릇하게 익는 냄새가 올라온다" });
+        Hint.Say(now == 2 ? Where(s) + Name(p.food) + "에서 매캐한 탄내가 난다. 연기 나는 조각을 뒤집거나 집으세요" : p.food switch { Food.Garlic => "산마늘 향이 알싸하게 퍼진다", Food.Berries => "베리가 터지며 달큰한 김이 오른다", Food.Mushroom => "버섯에서 구수한 흙내가 올라온다", _ => "아래쪽에서 노릇하게 익는 냄새가 올라온다" });
     }
+
+    /// Which of several it is, from where the player is: "먼 쪽 왼쪽 " and the like; nothing when it lies alone.
+    string Where(Shown s)
+    {
+        if (On.pieces.Count < 2) return "";
+        var off = Middle(s, 0) - slab.position;
+        var ahead = Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
+        float across = Vector3.Dot(off, eye.right), along = Vector3.Dot(off, ahead);
+        return (along > 0.05f ? "먼 쪽 " : along < -0.05f ? "가까운 쪽 " : "") + (across < -0.03f ? "왼쪽 " : across > 0.03f ? "오른쪽 " : "가운데 ");
+    }
+
+    static string Name(Food food) => food switch { Food.Garlic => "산마늘", Food.Berries => "베리", Food.Mushroom => "버섯", _ => "생선" };
 
     Shown See(Platter.Piece piece)
     {
@@ -523,7 +557,7 @@ public class HotStone : Chore
             s.rest = Quaternion.LookRotation(Vector3.left, Vector3.forward);
             s.high = box.extents.x * s.size;
             s.places = new[] { place + Vector3.up * s.high };
-            s.round = piece.whole ? 0.02f : 0.026f; // at the root of the tail
+            (s.round, s.aside) = (0.02f, piece.whole ? 0 : 0.02f); // a whole one at the root of its tail
             s.far = box.extents.z * s.size - (piece.whole ? 0.17f * box.size.z * s.size : 0.022f);
             return s;
         }

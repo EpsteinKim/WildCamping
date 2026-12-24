@@ -462,6 +462,7 @@ public static class NightCheck
     /// Afloat 25 m out at noon with someone rowing (HandsCheck.Chores): a stroke in five pictures, the eye turned down along the right side, to the oar and what the water mirrors of the hull.
     public static void Row()
     {
+        BoatBuilder.Wake(); // as the builder makes it now
         Open("row", 12, _ => true);
         angler.enabled = false;
         Call(angler, "Stow", false);
@@ -484,18 +485,20 @@ public static class NightCheck
         Set(rings, "wait", float.MaxValue); // no rises
         var drops = (ParticleSystem)rings.GetType().GetField("spray", Own).GetValue(rings);
         float dipped = -1, lifted = -1;
+        var look = Quaternion.Euler(38, 80, 0); // down along the side
         boat.Dipped += (_, _) => (dipped, lifted) = (0, -1);
         boat.Lifted += (_, _) => lifted = 0;
         void Go()
         {
-            boat.Sim.Row(1, 1); boat.Tick(Dt); cam.transform.localRotation = Quaternion.Euler(38, 80, 0); Call(rower, "Sit", Dt); rower.Tick(Dt, default); hands.Draw(Dt);
+            boat.Sim.Row(1, 1); boat.Tick(Dt); cam.transform.localRotation = look; Call(rower, "Sit", Dt); rower.Tick(Dt, default); hands.Draw(Dt);
             rings.Tick(Dt); drops.Simulate(Dt, true, false, false);
             if (dipped >= 0) dipped += Dt;
             if (lifted >= 0) lifted += Dt;
         }
         for (float t = 0; t < 6; t += Dt) Go();
-        foreach (var (name, when) in new (string, System.Func<bool>)[] { ("0-dip", () => dipped is > 0.05f and < 0.1f), ("1-drive", () => dipped > 0.5f && lifted < 0), ("2-lift", () => lifted is > 0.08f and < 0.13f), ("3-drip", () => lifted > 0.4f), ("4-back", () => lifted > 0.8f) })
+        foreach (var (name, when) in new (string, System.Func<bool>)[] { ("0-dip", () => dipped is > 0.05f and < 0.1f), ("2-lift", () => lifted is > 0.08f and < 0.13f), ("3-drip", () => lifted > 0.4f), ("4-back", () => lifted > 0.8f), ("5-wake", () => dipped is > 0.3f and < 0.4f) })
         {
+            if (name == "5-wake") look = Quaternion.Euler(16, 30, 0); // a rower faces aft: past the stern, along one arm of the wake
             for (int i = 0; i < 600 && !when(); i++) Go();
             Shot(name);
         }

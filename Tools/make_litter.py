@@ -50,7 +50,10 @@ bare, light, n, high = picture(L, 2048, [(soil, skin('soil', f'{src}/forrest_gro
     (cones, skin('cone', None, colour=(.105, .064, .036))), (moss, green())])
 old = np.empty(len(scan.pixels), np.float32); scan.pixels.foreach_get(old); old = old.reshape(-1, 4)[:, :3]; old = np.where(old <= .04045, old / 12.92, ((old + .055) / 1.055) ** 2.4).mean(0)
 colour = bare * np.clip(light, .2, 1.5)[..., None]; tone = colour @ LUM; colour *= np.clip(tone / soft(tone), .3, 3)[..., None] ** .7; # single things keep their place against the rest a few steps off, where the small pictures even them out
-colour *= old * V(.80, .95, 1.02) / colour.mean((0, 1)); save('forest_d.jpg', coded(colour)); n[..., :2] *= .8; n /= np.linalg.norm(n, axis=-1, keepdims=True); save('forest_n.jpg', n * .5 + .5)
+colour *= old * V(.80, .95, 1.02) / colour.mean((0, 1))
+# Needles that lie rot to a dark red brown; twigs without bark go grey and stay pale. As pale as the scan's soil the floor looked like sand in the sun (colours of photographs under spruces: red 1.4 to 1.7 of the green, blue .6).
+ramp = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); twig = (ramp(1.22, 1.08, colour[..., 0] / np.maximum(colour[..., 1], 1e-4)) * ramp(.05, .10, colour @ LUM))[..., None]
+colour *= V(.74, .69, .66) * (1 - twig) + twig; save('forest_d.jpg', coded(colour)); n[..., :2] *= .8; n /= np.linalg.norm(n, axis=-1, keepdims=True); save('forest_n.jpg', n * .5 + .5)
 save('forest_m.jpg', np.dstack([np.full(light.shape, .11), np.clip(.35 + .6 * light, 0, 1), np.clip(.14 + .62 * share(high, 4, 96), 0, 1)])); tone = colour @ LUM; print('LITTER colour', colour.mean((0, 1)).round(3), 'tone 5/50/95', np.percentile(tone, (5, 50, 95)).round(3), 'height m', np.percentile(high, (1, 50, 99)).round(3))
 
 # ---------------------------------------------------------------- moss

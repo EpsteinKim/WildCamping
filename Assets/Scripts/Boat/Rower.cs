@@ -54,7 +54,7 @@ public class Rower : Chore
             case Act.Row: return ashore && (resting > 0.3f || boat.Sim.Aground > 0) ? "E  내리기" : resting > 2.5f && resting < 8 ? "E  노 거두고 낚시하기" : "";
             // Out of the way of the float after a moment; a look down at the oars brings it back.
             // With an anchor aboard, E looking ahead is the anchor's; the oars are W, or E looking down at them: one E at a time.
-            case Act.Idle: return Loose && (offered > 0 && !GetComponent<Anchoring>() || walker.Pitch > 32) ? "E  노 잡기" : "";
+            case Act.Idle: return !(TryGetComponent<Anchoring>(out var anchor) && anchor.Moving) && Loose && (offered > 0 && !anchor || walker.Pitch > 32) ? "E  노 잡기" : "";
             default: return "";
         }
     }

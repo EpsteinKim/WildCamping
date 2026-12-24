@@ -262,6 +262,7 @@ public class Climber : MonoBehaviour
         clock += dt;
         input.Eye = eye.position;
         input.Look = eye.forward;
+        bool driving = Sim.PitonHand >= 0 && Sim.Limbs[Sim.PitonHand].Time < ClimbSim.Struck, pulling = Sim.Pulled != null;
         Sim.Tick(dt, input);
         if (Sim.State is ClimbState.Standing or ClimbState.Dead) { Leave(); return; }
 
@@ -272,10 +273,11 @@ public class Climber : MonoBehaviour
         // One thing at a time, by the seconds spent on rock: the hands were told at the first touch.
         if (clock > 7) Hint.While("climb feet", "Shift 와 버튼  발 옮기기.  발로 서면 팔이 덜 지칩니다");
         if (clock > 22) Hint.While("climb lean", "W S  몸 올리고 내리기   A D  옆으로 기울이기   바닥 가까이에서 E  내려서기");
-        if (clock > 40) Hint.While("climb piton", "바위틈을 보고 F를 누르고 있으면 피톤(쇠못)을 박습니다. 떨어지면 거기 건 줄이 잡아 줍니다");
+        if (clock > 40) Hint.While("climb piton", "갈라진 바위틈을 보고 F를 누르고 있으면 도끼로 다섯 번 쳐 피톤(쇠못)을 박습니다. 떨어지면 거기 건 줄이 잡아 줍니다");
         driven = input.Piton && (driven || Sim.PitonHand >= 0 || Sim.Carried == 0);
         float asked = asking;
         asking = input.Piton && !driven ? asking + dt : 0;
+        if (driving && Sim.PitonHand < 0 && !input.Piton && Sim.State == ClimbState.OnWall) Say($"피톤이 {(pulling ? "아직 안 빠졌다" : "덜 박혔다")}. 다섯 번 칠 때까지 F를 누르고 있으세요");
         if (asked < 0.8f && asking >= 0.8f) Say("여기는 피톤이 안 들어간다. 두 손으로 잡은 채, 갈라진 바위틈을 보고 F를 누르고 있으세요");
         float breath = Mathf.Sin(Sim.BreathPhase * Mathf.PI * 2);
         sway = Vector3.Lerp(sway, Vector3.zero, 1 - Mathf.Exp(-7 * dt));

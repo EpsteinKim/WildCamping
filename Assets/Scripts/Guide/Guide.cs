@@ -213,7 +213,7 @@ public partial class Guide : MonoBehaviour
         {
             fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, cast = kept.cast |= angler.Sim is { LineLength: > 3 }, afloat = angler.Sim is { LineLength: > 3 }, shallow = angler.TooShallow, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
             ate = kept.ate, bait = kept.bait |= Hint.Told("bait") || angler.Way == Tackle.Float && angler.Bait != Angler.None, slept = kept.slept,
-            rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under, night = Day.Hour is > 20 or < 4.5f,
+            rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under, night = Day.Hour is > 20 or < 4.5f, brook = (Flat(Brookside()) - Flat(transform.position)).sqrMagnitude < 25 * 25,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
             ground = Brief(Grounds.Name(Grounds.Now)),
         };
@@ -290,9 +290,9 @@ public partial class Guide : MonoBehaviour
         if (Level > 0 && !Quiet && !journal.Map)
         {
             if ((seen -= dt) < 0) { seen = 0.1f; Outline(all); }
-            if ((played += dt) > 25 && !Busy) Hint.While("look round", "V를 누르고 있으면 둘레에서 쓸 수 있는 것과 갈 곳이 보입니다");
+            if ((played += dt) > 25 && !Busy) Hint.While("look round", "V 누르고 있기  둘레에서 쓸 수 있는 것과 갈 곳 보기");
             float away = played > 60 && !Busy && goalAt is { } to ? Flat(to - transform.position).magnitude : 0;
-            if (away > 100) Hint.While("run", "먼 곳은 Shift를 누르고 달려가세요");
+            if (away > 100) Hint.While("run", "갈 곳이 멉니다   Shift  달리기");
             if (away > 150 && Hint.Told("run")) Hint.While("map", "M  지도를 펴면 내 자리와 갈 곳이 보입니다. 길 곁의 돌탑을 따라가도 됩니다");
         }
         Pencil();

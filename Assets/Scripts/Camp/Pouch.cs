@@ -84,6 +84,7 @@ public class Pouch : Chore
     public override string Offer(CampSpot spot)
     {
         if (!open) return "";
+        if (handing.Busy) return handing.Away ? "넣는 중" : "";
         if (All == 0) return "주머니가 비어 있습니다. 숲과 물가에서 E로 주운 것이 담깁니다   Tab  접기";
         if (OnFly) return Hatches.Name(FlyAt(chosen - things.Count)) + "   E  플라이 낚싯대에 달기" + (All > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         string name = Name(things[chosen]);

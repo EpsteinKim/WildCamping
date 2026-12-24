@@ -166,7 +166,7 @@ public static class TarnBuilder
     /// Fifty degrees steep it was neither wall nor scree and looked like mud whatever was painted on it. In its place there is a wall, and against its foot what fell from it, as steep as loose stone lies.
     static readonly (int step, float off, float high, int like, float turn)[][] Flanks =
     {
-        new[] { (129, 14.5f, 8.5f, 2, 8f), (131, 16.5f, 12.5f, 3, -4f), (133, 15.5f, 5.5f, 9, 10f) },
+        new[] { (129, 14.5f, 8.5f, 2, 8f), (130, 17.5f, 15.5f, 6, 6f), (133, 15.5f, 9.5f, 3, -6f) },
         new[] { (180, 18.5f, 0f, 0, 0f), (185, 18, 0, 0, 0), (188, 15, 0, 0, 0), (191, 14.5f, 15, 6, 6), (194, 11, 16, 4, -5), (198, 9.5f, 17, 9, 4), (202, 9.8f, 18, 1, -6), (206, 9.5f, 16, 7, 5) },
     };
     const float Lies = 0.62f; // 32 degrees
@@ -175,7 +175,7 @@ public static class TarnBuilder
     {
         var into = Vector3.Cross(Vector3.up, Vector3.Scale(steps[f.step + 2] - steps[f.step - 2], new Vector3(1, 0, 1)).normalized);
         var like = WallBuilder.Pitches[f.like];
-        return new TarnRock.Slab { like = like, size = f.high / like.high, foot = steps[f.step] + into * f.off + Vector3.up * ((f.off - Half) * Lies - 0.6f), into = Quaternion.Euler(0, f.turn, 0) * into };
+        return new TarnRock.Slab { like = like, buried = f.high > 14, size = f.high / like.high, foot = steps[f.step] + into * f.off + Vector3.up * ((f.off - Half) * Lies - 0.6f), into = Quaternion.Euler(0, f.turn, 0) * into };
     });
 
     /// Round the first of them nothing is left to chance: the dice had put a box with two lids of snow there, and a boulder on its edge.
@@ -201,7 +201,7 @@ public static class TarnBuilder
             float lies = Mathf.Lerp(steps[near].y, steps[near + (past > 0 ? 1 : -1)].y, Mathf.Abs(past) / 2) + (right - Half) * Lies + (Noise(p, 6, 47) - 0.45f) * 1.8f * Soft(Half, wall, right); // in cones
             float cone = lies - Lies * Mathf.Max(0, Vector2.Dot(At(first) - p, Along(first)), Vector2.Dot(p - At(last), Along(last)));
             float laid = Mathf.Max(Mathf.Min(y, lies), Mathf.Lerp(cone, y, Soft(3, 7, cone - y))); // into the abyss beside the ridge nothing is heaped
-            float share = Soft(first - 5, first - 2, k_) * Soft(last + 2, last, k_) * Soft(Half, Half + 0.6f, right) * Soft(wall + 1.2f, wall + 0.3f, right);
+            float share = Soft(first - 5, first - 2, k_) * Soft(last + 2, last, k_) * Soft(Half, Half + 0.6f, right) * Soft(wall + (flank[b - 1].high > 0 ? 1.2f : 6), wall + 0.3f, right); // without a wall it ended in a comb, one tooth to a cell
             y = Mathf.Lerp(y, laid, share);
         }
         return y;
@@ -578,7 +578,7 @@ public static class TarnBuilder
         var ledges = WallBuilder.Ways.SelectMany(w => w.Zip(w.Skip(1), (a, b) => (a: new Vector2(a.x, a.z), b: new Vector2(b.x, b.z)))).Where(s => s.a.x < Land.North.x - 60).ToArray();
         bool Ledge(Vector2 p, float room) => ledges.Any(s => (p - Vector2.Lerp(s.a, s.b, Mathf.Clamp01(Vector2.Dot(p - s.a, s.b - s.a) / Mathf.Max(0.01f, (s.b - s.a).sqrMagnitude)))).magnitude < 2 + room);
         // On the brink of a drop, half of it over nothing, a large one hung there as if glued on: the ground under it may not bend away.
-        bool Brink(Vector2 p, float size) => size > 0.5f && Enumerable.Range(0, 4).Any(i => { var d = new Vector2(Mathf.Sin(i * Mathf.PI / 4), Mathf.Cos(i * Mathf.PI / 4)) * (1.2f * size); return Y(p.x, p.y) - (Y(p.x + d.x, p.y + d.y) + Y(p.x - d.x, p.y - d.y)) / 2 > 0.35f * size; });
+        bool Brink(Vector2 p, float size) => size > 1.2f && Steep(p) > GroundBuilder.StonesUpTo || size > 0.5f && Enumerable.Range(0, 4).Any(i => { var d = new Vector2(Mathf.Sin(i * Mathf.PI / 4), Mathf.Cos(i * Mathf.PI / 4)) * (1.2f * size); return Y(p.x, p.y) - (Y(p.x + d.x, p.y + d.y) + Y(p.x - d.x, p.y - d.y)) / 2 > 0.35f * size; });
         bool Open(Vector2 p, float room) => !Brink(p, room) && (p - Camp).magnitude > 5 + room && steps.All(s => (new Vector2(s.x, s.z) - p).magnitude > Half + 0.6f + room) && !Ledge(p, room);
         bool Beach(Vector2 p) => Vector2.Dot((p - Tarn.Centre).normalized, ToCamp) > 0.86f;
         // Blocks from the headwall crowd the mountain's side; small ones line the rest. The gravel by the camp stays free for feet and float.

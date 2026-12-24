@@ -103,7 +103,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         h.colour *= lerp(1, float3(0.85, 0.5, 0.36), saturate((0.48 - large.mask.b + (near.r - near.b) * 0.5) * 3.5) * 0.8); // iron and dirt gather where it is low, as red as the mountain beside it
         broad = large.mask.b;
         h.slope += large.slope * 0.6; h.mask.g *= large.mask.g * min(1, pit); h.colour *= pit;
-        crumbs = lerp(crumbs, (h.mask.b + large.mask.b - 1) * 0.8, hold); // from above the snow's edge was drawn out down the steep faces
+        // Near by the snow ends in lumps a hand wide with a few crumbs, not along the grain of the rock, which frayed it into hair. It lies only on what is nearly level, so from above is right.
+        crumbs = lerp(crumbs, (SAMPLE_TEXTURE2D_LOD(_HoldM, STONE_SAMPLER, p.xz / 2.6, 5.5).b - 0.5) * 2.2 + (SAMPLE_TEXTURE2D_LOD(_HoldM, STONE_SAMPLER, p.xz / 0.9, 3.5).b - 0.5) * 0.5, hold);
         k = Mix(k, h, hold);
     }
     k.colour = lerp(Grey(k.colour).xxx, k.colour, lerp(0.45, 0.8, hold)) * tint;
@@ -111,6 +112,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     k.colour /= 1 + max(0, Grey(k.colour) - lerp(0.2, 0.13, home)) * lerp(3, 7, home);
     // The practice cliff is of the same stone as the boulders at its foot (blue; make_cliff_back.py).
     k.colour = lerp(k.colour, Grey(k.colour) * float3(1.09, 1.07, 1.03), 0.95 * home);
+    // One picture's dark spots, equally thick everywhere, were a printed cloth: the crust stands thick here and is gone three steps on, and water has drawn dark bands down what is steep.
+    UNITY_BRANCH if (home > 0)
+    {
+        float bald = smoothstep(0.44, 0.62, Cloud(q / 14).r + (k.mask.b - 0.5) * 0.25), runs = Cloud(float2((p.x + p.z * 0.8) / 6, p.y / 70)).b + (k.mask.b - 0.5) * 0.15;
+        k.colour = lerp(k.colour, 0.16 * Grey(tint) * float3(1.12, 1.07, 1), 0.6 * bald * home);
+        k.colour *= lerp(1, 0.55, smoothstep(0.55, 0.7, runs) * saturate((0.6 - n.y) / 0.4) * home);
+    }
     // The practice cliff's own scan is soft and blotched seen from near: the relief of the stone gives it its edges back.
     float practice = home * saturate((16 - away) / 8) * (1 - hold);
     UNITY_BRANCH if (practice > 0)
@@ -162,12 +170,16 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float wide = lerp(-0.012, 0.007, smoothstep(0.35, 0.65, broad)), open_ = smoothstep(wide + 0.014, wide, off) * smoothstep(0.2, 0.45, steep) * hold;
         k.colour *= lerp(1, 0.3, open_); k.mask.g *= lerp(1, 0.4, open_);
     }
-    float snow = smoothstep(540, 900, p.y + (near.r - 0.5) * 160), up = facing.y * 0.4 + n.y * 0.6;
-    float white = smoothstep(0, 0.16, snow * 0.42 + up - 1.02 + crumbs * 0.35 - k.mask.b * 0.1 - 0.5 * hold * saturate(input.color.g - 0.6)) * step(0.01, snow);
-    surfaceData.baseColor = lerp(saturate(k.colour * lerp(0.72, 1, open)), lerp(0.82, 0.62 + 0.2 * k.mask.b, hold), white);
+    // Within reach snow has a body: it covers the grain of the rock under it, ends in a rounded rim and not in the rock's own crumbs, and takes light from the stone beside it. Before, it was white paint.
+    float snow = smoothstep(540, 900, p.y + (near.r - 0.5) * 160), up = lerp(n.y, facing.y, lerp(0.4, 0.03, hold));
+    float lies = snow * 0.42 + up - 1.02 + crumbs * lerp(0.35, 0.25, hold) - k.mask.b * lerp(0.1, 0.02, hold) - 0.5 * hold * saturate(input.color.g - 0.6);
+    float white = smoothstep(0, lerp(0.16, 0.08, hold), lies) * step(0.01, snow), thick = smoothstep(0, 0.3, lies) * white * hold;
+    float3 rx = cross(sy, n), ry = cross(n, sx); float turned = dot(sx, rx);
+    float3 rim = (ddx(thick) * rx + ddy(thick) * ry) * 0.03 * sign(turned) / max(abs(turned), 1e-9); rim /= max(1, length(rim)); // three centimetres where it is deepest
+    surfaceData.baseColor = lerp(saturate(k.colour * lerp(0.72, 1, open)), lerp(0.82, lerp(0.62 + 0.2 * k.mask.b, 0.8, thick), hold), white);
     surfaceData.perceptualSmoothness = lerp(k.mask.r * 0.35, 0.3, white);
-    surfaceData.ambientOcclusion = lerp(k.mask.g * saturate(0.55 + edge), 1, white) * lerp(0.45, 1, open);
-    surfaceData.normalWS = normalize(lerp(facing, n, white * lerp(0.7, 0.4, hold)));
+    surfaceData.ambientOcclusion = lerp(k.mask.g * saturate(0.55 + edge), 1, white) * lerp(0.45, 1, open) * (1 - 0.45 * hold * step(0.01, snow) * smoothstep(-0.12, 0, lies) * (1 - white));
+    surfaceData.normalWS = normalize(lerp(facing, n, white * lerp(0.7, lerp(0.4, 0.95, thick), hold)) - rim);
     Soak(Wet(p), surfaceData.normalWS.y, 1 - white, surfaceData.baseColor, surfaceData.perceptualSmoothness);
     // The practice cliff stands in the wood.
     UNITY_BRANCH if (SkyShare() < 1 && input.color.b * input.color.r > 0) Shade(input.color.b * step(0.01, input.color.r) * Among(p.xz, 4).x, surfaceData);

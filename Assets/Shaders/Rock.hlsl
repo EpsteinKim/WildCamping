@@ -93,10 +93,17 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     }
     // Within arm's reach the grain of the stone itself.
     float grain = saturate((2.6 - away) / 1.6);
-    UNITY_BRANCH if (grain > 0)
+    UNITY_BRANCH if (grain > 0 && hold > 0)
     {
-        float4 g;
-        UNITY_BRANCH if (hold > 0) g = Grain(_HoldN, _HoldM, 0.47, p, sx, sy, lie); else g = Grain(_CliffN, _CliffM, 0.37, p, sx, sy, lie);
+        // The same picture at a quarter of its size: crystals and the rims of the lichen.
+        Look f = Hold(_HoldD, _HoldN, _HoldM, 0.47, p + 0.7, sx, sy, lie);
+        k.slope += f.slope * grain;
+        k.colour *= lerp(1, Grey(f.colour) / 0.28, 0.75 * grain) * (1 + (f.mask.b - 0.5) * 0.4 * grain);
+        k.mask.b = lerp(k.mask.b, (k.mask.b + f.mask.b) * 0.5, 0.6 * grain);
+    }
+    else UNITY_BRANCH if (grain > 0)
+    {
+        float4 g = Grain(_CliffN, _CliffM, 0.37, p, sx, sy, lie);
         k.slope += g.xyz * grain;
         k.colour *= 1 + (g.w - 0.5) * 0.9 * grain;
     }
@@ -119,10 +126,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 
     float snow = smoothstep(540, 900, p.y + (near.r - 0.5) * 160), up = facing.y * 0.4 + n.y * 0.6;
     float white = smoothstep(0, 0.16, snow * 0.42 + up - 1.02 + crumbs * 0.35 - k.mask.b * 0.1) * step(0.01, snow);
-    surfaceData.baseColor = lerp(saturate(k.colour * lerp(0.72, 1, open)), 0.82, white);
+    surfaceData.baseColor = lerp(saturate(k.colour * lerp(0.72, 1, open)), lerp(0.82, 0.62 + 0.2 * k.mask.b, hold), white);
     surfaceData.perceptualSmoothness = lerp(k.mask.r * 0.35, 0.3, white);
     surfaceData.ambientOcclusion = lerp(k.mask.g * saturate(0.55 + edge), 1, white) * lerp(0.45, 1, open);
-    surfaceData.normalWS = normalize(lerp(facing, n, white * 0.7));
+    surfaceData.normalWS = normalize(lerp(facing, n, white * lerp(0.7, 0.4, hold)));
     Soak(Wet(p), surfaceData.normalWS.y, 1 - white, surfaceData.baseColor, surfaceData.perceptualSmoothness);
     // The practice cliff stands in the wood.
     UNITY_BRANCH if (SkyShare() < 1 && input.color.b * input.color.r > 0) Shade(input.color.b * step(0.01, input.color.r) * Among(p.xz, 4).x, surfaceData);

@@ -82,6 +82,8 @@ Shader "WildCamping/Veil"
                         before = next;
                     }
                 }
+                // Whoever stands in the rain sees neither shafts nor how far it has come: they were upright bands in the sky.
+                rain = lerp(rain, _Rain.x * max(0, until - from), saturate(2 * _Rain.x));
                 float thin = exp(-rain * Thick);
                 float3 up = EvaluateAmbientProbe(float3(0, 1, 0)), down = EvaluateAmbientProbe(float3(0, -1, 0));
                 float ahead = dot(v, _SunWay.xyz);
@@ -90,6 +92,8 @@ Shader "WildCamping/Veil"
                 float3 grey = lerp(Luminance(around) * float3(0.9, 1, 1.13), around, saturate(around.b / max(around.r, 1e-6) - 1.26)) + _SunLight.rgb * (0.04 + 0.3 * pow(saturate(ahead), 8));
                 // Over the ridges the cloud is seen edge on into the light beyond, and the lake mirrors that band, until drops break its mirror.
                 if (onLake || depth == UNITY_RAW_FAR_CLIP_VALUE) grey *= 1 + 0.4 * exp(-6 * abs(v.y)) * (onLake ? 1 - saturate(_Rain.x) : 1);
+                // The cloud over the rain is thicker in places.
+                if (depth == UNITY_RAW_FAR_CLIP_VALUE && !onLake) grey *= 1 + 0.22 * smoothstep(0.05, 0.4, v.y) * (0.5 - Grain(float3((eye.xz + v.xz * Ceiling / max(v.y, 0.05)) / 9000 - _Spell.x * 0.15, 0.4)));
                 float4 sum = float4(grey * (1 - thin), 1 - thin);
                 // Water beaten by drops is dull: far off it has the grey of the rain above it, where its mirror (Rings.hlsl) knows only the brown cloud without this curtain.
                 float dull = onLake ? 0.5 * sqrt(saturate(_Rain.x)) * smoothstep(8, 24, len) : 0;

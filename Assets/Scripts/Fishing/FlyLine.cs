@@ -272,7 +272,7 @@ public class FlyLine
             at[i] += v * h;
         }
         if (Mouth is { } mouth) { at[0] = mouth - origin; speed[0] = Vector3.zero; }
-        for (int pass = 0; pass < 3; pass++) Hold(n, h, pass == 0);
+        for (int pass = 0; pass < 3; pass++) { Hold(n, h, pass == 0); if (pass < 2) Bend(n); }
         for (int i = 0; i < n; i++)
         {
             bool lies = at[i].y < Ground[i];
@@ -315,6 +315,26 @@ public class FlyLine
             last -= Piece;
         }
         while (last < Piece * 0.5f && Count > 4) { Count--; last += Piece; }
+    }
+
+    /// A fly line is a plastic tube of a millimetre and more: it turns no tighter than a hand's breadth. Each joint of the line opens to 90 degrees
+    /// off straight at most, so a turn right over takes two pieces, some 15 cm round. The loop's front folded in one joint, 7 cm round, its legs
+    /// 15 cm apart a metre behind it (Logs/tackle-edit/17-rods-flyaim). The leader, thin nylon, is left free. Lengths are put right by the Hold
+    /// after it. At 60 degrees and at 30 the loop grew and coiled in knots and the fly came down 4 to 9 degrees off the aim (11-, 12-rods-flyaim).
+    void Bend(int n)
+    {
+        const float Open = 0.707f; // cos 45 degrees: the ends of two pieces 90 degrees off straight stand (a + b) cos 45 apart
+        for (int i = LeaderPieces; i < n; i++)
+        {
+            bool atTip = i + 1 >= n;
+            var gap = (atTip ? tip : at[i + 1]) - at[i - 1];
+            float size = gap.magnitude, least = (Piece + (atTip ? last : Piece)) * Open;
+            float wa = light[i - 1], wb = atTip ? 0 : light[i + 1];
+            if (size >= least || size < 1e-5f || wa + wb <= 0) continue;
+            var push = gap * ((least - size) / (size * (wa + wb)));
+            at[i - 1] -= push * wa;
+            if (!atTip) at[i + 1] += push * wb;
+        }
     }
 
     /// All lengths at once: in a chain each piece only touches its two neighbours, so this is one sweep up and one down.

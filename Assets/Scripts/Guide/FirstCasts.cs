@@ -31,7 +31,10 @@ public partial class Guide
         almost = angler && angler.isActiveAndEnabled && angler.Sim is { Fish: FishState.None, Stuck: false } && angler.Almost && !angler.Reel ? almost + dt : 0;
         if (Due(almost, 1)) Hint.Offer("거의 다 감았다. 오른쪽 버튼을 눌러 끝까지 감아야 다시 던질 수 있습니다");
         aground = angler && angler.isActiveAndEnabled && angler.Way != Tackle.Fly && angler.Aground && !angler.Reel ? aground + dt : 0;
-        if (Due(aground, 2)) Hint.Offer($"{(angler.Way == Tackle.Lure ? "루어가" : "찌가")} 물에 닿지 않았다. 오른쪽 버튼을 누르고 감은 뒤 다시 던지세요");
+        string rig = angler && angler.Way == Tackle.Lure ? "루어가" : "찌가";
+        if (Due(aground, 2)) Hint.Offer(atBrook && angler.Sim.LineLength > 6 // over the water onto the other bank: a brook is a few steps wide
+            ? $"{rig} 물을 넘어갔다. 오른쪽 버튼을 누르고 감은 뒤, 왼쪽 버튼을 짧게 눌렀다 놓으면 가까이 떨어집니다"
+            : $"{rig} 물에 닿지 않았다. 오른쪽 버튼을 누르고 감은 뒤{(away ? ", 물가까지 걸어가" : "")} 다시 던지세요");
         bool on = angler && angler.isActiveAndEnabled && angler.Way != Tackle.Float && angler.Sim is { Fish: FishState.None };
         bool taken = on && angler.Pursuit?.State == ChaseState.Taken;
         if (taken && !taking) explained = Hint.Explaining; // the first of its kind has words of its own

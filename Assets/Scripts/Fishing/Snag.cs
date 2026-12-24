@@ -10,4 +10,7 @@ public static class Snag
         if (pull < 1) return false; // a slack line moves nothing down there
         return way.magnitude < 0.7f * above || Vector3.Angle(way, caught) > (wood ? 70 : 55);
     }
+
+    /// Seconds a rig thrown has hung still. After two it counts as come down, whatever holds it, or it could never be wound in again.
+    public static float Still(float seconds, float moved, float dt) => moved < 0.05f * dt ? seconds + dt : 0;
 }

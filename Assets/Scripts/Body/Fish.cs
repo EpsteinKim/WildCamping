@@ -184,11 +184,11 @@ public class Fish : MonoBehaviour
     float? hooked; // -1 the left corner of the mouth, 1 the right
 
     /// Where the line leaves the mouth: the corner on the side it comes from, `from`. When the fish is turned over in the hands the line slides round through the open mouth; to the other corner it went straight through the head.
-    public Vector3 Lip(Vector3 from)
+    public Vector3 Lip(Vector3 from, float dt)
     {
         Bind();
         float side = transform.InverseTransformPoint(from).normalized.x;
-        hooked = hooked is not float now ? Mathf.Sign(side) : Mathf.Abs(side) < 0.15f ? now : Mathf.MoveTowards(now, Mathf.Sign(side), 5 * Time.deltaTime);
+        hooked = hooked is not float now ? Mathf.Sign(side) : Mathf.Abs(side) < 0.15f ? now : Mathf.MoveTowards(now, Mathf.Sign(side), 5 * dt);
         return head.TransformPoint(Vector3.Lerp(corner[1], corner[0], (hooked.Value + 1) / 2));
     }
 

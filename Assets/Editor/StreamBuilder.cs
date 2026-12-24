@@ -662,7 +662,7 @@ public static class StreamBuilder
                 }
                 // A riffle: thin quick water over stones is ruffled all over and breaks here and there.
                 float riffle = Riffle(k) * Ease(0.4f, 0.75f, Noise(off * 1.3f + 11, k.s * 0.8f)) * mid * 0.06f;
-                s.colours.Add(new Color(Brook.Pace(run, k, off, p) / 5, Mathf.Clamp01(Mathf.Max(own, around * Ease(0.2f, 0.5f, mid), riffle)), 0.45f * Seam(p, k.level), ends));
+                s.colours.Add(new Color(Brook.Pace(run, k, off, p) / 5, Mathf.Clamp01(Mathf.Max(own, around * Ease(0.2f, 0.5f, mid), riffle)), 0.45f * Seam(p, k.level), ends < 1 ? 0.5f * ends : 0.5f + 0.5f * Ease(0.36f, 0.24f, k.deep) * Ease(0.3f, 0.6f, k.speed)));
             }
         }
         s.Weave(0, rows, across);

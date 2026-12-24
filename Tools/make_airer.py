@@ -52,7 +52,12 @@ def sheet(P, far, near, beside):
     return mesh('w', V, F, U, ['blanket'], sharp=180)
 
 if 'shape' in args:
-    wool_ = draped(); P = np.array([v.co[:] for v in wool_.data.vertices]).reshape(NY + 1, NX + 1, 3); print('WOOL hangs', P.min((0, 1)).round(3), P.max((0, 1)).round(3), flush=True); rims, hard, thin = [], [], []
+    wool_ = draped(); P = np.array([v.co[:] for v in wool_.data.vertices]).reshape(NY + 1, NX + 1, 3)
+    # Thick wool remembers how it lay: by simulation alone every fold and both edges fell as if along a ruler.
+    for j in range(NY + 1):
+        for i in range(NX + 1):
+            (x, y, z), down = P[j, i], HIGH - P[j, i, 2]; side = 5.3 if i < FRONT / LONG * NX else 0; n = lambda *q: perlin.noise(Vector(q)); P[j, i] += (.028 * min(1, down / .4) * n(y * 2.6, z * 2.1, .3), .10 * min(1, down / .5) * n(y * 1.1, z * 1.9 + 3, 2.3) + .06 * abs(j / NY * 2 - 1) ** 5 * min(1, down / .25) * n(y, z * 2.6, side + 7.4), 0)   # both halves alike, or one comes through the other
+    print('WOOL hangs', P.min((0, 1)).round(3), P.max((0, 1)).round(3), flush=True); rims, hard, thin = [], [], []
     # A bead along every edge makes the wool as thick as it is.
     def rim(p, uv):
         o = tube(p, .0026, 5, 'blanket', caps=False); l = o.data.uv_layers[0].data; far = np.linspace(0, 1, len(p)); n = 0

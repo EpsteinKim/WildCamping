@@ -231,7 +231,7 @@ Shader "WildCamping/Wet"
     // Variant
     //-------------------------------------------------------------------------------------
 
-    #pragma shader_feature_local _TWIGS
+    #pragma shader_feature_local _ _TWIGS _SOOT
     #pragma shader_feature_local _DEPTHOFFSET_ON
     #pragma shader_feature_local _DOUBLESIDED_ON
     #pragma shader_feature_local _ _VERTEX_DISPLACEMENT _PIXEL_DISPLACEMENT

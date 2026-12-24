@@ -504,6 +504,7 @@ public partial class Angler : MonoBehaviour
         bool resting = Way == Tackle.Fly && Flying && cast != null && !cast.Casting && cast.Wet;
         // Up with the lift; struck, up over 0.3 s as a strike lifts the rod (over 0.15 s it stood from the water to upright between two
         // pictures 0.1 s apart, Logs/tackle-edit/02-rods-flytake).
+        aimed = Mathf.MoveTowards(aimed, Way == Tackle.Fly && cast != null && (cast.Casting || Lifting > 0) ? 1 : 0, dt / 0.25f);
         lowered = Mathf.MoveTowards(lowered, resting && Lifting <= 0 ? 1 : 0, dt / (resting && Lifting <= 0 ? 0.8f : Lifting > 0 ? 0.5f : 0.3f));
         // Down for a run over 0.6 s, up again over 1.5 s: turned at once, the hand threw the blank about and the tip, left behind, curled away
         // from the taut line for a moment (an S, 0.1 m against an 8 N pull, TackleCheck.RodRun).
@@ -927,6 +928,14 @@ public partial class Angler : MonoBehaviour
             }
         }
         if (Mathf.Abs(Trailing) > 0.01f) rod.RotateAround(rod.position, Vector3.up, Trailing);
+        // Casting a fly the rod is swung in one plane, leaned 15 degrees out (FlyLine.Lean), and that plane is turned about the hand to where the
+        // eye aims: the whole cast goes there, back and forward, and the loop stays in the plane. Turning the loop's front leg towards the aim
+        // instead drew it out of the plane, across leg and tip.
+        if (Way == Tackle.Fly && cast != null && aimed > 0 && cast.Aim.sqrMagnitude > 0.5f)
+        {
+            var plane = Vector3.Cross(rod.right, Vector3.up); plane.y = 0;
+            if (plane.sqrMagnitude > 0.01f) rod.RotateAround(rod.position, Vector3.up, Vector3.SignedAngle(plane, cast.Aim, Vector3.up) * Mathf.SmoothStep(0, 1, aimed));
+        }
         float tucked = Mathf.Max(Mathf.SmoothStep(0, 1, Carried / 0.5f), InArms ? 0 : Mathf.SmoothStep(0, 1, Unhooking / 0.5f));
         if (tucked > 0)
         {
@@ -973,6 +982,7 @@ public partial class Angler : MonoBehaviour
     float fightHold; // 0 to 1: the rod up and out to the side for a fight
     float netLift;   // 0 to 1: the rod lifted to lead the fish over the sunk net
     float lowered;   // 0 to 1: the fly rod lowered while the line lies on the water
+    float aimed;     // 0 to 1: the fly rod's swing turned to the aim while it casts
     Vector3 backDrift; // where the hand had drifted to on the back cast, carried into the forward stroke
     /// 0 to 1: the fly rod resting, pointed down at the fly (Hands lays the forearm level from the right for it).
     public float FlyRest => Way == Tackle.Fly ? Mathf.SmoothStep(0, 1, lowered) : 0;

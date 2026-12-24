@@ -73,7 +73,7 @@ public class Falls : MonoBehaviour
         }
         if (dark < FadeOut + Black) return;
         if (!walker.enabled) { body.enabled = true; walker.enabled = true; apex = transform.position.y; }
-        if (dark > FadeOut + Black + FadeIn) { dark = 0; Hint.Explain("높은 데서 떨어져 정신을 잃었다가, 마지막으로 쉬던 자리에서 깨어났다"); }
+        if (dark > FadeOut + Black + FadeIn) { dark = 0; Hint.Explain((why ?? "높은 데서 떨어졌다") + ". 정신을 잃었다가, 마지막으로 쉬던 자리에서 깨어났다"); }
     }
 
     public void Land(float fell)
@@ -86,9 +86,12 @@ public class Falls : MonoBehaviour
         walker.enabled = false;
     }
 
-    public void Die()
+    string why;
+    /// `why`: what went wrong, said on waking.
+    public void Die(string why = null)
     {
         if (dark > 0) return;
+        this.why = why;
         stun = 0;
         dark = 1e-4f;
         woken = false;

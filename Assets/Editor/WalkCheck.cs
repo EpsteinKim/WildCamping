@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 /// The first ten minutes as a newcomer has them, played over the saved lake by the game's own Angler, Camper, Guide and Hint without play mode: a picture, the words and the seconds of every step, in Logs/walk/NN/.
 /// Three runs, for the memory: Tools/unity.sh WalkCheck.Fishing "WALKED", WalkCheck.Fight and WalkCheck.Supper. Then a caption for each picture in captions.txt (name, tab, sentence), and WalkCheck.Strip "STRIP".
 /// Not played: the title, walking from place to place (the player is set down there), the mouse.
-public static class WalkCheck
+public static partial class WalkCheck
 {
     static int W = 1920, H = 1080;
     const float Dt = 1 / 60f;
@@ -70,6 +70,7 @@ public static class WalkCheck
         {
             camper.fire.Tick(Dt);
             cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
+            if (rower) { rower.boat.Tick(Dt); rower.Move(Dt, drive, steer); }
             camper.Tick(Dt, use, turn, 0, false);
             if (angler.enabled) angler.Tick(Dt);
             if (angler.enabled != inHand) Call(angler, (inHand = angler.enabled) ? "OnEnable" : "OnDisable"); // Unity does not outside play mode
@@ -101,9 +102,11 @@ public static class WalkCheck
 
     static string line = "";
     static float lineFor;
+    static string told; // in the corner
     /// The line of words by the second: what stands there, and how long nothing did.
     static void Follow()
     {
+        if ((Goals.Goal)Of(guide, "goal") is { keys: { } keys } corner && Settings.Now.guide > 0 && keys != told) Debug.Log($"WALK corner {clock,6:0.0} s: {corner.words} / {told = keys}");
         string now = "";
         if (Words && Words.enabled) now = (float)Of(Words, "news") > 0.5f ? (string)Of(Words, "note") : (float)Of(Words, "key") > 0.5f ? (string)Of(Words, "offer") : (float)Of(Words, "taught") > 0.5f ? (string)Of(Words, "lesson") : "";
         lineFor += Dt;
@@ -457,6 +460,47 @@ public static class WalkCheck
         Stroked(); if (Until(() => (float)Of(guide, "dragged") > 1.7f, 25)) Said("drags");
         Play(20);
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// Lure and float thrown from the lower end of the brook's first pool: as FirstFly does, then aside until three have come down on stones or bank. Wound in to the tip, and can they be thrown again? Tools/unity.sh WalkCheck.Stones "WALKED". No pictures.
+    public static void Stones()
+    {
+        Begin(18.4f);
+        Known(); Keep("rod");
+        var pool = Brook.Down.Last(k => k.deep > 0.7f);
+        var side = new Vector2(-pool.along.y, pool.along.x);
+        side *= Mathf.Sign(Vector2.Dot(side, new Vector2(1033, 60) - pool.at)) * (pool.half + 1.1f);
+        var tail = guide.Where(Goals.Stream).Value;
+        var ahead = new Vector3(pool.at.x - pool.along.x * 3, pool.level, pool.at.y - pool.along.y * 3);
+        foreach (var way in new[] { Tackle.Lure, Tackle.Float })
+        {
+            angler.TakeUp(way, true);
+            Stand(new Vector3(tail.x, 0, tail.z) + new Vector3(side.x, 0, side.y) * 0.8f, ahead); Play(3);
+            float yaw = player.transform.eulerAngles.y;
+            int dry = 0, n = 0, bad = 0;
+            foreach (float hold in new[] { 0.2f, 0.45f })
+                foreach (float off in new[] { 0f, 25, -25, 50, -50, 75, -75 })
+                {
+                    if (n >= 3 && dry >= 3) break;
+                    Soon(99);
+                    player.transform.rotation = Quaternion.Euler(0, yaw + off, 0);
+                    angler.Hold = true; Play(hold); angler.Hold = false;
+                    bool down = Until(() => (bool)Of(angler, "splashed") || (bool)Of(angler, "cameDown"), 6), stone = !(bool)Of(angler, "splashed");
+                    Play(0.3f);
+                    float far = angler.Sim.LineLength, from = clock;
+                    angler.Reel = true; Until(() => angler.Sim.Stuck || angler.Sim.LineBroken || !(bool)Of(angler, "thrown"), 40); angler.Reel = false;
+                    bool caught = angler.Sim.Stuck;
+                    float near = angler.Sim.LineLength, took = clock - from;
+                    Play(0.6f);
+                    angler.Hold = true; Play(0.5f); angler.Hold = false; Play(1.5f);
+                    bool again = (bool)Of(angler, "thrown") && !caught && near < 1.2f;
+                    if (!caught) { n++; if (stone) dry++; if (!again) bad++; }
+                    Debug.Log($"WALK {way} {off,3:0} deg, {hold:0.00} s: came down {(!down ? "NOWHERE" : stone ? "on stone or bank" : "in the water")} on {far:0.0} m of line; wound {took:0.0} s to {near:0.00} m{(caught ? ", CAUGHT on the bed" : "")}; thrown again {(again ? "yes" : "NO")}, {angler.Sim.LineLength:0.0} m");
+                    angler.TakeUp(way == Tackle.Lure ? Tackle.Float : Tackle.Lure, true); angler.TakeUp(way, true); Play(1); // a fresh rig for the next
+                }
+            Debug.Log($"WALK {way}: {n} throws, {dry} of them dry, {bad} not to be thrown again");
+        }
+        Debug.Log("WALKED stones");
     }
 
     /// The words that had not been seen in the game: the net, the last metres, the hearth and the meal without the guide, a hand on bare rock. Tools/unity.sh WalkCheck.Unseen "WALKED".

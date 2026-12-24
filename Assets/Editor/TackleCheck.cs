@@ -2575,8 +2575,8 @@ public static partial class TackleCheck
             switch (act)
             {
                 case "Walk": Call(rower, "Haul", dt); if (t > 1) { Set(rower, "t", 0f); Set(rower, "act", System.Enum.Parse(Get(rower, "act").GetType(), "Push")); } break;
-                case "Row": Call(rower, "Steer", dt); if (boat.Stowed == 0) boat.Sim.Row(ahead, ahead); Call(rower, "Sit", dt); break;
-                case "Idle": Call(rower, "Wait", dt); Call(rower, "Sit", dt); break;
+                case "Row": Call(rower, "Steer", dt, 0f, 0f); if (boat.Stowed == 0) boat.Sim.Row(ahead, ahead); Call(rower, "Sit", dt); break;
+                case "Idle": Call(rower, "Wait", dt, 0f); Call(rower, "Sit", dt); break;
                 case "Leave": Call(rower, "Step", dt); break;
                 default: Call(rower, act, dt); break;
             }

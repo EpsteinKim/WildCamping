@@ -83,6 +83,7 @@ public static class BodyBuilder
         float pearl = name switch { "smelt" => 0.6f, "minnow" or "trout" or "masu" => 0.45f, "taimen" => 0.35f, "crucian" or "carp" or "lenok" => 0.28f, "char" => 0.2f, _ => 0 };
         skins[0].SetFloat("_MaterialID", pearl > 0 ? 3 : 1);
         if (name == "eel") { skins[0].SetFloat("_MaterialID", 4); skins[0].SetColor("_SpecularColor", new Color(0.30f, 0.28f, 0.23f)); } // twice the mirror of bare skin: at dusk only the sky on its slime shows it, warmer than that sky, which made it a blue hose at noon
+        skins[0].SetFloat("_MetallicRemapMax", 1); // the red of the mask is the silver of the scales; trout, char and minnow kept a 0 from an older builder and were matt
         skins[0].SetFloat("_IridescenceMask", pearl);
         skins[0].SetFloat("_IridescenceThickness", 0.42f);
         skins[1].SetFloat("_MaterialID", 5); // the sun shines through fins

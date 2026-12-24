@@ -1123,6 +1123,7 @@ public static partial class TackleCheck
     /// The float and the spinning rod held while their rig lies out, from the eye, noon and 19:30: can the blank be followed to its tip.
     public static void RodsRestNoon() => RodsRest("1200", 12);
     public static void RodsRestDusk() => RodsRest("1930", 19.5);
+    public static void RodsRestNight() => RodsRest("2200", 22);
     static void RodsRest(string name, double hour) => Run("rods-rest", hour, () =>
     {
         const int w = 2560, h = 1440;

@@ -75,7 +75,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float matt = input.color.a * (1 - gravel) * (1 - wet) * (1 - rain) * ByDay(); // as the needles beside it, see groundMatt in Ground.hlsl: with its gloss it shone orange in the low sun, and they did not
     surfaceData.baseColor += float3(0.0146, 0.0127, 0.0108) * matt;
     surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = 0.04 * (1 - matt);
-    surfaceData.specularOcclusion *= 1 - 0.85 * max(day, input.color.a * (1 - middle)) * (1 - gravel) * (1 - max(wet, 0.35 * rain)); // earth mirrors no sky, as in Ground.hlsl: in the shade the path shone blue, and rained on it was paler than dry
+    surfaceData.specularOcclusion *= 1 - 0.85 * max(day * (1 - 0.35 * rain), input.color.a * (1 - middle)) * (1 - gravel) * (1 - wet); // earth mirrors no sky, as in Ground.hlsl: in the shade the path shone blue, and rained on it was paler than dry
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     builtinData.bakeDiffuseLighting *= lerp(1, FloorGlow(), input.color.a) * OpenNight(0.35); // as the floor beside it, and by night a little paler than the gravel, to show the way
 #endif

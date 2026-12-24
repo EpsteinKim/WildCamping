@@ -110,6 +110,11 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     // The wall's scan has its grain along the beds: lying, as round the tarn, that was lichen drawn out to streaks. What one walks on up there wears the other, which has none.
     float lies = smoothstep(780, 850, p.y) * smoothstep(0.45, 0.65, n.y) * (1 - smoothstep(60, 200, away)), trodden = w[4] * lies;
     w[4] -= trodden; w[2] += trodden;
+    UNITY_BRANCH if (lies > 0.01) // and where it is not too steep the frost's rubble covers it, thinning out on the steeper humps: bare, they were wet clay
+    {
+        float rubble = lies * smoothstep(0, 0.12, n.y - 0.7 + (Spots(p.xz, 2.6, pixel) * 0.6 + Spots(p.zx, 0.7, pixel) * 0.4 - 0.5) * 0.7);
+        w[3] += w[2] * rubble; w[2] *= 1 - rubble;
+    }
 
     float rockLevel = RockLevel(away), soilLevel = max(0, 0.5 * log2(max(away, 1) / 14));
     Look looks[5];
@@ -190,7 +195,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     UNITY_BRANCH if (w[2] > 0.01 && away < 150)
     {
         looks[2] = Wall(_Splat2, _Normal2, _Mask2, 4, rockLevel, bent, sx, sy, lay, false, lying);
-        looks[2].colour *= _DiffuseRemapScale2.rgb * lerp(1, 0.75, lies); // as dark as the walls beside it
+        looks[2].colour *= _DiffuseRemapScale2.rgb;
+        looks[2].slope *= lerp(1, 2.2, lies);
+        looks[2].colour = lerp(looks[2].colour, Grey(looks[2].colour) * float3(1.02, 1, 0.97), 0.6 * lies) * lerp(1, 0.75, lies); // as dark as the walls beside it
     }
     UNITY_BRANCH if (w[3] > 0.01)
     {
@@ -232,7 +239,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         // What breaks off a wall lies at its foot as steep as it can, some 35 degrees, and from afar it is one even grey.
         float talus = smoothstep(-0.03, 0.03, n.y - 0.78 + (0.8 - open) * 0.3 + (0.5 - crag.mask.b) * 0.14 + (near.g - 0.5) * 0.1); // highest up in the gullies
         crag.colour = lerp(crag.colour, 1.5 + 0.3 * (near.a - 0.5), talus); crag.slope *= 1 - 0.85 * talus; crag.mask.g = lerp(crag.mask.g, 1, talus);
-        crag.colour = lerp(crag.colour, 1, 0.7 * lies); crag.slope *= 1 - 0.3 * lies; crag.mask.g = lerp(crag.mask.g, 1, 0.7 * lies); // its upright cracks ran down the humps like fur
+        crag.colour = lerp(crag.colour, 1, 0.4 * lies); crag.mask.g = lerp(crag.mask.g, 1, 0.4 * lies); // its upright cracks ran down the humps like fur
         looks[2] = Afar(looks[2], crag, SAMPLE_TEXTURE2D_LOD(_Splat2, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale2.rgb, away, 3);
         looks[4] = Afar(looks[4], crag, SAMPLE_TEXTURE2D_LOD(_Splat5, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale5.rgb * lift, away, 3);
     }
@@ -330,8 +337,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     groundDull = 1 - film * (1 - 0.85 * saturate(w[1]) * (1 - wet)); groundGlow = lerp(1, FloorGlow(), saturate(w[1])) * lerp(1, OpenNight(0.6), saturate(w[3]) * (1 - far)); // loose needles mirror no sky: shade under the firs shone blue, as if wet
     surface.ao = lerp(k.mask.g * lerp(0.45, 1, open), 1, 0.6 * turf) * // without the sun the ground between the tufts was a black hole: they shade it already on the screen
          lerp(1, FloorShare(), saturate(w[1])) * lerp(1, SkyShare(), max(far, crag)) / moonlit; // under the firs, where needles lie
-    // By day stones lie in what the sunlit ground round them throws back, which HDRP does not reckon, and the gaps between them are dark in the colour already: a wall's shade was a black hole in its scree.
-    float stone = (1 - saturate(w[0] + w[1])) * (1 - under) * (1 - far) * ByDay();
+    surface.albedo *= 1 - 0.3 * rain * saturate(w[3]) * saturate((p.y - 6) / 20); // broken stone is rougher than pebbles and drinks more
+    // By day stones lie in what the sunlit ground round them throws back (none in the rain), which HDRP does not reckon, and the gaps between them are dark in the colour already: a wall's shade was a black hole in its scree.
+    float stone = (1 - saturate(w[0] + w[1])) * (1 - under) * (1 - far) * ByDay() * (1 - rain);
     surface.ao = lerp(surface.ao, 1, 0.8 * stone); groundGlow *= lerp(1, float3(1.6, 1.5, 1.4), stone);
 #endif
 }

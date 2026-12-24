@@ -130,6 +130,21 @@ public static partial class HandsCheck
         Look("성냥 긋기", () => Play(0.95f, use: true)); Look("성냥에 불이 붙음", () => Play(0.32f)); Look("성냥 옮기기", () => Play(0.5f)); Look("잔가지에 대기", () => Play(0.9f));
     }
 
+    /// `OnLine`: a fish on the fly rod: the left hand takes the line, goes to the crank and back.
+    static void OnLine()
+    {
+        Directory.CreateDirectory(folder);
+        Run(() =>
+        {
+            Take(Tackle.Fly); Step(2);
+            Hooked(1.6f, 9);
+            for (int i = 1; i <= 8; i++) Look($"플라이에 걸림 {i * 0.2f:0.0}초", () => Step(0.2f));
+            Step(1); Look("줄을 잡고 버팀", () => Step(0.2f));
+            angler.Reel = true; for (int i = 1; i <= 4; i++) Look($"크랭크로 {i * 0.2f:0.0}초", () => Step(0.2f));
+            angler.Reel = false; for (int i = 1; i <= 4; i++) Look($"다시 줄로 {i * 0.2f:0.0}초", () => Step(0.2f));
+        });
+    }
+
     /// `Gives`: fish and finds into the pot, twigs under the wood and berries into the mouth, step by step.
     static void Gives()
     {

@@ -348,6 +348,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     thin *= lerp(1, 0.5 + 0.5 * saturate(mottle * 1.6), cutPiece); // the rim of a cut piece browns first, along its length, not in rust-coloured specks
     // A whole fish browns evenly, as wood does, darker along the back, the belly, the fins and the tail.
     float brown = flank.z * lerp(0.85 + 0.3 * mottle, 0.9 + 0.2 * mottle, cutPiece) + flank.z * thin * lerp(1.5, 0.5, cutPiece); // the thin parts, fins and tail and belly edge, go first
+    // On the hot stone (_Eaten.w -1, HotStone) the side that lay on it was seared by touch, not by radiant heat: once cooked it shows gold
+    // although its browning (the sim's) is still low; read from above at noon it was grey dough. The look only, up to golden.
+    float onStone = step(_Eaten.w, -0.5);
+    brown = lerp(brown, max(brown, min(0.9, brown + 0.6 * saturate(flank.y - 0.3))), onStone * (1 - cutPiece * step(0.5, _Spine.y)));
     brown *= lerp(1, 0.86 + 0.28 * Grain(p * _Low.w * 2.2 + 3), cutPiece); // seared on the stone the crust is even, darker only at the edges: wider, the flesh went pale with black blotches like granite
     // A whole fish keeps its markings through the fire: the skin dulls to tan and the spots stay dark, then it all goes gold and brown over them.
     float whole = 1 - cutPiece;
@@ -479,6 +483,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.metallic *= 1 - saturate(flank.y * 2);
     // Raw, a whole fish is bright silver by firelight: lit as a surface more than as a mirror of the dark round it.
     surfaceData.metallic = lerp(surfaceData.metallic, min(surfaceData.metallic, 0.2), whole);
+    surfaceData.metallic *= 1 - 0.6 * onStone; // lying flat under the noon sky it mirrored it whole, a can of foil
+    surfaceData.perceptualSmoothness *= 1 - 0.3 * onStone * whole;
 
     // Blisters as it browns.
     float e = 0.02, rough = 0.5 * saturate(brown) * (1 + 0.8 * skinSide * fishCut) * lerp(1, 0.35 + black * 1.5, whole); // a whole fish keeps its own scales in the normal; only char blisters hard // crisp skin blisters more than flesh, and char most

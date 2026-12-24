@@ -589,7 +589,9 @@ public class HotStone : Chore
             body.localScale = Vector3.one * s.size;
             s.bodies = new[] { body };
             s.middle = box.center;
-            s.rest = Quaternion.LookRotation(Vector3.left, Vector3.forward);
+            // A chunk lies askew, one cut end towards the cook, so its flesh is seen and not only its skin (from the side it read as a can).
+            s.rest = piece.whole ? Quaternion.LookRotation(Vector3.left, Vector3.forward) : Quaternion.LookRotation(new Vector3(-1, 0, -1).normalized, new Vector3(-1, 0, 1).normalized);
+            s.eaten = new Vector4(0, 0, 0, -1); // on the stone: Heat.hlsl sears the side that touched it
             s.high = box.extents.x * s.size;
             s.places = new[] { place + Vector3.up * s.high };
             (s.round, s.aside) = (0.02f, piece.whole ? 0 : 0.02f); // a whole one at the root of its tail

@@ -332,7 +332,7 @@ public static class TreeCheck
             cam.transform.SetPositionAndRotation(At(k * 4), Quaternion.LookRotation(new Vector3(to.x - from.x, 0, to.y - from.y)));
             trees.Spawn();
             if (k == 0) { Object.DestroyImmediate(Draw(16)); continue; }
-            var all = trees.GetComponentsInChildren<LODGroup>().Select(g => (g, was: Level(g, g.GetLODs(), At(k * 4 - n[5])), now: Level(g, g.GetLODs(), At(k * 4)))).ToArray();
+            var all = trees.GetComponentsInChildren<LODGroup>().Concat(Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.None).Where(g => g.name == "Alder")).Select(g => (g, was: Level(g, g.GetLODs(), At(k * 4 - n[5])), now: Level(g, g.GetLODs(), At(k * 4)))).ToArray();
             var back = At(k * 4) - At(k * 4 - n[5]); // the trees that much further off
             foreach (var t in all) t.g.localReferencePoint += t.g.transform.InverseTransformVector(back);
             var a = Draw(4);

@@ -93,6 +93,8 @@ What did not:
 - What a mesh gets from a picture is blurred to the size of its grid first; the sharp edge belongs to the normals. Else bark edges become petals.
 - Folds in pulled cloth: height growing with the distance from the eyelet, times a smooth random wave over the angle with high and low sides, dying away after 0.4 m (make_tent.py `fan`). Narrow ridges of one sign look embroidered. Yarns a little lighter and darker than their neighbours make canvas of what looked like suede.
 - A cloth's own shadow under a sun as steep as the cloth: the copy that casts it stands behind along the light and also 6 cm below (ClothShade).
+- **A blanket thrown over a rope (make_airer.py):** hung straight it is a curtain. Askew by 10 cm, pushed together towards one end by a quarter of its width, bunches standing up from the rope, and pinned on an arc as wide as rope and wool together (17 mm), it is a blanket. Threads in the picture made linen of it: felted wool is mottled alike in every direction. Thin it by leaving out rows of its own grid, not by collapsing edges: stripes stay straight.
+- A thing to be known by from 90 m needs one colour the land does not have, 1.5 m of it, before something dark: 20 px at 1440p caught the eye at once, the tent of the same size in the colour of the beach never did.
 
 ## Rocks and cliffs (2026-12-23)
 - A black "hole" in a stone is usually not a hole: a triplanar weight `max(0, a - min(a) - 0.1)` is nothing at all where a face looks along no axis, and 0/0 is drawn black. Keep it above 0.001 (Stone.hlsl).

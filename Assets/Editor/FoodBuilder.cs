@@ -291,7 +291,7 @@ public static class FoodBuilder
             float z = Mathf.Lerp(zlo, zhi, u), y = Mathf.Lerp(At(ylo, u), At(yhi, u), (v + 1) / 2);
             // 2.5 cm along the back, down to 4 mm at the belly flap, following the fish's own thickness along it; the edge one rounded ring, the
             // tail tapering (and a bitten end left open for Shell to close with flesh). Thinner, it lay as a flat plank from the cook's eye.
-            float thick = 0.025f * At(deep, u) / most * Mathf.Lerp(0.16f, 1, Ease(-1, 0.45f, v)) * (1 - 0.2f * Ease(0.6f, 1, v));
+            float thick = 0.025f * At(deep, u) / most * Mathf.Lerp(0.3f, 1, Ease(-1, 0.45f, v)) * (1 - 0.2f * Ease(0.6f, 1, v));
             float ends = Mathf.Sqrt(Mathf.Clamp01(Mathf.Min(u / 0.06f, left < 1 ? 1 : (1 - u) / 0.03f)));
             float rim = Mathf.Pow(Mathf.Max(0, 1 - Mathf.Pow(Mathf.Abs(v), 2f)), 0.9f) * ends; // a rounded edge, not a wall cut square like a brick
             float x = side > 0 ? 0.4f * thick * rim : -0.6f * thick * rim + 0.0008f * Noise(u * 9, v * 4) * rim;

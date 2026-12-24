@@ -692,7 +692,7 @@ public partial class Angler : MonoBehaviour
     /// 1: in the water that hand has opened under its belly and the fish lies upright across it, its whole back to the eyes and the arm beneath it. 0: still in the hold it was carried in.
     public float Borne => StaysHeld ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless + 0.6f, Hookless + 1.2f, letting)) : 0;
     /// Where a fish lies in the hands: level before the body, its back to the sky and a flank to the eyes; a kick makes the arms give.
-    /// Across both arms its tail is to the right hand; in the left hand alone it lies nearer, across the fingers, its head up and away to the right and its flank to the eyes, as in photographs:
+    /// Across both arms its tail is to the right hand, a little lower and nearer, or the forearm hid the tail fin; in the left hand alone it lies nearer, across the fingers, its head up and away to the right and its flank to the eyes, as in photographs:
     /// so steep that the forearm comes level from the left with a straight wrist, the back turned far enough to the eyes that the thumb on it is seen.
     /// A very small one leans on the fingers, half upright: flat on its side it showed the eye its belly, and neither its dark back nor its eye.
     /// So high and far that snout, tail and hand are in the picture for one who looks straight ahead, with the narrowest view of the settings (50 degrees) too.
@@ -701,7 +701,7 @@ public partial class Angler : MonoBehaviour
         var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
         var off = (InArms ? new Vector3(0.01f, -0.17f, 0.42f + 0.18f * fish.Length) : Palmed ? new(-0.1f, -0.13f, 0.4f + 0.18f * fish.Length) : new(-0.05f, -0.055f, 0.41f + 0.1f * fish.Length)) + Vector3.up * (0.005f * Mathf.Sin(clock * 1.5f) - 0.014f * fish.Kick);
         var middle = eye.position + Vector3.Lerp(level * off, eye.rotation * off, 0.5f);
-        var lie = level * (InArms ? Quaternion.LookRotation(new(-1, 0.06f - 0.12f * Load, 0.1f), new(0, 1, 0.2f)) : Palmed ? Quaternion.LookRotation(new(-0.76f, 0.06f, 0.65f), new(0.3f, 0.3f, 1)) : Quaternion.LookRotation(new(0.69f, 0.64f, 0.32f), new(-0.53f, 0.76f, -0.38f)));
+        var lie = level * (InArms ? Quaternion.LookRotation(new(-1, 0.12f - 0.12f * Load, 0.3f), new(0, 1, 0.2f)) : Palmed ? Quaternion.LookRotation(new(-0.76f, 0.06f, 0.65f), new(0.3f, 0.3f, 1)) : Quaternion.LookRotation(new(0.69f, 0.64f, 0.32f), new(-0.53f, 0.76f, -0.38f)));
         return (middle + lie * Vector3.forward * (fish.Length * (InArms || Palmed ? 0.48f : InHandAt)), lie);
     }
 

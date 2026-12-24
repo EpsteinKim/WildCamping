@@ -161,8 +161,8 @@ public class Hands : MonoBehaviour
             else if (angler.Laid) (holding.Wrist, holding.Rotation) = (eye.TransformPoint(leftAt), eye.rotation * leftTurn);
             else (leftAt, leftTurn) = (eye.InverseTransformPoint(holding.Wrist), Quaternion.Inverse(eye.rotation) * holding.Rotation);
         }
-        // Down into the net the forearm goes just over the rim, from the right: from above the sleeve hid the fish. On the tail before the body the elbow hangs, and soon, or the sleeve is before the fish as it comes up: level with the hand the sleeve filled the view.
-        var elbow = Vector3.Slerp(new(0.93f, 0.12f, -0.35f), new(0.5f, -0.75f, -0.43f), Mathf.Min(1, angler.OutOfNet * 2.5f));
+        // Down into the net the forearm goes just over the rim, from the right: from above the sleeve hid the fish. On the tail before the body it comes from the lower right, as anglers see it (7lYG4CjzNOE at 1250 s): from below, the hand hid its own fingers.
+        var elbow = Vector3.Slerp(new(0.93f, 0.12f, -0.35f), new(0.9f, -0.25f, -0.35f), Mathf.Min(1, angler.OutOfNet * 2.5f));
         // The fly rod resting, pointed down at the water: the forearm comes up from the lower right, the elbow out to the side and below
         // the hand, out of the picture (the footage at rest, jhRT61Ulz78 at 101 s). Along the rod the forearm bent up over it like a knee (method).
         float rest = angler.FlyRest;
@@ -318,16 +318,15 @@ public class Hands : MonoBehaviour
         Round(fist, fist, 1, stem.position + up * ((size.z + size.y) / 2), along, over);
         // Square across the tail, the wrist beside it and the whole fin free behind the hand: aslant, as the table has it, wrist and sleeve lay over the fin.
         Vector3 points = Vector3.ProjectOnPlane(fist.Rotation * Vector3.forward, over), across = Vector3.Cross(along, over);
-        var square = Quaternion.AngleAxis(Mathf.Clamp(Vector3.SignedAngle(points, across * Mathf.Sign(Vector3.Dot(points, across)), over), -Square, Square), over);
+        across = Vector3.RotateTowards(across * Mathf.Sign(Vector3.Dot(points, across)), along, 0.44f * angler.OutOfNet, 0);
+        var square = Quaternion.AngleAxis(Mathf.Clamp(Vector3.SignedAngle(points, across, over), -Square, Square), over);
         (fist.Wrist, fist.Rotation) = (stem.position + square * (fist.Wrist - stem.position), square * fist.Rotation);
-        // Before the body it is held from below, where the elbow hangs: from above the forearm came level at the eye.
-        Turn(fist, stem.position, along, side, 60 * angler.OutOfNet);
+        // Before the body thumb and back of the hand are to the eye, the wrist hardly bent: turned further down it was a lump without fingers.
+        Turn(fist, stem.position, along, side, 20 * angler.OutOfNet);
         // The edge that the fingers go over lies in the fold at their roots. A tail is higher than thick: turned about it the hand stood above its back, the fingers arched over nothing or straight up.
         Vector3 reaches = Vector3.ProjectOnPlane(fist.Rotation * Vector3.forward, along).normalized;
         float edge = new Vector2(Vector3.Dot(reaches, up) * (size.z - size.y) / 2, Vector3.Dot(reaches, stem.rotation * Vector3.right) * size.x).magnitude;
         fist.Wrist += reaches * ((Vector3.Dot(stem.position + up * ((size.z + size.y) / 2) - fist.Wrist, reaches) + edge - Fold) * angler.OutOfNet);
-        // As round a handrail: the fingers go over it and the thumb under. Flat on the flank it only touched the fish.
-        fist.Thumb = Vector3.Slerp(fist.Thumb, new Vector3(0.35f, -0.92f, 0.1f), angler.OutOfNet);
         LayOn(tailHold, fist, side, angler.Caught.GetComponent<Fish>());
         // Where the anal fin hangs the fingers stay behind it: closed all the way they came through it.
         var fish = angler.Caught.GetComponent<Fish>();

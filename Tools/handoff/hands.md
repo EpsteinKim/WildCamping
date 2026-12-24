@@ -146,7 +146,9 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - The fly rod at rest: tip 0.9 m over the water, 8 degrees left of the fly (Angler.PoseRod), wrist up to 47 degrees. With the tip at 0.2 m no wrist brings the elbow below the hand.
 - The right wrist on a trout held in both hands still rises in an arch; on a carp none of the four fingers under the tail is seen.
 - **The hand has not passed the judge** (eleven rounds; marks and what was named: ART.md); closed by `main` on 2026-12-24: no further search for poses, no further judge.
-- The net from 0.75 m with the eyes level: for about 0.2 s of the lift fish and hands are below the picture.
+- The net and the eyes: looking level, the hoop lies 43 degrees down, under the picture. From F on the eyes go down to it by themselves (`Angler.Follow`, at most 32 degrees, 28 a second, back at 12) and stay until the fish is in the hands. `HeadMovement` 0 switches this off: then the net is seen only by one who looks down. Strips: `HandsCheck.Fetch`, starting level, noon and lantern (Logs/hands/188/net-11.jpg, net-22.jpg).
+- While both hands have the fish, the rod under the arm stands as a bare blank at the lower right, no hand on it.
+- On the rock an arm near the eye was cut open by the near plane (10 cm), and one looked into the sleeve. `Climber.Gap` keeps the sleeve 8.5 cm off that window: shoulder and elbow give way, the hand stays. Before, 6 of 35 looks with the left hand out were cut open, now none (`HandsReview.Sleeves`, practice cliff; the way up with W only in the build). Looking more than 60 degrees down one sees the round end of one's own shoulder: closed, but a ball of cloth without a body.
 - The net: the pole is let go and leans on nothing drawn (there is no body); where it goes when it drops away is below the picture. Wrist up to 82 for a moment as the hand takes the pole to lift.
 - Net to hands: the sleeve goes through the rim of the hoop, and the tail through the side of the bag on the way out.
 - Wrists: held to 37 degrees since 268f7707 (`Bends`), 25 under load; before that 55 to 62 for a moment.

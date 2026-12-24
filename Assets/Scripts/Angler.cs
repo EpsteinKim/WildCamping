@@ -922,7 +922,7 @@ public partial class Angler : MonoBehaviour
         {
             var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
             float t = tucked;
-            rod.SetPositionAndRotation(Vector3.Lerp(rod.position, eye.position + level * new Vector3(0.33f, -0.44f, -0.12f), t), Quaternion.Slerp(rod.rotation, level * Quaternion.Euler(-30, 27, 0), t));
+            rod.SetPositionAndRotation(Vector3.Lerp(rod.position, eye.position + level * new Vector3(0.22f, -0.46f, -0.12f), t), Quaternion.Slerp(rod.rotation, level * Quaternion.Euler(-10, 22, 0), t)); // under the arm and out ahead at the lower right: steeper, a stick stood in the picture that came from nowhere
         }
         if (netBlend <= 0) netLift = 0;
         if (netBlend > 0) // the net in the water: the rod held high and a little across, to bring the fish in over the hoop, wherever the eye looks
@@ -1462,17 +1462,24 @@ public partial class Angler : MonoBehaviour
             var to = eye.InverseTransformPoint(Sim.FloatPosition);
             if (to.z > 1) want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg - Lens.fieldOfView * 0.5f * 0.65f, 0, 18 * Settings.HeadMovement); // the settings' head movement: off for one who gets sick of it
         }
+        else if (net && (netDown || netted && lift <= 0.2f)) // down to the net as it goes in, as the fish comes over it and as it is lifted; between, and with the player's own look down, no further
+        {
+            var to = eye.InverseTransformPoint(lastHoop);
+            if (Fetching || netted || Flat(Sim.FishPosition - lastHoop).magnitude < 3)
+                want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg + Lens.fieldOfView * 0.5f * 0.4f, -32 * Settings.HeadMovement, 0);
+            want = Mathf.Min(want, eyeLifted);
+        }
         else if (Sim.Fish == FishState.Landed && lift is > 0.2f and < 1) // and down to the fish that is taken out of the net or the water
         {
             var to = eye.InverseTransformPoint(Stem.position);
-            want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg + Lens.fieldOfView * 0.5f * 0.6f, -22 * Settings.HeadMovement, 0);
+            want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg + Lens.fieldOfView * 0.5f * 0.6f, (netted ? -32 : -22) * Settings.HeadMovement, 0);
         }
         else if (laid && layBlend < 0.55f) // and to the hand that lays the rod down
         {
             var to = eye.InverseTransformPoint(layButt);
             want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg + Lens.fieldOfView * 0.5f * 0.5f, -35 * Settings.HeadMovement, 0);
         }
-        float next = Mathf.MoveTowards(eyeLifted, want, (Mathf.Abs(want) > Mathf.Abs(eyeLifted) ? 45 : 12) * dt);
+        float next = Mathf.MoveTowards(eyeLifted, want, (Mathf.Abs(want) > Mathf.Abs(eyeLifted) ? netDown || netted ? 28 : 45 : 12) * dt);
         if (walker) walker.Pitch -= next - eyeLifted;
         eyeLifted = next;
     }

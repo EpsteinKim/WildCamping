@@ -432,7 +432,7 @@ public class Campfire : MonoBehaviour
         // In the flames, but under the bottom of a pot hung over them (its mouth would be lit from within), never lower than just over the coals;
         // back up smoothly when the pot is taken away.
         float wanted = grilling ? Top + 0.3f + 0.04f * flicker : Top + 0.35f + 0.1f * flicker;
-        if (pot.w > 0) wanted = Mathf.Min(wanted, transform.InverseTransformPoint(pot).y - 0.06f - 0.08f);
+        if (pot.w > 0) wanted = Mathf.Min(wanted, transform.InverseTransformPoint(pot).y - 0.06f - 0.13f); // further than its shadows begin (0.12, CampBuilder): 8 cm under the pot it shone through the bottom, a bright spot on the wall inside
         lightHeight = Mathf.MoveTowards(lightHeight < 0 ? wanted : lightHeight, Mathf.Max(wanted, 0.12f), dt * 0.6f);
         glow.transform.localPosition = shift + new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), lightHeight, breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
         if (grown < 1) glow.transform.localPosition = Vector3.Lerp(touched + Vector3.up * 0.35f, glow.transform.localPosition, grown); // nearer, it burnt the logs beside it white
@@ -465,6 +465,9 @@ public class Campfire : MonoBehaviour
             if (cook.enabled != showing) cook.enabled = showing;
             cook.intensity = candela * (showMirror ? 0.2f : showWarm); // against flames the eye is set for, or the food stays a dark shape before them
             cook.transform.position = showAt;
+            var kind = showCone ? LightType.Spot : LightType.Point;
+            if (cook.type != kind) (cook.type, cook.spotAngle, cook.innerSpotAngle) = (kind, 60, 25);
+            if (showCone) cook.transform.rotation = Quaternion.LookRotation(showWay);
             // Over water it lights without mirroring (no specular), and a little whiter than the fire, so that by night clear, cloudy and golden
             // broth and raw and pale steaks are told apart; the flame stays the brightest thing.
             if (showing && (showMirror != shownMirror || showKelvin != cook.colorTemperature) && cook.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var data))
@@ -497,23 +500,26 @@ public class Campfire : MonoBehaviour
     float lightHeight = -1;
     public float LightHeight => lightHeight; // for the checks
 
-    /// Something roasts before the fire this frame (Camper): the flames are drawn low then, and the light comes from the coals.
+    /// Something roasts before the fire this frame (Camper): the light is redder and lower then, as from the coals.
     public void Grill() => grillUntil = clock + 0.2f;
-    Vector3 showAt;
+    Vector3 showAt, showWay;
 
     /// Lights what cooks at the fire from the cook's side for a moment (Camper, HotStone, Kettle): by night the flames behind it leave its near side dark.
+    /// `above`: from over it in a narrow cone that leans to the flames and passes the ring by. From the cook's side the light stood right over the ring's front stones, and they were the brightest thing in the picture.
     /// `kelvin` and `share` (of the fire's light) for a thing whose colour must read by night, as the hot stone's golden fillets.
-    public void Show(Vector3 thing, Vector3 eye, bool mirror = false, float kelvin = 1900, float share = 0.3f)
+    public void Show(Vector3 thing, Vector3 eye, bool mirror = false, float kelvin = 1900, float share = 0.3f, bool above = false)
     {
         showKelvin = mirror ? 2800 : kelvin;
         showWarm = share;
         var toward = (eye - thing).normalized;
         // Over water (the pot) the light stands aside and high, or the surface would mirror it straight into the eye as a white disc.
-        showAt = mirror ? thing + Vector3.Cross(Vector3.up, toward).normalized * 0.4f + Vector3.up * 0.35f - toward * 0.1f : thing + toward * 0.45f + Vector3.down * 0.1f;
+        showAt = mirror ? thing + Vector3.Cross(Vector3.up, toward).normalized * 0.4f + Vector3.up * 0.35f - toward * 0.1f : above ? thing + Vector3.up * 0.28f + Vector3.ProjectOnPlane(toward, Vector3.up).normalized * 0.2f : thing + toward * 0.45f + Vector3.down * 0.1f;
+        showCone = above;
+        showWay = thing - showAt;
         showUntil = clock + 0.2f;
         showMirror = mirror;
     }
-    bool showMirror, shownMirror;
+    bool showMirror, shownMirror, showCone;
     float showKelvin = 1900, showWarm = 0.3f;
 
     Transform[] raked;

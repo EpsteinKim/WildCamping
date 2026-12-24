@@ -17,6 +17,8 @@ public class FireSim
 
     public readonly List<Log> Logs = new();
     public bool Lit { get; private set; }
+    /// It burns, but less than half a log is left: three minutes.
+    public bool Low { get { float left = 0; foreach (var log in Logs) left += 1 - log.Burnt; return Lit && left < 0.5f; } }
     public float Flame { get; private set; }
     public float Coals { get; private set; }
     /// Seconds since it was lit; one taken up from a save is no longer young.

@@ -180,36 +180,56 @@ public static class StreamBuilder
         Debug.Log("STREAM alders reach " + string.Join(", ", reach.Select(r => $"{r.crown:0.0} low {r.low:0.0}")));
         var own = new System.Random(41);
         float Any(float a, float b) => a + (b - a) * (float)own.NextDouble();
-        var grown = new List<(Vector2 at, float crown)>();
+        var grown = new List<(Vector2 at, float crown, int bush)>();
         var path = Object.FindAnyObjectByType<GroundCover>().trodden.Select(c => ((Vector2)c + Vector2.one / 2) / 2).ToArray();
         var pools = Brook.Down.Where(k => k.deep > 0.5f && k.half > 1.5f && k.speed < 1.2f).ToArray(); // as in Holding
         float end = Brook.Down[^1].s;
-        for (int i = Brook.Down.Length - 26; i > 0 && Brook.Down[i].s > end - 330; i--)
+        int bush = 0, alone = 0;
+        bool Grow(Vector2 p, float size, bool behind)
         {
-            var k = Brook.Down[i];
-            var out_ = Across(k);
-            var away = out_ * Mathf.Sign(Vector2.Dot(out_, Brook.Mouth - new Vector2(1036, 52))); // from the camp
-            float up = end - k.s;
-            foreach (bool behind in new[] { true, false })
-            {
-                // In clumps with gaps, as seed and floods leave them, and thinner further up.
-                float thick = Ease(0.35f, 0.6f, Noise(k.s / 17, behind ? 3 : 47));
-                if (Any(0, 1) > Mathf.Lerp(0.05f, behind ? 0.9f : 0.45f, thick) * Mathf.Lerp(1, 0.5f, up / 330) || !behind && up < 100) continue;
-                var p = k.at + away * ((behind ? 1 : -1) * (k.half + (behind ? Any(1.8f, 10) : Any(1.6f, 4))));
-                int kind = own.Next(3);
-                float size = Mathf.Lerp(1.15f, 0.95f, up / 330) * Any(0.72f, 1), crown = reach[kind].crown * size;
-                if (FromWater(p) < 1.5f || grown.Exists(g => (g.at - p).magnitude < (g.crown + crown) * 0.6f)) continue;
-                if (path.Any(q => (q - p).magnitude < reach[kind].low * size + 0.4f)) continue;
-                if (pools.Any(q => (q.at - p).magnitude < q.half + (behind ? crown * 0.7f : 9))) continue;
-                grown.Add((p, crown));
-                var tree = (GameObject)PrefabUtility.InstantiatePrefab(kinds[kind], root);
-                tree.name = "Alder";
-                tree.transform.SetPositionAndRotation(new Vector3(p.x, Y(p) - 0.05f, p.y), Quaternion.Euler(0, Any(0, 360), 0));
-                tree.transform.localScale = Vector3.one * size;
-                tree.GetComponent<CapsuleCollider>().height = 4; // the stems part above that
-                tree.GetComponent<CapsuleCollider>().center = Vector3.up * 2;
-            }
+            int kind = own.Next(3);
+            float crown = reach[kind].crown * size, turn = Any(0, 360);
+            bool stony = Brook.Gravel(p) > 0.6f; // floods let no bush grow old there, only a few young ones by themselves
+            if (stony && (size > 0.6f || alone >= 6)) return false;
+            if (FromWater(p) < 1.6f || grown.Exists(g => (g.at - p).magnitude < (g.crown + crown) * (g.bush == bush && !stony ? 0.25f : 0.6f))) return false;
+            if (path.Any(q => (q - p).magnitude < reach[kind].low * size + 0.4f)) return false;
+            if (pools.Any(q => (q.at - p).magnitude < q.half + (behind ? crown * 0.7f : 9))) return false;
+            if (stony) alone++;
+            grown.Add((p, crown, bush));
+            var tree = (GameObject)PrefabUtility.InstantiatePrefab(kinds[kind], root);
+            tree.name = "Alder";
+            tree.transform.SetPositionAndRotation(new Vector3(p.x, Y(p) - 0.05f, p.y), Quaternion.Euler(0, turn, 0));
+            tree.transform.localScale = Vector3.one * size;
+            var stem = tree.GetComponent<CapsuleCollider>();
+            if (size < 0.6f) Object.DestroyImmediate(stem); // one pushes through
+            else (stem.height, stem.center) = (4, Vector3.up * 2); // the stems part above that
+            return true;
         }
+        // Bushes of all ages with uneven gaps, most of them where it is wet by the lake: one old alder, one or two half grown behind it, and the young round its foot down to the water. All of one size and one distance they were an orchard.
+        for (float up = end - Brook.Down[^26].s; up < 330 && grown.Count < 74; up += up < 110 ? Any(12, 20) : Any(16, 35))
+        {
+            bool behind = up < 100 || own.Next(3) > 0, begun = false;
+            float size = Any(1.15f, 1.45f);
+            for (int go = 0; go < 12 && !begun; go++)
+            {
+                var k = Brook.Down.First(d => d.s >= end - up - Any(0, 6));
+                var out_ = Across(k);
+                var away = out_ * Mathf.Sign(Vector2.Dot(out_, Brook.Mouth - new Vector2(1036, 52))) * (behind ? 1 : -1); // from the camp
+                var heart = k.at + away * (k.half + Any(3, 7));
+                if (!(begun = Grow(heart, size, behind))) continue;
+                float wide = grown[^1].crown;
+                int half = own.Next(1, 3), all = up < 110 ? own.Next(6, 9) : own.Next(3, 5);
+                for (int n = 1, tries = 0; n < all && tries < 40; tries++)
+                {
+                    bool young = n > half;
+                    var side = (Vector2)(Quaternion.Euler(0, 0, Any(-100, 100)) * (young ? -away : away)); // the small ones towards the water, the larger behind
+                    if (Grow(heart + side * (wide * Any(0.35f, 0.9f)), young ? Any(0.3f, 0.6f) : Any(0.7f, 0.95f), behind)) n++;
+                }
+            }
+            if (!begun) Grow(Brook.Down.First(d => d.s >= end - up) is var by ? by.at + Across(by) * Mathf.Sign(Vector2.Dot(Across(by), Brook.Mouth - new Vector2(1036, 52))) * (by.half + Any(1.6f, 6)) : default, Any(0.3f, 0.5f), true);
+            bush++;
+        }
+        Debug.Log($"STREAM alders in {bush} bushes, {grown.Count(g => (g.at - Brook.Mouth).magnitude < 110)} near the lake");
         Debug.Log($"STREAM alders {grown.Count}");
     }
 
@@ -713,7 +733,7 @@ public static class StreamBuilder
             float ramp = Mathf.Clamp01(k.drop * 1.35f - 0.12f), strike = Mathf.Clamp01((white - ramp) * 4), since = 0;
             while (since < 6 && i - (int)since > 0 && run[i - (int)since].drop < 0.12f) since++;
             since = (since + row - i) * 0.5f;
-            float cascade = lower ? Mathf.Max(k.fan, Ease(0.15f, 0.4f, (run[Mathf.Max(0, i - 12)].level - run[Mathf.Min(run.Length - 1, i + 12)].level) / 12)) : 1, stands = Mathf.Clamp(0.6f * k.pace * k.pace, 0.5f, 1.05f);
+            float slope = (run[Mathf.Max(0, i - 12)].level - run[Mathf.Min(run.Length - 1, i + 12)].level) / 12, falls = lower ? Ease(0.05f, 0.15f, slope) : 0, cascade = lower ? Mathf.Max(k.fan, Ease(0.15f, 0.4f, slope)) : 1, stands = Mathf.Clamp(0.6f * k.pace * k.pace, 0.5f, 1.05f);
             float calm = Ease(0, 3, k.s) * Ease(0, 3, run[^1].s - k.s); // meets the pool, the lake and the lip evenly
             for (int a = 0; a < across; a++)
             {
@@ -742,7 +762,14 @@ public static class StreamBuilder
                     around = Mathf.Max(around, dry * Mathf.Exp(-seam * seam) * Ease(-size * 0.9f, size * 0.2f, after) * Ease(size * 5, size, after) * Mathf.Max(quick, Mathf.Clamp01(k.pace * 1.25f)) * 0.75f); // it parts even slow water
                 }
                 if (every < 1) hump += Mathf.Clamp(waves, -0.11f, 0.17f) * calm; // a coarser mesh would make lumps of them
-                s.points.Add(new Vector3(p.x, here.level + Mathf.Clamp(hump, -0.14f, 0.2f) * mid + (lower ? 0.012f : 0) - (every <= 1 ? 0.35f * Held(run, place, off) : 0), p.y));
+                float held = every <= 1 ? Held(run, place, off) : 0, y = here.level + Mathf.Clamp(hump, -0.14f, 0.2f) * mid + (lower ? 0.012f : 0) - 0.35f * held;
+                if (falls > 0)
+                {
+                    // The ground is too coarse for the steps and stands above the water at their foot, and its pebbles hung in the white like rubbish: there the water runs over it.
+                    Vector2 down = k.along * 0.3f, side = Across(k) * 0.3f;
+                    y += Mathf.Clamp(Mathf.Max(Y(p), Y(p + down), Y(p - down), Y(p + side), Y(p - side)) + 0.1f - y, 0, 0.8f) * falls * (1 - held) * Ease(1, 0.7f, Mathf.Abs(t));
+                }
+                s.points.Add(new Vector3(p.x, y, p.y));
                 s.tangents.Add(new Vector4(along.x, along.y, along.z, 1));
                 s.uvs.Add(new Vector2(off, k.laid));
                 float own = broken * (0.75f + 0.75f * Noise(off * 1.9f + 7, k.s * 0.7f)) * Mathf.Lerp(0.85f, 1.3f, chute) * Mathf.Lerp(0.6f, 1, mid);
@@ -890,7 +917,7 @@ public static class StreamBuilder
         }
         // A boulder so wide that stands dry with its top at a height, its foot in the bed whatever that takes.
         // `tread`: a flat one, laid level, to step on.
-        void Block(Vector2 p, float wide, float top, float level, Vector2 along = default, bool tread = false)
+        void Block(Vector2 p, float wide, float top, float level, Vector2 along = default, bool tread = false, float front = 0)
         {
             if (feet.Any(f => (f - p).magnitude < wide * 0.5f + 0.2f)) return;
             if (!Brook.Bed(p, out float y)) y = Y(p);
@@ -917,9 +944,9 @@ public static class StreamBuilder
             size *= grown;
             float flat = Mathf.Clamp(need / grown, tread ? 0.35f : 0.75f, 1.15f);
             if (!steep) top = Mathf.Max(top - 0.2f, Mathf.Min(top, y - 0.05f + round.size.y * size * flat)); // rather lower than hanging in the air; in a cascade it gets another under it, and steps keep their height
-            put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, top - Box(flat).max.y * size, p.y), turn, new Vector3(size, size * flat, size)), level, p));
+            put.Add((kind, Matrix4x4.TRS(new Vector3(p.x + along.x * front, top - Box(flat).max.y * size, p.y + along.y * front), turn, new Vector3(size, size * flat, size)), level, p));
             float high = round.size.y * size * flat;
-            if (steep && top - high > y + 0.08f) Block(p + along * (wide * 0.15f), wide * 0.95f, top - high * 0.6f, level, along); // it lies on another
+            if (steep && top - high > y + 0.08f) Block(p + along * (wide * 0.15f), wide * 0.95f, top - high * 0.6f, level, along, front: wide * 0.15f); // it lies on another, which stands out through the falling water, or the upper one seems to float
         }
         // Where the brook falls in cascades (Brook.Lay: no Stairs there) the water runs between boulders too, row behind row.
         static bool Cascade(Brook.Node[] run, int i) => run == Brook.Down && run[i].drop > 0.2f && run[i].sills == 0 && run[i].fan < 0.5f;

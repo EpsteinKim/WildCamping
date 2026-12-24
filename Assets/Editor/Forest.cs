@@ -95,13 +95,50 @@ public static class Forest
         Debug.Log($"FOREST SHAPED: {count[0]} at an edge, {count[1]} within, {count[2]} young, {count[3]} of them small; low boughs at {front * Mathf.Rad2Deg:0} degrees of the model");
     }
 
+    /// Stumps of trees felled or broken long ago, one to five together within the wood, now and then a trunk left lying; brushwood gathers round them (GroundCover). Once the ways are trodden, which they keep clear of.
+    public static void Stumps(TerrainData data, Vector2Int[] trodden)
+    {
+        const float stand = 38, near = 9;
+        const byte felled = 3; // told by a colour nothing draws, as in Shape
+        var trees = data.treeInstances.ToList();
+        if (trodden.Length == 0 || trees.Exists(t => t.lightmapColor.a == felled)) return;
+        Vector2 At(TreeInstance t) => new(t.position.x * data.size.x - Landscape.Size / 2, t.position.z * data.size.z - Landscape.Size / 2);
+        var firs = trees.Where(t => t.prototypeIndex < 3).Select(At).ToLookup(p => Vector2Int.FloorToInt(p / near));
+        var ways = trodden.ToHashSet();
+        var dice = new System.Random(11);
+        float R() => (float)dice.NextDouble();
+        var log = new List<string>();
+        for (float z = 60 - Landscape.Size / 2; z < Landscape.Size / 2 - 60; z += stand)
+            for (float x = 60 - Landscape.Size / 2; x < Landscape.Size / 2 - 60; x += stand)
+            {
+                var middle = new Vector2(x + (R() - 0.5f) * stand, z + (R() - 0.5f) * stand);
+                for (int n = 1 + dice.Next(5); n > 0; n--)
+                {
+                    var p = middle + new Vector2(R() - 0.5f, R() - 0.5f) * 20;
+                    float u = p.x / Landscape.Size + 0.5f, v = p.y / Landscape.Size + 0.5f, big = 1.05f + 0.6f * R();
+                    var one = new TreeInstance { position = new Vector3(u, 0, v), prototypeIndex = R() < 0.2f ? 3 : 4, rotation = R() * Mathf.PI * 2, heightScale = big * (0.8f + 0.5f * R()), widthScale = big, color = Color.white, lightmapColor = new Color32(255, 255, 255, felled) };
+                    var cell = Vector2Int.FloorToInt(p / near);
+                    var about = Enumerable.Range(0, 9).SelectMany(i => firs[cell + new Vector2Int(i % 3 - 1, i / 3 - 1)]).Select(f => (f - p).sqrMagnitude).Where(d => d < near * near).ToArray();
+                    if (about.Length < 4 || about.Min() < 2.2f * 2.2f || data.GetSteepness(u, v) > 28 || data.GetInterpolatedHeight(u, v) + Landscape.Bottom < 3.5f || Brook.Near(p) && Brook.Bed(p, out _)) continue;
+                    var foot = Vector2Int.FloorToInt(p * 2);
+                    if (Enumerable.Range(0, 81).Any(i => ways.Contains(foot + new Vector2Int(i % 9 - 4, i / 9 - 4)))) continue;
+                    trees.Add(one);
+                    log.Add($"{one.prototypeIndex} {p.x:0.0} {p.y:0.0} {big:0.00}");
+                }
+            }
+        System.IO.File.WriteAllLines("Logs/stumps.txt", log);
+        Debug.Log($"FOREST {log.Count} stumps and fallen trunks");
+        data.SetTreeInstances(trees.ToArray(), true);
+    }
+
     public static void Plant(Terrain ground, Vector3 camp)
     {
         var kinds = new List<TreePrototype>();
         foreach (var name in new[] { "fir_a", "fir_b", "fir_c" })
             kinds.Add(new TreePrototype { prefab = Tree(name) });
 
-        foreach (var name in new[] { "dead_tree_trunk", "tree_stump_01" }) kinds.Add(new TreePrototype { prefab = Rock(name, name) });
+        kinds.Add(new TreePrototype { prefab = Rock("dead_tree_trunk", "dead_tree_trunk") });
+        kinds.Add(new TreePrototype { prefab = Stone("stump_0", new[] { 0.15f, 0.04f, 0.012f }, Skin("spruce_bark"), Soft("floor")) }); // Tools/make_stump.py
         for (int i = 0; i < Rocks; i++) kinds.Add(new TreePrototype { prefab = Rock("rock_" + i, i < 6 ? "rock_moss_set_01" : "rock_moss_set_02") });
 
         var data = ground.terrainData;
@@ -264,12 +301,16 @@ public static class Forest
     {
         var stone = Surface(skin, skin + "_d.jpg", skin + "_n.jpg", false, CoverArt, "HDRP/Lit");
         if (name.StartsWith("rock_")) Boulder(stone);
+        return Stone(name, new[] { 0.35f, 0.1f, 0.012f }, stone);
+    }
+
+    static GameObject Stone(string name, float[] until, params Material[] skins)
+    {
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(CoverArt + name + ".fbx"));
         var lods = new LOD[3];
-        float[] until = { 0.35f, 0.1f, 0.012f };
         foreach (var r in model.GetComponentsInChildren<MeshRenderer>())
         {
-            r.sharedMaterial = stone;
+            r.sharedMaterials = skins;
             int level = r.name[^1] - '0';
             lods[level] = new LOD(until[level], new Renderer[] { r });
             if (level == 1) model.AddComponent<MeshCollider>().sharedMesh = r.GetComponent<MeshFilter>().sharedMesh;

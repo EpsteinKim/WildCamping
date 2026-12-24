@@ -34,9 +34,9 @@ public static class CampBuilder
         var bed = OnGround(tent.position + Quaternion.Euler(0, tent.eulerAngles.y + 180, 0) * Vector3.forward * 1.4f);
         bag.SetPositionAndRotation(bed, Quaternion.Euler(0, tent.eulerAngles.y + 180, 0));
         Lay(bag);
-        Prop("thermos", 1.3f, 14, 200);
+        Prop("thermos", 1.75f, 30, 200);
         Prop("pot", 0.98f, 62, 30);
-        Lantern(Prop("lantern", 1.62f, 22, 70));
+        Lantern(Prop("lantern", 1.3f, 14, 70)); // free of the fire, the crane, the stool and the tent, seen from the seat, the tent and the path to the bank
         var pile = Woodpile();
         Chopping();
         Airer();
@@ -723,7 +723,7 @@ public static class CampBuilder
             m.SetTexture("_NormalMap", Picture(picture + "_n.jpg", true, false));
             m.SetTexture("_MaskMap", Picture(picture + "_m.png", false, false));
         }
-        if (picture == "ash") m.SetFloat("_NormalScale", 0.55f); // at 1 its flakes glittered like foil by the lantern
+        if (picture == "ash") { m.SetFloat("_NormalScale", 0.55f); m.SetFloat("_Thickness", 2); } // at 1 its flakes glittered like foil by the lantern; Wet.hlsl knows it by its thickness
         if (cut) { m.SetFloat("_AlphaCutoffEnable", 1); m.SetFloat("_AlphaCutoff", 0.5f); }
         if (cloth)
         {

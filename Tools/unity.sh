@@ -29,7 +29,7 @@ log=$PWD/Logs/$1.log; rm -f $log
     for p in $(pgrep -f "Unity.app/Contents/MacOS/Unity -batchmode -quit -projectPath $PWD -execute"); do
       mb=$(top -l 1 -pid $p -stats mem | tail -1 | sed -E 's/([0-9]+)G.*/\1 1024/;s/([0-9]+)M.*/\1 1/' | awk '{print $1*$2}')
       (( ${mb:-0} > 12000 )) && { echo "STOPPED: Unity used ${mb} MB. Render fewer frames per run."; kill $p; }
-      (( EPOCHSECONDS - began > limit )) && { echo "STOPPED: over $limit s. A loop that does not end? Split it, or set UNITY_LIMIT."; kill $p; }
+      (( EPOCHSECONDS - began > limit )) && { echo "STOPPED: over $limit s. A loop that does not end? Split it, or set UNITY_LIMIT."; kill $p; sleep 10; kill -9 $p 2>/dev/null; pkill -P $$ -x open; } # half dead it kept `open -W` waiting, and everybody's queue with it (6 minutes, 2026-12-25)
     done
   done ) & guard=$!
 trap "kill $guard 2>/dev/null; rm -rf $lock" EXIT INT TERM

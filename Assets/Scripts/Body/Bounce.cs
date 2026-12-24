@@ -32,6 +32,7 @@ public class Bounce : MonoBehaviour
     float wait;
     SphericalHarmonicsL2 given;
     float shared = 1, shaded, burnt = 1, heat, warmed, taken;
+    float beside; // the same, with the fire to the side or behind: then a hand has a lit side and a dark one
     float reds, redden; // 0 to 1: hands held up between the eye and the hearth, by its light alone; and as last given
     Terrain ground;
     Campfire fire;
@@ -96,8 +97,11 @@ public class Bounce : MonoBehaviour
         // Slowly by the fire, or the hands would flicker against it.
         heat = Mathf.Lerp(heat, Firelight(out var from, out float kelvin), Application.isPlaying ? 0.2f : 1);
         var glow = Mathf.CorrelatedColorTemperatureToRGB(kelvin) * heat;
-        float day = toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Shine).g : 0, bears = Bears(day, glow.g);
-        reds = hearth ? glow.g / Mathf.Max(day + glow.g, 1e-6f) * Before(fire.glow.transform.position) : 0;
+        float day = toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Shine).g : 0;
+        reds = hearth ? glow.g / Mathf.Max(day + glow.g, 1e-6f) : 0;
+        beside = reds * (1 - Before(fire ? fire.glow.transform.position : default));
+        reds -= beside;
+        float bears = Bears(day, glow.g, beside);
         // Only the fish in the hands bears less: one in the brook has to be found. Within a second, or it would flash as it comes to hand and as it goes.
         var fishNow = angler.Sim != null ? angler.Caught : null; // the camp's checks never wake the angler
         if (caught != fishNow) (caught, taken) = (fishNow, 0);
@@ -129,9 +133,10 @@ public class Bounce : MonoBehaviour
             if (fishes.TryGetValue(r, out var fish))
             {
                 here = fish.transform == caught ? taken : 0;
+                fish.Firelit = (beside + reds) * here;
                 fish.Bears = keeps = Mathf.Lerp(1, bears, here); // it paints itself
             }
-            own = (own + warm * here) * (1 / keeps);
+            own = (own + warm * (arm ? Mathf.Lerp(1, 0.8f, beside) : here)) * (1 / keeps); // on hands beside the fire as much again as the flames gave made one flat orange of them
             Give(r, r.name == "skin" ? Facing(own * (1 / Arm.Open), 0.42f * reds) : own, arm ? bears : 0);
         }
         foreach (var r in props) if (r) Give(r, light);
@@ -173,12 +178,12 @@ public class Bounce : MonoBehaviour
 
     /// How much of the light of sun, fire and lantern an arm keeps. Among trees the camera opens for a dark floor, half of it in shade; skin in the sun came out up to six times brighter than
     /// white, sleeve and all, and by night the more beside a fire. The eye that looks sees it a stop or two over the floor: what goes past `most` counts half, stop by stop,
-    /// and of the fire next to nothing: its edge along a hand was a broken white line, where flesh glows red.
-    static float Bears(float day, float fire)
+    /// and of a fire behind the hand next to nothing: its edge along a hand was a broken white line, where flesh glows red.
+    static float Bears(float day, float fire, float beside)
     {
         const float skin = 0.35f / Mathf.PI, most = 0.7f;
         float lux = day + fire, over = Mathf.Max(1, lux * skin * opened / most);
-        return (1 + Mathf.Lerp(0.5f, 0.1f, fire / Mathf.Max(lux, 1e-6f)) * Mathf.Log(over, 2)) / over;
+        return (1 + Mathf.Lerp(0.5f, Mathf.Lerp(0.1f, 0.35f, beside), fire / Mathf.Max(lux, 1e-6f)) * Mathf.Log(over, 2)) / over;
     }
 
     /// What luminance is multiplied by on its way into the picture, as the camera has settled for now; 0 as long as it is not known.
@@ -209,6 +214,9 @@ public class Bounce : MonoBehaviour
                 block.SetFloat(Smoothest, looks[i].GetFloat(Smoothest) * Mathf.InverseLerp(0.15f, 1, bears)); // the gleam goes by no colour
                 if (r.name == "skin")
                 {
+                    // Beside the fire skin is cream and not orange on a photograph (more blue than this, and its dark side was mauve), and shows its nails and creases by their gleam.
+                    block.SetColor(BaseColour, new Color(own.r * bears, own.g * bears * (1 + 0.08f * beside), own.b * bears * (1 + 0.15f * beside), own.a));
+                    block.SetFloat(Smoothest, looks[i].GetFloat(Smoothest) * Mathf.Max(Mathf.InverseLerp(0.15f, 1, bears), 0.5f * beside));
                     block.SetFloat(Lets, reds);
                     block.SetFloat(Coat, reds); // under a coat HDRP reckons next to no mirror for the skin itself: the colour is turned down before the hearth, its mirror was not, and burnt every edge cream. Lit from the front the coat is lacquer
                 }

@@ -180,8 +180,11 @@ public class Day : MonoBehaviour
         float grey = weather.Cloud * dark * Mathf.Clamp01(1 - 3 * seeing); // closed cloud leaves less colour still, but not in what a fire lights from some way off
         colours.saturation.value = -30 * dark * (1 - seeing) - 15 * grey - 10 * weather.Cloud * (1 - dark); // under cloud no glare washes the green out: in photographs it is deeper than in the sun
 
-        colours.colorFilter.value = Color.Lerp(Color.white, new Color(0.9f, 1, 1.12f), grey) // HDRP's closed cloud lights the ground brown
-            * Color.Lerp(Color.white, new Color(0.88f, 0.98f, 1.17f), twilight * (1 - weather.Cloud)); // HDRP's twilight, without the ozone that makes the real one blue, is brown
+        // By day closed cloud needs none of these: Overcast gives it its light.
+        float shut = weather.Cloud * (1 - dark);
+        colours.colorFilter.value = Color.Lerp(Color.white, new Color(0.94f, 0.98f, 1.02f), weather.Cloud * dark)
+            * Color.Lerp(Color.white, new Color(0.9f, 1, 1.12f), grey) // HDRP's closed cloud lights the ground brown
+            * Color.Lerp(Color.white, new Color(0.88f, 0.98f, 1.17f), twilight * (1 - shut)); // HDRP's twilight, without the ozone that makes the real one blue, is brown
         // Eyes used to the dark find shapes where a film shows black: the deepest shade by night is lifted, what fire and moon light is not.
         deep.shadows.value = new Vector4(1, 1, 1, 0.2f * dark);
         mist *= 1 - weather.Cloud;
@@ -197,14 +200,14 @@ public class Day : MonoBehaviour
 
         // Cover drifts over hours between nearly clear and broken cloud.
         clouds.shapeFactor.value = 0.95f - 0.06f * Ease(0.45f, 0.8f, Mathf.PerlinNoise((float)(clock / 5 % 256), 3.3f));
-        Overcast(weather, dark, height);
+        Overcast(weather, dark, shut, height);
 
         // Calm before dawn, strongest in mid afternoon, never quite steady.
         float daily = 3.78f + 1.82f * Mathf.Cos((hour - 14.5f) * 15 * Mathf.Deg2Rad);
         wind.Blow(daily * (0.8f + 0.4f * Mathf.PerlinNoise((float)(clock * 1.3 % 256), 7.7f)) * weather.Wind);
     }
 
-    void Overcast(Weather.Sky weather, float dark, float height)
+    void Overcast(Weather.Sky weather, float dark, float shut, float height)
     {
         clouds.shapeFactor.value = Mathf.Lerp(clouds.shapeFactor.value, 0.45f + 0.18f * dark, weather.Cloud);
         // A closed deck by night has no light and shade to show it, only thicker and thinner places. What else tells it from a clear sky is that it hides the peaks, though never the place where one stands.
@@ -212,7 +215,6 @@ public class Day : MonoBehaviour
         clouds.erosionOcclusion.Override(Mathf.Lerp(0.1f, 1, weather.Cloud * dark));
         clouds.densityMultiplier.value = Mathf.Lerp(thick, 0.6f, weather.Cloud);
         // By day closed cloud is lit from above (Assets/Shaders/VolumetricCloudsTrace.compute), and the air under it has little colour of its own.
-        float shut = weather.Cloud * (1 - dark);
         // By night it is HDRP's, lit by the moon and the land, brown without this.
         clouds.scatteringTint.value = Color.Lerp(Color.black, new Color(0.42f, 0.2f, 0), weather.Cloud * dark);
         Shader.SetGlobalFloat(OvercastId, shut);

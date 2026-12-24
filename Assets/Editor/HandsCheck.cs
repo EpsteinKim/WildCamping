@@ -778,7 +778,7 @@ public static partial class HandsCheck
             player.transform.position = p;
             Step(Dt);
         }
-        foreach (var (kind, kg, net) in new[] { ("산천어", 0.3f, false), ("무지개송어", 2.4f, true), ("붕어", 0.5f, false), ("잉어", 5f, false) })
+        foreach (var (kind, kg, net) in new[] { ("산천어", 0.3f, false), ("무지개송어", 2.4f, true), ("붕어", 0.5f, false), (Species.Eel, 0.6f, false), ("잉어", 5f, false) })
         {
             cam.transform.localRotation = Quaternion.Euler(24, 0, 0);
             if (net)
@@ -789,6 +789,12 @@ public static partial class HandsCheck
                 var at = player.transform.position + new Vector3(-3.6f, 0, 0);
                 at.y = Of<float>(angler, "waterAt") - 0.25f;
                 angler.Sim.Hook(at, kg, 26);
+                var tired = typeof(FishingSim).GetProperty("Stamina");
+                void Film(float seconds) { for (float t = 0; t < seconds; t += 0.1f) { for (int i = 0; i < 6; i++) { tired.SetValue(angler.Sim, 0.2f); Step(Dt); } Seen(Eyes); } }
+                Film(0.5f);
+                Set(angler, "netDown", true); Film(1.2f);
+                Set(angler, "netDown", false); Film(1);
+                Sheet($"net-in-out-{kg:0.0}");
                 Set(angler, "netDown", true);
                 angler.Reel = true;
                 for (int i = 0; i < 60 * 25 && angler.Sim.Fish == FishState.Hooked; i++) { typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, 0.05f); Step(Dt); }

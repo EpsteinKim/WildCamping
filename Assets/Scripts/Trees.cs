@@ -156,8 +156,8 @@ public class Trees : MonoBehaviour
                     levels[^1].screenRelativeTransitionHeight = 0.004f; // the wood's stones go at 0.012: the fans were bare from the path
                     seen.SetLODs(levels);
                 }
-                // A stone no larger than a loaf casts a shadow only while one stands at it.
-                if (t.widthScale < 0.3f && made.TryGetComponent<LODGroup>(out var group)) foreach (var r in group.GetLODs()[^1].renderers) r.shadowCastingMode = ShadowCastingMode.Off;
+                // A stone no larger than a loaf casts a shadow only while one stands at it, a block under two metres likewise.
+                if (t.widthScale < (t.lightmapColor.a == Block ? 0.7f : 0.3f) && made.TryGetComponent<LODGroup>(out var group)) foreach (var r in group.GetLODs()[^1].renderers) r.shadowCastingMode = ShadowCastingMode.Off;
             }
             if (patch.made < patch.trees.Count) continue;
             patch.near.SetActive(true);

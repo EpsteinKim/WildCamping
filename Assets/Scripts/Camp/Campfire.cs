@@ -251,6 +251,7 @@ public class Campfire : MonoBehaviour
             }
             float flat = 1 / Mathf.Sqrt(1 + Mathf.Min(w.slope * w.slope, Steep * Steep));
             if (Mathf.Abs(w.slope) > Steep) at = Vector3.ClampMagnitude(at + w.along * (high - Mathf.Sign(w.slope) * 0.13f * flat), 0.2f);
+            else if (level > 0 && turn < 2 && Mathf.Abs(w.slope) < 0.3f) at = Vector3.ClampMagnitude(at + w.along * (0.1f * side), 0.2f); // a log level on top of others seems to float: it tips until one end stands in the ash
             else if (Mathf.Abs(flat - w.flat) < 0.02f) break;
             w.flat = flat;
         }
@@ -269,7 +270,7 @@ public class Campfire : MonoBehaviour
     /// Where along a log, on the side `way` of its middle, it crosses log i below it, and how high that one is there; i -1 is the ash under its end.
     bool Under(int i, int way, Wood w, Vector3 at, out float along, out float height)
     {
-        (along, height) = (way * Half(w), Bed - Spare(w, way * Half(w)));
+        (along, height) = (way * Half(w), Bed - Spare(w, way * Half(w)) - 0.035f * Mathf.InverseLerp(0.1f, 0.9f, w.log.Burnt)); // Heat.hlsl draws a burnt end thinner: it goes that much deeper into the ash
         if (i < 0) return true;
         var b = woods[i];
         if (Beside(w, b)) return false;

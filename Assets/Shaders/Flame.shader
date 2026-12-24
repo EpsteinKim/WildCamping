@@ -75,7 +75,7 @@ Shader "WildCamping/Flame"
             {
                 float y = max(p.y, 0), h = y / tall, up = sqrt(y + 0.03);
                 p.xz += roll - Lean(y, tall);
-                float away = length(p.xz) / (wide * (1 - 0.45 * saturate(h)) * lerp(0.5, 1, smoothstep(0, 0.3, h))), most = 0.35 - 0.9 * away * away - 1.7 * h - 3 * max(h - 0.78, 0); // the last term: what tears off dies within a hand of the tip, else a dozen red scraps hung in the dark above
+                float away = length(p.xz) / (wide * (1 - 0.45 * saturate(h)) * lerp(0.5, 1, smoothstep(0, 0.3, h))), most = 0.47 - 0.9 * away * away - 1.7 * h - 3 * max(h - 0.78, 0); // the last term: what tears off dies within a hand of the tip, else a dozen red scraps hung in the dark above
                 if (most < -1.95) return most; // even the strongest noise lights nothing here
                 float big = Grain(float3(p.x * 1.5 + _FireTime * 0.11, up * 0.6 - _FireTime * 0.85, p.z * 1.5)) - 0.5;
                 most += big * 2.6;
@@ -95,7 +95,7 @@ Shader "WildCamping/Flame"
                 // While something grills before it the flames are down to a hand's breadth or two and the coals give the light (Camper).
                 float tall = (0.3 + 0.6 * _Fire.x) * (_Held.w > 0 ? 0.36 : 1);
                 if (_HungPot.w > 0) tall = min(tall, max((_HungPot.y - GetAbsolutePositionWS(TransformObjectToWorld(float3(0, -0.5, 0))).y) / _Small, 0.2)); // a pot hung over it stops them (Pot)
-                float top = min(tall * 1.15, _Box.y), wide = 0.1 + 0.08 * saturate(_Fire.x); // no wider than the wood is long: tongues stood on the bare ash beside it
+                float top = min(tall * 1.15, _Box.y), wide = 0.1 + 0.1 * saturate(_Fire.x); // no wider than the wood is long: tongues stood on the bare ash beside it
                 float3 from, ray; float near, far, wall;
                 if (!Enter(i, float3(wide + 0.07 + abs(_Fire.zw) * top, top).xzy * _Small, from, ray, near, far, wall)) discard;
                 // Thirty steps from a seat by the fire, ten from 8 m on, where a tongue is a few points wide.

@@ -21,6 +21,7 @@ public static class TackleBuilder
         // The three rods of Tools/make_rods.py (RodBuilder), as the angler holds them: float, lure, fly. Missing, the old drawn blank stays.
         player.GetComponent<Angler>().rods = RodBuilder.Ways.Select(w => AssetDatabase.LoadAssetAtPath<RodModel>($"Assets/Art/Rods/rod_{w}.prefab")).ToArray();
         player.GetComponent<Angler>().cordSkin = Cord();
+        (player.GetComponent<Angler>().lureSkin, player.GetComponent<Angler>().lipSkin) = (Lure(false), Lure(true));
         var pouch = player.GetComponent<Pouch>();
         pouch.shapes = pouch.shapes.Take(4).Concat(new[] { null, Caddis(), Worm(), Hopper(), Scrap(), Feather(), Hair() }).ToArray();
         var forage = player.GetComponent<Forage>();
@@ -104,6 +105,33 @@ public static class TackleBuilder
         return m;
     }
 
+    /// The one skin of both lures from the pictures of Tools/make_tackle.py, or with `clear` the minnow's plastic lip, whose edge is in the picture's alpha.
+    /// The lip is drawn with the transparents and so not through the water, where clear plastic is hardly seen either.
+    public static Material Lure(bool clear)
+    {
+        Texture2D Picture(string end, TextureImporterType type, bool srgb)
+        {
+            string path = $"Assets/Art/Tackle/lures_{end}.png";
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            (importer.textureType, importer.sRGBTexture, importer.maxTextureSize, importer.wrapMode, importer.anisoLevel) = (type, srgb, 512, TextureWrapMode.Clamp, 4);
+            if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+        var m = Skin(clear ? "lure_lip" : "lure", Color.white, 1);
+        m.SetTexture("_BaseColorMap", Picture("d", TextureImporterType.Default, true));
+        m.SetTexture("_NormalMap", Picture("n", TextureImporterType.NormalMap, false));
+        m.SetTexture("_MaskMap", Picture("m", TextureImporterType.Default, false));
+        if (clear)
+        {
+            m.SetFloat("_SurfaceType", 1);
+            m.SetFloat("_EnableBlendModePreserveSpecularLighting", 1);
+            m.SetFloat("_DoubleSidedEnable", 0);
+        }
+        HDMaterial.ValidateMaterial(m);
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
     static Material Skin(string name, Color colour, float smooth, float metal = 0)
     {
         string path = Art + name + ".mat";
@@ -136,12 +164,7 @@ public static class TackleBuilder
         var r = go.GetComponent<MeshRenderer>();
         r.sharedMaterials = r.sharedMaterials.Select(m => m.name switch
         {
-            "steel" => Skin("steel", new Color(0.55f, 0.55f, 0.56f), 0.8f, 1), "brass" => Skin("brass", new Color(0.8f, 0.56f, 0.24f), 0.86f, 1),
-            "nickel" => Skin("nickel", new Color(0.8f, 0.8f, 0.78f), 0.92f, 1), "red" => AssetDatabase.LoadAssetAtPath<Material>(Art + "red.mat"),
-            "back" => Skin("minnow_back", new Color(0.1f, 0.16f, 0.1f), 0.7f), "flank" => Skin("minnow_flank", new Color(0.72f, 0.66f, 0.46f), 0.7f),
-            "belly" => Skin("minnow_belly", new Color(0.88f, 0.84f, 0.72f), 0.7f), "gill" => Skin("minnow_gill", new Color(0.6f, 0.08f, 0.05f), 0.7f),
-            "eyewhite" => Skin("minnow_eye", new Color(0.9f, 0.72f, 0.15f), 0.85f), "pupil" => Skin("minnow_pupil", new Color(0.02f, 0.02f, 0.02f), 0.9f),
-            "lip" => Skin("minnow_lip", new Color(0.4f, 0.37f, 0.3f), 0.95f),
+            "steel" => Skin("steel", new Color(0.55f, 0.55f, 0.56f), 0.8f, 1), "lure" => Lure(false), "lip" => Lure(true),
             "frame" => Skin("reel_frame", new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), "line" => Skin("reel_line", new Color(0.85f, 0.75f, 0.1f), 0.2f),
             "grip" => Skin("reel_grip", new Color(0.32f, 0.2f, 0.11f), 0.5f),
             "insert" => Skin("guide_insert", new Color(0.07f, 0.07f, 0.08f), 0.92f, 0.3f), "snake" => Skin("guide_snake", new Color(0.14f, 0.14f, 0.15f), 0.82f, 1),

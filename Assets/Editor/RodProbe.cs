@@ -1030,6 +1030,14 @@ public static partial class TackleCheck
                         for (int i = 0; i < 20; i++) { t += 1 / 60f; Step(); }
                         cam.fieldOfView = 65;
                         EyeShot($"lip-{way.ToString().ToLower()}-{shoot}");
+                        if (shoot == "surface")
+                        {
+                            // Near, too: led in head first it is a hand long in the picture and of the stones' colours, and was twice taken for a fish that is not drawn.
+                            var stood = cam.transform.rotation;
+                            cam.transform.LookAt(body.position); cam.fieldOfView = 14;
+                            EyeShot($"lip-{way.ToString().ToLower()}-near");
+                            cam.transform.rotation = stood;
+                        }
                         cam.fieldOfView = 60;
                         var drawnLine = (LineRenderer)typeof(Angler).GetField("line", Inside).GetValue(angler);
                         var bends = new System.Text.StringBuilder();

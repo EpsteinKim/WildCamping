@@ -10,6 +10,7 @@ using UnityEngine.Rendering.HighDefinition;
 public partial class Angler : MonoBehaviour
 {
     public Material rodSkin, corkSkin, lineSkin, redSkin, whiteSkin;
+    public Material lureSkin, lipSkin; // the painted skin of both lures and the clear lip (TackleBuilder.Lure)
     public Material cordSkin; // the landing net's cord, kept a pixel wide far off (TackleBuilder.Cord)
     public Fish[] fishes; // one for each of Species.Models
     public GameObject handle;
@@ -445,7 +446,7 @@ public partial class Angler : MonoBehaviour
         // Told to one who stands at the water with the rod and does not know what to do with it.
         idle = ready && load <= 0 && (transform.position - stood).magnitude < 0.2f * dt && GroundAt(transform.position + transform.forward * 4) < Still(transform.position + transform.forward * 4) - 0.02f ? idle + dt : 0;
         if (idle > 3 && Way != Tackle.Fly) Hint.Once(Way == Tackle.Lure ? "cast lure" : "cast", "왼쪽 버튼: 누르고 있다 놓으면 던집니다. 오래 누를수록 멀리"); // the fly rod has its own
-        if (pressed && Sim.Fish == FishState.Landed) { keptOff = Eel ? fish.Neck.position - eye.TransformPoint(Hung) : fish.transform.position - Armful().at; if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg, kind); Pressure.Add(hookedAt, Save.Clock(), true); Cut(); keeping = KeepSeconds; Hint.Once("notebook", "N  낚은 것과 본 것을 적는 수첩"); NewRig(); ready = false; held = true; load = -1; }
+        if (pressed && Sim.Fish == FishState.Landed) { keptOff = Eel ? fish.Neck.position - eye.TransformPoint(Hung) : fish.transform.position - Armful().at; if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg, kind); Pressure.Add(hookedAt, Save.Clock(), true); Cut(); keeping = KeepSeconds; if (Catches.Count > 1) Hint.Once("notebook", Notebook.Told); NewRig(); ready = false; held = true; load = -1; }
         else if (pressed && !ready && over == 0 && !Changing && (Way == Tackle.Float || Struck())) { bool twitch = Way == Tackle.Lure && Sim.Fish == FishState.None; Sim.Strike(); swingSpeed -= twitch && Sim.Fish == FishState.None ? 420 : 1300; if (!(twitch && Sim.Fish == FishState.None)) struckAt = clock; } // the strike lifts the rod up and back, some 40 degrees in a fifth of a second, as an angler sweeps it (720 gave 15 to 20, hardly seen from the eye); a twitch of the lure rod only a short flick of the tip, some 12
         if (ready && Hold && load >= 0) load = Mathf.Min(load + dt, FullLoad);
         if (over > 0 && over < 1e8f && (over -= dt) <= 0) { over = 0; NewRig(); }
@@ -1374,7 +1375,7 @@ public partial class Angler : MonoBehaviour
         eye.localPosition = upright;
         walker.Seated = Rower.Under;
         if (swimsOff != fish) fish.gameObject.SetActive(false);
-        Hint.Once("notebook", "N  낚은 것과 본 것을 적는 수첩");
+        Hint.Once("notebook", Notebook.Told);
         (letting, sunk, Opened) = (-1, 0, 0);
         if (!unhooked) NewRig();
     }

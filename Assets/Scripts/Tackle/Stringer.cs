@@ -15,6 +15,7 @@ public class Stringer : MonoBehaviour
     readonly List<Fish> hung = new();
     readonly Dictionary<string, Stack<Fish>> spare = new();
     int shown = -1;
+    Renderer post;
     float wait;
 
     void Start()
@@ -22,13 +23,16 @@ public class Stringer : MonoBehaviour
         camper = FindAnyObjectByType<Camper>();
         angler = FindAnyObjectByType<Angler>();
         eye = Camera.main ? Camera.main.transform : null;
+        var wood = transform.parent ? transform.parent.Find("Stringer stake") : null; // LiesBuilder sets it beside this
+        if (wood) post = wood.GetComponent<Renderer>();
     }
 
     void Update()
     {
         if (!camper || !angler || !eye || !stake) return;
         if ((eye.position - stake.position).sqrMagnitude > 50 * 50) return;
-        if (camper.FishInBag != shown) Restring();
+        // Nobody sees a fish or the stake come and go: only while the eye is turned away, and at the start.
+        if (camper.FishInBag != shown && (shown < 0 || Vector3.Angle(eye.forward, stake.position - eye.position) > 75)) Restring();
         // Round the stake, below the surface, each a little deeper than the last; they stir as the water moves.
         float level = Wildlife.Still(stake.position), dt = Time.deltaTime;
         for (int i = 0; i < hung.Count; i++)
@@ -68,5 +72,6 @@ public class Stringer : MonoBehaviour
         }
         for (int i = 0; i < cords.Count; i++) cords[i].gameObject.SetActive(i < hung.Count);
         shown = camper.FishInBag;
+        if (post) post.enabled = shown > 0; // knocked in for the first fish kept: empty it stood dark in the glitter before the bank and was taken for the float
     }
 }

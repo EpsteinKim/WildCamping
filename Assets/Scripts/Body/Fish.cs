@@ -296,7 +296,15 @@ public class Fish : MonoBehaviour
         if (hooked == 0) spinning = Mathf.MoveTowardsAngle(spinning, 0, 200 * dt);
         // The way it faces without the roll last given, so that whoever else turned it (Rest, Holding) is kept.
         var facing = transform.rotation * Quaternion.Inverse(Quaternion.Euler(0, 0, applied));
-        if (speed > 0.02f) facing = Quaternion.Slerp(facing, Quaternion.LookRotation(way), 1 - Mathf.Exp(-(4 + 4 * fight) * dt));
+        // It climbs and dives at a slant, and spent it lies level. Turned wholly the way it moved, one that came up on the spot stood on its tail.
+        if (speed > 0.02f || Tired > 0.5f)
+        {
+            Vector3 level = new(way.x, 0, way.z), ahead = facing * Vector3.forward;
+            if (level.magnitude < 0.3f * way.magnitude || speed <= 0.02f) level = new(ahead.x, 0, ahead.z);
+            float steep = speed > 0.02f ? Mathf.Asin(Mathf.Clamp(way.y / way.magnitude, -1, 1)) * Mathf.Rad2Deg : 0, most = Mathf.Lerp(45, 4, Tired);
+            if (level.sqrMagnitude > 1e-8f)
+                facing = Quaternion.Slerp(facing, Quaternion.LookRotation(level) * Quaternion.Euler(-Mathf.Clamp(steep, -most, most), 0, 0), 1 - Mathf.Exp(-(4 + 4 * fight) * dt));
+        }
         // A fish leans into a quick turn, as a bird banks: its back towards the inside, more the faster it turns.
         bank = Mathf.Lerp(bank, Mathf.Clamp(-turn * 0.09f, -22, 22), 1 - Mathf.Exp(-5 * dt)); // turning right (turn above 0) leans the back right: z below 0
         applied = spinning + rolled + bank + Leans;

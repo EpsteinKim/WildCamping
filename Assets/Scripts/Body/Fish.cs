@@ -204,6 +204,7 @@ public class Fish : MonoBehaviour
         smooth = skins.Select(m => m.HasProperty("_SmoothnessRemapMax") ? m.GetFloat("_SmoothnessRemapMax") : 1).ToArray(); // with a mask map HDRP does not read _Smoothness
         coat = skins.Select(m => m.HasProperty("_CoatMask") ? m.GetFloat("_CoatMask") : 0).ToArray();
         pearl = skins.Select(m => m.HasProperty("_IridescenceMask") ? m.GetFloat("_IridescenceMask") : 0).ToArray();
+        lustre = skins.Select(m => m.IsKeywordEnabled("_MATERIAL_FEATURE_SPECULAR_COLOR") ? m.GetColor("_SpecularColor") : Color.white).ToArray();
         through = skins.Select(m => m.HasProperty("_TransmissionMask") ? m.GetFloat("_TransmissionMask") : 0).ToArray();
         plain = skins.Select(m => m.HasProperty("_BaseColorMap") ? m.GetTexture("_BaseColorMap") : null).ToArray();
         thin = skins.Select(m => m.HasProperty("_MaterialID") && m.GetFloat("_MaterialID") == 5).ToArray();
@@ -269,6 +270,7 @@ public class Fish : MonoBehaviour
     Texture[] plain;
     bool[] thin; // the fins: a wet film, never the glaze of the body
     float[] smooth, coat, through, pearl;
+    Color[] lustre;
     float dry, shownDry = -1;
 
     /// 0 straight from the water, slime and all; 1 after about a minute and a half in the air, when the skin has gone dull.
@@ -289,8 +291,18 @@ public class Fish : MonoBehaviour
             skins[i].SetFloat("_SmoothnessRemapMax", under ? smooth[i] * 0.45f : Mathf.Lerp(smooth[i], smooth[i] * 0.7f, dry));
             if (skins[i].HasProperty("_CoatMask")) skins[i].SetFloat("_CoatMask", under ? 0 : Mathf.Lerp(1, Mathf.Lerp(thin[i] ? 0.15f : Mathf.Min(0.85f, coat[i] * 1.7f), thin[i] ? 0 : 0.1f, dry), gleams));
             if (pearl[i] > 0) skins[i].SetFloat("_IridescenceMask", under ? 0 : pearl[i]); // spread over the whole matt back it turned a trout turquoise
+            if (thin[i] || !skins[i].HasProperty("_SpecularColor")) continue;
+            // By a fire at night what it mirrors is turned down with its colour, which only this way of drawing can do: cheek and flank were polished brass. The eel is drawn so always, so the build has the shader.
+            bool dim = !under && bears < 0.15f, own = lustre[i] != Color.white;
+            if (dim) skins[i].SetFloat("_CoatMask", 0);
+            Switch(skins[i], "_MATERIAL_FEATURE_SPECULAR_COLOR", dim || own);
+            if (pearl[i] > 0) Switch(skins[i], "_MATERIAL_FEATURE_IRIDESCENCE", !dim);
+            skins[i].SetColor("_SpecularColor", (own ? lustre[i] : Silver * (pearl[i] > 0 ? 1 : 0.35f)) * (dim ? bears : 1));
         }
     }
+
+    static void Switch(Material skin, string word, bool on) { if (skin.IsKeywordEnabled(word) == on) return; if (on) skin.EnableKeyword(word); else skin.DisableKeyword(word); }
+    static readonly Color Silver = new(0.16f, 0.16f, 0.15f); // between wet skin, 0.03, and the silver scales it lies over
 
     /// In the water with the snout at `at`. `fight` is 0 for calm swimming, 1 for a hooked fish pulling with all it has.
     public void Swim(Vector3 at, float fight, float dt)

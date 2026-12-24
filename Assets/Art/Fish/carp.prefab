@@ -78,7 +78,7 @@ MonoBehaviour:
   kind: carp
   belly: {x: 0.06998824, y: -0.13136628, z: 0.09632227}
   tail: {x: 0.024572497, y: -0.049536638, z: 0.058316845}
-  loin: {x: 0.03724104, y: -0.068512514, z: 0.06722277}
+  loin: {x: 0.03691517, y: -0.068512514, z: 0.06722277}
   scales: 0.03999996
   dress: {fileID: 0}
 --- !u!1001 &2092442450639819326
@@ -159,7 +159,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 403696918441502450, guid: 453df87d58c8b4ec48530478bdd9626a, type: 3}
       propertyPath: m_AABB.m_Extent.x
-      value: 0.13065906
+      value: 0.13065907
       objectReference: {fileID: 0}
     - target: {fileID: 403696918441502450, guid: 453df87d58c8b4ec48530478bdd9626a, type: 3}
       propertyPath: m_AABB.m_Extent.y
@@ -187,7 +187,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6097403452539026718, guid: 453df87d58c8b4ec48530478bdd9626a, type: 3}
       propertyPath: m_AABB.m_Extent.x
-      value: 0.13052699
+      value: 0.13052697
       objectReference: {fileID: 0}
     - target: {fileID: 6097403452539026718, guid: 453df87d58c8b4ec48530478bdd9626a, type: 3}
       propertyPath: m_AABB.m_Extent.y

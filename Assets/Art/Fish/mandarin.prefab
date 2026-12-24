@@ -42,8 +42,8 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5768969857807784352}
   serializedVersion: 3
-  m_LocalReferencePoint: {x: 0.00006569922, y: 0.01827392, z: -0.5001173}
-  m_Size: 1.6516929
+  m_LocalReferencePoint: {x: 0.00006569922, y: 0.018274426, z: -0.5001232}
+  m_Size: 1.6516739
   m_FadeMode: 0
   m_AnimateCrossFading: 0
   m_LastLODIsBillboard: 0
@@ -76,7 +76,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Fish
   lengthAtKg: 0.42
   kind: mandarin
-  belly: {x: 0.052948076, y: -0.084759794, z: 0.11256397}
+  belly: {x: 0.052948076, y: -0.08093185, z: 0.10680806}
   tail: {x: 0.01337354, y: -0.042884514, z: 0.03298809}
   loin: {x: 0.024555923, y: -0.06858711, z: 0.05725456}
   scales: 0.01999998
@@ -139,7 +139,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -6765248052671375740, guid: d3f437f2e1e464bd7a9c7b8bc040ddd1, type: 3}
       propertyPath: m_AABB.m_Extent.y
-      value: 0.80035204
+      value: 0.80024415
       objectReference: {fileID: 0}
     - target: {fileID: -6765248052671375740, guid: d3f437f2e1e464bd7a9c7b8bc040ddd1, type: 3}
       propertyPath: m_AABB.m_Extent.z
@@ -163,7 +163,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -1125014891955778145, guid: d3f437f2e1e464bd7a9c7b8bc040ddd1, type: 3}
       propertyPath: m_AABB.m_Extent.y
-      value: 0.8005913
+      value: 0.80058175
       objectReference: {fileID: 0}
     - target: {fileID: -1125014891955778145, guid: d3f437f2e1e464bd7a9c7b8bc040ddd1, type: 3}
       propertyPath: m_AABB.m_Extent.z
@@ -191,7 +191,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7908610460470421849, guid: d3f437f2e1e464bd7a9c7b8bc040ddd1, type: 3}
       propertyPath: m_AABB.m_Extent.y
-      value: 0.8005892
+      value: 0.80061096
       objectReference: {fileID: 0}
     - target: {fileID: 7908610460470421849, guid: d3f437f2e1e464bd7a9c7b8bc040ddd1, type: 3}
       propertyPath: m_AABB.m_Extent.z

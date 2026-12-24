@@ -10,7 +10,11 @@ from fish_slits import slit, THROAT, LONG
 args = sys.argv[sys.argv.index('--') + 1:]
 folder = os.path.abspath(args[0])
 # Where the rear edge of the gill cover lies, from the snout, in body lengths (head towards -Y in Blender, one metre long). Read off the painted heads in make_fish.py and the scans.
-EDGE = {'trout': .205, 'minnow': .215, 'char': .21, 'catfish': .2, 'masu': .21, 'lenok': .21, 'mandarin': .31, 'carp': .245, 'crucian': .25, 'smelt': .205, 'taimen': .243}
+EDGE = {'trout': .205, 'minnow': .215, 'char': .2, 'catfish': .2, 'masu': .21, 'lenok': .21, 'mandarin': .31, 'carp': .245, 'crucian': .25, 'smelt': .205, 'taimen': .243}
+
+# The edge as it is drawn on the finished head where a bow does not follow it: height and distance from the snout, from below to above.
+FLAP = {'mandarin': ((-.074, -.0586, -.047, -.038, -.0225, -.0068, .0045, .018, .035, .055, .070), (.196, .230, .239, .2594, .265, .2775, .293, .308, .312, .303, .290)),
+        'char': ((-.027, -.019, -.0045, .0135, .029, .047, .0676), (.160, .183, .1964, .2013, .1975, .185, .1626))}
 
 def ramp(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
@@ -31,6 +35,7 @@ for name in args[1:] or EDGE:
     ys = np.linspace(.08, .32, 25); axis = [np.mean(np.percentile(p[(np.abs(p[:, 1] - c) < .012) & (np.abs(p[:, 0]) > wide * .3), 2], (1, 99))) for c in ys]
     def line(q):
         """The rear edge of the cover: as it is drawn where THROAT says so, else a bow backwards."""
+        if name in FLAP: return np.interp(q[2], *FLAP[name])
         if name not in THROAT: return E + .014 * (1 - np.clip((q[2] - mid) / half, -1, 1) ** 2)
         a = np.degrees(np.arctan2(np.abs(q[0]), np.interp(q[1], ys, axis) - q[2])); return np.interp(a, (0, 15, 30, 45, 60, 90), np.interp(THROAT[name], *LONG[name]) if name in LONG else THROAT[name]) - .012 * np.clip((a - 90) / 40, 0, 1.5) ** 2
     bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')

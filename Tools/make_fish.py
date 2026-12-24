@@ -698,6 +698,7 @@ def paint_masu(c, p, used, shape):
 def paint_eel(c, p, used, shape):
     """Its belly pale and yellowish as in life; the scanned one was brown to the bottom behind the throat."""
     v = (p[..., 2] - np.interp(p[..., 1], shape[0], shape[1])) / np.interp(p[..., 1], shape[0], shape[2] - shape[1]); y = p[..., 1]; g = c.mean(-1, keepdims=True); near = blur(g, used[..., None].astype(np.float32), 30)
+    c = mix(c, (g * .95 + .055) * np.array((1.26, 1.07, .68), np.float32), .85 * ramp(v, .3, .6))  # the scanned back was slate: under a blue sky it became a rubber hose; in life it is olive brown
     pale = np.array((.80, .77, .64), np.float32) * np.clip(g / np.maximum(near, .02), .7, 1.3); w = (1 - ramp(v + .05 * ripple(p, 45, 6), .16, .42)) * ramp(y, .10, .18) * (1 - .75 * ramp(y, .55, .95)); c = mix(c, g * np.array((1.12, 1.0, .74), np.float32), .85 * ramp(y, .80, .93)); return mix(c, pale, w * .85), np.zeros(v.shape, np.float32)
 
 def paint_smelt(c, p, used, shape):
@@ -892,9 +893,9 @@ def gullet(c, wet, size):
 GILLS = (ROOM + .003, .28, PATCH, .10)
 
 def gills(c, wet, size):
-    """Under the gill cover: a pale rim, then the red comb of the gills, black behind."""
+    """Under the gill cover: a pale rim, then the comb of the gills, black behind. Dark, as it lies in shade: in its true red the slit looked like a wound."""
     u, v, w, h = (int(k * size) for k in GILLS); r, a = np.mgrid[0:h + 8, 0:w + 6]; r, a = np.clip((r - 3) / h, 0, 1), a / w; s = np.s_[v - 3:v + h + 5, u - 3:u + w + 3]
-    skin = np.stack([np.interp(r, (0, .06, .14, .6, 1), k) for k in ((.40, .42, .40, .20, .02), (.30, .16, .05, .02, .004), (.26, .14, .045, .02, .004))], -1)
+    skin = np.stack([np.interp(r, (0, .06, .14, .6, 1), k) for k in ((.30, .17, .11, .04, .01), (.23, .07, .022, .008, .003), (.20, .06, .018, .007, .003))], -1)
     c[s] = skin * (1 + .35 * np.sin(a * 330 + 2 * np.sin(r * 5)) * ramp(r, .08, .2))[..., None]; wet[s] = .8
 
 def gape(lods, name, shape):

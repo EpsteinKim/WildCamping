@@ -42,8 +42,8 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8792648781431541975}
   serializedVersion: 3
-  m_LocalReferencePoint: {x: -0.002115041, y: 0.03832221, z: -0.4961486}
-  m_Size: 1.6002748
+  m_LocalReferencePoint: {x: -0.002115041, y: 0.038326353, z: -0.4963684}
+  m_Size: 1.5995715
   m_FadeMode: 0
   m_AnimateCrossFading: 0
   m_LastLODIsBillboard: 0
@@ -139,7 +139,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -1707625996919077304, guid: bed7be08a07754964bc787b087ed642f, type: 3}
       propertyPath: m_AABB.m_Extent.y
-      value: 0.7949238
+      value: 0.7945513
       objectReference: {fileID: 0}
     - target: {fileID: -1707625996919077304, guid: bed7be08a07754964bc787b087ed642f, type: 3}
       propertyPath: m_AABB.m_Extent.z
@@ -167,7 +167,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1727251200083558559, guid: bed7be08a07754964bc787b087ed642f, type: 3}
       propertyPath: m_AABB.m_Extent.y
-      value: 0.7950395
+      value: 0.7946878
       objectReference: {fileID: 0}
     - target: {fileID: 1727251200083558559, guid: bed7be08a07754964bc787b087ed642f, type: 3}
       propertyPath: m_AABB.m_Extent.z
@@ -191,7 +191,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6818318302021830898, guid: bed7be08a07754964bc787b087ed642f, type: 3}
       propertyPath: m_AABB.m_Extent.y
-      value: 0.79485565
+      value: 0.7945596
       objectReference: {fileID: 0}
     - target: {fileID: 6818318302021830898, guid: bed7be08a07754964bc787b087ed642f, type: 3}
       propertyPath: m_AABB.m_Extent.z

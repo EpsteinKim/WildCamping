@@ -82,6 +82,14 @@ for name in args[1:] or EDGE:
             full = sum(el.weight for el in q.groups)
             if abs(full - 1) > .001: [groups_[el.group].add([q.index], el.weight / full, 'REPLACE') for groups_ in ({gr.index: gr for gr in o.vertex_groups},) for el in list(q.groups)]
         print('GILL', name, o.name, int((g > .5).sum()), 'of', len(v))
+        if k < 2:  # the cover ends in a soft hem that lies over the body: laid edge to edge the slit gaped at the side like a cut
+            for side in (1, -1):
+                lip = (cut < 0) & (deep == 0) & (x * side > 0) & (np.abs(y - edge) < .003)
+                if lip.sum() < 3: continue
+                q = v[lip]; far = ((q[:, None] - q[None]) ** 2).sum(-1); a, b = np.unravel_index(far.argmax(), far.shape)
+                ends = np.minimum(np.linalg.norm(v - q[a], axis=1), np.linalg.norm(v - q[b], axis=1)); hem = (cut <= 0) & (deep == 0) & (x * side > 0) & (y <= edge + .0004) & (np.sqrt(((v[:, None] - q[None]) ** 2).sum(-1)).min(1) < .03)
+                w = np.where(hem, np.clip(1 - (edge - y) / .022, 0, 1), 0) * ramp(ends, 0, .022); v[:, 1] += w * .0085; v[:, 0] += side * w * .0022
+            o.data.vertices.foreach_set('co', v.astype(np.float32).ravel()); o.data.update()
 
     bpy.ops.object.select_all(action='DESELECT'); arm.select_set(True)
     for o in lods: o.select_set(True)

@@ -161,7 +161,7 @@ public class Fish : MonoBehaviour
         (shownVeil, shownBrown, this.bottom, shownGleam) = (hidden, brown, bottom, gleam);
         Own();
         var into = Color.Lerp(Color.Lerp(Bed, Water, Mathf.InverseLerp(1.2f, 3, bottom)), Muddy, Mathf.Clamp01(brown * 1.5f));
-        for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint * tone, into, hidden) * (1 + gleam));
+        for (int i = 0; i < skins.Length; i++) { var c = Color.Lerp(colours[i] * tint * tone, into, hidden) * (1 + gleam); c.a = 1; skins[i].SetColor("_BaseColor", c); } // the alpha is how much a fin hides
     }
     static readonly Color Muddy = new(0.13f, 0.09f, 0.045f);
     float shownBrown, shownGleam;
@@ -178,6 +178,17 @@ public class Fish : MonoBehaviour
         plain = skins.Select(m => m.HasProperty("_BaseColorMap") ? m.GetTexture("_BaseColorMap") : null).ToArray();
         thin = skins.Select(m => m.HasProperty("_MaterialID") && m.GetFloat("_MaterialID") == 5).ToArray();
         colours = skins.Select(m => m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : Color.white).ToArray();
+    }
+
+    bool? aired;
+    /// Its fins let through what is behind them: in the water they are drawn before the water, which then lies over them, and out of it after the water, or the bare bed showed in them.
+    void Aired(Vector3 at)
+    {
+        bool now = at.y > WaterLevel.Still(at) + 0.02f;
+        if (now == aired) return;
+        aired = now;
+        Own();
+        for (int i = 0; i < skins.Length; i++) if (thin[i]) skins[i].renderQueue = now ? 3000 : 2750; // HDRP: transparent, and before refraction
     }
 
     Vector3[] corner;
@@ -203,7 +214,7 @@ public class Fish : MonoBehaviour
         if (dress)
         {
             bool bright = one < 0.12f;
-            for (int i = 0; i < skins.Length; i++) skins[i].SetTexture("_BaseColorMap", bright ? dress : plain[i]);
+            for (int i = 0; i < skins.Length; i++) if (!thin[i]) skins[i].SetTexture("_BaseColorMap", bright ? dress : plain[i]);
         }
         (Life, hanging, moved, Tired, leaveLeft, Current) = (1, false, false, 0, 0, Vector3.zero);
         (applied, spinning, rolled, bank, turn, taking) = (0, 0, 0, 0, 0, 0); // the body may have been another fish a moment ago
@@ -237,6 +248,7 @@ public class Fish : MonoBehaviour
     /// In the water with the snout at `at`. `fight` is 0 for calm swimming, 1 for a hooked fish pulling with all it has.
     public void Swim(Vector3 at, float fight, float dt)
     {
+        Aired(at);
         clock += dt;
         if (dry > 0) Wet(dt * 3);
         if (!moved) { (lastAt, lastYaw) = (at, transform.eulerAngles.y); moved = true; }
@@ -395,6 +407,7 @@ public class Fish : MonoBehaviour
             twist += twistSpeed * h;
         }
         lastPivot = at;
+        Aired(com);
         var up = (at - com).normalized;
         var flank = Vector3.ProjectOnPlane(viewer - at, up).normalized;
         // A fish shows the viewer its flank; an eel, which bends from side to side all along, is turned a little to its back: its curves are seen, and the pale belly along the edge.
@@ -423,6 +436,7 @@ public class Fish : MonoBehaviour
     public void Carry(Vector3 at, Quaternion lie, float dt, float curl = 0)
     {
         Veil(0);
+        Aired(at);
         Tired = 0;
         if (!hanging) { (hanging, applied, spinning, rolled, bank) = (true, 0, 0, 0, 0); (hung, flap, nextFlap, flapSide) = (0, 0, 1.2f, 1); }
         hung += dt;

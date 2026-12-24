@@ -238,7 +238,7 @@ public static class BodyBuilder
         }
     }
 
-    /// Fish.lip: where jaw and skull share the skin furthest up and back.
+    /// Fish.lip: where jaw and skull share the skin, high and wide; further down they share the throat, further in the lining of the mouth.
     static Vector3 Lip(Fish fish, SkinnedMeshRenderer skin)
     {
         var mesh = new Mesh();
@@ -249,7 +249,7 @@ public static class BodyBuilder
         int jaw = System.Array.FindIndex(skin.bones, b => b.name == "jaw");
         var weights = skin.sharedMesh.boneWeights;
         float Jaw(BoneWeight w) => (w.boneIndex0 == jaw ? w.weight0 : 0) + (w.boneIndex1 == jaw ? w.weight1 : 0) + (w.boneIndex2 == jaw ? w.weight2 : 0) + (w.boneIndex3 == jaw ? w.weight3 : 0);
-        var best = Enumerable.Range(0, all.Length).Where(i => Jaw(weights[i]) is > 0.25f and < 0.75f).Select(i => to.MultiplyPoint3x4(all[i])).OrderByDescending(p => p.y - p.z).First();
+        var best = Enumerable.Range(0, all.Length).Where(i => Jaw(weights[i]) is > 0.25f and < 0.75f).Select(i => to.MultiplyPoint3x4(all[i])).OrderByDescending(p => p.y + 0.6f * Mathf.Abs(p.x)).First();
         return new Vector3(Mathf.Abs(best.x), best.y, best.z);
     }
 

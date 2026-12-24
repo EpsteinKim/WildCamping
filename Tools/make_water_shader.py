@@ -16,15 +16,17 @@ old = '''        bsdfData.normalWS, bsdfData.lowFrequencyNormalWS, bsdfData.fron
         preLightData.disableIOR,'''
 assert water.count(old) == 1
 water = water.replace(old, old.replace('bsdfData.normalWS', 'bends', 1))
-# But a hand's breadth down that is two millimetres, and the bed at one's knees lay there as if dry: near the eye it is bent as if it lay 28 cm down. At 45 a fish in the hand was no longer a fish.
+# By the true way through the water, and never quite still: as if everything near the eye lay 28 cm down, a hand 8 cm under was a lump without fingers.
 old = 'ComputeWaterRefractionParams(positionWS, posInput.positionNDC, V,'
 assert water.count(old) == 1
-water = water.replace(old, '''float3 bends = bsdfData.normalWS;
+water = water.replace(old, '''float3 bends = 0.25 * bsdfData.normalWS;
+    float under = 0;
     if (bsdfData.frontFace)
     {
-        float under = length(ComputeWorldSpacePosition(posInput.positionNDC, LoadCameraDepth(posInput.positionSS), UNITY_MATRIX_I_VP) - positionWS);
-        bends *= 0.25 * max(1, 0.28 * smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0, 0.04, under) / max(under, 0.001));
+        under = length(ComputeWorldSpacePosition(posInput.positionNDC, LoadCameraDepth(posInput.positionSS), UNITY_MATRIX_I_VP) - positionWS);
+        bends *= max(1, 0.015 * smoothstep(0, 0.015, under) / max(under, 0.001));
     }
+    else bends *= 4;
     ''' + old)
 # HDRP takes all bending away where the water is nearer than a metre, most of all towards the edges of the picture, and one kneels nearer than that. Its function once more, without it: only the outermost tenth lies still, where there is nothing beyond to look up.
 tools = open(hdrp + 'Water/Shaders/WaterUtilities.hlsl').read()
@@ -35,13 +37,23 @@ assert own.count(old) == 1
 own = own.replace(old, 'EdgeBlendingFactor(positionNDC, 9)').replace('ComputeWaterRefractionParams(', 'BentLook(')
 assert water.count('    ComputeWaterRefractionParams(positionWS') == 1
 water = water.replace('    ComputeWaterRefractionParams(positionWS', '    BentLook(positionWS')
+# A look that starts for the bed and ends on a hand before it is bent only as far as the hand lies: bent as far as the bed, it gave the hand a second edge.
+old = '''        refractedWaterPosRWS, distortedWaterNDC, absorptionTint);
+'''
+assert water.count(old) == 1
+water = water.replace(old, old + '''    float there = length(refractedWaterPosRWS - positionWS);
+    UNITY_BRANCH if (bsdfData.frontFace && posInput.linearDepth < 8 && there < 0.7 * under)
+        BentLook(positionWS, posInput.positionNDC, V, bends * there / under, bsdfData.lowFrequencyNormalWS, true,
+            preLightData.disableIOR, preLightData.upDirection, preLightData.maxRefractionDistance, preLightData.extinction,
+            refractedWaterPosRWS, distortedWaterNDC, absorptionTint);
+''')
 line = '#include "Packages/com.unity.render-pipelines.high-definition/Runtime/Water/Shaders/WaterUtilities.hlsl"\n'
 assert water.count(line) == 1
 water = water.replace(line, line + own)
 # The net of light that ripples gather lies on whatever is seen through the water, on a hand and a fish as well as on the bed: so the water draws it, not each of them.
 old = 'lighting.specularTransmitted = (cameraColor * bsdfData.caustics) *'
 assert water.count(old) == 1
-water = '#include "Assets/Shaders/LightNet.hlsl"\nfloat _Overcast; // see Day.cs\nfloat4 _SunWay; // see Campfire.cs\n' + water.replace(old, 'lighting.specularTransmitted = cameraColor * NetLight(GetAbsolutePositionWS(refractedWaterPosRWS).xz, posInput.positionWS.y - refractedWaterPosRWS.y, length(refractedWaterPosRWS)) *')
+water = '#include "Assets/Shaders/LightNet.hlsl"\n#include "Assets/Shaders/RainCloud.hlsl"\nreal3 EvaluateAmbientProbe(real3 normalWS); // HDRP\'s, included further down\nfloat _Overcast; // see Day.cs\nfloat4 _SunWay; // see Campfire.cs\n' + water.replace(old, 'lighting.specularTransmitted = cameraColor * NetLight(GetAbsolutePositionWS(refractedWaterPosRWS).xz, posInput.positionWS.y - refractedWaterPosRWS.y, length(refractedWaterPosRWS)) *')
 # Closed cloud spreads the sun over the whole sky. What light still comes from its side drew a white glitter on the lake that no sky above it had.
 old = '''    DirectLighting directLighting = ShadeSurface_Directional(lightLoopContext, posInput, builtinData, preLightData, lightData, bsdfData, V);
 '''
@@ -63,6 +75,17 @@ water = water.replace(old, old + '''    float3 tilt = normalize(bsdfData.normalW
     }
     directLighting.specular *= 1 - smoothstep(0.35, 0.75, _Overcast);
 ''')
+# The cloud that brings the rain is drawn over the finished picture (Veil.shader), so the lake mirrored the bright sky behind it, in white floes brighter than any sky above. What it mirrors from there is held to the cloud's own grey; hills are darker anyway.
+old = '    // Evaluate the total diffuse and specular terms\n'
+assert water.count(old) == 1
+water = water.replace(old, '''    UNITY_BRANCH if (_Spell.z > 0 && _Spell.x > -3 && bsdfData.frontFace)
+    {
+        float4 cloud = CloudAt(_WorldSpaceCameraPos, preLightData.iblR);
+        float3 grey = 0.65 * Luminance(EvaluateAmbientProbe(float3(0, 1, 0)) * 0.4 + EvaluateAmbientProbe(float3(0, -1, 0)) * 0.25) * float3(0.88, 1, 1.17) * (1 + 0.9 * saturate(cloud.w));
+        lighting.indirect.specularReflected = lerp(lighting.indirect.specularReflected, min(lighting.indirect.specularReflected, preLightData.specularFGD * grey), 0.9 * Covered(cloud.z, cloud.w, 0));
+    }
+
+''' + old)
 src = open(hdrp + 'Water/Shaders/WaterLighting.compute').read()
 line = '#include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Water/Water.hlsl"'
 assert src.count(line) == 1
@@ -104,7 +127,7 @@ src = src.replace(line, '''    float over = posInput.positionWS.y - ComputeWorld
         float3 off = abs(float3(LinearEyeDepth(rim, _ZBufferParams), LinearEyeDepth(LoadCameraDepth(above + aside), _ZBufferParams), LinearEyeDepth(LoadCameraDepth(above - int2(aside.x, up)), _ZBufferParams)) - posInput.linearDepth);
         if (max(off.x, max(off.y, off.z)) < 0.12 && (GetStencilValue(LOAD_TEXTURE2D_X(_StencilTexture, above)) & 64) == 0
             && ComputeWorldSpacePosition((above + 0.5) * _ScreenSize.zw, rim, UNITY_MATRIX_I_VP).y > posInput.positionWS.y)
-            finalColor += 0.22 * EvaluateAmbientProbe(float3(0, 1, 0)) * GetCurrentExposureMultiplier() + 0.8 * SampleCameraColor(posInput.positionNDC, 5);
+            finalColor += (0.22 * EvaluateAmbientProbe(float3(0, 1, 0)) * GetCurrentExposureMultiplier() + 0.8 * SampleCameraColor(posInput.positionNDC, 5)) * smoothstep(1, 1.6, posInput.linearDepth); // not on a sleeve at arm's length: there it was a white cut four pixels wide
     }
 
 ''' + line)

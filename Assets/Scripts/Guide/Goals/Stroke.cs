@@ -8,17 +8,20 @@ public class Stroke
     public enum Why { None, Early, Late, Hasty, Land } // Hasty: the strokes before followed each other too fast, and the line never lay straight again; Land: no water under the fly
 
     public const int Learnt = 3;
-    /// How well a stroke must load the rod (FlyLine.Loaded), or the line is thrown in a heap; metres in front of the angler that a cast should reach; how straight it lies, 1 a rod's line; seconds after which it is as straight behind as it will get;
+    /// How well a stroke must load the rod (FlyLine.Loaded), or the line is thrown in a heap; metres in front of the angler that a cast should reach, and one that was let go at the wrong moment: let go a second in it lies 6.0 m off, and nothing was said; how straight it lies, 1 a rod's line; seconds after which it is as straight behind as it will get;
     /// seconds it may lie there before it sinks to the ground, and into the stroke before which it cannot lie there yet.
-    const float Poor = 0.4f, Short = 6, Heap = 0.5f, Enough = 2.2f, Sinks = 0.35f, First = 0.7f;
+    const float Poor = 0.4f, Short = 6, Spoilt = 7.5f, Heap = 0.5f, Enough = 2.2f, Sinks = 0.35f, First = 0.7f;
 
-    public int good; // casts let go in time: all that is saved
+    public int good; // casts let go in time
+    public int[] told = new int[5]; // how often each fault was made; these two are saved
+    int run; // the same fault so many times running
+    Why last;
     float held, lay, since; // lay: how long it has lain straight behind
     bool was, cast;
     Why why;
 
     /// back: the rod is held back; casting: until the fly is down; ripe: the line lies out straight behind; loaded: how well the last stroke loaded the rod; ahead: metres from the angler to the fly the way he looks; straight: tip to fly by the line that is out; length: of that line; wet: the fly is on water; enough: metres of line that reach the fish here.
-    /// `fell`: why the cast that has just come down was a poor one.
+    /// `fell`: why the cast that has just come down was a poor one, the first two times and whenever it comes a third time running: more would be nagging.
     public Act Tick(float dt, bool back, bool casting, bool ripe, float loaded, float ahead, float straight, float length, bool wet, float enough, out Why fell)
     {
         fell = Why.None;
@@ -32,9 +35,11 @@ public class Stroke
         since += dt;
         if (cast && !casting)
         {
-            bool poor = ahead < Short || straight < Heap;
+            bool poor = ahead < (why == Why.None ? Short : Spoilt) || straight < Heap;
             fell = !wet ? Why.Land : !poor ? Why.None : why == Why.None && lay > Sinks ? Why.Late : why;
             if (why == Why.None && wet && !poor) good++;
+            (run, last) = (fell == last ? run + 1 : 1, fell);
+            if (fell != Why.None && ++told[(int)fell] > 2 && run % 3 != 0) fell = Why.None;
         }
         (was, cast) = (back, casting);
         if (!casting || good >= Learnt) return Act.None;

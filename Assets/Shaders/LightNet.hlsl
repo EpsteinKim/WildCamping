@@ -1,6 +1,7 @@
 #ifndef WILDCAMPING_LIGHTNET
 #define WILDCAMPING_LIGHTNET
 float4 _Wind; // Wind.cs: direction, speed, lead
+float4 _NetHush; // Hands.cs: round a fish that is let go (x, z, metres) only this share of the net (w) is left; all zero: no change
 #include "Assets/Shaders/SkyShare.hlsl"
 
 // Ripples of 105 to 4 cm, each two thirds as long as the last, from the `first` on: how far they tilt the water (xy) and how that changes along x, y and across. What is finer than `soft` metres is left out.
@@ -47,6 +48,7 @@ float Net(float2 at, float deep, float away)
 float Netted(float2 at, float deep, float away)
 {
     float net = _LightNet * smoothstep(0, 0.04, deep) * smoothstep(4.5, 2, deep) * smoothstep(28, 14, away);
+    if (_NetHush.z > 0) net *= lerp(_NetHush.w, 1, smoothstep(0.4 * _NetHush.z, _NetHush.z, distance(at, _NetHush.xy)));
     UNITY_BRANCH if (net <= 0.01) return 1;
     float more = min(Net(at, max(deep, 0.3), away), 3) - 0.8;
     return 1 + net * more * (more < 0 ? 1.8 : 3.1);

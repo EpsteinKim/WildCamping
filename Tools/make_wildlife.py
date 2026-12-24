@@ -353,7 +353,11 @@ def crow_rig(posed=True):
 
 def crow():
     s, look = crow_rig(); s.turn(Matrix.Identity(3), (0, s.p[:, 1].mean(), s.p[:, 2].min()))
-    c = look.copy(); c[..., :3] *= 1.15; save('crow_d.png', c); export('crow', s, (2208, 700))
+    # It came with its beak wide open: the lower half swings up about the corner of the mouth.
+    ahead, below = -.078 - s.p[:, 1], .1735 - s.p[:, 2]; shut = np.clip((np.degrees(np.arctan2(below, ahead)) - 10) / 15, 0, 1) * np.clip(ahead / .012, 0, 1) * (s.w['head'] > .5) * math.radians(47)
+    s.p[:, 1], s.p[:, 2] = -.078 - (ahead * np.cos(shut) + below * np.sin(shut)), .1735 - (below * np.cos(shut) - ahead * np.sin(shut))
+    # Its eyes were red.
+    c = look.copy(); c[..., :3] *= 1.15; red = np.clip((c[..., 0] / c[..., 2].clip(.02) - 1.25) / .3, 0, 1)[..., None]; c[..., :3] += red * (.03 - c[..., :3]); save('crow_d.png', c); export('crow', s, (2208, 700))
 
 def wings(s, shoulders, span, pitch, at, chord=1):
     """Only the wings of a rigged bird, grown at `at` on another body. `span`: half of it, metres."""

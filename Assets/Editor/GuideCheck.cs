@@ -89,6 +89,7 @@ public static class GuideCheck
         var forage = player.GetComponent<Forage>();
         forage.Begin(camper);
         forage.Follow(int.MaxValue);
+        GuideBuilder.Trails(guide);
         GuideBuilder.Survey(player.GetComponent<SketchMap>());
         player.GetComponent<SketchMap>().Begin();
         Object.FindAnyObjectByType<Trees>()?.Spawn();
@@ -179,36 +180,7 @@ public static class GuideCheck
 
         // The page: paper, the drawing and its words, then the red pencil. At the start, and later with the goal and marks far away.
         var map = player.GetComponent<SketchMap>();
-        void Page(string name)
-        {
-            guide.Think();
-            var written = map.Compose();
-            var ink = (Texture2D)typeof(SketchMap).GetField("shown", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(map);
-            var sheet = new Texture2D(ink.width, ink.height);
-            sheet.SetPixels32(ink.GetRawTextureData().Select(d => (Color32)Color.Lerp(new Color(0.86f, 0.82f, 0.73f), new Color(0.13f, 0.125f, 0.13f), d / 255f)).ToArray());
-            sheet.Apply();
-            var page = new RenderTexture(ink.width, ink.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            Graphics.Blit(sheet, page);
-            RenderTexture.active = page;
-            Ink.Begin(ink.width, ink.height);
-            foreach (var (title, note, at) in written)
-            {
-                float y = ink.height - at.yMax + 31;
-                Ink.Text(title, new Vector2(at.x, y), 62, new Color(0.1f, 0.1f, 0.14f));
-                foreach (var row in note.Split('\n')) Ink.Text(row, new Vector2(at.x, y += 50), 44, new Color(0.1f, 0.1f, 0.14f));
-            }
-            foreach (var (icon, dot, size, words, turn) in guide.OnMap())
-            {
-                var p = new Vector2(dot.x, ink.height - dot.y);
-                Ink.Mark(icon, p, size, Guide.Red, turn);
-                Ink.Text(words, p + new Vector2(size * 0.6f + 6, 0), Guide.Letters(size), Guide.Red);
-            }
-            Ink.End();
-            var drawn = new Texture2D(ink.width, ink.height, TextureFormat.RGB24, false);
-            drawn.ReadPixels(new Rect(0, 0, ink.width, ink.height), 0, 0);
-            File.WriteAllBytes($"{folder}/{name}.jpg", drawn.EncodeToJPG(90));
-            RenderTexture.active = null;
-        }
+        void Page(string name) => GuideCheck.Page(map, guide, $"{folder}/{name}.jpg");
         Stand(home, guide.Where(Goals.Bank) ?? fire);
         map.Glance();
         Page("map-1-start");
@@ -223,6 +195,42 @@ public static class GuideCheck
         Page("map-2-to-the-brook");
         Angler.Catches.Clear();
         Debug.Log((good ? "GUIDE CHECKED " : "GUIDE TESTS FAILED ") + Path.GetFullPath(folder));
+    }
+
+    /// The spread as the notebook shows it, with the red pencil of the guide, in the hand of the notebook: the screen's letters are a third wider, and words lay over each other that do not in the game.
+    internal static void Page(SketchMap map, Guide guide, string file)
+    {
+        guide.Think();
+        var written = map.Compose();
+        var ink = (Texture2D)typeof(SketchMap).GetField("shown", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(map);
+        var sheet = new Texture2D(ink.width, ink.height);
+        sheet.SetPixels32(ink.GetRawTextureData().Select(d => (Color32)Color.Lerp(new Color(0.86f, 0.82f, 0.73f), new Color(0.13f, 0.125f, 0.13f), d / 255f)).ToArray());
+        sheet.Apply();
+        var page = new RenderTexture(ink.width, ink.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Graphics.Blit(sheet, page);
+        RenderTexture.active = page;
+        var font = typeof(Ink).GetField("font", BindingFlags.NonPublic | BindingFlags.Static);
+        void Letters(Font hand) { font.SetValue(null, hand); ((System.Collections.IDictionary)typeof(Ink).GetField("known", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null)).Clear(); }
+        Letters(map.GetComponent<LastPage>().hand);
+        Ink.Begin(ink.width, ink.height);
+        foreach (var (title, note, at) in written)
+        {
+            float y = ink.height - at.yMax + 37;
+            Ink.Text(title, new Vector2(at.x, y), 62, new Color(0.1f, 0.1f, 0.14f));
+            foreach (var row in note.Split('\n')) Ink.Text(row, new Vector2(at.x, y += 44), 44, new Color(0.1f, 0.1f, 0.14f));
+        }
+        foreach (var (icon, dot, size, words, turn) in guide.OnMap())
+        {
+            var p = new Vector2(dot.x, ink.height - dot.y);
+            Ink.Mark(icon, p, size, Guide.Red, turn);
+            Ink.Text(words, p + new Vector2(size * 0.6f + 6, 0), Guide.Letters(size), Guide.Red);
+        }
+        Ink.End();
+        Letters(null);
+        var drawn = new Texture2D(ink.width, ink.height, TextureFormat.RGB24, false);
+        drawn.ReadPixels(new Rect(0, 0, ink.width, ink.height), 0, 0);
+        File.WriteAllBytes(file, drawn.EncodeToJPG(90));
+        RenderTexture.active = null;
     }
 
     /// What it costs at 2560 x 1440: thinking and words on the processor, and the pictures with the outlines against those without. Tools/unity.sh GuideCheck.Cost "GUIDE COST"

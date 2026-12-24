@@ -19,6 +19,9 @@ public static class TestRun
     /// The fly line's casts: Tools/unity.sh TestRun.Fly "TESTS PASSED".
     public static void Fly() => Run("^TackleTests\\.(GoodTimingCarriesTheFlyFarAndBadTimingShort|TheCastIsTheSameFarFromTheMiddleOfTheMap|ALoopTravelsAlongTheLine|TheDryFlyPath|AnAimedFlyLandsWhereOneLooks)");
 
+    /// What leans on how long the fire burns: Tools/unity.sh TestRun.Fire "TESTS PASSED".
+    public static void Fire() => Run("^(StoneTests|StewTests|CookingTests|SaveTests)\\.");
+
     static void Run(string only)
     {
         var api = ScriptableObject.CreateInstance<TestRunnerApi>();

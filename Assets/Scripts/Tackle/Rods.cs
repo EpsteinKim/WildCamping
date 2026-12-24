@@ -13,6 +13,8 @@ public class Rods : Chore
 
     Angler angler;
     int spare = -1;
+    /// The one on the back, in the order of Tackle, or -1.
+    public int Slung => spare;
     Knotting knotting;
     bool bare;
     float asked; // seconds the wheel's wish for a spare still holds: right after the loss the rod is not ready yet

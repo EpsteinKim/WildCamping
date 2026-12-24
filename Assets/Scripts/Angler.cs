@@ -133,6 +133,7 @@ public partial class Angler : MonoBehaviour
     WaterSurface last;
     float running;
     bool cameDown; // the rig thrown has come down on something other than water
+    Vector3 lipAt; // where the line ends on the fish this frame: the hook, in the corner of its mouth
     /// The rig thrown has come down: on the water, or on anything else.
     bool CameDown => splashed || cameDown;
     bool turnedHooked; // hooked at the last Turn
@@ -1138,7 +1139,11 @@ public partial class Angler : MonoBehaviour
             if (i > 0 && Rower.Under) p = Rower.Under.Round(p);
             line.SetPosition(i, p);
         }
-        line.SetPosition(n, Sim.LineBroken || Sim.Lure && Bare ? Sim.Line[^1] : Sim.Lure && Sim.Fish is not (FishState.Hooked or FishState.Landed) ? Sim.FloatPosition : Sim.HookPosition + Vector3.up * raised);
+        // On a fish that is drawn the line ends in the corner of its mouth on the side it comes from (Fish.Lip), not at the snout or under the
+        // chin. Moved with dt while it is on the line; landed, ToMouth moves it (once a frame).
+        bool onFish = fish.gameObject.activeSelf && Sim.Fish is FishState.Hooked or FishState.Landed;
+        lipAt = onFish ? fish.Lip(tip, Sim.Fish == FishState.Hooked ? dt : 0) : Sim.HookPosition + Vector3.up * raised;
+        line.SetPosition(n, Sim.LineBroken || Sim.Lure && Bare ? Sim.Line[^1] : Sim.Lure && Sim.Fish is not (FishState.Hooked or FishState.Landed) ? Sim.FloatPosition : lipAt);
         Drown(n);
         if (splashed || Sim.Lure) Afloat(n);
         if (rigHook)

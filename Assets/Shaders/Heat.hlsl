@@ -347,7 +347,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float thin = saturate(abs(high) - 0.55) * 1.1 + saturate(abs(at.z * 2 - 1) - 0.65) * 1.4 + (1 - saturate(builtinData.opacity)) * (0.25 + 0.6 * mottle) * cutPiece;
     thin *= lerp(1, 0.5 + 0.5 * saturate(mottle * 1.6), cutPiece); // the rim of a cut piece browns first, along its length, not in rust-coloured specks
     // A whole fish browns evenly, as wood does, darker along the back, the belly, the fins and the tail.
-    float brown = flank.z * lerp(0.85 + 0.3 * mottle, 0.74 + 0.5 * mottle, cutPiece) + flank.z * thin * lerp(1.5, 0.5, cutPiece); // the thin parts, fins and tail and belly edge, go first
+    float brown = flank.z * lerp(0.85 + 0.3 * mottle, 0.9 + 0.2 * mottle, cutPiece) + flank.z * thin * lerp(1.5, 0.5, cutPiece); // the thin parts, fins and tail and belly edge, go first
     brown *= lerp(1, 0.86 + 0.28 * Grain(p * _Low.w * 2.2 + 3), cutPiece); // seared on the stone the crust is even, darker only at the edges: wider, the flesh went pale with black blotches like granite
     // A whole fish keeps its markings through the fire: the skin dulls to tan and the spots stay dark, then it all goes gold and brown over them.
     float whole = 1 - cutPiece;
@@ -453,9 +453,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float skinBurnt = saturate(whole + fishCut * skinSide) * (1 - shroom);
     float crack = SAMPLE_TEXTURE2D(_Char, sampler_Char, (p * _Low.w).zy * 2.7).x;
     // Burnt flesh is matt black and cracked too (the char's checks, Campfire), a dark brown in the cracks.
-    float3 charred = lerp(lerp(float3(0.014, 0.012, 0.010), float3(0.065, 0.042, 0.028), smoothstep(0.5, 0.75, crack)), lerp(float3(0.085, 0.05, 0.03), float3(0.012, 0.010, 0.009), max(smoothstep(0.45, 0.75, fry.g), smoothstep(0.4, 0.7, crack))), skinBurnt);
+    // On a cut piece, skin and flesh alike: matt black with thin brown cracks (the char's checks), not brown patches and black blotches (camouflage).
+    float3 charred = lerp(lerp(float3(0.014, 0.012, 0.010), float3(0.06, 0.038, 0.025), smoothstep(0.62, 0.72, crack) * (1 - smoothstep(0.78, 0.9, crack))), lerp(float3(0.085, 0.05, 0.03), float3(0.012, 0.010, 0.009), max(smoothstep(0.45, 0.75, fry.g), smoothstep(0.4, 0.7, crack))), whole);
     ash = max(ash, skinBurnt * smoothstep(0.6, 0.8, fry.r) * smoothstep(1.5, 2.1, brown) * lerp(0.6, 0.25, whole)); // on a whole fish the char reads black, a little grey only where it is worst
     surfaceData.baseColor = lerp(colour, lerp(charred, float3(0.26, 0.25, 0.24), ash), black);
+    surfaceData.baseColor *= lerp(1, lerp(0.45, 1, smoothstep(0, 0.25, lift)), wall); // the foot of its wall in the shadow where it lies on the stone: it sits, not floats
     float oil = smoothstep(0.2, 0.9, brown) * lerp(0.35 + 0.65 * mottle, 0.25 + 0.75 * smoothstep(0.6, 0.85, Grain(p * _Low.w * 4 + 5)), whole); // fat shines in a few places
     // Fat shines in highlights, not as a mirror of the sky (that washes golden out to beige); char is dull.
     surfaceData.perceptualSmoothness = lerp(lerp(lerp(0.4, 0.25, whole), lerp(0.82, 0.86, whole), saturate(flank.x * 1.3 - 0.3)), lerp(0.72, 0.45, whole), oil * (1 - smoothstep(1.4, 1.9, brown) * whole)) * (1 - lerp(0.8, 0.95, whole) * black);

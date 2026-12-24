@@ -287,7 +287,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Held flat over the coals, the side below shows all round the edge of the side above, back and belly both: from the player's eye that rim
     // is all one sees of it, and it must say "turn now" and "it is burning" (from above the fish looked pale while the side below charred).
     float flat = 1 - abs(normalize(tallW).y);
-    float reach = min(saturate(under.z) * 0.5 + saturate(under.y) * 0.25, 0.42) + (mottle - 0.5) * 0.06;
+    // Burning below, black patches climb from the rim, further and more torn the longer it goes on: "too long" and "burnt" are two pictures.
+    float burning = smoothstep(1.3, 1.8, under.z);
+    float reach = min(saturate(under.z) * 0.5 + saturate(under.y) * 0.25, 0.42) + 0.33 * burning + (mottle - 0.5) * lerp(0.06, 0.3, burning);
     wrap = max(wrap, flat * step(-0.5, _Spine.x) * smoothstep(0.98 - reach, 1.02 - reach, abs(rise)));
     // A cut piece on the stone: watched from above, its flesh turns opaque from below, a pale band creeping in from the rim (its picture's alpha
     // is 0 there) as far as the side underneath has cooked; real cooks read it so, and the side below is otherwise hidden.
@@ -320,7 +322,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // A whole fish goes golden brown, not salmon: the gold laid over the skin's own light and dark, so spots and scales still show.
     float lum = dot(skin, 0.333);
     // Done by the cooking alone (the game says done at cooked 0.75, browned or not): a dry pale tan, darker along the back.
-    colour = lerp(colour, lerp(float3(0.52, 0.40, 0.26), float3(0.34, 0.25, 0.15), smoothstep(-0.2, 0.75, high)) * (0.7 + 0.3 * lum), whole * 0.85 * smoothstep(0.6, 0.85, flank.y));
+    // Darker by value than the raw silver, not only warmer: by firelight, where every colour is the fire's, raw and done read apart by
+    // lightness alone (a stop between them; at the same lightness they looked alike).
+    colour = lerp(colour, lerp(float3(0.36, 0.27, 0.17), float3(0.23, 0.165, 0.10), smoothstep(-0.2, 0.75, high)) * (0.7 + 0.3 * lum), whole * 0.88 * smoothstep(0.6, 0.85, flank.y));
     // Golden only by the browning: clearly browner than done.
     colour = lerp(colour, lerp(float3(0.60, 0.36, 0.12), lerp(float3(0.30, 0.13, 0.02), float3(0.13, 0.045, 0.012), smoothstep(-0.2, 0.75, high)) * (0.7 + 0.3 * lum), whole), smoothstep(lerp(0.1, 0.25, whole), lerp(0.7, 0.8, whole), brown) * lerp(0.8, 0.92, whole));
     // The game says a side is done at cooked 0.75, browned or not: by then it must look done, golden, so the gold comes with the cooking too.

@@ -100,11 +100,10 @@ rho = rho + 0.0012 * wave(P, 60, 1) + 0.00015 * wave(P, 300, 2)  # the rings wav
 # Uneven rings, 1.5 to 4 mm: the width itself drifts with the radius.
 phase = rho / 0.0026 + 2.2 * np.sin(rho * 140) + 0.8 * np.sin(rho * 410 + 1.3)
 f = phase % 1
-late = np.clip((f - 0.78) / 0.12, 0, 1) * np.clip((1.0 - f) / 0.06, 0, 1)  # a thin dark band of late wood at each ring's end
+late = np.clip((f - 0.7) / 0.2, 0, 1) * np.clip((1.0 - f) / 0.1, 0, 1)  # a faint soft band of late wood at each ring's end, whole
 birch = np.array([0.82, 0.72, 0.56])
-col = birch[None, None, :] * (1 - 0.32 * late[..., None]) * (0.95 + 0.07 * wave(P, 900, 3))[..., None]
-# Rays and pores, faint, across the rings.
-col *= (1 - 0.02 * np.clip(wave(P * np.array([1, 1, 6]), 700, 4), 0, 1))[..., None]
+col = birch[None, None, :] * (1 - 0.2 * late[..., None]) * (0.95 + 0.07 * wave(P, 900, 3))[..., None]
+# No pores: birch has none to see (dotted late wood read as oak or ash).
 # Inside, darker from soup, most in the floor; the rim worn darker and a little grey.
 floor = np.clip(1 - R / 0.05, 0, 1)
 col *= np.where(inside[:, None, None], (0.86 - 0.1 * floor[:, None, None]) * np.array([1, 0.96, 0.9]), 1)

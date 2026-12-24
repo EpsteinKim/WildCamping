@@ -889,7 +889,13 @@ public static class PlacesBuilder
                 var back = Aside(step) * side;
                 float look = Mathf.Atan2(camp.x - Log.x, camp.y - Log.y) * Mathf.Rad2Deg;
                 var bark = AssetDatabase.LoadAssetAtPath<Material>(World + "dead_tree_trunk.mat");
-                var heart = AssetDatabase.LoadAssetAtPath<Material>(World + "camp_split.mat");
+                var heart = Skin("rotten_heart", "Camp/split_d.jpg", "Camp/split_n.jpg", 0.12f);
+                heart.SetColor("_BaseColor", new Color(0.95f, 0.72f, 0.5f)); // browned by the rot: as pale as firewood it was sawn boards
+                var crumbs = Object.Instantiate(CampBuilder.Model("chips", false), root).transform; // no link: CampBuilder makes the prefab anew
+                crumbs.name = "Crumbs of the old trunk";
+                crumbs.SetPositionAndRotation(On(Log - back * 0.3f, 0.012f), Quaternion.Euler(0, look, 0));
+                crumbs.localScale = new Vector3(0.62f, 1, 0.4f);
+                foreach (var r in crumbs.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(m => m.name.Contains("split") ? heart : bark).ToArray();
                 // Long side, distance towards the fire, height, how far it is tipped towards who looks, turn, size.
                 foreach (var (along, near, up_, tip, turn, big, piece) in new[] { (-0.42f, -0.35f, 0.14f, 35f, 75f, 2.3f, 0), (0.36f, 0.24f, 0.05f, 12f, 110f, 2f, 1), (-0.18f, 0.5f, 0.05f, 8f, 50f, 2.2f, 2), (0.7f, -0.12f, 0.04f, 20f, 15f, 1.7f, 0), (0.08f, 0.8f, 0.03f, 5f, 160f, 1.2f, 2), (-0.7f, 0.2f, 0.04f, 10f, 130f, 1.5f, 1) })
                 {
@@ -1015,7 +1021,7 @@ public static class PlacesBuilder
             var stands = Quaternion.Euler(0, Mathf.Atan2(way.x, way.y) * Mathf.Rad2Deg + (right ? -90 : 90), 0);
             var out_ = stands * Vector3.forward;
             float side = Mathf.Sign(-(out_.x * sight.x + out_.z * sight.y)); // bolted on the side it is read from
-            parts.Add((looks, Matrix4x4.TRS(Vector3.up * (1.27f - 0.18f * i) + out_ * (side * 0.069f) + stands * Vector3.right * Any(-0.03f, 0.03f), stands * Quaternion.Euler(0, 0, Any(-5, 5)), new Vector3(Any(0.88f, 1.06f), Any(0.93f, 1.04f), 1)), new Vector2(cell % 3 * 682 / 2048f, -(cell / 3) * 160 / 1024f)));
+            parts.Add((looks, Matrix4x4.TRS(Vector3.up * (1.27f - 0.18f * i) + out_ * (side * 0.069f) + stands * Vector3.right * Any(-0.03f, 0.03f), stands * Quaternion.Euler(0, 0, Any(-7, 7)), new Vector3(Any(0.82f, 1.12f), Any(0.92f, 1.04f), 1)), new Vector2(cell % 3 * 682 / 2048f, -(cell / 3) * 160 / 1024f)));
         }
         Renderer[] Look(int level)
         {
@@ -1034,7 +1040,7 @@ public static class PlacesBuilder
                 float turn = girth + i * 72 + (i * 37 % 23 - 11), big = 0.5f + (i * 7 % 5) * 0.07f;
                 var from_ = stones[i % 4][Mathf.Min(level + 1, 2)];
                 var p = at + new Vector2(Mathf.Sin(turn * Mathf.Deg2Rad), Mathf.Cos(turn * Mathf.Deg2Rad)) * (0.13f + big * 0.12f);
-                return new CombineInstance { mesh = from_.GetComponent<MeshFilter>().sharedMesh, transform = sign.worldToLocalMatrix * Matrix4x4.TRS(On(p, 0.2f * big), Quaternion.Euler(180, turn * 3, 0), Vector3.one * big) * from_.localToWorldMatrix };
+                return new CombineInstance { mesh = from_.GetComponent<MeshFilter>().sharedMesh, transform = sign.worldToLocalMatrix * Matrix4x4.TRS(On(p, 0.1f * big), Quaternion.Euler(180, turn * 3, 0), Vector3.one * big) * from_.localToWorldMatrix };
             }).ToArray());
             AssetDatabase.CreateAsset(foot, World + foot.name + ".asset");
             return new[] { StreamBuilder.Put(sign, "signpost", mesh, skin, level < 2), StreamBuilder.Put(sign, "its stones", foot, pile, level == 0) };
@@ -1362,7 +1368,7 @@ public static class PlacesBuilder
                     float half = 0.08f + 0.6f * Mathf.PerlinNoise(p.x / 4.7f + 11, p.y / 4.7f + 47); // twice as wide in one place as in another
                     // Widest where it leaves the fire: there one has to see it. And where people stand to fish.
                     if (name == "cut") half = 0.15f; else half = Mathf.Max(half, name.EndsWith("stand") ? Mathf.Lerp(1.1f, 0.3f, i / 5f) : Mathf.Lerp(0.6f, 0.2f, i / 25f));
-                    if (name != "tarn" && Stony(p) > 0.5f) half = Mathf.Max(half, 0.45f); // stones show it less than grass does
+                    if (name != "tarn" && Stony(p) > 0.5f) half = Mathf.Max(half, 0.35f + 0.35f * Mathf.PerlinNoise(p.x / 3.1f + 5, p.y / 3.1f + 5)); // stones show it less than grass does
                     float here = Mathf.Clamp01((name.EndsWith("stand") && name != "lake stand" ? i : Mathf.Min(i, way.Count - 1 - i)) / 3f); // begins and ends in the grass, not with a cut; but from where one fishes it runs into the path, or a green patch lay between
                     for (int a = 0; a < across; a++)
                     {

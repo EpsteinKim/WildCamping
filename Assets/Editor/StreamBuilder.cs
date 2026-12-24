@@ -1182,7 +1182,7 @@ public static class StreamBuilder
 
     /// Curved sheets, one behind the other, that follow the water from the lip to the pool. The great one draws together until it strikes the slab and flies apart from there as a fan (Ontaki, 43 m: 0.7 m wide above
     /// its step, 7 m at the foot); two thin ones go over beside it. The picture on them is tied to the ways the water takes, so its threads run apart with them.
-    /// Uv0: metres across, seconds since the lip, place between its edges; uv1: what tells it from the others, how much water is here, 0, half of what it falls quicker by in a second.
+    /// Uv0: metres across, seconds since the lip, place between its edges, 1 if it strikes the slab; uv1: what tells it from the others, how much water is here, 0, half of what it falls quicker by in a second.
     static Mesh Sheets(string name, int across, int rows)
     {
         var s = new Shape();
@@ -1191,7 +1191,7 @@ public static class StreamBuilder
         // `kick`: it strikes the slab and jumps so many metres out from there, and its edges fly `left` and `right`, m/s; 0: it falls past. `heavy`: where between its edges most of it is. `until`: seconds it lasts, 0: down to the pool.
         void Fall(float side, float back, float wide, float speed, float thick, float pull, float narrow, float grow = 0, float kick = 0, float left = 0, float right = 0, float heavy = 0, float until = 0)
         {
-            const float after = 0.5f, slows = 0.35f; // what is left of its fall, m/s; how soon the air holds it back sideways
+            const float after = 2, slows = 0.35f; // what is left of its fall, m/s; how soon the air holds it back sideways
             float all = Brook.Lip + 0.1f - Brook.Floor + 0.4f, hit = kick > 0 ? Mathf.Sqrt(Stream.Strike / pull) : 99, brim = Brook.Lip + 0.1f - Mathf.Abs(side) * 0.05f;
             float last = until > 0 ? until : kick > 0 ? hit + (Mathf.Sqrt(after * after + 4 * pull * (all - Stream.Strike)) - after) / (2 * pull) : Mathf.Sqrt(all / pull);
             int from = s.points.Count, n = wide > 0.5f ? across : Mathf.Max(3, across * 2 / 5);
@@ -1208,7 +1208,7 @@ public static class StreamBuilder
                     s.normals.Add(Vector3.up);
                     s.colours.Add(Color.white);
                     s.uvs.Add(default);
-                    uvs.Add(new Vector4(side + k * (wide * 1.4f + (left + right) * 0.35f), t, k, 0));
+                    uvs.Add(new Vector4(side + k * (wide * 1.4f + (left + right) * 0.35f), t, k, kick > 0 ? 1 : 0));
                     // The shader takes its speed for twice the last number times t.
                     more.Add(new Vector4(index * 0.37f + 0.1f, thick * (1 - 0.12f * on) * (1 - 0.6f * Mathf.Min(on * 1.6f, 1) * Mathf.Min(off, 1)), 0, on > 0 ? (after / 2 + pull * on) / t : pull));
                 }

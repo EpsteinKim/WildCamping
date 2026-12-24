@@ -189,7 +189,7 @@ def plug(skin, look=None):
         c = len(skin.p); skin.p = np.vstack([skin.p, skin.p[[a for a, _ in loop]].mean(0)]); skin.w = {n: np.append(w, w[[a for a, _ in loop]].mean()) for n, w in skin.w.items()}
         one = loop[len(loop) // 2][1]
         if look is not None:  # the rim colour nearest to the middle of them all
-            tone = [grey(look)[int(v * look.shape[0]) % look.shape[0], int(u * look.shape[1]) % look.shape[1]] for _, (u, v) in loop]; one = loop[int(np.argsort(tone)[len(tone) // 3])][1]
+            tone = [grey(look)[int(v * look.shape[0]) % look.shape[0], int(u * look.shape[1]) % look.shape[1]] for _, (u, v) in loop]; one = loop[int(np.argsort(tone)[len(tone) * 4 // 5])][1]
        
         for (a, _), (b, _) in zip(loop, loop[1:] + loop[:1]): skin.f.append((b, a, c)); skin.uv.append((one, (one[0] + .001, one[1]), (one[0], one[1] + .001)))
 

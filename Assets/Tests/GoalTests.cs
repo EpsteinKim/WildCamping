@@ -75,6 +75,7 @@ public class GoalTests
         Assert.That(Goals.Next(s).keys, Does.Contain("던지기"), "set down already, it is not asked for again");
         s.dark = 1;
         Assert.That(Next(s), Is.EqualTo("sleep"));
+        Assert.That(Goals.Next(s).keys, Does.StartWith("등불을 들고"), "the way back is dark without it");
         s.slept = true;
         Assert.That(Next(s), Is.EqualTo("bait"));
         Assert.That(Goals.Done("dark", s) && Goals.Done("sleep", s) && !Goals.Done("bait", s) && !Goals.Done(null, s));

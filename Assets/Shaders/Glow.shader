@@ -7,7 +7,7 @@ Shader "Hidden/WildCamping/Glow"
     #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/RenderPass/CustomPass/CustomPassCommon.hlsl"
 
     float4 _GlowColour, _GlowRing; // the alpha is its strength; the ring's place and radius
-    float _GlowTall; // half the straight side of an upright ring, in metres
+    float _GlowTall; // half the straight side of an upright ring, in metres; below 0 the ring lies flat on the water
     float _GlowThrough; // how strongly hidden parts show, 0 but while looking round
     TEXTURE2D(_GlowCut);
     TEXTURE2D(_GlowLand); // the heights of the terrain, how to find a place in them, and how to read them
@@ -137,10 +137,10 @@ Shader "Hidden/WildCamping/Glow"
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 o.p = Corners[id] * 1.25;
                 float3 mid = GetCameraRelativePositionWS(_GlowRing.xyz);
-                float3 right = UNITY_MATRIX_V[0].xyz, up = UNITY_MATRIX_V[1].xyz;
+                float3 right = UNITY_MATRIX_V[0].xyz, up = _GlowTall < 0 ? normalize(cross(right, float3(0, 1, 0))) : UNITY_MATRIX_V[1].xyz;
                 // Never so small that it is lost: a hundredth of the picture's height.
                 float far = max(0.1, TransformWorldToHClip(mid).w), radius = max(_GlowRing.w, far * 0.012);
-                o.side = _GlowTall / radius;
+                o.side = max(0, _GlowTall) / radius;
                 o.p.y += sign(o.p.y) * o.side;
                 o.at = TransformWorldToHClip(mid + (right * o.p.x + up * o.p.y) * radius);
                 return o;

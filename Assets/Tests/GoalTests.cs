@@ -179,7 +179,8 @@ public class GoalTests
         Assert.That(Cast(1, 1.2f, 0, 6.5f), Is.EqualTo(Stroke.Why.Early));
         Assert.That(Cast(1, 1.2f, 0, 9), Is.EqualTo(Stroke.Why.None), "early, but it went out well enough");
         Cast(1.5f, 1.2f, 1, 9); Cast(1.5f, 1.2f, 1, 9);
-        Assert.That((Cast(0.4f, 1.2f, 0, 3), now), Is.EqualTo((Stroke.Why.Early, Stroke.Act.None)), "learnt: only what went wrong is said");
+        Assert.That((Cast(0.4f, 1.2f, 0, 3), now), Is.EqualTo((Stroke.Why.None, Stroke.Act.None)), "learnt, and said twice already");
+        Assert.That((Cast(0.4f, 1.2f, 0, 3), Cast(0.4f, 1.2f, 0, 3)), Is.EqualTo((Stroke.Why.None, Stroke.Why.Early)), "the third running");
     }
 
     [Test]

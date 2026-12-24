@@ -22,6 +22,8 @@ bar=lambda r,**k:Grip(lambda z:np.full_like(z,r),0,span=(-.3,.3),**k)
 KNOB={'index':[0.023,40.088,74.749,31.226],'middle':[0.087,48.418,71.775,34.278],'ring':[0.013,52.257,61.393,31.352],'little':[-0.014,53.669,55.537,26.977],'thumb':[0.515,-0.293,9.375,49.638,20.486]}  # as the spinning reel's: from the usual start the fingers come out straight
 IDLE=((40,58),(66,82),(74,84))  # the two fingers off the knob fold into the palm; half open they stand up like a claw
 JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None,FLY),butt=(bar(.0128,slope=.8,roll=(-60,-35),along=.6,firm=True,close=150),None,dict(FLY,at=[*LIES[:3],0,-45,LIES[5]])),net=(bar(.0165,slope=.8,roll=(-35,-10),along=.8,firm=True,close=150),None,dict(FLY,at=[*LIES[:3],0,-22,LIES[5]])),
+ # A roasting stick, held as a poker is: the thumb along it towards the fire.
+ stick=(bar(.0085,slope=1.0,roll=(8,25),wrap=95,firm=True,along=1.1,top=-.25,close=150),None,dict(FLY,at=[1.0,LIES[1]-.004,LIES[2],0,10,LIES[5]],index=[-.1,60,90,50],middle=[0,68,95,50],ring=[0,74,95,48],little=[.05,78,85,44])),
  pinch=(Pinch(.0012,.006,(.22,-.914,-.342),(.074,.365,-.928),.6,('index',),(-90,)),(-.0278,-.075,.085)),
  # A reel's handle as people wind (with the side of the forefinger behind it, only a thumb was seen on it): the pad of the thumb against those of the first two fingers, the others curled below; the knob turns between them.
  knob=(Pinch(.0101,.0115,(-.25,-.87,.42),(-.12,-.42,-.9),.6,('index','middle'),(-72,-108),idle=IDLE),(-.022,-.062,.085),dict(KNOB,index=[0,34,58,26],middle=[0,42,58,28])),

@@ -143,6 +143,19 @@ public class Campfire : MonoBehaviour
         return true;
     }
 
+    /// Whether a log lies between an eye and a place in the hearth.
+    public bool Hides(Vector3 eye, Vector3 at)
+    {
+        var sight = at - eye;
+        foreach (var w in woods)
+            for (int k = -3; k <= 3; k++)
+            {
+                var p = w.body.position + w.body.forward * (0.065f * k);
+                if ((p - eye - sight * Mathf.Clamp01(Vector3.Dot(p - eye, sight) / sight.sqrMagnitude)).sqrMagnitude < 0.085f * 0.085f) return true;
+            }
+        return false;
+    }
+
     /// Takes over a log from the hand; it swings over and settles on the stack. False when the fire is full.
     public bool Feed(Transform held) => Lay(held);
 

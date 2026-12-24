@@ -413,10 +413,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     colour *= lerp(1, 0.8, whole * smoothstep(0.25, 0.7, high) * smoothstep(0.3, 0.9, brown)); // honey low on the flank, chestnut along the back
     // Fried flat on the stone a whole fish's skin is not one tan (from the cook's eye it was clay the colour of the stone): gold and brown in
     // patches where it pressed on the stone, between them its own silver and dark back still seen, dulled; the belly paler; the gill line dark.
-    float pressed = smoothstep(0.35, 0.75, Grain(p * _Low.w * 5.5 + 11) * 0.6 + Grain(p * _Low.w * 14 + 3) * 0.4); // soft-edged, a few centimetres: camouflage when larger and sharp
+    float pressed = smoothstep(0.24, 0.56, Grain(p * _Low.w * 2.8 + 11) * 0.65 + Grain(p * _Low.w * 10 + 3) * 0.35) * smoothstep(-0.95, -0.4, -abs(high)); // wide soft patches where the flank bulges onto the stone, the back and belly edges less (photographs of pan-fried trout); small and sharp it was leopard spots
     float onPan = onStone * whole * smoothstep(0.45, 0.8, flank.y) * (1 - smoothstep(1.3, 1.7, brown));
-    float3 between = skin * float3(0.55, 0.52, 0.47) * (0.8 + 0.2 * mottle) + float3(0.02, 0.016, 0.01); // its own colours, cooked a stop darker
-    float3 patches = lerp(float3(0.38, 0.23, 0.09), float3(0.22, 0.11, 0.04), smoothstep(0.6, 1.2, brown + (speck - 0.5) * 0.3)) * (0.8 + 0.4 * lum); // golden brown at noon, not yellow
+    float3 between = lerp(lum.xxx, skin, 0.3) * float3(0.66, 0.65, 0.63) * (0.85 + 0.15 * mottle); // silver and the dark back, their pink and olive cooked out (in raw colours it read as mould)
+    float3 patches = lerp(float3(0.25, 0.145, 0.06), float3(0.15, 0.075, 0.028), smoothstep(0.6, 1.2, brown + (speck - 0.5) * 0.3)) * (0.75 + 0.5 * lum); // golden brown at noon, not orange (the roast's later lights add a stop)
     colour = lerp(colour, lerp(between, patches, pressed), onPan * 0.85);
     colour = lerp(colour, colour * 1.2 + 0.02, onPan * smoothstep(-0.25, -0.7, high) * (1 - pressed)); // the belly paler
     float gill = whole * (1 - smoothstep(0.004, 0.012, abs(at.z - 0.8 - 0.03 * high))) * smoothstep(0.6, -0.2, abs(high)); // the gill cover's edge, across behind the head
@@ -490,6 +490,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // On a cut piece, skin and flesh alike: matt black with thin brown cracks (the char's checks), not brown patches and black blotches (camouflage).
     float3 charred = lerp(lerp(float3(0.014, 0.012, 0.010), float3(0.06, 0.038, 0.025), smoothstep(0.62, 0.72, crack) * (1 - smoothstep(0.78, 0.9, crack))), lerp(float3(0.085, 0.05, 0.03), float3(0.012, 0.010, 0.009), max(smoothstep(0.45, 0.75, fry.g), smoothstep(0.4, 0.7, crack))), whole);
     ash = max(ash, skinBurnt * smoothstep(0.6, 0.8, fry.r) * smoothstep(1.5, 2.1, brown) * lerp(0.12, 0.25, whole)); // a burnt cut piece is matt black, not strewn with white squiggles // on a whole fish the char reads black, a little grey only where it is worst
+    // Cooked, the eye turns opaque white with a grey middle (the lens sets). fish-art draws both eyes of every kind in one place of the picture:
+    // centres (0.968, 0.040) and (0.968, 0.110), radius 0.030, nothing else inside (make_fish.py).
+    float2 eu = input.texCoord0.xy;
+    float eyeR = min(distance(eu, float2(0.968, 0.040)), distance(eu, float2(0.968, 0.110)));
+    float eye = whole * (1 - shroom) * (1 - smoothstep(0.026, 0.030, eyeR)) * smoothstep(0.35, 0.75, max(flank.y, max(_Left.y, _Right.y)));
+    colour = lerp(colour, lerp(float3(0.80, 0.78, 0.72) * (0.9 + 0.1 * mottle), float3(0.46, 0.44, 0.41), 1 - smoothstep(0.007, 0.011, eyeR)), eye);
+    black *= 1 - 0.85 * eye;
     surfaceData.baseColor = lerp(colour, lerp(charred, float3(0.26, 0.25, 0.24), ash), black);
     surfaceData.baseColor *= lerp(1, lerp(0.45, 1, smoothstep(0, 0.25, lift)), wall);
     surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, surfaceData.geomNormalWS, 0.7 * fishCut * black)); // char is dull and even: the flesh's fine bumps under it sparkled like wet tar // the foot of its wall in the shadow where it lies on the stone: it sits, not floats

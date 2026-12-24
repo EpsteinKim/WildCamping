@@ -59,6 +59,17 @@ public class Matches : Chore
         var hearth = camper.fire.transform.position;
         var from = Vector3.ProjectOnPlane(eye.position - hearth, Vector3.up).normalized;
         kindling = hearth + from * 0.18f + Vector3.up * 0.12f;
+        // Where neither the flame nor the hand goes behind a log or into it: under one, the player saw only a sleeve and nothing catch.
+        int least = 4;
+        for (int k = 0; k < 27 && least > 0; k++)
+        {
+            int step = (k / 3 + 1) / 2 * (k / 3 % 2 == 0 ? 15 : -15);
+            var there = hearth + Quaternion.Euler(0, step, 0) * from * (0.2f + 0.05f * (k % 3)) + Vector3.up * 0.1f;
+            Vector3 head = there + from * 0.5f + Vector3.up * 0.78f, back = Quaternion.LookRotation(-from) * Low * Vector3.back;
+            int hidden = 0;
+            foreach (float along in new[] { 0, Head, Head + 0.1f }) if (camper.fire.Hides(head, there + back * along)) hidden++;
+            if (hidden < least) (least, kindling) = (hidden, there);
+        }
         // Down and forward until the arm reaches it, as in Forage.
         var to = kindling - eye.position;
         float flat = new Vector2(to.x, to.z).magnitude;
@@ -156,7 +167,8 @@ public class Matches : Chore
         tipWas = at;
         if (!on) return;
         float flicker = Mathf.PerlinNoise(t * 9, 0.3f) - 0.5f;
-        var rise = (Vector3.up - Vector3.ClampMagnitude(drift, 1.6f) * 0.9f + eye.right * flicker * 0.25f).normalized;
+        // Leaning a little from the eye: straight up under one who looks down on it, and towards the eye as it is carried down, the flame was a dot.
+        var rise = (Vector3.up + eye.up * 0.7f - Vector3.ClampMagnitude(drift, 0.8f) * 0.9f + eye.right * flicker * 0.25f).normalized;
         flame.SetPositionAndRotation(at - rise * 0.004f, Quaternion.LookRotation(Vector3.ProjectOnPlane(flame.position - eye.position, rise), rise));
         flame.localScale = new Vector3(0.024f * Mathf.Sqrt(size), 0.052f * size * (1 + 0.25f * flicker), 1);
         glow.intensity = 0.9f * size * (1 + 0.5f * flicker);

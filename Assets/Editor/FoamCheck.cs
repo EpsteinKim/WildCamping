@@ -72,7 +72,7 @@ public static partial class HandsCheck
             foreach (double hour in new[] { 15.0, 898 })
             {
                 Object.FindAnyObjectByType<Day>().Show(hour);
-                Call(Object.FindAnyObjectByType<Stream>(), "Light", true); // or the brook keeps the sun of before
+                if (brook) Call(Object.FindAnyObjectByType<Stream>(), "Light", true); // or the brook keeps the sun of before
                 Settle(cam, player); Seen(Eyes);
             }
             Sheet(brook ? "pool" : "clear");

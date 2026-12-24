@@ -94,17 +94,19 @@ public static partial class HandsCheck
         camper.GiveFish(0.4f); Play(0.1f); CampLifeCheck.Look(stone.laid.position); Play(0.1f);
         Steps("돌판에 올리기", 0.4f, 4, () => Play(0.001f, use: true));
         Play(3);
-        camper.fire.Sim.SlabHeat = 170; stone.Pass(90);
+        camper.fire.Sim.SlabHeat = 150; for (int i = 0; i < 400 && stone.On.pieces[0].Down.Is == Doneness.Raw; i++) stone.Pass(0.5f);
         Steps("뒤집기", 0.25f, 7, () => { OnPiece(); Play(0.001f, hold: true); });
         Play(6);
         var piece = stone.On.pieces[0];
-        for (int i = 0; i < 80 && !piece.Edible; i++) { camper.fire.Sim.SlabHeat = 170; stone.Pass(5); }
+        // As one who watches it: turned as soon as a side is done, taken off when both are.
+        void Done(Platter.Piece on) { for (int i = 0; i < 900 && on.Sim.Is == Doneness.Raw; i++) { camper.fire.Sim.SlabHeat = 150; stone.Pass(0.5f); if (on.Down.Is == Doneness.Right) on.turned = !on.turned; } Debug.Log($"DONE {on.food} left {on.left.Is} {on.left.Brown:0.00} right {on.right.Is} {on.right.Brown:0.00}"); }
+        Done(piece);
         Steps("집어 먹기", 0.5f, 5, () => { OnPiece(); Play(0.001f, use: true); });
         foreach (var (name, other) in new[] { ("통째 물고기", new Platter.Piece { food = Food.Fish, kg = 0.12f, kind = "", whole = true }), ("버섯 조각", new Platter.Piece { food = Food.Mushroom, kg = 0.05f }) })
         {
             Play(5); stone.On.pieces.Clear(); Play(0.1f);
             Call(stone, "Add", other); Play(5);
-            for (int i = 0; i < 80 && !other.Edible; i++) { camper.fire.Sim.SlabHeat = 170; stone.Pass(5); if (i == 20) other.turned = true; }
+            Done(other);
             Steps(name + " 집어 먹기", 0.7f, 4, () => { OnPiece(); Play(0.001f, use: true); });
         }
     }

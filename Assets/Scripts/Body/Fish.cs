@@ -285,11 +285,11 @@ public class Fish : MonoBehaviour
         // A hooked trout and its kin flash: in a hard turn or a burst of head shakes it twists onto its side for a moment, and the flank catches the sky.
         float shake = fight * Mathf.Max(0, Mathf.PerlinNoise(clock * 1.1f, seed) * 2 - 0.85f) * Mathf.Sin(clock * 31);
         bool twists = gait.spin == 0 && gait.rolls == 0;
-        if (twists) wanted += hooked * (Mathf.Clamp01((Mathf.Abs(turn) - 50) / 150) * -Mathf.Sign(turn) * 60
+        if (twists) wanted += hooked * (1 - Led) * (Mathf.Clamp01((Mathf.Abs(turn) - 50) / 150) * -Mathf.Sign(turn) * 60
             + Mathf.Clamp01(fight * (Mathf.PerlinNoise(clock * 1.1f, seed) * 2 - 0.85f) * 4) * (Mathf.PerlinNoise(seed + 5, clock * 0.4f) > 0.5f ? 50 : -50));
         // Spent, it lies over on its side, more the more it is done, and rights itself for a moment when it kicks: a trout shows its flank, a carp
         // rolls over heavily, a catfish nearly onto its back; an eel never lies on its side.
-        float lies = gait.spin > 0 ? 0 : gait.rolls > 50 ? 85 : gait.rolls > 0 ? 75 : 80;
+        float lies = gait.spin > 0 ? 0 : gait.rolls > 50 ? 72 : 62; // not flat: from a standing eye some metres off one looks along the water, and the flank must face it
         float kick = Mathf.Clamp01(Mathf.PerlinNoise(clock * 0.5f, seed + 11) * 2.2f - 1.1f);
         float shows = Viewer is { } from ? Vector3.Dot(Vector3.Cross(Vector3.up, transform.forward), (from - at).normalized) : 0;
         if (side == 0) side = seed > 50 ? 1 : -1;
@@ -304,6 +304,8 @@ public class Fish : MonoBehaviour
         {
             Vector3 level = new(way.x, 0, way.z), ahead = facing * Vector3.forward;
             if (level.magnitude < 0.3f * way.magnitude || speed <= 0.02f) level = new(ahead.x, 0, ahead.z);
+            // Beaten and led along the top it swings half a right angle off the line and more, to and fro: coming straight on it is only a hand long to the eye.
+            if (Led > 0.3f && Viewer is { } angler) level = Quaternion.Euler(0, (seed > 50 ? 1 : -1) * (52 + 14 * Mathf.Sin(clock * 0.8f)), 0) * new Vector3(angler.x - at.x, 0, angler.z - at.z);
             float steep = speed > 0.02f ? Mathf.Asin(Mathf.Clamp(way.y / way.magnitude, -1, 1)) * Mathf.Rad2Deg : 0, most = Mathf.Lerp(45, 4, Tired);
             if (level.sqrMagnitude > 1e-8f)
                 facing = Quaternion.Slerp(facing, Quaternion.LookRotation(level) * Quaternion.Euler(-Mathf.Clamp(steep, -most, most), 0, 0), 1 - Mathf.Exp(-(4 + 4 * fight) * dt));
@@ -327,11 +329,13 @@ public class Fish : MonoBehaviour
         strength *= Mathf.Lerp(1, 0.2f + 0.8f * burst, gait.glide * Mathf.Clamp01(1 - fight * 3));
         // A fighting fish also shakes its whole body, in bursts (shake, above).
         Shaking = Mathf.Abs(shake) * (gait.spin > 0 || gait.rolls > 0 ? 0 : 1); // trout and their kin shake their heads; the others spin or roll instead
+        float slap = -side * 24 * Mathf.Sin(2 * Mathf.PI * slapping); // up out of the water first, then down on it
         for (int k = 0; k < Bones; k++)
         {
             float t = (k + 1f) / Bones;
-            aim[k] = Mathf.Sin(phase - t * gait.waves) * strength * Mathf.Lerp(gait.front, gait.back, Mathf.Pow(t, gait.grows)) + shake * 9 * (1 - t * 0.5f) - turn * 0.035f - Rounded;
+            aim[k] = Mathf.Sin(phase - t * gait.waves) * strength * Mathf.Lerp(gait.front, gait.back, Mathf.Pow(t, gait.grows)) + shake * 9 * (1 - t * 0.5f) - turn * 0.035f - Rounded + slap * t;
         }
+        slapping = Mathf.Max(0, slapping - dt / 0.45f);
         rowing = Mathf.Clamp01(1.4f - lengths * 0.5f) * (1 - 0.6f * fight);
         Breathe(dt, 3.2f + 3 * fight, 3 + 6 * fight);
         taking = Mathf.MoveTowards(taking, 0, dt / 0.45f);
@@ -346,6 +350,11 @@ public class Fish : MonoBehaviour
     /// Who looks at it: spent, it lies with the pale side to them. By chance alone half of them turned the dark back to the eye and were lost among the stones.
     public Vector3? Viewer { get; set; }
     float side;
+    /// 0 to 1: beaten, it is led along the top by the line (Angler.AtTop).
+    public float Led { get; set; }
+    float slapping;
+    /// One slow beat of the tail that breaks the surface.
+    public void Slap() => slapping = 1;
 
     /// 0 fresh to 1 spent: set by the angler from the hooked fish's stamina, for its looks only (slower beats, lying on its side). Fades when let go.
     public float Tired { get; set; }

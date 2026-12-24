@@ -330,7 +330,7 @@ public static class FixesCheck
         Physics.SyncTransforms();
         const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
         double clock = hour;
-        while (Weather.At(clock).Rain > 0 || Weather.At(clock).Sun < 0.7f || (hour == 18.6f || near) && Hatches.Now(clock, 0) != Insect.Midge) clock += 24;
+        while (Weather.At(clock).Rain > 0 || Weather.At(clock).Sun < 0.7f || (hour == 18.6f || near && hour < 21) && Hatches.Now(clock, 0) != Insect.Midge) clock += 24;
         Save.Clock = () => clock;
         Wildlife.Hour = () => hour;
         Object.FindAnyObjectByType<Day>().Show(clock);
@@ -357,6 +357,7 @@ public static class FixesCheck
             lantern.Begin(camper);
             typeof(Lantern).GetMethod("Drop", Hidden).Invoke(lantern, new object[] { new Pose(new Vector3(shore.x + 0.3f, Y(shore + Vector3.right * 0.3f), shore.z), Quaternion.identity) });
             typeof(Lantern).GetMethod("Light", Hidden).Invoke(lantern, new object[] { true });
+            typeof(Lamplight).GetField("checkedAt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).SetValue(null, -9f); // the guide has asked for it already, and the engine's clock stands still here
         }
         var life = Object.FindAnyObjectByType<Wildlife>();
         life.Begin();

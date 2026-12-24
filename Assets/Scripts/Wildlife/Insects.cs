@@ -34,29 +34,29 @@ public class Midges : Creature
     {
         float hour = Wildlife.Raining ? 0 : Mathf.Max(Wildlife.During(5.3f, 8.5f), Wildlife.During(16.8f, 20.5f), Appetite.Before(Save.Clock()));
         bool hatch = Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None;
-        // By night one gathers in the light of a lantern by the water.
-        bool night = hour < 0.05f && !Wildlife.Raining && Lamplight.At is { } l && Flat(l, w.Feet) < 25;
         Over.Clear();
         bool any = false, dim = w.Sunward == Vector3.zero;
+        // Once the sun is gone one gathers in the light of a lantern set down by the water.
+        Vector3? lamp = dim && !Wildlife.Raining && Lamplight.Set && Lamplight.Lit is { } l && Flat(l.lantern.position, w.Feet) < 25 ? l.lantern.position : null;
         var wind = Vector3.ClampMagnitude(w.Breeze, 2);
         var box = new Bounds();
         for (int c = 0; c < Clouds; c++)
         {
-            bool byLamp = night && c == 0;
+            bool byLamp = lamp != null && c == 0;
             float away = Flat(middle[c], w.Feet), much = byLamp ? 0.6f : hour;
             // Without the sun on them they are seen only before the sky, as one finds them in life: one that has a hill behind it is let go, and another dances where none is.
             // The first keeps near enough to be found without searching.
             stays[c] -= dt;
-            bool lost = away > (c == 0 && hatch ? 14 : 26) || drowned[c] && !byLamp && stays[c] < 0 || c == 0 && (byLamp != atLamp || byLamp && Flat(middle[c], Lamplight.At.Value) > 4);
+            bool lost = away > (c == 0 && hatch ? 14 : 26) || drowned[c] && !byLamp && stays[c] < 0 || c == 0 && (byLamp != atLamp || byLamp && Flat(middle[c], lamp.Value) > 4);
             if (hatch && shown[c] > 0.5f) Over.Add(middle[c]);
             if (lost && shown[c] <= 0 && much > 0 && (look[c] -= dt) < 0) 
             {
                 look[c] = 0.5f; // twice a second: away from water in a hatch none is found
-                if ((byLamp ? Lamplight.At + Lamplight.Toward * 2 : Find(c)) is { } place)
+                if ((byLamp ? lamp + Lamplight.Toward * 2 : Find(c)) is { } place)
                 {
                     middle[c] = byLamp ? new Vector3(place.x, Wildlife.Still(place) + Low + 0.1f, place.z) : place;
                     if (c == 0) atLamp = byLamp;
-                    (sunny[c], stays[c]) = (0, 30);
+                    (sunny[c], stays[c]) = (0, 10);
                     told[c] &= !byLamp; // the fish come to the light as well (Lamplight.Edge)
                 }
             }
@@ -109,7 +109,9 @@ public class Midges : Creature
                 if (!(g < -0.5f && Wildlife.Kind(p) != 0 && apart)) continue;
                 told[c] = false;
                 var over = new Vector3(p.x, still + (dim ? 1.9f : 0.9f), p.z);
-                if (!dim || !Hill(over)) return over;
+                if (!dim) return over;
+                // As high as it takes to stand before the sky: over open water they dance up to a few metres above it.
+                for (float up = 0; up < 2; up += 0.8f) if (!Hill(over + Vector3.up * up)) return over + Vector3.up * up;
                 before ??= over;
                 continue;
             }
@@ -119,7 +121,7 @@ public class Midges : Creature
     }
 
     /// Land stands behind the upper half of a column there, as the eye sees it.
-    bool Hill(Vector3 at) { var eye = w.eye.transform.position; return Physics.Raycast(eye, at + Vector3.up * 1.2f - eye, 3000); }
+    bool Hill(Vector3 at) { var eye = w.eye.transform.position; return Physics.Raycast(eye, at + Vector3.up * 0.8f - eye, 3000); }
 
     void Draw(Bounds box)
     {

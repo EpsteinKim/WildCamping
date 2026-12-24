@@ -148,7 +148,7 @@ public static class WalkCheck
         guide.glow.enabled = Glow.Tick(1);
         if (Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed); // no time passes here in which the eye could open
         MirrorBuilder.Take(cam);
-        BodyCheck.Render(cam, 10);
+        BodyCheck.Render(cam, 10, hours > 0 ? () => life.Tick(0.001f) : null); // the midges draw themselves anew for every frame
         RenderTexture.active = rt;
         Ink.Begin(W, H);
         if (Settings.Now.guide > 0) guide.Draw(W, H);
@@ -499,7 +499,13 @@ public static class WalkCheck
     public static void EveningBare() => Through(0);
 
     static string Goal => ((Goals.Goal)Of(guide, "goal")).words;
-    static void Step(string what) => Debug.Log($"WALK step {clock,6:0.0} s, {Day.Hour:00.00} h: {what} [{Goal}]");
+    static void Step(string what)
+    {
+        Debug.Log($"WALK step {clock,6:0.0} s, {Day.Hour:00.00} h: {what} [{Goal}]");
+        var midges = life.Get<Midges>();
+        var (at, shown, dark) = ((Vector3[])Of(midges, "middle"), (float[])Of(midges, "shown"), (bool[])Of(midges, "drowned"));
+        Debug.Log($"WALK midges (now {life.Now:0}, lamp {Lamplight.Set}, lit {(bool)Lamplight.Lit}, sun {life.Sunward}) " + string.Join(", ", at.Select((m, i) => $"{(m - cam.transform.position).magnitude:0} m off, {Vector3.Angle(Vector3.ProjectOnPlane(m - cam.transform.position, Vector3.up), Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up)):0} degrees aside, {shown[i]:0.0}{(dark[i] ? " before a hill" : "")}")));
+    }
 
     /// On foot, the eyes on what is walked to.
     static void Walk(Vector3 to, float near)
@@ -557,7 +563,7 @@ public static class WalkCheck
         Walk(bank, 0.6f); Step("lantern at the water"); Play(6);
         Shore(); var ahead = player.transform.forward;
         Look(player.transform.position + ahead * 1.2f); Play(1); Play(0.1f, true); Step("lantern set down");
-        Look(player.transform.position + ahead * 20 + Vector3.up); Play(20); Shot(shot + "5-lantern");
+        Look(player.transform.position + ahead * 20 + Vector3.up); Play(20); Step("by the lantern"); Shot(shot + "5-lantern");
         Bite(null, null); Play(1); Land(); Step("caught by night"); Play(20);
         angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 40); Play(0.2f); angler.Reel = false;
         var bed = guide.Where(Goals.Bed).Value;

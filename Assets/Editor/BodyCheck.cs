@@ -170,7 +170,7 @@ public static class BodyCheck
         Debug.Log($"BODY catch {angler.Sim.Fish} after {time:0} s, {angler.CaughtKg:0.00} kg, \"{angler.Note}\"");
     }
 
-    public static void Render(Camera cam, int frames)
+    public static void Render(Camera cam, int frames, System.Action each = null)
     {
         // Outside play mode skinned meshes keep the shape of their first picture, so draw stiff copies.
         var stiff = new System.Collections.Generic.List<GameObject>();
@@ -197,6 +197,7 @@ public static class BodyCheck
         for (int i = 0; i < frames; i++)
         {
             MirrorBuilder.Fresh();
+            each?.Invoke();
             cam.Render();
         }
         foreach (var copy in stiff) Object.DestroyImmediate(copy);

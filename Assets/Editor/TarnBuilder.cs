@@ -86,6 +86,8 @@ public static class TarnBuilder
         turns = turns.OrderBy(Along).ToList();
         Debug.Log($"TARN {turns.Count} cairns, {turns.Zip(turns.Skip(1), (a, b) => Physics.Linecast(On(flat[Along(a)], 1.65f), On(b, 0.9f)) ? 1 : 0).Sum()} not seen from the one before, widest gap {turns.Zip(turns.Skip(1), (a, b) => (a - b).magnitude).Max():0} m");
         PlacesBuilder.Track(ground, "tarn", flat, turns);
+        var leaves = (flat[3] - flat[1]).normalized;
+        PlacesBuilder.Sign(flat[2] + new Vector2(leaves.y, -leaves.x) * 1.4f, flat[2] - leaves * 5, ("산정 호수", flat[8]));
         var tarn = root.gameObject.AddComponent<Tarn>();
         (tarn.player, tarn.ground, tarn.water) = (player.transform, ground, water);
         tarn.ring = Rest(root, player);

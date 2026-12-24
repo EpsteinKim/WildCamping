@@ -151,6 +151,75 @@ public static partial class HandsCheck
             angler.Reel = true; Look($"{way} 감기, 한낮", () => Step(1.5f));
         }
     });
+    /// `Lights`: rods at dusk, and a trout across both hands at dusk and at noon: hand, sleeve and shore in one light.
+    static void Lights() => Run(() =>
+    {
+        Directory.CreateDirectory(folder);
+        var day = Object.FindAnyObjectByType<Day>();
+        day.Show(19.4f); Settle(cam, player);
+        Take(Tackle.Lure); Step(2);
+        angler.Reel = true; Look("루어 감기, 해 질 녘", () => Step(1.5f));
+        angler.Reel = false; Take(Tackle.Fly); Step(2); Look("플라이 쉬기, 해 질 녘", () => Step(0.5f));
+        Take(Tackle.Float); Step(2);
+        Look("무지개송어, 해 질 녘", () => { Land("무지개송어", 1.2f); Step(3); });
+        day.Show(12); Settle(cam, player);
+        Look("무지개송어, 한낮", () => Step(1));
+    });
+    /// `IntoHand`: a crucian and a cherry salmon from the line into the hand and let go again, every tenth of a second from the player's eye.
+    static void IntoHand()
+    {
+        (Wide, High, Columns) = (640, 400, 6);
+        foreach (var (kind, kg, name) in new[] { ("붕어", 0.15f, "crucian"), ("산천어", 0.2f, "masu") })
+            Run(() =>
+            {
+                Step(1);
+                Land(kind, kg);
+                for (int i = 0; i < 18; i++) { Step(0.1f); Seen(Eyes); }
+                Sheet($"in-{name}");
+                Step(1.5f);
+                angler.Reel = true; Step(Dt); angler.Reel = false;
+                for (int i = 0; i < 48; i++) { Step(0.1f); Seen(Eyes); }
+                Sheet($"go-{name}");
+            });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
+    /// `Casts`: the end of the loading and the throw on each rod, every tenth of a second.
+    static void Casts()
+    {
+        (Wide, High, Columns) = (640, 400, 6);
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly })
+            Run(() =>
+            {
+                Take(way); Step(1.5f);
+                if (way == Tackle.Fly) for (int stroke = 0; stroke < 2; stroke++) { angler.Hold = stroke == 0; Step(0.72f); }
+                angler.Hold = true; Step(way == Tackle.Fly ? 0.1f : 0.8f);
+                for (int i = 0; i < 6; i++) { Step(0.1f); Seen(Eyes); }
+                angler.Hold = false;
+                for (int i = 0; i < 12; i++) { Step(0.1f); Seen(Eyes); }
+                Sheet("cast-" + way.ToString().ToLower());
+            });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
+    /// `Ladle`: the bowl held beside the fire, not over it, while it is filled, from two sides of the hearth, and the first spoonful.
+    static void Ladle()
+    {
+        Directory.CreateDirectory(folder);
+        Camp();
+        CampLifeCheck.Burn();
+        var pot = player.GetComponent<Kettle>().pot;
+        pot.Sim.Fill(); pot.Hang(); pot.Sim.Add(Food.Mushroom); Play(150);
+        Stand(Hearth + new Vector3(-0.62f, 0, -0.66f), pot.transform.position + Vector3.up * 0.1f);
+        Look("국 뜨기", () => Play(1.3f, use: true));
+        Play(1.5f);
+        Look("국 떠먹기", () => { Play(0.1f, hold: true); Play(0.65f); });
+        Play(1);
+        for (int i = 0; i < 6; i++) { Play(0.1f, hold: true); Play(1.7f); }
+        if (!pot.Sim.Edible) { pot.Sim.Fill(); pot.Sim.Add(Food.Mushroom); Play(150); }
+        Stand(Hearth + new Vector3(0.7f, 0, -0.7f), pot.transform.position + Vector3.up * 0.1f);
+        Look("국 뜨기, 오른쪽에서", () => Play(1.3f, use: true));
+    }
     /// The fire burns well and the player stands an arm's length and a half beside it.
     static void Kindled()
     {

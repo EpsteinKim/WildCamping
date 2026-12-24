@@ -19,6 +19,16 @@ float2 RingLayer(float2 p, float cell, uint layer)
     float wave = (away - front) * 34, packet = exp(-wave * wave * 0.055);
     return f / max(away, 0.02) * sin(wave) * packet * (1 - t) * (1 - t) * smoothstep(0, 0.06, t);
 }
+
+// A soft random tilt over patches one unit wide, another at every beat.
+float2 Pocks(float2 q, uint beat)
+{
+    float2 c = floor(q), f = q - c;
+    f = f * f * (3 - 2 * f);
+    float2 tilt[4];
+    [unroll] for (int k = 0; k < 4; k++) { float2 o = float2(k & 1, k >> 1); tilt[k] = RainHash(asuint((int)(c.x + o.x)) * 73856093u ^ asuint((int)(c.y + o.y)) * 19349663u ^ beat) - 0.5; }
+    return lerp(lerp(tilt[0], tilt[1], f.x), lerp(tilt[2], tilt[3], f.x), f.y);
+}
 #endif
 
 void Rings_float(float3 P, out float3 N)
@@ -41,19 +51,18 @@ void Rings_float(float3 P, out float3 N)
         // Once a pixel holds several patches, one tilt drawn for it sparkles white and black. What is left of them there is their mean as seen aslant:
         // the sides turned to the eye hide the others, so the water mirrors higher, even sky. Not by smoothness: under 0.9 the lake loses its
         // screen reflections, along a line.
-        float many = smoothstep(0.05, 0.3, footprint), steep = 0.1 + 0.3 * _Rain.x, spread = steep * 0.4;
+        // Patches grow with the pixel and tilt less by as much. Faded out at one size between 13 and 17 m, some thirty lines of the picture, they ended in a line across the lake just before the float.
+        float fine = min(1, 0.06 / footprint), many = 1 - fine, steep = 0.1 + 0.3 * _Rain.x, spread = steep * 0.4;
         float3 back = _WorldSpaceCameraPos - P;
         float flat = max(length(back.xz), 0.01);
         N += float3(back.x, 0, back.z) / flat * many * spread * spread / max(abs(back.y) / flat, spread);
-        UNITY_BRANCH if (many >= 1) return;
+        UNITY_BRANCH if (fine < 0.08) return;
         // Less steep than the drops make them: at 0.4 a rise 8 m off was lost among them to the bare eye.
-        float2 q = P.xz / 0.06, c = floor(q), f = q - c;
-        f = f * f * (3 - 2 * f);
+        float size = -log2(fine), step_ = floor(size);
         uint beat = (uint)(_RainMove.w * 7) * 83492791u;
-        float2 tilt[4];
-        [unroll] for (int k = 0; k < 4; k++) { float2 o = float2(k & 1, k >> 1); tilt[k] = RainHash(asuint((int)(c.x + o.x)) * 73856093u ^ asuint((int)(c.y + o.y)) * 19349663u ^ beat) - 0.5; }
-        float2 pock = lerp(lerp(tilt[0], tilt[1], f.x), lerp(tilt[2], tilt[3], f.x), f.y);
-        N += float3(pock.x, 0, pock.y) * blur * (0.1 + 0.08 * _Rain.x) * (1 - many);
+        float2 q = P.xz / 0.06 * exp2(-step_), pock = Pocks(q, beat);
+        UNITY_BRANCH if (size > step_) pock = lerp(pock, Pocks(q * 0.5, beat), size - step_);
+        N += float3(pock.x, 0, pock.y) * blur * (0.1 + 0.08 * _Rain.x) * (fine - 0.08) / 0.92;
     }
 #endif
 }

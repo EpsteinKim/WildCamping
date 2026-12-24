@@ -213,8 +213,8 @@ public static class PlacesBuilder
         wall.AddComponent<MeshCollider>().sharedMesh = Part(wall, "LOD1");
         Tint(Sites.Pass, 1.9f, Litter, 0.85f);
         var fire = Sites.Pass + new Vector2(2.9f, 0.5f);
-        var ring = Model("firering", (n, _) => n == "stone" ? Stones(n, null) : n == "ash" ? Plain("ash", new Color(0.3f, 0.29f, 0.28f), 0.05f) : Plain("char", new Color(0.025f, 0.023f, 0.022f), 0.2f));
-        ring.transform.SetPositionAndRotation(On(fire, 0.01f), Quaternion.identity);
+        var ring = Model("firering", Stones);
+        ring.transform.SetPositionAndRotation(On(fire, 0.01f), Lie(ground, fire));
         Lods(ring, 0.3f, 0.1f, 0.02f);
         Tint(fire, 1.4f, Pebble, 0.8f);
         Stone("dead_tree_trunk", fire + new Vector2(0.3f, 1.7f), 8, 0.85f);
@@ -483,7 +483,33 @@ public static class PlacesBuilder
         m.EnableKeyword("_TWIGS"); // read once RainBuilder has given it the Wet shader
         return m;
     }
-    static Material Stones(string name, Material _) => Skin("stone", "Cover/rock_moss_set_02_d.jpg", "Cover/rock_moss_set_02_n.jpg", 0.2f);
+    /// Looks of what others left (Tools/make_rest.py), kept as stone, ash and rest.mat, where the island's and the tarn's rings find them.
+    internal static Material Stones(string name, Material _)
+    {
+        if (name == "rest") return Skin("rest", "rest_d.jpg", "rest_n.jpg", 0.15f);
+        if (name != "ash")
+        {
+            var stone = Skin("stone", "Cover/rock_moss_set_02_d.jpg", "Cover/rock_moss_set_02_n.jpg", 0.2f);
+            Forest.Boulder(stone);
+            return stone;
+        }
+        // The camp's ash after some rains: darker, matted down.
+        var ash = Plain("ash", new Color(0.62f, 0.6f, 0.57f), 0.05f);
+        ash.shader = Shader.Find("HDRP/Lit"); // RainBuilder's own does not know what validation has to set
+        foreach (var (map, file) in new[] { ("_BaseColorMap", "ash_d.png"), ("_NormalMap", "ash_n.jpg"), ("_MaskMap", "ash_m.png") }) ash.SetTexture(map, AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/" + file));
+        ash.SetFloat("_NormalScale", 0.4f);
+        ash.SetFloat("_AlphaCutoffEnable", 1);
+        ash.SetFloat("_AlphaCutoff", 0.5f);
+        HDMaterial.ValidateMaterial(ash);
+        return ash;
+    }
+
+    /// Turned as the ground lies there.
+    internal static Quaternion Lie(Terrain land, Vector2 at)
+    {
+        var q = land.transform.InverseTransformPoint(new Vector3(at.x, 0, at.y)) / land.terrainData.size.x;
+        return Quaternion.FromToRotation(Vector3.up, land.terrainData.GetInterpolatedNormal(q.x, q.z));
+    }
 
     static Material Skin(string name, string colour, string normal, float smoothness)
     {

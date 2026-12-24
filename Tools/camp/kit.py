@@ -118,13 +118,13 @@ def branch(points, r0, r1, seed, sides=14, knots=4, mat='pole', end='split', rou
 
 # ---------------------------------------------------------------- into the game
 shown = []
-def export(name, lods):
-    """The models from near to far, already made."""
+def export(name, lods, **how):
+    """The models from near to far, already made. how: more for the FBX exporter."""
     for i, o in enumerate(lods):
         o.name = o.data.name = f'{name}_LOD{i}'
         for p in o.data.polygons: p.use_smooth = o.data.materials[p.material_index].name.split('.')[0] != 'rings'   # the saw leaves a plane: no light bends round its rim
     b = np.array([v.co[:] for v in lods[0].data.vertices]); print('CAMP', name, [tris(o) for o in lods], b.min(0).round(3), b.max(0).round(3), [m.name for m in lods[0].data.materials], flush=True)
-    only(*lods); bpy.ops.export_scene.fbx(filepath=f'{out}/{name}.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False)
+    only(*lods); bpy.ops.export_scene.fbx(filepath=f'{out}/{name}.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False, **how)
     for o in lods[1:]: o.hide_render = True
     shown.append(lods[0]); return lods[0]
 def distances(name, o, counts):

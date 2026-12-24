@@ -580,6 +580,12 @@ public static partial class HandsCheck
             all++;
             float gap = Mathf.Min(Climber.Gap(climber.Hands[0], cam.transform), Climber.Gap(climber.Hands[1], cam.transform));
             if (gap < 0.075f) cut++;
+            if (hand == 0 && to == -25 && down == -50) // the wrist close over the eye
+            {
+                for (int i = 0; i < 6; i++) player.GetComponent<Bounce>().Refresh();
+                Seen(Eyes);
+                Sheet("skin");
+            }
             if (worst.Count < 3 || gap < worst[2].gap)
             {
                 cam.targetTexture = rt;

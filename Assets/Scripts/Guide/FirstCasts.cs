@@ -8,7 +8,7 @@ public partial class Guide
     int own, ownOf = -1; // fish landed with the rod in the hand, counted for so many catches of all
     object ownList;
     Tackle ownWay;
-    float lying, dragged, dry, almost; // almost: seconds the rig has hung just short of the tip
+    float lying, dragged, dry, almost, aground; // almost: seconds the rig has hung just short of the tip; aground: it has lain on a stone or the bank
     bool taking, explained, wound, snagged;
 
     /// Fish landed with the rod in the hand.
@@ -30,6 +30,8 @@ public partial class Guide
         // Out of the water, it looks wound in, but a press throws only from the tip: nothing happened, and nothing said why.
         almost = angler && angler.isActiveAndEnabled && angler.Sim is { Fish: FishState.None, Stuck: false } && angler.Almost && !angler.Reel ? almost + dt : 0;
         if (Due(almost, 1)) Hint.Offer("거의 다 감았다. 오른쪽 버튼을 눌러 끝까지 감아야 다시 던질 수 있습니다");
+        aground = angler && angler.isActiveAndEnabled && angler.Way != Tackle.Fly && angler.Aground && !angler.Reel ? aground + dt : 0;
+        if (Due(aground, 2)) Hint.Offer($"{(angler.Way == Tackle.Lure ? "루어가" : "찌가")} 물에 닿지 않았다. 오른쪽 버튼을 누르고 감은 뒤 다시 던지세요");
         bool on = angler && angler.isActiveAndEnabled && angler.Way != Tackle.Float && angler.Sim is { Fish: FishState.None };
         bool taken = on && angler.Pursuit?.State == ChaseState.Taken;
         if (taken && !taking) explained = Hint.Explaining; // the first of its kind has words of its own
@@ -57,8 +59,9 @@ public partial class Guide
         if (wound && far < 1.5f) { wound = false; Hint.Once("fan", "빈 루어로 돌아오는 때가 더 많습니다. 조금씩 옆으로 옮겨 부채꼴로 던지세요   왼쪽 버튼  눌렀다 놓기"); }
         wound |= angler.InWater && far > 6;
         lying = far < 2 || angler.Reel || angler.Jigging || Rower.Under || angler.Hold ? 0 : lying + dt;
-        if (!learning || !Due(lying, Lies)) return;
-        Hint.Offer(snagged ? "아직 걸려 있다. 왼쪽 버튼으로 톡톡 털거나, 옆으로 걸어가 반대쪽에서 당겨 보세요" : !angler.InWater ? "루어가 물에 닿지 않았다. 오른쪽 버튼을 누르고 감은 뒤 다시 던지세요" : angler.Wooden ? "나무 루어는 감아야 헤엄친다. 오른쪽 버튼을 누르고 감으세요" : "루어는 움직여야 문다. 오른쪽 버튼을 누르고 감으세요");
+        if (angler.Fast && Due(lying, Lies)) Hint.Offer("아직 걸려 있다. 옆으로 걸어가 당겨도 빠지지 않으면, 오른쪽 버튼을 누르고 버텨 줄을 끊으세요. 새 루어는 야영지에 있습니다");
+        if (!learning || angler.Aground || angler.Fast || !Due(lying, Lies)) return;
+        Hint.Offer(snagged ? "아직 걸려 있다. 왼쪽 버튼으로 톡톡 털거나, 옆으로 걸어가 반대쪽에서 당겨 보세요" : angler.Wooden ? "나무 루어는 감아야 헤엄친다. 오른쪽 버튼을 누르고 감으세요" : "루어는 움직여야 문다. 오른쪽 버튼을 누르고 감으세요");
     }
 
     void Flown(FlyLine line, float dt, bool learning)

@@ -69,8 +69,8 @@ What did not:
 - **Bake with every other object hidden:** two meshes in the same place darken each other in blotches.
 - **Thin cloth in grazing sun shows black blotches of its own shadow.** ClothShade casts the tent's shadow from a copy 15 cm along the light.
 - **Saplings sweep in one or two long bends.** Noise every 30 cm made worms of the tent poles.
-- **A wall of stones is laid, not strewn** (Tools/make_rest.py): scans pressed flat, each put where most is missing, turned and shifted until the gaps under it are smallest, and let down until a fifth of its underside is in the stones below. Resting on its one highest point, every stone hovered.
-- **What lies behind gaps needs a core:** daylight through a hollow cairn gave it away at once.
+- **A wall of stones is laid, not strewn** (Tools/make_rest.py): scans pressed flat, each put where most is missing, turned and shifted until the gaps under it are smallest, and let down until a seventh of its underside is in the stones below. Resting on its one highest point, every stone hovered. Break all four sides off each scan (`block`): a boulder's own rim, pressed flat, is a blade. Stones of 10 to 20 cm between the courses, where it is lowest, make it look wedged by hand.
+- **What lies behind gaps needs a core:** daylight through a hollow cairn, and through a wall two stones thick, gave it away at once.
 - **Soot on ring stones by the colours of their points** (red 0.05 on the side to the fire); the splashed earth of Boulder.hlsl hid it until it stayed off what is that dark.
 - `customdata_custom_splitnormals_clear` on a scan before thinning it, or the far model keeps normals that point into the stone.
 - **Finished props whose sources are gone:** Tools/mend_lods.py mends their far levels in the FBX itself.
@@ -199,6 +199,7 @@ What did not:
 - Hair as strokes that lie on the skin: noise averaged along the coat's direction after that direction is laid into the surface (`hairs` in Tools/make_wildlife.py). Noise stretched along one direction in space, as before, cuts the body like wood and shows a grain. Take 17 samples along a stroke; 9 leave a grid of dots.
 - Colour goes from dark roots over a tawny band to dark tips by the height of the stroke. Multiplying one colour by the noise looks like plush.
 - One species can be drawn out into another by moving joints apart (`bend` with moves) and stretching points by their bone shares, as long as joints get the same change: a rigged rabbit became a hare without touching its run.
+- **A hop played faster is not a gallop.** The rabbit's clip at nine metres a second never stretched. Now a table says when each foot is where (`FORE`, `HIND` in Tools/make_wildlife.py): a foot on the ground moves back by (its share of the bound) x (length of the bound), so it stands within 2 cm; two-bone reach and one wave each for back, pitch and height do the rest. Hare.cs goes from hop to bound between 3 and 7 m/s..
 - A resting pose is not a frame of the run. The hare "sat" on its hind toes; now flat hind feet, rump down and straight fore legs come from two-bone reach to the ground (`seat`).
 - Antlers, horns and beaks: use a scan of the thing itself. One real antler, mirrored, did more than any paint. Its picture went into the largest free square of the coat's atlas.
 - An albedo that looks right on a grey background can glow in the low sun: brown fur reflects 15 to 25 % of the light.

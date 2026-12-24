@@ -433,6 +433,29 @@ def seat(s, high=.165):
     turns = {n: Quaternion((1, 0, 0), v) for n, v in a.items()}; run = s.poses[4][1]  # the ears stand on the head as they do in the run
     turns.update({n: turns['head'] @ run['head'].inverted() @ run[n] for n in s.joints if n[:3] == 'ear'}); return turns
 
+# A bound at nine metres a second, 1.9 m long: hind feet push at 0, all four in the air and the body long, fore feet one after the other at .55, gathered, hind feet down ahead of where the fore feet stood.
+# Toes from their shoulder or hip: moment, metres ahead, metres up, degrees the foot points ahead of straight down.
+FORE = (.52, .11, 0, 25), (.64, -.115, 0, -40), (.72, -.15, .06, -85), (.85, -.07, .11, -70), (1, .05, .12, -10), (1.2, .175, .14, 52), (1.38, .19, .11, 55)
+HIND = (.86, .20, 0, 55), (1.10, -.255, 0, -40), (1.2, -.29, .08, -68), (1.35, -.25, .16, -70), (1.5, -.10, .15, -20), (1.65, .08, .11, 35), (1.78, .20, .05, 58)
+def bound(s, p):
+    """One moment of it, p from 0 to 1, and how high the body is then above its rest."""
+    J = {n: np.array(j[0])[1:] for n, j in s.joints.items()}; spin = lambda a, v: np.array([v[0] * math.cos(a) - v[1] * math.sin(a), v[0] * math.sin(a) + v[1] * math.cos(a)]); turn = lambda v, w: math.atan2(v[0] * w[1] - v[1] * w[0], v @ w)
+    wave = lambda top: math.cos((p - top) * math.tau); round_, pitch = wave(.80), 8 * wave(.58); high = .250 + .016 * wave(.31) - J['pelvis'][1]
+    a = {n: math.radians(v) for n, v in {'pelvis': .6 * pitch + 3 - 14 * round_, 'spine1': 3 + pitch - 4 * round_, 'spine2': 3 + pitch + 5 * round_, 'chest': 3 + pitch + 10 * round_, 'neck': 16 + .4 * pitch, 'head': 5, 'nose': 5, 'tail': -10 + 20 * wave(.3)}.items()}; at = {}
+    def key(table, late):
+        t = [k[0] + late for k in table]; t = [t[-1] - 1] + t + [t[0] + 1]; q = t[0] + (p - t[0]) % 1; return [np.interp(q, t, [k[i] for k in (table[-1], *table, table[0])]) for i in (1, 2, 3)]
+    for n in s.order():
+        if n[:3] == 'ear': continue
+        q = s.joints[n][2]; at[n] = J[n] if q is None else at[q] + spin(a[q], J[n] - J[q])
+        if n[:-1] not in ('hip', 'arm'): continue
+        hind = n[0] == 'h'; mid, end, toe = [k + n[-1] for k in (('knee', 'hock', 'paw') if hind else ('elbow', 'hand', 'hand'))]; ahead, up, points = key(HIND if hind else FORE, (.03 if hind else .07) * (n[-1] == 'R'))
+        tips = s.p[s.w[toe] > .8][:, 1:] - J[end]; tip = tips[np.argmax(np.linalg.norm(tips, axis=1))]; way = np.array((-math.sin(math.radians(points)), -math.cos(math.radians(points)))); a[end] = a[toe] = turn(tip, way)
+        to = np.array((at[n][0] - ahead, up - high)) - way * np.hypot(*tip); one, two = J[mid] - J[n], J[end] - J[mid]; l, m = np.hypot(*one), np.hypot(*two); way = to - at[n]; d = min(np.hypot(*way), (l + m) * .995); short = np.hypot(*way) - d; way /= np.hypot(*way)
+        first = spin(math.acos(np.clip((l * l + d * d - m * m) / (2 * l * d), -1, 1)) * (-1 if hind else 1), way); a[n], a[mid] = turn(one, first), turn(two, way * d - first * l)
+        if up == 0 and short > .01: print('BOUND', p, n, 'too short by', round(short, 3))
+    turns = {n: Quaternion((1, 0, 0), v) for n, v in a.items()}; run = s.poses[4][1]
+    turns.update({n: turns['head'] @ run['head'].inverted() @ run[n] for n in s.joints if n[:3] == 'ear'}); return turns, Vector((0, 0, high))
+
 def hare():
     """A rigged rabbit drawn out to a hare: long legs, neck and muzzle, big ears close together on the crown, narrow body; coat after photographs of Lepus europaeus."""
     part = {'Root_M': 'pelvis', 'Tail0_M': 'tail', 'Spine1_M': 'spine1', 'Spine2_M': 'spine2', 'Chest_M': 'chest', 'Neck_M': 'neck', 'Head_M': 'head', 'Nose_M': 'nose'}
@@ -484,7 +507,7 @@ def hare():
     tip = s.p[:, 1][(share('head', 'nose') > .9) & (np.abs(s.p[:, 0]) < .004)].min(); c = mix(c, rgb(92, 72, 64), ease(tip + .007, tip + .003, y) * head * ease(.009, .005, np.abs(x)))
     picture = np.zeros((2048, 2048, 3)) + rgb(150, 124, 92); picture[hit] = c; bump = np.zeros((2048, 2048)); bump[hit] = hair * .7 + tuft * .5
     save('hare_d.jpg', picture); save('hare_n.jpg', bumped(bump, hit, 1.6))
-    s.poses.append(('sit', seat(s), Vector())); s.poses = [(n, d, Vector((0, 0, -s.lowest(d)))) for n, d, _ in s.poses]; print('FEET', [round(p[2].z, 3) for p in s.poses])
+    s.poses.append(('sit', seat(s), Vector())); s.poses = [(n, d, Vector((0, 0, -s.lowest(d)))) for n, d, _ in s.poses]; s.poses += [(f'bound{k}', *bound(s, k / 10)) for k in range(10)]; print('LOWEST', [round(s.lowest(d) + l.z, 3) for _, d, l in s.poses[-10:]]); print('FEET', [round(p[2].z, 3) for p in s.poses])
     v, u = np.mgrid[-1:1:128j, -1:1:128j] / .92; far = np.hypot(u, v); iris = mix(rgb(120, 76, 26), rgb(170, 118, 48), .5 + .5 * np.sin(np.arctan2(v, u).ravel() * 23) * .6).reshape(128, 128, 3); save('eye_d.png', np.where((far > .40)[..., None], iris * ease(.80, .62, far)[..., None], 0) + rgb(4, 3, 3))
     s.eyes(eye, H[2] + .010, .0125, True, .68); export('hare', s, (5000, 1300))
 

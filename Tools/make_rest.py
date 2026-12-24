@@ -29,7 +29,7 @@ SCANS = [scan(i) for i in range(6, 13)]
 def block(seed):
     """A scan broken along flat joints, as stones for a wall are: hard edges, some of its weathered skin left. Fresh faces lie on the empty corner of its picture; Boulder.hlsl gives them their grain."""
     g = np.random.default_rng(seed); o = thinned(SCANS[seed % 7][0], 'block', 2400); b = bmesh.new(); b.from_mesh(o.data); uv = b.loops.layers.uv[0]
-    planes = [(np.eye(3)[k // 2] * (1 - 2 * (k % 2)) + g.normal(0, .13, 3), g.uniform(.30, .43)) for k in range(6) if g.random() < .85] + [(g.normal(0, 1, 3) * (1, 1, .6), g.uniform(.40, .50)) for _ in range(2)]
+    planes = [(np.eye(3)[k // 2] * (1 - 2 * (k % 2)) + g.normal(0, .10, 3), g.uniform(*((.23, .35) if k < 4 else (.28, .42)))) for k in range(6) if k < 4 or g.random() < .85]   # the sides always: a boulder's rim is thin as a blade + [(g.normal(0, 1, 3) * (1, 1, .6), g.uniform(.40, .50)) for _ in range(2)]
     for n, d in planes:
         n = n / np.linalg.norm(n); cut = bmesh.ops.bisect_plane(b, geom=b.verts[:] + b.edges[:] + b.faces[:], plane_co=n * d, plane_no=n, clear_outer=True)['geom_cut']; had = set(b.faces)
         bmesh.ops.holes_fill(b, edges=[e for e in cut if isinstance(e, bmesh.types.BMEdge)], sides=0); u = Vector(n).orthogonal().normalized(); v = Vector(n).cross(u)
@@ -131,8 +131,8 @@ def firering():
 # ---------------------------------------------------------------- laid stones
 CELL = .02
 class Ground:
-    """How high it stands everywhere, seen from above."""
-    def __init__(s, reach): s.n = int(2 * reach / CELL); s.reach = reach; s.top = np.zeros((s.n, s.n)); s.put = []; s.rng = np.random.default_rng(5); s.kinds = BLOCKS + SCANS; s.rough = light(150, s.kinds)
+    """How high it stands everywhere, seen from above. deep: the share of a stone's underside that may lie in those below."""
+    def __init__(s, reach, deep): s.deep = deep; s.n = int(2 * reach / CELL); s.reach = reach; s.top = np.zeros((s.n, s.n)); s.put = []; s.rng = np.random.default_rng(5); s.kinds = BLOCKS + SCANS; s.rough = light(150, s.kinds)
     def cell(s, x): return int(round((x + s.reach) / CELL))
     def under(s, k, size, turn, up=True):
         """Heights of its underside (or of its top) on the cells round its middle."""
@@ -151,7 +151,7 @@ class Ground:
                     turn = Matrix.Rotation(a, 4, 'X') @ Matrix.Rotation(b, 4, 'Y') @ Matrix.Rotation(w, 4, 'Z'); u, h = s.under(k, size, turn); on = ~np.isnan(u); grid = np.stack(np.nonzero(on), 1) - h
                     for dx in (-2, 0, 2):
                         for dy in (-2, 0, 2):
-                            i, j = s.cell(x) + dx, s.cell(y) + dy; top = s.top[i - h:i + h + 1, j - h:j + h + 1]; gap = (u - top)[on]; fall = np.quantile(gap, .13); gap = np.abs(gap - fall); near = gap < .015
+                            i, j = s.cell(x) + dx, s.cell(y) + dy; top = s.top[i - h:i + h + 1, j - h:j + h + 1]; gap = (u - top)[on]; fall = np.quantile(gap, s.deep); gap = np.abs(gap - fall); near = gap < .015
                             cost = np.minimum(gap, .08).mean() + .35 * np.hypot(*(grid[near].mean(0) * CELL)) + .03 * (abs(a) + abs(b))
                             if best is None or cost < best[0]: best = (cost, turn, dx, dy, fall)
         _, turn, dx, dy, fall = best; i, j = s.cell(x) + dx, s.cell(y) + dy; z = -fall - sink; t, h = s.under(k, size, turn, False); spot = s.top[i - h:i + h + 1, j - h:j + h + 1]; np.copyto(spot, np.fmax(spot, t + z))
@@ -161,6 +161,7 @@ class Ground:
         lods = []
         for level, (n, angle) in enumerate(zip(faces, (.62, .5, .45))):
             m = 30 if level == 2 else n; small, big = light(m // 2, s.kinds), light(m, s.kinds); parts = []; g = np.random.default_rng(8); tones = g.choice((.24, .32, .42, .55), len(s.put), p=(.2, .35, .3, .15)) * g.uniform(.9, 1.1, len(s.put)) * tone
+            if name == 'cairn': tones[-1] = .75   # a pale one on top, as on the heaps beside the paths
             for (k, size, at), pale in zip(s.put, tones):
                 if level == 2 and size[0] < .22: continue   # lost from sight there
                 o = copy((big if size[0] > .24 else small)[k], 'stone'); o.hide_render = False; move(o, at @ Matrix.Diagonal((*size, 1))); smooth(o, angle); painted(o, pale, moss, wet); o.data.uv_layers[0].name = 'UVMap'; parts.append(o)
@@ -171,7 +172,7 @@ class Ground:
         print('STONES', name, len(s.put), flush=True); export(name, lods, colors_type='LINEAR')
 
 def windbreak():
-    g = Ground(3.1); rng = g.rng; OPEN = .78
+    g = Ground(3.1, .15); rng = g.rng; OPEN = .78
     def goal(a):
         """How high the wall was meant there; both ends have come down."""
         return (.86 + .10 * math.sin(a * 2.3 + 1) + .06 * math.sin(a * 7)) * float(ease(OPEN - .05, OPEN + .55, a)) * float(ease(TAU - OPEN + .05, TAU - OPEN - .75, a))
@@ -181,29 +182,32 @@ def windbreak():
             # Where most is still missing, joints first.
             tries = [(goal(a) - level(a, r) + rng.normal(0, .025), a, r) for a in rng.uniform(OPEN, TAU - OPEN, 26) for r in rows]; miss, a, r = max(tries)
             if miss < .04: break
-            l = rng.uniform(*sizes[0]); w = min(l * .95, rng.uniform(*sizes[1])); h = min(rng.uniform(*sizes[2]), miss + .06); through = rng.random() < .16; g.lay(math.cos(a) * r, math.sin(a) * r, (l, w, h), a + (0 if through else math.pi / 2), sink=sink)
-    course(9, ((.70, .95), (.42, .54), (.28, .38)), (1.94,), .05); course(22, ((.40, .66), (.30, .44), (.18, .28)), (1.80, 2.06), .04); course(52, ((.26, .60), (.22, .38), (.11, .22)), (1.80, 1.94, 2.08)); course(60, ((.22, .46), (.18, .32), (.07, .16)), (1.82, 1.94, 2.04)); course(28, ((.09, .22), (.08, .16), (.03, .07)), (1.76, 1.9, 2.0, 2.12))
+            l = rng.uniform(*sizes[0]); w = min(l * .95, rng.uniform(*sizes[1])); h = max(l * .28, min(rng.uniform(*sizes[2]), miss + .06)); through = rng.random() < .16; g.lay(math.cos(a) * r, math.sin(a) * r, (l, w, h), a + (0 if through else math.pi / 2), sink=sink)
+    def chinks(): course(26, ((.10, .21), (.08, .16), (.04, .09)), (1.74, 1.86, 2.02, 2.14))   # small ones wedged into the lowest places before the next course
+    course(9, ((.70, .95), (.42, .54), (.28, .38)), (1.94,), .05); course(22, ((.40, .66), (.30, .44), (.18, .28)), (1.80, 2.06), .04); chinks(); course(52, ((.26, .60), (.22, .38), (.11, .22)), (1.80, 1.94, 2.08)); chinks(); course(60, ((.22, .46), (.18, .32), (.07, .16)), (1.82, 1.94, 2.04)); course(28, ((.09, .22), (.08, .16), (.03, .07)), (1.76, 1.9, 2.0, 2.12))
     # What fell off, more of it at the ends and to leeward outside.
     for k in range(26):
         a = rng.choice((OPEN, TAU - OPEN)) + rng.normal(0, .22) if k % 2 else rng.uniform(OPEN, TAU - OPEN); r = 1.95 + rng.normal(0, .3) if k % 2 else 2.35 + abs(rng.normal(0, .16)); l = rng.uniform(.12, .40); g.lay(math.cos(a) * r, math.sin(a) * r, (l, l * rng.uniform(.6, .85), l * rng.uniform(.35, .55)), rng.uniform(0, 6), 1, l * .10)
-    g.export('windbreak', (190, 48, 1200), .55, 1, .15)
+    # Rubble fills the middle of such a wall: no daylight through the gaps.
+    n = 26; v = [(math.cos(a) * r, math.sin(a) * r, z) for a in np.linspace(OPEN + .22, TAU - OPEN - .22, n) for r, z in ((1.84, -.1), (1.86, max(.05, goal(a) - .20)), (2.02, max(.05, goal(a) - .20)), (2.04, -.1))]; f = [(4 * k + i, 4 * k + i + 1, 4 * k + i + 5, 4 * k + i + 4) for k in range(n - 1) for i in range(3)] + [(0, 3, 2, 1), (4 * n - 4, 4 * n - 3, 4 * n - 2, 4 * n - 1)]
+    core = mesh('core', v, f, [(v[i][0] * .3 + .5, v[i][2] * .3 + .2) for q in f for i in q], ['stone']); core.hide_render = True; g.export('windbreak', (160, 42, 1200), .55, 1, .15, core)
 
 def cairn():
     """Only what is seen is laid: in the middle an empty core rises with the courses and bears them."""
-    g = Ground(2.7); rng = g.rng; mid = (np.arange(g.n) + .5) * CELL - g.reach; far = np.hypot(*np.meshgrid(mid, mid)); z = -.45; g.top[:] = z   # the summit falls away on every side
-    wide = lambda z: 1.3 * max(0, 1 - z / 3.6) ** .9 + .06
+    g = Ground(2.7, .08); rng = g.rng; mid = (np.arange(g.n) + .5) * CELL - g.reach; far = np.hypot(*np.meshgrid(mid, mid)); z = -.45; g.top[:] = z   # the summit falls away on every side
+    wide = lambda z: 1.46 * max(0, 1 - max(0, z) / 2.1) ** .75 + .06 + .4 * max(0, -z)   # a heap as high as a man, twice as broad; its foot spreads where the ground falls
     def level(x, y): i, j = g.cell(x), g.cell(y); return g.top[i - 4:i + 5, j - 4:j + 5].mean()
-    while z < 2.9:
-        R = wide(z); big = 1 - .42 * z / 3; g.top[far < R - .34] = np.maximum(g.top, z)[far < R - .34]
-        for _ in range(60):
-            l = (rng.uniform(.22, .55) if rng.random() < .7 else rng.uniform(.55, .85)) * big; w, h = min(l * 1.1, rng.uniform(.28, .46) * big), l * rng.uniform(.32, .62); r = max(0, R - w * .5 + rng.normal(0, .035))
+    while z < 1.85:
+        R = wide(z); big = 1 - .30 * max(0, z); g.top[far < R - .34] = np.maximum(g.top, z)[far < R - .34]
+        for _ in range(110):
+            l = rng.uniform(*((.14, .27), (.27 * big, .55 * big), (.55 * big, big))[rng.choice(3, p=(.36, .44, .20))]); w, h = min(l, rng.uniform(.6, .95) * l, .5), l * rng.uniform(.32, .62); r = max(0, R - w * .5 + rng.normal(0, .035 if z > .1 else .09))
             now, a = min((level(math.cos(a) * r, math.sin(a) * r), a) for a in rng.uniform(0, TAU, 30))
             if now > z + .03: break
-            through = rng.random() < .33; g.lay(math.cos(a) * r, math.sin(a) * r, (l, min(w, l), min(h, z + .32 - now)), a + (0 if through else math.pi / 2))
+            through = rng.random() < .33; g.lay(math.cos(a) * r, math.sin(a) * r, (l, w, max(l * .28, min(h, z + .32 - now))), a + (0 if through else math.pi / 2))
         z += .13
-    g.lay(0, 0, (.27, .20, .60), 1, sink=.05)
+    g.lay(0, 0, (.36, .27, .30), 1, sink=.05)
     # No daylight through the gaps.
-    ring = lambda z: [(math.cos(k * TAU / 10) * (wide(z) - .30), math.sin(k * TAU / 10) * (wide(z) - .30), z) for k in range(10)]; v = ring(-.4) + ring(1.2) + ring(2.6); f = [q for i in (0, 10) for k in range(10) for q in ((i + k, i + (k + 1) % 10, i + 10 + (k + 1) % 10), (i + k, i + 10 + (k + 1) % 10, i + 10 + k))]
+    ring = lambda z: [(math.cos(k * TAU / 10) * (wide(z) - .30), math.sin(k * TAU / 10) * (wide(z) - .30), z) for k in range(10)]; v = ring(-.4) + ring(.9) + ring(1.6); f = [q for i in (0, 10) for k in range(10) for q in ((i + k, i + (k + 1) % 10, i + 10 + (k + 1) % 10), (i + k, i + 10 + (k + 1) % 10, i + 10 + k))]
     core = mesh('core', v, f, [(v[i][0] * .3 + .5, v[i][2] * .3 + .2) for q in f for i in q], ['stone']); core.hide_render = True; g.export('cairn', (180, 46, 2200), .8, .15, 0, core)
 
 def blanket():
@@ -241,5 +245,5 @@ if 'look' in args:
     for o in kit.shown:
         for p in kit.shown: p.hide_render = p is not o
         if o.name.startswith('firering'): shoot(f'{folder}/firering.jpg', (.9, -1.15, 1.45), (0, 0, 0), 50); shoot(f'{folder}/firering-near.jpg', (.3, -.75, .45), (0, 0, .03), 45)
-        else: shoot(f'{folder}/{o.name}.jpg'.replace('_LOD0', ''), (3.6, -3.4, 1.65), (0, 0, .5 if o.name.startswith('w') else 1.3), 58); shoot(f'{folder}/{o.name}-near.jpg'.replace('_LOD0', ''), (-2.6, -2.6, 1.3), (-1, -1, .4), 50)
+        else: shoot(f'{folder}/{o.name}.jpg'.replace('_LOD0', ''), (3.6, -3.4, 1.65), (0, 0, .5 if o.name.startswith('w') else .9), 58); shoot(f'{folder}/{o.name}-near.jpg'.replace('_LOD0', ''), (-2.6, -2.6, 1.3), (-1, -1, .4), 50)
 print('REST DONE')

@@ -976,6 +976,9 @@ public static partial class TackleCheck
     public static void RodLipLure() { sharesOnly = lipShots = true; Fights("lip", 12, Tackle.Lure); }
     /// The float rod's: also swung in on the line to the hand ("wing"), the tip over the mouth and the float on the line between.
     public static void RodLipFloat() { sharesOnly = lipShots = swungIn = true; Fights("lip", 12, Tackle.Float); }
+    /// Only the strip of the fish hanging on the float rod's line.
+    public static void RodHangFloat() { sharesOnly = lipShots = swungIn = hangStrip = true; Fights("lip", 12, Tackle.Float); }
+    static bool hangStrip;
     static bool swungIn; // a small trout, 0.35 kg, swung in on the line to the hand, no net
     static bool lipShots;
     static void Fights(string name, double hour, params Tackle[] ways) => Run("rods-fights", hour, () =>
@@ -1049,6 +1052,38 @@ public static partial class TackleCheck
                     string shoot = angler.Sim.Fish == FishState.Hooked && new Vector2(to.x, to.z).magnitude < 3.5f && up && !shot.Contains(way + "s") ? "surface"
                         : landed >= 0 && !angler.InHand && Of<float>(angler, "hanging") > 0.9f && Of<float>(angler, "lift") >= 0.55f && !shot.Contains(way + "w") ? "wing"
                         : landed >= 0 && t > landed + 2.5f && !shot.Contains(way + "h") ? "hand" : null;
+                    if (shoot != null && hangStrip && shoot != "wing") { shot.Add(way + shoot[0].ToString()); shoot = null; }
+                    if (shoot == "wing" && hangStrip)
+                    {
+                        // Swung in on the line: 15 pictures 0.1 s apart from the eye, how the rod bows and nods under the hanging fish.
+                        shot.Add(way + "w");
+                        // At the fish and a little down: looked at from under, the noon sun stood in the picture and burnt it white.
+                        Stand(player.transform.position, body.position + Vector3.down * 0.15f);
+                        // In the sheets' own cells, whose light has settled: a new picture of its own came out white for the first seconds.
+                        var hangCell = cam.targetTexture;
+                        int sw = hangCell.width, shh = hangCell.height;
+                        var strip = new Texture2D(sw * 5, shh * 3, TextureFormat.RGB24, false);
+                        // The light settled first, as EyeShot does it: drawn at once, the cells came out white.
+                        BodyCheck.Render(cam, 4);
+                        player.GetComponent<Bounce>().Refresh();
+                        BodyCheck.Render(cam, 8);
+                        var model = (RodModel)typeof(Angler).GetProperty("Made", Inside).GetValue(angler);
+                        var bends = new System.Text.StringBuilder();
+                        for (int k = 0; k < 15; k++)
+                        {
+                            for (int i = 0; i < 6; i++) { t += 1 / 60f; Step(); }
+                            BodyCheck.Render(cam, 8);
+                            RenderTexture.active = hangCell;
+                            strip.ReadPixels(new Rect(0, 0, sw, shh), (k % 5) * sw, (2 - k / 5) * shh);
+                            RenderTexture.active = null;
+                            var last = model.guides[^1].position - model.guides[^2].position;
+                            bends.Append($" {Vector3.Angle(angler.Rod.forward, last):0}");
+                        }
+                        System.IO.File.WriteAllBytes($"{folder}/hang-{way.ToString().ToLower()}.jpg", strip.EncodeToJPG(88));
+                        cam.fieldOfView = 60;
+                        Debug.Log($"RODS hang {way}: the tip's last piece off the butt's line, every 0.1 s (deg):{bends}");
+                        shoot = null;
+                    }
                     if (shoot != null)
                     {
                         shot.Add(way + shoot[0].ToString());

@@ -589,7 +589,8 @@ public partial class Angler : MonoBehaviour
         // the blank goes straight within half a second (it stayed bent as in a fight, the fish in the hand: Logs/tackle-edit/01-rods-lineheld).
         // Swung in, it is the fish's own weight that hangs on the tip, down to its mouth: pulled by the sim's line towards where the fish was in
         // the water, the tip curled over into a hook and pointed straight down beside it (Logs/tackle-edit/25-rods-fights/lip-float-wing).
-        else if (Sim.Fish == FishState.Landed) beam.Line(Mathf.Lerp(newtons, kg * 9.81f, hanging) * (1 - Slackened), hanging > 0 && (lipAt - tip).sqrMagnitude > 1e-4f ? Vector3.Slerp(toward.normalized, (lipAt - tip).normalized, hanging) : toward);
+        // It kicks as it hangs, and the tip nods with every kick: a jerk of a half again its weight, two or three a second, none alike.
+        else if (Sim.Fish == FishState.Landed) beam.Line(Mathf.Lerp(newtons, kg * 9.81f * (1 + 0.5f * Mathf.Pow(Mathf.PerlinNoise(clock * 2.6f, 4.7f), 3) * 2.5f), hanging) * (1 - Slackened), hanging > 0 && (lipAt - tip).sqrMagnitude > 1e-4f ? Vector3.Slerp(toward.normalized, (lipAt - tip).normalized, hanging) : toward);
         else if (Sim.Fish == FishState.None && !splashed) beam.Line(Mathf.Min(newtons, 0.6f), toward); // flying out: the line runs from the reel
         else if (Flying || Sim.Line.Length < 2 || Sim.Tension <= 0 && newtons <= 0) beam.Line(newtons, toward);
         else beam.Line(newtons, Sim.Line[1], FishingSim.LineStiffness / Mathf.Max(1, Sim.LineLength));
@@ -1010,7 +1011,9 @@ public partial class Angler : MonoBehaviour
             var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
             float t = Mathf.SmoothStep(0, 1, hanging) * Mathf.SmoothStep(0, 1, Mathf.Min(1, lift / Taken));
             var butt = eye.position + level * new Vector3(0.2f, -0.16f, 0.38f);
-            var reach = Flat(lipAt - butt);
+            // The tip a little beyond the mouth, the rod some 70 degrees up: right over it the rod stood upright, the weight down its length,
+            // and it stayed straight as a stick under a 400 g trout (Logs/tackle-edit/27-rods-fights/lip-float-wing).
+            var reach = Flat(lipAt + level * Vector3.forward * 0.6f - butt);
             var over = reach + Vector3.up * Mathf.Sqrt(Mathf.Max(0.25f, RodLength * RodLength - reach.sqrMagnitude));
             rod.SetPositionAndRotation(Vector3.Lerp(rod.position, butt, t), Quaternion.Slerp(rod.rotation, Quaternion.LookRotation(over, level * Vector3.up), t));
         }

@@ -183,9 +183,9 @@ public static class RainBuilder
                 if (c[i].g > 0.25f || v[i].y < 1.7f || c[i].b > 0.1f) continue;
                 Vector3 along = Vector3.ProjectOnPlane(v[i + 7] - v[i - 7], Vector3.up).normalized, side = new(along.z, 0, -along.x);
                 var at = new[] { -0.3f, 0, 0.3f }.Select(o => v[i] + side * o).Select(p => new Vector3(p.x, Top(p), p.z)).OrderBy(p => p.y).First();
-                float Rise(Vector3 way) => new[] { 0.5f, 0.9f, 1.4f, 2 }.Max(m => Top(at + way * m)) - at.y;
+                float Rise(Vector3 way) => new[] { 0.5f, 0.9f, 1.4f, 2, 3 }.Max(m => Top(at + way * m)) - at.y;
                 float deep = Mathf.Min(Mathf.Min(Rise(along), Rise(-along)), Mathf.Min(Rise(side), Rise(-side)));
-                if (deep > 0.015f) found.Add((deep, at, along));
+                if (deep > 0.008f) found.Add((deep, at, along));
             }
         }
         var points = new List<Vector3>(); var uvs = new List<Vector2>(); var faces = new List<int>();

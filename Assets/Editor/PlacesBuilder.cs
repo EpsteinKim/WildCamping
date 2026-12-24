@@ -966,6 +966,7 @@ public static class PlacesBuilder
                 }
                 var mesh = new Mesh { name = $"cairns_{n / 4}_{level}" };
                 mesh.CombineMeshes(new[] { One(stones), One(wood) }.Select(m => new CombineInstance { mesh = m }).ToArray(), false, false);
+                mesh.SetUVs(1, new Vector2[mesh.vertexCount]); // left out, Twigs.hlsl reads the first picture's there as a branch's thickness, and the poles burst
                 AssetDatabase.CreateAsset(mesh, World + mesh.name + ".asset");
                 var look = StreamBuilder.Put(part, "cairns", mesh, stones[0][0].sharedMaterial, level < 2);
                 look.sharedMaterials = new[] { stones[0][0].sharedMaterial, wood[0][0].sharedMaterial };

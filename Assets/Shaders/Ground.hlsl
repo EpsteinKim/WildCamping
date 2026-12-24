@@ -14,6 +14,7 @@
 TEXTURE2D(_GroundShape); // r: how open the ground lies to the sky, dark in gullies and at the foot of walls; g: tongues of lighter and darker stone down the fans (GroundBuilder.Fallen)
 TEXTURE2D(_GroundMoss);
 float _Canopy;
+float _Overcast; // how closed the clouds are by day, set by Day.cs
 float4 _Pond, _Tarn; // x, z, how far its shore reaches, height of its water
 float4 _FallFoot; // where the fall lands, w: its height (Stream.cs)
 
@@ -167,6 +168,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         float4 tuft = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, q / 9.7, dx.xz / 9.7, dy.xz / 9.7);
         float4 drift = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, q.yx / 2.9, dx.zx / 2.9, dy.zx / 2.9);
         float dry = saturate((drift.g * 0.55 + tuft.a * 0.45 - 0.5) * 2.6 + 0.5 + (looks[1].mask.b - 0.45) * 1.6); // what lies on top is dry first: a soft edge looked like trodden earth
+        dry = lerp(dry, 0.35, 0.8 * max(_Wetness, _Overcast)); // all wet it is of one tone; and without the sun the pale drifts looked like its spots
         looks[1].colour *= (0.2 + 1.75 * looks[1].mask.b) * lerp(float3(0.5, 0.49, 0.46), float3(0.7, 0.665, 0.55), dry);
         looks[1].slope += float3(drift.r - drift.a, 0, drift.b - drift.g) * 0.8 + float3(tuft.r - tuft.a, 0, tuft.b - tuft.g) * 0.4; // humps of litter, or it lies like a sheet
         looks[1].mask.g = 0.55 + 0.5 * looks[1].mask.g; // the gaps are dark in the colour already: twice, and litter in the shade was black
@@ -221,6 +223,18 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             {
                 heap = Heaped(0.6 * log2(max(away, 7) / 20) + coarse - 0.6, bent.xz, dx.xz, dy.xz, near.b, coarse);
                 heap.colour *= lerp(0.85, 1, smoothstep(150, 900, away)); // the shade in all the gaps
+            }
+            // Frost and feet sort it: by the stride grit, chips and a few slabs, with earth in the gaps. All of one size it was a paved yard.
+            float sorted = smoothstep(650, 850, p.y) * (1 - smoothstep(25, 70, away));
+            UNITY_BRANCH if (sorted > 0)
+            {
+                float lot = Spots(p.xz, 2.1, pixel) * 0.6 + Spots(p.zx, 0.7, pixel) * 0.4, other = Spots(p.zx + 31, 1.4, pixel);
+                Look base = Mix(stones, heap, fan), grit = Scree(0, bent.xz * 3.1, dx.xz * 3.1, dy.xz * 3.1), slab = Scree(0, bent.zx / 2.6, dx.zx / 2.6, dy.zx / 2.6);
+                slab.slope = slab.slope.zyx;
+                base = Mix(base, grit, sorted * smoothstep(0.5, 0.6, lot + (0.5 - base.mask.b) * 0.3));
+                base = Mix(base, slab, sorted * smoothstep(0.62, 0.68, slab.mask.b * 0.55 + other * 0.5));
+                base.colour = lerp(base.colour, float3(0.62, 0.5, 0.38) * (0.6 + 0.5 * grit.mask.b), sorted * smoothstep(0.42, 0.24, base.mask.b + (0.5 - near.b) * 0.3));
+                stones = heap = base;
             }
             stones.colour = lerp(stones.colour, heap.colour, fan) * float3(0.158, 0.146, 0.13) * (0.4 + 0.5 * near.a + 0.7 * Cloud(q.yx / 43).g) * lerp(0.6, 1.4, shape.g);
             stones.slope = lerp(stones.slope, heap.slope, fan); stones.mask = lerp(stones.mask, heap.mask, fan);

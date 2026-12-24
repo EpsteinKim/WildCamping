@@ -6,6 +6,7 @@ float4 _Wind;
 #include "Assets/Shaders/Rain.hlsl"
 // Feet of the player, and the distance at which ground plants are gone. Set by GroundCover.cs.
 float4 _Walker;
+float _Overcast; // how closed the clouds are by day, set by Day.cs
 
 float WindHash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 
@@ -124,7 +125,7 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     // Water fills what made it pale: rained on, grass is darker and of a slightly deeper green, and straw goes a dull brown; ochre, it glowed orange in all the grey. No gloss: over whole blades it mirrored the white sky, like frost.
     float3 dry = max(surfaceData.baseColor * tone, 0.002);
     float straw = saturate(4 * dry.r / dry.g - 3.2);
-    tone *= lerp(1, lerp(0.7, 0.48, straw) * pow(dry / max(dry.r, max(dry.g, dry.b)), 0.2) * float3(1, 1, 0.94), _Wetness);
+    tone *= lerp(1, lerp(0.58, 0.45, straw) * pow(dry / max(dry.r, max(dry.g, dry.b)), 0.2) * float3(1, 1, 0.94), _Wetness);
     surfaceData.specularOcclusion *= 1 - 0.6 * _Wetness;
     surfaceData.baseColor *= tone;
     builtinData.bakeDiffuseLighting *= tone; // LitSurface has already lit it with the sky
@@ -158,7 +159,8 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     else
     {
         // What lies on the needles (0.85, FloorBuilder) is raised by night as they are (Ground.hlsl), or heaps lay there like holes and branches like cracks.
-        float lift = _Thickness > 0.8 ? pow(2.3, saturate(2 - 2 * SkyShare())) * lerp(1, 0.45, Wet(GetAbsolutePositionWS(posInput.positionWS))) : 1; // and darkens in the rain as they do: dry, it lay there like a pink film
+        float lift = _Thickness > 0.8 ? pow(2.3, saturate(2 - 2 * SkyShare())) * lerp(1, 0.5, Wet(GetAbsolutePositionWS(posInput.positionWS))) : 1; // and darkens in the rain as they do: dry, it lay there like a pink film
+        if (_Thickness > 0.8) surfaceData.specularOcclusion *= 1 - 0.8 * max(_Wetness, _Overcast); // under a grey sky its shine was a blue film on them, which the needles beside them do not have (Ground.hlsl)
         surfaceData.baseColor *= lift;
         builtinData.bakeDiffuseLighting *= lift;
         GreyAtNight(surfaceData, builtinData);

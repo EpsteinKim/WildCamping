@@ -356,6 +356,39 @@ public static partial class WalkCheck
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
+    /// The first three minutes of one who has never held a rod: the start, the way to the water, the bank, a throw that is far too short. Tools/unity.sh WalkCheck.FirstWay "WALKED", then WalkCheck.FirstFish.
+    public static void FirstWay()
+    {
+        (W, H) = (2560, 1440);
+        Begin(Day.Start);
+        Play(7); Shot("a1-start");
+        // The key is known from other games: thrown from the tent, onto the gravel.
+        Press(); Play(6); Said("thrown at the tent"); angler.Reel = true; Play(5); angler.Reel = false; Play(1);
+        // Turned the wrong way, as one does who looks about first.
+        player.transform.Rotate(0, 150, 0); Play(4); Shot("a2-turned");
+        Vector3 from = player.transform.position, bank = guide.Where(Goals.Bank).Value;
+        for (float far = 0; far < (bank - from).magnitude - 0.5f; far += 2.4f * 0.25f) { Stand(Vector3.MoveTowards(from, bank, far), bank + (bank - from).normalized * 20); Play(0.25f); }
+        Said("at the bank"); Play(1.5f); Said("a moment there"); Play(3); Shot("a3-bank");
+        // Only a click, as in any other game.
+        Press(); Play(4); Said("after a click"); Play(4); Press(); Play(1); Said("clicked again"); Play(3); Shot("a4-short"); Play(12); Said("left alone");
+        Object.FindAnyObjectByType<Day>().Show(21.2); Play(3); Said("after sunset");
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    public static void FirstFish()
+    {
+        (W, H) = (2560, 1440);
+        Begin(Day.Start);
+        Play(7); Shore(); Play(3); Cast(); Play(2); Shot("b1-float");
+        angler.Meet(Species.Of("무지개송어"), 0.6f, 12, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+        if (Until(() => angler.Sim.Fish == FishState.Taking, 60)) { Play(0.35f); Shot("b2-now"); Press(); }
+        Land();
+        Said("kept"); Play(4); Shot("b3-kept");
+        Vector3 fire = camper.fire.transform.position, at = player.transform.position;
+        Stand(at, fire + Vector3.up); Play(3); Shot("b4-next"); Play(20); Said("left alone");
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
     /// The first casts with the lure rod and then the fly rod by one who has fished only with the float, at 2560 x 1440: Tools/unity.sh WalkCheck.FirstRods "WALKED". The line of words by the second is in the log ("WALK line").
     public static void FirstRods()
     {

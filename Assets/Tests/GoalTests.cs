@@ -286,6 +286,9 @@ public class GoalTests
         Assert.That(Goals.Named("남은 물고기들이 조심한다. 자리를 옮기거나 내일 다시 와 보세요"), Is.EqualTo(Goals.Ground));
         Assert.That(Goals.Named("이 물가 얕은 곳에서 허기진 듯 먹는다. 갈대 가까이 찌를 던져 보세요"), Is.EqualTo(Goals.Reeds));
         Assert.That(Goals.Named("줄이 끊어졌다"), Is.Null);
+        Assert.That(Goals.Named(Goals.Hook(new Goals.Now { empty = true }).words), Is.EqualTo(Goals.Bait), "no bait left: where there is more");
+        Assert.That((Goals.Hook(new Goals.Now { empty = true, worm = true, fight = true }).key, Goals.Hook(new Goals.Now { worm = true }).key), Is.EqualTo(((string)null, (string)null)));
+        Assert.That((Goals.Wet(new Goals.Now { rain = true, hearth = true, lit = true }).key, Goals.Wet(new Goals.Now { rain = true, hearth = true }).key, Goals.Wet(default).key), Is.EqualTo(("rain fire", "rain", (string)null)));
         foreach (var (name, (words, next)) in Goals.Onward) if (next != null && name != "북벽") Assert.That(Goals.Named(words), Is.EqualTo(next), "coming to " + name + " marks the next place");
         Assert.That(Goals.Named(Goals.Onward["북벽"].words), Is.EqualTo("연습 절벽"));
         Assert.That(Goals.Named("어섬푸레한 물"), Is.Null);

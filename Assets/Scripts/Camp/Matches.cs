@@ -33,7 +33,7 @@ public class Matches : Chore
     Quaternion spin;
 
     public override bool Busy => t >= 0;
-    public override string Offer(CampSpot spot) => t >= 0 && !lit && !broken ? "성냥을 그어 불을 붙이는 중" : ""; // before that Camper says it, for it knows of the logs
+    public override string Offer(CampSpot spot) => t >= 0 && !lit && !broken ? "성냥을 그어 불을 붙이는 중" + (t > Takes ? "   E  그만두기" : "") : ""; // before that Camper says it, for it knows of the logs
     public override void Use(CampSpot spot) => broken |= !lit && t > Takes; // a key pressed again before the match burns is impatience, not a change of mind
 
     public override void Begin(Camper owner)

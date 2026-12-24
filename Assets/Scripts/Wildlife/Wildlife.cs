@@ -58,6 +58,7 @@ public class Wildlife : MonoBehaviour
         walker = eye.transform.root;
         angler = walker.GetComponent<Angler>();
         foreach (var l in FindObjectsByType<Light>()) if (l.type == LightType.Directional && (!sun || l.intensity > sun.intensity)) sun = l;
+        if (FindAnyObjectByType<Day>() is { sun: { } own }) sun = own; // begun by night the brightest is the moon, and it was taken for the sun from then on
         last = Feet;
         Woods = new Thicket(ground);
         all.AddRange(new Creature[] { new Rings(), new Risers(), new BrookRises(), new Herd(), new Hare(), new Songbirds(), new Loons(), new Flock(), new Raptor(), new Shoal(), new Smelt(), new Signs(), new Holding(), new Midges(), new Damselfly(), new Moths(), new Swallows() });

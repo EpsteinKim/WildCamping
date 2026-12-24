@@ -34,15 +34,27 @@ public class CookingSim
         : Left.Is == Doneness.Raw || Right.Is == Doneness.Raw ? Doneness.Raw : Doneness.Right;
 
     /// What the cook needs, plainly, for the flank that faces the coals: never a guess when to turn it or take it off.
-    public string Line(bool leftDown)
+    /// On the stick (`stick`) the key stands with it; on the stone the offer names it (HotStone.Offer). The side down counts up in quarters: "not done" for a minute on end told nobody whether anything happened.
+    public string Line(bool leftDown, bool stick = false)
     {
         var (down, up) = leftDown ? (Left, Right) : (Right, Left);
-        if (Is == Doneness.Right) return "다 익었습니다. 불에서 눈을 떼면 꼬치가 앞으로 옵니다. E  먹기"; // looking away draws the stick back to the chest (Camper), it stays in sight
-        if (down.Is == Doneness.Burnt) return "아래쪽: 탔습니다. 뒤집거나 불에서 떼세요";
-        if (down.Brown > 1.25f) return "아래쪽: 타기 직전, 뒤집으세요";
-        if (down.Is == Doneness.Right) return up.Is == Doneness.Raw ? "아래쪽: 알맞게 익음, 뒤집으세요" : "아래쪽: 알맞게 익음";
-        return down.Cooked > 0.5f ? "아래쪽: 거의 익음" : "아래쪽: 덜 익음";
+        // Done stays done until a side is black (Brown 1.7): from 1.25 the side below is about to burn and is said so, or "done" ran straight into "burnt".
+        if (Is == Doneness.Right) return down.Brown > 1.25f ? "다 익었고 아래쪽이 타기 직전입니다!   E  먹기" : "다 익었습니다   E  먹기";
+        if (down.Is == Doneness.Burnt) return stick ? "아래쪽: 탔습니다. 왼쪽 버튼을 길게 눌러 뒤집거나, 불 밖을 보고  E  먹기" : "아래쪽: 탔습니다. 뒤집거나 불에서 떼세요";
+        if (down.Brown > 1.25f) return stick ? "아래쪽: 타기 직전! 왼쪽 버튼을 길게 눌러 뒤집으세요" : "아래쪽: 타기 직전, 뒤집으세요";
+        if (down.Is == Doneness.Right) return up.Is != Doneness.Raw ? "아래쪽: 알맞게 익음" : stick ? "아래쪽: 알맞게 익음. 왼쪽 버튼을 길게 눌러 뒤집으세요" : "아래쪽: 알맞게 익음, 뒤집으세요";
+        bool other = up.Is == Doneness.Right;
+        return down.Cooked switch
+        {
+            > 0.56f => other ? "위쪽은 다 익었습니다. 아래쪽: 거의 익음" : "아래쪽: 거의 익음, 곧 뒤집을 때",
+            > 0.375f => other ? "위쪽은 다 익었습니다. 아래쪽: 반쯤 익음" : "아래쪽: 반쯤 익음",
+            > 0.19f => other ? "위쪽은 다 익었습니다. 아래쪽: 4분의 1쯤 익음" : "아래쪽: 4분의 1쯤 익음",
+            _ => other ? "위쪽은 다 익었습니다. 아래쪽: 아직 날것" : "아래쪽: 아직 날것",
+        };
     }
+
+    /// The side down is not hot enough to cook at all.
+    public bool Cool(bool leftDown) => (leftDown ? Left : Right).Temperature < 62;
 
     /// Heat is what FireSim.HeatAt gives for each flank.
     public void Tick(float dt, float heatLeft, float heatRight)

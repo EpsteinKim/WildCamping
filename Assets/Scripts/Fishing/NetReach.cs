@@ -3,6 +3,10 @@ using UnityEngine;
 /// Where a landing net held from the bank reaches the water.
 public static class NetReach
 {
+    /// The hand on the end of the pole, from the eye and level with it, and how far left of the look the hoop goes: low before the belly, so that hand and sleeve leave the hoop free in the picture.
+    public static readonly Vector3 Hand = new(-0.26f, -0.5f, 0.42f);
+    public const float Aside = -13;
+
     const float MostBend = 0.55f, Steepest = 0.97f;
 
     /// The middle of the hoop at the top of the water (`rim` its height), a pole's length from the hand at `grip`, out along `level`; null where it

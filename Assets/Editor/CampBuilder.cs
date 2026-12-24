@@ -245,14 +245,6 @@ public static class CampBuilder
             made.SetColor("_BaseColor", new Color(1, 0.9f, 0.77f));
             return made;
         }
-        // Into the file that is there: made anew it would leave whatever already shows it without a mesh.
-        Mesh Kept(Mesh mesh, string name)
-        {
-            mesh.name = name;
-            var old = AssetDatabase.LoadAssetAtPath<Mesh>(World + name + ".asset");
-            if (old) EditorUtility.CopySerialized(mesh, old); else AssetDatabase.CreateAsset(mesh, World + name + ".asset");
-            return old ? old : mesh;
-        }
         // Points and normals as they stand in the world.
         Color[] Sooted(Mesh mesh, Matrix4x4 to)
         {
@@ -324,7 +316,96 @@ public static class CampBuilder
             filter.sharedMesh = Kept(mesh, "hearth_slab_" + r.name[^2..]);
             r.sharedMaterial = Dusty(r.sharedMaterial);
         }
+        Footed(GameObject.Find("camp_tarp").transform, "tent_stones");
         Debug.Log($"SOOT on {ring.Length} stones of the ring, {lods.Count} looks, and {n} looks of stones beside it");
+    }
+
+    /// Poles do not stand by themselves in shingle: whoever sets them up lays stones round their feet. Without them each stood as if cut off on a picture of pebbles.
+    internal static void Footed(Transform thing, string name)
+    {
+        if (GameObject.Find(name) is { } before) Object.DestroyImmediate(before);
+        var wood = thing.GetComponentInChildren<LODGroup>().GetLODs()[0].renderers[0];
+        var (shape, feet) = (wood.GetComponent<MeshFilter>().sharedMesh, new List<List<Vector3>>());
+        var at = shape.vertices.Select(wood.transform.TransformPoint).ToArray();
+        var over = at.Select(p => p.y - OnGround(p).y).ToArray();
+        for (int k = 0; k < shape.subMeshCount; k++)
+        {
+            if (!wood.sharedMaterials[k].name.EndsWith("pole")) continue;
+            var tri = shape.GetTriangles(k);
+            for (int i = 0; i < tri.Length; i++)
+            {
+                int a = tri[i], b = tri[i % 3 == 2 ? i - 2 : i + 1];
+                if (over[a] > 0 == over[b] > 0) continue;
+                var p = Vector3.Lerp(at[a], at[b], over[a] / (over[a] - over[b])); // where the wood goes into the ground
+                if (feet.FirstOrDefault(f => (f[0] - p).sqrMagnitude < 0.02f) is { } near) near.Add(p); else feet.Add(new List<Vector3> { p });
+            }
+        }
+        var rng = new System.Random(5);
+        float R(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
+        var (laid, rough) = (new List<CombineInstance>(), new List<CombineInstance>());
+        foreach (var foot in feet)
+        {
+            var mid = foot.Aggregate((p, q) => p + q) / foot.Count;
+            if (foot.Max(p => (p - mid).magnitude) < 0.0165f) continue; // a stake
+            for (int i = 0, turn = rng.Next(360); i < 3; i++)
+            {
+                var look = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/rock_{6 + rng.Next(7)}_look.prefab");
+                var part = look.GetComponentsInChildren<MeshFilter>(true).First(m => m.name.EndsWith("_LOD2"));
+                var box = part.sharedMesh.bounds.size;
+                float want = R(0.11f, 0.19f), size = want / Mathf.Max(box.x, box.z);
+                var spot = OnGround(mid + Quaternion.Euler(0, turn + i * 120 + R(-25, 25), 0) * Vector3.forward * (want * 0.42f + 0.02f));
+                var put = Matrix4x4.TRS(spot, Tilt(spot, R(0, 360), 1), Vector3.one * size) * look.transform.worldToLocalMatrix * part.transform.localToWorldMatrix;
+                laid.Add(new CombineInstance { mesh = part.sharedMesh, transform = put });
+                rough.Add(new CombineInstance { mesh = Coarse(part.sharedMesh), transform = put });
+            }
+        }
+        var stones = new GameObject(name, typeof(LODGroup)).GetComponent<LODGroup>();
+        stones.transform.SetParent(camp);
+        Renderer Heap(List<CombineInstance> from, string called)
+        {
+            var heap = new Mesh();
+            heap.CombineMeshes(from.ToArray(), true, true);
+            heap.colors = heap.vertices.Select(v => new Color(Mathf.Lerp(0.9f, 2.1f, Mathf.PerlinNoise(v.x * 5, v.z * 5)), 0, 0.05f, 0)).ToArray();
+            var o = new GameObject(called, typeof(MeshFilter), typeof(MeshRenderer));
+            o.transform.SetParent(stones.transform);
+            o.GetComponent<MeshFilter>().sharedMesh = Kept(heap, called);
+            o.GetComponent<MeshRenderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(World + "hearth_rock_moss_set_02.mat"); // Soot made it: without moss
+            Debug.Log($"STONES {from.Count} as {called}, {heap.triangles.Length / 3} triangles");
+            return o.GetComponent<MeshRenderer>();
+        }
+        Renderer whole = Heap(laid, name), far = Heap(rough, name + "_far");
+        far.shadowCastingMode = ShadowCastingMode.Off;
+        stones.SetLODs(new[] { new LOD(0.5f, new[] { whole }), new LOD(0.1f, new[] { far }) });
+        stones.RecalculateBounds(); // the object itself stands at the middle of the world
+        // The rough look without a shadow from 15 m, nothing from 30 m, where a stone is five pixels: the share of the picture's height the whole heap takes there at 65 degrees.
+        float At(float metres) => stones.size / (2 * metres * Mathf.Tan(32.5f * Mathf.Deg2Rad));
+        stones.SetLODs(new[] { new LOD(At(15), new[] { whole }), new LOD(At(30), new[] { far }) });
+    }
+
+    /// A stone for afar: all points within a quarter of its size become one.
+    static Mesh Coarse(Mesh fine)
+    {
+        float cell = fine.bounds.size.magnitude / 5;
+        var (at, first) = (fine.vertices, new Dictionary<Vector3Int, int>());
+        var to = at.Select((p, i) => first.TryGetValue(Vector3Int.RoundToInt(p / cell), out int j) ? j : first[Vector3Int.RoundToInt(p / cell)] = i).ToArray();
+        var kept = first.Values.OrderBy(i => i).ToList();
+        var place = kept.Select((old, now) => (old, now)).ToDictionary(p => p.old, p => p.now);
+        var tri = fine.triangles.Select(i => place[to[i]]).ToArray();
+        T[] Of<T>(T[] all) => all.Length == 0 ? all : kept.Select(i => all[i]).ToArray();
+        return new Mesh
+        {
+            vertices = Of(at), normals = Of(fine.normals), tangents = Of(fine.tangents), uv = Of(fine.uv),
+            triangles = Enumerable.Range(0, tri.Length / 3).Where(k => tri[3 * k] != tri[3 * k + 1] && tri[3 * k + 1] != tri[3 * k + 2] && tri[3 * k] != tri[3 * k + 2]).SelectMany(k => new[] { tri[3 * k], tri[3 * k + 1], tri[3 * k + 2] }).ToArray(),
+        };
+    }
+
+    /// Into the file that is there: made anew it would leave whatever already shows it without a mesh.
+    static Mesh Kept(Mesh mesh, string name)
+    {
+        mesh.name = name;
+        var old = AssetDatabase.LoadAssetAtPath<Mesh>(World + name + ".asset");
+        if (old) EditorUtility.CopySerialized(mesh, old); else AssetDatabase.CreateAsset(mesh, World + name + ".asset");
+        return old ? old : mesh;
     }
 
     /// The light the flames and coals throw on the near side of a fish held in them: small, warm, without shadows, on only while it roasts (Camper).
@@ -609,6 +690,7 @@ public static class CampBuilder
             m.SetTexture("_NormalMap", Picture(picture + "_n.jpg", true, false));
             m.SetTexture("_MaskMap", Picture(picture + "_m.png", false, false));
         }
+        if (picture == "ash") m.SetFloat("_NormalScale", 0.55f); // at 1 its flakes glittered like foil by the lantern
         if (cut) { m.SetFloat("_AlphaCutoffEnable", 1); m.SetFloat("_AlphaCutoff", 0.5f); }
         if (cloth)
         {

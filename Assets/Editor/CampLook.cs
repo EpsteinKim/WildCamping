@@ -29,11 +29,18 @@ public static class CampLook
         CampBuilder.hearth = CampBuilder.camp.position;
         foreach (var old in new[] { "Chopping block", "camp_hatchet" }) Object.DestroyImmediate(GameObject.Find(old));
         CampBuilder.Chopping();
+        // So may it hold the rods' rest of plain tubes.
+        if (GameObject.Find("Rod rest") is { } rest)
+        {
+            Object.DestroyImmediate(rest.transform.Find("Frame").gameObject);
+            ((GameObject)PrefabUtility.InstantiatePrefab(CampBuilder.Model("rodrest", false), rest.transform)).name = "Frame";
+        }
         var day = Object.FindAnyObjectByType<Day>();
         var fire = Object.FindAnyObjectByType<Campfire>();
         var cam = Camera.main;
         CampBuilder.Coals(fire);
         CampBuilder.Soot();
+        if (GameObject.Find("Rod rest") is { } stood) CampBuilder.Footed(stood.transform, "rest_stones");
         fire.logShapes = new[] { CampBuilder.Model("split_0"), CampBuilder.Model("split_1"), CampBuilder.Model("split_2") };
         fire.Begin();
         float burnt = -1;
@@ -55,6 +62,13 @@ public static class CampLook
         Object.FindAnyObjectByType<Trees>().Spawn();
         Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure);
         exposure.adaptationMode.Override(AdaptationMode.Fixed); // no time passes here in which the eye could adapt
+        // The shadow maps as the running game cuts them (Settings.cs); the scene alone has four, the first of them 45 m long.
+        var maps = new GameObject("Shadow distance").AddComponent<Volume>();
+        (maps.priority, maps.profile) = (10, ScriptableObject.CreateInstance<VolumeProfile>());
+        var cut = maps.profile.Add<HDShadowSettings>();
+        cut.maxShadowDistance.Override(900);
+        cut.cascadeShadowSplitCount.Override(Settings.Cascades);
+        cut.cascadeShadowSplit0.Override(18f / 900);
         bool failed = false;
         Application.logMessageReceived += (_, _, type) => failed |= type == LogType.Exception; // a picture that cannot be drawn fills the memory at each try
         string folder = "Logs/look/" + DateTime.Now.ToString("HHmmss");
@@ -88,8 +102,8 @@ public static class CampLook
             if (w[3] == "camp_bag") CampBuilder.Lay(thing.transform);
             if (w[3] == "Chopping_block") CampBuilder.Strike(GameObject.Find("camp_hatchet").transform, thing.transform);
             var lantern = GameObject.Find("Lantern light");
-            lantern.GetComponent<Light>().enabled = N(1) >= 24;
-            lantern.transform.GetChild(0).gameObject.SetActive(N(1) >= 24);
+            lantern.GetComponent<Light>().enabled = N(1) >= 24 && !w[0].StartsWith("moon");
+            lantern.transform.GetChild(0).gameObject.SetActive(N(1) >= 24 && !w[0].StartsWith("moon"));
             for (int i = 0; i < 30; i++)
             {
                 if (i % 10 == 0) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();

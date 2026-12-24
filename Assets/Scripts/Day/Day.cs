@@ -48,6 +48,8 @@ public class Day : MonoBehaviour
     Exposure exposure;
     ColorAdjustments colours;
     Campfire fire;
+    TextureCurve fading; // how much of its colour a thing keeps (half: all of it), by its brightness
+    float colourLeft = 1;
     float seeing; // 0 in the dark, 1 within two or three metres of a good fire
 
     /// How much warm light reaches the eye, 0 (some 12 m from a fire) to 1 (within 2 or 3 m of a good one), on a log scale as the eye takes it.
@@ -180,7 +182,14 @@ public class Day : MonoBehaviour
         float warm = Warmth();
         seeing = Application.isPlaying ? Mathf.MoveTowards(seeing, warm, Time.deltaTime / 1.5f) : warm;
         float grey = weather.Cloud * dark * Mathf.Clamp01(1 - 3 * seeing); // closed cloud leaves less colour still, but not in what a fire lights from some way off
-        colours.saturation.value = -30 * dark * (1 - seeing) - 15 * grey - 10 * weather.Cloud * (1 - dark); // under cloud no glare washes the green out: in photographs it is deeper than in the sun
+        // Only what is dark loses its colour: taken from the whole picture, it made a fire white with a pink rim from some metres off and in its first seconds.
+        float left = 1 - 0.3f * dark * (1 - seeing) - 0.15f * grey;
+        if (Mathf.Abs(left - colourLeft) > 0.005f)
+        {
+            colourLeft = left; // each change draws the curve anew
+            for (int i = 0; i < 2; i++) fading.MoveKey(i, new Keyframe(i * 0.12f, left / 2, 0, 0));
+        }
+        colours.saturation.value = -10 * weather.Cloud * (1 - dark); // under cloud no glare washes the green out: in photographs it is deeper than in the sun
 
         // By day closed cloud needs none of these: Overcast gives it its light.
         float shut = weather.Cloud * (1 - dark);
@@ -254,6 +263,8 @@ public class Day : MonoBehaviour
         profile.TryGet(out bounce);
         if (!profile.TryGet(out deep)) deep = profile.Add<ShadowsMidtonesHighlights>();
         deep.shadows.overrideState = true;
+        if (!profile.TryGet(out ColorCurves curves)) curves = profile.Add<ColorCurves>();
+        curves.lumVsSat.Override(fading = new TextureCurve(new[] { new Keyframe(0, 0.5f, 0, 0), new Keyframe(0.12f, 0.5f, 0, 0), new Keyframe(0.45f, 0.5f, 0, 0) }, 0.5f, false, new Vector2(0, 1)));
         deep.shadowsStart.Override(0);
         deep.shadowsEnd.Override(0.05f);
         clearView = fog.meanFreePath.value;

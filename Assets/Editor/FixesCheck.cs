@@ -318,7 +318,11 @@ public static class FixesCheck
     public static void MidgesNight() => Midges(22.5f);
     public static void MidgesLantern() => Midges(22.5f, true);
 
-    static void Midges(float hour, bool lanternOnly = false)
+    /// What one who has the guide off sees from 5 m, and the same with its mark: in the last light, and by a lantern set down at the water.
+    public static void MidgesLate() => Midges(19.5f, false, true);
+    public static void MidgesDark() => Midges(21, false, true);
+
+    static void Midges(float hour, bool lanternOnly = false, bool near = false)
     {
         var made = WildlifeBuilder.Midge(); // the saved scene may be older
         AssetDatabase.SaveAssetIfDirty(made);
@@ -326,7 +330,7 @@ public static class FixesCheck
         Physics.SyncTransforms();
         const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
         double clock = hour;
-        while (Weather.At(clock).Rain > 0 || Weather.At(clock).Sun < 0.7f || hour == 18.6f && Hatches.Now(clock, 0) != Insect.Midge) clock += 24;
+        while (Weather.At(clock).Rain > 0 || Weather.At(clock).Sun < 0.7f || (hour == 18.6f || near && hour < 21) && Hatches.Now(clock, 0) != Insect.Midge) clock += 24;
         Save.Clock = () => clock;
         Wildlife.Hour = () => hour;
         Object.FindAnyObjectByType<Day>().Show(clock);
@@ -347,12 +351,13 @@ public static class FixesCheck
         var guide = player.GetComponent<Guide>();
         guide.Begin();
         guide.Think();
-        if (hour > 21)
+        if (hour >= 21)
         {
             var lantern = player.GetComponent<Lantern>();
             lantern.Begin(camper);
             typeof(Lantern).GetMethod("Drop", Hidden).Invoke(lantern, new object[] { new Pose(new Vector3(shore.x + 0.3f, Y(shore + Vector3.right * 0.3f), shore.z), Quaternion.identity) });
             typeof(Lantern).GetMethod("Light", Hidden).Invoke(lantern, new object[] { true });
+            typeof(Lamplight).GetField("checkedAt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).SetValue(null, -9f); // the guide has asked for it already, and the engine's clock stands still here
         }
         var life = Object.FindAnyObjectByType<Wildlife>();
         life.Begin();
@@ -368,7 +373,7 @@ public static class FixesCheck
         cam.targetTexture = rt;
         var eye = player.transform.position + Vector3.up * 1.62f;
         // Each frame moves them on, as in play.
-        void Frames(int n) { for (int i = 0; i < n; i++) { if (hour != 22.5f) for (int c = 0; c < 3; c++) shown[c] = 1; life.Tick(1 / 60f); cam.Render(); } }
+        void Frames(int n) { for (int i = 0; i < n; i++) { if (hour < 21 && !near) for (int c = 0; c < 3; c++) shown[c] = 1; life.Tick(1 / 60f); cam.Render(); } }
         void Aim(Vector3 at) => cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(at + Vector3.up * 0.5f - eye));
         void Take(string name, bool words)
         {
@@ -393,6 +398,16 @@ public static class FixesCheck
             guide.glow.enabled = false;
         }
         if (hour > 21) { Aim(own); Frames(22); Take("lantern", false); Outlined("lantern-guide"); }
+        if (near) // off the eye's middle, as one comes upon it: found, not looked at
+        {
+            var to = own - eye; to.y = 0;
+            eye = own - to.normalized * 5; eye.y = Mathf.Max(Y(eye), 0) + 1.62f;
+            player.transform.position = eye - Vector3.up * 1.62f;
+            cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(Quaternion.Euler(0, 14, 0) * to.normalized + Vector3.down * 0.12f));
+            Frames(22); Take("near", false); Outlined("near-guide");
+            Debug.Log("MIDGES SHOT");
+            return;
+        }
         if (lanternOnly) { Debug.Log("MIDGES SHOT"); return; }
         foreach (float far in new[] { 5f, 15f, 30f })
         {

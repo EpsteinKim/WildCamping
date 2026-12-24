@@ -86,7 +86,7 @@ public static class Forest
                 else if (gap > 1.9f) { float old = 0.78f + 0.32f * R(); (t.prototypeIndex, t.rotation) = (0, open - front + R() - 0.5f); t.heightScale *= old; t.widthScale *= old * (0.88f + 0.3f * R()); } // as high as one another they stood like a fence
                 else { t.prototypeIndex = 1; float thick = R(); t.widthScale *= 0.76f + 0.72f * thick * thick; }
                 count[t.prototypeIndex]++;
-                t.lightmapColor.a = shaped;
+                t.lightmapColor.a = ways.Count < 2 ? GroundCover.Lone : shaped;
                 trees[i] = t;
             }
         data.SetTreeInstances(trees, false);
@@ -396,7 +396,7 @@ public static class Forest
         if (!importer.isReadable) { importer.isReadable = true; importer.SaveAndReimport(); }
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx"));
         var lods = new LOD[4];
-        float[] until = name.StartsWith("alder") ? new[] { 0.7f, 0.28f, 0.025f, 0.002f } : new[] { 1.1f, 0.42f, 0.17f, 0.002f }; // alders are half as high and seen from nearer; there are few of them, and side by side against dark firs their crossed cards look folded down the middle, so the 1200 triangles of the third model reach to the camp
+        float[] until = name.StartsWith("alder") ? new[] { 0.76f, 0.292f, 0.025f, 0.002f } : new[] { 1.185f, 0.4375f, 0.17f, 0.002f }; // alders are half as high and seen from nearer; there are few of them, and side by side against dark firs their crossed cards look folded down the middle, so the 1200 triangles of the third model reach to the camp
         MeshRenderer shade = null;
         foreach (var r in model.GetComponentsInChildren<MeshRenderer>())
         {
@@ -414,11 +414,20 @@ public static class Forest
             lods[i].renderers[0].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             lods[i].renderers = new[] { lods[i].renderers[0], shade };
         }
+        // Without a width the levels switch in one frame: at 16 m whole boughs jumped. Now each melts over the last eighth of its distance. Both are drawn there, which the two nearer changes above pay for.
+        // The engine counts the first level's width from a height of 1, and a fir's ends above that: half the size with half the heights gives the same distances and leaves room.
+        for (int i = 0; i < 4; i++) lods[i].screenRelativeTransitionHeight /= 2;
+        for (int i = 0; i < 2; i++)
+        {
+            float here = lods[i].screenRelativeTransitionHeight, last = i > 0 ? lods[i - 1].screenRelativeTransitionHeight : 1;
+            lods[i].fadeTransitionWidth = here * 0.136f / (last - here); // 0.136: 1 / (1 - 0.12) - 1
+        }
         lods[2].fadeTransitionWidth = CardFade;
         if (!model.TryGetComponent<LODGroup>(out var group)) group = model.AddComponent<LODGroup>();
         group.SetLODs(lods);
         group.fadeMode = LODFadeMode.CrossFade;
         group.RecalculateBounds();
+        group.size /= 2;
         PrefabUtility.SaveAsPrefabAsset(model, World + name + "_look.prefab");
         var trunk = model.AddComponent<CapsuleCollider>();
         trunk.radius = name.StartsWith("alder") ? 0.35f : 0.22f; // several stems from one root

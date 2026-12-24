@@ -556,7 +556,8 @@ public class Climber : MonoBehaviour
                         at = knot.TransformPoint(0, -0.058f, -0.0095f);
                     }
                 }
-                for (int i = 1; i < 8 && fixed_.Count > 0; i++) fixed_.Add(Off(Vector3.Lerp(last, at, i / 8f)));
+                int parts = Mathf.Clamp(Mathf.CeilToInt(Vector3.Distance(last, at) / 0.2f), 8, 60); // eight for four metres ran through every bump, and stubs of rope lay on the rock
+                for (int i = 1; i < parts && fixed_.Count > 0; i++) fixed_.Add(Off(Vector3.Lerp(last, at, i / (float)parts)));
                 fixed_.Add(last = at);
             }
         }

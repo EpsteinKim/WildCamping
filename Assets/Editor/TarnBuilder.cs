@@ -281,7 +281,8 @@ public static class TarnBuilder
                 System.Array.Copy(bared, h, h.Length); System.Array.Copy(free, loose, loose.Length);
                 Lean(); Back(); Weather();
                 cut = (float[,])h.Clone();
-                var out_ = beside.Concat(patches).AsParallel().Where(s => Hangs(s.like.name, s.foot, s.Turn, s.size, steps, Ground, 0.06f)) // stricter than Stones, which would take away the face alone.ToHashSet();
+                // Stricter than Stones, which takes away the face alone.
+                var out_ = beside.Concat(patches).AsParallel().Where(s => Hangs(s.like.name, s.foot, s.Turn, s.size, steps, Ground, 0.06f)).ToHashSet();
                 if (out_.Count == 0) return;
                 hung += out_.Count;
                 beside.RemoveAll(out_.Contains); patches.RemoveAll(out_.Contains);

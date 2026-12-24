@@ -147,6 +147,10 @@ public static class LandingCheck
     public static void WholeB() => ArtAt(36, true, "-b");
     public static void WholeC() => ArtAt(36, true, "-c");
     public static void WholeEvening() => ArtAt(41.7, true, "-evening");
+    /// The same under closed cloud and in full sun, for how a wet skin shines.
+    public static void WholeGrey() => ArtAt(Noon(w => w.Cloud > 0.8f && w.Wet == 0), true, "-grey");
+    public static void WholeSun() => ArtAt(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), true, "-sun");
+    static double Noon(System.Func<Weather.Sky, bool> sky) => Enumerable.Range(2, 400).Select(d => d * 24 + 12.0).First(c => sky(Weather.At(c)));
     static void ArtAt(double hour, bool whole = false, string list = "")
     {
         Open(hour);
@@ -362,6 +366,7 @@ public static class LandingCheck
             var lantern = player.GetComponent<Lantern>();
             typeof(Lantern).GetMethod("Drop", Own).Invoke(lantern, new object[] { new Pose(at, Quaternion.identity) });
             typeof(Lantern).GetMethod("Light", Own).Invoke(lantern, new object[] { true });
+            angler.Reel = false; // wound on, it was lifted out and hung in the air
             Go(0.6f); // the fish is told of the lamp only as it swims
             Shot("spent-4m-lantern");
         }

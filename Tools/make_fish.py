@@ -670,7 +670,7 @@ def paint_trout(c, p, used, shape):
     grey = c.mean(-1); detail = np.clip(grey / np.maximum(blur(grey, used, 60), .02), .45, 1.9)
     n = ripple(p, 60, 1); fine = ripple(p, 380, 2)
     up = v + n * .035
-    belly, flank, shoulder, back = (np.array(x, np.float32) for x in ((.80, .79, .74), (.62, .63, .59), (.37, .38, .29), (.165, .175, .11)))
+    belly, flank, shoulder, back = (np.array(x, np.float32) for x in ((.88, .88, .86), (.70, .71, .69), (.37, .38, .29), (.165, .175, .11)))
     b = mix(belly[None, None], flank, ramp(up, .12, .42)); b = mix(b, shoulder, ramp(up, .56, .78)); b = mix(b, back, ramp(up, .74, .98))
     b = b * (detail ** .6)[..., None]
     pink = np.exp(-((v - .53 + n * .02) / .115) ** 2) * ramp(y, .05, .12) * (1 - ramp(y, .84, .9)) * (.72 + .2 * fine * .5 + .15 * n)
@@ -762,9 +762,10 @@ def paint_smelt(c, p, used, shape):
 
 def paint_taimen(c, p, used, shape):
     """Long and grey, almost without pattern: small dark specks, sparse below, and rust on the tail and the fins under it."""
-    b, v, n, detail, fin = ground(c, p, used, shape, ((.78, .75, .68), (.50, .49, .43), (.27, .28, .235), (.12, .13, .105)), ((.12, .42), (.5, .8), (.78, 1)), 30)
+    b, v, n, detail, fin = ground(c, p, used, shape, ((.84, .81, .75), (.57, .53, .45), (.31, .30, .235), (.12, .13, .105)), ((.12, .42), (.5, .8), (.78, 1)), 30)
     y = p[..., 1]; fine = ripple(p, 600, 2); head = 1 - ramp(y, .14, .22); b = mix(b, c * np.array((.72, .7, .6), np.float32), head * .75)
-    b = mix(b, c * .9, fin); rust = np.maximum(np.maximum(ramp(y, .82, .95), .5 * ramp(y, .55, .85)), fin * (v < 0) * ramp(y, .5, .6)); b = mix(b, np.array((.42, .16, .10), np.float32) * detail[..., None], rust * .62)
+    b = mix(b, c * .9, fin); b = mix(b, b * np.array((1.16, .98, .82), np.float32), ramp(y, .22, .6) * np.exp(-((v - .5) / .30) ** 2) * .9)  # a breath of copper along the side, stronger to the rear
+    rust = np.maximum(np.maximum(ramp(y, .80, .93), .65 * ramp(y, .45, .82)), fin * (v < 0) * ramp(y, .5, .6)); b = mix(b, np.array((.42, .16, .10), np.float32) * detail[..., None], rust * .62)
     s = dots(p, used, v, fine, 11, .3, lambda q, vq: ramp(vq, .3, .95) * .8 * (np.hypot(q[1] - .0706, q[2] - .022) >= .02) * (vq < 1.15), lambda vq: .015, lambda q, vq, u: .0010 + .0016 * u(0, 1) ** 1.5, many=16000, edge=.6)
     return mix(b, np.array((.03, .03, .025), np.float32), s), s
 
@@ -942,7 +943,7 @@ FADED = {'carp': .52, 'crucian': .5, 'smelt': .85}  # share of its colour a livi
 # How light a living one is from belly to back, and its fins, read off photographs in shade: the scans are of dead, browned fish under a lamp.
 TONE = {'minnow': ((.88, .84, .66, .32), .40), 'carp': ((.88, .76, .54, .23), .29), 'crucian': ((.88, .74, .50, .20), .28), 'trout': (None, .30), 'taimen': (None, .29), 'smelt': ((.80, .74, .56, .15), .40), 'masu': (None, .31), 'mandarin': (None, .29), 'lenok': (None, .28), 'char': (None, .29), 'catfish': (None, .27)}
 SPECKLED = {'trout': ((.40, .39, .35), (.46, .41, .35)), 'taimen': ((.37, .34, .29), (.43, .41, .37)), 'masu': ((.46, .45, .42), (.60, .53, .43)), 'smelt': ((.62, .59, .48), (.64, .62, .53)), 'mandarin': ((.40, .32, .19), (.46, .36, .22)), 'lenok': ((.40, .37, .32), (.52, .38, .27)), 'char': ((.34, .31, .26), (.52, .43, .32)), 'catfish': ((.21, .20, .16), (.27, .245, .235))}  # the colour of the fins above and of those below; painted with spots, on the fins as well: nothing may smooth them away
-SCALES = {'crucian': (30, 14, .0013, .30, .252), 'carp': (37, 14, .0009, .30, .247), 'minnow': (44, 14, .0004, .22, .222, .15), 'trout': (118, 42, .00016, .16, .205), 'smelt': (56, 13, .00028, .30, .20, .04)}  # scales along the lateral line, rows from back to belly, how far an edge stands up in body lengths, how dark the pocket behind it, where the gill cover ends, how irregular
+SCALES = {'crucian': (30, 14, .0013, .30, .252), 'carp': (37, 14, .0006, .19, .247, .13), 'minnow': (44, 14, .0004, .22, .222, .15), 'trout': (118, 42, .00012, .09, .205), 'smelt': (56, 13, .00028, .30, .20, .04)}  # scales along the lateral line, rows from back to belly, how far an edge stands up in body lengths, how dark the pocket behind it, where the gill cover ends, how irregular
 SILVER = {'trout': .62, 'minnow': .66, 'char': .22, 'catfish': 0, 'masu': .66, 'lenok': .26, 'mandarin': .06, 'carp': .24, 'crucian': .42, 'smelt': .50, 'taimen': .66, 'eel': 0}
 
 GULLET = (ROOM + .003, .16, PATCH, .10)  # its place in the picture, above the eyes
@@ -1192,11 +1193,11 @@ for name in args[2:] or FISH:
     near_ = np.full(own_.shape[:2], 1., np.float32); skin_ = np.argwhere((used & ~sheets)[::step, ::step])
     if len(foot):
         for i, k in skin_: near_[i, k] = tree.find(own_[i, k])[2]
-    shade = np.repeat(np.repeat(1 - .85 * np.exp(-(near_ / .0055) ** 2), step, 0), step, 1).astype(np.float32); shade = np.where(sheets, np.interp(out_, (0, .16), (.35, 1)), blur(shade[..., None], np.ones_like(shade)[..., None], step)[..., 0])
+    shade = np.repeat(np.repeat(1 - .85 * np.exp(-(near_ / .0055) ** 2) * (1 - ramp(own_[..., 1], .80, .86)), step, 0), step, 1).astype(np.float32); shade = np.where(sheets, np.maximum(np.interp(out_, (0, .16), (.35, 1)), ramp(at[..., 1], .80, .86)), blur(shade[..., None], np.ones_like(shade)[..., None], step)[..., 0])
     f_ = np.concatenate([np.where(grown(sheets, 10)[..., None], c, c[sheets].mean(0)), clear[..., None]], -1).astype(np.float32); save(f'{name}_f', sum(f_[i::size // 1024, k::size // 1024] for i in range(size // 1024) for k in range(size // 1024)) / (size // 1024) ** 2)
     save(f'{name}_d', c, 'JPEG'); save(f'{name}_n', normal, 'JPEG')
     silver = np.where(sheets, np.where(ray[..., 2] <= .5, 1, .55 * ramp(ray[..., 1], .25, .9)), silver)  # on fins: how much light passes; breast and belly fins lie on the body and stand off it only at the edge
-    save(f'{name}_m', np.stack([silver, shade, np.zeros_like(grey), (.11 * ripple(at, 60, 71) + .06 * ripple(at, 240, 72)) * (name == 'catfish') * body + np.maximum(.66 + .14 * body - .10 * ramp(grey, .5, .05), .97 * wet) + {'catfish': .12, 'eel': .06, 'smelt': -.16, 'minnow': -.10}.get(name, 0) - .22 * sheets * (name != 'eel')], -1))
+    save(f'{name}_m', np.stack([silver, shade, np.zeros_like(grey), (.11 * ripple(at, 60, 71) + .06 * ripple(at, 240, 72)) * (name == 'catfish') * body + np.maximum(.66 + .14 * body - .10 * ramp(grey, .5, .05), .97 * wet) * np.where(sheets, 1, .35 + .65 * shade) + {'catfish': .12, 'eel': .06, 'smelt': -.16, 'minnow': -.10}.get(name, 0) - .22 * sheets * (name != 'eel')], -1))
     if name in GAPE or name in LIPS: gape(lod, name, shape)
     if name == 'eel': line = (shape[0], (shape[1] + shape[2]) / 2, (shape[2] - shape[1]) / 2); [rounded(o, line) for o in lod]
     else: [thinned(o) for o in lod]

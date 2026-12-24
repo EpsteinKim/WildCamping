@@ -18,8 +18,9 @@ def spill(x, y):
     """1 on the bed, 0 where the last grain lies: it runs out in tongues between the stones."""
     a = np.arctan2(y, x); return ease(.70, .43, np.hypot(x, y) + .035 * np.sin(5 * a + 1) + .025 * np.sin(11 * a + 4) + .030 * smooth(x, y, .06, 3))
 def floor(x, y):
+    # 12 mm more outside the logs: the shingle came through there, and half the ring held no ash.
     r = np.hypot(x, y); out_ = ease(.22, .32, r)
-    return np.maximum(.005, hearth_floor(x, y) + out_ * ease(.72, .50, r) * (.0050 * smooth(x, y, .075, 1) + .0042 * smooth(x, y, .030, 2) + .0026 * smooth(x, y, .012, 4)))
+    return .012 * ease(.30, .40, r) * ease(.70, .56, r) + np.maximum(.005, hearth_floor(x, y) + out_ * ease(.72, .50, r) * (.0050 * smooth(x, y, .075, 1) + .0042 * smooth(x, y, .030, 2) + .0026 * smooth(x, y, .012, 4)))
 def black(x, y):
     """Where char lies thick."""
     r = np.hypot(x, y); return np.clip(ease(.46, .20, r) + .9 * ease(-.1, 1.3, smooth(x, y, .075, 5)) + .8 * ease(.32, .42, r) * ease(-.4, .8, smooth(x, y, .05, 6)), 0, 1.3)

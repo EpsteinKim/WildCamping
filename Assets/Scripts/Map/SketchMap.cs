@@ -393,6 +393,7 @@ public class SketchMap : MonoBehaviour
                     foreach (var r in red) bad += Shared(at, r) * 20;
                     foreach (var m in marks) bad += Shared(at, m.box) * 20 + (m.box != box && Off(at, m.box.center) < Off(at, c) + 30 ? 3000 : 0); // nearer to another drawing it would name that one
                     for (float u = at.xMin; u < at.xMax; u += 8) for (float v = at.yMin; v < at.yMax; v += 8) if (Inside(new Vector2(u, v))) bad += page.Sheet[(int)v * W + (int)u] * 0.05f;
+                    bad += Shore(at) * 400; // by the shore and the brook one finds one's way: words are not to cut it
                     if (at.xMin < LastPage.Wide + 24 && at.xMax > LastPage.Wide - 24 || at.xMin < Margin || at.xMax > W - Margin || at.yMin < Margin || at.yMax > H - Margin) bad += 1e7f;
                     if (bad < least) (least, best, notes[i]) = (bad, at, note);
                 }
@@ -420,6 +421,25 @@ public class SketchMap : MonoBehaviour
 
     static float Length(string text) => text.Sum(c => c == ' ' ? 0.3f : c < 128 ? 0.42f : 0.72f);
     static float Off(Rect a, Vector2 p) => new Vector2(Mathf.Max(0, a.xMin - p.x, p.x - a.xMax), Mathf.Max(0, a.yMin - p.y, p.y - a.yMax)).magnitude;
+    /// How much of the shore and the brook runs under the words, counted in cells of the page.
+    int Shore(Rect r)
+    {
+        const int cell = 16;
+        int wide = W / cell + 1, count = 0;
+        if (line == null)
+        {
+            line = new bool[wide * (H / cell + 1)];
+            var low = line.Select((_, i) => { var p = At(new Vector2(i % wide, i / wide) * cell); return Height(p.x, p.z) < 0; }).ToArray();
+            for (int i = 0; i + wide + 1 < line.Length; i++) line[i] = low[i] != low[i + 1] || low[i] != low[i + wide];
+            foreach (var k in Brook.Down) if (Dot(k.at.x, k.at.y) is var p && Inside(p)) line[(int)p.y / cell * wide + (int)p.x / cell] = true;
+        }
+        for (int y = Mathf.Max(0, (int)r.yMin / cell); y < Mathf.Min(H / cell, r.yMax / cell); y++)
+            for (int x = Mathf.Max(0, (int)r.xMin / cell); x < Mathf.Min(wide - 1, r.xMax / cell); x++)
+                if (line[y * wide + x]) count++;
+        return count;
+    }
+    bool[] line;
+
     static float Shared(Rect a, Rect b) => Mathf.Max(0, Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin)) * Mathf.Max(0, Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin));
 
     void OnDestroy() { if (shown) Destroy(shown); }

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-/// The trodden paths as one net, and the ways over it: along the path where one leads to a place, else straight, but not through water deeper than the boots.
+/// The trodden paths as one net, and the ways over it: along the path where one leads to a place, else straight, but not through what bars the way: water over the ankles, steep slopes.
 /// The mark over a goal 270 m off stood across the bay, and whoever walked towards it waded for 60 m with the path 33 m away.
 public class Trails
 {
@@ -14,14 +14,14 @@ public class Trails
 
     readonly List<Vector2> at = new();
     readonly List<List<int>> beside = new();
-    readonly Func<Vector2, bool> deep, seen;
+    readonly Func<Vector2, bool> barred, seen;
 
     /// To one place, from every point of the paths: what it costs, how many metres it is, and the next point, -1 where it leaves the path.
     public class Way { public Vector2 goal; internal float[] cost, metres; internal int[] next; }
 
-    public Trails(IEnumerable<Vector2[]> paths, Func<Vector2, bool> deep, Func<Vector2, bool> seen)
+    public Trails(IEnumerable<Vector2[]> paths, Func<Vector2, bool> barred, Func<Vector2, bool> seen)
     {
-        (this.deep, this.seen) = (deep, seen);
+        (this.barred, this.seen) = (barred, seen);
         var ends = new List<(int end, int from, int to)>();
         foreach (var path in paths)
         {
@@ -43,11 +43,11 @@ public class Trails
         void Join(int a, int b) { beside[a].Add(b); beside[b].Add(a); }
     }
 
-    /// Not over water deeper than the boots, but for the first and the last metres.
-    bool Dry(Vector2 from, Vector2 to, float first, float last)
+    /// Nothing in between bars the way, but for the first and the last metres.
+    bool Clear(Vector2 from, Vector2 to, float first, float last)
     {
         float far = (to - from).magnitude;
-        for (float d = last; d < far - first; d += 3) if (deep(Vector2.Lerp(to, from, d / far))) return false;
+        for (float d = last; d < far - first; d += 1.5f) if (barred(Vector2.Lerp(to, from, d / far))) return false;
         return true;
     }
 
@@ -64,7 +64,7 @@ public class Trails
         {
             float far = (at[i] - goal).magnitude;
             if (far > enough) break;
-            if (!Dry(at[i], goal, 0, Cast)) continue;
+            if (!Clear(at[i], goal, 0, Cast)) continue;
             enough = Mathf.Min(enough, far + 120); // one that leaves the path sooner than this is no better
             (way.cost[i], way.metres[i]) = (far * Rough, far);
             open.Enqueue(i);
@@ -83,26 +83,26 @@ public class Trails
     /// The point of the paths where the way from here begins, -1 when one goes straight, null when none is known (over the lake).
     public int? From(Way way, Vector2 here)
     {
-        float wading = deep(here) ? Cast : 0, straight = Dry(here, way.goal, wading, Cast) ? (way.goal - here).magnitude * Rough : float.PositiveInfinity, tried = 0;
+        float stuck = barred(here) ? Cast : 0, straight = Clear(here, way.goal, stuck, Cast) ? (way.goal - here).magnitude * Rough : float.PositiveInfinity, tried = 0;
         for (int again = 0; again < 8; again++)
         {
             int best = -1;
             float least = straight;
             for (int i = 0; i < at.Count; i++) if (way.cost[i] < least && way.cost[i] + (at[i] - here).magnitude * Rough is var c && c < least && c > tried) (best, least) = (i, c);
             if (best < 0) break;
-            if (Dry(at[best], here, 0, wading)) return best;
-            tried = least + 10; // its neighbours lie behind the same water
+            if (Clear(at[best], here, 0, stuck)) return best;
+            tried = least + 10; // its neighbours lie behind the same
         }
         return straight < float.PositiveInfinity ? -1 : null;
     }
 
     public float Metres(Way way, int from, Vector2 here) => (at[from] - here).magnitude + way.metres[from];
 
-    /// Where the mark stands for one who goes that way: some way ahead, as far as the ground is seen and no water lies between: round a bay it stood on the far shore.
+    /// Where the mark stands for one who goes that way: some way ahead, as far as the ground is seen and nothing bars the way: round a bay it stood on the far shore.
     public Vector2 Ahead(Way way, int from, Vector2 here)
     {
         Vector2 lead = here, last = here;
-        float gone = 0, wading = deep(here) ? Cast : 0;
+        float gone = 0, stuck = barred(here) ? Cast : 0;
         for (int i = from; ; i = way.next[i])
         {
             var to = i < 0 ? way.goal : at[i];
@@ -111,7 +111,7 @@ public class Trails
             {
                 d = Mathf.Min(d + 5, step);
                 var p = Vector2.Lerp(last, to, d / step);
-                if (gone + d > Least && (gone + d > Most || !seen(p) || !Dry(here, p, wading, 0))) return lead;
+                if (gone + d > Least && (gone + d > Most || !seen(p) || !Clear(here, p, stuck, 0))) return lead;
                 lead = p;
             }
             if (i < 0) return lead;

@@ -109,12 +109,18 @@ public partial class Guide : MonoBehaviour
         (walker, angler, camper, forage, journal, notebook) = (GetComponent<Walker>(), GetComponent<Angler>(), GetComponent<Camper>(), GetComponent<Forage>(), GetComponent<Journal>(), GetComponent<Notebook>());
         things = FindObjectsByType<CampSpot>(FindObjectsInactive.Include);
         camp = FindAnyObjectByType<Places>().spots.First(s => s.place == Place.Camp).at;
-        net = new Trails(trails.Select(t => t.at), Deep, Shows);
+        net = new Trails(trails.Select(t => t.at), Barred, Shows);
         ways.Clear();
     }
 
-    /// Over the ankles. At 0.35 m the mark still cut a corner of the bay, 11 m beside the path.
-    bool Deep(Vector2 p) { var at = new Vector3(p.x, 0, p.y); at.y = Height(at); return WaterLevel.Still(at) - at.y > 0.15f; }
+    /// Water over the ankles (at 0.35 m the mark still cut a corner of the bay, 11 m beside the path), or a slope one does not walk up: to the hut it led past the path's bends, straight up 58 degrees.
+    bool Barred(Vector2 p)
+    {
+        if (ground.terrainData.GetSteepness(p.x / Landscape.Size + 0.5f, p.y / Landscape.Size + 0.5f) > 30) return true;
+        var at = new Vector3(p.x, 0, p.y);
+        at.y = Height(at);
+        return WaterLevel.Still(at) - at.y > 0.15f;
+    }
 
     /// No hump of the ground hides a mark there.
     bool Shows(Vector2 p)
@@ -132,11 +138,16 @@ public partial class Guide : MonoBehaviour
         if (Rower.Under || (there - here).sqrMagnitude < 30 * 30) return null;
         if (!ways.TryGetValue(name, out var led)) ways[name] = led = new();
         if (led.way == null || (led.way.goal - there).sqrMagnitude > 8 * 8) led.way = net.To(there);
-        if (net.From(led.way, here) is not { } from || from < 0) return null;
+        if (net.From(led.way, here) is not { } from) return Above(place) && name != Wall && Where(Wall) is { } foot ? Along(Wall, foot) : null;
+        if (from < 0) return null;
         (led.from, led.metres, led.to) = (from, net.Metres(led.way, from, here), On(net.Ahead(led.way, from, here)));
         if ((led.now - led.to).sqrMagnitude > 60 * 60) led.now = led.to;
         return led;
     }
+
+    /// The summit and the tarn behind it are reached by the wall only: from below the way leads to its foot. The mark of the tarn stood straight over the lake.
+    const string Wall = "북벽";
+    bool Above(Vector3 place) => Where(Wall) is { } foot && place.y > foot.y + 40 && transform.position.y < foot.y + 40;
 
     /// Words on screen that speak of a place put a mark there: bright for a while, and it stays among the known ones.
     void Listen(string words)
@@ -527,8 +538,8 @@ public partial class Guide : MonoBehaviour
     /// Dots within which two things are one drawing on the map.
     public const float Together = 40;
     public Vector3? GoalAt => goalAt;
-    /// Where its mark stands now: on the way there, when a path leads to it.
-    public Vector3? GoalMark => spots.Find(s => s.goal) is { } s ? s.led?.now ?? s.at : goalAt;
+    /// Where the mark of a place stands now: on the way there, when a path leads to it. For the checks, which walk after it.
+    public Vector3? Mark(string name) => spots.Find(s => s.name == name) is { } s ? s.led?.now ?? s.at : null;
 
     /// Red pencil on the page: the way to the goal, here, the goal, the boat, places heard of and one's own mark; then the key to these signs. `turn` in degrees, clockwise.
     public IEnumerable<(Ink.Icon icon, Vector2 dot, float size, string words, float turn)> OnMap()
@@ -548,7 +559,7 @@ public partial class Guide : MonoBehaviour
                 for (; at < step; at += 26) if (Vector2.Lerp(last, next, at / step) is var p && SketchMap.Inside(p) && (p - dot).magnitude > 40) yield return (Ink.Icon.Dash, p, 20, null, turn);
                 (at, last) = (at - step, next);
             }
-            yield return (Ink.Icon.Ring, dot, 64, s.name, 0);
+            yield return (Ink.Icon.Ring, dot, 64, SketchMap.Known.Exists(p => p.name == s.name && p.visited) ? null : s.name, 0); // its name in ink is enough
             close = far < 160; // its ring is enough of a word
         }
         // Places heard of and not yet drawn, and the boat when it was left somewhere.

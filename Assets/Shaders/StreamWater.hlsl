@@ -150,7 +150,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 normal = normalize(n - aside * slope.x - along * slope.y - rings * 0.6);
 #ifndef WARM
     // No ripple turns away from the eye further than the water it lies on: the backs of small waves mirrored the white horizon whole, as scraps of paper.
-    normal = normalize(normal + V * max(0, min(0.15, dot(n, V)) - dot(normal, V)));
+    float turned = dot(n, V);
+    normal = normalize(normal + V * max(0, (turned < 0 ? 0.6 : min(0.15, turned)) - dot(normal, V))); // below 0: seen from beneath, where it comes up again at the foot of a boulder (StreamBuilder.Held)
 #endif
 
 #if SHADERPASS == SHADERPASS_FORWARD || SHADERPASS == SHADERPASS_TRANSPARENT_DEPTH_PREPASS
@@ -257,7 +258,19 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         foam = smoothstep(from, from + (pool ? 0.4 : 0.42), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool
         thick = smoothstep(from + 0.04, from + (pool ? 0.42 : 0.6), foamy); // lumps and hollows in it, not a white cloth
 #ifndef WARM
-        if (!pool) foam *= lerp(0.55, 1, thick) * smoothstep(0.004, 0.03, deep); // none on a stone that the water only wets
+        if (!pool)
+        {
+            foam *= lerp(0.55, 1, thick) * smoothstep(0.004, 0.03, deep); // none on a stone that the water only wets
+            // What falls between two boulders is white all through, in strands: as thin as in a riffle it was clear film.
+            float falls = smoothstep(0.7, 0.98, broken);
+            foam = lerp(foam, 1, falls * lerp(0.45, 0.95, smoothstep(0.35, 0.6, rafts.z))); thick = max(thick, 0.8 * falls * bubbles.w);
+        }
+        else
+        {
+            // Where it lands the pool boils white all through: lace alone let the green show at the very foot of the fall.
+            float core = smoothstep(3.6, 1.6, input.texCoord0.y + 3 * (0.5 - rafts.z));
+            foam = max(foam, 0.9 * core); thick = max(thick, core * lerp(0.55, 1, bubbles.w));
+        }
 #endif
         float2 heap = (rafts.xy - 0.5) * 1.5 + (bubbles.yx - 0.5) * (pool ? 1.3 : 2) * calm;
         lumps = normalize(n - aside * heap.x - along * heap.y);

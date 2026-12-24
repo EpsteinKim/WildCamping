@@ -610,6 +610,15 @@ public static class StreamBuilder
     /// Where a step lets the water through, 0 to 1.
     static float Gate(in Brook.Node k, int step, float off) => Gaps(k, step).Max(gap => Ease(Gap + 0.12f, Gap - 0.06f, Mathf.Abs(off - gap)));
 
+    /// 1 where a boulder of a row stands in the water's way, from its middle to its foot: there the surface goes down into it. Laid on over the stones it was a sheet of clear film.
+    static float Held(Brook.Node[] run, float at, float off)
+    {
+        float held = 0;
+        for (int j = Mathf.Max(0, (int)at - 2); run == Brook.Down && j <= Mathf.Min(run.Length - 2, (int)at + 1); j++)
+            if (run[j].step > 0 || rows.Contains(j)) held = Mathf.Max(held, (1 - Gate(run[j], j, off)) * Ease(-0.1f, 0.3f, at - j) * Ease(1.7f, 1.2f, at - j));
+        return held;
+    }
+
     /// White below the nearest step above a place: only where its water strikes, for 20 to 60 cm. `wave`: how that water heaves behind it, in metres.
     static float Struck(Brook.Node[] run, float at, float off, out float wave)
     {
@@ -621,7 +630,7 @@ public static class StreamBuilder
             if (high <= 0 || far < torn) continue;
             float gate = Gate(run[j], j, off), reach = (0.4f + 0.9f * Noise(off * 2.1f + 13, j * 3.1f)) * Mathf.Lerp(0.3f, 1, gate);
             wave = -0.3f * Mathf.Min(high, 0.25f) * gate * Mathf.Cos(far / 0.7f * 2 * Mathf.PI) * Mathf.Exp(-Mathf.Max(0, far) / 0.5f) * Ease(-0.12f, 0.05f, far);
-            return Mathf.Clamp(high / 0.16f, 0.6f, 1.1f) * Mathf.Lerp(0.3f, 1, gate) * Ease(torn, torn + 0.12f, far) * Ease(reach, reach * 0.45f, far);
+            return Mathf.Clamp(high / 0.18f, 0.35f, 1.1f) * Mathf.Lerp(0.3f, 1, gate) * Ease(torn, torn + 0.12f, far) * Ease(reach, reach * 0.45f, far);
         }
         return 0;
     }
@@ -681,7 +690,7 @@ public static class StreamBuilder
                     around = Mathf.Max(around, dry * Mathf.Exp(-seam * seam) * Ease(-size * 0.9f, size * 0.2f, after) * Ease(size * 5, size, after) * Mathf.Max(quick, Mathf.Clamp01(k.pace * 1.25f)) * 0.75f); // it parts even slow water
                 }
                 if (every < 1) hump += Mathf.Clamp(waves, -0.11f, 0.17f) * calm; // a coarser mesh would make lumps of them
-                s.points.Add(new Vector3(p.x, here.level + Mathf.Clamp(hump, -0.14f, 0.2f) * mid + (lower ? 0.012f : 0), p.y));
+                s.points.Add(new Vector3(p.x, here.level + Mathf.Clamp(hump, -0.14f, 0.2f) * mid + (lower ? 0.012f : 0) - (every <= 1 ? 0.35f * Held(run, place, off) : 0), p.y));
                 s.tangents.Add(new Vector4(along.x, along.y, along.z, 1));
                 s.uvs.Add(new Vector2(off, k.laid));
                 float own = broken * (0.75f + 0.75f * Noise(off * 1.9f + 7, k.s * 0.7f)) * Mathf.Lerp(0.85f, 1.3f, chute) * Mathf.Lerp(0.6f, 1, mid);
@@ -753,6 +762,7 @@ public static class StreamBuilder
 
     // ---------------------------------------------------------------- stones
 
+    const float Little = 0.46f; // stones up to some 55 cm have 450 triangles even near by, larger ones 2200
     static void Boulders()
     {
         // Read the forest's stones once: the middle level for near, the last for far.
@@ -816,8 +826,9 @@ public static class StreamBuilder
             }
             var round = Box(1);
             float size = wide * 2 / (round.size.x + round.size.z), need = (top - y + 0.12f) / (round.size.y * size);
-            size *= Mathf.Clamp(need, 1, 1.2f); // drawn up only, it was a post, its grain in long stripes
-            float flat = Mathf.Clamp(need / Mathf.Clamp(need, 1, 1.2f), 0.75f, 1.4f);
+            size *= Mathf.Clamp(need, 1, 1.35f); // drawn up only, it was a post, its grain in long stripes
+            float flat = Mathf.Clamp(need / Mathf.Clamp(need, 1, 1.35f), 0.75f, 1.15f);
+            top = Mathf.Max(top - 0.2f, Mathf.Min(top, y - 0.05f + round.size.y * size * flat)); // rather lower than hanging in the air
             put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, top - Box(flat).max.y * size, p.y), turn, new Vector3(size, size * flat, size)), level, p));
         }
         // Where the brook falls in cascades (Brook.Lay: no Stairs there) the water runs between boulders too, row behind row.
@@ -905,6 +916,9 @@ public static class StreamBuilder
         // The boulders that hold the steps, shoulder to shoulder and dry, with the gaps between them that the water falls through. They part no water in Brook.Pace: the riffles drift as before, and with them the seams the fish know.
         rng = new System.Random(43);
         foreach (var (at, wide, top, level) in lee) Block(at, wide, top, level);
+        // Where the fall lands: one round block in the place of the wall's box (Scans), one over the other.
+        Block(Brook.Place(1.5f, 5), 1.9f, Brook.Floor + 0.55f, Brook.Floor);
+        Block(Brook.Place(-1.1f, 5.5f), 2.1f, Brook.Floor + 0.6f, Brook.Floor);
         int sills = put.Count;
         var holds = Brook.Down.Where(n => n.deep > 0.5f && n.half > 1.5f && n.speed < 1.2f).Select(n => n.at).ToArray(); // where Holding lets fish stand
         rows.Clear();
@@ -918,17 +932,20 @@ public static class StreamBuilder
             for (int g = 0; g <= gaps.Length; g++)
             {
                 float to = g < gaps.Length ? gaps[g] - Gap : k.half + 0.4f, wide = to - from;
-                int many = Mathf.Max(1, Mathf.RoundToInt(wide / 1.5f));
-                for (int b = 0; b < many && wide > 0.25f; b++)
+                // A great one and a small one, now this side and now that: all of a size, row behind row, they were a flight of stairs.
+                bool two = wide > 0.8f, first = rng.Next(2) == 0;
+                float share = two ? R(0.6f, 0.78f) : 1;
+                for (int b = 0; b < (two ? 2 : 1) && wide > 0.25f; b++)
                 {
-                    float off = from + (b + 0.5f) * wide / many;
+                    float own = wide * (b == 0 == first ? share : 1 - share), off = b == 0 ? from + own / 2 : to - own / 2;
+                    if (!two) (own, off) = (wide, (from + to) / 2);
                     Ragged(Brook.Down, i, off, out float place);
                     var q = Between(Brook.Down, Mathf.Max(0, 2 * i + at - place));
-                    var p = q.at + Across(q) * off + q.along * R(-0.12f, 0.12f);
-                    if (holds.Any(h => (h - p).magnitude < wide / many * 0.5f + 0.3f)) continue;
-                    Block(p, wide / many * 1.12f, up + (Mathf.Abs(off) > k.half * 0.8f ? R(0.05f, 0.15f) : R(0.08f, 0.38f)), Mathf.Lerp(down, up, 0.4f), q.along);
-                    great.Add((p, wide / many * 1.12f));
-                    if (rng.NextDouble() < 0.7) lee.Add((p + q.along * (wide / many * 0.5f + R(0.15f, 0.4f)) + Across(q) * R(-0.2f, 0.2f), R(0.22f, 0.4f), down + R(0.02f, 0.12f), down));
+                    var p = q.at + Across(q) * off + q.along * R(-0.2f, 0.25f);
+                    if (holds.Any(h => (h - p).magnitude < own * 0.5f + 0.3f)) continue;
+                    Block(p, own * 1.12f, up + (Mathf.Abs(off) > k.half * 0.8f ? R(0.05f, 0.15f) : own > 0.8f ? R(0.1f, 0.36f) : R(0.04f, 0.2f)), Mathf.Lerp(down, up, 0.4f), q.along);
+                    great.Add((p, own * 1.12f));
+                    for (int l = rng.Next(5) / 2; l > 0; l--) lee.Add((p + q.along * (own * 0.5f + R(0.1f, 0.45f)) + Across(q) * R(-0.35f, 0.35f), R(0.15f, 0.42f), down + R(0, 0.12f), down));
                 }
                 from = to + 2 * Gap;
             }
@@ -940,9 +957,9 @@ public static class StreamBuilder
             else if (Cascade(Brook.Down, i)) { rows.Add(i); Row(i, 0, Brook.Down[i - 1].level, Brook.Down[i + 1].level); i += 2; } // a metre and a half from row to row, or there is no water left between them
         }
         foreach (var (at, wide, top, level) in lee) if (!great.Any(g => (g.at - at).magnitude < g.wide * 0.5f + 0.05f)) Block(at, wide, top, level); // not on the back of the next one
-        Debug.Log($"STREAM {Brook.Down.Count(k => k.step > 0)} steps, {Brook.Down.Where(k => k.step > 0).Min(k => k.step):0.00} to {Brook.Down.Max(k => k.step):0.00} m, held by {put.Count - sills} stones, {put.Skip(sills).Sum(s => shapes[s.kind][s.at.lossyScale.x < 0.37f ? 2 : 1].mesh.triangles.Length / 3)} triangles near; a stone has {shapes.Average(s => s[1].mesh.triangles.Length / 3):0} or {shapes.Average(s => s[2].mesh.triangles.Length / 3):0}");
+        Debug.Log($"STREAM {Brook.Down.Count(k => k.step > 0)} steps, {Brook.Down.Where(k => k.step > 0).Min(k => k.step):0.00} to {Brook.Down.Max(k => k.step):0.00} m, held by {put.Count - sills} stones, {put.Skip(sills).Sum(s => shapes[s.kind][s.at.lossyScale.x < Little ? 2 : 1].mesh.triangles.Length / 3)} triangles near; a stone has {shapes.Average(s => s[1].mesh.triangles.Length / 3):0} or {shapes.Average(s => s[2].mesh.triangles.Length / 3):0}");
         rng = before;
-        Debug.Log($"STREAM stones in the riffles {put.Count - riffles} ({put.Skip(riffles).Count(s => s.at.lossyScale.x >= 0.37f)} cast shadows far off, {put.Skip(riffles).Sum(s => shapes[s.kind][s.at.lossyScale.x < 0.37f ? 2 : 1].mesh.triangles.Length / 3)} triangles near), all {put.Count}; riffles at {string.Join(" ", Brook.Down.Where((k, i) => i > 20 && k.fan < 0.5f && Riffle(k) >= 0.3f && Riffle(Brook.Down[i - 1]) < 0.3f).Select(k => k.s.ToString("0")))} m");
+        Debug.Log($"STREAM stones in the riffles {put.Count - riffles} ({put.Skip(riffles).Count(s => s.at.lossyScale.x >= Little)} cast shadows far off, {put.Skip(riffles).Sum(s => shapes[s.kind][s.at.lossyScale.x < Little ? 2 : 1].mesh.triangles.Length / 3)} triangles near), all {put.Count}; riffles at {string.Join(" ", Brook.Down.Where((k, i) => i > 20 && k.fan < 0.5f && Riffle(k) >= 0.3f && Riffle(Brook.Down[i - 1]) < 0.3f).Select(k => k.s.ToString("0")))} m");
 
         // Pieces of 15 metres, each one mesh for each picture: of larger ones too much lay behind the eye or too far off for its finer stones.
         int n = 0;
@@ -958,11 +975,11 @@ public static class StreamBuilder
                 {
                     // Far off the small ones are drawn by themselves and cast no shadow.
                     int skin = look % 2;
-                    bool Little(Matrix4x4 at) => level == 1 && at.lossyScale.x < 0.37f;
+                    bool Alone(Matrix4x4 at) => level == 1 && at.lossyScale.x < Little;
                     var s = new Shape();
-                    foreach (var (kind, at, water, _) in piece.Where(p => p.kind < 6 == (skin == 0) && Little(p.at) == look > 1))
+                    foreach (var (kind, at, water, _) in piece.Where(p => p.kind < 6 == (skin == 0) && Alone(p.at) == look > 1))
                     {
-                        var (mesh, turn) = shapes[kind][at.lossyScale.x < 0.37f ? 2 : level + 1];
+                        var (mesh, turn) = shapes[kind][at.lossyScale.x < Little ? 2 : level + 1];
                         var m = at * Matrix4x4.TRS(Vector3.zero, turn.rotation, turn.lossyScale);
                         int first = s.points.Count;
                         var normals = mesh.normals;
@@ -1168,7 +1185,12 @@ public static class StreamBuilder
             s.uvs.Add(new Vector2(l.x, l.y) / 5);
             s.colours.Add(default);
         }
-        var t = part.sharedMesh.triangles;
+        // Without the block that stood right under the fall: a box with a flat lid. A round one lies there now (Boulders).
+        var local = part.sharedMesh.vertices.Select(v => turn.MultiplyPoint3x4(v)).ToArray();
+        bool Box(int v) => local[v].x is > 0.2f and < 2.9f && local[v].z is > 3.9f and < 6.6f && local[v].y < 1.4f;
+        var all = part.sharedMesh.triangles;
+        var t = Enumerable.Range(0, all.Length / 3).Where(f => !(Box(all[f * 3]) && Box(all[f * 3 + 1]) && Box(all[f * 3 + 2]))).SelectMany(f => new[] { all[f * 3], all[f * 3 + 1], all[f * 3 + 2] }).ToArray();
+        Debug.Log($"STREAM left out {(all.Length - t.Length) / 3} triangles of the box under the fall");
         float outward = 0;
         for (int i = 0; i < t.Length; i += 3) outward += Vector3.Dot(new Vector3(Brook.Face.x, 0, Brook.Face.y), Vector3.Cross(s.points[t[i + 1]] - s.points[t[i]], s.points[t[i + 2]] - s.points[t[i]]));
         s.faces.AddRange(outward < 0 ? t.Reverse() : t);

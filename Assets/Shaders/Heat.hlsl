@@ -429,7 +429,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // side below cooks, a third of the way up when the game says turn (by the side's own cooked, so it climbs steadily while one waits).
     float band = 0.55 * saturate(under.y / 0.75); // of the half height from the edge: by the turn the lower third and more
     float ready = onStone * whole * (1 - finny) * step(0.02, band) * smoothstep(1 - band - 0.05, 1 - band + 0.03, abs(rise) + (mottle - 0.5) * 0.06);
-    colour = lerp(colour, float3(0.10, 0.052, 0.018) * (0.85 + 0.3 * lum), ready * 0.9 * (1 - onPan)); // against the bright raw silver, by firelight too
+    colour = lerp(colour, float3(0.10, 0.052, 0.018) * (0.85 + 0.3 * lum), ready * 0.9); // against the bright raw silver, by firelight too; from the very edge in (left to the field there, a silver strip stayed below it)
     float gill = whole * (1 - smoothstep(0.004, 0.012, abs(at.z - 0.8 - 0.03 * high))) * smoothstep(0.6, -0.2, abs(high)); // the gill cover's edge, across behind the head
     colour *= 1 - 0.55 * gill * smoothstep(0.4, 0.8, flank.y);
     // A cut piece of fish: raw it is deeper in colour and glassy, cooked it turns opaque and pale with its flakes and their lines still drawn,
@@ -528,7 +528,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float blisters = Grain(p * _Low.w * 90 + 5);
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.86, 0.3 + 0.45 * field * smoothstep(0.55, 0.8, blisters), smoothstep(0.2, 0.6, flank.y)), onStone * whole * (1 - black));
     // The dull band of the side below climbing the edge, with fat sizzling along it: matt, a few sharp glints.
-    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.28, 0.9, smoothstep(0.86, 0.92, Grain(p * _Low.w * 60 + 13))), ready * (1 - onPan) * (1 - black));
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.28, 0.9, smoothstep(0.86, 0.92, Grain(p * _Low.w * 60 + 13))), ready * (1 - black));
     float glint = whole * smoothstep(0.82, 0.9, Grain(p * _Low.w * 6 + 9)) * smoothstep(0.3, 0.9, brown) * (1 - black);
     surfaceData.perceptualSmoothness = max(surfaceData.perceptualSmoothness, 0.88 * glint);
     surfaceData.perceptualSmoothness = max(surfaceData.perceptualSmoothness, 0.8 * smoothstep(0.2, 0.6, fry.b) * skinFried * (1 - black)); // tight and glossy with fat in patches, where the photograph shines

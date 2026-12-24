@@ -348,6 +348,68 @@ public static class TreeCheck
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
     }
 
+    /// Do an alder's leaves blink in a strong wind? Eight frames some 0.05 s apart, 4 and 15 m from one, with the leaves shrinking away edge-on (above) and without (below). A pixel blinks if it leaps in one frame and is back in the next.
+    public static void Flutter()
+    {
+        Remake();
+        Open();
+        Maps();
+        const int wide = 1600, high = 900, cell = 400;
+        cam.targetTexture = rt = new RenderTexture(wide, high, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.fieldOfView = 65;
+        cam.transform.SetParent(null);
+        var plain = cam.GetComponent<HDAdditionalCameraData>();
+        (plain.antialiasing, plain.allowDynamicResolution) = (HDAdditionalCameraData.AntialiasingMode.SubpixelMorphologicalAntiAliasing, false); // nothing smooths over time: worse than in the game
+        Object.FindAnyObjectByType<Day>().Show(12);
+        Object.FindAnyObjectByType<Wind>().Blow(12);
+        trees.Spawn();
+        var alder = Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.InstanceID).Where(l => l.name == "Alder").OrderBy(l => l.transform.position.x).ThenBy(l => l.transform.position.z).ElementAt(10).transform;
+        var leaves = alder.GetComponentsInChildren<Renderer>().SelectMany(r => r.sharedMaterials).First(m => m.name == "leafy_leaf");
+        float own = leaves.GetFloat("_Thickness");
+        var way = Vector3.ProjectOnPlane(new Vector3(1036, 0, 52) - alder.position, Vector3.up).normalized;
+        // Outside the running game HDRP stops the shaders' clock, but for a camera that belongs to a preview.
+        const System.Reflection.BindingFlags hidden = (System.Reflection.BindingFlags)36;
+        var preview = new GameObject("clock").AddComponent<Camera>();
+        (preview.enabled, preview.cameraType) = (false, CameraType.Preview);
+        var eye = HDCamera.GetOrCreate(cam);
+        typeof(HDCamera).GetField("m_parentCamera", hidden).SetValue(eye, preview);
+        foreach (float away in new[] { 4f, 15f })
+        {
+            cam.transform.position = alder.position + way * away + Vector3.up * 1.65f;
+            cam.transform.LookAt(alder.position + Vector3.up * 3);
+            var sheet = new Texture2D(cell * 8, cell * 2, TextureFormat.RGB24, false);
+            foreach (bool shrinks in new[] { true, false })
+            {
+                leaves.SetFloat("_Thickness", shrinks ? own : 0.501f);
+                var frames = new List<Color[]>();
+                for (int i = -12; i < 8; i++)
+                {
+                    if (i == -12) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
+                    typeof(HDCamera).GetProperty("animateMaterialsTime", hidden).SetValue(eye, 40 + i * 0.05f);
+                    typeof(HDCamera).GetProperty("animateMaterialsTimeLast", hidden).SetValue(eye, 39.95f + i * 0.05f);
+                    cam.Render();
+                    if (i < 0) continue;
+                    RenderTexture.active = rt;
+                    sheet.ReadPixels(new Rect(wide / 2 - cell / 2, high / 2 - cell / 2, cell, cell), i * cell, shrinks ? cell : 0);
+                    RenderTexture.active = null;
+                    frames.Add(sheet.GetPixels(i * cell, shrinks ? cell : 0, cell, cell));
+                }
+                int blinks = 0, leaps = 0;
+                for (int i = 1; i < 7; i++) for (int p = 0; p < cell * cell; p++)
+                {
+                    float a = frames[i - 1][p].grayscale, b = frames[i][p].grayscale, c = frames[i + 1][p].grayscale;
+                    if (Mathf.Abs(b - a) < 0.15f) continue;
+                    leaps++;
+                    if (Mathf.Abs(c - a) < 0.05f) blinks++;
+                }
+                Debug.Log($"FLUTTER {away} m, {(shrinks ? "shrinking" : "as they are")}: leaps {100f * leaps / 6 / cell / cell:0.00} %, of them back at once {100f * blinks / 6 / cell / cell:0.00} %");
+            }
+            leaves.SetFloat("_Thickness", own);
+            File.WriteAllBytes($"{folder}/flutter-{away}.jpg", sheet.EncodeToJPG(93));
+        }
+        Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
     /// The tallest drowned fir from 20 to 80 m in twelve steps, to see its side twigs go; then the drowned wood at dusk and by moonlight.
     public static void TwigsAway()
     {

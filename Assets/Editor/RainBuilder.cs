@@ -93,7 +93,7 @@ public static class RainBuilder
         {
             string path = AssetDatabase.GUIDToAssetPath(guid);
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (!m || m.shader.name is not ("HDRP/Lit" or "WildCamping/Wet") || m.GetFloat("_SurfaceType") != 0 || dry.Any(d => Path.GetFileName(path).Contains(d))) continue;
+            if (!m || m.shader.name is not ("HDRP/Lit" or "WildCamping/Wet") || m.GetFloat("_SurfaceType") != 0 || dry.Any(d => Path.GetFileName(path).Contains(d)) && !path.EndsWith("camp_blanket.mat")) continue; // the hut's blanket is dry, the one on the line is not
             m.shader = wet;
             EditorUtility.SetDirty(m);
             count++;

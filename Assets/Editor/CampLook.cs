@@ -110,9 +110,10 @@ public static class CampLook
             var lantern = GameObject.Find("Lantern light");
             lantern.GetComponent<Light>().enabled = N(1) >= 24 && !w[0].StartsWith("moon");
             lantern.transform.GetChild(0).gameObject.SetActive(N(1) >= 24 && !w[0].StartsWith("moon"));
+            MirrorBuilder.Keep(cam); // or the water mirrors the bare sky: pale bands by moonlight
             for (int i = 0; i < 30; i++)
             {
-                if (i % 10 == 0) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
+                if (i % 10 == 0) MirrorBuilder.Fresh();
                 cam.Render();
                 if (failed) throw new Exception("not drawn: " + w[0]);
             }

@@ -209,7 +209,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             float high = bed.g * 0.35 + large.g * 0.65;
             float strewn = smoothstep(0.52, 0.7, looks[1].mask.b) * saturate(drift.r * 3 - 0.5); // the topmost needles lie on the moss
             float edge = grown + (tuft.r * 0.6 + tuft.b * 0.4 - 0.5) * 0.9 + (drift.b - 0.5) * 0.3 + (high - 0.72) * 0.14 + (0.5 - looks[1].mask.b) * 0.1, moss = smoothstep(0, 0.05, edge) * (1 - 0.8 * strewn), deep = smoothstep(0, 0.16, edge);
-            float3 green = lerp(float3(0.014, 0.021, 0.004), lerp(float3(0.037, 0.047, 0.007), float3(0.056, 0.053, 0.009), saturate(tuft.g * 1.2 + drift.a * 0.8 - 0.6)), bed.r);
+            float3 green = lerp(float3(0.013, 0.021, 0.007), lerp(float3(0.032, 0.045, 0.014), float3(0.044, 0.051, 0.016), saturate(tuft.g * 1.2 + drift.a * 0.8 - 0.6)), bed.r);
             looks[1].colour *= 1 - 0.5 * SkyShare() * saturate(1 + edge / 0.04) * (1 - moss);
             looks[1].colour = lerp(looks[1].colour, green * lerp(0.5, 1.12, smoothstep(0.15, 0.85, high)) * lerp(0.65, 1.05, deep), moss);
             looks[1].slope = lerp(looks[1].slope, float3(bed.b - 0.5, 0, bed.a - 0.5) * 0.9 + float3(large.a - 0.5, 0, large.b - 0.5) * 3 + float3(tuft.r - tuft.a, 0, tuft.b - tuft.g), moss);

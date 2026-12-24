@@ -218,7 +218,7 @@ public static class WorldBuilder
         water.scatteringColor = new Color(0.02f, 0.16f, 0.17f).linear;
         water.maxRefractionDistance = 0.6f;
         water.absorptionDistance = 12; // at 4 a fish 15 cm down and 4 m off was not to be seen: HDRP measures along the unbent line of sight and applies it twice
-        water.caustics = true;
+        water.caustics = false; // LightNet.hlsl draws them, the water asks for them itself (WaterLighting.compute)
     }
 
     static void Sun()

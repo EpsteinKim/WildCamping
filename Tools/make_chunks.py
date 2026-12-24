@@ -8,10 +8,10 @@ from mathutils import Vector, Matrix
 args = sys.argv[sys.argv.index('--') + 1:]
 src, out = os.path.abspath(args[0]), os.path.abspath(args[1])
 
-def body(kind):
+def body(kind, lod=1):
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     bpy.ops.import_scene.fbx(filepath=f'{src}/{kind}.fbx')
-    o = bpy.data.objects[f'{kind}_LOD1']
+    o = bpy.data.objects[f'{kind}_LOD{lod}']  # the pot's small pieces from LOD1; the stone's, seen close and held, from LOD0
     for m in list(o.modifiers): o.modifiers.remove(m)  # its rest shape
     me = o.data.copy(); me.transform(o.matrix_world)
     return me
@@ -81,3 +81,11 @@ piece('trout', trout, 0.40, 0.136, 0.33, 'chunk_trout_mid')
 piece('trout', trout, 0.66, 0.136, 0.33, 'chunk_trout_tail')
 crucian = body('crucian')
 piece('crucian', crucian, 0.42, 0.18, 0.25, 'chunk_crucian_mid')
+# For the hot stone a fish too long for a row is cut across into two pieces with the skin on, 10 to 11 cm each at a 40 cm trout,
+# lying on their flank (HotStone): behind the head and the middle; the tail end goes with the guts.
+trout = body('trout', 0)
+piece('trout', trout, 0.22, 0.26, 0.40, 'chunk_trout_stone_front')
+piece('trout', trout, 0.48, 0.26, 0.40, 'chunk_trout_stone_back')
+crucian = body('crucian', 0)
+piece('crucian', crucian, 0.26, 0.30, 0.32, 'chunk_crucian_stone_front')
+piece('crucian', crucian, 0.56, 0.24, 0.32, 'chunk_crucian_stone_back')

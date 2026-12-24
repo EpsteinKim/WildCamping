@@ -219,6 +219,42 @@ public static class CampLifeCheck
     /// Cooking from the player's eye with what the game says under each picture (LIFE SHOT lines): the hot stone and the stew, noon and night,
     /// five pictures a run (A, then B; B plays A again without drawing it).
     public static void StoneNoonA() { at = 12; Stone(0); }
+    /// Grey, to see the size before the pieces are made: two chunks of a 40 cm trout cut across and two of a 32 cm crucian on the laid stone,
+    /// on their flank, and a whole 35 cm trout (0.5 kg) beside them, from the kneeling eye.
+    public static void ChunkSizes()
+    {
+        at = 12;
+        Open();
+        Burn();
+        var slab = player.GetComponent<HotStone>();
+        var mid = slab.laid.position;
+        var side = (mid - Hearth); side.y = 0; side = side.normalized;
+        Stand(mid + side * 0.85f, slab.slab.position);
+        Play(0.1f, use: true); Play(5); Look(mid); Play(1);
+        var grey = new Material(Shader.Find("HDRP/Lit"));
+        grey.SetColor("_BaseColor", new Color(0.55f, 0.55f, 0.55f));
+        void Lay(string path, float x, float z, float scale)
+        {
+            var model = (GameObject)Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path));
+            foreach (var r in model.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(_ => grey).ToArray();
+            var box = new Bounds(); bool first = true;
+            foreach (var r in model.GetComponentsInChildren<Renderer>()) { if (first) box = r.bounds; else box.Encapsulate(r.bounds); first = false; }
+            model.transform.localScale *= scale;
+            // On its flank: the thickness (x) upward, the length (z) along the stone's width.
+            model.transform.rotation = slab.slab.rotation * Quaternion.LookRotation(Vector3.right, Vector3.forward) ;
+            model.transform.position = slab.slab.TransformPoint(new Vector3(x, 0, z)) + Vector3.up * (box.extents.x * scale + 0.005f);
+        }
+        Lay("Assets/Art/Camp/chunk_trout_stone_front.fbx", -0.118f, -0.1f, 1);
+        Lay("Assets/Art/Camp/chunk_trout_stone_back.fbx", 0.118f, -0.1f, 1);
+        Lay("Assets/Art/Camp/chunk_crucian_stone_front.fbx", -0.118f, 0, 1);
+        Lay("Assets/Art/Camp/chunk_crucian_stone_back.fbx", 0.118f, 0, 1);
+        var trout = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Fish/trout.fbx");
+        var size = trout.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.size;
+        Lay("Assets/Art/Fish/trout.fbx", 0, 0.1f, 0.35f / Mathf.Max(size.x, Mathf.Max(size.y, size.z)));
+        Play(0.5f); Look(mid); Play(0.3f);
+        Shot("chunk-sizes-noon", 20, 50);
+        Debug.Log("LIFE DONE");
+    }
     public static void StoneNoonB() { at = 12; Stone(1); }
     public static void StoneNightA() { at = 21.5; Stone(0); }
     public static void StoneNightB() { at = 21.5; Stone(1); }

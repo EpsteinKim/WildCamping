@@ -559,9 +559,11 @@ public class Climber : MonoBehaviour
         if (Sim.Drop > 0.5f) fell ??= both ? "두 손을 함께 떼어 떨어졌다. 손은 한 번에 하나씩 옮기세요" : "손을 놓아 떨어졌다. 한 손은 늘 바위를 잡고 있으세요"; else fell = null;
         if (dead) { falls.Die(fell); return; }
         walker.enabled = true;
+        Hint.Over(); // it spoke of hanging on the rock
         if (fell != null) Hint.Explain(fell);
-        else if (over && Physics.Raycast(eye.position + Vector3.up, -Sim.Out, 3)) Hint.Once("climb ledge", "중간 턱에 올라섰다. 위쪽 바위로 다가가 E를 누르면 이어서 오릅니다. 걸어 내려가는 길은 꼭대기에 있습니다");
-        else if (over) Hint.Once("climb over", "꼭대기에 섰다. 내려갈 때는 뛰어내리지 말고, 뒤쪽 비탈로 돌아서 걸어 내려가세요");
+        // Rock goes on behind the ledge, some way in; the trees on the top do not count.
+        else if (over && System.Array.Exists(Physics.RaycastAll(eye.position + Vector3.up, -Sim.Out, 8, ~0, QueryTriggerInteraction.Ignore), h => h.normal.y < 0.5f && h.collider is not CapsuleCollider)) { if (Hint.First("climb ledge")) Hint.Explain("중간 턱에 올라섰다. 위쪽 바위로 다가가 E를 누르면 이어서 오릅니다. 걸어 내려가는 길은 꼭대기에 있습니다"); }
+        else if (over && Hint.First("climb over")) Hint.Explain("꼭대기에 섰다. 내려갈 때는 뛰어내리지 말고, 뒤쪽 비탈로 돌아서 걸어 내려가세요");
         falls.Land(Sim.Drop);
     }
 

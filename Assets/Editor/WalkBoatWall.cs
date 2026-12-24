@@ -145,12 +145,12 @@ public static partial class WalkCheck
     }
 
     /// Onto the rock where the chalk begins, and the holds it shows from there.
-    static System.Collections.Generic.List<(int hand, Hold hold)> Up(Transform cliff)
+    static System.Collections.Generic.List<(int hand, Hold hold)> Up(Transform cliff, bool ledge = false)
     {
-        for (float right = -0.6f; right < 2.2f; right += 0.15f)
+        for (float right = ledge ? -1.5f : -0.6f; right < 2.2f; right += 0.15f)
         {
-            if (!ClimbRoute.Start(cliff, right, 0, out var first) || !Foot(cliff, right)) continue;
-            var way = ClimbRoute.Find(cliff, first[0].Point, first[1].Point, 1.2f, 4.75f);
+            if (!ClimbRoute.Start(cliff, right, ledge ? 5 : 0, out var first) || !Foot(cliff, right, ledge ? 5 : 0)) continue;
+            var way = ClimbRoute.Find(cliff, first[0].Point, first[1].Point, ledge ? 6 : 1.2f, ledge ? 10.3f : 4.75f);
             if (way.Count > 0 && climber.Take()) return way;
         }
         return new();
@@ -174,11 +174,11 @@ public static partial class WalkCheck
     }
 
     /// Before the rock at its foot, an arm's length off; false where there is none.
-    static bool Foot(Transform cliff, float right)
+    static bool Foot(Transform cliff, float right, float up = 0)
     {
         for (float near = 6; near > -6; near -= 0.05f)
         {
-            var chest = cliff.TransformPoint(new Vector3(-right, 1.5f, near));
+            var chest = cliff.TransformPoint(new Vector3(-right, up + 1.5f, near));
             if (!Physics.Raycast(chest, -cliff.forward, out var wall, 0.75f)) continue;
             if (!Physics.Raycast(chest, Vector3.down, out var floor, 3)) return false;
             player.transform.position = floor.point;
@@ -188,7 +188,8 @@ public static partial class WalkCheck
         return false;
     }
 
-    static void OnWall(float hour, int guided, string shot)
+    /// The climber awake at the practice cliff.
+    static Transform AtCliff(float hour, int guided)
     {
         Ready(hour, guided);
         (climber, falls) = (player.GetComponent<Climber>(), player.GetComponent<Falls>());
@@ -198,6 +199,52 @@ public static partial class WalkCheck
         climber.Sim.Happened += (e, at, s) => { if (e is ClimbEvent.Slip or ClimbEvent.Bump) Debug.Log($"WALK {clock:0.0} s {e} {s:0.0}"); };
         var cliff = GameObject.Find("Practice cliff").transform;
         if (!cliff.Find("Chalk")) ChalkBuilder.Add(cliff.gameObject);
+        return cliff;
+    }
+
+    /// Up over the ledge to the top as the chalk shows, then the two falls that nobody asks for: what is said. Tools/unity.sh WalkCheck.WallTop "WALKED".
+    public static void WallTop()
+    {
+        var cliff = AtCliff(11, 2);
+        var l = climber.Sim.Limbs;
+        void Climb(System.Collections.Generic.List<(int hand, Hold hold)> way, int most = 99)
+        {
+            foreach (var (hand, hold) in way.Take(most))
+                for (int i = 0; i < 3 && climber.Climbing && climber.Sim.State == ClimbState.OnWall; i++)
+                {
+                    Hang(0.5f, new ClimbInput { Rise = 1 });
+                    Reach(hand, hold.Point, 1);
+                    if (l[hand].On && (l[hand].At - hold.Point).magnitude < 0.12f) break;
+                }
+        }
+        void Over(string what)
+        {
+            for (float t = 0; t < 5 && climber.Climbing; t += Dt) Hang(Dt * 0.5f, new ClimbInput { Rise = 1 });
+            Hang(4); Hangs(what); Shot(what == "on the ledge" ? "t1-ledge" : "t2-top"); Hang(12);
+        }
+        Climb(Up(cliff)); Over("on the ledge");
+        Climb(Up(cliff, true)); Over("on the top");
+        // Hanging by one tired arm: does the hand open by itself, and how soon?
+        foreach (bool tired in new[] { true, false })
+        {
+            foreach (var limb in l) limb.Strength = 1;
+            Climb(Up(cliff, tired), 5); Hangs(tired ? "arms give out" : "shallow edge");
+            if (tired) { l[0].Strength = l[1].Strength = 0.02f; float from = clock; for (float t = 0; t < 20 && climber.Climbing; t += Dt) Hang(Dt * 0.5f, new ClimbInput { Left = true }); Hangs($"one arm for {clock - from:0} s"); }
+            // Nothing holds any more: only to see the words.
+            for (float t = 0; t < 4 && climber.Climbing && climber.Sim.State == ClimbState.OnWall; t += Dt)
+            {
+                foreach (var limb in l) { var h = limb.Hold; h.Quality = 0; limb.Hold = h; if (limb == l[2] || limb == l[3]) limb.State = LimbState.Free; }
+                l[0].Strength = l[1].Strength = tired ? 0 : 1;
+                Hang(Dt * 0.5f);
+            }
+            Hangs("off"); Hang(3); Shot(tired ? "t3-tired" : "t4-slipped"); Hang(14); Hangs("after it");
+        }
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    static void OnWall(float hour, int guided, string shot)
+    {
+        var cliff = AtCliff(hour, guided);
         foreach (var (what, up, into) in new[] { ("the top", 10.6f, 6f), ("the ledge", 4.5f, 2.6f) }) WayDown(cliff, what, cliff.position + Vector3.up * up - cliff.forward * into);
         Stand(cliff.position + cliff.forward * 8, cliff.position + Vector3.up * 3); Play(1); Shot(shot + "1-cliff");
         void Drawn(string name) { player.GetComponent<StandInLegs>().Draw(); Shot(shot + name); }

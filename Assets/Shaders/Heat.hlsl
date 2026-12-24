@@ -1,4 +1,6 @@
 #include "Assets/Shaders/Fire.hlsl"
+// Bend: how far the free end (the head; the hand has the tail) droops, in the mesh's own units (HotStone bends the mesh by it while held).
+float4 _Bend;
 
 #ifdef _CHARRED
 // x: burnt 0..1, y: glow 0..1, z: own offset into the noise, w: 1 for the loose coals, -1 for twigs
@@ -20,9 +22,6 @@ float4 _Left, _Right, _Low, _High;
 // Eaten: how far each of three bites has come (the back behind the head, the back towards the tail, the belly); w 1 on the skeleton, which shows only where the flesh is gone.
 // Spine: height of the backbone at the tail and at the snout, in fish lengths above Low; z 1 for white flesh, 0 for a trout's.
 float4 _Eaten, _Spine;
-// Bend: how far the free end (the head; the hand has the tail) droops, in the mesh's own units (HotStone bends the mesh by it while held).
-float4 _Bend;
-float3 Unbent(float3 p) { float t = saturate((p.z - _Low.z) * _Low.w); return p - _Bend.xyz * t * t; } // back to the straight fish all the drawing is laid on
 
 // How far inside the flesh that is left, in fish lengths. Below 0 it has been eaten. Head and tail stay.
 float Flesh(float3 p)
@@ -47,6 +46,11 @@ float Flesh(float3 p)
     return min(away.x, min(away.y, away.z)) + torn;
 }
 #endif
+#if defined(_ROASTED)
+float3 Unbent(float3 p) { float t = saturate((p.z - _Low.z) * _Low.w); return p - _Bend.xyz * t * t; }
+#else
+float3 Unbent(float3 p) { return p; }
+#endif // back to the straight fish all the drawing is laid on
 #ifdef _BROTH
 // Broth: colour, and how far it hides the bottom. Boil: x 0 still to 1 rolling, y oil, z how far it was stirred round.
 float4 _Broth, _Boil;

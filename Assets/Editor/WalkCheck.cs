@@ -950,7 +950,7 @@ public static partial class WalkCheck
         if (!sim.Lit) { Await("불 붙이기", 20); Play(0.1f, true); Play(1.6f); Shot(shot + "3-match"); Step("match"); Until(() => sim.Lit, 10); }
         Play(6);
         var stool = Object.FindObjectsByType<CampSpot>(FindObjectsInactive.Exclude).Where(s => s.kind == CampSpot.Kind.Seat).OrderBy(s => (s.transform.position - fire).sqrMagnitude).First().transform.position;
-        Walk(stool, 1.2f); Look(stool + Vector3.up * 0.3f); Await("앉기", 10); Play(0.1f, true); Play(2); Look(fire + Vector3.up * 0.2f); Play(4); Step("sits by the fire"); Shot(shot + "4-warming");
+        Walk(stool, 1.2f); Look(stool + Vector3.up * 0.3f); Await("앉기", 10); Play(0.1f, true); Play(2); Look(fire + Vector3.up * 0.2f); Play(4); Step($"sits by the fire, warmth {Warmth.Level:0.00}"); Shot(shot + "4-warming"); Play(60); Step($"a minute later, warmth {Warmth.Level:0.00}");
         // The stick, while the hands are held out.
         Await("물고기 굽기", 10); Play(0.1f, true); Play(1.5f); Step(camper.Cooking != null ? "OK the stick is taken from the glow" : "WRONG no stick");
         Close();
@@ -1006,6 +1006,7 @@ public static partial class WalkCheck
     {
         Vector3 fire = Evening(20.95f, guided);
         string shot = guided == 0 ? "o-bare-" : "o";
+        ByPad(guided > 0);
         Keep("ate", "bait"); foreach (var key in new[] { "fed", "light here", "cook here", "wood here", "night", "lamp in hand", "hatch", "bait" }) Hint.First(key);
         foreach (var log in camper.fire.Sim.Logs) (log.Burnt, log.Caught) = (0.5f, 1);
         camper.fire.Sim.Light();
@@ -1015,7 +1016,9 @@ public static partial class WalkCheck
         Step("one caught by night"); Play(10);
         angler.PutOn(Food.Scrap); Shore(); Cast(); Until(() => Day.Hour > 22.5f, 420); Step("half past ten"); Shot(shot + "3-late");
         angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 60); Play(0.2f); angler.Reel = false; Play(1);
-        Look(fire + Vector3.up * 0.4f); Play(4); Step("turns to the camp"); Shot(shot + "4-back");
+        var lamp = player.GetComponent<Lantern>().lantern;
+        Walk(lamp.position, 1.4f); Look(lamp.position + Vector3.up * 0.12f); Await("등불 들기", 10); Play(0.1f, true); Play(1);
+        Walk(fire, 14); Look(fire + Vector3.up * 0.4f); Play(4); Step("the way back, lantern in hand"); Shot(shot + "4-back");
         Close();
     }
 

@@ -890,7 +890,7 @@ public static class PlacesBuilder
                 // What was torn off it lies about on the stones, pale and red-brown, with a plate of bark.
                 var bark = AssetDatabase.LoadAssetAtPath<Material>(World + "dead_tree_trunk.mat");
                 var heart = Skin("rotten_heart", "Cover/rotten_heart_d.jpg", "Cover/rotten_heart_n.jpg", 0.12f);
-                heart.SetColor("_BaseColor", new Color(0.92f, 0.8f, 0.66f)); // damp: white it was plaster
+                heart.SetColor("_BaseColor", new Color(0.88f, 0.8f, 0.7f)); // damp: white it was plaster, any redder and it was fresh pine
                 GameObject Piece(string model, float big, Vector2 at, float up_, Quaternion turn)
                 {
                     var piece = Model(model, (name_, _) => name_ == "split" ? heart : bark);
@@ -1050,7 +1050,7 @@ public static class PlacesBuilder
                 float turn = girth + i * 72 + (i * 37 % 23 - 11), big = 0.5f + (i * 7 % 5) * 0.07f;
                 var from_ = stones[i % 4][Mathf.Min(level + 1, 2)];
                 var p = at + new Vector2(Mathf.Sin(turn * Mathf.Deg2Rad), Mathf.Cos(turn * Mathf.Deg2Rad)) * (0.09f + big * 0.12f);
-                return new CombineInstance { mesh = from_.GetComponent<MeshFilter>().sharedMesh, transform = sign.worldToLocalMatrix * Matrix4x4.TRS(On(p, 0.03f * big), Quaternion.Euler(180, turn * 3, 0), Vector3.one * big) * from_.localToWorldMatrix };
+                return new CombineInstance { mesh = from_.GetComponent<MeshFilter>().sharedMesh, transform = sign.worldToLocalMatrix * Matrix4x4.TRS(On(p, 0.085f * big), Quaternion.Euler(180, turn * 3, 0), Vector3.one * big) * from_.localToWorldMatrix };
             }).ToArray());
             AssetDatabase.CreateAsset(foot, World + foot.name + ".asset");
             return new[] { StreamBuilder.Put(sign, "signpost", mesh, skin, level < 2), StreamBuilder.Put(sign, "its stones", foot, pile, level == 0) };

@@ -340,7 +340,7 @@ public partial class Angler : MonoBehaviour
                 deep = Species.Bites(spot);
                 // Where a shoal stands the next one is not long in coming.
                 wait = Catches.Count > 0 && Species.Of(Catches[^1].kind) is { shoals: true } && Catches[^1].where == Where() && Save.Clock() - Catches[^1].hours < 1 ? Random.Range(1f, 4f) : Random.Range(5f, 16f);
-                if (deep) { if (Sim.Ledger) Teach("ledger", "봉돌이 바닥에 닿았다. 대 끝이 톡톡 떨다가 끌려가면 왼쪽 버튼으로 챕니다"); else Teach("float", "왼쪽 버튼으로 챕니다: 찌가 쑥 잠기거나 솟아 누울 때"); TeachSpate(); TeachPressure(f); }
+                if (deep) { if (Sim.Ledger) Teach("ledger", "봉돌이 바닥에 닿았다. 낚싯대 끝이 톡톡 떨 때는 기다리고, 쑥 끌려가면 왼쪽 버튼으로 챕니다"); else Teach("float", "찌가 톡톡 흔들릴 때는 기다리고, 쑥 잠기거나 솟아 누우면 왼쪽 버튼으로 챕니다(대를 휙 들기)"); TeachSpate(); TeachPressure(f); }
                 else if (spot.waters == Waters.Stream) Say(Quiet(spot));
                 else if (spot.waters == 0) Say("따뜻한 물이라 물고기가 없다. 줄을 감아 들이고 호수나 개울에 던지세요");
                 else { Say(Shallow); wait = 60; }
@@ -363,12 +363,12 @@ public partial class Angler : MonoBehaviour
                 break;
             case FishingEvent.Spooked: Say(scared ?? Missed(true)); wait = Random.Range(8f, 20f); break;
             case FishingEvent.SpatHook: Say(Missed(false)); PutOn(None); wait = Random.Range(6f, 16f); break;
-            case FishingEvent.Snagged: Teach("snagged", "바위틈에 박혀 줄이 걸렸다. 쏘가리는 걸자마자 오른쪽 버튼으로 세게 감아 돌려세우세요", "바위틈에 박혔다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
-            case FishingEvent.ThrewHook: Teach("threw", "줄이 늘어져 바늘이 빠졌다. 물고기가 다가오면 오른쪽 버튼으로 감아 줄을 팽팽히 두세요", "바늘이 빠졌다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
+            case FishingEvent.Snagged: Teach("snagged", "쏘가리가 바위틈에 박혔다. 다음에는 걸자마자 오른쪽 버튼으로 세게 감으세요", "바위틈에 박혔다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
+            case FishingEvent.ThrewHook: Teach("threw", "줄이 늘어져 바늘이 빠졌다. 물고기가 다가오면 오른쪽 버튼으로 얼른 감으세요", "바늘이 빠졌다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
             case FishingEvent.LineBroke: Parted(); PutOn(None); over = 2.5f; if (Way == Tackle.Lure) LoseLure(); break;
             // Not in the second the float moves, when the eyes must be on it: after the strike or the miss, when the hands are free (Hint.Hold).
             case FishingEvent.Take when Who.nature.lifts && !Sim.Ledger: Hint.Once("lift", "찌가 솟아 누운 것이 붕어의 입질이었다"); break; // the float hint speaks of sinking
-            case FishingEvent.Take when Who.nature == Nature.Digger && Way == Tackle.Float && !Sim.Ledger: Hint.Once("slide", "찌가 천천히 미끄러져 간 것이 메기의 입질이었다. 서두르지 말고 왼쪽 버튼으로 챕니다"); break;
+            case FishingEvent.Take when Who.nature == Nature.Digger && Way == Tackle.Float && !Sim.Ledger: Hint.Once("slide", "찌가 천천히 미끄러져 간 것이 메기의 입질이었다. 그때 왼쪽 버튼으로 챕니다"); break;
             case FishingEvent.Leapt: Burst(0.7f, 5, 0.6f * global::Rings.Heft(kg, Sim.FishVelocity.y)); break;
             case FishingEvent.FellBack: Burst(1 + fish.Length * 2, 9, global::Rings.Heft(kg, Sim.FishVelocity.y)); break;
         }
@@ -493,7 +493,9 @@ public partial class Angler : MonoBehaviour
         // pointing after the fly: held up at 13 degrees the line from the tip still hung down to the water like a pole in front of the eye
         // (Logs/tackle-edit/01-rods-flywater). Up again at once as a cast begins.
         bool resting = Way == Tackle.Fly && Flying && cast != null && !cast.Casting && cast.Wet;
-        lowered = Mathf.MoveTowards(lowered, resting && Lifting <= 0 ? 1 : 0, dt / (resting && Lifting <= 0 ? 0.8f : Lifting > 0 ? 0.5f : 0.15f)); // up with the lift
+        // Up with the lift; struck, up over 0.3 s as a strike lifts the rod (over 0.15 s it stood from the water to upright between two
+        // pictures 0.1 s apart, Logs/tackle-edit/02-rods-flytake).
+        lowered = Mathf.MoveTowards(lowered, resting && Lifting <= 0 ? 1 : 0, dt / (resting && Lifting <= 0 ? 0.8f : Lifting > 0 ? 0.5f : 0.3f));
         // Down for a run over 0.6 s, up again over 1.5 s: turned at once, the hand threw the blank about and the tip, left behind, curled away
         // from the taut line for a moment (an S, 0.1 m against an 8 N pull, TackleCheck.RodRun).
         // Fully down from 0.3 m/s of line going out: a 2 kg trout's rush is no faster, and at half down a run could not be told from holding.
@@ -580,13 +582,14 @@ public partial class Angler : MonoBehaviour
                 // Nothing was pressed: say what frightened it, not that the strike came too soon.
                 scared = stepped ? "발소리에 놀라 달아났다" : "그림자가 물에 드리워 달아났다";
                 if (coming) Sim.Strike();
-                if (wary && splashed) Hint.Once("wary", "개울과 연못의 물고기는 발소리와 그림자에 놀랍니다. 해를 등지지 말고 서서 가만히 기다리세요");
+                if (wary && splashed) Hint.Once("wary", "발소리와 그림자에 놀라 달아납니다. 천천히 다가가 가만히 서서 기다리세요");
                 scared = null;
             }
         }
         stood = transform.position;
         if (Kneeling) LetGo(dt);
         Swap(dt);
+        Stooping(dt);
         ChooseRig(); // the float rod's own: float or lead (TackleTick is for the other rods)
         if (Way != Tackle.Float) TackleTick(dt, pressed);
         // Nothing can ever come there, and the word at the splash is long gone: said again to one who waits.
@@ -847,8 +850,15 @@ public partial class Angler : MonoBehaviour
         // Waiting on the back cast the hand drifts up and back a few centimetres as the loop unrolls, never twice the same; it stood dead still.
         // Resting, the hand stays up and comes forward, the cork in the lower right third as filmed: only the rod points down. Lowered 14 cm
         // the hand dragged the sleeve up over it like a knee; Hands lays the forearm level from the right for it instead (FlyRest).
-        at += new Vector3(-0.06f, 0, 0.1f) * Mathf.SmoothStep(0, 1, lowered); // up and forward, the hand and cork in the lower right third as filmed; only the rod points down
-        if (Way == Tackle.Fly && cast != null && cast.Back) at += new Vector3(0, 0.6f, -0.6f) * ((0.035f + 0.025f * Mathf.PerlinNoise(clock * 0.7f, 11)) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 1.2f, cast.Since)));
+        at += new Vector3(0.08f, -0.07f, 0.1f) * Mathf.SmoothStep(0, 1, lowered); // forward, out to the right and low, the hand at 0.66 to 0.75 of the picture as filmed and the forearm in from the corner; only the rod points down
+        // The forward stroke starts from where the drift ended and takes it back over 0.3 s: dropped in one frame, the hand jumped 5 cm forward
+        // as the stroke began and threw a wave into the line.
+        if (Way == Tackle.Fly && cast != null)
+        {
+            if (cast.Back) backDrift = new Vector3(0, 0.6f, -0.6f) * ((0.035f + 0.025f * Mathf.PerlinNoise(clock * 0.7f, 11)) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 1.2f, cast.Since)));
+            else if (!cast.Casting) backDrift = Vector3.zero;
+            at += cast.Back ? backDrift : backDrift * (1 - Mathf.SmoothStep(0, 1, cast.Since / 0.3f));
+        }
 
         // Drawn a little towards a pull; not in a fly cast, where the bent blank would move the very hand that bends it (and it whipped the line off).
         var lean = Flying || Sim == null || Sim.Tension < 1 ? Vector3.zero : Vector3.ClampMagnitude(eye.InverseTransformVector(bend) * 0.06f, 0.06f); // and not with nothing pulling: drawn back for a cast, it moved the hand by the blank's own lag
@@ -911,6 +921,7 @@ public partial class Angler : MonoBehaviour
             float t = Mathf.SmoothStep(0, 1, layBlend);
             rod.SetPositionAndRotation(Vector3.Lerp(rod.position, layButt, t), Quaternion.Slerp(rod.rotation, layTurn, t));
         }
+        if (Exchanging) PutAway();
         return rod.TransformPoint(0, 0, RodLength);
     }
 
@@ -928,6 +939,7 @@ public partial class Angler : MonoBehaviour
     }
     float fightHold; // 0 to 1: the rod up and out to the side for a fight
     float lowered;   // 0 to 1: the fly rod lowered while the line lies on the water
+    Vector3 backDrift; // where the hand had drifted to on the back cast, carried into the forward stroke
     /// 0 to 1: the fly rod resting, pointed down at the fly (Hands lays the forearm level from the right for it).
     public float FlyRest => Way == Tackle.Fly ? Mathf.SmoothStep(0, 1, lowered) : 0;
     float lowered2;  // 0 to 1: the rod down and level while a fish runs
@@ -1385,7 +1397,8 @@ public partial class Angler : MonoBehaviour
         {
             int b = Mathf.Min(end, a + step);
             float hb = Height(line.GetPosition(b));
-            for (int k = a; k <= b; k++) { var p = line.GetPosition(k); p.y = Mathf.Lerp(ha, hb, (k - a) / (float)(b - a)) + Clear; line.SetPosition(k, p); }
+            // A piece already in the air (the fly line's bow down from the tip) stays there: put on the wave it made a step where the bow met the water.
+            for (int k = a; k <= b; k++) { var p = line.GetPosition(k); float on = Mathf.Lerp(ha, hb, (k - a) / (float)(b - a)) + Clear; p.y = p.y > waterAt + 0.02f ? Mathf.Max(p.y, on) : on; line.SetPosition(k, p); }
             (a, ha) = (b, hb);
         }
     }
@@ -1428,6 +1441,11 @@ public partial class Angler : MonoBehaviour
         {
             var to = eye.InverseTransformPoint(Stem.position);
             want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg + Lens.fieldOfView * 0.5f * 0.6f, -22 * Settings.HeadMovement, 0);
+        }
+        else if (laid && layBlend < 0.55f) // and to the hand that lays the rod down
+        {
+            var to = eye.InverseTransformPoint(layButt);
+            want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg + Lens.fieldOfView * 0.5f * 0.5f, -35 * Settings.HeadMovement, 0);
         }
         float next = Mathf.MoveTowards(eyeLifted, want, (Mathf.Abs(want) > Mathf.Abs(eyeLifted) ? 45 : 12) * dt);
         if (walker) walker.Pitch -= next - eyeLifted;

@@ -63,8 +63,8 @@ public class Journal : MonoBehaviour
         if (Time.timeScale == 0 || Cursor.lockState != CursorLockMode.Locked) return;
         near = sheet || Fighting || walker.HandsFull || walker.Seated ? -1 : Nearest();
         if (sheet && notebook && sheet == notebook.Body) { Hint.Offer((Map ? "왼쪽 버튼  표시하기        " : "") + (next.Count > 0 ? "E  다음 장        N  덮기" : "N  덮기")); }
-        else if (sheet) Hint.Offer(next.Count > 0 ? "E 다음 장" : "E 접어 넣기");
-        else if (near >= 0) Hint.Offer("E 읽기");
+        else if (sheet) Hint.Offer(next.Count > 0 ? "E  다음 장" : "E  접어 넣기");
+        else if (near >= 0) Hint.Offer("E  읽기");
         if (Controls.Pressed(Key.E))
         {
             if (sheet) Turn();
@@ -73,7 +73,8 @@ public class Journal : MonoBehaviour
         else if (Controls.Pressed(Key.J))
         {
             if (sheet) { next.Clear(); Turn(); }
-            else if (kept.Count > 0 && Free())
+            else if (kept.Count == 0) Hint.Say("모은 일지가 없습니다. 곳곳에 남은 종이를 보고 E로 읽으면 모입니다");
+            else if (Free())
             {
                 foreach (int page in kept) next.Enqueue(page);
                 if (Complete) next.Enqueue(Last);

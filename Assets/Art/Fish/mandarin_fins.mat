@@ -261,7 +261,7 @@ Material:
     - _TexWorldScaleEmissive: 1
     - _Thickness: 0.2
     - _TransmissionEnable: 1
-    - _TransmissionMask: 1
+    - _TransmissionMask: 0.45
     - _TransparentBackfaceEnable: 0
     - _TransparentCullMode: 2
     - _TransparentDepthPostpassEnable: 0

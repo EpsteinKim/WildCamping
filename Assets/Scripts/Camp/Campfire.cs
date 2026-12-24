@@ -15,6 +15,7 @@ public class Campfire : MonoBehaviour
     public Light cook;
     public Texture3D grain;
     public Texture2D charred;
+    public Texture2D crisp; // fried fish skin, from a photograph (Tools/make_crisp_skin.py), for Heat.hlsl
 
     /// For sound. Crackle gives 0..1 every time the level moves.
     public event Action Ignited, LogLanded, WentOut;
@@ -99,6 +100,7 @@ public class Campfire : MonoBehaviour
         Points(sparks);
         Shader.SetGlobalTexture(GrainId, grain);
         Shader.SetGlobalTexture(CharId, charred);
+        if (crisp) Shader.SetGlobalTexture("_Crisp", crisp);
         for (int i = 0; i < Laid; i++) Lay(null);
         Tick(0);
     }

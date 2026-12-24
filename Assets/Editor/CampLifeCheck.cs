@@ -195,6 +195,7 @@ public static class CampLifeCheck
     public static void TeaLow() { at = 18.6; Tea(); }
     public static void CookingNoon() { at = 12; Cooking(); }
     public static void CookingLow() { at = 18.6; Cooking(); }
+    public static void FireDusk() { at = 19.6; Fire(); } // the wood taken, laid and lit, at dusk, for the grilling sheet (GrillCheck.Story)
     static double at = -1;
 
     internal static void Open()
@@ -241,6 +242,7 @@ public static class CampLifeCheck
             pot.Tick(dt);
             eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
             camper.Tick(dt, use, hold, push, leave, tab, thermos);
+            if (player.TryGetComponent<HotStone>(out var stone)) stone.Step(dt); // its own Update in the game; without it the food on the stone has no colour
             use = tab = thermos = false; push = 0;
             eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
             Physics.simulationMode = SimulationMode.Script;

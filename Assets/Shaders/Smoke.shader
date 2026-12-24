@@ -28,6 +28,7 @@ Shader "WildCamping/Smoke"
             float4 _SunWay;   // towards the sun
             float4 _Hearth;   // xyz: fire, w: candela
             float4 _HungPot;  // a pot over the fire (Pot): xyz its bottom, w its reach; 0 for none
+            float4 _Held;     // a fish held in the fire (Camper): xyz its middle, w its reach; 0 for none
 
             struct In { float3 p : POSITION; float4 colour : COLOR; float2 uv : TEXCOORD0; };
             struct Mid { float4 at : SV_POSITION; float4 colour : COLOR; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; };
@@ -69,7 +70,9 @@ Shader "WildCamping/Smoke"
                 a *= saturate(behind * 2.5) * saturate(i.at.w * 3 - 0.3); // steam stands between the cook's eye (half a metre off) and the pot: it fades only within a hand of the eye
                 // Down among the logs the soft edge leaves smoke only in the gaps between them, where it shows as pale panels: it rises clear of the wood first.
                 float3 low = p - _Hearth.xyz;
-                a *= lerp(lerp(1, smoothstep(0.3, 0.55, low.y), saturate(1.5 - length(low.xz) * 2)), 1, overPot);
+                // Nor the smoke of a fish held in the fire: low among the logs, but it is how one sees the side below burn.
+                float byFish = _Held.w > 0 ? smoothstep(_Held.w * 2.5, _Held.w * 1.2, length(p - _Held.xyz)) : 0;
+                a *= lerp(lerp(1, smoothstep(0.3, 0.55, low.y), saturate(1.5 - length(low.xz) * 2)), 1, max(overPot, byFish));
                 if (a < 0.002) discard;
 
                 float3 v = -GetWorldSpaceNormalizeViewDir(i.world), up = float3(0, 1, 0);

@@ -230,6 +230,26 @@ public static class TarnBuilder
                 for (int i = 1; i < W - 1; i++)
                     if (loose[j, i] > 0) h[j, i] = Mathf.Lerp(was[j, i], (was[j, i] * 4 + (was[j - 1, i] + was[j + 1, i] + was[j, i - 1] + was[j, i + 1]) * 2 + was[j - 1, i - 1] + was[j - 1, i + 1] + was[j + 1, i - 1] + was[j + 1, i + 1]) / 16, loose[j, i]);
         }
+        // A face is an open shell: where the path or another cut has taken the ground from under its rim it would hang in the air.
+        cut = (float[,])h.Clone();
+        int open = slabs.RemoveAll(s => new[] { -0.36f, -0.18f, 0, 0.18f, 0.36f }.Count(o => { var q = s.foot + s.Right * (o * s.Wide) + s.into * (s.Depth - 0.2f); return Ground(new Vector2(q.x, q.z)) < s.foot.y + s.High - 3; }) > 1);
+        // A strip of the mountain a metre thin, left between two cuts, stands like a blade. What stands behind a face stays.
+        int blades = 0;
+        bool Held(Vector2 p) => slabs.Any(s => { var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z); return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide / 2 + 1 && Vector3.Dot(d, s.into) > -1 && Vector3.Dot(d, s.into) < s.Depth + 2.5f; });
+        for (int pass = 0; pass < 3; pass++)
+        {
+            var was = (float[,])h.Clone();
+            for (int j = 2; j < D - 2; j++)
+                for (int i = 2; i < W - 2; i++)
+                {
+                    if (near[j, i] < 0.35f) continue;
+                    float lowest = was[j, i];
+                    foreach (var (dx, dz) in new[] { (2, 0), (0, 2), (2, 2), (2, -2) }) lowest = Mathf.Min(lowest, Mathf.Max(was[j + dz, i + dx], was[j - dz, i - dx]));
+                    var p = new Vector2(X0 + i * cell, Z0 + j * cell);
+                    if ((was[j, i] - lowest) * Landscape.Height > 1.5f && !Kept(p) && !Held(p)) { h[j, i] = lowest; blades++; }
+                }
+        }
+        Debug.Log($"TARN {blades} samples of blades taken away, {open} faces that stood free, {slabs.Count} left");
         data.SetHeights(x0, z0, h);
         Paint(data, near, cell);
 
@@ -366,7 +386,7 @@ public static class TarnBuilder
         return go;
     }
 
-    static Material Grey(Material stone) => Of(stone, "tarn_", new Color(0.66f, 0.75f, 0.96f));
+    static Material Grey(Material stone) => Of(stone, "tarn_", new Color(0.88f, 0.92f, 0.96f)); // Boulder.hlsl has taken most of the brown already: bluer, they lay there like slabs of ice
 
     /// The forest's stone in the colour of the rock of a place.
     internal static Material Of(Material stone, string place, Color colour)

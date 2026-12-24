@@ -404,6 +404,7 @@ public class Hands : MonoBehaviour
             Mix(to, photo, inAir);
         }
         held.Cupped = 1 - open;
+        held.Combed = angler.InArms || angler.Palmed ? 0 : inAir * (1 - open); // the hand over the back lays the dorsal fin down
         to.Wrist += level * new Vector3(0, -0.012f, -0.04f) * open;
         to.Thumb = Vector3.Slerp(to.Thumb, new Vector3(0.6f, -0.35f, 0.8f), open);
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(to.Bend[f, j], HandShape.Loose(f, j, 0), open);

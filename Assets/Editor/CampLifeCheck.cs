@@ -120,6 +120,20 @@ public static class CampLifeCheck
         Debug.Log("LIFE DONE");
     }
 
+    /// The first eight seconds of the fire as the one who lights it sees them, from the match under the wood on, by noon and by night: Logs/camplife/strip-first-*.jpg, a picture every 0.25 s, and three large ones.
+    public static void First()
+    {
+        foreach (var hour in new[] { 12f, 22 })
+        {
+            Open();
+            Stand(Hearth + new Vector3(-0.9f, 0, -0.9f), Hearth + Vector3.up * 0.2f);
+            Hour(hour);
+            Play(1.5f);
+            Play(2, use: true); every = 0.25f; Film(0.75f); Shot($"first-{hour}-a", 20, Settings.Now.fieldOfView); Film(1.25f); Shot($"first-{hour}-b", 20, Settings.Now.fieldOfView); Film(6); Shot($"first-{hour}-c", 20, Settings.Now.fieldOfView); every = 1 / 15f; Sheet($"first-{hour}");
+        }
+        Debug.Log("LIFE DONE");
+    }
+
     /// The light of an hour on scene and hands, and the eye used to it.
     static void Hour(float hour)
     {
@@ -195,7 +209,75 @@ public static class CampLifeCheck
     public static void TeaLow() { at = 18.6; Tea(); }
     public static void CookingNoon() { at = 12; Cooking(); }
     public static void CookingLow() { at = 18.6; Cooking(); }
-    public static void FireDusk() { at = 19.6; Fire(); } // the wood taken, laid and lit, at dusk, for the grilling sheet (GrillCheck.Story)
+    public static void FireDusk() { at = 19.6; Fire(); }
+    /// Cooking from the player's eye with what the game says under each picture (LIFE SHOT lines): the hot stone and the stew, noon and night,
+    /// five pictures a run (A, then B; B plays A again without drawing it).
+    public static void StoneNoonA() { at = 12; Stone(0); }
+    public static void StoneNoonB() { at = 12; Stone(1); }
+    public static void StoneNightA() { at = 21.5; Stone(0); }
+    public static void StoneNightB() { at = 21.5; Stone(1); }
+    public static void StewNoonA() { at = 12; Stew(0); }
+    public static void StewNoonB() { at = 12; Stew(1); }
+    public static void StewNightA() { at = 21.5; Stew(0); }
+    public static void StewNightB() { at = 21.5; Stew(1); }
+
+    static void Moment(string name, int part, int now) { if (part == now) Shot(name + "-" + (at < 18 ? "noon" : "night"), 20, 50); else Debug.Log($"LIFE SHOT {name}-{(at < 18 ? "noon" : "night")} (not drawn) [{offer}]"); }
+    static void Until(System.Func<bool> done, float most) { for (float t = 0; t < most && !done(); t += 0.5f) Play(0.5f); }
+
+    static void Stone(int part)
+    {
+        Open();
+        camper.GiveFish(0.7f);
+        Burn();
+        var stone = player.GetComponent<HotStone>();
+        var mid = stone.laid.position;
+        var side = (mid - Hearth); side.y = 0; side = side.normalized;
+        Stand(mid + side * 0.85f, stone.slab.position);
+        Play(0.3f); Moment("stone-1-before-laid", part, 0);
+        Play(0.1f, use: true); Play(5);
+        Look(mid); Play(20); Moment("stone-2-laid-hot", part, 0);
+        Look(mid); Play(0.1f, use: true); Play(2.5f); Look(mid); Play(0.5f); Moment("stone-3-fish-on", part, 0);
+        Until(() => offer.Contains("거의"), 120); Look(mid); Play(0.3f); Moment("stone-4-cooking-below", part, 0);
+        Until(() => offer.Contains("뒤집"), 150); Look(mid); Play(0.3f); Moment("stone-5-game-says-turn", part, 0);
+        Play(0.1f, hold: true); Play(2.5f); Look(mid); Play(0.3f); Moment("stone-6-turned", part, 1);
+        Until(() => offer.Contains("다 익었"), 200); Look(mid); Play(0.3f); Moment("stone-7-done", part, 1);
+        Until(() => offer.Contains("타기") || offer.Contains("탔"), 200); Look(mid); Play(0.3f); Moment("stone-8-too-long", part, 1);
+        Look(mid); Play(0.1f, use: true); Play(1.5f); Moment("stone-9-eating", part, 1);
+        Debug.Log("LIFE DONE");
+    }
+
+    static void Stew(int part)
+    {
+        Open();
+        var pouch = player.GetComponent<Pouch>();
+        foreach (var f in new[] { Food.Mushroom, Food.Garlic, Food.Mushroom }) pouch.Put(f);
+        camper.GiveFish(0.7f);
+        Burn();
+        Stand(pot.transform.position + new Vector3(0.3f, 0, 1.1f), pot.transform.position + Vector3.up * 0.06f);
+        Play(0.1f); Play(0.8f, use: true);
+        var shore = Hearth;
+        while (ground.SampleHeight(shore) + ground.transform.position.y > 0) shore.x -= 0.25f;
+        Stand(shore, new Vector3(shore.x - 1.8f, 0, shore.z));
+        Play(0.5f); Play(0.8f, use: true); Play(2);
+        Stand(Hearth + new Vector3(-0.95f, 0, -1.0f), Hearth + Vector3.up * 0.3f);
+        Play(0.6f); Play(1, use: true);
+        Look(pot.transform.position + Vector3.up * 0.08f); Play(1); Moment("stew-1-hung-water", part, 0);
+        Play(0.1f, push: -1); Play(0.5f);
+        Look(pot.transform.position + Vector3.up * 0.1f);
+        Play(0.8f, use: true); Play(1); Moment("stew-2-fish-in", part, 0); // the fish
+        Play(0.9f, tab: true);
+        for (int i = 0; i < 3; i++) { Look(pot.transform.position + Vector3.up * 0.08f); Play(0.5f, use: true); }
+        Play(0.8f, tab: true); Play(1); Moment("stew-3-all-in", part, 0);
+        Until(() => pot.Sim.Boil > 0.08f, 300); Look(pot.transform.position + Vector3.up * 0.08f); Play(0.3f); Moment("stew-4-first-bubbles", part, 0);
+        Until(() => pot.Sim.Boil > 0.5f, 300); Look(pot.transform.position + Vector3.up * 0.08f); Play(0.3f); Moment("stew-5-boiling", part, 0);
+        Until(() => offer.Contains("알맞게"), 400); Look(pot.transform.position + Vector3.up * 0.08f); Play(0.3f); Moment("stew-6-done", part, 1);
+        Stand(Hearth + new Vector3(-0.62f, 0, -0.66f), pot.transform.position + Vector3.up * 0.1f);
+        Play(1.2f); Play(1.3f, use: true); Moment("stew-7-ladled", part, 1);
+        Play(1.5f); Look(eye.position + player.transform.forward * 2 - Vector3.up * 1.2f); Play(0.5f); Moment("stew-8-bowl", part, 1);
+        Play(0.1f, hold: true); Play(1.2f); Moment("stew-9-eating", part, 1);
+        Debug.Log($"LIFE stew {pot.Sim.temperature:0} C boil {pot.Sim.Boil:0.00}");
+        Debug.Log("LIFE DONE");
+    } // the wood taken, laid and lit, at dusk, for the grilling sheet (GrillCheck.Story)
     static double at = -1;
 
     internal static void Open()
@@ -284,6 +366,7 @@ public static class CampLifeCheck
         RenderTexture.active = rt;
         image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
         File.WriteAllBytes("Logs/camplife/" + name + ".jpg", image.EncodeToJPG(90));
+        Debug.Log($"LIFE SHOT {name} [{offer}]"); // what the game says as it is taken, for the sheets of the cooking from the player's eye
     }
 
     internal static void Burn()

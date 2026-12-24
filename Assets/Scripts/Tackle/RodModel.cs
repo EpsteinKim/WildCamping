@@ -80,7 +80,9 @@ public class RodModel : MonoBehaviour
             ahead = way;
             bones[i].SetLocalPositionAndRotation(p, turn);
             // Never under 1.3 pixels wide: thinner, the tip broke into dots as it fell between them (up to 12 times, for the last of a 3.7 m tip far off).
-            float thick = eye ? Mathf.Clamp(0.65f * pixel * Vector3.Distance(eye.transform.position, bones[i].position) / radii[i], 1, 12) : 1;
+            // The upper half never under 2: at 1.3 its bend was a dark hair lost before dark water and wood, and the line seemed to hang in the air.
+            float least = Mathf.Lerp(0.65f, 1, Mathf.InverseLerp(0.35f, 0.5f, z / length));
+            float thick = eye ? Mathf.Clamp(least * pixel * Vector3.Distance(eye.transform.position, bones[i].position) / radii[i], 1, 12) : 1;
             fat[i].localScale = new Vector3(thick, thick, 1);
         }
         for (int g = 0; g < guides.Length; g++) guides[g].SetLocalPositionAndRotation(Bent(rings[g], out var way), way);

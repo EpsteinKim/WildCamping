@@ -32,7 +32,7 @@ public class Campfire : MonoBehaviour
     const int Laid = 4;
     const float Candela = 750;
     static readonly int BurnId = Shader.PropertyToID("_Burn"), FireId = Shader.PropertyToID("_Fire"), BoxId = Shader.PropertyToID("_Box"), WindId = Shader.PropertyToID("_Wind"),
-        TimeId = Shader.PropertyToID("_FireTime"), GrainId = Shader.PropertyToID("_Grain"), CharId = Shader.PropertyToID("_Char"), SunId = Shader.PropertyToID("_SunLight"), WayId = Shader.PropertyToID("_SunWay"), HearthId = Shader.PropertyToID("_Hearth");
+        TimeId = Shader.PropertyToID("_FireTime"), GrainId = Shader.PropertyToID("_Grain"), CharId = Shader.PropertyToID("_Char"), SunId = Shader.PropertyToID("_SunLight"), WayId = Shader.PropertyToID("_SunWay"), HearthId = Shader.PropertyToID("_Hearth"), SmallId = Shader.PropertyToID("_Small");
 
     class Wood
     {
@@ -55,7 +55,8 @@ public class Campfire : MonoBehaviour
     readonly Dictionary<Renderer, Vector4> painted = new();
     Light sun;
     Cubemap spread;
-    Vector3 twig;
+    Vector3 twig, touched, middle; // where the match touched it, and the flames' place when the fire is grown
+    Vector2 puff, lasts;
     int placed;
     float clock, crackle, cover, glance;
     double since = double.NaN; // the hour of the save just taken up
@@ -93,6 +94,7 @@ public class Campfire : MonoBehaviour
         sun = RenderSettings.sun;
         if (!sun) foreach (var l in FindObjectsByType<Light>()) if (l.type == LightType.Directional && (!sun || l.intensity > sun.intensity)) sun = l;
         twig = kindling[0].transform.localScale;
+        if (middle == Vector3.zero) (middle, puff, lasts) = (flame.transform.localPosition, new Vector2(smoke.main.startSize.constantMin, smoke.main.startSize.constantMax), new Vector2(smoke.main.startLifetime.constantMin, smoke.main.startLifetime.constantMax));
         // A wide light: the logs right under it would burn out white under a small one (older scenes have 0.12).
         if (glow && glow.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var wide)) wide.shapeRadius = Mathf.Max(wide.shapeRadius, 0.25f);
         // Little of it straight down, or logs, ash and the ring of stones burn out white, and little straight up at the pot's pole; all of it to the sides, for the tent, faces and trees.
@@ -114,9 +116,12 @@ public class Campfire : MonoBehaviour
     /// Candela the fire gives just now, flicker and all.
     public float Lit { get; private set; }
 
-    public bool Light()
+    /// `at`: where in the world a match touches it. There the first small flame stands, and from there it grows over the wood.
+    public bool Light(Vector3? at = null)
     {
         if (!Sim.Light()) return false;
+        touched = at is { } p ? transform.InverseTransformPoint(p) : Vector3.up * 0.1f;
+        touched += Vector3.ProjectOnPlane(touched, Vector3.up).normalized * 0.05f; // at the ends of the twigs, before those of the logs, or the logs hide it
         Ignited?.Invoke();
         return true;
     }
@@ -295,11 +300,15 @@ public class Campfire : MonoBehaviour
         if (!burning) flame.sharedMaterial = burning = new Material(flame.sharedMaterial);
         burning.SetVector(FireId, new Vector4(flames, coals, breeze.x * 0.24f, breeze.z * 0.24f));
         burning.SetVector(BoxId, flame.transform.lossyScale);
+        // From a flame as long as a finger to the whole fire.
+        float grown = Mathf.Clamp01(Sim.Age / 6);
+        Shader.SetGlobalFloat(SmallId, Mathf.Lerp(0.25f, 1, grown)); // the smoke reads it too
+        flame.transform.localPosition = Vector3.Lerp(middle + touched - Vector3.up * 0.08f, middle, grown); // its foot stands 6 cm up
         bool burns = flames + coals > 0.02f;
         if (flame.enabled != burns) flame.enabled = burns;
 
         float flicker = 0.72f + 0.38f * Mathf.PerlinNoise(clock * 5.3f, 0.5f) + 0.18f * (Mathf.PerlinNoise(clock * 13, 4.5f) - 0.5f);
-        float candela = Candela * (flames * flicker + coals * 0.12f);
+        float candela = Candela * (flames * flicker * Mathf.Lerp(0.06f, 1, grown * grown) + coals * 0.12f);
         glow.enabled = candela > 2;
         glow.intensity = candela;
         bool grilling = clock < grillUntil;
@@ -313,6 +322,7 @@ public class Campfire : MonoBehaviour
         if (pot.w > 0) wanted = Mathf.Min(wanted, transform.InverseTransformPoint(pot).y - 0.06f - 0.08f);
         lightHeight = Mathf.MoveTowards(lightHeight < 0 ? wanted : lightHeight, Mathf.Max(wanted, 0.12f), dt * 0.6f);
         glow.transform.localPosition = new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), lightHeight, breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
+        if (grown < 1) glow.transform.localPosition = Vector3.Lerp(touched + Vector3.up * 0.15f, glow.transform.localPosition, grown);
 
         var drift = new Vector3(breeze.x, 0, breeze.z);
         Blow(smoke, drift, 1);
@@ -323,10 +333,15 @@ public class Campfire : MonoBehaviour
         foreach (var w in woods) if (w.log.Caught is > 0.02f and < 0.9f) raw += 0.5f;
         float steam = Sim.Lit ? Sim.Rain * Mathf.Clamp01(flames + coals) : 0;
         Hiss = steam;
-        rate.rateOverTime = Sim.Lit ? 20 + 10 * Mathf.Min(1, raw) + 8 * Mathf.Clamp01(coals - flames) + 12 * steam : 0;
+        rate.rateOverTime = Sim.Lit ? 20 + 20 * (1 - grown) + 10 * Mathf.Min(1, raw) + 8 * Mathf.Clamp01(coals - flames) + 12 * steam : 0;
         var look = smoke.main;
-        look.startColor = new Color(0.62f, 0.62f, 0.63f, 0.12f + 0.2f * Mathf.Min(1, raw) + 0.1f * Mathf.Clamp01(1 - flames * 2) + 0.16f * steam);
-        smoke.transform.localPosition = new Vector3(breeze.x * 0.15f, 0.35f + 0.4f * flames, breeze.z * 0.15f);
+        look.startColor = new Color(0.62f, 0.62f, 0.63f, 0.12f + 0.2f * Mathf.Min(1, raw) + 0.1f * Mathf.Clamp01(1 - flames * 2) + 0.16f * steam + 0.45f * (1 - grown));
+        smoke.transform.localPosition = Vector3.Lerp(touched + Vector3.up * 0.06f, new Vector3(breeze.x * 0.15f, 0.35f + 0.4f * flames, breeze.z * 0.15f), grown);
+        // A thread at first, white from the twigs on and soon torn.
+        look.startLifetime = new ParticleSystem.MinMaxCurve(lasts.x * Mathf.Lerp(0.3f, 1, grown), lasts.y * Mathf.Lerp(0.3f, 1, grown));
+        look.startSize = new ParticleSystem.MinMaxCurve(puff.x * Mathf.Lerp(0.12f, 1, grown), puff.y * Mathf.Lerp(0.12f, 1, grown));
+        var mouth = smoke.shape;
+        mouth.radius = Mathf.Lerp(0.006f, 0.1f, grown);
         var fly = sparks.emission;
         fly.rateOverTime = flames * 9 * gust * gust * 2.5f;
 

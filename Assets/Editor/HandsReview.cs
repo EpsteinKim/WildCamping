@@ -42,16 +42,18 @@ public static partial class HandsCheck
         {
             var walker = player.GetComponent<Walker>();
             walker.Pitch = 8; Gaze(0.5f);
-            angler.Change(Tackle.Lure);
-            Steps("등에 멘 것과 바꾸기", 0.15f, 9);
-            Gaze(0.5f);
+            foreach (var next in new[] { Tackle.Lure, Tackle.Fly, Tackle.Float }) { angler.Change(next); Steps($"등에서 {next}", 0.15f, 10); Gaze(0.5f); }
             var rods = player.GetComponent<Rods>();
             var rest = GameObject.Find("Rod rest").transform;
             player.transform.SetPositionAndRotation(rest.position - rest.forward * 1.25f, Quaternion.LookRotation(rest.forward));
             walker.Pitch = 24; Gaze(1);
-            Set(rods, "spare", (int)Tackle.Float); Call(rods, "Lay", (int)Tackle.Lure);
-            rods.Use(rods.resting[(int)Tackle.Fly].GetComponent<CampSpot>());
-            Steps("받침에서 바꾸기", 0.15f, 11);
+            foreach (var next in new[] { Tackle.Fly, Tackle.Lure, Tackle.Float })
+            {
+                Set(rods, "spare", 3 - (int)angler.Way - (int)next); Call(rods, "Lay", (int)angler.Way);
+                rods.Use(rods.resting[(int)next].GetComponent<CampSpot>());
+                Steps($"받침에서 {next}", 0.15f, 12);
+                Gaze(0.5f);
+            }
         });
         Run(() =>
         {
@@ -92,19 +94,40 @@ public static partial class HandsCheck
         camper.GiveFish(0.4f); Play(0.1f); CampLifeCheck.Look(stone.laid.position); Play(0.1f);
         Steps("돌판에 올리기", 0.4f, 4, () => Play(0.001f, use: true));
         Play(3);
-        camper.fire.Sim.SlabHeat = 170; stone.Pass(90);
+        camper.fire.Sim.SlabHeat = 150; for (int i = 0; i < 400 && stone.On.pieces[0].Down.Is == Doneness.Raw; i++) stone.Pass(0.5f);
         Steps("뒤집기", 0.25f, 7, () => { OnPiece(); Play(0.001f, hold: true); });
         Play(6);
         var piece = stone.On.pieces[0];
-        for (int i = 0; i < 80 && !piece.Edible; i++) { camper.fire.Sim.SlabHeat = 170; stone.Pass(5); }
+        // As one who watches it: turned as soon as a side is done, taken off when both are.
+        void Done(Platter.Piece on) { for (int i = 0; i < 900 && on.Sim.Is == Doneness.Raw; i++) { camper.fire.Sim.SlabHeat = 150; stone.Pass(0.5f); if (on.Down.Is == Doneness.Right) on.turned = !on.turned; } Debug.Log($"DONE {on.food} left {on.left.Is} {on.left.Brown:0.00} right {on.right.Is} {on.right.Brown:0.00}"); }
+        Done(piece);
         Steps("집어 먹기", 0.5f, 5, () => { OnPiece(); Play(0.001f, use: true); });
         foreach (var (name, other) in new[] { ("통째 물고기", new Platter.Piece { food = Food.Fish, kg = 0.12f, kind = "", whole = true }), ("버섯 조각", new Platter.Piece { food = Food.Mushroom, kg = 0.05f }) })
         {
             Play(5); stone.On.pieces.Clear(); Play(0.1f);
             Call(stone, "Add", other); Play(5);
-            for (int i = 0; i < 80 && !other.Edible; i++) { camper.fire.Sim.SlabHeat = 170; stone.Pass(5); if (i == 20) other.turned = true; }
+            Done(other);
             Steps(name + " 집어 먹기", 0.7f, 4, () => { OnPiece(); Play(0.001f, use: true); });
         }
+    }
+
+    /// `Judge`: what is laid beside photographs: each rod at rest and wound, five fish in the hand, the match. The stone is in `Grill`.
+    static void Judge()
+    {
+        Directory.CreateDirectory(folder);
+        foreach (var way in new[] { Tackle.Float, Tackle.Fly, Tackle.Lure })
+            Run(() =>
+            {
+                Take(way); Step(2); Look($"{way} 쉬기", () => Step(1));
+                angler.Reel = true;
+                Look($"{way} 감기", () => Step(1.5f)); Look($"{way} 감기 (이어서)", () => Step(0.2f));
+            });
+        Run(() => { foreach (var (kind, kg) in new[] { ("피라미", 0.02f), ("붕어", 0.3f), ("산천어", 0.3f), ("무지개송어", 0.8f), ("잉어", 2.8f) }) { Land(kind, kg); Look($"{kind} {kg} kg", () => Step(3)); Step(6); } });
+        Camp();
+        camper.fire.Feed(Object.Instantiate(camper.fire.logShapes[0], Hearth + Vector3.up * 0.5f, Quaternion.identity).transform);
+        player.GetComponent<Pouch>().Put(Food.Twigs);
+        Stand(Hearth + new Vector3(-0.9f, 0, -0.9f), Hearth + Vector3.up * 0.2f); Play(1.5f);
+        Look("성냥 긋기", () => Play(0.95f, use: true)); Look("성냥에 불이 붙음", () => Play(0.32f)); Look("성냥 옮기기", () => Play(0.5f)); Look("잔가지에 대기", () => Play(0.9f));
     }
 
     /// `Gives`: fish and finds into the pot, twigs under the wood and berries into the mouth, step by step.

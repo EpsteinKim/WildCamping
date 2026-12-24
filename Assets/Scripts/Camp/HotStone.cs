@@ -296,15 +296,15 @@ public class HotStone : Chore
     /// The elbow beside the hand and a little towards the player, over the stone; and before the mouth, below it to the right.
     static readonly Vector3 Beside = new(0.7f, 0.3f, -0.65f), Below = new(0.62f, -0.6f, -0.5f);
     /// Before the mouth a piece shows its face, in degrees about its length, and its free end points up to the left.
-    const float Lie = -75, Rolled = -20;
+    const float Lie = -75, Flank = -40, Rolled = -20;
 
     /// The fingers come over it from the right and take it at its right end. `raised`: how far it is up before the mouth.
     void Pinch(Shown s, Vector3 middle, Quaternion frame, float closed, float raised = 0)
     {
         if (!pinches.TryGetValue(s.round, out var hold)) pinches[s.round] = hold = new HandHold(tip, new Vector3(0, 0.3f * s.round + 0.011f, 0), Grasp * Vector3.back, Grasp * Vector3.up, s.round, 0.03f);
         // Lifted, the fingers slide to its two faces, the thumb on the near one, so that it is seen whole.
-        if (raised > 0 && !s.piece.whole && hold.Regrip.to == null) hold.Regrip.to = HandHold.Pinch(tip, Vector3.zero, Vector3.left, Quaternion.Euler(Lie + 12, 0, 0) * Vector3.up, Grips.Knob);
-        hold.Regrip.t = s.piece.whole ? 0 : raised;
+        if (raised > 0 && hold.Regrip.to == null) hold.Regrip.to = HandHold.Pinch(tip, Vector3.zero, Vector3.left, Quaternion.Euler((s.piece.whole ? Flank : Lie) + 12, 0, 0) * Vector3.up, Grips.Knob);
+        hold.Regrip.t = raised;
         hold.Elbow = Vector3.Slerp(slab.rotation * Beside, Quaternion.Euler(0, eye.eulerAngles.y, 0) * Below, raised);
         tip.SetPositionAndRotation(middle + frame * Vector3.right * s.far + Vector3.up * (0.22f * (1 - closed) + (s.bodies.Length > 1 ? 0.009f : 0)), frame); // in from above, not through the stone
         hold.Closed = closed;
@@ -390,7 +390,7 @@ public class HotStone : Chore
         if (breath > 0.5f && !done) { done = true; steam.transform.position = at; steam.Emit(10); }
         float down = s.piece.whole ? Ease(end + 0.35f, gone, t) : 0; // only bones are left to put down
         at += Vector3.down * (0.5f * down) + before * Vector3.forward * (0.02f * breath);
-        var lie = Quaternion.AngleAxis(s.piece.whole ? Mathf.Lerp(140, -40, Ease(1.75f, 2.1f, along)) : Lie, Vector3.right) * s.rest;
+        var lie = Quaternion.AngleAxis(s.piece.whole ? Mathf.Lerp(180 + Flank, Flank, Ease(1.75f, 2.1f, along)) : Lie, Vector3.right) * s.rest;
         var middle = Vector3.Lerp(start.position, at, raised) + Vector3.up * (0.06f * Mathf.Sin(Mathf.PI * raised));
         if (s.bodies[i].gameObject.activeSelf) Set(s, i, middle, Quaternion.Slerp(start.rotation, before * Quaternion.Euler(0, 0, Rolled) * lie, raised)); // its free end up, for the hand has it from below
         Pinch(s, middle, Quaternion.Slerp(slab.rotation, before * Quaternion.Euler(-12, 0, Rolled), raised), Ease(0, held, t) * (1 - (s.piece.whole ? 0 : Ease(end - 0.3f, gone, t))), raised);
@@ -523,8 +523,8 @@ public class HotStone : Chore
             s.rest = Quaternion.LookRotation(Vector3.left, Vector3.forward);
             s.high = box.extents.x * s.size;
             s.places = new[] { place + Vector3.up * s.high };
-            s.round = piece.whole ? 0.024f : 0.026f;
-            s.far = box.extents.z * s.size - (piece.whole ? 0.28f * box.size.z * s.size : 0.022f);
+            s.round = piece.whole ? 0.02f : 0.026f; // at the root of the tail
+            s.far = box.extents.z * s.size - (piece.whole ? 0.17f * box.size.z * s.size : 0.022f);
             return s;
         }
         if (piece.food is Food.Mushroom or Food.Garlic)

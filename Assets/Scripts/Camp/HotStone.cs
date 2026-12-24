@@ -484,7 +484,7 @@ public class HotStone : Chore
         float smoke = Mathf.Max(On.Smoke, smoky != null ? most : 0);
         rate.rateOverTime = On.Steam * 12 + smoke * 40 + dancing * 26;
         var main = steam.main;
-        float grey = Mathf.Lerp(0.92f, 0.5f, smoke);
+        float grey = Mathf.Lerp(0.92f, 0.72f, smoke); // fish smoke is a pale blue-grey, seen against the dark stone
         main.startColor = new Color(grey, grey, grey, Mathf.Clamp(0.22f * On.Steam + 0.6f * smoke + 0.3f * dancing + 0.25f * spit, 0.06f, 0.55f));
 
         // Wet stone is dark and shines; heat drives the damp out and leaves it pale.

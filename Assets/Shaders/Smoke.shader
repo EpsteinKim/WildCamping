@@ -70,13 +70,14 @@ Shader "WildCamping/Smoke"
                     a = lerp(a, steam, steamy);
                 }
                 a *= i.colour.a;
-                a *= saturate(behind * lerp(2.5, 15, young)) * saturate(i.at.w * 3 - 0.3); // steam stands between the cook's eye (half a metre off) and the pot: it fades only within a hand of the eye
+                // Nor the smoke off the hot stone at the fire's edge: by night it is all that shows a piece burning underneath, and it rises straight
+                // at the kneeling cook from a hand over the stone, so it may not wait for the stone's depth to fall behind before it shows.
+                float bySlab = _Slab.w > 0 ? smoothstep(_Slab.w * 1.6, _Slab.w, length(p - _Slab.xyz)) : 0;
+                a *= saturate(behind * lerp(2.5, 15, max(young, bySlab))) * saturate(i.at.w * 3 - 0.3); // steam stands between the cook's eye (half a metre off) and the pot: it fades only within a hand of the eye
                 // Down among the logs the soft edge leaves smoke only in the gaps between them, where it shows as pale panels: it rises clear of the wood first.
                 float3 low = p - _Hearth.xyz;
                 // Nor the smoke of a fish held in the fire: low among the logs, but it is how one sees the side below burn.
                 float byFish = _Held.w > 0 ? smoothstep(_Held.w * 2.5, _Held.w * 1.2, length(p - _Held.xyz)) : 0;
-                // Nor the smoke off the hot stone at the fire's edge: by night it is all that shows a piece burning underneath.
-                float bySlab = _Slab.w > 0 ? smoothstep(_Slab.w * 1.6, _Slab.w, length(p - _Slab.xyz)) : 0;
                 a *= lerp(lerp(1, smoothstep(0.3, 0.55, low.y), saturate(1.5 - length(low.xz) * 2)), 1, max(young, max(overPot, max(byFish, bySlab))));
                 if (a < 0.002) discard;
 
@@ -91,7 +92,9 @@ Shader "WildCamping/Smoke"
                 float3 fire = float3(1, 0.36, 0.08) * lerp(1, 1.5, overPot) * _Hearth.w / (dot(off, off) + 0.25) * 0.08;
                 // Close over a blaze at night it would be a white pillar that hides the camp: it stays orange and under the flame.
                 fire *= GetCurrentExposureMultiplier() * (1 + 9 * young); // the first thread stands in its small flame: by night it glows, or it is a dark stripe over the lit stones
-                fire /= 1 + fire.r / lerp(0.35, 0.8, overPot); // lit from below: an orange haze; the steam over a pot brighter than the broth under it, or it only dims it
+                // Smoke between the eye and the fire glows (it scatters forward): the haze over a burning piece on the stone shows against the dark.
+                fire *= 0.6 + 2.4 * pow(saturate(dot(normalize(off), -v) * 0.5 + 0.5), 4);
+                fire /= 1 + fire.r / lerp(0.35, 0.8, max(overPot, bySlab)); // lit from below: an orange haze; the steam over a pot brighter than the broth under it, or it only dims it
                 // Steam is marked white-blue only to be told from smoke (above): it is grey water, lit by what is round it, not blue.
                 return float4(lerp(i.colour.rgb, i.colour.rrr, steamy) * ((sky + sun) * GetCurrentExposureMultiplier() + fire) * a, a);
             }

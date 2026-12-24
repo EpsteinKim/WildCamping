@@ -14,7 +14,7 @@
 
 #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
 #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/Raytracing/Shaders/RayTracingCommon.hlsl"
-float _Overcast, _CloudGlow; // see Day.cs
+float _Overcast, _CloudGlow, _HighSun; // see Day.cs
 float4 _Rain; // see Rain.hlsl
 static float cloudTone = 1;
 #ifndef VOLUMETRIC_CLOUD_UTILITIES_H
@@ -648,13 +648,14 @@ VolumetricRayResult TraceVolumetricRay(CloudRay cloudRay)
                 ambient = lerp(ambient, max(0, Luminance(ambientTermTop)) * float3(0.93, 1, 1.1), _Overcast) + _CloudGlow * float3(1.4, 1.2, 1.25); // the night's scatteringTint makes it grey again
                 #ifndef TRACE_FOR_SKY // what is seen only: the light on the ground stays even
                 // Closed cloud from below: broad rolls across the wind, dark where they are thick and pale between, lighter towards the sun and low over the land's end. Read once a ray, where it enters the cloud.
+                cloudTone = 1 + 1.2 * _HighSun; // HDRP's fair weather clouds were greyer than old snow; in photographs they are the brightest thing there is
                 UNITY_BRANCH if (_Overcast > 0)
                 {
                     float3 at = AnimateShapeNoisePosition(rayMarchStartPS + float3(_WorldSpaceCameraPos.x, 0, _WorldSpaceCameraPos.z) * _CameraSpace), look = cloudRay.direction;
                     float3 roll = float3(dot(at.xz, _WindDirection), 0.65 * dot(at.xz, float2(-_WindDirection.y, _WindDirection.x)), at.y) / 12000; // longer, and they ran together over the ridges like rays of the sun
                     float finer = log2(1 + rayMarchRange.start * 3e-5 / max(look.y, 0.03)); // far off a pixel holds many of them
                     float thick = SAMPLE_TEXTURE3D_LOD(_Worley128RGBA, s_trilinear_repeat_sampler, roll, finer) + 0.35 * SAMPLE_TEXTURE3D_LOD(_Worley128RGBA, s_trilinear_repeat_sampler, roll * 3.4, 1 + finer) - 0.99; // 0.73 is the mean of that noise
-                    cloudTone = lerp(1, 0.94 - 1.7 * thick + 0.12 * exp(-8 * max(look.y, 0)) + 0.15 * Pow4(saturate(0.5 + 0.5 * dot(look, cloudRay.envLighting.sunDirection))), _Overcast * (1 - 0.6 * saturate(_Rain.x)));
+                    cloudTone = lerp(cloudTone, 0.94 - 1.7 * thick + 0.12 * exp(-8 * max(look.y, 0)) + 0.15 * Pow4(saturate(0.5 + 0.5 * dot(look, cloudRay.envLighting.sunDirection))), _Overcast * (1 - 0.6 * saturate(_Rain.x)));
                 }
                 #endif
 

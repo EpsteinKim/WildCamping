@@ -134,7 +134,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         looks[0].colour = max(0, lerp(Grey(looks[0].colour).xxx, looks[0].colour, lerp(0.88, 1.2, close))) * _DiffuseRemapScale0.rgb * lerp(float3(1, 1.03, 0.8), float3(0.8, 0.92, 0.64), saturate(wide.g * 1.6 + near.r * 0.8 - 0.7)) * lerp(float3(1.1, 0.97, 1), float3(0.84, 1.06, 0.9), damp); // as light as before
         UNITY_BRANCH if (close > 0)
         {
-            // Tools/make_turf.py: lit tips over dark hollows, or it was felt, and brighter than the blades that stand in it. More dead stalks in some places than in others.
+            // Tools/make_sward.py: lit tips over dark hollows, or it was felt, and brighter than the blades that stand in it. More dead stalks in some places than in others.
             float3 turf = looks[0].colour * (0.25 + 1.45 * high);
             turf = lerp(turf, Grey(turf) * float3(1.6, 1.25, 0.68), saturate((tuft.a - 0.5) * 3 + 0.3 + (high - 0.5)) * (1 - 0.6 * damp) * 0.45);
             looks[0].colour = lerp(looks[0].colour, turf, close);

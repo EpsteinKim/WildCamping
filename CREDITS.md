@@ -3,7 +3,7 @@
 게임 안 크레딧 화면(만든 것들)의 글은 Assets/Art/Frame/Resources/credits.txt에 있다. 여기에 CC BY 항목이나 글꼴을 더하면 그 파일에도 같은 글을 넣는다. CreditsCheck가 비교하고, 빠진 것이 있으면 빌드가 멈춘다.
 CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC BY 0.0 (라이선스 링크). Modified: 바꾼 것.` 모양으로 쓴다.
 
-바닥 재질: Poly Haven (polyhaven.com), CC0. 오솔길: grass_path_2. 풀밭(Ground/grass_*)은 가져온 그림이 아니라 Tools/make_turf.py가 잎을 하나씩 심어 구운 것
+바닥 재질: Poly Haven (polyhaven.com), CC0. 오솔길: grass_path_2. 풀밭(Ground/grass_*)은 가져온 그림이 아니라 Tools/make_sward.py가 잎을 하나씩 심어 구운 것
 - grass: withered_grass(Poly Haven)와 Grass004(ambientCG, ambientcg.com, CC0)를 섞었다, Tools/make_meadow.py / forest: forrest_ground_03 / rock: rock_boulder_dry / cliff: lichen_rock / pebble: ganges_river_pebbles / snow: snow_02
 - grass를 뺀 나머지의 `_m.jpg`(매끈함, 가림, 높이)는 같은 재질의 arm, disp 그림으로 Tools/make_ground_masks.py가 만들었다.
 

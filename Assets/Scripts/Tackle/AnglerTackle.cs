@@ -995,7 +995,7 @@ public partial class Angler
         if (quiet) return;
         // Said at once: queued behind the rest's own offer they were dropped unseen, and the fly cast is the least obvious thing in the game.
         if (Way == Tackle.Fly) Teach("fly", "왼쪽 버튼을 누르면 줄이 뒤로 날아갑니다. 하나, 둘 세어 줄이 다 펴지면 놓아 앞으로 던집니다");
-        else if (Way == Tackle.Lure) Teach("lure", "왼쪽 버튼을 오래 눌렀다 놓으면 멀리 던집니다. 그다음은 오른쪽 버튼으로 감으며 낚습니다");
+        else if (Way == Tackle.Lure) Teach("lure", float.IsNaN(Brook.Level(transform.position + transform.forward * 4)) ? "왼쪽 버튼을 오래 눌렀다 놓으면 멀리 던집니다. 그다음은 오른쪽 버튼으로 감으며 낚습니다" : "왼쪽 버튼을 짧게 눌렀다 놓으면 웅덩이 안에 던집니다. 그다음은 오른쪽 버튼으로 감으며 낚습니다"); // at a brook "longer, further" threw it over the water
     }
 
     // --- the fly

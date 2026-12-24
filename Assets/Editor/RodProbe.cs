@@ -1581,7 +1581,7 @@ public static partial class TackleCheck
         var shore = Shore();
         var log = new System.Text.StringBuilder();
         foreach (var rig in new[] { Tackle.Float, Tackle.Lure })
-            foreach (float hold in new[] { 0.02f, 0.2f, 0.3f, 0.45f, 0.8f, 1.2f })
+            foreach (float hold in new[] { 0.02f, 0.3f, 0.6f, 0.9f, 1.15f, 1.35f, 1.5f, 1.7f })
             {
                 string row = "";
                 float sum = 0, miss = 0;

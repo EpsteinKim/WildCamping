@@ -422,8 +422,8 @@ public class Fish : MonoBehaviour
         Aired(com);
         var up = (at - com).normalized;
         var flank = Vector3.ProjectOnPlane(viewer - at, up).normalized;
-        // A fish shows the viewer its flank; an eel, which bends from side to side all along, is turned halfway to its back: with its flank to the eye every curve ran to or from it, and it looked like a pipe or a folded hose.
-        var want = Quaternion.LookRotation(up, Vector3.Cross(up, flank)) * Quaternion.Euler(0, 0, twist * (writhes ? 0.5f : 1) + (writhes ? -52 : 180)); // the left flank, as in the hands: from the right one it had to flip over as they took it
+        // A fish shows the viewer its flank; an eel, which bends from side to side all along, is turned partly to its back: with its flank to the eye every curve ran to or from it, and it looked like a pipe or a folded hose.
+        var want = Quaternion.LookRotation(up, Vector3.Cross(up, flank)) * Quaternion.Euler(0, 0, twist * (writhes ? 0.5f : 1) + (writhes ? -38 : 180)); // the left flank, as in the hands: from the right one it had to flip over as they took it
         transform.SetPositionAndRotation(at, Quaternion.Slerp(transform.rotation, want, hung > 0.8f ? 1 : 1 - Mathf.Exp(-(3 + hung * 25) * dt)));
         if (byNeck) transform.position += at - Neck.position; // the grip, not the snout, at the hand
 

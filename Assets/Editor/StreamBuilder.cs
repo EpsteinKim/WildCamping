@@ -361,19 +361,19 @@ public static class StreamBuilder
             }
             return sum / all;
         }
-        // Distance to the walls between bubbles.
-        static float Cells(float u, float v, int wrap, int seed)
+        // Bubbles of all sizes, one to a cell: 1 on top of each, 0 at its rim and between them. The walls between cells were a net of straight threads, like a football goal's.
+        static float Beads(float u, float v, int wrap, int seed)
         {
-            float x = u * wrap, y = v * wrap, first = 9, second = 9;
+            float x = Mathf.Repeat(u, 1) * wrap, y = Mathf.Repeat(v, 1) * wrap, top = 0;
             int i = Mathf.FloorToInt(x), j = Mathf.FloorToInt(y);
             for (int b = -1; b <= 1; b++)
                 for (int a = -1; a <= 1; a++)
                 {
                     int p = (i + a + wrap) % wrap, q = (j + b + wrap) % wrap;
-                    float dx = i + a + Hash(p, q, seed) - x, dy = j + b + Hash(p, q, seed + 1) - y, d = Mathf.Sqrt(dx * dx + dy * dy);
-                    if (d < first) (first, second) = (d, first); else if (d < second) second = d;
+                    float dx = i + a + Hash(p, q, seed) - x, dy = j + b + Hash(p, q, seed + 1) - y, size = Hash(p, q, seed + 2), r = 0.22f + 0.6f * size * size;
+                    top = Mathf.Max(top, 1 - (dx * dx + dy * dy) / (r * r));
                 }
-            return second - first;
+            return top;
         }
         var high = new float[n * n];
         Parallel.For(0, n, y => { for (int x = 0; x < n; x++) { float c = Cloud(x / (float)n, y / (float)n, 4, 64, 1, 0.55f); high[y * n + x] = 1 - Mathf.Abs(c - 0.5f) * 2.2f; } });
@@ -385,8 +385,8 @@ public static class StreamBuilder
                 float At(int a, int b) => high[(b + n) % n * n + (a + n) % n];
                 float u = x / (float)n, v = y / (float)n, dx = (At(x + 2, y) - At(x - 2, y)) * 5, dy = (At(x, y + 2) - At(x, y - 2)) * 5;
                 float bend = (Cloud(u, v, 8, 32, 5, 0.5f) - 0.5f) * 0.06f, patch = Cloud(u, v, 4, 32, 3, 0.6f);
-                float net = Mathf.Max(1 - Cells(Mathf.Repeat(u + bend, 1), Mathf.Repeat(v - bend, 1), 22, 11) * 2.6f, 0.8f - Cells(Mathf.Repeat(u - bend, 1), Mathf.Repeat(v + bend, 1), 47, 17) * 2.2f);
-                float foam = Mathf.Clamp01(patch * 1.25f - 0.28f + 0.42f * Mathf.Clamp01(net));
+                float beads = Mathf.Max(Beads(u + bend, v - bend, 31, 11), Mathf.Max(0.9f * Beads(u - bend, v + bend, 59, 17), 0.8f * Beads(u + bend, v + bend, 113, 23)));
+                float foam = Mathf.Clamp01(patch * 1.25f - 0.28f + 0.42f * beads);
                 pixels[y * n + x] = new Color32((byte)(255 * Mathf.Clamp01(0.5f + dx)), (byte)(255 * Mathf.Clamp01(0.5f + dy)), (byte)(255 * Cloud(u, v, 4, 64, 2, 0.6f)), (byte)(255 * foam));
             }
         });

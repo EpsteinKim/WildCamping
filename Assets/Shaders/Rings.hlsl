@@ -31,6 +31,7 @@ float2 RingLayer(float2 p, float cell, uint layer, float wide)
 float2 Risen(float2 p, float wide, float eye)
 {
     float2 lean = 0;
+    wide = min(wide, 0.5); // no ring lies further than 30 m (Rings.Drop); pixels at the horizon cover tens of metres, and their waves, as broad, reached from there to the ring as black specks
     for (int i = 0; i < (int)_LakeMany; i++)
     {
         float3 ring = LakeRing(i, p);

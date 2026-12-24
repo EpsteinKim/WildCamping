@@ -96,9 +96,9 @@ public class Rings : Creature
         }
         // In a wind the lake's own ripples swallow a ring a few metres off: it stands higher and spreads a little further, as it does on choppy water.
         float chop = Mathf.Clamp01((Wind.Force - 3) / 6); // Wind.Speed is an ordinary afternoon
-        reach *= 1 + 0.25f * chop + 0.6f * Weather.Now.Rain; // and among drops it is told by going on when theirs are gone
+        reach *= 1 + 0.25f * chop + 0.6f * Mathf.Sqrt(Weather.Now.Rain); // and among drops it is told by going on when theirs are gone
         var o = pool[next++ % pool.Length];
-        o.age = 0; o.force = force; o.reach = reach; o.life = 1.1f + reach * 1.1f; o.height = Mathf.Min(0.09f * force * (1 + 1.6f * chop), 0.19f); // drawn longer than real ripples (3 cm texels), so they stand higher to slope as much; no higher than the biggest was before
+        o.age = 0; o.force = force * (1 + 1.6f * chop); o.reach = reach; o.life = 1.1f + reach * 1.1f; o.height = Mathf.Min(0.09f * force * (1 + 1.6f * chop), 0.19f); // drawn longer than real ripples (3 cm texels), so they stand higher to slope as much; no higher than the biggest was before
         o.decal.transform.position = new Vector3(at.x, Wildlife.Still(at), at.z);
         Shape(o);
         o.decal.gameObject.SetActive(true);

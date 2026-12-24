@@ -204,6 +204,8 @@ public static class ShoreCheck
 
     /// The same place at several moments, all on one sheet, read left to right and down.
     public static void Pass() => Strip("coming-rain", 34.4, 35.3, 36.1, 36.7);
+    /// The minutes in which it reaches the camp.
+    public static void Reach() => Strip("coming-rain", 36.7, 36.95, 37.1, 37.4);
     public static void Bow() => Strip("bow-rain", 40.7, 40.9, 41.1, 41.2, 41.3, 41.5, 41.8, 42.2);
     /// Without the curtain and with it, then with the lantern in the hand with it and without it; the last two at the end of the rain.
     public static void Night()

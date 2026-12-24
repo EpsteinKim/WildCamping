@@ -79,7 +79,7 @@ public static class NightCheck
                 Call(angler, "NewRig");
                 var p = new Vector3(1040, 0, 14);
                 p.y = Ground(p);
-                Stand(p, 235, 8); Cast(far, 235); Shot(place);
+                Stand(p, 235, 8); Cast(far, 235); HandsCheck.Settle(cam, player); Shot(place);
             }
         }
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));

@@ -46,16 +46,16 @@ for i, name in enumerate(NAMES):
     c, n = plank(i, ROW, CELL); h = np.zeros((ROW, CELL), np.float32)
     if name:
         big = 4
-        m = Image.new('L', (CELL * big, ROW * big)); d = ImageDraw.Draw(m); f = ImageFont.truetype(sys.argv[1], 95 * big)
-        spread = 9 * big; wide = [d.textlength(ch, f) * (.45 if ch == ' ' else 1) for ch in name]; at = (CELL * big - sum(wide) - spread * (len(name) - 1)) / 2
+        m = Image.new('L', (CELL * big, ROW * big)); d = ImageDraw.Draw(m); f = ImageFont.truetype(sys.argv[1], 104 * big)
+        spread = 7 * big; wide = [d.textlength(ch, f) * (.45 if ch == ' ' else 1) for ch in name]; at = (CELL * big - sum(wide) - spread * (len(name) - 1)) / 2
         for ch, w in zip(name, wide):
             d.text((at, ROW * big / 2 + rng.uniform(-2, 2) * big), ch, 255, f, anchor='lm'); at += w + spread
         a = np.asarray(m) > 127; q = 3 * big; yy, xx = np.mgrid[-q:q + 1, -q:q + 1]
-        a = nd.binary_opening(a, yy ** 2 + xx ** 2 <= (2.6 * big) ** 2)   # the bit is round
+        a = nd.binary_opening(a, yy ** 2 + xx ** 2 <= (2.6 * big) ** 2); a = nd.binary_dilation(a, nd.generate_binary_structure(2, 1), 4)   # the bit is round, and 1.4 cm wide: thinner strokes were lost from eight metres
         far = np.asarray(Image.fromarray(nd.distance_transform_edt(a).astype(np.float32) / big).resize((CELL, ROW), Image.BOX))
         cut = soft(0, 2.2, far); h -= DEEP * cut * (1 + .12 * nd.gaussian_filter(rng.standard_normal(h.shape), (1, 14)) * 5)
         # Dirt and damp stay in the groove; its upper edge is worn pale.
-        c = c * (1 - cut[..., None] * (1 - np.array([.13, .105, .085])))
+        c = c * (1 - cut[..., None] * (1 - np.array([.06, .05, .042])))
         c = c * (1 + .16 * (soft(4, 0, nd.distance_transform_edt(far <= .05)) * (far <= .05))[..., None])
     # Two cracks from the ends along the grain, darker toward the end and the lower edge, where water stands.
     for _ in range(2):

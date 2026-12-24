@@ -895,6 +895,8 @@ public static class PlacesBuilder
                     split.SetPositionAndRotation(On(Log + back * 0.55f + new Vector2(back.y, -back.x) * along, up_), Quaternion.Euler(0, look - 90 + turn, 0) * Quaternion.Euler(-lean, 0, roll)); // the split face is its +x
                 }
                 for (int i = 0; i < 49; i++) if (new Vector2(i % 7 - 3, i / 7 - 3).magnitude < 3.3f) bare.Add(Vector2Int.FloorToInt((Log + new Vector2(i % 7 - 3, i / 7 - 3) * 0.4f) * 2));
+                // Whoever fetches bait there has trodden down what stood between it and the fire: tall grass hid it from the tent.
+                for (float m = 1; m < 4.5f; m += 0.4f) for (int i = -2; i <= 2; i++) { var on = (camp - Log).normalized; bare.Add(Vector2Int.FloorToInt((Log + on * m + new Vector2(on.y, -on.x) * (i * 0.4f * (1 - m / 9))) * 2)); }
                 log.Write($"| bait {Log} ");
             }
             Vector2 to = (water - at).normalized, stick = at + to * 0.5f + new Vector2(to.y, -to.x) * 0.45f;
@@ -913,8 +915,10 @@ public static class PlacesBuilder
         Sign(By("brook", 7.5f, -1.5f), camp, ("개울", Out("brook", 24)), ("폭포", Out("brook", 24)));
         Sign(By("bay", 7.5f, 1.5f), camp, ("잠긴 나무", Out("bay", 24)), ("산속 온천", Out("spring", 24)));
         log.Write(Fork(ways["pass"], "바람 고개", ways["bay"], "잠긴 나무"));
-        log.Write(Fork(ways["hut"], "대피소", ways["foot of the wall"], "북벽"));
-        log.Write(Fork(ways["pond"], "거울 못", ways["foot of the wall"], "북벽"));
+        // The way to the pond leaves that to the wall seven metres after the one to the hut does: one post for the three.
+        var (pond, hut) = (ways["pond"], ways["hut"]);
+        int parts = Enumerable.Range(0, pond.Count).Last(i => ways["foot of the wall"].Exists(p => (p - pond[i]).magnitude < 1.5f));
+        log.Write(Fork(hut, "대피소", ways["foot of the wall"], "북벽", ("거울 못", pond[Mathf.Min(pond.Count - 1, parts + 10)])));
         var (up, down) = (ways["falls"], ways["brook"]);
         var bank_ = (up[7] - up[5]).normalized;
         Sign(up[6] + new Vector2(bank_.y, -bank_.x) * (Vector2.Dot(new Vector2(bank_.y, -bank_.x), Brook.Down[^32].at - up[6]) > 0 ? -1.5f : 1.5f), down[^8], ("폭포", up[18]), ("야영지", down[^14]));
@@ -991,7 +995,7 @@ public static class PlacesBuilder
             var looks = Part(boards[i].name.Length > 2 ? "signboard_long" : "signboard_short");
             // It shows the way, but never so much along one's sight that its letters are lost.
             float turn = Vector2.SignedAngle(sight, boards[i].to - at);
-            turn = Mathf.Sign(turn) * Mathf.Clamp(Mathf.Abs(turn), 50, 130) * Mathf.Deg2Rad;
+            turn = Mathf.Sign(turn) * Mathf.Clamp(Mathf.Abs(turn), 60, 120) * Mathf.Deg2Rad;
             var way = new Vector2(sight.x * Mathf.Cos(turn) - sight.y * Mathf.Sin(turn), sight.x * Mathf.Sin(turn) + sight.y * Mathf.Cos(turn));
             bool right = looks[0].bounds.center.x > root.position.x; // which way the model's arrow points
             var stands = Quaternion.Euler(0, Mathf.Atan2(way.x, way.y) * Mathf.Rad2Deg + (right ? -90 : 90), 0);
@@ -1019,14 +1023,14 @@ public static class PlacesBuilder
     }
 
     /// Where the paths part: behind the fork between the two, seen by one who comes from the camp. The names of `a` and `b` are where they lead.
-    static string Fork(List<Vector2> a, string toA, List<Vector2> b, string toB)
+    static string Fork(List<Vector2> a, string toA, List<Vector2> b, string toB, params (string name, Vector2 to)[] more)
     {
         int Near(Vector2 p) => Enumerable.Range(0, b.Count).OrderBy(i => (b[i] - p).sqrMagnitude).First();
         int last = Enumerable.Range(0, a.Count).Last(i => (a[Mathf.Min(i, a.Count - 1)] - b[Near(a[i])]).magnitude < 1.5f), k = last;
         while (k < a.Count - 1 && (a[k] - b[Near(a[k])]).magnitude < 3.4f) k++;
         int other = Near(a[k]);
         var at = (a[k] + b[other]) / 2;
-        Sign(at, a[Mathf.Max(0, last - 6)], (toA, a[Mathf.Min(a.Count - 1, k + 8)]), (toB, b[Mathf.Min(b.Count - 1, other + 8)]));
+        Sign(at, a[Mathf.Max(0, last - 6)], more.Prepend((toB, b[Mathf.Min(b.Count - 1, other + 8)])).Prepend((toA, a[Mathf.Min(a.Count - 1, k + 8)])).ToArray());
         return $"| {toA} parts from {toB} at {at} ";
     }
 

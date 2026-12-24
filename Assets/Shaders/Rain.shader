@@ -55,7 +55,7 @@ Shader "WildCamping/Rain"
                 Mid o;
                 float3 p = head - tail * c.y + side * (c.x - 0.5);
                 o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
-                o.light = Light(head, to / away, 0.6); // as bright as the grey behind the rain (Veil.shader) and never brighter: at three times that, every line was a white stick
+                o.light = Light(head, to / away, 0.45); // darker than the sky and the grey behind the rain (Veil.shader): it shows before dark boughs only. As bright as they are, it stood white before the wood
                 // Over a bright lake the eye closes, and before the dark reeds there they were gone.
                 o.uv = float4(c, -1, strong * sqrt(width / wide) * saturate(away * 1.5 - 0.6) * clamp(sqrt(2 / max(Luminance(o.light), 0.01)), 1, 2));
                 o.own = 0;
@@ -82,7 +82,7 @@ Shader "WildCamping/Rain"
                     if (p.y < m.x || c.y < m.y) return None();
                     float away = length(from), far = 1 - smoothstep(16, 28, away);
                     // One that falls right before the eye is wide, blurred and hardly there.
-                    return Line(p, _RainFall.xyz * own / 28, 0.001 + 0.0022 * b.y * b.y + 0.005 * saturate((3.5 - away) / 2), lerp(0.05, 0.26, smoothstep(2, 9, away)) * (0.35 + frac(b.y * 37.7)) * far, corner); // Line takes back what a pixel is wider than a drop: far off they were gone
+                    return Line(p, _RainFall.xyz * own / 28, 0.0008 + 0.0014 * b.y * b.y + 0.0025 * saturate((3.5 - away) / 2), lerp(0.05, 0.26, smoothstep(2, 9, away)) * (0.35 + frac(b.y * 37.7)) * far, corner); // Line takes back what a pixel is wider than a drop: far off they were gone
                 }
                 if (_Kind == 1)
                 {

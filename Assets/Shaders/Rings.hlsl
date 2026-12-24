@@ -35,11 +35,13 @@ float2 Risen(float2 p, float wide, float eye)
     for (int i = 0; i < (int)_LakeMany; i++)
     {
         float3 ring = LakeRing(i, p);
-        float away = ring.x, wave = max(0.36, 2.4 * wide), behind = (ring.y - away) / wave, heave = away / max(0.28, 1.2 * wide);
+        float away = ring.x, wave = max(0.36, 3.8 * wide), behind = (ring.y - away) / wave, heave = away / max(0.28, 1.2 * wide);
         UNITY_BRANCH if (behind < -1) continue;
-        lean += (p - _LakeRings[i].xy) / max(away, 0.02) * (sin(behind * 6.2832) * exp(-pow((behind - 0.3) / 0.45, 2)) + 1.4 * heave * exp(-heave * heave - _LakeRings[i].z * 1.6)) * ring.z * sqrt(_LakeForce[i]);
+        lean += (p - _LakeRings[i].xy) / max(away, 0.02) * (sin(behind * 6.2832) * exp(-pow((behind - 0.3) / 0.4, 2)) + 1.4 * heave * exp(-heave * heave - _LakeRings[i].z * 1.6)) * ring.z * sqrt(_LakeForce[i]);
     }
-    return lean * 0.72 * smoothstep(2, 24, eye);
+    // Two pixels to a wave, and as steep as it liked, its trough was a row of black dashes, like a zip. Now four, and the steepest gives way: a soft dark line on the near side, a light one on the far.
+    lean *= 0.9 * smoothstep(2, 24, eye);
+    return lean / (1 + 1.3 * length(lean));
 }
 
 // A soft random tilt over patches one unit wide, another at every beat.
@@ -90,7 +92,7 @@ void Rings_float(float3 P, out float3 N)
         uint beat = (uint)(_RainMove.w * 7) * 83492791u;
         float2 q = P.xz / 0.06 * exp2(-step_), pock = Pocks(q, beat);
         UNITY_BRANCH if (size > step_) pock = lerp(pock, Pocks(q * 0.5, beat), size - step_);
-        N += float3(pock.x, 0, pock.y) * blur * (0.1 + 0.08 * _Rain.x) * (fine - 0.08) / 0.92 * (1 - 0.7 * calm);
+        N += float3(pock.x, 0, pock.y) * blur * (0.1 + 0.08 * _Rain.x) * (fine - 0.08) / 0.92 * (1 - 0.92 * calm); // hardly any on the ring itself: they broke its dark line into dashes
     }
 #endif
 }

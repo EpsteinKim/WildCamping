@@ -34,6 +34,7 @@ public class Bounce : MonoBehaviour
     float shared = 1, shaded, burnt = 1, heat, warmed, taken;
     Terrain ground;
     Campfire fire;
+    Lantern lantern;
     Angler angler;
     Transform caught;
 
@@ -72,7 +73,7 @@ public class Bounce : MonoBehaviour
     public void Refresh()
     {
         block ??= new MaterialPropertyBlock();
-        if (!ground) (ground, fire, angler) = (GetComponent<Camper>().ground, GetComponent<Camper>().fire, GetComponent<Angler>());
+        if (!ground) (ground, fire, angler, lantern) = (GetComponent<Camper>().ground, GetComponent<Camper>().fire, GetComponent<Angler>(), GetComponent<Lantern>());
         // In sixteenths, so that walking through a wood gives few new blocks.
         float wood = Mathf.Round(Woods.On(ground).Density(transform.position) * 16) / 16;
         // Under the crowns the lit slopes behind the player are hidden by trunks, and only flecks of the floor shine back.
@@ -90,9 +91,10 @@ public class Bounce : MonoBehaviour
         // On the open shore a little too: there the hand came out as bright as the brightest water.
         float share = Mathf.Lerp(Mathf.Lerp(1, 0.7f, Day.Twilight), Day.SkyInWood * Mathf.Lerp(1, 0.2f, Day.Twilight), wood);
         Ask();
+        held.RemoveAll(r => !r);
         // Slowly by the fire, or the hands would flicker against it.
-        heat = Mathf.Lerp(heat, Firelight(out var from), Application.isPlaying ? 0.2f : 1);
-        var glow = fire ? Mathf.CorrelatedColorTemperatureToRGB(fire.glow.colorTemperature) * heat : Color.black;
+        heat = Mathf.Lerp(heat, Firelight(out var from, out float kelvin), Application.isPlaying ? 0.2f : 1);
+        var glow = Mathf.CorrelatedColorTemperatureToRGB(kelvin) * heat;
         float bears = Bears(toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Sun).g : 0, glow.g);
         // Only the fish in the hands bears less: one in the brook has to be found. Within a second, or it would flash as it comes to hand and as it goes.
         var fishNow = angler.Sim != null ? angler.Caught : null; // the camp's checks never wake the angler
@@ -104,7 +106,6 @@ public class Bounce : MonoBehaviour
         if (!fresh && Mathf.Abs(share - shared) < 0.01f && Mathf.Abs(bears / burnt - 1) < 0.08f && Mathf.Abs(heat - warmed) <= 0.1f * Mathf.Max(heat, warmed) && Alike(light, given)) return;
         fresh = false;
         (given, shared, burnt, warmed) = (light, share, bears, heat);
-        held.RemoveAll(r => !r);
         // The olive of the sleeve turned bottle green in the light that is right for skin.
         SphericalHarmonicsL2 dusk = Paler(light, 1) * share, sleeve = Paler(light, 0.35f) * share, near = default, warm = default;
         var bright = lamp / Day.Raise; // Day raises all light from round about by night, for the sky's sake: a lamp needs none of it, and burnt the hand to a yellow flat
@@ -135,19 +136,29 @@ public class Bounce : MonoBehaviour
 
     static bool Arms(Renderer r) => r.name is "skin" or "sleeve" or "Shoulder" or "Yoke" or "jacket";
 
-    /// Lux that the fire throws on the nearer arm, and where what it lights throws some of that back from: beside the player and below.
-    float Firelight(out Vector3 back)
+    /// Lux that the fire, or the lantern that stands beside the angler, throws on the nearer arm, and where what it lights throws some of that back from: beside the player and below.
+    float Firelight(out Vector3 back, out float kelvin)
     {
-        back = Vector3.down;
-        if (!fire || !fire.glow.enabled) return 0;
-        var at = fire.glow.transform.position;
-        back = (Vector3.ProjectOnPlane(transform.position - at, Vector3.up).normalized + Vector3.down).normalized;
-        float near = 100;
-        foreach (var r in held) if (Arms(r) && r.enabled && r.gameObject.activeInHierarchy) near = Mathf.Min(near, (r.bounds.ClosestPoint(at) - at).sqrMagnitude);
-        return fire.glow.intensity / Mathf.Max(0.1f, near);
+        (back, kelvin) = (Vector3.down, 2000);
+        float lux = 0;
+        if (fire && fire.glow.enabled)
+        {
+            var at = fire.glow.transform.position;
+            float near = 100;
+            foreach (var r in held) if (Seen(r)) near = Mathf.Min(near, (r.bounds.ClosestPoint(at) - at).sqrMagnitude);
+            (lux, back, kelvin) = (fire.glow.intensity / Mathf.Max(0.1f, near), Beside(at), fire.glow.colorTemperature);
+        }
+        if (!lantern) return lux;
+        float lamp = 0;
+        foreach (var r in held) if (Seen(r)) lamp = Mathf.Max(lamp, lantern.Lux(r.bounds.center));
+        if (lamp <= lux) return lux;
+        (back, kelvin) = (Beside(lantern.flame.transform.position), lantern.beam.colorTemperature);
+        return lamp;
     }
+    static bool Seen(Renderer r) => Arms(r) && r.enabled && r.gameObject.activeInHierarchy;
+    Vector3 Beside(Vector3 at) => (Vector3.ProjectOnPlane(transform.position - at, Vector3.up).normalized + Vector3.down).normalized;
 
-    /// How much of the light of sun and fire an arm keeps. Among trees the camera opens for a dark floor, half of it in shade; skin in the sun came out up to six times brighter than
+    /// How much of the light of sun, fire and lantern an arm keeps. Among trees the camera opens for a dark floor, half of it in shade; skin in the sun came out up to six times brighter than
     /// white, sleeve and all, and by night the more beside a fire. The eye that looks sees it a stop or two over the floor: what goes past `most` counts half, stop by stop,
     /// and of the fire next to nothing: its edge along a hand was a broken white line, where flesh glows red.
     static float Bears(float day, float fire)

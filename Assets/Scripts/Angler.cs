@@ -819,7 +819,7 @@ public partial class Angler : MonoBehaviour
     void Suit(float dt)
     {
         var f = Sim.FloatPosition;
-        if (Sim.Ledger) (Sim.Hang, Sim.Floor) = (0.05f, GroundAt(f) + 0.02f); // the bait lies by the lead on the bed
+        if (Sim.Ledger) (Sim.Hang, Sim.Floor) = (0.05f, SeenBed(f) + 0.02f); // the bait lies by the lead on the bed one sees
         else if (splashed && Sim.Fish == FishState.None) Sim.Hang = Mathf.MoveTowards(Sim.Hang, Mathf.Clamp(waterAt - GroundAt(f) - 0.15f, 0.2f, FishingSim.Leader), dt * 0.4f);
         Sim.Open = Vector3.zero;
         if (Sim.Fish != FishState.Hooked || !InStream || Sim.Bottom > 0.4f) return;

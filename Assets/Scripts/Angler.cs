@@ -1329,7 +1329,9 @@ public partial class Angler : MonoBehaviour
     void LetGo(float dt)
     {
         bool old = Catches[^1].kind is Old or Species.Taimen, taimen = old && Catches[^1].kind != Old;
-        float free = Swims, gone = free + (old ? 5.5f : Big ? 3 : 1.7f) + (Catches[^1].weak ? 2 : 0);
+        // It lies a moment in the open hand and only plays its tail before it pushes off: on film a trout of a pound glides no more than its own length in the first 0.7 s. A minnow is gone at once.
+        float wakes = Big ? 0.9f : Mathf.Lerp(0.12f, 0.75f, Mathf.InverseLerp(0.1f, 0.35f, fish.Length));
+        float free = Swims, gone = free + (old ? 5.5f : Big ? 3 : 1.7f + wakes) + (Catches[^1].weak ? 2 : 0);
         letting += dt;
         float before = sunk;
         sunk = letting < gone ? Mathf.SmoothStep(0, 1, letting / Down) : 1 - Mathf.SmoothStep(0, 1, (letting - gone) / Up);
@@ -1338,9 +1340,10 @@ public partial class Angler : MonoBehaviour
         if (letting < gone)
         {
             transform.Rotate(0, facing * (sunk - before), 0);
-            walker.Pitch += pitching * (sunk - before);
+            float Looks(float at) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(free + wakes, gone, at));
+            walker.Pitch += pitching * (sunk - before - 0.35f * (Looks(letting) - Looks(letting - dt))); // the eyes go some way after the fish, or it leaves the view upwards in a second
         }
-        else walker.Pitch += pitching * 0.8f * (sunk - before);
+        else walker.Pitch += pitching * 0.45f * (sunk - before);
 
         if (letting > Hookless && !unhooked)
         {
@@ -1374,21 +1377,20 @@ public partial class Angler : MonoBehaviour
             float since = letting - free;
             // How hard it kicks off is how much it has left: a fresh fish flicks spray, a spent one only stirs the water (FishWater.LetGo hears the same).
             float vigour = Catches[^1].weak ? 0.25f : 1 - 0.55f * tired;
-            if (since - dt <= 0 && !old && !Big) Ripple(Mathf.Lerp(0.8f, 1.7f, vigour), vigour * 0.99f, (int)(8 * vigour));
-            if (Big && !old && since >= 0.9f && since - dt < 0.9f) Ripple(1.5f * Mathf.Lerp(0.6f, 1, vigour), 0.6f * vigour, (int)(3 * vigour));
-            // One flick and it is off; the old one only leans out of the hand and sinks away.
+            if (!old && since >= wakes && since - dt < wakes) Ripple(1.5f * Mathf.Lerp(0.6f, 1, vigour), 0.6f * vigour, (int)(3 * vigour));
+            // One push and it is off; the old one only leans out of the hand and sinks away.
             // Spent, it leans over and wobbles before it finds its way down.
             bool weak = Catches[^1].weak;
-            float quick = weak ? 0.35f * Mathf.SmoothStep(0, 1, (since - 0.6f) / 2) : old ? 0.42f * Mathf.SmoothStep(0, 1, (since - 1.2f) / 2.5f) : Big ? 1.5f * Mathf.SmoothStep(0, 1, (since - 0.3f) / 1.4f) : since < 0.3f ? 2.6f * since / 0.3f : Mathf.Max(1.1f, 2.6f - (since - 0.3f) * 1.6f);
+            float quick = weak ? 0.35f * Mathf.SmoothStep(0, 1, (since - 0.6f) / 2) : old ? 0.42f * Mathf.SmoothStep(0, 1, (since - 1.2f) / 2.5f) : Big ? 1.5f * Mathf.SmoothStep(0, 1, (since - 0.3f) / 1.4f) : Mathf.Lerp(0.35f, 0.5f, since / wakes) + 0.38f * vigour * Mathf.SmoothStep(0, 1, (since - wakes) / 0.5f);
             speed = Mathf.Lerp(speed, quick, 1 - Mathf.Exp(-12 * dt));
-            var way = Vector3.Slerp(going, transform.forward, Mathf.SmoothStep(0, 1, since / (old ? 3.5f : Big ? 2 : 0.7f)));
+            var way = Vector3.Slerp(going, transform.forward, (old ? 1 : 0.35f) * Mathf.SmoothStep(0, 1, since / (old ? 3.5f : wakes + 1.1f))); // out, but aslant: straight away from the eye it is a hand wide and gone under the glare
             var at = fish.transform.position + way * (speed * dt);
             float floor = SeenBed(at) + fish.Length * 0.16f, level = bank.y - fish.Length * 0.15f - 0.05f;
             at.y = Mathf.MoveTowards(at.y, Mathf.Min(level, Mathf.Lerp(floor, level, 0.35f)), speed * 0.35f * dt);
-            // As it kicks off it leans over and its flank flashes at the angler: over stones its dark back is lost at once.
+            // With each of two pushes it leans over and its flank flashes at the angler: over stones its dark back is lost at once.
             if (since - dt <= 0) shows = Mathf.Sign(Vector3.Dot(eye.position - fish.transform.position, fish.transform.right));
-            fish.Leans = weak ? 35 * Mathf.Sin(since * 4) * Mathf.Clamp01(1 - since / 3) : old ? 0 : 70 * shows * Mathf.Sin(Mathf.PI * Mathf.Sqrt(Big ? Mathf.InverseLerp(0.3f, 1.9f, since) : Mathf.InverseLerp(0, 1, since)));
-            if (speed < 0.03f) fish.Rest(at, way, dt); else fish.Swim(at, old || Big || weak ? 0 : Mathf.Clamp01(1 - since / 0.5f), dt);
+            fish.Leans = weak ? 35 * Mathf.Sin(since * 4) * Mathf.Clamp01(1 - since / 3) : old ? 0 : 55 * shows * Mathf.Pow(Mathf.Sin(2 * Mathf.PI * Mathf.InverseLerp(wakes - 0.1f, wakes + 1.7f, since)), 2);
+            if (speed < 0.03f) fish.Rest(at, way, dt); else fish.Swim(at, old || weak || since < wakes ? 0 : 0.35f * vigour * Mathf.Clamp01(1 - (since - wakes) / 0.6f), dt);
             Opened = Mathf.Max(Opened, Mathf.SmoothStep(0, 1, since / (old || Big ? 1.2f : 0.2f)));
         }
         else if (fish.gameObject.activeSelf && swimsOff != fish)

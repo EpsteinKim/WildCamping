@@ -227,7 +227,7 @@ public partial class Guide : MonoBehaviour
     static Vector2 Flat(Vector3 p) => new(p.x, p.z);
 
     /// The bank nearest to the tent (to the player, when far from it) from where a cast of about a second lands among fish, by the same rule as the float asks: Species.Bites.
-    /// Loaded for 0.4, 0.8 and 1.3 s the 3.7 m float rod lays its float 18, 26 and 31 m out: Fishable asks from 23 to 31. Before the tent fish come from about 22 m on; where half a cast is enough the bank lies 44 m away.
+    /// Loaded for a second the 3.7 m float rod lays its float 29 m out (FishingSim.Pace; the ring shows it): Fishable asks from 23 to 31. Before the tent fish come from about 22 m on; where half a cast is enough the bank lies 44 m away.
     Vector3? Bank()
     {
         const float Second = 30; // metres: what the words ask for, a press of about a second
@@ -410,6 +410,7 @@ public partial class Guide : MonoBehaviour
         if (Level > 0 && !Quiet && !journal.Map)
         {
             if ((seen -= dt) < 0) { seen = 0.1f; Outline(all); }
+            Aim();
             if ((played += dt) > 25 && !Busy) Hint.While("look round", "V 누르고 있기  둘레에서 쓸 수 있는 것과 갈 곳 보기");
             float away = played > 60 && !Busy && goalAt is { } to ? Flat(to - transform.position).magnitude : 0;
             if (away > 100) Hint.While("run", "갈 곳이 멉니다   Shift  달리기");
@@ -419,6 +420,15 @@ public partial class Guide : MonoBehaviour
     }
 
     void LateUpdate() { if (glow) glow.enabled = Glow.Tick(Time.deltaTime); }
+
+    Glow.Shape aim;
+    /// Where the float or the lure comes down if the button is let go now: how far a longer press goes is seen, not learnt by casts over the brook into the wood.
+    /// It stays until it is down there. Not the fly's, whose line lays it.
+    public void Aim()
+    {
+        if (Level == 0 || angler.Lands is not { } at) { aim = null; return; }
+        aim = Glow.At(at + Vector3.up * 0.1f, 0.5f + 0.03f * Flat(at - eye.position).magnitude, Glow.Bright, 1.2f, -1, aim);
+    }
 
     /// What can be used, near by; everything useful while looking round.
     public void Outline(bool all)

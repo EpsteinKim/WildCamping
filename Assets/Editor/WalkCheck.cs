@@ -114,7 +114,7 @@ public static partial class WalkCheck
         if (Words && Words.enabled) now = (float)Of(Words, "news") > 0.5f ? (string)Of(Words, "note") : (float)Of(Words, "key") > 0.5f ? (string)Of(Words, "offer") : (float)Of(Words, "taught") > 0.5f ? (string)Of(Words, "lesson") : "";
         lineFor += Dt;
         if (now == line) return;
-        Debug.Log($"WALK line {clock - lineFor,6:0.0} s for {lineFor,5:0.0} s: {(line == "" ? "-" : line)}");
+        Debug.Log($"WALK line {clock - lineFor,6:0.0} s for {lineFor,5:0.0} s: {(line == "" ? "-" : line)}" + (angler.Loop is { Casting: true } l ? $" [line {l.Length:0.0} m]" : ""));
         (line, lineFor) = (now, 0);
     }
 
@@ -150,7 +150,7 @@ public static partial class WalkCheck
         guide.Think();
         var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         cam.targetTexture = rt;
-        guide.Outline(all);
+        guide.Outline(all); guide.Aim();
         guide.glow.enabled = Glow.Tick(1);
         if (Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed); // no time passes here in which the eye could open
         MirrorBuilder.Take(cam);
@@ -394,6 +394,39 @@ public static partial class WalkCheck
         void Look(float hour, float turn, string name) { Object.FindAnyObjectByType<Day>().Show(hour); HDCamera.GetOrCreate(cam).Reset(); /* as TreeCheck.Eyes */ player.transform.rotation = first * Quaternion.Euler(0, turn, 0); Play(4); Shot(name); }
         Look(Day.Start - 0.5f, 0, "v1-earlier"); Look(Day.Start + 0.5f, 0, "v2-later"); Look(Day.Start, -30, "v3-turned"); Look(21, 0, "v4-night");
         Settings.Now.guide = 2;
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// The ring where the throw would come down, let go as the corner says: before the tent at noon and by night, over the pool of the brook and past it. How long that is held, where it comes down. Tools/unity.sh WalkCheck.Ring "WALKED".
+    public static void Ring()
+    {
+        (W, H) = (2560, 1440);
+        Begin(12); Play(1);
+        Vector3 bank = guide.Where(Goals.Bank).Value, mark = (Vector3)Of(guide, "lands");
+        float Off(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
+        void Throw(string name, Vector3 from, Vector3 to, Func<Vector3, bool> there)
+        {
+            Stand(from, to + Vector3.up); Play(3); Soon(99);
+            float t = clock; Vector3 said = default;
+            angler.Hold = true;
+            bool came = Until(() => { if (angler.Lands is { } at) said = at; return angler.Lands != null && there(said); }, 3);
+            float held = clock - t;
+            Shot(name);
+            var watch = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < 100; i++) _ = angler.Lands;
+            Debug.Log($"WALK {name}: reckoned in {watch.Elapsed.TotalMilliseconds / 100:0.000} ms");
+            angler.Hold = false; Play(3);
+            var down = angler.Sim.FloatPosition;
+            Debug.Log($"WALK {name}: {(came ? "let go" : "never there, let go")} after {held:0.0} s, the ring {Off(said, from):0.0} m off, down {Off(down, from):0.0} m off, {Off(down, to):0.0} m from what was aimed at, the water {WaterLevel.Still(said) - ground.SampleHeight(said) - ground.transform.position.y:0.0} m deep there");
+            angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 60); Play(0.3f); angler.Reel = false; Play(1);
+        }
+        Throw("n1-noon", bank, mark, at => Off(at, mark) < 1.5f);
+        Object.FindAnyObjectByType<Day>().Show(21); HDCamera.GetOrCreate(cam).Reset();
+        Throw("n2-night", bank, mark, at => Off(at, mark) < 1.5f);
+        Object.FindAnyObjectByType<Day>().Show(9); HDCamera.GetOrCreate(cam).Reset();
+        var (_, foot, pool) = Pool()[0];
+        Stand(foot, pool); TakeRod(2); Play(4);
+        Throw("n3-pool", foot, pool, at => Off(at, pool) < 1);
+        Throw("n4-over", foot, pool, _ => false);
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
@@ -816,6 +849,8 @@ public static partial class WalkCheck
         bool fly = way == Tackle.Fly;
         string shot = (fly ? "f" : "l") + (guided > 0 ? "" : "-bare-");
         TakeRod(fly ? 1 : 2); Play(6);
+        guide.Think();
+        var took = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < 200; i++) guide.Think(); Debug.Log($"WALK thinking {took.Elapsed.TotalMilliseconds / 200:0.00} ms with the mark on the path");
         var (_, from, to) = Pool()[0];
         Stand(from, to); Soon(99); Step("at the pool"); Play(9);
         // As the float is thrown.

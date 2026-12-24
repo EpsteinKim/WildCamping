@@ -67,22 +67,13 @@ def scatter(pieces, seed, reach):
         def at(s, t): p = V((s - .5) * 2 * fat(t), (t - .5) * long, .010 + fat(t) * (1.0 * math.sin(math.pi * s) + .35)); return V(p[0] * c - p[1] * s_ + r * math.cos(a), p[0] * s_ + p[1] * c + r * math.sin(a), p[2])
         pieces[0].sheet(at, line(4), line(4), u, up=lambda s, t: ((s - .5) * 2 * c, (s - .5) * 2 * s_, 1.8))
     return pieces
-def roots(p, count, along, across):
-    """Roots that leave the trunk, sink and are gone."""
-    x, y, w, h = TILES['bark']; k = np.random.default_rng(7)
-    for i in range(count):
-        a0, bend, far, wide = (i + k.uniform(-.25, .25)) * math.tau / 5, k.uniform(-.5, .5), k.uniform(1.15, 1.75), k.uniform(.10, .16)
-        def at(s, t):
-            r = .10 + (far - .10) * t; a = a0 + bend * t * t + .09 * math.sin(6 * t + i); half = wide * (1.25 - t) * (1 + .9 * max(0, .25 - t) * 4 * .5); o, n = V(math.cos(a), math.sin(a), 0), V(-math.sin(a), math.cos(a), 0); z = np.interp(r, (.10, .30, .5, .68, .95, 1.25, 2), (.42, .24, .16, .10, .045, .01, -.01))
-            return o * r + n * half * (2 * s - 1) + UP * (z + half * .75 * math.sin(math.pi * s) * (1 - t ** 3) - .05 * abs(2 * s - 1) - .20 * t ** 3)
-        p.sheet(at, line(across), line(along), lambda s, t: ((x + w * (.05 + .05 * i + .7 * (s if i % 2 else 1 - s))) / METRES, (y + h * (.03 + .94 * abs((t * along + 1) % 2 - 1))) / METRES))  # to and fro between the rows, or the scales are drawn out
 def foot():
     """A low heap against a trunk of 1 m across at the ground, closed over its middle: trunks lean, and a ring stood off them. GroundCover scales it."""
-    got = []; way = [(1.25, .0), (.95, .035), (.68, .085), (.42, .18), (.12, .30)]  # up to the roots: lower, one looked through under them
+    got = []; way = [(1.25, .0), (.95, .035), (.68, .075), (.42, .14), (.12, .20)]  # needles heaped on the ridges of the foot (make_wood.py, spread)
     for around, rows in ((20, (0, 1, 2, 3, 4)), (12, (0, 2, 4)), (8, (0, 3))):
         def at(s, t): r, z = [np.interp(t * 4, range(5), [q[k] for q in way]) for k in (0, 1)]; a = -s * math.tau; r = r * (1 + .10 * math.sin(3 * a + 1) * (1 - t) + .05 * math.sin(7 * a)); return V(math.cos(a) * r, math.sin(a) * r, z)
         p = Piece(); u = tile('ring'); p.sheet(at, line(around), [q / 4 for q in rows], lambda s, t: (s * 1.0, u(0, .06 + t * .90)[1]), up=lambda s, t: (math.cos(s * math.tau) * (.3 + .9 * t), -math.sin(s * math.tau) * (.3 + .9 * t), 1.1 - .6 * t)); got.append(p)
-    roots(got[0], 5, 7, 4); roots(got[1], 5, 4, 2); return got
+    return got
 def lain(co):
     """A branch let down onto the ground all along, a third of it sunk: the scan arched over it. Where one twig crosses another they are pressed together."""
     near = KDTree(len(co)); [near.insert((c[0], c[1], 0), i) for i, c in enumerate(co)]; near.balance(); got = co.copy()

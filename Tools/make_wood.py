@@ -145,17 +145,56 @@ def fewer(mesh, points, faces, want, uv, bend=lambda q: q):
     bpy.data.objects.remove(o)
 
 # ---------------------------------------------------------------- spruce
+TWIST = .16  # turns a metre: straight up, the eyes in the bark stood over one another in rows
+EYES = eval(next(l for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'make_barks.py')) if l.startswith('EYES = '))[7:])
+def stubs(lods, at, top, rng):
+    """Broken branches in the eyes of the bark (make_barks.py), 1 to 9 cm long, from the foot to `top`. Forest.Skin lays the picture twice round and 2.4 times on 1.5 m. Their place in the picture is 20 lower than any trunk's: so the pixel knows dead wood (Wind.hlsl)."""
+    from mathutils.bvhtree import BVHTree
+    skin = [BVHTree.FromPolygons([Vector(p) for p in m.v], [f for f, k in zip(m.f, m.m) if k == 0]) for m in lods[:2]]; count = 0
+    for row in range(int(top / .625) + 1):
+        for a, b, r in EYES:
+            for half in (0, 1):
+                z = .625 * (row + b); way = ((a + half) / 2 - TWIST * z) * math.tau
+                if not .35 < z < top or rng.random() < .25: continue
+                out_ = V(math.cos(way), math.sin(way), 0); side = V(-out_[1], out_[0], 0); long = rng.uniform(.06, .10) if rng.random() < .14 else rng.uniform(.015, .05); d = unit(out_ + UP * rng.uniform(-.45, .25) + side * rng.uniform(-.25, .25)); o = np.cross(d, side); wide = r * .00061 * rng.uniform(.75, 1); count += 1
+                for m, tree, sides in zip(lods, skin, (4 if z < 3.6 else 3, 3)):
+                    hit = tree.ray_cast(Vector(at(z)), Vector(out_))[0]
+                    if hit is None or m is lods[1] and long < .02: continue
+                    foot = np.array(hit) - out_ * .008; b_ = len(m.v); snap = rng.uniform(-.4, .4); rings = ((0, wide), (long + .008, wide * .62)) if sides == 4 else ((0, wide * 1.2), (long + .008, 0))
+                    for h, w in rings:
+                        for k in range(sides if w else 1):
+                            q = side * math.cos(k / sides * math.tau) + o * math.sin(k / sides * math.tau); m.v.append(foot + d * (h + (snap * w * math.cos(k / sides * math.tau) if h else 0)) + q * w); m.n.append(unit(q + d * (.3 if h else 0))); m.uv.append((.04 * k, -20 + h))
+                    new = [(b_ + k, b_ + (k + 1) % sides, b_ + sides + (k + 1) % sides, b_ + sides + k) for k in range(4)] + [(b_ + 4, b_ + 5, b_ + 6, b_ + 7)] if sides == 4 else [(b_ + k, b_ + (k + 1) % 3, b_ + 3) for k in range(3)]
+                    for f in new:
+                        g = np.cross(m.v[f[1]] - m.v[f[0]], m.v[f[2]] - m.v[f[0]]); m.f.append(f if np.dot(g, sum(m.v[i] for i in f) / len(f) - (foot + d * long / 2)) > 0 else f[::-1]); m.m.append(0)
+    print('SNAGS', count)
+
+def spread(m, points, faces, at, high, sides, rows, rng):
+    """The foot of a spruce: from `high` metres down it widens in five to seven soft ridges that run out into the ground and are gone; no root lies bare. The bark goes on over it, broader as it does on old trees."""
+    from mathutils.bvhtree import BVHTree
+    tree = BVHTree.FromPolygons([Vector(p) for p in points], faces); n = int(rng.integers(5, 8)); ridges = [((i + rng.uniform(-.3, .3)) / n * math.tau, rng.uniform(.45, 1), rng.uniform(.20, .34)) for i in range(n)]; b = len(m.v); grid = []
+    for k in range(sides + 1):
+        a = k % sides / sides * math.tau; out_ = V(math.cos(a), math.sin(a), 0); ridge = max(w * math.exp(-(((a - c + math.pi) % math.tau - math.pi) / wide) ** 2) for c, w, wide in ridges); line = []
+        for i in range(rows + 1):
+            z = high * 1.06 - (high * 1.06 + .4) * (i / rows) ** .8; f = max(0, 1 - z / high); q = at(max(.6 * high, z)); own = np.hypot(*(np.array(tree.ray_cast(Vector(q), Vector(out_))[0]) - q)[:2])  # as wide as the scan while that is still a trunk, from under its bark to over it
+            line.append(at(max(.3 * high, z)) * V(1, 1, 0) + UP * z + out_ * own * (1.012 - .03 * min(1, max(0, z / high - .9) / .16) + .22 * min(f, 1.2) ** 2 + .60 * ridge * min(f, 1.3) ** 1.8))
+        grid.append(line)
+    for k, line in enumerate(grid):
+        v = line[0][2] / 1.5
+        for i, p in enumerate(line):
+            v -= np.linalg.norm(p - line[i - 1]) / 1.5 * min(1, np.hypot(*(line[0] - at(line[0][2]))[:2]) / np.hypot(*(p - at(max(.3 * high, p[2])))[:2])) ** .6 if i else 0; away = np.cross(grid[(k + 1) % sides][i] - grid[(k - 1) % sides][i], line[max(0, i - 1)] - line[min(rows, i + 1)]); m.v.append(p); m.n.append(unit(away)); m.uv.append((k / sides + TWIST * 1.5 * v, v))
+    for k in range(sides):
+        for i in range(rows): q = b + k * (rows + 1) + i; m.f.append((q, q + 1, q + rows + 2, q + rows + 1)); m.m.append(0)
+
 def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0., shaded=0., roof=1.):
     """`bare`: metres of trunk under the living crown, with dead stubs; `broad`: how far the lowest boughs reach; `shaded`: up to this share of the crown the boughs on the side of -x are short or dead, for the wood stands there (Forest.Shape turns the tree); `roof`: how much further the lowest metre of the shadow's boughs reaches. The sun comes from above, so it darkens the floor and not the tree itself; a wood of 200 firs a hectare let 29 % of the noon sun down, with 1.7 it is 20."""
     rng = np.random.default_rng(seed); s = Sheet('spruce'); U = lambda a, b: float(rng.uniform(a, b))
     at, thick, (points, faces), real, dry = scan(model, stem, high, bare, broad, thicker); lods = [Mesh() for _ in range(LEVELS)]
     def around(q):
-        a = np.array([math.atan2(*(p - at(p[2]))[1::-1]) / math.tau for p in q]); return np.stack([np.where(a - a[0] > .5, a - 1, np.where(a - a[0] < -.5, a + 1, a)), q[:, 2] / 1.5], 1)
-    swell = 1.45 * thick(1.6)
-    def root(q):
-        """The scan ends in a skirt of ground, which hung in the air: beyond the root's swelling it is bent down into the earth. After the thinning, which tears folded faces."""
-        return q - UP * 2 * max(0, np.hypot(*(q - at(max(.3, q[2])))[:2]) - swell) if q[2] < 1.2 else q
-    for m, want in zip(lods, (1800, 600, 80, 80)): fewer(m, points, faces, want, around, root)
+        a = np.array([math.atan2(*(p - at(p[2]))[1::-1]) / math.tau for p in q]); return np.stack([np.where(a - a[0] > .5, a - 1, np.where(a - a[0] < -.5, a + 1, a)) + TWIST * q[:, 2], q[:, 2] / 1.5], 1)
+    high_ = min(.85, max(.3, 3.6 * thick(.9))); body = [f for f in faces if max(points[i][2] for i in f) > .92 * high_]  # below, the scan ends in a skirt of ground
+    for m, want, (sides, rows) in zip(lods, (1020, 340, 55, 65) if young else (720, 340, 55, 65), ((28, 9), (14, 5), (8, 2), (6, 1))): fewer(m, points, body, want, around); spread(m, points, faces, at, high_, sides, rows, np.random.default_rng(seed + 60))
+    if not young: stubs(lods, at, bare - .3 if bare > 2 else 2.6, np.random.default_rng(seed + 40))
     h = bare; turn = U(0, 6); count = 0; boughs = []
     while h < high - .55:
         t = (h - bare) / (high - bare); each = 5 if t > .15 else 4

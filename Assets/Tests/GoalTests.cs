@@ -176,6 +176,7 @@ public class GoalTests
         for (int i = 0; i < 40; i++) now = stroke.Tick(0.02f, false, true, false, 1, 5, 0.9f, 7, false, 9, out _);
         Assert.That((now, stroke.Tick(0.02f, false, true, false, 1, 5, 0.9f, 10, false, 9, out _)), Is.EqualTo((Stroke.Act.Again, Stroke.Act.Rest)));
         Assert.That(Cast(1.5f, 1.2f, 1, 9, false), Is.EqualTo(Stroke.Why.Land));
+        Assert.That(Cast(1, 1.2f, 0, 6.5f), Is.EqualTo(Stroke.Why.Early));
         Assert.That(Cast(1, 1.2f, 0, 9), Is.EqualTo(Stroke.Why.None), "early, but it went out well enough");
         Cast(1.5f, 1.2f, 1, 9); Cast(1.5f, 1.2f, 1, 9);
         Assert.That((Cast(0.4f, 1.2f, 0, 3), now), Is.EqualTo((Stroke.Why.Early, Stroke.Act.None)), "learnt: only what went wrong is said");

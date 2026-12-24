@@ -6,6 +6,8 @@ float SkyShare() { return clamp(2.2 / max(_IndirectDiffuseLightingMultiplier, 0.
 float FloorShare() { return pow(SkyShare(), 0.35 * saturate((16.1 - _IndirectDiffuseLightingMultiplier) / 7)); }
 // Grass, ferns and shrubs, which Forest.Soft marks with a thickness of 0.7: the only thing about them that a pixel can read.
 #define ON_THE_FLOOR (abs(_Thickness - 0.7) < 0.02)
+// Those that grow under firs carry 0.715 (FloorBuilder.Add).
+#define IN_THE_WOOD (abs(_Thickness - 0.715) < 0.004)
 // By little light the eye loses colour first: leaves and moss stood out deep green against grey trunks after sunset and by the moon.
 float3 ByNight(float3 colour) { return lerp(colour, dot(colour, float3(0.21, 0.72, 0.07)) * float3(0.98, 1, 0.98), 0.6 * (1 - SkyShare())) * lerp(0.85, 1, SkyShare()); }
 // Under closed cloud and with the moon down less is taken, as from grass (FloorShare): the ground must still be read.
@@ -15,6 +17,9 @@ float Taken(float part) { return pow(SkyShare(), part * lerp(0.4, 1, saturate((1
 float3 OpenNight(float part) { return Taken(part) * lerp(float3(0.86, 1, 1.09), 1, SkyShare()); }
 // 1 by day, 0 from dusk on.
 float ByDay() { return saturate(SkyShare() * 2.5 - 1.5); }
+// The hollows between needles come nearer to what lies round them, by day a fifth as much as after sunset: the picture's dark end doubles every difference, and they stood there like holes. Each needle keeps its own shade (high: how high it lies).
+// For the wood's floor and for the rims of its paths: with one of them alone the path was cut out of the floor along a ragged dark line towards evening.
+float3 Lifted(float3 needles, float high) { return needles * pow(max(1, 0.033 * (0.2 + 1.75 * high) / max(dot(needles, float3(0.21, 0.72, 0.07)), 0.002)), saturate(max(2 - 2 * SkyShare(), 0.2 * ByDay()))); }
 // By day, the light that sunlit needles throw back into the shade beside them, which HDRP does not reckon: that shade was black.
 float3 FloorGlow() { return lerp(1, float3(1.75, 1.55, 1.35), ByDay()); }
 #endif

@@ -1154,7 +1154,7 @@ public partial class Angler : MonoBehaviour
         if (Way != Tackle.Float) ShowLure(dt);
         if (swimsOff == fish && (Following || Keeping)) { swimsOff.Stop(); swimsOff = null; } // the body is wanted for something else
         if (swimsOff && !swimsOff.Away(dt)) swimsOff = null;
-        if (Kneeling) { ToMouth(n, 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless + 0.1f, Hookless + 0.45f, letting))); return; }
+        if (Kneeling) { ToMouth(dt, n, 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless + 0.1f, Hookless + 0.45f, letting))); return; }
         // An unseen fish sent to the bait is drawn from the take: where float fish bite (a metre and more, ten metres off) one coming to the bait
         // cannot be seen (Logs/holding/1222-1323-nosing); a fish that could be seen before is drawn by Holding all the way (Shown).
         bool landed = Sim.Fish == FishState.Landed, alive = landed || Sim.Fish is FishState.Hooked or FishState.Taking;
@@ -1169,7 +1169,7 @@ public partial class Angler : MonoBehaviour
             fish.Swim(Sim.FishPosition + Vector3.up * raised, Sim.Fish == FishState.Hooked ? (0.35f + 0.65f * Sim.Stamina) * Who.nature.wriggle : 0, dt);
             // A back a hand's breadth under the surface shows through any glare: the veil lifts as it comes up.
             if (life) fish.Veil(sight.Hidden(life, Sim.FishPosition, waterAt, 0, dt, fish.Flash) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.05f, 0.6f, waterAt - Sim.FishPosition.y - raised)), InStream ? Spate.At(Save.Clock()) : 0, Sim.Bottom,
-                Topped * 0.7f * Weather.Now.Sun * Mathf.Clamp01(life.Sunward.y * 5)); // on its side at the top the wet flank throws the sun back; more, and it was a white cut-out
+                Topped * 0.3f * Weather.Now.Sun * Mathf.Clamp01(life.Sunward.y * 5)); // on its side at the top the wet flank throws the sun back; at 0.7 it burnt out to a white cut-out
             if (life && Sim.Fish == FishState.Hooked) Cut(dt);
             return;
         }
@@ -1185,9 +1185,9 @@ public partial class Angler : MonoBehaviour
     }
 
     /// Line and float from the tip to the fish in the hand, `t` of the way from where the water left them.
-    void ToMouth(int n, float t)
+    void ToMouth(float dt, int n, float t)
     {
-        var Mouth = this.Mouth + Out * (0.07f * Drawing); // the hook in the fingers
+        var Mouth = fish.Lip(tip, dt) + Out * (0.07f * Drawing); // from the corner of the mouth, not across the chin from the snout; or the hook in the fingers
         // Given slack, it hangs between tip and mouth in a soft bow, a float down at its lowest.
         // Some 25 cm more line than tip to mouth: a parabola of that much more length sags sqrt(3 d s / 8) at its middle.
         float bow = Mathf.Sqrt(3 * Vector3.Distance(tip, Mouth) * 0.25f / 8) * Slackened;
@@ -1389,7 +1389,7 @@ public partial class Angler : MonoBehaviour
             wakeIn = Random.Range(0.05f, 0.1f);
             var back = new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z);
             rings.Cut(back, swim / fast, Mathf.Min(fast, 4), Leads ? 0.7f : (1 + 2 * Mathf.Sqrt(kg)) * near);
-            if ((bulgeIn -= 1) < 0 && (last == water || last && last == Tarn.Water)) { bulgeIn = Leads ? 9 : 5; rings.Drop(back, 0.5f + fish.Length, (Leads ? 0.6f : 0.35f) * near); }
+            if ((bulgeIn -= 1) < 0 && (last == water || last && last == Tarn.Water)) { bulgeIn = Leads ? 14 : 5; rings.Drop(back, (Leads ? 1.1f : 0.5f) + fish.Length, (Leads ? 1 : 0.35f) * near); }
         }
     }
 

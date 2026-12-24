@@ -120,6 +120,20 @@ public static class CampLifeCheck
         Debug.Log("LIFE DONE");
     }
 
+    /// The first eight seconds of the fire as the one who lights it sees them, from the match under the wood on, by noon and by night: Logs/camplife/strip-first-*.jpg, a picture every 0.25 s, and three large ones.
+    public static void First()
+    {
+        foreach (var hour in new[] { 12f, 22 })
+        {
+            Open();
+            Stand(Hearth + new Vector3(-0.9f, 0, -0.9f), Hearth + Vector3.up * 0.2f);
+            Hour(hour);
+            Play(1.5f);
+            Play(2, use: true); every = 0.25f; Film(0.75f); Shot($"first-{hour}-a", 20, Settings.Now.fieldOfView); Film(1.25f); Shot($"first-{hour}-b", 20, Settings.Now.fieldOfView); Film(6); Shot($"first-{hour}-c", 20, Settings.Now.fieldOfView); every = 1 / 15f; Sheet($"first-{hour}");
+        }
+        Debug.Log("LIFE DONE");
+    }
+
     /// The light of an hour on scene and hands, and the eye used to it.
     static void Hour(float hour)
     {

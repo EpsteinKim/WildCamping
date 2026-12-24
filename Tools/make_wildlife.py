@@ -290,6 +290,10 @@ def darkest(picture, hit):
     """The middle of the blackest place of 32 x 32 points in a picture, as a uv."""
     block = np.where(hit.reshape(64, 32, 64, 32).all((1, 3)), picture.mean(2).reshape(64, 32, 64, 32).mean((1, 3)), 9); at = np.unravel_index(block.argmin(), block.shape); print('BLACK', at, block.min()); return (at[1] + .5) / 64, (at[0] + .5) / 64
 
+def coloured(picture, hit, tone):
+    """A place in a picture that has about this colour (0 to 255), as a uv."""
+    size = len(picture); off = np.where(hit.ravel(), np.abs(picture - np.array(tone) / 255).sum(2).ravel(), 9); k = np.argsort(off)[:200]; y, x = divmod(int(k[100]), size); return (x + .5) / size, (y + .5) / size
+
 def strands(o, joints, count, long, wide, rule, top=9, dark=None, pale=None):
     """Loose hairs over the near mesh, one thin triangle each in the colour of the coat below it, or the outline is as smooth as clay. `rule`: joint -> (share of the length, way the hair lies); `top`: height above which none grows (antlers); `dark`: a black place in the picture, for half of the hairs on the back."""
     s = Skin(o); s.joints = joints; body = np.array([v.normal for v in o.data.vertices]); rng = np.random.default_rng(5); n = len(s.p)
@@ -553,7 +557,7 @@ def hare():
     far = np.hypot(y - eye, (z - H[2] - .010) * 1.25); c = mix(c, rgb(222, 204, 168) * (.8 + .3 * hair)[:, None], ease(.030, .016, far) * head * .9); c = mix(c, rgb(38, 29, 24), ease(.0128, .0105, far) * head)
     tip = s.p[:, 1][(share('head', 'nose') > .9) & (np.abs(s.p[:, 0]) < .004)].min(); c = mix(c, rgb(92, 72, 64), ease(tip + .007, tip + .003, y) * head * ease(.009, .005, np.abs(x)))
     picture = np.zeros((2048, 2048, 3)) + rgb(150, 124, 92); picture[hit] = c; bump = np.zeros((2048, 2048)); bump[hit] = hair * .7 + tuft * .5
-    black = darkest(picture, hit); cream = np.nonzero(hit.ravel() & (np.abs(picture - rgb(196, 176, 142)).sum(2).ravel() < .08))[0]; cream = divmod(int(cream[len(cream) // 2]), 2048)[::-1]; cream = tuple((k + .5) / 2048 for k in cream)
+    black = darkest(picture, hit); cream = coloured(picture, hit, (196, 176, 142))
     save('hare_d.jpg', picture); save('hare_n.jpg', bumped(bump, hit, 1.6))
     s.poses += [('sit', seat(s), Vector()), ('feed', seat(s, .150, FEEDS, .035, (-.85, -.53)), Vector())]; s.poses = [(n, d, Vector((0, 0, -s.lowest(d)))) for n, d, _ in s.poses]; s.poses += [(f'bound{k}', *bound(s, k / 10)) for k in range(10)]; print('LOWEST', [round(s.lowest(d) + l.z, 3) for _, d, l in s.poses[-10:]]); print('FEET', [round(p[2].z, 3) for p in s.poses])
     v, u = np.mgrid[-1:1:128j, -1:1:128j] / .92; far = np.hypot(u, v); iris = mix(rgb(92, 58, 24), rgb(136, 92, 40), .5 + .5 * np.sin(np.arctan2(v, u).ravel() * 23) * .6).reshape(128, 128, 3); save('eye_d.png', np.where((far > .46)[..., None], iris * ease(.80, .62, far)[..., None], 0) + rgb(4, 3, 3))
@@ -603,6 +607,12 @@ def deer():
     x, y, z = s.p.T; hump = np.exp(-((y - .1) / .13) ** 2); s.p[:, 2] += .020 * hump * ease(.70, .82, z) - .030 * np.exp(-((y + .08) / .16) ** 2) * ease(.68, .58, z) * ease(.5, .56, z)
     s.p[:, 0] *= 1 + .12 * ease(.25, .4, y) * ease(.42, .55, z) * ease(.85, .7, z)
     s.p[:, 0] *= 1 + .16 * ease(-.16, -.24, y) * ease(-.44, -.36, y) * ease(.6, .7, z)  # neck
+    # Knees, hocks and fetlocks stand out from thin shanks: the sculpt's legs were tubes.
+    for q in 'LR':
+        for bones, stout in ((('radius', 'cannon', 'hoof'), ((.50, 1), (.38, .96), (.315, 1.20), (.285, 1.16), (.24, .90), (.13, .84), (.075, 1.16), (.045, 1))), (('hock', 'toe'), ((.44, .96), (.385, 1.14), (.33, 1.04), (.27, .90), (.14, .84), (.08, 1.16), (.045, 1)))):
+            axis = sorted((tuple(s.joints[b + q][0]) for b in bones), key=lambda v: v[2]); high = [v[2] for v in axis]; w = sum(s.w[b + q] for b in bones); z = s.p[:, 2]
+            k = w * (np.interp(z, *zip(*sorted(stout))) - 1)
+            for i in (0, 1): s.p[:, i] += k * (s.p[:, i] - np.interp(z, high, [v[i] for v in axis]))
     ob = s.mesh('look'); normal = np.array([v.normal for v in ob.data.vertices]); share = lambda *n: sum(s.w[k] for k in n)
     lower = share(*(k + q for q in 'LR' for k in ('radius', 'cannon', 'hoof', 'tibia', 'hock', 'toe'))); H = s.joints['head'][0]
     M, hit = spread(s, 2048, np.c_[s.p, normal, share('earL', 'earR'), lower, share('tail'), share('head', 'jaw')])
@@ -611,7 +621,7 @@ def deer():
     lie = np.array([0, 1, -.3]) * (1 - np.maximum(legs, neck))[:, None] + np.array([0, .1, -1]) * legs[:, None] + np.array([0, .7, -.7]) * neck[:, None]; lie = lie * (1 - ears)[:, None] + np.array([.6, .2, .6]) * np.c_[np.sign(x), x * 0 + 1, x * 0 + 1] * ears[:, None]
     hair, tuft = hairs(P, N, lie, .0017, .020, 1), hairs(P, N, lie, .011, .024, 2, .9); patch = noise(P / .07, 3) * .6 + noise(P / .025, 4) * .4
     # Summer coat as measured on photographs of hinds: red brown, its red 1.6 to 1.8 times its blue (at 2.4 it was a fox), dark along nape and back, neck and legs greyer.
-    c = mix(rgb(118, 84, 62), rgb(66, 49, 40), ease(-.2, .8, N[:, 2] + 1.1 * (patch - .5))); c = mix(c, rgb(102, 85, 72), neck * .75); c = mix(c, rgb(98, 82, 69), legs * .9)
+    c = mix(rgb(118, 84, 62), rgb(66, 49, 40), ease(-.2, .8, N[:, 2] + 1.1 * (patch - .5))); c = mix(c, rgb(102, 85, 72), neck * .75); c = mix(c, rgb(74, 61, 52), legs * .9)
     c = mix(c, rgb(44, 33, 28), np.exp(-(X / .045) ** 2) * ease(.1, .5, N[:, 2]) * (1 - head) * .85)
     c = mix(c, rgb(184, 168, 146), ease(-.1, -.7, N[:, 2] + .3 * (patch - .5)) * (1 - legs) * (1 - neck * .3))  # belly
     c = mix(c, rgb(190, 174, 152), ease(.30, .42, y) * ease(-.1, -.6, N[:, 0] * np.sign(x)) * ease(.4, .5, z))  # inside of the thighs
@@ -645,7 +655,7 @@ def deer():
     c = mix(rgb(70, 50, 36), rgb(136, 106, 78), ease(.1, .8, groove * .7 + pearl * .3)); c = mix(c, rgb(214, 196, 164), ease(.014, .007, width) * ease(.08, .14, away)); c = mix(c, rgb(58, 42, 32), ease(.05, .01, away) * .6)
     picture[on] = c; bump[on] = groove * .8 + pearl * .6 * ease(.3, .05, away); hit |= on
     save('deer_d.jpg', picture); save('deer_n.jpg', bumped(bump, hit, 1.5))
-    s.eyes(-.534, 1.031, .0145, sunk=.62); down = (0, .1, -1); coat = 1500, .026, .0046, lambda j: (0, down) if j[:3] in ('hoo', 'toe', 'jaw') else (.35, down) if j[:-1] in ('radius', 'cannon', 'tibia', 'hock') else (.3, (0, 1, .1)) if j[:3] in ('hea', 'ear') else (.9, (0, .7, -.7)) if j[:4] == 'neck' else (1, (0, 1, -.3)), 1.085, darkest(picture, hit)
+    s.eyes(-.534, 1.031, .0145, sunk=.62); down = (0, .1, -1); coat = 1500, .026, .0046, lambda j: (0, down) if j[:3] in ('hoo', 'toe', 'jaw') else (.35, down) if j[:-1] in ('radius', 'cannon', 'tibia', 'hock') else (.3, (0, 1, .1)) if j[:3] in ('hea', 'ear') else (.9, (0, .7, -.7)) if j[:4] == 'neck' else (1, (0, 1, -.3)), 1.085, coloured(picture, hit, (58, 44, 36))
     import copy; stag = copy.deepcopy(s)
     export('hind', s, (9000, 3800, 1000), coat)
     y, z = stag.p[:, 1], stag.p[:, 2]; ruff = ease(-.12, -.24, y) * ease(-.45, -.34, y) * ease(.56, .70, z); axis = np.interp(y, [-.40, -.2], [.93, .74]); stag.p[:, 0] *= 1 + .42 * ruff; stag.p[:, 2] += .55 * ruff * np.minimum(z - axis, 0)  # a stag's heavy neck
@@ -656,7 +666,7 @@ def deer():
         if g > 0: k.p[:, 0] *= -1; k.f = [f[::-1] for f in k.f]; k.uv = [u[::-1] for u in k.uv]
         k.p += (g * .036, -.468, 1.098); stag2.add(k)
     mane = 2600, .034, .0052, lambda j: (2.1, (0, .35, -1)) if j[:4] == 'neck' else (1.2, (0, .5, -.8)) if j == 'chest' else coat[3](j), *coat[4:]   # long rough hair hangs from a stag's neck
-    export('deer', stag2, (11000, 4200, 1100), mane)
+    export('deer', stag2, (11000, 4200, 1200), mane)
 
 def damselfly():
     obs, _ = source('damselfly'); wing = [o for o in obs if 'Material2' in o.data.materials[0].name]; rest = [o for o in obs if o not in wing]

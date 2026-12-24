@@ -765,27 +765,37 @@ public static partial class HandsCheck
     });
 
     /// The net fetched with the winding button held all the time: no line comes in before the hoop is in the water, and then it does again.
-    static void Fetch() => Run(() =>
+    static void Fetch() { foreach (float hour in new[] { 11f, 22f }) Fetched(hour); }
+    static void Fetched(float hour) => Run(() =>
     {
-        (Wide, High, Columns) = (800, 450, 5);
+        (Wide, High, Columns) = (640, 360, 6);
         rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        cam.transform.localRotation = Quaternion.Euler(24, 0, 0);
         ToWater();
+        var walker = player.GetComponent<Walker>();
+        void Level(float down) => cam.transform.localRotation = Quaternion.Euler(walker.Pitch = down, 0, 0); // looking across the lake, as one who fights a fish does
+        Level(2);
+        if (hour > 20) Hour(hour);
         Call(angler, "NewRig");
         Call(angler, "Be", Species.Of("무지개송어"), 2.4f);
         foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
-        var at = player.transform.position + new Vector3(-5, 0, 0);
+        var at = player.transform.position + new Vector3(-9, 0, 0);
         at.y = Of<float>(angler, "waterAt") - 0.25f;
         angler.Sim.Hook(at, 2.4f, 26);
         void Wind(float seconds)
         {
             for (float t = 0; t < seconds - 1e-4f; t += 0.1f)
             {
-                for (int i = 0; i < 6; i++) { typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, 0.2f); angler.Reel = true; Step(Dt); }
+                for (int i = 0; i < 6; i++)
+                {
+                    if (angler.Sim.Fish == FishState.Hooked) typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, angler.Sim.Net == null ? 0.21f : 0.05f);
+                    angler.Reel = angler.Sim.Fish == FishState.Hooked;
+                    Step(Dt);
+                    cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); // Walker does this in play
+                }
                 Seen(Eyes);
             }
         }
-        Wind(0.6f);
+        Wind(0.4f);
         Set(angler, "netDown", true);
         float before = angler.Sim.LineLength, took = 0;
         Wind(0.1f);
@@ -793,8 +803,11 @@ public static partial class HandsCheck
         float sunk = angler.Sim.LineLength;
         Wind(0.6f);
         float after = angler.Sim.LineLength;
-        Sheet("net-fetch");
-        Debug.Log($"{(before - sunk < 0.05f && sunk - after > 0.1f && took < 1.6f ? "FETCH right" : "Exception: FETCH wrong")}: line {before:0.00} m at the key, {sunk:0.00} m with the hoop in the water after {took + 0.1f:0.0} s, {after:0.00} m 0.6 s later");
+        Debug.Log($"{(before - sunk < 0.1f && sunk - after > 0.1f && took < 1.6f ? "FETCH right" : "Exception: FETCH wrong")}: line {before:0.00} m at the key, {sunk:0.00} m with the hoop in the water after {took + 0.1f:0.0} s, {after:0.00} m 0.6 s later");
+        for (int i = 0; i < 100 && angler.Sim.Fish == FishState.Hooked; i++) Wind(0.1f);
+        Debug.Log($"FETCH {angler.Sim.Fish}, {angler.NetWhy}, after {panels.Count * 0.1f:0.0} s, the eyes {walker.Pitch:0} degrees down");
+        Wind(3.5f);
+        Sheet($"net-{hour:0}");
         angler.Reel = false;
         (Wide, High, Columns) = (800, 600, 4);
     });

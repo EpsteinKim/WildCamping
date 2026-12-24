@@ -162,7 +162,7 @@ public partial class Angler
     {
         var grip = Grip;
         (NetBend, netDeep) = (0, float.NaN);
-        if (NetReach.Hoop(grip, waterAt + 0.015f, Flat(Quaternion.Euler(0, -9, 0) * eye.forward).normalized, NetPole, out float bend, netDown) is not { } ahead) return null;
+        if (NetReach.Hoop(grip, waterAt + 0.015f, Flat(Quaternion.Euler(0, -13, 0) * eye.forward).normalized, NetPole, out float bend, netDown) is not { } ahead) return null;
         NetBend = bend;
         // Shallower, a tired fish lies on the stones short of it and cannot be drawn in: lifted at the tip as before. Once sunk, a step on does not take it out.
         float least = netDown ? 0.12f : 0.22f;

@@ -132,6 +132,9 @@ public partial class Angler : MonoBehaviour
     WaterSearchResult found;
     WaterSurface last;
     float running;
+    bool cameDown; // the rig thrown has come down on something other than water
+    /// The rig thrown has come down: on the water, or on anything else.
+    bool CameDown => splashed || cameDown;
     bool turnedHooked; // hooked at the last Turn
     bool held, deep, thrown, splashed, mayRelease;
     float idle, lift, follow, winding, lastLength, clock, load, swing, swingSpeed, wait, over, kg, waterAt;
@@ -303,7 +306,7 @@ public partial class Angler : MonoBehaviour
         Sim.Happened += On;
         Settle();
         taken = null;
-        wait = 0; over = 0; deep = thrown = splashed = false;
+        wait = 0; over = 0; deep = thrown = splashed = cameDown = false;
     }
 
     void Say(string text) => Hint.Say(Note = text);
@@ -436,7 +439,7 @@ public partial class Angler : MonoBehaviour
             if (toKeep |= pressed) pressed = lift >= Clear;
         }
 
-        if (thrown && Reel && Sim.LineLength < 1.2f && (splashed || GroundAt(Sim.FloatPosition) > Sim.FloatPosition.y - 0.1f) && Sim.Fish == FishState.None) thrown = splashed = deep = false;
+        if (thrown && Reel && Sim.LineLength < 1.2f && CameDown && Sim.Fish == FishState.None) thrown = splashed = deep = cameDown = false;
         bool ready = !thrown && Sim.LineLength < 1.2f && Sim.Fish == FishState.None && over == 0 && !Kneeling && Way != Tackle.Fly && !Changing && !(Bare && Way == Tackle.Lure);
         // Told to one who stands at the water with the rod and does not know what to do with it.
         idle = ready && load <= 0 && (transform.position - stood).magnitude < 0.2f * dt && GroundAt(transform.position + transform.forward * 4) < Still(transform.position + transform.forward * 4) - 0.02f ? idle + dt : 0;
@@ -566,7 +569,11 @@ public partial class Angler : MonoBehaviour
 
         waterAt = WaterAt(Sim.FloatPosition);
         // Until it is thrown the float hangs at the tip; walking must not drag line off the reel.
-        float reel = !thrown && over == 0 ? 4 : Reel && (splashed || Sim.Fish != FishState.None || GroundAt(Sim.FloatPosition) > Sim.FloatPosition.y - 0.1f) ? Winding : 0;
+        // Whatever the rig first came down on, water, a stone, the bank, a rock under a cliff: from then on it is wound in and can be thrown again.
+        // Asked only while it lay on the ground, a lure drawn off a stone at the brook hung in the air on 2.6 m of line, beyond winding and throwing
+        // (notebook, WalkCheck.FirstFly; the float the same).
+        if (thrown && !splashed && GroundAt(Sim.FloatPosition) > Sim.FloatPosition.y - 0.1f) cameDown = true;
+        float reel = !thrown && over == 0 ? 4 : Reel && (CameDown || Sim.Fish != FishState.None) ? Winding : 0;
         Sim.Bottom = waterAt - GroundAt(Sim.FishPosition);
         // A stream takes the float along as it does someone wading to the hip, and lets it lie where it gets shallow.
         Sim.Current = Brook.Drift(new Vector3(Sim.FloatPosition.x, waterAt, Sim.FloatPosition.z)) * Mathf.Clamp01((waterAt - GroundAt(Sim.FloatPosition) - 0.35f) / 0.3f);
@@ -1499,6 +1506,12 @@ public partial class Angler : MonoBehaviour
     {
         Bail(dt);
         bool fly = Way == Tackle.Fly;
+        // The fly rod in its place on the rest or on the back, the hand not on it yet: its line is not drawn. From the hand and the eye's space it
+        // hung in the air as a yellow thread before there was a rod in the hand (hands, Logs/hands/164: 53, 54, 74).
+        bool away = fly && Exchanging && Settled > 0.1f;
+        if (line.enabled == away) line.enabled = !away;
+        if (loose && loose.enabled == away) loose.enabled = !away;
+        if (away) { inner.enabled = false; return; }
         bool shown = Made && line.gameObject.activeInHierarchy && !Sim.LineBroken && !(Sim.Lure && Bare) && (!fly || loose && loose.gameObject.activeInHierarchy);
         inner.enabled = shown;
         if (!shown) return;

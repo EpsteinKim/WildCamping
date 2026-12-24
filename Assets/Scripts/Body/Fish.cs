@@ -10,6 +10,8 @@ public class Fish : MonoBehaviour
     /// The model's name (BodyBuilder sets it), for the way this kind swims; an older prefab is known by its name.
     public string kind;
     /// Half its width, its lowest and highest point without the fins, in its own lengths: at the belly and at the root of the tail. BodyBuilder measures them.
+    /// The corner of its mouth on the +x side, where a hook sits (BodyBuilder.Girths).
+    public Vector3 lip = new(0.02f, -0.01f, -0.05f);
     public Vector3 belly = new(0.05f, -0.1f, 0.09f), tail = new(0.024f, -0.037f, 0.045f);
     /// The same a tenth of its length ahead of the root of the tail, and how far behind it the scales reach before the fin begins.
     public Vector3 loin = new(0.032f, -0.06f, 0.062f);
@@ -107,6 +109,7 @@ public class Fish : MonoBehaviour
         paddleOpen = new float[paddles.Length];
         crest = GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name == "dorsal");
         if (crest) (crestRest, crestLaid) = (crest.localPosition, crest.parent.InverseTransformVector(transform.TransformVector(0, -0.1f, -0.06f)));
+        corner = new[] { lip, new Vector3(-lip.x, lip.y, lip.z) }.Select(c => head.InverseTransformPoint(transform.TransformPoint(c))).ToArray();
         headRest = head.localRotation;
         headUp = head.parent.InverseTransformDirection(transform.up);
         jawRest = jaw.localRotation;
@@ -177,9 +180,21 @@ public class Fish : MonoBehaviour
         colours = skins.Select(m => m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : Color.white).ToArray();
     }
 
+    Vector3[] corner;
+    int hooked = -1;
+
+    /// The corner of the mouth the hook sits in: the one nearer to where the line comes from when first asked for, and that one until another fish wears this body.
+    public Vector3 Lip(Vector3 from)
+    {
+        Bind();
+        if (hooked < 0) hooked = transform.InverseTransformPoint(from).x > 0 ? 0 : 1;
+        return head.TransformPoint(corner[hooked]);
+    }
+
     public void Weigh(float kg)
     {
         Bind();
+        hooked = -1;
         transform.localScale = Vector3.one * (lengthAtKg * Mathf.Pow(kg, 1 / 3f));
         float one = Mathf.Repeat(Mathf.Round(kg * 10000) * 0.618034f, 1); // from its weight, so that on the line, in the hand and on the stringer it is the same fish
         tone = Tone(one);
@@ -391,7 +406,7 @@ public class Fish : MonoBehaviour
             if (writhes && k == 0) { aim[k] = 0; continue; } // straight inside the fist (about 9 cm round the grip); the curves begin below it
             if (writhes) aim[k] += (Mathf.Sin(hung * 0.5f + seed) > 0 ? 1 : -1) * Mathf.Lerp(14, 26, Mathf.Abs(Mathf.Sin(hung * 0.5f + seed))) * Mathf.SmoothStep(0, 1, (t - 0.35f) / 0.5f);
         }
-        Breathe(dt, Mathf.Lerp(2.2f, 5.5f, Life), (Mathf.Lerp(7, 20, Life) + effort * 6) * gait.flare);
+        Breathe(dt, Mathf.Lerp(2.2f, 5.5f, Life), (Mathf.Lerp(5, 12, Life) + effort * 5) * gait.flare);
         Bend(dt, 500, 0.45f, flapSide * effort * Mathf.Sin(wave + 0.6f) * 4, Mathf.Lerp(3, 10, Life) * (0.5f + 0.5f * Mathf.Sin(breath + 0.6f)) + effort * 6);
     }
 
@@ -416,7 +431,7 @@ public class Fish : MonoBehaviour
             float t = (k + 1f) / Bones;
             aim[k] = flapSide * Kick * Mathf.Sin(flap * 11 - t * 2) * Mathf.Lerp(1, 4.5f, t) + curl;
         }
-        Breathe(dt, Mathf.Lerp(1.6f, 3.4f, Life), Mathf.Lerp(6, 16, Life) + Kick * 5);
+        Breathe(dt, Mathf.Lerp(1.6f, 3.4f, Life), Mathf.Lerp(4, 9, Life) + Kick * 4);
         Bend(dt, 260, 0.7f, Kick * 2 * flapSide, 4 + 4 * Mathf.Sin(breath + 0.6f) + Kick * 5);
         if (curl != 0) hanging = false; // out of the bag into a hand, Hang or Carry begins afresh from where it lies
     }
@@ -426,7 +441,7 @@ public class Fish : MonoBehaviour
     public void Breathe(float dt, float pace, float flare)
     {
         breath += pace * dt;
-        float lift = flare * Mathf.Pow(Mathf.Max(0, -Mathf.Sin(breath - 0.5f)), 1.5f);
+        float lift = flare * Mathf.Pow(Mathf.Max(0, -Mathf.Sin(breath - 0.5f)), 3); // shut most of the time, one short lift a breath
         for (int i = 0; i < gills.Length; i++) gills[i].localRotation = Quaternion.AngleAxis(gillOut[i] * lift, gillUp[i]) * gillRest[i];
         // The paired fins stand out and row while it holds in the water, fold when it darts, and lie against the body in the air.
         (cup, Cupped) = (Mathf.MoveTowards(cup, Cupped, 5 * dt), 0);

@@ -111,6 +111,7 @@ public static class BodyBuilder
         var made = root.AddComponent<Fish>();
         (made.lengthAtKg, made.kind) = (lengthAtKg, name);
         (made.belly, made.tail, made.loin, made.scales) = Girths(made, lods[0]);
+        made.lip = Lip(made, lods[0]);
         if (System.IO.File.Exists(FishArt + name + "_dress_d.jpg")) made.dress = Picture(FishArt + name + "_dress_d.jpg", false, true);
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, FishArt + name + ".prefab").GetComponent<Fish>();
         Object.DestroyImmediate(root);
@@ -227,12 +228,29 @@ public static class BodyBuilder
             var root = PrefabUtility.LoadPrefabContents(path);
             if (root.TryGetComponent<Fish>(out var fish))
             {
-                (fish.belly, fish.tail, fish.loin, fish.scales) = Girths(fish, root.GetComponentsInChildren<SkinnedMeshRenderer>().OrderBy(r => r.name).First());
+                var near = root.GetComponentsInChildren<SkinnedMeshRenderer>().OrderBy(r => r.name).First();
+                (fish.belly, fish.tail, fish.loin, fish.scales) = Girths(fish, near);
+                fish.lip = Lip(fish, near);
                 PrefabUtility.SaveAsPrefabAsset(root, path);
-                Debug.Log($"GIRTHS {fish.kind}: tail {fish.tail * 1000}, loin {fish.loin * 1000}, scales {fish.scales:0.00}");
+                Debug.Log($"GIRTHS {fish.kind}: lip {fish.lip * 1000}, tail {fish.tail * 1000}, loin {fish.loin * 1000}, scales {fish.scales:0.00}");
             }
             PrefabUtility.UnloadPrefabContents(root);
         }
+    }
+
+    /// Fish.lip: where jaw and skull share the skin furthest up and back.
+    static Vector3 Lip(Fish fish, SkinnedMeshRenderer skin)
+    {
+        var mesh = new Mesh();
+        skin.BakeMesh(mesh, true);
+        var to = fish.transform.worldToLocalMatrix * skin.transform.localToWorldMatrix;
+        var all = mesh.vertices;
+        Object.DestroyImmediate(mesh);
+        int jaw = System.Array.FindIndex(skin.bones, b => b.name == "jaw");
+        var weights = skin.sharedMesh.boneWeights;
+        float Jaw(BoneWeight w) => (w.boneIndex0 == jaw ? w.weight0 : 0) + (w.boneIndex1 == jaw ? w.weight1 : 0) + (w.boneIndex2 == jaw ? w.weight2 : 0) + (w.boneIndex3 == jaw ? w.weight3 : 0);
+        var best = Enumerable.Range(0, all.Length).Where(i => Jaw(weights[i]) is > 0.25f and < 0.75f).Select(i => to.MultiplyPoint3x4(all[i])).OrderByDescending(p => p.y - p.z).First();
+        return new Vector3(Mathf.Abs(best.x), best.y, best.z);
     }
 
     /// Fish.belly, tail, loin and scales, for the hands that hold it.

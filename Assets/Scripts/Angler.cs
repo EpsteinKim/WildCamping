@@ -1166,7 +1166,7 @@ public partial class Angler : MonoBehaviour
     /// Line and float from the tip to the fish in the hand, `t` of the way from where the water left them.
     void ToMouth(int n, float t)
     {
-        var Mouth = this.Mouth + Out * (0.07f * Drawing); // the hook in the fingers
+        var Mouth = fish.Lip(tip) + Out * (0.07f * Drawing); // from the corner of the mouth, not across the chin from the snout; or the hook in the fingers
         // Given slack, it hangs between tip and mouth in a soft bow, a float down at its lowest.
         // Some 25 cm more line than tip to mouth: a parabola of that much more length sags sqrt(3 d s / 8) at its middle.
         float bow = Mathf.Sqrt(3 * Vector3.Distance(tip, Mouth) * 0.25f / 8) * Slackened;

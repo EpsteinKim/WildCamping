@@ -1275,8 +1275,14 @@ public static class HoldingCheck
     public static void LightRainDusk() => RainRings("light", 19.6f, r => r is > 0.2f and < 0.36f);
     public static void FullRainDusk() => RainRings("full", 19.6f, r => r > 0.9f);
 
+    /// What the angler has to find in the rain, all of it 25 m off as the eye sees it: the float on the left, then a sip, a roll and a splash. Half a second on, and when the drops' own rings of that moment are long gone.
+    public static void CalmRainFar() => RainRings("calm-far", 39, null);
+    public static void StrongRainFar() => RainRings("strong-far", 37.3f, null);
+
     static void RainRings(string rain, float hour, System.Func<float, bool> wanted)
     {
+        bool afar = wanted == null; // `hour` is the clock itself
+        var (wide, high) = afar ? (2560, 1440) : (1920, 1080);
         Open();
         Object.FindAnyObjectByType<Trees>().Spawn();
         foreach (var r in angler.GetComponentsInChildren<Renderer>()) r.enabled = false;
@@ -1299,8 +1305,8 @@ public static class HoldingCheck
         var bobber = (Transform)typeof(Angler).GetField("bobber", flags).GetValue(angler);
         bobber.SetParent(null);
         foreach (var r in bobber.GetComponentsInChildren<Renderer>(true)) r.enabled = true;
-        var rt = cam.targetTexture = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+        var rt = cam.targetTexture = new RenderTexture(wide, high, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var image = new Texture2D(wide, high, TextureFormat.RGB24, false);
         var shore = new Vector3(player.transform.position.x, 0, player.transform.position.z);
         while (Ground(shore) > 0.05f) shore.x -= 0.2f;
         Stand(shore + Vector3.right * 1.5f, shore + Vector3.left * 10);
@@ -1309,7 +1315,7 @@ public static class HoldingCheck
         string when = hour < 18 ? "day" : "dusk";
         {
             float late = Rain.Late(cam.transform.position);
-            clock = Enumerable.Range(2, 2000).Select(d => d * 24.0 + hour).First(c => wanted(Weather.At(c, late).Rain) && Weather.At(c, late).Cloud > 0.95f);
+            clock = afar ? hour : Enumerable.Range(2, 2000).Select(d => d * 24.0 + hour).First(c => wanted(Weather.At(c, late).Rain) && Weather.At(c, late).Cloud > 0.95f);
             Object.FindAnyObjectByType<Day>().Show(clock);
             Tell(fire, "LightSmoke", 0f);
             var sky = Weather.Now;
@@ -1321,7 +1327,7 @@ public static class HoldingCheck
             Shader.SetGlobalFloat("_Wetness", sky.Wet);
             Shader.SetGlobalVector("_Spell", new Vector4((float)(clock - spell.Start), spell.Long, spell.Strength, sky.Steam));
             Debug.Log($"HOLDING rings {when}: clock {clock:0.0}, rain {sky.Rain:0.00}, cloud {sky.Cloud:0.00}");
-            var way = At(12, -0.12f);
+            var way = At(afar ? 25 : 12, afar ? -0.2f : -0.12f);
             bobber.gameObject.SetActive(true);
             bobber.SetPositionAndRotation(way, Quaternion.identity);
             bobber.localScale = Vector3.one * (Vector3.Distance(cam.transform.position, way) / 3.5f);
@@ -1337,12 +1343,21 @@ public static class HoldingCheck
                     cam.Render();
                 }
                 RenderTexture.active = rt;
-                image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+                image.ReadPixels(new Rect(0, 0, wide, high), 0, 0);
                 RenderTexture.active = null;
                 File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(92));
             }
             void Tick(float t) { for (; t > 0; t -= Dt) life.Tick(Dt); }
             MirrorBuilder.Take(cam);
+            if (afar)
+            {
+                rings.Drop(At(25, 0), 0.9f, 0.4f); rings.Drop(At(25, 0.2f), 1.3f, 0.5f); rings.Drop(At(25, 0.4f), 1.8f, 1); // as Risers does
+                Tick(0.6f); Shot("0.6s", At(25, 0.1f), 65, 24);
+                Tick(0.9f); Shot("1.5s", At(25, 0.1f), 65, 12);
+                cam.targetTexture = null;
+                Debug.Log($"HOLDING SEEN {Path.GetFullPath(folder)} rain {sky.Rain:0.00} wind {Wind.Force:0.0}");
+                return;
+            }
             Shot($"{when}-float-12m", way, 12, 24);
             foreach (var off in new[] { 8f, 15f, 25f })
             {

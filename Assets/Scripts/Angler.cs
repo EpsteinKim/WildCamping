@@ -131,6 +131,7 @@ public partial class Angler : MonoBehaviour
     WaterSearchResult found;
     WaterSurface last;
     float running;
+    bool turnedHooked; // hooked at the last Turn
     bool held, deep, thrown, splashed, mayRelease;
     float idle, lift, follow, winding, lastLength, clock, load, swing, swingSpeed, wait, over, kg, waterAt;
     Vector3 bend, bendSpeed, tip, lastTip;
@@ -340,7 +341,7 @@ public partial class Angler : MonoBehaviour
                 deep = Species.Bites(spot);
                 // Where a shoal stands the next one is not long in coming.
                 wait = Catches.Count > 0 && Species.Of(Catches[^1].kind) is { shoals: true } && Catches[^1].where == Where() && Save.Clock() - Catches[^1].hours < 1 ? Random.Range(1f, 4f) : Random.Range(5f, 16f);
-                if (deep) { if (Sim.Ledger) Teach("ledger", "봉돌이 바닥에 닿았다. 대 끝이 톡톡 떨다가 끌려가면 왼쪽 버튼으로 챕니다"); else Teach("float", "왼쪽 버튼으로 챕니다: 찌가 쑥 잠기거나 솟아 누울 때"); TeachSpate(); TeachPressure(f); }
+                if (deep) { if (Sim.Ledger) Teach("ledger", "봉돌이 바닥에 닿았다. 낚싯대 끝이 톡톡 떨 때는 기다리고, 쑥 끌려가면 왼쪽 버튼으로 챕니다"); else Teach("float", "찌가 톡톡 흔들릴 때는 기다리고, 쑥 잠기거나 솟아 누우면 왼쪽 버튼으로 챕니다(대를 휙 들기)"); TeachSpate(); TeachPressure(f); }
                 else if (spot.waters == Waters.Stream) Say(Quiet(spot));
                 else if (spot.waters == 0) Say("따뜻한 물이라 물고기가 없다. 줄을 감아 들이고 호수나 개울에 던지세요");
                 else { Say(Shallow); wait = 60; }
@@ -363,12 +364,12 @@ public partial class Angler : MonoBehaviour
                 break;
             case FishingEvent.Spooked: Say(scared ?? Missed(true)); wait = Random.Range(8f, 20f); break;
             case FishingEvent.SpatHook: Say(Missed(false)); PutOn(None); wait = Random.Range(6f, 16f); break;
-            case FishingEvent.Snagged: Teach("snagged", "바위틈에 박혀 줄이 걸렸다. 쏘가리는 걸자마자 오른쪽 버튼으로 세게 감아 돌려세우세요", "바위틈에 박혔다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
-            case FishingEvent.ThrewHook: Teach("threw", "줄이 늘어져 바늘이 빠졌다. 물고기가 다가오면 오른쪽 버튼으로 감아 줄을 팽팽히 두세요", "바늘이 빠졌다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
+            case FishingEvent.Snagged: Teach("snagged", "쏘가리가 바위틈에 박혔다. 다음에는 걸자마자 오른쪽 버튼으로 세게 감으세요", "바위틈에 박혔다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
+            case FishingEvent.ThrewHook: Teach("threw", "줄이 늘어져 바늘이 빠졌다. 물고기가 다가오면 오른쪽 버튼으로 얼른 감으세요", "바늘이 빠졌다"); wait = Random.Range(8f, 20f); if (Way == Tackle.Fly) over = 1.2f; break;
             case FishingEvent.LineBroke: Parted(); PutOn(None); over = 2.5f; if (Way == Tackle.Lure) LoseLure(); break;
             // Not in the second the float moves, when the eyes must be on it: after the strike or the miss, when the hands are free (Hint.Hold).
             case FishingEvent.Take when Who.nature.lifts && !Sim.Ledger: Hint.Once("lift", "찌가 솟아 누운 것이 붕어의 입질이었다"); break; // the float hint speaks of sinking
-            case FishingEvent.Take when Who.nature == Nature.Digger && Way == Tackle.Float && !Sim.Ledger: Hint.Once("slide", "찌가 천천히 미끄러져 간 것이 메기의 입질이었다. 서두르지 말고 왼쪽 버튼으로 챕니다"); break;
+            case FishingEvent.Take when Who.nature == Nature.Digger && Way == Tackle.Float && !Sim.Ledger: Hint.Once("slide", "찌가 천천히 미끄러져 간 것이 메기의 입질이었다. 그때 왼쪽 버튼으로 챕니다"); break;
             case FishingEvent.Leapt: Burst(0.7f, 5, 0.6f * global::Rings.Heft(kg, Sim.FishVelocity.y)); break;
             case FishingEvent.FellBack: Burst(1 + fish.Length * 2, 9, global::Rings.Heft(kg, Sim.FishVelocity.y)); break;
         }
@@ -582,13 +583,14 @@ public partial class Angler : MonoBehaviour
                 // Nothing was pressed: say what frightened it, not that the strike came too soon.
                 scared = stepped ? "발소리에 놀라 달아났다" : "그림자가 물에 드리워 달아났다";
                 if (coming) Sim.Strike();
-                if (wary && splashed) Hint.Once("wary", "개울과 연못의 물고기는 발소리와 그림자에 놀랍니다. 해를 등지지 말고 서서 가만히 기다리세요");
+                if (wary && splashed) Hint.Once("wary", "발소리와 그림자에 놀라 달아납니다. 천천히 다가가 가만히 서서 기다리세요");
                 scared = null;
             }
         }
         stood = transform.position;
         if (Kneeling) LetGo(dt);
         Swap(dt);
+        Stooping(dt);
         ChooseRig(); // the float rod's own: float or lead (TackleTick is for the other rods)
         if (Way != Tackle.Float) TackleTick(dt, pressed);
         // Nothing can ever come there, and the word at the splash is long gone: said again to one who waits.
@@ -684,6 +686,10 @@ public partial class Angler : MonoBehaviour
         float paid = Sim.LineLength - lastLength, quick = 1 - Mathf.Exp(-9 * dt);
         lastLength = Sim.LineLength;
         bool fighting = Sim.Fish == FishState.Hooked;
+        // Hooked, the line is set to the way to the fish at once (FishingSim.Hook): not line paid out. Counted, it read as a run of 30 m/s
+        // that lowered the rod to the fish for a second, straight on a taut line (Logs/tackle-edit/04-rods-flytake).
+        if (fighting && !turnedHooked) paid = 0;
+        turnedHooked = fighting;
         winding = Mathf.Lerp(winding, turned ? Mathf.Clamp(-paid / dt, fighting ? Winding * 0.45f : 0, Winding) / 0.7f : 0, quick);
         running = Mathf.Lerp(running, fighting ? Mathf.Max(0, paid / dt) : 0, quick);
         LetRun = Mathf.MoveTowards(LetRun, !turned && running > 0.15f ? 1 : 0, dt / 0.2f); // off the handle as the drag gives, on any reel
@@ -849,7 +855,7 @@ public partial class Angler : MonoBehaviour
         // Waiting on the back cast the hand drifts up and back a few centimetres as the loop unrolls, never twice the same; it stood dead still.
         // Resting, the hand stays up and comes forward, the cork in the lower right third as filmed: only the rod points down. Lowered 14 cm
         // the hand dragged the sleeve up over it like a knee; Hands lays the forearm level from the right for it instead (FlyRest).
-        at += new Vector3(0.08f, -0.03f, 0.1f) * Mathf.SmoothStep(0, 1, lowered); // forward and out to the right, the hand at 0.66 to 0.75 of the picture as filmed and most of the sleeve out of it; only the rod points down
+        at += new Vector3(0.08f, -0.05f, 0.1f) * Mathf.SmoothStep(0, 1, lowered); // forward, out to the right and low, the hand at 0.66 to 0.75 of the picture as filmed and the forearm in from the corner; only the rod points down
         // The forward stroke starts from where the drift ended and takes it back over 0.3 s: dropped in one frame, the hand jumped 5 cm forward
         // as the stroke began and threw a wave into the line.
         if (Way == Tackle.Fly && cast != null)
@@ -920,6 +926,7 @@ public partial class Angler : MonoBehaviour
             float t = Mathf.SmoothStep(0, 1, layBlend);
             rod.SetPositionAndRotation(Vector3.Lerp(rod.position, layButt, t), Quaternion.Slerp(rod.rotation, layTurn, t));
         }
+        if (Exchanging) PutAway();
         return rod.TransformPoint(0, 0, RodLength);
     }
 
@@ -1056,7 +1063,7 @@ public partial class Angler : MonoBehaviour
         f.y = Mathf.Max(f.y, GroundAt(f) + 0.03f);
         bool grasps = InArms && (Kneeling ? letting < Swims + (Big ? 0.5f : 0) : Keeping ? load <= 0 && keeping > KeepSeconds - 0.08f : lift >= Taken && (TailFirst || InHand)); // a cast at once finds the hand on the rod
         Carried = Mathf.MoveTowards(Carried, grasps ? 1 : 0, dt / (Keeping ? 0.35f : grasps && !(TailFirst && !InHand) ? 0.5f : 0.7f));
-        if (Flying) { inner.enabled = false; ShowFly(dt); return; } // the spinning reel's line is not on the fly rod
+        if (Flying) { ShowFly(dt); OnTheRod(Pixel(Lens), dt); return; }
         bobber.gameObject.SetActive(!Sim.LineBroken && Way == Tackle.Float && !Sim.Ledger);
         sinker.gameObject.SetActive(!Sim.LineBroken && Way == Tackle.Float && Sim.Ledger);
         if (Sim.Ledger) sinker.SetPositionAndRotation(Sim.FloatPosition, Quaternion.FromToRotation(Vector3.up, (Sim.Line[^2] - Sim.Line[^1]).normalized));
@@ -1395,7 +1402,8 @@ public partial class Angler : MonoBehaviour
         {
             int b = Mathf.Min(end, a + step);
             float hb = Height(line.GetPosition(b));
-            for (int k = a; k <= b; k++) { var p = line.GetPosition(k); p.y = Mathf.Lerp(ha, hb, (k - a) / (float)(b - a)) + Clear; line.SetPosition(k, p); }
+            // A piece already in the air (the fly line's bow down from the tip) stays there: put on the wave it made a step where the bow met the water.
+            for (int k = a; k <= b; k++) { var p = line.GetPosition(k); float on = Mathf.Lerp(ha, hb, (k - a) / (float)(b - a)) + Clear; p.y = p.y > waterAt + 0.02f ? Mathf.Max(p.y, on) : on; line.SetPosition(k, p); }
             (a, ha) = (b, hb);
         }
     }
@@ -1439,6 +1447,11 @@ public partial class Angler : MonoBehaviour
             var to = eye.InverseTransformPoint(Stem.position);
             want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg + Lens.fieldOfView * 0.5f * 0.6f, -22 * Settings.HeadMovement, 0);
         }
+        else if (laid && layBlend < 0.55f) // and to the hand that lays the rod down
+        {
+            var to = eye.InverseTransformPoint(layButt);
+            want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg + Lens.fieldOfView * 0.5f * 0.5f, -35 * Settings.HeadMovement, 0);
+        }
         float next = Mathf.MoveTowards(eyeLifted, want, (Mathf.Abs(want) > Mathf.Abs(eyeLifted) ? 45 : 12) * dt);
         if (walker) walker.Pitch -= next - eyeLifted;
         eyeLifted = next;
@@ -1452,28 +1465,51 @@ public partial class Angler : MonoBehaviour
     Vector3[] ringPath = new Vector3[0];
     AnimationCurve innerWidths = new();
 
-    /// The spinning rod's line from the spool to the tip, whole and faint: as thin as it is (0.25 mm), never thinner than a pixel.
+    /// The line inside the rod, from the spool (the fly rod: its first ring, where the loose line comes in) through every ring to where the line
+    /// outside begins: as wide in pixels as the line outside, a little slack between the rings with nothing on it and straight under a pull.
+    /// It is what draws the bend for the eye (the blank before dark water is a hair): drawn for the first third only, the line seemed to hang in the air.
     void OnTheRod(float pixel, float dt)
     {
         Bail(dt);
-        bool shown = Made && Way != Tackle.Fly && line.gameObject.activeInHierarchy && !Sim.LineBroken && !(Sim.Lure && Bare);
+        bool fly = Way == Tackle.Fly;
+        bool shown = Made && line.gameObject.activeInHierarchy && !Sim.LineBroken && !(Sim.Lure && Bare) && (!fly || loose && loose.gameObject.activeInHierarchy);
         inner.enabled = shown;
         if (!shown) return;
-        if (ringPath.Length != Made.guides.Length + 2) (ringPath, widthKeys, innerWidths) = (new Vector3[Made.guides.Length + 2], new Keyframe[Made.guides.Length + 2], new AnimationCurve());
-        int n = Made.Thread(ringPath);
-        if (bailShown > 0.5f)
+        inner.sharedMaterial = fly ? flyLine : lineSkin;
+        const int Between = 3; // points in each stretch between two rings, for the slack
+        int rings = Made.guides.Length + 2, most = (rings - 1) * Between + 1;
+        if (threadPath.Length != rings) (threadPath, ringPath, widthKeys, innerWidths) = (new Vector3[rings], new Vector3[most], new Keyframe[0], new AnimationCurve());
+        Made.Thread(threadPath);
+        threadPath[rings - 1] = line.GetPosition(0); // the tip ring is where the line outside begins: nothing between them
+        if (!fly && bailShown > 0.5f)
         {
             // The bail open, the line comes off the spool's lip in loose coils, round and round as it runs out, and straight to the first ring.
             var spool = Made.spool.position;
-            var radial = Vector3.ProjectOnPlane(ringPath[0] - spool, rod.forward);
+            var radial = Vector3.ProjectOnPlane(threadPath[0] - spool, rod.forward);
             coil += dt * (Flying || thrown && !splashed ? 40 : Sim.Spooling ? 12 : 0);
-            ringPath[0] = ringPath[1] = spool + Vector3.Project(ringPath[0] - spool, rod.forward) + rod.forward * 0.009f + Quaternion.AngleAxis(coil * Mathf.Rad2Deg, rod.forward) * radial * 1.05f;
+            threadPath[0] = threadPath[1] = spool + Vector3.Project(threadPath[0] - spool, rod.forward) + rod.forward * 0.009f + Quaternion.AngleAxis(coil * Mathf.Rad2Deg, rod.forward) * radial * 1.05f;
             // Drawn back for the cast, the forefinger holds it: from the spool up to the crooked finger's tip at the grip, and on to the first ring.
             // Let go at the throw (Hands straightens the finger on the same frame, load back to 0).
-            if (Loading && Fingertip() is { } tip) ringPath[1] = tip;
+            if (Loading && Fingertip() is { } tip) threadPath[1] = tip;
         }
+        int first = fly ? 2 : 0, n = 0;
+        float pull = Flying ? cast.Tension : Sim.Tension, slack = 1 - Mathf.Clamp01(pull / 0.6f);
+        for (int s = first; s < rings - 1; s++)
+        {
+            var (a, b) = (threadPath[s], threadPath[s + 1]);
+            float sag = s >= 2 ? slack * Mathf.Min(0.015f, 0.03f * Vector3.Distance(a, b)) : 0; // from ring to ring only
+            for (int j = 0; j < Between; j++) { float t = j / (float)Between; ringPath[n++] = Vector3.Lerp(a, b, t) + Vector3.down * (sag * 4 * t * (1 - t)); }
+        }
+        ringPath[n++] = threadPath[rings - 1];
+        LayInner(n, pixel, fly ? 2.2f : 1.25f, fly ? 0.0014f : 0.00025f);
+    }
+
+    /// The line inside the rod drawn through its `n` points, `px` pixels wide at the least (as the line outside, Widen), never under `least` metres.
+    void LayInner(int n, float pixel, float px, float least)
+    {
         inner.positionCount = n;
         inner.SetPositions(ringPath);
+        if (widthKeys.Length != n) widthKeys = new Keyframe[n];
         // The curve runs over the line's length: a key at each point's share of it, flat, so no stretch between rings falls under a pixel.
         float all = 0;
         for (int i = 1; i < n; i++) all += Vector3.Distance(ringPath[i - 1], ringPath[i]);
@@ -1481,11 +1517,12 @@ public partial class Angler : MonoBehaviour
         for (int i = 0; i < n; i++)
         {
             if (i > 0) along += Vector3.Distance(ringPath[i - 1], ringPath[i]);
-            widthKeys[i] = new Keyframe(Mathf.Min(1, all > 1e-5f ? along / all : i / (n - 1f)) + i * 1e-5f, Mathf.Max(0.00025f, Vector3.Distance(eye.position, ringPath[i]) * pixel), 0, 0);
+            widthKeys[i] = new Keyframe(Mathf.Min(1, all > 1e-5f ? along / all : i / (n - 1f)) + i * 1e-5f, Mathf.Max(least, Vector3.Distance(eye.position, ringPath[i]) * pixel * px), 0, 0);
         }
         innerWidths.keys = widthKeys;
         inner.widthCurve = innerWidths;
     }
+    Vector3[] threadPath = new Vector3[0];
     Keyframe[] widthKeys = new Keyframe[0];
     float coil;
 

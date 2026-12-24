@@ -113,6 +113,9 @@ public static class Forest
     public static GroundCover.Plant[] Plants()
     {
         var blades = new[] { Soft("turf") };
+        blades[0].SetColor("_BaseColor", new Color(0.82f, 0.81f, 0.79f));
+        FloorBuilder.NoBack(blades[0]);
+        HDMaterial.SetDiffusionProfile(blades[0], Needles()); // the usual 4 % of mirrored light turned the meadow mint in the sun and teal after it
         var fern = new[] { Soft("fern_02") };
         fern[0].SetFloat("_Smoothness", 0); // any shine turned them mint in the sun
         fern[0].SetColor("_BaseColor", new Color(0.84f, 0.8f, 0.84f)); // the scan is a fern in full light; those of the wood shone on its dark floor

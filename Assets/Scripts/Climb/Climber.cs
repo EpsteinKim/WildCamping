@@ -27,15 +27,19 @@ public class Climber : MonoBehaviour
     readonly Dictionary<ClimbSim.Piton, Transform> placed = new();
     static readonly RaycastHit[] none = new RaycastHit[1];
 
-    Transform eye, held;
+    Transform eye, held, hatchet; // hatchet: the camper's own, whose back drives the pitons
+    readonly HandHold[] onHatchet = new HandHold[2], onPiton = new HandHold[2];
+    readonly Vector3[] swung = new Vector3[2]; // how far from its limb a hand is drawn: it dies away when the hatchet is back in the belt
     CharacterController body;
     Walker walker;
     Falls falls;
     Angler angler;
     Camper camper;
     LineRenderer line;
+    Transform knot;
     Vector3 ease, sway;
-    float yaw, pitch, roll, clock;
+    float yaw, pitch, roll, clock, asking; // asking: seconds F is held and no piton goes in
+    bool driven; // one went in, or none is left, since F was pressed
     bool near, told;
     float haul;
 
@@ -66,10 +70,56 @@ public class Climber : MonoBehaviour
         line.sharedMaterial = rope;
         line.startWidth = line.endWidth = 0.0095f;
         line.numCornerVertices = 3;
+        line.generateLightingData = true; // or it is half as bright as its own knot
         line.enabled = false;
         held = Make(piton);
         held.gameObject.SetActive(false);
+        for (int i = 0; i < 2; i++) onPiton[i] = HandHold.Pinch(held, new Vector3(0, 0.03f, 0), Vector3.down, new Vector3(i == 0 ? 0.6f : -0.6f, 0, -0.8f)); // by its eye, the blade towards the rock, the hand below it on its own side
+        if (!TryGetComponent<Chopper>(out var chopper) || !chopper.hatchet) return;
+        hatchet = Make(chopper.hatchet.gameObject);
+        hatchet.localScale = chopper.hatchet.lossyScale;
+        foreach (var c in hatchet.GetComponentsInChildren<Collider>()) c.enabled = false;
+        for (int i = 0; i < 2; i++) onHatchet[i] = new HandHold(hatchet, Held, Vector3.up, i == 0 ? Vector3.right : Vector3.left, 0.016f);
+        hatchet.gameObject.SetActive(false);
     }
+
+    static readonly Vector3 Held = new(0, 0.115f, 0.008f); // well up the handle, as one holds it for short blows
+
+    /// The hatchet comes up from the belt, is laid on the piton's head, drawn back and driven, and goes back.
+    void Knock(int i, int side, float t, HandPose pose)
+    {
+        static float Ease(float a, float b, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, x));
+        const float gone = 0.24f; // the hand is down at the belt
+        var from = pose.Wrist;
+        void Into(HandHold hold, float share)
+        {
+            hold.Place(side, onIt);
+            pose.Wrist = Vector3.Lerp(pose.Wrist, onIt.Wrist, share);
+            pose.Rotation = Quaternion.Slerp(pose.Rotation, onIt.Rotation, share);
+            pose.Fingers(pose, onIt, share);
+        }
+        Into(onPiton[i], Ease(0, 0.2f, t));
+        swung[i] = pose.Wrist - from;
+        if (t < ClimbSim.Placed || !hatchet) return;
+        float beat = (t - ClimbSim.Fetched) / ClimbSim.Beat, f = beat - Mathf.Floor(beat), back = beat is < 0 or >= 5 ? 0 : f < 0.72f ? Ease(0, 0.72f, f) : 1 - Mathf.Pow(Mathf.InverseLerp(0.72f, 1, f), 2);
+        float up = Ease(ClimbSim.Placed + gone, ClimbSim.Fetched, t) * (1 - Ease(ClimbSim.Struck + 0.05f, ClimbSim.Stowed, t));
+        // The handle lies out to the hand's own side, its end a little lower and off the rock for the knuckles: straight down, the hand was below the view. The back of the head strikes, so the edge looks away from the rock.
+        var haft = (Vector3.up * 0.3f - Sim.Right * (side * 0.9f) - Sim.Out * 0.25f).normalized;
+        var turn = Quaternion.AngleAxis(24 * back, Vector3.Cross(haft, Sim.Out)) * Quaternion.LookRotation(Vector3.ProjectOnPlane(Sim.Out, haft), haft);
+        var level = Quaternion.LookRotation(Vector3.ProjectOnPlane(Sim.Out, haft), haft);
+        float size = hatchet.localScale.x;
+        var head = Sim.PitonSpot.Point + Sim.Out * (Driven + 0.036f);
+        // It turns about the hand, which itself goes back a little.
+        var fist = head - level * (new Vector3(0, 0.205f, -0.003f) - Held) * size + Sim.Out * (0.04f * back) + (Vector3.down * 0.42f + Sim.Right * (side * 0.12f)) * (1 - up);
+        hatchet.SetPositionAndRotation(fist - turn * Held * size, turn);
+        hatchet.gameObject.SetActive(t > ClimbSim.Placed + gone);
+        Into(onHatchet[i], Ease(ClimbSim.Placed, ClimbSim.Placed + gone, t));
+        swung[i] = pose.Wrist - from;
+    }
+
+    readonly HandPose onIt = new();
+    /// How far the piton stands out of the rock.
+    float Driven => Mathf.Lerp(0.1f, 0.012f, Sim.PitonDepth);
 
     static Transform Make(GameObject model)
     {
@@ -85,10 +135,14 @@ public class Climber : MonoBehaviour
             var p = Make(piton);
             p.SetPositionAndRotation(at + Sim.Out * 0.012f, Quaternion.LookRotation(Vector3.up, Sim.Out));
             var c = Make(carabiner);
-            c.SetPositionAndRotation(at + Sim.Out * 0.03f, Quaternion.LookRotation(Sim.Right, Vector3.up));
+            // Over the side of the eye and flat before the rock, on which it lies with the knot where the rock comes out below: across, its inner half was within.
+            Vector3 top = at + Sim.Out * 0.028f + Sim.Right * 0.016f, low = top + Vector3.down * 0.15f;
+            if (Physics.Raycast(low + Sim.Out * 0.3f, -Sim.Out, out var rock, 0.3f, ~0, QueryTriggerInteraction.Ignore)) low = rock.point + Sim.Out * 0.016f;
+            var hang = (top - low).normalized;
+            c.SetPositionAndRotation(top, Quaternion.LookRotation(Vector3.ProjectOnPlane(Sim.Out, hang), hang));
             c.SetParent(p, true);
             placed[Sim.Pitons[^1]] = p;
-            Say(Sim.Carried > 0 ? $"남은 피톤 {Sim.Carried}개" : "마지막 피톤이었다. 박힌 것을 바라보고 F를 누르고 있으면 뺍니다");
+            Say(Sim.Carried > 0 ? $"남은 피톤 {Sim.Carried}개" : "마지막 피톤(쇠못)이었다. 박힌 것을 바라보고 F를 누르고 있으면 뺍니다");
         }
         if (e is ClimbEvent.PitonRipped or ClimbEvent.PitonPulled)
             foreach (var (piton, thing) in new List<KeyValuePair<ClimbSim.Piton, Transform>>(placed))
@@ -100,7 +154,7 @@ public class Climber : MonoBehaviour
         if (e is ClimbEvent.Grab or ClimbEvent.Step) Voices.Play(touches, at, e == ClimbEvent.Grab ? 0.16f : 0.28f, 1, 1.15f);
         if (e == ClimbEvent.Slip) Voices.Play(touches, at, 0.6f, 1, 0.8f);
         if (e is ClimbEvent.PitonStrike or ClimbEvent.PitonPulled) Voices.Play(strikes, at, 0.8f, 2, 1.2f + 0.1f * Sim.PitonDepth);
-        if (e == ClimbEvent.NoPiton) Say("피톤이 남지 않았다");
+        if (e == ClimbEvent.NoPiton) Say("피톤(쇠못)이 남지 않았다. 박힌 것을 바라보고 F를 누르고 있으면 뺍니다");
         if (e == ClimbEvent.Bump) sway += Vector3.ClampMagnitude(eye.InverseTransformVector(Sim.Out), 1) * Mathf.Min(0.05f, strength * 0.01f);
         if (e == ClimbEvent.RopeCaught) Say("W 줄을 타고 오르기  /  S 내려가기  /  E 바위 잡기");
     }
@@ -172,7 +226,7 @@ public class Climber : MonoBehaviour
     {
         var from = eye.position;
         var look = eye.forward;
-        if (!Sim.Begin(transform.position + Vector3.up * ClimbSim.Stand, from, look)) { Say("여기는 잡을 데가 없다"); return false; }
+        if (!Sim.Begin(transform.position + Vector3.up * ClimbSim.Stand, from, look)) { Say("여기는 잡을 데가 없다. 금이나 턱이 있는 곳을 보고 E를 누르세요"); return false; }
         Climbing = true;
         near = false;
         walker.enabled = false;
@@ -187,7 +241,7 @@ public class Climber : MonoBehaviour
         return true;
     }
 
-    public void Regrab() { if (!Sim.Begin(Sim.Hips, eye.position, eye.forward)) Say("손이 닿는 홀드가 없다"); }
+    public void Regrab() { if (!Sim.Begin(Sim.Hips, eye.position, eye.forward)) Say("손 닿는 데에 잡을 턱이 없다. W S로 오르내리며 다시 보세요"); }
 
     /// Fishing uses the same buttons, so the rod is put away on the wall.
     void Tackle(bool out_)
@@ -208,13 +262,24 @@ public class Climber : MonoBehaviour
         clock += dt;
         input.Eye = eye.position;
         input.Look = eye.forward;
+        bool driving = Sim.PitonHand >= 0 && Sim.Limbs[Sim.PitonHand].Time < ClimbSim.Struck, pulling = Sim.Pulled != null;
         Sim.Tick(dt, input);
         if (Sim.State is ClimbState.Standing or ClimbState.Dead) { Leave(); return; }
 
         // The view: carried by the hips, breathing, rolling a little with the lean, shaking when the grip goes.
         float tremble = 0;
         for (int i = 0; i < 2; i++) tremble = Mathf.Max(tremble, Tremble(i));
-        if (Mathf.Min(Sim.Limbs[0].Strength, Sim.Limbs[1].Strength) < 0.5f) Hint.Once("tired", "팔이 떨린다. 두 손으로 좋은 홀드를 잡고 가만히 매달리면 힘이 돌아온다");
+        Grope(dt);
+        if (Mathf.Min(Sim.Limbs[0].Strength, Sim.Limbs[1].Strength) < 0.5f) Hint.While("tired", "팔이 떨린다. 두 손으로 큰 턱을 잡고 가만히 매달리면 힘이 돌아온다");
+        // One thing at a time, by the seconds spent on rock: the hands were told at the first touch.
+        if (clock > 7) Hint.While("climb feet", "Shift 와 버튼  발 옮기기.  발로 서면 팔이 덜 지칩니다");
+        if (clock > 22) Hint.While("climb lean", "W S  몸 올리고 내리기   A D  옆으로 기울이기   바닥 가까이에서 E  내려서기");
+        if (clock > 40) Hint.While("climb piton", "갈라진 바위틈을 보고 F를 누르고 있으면 도끼로 다섯 번 쳐 피톤(쇠못)을 박습니다. 떨어지면 거기 건 줄이 잡아 줍니다");
+        driven = input.Piton && (driven || Sim.PitonHand >= 0 || Sim.Carried == 0);
+        float asked = asking;
+        asking = input.Piton && !driven ? asking + dt : 0;
+        if (driving && Sim.PitonHand < 0 && !input.Piton && Sim.State == ClimbState.OnWall) Say($"피톤이 {(pulling ? "아직 안 빠졌다" : "덜 박혔다")}. 다섯 번 칠 때까지 F를 누르고 있으세요");
+        if (asked < 0.8f && asking >= 0.8f) Say("여기는 피톤이 안 들어간다. 두 손으로 잡은 채, 갈라진 바위틈을 보고 F를 누르고 있으세요");
         float breath = Mathf.Sin(Sim.BreathPhase * Mathf.PI * 2);
         sway = Vector3.Lerp(sway, Vector3.zero, 1 - Mathf.Exp(-7 * dt));
         roll = Mathf.Lerp(roll, -input.Lean * 2.5f - Vector3.Dot(Sim.Velocity, Sim.Right) * 2, 1 - Mathf.Exp(-5 * dt));
@@ -226,6 +291,21 @@ public class Climber : MonoBehaviour
         eye.localRotation = Quaternion.Euler(pitch + move * breath * Mathf.Lerp(0.1f, 0.5f, Sim.Effort), 0, roll * move);
         for (int i = 0; i < 2; i++) Arm(i, dt);
         Rope();
+    }
+
+    float groping; // seconds a hand or foot has been held out to where it cannot hold
+    void Grope(float dt)
+    {
+        string why = null;
+        for (int i = 0; i < 4; i++)
+        {
+            var l = Sim.Limbs[i];
+            if (l.State != LimbState.Reaching || i == Sim.PitonHand) continue;
+            if (!l.Hold.Found) why = i < 2 ? "여기는 잡을 턱이 없다. 그대로 누른 채 튀어나온 턱이나 금으로 눈을 옮기세요" : "여기는 발 디딜 턱이 없다. 그대로 누른 채 튀어나온 턱으로 눈을 옮기세요";
+            else if (i < 2 && Vector3.Distance(Sim.Shoulder(i, Sim.Hips), l.Hold.Point) > ClimbSim.ArmReach + 0.05f) why = "턱이 팔보다 멀다   W  몸 올리기   Shift 와 버튼  발 먼저 옮기기";
+        }
+        groping = why == null ? 0 : groping + dt;
+        if (groping > 0.7f) Hint.Offer(why);
     }
 
     float Tremble(int hand)
@@ -282,6 +362,16 @@ public class Climber : MonoBehaviour
             }
         if (shaped < 0.999f) { pose.Wrist = wrist; pose.Rotation = turn; }
         else { pose.Wrist = wristGrip; pose.Rotation = grip.Rotation; }
+        if (i == 0 || driving) held.gameObject.SetActive(Sim.PitonHand >= 0 && Sim.Limbs[Sim.PitonHand].Time < ClimbSim.Struck);
+        if (driving)
+        {
+            var spot = Sim.PitonSpot.Point;
+            float deep = Vector3.Dot(at - spot, Sim.Out);
+            var tip = limb.Time < ClimbSim.Placed ? at + Sim.Out * (Mathf.Max(deep - 0.02f, 0.1f) - deep) : spot + Sim.Out * Driven;
+            held.SetPositionAndRotation(tip, Quaternion.LookRotation(Vector3.up, Sim.Out));
+            Knock(i, side, limb.Time, pose);
+        }
+        else pose.Wrist += swung[i] *= Mathf.Exp(-12 * dt);
 
         // A bent arm starts beside or behind the eyes, never in front of them, or one looks into the sleeve.
         float ahead = Vector3.Dot(pose.Shoulder - eye.position, eye.forward) + 0.12f;
@@ -300,12 +390,7 @@ public class Climber : MonoBehaviour
         pose.Elbow = HandShape.Middle(pose.Shoulder, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, hint + Shake(i * 40 + 3, shake * 0.16f));
         if (!limb.On) pose.Wrist += Shake(i * 40, shake * 0.004f);
 
-        if (i == 0 || driving) held.gameObject.SetActive(Sim.PitonHand >= 0);
-        if (driving)
-        {
-            float deep = Vector3.Dot(at - Sim.PitonSpot.Point, Sim.Out);
-            held.SetPositionAndRotation(Sim.PitonSpot.Point + Sim.Out * (limb.Time < 0.4f ? Mathf.Max(deep - 0.02f, 0.1f) : Mathf.Lerp(0.1f, 0.012f, Sim.PitonDepth)) + (at - Sim.PitonSpot.Point - Sim.Out * deep), Quaternion.LookRotation(Vector3.up, Sim.Out));
-        }
+        if (i == 0 && Sim.PitonHand < 0 && hatchet) hatchet.gameObject.SetActive(false);
     }
 
     readonly List<Vector3> path = new(), fixed_ = new();
@@ -315,9 +400,20 @@ public class Climber : MonoBehaviour
     /// A point of the rope, brought out to the face of the rock when it is inside.
     Vector3 Off(Vector3 p) => Physics.Raycast(p + Sim.Out * 0.5f, -Sim.Out, out var wall, 0.5f, ~0, QueryTriggerInteraction.Ignore) ? wall.point + Sim.Out * 0.008f : p;
 
+    /// The rope's end over the bow of a carabiner and twice round itself, a short tail before it; the origin lies on the bow.
+    static Mesh Knot()
+    {
+        var path = new List<Vector3> { new(0.007f, -0.095f, 0.005f), new(0.003f, -0.07f, 0.002f), new(0, -0.045f, 0), new(0, -0.025f, 0.004f) };
+        for (int i = 0; i <= 6; i++) path.Add(new Vector3(0, -0.01f + 0.01f * Mathf.Sin(i * Mathf.PI / 6), 0.0102f * Mathf.Cos(i * Mathf.PI / 6)));
+        for (int i = 0; i <= 24; i++) { float a = i / 24f * 4 * Mathf.PI; path.Add(new Vector3(Mathf.Sin(a) * 0.0095f, -0.02f - 0.0195f * i / 24, -Mathf.Cos(a) * 0.0095f)); }
+        path.Add(new Vector3(0, -0.06f, -0.0095f));
+        return Tube.Along(path, _ => 0.00475f, 7);
+    }
+
     void Rope()
     {
         line.enabled = Sim.Pitons.Count > 0;
+        if (knot) knot.gameObject.SetActive(line.enabled && Sim.Rope[0].Piton != null);
         if (!line.enabled) return;
         if (laid != Sim.Rope.Count) // what hangs between pitons changes only with them
         {
@@ -325,7 +421,18 @@ public class Climber : MonoBehaviour
             fixed_.Clear();
             foreach (var t in Sim.Rope)
             {
-                var at = t.Piton != null ? t.Piton.Point + t.Piton.Out * 0.02f + Vector3.down * 0.085f : t.At;
+                var at = t.At;
+                if (t.Piton != null && placed.TryGetValue(t.Piton, out var set))
+                {
+                    var clip = set.GetChild(set.childCount - 1);
+                    at = clip.TransformPoint(0, -0.086f, 0); // on its bow
+                    if (fixed_.Count == 0) // the first one: tied there
+                    {
+                        if (!knot) knot = Angler.Part("Knot", Knot(), rope, null);
+                        knot.SetPositionAndRotation(at, clip.rotation);
+                        at = knot.TransformPoint(0, -0.058f, -0.0095f);
+                    }
+                }
                 for (int i = 1; i < 8 && fixed_.Count > 0; i++) fixed_.Add(Off(Vector3.Lerp(last, at, i / 8f)));
                 fixed_.Add(last = at);
             }
@@ -352,8 +459,9 @@ public class Climber : MonoBehaviour
         bool dead = Sim.State == ClimbState.Dead;
         var seen = eye.position;
         var look = eye.forward;
-        if (dead) { Sim.Untie(); line.enabled = false; }
+        if (dead) { Sim.Untie(); line.enabled = false; if (knot) knot.gameObject.SetActive(false); }
         held.gameObject.SetActive(false);
+        if (hatchet) hatchet.gameObject.SetActive(false);
         transform.SetPositionAndRotation(dead ? Sim.Hips - Vector3.up * ClimbSim.Stand : Sim.StandAt + Vector3.up * 0.05f, Quaternion.LookRotation(Holds.Flat(look, -Sim.Out)));
         eye.localPosition = Vector3.up * EyeHeight;
         eye.localRotation = Quaternion.Euler(pitch, 0, 0);

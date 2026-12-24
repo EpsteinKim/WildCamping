@@ -176,9 +176,9 @@ public class Day : MonoBehaviour
         float warm = Warmth();
         seeing = Application.isPlaying ? Mathf.MoveTowards(seeing, warm, Time.deltaTime / 1.5f) : warm;
         float grey = weather.Cloud * dark * Mathf.Clamp01(1 - 3 * seeing); // closed cloud leaves less colour still, but not in what a fire lights from some way off
-        colours.saturation.value = -30 * dark * (1 - seeing) - 15 * grey - 30 * weather.Cloud * (1 - dark);
+        colours.saturation.value = -30 * dark * (1 - seeing) - 15 * grey - 10 * weather.Cloud * (1 - dark); // under cloud no glare washes the green out: in photographs it is deeper than in the sun
 
-        colours.colorFilter.value = Color.Lerp(Color.white, new Color(0.88f, 0.95f, 1.05f), weather.Cloud) // rain light is cool
+        colours.colorFilter.value = Color.Lerp(Color.white, new Color(0.94f, 0.98f, 1.02f), weather.Cloud) // rain light is cool
             * Color.Lerp(Color.white, new Color(0.92f, 1, 1.1f), low)
             * Color.Lerp(Color.white, new Color(0.9f, 1, 1.12f), grey) // HDRP's closed cloud lights the ground brown
             * Color.Lerp(Color.white, new Color(0.88f, 0.98f, 1.17f), twilight); // HDRP's twilight, without the ozone that makes the real one blue, is brown

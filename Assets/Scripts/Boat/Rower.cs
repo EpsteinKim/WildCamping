@@ -12,7 +12,7 @@ public class Rower : Chore
 
     // The eye over the thwart and the soles on the boards, in the boat's own space.
     static readonly Vector3 Seat = new(0, 0.94f, -0.03f);
-    const float Sole = -0.06f, Stoop = 1.22f, Deep = -0.55f; // Deep: how far down the bottom may be where one gets out
+    const float Sole = -0.06f, Stoop = 1.02f, Deep = -0.55f; // Deep: how far down the bottom may be where one gets out
 
     Act act;
     float t, offered, resting, yawWas, looked, steer;
@@ -51,10 +51,10 @@ public class Rower : Chore
         switch (act)
         {
             case Act.None: return Is(spot, CampSpot.Kind.Boat) ? boat.Sim.Aground > 0 ? "E  배 밀고 타기" : "E  배 타기" : "";
-            case Act.Row: return ashore && (resting > 0.3f || boat.Sim.Aground > 0) ? "E  내리기" : resting > 2.5f && resting < 8 ? "E  노 거두기" : "";
+            case Act.Row: return ashore && (resting > 0.3f || boat.Sim.Aground > 0) ? "E  내리기" : resting > 2.5f && resting < 8 ? "E  노 거두고 낚시하기" : "";
             // Out of the way of the float after a moment; a look down at the oars brings it back.
             // With an anchor aboard, E looking ahead is the anchor's; the oars are W, or E looking down at them: one E at a time.
-            case Act.Idle: return Loose && (offered > 0 && !GetComponent<Anchoring>() || walker.Pitch > 32) ? "E  노 잡기" : "";
+            case Act.Idle: return !(TryGetComponent<Anchoring>(out var anchor) && anchor.Moving) && Loose && (offered > 0 && !anchor || walker.Pitch > 32) ? "E  노 잡기" : "";
             default: return "";
         }
     }
@@ -63,8 +63,8 @@ public class Rower : Chore
     {
         if (act == Act.None && Is(spot, CampSpot.Kind.Boat)) Approach();
         else if (act == Act.Row && ashore) GetOut();
-        else if (act == Act.Row) { boat.Sim.Still(); oarsIn = true; offered = 5; Go(Act.Idle); Hint.Once("boatrod", "노를 거두면 낚싯대를 쓸 수 있습니다.  W  다시 노 젓기"); }
-        else if (act == Act.Idle && Loose) TakeOars();
+        else if (act == Act.Row) { boat.Sim.Still(); oarsIn = true; offered = 5; Go(Act.Idle); Hint.Once("boatrod", "노를 거두었습니다. 이제 낚싯대를 쓸 수 있습니다   W  다시 노 젓기"); }
+        else if (act == Act.Idle && Loose && !Moored) TakeOars();
     }
 
     /// No fish and no line out: the rod can be put down.
@@ -73,6 +73,12 @@ public class Rower : Chore
 
     /// W takes the oars again: not with the pouch open or a bait between the fingers.
     bool CanRow => Loose && !walker.HandsFull && camper.HandsFree;
+
+    /// On its anchor: that is hauled in first, and then the oars are taken.
+    bool Moored => TryGetComponent<Anchoring>(out var anchor) && anchor.Haul(TakeOars);
+
+    /// How far the body leans after the hand that has the anchor, in the boat's space.
+    [System.NonSerialized] public Vector3 Leaning;
 
     void TakeOars() { oarsIn = false; resting = 0; Go(Act.Row); Hint.Once("row", "W S  노 젓기      A D  돌기"); }
 
@@ -142,13 +148,13 @@ public class Rower : Chore
         float high = 0.34f + 0.17f * Mathf.Pow(Mathf.Max(0, local.z / 1.95f), 2) + 0.07f * Mathf.Pow(Mathf.Max(0, -local.z / 1.9f), 2);
         edge = boat.transform.TransformPoint(local.x, high, local.z);
         rail.SetPositionAndRotation(edge, Quaternion.LookRotation(way));
-        var feet = edge - way * 0.5f;
+        var feet = edge - way * 0.58f;
         feet.y = Mathf.Max(sim.Ground(feet), -0.85f);
         float bent = act == Act.Draw ? Mathf.SmoothStep(1, 0, (t - 3) / 0.9f) : act == Act.Walk ? Mathf.SmoothStep(0, 1, t) : 1;
         var to = feet + Vector3.up * Mathf.Lerp(Camper.Standing, Stoop, bent);
         float k = act == Act.Walk ? Mathf.SmoothStep(0, 1, t) : 1;
         Put(Vector3.Lerp(from, to, k), Mathf.Lerp(stand, Mathf.Lerp(Camper.Standing, Stoop, bent), k));
-        if (act == Act.Walk) Face(way, 30, t, dt);
+        if (act == Act.Walk) Face(way, 33, t, dt); // over the hands on the rail, and the water ahead
     }
 
     void Push(float dt)
@@ -219,7 +225,7 @@ public class Rower : Chore
     void Wait(float dt)
     {
         offered -= dt;
-        if (CanRow && Axis(Key.W, Key.S) != 0) TakeOars();
+        if (CanRow && Axis(Key.W, Key.S) != 0 && !Moored) TakeOars();
         // A fish on the line draws the boat after it.
         var sim = angler ? angler.Sim : null;
         boat.Sim.Pull = Vector3.zero;
@@ -241,7 +247,7 @@ public class Rower : Chore
         // The back goes with the oars.
         float reach = (sim.Oars[0].Sweep * Mathf.Sign(sim.Oars[0].Command) + sim.Oars[1].Sweep * Mathf.Sign(sim.Oars[1].Command)) * 0.5f * (1 - boat.Stowed);
         float back = -reach * Mathf.Sign(sim.Oars[0].Command + sim.Oars[1].Command);
-        var seat = Seat + new Vector3(0, -0.02f * Mathf.Abs(back), 0.15f * back) * Settings.HeadMovement;
+        var seat = Seat + new Vector3(0, -0.02f * Mathf.Abs(back), 0.15f * back) * Settings.HeadMovement + Leaning;
         Put(boat.transform.TransformPoint(seat), Seat.y - Sole);
         Tip(1);
         eye.localRotation *= Quaternion.Euler(2.2f * back * Settings.HeadMovement, 0, 0);

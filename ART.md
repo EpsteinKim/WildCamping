@@ -74,6 +74,11 @@ What did not:
 - Painted planks with clean brown ribs give a boat away at once: what is riveted together was painted together.
 - After a run read that every file was exported ("BOAT oar"): a comment put into the middle of a line had swallowed the oar's export for three rounds.
 
+- **Litter is laid, not painted** (Tools/make_ash.py): 74,000 curled flakes, char shards and crumbs strewn in Blender and baked from above onto 1,060 triangles read as ash; five rounds of painted noise had read as cement. Its edge is a cut-out thinning to grains, for a bed that ends in a line looks like a plate.
+- **A normal picture made half as large loses a third of its slopes:** multiply x and y by 1.5 before writing it.
+- **Soot sits only on the side that sees the fire.** With the whole stone dark the ring looked like charred stumps; pale and different outsides made stones of them.
+- **What lies on another thing needs two bearings, one on each side of its middle,** and slides when steeper than about 30 degrees (Campfire.Lie); else logs hang in the air as soon as the flames are gone.
+
 ## Rocks and cliffs (2026-12-23)
 - A black "hole" in a stone is usually not a hole: a triplanar weight `max(0, a - min(a) - 0.1)` is nothing at all where a face looks along no axis, and 0/0 is drawn black. Keep it above 0.001 (Stone.hlsl).
 - Scans of cliffs are open sheets. Draw their open edges back into the hill (Tools/make_cliff_back.py): boundary loops, a dozen rows, noise that is nothing at the edge itself. No picture from the front shows the fault; look from the side and from above.
@@ -118,3 +123,27 @@ What did not:
 - Mist of many faint sprites: thin it out with interleaved gradient noise shifted by sprite, not with white noise. The second never settles in the history and boils.
 - By moonlight a pale dry wall stood 3.3 stops over the grass, nearly all of it raised skylight, not moon. Bring pale stone down towards the wet (by its own brightness), or the wet parts go black with it.
 - A second judge gave 2.5 of 5 (2026-12-24, stricter than the first, no pass): riffle foam a white cloth, two bars from afar, drops like pellets, a weak landing. Mended once more afterwards, not judged again.
+
+## Fish (2026-12-24)
+What makes a caught fish look real, from the photographs:
+1. Its fins are one thin sheet that lets light through; straight fine rays fork on their way out. Out of the water the breast and belly fins lie folded back along the body.
+2. The mouth is shut, one thin line.
+3. The belly is pale and the back dark; a flank mirrors, but only where it is pale.
+4. The eye is a wet dome with a black pupil and a ring of metal colour. The scans' eyes are dead and clouded.
+5. Scales show at the lateral line and fade out towards the belly. Trout, char and smelt have hardly any to see.
+
+What worked (Tools/make_fish.py, one table row a species):
+- **Body from the scan, fins made new.** Scanned fins are thick, torn and black at the edge. Only their outline is kept, and a clean sheet is stretched between its root, front and hind edge.
+- **Shut the mouth on the dense mesh:** turn the lower jaw up, remesh the whole head as voxels, iron the join, paint the line. Afterwards look whether the jaw bone still holds points: ironing too far forward swallowed the smelt's lower jaw, and the picture looked right.
+- **Iron, remesh, iron again** where a fin was cut off. Smoothing alone draws its stub into a needle with all the points in the tip.
+- **Hide slivers and eyes from the packing of the picture.** One sliver took a third of it; the catfish went from 11 to 27 px/cm without a larger picture.
+- **Fin colour from a table, not from the scan,** then lightness set against photographs taken in shade. Limits meant for the back must leave the fins out: the smelt's dorsal stood black.
+- **Spots warped by ten waves and more.** With two or three the mandarin's marks ran down its side like drips.
+- A relative can stand in: lenok on a masu scan, taimen on a trout, mandarin on an aucha perch. Where the build differs, change it: a standing spiny dorsal for the mandarin, a head stretched by a third before the eye for the taimen (last of all, eyes moved but kept round).
+- **Read the rays off a net four times as fine as the fin.** On the fin's own few triangles they broke at every edge and looked like fishnet.
+- **Fins darker and with less light through them than seems right in Blender** (0.27 to 0.4, transmission 0.45). At full transmission they were cream paper at noon and glowed beside a dark flank in the evening. Judge fins in the game only.
+- **Little mirror over dark shingle.** At 0.75 the smelt mirrored the stones and went black; 0.38 and a lighter colour look like silver.
+
+What did not:
+- Taking a fin off without closing the skin (eel): a hole. It keeps the ragged breast fins of the scan.
+- 20 px/cm for the smelt: a fish of 12 cm is measured here as if it were a metre long. At its true size 1024 pixels give more than 100 px/cm.

@@ -37,16 +37,18 @@ public class Rods : Chore
 
     static int At(CampSpot spot) => Is(spot, CampSpot.Kind.Rod) ? spot.transform.GetSiblingIndex() : -1;
 
-    public override string Offer(CampSpot spot) => CanTie(spot) ? (Wood(spot) ? "E  나무 루어" : "E  스푼 루어") + (angler.Bare ? " 달기" : "로 바꿔 달기") : At(spot) switch { 0 => "E  찌낚싯대 들기", 1 => "E  플라이 낚싯대 들기", 2 => "E  루어 낚싯대 들기", _ => "" };
+    public override string Offer(CampSpot spot) => CanTie(spot) ? (Wood(spot) ? "E  나무 루어" : "E  스푼(쇠 숟가락) 루어") + (angler.Bare ? " 달기" : "로 바꿔 달기") : At(spot) switch { 0 => "E  찌낚싯대 들기   찌와 미끼로 기다린다", 1 => "E  플라이 낚싯대 들기   깃털 파리를 물에 띄운다", 2 => "E  루어 낚싯대 들기   가짜 물고기를 던져 감는다", _ => "" };
 
     public override void Use(CampSpot spot)
     {
         if (CanTie(spot)) { bool wood = Wood(spot); if (angler.Tie(wood)) { lures[0].SetActive(wood); lures[1].SetActive(!wood); } return; }
         int take = At(spot), had = (int)angler.Way;
-        if (take < 0 || !angler.Change((Tackle)take)) return;
         // The first one taken leaves the old rod on the back; after that the one in the hand goes to the rest.
-        if (spare < 0) { spare = had; Hint.Once("rods", "Q  손에 든 낚싯대와 등에 멘 낚싯대를 바꿉니다"); }
-        Lay(take);
+        if (take < 0 || !angler.Change((Tackle)take, spare < 0 ? null : resting[had].transform, resting[take].transform, () =>
+        {
+            if (spare < 0) { spare = had; Hint.Once("rods", "Q  손에 든 낚싯대와 등에 멘 낚싯대를 바꿉니다"); }
+            Lay(take);
+        })) return;
     }
 
     public override void Tick(float dt, Press press)
@@ -62,7 +64,6 @@ public class Rods : Chore
         if (spare < 0) { Hint.Say("등에 멘 낚싯대가 없습니다. 다른 낚싯대는 야영지의 낚싯대 받침에 있습니다"); return; }
         if (!camper.HandsFree) { Hint.Say("먼저 손에 든 것을 E로 내려놓으세요"); return; }
         if (!angler.Idle) { Hint.Say("먼저 오른쪽 버튼으로 줄을 감아 들이세요"); return; }
-        if (!angler.Change((Tackle)spare)) return;
-        spare = had;
+        angler.Change((Tackle)spare, swapped: () => spare = had);
     }
 }

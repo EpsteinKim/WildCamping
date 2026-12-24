@@ -17,6 +17,7 @@ Shader "WildCamping/Flame"
 
         float4 _Box;   // xyz: metres
         float4 _Fire;  // x: flame 0..1.4, y: coals 0..1.2, zw: metres the top leans per metre of height
+        float _Small;  // 1 the whole fire; below it the same flame drawn smaller about its foot, for the first seconds (Campfire)
         float4 _Held;  // a fish held in the fire (Camper): xyz its middle in the world, w its reach; 0 for none
         float4 _HungPot; // a pot over the fire (Pot): xyz its bottom in the world, w its reach; 0 for none
         struct Corner { float4 at : SV_POSITION; float3 world : TEXCOORD0; };
@@ -92,15 +93,16 @@ Shader "WildCamping/Flame"
                 if (_Fire.x < 0.005) discard;
                 // While something grills before it the flames are down to a hand's breadth or two and the coals give the light (Camper).
                 float tall = (0.3 + 0.6 * _Fire.x) * (_Held.w > 0 ? 0.36 : 1);
-                if (_HungPot.w > 0) tall = min(tall, max(_HungPot.y - GetAbsolutePositionWS(TransformObjectToWorld(float3(0, -0.5, 0))).y, 0.2)); // a pot hung over it stops them (Pot)
+                if (_HungPot.w > 0) tall = min(tall, max((_HungPot.y - GetAbsolutePositionWS(TransformObjectToWorld(float3(0, -0.5, 0))).y) / _Small, 0.2)); // a pot hung over it stops them (Pot)
                 float top = min(tall * 1.15, _Box.y), wide = 0.1 + 0.12 * saturate(_Fire.x);
                 float3 from, ray; float near, far;
-                if (!Enter(i, float3(wide + 0.07 + abs(_Fire.zw) * top, top).xzy, from, ray, near, far)) discard;
+                if (!Enter(i, float3(wide + 0.07 + abs(_Fire.zw) * top, top).xzy * _Small, from, ray, near, far)) discard;
                 // Thirty steps from a seat by the fire, ten from 8 m on, where a tongue is a few points wide.
                 int steps = clamp(75 / max(near, 0.1), 10, 30);
-                float stride = (far - near) / steps, t = near, light = 0;
                 float3 eyeAt = GetAbsolutePositionWS(GetCurrentViewPosition());
-                float2 held = (_Held.xyz - (eyeAt - from)).xz;
+                float2 held = (_Held.xyz - (eyeAt - from)).xz / _Small;
+                from /= _Small; near /= _Small; far /= _Small; // from here on in the flame's own metres
+                float stride = (far - near) / steps, t = near, light = 0;
                 // The rolling is broad and slow: read every third step and drawn straight between.
                 float2 roll = Roll(from + ray * t, tall), next = roll;
                 float was = Field(from + ray * t, roll, tall, wide, held);
@@ -117,11 +119,11 @@ Shader "WildCamping/Flame"
                     float root = smoothstep(0.02, 0.11, p.y);
                     skin *= root * (0.25 + 0.75 * root) * (1 - smoothstep(top * 0.75, top, p.y));
                     // None inside a hung pot (Pot: xyz 6 cm over its foot, w its reach): low over the fire its tongues rose into it and were seen through the broth.
-                    if (_HungPot.w > 0) { float3 inPot = eyeAt + ray * t - _HungPot.xyz; if (dot(inPot.xz, inPot.xz) < 0.105 * 0.105 && inPot.y > -0.07 && inPot.y < 0.09) skin = 0; }
+                    if (_HungPot.w > 0) { float3 inPot = eyeAt + ray * t * _Small - _HungPot.xyz; if (dot(inPot.xz, inPot.xz) < 0.105 * 0.105 && inPot.y > -0.07 && inPot.y < 0.09) skin = 0; }
                     // The flames part round a fish held in them, as they do round anything put into a fire: so it is seen in them.
                     if (_Held.w > 0)
                     {
-                        float3 off = eyeAt + ray * t - _Held.xyz;
+                        float3 off = eyeAt + ray * t * _Small - _Held.xyz;
                         skin *= smoothstep(0.45, 1.0, length(off) / _Held.w);
                         if (dot(off, ray) < 0 && length(off) < _Held.w * 1.3) skin = 0; // nothing between the eye and the fish
                     }
@@ -132,7 +134,7 @@ Shader "WildCamping/Flame"
                 if (thick < 0.004) discard; // and no mark for the upscaler
                 float3 colour = pow(thick, 0.8) * float3(1, 0.04 + 0.54 * pow(thick, 1.5), 0);
                 // By daylight (dusk at 19 h is 8 EV, a clear noon 13.6) the thin parts are lost against what is lit behind them: pale yellow-orange, strong only where folds lie together or before dark wood.
-                float bright = smoothstep(9, 12.5, -log2(1.2 * GetCurrentExposureMultiplier() + 1e-9));
+                float bright = smoothstep(9, 12.5, -log2(1.2 * GetCurrentExposureMultiplier() + 1e-9)) * lerp(0.4, 1, _Small); // the first small flame of bark and twigs is sooty and yellow by day too
                 colour = lerp(colour, 1.2 * thick * thick * float3(1, 0.2 + 0.24 * thick, 0.01 + 0.05 * thick), bright);
                 // Its brightness hardly follows the eye: always over what it lights, by night without burning out, by day pale.
                 return float4(colour * 1.45 * pow(26000 * GetCurrentExposureMultiplier() + 1e-6, 0.13), thick * 0.03); // a flame is light, not a veil over what is behind it
@@ -158,7 +160,7 @@ Shader "WildCamping/Flame"
                 float t = clamp(-dot(from.xz, flat) / max(length(ray.xz), 1e-3), near, far);
                 float3 p = from + ray * t;
                 p.xz -= _Fire.zw * p.y;
-                float strong = saturate(_Fire.x + _Fire.y * 0.6) * saturate(1 - length(p.xz) / (0.2 + 0.16 * p.y)) * smoothstep(0.45, 0.7, p.y) * saturate((_Box.y - p.y) * 1.4); // the trembling air only above the wood: lower down it smears the logs into pale panels
+                float strong = saturate(_Fire.x + _Fire.y * 0.6) * saturate(1 - length(p.xz) / (0.2 + 0.16 * p.y)) * smoothstep(0.45, 0.7, p.y) * saturate((_Box.y - p.y) * 1.4) * _Small; // the trembling air only above the wood: lower down it smears the logs into pale panels
                 float3 q = float3(p.x * 1.7, p.y * 0.9 - _FireTime * 1.1, p.z * 1.7);
                 float2 push = float2(Grain(q * 1.6), Grain(q * 1.6 + 0.43)) - 0.5;
                 push *= strong * 0.006 * _ScreenSize.y / max(t, 0.5);

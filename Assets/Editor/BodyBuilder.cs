@@ -73,9 +73,8 @@ public static class BodyBuilder
             skin.SetFloat("_NormalScale", 1.3f);
             // Water on the skin: a thin clear layer over the scales.
             skin.SetFloat("_CoatMask", 0.5f);
-            // The scan of the smelt is half as bright as the others, and this one is all silver.
             if (name == "eel") skin.SetFloat("_CoatMask", 1); // all slime
-            if (name == "smelt") { skin.SetColor("_BaseColor", new Color(1.9f, 2.05f, 2.2f)); skin.SetFloat("_SmoothnessRemapMin", 0.45f); skin.SetFloat("_CoatMask", 1); }
+            if (name == "smelt") { skin.SetColor("_BaseColor", new Color(1.5f, 1.55f, 1.6f)); skin.SetFloat("_SmoothnessRemapMin", 0.45f); skin.SetFloat("_CoatMask", 1); }
         }
         // The silver of the scales shifts in colour with the angle, as mother-of-pearl does; an eel and a catfish have only slime.
         float pearl = name switch { "smelt" => 0.6f, "minnow" or "trout" or "masu" => 0.45f, "taimen" => 0.35f, "crucian" or "carp" or "lenok" => 0.28f, "char" => 0.2f, _ => 0 };
@@ -84,6 +83,7 @@ public static class BodyBuilder
         skins[0].SetFloat("_IridescenceThickness", 0.42f);
         skins[1].SetFloat("_MaterialID", 5); // the sun shines through fins
         skins[1].SetFloat("_Thickness", 0.2f);
+        skins[1].SetFloat("_TransmissionMask", 0.45f); // at 1 they shone by themselves beside a dark flank
         skins[1].SetFloat("_CoatMask", 0.1f);
         skins[1].SetFloat("_DoubleSidedEnable", 1); // one thin sheet
         skins[1].SetFloat("_DoubleSidedNormalMode", 1);
@@ -97,7 +97,8 @@ public static class BodyBuilder
         foreach (var old in model.GetComponentsInChildren<Animator>()) Object.DestroyImmediate(old);
         var lods = model.GetComponentsInChildren<SkinnedMeshRenderer>().OrderBy(r => r.name).ToArray();
         float[] until = { 0.2f, 0.06f, 0.006f };
-        foreach (var r in lods) { r.sharedMaterials = Flesh(r.sharedMesh) == 0 ? skins : new[] { skins[1], skins[0] }; r.quality = SkinQuality.Bone2; r.localBounds = new Bounds(r.localBounds.center, r.localBounds.size * 1.6f); }
+        foreach (var r in lods) { r.sharedMaterials = Flesh(r.sharedMesh) == 0 ? skins : new[] { skins[1], skins[0] }; r.quality = r == lods[0] ? SkinQuality.Bone4 : SkinQuality.Bone2; // near: two of the spine and the fin's own
+            r.localBounds = new Bounds(r.localBounds.center, r.localBounds.size * 1.6f); }
         var group = root.AddComponent<LODGroup>();
         group.SetLODs(lods.Select((r, k) => new LOD(until[k], new Renderer[] { r })).ToArray());
         group.RecalculateBounds();
@@ -133,8 +134,11 @@ public static class BodyBuilder
         coat.SetTexture("_BaseColorMap", Picture(HandArt + "sleeve_d.jpg", false, true));
         coat.SetTexture("_NormalMap", Picture(HandArt + "sleeve_n.jpg", true));
         coat.SetTexture("_MaskMap", Picture(HandArt + "sleeve_m.png", false));
+        coat.SetFloat("_AORemapMin", 0.7f); // folds half a centimetre deep still see much of the sky: with all of the picture's shade the crook of the elbow was a black smudge
         Water(coat, "sleeve_w.png", 1);
-        coat.SetColor("_BaseColor", Color.white);
+        // The world's floors are dark (needles 0.06 of the light), the eye opens for them, and cloth of 0.12 was cream in a sun fleck: dark olive, 0.07, and tanned skin.
+        coat.SetColor("_BaseColor", new Color(0.8f, 0.8f, 0.8f));
+        skin.SetColor("_BaseColor", new Color(0.94f, 0.94f, 0.94f));
         coat.SetFloat("_NormalScale", 0.5f); // at 1 the gathers behind the cuff looked like crumpled foil
         coat.SetFloat("_DoubleSidedEnable", 1);
         Done(coat);

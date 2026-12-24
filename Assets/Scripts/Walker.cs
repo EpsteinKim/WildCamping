@@ -40,6 +40,13 @@ public class Walker : MonoBehaviour
 
     void OnDisable() => Level();
 
+    /// Turns the view a share of what is missing towards `look`: called every frame it follows softly what the hands do, and the mouse stays free besides.
+    public void Toward(Vector3 look, float share)
+    {
+        transform.Rotate(0, Mathf.DeltaAngle(transform.eulerAngles.y, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg) * share, 0);
+        Pitch += (-Mathf.Atan2(look.y, new Vector2(look.x, look.z).magnitude) * Mathf.Rad2Deg - Pitch) * share;
+    }
+
     /// The eyes at their own height again, before something else takes them over.
     void Level()
     {

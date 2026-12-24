@@ -108,7 +108,7 @@ public class Forage : Chore
                 f.jumps++;
                 f.body.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(to - f.at, Vector3.up));
                 Touched?.Invoke(f.food, f.at);
-                if (f.jumps == 1) Hint.Once("hopper", "메뚜기는 뛰어가면 달아납니다. 천천히 다가가 한 걸음 앞에서 멈추고 E로 잡으세요");
+                if (f.jumps == 1) Hint.Lore("hopper", "메뚜기는 뛰어가면 달아납니다. 천천히 다가가 한 걸음 앞에서 멈추고 E로 잡으세요");
                 return;
             }
     }
@@ -329,9 +329,9 @@ public class Forage : Chore
                 (find.at, find.wide) = (at + up * 0.1f, 0.24f);
                 break;
             default:
-                find.body = Set(twigs[shape % twigs.Length], at, turn, size * 0.62f, -0.03f, 1);
-                var second = Set(twigs[(shape + 1) % twigs.Length], at, turn + R(40, 80), size * 0.5f, -0.05f, 1);
-                find.gone = new[] { find.body, second };
+                var under = Set(twigs[shape % twigs.Length], at, turn, size * 0.62f, -0.03f, 1);
+                find.body = Set(twigs[(shape + 1) % twigs.Length], at, turn + R(40, 80), size * 0.5f, -0.05f, 1); // the upper one, which the hand takes
+                find.gone = new[] { find.body, under };
                 (find.at, find.wide) = (at + up * 0.05f, 0.24f);
                 break;
         }
@@ -376,6 +376,14 @@ public class Forage : Chore
         // From the player's side, whichever way it grows.
         var back = picking.body.InverseTransformDirection(Quaternion.Euler(0, Mathf.Atan2(picking.at.x - eye.position.x, picking.at.z - eye.position.z) * Mathf.Rad2Deg, 0) * new Vector3(1, 0.3f, 0));
         onFind = new HandHold(picking.body, picking.food == Food.Mushroom ? new Vector3(0, 0.042f, 0) : picking.body.InverseTransformPoint(picking.at), Vector3.up, back, picking.food == Food.Mushroom ? 0.018f * picking.body.lossyScale.x : 0.014f, 0.03f) { Closed = 0 };
+        if (picking.food == Food.Twigs)
+        {
+            // Round the branch, on the side of the hand and clear of the one it lies on. Both branches run along z; these are places inside them (branch_0, branch_1).
+            var (branch, from) = (picking.body, Quaternion.Euler(0, Mathf.Atan2(picking.at.x - eye.position.x, picking.at.z - eye.position.z) * Mathf.Rad2Deg, 0));
+            bool near = Vector3.Dot(branch.forward, from * new Vector3(0.7f, 0, -0.7f)) < 0;
+            var at = branch.name.StartsWith(twigs[0].name) ? near ? new Vector3(-0.027f, -0.024f, -0.16f) : new Vector3(-0.024f, -0.034f, 0.16f) : near ? new Vector3(0.052f, -0.05f, -0.173f) : new Vector3(0.027f, 0.005f, 0.173f);
+            onFind = new HandHold(branch, at, Vector3.forward * Mathf.Sign(Vector3.Dot(branch.forward, from * new Vector3(-0.85f, 0, -0.5f))), Vector3.up, 0.028f * branch.lossyScale.x) { Closed = 0 };
+        }
         if (picking.lid)
         {
             // The left hand tips it up by its near edge, the right one takes what is under it.
@@ -454,7 +462,7 @@ public class Forage : Chore
             if (!put && t > Loose + 1.05f) { put = true; grip.Again(); Picked?.Invoke(picking.food, inHand.position); }
             bool upright = picking.food == Food.Mushroom;
             float show = (t - Loose) * 30;
-            var lie = picking.food switch { Food.Mushroom => Quaternion.Euler(-14, show, 8), Food.Garlic => Quaternion.Euler(52, 192 + show * 0.2f, 0), Food.Twigs => Quaternion.Euler(-12, 62 + show * 0.2f, 0), _ => Quaternion.Euler(-28, show * 0.3f, 0) };
+            var lie = picking.food switch { Food.Mushroom => Quaternion.Euler(-14, show, 8), Food.Garlic => Quaternion.Euler(52, 192 + show * 0.2f, 0), Food.Twigs => Quaternion.Euler(-12, 88 + show * 0.2f, 0), _ => Quaternion.Euler(-28, show * 0.3f, 0) };
             grip.Hold(dt, put ? new Vector3(-0.22f, -0.6f, 0.2f) : new Vector3(0.02f, upright ? -0.14f : -0.09f, 0.36f), lie);
         }
         if (t > 0.2f) camper.Held[1] = onFind;

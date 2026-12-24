@@ -21,7 +21,9 @@ for n in names:
     t+= [f'-out:{O}/{n}.dll','-nowarn:0169,0649,0618,0414']+[f'"{f}"' for f in src[n]]
     if n=='WildCamping.Fishing': t+=[f'-r:{O}/WildCamping.Weather.dll',f'-r:{O}/WildCamping.Save.dll']
     open(f'{O}/{n}.rsp','w').write('\n'.join(t))
-    p=subprocess.run([U+'dotnet',U+'sdk/8.0.318/Roslyn/bincore/csc.dll','-nologo','-noconfig',f'@{O}/{n}.rsp'],capture_output=True,text=True)
+    for _ in range(2): # the compiler itself crashed once with sound code (2026-12-24): only then a second go
+        p=subprocess.run([U+'dotnet',U+'sdk/8.0.318/Roslyn/bincore/csc.dll','-nologo','-noconfig',f'@{O}/{n}.rsp'],capture_output=True,text=True)
+        if not p.returncode or 'error' in p.stdout: break
     if p.returncode and 'error' not in p.stdout: print(n, p.stdout[-300:], p.stderr[-300:]); bad+=1
     e=sorted({l for l in p.stdout.split('\n') if 'error' in l}); bad+=len(e)
     for l in e[:15]: print(l[:260])

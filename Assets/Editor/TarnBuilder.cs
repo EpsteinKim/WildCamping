@@ -378,9 +378,9 @@ public static class TarnBuilder
                 var p = new Vector2((x0 + i + 0.5f) * texel - half, (z0 + j + 0.5f) * texel - half);
                 float u = (p.x + half) / Landscape.Size, v = (p.y + half) / Landscape.Size, steep = 0, out_ = Tarn.Out(p), y = Y(p.x, p.y);
                 for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) steep = Mathf.Max(steep, data.GetSteepness(u + a * 0.5f / res, v + b * 0.5f / res));
-                float way = 1 - Soft(0, 1.2f, near[Mathf.Clamp(Mathf.RoundToInt((p.y - Z0) / cell), 0, D - 1), Mathf.Clamp(Mathf.RoundToInt((p.x - X0) / cell), 0, W - 1)]);
-                // Within the hollow everything is laid anew; on the way down only the path and what it has laid bare.
-                float here = data.GetSteepness(u, v), hollow = 1 - Soft(70, 88, out_ + (Noise(p, 9, 21) - 0.5f) * 14), round = 16 * (1 - Soft(10, 17, (p - Camp).magnitude)), wall = Soft(38 + round, 48 + round, steep), mine = Mathf.Max(hollow, way);
+                float off = near[Mathf.Clamp(Mathf.RoundToInt((p.y - Z0) / cell), 0, D - 1), Mathf.Clamp(Mathf.RoundToInt((p.x - X0) / cell), 0, W - 1)], way = 1 - Soft(0, 1.2f, off), beside = 1 - Soft(6, 13, off + (Noise(p, 5, 23) - 0.5f) * 8);
+                // Within the hollow everything is laid anew; on the way down only the path and a few steps to either side: bare, the humps there were as smooth as wet clay.
+                float here = data.GetSteepness(u, v), hollow = 1 - Soft(70, 88, out_ + (Noise(p, 9, 21) - 0.5f) * 14), round = 16 * (1 - Soft(10, 17, (p - Camp).magnitude)), wall = Soft(38 + round, 48 + round, steep), mine = Mathf.Max(hollow, way, beside);
                 var now = new float[layers];
                 float left = 1;
                 float Take(float amount) { float t = left * Mathf.Clamp01(amount); left -= t; return t; }
@@ -390,7 +390,7 @@ public static class TarnBuilder
                 float gravel = Take(Mathf.Max(way * 0.35f, 1 - Soft(2, 11, out_ + (Noise(p, 4, 44) - 0.5f) * 4)) * (0.65f + 0.5f * Noise(p, 6, 51)));
                 float grass = Take((Noise(p, 7, 61) * 0.6f + Noise(p, 2.6f, 71) * 0.4f - 0.4f) / 0.3f * Soft(34, 22, steep) * (1 - way) * 0.6f * hollow * Soft(16, 9, out_));
                 // What is not too steep lies under stone that the frost has broken.
-                float broken = 0.92f * Soft(38 + round, 30 + round, here) * (1 - 0.75f * way * Soft(0.3f, 0.6f, Noise(p, 5, 37))); // the bench of the path is bare rock in places: under stones from edge to edge it looked paved
+                float broken = 0.92f * Soft(38 + Mathf.Max(round, 6 * beside), 30 + Mathf.Max(round, 5 * beside), here) * (1 - 0.75f * way * Soft(0.3f, 0.6f, Noise(p, 5, 37))); // the bench of the path is bare rock in places: under stones from edge to edge it looked paved
                 float strata = Mathf.Max(way, Soft(0.2f, 0.8f, Mathf.PerlinNoise((p.x - Land.North.x) / 37 + 60, y / 14 + (p.y - Land.North.y) / 60 + 60) * 0.7f + Noise(p, 6, 81) * 0.3f)); // beds, not stripes down the wall. The path lies on the sharper of the two scans
                 (now[Snow], now[Pebble], now[Grass]) = (snow + old, gravel + left * broken, grass);
                 now[Litter] = 0;
@@ -621,7 +621,18 @@ public static class TarnBuilder
         }
         var leaves = (Tarn.Way[1] - Tarn.Way[0]).normalized;
         Pile(Tarn.Way[0] + leaves * 5 + new Vector2(-leaves.y, leaves.x) * 1.5f, 7, 0.42f);
-        Debug.Log($"TARN {put} stones, {trees} pines");
+        // What the frost broke out lies half sunk in the humps beside the path: bare, they were as smooth as dough.
+        int strewn = 0;
+        foreach (var s in steps)
+            for (int i = 0; i < 5; i++)
+            {
+                float a = R(0, Mathf.PI * 2), far = R(2.6f, 9), size = 0.18f + Mathf.Pow(R(0, 1), 3) * 1.5f;
+                var p = new Vector2(s.x + Mathf.Sin(a) * far, s.z + Mathf.Cos(a) * far);
+                if (R(0, 1) > 120f / steps.Length || !Open(p, size) || Tarn.Out(p) < 2 || Tongue(p) > 0.3f || Steep(p) > 50 || Mathf.Abs(Y(p.x, p.y) - s.y) > 4) continue;
+                Stone(root, p, size, 0.3f + Steep(p) / 200);
+                strewn++;
+            }
+        Debug.Log($"TARN {put} stones, {strewn} beside the path of {steps.Length} steps, {trees} pines");
     }
 
     /// A fire ring, a bag behind a low wall, a stone to sit on before the water, and a sheet under a pebble.

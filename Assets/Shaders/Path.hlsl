@@ -55,7 +55,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float height = smoothstep(600, 800, p.y);
     float3 worn = lerp(stones.colour * 0.9, lerp(grit.colour, lerp(surfaceData.baseColor, Grey(surfaceData.baseColor), 0.8 * height), 0.35) * lerp(lerp(0.7, 0.4, saturate(trod)), 1.25, height), fill);
     // Up there it is grit and dust of the brown rock it lies on, with every splinter to be seen: blended into one grey it was cement.
-    float3 dust = Grey(grit.colour) * (0.3 + 1.5 * grit.mask.b) * lerp(1.1, 1.6, Cloud(p.xz / 5.3).b) * lerp(1.5, 1, ByDay()) * float3(1.08, 0.98, 0.86); // paler by lamp, which shows no more of it than its brightness
+    float3 dust = Grey(grit.colour) * (0.3 + 1.5 * grit.mask.b) * lerp(1.1, 1.6, Cloud(p.xz / 5.3).b) * lerp(2.2, 1, ByDay()) * float3(1.08, 0.98, 0.86); // paler by lamp, which shows no more of it than its brightness
     worn = lerp(worn, lerp(stones.colour * float3(1, 0.93, 0.82), dust, smoothstep(0.1, -0.1, stones.mask.b - (0.1 + 0.4 * trod))), height);
     worn = lerp(worn, float3(0.4, 0.41, 0.43) * (0.6 + 0.6 * grit.mask.b), input.color.b * smoothstep(0.75, 0.45, stones.mask.b));
     float3 slope = lerp(stones.slope, grit.slope * 0.7, fill);
@@ -75,7 +75,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float matt = input.color.a * (1 - gravel) * (1 - wet) * (1 - rain) * ByDay(); // as the needles beside it, see groundMatt in Ground.hlsl: with its gloss it shone orange in the low sun, and they did not
     surfaceData.baseColor += float3(0.0146, 0.0127, 0.0108) * matt;
     surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = 0.04 * (1 - matt);
-    surfaceData.specularOcclusion *= 1 - 0.85 * max(day, input.color.a * (1 - middle)) * (1 - gravel) * (1 - max(wet, 0.35 * rain)); // earth mirrors no sky, as in Ground.hlsl: in the shade the path shone blue, and rained on it was paler than dry
+    surfaceData.specularOcclusion *= 1 - 0.85 * max(day * (1 - 0.35 * rain), input.color.a * (1 - middle)) * (1 - gravel) * (1 - wet); // earth mirrors no sky, as in Ground.hlsl: in the shade the path shone blue, and rained on it was paler than dry
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     builtinData.bakeDiffuseLighting *= lerp(1, FloorGlow(), input.color.a) * OpenNight(0.35); // as the floor beside it, and by night a little paler than the gravel, to show the way
 #endif

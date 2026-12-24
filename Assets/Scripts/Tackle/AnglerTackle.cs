@@ -531,6 +531,17 @@ public partial class Angler
         return true;
     }
 
+    /// The lure on the line, or the one that was, to be held in the hand.
+    public Transform LureCopy(Transform parent)
+    {
+        var copy = Instantiate(Wooden ? minnowLure : spoon, parent, false);
+        copy.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+        copy.gameObject.SetActive(true);
+        return copy;
+    }
+    /// The ring at its nose that the line goes through (Tools/make_tackle.py).
+    public Vector3 LureRing => Wooden ? new(0, -0.0047f, 0.042f) : new(0, 0.0004f, 0.0337f);
+
     /// Carved from a hand's breadth of wood: a dark back, a pale belly, an eye, and the lip that makes it dive.
     static void Minnow(Transform root, System.Func<Color, Material> paint, Material steel)
     {
@@ -552,7 +563,7 @@ public partial class Angler
         if (Sim.Fish != FishState.None) return true;
         if (Way == Tackle.Lure)
         {
-            if (Bare) { Hint.Say("줄 끝에 루어가 없다. 야영지의 낚싯대 받침에 걸린 루어를 보고 E로 새로 다세요"); return false; }
+            if (Bare) { Hint.Say("줄 끝에 루어가 없다. " + (Spares > 0 ? "휠을 굴려 주머니의 새 루어를 다세요" : "야영지의 낚싯대 받침에 걸린 루어를 보고 E로 새로 다세요")); return false; }
             if (Sim.Stuck) Shake();
             if (chase?.State == ChaseState.Taken) Strike();
             else if (jigging) Sim.Jerk(1.8f, 0.3f); // lifted some 55 cm, to flutter down again
@@ -611,7 +622,7 @@ public partial class Angler
     public bool InWater => splashed;
     /// Out of the water and all but wound in: a press strikes until the last of it is in, and throws nothing.
     public bool Almost => thrown && Sim.LineLength < 2 && (Way == Tackle.Lure || Sim.FloatPosition.y > waterAt + 0.15f);
-    public bool LineOut => Way == Tackle.Fly ? lies : Sim is { LineLength: > 3 };
+    public bool LineOut => Way == Tackle.Fly ? lies : thrown && Sim is { LineLength: > 3 }; // thrown: a quick turn of the body swings line off the reel
 
     /// A fish in sight goes after the fly or the lure. Returns the body it wears from now on, or null when it cannot.
     public Fish Pursue(Species who, float weight, float strength, Vector3 from, bool bold)
@@ -974,6 +985,7 @@ public partial class Angler
     public void TakeUp(Tackle to, bool quiet = false, bool wooden = false, bool bare = false)
     {
         Bare = quiet ? bare : Bare && !tying;
+        if (tying) Spares = Pocket; // tied on at the camp's rest, where there are more
         tying = false;
         (Way, Wooden, change) = (to, quiet ? wooden : nextWooden, quiet ? 1 : change);
         NewRig();

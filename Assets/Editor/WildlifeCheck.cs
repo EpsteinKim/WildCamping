@@ -20,6 +20,7 @@ public static class WildlifeCheck
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         player = GameObject.Find("Player");
         var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        foreach (var old in Object.FindObjectsByType<Wildlife>()) Object.DestroyImmediate(old.gameObject); // the saved scene has one too, and which of the two was then looked at was chance
         WildlifeBuilder.Add(player, ground);
         w = Object.FindAnyObjectByType<Wildlife>();
         Object.DestroyImmediate(player.GetComponent<Angler>());

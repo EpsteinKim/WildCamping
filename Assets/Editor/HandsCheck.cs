@@ -202,12 +202,12 @@ public static partial class HandsCheck
     static void SeatFish() => SeatFishes(("빙어", 0.02f), ("피라미", 0.03f), ("붕어", 0.15f), ("붕어", 0.4f), ("산천어", 0.2f), ("곤들매기", 0.4f), ("열목어", 0.4f), ("잉어", 0.4f), ("쏘가리", 0.4f), (Species.Catfish, 0.4f), ("무지개송어", 0.35f), (Species.Eel, 0.6f));
     /// In both hands: a run of its own, or Unity takes 12 GB.
     static void SeatBig() => SeatFishes(("쏘가리", 1.2f), (Species.Catfish, 2f), ("무지개송어", 1.2f), ("열목어", 1.5f), (Species.Taimen, 6f), ("잉어", 3f));
-    /// Small fish in one hand, four pictures close by from the player's eye: thumb and forefinger once stood stiffly beside them.
+    /// Small fish in one hand, four pictures close by from the player's eye.
     static void SeatClose() => Run(() =>
     {
         (Wide, High, Columns) = (1280, 720, 2);
         rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        foreach (var (kind, kg) in new[] { ("피라미", 0.03f), ("피라미", 0.08f), ("붕어", 0.15f), ("산천어", 0.2f) }) { Land(kind, kg); Step(3); Near(angler.Cradle, null, 34); Step(6); }
+        foreach (var (kind, kg) in new[] { ("피라미", 0.03f), ("붕어", 0.15f), ("산천어", 0.2f), ("무지개송어", 0.4f) }) { Land(kind, kg); Step(3); Near(angler.Cradle, null, 34); Step(6); }
         Sheet("seat-close");
         (Wide, High, Columns) = (800, 600, 4);
     });

@@ -463,6 +463,7 @@ public class Forage : Chore
                 foreach (var g in picking.gone) g.gameObject.SetActive(false);
             }
             grip = new Grip(inHand, eye, 0.55f);
+            Bounce.On(inHand); // under the crowns the open sky alone made glass of dry twigs
             onFind = picking.food switch
             {
                 Food.Berries => new HandHold(inHand, new Vector3(0, 0.002f, 0.012f), Vector3.forward),

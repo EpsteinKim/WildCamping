@@ -20,6 +20,7 @@ public static class CampLook
     {
         CampBuilder.Afresh();
         if (File.Exists("Logs/look/remake.txt")) foreach (var name in File.ReadAllText("Logs/look/remake.txt").Split((char[])null, StringSplitOptions.RemoveEmptyEntries)) CampBuilder.Model(name, !CampLifeBuilder.Loose(name));
+        RainBuilder.Soakable(); // what was made anew is dry
         AssetDatabase.SaveAssets();
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         var player = GameObject.Find("Player");

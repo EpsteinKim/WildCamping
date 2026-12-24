@@ -221,7 +221,7 @@ public class Rings : Creature
 /// A dozen minnows over the stones of the shallows. They bolt from a shadow, a step or a splash.
 public class Shoal : Creature
 {
-    public class Fish { public Rig body; public Vector3 at, going; public float beat, seed, fright, yaw, bend; public Vector3 flee; }
+    public class Fish { public Rig body; public Vector3 at, going; public float beat, seed, fright, yaw, bend, floor; public Vector3 flee; }
     public readonly List<Fish> fish = new();
     Vector3 centre, home;
     float wait = 1, roam, scared;
@@ -232,11 +232,15 @@ public class Shoal : Creature
     Material skin; // one for the whole shoal, so that glare fades all of it at once
     Color colour;
     int root, mid, rear, fin;
+    MeshRenderer blots; // their shadows on the bed
+    readonly Vector4[] spots = new Vector4[16], ways = new Vector4[16];
+    static readonly int Spots = Shader.PropertyToID("_Blot"), Ways = Shader.PropertyToID("_BlotWay"), Sun = Shader.PropertyToID("_BlotSun");
 
     public override void Tick(float dt)
     {
         if (fish.Count == 0)
         {
+            if (blots) blots.enabled = false;
             if ((wait -= dt) > 0) return;
             wait = 1.5f;
             if (Due && w.Feet.y < 6 && w.Hidden(6, 26, p => Good(p), 24) is Vector3 p) Settle(p);
@@ -293,6 +297,37 @@ public class Shoal : Creature
             var now = Color.Lerp(colour, new Color(0.05f, 0.1f, 0.1f), hidden);
             if (Mathf.Abs(now.g - skin.GetColor("_BaseColor").g) > 0.01f) skin.SetColor("_BaseColor", now);
         }
+        if (w.blot && Many <= spots.Length) Shade(sun);
+    }
+
+    /// Their shadows (Blot.shader): too narrow for the sun's shadow map, and yet what gives small fish away over the stones. One draw for the shoal; over deep water (Smelt) none.
+    void Shade(Vector3 sun)
+    {
+        if (!blots)
+        {
+            var corners = new Vector3[Many * 4]; var which = new Vector2[Many * 4]; var ids = new int[Many * 4];
+            for (int i = 0; i < ids.Length; i++) (corners[i], which[i], ids[i]) = (new Vector3(i % 4 is 1 or 2 ? 1 : -1, 0, i % 4 > 1 ? 1 : -1), new Vector2(i / 4, 0), i);
+            var mesh = new Mesh { name = "Blots", vertices = corners, uv = which };
+            mesh.SetIndices(ids, MeshTopology.Quads, 0);
+            mesh.bounds = new Bounds(Vector3.zero, new Vector3(12, 6, 12));
+            blots = new GameObject("Blots", typeof(MeshFilter)).AddComponent<MeshRenderer>();
+            blots.transform.SetParent(w.transform, false);
+            blots.GetComponent<MeshFilter>().sharedMesh = mesh;
+            blots.sharedMaterial = new Material(w.blot);
+            blots.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        blots.enabled = sun != Vector3.zero;
+        if (!blots.enabled) return;
+        blots.transform.position = fish[0].at;
+        for (int i = 0; i < Mathf.Min(fish.Count, spots.Length); i++)
+        {
+            var f = fish[i]; float yaw = f.yaw * Mathf.Deg2Rad;
+            spots[i] = new Vector4(f.at.x, f.at.y, f.at.z, 0.0425f * f.body.transform.localScale.x); // the model is 8.5 cm long
+            ways[i] = new Vector4(Mathf.Sin(yaw), Mathf.Cos(yaw), f.floor);
+        }
+        var down = new Vector2(sun.x, sun.z) / 1.33f; // light runs steeper in the water
+        blots.sharedMaterial.SetVectorArray(Spots, spots); blots.sharedMaterial.SetVectorArray(Ways, ways);
+        blots.sharedMaterial.SetVector(Sun, new Vector4(down.x, Mathf.Sqrt(1 - down.sqrMagnitude), down.y));
     }
 
     static Vector3 gatherAt;
@@ -374,7 +409,7 @@ public class Shoal : Creature
             wish = Vector3.ClampMagnitude(wish, scared > 0 ? 0.6f : 0.24f);
             grip = 2.2f;
         }
-        float floor = w.GroundAt(f.at), depth = Mathf.Min(Depth(floor, 0.5f + 0.5f * Wave(f.seed + 8, time * 0.15f)), -0.1f);
+        float floor = f.floor = w.GroundAt(f.at), depth = Mathf.Min(Depth(floor, 0.5f + 0.5f * Wave(f.seed + 8, time * 0.15f)), -0.1f);
         if (floor > -0.16f) wish += Level(home - f.at).normalized * 1.5f; // never onto the beach
         wish.y = (depth - f.at.y) * 2;
         f.going = Vector3.Lerp(f.going, wish, 1 - Mathf.Exp(-grip * dt));

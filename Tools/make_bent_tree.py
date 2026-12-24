@@ -4,6 +4,7 @@ As on an old mountain pine the foot runs out into roots, the grain winds round t
 Tools/blender.sh --factory-startup -b -P Tools/make_bent_tree.py -- <bent_tree.fbx> <new fbx>"""
 import bpy, sys, os
 import numpy as np
+from mathutils import Vector
 src, out = (os.path.abspath(p) for p in sys.argv[sys.argv.index('--') + 1:][:2])
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 bpy.ops.import_scene.fbx(filepath=src)
@@ -50,6 +51,13 @@ def thin_sticks(o):
     group = o.vertex_groups.new(name='sticks'); group.add(sorted({v for p in m.polygons if p.material_index == bark for v in p.vertices}), 1, 'REPLACE')
     d = o.modifiers.new('d', 'DECIMATE'); d.vertex_group = 'sticks'; share = sum(len(p.vertices) - 2 for p in m.polygons if p.material_index == bark) / sum(len(p.vertices) - 2 for p in m.polygons); d.ratio = 1 - .5 * share
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='d'); o.vertex_groups.clear()
+    # Thinned, a stick keeps the normals of the round one it was, some of them pointing into the wood: they are taken from its shape again.
+    here = [tuple(x) for x in np.round(coords(m), 4)]; own = [n.vector.copy() for n in m.corner_normals]; sticks = [p for p in m.polygons if p.material_index == bark]; total = {}
+    for p in sticks:
+        for v in p.vertices: total[here[v]] = total.get(here[v], Vector()) + p.normal * p.area
+    for p in sticks:
+        for l, v in zip(p.loop_indices, p.vertices): n = total[here[v]].normalized(); own[l] = n if n.dot(p.normal) > 0 else p.normal
+    m.normals_split_custom_set(own)
 
 import bmesh
 objects = sorted((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: o.name)
@@ -117,6 +125,7 @@ for o, (rings, sides) in zip(objects, LEVELS):
     thin_sticks(o)
     stem = bpy.data.objects.new('stem', new); bpy.context.scene.collection.objects.link(stem)
     bpy.ops.object.select_all(action='DESELECT'); stem.select_set(True); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.join()
+    b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS'); b.to_mesh(o.data); b.free()  # points without a face
     print('BENT', o.name, old, '->', sum(len(p.vertices) - 2 for p in o.data.polygons), [x.name for x in o.data.materials])
 bpy.ops.object.select_all(action='DESELECT')
 for o in objects: o.select_set(True)

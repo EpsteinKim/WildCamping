@@ -7,8 +7,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     LitSurface(input, V, posInput, surfaceData, builtinData);
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     float3 was = max(surfaceData.baseColor, 0.02);
-#ifdef _TWIGS
+#if defined(_TWIGS) || defined(_SOOT)
     surfaceData.baseColor *= input.color.r;
+#endif
+#ifdef _SOOT
+    // What smoke has blackened is dull (the crane over the fire, Tools/make_firewood.py). Not under _TWIGS: a mesh without a second UV hands it the first, and it took the poles for branches.
+    surfaceData.perceptualSmoothness *= input.color.r;
+    surfaceData.metallic = saturate(1 - 2 * input.color.r); // no metal: this alone takes away the 4 % that anything else mirrors, by which a black hook a hand above the flames shone white
 #endif
     UNITY_BRANCH if (_Wetness > 0)
     {

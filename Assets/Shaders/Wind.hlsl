@@ -108,12 +108,25 @@ void GreyAtNight(inout SurfaceData surfaceData, inout BuiltinData builtinData)
 void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
 {
     GetSurfaceAndBuiltinData(input, V, posInput, surfaceData, builtinData);
+#if SHADERPASS != SHADERPASS_SHADOWS && defined(_ALPHATEST_ON)
+    // A spray of alder is one card. Turned edge-on its leaves were drawn out to straws: they shrink away before that. The place comes from the depth, for the depth pass is not told it.
+    if (_Thickness < 0.5)
+    {
+        float3 at = ComputeWorldSpacePosition(input.positionSS.xy * _ScreenSize.zw, input.positionSS.z, UNITY_MATRIX_I_VP);
+        float faces = abs(dot(normalize(cross(ddx(at), ddy(at))), normalize(at)));
+        clip(builtinData.opacity - lerp(1, _AlphaCutoff, smoothstep(0.1, 0.32, faces)));
+    }
+#endif
     if (ON_THE_FLOOR) // _SOFT_PLANT is known to the vertex stage alone
     {
+#ifdef STANDS_IN_WATER
+    float3 tone = 1; // a bed of reeds is one plant and never dry: patches of straw and mint ran through it, and lily leaves went orange
+#else
     // Fresh in some places, dry in others, by the stride and by the stone's throw: one picture for a whole meadow looked dyed.
     float2 lies = GetAbsolutePositionWS(posInput.positionWS).xz;
     float3 tone = lerp(float3(0.66, 0.98, 0.72), float3(1.2, 1.06, 0.9), smoothstep(0.25, 0.75, WindNoise(lies / 11) * 0.6 + WindNoise(lies / 2.3) * 0.4));
     tone = lerp(1, tone, saturate(4 - 4 * surfaceData.baseColor.b / max(surfaceData.baseColor.g, 0.01))); // no petal is dyed
+#endif
     // Water fills what made it pale: rained on, grass is darker and of a deeper, yellower green, and straw goes ochre. No gloss: over whole blades it mirrored the white sky, like frost.
     float3 dry = max(surfaceData.baseColor * tone, 0.002);
     float straw = saturate(4 * dry.r / dry.g - 3.2);

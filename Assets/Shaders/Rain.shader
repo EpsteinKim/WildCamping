@@ -29,9 +29,9 @@ Shader "WildCamping/Rain"
             float4 _Eaves[64]; // xyz: where it falls from, w: height it falls to
             float4 _SunLight, _SunWay, _Hearth; // set by Campfire.cs
 
-            struct Mid { float4 at : SV_POSITION; float3 light : COLOR; float4 uv : TEXCOORD0; }; // uv.z: age of a splash, uv.w: opacity
+            struct Mid { float4 at : SV_POSITION; float3 light : COLOR; float4 uv : TEXCOORD0; nointerpolation float3 own : TEXCOORD1; }; // uv.z: age of a splash, uv.w: opacity; own: its chance, a pixel in heights of the splash, 1 on water
 
-            Mid None() { Mid o; o.at = float4(0, 0, -10, 1); o.light = 0; o.uv = 0; return o; }
+            Mid None() { Mid o; o.at = float4(0, 0, -10, 1); o.light = 0; o.uv = 0; o.own = 0; return o; }
 
             float3 Light(float3 p, float3 v)
             {
@@ -56,6 +56,7 @@ Shader "WildCamping/Rain"
                 o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
                 o.light = Light(head, to / away);
                 o.uv = float4(c, -1, strong * sqrt(width / wide) * saturate(away * 1.5 - 0.6));
+                o.own = 0;
                 return o;
             }
 
@@ -97,8 +98,9 @@ Shader "WildCamping/Rain"
                     Mid o;
                     float3 at = p + side * (q.x - 0.5) * size * 1.6 + float3(0, q.y * size, 0);
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(at));
-                    o.light = Light(p, normalize(to)) * 0.7;
+                    o.light = Light(p, normalize(to)) * 0.55; // clear water shows what lies round it: white it was chalk on the lake
                     o.uv = float4(q, frac(t), 0.75 * (1 - smoothstep(7, 11.5, r)));
+                    o.own = float3(d.x, abs(2 * length(to) / (UNITY_MATRIX_P._m11 * _ScreenSize.y)) / size, m.z == 3);
                     return o;
                 }
 
@@ -139,16 +141,23 @@ Shader "WildCamping/Rain"
                 }
                 else
                 {
-                    // A few beads thrown up and out, and a low crown that sinks back.
-                    float t = i.uv.z, x = (i.uv.x - 0.5) * 2;
+                    // Beads thrown up and out, each its own way: five alike in every splash were a pattern stamped on the water. Of a stone's many are left on water, where a thin jet stands up in the middle instead.
+                    float t = i.uv.z, pixel = i.own.y;
+                    float2 at = float2((i.uv.x - 0.5) * 1.6, i.uv.y); // in heights of the splash
                     a = 0;
-                    for (int k = 0; k < 5; k++)
+                    for (int k = 0; k < (i.own.z ? 3 : 6); k++)
                     {
-                        float out_ = (k - 2) * 0.42;
-                        float2 bead = float2(out_ * t, 3.4 * (0.75 + 0.25 * cos(k * 2.4)) * t * (1 - t)), off = float2(x, i.uv.y) - bead - float2(0, 0.05);
-                        a += smoothstep(0.011, 0.002, dot(off, off));
+                        float3 h = frac(i.own.x * float3(191.7, 317.3, 523.9) + k * float3(0.618, 0.382, 0.271));
+                        float up = 0.35 + 0.6 * h.y, r = 0.02 + 0.035 * h.z * h.z, wide = max(r, 0.7 * pixel);
+                        float2 bead = float2((h.x - 0.5) * 1.3 * t, 4 * t * (up - t));
+                        a += bead.y > 0 ? smoothstep(1.2, 0.5, length(at - bead) / wide) * min(1, r * r / (wide * wide)) : 0;
                     }
-                    a += 0.5 * smoothstep(0.16, 0.05, i.uv.y) * smoothstep(0.2 + 0.7 * t, 0.1 + 0.6 * t, abs(x)) * (1 - t);
+                    if (i.own.z)
+                    {
+                        float high = 3.2 * t * (1 - t) * (0.35 + 0.65 * frac(i.own.x * 77.7)), thin = 0.07 - 0.045 * at.y / max(high, 0.01), wide = max(thin, 0.7 * pixel);
+                        a += 0.8 * smoothstep(1.1, 0.4, abs(at.x) / wide) * min(1, thin / wide) * smoothstep(high + 0.03, high - 0.03, at.y);
+                    }
+                    a += 0.3 * smoothstep(0.14, 0.03, at.y) * smoothstep(0.16 + 0.5 * t, 0.06 + 0.4 * t, abs(at.x)) * (1 - t) * (1 - t);
                     a = saturate(a) * (1 - t * t);
                 }
                 a *= i.uv.w;

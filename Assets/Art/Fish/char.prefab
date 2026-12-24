@@ -76,7 +76,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Fish
   lengthAtKg: 0.46
   kind: char
-  lip: {x: 0.044219572, y: -0.0099102575, z: -0.07983675}
+  lip: {x: 0.041935198, y: -0.009969812, z: -0.08004742}
   belly: {x: 0.05083356, y: -0.08139153, z: 0.0714437}
   tail: {x: 0.022477021, y: -0.038459353, z: 0.044833794}
   loin: {x: 0.030995103, y: -0.06265461, z: 0.048195854}

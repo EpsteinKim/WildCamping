@@ -18,6 +18,7 @@ public class Holding : Creature
         public float slash; // seconds to the next rush into the small fish under a lamp
         public float big;   // Wary.Bigness
         public float feed, taking; // seconds to the next take of food, and left of this one
+        public float lit, shadeNext; // how much of the sun reaches it through the trees, and when to look again
         public float tailUp;       // seconds left of standing up with the tail clear of the water
         public float tail;         // seconds to the next stir of a tail that breaks the surface (tailing in the shallows)
         public Vector3 take;       // where it goes for it, from its lie
@@ -297,34 +298,76 @@ public class Holding : Creature
             for (int k = g.fish.Count - 1; k >= 0; k--) Live(g, g.fish[k], dt);
         }
         Nip(dt);
-        Shadows();
+        Shown();
     }
 
-    static readonly int LieId = Shader.PropertyToID("_FishLie"), WayId = Shader.PropertyToID("_FishWay"), SunId = Shader.PropertyToID("_FishSun");
-    readonly Vector4[] lies = new Vector4[4], ways = new Vector4[4];
+    static readonly int LieId = Shader.PropertyToID("_FishLie"), WayId = Shader.PropertyToID("_FishWay"), SideId = Shader.PropertyToID("_FishSide"), SunId = Shader.PropertyToID("_FishSun");
+    readonly Vector4[] lies = new Vector4[4], ways = new Vector4[4], sides = new Vector4[4];
 
-    /// Where the brook's fish throw their shadows on the bed (StreamWater.hlsl draws them): in clear water one sees the shadow before the fish.
-    void Shadows()
+    /// What gives the brook's fish away (StreamWater.hlsl draws it): their shadows on the bed, and the silver of a flank turned up over food.
+    void Shown()
     {
         int n = 0;
+        var sun = w.Sunward;
+        float strong = 0.7f * Weather.Now.Sun * Mathf.Clamp01(sun.y * 5) * (1 - Spate.At(Save.Clock()));
         foreach (var g in groups)
             if (g.habit == Habit.Current)
                 foreach (var f in g.fish)
                     if (n < lies.Length && f.Seen)
                     {
                         var t = f.body.transform;
-                        var way = Level(t.forward).normalized;
+                        if (w.Now > f.shadeNext) (f.shadeNext, f.lit) = (w.Now + 4, strong > 0 ? Sunlit(f.at, sun) : 0);
                         lies[n] = t.position - t.forward * (f.body.Length / 2);
                         lies[n].w = f.body.Length / 2;
-                        ways[n++] = new Vector4(way.x, way.z);
+                        ways[n] = t.forward;
+                        ways[n].w = strong * f.lit;
+                        sides[n] = t.right * Mathf.Sign(f.leans);
+                        // The mirrors stand right for the eye for a fifth of a second of the roll; far off, where that is missed, for nearly half a second.
+                        float off = w.eye ? Mathf.SmoothStep(0.15f, 0.3f, Mathf.InverseLerp(4, 8, Vector3.Distance(w.eye.transform.position, t.position))) : 0.15f;
+                        sides[n++].w = f.roll > 0 ? Mathf.Exp(-Mathf.Pow((f.roll - 0.5f) / off, 2)) : 0;
                     }
-        var sun = w.Sunward;
-        float strong = n == 0 ? 0 : 0.7f * Weather.Now.Sun * Mathf.Clamp01(sun.y * 5) * (1 - Spate.At(Save.Clock()));
         for (; n < lies.Length; n++) lies[n] = Vector4.zero;
         var flat = new Vector2(sun.x, sun.z) / 1.33f; // water bends the ray down
         Shader.SetGlobalVectorArray(LieId, lies);
         Shader.SetGlobalVectorArray(WayId, ways);
-        Shader.SetGlobalVector(SunId, new Vector4(flat.x, flat.y, 0, 0) / Mathf.Sqrt(1 - flat.sqrMagnitude) + new Vector4(0, 0, strong));
+        Shader.SetGlobalVectorArray(SideId, sides);
+        flat /= Mathf.Sqrt(1 - flat.sqrMagnitude);
+        Shader.SetGlobalVector(SunId, new Vector4(flat.x, flat.y, Mathf.Lerp(4.5f, 1.8f, strong / 0.7f))); // in the sun no brighter than the brightest pebble; at dusk and by night it is all there is to see
+    }
+
+    Bounds[] alders, firs;
+
+    /// How much of the sun comes through the crowns to a place, 0 to 1: under a tree a fish throws no shadow.
+    float Sunlit(Vector3 p, Vector3 sun)
+    {
+        static Bounds Crown(GameObject tree)
+        {
+            var parts = tree.GetComponentsInChildren<Renderer>();
+            var b = parts[0].bounds;
+            foreach (var r in parts) b.Encapsulate(r.bounds);
+            return b;
+        }
+        alders ??= System.Array.ConvertAll(System.Array.FindAll(Object.FindObjectsByType<LODGroup>(), l => l.name == "Alder"), l => Crown(l.gameObject));
+        firs ??= System.Array.ConvertAll(w.ground.terrainData.treePrototypes[..3], k => Crown(k.prefab));
+        float through = 0; // metres of crown on the way
+        void Pass(Vector3 middle, Vector3 half)
+        {
+            half *= 0.85f; // the box holds the last twig: at its full size two pools in the noon sun counted as shaded
+            Vector3 way = new(sun.x / half.x, sun.y / half.y, sun.z / half.z), from = new((p.x - middle.x) / half.x, (p.y - middle.y) / half.y, (p.z - middle.z) / half.z);
+            float a = way.sqrMagnitude, b = Vector3.Dot(way, from), c = b * b - a * (from.sqrMagnitude - 1);
+            if (c > 0 && b < 0) through += 2 * Mathf.Sqrt(c) / a;
+        }
+        foreach (var b in alders) if (Flat(b.center, p) < 40) Pass(b.center, b.extents);
+        w.Woods.Near(p, 40, stones);
+        foreach (int i in stones)
+            if (w.Woods.IsTree(i))
+            {
+                var tree = w.Woods[i];
+                var size = new Vector3(tree.widthScale, tree.heightScale, tree.widthScale);
+                var b = firs[tree.prototypeIndex];
+                Pass(w.Woods.At(i) + Vector3.Scale(b.center, size), Vector3.Scale(b.extents, size));
+            }
+        return Mathf.Exp(-0.8f * through);
     }
 
     void Live(Group g, One f, float dt)
@@ -447,11 +490,15 @@ public class Holding : Creature
                         var side = Vector3.Cross(Vector3.up, g.face).normalized;
                         (f.feed, f.taking, f.roll) = (Random.Range(3f, 8f), 0.45f, 1);
                         f.take = side * Random.Range(-0.45f, 0.45f) + Vector3.up * Random.Range(0.05f, 0.2f) + g.face * Random.Range(0.1f, 0.35f);
+                        // With the sun off the water trout feed at the top, and under the glitter of quick water nothing else of them is to be seen: the ring shows where.
+                        bool dusk = w.Sunward.y < 0.25f;
+                        if (dusk) f.take.y = 0.9f;
                         f.take.y = Mathf.Min(f.take.y, g.level - 0.06f - lie.y); // not out of the water
                         // The mouth opens on it, white inside, and close under the top the water bulges over the turn.
                         f.body.Take(0.6f);
                         var top = lie + f.take;
-                        if (g.level - top.y < 0.3f) w.Get<Rings>().Drop(new Vector3(top.x, g.level, top.z), 0.6f, 0.4f);
+                        var over = new Vector3(top.x, g.level, top.z);
+                        if (g.level - top.y < 0.3f) w.Get<Rings>().Drop(over, dusk ? 1 : 0.6f, dusk ? 1 : 0.4f);
                         if (f.Seen) Glow.Note("먹는 고기", f.at, 0.4f, 3);
                         if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Lore("nymphing", "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그 위쪽에서 미끼를 흘려 보세요");
                     }
@@ -580,17 +627,18 @@ public class Holding : Creature
         if (f.speed > 0.05f) f.body.Swim(at, fight, dt); else f.body.Rest(at, way, dt);
         f.roll = Mathf.Max(0, f.roll - dt / 0.8f);
         // Always the flank one can see: half the flashes went off on the far side.
-        f.leans = 55 * Mathf.Sin(f.roll * Mathf.PI) * (w.eye && Vector3.Dot(t.right, w.eye.transform.position - at) > 0 ? 1 : -1);
+        // A brook fish leans less, so that its dark back stays in sight: on its side the whole of it was pale, a fish cut out of paper.
+        f.leans = (g.habit == Habit.Current ? 38 : 55) * Mathf.Sin(f.roll * Mathf.PI) * (w.eye && Vector3.Dot(t.right, w.eye.transform.position - at) > 0 ? 1 : -1);
         t.Rotate(0, 0, f.leans, Space.Self);
     }
 
     /// Whether one can make it out from where the eye is: glare towards the sun, the dark of a bank mirrored in the water, wind on it, cloud and dusk (Wary.Sight).
     void Glare(Group g, One f, Vector3 at, float dt)
     {
-        // A flank turned to the light shows for a moment through any glare: rushing into the lamplight, turning hard as a follower or a feeder does, or on its side over food.
-        float side = Mathf.Abs(f.leans) / 55, flash = Mathf.Max(f.dashing ? 1.3f * w.LampLit(new Vector3(at.x, g.level, at.z)) : 0, f.body.Flash, side);
-        f.body.Veil(f.sight.Hidden(w, at, g.level, (g.habit == Habit.Current ? 0.35f : 0) + (Shallows.Shaded(at) ? -1 : 0), dt, flash), Coloured(g), g.level - w.GroundAt(at),
-            side * (0.6f + 0.8f * Weather.Now.Sun * Mathf.Clamp01(w.Sunward.y * 5))); // most in the sun: only as bright as the pebbles, the flash was lost among them
+        // A flank turned to the light shows for a moment through any glare: rushing into the lamplight, turning hard as a follower or a feeder does, or rolling as it flees.
+        // In the brook the water itself draws that flank (Shown). No brighter than its paint: half as bright again, a crucian in the sun was white paper without scales.
+        float side = g.habit == Habit.Current ? 0 : Mathf.Abs(f.leans) / 55, flash = Mathf.Max(f.dashing ? 1.3f * w.LampLit(new Vector3(at.x, g.level, at.z)) : 0, f.body.Flash, side);
+        f.body.Veil(f.sight.Hidden(w, at, g.level, (g.habit == Habit.Current ? 0.35f : 0) + (Shallows.Shaded(at) ? -1 : 0), dt, flash), Coloured(g), g.level - w.GroundAt(at));
     }
 
     // ---------------------------------------------------------------- fright

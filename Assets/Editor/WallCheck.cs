@@ -261,6 +261,12 @@ public static class WallCheck
                 if (shots == 1) { day.Show(19.5f); Body(name + "-b-eyes-dusk"); day.Show(12); }
                 cam.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(-sim.Out, Vector3.up)) * Quaternion.Euler(72, 0, 0);
                 Body(name + "-d-down-" + shots);
+                if (shots == 1) { day.Show(19.5f); Body(name + "-d-down-dusk"); day.Show(12); }
+                else // the shoe as he sees it, but near
+                {
+                    float wide = cam.fieldOfView;
+                    cam.transform.LookAt(sim.LimbAt(3)); cam.fieldOfView = 18; Body(name + "-e-shoe"); cam.fieldOfView = wide;
+                }
                 cam.transform.SetPositionAndRotation(sim.Hips + sim.Out * 2.6f + sim.Right * 2 + Vector3.up * 0.9f, default);
                 cam.transform.LookAt(sim.Hips + Vector3.up * 0.2f);
                 if (shots == 2) Body(name + "-c-beside");

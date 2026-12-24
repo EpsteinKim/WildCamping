@@ -946,4 +946,15 @@ public class TackleTests
         Assert.That(hoop.Value.z, Is.GreaterThan(0.6f), "out from the body");
         Assert.That(Mathf.Atan2(grip.y - bend - 0.015f, hoop.Value.z) * Mathf.Rad2Deg, Is.GreaterThan(24), "the slope of the pole");
     }
+
+    /// No cast ends with a rig that can never be wound in: what neither flies nor swims for two seconds has come down. The top of a flight is no rest.
+    [Test]
+    public void ARigThatHangsStillHasComeDown()
+    {
+        float held = 0, flown = 0;
+        for (int i = 0; i < 180; i++) held = Snag.Still(held, 0, 1 / 60f);
+        for (int i = 0; i < 180; i++) flown = Snag.Still(flown, Mathf.Abs(9.8f * (i - 90) / 60f) / 60f, 1 / 60f);
+        Assert.That(held, Is.GreaterThan(2));
+        Assert.That(flown, Is.LessThan(0.1f));
+    }
 }

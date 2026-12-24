@@ -261,6 +261,7 @@ public class Pouch : Chore
         carried = Instantiate(shapes[(int)tossed], pinch).transform;
         carried.SetLocalPositionAndRotation(Vector3.zero, Quaternion.Euler(0, 40, 0));
         carried.localScale = Vector3.one * 0.85f;
+        Bounce.On(carried);
     }
 
     /// Out of the fingers: two to five bits on their way to where one looked, a little apart.

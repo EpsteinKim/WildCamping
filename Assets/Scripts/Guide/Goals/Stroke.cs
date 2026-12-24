@@ -8,9 +8,9 @@ public class Stroke
     public enum Why { None, Early, Late, Hasty, Land } // Hasty: the strokes before followed each other too fast, and the line never lay straight again; Land: no water under the fly
 
     public const int Learnt = 3;
-    /// How well a stroke must load the rod (FlyLine.Loaded), or the line is thrown in a heap; metres in front of the angler that a cast should reach; how straight it lies, 1 a rod's line; seconds after which it is as straight behind as it will get;
+    /// How well a stroke must load the rod (FlyLine.Loaded), or the line is thrown in a heap; metres in front of the angler that a cast should reach, and one that was let go at the wrong moment: let go a second in it lies 6.0 m off, and nothing was said; how straight it lies, 1 a rod's line; seconds after which it is as straight behind as it will get;
     /// seconds it may lie there before it sinks to the ground, and into the stroke before which it cannot lie there yet.
-    const float Poor = 0.4f, Short = 6, Heap = 0.5f, Enough = 2.2f, Sinks = 0.35f, First = 0.7f;
+    const float Poor = 0.4f, Short = 6, Spoilt = 7.5f, Heap = 0.5f, Enough = 2.2f, Sinks = 0.35f, First = 0.7f;
 
     public int good; // casts let go in time: all that is saved
     float held, lay, since; // lay: how long it has lain straight behind
@@ -32,7 +32,7 @@ public class Stroke
         since += dt;
         if (cast && !casting)
         {
-            bool poor = ahead < Short || straight < Heap;
+            bool poor = ahead < (why == Why.None ? Short : Spoilt) || straight < Heap;
             fell = !wet ? Why.Land : !poor ? Why.None : why == Why.None && lay > Sinks ? Why.Late : why;
             if (why == Why.None && wet && !poor) good++;
         }

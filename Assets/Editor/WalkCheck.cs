@@ -114,7 +114,7 @@ public static partial class WalkCheck
         if (Words && Words.enabled) now = (float)Of(Words, "news") > 0.5f ? (string)Of(Words, "note") : (float)Of(Words, "key") > 0.5f ? (string)Of(Words, "offer") : (float)Of(Words, "taught") > 0.5f ? (string)Of(Words, "lesson") : "";
         lineFor += Dt;
         if (now == line) return;
-        Debug.Log($"WALK line {clock - lineFor,6:0.0} s for {lineFor,5:0.0} s: {(line == "" ? "-" : line)}");
+        Debug.Log($"WALK line {clock - lineFor,6:0.0} s for {lineFor,5:0.0} s: {(line == "" ? "-" : line)}" + (angler.Loop is { Casting: true } l ? $" [line {l.Length:0.0} m]" : ""));
         (line, lineFor) = (now, 0);
     }
 
@@ -816,6 +816,8 @@ public static partial class WalkCheck
         bool fly = way == Tackle.Fly;
         string shot = (fly ? "f" : "l") + (guided > 0 ? "" : "-bare-");
         TakeRod(fly ? 1 : 2); Play(6);
+        guide.Think();
+        var took = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < 200; i++) guide.Think(); Debug.Log($"WALK thinking {took.Elapsed.TotalMilliseconds / 200:0.00} ms with the mark on the path");
         var (_, from, to) = Pool()[0];
         Stand(from, to); Soon(99); Step("at the pool"); Play(9);
         // As the float is thrown.

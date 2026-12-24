@@ -8,8 +8,11 @@ public partial class Guide
     int own, ownOf = -1; // fish landed with the rod in the hand, counted for so many catches of all
     object ownList;
     Tackle ownWay;
+    float home, room, longest; // home: seconds the fly has lain near the feet, where the brook has brought it and no fish comes (Angler.Drift); room: metres of water ahead when this cast began; longest: metres of line it had out
+    int empty; // casts with the lure from one spot, wound in with nothing on it
+    Vector2 spot;
     float lying, dragged, dry, almost, aground, bare; // bare: seconds the line has ended in nothing; almost: seconds the rig has hung just short of the tip; aground: it has lain on a stone or the bank
-    bool taking, explained, wound, snagged;
+    bool taking, explained, wound, snagged, flying;
 
     /// Fish landed with the rod in the hand.
     int Own
@@ -37,6 +40,7 @@ public partial class Guide
             : $"{rig} 물에 닿지 않았다. 오른쪽 버튼을 누르고 감은 뒤{(away ? ", 물가까지 걸어가" : "")} 다시 던지세요");
         bool on = angler && angler.isActiveAndEnabled && angler.Way != Tackle.Float && angler.Sim is { Fish: FishState.None };
         bool taken = on && angler.Pursuit?.State == ChaseState.Taken;
+        if (angler.Pursuit != null) empty = 0; // there are fish here
         if (taken && !taking) explained = Hint.Explaining; // the first of its kind has words of its own
         // Missed or struck, what the take said is over; it came back after the news and spoke of a fish long gone.
         if (!taken && taking) { Hint.Drop("덜컥!"); Hint.Drop("파리를 삼켰다"); Hint.Drop("털뭉치가 멈칫"); Hint.Drop("약한 입질"); }
@@ -44,7 +48,7 @@ public partial class Guide
         bool stuck = on && angler.Sim is { Stuck: true, LineBroken: false };
         if (!stuck && snagged) { Hint.Drop("무언가에 걸렸다"); Hint.Drop("물풀에 걸렸다"); }
         snagged = stuck;
-        if (!on) { lying = dragged = 0; wound = false; return; }
+        if (!on) { lying = dragged = home = 0; empty = 0; wound = flying = false; return; }
         bool lure = angler.Way == Tackle.Lure, learning = Own < Learnt;
         if (taken)
         {
@@ -61,8 +65,15 @@ public partial class Guide
         if (angler.Bare) wound = false;
         bare = angler.Bare && angler.Idle ? bare + dt : 0;
         if (angler.Spares > 0 && Due(bare, 1)) Hint.Offer($"휠  주머니에서 새 루어 꺼내 달기   여벌 {angler.Spares}개");
-        if (wound && far < 1.5f) { wound = false; Hint.Once("fan", "빈 루어로 돌아오는 때가 더 많습니다. 조금씩 옆으로 옮겨 부채꼴로 던지세요   왼쪽 버튼  눌렀다 놓기"); }
-        wound |= angler.InWater && far > 6;
+        if (wound && far < 1.5f)
+        {
+            wound = false;
+            Hint.Once("fan", "빈 루어로 돌아오는 때가 더 많습니다. 조금씩 옆으로 옮겨 부채꼴로 던지세요   왼쪽 버튼  눌렀다 놓기");
+            // Nothing said when to give a place up: after four empty casts there was silence for half a minute.
+            if ((Flat(transform.position) - spot).sqrMagnitude > 10 * 10) (spot, empty) = (Flat(transform.position), 0);
+            if (++empty % 3 == 0 && learning) Hint.Explain(atBrook ? "세 번 던져도 없다. 큰 돌 뒤에도 던져 보고, 그래도 없으면 위쪽 웅덩이로 옮기세요" : "세 번 던져도 없다. 물가를 따라 스무 걸음쯤 옮겨 다시 던지세요");
+        }
+        wound |= angler.InWater && far > 4; // a brook is crossed with five
         lying = far < 2 || angler.Reel || angler.Jigging || Rower.Under || angler.Hold ? 0 : lying + dt;
         if (angler.Fast && Due(lying, Lies)) Hint.Offer("아직 걸려 있다. 옆으로 걸어가 당겨도 빠지지 않으면, 오른쪽 버튼을 누르고 버텨 줄을 끊으세요. " + angler.NextLure);
         if (!learning || angler.Aground || angler.Fast || !Due(lying, Lies)) return;
@@ -72,8 +83,18 @@ public partial class Guide
     void Flown(FlyLine line, float dt, bool learning)
     {
         var out_ = Flat(line.Fly - transform.position);
-        beat = kept.stroke.Tick(dt, line.Back, line.Casting, line.Ripe, line.Loaded, Vector3.Dot(out_, Flat(transform.forward).normalized), line.Straight, line.Length, line.Wet, atBrook ? 8 : 10, out var fell);
-        if (fell != Stroke.Why.None) Hint.Say(fell == Stroke.Why.Land && line.Length > 10 ? "물을 넘어 뭍에 떨어졌다. 오른쪽 버튼으로 줄을 조금 감아 들인 뒤, 물을 바라보고 다시 던지세요" : Spoiled(fell));
+        // Come down on the ground it still counts as cast for four seconds (FlyLine), in which nothing said why.
+        bool air = line.Back || flying && line.Casting && line.Fly.y > Height(line.Fly) + 0.15f, down = flying && !air;
+        room = !air ? 0 : room > 0 ? room : Water();
+        longest = air && !flying ? line.Length : Mathf.Max(longest, line.Length);
+        flying = air;
+        beat = kept.stroke.Tick(dt, line.Back, air, line.Ripe, line.Loaded, Vector3.Dot(out_, Flat(transform.forward).normalized), line.Straight, line.Length, line.Wet, atBrook ? Mathf.Min(8, room - Shoots) : 10, out var fell);
+        // Nothing else is read while the line is in the air: between two strokes the brook was spoken of for half a second.
+        if (flying) { Hint.Hold(); if (beat != Stroke.Act.None) Hint.Over(); }
+        // At once, and as long as it takes to read.
+        if (fell != Stroke.Why.None) Hint.Explain(fell == Stroke.Why.Land && line.Length > 10 ? "물을 넘어 뭍에 떨어졌다. 오른쪽 버튼으로 줄을 조금 감아 들인 뒤, 물을 바라보고 다시 던지세요" : Spoiled(fell));
+        else if (down && line.Wet && !angler.TooShallow && Hint.First("fly down"))
+            Hint.Explain((atBrook ? "이제 그대로 흘려보내세요. " : "이제 가만히 기다리세요. ") + (angler.Nymph ? "물에 뜬 털뭉치가 멈칫하면, 바로 왼쪽 버튼으로 챕니다" : "물이 튀며 파리가 사라지면, 한 박자 쉬고 왼쪽 버튼으로 챕니다"));
         if (beat != Stroke.Act.None) Hint.Offer(beat switch
         {
             Stroke.Act.Wait => "줄이 등 뒤로 펴진다. 왼쪽 버튼을 누른 채 기다리세요",
@@ -81,17 +102,35 @@ public partial class Guide
             Stroke.Act.Again => "줄이 앞으로 펴졌다. 왼쪽 버튼을 다시 누르면 줄이 더 나가고, 두면 내려앉습니다",
             _ => "잘 나갔다. 그대로 두면 내려앉습니다",
         });
-        if (angler.Hold) Hint.Drop("줄이 짧아", "fly short");
         // In a riffle it is off the water for a moment now and then: that is still one wait.
-        bool still = !line.Casting && !angler.Hold && !angler.Reel && angler.Pursuit == null, short_ = line.Length < FlyLine.Least + 0.8f;
+        bool still = !air && !angler.Hold && !angler.Reel && angler.Pursuit == null, short_ = line.Length < FlyLine.Least + 0.8f;
         dry = angler.LineOut ? 0 : dry + dt;
         lying = !still ? 0 : angler.LineOut || !short_ ? lying + dt : lying;
         dragged = still && !short_ && angler.Dragging > 0.35f ? dragged + dt : 0; // from there on no fish comes to it (Angler.Drift)
+        home = still && atBrook && short_ && longest > FlyLine.Least + 2 ? home + (home < 1 && Hint.Teaching ? 0 : dt) : 0; // what a take looks like is read first
         if (!learning) return;
-        if (dragged > 1.5f) Hint.Offer("줄이 물살에 끌려 " + (angler.Nymph ? "님프가" : "파리가") + " 따라 끌린다. 그러면 물지 않으니, 왼쪽 버튼을 눌러 걷어 올려 다시 던지세요");
+        if (Due(home, 1)) Hint.Offer((angler.Nymph ? "님프가" : "파리가") + " 가까이 흘러와 이제 물지 않는다. 왼쪽 버튼을 눌러 걷어 올려, 위쪽 물에 다시 던지세요");
+        else if (home > 0) return; // not that the line is short: it was long enough, and longer it goes over the water
+        else if (dragged > 1.5f) Hint.Offer("줄이 물살에 끌려 " + (angler.Nymph ? "님프가" : "파리가") + " 따라 끌린다. 그러면 물지 않으니, 왼쪽 버튼을 눌러 걷어 올려 다시 던지세요");
         else if ((dry < 2 || !short_) && Due(lying, Still)) Hint.Offer(dry > 2 ? Spoiled(Stroke.Why.Land) : short_ ? "줄이 짧아 물고기가 오지 않는다. 왼쪽 버튼을 눌렀다 놓기를 두세 번 되풀이해 줄을 늘리세요" : "한참 잠잠하다. 왼쪽 버튼을 눌러 걷어 올려, 두세 걸음 옆에 다시 던지세요");
     }
 
+    /// Metres of water ahead, the way one looks: over a pool of nine the second stroke laid the fly on the far bank.
+    float Water()
+    {
+        var way = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+        float last = 0;
+        for (float d = 1; d <= FlyLine.Furthest; d += 0.5f)
+        {
+            var p = transform.position + way * d;
+            p.y = Height(p);
+            if (WaterLevel.Still(p) - p.y > 0.05f) last = d; else if (last > 0) break;
+        }
+        return last > 0 ? last : FlyLine.Furthest;
+    }
+
+    /// Metres of line that one more stroke lets out.
+    const float Shoots = 3.5f;
     /// Seconds a lure lies untouched since it was thrown, and a fly without a fish, until something is said.
     const float Lies = 9, Still = 18;
     /// Said for as long as it takes to read, and again half a minute later: who only sits by the water is left in peace.

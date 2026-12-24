@@ -25,6 +25,7 @@ public class HotStone : Chore
     public Mesh[] slices;
     public Mesh leaves;
     public Material slice, leaf;
+    public Material stain; // the fat that runs out of a whole fish: a dark wet stain on the stone round it, shining (FoodBuilder)
     public AudioClip[] thuds, scrapes, pats, bites;
 
     public const float Wide = 0.56f, Deep = 0.36f, Thick = 0.045f;
@@ -58,6 +59,8 @@ public class HotStone : Chore
         public Vector3[] straight, bent;
         public Vector3 droop;
         public float flank;        // a whole fish's half thickness, without its fins
+        public Renderer fat;       // its stain on the stone
+        public float fatShown = -1;
     }
 
     readonly Dictionary<Platter.Piece, Shown> shown = new();
@@ -78,7 +81,7 @@ public class HotStone : Chore
     public override void Begin(Camper owner)
     {
         base.Begin(owner);
-        block = new MaterialPropertyBlock();
+        block = new MaterialPropertyBlock(); stainBlock = new MaterialPropertyBlock();
         looks = slab.GetComponentsInChildren<Renderer>();
         solid = slab.GetComponent<Collider>();
         lies = new Pose(slab.position, slab.rotation);
@@ -460,6 +463,7 @@ public class HotStone : Chore
         foreach (var gone in shown.Where(s => !On.pieces.Contains(s.Key)).ToArray())
         {
             foreach (var b in gone.Value.bodies) Pot.Discard(b.gameObject);
+            if (gone.Value.fat) Destroy(gone.Value.fat.gameObject);
             shown.Remove(gone.Key);
         }
         foreach (var p in On.pieces)
@@ -553,6 +557,20 @@ public class HotStone : Chore
             s.rest = piece.whole ? Quaternion.LookRotation(Vector3.left, Vector3.forward) : Quaternion.Euler(0, piece.slot % 2 == 0 ? -11 : 14, 0) * Quaternion.LookRotation(Vector3.forward, Vector3.right);
             s.eaten = new Vector4(0, 0, 0, -1); // on the stone: Heat.hlsl sears the side that touched it
             s.high = (piece.whole ? s.flank : box.extents.x) * s.size;
+            if (piece.whole && stain)
+            {
+                // A soft dark oval a little longer and wider than the fish, a millimetre over the stone, under it; it darkens as the fat runs.
+                var fat = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Destroy(fat.GetComponent<Collider>());
+                fat.name = "Fat on the stone";
+                fat.transform.SetParent(slab, false);
+                fat.transform.localPosition = place + Vector3.up * 0.0015f;
+                fat.transform.localRotation = Quaternion.Euler(90, 0, 0);
+                fat.transform.localScale = new Vector3(box.size.z * s.size * 1.12f, box.size.y * s.size * 1.5f, 1);
+                s.fat = fat.GetComponent<MeshRenderer>();
+                s.fat.sharedMaterial = stain;
+                s.fat.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
             s.places = new[] { place + Vector3.up * s.high };
             (s.round, s.aside) = (piece.whole ? 0.02f : 0.015f, 0); // a whole one at the root of its tail, a steak at its back
             s.far = piece.whole ? box.extents.z * s.size - 0.17f * box.size.z * s.size : box.max.y * s.size - 0.012f;
@@ -625,7 +643,8 @@ public class HotStone : Chore
         block.SetVector(BendId, s.droop);
         fish.SetPropertyBlock(block);
     }
-    static readonly int BendId = Shader.PropertyToID("_Bend");
+    static readonly int BendId = Shader.PropertyToID("_Bend"), StainId = Shader.PropertyToID("_BaseColor");
+    MaterialPropertyBlock stainBlock;
 
     static Transform Body(string name, Mesh mesh, Material skin, bool soft = false)
     {
@@ -653,6 +672,17 @@ public class HotStone : Chore
             var steaks = p.whole ? null : SteaksOf(p);
             Camper.Paint(block, fish, p.Sim, p.whole ? s.look.shape.bounds : steaks[p.slot % 2 * 3].bounds, p.whole ? s.look.spine : steaks == whiteSteaks ? WhiteCut : Cut, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null);
             if (p.whole) Sag(s, fish, p.held);
+            if (s.fat)
+            {
+                float wet = p.held ? 0 : 0.15f + 0.55f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, 1.0f, Mathf.Max(p.Sim.Left.Cooked, p.Sim.Right.Cooked)));
+                if (Mathf.Abs(wet - s.fatShown) > 0.03f)
+                {
+                    s.fatShown = wet;
+                    if (s.fat.enabled != wet > 0) s.fat.enabled = wet > 0;
+                    stainBlock.SetColor(StainId, new Color(0.035f, 0.028f, 0.02f, wet));
+                    s.fat.SetPropertyBlock(stainBlock);
+                }
+            }
             return;
         }
         if (p.food == Food.Mushroom)

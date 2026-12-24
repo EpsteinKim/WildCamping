@@ -413,7 +413,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     colour *= lerp(1, 0.8, whole * smoothstep(0.25, 0.7, high) * smoothstep(0.3, 0.9, brown)); // honey low on the flank, chestnut along the back
     // Fried flat on the stone a whole fish's skin is not one tan (from the cook's eye it was clay the colour of the stone): gold and brown in
     // patches where it pressed on the stone, between them its own silver and dark back still seen, dulled; the belly paler; the gill line dark.
-    float pressed = smoothstep(0.35, 0.75, Grain(p * _Low.w * 5.5 + 11) * 0.6 + Grain(p * _Low.w * 14 + 3) * 0.4); // soft-edged, a few centimetres: camouflage when larger and sharp
+    float pressed = smoothstep(0.36, 0.72, Grain(p * _Low.w * 2.8 + 11) * 0.65 + Grain(p * _Low.w * 10 + 3) * 0.35) * smoothstep(-0.95, -0.4, -abs(high)); // wide soft patches where the flank bulges onto the stone, the back and belly edges less (photographs of pan-fried trout); small and sharp it was leopard spots
     float onPan = onStone * whole * smoothstep(0.45, 0.8, flank.y) * (1 - smoothstep(1.3, 1.7, brown));
     float3 between = skin * float3(0.55, 0.52, 0.47) * (0.8 + 0.2 * mottle) + float3(0.02, 0.016, 0.01); // its own colours, cooked a stop darker
     float3 patches = lerp(float3(0.38, 0.23, 0.09), float3(0.22, 0.11, 0.04), smoothstep(0.6, 1.2, brown + (speck - 0.5) * 0.3)) * (0.8 + 0.4 * lum); // golden brown at noon, not yellow

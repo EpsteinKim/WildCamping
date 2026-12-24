@@ -109,6 +109,8 @@ public class Camper : MonoBehaviour
     int bitten;
     bool sitting, turning;
     Quaternion hand;
+    bool fetches;           // getting up from the seat for a log
+    Vector3 stride;         // the step to the pile
     Vector3 logFrom, stoop; // as it lies on the pile, in the world; how far the eye has to come down for the hand to get there, in the player's axes
     Quaternion logTurn;
     float grabs, bow;       // seconds until the hand is there; 0 to 1: how far down the eye is
@@ -213,6 +215,11 @@ public class Camper : MonoBehaviour
         foreach (var c in chores) c.Tick(dt, new Chore.Press { spot = spot, hold = turn, leave = leave, pouch = tab, flask = thermos, push = push, roll = roll });
 
         warming.Tick(dt, seat && sit == 1 && (fire.transform.position - eye.position).sqrMagnitude < 9 && fire.Sim.Lit && Warmth.ColdAt(eye.position.y) > 0.1f && HandsFree && !(angler && angler.Thrown), eye, fire, Held);
+        if (fetches && !seat)
+        {
+            fetches = false;
+            if (HandsFree && Pile()) TakeLog(Pile());
+        }
         if (log) Carry(dt); else bow = Mathf.MoveTowards(bow, 0, dt / 0.8f);
         if (!log && given > 0) { given -= dt; Held[0] ??= underLog; Held[1] ??= onLog; }
         if (Cooking != null) Roast(dt, turn, push, spot && spot.kind == CampSpot.Kind.Fire);
@@ -299,7 +306,11 @@ public class Camper : MonoBehaviour
             if (fire.Sim.Logs.Count > 0 && TryGetComponent(out Matches matches)) matches.Light(); else fire.Light();
         }
         else if (kind == CampSpot.Kind.Fire && bag.Count > 0) TakeStick(bag.Dequeue());
-        else if (kind == CampSpot.Kind.Wood && Pile()) TakeLog(Pile());
+        else if (kind == CampSpot.Kind.Wood && Pile())
+        {
+            // From the seat no arm gets there: up first, then to the pile.
+            if (seat) (sitting, fetches) = (false, true); else TakeLog(Pile());
+        }
         else if (kind == CampSpot.Kind.Seat) SitDown(spot);
         else if (seat) sitting = false;
     }
@@ -347,10 +358,15 @@ public class Camper : MonoBehaviour
         underLog = new HandHold(middle, new Vector3(0, -box.extents.y, -0.1f), new Vector3(-1, 0.1f, 0.35f), true) { Closed = 0 };
         logMiddle = (middle.localPosition, lies);
         (logFrom, logTurn, holdAge) = (log.position, log.rotation, 0);
-        // Standing the arm ends short of the pile, and the log came to the hand.
+        // Standing the arm ends short of the pile, and the log came to the hand: one goes down on the knees, leaning a little, and steps up to it for what is still missing.
+        // An arm's length before it and above it, not over it: there it had gone from sight below.
         var way = middle.TransformPoint(0, box.extents.y, 0.09f) + Vector3.up * 0.05f - Hands.Shoulder(eye, 1);
-        stoop = transform.InverseTransformVector(Vector3.ClampMagnitude(way.normalized * Mathf.Max(0, way.magnitude - Hands.Grasp + 0.05f), 0.75f));
-        grabs = 0.3f + 0.6f * stoop.magnitude;
+        var level = Vector3.ProjectOnPlane(way, Vector3.up).normalized;
+        way -= (level + Vector3.down) * (0.7f * (Hands.Grasp - 0.05f));
+        float ahead = Mathf.Max(0, Vector3.Dot(way, level)), leans = Mathf.Min(ahead, 0.3f);
+        stride = level * (ahead - leans);
+        stoop = transform.InverseTransformVector(level * leans + Vector3.down * Mathf.Clamp(-way.y, 0, 0.8f));
+        grabs = 0.3f + 0.6f * stoop.magnitude + 0.3f * stride.magnitude;
     }
 
     void PutBack()
@@ -364,6 +380,11 @@ public class Camper : MonoBehaviour
     void Carry(float dt)
     {
         holdAge += dt;
+        if (holdAge < grabs)
+        {
+            body.Move(stride * (dt / grabs));
+            walker.Toward(onLog.Middle + Vector3.up * 0.4f - eye.position, 1 - Mathf.Exp(-3 * dt)); // a little above it: looking straight down one saw the arm end at the shoulder
+        }
         if (holdAge >= grabs && holdAge - dt < grabs) TookLog?.Invoke();
         float up = holdAge - grabs, t = Mathf.SmoothStep(0, 1, up / 0.65f);
         bow = up < 0 ? holdAge / grabs : Mathf.MoveTowards(bow, 0, dt / 0.8f);
@@ -412,7 +433,7 @@ public class Camper : MonoBehaviour
     /// The look on the stick or the stone of a kind; the first stands for any kind without one of its own.
     public static OnStick RoastFor(OnStick[] roasts, string kind) => roasts.FirstOrDefault(r => r.kind == kind) is { shape: { } } own ? own : roasts[0];
 
-    /// The middle of the crooked stick at a distance from its thick end, in the model's space. Tools/make_camp.py draws it so.
+    /// The middle of the crooked stick at a distance from its thick end, in the model's space. Tools/make_stick.py draws it so.
     public static Vector3 StickAt(float from)
     {
         float t = from / StickLength;

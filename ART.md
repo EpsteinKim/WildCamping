@@ -250,6 +250,21 @@ What did not:
 - **A foot needs its toes.** Three dark furrows from the end of the foot back, in colour and height (`toes` in Tools/make_wildlife.py), turned a sausage into a paw.
 - An eye with a wide pale iris stares: pupil more than half of the iris, iris dark. A wet nose is the material of the eye, not black fur.
 
+## Baits (2026-12-25)
+- Insects are to be had as scans without a login: ffish.asia / floraZia.com publishes on Sketchfab under CC0, the Objaverse index on Hugging Face lists them by licence and serves the file. Search the index by the Latin name.
+- A small scan is not watertight and full of crumbs: decimation stops far above its goal. Throw away what hangs together by fewer than 500 faces, puff it out by 0.04 mm, weave it anew with the voxel remesher (0.07 mm for an insect of 38 mm), then thin it and bake colour and relief from the scan. Cut nothing off before the remesher: through one hole the whole inside runs out and only shreds are left. Feelers go afterwards and come back as swept tubes along the scan's own points.
+- Dried insects have lost their green: turn by hue what is yellow to green and what is bleached to wing brown, never the whole picture.
+- A grasshopper does not bend. It is hooked through the collar behind the head and hangs in one piece (`BaitLine.Skewer`); drawn round the wire like a worm (`OnHook`) it was a crumpled leaf.
+- A worm is 4 mm thick: the skin profile at full strength blurs its rings into pink sugar. `_SubsurfaceMask` 0.3, and the furrows only 15 % darker than the rings, or it is a plastic hose.
+
+## Net, anchor stone, oar (2026-12-25)
+- **A net is a picture, not strings.** Hexagons of 13 mm cut out of a bag that is drawn over the hoop, coverage kept in the mipmaps, a hem and side seams as real cords. Cord of 1.2 mm is thinner than a pixel two metres off and falls to black dots under ripples: 1.7 mm. Wet cord in linear colour .45: at .2 it is black against a sunlit bed.
+- **A rope is tight when it follows the hull of the section, not the section:** cut the stone with the plane of the band, take the convex hull with the knot as one of its points, push it out by .8 of the rope's radius. It then spans the hollows and rises straight to the knot.
+- A small stone from a scanned boulder: smooth it 40 times, set it back to size, thin it, keep its own picture; normals at .45, or its pits stand ten times too deep.
+- **What is held gets a picture of its own, unrolled once along its length:** 512 by 2048 gives an oar 20 px/cm from the grip to the rowlock, 16 on the blade, and room for the leather where it hides the wood. One material instead of two.
+- Weathered wood is darker than one thinks: .12 linear for silver grey. At .23 it stood white beside dark water, because the eye opens for the water.
+- Water on wood: HDRP's detail map, red .11 and blue .92, its two scales driven from 0 to 1 by the game. Detail albedo acts by its square: .5 - .31 was hardly seen.
+
 ## Lures (2026-12-24)
 - One picture set of 512 px for both lures (Tools/make_tackle.py, `lures_d/n/m.png`): colour, brass, nickel, lacquer and glass eye differ in the mask, so a lure is one material plus the common steel, and the minnow its clear lip. Before: eight materials without pictures and twice the triangles.
 - Paint that runs from back to belly: blend by the angle round the body with a wide step, then break the edge with noise. A step along the height of the mesh gives the ruled edge.

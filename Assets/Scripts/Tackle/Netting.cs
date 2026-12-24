@@ -14,7 +14,7 @@ public partial class Angler
 
     Transform net, netBag;
     Material netCord, netRim;
-    static readonly Color NetCordDry = new(0.5f, 0.47f, 0.36f), NetCordWet = new(0.27f, 0.26f, 0.2f);
+    static readonly Color NetCordDry = new(0.62f, 0.62f, 0.5f), NetCordWet = new(0.45f, 0.46f, 0.36f);
     bool netDown, netted;
     float netBlend, netUp, netWet = -1, fetching;
     Vector3 lastHoop;

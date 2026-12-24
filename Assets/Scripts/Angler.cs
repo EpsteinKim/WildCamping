@@ -11,7 +11,7 @@ public partial class Angler : MonoBehaviour
 {
     public Material rodSkin, corkSkin, lineSkin, redSkin, whiteSkin;
     public Material lureSkin, lipSkin; // the painted skin of both lures and the clear lip (TackleBuilder.Lure)
-    public Material cordSkin; // the landing net's cord, kept a pixel wide far off (TackleBuilder.Cord)
+    public Material cordSkin; // the landing net, its holes cut out by a picture (TackleBuilder.Cord)
     public Fish[] fishes; // one for each of Species.Models
     public GameObject handle;
     public RodModel[] rods; // float, lure, fly (RodBuilder); without them the blank is drawn as a tube, as in the tests
@@ -1270,7 +1270,7 @@ public partial class Angler : MonoBehaviour
             return;
         }
         fish.Led = 0;
-        fish.Veil(0, 0, 9, 0.8f * flashes); // the flank turned up as it pushes off catches the sky
+        fish.Veil(0, 0, 9, gleam);
         // Water runs off a fish just out of the lake, fast at first, then a drop now and then; after half a minute it is only damp.
         if (life && air < 30 && (dripIn -= dt) < 0)
         {
@@ -1446,11 +1446,14 @@ public partial class Angler : MonoBehaviour
             var way = Vector3.Slerp(going, transform.forward, (old ? 1 : 0.35f) * Mathf.SmoothStep(0, 1, since / (old ? 3.5f : wakes + 1.1f))); // out, but aslant: straight away from the eye it is a hand wide and gone under the glare
             var at = fish.transform.position + way * (speed * dt);
             float floor = SeenBed(at) + fish.Length * 0.16f, level = bank.y - fish.Length * 0.15f - 0.05f;
-            at.y = Mathf.MoveTowards(at.y, Mathf.Min(level, Mathf.Lerp(floor, level, 0.35f)), speed * 0.35f * dt);
+            at.y = Mathf.MoveTowards(at.y, Mathf.Min(level, Mathf.Lerp(floor, level, old || weak ? 0.35f : 0.65f)), speed * 0.35f * dt); // a fresh one in the middle of the water: nearer the bed its shadow, which the eye follows, lay hidden under it
             // With each of two pushes it leans over and its flank flashes at the angler: over stones its dark back is lost at once.
             if (since - dt <= 0) shows = Mathf.Sign(Vector3.Dot(eye.position - fish.transform.position, fish.transform.right));
-            flashes = weak || old ? 0 : Mathf.Pow(Mathf.Sin(2 * Mathf.PI * Mathf.InverseLerp(wakes - 0.1f, wakes + 1.7f, since)), 2);
+            float flashes = weak || old ? 0 : Mathf.Pow(Mathf.Sin(2 * Mathf.PI * Mathf.InverseLerp(wakes - 0.1f, wakes + 1.7f, since)), 2);
             fish.Leans = weak ? 35 * Mathf.Sin(since * 4) * Mathf.Clamp01(1 - since / 3) : 55 * shows * flashes;
+            // The flank turned up catches the sky. Between, it parts from the stones: a dark back over them in the sun, where they are pale, a little lighter under cloud, where they are dark.
+            float sunlit = Weather.Now.Sun * (1 - Mathf.InverseLerp(1.6f, 3, Day.Raise));
+            gleam = Mathf.Lerp(Mathf.Lerp(0.15f, -0.5f, sunlit), Mathf.Lerp(0.8f, Big ? 0 : 0.3f, sunlit), flashes) * Mathf.SmoothStep(0, 1, since / 0.4f);
             if (speed < 0.03f) fish.Rest(at, way, dt); else fish.Swim(at, old || weak || since < wakes ? 0 : 0.35f * vigour * Mathf.Clamp01(1 - (since - wakes) / 0.6f), dt);
             Opened = Mathf.Max(Opened, Mathf.SmoothStep(0, 1, since / (old || Big ? 1.2f : Mathf.Max(0.6f, wakes + 0.1f)))); // the hand stays until the tail has passed
         }
@@ -1470,7 +1473,7 @@ public partial class Angler : MonoBehaviour
         walker.Seated = Rower.Under;
         if (swimsOff != fish) fish.gameObject.SetActive(false);
         Hint.Once("notebook", Notebook.Told);
-        (letting, sunk, Opened, flashes) = (-1, 0, 0, 0);
+        (letting, sunk, Opened, gleam) = (-1, 0, 0, 0);
         if (!unhooked) NewRig();
     }
 
@@ -1526,7 +1529,7 @@ public partial class Angler : MonoBehaviour
         }
     }
 
-    float raised, beaten, slapIn, flashes;
+    float raised, beaten, slapIn, gleam;
     /// 0 to 1: how far the light there is a standing lantern's or the fire's, not the sky's.
     float Lamped(Vector3 at)
     {

@@ -122,10 +122,11 @@ public partial class Angler
         if (bait == None || !Baiting.Is(bait)) { Bait = None; return; }
         shapes ??= GetComponent<Pouch>().shapes;
         onHook = Instantiate(shapes[(int)bait]).transform;
-        threaded = new Threaded(onHook);
+        threaded = new Threaded(onHook, Baiting.Stiff(bait));
         const float size = 0.012f; // of the rig's hook, which hangs by its eye
         var line = new Vector3[BaitLine.Points];
-        BaitLine.OnHook(line, size, threaded.Long, BaitLine.Room(size, threaded.Long), Vector3.back, bait == Food.Worm ? 1 : 0.3f, 1);
+        if (Baiting.Stiff(bait)) BaitLine.Skewer(line, size, threaded.Long, BaitLine.Seat(size));
+        else BaitLine.OnHook(line, size, threaded.Long, BaitLine.Room(size, threaded.Long), Vector3.back, bait == Food.Worm ? 1 : 0.3f, 1);
         threaded.Lay(line);
         onHook.gameObject.SetActive(rod && rod.gameObject.activeSelf && Way == Tackle.Float); // a journey taken up baits it perhaps before there is a rod; Dress shows it then
     }
@@ -375,7 +376,7 @@ public partial class Angler
                 return new[] { copy };
             }
             (glints, flanks) = (Own("spoon", spoon), Own("minnow", minnowLure));
-            looks["cord"] = netCord = cordSkin ? Paint(cordSkin, NetCordDry, 0.15f) : Paint(whiteSkin, NetCordDry, 0.15f); // pale knotted cord, which reads against stones
+            looks["cord"] = netCord = cordSkin ? Paint(cordSkin, NetCordDry, 0.15f) : Paint(whiteSkin, NetCordDry, 0.15f); // green-grey nylon, dark when wet
             looks["netrim"] = netRim = Paint(rodSkin, new Color(0.62f, 0.63f, 0.62f), 0.55f, 0.9f); // bare aluminium
             net = Piece("net", new GameObject("Landing net").transform, looks).parent;
             netBag = Piece("netbag", net, looks);

@@ -193,19 +193,19 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float ray = length(posInput.positionWS) / max(own, 0.01), path = there * ray, deep = path * max(V.y, 0.05);
     float3 bed = SampleCameraColor(bent, 0);
 #ifndef WARM
-    float dim = lerp(1, 0.45, max(quick, shallow)); // light coming out of water spreads by the square of 1.33, and the facets of quick water throw a good part of the light back before it reaches the stones: as bright as in a glide, the bed drowned the sky in them
+    float dim = lerp(lerp(1, 0.55, _LightNet), 0.45, max(quick, shallow)); // light coming out of water spreads by the square of 1.33: by day the bed is darker than the dry gravel beside it, and the facets of quick water throw a good part of the light back before it reaches the stones: as bright as in a glide, the bed drowned the sky in them
     bed *= dim;
     UNITY_BRANCH if (_FishLie[0].w > 0 && away < 30) Fishes(bed, dim, bent);
 #endif
 
-    // Light drawn together by the ripples dances on a shallow bed, as in the lake (LightNet.hlsl). Weaker with depth: over half a metre of green water it stood as white patches.
-    float nets = saturate(1 - 1.25 * broken) * exp(-0.9 * deep);
+    // Light drawn together by the ripples dances on a shallow bed, as in the lake (LightNet.hlsl), but in running water only its brightest lines, thin and faint, and a hand deep: whole, it lay on the stones as cream bands.
+    float nets = 0.4 * saturate(1 - 1.25 * broken) * exp(-3 * deep);
 #ifndef WARM
     float3 ground = p - V * through * ray, lie = cross(ddx(ground), ddy(ground));
     lie *= (dot(lie, V) < 0 ? -1 : 1) / max(length(lie), 1e-9);
     nets *= smoothstep(0.35, 0.8, lie.y); // it lies on the map: down the side of a boulder it hung as a striped curtain
 #endif
-    bed *= lerp(1, Netted(p.xz - V.xz * path, deep, away), nets);
+    bed *= 1 + nets * max(0, Netted(p.xz - V.xz * path, deep, away) - 1.8);
 
     // After rain fine silt hides the bed within a hand or two and the water itself turns the colour of tea with milk.
     // Squared: what a real rain brings (about 0.5) is strong tea that still shows the bed at the edges; only the most is near opaque.

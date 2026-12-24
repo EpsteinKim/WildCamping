@@ -134,11 +134,19 @@ public static class WildlifeCheck
         at = t.bird.Place; Look(at + Vector3.ProjectOnPlane(w.Sunward, Vector3.up) * 1.6f + Vector3.down * 0.1f, at + Vector3.up * 0.03f, 35); Shot("song-2-tree", 12);
         birds.Go(o, true);
         for (int i = 0; i < 8; i++) { Run(1 / 60f); if (i == 4) Run(0.15f); at = o.bird.Place; Look(at + Lit(o.bird.Body.transform) * 0.9f + Vector3.up * 0.12f, at + Vector3.up * 0.03f, 32); Shot($"song-fly-{i:00}", 4); }
+        Debug.Log("WILDLIFE SHOT birds");
+    }
+
+    /// The hare alone: sitting, from nine metres, and one bound.
+    public static void OneHare()
+    {
+        Open(1280, 720, true);
         var hare = w.Get<Hare>();
         player.transform.position = home + Vector3.left * 8;
         hare.Settle(w.OnGround(home + new Vector3(12, 0, 9)));
         Run(1.5f);
-        at = hare.at; Look(at + Lit(hare.body.transform) * 1.5f + Vector3.up * 0.5f, at + Vector3.up * 0.17f, 35); Shot("hare-1-sit", 12);
+        var at = hare.at; Look(at + Lit(hare.body.transform) * 1.5f + Vector3.up * 0.5f, at + Vector3.up * 0.17f, 35); Shot("hare-1-sit", 12);
+        Look(at + Lit(hare.body.transform) * 9 + Vector3.up * 1.65f, at + Vector3.up * 0.17f, 20); Shot("hare-2-nine-metres", 8);
         hare.fear = 1.3f; player.transform.position = hare.at + Vector3.left * 6; Run(0.8f);
         for (int i = 0; i < 8; i++) { Run(0.2f / 8); at = hare.at; Look(at + Lit(hare.body.transform) * 1.9f + Vector3.up * 0.4f, at + Vector3.up * 0.17f, 35); Shot($"hare-run-{i:00}", 4); }
         Debug.Log("WILDLIFE SHOT hare speed " + hare.speed);

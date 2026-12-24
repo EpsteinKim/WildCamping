@@ -81,7 +81,7 @@ public partial class Angler
     /// Came down on something other than water, and lies there.
     public bool Aground => thrown && cameDown && !splashed && Sim.LineLength > 2;
     Vector3 rigAt; // where the rig was a frame ago
-    float under, jammed; // height of what lies close under the rig; seconds it has been wound against something without coming on
+    float under, jammed, still; // height of what lies close under the rig; seconds it has been wound against something without coming on
 
     /// Stones, logs and the bank stop the rig: it lies on them, slides off where they are steep, and is drawn up their side as it is wound in. It flew and was wound through them, and lay inside a boulder.
     void Bump(float dt)
@@ -89,6 +89,8 @@ public partial class Angler
         Vector3 from = rigAt, at = rigAt = Sim.FloatPosition, way = at - from;
         under = float.NegativeInfinity;
         if (!thrown || Sim.Stuck || Sim.LineBroken || Sim.Fish != FishState.None || chase?.State == ChaseState.Taken || way.sqrMagnitude > 9) { jammed = 0; return; }
+        still = splashed ? 0 : global::Snag.Still(still, way.magnitude, dt);
+        cameDown |= still > 2;
         const float Off = 0.02f;
         bool met = Meets(from, way, way.magnitude + Off, out var hit);
         jammed = met && Reel && way.magnitude < 0.1f * dt ? jammed + dt : Mathf.Max(0, jammed - 2 * dt);

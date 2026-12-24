@@ -60,7 +60,7 @@ if 'shape' in args:
     # Thick wool remembers how it lay: by simulation alone every fold and both edges fell as if along a ruler.
     for j in range(NY + 1):
         for i in range(NX + 1):
-            (x, y, z), down = P[j, i], HIGH - P[j, i, 2]; side = 5.3 if i < FRONT / LONG * NX else 0; n = lambda *q: perlin.noise(Vector(q)); P[j, i] += (.028 * min(1, down / .4) * n(y * 2.6, z * 2.1, .3), .10 * min(1, down / .5) * n(y * 1.1, z * 1.9 + 3, 2.3) + .06 * abs(j / NY * 2 - 1) ** 5 * min(1, down / .25) * n(y, z * 2.6, side + 7.4), 0)   # both halves alike, or one comes through the other
+            (x, y, z), down = P[j, i], HIGH - P[j, i, 2]; side = 5.3 if i < FRONT / LONG * NX else 0; n = lambda *q: perlin.noise(Vector(q)); P[j, i] += (.028 * min(1, down / .4) * n(y * 2.6, z * 2.1, .3) + .060 * min(1, down / .45) * n(y * 3.4 + .3 * z, z * .5, 9.1), .10 * min(1, down / .5) * n(y * 1.1, z * 1.9 + 3, 2.3) + .06 * abs(j / NY * 2 - 1) ** 5 * min(1, down / .25) * n(y, z * 2.6, side + 7.4), 0)   # both halves alike, or one comes through the other
     # Felted wool does not end along a ruler: the hems run in and out by a centimetre, more at the corners.
     for i, e in ((0, 1), (NX, -1)):
         for j in range(NY + 1):

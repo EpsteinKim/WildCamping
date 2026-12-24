@@ -74,7 +74,7 @@ Shader "WildCamping/Flame"
             {
                 float y = max(p.y, 0), h = y / tall, up = sqrt(y + 0.03);
                 p.xz += roll - Lean(y, tall);
-                float away = length(p.xz) / (wide * (1 - 0.45 * saturate(h))), most = 0.35 - 0.9 * away * away - 1.7 * h - 3 * max(h - 0.78, 0); // the last term: what tears off dies within a hand of the tip, else a dozen red scraps hung in the dark above
+                float away = length(p.xz) / (wide * (1 - 0.45 * saturate(h)) * lerp(0.72, 1, smoothstep(0, 0.22, h))), most = 0.35 - 0.9 * away * away - 1.7 * h - 3 * max(h - 0.78, 0); // the last term: what tears off dies within a hand of the tip, else a dozen red scraps hung in the dark above
                 if (most < -1.95) return most; // even the strongest noise lights nothing here
                 float big = Grain(float3(p.x * 1.5 + _FireTime * 0.11, up * 0.6 - _FireTime * 0.85, p.z * 1.5)) - 0.5;
                 most += big * 2.6;
@@ -116,7 +116,7 @@ Shader "WildCamping/Flame"
                     skin = max(skin, 0); // rounding in tanh over a short step: light below 0 is no number to pow
                     was = now;
                     // Clear at the root, where the gas has only begun to burn, and gone well below the top of the box.
-                    float root = smoothstep(0.02, 0.11, p.y);
+                    float root = smoothstep(0.02, 0.15, p.y); // at 0.11, and as wide at the foot as above, round lobes stood on the bare ground before the logs
                     skin *= root * (0.25 + 0.75 * root) * (1 - smoothstep(top * 0.75, top, p.y));
                     // None inside a hung pot (Pot: xyz 6 cm over its foot, w its reach): low over the fire its tongues rose into it and were seen through the broth.
                     if (_HungPot.w > 0) { float3 inPot = eyeAt + ray * t * _Small - _HungPot.xyz; if (dot(inPot.xz, inPot.xz) < 0.105 * 0.105 && inPot.y > -0.07 && inPot.y < 0.09) skin = 0; }

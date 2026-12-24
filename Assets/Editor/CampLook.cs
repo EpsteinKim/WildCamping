@@ -28,8 +28,9 @@ public static class CampLook
         // The saved world may still hold an older block, which stood otherwise.
         (CampBuilder.land, CampBuilder.camp) = (ground, GameObject.Find("Camp").transform);
         CampBuilder.hearth = CampBuilder.camp.position;
-        foreach (var old in new[] { "Chopping block", "camp_hatchet" }) Object.DestroyImmediate(GameObject.Find(old));
+        foreach (var old in new[] { "Chopping block", "camp_hatchet", "camp_chips" }) Object.DestroyImmediate(GameObject.Find(old));
         CampBuilder.Chopping();
+        if (GameObject.Find("Rounds") is { } rounds) CampLifeBuilder.Lay(rounds.transform);
         if (!GameObject.Find("camp_airer")) CampBuilder.Airer();
         // So may it hold the rods' rest of plain tubes.
         if (GameObject.Find("Rod rest") is { } rest)

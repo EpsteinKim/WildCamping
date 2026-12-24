@@ -250,7 +250,7 @@ if 'models' in args or 'crane' in args[:args.index('look') if 'look' in args els
             for v, k in zip(l.data.vertices, c.data): x = min(1, max(.012, left(v.co, v.normal) * (1 + .5 * perlin.noise(v.co * 14) + .35 * perlin.noise(v.co * 45)))); k.color = (x, x, x, 1)
         export(name, lods, colors_type='LINEAR')
     def over(p, n):   # black over the flames, on the side to them longer; brown at the fork, bare where the pole meets the ground
-        way = Vector((0, 0, .3)) - p; off = math.hypot(p.x, p.y) - .3 * n.dot(way.normalized()); return .06 + .94 * float(ease(.35, 1.5, off)) ** 1.3
+        way = Vector((0, 0, .3)) - p; off = math.hypot(p.x, p.y) - .3 * n.dot(way.normalized()); return .06 + .94 * float(ease(.30, 1.15, off)) ** 1.2
     hook = lambda p, n: .015 + .19 * float(ease(.1, .66, p.z)) ** 1.5   # its end hangs a hand above the fire's light: at .05 it still burned white
     # The crane over the fire: a forked stick, a long pole weighted at its butt, and a hook with notches. The tip of the pole is above the origin, the pole comes from +x.
     tip, fork = Vector((0, 0, 1.18)), Vector((.86, 0, .92)); butt = fork + (fork - tip) * 1.16; butt.z = .035
@@ -261,6 +261,23 @@ if 'models' in args or 'crane' in args[:args.index('look') if 'look' in args els
     for k in range(6): parts.append(tube([(.0015, .0065, .06 + k * .1), (.0065, .0070, .07 + k * .1), (.0125, .0070, .079 + k * .1)], [.0058, .0046, .0022], 8, 'pole', None, .5))
     sooted('hanger', join('hanger', parts), (2600, 700, 160), hook)
     print('CRANE DONE', flush=True)
+if 'models' in args or 'chips' in args[:args.index('look') if 'look' in args else None]:
+    # What falls beside a chopping block: flat chips and flakes of bark, thick within a step of it, thin further out. The block stood on clean pebbles as if just set down.
+    rng = np.random.default_rng(8); lods = []
+    bits = []
+    for k in range(84):
+        far = .205 + min(rng.exponential(.17), .75); long = rng.uniform(.025, .095) * (1.25 - .5 * far); bits.append((rng.uniform(0, TAU), far, long, long * rng.uniform(.28, .6), rng.uniform(.0025, .008), rng.uniform(0, TAU), rng.normal(0, .11, 2), rng.random() < .35, rng.random(2), rng.uniform(.7, 1.25, 6)))
+    for level, some in enumerate((bits, sorted(bits, key=lambda b: -b[2])[:36])):
+        V, F, U, I = [], [], [], []
+        for at, far, long, wide, thick, turn, lean, skin, off, rough in some:
+            n = 6 if not level else 4; b = len(V); g = np.arange(n) / n * TAU + .4; x, y = np.cos(g) * long / 2 * rough[:n], np.sin(g) * wide / 2 * rough[:n][::-1]
+            c, d = math.cos(turn), math.sin(turn); px, py = math.cos(at) * far + x * c - y * d, math.sin(at) * far + x * d + y * c; low = lean[0] * x + lean[1] * y; low -= low.min() + .001; scale = BARK if skin else SPLIT; uv = np.c_[y / scale + off[0], x / scale + off[1]]
+            V += list(np.c_[px, py, low + thick * (1 - .6 * (x > 0))]); F.append([b + i for i in range(n)]); U += list(uv); I.append(int(skin))
+            if not level:
+                V += list(np.c_[px, py, low])
+                for i in range(n): j = (i + 1) % n; F.append([b + n + i, b + n + j, b + j, b + i]); U += [uv[i] + (0, .0), uv[j], uv[j] + (thick / scale, 0), uv[i] + (thick / scale, 0)]; I.append(0 if not skin else 1)
+        lods.append(mesh(f'chips_LOD{level}', np.array(V), F, U, ['split', 'log'], I, 30))
+    export('chips', lods); print('CHIPS DONE', flush=True)
 
 if 'look' in args:
     clean(); [bpy.data.meshes.remove(m) for m in list(bpy.data.meshes)]; folder = args[args.index('look') + 1]; names = [a for a in args[args.index('look') + 2:]] or ['split_0', 'split_1', 'split_2', 'round', 'half', 'seat', 'block', 'crane']; sky(power=4.2)

@@ -423,15 +423,15 @@ public class Fish : MonoBehaviour
         Aired(com);
         var up = (at - com).normalized;
         var flank = Vector3.ProjectOnPlane(viewer - at, up).normalized;
-        // A fish shows the viewer its flank; an eel, which bends from side to side all along, is turned a little to its back: its curves are seen, and the pale belly along the edge.
-        var want = Quaternion.LookRotation(up, Vector3.Cross(up, flank)) * Quaternion.Euler(0, 0, twist + (writhes ? -16 : right ? 0 : 180));
+        // A fish shows the viewer its flank; an eel, which bends from side to side all along, is turned halfway to its back: with its flank to the eye every curve ran to or from it, and it looked like a pipe or a folded hose.
+        var want = Quaternion.LookRotation(up, Vector3.Cross(up, flank)) * Quaternion.Euler(0, 0, twist * (writhes ? 0.5f : 1) + (writhes ? -52 : right ? 0 : 180));
         transform.SetPositionAndRotation(at, Quaternion.Slerp(transform.rotation, want, hung > 0.8f ? 1 : 1 - Mathf.Exp(-(3 + hung * 25) * dt)));
         if (byNeck) transform.position += at - Neck.position; // the grip, not the snout, at the hand
 
         // Each burst curls the body one way and back at about four beats a second.
         // Its own beat: a minnow flicks fast, a catfish curls slowly; an eel's waves run all along it.
         float wave = hung * 26 * Mathf.Clamp(Mathf.Sqrt(0.3f / Length), 0.8f, 1.7f) * (writhes ? 0.45f : gait.beat);
-        float along = writhes ? 7 : 1.1f, swing = writhes ? 25 : 10;
+        float along = writhes ? 7 : 1.1f, swing = writhes ? 15 : 10;
         for (int k = 0; k < Bones; k++)
         {
             float t = (k + 1f) / Bones;
@@ -439,7 +439,7 @@ public class Fish : MonoBehaviour
             // An eel is never straight: its rear half hooks up towards the wrist, one way and, slowly, the other.
             if (writhes && k == 0) { aim[k] = 0; continue; } // straight inside the fist (about 9 cm round the grip); the curves begin below it
             if (writhes) aim[k] += Mathf.Lerp(7, 13, t) * Mathf.Sin(hung * 1.3f + seed - t * (3 + 5 * t)) * Mathf.Lerp(0.6f, 1, Life); // curves that tighten towards the tail, no two alike; also at rest, from just below the fist on: hanging straight it was a pole
-            if (writhes) aim[k] += (Mathf.Sin(hung * 0.5f + seed) > 0 ? 1 : -1) * Mathf.Lerp(14, 26, Mathf.Abs(Mathf.Sin(hung * 0.5f + seed))) * Mathf.SmoothStep(0, 1, (t - 0.25f) / 0.5f);
+            if (writhes) aim[k] += (Mathf.Sin(hung * 0.5f + seed) > 0 ? 1 : -1) * Mathf.Lerp(13, 21, Mathf.Abs(Mathf.Sin(hung * 0.5f + seed))) * Mathf.SmoothStep(0, 1, (t - 0.08f) / 0.4f); // from just below the fist, and more than the waves can take away: they cancelled it now and then, and it hung like a pipe
         }
         Breathe(dt, Mathf.Lerp(2.2f, 5.5f, Life), (Mathf.Lerp(5, 12, Life) + effort * 5) * gait.flare);
         Bend(dt, 500, 0.45f, flapSide * effort * Mathf.Sin(wave + 0.6f) * 4, Mathf.Lerp(3, 10, Life) * (0.5f + 0.5f * Mathf.Sin(breath + 0.6f)) + effort * 6);

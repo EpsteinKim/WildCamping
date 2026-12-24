@@ -231,6 +231,7 @@ public static class WallCheck
         day.Show(12);
         var player = GameObject.Find("Player");
         var climber = player.GetComponent<Climber>();
+        ClimbBuilder.Dress(player.GetComponent<StandInLegs>()); // as they are now, not as the saved world has them
         climber.bot = true;
         foreach (var part in new MonoBehaviour[] { player.GetComponent<Walker>(), player.GetComponent<Falls>(), climber, player.GetComponent<StandInLegs>(), player.GetComponent<Hands>() })
             foreach (var call in new[] { "Awake", "OnEnable", "Setup" })
@@ -258,6 +259,8 @@ public static class WallCheck
                 cam.targetTexture = rt;
                 Body(name + "-b-eyes-" + shots);
                 if (shots == 1) { day.Show(19.5f); Body(name + "-b-eyes-dusk"); day.Show(12); }
+                cam.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(-sim.Out, Vector3.up)) * Quaternion.Euler(72, 0, 0);
+                Body(name + "-d-down-" + shots);
                 cam.transform.SetPositionAndRotation(sim.Hips + sim.Out * 2.6f + sim.Right * 2 + Vector3.up * 0.9f, default);
                 cam.transform.LookAt(sim.Hips + Vector3.up * 0.2f);
                 if (shots == 2) Body(name + "-c-beside");

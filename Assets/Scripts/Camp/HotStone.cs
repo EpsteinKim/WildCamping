@@ -13,6 +13,7 @@ public class HotStone : Chore
     public Pose laid;
     public GameObject embers;
     public ParticleSystem steam;
+    bool wispMade;
     static readonly int SlabId = Shader.PropertyToID("_Slab");
     Vector4 slabShown = new(0, 0, 0, -1);
     /// Steaks, for the two pieces of a larger fish in a save from before 2026-12-25 (no new ones are cut: Room): 3 cm thick, lying flat on a cut
@@ -471,8 +472,30 @@ public class HotStone : Chore
             Smell(s);
         }
 
-        // No smoke or steam drawn over the stone (puffs read as cotton balls, a veil of long cards was not seen): the sizzle, the spitting fat and
-        // the colour of the piece say which to turn. shortcut: StoneBuilder still makes the steam system, unused here; drop it there with the next scene change.
+        // No puffs or cards over the stone (cotton balls; a veil not seen). One thin wisp only when a fish BEGINS to burn below: many specks of a
+        // centimetre, faint, rising straight from its rim and gone within 30 cm, so a thread is seen against the dark, not balls.
+        Shown burning = null; float most = 0.02f;
+        foreach (var p in On.pieces)
+        {
+            float k = p.held || p.food != Food.Fish ? 0 : Mathf.InverseLerp(1.05f, 1.3f, p.Down.Brown);
+            if (k > most && shown.TryGetValue(p, out var s)) (burning, most) = (s, k);
+        }
+        if (!wispMade)
+        {
+            var made = steam.main;
+            made.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.014f);
+            made.startLifetime = new ParticleSystem.MinMaxCurve(1.0f, 1.4f);
+            var grow = steam.sizeOverLifetime;
+            grow.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 1, 1, 3.2f));
+            var born = steam.shape;
+            born.radius = 0.01f;
+            wispMade = true;
+        }
+        var rate = steam.emission;
+        rate.rateOverTime = burning != null ? 55 * most : 0;
+        if (burning != null && act != Act.Eat) steam.transform.position = Middle(burning, 0) + Vector3.up * (burning.high + 0.005f);
+        var look = steam.main;
+        look.startColor = new Color(0.78f, 0.78f, 0.8f, 0.09f * most);
 
         // Wet stone is dark and shines; heat drives the damp out and leaves it pale.
         float dry = Laid ? Mathf.InverseLerp(40, 160, sim.SlabHeat) : 0, wet = Mathf.Max(sim.SlabWet, Laid ? 0 : Weather.Now.Wet) - dry * 0.25f;
@@ -600,12 +623,12 @@ public class HotStone : Chore
         return mesh;
     }
 
-    /// Held by the tail, a cooked fish is not a board: its head droops 4 degrees, towards the ground however the hand turns it. Heat.hlsl takes
+    /// Held by the tail, a cooked fish is not a board: its head droops about 10 degrees, most of it in the last third, towards the ground however the hand turns it. Heat.hlsl takes
     /// the bend out again (_Bend) so that all it draws stays where it was. shortcut: the bones shown in the bites stay straight, a centimetre off at the head; bend them too if it shows.
     void Sag(Shown s, Renderer fish, bool held)
     {
         var size = s.look.shape.bounds.size.z;
-        var droop = held ? Vector3.ProjectOnPlane(fish.transform.InverseTransformDirection(Vector3.down), Vector3.forward) * (0.035f * size) : Vector3.zero;
+        var droop = held ? Vector3.ProjectOnPlane(fish.transform.InverseTransformDirection(Vector3.down), Vector3.forward) * (0.043f * size) : Vector3.zero; // about 10 degrees at the head (4 read as a board)
         if ((droop - s.droop).sqrMagnitude > size * size * 1e-6f)
         {
             if (!s.sagged)
@@ -617,7 +640,7 @@ public class HotStone : Chore
                 fish.GetComponent<MeshFilter>().sharedMesh = s.sagged;
             }
             float low = s.look.shape.bounds.min.z;
-            for (int v = 0; v < s.bent.Length; v++) { float t = Mathf.Clamp01((s.straight[v].z - low) / size); s.bent[v] = s.straight[v] + droop * (t * t); }
+            for (int v = 0; v < s.bent.Length; v++) { float t = Mathf.Clamp01((s.straight[v].z - low) / size), e = Mathf.Clamp01((t - 0.6f) / 0.4f); s.bent[v] = s.straight[v] + droop * (0.3f * t * t + 0.7f * e * e); } // Heat.hlsl Droop: most of it in the last third
             s.sagged.SetVertices(s.bent);
             s.droop = droop;
         }

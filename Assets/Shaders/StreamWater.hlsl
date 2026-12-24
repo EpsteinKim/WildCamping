@@ -148,6 +148,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 run = normalize(input.tangentToWorld[0].xyz), even = pool ? n : normalize(cross(run, cross(float3(0, 1, 0), run))); // the water without its standing waves: they bend the look to the bed too
 #endif
     float3 normal = normalize(n - aside * slope.x - along * slope.y - rings * 0.6);
+#ifndef WARM
+    // No ripple turns away from the eye further than the water it lies on: the backs of small waves mirrored the white horizon whole, as scraps of paper.
+    normal = normalize(normal + V * max(0, min(0.15, dot(n, V)) - dot(normal, V)));
+#endif
 
 #if SHADERPASS == SHADERPASS_FORWARD || SHADERPASS == SHADERPASS_TRANSPARENT_DEPTH_PREPASS
     surfaceData.normalWS = normal;
@@ -187,7 +191,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
 
     // Light drawn together by the ripples dances on a shallow bed, as in the lake (LightNet.hlsl). Weaker with depth: over half a metre of green water it stood as white patches.
-    bed *= lerp(1, Netted(p.xz - V.xz * path, deep, away), saturate(1 - 1.25 * broken) * exp(-0.9 * deep));
+    float nets = saturate(1 - 1.25 * broken) * exp(-0.9 * deep);
+#ifndef WARM
+    float3 ground = p - V * through * ray, lie = cross(ddx(ground), ddy(ground));
+    lie *= (dot(lie, V) < 0 ? -1 : 1) / max(length(lie), 1e-9);
+    nets *= smoothstep(0.35, 0.8, lie.y); // it lies on the map: down the side of a boulder it hung as a striped curtain
+#endif
+    bed *= lerp(1, Netted(p.xz - V.xz * path, deep, away), nets);
 
     // After rain fine silt hides the bed within a hand or two and the water itself turns the colour of tea with milk.
     // Squared: what a real rain brings (about 0.5) is strong tea that still shows the bed at the edges; only the most is near opaque.
@@ -213,8 +223,6 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float white = broken + smoothstep(0.16, 0.02, deep) * saturate(speed * 0.7 - 0.25) * 0.55;
 #else
     // It piles up white against the side of a stone that faces it; behind the stone and along the banks it slips by.
-    float3 ground = p - V * through * ray, lie = cross(ddx(ground), ddy(ground));
-    lie *= (dot(lie, V) < 0 ? -1 : 1) / max(length(lie), 1e-9);
     float meets = pool ? 0.3 : lerp(0.1, 1, smoothstep(0.15, 0.6, -dot(lie, along)));
     float white = broken + smoothstep(0.12, 0.03, deep) * saturate(speed * 1.6 - 0.4) * meets;
 #endif
@@ -272,7 +280,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Not on the side of a block: there it cut a row of teeth.
     float skin = through * ray * max(V.y, 0.05);
     UNITY_BRANCH if (skin < 0.07) skin -= 0.1 * saturate(SAMPLE_TEXTURE2D(_HeightMap, sampler_StreamNoise, ground.xz / 2.6).b - 0.25) * smoothstep(0.5, 0.8, abs(lie.y));
-    float edge = smoothstep(0, 0.006, skin) * saturate(input.color.a * 2), rim = 0.25 * smoothstep(0.012, 0.005, skin) * smoothstep(0.42, 0.66, small.z) * calm; // its skin climbs the stones and shines there
+    float edge = smoothstep(0, 0.006, skin) * saturate(input.color.a * 2), rim = 0.12 * smoothstep(0.012, 0.005, skin) * smoothstep(0.42, 0.66, small.z) * calm; // its skin climbs the stones and shines there
 #endif
     float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normal, V)), 5);
     // Thin foam lets the water's colour through, only heaped foam is white.

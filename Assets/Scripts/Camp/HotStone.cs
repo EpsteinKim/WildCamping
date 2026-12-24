@@ -13,6 +13,7 @@ public class HotStone : Chore
     public Pose laid;
     public GameObject embers;
     public ParticleSystem steam;
+    bool puffsSized;
     static readonly int SlabId = Shader.PropertyToID("_Slab");
     Vector4 slabShown = new(0, 0, 0, -1);
     /// A fish too long for a row, cut across with the skin on (Tools/make_chunks.py): the piece behind the head and the middle one, from a trout
@@ -485,10 +486,22 @@ public class HotStone : Chore
             float k = p.held ? 0 : p.Herb ? Mathf.InverseLerp(3, 5, p.cooked) * 0.5f : Mathf.InverseLerp(1.0f, 1.6f, p.Down.Brown) * 0.8f + p.Sim.Smoke * 0.2f;
             if (k > most && shown.TryGetValue(p, out var s)) (smoky, most) = (s, k);
         }
-        if (act != Act.Eat) steam.transform.position = (smoky != null ? Middle(smoky, 0) : slab.position) + Vector3.up * 0.03f;
+        if (!puffsSized)
+        {
+            // Small puffs born over the whole piece, 2 cm at birth and 18 when they fade 40 to 60 cm up, as the campfire's (not cotton balls).
+            var made = steam.main;
+            made.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.18f);
+            made.startLifetime = new ParticleSystem.MinMaxCurve(1.1f, 1.6f);
+            var grow = steam.sizeOverLifetime;
+            grow.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.12f), new Keyframe(0.5f, 0.55f), new Keyframe(1, 1)));
+            var born = steam.shape;
+            born.radius = 0.05f;
+            puffsSized = true;
+        }
+        if (act != Act.Eat) steam.transform.position = (smoky != null ? Middle(smoky, 0) : slab.position) + Vector3.up * 0.02f;
         var rate = steam.emission;
         float smoke = smoky != null ? most : 0;
-        rate.rateOverTime = On.Steam * 12 + smoke * 60 + dancing * 26;
+        rate.rateOverTime = On.Steam * 10 + smoke * 14 + dancing * 26; // ten to fourteen puffs alive when it burns
         var main = steam.main;
         float grey = Mathf.Lerp(0.92f, 0.72f, smoke); // fish smoke is a pale blue-grey, seen against the dark stone
         main.startColor = new Color(grey, grey, grey, Mathf.Clamp(0.22f * On.Steam + 0.85f * smoke + 0.3f * dancing + 0.25f * spit, 0.06f, 0.7f));

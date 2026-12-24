@@ -15,12 +15,12 @@ public static class FoodBuilder
     public static void Add(HotStone stone, Pot pot)
     {
         // A fish too long for a row goes on the stone in two chunks cut across with the skin on (Tools/make_chunks.py), not as fillets: their
-        // skin is the fish's own and roasts as on the stick; only the round cut end shows flesh (the pot's steak pictures, raw and cooked).
+        // skin is the fish's own and roasts as on the stick; only the round cut end shows flesh (a real trout's, raw and cooked).
         Mesh Chunk(string name) => AssetDatabase.LoadAllAssetsAtPath($"Assets/Art/Camp/{name}.fbx").OfType<Mesh>().OrderBy(m => m.name.EndsWith("_LOD0") ? 0 : 1).First();
         stone.chunks = new[] { Chunk("chunk_trout_stone_front"), Chunk("chunk_trout_stone_back") };
         stone.whiteChunks = new[] { Chunk("chunk_crucian_stone_front"), Chunk("chunk_crucian_stone_back") };
         Texture2D Picture(string name) => AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Camp/{name}.jpg");
-        (stone.cutRaw, stone.cutCooked, stone.whiteCutRaw, stone.whiteCutCooked) = (Picture("steak_d"), Picture("steak_cooked_d"), Picture("steak_white_d"), Picture("steak_white_cooked_d"));
+        (stone.cutRaw, stone.cutCooked, stone.whiteCutRaw, stone.whiteCutCooked) = (Picture("chunk_end_raw"), Picture("chunk_end_cooked"), Picture("chunk_end_white_raw"), Picture("chunk_end_white_cooked")); // from a photograph (Tools/make_chunk_ends.py)
         stone.cut = CampBuilder.Asset("stone_cut", "HDRP/Lit");
         stone.cut.SetTexture("_BaseColorMap", stone.cutRaw);
         stone.cut.SetFloat("_Smoothness", 0.55f); // wet flesh

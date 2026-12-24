@@ -919,6 +919,71 @@ public static partial class HandsCheck
 
     static void Away() { angler.enabled = false; Call(angler, "Stow", false); }
 
+    /// All the hands do before the line lies in the water, every 0.1 s from the eye: bait, fly and lure, rod for rod, down on the forked rests and up, the throws. By day, and what is done most by the lantern.
+    static void Prelude() { foreach (float hour in new[] { 11f, 22f }) Preluded(hour); }
+    static void Preluded(float hour)
+    {
+        bool day = hour < 20;
+        string dark = day ? "" : "-night";
+        void Film(string name, int frames, Action<float> step)
+        {
+            for (int i = 0; i < frames; i++) { step(0.1f); Seen(Eyes); }
+            Sheet(name + dark);
+        }
+        void Start(float down)
+        {
+            (Wide, High, Columns) = (640, 360, 6);
+            rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            cam.transform.localRotation = Quaternion.Euler(down, 0, 0);
+            if (!day) Hour(hour);
+            Step(0.5f);
+        }
+        void Throw(string name)
+        {
+            angler.Hold = true; Step(0.1f);
+            Film(name, 42, s => { if (panels.Count == 9) angler.Hold = false; if (panels.Count == 30) angler.Reel = true; Step(s); });
+            angler.Reel = false; Call(angler, "NewRig"); Step(1);
+        }
+        Run(() =>
+        {
+            Start(12);
+            Away();
+            var baiting = player.GetComponent<Baiting>();
+            baiting.Begin(Food.Worm);
+            Film("before-bait", 30, s => Chore(baiting, s));
+            Chore(baiting, 0.3f); angler.enabled = true; Call(angler, "Stow", true); Step(1.5f);
+            Throw("before-cast-float");
+            if (!day) return;
+            Set(angler, "<Ledger>k__BackingField", true); Call(angler, "NewRig");
+            angler.Sim.Cast(new Vector3(-9, 7, 0));
+            foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
+            Step(4); cam.transform.localRotation = Quaternion.Euler(24, 0, 0); Step(0.5f);
+            // The eyes follow the hand down, as Walker does it in play.
+            var walker = player.GetComponent<Walker>();
+            walker.Pitch = 24;
+            void Followed(float s) { Step(s); cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); }
+            Call(angler, "Lay"); Film("before-lay", 18, Followed);
+            Set(angler, "laid", false); Film("before-take", 18, _ => Followed(0.05f));
+            Set(angler, "<Ledger>k__BackingField", false); Set(angler, "fitting", 0.55f); Set(angler, "fitted", 1f); Call(angler, "NewRig"); Film("before-to-float", 12, Step);
+        });
+        Run(() =>
+        {
+            Start(12);
+            angler.Change(Tackle.Lure); Film("before-float-to-lure", 16, Step); Step(1);
+            Throw("before-cast-lure");
+            if (!day) return;
+            angler.Tie(true); Film("before-lure", 16, Step); Step(1);
+            angler.Change(Tackle.Fly); Film("before-lure-to-fly", 16, Step); Step(1);
+            Set(angler, "fitting", 0.55f); Set(angler, "fitted", 1f); angler.Tie(2); Film("before-fly-box", 16, Step); Step(1);
+            angler.Change(Tackle.Float); Film("before-fly-to-float", 16, Step); Step(1);
+            Away();
+            var tying = player.GetComponent<Tying>();
+            tying.Begin();
+            Film("before-tie", 34, s => Chore(tying, s));
+        });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
     static void Bait() => Run(() =>
     {
         Away();

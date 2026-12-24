@@ -262,7 +262,7 @@ public partial class Angler : MonoBehaviour
         fitting = -1;
         (netDown, netted, netBlend) = (false, false, 0); // or a net just lifted would stay hanging where it was, and its fish come back from there
         if (net) net.gameObject.SetActive(false);
-        foreach (var part in new[] { rod, bobber, line.transform }) if (part) part.gameObject.SetActive(inHand);
+        foreach (var part in new[] { rod, bobber, line.transform, inner ? inner.transform : null }) if (part) part.gameObject.SetActive(inHand);
         Dress();
         risen = inHand && !thrown && Sim?.Fish == FishState.None ? 0 : 1; // with line in the water the tip must not move
         held = true; load = -1; // the button that is down now belongs to the other thing
@@ -941,7 +941,7 @@ public partial class Angler : MonoBehaviour
         }
         if (layBlend > 0) // laid down on the bank and the rest, wherever the angler goes
         {
-            float t = Mathf.SmoothStep(0, 1, layBlend);
+            float t = Mathf.SmoothStep(0, 1, layBlend * 2); // all the way down with the hand still on it (Laid), and up again only once the hand is back
             rod.SetPositionAndRotation(Vector3.Lerp(rod.position, layButt, t), Quaternion.Slerp(rod.rotation, layTurn, t));
         }
         if (Exchanging) PutAway();

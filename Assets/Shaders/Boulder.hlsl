@@ -123,8 +123,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.baseColor *= lerp(1, 0.45 + 1.0 * height, grown);
 
     float rain = Wet(p) * (1 - under);
+    float trees = stream ? 0 : input.color.b;
+    surfaceData.baseColor = max(0, lerp(dot(surfaceData.baseColor, 0.333).xxx, surfaceData.baseColor, 1 + 0.5 * rain)) * lerp(1, Porous(surfaceData.baseColor) * Lichened(trees), rain);
     Soak(rain, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
-    surfaceData.specularOcclusion *= Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
+    surfaceData.specularOcclusion *= Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness) * lerp(1, Boughs(trees), rain);
+    surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = Sheen(rain * ByDay() * 0.4, surfaceData.normalWS.y, away, trees);
     Drench(wet * (1 - under), 1 - height, surfaceData);
     surfaceData.perceptualSmoothness = Broken(surfaceData.perceptualSmoothness, surfaceData.normalWS); // or the sun, even behind cloud, and the moon stood on wet rock in white scraps like torn paper
     // Under water no film of it shines. Silt settles on top and in the gaps.

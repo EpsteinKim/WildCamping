@@ -109,12 +109,18 @@ public partial class Guide : MonoBehaviour
         (walker, angler, camper, forage, journal, notebook) = (GetComponent<Walker>(), GetComponent<Angler>(), GetComponent<Camper>(), GetComponent<Forage>(), GetComponent<Journal>(), GetComponent<Notebook>());
         things = FindObjectsByType<CampSpot>(FindObjectsInactive.Include);
         camp = FindAnyObjectByType<Places>().spots.First(s => s.place == Place.Camp).at;
-        net = new Trails(trails.Select(t => t.at), Deep, Shows);
+        net = new Trails(trails.Select(t => t.at), Barred, Shows);
         ways.Clear();
     }
 
-    /// Over the ankles. At 0.35 m the mark still cut a corner of the bay, 11 m beside the path.
-    bool Deep(Vector2 p) { var at = new Vector3(p.x, 0, p.y); at.y = Height(at); return WaterLevel.Still(at) - at.y > 0.15f; }
+    /// Water over the ankles (at 0.35 m the mark still cut a corner of the bay, 11 m beside the path), or a slope one does not walk up: to the hut it led past the path's bends, straight up 58 degrees.
+    bool Barred(Vector2 p)
+    {
+        if (ground.terrainData.GetSteepness(p.x / Landscape.Size + 0.5f, p.y / Landscape.Size + 0.5f) > 30) return true;
+        var at = new Vector3(p.x, 0, p.y);
+        at.y = Height(at);
+        return WaterLevel.Still(at) - at.y > 0.15f;
+    }
 
     /// No hump of the ground hides a mark there.
     bool Shows(Vector2 p)
@@ -527,8 +533,8 @@ public partial class Guide : MonoBehaviour
     /// Dots within which two things are one drawing on the map.
     public const float Together = 40;
     public Vector3? GoalAt => goalAt;
-    /// Where its mark stands now: on the way there, when a path leads to it.
-    public Vector3? GoalMark => spots.Find(s => s.goal) is { } s ? s.led?.now ?? s.at : goalAt;
+    /// Where the mark of a place stands now: on the way there, when a path leads to it. For the checks, which walk after it.
+    public Vector3? Mark(string name) => spots.Find(s => s.name == name) is { } s ? s.led?.now ?? s.at : null;
 
     /// Red pencil on the page: the way to the goal, here, the goal, the boat, places heard of and one's own mark; then the key to these signs. `turn` in degrees, clockwise.
     public IEnumerable<(Ink.Icon icon, Vector2 dot, float size, string words, float turn)> OnMap()

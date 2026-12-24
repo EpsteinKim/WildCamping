@@ -86,7 +86,7 @@ public static class Forest
                 else if (gap > 1.9f) { float old = 0.78f + 0.32f * R(); (t.prototypeIndex, t.rotation) = (0, open - front + R() - 0.5f); t.heightScale *= old; t.widthScale *= old * (0.88f + 0.3f * R()); } // as high as one another they stood like a fence
                 else { t.prototypeIndex = 1; float thick = R(); t.widthScale *= 0.76f + 0.72f * thick * thick; }
                 count[t.prototypeIndex]++;
-                t.lightmapColor.a = shaped;
+                t.lightmapColor.a = ways.Count < 2 ? GroundCover.Lone : shaped;
                 trees[i] = t;
             }
         data.SetTreeInstances(trees, false);

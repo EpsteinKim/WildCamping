@@ -25,8 +25,10 @@ public static class LandCheck
     }
 
     /// The paths from the camp as PlacesBuilder lays them, on the finished ground.
-    static Dictionary<string, List<Vector2>> Paths()
+    internal static Dictionary<string, List<Vector2>> Paths()
     {
+        ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        player = GameObject.Find("Player").transform;
         var data = ground.terrainData;
         const int n = 2049;
         var fine = data.GetHeights(0, 0, data.heightmapResolution, data.heightmapResolution);

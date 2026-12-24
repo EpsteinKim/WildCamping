@@ -10,6 +10,29 @@ float _LightNet; // how strongly the sun draws its net on the beds, set by Day.c
 float4 _Brook; // x: how much water comes down, 1 on a dry day; y: seconds; z: seconds that go faster when more comes down; w: how brown it runs after rain
 float4 _RiseRings[8]; // rises on running water, set by Rings.cs: xy the middle on the map, carried by the current; z seconds since, below 0 none; w metres it spreads to
 float _RiseForce[8];
+#ifndef WARM
+// Fish standing in the brook, set by Holding: xyz the middle, w half the length (0: none); the way each faces on the map.
+float4 _FishLie[4], _FishWay[4], _FishSun; // _FishSun: xy how far aside the sun's ray runs in the water for each metre up, z how strong the shadow is
+
+// The shadow of a fish on the bed, 1 in the dark of it. In clear water it is seen before the fish. The sun's own shadow map is far too coarse for a hand's length of fish.
+float FishShade(float3 bed)
+{
+    float shade = 0;
+    [unroll] for (int i = 0; i < 4; i++)
+    {
+        float up = _FishLie[i].y - bed.y;
+        UNITY_BRANCH if (_FishLie[i].w > 0 && up > 0.03)
+        {
+            float2 d = bed.xz + _FishSun.xy * up - _FishLie[i].xz, way = _FishWay[i].xy;
+            float a = dot(d, way) / _FishLie[i].w, b = abs(d.x * way.y - d.y * way.x) / _FishLie[i].w;
+            float wide = a > -0.75 ? 0.24 * sqrt(saturate(1 - a * a * 0.9)) : 0.08 + 0.7 * (-0.75 - a); // the body, then the fan of the tail
+            float soft = 0.05 + 0.25 * up;
+            shade = max(shade, smoothstep(soft, -soft, b - wide) * smoothstep(1 + soft, 1 - soft, abs(a)) * saturate((up - 0.03) * 25));
+        }
+    }
+    return shade * _FishSun.z;
+}
+#endif
 
 // Slope of the rings of rising fish: a packet of short ripples behind a front that spreads and dies, as the lake's decal.
 float3 RiseRings(float3 p)
@@ -148,6 +171,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 bed = SampleCameraColor(bent, 0);
 #ifndef WARM
     bed *= lerp(1, 0.45, max(quick, shallow)); // light coming out of water spreads by the square of 1.33, and the facets of quick water throw a good part of the light back before it reaches the stones: as bright as in a glide, the bed drowned the sky in them
+    UNITY_BRANCH if (_FishSun.z > 0 && away < 30) bed *= 1 - FishShade(p - V * path);
 #endif
 
     // Light drawn together by the ripples dances on a shallow bed.

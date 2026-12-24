@@ -426,10 +426,15 @@ public static class RockScan
         Shader.SetGlobalVector("_FallWind", new Vector4(1, 0.4f));
         float time = 40;
         bool drawn = false;
+        // Fish standing in the brook, put there by the game's own Holding: `fish` lines below, before the first `hour`.
+        Wildlife life = null;
+        double clock = 36;
+        var places = new List<(Species who, float kg, Vector3 at, Brook.Node node)>();
         void Draw(int many)
         {
             for (int i = 0; i < many; i++, time += 1 / 60f)
             {
+                if (life) life.Tick(1 / 60f);
                 Shader.SetGlobalVector("_Brook", new Vector4(0.85f, time, time * 0.85f, 0));
                 MirrorBuilder.Fresh();
                 cam.Render();
@@ -443,7 +448,7 @@ public static class RockScan
             float N(string n) => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture);
             if (w.Length == 2 && w[0] == "hour")
             {
-                Object.FindAnyObjectByType<Day>().Show(N(w[1]));
+                Object.FindAnyObjectByType<Day>().Show(clock = N(w[1]));
                 frames = 24;
                 // What the running game tells the shaders of the sun (Campfire, Stream).
                 typeof(Campfire).GetField("sun", hidden).SetValue(fire, RenderSettings.sun);
@@ -453,6 +458,25 @@ public static class RockScan
                 continue;
             }
             if (w[0] == "fire") { for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i], fire.transform.position + Vector3.up * 0.5f, Quaternion.identity).transform); fire.Light(); for (int i = 0; i < 1800; i++) fire.Tick(1 / 30f); frames = 24; continue; }
+            if (w[0] == "fish") // name, kg, metres right of the brook's middle, along it
+            {
+                if (!life)
+                {
+                    // As HoldingCheck.Open.
+                    Save.Clock = () => clock;
+                    Wildlife.Hour = () => (float)(clock % 24);
+                    var angler = Object.FindAnyObjectByType<Angler>();
+                    angler.bot = true;
+                    typeof(Angler).GetMethod("Start", hidden).Invoke(angler, null);
+                    life = Object.FindAnyObjectByType<Wildlife>();
+                    life.Begin();
+                    typeof(Angler).GetField("life", hidden).SetValue(angler, life);
+                    foreach (var r in cam.transform.root.GetComponentsInChildren<Renderer>()) r.enabled = false;
+                }
+                var node = Brook.Down[Mathf.RoundToInt(N(w[4]) * 2)];
+                places.Add((Species.Of(w[1]), N(w[2]), Along(new Vector3(N(w[3]), -node.deep * 0.35f, N(w[4]))), node));
+                continue;
+            }
             if (w[0] == "count")
             {
                 // From either bank, up and down the brook: where it costs most.
@@ -474,14 +498,33 @@ public static class RockScan
             Vector3 eye = new(F(1), F(2), F(3)), to = new(F(4), F(5), F(6));
             if (w[0].StartsWith("fall")) (eye, to) = (Fall(eye), Fall(to));
             if (w[0].StartsWith("brook")) (eye, to) = (Along(eye), Along(to));
+            var fish = new List<Holding.One>();
             cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(to - eye));
             Object.FindAnyObjectByType<Trees>().Spawn();
+            if (life)
+            {
+                // The walker stands there and has not just come: no step for the fish to feel.
+                cam.transform.root.position = eye - Vector3.up * 1.65f;
+                cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(to - eye));
+                typeof(Wildlife).GetField("last", hidden).SetValue(life, life.Feet);
+                life.pace = 0;
+                var holding = life.Get<Holding>();
+                foreach (var g in holding.groups) foreach (var f in g.fish) Object.DestroyImmediate(f.body.gameObject);
+                holding.groups.Clear();
+                foreach (var (who, kg, lies, node) in places) if (Vector3.Distance(lies, eye) < 25) fish.Add(holding.Join(holding.Put(who, Waters.Stream, lies, node.level, -new Vector3(node.along.x, 0, node.along.y)), kg, 3));
+                for (int i = 0; i < 90; i++) life.Tick(1 / 60f);
+            }
             for (int i = 0; i < 4; i++) grow.Invoke(cover, null);
             // Once a run: outside play mode what is handed to Graphics stays for all pictures after it, and a call for each frame laid the fall over itself dozens of times, a white wall in smoke.
             if (!drawn) Tell("Draw", Vector3.Distance(eye, Brook.Pool));
             drawn = true;
             Draw(frames);
             frames = 7;
+            foreach (var f in fish)
+            {
+                Debug.Log($"FISH {f.body.name} {Vector3.Distance(eye, f.at):0.0} m off, {f.doing}, seen {f.sight.seen:0.00}");
+                if (w[0].Contains("take")) f.feed = 0; // it takes food now
+            }
             for (int i = 0; i < (w[0].EndsWith("strip") ? 8 : 1); i++)
             {
                 if (i > 0) Draw(6);

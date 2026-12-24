@@ -68,7 +68,9 @@ public class StoneSmoke : MonoBehaviour
                 for (int j = 0; j < Points; j++)
                 {
                     float h = j / (Points - 1f), lag = clock * 0.35f - h * 1.6f;
-                    var curl = new Vector3(Mathf.PerlinNoise(seed + lag, 0.37f) - 0.5f, 0, Mathf.PerlinNoise(0.71f, seed + lag) - 0.5f) * (0.015f + 0.16f * h);
+                    // Two turns of curl, a slow wide one and a quicker small one: with only the first the ribbons stood as straight as rain.
+                    var curl = new Vector3(Mathf.PerlinNoise(seed + lag, 0.37f) - 0.5f, 0, Mathf.PerlinNoise(0.71f, seed + lag) - 0.5f) * (0.015f + 0.16f * h)
+                        + new Vector3(Mathf.PerlinNoise(seed * 2 + lag * 2.7f, 3.1f) - 0.5f, 0, Mathf.PerlinNoise(5.3f, seed * 2 + lag * 2.7f) - 0.5f) * (0.07f * h);
                     path[j] = foot + Vector3.up * (h * High) + drift * (h * h) + curl;
                 }
                 line.SetPositions(path);

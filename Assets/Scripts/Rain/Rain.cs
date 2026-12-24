@@ -130,8 +130,9 @@ public class Rain : MonoBehaviour
     {
         var spell = Weather.Near(Day.Clock);
         float since = (float)(Day.Clock - spell.Start);
-        if (!spell.Comes || spell.Strength == 0 || since < -3 || since > spell.Long + 5) return;
-        Shader.SetGlobalVector(SpellId, new Vector4(since, spell.Long, spell.Strength, sky.Steam));
+        bool near = spell.Comes && spell.Strength > 0 && since > -3 && since < spell.Long + 5;
+        Shader.SetGlobalVector(SpellId, near ? new Vector4(since, spell.Long, spell.Strength, sky.Steam) : default); // the lake asks too
+        if (!near) return;
         Graphics.RenderPrimitives(new RenderParams(veil) { worldBounds = new Bounds(eye.position, Vector3.one * 100), shadowCastingMode = ShadowCastingMode.Off }, MeshTopology.Triangles, 3);
     }
 

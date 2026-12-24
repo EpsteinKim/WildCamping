@@ -41,7 +41,7 @@ water = water.replace(line, line + own)
 # The net of light that ripples gather lies on whatever is seen through the water, on a hand and a fish as well as on the bed: so the water draws it, not each of them.
 old = 'lighting.specularTransmitted = (cameraColor * bsdfData.caustics) *'
 assert water.count(old) == 1
-water = '#include "Assets/Shaders/LightNet.hlsl"\nfloat _Overcast; // see Day.cs\nfloat4 _SunWay; // see Campfire.cs\n' + water.replace(old, 'lighting.specularTransmitted = cameraColor * NetLight(GetAbsolutePositionWS(refractedWaterPosRWS).xz, posInput.positionWS.y - refractedWaterPosRWS.y, length(refractedWaterPosRWS)) *')
+water = '#include "Assets/Shaders/LightNet.hlsl"\n#include "Assets/Shaders/RainCloud.hlsl"\nreal3 EvaluateAmbientProbe(real3 normalWS); // HDRP\'s, included further down\nfloat _Overcast; // see Day.cs\nfloat4 _SunWay; // see Campfire.cs\n' + water.replace(old, 'lighting.specularTransmitted = cameraColor * NetLight(GetAbsolutePositionWS(refractedWaterPosRWS).xz, posInput.positionWS.y - refractedWaterPosRWS.y, length(refractedWaterPosRWS)) *')
 # Closed cloud spreads the sun over the whole sky. What light still comes from its side drew a white glitter on the lake that no sky above it had.
 old = '''    DirectLighting directLighting = ShadeSurface_Directional(lightLoopContext, posInput, builtinData, preLightData, lightData, bsdfData, V);
 '''
@@ -63,6 +63,17 @@ water = water.replace(old, old + '''    float3 tilt = normalize(bsdfData.normalW
     }
     directLighting.specular *= 1 - smoothstep(0.35, 0.75, _Overcast);
 ''')
+# The cloud that brings the rain is drawn over the finished picture (Veil.shader), so the lake mirrored the bright sky behind it, in white floes brighter than any sky above. What it mirrors from there is held to the cloud's own grey; hills are darker anyway.
+old = '    // Evaluate the total diffuse and specular terms\n'
+assert water.count(old) == 1
+water = water.replace(old, '''    UNITY_BRANCH if (_Spell.z > 0 && _Spell.x > -3 && bsdfData.frontFace)
+    {
+        float4 cloud = CloudAt(_WorldSpaceCameraPos, preLightData.iblR);
+        float3 grey = 0.65 * Luminance(EvaluateAmbientProbe(float3(0, 1, 0)) * 0.4 + EvaluateAmbientProbe(float3(0, -1, 0)) * 0.25) * float3(0.88, 1, 1.17) * (1 + 0.9 * saturate(cloud.w));
+        lighting.indirect.specularReflected = lerp(lighting.indirect.specularReflected, min(lighting.indirect.specularReflected, preLightData.specularFGD * grey), 0.9 * Covered(cloud.z, cloud.w, 0));
+    }
+
+''' + old)
 src = open(hdrp + 'Water/Shaders/WaterLighting.compute').read()
 line = '#include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Water/Water.hlsl"'
 assert src.count(line) == 1

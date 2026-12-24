@@ -390,7 +390,7 @@ def fringe(tree, base, lengths, angles, many, notch, up=1):
     reach = (lengths[0] + (lengths[1] - lengths[0]) * t ** .8) * ((1 + .06 * g.normal(size=many))[k] if notch else ramp(t, -.02, .07 + .15 * (up < 0 or lengths[0] < .03)) * (1 - .5 * ramp(t, .93, 1.02) * (lengths[0] >= .03))); own = u * (1 - notch * (2 * np.abs(f - .5)) ** 1.6); a = angles[0] + (angles[1] - angles[0]) * t; a = np.radians(a + (4 - a) * ramp(t, .93, 1) if lengths[0] < .03 else a);  # an eel's two close round the tip of the tail
     y0 = base[0] + (base[1] - base[0]) * t
     at = lambda x, v: (lambda h: h.z * up if h else 1.)(tree.ray_cast(Vector((float(x), float(v), -.5 * up)), Vector((0, 0, up)))[0]); across = np.zeros(1) if notch else np.linspace(-.05, .05, 26)
-    under = np.array([min((at(x, v), abs(x), x) for x in across) for v in y0[:, 0]]); low = under[:, :1] + .008 + (.014 * ramp(t, .72, .95) if up > 0 and not notch else 0); mid = under[:, 2:]
+    under = np.array([min((at(x, v), abs(x), x) for x in across) for v in y0[:, 0]]); low = under[:, :1] + .008 + (.014 * ramp(t, .30, .62) if up > 0 and not notch else 0); mid = under[:, 2:]
     if not notch: w = np.hanning(17)[1:-1]; low, mid = (np.convolve(np.pad(q[:, 0], 7, 'edge'), w / w.sum(), 'valid')[:, None] for q in (np.minimum(low, .5), mid))  # the scan lies a little bent
     if up > 0 and not notch:  # towards the tail in the middle of the body, not under its lowest shred: it stood 8 mm beside it, and the torn skin showed what is inside
         for i in range(n):
@@ -630,10 +630,14 @@ def ripple(p, scale, seed):
 def blur(a, mask, r):
     def box(x):
         for ax in (0, 1):
-            c = np.cumsum(np.pad(x, [(r + 1, r) if k == ax else (0, 0) for k in range(x.ndim)]), ax, dtype=np.float64)
+            c = np.cumsum(np.pad(x, [(r + 1, r) if k == ax else (0, 0) for k in range(2)]), ax, dtype=np.float64)
             x = (np.take(c, range(2 * r + 1, c.shape[ax]), ax) - np.take(c, range(0, c.shape[ax] - 2 * r - 1), ax))
         return x
-    return (box(a * mask) / np.maximum(box(mask.astype(np.float64)), 1e-6)).astype(np.float32)
+    # One colour after the other: all three at once took half a gigabyte for a moment, and the run was stopped for want of memory.
+    if a.ndim == 2: return (box(a * mask) / np.maximum(box(mask.astype(np.float64)), 1e-6)).astype(np.float32)
+    out = np.empty(a.shape, np.float32); per = mask.shape[-1] > 1; under = None if per else np.maximum(box(mask[..., 0].astype(np.float64)), 1e-6)
+    for k in range(a.shape[-1]): m = mask[..., k if per else 0]; out[..., k] = box(a[..., k] * m) / (np.maximum(box(m.astype(np.float64)), 1e-6) if per else under)
+    return out
 
 def about(p, shape):
     """The angle round the body's own axis: 0 at the belly, pi at the back, below 0 on its right side."""
@@ -709,12 +713,12 @@ def ground(c, p, used, shape, colours, steps, fine_r):
 
 def paint_lenok(c, p, used, shape):
     """Bronze, with round dark spots on the upper half and a purple flush along the side; the fins keep the red of the scan."""
-    b, v, n, detail, fin = ground(c, p, used, shape, ((.85, .84, .80), (.66, .64, .56), (.39, .375, .29), (.17, .16, .11)), ((.1, .4), (.5, .8), (.78, 1)), 14)
+    b, v, n, detail, fin = ground(c, p, used, shape, ((.83, .85, .83), (.61, .64, .585), (.35, .37, .30), (.15, .16, .115)), ((.1, .4), (.5, .8), (.78, 1)), 14)
     y = p[..., 1]; fine = ripple(p, 380, 2); bars = np.clip(ripple(p * np.array((.2, 1, .25), np.float32), 75, 8), 0, 1) * np.exp(-((v - .45) / .22) ** 2) * ramp(y, .2, .3) * (1 - ramp(y, .8, .88))
     b = mix(b, np.array((.42, .17, .15), np.float32) * detail[..., None], bars * .5)
     head = 1 - ramp(y, .16, .22); from_ = np.hypot(y - .0745, p[..., 2] - .015); ring = used & (from_ > .027) & (from_ < .033)
     if ring.any(): c = mix(c, np.broadcast_to(np.median(c[ring], 0) * .9, c.shape), used * (from_ > .0183) * (1 - ramp(from_, .0225, .0265)))  # its eye is smaller than the scanned one's, whose rim stood round it
-    b = mix(b, mix(c, c.mean(-1, keepdims=True) * np.array((1.06, 1.0, .84), np.float32), .75), head * .85)
+    b = mix(b, mix(c, c.mean(-1, keepdims=True) * np.array((.98, 1.0, .90), np.float32), .82), head * .85)
     s = dots(p, used, v, fine, 9, .36, lambda q, vq: ramp(vq, .36, .7) * (.3 if q[1] < .2 else 1) * (np.hypot(q[1] - .075, q[2] - .015) >= .03) * (vq < 1.5), lambda vq: .0145, lambda q, vq, u: u(.0022, .0053) * (.7 if q[1] < .2 else 1), edge=.12)
     s = blur(s[..., None], np.ones_like(s)[..., None], 1)[..., 0] * np.clip(.88 + .14 * ripple(p, 90, 9) + .10 * fine, .5, 1); return mix(b, np.array((.060, .050, .034), np.float32) * detail[..., None], s), s  # they sit in the skin, none as dark as the next
 
@@ -1119,6 +1123,8 @@ for name in args[2:] or FISH:
         if i: t.links.new(i.outputs[0], b.inputs['Height'])
         b.inputs['Distance'].default_value = RELIEF.get(name, .0004); t.links.new(b.outputs[0], d.inputs['Normal']); t.links.new(d.outputs[0], next(x for x in t.nodes if x.type == 'OUTPUT_MATERIAL').inputs[0])
     normal = bake('NORMAL', low, high, image('normal', size))[..., :3]
+    for i in {x.image for m in high.data.materials if m for x in m.node_tree.nodes if x.type == 'TEX_IMAGE' and x.image}: bpy.data.images.remove(i)
+    bpy.data.meshes.remove(high.data)  # the scan and its pictures are done with, and the object goes with its mesh
     normal = np.where(normal[..., 2:] > .56, normal, np.array((.5, .5, 1), np.float32))  # missed, or read off the other side of a thin fin
     at = where(low, size)[..., :3]; ray = where(low, size, named='ray')[..., :3]; ray = np.where(sheets[..., None], fine(low, size, ray, kinds), ray)
     w = ramp(blur((used & ~sheets & ~seen)[..., None].astype(np.float32), used[..., None].astype(np.float32), 6)[..., 0], .08, .5) * (used & ~sheets)
@@ -1179,7 +1185,7 @@ for name in args[2:] or FISH:
         stub = float(np.percentile(at[..., 1][skin > 0], 99.9)); close = ramp(high_, -.30, -.02) * (1 - ramp(high_, 1.02, 1.30)) * (ray[..., 2] <= .5) * ramp(at[..., 1], stub - .05, stub - .015); tail = sheets & (close > 0) & (off < .03); t_, u_ = ray[..., 0], ray[..., 1]; foot_ = tail & (u_ < .12); last = skin & (off > .004) & (off < .035) & (at[..., 1] > .7)
         cut = np.linspace(0, 1, 17); mids = (cut[1:] + cut[:-1]) / 2
         def binned(x, y): k = np.digitize(x, cut) - 1; full = [i for i in range(16) if (k == i).sum() > 20]; return mids[full], np.array([np.median(y[k == i], 0) for i in full])
-        if foot_.any() and last.any():
+        if min(np.bincount(np.digitize(q, cut), minlength=2)[1:17].max(initial=0) for q in (t_[foot_], high_[last].clip(0, 1))) > 20:  # a catfish's own small fan has no such foot
             x, y = binned(t_[foot_], high_[foot_]); high2 = np.interp(t_, x, y); x, y = binned(high_[last].clip(0, 1), c[last]); skin2 = np.stack([np.interp(high2, x, y[:, i]) for i in range(3)], -1)
             runs = tail * (1 - ramp(-off + .007 * ripple(np.stack([t_ * 46, t_ * 0, t_ * 0], -1).astype(np.float32), 1, 67), .001, .036)) * close; c = mix(c, .88 * skin2.astype(np.float32) * (c / np.maximum(blur(c, tail[..., None].astype(np.float32), 24), .02)).clip(.6, 1.4), runs)
     if name != 'eel': root = sheets * (1 - ramp(ray[..., 1] + .06 * ripple(at, 260, 65), 0, np.where(ray[..., 2] > .5, .20, .10))) * (1 - close * (runs.max() > 0)); below = over(bare, at, shape, skin); thin = sheets * (ray[..., 2] > .5) * .15 * (1 - ramp(ray[..., 1], .3, .8)); c = mix(mix(c * (1 + .5 * thin)[..., None], below, thin), below, root)  # a fin grows out of the skin, and the pale skin shows through the ones that lie on it
@@ -1239,7 +1245,7 @@ for name in args[2:] or FISH:
     if name in GAPE or name in LIPS: gape(lod, name, shape)
     if name == 'eel': line = (shape[0], (shape[1] + shape[2]) / 2, (shape[2] - shape[1]) / 2); [rounded(o, line) for o in lod]
     else: [thinned(o) for o in lod]
-    a = rig(lod, name, p, whiskers); stretch(lod, a, name, eyes); shovel(lod, a, eyes) if name == 'catfish' else fleshy(lod, name, shape) if name == 'carp' else None; bpy.data.objects.remove(high); bpy.data.orphans_purge()
+    a = rig(lod, name, p, whiskers); stretch(lod, a, name, eyes); shovel(lod, a, eyes) if name == 'catfish' else fleshy(lod, name, shape) if name == 'carp' else None; bpy.data.orphans_purge()
     bpy.ops.object.select_all(action='DESELECT'); a.select_set(True)
     for o in lod: o.select_set(True)
     bpy.ops.export_scene.fbx(filepath=f'{out}/{name}.fbx', use_selection=True, object_types={'MESH', 'ARMATURE'}, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False, bake_anim=False, use_armature_deform_only=False)

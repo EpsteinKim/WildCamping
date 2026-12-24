@@ -818,6 +818,7 @@ public static class LandingCheck
                 {
                     for (float t = 0; t < 0.2f; t += 1 / 60f) { Step(1 / 60f); life.Get<Rings>().Tick(1 / 60f); }
                     var off = fish.transform.position - from;
+                    Debug.Log($"LANDING paint {model}: gleam {Of<float>(angler, "gleam"):0.00}, sun {Weather.Now.Sun:0.00}, raise {Day.Raise:0.00}, {string.Join(" ", fish.GetComponentsInChildren<Renderer>().Select(r => $"{r.name} {r.sharedMaterials[0].GetColor("_BaseColor").g:0.00} coat {r.sharedMaterials[0].GetFloat("_CoatMask"):0.00}"))}");
                     Debug.Log($"LANDING off {model} {Of<float>(angler, "letting") - free:0.0} s: {off.magnitude / fish.Length:0.0} lengths of {fish.Length:0.00} m, sunk {-off.y:0.00} m, {Vector3.Distance(fish.transform.position, cam.transform.position):0.0} m from the eye, heads {Vector3.SignedAngle(cam.transform.forward, fish.transform.forward, Vector3.up):0} deg, leans {fish.Leans:0}");
                 });
             }

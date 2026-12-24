@@ -141,7 +141,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             looks[0].colour = lerp(looks[0].colour, turf, close);
             looks[0].slope = lerp(looks[0].slope, looks[0].slope * 1.3 + float3(tuft.r - tuft.a, 0, tuft.b - tuft.g) * 0.5, close);
         }
-        looks[0].colour *= lerp(float3(0.53, 0.54, 0.44), 1, smoothstep(22, 50, away)); // between standing blades (GroundCover) it lies in their shade; further off its colour stands for theirs
+        looks[0].colour *= lerp(float3(0.42, 0.49, 0.38), 1, smoothstep(22, 50, away)); // between standing blades (GroundCover) it lies in their shade; further off its colour stands for theirs
         // Where none stand any more (GroundCover.Reach) the ground has to look like them, up to where a tuft is smaller than a pixel.
         float stand = smoothstep(36, 58, away) * (1 - 0.6 * smoothstep(250, 600, away));
         UNITY_BRANCH if (stand > 0)

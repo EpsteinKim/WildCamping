@@ -73,7 +73,9 @@ public partial class Guide
             if ((act switch { Bout.Act.None => null, Bout.Act.Let => "손을 떼세요", Bout.Act.Stay => "그대로 두세요", _ => "감으세요" }) is { } word && stroke.Count > 0)
             {
                 float tall = high / 32, w = Ink.Wide(word, tall);
-                var by = new Vector2(Mathf.Max(stroke[0].x - tall * 1.3f, w + tall), Mathf.Clamp(stroke[0].y + tall, tall * 5, high * 0.7f));
+                // Over the line that runs down to the water, under one that rises to a leap: never on it.
+                float over = stroke[^1].y < stroke[0].y ? 1.2f : -1;
+                var by = new Vector2(Mathf.Max(stroke[0].x - tall * 1.3f, w + tall), Mathf.Clamp(stroke[0].y + tall * over, tall * 5, high * 0.7f));
                 Ink.Back(by - new Vector2(w / 2, 0), w, tall * 1.6f, Ink.Behind * sign);
                 Ink.Text(word, by, tall, Fade(Ink.White, sign), 1);
                 taken.Add(new Rect(by.x - w, by.y - tall, w, tall * 2));
@@ -88,9 +90,11 @@ public partial class Guide
         for (int i = 0; i <= 32; i++) stroke.Add(at + size / 2 * new Vector2(Mathf.Cos(i * Mathf.PI / 16), Mathf.Sin(i * Mathf.PI / 16)));
         Ink.Stroke(stroke, high / (now ? 330 : 500), Fade(now ? Ink.Warm : Ink.White, now ? 1 : 0.6f));
         string words = now ? Controls.Signs("지금! 왼쪽 버튼") : "아직 기다리기";
-        var over = at + new Vector2(0, -size / 2 - text);
-        Ink.Back(over, Ink.LineWide(words, text), text * 1.6f, Ink.Behind);
-        Ink.Line(words, over, text, now ? Ink.Warm : Ink.White, 0.5f);
+        // Beside the float, not over it, where the line comes down; the rod leans in from the right.
+        float broad = Ink.LineWide(words, text), gap = size / 2 + text * 0.7f;
+        var beside = at + new Vector2(at.x - gap - broad < text ? gap + broad / 2 : -gap - broad / 2, 0);
+        Ink.Back(beside, broad, text * 1.6f, Ink.Behind);
+        Ink.Line(words, beside, text, now ? Ink.Warm : Ink.White, 0.5f);
     }
 
     static readonly Color Alarm = new(1, 0.32f, 0.2f);

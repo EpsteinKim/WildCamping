@@ -41,6 +41,7 @@ public static class WalkCheck
         while (Directory.Exists(folder = $"Logs/walk/{k:00}")) k++;
         Directory.CreateDirectory(folder);
         Object.FindAnyObjectByType<Day>().Show(hour);
+        Save.Clock = () => Day.Hour; // or fish are chosen for another hour than the bank
         Object.FindAnyObjectByType<Trees>().Spawn();
         Physics.SyncTransforms();
         cam = player.GetComponentInChildren<Camera>();
@@ -288,9 +289,11 @@ public static class WalkCheck
         Land();
         camper.TakeFish();
         Keep("ate", "bait", "rod");
-        var way = GameObject.Find("Path brook 2").GetComponentInChildren<MeshFilter>().sharedMesh.vertices; // seven across, a metre apart
+        // On the path, 90 m short of the brook.
+        var there = guide.Where(Goals.Stream).Value;
+        var on = Enumerable.Range(0, 9).Select(i => GameObject.Find("Path brook " + i)).Where(g => g).SelectMany(g => g.GetComponentInChildren<MeshFilter>().sharedMesh.vertices).OrderBy(p => Mathf.Abs(new Vector2(p.x - there.x, p.z - there.z).magnitude - 90)).First();
         Object.FindAnyObjectByType<Day>().Show(18.4f);
-        Stand(way[7 * 15 + 3], guide.Where(Goals.Stream).Value + Vector3.up);
+        Stand(on, there + Vector3.up);
         Until(() => Reads("어두운 숲"), 30); Shot("d5-half-way");
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
@@ -304,14 +307,17 @@ public static class WalkCheck
         ByTheWords(() => Asked == Bout.Act.Again || angler.Sim.Fish != FishState.Hooked, 60); Play(0.3f); Shot("n2-stopped");
         Land();
         Vector3 fire = camper.fire.transform.position, pile = camper.woodpile.position;
-        Stand(pile + (fire - pile).normalized * 1.3f, pile + Vector3.up * 0.2f); Play(1.5f); Play(1, true); Play(1);
-        Stand(fire + (pile - fire).normalized * 1.5f, fire + Vector3.up * 0.2f); Play(1); Play(2.5f, true); Play(25, true); Shot("n3-burns");
-        Play(2, true); Shot("n4-roasts");
-        camper.TakeFish();
+        // The brook first, as if the fish had been eaten: with the stick in the hand there is no way back.
+        var (kg, kind) = camper.TakeFish();
         Keep("ate", "bait", "rod");
         var bank = guide.Where(Goals.Stream).Value;
         Stand(bank + (fire - bank).normalized * 9, bank + Vector3.up * 0.3f); Lamp();
         Until(() => Reads("개울에 닿았다"), 30); Shot("n5-brook");
+        Of(guide, "kept").GetType().GetField("ate").SetValue(Of(guide, "kept"), false);
+        camper.GiveFish(kg, kind);
+        Stand(pile + (fire - pile).normalized * 1.3f, pile + Vector3.up * 0.2f); Play(1.5f); Play(1, true); Play(1);
+        Stand(fire + (pile - fire).normalized * 1.5f, fire + Vector3.up * 0.2f); Play(1); Play(2.5f, true); Play(25, true); Shot("n3-burns");
+        Play(2, true); Shot("n4-roasts");
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
@@ -319,7 +325,7 @@ public static class WalkCheck
     static void Lamp()
     {
         var lantern = player.GetComponent<Lantern>();
-        var at = player.transform.TransformPoint(1.3f, 0, 0.9f);
+        var at = player.transform.TransformPoint(1.3f, 0, 1.8f);
         at.y = ground.SampleHeight(at) + ground.transform.position.y;
         lantern.lantern.position = at;
         typeof(Lantern).GetMethod("Light", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(lantern, new object[] { true });

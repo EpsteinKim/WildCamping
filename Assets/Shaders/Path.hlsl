@@ -48,13 +48,15 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Its colour goes by night, not its light; under firs it stays earth, or the moon made blue gravel of it, and its rims are the floor, which loses both.
     soil = lerp(ByNight(soil) / lerp(lerp(0.85, 1, SkyShare()), 1, input.color.a * (1 - middle)), soil * float3(1.1, 1, 0.86), 0.7 * input.color.a * middle * (1 - SkyShare()));
     fir *= 1 - middle;
-    // Over gravel, grit of the same stones, darker the more it is trodden.
+    // Over gravel feet press the stones flat and bring up the fines, a paler, smoother, sandy strip; what is too large to tread in lies pushed aside along it, with shade between. As a darker strip it was hardly seen.
     float fill = smoothstep(0.1, -0.1, stones.mask.b - (0.2 + 0.55 * trod));
     Look grit = Flat(_PebbleD, _PebbleN, _PebbleM, 0.8, 0, p, sx, sy);
     grit.colour = lerp(grit.colour, Grey(grit.colour) * float3(0.52, 0.5, 0.47), scree) * 0.75;
     // High up feet have worn the lichen off and crushed what they press flat: there it is the paler line. Snow is trodden grey, with grit in it.
     float height = smoothstep(600, 800, p.y);
-    float3 worn = lerp(stones.colour * 0.9, lerp(grit.colour, lerp(surfaceData.baseColor, Grey(surfaceData.baseColor), 0.8 * height), 0.35) * lerp(lerp(0.7, 0.4, saturate(trod)), 1.25, height), fill);
+    float3 worn = lerp(stones.colour * 0.9, lerp(grit.colour, lerp(surfaceData.baseColor, Grey(surfaceData.baseColor), 0.8 * height), 0.35) * lerp(0.7, 1.25, height), fill);
+    float3 fines = Grey(grit.colour) * (0.5 + 0.9 * grit.mask.b) * float3(1.16, 1, 0.76) * lerp(0.8, 1.45, smoothstep(0.35, 0.8, trod));
+    worn = lerp(lerp(worn, fines, fill * (1 - height)), worn * 0.55, (1 - height) * (1 - fill) * smoothstep(0.55, 0.3, trod) * smoothstep(0.5, 0.2, stones.mask.b));
     // Up there it is grit and dust of the brown rock it lies on, with every splinter to be seen: blended into one grey it was cement.
     float3 dust = Grey(grit.colour) * (0.3 + 1.5 * grit.mask.b) * lerp(1.1, 1.6, Cloud(p.xz / 5.3).b) * lerp(2.2, 1, ByDay()) * float3(1.08, 0.98, 0.86); // paler by lamp, which shows no more of it than its brightness
     worn = lerp(worn, lerp(stones.colour * float3(1, 0.93, 0.82), dust, smoothstep(0.1, -0.1, stones.mask.b - (0.1 + 0.4 * trod))), height);

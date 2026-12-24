@@ -142,14 +142,27 @@ public static class LandingCheck
     /// The kinds named in Logs/landing/art.txt (up to three, one a line: name kg), each from the player's own eye and close up, in the late morning; ArtEvening the same in the evening.
     public static void Art() => ArtAt(36);
     public static void ArtEvening() => ArtAt(41.7);
-    static void ArtAt(double hour)
+    /// The same kinds once each, as the eye sees them when it looks closely: the whole fish and the hands, four to a run, beside photographs for a judge.
+    public static void Whole() => ArtAt(36, true);
+    public static void WholeB() => ArtAt(36, true, "-b");
+    public static void WholeC() => ArtAt(36, true, "-c");
+    public static void WholeEvening() => ArtAt(41.7, true, "-evening");
+    static void ArtAt(double hour, bool whole = false, string list = "")
     {
         Open(hour);
-        foreach (var line in File.ReadAllLines("Logs/landing/art.txt").Where(l => l.Trim() != ""))
+        foreach (var line in File.ReadAllLines($"Logs/landing/art{list}.txt").Where(l => l.Trim() != ""))
         {
             var (kind, kg) = (line.Split(' ')[0], float.Parse(line.Split(' ')[1], System.Globalization.CultureInfo.InvariantCulture));
             Land(kind, kg, 3);
             string model = Species.Of(kind).model;
+            if (whole)
+            {
+                var fish = Of<Fish>(angler, "fish"); var half = fish.transform.TransformPoint(0, 0, -0.5f); var was = cam.transform.rotation;
+                cam.transform.LookAt(half);
+                Shot(model + "-whole" + list, 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
+                cam.transform.rotation = was;
+                continue;
+            }
             Shot(model + "-1-eye", 14);
             var middle = Of<Fish>(angler, "fish").transform.TransformPoint(0, 0, model == "eel" ? -0.14f : -0.3f);
             var (at, look) = (cam.transform.position, cam.transform.rotation);
@@ -305,7 +318,9 @@ public static class LandingCheck
     public static void SpentNoon() => Spent(36);
     public static void SpentDusk() => Spent(42.5);
     public static void SpentNight() => Spent(45.5);
-    static void Spent(double hour)
+    /// A heavy one that rolls and a small one, near, at noon; each in a folder of its own.
+    public static void SpentOthers() { Spent(36, "잉어", 3.5f, "carp"); Spent(36, "무지개송어", 0.2f, "small"); }
+    static void Spent(double hour, string kind = "무지개송어", float kg = 1.2f, string tag = "")
     {
         Open(hour); Wildlife.Hour = () => (float)(hour % 24); Save.Clock = () => hour;
         player.transform.rotation = Quaternion.Euler(0, -90, 0);
@@ -318,11 +333,11 @@ public static class LandingCheck
         const float dt = 1 / 60f;
         void Go(float seconds) { for (float t = 0; t < seconds; t += dt) { angler.Tick(dt); hands.Draw(dt); life.Get<Rings>().Tick(dt); spray.Simulate(dt, true, false, false); } }
         Go(1); angler.Hold = true; Go(1.1f); angler.Hold = false; Go(4.5f);
-        var trout = Species.Of("무지개송어");
-        typeof(Angler).GetMethod("Be", Own).Invoke(angler, new object[] { trout, 1.2f });
+        var one = Species.Of(kind);
+        typeof(Angler).GetMethod("Be", Own).Invoke(angler, new object[] { one, kg });
         foreach (var field in new[] { "thrown", "splashed", "deep" }) Set(angler, field, true);
         var from = player.transform.position + Vector3.left * 11; from.y = -0.5f;
-        angler.Sim.Hook(from, 1.2f, trout.might + trout.pull * 1.2f, trout.nature);
+        angler.Sim.Hook(from, kg, one.might + one.pull * kg, one.nature);
         float Off() { var to = angler.Sim.FishPosition - cam.transform.position; to.y = 0; return to.magnitude; }
         void Until(float metres)
         {
@@ -336,16 +351,18 @@ public static class LandingCheck
             var fish = Of<Fish>(angler, "fish").transform;
             Debug.Log($"LANDING spent {Off():0.0} m off, {angler.Sim.Fish}, stamina {angler.Sim.Stamina:0.00}, top {angler.AtTop:0.00}, sim at {angler.Sim.FishPosition.y:0.00}, drawn at {fish.position.y:0.00}, water {Of<float>(angler, "waterAt"):0.00}, turned {fish.eulerAngles}, bed {Ground(fish.position):0.00}, spray {spray.particleCount}, foam {spray.transform.Find("Foam").GetComponent<ParticleSystem>().particleCount}, rings {string.Join(" ", life.GetComponentsInChildren<UnityEngine.Rendering.HighDefinition.WaterDecal>().Select(d => $"{d.transform.position} {d.regionSize.x:0.0} m {d.amplitude * 100:0.0} cm"))}");
         }
-        Until(8); Shot("spent-8m");
+        if (tag == "") { Until(8); Shot("spent-8m"); }
         Until(4.2f);
         for (int i = 0; i < 180 && Of<float>(Of<Fish>(angler, "fish"), "slapping") is 0 or > 0.6f; i++) Go(dt); // just after the tail came down
-        Shot("spent-4m");
+        Shot("spent-4m" + tag);
+        if (tag != "") { Debug.Log("LANDING SEEN " + Path.GetFullPath(folder)); return; }
         if (hour % 24 > 20)
         {
             var at = player.transform.position + new Vector3(-0.3f, 0, 0.9f); at.y = Ground(at);
             var lantern = player.GetComponent<Lantern>();
             typeof(Lantern).GetMethod("Drop", Own).Invoke(lantern, new object[] { new Pose(at, Quaternion.identity) });
             typeof(Lantern).GetMethod("Light", Own).Invoke(lantern, new object[] { true });
+            Go(0.6f); // the fish is told of the lamp only as it swims
             Shot("spent-4m-lantern");
         }
         cam.transform.LookAt(angler.Sim.FishPosition); cam.fieldOfView = 25; // near, for how it moves
@@ -770,7 +787,7 @@ public static class LandingCheck
         var life = Object.FindAnyObjectByType<Wildlife>();
         life.water.decalRegionAnchor = cam.transform;
         (life.water.deformation, life.water.deformationRes) = (true, WildlifeBuilder.LakeRings);
-        foreach (var (kind, model, kg) in new[] { ("무지개송어", "trout", 0.45f), ("붕어", "crucian", 0.6f) })
+        foreach (var (kind, model, kg) in new[] { ("산천어", "masu", 0.2f), ("무지개송어", "trout", 0.45f) })
         {
             Land(kind, kg, 2.5f); Release();
             if (!angler.Kneeling) throw new System.Exception("it did not kneel");
@@ -1143,7 +1160,7 @@ public static class LandingCheck
         fire.Begin(); fire.Light();
         for (int i = 0; i < 3; i++) { var log = Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], fire.Coals + Vector3.up * 0.4f, Quaternion.identity); if (!fire.Feed(log.transform)) Object.DestroyImmediate(log); }
         for (int i = 0; i < 900; i++) { fire.Tick(1 / 30f); foreach (var p in smoke) p.Simulate(1 / 30f, true, false); }
-        foreach (var (kind, kg) in new[] { ("뱀장어", 0.8f), ("쏘가리", 0.9f) }) { Land(kind, kg, 3); Shot("fire-hand-" + Species.Of(kind).model, 24); }
+        foreach (var (kind, kg) in new[] { ("잉어", 3.5f), ("쏘가리", 0.9f) }) { Land(kind, kg, 3); Shot("fire-hand-" + Species.Of(kind).model, 24); }
 
         Shader.SetGlobalTexture("_Grain", fire.grain); Shader.SetGlobalTexture("_Crisp", fire.crisp ? fire.crisp : CampBuilder.Crisp()); Shader.SetGlobalTexture("_Char", fire.charred);
         camper.roasts = CampBuilder.Roasts(); BodyBuilder.Roasts(camper, angler);

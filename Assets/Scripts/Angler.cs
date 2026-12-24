@@ -1172,7 +1172,7 @@ public partial class Angler : MonoBehaviour
         raised = Sim.Fish is FishState.Hooked or FishState.Taking or FishState.Approaching or FishState.Nibbling ? Raised(Sim.FishPosition) : 0;
         float deep = waterAt - Sim.FishPosition.y;
         beaten = Mathf.MoveTowards(beaten, Sim.Fish == FishState.Hooked && Sim.Stamina <= 0.2f && deep < 1.2f && Flat(Sim.FishPosition - transform.position).magnitude < 10 ? 1 : 0, dt / 1.5f);
-        if (AtTop > 0 && Sim.Fish == FishState.Hooked) raised = Mathf.Max(raised, Mathf.SmoothStep(0, 1, AtTop) * (WaterAt(Sim.FishPosition) + 0.03f * fish.Length - Sim.FishPosition.y)); // rather more than half of it out: 3 to 4 cm of a fish of a kilo, and the thin root of its tail
+        if (AtTop > 0 && Sim.Fish == FishState.Hooked) raised = Mathf.Lerp(raised, WaterAt(Sim.FishPosition) + 0.03f * fish.Length - Sim.FishPosition.y, Mathf.SmoothStep(0, 1, AtTop)); // down as well: the line lifts a small one off the water, and it hung 5 cm over it. Rather more than half of it out: 3 to 4 cm of a fish of a kilo, and the thin root of its tail
         // On a fish that is drawn the line ends in the corner of its mouth on the side it comes from (Fish.Lip), not at the snout or under the
         // chin. Moved with dt while it is on the line; landed, ToMouth moves it (once a frame).
         bool onFish = fish.gameObject.activeSelf && Sim.Fish is FishState.Hooked or FishState.Landed;
@@ -1231,12 +1231,12 @@ public partial class Angler : MonoBehaviour
             fish.Swim(Sim.FishPosition + Vector3.up * raised, Sim.Fish == FishState.Hooked ? (0.35f + 0.65f * Sim.Stamina) * Who.nature.wriggle : 0, dt);
             // A back a hand's breadth under the surface shows through any glare: the veil lifts as it comes up.
             if (life) fish.Veil(sight.Hidden(life, Sim.FishPosition, waterAt, 0, dt, fish.Flash) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.05f, 0.6f, waterAt - Sim.FishPosition.y - raised)), InStream ? Spate.At(Save.Clock()) : 0, Sim.Bottom,
-                AtTop * Mathf.Lerp(0.45f, -0.45f, Lamped(fish.transform.position))); // on its side at the top the wet flank throws the sky back, or it lies there in the colours of the stones; at 0.7 in the sun it burnt out to a white cut-out. A lamp by night is no sky: the raised eye made a pale pink lump of it
+                AtTop * Mathf.Lerp(0.45f, 0, Lamped(fish.transform.position))); // on its side at the top the wet flank throws the sky back, or it lies there in the colours of the stones; at 0.7 in the sun it burnt out to a white cut-out. A lamp by night is no sky: the raised eye made a pale pink lump of it
             if (life && Sim.Fish == FishState.Hooked) Cut(dt);
             return;
         }
         fish.Led = 0;
-        fish.Veil(0);
+        fish.Veil(0, 0, 9, 0.8f * flashes); // the flank turned up as it pushes off catches the sky
         // Water runs off a fish just out of the lake, fast at first, then a drop now and then; after half a minute it is only damp.
         if (life && air < 30 && (dripIn -= dt) < 0)
         {
@@ -1415,7 +1415,8 @@ public partial class Angler : MonoBehaviour
             at.y = Mathf.MoveTowards(at.y, Mathf.Min(level, Mathf.Lerp(floor, level, 0.35f)), speed * 0.35f * dt);
             // With each of two pushes it leans over and its flank flashes at the angler: over stones its dark back is lost at once.
             if (since - dt <= 0) shows = Mathf.Sign(Vector3.Dot(eye.position - fish.transform.position, fish.transform.right));
-            fish.Leans = weak ? 35 * Mathf.Sin(since * 4) * Mathf.Clamp01(1 - since / 3) : old ? 0 : 55 * shows * Mathf.Pow(Mathf.Sin(2 * Mathf.PI * Mathf.InverseLerp(wakes - 0.1f, wakes + 1.7f, since)), 2);
+            flashes = weak || old ? 0 : Mathf.Pow(Mathf.Sin(2 * Mathf.PI * Mathf.InverseLerp(wakes - 0.1f, wakes + 1.7f, since)), 2);
+            fish.Leans = weak ? 35 * Mathf.Sin(since * 4) * Mathf.Clamp01(1 - since / 3) : 55 * shows * flashes;
             if (speed < 0.03f) fish.Rest(at, way, dt); else fish.Swim(at, old || weak || since < wakes ? 0 : 0.35f * vigour * Mathf.Clamp01(1 - (since - wakes) / 0.6f), dt);
             Opened = Mathf.Max(Opened, Mathf.SmoothStep(0, 1, since / (old || Big ? 1.2f : 0.6f)));
         }
@@ -1435,7 +1436,7 @@ public partial class Angler : MonoBehaviour
         walker.Seated = Rower.Under;
         if (swimsOff != fish) fish.gameObject.SetActive(false);
         Hint.Once("notebook", Notebook.Told);
-        (letting, sunk, Opened) = (-1, 0, 0);
+        (letting, sunk, Opened, flashes) = (-1, 0, 0, 0);
         if (!unhooked) NewRig();
     }
 
@@ -1491,7 +1492,7 @@ public partial class Angler : MonoBehaviour
         }
     }
 
-    float raised, beaten, slapIn;
+    float raised, beaten, slapIn, flashes;
     /// 0 to 1: how far the light there is a standing lantern's or the fire's, not the sky's.
     float Lamped(Vector3 at)
     {

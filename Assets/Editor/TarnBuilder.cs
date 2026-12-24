@@ -209,7 +209,7 @@ public static class TarnBuilder
                 {
                     Vector3 a = steps[k - 1], b = steps[k];
                     if (Mathf.Abs(a.x - p.x) > 28 || Mathf.Abs(a.z - p.y) > 28) continue;
-                    float away = Off(p, new(a.x, a.z), new(b.x, b.z), out float t) - Half - (Noise(p, 5, 7) - 0.5f) * 0.6f, here = Mathf.Lerp(a.y, b.y, t);
+                    float away = Off(p, new(a.x, a.z), new(b.x, b.z), out float t) - Half - (Noise(p, 5, 7) - 0.25f) * 1.2f, here = Mathf.Lerp(a.y, b.y, t);
                     least_ = Mathf.Min(least_, away);
                     if (away > 24) continue;
                     float bent = away <= 0 ? 0 : steep * away * away / (away + 1.3f);
@@ -689,10 +689,12 @@ public static class TarnBuilder
             float size = R(0.9f, 2.4f) * Mathf.Clamp(far / 30, 0.5f, 1.8f);
             if (!Physics.Raycast(edge + way * size * 0.5f + Vector3.up * size, Vector3.down, out var ledge, 2 * size, ~0, QueryTriggerInteraction.Ignore) || ledge.normal.y < 0.6f) continue; // in an upright edge it hung on the wall like a snail
             var at = ledge.point;
-            // Half as wide as the stone, it was a block glued to the middle of a face.
-            if (!Physics.Raycast(edge + way * size * 1.2f + Vector3.up * size, Vector3.down, out var back, 2 * size, ~0, QueryTriggerInteraction.Ignore) || Mathf.Abs(back.point.y - at.y) > size) continue;
-            // Nor wider than what it lies on, like the hat of a mushroom.
-            if (new[] { -1, 1 }.All(e => !Physics.Raycast(at + Vector3.Cross(Vector3.up, way) * (e * size * 0.9f) + Vector3.up * size, Vector3.down, 2 * size, ~0, QueryTriggerInteraction.Ignore))) continue;
+            // It lies with its whole foot on the ledge, moved in from a corner: half over the drop it was a block glued to the wall, on a narrow top the hat of a mushroom.
+            bool Rests(Vector3 p) => Physics.Raycast(p + Vector3.up * size, Vector3.down, out var under, 2 * size, ~0, QueryTriggerInteraction.Ignore) && Mathf.Abs(under.point.y - p.y) < 0.6f * size;
+            var side = Vector3.Cross(Vector3.up, way) * (0.5f * size);
+            if (Rests(at + side) != Rests(at - side)) at += Rests(at + side) ? side : -side;
+            if (Physics.Raycast(at + Vector3.up * size, Vector3.down, out var rest, 2 * size, ~0, QueryTriggerInteraction.Ignore)) at = rest.point;
+            if (!Rests(at) || !Rests(at + side) || !Rests(at - side) || !Rests(at + way * (0.6f * size))) continue;
             if (put.Any(o => (o.at - at).magnitude < 0.8f * (o.size + size)) || steps.Any(q => new Vector2(q.x - at.x, q.z - at.z).magnitude < Half + 0.8f + size && at.y - q.y is > -3 and < 7) || (new Vector2(at.x, at.z) - Camp).magnitude < 9) continue;
             var stone = Stone(root, new Vector2(at.x, at.z), size, 0);
             stone.transform.SetPositionAndRotation(at + Vector3.down * size * 0.15f, Quaternion.Euler(R(-35, 35), R(0, 360), R(-35, 35)));

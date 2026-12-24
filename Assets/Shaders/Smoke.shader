@@ -29,6 +29,7 @@ Shader "WildCamping/Smoke"
             float4 _Hearth;   // xyz: fire, w: candela
             float4 _HungPot;  // a pot over the fire (Pot): xyz its bottom, w its reach; 0 for none
             float4 _Held;     // a fish held in the fire (Camper): xyz its middle, w its reach; 0 for none
+            float4 _Slab;     // the hot stone laid at the fire (HotStone): xyz its middle, w its reach; 0 when it is not
 
             struct In { float3 p : POSITION; float4 colour : COLOR; float2 uv : TEXCOORD0; };
             struct Mid { float4 at : SV_POSITION; float4 colour : COLOR; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; };
@@ -72,7 +73,9 @@ Shader "WildCamping/Smoke"
                 float3 low = p - _Hearth.xyz;
                 // Nor the smoke of a fish held in the fire: low among the logs, but it is how one sees the side below burn.
                 float byFish = _Held.w > 0 ? smoothstep(_Held.w * 2.5, _Held.w * 1.2, length(p - _Held.xyz)) : 0;
-                a *= lerp(lerp(1, smoothstep(0.3, 0.55, low.y), saturate(1.5 - length(low.xz) * 2)), 1, max(overPot, byFish));
+                // Nor the smoke off the hot stone at the fire's edge: by night it is all that shows a piece burning underneath.
+                float bySlab = _Slab.w > 0 ? smoothstep(_Slab.w * 1.6, _Slab.w, length(p - _Slab.xyz)) : 0;
+                a *= lerp(lerp(1, smoothstep(0.3, 0.55, low.y), saturate(1.5 - length(low.xz) * 2)), 1, max(overPot, max(byFish, bySlab)));
                 if (a < 0.002) discard;
 
                 float3 v = -GetWorldSpaceNormalizeViewDir(i.world), up = float3(0, 1, 0);

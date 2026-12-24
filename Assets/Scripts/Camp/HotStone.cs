@@ -13,6 +13,8 @@ public class HotStone : Chore
     public Pose laid;
     public GameObject embers;
     public ParticleSystem steam;
+    static readonly int SlabId = Shader.PropertyToID("_Slab");
+    Vector4 slabShown = new(0, 0, 0, -1);
     /// Whole, and after the first and second bite.
     public Mesh[] fillets, whiteFillets; // cut from a trout and from a crucian (FoodBuilder); white-fleshed kinds take the crucian's
     /// Three slices of one mushroom, and a handful of wild garlic. All of these have a blend shape for being cooked; see FoodBuilder.
@@ -432,6 +434,8 @@ public class HotStone : Chore
             if (slab.position != at.position) slab.SetPositionAndRotation(at.position, at.rotation);
         }
         if (embers.activeSelf != Laid) embers.SetActive(Laid);
+        var shownSlab = Laid ? new Vector4(slab.position.x, slab.position.y, slab.position.z, 0.3f) : Vector4.zero;
+        if (shownSlab != slabShown) Shader.SetGlobalVector(SlabId, slabShown = shownSlab); // Smoke.shader keeps its smoke low by the fire
 
         foreach (var gone in shown.Where(s => !On.pieces.Contains(s.Key)).ToArray())
         {

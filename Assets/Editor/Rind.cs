@@ -15,7 +15,8 @@ class Rind : AssetPostprocessor
     const float Longest = 0.16f; // a face has over four times the area one sees, in its folds: half of this would make two million triangles of one
     public const float Most = 0.006f;
 
-    /// Raise this with every change below, or faces that are already imported stay as they were. It imports all models of the project again.
+    /// Raise this with every change below, or faces that are already imported stay as they were. It imports all models of the project again;
+    /// a new userData in the .meta of the faces ("rind 8") imports only these.
     public override uint GetVersion() => 7;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -33,6 +34,7 @@ class Rind : AssetPostprocessor
             var skin = new Skin(filter.sharedMesh, sizes);
             if (bellies != null) skin.Bend(filter.sharedMesh, bellies);
             skin.Blunt(filter.sharedMesh);
+            var joints = new Joints(skin);
             if (filter.name.EndsWith("_LOD0"))
             {
                 var near = new GameObject(filter.name.Replace("_LOD0", "_NEAR"));
@@ -41,14 +43,14 @@ class Rind : AssetPostprocessor
                 near.transform.localScale = filter.transform.localScale;
                 var fine = new Skin(filter.sharedMesh, sizes);
                 for (int pass = 0; pass < 3; pass++) fine.Split();
-                var mesh = fine.Write();
+                var mesh = fine.Write(joints);
                 mesh.name = near.name;
                 mesh.UploadMeshData(true); // only the graphics card needs it
                 context.AddObjectToAsset(mesh.name, mesh);
                 near.AddComponent<MeshFilter>().sharedMesh = mesh;
                 near.AddComponent<MeshRenderer>().sharedMaterials = look.sharedMaterials;
             }
-            filter.sharedMesh.colors32 = skin.Marks();
+            filter.sharedMesh.colors32 = skin.Marks(joints);
         }
     }
 
@@ -95,16 +97,88 @@ class Rind : AssetPostprocessor
         }
     }
 
+    /// How far a point stands in front of the other scans that its own runs through (below 0: behind them), for Rock.hlsl to break the line where they meet:
+    /// that line was straight, as cut with a knife, and no rock is.
+    class Joints
+    {
+        const float Reach = 0.16f; // as long as the edges of the near skin, or a point far behind would not be known as such
+        readonly Skin skin;
+        readonly int[] scan;
+        readonly Dictionary<Vector3Int, List<(int a, int b, int c)>> cells = new();
+
+        public Joints(Skin skin)
+        {
+            this.skin = skin;
+            scan = skin.Scans();
+            foreach (var t in skin.tris)
+                for (int i = 0; i < t.Count; i += 3)
+                {
+                    int a = skin.place[t[i]], b = skin.place[t[i + 1]], c = skin.place[t[i + 2]];
+                    Vector3Int low = Cell(Vector3.Min(skin.at[a], Vector3.Min(skin.at[b], skin.at[c]))), high = Cell(Vector3.Max(skin.at[a], Vector3.Max(skin.at[b], skin.at[c])));
+                    for (int x = low.x; x <= high.x; x++)
+                        for (int y = low.y; y <= high.y; y++)
+                            for (int z = low.z; z <= high.z; z++)
+                            {
+                                if (!cells.TryGetValue(new(x, y, z), out var list)) cells[new(x, y, z)] = list = new();
+                                list.Add((a, b, c));
+                            }
+                }
+        }
+
+        static Vector3Int Cell(Vector3 p) => Vector3Int.FloorToInt(p / Reach);
+
+        /// 0.5 where the scans meet, 1 from Reach in front of the other on, 0 behind it.
+        public byte[] Of(Skin of)
+        {
+            var own = of.Scans();
+            var all = new byte[own.Length];
+            System.Threading.Tasks.Parallel.For(0, all.Length, i =>
+            {
+                Vector3 p = of.at[i];
+                var home = Cell(p);
+                float nearest = Reach, off = Reach;
+                for (int k = 0; k < 27; k++)
+                {
+                    if (!cells.TryGetValue(home + new Vector3Int(k % 3 - 1, k / 3 % 3 - 1, k / 9 - 1), out var list)) continue;
+                    foreach (var (a, b, c) in list)
+                    {
+                        if (scan[a] == own[i]) continue;
+                        Vector3 u = skin.at[a], v = skin.at[b], w = skin.at[c], n = Vector3.Cross(v - u, w - u).normalized, way = p - Closest(p, u, v, w);
+                        float far = way.magnitude, front = Vector3.Dot(way, n);
+                        if (far >= nearest || Mathf.Abs(front) < far * 0.5f) continue; // past its rim: nothing to run through there
+                        nearest = far;
+                        off = far < 1e-5f ? 0 : Mathf.Sign(front) * far;
+                    }
+                }
+                all[i] = (byte)Mathf.RoundToInt(255 * Mathf.Clamp01(0.5f + 0.5f * off / Reach));
+            });
+            return all;
+        }
+
+        static Vector3 Closest(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
+        {
+            Vector3 u = b - a, v = c - a, w = p - a;
+            float uu = Vector3.Dot(u, u), uv = Vector3.Dot(u, v), vv = Vector3.Dot(v, v), wu = Vector3.Dot(w, u), wv = Vector3.Dot(w, v), area = uu * vv - uv * uv;
+            float s = (vv * wu - uv * wv) / Mathf.Max(1e-12f, area), t = (uu * wv - uv * wu) / Mathf.Max(1e-12f, area);
+            if (s >= 0 && t >= 0 && s + t <= 1) return a + u * s + v * t;
+            static Vector3 On(Vector3 p, Vector3 a, Vector3 b) => a + (b - a) * Mathf.Clamp01(Vector3.Dot(p - a, b - a) / Mathf.Max(1e-12f, (b - a).sqrMagnitude));
+            Vector3 x = On(p, a, b), y = On(p, b, c), z = On(p, c, a);
+            float dx = (p - x).sqrMagnitude, dy = (p - y).sqrMagnitude, dz = (p - z).sqrMagnitude;
+            return dx <= dy && dx <= dz ? x : dy <= dz ? y : z;
+        }
+    }
+
     class Skin
     {
         readonly float[] sizes;
         readonly Bounds bounds;
         // Places: what lies at one point. Corners: places with their own spot in the picture.
-        readonly List<Vector3> flat = new(), at = new();
-        readonly List<int> place = new();
+        readonly List<Vector3> flat = new();
+        public readonly List<Vector3> at = new();
+        public readonly List<int> place = new();
         readonly List<Vector2> uv = new();
         readonly List<Vector4> tangent = new();
-        List<int>[] tris;
+        public List<int>[] tris;
         Vector3[] normals;
 
         public Skin(Mesh mesh, float[] sizes)
@@ -122,6 +196,20 @@ class Rind : AssetPostprocessor
             mesh.GetTangents(tangent);
             tris = Enumerable.Range(0, mesh.subMeshCount).Select(s => mesh.GetTriangles(s).ToList()).ToArray();
             Normals();
+        }
+
+        /// Which scan every place belongs to: the lowest place that hangs together with it. Split keeps the places it finds, so a finer skin has the same names.
+        public int[] Scans()
+        {
+            var low = Enumerable.Range(0, at.Count).ToArray();
+            int Root(int i) { while (low[i] != i) i = low[i] = low[low[i]]; return i; }
+            foreach (var t in tris)
+                for (int i = 0; i < t.Count; i++)
+                {
+                    int a = Root(place[t[i]]), b = Root(place[t[i % 3 == 2 ? i - 2 : i + 1]]);
+                    low[Mathf.Max(a, b)] = Mathf.Min(a, b);
+                }
+            return Enumerable.Range(0, at.Count).Select(Root).ToArray();
         }
 
         void Normals()
@@ -236,8 +324,9 @@ class Rind : AssetPostprocessor
             Normals();
         }
 
-        public Color32[] Marks()
+        public Color32[] Marks(Joints joints)
         {
+            var joint = joints.Of(this);
             var sharp = new Vector2[at.Count]; // sum and weight
             var edge = new Vector2[at.Count];
             for (int s = 0; s < tris.Length; s++)
@@ -261,23 +350,26 @@ class Rind : AssetPostprocessor
                 }
             var all = new Color32[at.Count];
             for (int i = 0; i < all.Length; i++)
+            {
                 all[i] = new Color(sharp[i].x / Mathf.Max(1e-9f, sharp[i].y), Mathf.Clamp01(0.5f - 1.3f * edge[i].x / Mathf.Max(1, edge[i].y)), 0);
+                all[i].a = joint[i];
+            }
             return place.Select(p => all[p]).ToArray();
         }
 
-        public Mesh Write()
+        public Mesh Write(Joints joints)
         {
             static uint Signed(Vector4 v)
             {
                 uint One(float x) => (uint)(byte)(sbyte)Mathf.RoundToInt(Mathf.Clamp(x, -1, 1) * 127);
                 return One(v.x) | One(v.y) << 8 | One(v.z) << 16 | One(v.w) << 24;
             }
-            var marks = Marks();
+            var marks = Marks(joints);
             var data = new Corner[place.Count];
             for (int i = 0; i < data.Length; i++)
             {
                 Vector3 n = normals[place[i]], t = Vector3.ProjectOnPlane(tangent[i], n).normalized;
-                data[i] = new Corner { at = at[place[i]], normal = Signed(n), tangent = Signed(new Vector4(t.x, t.y, t.z, tangent[i].w)), colour = (uint)(marks[i].r | marks[i].g << 8), uv = uv[i] };
+                data[i] = new Corner { at = at[place[i]], normal = Signed(n), tangent = Signed(new Vector4(t.x, t.y, t.z, tangent[i].w)), colour = (uint)(marks[i].r | marks[i].g << 8 | marks[i].a << 24), uv = uv[i] };
             }
             var mesh = new Mesh { indexFormat = IndexFormat.UInt32 };
             mesh.SetVertexBufferParams(data.Length,

@@ -246,7 +246,7 @@ public class Camper : MonoBehaviour
         return kind switch
         {
             CampSpot.Kind.Fire when !fire.Sim.Lit => fire.Sim.Logs.Count > 0 ? Dry ? bag.Count > 0 ? rested != null ? "E  불 붙이기. 불이 붙으면 굽던 물고기를 마저 굽습니다" : "E  불 붙이기. 불이 붙으면 가방의 물고기를 굽습니다" : "E  불 붙이기" : "E  불 붙이기. 숲에서 마른 가지를 주워 오면 더 잘 붙습니다" : Bare ? "장작이 없습니다. 도끼로 통나무를 쪼개세요" : "장작이 없습니다. 장작더미를 보고 E로 가져와 넣으세요",
-            CampSpot.Kind.Fire when fire.Sim.Logs.Count == 0 && Dying => "불이 잦아듭니다. 장작을 더 넣으세요" + (bag.Count > 0 ? "   " + Roasting : seat ? "   E  일어나기" : ""),
+            CampSpot.Kind.Fire when fire.Sim.Low => (Bare ? "장작이 거의 다 탔습니다. 도끼로 통나무를 쪼개 넣으세요" : "장작이 거의 다 탔습니다. 장작더미에서 가져와 넣으세요") + (bag.Count > 0 ? "   " + Roasting : seat ? "   E  일어나기" : ""),
             CampSpot.Kind.Fire when bag.Count > 0 => Roasting,
             CampSpot.Kind.Wood => Bare ? "장작더미가 비었습니다. 도끼로 통나무를 쪼개면 다시 쌓입니다" : bag.Count > 0 && !fire.Sim.Lit && fire.Sim.Logs.Count == 0 ? "E  장작 들기. 모닥불에 넣고 불을 붙이면 물고기를 굽습니다" : "E  장작 들기",
             CampSpot.Kind.Seat => "E  앉기",

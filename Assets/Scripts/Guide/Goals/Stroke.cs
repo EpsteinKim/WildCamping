@@ -31,7 +31,7 @@ public class Stroke
             held += dt;
             if (ripe && held > First || lay > 0) lay += dt;
         }
-        else if (was) (since, why) = (0, loaded >= Poor ? Why.None : lay > 0 ? Why.Late : held < Enough ? Why.Early : Why.Hasty);
+        else if (was) (since, why) = (0, loaded >= Poor ? Why.None : lay > 0 ? Why.Late : held < Enough ? Why.Early : held > 2 * Enough ? Why.Late : Why.Hasty); // held so long it was not hurried, though the line never lay straight
         since += dt;
         if (cast && !casting)
         {

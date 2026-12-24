@@ -525,13 +525,18 @@ public partial class Guide : MonoBehaviour
         foreach (var f in finds) if (f.food >= 0 && f.body) Add(f.body, f.lid || f.gone.Length == 0 ? null : f.gone, Name(f.food), f.at, Wide);
         void Add(Component body, Transform[] parts, string name, Vector3 at, float named)
         {
-            float far = (at - eye.position).magnitude, rank = round ? far * (3 - 2 * Vector3.Dot((at - eye.position) / Mathf.Max(far, 0.01f), eye.forward)) : far;
+            float far = (at - eye.position).magnitude, rank = round ? Rank(at) : far;
             if (far > within) return;
             int i = useful.Count;
             while (i > 0 && useful[i - 1].rank > rank) i--;
             useful.Insert(i, new Use { body = body, parts = parts, name = name, at = at, far = far, rank = rank, named = named });
         }
     }
+
+    /// How far, and twice that and more beside the view.
+    float Rank(Vector3 at) => (at - eye.position).magnitude * 3 - 2 * Vector3.Dot(at - eye.position, eye.forward);
+    /// Of several with one name only one has it written.
+    bool Foremost(List<(string name, Vector3 at, float radius, float until, float tall, float called)> noted, string name, float rank) { foreach (var o in noted) if (o.name == name && Rank(o.at) < rank) return false; return true; }
 
     static string Name(CampSpot t) => t.kind switch
     {
@@ -821,7 +826,8 @@ public partial class Guide : MonoBehaviour
         float text = high / 54, scale = high / 2 / Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2);
         told.Clear();
         if (look > 0 && Wanted is { } first) One(Name(first), first.transform.position, look); // before what only happens to be nearer
-        foreach (var n in Glow.Noted) if (Mathf.Max(look, n.called) is > 0 and var seen && (n.at - eye.position).sqrMagnitude < Far * Far) One(n.name, n.at + Vector3.up * (n.tall > 0 ? n.tall + n.radius : 0), seen, n.called > 0);
+        var noted = Glow.Noted;
+        foreach (var n in noted) if (Mathf.Max(look, n.called) is > 0 and var seen && (n.called > 0 || Foremost(noted, n.name, Rank(n.at))) && (n.at - eye.position).sqrMagnitude < Far * Far) One(n.name, n.at + Vector3.up * (n.tall > 0 ? n.tall + n.radius : 0), seen, n.called > 0);
         if (look <= 0) return;
         // From farther off the camp is one name: twelve lay over one another before the tent, and what was looked for among them. What the task is about has its mark.
         if ((camper.fire.transform.position - eye.position).sqrMagnitude is > Wide * Wide and < Far * Far) One("야영지", camper.fire.transform.position + Vector3.up, look);

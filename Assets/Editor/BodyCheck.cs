@@ -211,7 +211,7 @@ public static class BodyCheck
             cam.Render();
         }
         foreach (var copy in stiff) { Object.DestroyImmediate(copy.GetComponent<MeshFilter>().sharedMesh); Object.DestroyImmediate(copy); } // the meshes stayed, and Unity grew to 12 GB
-        foreach (var s in soft) s.forceRenderingOff = false;
+        foreach (var s in soft) if (s) s.forceRenderingOff = false; // one may have been taken away meanwhile
     }
 
     static void Shot(string name, Vector3? from = null, Vector3? to = null)

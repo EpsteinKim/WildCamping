@@ -1,12 +1,12 @@
-"""Blender: one mask per ground layer from Poly Haven's arm and displacement maps. Red smoothness, green occlusion, blue height.
+"""Blender: one mask per ground layer (but grass, see make_meadow.py) from Poly Haven's arm and displacement maps. Red smoothness, green occlusion, blue height.
 Layers in TONE also get their colour and normal picture from here, the colour brought to a given mean (linear), for the scans are far too bright for a wood's floor.
 blender --factory-startup -b -P Tools/make_ground_masks.py -- <folder with <asset>_arm.jpg, <asset>_disp.jpg and, for TONE, _diff.jpg and _nor_gl.jpg> Assets/Art/Ground [layer,layer]"""
 import bpy, sys, os, shutil
 import numpy as np
 
 args = sys.argv[sys.argv.index('--') + 1:]; src, out = (os.path.abspath(p) for p in args[:2])
-LAYERS = dict(grass='forrest_ground_01', forest='forrest_ground_03', rock='rock_boulder_dry', cliff='lichen_rock', pebble='ganges_river_pebbles', snow='snow_02')
-TONE = dict(grass=(.066, .074, .024), forest=(.088, .056, .032))
+LAYERS = dict(forest='forrest_ground_03', rock='rock_boulder_dry', cliff='lichen_rock', pebble='ganges_river_pebbles', snow='snow_02')
+TONE = dict(forest=(.088, .056, .032))
 
 def pixels(name):
     i = bpy.data.images.load(f'{src}/{name}.jpg')

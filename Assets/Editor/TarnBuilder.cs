@@ -305,8 +305,17 @@ public static class TarnBuilder
                 {
                     if (near[j, i] < 0.35f) continue;
                     float lowest = was[j, i];
-                    foreach (var (dx, dz) in new[] { (2, 0), (0, 2), (2, 2), (2, -2) }) lowest = Mathf.Min(lowest, Mathf.Max(was[j + dz, i + dx], was[j - dz, i - dx]));
                     var p = new Vector2(X0 + i * cell, Z0 + j * cell);
+                    // By the path humps and rows of teeth up to twelve metres wide go too, but never down past the path itself.
+                    int most = near[j, i] < 14 ? 3 : 1;
+                    float path = most > 1 ? TarnRock.Down(steps.OrderBy(q => (new Vector2(q.x, q.z) - p).sqrMagnitude).First().y + 0.3f) : 0;
+                    foreach (var (dx, dz) in new[] { (2, 0), (0, 2), (2, 2), (2, -2) })
+                        for (int m = 1; m <= most; m++)
+                        {
+                            if (j - 2 * m < 0 || j + 2 * m >= D || i - 2 * m < 0 || i + 2 * m >= W) continue;
+                            float side = Mathf.Max(was[j + dz * m, i + dx * m], was[j - dz * m, i - dx * m]);
+                            lowest = Mathf.Min(lowest, m == 1 ? side : Mathf.Max(side, path));
+                        }
                     if ((was[j, i] - lowest) * Landscape.Height > 1.5f && !Kept(p) && !Held(p)) { h[j, i] = lowest; blades++; for (int b = -2; b <= 2; b++) for (int a = -2; a <= 2; a++) shorn[j + b, i + a] = true; }
                 }
         }

@@ -131,6 +131,41 @@ public static partial class HandsCheck
         Look("성냥 긋기", () => Play(0.95f, use: true)); Look("성냥에 불이 붙음", () => Play(0.32f)); Look("성냥 옮기기", () => Play(0.5f)); Look("잔가지에 대기", () => Play(0.9f));
     }
 
+    /// `Against`, `AgainstDusk`, `AgainstFire`: what is laid beside photographs, from the player's eye: each rod at rest and wound, and the match. One to a run, or Unity takes 12 GB.
+    static void Against() => Against(12, "한낮");
+    static void AgainstDusk() => Against(19.4f, "해 질 녘");
+    static void AgainstFire() => Against(22.5f, "불 곁");
+    static void Against(float hour, string when)
+    {
+        Directory.CreateDirectory(folder);
+        Run(() =>
+        {
+            if (hour > 20)
+            {
+                var fire = camper.fire;
+                fire.Begin(); fire.Light();
+                for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], fire.Coals + Vector3.up * 0.4f, Quaternion.identity).transform);
+                for (float t = 0; t < 40; t += 1 / 30f) fire.Tick(1 / 30f);
+                var at = fire.transform.position + new Vector3(1.3f, 0, 0.4f); at.y = Ground(at);
+                player.transform.position = at;
+            }
+            Object.FindAnyObjectByType<Day>().Show(hour);
+            Settle(cam, player);
+            foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly })
+            {
+                if (way != Tackle.Float) Take(way);
+                angler.Reel = false; Step(2); Look($"{way} 쉬기, {when}", () => Step(0.5f));
+                angler.Reel = true; Look($"{way} 감기, {when}", () => Step(1.5f));
+            }
+        });
+        Camp();
+        Object.FindAnyObjectByType<Day>().Show(hour);
+        camper.fire.Feed(Object.Instantiate(camper.fire.logShapes[0], Hearth + Vector3.up * 0.5f, Quaternion.identity).transform);
+        player.GetComponent<Pouch>().Put(Food.Twigs);
+        Stand(Hearth + new Vector3(-0.9f, 0, -0.9f), Hearth + Vector3.up * 0.2f); Play(1.5f);
+        Play(0.95f, use: true); Look($"성냥에 불이 붙음, {when}", () => Play(0.32f));
+    }
+
     /// `OnLine`: a fish on the fly rod: the left hand takes the line, goes to the crank and back.
     static void OnLine()
     {
@@ -141,9 +176,32 @@ public static partial class HandsCheck
             Hooked(1.6f, 9);
             for (int i = 1; i <= 8; i++) Look($"플라이에 걸림 {i * 0.2f:0.0}초", () => Step(0.2f));
             Step(1); Look("줄을 잡고 버팀", () => Step(0.2f));
+            // The hand itself: holding on, a second of the fish taking line, and holding on again.
+            void Hand() { Step(0.2f); Near(Wrist(0), null, 20); Debug.Log($"ONLINE {panels.Count}: LetRun {angler.LetRun:0.0}, Gripping {angler.Gripping:0.0}, taking {angler.Giving:0.00} m/s; {OnSkin()}"); }
+            Hand();
+            Set(angler.Sim, "running", true); for (int i = 0; i < 5; i++) Hand();
+            Set(angler.Sim, "running", false); for (int i = 0; i < 2; i++) Hand();
+            Sheet("line-hand");
             angler.Reel = true; for (int i = 1; i <= 4; i++) Look($"크랭크로 {i * 0.2f:0.0}초", () => Step(0.2f));
             angler.Reel = false; for (int i = 1; i <= 4; i++) Look($"다시 줄로 {i * 0.2f:0.0}초", () => Step(0.2f));
         });
+    }
+
+    /// How far the fly line runs from the skin of the left hand, in millimetres, below 0 in it: where it turns round the index finger, and the deepest of all the rest.
+    static string OnSkin()
+    {
+        var p = Of<Vector3[]>(angler, "strand");
+        var body = Of<Arm[]>(hands, "arms")[0].GetComponentsInChildren<SkinnedMeshRenderer>().First(r => r.name == "skin");
+        var skin = new Mesh(); body.BakeMesh(skin, true);
+        var (v, n, w) = (skin.vertices.Select(body.transform.TransformPoint).ToArray(), skin.normals.Select(body.transform.TransformDirection).ToArray(), body.sharedMesh.boneWeights);
+        (float off, string bone) Off(Vector3 q)
+        {
+            int k = 0; for (int i = 1; i < v.Length; i++) if ((v[i] - q).sqrMagnitude < (v[k] - q).sqrMagnitude) k = i;
+            return ((v[k] - q).magnitude > 0.012f ? 99 : Vector3.Dot(q - v[k], n[k]) * 1000, body.bones[w[k].boneIndex0].name);
+        }
+        var round = Enumerable.Range(5, 9).Select(i => Off(p[i]).off);
+        var rest = Enumerable.Range(0, 200).Select(i => { float t = 3 + i * 0.1f; return t is > 5 and < 13 ? (99, "") : Off(Vector3.Lerp(p[(int)t], p[(int)t + 1], t % 1)); }).OrderBy(o => o.Item1).First();
+        return $"round the finger {string.Join(" ", round.Select(d => $"{d:0.0}"))}; the rest {rest.Item1:0.0} at {rest.Item2}";
     }
 
     /// `Gives`: fish and finds into the pot, twigs under the wood and berries into the mouth, step by step.

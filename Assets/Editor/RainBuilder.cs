@@ -144,6 +144,33 @@ public static class RainBuilder
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
+    /// The puddles lay on the ground as it was before GroundBuilder.Refine and before the brook was cut: one hung 40 cm over the way to the falls.
+    /// Call last. What is no level place any more goes under the ground.
+    public static void Settle(Terrain ground)
+    {
+        var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(World + "puddles.asset");
+        var points = mesh.vertices;
+        int gone = 0;
+        for (int first = 0; first < points.Length; first += Wide * Wide)
+        {
+            float low = float.MaxValue, top = float.MinValue;
+            for (int i = first; i < first + Wide * Wide; i++)
+            {
+                points[i].y = ground.SampleHeight(points[i]) + ground.transform.position.y + 0.02f;
+                (low, top) = (Mathf.Min(low, points[i].y), Mathf.Max(top, points[i].y));
+            }
+            if (top - low < 0.6f) continue;
+            gone++;
+            for (int i = first; i < first + Wide * Wide; i++) points[i].y = low - 1;
+        }
+        mesh.vertices = points;
+        mesh.RecalculateBounds();
+        EditorUtility.SetDirty(mesh);
+        Debug.Log($"RAIN settled {points.Length / (Wide * Wide) - gone} puddles, {gone} gone");
+    }
+
+    const int Wide = 5; // points along each side of a puddle
+
     /// In hollows of the trodden ground: where the trails are painted, nearly level, and lower than a few steps around.
     static Renderer Puddles(Terrain ground, Material skin, Vector3 camp)
     {
@@ -177,7 +204,6 @@ public static class RainBuilder
             put.Add(at);
         }
         // One mesh for all: sheets that lie on the ground but mirror like level water.
-        const int wide = 5;
         var points = new List<Vector3>(); var uvs = new List<Vector2>(); var faces = new List<int>();
         foreach (var at in put)
         {
@@ -186,17 +212,17 @@ public static class RainBuilder
             var turn = Quaternion.Euler(0, R(0, 360), 0);
             var sheet = new Vector2(rng.Next(2), rng.Next(2)) * 0.5f;
             int first = points.Count;
-            for (int j = 0; j < wide; j++)
-                for (int i = 0; i < wide; i++)
+            for (int j = 0; j < Wide; j++)
+                for (int i = 0; i < Wide; i++)
                 {
-                    float s = i / (wide - 1f), t = j / (wide - 1f);
+                    float s = i / (Wide - 1f), t = j / (Wide - 1f);
                     var p = at + turn * new Vector3((s * 2 - 1) * size, 0, (t * 2 - 1) * narrow);
                     p.y = ground.SampleHeight(p) + origin.y + 0.02f;
                     points.Add(p);
                     uvs.Add(sheet + new Vector2(s, t) * 0.5f);
                     if (i == 0 || j == 0) continue;
-                    int k = first + j * wide + i;
-                    faces.AddRange(new[] { k - wide - 1, k - 1, k, k - wide - 1, k, k - wide });
+                    int k = first + j * Wide + i;
+                    faces.AddRange(new[] { k - Wide - 1, k - 1, k, k - Wide - 1, k, k - Wide });
                 }
         }
         var mesh = new Mesh { name = "Puddles" };

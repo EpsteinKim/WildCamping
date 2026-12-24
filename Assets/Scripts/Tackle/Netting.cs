@@ -25,6 +25,9 @@ public partial class Angler
     /// Off again as it runs.
     public bool Leads { get; private set; }
     float netLead; // 0 to 1: the rod hand out to the side and back, out of the way
+    /// 0 to 1: the fish that is led rolls up to the top and lies there on its side, pale flank up (same recording, 52 to 55 s). Only drawn there: the sim leads it a hand's breadth under.
+    public float Topped { get; private set; }
+    Vector3 ledAt;
     /// From the key until the hoop is in the water: one hand cannot fetch the net and wind.
     bool Fetching => netDown && Sim.Net == null && fetching < 1.5f;
     /// Set by Hands: the hand has all but reached the pole.
@@ -37,6 +40,7 @@ public partial class Angler
     Vector3 slid; // from its place in the bag to where it was when it came over the hoop: it slides in, or it leapt half a metre in one frame
     float unwound = 1, netHip;
     float stoop;
+    float netHeld = NetPole; // from the hoop to the hand along the pole: less than all of it in deep water (NetReach)
     /// How far the hand on the pole is lowered now, on its way to NetBend.
     public float Stoop => stoop;
     Vector3 lastRaised, lastArm;
@@ -54,7 +58,7 @@ public partial class Angler
             // Once, while it can be done: shown at once, not queued for later, when it may no longer apply.
             if (!netDown && Hint.First("net")) Hint.Explain(NetWords);
             if (netDown) Hint.Drop("걸렸다!", "hooked"); // the reel is told by the offer under the net now
-            Hint.Offer(netDown ? "오른쪽 버튼  감아 뜰채 위로        F  뜰채 거두기" : "지쳐서 가까이 왔다   F  뜰채 담그기");
+            Hint.Offer(netDown ? "오른쪽 버튼  뜰채 위로 끌어오기        F  뜰채 거두기" : "지쳐서 가까이 왔다   F  뜰채 담그기");
             if (Controls.Pressed(Key.F)) { netDown = !netDown; Did?.Invoke(netDown ? TackleSound.NetIn : TackleSound.NetOut, hoop.Value); }
         }
         // Only with the net on its way down or in the water: not sunk, or put away again, the fish comes out at the tip as before.
@@ -67,6 +71,7 @@ public partial class Angler
         {
             netTurn = netBlend > 0 ? Mathf.SmoothDamp(netTurn, netAside, ref netTurning, 0.1f, Mathf.Infinity, dt) : netAside;
             hoop = lastHoop = Grip + Quaternion.Euler(0, netTurn - netAside, 0) * (h - Grip);
+            netHeld = Mathf.Min(NetPole, (h - Grip + Vector3.up * NetBend).magnitude);
         }
         Sim.Net = netDown && netBlend > 0.95f ? hoop : null; // where it is seen, or the fish would come up beside it
         if (!net) return;
@@ -82,6 +87,9 @@ public partial class Angler
         if (netted && netUp >= 1) { netted = false; Did?.Invoke(TackleSound.NetLaid, Grip); } // laid aside: the pole down on the stones
         Leads = netBlend >= 1 && !netted && Sim.Fish == FishState.Hooked && Sim.Stamina <= 0.2f && Flat(Sim.FishPosition - lastHoop).magnitude < (Leads ? 2.6f : 2);
         netLead = Mathf.MoveTowards(netLead, Leads || netted ? 1 : 0, dt / 0.6f);
+        float under = Topped;
+        Topped = Mathf.MoveTowards(Topped, Leads ? 1 : 0, dt / 0.6f);
+        if (life && under < 1 && Topped == 1) life.Get<Rings>().Drop(new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z), 0.8f + fish.Length, 1); // it rolls over at the top
         // Winding takes the left hand. It leaves the end of the pole against the hip, under the forearm; the hoop stays where it is.
         unwound = Reel && netBlend > 0 && !Leads ? 0 : unwound + dt;
         netHip = Mathf.MoveTowards(netHip, netBlend >= 1 && !netted && !Leads && unwound < Lull + 0.2f ? 1 : 0, dt / 0.4f);
@@ -109,16 +117,16 @@ public partial class Angler
         var into = (lastHoop - Vector3.Lerp(grip, Hip(turned), Mathf.SmoothStep(0, 1, netHip))).normalized;
         var held = turned * new Vector3(-0.35f, 0.2f, 0.9f).normalized;
         var way = Vector3.Slerp(Vector3.Slerp(turned * new Vector3(-0.85f, 0.25f, -0.45f).normalized, held, t), Vector3.Slerp(held, into, t), t);
-        PutNet(netHip > 0 ? lastHoop - way * NetPole : grip, way);
+        PutNet(netHip > 0 ? lastHoop - way * NetPole : grip - way * (NetPole - netHeld), way);
         HoldPole(grip);
     }
 
-    /// Where the end of the pole rests against the hip, the hoop where it is in the water.
+    /// Where the end of the pole rests against the hip, the hoop where it is in the water. Held further down, its end is under the arm already and it stays there.
     Vector3 Hip(Quaternion turned)
     {
         var hip = eye.position + turned * new Vector3(-0.27f, 0, 0.12f);
         float off = Mathf.Min(Flat(lastHoop - hip).magnitude, NetPole * 0.97f);
-        return lastHoop - Flat(lastHoop - hip).normalized * off + Vector3.up * Mathf.Sqrt(NetPole * NetPole - off * off);
+        return Vector3.Lerp(Grip + Vector3.down * stoop, lastHoop - Flat(lastHoop - hip).normalized * off + Vector3.up * Mathf.Sqrt(NetPole * NetPole - off * off), Mathf.InverseLerp(0.85f, 1, netHeld / NetPole));
     }
 
     /// Up with the fish in it: the left hand slides down the pole towards the hoop, as one does with a weight in it, and the pole goes back past the hip.

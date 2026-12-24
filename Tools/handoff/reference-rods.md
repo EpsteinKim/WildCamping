@@ -56,4 +56,6 @@ Not found: first person with a float rod and a spinning reel.
 - 38 to 45 s: the net lies ready with its hoop over the water's edge; the angler still plays the fish with both hands at the rod.
 - 46 to 50 s: some rod's length of line is left. Winding has stopped for good. The left hand holds the end of the net's pole low before the belly; the right hand holds the rod by the reel, arm out to the right side, the rod low at first.
 - 51 to 55 s: the rod hand goes up and back, the rod from some 30 degrees to nearly upright; the float leaves the water and the fish comes up and slides in on top. Nobody turns the handle.
+- The fish itself: at 51 to 53 s it is a snout beside the line at the top of the water and two low waves spreading behind it, the body not seen. At 54 s, about 1 m from the hoop, it is a dull greenish shape a hand under the surface, half on its side. At 55 s it lies flat on its side at the top, flank and belly out of the water and by far the brightest thing in the picture, one ring around it. At 56 s it slides over the rim.
+- The pole: from the hand low at the belly out to the hoop, seen from the side for most of its length.
 - 56 s: the fish splashes in the hoop, the rod upright. From the first lift of the rod to the net some 4 to 5 s.

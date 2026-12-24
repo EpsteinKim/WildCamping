@@ -43,6 +43,8 @@ public static class FloorBuilder
             .Append(Forest.Plant("seedling_0", new[] { needles })).Append(Forest.Plant("shrub_0", new[] { sprigs, shrub }))
             .Concat(new[] { "fern_2", "fern_3", "fern_4" }.Select(n => Forest.Plant(n, cover.plants[3].surfaces[0].list))) // the picture of the two scanned ferns
             .Append(new GroundCover.Plant { lods = cover.plants[2].lods, surfaces = cover.plants[2].surfaces.ConvertAll(s => new GroundCover.Surfaces { lod = s.lod, list = new[] { tufts } }) }).ToArray();
+        // Under firs plants get the light the sunlit needles throw back, as the floor does (IN_THE_WOOD in SkyShare.hlsl): without it they stood in the shade as black bushes.
+        foreach (var m in new[] { needles, shrub, sprigs, tufts }) m.SetFloat("_Thickness", 0.715f);
         EditorUtility.SetDirty(cover);
     }
 
@@ -127,7 +129,7 @@ public static class FloorBuilder
     /// Turf gives way to needles as far as the boughs of a fir reach, and between firs that stand close. Where none stands the soil is only poor, a third of needles, so that GroundCover lets single tufts grow there: brown patches lay in the open meadow. Paths, stones and rock keep their share.
     static void Paint(TerrainData data)
     {
-        float[,] shade = Under(data, data.treeInstances), near = Under(data, data.treeInstances, 1.7f);
+        float[,] shade = Under(data, data.treeInstances, 0.6f), near = Under(data, data.treeInstances, 1.1f, true); // the boughs of a fir that stands alone end at half its reach
         Share(data, (j, i, litter, soil) => Mathf.Max(Mathf.Min(litter, Mathf.Lerp(0.32f, 1, near[j, i]) * soil), shade[j, i] * soil));
     }
 
@@ -185,12 +187,12 @@ public static class FloorBuilder
         data.SetAlphamaps(0, 0, paint);
     }
 
-    /// How deep each cell of the paint lies under these firs.
-    static float[,] Under(TerrainData data, TreeInstance[] trees, float wider = 1)
+    /// How deep each cell of the paint lies under these firs, or, asked for `pairs`, under the second nearest of them: between two the needles of both come together.
+    static float[,] Under(TerrainData data, TreeInstance[] trees, float wider = 1, bool pairs = false)
     {
         int res = data.alphamapResolution;
         float cell = data.size.x / res;
-        var shade = new float[res, res];
+        float[,] shade = new float[res, res], second = pairs ? new float[res, res] : null;
         foreach (var t in trees)
         {
             if (t.prototypeIndex >= 3) continue;
@@ -198,8 +200,12 @@ public static class FloorBuilder
             int far = Mathf.CeilToInt(reach / cell);
             for (int j = Mathf.Max(0, (int)z - far); j <= Mathf.Min(res - 1, (int)z + far); j++)
                 for (int i = Mathf.Max(0, (int)x - far); i <= Mathf.Min(res - 1, (int)x + far); i++)
-                    shade[j, i] = Mathf.Max(shade[j, i], GroundCover.Shade(new Vector2(i + 0.5f - x, j + 0.5f - z).magnitude * cell, reach));
+                {
+                    float k = GroundCover.Shade(new Vector2(i + 0.5f - x, j + 0.5f - z).magnitude * cell, reach), most = shade[j, i];
+                    shade[j, i] = Mathf.Max(most, k);
+                    if (pairs) second[j, i] = Mathf.Max(second[j, i], Mathf.Min(most, k));
+                }
         }
-        return shade;
+        return pairs ? second : shade;
     }
 }

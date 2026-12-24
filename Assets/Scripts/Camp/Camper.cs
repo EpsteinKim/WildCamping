@@ -214,7 +214,9 @@ public class Camper : MonoBehaviour
         if (use && meal < 0 && sit is 0 or 1) { if (chore) chore.Use(spot); else Use(spot); }
         foreach (var c in chores) c.Tick(dt, new Chore.Press { spot = spot, hold = turn, leave = leave, pouch = tab, flask = thermos, push = push, roll = roll });
 
-        warming.Tick(dt, seat && sit == 1 && (fire.transform.position - eye.position).sqrMagnitude < 9 && Chilly && HandsFree && !(angler && angler.Thrown), eye, fire, Held);
+        bool near = seat && sit == 1 && (fire.transform.position - eye.position).sqrMagnitude < 9;
+        warming.Tick(dt, near && Chilly && HandsFree && !(angler && angler.Thrown), eye, fire, Held);
+        if (near && fire.Sim.Lit) Warmth.Glow(warming.Out ? dt : dt / 2);
         if (fetches && !seat)
         {
             fetches = false;
@@ -275,7 +277,7 @@ public class Camper : MonoBehaviour
     }
 
     /// When to turn it by what is seen of it, the eye and the brown at the rim (Heat.hlsl: both are there when the side down is done). Without the guide it is thought once, until it has been turned in time.
-    static string Almost => Settings.Now.guide > 0 ? "거의 익음. 눈이 하얘지고 갈색이 옆구리로 번져 오르면 뒤집을 때" : Hint.Told("turn by eye") ? "아래쪽: 거의 익음" : "눈이 하얘지고 갈색이 옆구리로 오르면 뒤집자";
+    static string Almost => Settings.Now.guide > 0 ? "거의 익음. 갈색이 옆구리로 번져 오르고 김이 짙어지면 뒤집을 때" : Hint.Told("turn by eye") ? "아래쪽: 거의 익음" : "갈색이 옆구리로 오르고 김이 짙어지면 뒤집자";
 
     const string NoHeat = "불이 약해 잘 익지 않습니다   E  꼬치를 내려놓고, 장작더미에서 장작을 가져와 넣으세요";
     /// Why the side down does not get hot, and what helps: a sinking fire is first followed down with the wheel, then fed.

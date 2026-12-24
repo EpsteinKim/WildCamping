@@ -1077,11 +1077,11 @@ public static partial class TackleCheck
                             strip.ReadPixels(new Rect(0, 0, sw, shh), (k % 5) * sw, (2 - k / 5) * shh);
                             RenderTexture.active = null;
                             var last = model.guides[^1].position - model.guides[^2].position;
-                            bends.Append($" {Vector3.Angle(angler.Rod.forward, last):0}");
+                            bends.Append($" {Vector3.Angle(angler.Rod.forward, last):0}{(angler.InHand ? "h" : "")}/{(float)typeof(Angler).GetProperty("Slackened", Inside).GetValue(angler):0.0}");
                         }
                         System.IO.File.WriteAllBytes($"{folder}/hang-{way.ToString().ToLower()}.jpg", strip.EncodeToJPG(88));
                         cam.fieldOfView = 60;
-                        Debug.Log($"RODS hang {way}: the tip's last piece off the butt's line, every 0.1 s (deg):{bends}");
+                        Debug.Log($"RODS hang {way}: the tip's last piece off the butt's line, every 0.1 s (deg, h once in the hand, / the slack given):{bends}");
                         shoot = null;
                     }
                     if (shoot != null)

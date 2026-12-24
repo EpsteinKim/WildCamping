@@ -71,7 +71,7 @@ public class Flask : Chore
         own.mine = true;
         standing.SetActive(false);
         Took?.Invoke();
-        Hint.Say("끓는 냄비 앞에서 T로 담고, 어디서든 T로 꺼내 마십니다");
+        Hint.Say("냄비에 끓인 물을 T로 담고, 어디서든 T로 꺼내 마십니다");
     }
 
     public override void Tick(float dt, Press press)
@@ -134,13 +134,16 @@ public class Flask : Chore
     {
         if (CanFill(spot)) { Go(Act.Fill); flaskHeld = Raise(flask, new Vector3(0.3f, -0.8f, 0.3f)); return; }
         if (!own.mine) { Hint.Say("보온병은 야영지에 있습니다. 보온병을 보고 E로 챙기세요"); return; }
-        if (own.cups == 0) { Hint.Say("보온병이 비었습니다. 모닥불의 끓는 냄비 앞에서 T로 담으세요"); return; }
+        if (own.cups == 0) { Hint.Say(Is(spot, CampSpot.Kind.Pot) ? Unfit(camper.kettle.pot.Sim) : "보온병이 비었습니다. 모닥불에서 물을 끓여, 냄비를 보고 T로 담으세요"); return; }
         Go(Act.Pour);
         flaskHeld = Raise(flask, new Vector3(0.3f, -0.8f, 0.3f));
         cupHeld = Raise(cup, new Vector3(-0.25f, -0.7f, 0.3f));
         Level(0);
         Opened?.Invoke();
     }
+
+    /// Why nothing can be drawn from the pot one stands before, by the same measure as CanFill.
+    static string Unfit(StewSim sim) => sim.water <= 0.35f ? "담을 물이 모자랍니다. 냄비를 들고 호숫가에서 물을 뜨세요" : !sim.Tea ? "생선이나 버섯 국물은 담지 않습니다. 맹물이나 산마늘, 빌베리를 끓이세요" : "아직 미지근합니다. 물이 뜨거워지면 T로 담으세요";
 
     Grip Raise(Transform what, Vector3 from)
     {

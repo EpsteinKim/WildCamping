@@ -43,7 +43,7 @@ public static partial class HandsCheck
             var walker = player.GetComponent<Walker>();
             walker.Pitch = 8; Gaze(0.5f);
             angler.Change(Tackle.Lure);
-            Steps("등에 멘 것과 바꾸기", 0.17f, 8);
+            Steps("등에 멘 것과 바꾸기", 0.15f, 9);
             Gaze(0.5f);
             var rods = player.GetComponent<Rods>();
             var rest = GameObject.Find("Rod rest").transform;
@@ -51,7 +51,7 @@ public static partial class HandsCheck
             walker.Pitch = 24; Gaze(1);
             Set(rods, "spare", (int)Tackle.Float); Call(rods, "Lay", (int)Tackle.Lure);
             rods.Use(rods.resting[(int)Tackle.Fly].GetComponent<CampSpot>());
-            Steps("받침에서 바꾸기", 0.17f, 10);
+            Steps("받침에서 바꾸기", 0.15f, 11);
         });
         Run(() =>
         {
@@ -60,7 +60,7 @@ public static partial class HandsCheck
             angler.Sim.Cast(new Vector3(-9, 7, 0));
             foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
             Gaze(4); Call(angler, "Lay");
-            Steps("받침에 내려놓기", 0.2f, 9);
+            Steps("받침에 내려놓기", 0.15f, 12);
         });
     }
 
@@ -75,6 +75,7 @@ public static partial class HandsCheck
         camper.GiveFish(0.4f); Play(0.2f);
         Steps("꼬치 굽기", 0.6f, 3, () => Play(0.001f, use: true));
         Look("꼬치 돌리기", () => Play(0.7f, hold: true));
+        camper.Cooking.Tick(75, 70, 70); // done, as when the game says to turn away
         Play(8);
         var toFire = Hearth - cam.transform.position;
         for (int i = 1; i < 7; i++)
@@ -97,6 +98,13 @@ public static partial class HandsCheck
         var piece = stone.On.pieces[0];
         for (int i = 0; i < 80 && !piece.Edible; i++) { camper.fire.Sim.SlabHeat = 170; stone.Pass(5); }
         Steps("집어 먹기", 0.5f, 5, () => { OnPiece(); Play(0.001f, use: true); });
+        foreach (var (name, other) in new[] { ("통째 물고기", new Platter.Piece { food = Food.Fish, kg = 0.12f, kind = "", whole = true }), ("버섯 조각", new Platter.Piece { food = Food.Mushroom, kg = 0.05f }) })
+        {
+            Play(5); stone.On.pieces.Clear(); Play(0.1f);
+            Call(stone, "Add", other); Play(5);
+            for (int i = 0; i < 80 && !other.Edible; i++) { camper.fire.Sim.SlabHeat = 170; stone.Pass(5); if (i == 20) other.turned = true; }
+            Steps(name + " 집어 먹기", 0.7f, 4, () => { OnPiece(); Play(0.001f, use: true); });
+        }
     }
 
     /// `Gives`: fish and finds into the pot, twigs under the wood and berries into the mouth, step by step.

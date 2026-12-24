@@ -37,7 +37,7 @@ public class Rods : Chore
 
     static int At(CampSpot spot) => Is(spot, CampSpot.Kind.Rod) ? spot.transform.GetSiblingIndex() : -1;
 
-    public override string Offer(CampSpot spot) => CanTie(spot) ? (Wood(spot) ? "E  나무 루어" : "E  스푼 루어") + (angler.Bare ? " 달기" : "로 바꿔 달기") : At(spot) switch { 0 => "E  찌낚싯대 들기", 1 => "E  플라이 낚싯대 들기", 2 => "E  루어 낚싯대 들기", _ => "" };
+    public override string Offer(CampSpot spot) => CanTie(spot) ? (Wood(spot) ? "E  나무 루어" : "E  스푼(쇠 숟가락) 루어") + (angler.Bare ? " 달기" : "로 바꿔 달기") : At(spot) switch { 0 => "E  찌낚싯대 들기   찌와 미끼로 기다린다", 1 => "E  플라이 낚싯대 들기   깃털 파리를 물에 띄운다", 2 => "E  루어 낚싯대 들기   가짜 물고기를 던져 감는다", _ => "" };
 
     public override void Use(CampSpot spot)
     {

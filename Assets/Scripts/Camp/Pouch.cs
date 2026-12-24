@@ -84,10 +84,11 @@ public class Pouch : Chore
     public override string Offer(CampSpot spot)
     {
         if (!open) return "";
+        if (handing.Busy) return handing.Away ? "넣는 중" : "";
         if (All == 0) return "주머니가 비어 있습니다. 숲과 물가에서 E로 주운 것이 담깁니다   Tab  접기";
         if (OnFly) return Hatches.Name(FlyAt(chosen - things.Count)) + "   E  플라이 낚싯대에 달기" + (All > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         string name = Name(things[chosen]);
-        if (CanBoil(spot)) return camper.kettle.pot.Sim.water < 0.1f ? "냄비에 물이 없습니다. 냄비를 들고 물가에서 E로 뜨세요" : $"{name}   E  냄비에 넣기";
+        if (CanBoil(spot)) return camper.kettle.pot.Sim.water < 0.1f ? "냄비에 물이 없습니다. 냄비를 들고 호숫가에서 E로 뜨세요" : $"{name}   E  냄비에 넣기";
         if (CanFry(spot)) return $"{name}   E  돌판에 올리기";
         if (CanBurn(spot)) return $"{name}   E  장작 밑에 넣기";
         if (Tyes(things[chosen])) return name + (CanTie ? "   E  플라이 매기" : "   모닥불 곁에서 깃털과 사슴 털로 플라이를 맵니다") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
@@ -306,7 +307,7 @@ public class Pouch : Chore
     void Drift(float dt)
     {
         if (Chum.Count == 0) return;
-        if (!Hint.Told("chum")) Hint.Once("chum", "물에 뿌린 미끼는 한동안 그 자리로 물고기를 부른다. 조금씩 자주, 너무 많이 뿌리면 배가 불러 오히려 오지 않는다"); // again while it lies there, when the words found no moment to be read
+        if (!Hint.Told("chum")) Hint.Once("chum", "뿌린 미끼가 물고기를 부른다. 조금씩 자주 뿌리세요. 너무 많으면 배가 불러 오지 않는다"); // again while it lies there, when the words found no moment to be read
         double clock = Save.Clock();
         var wind = Shader.GetGlobalVector("_Wind");
         Chum.Drift(dt, clock, p =>

@@ -51,7 +51,7 @@ public partial class Angler
         bendSpeed += (at - tip).normalized * 5;
         Did?.Invoke(TackleSound.Snag, at);
         if (hold == Grab.Weed) Teach("weed", "물풀에 걸렸다. 오른쪽 버튼으로 꾸준히 당기면 뜯겨 나옵니다", "물풀에 걸렸다");
-        else Teach("snag", "무언가에 걸렸다. 감기를 멈추고 왼쪽 버튼으로 톡톡 털거나, 반대쪽으로 돌아가 당겨 보세요", "걸렸다");
+        else Teach("snag", "무언가에 걸렸다. 그만 감고 왼쪽 버튼으로 톡톡 털거나, 반대쪽에서 당겨 보세요", "걸렸다");
     }
 
     static Vector3 Flat(Vector3 v) => new(v.x, 0, v.z);
@@ -100,7 +100,7 @@ public partial class Angler
             Sim.Barred = boat.Round(p) != p;
         }
         if (!Sim.Barred) { chafe = Mathf.Max(0, chafe - dt * 0.5f); return; }
-        Teach("keel", "물고기가 배 밑으로 들어가 줄이 배에 쓸린다. 물고기 쪽으로 몸을 돌리고, 감기를 늦추세요", chafe == 0 ? "배 밑으로 들어갔다" : null);
+        Teach("keel", "물고기가 배 밑으로 들어가 줄이 쓸린다. 물고기 쪽으로 돌아서고 천천히 감으세요", chafe == 0 ? "배 밑으로 들어갔다" : null);
         chafe += dt * Sim.Tension / 6;
         bendSpeed += Random.insideUnitSphere * (Mathf.Min(Sim.Tension, 12) * 2.5f * Mathf.Sqrt(dt / 60)); // the root: thrown anew every frame, such knocks add up by it
         if (chafe > 7) Sim.Break();

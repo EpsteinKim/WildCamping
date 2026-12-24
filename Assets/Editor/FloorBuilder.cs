@@ -30,10 +30,11 @@ public static class FloorBuilder
         shrub.SetFloat("_Smoothness", 0);
         shrub.SetColor("_BaseColor", new Color(0.58f, 0.43f, 0.42f));
         foreach (var m in new[] { needles, shrub }) NoBack(m);
-        // The meadow's thin grass, as dark as what else grows under firs: one colour for both, and single tufts shone teal on the wood's floor by night.
+        // The meadow's thin grass, a fifth of a stop darker than there: as bright, single tufts shone on the wood's floor by night; much darker, they stood black beside the meadow's at the wood's edge.
         var tufts = Forest.Soft("turf_wood", "Assets/Art/Cover/turf");
-        tufts.SetColor("_BaseColor", new Color(0.52f, 0.51f, 0.45f));
+        tufts.SetColor("_BaseColor", new Color(0.7f, 0.69f, 0.65f));
         NoBack(tufts);
+        foreach (var m in cover.plants.Take(3).SelectMany(p => p.surfaces).SelectMany(s => s.list).Distinct()) NoBack(m); // the meadow's too: every other tuft stood there black beside its neighbour
         foreach (var m in new[] { shrub, tufts }) HDMaterial.SetDiffusionProfile(m, Forest.Needles()); // without the usual 4 % of mirrored light, which turned them grey in the sun
         cover.plants = cover.plants.Take(GroundCover.Floor).Concat(new[] { "foot_0", "litter_0", "litter_1", "litter_2", "branch_0", "branch_1" }.Select(n => Forest.Plant(n, new[] { floor })))
             .Append(Forest.Plant("seedling_0", new[] { needles })).Append(Forest.Plant("shrub_0", new[] { shrub }))
@@ -43,7 +44,7 @@ public static class FloorBuilder
     }
 
     /// Lit from above on either side: the backs of upright cards were black.
-    static void NoBack(Material m)
+    internal static void NoBack(Material m)
     {
         m.SetFloat("_DoubleSidedNormalMode", 2);
         m.SetVector("_DoubleSidedConstants", new Vector4(1, 1, 1, 0));
@@ -120,11 +121,11 @@ public static class FloorBuilder
         }
     }
 
-    /// Turf gives way to needles as far as the boughs of a fir reach. Paths, stones and rock keep their share.
+    /// Turf gives way to needles as far as the boughs of a fir reach, and between firs that stand close. Where none stands the soil is only poor, a third of needles, so that GroundCover lets single tufts grow there: brown patches lay in the open meadow. Paths, stones and rock keep their share.
     static void Paint(TerrainData data)
     {
-        var shade = Under(data, data.treeInstances);
-        Share(data, (j, i, litter, soil) => Mathf.Max(litter, shade[j, i] * soil));
+        float[,] shade = Under(data, data.treeInstances), near = Under(data, data.treeInstances, 1.7f);
+        Share(data, (j, i, litter, soil) => Mathf.Max(Mathf.Min(litter, Mathf.Lerp(0.32f, 1, near[j, i]) * soil), shade[j, i] * soil));
     }
 
     /// Turf again where firs were felled after Paint and no other reaches: else brown discs lie in the open meadow with no tree to them.
@@ -152,7 +153,7 @@ public static class FloorBuilder
     }
 
     /// How deep each cell of the paint lies under these firs.
-    static float[,] Under(TerrainData data, TreeInstance[] trees)
+    static float[,] Under(TerrainData data, TreeInstance[] trees, float wider = 1)
     {
         int res = data.alphamapResolution;
         float cell = data.size.x / res;
@@ -160,7 +161,7 @@ public static class FloorBuilder
         foreach (var t in trees)
         {
             if (t.prototypeIndex >= 3) continue;
-            float reach = GroundCover.Boughs[t.prototypeIndex] * t.widthScale, x = t.position.x * res, z = t.position.z * res;
+            float reach = GroundCover.Boughs[t.prototypeIndex] * t.widthScale * wider, x = t.position.x * res, z = t.position.z * res;
             int far = Mathf.CeilToInt(reach / cell);
             for (int j = Mathf.Max(0, (int)z - far); j <= Mathf.Min(res - 1, (int)z + far); j++)
                 for (int i = Mathf.Max(0, (int)x - far); i <= Mathf.Min(res - 1, (int)x + far); i++)

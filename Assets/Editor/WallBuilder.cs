@@ -492,7 +492,7 @@ public static class WallBuilder
             if (up.y > 0.99f || Gravel(at) < 0.4f || Gravel(at + 9 * new Vector3(up.x, 0, up.z).normalized) > 0.3f && R(0, 1) > 0.04f) continue;
             if (put.Any(b => Vector3.Distance(b.at, at) < (b.size + size) * 0.6f)) continue;
             var block = Stone(root, at, size).transform;
-            block.position = at - 0.25f * size * up;
+            block.SetPositionAndRotation(at - 0.25f * size * up, Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, R(0, 360), 0)); // flat on the slope: upright, its lower end hung in the air
             foreach (var r in block.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = TarnBuilder.Of(r.sharedMaterial, "wall_", new Color(0.8f, 0.73f, 0.62f));
             put.Add((at, size));
         }

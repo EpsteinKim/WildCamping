@@ -130,7 +130,7 @@ public class Hare : Creature
             else if (i == neck) own = Quaternion.Euler(14 * rears, look * 0.5f, 0) * own;
             else if (i == head) own = Quaternion.Euler(20 * rears + chew, look * 0.5f, 0) * own;
             else if (i == armL || i == armR) own = Quaternion.Euler(48 * rears, 0, 0) * own; // reared up they hang before the chest
-            else if (i == earL || i == earR) { float g = i == earL ? 1 : -1; own = Quaternion.Euler(-57 * Mathf.Clamp01(speed / 9) - 45 * laid, Wave(seed + g, time * 0.5f) * 24 * sit, 0) * own; }
+            else if (i == earL || i == earR) { float g = i == earL ? 1 : -1; own = Quaternion.Euler(-57 * Mathf.Clamp01(speed / 9) - 95 * laid, Wave(seed + g, time * 0.5f) * 24 * sit, 0) * own; }
             r.Set(i, own);
         }
         r.Apply();

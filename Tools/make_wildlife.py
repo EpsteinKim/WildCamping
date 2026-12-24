@@ -92,8 +92,9 @@ class Skin:
             n = len(s.p); ring = [(a, b) for a in range(1, 6) for b in range(10)]
             ball = [(0, 0, 1), (0, 0, -1)] + [(math.sin(a * math.pi / 6) * math.cos(b * math.tau / 10), math.sin(a * math.pi / 6) * math.sin(b * math.tau / 10), math.cos(a * math.pi / 6)) for a, b in ring]
             f = [(0, 2 + b, 2 + (b + 1) % 10) for b in range(10)] + [(1, 42 + (b + 1) % 10, 42 + b) for b in range(10)] + [(2 + a * 10 + b, 12 + a * 10 + b, 12 + a * 10 + (b + 1) % 10, 2 + a * 10 + (b + 1) % 10) for a in range(4) for b in range(10)]
+            lid = np.array([1, 1, .74 if iris else 1])   # between its lids an eye is no circle
             if iris: f = [q for q in f if sum(ball[i][0] for i in q) * g > .1 * len(q)]  # only the side that shows
-            s.p = np.vstack([s.p, np.array(ball) * r + (g * wide, y, z)]); s.f += [tuple(i + n for i in q) for q in f]; s.uv += [tuple(tuple(2.5 + ball[i][k] * (.5 if iris else .1) for k in (1, 2)) for i in q) for q in f]
+            s.p = np.vstack([s.p, np.array(ball) * r * lid + (g * wide, y, z)]); s.f += [tuple(i + n for i in q) for q in f]; s.uv += [tuple(tuple(2.5 + ball[i][k] * lid[k] * (.5 if iris else .1) for k in (1, 2)) for i in q) for q in f]
             s.w = {k: np.concatenate([w, np.full(len(ball), float(k == 'head'))]) for k, w in s.w.items()}
 
     def order(s):
@@ -285,8 +286,8 @@ def four(o):
         for k, w in top: v[lay][k] = w / whole
     b.to_mesh(o.data); b.free()
 
-def strands(o, joints, count, long, wide, rule, top=9):
-    """Loose hairs over the near mesh, one thin triangle each in the colour of the coat below it, or the outline is as smooth as clay. `rule`: joint -> (share of the length, way the hair lies); `top`: height above which none grows (antlers)."""
+def strands(o, joints, count, long, wide, rule, top=9, dark=None):
+    """Loose hairs over the near mesh, one thin triangle each in the colour of the coat below it, or the outline is as smooth as clay. `rule`: joint -> (share of the length, way the hair lies); `top`: height above which none grows (antlers); `dark`: a black place in the picture, for half of the hairs on the back."""
     s = Skin(o); s.joints = joints; body = np.array([v.normal for v in o.data.vertices]); rng = np.random.default_rng(5); n = len(s.p)
     eye = np.unique([i for f, u in zip(s.f, s.uv) if u[0][0] > 1.5 for i in f]).astype(int); coat = [(f, u) for f, u in zip(s.f, s.uv) if u[0][0] <= 1.5]
     F = np.array([(f[0], f[i], f[i + 1]) for f, _ in coat for i in range(1, len(f) - 1)]); T = np.array([(u[0], u[i], u[i + 1]) for f, u in coat for i in range(1, len(f) - 1)])
@@ -297,6 +298,7 @@ def strands(o, joints, count, long, wide, rule, top=9):
     tilt = rng.uniform(-1.4, 1.4, count)[:, None]; across = side * np.cos(tilt) + N * np.sin(tilt); L = (long * size * rng.uniform(.6, 1.3, count))[:, None]; half = wide / 2 * np.sqrt(size.clip(0))[:, None]; root = P - N * .001
     pts = np.stack([root + across * half, root - across * half, root + lie * L + N * L * rng.uniform(.08, .34, count)[:, None]], 1)[ok]
     edge1, edge2 = s.p[F[k, 1]] - s.p[F[k, 0]], s.p[F[k, 2]] - s.p[F[k, 0]]; G = np.stack([edge1, edge2], 2); uv = np.einsum('ij,ijk->ik', B, T[k]); inv = np.linalg.pinv(G); step = lambda d: np.einsum('ij,ijk->ik', np.einsum('ijk,ik->ij', inv, d), np.stack([T[k, 1] - T[k, 0], T[k, 2] - T[k, 0]], 1)) * .25
+    if dark: black = (N[:, 2] > .1) & (rng.random(count) < .5) & (sum(W[j] for j in ('head', 'nose')) < .3 * whole); uv[black] = dark
     U = np.stack([uv + step(across * half), uv - step(across * half), uv + step(lie * L)], 1)[ok]; m = len(pts)
     s.p = np.vstack([s.p, pts.reshape(-1, 3)]); s.w = {j: np.r_[w, np.repeat(W[j][ok], 3)] for j, w in s.w.items()}; s.f += [(n + 3 * i, n + 3 * i + 1, n + 3 * i + 2) for i in range(m)]; s.uv += [tuple(map(tuple, u)) for u in U]
     name = o.name; mats = list(o.data.materials); bpy.data.objects.remove(o); o = s.mesh(name); [o.data.materials.append(q) for q in mats]; o.data.polygons.foreach_set('material_index', [int(u[0][0] > 1.5) for u in s.uv])
@@ -528,11 +530,12 @@ def hare():
     far = np.hypot(y - eye, (z - H[2] - .010) * 1.25); c = mix(c, rgb(214, 192, 152) * (.8 + .3 * hair)[:, None], ease(.026, .015, far) * head * .75); c = mix(c, rgb(38, 29, 24), ease(.0128, .0105, far) * head)
     tip = s.p[:, 1][(share('head', 'nose') > .9) & (np.abs(s.p[:, 0]) < .004)].min(); c = mix(c, rgb(92, 72, 64), ease(tip + .007, tip + .003, y) * head * ease(.009, .005, np.abs(x)))
     picture = np.zeros((2048, 2048, 3)) + rgb(150, 124, 92); picture[hit] = c; bump = np.zeros((2048, 2048)); bump[hit] = hair * .7 + tuft * .5
+    block = np.where(hit.reshape(64, 32, 64, 32).all((1, 3)), picture.mean(2).reshape(64, 32, 64, 32).mean((1, 3)), 9); black = tuple((k + .5) / 64 for k in np.unravel_index(block.argmin(), block.shape)[::-1]); print('BLACK', black, block.min())
     save('hare_d.jpg', picture); save('hare_n.jpg', bumped(bump, hit, 1.6))
     s.poses += [('sit', seat(s), Vector()), ('feed', seat(s, .19, FEEDS, .035, (-.85, -.53)), Vector())]; s.poses = [(n, d, Vector((0, 0, -s.lowest(d)))) for n, d, _ in s.poses]; s.poses += [(f'bound{k}', *bound(s, k / 10)) for k in range(10)]; print('LOWEST', [round(s.lowest(d) + l.z, 3) for _, d, l in s.poses[-10:]]); print('FEET', [round(p[2].z, 3) for p in s.poses])
-    v, u = np.mgrid[-1:1:128j, -1:1:128j] / .92; far = np.hypot(u, v); iris = mix(rgb(120, 76, 26), rgb(170, 118, 48), .5 + .5 * np.sin(np.arctan2(v, u).ravel() * 23) * .6).reshape(128, 128, 3); save('eye_d.png', np.where((far > .40)[..., None], iris * ease(.80, .62, far)[..., None], 0) + rgb(4, 3, 3))
+    v, u = np.mgrid[-1:1:128j, -1:1:128j] / .92; far = np.hypot(u, v); iris = mix(rgb(92, 58, 24), rgb(136, 92, 40), .5 + .5 * np.sin(np.arctan2(v, u).ravel() * 23) * .6).reshape(128, 128, 3); save('eye_d.png', np.where((far > .46)[..., None], iris * ease(.80, .62, far)[..., None], 0) + rgb(4, 3, 3))
     s.eyes(eye, H[2] + .010, .0125, True, .68); down = (0, .15, -1)
-    export('hare', s, (5000, 1300), (1500, .017, .0026, lambda j: (0, down) if j[:3] in ('ear', 'nos') else (.3, down) if j[:-1] in ('elbow', 'hand', 'hock', 'paw') else (.35, (0, 1, -.35)) if j == 'head' else (.7, down) if j[:-1] in ('arm', 'knee') else (1, (0, 1, -.35))))
+    export('hare', s, (5000, 1300), (1500, .022, .0042, lambda j: (0, down) if j[:3] in ('ear', 'nos') else (.3, down) if j[:-1] in ('elbow', 'hand', 'hock', 'paw') else (.35, (0, 1, -.35)) if j == 'head' else (.7, down) if j[:-1] in ('arm', 'knee') else (1, (0, 1, -.35)), 9, black))
 
 ANTLER = 28, 26, 0  # degrees back, outwards, about itself
 def deer():

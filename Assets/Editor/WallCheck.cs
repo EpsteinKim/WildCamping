@@ -17,6 +17,7 @@ public static class WallCheck
         ground = GameObject.Find("Ground").GetComponent<Terrain>();
         if (wall && !GameObject.Find("North wall")) WallBuilder.Add(GameObject.Find("Player"), ground);
         cam = Camera.main;
+        Settings.Apply(); // the sun's near shadow map as sharp as in the game
         rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         Directory.CreateDirectory("Logs/wall");
     }
@@ -222,7 +223,10 @@ public static class WallCheck
         Debug.Log($"WALL WALKED {total:0} s up, {bad} troubles");
     }
 
-    /// One plain climber as the real player on the named pitches, with pictures from below, through his eyes and from beside him. Also how deep palms sink.
+    static string[] only = { }; // the pictures wanted, all without names: a full set is eight a pitch
+
+    /// One plain climber as the real player on the pitches named in Logs/wall/eyes.txt, with pictures from below, through his eyes and from beside him. Also how deep palms sink.
+    /// "p01 p02 only d-down-1 e-shoe" takes just those two of each.
     public static void Eyes()
     {
         Open();
@@ -232,17 +236,21 @@ public static class WallCheck
         var player = GameObject.Find("Player");
         var climber = player.GetComponent<Climber>();
         ClimbBuilder.Dress(player.GetComponent<StandInLegs>()); // as they are now, not as the saved world has them
+        climber.rope = ClimbBuilder.Rope();
+        (climber.piton, climber.carabiner) = (ClimbBuilder.Gear("piton"), ClimbBuilder.Gear("carabiner"));
         climber.bot = true;
         foreach (var part in new MonoBehaviour[] { player.GetComponent<Walker>(), player.GetComponent<Falls>(), climber, player.GetComponent<StandInLegs>(), player.GetComponent<Hands>() })
             foreach (var call in new[] { "Awake", "OnEnable", "Setup" })
                 part.GetType().GetMethod(call, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)?.Invoke(part, null);
         var crags = Object.FindAnyObjectByType<Crags>();
-        foreach (var name in File.ReadAllText("Logs/wall/eyes.txt").Split(new[] { ' ', '\n' }, System.StringSplitOptions.RemoveEmptyEntries))
+        var asked = File.ReadAllText("Logs/wall/eyes.txt").Split(new[] { ' ', '\n' }, System.StringSplitOptions.RemoveEmptyEntries);
+        only = asked.SkipWhile(a => a != "only").Skip(1).ToArray();
+        foreach (var name in asked.TakeWhile(a => a != "only"))
         {
             var p = WallBuilder.Find(name);
             crags.Wake(p.foot);
             Physics.SyncTransforms();
-            Shot(name + "-a-below", p.At(-2, 1.65f, 3.4f), p.At(0.5f, p.high * 0.6f, 0));
+            if (only.Length == 0 || only.Contains("a-below")) Shot(name + "-a-below", p.At(-2, 1.65f, 3.4f), p.At(0.5f, p.high * 0.6f, 0));
             var bot = new WallBot(5, climber);
             int shots = 0, palms = 0, sunk = 0;
             float deepest = 0;
@@ -260,6 +268,9 @@ public static class WallCheck
                 Body(name + "-b-eyes-" + shots);
                 if (shots == 1) { day.Show(19.5f); Body(name + "-b-eyes-dusk"); day.Show(12); }
                 cam.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(-sim.Out, Vector3.up)) * Quaternion.Euler(72, 0, 0);
+                Lay(climber); // the shoulders lie elsewhere for one who looks down
+                player.GetComponent<StandInLegs>().Draw();
+                player.GetComponent<Hands>().Draw(0);
                 Body(name + "-d-down-" + shots);
                 if (shots == 1) { day.Show(19.5f); Body(name + "-d-down-dusk"); day.Show(12); }
                 else // the shoe as he sees it, but near
@@ -273,13 +284,20 @@ public static class WallCheck
                 cam.transform.SetPositionAndRotation(at, turn);
             };
             bool up = bot.Climb(p);
-            Debug.Log($"WALLEYES {name} {(up ? "up" : "NOT")} {bot.time:0} s, {bot.moves} moves,{bot.log} palms in the rock {sunk} of {palms}, deepest {deepest * 1000:0} mm");
+            Debug.Log($"WALLEYES {name} {(up ? "up" : "NOT")} {bot.time:0} s, {bot.moves} moves,{bot.log} palms in the rock {sunk} of {palms}, deepest {deepest * 1000:0} mm; weakest hand {bot.weakest:0.00} at {bot.weakAt - p.foot.y:0.0} m, longest without a rest {bot.longest:0.0} m at {bot.longAt - p.foot.y:0.0} of {p.high:0.0} m, {bot.slips} slips, {bot.falls} falls");
         }
         Debug.Log("WALL SEEN");
     }
 
+    static void Lay(Climber climber)
+    {
+        var arm = typeof(Climber).GetMethod("Arm", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        for (int h = 0; h < 2; h++) arm.Invoke(climber, new object[] { h, 0f });
+    }
+
     static void Body(string name)
     {
+        if (only.Length > 0 && !only.Any(name.EndsWith)) return;
         BodyCheck.Render(cam, 30);
         RenderTexture.active = rt;
         var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);

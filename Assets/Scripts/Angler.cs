@@ -1163,7 +1163,9 @@ public partial class Angler : MonoBehaviour
         line.positionCount = n + 1;
         // How far the hooked fish is drawn above where the sim has it (the seen stones of a brook); the line's last metre and a half and the hook go with it.
         raised = Sim.Fish is FishState.Hooked or FishState.Taking or FishState.Approaching or FishState.Nibbling ? Raised(Sim.FishPosition) : 0;
-        if (Topped > 0 && Sim.Fish == FishState.Hooked) raised = Mathf.Max(raised, Mathf.SmoothStep(0, 1, Topped) * (waterAt - 0.01f * fish.Length - Sim.FishPosition.y));
+        float deep = waterAt - Sim.FishPosition.y;
+        beaten = Mathf.MoveTowards(beaten, Sim.Fish == FishState.Hooked && Sim.Stamina <= 0.2f && deep < 1.2f && Flat(Sim.FishPosition - transform.position).magnitude < 10 ? 1 : 0, dt / 1.5f);
+        if (AtTop > 0 && Sim.Fish == FishState.Hooked) raised = Mathf.Max(raised, Mathf.SmoothStep(0, 1, AtTop) * (WaterAt(Sim.FishPosition) + 0.03f * fish.Length - Sim.FishPosition.y)); // rather more than half of it out: 3 to 4 cm of a fish of a kilo, and the thin root of its tail
         // On a fish that is drawn the line ends in the corner of its mouth on the side it comes from (Fish.Lip), not at the snout or under the
         // chin. Moved with dt while it is on the line; landed, ToMouth moves it (once a frame).
         bool onFish = fish.gameObject.activeSelf && Sim.Fish is FishState.Hooked or FishState.Landed;
@@ -1217,14 +1219,16 @@ public partial class Angler : MonoBehaviour
         {
             if (Sim.Fish == FishState.Taking && !tookShown) fish.Take();
             tookShown = Sim.Fish == FishState.Taking;
-            if (Sim.Fish == FishState.Hooked) (fish.Tired, fish.Viewer) = (Mathf.Lerp(1 - Sim.Stamina, 1, Topped), eye.position);
+            if (Sim.Fish == FishState.Hooked) (fish.Tired, fish.Viewer) = (Mathf.Lerp(1 - Sim.Stamina, 1, AtTop), eye.position);
+            fish.Led = Sim.Fish == FishState.Hooked ? AtTop : 0;
             fish.Swim(Sim.FishPosition + Vector3.up * raised, Sim.Fish == FishState.Hooked ? (0.35f + 0.65f * Sim.Stamina) * Who.nature.wriggle : 0, dt);
             // A back a hand's breadth under the surface shows through any glare: the veil lifts as it comes up.
             if (life) fish.Veil(sight.Hidden(life, Sim.FishPosition, waterAt, 0, dt, fish.Flash) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.05f, 0.6f, waterAt - Sim.FishPosition.y - raised)), InStream ? Spate.At(Save.Clock()) : 0, Sim.Bottom,
-                Topped * 0.3f * Weather.Now.Sun * Mathf.Clamp01(life.Sunward.y * 5)); // on its side at the top the wet flank throws the sun back; at 0.7 it burnt out to a white cut-out
+                AtTop * 0.45f); // on its side at the top the wet flank throws the sky back, or it lies there in the colours of the stones; at 0.7 in the sun it burnt out to a white cut-out
             if (life && Sim.Fish == FishState.Hooked) Cut(dt);
             return;
         }
+        fish.Led = 0;
         fish.Veil(0);
         // Water runs off a fish just out of the lake, fast at first, then a drop now and then; after half a minute it is only damp.
         if (life && air < 30 && (dripIn -= dt) < 0)
@@ -1445,18 +1449,30 @@ public partial class Angler : MonoBehaviour
             shakeIn = 0.22f;
             rings.Spray(new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z), 2, global::Rings.Heft(kg, 0.8f) * 0.6f);
         }
-        if (under is > 0 and < 0.25f && fast > (Leads ? 0.25f : 0.6f) && (wakeIn -= dt) < 0)
+        bool top = AtTop > 0.9f;
+        if (top && (slapIn -= dt) < 0)
+        {
+            slapIn = Random.Range(1f, 2f);
+            fish.Slap();
+            var tail = fish.Stem.position; tail.y = waterAt;
+            rings.Drop(tail, 0.5f + fish.Length, 1);
+            rings.Spray(tail, 3, 1.5f * global::Rings.Heft(kg, 1.2f)); // drops without the blots of foam a leap leaves
+            for (int k = 0; k < 3; k++) rings.Cut(tail, -fish.transform.forward, 1, 1.4f);
+        }
+        if (under is > -0.08f and < 0.25f && fast > (top ? 0.12f : 0.6f) && (wakeIn -= dt) < 0)
         {
             // Nearer the surface, the more it breaks it.
-            float near = 1 - under / 0.25f;
+            float near = Mathf.Clamp01(1 - under / 0.25f);
             wakeIn = Random.Range(0.05f, 0.1f);
             var back = new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z);
-            rings.Cut(back, swim / fast, Mathf.Min(fast, 4), Leads ? 0.7f : (1 + 2 * Mathf.Sqrt(kg)) * near);
-            if ((bulgeIn -= 1) < 0 && (last == water || last && last == Tarn.Water)) { bulgeIn = Leads ? 14 : 5; rings.Drop(back, (Leads ? 1.1f : 0.5f) + fish.Length, (Leads ? 1 : 0.35f) * near); }
+            rings.Cut(back, swim / fast, Mathf.Min(fast, 4), top ? 0.7f : (1 + 2 * Mathf.Sqrt(kg)) * near);
+            if ((bulgeIn -= 1) < 0 && (last == water || last && last == Tarn.Water)) { bulgeIn = top ? 9 : 5; rings.Drop(back, top ? 0.7f : 0.5f + fish.Length, (top ? 1 : 0.35f) * near); } // one after another along its way they make the V behind a led fish; closer together each flattens the next (Rings.Shape)
         }
     }
 
-    float raised;
+    float raised, beaten, slapIn;
+    /// 0 to 1: a beaten fish near the angler lies on its side at the top, net or no net, as on any film of one. Only drawn there, as Topped.
+    public float AtTop => Mathf.Max(Topped, beaten);
     Fish swimsOff; // let go, swimming off by itself
 
     /// The line under the water is not drawn: a thread thinner than a pixel is smoothed over frames above it, but below it is seen only through the

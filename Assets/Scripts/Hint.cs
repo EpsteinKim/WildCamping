@@ -10,7 +10,7 @@ public class Hint : MonoBehaviour
     float noteAge = 99, offerAge = 99, offerFor, lessonAge = 99, lessonLife, covered, news, key, taught; // the last three: how much is seen of each
 
     const float Stays = 6, Early = 2.5f, Waits = 15, Apart = 5, Known = 6; // seconds: a note's life, how long it goes before an offer, how long an explanation is still worth giving, how far apart two come that answer nothing the player did, how long an offer goes before an explanation
-    static float now, busyUntil, free; // free: a clock that stands still while the hands are full, so that no fight uses up the wait
+    static float now, busyUntil, free; // free: a clock that stands still while the hands are full or another explanation is read, so that neither uses up the wait
     /// The hands are full (a bite, a fight, a fish being lifted): call every frame it holds. Explanations that wait (Once) wait for it to end, and one of them on screen goes: it speaks of something else.
     public static void Hold()
     {
@@ -114,7 +114,7 @@ public class Hint : MonoBehaviour
         // The first moment always counts: words covered from the start would seem to begin again and again.
         if (Lesson || lessonAge < 0.1f || !Reading) (lessonAge, covered) = (lessonAge + dt, 0);
         else if ((covered += dt) > Waits) lessonAge = lessonLife;
-        if (!busy) free += dt;
+        if (!busy && !Reading) free += dt;
         while (waiting.TryPeek(out var old) && free - old.since > Waits) { waiting.Dequeue(); told.Remove(old.key); }
         // Read already, it is not repeated when the offer or the explanation goes.
         if ((Offers || Reading) && noteAge is > Early and < Stays) noteAge = Stays;

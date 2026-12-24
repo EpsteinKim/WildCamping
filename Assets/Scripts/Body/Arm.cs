@@ -17,7 +17,7 @@ public class Arm : MonoBehaviour
 
     public int side = 1; // -1 left, 1 right
 
-    Transform upper, fore, hand, yoke;
+    Transform upper, fore, hand, ball;
     readonly Transform[] twists = new Transform[3], palms = new Transform[2];
     Quaternion upperRest, foreRest, handRest;
     readonly Quaternion[] twistRest = new Quaternion[3], palmRest = new Quaternion[2];
@@ -63,18 +63,15 @@ public class Arm : MonoBehaviour
         Transform Find(string name) { foreach (var t in GetComponentsInChildren<Transform>(true)) if (t.name == name) return t; return null; }
         (upper, fore, hand) = (Find("upper"), Find("fore"), Find("hand"));
         // The sleeve is an open tube; a round shoulder closes it for a view straight down.
-        GameObject shoulder = Bare(PrimitiveType.Sphere), over = Bare(PrimitiveType.Capsule);
+        var shoulder = Bare(PrimitiveType.Sphere);
         foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (r.name != "skin") coat = r;
-        shoulder.GetComponent<MeshRenderer>().sharedMaterial = over.GetComponent<MeshRenderer>().sharedMaterial = coat.sharedMaterial; // stays dry
+        shoulder.GetComponent<MeshRenderer>().sharedMaterial = coat.sharedMaterial; // stays dry
         coat.sharedMaterial = coatLook = new Material(coat.sharedMaterial); // each arm gets wet by itself; Bounce already gives them a property block
         for (int k = 0; k < coat.sharedMesh.blendShapeCount; k++) folds[coat.sharedMesh.GetBlendShapeName(k).EndsWith("bend_65") ? 0 : 1] = k;
         shoulder.name = "Shoulder";
-        shoulder.transform.SetParent(upper, false);
+        (ball = shoulder.transform).SetParent(upper, false);
         shoulder.transform.position = upper.position;
         shoulder.transform.localScale = Vector3.one * (0.134f / upper.lossyScale.x);
-        over.name = "Yoke";
-        (yoke = over.transform).SetParent(transform, false);
-        over.SetActive(false);
         skin = GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "skin");
         skin.sharedMaterial = skinLook = new Material(skin.sharedMaterial);
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) shapes[f, j] = -1;
@@ -162,15 +159,8 @@ public class Arm : MonoBehaviour
         return made;
     }
 
-    /// On the wall one looks down past one's own shoulder, and the upper arm ended there in a ball: the jacket goes on from it to `chest`. Null: out of view.
-    public void Join(Vector3? chest)
-    {
-        yoke.gameObject.SetActive(chest != null);
-        if (chest == null) return;
-        var way = chest.Value - upper.position;
-        yoke.SetPositionAndRotation(upper.position + way / 2, Quaternion.FromToRotation(Vector3.up, way));
-        yoke.localScale = new Vector3(0.142f, way.magnitude / 2 + 0.067f, 0.142f) / transform.lossyScale.x;
-    }
+    /// On the wall one looks down past one's own shoulders: there the jacket's (StandInLegs) lie over the sleeve's end, and the ball would show through.
+    public void Join(bool jacket) => ball.gameObject.SetActive(!jacket);
 
     static float Shut(HandPose pose, int f) => Mathf.Pow(Mathf.Clamp01((pose.Bend[f, 0] + pose.Bend[f, 1]) / shut[f]), 3);
     static void Shape(SkinnedMeshRenderer on, int shape, float weight) { if (shape >= 0) on.SetBlendShapeWeight(shape, Mathf.Clamp(weight, 0, 1.1f) * 100); }

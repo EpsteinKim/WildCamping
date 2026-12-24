@@ -80,7 +80,7 @@ public class Hands : MonoBehaviour
                 else continue;
                 arms[i].Pose(holding);
             }
-        for (int i = 0; i < 2; i++) { if (climbing) arms[i].Pose(climber.Hands[i]); arms[i].Join(climbing ? climber.Chest(2 * i - 1) : null); }
+        for (int i = 0; i < 2; i++) { if (climbing) arms[i].Pose(climber.Hands[i]); arms[i].Join(climbing); }
         if (fishing) Fish(dt);
     }
 

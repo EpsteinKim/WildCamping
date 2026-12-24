@@ -287,7 +287,7 @@ public static class BoatBuilder
     {
         const float d = 2;
         var fall = new Vector2(Y(edge.x - d, edge.y) - Y(edge.x + d, edge.y), Y(edge.x, edge.y - d) - Y(edge.x, edge.y + d)).normalized;
-        var middle = edge + fall * 1.8f; // at 1.1 m only the stem was in the water, and the boat seemed to hang over the pebbles
+        var middle = edge + fall * 2.5f; // its keel just touches at one end; at 1.1 m only the stem was in the water, and the boat seemed to hang over the pebbles
         return new Pose(new Vector3(middle.x, 0, middle.y), Quaternion.LookRotation(new Vector3(bow.x, 0, bow.y)));
     }
 

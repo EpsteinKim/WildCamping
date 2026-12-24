@@ -396,6 +396,22 @@ public static class NightCheck
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The float on the sun's road over the water in the evening, 10 and 16 m out, and beside the road.
+    public static void Road()
+    {
+        Open("road", 17.7f, _ => true);
+        var way = -Object.FindAnyObjectByType<Day>().sun.transform.forward;
+        float sun = Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg;
+        foreach (var (name, far, aside) in new[] { ("near", 10f, 0f), ("far", 16f, 0f), ("beside", 10f, -28f) })
+        {
+            var p = shore; p.y = Ground(p);
+            Stand(p, sun + aside, 9);
+            Cast(far, sun + aside);
+            Shot(name);
+        }
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
     public static void Lamp()
     {
         Open("lamp", 24, m => m < 0.05f);

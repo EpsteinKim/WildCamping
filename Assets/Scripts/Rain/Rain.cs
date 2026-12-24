@@ -114,12 +114,12 @@ public class Rain : MonoBehaviour
         Shader.SetGlobalVector(FallId, new Vector4(fall.x, fall.y, fall.z, shelter == 1 ? 1 : 0));
         Shader.SetGlobalVector(MoveId, new Vector4(moved.x, moved.y, moved.z, time));
 
-        var bounds = new Bounds(p, Vector3.one * 60);
+        var bounds = new Bounds(p, Vector3.one * 4000); // always in sight: a picture tool that draws once and then goes elsewhere had no rain there
         void Draw(int kind, int count)
         {
             if (count > 0) Graphics.RenderPrimitives(new RenderParams(drops) { worldBounds = bounds, matProps = kinds[kind], shadowCastingMode = ShadowCastingMode.Off }, MeshTopology.Triangles, 6, count);
         }
-        Draw(0, Mathf.CeilToInt(13000 * sky.Rain));
+        Draw(0, Mathf.CeilToInt(20000 * sky.Rain));
         Draw(1, Mathf.CeilToInt(3200 * sky.Rain));
         Draw(2, Mathf.CeilToInt(900 * sky.Drip));
         Draw(3, sky.Rain > 0 || sky.Drip > 0.3f ? Edges() * 3 : 0);
@@ -132,7 +132,7 @@ public class Rain : MonoBehaviour
         float since = (float)(Day.Clock - spell.Start);
         if (!spell.Comes || spell.Strength == 0 || since < -3 || since > spell.Long + 5) return;
         Shader.SetGlobalVector(SpellId, new Vector4(since, spell.Long, spell.Strength, sky.Steam));
-        Graphics.RenderPrimitives(new RenderParams(veil) { worldBounds = new Bounds(eye.position, Vector3.one * 100), shadowCastingMode = ShadowCastingMode.Off }, MeshTopology.Triangles, 3);
+        Graphics.RenderPrimitives(new RenderParams(veil) { worldBounds = new Bounds(eye.position, Vector3.one * 4000), shadowCastingMode = ShadowCastingMode.Off }, MeshTopology.Triangles, 3);
     }
 
     void Pool(float full)

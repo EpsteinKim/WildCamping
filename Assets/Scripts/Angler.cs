@@ -401,6 +401,41 @@ public partial class Angler : MonoBehaviour
     // At the hot spring the terrain lies under the model of the rock, which is what float, line and hook have to rest on.
     /// The ground as one sees it: the stones in and along a brook lie up to 0.3 m over the ground under them.
     public float SeenBed(Vector3 p) => Brook.Bed(new Vector2(p.x, p.z), out float y) ? Mathf.Max(GroundAt(p), y + 0.08f) : GroundAt(p);
+    bool CanThrow => !thrown && Sim.LineLength < 1.2f && Sim.Fish == FishState.None && over == 0 && !Kneeling && Way != Tackle.Fly && !Changing && !(Bare && Way == Tackle.Lure);
+    /// The throw for a load: up a third over where the eye looks (its tilt within -30 and 20 degrees), the spinning rod's lighter line a little faster.
+    Vector3 ThrowSpeed(float load)
+    {
+        var aim = Quaternion.AngleAxis(Mathf.Clamp(eye.eulerAngles.x > 180 ? eye.eulerAngles.x - 360 : eye.eulerAngles.x, -30, 20), eye.right)
+            * Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
+        // The float rod's tip lets go 2 m further out and a metre higher: for the same short throws it is given less, or a click went 5.3 m.
+        return (aim + Vector3.up * 0.65f).normalized * (FishingSim.Pace(load) * (Way == Tackle.Lure ? 1.15f : Mathf.Lerp(0.3f, 1, Mathf.InverseLerp(0.1f, 0.45f, load))));
+    }
+    /// Where the float or the lure would come down, on the water or the ground, if the button were let go now; null when nothing is being
+    /// loaded (and for the fly, whose cast is laid by the back and forward strokes). From the release point, the rig under the tip, the rod some 50 degrees up over
+    /// the aim, with the throw's speed and its drag in flight as FishingSim has it; within a metre or so of where it lands (TackleCheck.RodCastCurve).
+    /// Asked every frame: no allocation.
+    public Vector3? Lands
+    {
+        get
+        {
+            if (Sim == null || !rod || !(load > 0) || !CanThrow) return null;
+            var v = ThrowSpeed(load);
+            // The rig where it lets go: under the tip, some 50 degrees up ahead of the hand, on the line it hangs from. Reckoned at the tip 62
+            // degrees up, the short throws went 1.3 m further than said, and at 45 the long ones 2 m shorter (Logs/tackle-edit/03-rods-castcurve).
+            var p = rod.position + (new Vector3(v.x, 0, v.z).normalized * 0.64f + Vector3.up * 0.77f) * RodLength + Vector3.down * 0.6f;
+            const float h = 1 / 120f;
+            for (int i = 0; i < 1200; i++)
+            {
+                v.y -= 9.81f * h;
+                v /= 1 + FishingSim.FlightDrag * v.magnitude * h;
+                p += v * h;
+                float under = Mathf.Max(GroundAt(p), WaterLevel.Still(p));
+                if (p.y <= under) { p.y = under; return p; }
+            }
+            return p;
+        }
+    }
+
     float GroundAt(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y is var y && (new Vector2(p.x, p.z) - Basins.Centre).sqrMagnitude < Basins.Rock * Basins.Rock ? Basins.Seen(new Vector2(p.x, p.z), y) : y;
 
     void LateUpdate()
@@ -443,7 +478,7 @@ public partial class Angler : MonoBehaviour
         }
 
         if (thrown && Reel && Sim.LineLength < 1.2f && CameDown && Sim.Fish == FishState.None) thrown = splashed = deep = cameDown = false;
-        bool ready = !thrown && Sim.LineLength < 1.2f && Sim.Fish == FishState.None && over == 0 && !Kneeling && Way != Tackle.Fly && !Changing && !(Bare && Way == Tackle.Lure);
+        bool ready = CanThrow;
         // Told to one who stands at the water with the rod and does not know what to do with it.
         idle = ready && load <= 0 && (transform.position - stood).magnitude < 0.2f * dt && GroundAt(transform.position + transform.forward * 4) < Still(transform.position + transform.forward * 4) - 0.02f ? idle + dt : 0;
         if (idle > 3 && Way != Tackle.Fly) Hint.Once(Way == Tackle.Lure ? "cast lure" : "cast", "왼쪽 버튼: 누르고 있다 놓으면 던집니다. 오래 누를수록 멀리"); // the fly rod has its own
@@ -473,14 +508,10 @@ public partial class Angler : MonoBehaviour
         if (released && load > 0 && ready)
         {
             float power = load > 0.12f ? load / FullLoad : 0;
-            // A click only flicks it out, and up to half a second it goes little by little further, for the pools of a brook: from the click on it went 8 m at once and flew over them.
-            float pace = Mathf.Lerp(FishingSim.Flick, Mathf.Lerp(7, 19, power), Mathf.InverseLerp(0.05f, 0.45f, load));
-            var aim = Quaternion.AngleAxis(Mathf.Clamp(eye.eulerAngles.x > 180 ? eye.eulerAngles.x - 360 : eye.eulerAngles.x, -30, 20), eye.right)
-                * Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
             // Let go not at the start of the forward stroke but at the release point, when the blank has loaded under the rig and begins to
             // unload (see below for when). Let go at once, the lure flew while the rod
             // still bent under it (Logs/tackle-edit/01-rods-throw).
-            (throwIn, throwAt, throwPower) = (Way == Tackle.Fly ? 0 : 0.25f, (aim + Vector3.up * 0.65f).normalized * (pace * (Way == Tackle.Lure ? 1.15f : 1)), power);
+            (throwIn, throwAt, throwPower) = (Way == Tackle.Fly ? 0 : 0.25f, ThrowSpeed(load), power);
             if (throwIn <= 0) Launch();
             // A soft sweep forward, under half a second (reference-rods.md), given over 0.2 s: thrown at once, the butt went from rest to 450 degrees a
             // second in a frame and the blank bent over by 80 and hung so after the stop.

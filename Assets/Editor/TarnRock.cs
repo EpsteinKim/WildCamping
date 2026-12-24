@@ -268,6 +268,8 @@ public static class TarnRock
     {
         var dice = new System.Random(11);
         float Any(float a, float b) => a + (b - a) * (float)dice.NextDouble();
+        // Thrown once for every step, or one wall that comes or goes changes all that follow it.
+        var throws = path.Select(_ => (like: WallBuilder.Pitches[dice.Next(12)], turn: Any(-7, 7))).ToArray();
         var all = new List<Slab>();
         // How far one can go from a step before another turn of the path is in the way.
         float Clear(int at, Vector2 from, Vector2 way, float most)
@@ -292,7 +294,7 @@ public static class TarnRock
                 var way = new Vector2(along.y, -along.x) * side;
                 float far = Clear(k, from, way, 20), edge = half + 0.9f, here = path[k].y, high = 0, foot = 0, end = 0;
                 bool below = up(from + way * Mathf.Min(far, 7)) < here;
-                var like = WallBuilder.Pitches[dice.Next(12)];
+                var like = throws[k].like;
                 for (float tall = 20; tall >= 5 && high == 0; tall -= 1)
                 {
                     float deep = tall * like.Slope + 0.55f * tall / like.high;
@@ -322,7 +324,7 @@ public static class TarnRock
                 var at = from + way * foot;
                 var s = new Slab
                 {
-                    like = like, size = high / like.high, into = Quaternion.Euler(0, Any(-7, 7), 0) * new Vector3(below ? -way.x : way.x, 0, below ? -way.y : way.y),
+                    like = like, size = high / like.high, into = Quaternion.Euler(0, throws[k].turn, 0) * new Vector3(below ? -way.x : way.x, 0, below ? -way.y : way.y),
                     foot = new Vector3(at.x, below ? here - 0.8f - high : here + Mathf.Min(foot - half, 3) * 0.35f - 0.3f, at.y), end = end, apron = below ? Mathf.Min(far - 0.3f - foot, 7) : foot - half, soft = true,
                 };
                 next = gone + s.Wide * 0.7f;
@@ -355,18 +357,19 @@ public static class TarnRock
         {
             // The head over the cove, which the whole ridge looks at, then what stands by the path: put last they never had their turn, the water's side alone used up the lot. Then what is seen from the water, and the wall over the snow.
             bool head = i < 4000, first = i >= 24000 && i < 31000, above = i >= 31000;
-            if (head && all.Count >= 14 || !head && !first && !above && all.Count >= 110) continue;
+            // Every try throws all its dice, or one face that comes or goes changes all that follow it.
             var step = path[dice.Next(path.Length)];
+            float turn = Any(0, Mathf.PI * 2), u = Any(0, 1), v = Any(0, 1), tall_ = Any(0, 1), askew = Any(-14, 14);
+            var like = WallBuilder.Pitches[dice.Next(12)];
+            if (head && all.Count >= 14 || !head && !first && !above && all.Count >= 110) continue;
             var beside = new Vector2(step.x, step.z); // everything else is looked at from the path
-            float turn = Any(0, Mathf.PI * 2);
-            var p = first ? Tarn.Centre + new Vector2(Any(-85, 85), Any(-70, 70)) : above ? Tarn.Centre + new Vector2(Any(-35, 60), Any(50, 135)) : head ? new Vector2(Any(155, 225), Any(1436, 1478)) : beside + new Vector2(Mathf.Sin(turn), Mathf.Cos(turn)) * Any(3.2f, 22);
+            var p = first ? Tarn.Centre + new Vector2(Mathf.Lerp(-85, 85, u), Mathf.Lerp(-70, 70, v)) : above ? Tarn.Centre + new Vector2(Mathf.Lerp(-35, 60, u), Mathf.Lerp(50, 135, v)) : head ? new Vector2(Mathf.Lerp(155, 225, u), Mathf.Lerp(1436, 1478, v)) : beside + new Vector2(Mathf.Sin(turn), Mathf.Cos(turn)) * Mathf.Lerp(3.2f, 22, u);
             float out_ = Tarn.Out(p), apart = path.Min(c => (new Vector2(c.x, c.z) - p).sqrMagnitude);
             if (out_ < 5 || !head && out_ > (first ? 42 : above ? 112 : 78) && (first || above || apart > 22 * 22) || apart < 3.2f * 3.2f || taken(p) || up(p) < L - 1 && apart > 64 || Covered(p, 0.34f)) continue; // nobody sees the side that falls to the valley
             var rise = new Vector2(up(p + Vector2.right * 2) - up(p + Vector2.left * 2), up(p + Vector2.up * 2) - up(p + Vector2.down * 2)) / 4;
             if (rise.magnitude < (first ? 0.95f : 1.15f)) continue;
-            var like = WallBuilder.Pitches[dice.Next(12)];
             var way = rise.normalized;
-            float high = first ? Any(4, 11) : head ? Any(12, 20) : Any(6, 12);
+            float high = first ? Mathf.Lerp(4, 11, tall_) : head ? Mathf.Lerp(12, 20, tall_) : Mathf.Lerp(6, 12, tall_);
             // Lower it until its top ends in the mountain.
             float least = first ? 2.4f : 4.5f;
             // The back of its top has to lie in the ground: by the path, the camp and against the western sky entirely, elsewhere nearly.
@@ -380,7 +383,7 @@ public static class TarnRock
                         if (up(p + way * (tall * like.Slope + 0.55f * scale + back) + aside * (a * 0.38f * like.wide * scale)) < top + 0.3f - spare - Mathf.Max(0, back - 2 * scale) * 0.4f) return false;
                 return true;
             }
-            var into_ = Quaternion.Euler(0, Any(-14, 14), 0) * new Vector3(way.x, 0, way.y);
+            var into_ = Quaternion.Euler(0, askew, 0) * new Vector3(way.x, 0, way.y);
             // Lower too until it stands clear of the path: beside it only the small ones have room, and the flanks there stayed bare.
             for (; high >= least; high -= 0.5f)
             {

@@ -36,6 +36,7 @@ public static partial class TackleCheck
         for (int k = 0; k < cells; k++)
         {
             if (k > 0) for (float t = 0; t < gap - 1e-4f; t += 1 / 60f) step();
+            else step(); // once after the eye's picture was set, or the first cell had the lines drawn for the one before, a third as wide
             if (follow != null) { var (fa, fl) = follow(); side.transform.SetPositionAndRotation(fa, Quaternion.LookRotation(fl - fa)); }
             foreach (var (c, sheet) in new[] { (cam, eyeSheet), (side, sideSheet) })
             {
@@ -859,7 +860,8 @@ public static partial class TackleCheck
 
     /// One whole false cast and the laying down, every 0.1 s, eye and side, 24 cells: the line lying out, picked up into the back cast at 0.3 s,
     /// forward 0.1 s after it lies straight behind, a second back cast, forward again and laid down.
-    public static void RodFlyStrip() => Run("rods-flystrip", 12, () =>
+    /// The fly cast out and lying, the eye on the fly, the rod at rest: what the three fly strips begin from.
+    static (FlyLine line, Vector3 sideAt, Vector3 lookAt) FlyLaid()
     {
         var shore = Shore();
         Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
@@ -868,16 +870,60 @@ public static partial class TackleCheck
         var line = Of<FlyLine>(angler, "cast");
         for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; float t = 0; for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f) Step(); }
         angler.Hold = false;
-        for (int i = 0; i < 180; i++) Step();
+        for (int i = 0; i < 90; i++) Step();
+        cam.transform.rotation = Quaternion.LookRotation(line.Fly - cam.transform.position); // looking at the fly
+        for (int i = 0; i < 150; i++) Step();
         var (sideAt, lookAt) = SideOf(0.2f);
         var out_ = sideAt - lookAt; out_.y = 0;
-        (sideAt, lookAt) = (sideAt + out_.normalized * 6 + Vector3.up * 1.2f, lookAt + Vector3.up * 1.6f);
+        return (line, sideAt + out_.normalized * 6 + Vector3.up * 1.2f, lookAt + Vector3.up * 1.6f);
+    }
+
+    /// Resting, nothing pressed, 1.2 s.
+    public static void RodFlyRest() => Run("rods-flyrest", 12, () =>
+    {
+        var (line, sideAt, lookAt) = FlyLaid();
+        Pair("fly-rest", 0.1f, () => Step(), sideAt, lookAt, null, 12);
+    });
+
+    /// A rainbow trout rises to the resting fly and takes it; struck a quarter of a second after it has it, as one watching does.
+    public static void RodFlyTake() => Run("rods-flytake", 12, () =>
+    {
+        var (line, sideAt, lookAt) = FlyLaid();
+        var trout = Species.Of("무지개송어");
+        Call(angler, "Be", trout, 1.2f);
+        typeof(Angler).GetField("comer", Inside).SetValue(angler, trout); typeof(Angler).GetField("might", Inside).SetValue(angler, trout.might + trout.pull * 1.2f);
+        var from = line.Fly + Quaternion.Euler(0, 40, 0) * (line.Fly - cam.transform.position).normalized * 1.6f;
+        from.y = Of<float>(angler, "waterAt") - 0.8f;
+        UnityEngine.Random.InitState(3);
+        Call(angler, "Begin", from, line.Fly, true);
+        // The rise takes some 2 s: the strip begins 0.6 s before the take, so that rest, take and strike are all in it.
+        for (int i = 0; i < 84; i++) Step();
+        float had = -1, struck = -1, t = 0;
+        var log = new System.Text.StringBuilder();
+        Pair("fly-take", 0.1f, () =>
+        {
+            t += 1 / 60f;
+            var chase = angler.Pursuit;
+            if (had < 0 && chase?.State == ChaseState.Taken) had = t;
+            angler.Hold = had >= 0 && t > had + 0.25f && t < had + 0.45f;
+            if (angler.Hold && struck < 0) struck = t;
+            Step();
+            if (Mathf.Repeat(t, 0.1f) < 1 / 60f) log.Append($"\n  {t:0.0} s: {chase?.State.ToString() ?? "no chase"}, fish {angler.Sim.Fish}, lowered {angler.FlyRest:0.00}");
+        }, sideAt, lookAt, null, 24);
+        angler.Hold = false;
+        Debug.Log($"RODS fly take: taken at {had:0.00} s, struck at {struck:0.00} s, {angler.Sim.Fish}{log}");
+    });
+
+    /// From rest: the lift, the back cast, the wait and the forward cast, 2.4 s.
+    public static void RodFlyStrip() => Run("rods-flystrip", 12, () =>
+    {
+        var (line, sideAt, lookAt) = FlyLaid();
         int frame = 0, strokes = 0; float held = 0, ripe = -1;
         var log = new System.Text.StringBuilder();
         Pair("fly-strip", 0.1f, () =>
         {
             frame++;
-            if (frame == 18) { angler.Hold = true; held = 0; ripe = -1; strokes = 1; }
+            if (frame == 6) { angler.Hold = true; held = 0; ripe = -1; strokes = 1; }
             else if (strokes > 0 && strokes < 4)
             {
                 held += 1 / 60f;
@@ -892,6 +938,35 @@ public static partial class TackleCheck
         Debug.Log($"RODS fly strip:{log}");
     });
 
+    /// The float and the spinning rod held while their rig lies out, from the eye, noon and 19:30: can the blank be followed to its tip.
+    public static void RodsRestNoon() => RodsRest("1200", 12);
+    public static void RodsRestDusk() => RodsRest("1930", 19.5);
+    static void RodsRest(string name, double hour) => Run("rods-rest", hour, () =>
+    {
+        const int w = 2560, h = 1440;
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var sheet = new Texture2D(w, h, TextureFormat.RGB24, false);
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure })
+        {
+            var shore = Shore();
+            Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+            angler.TakeUp(way, true);
+            cam.targetTexture = small; cam.fieldOfView = 65;
+            for (int i = 0; i < 150; i++) Step();
+            angler.Hold = true;
+            for (float t = 0; t < 0.5f; t += 1 / 60f) Step();
+            angler.Hold = false;
+            for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+            for (int i = 0; i < 240; i++) Step();
+            BodyCheck.Render(cam, 8);
+            RenderTexture.active = small;
+            sheet.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            RenderTexture.active = null;
+            System.IO.File.WriteAllBytes($"{folder}/rest-{way.ToString().ToLower()}-{name}.jpg", sheet.EncodeToJPG(92));
+        }
+        cam.targetTexture = rt;
+    });
+
     /// The fly line lying on the water from the eye, noon and 19:30, at half the screen's size.
     public static void RodFlyWaterNoon() => FlyWater("1200", 12);
     public static void RodFlyWaterDusk() => FlyWater("1930", 19.5);
@@ -902,25 +977,44 @@ public static partial class TackleCheck
         angler.TakeUp(Tackle.Fly, true);
         for (int i = 0; i < 150; i++) Step();
         var line = Of<FlyLine>(angler, "cast");
-        const int w = 1280, h = 720;
+        const int w = 2560, h = 1440;
         var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         cam.targetTexture = small; cam.fieldOfView = 65;
         for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; float t = 0; for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f) Step(); }
         angler.Hold = false;
-        for (int i = 0; i < 240; i++) Step();
+        var log = new System.Text.StringBuilder();
+        var flyAt = line.Fly;
+        for (int i = 0; i < 240; i++)
+        {
+            Step();
+            if (i == 150) cam.transform.rotation = Quaternion.LookRotation(line.Fly - cam.transform.position); // looking at the fly, as one fishing does; early enough for arm, rod and line to follow (turned on the last step they were left behind in pieces)
+            if (i % 30 == 29) log.Append($"\n  {(i + 1) / 60f:0.0} s: tip {Of<Vector3>(angler, "tip").y - Of<float>(angler, "waterAt"):0.00} m over the water, line {line.Length:0.00} m for {Vector3.Distance(Of<Vector3>(angler, "tip"), line.Fly):0.00} m to the fly, pulls {angler.Strips}, the fly moved {Vector3.Distance(flyAt, line.Fly):0.00} m");
+        }
         BodyCheck.Render(cam, 8);
         var sheet = new Texture2D(w, h, TextureFormat.RGB24, false);
         RenderTexture.active = small;
         sheet.ReadPixels(new Rect(0, 0, w, h), 0, 0);
         RenderTexture.active = null;
         System.IO.File.WriteAllBytes($"{folder}/fly-water-{name}.jpg", sheet.EncodeToJPG(92));
+        // The pieces nearest the tip, where the line fell apart in the picture: over the water, over the ground, where in the picture.
+        log.Append("\n  from the tip:");
+        for (int k = line.Count - 1; k >= Mathf.Max(0, line.Count - 14); k--)
+        {
+            var sp = cam.WorldToScreenPoint(line.Points[k]);
+            var ask = new UnityEngine.Rendering.HighDefinition.WaterSearchParameters { startPositionWS = line.Points[k], targetPositionWS = line.Points[k], error = 0.005f, maxIterations = 8 };
+            float wave = angler.water.ProjectPointOnWaterSurface(ask, out var got) ? got.projectedPositionWS.y - line.Water[k] : float.NaN;
+            log.Append($" [{line.Count - 1 - k}: {line.Points[k].y - line.Water[k]:0.000} over water, the wave {wave:0.000}, ground {line.Ground[k] - line.Water[k]:0.00}, at {sp.x:0},{h - sp.y:0}]");
+        }
         cam.targetTexture = rt;
-        Debug.Log($"RODS fly water {name}: line {line.Length:0.0} m, wet {line.Wet}, fly {Vector3.Distance(cam.transform.position, line.Fly):0.0} m off");
+        Debug.Log($"RODS fly water {name}: line {line.Length:0.0} m, wet {line.Wet}, fly {Vector3.Distance(cam.transform.position, line.Fly):0.0} m off{log}");
     });
 
     public static void RodMeasures() => Measure(true, true, true);
     /// Only the fly casts, only the float casts.
     public static void RodFlyCasts() => Measure(false, true, false);
+    /// The same, each cast then cast again from the water (in one run with the casts they changed what came after them).
+    public static void RodFlyPickups() { pickups = true; Measure(false, true, false); }
+    static bool pickups;
     public static void RodFloatCasts() => Measure(true, false, false);
     public static void RodLureCasts() { lureCasts = true; Measure(true, false, false); }
     static bool lureCasts;
@@ -965,9 +1059,12 @@ public static partial class TackleCheck
                 angler.Hold = stroke % 2 == 0; float t = 0;
                 var path = new System.Collections.Generic.List<Vector3>();
                 float ripe = -1;
-                for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f)
+                // Held through the lift off the water and then as before, as one does who waits for the line behind; let go in it, nothing is cast.
+                float from = 0;
+                for (; t - from < 0.45f || angler.Lifting is > 0 and < 1 || t - from < 1.7f && line.Straight < 0.8f; t += 1 / 60f)
                 {
                     Step();
+                    if (angler.Lifting is > 0 and < 1) { if (from == 0) Debug.Log($"RODS fly {turn} stroke {stroke}: lifted off the water first, the line {line.Length:0.0} m"); from = t; }
                     if (ripe < 0 && line.Ripe) { ripe = t; Debug.Log($"RODS fly {turn} stroke {stroke}: the pull behind (Ripe) after {t:0.00} s"); }
                     if (t < 0.36f) path.Add(Of<Vector3>(angler, "tip"));
                     if (t + 1 / 60f >= 0.36f && t < 0.36f && turn == 0)
@@ -988,6 +1085,21 @@ public static partial class TackleCheck
             for (int i = 0; i < 300 && !line.Wet; i++) Step();
             var p = line.Fly - player.transform.position;
             Debug.Log($"RODS fly cast {turn}: line {line.Length:0.0} m, fly {new Vector2(p.x, p.z).magnitude:0.0} m out, straight {line.Straight:0.00}, wet {line.Wet}, said \"{angler.Note}\"");
+            // Cast again from the water as one fishing does: a second to lie, the lift, held until the line is behind, then forward.
+            if (!pickups) continue;
+            for (int i = 0; i < 60; i++) Step();
+            angler.Hold = true;
+            float held = 0, after = 0, gotRipe = -1;
+            for (; after < 0.45f || angler.Lifting is > 0 and < 1 || after < 1.7f && !line.Ripe; held += 1 / 60f)
+            {
+                Step();
+                after = angler.Lifting is > 0 and < 1 ? 0 : after + 1 / 60f;
+                if (gotRipe < 0 && line.Ripe) gotRipe = held;
+            }
+            angler.Hold = false;
+            for (int i = 0; i < 300 && (line.Casting || !line.Wet); i++) Step();
+            p = line.Fly - player.transform.position;
+            Debug.Log($"RODS fly pickup {turn}: held {held:0.00} s, the pull behind after {gotRipe:0.00} s, line {line.Length:0.0} m, fly {new Vector2(p.x, p.z).magnitude:0.0} m out, straight {line.Straight:0.00}");
         }
         // Fights: each kind at its usual weight, 12 seeds, on the lure rod and the float rod, reeled whenever the line is under 7 N.
         foreach (var way in fights ? new[] { Tackle.Lure, Tackle.Float } : new Tackle[0])

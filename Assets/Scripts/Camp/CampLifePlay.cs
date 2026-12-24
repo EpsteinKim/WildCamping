@@ -151,7 +151,7 @@ public static partial class CampLifePlay
 
             // Fire, water, soup.
             yield return Go(hearth + new Vector3(-0.8f, 0, -0.9f), hearth + Vector3.up * 0.2f);
-            yield return Press(Key.E);
+            yield return Press(Key.E); yield return Wait(4.4f); // the match
             Expect(fire.Sim.Lit, "lit");
             var stood = pot.transform.position;
             yield return Go(stood + new Vector3(0.4f, 0, 1), stood + Vector3.up * 0.07f);
@@ -168,10 +168,10 @@ public static partial class CampLifePlay
             Expect(pot.Hung, "hung");
             On<Camper>().GiveFish(0.6f);
             Look(pot.transform.position + Vector3.up * 0.09f); yield return Wait(0.3f);
-            yield return Press(Key.E); yield return Wait(0.5f);
+            yield return Press(Key.E); yield return Wait(1.4f); // the hand lets it fall in
             yield return Press(Key.Tab); yield return Wait(1);
             Look(pot.transform.position + Vector3.up * 0.09f); yield return Wait(0.2f);
-            for (int i = 0; i < 2; i++) { yield return Press(Key.E); yield return Wait(0.3f); }
+            for (int i = 0; i < 2; i++) { yield return Press(Key.E); yield return Wait(1.5f); }
             yield return Press(Key.Tab); yield return Wait(0.7f);
             Expect(pot.Sim.pieces.Count == 3, $"in the pot: {string.Join(", ", pot.Sim.pieces.Select(p => p.food))}");
             yield return Wait(5); yield return Wheel(-1); yield return Wait(1); pot.Pass(195);
@@ -207,11 +207,11 @@ public static partial class CampLifePlay
             int Pile() => chopper.woodpile.Cast<Transform>().Count(t => t.gameObject.activeSelf);
             int before = Pile();
             yield return Go(top + new Vector3(-0.9f, 0, -0.5f), top);
-            yield return Press(Key.E); yield return Wait(1);
+            yield return Press(Key.E); yield return Wait(1.8f);
             Look(top + Vector3.up * 0.34f); yield return Wait(0.2f); yield return Shot("chop-ready");
             left = true; Send(); yield return Wait(1); yield return Shot("chop-raised"); Look(top + Vector3.up * 0.34f); left = false; Send();
             yield return Wait(0.5f); yield return Shot("chop-split"); yield return Wait(2);
-            Look(top); yield return Wait(0.2f); yield return Press(Key.E); yield return Wait(2);
+            Look(top); yield return Wait(0.2f); yield return Press(Key.E); yield return Wait(2.6f);
             Expect(Pile() == before + 2, $"pile {before} to {Pile()}");
 
             // Night under the tarp, then a walk with the lantern.

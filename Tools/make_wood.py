@@ -81,6 +81,7 @@ def gather_in(m, name):
             to, p = min(((trees[wood[k]].find_nearest(p), p) for p in all_.points[k]), key=lambda x: x[0][3]); d = np.array(to[0] - p); far = max(far, np.linalg.norm(d)); shift[list({i for f in parts[k] for i in f})] = d
         m.v = [p + shift[w] for p, w in zip(m.v, weld)]; print('GATHERED', name, 'turn', turn, 'parts', len(loose), 'furthest %.2f' % far)
 
+DEAD = 46  # dead branches of a tall fir
 LEVELS = 4  # three to look at, and the one that casts the shadow
 
 FIRS = os.path.expanduser('~/Library/Caches/WildCampingWork/forest-art/src/')  # fir_tree_01 and fir_sapling_medium, Poly Haven, CC0
@@ -135,9 +136,11 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
         a = np.array([math.atan2(*(p - at(p[2]))[1::-1]) / math.tau for p in q]); return np.stack([np.where(a - a[0] > .5, a - 1, np.where(a - a[0] < -.5, a + 1, a)), q[:, 2] / 1.5], 1)
     swell = 1.45 * thick(1.6)
     def root(q):
-        """The scan ends in a skirt of ground, which hung in the air: beyond the root's swelling it is bent down into the earth. After the thinning, which tears folded faces."""
+        """The scan ends in a skirt of ground, which hung in the air: beyond the root's swelling it is bent down into the earth. After the thinning, which tears folded faces. Its broken stubs, thinned to flat shards, are pressed into knots."""
+        o = q - at(q[2]); far = np.hypot(o[0], o[1]); knot = 1.22 * thick(q[2])
+        if q[2] > 1.4 and far > knot: return at(q[2]) + o * (knot + .06 * min(.3, far - knot)) / far
         return q - UP * 2 * max(0, np.hypot(*(q - at(max(.3, q[2])))[:2]) - swell) if q[2] < 1.2 else q
-    for m, want in zip(lods, (1800, 600, 130, 80)): fewer(m, points, faces, want, around, root)
+    for m, want in zip(lods, (1800, 600, 80, 80)): fewer(m, points, faces, want, around, root)
     h = bare; turn = U(0, 6); count = 0; boughs = []
     while h < high - .55:
         t = (h - bare) / (high - bare); each = 5 if t > .15 else 4
@@ -149,38 +152,56 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
         turn += 2.4; h += (.42 - .16 * t) * (1 - .25 * young) * U(.85, 1.15)
     boughs += [(z, w, max(l * 1.15, .35), (z - bare) / (high - bare), curve) for z, w, l, curve in real]; boughs.sort(key=lambda x: x[0]); print('FIR', model, 'branches', len(boughs), 'of the model', len(real), 'dead', len(dry))
     for i, (h, a, l, t, curve) in enumerate(boughs):
+        own = np.random.default_rng((seed, i)); free = min(1, 1.6 * (1 - t)); h += own.uniform(-.13, .13) * min(1, h) * free; l = min(l * (1 + own.uniform(-.22, .16) * free), broad * 1.25 * ((1 - t) ** .74 + .04)); drop, curl, roll = own.uniform(-.16, .10) * free, 1 + own.uniform(-.3, .6) * free, own.uniform(-.25, .25) * free  # no two alike: at one height, angle and length they stood as flat plates, one above the other. The top keeps its whorls
         out_ = V(math.cos(a), math.sin(a), 0); side = V(-math.sin(a), math.cos(a), 0); foot = at(max(.12, h)); r = thick(h)
         # Old boughs hang and lift their tips; young ones near the top reach up.
-        rise, sag, lift = -.10 - .30 * (1 - t) ** 1.5 + .75 * t ** 1.5, .42 * (1 - t) + .05, .34 * (1 - t) + .05; turnaway = U(-.18, .18)
+        rise, sag, lift = drop - .10 - .30 * (1 - t) ** 1.5 + .75 * t ** 1.5, (.42 * (1 - t) + .05) * curl, (.40 * (1 - t) + .05) * curl; turnaway = U(-.18, .18)
         lowest = foot[2]
         def path(q, l=l, foot=foot, out_=out_, side=side, rise=rise, sag=sag, lift=lift, r=r, w=turnaway): return foot + out_ * (r * .3 + l * q * (1 - .06 * abs(rise))) + side * l * w * q * q + UP * max(l * (rise * q - sag * q * q + lift * q ** 3), .06 - lowest + .10 * q)
         if curve is not None:  # bent as the model's branch is, its tip lifted a little less
             ok = ~np.isnan(curve[:, 0]); knots = np.linspace(0, 1, 7)[ok]; bend = curve[ok]
-            def path(q, l=l, foot=foot, out_=out_, side=side, r=r): x, y = np.interp(q, knots, bend[:, 0]), np.interp(q, knots, bend[:, 1]); return foot + out_ * (r * .3 + l * q) + side * l * x + UP * max(l * (y - .10 * q), .06 - lowest + .10 * q)
+            def path(q, l=l, foot=foot, out_=out_, side=side, r=r, d=drop - .10, c=(.30 * (1 - t) + .04) * curl): x, y = np.interp(q, knots, bend[:, 0]), np.interp(q, knots, bend[:, 1]); return foot + out_ * (r * .3 + l * q) + side * l * x + UP * max(l * (y + d * q - c * q * q + c * q ** 3), .06 - lowest + .10 * q)
         crown = lambda p, h=h: V(p[0] - at(h)[0], p[1] - at(h)[1], .35 * broad)
         tile = 'bough2' if t < .12 and rng.random() < .5 else ('bough0', 'bough1')[i % 2] if l > .9 else ('spray0', 'spray1')[i % 2]
         def ratio(tile): long, wide = s.size(tile); return wide / long
         fold = U(.30, .55) * (1 - .4 * t); dice = [rng.random() for _ in range(4)]
-        for level, (keep, grow_, rows) in enumerate(((1, 1, 4 if l > 1.2 else 3), (.76, 1.12, 2), (.50, 1.38, 1), (.42, 1.45, 1))):
+        for level, (keep, grow_, rows) in enumerate(((1, 1, 4 if l > 1.2 else 3), (.76, 1.12, 2), (.50 if len(boughs) < 200 else .46, 1.3, 2 if l > .7 else 1), (.42, 1.45, 1))):
             m = lods[level]
             if (i * .618034 + seed * .1) % 1 >= keep: continue
-            m.card(s, tile, path, side, l * ratio(tile) * grow_ * 1.12, rows, fold, crown)
-            if level < 3 and l > .7 and t < .93:  # twigs that hang from it: along it, seen from the side, and across it, seen from without
+            hung = level < 3 and l > .7 and t < .93
+            m.card(s, tile, path, side * math.cos(roll) + UP * math.sin(roll), l * ratio(tile) * grow_ * 1.12, rows, fold, crown, flat=level == 2)  # the third level, 20 to 100 m off, bends too: one stiff card a bough was a shelf
+            if hung:  # twigs that hang from it: along it, seen from the side, and across it, seen from without
                 c = ('curtain0', 'curtain1')[i % 2]; deep = min(.66, .18 + .24 * l) * (1, 1.12, 1.35)[level]; f = 1 if dice[3] < .5 else -1
-                hang(m, s, c, path(.14), path(.90), path(.55), deep, 0, lambda p, side=side, f=f: side * f + out_ * .2, dice[3], 1 if level == 2 else 2)
+                hang(m, s, c, path(.14 if level < 2 else .03), path(.90), path(.55), deep, 0, lambda p, side=side, f=f: side * f + out_ * .2, dice[3], 2 if level < 2 or l > 1.2 else 1)
                 if level < 2 or i % 3 == 0:
                     q = U(.45, .62); p = path(q); w = l * ratio(tile) * (.72 if level < 2 else 1.1); hang(m, s, c, p - side * w / 2, p + side * w / 2, p, deep * .9, fold, crown, dice[1], 2)
         if l > 1.3 and h < 5: lods[0].tube([path(q) - UP * .012 for q in (0, .10, .22, .36)], [.009 + .006 * l, .007 + .004 * l, .005 + .002 * l, .003], 4, .85)  # thicker or longer ones stood under the needles like an umbrella's ribs
-    # Dead wood under the crown, as it stands on the model.
-    if bare > 1:
-        for level, (some, want) in enumerate(((len(dry), 2400), (14, 420))):
-            c, f, n = [], [], 0
-            for p, g in dry[:some]: c.append(p); f += [[i + n for i in q] for q in g]; n += len(p)
-            fewer(lods[level], np.concatenate(c), f, want, lambda q: np.stack([q[:, 2] - q[0, 2], np.hypot(q[:, 0], q[:, 1])], 1) / .8)
+    # Dead wood under the crown, where it stands on the model: thinned, the model's own branches were flat straps without a twig.
+    def rod(m, pts, radii, sides):
+        k = len(m.uv); m.tube(pts, radii, sides, .85); u0 = U(0, 1)
+        for i in range(k, len(m.uv)): c = (i - k) % (sides + 1); m.uv[i] = (u0 + .2 * (c % sides) / sides, m.uv[i][1])  # a strip of the bark, there and back: no seam, and no side of one colour across
+    # The model's dead branches point one way, as in a wind, and are few: taken more than once at other heights (one walks under the lowest), turned round the trunk by the golden angle, each longer or shorter and sagging more or less.
+    more = [(c + (at(z) - at(c[np.hypot(*(c - np.array([at(x) for x in c[:, 2]])).T[:2]).argmin(), 2])), f) for (c, f), z in zip(dry * 2, np.linspace(2.7, bare + .8, DEAD - len(dry)))]
+    for nth, (c, _) in enumerate(sorted(dry + more, key=lambda x: x[0][:, 2].mean()) if bare > 1 else ()):
+        own = np.random.default_rng((seed, 900 + nth)); axis = np.array([at(z) for z in c[:, 2]]); q = (c - axis)[:, 0] + 1j * (c - axis)[:, 1]; far = abs(q); q = q * own.uniform(.35, .8) * np.exp(1j * (nth * 2.4 + own.uniform(-.5, .5) - np.angle(q[far.argmax()])))
+        c = axis + np.stack([q.real, q.imag, c[:, 2] - axis[:, 2] - own.uniform(-.05, .5) * (far - far.min()) * (.3 + .7 * (far - far.min()) / max(.1, np.ptp(far)))], 1)
+        far = np.hypot(*(c - np.array([at(z) for z in c[:, 2]])).T[:2]); foot, tip = c[far.argmin()], c[far.argmax()].copy(); tip[2] = max(tip[2], foot[2] - .7 * np.ptp(far)); way = unit((tip - foot) * V(1, 1, 0)); side = V(-way[1], way[0], 0)
+        r = thick(foot[2]); l = max(.25, far.max() - r); foot = at(foot[2]) + way * r * .65; thin = .004 + .006 * min(l, 1.4); knots = (0, min(.3, (.35 * r + .06) / l), .55, 1)  # the second knot: just outside the bark, where the swollen foot ends
+        bent = lambda q: c[np.abs(far - far.min() - q * np.ptp(far)).argsort()[:6]].mean(0)
+        line = [foot + (tip - foot) * q + (((bent(q) - foot - (tip - foot) * q) * (.5 if np.ptp(far) > .5 * np.ptp(c[:, 2]) else 0) + side * U(-.02, .02) * l) if .4 < q < 1 else 0) for q in knots]
+        on = lambda q: V(*[np.interp(q, knots, [p[x] for p in line]) for x in range(3)])
+        twigs = [(.2 + .15 * k + U(0, .13), (1, -1)[k % 2], U(.5, .95), U(.35, .65)) for k in range(5)]
+        for level in (0, 1) if nth % 3 == 0 else (0,):
+            if level == 0: rod(lods[0], line, [thin * 2.4, thin * 1.1, thin * .75, .0015], 3)
+            else: rod(lods[1], [line[0], *line[2:]], [thin * 1.5, thin, .002], 3)
+            for q, hand, a, long in twigs[:(5, 2)[level]]:
+                w = l * long * (1.2 - .6 * q); p = on(q); end = p + (way * math.cos(a) + side * hand * math.sin(a)) * w - UP * w * .18
+                if level == 0: rod(lods[0], [p, end], [.0042, .0012], 3)
+                else: rod(lods[1], [p, end], [.003, .001], 3)
     top = at(high - .75)
     for level, m in enumerate(lods):
         for k in range(2 if level < 2 else 1):
-            sd = V(math.cos(k * 1.57 + .4), math.sin(k * 1.57 + .4), 0); m.card(s, 'top', lambda q: top + UP * 1.15 * q, sd, .62, 1, .0, lambda p: V(p[0] - top[0], p[1] - top[1], .3), .8)
+            sd = V(math.cos(k * 1.57 + .4), math.sin(k * 1.57 + .4), 0); m.card(s, 'top', lambda q: top + UP * 1.15 * q, sd, .50, 1, .0, lambda p: V(p[0] - top[0], p[1] - top[1], .3), .8)
     return lods, ('spruce_bark', 'spruce_leaf')
 
 def hang(m, s, tile, a, b, mid, deep, fold, crown, start, parts):

@@ -245,7 +245,14 @@ public static class CampBuilder
             made.SetColor("_BaseColor", new Color(1, 0.9f, 0.77f));
             return made;
         }
-        Mesh Kept(Mesh mesh, string name) { mesh.name = name; AssetDatabase.CreateAsset(mesh, World + name + ".asset"); return mesh; }
+        // Into the file that is there: made anew it would leave whatever already shows it without a mesh.
+        Mesh Kept(Mesh mesh, string name)
+        {
+            mesh.name = name;
+            var old = AssetDatabase.LoadAssetAtPath<Mesh>(World + name + ".asset");
+            if (old) EditorUtility.CopySerialized(mesh, old); else AssetDatabase.CreateAsset(mesh, World + name + ".asset");
+            return old ? old : mesh;
+        }
         // Points and normals as they stand in the world.
         Color[] Sooted(Mesh mesh, Matrix4x4 to)
         {
@@ -302,6 +309,20 @@ public static class CampBuilder
             filter.sharedMesh = Kept(mesh, $"hearth_stone_{(block ? "block" : r.bounds.center.x < fire.position.x - 0.33f ? "a" : "b")}{r.name[^5..]}");
             r.sharedMaterial = Dusty(r.sharedMaterial);
             n++;
+        }
+        // The slab for cooking has been used for years: greasy and dark in the middle, a little soot at the rim.
+        foreach (var r in fire.parent.Cast<Transform>().Where(t => t.name == "Flat stone").SelectMany(t => t.GetComponentsInChildren<MeshRenderer>(true)).Where(r => !r.sharedMaterial.name.StartsWith("hearth_")))
+        {
+            var filter = r.GetComponent<MeshFilter>();
+            var mesh = Object.Instantiate(filter.sharedMesh);
+            mesh.colors = mesh.vertices.Select(v =>
+            {
+                float patchy = Mathf.PerlinNoise(v.x * 13 + 40, v.z * 13 + 40) * 0.6f + Mathf.PerlinNoise(v.x * 41 + 9, v.z * 41 + 9) * 0.4f;
+                float grease = v.y < -0.01f ? 0 : Mathf.SmoothStep(0, 1, 1.45f - new Vector2(v.x / HotStone.Wide, v.z / HotStone.Deep).magnitude * 2.6f + (patchy - 0.5f) * 1.1f);
+                return new Color(Mathf.Lerp(0.27f + 0.1f * patchy, 0.12f, grease), 0, Mathf.Lerp(0.06f, 0.16f, grease), 0);
+            }).ToArray();
+            filter.sharedMesh = Kept(mesh, "hearth_slab_" + r.name[^2..]);
+            r.sharedMaterial = Dusty(r.sharedMaterial);
         }
         Debug.Log($"SOOT on {ring.Length} stones of the ring, {lods.Count} looks, and {n} looks of stones beside it");
     }
@@ -469,6 +490,7 @@ public static class CampBuilder
         Object.DestroyImmediate(bed.GetComponent<Collider>());
         fire.rakedShape = Model("coals_raked", false);
         fire.charred = Picture("char.png", false, false);
+        fire.crisp = Picture("crisp_skin.png", false, false);
     }
 
     /// Makes every prefab and material again when it is next asked for.
@@ -519,6 +541,7 @@ public static class CampBuilder
             "log" or "split" or "rings" => Skin(name, name, white, 1, heat: "_CHARRED"),
             "coal" => Skin(name, name, white, 1, heat: "_CHARRED"),
             "branch" => Skin(name, "branch", white, 1, heat: "_CHARRED"),
+            "matches" => Skin(name, name, white, 1),
             "cord" or "rope" => Skin(name, "cord", white, 1),
             "ash" => Skin(name, name, white, 0.05f), // dry as dust
             "tarp" => Skin(name, name, white, 1, cloth: true, weave: new Vector2(66, 52)),
@@ -540,9 +563,12 @@ public static class CampBuilder
             "stalk" => Plant(name, null, null, new Color(0.2f, 0.34f, 0.09f)),
             "petal" => Plant(name, null, null, new Color(0.85f, 0.86f, 0.82f)),
             "wildberry" => Plant(name, null, null, new Color(0.04f, 0.055f, 0.16f)),
+            "bowl" => Matt(Skin(name, name, white, 1), 0.3f), // carved birch, oiled by use, not varnish (Tools/make_birch_bowl.py)
             _ => Skin(name, name, white, 1),
         };
     }
+
+    internal static Material Matt(Material m, float most) { m.SetFloat("_SmoothnessRemapMax", most); return m; }
 
     /// Sways in the wind and bends away from the feet, as the grass does.
     static Material Plant(string name, string picture, string normal, Color tint)
@@ -622,6 +648,7 @@ public static class CampBuilder
         m.SetFloat("_BlendMode", 0);
         m.SetFloat("_EnableBlendModePreserveSpecularLighting", 1);
         m.SetFloat("_ReceivesSSRTransparent", 0);
+        m.SetFloat("_TransparentSortPriority", -20); // before the steam, the smoke and the flames
         HDMaterial.ValidateMaterial(m);
         int queue = m.renderQueue;
         m.shader = heat;
@@ -639,6 +666,9 @@ public static class CampBuilder
         HDMaterial.ValidateMaterial(m);
         return skins["glass"] = m;
     }
+
+    /// The fried skin pattern for scenes older than its builder (GrillCheck, LandingCheck).
+    internal static Texture2D Crisp() => Picture("crisp_skin.png", false, false);
 
     static Texture2D Picture(string file, bool normal, bool colour)
     {

@@ -14,7 +14,7 @@ public class HotStone : Chore
     public GameObject embers;
     public ParticleSystem steam;
     /// Whole, and after the first and second bite.
-    public Mesh[] fillets;
+    public Mesh[] fillets, whiteFillets; // cut from a trout and from a crucian (FoodBuilder); white-fleshed kinds take the crucian's
     /// Three slices of one mushroom, and a handful of wild garlic. All of these have a blend shape for being cooked; see FoodBuilder.
     public Mesh[] slices;
     public Mesh leaves;
@@ -220,8 +220,8 @@ public class HotStone : Chore
         switch (act)
         {
             case Act.Lay: Lay(dt); break;
-            case Act.Put: Put(); break;
-            case Act.Turn: Turn(); break;
+            case Act.Put: Watch(slab.TransformPoint(jobs.Peek().thing.places[jobs.Peek().body]), dt); Put(); break;
+            case Act.Turn: Watch(slab.TransformPoint(jobs.Peek().thing.places[jobs.Peek().body]), dt); Turn(); break;
             case Act.Eat: Eat(dt); break;
         }
         Kneel(dt, press.leave);
@@ -238,15 +238,23 @@ public class HotStone : Chore
         var to = slab.position;
         var way = to - transform.position;
         way.y = 0;
-        var down = to - Vector3.ClampMagnitude(way, 0.5f) + Vector3.up * 0.58f;
+        // Once it lies at the fire one kneels before it, wherever one stood: from the side the arm reached across and hid what the hand did.
+        before = Mathf.MoveTowards(before, Laid && act != Act.Lay ? 1 : 0, dt / 0.6f);
+        float near = Mathf.SmoothStep(0, 1, before);
+        var front = Vector3.Slerp(way.normalized, Vector3.ProjectOnPlane(laid.rotation * Vector3.forward, Vector3.up).normalized, 0.85f * near);
+        var down = to - front * Mathf.Min(way.magnitude, Mathf.Lerp(0.5f, 0.42f, near)) + Vector3.up * Mathf.Lerp(0.58f, 0.48f, near);
         // Upright first when rising, and not further than one can lean.
-        var there = Vector3.ClampMagnitude(transform.InverseTransformPoint(down) - Vector3.up * Camper.Standing, 1.35f);
+        var there = Vector3.ClampMagnitude(transform.InverseTransformPoint(down) - Vector3.up * Camper.Standing, 1.5f);
         eye.localPosition = Vector3.up * Camper.Standing + there * Mathf.SmoothStep(0, 1, kneel);
         if (kneel > 0) return;
         kneeling = walker.Seated = false;
     }
 
     bool kneelTo = true;
+    float before; // 0 where one came to the stone, 1 in front of it
+
+    /// The eyes go to the piece as the hand sets out for it, and lie a little above it: what is done stands in the lower half of the view.
+    void Watch(Vector3 piece, float dt) { if (t < 0.9f) walker.Toward(piece + slab.forward * 0.06f - eye.position, 1 - Mathf.Exp(-5 * dt)); }
 
     void Lay(float dt)
     {
@@ -262,10 +270,7 @@ public class HotStone : Chore
             Vector3.Lerp(from.position, to, k) + Vector3.up * (0.015f * pull + 0.15f * Mathf.Sin(Mathf.PI * Mathf.Min(1, k * 1.05f)) * (k < 0.95f ? 1 : 0) + 0.045f * k * (1 - Ease(over, down, t)) - 0.008f * Mathf.Max(0, sway)),
             Quaternion.Slerp(from.rotation, laid.rotation, k) * Quaternion.Euler(2 * sway, 0, 1.6f * sway));
         // The head follows what both arms hold.
-        var look = slab.position - eye.position;
-        float follow = 1 - Mathf.Exp(-3.5f * dt);
-        transform.Rotate(0, Mathf.DeltaAngle(transform.eulerAngles.y, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg) * follow, 0);
-        walker.Pitch += (-Mathf.Atan2(look.y, new Vector2(look.x, look.z).magnitude) * Mathf.Rad2Deg - walker.Pitch) * follow;
+        walker.Toward(slab.position - eye.position, 1 - Mathf.Exp(-3.5f * dt));
         if (bitten == 0 && t > gripped) { bitten = 1; Sound(scrapes, 0.5f, 0.75f); }
         if (!done && t > down)
         {
@@ -343,9 +348,9 @@ public class HotStone : Chore
             if (bitten == 0 && u > held + 0.1f) { bitten = 1; Sound(scrapes, 0.2f, 1.3f); }
             if (i == 0 && u > held) s.piece.held = true;
         }
-        // The hand stays above while it falls, opens and draws back from the heat.
+        // The hand stays above while it falls, opens and draws back from the heat. It rolls in the fingers: turned with it, the elbow swung over the fire.
         float off = Ease(let, end, u);
-        Pinch(s, to + Vector3.up * (high + 0.05f * off), slab.rotation * Quaternion.Euler(0.75f * 95 * Ease(0.7f, let, u) * (1 - 0.6f * off), 0, 0), Closed(s, i, Ease(0, held, u), off));
+        Pinch(s, to + Vector3.up * (high + 0.05f * off), slab.rotation * Quaternion.Euler(-12 * Ease(0.7f, let, u) * (1 - off), 0, 0), Closed(s, i, Ease(0, held, u), off));
         if (!done && u >= fell)
         {
             done = true;
@@ -395,8 +400,8 @@ public class HotStone : Chore
     void Bite(Shown s, int i)
     {
         if (s.piece.whole) s.eaten[bitten - 1] = 1;
-        else if (s.bodies.Length > 1 || bitten >= fillets.Length) s.bodies[i].gameObject.SetActive(false);
-        else s.soft[i].sharedMesh = fillets[bitten];
+        else if (s.bodies.Length > 1 || bitten >= FilletsOf(s.piece).Length) s.bodies[i].gameObject.SetActive(false);
+        else s.soft[i].sharedMesh = FilletsOf(s.piece)[bitten];
     }
 
     // --- the stone
@@ -448,7 +453,7 @@ public class HotStone : Chore
         if (Mathf.Abs(wet - shownWet) < 0.01f) return;
         shownWet = wet;
         block.Clear();
-        block.SetColor(Colour, Color.Lerp(new Color(0.8f, 0.78f, 0.75f), new Color(0.34f, 0.34f, 0.35f), Mathf.InverseLerp(-0.25f, 0.8f, wet)));
+        block.SetColor(Colour, Color.Lerp(new Color(0.88f, 0.76f, 0.63f), new Color(0.34f, 0.34f, 0.35f), Mathf.InverseLerp(-0.25f, 0.8f, wet)));
         block.SetFloat(Smooth, Mathf.Lerp(0.22f, 0.74f, wet));
         foreach (var r in looks) r.SetPropertyBlock(block);
     }
@@ -490,7 +495,7 @@ public class HotStone : Chore
         if (piece.food == Food.Fish)
         {
             s.look = Camper.RoastFor(camper.roasts, piece.kind);
-            var mesh = piece.whole ? s.look.shape : fillets[0];
+            var mesh = piece.whole ? s.look.shape : FilletsOf(piece)[0];
             var box = mesh.bounds;
             s.size = piece.whole ? Mathf.Pow(piece.kg, 1 / 3f) * s.look.lengthAtKg / box.size.z : Mathf.Pow(piece.kg / 0.12f, 1 / 3f);
             var body = Body("Fish on the stone", mesh, piece.whole ? s.look.skin : Species.Of(piece.kind) is { white: true } ? whiteFillet : fillet, !piece.whole);
@@ -533,6 +538,8 @@ public class HotStone : Chore
         return s;
     }
 
+    Mesh[] FilletsOf(Platter.Piece piece) => Species.Of(piece.kind) is { white: true } && whiteFillets is { Length: > 0 } ? whiteFillets : fillets;
+
     static Transform Body(string name, Mesh mesh, Material skin, bool soft = false)
     {
         if (soft)
@@ -555,7 +562,7 @@ public class HotStone : Chore
         var p = s.piece;
         if (p.food == Food.Fish)
         {
-            Camper.Paint(block, s.bodies[0].GetComponent<Renderer>(), p.Sim, p.whole ? s.look.shape.bounds : fillets[0].bounds, p.whole ? s.look.spine : Cut, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null);
+            Camper.Paint(block, s.bodies[0].GetComponent<Renderer>(), p.Sim, p.whole ? s.look.shape.bounds : FilletsOf(p)[0].bounds, p.whole ? s.look.spine : Cut, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null);
             return;
         }
         if (p.food == Food.Mushroom)

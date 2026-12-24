@@ -15,6 +15,7 @@ public class Campfire : MonoBehaviour
     public Light cook;
     public Texture3D grain;
     public Texture2D charred;
+    public Texture2D crisp; // fried fish skin, from a photograph (Tools/make_crisp_skin.py), for Heat.hlsl
 
     /// For sound. Crackle gives 0..1 every time the level moves.
     public event Action Ignited, LogLanded, WentOut;
@@ -99,6 +100,7 @@ public class Campfire : MonoBehaviour
         Points(sparks);
         Shader.SetGlobalTexture(GrainId, grain);
         Shader.SetGlobalTexture(CharId, charred);
+        if (crisp) Shader.SetGlobalTexture("_Crisp", crisp);
         for (int i = 0; i < Laid; i++) Lay(null);
         Tick(0);
     }
@@ -441,7 +443,12 @@ public class Campfire : MonoBehaviour
     void LightSmoke(float candela)
     {
         Shader.SetGlobalVector(HearthId, (Vector4)glow.transform.position + new Vector4(0, 0, 0, candela));
-        if (!sun) return;
+        if (sun) TellSun(sun);
+    }
+
+    /// For smoke, spray, rock and stones. Day calls it too: in pictures taken without playing no fire is tended.
+    public static void TellSun(Light sun)
+    {
         // shortcut: a rough air-mass fade stands in for HDRP's atmosphere and nothing shades the smoke; sample the real sun in the shader if that shows.
         var way = -sun.transform.forward;
         float thick = 1 / (Mathf.Max(way.y, 0) + 0.06f), up = Mathf.Clamp01(way.y * 12 + 0.2f);

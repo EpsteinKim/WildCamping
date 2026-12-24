@@ -10,6 +10,7 @@ WIDE, HIGH, ROWS, TUFTS = 1.2, .3, 4, 8  # metres of one strip; four strips abov
 # Albedo, linear: where the blade leaves the ground, its middle, its tip.
 GREENS = [((.065, .065, .028), (.044, .090, .018), (.080, .125, .032)), ((.07, .065, .03), (.060, .104, .022), (.115, .135, .045)), ((.052, .056, .026), (.032, .070, .018), (.056, .098, .026)), ((.08, .072, .034), (.080, .108, .028), (.17, .145, .06))]
 STRAW = ((.12, .085, .045), (.24, .175, .095), (.30, .235, .14)); SEED = ((.27, .20, .11), (.36, .28, .165), (.43, .35, .215))  # ripe heads are the palest thing in a meadow
+THATCH = ((.030, .022, .013), (.085, .060, .033), (.15, .11, .062))
 
 def blade(rng, x, y, high, wide, way, bend, colour, steps):
     """One bent blade: points, faces of a ribbon whose flat side looks to -y, a colour per point."""
@@ -22,12 +23,17 @@ def blade(rng, x, y, high, wide, way, bend, colour, steps):
     return pts, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(steps)], cols
 
 def strip(rng, kind):
-    v, f, c = [], [], []
+    v, f, c = [], [], []; foot = np.random.default_rng(kind + 70)
     count, low, top, straw, lie = ((640, .06, .17, .07, .7), (560, .10, .27, .12, .6), (230, .05, .19, .45, 1.1), (440, .08, .22, .14, .8))[kind]
     for _ in range(count):
         tuft = int(rng.integers(TUFTS)); off = float(np.clip(rng.normal(0, .3), -.8, .8)); x = (tuft + .5 + off * .42) * WIDE / TUFTS; y = rng.uniform(0, .12); clump = (.65 + .35 * math.sin(tuft * 2.4 + kind)) * (1 - .5 * off * off); high = rng.uniform(low, top) * clump; dead = rng.random() < straw
         p, g, k = blade(rng, x, y, high, rng.uniform(.0014, .0032), (0 if rng.normal(off, .35) > 0 else math.pi) + rng.uniform(-.8, .8), (rng.uniform(.1, lie) + abs(off) * .9) * (1.5 if dead else 1), STRAW if dead else GREENS[int(rng.integers(4))], 6)
-        shade = 1 - .3 * y / .12; b = len(v); v += p; f += [tuple(b + i for i in q) for q in g]; c += [np.append(q[:3] * shade * (.7 + .3 * min(1, max(0, z[2]) / .05)), 1) for q, z in zip(k, p)]
+        # Seen from above the foot of a tuft is round: what stands at its sides comes out of the ground further back. All from one line, or from under the ground, cards looked cut off with scissors.
+        rise = .008 + .075 * off * off + foot.uniform(0, .014); shade = 1 - .3 * y / .12; b = len(v); f += [tuple(b + i for i in q) for q in g]; c += [np.append(q[:3] * shade * (.45 + .55 * min(1, max(0, z[2]) / .05)), 1) for q, z in zip(k, p)]; v += [q + np.array([0, 0, rise]) for q in p]
+    for _ in range(count // 3):  # last year's leaves hang round it, curled down to the ground
+        off = float(np.clip(foot.normal(0, .38), -.95, .95)); x = (int(foot.integers(TUFTS)) + .5 + off * .42) * WIDE / TUFTS; long = foot.uniform(.02, .06)
+        p, g, k = blade(foot, x, foot.uniform(-.01, .03), long, foot.uniform(.0014, .003), (0 if foot.normal(off, .3) > 0 else math.pi) + foot.uniform(-.8, .8), foot.uniform(1, 2.1), THATCH, 5); rise = .004 + .075 * off * off + foot.uniform(0, .016)
+        b = len(v); v += [np.array([q[0], q[1], max(-.008, q[2] + rise)]) for q in p]; f += [tuple(b + i for i in q) for q in g]; c += k
     if kind in (1, 3):  # stalks with seeds, most of them last year's
         for _ in range(26 if kind == 3 else 9):
             x = (rng.integers(TUFTS) + rng.uniform(.4, .6)) * WIDE / TUFTS; high = rng.uniform(.17, .275); lean = rng.uniform(-.35, .35); way = 0 if lean > 0 else math.pi; colour = STRAW if rng.random() < .7 else GREENS[3]
@@ -64,17 +70,30 @@ def spread(a):
     low = levels[-1][0] / np.maximum(levels[-1][1], 1e-6)
     for r, k in levels[-2::-1]: low = low.repeat(2, 0).repeat(2, 1); t = np.clip(k * 4, 0, 1); low = low * (1 - t) + r / np.maximum(k, 1e-6) * t
     return np.dstack([low, a[..., 3]])
-save('turf_d.png', spread(shoot('Standard')), 'PNG')
+art = spread(shoot('Standard')); save('turf_d.png', art, 'PNG')
 for o in strips: o.data.materials[0] = lie
 n = shoot('Raw'); n = spread(n); n[..., 3] = 1; save('turf_n.jpg', n, 'JPEG')
 for o in strips: bpy.data.objects.remove(o)
 
+# Nine tenths of a square card were holes, and each is looked at before it is thrown away. So its four corners follow the blades; one pixel in a hundred may be cut off.
+FOOT, fits = .004, {}
+def fit(kind, first, n):
+    """Corners (across 0..1, up 0..1) of the least card round n tufts of a strip, lower left, lower right, upper left, upper right, and how much of the square it had was blades."""
+    if (kind, first, n) in fits: return fits[kind, first, n]
+    size = 2048 // ROWS; cell = 2048 // TUFTS; y, x = np.nonzero(art[kind * size:(kind + 1) * size, first * cell:(first + n) * cell, 3] > .35); x = (x + .5) / (n * cell); y = (y + .5) / size
+    top = min(((k + a / 2, a, k) for a in np.linspace(-.6, .6, 25) for k in [np.quantile(y - a * x, .99) + .006]))
+    side = [max(((s * (k + a * top[0] / 2), a, k) for a in np.linspace(-1, 1, 41) for k in [np.quantile(x - a * y, .01 if s > 0 else .99) - s * .004])) for s in (1, -1)]
+    up = [(k + a * top[2]) / (1 - a * top[1]) for _, a, k in side]
+    corners = [(k + a * FOOT, FOOT) for _, a, k in side] + [(q, top[2] + top[1] * q) for q in up]; fits[kind, first, n] = [(min(1, max(0, q)), min(.985, h)) for q, h in corners], len(x) / (size * n * cell); return fits[kind, first, n]
+def area(c): (a, b, d, e) = [np.array(p) for p in c]; cross = lambda u, v: abs(u[0] * v[1] - u[1] * v[0]) / 2; return cross(b - a, e - a) + cross(e - a, d - a)
 class Patch:
-    def __init__(self): self.v, self.f, self.uv, self.n = [], [], [], []
+    def __init__(self): self.v, self.f, self.uv, self.n, self.was, self.now, self.leaf = [], [], [], [], 0, 0, 0
     def card(self, rng, at, turn, wide, kind, grow, lean, crown):
-        side = np.array([math.cos(turn), math.sin(turn), 0]); face = np.array([-side[1], side[0], 0]); n = max(1, round(wide * TUFTS / WIDE)); u = int(rng.integers(TUFTS - n + 1)) / TUFTS; wide = 1.2 * n * WIDE / TUFTS; b = len(self.v); tall = HIGH * grow
-        for z, push in ((-.012, 0), (tall, lean)):
-            for q in (-.5, .5): self.v.append(np.array([*at, 0]) + side * wide * q * (grow if z > 0 else 1) + face * push + np.array([0, 0, z])); self.uv.append((u + (q + .5) * n / TUFTS, (kind + (.004 if z < 0 else .985)) / ROWS)); up = np.array([0, 0, 1]) + face * .35 * np.sign(lean) + side * q * .3; self.n.append(up / np.linalg.norm(up))
+        side = np.array([math.cos(turn), math.sin(turn), 0]); face = np.array([-side[1], side[0], 0]); n = max(1, round(wide * TUFTS / WIDE)); first = int(rng.integers(TUFTS - n + 1)); wide = 1.2 * n * WIDE / TUFTS; b = len(self.v); tall = HIGH * grow
+        corners, leaf = fit(kind, first, n); square = wide * tall * (1 + grow) / 2; self.was += square; self.now += square * area(corners); self.leaf += square * leaf
+        for x, h in corners:
+            t = (h - FOOT) / (.985 - FOOT); q = x - .5
+            self.v.append(np.array([*at, 0]) + side * wide * q * (1 + (grow - 1) * t) + face * lean * t + np.array([0, 0, (tall + .012) * t - .012])); self.uv.append(((first + x * n) / TUFTS, (kind + h) / ROWS)); up = np.array([0, 0, 1]) + face * .35 * np.sign(lean) + side * q * .3; self.n.append(up / np.linalg.norm(up))
         self.f.append((b, b + 1, b + 3, b + 2))
     def make(self, name):
         m = bpy.data.meshes.new(name); m.from_pydata([tuple(p) for p in self.v], [], self.f); u = m.uv_layers.new(name='UVMap')
@@ -93,7 +112,7 @@ for k, sort in enumerate(SORTS):
             q = rng.normal(0, .14, 2) if k == 2 else rng.uniform(-.95, .95, 2)
             if np.hypot(*q) < (.34 if k == 2 else .95) and all(np.hypot(*(q - s)) > (.1 if k == 2 else .5) / math.sqrt(count) for s in spots): spots.append(q)
         for i, q in enumerate(spots): r = np.hypot(*q); p.card(rng, q, rng.uniform(0, math.tau), wide, sort[i % 4], rng.uniform(.45, 1.15) * (1 - .3 * r), rng.uniform(-.24, .24), None)
-        lods.append(p.make(f'grass_{k}_LOD{level}'))
+        lods.append(p.make(f'grass_{k}_LOD{level}')); print('CARDS', k, level, f'{p.was:.2f} -> {p.now:.2f} m2, holes {1 - p.leaf / p.was:.0%} -> {1 - p.leaf / p.now:.0%}')
     bpy.ops.object.select_all(action='DESELECT')
     for o in lods: o.select_set(True)
     print('TURF', k, [len(o.data.polygons) * 2 for o in lods], [round(d, 2) for d in lods[0].dimensions])

@@ -86,15 +86,18 @@ public class SummitStone : MonoBehaviour
             Voices.Play(sounds, place.position, 0.7f, 1.5f);
         }
 
-        // The hand holds the stone from the right, thumb on top and fingers round its far side, so that the eye sees what it carries.
-        const float size = 0.062f;
-        var facing = Quaternion.LookRotation(Quaternion.Euler(0, eye.eulerAngles.y - 25, 0) * Vector3.forward + Vector3.down * 0.35f) * Quaternion.Euler(0, 0, -65);
+        // The hand lies over the stone from the right, thumb on the near side and fingers round the far one.
+        var box = stone.GetComponentInChildren<Renderer>().localBounds;
+        var shape = stone.GetComponentInChildren<Renderer>().transform;
+        var half = Vector3.Scale(box.extents, shape.lossyScale);
+        float size = (half.x + half.y + half.z - Mathf.Max(half.x, half.y, half.z)) * 0.46f; // it is no cylinder: a little less than the mean of the two shorter ones
+        var yaw = Quaternion.Euler(0, eye.eulerAngles.y, 0);
         float open = 1 - Ease(0.18f, 0.24f, u) + Ease(0.76f, 0.82f, u);
-        var held = stone.position + Vector3.up * 0.01f;
-        var hold = u < 0.24f ? Vector3.Lerp(away, held, Ease(0, 0.22f, u)) : u < 0.8f ? held : Vector3.Lerp(held, away, Ease(0.8f, 1, u));
-        pose.Rotation = facing;
-        pose.Wrist = hold - facing * new Vector3(0, -size - 0.012f, 0.085f);
-        for (int f = 0; f < 5; f++) HandShape.Wrap(pose, 1, f, new HandShape.Bar { At = hold, Along = facing * Vector3.right, Radius = size, Half = 0.02f });
+        var held = shape.TransformPoint(box.center);
+        // From above and back up again: from the side the fingers went through it.
+        var over = held + Vector3.up * 0.1f;
+        var hold = u < 0.24f ? Vector3.Lerp(Vector3.Lerp(away, over, Ease(0, 0.16f, u)), held, Ease(0.12f, 0.22f, u)) : u < 0.8f ? held : Vector3.Lerp(Vector3.Lerp(held, over, Ease(0.8f, 0.88f, u)), away, Ease(0.84f, 1, u));
+        Hands.Fist(pose, 1, hold, yaw * new Vector3(-0.92f, 0, 0.38f), yaw * new Vector3(0.25f, 0.95f, -0.1f), size, 0.03f);
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) pose.Bend[f, j] = Mathf.Lerp(pose.Bend[f, j], HandShape.Loose(f, j, 1), open);
         pose.Shoulder = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.2f, -0.28f, -0.02f);
         pose.Shoulder -= eye.forward * Mathf.Max(0, Vector3.Dot(pose.Shoulder - eye.position, eye.forward) + 0.12f); // or one looks into the sleeve

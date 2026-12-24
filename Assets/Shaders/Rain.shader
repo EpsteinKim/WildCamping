@@ -36,6 +36,7 @@ Shader "WildCamping/Rain"
             float3 Light(float3 p, float3 v)
             {
                 float3 sky = EvaluateAmbientProbe(float3(0, 1, 0)) * 0.75 + EvaluateAmbientProbe(float3(0, -1, 0)) * 0.25;
+                sky = lerp(Luminance(sky), sky, 0.3); // the ambient probe is brown under low cloud, a drop is clear
                 float3 off = p - _Hearth.xyz;
                 // Drops between the eye and the light catch it most.
                 return (sky * 1.7 + _SunLight.rgb * (0.05 + 0.8 * pow(saturate(dot(v, _SunWay.xyz)), 6)) + float3(1, 0.4, 0.1) * _Hearth.w / (dot(off, off) + 0.5) * 0.05) * GetCurrentExposureMultiplier();
@@ -74,7 +75,10 @@ Shader "WildCamping/Rain"
                     float4 m = RainMeets(p.xz);
                     if (p.y < m.x || c.y < m.y) return None();
                     float far = 1 - smoothstep(7, 12, length(from.xz));
-                    return Line(p, _RainFall.xyz * own / 42, 0.0022 + 0.0022 * b.y, 0.62 * far, corner);
+                    // Most drops are fine and hardly seen, a few large ones catch the eye. All alike and white they were bars drawn on the picture.
+                    Mid o = Line(p, _RainFall.xyz * own / 42, 0.0014 + 0.002 * b.y, (0.12 + 0.3 * b.y * b.y) * far, corner);
+                    o.light *= 0.5; // it flies through the picture and is spread along its line: before a dark wall, where the eye opens, it shone like wire
+                    return o;
                 }
                 if (_Kind == 1)
                 {

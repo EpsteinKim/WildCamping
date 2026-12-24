@@ -1,11 +1,12 @@
 """Blender: what lies on the floor of a fir wood, for GroundCover: litter and moss that climb the foot of a trunk, litter with twigs and flakes of bark, fallen branches, seedlings, low shrubs.
 Tools/blender.sh --factory-startup -b -P Tools/make_floor.py -- <folder with the Poly Haven models> Assets/Art/Cover [picture.jpg]
 One picture for all but the seedlings and the shrubs (floor_d.png, floor_n.jpg), looked at from above: moss_01, dry_branches_medium_01 and bark_debris_01 laid by thousands on the litter of Assets/Art/Ground. Seedlings wear the boughs of Assets/Art/Trees/spruce_d.png, shrubs the sprigs of Assets/Art/Camp/bilberry_d.png."""
-import os, sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ast, os, sys
+here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here)
 from floor_parts import *
 from mathutils.kdtree import KDTree
 SIZE, METRES = 2048, 2.0
+SPRAYS = next(eval(compile(ast.Expression(n.value), 'sheets', 'eval')) for n in ast.parse(open(here + '/make_sprays.py').read()).body if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'SHEETS')['spruce'][1]
 TILES = {'ring': (0, 1.5, 2, .5), 'cone': (.05, .8, .22, .64), 'long': (1.5, .5, .5, 1), 'litter0': (0, 0, .75, .75), 'litter1': (.75, 0, .75, .75), 'bark': (1.5, 0, .5, .5)}  # left, bottom, width, height in metres
 # ---------------------------------------------------------------- the picture
 def place(name, edge):
@@ -104,30 +105,35 @@ def branch(ks, wants):
         got.append(p)
     return got
 def seedling(seed, high):
-    k = np.random.default_rng(seed); got = [Piece() for _ in range(3)]; h = .12 * high; turn = 0
-    stem = lambda z: V(.02 * math.sin(z * 5), .02 * math.cos(z * 4), z)
-    while h < high * .93:
-        t = h / high; turn += 1.1
+    """A spruce some knee high: an upright stem in needles, five branches to a whorl, a hand and a half between the whorls, short ones at the top that reach up, long ones below that lie out. Sprays of SHEETS (make_sprays.py), drawn for this size."""
+    k = np.random.default_rng(seed); got = [Piece() for _ in range(3)]; stem = lambda z: V(.012 * math.sin(z * 5), .012 * math.cos(z * 4), z); tile = SPRAYS
+    for n, (z, long, rise) in enumerate(((.09, .33, .12), (.23, .36, .25), (.37, .29, .45), (.50, .21, .7), (.62, .13, 1.0))):
         for i in range(5):
-            a = turn + (i + k.uniform(-.2, .2)) * math.tau / 5; l = high * (.42 * (1 - t) ** .8 + .06) * k.uniform(.75, 1.15); o = V(math.cos(a), math.sin(a), 0); s = V(-math.sin(a), math.cos(a), 0); rise = .5 + .7 * t; left = .25 * (i % 2)
-            at = lambda u, v, o=o, s=s, l=l, h=h, rise=rise: stem(h) + o * l * u + s * l * .8 * (v - .5) + UP * l * (rise * u - .45 * u * u - .7 * abs(v - .5))
-            uv = lambda u, v, left=left: ((left + .25 * u), .25 * v); up = lambda u, v, o=o: tuple(o * .5 + UP * 1.0)
-            got[0].sheet(at, line(2), line(2), uv, up); got[1].sheet(at, line(1), line(2), uv, up)
-            if i % 5 < 3: got[2].sheet(at, line(1), line(1), uv, up)
-        h += high * .15 * (1 - .45 * t)
-    # Boughs lying level vanish from the side: from afar two boughs stood on end, crossed, are the tree. Near by they are the stem and what is dense about it: without them its whorls hung in the air.
-    for g, n, low, wide in zip(got, (2, 2, 2), (.03, .02, .02), (.4, .62, .72)):
-        for i in range(n): a = i * math.pi / n; d = V(math.cos(a), math.sin(a), 0); g.sheet(lambda u, v, d=d: stem(high * (low + (1.05 - low) * u)) + d * high * wide * (v - .5), line(1), line(1), lambda u, v, i=i: (.25 * i + .25 * u, .25 * v), lambda u, v: (0, 0, 1))
+            a = n * 2.4 + (i + k.uniform(-.2, .2)) * math.tau / 5; l = long * high / .8 * k.uniform(.8, 1.12); o, s = V(math.cos(a), math.sin(a), 0), V(-math.sin(a), math.cos(a), 0); x, y, w, h = tile[f'young{(i + n) % 2}' if l > .24 else f'young{2 + (i + n) % 2}']
+            foot = stem(z * high / .8 + k.uniform(-.015, .015)); half = l * h / w * 1.05
+            at = lambda u, v, o=o, s=s, l=l, foot=foot, rise=rise, half=half: foot + o * l * u * (1 - .15 * rise) + s * half * (v - .5) + UP * l * (rise * u - (.30 - .18 * rise) * u * u * 1.6 + .10 * u ** 4 - .25 * abs(v - .5) * half / l)
+            uv = lambda u, v, x=x, y=y, w=w, h=h: (x + w * u, y + h * v); up = lambda u, v, o=o: tuple(o * .5 + UP)
+            got[0].sheet(at, line(2 if n < 3 else 1), line(2), uv, up); got[1].sheet(at, line(1), line(2), uv, up)
+            x, y, w, h = tile['leader']; f = l * 1.6; got[0].sheet(lambda u, v, at=at: at(u, .5) + UP * .056 * (v - .45), line(2 if n < 3 else 1), line(1), lambda u, v, x=x, y=y, w=w, h=h, f=f: (x + w * (1 - f + f * u), y + h * v), up)  # needles stand all round a shoot: one card upright along each branch
+            if i % 5 < 4: got[2].sheet(at, line(1), line(1), uv, up)
+    x, y, w, h = tile['leader']  # the stem, upright from the ground to the tip; from afar a spray stood on end fills the middle
+    for p, rows in zip(got, (4, 2, 1)):
+        for i in range(2):
+            a = i * math.pi / 2 + .4; d = V(math.cos(a), math.sin(a), 0); p.sheet(lambda u, v, d=d: stem(high * (1.04 * v - .02)) + d * .062 * (u - .5) * (1.15 - .35 * v), line(1), line(rows), lambda u, v: (x + w * v, y + h * u), lambda u, v, d=d: tuple(d * (u - .5) + UP * .6))
+    for p in got[1:]:
+        for i in range(2):
+            a = i * math.pi / 2; d = V(math.cos(a), math.sin(a), 0); x, y, w, h = tile[f'young{i}']; p.sheet(lambda u, v, d=d: stem(high * v) + d * high * (.62 - .42 * v) * (u - .5), line(1), line(1), lambda u, v, x=x, y=y, w=w, h=h: (x + w * v, y + h * u), lambda u, v, d=d: tuple(d * (u - .5) + UP * .8))
     return got
 def shrub(seed):
-    """Low leafy growth, a hand to two high: sprigs of the scanned bilberry."""
-    k = np.random.default_rng(seed); got = []; sprigs = ((.05, .41, .505, .95, False), (.012, .26, .02, .45, True)) # left, right, bottom, top in bilberry_d.png; the second hangs there
-    stand = [(k.uniform(0, 6.3), .26 * math.sqrt(k.uniform(0, 1)), k.uniform(0, 6.3), k.uniform(.15, .8), k.uniform(.10, .19), i % 2) for i in range(16)]
-    for count, grow in ((16, 1), (9, 1.2), (4, 1.45)):
-        p = Piece()
-        for a, r, turn, lean, high, kind in stand[:count]:
-            l, r_, b, t_, hangs = sprigs[kind]; high *= grow; out = V(math.cos(turn), math.sin(turn), 0); side = V(-math.sin(turn), math.cos(turn), 0); foot = V(math.cos(a) * r, math.sin(a) * r, -.015); wide = high * (r_ - l) / (t_ - b)
-            p.sheet(lambda s, t: foot + side * wide * (s - .5) + (out * math.sin(lean) + UP * math.cos(lean)) * high * t, line(1), line(1), lambda s, t: (l + (r_ - l) * s, t_ - (t_ - b) * t if hangs else b + (t_ - b) * t), lambda s, t: tuple(out * .3 + UP))
+    """Low leafy growth, a hand to two high: two strips of bilberry thicket (bush0, bush1 of make_sprays.py), each bent in the middle. Strips of neighbours cross and close the patch."""
+    k = np.random.default_rng(seed); got = []; stand = [(k.uniform(0, 6.3), .07, k.uniform(.12, .5), 'bush0'), (k.uniform(0, 6.3), .07, k.uniform(.12, .5), 'bush1')]
+    for count, grow in ((2, 1), (1, 1.3), (1, 1.32)):
+        p = Piece(); fold = .55 if grow < 1.32 else 0
+        for a, r, lean, tile in stand[:count]:
+            x, y, w, h = SPRAYS[tile]; out = V(math.cos(a), math.sin(a), 0); side = V(-out[1], out[0], 0); b = len(p.v)
+            for s, t in ((.14, 0), (.5, 0), (.86, 0), (1, .45), (.76, 1), (.5, 1), (.24, 1), (0, .45)) if fold else ((.04, 0), (.96, 0), (.82, 1), (.18, 1)):
+                p.v.append(out * (r + fold * .33 * abs(s - .5)) + side * .33 * grow * (s - .5) + (out * math.sin(lean) + UP * math.cos(lean)) * .155 * grow * t - UP * .005); p.uv.append((x + w * s, y + h * t)); p.n.append(out * .3 + side * (s - .5) * .5 + UP)
+            p.f += [(b, b + 1, b + 5, b + 6, b + 7), (b + 1, b + 2, b + 3, b + 4, b + 5)] if fold else [(b, b + 1, b + 2, b + 3)]
         got.append(p)
     return got
 UP = V(0, 0, 1)

@@ -459,6 +459,50 @@ public static class NightCheck
         Stand(from, Quaternion.LookRotation(new Vector3(brook.x - from.x, 0, brook.y - from.z)).eulerAngles.y, 8);
     }
 
+    /// Afloat 25 m out at noon with someone rowing (HandsCheck.Chores): a stroke in five pictures, the eye turned down along the right side, to the oar and what the water mirrors of the hull.
+    public static void Row()
+    {
+        Open("row", 12, _ => true);
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        Call(boat, "Awake");
+        boat.Crewed = true; // or it is held where it lies
+        boat.Lay(new Pose(new Vector3(shore.x - 25, 0, shore.z), Quaternion.Euler(0, -50, 0)));
+        player.transform.rotation = Quaternion.Euler(0, -50, 0);
+        typeof(Rower).GetProperty("Under").SetValue(null, boat);
+        var rower = player.AddComponent<Rower>();
+        rower.boat = boat;
+        rower.Begin(camper);
+        Set(rower, "act", System.Enum.Parse(typeof(Rower).GetNestedType("Act", Own), "Row"));
+        Set(rower, "yawWas", boat.Sim.Yaw);
+        boat.Stowed = 0;
+        foreach (var w in Object.FindObjectsByType<WaterSurface>()) w.decalRegionAnchor = cam.transform; // only play mode follows the camera by itself
+        // Wildlife stands still here, so its rings and drops are moved on by hand.
+        var life = Object.FindAnyObjectByType<Wildlife>();
+        Set(boat, "life", life); // its Start does this
+        var rings = life.Get<Rings>();
+        Set(rings, "wait", float.MaxValue); // no rises
+        var drops = (ParticleSystem)rings.GetType().GetField("spray", Own).GetValue(rings);
+        float dipped = -1, lifted = -1;
+        boat.Dipped += (_, _) => (dipped, lifted) = (0, -1);
+        boat.Lifted += (_, _) => lifted = 0;
+        void Go()
+        {
+            boat.Sim.Row(1, 1); boat.Tick(Dt); cam.transform.localRotation = Quaternion.Euler(38, 80, 0); Call(rower, "Sit", Dt); rower.Tick(Dt, default); hands.Draw(Dt);
+            rings.Tick(Dt); drops.Simulate(Dt, true, false, false);
+            if (dipped >= 0) dipped += Dt;
+            if (lifted >= 0) lifted += Dt;
+        }
+        for (float t = 0; t < 6; t += Dt) Go();
+        foreach (var (name, when) in new (string, System.Func<bool>)[] { ("0-dip", () => dipped is > 0.05f and < 0.1f), ("1-drive", () => dipped > 0.5f && lifted < 0), ("2-lift", () => lifted is > 0.08f and < 0.13f), ("3-drip", () => lifted > 0.4f), ("4-back", () => lifted > 0.8f) })
+        {
+            for (int i = 0; i < 600 && !when(); i++) Go();
+            Shot(name);
+        }
+        typeof(Rower).GetProperty("Under").SetValue(null, null);
+        Debug.Log($"NIGHT SEEN {Path.GetFullPath(folder)}, {boat.Sim.Speed:0.0} m/s");
+    }
+
     /// Seated 25 m out, looking along the shore.
     static void InBoat()
     {

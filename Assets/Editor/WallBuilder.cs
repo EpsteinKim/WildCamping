@@ -99,6 +99,7 @@ public static class WallBuilder
         crags.player = player.transform;
         crags.faces = Pitches.Select(p => Shell(p.name, root, p.foot, Quaternion.LookRotation(-p.into), 1)).Concat(Outcrops(root)).ToArray(); // the models look along their own +z
         Rubble(root);
+        Blocks(root);
         Waymarks(root);
         var beds = root.gameObject.AddComponent<Bivouacs>();
         beds.sleeper = player.GetComponent<Sleeper>();
@@ -385,7 +386,7 @@ public static class WallBuilder
         m.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Climb/{scan}_d.jpg"));
         m.SetTexture("_NormalMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Climb/{scan}_n.jpg"));
         // Whatever the mountain has, or the faces would stand out from it.
-        foreach (var map in new[] { "_GroundNoise", "_GroundShape" }) m.SetTexture(map, ground.materialTemplate.GetTexture(map));
+        foreach (var map in new[] { "_GroundNoise", "_GroundShape", "_GroundCrag" }) m.SetTexture(map, ground.materialTemplate.GetTexture(map));
         foreach (var layer in new[] { "Rock", "Cliff" })
             foreach (var map in new[] { "D", "N", "M" }) m.SetTexture($"_{layer}{map}", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Ground/{layer.ToLower()}_{map.ToLower()}.jpg"));
         m.SetFloat("_Smoothness", 0.2f);
@@ -459,6 +460,47 @@ public static class WallBuilder
             }
     }
 
+    /// Blocks along the broken edges of the beds on the lowest 75 m, where one stands before the wall and looks up: a slope that is only painted has too smooth an outline there.
+    static void Blocks(Transform root)
+    {
+        var data = ground.terrainData;
+        var put = new List<(Vector3 at, float size)>();
+        for (int i = 0; i < 6000 && put.Count < 110; i++)
+        {
+            var at = On(new Vector3(Sites.Foot.x + R(-65, 65), 0, Sites.Foot.y + R(9, 75)));
+            float size = 0.6f + Mathf.Pow(R(0, 1), 2.2f) * 2.8f, bed = Mathf.Repeat(at.y + at.x * 0.13f + 3 * Mathf.PerlinNoise(at.x / 17, at.z / 17), 9.5f);
+            if (bed > 1.8f && R(0, 1) > 0.05f || put.Any(b => Vector3.Distance(b.at, at) < (b.size + size) * 0.55f)) continue;
+            if (Vector2.Distance(new(at.x, at.z), Sites.Foot) < 17 + size || Ways.Any(o => o.Skip(1).Where((e, k) => Apart(at, o[k], e) < 2.4f + size * 1.2f).Any())) continue;
+            if (Pitches.Any(p => Vector3.Distance(p.foot + Vector3.up * p.high / 2, at) < p.high / 2 + p.wide / 2 + size)) continue;
+            var up = data.GetInterpolatedNormal((at.x - ground.transform.position.x) / data.size.x, (at.z - ground.transform.position.z) / data.size.z);
+            var block = Stone(root, at, size).transform;
+            block.SetPositionAndRotation(at - 0.5f * size * up, Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, R(0, 360), 0)); // it grows out of the slope: higher, the large ones hung over it
+            foreach (var r in block.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = TarnBuilder.Of(r.sharedMaterial, "wall_", new Color(0.8f, 0.73f, 0.62f)); // of the wall's own brown
+            put.Add((at, size));
+        }
+        // What broke off in one piece rolled furthest: the largest lie along the lower rim of the fan one walks up.
+        int walls = put.Count, res = data.alphamapWidth;
+        const int wide = 260;
+        int left = Mathf.RoundToInt((Sites.Foot.x - wide / 2 - ground.transform.position.x) / data.size.x * res), low = Mathf.RoundToInt((Sites.Foot.y - 150 - ground.transform.position.z) / data.size.z * res), many = Mathf.RoundToInt(wide / data.size.x * res);
+        var paint = data.GetAlphamaps(left, low, many, many);
+        float Gravel(Vector3 at) => paint[Mathf.Clamp(Mathf.RoundToInt((at.z - ground.transform.position.z) / data.size.z * res) - low, 0, many - 1), Mathf.Clamp(Mathf.RoundToInt((at.x - ground.transform.position.x) / data.size.x * res) - left, 0, many - 1), 3];
+        for (int i = 0; i < 9000 && put.Count < walls + 60; i++)
+        {
+            var at = On(new Vector3(Sites.Foot.x + R(-wide / 2 + 12, wide / 2 - 12), 0, Sites.Foot.y + R(-138, 0)));
+            var up = data.GetInterpolatedNormal((at.x - ground.transform.position.x) / data.size.x, (at.z - ground.transform.position.z) / data.size.z);
+            float size = 0.4f + Mathf.Pow(R(0, 1), 2.5f) * 1.7f;
+            if (up.y > 0.99f || Gravel(at) < 0.4f || Gravel(at + 9 * new Vector3(up.x, 0, up.z).normalized) > 0.3f && R(0, 1) > 0.04f) continue;
+            if (put.Any(b => Vector3.Distance(b.at, at) < (b.size + size) * 0.6f)) continue;
+            var block = Stone(root, at, size).transform;
+            block.position = at - 0.25f * size * up;
+            foreach (var r in block.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = TarnBuilder.Of(r.sharedMaterial, "wall_", new Color(0.8f, 0.73f, 0.62f));
+            put.Add((at, size));
+        }
+        if (put.Count < walls + 30) Debug.LogError($"WALL only {put.Count - walls} blocks at the foot of the fan");
+        long Count(int level) => root.GetComponentsInChildren<LODGroup>().Where(g => g.name.StartsWith("rock_")).TakeLast(put.Count).Sum(g => (long)g.GetLODs()[level].renderers.Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3));
+        Debug.Log($"WALL blocks {walls} and {put.Count - walls}, triangles {Count(0)} {Count(1)} {Count(2)}");
+    }
+
     /// Whoever was here before set up a few stones where the way leaves the foot of the wall and where each pitch begins.
     static void Waymarks(Transform root)
     {
@@ -510,20 +552,30 @@ public static class WallBuilder
 
     static void Summit(Transform root, GameObject player)
     {
-        var cairn = GameObject.Find("cairn");
+        // The one up there: seventeen beside the paths have the same name, and the stone had come to one of those.
+        float Off(Component c) => new Vector2(c.transform.position.x - Sites.Summit.x, c.transform.position.z - Sites.Summit.y).sqrMagnitude;
+        var cairn = Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None).Where(c => c.name == "cairn").OrderBy(Off).First().gameObject;
         // It is taller than a man: the stone goes on a step of its side, at the height of the chest, on the side where one arrives.
         var foot = cairn.transform.position;
         var top = foot + Vector3.up * 1.2f;
-        float best = 0;
+        float best = float.MinValue;
+        var pile = cairn.GetComponent<Collider>();
         Physics.SyncTransforms();
-        for (float r = 0.3f; r < 1.6f; r += 0.03f)
-            for (int k = -10; k <= 10; k++)
+        for (float r = 0.3f; r < 1.6f; r += 0.02f)
+            for (int k = -15; k <= 15; k++)
             {
-                var way = Quaternion.Euler(0, k * 6, 0) * Vector3.forward;
-                if (!cairn.GetComponent<Collider>().Raycast(new Ray(foot + way * r + Vector3.up * 1.6f, Vector3.down), out var hit, 1) || hit.normal.y < 0.6f) continue;
-                // Level and far out is best; nothing may hang over it.
+                var way = Quaternion.Euler(0, k * 4, 0) * Vector3.forward;
+                if (!pile.Raycast(new Ray(foot + way * r + Vector3.up * 1.6f, Vector3.down), out var hit, 1) || hit.normal.y < 0.6f) continue;
+                // Level and far out is best, with room behind and above for the stone and the hand on it, and rock under its outer half too.
+                // Looked at from outside: a ray that starts within the pile meets steps in there as well.
                 float worth = hit.normal.y + r * 0.6f - Mathf.Abs(hit.point.y - foot.y - 1.2f) * 0.8f;
-                if (worth <= best || cairn.GetComponent<Collider>().Raycast(new Ray(hit.point + Vector3.up * 0.02f, Vector3.up), out _, 0.25f)) continue;
+                foreach (var (over, up, cost) in new[] { (0.04f, 0, 1.5f), (0.1f, 0, 1), (0.17f, 0, 1), (0.24f, 0, 0.5f), (0.15f, 0.6f, 0.5f) })
+                {
+                    var back = way + Vector3.up * up;
+                    if (pile.Raycast(new Ray(hit.point + Vector3.up * over + back * 2, -back), out _, 2.05f * back.magnitude)) worth -= cost;
+                }
+                if (!pile.Raycast(new Ray(hit.point + way * 0.04f + Vector3.up * 0.05f, Vector3.down), out _, 0.09f)) worth -= 0.5f;
+                if (worth <= best) continue;
                 best = worth;
                 top = hit.point;
             }
@@ -537,7 +589,12 @@ public static class WallBuilder
         var size = mine.stone.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.size;
         mine.stone.localScale = Vector3.one * (0.15f / Mathf.Max(size.x, size.y, size.z));
         mine.stone.position = On(mine.stone.position, 0.02f);
-        mine.place = new Pose(top + Vector3.down * 0.005f, Quaternion.Euler(3, 130, -4));
+        // It rests on its lowest point, wherever its pivot is.
+        var ground_ = mine.stone.rotation;
+        mine.stone.rotation = Quaternion.Euler(3, 130, -4);
+        mine.place = new Pose(top + Vector3.up * (mine.stone.position.y - mine.stone.GetComponentInChildren<Renderer>().bounds.min.y - 0.01f), mine.stone.rotation);
+        mine.stone.rotation = ground_;
+        Debug.Log($"SUMMIT stone laid {top.y - foot.y:0.00} m up, {Vector3.ProjectOnPlane(top - foot, Vector3.up).magnitude:0.00} m out, worth {best:0.00}");
         mine.hand = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Hands/arm_R.prefab").GetComponent<Arm>();
         mine.sounds = Clips("Camp/log_");
     }

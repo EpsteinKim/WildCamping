@@ -12,7 +12,7 @@
 
 "Boletus edulis mushroom" by JevinJones, https://sketchfab.com/3d-models/d4ce6c6ce6e5449485936f9efb46a97c, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, recoloured.
 
-"Blueberry" by rufusrockwell, https://sketchfab.com/3d-models/2d6ec794ac5c45939a7f23cb9d219e10, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, joined into a low bush.
+"Blueberry" by rufusrockwell, https://sketchfab.com/3d-models/2d6ec794ac5c45939a7f23cb9d219e10, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, joined into a low bush; its sprigs laid into pictures of undergrowth.
 
 수첩의 물고기 그림도 이 물고기 스캔으로 그렸습니다.
 ---
@@ -34,6 +34,7 @@
 
 "Water Step Splashes (Yo Frankie!)" by Blender Foundation, https://opengameart.org/content/water-step-splashes-yo-frankie, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modified: filtered, mixed with other splashes, level changed.
 "Surface of Yakisugi" by japanese_craft_construction, https://commons.wikimedia.org/wiki/File:Surface_of_Yakisugi.jpg, licensed under CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/). Modified: cropped, made to repeat, turned into maps of cracks, ash and slope, and laid on the coals.
+"Spargel Zander Kartoffeln" by Benreis, https://commons.wikimedia.org/wiki/File:Spargel_Zander_Kartoffeln.JPG, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modified: the fried skin cropped, its relief, browning and shine taken apart into a pattern for cooked fish skin.
 ---
 # 글꼴
 고운바탕 (Gowun Batang)

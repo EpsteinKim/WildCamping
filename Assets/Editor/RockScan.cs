@@ -395,7 +395,7 @@ public static class RockScan
         Debug.Log($"ROCKS SCANNED {list.Count} finds in {Path.GetFullPath(folder)}");
     }
 
-    /// Pictures from the places in Logs/rocks/views.txt: name, eye x y z, looked at x y z, twenty at most. "g1.65" is that far above the ground there. A line "hour 17.5" sets the clock for those after it (38: the first rain), "fire" lights the camp's.
+    /// Pictures from the places in Logs/rocks/views.txt: name, eye x y z, looked at x y z, twenty at most. "g1.65" is that far above the ground there. A line "hour 17.5" sets the clock for those after it (38: the first rain), "fire" lights the camp's. A name that ends in "strip" gives eight pictures, 0.1 s apart. How far the first eye stands from the fall decides for all whether its near or far water is drawn.
     public static void Look()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
@@ -403,8 +403,10 @@ public static class RockScan
         ground = GameObject.Find("Ground").GetComponent<Terrain>();
         WaterLevel.Tell();
         if (File.ReadLines("Logs/rocks/views.txt").First() == "stream") { StreamBuilder.Again(ground); Physics.SyncTransforms(); } // its rock and stones anew, unsaved
+        if (File.ReadLines("Logs/rocks/views.txt").First() == "cliff") { ClimbBuilder.Again(ground); Physics.SyncTransforms(); } // the practice cliff
         var at = ground.transform.position;
-        Shader.SetGlobalTexture("_GroundHeights", ground.terrainData.heightmapTexture); // as Rain.Awake
+        Shader.SetGlobalTexture("_GroundHeights", ground.terrainData.heightmapTexture); // as Rain.Tell
+        Shader.SetGlobalTexture("_GroundPaint", ground.terrainData.alphamapTextures[0]);
         Shader.SetGlobalVector("_GroundPlace", new Vector4(at.x, at.z, ground.terrainData.size.x, at.y));
         var cover = Object.FindAnyObjectByType<GroundCover>();
         const System.Reflection.BindingFlags hidden = (System.Reflection.BindingFlags)36;
@@ -417,15 +419,22 @@ public static class RockScan
         string folder = "Logs/rocks/views"; Directory.CreateDirectory(folder);
         cam.targetTexture = target;
         int frames = 24;
-        // The fall's two sheets, which the running game draws by itself (Stream.Draw), without drops and spray.
+        // The falling water, which the running game draws by itself.
         var stream = Object.FindAnyObjectByType<Stream>();
-        Vector3 foot = new(Brook.Foot.x, Brook.Floor, Brook.Foot.y), face = new(Brook.Face.x, 0, Brook.Face.y);
-        float high = Brook.Lip - Brook.Floor;
-        Shader.SetGlobalVector("_FallFoot", new Vector4(foot.x, foot.y, foot.z, high));
-        Shader.SetGlobalVector("_FallRight", new Vector3(Brook.Right.x, 0, Brook.Right.y));
-        Shader.SetGlobalVector("_FallFace", new Vector4(face.x, 0, face.z, Brook.Landing));
-        Shader.SetGlobalVector("_Brook", new Vector4(0.85f, 40, 34, 0));
-        StreamBuilder.Put(null, "Sheets to look at", (Mesh)typeof(Stream).GetField("sheets", (System.Reflection.BindingFlags)52).GetValue(stream), (Material)typeof(Stream).GetField("sheet", (System.Reflection.BindingFlags)52).GetValue(stream), false);
+        void Tell(string what, params object[] with) => typeof(Stream).GetMethod(what, hidden).Invoke(stream, with);
+        Tell("Start");
+        Shader.SetGlobalVector("_FallWind", new Vector4(1, 0.4f));
+        float time = 40;
+        bool drawn = false;
+        void Draw(int many)
+        {
+            for (int i = 0; i < many; i++, time += 1 / 60f)
+            {
+                Shader.SetGlobalVector("_Brook", new Vector4(0.85f, time, time * 0.85f, 0));
+                MirrorBuilder.Fresh();
+                cam.Render();
+            }
+        }
         var fire = Object.FindAnyObjectByType<Campfire>();
         fire.Begin();
         foreach (var line in File.ReadAllLines("Logs/rocks/views.txt"))
@@ -439,12 +448,8 @@ public static class RockScan
                 // What the running game tells the shaders of the sun (Campfire, Stream).
                 typeof(Campfire).GetField("sun", hidden).SetValue(fire, RenderSettings.sun);
                 typeof(Campfire).GetMethod("LightSmoke", hidden).Invoke(fire, new object[] { 0f });
-                Shader.SetGlobalVector("_FallSun", Shader.GetGlobalVector("_SunLight"));
-                var way = -RenderSettings.sun.transform.forward;
-                float Lit(int i) => way.y > 0 && Physics.Raycast(foot + face * (Brook.Landing + 1.5f) + Vector3.up * (high * (1 - i * 0.5f) + (i == 2 ? 1.5f : -1)), way, 400) ? 0 : 1;
-                Shader.SetGlobalVector("_FallWay", way);
+                Tell("Light", true);
                 Shader.SetGlobalFloat("_Wetness", Weather.Now.Rain > 0.05f ? 1 : 0); // as Rain, once it has rained a while
-                Shader.SetGlobalVector("_FallShade", new Vector4(Lit(0), Lit(1), Lit(2)));
                 continue;
             }
             if (w[0] == "fire") { for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i], fire.transform.position + Vector3.up * 0.5f, Quaternion.identity).transform); fire.Light(); for (int i = 0; i < 1800; i++) fire.Tick(1 / 30f); frames = 24; continue; }
@@ -456,12 +461,19 @@ public static class RockScan
             cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(to - eye));
             Object.FindAnyObjectByType<Trees>().Spawn();
             for (int i = 0; i < 4; i++) grow.Invoke(cover, null);
-            BodyCheck.Render(cam, frames);
+            // Once a run: outside play mode what is handed to Graphics stays for all pictures after it, and a call for each frame laid the fall over itself dozens of times, a white wall in smoke.
+            if (!drawn) Tell("Draw", Vector3.Distance(eye, Brook.Pool));
+            drawn = true;
+            Draw(frames);
             frames = 7;
-            RenderTexture.active = target;
-            shot.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); shot.Apply();
-            File.WriteAllBytes($"{folder}/{w[0]}.jpg", shot.EncodeToJPG(90));
-            RenderTexture.active = null;
+            for (int i = 0; i < (w[0].EndsWith("strip") ? 8 : 1); i++)
+            {
+                if (i > 0) Draw(6);
+                RenderTexture.active = target;
+                shot.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); shot.Apply();
+                File.WriteAllBytes($"{folder}/{w[0]}{(i > 0 ? i : "")}.jpg", shot.EncodeToJPG(90));
+                RenderTexture.active = null;
+            }
             Debug.Log("LOOKED " + w[0]);
         }
         cam.targetTexture = null;

@@ -1329,7 +1329,8 @@ public partial class Angler : MonoBehaviour
         if (letting < free && Borne > 0) going = Quaternion.Euler(0, -60 * Borne, 0) * headed; // from ahead to the left across the view, or the arm hides it
         var rest = bank + Vector3.down * (0.05f + fish.Length * 0.13f) + going * (fish.Length * (Eel ? 0.3f : 0.42f));
         rest.y = Mathf.Max(rest.y, SeenBed(rest - going * (fish.Length * 0.4f)) + 0.06f + fish.Length * 0.1f); // room for the hand under it
-        if (StaysHeld) fish.Current = letting < free ? going * (-1.5f * fish.Length * Mathf.InverseLerp(free - 0.8f, free, letting)) : default; // its tail begins to work before it goes
+        fish.Rounded = InArms && letting < free ? 1.3f * Mathf.Sin(1.2f * letting) * sunk : 0;
+        if (StaysHeld) (fish.Current, fish.Rounded) = letting < free ? (going * (-1.5f * fish.Length * Mathf.InverseLerp(free - 0.8f, free, letting)), (2 + 2.2f * Mathf.Cos(1.4f * (letting - Hookless - 1.4f))) * Borne) : default; // round the hand and slowly straight again; its tail begins to work before it goes
         if (letting < free)
         {
             float t = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, Down, letting));

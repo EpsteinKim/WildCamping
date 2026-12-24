@@ -233,7 +233,7 @@ public class Fish : MonoBehaviour
             bool bright = one < 0.12f;
             for (int i = 0; i < skins.Length; i++) if (!thin[i]) skins[i].SetTexture("_BaseColorMap", bright ? dress : plain[i]);
         }
-        (Life, hanging, moved, Tired, leaveLeft, Current) = (1, false, false, 0, 0, Vector3.zero);
+        (Life, hanging, moved, Tired, leaveLeft, Current, Rounded) = (1, false, false, 0, 0, Vector3.zero, 0);
         (applied, spinning, rolled, bank, turn, taking) = (0, 0, 0, 0, 0, 0); // the body may have been another fish a moment ago
         transform.rotation = Quaternion.LookRotation(transform.forward); // and lost in the middle of a roll
         Wet(1);
@@ -327,7 +327,7 @@ public class Fish : MonoBehaviour
         for (int k = 0; k < Bones; k++)
         {
             float t = (k + 1f) / Bones;
-            aim[k] = Mathf.Sin(phase - t * gait.waves) * strength * Mathf.Lerp(gait.front, gait.back, Mathf.Pow(t, gait.grows)) + shake * 9 * (1 - t * 0.5f) - turn * 0.035f;
+            aim[k] = Mathf.Sin(phase - t * gait.waves) * strength * Mathf.Lerp(gait.front, gait.back, Mathf.Pow(t, gait.grows)) + shake * 9 * (1 - t * 0.5f) - turn * 0.035f - Rounded;
         }
         rowing = Mathf.Clamp01(1.4f - lengths * 0.5f) * (1 - 0.6f * fight);
         Breathe(dt, 3.2f + 3 * fight, 3 + 6 * fight);
@@ -373,6 +373,8 @@ public class Fish : MonoBehaviour
 
     /// How the water it swims in moves, m/s (a brook's current, Brook.Drift); zero in still water. Set by whoever moves it, each frame.
     public Vector3 Current { get; set; }
+    /// Degrees at each joint, its tail to its right: how it lies bent round the hand that bears it in the water.
+    public float Rounded { get; set; }
 
     float taking, takeHow = 1;
     /// It takes the bait: the mouth opens wide and shuts within half a second, the head lifting a little. `how` below 1: a nibble, a small pluck at it.

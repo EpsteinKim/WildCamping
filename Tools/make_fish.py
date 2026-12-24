@@ -1237,6 +1237,8 @@ for name in args[2:] or FISH:
     if name in GAPE or name in LIPS:  # the skin that turns in at the lips, and the thin end of the body between the rays of the tail, are seen edge on: they mirrored the whole sky, white
         shade = shade * (1 - (.5 if name == 'carp' else .85) * (used & ~sheets) * np.exp(-((at[..., 2] - lipline(name, shape, at[..., 1])) / .0032) ** 2) * (1 - ramp(at[..., 1], (GAPE if name in GAPE else LIPS)[name][0], (GAPE if name in GAPE else LIPS)[name][0] + .006)))
     shade = shade * (1 - (.8 if name == 'catfish' else .15) * ending)
+    if name == 'catfish':  # slivers of the torn lower edge stand every way over its long fin and mirrored the sky as a white broken seam
+        edge_ = (used & ~sheets) * ramp(at[..., 1], .55, .62) * (1 - ramp((at[..., 2] - np.interp(at[..., 1], shape[0], shape[1])) / np.interp(at[..., 1], shape[0], shape[2] - shape[1]), .05, .13)); shade = shade * (1 - .95 * edge_); c = c * (1 - .55 * edge_)[..., None]
     shade[inside] = dim  # as wet as it is, a mouth open to the sky was a white plate
     f_ = np.concatenate([np.where(grown(sheets, 10)[..., None], c, c[sheets].mean(0)), clear[..., None]], -1).astype(np.float32); save(f'{name}_f', sum(f_[i::size // 1024, k::size // 1024] for i in range(size // 1024) for k in range(size // 1024)) / (size // 1024) ** 2)
     save(f'{name}_d', c, 'JPEG'); save(f'{name}_n', normal, 'JPEG')

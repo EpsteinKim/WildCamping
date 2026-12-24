@@ -647,7 +647,7 @@ public static class LandingCheck
         var readable = new RenderTexture(256, 256, 0); Graphics.Blit(mask, readable); RenderTexture.active = readable;
         var small = new Texture2D(256, 256, TextureFormat.RGBA32, false); small.ReadPixels(new Rect(0, 0, 256, 256), 0, 0); RenderTexture.active = null;
         var px = small.GetPixels(); Debug.Log($"LANDING trout mask mean r {px.Average(c => c.r):0.00} g(ao) {px.Average(c => c.g):0.00} b {px.Average(c => c.b):0.00} a(smooth) {px.Average(c => c.a):0.00}, g below 0.5 on {px.Count(c => c.g < 0.5f) * 100 / px.Length}%");
-        Debug.Log($"LANDING skins: {string.Join(", ", skins.Select(m => $"{m.name} smooth {m.GetFloat("_Smoothness"):0.00} coat {m.GetFloat("_CoatMask"):0.00} base {m.GetColor("_BaseColor")}"))}");
+        Debug.Log($"LANDING skins: {string.Join(", ", skins.Select(m => $"{m.name} smooth {m.GetFloat("_SmoothnessRemapMax"):0.00} coat {m.GetFloat("_CoatMask"):0.00} base {m.GetColor("_BaseColor")}"))}");
         var dryField = typeof(Fish).GetMethod("Wet", BindingFlags.NonPublic | BindingFlags.Instance);
         var eye = cam.transform.position;
         void Four(string where, Vector3 at, Vector3 from, float lens)

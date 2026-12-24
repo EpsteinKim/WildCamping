@@ -195,7 +195,7 @@ public class Fish : MonoBehaviour
     {
         if (skins != null) return;
         skins = GetComponentsInChildren<Renderer>(true).SelectMany(r => r.materials).ToArray();
-        smooth = skins.Select(m => m.HasProperty("_Smoothness") ? m.GetFloat("_Smoothness") : 0.5f).ToArray();
+        smooth = skins.Select(m => m.HasProperty("_SmoothnessRemapMax") ? m.GetFloat("_SmoothnessRemapMax") : 1).ToArray(); // with a mask map HDRP does not read _Smoothness
         coat = skins.Select(m => m.HasProperty("_CoatMask") ? m.GetFloat("_CoatMask") : 0).ToArray();
         through = skins.Select(m => m.HasProperty("_TransmissionMask") ? m.GetFloat("_TransmissionMask") : 0).ToArray();
         plain = skins.Select(m => m.HasProperty("_BaseColorMap") ? m.GetTexture("_BaseColorMap") : null).ToArray();
@@ -212,6 +212,8 @@ public class Fish : MonoBehaviour
         aired = now;
         Own();
         for (int i = 0; i < skins.Length; i++) if (thin[i]) skins[i].renderQueue = now ? 3000 : 2750; // HDRP: transparent, and before refraction
+        shownDry = -1;
+        Wet(0);
     }
 
     Vector3[] corner;
@@ -261,10 +263,12 @@ public class Fish : MonoBehaviour
         if (Mathf.Abs(dry - shownDry) < 0.02f) return;
         shownDry = dry;
         Own();
+        bool under = aired == false;
         for (int i = 0; i < skins.Length; i++)
         {
-            skins[i].SetFloat("_Smoothness", Mathf.Lerp(Mathf.Min(0.92f, smooth[i] + (thin[i] ? 0.1f : 0.32f)), smooth[i] * 0.7f, dry));
-            if (skins[i].HasProperty("_CoatMask")) skins[i].SetFloat("_CoatMask", Mathf.Lerp(thin[i] ? 0.15f : Mathf.Min(0.85f, coat[i] * 1.7f), thin[i] ? 0 : 0.1f, dry));
+            // In the water nothing wet shines: water on a wet skin throws back a hundredth of what air does. What is left is the matt back and the soft silver of the flank.
+            skins[i].SetFloat("_SmoothnessRemapMax", under ? smooth[i] * 0.45f : Mathf.Lerp(smooth[i], smooth[i] * 0.7f, dry));
+            if (skins[i].HasProperty("_CoatMask")) skins[i].SetFloat("_CoatMask", under ? 0 : Mathf.Lerp(thin[i] ? 0.15f : Mathf.Min(0.85f, coat[i] * 1.7f), thin[i] ? 0 : 0.1f, dry));
         }
     }
 

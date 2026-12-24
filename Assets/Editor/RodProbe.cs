@@ -1431,6 +1431,114 @@ public static partial class TackleCheck
     public static void RodMeasures() => Measure(true, true, true);
     /// Only the fly casts, only the float casts.
     public static void RodFlyCasts() => Measure(false, true, false);
+    /// A forward cast let go too early (0.3 s into the back stroke) and too late (1.2 s after the line lay straight behind), with some 9 m of
+    /// line out after one false cast: eight pictures 0.15 s apart from the release, from the eye and from 8 m to the side on the water. Four sheets.
+    public static void RodFlyHurried() => Run("rods-flyhurried", 12, () =>
+    {
+        var shore = Shore();
+        const int w = 480, h = 270;
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var by = new GameObject("side eye", typeof(Camera), typeof(UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData)).GetComponent<Camera>();
+        by.CopyFrom(cam);
+        by.targetTexture = small;
+        var log = new System.Text.StringBuilder();
+        foreach (var (name, early) in new[] { ("early", true), ("late", false) })
+        {
+            UnityEngine.Random.InitState(5);
+            var way = Vector3.left;
+            Stand(shore + new Vector3(1.5f, 0, 0), shore + way * 12 + Vector3.up * 0.8f);
+            angler.TakeUp(Tackle.Fly, true);
+            cam.targetTexture = small; cam.fieldOfView = 60;
+            for (int i = 0; i < 90; i++) Step();
+            var line = Of<FlyLine>(angler, "cast");
+            // One false cast as a caster makes it, back until straight and forward, to have line out.
+            for (int stroke = 0; stroke < 2; stroke++)
+            {
+                angler.Hold = stroke == 0; float t = 0, from = 0;
+                for (; t - from < 0.45f || angler.Lifting is > 0 and < 1 || t - from < 1.7f && line.Straight < 0.8f; t += 1 / 60f) { Step(); if (angler.Lifting is > 0 and < 1) from = t; }
+            }
+            // The back stroke that is shown, let go early or late.
+            angler.Hold = true;
+            float held = 0;
+            if (early) for (; held < 0.3f; held += 1 / 60f) Step();
+            else
+            {
+                for (; held < 1.7f && !line.Ripe; held += 1 / 60f) Step();
+                for (float more = 0; more < 1.2f; more += 1 / 60f, held += 1 / 60f) Step();
+            }
+            var behind = line.Fly - player.transform.position;
+            log.Append($"\n  {name}: let go {held:0.00} s into the back stroke, straight {line.Straight:0.00}, the fly {Vector3.Dot(behind, way):0.0} m along the cast, {behind.y:0.0} m up, line {line.Length:0.0} m");
+            angler.Hold = false;
+            var eyeSheet = new Texture2D(w * 4, h * 2, TextureFormat.RGB24, false);
+            var sideSheet = new Texture2D(w * 4, h * 2, TextureFormat.RGB24, false);
+            for (int k = 0; k < 8; k++)
+            {
+                if (k > 0) for (int i = 0; i < 9; i++) Step();
+                BodyCheck.Render(cam, 8);
+                RenderTexture.active = small;
+                eyeSheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (1 - k / 4) * h);
+                RenderTexture.active = null;
+                var look = player.transform.position + Vector3.up * 1.6f;
+                var across = Vector3.Cross(way, Vector3.up);
+                by.transform.SetPositionAndRotation(look + across * 9 + Vector3.up * 0.5f, Quaternion.LookRotation(-across - Vector3.up * 0.05f));
+                BodyCheck.Render(by, 8);
+                RenderTexture.active = small;
+                sideSheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (1 - k / 4) * h);
+                RenderTexture.active = null;
+                var f = line.Fly - player.transform.position;
+                log.Append($"\n    {k * 0.15f:0.00} s: the fly {Vector3.Dot(f, way):0.0} m along the cast, {f.y:0.0} m up, straight {line.Straight:0.00}, wet {line.Wet}");
+            }
+            System.IO.File.WriteAllBytes($"{folder}/{name}-eye.jpg", eyeSheet.EncodeToJPG(88));
+            System.IO.File.WriteAllBytes($"{folder}/{name}-side.jpg", sideSheet.EncodeToJPG(88));
+            for (int i = 0; i < 400 && !line.Wet; i++) Step();
+            var lands = line.Fly - player.transform.position;
+            log.Append($"\n  {name}: the fly comes down {Vector3.Dot(lands, way):0.0} m along the cast, said \"{angler.Note}\"");
+            angler.Hold = false;
+            for (int i = 0; i < 120; i++) Step();
+        }
+        cam.targetTexture = rt;
+        Debug.Log("RODS fly hurried" + log);
+    });
+
+    /// How far the fly comes down for a forward cast let go at each moment of the back stroke, with some 9 m out after one false cast: early
+    /// (0.3 to 0.9 s into it), at the moment the line lies straight behind, and late (0.6 to 1.8 s after). No pictures.
+    public static void RodFlyTimings() => Run("rods-flytimings", 12, () =>
+    {
+        var shore = Shore();
+        var log = new System.Text.StringBuilder();
+        foreach (float when in new[] { 0.3f, 0.45f, 0.6f, 0.75f, 0.9f, -0.01f, -0.6f, -1.2f, -1.8f })
+        {
+            UnityEngine.Random.InitState(5);
+            var way = Vector3.left;
+            Stand(shore + new Vector3(1.5f, 0, 0), shore + way * 12 + Vector3.up * 0.8f);
+            angler.TakeUp(Tackle.Fly, true);
+            for (int i = 0; i < 90; i++) Step();
+            var line = Of<FlyLine>(angler, "cast");
+            for (int stroke = 0; stroke < 2; stroke++)
+            {
+                angler.Hold = stroke == 0; float t = 0, from = 0;
+                for (; t - from < 0.45f || angler.Lifting is > 0 and < 1 || t - from < 1.7f && line.Straight < 0.8f; t += 1 / 60f) { Step(); if (angler.Lifting is > 0 and < 1) from = t; }
+            }
+            angler.Hold = true;
+            float held = 0;
+            if (when > 0) for (; held < when; held += 1 / 60f) Step();
+            else
+            {
+                for (; held < 1.7f && !line.Ripe; held += 1 / 60f) Step();
+                for (float more = 0; more < -when; more += 1 / 60f, held += 1 / 60f) Step();
+            }
+            var at = line.Fly - player.transform.position;
+            angler.Hold = false;
+            float back = 0;
+            for (int i = 0; i < 480 && !line.Wet; i++) { Step(); back = Mathf.Min(back, Vector3.Dot(line.Fly - player.transform.position, way)); }
+            var lands = line.Fly - player.transform.position;
+            log.Append($"\n  {(when > 0 ? $"{when:0.00} s into the back stroke" : $"{-when:0.0} s after the line lay straight behind")} ({held:0.00} s): the fly {Vector3.Dot(at, way):0.0} m along the cast, comes down {Vector3.Dot(lands, way):0.0} m out, at most {-back:0.0} m behind, the line {line.Length:0.0} m, said \"{angler.Note}\"");
+            angler.Hold = false;
+            for (int i = 0; i < 120; i++) Step();
+        }
+        Debug.Log("RODS fly timings" + log);
+    });
+
     /// Where the fly comes down against where the eye aims: straight out and 20 degrees either side, with two strokes (some 8 m of line) and
     /// four (13 m), each let go when the line is straight behind and once early (a hurried stroke). No pictures.
     public static void RodFlyLandings() => Run("rods-flylandings", 12, () =>

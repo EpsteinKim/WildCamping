@@ -731,9 +731,15 @@ def moth():
                 a, b = (np.array([hermite(i / 8 * 3, [q[c] for q in side]) for c in (0, 1)]) for side in (lead, trail))
                 for t in (0, .5, 1): q = a * (1 - t) + b * t; pts.append((q[0] * g, q[1], z0 + .0012 * math.sin(i / 8 * 3))); uvs.append((i / 8 * .95 + .02, t * .9 + .05))
             f = [(i * 3 + j, i * 3 + j + 1, i * 3 + j + 4, i * 3 + j + 3) for i in range(8) for j in range(2)]; patch(pts, uvs, f if g < 0 else [q[::-1] for q in f], bone)
-    rings = [(-.0085, .0007), (-.007, .0018), (-.004, .0026), (0, .0025), (.004, .0021), (.009, .0012), (.011, .0003)]; pts = [(r * math.cos(k * math.tau / 8), y, r * .9 * math.sin(k * math.tau / 8)) for y, r in rings for k in range(8)]
-    patch(pts, [(.1 + .1 * k / 8, .2 + .1 * i) for i in range(len(rings)) for k in range(8)], [(i * 8 + k, i * 8 + (k + 1) % 8, i * 8 + 8 + (k + 1) % 8, i * 8 + 8 + k) for i in range(len(rings) - 1) for k in range(8)], 'root')
-    export('moth', s, (400,))
+    rings = [(-.0094, .0001), (-.0090, .0011), (-.0080, .0016), (-.0069, .0014), (-.0058, .0027), (-.0030, .0034), (.0002, .0029), (.0020, .0021), (.0060, .0021), (.0095, .0013), (.0118, .0001)]; pts = [(r * math.cos(k * math.tau / 8), y, r * .9 * math.sin(k * math.tau / 8)) for y, r in rings for k in range(8)]
+    patch(pts, [(.41 + .01 * i, .42 + .0002 * k) if i in (1, 2) and k in (0, 4) else (.1 + .1 * k / 8, .2 + .06 * i) for i in range(len(rings)) for k in range(8)], [(i * 8 + 8 + k, i * 8 + 8 + (k + 1) % 8, i * 8 + (k + 1) % 8, i * 8 + k) for i in range(len(rings) - 1) for k in range(8)], 'root')
+    # Feelers, and fur that breaks the outline of breast and tail.
+    for g in (1, -1):
+        patch([(.0006 * g, -.0090, .0010), (.0008 * g, -.0086, .0010), (.0046 * g, -.0137, .0024), (.0047 * g, -.0133, .0024), (.0100 * g, -.0150, .0020)], [(.62, .1), (.64, .1), (.62, .16), (.64, .16), (.63, .22)], [f if g > 0 else f[::-1] for f in ((0, 1, 3, 2), (2, 3, 4))], 'root')
+    for i in range(44):
+        y = rng.uniform(-.0062, .0015) if i < 30 else rng.uniform(.0085, .0112); r = np.interp(y, *zip(*rings)) * .92; w = rng.uniform(0, math.tau); d = np.array([math.cos(w), 0, .9 * math.sin(w)]); side = np.array([-math.sin(w), 0, math.cos(w)]) * .00045; q = d * r + (0, y, 0)
+        patch([q - side, q + side, q + d * .0004 + (0, .0017, 0)], [(.3, .3), (.32, .3), (.36, .2 + .5 * rng.random())], [(0, 2, 1)], 'root')
+    export('moth', s, (600,))
 
 os.makedirs(out, exist_ok=True)
 for f in (crow, loon, songbird, raptor, hare, deer, damselfly, moth):

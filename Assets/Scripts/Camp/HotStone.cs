@@ -291,20 +291,20 @@ public class HotStone : Chore
     Vector3 Middle(Shown s, int i) => s.bodies[i].TransformPoint(s.middle);
     static void Set(Shown s, int i, Vector3 middle, Quaternion turn) => s.bodies[i].SetPositionAndRotation(middle - turn * (s.middle * s.size), turn);
 
-    /// How far the hand comes round from the player's side to the right, in degrees: straight from the player the sleeve lay over the piece.
-    static float Yaw = 35, Down = 20, Over = 25, Up = 0.62f, Lie = -75;
+    /// The hand comes round from the player's side to the right, a little from above: straight from the player the sleeve lay over the piece.
+    static readonly Quaternion Grasp = Quaternion.Euler(0, 45, 0) * Quaternion.Euler(0, 0, 25) * Quaternion.Euler(15, 0, 0);
     /// The elbow beside the hand and a little towards the player, over the stone; and before the mouth, below it to the right.
-    static Vector3 Beside = new(0.7f, 0.3f, -0.65f), Below = new(0.62f, -0.6f, -0.5f);
-    static float Rolled = -45, Rolls = 35;
-    static Quaternion Grasp => Quaternion.Euler(0, Yaw, 0) * Quaternion.Euler(0, 0, Down) * Quaternion.Euler(Over, 0, 0);
+    static readonly Vector3 Beside = new(0.7f, 0.3f, -0.65f), Below = new(0.62f, -0.6f, -0.5f);
+    /// Before the mouth a piece shows its face, in degrees about its length, and its free end points up to the left.
+    const float Lie = -75, Rolled = -20;
 
     /// The fingers come over it from the right and take it at its right end. `raised`: how far it is up before the mouth.
     void Pinch(Shown s, Vector3 middle, Quaternion frame, float closed, float raised = 0)
     {
-        if (!pinches.TryGetValue(s.round, out var hold)) pinches[s.round] = hold = new HandHold(tip, new Vector3(0, Up * s.round + 0.011f, 0), Grasp * Vector3.back, Grasp * Vector3.up, s.round, 0.03f);
+        if (!pinches.TryGetValue(s.round, out var hold)) pinches[s.round] = hold = new HandHold(tip, new Vector3(0, 0.3f * s.round + 0.011f, 0), Grasp * Vector3.back, Grasp * Vector3.up, s.round, 0.03f);
         // Lifted, the fingers slide to its two faces, the thumb on the near one, so that it is seen whole.
-        if (raised > 0 && hold.Regrip.to == null) hold.Regrip.to = HandHold.Pinch(tip, Vector3.zero, Vector3.left, Quaternion.Euler(Lie + 12, 0, 0) * Vector3.up, Grips.Knob);
-        hold.Regrip.t = raised;
+        if (raised > 0 && !s.piece.whole && hold.Regrip.to == null) hold.Regrip.to = HandHold.Pinch(tip, Vector3.zero, Vector3.left, Quaternion.Euler(Lie + 12, 0, 0) * Vector3.up, Grips.Knob);
+        hold.Regrip.t = s.piece.whole ? 0 : raised;
         hold.Elbow = Vector3.Slerp(slab.rotation * Beside, Quaternion.Euler(0, eye.eulerAngles.y, 0) * Below, raised);
         tip.SetPositionAndRotation(middle + frame * Vector3.right * s.far + Vector3.up * (0.22f * (1 - closed) + (s.bodies.Length > 1 ? 0.009f : 0)), frame); // in from above, not through the stone
         hold.Closed = closed;
@@ -361,7 +361,7 @@ public class HotStone : Chore
         }
         // The hand stays above while it falls, opens and draws back from the heat. It rolls in the fingers: turned with it, the elbow swung over the fire.
         float off = Ease(let, end, u);
-        Pinch(s, to + Vector3.up * (high + 0.05f * off), slab.rotation * Quaternion.Euler(Rolls * Ease(0.7f, let, u) * (1 - off), 0, 0), Closed(s, i, Ease(0, held, u), off));
+        Pinch(s, to + Vector3.up * (high + 0.05f * off), slab.rotation * Quaternion.Euler(35 * Ease(0.7f, let, u) * (1 - off), 0, 0), Closed(s, i, Ease(0, held, u), off));
         if (!done && u >= fell)
         {
             done = true;

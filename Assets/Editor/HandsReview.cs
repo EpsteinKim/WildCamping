@@ -43,7 +43,7 @@ public static partial class HandsCheck
             var walker = player.GetComponent<Walker>();
             walker.Pitch = 8; Gaze(0.5f);
             angler.Change(Tackle.Lure);
-            Steps("등에 멘 것과 바꾸기", 0.17f, 8);
+            Steps("등에 멘 것과 바꾸기", 0.15f, 9);
             Gaze(0.5f);
             var rods = player.GetComponent<Rods>();
             var rest = GameObject.Find("Rod rest").transform;
@@ -51,7 +51,7 @@ public static partial class HandsCheck
             walker.Pitch = 24; Gaze(1);
             Set(rods, "spare", (int)Tackle.Float); Call(rods, "Lay", (int)Tackle.Lure);
             rods.Use(rods.resting[(int)Tackle.Fly].GetComponent<CampSpot>());
-            Steps("받침에서 바꾸기", 0.17f, 10);
+            Steps("받침에서 바꾸기", 0.15f, 11);
         });
         Run(() =>
         {
@@ -60,7 +60,7 @@ public static partial class HandsCheck
             angler.Sim.Cast(new Vector3(-9, 7, 0));
             foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
             Gaze(4); Call(angler, "Lay");
-            Steps("받침에 내려놓기", 0.2f, 9);
+            Steps("받침에 내려놓기", 0.15f, 12);
         });
     }
 
@@ -98,6 +98,13 @@ public static partial class HandsCheck
         var piece = stone.On.pieces[0];
         for (int i = 0; i < 80 && !piece.Edible; i++) { camper.fire.Sim.SlabHeat = 170; stone.Pass(5); }
         Steps("집어 먹기", 0.5f, 5, () => { OnPiece(); Play(0.001f, use: true); });
+        foreach (var (name, other) in new[] { ("통째 물고기", new Platter.Piece { food = Food.Fish, kg = 0.12f, kind = "", whole = true }), ("버섯 조각", new Platter.Piece { food = Food.Mushroom, kg = 0.05f }) })
+        {
+            Play(5); stone.On.pieces.Clear(); Play(0.1f);
+            Call(stone, "Add", other); Play(5);
+            for (int i = 0; i < 80 && !other.Edible; i++) { camper.fire.Sim.SlabHeat = 170; stone.Pass(5); if (i == 20) other.turned = true; }
+            Steps(name + " 집어 먹기", 0.7f, 4, () => { OnPiece(); Play(0.001f, use: true); });
+        }
     }
 
     /// `Gives`: fish and finds into the pot, twigs under the wood and berries into the mouth, step by step.
@@ -489,28 +496,4 @@ public static partial class HandsCheck
             if (steps) for (int i = 0; i < 8; i++) Look($"정상에 돌 얹기 {(i + 1) * 0.4f:0.0}초", () => { for (int k = 0; k < 12; k++) stone.Lay(1 / 30f); });
             else Look("정상에 돌 얹기", () => { for (int i = 0; i < 50; i++) stone.Lay(1 / 30f); });
         });
-
-    static void Vary() // TEMP
-    {
-        Directory.CreateDirectory(folder);
-        void Tune(string name, float to) => typeof(HotStone).GetField(name, BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, to);
-        foreach (var (yaw, down, over, up, lie, rolled) in new[] { (35f, 20f, 25f, 0.62f, -75f, -45f), (30f, 30f, 25f, 0.3f, -60f, -30f), (45f, 25f, 15f, 0.3f, -75f, -20f) })
-        {
-            Tune("Yaw", yaw); Tune("Down", down); Tune("Over", over); Tune("Up", up); Tune("Lie", lie); Tune("Rolled", rolled);
-            string name = $"y{yaw} d{down} o{over} u{up} l{lie} r{rolled}";
-            Camp(); CampLifeCheck.Burn();
-            var stone = player.GetComponent<HotStone>();
-            Stand(stone.slab.position + (stone.slab.position - Hearth).normalized * 0.7f, stone.slab.position); Play(0.2f); Play(5, use: true);
-            void OnPiece() { int slot = stone.On.pieces[0].slot; CampLifeCheck.Look(stone.slab.TransformPoint((slot % 2 * 2 - 1) * 0.118f, 0, (slot / 2 - 1) * 0.1f)); Play(0.1f); }
-            camper.GiveFish(0.4f); Play(0.1f); CampLifeCheck.Look(stone.laid.position); Play(0.1f);
-            Play(0.001f, use: true); Play(5);
-            camper.fire.Sim.SlabHeat = 170; stone.Pass(90);
-            Look(name + " held", () => { OnPiece(); Play(0.5f, hold: true); });
-            Look(name + " turning", () => Play(0.45f));
-            Play(6);
-            for (int i = 0; i < 80 && !stone.On.pieces[0].Edible; i++) { camper.fire.Sim.SlabHeat = 170; stone.Pass(5); }
-            Look(name + " lifted", () => { OnPiece(); Play(0.8f, use: true); }); Look(name + " raised", () => Play(0.8f));
-            Look(name + " bite", () => Play(1));
-        }
-    }
 }

@@ -8,10 +8,10 @@ from mathutils import Vector, Matrix
 args = sys.argv[sys.argv.index('--') + 1:]
 src, out = os.path.abspath(args[0]), os.path.abspath(args[1])
 
-def body(kind):
+def body(kind, lod=1):
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     bpy.ops.import_scene.fbx(filepath=f'{src}/{kind}.fbx')
-    o = bpy.data.objects[f'{kind}_LOD1']
+    o = bpy.data.objects[f'{kind}_LOD{lod}']  # the pot's small pieces from LOD1
     for m in list(o.modifiers): o.modifiers.remove(m)  # its rest shape
     me = o.data.copy(); me.transform(o.matrix_world)
     return me

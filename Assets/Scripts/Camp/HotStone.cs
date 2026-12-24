@@ -234,7 +234,7 @@ public class HotStone : Chore
         bool click = press.hold && !was;
         was = press.hold;
         if (act == Act.None && click && camper.HandsFree && Laid && Looked(out var at) && Under(at) is { Herb: false } piece) Work(Act.Turn, piece);
-        if (Laid && On.pieces.Count > 0 && Looked(out var seen)) camper.fire.Show(seen, eye.position, false, 2800, 0.5f); // what lies on it shows by night, golden and not wine red
+        if (Laid && On.pieces.Count > 0 && Looked(out var seen)) camper.fire.Show(seen, eye.position, false, 2800, 0.3f); // what lies on it shows by night, golden and not wine red
         switch (act)
         {
             case Act.Lay: Lay(dt); break;

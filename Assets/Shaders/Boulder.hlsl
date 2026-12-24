@@ -124,7 +124,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 
     float rain = Wet(p) * (1 - under);
     float trees = stream ? 0 : input.color.b;
-    surfaceData.baseColor = max(0, lerp(dot(surfaceData.baseColor, 0.333).xxx, surfaceData.baseColor, 1 + 0.5 * rain)) * lerp(1, Porous(surfaceData.baseColor) * Lichened(trees), rain);
+    surfaceData.baseColor = max(0, lerp(dot(surfaceData.baseColor, 0.333).xxx, surfaceData.baseColor, 1 + 0.5 * rain)) * lerp(1, Porous(surfaceData.baseColor) * Lichened(trees) * (stream ? 0.6 : 1), rain); // those of the brook stay no paler than the wet gravel round them, as on a dry day (0.18 against 0.09)
     Soak(rain, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
     surfaceData.specularOcclusion *= Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness) * lerp(1, Boughs(trees), rain);
     surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = Sheen(rain * ByDay() * 0.4, surfaceData.normalWS.y, away, trees);
@@ -141,7 +141,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Shade(among, surfaceData);
     // The light of the sky was already taken up with the scan's own normal; take it again with the one above.
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
-    if (input.color.g < 0.1 || input.color.g > 0.5) builtinData.bakeDiffuseLighting *= OpenNight(0.9 * (1 - among)); // among grass and trees Shade has taken it already; the pale ones by the paths keep it
+    if (input.color.g < 0.1 || input.color.g > 0.5) builtinData.bakeDiffuseLighting *= OpenNight(stream && input.color.g > 0.03 ? 0.25 : 0.9 * (1 - among)); // among grass and trees Shade has taken it already; the pale ones by the paths keep it. Those of the hearth lie in open gravel, sooty as they are: with so little they were black holes in it
     // The mountains round the valley hide the low sky, where a dawn glows brightest. HDRP lights a stone as on a plain: its east side shone long before sunrise.
     UNITY_BRANCH if (SkyShare() < 1) builtinData.bakeDiffuseLighting *= pow(min(1, Luminance(EvaluateAmbientProbe(float3(0, 1, 0))) / max(Luminance(EvaluateAmbientProbe(surfaceData.normalWS)), 1e-6)), 1 - SkyShare());
     // Sunlit ground throws light back at what looks along it or down (as in Rock.hlsl): the shaded side of a stone was a black hole in a noon meadow.

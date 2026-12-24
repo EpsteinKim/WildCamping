@@ -446,6 +446,35 @@ public static class NightCheck
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The lantern beside the feet at the water's edge, at 21:00 and 03:00 under the moon: what both leave on the ripples, seen at rest and with the eye turned down.
+    public static void Glints()
+    {
+        Open("glints-2100", 21, m => m > 0.4f, fires: false);
+        var day = Object.FindAnyObjectByType<Day>();
+        player.GetComponent<LampOnWater>().glow.GetComponent<HDAdditionalLightData>().affectsVolumetric = false; // as TackleBuilder has it, the saved scene may be older
+        foreach (int hour in new[] { 21, 27 })
+        {
+            double clock = When(hour, m => m > 0.4f, false);
+            moment = $"glints-{hour % 24:00}00";
+            Save.Clock = () => clock;
+            var p = shore; p.y = Ground(p);
+            // At 21:00 the moon stands 40 degrees over the south, at 03:00 it goes down in the west. `side`: the lantern some way off along the shore, by the water.
+            var along = p + Vector3.back * 5;
+            while (Ground(along) > 0.02f) along.x -= 0.05f;
+            while (Ground(along) < 0.02f) along.x += 0.05f;
+            var off = along - p;
+            foreach (var (name, yaw, pitch) in new[] { ("feet", hour == 21 ? -145f : -90f, 36f), ("side", Mathf.Atan2(off.x, off.z) * Mathf.Rad2Deg, 16f) })
+            {
+                Stand(p, yaw, pitch);
+                Put(On(name == "side" ? along : p + Quaternion.Euler(0, yaw, 0) * new Vector3(0.7f, 0, 0.5f)), 0);
+                Call(player.GetComponent<LampOnWater>(), "Update");
+                day.Show(clock); // last, for the eye beside a lantern keeps its colours
+                Shot(name);
+            }
+        }
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
     /// No moon and no fire: the lantern in the hand is all there is, at the water and on the path.
     public static void LampAlone()
     {

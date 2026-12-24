@@ -34,9 +34,9 @@ public static class CampBuilder
         var bed = OnGround(tent.position + Quaternion.Euler(0, tent.eulerAngles.y + 180, 0) * Vector3.forward * 1.4f);
         bag.SetPositionAndRotation(bed, Quaternion.Euler(0, tent.eulerAngles.y + 180, 0));
         Lay(bag);
-        Prop("thermos", 1.3f, 14, 200);
+        Prop("thermos", 1.75f, 30, 200);
         Prop("pot", 0.98f, 62, 30);
-        Lantern(Prop("lantern", 1.62f, 22, 70));
+        Lantern(Prop("lantern", 1.3f, 14, 70)); // free of the fire, the crane, the stool and the tent, seen from the seat, the tent and the path to the bank
         var pile = Woodpile();
         Chopping();
         Airer();
@@ -275,7 +275,7 @@ public static class CampBuilder
                 float away = new Vector2(way.x, way.z).magnitude, patchy = Mathf.PerlinNoise(p.x * 23 + p.y * 17, p.z * 23 - p.y * 11);
                 float licked = Mathf.SmoothStep(0, 1, Vector3.Dot(turn.MultiplyVector(normals[i]).normalized, way.normalized) * 1.3f + 0.2f + (patchy - 0.5f) * 0.7f) * Mathf.InverseLerp(0.85f, 0.45f, away);
                 licked *= 1 - Mathf.InverseLerp(0.075f, 0.03f, p.y - fire.position.y + (patchy - 0.5f) * 0.04f) * 0.7f; // ash on its feet
-                return new Color(Mathf.Lerp(Mathf.Lerp(0.55f, 1.15f, Mathf.PerlinNoise(p.x * 4 + 9, p.z * 4)) + 0.2f * patchy, 0.12f, licked), green, Mathf.Lerp(0.06f, 0.2f, licked), 0); // a little wet too: it takes the pale lichen away, and soot baked on has some glaze
+                return new Color(Mathf.Lerp(Mathf.Lerp(0.55f, 1.15f, Mathf.PerlinNoise(p.x * 4 + 9, p.z * 4)) + 0.2f * patchy, 0.22f, licked), green, Mathf.Lerp(0.06f, 0.2f, licked), 0); // a little wet too: it takes the pale lichen away, and soot baked on has some glaze
             }).ToArray();
         }
 
@@ -327,7 +327,7 @@ public static class CampBuilder
             {
                 float patchy = Mathf.PerlinNoise(v.x * 13 + 40, v.z * 13 + 40) * 0.6f + Mathf.PerlinNoise(v.x * 41 + 9, v.z * 41 + 9) * 0.4f;
                 float grease = v.y < -0.01f ? 0 : Mathf.SmoothStep(0, 1, 1.45f - new Vector2(v.x / HotStone.Wide, v.z / HotStone.Deep).magnitude * 2.6f + (patchy - 0.5f) * 1.1f);
-                return new Color(Mathf.Lerp(0.27f + 0.1f * patchy, 0.12f, grease), 0, Mathf.Lerp(0.06f, 0.16f, grease), 0);
+                return new Color(Mathf.Lerp(0.46f + 0.18f * patchy, 0.25f, grease), 0.06f, Mathf.Lerp(0.06f, 0.16f, grease), 0);
             }).ToArray();
             filter.sharedMesh = Kept(mesh, "hearth_slab_" + r.name[^2..]);
             r.sharedMaterial = Dusty(r.sharedMaterial);
@@ -420,7 +420,7 @@ public static class CampBuilder
     {
         mesh.name = name;
         var old = AssetDatabase.LoadAssetAtPath<Mesh>(World + name + ".asset");
-        if (old) EditorUtility.CopySerialized(mesh, old); else AssetDatabase.CreateAsset(mesh, World + name + ".asset");
+        if (old) { EditorUtility.CopySerialized(mesh, old); old.colors = mesh.colors; } else AssetDatabase.CreateAsset(mesh, World + name + ".asset"); // the colours once more: a mesh that is on the screen already kept its old ones there
         return old ? old : mesh;
     }
 
@@ -496,12 +496,14 @@ public static class CampBuilder
         spot.top = top;
     }
 
+    /// On the wick, whose end is at 8.3 cm (the glass goes from 6 to 13). At 13.5 cm the flame was hidden in the collar of the chimney.
+    internal static void Alight(Transform flame) => (flame.localPosition, flame.GetChild(0).localScale) = (Vector3.up * 0.096f, new Vector3(0.013f, 0.027f, 0.006f));
+
     static void Lantern(Transform lantern)
     {
         lantern.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Lantern;
         var go = new GameObject("Lantern light");
         go.transform.SetParent(lantern, false);
-        go.transform.localPosition = Vector3.up * 0.135f;
         var more = go.AddHDLight(LightType.Point);
         more.SetRange(7);
         more.shapeRadius = 0.015f;
@@ -515,7 +517,7 @@ public static class CampBuilder
         wick.name = "Wick flame";
         Object.DestroyImmediate(wick.GetComponent<Collider>());
         wick.transform.SetParent(go.transform, false);
-        wick.transform.localScale = new Vector3(0.012f, 0.03f, 0.006f);
+        Alight(go.transform);
         var look = wick.GetComponent<MeshRenderer>();
         look.shadowCastingMode = ShadowCastingMode.Off;
         look.sharedMaterial = Skin("wick", null, Color.black, 0);
@@ -723,7 +725,8 @@ public static class CampBuilder
             m.SetTexture("_NormalMap", Picture(picture + "_n.jpg", true, false));
             m.SetTexture("_MaskMap", Picture(picture + "_m.png", false, false));
         }
-        if (picture == "ash") m.SetFloat("_NormalScale", 0.55f); // at 1 its flakes glittered like foil by the lantern
+        if (picture == "ash") { m.SetFloat("_NormalScale", 0.55f); m.SetFloat("_Thickness", 2); } // at 1 its flakes glittered like foil by the lantern; Wet.hlsl knows it by its thickness
+        if (picture == "lantern") m.SetFloat("_Thickness", 3); // and this one, which its own flame lights from a hand's breadth
         if (cut) { m.SetFloat("_AlphaCutoffEnable", 1); m.SetFloat("_AlphaCutoff", 0.5f); }
         if (cloth)
         {
@@ -775,7 +778,7 @@ public static class CampBuilder
     {
         if (skins.TryGetValue("glass", out var made)) return made;
         var m = Asset("glass", "HDRP/Lit");
-        m.SetColor("_BaseColor", new Color(0.8f, 0.85f, 0.82f, 0.1f));
+        m.SetColor("_BaseColor", new Color(0.03f, 0.03f, 0.03f, 0.06f)); // clear: it only mirrors. Pale, it was a milky veil at dusk and a white lump round the flame
         m.SetFloat("_Smoothness", 0.93f);
         HDMaterial.SetSurfaceType(m, true);
         HDMaterial.ValidateMaterial(m);

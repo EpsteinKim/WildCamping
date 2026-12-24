@@ -20,7 +20,7 @@ public partial class Guide : MonoBehaviour
     [Serializable] class Kept { public List<string> heard = new(); public bool slept, boat, bait, rod, ate, cast, marked; public float x, z; public Bout bout = new(); public Stroke stroke = new(); }
     Kept kept = new();
 
-    class Spot { public string name; public Vector3 at; public bool goal, own, aside; public Led led; }
+    class Spot { public string name; public Vector3 at; public bool goal, own, aside; public Led led; public float turn; }
     /// The way to a place along the paths. Its mark goes before the walker, at `now` on the way to where it belongs, `to`.
     class Led { public Trails.Way way; public int from; public float metres; public Vector3 to, now; }
     readonly Dictionary<string, Led> ways = new();
@@ -301,7 +301,10 @@ public partial class Guide : MonoBehaviour
     }
 
     bool Baited => angler.Way == Tackle.Float && angler.Bait != Angler.None;
-    bool thrown; // with bait on the hook: ticked off when that line is in again, not while the float is to be watched
+    bool thrown; // with bait on the hook, when `caught` fish had been
+    int caught;
+    float soaked; // seconds a line has been out since
+    const float Patience = 300; // so long without a fish: the brook may be worth a try
 
     Goals.Now Look()
     {
@@ -309,6 +312,7 @@ public partial class Guide : MonoBehaviour
         var sim = camper.fire.Sim;
         int stream = 0, dark = 0;
         float far = Flat(Brookside() - transform.position).magnitude;
+        if (!thrown && Baited && angler.InWater) (thrown, caught, soaked) = (true, all.Count, 0);
         kinds.Clear();
         atBrook = Beside();
         foreach (var c in all)
@@ -320,7 +324,7 @@ public partial class Guide : MonoBehaviour
         return new Goals.Now
         {
             fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, way = (int)angler.Way, lost = angler.Way == Tackle.Lure && angler.Bare, spares = angler.Spares, nymph = angler.Nymph, cast = kept.cast |= angler.LineOut && (angler.Way == Tackle.Fly || angler.InWater), afloat = angler.LineOut && !angler.Aground && home <= 1, shallow = angler.TooShallow, away = away = !Rower.Under && !atBrook && Inland(), dry = angler.Aground, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
-            ate = kept.ate, bait = kept.bait |= (thrown |= Baited && angler.InWater) && !angler.LineOut, baited = Baited || thrown && angler.LineOut, worm = pouch && (pouch.Has(Food.Worm) || pouch.Has(Food.Caddis) || pouch.Has(Food.Hopper) || pouch.Has(Food.Scrap)), slept = kept.slept,
+            ate = kept.ate, bait = kept.bait |= thrown && !angler.LineOut && (all.Count > caught || soaked > Patience) || angler.Way != Tackle.Float && angler.LineOut, baited = Baited, empty = angler.Way == Tackle.Float && angler.Bait == Angler.None && (thrown || kept.bait), rain = Weather.Now.Rain > 0.1f, worm = pouch && (pouch.Has(Food.Worm) || pouch.Has(Food.Caddis) || pouch.Has(Food.Hopper) || pouch.Has(Food.Scrap)), slept = kept.slept,
             rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under && angler.LineOut, aboard = Rower.Under, rowing = Rower.Under && Rower.Under.Stowed < 1, moored = Rower.Under && Rower.Under.Sim.Anchor != null, over = Rower.Under && Over(Rower.Under.Sim.At), lamp = lantern && lantern.Busy ? 1 : Lamplight.Set ? 2 : 0, night = Day.Hour is > 19.5f or < 4.5f, brook = far < 25, riffle = far >= 25 && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6, camp = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 40 * 40, slung = rods && rods.Slung > 0,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
             ground = Brief(Grounds.Name(Grounds.Now)),
@@ -341,6 +345,8 @@ public partial class Guide : MonoBehaviour
         if (now.lit || now.log && !now.laid) Hint.Drop("물고기를 구우려면"); // done, it came back under the words of the fire
         if (!now.away) Hint.Done("to water");
         if (!walker.Gazing && Goals.Beside(now, goal.key, Level == 0) is { key: { } key } here) Hint.While(key, here.words);
+        if (Goals.Hook(now) is { key: { } bare } hook && !Hint.Told(bare) && Hint.Clear && Hint.First(bare)) Hint.Explain(hook.words);
+        if (Goals.Wet(now) is { key: { } falls } wet) Hint.While(falls, wet.words);
 
         foreach (var s in spots) spare.Push(s);
         spots.Clear();
@@ -367,7 +373,11 @@ public partial class Guide : MonoBehaviour
         foreach (var name in kept.heard) if (!InCamp(name)) Add(name);
         foreach (var place in SketchMap.Known) Add(place.name);
         Add(Goals.Boat);
+        foreach (var s in spots) s.turn = s.goal ? -2 : s.own || s.name == called ? -1 : Vector3.Angle(Flat(eye.forward), Flat((s.led?.now ?? s.at) - transform.position));
+        spots.Sort(ByTurn);
     }
+
+    static readonly Comparison<Spot> ByTurn = (a, b) => a.turn.CompareTo(b.turn);
 
     const string Lands = "던질 곳";
     bool Throwing => goal.where == Goals.Bank && bank is { } stand && Flat(stand - transform.position).magnitude < 6;
@@ -385,6 +395,7 @@ public partial class Guide : MonoBehaviour
     public void Step(float dt)
     {
         (tickAge, calledAge) = (tickAge + dt, calledAge + dt);
+        if (thrown && angler.LineOut) soaked += dt;
         if ((wait -= dt) < 0) { wait = 0.25f; Think(); }
         foreach (var led in ways.Values) led.now = Vector3.Lerp(led.now, led.to, 1 - Mathf.Exp(-3 * dt));
         Read(dt);
@@ -443,7 +454,7 @@ public partial class Guide : MonoBehaviour
         Glow.Eye = eye.position;
         if (all)
         {
-            Useful(Far);
+            Useful(Far, true);
             foreach (var u in useful) Light(u, Glow.Bright, false);
             foreach (var n in Glow.Noted) if ((n.at - eye.position).sqrMagnitude < Far * Far) Glow.At(n.at, n.radius, Glow.Water, Lasts, n.tall);
             return;
@@ -504,25 +515,30 @@ public partial class Guide : MonoBehaviour
         return best;
     }
 
-    struct Use { public Component body; public Transform[] parts; public string name; public Vector3 at; public float far; }
+    struct Use { public Component body; public Transform[] parts; public string name; public Vector3 at; public float far, rank, named; } // named: from how near it has its name
     readonly List<Use> useful = new();
     readonly List<Forage.Find> finds = new();
 
-    /// Fills `useful` with what lies within so many metres, the nearest first.
-    void Useful(float within)
+    /// Fills `useful` with what lies within so many metres, the nearest first; looking round, what is in the middle of the view before what is as near beside it.
+    void Useful(float within, bool round = false)
     {
         useful.Clear();
-        foreach (var t in things) if (t && t.isActiveAndEnabled) Add(t, null, Name(t), t.transform.position);
-        foreach (var f in finds) if (f.food >= 0 && f.body) Add(f.body, f.lid || f.gone.Length == 0 ? null : f.gone, Name(f.food), f.at);
-        void Add(Component body, Transform[] parts, string name, Vector3 at)
+        foreach (var t in things) if (t && t.isActiveAndEnabled) Add(t, null, Name(t), t.transform.position, t.kind is CampSpot.Kind.Lantern or CampSpot.Kind.Pot or CampSpot.Kind.Block or CampSpot.Kind.Flask or CampSpot.Kind.Cup or CampSpot.Kind.Rod or CampSpot.Kind.Lure ? 5 : Wide);
+        foreach (var f in finds) if (f.food >= 0 && f.body) Add(f.body, f.lid || f.gone.Length == 0 ? null : f.gone, Name(f.food), f.at, Wide);
+        void Add(Component body, Transform[] parts, string name, Vector3 at, float named)
         {
-            float far = (at - eye.position).magnitude;
+            float far = (at - eye.position).magnitude, rank = round ? Rank(at) : far;
             if (far > within) return;
             int i = useful.Count;
-            while (i > 0 && useful[i - 1].far > far) i--;
-            useful.Insert(i, new Use { body = body, parts = parts, name = name, at = at, far = far });
+            while (i > 0 && useful[i - 1].rank > rank) i--;
+            useful.Insert(i, new Use { body = body, parts = parts, name = name, at = at, far = far, rank = rank, named = named });
         }
     }
+
+    /// How far, and twice that and more beside the view.
+    float Rank(Vector3 at) => (at - eye.position).magnitude * 3 - 2 * Vector3.Dot(at - eye.position, eye.forward);
+    /// Of several with one name only one has it written.
+    bool Foremost(List<(string name, Vector3 at, float radius, float until, float tall, float called)> noted, string name, float rank) { foreach (var o in noted) if (o.name == name && Rank(o.at) < rank) return false; return true; }
 
     static string Name(CampSpot t) => t.kind switch
     {
@@ -747,10 +763,10 @@ public partial class Guide : MonoBehaviour
         var p = new Vector2(wide / 2 + v.x / Mathf.Max(ahead, 0.01f) * scale, high / 2 - v.y / Mathf.Max(ahead, 0.01f) * scale);
         bool seen = ahead > 0.5f && p.x > rim && p.x < wide - rim && p.y > rim && p.y < high * 0.72f;
         // The camp and the boat are seen as soon as one is near them. A thing that is wanted has its outline then, but not behind one's back: two steps from the fire nothing said where the lantern stood.
-        float alpha = (s.goal ? !seen && InCamp(s.name) ? 1 : Mathf.InverseLerp(3, 5, far) : first ? Mathf.InverseLerp(Near, Near + 4, far) : Mathf.InverseLerp(25, 40, far)) * calm, shade = alpha;
+        float alpha = (s.goal ? !seen && InCamp(s.name) && Vector3.Angle(eye.forward, mark - eye.position) > 35 ? 1 : Mathf.InverseLerp(3, 5, far) : first ? Mathf.InverseLerp(Near, Near + 4, far) : Mathf.InverseLerp(25, 40, far)) * calm, shade = alpha;
         // The others are faint until one looks at them; the shade behind them is not, or on grass at noon they could not be read.
         if (!first) alpha *= Mathf.Lerp(0.5f, 1, Mathf.Max(look, Mathf.InverseLerp(14, 10, Vector3.Angle(Vector3.back, v))));
-        if (alpha <= 0) return;
+        if (alpha <= 0 || !first && look > 0 && placed.Count >= 3) return; // room for two things that lie nearer
         var colour = s.goal ? Ink.Warm : Ink.White;
         string metres = Metres(far);
         float gap = text * 0.6f, named = Ink.Wide(s.name, text), span = named + gap + Ink.Wide(metres, text);
@@ -803,24 +819,25 @@ public partial class Guide : MonoBehaviour
     readonly List<Rect> taken = new();
     readonly HashSet<string> placed = new(); // places whose name is on the screen
     readonly Vector2[] ends = new Vector2[2];
-    const int Names_ = 14; // more of them nobody reads
+    const int Names_ = 5; // more of them nobody reads
     readonly List<(string name, Vector3 at)> told = new();
 
-    /// While looking round: the names of the things, nearest first, none over another. What is called (Glow.Note) has its name without that.
+    /// While looking round: a few names, first what the task is about, then what is near and before the eyes; each kind once, none over another. What is called (Glow.Note) has its name without that.
     void Names(float wide, float high)
     {
         float text = high / 54, scale = high / 2 / Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2);
         told.Clear();
         if (look > 0 && Wanted is { } first) One(Name(first), first.transform.position, look); // before what only happens to be nearer
-        foreach (var n in Glow.Noted) if (Mathf.Max(look, n.called) is > 0 and var seen && (n.at - eye.position).sqrMagnitude < Far * Far) One(n.name, n.at + Vector3.up * (n.tall > 0 ? n.tall + n.radius : 0), seen, n.called > 0);
+        var noted = Glow.Noted;
+        foreach (var n in noted) if (n.name != null && Mathf.Max(look, n.called) is > 0 and var seen && (n.called > 0 || Foremost(noted, n.name, Rank(n.at))) && (n.at - eye.position).sqrMagnitude < Far * Far) One(n.name, n.at + Vector3.up * (n.tall > 0 ? n.tall + n.radius : 0), seen, n.called > 0);
         if (look <= 0) return;
         // From farther off the camp is one name: twelve lay over one another before the tent, and what was looked for among them. What the task is about has its mark.
-        foreach (var u in useful) if (u.far < Wide && !(goal.where == Goals.Bait && u.at == goalAt)) One(u.name, u.at, look);
         if ((camper.fire.transform.position - eye.position).sqrMagnitude is > Wide * Wide and < Far * Far) One("야영지", camper.fire.transform.position + Vector3.up, look);
+        foreach (var u in useful) if (u.far < u.named && !(goal.where == Goals.Bait && u.at == goalAt)) One(u.name, u.at, look);
         void One(string name, Vector3 at, float look, bool stay = false)
         {
-            if (name == "" || told.Count >= Names_ || placed.Contains(name)) return;
-            foreach (var t in told) if (t.name == name && (t.at - at).sqrMagnitude < 64) return;
+            if (name == "" || !stay && told.Count + placed.Count >= Names_ || placed.Contains(name)) return;
+            foreach (var t in told) if (t.name == name) return;
             var v = cam.worldToCameraMatrix.MultiplyPoint(at + Vector3.up * 0.35f);
             if (v.z > -0.3f) return;
             var p = new Vector2(wide / 2 - v.x / v.z * scale, high / 2 + v.y / v.z * scale - text);

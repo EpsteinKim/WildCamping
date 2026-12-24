@@ -1032,7 +1032,7 @@ public static partial class TackleCheck
                         if (had < 0 && angler.Pursuit?.State == ChaseState.Taken) had = t;
                         angler.Hold = had >= 0 && t > had + 0.25f && t < had + 0.45f;
                     }
-                    else if (had < 0 && t >= 1) { had = t; Hooked("무지개송어", swungIn ? 0.35f : 1.2f, angler.Sim.FloatPosition + Vector3.down * 0.8f); }
+                    else if (had < 0 && t >= 1) { had = t; Hooked("무지개송어", swungIn ? 0.4f : 1.2f, angler.Sim.FloatPosition + Vector3.down * 0.8f); }
                     if (angler.Sim.Fish == FishState.Hooked && t > had + 0.6f)
                     {
                         (hard, soft) = angler.Sim.Tension > 7.8f ? (hard + 1 / 60f, 0f) : (0f, soft + 1 / 60f);
@@ -1062,19 +1062,21 @@ public static partial class TackleCheck
                         // In the sheets' own cells, whose light has settled: a new picture of its own came out white for the first seconds.
                         var hangCell = cam.targetTexture;
                         int sw = hangCell.width, shh = hangCell.height;
-                        var strip = new Texture2D(sw * 5, shh * 3, TextureFormat.RGB24, false);
+                        var strip = new Texture2D(sw * 4, shh * 2, TextureFormat.RGB24, false);
+
                         // The light settled first, as EyeShot does it: drawn at once, the cells came out white.
                         BodyCheck.Render(cam, 4);
                         player.GetComponent<Bounce>().Refresh();
                         BodyCheck.Render(cam, 8);
                         var model = (RodModel)typeof(Angler).GetProperty("Made", Inside).GetValue(angler);
                         var bends = new System.Text.StringBuilder();
-                        for (int k = 0; k < 15; k++)
+                        for (int k = 0; k < 8; k++)
                         {
                             for (int i = 0; i < 6; i++) { t += 1 / 60f; Step(); }
+                            // From the eye: from the side the first-person arms hang in the air and the fish is not drawn for another camera.
                             BodyCheck.Render(cam, 8);
                             RenderTexture.active = hangCell;
-                            strip.ReadPixels(new Rect(0, 0, sw, shh), (k % 5) * sw, (2 - k / 5) * shh);
+                            strip.ReadPixels(new Rect(0, 0, sw, shh), (k % 4) * sw, (1 - k / 4) * shh);
                             RenderTexture.active = null;
                             var last = model.guides[^1].position - model.guides[^2].position;
                             bends.Append($" {Vector3.Angle(angler.Rod.forward, last):0}{(angler.InHand ? "h" : "")}/{(float)typeof(Angler).GetProperty("Slackened", Inside).GetValue(angler):0.0}");
@@ -1614,7 +1616,9 @@ public static partial class TackleCheck
 
     /// A small trout rising to the dry fly on the brook's first pool at 9:00, from the eye with a narrow lens: twelve pictures 0.15 s apart
     /// from a second after it is sent, so that the ring, the fly going and the leader are in them. One sheet.
-    public static void RodBrookTake() => Run("rods-brooktake", 9, () =>
+    public static void RodBrookTake() => BrookTake("0900", 9);
+    public static void RodBrookTakeDusk() => BrookTake("1830", 18.5);
+    static void BrookTake(string name, double hour) => Run("rods-brooktake", hour, () =>
     {
         angler.TakeUp(Tackle.Fly, true);
         var edge = global::Brook.Place(5, global::Brook.PoolOut + global::Brook.PoolLong + 0.3f);
@@ -1646,16 +1650,26 @@ public static partial class TackleCheck
         for (int i = 0; i < 60; i++) Live();
         var sheet = new Texture2D(w * 4, h * 3, TextureFormat.RGB24, false);
         var log = new System.Text.StringBuilder();
+        float taken = -1;
         for (int k = 0; k < 12; k++)
         {
             if (k > 0) for (int i = 0; i < 9; i++) Live();
+            if (taken < 0 && angler.Pursuit?.State == ChaseState.Taken) taken = k * 0.15f;
             BodyCheck.Render(cam, 8);
             RenderTexture.active = small;
             sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (2 - k / 4) * h);
             RenderTexture.active = null;
             log.Append($" {k * 0.15f:0.00}s:{angler.Pursuit?.State}");
+            // From the eye with its own lens (65 degrees) at the screen's size, 0.3 s and 0.9 s after the take: is it seen at all.
+            if (taken >= 0 && (Mathf.Abs(k * 0.15f - taken - 0.3f) < 0.07f || Mathf.Abs(k * 0.15f - taken - 0.9f) < 0.07f))
+            {
+                cam.fieldOfView = 65;
+                EyeShot($"rise-{name}-eye-{k * 0.15f - taken:0.0}s");
+                cam.fieldOfView = 35;
+                cam.targetTexture = small;
+            }
         }
-        System.IO.File.WriteAllBytes($"{folder}/rise.jpg", sheet.EncodeToJPG(88));
+        System.IO.File.WriteAllBytes($"{folder}/rise-{name}-narrow.jpg", sheet.EncodeToJPG(88));
         cam.targetTexture = rt;
         Debug.Log($"RODS brook take: the fly {Vector3.Distance(line.Fly, cam.transform.position):0.0} m from the eye, in running water {!float.IsNaN(global::Brook.Level(line.Fly))};{log}");
     });

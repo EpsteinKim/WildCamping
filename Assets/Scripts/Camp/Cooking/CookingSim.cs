@@ -35,7 +35,7 @@ public class CookingSim
 
     /// What the cook needs, plainly, for the flank that faces the coals: never a guess when to turn it or take it off.
     /// On the stick (`stick`) the key stands with it; on the stone the offer names it (HotStone.Offer). The side down counts up in quarters: "not done" for a minute on end told nobody whether anything happened.
-    public string Line(bool leftDown, bool stick = false)
+    public string Line(bool leftDown, bool stick = false, string almost = "아래쪽: 거의 익음, 곧 뒤집을 때")
     {
         var (down, up) = leftDown ? (Left, Right) : (Right, Left);
         // Done stays done until a side is black (Brown 1.7): from 1.25 the side below is about to burn and is said so, or "done" ran straight into "burnt".
@@ -46,7 +46,7 @@ public class CookingSim
         bool other = up.Is == Doneness.Right;
         return down.Cooked switch
         {
-            > 0.56f => other ? "위쪽은 다 익었습니다. 아래쪽: 거의 익음" : stick ? "아래쪽: 거의 익음. 물고기 눈이 하얘지면 뒤집을 때" : "아래쪽: 거의 익음, 곧 뒤집을 때", // the eye clouds from 0.35 to 0.75 (Heat.hlsl)
+            > 0.56f => other ? "위쪽은 다 익었습니다. 아래쪽: 거의 익음" : almost,
             > 0.375f => other ? "위쪽은 다 익었습니다. 아래쪽: 반쯤 익음" : "아래쪽: 반쯤 익음",
             > 0.19f => other ? "위쪽은 다 익었습니다. 아래쪽: 4분의 1쯤 익음" : "아래쪽: 4분의 1쯤 익음",
             _ => other ? "위쪽은 다 익었습니다. 아래쪽: 아직 날것" : "아래쪽: 아직 날것",

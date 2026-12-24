@@ -26,6 +26,7 @@ Shader "WildCamping/Veil"
 
             float4 _Wind, _SunLight, _SunWay;
             #include "Assets/Shaders/RainCloud.hlsl"
+            #include "Assets/Shaders/LakeRings.hlsl"
 
             static const float Ceiling = 1900, Thick = 1 / 1000.0;
 
@@ -111,7 +112,7 @@ Shader "WildCamping/Veil"
                 float4 sum = sky ? float4(Luminance(grey) * float3(0.88, 1, 1.17) * (0.72 - 0.6 * lump) * (1 + 0.9 * saturate(rise)), 1) * lerp(0.97, 0.92, saturate(5 * v.y)) * dark : 0;
                 sum = float4(grey * (1 - thin), 1 - thin) + sum * thin;
                 // Water beaten by drops is dull: far off it has the grey of the rain above it, where its mirror (Rings.hlsl) knows only the brown cloud without this curtain.
-                float dull = onLake ? 0.5 * sqrt(saturate(_Rain.x)) * smoothstep(8, 24, len) : 0;
+                float dull = onLake ? 0.5 * sqrt(saturate(_Rain.x)) * smoothstep(8, 24, len) * (1 - Unbeaten(eye.xz + v.xz * len)) : 0; // but not where a fish has just come up: under this grey its ring was gone
                 sum += float4(grey * 0.55, 1) * dull * thin; // rough water sends back about half of the sky
 
                 // The bow stands around the point opposite the sun; the second one is faint and turned about.

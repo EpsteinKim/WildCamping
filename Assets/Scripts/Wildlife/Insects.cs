@@ -8,13 +8,14 @@ public class Midges : Creature
 {
     /// Each is in Swarm.shader too, which places, moves and lights every speck from its number.
     const int Each = 400, Clouds = 3;
+    const float Glint = 0.2f; // how steeply the ripples of a calm evening throw the sky back to an eye 20 m off
     const float Low = 0.4f; // how far a column's foot hangs under its middle point
     readonly Vector3[] middle = new Vector3[Clouds];
     /// Clouds over the water in a hatch, seen now: the fish rise under them (Lake).
     public static readonly List<Vector3> Over = new();
     readonly float[] shown = new float[Clouds], look = new float[Clouds], lit = new float[Clouds], sunny = new float[Clouds], called = new float[Clouds];
     readonly bool[] told = new bool[Clouds], drowned = new bool[Clouds]; // drowned: after sunset, and a dark hill behind it
-    readonly float[] stays = new float[Clouds]; // seconds before one with a hill behind it looks for a better place again
+    readonly float[] reach = { 14, 26, 26 }, grand = { 1, 1, 1 }, stays = new float[Clouds]; // how far one may be left behind; how much larger, for those to be seen from the camp; seconds before one with a hill behind it looks for a better place again
     // Unlike one another: tall and thin, short and stout.
     static readonly float[] Tall = { 2.3f, 1.7f, 2.9f }, Wide = { 0.34f, 0.42f, 0.38f };
     readonly Vector4[] places = new Vector4[Clouds], looks = new Vector4[Clouds], leans = new Vector4[Clouds];
@@ -47,8 +48,9 @@ public class Midges : Creature
             // Without the sun on them they are seen only before the sky, as one finds them in life: one that has a hill behind it is let go, and another dances where none is.
             // The first keeps near enough to be found without searching.
             stays[c] -= dt;
-            bool lost = away > (c == 0 && hatch ? 14 : 26) || drowned[c] && !byLamp && stays[c] < 0 || c == 0 && (byLamp != atLamp || byLamp && Flat(middle[c], lamp.Value) > 4);
-            if (hatch && shown[c] > 0.5f) Over.Add(middle[c]);
+            bool lost = away > (c == 0 && !hatch ? 26 : reach[c]) || middle[c].y - w.eye.transform.position.y > 0.6f * away || // over the head of who has come near: one dances low before them instead
+                drowned[c] && !byLamp && stays[c] < 0 || c == 0 && (byLamp != atLamp || byLamp && Flat(middle[c], lamp.Value) > 4);
+            if (hatch && c > 0 && shown[c] > 0.5f) Over.Add(middle[c]); // not the first: too shallow under it
             if (lost && shown[c] <= 0 && much > 0 && (look[c] -= dt) < 0) 
             {
                 look[c] = 0.5f; // twice a second: away from water in a hatch none is found
@@ -63,8 +65,8 @@ public class Midges : Creature
             shown[c] = Mathf.MoveTowards(shown[c], lost ? 0 : much, dt * 0.5f);
             // A hill or a wood between them and the sun puts them out: looked for once a second.
             if (shown[c] > 0 && (sunny[c] -= dt) < 0) { sunny[c] = 1; drowned[c] = dim && !byLamp && Hill(middle[c]); lit[c] = Physics.Raycast(middle[c] + Vector3.up, w.Sunward, 1500) ? 0 : 1; }
-            float tall = c == 0 && atLamp ? 1.5f : Tall[c];
-            looks[c] = new Vector4(tall, Wide[c], c * 2.4f, Mathf.MoveTowards(looks[c].w, lit[c], dt));
+            float tall = c == 0 && atLamp ? 1.5f : Tall[c] * grand[c], wide = Wide[c] * grand[c];
+            looks[c] = new Vector4(tall, wide, c * 2.4f, Mathf.MoveTowards(looks[c].w, lit[c], dt));
             var foot = middle[c] + Vector3.down * Low;
             places[c] = new Vector4(foot.x, foot.y, foot.z, shown[c] * (Mayfly ? 0.35f : 1));
             if (shown[c] < 0.02f) continue;
@@ -78,12 +80,13 @@ public class Midges : Creature
             any = true;
             if (shown[c] < 0.3f) continue;
             // Named for the guide (V), and outlined with its name for a while once the hint has spoken of it, and again whenever a new one is first seen.
-            float round = Wide[c] + 0.1f + 0.3f * bend * wind.magnitude;
-            Glow.Note("날벌레 떼", heart, round, 0.5f, Mathf.Max(0, tall * 0.48f - round), Mathf.Clamp01(Mathf.Min(w.Now - called[c], called[c] + 10 - w.Now)));
+            float round = wide + 0.1f + 0.3f * bend * wind.magnitude;
+            Glow.Note(drowned[c] ? null : "날벌레 떼", heart, round, 0.5f, Mathf.Max(0, tall * 0.48f - round), Mathf.Clamp01(Mathf.Min(w.Now - called[c], called[c] + 10 - w.Now)));
             // Not before the first fish is kept: the journey begins in a hatch, and the float is learned first. The notebook writes the hatch down (Met).
-            if (told[c] && Hint.Told("hatch") || shown[c] < 0.6f || away > 14 || drowned[c] || !hatch && !(c == 0 && atLamp) || !Hint.Told("notebook") || !w.InView(heart, 0.5f)) continue;
+            if (told[c] && Hint.Told("hatch") || shown[c] < 0.6f || away > 34 || drowned[c] || c == 0 && !atLamp || !hatch && c > 0 || // not of the one over the shallows: nothing bites there
+                 !Hint.Told("notebook") || !w.InView(heart, 0.5f)) continue;
             (told[c], called[c]) = (true, w.Now);
-            Hint.Once("hatch", "날벌레가 떼로 춤추는 물 밑에는 물고기가 모이니 그 아래로 던져 보세요");
+            Hint.Once("hatch", atLamp && c == 0 ? "불빛에 날벌레가 모이면 물고기도 모인다. 그 둘레의 어두운 물로 던져 보세요" : "날벌레가 떼로 춤추면 물고기가 그 밑으로 떠오른다. 먼 물 위의 떼 아래로 던져 보세요");
         }
         if (any) Draw(box);
     }
@@ -93,8 +96,8 @@ public class Midges : Creature
     Vector3? Find(int c)
     {
         float ahead = w.eye.transform.eulerAngles.y;
-        bool dim = w.Sunward == Vector3.zero;
-        Vector3? before = null; // one with a hill behind it, when no other is found
+        if (Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None) return Hatched(c, ahead);
+        (reach[c], grand[c]) = (26, 1);
         for (int i = 0; i < 16; i++)
         {
             // Near the angler, where they are seen at once: one dancing a few steps off before the eye, the others further along the water.
@@ -103,19 +106,44 @@ public class Midges : Creature
             bool apart = true;
             for (int o = 0; o < Clouds; o++) if (o != c && Flat(p, middle[o]) < 4) apart = false;
             float low = Appetite.Before(Save.Clock()), still = Wildlife.Still(p), g = w.GroundAt(p) - still;
-            // In a hatch they come off the water itself: over it, low, where the fish rise to them.
-            if (Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None)
-            {
-                if (!(g < -0.5f && Wildlife.Kind(p) != 0 && apart)) continue;
-                told[c] = false;
-                var over = new Vector3(p.x, still + (dim ? 1.9f : 0.9f), p.z);
-                if (!dim) return over;
-                // As high as it takes to stand before the sky: over open water they dance up to a few metres above it.
-                for (float up = 0; up < 2; up += 0.8f) if (!Hill(over + Vector3.up * up)) return over + Vector3.up * up;
-                before ??= over;
-                continue;
-            }
             if (g > -0.8f - 2 * low && g < 1.6f - 2 * low && apart) return new Vector3(p.x, still + Mathf.Max(g, 0) + 1.7f - 0.75f * low, p.z);
+        }
+        return null;
+    }
+
+    /// In a hatch they come off the water itself. The first over the shallows a few steps off, where it is seen at once; the others where fish can rise under them and a float can be thrown, the nearest such water first:
+    /// higher and larger the farther off, like smoke before the sky, so that they are seen from the camp too.
+    Vector3? Hatched(int c, float ahead)
+    {
+        bool dim = w.Sunward == Vector3.zero;
+        // First where the sky lies on the water: there the ring of a fish under them is a dark line, and on the image of a hill it is not seen at all.
+        int open = 0;
+        if (dim && c > 0)
+            for (int k = 0; k < 9; k++)
+            {
+                var way = Quaternion.Euler(0, ahead + 8 * (k - 4), 0) * Vector3.forward;
+                var off = w.Feet + way * 20; off.y = Wildlife.Still(off) + 2;
+                if (!Physics.Raycast(off, way + Vector3.up * Glint, 3000)) open |= 1 << k;
+            }
+        Vector3? before = null; // one with a hill behind it, when no other is found
+        for (int i = 0; i < 40; i++)
+        {
+            bool front = c == 0 ? i < 10 || i > 17 : i % 3 > 0;
+            float turn = front ? ahead + Random.Range(-35f, 35f) : Random.value * 360;
+            if (open != 0 && i < 26) { int k; do k = Random.Range(0, 9); while ((open >> k & 1) == 0); turn = ahead + 8 * (k - 4) + Random.Range(-4f, 4f); }
+            // The nearest first; the first of them, seen from the camp, over the shallows of the bank.
+            float far = c > 0 ? 14 + (i < 26 ? i : 2 * (i - 26)) + Random.Range(0, 4f) : i < 10 ? Random.Range(4.5f, 8f) : i < 18 ? Random.Range(6f, 15f) : Random.Range(18f, 34f);
+            var p = w.Feet + Quaternion.Euler(0, turn, 0) * Vector3.forward * far;
+            float still = Wildlife.Still(p);
+            bool apart = true;
+            for (int o = 0; o < Clouds; o++) if (o != c && Flat(p, middle[o]) < 4) apart = false;
+            if (!apart || still - w.GroundAt(p) < (c == 0 ? 0.5f : Appetite.Deep + 0.3f) || Wildlife.Kind(p) == 0) continue;
+            (told[c], reach[c], grand[c]) = (false, c == 0 && far < 15 ? 14 : 48, Mathf.Lerp(1, 1.7f, Mathf.InverseLerp(12, 28, far)));
+            p.y = still + (dim ? 1.9f : 0.9f);
+            if (!dim) return p;
+            // As high as it takes to stand before the sky: over open water they dance up to a few metres above it.
+            for (float up = 0; up < Mathf.Max(2, far / 4); up += 0.8f) if (!Hill(p + Vector3.up * up)) return p + Vector3.up * (up + (far > 14 ? 1.2f : 0)); // all of it over the ridge
+            before ??= p;
         }
         return before;
     }

@@ -297,7 +297,10 @@ public static partial class HandsCheck
         typeof(Rower).GetProperty("Under", Own).SetValue(null, null);
         (Wide, High, Columns) = (800, 600, 4);
     });
-    static void BareNet() => Run(() =>
+    static void BareNet() => Netted("무지개송어", 1.2f, false);
+    /// `CarpNet`: a big carp from the net into both hands; the right one bears its tail from beneath.
+    static void CarpNet() => Netted("잉어", 2.8f, true);
+    static void Netted(string kind, float kg, bool lifted) => Run(() =>
     {
         BareSize();
         cam.transform.localRotation = Quaternion.Euler(24, 0, 0);
@@ -311,11 +314,11 @@ public static partial class HandsCheck
         }
         Call(angler, "NewRig");
         cam.transform.localRotation = Quaternion.Euler(24, 0, 0);
-        Call(angler, "Be", Species.Of("무지개송어"), 1.2f);
+        Call(angler, "Be", Species.Of(kind), kg);
         foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
         var at = player.transform.position + new Vector3(-3.6f, 0, 0);
         at.y = Of<float>(angler, "waterAt") - 0.25f;
-        if (!angler.Sim.Hook(at, 1.2f, 26)) throw new Exception("not hooked");
+        if (!angler.Sim.Hook(at, kg, 26)) throw new Exception("not hooked");
         var walker = player.GetComponent<Walker>();
         var tired = typeof(FishingSim).GetProperty("Stamina");
         void Go(float seconds) { for (float t = 0; t < seconds - 1e-4f; t += Dt) { tired.SetValue(angler.Sim, Of<bool>(angler, "netDown") ? 0.05f : 0.2f); Step(Dt); cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); } Lit(); }
@@ -323,6 +326,22 @@ public static partial class HandsCheck
         Go(0.5f);
         Set(angler, "netDown", true);
         var waits = new[] { 0.25f, 0.35f, 0.5f, 0.25f, 0.5f, 0.35f, 0.35f, 0.5f };
+        if (lifted)
+        {
+            Go(1);
+            typeof(FishingSim).GetProperty("Fish").SetValue(angler.Sim, FishState.Landed);
+            Set(angler, "air", 0f); Call(angler, "Brought");
+            Go(1.5f);
+            Strip("carp-net", 8, _ =>
+            {
+                Go(0.15f);
+                var pose = Of<HandPose>(hands, "holding");
+                var level = Quaternion.Inverse(Quaternion.Euler(0, cam.transform.eulerAngles.y, 0));
+                Debug.Log($"HANDS out of net {angler.OutOfNet:0.00}: fish to its head {level * angler.Stem.rotation * Vector3.forward}, its back {level * angler.Stem.rotation * Vector3.up}, fingers {level * pose.Rotation * Vector3.forward}, back of hand {level * pose.Rotation * Vector3.up}, elbow from wrist {level * (pose.Elbow - pose.Wrist)}, shoulder from wrist {level * (pose.Shoulder - pose.Wrist)}");
+            });
+            (Wide, High, Columns) = (800, 600, 4);
+            return;
+        }
         int frame = 0;
         Strip("bare-net", 8, _ => { angler.Reel = frame is 3 or 4; Go(waits[frame++]); });
         angler.Reel = false;
@@ -354,9 +373,9 @@ public static partial class HandsCheck
         var top = new Vector3(block.center.x, block.max.y, block.center.z);
         Stand(top + new Vector3(-0.85f, 0, -0.5f), top); Play(0.1f); Play(0.05f, use: true);
         // Not raised all the way: the edge sticks, and is worked loose.
-        var waits = new[] { 0.2f, 0.9f, 0.65f, 0.3f, 0.25f, 0.12f, 0.75f, 0.5f };
+        var waits = new[] { 0.5f, 0.9f, 0.65f, 0.3f, 0.25f, 0.12f, 0.95f, 0.45f };
         int frame = 0;
-        Strip("bare-axe", 8, _ => { if (frame == 1) CampLifeCheck.Look(top + Vector3.up * 0.34f); BarePlayed(waits[frame], frame is 3 or 4); frame++; });
+        Strip("bare-axe", 8, _ => { if (frame == 3) CampLifeCheck.Look(top + Vector3.up * 0.34f); BarePlayed(waits[frame], frame is 3 or 4); frame++; });
         (Wide, High, Columns) = (800, 600, 4);
     }
     static void BarePlayed(float s, bool hold) { Play(s, hold: hold); Lit(); }
@@ -372,6 +391,28 @@ public static partial class HandsCheck
         var waits = new[] { 0.45f, 0.45f, 0.4f, 0.35f, 0.6f, 1, 0.55f, 0.6f };
         int frame = 0;
         Strip("bare-tea", 8, _ => { if (frame == 6) Play(0.05f, hold: true); BarePlay(waits[frame++]); });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+    /// `BarePot`: water stirred, the pot taken down, carried, poured out and hung again; a stew ladled and eaten.
+    static void BarePot()
+    {
+        BareStart(12);
+        CampLifeCheck.Burn();
+        var kettle = player.GetComponent<Kettle>();
+        var pot = kettle.pot;
+        Vector3 fire = Hearth + new Vector3(-0.62f, 0, -0.66f);
+        void Hot(float degrees) { pot.Sim.Fill(); pot.Sim.temperature = degrees; }
+        void ToFire() { Stand(fire, pot.transform.position + Vector3.up * 0.1f); Play(0.3f); }
+        void Shot(float s, bool hold = false) { BarePlayed(s, hold); Seen(Eyes); }
+        Hot(60); pot.Hang(); ToFire();
+        Shot(0.7f, true); Shot(0.5f, true); Play(0.6f);
+        kettle.Use(Spot(CampSpot.Kind.Pot)); Shot(0.45f); Shot(1);
+        Play(0.05f, hold: true); Shot(0.85f); Play(1.6f);
+        Hot(95); kettle.Use(Spot(CampSpot.Kind.Fire)); Shot(0.3f); Play(1.2f);
+        pot.Sim.Add(Food.Fish, "산천어", 1); pot.Sim.Add(Food.Mushroom, "", 1); ToFire();
+        kettle.Use(Spot(CampSpot.Kind.Pot)); Shot(0.8f); Shot(0.8f); Shot(1.4f);
+        Play(0.05f, hold: true); Shot(0.4f); Shot(0.35f); Shot(0.6f);
+        Sheet("bare-pot");
         (Wide, High, Columns) = (800, 600, 4);
     }
     static void BareSeat()
@@ -564,13 +605,40 @@ public static partial class HandsCheck
         (Wide, High, Columns) = (800, 600, 4);
     });
 
-    /// `BothHands`: a big carp held, then a trout let go with both, every 0.32 s, large.
+    /// `Fitting`: how often a second the hold on a kicking fish is fitted anew (Hands.Press), and what one fitting costs.
+    static void Fitting() => Run(() =>
+    {
+        foreach (var (kind, kg) in new[] { ("산천어", 0.3f), ("무지개송어", 1.2f), ("잉어", 2.8f) })
+        {
+            Land(kind, kg); Step(2);
+            foreach (var name in new[] { "bellyHold", "tailHold" })
+            {
+                object hold = Of<object>(hands, name);
+                Vector3 At() => (Vector3)hold.GetType().GetField("wrist").GetValue(hold);
+                int fits = 0, kicks = 0;
+                for (float t = 0; t < 5; t += Dt)
+                {
+                    var was = At();
+                    Step(Dt);
+                    if (At() != was) fits++;
+                    if (angler.Caught.GetComponent<Fish>().Kick > 0.1f) kicks++;
+                }
+                Debug.Log($"HANDS fitting {kind} {name}: {fits / 5f:0} a second, {kicks * Dt:0.0} of 5 s kicking");
+            }
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 200; i++) Call(hands, "Press", Of<HandPose>(hands, "photo"), -1, angler.Caught.GetComponent<Fish>(), true, 1f);
+            Debug.Log($"HANDS fitting {kind}: {watch.Elapsed.TotalMilliseconds / 200:0.000} ms each, in the editor");
+            Step(6);
+        }
+    });
+
+    /// `BothHands`: a big carp and a catfish held, then a trout let go with both, every 0.32 s, large.
     static void BothHands() => Run(() =>
     {
         BareSize();
         Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable"); // or it lies milky on the water
         Step(1);
-        Land("잉어", 2.8f); Step(3); Seen(Eyes); Step(6);
+        foreach (var (kind, kg) in new[] { ("잉어", 2.8f), (Species.Catfish, 2f) }) { Land(kind, kg); Step(3); Seen(Eyes); Step(6); }
         Land("무지개송어", 1.2f); Step(3);
         angler.Reel = true; Step(Dt); angler.Reel = false; Step(1.2f);
         for (int i = 0; i < 16; i++) { Step(0.32f); Seen(Eyes); }
@@ -695,9 +763,10 @@ public static partial class HandsCheck
 
     /// `ByFire`: rod and fish in the hands with the fire beside them, and before them.
     static void ByFire() => Fireside(false);
-    /// A run of its own: after the two others Unity once stood still at it.
+    /// Runs of their own: at a third picture of 2560 by the fire Unity has twice stood still.
+    static void CarpByFire() => Fireside(false, "잉어", 2.8f);
     static void BeforeFire() => Fireside(true);
-    static void Fireside(bool facing) => Run(() =>
+    static void Fireside(bool facing, string kind = "무지개송어", float kg = 1.2f) => Run(() =>
     {
         Directory.CreateDirectory(folder);
         Kindled();
@@ -707,7 +776,7 @@ public static partial class HandsCheck
         {
             Look("찌 낚싯대, 불이 옆", () => Step(2));
             player.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(camper.fire.transform.position - player.transform.position, Vector3.up)) * Quaternion.Euler(0, 105, 0); // it lights the side one sees, and no stake stands behind the head
-            Look("무지개송어, 불이 옆", () => { Land("무지개송어", 1.2f); Step(3); });
+            Look(kind + ", 불이 옆", () => { Land(kind, kg); Step(3); });
             return;
         }
         player.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(camper.fire.transform.position - player.transform.position, Vector3.up));

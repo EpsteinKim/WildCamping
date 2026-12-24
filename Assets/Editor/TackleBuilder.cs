@@ -51,6 +51,7 @@ public static class TackleBuilder
             var glow = new GameObject("Lantern on the water");
             var light = glow.AddHDLight(LightType.Point);
             light.SetRange(9);
+            light.affectsVolumetric = false; // the air round it glowed like a lamp that nobody had set there
             var l = glow.GetComponent<Light>();
             (l.lightUnit, l.intensity, l.useColorTemperature, l.colorTemperature, l.shadows, l.enabled) = (UnityEngine.Rendering.LightUnit.Candela, 14, true, 2000, LightShadows.None, false);
             player.AddComponent<LampOnWater>().glow = l;

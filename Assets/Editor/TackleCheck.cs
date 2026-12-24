@@ -1206,6 +1206,67 @@ public static partial class TackleCheck
         Debug.Log($"MEND drag {Of<float>(angler, "drag"):0.00}, wet {line.Wet}, fly {line.Fly}");
     });
 
+    /// What is held or lies near while fishing, as near as the player's eye comes to it: at noon the upper two rows, by the lantern the lower two. Their triangles in the log (HELD).
+    public static void Held() => Run("held", 12, () =>
+    {
+        var stand = Shore() + new Vector3(2.6f, 0, 0);
+        stand.y = Ground(stand);
+        var lantern = player.GetComponent<global::Lantern>();
+        lantern.Begin(camper);
+        Call(lantern, "Drop", new Pose(stand + new Vector3(0.45f, 0, -0.55f), Quaternion.identity));
+        foreach (var (kg, kind) in new[] { (0.9f, "무지개송어"), (0.35f, "붕어") }) camper.GiveFish(kg, kind);
+        var stringer = Object.FindAnyObjectByType<global::Stringer>();
+        stringer.SendMessage("Start");
+        for (int i = 0; i < 60; i++) stringer.SendMessage("Update");
+        angler.TakeUp(Tackle.Float, true);
+        for (int i = 0; i < 30; i++) Step();
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        var spot = stand + Vector3.up * 0.75f;
+        Transform Put(Transform t, Quaternion turn)
+        {
+            t.SetParent(null, true);
+            t.gameObject.SetActive(true);
+            t.SetPositionAndRotation(spot, turn);
+            var middle = Bound(t).center;
+            t.position += spot - middle;
+            t.gameObject.SetActive(false);
+            return t;
+        }
+        Transform Bait(int shape) => Put(Object.Instantiate(player.GetComponent<Pouch>().shapes[shape]).transform, Quaternion.Euler(0, 70, 0));
+        var net = Put(Of<Transform>(angler, "net"), Quaternion.Euler(20, 90, 0));
+        var oar = Put(Object.Instantiate(Object.FindAnyObjectByType<global::Boat>().oars[0]), Quaternion.Euler(0, 0, 25));
+        var stone = Put(Object.Instantiate(player.GetComponent<Anchoring>().stone).transform, Quaternion.identity);
+        var tiles = new (string name, Transform what, Vector3 from, float far)[]
+        {
+            ("net", net, new(0.2f, 0.75f, -1), 1.7f), ("net near", net, new(0.2f, 0.75f, -1), 0.6f), ("stringer", stringer.transform, new(0.9f, 0.8f, -0.3f), 1.5f), ("anchor", stone, new(0.3f, 0.6f, -1), 0.8f),
+            ("oar", oar, new(0.2f, 0.4f, -1), 1.4f), ("worm", Bait(6), new(0.2f, 0.7f, -1), 0.3f), ("caddis", Bait(5), new(0.2f, 0.7f, -1), 0.25f), ("hopper", Bait(7), new(0.2f, 0.7f, -1), 0.25f),
+        };
+        cam.nearClipPlane = 0.01f;
+        cam.fieldOfView = 40;
+        const int w = 640, h = 480;
+        var sheet = new Texture2D(w * 4, h * 4, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = small;
+        for (int k = 0; k < 16; k++)
+        {
+            if (k is 0 or 8) { double hour = k == 0 ? 12 : 22.5; Save.Clock = () => hour; Object.FindAnyObjectByType<Day>().Show(hour); Call(lantern, "Light", k == 8); }
+            var t = tiles[k % 8];
+            t.what.gameObject.SetActive(true);
+            var middle = Bound(t.what).center;
+            cam.transform.SetPositionAndRotation(middle + t.from.normalized * t.far, Quaternion.LookRotation(-t.from));
+            BodyCheck.Render(cam, k is 0 or 8 ? 20 : 8);
+            RenderTexture.active = small;
+            sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (3 - k / 4) * h);
+            if (k < 8) Debug.Log($"HELD {t.name}: {t.what.GetComponentsInChildren<MeshFilter>().Sum(m => m.sharedMesh ? (int)m.sharedMesh.triangles.Length / 3 : 0)} triangles, {t.what.GetComponentsInChildren<Renderer>().SelectMany(r => r.sharedMaterials).Distinct().Count()} materials, pictures {string.Join(" ", t.what.GetComponentsInChildren<Renderer>().SelectMany(r => r.sharedMaterials).Where(m => m && m.HasTexture("_BaseColorMap") && m.GetTexture("_BaseColorMap")).Select(m => m.GetTexture("_BaseColorMap")).Distinct().Select(x => $"{x.name} {x.width}"))}, size {Bound(t.what).size * 100:0} cm");
+            if (t.what != stringer.transform) t.what.gameObject.SetActive(false);
+        }
+        RenderTexture.active = null;
+        File.WriteAllBytes($"{folder}/held.jpg", sheet.EncodeToJPG(92));
+        Debug.Log("HELD END");
+    });
+    static Bounds Bound(Transform t) => t.GetComponentsInChildren<Renderer>().Where(r => r.enabled).Aggregate(new Bounds(), (b, r) => { if (b.size == Vector3.zero) return r.bounds; b.Encapsulate(r.bounds); return b; });
+
     /// The tackle close up, side by side in one picture: spoon, wooden minnow, the three flies, the float, the spinning reel, the fly reel.
     /// Each is lifted out where it is, put in daylight a hand from the eye, and seen from its side.
     public static void Close() => Close("close");

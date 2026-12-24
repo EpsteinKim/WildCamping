@@ -104,6 +104,8 @@ public static class TreeCheck
         }
         var line = Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.InstanceID).Where(l => l.name == "Alder").Select(l => l.transform).OrderBy(t => t.position.x).ThenBy(t => t.position.z).ToArray();
         Debug.Log($"ALDERS {line.Length}: {string.Join(" ", line.Select((t, i) => $"{i}({t.position.x:0},{t.position.z:0})"))}");
+        var lantern = Object.FindAnyObjectByType<Lantern>();
+        lantern.lantern.GetPositionAndRotation(out var place, out var turned);
         bool fine = lines.Contains("1440p"); // a line of its own: as large as the game is played
         cam.targetTexture = rt = new RenderTexture(fine ? 2560 : 1600, fine ? 1440 : 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         foreach (var water in Object.FindObjectsByType<WaterSurface>(FindObjectsSortMode.None)) if (water.geometryType == WaterGeometryType.Custom) water.gameObject.SetActive(false); // far ones, whose shape only a freshly built world has
@@ -124,7 +126,7 @@ public static class TreeCheck
         {
             HDCamera.GetOrCreate(cam).Reset(); // or clouds of the hour before stay in blocks along the ridges, white in the dusk
             var w = shot.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries);
-            var n = w.Skip(1).Where(t => t != "alder" && t != "fire" && !t.StartsWith("cut=")).Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            var n = w.Skip(1).Where(t => t != "alder" && t != "fire" && t != "lantern" && !t.StartsWith("cut=")).Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             var ends = (w.FirstOrDefault(t => t.StartsWith("cut="))?[4..] ?? "18,135,0").Split(',').Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             cut.cascadeShadowSplit0.Override(ends[0] / 900);
             cut.cascadeShadowSplit1.Override(ends[1] / 900);
@@ -148,6 +150,12 @@ public static class TreeCheck
             Object.FindAnyObjectByType<Day>().Show(n[0]);
             trees.Spawn();
             TellRain(cam);
+            bool lit = w.Contains("lantern"); // carried in the hand, as in ShoreCheck.Night
+            typeof(Lantern).GetField("carried", hidden).SetValue(lantern, lit);
+            lantern.lantern.SetPositionAndRotation(place, turned);
+            if (lit) lantern.lantern.SetPositionAndRotation(cam.transform.TransformPoint(new Vector3(-0.3f, -0.4f, 0.62f)), Quaternion.Euler(0, cam.transform.eulerAngles.y + 20, 0));
+            if (lit) foreach (var r in lantern.lantern.GetComponentsInChildren<Renderer>()) r.enabled = true;
+            typeof(Lantern).GetMethod("Light", hidden).Invoke(lantern, new object[] { lit });
             MirrorBuilder.Keep(cam); // or at both edges of the picture the water mirrors bare sky instead of the mountains
             for (int i = 0; i < 26; i++)
             {

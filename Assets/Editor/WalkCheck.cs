@@ -422,6 +422,7 @@ public static partial class WalkCheck
         Stand(foot, pool); TakeRod(2); Play(4);
         Throw("n2-wood", foot, pool, _ => false);
         Object.FindAnyObjectByType<Day>().Show(21); HDCamera.GetOrCreate(cam).Reset();
+        angler.TakeUp(Tackle.Float, true); angler.TakeUp(Tackle.Lure, true); // it hangs in the wood
         Throw("n3-pool-night", foot, pool, at => Off(at, pool) < 1);
         Object.FindAnyObjectByType<Day>().Show(12); HDCamera.GetOrCreate(cam).Reset();
         var all = new[] { "개울", "폭포", "산속 온천", "잠긴 나무", "바람 고개", "거울 못", "대피소", "산정 호수", "북벽", "섬" };
@@ -873,16 +874,17 @@ public static partial class WalkCheck
         {
             void In() { angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 40); Play(0.2f); angler.Reel = false; Play(1); }
             In(); Step("wound in");
-            angler.Hold = true; Play(0.2f); angler.Hold = false; Play(1.5f);
+            void Pooled() { Look(to); angler.Hold = true; Until(() => angler.Lands is { } at && new Vector2(at.x - from.x, at.z - from.z).magnitude > 7.5f, 2); angler.Hold = false; } // as the ring, or a few tries, have taught
+            Pooled(); Play(1.5f);
             Until(() => angler.Sim.HookPosition.y <= angler.Sim.Floor + 0.05f, 15); Step($"on the bottom, {angler.Sim.LineLength:0.0} m of line"); Play(0.6f); Shot(shot + "2-bottom"); Play(14); Said("left lying");
             In(); Step("wound in, no fish");
-            for (int i = 0; i < 3; i++) { angler.Hold = true; Play(0.2f); angler.Hold = false; Play(3); In(); Play(4); }
+            for (int i = 0; i < 3; i++) { Pooled(); Play(3); In(); Play(4); }
             Step("three more without a fish"); Said("no fish"); Shot(shot + "3-no-fish");
         }
         for (int i = 0; i < 2; i++)
         {
             Soon(0);
-            if (!Taken(0.2f)) break;
+            if (!Taken(0.4f)) break;
             Step("taken"); Play(0.35f); if (i == 0) Shot(shot + "4-taken"); Play(i == 0 ? 0.75f : 0.25f);
             Press(); Step($"struck {(i == 0 ? 1.1f : 0.6f)} s after it"); Play(6); Said("struck");
             if (angler.Sim.Fish == FishState.Hooked) { Land(); break; }

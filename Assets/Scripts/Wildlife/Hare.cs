@@ -91,7 +91,7 @@ public class Hare : Creature
     {
         body = w.Make(w.hare, Random.Range(0.95f, 1.08f));
         for (int i = 0; i < 10; i++) { var q = body.Find("run" + i); run[i] = q.turn; height[i] = q.move.y; }
-        { var q = body.Find("sit"); seat = q.turn; low = q.move.y; }
+        { var q = body.Find("sit") ?? body.Find("run0"); /* a world built before has no such pose */ seat = q.turn; low = q.move.y; }
         int J(string n) => body[n];
         pelvis = J("pelvis"); spine1 = J("spine1"); spine2 = J("spine2"); chest = J("chest"); neck = J("neck"); head = J("head"); earL = J("earL"); earR = J("earR");
         at = p; yaw = yawTo = Random.value * 360; seed = Random.value * 100; fear = 0; speed = want = 0; phase = 0.8f; dash = 3;

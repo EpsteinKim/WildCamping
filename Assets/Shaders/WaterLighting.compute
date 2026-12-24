@@ -909,17 +909,24 @@ IndirectLighting EvaluateBSDF_ScreenspaceRefraction(LightLoopContext lightLoopCo
     float3 refractedWaterPosRWS;
     float2 distortedWaterNDC;
     float3 absorptionTint;
-    float3 bends = bsdfData.normalWS;
+    float3 bends = 0.25 * bsdfData.normalWS;
+    float under = 0;
     if (bsdfData.frontFace)
     {
-        float under = length(ComputeWorldSpacePosition(posInput.positionNDC, LoadCameraDepth(posInput.positionSS), UNITY_MATRIX_I_VP) - positionWS);
-        bends *= 0.25 * max(1, 0.28 * smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0, 0.04, under) / max(under, 0.001));
+        under = length(ComputeWorldSpacePosition(posInput.positionNDC, LoadCameraDepth(posInput.positionSS), UNITY_MATRIX_I_VP) - positionWS);
+        bends *= max(1, 0.015 * smoothstep(0, 0.015, under) / max(under, 0.001));
     }
+    else bends *= 4;
     BentLook(positionWS, posInput.positionNDC, V,
         bends, bsdfData.lowFrequencyNormalWS, bsdfData.frontFace,
         preLightData.disableIOR, preLightData.upDirection, preLightData.maxRefractionDistance,
         preLightData.extinction,
         refractedWaterPosRWS, distortedWaterNDC, absorptionTint);
+    float there = length(refractedWaterPosRWS - positionWS);
+    UNITY_BRANCH if (bsdfData.frontFace && posInput.linearDepth < 8 && there < 0.7 * under)
+        BentLook(positionWS, posInput.positionNDC, V, bends * there / under, bsdfData.lowFrequencyNormalWS, true,
+            preLightData.disableIOR, preLightData.upDirection, preLightData.maxRefractionDistance, preLightData.extinction,
+            refractedWaterPosRWS, distortedWaterNDC, absorptionTint);
 
     // Read the camera color for the refracted ray
     float2 pixelCoordinates = min(distortedWaterNDC * _ScreenSize.xy, _ScreenSize.xy - 1);
@@ -1288,7 +1295,7 @@ void WATER_DEFERRED_LIGHTING(uint3 dispatchThreadId : SV_DispatchThreadID)
         float3 off = abs(float3(LinearEyeDepth(rim, _ZBufferParams), LinearEyeDepth(LoadCameraDepth(above + aside), _ZBufferParams), LinearEyeDepth(LoadCameraDepth(above - int2(aside.x, up)), _ZBufferParams)) - posInput.linearDepth);
         if (max(off.x, max(off.y, off.z)) < 0.12 && (GetStencilValue(LOAD_TEXTURE2D_X(_StencilTexture, above)) & 64) == 0
             && ComputeWorldSpacePosition((above + 0.5) * _ScreenSize.zw, rim, UNITY_MATRIX_I_VP).y > posInput.positionWS.y)
-            finalColor += 0.22 * EvaluateAmbientProbe(float3(0, 1, 0)) * GetCurrentExposureMultiplier() + 0.8 * SampleCameraColor(posInput.positionNDC, 5);
+            finalColor += (0.22 * EvaluateAmbientProbe(float3(0, 1, 0)) * GetCurrentExposureMultiplier() + 0.8 * SampleCameraColor(posInput.positionNDC, 5)) * smoothstep(1, 1.6, posInput.linearDepth); // not on a sleeve at arm's length: there it was a white cut four pixels wide
     }
 
     // Output to the color buffer

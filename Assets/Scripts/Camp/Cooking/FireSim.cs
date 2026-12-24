@@ -13,7 +13,7 @@ public class FireSim
     }
 
     public const int Most = 6;
-    const float LogSeconds = 260, Step = 1 / 30f;
+    const float LogSeconds = 420, Step = 1 / 30f; // a log burns 7 minutes (72 by the game's clock at 260 s already): two skewers one after the other now finish over flame
 
     public readonly List<Log> Logs = new();
     public bool Lit { get; private set; }
@@ -95,7 +95,7 @@ public class FireSim
             alight += log.Caught;
             log.Burnt += log.Caught * Step / LogSeconds;
             flame += log.Caught * (1 - Mathf.SmoothStep(0, 1, (log.Burnt - 0.6f) / 0.4f)) / 3;
-            bed += log.Caught * Mathf.SmoothStep(0, 1, log.Burnt / 0.35f) / 3;
+            bed += log.Caught * Mathf.SmoothStep(0, 1, log.Burnt * LogSeconds / 91) / 3; // the bed builds in its first minute and a half of burning, however long the log lasts (as at 260 s), so nothing heats slower
             if (log.Burnt >= 1) Logs.RemoveAt(i);
         }
         Flame = Mathf.MoveTowards(Flame, Mathf.Min(flame, 1.4f) * dry, Step / 4);

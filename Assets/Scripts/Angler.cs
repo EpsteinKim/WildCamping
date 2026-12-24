@@ -691,6 +691,7 @@ public partial class Angler : MonoBehaviour
     /// Where a fish lies in the hands: level before the body, its back to the sky and a flank to the eyes; a kick makes the arms give.
     /// Across both arms its tail is to the right hand; in the left hand alone it lies nearer, across the fingers, its head up and away to the right and its flank to the eyes, as in photographs:
     /// so steep that the forearm comes level from the left with a straight wrist, the back turned far enough to the eyes that the thumb on it is seen.
+    /// A very small one leans on the fingers, half upright: flat on its side it showed the eye its belly, and neither its dark back nor its eye.
     /// So high and far that snout, tail and hand are in the picture for one who looks straight ahead, with the narrowest view of the settings (50 degrees) too.
     (Vector3 at, Quaternion lie) Armful()
     {

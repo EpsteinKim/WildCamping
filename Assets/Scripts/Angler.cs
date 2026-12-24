@@ -1232,6 +1232,13 @@ public partial class Angler : MonoBehaviour
         }
         ToHands(dt, n);
         if (Sim.Ledger) sinker.position = bobber.position; // the lead on the line to the hanging fish, where ToMouth puts the float
+        // Out of the water the float hangs on the line by its own weight, along it, the line in at its foot and out at its top: turned as it
+        // floats, the line left its sides in the air (ToMouth lays the line and puts the float at its middle).
+        if (!Sim.Ledger && n >= 2 && lift > 0)
+        {
+            var up = line.GetPosition(n / 2 - 1) - line.GetPosition(n / 2 + 1);
+            if (up.sqrMagnitude > 1e-6f) bobber.rotation = Quaternion.Slerp(bobber.rotation, Quaternion.FromToRotation(Vector3.up, up), Mathf.SmoothStep(0, 1, Mathf.Min(1, lift / Taken)));
+        }
     }
 
     /// Line and float from the tip to the fish in the hand, `t` of the way from where the water left them.

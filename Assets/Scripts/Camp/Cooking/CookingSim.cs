@@ -46,7 +46,7 @@ public class CookingSim
         bool other = up.Is == Doneness.Right;
         return down.Cooked switch
         {
-            > 0.56f => other ? "위쪽은 다 익었습니다. 아래쪽: 거의 익음" : "아래쪽: 거의 익음, 곧 뒤집을 때",
+            > 0.56f => other ? "위쪽은 다 익었습니다. 아래쪽: 거의 익음" : stick ? "아래쪽: 거의 익음. 물고기 눈이 하얘지면 뒤집을 때" : "아래쪽: 거의 익음, 곧 뒤집을 때", // the eye clouds from 0.35 to 0.75 (Heat.hlsl)
             > 0.375f => other ? "위쪽은 다 익었습니다. 아래쪽: 반쯤 익음" : "아래쪽: 반쯤 익음",
             > 0.19f => other ? "위쪽은 다 익었습니다. 아래쪽: 4분의 1쯤 익음" : "아래쪽: 4분의 1쯤 익음",
             _ => other ? "위쪽은 다 익었습니다. 아래쪽: 아직 날것" : "아래쪽: 아직 날것",

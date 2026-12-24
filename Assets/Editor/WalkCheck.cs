@@ -937,8 +937,12 @@ public static partial class WalkCheck
             foreach (var f in player.GetComponent<Forage>().Around.Where(f => Baiting.Is(f.food)).OrderBy(f => (f.at - player.transform.position).sqrMagnitude).Take(6)) Lies(f.food + (f.lid ? " under a lid" : ""), f.at);
             Look(lid + Vector3.up * 0.2f); Play(4); Shot(shot + "1-from-bank");
             Walk(lid, 9); Look(lid + Vector3.up * 0.1f); Play(4); Step("nine metres before it"); Shot(shot + "2-near", guided > 0);
-            Walk(lid, 1.3f); Look(lid); Await("들춰 보기", 10); Shot(shot + "3-lid"); Play(0.1f, true);
-            Play(1.9f); Step("the lid is up"); Shot(shot + "4-under"); Play(10); Step("bait in the pouch"); Play(25);
+            Walk(lid, 1.3f); Look(lid); Await("들춰 보기", 10); Play(0.1f, true);
+            Play(12); Step("bait in the pouch"); Play(12);
+            // Threaded (the pouch itself is TacklePlay's), and thrown at the ring: held until the two meet.
+            angler.PutOn(Food.Worm); player.GetComponent<Pouch>().Spend(Food.Worm); Play(1); Step("on the hook");
+            Walk(bank, 1); Shore(); Play(2); Look((Vector3)Of(guide, "lands") + Vector3.up); Play(1); Step("before the throw");
+            angler.Hold = true; Until(() => angler.Lands is { } at && Vector3.ProjectOnPlane(at - (Vector3)Of(guide, "lands"), Vector3.up).magnitude < 1.2f, 4); Shot(shot + "3-meet"); angler.Hold = false; Until(() => angler.InWater, 5); Play(1.5f); Step("thrown"); Shot(shot + "4-thrown"); Play(6);
         }
         else if (part == 2)
         {
@@ -965,8 +969,11 @@ public static partial class WalkCheck
         {
             Keep("ate"); camper.fire.Sim.Logs.Clear();
             foreach (float burnt in new[] { 0.5f, 0.7f }) camper.fire.Sim.Logs.Add(new FireSim.Log { Burnt = burnt, Caught = 1 });
-            Stand(fire + (bank - fire).normalized * 1.6f, fire); Play(8); Step("after the meal");
+            camper.fire.Sim.Light();
             var lamp = player.GetComponent<Lantern>().lantern;
+            // As the evening left it: lit when one went to the water (Lantern.Leave).
+            Stand(lamp.position + (bank - lamp.position).normalized * 3, fire); Play(1); Stand(bank, fire); Play(1);
+            Stand(fire + (bank - fire).normalized * 1.6f, fire); Play(8); Step("after the meal");
             Lies("the lantern", lamp.position); Lies("the bed", guide.Where(Goals.Bed).Value); Shot(shot + "1-after-meal"); Play(12);
             Walk(lamp.position, 1.4f); Look(lamp.position + Vector3.up * 0.12f); Await("등불 들기", 10); Play(0.1f, true); Step("lantern in hand"); Play(1);
             Walk(bank, 0.6f); Shore(); var ahead = player.transform.forward; Look(player.transform.position + ahead * 1.2f); Play(1); Play(0.1f, true); Step("lantern set down");

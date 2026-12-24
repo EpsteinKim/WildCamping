@@ -34,9 +34,9 @@ public static class CampBuilder
         var bed = OnGround(tent.position + Quaternion.Euler(0, tent.eulerAngles.y + 180, 0) * Vector3.forward * 1.4f);
         bag.SetPositionAndRotation(bed, Quaternion.Euler(0, tent.eulerAngles.y + 180, 0));
         Lay(bag);
-        Prop("thermos", 1.3f, 14, 200);
+        Prop("thermos", 1.75f, 30, 200);
         Prop("pot", 0.98f, 62, 30);
-        Lantern(Prop("lantern", 1.62f, 22, 70));
+        Lantern(Prop("lantern", 1.3f, 14, 70)); // free of the fire, the crane, the stool and the tent, seen from the seat, the tent and the path to the bank
         var pile = Woodpile();
         Chopping();
         Airer();

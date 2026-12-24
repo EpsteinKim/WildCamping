@@ -233,6 +233,7 @@ public static class GrillCheck
             EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
             var player = GameObject.Find("Player");
             var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+            Shader.SetGlobalTexture("_Cooked", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/cooked_skin_d.png")); // HotStone sets it in the game; Lake.unity may be older than FoodBuilder
             foreach (var water in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>(FindObjectsInactive.Include)) if (water.geometryType == UnityEngine.Rendering.HighDefinition.WaterGeometryType.Custom) Object.DestroyImmediate(water); // far ones, whose shape only a freshly built world has
             Object.FindAnyObjectByType<Trees>().Spawn();
             Object.FindAnyObjectByType<Day>().Show(24 + hour);

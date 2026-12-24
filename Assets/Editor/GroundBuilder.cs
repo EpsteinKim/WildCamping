@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEditor;
 using UnityEngine;
@@ -250,8 +251,27 @@ public static class GroundBuilder
             data.SetHeights(0, 0, h);
         }
         // No tree takes root where stones still come down.
-        if (fallen != null)
-            data.SetTreeInstances(System.Array.FindAll(data.treeInstances, t => t.prototypeIndex > 2 || fallen[Mathf.RoundToInt(t.position.z * (n - 1)) * n + Mathf.RoundToInt(t.position.x * (n - 1))] < 0.7f), true);
+        if (fallen == null) return;
+        var stands = new List<TreeInstance>(System.Array.FindAll(data.treeInstances, t => t.prototypeIndex > 2 || fallen[Mathf.RoundToInt(t.position.z * (n - 1)) * n + Mathf.RoundToInt(t.position.x * (n - 1))] < 0.7f));
+        // The largest blocks roll furthest: they lie along the foot of the fans, a few beyond it in the turf. Without them the stones were a layer painted on the slope.
+        var dice = new System.Random(43);
+        float Any(float a, float b) => a + (b - a) * (float)dice.NextDouble();
+        int blocks = 0;
+        for (float wz = -size / 2 + 40; wz < size / 2 - 40; wz += 5)
+            for (float wx = -size / 2 + 40; wx < size / 2 - 40; wx += 5)
+            {
+                int x = Mathf.RoundToInt((wx + size / 2) / cell), z = Mathf.RoundToInt((wz + size / 2) / cell);
+                var rise = Rise(x, z);
+                float slope = rise.magnitude, here = about[z, x];
+                if (here is < 0.004f or > 0.4f || slope is < 0.08f or > 0.6f || Up(x, z) is < 20 or > 700) continue;
+                int ux = Mathf.RoundToInt(rise.x / slope * 12 / cell), uz = Mathf.RoundToInt(rise.y / slope * 12 / cell);
+                if (about[z + uz, x + ux] - about[z - uz, x - ux] < 0.02f + here * 0.6f || Any(0, 1) > (here > 0.05f ? 0.16f : 0.05f)) continue;
+                float big = 0.25f + Mathf.Pow(Any(0, 1), 3) * (here > 0.05f ? 1.6f : 0.6f); // the models are three metres long
+                stands.Add(new TreeInstance { position = new Vector3((x + Any(-2, 2)) / (n - 1), 0, (z + Any(-2, 2)) / (n - 1)), prototypeIndex = 5 + dice.Next(13), rotation = Any(0, 6.28f), widthScale = big, heightScale = big * Any(0.8f, 1.1f), color = Color.white, lightmapColor = Color.white });
+                blocks++;
+            }
+        data.SetTreeInstances(stands.ToArray(), true);
+        Debug.Log($"GROUND {blocks} blocks along the feet of the fans");
     }
 
     /// How deep the stones lie, in metres, that have come down from steep rock. Each takes the steepest way over those before it and stays where nothing drops as steeply as they can lie:

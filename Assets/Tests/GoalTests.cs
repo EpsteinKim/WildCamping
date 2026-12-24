@@ -191,6 +191,8 @@ public class GoalTests
         Cast(1.5f, 1.2f, 1, 9); Cast(1.5f, 1.2f, 1, 9);
         Assert.That((Cast(0.4f, 1.2f, 0, 3), now), Is.EqualTo((Stroke.Why.None, Stroke.Act.None)), "learnt, and said twice already");
         Assert.That((Cast(0.4f, 1.2f, 0, 3), Cast(0.4f, 1.2f, 0, 3)), Is.EqualTo((Stroke.Why.None, Stroke.Why.Early)), "the third running");
+        stroke = new Stroke();
+        Assert.That(Cast(5, 9, 0.1f, 4), Is.EqualTo(Stroke.Why.Late), "held on and on: not told to be slower");
     }
 
     [Test]

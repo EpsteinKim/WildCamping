@@ -43,7 +43,13 @@ def plank(i, h, w, away=0):
 
 for i, name in enumerate(NAMES):
     r, k = divmod(i, 3); y, x = r * ROW, k * CELL
-    c, n = plank(i, ROW, CELL); h = np.zeros((ROW, CELL), np.float32)
+    c, n = plank(i, ROW, CELL)
+    # Sun and rain take the soft wood: its hard rings stand up in lines that run the whole length, pale, with grey dirt between them. Flecks and blotches alone were concrete.
+    c = np.minimum(c, nd.gaussian_filter(c, (3, 12, 0)) * 1.35)
+    bend = np.cumsum(nd.gaussian_filter1d(rng.standard_normal(CELL), 60)) * .5; bend -= bend.mean(); lines = rng.standard_normal((ROW + 80, CELL)); yy, xx = np.mgrid[0:ROW, 0:CELL]
+    ring = sum(k * (g / g.std()) for k, g in ((.65, nd.gaussian_filter(lines, (1.1, 160))), (.35, nd.gaussian_filter(rng.standard_normal(lines.shape), (3.2, 220)))))
+    ring = np.clip(nd.map_coordinates(ring, [yy + 40 + bend[None], xx], order=1, mode='nearest'), -1.8, 1.8)
+    c = c * (1 + .2 * ring)[..., None]; h = 1.1 * ring.astype(np.float32)
     if name:
         big = 4
         m = Image.new('L', (CELL * big, ROW * big)); d = ImageDraw.Draw(m); f = ImageFont.truetype(sys.argv[1], 104 * big)
@@ -56,8 +62,8 @@ for i, name in enumerate(NAMES):
         cut = soft(0, 2.2, far); h -= DEEP * cut * (1 + .12 * nd.gaussian_filter(rng.standard_normal(h.shape), (1, 14)) * 5)
         # Dirt and damp stay in the groove; its upper edge is worn pale.
         # Rain and sun wash it out again along the grain, here more, there less: in one even black it was printed.
-        faded = soft(.2, 1.6, nd.gaussian_filter(rng.standard_normal(h.shape), (1.5, 22)) * 9 + nd.gaussian_filter(rng.standard_normal(h.shape), (12, 45)) * 26)
-        c = c * (1 - cut[..., None] * (1 - np.array([.06, .05, .042]) - .26 * faded[..., None]))
+        faded = soft(-.1, 1.5, ring * .45 + nd.gaussian_filter(rng.standard_normal(h.shape), (1.5, 22)) * 9 + nd.gaussian_filter(rng.standard_normal(h.shape), (12, 45)) * 26)
+        c = c * (1 - cut[..., None] * (1 - np.array([.06, .05, .042]) - .4 * faded[..., None]))
         c = c * (1 + .16 * (soft(4, 0, nd.distance_transform_edt(far <= .05)) * (far <= .05))[..., None])
     # Two cracks from the ends along the grain, darker toward the end and the lower edge, where water stands.
     for _ in range(2):

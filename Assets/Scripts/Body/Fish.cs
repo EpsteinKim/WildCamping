@@ -297,7 +297,7 @@ public class Fish : MonoBehaviour
             if (dim) skins[i].SetFloat("_CoatMask", 0);
             Switch(skins[i], "_MATERIAL_FEATURE_SPECULAR_COLOR", dim || own);
             if (pearl[i] > 0) Switch(skins[i], "_MATERIAL_FEATURE_IRIDESCENCE", !dim);
-            skins[i].SetColor("_SpecularColor", (own ? lustre[i] : Silver * (pearl[i] > 0 ? 1 : 0.35f)) * (dim ? bears : 1));
+            skins[i].SetColor("_SpecularColor", (own ? lustre[i] : Silver * (pearl[i] > 0 ? 1 : 0.35f)) * (dim ? bears * 2.5f : 1)); // a little over its share, or it looks dry
         }
     }
 

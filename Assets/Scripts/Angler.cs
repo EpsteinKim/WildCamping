@@ -1459,7 +1459,7 @@ public partial class Angler : MonoBehaviour
             fish.Leans = weak ? 35 * Mathf.Sin(since * 4) * Mathf.Clamp01(1 - since / 3) : 55 * shows * flashes;
             // The flank turned up catches the sky. Between, it parts from the stones: a dark back over them in the sun, where they are pale, a little lighter under cloud, where they are dark. The broad side of a big one, and the silver of the smallest, turned as white as the stones in the sun.
             float sunlit = Weather.Now.Sun * (1 - Mathf.InverseLerp(1.6f, 3, Day.Raise));
-            gleam = Mathf.Lerp(Mathf.Lerp(0.15f, Big ? -0.62f : -0.5f, sunlit), Mathf.Lerp(0.8f, Big ? -0.4f : kg < 0.1f ? -0.1f : 0.3f, sunlit), flashes) * Mathf.SmoothStep(0, 1, since / 0.4f);
+            gleam = Mathf.Lerp(Mathf.Lerp(0.15f, kg >= Heavy ? -0.62f : -0.5f, sunlit), Mathf.Lerp(0.8f, kg >= Heavy ? -0.45f : kg < 0.1f ? -0.1f : 0.3f, sunlit), flashes) * Mathf.SmoothStep(0, 1, since / 0.4f);
             if (speed < 0.03f) fish.Rest(at, way, dt); else fish.Swim(at, old || weak || since < wakes ? 0 : 0.35f * vigour * Mathf.Clamp01(1 - (since - wakes) / 0.6f), dt);
             Opened = Mathf.Max(Opened, Mathf.SmoothStep(0, 1, since / (old || Big ? 1.2f : Mathf.Max(0.6f, wakes + 0.1f)))); // the hand stays until the tail has passed
         }

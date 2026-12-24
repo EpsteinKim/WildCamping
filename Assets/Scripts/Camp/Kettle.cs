@@ -131,7 +131,8 @@ public class Kettle : Chore
             placing = Mathf.Max(0, placing - dt);
             if (pot.Hung) Lean(0.5f * Ease(0, 0.45f, placing) * (1 - Ease(0.65f, 1.05f, placing)));
         }
-        if (pot.Hung && (Is(press.spot, CampSpot.Kind.Pot) || act == Act.Eat)) camper.fire.Show(pot.transform.position, eye.position, true); // what is in it shows by night
+        if (pot.Hung && (Is(press.spot, CampSpot.Kind.Pot) || act == Act.Eat)) camper.fire.Show(act == Act.Eat ? bowl.position : pot.transform.position, eye.position, true); // what is in it shows by night
+        // eating, it is the bowl: held before the body with the fire behind it, it was a black ring by night
         switch (act)
         {
             case Act.None: Around(dt, press); break;

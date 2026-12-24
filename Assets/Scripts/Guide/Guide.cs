@@ -29,6 +29,7 @@ public partial class Guide : MonoBehaviour
     Walker walker;
     Angler angler;
     Camper camper;
+    Climber climber;
     Forage forage;
     Journal journal;
     Notebook notebook;
@@ -91,7 +92,7 @@ public partial class Guide : MonoBehaviour
         Glow.Ground = ground;
         cam = GetComponentInChildren<Camera>();
         eye = cam.transform;
-        lantern = GetComponent<Lantern>();
+        (lantern, climber) = (GetComponent<Lantern>(), GetComponent<Climber>());
         (walker, angler, camper, forage, journal, notebook) = (GetComponent<Walker>(), GetComponent<Angler>(), GetComponent<Camper>(), GetComponent<Forage>(), GetComponent<Journal>(), GetComponent<Notebook>());
         things = FindObjectsByType<CampSpot>(FindObjectsInactive.Include);
         camp = FindAnyObjectByType<Places>().spots.First(s => s.place == Place.Camp).at;
@@ -190,6 +191,9 @@ public partial class Guide : MonoBehaviour
         return null;
     }
 
+    /// Deep enough under the boat for something to bite now.
+    bool Over(Vector3 p) => Species.Bites(new global::Spot { waters = Waters.Lake, depth = -Height(p), hour = Day.Hour, clock = Save.Clock() });
+
     bool Fishable(Vector3 p, Vector3 over)
     {
         if (Height(p + over * 4) > -0.1f) return false;
@@ -250,7 +254,7 @@ public partial class Guide : MonoBehaviour
         {
             fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, way = (int)angler.Way, lost = angler.Way == Tackle.Lure && angler.Bare, nymph = angler.Nymph, cast = kept.cast |= angler.LineOut, afloat = angler.LineOut, shallow = angler.TooShallow, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
             ate = kept.ate, bait = kept.bait |= Hint.Told("bait") || angler.Way == Tackle.Float && angler.Bait != Angler.None, slept = kept.slept,
-            rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under, lamp = lantern && lantern.Busy ? 1 : Lamplight.Set ? 2 : 0, night = Day.Hour is > 19.5f or < 4.5f, brook = far < 25, riffle = far >= 25 && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6,
+            rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under && angler.LineOut, aboard = Rower.Under, rowing = Rower.Under && Rower.Under.Stowed < 1, moored = Rower.Under && Rower.Under.Sim.Anchor != null, over = Rower.Under && Over(Rower.Under.Sim.At), lamp = lantern && lantern.Busy ? 1 : Lamplight.Set ? 2 : 0, night = Day.Hour is > 19.5f or < 4.5f, brook = far < 25, riffle = far >= 25 && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
             ground = Brief(Grounds.Name(Grounds.Now)),
         };
@@ -514,7 +518,7 @@ public partial class Guide : MonoBehaviour
 
     void OnGUI()
     {
-        if (Event.current.type != EventType.Repaint || Level == 0 || Quiet) return;
+        if (Event.current.type != EventType.Repaint || Level == 0 || Quiet && !(OnRock && Time.timeScale != 0)) return;
         Ink.Begin(Screen.width, Screen.height);
         if (journal.Map) DrawPen(Screen.height);
         else Draw(Screen.width, Screen.height);
@@ -528,11 +532,23 @@ public partial class Guide : MonoBehaviour
     }
 
     /// For the pictures of the editor checks: as if it had been there for a while.
-    public void Settle(bool all) { calm = Busy && !all ? 0 : 1; look = all ? 1 : 0; Glow.Through = look * Behind; }
+    public void Settle(bool all) { held = 1; calm = Busy && !all ? 0 : 1; look = all ? 1 : 0; Glow.Through = look * Behind; }
+
+    bool OnRock => climber && climber.Climbing;
+    float held;
+    /// On the rock nothing but the hold the eyes rest on, for a hand: a ring round it, dim when it is out of reach.
+    void DrawHold(float wide, float high)
+    {
+        held = Mathf.MoveTowards(held, climber.Aim.Found ? 1 : 0, 0.12f);
+        if (!climber.Aim.Found || OnScreen(climber.Aim.Point, wide, high) is not { } p) return;
+        float far = Vector3.Distance(eye.position, climber.Aim.Point), size = Mathf.Clamp(0.11f / far * high / 2 / Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2), high / 24, high / 9);
+        Ink.Mark(Ink.Icon.Ring, p, size, Fade(climber.AimFar ? Ink.White : Ink.Warm, held * (climber.AimFar ? 0.4f : 0.95f)));
+    }
 
     /// Everything but the outlines, between Ink.Begin and Ink.End.
     public void Draw(float wide, float high)
     {
+        if (OnRock) { DrawHold(wide, high); return; }
         float text = high / 40;
         // What to do next, in the corner; what has just been done is struck off there first.
         float quiet = Mathf.Lerp(Angler.Catches.Count < Learnt ? 0.95f : 0.55f, 1, calm), was = Mathf.Clamp01((ReadOut - tickAge) * 2), y = high * 0.055f, x = high * 0.045f;

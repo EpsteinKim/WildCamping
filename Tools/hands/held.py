@@ -27,7 +27,7 @@ def tail(h,w):  # from above round the root of the tail: a thick one is not reac
             bent=math.degrees(math.acos(np.clip(-got[0].split(got[2])[2][:,2]@elbow,-1,1))); score=got[1]+10*max(0,bent-22)
             if not best or score<best[0]: best=(score,got)
     return best[1]
-TABLE=dict(lying=(lying,((.0121,.007),(.02,.011),(.028,.014),(.034,.0165))),unders=(under,((.034,.018),(.040,.0195),(.051,.0232),(.0685,.0426),(.085,.05))),tails=(tail,((.017,.008),(.022,.011),(.027,.013),(.034,.015),(.046,.021))))
+TABLE=dict(lying=(lying,((.0121,.007),(.02,.011),(.028,.014),(.034,.0165))),stouts=(lying,tuple((h,.75*h) for h in (.0121,.02,.028,.034))),unders=(under,((.034,.018),(.040,.0195),(.051,.0232),(.0685,.0426),(.085,.05))),tails=(tail,((.017,.008),(.022,.011),(.027,.013),(.034,.015),(.046,.021))))
 if __name__=='__main__':
     path=sys.argv[-1]; t=open(path).read()
     for name,key in (('FlyKnob','reel'),('Line','line')):  # what the photograph gave, as it is

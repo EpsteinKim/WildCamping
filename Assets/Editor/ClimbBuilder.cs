@@ -21,6 +21,7 @@ public static class ClimbBuilder
         var cliff = Cliff(ground, foot, uphill);
         Dig(ground, foot, uphill, cliff);
         Boulders(ground, foot, uphill, cliff);
+        ChalkBuilder.Add(cliff);
 
         player.AddComponent<Falls>();
         var climber = player.AddComponent<Climber>();
@@ -29,9 +30,7 @@ public static class ClimbBuilder
         climber.rope.SetFloat("_Thickness", 0); // takes less of the raised sky by night (Wet.hlsl)
         climber.piton = Gear("piton");
         climber.carabiner = Gear("carabiner");
-        var body = player.AddComponent<StandInLegs>();
-        body.sleeve = Plain("sleeve", new Color(0.13f, 0.2f, 0.22f), 0.12f);
-        body.shoe = Plain("shoe", new Color(0.1f, 0.09f, 0.08f), 0.3f);
+        Dress(player.AddComponent<StandInLegs>());
         Debug.Log($"CLIFF at {foot}, uphill {uphill}, {Vector3.Distance(foot, player.transform.position):0} m from the camp");
     }
 
@@ -45,6 +44,7 @@ public static class ClimbBuilder
         var cliff = Cliff(ground, foot, uphill);
         Dig(ground, foot, uphill, cliff);
         Boulders(ground, foot, uphill, cliff);
+        ChalkBuilder.Add(cliff);
     }
 
     /// A slope rising away from the camp, off to the side away from the lake.
@@ -276,6 +276,39 @@ public static class ClimbBuilder
         HDMaterial.ValidateMaterial(m);
         EditorUtility.SetDirty(m);
         return m;
+    }
+
+    /// The legs from Tools/make_trousers.py.
+    internal static void Dress(StandInLegs body)
+    {
+        static GameObject Leg(string name)
+        {
+            var importer = (ModelImporter)AssetImporter.GetAtPath(Art + name + ".fbx");
+            (importer.materialImportMode, importer.importAnimation, importer.animationType, importer.avatarSetup) = (ModelImporterMaterialImportMode.None, false, ModelImporterAnimationType.Generic, ModelImporterAvatarSetup.NoAvatar);
+            (importer.importBlendShapes, importer.importBlendShapeNormals, importer.normalSmoothingAngle) = (true, ModelImporterNormals.Calculate, 180);
+            if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx");
+        }
+        static Texture2D Picture(string file, TextureImporterType type, bool colour = false)
+        {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(Art + file);
+            (importer.textureType, importer.sRGBTexture, importer.anisoLevel) = (type, colour, 8);
+            if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(Art + file);
+        }
+        (body.left, body.right, body.trunk) = (Leg("leg_L"), Leg("leg_R"), Leg("trunk"));
+        // The arms' own cloth, flatter: on the wide front low sun turned its creases into a leopard's spots.
+        body.jacket = Plain("jacket", Color.white, 1);
+        body.jacket.CopyPropertiesFromMaterial(AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Hands/sleeve.mat"));
+        body.jacket.SetFloat("_NormalScale", 0.2f);
+        body.belt = Plain("belt", new Color(0.03f, 0.03f, 0.035f), 0.35f);
+        body.shoe = Plain("shoe", new Color(0.1f, 0.09f, 0.08f), 0.3f);
+        body.trousers = Plain("trousers", Color.white, 1);
+        body.trousers.SetTexture("_BaseColorMap", Picture("trousers_d.jpg", TextureImporterType.Default, true));
+        body.trousers.SetTexture("_NormalMap", Picture("trousers_n.jpg", TextureImporterType.NormalMap));
+        body.trousers.SetTexture("_MaskMap", Picture("trousers_m.png", TextureImporterType.Default));
+        body.trousers.SetFloat("_AORemapMin", 0.5f);
+        HDMaterial.ValidateMaterial(body.trousers);
     }
 
     static GameObject Gear(string name)

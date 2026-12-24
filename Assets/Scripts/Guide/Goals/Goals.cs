@@ -125,7 +125,7 @@ public static class Goals
 
     /// Rain falls on the second day for sure, and whoever has never camped packs up: what it is good for, and what the fire needs in it.
     public static (string key, string words) Wet(Now s) => !s.rain || s.fight || s.held ? default
-        : s.hearth && s.lit ? ("rain fire", "빗물에 불이 약해진다. 장작을 더 넣어 크게 태우면 빗속에서도 구울 수 있습니다")
+        : s.hearth && s.lit ? ("rain fire", "비에 불이 약해진다. 장작을 넉넉히 넣어 두면 빗속에서도 구울 수 있습니다")
         : ("rain", "비가 온다. 비 오는 동안과 막 갠 뒤에는 물고기가 더 잘 문다. 걷지 말고 계속 던져 보세요");
 
     static readonly (string word, string place)[] named =

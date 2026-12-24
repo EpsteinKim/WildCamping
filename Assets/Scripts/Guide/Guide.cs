@@ -345,7 +345,7 @@ public partial class Guide : MonoBehaviour
         if (now.lit || now.log && !now.laid) Hint.Drop("물고기를 구우려면"); // done, it came back under the words of the fire
         if (!now.away) Hint.Done("to water");
         if (!walker.Gazing && Goals.Beside(now, goal.key, Level == 0) is { key: { } key } here) Hint.While(key, here.words);
-        if (Goals.Hook(now) is { key: { } bare } hook) Hint.While(bare, hook.words);
+        if (Goals.Hook(now) is { key: { } bare } hook && !Hint.Told(bare) && Hint.Clear && Hint.First(bare)) Hint.Explain(hook.words);
         if (Goals.Wet(now) is { key: { } falls } wet) Hint.While(falls, wet.words);
 
         foreach (var s in spots) spare.Push(s);

@@ -183,7 +183,7 @@ public class Lantern : Chore
         if (tell && Day.IsNight && !(TryGetComponent<Angler>(out var angler) && angler.Engaged))
         {
             tell = false;
-            if (Low) Hint.Say("해가 졌다. 야영지에 켜 둔 등불을 보고 돌아오세요. 등불을 들고 물가로 오면 밤낚시를 할 수 있습니다");
+            if (Low) { Hint.Done("night"); Hint.Say("해가 졌다. 야영지에 켜 둔 등불을 보고 돌아오세요. 등불을 들고 물가로 오면 밤낚시를 할 수 있습니다"); } // the guide says the second half too
         }
         if (away < 12 || !near) return;
         near = false;

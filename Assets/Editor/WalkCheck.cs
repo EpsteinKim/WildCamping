@@ -232,7 +232,7 @@ public static partial class WalkCheck
         Play(4.5f);
     }
 
-    static void Cast() { angler.Hold = true; Play(1); angler.Hold = false; Play(3.5f); }
+    static void Cast() { angler.Hold = true; Play(1.6f); angler.Hold = false; Play(3.5f); } // the full throw since 030f1173
 
     /// A big fish wound in without a thought: the line sings, let go it calms, wound on it parts.
     public static void Fight()
@@ -912,7 +912,22 @@ public static partial class WalkCheck
         Vector3 fire = Evening(19.5f, 0), bank = Bank;
         Keep("ate", "bait");
         Stand(fire + (bank - fire).normalized * 1.6f, bank); Look(bank + Vector3.up * 1.6f); Play(12); Step("from the camp"); Shot("m1-camp");
-        Walk(bank, 1); Shore(); Play(2); Step("two seconds at the shore"); Shot("m2-shore"); Play(8); Step("ten seconds"); Shot("m3-later"); Play(10);
+        Walk(bank, 1); Shore(); Play(2); Step("two seconds at the shore"); Shot("m2-shore");
+        // The rises in the next half minute, and the first one under a swarm before the eyes, a second old.
+        var rings = life.Get<Rings>(); int seen = rings.Shown, under = 0; bool shot = false; var last = seen;
+        Until(() =>
+        {
+            if (rings.Shown == last) return false;
+            last = rings.Shown;
+            var p = ((Vector3 at, float when)[])typeof(Appetite).GetField("rises", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null) is { } all ? all[((int)typeof(Appetite).GetField("next", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null) + all.Length - 1) % all.Length].at : default;
+            var way = Vector3.ProjectOnPlane(p - cam.transform.position, Vector3.up);
+            bool below = Midges.Over.Any(m => Vector3.ProjectOnPlane(m - p, Vector3.up).magnitude < 2), before = Vector3.Angle(way, Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up)) < 38;
+            if (below) under++;
+            Debug.Log($"WALK rise {way.magnitude:0} m off{(below ? " under a swarm" : "")}{(before ? ", in view" : "")}");
+            if (below && before && !shot) { shot = true; Play(1); Shot("m3-rise"); }
+            return false;
+        }, 30);
+        Step($"{rings.Shown - seen} rises in half a minute, {under} under a swarm");
         Settings.Now.guide = 2; guide.Think(); Shot("m4-looking-round", true);
         Close();
     }
@@ -965,8 +980,7 @@ public static partial class WalkCheck
         foreach (Transform log in camper.woodpile) log.gameObject.SetActive(false);
         camper.fire.Sim.Logs.Clear(); camper.GiveFish(0.6f, "무지개송어");
         Walk(fire, 1.6f); Look(fire + Vector3.up * 0.2f); Play(5); Step("a fish, a cold hearth and no wood"); Shot(shot + "4-no-wood"); Play(5);
-        Walk(pile, 1.3f); Look(pile + Vector3.up * 0.1f); Play(4); Step("before the empty pile");
-        var block = guide.Where(Goals.Block).Value; Walk(block, 1.5f); Look(block + Vector3.up * 0.3f); Await("쪼개기", 10); Step("at the block");
+                var block = guide.Where(Goals.Block).Value; Walk(block, 1.5f); Look(block + Vector3.up * 0.3f); Await("쪼개기", 10); Step("at the block");
         Close();
     }
     static void Rains(int guided)
@@ -982,6 +996,26 @@ public static partial class WalkCheck
         angler.TakeUp(Tackle.Lure, true); while (angler.Spares > 0) angler.TieSpare();
         Shore(); Cast(); angler.Sim.Break(); Play(5); Step("the last lure lost"); Shot(shot + "3-lost"); Play(6);
         hours = 24 + 17.2; Play(3); Step($"the rain is over, {Weather.Now.Rain:0.0}"); Shot(shot + "4-clear"); Play(8);
+        Close();
+    }
+
+    /// Fishing on by the lantern from 21:00 to 22:30 as the words say, one fish taken, and the way back from the bank: float, bite and what is said, second by second. Tools/unity.sh WalkCheck.NightFish "WALKED".
+    public static void NightFish() => Night(2);
+    public static void NightFishBare() => Night(0);
+    static void Night(int guided)
+    {
+        Vector3 fire = Evening(20.95f, guided);
+        string shot = guided == 0 ? "o-bare-" : "o";
+        Keep("ate", "bait"); foreach (var key in new[] { "fed", "light here", "cook here", "wood here", "night", "lamp in hand", "hatch", "bait" }) Hint.First(key);
+        foreach (var log in camper.fire.Sim.Logs) (log.Burnt, log.Caught) = (0.5f, 1);
+        camper.fire.Sim.Light();
+        angler.PutOn(Food.Worm); Shore(); Lamp(); Play(3); Cast(); Play(6); Step("the float by the lantern"); Shot(shot + "1-float");
+        angler.Meet(Species.Of("메기"), 1.2f, 22, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+        if (Until(() => angler.Sim.Fish == FishState.Taking, 90)) { Play(0.4f); Shot(shot + "2-take"); Press(); Land(); }
+        Step("one caught by night"); Play(10);
+        angler.PutOn(Food.Scrap); Shore(); Cast(); Until(() => Day.Hour > 22.5f, 420); Step("half past ten"); Shot(shot + "3-late");
+        angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 60); Play(0.2f); angler.Reel = false; Play(1);
+        Look(fire + Vector3.up * 0.4f); Play(4); Step("turns to the camp"); Shot(shot + "4-back");
         Close();
     }
 

@@ -87,6 +87,8 @@ public static class BodyBuilder
         skins[1].SetFloat("_MaterialID", 5); // the sun shines through fins
         skins[1].SetFloat("_Thickness", 0.2f);
         skins[1].SetFloat("_TransmissionMask", 0.3f); // at 1 they shone by themselves beside a dark flank
+        skins[1].SetTexture("_TransmissionMaskMap", skins[1].GetTexture("_MaskMap")); // its red says on fins where light passes: breast and belly fins lie on the body, and shone in the evening
+        skins[1].SetFloat("_MetallicRemapMax", 0);
         skins[1].SetFloat("_CoatMask", 0.1f);
         skins[1].SetFloat("_DoubleSidedEnable", 1); // one thin sheet
         skins[1].SetFloat("_DoubleSidedNormalMode", 1);

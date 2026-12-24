@@ -809,7 +809,7 @@ public static partial class WalkCheck
         }
         Walk(fire, 1.6f); Look(fire + Vector3.up * 0.2f); Play(5); Said("before the hearth"); Shot("m1-hearth");
         if (camper.fire.Sim.Logs.Count == 0) Wood();
-        Await("불 붙이기", 20); Play(0.1f, true); Play(3); Said("matches"); Await("물고기 굽기", 30); Shot("m2-burns"); Play(0.1f, true); Play(2); Said("on the stick");
+        Await("불 붙이기", 20); Play(0.1f, true); Play(3); Said("matches"); if (!Await("물고기 굽기", 12)) { Look(fire + Vector3.up * 0.2f); Await("물고기 굽기", 12); } Shot("m2-burns"); Play(0.1f, true); Play(2); Said("on the stick");
         Grill(null);
         Until(() => camper.Cooking == null, 12); Step("eaten");
         for (int i = 0; i < 8; i++) { Play(4); Said("after the meal"); if (line.Contains("수첩")) { Shot("m3-notebook"); break; } }
@@ -844,7 +844,7 @@ public static partial class WalkCheck
     }
 
     /// Waits for words that hold `part`, then reads them.
-    static bool Await(string part, float longest) { bool came = Until(() => line.Contains(part), longest); if (!came) Step($"never read \"{part}\", but \"{line}\""); Play(1.2f); return came; }
+    static bool Await(string part, float longest) { bool came = Until(() => line.Contains(part), longest); if (!came) Step($"never read \"{part}\", but \"{line}\"; the eyes rest on {(Physics.SphereCast(cam.transform.position, 0.07f, cam.transform.forward, out var on, 3) ? $"{on.collider.name} of {on.collider.transform.root.name} {on.distance:0.0} m off" : "nothing")}"); Play(1.2f); return came; }
 
     static void Through(int guided)
     {

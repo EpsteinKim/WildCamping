@@ -203,6 +203,8 @@ public class Camper : MonoBehaviour
             if (hits[i].collider == body || hits[i].distance >= near) continue;
             near = hits[i].distance;
             best = hits[i].collider.GetComponentInParent<CampSpot>();
+            // The slab and the loose stones of the hearth are the fire too: after the match the eyes rested there, and nobody said that the fish goes on now.
+            if (!best && Vector3.ProjectOnPlane(hits[i].point - fire.transform.position, Vector3.up).sqrMagnitude < 0.65f * 0.65f) best = fire.GetComponent<CampSpot>();
         }
         return best && best == seat ? null : best;
     }

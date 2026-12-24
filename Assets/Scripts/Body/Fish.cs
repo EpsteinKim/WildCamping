@@ -161,8 +161,20 @@ public class Fish : MonoBehaviour
         (shownVeil, shownBrown, this.bottom, shownGleam) = (hidden, brown, bottom, gleam);
         Own();
         var into = Color.Lerp(Color.Lerp(Bed, Water, Mathf.InverseLerp(1.2f, 3, bottom)), Muddy, Mathf.Clamp01(brown * 1.5f));
-        for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint * tone, into, hidden) * (1 + gleam));
+        for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint * tone, into, hidden) * ((1 + gleam) * bears));
     }
+    /// How much of the light of sun and fire it keeps in the hands (Bounce).
+    public float Bears
+    {
+        set
+        {
+            if (value == bears) return;
+            bears = value;
+            shownVeil = -1;
+            Veil(veil, shownBrown, bottom, shownGleam);
+        }
+    }
+    float bears = 1;
     static readonly Color Muddy = new(0.13f, 0.09f, 0.045f);
     float shownBrown, shownGleam;
 

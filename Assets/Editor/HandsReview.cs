@@ -150,18 +150,22 @@ public static partial class HandsCheck
     }
 
     /// `ByFire`: rod and fish in the hands with the fire beside them, and before them.
-    static void ByFire() => Run(() =>
+    static void ByFire() => Fireside(false);
+    /// A run of its own: after the two others Unity once stood still at it.
+    static void BeforeFire() => Fireside(true);
+    static void Fireside(bool facing) => Run(() =>
     {
         Directory.CreateDirectory(folder);
         Kindled();
         Object.FindAnyObjectByType<Day>().Show(21.5f);
         Settle(cam, player);
-        Look("찌 낚싯대, 불이 옆", () => Step(2));
-        Look("무지개송어, 불이 옆", () => { Land("무지개송어", 1.2f); Step(3); });
+        if (!facing) Look("찌 낚싯대, 불이 옆", () => Step(2));
+        Land("무지개송어", 1.2f);
+        if (!facing) { Look("무지개송어, 불이 옆", () => Step(3)); return; }
         Look("무지개송어, 불이 앞", () =>
         {
             player.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(camper.fire.transform.position - player.transform.position, Vector3.up));
-            Step(2);
+            Step(3);
         });
     });
 

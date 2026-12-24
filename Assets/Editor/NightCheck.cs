@@ -390,12 +390,39 @@ public static class NightCheck
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
     }
 
+    /// No moon and no fire: the lantern in the hand is all there is, at the water and on the path.
+    public static void LampAlone()
+    {
+        Open("alone-2200", 22, m => m < 0.05f, fires: false);
+        lantern.lantern.position = cam.transform.TransformPoint(0, -1, 0.6f);
+        lantern.Use(lantern.lantern.GetComponent<CampSpot>());
+        var day = Object.FindAnyObjectByType<Day>();
+        foreach (var hour in new[] { 22, 27 })
+        {
+            double clock = When(hour, m => m < 0.05f, false);
+            moment = $"alone-{hour % 24:00}00";
+            Save.Clock = () => clock;
+            foreach (bool shoreward in new[] { true, false })
+            {
+                angler.enabled = true;
+                if (shoreward) AtShore(); else Stand(On(new Vector3(919.5f, 0, -167)), 140, 8);
+                angler.enabled = false;
+                Call(angler, "Stow", false); // by its OnDisable, which is not called here
+                Call(lantern, "Light", true);
+                for (int i = 0; i < 90; i++) { lantern.Tick(Dt, default); hands.Draw(Dt); }
+                day.Show(clock); // last, for the eye beside a lantern keeps its colours
+                Shot(shoreward ? "shore" : "way");
+            }
+        }
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
     static float Ground(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
     static Vector3 On(Vector3 p) => new(p.x, Mathf.Max(Ground(p), Physics.Raycast(new Vector3(p.x, Ground(p) + 1.2f, p.z), Vector3.down, out var hit, 1.3f) && hit.collider.gameObject != player ? hit.point.y : -99), p.z);
     static void Set(object on, string field, object to) => on.GetType().GetField(field, Own).SetValue(on, to);
     static void Call(object on, string what, params object[] with) => on.GetType().GetMethod(what, Own).Invoke(on, with);
 
-    static void Open(string name, float hour, System.Func<float, bool> moon, bool cloud = false)
+    static void Open(string name, float hour, System.Func<float, bool> moon, bool cloud = false, bool fires = true)
     {
         moment = name;
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
@@ -425,9 +452,12 @@ public static class NightCheck
         CampBuilder.Soot();
         fire.logShapes = new[] { CampBuilder.Model("split_0"), CampBuilder.Model("split_1"), CampBuilder.Model("split_2") };
         fire.Begin();
-        fire.Light();
-        for (float t = 0; t < 60; t += 0.1f) fire.Tick(0.1f);
-        foreach (var smoke in new[] { fire.smoke, fire.sparks }) smoke.Simulate(6, true, true);
+        if (fires)
+        {
+            fire.Light();
+            for (float t = 0; t < 60; t += 0.1f) fire.Tick(0.1f);
+            foreach (var smoke in new[] { fire.smoke, fire.sparks }) smoke.Simulate(6, true, true);
+        }
         Object.FindAnyObjectByType<Day>().Show(clock);
         fire.Tick(0.1f); // the smoke takes the sun's light as it is now
         Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure);

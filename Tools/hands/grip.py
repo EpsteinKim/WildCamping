@@ -55,13 +55,13 @@ class Grip:
         s.pads[n]=q[o.pad&(o.seg==2)]
         for j in range(3):
             m=o.pad&(o.seg==j); m=m if m.any() else o.seg==j; near=np.sort(d[m]); k=near[:max(6,len(near)//4)].mean()
-            c+=w*(.25 if j<2 and n!='thumb' and getattr(s,'tips',False) else 1)*((55 if n!='thumb' else (50,26,70)[j])*(1,.8,1.2)[j] if n!='thumb' else ((240,160,110) if s.close else (90,60,95) if s.firm else (45,26,95) if s.along>1 else (50,26,70))[j])*abs(k+PRESS*.7)
+            c+=w*(.25 if j<2 and n!='thumb' and getattr(s,'tips',False) else 1)*((55 if n!='thumb' else (50,26,70)[j])*(1,.8,1.2)[j] if n!='thumb' else ((240,160,110) if s.close else (60,12,130) if s.firm else (45,26,95) if s.along>1 else (50,26,70))[j])*abs(k+PRESS*.7)
         if n=='thumb':
             m=o.pad&(o.seg==2); q3=p[m][np.argsort(d[m])[:12]].mean(0); al=unit(J[3]-J[1]); c+=(-4*s.along*max(0,abs(al[2]-.1)-.2) if s.along<0 else s.along*(1-al[2])*(12 if s.firm else 1)+6*max(0,.3-al[2]))+(4 if s.close else .45)*abs(math.atan2(q3[0],q3[1])-s.top)
             c+=.05*((b[0]/25)**2+(np.clip(b[1]-20,0,90)/12)**2+(np.clip(-b[1]-3,0,90)/6)**2+(np.clip(b[2]-25,0,90)/12)**2+(np.clip(-b[2]-18,0,90)/6)**2)+.12*(np.clip(y[1]-.25,0,3)/.2)**2+(12 if s.over else .12)*(np.clip(-y[1]-(1.3 if s.over else 1.),0,3)/.2)**2+.1*(np.clip(y[0]-1.0,0,3)/.2)**2+.1*(np.clip(-y[0]-.1,0,3)/.2)**2+(.05*(np.clip(abs(y[5])-45,0,90)/8)**2 if len(y)>5 else 0)
             if s.along<-1: c+=250*max(0,q3[2]-.035)+(np.clip(25-y[5],0,90)/15)**2  # under the index finger, not out along the bar
             if getattr(s,'up',0): c+=90*abs(q3[1]+s.up)+(150*max(0,q3[2]-.038) if s.tips else 3*max(0,.55+al[1]))
-            if s.firm: c+=.6*((b[2]+3)/6)**2+.6*((b[1]-3)/7)**2+.3*(b[0]/8)**2  # it lies along the thing nearly straight, as the scan's does
+            if s.firm: c+=.6*((b[2]-30)/6)**2+.6*((b[1]-14)/7)**2+.3*(b[0]/8)**2  # it presses with its pad, the last joint clearly bent, as in the photographs from the eye; straight as the scan's it looked like a wedge
             elif s.along>1: c+=.5*((b[2]-16)/8)**2+.2*((b[1]-8)/10)**2
         else:
             if s.over: k=1 if s.radius(np.zeros(1))[0]<.007 else .3; c+=k*(.6*((b[0]-88)/5)**2+.4*((b[1]-(111 if k==1 else 102))/6)**2+.25*((b[2]-(68 if k==1 else 50))/9)**2+.6*(y[0]*30/5)**2)  # a fist people make: right angles at the knuckles, the nails out of sight

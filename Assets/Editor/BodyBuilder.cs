@@ -95,6 +95,12 @@ public static class BodyBuilder
         skins[1].SetFloat("_DoubleSidedEnable", 1); // one thin sheet
         skins[1].SetFloat("_DoubleSidedNormalMode", 1);
         HDMaterial.SetDiffusionProfile(skins[1], Forest.Leaves);
+        // What is behind a fin shows between its rays. Drawn before the water, which then lies over it; Fish.Aired puts it after the water when it is out of it.
+        skins[1].SetTexture("_BaseColorMap", Picture(FishArt + name + "_f.png", false, true));
+        HDMaterial.SetSurfaceType(skins[1], true);
+        HDMaterial.SetRenderingPass(skins[1], HDMaterial.RenderingPass.BeforeRefraction);
+        skins[1].SetFloat("_TransparentWritingMotionVec", 1);
+        skins[1].SetFloat("_TransparentDepthPrepassEnable", 0); // it hid the water behind a fin: a black rim beside the tail
         foreach (var skin in skins) Done(skin);
 
         var root = new GameObject(name);
@@ -151,7 +157,7 @@ public static class BodyBuilder
         coat.SetFloat("_DoubleSidedEnable", 1);
         // Cloth is dull. With the shine of paint it mirrored the sky at every edge: grey instead of olive, with white rims, and most among trees, where there is no sky to mirror.
         coat.SetFloat("_MaterialID", 4);
-        coat.SetColor("_SpecularColor", new Color(0.01f, 0.01f, 0.01f));
+        coat.SetColor("_SpecularColor", Color.black); // the least above it still gives half a mirror at the edges
         Done(coat);
 
         var root = new GameObject(name);
@@ -368,16 +374,19 @@ public static class BodyBuilder
             float at = From + j * Step;
             var (wide, low, high) = Slice(at);
             var root = On(at);
+            // Thin and few, as they show once the flesh is off: every other spine above and below, ribs only in the front half, a dozen a side
+            // (one on every joint read as a comb and a plate of teeth).
+            if (j % 2 == 1) continue;
             Vector3[] Blade(float far) => Enumerable.Range(0, 4).Select(i => root + new Vector3(0, far * i / 3, -Mathf.Abs(far) * 0.6f * i / 3)).ToArray();
-            float Thin(int i) => Mathf.Lerp(0.0032f, 0.001f, i / 3f);
-            Rod(Blade((high - root.y) * 0.8f), Thin, 4);
-            if (at < 0.46f) { Rod(Blade((low - root.y) * 0.8f), Thin, 4); continue; }
+            float Thin(int i) => Mathf.Lerp(0.0016f, 0.0006f, i / 3f);
+            Rod(Blade((high - root.y) * 0.55f), Thin, 4);
+            if (at < 0.5f) { Rod(Blade((low - root.y) * 0.55f), Thin, 4); continue; }
             foreach (int side in new[] { -1, 1 })
                 Rod(Enumerable.Range(0, 7).Select(i =>
                 {
                     float a = i / 6f * 1.9f;
                     return root + new Vector3(side * wide * 0.78f * Mathf.Sin(a), (low - root.y) * 0.8f * (1 - Mathf.Cos(a)) / 1.32f, -0.018f * size * i / 6f);
-                }).ToArray(), i => Mathf.Lerp(0.0029f, 0.0012f, i / 6f), 4);
+                }).ToArray(), i => Mathf.Lerp(0.0017f, 0.0007f, i / 6f), 4);
         }
         var mesh = new Mesh { vertices = verts.ToArray(), triangles = tris.ToArray() };
         mesh.uv = new Vector2[verts.Count];

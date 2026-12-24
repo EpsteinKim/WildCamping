@@ -1,5 +1,5 @@
 """Blender: what others left behind (Assets/Art/Places): firering.fbx, an old fire ring; windbreak.fbx, a wall of laid stones, open to +x; cairn.fbx, the summit's; and rest_d/_n.jpg, the half burnt sticks.
-Tools/blender.sh --factory-startup -b -P Tools/make_rest.py -- Assets/Art [firering] [windbreak] [cairn] [look <folder>]
+Tools/blender.sh --factory-startup -b -P Tools/make_rest.py -- Assets/Art [firering] [windbreak] [cairn] [blanket] [look <folder>]
 Stones are the scans of Assets/Art/Cover with their own picture (material `stone`, Boulder.hlsl: soot and moss come from the colours of the points on the ring), ash and lumps of char those of the camp fire (make_ash.py, make_coals.py).
 As on photographs: stones of a ring nearly touch, no two alike, a quarter in the ground, black only inside; the ash reaches their feet; one or two sticks burnt off at the inner end. A wall is laid flat, each stone where it wobbles least,
 large ones below, dark gaps, an uneven top and what fell off at its foot."""
@@ -9,7 +9,7 @@ import kit
 from kit import *
 from mathutils.bvhtree import BVHTree
 args = sys.argv[sys.argv.index('--') + 1:]; art = os.path.abspath(args[0]); kit.out = art + '/Places'; clean()
-want = [a for a in args[1:] if a in ('firering', 'windbreak', 'cairn')] or ['firering', 'windbreak', 'cairn']
+want = [a for a in args[1:] if a in ('firering', 'windbreak', 'cairn', 'blanket')] or ['firering', 'windbreak', 'cairn']
 
 def load(path):
     had = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=f'{art}/{path}.fbx'); new = [o for o in bpy.data.objects if o not in had]; own = sorted((o for o in new if o.type == 'MESH'), key=lambda o: o.name)
@@ -29,7 +29,7 @@ SCANS = [scan(i) for i in range(6, 13)]
 def block(seed):
     """A scan broken along flat joints, as stones for a wall are: hard edges, some of its weathered skin left. Fresh faces lie on the empty corner of its picture; Boulder.hlsl gives them their grain."""
     g = np.random.default_rng(seed); o = thinned(SCANS[seed % 7][0], 'block', 2400); b = bmesh.new(); b.from_mesh(o.data); uv = b.loops.layers.uv[0]
-    planes = [(np.eye(3)[k // 2] * (1 - 2 * (k % 2)) + g.normal(0, .13, 3), g.uniform(.30, .43)) for k in range(6) if g.random() < .85] + [(g.normal(0, 1, 3) * (1, 1, .6), g.uniform(.40, .50)) for _ in range(2)]
+    planes = [(np.eye(3)[k // 2] * (1 - 2 * (k % 2)) + g.normal(0, .10, 3), g.uniform(*((.23, .35) if k < 4 else (.28, .42)))) for k in range(6) if k < 4 or g.random() < .85]   # the sides always: a boulder's rim is thin as a blade + [(g.normal(0, 1, 3) * (1, 1, .6), g.uniform(.40, .50)) for _ in range(2)]
     for n, d in planes:
         n = n / np.linalg.norm(n); cut = bmesh.ops.bisect_plane(b, geom=b.verts[:] + b.edges[:] + b.faces[:], plane_co=n * d, plane_no=n, clear_outer=True)['geom_cut']; had = set(b.faces)
         bmesh.ops.holes_fill(b, edges=[e for e in cut if isinstance(e, bmesh.types.BMEdge)], sides=0); u = Vector(n).orthogonal().normalized(); v = Vector(n).cross(u)
@@ -131,8 +131,8 @@ def firering():
 # ---------------------------------------------------------------- laid stones
 CELL = .02
 class Ground:
-    """How high it stands everywhere, seen from above."""
-    def __init__(s, reach): s.n = int(2 * reach / CELL); s.reach = reach; s.top = np.zeros((s.n, s.n)); s.put = []; s.rng = np.random.default_rng(5); s.kinds = BLOCKS + SCANS; s.rough = light(150, s.kinds)
+    """How high it stands everywhere, seen from above. deep: the share of a stone's underside that may lie in those below."""
+    def __init__(s, reach, deep): s.deep = deep; s.n = int(2 * reach / CELL); s.reach = reach; s.top = np.zeros((s.n, s.n)); s.put = []; s.rng = np.random.default_rng(5); s.kinds = BLOCKS + SCANS; s.rough = light(150, s.kinds)
     def cell(s, x): return int(round((x + s.reach) / CELL))
     def under(s, k, size, turn, up=True):
         """Heights of its underside (or of its top) on the cells round its middle."""
@@ -151,7 +151,7 @@ class Ground:
                     turn = Matrix.Rotation(a, 4, 'X') @ Matrix.Rotation(b, 4, 'Y') @ Matrix.Rotation(w, 4, 'Z'); u, h = s.under(k, size, turn); on = ~np.isnan(u); grid = np.stack(np.nonzero(on), 1) - h
                     for dx in (-2, 0, 2):
                         for dy in (-2, 0, 2):
-                            i, j = s.cell(x) + dx, s.cell(y) + dy; top = s.top[i - h:i + h + 1, j - h:j + h + 1]; gap = (u - top)[on]; fall = np.quantile(gap, .13); gap = np.abs(gap - fall); near = gap < .015
+                            i, j = s.cell(x) + dx, s.cell(y) + dy; top = s.top[i - h:i + h + 1, j - h:j + h + 1]; gap = (u - top)[on]; fall = np.quantile(gap, s.deep); gap = np.abs(gap - fall); near = gap < .015
                             cost = np.minimum(gap, .08).mean() + .35 * np.hypot(*(grid[near].mean(0) * CELL)) + .03 * (abs(a) + abs(b))
                             if best is None or cost < best[0]: best = (cost, turn, dx, dy, fall)
         _, turn, dx, dy, fall = best; i, j = s.cell(x) + dx, s.cell(y) + dy; z = -fall - sink; t, h = s.under(k, size, turn, False); spot = s.top[i - h:i + h + 1, j - h:j + h + 1]; np.copyto(spot, np.fmax(spot, t + z))
@@ -161,6 +161,7 @@ class Ground:
         lods = []
         for level, (n, angle) in enumerate(zip(faces, (.62, .5, .45))):
             m = 30 if level == 2 else n; small, big = light(m // 2, s.kinds), light(m, s.kinds); parts = []; g = np.random.default_rng(8); tones = g.choice((.24, .32, .42, .55), len(s.put), p=(.2, .35, .3, .15)) * g.uniform(.9, 1.1, len(s.put)) * tone
+            if name == 'cairn': tones[-1] = .75   # a pale one on top, as on the heaps beside the paths
             for (k, size, at), pale in zip(s.put, tones):
                 if level == 2 and size[0] < .22: continue   # lost from sight there
                 o = copy((big if size[0] > .24 else small)[k], 'stone'); o.hide_render = False; move(o, at @ Matrix.Diagonal((*size, 1))); smooth(o, angle); painted(o, pale, moss, wet); o.data.uv_layers[0].name = 'UVMap'; parts.append(o)
@@ -171,7 +172,7 @@ class Ground:
         print('STONES', name, len(s.put), flush=True); export(name, lods, colors_type='LINEAR')
 
 def windbreak():
-    g = Ground(3.1); rng = g.rng; OPEN = .78
+    g = Ground(3.1, .15); rng = g.rng; OPEN = .78
     def goal(a):
         """How high the wall was meant there; both ends have come down."""
         return (.86 + .10 * math.sin(a * 2.3 + 1) + .06 * math.sin(a * 7)) * float(ease(OPEN - .05, OPEN + .55, a)) * float(ease(TAU - OPEN + .05, TAU - OPEN - .75, a))
@@ -181,30 +182,59 @@ def windbreak():
             # Where most is still missing, joints first.
             tries = [(goal(a) - level(a, r) + rng.normal(0, .025), a, r) for a in rng.uniform(OPEN, TAU - OPEN, 26) for r in rows]; miss, a, r = max(tries)
             if miss < .04: break
-            l = rng.uniform(*sizes[0]); w = min(l * .95, rng.uniform(*sizes[1])); h = min(rng.uniform(*sizes[2]), miss + .06); through = rng.random() < .16; g.lay(math.cos(a) * r, math.sin(a) * r, (l, w, h), a + (0 if through else math.pi / 2), sink=sink)
-    course(9, ((.70, .95), (.42, .54), (.28, .38)), (1.94,), .05); course(22, ((.40, .66), (.30, .44), (.18, .28)), (1.80, 2.06), .04); course(52, ((.26, .60), (.22, .38), (.11, .22)), (1.80, 1.94, 2.08)); course(60, ((.22, .46), (.18, .32), (.07, .16)), (1.82, 1.94, 2.04)); course(28, ((.09, .22), (.08, .16), (.03, .07)), (1.76, 1.9, 2.0, 2.12))
+            l = rng.uniform(*sizes[0]); w = min(l * .95, rng.uniform(*sizes[1])); h = max(l * .28, min(rng.uniform(*sizes[2]), miss + .06)); through = rng.random() < .16; g.lay(math.cos(a) * r, math.sin(a) * r, (l, w, h), a + (0 if through else math.pi / 2), sink=sink)
+    def chinks(): course(26, ((.10, .21), (.08, .16), (.04, .09)), (1.74, 1.86, 2.02, 2.14))   # small ones wedged into the lowest places before the next course
+    course(9, ((.70, .95), (.42, .54), (.28, .38)), (1.94,), .05); course(22, ((.40, .66), (.30, .44), (.18, .28)), (1.80, 2.06), .04); chinks(); course(52, ((.26, .60), (.22, .38), (.11, .22)), (1.80, 1.94, 2.08)); chinks(); course(60, ((.22, .46), (.18, .32), (.07, .16)), (1.82, 1.94, 2.04)); course(28, ((.09, .22), (.08, .16), (.03, .07)), (1.76, 1.9, 2.0, 2.12))
     # What fell off, more of it at the ends and to leeward outside.
     for k in range(26):
         a = rng.choice((OPEN, TAU - OPEN)) + rng.normal(0, .22) if k % 2 else rng.uniform(OPEN, TAU - OPEN); r = 1.95 + rng.normal(0, .3) if k % 2 else 2.35 + abs(rng.normal(0, .16)); l = rng.uniform(.12, .40); g.lay(math.cos(a) * r, math.sin(a) * r, (l, l * rng.uniform(.6, .85), l * rng.uniform(.35, .55)), rng.uniform(0, 6), 1, l * .10)
-    g.export('windbreak', (190, 48, 1200), .55, 1, .15)
+    # Rubble fills the middle of such a wall: no daylight through the gaps.
+    n = 26; v = [(math.cos(a) * r, math.sin(a) * r, z) for a in np.linspace(OPEN + .22, TAU - OPEN - .22, n) for r, z in ((1.84, -.1), (1.86, max(.05, goal(a) - .20)), (2.02, max(.05, goal(a) - .20)), (2.04, -.1))]; f = [(4 * k + i, 4 * k + i + 1, 4 * k + i + 5, 4 * k + i + 4) for k in range(n - 1) for i in range(3)] + [(0, 3, 2, 1), (4 * n - 4, 4 * n - 3, 4 * n - 2, 4 * n - 1)]
+    core = mesh('core', v, f, [(v[i][0] * .3 + .5, v[i][2] * .3 + .2) for q in f for i in q], ['stone']); core.hide_render = True; g.export('windbreak', (160, 42, 1200), .55, 1, .15, core)
 
 def cairn():
     """Only what is seen is laid: in the middle an empty core rises with the courses and bears them."""
-    g = Ground(2.7); rng = g.rng; mid = (np.arange(g.n) + .5) * CELL - g.reach; far = np.hypot(*np.meshgrid(mid, mid)); z = -.45; g.top[:] = z   # the summit falls away on every side
-    wide = lambda z: 1.3 * max(0, 1 - z / 3.6) ** .9 + .06
+    g = Ground(2.7, .08); rng = g.rng; mid = (np.arange(g.n) + .5) * CELL - g.reach; far = np.hypot(*np.meshgrid(mid, mid)); z = -.45; g.top[:] = z   # the summit falls away on every side
+    wide = lambda z: 1.46 * max(0, 1 - max(0, z) / 2.1) ** .75 + .06 + .4 * max(0, -z)   # a heap as high as a man, twice as broad; its foot spreads where the ground falls
     def level(x, y): i, j = g.cell(x), g.cell(y); return g.top[i - 4:i + 5, j - 4:j + 5].mean()
-    while z < 2.9:
-        R = wide(z); big = 1 - .42 * z / 3; g.top[far < R - .34] = np.maximum(g.top, z)[far < R - .34]
-        for _ in range(60):
-            l = (rng.uniform(.22, .55) if rng.random() < .7 else rng.uniform(.55, .85)) * big; w, h = min(l * 1.1, rng.uniform(.28, .46) * big), l * rng.uniform(.32, .62); r = max(0, R - w * .5 + rng.normal(0, .035))
+    while z < 1.85:
+        R = wide(z); big = 1 - .30 * max(0, z); g.top[far < R - .34] = np.maximum(g.top, z)[far < R - .34]
+        for _ in range(110):
+            l = rng.uniform(*((.14, .27), (.27 * big, .55 * big), (.55 * big, big))[rng.choice(3, p=(.36, .44, .20))]); w, h = min(l, rng.uniform(.6, .95) * l, .5), l * rng.uniform(.32, .62); r = max(0, R - w * .5 + rng.normal(0, .035 if z > .1 else .09))
             now, a = min((level(math.cos(a) * r, math.sin(a) * r), a) for a in rng.uniform(0, TAU, 30))
             if now > z + .03: break
-            through = rng.random() < .33; g.lay(math.cos(a) * r, math.sin(a) * r, (l, min(w, l), min(h, z + .32 - now)), a + (0 if through else math.pi / 2))
+            through = rng.random() < .33; g.lay(math.cos(a) * r, math.sin(a) * r, (l, w, max(l * .28, min(h, z + .32 - now))), a + (0 if through else math.pi / 2))
         z += .13
-    g.lay(0, 0, (.27, .20, .60), 1, sink=.05)
+    g.lay(0, 0, (.36, .27, .30), 1, sink=.05)
     # No daylight through the gaps.
-    ring = lambda z: [(math.cos(k * TAU / 10) * (wide(z) - .30), math.sin(k * TAU / 10) * (wide(z) - .30), z) for k in range(10)]; v = ring(-.4) + ring(1.2) + ring(2.6); f = [q for i in (0, 10) for k in range(10) for q in ((i + k, i + (k + 1) % 10, i + 10 + (k + 1) % 10), (i + k, i + 10 + (k + 1) % 10, i + 10 + k))]
+    ring = lambda z: [(math.cos(k * TAU / 10) * (wide(z) - .30), math.sin(k * TAU / 10) * (wide(z) - .30), z) for k in range(10)]; v = ring(-.4) + ring(.9) + ring(1.6); f = [q for i in (0, 10) for k in range(10) for q in ((i + k, i + (k + 1) % 10, i + 10 + (k + 1) % 10), (i + k, i + 10 + (k + 1) % 10, i + 10 + k))]
     core = mesh('core', v, f, [(v[i][0] * .3 + .5, v[i][2] * .3 + .2) for q in f for i in q], ['stone']); core.hide_render = True; g.export('cairn', (180, 46, 2200), .8, .15, 0, core)
+
+def blanket():
+    """The folded wool blanket on the bunk of the hut: one cloth laid to and fro, folds at the front, edges never quite on each other. Replaces the faces of that name in hut.fbx."""
+    rng = np.random.default_rng(5); N = 512; v, u = np.mgrid[0:N, 0:N] / N   # a metre of cloth: undyed wool with a dark band between two thin ones
+    fuzz = noise(rng, (N, N), 1.2) * .5 + noise(rng, (N, N), 6) * .5; edge = u + .0012 * noise(rng, (N, N), 1.5); band = lambda a, b: ease(a - .002, a + .002, edge) * (1 - ease(b - .002, b + .002, edge))
+    c = mix(np.broadcast_to(np.array([.165, .155, .122]), (N, N, 3)), (.045, .05, .055), np.clip(band(.52, .60) + band(.625, .635) + band(.485, .495), 0, 1)); save('blanket_d.jpg', srgb(c * (1 + .13 * fuzz)[..., None]), kit.out)
+    layers, step, half = 6, .021, .235; path = []
+    for k in range(layers):
+        way = 1 if k % 2 else -1; ends = [half + rng.uniform(-.012, .012) for _ in range(2)]
+        for s in np.linspace(-1, 1, 9)[1:-1]: path.append((way * s * ends[0 if s < 0 else 1], k * step))
+        if k < layers - 1:
+            for a in np.linspace(-1.2, 1.2, 4): path.append((way * (half + .008 + math.cos(a) * step * .5 + rng.uniform(-.003, .003)), (k + .5 + math.sin(a) * .5) * step))
+    path = np.array(path); long = np.r_[0, np.cumsum(np.hypot(*np.diff(path, axis=0).T))]; n, m = len(path), 13; P, UV = [], []
+    for i, (x, z) in enumerate(path):
+        for j in range(m):
+            y = (j / (m - 1) - .5) * .42; lift = z / step; sag = -.010 * (abs(x) / half) ** 3 * (lift / layers) - .008 * abs(y / .21) ** 3 * (lift / layers)   # settled, and rounder towards the top
+            ripple = .0022 * math.sin(x * 21 + lift * 1.7) * math.sin(y * 17 + lift * 2.3) * min(1, lift); slip = .006 * math.sin(lift * 2.1 + 1) + .004 * math.sin(x * 9 + lift)
+            P.append((x + .004 * math.sin(y * 13 + lift * 1.3), y + slip, z + sag + ripple)); UV.append((long[i], y))
+    f = [(i * m + j, i * m + j + 1, i * m + m + j + 1, i * m + m + j) for i in range(n - 1) for j in range(m - 1)]
+    o = mesh('new', P, f, [UV[i] for q in f for i in q], ['blanket'], sharp=180); s = o.modifiers.new('s', 'SOLIDIFY'); s.thickness = .0135; s.offset = 0; only(o); bpy.ops.object.modifier_apply(modifier='s'); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(); bpy.ops.object.mode_set(mode='OBJECT')
+    move(o, Matrix.Translation((-1.35, 1.06, .608)) @ Matrix.Rotation(math.pi / 2 + .06, 4, 'Z'))
+    own = {o.name.split('.')[0]: o for o in load('Places/hut')}; things = own['hut_things']; slot = next(i for i, m in enumerate(things.data.materials) if m.name.split('.')[0] == 'blanket'); before = tris(things)
+    b = bmesh.new(); b.from_mesh(things.data); bmesh.ops.delete(b, geom=[q for q in b.faces if q.material_index == slot], context='FACES'); b.to_mesh(things.data); b.free(); spare = o.data.materials[0]; o.data.materials[0] = things.data.materials[slot]; bpy.data.materials.remove(spare); things.data.materials[slot].name = 'blanket'; o.data.uv_layers[0].name = things.data.uv_layers[0].name
+    print('BLANKET old', before - tris(things), 'new', tris(o), 'materials', [m.name for m in things.data.materials]); only(things, o); bpy.context.view_layer.objects.active = things; bpy.ops.object.join()
+    only(*own.values()); bpy.ops.export_scene.fbx(filepath=f'{kit.out}/hut.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False)
+    if 'look' in args: kit.shown.append(things)
 
 for n in want: globals()[n](); print('MADE', n, flush=True)
 
@@ -215,5 +245,5 @@ if 'look' in args:
     for o in kit.shown:
         for p in kit.shown: p.hide_render = p is not o
         if o.name.startswith('firering'): shoot(f'{folder}/firering.jpg', (.9, -1.15, 1.45), (0, 0, 0), 50); shoot(f'{folder}/firering-near.jpg', (.3, -.75, .45), (0, 0, .03), 45)
-        else: shoot(f'{folder}/{o.name}.jpg'.replace('_LOD0', ''), (3.6, -3.4, 1.65), (0, 0, .5 if o.name.startswith('w') else 1.3), 58); shoot(f'{folder}/{o.name}-near.jpg'.replace('_LOD0', ''), (-2.6, -2.6, 1.3), (-1, -1, .4), 50)
+        else: shoot(f'{folder}/{o.name}.jpg'.replace('_LOD0', ''), (3.6, -3.4, 1.65), (0, 0, .5 if o.name.startswith('w') else .9), 58); shoot(f'{folder}/{o.name}-near.jpg'.replace('_LOD0', ''), (-2.6, -2.6, 1.3), (-1, -1, .4), 50)
 print('REST DONE')

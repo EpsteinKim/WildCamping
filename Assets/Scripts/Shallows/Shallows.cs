@@ -72,7 +72,9 @@ public class Shallows : MonoBehaviour
                 {
                     var s = stands[i];
                     patch.bounds.Encapsulate(new Bounds(s.at + Vector3.up * s.high, new Vector3(2.4f, 3.4f * s.high, 2.4f)));
-                    return Matrix4x4.TRS(s.at, Quaternion.Euler(0, s.yaw, 0), new Vector3(s.wide, s.high, s.wide));
+                    // A bed of reeds leans and turns its leaves one way, off the wind that mostly blows; 237: that side of the model (LEE in Tools/make_shallows.py).
+                    float yaw = plants[k].kind == Kind.Reed ? 237 - Wind.Heading + (s.yaw - 180) * 0.28f : s.yaw;
+                    return Matrix4x4.TRS(s.at, Quaternion.Euler(0, yaw, 0), new Vector3(s.wide, s.high, s.wide));
                 }).ToArray();
         }
     }

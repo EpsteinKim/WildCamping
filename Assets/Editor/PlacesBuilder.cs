@@ -244,6 +244,21 @@ public static class PlacesBuilder
         });
     }
 
+    /// What the hut and the things in it are made of, by the names in hut.fbx.
+    internal static Material Household(string n)
+    {
+        var made = n switch
+        {
+            "planks_grey" => Skin("planks_grey", "planks_grey_d.jpg", "planks_grey_n.jpg", 0.2f), "planks_warm" => Skin("planks_warm", "planks_warm_d.jpg", "planks_warm_n.jpg", 0.22f),
+            "bark" => Skin("firewood_bark", "Trees/bark_d.jpg", "Trees/bark_n.jpg", 0.15f), "rope" => Skin("rope", "rope_d.png", null, 0.1f),
+            "blanket" => Skin("blanket", "blanket_d.jpg", "Camp/cloth_n.jpg", 0.05f), "iron" => Plain("iron", new Color(0.05f, 0.042f, 0.038f), 0.35f),
+            _ => Skin(n, n + "_d.jpg", n + "_n.jpg", 0.3f),
+        };
+        if (n == "blanket") made.SetColor("_BaseColor", Color.white); // it was a plain dark red
+        if (n == "barrel_stove") made.SetColor("_BaseColor", new Color(0.56f, 0.5f, 0.47f)); // rust that has been through many fires, not a barrel left in the rain
+        return made;
+    }
+
     static GameObject Hut(PutPage page, Vector2 camp)
     {
         Clear(Sites.Hut, 11);
@@ -257,13 +272,7 @@ public static class PlacesBuilder
             return along > 0 && along < 500 && aside < 4 + along * 0.03f && p.y + 18 * t.heightScale > lampHeight - along * drop - 1.5f;
         });
 
-        var hut = Model("hut", (n, _) => n switch
-        {
-            "planks_grey" => Skin("planks_grey", "planks_grey_d.jpg", "planks_grey_n.jpg", 0.2f), "planks_warm" => Skin("planks_warm", "planks_warm_d.jpg", "planks_warm_n.jpg", 0.22f),
-            "bark" => Skin("firewood_bark", "Trees/bark_d.jpg", "Trees/bark_n.jpg", 0.15f), "rope" => Skin("rope", "rope_d.png", null, 0.1f),
-            "blanket" => Plain("blanket", new Color(0.16f, 0.045f, 0.035f), 0.05f), "iron" => Plain("iron", new Color(0.05f, 0.042f, 0.038f), 0.35f),
-            _ => Skin(n, n + "_d.jpg", n + "_n.jpg", 0.3f),
-        });
+        var hut = Model("hut", (n, _) => Household(n));
         hut.name = "Hut";
         hut.transform.SetPositionAndRotation(On(Sites.Hut), Quaternion.LookRotation(new Vector3(way.x, 0, way.y)));
         var solid = hut.GetComponentsInChildren<MeshFilter>().First(f => f.name == "hut_COL");
@@ -473,7 +482,7 @@ public static class PlacesBuilder
     static void Summit(PutPage page)
     {
         var cairn = Model("cairn", Stones);
-        cairn.transform.SetPositionAndRotation(On(Sites.Summit, -0.05f), Quaternion.Euler(0, 30, 0));
+        cairn.transform.SetPositionAndRotation(On(Sites.Summit, -0.15f), Quaternion.Euler(0, 30, 0));
                 Lods(cairn, 0.4f, 0.1f, 0.0015f);
         cairn.AddComponent<MeshCollider>().sharedMesh = Part(cairn, "LOD1");
         var at = Sites.Summit + new Vector2(0.5f, -2.3f);

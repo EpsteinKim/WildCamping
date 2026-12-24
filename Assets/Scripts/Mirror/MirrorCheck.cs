@@ -54,12 +54,13 @@ public static class MirrorCheck
                 yield break;
             }
 
-            foreach (var (place, at, yaw, pitch) in new[] { ("shore", shore, -100f, 0f), ("pond", rim, 76f, 2f) })
+            foreach (var (place, at, yaw, pitch) in new[] { ("shore", shore, -100f, 0f), ("pond", rim, 76f, 2f), ("feet", On(new Vector2(1006, 44)), 180f, 42f) })
             {
                 body.position = at;
                 transform.localRotation = Quaternion.Euler(pitch, 0, 0);
                 foreach (var (name, hour) in hours)
                 {
+                    if (place == "feet" && name != "noon") continue; // the sun's glints in the water at one's feet: pictures from the editor show a raster of dots in them
                     body.rotation = Quaternion.Euler(0, yaw, 0);
                     day.Show(hour);
                     yield return new WaitForSeconds(9);

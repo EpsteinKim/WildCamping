@@ -95,11 +95,11 @@ class Trace:
             if 3<u<s.w-4 and 3<w<s.h-4: over[w-3:w+4,u-1:u+2]=over[w-1:w+2,u-3:u+4]=(1,1,0)
         x0,y0,x1,y1=s.crop; write(path,np.concatenate([a[y0:y1,x0:x1] for a in (im,over,only)],1))
     def tell(s,x):
-        C,c,T,W,X=s.split(x); r,lay=s.res(x,True); print('COST',round(float(r@r),1),'wrist',np.round(W,4).tolist(),'ahead',np.round(T[:,2],3).tolist(),'back',np.round(T[:,1],3).tolist())
+        C,c,T,W,X=s.split(x); r,lay=s.res(x,True); print('COST',round(float(r@r),1),'wrist',np.round(W,4).tolist(),'ahead',np.round(T[:,2],3).tolist(),'back',np.round(T[:,1],3).tolist(),'to the eye: thing ahead',np.round(C[:,2],3).tolist(),'up',np.round(C[:,1],3).tolist(),'hand ahead',np.round(C@T[:,2],3).tolist(),'at',np.round(c,3).tolist())
         for n in F: d=s.thing.d(lay[n][0]); print('  ',n,np.round(X[n],2).tolist(),'gap mm by bone',[round(1e3*float(np.sort(d[parts[n].seg==j])[:5].mean()),1) for j in range(3)])
         for n,j,u,v,g in s.marks: p=W if n=='wrist' else lay[n][0][np.argmax((lay[n][0]-lay[n][1][2])@unit(lay[n][1][3]-lay[n][1][2]))] if j=='tip' else lay[n][1][int(j)]; print('   mark',n,j,'off px',np.round(s.proj(C,c,p)-(u,v),0).tolist())
         return dict(at=T.tolist(),wrist=W.tolist(),fingers={n:X[n].tolist() for n in F})
-# What the photographs gave, joint by joint (turn from the hand to the thing by columns, wrist, X): the bare right hand under a small trout, the left one under the belly and the right one
+# What the photographs gave, joint by joint (turn from the hand to the thing by columns, wrist, X): the bare hand round a perch of 21 cm, the left one under the belly and the right one
 # round the tail of a bigger one, both of those seen with the head the other way about. z runs to the head, y to the fish's back; the nearer flank is -x, but +x under the belly.
 HELD=json.load(open(os.environ['HANDS_CODE']+'/held.json'))
 FEW=dict(finger=(5,6,6,6),thumb=(.12,.12,6,6,6,10))

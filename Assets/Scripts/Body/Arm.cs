@@ -39,7 +39,7 @@ public class Arm : MonoBehaviour
     readonly int[] wrists = { -1, -1, -1 };
     // The sleeve over an elbow bent 65 and 130 degrees (Tools/hands/bend.py).
     readonly int[] folds = { -1, -1 };
-    static readonly int shadeLeast = Shader.PropertyToID("_AORemapMin"), relief = Shader.PropertyToID("_NormalScale");
+    static readonly int shadeLeast = Shader.PropertyToID("_AORemapMin"), shadeMost = Shader.PropertyToID("_AORemapMax"), relief = Shader.PropertyToID("_NormalScale");
     float closedShown = -1;
     SkinnedMeshRenderer coat;
 
@@ -48,6 +48,10 @@ public class Arm : MonoBehaviour
     static readonly int albedo = Shader.PropertyToID("_DetailAlbedoScale"), normal = Shader.PropertyToID("_DetailNormalScale"), smooth = Shader.PropertyToID("_DetailSmoothnessScale");
     float skinWetAt = -1e4f, cuffWetAt = -1e4f, skinShown = -1, cuffShown = -1;
     Material skinLook, coatLook;
+
+    /// HDRP mirrors the open sky in everything, also where crowns hide it, and skin turned grey in the wood. Its own shade holds the sky off; Bounce gives as much more soft light.
+    public static float Open = 1;
+    float openShown = 1;
 
     public void Bind()
     {
@@ -135,9 +139,10 @@ public class Arm : MonoBehaviour
         float closed = 0;
         for (int f = 1; f < 5; f++) closed += (pose.Bend[f, 0] + pose.Bend[f, 1]) / 600;
         closed = Mathf.Clamp01(closed);
-        if (Mathf.Abs(closed - closedShown) > 0.02f)
+        if (Mathf.Abs(closed - closedShown) > 0.02f || openShown != Open)
         {
-            skinLook.SetFloat(shadeLeast, Mathf.Lerp(0.8f, 0.15f, closedShown = closed));
+            skinLook.SetFloat(shadeLeast, Mathf.Lerp(0.8f, 0.15f, closedShown = closed) * (openShown = Open));
+            skinLook.SetFloat(shadeMost, Open);
             skinLook.SetFloat(relief, Mathf.Lerp(1, 0.5f, closed)); // skin drawn tight over bent joints loses its wrinkles
         }
         if (low < water) Wet(1);

@@ -29,10 +29,9 @@ public static class TackleBuilder
         foreach (var r in forage.stone.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(_ => StreamStone()).ToArray();
         forage.stone.transform.localScale = Vector3.Scale(forage.stone.transform.localScale, new(1.3f, 0.4f, 1.3f)); // case-bearers sit under flat ones; this stood on its edge like a shard
         EditorUtility.SetDirty(forage.stone);
-        forage.wood = Scaled("Assets/World/camp_round.prefab", "wood", 0.34f);
-        // Years on the ground: a fresh cut is as bright as a biscuit.
-        foreach (var r in forage.wood.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(Rotten).ToArray();
-        EditorUtility.SetDirty(forage.wood);
+        // It broke, nobody sawed it: both ends are the crumbled end of a scanned trunk (Tools/make_rotten.py).
+        Forest.Rock("rotten", "dead_tree_trunk");
+        forage.wood = Scaled("Assets/World/rotten_look.prefab", "wood", 0.42f);
         forage.blade = Blade();
         player.AddComponent<Baiting>();
         if (!player.GetComponent<Tying>()) player.AddComponent<Tying>();
@@ -54,17 +53,6 @@ public static class TackleBuilder
         LiesBuilder.Add(player, ground);
         AssetDatabase.SaveAssets();
         Debug.Log("TACKLE ADDED");
-    }
-
-    static Material Rotten(Material fresh)
-    {
-        string path = $"{Art}bait_{fresh.name}.mat";
-        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-        if (!m) AssetDatabase.CreateAsset(m = new Material(fresh), path); else m.CopyPropertiesFromMaterial(fresh);
-        m.SetColor("_BaseColor", fresh.GetColor("_BaseColor") * new Color(0.68f, 0.63f, 0.56f));
-        HDMaterial.ValidateMaterial(m);
-        EditorUtility.SetDirty(m);
-        return m;
     }
 
     /// The picture of the stream's stones, soaked. Their own material reads the colours of its meshes, which this stone has none of: it was cut away and nobody saw it.

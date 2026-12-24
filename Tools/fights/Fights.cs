@@ -64,8 +64,8 @@ static class Fights
                             freed -= 1 / 60f;
                             bool sings = name.Contains("sings");
                             // One who has never fished: before the words nothing, and then what they say until they say something else.
-                            var act = bout.Tick(1 / 60f, true, sim.Tension >= sim.Drag * 0.98f, hand, sim.Tension < 0.2f, sim.Stamina < 0.3f && sim.LineLength < 6, true);
-                            bool? asks = act switch { Bout.Act.None => null, Bout.Act.Let or Bout.Act.Stay => false, _ => true };
+                            var act = bout.Tick(1 / 60f, true, sim.Tension >= sim.Drag * 0.98f, hand, sim.Tension < 0.2f, sim.Stamina < 0.3f && sim.LineLength < 6, true, sim.Worn);
+                            bool? asks = act switch { Bout.Act.None => null, Bout.Act.Let or Bout.Act.Stay or Bout.Act.Break => false, _ => true };
                             late = asks == null || asks == hand ? 0 : late + 1 / 60f;
                             if (late > 0.6f) hand = !hand;
                             sim.Tick(1 / 60f, tip, 0, (words ? hand : sings ? freed <= 0 : winds(hard, soft, load)) ? 0.95f : 0);

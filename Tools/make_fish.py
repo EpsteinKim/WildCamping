@@ -335,7 +335,7 @@ def feelers(tree, line):
     """The carp's four barbels: a short pair on the upper lip, one twice as long at the corners of the mouth. (points, faces, rays)."""
     from mathutils import Vector
     made = []; s, turn = np.linspace(0, 1, 8)[:, None], np.linspace(0, 2 * np.pi, 7)[:-1]
-    for y, up, long, thick in ((.030, .010, .016, .0016), (.047, .004, .034, .0024)):
+    for y, up, long, thick in ((.030, .010, .020, .0018), (.047, .004, .044, .0028)):
         for sx in (1, -1):
             at = np.array(tree.ray_cast(Vector((sx * .5, y, line(y) + up)), Vector((-sx, 0, 0)))[0]) - (sx * .0012, 0, 0)
             way = at + long * (s * (sx * .55, .25, -.35) + s ** 2 * (-sx * .15, .20, -.40)); d = np.gradient(way, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True); a = np.cross(d, (0, 1, 0)); a /= np.linalg.norm(a, axis=1, keepdims=True); b = np.cross(d, a)
@@ -977,7 +977,7 @@ for name in args[2:] or FISH:
     if name == 'char': low_ = (1 - ramp(np.abs(about(at, shape)), .5, 1.0)) * ramp(at[..., 1], .16, .22) * skin; c = mix(c, c.mean(-1, keepdims=True) * np.array((1.06, 1.0, .86), np.float32), low_ * .85); c = c / (1 + (c / .82) ** 6) ** (1 / 6)  # the lamp had made its belly yellow
     if name == 'eel': c = mix(c, c.mean(-1, keepdims=True) * np.array((1.04, 1.0, .84), np.float32), skin * (1 - ramp(at[..., 1], .10, .15)) * .8)
     if name in THROAT: c = throat(c, normal, at, name, shape, skin)
-    if name != 'eel': root = sheets * (1 - ramp(ray[..., 1], 0, np.where(ray[..., 2] > .5, .20, .07))); c = mix(c, over(c, at, shape, skin), root)  # a fin grows out of the skin, it is not laid on it
+    if name != 'eel': root = sheets * (1 - ramp(ray[..., 1], 0, np.where(ray[..., 2] > .5, .20, .07))); below = over(c, at, shape, skin); thin = sheets * (ray[..., 2] > .5) * {'carp': .22, 'crucian': .22, 'mandarin': .12, 'catfish': .15}.get(name, .42); c = mix(mix(c * (1 + .5 * thin)[..., None], below, thin), below, root)  # a fin grows out of the skin, and the pale skin shows through the ones that lie on it
     wet = np.zeros(used.shape, np.float32)
     if name == 'catfish':  # the lamp burnt out the belly, and the fins are torn red where it was held
         c = np.minimum(c, .93) * .86; red = np.clip(c[..., 0] - c[..., 1] - .07, 0, 1) * ramp(at[..., 1], .13, .18); c = c - red[..., None] * np.array((.85, 0, 0), np.float32)

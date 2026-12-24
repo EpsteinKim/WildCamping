@@ -81,6 +81,7 @@ public static class Settings
         {
             s.maxShadowDistance.Override(Shadows[Now.quality]);
             s.cascadeShadowSplitCount.Override(Cascades);
+            s.cascadeShadowSplit0.Override(18f / Shadows[Now.quality]); // metres of the sharpest map: at 45 a trunk's shadow at one's feet was a smear
         }
         Fit(cam.pixelWidth, cam.pixelHeight);
     }

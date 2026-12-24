@@ -74,7 +74,10 @@ public static class BodyBuilder
             // Water on the skin: a thin clear layer over the scales.
             skin.SetFloat("_CoatMask", 0.5f);
             if (name == "eel") skin.SetFloat("_CoatMask", 1); // all slime
-            if (name == "smelt") { skin.SetColor("_BaseColor", new Color(1.5f, 1.55f, 1.6f)); skin.SetFloat("_SmoothnessRemapMin", 0.45f); skin.SetFloat("_CoatMask", 1); }
+            // Slime is no mirror: with the sun behind it, it carries a broad rim of light, and the folds of a catfish's cheek do not flash like foil.
+            if (name is "eel" or "catfish") skin.SetFloat("_SmoothnessRemapMax", 0.72f);
+            if (name == "catfish") skin.SetFloat("_CoatMask", 0.25f);
+            if (name == "smelt") { skin.SetColor("_BaseColor", new Color(1.12f, 1.15f, 1.18f)); skin.SetFloat("_SmoothnessRemapMin", 0.45f); skin.SetFloat("_CoatMask", 1); }
         }
         // The silver of the scales shifts in colour with the angle, as mother-of-pearl does; an eel and a catfish have only slime.
         float pearl = name switch { "smelt" => 0.6f, "minnow" or "trout" or "masu" => 0.45f, "taimen" => 0.35f, "crucian" or "carp" or "lenok" => 0.28f, "char" => 0.2f, _ => 0 };
@@ -83,7 +86,7 @@ public static class BodyBuilder
         skins[0].SetFloat("_IridescenceThickness", 0.42f);
         skins[1].SetFloat("_MaterialID", 5); // the sun shines through fins
         skins[1].SetFloat("_Thickness", 0.2f);
-        skins[1].SetFloat("_TransmissionMask", 0.45f); // at 1 they shone by themselves beside a dark flank
+        skins[1].SetFloat("_TransmissionMask", 0.3f); // at 1 they shone by themselves beside a dark flank
         skins[1].SetFloat("_CoatMask", 0.1f);
         skins[1].SetFloat("_DoubleSidedEnable", 1); // one thin sheet
         skins[1].SetFloat("_DoubleSidedNormalMode", 1);

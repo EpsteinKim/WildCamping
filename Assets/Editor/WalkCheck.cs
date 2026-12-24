@@ -76,8 +76,22 @@ public static class WalkCheck
             hands.Draw(Dt);
             guide.Step(Dt);
             if (Words && Words.enabled) Words.Tick(Dt);
+            Follow();
             use = false;
         }
+    }
+
+    static string line = "";
+    static float lineFor;
+    /// The line of words by the second: what stands there, and how long nothing did.
+    static void Follow()
+    {
+        string now = "";
+        if (Words && Words.enabled) now = (float)Of(Words, "news") > 0.5f ? (string)Of(Words, "note") : (float)Of(Words, "key") > 0.5f ? (string)Of(Words, "offer") : (float)Of(Words, "taught") > 0.5f ? (string)Of(Words, "lesson") : "";
+        lineFor += Dt;
+        if (now == line) return;
+        Debug.Log($"WALK line {clock - lineFor,6:0.0} s for {lineFor,5:0.0} s: {(line == "" ? "-" : line)}");
+        (line, lineFor) = (now, 0);
     }
 
     static bool Until(Func<bool> so, float longest)
@@ -119,7 +133,7 @@ public static class WalkCheck
         BodyCheck.Render(cam, 10);
         RenderTexture.active = rt;
         Ink.Begin(W, H);
-        guide.Draw(W, H);
+        if (Settings.Now.guide > 0) guide.Draw(W, H);
         if (Words && Words.enabled) Words.Draw(W, H);
         Ink.End();
         var image = new Texture2D(W, H, TextureFormat.RGB24, false);
@@ -186,8 +200,7 @@ public static class WalkCheck
 
     static void Shore()
     {
-        Until(() => guide.Where(Goals.Bank) != null, 9);
-        var bank = guide.Where(Goals.Bank).Value;
+        var bank = guide.Where(Goals.Bank) ?? ((Vector3?)typeof(Guide).GetMethod("Bank", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(guide, null)).Value;
         var fishable = typeof(Guide).GetMethod("Fishable", BindingFlags.NonPublic | BindingFlags.Instance);
         var out_ = Enumerable.Range(0, 16).Select(i => Quaternion.Euler(0, i * 22.5f, 0) * Vector3.forward).First(w => (bool)fishable.Invoke(guide, new object[] { bank, w }));
         var ahead = bank + out_ * 20;
@@ -289,9 +302,9 @@ public static class WalkCheck
         Land();
         camper.TakeFish();
         Keep("ate", "bait", "rod");
-        // On the path, 90 m short of the brook.
+        // On the path, 90 m short of the brook and some 170 m from its first deep pool.
         var there = guide.Where(Goals.Stream).Value;
-        var on = Enumerable.Range(0, 9).Select(i => GameObject.Find("Path brook " + i)).Where(g => g).SelectMany(g => g.GetComponentInChildren<MeshFilter>().sharedMesh.vertices).OrderBy(p => Mathf.Abs(new Vector2(p.x - there.x, p.z - there.z).magnitude - 90)).First();
+        var on = Enumerable.Range(0, 9).Select(i => GameObject.Find("Path brook " + i)).Where(g => g).SelectMany(g => g.GetComponentInChildren<MeshFilter>().sharedMesh.vertices).OrderBy(p => Mathf.Abs(new Vector2(p.x - there.x, p.z - there.z).magnitude - 170)).First();
         Object.FindAnyObjectByType<Day>().Show(18.4f);
         Stand(on, there + Vector3.up);
         Until(() => Reads("어두운 숲"), 30); Shot("d5-half-way");
@@ -319,6 +332,244 @@ public static class WalkCheck
         Stand(fire + (pile - fire).normalized * 1.5f, fire + Vector3.up * 0.2f); Play(1); Play(2.5f, true); Play(25, true); Shot("n3-burns");
         Play(2, true); Shot("n4-roasts");
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// The first casts with the lure rod and then the fly rod by one who has fished only with the float, at 2560 x 1440: Tools/unity.sh WalkCheck.FirstRods "WALKED". The line of words by the second is in the log ("WALK line").
+    public static void FirstRods()
+    {
+        (W, H) = (2560, 1440);
+        Begin(Day.Start);
+        Play(7);
+        Known();
+        TakeRod(2);
+        Shore(); Play(6);
+        // Thrown, and nothing more done until it is asked for.
+        Cast(); Soon(99); Play(10);
+        angler.Reel = true; Until(() => angler.Sim.LineLength < 1.6f, 60); angler.Reel = false; Play(3); Said("almost in"); angler.Reel = true; Play(1); angler.Reel = false; Play(9);
+        if (Taken()) { Play(0.35f); Shot("r1-lure-takes"); }
+        Until(() => angler.Pursuit == null, 5); angler.Reel = false; Play(3);
+        if (Taken()) { Play(0.4f); Press(); Play(1); Land(); camper.TakeFish(); }
+        TakeRod(1);
+        Shore(); Play(4); Soon(99);
+        // As the words say, and pressed again when they say so.
+        angler.Hold = true; Play(0.7f); Said("back");
+        Until(() => Beat == Stroke.Act.Loose, 4); Play(0.25f); Said("let go");
+        angler.Hold = false; Until(() => Beat == Stroke.Act.Again, 4); Play(0.25f); Shot("r4-again");
+        angler.Hold = true; Play(0.5f); Until(() => Beat == Stroke.Act.Loose, 4); Play(0.25f); angler.Hold = false; Down(); Play(24);
+        // Shaken to and fro, as one does who does not know.
+        for (int i = 0; i < 3; i++) { Back(i == 0 ? 0.9f : 0.4f); if (i < 2) Play(0.4f); }
+        Down(); Said("heap"); Play(6);
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// Whether one who does what the words say casts well: pressed again and let go so many seconds after the word, on the lake and at the brook. Tools/unity.sh WalkCheck.FlyWords "WALKED". No pictures.
+    public static void FlyWords()
+    {
+        Begin(18.4f);
+        Known();
+        angler.TakeUp(Tackle.Fly, true);
+        var bank = guide.Where(Goals.Stream).Value;
+        foreach (bool brook in new[] { false, true })
+        {
+            if (brook) { Stand(bank, bank + (bank - camper.fire.transform.position).normalized * 8); Play(1); } else Shore();
+            foreach (float late in new[] { 0.2f, 0.35f, 0.5f, 0.8f })
+                foreach (bool again in new[] { false, true })
+                {
+                    angler.TakeUp(Tackle.Fly, true);
+                    Of(guide, "kept").GetType().GetField("stroke").SetValue(Of(guide, "kept"), new Stroke());
+                    Play(1); Soon(99);
+                    string beats = "";
+                    float low = 9;
+                    angler.Hold = true;
+                    float waited = 0, all = 0;
+                    var last = Stroke.Act.None;
+                    for (; all < 20 && (all < 1 || angler.Loop.Casting || angler.Hold); all += Dt)
+                    {
+                        Play(Dt * 0.5f);
+                        if (Beat != last) beats += $" {all:0.0} {last = Beat}";
+                        bool want = angler.Hold ? Beat == Stroke.Act.Loose : again && Beat == Stroke.Act.Again;
+                        waited = want ? waited + Dt : 0;
+                        if (waited > late) { angler.Hold = !angler.Hold; waited = 0; }
+                        if (angler.Loop.Back) low = Mathf.Min(low, angler.Loop.Fly.y - ground.SampleHeight(angler.Loop.Fly) - ground.transform.position.y);
+                    }
+                    var l = angler.Loop;
+                    var off = l.Fly - player.transform.position;
+                    Debug.Log($"WALK {(brook ? "brook" : "lake ")} late {late:0.00} {(again ? "again" : "once ")}: {Vector3.Dot(off, player.transform.forward):0.0} m ahead, {Vector3.Dot(off, player.transform.right):0.0} aside, length {l.Length:0.0}, straight {l.Straight:0.00}, loaded {l.Loaded:0.00}, wet {l.Wet}, lowest behind {low:0.0};{beats}");
+                    Play(1); Said("then");
+                }
+        }
+        Debug.Log("WALKED words");
+    }
+
+    /// The fly taken, too late and in time, and a line across the brook that drags it: Tools/unity.sh WalkCheck.FirstFly "WALKED".
+    public static void FirstFly()
+    {
+        (W, H) = (2560, 1440);
+        Begin(18.4f);
+        Known(); Keep("rod");
+        angler.TakeUp(Tackle.Lure, true);
+        // Where the path to the falls passes the first deep pool (PlacesBuilder.Stands), looking up along it.
+        Shore(); Play(2);
+        if (Taken()) { Play(0.35f); Shot("y2-lure-takes"); }
+        Until(() => angler.Pursuit == null, 5); angler.Reel = false; Play(3);
+        if (Taken()) { Play(0.4f); Press(); Play(1); Land(); camper.TakeFish(); }
+        var pool = Brook.Down.Last(k => k.deep > 0.7f);
+        var side = new Vector2(-pool.along.y, pool.along.x);
+        side *= Mathf.Sign(Vector2.Dot(side, new Vector2(1033, 60) - pool.at)) * (pool.half + 1.1f);
+        var mouth = Brook.Mouth;
+        Stand(new Vector3(mouth.x + 6, 0, mouth.y), new Vector3(pool.at.x, pool.level, pool.at.y)); Play(9); Said("at the mouth");
+        Vector3 On(float up, float wide) => new(pool.at.x + side.x * wide - pool.along.x * up, pool.level, pool.at.y + side.y * wide - pool.along.y * up);
+        var tail = guide.Where(Goals.Stream).Value; // where the mark leads
+        Stand(new Vector3(tail.x, 0, tail.z) + new Vector3(side.x, 0, side.y) * 0.8f, On(3, 0)); Play(9); Shot("y1-pool");
+        angler.Hold = true; Play(0.2f); angler.Hold = false; Play(0.6f);
+        angler.Reel = true; Until(() => angler.Sim.Stuck || angler.Sim.LineLength < 1.15f, 30); Said("wound at once in the pool"); for (int i = 0; i < 2 && !angler.Sim.Stuck; i++) { Play(0.4f); angler.Reel = false; Play(1); angler.Hold = true; Play(0.2f); angler.Hold = false; Play(0.6f); angler.Reel = true; Until(() => angler.Sim.Stuck || angler.Sim.LineLength < 1.15f, 30); Said("and again"); } Play(0.2f); angler.Reel = false; Play(3);
+        angler.TakeUp(Tackle.Fly, true);
+        Stand(On(-5, 1), On(4, 0)); Play(2); Soon(99);
+        Stroked(); Said("fly on the pool"); Play(24);
+        angler.Tie((int)Hatches.Now(Save.Clock(), Weather.Now.Rain)); // as the words said
+        if (Taken()) { Play(0.5f); Shot("y3-fly-takes"); }
+        Until(() => angler.Pursuit == null, 5); Play(4);
+        if (Taken()) { Press(); Play(3); } // before it has closed its mouth
+        if (Taken()) { Play(0.6f); Press(); Play(2); Land(); camper.TakeFish(); }
+        // Straight across the current, the line lying over the fast water.
+        var fast = Brook.Down.Last(k => k.deep > 0.35f && k.speed > 0.7f && k.level < pool.level);
+        Vector2 over = new Vector2(-fast.along.y, fast.along.x);
+        over *= Mathf.Sign(Vector2.Dot(over, new Vector2(1033, 60) - fast.at));
+        Stand(new Vector3(fast.at.x + over.x * 5, 0, fast.at.y + over.y * 5), new Vector3(fast.at.x - over.x * 2, fast.level, fast.at.y - over.y * 2)); Play(3); Soon(99);
+        Stroked(); if (Until(() => (float)Of(guide, "dragged") > 1.7f, 25)) Said("drags");
+        Play(20);
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// The words that had not been seen in the game: the net, the last metres, the hearth and the meal without the guide, a hand on bare rock. Tools/unity.sh WalkCheck.Unseen "WALKED".
+    public static void Unseen()
+    {
+        (W, H) = (2560, 1440);
+        Begin(Day.Start);
+        foreach (var (kg, name) in new[] { (2.2f, "u1-net"), (0.7f, "u2-near") })
+        {
+            Shore();
+            if (kg > 1) // in to the knees, as deep as the net asks for
+            {
+                Vector3 from = player.transform.position, way = player.transform.forward;
+                for (float d = 0; d < 9; d += 0.25f) if (ground.SampleHeight(from + way * d) + ground.transform.position.y < -0.35f) { Stand(from + way * d, from + way * 30); break; }
+                Play(2);
+            }
+            Cast(); Play(3);
+            angler.Meet(Species.Of("무지개송어"), kg, 10 * kg, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+            if (!Until(() => angler.Sim.Fish == FishState.Taking, 60)) continue;
+            Play(0.35f); Press(); Play(1);
+            if (ByTheWords(() => (kg > 1 ? angler.Nets : Asked == Bout.Act.Lift) || angler.Sim.Fish != FishState.Hooked, 200)) { Play(0.6f); Shot(name); }
+            Land();
+        }
+        Settings.Now.guide = 0; // in memory only
+        Vector3 fire = camper.fire.transform.position, pile = camper.woodpile.position;
+        Stand(fire + (pile - fire).normalized * 3.5f, fire + Vector3.up * 0.2f);
+        Until(() => Reads("물고기를 구우려면"), 40); Shot("u3-hearth");
+        Stand(pile + (fire - pile).normalized * 1.3f, pile + Vector3.up * 0.2f); Play(1.5f); Play(1, true); Play(1);
+        Stand(fire + (pile - fire).normalized * 1.5f, fire + Vector3.up * 0.2f); Play(1); Play(2.5f, true); Play(12, true); Play(2, true);
+        for (int i = 0; i < 4; i++) { Play(30); Play(1.45f, turn: true); }
+        Look(fire + new Vector3(-6, 1.2f, -1)); Play(0.6f); Play(8, true);
+        Until(() => Reads("배를 채웠다"), 30); Shot("u4-fed");
+        Settings.Now.guide = 2;
+        Bare();
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// On the practice cliff, the left hand held out to where there is nothing to hold.
+    static void Bare()
+    {
+        var climber = player.GetComponent<Climber>();
+        climber.bot = true;
+        foreach (var part in new MonoBehaviour[] { player.GetComponent<Falls>(), climber, player.GetComponent<StandInLegs>() })
+            foreach (var call in new[] { "Awake", "OnEnable", "Start" }) part.GetType().GetMethod(call, BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(part, null);
+        var cliff = GameObject.Find("Practice cliff").transform;
+        bool on = false;
+        for (float right = -1.5f; right < 1.6f && !on; right += 0.5f)
+            for (float near = 6; near > -6; near -= 0.05f) // walked in until the rock is an arm's length away
+            {
+                var chest = cliff.TransformPoint(new Vector3(-right, 1.5f, near));
+                if (!Physics.Raycast(chest, -cliff.forward, out var wall, 0.75f)) continue;
+                if (!Physics.Raycast(chest, Vector3.down, out var floor, 3)) break;
+                player.transform.position = floor.point;
+                Look(wall.point + Vector3.up * 0.15f);
+                on = climber.Take();
+                break;
+            }
+        Debug.Log($"WALK on the wall: {on}");
+        void Hang(float seconds, ClimbInput input) { for (float t = 0; t < seconds; t += Dt, clock += Dt) { climber.Tick(Dt, input); hands.Draw(Dt); guide.Step(Dt); if (Words && Words.enabled) Words.Tick(Dt); Follow(); } }
+        Hang(3, default);
+        for (int i = 0; i < 24; i++)
+        {
+            climber.Turn(new Vector2(i % 2 == 0 ? 11 : -11 * 0.5f, i % 3 - 1));
+            Hang(1.3f, new ClimbInput { Left = true });
+            if (Words && ((string)Of(Words, "offer")).StartsWith("여기는 잡을 턱이 없다") && (float)Of(Words, "key") > 0.9f) break;
+        }
+        player.GetComponent<StandInLegs>().Draw();
+        Shot("u5-bare-rock");
+    }
+
+    /// One who has landed a trout with the float and eaten it.
+    static void Known()
+    {
+        Angler.Catches.Add(new Catch { kind = "무지개송어", kg = 0.6f, where = "동쪽 물가", hours = 17, by = "worm" });
+        Keep("cast", "ate", "bait");
+        foreach (var key in new[] { "cast", "float", "hooked", "hooked 2", "release", "notebook", "bait", "walk" }) Hint.First(key);
+    }
+
+    /// From the rest in the camp: 1 the fly rod, 2 the lure rod.
+    static void TakeRod(int which)
+    {
+        var rods = player.GetComponent<Rods>();
+        var at = rods.resting[which].transform.position;
+        Stand(at + (player.transform.position - at).normalized * 1.3f, at); Play(1);
+        rods.Use(rods.resting[which].GetComponent<CampSpot>());
+        Play(8); Said("rod " + angler.Way);
+    }
+
+    static Stroke.Act Beat => (Stroke.Act)Of(guide, "beat");
+    static void Soon(float patience) => typeof(Angler).GetField("patience", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, patience);
+    static void Back(float seconds) { angler.Hold = true; Play(seconds); angler.Hold = false; }
+    static void Down()
+    {
+        Play(0.1f); Until(() => !angler.Loop.Casting, 8);
+        var l = angler.Loop;
+        Debug.Log($"WALK cast down {(l.Fly - player.transform.position).magnitude:0.0} m off, length {l.Length:0.0}, straight {l.Straight:0.00}, loaded {l.Loaded:0.00}, wet {l.Wet}");
+        Play(0.7f);
+    }
+
+    /// One back and forward stroke, let go a little after the words say so.
+    static void Stroked()
+    {
+        angler.Hold = true;
+        for (float t = 0; t < 2.4f && Beat != Stroke.Act.Loose && !(Beat == Stroke.Act.None && t > 1.2f); t += Dt) Play(Dt * 0.5f);
+        Play(0.25f); angler.Hold = false; Down();
+    }
+
+    /// Until a fish has the fly or the lure in its mouth, thrown again as often as needed; the lure is wound with pauses, as the words say after the first has turned away.
+    static bool Taken(float load = 1)
+    {
+        for (int i = 0; i < 6; i++)
+        {
+            if (angler.Bare) angler.TakeUp(Tackle.Lure, true);
+            if (angler.Way == Tackle.Lure && angler.Sim.LineLength < 4)
+            {
+                angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 40); Play(0.2f); angler.Reel = false; Play(1);
+                angler.Hold = true; Play(load); angler.Hold = false; Play(2);
+            }
+            else if (angler.Way == Tackle.Fly) { Stroked(); Play(1); }
+            for (float t = 0; t < 40 && !(angler.Way == Tackle.Lure && angler.Sim.LineLength < 3); t += Dt)
+            {
+                if (angler.Pursuit?.State == ChaseState.Taken) { angler.Reel = false; return true; }
+                if (angler.Pursuit == null) Soon(0);
+                angler.Reel = angler.Way == Tackle.Lure && t % 2.1f < 1.4f && !angler.Sim.Stuck;
+                if (angler.Sim.Stuck && t % 1 < Dt) Press();
+                Play(Dt * 0.5f);
+            }
+            angler.Reel = false;
+        }
+        Debug.Log("WALK nothing took it");
+        return false;
     }
 
     /// The lantern on the ground at the right, a step ahead.

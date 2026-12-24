@@ -110,6 +110,9 @@ public class Matches : Chore
         }
         (world, tip) = (Vector3.Lerp(world, place + view * right, Mathf.Max(gone, hip)), world);
         onMatch.Regrip = (onAhead, go * (1 - away));
+        onBox.Elbow = Quaternion.Euler(0, view.eulerAngles.y, 0) * new Vector3(-0.45f, -0.75f, -0.48f);
+        // Reaching down to the wood the arm is all but straight, from the shoulder: left to itself it bent like a hose.
+        onMatch.Elbow = go > 0 && away < 1 ? (Hands.Shoulder(eye, 1) - fingers.position).normalized + view * new Vector3(0.35f, -0.35f, 0) : null;
         fingers.SetPositionAndRotation(world - turn * new Vector3(0, 0, Head), turn);
         float flight = Mathf.InverseLerp(Thrown, Thrown + 0.38f, t);
         if (flight <= 0) match.SetPositionAndRotation(fingers.position, turn);

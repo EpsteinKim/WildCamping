@@ -665,9 +665,7 @@ public static class StreamBuilder
                 }
                 // A riffle: thin quick water over stones is ruffled all over and breaks here and there.
                 float riffle = Riffle(k) * Ease(0.4f, 0.75f, Noise(off * 1.3f + 11, k.s * 0.8f)) * mid * 0.06f;
-                // On the fan it tumbles white from stone to stone, with clear water between: below 0.75 the shader shows hardly any foam.
-                riffle = Mathf.Max(riffle, k.fan * calm * Mathf.Sqrt(mid) * 1.1f * Ease(0.25f, 0.46f, Noise(off * 0.7f + 11, k.s * 0.33f) * 0.7f + Noise(off * 2.1f, k.s * 1.3f + 5) * 0.3f));
-                s.colours.Add(new Color(Brook.Pace(run, k, off, p) / 5, Mathf.Clamp01(Mathf.Max(own, around * Ease(0.2f, 0.5f, mid), riffle)), 0.45f * Seam(p, k.level), ends));
+                s.colours.Add(new Color(Brook.Pace(run, k, off, p) / 5, Mathf.Clamp01(Mathf.Max(own, around * Ease(0.2f, 0.5f, mid), riffle)), 0.45f * Seam(p, k.level), ends < 1 ? 0.5f * ends : 0.5f + 0.5f * Ease(0.36f, 0.24f, k.deep) * Ease(0.3f, 0.6f, k.speed)));
             }
         }
         s.Weave(0, rows, across);
@@ -791,7 +789,7 @@ public static class StreamBuilder
             Stone(Blocks[^1], size, k.level, 0.1f, 0.12f + 0.18f * (float)own.NextDouble());
             i += own.Next(20, 34);
         }
-        // Over the fan it breaks on stones all the way: that white is what one sees of it from the camp.
+        // On the fan stones stand out of flat water: the shader lays a white collar before each, and nothing else there is white.
         int bare = put.Count;
         for (int i = 0; i < Brook.Down.Length - 14; i++)
         {
@@ -859,9 +857,9 @@ public static class StreamBuilder
         rng = before;
         Debug.Log($"STREAM stones in the riffles {put.Count - riffles} ({put.Skip(riffles).Count(s => s.at.lossyScale.x >= 0.37f)} cast shadows far off, {put.Skip(riffles).Sum(s => shapes[s.kind][s.at.lossyScale.x < 0.37f ? 2 : 1].mesh.triangles.Length / 3)} triangles near), all {put.Count}; riffles at {string.Join(" ", Brook.Down.Where((k, i) => i > 20 && k.fan < 0.5f && Riffle(k) >= 0.3f && Riffle(Brook.Down[i - 1]) < 0.3f).Select(k => k.s.ToString("0")))} m");
 
-        // Pieces of 30 metres, each one mesh for each picture.
+        // Pieces of 15 metres, each one mesh for each picture: of larger ones too much lay behind the eye or too far off for its finer stones.
         int n = 0;
-        foreach (var piece in put.GroupBy(s => (Mathf.FloorToInt(s.spot.x / 30), Mathf.FloorToInt(s.spot.y / 30))))
+        foreach (var piece in put.GroupBy(s => (Mathf.FloorToInt(s.spot.x / 15), Mathf.FloorToInt(s.spot.y / 15))))
         {
             var part = new GameObject("Stones " + n).transform;
             part.SetParent(root, false);
@@ -906,7 +904,8 @@ public static class StreamBuilder
                 }
                 looks[level] = found.ToArray();
             }
-            Levels(part, (0.7f, looks[0]), (0.07f, looks[1])); // the finer ones within some 35 m, or the stones that hold the steps would cost 200 000 triangles more
+            // The finer ones within some 20 m; from 70 m on, where they are a few pixels, without the small ones.
+            Levels(part, (0.75f, looks[0]), (0.22f, looks[1]), (0.035f, looks[1].Where(r => r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off).ToArray()));
             n++;
         }
     }

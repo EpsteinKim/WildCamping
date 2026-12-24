@@ -92,6 +92,18 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _HoldD:
+        m_Texture: {fileID: 2800000, guid: c7fc1c37ce3445afa3b73437fe59551e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _HoldM:
+        m_Texture: {fileID: 2800000, guid: 5727fe8ebd7d49fba56c3104d9d9f9a1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _HoldN:
+        m_Texture: {fileID: 2800000, guid: 7d196ecd751b41ea8ca609ea0743d481, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _MainTex:
         m_Texture: {fileID: 2800000, guid: a39ca4698b58446a4b2c2a39d921b7e8, type: 3}
         m_Scale: {x: 1, y: 1}

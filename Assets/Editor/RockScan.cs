@@ -453,6 +453,22 @@ public static class RockScan
                 continue;
             }
             if (w[0] == "fire") { for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i], fire.transform.position + Vector3.up * 0.5f, Quaternion.identity).transform); fire.Light(); for (int i = 0; i < 1800; i++) fire.Tick(1 / 30f); frames = 24; continue; }
+            if (w[0] == "count")
+            {
+                // From either bank, up and down the brook: where it costs most.
+                var all = new List<(int many, string where)>();
+                for (int s = 8; s < Brook.Down[^1].s - 8; s += 4)
+                    foreach (int side in new[] { -1, 1 })
+                        foreach (int ahead in new[] { -7, 7 })
+                        {
+                            Vector3 bank = Along(new Vector3(side * (Brook.Down[s * 2].half + 1.5f), 1.65f, s));
+                            cam.transform.SetPositionAndRotation(bank, Quaternion.LookRotation(Along(new Vector3(0, 0, s + ahead)) - bank));
+                            all.Add((Drawn(cam), $"at {s} m, side {side}, looking {(ahead < 0 ? "up" : "down")}"));
+                        }
+                foreach (var (many, where) in all.OrderByDescending(a => a.many).Take(3)) Debug.Log($"DRAWS {many} {where}");
+                Debug.Log($"DRAWS {all.Average(a => a.many):0} on average over {all.Count} views");
+                continue;
+            }
             if (w.Length < 7) continue;
             float F(int i) => w[i][0] == 'g' ? Ground(new Vector3(F(i - 1), 0, F(i + 1))) + N(w[i][1..]) : N(w[i]);
             Vector3 eye = new(F(1), F(2), F(3)), to = new(F(4), F(5), F(6));
@@ -474,7 +490,7 @@ public static class RockScan
                 File.WriteAllBytes($"{folder}/{w[0]}{(i > 0 ? i : "")}.jpg", shot.EncodeToJPG(90));
                 RenderTexture.active = null;
             }
-            Debug.Log("LOOKED " + w[0]);
+            Debug.Log($"LOOKED {w[0]}, brook and fall draw {Drawn(cam)} triangles");
         }
         cam.targetTexture = null;
         Debug.Log("LOOKED ALL");
@@ -516,6 +532,21 @@ public static class RockScan
                     Debug.Log($"LEDGE {(bad ? "WRONG" : "ok")} from {side}, {speed} m/s{(jumps ? " jumping" : "")}, {1 / dt:0} fps: worst {worst:0.0} m short{(bad ? where : "")}, lowest {lowest:0.0} m");
                 }
         Debug.Log($"LEDGE DONE, wrong {wrong}");
+    }
+
+    /// Triangles of brook and fall that a view draws: each piece it touches, whole, at the level its height on the screen asks for. Shadows are not in it.
+    static int Drawn(Camera cam)
+    {
+        var planes = GeometryUtility.CalculateFrustumPlanes(cam);
+        long sum = 0;
+        foreach (var group in Object.FindAnyObjectByType<Stream>().GetComponentsInChildren<LODGroup>())
+        {
+            float tall = group.size * group.transform.lossyScale.y * QualitySettings.lodBias / (2 * Vector3.Distance(cam.transform.position, group.transform.TransformPoint(group.localReferencePoint)) * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2));
+            var level = group.GetLODs().FirstOrDefault(l => tall >= l.screenRelativeTransitionHeight);
+            foreach (var r in level.renderers ?? new Renderer[0])
+                if (r && GeometryUtility.TestPlanesAABB(planes, r.bounds) && r.TryGetComponent(out MeshFilter f)) for (int i = 0; i < f.sharedMesh.subMeshCount; i++) sum += f.sharedMesh.GetIndexCount(i) / 3;
+        }
+        return (int)sum;
     }
 
     /// Metres right of the fall's middle, over its pool, out from its wall.

@@ -113,8 +113,8 @@ Shader "WildCamping/Flame"
             float4 Frag(Corner i) : SV_Target
             {
                 if (_Fire.x < 0.005) discard;
-                // While something grills before it the flames are down to a hand's breadth or two and the coals give the light (Camper).
-                float tall = (0.33 + 0.66 * _Fire.x) * (_Held.w > 0 ? 0.36 : 1);
+                // While something grills the wood is pushed behind it (Campfire.Clear) and burns there, a little lower. Down to a hand's breadth, as it was, no flame was seen at all, and by night the fire looked out.
+                float tall = (0.33 + 0.66 * _Fire.x) * (_Held.w > 0 ? 0.75 : 1);
                 float4 pot = float4((_HungPot.xyz - float3(0, 0.06, 0) - GetAbsolutePositionWS(TransformObjectToWorld(float3(0, -0.5, 0)))) / _Small, _HungPot.w);
                 float top = min(tall * 1.15, _Box.y), wide = 0.1 + 0.1 * saturate(_Fire.x); // no wider than the wood is long: tongues stood on the bare ash beside it
                 float3 from, ray; float near, far, wall;

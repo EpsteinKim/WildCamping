@@ -109,7 +109,7 @@ public static class RainBuilder
         var (colour, mask) = Blots();
         m.SetTexture("_BaseColorMap", colour);
         m.SetTexture("_MaskMap", mask);
-        m.SetColor("_BaseColor", new Color(0.022f, 0.017f, 0.012f, 0.85f)); // earth seen through brown water
+        m.SetColor("_BaseColor", new Color(0.12f, 0.095f, 0.058f, 0.8f)); // water brown with clay: at 0.02 it and its wet rim were black holes in the path once the sun came out
         m.SetFloat("_SmoothnessRemapMin", 0); m.SetFloat("_SmoothnessRemapMax", 1);
         m.SetFloat("_ReceivesSSRTransparent", 1);
         m.SetFloat("_EnableBlendModePreserveSpecularLighting", 0); // no shine where there is no water
@@ -155,6 +155,7 @@ public static class RainBuilder
         var r = new GameObject("Puddles", typeof(MeshFilter), typeof(MeshRenderer)).GetComponent<MeshRenderer>();
         r.sharedMaterial = skin;
         r.shadowCastingMode = ShadowCastingMode.Off;
+        r.enabled = false; // Rain.Pool fills them: left on, pictures taken without playing showed them on dry days
         return r;
     }
 

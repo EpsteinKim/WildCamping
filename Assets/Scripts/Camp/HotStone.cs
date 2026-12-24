@@ -13,6 +13,7 @@ public class HotStone : Chore
     public Pose laid;
     public GameObject embers;
     public ParticleSystem steam;
+    bool plumeMade;
     static readonly int SlabId = Shader.PropertyToID("_Slab");
     Vector4 slabShown = new(0, 0, 0, -1);
     /// Steaks, for the two pieces of a larger fish in a save from before 2026-12-25 (no new ones are cut: Room): 3 cm thick, lying flat on a cut
@@ -25,6 +26,7 @@ public class HotStone : Chore
     public Mesh[] slices;
     public Mesh leaves;
     public Material slice, leaf;
+    public Texture2D cooked; // every fish's cooked skin (Tools/make_cooked_skin.py): Heat.hlsl's _Cooked, for the stick too
     public AudioClip[] thuds, scrapes, pats, bites;
 
     public const float Wide = 0.56f, Deep = 0.36f, Thick = 0.045f;
@@ -56,7 +58,7 @@ public class HotStone : Chore
         public Vector4 eaten;
         public Mesh sagged;        // a whole fish's own copy, bent while it is held by the tail
         public Vector3[] straight, bent;
-        public Vector3 droop;
+        public Vector3 droop, curl;
         public float flank;        // a whole fish's half thickness, without its fins
     }
 
@@ -79,6 +81,7 @@ public class HotStone : Chore
     {
         base.Begin(owner);
         block = new MaterialPropertyBlock();
+        if (cooked) Shader.SetGlobalTexture("_Cooked", cooked);
         looks = slab.GetComponentsInChildren<Renderer>();
         solid = slab.GetComponent<Collider>();
         lies = new Pose(slab.position, slab.rotation);
@@ -471,8 +474,29 @@ public class HotStone : Chore
             Smell(s);
         }
 
-        // No smoke or steam drawn over the stone: puffs read as cotton balls, a veil of cards and a thin wisp of specks when it begins to burn
-        // were not seen (2026-12-25). The sizzle, the rim going dark and the words tell it. shortcut: StoneBuilder still makes the steam system, unused here.
+        // Steam and smoke off the fish, as the stick's (Camper.steam, whose puffs it takes): the steam thickens as the side below comes to the turn,
+        // and turns into a thin dark thread of smoke when it is about to burn; by night the fire lights it from behind. That is how one knows by night.
+        if (!plumeMade && camper.steam)
+        {
+            var from = camper.steam.main; var made = steam.main;
+            (made.startSize, made.startLifetime) = (from.startSize, from.startLifetime);
+            var fromGrow = camper.steam.sizeOverLifetime; var grow = steam.sizeOverLifetime; grow.enabled = fromGrow.enabled; grow.size = fromGrow.size;
+            var born = steam.shape; born.radius = camper.steam.shape.radius;
+            plumeMade = true;
+        }
+        Shown fumes = null; float turnSteam = 0, burnSmoke = 0;
+        foreach (var p in On.pieces)
+        {
+            if (p.held || p.food != Food.Fish || !shown.TryGetValue(p, out var s)) continue;
+            float st = Mathf.InverseLerp(0.35f, 0.75f, p.Down.Cooked) * (1 - Mathf.InverseLerp(1.0f, 1.25f, p.Down.Brown)), sm = Mathf.InverseLerp(1.05f, 1.35f, p.Down.Brown);
+            if (st + sm * 2 > turnSteam + burnSmoke * 2) (fumes, turnSteam, burnSmoke) = (s, st, sm);
+        }
+        var rate = steam.emission;
+        rate.rateOverTime = fumes != null ? 3 + turnSteam * 14 + burnSmoke * 18 : 0;
+        if (fumes != null && act != Act.Eat) steam.transform.position = Middle(fumes, 0) + Vector3.up * (fumes.high + 0.01f);
+        var look = steam.main;
+        float grey = Mathf.Lerp(0.9f, 0.38f, burnSmoke);
+        look.startColor = new Color(grey, grey, grey, Mathf.Clamp01(0.08f + 0.3f * turnSteam + 0.45f * burnSmoke));
 
         // Wet stone is dark and shines; heat drives the damp out and leaves it pale.
         float dry = Laid ? Mathf.InverseLerp(40, 160, sim.SlabHeat) : 0, wet = Mathf.Max(sim.SlabWet, Laid ? 0 : Weather.Now.Wet) - dry * 0.25f;
@@ -602,11 +626,15 @@ public class HotStone : Chore
 
     /// Held by the tail, a cooked fish is not a board: its head droops about 10 degrees, most of it in the last third, towards the ground however the hand turns it. Heat.hlsl takes
     /// the bend out again (_Bend) so that all it draws stays where it was. shortcut: the bones shown in the bites stay straight, a centimetre off at the head; bend them too if it shows.
-    void Sag(Shown s, Renderer fish, bool held)
+    void Sag(Shown s, Renderer fish, bool held, CookingSim sim)
     {
         var size = s.look.shape.bounds.size.z;
         var droop = held ? Vector3.ProjectOnPlane(fish.transform.InverseTransformDirection(Vector3.down), Vector3.forward) * (0.043f * size) : Vector3.zero; // about 10 degrees at the head (4 read as a board)
-        if ((droop - s.droop).sqrMagnitude > size * size * 1e-6f)
+        // On the stone the skin below shrinks as it cooks and the tail lifts off and curls, 2 to 3 cm at its end by the turn: by night, when colour
+        // cannot tell, that is how one sees from the seat that it is time (it stays up once cooked).
+        float shrunk = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.4f, 0.75f, Mathf.Max(sim.Left.Cooked, sim.Right.Cooked)));
+        var curl = held ? Vector3.zero : Vector3.ProjectOnPlane(fish.transform.InverseTransformDirection(Vector3.up), Vector3.forward).normalized * (0.025f * shrunk / Mathf.Max(fish.transform.lossyScale.x, 1e-3f));
+        if ((droop - s.droop).sqrMagnitude + (curl - s.curl).sqrMagnitude > size * size * 1e-6f)
         {
             if (!s.sagged)
             {
@@ -617,15 +645,21 @@ public class HotStone : Chore
                 fish.GetComponent<MeshFilter>().sharedMesh = s.sagged;
             }
             float low = s.look.shape.bounds.min.z;
-            for (int v = 0; v < s.bent.Length; v++) { float t = Mathf.Clamp01((s.straight[v].z - low) / size), e = Mathf.Clamp01((t - 0.6f) / 0.4f); s.bent[v] = s.straight[v] + droop * (0.3f * t * t + 0.7f * e * e); } // Heat.hlsl Droop: most of it in the last third
+            for (int v = 0; v < s.bent.Length; v++)
+            {
+                float t = Mathf.Clamp01((s.straight[v].z - low) / size), e = Mathf.Clamp01((t - 0.6f) / 0.4f), f = Mathf.Clamp01((0.2f - t) / 0.2f);
+                s.bent[v] = s.straight[v] + droop * (0.3f * t * t + 0.7f * e * e) + curl * (f * f); // Heat.hlsl Droop and Lift
+            }
             s.sagged.SetVertices(s.bent);
-            s.droop = droop;
+            s.sagged.RecalculateBounds();
+            (s.droop, s.curl) = (droop, curl);
         }
-        if (s.droop == Vector3.zero) return;
+        if (s.droop == Vector3.zero && s.curl == Vector3.zero) return;
         block.SetVector(BendId, s.droop);
+        block.SetVector(CurlId, s.curl);
         fish.SetPropertyBlock(block);
     }
-    static readonly int BendId = Shader.PropertyToID("_Bend");
+    static readonly int BendId = Shader.PropertyToID("_Bend"), CurlId = Shader.PropertyToID("_Curl");
 
     static Transform Body(string name, Mesh mesh, Material skin, bool soft = false)
     {
@@ -652,7 +686,7 @@ public class HotStone : Chore
             var fish = s.bodies[0].GetComponent<Renderer>();
             var steaks = p.whole ? null : SteaksOf(p);
             Camper.Paint(block, fish, p.Sim, p.whole ? s.look.shape.bounds : steaks[p.slot % 2 * 3].bounds, p.whole ? s.look.spine : steaks == whiteSteaks ? WhiteCut : Cut, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null);
-            if (p.whole) Sag(s, fish, p.held);
+            if (p.whole) Sag(s, fish, p.held, p.Sim);
             return;
         }
         if (p.food == Food.Mushroom)

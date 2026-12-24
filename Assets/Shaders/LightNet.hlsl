@@ -44,11 +44,24 @@ float Net(float2 at, float deep, float away)
     return rcp(length(float2(max(det, 0), 0.16 + 0.2 * deep)));
 }
 
+float Hush(float2 at) { return _NetHush.z > 0 ? lerp(_NetHush.w, 1, smoothstep(0.4 * _NetHush.z, _NetHush.z, distance(at, _NetHush.xy))) : 1; }
+
+// Sparks of a high sun near by, 0 to 1. `slope`: of the ripples drawn, `want`: what it must be to throw the sun into the eye, `wide`: metres a pixel covers. Ripples of 7 to 3 cm that nobody sees otherwise carry them: crests of nearly one direction, so a spark is a thin bent sliver along one, soft at its ends, and gone in a tenth of a second.
+float Sparks(float2 at, float2 slope, float2 want, float wide)
+{
+    static const float4 fine[3] = { float4(0.79, 0.61, 88, 0.08), float4(0.95, 0.31, 137, 0.07), float4(0.5, 0.866, 211, 0.045) }; // which way, how close, how steep
+    float2 q = at + 0.012 * sin(at.yx * float2(31, 27) + _TimeParameters.x * float2(1.1, -0.9));
+    [unroll] for (int i = 0; i < 3; i++) slope += fine[i].xy * (fine[i].w * cos(fine[i].z * dot(fine[i].xy, q) - sqrt(fine[i].z) * 2.2 * _TimeParameters.x + i * 1.9));
+    slope -= want;
+    float most = 2.5e-4 + 120 * wide * wide;
+    return 2.5e-4 / most * exp(-dot(slope, slope) / most) * saturate(2 * Hush(at) - 1);
+}
+
 // How much brighter the net makes a thing `deep` under water. Just under the surface real ripples are too long to gather much; it is drawn there as 30 cm down, or a hand held in clear water looked dry.
 float Netted(float2 at, float deep, float away)
 {
     float net = _LightNet * smoothstep(0, 0.04, deep) * smoothstep(4.5, 2, deep) * smoothstep(28, 14, away);
-    if (_NetHush.z > 0) net *= lerp(_NetHush.w, 1, smoothstep(0.4 * _NetHush.z, _NetHush.z, distance(at, _NetHush.xy)));
+    net *= Hush(at);
     UNITY_BRANCH if (net <= 0.01) return 1;
     float more = min(Net(at, max(deep, 0.3), away), 3) - 0.8;
     return 1 + net * more * (more < 0 ? 1.8 : 3.1);
@@ -65,6 +78,26 @@ float2 Rippled(float2 at, float wide, float away)
     float3 curve;
     Waves(Bent(at), 0.25 * Ruffled(at) * near, 0.6 * wide, 2, slope, curve);
     return slope;
+}
+
+// How far behind the water, `own` metres deep in the picture, lies what is seen there.
+float Behind(float2 ndc, float own) { return LinearEyeDepth(LoadCameraDepth(saturate(ndc) * (_ScreenSize.xy - 1)), _ZBufferParams) - own; }
+// Where a look ends that is bent `from` the straight one `to` a place on the bed, `under` metres behind the water: at the first thing it meets, bent only as far as that lies. Tried from near to far: aimed at the bed it leapt over a finger, and the finger had a slit.
+float2 FirstMet(float2 from, float2 to, float own, float under)
+{
+    float2 look = to;
+    float near = min(0.7 * under, under - 0.04); // not for the tops of pebbles: their edges broke into dots
+    [unroll] for (int i = 1; i < 6; i++)
+    {
+        look = lerp(from, to, 0.2 * i);
+        float there = Behind(look, own);
+        UNITY_BRANCH if (there > 0.005 && there < near)
+        {
+            look = lerp(from, to, there / under);
+            if (Behind(look, own) < near) return look;
+        }
+    }
+    return look;
 }
 
 float4 _StillPond, _StillTarn; // x, z, how far its shore reaches, height of its water. Set by WaterLevel.cs

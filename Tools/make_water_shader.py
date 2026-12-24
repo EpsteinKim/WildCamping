@@ -37,15 +37,16 @@ assert own.count(old) == 1
 own = own.replace(old, 'EdgeBlendingFactor(positionNDC, 9)').replace('ComputeWaterRefractionParams(', 'BentLook(')
 assert water.count('    ComputeWaterRefractionParams(positionWS') == 1
 water = water.replace('    ComputeWaterRefractionParams(positionWS', '    BentLook(positionWS')
-# A look that starts for the bed and ends on a hand before it is bent only as far as the hand lies: bent as far as the bed, it gave the hand a second edge.
+# A look that starts for the bed and meets a hand before it is bent only as far as the hand lies (FirstMet in LightNet.hlsl): bent as far as the bed, it gave the hand a second edge.
 old = '''        refractedWaterPosRWS, distortedWaterNDC, absorptionTint);
 '''
 assert water.count(old) == 1
-water = water.replace(old, old + '''    float there = length(refractedWaterPosRWS - positionWS);
-    UNITY_BRANCH if (bsdfData.frontFace && posInput.linearDepth < 8 && there < 0.7 * under)
-        BentLook(positionWS, posInput.positionNDC, V, bends * there / under, bsdfData.lowFrequencyNormalWS, true,
-            preLightData.disableIOR, preLightData.upDirection, preLightData.maxRefractionDistance, preLightData.extinction,
-            refractedWaterPosRWS, distortedWaterNDC, absorptionTint);
+water = water.replace(old, old + '''    UNITY_BRANCH if (bsdfData.frontFace && posInput.linearDepth < 8 && under > 0.05)
+    {
+        distortedWaterNDC = FirstMet(posInput.positionNDC, distortedWaterNDC, posInput.linearDepth, Behind(posInput.positionNDC, posInput.linearDepth));
+        refractedWaterPosRWS = ComputeWorldSpacePosition(distortedWaterNDC, SampleCameraDepth(distortedWaterNDC), UNITY_MATRIX_I_VP);
+        absorptionTint = exp(-length(refractedWaterPosRWS - positionWS) * preLightData.extinction);
+    }
 ''')
 line = '#include "Packages/com.unity.render-pipelines.high-definition/Runtime/Water/Shaders/WaterUtilities.hlsl"\n'
 assert water.count(line) == 1
@@ -58,13 +59,13 @@ water = '#include "Assets/Shaders/LightNet.hlsl"\n#include "Assets/Shaders/RainC
 old = '''    DirectLighting directLighting = ShadeSurface_Directional(lightLoopContext, posInput, builtinData, preLightData, lightData, bsdfData, V);
 '''
 assert water.count(old) == 1
-# And a few hard sparks of the sun near by: the crests that would throw them are too small and steep for the ripples drawn, so each counts as two and a half times as steep. Not under a low sun, whose own track on the water needs no help.
-water = water.replace(old, old + '''    float3 tilt = normalize(bsdfData.normalWS * float3(2.5, 1, 2.5));
-    directLighting.specular += directLighting.diffuse * 25 * smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0.3, 0.6, -lightData.forward.y) * smoothstep(0.9993, 0.9997, dot(tilt, normalize(V - lightData.forward)));
-    // The road of a low sun on the water: HDRP loses the slope of every ripple finer than a pixel, and between the far shore and one's feet nothing was left of it. As Cox and Munk found it on the sea: how many ripples lean just so
+# And sparks of the sun near by (Sparks in LightNet.hlsl): the crests that would throw them are too small and steep for the ripples drawn, so each counts as two and a half times as steep. Not under a low sun, whose own track on the water needs no help.
+water = water.replace(old, old + '''    // The road of a low sun on the water: HDRP loses the slope of every ripple finer than a pixel, and between the far shore and one's feet nothing was left of it. As Cox and Munk found it on the sea: how many ripples lean just so
     // that they throw the sun into the eye. Near by they are drawn one by one, farther off only their number counts. A twelfth of its true strength, which would hide the float.
     float3 half_ = normalize(V - lightData.forward);
     float2 want = half_.xz / max(half_.y, 0.01);
+    float sparks = smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0.3, 0.6, -lightData.forward.y);
+    UNITY_BRANCH if (sparks > 0) directLighting.specular += directLighting.diffuse * 60 * sparks * Sparks(GetAbsolutePositionWS(posInput.positionWS).xz, 2.5 * bsdfData.normalWS.xz / max(bsdfData.normalWS.y, 0.1), want, 2 * posInput.linearDepth / (_ScreenSize.y * abs(UNITY_MATRIX_P._m11)));
     UNITY_BRANCH if (bsdfData.frontFace && lightData.forward.y > -0.6 && dot(want, want) < 0.12 && dot(-lightData.forward, _SunWay.xyz) > 0.999)
     {
         float wide = 0.7 * length(posInput.positionWS) / (_ScreenSize.y * abs(UNITY_MATRIX_P._m11) * max(V.y, 0.01));

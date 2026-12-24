@@ -443,6 +443,7 @@ public static class CampLifeCheck
         image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
         File.WriteAllBytes("Logs/camplife/" + name + ".jpg", image.EncodeToJPG(90));
         Debug.Log($"LIFE SHOT {name} [{offer}]"); // what the game says as it is taken, for the sheets of the cooking from the player's eye
+        if (fire && stone && stone.slab) Debug.Log($"LIFE LIGHT {name}: firelight {fire.LightHeight:0.00} m over the hearth, wood up to {fire.Top:0.00}, flames {fire.Sim.Flame:0.00}, coals {fire.Sim.Coals:0.00}, slab top {stone.slab.position.y - fire.transform.position.y:0.00} m, {Vector3.Distance(new Vector3(stone.slab.position.x, 0, stone.slab.position.z), new Vector3(fire.transform.position.x, 0, fire.transform.position.z)):0.00} m out");
     }
 
     internal static void Burn()

@@ -56,6 +56,9 @@ public class HotStone : Chore
         public Vector4 eaten;
         public Material end;       // a chunk's cut end, its own copy so that it can turn cooked
         public bool endCooked;
+        public Mesh sagged;        // a whole fish's own copy, bent while it is held by the tail
+        public Vector3[] straight, bent;
+        public Vector3 droop;
     }
 
     readonly Dictionary<Platter.Piece, Shown> shown = new();
@@ -366,7 +369,7 @@ public class HotStone : Chore
         spit = Mathf.Max(spit, hot * (s.piece.Herb ? 0.5f : 1));
         camper.fire.Sim.SlabHeat -= s.piece.food == Food.Fish ? 6 * hot : hot;
         Sound(pats, 0.3f, s.piece.food == Food.Fish ? 0.8f : 1.2f);
-        if (hot > 0) steam.Emit((int)(8 * hot) + 2);
+        if (hot > 0) steam.Emit((int)(2 * hot) + 1); // a card or three, no burst of puffs
     }
 
     void Turn()
@@ -412,7 +415,7 @@ public class HotStone : Chore
         var at = eye.position + before * Vector3.Lerp(new Vector3(0.02f, -0.15f, 0.4f), Quaternion.Euler(0, 0, Rolled) * Vector3.right * (next * length) + new Vector3(0, -0.125f, 0.27f), t < blown ? 0 : Mathf.Lerp(0.35f, 1, near));
         // Too hot to bite at once: it is held off and blown on.
         float breath = first ? Ease(up + 0.1f, up + 0.35f, t) * (1 - Ease(blown - 0.25f, blown, t)) : 0;
-        if (breath > 0.5f && !done) { done = true; steam.transform.position = at; steam.Emit(10); }
+        if (breath > 0.5f && !done) { done = true; steam.transform.position = at; steam.Emit(2); }
         float down = s.piece.whole ? Ease(end + 0.35f, gone, t) : 0; // only bones are left to put down
         at += Vector3.down * (0.5f * down) + before * Vector3.forward * (0.02f * breath);
         var lie = Quaternion.AngleAxis(s.piece.whole ? Mathf.Lerp(180 + Lie, Lie, Ease(1.75f, 2.1f, along)) : Lie, Vector3.right) * s.rest;
@@ -490,26 +493,29 @@ public class HotStone : Chore
         {
             // Small puffs born over the whole piece, 2 cm at birth and 18 when they fade 40 to 60 cm up, as the campfire's (not cotton balls).
             var made = steam.main;
-            made.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.08f);
-            made.startLifetime = new ParticleSystem.MinMaxCurve(1.3f, 1.9f);
+            // No puffs (round, they read as cotton balls in every verdict): two or three long thin cards standing over the piece, a veil
+            // rising 40 cm, nearly clear.
+            made.startSize3D = true;
+            made.startSizeX = new ParticleSystem.MinMaxCurve(0.06f, 0.09f);
+            made.startSizeY = new ParticleSystem.MinMaxCurve(0.34f, 0.42f);
+            made.startSizeZ = 1;
+            made.startLifetime = new ParticleSystem.MinMaxCurve(1.6f, 2.2f);
+            made.startRotation = 0;
             var grow = steam.sizeOverLifetime;
-            grow.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.3f), new Keyframe(0.5f, 0.65f), new Keyframe(1, 1)));
+            grow.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.7f), new Keyframe(1, 1.15f)));
             var born = steam.shape;
-            born.radius = 0.04f;
-            // Drawn stretched along their rise, many thin overlapping wisps join into a rising thread: round, they read as cotton balls in every verdict.
+            born.radius = 0.02f;
             var drawn = steam.GetComponent<ParticleSystemRenderer>();
-            drawn.renderMode = ParticleSystemRenderMode.Stretch;
-            drawn.velocityScale = 0.4f;
-            drawn.lengthScale = 2.2f;
+            drawn.renderMode = ParticleSystemRenderMode.VerticalBillboard;
             puffsSized = true;
         }
-        if (act != Act.Eat) steam.transform.position = (smoky != null ? Middle(smoky, 0) : slab.position) + Vector3.up * 0.02f;
+        if (act != Act.Eat) steam.transform.position = (smoky != null ? Middle(smoky, 0) : slab.position) + Vector3.up * 0.17f; // the cards' feet on the piece
         var rate = steam.emission;
         float smoke = smoky != null ? most : 0;
-        rate.rateOverTime = On.Steam * 14 + smoke * 40 + dancing * 26; // forty to seventy thin wisps alive when it burns, a few square centimetres each
+        rate.rateOverTime = On.Steam * 1.2f + smoke * 1.5f + dancing * 2; // two or three cards alive at most
         var main = steam.main;
         float grey = Mathf.Lerp(0.92f, 0.72f, smoke); // fish smoke is a pale blue-grey, seen against the dark stone
-        main.startColor = new Color(grey, grey, grey, Mathf.Clamp(0.18f * On.Steam + 0.6f * smoke + 0.3f * dancing + 0.2f * spit, 0.05f, 0.55f)); // many and thin: each faint, together a thread
+        main.startColor = new Color(grey, grey, grey, Mathf.Clamp(0.12f * On.Steam + 0.22f * smoke + 0.12f * dancing + 0.08f * spit, 0.03f, 0.3f)); // nearly clear
 
         // Wet stone is dark and shines; heat drives the damp out and leaves it pale.
         float dry = Laid ? Mathf.InverseLerp(40, 160, sim.SlabHeat) : 0, wet = Mathf.Max(sim.SlabWet, Laid ? 0 : Weather.Now.Wet) - dry * 0.25f;
@@ -627,6 +633,32 @@ public class HotStone : Chore
 
     Mesh[] ChunksOf(Platter.Piece piece) => Species.Of(piece.kind) is { white: true } && whiteChunks is { Length: > 0 } ? whiteChunks : chunks;
 
+    /// Held by the tail, a cooked fish is not a board: its head droops 4 degrees, towards the ground however the hand turns it. Heat.hlsl takes
+    /// the bend out again (_Bend) so that all it draws stays where it was. shortcut: the bones shown in the bites stay straight, a centimetre off at the head; bend them too if it shows.
+    void Sag(Shown s, Renderer fish, bool held)
+    {
+        var size = s.look.shape.bounds.size.z;
+        var droop = held ? Vector3.ProjectOnPlane(fish.transform.InverseTransformDirection(Vector3.down), Vector3.forward) * (0.035f * size) : Vector3.zero;
+        if ((droop - s.droop).sqrMagnitude > size * size * 1e-6f)
+        {
+            if (!s.sagged)
+            {
+                s.sagged = Instantiate(s.look.shape);
+                s.straight = s.look.shape.vertices;
+                s.bent = new Vector3[s.straight.Length];
+                fish.GetComponent<MeshFilter>().sharedMesh = s.sagged;
+            }
+            float low = s.look.shape.bounds.min.z;
+            for (int v = 0; v < s.bent.Length; v++) { float t = Mathf.Clamp01((s.straight[v].z - low) / size); s.bent[v] = s.straight[v] + droop * (t * t); }
+            s.sagged.SetVertices(s.bent);
+            s.droop = droop;
+        }
+        if (s.droop == Vector3.zero) return;
+        block.SetVector(BendId, s.droop);
+        fish.SetPropertyBlock(block);
+    }
+    static readonly int BendId = Shader.PropertyToID("_Bend");
+
     static Transform Body(string name, Mesh mesh, Material skin, bool soft = false)
     {
         if (soft)
@@ -649,7 +681,9 @@ public class HotStone : Chore
         var p = s.piece;
         if (p.food == Food.Fish)
         {
-            Camper.Paint(block, s.bodies[0].GetComponent<Renderer>(), p.Sim, p.whole ? s.look.shape.bounds : ChunksOf(p)[p.slot % 2].bounds, s.look.spine, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null);
+            var fish = s.bodies[0].GetComponent<Renderer>();
+            Camper.Paint(block, fish, p.Sim, p.whole ? s.look.shape.bounds : ChunksOf(p)[p.slot % 2].bounds, s.look.spine, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null);
+            if (p.whole) Sag(s, fish, p.held);
             // The cut end turns from glassy to opaque once the side below is done: one swap, not every frame.
             if (s.end && !s.endCooked && p.Sim.Left.Cooked + p.Sim.Right.Cooked > 0.7)
             {

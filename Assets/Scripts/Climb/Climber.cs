@@ -426,11 +426,14 @@ public class Climber : MonoBehaviour
         }
         else pose.Wrist += swung[i] *= Mathf.Exp(-12 * dt);
 
-        // A bent arm starts beside or behind the eyes, never in front of them, or one looks into the sleeve.
-        float ahead = Vector3.Dot(pose.Shoulder - eye.position, eye.forward) + 0.12f;
-        if (ahead > 0)
+        // An arm starts behind the eyes, never in front of them, or one looks into the sleeve. Looking down, behind them is up, and the shoulder hung in the middle
+        // of the view, a round ball before the upper arm: there it goes out over the lower edge.
+        float half = Settings.Now.fieldOfView * 0.5f * Mathf.Deg2Rad, low = Mathf.InverseLerp(0, -0.5f, eye.forward.y);
+        var away = Vector3.Slerp(-eye.forward, -eye.up * Mathf.Cos(half) - eye.forward * Mathf.Sin(half), low);
+        float shown = Mathf.Lerp(0.12f, 0.075f, low) - Vector3.Dot(pose.Shoulder - eye.position, away);
+        if (shown > 0)
         {
-            var back = pose.Shoulder - eye.forward * ahead;
+            var back = pose.Shoulder + away * shown;
             pose.Shoulder = pose.Wrist + Vector3.ClampMagnitude(back - pose.Wrist, HandShape.UpperArm + HandShape.Forearm - 0.01f);
         }
 
@@ -461,6 +464,11 @@ public class Climber : MonoBehaviour
     /// How far the middle of a sleeve stays from the small window, 10 cm before the eye, through which the picture is seen: nearer than a sleeve is
     /// thick (7 cm), the window cuts it open and one looks into it.
     public static float Gap(HandPose pose, Transform eye) => Mathf.Min(Nearest(pose.Shoulder, pose.Elbow, eye, out _), Nearest(pose.Elbow, Cuff(pose), eye, out _));
+
+    /// The way the back goes from the hips to the shoulders, 38 cm up it. The chest keeps behind the eye, or it would hide the feet.
+    public Vector3 Spine => Vector3.up * 0.38f + Sim.Out * Mathf.Max(-0.1f, Vector3.Dot(Sim.Eye - Sim.Hips, Sim.Out) + 0.05f);
+    /// Where the jacket's side is at the height of the armpit.
+    public Vector3 Chest(int side) => Sim.Hips + Spine * 1.1f + Sim.Right * (side * 0.12f);
 
     const float Clear = 0.085f;
     static Vector3 Cuff(HandPose pose) => Vector3.Lerp(pose.Elbow, pose.Wrist, 0.85f); // the hand itself stays on the rock, however near
@@ -559,9 +567,11 @@ public class Climber : MonoBehaviour
         if (Sim.Drop > 0.5f) fell ??= both ? "두 손을 함께 떼어 떨어졌다. 손은 한 번에 하나씩 옮기세요" : "손을 놓아 떨어졌다. 한 손은 늘 바위를 잡고 있으세요"; else fell = null;
         if (dead) { falls.Die(fell); return; }
         walker.enabled = true;
+        Hint.Over(); // it spoke of hanging on the rock
         if (fell != null) Hint.Explain(fell);
-        else if (over && Physics.Raycast(eye.position + Vector3.up, -Sim.Out, 3)) Hint.Once("climb ledge", "중간 턱에 올라섰다. 위쪽 바위로 다가가 E를 누르면 이어서 오릅니다. 걸어 내려가는 길은 꼭대기에 있습니다");
-        else if (over) Hint.Once("climb over", "꼭대기에 섰다. 내려갈 때는 뛰어내리지 말고, 뒤쪽 비탈로 돌아서 걸어 내려가세요");
+        // Rock goes on behind the ledge, some way in; the trees on the top do not count.
+        else if (over && System.Array.Exists(Physics.RaycastAll(eye.position + Vector3.up, -Sim.Out, 8, ~0, QueryTriggerInteraction.Ignore), h => h.normal.y < 0.5f && h.collider is not CapsuleCollider)) { if (Hint.First("climb ledge")) Hint.Explain("중간 턱에 올라섰다. 위쪽 바위로 다가가 E를 누르면 이어서 오릅니다. 걸어 내려가는 길은 꼭대기에 있습니다"); }
+        else if (over && Hint.First("climb over")) Hint.Explain("꼭대기에 섰다. 내려갈 때는 뛰어내리지 말고, 뒤쪽 비탈로 돌아서 걸어 내려가세요");
         falls.Land(Sim.Drop);
     }
 

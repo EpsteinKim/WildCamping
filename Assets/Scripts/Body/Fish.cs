@@ -153,7 +153,7 @@ public class Fish : MonoBehaviour
 
     /// `brown`: how far the water it is in is up and coloured (Spate.At): there it fades into brown, not the clear water's green.
     /// `bottom`: metres of water under the surface there; within about a metre and a half the bed shows through, and the fish fades into it.
-    /// `gleam`: how much brighter than its paint a flank turned to the light is just now; its scales are small mirrors.
+    /// `gleam`: how much brighter than its paint the body is just now, a flank turned to the light; the fins never are. Above about half it burns out to a white cut-out.
     public void Veil(float hidden, float brown, float bottom = 9, float gleam = 0)
     {
         veil = hidden;
@@ -161,8 +161,20 @@ public class Fish : MonoBehaviour
         (shownVeil, shownBrown, this.bottom, shownGleam) = (hidden, brown, bottom, gleam);
         Own();
         var into = Color.Lerp(Color.Lerp(Bed, Water, Mathf.InverseLerp(1.2f, 3, bottom)), Muddy, Mathf.Clamp01(brown * 1.5f));
-        for (int i = 0; i < skins.Length; i++) { var c = Color.Lerp(colours[i] * tint * tone, into, hidden) * (1 + gleam); c.a = 1; skins[i].SetColor("_BaseColor", c); } // the alpha is how much a fin hides
+        for (int i = 0; i < skins.Length; i++) { var c = Color.Lerp(colours[i] * tint * tone, into, hidden) * ((thin[i] ? 1 : 1 + gleam) * bears); c.a = 1; skins[i].SetColor("_BaseColor", c); } // the alpha is how much a fin hides
     }
+    /// How much of the light of sun and fire it keeps in the hands (Bounce).
+    public float Bears
+    {
+        set
+        {
+            if (value == bears) return;
+            bears = value;
+            shownVeil = -1;
+            Veil(veil, shownBrown, bottom, shownGleam);
+        }
+    }
+    float bears = 1;
     static readonly Color Muddy = new(0.13f, 0.09f, 0.045f);
     float shownBrown, shownGleam;
 
@@ -512,6 +524,9 @@ public class Fish : MonoBehaviour
     }
     /// Half its width there, its lowest and highest point, metres.
     public Vector3 StemSize => Vector3.Lerp(tail, loin, Ahead * 10) * Length;
+
+    /// Whether the anal fin hangs below the body there. It ends 0.02 of the length ahead of the root of the tail, a mandarin's at the root; a catfish's runs on into the tail.
+    public bool Skirted(Vector3 at) => Vector3.Dot(at - spine[7].position, (spine[5].position - spine[7].position).normalized) > kind switch { "catfish" => -1, "mandarin" => 0, _ => 0.02f } * Length;
 
     /// Where a hand grips it behind the head (the root of the first bone of the back), turned so that forward runs from there towards the snout
     /// and up is the fish's back. As Stem is for the tail. For the eel above all.

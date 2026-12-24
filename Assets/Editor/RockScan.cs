@@ -434,7 +434,7 @@ public static class RockScan
         {
             for (int i = 0; i < many; i++, time += 1 / 60f)
             {
-                if (life) life.Tick(1 / 60f);
+                if (life) { life.Tick(1 / 60f); life.transform.Find("Spray").GetComponent<ParticleSystem>().Simulate(1 / 60f, true, false); } // outside play mode they hang still
                 Shader.SetGlobalVector("_Brook", new Vector4(0.85f, time, time * 0.85f, 0));
                 MirrorBuilder.Fresh();
                 cam.Render();
@@ -451,7 +451,7 @@ public static class RockScan
                 Object.FindAnyObjectByType<Day>().Show(clock = N(w[1]));
                 frames = 24;
                 // What the running game tells the shaders of the sun (Campfire, Stream).
-                typeof(Campfire).GetField("sun", hidden).SetValue(fire, RenderSettings.sun);
+                typeof(Campfire).GetField("sun", hidden).SetValue(fire, Object.FindAnyObjectByType<Day>().sun); // RenderSettings.sun is the moon at night: drops then shone like cream
                 typeof(Campfire).GetMethod("LightSmoke", hidden).Invoke(fire, new object[] { 0f });
                 Tell("Light", true);
                 Shader.SetGlobalFloat("_Wetness", Weather.Now.Rain > 0.05f ? 1 : 0); // as Rain, once it has rained a while
@@ -498,6 +498,11 @@ public static class RockScan
             Vector3 eye = new(F(1), F(2), F(3)), to = new(F(4), F(5), F(6));
             if (w[0].StartsWith("fall")) (eye, to) = (Fall(eye), Fall(to));
             if (w[0].StartsWith("brook")) (eye, to) = (Along(eye), Along(to));
+            if (w[0].StartsWith("slit")) // places on the practice cliff as Blender has them (Tools/make_cliff_plate.py)
+            {
+                var cliff = GameObject.Find("Practice cliff").transform;
+                (eye, to) = (cliff.TransformPoint(-eye.x, eye.z, -eye.y), cliff.TransformPoint(-to.x, to.z, -to.y));
+            }
             var fish = new List<Holding.One>();
             cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(to - eye));
             Object.FindAnyObjectByType<Trees>().Spawn();
@@ -522,7 +527,7 @@ public static class RockScan
             frames = 7;
             foreach (var f in fish)
             {
-                Debug.Log($"FISH {f.body.name} {Vector3.Distance(eye, f.at):0.0} m off, {f.doing}, seen {f.sight.seen:0.00}");
+                Debug.Log($"FISH {f.body.name} {Vector3.Distance(eye, f.at):0.0} m off, {f.doing}, seen {f.sight.seen:0.00}, in the sun {f.lit:0.00}");
                 if (w[0].Contains("take")) f.feed = 0; // it takes food now
             }
             for (int i = 0; i < (w[0].EndsWith("strip") ? 8 : 1); i++)

@@ -218,7 +218,7 @@ def tube(points, r, name, sides=8, per=1.0, closed=False):
         for s in range(sides): a = i * (sides + 1) + s; fs.append((a, a + 1, a + sides + 2, a + sides + 1))
     return make('tube', vs, fs, [[uv[i] for i in f] for f in fs], [name], [0] * len(fs), True)
 
-def cushion(at, size, name):  # a folded blanket: rounded slabs, each a little askew
+def cushion(at, size, name):  # keeps the place of the blanket: run Tools/make_rest.py -- Assets/Art blanket afterwards, it lays the real one here
     made = []
     for k in range(3):
         bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.object; o.data.transform(Matrix.Diagonal((size[0], size[1], size[2] / 3 * 1.05, 1)))

@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 /// `AtCamp`, `AtLake` and `Stone` in Logs/hands/what.txt, each in a run of its own (one for all took 12 GB): each thing the hands do, one picture from the player's eye at its most telling moment, as NN.jpg with its name in names.txt.
@@ -132,22 +134,88 @@ public static partial class HandsCheck
     }
 
     /// `Against`, `AgainstDusk`, `AgainstFire`: what is laid beside photographs, from the player's eye: each rod at rest and wound, and the match. One to a run, or Unity takes 12 GB.
-    static void Against() => Against(12, "한낮");
-    static void AgainstDusk() => Against(19.4f, "해 질 녘");
-    static void AgainstFire() => Against(22.5f, "불 곁");
-    static void Against(float hour, string when)
+    static void Against() => Beside(12, "한낮");
+    static void AgainstDusk() => Beside(19.4f, "해 질 녘");
+    static void AgainstFire() => Beside(22.5f, "불 곁");
+    /// Four of them in one run, for a verdict beside photographs.
+    static void Verdict() => Run(() =>
+    {
+        Directory.CreateDirectory(folder);
+        Object.FindAnyObjectByType<Day>().Show(12);
+        Settle(cam, player);
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly })
+        {
+            if (way != Tackle.Float) Take(way);
+            angler.Reel = false; Step(2);
+            if (way == Tackle.Fly) Look($"{way} 쉬기, 한낮", () => Step(0.5f));
+            angler.Reel = true; Look($"{way} 감기, 한낮", () => Step(1.5f));
+        }
+    });
+    /// The fire burns well and the player stands an arm's length and a half beside it.
+    static void Kindled()
+    {
+        var fire = camper.fire;
+        fire.glow.GetComponent<HDAdditionalLightData>().normalBias = 2; // as CampBuilder has it, for a world saved before
+        fire.Begin(); fire.Light();
+        for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], fire.Coals + Vector3.up * 0.4f, Quaternion.identity).transform);
+        for (float t = 0; t < 40; t += 1 / 30f) fire.Tick(1 / 30f);
+        var at = fire.transform.position + new Vector3(1.3f, 0, 0.4f); at.y = Ground(at);
+        player.transform.position = at;
+    }
+
+    /// `ByFire`: rod and fish in the hands with the fire beside them, and before them.
+    static void ByFire() => Fireside(false);
+    /// A run of its own: after the two others Unity once stood still at it.
+    static void BeforeFire() => Fireside(true);
+    static void Fireside(bool facing) => Run(() =>
+    {
+        Directory.CreateDirectory(folder);
+        Kindled();
+        Object.FindAnyObjectByType<Day>().Show(21.5f);
+        Settle(cam, player);
+        if (!facing)
+        {
+            Look("찌 낚싯대, 불이 옆", () => Step(2));
+            Look("무지개송어, 불이 옆", () => { Land("무지개송어", 1.2f); Step(3); });
+            return;
+        }
+        player.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(camper.fire.transform.position - player.transform.position, Vector3.up));
+        // Whether light leaks in under logs and pot.
+        foreach (float bias in new[] { 0.75f, 2 })
+            Look($"불을 내려다봄, normalBias {bias}", () =>
+            {
+                camper.fire.glow.GetComponent<HDAdditionalLightData>().normalBias = bias;
+                cam.transform.localRotation = Quaternion.Euler(48, 0, 0);
+                Step(2);
+            });
+        cam.transform.localRotation = Quaternion.identity;
+        Look("무지개송어, 불이 앞", () => { Land("무지개송어", 1.2f); Step(3); });
+    });
+
+    /// Only the fish in the hands is painted darker beside the fire; the log tells it for each fish of the shoal, held and let go.
+    static void Bearing() => Run(() =>
+    {
+        Directory.CreateDirectory(folder);
+        Kindled();
+        Object.FindAnyObjectByType<Day>().Show(21.5f);
+        Settle(cam, player);
+        void Say(string when) => Debug.Log($"SUN {when}: " + string.Join(", ", Of<Fish[]>(angler, "shoal").Select(f => $"{f.name} {Of<float>(f, "bears"):0.00}")));
+        Step(2); // the first steps lay out the rig anew
+        Look("무지개송어, 불이 옆", () => { Land("무지개송어", 1.2f); Step(3); });
+        Say("held");
+        Call(angler, "NewRig");
+        player.GetComponent<Bounce>().Refresh();
+        Say("let go");
+    });
+
+    static void Beside(float hour, string when)
     {
         Directory.CreateDirectory(folder);
         Run(() =>
         {
             if (hour > 20)
             {
-                var fire = camper.fire;
-                fire.Begin(); fire.Light();
-                for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], fire.Coals + Vector3.up * 0.4f, Quaternion.identity).transform);
-                for (float t = 0; t < 40; t += 1 / 30f) fire.Tick(1 / 30f);
-                var at = fire.transform.position + new Vector3(1.3f, 0, 0.4f); at.y = Ground(at);
-                player.transform.position = at;
+                Kindled();
             }
             Object.FindAnyObjectByType<Day>().Show(hour);
             Settle(cam, player);
@@ -334,7 +402,11 @@ public static partial class HandsCheck
         // The sky's light of this hour is there only after a picture; the game asks for it four times a second.
         typeof(Bounce).GetField("fresh", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, true);
         player.GetComponent<Bounce>().Refresh();
-        BodyCheck.Render(cam, 16);
+        hands.Draw(0.001f); // Arm.Open
+        BodyCheck.Render(cam, 12);
+        player.GetComponent<Bounce>().Refresh(); // the camera's eye has settled
+        Debug.Log($"SUN {file} {name}: arms keep {Of<float>(player.GetComponent<Bounce>(), "burnt"):0.00}");
+        BodyCheck.Render(cam, 4);
         RenderTexture.active = target;
         var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
         image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
@@ -374,6 +446,26 @@ public static partial class HandsCheck
             return;
         }
         throw new Exception("nowhere to stand");
+    }
+
+    /// `InWood`: a hand in the sun among trees, by a low sun and at noon: skin a stop or two over the floor, not white. The log (SUN) says how much of the sun the arms keep.
+    static void InWood()
+    {
+        Directory.CreateDirectory(folder);
+        Camp();
+        foreach (float hour in new[] { 7.5f, 12 })
+            foreach (var (food, name) in new[] { (Food.Mushroom, "버섯"), (Food.Garlic, "산마늘"), (Food.Twigs, "마른 가지") })
+            {
+                Object.FindAnyObjectByType<Day>().Show(24 + hour);
+                Look($"{name}, {hour}시", () =>
+                {
+                    var find = CampLifeCheck.Nearest(food);
+                    Stand(find + new Vector3(-0.9f, 0, -0.9f), find);
+                    Object.FindAnyObjectByType<Trees>().Spawn();
+                    Play(0.1f); Play(1.9f, use: true);
+                });
+                Play(1.5f);
+            }
     }
 
     static void AtCamp()
@@ -597,10 +689,11 @@ public static partial class HandsCheck
     /// On the practice cliff, each hand in turn held out to where one looks, and the body raised: how near the sleeves come to the picture's own
     /// plane, which cuts them open. The four nearest are shown, with the near plane of the game.
     static void Sleeves() { for (int hand = 0; hand < 2; hand++) Sleeved(hand); }
-    static void Sleeved(int hand) => Run(() =>
+    static Climber OnCliff()
     {
         var climber = player.GetComponent<Climber>();
         climber.bot = true;
+        ClimbBuilder.Dress(player.GetComponent<StandInLegs>()); // as it is now, not as the saved world has it
         foreach (var part in new MonoBehaviour[] { player.GetComponent<Falls>(), climber, player.GetComponent<StandInLegs>() })
             foreach (var call in new[] { "Awake", "OnEnable", "Start" }) part.GetType().GetMethod(call, Own)?.Invoke(part, null);
         var cliff = GameObject.Find("Practice cliff").transform;
@@ -620,11 +713,38 @@ public static partial class HandsCheck
                 on = climber.Take();
                 break;
             }
-        if (!on) { Debug.Log("SLEEVES not on the wall"); return; }
+        if (!on) throw new Exception("not on the wall");
         cam.fieldOfView = Settings.Now.fieldOfView;
         cam.nearClipPlane = 0.1f;
-        void Hang(float seconds, ClimbInput input) { for (float t = 0; t < seconds; t += Dt) { climber.Tick(Dt, input); hands.Draw(Dt); } }
-        Hang(3, default);
+        Hang(climber, 3, default);
+        return climber;
+    }
+    static void Hang(Climber climber, float seconds, ClimbInput input) { for (float t = 0; t < seconds; t += Dt) { climber.Tick(Dt, input); hands.Draw(Dt); } player.GetComponent<StandInLegs>().Draw(); }
+
+    /// `Down`: on the practice cliff, looking down past one's own shoulders with each hand held out: jacket, sleeve and trousers one body.
+    static void Down() => Run(() =>
+    {
+        (Wide, High, Columns) = (1280, 720, 3);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var climber = OnCliff();
+        foreach (float down in new[] { 50f, 70 })
+            foreach (float to in new[] { -30f, 0, 30 })
+            {
+                typeof(Climber).GetField("yaw", Own).SetValue(climber, to); typeof(Climber).GetField("pitch", Own).SetValue(climber, down);
+                foreach (var limb in climber.Sim.Limbs) limb.Strength = 1;
+                Hang(climber, 0.8f, new ClimbInput { Left = true });
+                cam.targetTexture = rt;
+                BodyCheck.Render(cam, 4); // the sky's light and the camera's eye are there only after a picture
+                for (int i = 0; i < 6; i++) player.GetComponent<Bounce>().Refresh();
+                Seen(Eyes);
+            }
+        Sheet("down");
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+
+    static void Sleeved(int hand) => Run(() =>
+    {
+        var climber = OnCliff();
         int all = 0, cut = 0;
         var worst = new List<(float gap, string what, byte[] picture)>();
         var pitch = typeof(Climber).GetField("pitch", Own);
@@ -634,7 +754,7 @@ public static partial class HandsCheck
             foreach (var limb in climber.Sim.Limbs) limb.Strength = 1; // or he tires and falls after some 35 looks
             (float to, float down) = (turn % 7 * 25 - 75, turn / 7 * 28 - 50);
             yaw.SetValue(climber, to); pitch.SetValue(climber, down);
-            Hang(0.8f, new ClimbInput { Left = hand == 0, Right = hand == 1 });
+            Hang(climber, 0.8f, new ClimbInput { Left = hand == 0, Right = hand == 1 });
             all++;
             float gap = Mathf.Min(Climber.Gap(climber.Hands[0], cam.transform), Climber.Gap(climber.Hands[1], cam.transform));
             if (gap < 0.075f) cut++;

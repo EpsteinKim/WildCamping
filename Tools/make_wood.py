@@ -145,8 +145,8 @@ def fewer(mesh, points, faces, want, uv, bend=lambda q: q):
     bpy.data.objects.remove(o)
 
 # ---------------------------------------------------------------- spruce
-def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0., shaded=0.):
-    """`bare`: metres of trunk under the living crown, with dead stubs; `broad`: how far the lowest boughs reach; `shaded`: up to this share of the crown the boughs on the side of -x are short or dead, for the wood stands there (Forest.Shape turns the tree)."""
+def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0., shaded=0., roof=1.):
+    """`bare`: metres of trunk under the living crown, with dead stubs; `broad`: how far the lowest boughs reach; `shaded`: up to this share of the crown the boughs on the side of -x are short or dead, for the wood stands there (Forest.Shape turns the tree); `roof`: how much further the lowest metre of the shadow's boughs reaches. The sun comes from above, so it darkens the floor and not the tree itself; a wood of 200 firs a hectare let 29 % of the noon sun down, with 1.7 it is 20."""
     rng = np.random.default_rng(seed); s = Sheet('spruce'); U = lambda a, b: float(rng.uniform(a, b))
     at, thick, (points, faces), real, dry = scan(model, stem, high, bare, broad, thicker); lods = [Mesh() for _ in range(LEVELS)]
     def around(q):
@@ -187,9 +187,10 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
         fold = U(.30, .55) * (1 - .4 * t); dice = [rng.random() for _ in range(4)]
         for level, (keep, grow_, rows) in enumerate(((1, 1, 4 if l > 1.2 else 3), (.76, 1.12, 2), (.50 if len(boughs) < 200 else .46, 1.3, 2 if l > .7 else 1), (.42, 1.95 if shaded else 2.4, 1))):  # the shadow's few boughs are so much wider that they stop as much of the sun as the tree does: with 1.45 a quarter too little, and the wood's floor lay in the sun
             m = lods[level]
-            if (i * .618034 + seed * .1) % 1 >= keep: continue
+            under = level == 3 and roof > 1 and h < bare + 1.1
+            if (i * .618034 + seed * .1) % 1 >= (1 if under else keep - .04 if level == 3 and roof > 1 else keep): continue
             hung = level < 3 and l > .7 and t < .93
-            m.card(s, tile, path, side * math.cos(roll) + UP * math.sin(roll), l * ratio(tile) * grow_ * 1.12, rows, fold, crown, flat=level == 2)  # the third level, 20 to 100 m off, bends too: one stiff card a bough was a shelf
+            m.card(s, tile, (lambda q: foot + (path(q) - foot) * V(roof, roof, 1)) if under else path, side * math.cos(roll) + UP * math.sin(roll), l * ratio(tile) * grow_ * 1.12, rows, fold, crown, flat=level == 2)  # the third level, 20 to 100 m off, bends too: one stiff card a bough was a shelf
             if hung:  # twigs that hang from it: along it, seen from the side, and across it, seen from without
                 c = ('curtain0', 'curtain1')[i % 2]; deep = min(.66, .18 + .24 * l) * (1, 1.12, 1.35)[level]; f = 1 if dice[3] < .5 else -1
                 hang(m, s, c, path(.14 if level < 2 else .03), path(.90), path(.55), deep, 0, lambda p, side=side, f=f: side * f + out_ * .2, dice[3], 2 if level < 2 or l > 1.2 else 1)
@@ -331,7 +332,7 @@ def alder(seed, name, tall, broad, spray):
 
 TREES = {
     'fir_a': lambda: spruce(3, 19, 1.05, 1, 3.3, 'fir_tree_01_a', 'fir_tree_01_trunk_c', shaded=.5),   # at the wood's edge or alone: boughs to the ground, on one side
-    'fir_b': lambda: spruce(8, 21.5, 1.15, 7.5, 2.7, 'fir_tree_01_b', 'fir_tree_01_trunk_a', thin_=.25),              # within the wood: the lower third dead
+    'fir_b': lambda: spruce(8, 21.5, 1.15, 7.5, 2.7, 'fir_tree_01_b', 'fir_tree_01_trunk_a', thin_=.25, roof=1.7),              # within the wood: the lower third dead
     'fir_c': lambda: spruce(5, 9.5, 1.3, .25, 1.9, 'fir_sapling_medium_a', young=1),            # young
     'alder_a': lambda: alder(2, 'a', 4.7, 2.9, 1.1),
     'alder_b': lambda: alder(4, 'b', 4.5, 2.9, 1.1),

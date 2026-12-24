@@ -83,7 +83,7 @@ public static class Goals
         // In the boat: how to stop and to stay is in the corner; how to come back is asked when the line is in again.
         if (s.aboard)
             return s.fight || s.held || s.afloat ? default
-                : s.boat ? s.rowing ? default : ("boat back", "돌아갈 때는 W로 노를 잡아 물가로 저어 가고, 배가 느려지면 E로 내립니다")
+                : s.boat ? s.rowing ? default : ("boat back", $"돌아갈 때는 W로 노를 잡아 {(s.night ? "" : "빨간 담요가 걸린 ")}물가로 저어 가고, 배가 느려지면 E로 내립니다")
                 : !alone || !s.over || s.moored ? default
                 : s.rowing ? ("boat stop", "여기쯤이면 물고기가 있다. W에서 손을 떼고, 배가 느려지면 E로 노를 거두세요") : ("boat moor", "앞을 보고 E를 누르면 닻을 내린다. 닻이 없으면 배가 바람에 떠내려갑니다");
         if (alone && s.hearth && goal == "boat") return ("boat here", "물가에 배가 있다. 배를 보고 E를 누르면 밀고 타서, 섬까지 저어 갈 수 있습니다");

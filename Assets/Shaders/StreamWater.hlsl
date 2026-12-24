@@ -193,12 +193,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #else
         float2 grains = pool ? 1 : float2(1, 1.8);
 #endif
-        float4 rafts = Carried(torn * combed, way * pulled * combed, 0.33, time, 1.1), bubbles = Carried((torn * grains).yx + 5.3, (way * pulled * grains).yx, pool ? 1.35 : 3.2, time, pool ? 0.7 : 0.45);
+        float4 rafts = Carried(torn * combed, way * pulled * combed, 0.33, time, 1.1), bubbles = Carried((torn * grains).yx + 5.3, (way * pulled * grains).yx, pool ? 1.35 : 1.05, time, pool ? 0.7 : 0.45); // three times as fine it came round every 31 cm, and of each round the same one lump rose over the threshold: a carpet of white dots in rows
         float foamy = rafts.w * 0.62 + lerp(0.5, bubbles.w, calm) * 0.38, from = lerp(0.98, 0.26, saturate(white));
 #ifndef WARM
         // In a riffle white is the smaller part: the mesh lays it on crests below stones (StreamBuilder.Wake), and there it is a scatter of beads, thin at its edges, not a cloth.
         float near = saturate((26 - away) / 16);
-        if (!pool) { from = lerp(1, 0.52, saturate(white)); foamy = 0.5 + (rafts.z - 0.5) * 0.5 + ((bubbles.z - 0.5) * 1.2 + (bubbles.w - 0.5) * 1.1) * near; }
+        if (!pool) { from = lerp(1, 0.52, saturate(white)); foamy = 0.5 + (rafts.z - 0.5) * 0.9 + ((bubbles.z - 0.5) * 0.8 + (bubbles.w - 0.5) * 1.2) * near; }
 #endif
         foam = smoothstep(from, from + (pool ? 0.4 : 0.22), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool
         thick = smoothstep(from + 0.04, from + (pool ? 0.42 : 0.6), foamy); // lumps and hollows in it, not a white cloth

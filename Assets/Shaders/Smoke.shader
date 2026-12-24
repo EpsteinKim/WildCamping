@@ -30,6 +30,7 @@ Shader "WildCamping/Smoke"
             float4 _HungPot;  // a pot over the fire (Pot): xyz its bottom, w its reach; 0 for none
             float _Small;     // 1 the whole fire, below it one just lit: its smoke is a thread from the twigs, seen from the foot up (Campfire)
             float4 _Held;     // a fish held in the fire (Camper): xyz its middle, w its reach; 0 for none
+            float4 _HearthTint; // the colour of the fire's light now, linear (Campfire.LightSmoke): 2900 K in flame, 2200 K on coals, 1850 K grilling
             float4 _Slab;     // the hot stone laid at the fire (HotStone): xyz its middle, w its reach; 0 when it is not
 
             struct In { float3 p : POSITION; float4 colour : COLOR; float2 uv : TEXCOORD0; };
@@ -88,8 +89,8 @@ Shader "WildCamping/Smoke"
                 float3 off = p - _Hearth.xyz;
                 // Over the pot it is lit as the broth under it is, by the fire and the cook's light (Campfire.Show, 2800 K): orange steam over the paler broth
                 // only darkened it, in patches by night.
-                // One light with the flames' own (Campfire glow, about 2000 K): warm and dim, a little brighter over the pot, never white.
-                float3 fire = float3(1, 0.36, 0.08) * lerp(1, 1.5, overPot) * _Hearth.w / (dot(off, off) + 0.25) * 0.08;
+                // One light with the flames' own (Campfire glow): warm and dim, a little brighter over the pot, never white.
+                float3 fire = _HearthTint.rgb * lerp(1, 1.5, overPot) * _Hearth.w / (dot(off, off) + 0.25) * 0.08;
                 // Close over a blaze at night it would be a white pillar that hides the camp: it stays orange and under the flame.
                 fire *= GetCurrentExposureMultiplier() * (1 + 9 * young); // the first thread stands in its small flame: by night it glows, or it is a dark stripe over the lit stones
                 // Smoke between the eye and the fire glows (it scatters forward): the haze over a burning piece on the stone shows against the dark.

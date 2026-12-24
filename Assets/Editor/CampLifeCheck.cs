@@ -266,7 +266,13 @@ public static class CampLifeCheck
         Until(() => offer.Contains("탄내"), 200); Look(aim); Moment("stone-7-the-other-burns", part, 1);
         Until(() => offer.Contains("다 익었"), 200); Look(aim); Play(0.3f); Moment("stone-8-done", part, 1);
         Until(() => offer.Contains("타기") || offer.Contains("탔"), 200); Look(aim); Play(0.3f); Moment("stone-9-too-long", part, 1);
-        Look(aim); Play(0.1f, use: true); Play(1.5f); Moment("stone-10-eating", part, 1);
+        if (at > 18)
+        {
+            // By night from across the camp: is the smoke of the burning piece seen from 12 m (the fire's light sinks with distance, Campfire.Dazzle)?
+            var far = stone.slab.position + Vector3.ProjectOnPlane(stone.slab.position - Hearth, Vector3.up).normalized * 12;
+            Stand(far, stone.slab.position + Vector3.up * 0.2f); Play(1.5f); Moment("stone-10-from-12m", part, 1);
+        }
+        else { Look(aim); Play(0.1f, use: true); Play(1.5f); Moment("stone-10-eating", part, 1); }
         Debug.Log("LIFE DONE");
     }
 

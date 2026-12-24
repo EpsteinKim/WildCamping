@@ -482,7 +482,7 @@ public class HotStone : Chore
         if (act != Act.Eat) steam.transform.position = (smoky != null ? Middle(smoky, 0) : slab.position) + Vector3.up * 0.03f;
         var rate = steam.emission;
         float smoke = Mathf.Max(On.Smoke, smoky != null ? most : 0);
-        rate.rateOverTime = On.Steam * 12 + smoke * 60 + dancing * 26;
+        rate.rateOverTime = On.Steam * 30 + smoke * 150 + dancing * 60; // small threads (StoneBuilder): many of them
         var main = steam.main;
         float grey = Mathf.Lerp(0.92f, 0.72f, smoke); // fish smoke is a pale blue-grey, seen against the dark stone
         main.startColor = new Color(grey, grey, grey, Mathf.Clamp(0.22f * On.Steam + 0.85f * smoke + 0.3f * dancing + 0.25f * spit, 0.06f, 0.7f));

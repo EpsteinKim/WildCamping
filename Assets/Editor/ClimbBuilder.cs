@@ -37,7 +37,7 @@ public static class ClimbBuilder
     {
         var m = Pictured("rope");
         m.shader = Shader.Find("WildCamping/Wet");
-        m.SetFloat("_Smoothness", 0.15f);
+        m.SetFloat("_AORemapMin", 0);
         m.SetFloat("_Thickness", 0); // takes less of the raised sky by night (Wet.hlsl)
         HDMaterial.ValidateMaterial(m);
         return m;

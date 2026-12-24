@@ -1181,45 +1181,45 @@ public static class StreamBuilder
     // ---------------------------------------------------------------- the fall
 
     /// Curved sheets, one behind the other, that follow the water from the lip to the pool. The great one draws together until it strikes the slab and flies apart from there as a fan (Ontaki, 43 m: 0.7 m wide above
-    /// its step, 7 m at the foot); two thin ones go over beside it. The picture on them is tied to the ways the water takes, so its threads run apart with them.
-    /// Uv0: metres across, seconds since the lip, place between its edges, 1 if it strikes the slab; uv1: what tells it from the others, how much water is here, 0, half of what it falls quicker by in a second.
+    /// its step, 7 m at the foot); a thin one goes over beside it. The picture on them is tied to the ways the water takes, so its threads run apart with them.
+    /// Uv0: metres across, seconds since the lip, place between its edges, how far below the lip it strikes the slab; uv1: what tells it from the others, how much water is here, 0, half of what it falls quicker by in a second.
     static Mesh Sheets(string name, int across, int rows)
     {
         var s = new Shape();
         var more = new List<Vector4>(); var uvs = new List<Vector4>();
         int index = 0;
-        // `kick`: it strikes the slab and jumps so many metres out from there, and its edges fly `left` and `right`, m/s; 0: it falls past. `heavy`: where between its edges most of it is. `until`: seconds it lasts, 0: down to the pool.
-        void Fall(float side, float back, float wide, float speed, float thick, float pull, float narrow, float grow = 0, float kick = 0, float left = 0, float right = 0, float heavy = 0, float until = 0)
+        // `kick`: it jumps so many metres out from the slab, and its edges fly `left` and `right`, m/s. `heavy`: where between its edges most of it is. `strike`: how far below the lip it lands, `slant`: how much
+        // lower at its right edge; no level step, or the water stood on it like a bell. `drift`: metres it is led aside before that; `below`: how far under the lip its notch lies.
+        void Fall(float side, float back, float wide, float speed, float thick, float pull, float narrow, float grow, float kick, float left, float right, float heavy, float strike, float slant, float drift = 0, float below = 0)
         {
-            const float after = 2, slows = 0.35f; // what is left of its fall, m/s; how soon the air holds it back sideways
-            float all = Brook.Lip + 0.1f - Brook.Floor + 0.4f, hit = kick > 0 ? Mathf.Sqrt(Stream.Strike / pull) : 99, brim = Brook.Lip + 0.1f - Mathf.Abs(side) * 0.05f;
-            float last = until > 0 ? until : kick > 0 ? hit + (Mathf.Sqrt(after * after + 4 * pull * (all - Stream.Strike)) - after) / (2 * pull) : Mathf.Sqrt(all / pull);
-            int from = s.points.Count, n = wide > 0.5f ? across : Mathf.Max(3, across * 2 / 5);
-            var times = Enumerable.Range(0, rows).Select(j => last * Mathf.Pow(j / (rows - 1f), 0.8f)).ToArray();
-            if (hit < last) times[System.Array.FindIndex(times, t => t >= hit)] = hit; // the bend is sharp
-            foreach (float t in times)
+            const float after = 4.5f, slows = 0.35f; // what is left of its fall, m/s; how soon the air holds it back sideways
+            float brim = Brook.Lip + 0.1f - Mathf.Abs(side) * 0.05f - below, all = brim - Brook.Floor + 0.4f;
+            int from = s.points.Count, n = wide > 0.5f ? across : Mathf.Max(3, across * 2 / 5), bend = (int)(rows * 0.45f);
+            for (int j = 0; j < rows; j++)
                 for (int i = 0; i < n; i++)
                 {
-                    float k = i / (n - 1f) * 2 - 1, low = Mathf.Min(t, hit), on = t - low, flown = 1 - Mathf.Exp(-2.5f * on), apart = (1 - Mathf.Exp(-slows * on)) / slows;
+                    float k = i / (n - 1f) * 2 - 1, jag = Mathf.Sin(k * 7.3f + side * 3) * 0.5f + Mathf.Sin(k * 17.1f + 1.3f) * 0.5f, lands = strike + slant * (k + 1) / 2 + 0.35f * jag;
+                    float hit = Mathf.Sqrt(lands / pull), last = (Mathf.Sqrt(after * after + 4 * pull * (all - lands)) - after) / (2 * pull);
+                    float t = j <= bend ? hit * Mathf.Pow(j / (float)bend, 0.8f) : hit + last * (j - bend) / (rows - 1 - bend);
+                    float low = Mathf.Min(t, hit), on = t - low, flown = 1 - Mathf.Exp(-2.5f * on), apart = (1 - Mathf.Exp(-slows * on)) / slows;
                     float fan = k > heavy ? right * (k - heavy) / (1 - heavy) : left * (k - heavy) / (1 + heavy), off = Mathf.Abs(k - heavy) / (1 + Mathf.Abs(heavy));
-                    var p = Brook.Place(side + k * wide * (1 - narrow * Mathf.Min(low / 1.7f, 1)) * (1 + grow * low) + fan * apart,
-                        Brook.LipOut - 0.35f + speed * low + kick * flown * (1 - 0.35f * k * k) - back * Mathf.Min(1, low) + (1 - k * k) * 0.22f * (0.6f + t));
+                    var p = Brook.Place(side + drift * Mathf.Pow(Mathf.Min(low / 1.7f, 1), 1.5f) + k * wide * (1 - narrow * Mathf.Min(low / 1.7f, 1)) * (1 + grow * low) + fan * apart,
+                        Brook.LipOut - 0.35f + speed * low + kick * (1 + 0.3f * jag) * flown * (1 - 0.35f * k * k) - back * Mathf.Min(1, low) + (1 - k * k) * 0.22f * (0.6f + t));
                     s.points.Add(new Vector3(p.x, brim - pull * low * low - after * on - pull * on * on, p.y));
                     s.normals.Add(Vector3.up);
                     s.colours.Add(Color.white);
                     s.uvs.Add(default);
-                    uvs.Add(new Vector4(side + k * (wide * 1.4f + (left + right) * 0.35f), t, k, kick > 0 ? 1 : 0));
+                    uvs.Add(new Vector4(side + k * (wide * 1.4f + (left + right) * 0.35f), t, k, lands + below));
                     // The shader takes its speed for twice the last number times t.
                     more.Add(new Vector4(index * 0.37f + 0.1f, thick * (1 - 0.12f * on) * (1 - 0.6f * Mathf.Min(on * 1.6f, 1) * Mathf.Min(off, 1)), 0, on > 0 ? (after / 2 + pull * on) / t : pull));
                 }
             s.Weave(from, rows, n);
             index++;
         }
-        // Two stones part it at the lip (Perched): most goes over between them, a third on one side, a trickle on the other. The hindmost first.
-        Fall(-0.3f, 0.15f, 0.7f, 0.5f, 0.85f, 4.5f, 0.2f, kick: 1.2f, left: 1.3f, right: 2.4f, heavy: -0.35f);
-        Fall(-0.2f, 0, 0.75f, 0.55f, 1, 4.6f, 0.25f, kick: 1.8f, left: 0.7f, right: 1.7f, heavy: -0.4f);
-        Fall(1.6f, 0, 0.3f, 0.95f, 0.62f, 4.3f, 0.2f, grow: 0.6f);
-        Fall(-1.95f, 0.1f, 0.2f, 0.5f, 0.5f, 4.6f, 0.2f, until: 1.7f);
+        // A stone parts it at the lip (Perched): most goes over beside it, the rest through a lower notch, and they meet on the slab. The hindmost first.
+        Fall(-0.3f, 0.15f, 0.75f, 0.5f, 1, 4.5f, 0.15f, 0, 0.9f, 0.9f, 3.2f, -0.3f, Stream.Strike, 1.8f);
+        Fall(-0.15f, 0, 0.85f, 0.55f, 1.15f, 4.6f, 0.25f, 0, 1.25f, 0.35f, 2.1f, -0.45f, Stream.Strike, 1.8f);
+        Fall(1.5f, 0.05f, 0.33f, 0.6f, 0.85f, 4.4f, 0.1f, 0.2f, 0.7f, 0.4f, 1.2f, 0, Stream.Strike + 1.1f, 0.8f, -0.7f, 0.45f);
         var mesh = s.Save(name);
         mesh.SetUVs(0, uvs);
         mesh.SetUVs(1, more);

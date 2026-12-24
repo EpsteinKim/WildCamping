@@ -260,12 +260,15 @@ public class Camper : MonoBehaviour
     {
         if (holdAge < 9) return "아래쪽이 익으면 왼쪽 버튼을 길게 눌러 꼬치를 뒤집습니다   휠  들기, 낮추기";
         if (Cooking.Is == Doneness.Right) return atFire && fire.Sim.Lit ? Cooking.Line(downLeft, true) : "다 익었습니다   E  먹기";
-        if (atFire) return !fire.Sim.Lit ? "불이 꺼졌습니다   E  꼬치 내려놓기" : cool <= 12 ? Cooking.Line(downLeft, true) : Cold;
+        if (atFire) return !fire.Sim.Lit ? "불이 꺼졌습니다   E  꼬치 내려놓기" : cool <= 12 ? Cooking.Line(downLeft, true, Almost) : Cold;
         if (Cooking.Is == Doneness.Burnt) return "탔습니다   E  그래도 먹기";
         var way = fire.transform.position - transform.position;
         int side = Mathf.RoundToInt(Vector3.SignedAngle(transform.forward, new Vector3(way.x, 0, way.z), Vector3.up) / 90) & 3;
         return Elsewhere[side * 4 + (!fire.Sim.Lit || Dying ? 2 : 0) + (Far ? 1 : 0)];
     }
+
+    /// When to turn it by what is seen of it, the eye and the brown at the rim (Heat.hlsl: both are there when the side down is done). Without the guide it is thought once, until it has been turned in time.
+    static string Almost => Settings.Now.guide > 0 ? "거의 익음. 눈이 하얘지고 갈색이 옆구리로 번져 오르면 뒤집을 때" : Hint.Told("turn by eye") ? "아래쪽: 거의 익음" : "눈이 하얘지고 갈색이 옆구리로 오르면 뒤집자";
 
     const string NoHeat = "불이 약해 잘 익지 않습니다   E  꼬치를 내려놓고, 장작더미에서 장작을 가져와 넣으세요";
     /// Why the side down does not get hot, and what helps: a sinking fire is first followed down with the wheel, then fed.
@@ -422,7 +425,7 @@ public class Camper : MonoBehaviour
     void Roast(float dt, bool turn, float push, bool atFire)
     {
         holdAge += dt;
-        if (turn && !turning && meal < 0) Turned?.Invoke();
+        if (turn && !turning && meal < 0) { Turned?.Invoke(); if ((downLeft ? Cooking.Left : Cooking.Right).Cooked > 0.56f) Hint.First("turn by eye"); }
         turning = turn;
         spinSpeed += ((turn && meal < 0 ? 130 : 0) - spinSpeed) * (1 - Mathf.Exp(-7 * dt));
         spin += spinSpeed * dt;

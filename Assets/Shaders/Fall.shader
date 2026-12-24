@@ -76,7 +76,7 @@ Shader "WildCamping/Fall"
                 {
                     // What went over the lip together stays together, so a rope that swings there falls as a wave.
                     float t = uv.y, left = time - t, seed = more.x;
-                    float3 p = positionOS + (_FallRight.xyz * (sin(left * 2.1 + seed * 9 + uv.x * 0.8) * 0.12 + sin(left * 5.3 + seed * 23 + uv.x * 2) * 0.06) * (1.7 - more.y) + _FallFace.xyz * sin(left * 1.7 + seed * 31) * 0.08) * t;
+                    float3 p = positionOS + (_FallRight.xyz * (sin(left * 2.1 + seed * 9 + uv.x * 0.8) * 0.07 + sin(left * 5.3 + seed * 23 + uv.x * 2) * 0.035) * (1.7 - more.y) + _FallFace.xyz * sin(left * 1.7 + seed * 31) * 0.08) * t;
                     more.z = 1.5 * exp2(clamp(floor(log2(distance(eye, _FallFoot.xyz + float3(0, 4, 0)) / 14)), 0, 5)); // metres across the picture: from afar only the great clumps are seen
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
                     o.p = p; o.uv = uv; o.more = more;
@@ -102,7 +102,7 @@ Shader "WildCamping/Fall"
                     float wide = max(size, far * 0.0011);
                     p += across * (c.x - 0.5) * 2 * wide + fall * (c.y - 0.3) * tall;
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
-                    o.p = p; o.uv = float4(c, 1, 0.45 * size / wide * smoothstep(0.35, 0.9, t) * saturate(far - 1)); o.more = float4(a, 0, 0);
+                    o.p = p; o.uv = float4(c, 1, 0.28 * size / wide * smoothstep(0.35, 0.9, t) * saturate(far - 1)); o.more = float4(a, 0, 0);
                     o.light = Light(p.y - _FallFoot.y, to / far, o.sky);
                     return o;
                 }
@@ -117,7 +117,7 @@ Shader "WildCamping/Fall"
                     float out_ = burst ? 0.2 + 1.1 * b.y + 2.6 * t * (0.3 + e.y) : high ? 0.6 + t * 2.5 : 0.8 + 8.5 * t * (0.4 + e.y);
                     float3 p = _FallFoot.xyz + _FallFace.xyz * (_FallFace.w + sin(round_) * out_ + 1.5 * t) + _FallRight.xyz * (burst ? 1 + cos(round_) * out_ * 1.5 : cos(round_) * out_); // the fan comes down to one side (StreamBuilder.Sheets)
                     p.y += burst ? 0.3 + (2.2 + 2.4 * e.y) * t - 1.4 * t * t : high ? _FallFoot.w * (0.2 + 0.55 * e.y) - 7 * t : 0.5 + (1 + 7 * e.y) * t * t + 1.2 * t;
-                    if (ledge) p += float3(0, _FallFoot.w - _FallRight.w - 0.3 - 2.5 * t * t, 0) - _FallFace.xyz * (_FallFace.w - 3.2) - _FallRight.xyz * 1.25;
+                    if (ledge) p += float3(0, _FallFoot.w - _FallRight.w - 1.2 - 2.5 * t * t, 0) - _FallFace.xyz * (_FallFace.w - 3.2) - _FallRight.xyz * 1.25;
                     p.xz += _FallWind.xy * life * t * (high ? 0.5 : 0.25 + 0.5 * t);
                     float size = burst ? (0.9 + 2.3 * t) * (ledge ? 0.8 : 1) : (high ? 1.3 : 1.7) + (high ? 2.4 : 4.6) * t * (0.6 + 0.6 * b.x);
                     float3 to = p - eye;
@@ -197,9 +197,9 @@ Shader "WildCamping/Fall"
                     float facing = abs(dot(normalize(cross(ddx(i.p), ddy(i.p))), v));
                     a = 1 - (1 - a) * (1 - (0.3 + 0.15 * afar) * torn * saturate(cover * 1.3) * edge * smoothstep(0.1, 0.7, facing) * (0.5 + c.z));
                     // Where it strikes the slab it is broken for a moment: white, and torn at its sides. Without that it bent there like a pipe.
-                    float under = _FallFoot.w - i.uv.w - (i.p.y - _FallFoot.y), burst = smoothstep(-0.6, 0.2, under) * smoothstep(2.4, 0.2, under);
-                    a = lerp(a, smoothstep(0.15, 0.6, rim + 1.2 * (surge - 0.5)) * (0.65 + 0.35 * c.z), burst * 0.85);
-                    deep = max(deep, burst);
+                    float under = _FallFoot.w - i.uv.w - (i.p.y - _FallFoot.y), burst = smoothstep(-1.4, 0.1, under + 1.2 * (c.z - 0.5)) * smoothstep(3.2, 0.4, under);
+                    a = lerp(a, smoothstep(0.25, 0.8, rim + 1.6 * (clump - 0.5) + 0.9 * (c.z - 0.5)) * (0.45 + 0.55 * c.z) * saturate(thick), burst * 0.9); // with the sheet's own edge left it hung there like cloth over a peg
+                    deep = max(deep, burst * (0.4 + 0.6 * c.z));
                     // Light comes from one side on every rope and clump, through the thin ones. So full of air it is white all through and sends back most of what it gets: four times as bright as the dry rock beside it.
                     float2 slope = c.xy - 0.5;
                     float3 across = normalize(cross(float3(0, 1, 0), v));

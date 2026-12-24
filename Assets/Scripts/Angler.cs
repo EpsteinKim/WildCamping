@@ -1084,14 +1084,18 @@ public partial class Angler : MonoBehaviour
         // With the sun, as the fly line: high, the sky's light along it; low, at 19:30, hardly any, or it stood out as a white glowing wire before
         // the pale pebbles (4986457a, 19:30).
         float sunUp = life && life.Sunward != Vector3.zero ? Mathf.Clamp01(life.Sunward.y / 0.4f) : 0;
-        if (lineSkin) lineSkin.SetColor("_EmissiveColor", new Color(0.8f, 0.83f, 0.8f) * Mathf.Lerp(0.01f, 0.25f, day * sunUp * sunUp * Weather.Now.Sun));
-        // And dimmer and duller itself as the light goes: clear and smooth, it gave back the bright west sky over dark water and stones.
+        // A little of its own at dusk and by night, so that a thin grey thread can be followed from the tip to the water when looked for.
+        if (lineSkin) lineSkin.SetColor("_EmissiveColor", new Color(0.8f, 0.83f, 0.8f) * Mathf.Lerp(0.035f, 0.25f, day * sunUp * sunUp * Weather.Now.Sun));
+        // And dimmer and duller itself as the light goes: clear and smooth, it gave back the bright west sky over dark water and stones. Only its
+        // colour: the material is see-through and its alpha is the line's own (scaled with it, it was gone by 19:30 and all night).
         if (lineSkin && Mathf.Abs(sunUp - lineLit) > 0.01f)
         {
             if (lineLit < 0) (lineBase, lineSmooth) = (lineSkin.GetColor("_BaseColor"), lineSkin.GetFloat("_Smoothness"));
             lineLit = sunUp;
-            lineSkin.SetColor("_BaseColor", lineBase * Mathf.Lerp(0.35f, 1, Mathf.Sqrt(sunUp)));
-            lineSkin.SetFloat("_Smoothness", Mathf.Lerp(0.35f, lineSmooth, sunUp));
+            var dim = lineBase * Mathf.Lerp(0.6f, 1, Mathf.Sqrt(sunUp));
+            dim.a = lineBase.a;
+            lineSkin.SetColor("_BaseColor", dim);
+            lineSkin.SetFloat("_Smoothness", Mathf.Lerp(0.45f, lineSmooth, sunUp));
         }
     }
 

@@ -24,6 +24,9 @@ public partial class Angler
         if (!rest) return;
         bool on = Way == Tackle.Float && Sim.Ledger && rod.gameObject.activeSelf;
         rest.gameObject.SetActive(on && layBlend > 0);
+        // After dark the float rod's tip wears the bead too, as night anglers dab theirs with luminous paint: laid on dark stones its pale tip
+        // was lost at 22:30 when the float was out of view.
+        on |= Way == Tackle.Float && rod.gameObject.activeSelf && Mathf.InverseLerp(4.3f, 6.5f, Day.Hour) * Mathf.InverseLerp(20.8f, 18.8f, Day.Hour) < 0.3f;
         if (layBlend > 0)
         {
             rest.SetPositionAndRotation(layFork + Vector3.down * 0.008f, Quaternion.LookRotation(Flat(layTurn * Vector3.forward).normalized, Vector3.up));

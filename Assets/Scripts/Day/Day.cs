@@ -39,7 +39,7 @@ public class Day : MonoBehaviour
 
     static readonly Vector3 Pole = new(0, Mathf.Sin(Latitude * Mathf.Deg2Rad), Mathf.Cos(Latitude * Mathf.Deg2Rad)); // north is +z
 
-    static readonly int NetId = Shader.PropertyToID("_LightNet");
+    static readonly int NetId = Shader.PropertyToID("_LightNet"), OvercastId = Shader.PropertyToID("_Overcast");
 
     Wind wind;
     PhysicallyBasedSky sky;
@@ -141,7 +141,9 @@ public class Day : MonoBehaviour
         moon.intensity = Moonlight * Ease(5, -6, height) * Moon.Light(lit); // as before at the half moon
         moonMore.moonPhase = 1 - (float)(Moon.Age(clock) / Moon.Month); // HDRP's turn round the month: 0 new, 0.5 full; counted backwards, a waxing moon is lit on its right
         // Dimmed for the ground only: above the clouds the sun shines on, and they stay bright with it.
-        sunMore.lightDimmer = sunMore.volumetricDimmer = moonMore.lightDimmer = moonMore.volumetricDimmer = weather.Sun;
+        sunMore.lightDimmer = moonMore.lightDimmer = moonMore.volumetricDimmer = weather.Sun;
+        // HDRP does not know that mountains stand before a low sun: its red light filled every bit of mist in the valley, and the whole picture was one orange.
+        sunMore.volumetricDimmer = weather.Sun * Ease(-1, 6, height);
         // Even the hundredth part of the sun that comes through closed cloud would stand in smooth water as a white disc.
         // And the light that stands in for the stars around new moon has no disc to mirror.
         sunMore.affectSpecular = weather.Sun > 0.02f;
@@ -161,16 +163,16 @@ public class Day : MonoBehaviour
         // Under closed cloud a camera set for the land leaves the sky nearly white. Ours met so much sky and water at the lake that the stones at one's feet were black under a mid-grey sky.
         exposure.limitMax.value = Mathf.Lerp(15, 11, weather.Cloud * (1 - dark));
         float twilight = Twilight = Ease(-1, -5, height) * Ease(-16, -9, height);
-        // Closed cloud over a low sun: HDRP lights it with the warm sky behind it, so the ground lay brown and nearly black under a grey sky.
-        float low = Ease(35, 8, height) * (1 - dark) * weather.Cloud;
-        exposure.compensation.value = 0.5f * twilight + Mathf.Lerp(brightness + 0.6f * Ease(20, 45, height) + 0.5f * mist + 0.4f * (weather.Cloud + low), -0.5f - 0.3f * (1 - lit) * (1 - weather.Cloud), dark);
+        // Sunlit mist is itself a lamp: it lights what stands in it from all sides, and it is bright.
+        float glow = mist * (1 - weather.Cloud) * Ease(0, 10, height);
+        exposure.compensation.value = 0.5f * twilight + Mathf.Lerp(brightness + 0.6f * Ease(20, 45, height) + 0.5f * mist + glow + 0.4f * weather.Cloud, -0.5f - 0.3f * (1 - lit) * (1 - weather.Cloud), dark);
         // When the sun comes out over soaked ground, dark wet rock in the shade opened the eye until all in the sun burned white: then more of the dark part of the picture is left out.
         exposure.histogramPercentages.Override(new Vector2(40 + 15 * weather.Wet * weather.Sun, 90));
         // Leaning over dark water to let a fish go, the eye must not open up for it: hands and sleeves in the sun would burn white. Standing again, it goes on at its own pace.
         // Under a low sun nothing burns, and held it would leave them in the dark.
         exposure.adaptationSpeedLightToDark.Override(angler && angler.Kneeling ? Mathf.Lerp(1, 0.001f, Ease(3, 12, height)) : 1);
         // Keeps the ground readable under stars alone. A low sun lights whole mountainsides, and their glow fills the shade opposite; without it shade is black.
-        bounce.indirectDiffuseLightingMultiplier.value = Raise = 1.1f + (8 + 7 * weather.Cloud) * dark + 3 * twilight + 1.1f * Ease(28, 8, height) * (1 - dark) + 0.9f * low;
+        bounce.indirectDiffuseLightingMultiplier.value = Raise = 1.1f + (8 + 7 * weather.Cloud) * dark + 3 * twilight + 1.1f * Ease(28, 8, height) * (1 - dark) + 1.5f * glow;
         SkyInWood = Mathf.Pow(Mathf.Clamp(2.2f / Raise, 0.24f, 1), 0.9f);
         // Eyes lose colour in the dark, but not beside a fire or a burning lantern: the loss fades with the warm light that reaches the eye.
         float warm = Warmth();
@@ -178,10 +180,8 @@ public class Day : MonoBehaviour
         float grey = weather.Cloud * dark * Mathf.Clamp01(1 - 3 * seeing); // closed cloud leaves less colour still, but not in what a fire lights from some way off
         colours.saturation.value = -30 * dark * (1 - seeing) - 15 * grey - 10 * weather.Cloud * (1 - dark); // under cloud no glare washes the green out: in photographs it is deeper than in the sun
 
-        colours.colorFilter.value = Color.Lerp(Color.white, new Color(0.94f, 0.98f, 1.02f), weather.Cloud) // rain light is cool
-            * Color.Lerp(Color.white, new Color(0.92f, 1, 1.1f), low)
-            * Color.Lerp(Color.white, new Color(0.9f, 1, 1.12f), grey) // HDRP's closed cloud lights the ground brown
-            * Color.Lerp(Color.white, new Color(0.88f, 0.98f, 1.17f), twilight); // HDRP's twilight, without the ozone that makes the real one blue, is brown
+        colours.colorFilter.value = Color.Lerp(Color.white, new Color(0.9f, 1, 1.12f), grey) // HDRP's closed cloud lights the ground brown
+            * Color.Lerp(Color.white, new Color(0.88f, 0.98f, 1.17f), twilight * (1 - weather.Cloud)); // HDRP's twilight, without the ozone that makes the real one blue, is brown
         // Eyes used to the dark find shapes where a film shows black: the deepest shade by night is lifted, what fire and moon light is not.
         deep.shadows.value = new Vector4(1, 1, 1, 0.2f * dark);
         mist *= 1 - weather.Cloud;
@@ -189,7 +189,7 @@ public class Day : MonoBehaviour
         float high = Ease(15, 40, height), view = Mathf.Lerp(clearView, 5000, high);
         fog.meanFreePath.value = view * Mathf.Pow(130 / view, mist) * Mathf.Lerp(1, 0.6f, weather.Rain);
         // Light bounces many times inside real mist; HDRP counts one bounce, so thick mist comes out grey without this.
-        fog.tint.value = fog.albedo.value = wisps.parameters.albedo = Color.Lerp(Color.white, new Color(0.72f, 0.84f, 1), Mathf.Max(high, 0.75f * mist)) * (1 + 0.9f * mist); // morning mist is blue against the first warm light, or all of it turns one brown
+        fog.tint.value = fog.albedo.value = wisps.parameters.albedo = Color.Lerp(Color.white, new Color(0.72f, 0.84f, 1), Mathf.Max(high, 0.35f * mist)) * (1 + 0.9f * mist); // morning mist is a little blue against the first warm light
         fog.anisotropy.value = Mathf.Lerp(Mathf.Lerp(glare, 0.1f, high), 0.15f, mist);
         fog.maximumHeight.value = Mathf.Lerp(Mathf.Lerp(hazeTop, 6000, high), 100, mist);
         wisps.gameObject.SetActive(Misty = mist > 0.02f);
@@ -197,27 +197,39 @@ public class Day : MonoBehaviour
 
         // Cover drifts over hours between nearly clear and broken cloud.
         clouds.shapeFactor.value = 0.95f - 0.06f * Ease(0.45f, 0.8f, Mathf.PerlinNoise((float)(clock / 5 % 256), 3.3f));
-        Overcast(weather, dark);
+        Overcast(weather, dark, height);
 
         // Calm before dawn, strongest in mid afternoon, never quite steady.
         float daily = 3.78f + 1.82f * Mathf.Cos((hour - 14.5f) * 15 * Mathf.Deg2Rad);
         wind.Blow(daily * (0.8f + 0.4f * Mathf.PerlinNoise((float)(clock * 1.3 % 256), 7.7f)) * weather.Wind);
     }
 
-    void Overcast(Weather.Sky weather, float dark)
+    void Overcast(Weather.Sky weather, float dark, float height)
     {
         clouds.shapeFactor.value = Mathf.Lerp(clouds.shapeFactor.value, 0.45f + 0.18f * dark, weather.Cloud);
         // A closed deck by night has no light and shade to show it, only thicker and thinner places. What else tells it from a clear sky is that it hides the peaks, though never the place where one stands.
         clouds.bottomAltitude.Override(Mathf.Lerp(2200, eye ? Mathf.Max(500, eye.position.y + 350) : 500, weather.Cloud * dark));
         clouds.erosionOcclusion.Override(Mathf.Lerp(0.1f, 1, weather.Cloud * dark));
         clouds.densityMultiplier.value = Mathf.Lerp(thick, 0.6f, weather.Cloud);
-        // Deep cloud turns brown in HDRP, because the sky lights it from all sides already warm. Taking red out leaves it grey.
-        clouds.scatteringTint.value = Color.Lerp(Color.black, new Color(0.42f, 0.2f, 0), weather.Cloud);
+        // By day closed cloud is lit from above (Assets/Shaders/VolumetricCloudsTrace.compute), and the air under it has little colour of its own.
+        float shut = weather.Cloud * (1 - dark);
+        // By night it is HDRP's, lit by the moon and the land, brown without this.
+        clouds.scatteringTint.value = Color.Lerp(Color.black, new Color(0.42f, 0.2f, 0), weather.Cloud * dark);
+        Shader.SetGlobalFloat(OvercastId, shut);
+        sky.colorSaturation.Override(1 - 0.8f * shut);
         // HDRP lets the sun shine into the air under closed cloud: a white glow hung in the rain where the sun would stand. Now only a wide faint brightening is left.
         // The sky's tables are made anew at each change, so it changes in steps.
         sky.aerosolAnisotropy.Override(0.8f - 0.1f * Mathf.Round(3 * weather.Cloud));
+        // The land all round lies in the shade of the cloud. HDRP lets the sun shine on it, and it lit the boulders from below.
+        sky.groundTint.Override(Color.Lerp(new Color(0.12f, 0.1f, 0.09f), new Color(0.03f, 0.035f, 0.04f), Mathf.Round(3 * shut) / 3));
         // The thin cloud is painted again whenever it changes, so it changes in steps.
-        if (veil) veil.opacity.value = Mathf.Round(weather.High * (1 - weather.Cloud) * 28) / 40;
+        // Overhead a real twilight is blue however red the sun, and so is the shade; HDRP's sky is brown there. Near the horizon it keeps its fire.
+        float low = Ease(-7, -3, height) * Ease(12, 0, height) * (1 - weather.Cloud);
+        sky.zenithTint.Override(Color.Lerp(Color.white, new Color(0.48f, 0.98f, 1.7f), low));
+        if (!veil) return;
+        // A real veil of thin cloud glows near a low sun only; HDRP's is lit alike on every side, and at dawn the whole land stood in orange light.
+        veil.layerA.tint.Override(Color.Lerp(Color.white, new Color(0.08f, 0.25f, 1), low));
+        veil.opacity.value = Mathf.Round(weather.High * (1 - weather.Cloud) * 28) / 40;
     }
 
     void Find()

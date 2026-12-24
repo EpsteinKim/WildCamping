@@ -149,7 +149,7 @@ public class HotStone : Chore
         var piece = Under(at);
         string use = piece is { Edible: true } ? "E  집어 먹기" : Room ? "E  생선 올리기" : "", turn = piece is { Herb: false } ? "왼쪽 버튼  뒤집기" : "";
         // How the piece looked at is doing on its side down, plainly (CookingSim.Line), before what the keys do.
-        string state = piece is { Herb: false, held: false } ? piece.Sim.Is == Doneness.Right ? "다 익었습니다" : piece.Sim.Line(piece.turned) : "";
+        string state = piece is { Herb: false, held: false } ? piece.Sim.Is == Doneness.Right ? (piece.turned ? piece.Sim.Left : piece.Sim.Right).Brown > 1.25f ? "다 익었고 아래쪽이 타기 직전입니다" : "다 익었습니다" : piece.Sim.Line(piece.turned).Replace("불에서 떼세요", "집어 내세요") : ""; // the stick's words; a piece on the stone is taken up, not drawn from the fire
         string keys = use != "" && turn != "" ? use + "   " + turn : use + turn;
         return state != "" && keys != "" ? state + "   " + keys : state + keys;
     }

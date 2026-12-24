@@ -220,6 +220,10 @@ public static class CampLifeCheck
             var args = new object[] { null };
             bool looked = (bool)typeof(HotStone).GetMethod("Looked", F).Invoke(stone, args);
             var spot = (CampSpot)typeof(Camper).GetMethod("Looked", F).Invoke(camper, null);
+            var coal = stone.embers.GetComponentInChildren<Renderer>(true);
+            var burn = new MaterialPropertyBlock();
+            if (coal) coal.GetPropertyBlock(burn);
+            if (coal) Debug.Log($"LIFE EMBERS {name}: in the fire's bed {fire.bed.Contains(coal)}, shader {coal.sharedMaterial.shader.name}, charred {coal.sharedMaterial.IsKeywordEnabled("_CHARRED")}, burn {burn.GetVector("_Burn")}, colour {coal.sharedMaterial.GetColor("_BaseColor")}, map {(coal.sharedMaterial.GetTexture("_BaseColorMap") ? coal.sharedMaterial.GetTexture("_BaseColorMap").name : "none")}");
             Debug.Log($"LIFE STATE {name}: act {typeof(HotStone).GetField("act", F).GetValue(stone)}, stone looked {looked} at {args[0]}, spot {(spot ? spot.kind.ToString() : "none")}, hands free {camper.HandsFree}, busy {camper.GetComponents<Chore>().FirstOrDefault(c => c.Busy)?.GetType().Name ?? "none"}, eye {eye.position - stone.slab.position}");
         }
         if (part == now) Shot(name + "-" + (at < 18 ? "noon" : "night"), 20, 50); else Debug.Log($"LIFE SHOT {name}-{(at < 18 ? "noon" : "night")} (not drawn) [{offer}]"); }
@@ -241,7 +245,7 @@ public static class CampLifeCheck
         var aim = stone.slab.TransformPoint(new Vector3(-0.118f, 0, -0.1f));
         Look(mid); Play(0.1f, use: true); Play(2.5f); Look(aim); Play(0.5f); Moment("stone-3-fish-on", part, 0);
         Until(() => offer.Contains("거의"), 120); Look(aim); Play(0.3f); Moment("stone-4-cooking-below", part, 0);
-        Until(() => offer.Contains("뒤집"), 150); Look(aim); Play(0.3f); Moment("stone-5-game-says-turn", part, 0);
+        Until(() => offer.Contains("뒤집으세요"), 150); Look(aim); Play(0.3f); Moment("stone-5-game-says-turn", part, 0); // not "뒤집기", the key is always named
         Play(0.1f, hold: true); Play(2.5f); Look(aim); Play(0.3f); Moment("stone-6-turned", part, 1);
         Until(() => offer.Contains("탄내"), 200); Look(aim); Moment("stone-7-the-other-burns", part, 1);
         Until(() => offer.Contains("다 익었"), 200); Look(aim); Play(0.3f); Moment("stone-8-done", part, 1);

@@ -66,10 +66,11 @@ public class StewSim
         temperature = Air;
     }
 
-    public bool Add(Food food, string kind = "")
+    /// cooked: how far it already is (a fish half roasted on the stick goes on from there).
+    public bool Add(Food food, string kind = "", float cooked = 0)
     {
         if (food == Food.Twigs || pieces.Count >= Most || water < 0.1f) return false;
-        pieces.Add(new Piece { food = food, kind = kind ?? "" });
+        pieces.Add(new Piece { food = food, kind = kind ?? "", cooked = cooked });
         temperature = Mathf.Max(Air, temperature - (food == Food.Fish ? 14 : 4));
         return true;
     }

@@ -51,8 +51,10 @@ def make(spread=.7,cone=.9,wood=.25,bare=1.6,reach=.22,high=.5,big=1.9,rise=.4,b
         s,top=Map(x*(1+spread*sat(h)),z*(1+spread*sat(h))); over=y-np.maximum(top,0); low=1-ss(0,reach,over)
         away=np.hypot(x,z)/(wide*1.25*(1-.5*sat(h)))
         m=base-cone*away**2-cool*h-3*np.maximum(h-.78,0)+low*wood*s-bare*(1-s)*(1-ss(0,high,over))-edge*np.maximum(.4-s,0)+(Grain(x*lat+T*.11,up*rise-T*.85,z*lat)-.5)*big
+        m=m-BODY[0]*np.maximum(BODY[1]-m,0)*ss(BODY[2],BODY[3],h)
         return m+(Grain(x*flat+.4,up*frise-T*1.4,z*flat+T*.17)-.5)*fine, ss(-.03,.03,over)*(.5+.5*ss(0,.09,over))
     return f
+BODY=(2,.1,.35,.6) # high up only a broad flame stands: thin strands of the fine noise alone hung there as red loops
 def Sum(d): return SK*np.tanh(np.clip(d/SK-1,-9,9))+.09*np.maximum(d,0)
 def shoot(field,eye,at,fov,T,w=300,h=300,steps=30):
     eye=np.array(eye,float); f=np.array(at,float)-eye; f/=np.linalg.norm(f); r=np.cross([0,1,0],f); r/=np.linalg.norm(r); u=np.cross(f,r); k=np.tan(np.radians(fov/2))
@@ -63,7 +65,7 @@ def shoot(field,eye,at,fov,T,w=300,h=300,steps=30):
         for _ in range(40):
             q=eye[:,None,None]+ray*t-m[:,None,None]; a=np.clip((q*d[:,None,None]).sum(0),-hl,hl); dist=np.linalg.norm(q-a*d[:,None,None],axis=0)-rad; t=t+np.maximum(dist,.0005)
         hit=(dist<.004)&(t<wall); wall=np.where(hit,t,wall); shade=np.where(hit,.09,shade)
-    base=np.array([0,.06,0]); fr=eye-base; tall=.3+.6*F; top=tall*1.15; wide=.1+.1*sat(F); W=wide+.09
+    base=np.array([0,.06,0]); fr=eye-base; tall=.33+.66*F; top=tall*1.15; wide=.1+.1*sat(F); W=wide+.09
     lo=np.array([-W,0,-W]); hi=np.array([W,top,W]); a=(lo-fr)[:,None,None]/ray; b=(hi-fr)[:,None,None]/ray; near=np.maximum(np.minimum(a,b).max(0),0); far=np.maximum(a,b); wall=np.minimum(wall,far[1]); far=np.minimum(np.minimum(far[0],far[2]),near+1.2); ok=np.minimum(far,wall)>near
     st=np.where(ok,(far-near)/steps,0); light=np.zeros(wall.shape); fr3=fr[:,None,None]; was,_=field(fr3+ray*near,T,tall,wide); fx=ray[[0,2]]/np.hypot(ray[0],ray[2])
     for n in range(steps):

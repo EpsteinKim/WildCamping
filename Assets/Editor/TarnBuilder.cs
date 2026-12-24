@@ -86,6 +86,8 @@ public static class TarnBuilder
         turns = turns.OrderBy(Along).ToList();
         Debug.Log($"TARN {turns.Count} cairns, {turns.Zip(turns.Skip(1), (a, b) => Physics.Linecast(On(flat[Along(a)], 1.65f), On(b, 0.9f)) ? 1 : 0).Sum()} not seen from the one before, widest gap {turns.Zip(turns.Skip(1), (a, b) => (a - b).magnitude).Max():0} m");
         PlacesBuilder.Track(ground, "tarn", flat, turns);
+        var leaves = (flat[3] - flat[1]).normalized;
+        PlacesBuilder.Sign(flat[2] + new Vector2(leaves.y, -leaves.x) * 1.4f, flat[2] - leaves * 5, ("산정 호수", flat[8]));
         var tarn = root.gameObject.AddComponent<Tarn>();
         (tarn.player, tarn.ground, tarn.water) = (player.transform, ground, water);
         tarn.ring = Rest(root, player);
@@ -160,6 +162,36 @@ public static class TarnBuilder
         return rim.Count(p => Free(foot + turn * (p * size))) > rim.Length * (steps.Min(q => (q - foot).magnitude) < 30 ? 0.3f : 0.5f) - rim.Length * spare;
     }
 
+    /// The flank along the ridge from 361 m to 391 m, by numbers: which step of the path, how far from it the wall stands, how high, which face, how it is turned.
+    /// Fifty degrees steep it was neither wall nor scree and looked like mud whatever was painted on it. In its place there is a wall, and against its foot what fell from it, as steep as loose stone lies.
+    static readonly (int step, float off, float high, int like, float turn)[] Flank = { (191, 14.5f, 15, 6, 6), (194, 11, 16, 4, -5), (198, 9.5f, 17, 9, 4), (202, 9.8f, 18, 1, -6), (206, 9.5f, 16, 7, 5) };
+    const float Lies = 0.62f; // 32 degrees
+
+    static IEnumerable<TarnRock.Slab> Wall(Vector3[] steps) => Flank.Select(f =>
+    {
+        var into = Vector3.Cross(Vector3.up, Vector3.Scale(steps[f.step + 2] - steps[f.step - 2], new Vector3(1, 0, 1)).normalized);
+        var like = WallBuilder.Pitches[f.like];
+        return new TarnRock.Slab { like = like, size = f.high / like.high, foot = steps[f.step] + into * f.off + Vector3.up * ((f.off - Half) * Lies - 0.6f), into = Quaternion.Euler(0, f.turn, 0) * into };
+    });
+
+    /// The loose stone before it. It fills the ditch there too; where the wall has not begun it only takes the edge off the bank.
+    static float Scree(Vector3[] steps, Vector2 p, float y)
+    {
+        int near = 0;
+        float least = float.MaxValue;
+        for (int k = Flank[0].step - 5; k <= Flank[^1].step + 2; k++) { float d = (new Vector2(steps[k].x, steps[k].z) - p).sqrMagnitude; if (d < least) (least, near) = (d, k); }
+        if (least > 18 * 18) return y;
+        Vector2 at = new(steps[near].x, steps[near].z), along = (new Vector2(steps[near + 1].x, steps[near + 1].z) - new Vector2(steps[near - 1].x, steps[near - 1].z)).normalized, off = p - at;
+        float past = Vector2.Dot(off, along), right = Vector2.Dot(off, new Vector2(along.y, -along.x)), k_ = near + past / 2; // steps of about two metres
+        if (right < Half) return y;
+        int b = Mathf.Clamp(System.Array.FindIndex(Flank, f => f.step > k_), 1, Flank.Length - 1);
+        if (k_ >= Flank[^1].step) b = Flank.Length - 1;
+        float wall = Mathf.Lerp(Flank[b - 1].off, Flank[b].off, Mathf.InverseLerp(Flank[b - 1].step, Flank[b].step, k_));
+        float lies = Mathf.Lerp(steps[near].y, steps[near + (past > 0 ? 1 : -1)].y, Mathf.Abs(past) / 2) + (right - Half) * Lies + (Noise(p, 6, 47) - 0.45f) * 1.8f * Soft(Half, wall, right); // in cones
+        float share = Soft(Flank[0].step - 5, Flank[0].step - 2, k_) * Soft(Flank[^1].step + 2, Flank[^1].step, k_) * Soft(Half, Half + 0.6f, right) * Soft(wall + 1.2f, wall + 0.3f, right);
+        return Mathf.Lerp(y, Mathf.Lerp(Mathf.Min(y, lies), lies, Soft(Flank[0].step, Flank[0].step + 3, k_)), share);
+    }
+
     static List<TarnRock.Slab> Cut(Vector3[] steps)
     {
         var data = ground.terrainData;
@@ -173,6 +205,7 @@ public static class TarnBuilder
         float Natural(Vector2 p) => TarnRock.Up(mountain[Mathf.Clamp(Mathf.RoundToInt((p.y - Z0) / cell), 0, D - 1), Mathf.Clamp(Mathf.RoundToInt((p.x - X0) / cell), 0, W - 1)]);
         var slabs = TarnRock.Slabs(Natural, Tongue, steps);
         slabs.AddRange(TarnRock.Gully(Gully, Natural, steps));
+        slabs.AddRange(Wall(steps));
         TarnRock.Dip(slabs);
         // None may reach over the path with the curled back of its top. Known before the ground is raised behind it: that would be left standing like a blade.
         bool Reaches(TarnRock.Slab s)
@@ -227,6 +260,7 @@ public static class TarnBuilder
                 float ring = Mathf.Atan2(p.x - Tarn.Centre.x, p.y - Tarn.Centre.y), cliffs = Soft(1.5f, 1.2f, ring) * Soft(-2, -1.7f, ring) * Soft(80, 65, out_); // there the faces are the rock
                 float climbs = new Vector2(Natural(p + Vector2.right * 3) - Natural(p + Vector2.left * 3), Natural(p + Vector2.up * 3) - Natural(p + Vector2.down * 3)).magnitude / 6;
                 if (!under) y += TarnRock.Beds(p, y) * (0.5f + 0.45f * Mathf.Min(climbs, 2.5f)) * Soft(0.6f, 4, least_) * Soft(6, 13, out_) * Mathf.Max(1 - Soft(70, 90, out_), 1 - Soft(25, 45, least_)) * Soft(7, 14, camp) * (1 - 0.7f * Tongue(p)) * Mathf.Lerp(1, 0.3f, cliffs);
+                y = Scree(steps, p, y);
                 y = Mathf.Lerp(L + CampUp, y, Soft(4.4f, 8, camp));
                 // What the climb stands on stays, and the path leaves it without a step.
                 float own = 0;

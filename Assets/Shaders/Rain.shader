@@ -33,13 +33,14 @@ Shader "WildCamping/Rain"
 
             Mid None() { Mid o; o.at = float4(0, 0, -10, 1); o.light = 0; o.uv = 0; o.own = 0; return o; }
 
-            float3 Light(float3 p, float3 v)
+            // `clear`: how much of the sky it sends on.
+            float3 Light(float3 p, float3 v, float clear)
             {
                 float3 sky = EvaluateAmbientProbe(float3(0, 1, 0)) * 0.75 + EvaluateAmbientProbe(float3(0, -1, 0)) * 0.25;
                 sky = lerp(Luminance(sky), sky, 0.3); // the ambient probe is brown under low cloud, a drop is clear
                 float3 off = p - _Hearth.xyz;
                 // Drops between the eye and the light catch it most.
-                return (sky * 1.7 + _SunLight.rgb * (0.05 + 0.8 * pow(saturate(dot(v, _SunWay.xyz)), 6)) + float3(1, 0.4, 0.1) * _Hearth.w / (dot(off, off) + 0.5) * 0.05) * GetCurrentExposureMultiplier();
+                return (sky * clear + _SunLight.rgb * (0.05 + 0.8 * pow(saturate(dot(v, _SunWay.xyz)), 6)) + float3(1, 0.4, 0.1) * _Hearth.w / (dot(off, off) + 0.5) * 0.05) * GetCurrentExposureMultiplier();
             }
 
             // A thin line from `head` back along `tail`.
@@ -48,14 +49,15 @@ Shader "WildCamping/Rain"
                 float3 to = head - _WorldSpaceCameraPos;
                 float away = length(to), pixel = 2 * away / (UNITY_MATRIX_P._m11 * _ScreenSize.y);
                 pixel = abs(pixel);
-                float wide = max(width, pixel * 1.3);
+                float wide = max(width, pixel * 1.2);
                 float2 c = float2(corner == 1 || corner == 2 || corner == 4, corner == 2 || corner == 4 || corner == 5);
                 float3 side = normalize(cross(tail, to)) * wide;
                 Mid o;
                 float3 p = head - tail * c.y + side * (c.x - 0.5);
                 o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
-                o.light = Light(head, to / away);
-                o.uv = float4(c, -1, strong * sqrt(width / wide) * saturate(away * 1.5 - 0.6));
+                o.light = Light(head, to / away, 0.6); // as bright as the grey behind the rain (Veil.shader) and never brighter: at three times that, every line was a white stick
+                // Over a bright lake the eye closes, and before the dark reeds there they were gone.
+                o.uv = float4(c, -1, strong * sqrt(width / wide) * saturate(away * 1.5 - 0.6) * clamp(sqrt(2 / max(Luminance(o.light), 0.01)), 1, 2));
                 o.own = 0;
                 return o;
             }
@@ -69,17 +71,18 @@ Shader "WildCamping/Rain"
 
                 if (_Kind == 0)
                 {
-                    float3 box = float3(24, 15, 24);
+                    // On photographs and film (a palm garden, spruces and a meadow in heavy rain) it is thousands of lines a pixel wide, grey, seen only before something dark. So they stand where one looks,
+                    // not behind one's back: the middle of the box lies ahead, and a drop keeps its place in the world while one turns.
+                    float3 box = float3(32, 14, 32), ahead = -UNITY_MATRIX_V[2].xyz, mid = ahead * float3(14, 5, 14) + float3(0, 2, 0);
                     float own = 0.85 + 0.3 * c.x;
-                    float3 from = (frac((float3(a.x, b.x, a.y) * box + _RainMove.xyz * own - eye) / box) - 0.5) * box;
+                    float3 from = (frac((float3(a.x, b.x, a.y) * box + _RainMove.xyz * own - eye - mid) / box) - 0.5) * box + mid;
                     float3 p = eye + from;
-                    float4 m = RainMeets(p.xz);
+                    // Beyond the map nothing holds it off but ground and lake.
+                    float4 m = max(abs(from.x), abs(from.z)) < _RainEye.w - 0.5 ? RainMeets(p.xz) : float4(max(Land(p.xz), 0), 0, 0, 0);
                     if (p.y < m.x || c.y < m.y) return None();
-                    float far = 1 - smoothstep(7, 12, length(from.xz));
-                    // Most drops are fine and hardly seen, a few large ones catch the eye. All alike and white they were bars drawn on the picture.
-                    Mid o = Line(p, _RainFall.xyz * own / 42, 0.0014 + 0.002 * b.y, (0.12 + 0.3 * b.y * b.y) * far, corner);
-                    o.light *= 0.5; // it flies through the picture and is spread along its line: before a dark wall, where the eye opens, it shone like wire
-                    return o;
+                    float away = length(from), far = 1 - smoothstep(16, 28, away);
+                    // One that falls right before the eye is wide, blurred and hardly there.
+                    return Line(p, _RainFall.xyz * own / 28, 0.001 + 0.0022 * b.y * b.y + 0.005 * saturate((3.5 - away) / 2), lerp(0.05, 0.26, smoothstep(2, 9, away)) * (0.35 + frac(b.y * 37.7)) * far, corner); // Line takes back what a pixel is wider than a drop: far off they were gone
                 }
                 if (_Kind == 1)
                 {
@@ -98,7 +101,7 @@ Shader "WildCamping/Rain"
                     Mid o;
                     float3 at = p + side * (q.x - 0.5) * size * 1.6 + float3(0, q.y * size, 0);
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(at));
-                    o.light = Light(p, normalize(to)) * 0.55; // clear water shows what lies round it: white it was chalk on the lake
+                    o.light = Light(p, normalize(to), 1.2) * 0.55; // clear water shows what lies round it: white it was chalk on the lake
                     o.uv = float4(q, frac(t), 0.75 * (1 - smoothstep(7, 11.5, r)));
                     o.own = float3(d.x, abs(2 * length(to) / (UNITY_MATRIX_P._m11 * _ScreenSize.y)) / size, m.z == 3);
                     return o;
@@ -128,7 +131,7 @@ Shader "WildCamping/Rain"
                 }
                 float fallen = a.x * period, y = from.y - 4.9 * fallen * fallen;
                 if (y < from.w) return None();
-                return Line(float3(from.x, y, from.z), float3(0, -(0.008 + 9.8 * fallen / 42), 0), 0.0034, 0.6, corner);
+                return Line(float3(from.x, y, from.z), float3(0, -(0.008 + 9.8 * fallen / 42), 0), 0.0034, _Kind == 2 ? 0.14 : 0.3, corner);
             }
 
             float4 Frag(Mid i) : SV_Target
@@ -161,7 +164,7 @@ Shader "WildCamping/Rain"
                     a = saturate(a) * (1 - t * t);
                 }
                 a *= i.uv.w;
-                if (a < 0.02) discard;
+                if (a < 0.002) discard;
                 return float4(i.light * a, a * 0.7);
             }
             ENDHLSL

@@ -138,11 +138,16 @@ public partial class Guide : MonoBehaviour
         if (Rower.Under || (there - here).sqrMagnitude < 30 * 30) return null;
         if (!ways.TryGetValue(name, out var led)) ways[name] = led = new();
         if (led.way == null || (led.way.goal - there).sqrMagnitude > 8 * 8) led.way = net.To(there);
-        if (net.From(led.way, here) is not { } from || from < 0) return null;
+        if (net.From(led.way, here) is not { } from) return Above(place) && name != Wall && Where(Wall) is { } foot ? Along(Wall, foot) : null;
+        if (from < 0) return null;
         (led.from, led.metres, led.to) = (from, net.Metres(led.way, from, here), On(net.Ahead(led.way, from, here)));
         if ((led.now - led.to).sqrMagnitude > 60 * 60) led.now = led.to;
         return led;
     }
+
+    /// The summit and the tarn behind it are reached by the wall only: from below the way leads to its foot. The mark of the tarn stood straight over the lake.
+    const string Wall = "북벽";
+    bool Above(Vector3 place) => Where(Wall) is { } foot && place.y > foot.y + 40 && transform.position.y < foot.y + 40;
 
     /// Words on screen that speak of a place put a mark there: bright for a while, and it stays among the known ones.
     void Listen(string words)
@@ -222,7 +227,7 @@ public partial class Guide : MonoBehaviour
     static Vector2 Flat(Vector3 p) => new(p.x, p.z);
 
     /// The bank nearest to the tent (to the player, when far from it) from where a cast of about a second lands among fish, by the same rule as the float asks: Species.Bites.
-    /// Loaded for 0.4, 0.8 and 1.3 s the 3.7 m float rod lays its float 18, 26 and 31 m out: Fishable asks from 23 to 31. Before the tent fish come from about 22 m on; where half a cast is enough the bank lies 44 m away.
+    /// Loaded for a second the 3.7 m float rod lays its float 29 m out (FishingSim.Pace; the ring shows it): Fishable asks from 23 to 31. Before the tent fish come from about 22 m on; where half a cast is enough the bank lies 44 m away.
     Vector3? Bank()
     {
         const float Second = 30; // metres: what the words ask for, a press of about a second
@@ -405,6 +410,7 @@ public partial class Guide : MonoBehaviour
         if (Level > 0 && !Quiet && !journal.Map)
         {
             if ((seen -= dt) < 0) { seen = 0.1f; Outline(all); }
+            Aim();
             if ((played += dt) > 25 && !Busy) Hint.While("look round", "V 누르고 있기  둘레에서 쓸 수 있는 것과 갈 곳 보기");
             float away = played > 60 && !Busy && goalAt is { } to ? Flat(to - transform.position).magnitude : 0;
             if (away > 100) Hint.While("run", "갈 곳이 멉니다   Shift  달리기");
@@ -414,6 +420,15 @@ public partial class Guide : MonoBehaviour
     }
 
     void LateUpdate() { if (glow) glow.enabled = Glow.Tick(Time.deltaTime); }
+
+    Glow.Shape aim;
+    /// Where the float or the lure comes down if the button is let go now: how far a longer press goes is seen, not learnt by casts over the brook into the wood.
+    /// It stays until it is down there. Not the fly's, whose line lays it.
+    public void Aim()
+    {
+        if (Level == 0 || angler.Lands is not { } at) { aim = null; return; }
+        aim = Glow.At(at + Vector3.up * 0.1f, 0.5f + 0.03f * Flat(at - eye.position).magnitude, Glow.Bright, 1.2f, -1, aim);
+    }
 
     /// What can be used, near by; everything useful while looking round.
     public void Outline(bool all)
@@ -554,7 +569,7 @@ public partial class Guide : MonoBehaviour
                 for (; at < step; at += 26) if (Vector2.Lerp(last, next, at / step) is var p && SketchMap.Inside(p) && (p - dot).magnitude > 40) yield return (Ink.Icon.Dash, p, 20, null, turn);
                 (at, last) = (at - step, next);
             }
-            yield return (Ink.Icon.Ring, dot, 64, s.name, 0);
+            yield return (Ink.Icon.Ring, dot, 64, SketchMap.Known.Exists(p => p.name == s.name && p.visited) ? null : s.name, 0); // its name in ink is enough
             close = far < 160; // its ring is enough of a word
         }
         // Places heard of and not yet drawn, and the boat when it was left somewhere.
@@ -723,7 +738,9 @@ public partial class Guide : MonoBehaviour
         var p = new Vector2(wide / 2 + v.x / Mathf.Max(ahead, 0.01f) * scale, high / 2 - v.y / Mathf.Max(ahead, 0.01f) * scale);
         bool seen = ahead > 0.5f && p.x > rim && p.x < wide - rim && p.y > rim && p.y < high * 0.72f;
         // The camp and the boat are seen as soon as one is near them. A thing that is wanted has its outline then, but not behind one's back: two steps from the fire nothing said where the lantern stood.
-        float alpha = (s.goal ? !seen && InCamp(s.name) ? 1 : Mathf.InverseLerp(3, 5, far) : first ? Mathf.InverseLerp(Near, Near + 4, far) : Mathf.InverseLerp(25, 40, far)) * calm * (first ? 1 : Mathf.Lerp(0.5f, 1, look));
+        float alpha = (s.goal ? !seen && InCamp(s.name) ? 1 : Mathf.InverseLerp(3, 5, far) : first ? Mathf.InverseLerp(Near, Near + 4, far) : Mathf.InverseLerp(25, 40, far)) * calm, shade = alpha;
+        // The others are faint until one looks at them; the shade behind them is not, or on grass at noon they could not be read.
+        if (!first) alpha *= Mathf.Lerp(0.5f, 1, Mathf.Max(look, Mathf.InverseLerp(14, 10, Vector3.Angle(Vector3.back, v))));
         if (alpha <= 0) return;
         var colour = s.goal ? Ink.Warm : Ink.White;
         string metres = Metres(far);
@@ -746,17 +763,16 @@ public partial class Guide : MonoBehaviour
             Words(p.x + side * text * 1.1f - (right ? w : 0), p.y);
             return;
         }
-        // Out of the way of what is being looked at.
-        if (!s.goal) alpha *= Mathf.Lerp(0.55f, 1, Mathf.InverseLerp(high * 0.04f, high * 0.12f, (p - new Vector2(wide, high) / 2).magnitude));
         // The rod in the hand would lie under the words: both stand left of it, the mark as near as it can.
         var under = p + new Vector2(0, -text * 1.25f);
         float rod = RodAt(under, span / 2, text * 1.5f, wide, high, s.aside);
         if (s.aside = rod < float.PositiveInfinity) (p.x, under.x) = (Mathf.Min(p.x, rod - text), Mathf.Min(under.x, rod - text * 0.9f - span / 2));
+        if (!first) Ink.Back(p, 0, text * 0.7f, 0.5f * shade);
         Ink.Mark(s.own ? Ink.Icon.Cross : Ink.Icon.Diamond, p, text * (first ? 0.85f : 0.6f), Fade(colour, alpha));
         if (Room(under, span, text) is not { } room) return;
         under = room;
         placed.Add(s.name);
-        Ink.Back(under, span, text * 1.5f, 0.5f * alpha);
+        Ink.Back(under, span, text * 1.5f, 0.5f * shade);
         Words(under.x - span / 2, under.y);
         // The name and the number apart: a number is laid out once for all names, not anew with every step.
         void Words(float left, float y)

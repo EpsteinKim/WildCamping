@@ -1,6 +1,7 @@
 #include "Assets/Shaders/Rain.hlsl"
 #include "Assets/Shaders/SkyShare.hlsl"
 float4 _SunLight, _SunWay; // set by Campfire.cs
+float4 _HungPot, _Hearth, _HearthTint; // a pot hung over the fire: xyz 6 cm over its bottom, w 0 for none (Pot); the fire's light: xyz where, w candela (Campfire)
 float4 _Lantern; // set by Lantern.cs: where it is, and its candela, 0 while it is out
 
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
@@ -37,10 +38,19 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         Soak(wet, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
         surfaceData.specularOcclusion *= Film(wet, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     }
+    // What the flames that lick round a hung pot throw on its bottom and its outer sides: their one light burns under its middle, where the sides are turned away from it, and they stayed black.
+    float3 licked = 0;
+    UNITY_BRANCH if (_HungPot.w > 0)
+    {
+        float3 off = GetAbsolutePositionWS(posInput.positionWS) - _HungPot.xyz;
+        float far = length(off.xz);
+        if (far < 0.16) licked = _HearthTint.rgb * (_Hearth.w * 0.35 * exp(-max(off.y + 0.06, 0) * 12) * smoothstep(0.24, 0.16, abs(off.y)) * saturate(saturate(-surfaceData.normalWS.y) + 0.8 * dot(surfaceData.normalWS.xz, off.xz) / max(far, 0.01)));
+    }
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was; // LitSurface has already lit the dry colour with the sky
     // _Thickness 0 marks the cairns by the ways (PlacesBuilder; tarp, linen, cut wood and moths have 0.2 and more; Lit itself reads it only where light passes through). By night, when Day.cs raises the sky's light, they stood like snowmen two stops over the path: one is enough to find them by.
     if (_Thickness < 0.1) builtinData.bakeDiffuseLighting *= _Thickness < -0.5 ? SkyShare() : sqrt(SkyShare());
     // -1 marks the chalk on the practice cliff (ChalkBuilder): it takes the light of the rock it lies on, by day what the sunlit ground throws back as well (Rock.hlsl), or it was a blue-grey stain in the shade.
     if (_Thickness < -0.5) builtinData.bakeDiffuseLighting += surfaceData.baseColor * _SunLight.rgb * (0.14 * saturate(_SunWay.y * 4));
+    builtinData.bakeDiffuseLighting += surfaceData.baseColor * licked;
 #endif
 }

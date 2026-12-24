@@ -114,7 +114,7 @@ public static partial class WalkCheck
         if (Words && Words.enabled) now = (float)Of(Words, "news") > 0.5f ? (string)Of(Words, "note") : (float)Of(Words, "key") > 0.5f ? (string)Of(Words, "offer") : (float)Of(Words, "taught") > 0.5f ? (string)Of(Words, "lesson") : "";
         lineFor += Dt;
         if (now == line) return;
-        Debug.Log($"WALK line {clock - lineFor,6:0.0} s for {lineFor,5:0.0} s: {(line == "" ? "-" : line)}");
+        Debug.Log($"WALK line {clock - lineFor,6:0.0} s for {lineFor,5:0.0} s: {(line == "" ? "-" : line)}" + (angler.Loop is { Casting: true } l ? $" [line {l.Length:0.0} m]" : ""));
         (line, lineFor) = (now, 0);
     }
 
@@ -150,7 +150,7 @@ public static partial class WalkCheck
         guide.Think();
         var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         cam.targetTexture = rt;
-        guide.Outline(all);
+        guide.Outline(all); guide.Aim();
         guide.glow.enabled = Glow.Tick(1);
         if (Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed); // no time passes here in which the eye could open
         MirrorBuilder.Take(cam);
@@ -394,6 +394,39 @@ public static partial class WalkCheck
         void Look(float hour, float turn, string name) { Object.FindAnyObjectByType<Day>().Show(hour); HDCamera.GetOrCreate(cam).Reset(); /* as TreeCheck.Eyes */ player.transform.rotation = first * Quaternion.Euler(0, turn, 0); Play(4); Shot(name); }
         Look(Day.Start - 0.5f, 0, "v1-earlier"); Look(Day.Start + 0.5f, 0, "v2-later"); Look(Day.Start, -30, "v3-turned"); Look(21, 0, "v4-night");
         Settings.Now.guide = 2;
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// The ring where the throw would come down, let go as the corner says: before the tent at noon and by night, over the pool of the brook and past it. How long that is held, where it comes down. Tools/unity.sh WalkCheck.Ring "WALKED".
+    public static void Ring()
+    {
+        (W, H) = (2560, 1440);
+        Begin(12); Play(1);
+        Vector3 bank = guide.Where(Goals.Bank).Value, mark = (Vector3)Of(guide, "lands");
+        float Off(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
+        void Throw(string name, Vector3 from, Vector3 to, Func<Vector3, bool> there)
+        {
+            Stand(from, to + Vector3.up); Play(3); Soon(99);
+            float t = clock; Vector3 said = default;
+            angler.Hold = true;
+            bool came = Until(() => { if (angler.Lands is { } at) said = at; return angler.Lands != null && there(said); }, 3);
+            float held = clock - t;
+            Shot(name);
+            var watch = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < 100; i++) _ = angler.Lands;
+            Debug.Log($"WALK {name}: reckoned in {watch.Elapsed.TotalMilliseconds / 100:0.000} ms");
+            angler.Hold = false; Play(3);
+            var down = angler.Sim.FloatPosition;
+            Debug.Log($"WALK {name}: {(came ? "let go" : "never there, let go")} after {held:0.0} s, the ring {Off(said, from):0.0} m off, down {Off(down, from):0.0} m off, {Off(down, to):0.0} m from what was aimed at, the water {WaterLevel.Still(said) - ground.SampleHeight(said) - ground.transform.position.y:0.0} m deep there");
+            angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 60); Play(0.3f); angler.Reel = false; Play(1);
+        }
+        Throw("n1-noon", bank, mark, at => Off(at, mark) < 1.5f);
+        Object.FindAnyObjectByType<Day>().Show(21); HDCamera.GetOrCreate(cam).Reset();
+        Throw("n2-night", bank, mark, at => Off(at, mark) < 1.5f);
+        Object.FindAnyObjectByType<Day>().Show(9); HDCamera.GetOrCreate(cam).Reset();
+        var (_, foot, pool) = Pool()[0];
+        Stand(foot, pool); TakeRod(2); Play(4);
+        Throw("n3-pool", foot, pool, at => Off(at, pool) < 1);
+        Throw("n4-over", foot, pool, _ => false);
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
@@ -796,6 +829,65 @@ public static partial class WalkCheck
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
+    /// The first five minutes at the brook with a rod one has never held, by one who knows the float alone: cast as the float is cast, then as the words say and a little late, then nothing done until it is asked for. Bare: the guide switched off.
+    /// Tools/unity.sh WalkCheck.NewFly "WALKED"; NewFlyBare, NewLure, NewLureBare.
+    public static void NewFly() => New(Tackle.Fly, 2);
+    public static void NewFlyBare() => New(Tackle.Fly, 0);
+    public static void NewLure() => New(Tackle.Lure, 2);
+    public static void NewLureBare() => New(Tackle.Lure, 0);
+    static void New(Tackle way, int guided)
+    {
+        (W, H) = (2560, 1440);
+        Begin(9);
+        Save.Clock = () => Day.Clock;
+        // The rings and the splash of a take are the animals' work: without them awake the ring stood round nothing.
+        Wildlife.Hour = () => Day.Hour; life = Object.FindAnyObjectByType<Wildlife>(); life.Begin(); hours = 33;
+        typeof(Angler).GetField("life", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, life);
+        Settings.Now.guide = guided; // in memory only
+        Known(); Keep("slept");
+        foreach (var key in new[] { "woke", "fed", "night", "bed", "look round", "run", "map" }) Hint.First(key);
+        bool fly = way == Tackle.Fly;
+        string shot = (fly ? "f" : "l") + (guided > 0 ? "" : "-bare-");
+        TakeRod(fly ? 1 : 2); Play(6);
+        guide.Think();
+        var took = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < 200; i++) guide.Think(); Debug.Log($"WALK thinking {took.Elapsed.TotalMilliseconds / 200:0.00} ms with the mark on the path");
+        var (_, from, to) = Pool()[0];
+        Stand(from, to); Soon(99); Step("at the pool"); Play(9);
+        // As the float is thrown.
+        angler.Hold = true; Play(1); angler.Hold = false;
+        if (fly) Down(); else Play(2.5f);
+        Step("thrown like the float"); Shot(shot + "1-like-the-float"); Play(9); Said("after it");
+        if (fly)
+        {
+            // Holds until told to let go, then does what is said, half a second late.
+            angler.Hold = true; bool told = Until(() => line.Contains("놓아 앞으로"), 5); Step(told ? "told to let go" : "never told to let go"); Play(0.4f); Shot(shot + "2-let-go"); angler.Hold = false;
+            if (Until(() => line.Contains("다시 누르면"), 4)) { Play(0.5f); angler.Hold = true; Until(() => line.Contains("놓아 앞으로"), 4); Play(0.4f); angler.Hold = false; }
+            Down(); Step("lies on the water"); Play(45); Step("45 s without a fish");
+            Said("no fish"); Shot(shot + "3-no-fish");
+        }
+        else
+        {
+            void In() { angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 40); Play(0.2f); angler.Reel = false; Play(1); }
+            In(); Step("wound in");
+            angler.Hold = true; Play(0.2f); angler.Hold = false; Play(1.5f);
+            Until(() => angler.Sim.HookPosition.y <= angler.Sim.Floor + 0.05f, 15); Step($"on the bottom, {angler.Sim.LineLength:0.0} m of line"); Play(0.6f); Shot(shot + "2-bottom"); Play(14); Said("left lying");
+            In(); Step("wound in, no fish");
+            for (int i = 0; i < 3; i++) { angler.Hold = true; Play(0.2f); angler.Hold = false; Play(3); In(); Play(4); }
+            Step("three more without a fish"); Said("no fish"); Shot(shot + "3-no-fish");
+        }
+        for (int i = 0; i < 2; i++)
+        {
+            Soon(0);
+            if (!Taken(0.2f)) break;
+            Step("taken"); Play(0.35f); if (i == 0) Shot(shot + "4-taken"); Play(i == 0 ? 0.75f : 0.25f);
+            Press(); Step($"struck {(i == 0 ? 1.1f : 0.6f)} s after it"); Play(6); Said("struck");
+            if (angler.Sim.Fish == FishState.Hooked) { Land(); break; }
+        }
+        Play(5);
+        Settings.Now.guide = 2;
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
     /// The first evening, from the first fish in the bag to the morning after, by one who does what the words say a little late, while the day goes on. Tools/unity.sh WalkCheck.Evening "WALKED"; EveningBare: the guide switched off.
     public static void Evening() => Through(2);
     public static void EveningBare() => Through(0);
@@ -1014,15 +1106,19 @@ public static partial class WalkCheck
         foreach (var key in new[] { "cast", "float", "hooked", "release", "notebook", "walk", "bait", "woke", "fed", "night", "bed", "look round", "run", "map", "rods" }) Hint.First(key);
         var camp = guide.Where("야영지").Value;
         Stand(camp + (guide.Where(Goals.Rest).Value - camp).normalized * 2, guide.Where(Goals.Stream).Value);
-        TakeRod(2); Play(2); player.GetComponent<Rods>().Swap(); Until(() => angler.Way == Tackle.Float && angler.Idle, 6); Step("the float in the hand again"); Play(1); Look(guide.Mark(Goals.Stream).Value + Vector3.up * 2); Play(2.5f); Shot("w1-float-for-the-brook");
+        TakeRod(2); Play(2); player.GetComponent<Rods>().Swap(); Until(() => angler.Way == Tackle.Float && angler.Idle, 6); Step("the float in the hand again"); Play(1); Look(guide.Mark(Goals.Stream).Value + Vector3.up * 2); Play(2.5f); player.GetComponent<SketchMap>().Glance(); GuideCheck.Page(player.GetComponent<SketchMap>(), guide, $"{folder}/w1-map-at-the-camp.jpg");
         var paths = guide.trails.SelectMany(t => t.at).ToArray();
-        foreach (var name in new[] { Goals.Stream, "폭포", "산속 온천", "잠긴 나무", "바람 고개", "거울 못", "대피소", "북벽" })
+        int On(Vector2 p) => Enumerable.Range(0, guide.trails.Length).OrderBy(t => guide.trails[t].at.Min(q => (q - p).sqrMagnitude)).First();
+        // These two are put on the map by their own Start, which does not run here.
+        SketchMap.Place("산정 호수", new Vector3(Tarn.Centre.x, Tarn.Level + 1, Tarn.Centre.y), Marks.Tarn, Tarn.Reach + 12, 900);
+        SketchMap.Place("산속 온천", new Vector3(Basins.Main.At.x, Basins.Main.Level, Basins.Main.At.y), Marks.Spring, reach: 30, seen: 600);
+        foreach (var name in new[] { Goals.Stream, "폭포", "산속 온천", "산정 호수", "잠긴 나무", "바람 고개", "거울 못", "대피소", "북벽" })
         {
             if (guide.Where(name) is not { } place) { Debug.Log($"WALK mark {name}: not awake here"); continue; }
             Stand(camp, place);
             guide.Hear(name);
             var there = Flat(place);
-            float metres = 0, wet = 0, off = 0, steep = 0, told = -1; int still = 0; bool shot = false;
+            float metres = 0, wet = 0, off = 0, steep = 0, told = -1, leap = 0; int still = 0; Vector3 worst = default; string leapt = "nowhere", deep = ""; Vector2? was2 = null;
             while (still < 3 && metres < 6000)
             {
                 guide.Step(1);
@@ -1035,15 +1131,74 @@ public static partial class WalkCheck
                 Stand(player.transform.position + new Vector3(step.x, 0, step.y), to + Vector3.up * 1.2f);
                 var p = player.transform.position;
                 metres += step.magnitude;
-                (wet, off, steep) = ((there - Flat(p)).magnitude < 30 ? wet : Mathf.Max(wet, WaterLevel.Still(p) - p.y), Mathf.Max(off, paths.Min(q => (q - Flat(p)).magnitude)), Mathf.Max(steep, Mathf.Abs(p.y - was) / Mathf.Max(step.magnitude, 0.1f)));
-                if (!shot && name is "바람 고개" && metres > told / 2) { shot = true; guide.Settle(false); Play(0.5f); Shot("w2-to-the-pass"); }
+                float up = Mathf.Abs(p.y - was) / Mathf.Max(step.magnitude, 0.1f);
+                if (up > steep) worst = p;
+                // How far the mark swings round at one step, and between which paths.
+                var set = ((System.Collections.IDictionary)Of(guide, "ways"))[name] is { } l ? Flat((Vector3)l.GetType().GetField("to").GetValue(l)) : there;
+                if (was2 is { } w && Vector2.Angle(set - Flat(p), w - Flat(p)) is var swing && swing > leap && (w - Flat(p)).magnitude > 8) (leap, leapt) = (swing, $"{p}, {(w - Flat(p)).magnitude:0} m off on path {On(w)} to {(set - Flat(p)).magnitude:0} m off on path {On(set)}");
+                if ((there - Flat(p)).magnitude >= 30 && WaterLevel.Still(p) - p.y > Mathf.Max(wet, 0.15f)) deep = $" at {p}";
+                was2 = set;
+                (wet, off, steep) = ((there - Flat(p)).magnitude < 30 ? wet : Mathf.Max(wet, WaterLevel.Still(p) - p.y), Mathf.Max(off, paths.Min(q => (q - Flat(p)).magnitude)), Mathf.Max(steep, up));
             }
-            Debug.Log($"WALK mark {name}: told {told:0} m, walked {metres:0} m, ends {(there - Flat(player.transform.position)).magnitude:0} m from it, in water {wet:0.0} m deep at the most, {off:0.0} m from the path, {steep:0.0} steep{(still >= 3 ? ", STANDS STILL" : "")}");
-            if (name == Goals.Stream) { Stand(place, camp); player.GetComponent<SketchMap>().Glance(); }
+            Debug.Log($"WALK mark {name}: told {told:0} m, walked {metres:0} m, ends {(there - Flat(player.transform.position)).magnitude:0} m from it, in water {wet:0.0} m deep at the most{deep}, {off:0.0} m from the path, {steep:0.0} steep at {worst} ({paths.Min(q => (q - Flat(worst)).magnitude):0.0} m from the path), the mark swings {leap:0} degrees at the most: {leapt}{(still >= 3 ? ", STANDS STILL" : "")}");
+            if (name == Goals.Stream) { Stand(place, camp); player.GetComponent<SketchMap>().Glance(); GuideCheck.Page(player.GetComponent<SketchMap>(), guide, $"{folder}/w2-map-at-the-brook.jpg"); }
         }
         Stand(camp, guide.Where(Goals.Stream).Value);
-        GuideCheck.Page(player.GetComponent<SketchMap>(), guide, $"{folder}/w3-map.jpg");
+        GuideCheck.Page(player.GetComponent<SketchMap>(), guide, $"{folder}/w3-map-back-at-the-camp.jpg");
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// The mark of a place one was told of a while ago, on the meadow half way to the pass at noon: looked at, and from 20 degrees aside. Tools/unity.sh WalkCheck.Told "WALKED"
+    public static void Told()
+    {
+        (W, H) = (2560, 1440);
+        Begin(12);
+        Save.Clock = () => Day.Clock;
+        Known(); Keep("slept", "rod");
+        var pass = guide.Where("바람 고개").Value;
+        var at = guide.trails.SelectMany(t => t.at).Where(p => (p - Flat(pass)).magnitude is > 260 and < 300).OrderBy(p => p.x).First();
+        Stand(new Vector3(at.x, 0, at.y), pass); guide.Hear("바람 고개"); Play(14);
+        var mark = guide.Mark("바람 고개").Value;
+        Look(mark + Vector3.up * 2); guide.Settle(false); Play(0.5f); Shot("t1-looked-at");
+        Look(player.transform.position + Quaternion.Euler(0, 20, 0) * (mark - player.transform.position) + Vector3.up * 2); guide.Settle(false); Play(0.5f); Shot("t2-aside");
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// Along the brook's path, without marks: which cairn ahead is in sight from every fifth metre, and how tall it stands in a picture 1440 high. Tools/unity.sh WalkCheck.Cairns "WALKED"
+    public static void Cairns()
+    {
+        (W, H) = (2560, 1440);
+        Begin(6.6f);
+        Save.Clock = () => Day.Clock;
+        Settings.Now.guide = 0; // in memory only
+        var brook = guide.Where(Goals.Stream).Value;
+        // As the marks go: the brook's path and then the fall's, to the pool.
+        var net = Of(guide, "net");
+        var way = net.GetType().GetMethod("To").Invoke(net, new object[] { Flat(brook) });
+        var from = (int?)net.GetType().GetMethod("From").Invoke(net, new[] { way, Flat(guide.Where("야영지").Value) });
+        var line = ((System.Collections.Generic.IEnumerable<Vector2>)net.GetType().GetMethod("Points").Invoke(net, new object[] { way, from.Value })).ToList();
+        var cairns = Object.FindObjectsByType<Transform>().Where(t => t.name == "cairn" && t.GetComponentInChildren<Renderer>()).Select(t => (t, b: t.GetComponentInChildren<Renderer>().bounds)).ToList();
+        float gone = 0, next = 0;
+        for (int i = 1; i < line.Count; i++)
+        {
+            gone += (line[i] - line[i - 1]).magnitude;
+            if (gone < next) continue;
+            next = gone + 5;
+            var ahead = (line[Mathf.Min(line.Count - 1, i + 10)] - line[i]).normalized;
+            Stand(new Vector3(line[i].x, 0, line[i].y), new Vector3(line[i].x + ahead.x * 20, 0, line[i].y + ahead.y * 20));
+            var eye = player.transform.position + Vector3.up * 1.65f;
+            var sight = cairns.Select(c =>
+            {
+                Vector3 top = c.b.center + Vector3.up * c.b.extents.y * 0.6f, to = top - eye;
+                float far = to.magnitude, side = Vector2.Angle(ahead, Flat(to));
+                bool open = !Physics.Raycast(eye, to / far, out var hit, far - 0.4f, ~0, QueryTriggerInteraction.Ignore) || hit.transform.IsChildOf(c.t);
+                return (far, side, open, px: c.b.size.y / far * H / 2 / Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2));
+            }).Where(c => c.far is > 4 and < 150 && c.side < 35).OrderBy(c => c.far).ToList();
+            var best = sight.FirstOrDefault(c => c.open);
+            Debug.Log($"WALK cairn at {gone,4:0} m {line[i]}: " + (best.far > 0 ? $"in sight {best.far:0} m ahead, {best.side:0} degrees aside, {best.px:0} px tall" : "NONE in sight") + $"; hidden nearer: {sight.Count(c => !c.open && (best.far == 0 || c.far < best.far))}");
+        }
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+        Settings.Now.guide = 2;
     }
 
     static Vector2 Flat(Vector3 p) => new(p.x, p.z);

@@ -47,7 +47,7 @@ public class Trails
     bool Clear(Vector2 from, Vector2 to, float first, float last)
     {
         float far = (to - from).magnitude;
-        for (float d = last; d < far - first; d += 3) if (barred(Vector2.Lerp(to, from, d / far))) return false;
+        for (float d = last; d < far - first; d += 1.5f) if (barred(Vector2.Lerp(to, from, d / far))) return false;
         return true;
     }
 

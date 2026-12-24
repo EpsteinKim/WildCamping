@@ -1017,7 +1017,7 @@ public partial class Angler
             if (cast.Wet && cast.Length > 12) Teach("long lift", "줄이 너무 길게 나가 있어 다 들어 올리지 못한다. 오른쪽 버튼으로 조금 감아 들인 뒤 던지세요");
             Threw?.Invoke(0.35f); lies = landed = drifted = false; hauled = 0; Strips = 0;
         }
-        if (!back && cast.Back) { Threw?.Invoke(0.3f + 0.5f * cast.Loaded); hauled = 0; }
+        if (!back && cast.Back) { Threw?.Invoke(0.3f + 0.5f * cast.Loaded); hauled = 0; } // why it fell in a heap: Guide.Flown
         if (hauled >= 0) hauled += dt;
         if (back && chase != null && chase.State != ChaseState.Taken) Lose();
 
@@ -1159,7 +1159,6 @@ public partial class Angler
             if (Brook.Level(at) > 0.3f) Hint.Once("drift", "파리가 물살에 저절로 흐르게 두세요. 줄이 늘어질 때만 오른쪽 버튼으로 조금 당기세요");
             else Hint.Once("drift", "파리를 물 위에 가만히 두세요. 오른쪽 버튼을 짧게 누르면 파리가 조금 움직입니다");
         }
-        if (down && Strips > 0 && cast.Length < FlyLine.Least + 0.8f) Hint.Once("fly short", "줄이 짧아 물고기가 오지 않는다. 왼쪽 버튼을 눌렀다 놓기를 두세 번 되풀이해 줄을 늘리세요");
         lies = down;
         if (!down || chase != null || drag > 0.35f || cast.Length < FlyLine.Least + 0.8f || waterAt - GroundAt(at) < 0.3f) return;
         // Evening and early morning are the hours of the hatch, when fish look up, on top of their being hungrier then.

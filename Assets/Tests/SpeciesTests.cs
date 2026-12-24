@@ -87,8 +87,9 @@ public class SpeciesTests
         foreach (var s in Species.All.Where(s => !s.spared))
             foreach (float kg in new[] { s.haunts.Min(h => h.small), s.haunts.Max(h => h.large) })
             {
-                // As HotStone cuts it: a small one whole, a larger one as two fillets.
-                bool whole = kg <= Platter.Whole;
+                // HotStone takes only a fish that lies on it whole; a longer one goes on the stick (its own tests).
+                if (kg > Platter.Whole) continue;
+                bool whole = true;
                 var on = new Platter();
                 var piece = new Platter.Piece { food = Food.Fish, kind = s.name, whole = whole, kg = whole ? kg : Mathf.Clamp(kg * 0.3f, 0.09f, 0.17f), slot = on.Free(whole) };
                 on.pieces.Add(piece);
@@ -160,6 +161,28 @@ public class SpeciesTests
         Debug.Log($"flick {sim.FloatPosition.z} m from the tip");
         Assert.That(splashed);
         Assert.That(sim.FloatPosition.z, Is.InRange(1.5f, 4.5f));
+    }
+
+    /// How far the float and the spoon fly for a load held so long (FishingSim.Pace), from a tip 3.5 m over the water: a click a few metres,
+    /// half a second some 8 to 10, 0.8 s some 13 to 16, the full load past 25. In play the tip lets go 2 m ahead of the angler.
+    [Test]
+    public void TheThrowGrowsWithTheLoad()
+    {
+        float Flies(float load)
+        {
+            var tip = new Vector3(0, 3.5f, 0);
+            var sim = new FishingSim(tip, 0, 1);
+            for (int i = 0; i < 60; i++) sim.Tick(1 / 60f, tip, 0, 0);
+            Assert.That(sim.Cast(new Vector3(0, 0.65f, 1).normalized * FishingSim.Pace(load)));
+            for (int i = 0; i < 600 && sim.FloatPosition.y > 0.02f; i++) sim.Tick(1 / 60f, tip, 0, 0);
+            return sim.FloatPosition.z;
+        }
+        float click = Flies(0.05f), half = Flies(0.45f), most = Flies(0.8f), full = Flies(1.1f);
+        TestContext.WriteLine($"click {click:0.0}, 0.45 s {half:0.0}, 0.8 s {most:0.0}, full {full:0.0} m from the tip");
+        Assert.That(click, Is.InRange(0.5f, 3));
+        Assert.That(half, Is.InRange(6, 9));
+        Assert.That(most, Is.InRange(10, 14.5f));
+        Assert.That(full, Is.GreaterThan(25));
     }
 
     [Test]

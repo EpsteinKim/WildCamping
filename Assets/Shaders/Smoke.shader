@@ -28,6 +28,7 @@ Shader "WildCamping/Smoke"
             float4 _SunWay;   // towards the sun
             float4 _Hearth;   // xyz: fire, w: candela
             float4 _HungPot;  // a pot over the fire (Pot): xyz its bottom, w its reach; 0 for none
+            float _Small;     // 1 the whole fire, below it one just lit: its smoke is a thread from the twigs, seen from the foot up (Campfire)
             float4 _Held;     // a fish held in the fire (Camper): xyz its middle, w its reach; 0 for none
 
             struct In { float3 p : POSITION; float4 colour : COLOR; float2 uv : TEXCOORD0; };
@@ -54,7 +55,8 @@ Shader "WildCamping/Smoke"
                 float overPot = _HungPot.w > 0 ? smoothstep(_HungPot.w + 0.15, _HungPot.w + 0.05, length(pot.xz)) * smoothstep(0.03, 0.08, pot.y) : 0;
                 float3 q = p * 0.55 - float3(0, _FireTime * 0.22, 0);
                 float puff = Grain(q) * 0.6 + Grain(q * 2.7) * 0.4;
-                float a = round * round * saturate((puff - 0.42 + round * 0.25) * 3);
+                float young = saturate((1 - _Small) * 1.5);
+                float a = round * round * saturate((puff - 0.42 + round * 0.25) * 3 + young);
                 // Steam is one torn veil, not balls: the noise, stretched upward into wisps, eats the edge of each disc, and it is gone half a metre up.
                 // (The noise is looked up at its own scale, never at one that changes from place to place: that drew fine combs and a straight edge.)
                 // Steam and breath (white, a touch blue: Pot, Flask, Warmth) take the torn look anywhere, not only over the pot: a cup's steam drifted off as balls.
@@ -67,12 +69,12 @@ Shader "WildCamping/Smoke"
                     a = lerp(a, steam, steamy);
                 }
                 a *= i.colour.a;
-                a *= saturate(behind * 2.5) * saturate(i.at.w * 3 - 0.3); // steam stands between the cook's eye (half a metre off) and the pot: it fades only within a hand of the eye
+                a *= saturate(behind * lerp(2.5, 15, young)) * saturate(i.at.w * 3 - 0.3); // steam stands between the cook's eye (half a metre off) and the pot: it fades only within a hand of the eye
                 // Down among the logs the soft edge leaves smoke only in the gaps between them, where it shows as pale panels: it rises clear of the wood first.
                 float3 low = p - _Hearth.xyz;
                 // Nor the smoke of a fish held in the fire: low among the logs, but it is how one sees the side below burn.
                 float byFish = _Held.w > 0 ? smoothstep(_Held.w * 2.5, _Held.w * 1.2, length(p - _Held.xyz)) : 0;
-                a *= lerp(lerp(1, smoothstep(0.3, 0.55, low.y), saturate(1.5 - length(low.xz) * 2)), 1, max(overPot, byFish));
+                a *= lerp(lerp(1, smoothstep(0.3, 0.55, low.y), saturate(1.5 - length(low.xz) * 2)), 1, max(young, max(overPot, byFish)));
                 if (a < 0.002) discard;
 
                 float3 v = -GetWorldSpaceNormalizeViewDir(i.world), up = float3(0, 1, 0);
@@ -84,7 +86,7 @@ Shader "WildCamping/Smoke"
                 // only darkened it, in patches by night.
                 float3 fire = lerp(float3(1, 0.4, 0.1), float3(1, 0.72, 0.48) * 3, overPot) * _Hearth.w / (dot(off, off) + 0.25) * 0.08;
                 // Close over a blaze at night it would be a white pillar that hides the camp: it stays orange and under the flame.
-                fire *= GetCurrentExposureMultiplier();
+                fire *= GetCurrentExposureMultiplier() * (1 + 9 * young); // the first thread stands in its small flame: by night it glows, or it is a dark stripe over the lit stones
                 fire /= 1 + fire.r / lerp(0.35, 1.6, overPot); // lit from below: an orange haze; the steam over a pot brighter than the broth under it, or it only dims it
                 return float4(i.colour.rgb * ((sky + sun) * GetCurrentExposureMultiplier() + fire) * a, a);
             }

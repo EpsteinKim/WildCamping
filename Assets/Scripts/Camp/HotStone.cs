@@ -155,7 +155,7 @@ public class HotStone : Chore
         // How the piece looked at is doing on its side down, plainly (CookingSim.Line), before what the keys do.
         string state = piece is { Herb: false, held: false } ? piece.Sim.Is == Doneness.Right ? (piece.turned ? piece.Sim.Left : piece.Sim.Right).Brown > 1.25f ? "다 익었고 아래쪽이 타기 직전입니다" : "다 익었습니다" : piece.Sim.Line(piece.turned).Replace("불에서 떼세요", "집어 내세요") : ""; // the stick's words; a piece on the stone is taken up, not drawn from the fire
         // A stone gone cool does not cook: the cook must know why, and that wood helps (the same words as at the fire).
-        if (state != "" && piece.Sim.Is != Doneness.Right && camper.fire.Sim.SlabHeat < 90 && camper.fire.Sim.Flame + camper.fire.Sim.Coals < 0.6f) state = "돌판이 식어 익지 않습니다. 장작을 더 넣으세요";
+        if (state != "" && piece.Sim.Is != Doneness.Right && camper.fire.Sim.SlabHeat < 90 && camper.fire.Sim.Flame + camper.fire.Sim.Coals < 0.6f) state = "돌판이 식어 익지 않습니다. 장작더미에서 장작을 가져와 모닥불에 넣으세요";
         string keys = use != "" && turn != "" ? use + "   " + turn : use + turn;
         return state != "" && keys != "" ? state + "   " + keys : state + keys;
     }

@@ -211,7 +211,7 @@ public class Camper : MonoBehaviour
     {
         if (meal >= 0 || sit is > 0 and < 1) return "";
         var kind = spot ? spot.kind : (CampSpot.Kind)(-1);
-        if (Cooking != null) return holdAge < 9 ? "아래쪽이 익으면 왼쪽 버튼을 길게 눌러 꼬치를 뒤집습니다   휠  멀리, 가까이" : kind == CampSpot.Kind.Fire ? fire.Sim.Lit ? cool > 12 ? fire.Sim.Flame < 0.15f && fire.Sim.Coals < 0.5f ? "불이 잦아들어 익지 않습니다. 장작을 더 넣으세요" : "불기운이 약해 익지 않습니다. 휠로 꼬치를 불 위에 맞추세요" : Cooking.Line(downLeft, true) : "불이 꺼졌습니다   E  꼬치 내려놓기"
+        if (Cooking != null) return holdAge < 9 ? "아래쪽이 익으면 왼쪽 버튼을 길게 눌러 꼬치를 뒤집습니다   휠  멀리, 가까이" : kind == CampSpot.Kind.Fire ? fire.Sim.Lit ? cool > 12 ? Dying ? "불이 잦아들어 익지 않습니다   E  꼬치를 내려놓고, 장작더미에서 장작을 가져와 넣으세요" : "불기운이 약해 익지 않습니다. 휠로 꼬치를 불 위에 맞추세요" : Cooking.Line(downLeft, true) : "불이 꺼졌습니다   E  꼬치 내려놓기"
             : Cooking.Is switch { Doneness.Raw => "아직 덜 익었습니다. 불을 보며 더 구우세요   E  그냥 먹기", Doneness.Burnt => "탔습니다   E  그래도 먹기", _ => "다 익었습니다   E  먹기" };
         if (log) return kind != CampSpot.Kind.Fire ? "모닥불을 보면 넣을 수 있습니다   E  장작 내려놓기" : fire.Sim.Logs.Count < FireSim.Most ? "E  장작 넣기" : "장작이 가득 찼습니다";
         return kind switch
@@ -232,7 +232,7 @@ public class Camper : MonoBehaviour
         {
             // Not while the fish is in the fire's reach: a stray press should not end the roast. Done on both sides it is no stray press.
             if (kind != CampSpot.Kind.Fire || Cooking.Is == Doneness.Right) { meal = 0; bitten = 0; holdAge = 99; }
-            else if (!fire.Sim.Lit) PutUp();
+            else if (!fire.Sim.Lit || cool > 12 && Dying) PutUp(); // or the hands were never free for the wood it asks for
         }
         else if (log)
         {
@@ -249,6 +249,9 @@ public class Camper : MonoBehaviour
         else if (kind == CampSpot.Kind.Seat) SitDown(spot);
         else if (seat) sitting = false;
     }
+
+    /// Too low to cook on wherever the stick is held: it wants wood.
+    bool Dying => fire.Sim.Flame < 0.15f && fire.Sim.Coals < 0.5f;
 
     /// There is kindling under the logs or in the pouch.
     bool Dry => fire.Sim.Kindling >= 0.5f || !pouch || pouch.Has(Food.Twigs);

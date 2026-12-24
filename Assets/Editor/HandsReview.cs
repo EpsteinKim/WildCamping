@@ -375,7 +375,7 @@ public static partial class HandsCheck
         // Not raised all the way: the edge sticks, and is worked loose.
         var waits = new[] { 0.5f, 0.9f, 0.65f, 0.3f, 0.25f, 0.12f, 0.95f, 0.45f };
         int frame = 0;
-        Strip("bare-axe", 8, _ => { if (frame == 1) CampLifeCheck.Look(top + Vector3.up * 0.34f); BarePlayed(waits[frame], frame is 3 or 4); frame++; });
+        Strip("bare-axe", 8, _ => { if (frame == 3) CampLifeCheck.Look(top + Vector3.up * 0.34f); BarePlayed(waits[frame], frame is 3 or 4); frame++; });
         (Wide, High, Columns) = (800, 600, 4);
     }
     static void BarePlayed(float s, bool hold) { Play(s, hold: hold); Lit(); }

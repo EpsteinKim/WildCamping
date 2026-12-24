@@ -400,7 +400,6 @@ public class Camper : MonoBehaviour
         bow = up < 0 ? holdAge / grabs : Mathf.MoveTowards(bow, 0, dt / 0.8f);
         onLog.Closed = holdAge / grabs;
         onLog.Regrip = (offPile, 1 - t);
-        onLog.Elbow = up < 0.1f ? (Hands.Shoulder(eye, 1) - onLog.Middle).normalized + Vector3.down * 0.15f : null; // straight from the shoulder: with the elbow out to the side the sleeve's upper end stood in the view
         underLog.Closed = Mathf.InverseLerp(0.2f, 0.75f, up);
         (Held[0], Held[1]) = (up > 0.2f ? underLog : null, onLog);
         // Across before the chest, its top a little towards the face, so that one sees the hand on it.

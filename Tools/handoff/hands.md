@@ -102,9 +102,9 @@ Mended since, by my own eyes beside the photographs only: R5, R6, R8, strip B 1 
 - A fish by the fire (`Fish.Firelit`, set by Bounce): the silver of its scales is all mirror and turning the colour down does not touch it, so a cream patch lay on a carp's cheek. There the metal goes down to a fifth and what glints is the film of water.
 
 ## At the camp (2026-12-25)
-- Hatchet (Chopper.cs): the log is set on the block with both hands in 0.95 s; is the blade stuck, the left hand stays on the log until 1.15 s, the blade is worked loose from 1.05 to 1.5 s with the elbow out to the right, or the sleeve hides the hand.
+- Hatchet (Chopper.cs): the arms do not reach the block from standing height, so the player bends down (`Stoop`) to set the log, both hands on its sides (`onRound`), and again while the left hand holds it to work a stuck blade loose. Then the elbow goes out to the right, or the sleeve hides the hand.
 - Pouring the pot out (Kettle.Pour): the bail stays upright in the right fist (`onPot` is on the bail), the pot turns in its ears, and the left hand pushes the hot bottom up with the spoon.
-- Taking a log (`Camper.Carry`): the elbow lies between shoulder and hand; out to the side the sleeve's upper end stood in the view.
+- Taking a log (`offPile` in Camper): aslant from above, up to 40 degrees towards the shoulder, and square across again as it is lifted. Taken square off the pile the wrist gave out and the shoulder came into view; so it does with `Elbow` set, which lets the shoulder go 30 cm.
 - Items: `BareAxe`, `BarePot`, `BareSeat`, `BareLog`, `CarpNet`, `Fitting`. Camp items and `Full` pictures of the lake in one run take over 12 GB: keep them apart.
 
 ## Lighting the fire (Camp/Matches.cs, 2026-12-24)

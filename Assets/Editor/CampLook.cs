@@ -100,6 +100,7 @@ public static class CampLook
             // As the game smooths its edges, over time: "game" in the name. The rest of the pictures do without, see above.
             bool played = w[0].Contains("game");
             (plain.antialiasing, plain.allowDynamicResolution) = (played ? HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing : HDAdditionalCameraData.AntialiasingMode.SubpixelMorphologicalAntiAliasing, played);
+            if (w[0].Contains("stick")) ((GameObject)PrefabUtility.InstantiatePrefab(CampBuilder.Model("stick"))).transform.SetPositionAndRotation(to + Vector3.forward * 0.77f, Quaternion.identity); // in the air, the end of its bark where one looks
             if (w[0].Contains("slab") && Object.FindAnyObjectByType<HotStone>() is { } stone) stone.slab.SetPositionAndRotation(stone.laid.position, stone.laid.rotation);
             if (w[0].StartsWith("burn"))
             {
@@ -126,7 +127,7 @@ public static class CampLook
             lantern.transform.GetChild(0).gameObject.SetActive(N(1) >= 24 && !w[0].StartsWith("moon"));
             Object.FindAnyObjectByType<Wind>().Blow(w[0].Contains("gale") ? 14 : Wind.Speed); // time stands still in the editor: only the lean shows, not the swing
             MirrorBuilder.Keep(cam); // or the water mirrors the bare sky: pale bands by moonlight
-            if (!w[0].Contains("woven")) BodyCheck.Still();
+            BodyCheck.Still();
             for (int i = 0; i < 30; i++)
             {
                 if (i % 10 == 0) MirrorBuilder.Fresh();

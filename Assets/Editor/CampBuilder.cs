@@ -645,6 +645,7 @@ public static class CampBuilder
             "log" or "split" or "rings" => Skin(name, name, white, 1, heat: "_CHARRED"),
             "coal" => Skin(name, name, white, 1, heat: "_CHARRED"),
             "branch" => Skin(name, "branch", white, 1, heat: "_CHARRED"),
+            "stick" => Skin(name, name, white, 1),
             "matches" => Skin(name, name, white, 1),
             "cord" or "rope" => Skin(name, "cord", white, 1),
             "ash" => Skin(name, name, white, 0.05f), // dry as dust

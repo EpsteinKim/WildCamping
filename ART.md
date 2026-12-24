@@ -262,6 +262,13 @@ What did not:
 - Weathered wood is darker than one thinks: .12 linear for silver grey. At .23 it stood white beside dark water, because the eye opens for the water.
 - Water on wood: HDRP's detail map, red .11 and blue .92, its two scales driven from 0 to 1 by the game. Detail albedo acts by its square: .5 - .31 was hardly seen.
 
+## Ash, sooty pot, roasting stick (2026-12-25)
+- **A thing that looks woven or streaked only in pictures taken without playing was moved before the picture.** No frame ends there, so it counts as moving in every one and the smoothing over time drags it: 12 mm of lift made cloth of the ash. `BodyCheck.Still()` before the first render; tell it from a fault of the model by one picture with and one without smoothing over time.
+- Ash is powder first: flakes of 1 to 9 mm half sunk in it, char crumbs up to a centimetre, earth showing through in places, soot against the stones. With 74,000 flakes on top it was torn paper from the seat, with 38,000 under a film of powder it is ash.
+- **Soot lies in the picture, by height and angle on the pot:** closed below, thinning out in grains (a hard edge reads as camouflage), a brown breath over it, a few runs where it boiled over. It takes away the metal; what is left above is the scan's own brass.
+- **Light added by hand must ask for the metal.** Fire light laid on by colour alone paints brass like clay; on metal it shows only where the flames would stand in the mirror. Break it with the flames' own noise, climbing at their pace.
+- A whittled stick: bark ends in a slant of 5 cm round the stick with two slivers, half a millimetre of step in the normals, 2 mm of brown bast, blade marks every 8 cm. One picture of 2048 by 512, the length in two rows, gives 35 px/cm.
+
 ## Lures (2026-12-24)
 - One picture set of 512 px for both lures (Tools/make_tackle.py, `lures_d/n/m.png`): colour, brass, nickel, lacquer and glass eye differ in the mask, so a lure is one material plus the common steel, and the minnow its clear lip. Before: eight materials without pictures and twice the triangles.
 - Paint that runs from back to belly: blend by the angle round the body with a wide step, then break the edge with noise. A step along the height of the mesh gives the ruled edge.

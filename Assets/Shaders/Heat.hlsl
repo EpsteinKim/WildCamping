@@ -363,7 +363,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // although its browning (the sim's) is still low; read from above at noon it was grey dough. The look only, up to golden.
     float onStone = step(_Eaten.w, -0.5);
     // The side above has cooked 0 (the stone does not cook through), so only what lay on it turns: golden by the time the game says done (0.75).
-    brown = lerp(brown, max(brown, lerp(0.4, 0.8, cutPiece) * smoothstep(0.35, 0.8, flank.y)), onStone * (1 - cutPiece * step(0.5, _Spine.y))); // a steak's face lay flat on it all over: golden brown (at 0.4 it read cream at noon)
+    brown = lerp(brown, max(brown, lerp(0.4, 0.95, cutPiece) * smoothstep(0.35, 0.8, flank.y)), onStone * (1 - cutPiece * step(0.5, _Spine.y))); // a steak's face lay flat on it all over: golden brown (at 0.4 it read cream at noon)
     brown *= lerp(1, 0.86 + 0.28 * Grain(p * _Low.w * 2.2 + 3), cutPiece); // seared on the stone the crust is even, darker only at the edges: wider, the flesh went pale with black blotches like granite
     // A whole fish keeps its markings through the fire: the skin dulls to tan and the spots stay dark, then it all goes gold and brown over them.
     float whole = 1 - cutPiece;

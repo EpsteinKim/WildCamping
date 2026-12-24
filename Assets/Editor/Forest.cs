@@ -85,6 +85,8 @@ public static class Forest
                 }
                 else if (gap > 1.9f) { float old = 0.78f + 0.32f * R(); (t.prototypeIndex, t.rotation) = (0, open - front + R() - 0.5f); t.heightScale *= old; t.widthScale *= old * (0.88f + 0.3f * R()); } // as high as one another they stood like a fence
                 else { t.prototypeIndex = 1; float thick = R(); t.widthScale *= 0.76f + 0.72f * thick * thick; }
+                // In the open on nearly all sides a spruce keeps its boughs all round, hanging to the grass, and hides its trunk: the young model, grown up. Turned to one side, a lone one stood there with a bare trunk.
+                if (t.prototypeIndex == 0 && gap > 4) (t.prototypeIndex, t.heightScale, t.widthScale) = (2, t.heightScale * 1.6f, t.widthScale * 1.75f);
                 count[t.prototypeIndex]++;
                 t.lightmapColor.a = ways.Count < 2 ? GroundCover.Lone : shaped;
                 trees[i] = t;

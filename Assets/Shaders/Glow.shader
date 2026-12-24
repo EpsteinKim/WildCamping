@@ -7,7 +7,7 @@ Shader "Hidden/WildCamping/Glow"
     #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/RenderPass/CustomPass/CustomPassCommon.hlsl"
 
     float4 _GlowColour, _GlowRing; // the alpha is its strength; the ring's place and radius
-    float _GlowTall; // half the straight side of an upright ring, in metres; below 0 the ring lies flat on the water, below -1.5 in pieces, raised towards the eye
+    float _GlowTall; // half the straight side of an upright ring, in metres; below 0 the ring lies flat on the water, below -1.1 filled, below -1.5 in pieces, raised towards the eye
     float _GlowThrough; // how strongly hidden parts show, 0 but while looking round
     TEXTURE2D(_GlowCut);
     TEXTURE2D(_GlowLand); // the heights of the terrain, how to find a place in them, and how to read them
@@ -149,7 +149,7 @@ Shader "Hidden/WildCamping/Glow"
             float4 RingFrag(Point i) : SV_Target
             {
                 float r = length(float2(i.p.x, max(abs(i.p.y) - i.side, 0))), w = max(fwidth(r), 1e-4), off = abs(r - 1);
-                float edge = saturate(1.6 - off / w), dark = saturate(1 - off / (w * 5)) * (i.side > 0 ? 0.6 : 0.35), fill = saturate(1 - r) * 0.12;
+                float edge = saturate(1.6 - off / w), dark = saturate(1 - off / (w * 5)) * (i.side > 0 ? 0.6 : 0.35), fill = r > 1 ? 0 : _GlowTall < -1.1 && _GlowTall > -1.5 ? 0.35 : (1 - r) * 0.12;
                 float k = _GlowColour.a * Clear(uint2(i.at.xy), i.at.w, 0.6, _GlowTall < -1.5 ? 0.7 : _GlowThrough);
                 if (_GlowTall < -1.5) k *= smoothstep(0.15, 0.2, abs(frac(atan2(i.p.y, i.p.x) * 1.2732) - 0.5)); // eight pieces
                 return float4(_GlowColour.rgb * (edge * 1.15 + fill), saturate(edge + dark * (1 - edge) + fill * 0.3)) * k;

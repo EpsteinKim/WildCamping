@@ -1198,6 +1198,9 @@ public static class PlacesBuilder
         Debug.Log($"PATHS {graded} steep places graded, {gone.Count} stones out of the way, steepest {line.Max(p => Vector3.Angle(Slope(p), Vector3.up)):0}");
     }
 
+    /// 0 on the hearth, 1 where the rows of a strip, a metre apart, no longer reach into its ring of stones: every way begins at the fire, 5 cm over the ground, and its gravel came up through the ashes.
+    internal static float OffFire(Vector2 p) => Object.FindAnyObjectByType<Campfire>() is { } fire ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.8f, 1.6f, (Flat(fire.transform.position) - p).magnitude)) : 1;
+
     static void Seat(string only)
     {
         var data = ground.terrainData;
@@ -1211,7 +1214,7 @@ public static class PlacesBuilder
         }
         // Where the pond runs over there is no path, or its strip and the water cut each other into shreds. On bare rock feet leave little: only some grit, with gaps.
         var spill = GameObject.Find("Spill").GetComponent<MeshFilter>().sharedMesh.vertices.Where((_, i) => i % 5 == 2).Select(Flat).ToArray();
-        float Trod(Vector3 p) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.7f, 1.5f, spill.Min(s => (s - Flat(p)).magnitude))) * (1 - 0.4f * Share(p, 2, 5));
+        float Trod(Vector3 p) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.7f, 1.5f, spill.Min(s => (s - Flat(p)).magnitude))) * (1 - 0.4f * Share(p, 2, 5)) * OffFire(Flat(p));
         var firs = data.treeInstances.Where(t => t.prototypeIndex < 3).Select(t => (at: Flat(At(t)), reach: GroundCover.Needles(t))).ToArray();
         foreach (var path in Object.FindObjectsByType<MeshFilter>().Where(f => f.name is "path" or "far path" && f.transform.parent.name.StartsWith("Path " + only)))
         {

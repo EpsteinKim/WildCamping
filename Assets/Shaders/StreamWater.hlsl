@@ -181,14 +181,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #ifdef WARM
     bent = min(bent, 1 - _ScreenSize.zw); // beyond the last pixel there is no depth, and the water would look bottomless
 #endif
-    float there = LinearEyeDepth(LoadCameraDepth(saturate(bent) * _ScreenSize.xy), _ZBufferParams) - own;
 #ifndef WARM
-    UNITY_BRANCH if (there > 0.02 && there < 0.7 * through) // a hand before the bed: bent only as far as the hand lies, or it has a second edge
-    {
-        bent = lerp(posInput.positionNDC, bent, there / through);
-        there = LinearEyeDepth(LoadCameraDepth(saturate(bent) * _ScreenSize.xy), _ZBufferParams) - own;
-    }
+    UNITY_BRANCH if (own < 8 && through > 0.05) bent = FirstMet(posInput.positionNDC, bent, own, through);
 #endif
+    float there = Behind(bent, own);
     if (there < 0.02) { bent = posInput.positionNDC; there = through; }
     float ray = length(posInput.positionWS) / max(own, 0.01), path = there * ray, deep = path * max(V.y, 0.05);
     float3 bed = SampleCameraColor(bent, 0);

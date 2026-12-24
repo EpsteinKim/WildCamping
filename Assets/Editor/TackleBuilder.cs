@@ -34,7 +34,8 @@ public static class TackleBuilder
         Forest.Rock("rotten", "dead_tree_trunk");
         forage.wood = Scaled("Assets/World/rotten_look.prefab", "wood", 0.42f);
         // Torn open on one side; the pale heartwood is that of the pieces that lie about it (PlacesBuilder).
-        var heart = AssetDatabase.LoadAssetAtPath<Material>("Assets/World/rotten_heart.mat") ?? throw new System.IO.FileNotFoundException("rotten_heart.mat");
+        var heart = AssetDatabase.LoadAssetAtPath<Material>("Assets/World/rotten_heart.mat") ?? AssetDatabase.LoadAssetAtPath<Material>("Assets/World/camp_split.mat") // the checks put the tackle into worlds built before that wood was made
+            ?? throw new System.IO.FileNotFoundException("rotten_heart.mat");
         foreach (var r in forage.wood.GetComponentsInChildren<Renderer>()) r.sharedMaterials = new[] { r.sharedMaterials[0], heart };
         EditorUtility.SetDirty(forage.wood);
         forage.blade = Blade();

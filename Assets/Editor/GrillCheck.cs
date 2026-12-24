@@ -252,6 +252,7 @@ public static class GrillCheck
             fire.Begin();
             Object.FindAnyObjectByType<Pot>().Begin();
             typeof(Boat).GetMethod("Awake", Own).Invoke(Object.FindAnyObjectByType<Boat>(), null);
+            camper.stickShape = CampBuilder.Model("stick"); // nor may it know the peeled stick
             camper.Begin();
             var hands = player.GetComponent<Hands>();
             hands.Setup();

@@ -46,6 +46,16 @@ void Soak(float wet, float up, float soft, inout float3 colour, inout float smoo
     smoothness = lerp(smoothness, max(smoothness, gloss * lerp(0.73, 1, saturate(up))), wet);
 }
 
+// Wet stone, by the same numbers wherever it lies (Ground, Path, WetBed, Boulder). The palest are the most porous and darken most: rained on they lay there like chalk.
+float Porous(float3 colour) { return lerp(1, 0.68, saturate(dot(colour, 0.333) * 4 - 0.5)); }
+// What its film mirrors straight on. Day.cs raises the sky's light on matt things twofold but not in mirrors: with water's own 0.04 the sheen drowned and wet pebbles looked dry. Far off it is all slant, and there more of it was frost.
+// Boulders take 0.4 of it: their broad tops went milky. By day only (callers give wet * ByDay()): the fire's light is not raised, and by it stones were tinfoil.
+// `trees`: among them it mirrors dark boughs, not the sky: slabs in the wood shone white.
+float Sheen(float wet, float up, float away, float trees) { return 0.04 + 0.07 * wet * (1 - trees) * smoothstep(0.3, 0.9, up) * smoothstep(45, 12, away); }
+float Boughs(float trees) { return 1 - 0.85 * trees; }
+// The lichen and dirt on stones among trees drink like soil. Only half as bright as dry they lay in the wet wood like paving, three times as bright as the moss.
+float Lichened(float trees) { return lerp(1, 0.5, trees); }
+
 // How smooth a wet surface still is where its relief is finer than a pixel and breaks the mirror up.
 float Broken(float smoothness, float3 n)
 {

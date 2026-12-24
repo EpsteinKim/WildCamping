@@ -128,11 +128,11 @@ Shader "WildCamping/Fall"
                     float2 r = float2(q.x * cos(spin) - q.y * sin(spin), q.x * sin(spin) + q.y * cos(spin));
                     p += (across * r.x + up * r.y) * size;
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
-                    o.p = p; o.uv = float4(c, 2, (burst ? 0.55 : high ? 0.13 : 0.24) * smoothstep(0, 0.12, t) * pow(1 - t, 1.6) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5) * (ledge ? 1 - smoothstep(60, 160, far) : 1)); // from afar a bluish bar across the white thread
+                    o.p = p; o.uv = float4(c, 2, (ledge ? 0.25 : burst ? 0.55 : high ? 0.13 : 0.24) * smoothstep(0, 0.12, t) * pow(1 - t, 1.6) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5) * (ledge ? 1 - smoothstep(60, 160, far) : 1)); // from afar a bluish bar across the white thread
                     o.more = float4(a.y * 7, size, burst ? 0.5 : 1.4, 0);
                     // Droplets send most of the light on the way it goes: against the sun the mist glows.
                     o.light = Light(p.y - _FallFoot.y, view, o.sky) * (0.8 + 3 * pow(saturate(dot(view, _FallWay.xyz)), 5));
-                    if (burst) o.sky *= 1 + 1.4 * (1 - t); // still water more than air, and as white as what falls
+                    if (burst && !ledge) o.sky *= 1 + 1.4 * (1 - t); // still water more than air, and as white as what falls
                     return o;
                 }
                 {
@@ -199,7 +199,8 @@ Shader "WildCamping/Fall"
                     float3 across = normalize(cross(float3(0, 1, 0), v));
                     float side = saturate(0.8 + 1.5 * (slope.x * dot(_FallWay.xyz, across) + slope.y * _FallWay.y));
                     float thin = 1 + 1.4 * (1 - deep) * pow(saturate(dot(v, _FallWay.xyz)), 6), full = saturate(deep * 1.4);
-                    light = i.light * side * lerp(0.6, 1.25, full) * thin + i.sky * lerp(1.9, 3.3, full) * (1 + 0.8 * slope.y);
+                    light = i.light * side * lerp(0.6, 1.25, full) * thin + i.sky * lerp(1.4, 2.5, full) * (1 + 0.8 * slope.y);
+                    light *= pow(SkyShare(), 0.65); // by night it stood there as if lit from within: 76 times the rock behind it, by day 28 times
                     // Glassy and dark where it bends over the lip, white once air is in it.
                     float glass = 1 - smoothstep(0.08, 0.6, t + 0.35 * (c.z - 0.5));
                     a *= lerp(1, 0.55, glass);

@@ -55,6 +55,7 @@ public static class StoneBed
     /// Every stone there is. Call it after the last change to the ground and its trees: whenever the list of trees is set anew, they are put back on the ground's height.
     public static void Settle(Terrain ground)
     {
+        PlacesBuilder.Follow(ground);
         int let = 0, gone = 0;
         // From below upwards, for some lie on others.
         foreach (var g in Object.FindObjectsByType<LODGroup>().Where(g => Stone.IsMatch(g.name) && g.GetComponentInChildren<MeshRenderer>().bounds.size.y > 0.35f).OrderBy(g => g.transform.position.y))

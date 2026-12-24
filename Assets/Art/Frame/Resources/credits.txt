@@ -30,7 +30,6 @@
 
 "Dragonfly" by 7SkyArtist, https://sketchfab.com/3d-models/3cbbe9177ae24f1a8ca953ca7eb8bb86, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, resized, rigged.
 
-"ヤチウグイ Yachi Swamp Minnow" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/139f0262fd324edc8fcedfd0d94f01e8, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, rigged.
 
 "Water Step Splashes (Yo Frankie!)" by Blender Foundation, https://opengameart.org/content/water-step-splashes-yo-frankie, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modified: filtered, mixed with other splashes, level changed.
 "Surface of Yakisugi" by japanese_craft_construction, https://commons.wikimedia.org/wiki/File:Surface_of_Yakisugi.jpg, licensed under CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/). Modified: cropped, made to repeat, turned into maps of cracks, ash and slope, and laid on the coals.

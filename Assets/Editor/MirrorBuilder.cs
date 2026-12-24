@@ -41,6 +41,8 @@ public static class MirrorBuilder
 
     internal static void Reflect(WaterSurface water, float reach, Terrain ground)
     {
+        // At one's feet HDRP's 0.95 smeared the sun over 2.5 degrees, a white blotch; now it breaks into small sharp glints. From 100 m on it is as rough as before, for waves too small to be drawn there.
+        (water.startSmoothness, water.smoothnessFadeStart, water.smoothnessFadeDistance) = (0.98f, 4, 596);
         var go = new GameObject(water.name + " mirror", typeof(ReflectionProbe), typeof(HDAdditionalReflectionData));
         var probe = go.GetComponent<HDAdditionalReflectionData>();
         probe.influenceVolume.shape = InfluenceShape.Box;

@@ -1,15 +1,22 @@
 using UnityEngine;
 
-/// Plain legs and shoes on the wall until real ones exist. It only reads the sim, so deleting it breaks nothing. The arms are in Hands.
+/// The climber's own body on the wall, below the arms: a jacket gathered under a belt, trousers from Tools/make_trousers.py, whose folds follow the bend of the knee, over plain shoes. It only reads the sim, so deleting it breaks nothing. The arms are in Hands.
 [DefaultExecutionOrder(61)]
 [RequireComponent(typeof(Climber))]
 public class StandInLegs : MonoBehaviour
 {
-    public Material sleeve, shoe;
+    public GameObject left, right, trunk;
+    public Material trousers, shoe, jacket, belt;
+
+    const float Thigh = 0.45f, Shin = 0.44f;
+    static readonly float[] Bent = { 0, 45, 90, 118 }; // the shapes of the cloth, bend_45 and on
 
     Climber climber;
     GameObject root;
+    Transform body;
+    readonly SkinnedMeshRenderer[] cloth = new SkinnedMeshRenderer[2];
     readonly Transform[] thigh = new Transform[2], shin = new Transform[2], shoes = new Transform[2];
+    Quaternion thighRest, shinRest;
 
     void Start() => Setup();
     void LateUpdate() => Draw();
@@ -17,13 +24,21 @@ public class StandInLegs : MonoBehaviour
     public void Setup()
     {
         climber = GetComponent<Climber>();
+        if (!left) return; // a world saved before there were trousers
         root = new GameObject("Stand-in legs");
         for (int h = 0; h < 2; h++)
         {
-            thigh[h] = Part(Tube(0.085f, 0.06f, 0.44f, 1), sleeve);
-            shin[h] = Part(Tube(0.058f, 0.042f, 0.43f, 1), sleeve);
+            var leg = Instantiate(h == 0 ? left : right, root.transform, false);
+            cloth[h] = leg.GetComponentInChildren<SkinnedMeshRenderer>();
+            cloth[h].sharedMaterial = trousers;
+            cloth[h].updateWhenOffscreen = true; // its box is that of the straight leg
+            foreach (var t in leg.GetComponentsInChildren<Transform>())
+                if (t.name == "thigh") (thigh[h], thighRest) = (t, t.rotation);
+                else if (t.name == "shin") (shin[h], shinRest) = (t, t.rotation);
             shoes[h] = Part(Tube(0.046f, 0.036f, 0.19f, 0.8f), shoe);
         }
+        body = Instantiate(trunk, root.transform, false).transform;
+        foreach (var r in body.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = r.name == "belt" ? belt : jacket;
         root.SetActive(false);
     }
 
@@ -38,8 +53,11 @@ public class StandInLegs : MonoBehaviour
 
     public void Draw()
     {
+        if (!root) return;
         root.SetActive(climber.Climbing);
         if (!climber.Climbing) return;
+        var spine = climber.Spine;
+        body.SetPositionAndRotation(climber.Sim.Hips, Quaternion.LookRotation(Vector3.ProjectOnPlane(-climber.Sim.Out, spine), spine));
         for (int h = 0; h < 2; h++)
         {
             int side = h == 0 ? -1 : 1;
@@ -51,13 +69,23 @@ public class StandInLegs : MonoBehaviour
             var heel = sole - toe * 0.13f + normal * 0.038f;
             shoes[h].SetPositionAndRotation(heel, Quaternion.LookRotation(toe, normal));
             var ankle = heel + toe * 0.02f + normal * 0.05f;
-            var knee = HandShape.Middle(hip, ankle, 0.45f, 0.44f, sim.Out * 0.5f + sim.Right * side + Vector3.up * 0.3f);
-            Span(thigh[h], hip, knee, sim.Out);
-            Span(shin[h], knee, ankle, sim.Out);
+            var hint = sim.Out * 0.5f + sim.Right * side + Vector3.up * 0.3f;
+            var knee = HandShape.Middle(hip, ankle, Thigh, Shin, hint);
+            var front = Vector3.ProjectOnPlane(hint, ankle - hip); // where the kneecap looks
+            Hang(thigh[h], thighRest, hip, knee, front);
+            Hang(shin[h], shinRest, knee, ankle, front);
+            float bend = Vector3.Angle(knee - hip, ankle - knee);
+            for (int i = 1; i < Bent.Length; i++)
+                cloth[h].SetBlendShapeWeight(i - 1, 100 * (bend < Bent[i] || i == Bent.Length - 1 ? Mathf.InverseLerp(Bent[i - 1], Bent[i], bend) : Mathf.InverseLerp(Bent[i + 1], Bent[i], bend)));
         }
     }
 
-    static void Span(Transform bone, Vector3 from, Vector3 to, Vector3 up) => bone.SetPositionAndRotation(from, Quaternion.LookRotation(to - from, up));
+    /// The model hangs down with its kneecap forward.
+    static void Hang(Transform bone, Quaternion rest, Vector3 from, Vector3 to, Vector3 front)
+    {
+        Vector3 up = (from - to).normalized;
+        bone.SetPositionAndRotation(from, Quaternion.LookRotation(Vector3.ProjectOnPlane(front, up), up) * rest);
+    }
 
     /// A round tapering bone along z with rounded ends; `flat` squeezes it along y.
     static Mesh Tube(float start, float end, float length, float flat)

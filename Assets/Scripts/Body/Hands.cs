@@ -12,7 +12,7 @@ public class Hands : MonoBehaviour
     enum Job { Crank, Butt, Water, Strip, Unhook, Free, Fit, Neck, Net, Tail, Rest, Held }
     const float Idle = 1.2f; // seconds until a left hand with nothing to do goes down out of the view
 
-    readonly HandPose onRod = new(), onCrank = new(), onButt = new(), onLine = new(), belly = new(), onPalm = new(), inFork = new(), onNeck = new(), photo = new(), onNet = new(), letGo = new(), now = new(), from = new(), holding = new(), fist = new();
+    readonly HandPose onRod = new(), onCrank = new(), onButt = new(), onLine = new(), belly = new(), onPalm = new(), inFork = new(), onNeck = new(), photo = new(), stout = new(), onNet = new(), letGo = new(), now = new(), from = new(), holding = new(), fist = new();
     Arm[] arms;
     Angler angler;
     Climber climber;
@@ -36,7 +36,7 @@ public class Hands : MonoBehaviour
     public void Setup()
     {
         arms = new[] { Instantiate(left), Instantiate(right) };
-        foreach (var a in arms) { Bounce.On(a); a.gameObject.SetActive(false); }
+        foreach (var a in arms) { a.Bind(); Bounce.On(a); a.gameObject.SetActive(false); }
         angler = GetComponent<Angler>();
         climber = GetComponent<Climber>();
         camper = GetComponent<Camper>();
@@ -80,7 +80,7 @@ public class Hands : MonoBehaviour
                 else continue;
                 arms[i].Pose(holding);
             }
-        if (climbing) for (int i = 0; i < 2; i++) arms[i].Pose(climber.Hands[i]);
+        for (int i = 0; i < 2; i++) { if (climbing) arms[i].Pose(climber.Hands[i]); arms[i].Join(climbing ? climber.Chest(2 * i - 1) : null); }
         if (fishing) Fish(dt);
     }
 
@@ -197,7 +197,7 @@ public class Hands : MonoBehaviour
             made.Set(target);
             var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
             made.Rotation = level * target.Rotation;
-            for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 4 * angler.LineOpen + 7 * angler.LetRun * angler.Gripping; // and give as a fish draws the line through them
+            for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 4 * angler.LineOpen + (f == 0 ? 2 : 7) * angler.LetRun * angler.Gripping; // and give as a fish draws the line through them, the thumb hardly
             made.Wrist = Vector3.Lerp(angler.LineHand, angler.LineGrip, angler.Gripping) + level * target.Wrist; // a fish on, it holds the line below the rod hand's finger
         }
         // In the view's own space: turning the head must not drag the hand behind. Time, pace and bow of the way are those of people who reach (Tools/hands/mocap.py),
@@ -223,7 +223,14 @@ public class Hands : MonoBehaviour
         // Winding, the elbow stays out at the left side and the wrist gives for it. Under a fish it gives a little too: quite in line, the sleeve lay level across the view.
         Reach(made, -1, true, bow, job == Job.Water ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * Vector3.Slerp(new(-0.4f, -0.75f, -0.53f), new(-0.96f, -0.15f, -0.2f), angler.InArms || angler.Palmed ? 0 : inAir), 0.4f) : job == Job.Crank ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * (angler.Way == Tackle.Fly ? new Vector3(-0.8f, -0.2f, -0.56f) : new Vector3(-0.55f, -0.6f, -0.58f)), 0.45f) : job == Job.Net ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.35f, 0.35f, -0.87f), angler.Topped) : null);
         arms[0].Pose(made);
+        threads = Mathf.MoveTowards(threads, job == Job.Strip && crossed > 0.85f ? 1 : 0, dt / 0.15f);
+        if (threads == 0) return;
+        HandShape.Finger(made, -1, 1, joints, turns);
+        angler.Thread(joints[1], joints[2], turns[1] * Vector3.down, threads);
     }
+    float threads;
+    readonly Vector3[] joints = new Vector3[4];
+    readonly Quaternion[] turns = new Quaternion[3];
 
     /// From the rod that stands in its place to the next one: the fingers open, the hand goes over and closes again.
     void Exchange(HandPose to, float e)
@@ -406,7 +413,15 @@ public class Hands : MonoBehaviour
             var fish = angler.Caught;
             float middle = (size.y + size.z) / 2, half = (size.z - size.y) / 2;
             var back = angler.FishGrip * Vector3.up;
-            if (angler.InArms) Grips.Under(photo, side, half); else Grips.Lying(photo, side, half);
+            if (angler.InArms) Grips.Under(photo, side, half); else
+            {
+                Grips.Lying(photo, side, half); Grips.Stouts(stout, side, half);
+                float wide = Grips.Stout(half, size.x);
+                Mix(photo, stout, Mathf.Min(1, wide));
+                for (int f = 1; f < 5; f++) photo.Bend[f, 0] -= Mathf.Max(0, wide - 1) * (30 - 7 * f); // a catfish is widest at the head, under the first finger
+                float little = wide > 1 ? Mathf.Max(0, 3 - 2 * wide) : wide; // the belly of a char or carp reaches back to the little finger, a catfish's ends before it
+                photo.Bend[4, 0] -= 16 * little; photo.Bend[4, 1] += 6 * little;
+            }
             if (!angler.InArms) { photo.Thumb = Quaternion.Euler(25, 0, 0) * photo.Thumb; photo.Bend[0, 1] += 35; photo.Bend[0, 2] += 35; } // up over its back, where the angler sees it: the photograph was taken from the side
             Round(photo, photo, 1, (angler.InArms ? angler.Cradle : fish.position - fish.forward * (angler.InHandAt * length)) + back * middle, fish.forward, back);
             Mix(to, photo, inAir);

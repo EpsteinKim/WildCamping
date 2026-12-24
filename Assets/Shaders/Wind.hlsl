@@ -96,6 +96,7 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
 }
 
 #include "Assets/Shaders/SkyShare.hlsl"
+#include "Assets/Shaders/Pine.hlsl"
 void GreyAtNight(inout SurfaceData surfaceData, inout BuiltinData builtinData)
 {
     float3 was = max(surfaceData.baseColor, 0.002);
@@ -133,6 +134,7 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     // Moss climbs out of the litter, higher on some sides, first in the cracks. Far cards come here too, and the pixel does not know their keyword: only bark keeps the thickness of 1.
     if (_Thickness > 0.9)
     {
+        if (_Thickness < 0.97) Pine(input, surfaceData, builtinData);
         float3 up = input.positionRWS - GetObjectToWorldMatrix()._m03_m13_m23;
         // The scales stand out more towards the foot, where they are oldest and lift at the rim.
         float old = saturate(1.1 - up.y / 1.8);

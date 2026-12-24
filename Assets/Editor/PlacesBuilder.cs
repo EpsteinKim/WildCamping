@@ -65,7 +65,9 @@ public static class PlacesBuilder
         Summit(Page);
 
         data.SetAlphamaps(0, 0, paint);
+        var before = data.treeInstances;
         data.SetTreeInstances(trees.ToArray(), true);
+        FloorBuilder.Regrow(data, before);
 
         var places = root.gameObject.AddComponent<Places>();
         places.player = player.transform;
@@ -213,8 +215,8 @@ public static class PlacesBuilder
         wall.AddComponent<MeshCollider>().sharedMesh = Part(wall, "LOD1");
         Tint(Sites.Pass, 1.9f, Litter, 0.85f);
         var fire = Sites.Pass + new Vector2(2.9f, 0.5f);
-        var ring = Model("firering", (n, _) => n == "stone" ? Stones(n, null) : n == "ash" ? Plain("ash", new Color(0.3f, 0.29f, 0.28f), 0.05f) : Plain("char", new Color(0.025f, 0.023f, 0.022f), 0.2f));
-        ring.transform.SetPositionAndRotation(On(fire, 0.01f), Quaternion.identity);
+        var ring = Model("firering", Stones);
+        ring.transform.SetPositionAndRotation(On(fire, 0.01f), Lie(ground, fire));
         Lods(ring, 0.3f, 0.1f, 0.02f);
         Tint(fire, 1.4f, Pebble, 0.8f);
         Stone("dead_tree_trunk", fire + new Vector2(0.3f, 1.7f), 8, 0.85f);
@@ -406,9 +408,9 @@ public static class PlacesBuilder
             {
                 float t = s / (wide - 1f) * 2 - 1;
                 var q = line[i] + new Vector2(-d.y, d.x) * t * half;
-                float y = Y(q.x, q.y) + 0.05f * (1 - t * t) - 0.015f;
+                float y = Y(q.x, q.y) + 0.02f + 0.02f * (1 - t * t);
                 verts.Add(new Vector3(q.x, i < 7 ? Mathf.Max(y, Mathf.Min(Sites.PondLevel - 0.02f, y + 0.1f)) : y, q.y));
-                uv.Add(new Vector2(t * half * 0.4f, -i * 0.24f));
+                uv.Add(new Vector2(t / 2 + 0.5f, -i * 0.45f));
                 if (i == 0 || s == 0) continue;
                 int a = i * wide + s;
                 tris.AddRange(new[] { a, a - 1, a - wide, a - 1, a - wide - 1, a - wide });
@@ -421,9 +423,16 @@ public static class PlacesBuilder
         mesh.RecalculateBounds();
         AssetDatabase.CreateAsset(mesh, World + "Spill.asset");
         var wet = Skin("spill", null, "Ground/rock_n.jpg", 0.94f);
-        wet.SetColor("_BaseColor", new Color(0.02f, 0.025f, 0.025f, 0.5f));
+        wet.SetColor("_BaseColor", new Color(0.02f, 0.025f, 0.025f, 0.8f));
         wet.SetFloat("_NormalScale", 0.9f);
         wet.SetFloat("_SurfaceType", 1);
+        // It thins out to both sides. Where it dived into the ground instead, the corners of both cut it off like broken glass.
+        var thin = new Texture2D(64, 4, TextureFormat.RGBA32, true, false) { wrapModeU = TextureWrapMode.Clamp };
+        thin.SetPixels(Enumerable.Range(0, 256).Select(i => new Color(1, 1, 1, Mathf.SmoothStep(0, 1, (1 - Mathf.Abs(i % 64 / 31.5f - 1)) * 1.8f))).ToArray());
+        thin.Apply();
+        AssetDatabase.CreateAsset(thin, World + "Spill edge.asset");
+        wet.SetTexture("_BaseColorMap", thin);
+        wet.SetFloat("_EnableBlendModePreserveSpecularLighting", 0); // else the sky lies blue on what is thinned out as well
         HDMaterial.ValidateMaterial(wet);
         var go = new GameObject("Spill", typeof(MeshFilter), typeof(MeshRenderer), typeof(Trickle));
         go.transform.SetParent(root, false);
@@ -473,6 +482,18 @@ public static class PlacesBuilder
         Weight(Top(seat, at), 0.06f);
         var tin = Model("can", (n, _) => Skin("can_rusted", "can_rusted_d.jpg", "can_rusted_n.jpg", 0.3f));
         tin.transform.SetPositionAndRotation(On(at + new Vector2(0.45f, 0.1f)), Quaternion.Euler(0, 50, 0));
+        onTop.Clear();
+        foreach (Transform t in root)
+            if ((Flat(t.position) - at).magnitude < 0.8f) { var under = t == tin.transform ? Flat(t.position) : at; onTop.Add((t, under, t.position.y - Y(under.x, under.y))); }
+    }
+
+    static readonly List<(Transform thing, Vector2 under, float up)> onTop = new();
+
+    /// The builders of the climb and the tarn take half a metre of ground away beside the summit's cairn: the page there, its stone and the can come down with it.
+    internal static void Follow(Terrain terrain)
+    {
+        ground = terrain;
+        foreach (var (thing, under, up) in onTop) if (thing) thing.position = new Vector3(thing.position.x, Y(under.x, under.y) + up, thing.position.z);
     }
 
     // ---------------------------------------------------------------- building blocks
@@ -483,7 +504,33 @@ public static class PlacesBuilder
         m.EnableKeyword("_TWIGS"); // read once RainBuilder has given it the Wet shader
         return m;
     }
-    static Material Stones(string name, Material _) => Skin("stone", "Cover/rock_moss_set_02_d.jpg", "Cover/rock_moss_set_02_n.jpg", 0.2f);
+    /// Looks of what others left (Tools/make_rest.py), kept as stone, ash and rest.mat, where the island's and the tarn's rings find them.
+    internal static Material Stones(string name, Material _)
+    {
+        if (name == "rest") return Skin("rest", "rest_d.jpg", "rest_n.jpg", 0.15f);
+        if (name != "ash")
+        {
+            var stone = Skin("stone", "Cover/rock_moss_set_02_d.jpg", "Cover/rock_moss_set_02_n.jpg", 0.2f);
+            Forest.Boulder(stone);
+            return stone;
+        }
+        // The camp's ash after some rains: matted down.
+        var ash = Plain("ash", new Color(1.0f, 0.97f, 0.93f), 0.05f);
+        ash.shader = Shader.Find("HDRP/Lit"); // RainBuilder's own does not know what validation has to set
+        foreach (var (map, file) in new[] { ("_BaseColorMap", "ash_d.png"), ("_NormalMap", "ash_n.jpg"), ("_MaskMap", "ash_m.png") }) ash.SetTexture(map, AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/" + file));
+        ash.SetFloat("_NormalScale", 0.4f);
+        ash.SetFloat("_AlphaCutoffEnable", 1);
+        ash.SetFloat("_AlphaCutoff", 0.5f);
+        HDMaterial.ValidateMaterial(ash);
+        return ash;
+    }
+
+    /// Turned as the ground lies there.
+    internal static Quaternion Lie(Terrain land, Vector2 at)
+    {
+        var q = land.transform.InverseTransformPoint(new Vector3(at.x, 0, at.y)) / land.terrainData.size.x;
+        return Quaternion.FromToRotation(Vector3.up, land.terrainData.GetInterpolatedNormal(q.x, q.z));
+    }
 
     static Material Skin(string name, string colour, string normal, float smoothness)
     {
@@ -681,6 +728,9 @@ public static class PlacesBuilder
         ("foot of the wall", Sites.Foot, new Color(1, 0.3f, 0.8f)), ("cliff", Flat(ClimbBuilder.Before(ground, camp)), new Color(0.9f, 0.9f, 0.4f)),
     };
 
+    internal static Vector2 Log, Slab;
+    internal static float LogTurn;
+
     /// Dry ground beside the brook, on the camp's side.
     static Vector2 Bank(in Brook.Node k, Vector2 camp, float dry = 6)
     {
@@ -812,6 +862,23 @@ public static class PlacesBuilder
             var fork = joins + (at - joins).normalized * 1.6f + aside.normalized * 1.2f;
             if (name != "lake stand" && !cairns.Exists(c => (c - fork).sqrMagnitude < 36)) cairns.Add(fork);
             foreach (var p in way) { Tint(p, 1.5f, Litter, 0.3f); Clear(p, 2.5f); }
+            // Here bait lies for certain (Forage), beside the way where one sees it while walking: whoever has the marks turned off would otherwise find none.
+            if (name == "brook stand") Slab = at;
+            if (name == "lake stand")
+            {
+                // On soil, where worms are, not on the shingle; lying across the view of one who comes from the camp, on dark ground where nothing grows, against an old trunk that is seen from the tent.
+                float Soil(Vector2 p) { int x = (int)((p.x / Landscape.Size + 0.5f) * paint.GetLength(1)), z = (int)((p.y / Landscape.Size + 0.5f) * paint.GetLength(0)); return paint[z, x, Grass] + paint[z, x, Litter]; }
+                var (step, side) = Enumerable.Range(1, steps - 1).SelectMany(i => new[] { (i, 1f), (i, -1f) }).Where(o => (way[o.i] - camp).magnitude > 5)
+                    .OrderBy(o => Mathf.Abs(o.i - steps * 0.5f) - 40 * Mathf.Min(0.6f, Soil(way[o.i] + Aside(o.i) * o.Item2 * 1.7f))).First();
+                Vector2 Aside(int i) => Vector2.Perpendicular((way[i] - way[i - 1]).normalized);
+                Log = way[step] + Aside(step) * side * 1.7f;
+                var ahead = way[step - 1] - way[step];
+                LogTurn = Mathf.Atan2(ahead.x, ahead.y) * Mathf.Rad2Deg + 70;
+                Stone("dead_tree_trunk", Log + Aside(step) * side * 1.3f, LogTurn - 50, 0.8f);
+                Tint(Log + Aside(step) * side * 0.6f, 2.2f, Litter, 0.95f);
+                for (int i = 0; i < 49; i++) if (new Vector2(i % 7 - 3, i / 7 - 3).magnitude < 3.3f) bare.Add(Vector2Int.FloorToInt((Log + new Vector2(i % 7 - 3, i / 7 - 3) * 0.4f) * 2));
+                log.Write($"| bait {Log} ");
+            }
             Vector2 to = (water - at).normalized, stick = at + to * 0.5f + new Vector2(to.y, -to.x) * 0.45f;
             var rest = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Tackle/tackle.fbx").transform.Find("rest").gameObject, root);
             rest.name = "Forked stick";
@@ -928,6 +995,11 @@ public static class PlacesBuilder
             mesh.RecalculateBounds();
             EditorUtility.SetDirty(mesh);
         }
+        // The pond's overflow was laid on the ground as it was before Refine.
+        var spill = GameObject.Find("Spill").GetComponent<MeshFilter>().sharedMesh;
+        spill.vertices = spill.vertices.Select((v, i) => i < 7 * 5 ? v : On(Flat(v), 0.02f + 0.01f * (2 - Mathf.Abs(i % 5 - 2)))).ToArray();
+        spill.RecalculateNormals();
+        EditorUtility.SetDirty(spill);
         Physics.SyncTransforms();
         var gone = new HashSet<GameObject>();
         for (int i = 1; i < line.Count; i++)
@@ -965,13 +1037,18 @@ public static class PlacesBuilder
             mesh.colors = mesh.vertices.Zip(mesh.colors, (v, c) => { float g = Share(v, Pebble, 2, 5, 4); return new Color((c.r - 0.75f * c.b * Mathf.SmoothStep(0, 1, g * 2 - 0.6f)) * Trod(v), g, Share(v, 4), Shade(v)); }).ToArray();
             mesh.vertices = mesh.vertices.Zip(mesh.colors, (v, c) => (v, c)).Select((p, i) => On(Flat(p.v), path.name != "path" ? 0.12f : 0.05f + Rim[i % 7] * (1 - p.c.g))).ToArray();
             if (path.name == "path") mesh.vertices = Clear(mesh.vertices, mesh.colors, mesh.triangles);
-            mesh.RecalculateNormals();
-            // Trodden hollow, deepest under firs; over gravel it lies flat. Mostly in how the light falls on it: a rim as high as it seems would show the strip's own triangles against the ground.
-            var (at, tint) = (mesh.vertices, mesh.colors);
-            mesh.normals = mesh.normals.Select((n, i) => (n - (at[i / 7 * 7 + 6] - at[i / 7 * 7]).normalized * (Fall[i % 7] * (1 - tint[i].g) * (0.5f + 0.5f * tint[i].a))).normalized).ToArray();
+            Lit(mesh, data);
             mesh.RecalculateBounds();
             EditorUtility.SetDirty(mesh);
         }
+    }
+
+    /// Trodden hollow, deepest under firs; over gravel it lies flat. Mostly in how the light falls on it: a rim as high as it seems would show the strip's own triangles against the ground.
+    /// Where the strip ends it is lit as the ground is: tilted there, it was cut out of the floor along a dark line when the sun stood low.
+    internal static void Lit(Mesh mesh, TerrainData data)
+    {
+        var (at, tint) = (mesh.vertices, mesh.colors);
+        mesh.normals = at.Select((p, i) => (data.GetInterpolatedNormal(p.x / Landscape.Size + 0.5f, p.z / Landscape.Size + 0.5f) - (at[i / 7 * 7 + 6] - at[i / 7 * 7]).normalized * (Fall[i % 7] * (1 - tint[i].g) * (0.5f + 0.5f * tint[i].a))).normalized).ToArray();
     }
 
     /// Lifts the trodden middle where a hump of the ground came through between its corners: dark splinters lay on the path.
@@ -990,7 +1067,7 @@ public static class PlacesBuilder
     }
 
     /// Across a path, from rim to rim: metres it rises, and the slope it is lit with.
-    static readonly float[] Rim = { -0.02f, 0.02f, 0.01f, -0.01f, 0.01f, 0.02f, -0.02f }, Fall = { 0.35f, 0.05f, -0.45f, 0, 0.45f, -0.05f, -0.35f };
+    static readonly float[] Rim = { -0.02f, 0.02f, 0.01f, -0.01f, 0.01f, 0.02f, -0.02f }, Fall = { 0, 0.1f, -0.45f, 0, 0.45f, -0.1f, 0 };
 
     /// Where a way passes close by the trunk of a fir the back of a root shows across it, in three places at most and 12 m apart. Both ends go down into the earth (Tools/make_roots.py).
     static void Roots(Vector2[] trunks)

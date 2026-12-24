@@ -40,7 +40,14 @@ public class Climber : MonoBehaviour
     Vector3 ease, sway;
     float yaw, pitch, roll, clock, asking; // asking: seconds F is held and no piton goes in
     bool driven; // one went in, or none is left, since F was pressed
-    bool near, told;
+    bool near;
+    float climbed, risen, top, easing, idle; // seconds on rock since the first lesson was learnt; W held; how high the hips have been; how long the way down is spoken of
+    readonly bool[] aimed = new bool[2];
+    /// For the guide: the hold a hand would take where the eyes rest, and whether it lies out of reach.
+    public Hold Aim { get; private set; }
+    [System.NonSerialized] public bool AimFar;
+    float seek;
+    string fell; // why, in the words for the next time
     float haul;
 
     void Start()
@@ -153,6 +160,8 @@ public class Climber : MonoBehaviour
             }
         if (e is ClimbEvent.Grab or ClimbEvent.Step) Voices.Play(touches, at, e == ClimbEvent.Grab ? 0.16f : 0.28f, 1, 1.15f);
         if (e == ClimbEvent.Slip) Voices.Play(touches, at, 0.6f, 1, 0.8f);
+        if (e == ClimbEvent.Slip && strength == 1) Off(Sim.Limbs[(Sim.Limbs[0].At - at).sqrMagnitude < (Sim.Limbs[1].At - at).sqrMagnitude ? 0 : 1]);
+        if (e == ClimbEvent.Grab) fell = null;
         if (e is ClimbEvent.PitonStrike or ClimbEvent.PitonPulled) Voices.Play(strikes, at, 0.8f, 2, 1.2f + 0.1f * Sim.PitonDepth);
         if (e == ClimbEvent.NoPiton) Say("피톤(쇠못)이 남지 않았다. 박힌 것을 바라보고 F를 누르고 있으면 뺍니다");
         if (e == ClimbEvent.Bump) sway += Vector3.ClampMagnitude(eye.InverseTransformVector(Sim.Out), 1) * Mathf.Min(0.05f, strength * 0.01f);
@@ -236,8 +245,7 @@ public class Climber : MonoBehaviour
         roll = 0;
         ease = from - EyeAt();
         foreach (var g in Hands) g.Wrist = from - Vector3.up * 0.5f;
-        if (!told) Say("왼쪽 / 오른쪽 버튼을 누른 채 바라보고, 놓으면 그 손으로 잡습니다");
-        told = true;
+        (top, easing, fell, over) = (Sim.Hips.y, 0, null, false);
         return true;
     }
 
@@ -262,19 +270,18 @@ public class Climber : MonoBehaviour
         clock += dt;
         input.Eye = eye.position;
         input.Look = eye.forward;
+        if (Sim.State == ClimbState.OnWall) both = input.Left && input.Right && !input.Feet;
         bool driving = Sim.PitonHand >= 0 && Sim.Limbs[Sim.PitonHand].Time < ClimbSim.Struck, pulling = Sim.Pulled != null;
         Sim.Tick(dt, input);
         if (Sim.State is ClimbState.Standing or ClimbState.Dead) { Leave(); return; }
+        if ((seek -= dt) < 0) { seek = 0.1f; Aim = Sim.State == ClimbState.OnWall && Sim.PitonHand < 0 && Settings.Now.guide > 0 && Sim.Seek(out var hold, out AimFar) ? hold : default; }
 
         // The view: carried by the hips, breathing, rolling a little with the lean, shaking when the grip goes.
         float tremble = 0;
         for (int i = 0; i < 2; i++) tremble = Mathf.Max(tremble, Tremble(i));
         Grope(dt);
-        if (Mathf.Min(Sim.Limbs[0].Strength, Sim.Limbs[1].Strength) < 0.5f) Hint.While("tired", "팔이 떨린다. 두 손으로 큰 턱을 잡고 가만히 매달리면 힘이 돌아온다");
-        // One thing at a time, by the seconds spent on rock: the hands were told at the first touch.
-        if (clock > 7) Hint.While("climb feet", "Shift 와 버튼  발 옮기기.  발로 서면 팔이 덜 지칩니다");
-        if (clock > 22) Hint.While("climb lean", "W S  몸 올리고 내리기   A D  옆으로 기울이기   바닥 가까이에서 E  내려서기");
-        if (clock > 40) Hint.While("climb piton", "갈라진 바위틈을 보고 F를 누르고 있으면 도끼로 다섯 번 쳐 피톤(쇠못)을 박습니다. 떨어지면 거기 건 줄이 잡아 줍니다");
+        Teach(dt, input);
+        if (climbed > 30) Hint.While("climb piton", "갈라진 바위틈을 보고 F를 누르고 있으면 도끼로 다섯 번 쳐 피톤(쇠못)을 박습니다. 떨어지면 거기 건 줄이 잡아 줍니다");
         driven = input.Piton && (driven || Sim.PitonHand >= 0 || Sim.Carried == 0);
         float asked = asking;
         asking = input.Piton && !driven ? asking + dt : 0;
@@ -292,6 +299,52 @@ public class Climber : MonoBehaviour
         for (int i = 0; i < 2; i++) Arm(i, dt);
         Rope();
     }
+
+    /// One thing at a time, each until it has been done: a hand, then the body after it. Then by the seconds spent on rock.
+    void Teach(float dt, ClimbInput input)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            var l = Sim.Limbs[i];
+            if (l.State == LimbState.Reaching) aimed[i] = l.Hold.Found && i != Sim.PitonHand;
+            else if (l.On && aimed[i]) { aimed[i] = false; if (l.Hold.Point != l.Last.Point) Hint.Done("climb hand"); }
+        }
+        risen = Hint.Told("climb hand") && input.Rise > 0 ? risen + dt : risen;
+        if (risen > 1) Hint.Done("climb rise");
+        top = Mathf.Max(top, Sim.Hips.y);
+        over = Sim.State == ClimbState.Mantling;
+        if (over) Hint.Done("climb top");
+        if (Sim.State != ClimbState.OnWall) return;
+        float strength = Mathf.Min(Sim.Limbs[0].Strength, Sim.Limbs[1].Strength);
+        // On the way down, or wanting to be: the ground is under the feet and cannot be seen.
+        easing = input.Rise < 0 || Sim.Hips.y < top - 0.4f ? 3 : easing - dt;
+        bool reaching = Sim.Limbs[0].State == LimbState.Reaching || Sim.Limbs[1].State == LimbState.Reaching;
+        bool low = easing > 0 && Sim.Low;
+        if (low && Sim.Hips.y < top - 0.4f) Hint.Done("climb down");
+        if (!reaching && low) Hint.Offer("E  내려서기");
+        else if (strength < 0.35f && !Hint.Told("rested")) Hint.Offer("팔 힘이 거의 없다. 깊은 턱에 두 손을 걸고, 움직이지 말고 쉬세요");
+        else if (!reaching && !Hint.Told("climb hand")) Hint.Offer("왼쪽 버튼을 누른 채 더 높은 턱을 바라보고, 놓으면 왼손이 잡습니다.  오른쪽 버튼  오른손");
+        else if (!reaching && !Hint.Told("climb rise")) Hint.Offer("W를 누르고 있으면 몸이 올라간다. 그러면 더 높은 턱에 손이 닿습니다");
+        else if (!reaching && input.Rise < 0 && !Hint.Told("climb down")) Hint.Offer("내려가려면 S로 몸을 낮춘 채, 어깨 아래의 턱으로 한 손씩 옮기세요");
+        // Hanging there at a loss, until the top has been reached once: eight seconds, and again after half a minute.
+        idle = reaching || input.Rise != 0 || input.Lean != 0 || strength < 0.6f ? 0 : idle + dt;
+        if (Hint.Told("climb rise") && !Hint.Told("climb top") && idle > 12 && (idle - 12) % 30 < 8) Hint.Offer("왼쪽 버튼  왼손   오른쪽 버튼  오른손   W  몸 올리기   S  몸 낮추기, 내려가기");
+        if (strength < 0.5f) { tired = true; Hint.While("tired", "팔이 떨린다. 두 손으로 큰 턱을 잡고 가만히 매달리면 힘이 돌아온다"); }
+        else if (tired && strength > 0.8f)
+        {
+            tired = false;
+            Hint.Done("tired");
+            if (Hint.First("rested")) Say("팔 힘이 돌아왔다. 다시 오를 수 있습니다");
+        }
+        if (!Hint.Told("climb rise")) return;
+        climbed += dt;
+        if (climbed > 3) Hint.While("climb feet", "발은 저절로 따라온다. Shift 와 버튼으로 발을 직접 디디면 팔이 덜 지칩니다");
+        if (climbed > 16) Hint.While("climb lean", "A D  옆으로 기울이기   내려갈 때는 S로 몸을 낮추고 낮은 턱을 잡습니다. 바닥이 가까우면 E  내려서기");
+    }
+    bool tired, both, over; // both: the two hands held out at once; over: the edge, onto a ledge or the top
+
+    /// Why the hands came off, and what to do the next time.
+    void Off(Limb l) => fell = l.Strength < 0.3f ? "팔 힘이 다해 손이 풀렸다. 팔이 떨리면 깊은 턱에 두 손으로 매달려 쉬었다 가세요" : "턱이 얕아 손이 미끄러졌다. 더 깊은 턱을 잡고, W로 발에 체중을 실으세요";
 
     float groping; // seconds a hand or foot has been held out to where it cannot hold
     void Grope(float dt)
@@ -373,11 +426,14 @@ public class Climber : MonoBehaviour
         }
         else pose.Wrist += swung[i] *= Mathf.Exp(-12 * dt);
 
-        // A bent arm starts beside or behind the eyes, never in front of them, or one looks into the sleeve.
-        float ahead = Vector3.Dot(pose.Shoulder - eye.position, eye.forward) + 0.12f;
-        if (ahead > 0)
+        // An arm starts behind the eyes, never in front of them, or one looks into the sleeve. Looking down, behind them is up, and the shoulder hung in the middle
+        // of the view, a round ball before the upper arm: there it goes out over the lower edge.
+        float half = Settings.Now.fieldOfView * 0.5f * Mathf.Deg2Rad, low = Mathf.InverseLerp(0, -0.5f, eye.forward.y);
+        var away = Vector3.Slerp(-eye.forward, -eye.up * Mathf.Cos(half) - eye.forward * Mathf.Sin(half), low);
+        float shown = Mathf.Lerp(0.12f, 0.075f, low) - Vector3.Dot(pose.Shoulder - eye.position, away);
+        if (shown > 0)
         {
-            var back = pose.Shoulder - eye.forward * ahead;
+            var back = pose.Shoulder + away * shown;
             pose.Shoulder = pose.Wrist + Vector3.ClampMagnitude(back - pose.Wrist, HandShape.UpperArm + HandShape.Forearm - 0.01f);
         }
 
@@ -408,6 +464,11 @@ public class Climber : MonoBehaviour
     /// How far the middle of a sleeve stays from the small window, 10 cm before the eye, through which the picture is seen: nearer than a sleeve is
     /// thick (7 cm), the window cuts it open and one looks into it.
     public static float Gap(HandPose pose, Transform eye) => Mathf.Min(Nearest(pose.Shoulder, pose.Elbow, eye, out _), Nearest(pose.Elbow, Cuff(pose), eye, out _));
+
+    /// The way the back goes from the hips to the shoulders, 38 cm up it. The chest keeps behind the eye, or it would hide the feet.
+    public Vector3 Spine => Vector3.up * 0.38f + Sim.Out * Mathf.Max(-0.1f, Vector3.Dot(Sim.Eye - Sim.Hips, Sim.Out) + 0.05f);
+    /// Where the jacket's side is at the height of the armpit.
+    public Vector3 Chest(int side) => Sim.Hips + Spine * 1.1f + Sim.Right * (side * 0.12f);
 
     const float Clear = 0.085f;
     static Vector3 Cuff(HandPose pose) => Vector3.Lerp(pose.Elbow, pose.Wrist, 0.85f); // the hand itself stays on the rock, however near
@@ -503,8 +564,12 @@ public class Climber : MonoBehaviour
         ease = dead ? Vector3.zero : transform.InverseTransformVector(seen - eye.position);
         body.enabled = !dead;
         Tackle(true);
-        if (dead) { falls.Die(); return; }
+        if (Sim.Drop > 0.5f) fell ??= both ? "두 손을 함께 떼어 떨어졌다. 손은 한 번에 하나씩 옮기세요" : "손을 놓아 떨어졌다. 한 손은 늘 바위를 잡고 있으세요"; else fell = null;
+        if (dead) { falls.Die(fell); return; }
         walker.enabled = true;
+        if (fell != null) Hint.Explain(fell);
+        else if (over && Physics.Raycast(eye.position + Vector3.up, -Sim.Out, 3)) Hint.Once("climb ledge", "중간 턱에 올라섰다. 위쪽 바위로 다가가 E를 누르면 이어서 오릅니다. 걸어 내려가는 길은 꼭대기에 있습니다");
+        else if (over) Hint.Once("climb over", "꼭대기에 섰다. 내려갈 때는 뛰어내리지 말고, 뒤쪽 비탈로 돌아서 걸어 내려가세요");
         falls.Land(Sim.Drop);
     }
 

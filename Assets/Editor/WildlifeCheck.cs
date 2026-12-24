@@ -200,6 +200,30 @@ public static class WildlifeCheck
         Debug.Log("WILDLIFE SHOT");
     }
 
+    /// The two kinds of little fish from where one stands and close, and one of them as its flank flashes: four pictures.
+    public static void Little()
+    {
+        Open(1600, 900, true);
+        var edge = home; while (w.GroundAt(edge) > -0.62f) edge.x -= 0.25f;
+        Look(home + Vector3.up * 1.65f, edge); Spawn();
+        Object.FindAnyObjectByType<Day>().Show(36); Wildlife.Hour = () => 12; Save.Clock = () => 36;
+        for (int i = 0; i < 40; i++) cam.Render();
+        foreach (var (shoal, name) in new[] { (w.Get<Shoal>(), "minnow"), ((Shoal)w.Get<Smelt>(), "smelt") })
+        {
+            shoal.Settle(edge + Vector3.back * 1.5f); Run(4);
+            Vector3 Middle() => shoal.fish.Aggregate(Vector3.zero, (a, f) => a + f.at) / shoal.fish.Count;
+            // How far the water hides them is reckoned from where the eye is: it needs a moment there.
+            for (int i = 0; i < 6; i++) { var c = Middle(); Look(new Vector3(c.x + 1.6f, 1.5f, c.z + 0.3f), c, 45); Run(0.3f); }
+            Shot("little-" + name + "-1-eye", 12);
+            Shoal.Fish flat = null;
+            for (int i = 0; i < 1800 && flat == null; i++) { var c = Middle(); Look(c + new Vector3(0.4f, 0.9f, 0.2f), c, 40); Run(1 / 60f); flat = shoal.fish.FirstOrDefault(f => Mathf.Abs(Mathf.DeltaAngle(0, f.body.transform.eulerAngles.z)) > 55); }
+            if (flat == null) { Debug.Log("WILDLIFE no flank turned in 30 s"); flat = shoal.fish[0]; }
+            Look(flat.at + new Vector3(0.25f, 0.55f, 0.1f), flat.at, 40); Shot("little-" + name + "-2-flash", 8);
+            Debug.Log($"WILDLIFE little {name}: {shoal.fish.Count} fish, tris {string.Join("/", flat.body.GetComponentsInChildren<SkinnedMeshRenderer>().Select(r => r.sharedMesh.triangles.Length / 3))}, materials {flat.body.GetComponentsInChildren<SkinnedMeshRenderer>().SelectMany(r => r.sharedMaterials).Distinct().Count()}");
+        }
+        Debug.Log("WILDLIFE SHOT");
+    }
+
     /// Every kind at once: how long one tick takes, and that nothing breaks over some minutes with a walker about.
     public static void Cost()
     {

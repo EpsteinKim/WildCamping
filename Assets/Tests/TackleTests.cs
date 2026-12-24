@@ -935,4 +935,15 @@ public class TackleTests
         Assert.That(bend, Is.InRange(0, 0.55f));
         TestContext.WriteLine($"{above} m: hoop {hoop.Value.z:0.00} m out, bent {bend:0.00} m");
     }
+
+    /// Standing in the lake the hand takes the pole further down, so that the hoop, bent 35 degrees to it, still lies on the water and not on its edge.
+    [Test]
+    public void TheHoopLiesOnTheWaterForOneWhoStandsInIt([Values(0.2f, 0.5f, 0.9f)] float deep)
+    {
+        var grip = Vector3.up * (1.65f - deep + NetReach.Hand.y);
+        var hoop = NetReach.Hoop(grip, 0.015f, Vector3.forward, 1.699f, out float bend);
+        Assert.That(hoop, Is.Not.Null, $"{deep} m deep");
+        Assert.That(hoop.Value.z, Is.GreaterThan(0.6f), "out from the body");
+        Assert.That(Mathf.Atan2(grip.y - bend - 0.015f, hoop.Value.z) * Mathf.Rad2Deg, Is.GreaterThan(24), "the slope of the pole");
+    }
 }

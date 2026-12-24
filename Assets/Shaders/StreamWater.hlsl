@@ -6,7 +6,6 @@ SAMPLER(sampler_StreamNoise);
 #ifndef WARM
 float4 _FallFoot, _FallRight, _FallFace, _FallSun, _FallShade; // see Fall.shader
 #endif
-float _LightNet; // how strongly the sun draws its net on the beds, set by Day.cs
 float4 _Brook; // x: how much water comes down, 1 on a dry day; y: seconds; z: seconds that go faster when more comes down; w: how brown it runs after rain
 float4 _RiseRings[8]; // rises on running water, set by Rings.cs: xy the middle on the map, carried by the current; z seconds since, below 0 none; w metres it spreads to
 float _RiseForce[8];

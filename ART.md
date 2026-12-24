@@ -69,6 +69,10 @@ What did not:
 - **Bake with every other object hidden:** two meshes in the same place darken each other in blotches.
 - **Thin cloth in grazing sun shows black blotches of its own shadow.** ClothShade casts the tent's shadow from a copy 15 cm along the light.
 - **Saplings sweep in one or two long bends.** Noise every 30 cm made worms of the tent poles.
+- **A wall of stones is laid, not strewn** (Tools/make_rest.py): scans pressed flat, each put where most is missing, turned and shifted until the gaps under it are smallest, and let down until a fifth of its underside is in the stones below. Resting on its one highest point, every stone hovered.
+- **What lies behind gaps needs a core:** daylight through a hollow cairn gave it away at once.
+- **Soot on ring stones by the colours of their points** (red 0.05 on the side to the fire); the splashed earth of Boulder.hlsl hid it until it stayed off what is that dark.
+- `customdata_custom_splitnormals_clear` on a scan before thinning it, or the far model keeps normals that point into the stone.
 - **Finished props whose sources are gone:** Tools/mend_lods.py mends their far levels in the FBX itself.
 - **Still pictures in the editor (CampLook):** wait for the sky's readback (AsyncGPUReadback.WaitAllRequests), or shade is black; turn TAA and dynamic resolution off, or speckled ghosts of other frames stay. The old Lake scene wears old materials: dress what you photograph. When something looks wrong, first render once with those off.
 - **What stands on a flat picture of pebbles looks cut off** at the ground, however good it is. Three stones of 11 to 19 cm round each foot (CampBuilder.Footed, the forest's stones at their last look, one mesh) end that.
@@ -110,6 +114,14 @@ What did not:
 - HDRP lets wet rock under an overhang mirror the open sky: white frost on every edge. Take specularOcclusion down by the normal's height (WetWall.hlsl). Pictures in the editor have neither the falling water nor the wetness of rain unless RockScan.Look sets them.
 - Moss: grain in its colour squared and twice in its normal; even so it reads as paint on smooth steep faces.
 - Give the judging agent the sheet without any word of what was changed. It was right about the ribs and the ledge when I was content.
+- **Scans that run through each other can be made one skin** (Tools/make_wall_skin.py, a trial on p01, 2026-12-24, not in the game): what light reaches from the front on a grid of 3.5 cm, smoothed only within 9 cm of a crossing, thinned to the old number of triangles. The paper corners and hard patches of colour at arm's length are gone. Smoothed within 16 cm it was wax. But hand holds fell from 75 to 66 % of the places (probably the narrow gaps under ledges are filled; not looked into), and small blades stand where two pieces cross at a flat angle.
+- Turned inside out, such a mesh looks right (the rock is drawn from both sides) and every ray goes through it: look at the holds, not only at the picture.
+
+## Clothes on a moving body (2026-12-24)
+- **Folds come from cloth laid over a bending leg, not from noise** (Tools/make_trousers.py): the leg is bent in Blender to 45, 90 and 118 degrees with cloth on it, and the three states become shapes of the game mesh, weighed by the angle of the knee. What the few rings leave out goes into the normal map.
+- A grid of 72 x 150 is enough. Four times as many points crept up the calf like a sock and took ten times as long. Behind the knee the cloth is caught between two bodies: make both hollower there, take friction down, and smooth that place alone afterwards.
+- **Look where the player looks before mending the thing that was named.** The "ball of the knee" was the upper end of a thigh with no body over it. A jacket front with a belt mended it, set 5 cm behind the eye, or the chest hides the feet.
+- The normal map of a sleeve on a wide chest in low sun gives the spots of a leopard: a fifth of its strength there.
 
 ## Flame (2026-12-24)
 - **Sum the light between two steps instead of dithering the steps:** the flame is a thin skin where a noise field passes zero, and its light between two samples has an exact integral (`Sum` in Flame.shader), so 30 steps show neither layers nor dots.
@@ -162,6 +174,18 @@ What worked (Tools/make_fish.py, one table row a species):
 - A relative can stand in: lenok on a masu scan, taimen on a trout, mandarin on an aucha perch. Where the build differs, change it: a standing spiny dorsal for the mandarin, a head stretched by a third before the eye for the taimen (last of all, eyes moved but kept round).
 - **Read the rays off a net four times as fine as the fin.** On the fin's own few triangles they broke at every edge and looked like fishnet.
 - **Fins darker and with less light through them than seems right in Blender** (0.27 to 0.4, transmission 0.45). At full transmission they were cream paper at noon and glowed beside a dark flank in the evening. Judge fins in the game only.
+- **Look at bellies and throats on the unrolled body** (length, angle round the axis), and fill holes there, not in the packed picture: neighbours in the picture are strangers on the fish, and the belly came out in square blots. The gill rays and the cut of the gill cover are drawn on the same map, colour and normal alike.
+- **A fin folds by moving its bone, not by turning it.** Weight on `dorsal` grows with the height of the ray, so a shift back and down lays each ray from its own root. Fish.Combed is how far a hand covers it.
+- **Fins that lie on the body let no light through** (red of the mask, on the fins' material): the flank is behind them. With light they were pale leaves at dusk; opaque and dark they were pasted leaves at noon, so the skin's own colour shows in them.
+- **Settle slivers after each reduction or stretch** (`settle`). A sliver between three points in a row bent the light on the cheek into a small step.
+- **Even the line of the belly** (`fair`): steps of 4 mm where fins were cut off are seen at once in the outline.
+- **Look at the final head, not at the numbers for it.** Pressing the taimen's snout before the head was stretched made a beak four times; shaping the tip once, after the stretch, was right.
+- **Move every bone to its end and look, before calling a fish done.** Ten of the twelve had no mouth: the skin was drawn out over the falling jaw like a muzzle, and a caught fish gasps all the time. Tools/fish_slits.py parts the skin along a line, folds a lining in from both lips and closes it in the throat; mouth and gill covers are the same cut. 1000 to 2000 triangles, near models only.
+- **Cut where the picture shows the line.** Read it off the head from the side, with a ruler over it, not off the bone table: on four kinds it lay up to 1 cm beside the lips.
+- **A wound is a slit in its true red.** The gills under a lifted cover were painted as red as they are, and in the sun each fish had a cut in its neck. What lies in shade is painted dark, the cover lifts once a breath and is shut the rest of the time.
+- **Fins in the colour of the kind.** Set to one lightness for all twelve they were grey paddles: root, edge and belly fins each have their colour (PADDLE in Tools/make_fish.py), round or pointed, no two rays of one length, and light comes through towards the edge.
+- **A scan is a dead fish.** The eel's fins lay folded flat, so it was a hose: breast fins and the two long ribbons are made new, the back is olive and the border to the pale belly sharp.
+- **Read a big scan once.** Tools/make_fish.py keeps each one laid straight and thinned out as <scan>-small.blend: the carp took over 6 GB each time and was stopped for it.
 - **Little mirror over dark shingle.** At 0.75 the smelt mirrored the stones and went black; 0.38 and a lighter colour look like silver.
 
 What did not:

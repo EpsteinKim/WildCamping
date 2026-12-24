@@ -131,6 +131,41 @@ public static partial class HandsCheck
         Look("성냥 긋기", () => Play(0.95f, use: true)); Look("성냥에 불이 붙음", () => Play(0.32f)); Look("성냥 옮기기", () => Play(0.5f)); Look("잔가지에 대기", () => Play(0.9f));
     }
 
+    /// `Against`, `AgainstDusk`, `AgainstFire`: what is laid beside photographs, from the player's eye: each rod at rest and wound, and the match. One to a run, or Unity takes 12 GB.
+    static void Against() => Beside(12, "한낮");
+    static void AgainstDusk() => Beside(19.4f, "해 질 녘");
+    static void AgainstFire() => Beside(22.5f, "불 곁");
+    static void Beside(float hour, string when)
+    {
+        Directory.CreateDirectory(folder);
+        Run(() =>
+        {
+            if (hour > 20)
+            {
+                var fire = camper.fire;
+                fire.Begin(); fire.Light();
+                for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], fire.Coals + Vector3.up * 0.4f, Quaternion.identity).transform);
+                for (float t = 0; t < 40; t += 1 / 30f) fire.Tick(1 / 30f);
+                var at = fire.transform.position + new Vector3(1.3f, 0, 0.4f); at.y = Ground(at);
+                player.transform.position = at;
+            }
+            Object.FindAnyObjectByType<Day>().Show(hour);
+            Settle(cam, player);
+            foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly })
+            {
+                if (way != Tackle.Float) Take(way);
+                angler.Reel = false; Step(2); Look($"{way} 쉬기, {when}", () => Step(0.5f));
+                angler.Reel = true; Look($"{way} 감기, {when}", () => Step(1.5f));
+            }
+        });
+        Camp();
+        Object.FindAnyObjectByType<Day>().Show(hour);
+        camper.fire.Feed(Object.Instantiate(camper.fire.logShapes[0], Hearth + Vector3.up * 0.5f, Quaternion.identity).transform);
+        player.GetComponent<Pouch>().Put(Food.Twigs);
+        Stand(Hearth + new Vector3(-0.9f, 0, -0.9f), Hearth + Vector3.up * 0.2f); Play(1.5f);
+        Play(0.95f, use: true); Look($"성냥에 불이 붙음, {when}", () => Play(0.32f));
+    }
+
     /// `OnLine`: a fish on the fly rod: the left hand takes the line, goes to the crank and back.
     static void OnLine()
     {
@@ -142,7 +177,7 @@ public static partial class HandsCheck
             for (int i = 1; i <= 8; i++) Look($"플라이에 걸림 {i * 0.2f:0.0}초", () => Step(0.2f));
             Step(1); Look("줄을 잡고 버팀", () => Step(0.2f));
             // The hand itself: holding on, a second of the fish taking line, and holding on again.
-            void Hand() { Step(0.2f); Near(Wrist(0), null, 20); Debug.Log($"ONLINE {panels.Count}: LetRun {angler.LetRun:0.0}, Gripping {angler.Gripping:0.0}, taking {angler.Giving:0.00} m/s"); }
+            void Hand() { Step(0.2f); Near(Wrist(0), null, 20); Debug.Log($"ONLINE {panels.Count}: LetRun {angler.LetRun:0.0}, Gripping {angler.Gripping:0.0}, taking {angler.Giving:0.00} m/s; {OnSkin()}"); }
             Hand();
             Set(angler.Sim, "running", true); for (int i = 0; i < 5; i++) Hand();
             Set(angler.Sim, "running", false); for (int i = 0; i < 2; i++) Hand();
@@ -150,6 +185,23 @@ public static partial class HandsCheck
             angler.Reel = true; for (int i = 1; i <= 4; i++) Look($"크랭크로 {i * 0.2f:0.0}초", () => Step(0.2f));
             angler.Reel = false; for (int i = 1; i <= 4; i++) Look($"다시 줄로 {i * 0.2f:0.0}초", () => Step(0.2f));
         });
+    }
+
+    /// How far the fly line runs from the skin of the left hand, in millimetres, below 0 in it: where it turns round the index finger, and the deepest of all the rest.
+    static string OnSkin()
+    {
+        var p = Of<Vector3[]>(angler, "strand");
+        var body = Of<Arm[]>(hands, "arms")[0].GetComponentsInChildren<SkinnedMeshRenderer>().First(r => r.name == "skin");
+        var skin = new Mesh(); body.BakeMesh(skin, true);
+        var (v, n, w) = (skin.vertices.Select(body.transform.TransformPoint).ToArray(), skin.normals.Select(body.transform.TransformDirection).ToArray(), body.sharedMesh.boneWeights);
+        (float off, string bone) Off(Vector3 q)
+        {
+            int k = 0; for (int i = 1; i < v.Length; i++) if ((v[i] - q).sqrMagnitude < (v[k] - q).sqrMagnitude) k = i;
+            return ((v[k] - q).magnitude > 0.012f ? 99 : Vector3.Dot(q - v[k], n[k]) * 1000, body.bones[w[k].boneIndex0].name);
+        }
+        var round = Enumerable.Range(5, 9).Select(i => Off(p[i]).off);
+        var rest = Enumerable.Range(0, 200).Select(i => { float t = 3 + i * 0.1f; return t is > 5 and < 13 ? (99, "") : Off(Vector3.Lerp(p[(int)t], p[(int)t + 1], t % 1)); }).OrderBy(o => o.Item1).First();
+        return $"round the finger {string.Join(" ", round.Select(d => $"{d:0.0}"))}; the rest {rest.Item1:0.0} at {rest.Item2}";
     }
 
     /// `Gives`: fish and finds into the pot, twigs under the wood and berries into the mouth, step by step.
@@ -282,7 +334,10 @@ public static partial class HandsCheck
         // The sky's light of this hour is there only after a picture; the game asks for it four times a second.
         typeof(Bounce).GetField("fresh", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, true);
         player.GetComponent<Bounce>().Refresh();
-        BodyCheck.Render(cam, 16);
+        BodyCheck.Render(cam, 12);
+        player.GetComponent<Bounce>().Refresh(); // the camera's eye has settled
+        Debug.Log($"SUN {file} {name}: arms keep {Of<float>(player.GetComponent<Bounce>(), "burnt"):0.00}");
+        BodyCheck.Render(cam, 4);
         RenderTexture.active = target;
         var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
         image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
@@ -322,6 +377,26 @@ public static partial class HandsCheck
             return;
         }
         throw new Exception("nowhere to stand");
+    }
+
+    /// `InWood`: a hand in the sun among trees, by a low sun and at noon: skin a stop or two over the floor, not white. The log (SUN) says how much of the sun the arms keep.
+    static void InWood()
+    {
+        Directory.CreateDirectory(folder);
+        Camp();
+        foreach (float hour in new[] { 7.5f, 12 })
+            foreach (var (food, name) in new[] { (Food.Mushroom, "버섯"), (Food.Garlic, "산마늘"), (Food.Twigs, "마른 가지") })
+            {
+                Object.FindAnyObjectByType<Day>().Show(24 + hour);
+                Look($"{name}, {hour}시", () =>
+                {
+                    var find = CampLifeCheck.Nearest(food);
+                    Stand(find + new Vector3(-0.9f, 0, -0.9f), find);
+                    Object.FindAnyObjectByType<Trees>().Spawn();
+                    Play(0.1f); Play(1.9f, use: true);
+                });
+                Play(1.5f);
+            }
     }
 
     static void AtCamp()
@@ -545,10 +620,11 @@ public static partial class HandsCheck
     /// On the practice cliff, each hand in turn held out to where one looks, and the body raised: how near the sleeves come to the picture's own
     /// plane, which cuts them open. The four nearest are shown, with the near plane of the game.
     static void Sleeves() { for (int hand = 0; hand < 2; hand++) Sleeved(hand); }
-    static void Sleeved(int hand) => Run(() =>
+    static Climber OnCliff()
     {
         var climber = player.GetComponent<Climber>();
         climber.bot = true;
+        ClimbBuilder.Dress(player.GetComponent<StandInLegs>()); // as it is now, not as the saved world has it
         foreach (var part in new MonoBehaviour[] { player.GetComponent<Falls>(), climber, player.GetComponent<StandInLegs>() })
             foreach (var call in new[] { "Awake", "OnEnable", "Start" }) part.GetType().GetMethod(call, Own)?.Invoke(part, null);
         var cliff = GameObject.Find("Practice cliff").transform;
@@ -568,11 +644,38 @@ public static partial class HandsCheck
                 on = climber.Take();
                 break;
             }
-        if (!on) { Debug.Log("SLEEVES not on the wall"); return; }
+        if (!on) throw new Exception("not on the wall");
         cam.fieldOfView = Settings.Now.fieldOfView;
         cam.nearClipPlane = 0.1f;
-        void Hang(float seconds, ClimbInput input) { for (float t = 0; t < seconds; t += Dt) { climber.Tick(Dt, input); hands.Draw(Dt); } }
-        Hang(3, default);
+        Hang(climber, 3, default);
+        return climber;
+    }
+    static void Hang(Climber climber, float seconds, ClimbInput input) { for (float t = 0; t < seconds; t += Dt) { climber.Tick(Dt, input); hands.Draw(Dt); } player.GetComponent<StandInLegs>().Draw(); }
+
+    /// `Down`: on the practice cliff, looking down past one's own shoulders with each hand held out: jacket, sleeve and trousers one body.
+    static void Down() => Run(() =>
+    {
+        (Wide, High, Columns) = (1280, 720, 3);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var climber = OnCliff();
+        foreach (float down in new[] { 50f, 70 })
+            foreach (float to in new[] { -30f, 0, 30 })
+            {
+                typeof(Climber).GetField("yaw", Own).SetValue(climber, to); typeof(Climber).GetField("pitch", Own).SetValue(climber, down);
+                foreach (var limb in climber.Sim.Limbs) limb.Strength = 1;
+                Hang(climber, 0.8f, new ClimbInput { Left = true });
+                cam.targetTexture = rt;
+                BodyCheck.Render(cam, 4); // the sky's light and the camera's eye are there only after a picture
+                for (int i = 0; i < 6; i++) player.GetComponent<Bounce>().Refresh();
+                Seen(Eyes);
+            }
+        Sheet("down");
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+
+    static void Sleeved(int hand) => Run(() =>
+    {
+        var climber = OnCliff();
         int all = 0, cut = 0;
         var worst = new List<(float gap, string what, byte[] picture)>();
         var pitch = typeof(Climber).GetField("pitch", Own);
@@ -582,7 +685,7 @@ public static partial class HandsCheck
             foreach (var limb in climber.Sim.Limbs) limb.Strength = 1; // or he tires and falls after some 35 looks
             (float to, float down) = (turn % 7 * 25 - 75, turn / 7 * 28 - 50);
             yaw.SetValue(climber, to); pitch.SetValue(climber, down);
-            Hang(0.8f, new ClimbInput { Left = hand == 0, Right = hand == 1 });
+            Hang(climber, 0.8f, new ClimbInput { Left = hand == 0, Right = hand == 1 });
             all++;
             float gap = Mathf.Min(Climber.Gap(climber.Hands[0], cam.transform), Climber.Gap(climber.Hands[1], cam.transform));
             if (gap < 0.075f) cut++;

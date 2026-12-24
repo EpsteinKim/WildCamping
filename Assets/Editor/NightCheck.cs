@@ -47,14 +47,30 @@ public static class NightCheck
         var day = Object.FindAnyObjectByType<Day>();
         foreach (var (name, hour, cloud) in new[] { ("water-1924", 19.4f, false), ("water-2230", 22.5f, false), ("water-2230-dark", 22.5f, false), ("water-2130-cloud", 21.5f, true) })
         {
-            moment = name;
-            double clock = When(hour, m => name.EndsWith("dark") ? m < 0.05f : cloud || m is > 0.4f and < 0.75f, cloud);
-            Save.Clock = () => clock;
-            day.Show(clock);
-            Shot("shore");
+            At(day, name, hour, m => name.EndsWith("dark") ? m < 0.05f : cloud || m is > 0.4f and < 0.75f, cloud);
             if (name.EndsWith("dark")) { player.transform.rotation = Quaternion.Euler(0, -115, 0); cam.transform.localRotation = Quaternion.Euler(24, 0, 0); Shot("moon"); AtShore(); }
         }
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// The float 15 m out at 21:00 by the moon and under closed cloud, and at 03:00 when the moon has set.
+    public static void Float()
+    {
+        Open("float-2100", 21, m => m is > 0.4f and < 0.75f);
+        AtShore(); Cast(15); Shot("shore");
+        var day = Object.FindAnyObjectByType<Day>();
+        At(day, "float-2100-cloud", 21, _ => true, true);
+        At(day, "float-0300", 27, _ => true, false);
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
+    static void At(Day day, string name, float hour, System.Func<float, bool> moon, bool cloud)
+    {
+        moment = name;
+        double clock = When(hour, moon, cloud);
+        Save.Clock = () => clock;
+        day.Show(clock);
+        Shot("shore");
     }
 
     /// As the player does it: at the lantern, then 13 m off.

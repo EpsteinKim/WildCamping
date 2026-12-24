@@ -305,7 +305,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float sx = lerp((at.x * 2 - 1) * 4, side.x, step(_Spine.x, -0.5));
     float3 flank = lerp(_Left.xyz, _Right.xyz, smoothstep(-0.25, 0.25, sx + (mottle - 0.5) * 0.3));
     // Fins and the tail are thin: cooked through from either side, they dry and brown with the side below (on the stone the tail stayed raw blue).
-    float finny = saturate(max((abs(at.y * 2 - 1) - 0.6) * 4, (0.12 - at.z) * 10));
+    float finny = saturate(max((abs(at.y * 2 - 1) - 0.6) * 4, (0.22 - at.z) * 7));
     flank = lerp(flank, max(_Left.xyz, _Right.xyz), finny * step(-0.5, _Spine.x));
     // A whole fish: the flank turned to the coals browns first, and its colour creeps round the lower edge on to the flank that is seen,
     // the higher the further it has gone, so a glance tells how the side below is doing.
@@ -373,7 +373,6 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Gold first, then deep brown where it is thin or has lain longest, then black.
     // A whole fish goes golden brown, not salmon: the gold laid over the skin's own light and dark, so spots and scales still show.
     float lum = dot(skin, 0.333);
-    float eyeSpot = whole * smoothstep(0.86, 0.9, at.z) * (1 - smoothstep(0.05, 0.12, lum)); // the darkest of the skin's own picture by the snout: the eye
     // Done by the cooking alone (the game says done at cooked 0.75, browned or not): a dry pale tan, darker along the back.
     // Darker by value than the raw silver, not only warmer: by firelight, where every colour is the fire's, raw and done read apart by
     // lightness alone (a stop between them; at the same lightness they looked alike).
@@ -398,7 +397,6 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // mouth, spots and scales drawn in the gold and the brown, for any species, by its maps alone.
     float own = dot(SAMPLE_TEXTURE2D(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy).rgb, 0.333) / max(0.02, dot(SAMPLE_TEXTURE2D_LOD(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy, 6).rgb, 0.333));
     colour *= lerp(1, clamp(pow(own, 1.3), 0.5, 1.5), whole * smoothstep(0.2, 0.6, max(brown, flank.y - 0.4)));
-    colour = lerp(colour, float3(0.74, 0.71, 0.64), eyeSpot * smoothstep(0.4, 0.8, flank.y)); // cooked, the eye turns opaque white
     // Blisters: small dark raised spots in the browning skin.
     float blister = whole * smoothstep(0.78, 0.86, Grain(p * _Low.w * 9 + 2)) * smoothstep(0.5, 0.9, brown);
     colour *= 1 - 0.45 * blister;

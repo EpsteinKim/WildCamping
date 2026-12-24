@@ -13,7 +13,6 @@ public class HotStone : Chore
     public Pose laid;
     public GameObject embers;
     public ParticleSystem steam;
-    bool puffsSized;
     static readonly int SlabId = Shader.PropertyToID("_Slab");
     Vector4 slabShown = new(0, 0, 0, -1);
     /// A fish too long for a row, cut across with the skin on (Tools/make_chunks.py): the piece behind the head and the middle one, from a trout
@@ -72,7 +71,7 @@ public class HotStone : Chore
     Transform tip;
     Pose lies, from, start;
     Act act;
-    float t, kneel, spit, shownWet = -1;
+    float t, kneel, shownWet = -1;
     bool was, done, kneeling;
     int bitten;
 
@@ -366,10 +365,8 @@ public class HotStone : Chore
     {
         if (all) s.piece.held = false;
         float hot = Mathf.InverseLerp(90, 180, camper.fire.Sim.SlabHeat);
-        spit = Mathf.Max(spit, hot * (s.piece.Herb ? 0.5f : 1));
         camper.fire.Sim.SlabHeat -= s.piece.food == Food.Fish ? 6 * hot : hot;
         Sound(pats, 0.3f, s.piece.food == Food.Fish ? 0.8f : 1.2f);
-        if (hot > 0) steam.Emit((int)(2 * hot) + 1); // a card or three, no burst of puffs
     }
 
     void Turn()
@@ -415,7 +412,6 @@ public class HotStone : Chore
         var at = eye.position + before * Vector3.Lerp(new Vector3(0.02f, -0.15f, 0.4f), Quaternion.Euler(0, 0, Rolled) * Vector3.right * (next * length) + new Vector3(0, -0.125f, 0.27f), t < blown ? 0 : Mathf.Lerp(0.35f, 1, near));
         // Too hot to bite at once: it is held off and blown on.
         float breath = first ? Ease(up + 0.1f, up + 0.35f, t) * (1 - Ease(blown - 0.25f, blown, t)) : 0;
-        if (breath > 0.5f && !done) { done = true; steam.transform.position = at; steam.Emit(2); }
         float down = s.piece.whole ? Ease(end + 0.35f, gone, t) : 0; // only bones are left to put down
         at += Vector3.down * (0.5f * down) + before * Vector3.forward * (0.02f * breath);
         var lie = Quaternion.AngleAxis(s.piece.whole ? Mathf.Lerp(180 + Lie, Lie, Ease(1.75f, 2.1f, along)) : Lie, Vector3.right) * s.rest;
@@ -478,44 +474,8 @@ public class HotStone : Chore
             Smell(s);
         }
 
-        spit = Mathf.MoveTowards(spit, 0, dt / 1.6f);
-        // Water on a hot stone dances and is gone.
-        float dancing = Laid ? sim.SlabWet * Mathf.InverseLerp(70, 130, sim.SlabHeat) : 0;
-        // The smoke rises from the piece nearest to burning (puffs as the campfire's, Smoke.shader): only what goes beyond brown smokes, a piece
-        // that is just cooking gives a little steam, so one sees which to turn.
-        Shown smoky = null; float most = 0.08f;
-        foreach (var p in On.pieces)
-        {
-            float k = p.held ? 0 : p.Herb ? Mathf.InverseLerp(3, 5, p.cooked) * 0.5f : Mathf.InverseLerp(1.0f, 1.6f, p.Down.Brown) * 0.8f + p.Sim.Smoke * 0.2f;
-            if (k > most && shown.TryGetValue(p, out var s)) (smoky, most) = (s, k);
-        }
-        if (!puffsSized)
-        {
-            // Small puffs born over the whole piece, 2 cm at birth and 18 when they fade 40 to 60 cm up, as the campfire's (not cotton balls).
-            var made = steam.main;
-            // No puffs (round, they read as cotton balls in every verdict): two or three long thin cards standing over the piece, a veil
-            // rising 40 cm, nearly clear.
-            made.startSize3D = true;
-            made.startSizeX = new ParticleSystem.MinMaxCurve(0.06f, 0.09f);
-            made.startSizeY = new ParticleSystem.MinMaxCurve(0.34f, 0.42f);
-            made.startSizeZ = 1;
-            made.startLifetime = new ParticleSystem.MinMaxCurve(1.6f, 2.2f);
-            made.startRotation = 0;
-            var grow = steam.sizeOverLifetime;
-            grow.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.7f), new Keyframe(1, 1.15f)));
-            var born = steam.shape;
-            born.radius = 0.02f;
-            var drawn = steam.GetComponent<ParticleSystemRenderer>();
-            drawn.renderMode = ParticleSystemRenderMode.VerticalBillboard;
-            puffsSized = true;
-        }
-        if (act != Act.Eat) steam.transform.position = (smoky != null ? Middle(smoky, 0) : slab.position) + Vector3.up * 0.17f; // the cards' feet on the piece
-        var rate = steam.emission;
-        float smoke = smoky != null ? most : 0;
-        rate.rateOverTime = On.Steam * 1.2f + smoke * 1.5f + dancing * 2; // two or three cards alive at most
-        var main = steam.main;
-        float grey = Mathf.Lerp(0.92f, 0.72f, smoke); // fish smoke is a pale blue-grey, seen against the dark stone
-        main.startColor = new Color(grey, grey, grey, Mathf.Clamp(0.12f * On.Steam + 0.22f * smoke + 0.12f * dancing + 0.08f * spit, 0.03f, 0.3f)); // nearly clear
+        // No smoke or steam drawn over the stone (puffs read as cotton balls, a veil of long cards was not seen): the sizzle, the spitting fat and
+        // the colour of the piece say which to turn. shortcut: StoneBuilder still makes the steam system, unused here; drop it there with the next scene change.
 
         // Wet stone is dark and shines; heat drives the damp out and leaves it pale.
         float dry = Laid ? Mathf.InverseLerp(40, 160, sim.SlabHeat) : 0, wet = Mathf.Max(sim.SlabWet, Laid ? 0 : Weather.Now.Wet) - dry * 0.25f;

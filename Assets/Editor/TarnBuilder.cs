@@ -263,7 +263,7 @@ public static class TarnBuilder
         var patches = new List<TarnRock.Slab>();
         int hung = 0, heaped = 0, blades = 0;
         Settle(); // first the great ones, or a patch is fitted to ground that goes with one of them
-        patches = TarnRock.Patches(Ground, Kept, steps, slabs.Concat(beside).ToList(), 300);
+        patches = TarnRock.Patches(Ground, Kept, steps, slabs.Concat(beside).ToList(), 270);
         TarnRock.Dip(patches);
         over += patches.RemoveAll(Reaches);
         Settle();
@@ -334,6 +334,7 @@ public static class TarnBuilder
             // A strip of the mountain a metre thin, left between two cuts, stands like a blade. What stands behind a face stays.
             blades = 0;
             var shorn = new bool[D, W];
+            bool Stays(Vector2 p) => Kept(p) && !(Tarn.Out(p) > 0 && (p - Camp).magnitude is > 4.8f and < 16); // by the camp a dome of bare rock was left at the water's edge
             bool Held(Vector2 p) => slabs.Concat(beside).Concat(patches).Any(s => { var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z); return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide / 2 + 1 && Vector3.Dot(d, s.into) > -1 && Vector3.Dot(d, s.into) < s.Depth + s.Fall; }); // as far as Behind lets the mountain fall away: shorn nearer, the rim was left as a comb
             for (int pass = 0; pass < 3; pass++)
             {
@@ -354,7 +355,7 @@ public static class TarnBuilder
                                 float side = Mathf.Max(was[j + dz * m, i + dx * m], was[j - dz * m, i - dx * m]);
                                 lowest = Mathf.Min(lowest, m == 1 ? side : Mathf.Max(side, path));
                             }
-                        if ((was[j, i] - lowest) * Landscape.Height > 1.5f && !Kept(p) && !Held(p)) { h[j, i] = lowest; blades++; for (int b = -2; b <= 2; b++) for (int a = -2; a <= 2; a++) shorn[j + b, i + a] = true; }
+                        if ((was[j, i] - lowest) * Landscape.Height > 1.5f && !Stays(p) && !Held(p)) { h[j, i] = lowest; blades++; for (int b = -2; b <= 2; b++) for (int a = -2; a <= 2; a++) shorn[j + b, i + a] = true; }
                     }
             }
             // What is left of it are teeth as wide as the grid.
@@ -365,7 +366,7 @@ public static class TarnBuilder
                     for (int i = 1; i < W - 1; i++)
                     {
                         var p = new Vector2(X0 + i * cell, Z0 + j * cell);
-                        if (shorn[j, i] && near[j, i] >= 0.35f && !Kept(p) && !Held(p)) h[j, i] = (was[j, i] * 4 + (was[j - 1, i] + was[j + 1, i] + was[j, i - 1] + was[j, i + 1]) * 2 + was[j - 1, i - 1] + was[j - 1, i + 1] + was[j + 1, i - 1] + was[j + 1, i + 1]) / 16;
+                        if (shorn[j, i] && near[j, i] >= 0.35f && !Stays(p) && !Held(p)) h[j, i] = (was[j, i] * 4 + (was[j - 1, i] + was[j + 1, i] + was[j, i - 1] + was[j, i + 1]) * 2 + was[j - 1, i - 1] + was[j - 1, i + 1] + was[j + 1, i - 1] + was[j + 1, i + 1]) / 16;
                     }
             }
         }
@@ -575,7 +576,7 @@ public static class TarnBuilder
         var stray = faces.Select(Astray).ToArray();
         foreach (var (face, gone) in faces.Zip(stray, (f, g) => (f, g))) if (gone) Object.DestroyImmediate(face.GetComponentInParent<LODGroup>().gameObject);
         (faces, slabs) = (faces.Where((_, i) => !stray[i]).ToArray(), slabs.Where((_, i) => !stray[i]).ToList());
-        Debug.Log($"TARN {stray.Count(g => g)} faces hung free, {faces.Length} left");
+        Debug.Log($"TARN {stray.Count(g => g)} faces hung free, {faces.Length} left, {slabs.Count(s => s.foot.x is > 150 and < 230 && s.foot.z is > 1430 and < 1482)} on the head over the cove");
         var rocks = faces.Where((_, i) => !slabs[i].soft).ToList();
         int fallen = 0;
         foreach (var s in slabs)

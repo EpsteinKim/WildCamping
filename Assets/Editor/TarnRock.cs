@@ -351,9 +351,11 @@ public static class TarnRock
             var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z);
             return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide * share && Vector3.Dot(d, s.into) is var into && into > -0.5f && into < s.Depth + 0.5f;
         });
-        for (int i = 0; i < 40000 && all.Count < most; i++)
+        for (int i = 0; i < 34000 && all.Count < most; i++)
         {
-            bool first = i < 7000, above = !first && i < 10000, head = !first && !above && i < 14000; // what is seen from the water comes first, then the wall over the snow, then the head over the cove, which the whole ridge looks at
+            // The head over the cove, which the whole ridge looks at, then what stands by the path: put last they never had their turn, the water's side alone used up the lot. Then what is seen from the water, and the wall over the snow.
+            bool head = i < 4000, first = i >= 24000 && i < 31000, above = i >= 31000;
+            if (head && all.Count >= 14 || !head && !first && !above && all.Count >= 110) continue;
             var step = path[dice.Next(path.Length)];
             var beside = new Vector2(step.x, step.z); // everything else is looked at from the path
             float turn = Any(0, Mathf.PI * 2);

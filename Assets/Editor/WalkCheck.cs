@@ -52,6 +52,7 @@ public static partial class WalkCheck
         Call(Object.FindAnyObjectByType<Boat>(), "Awake"); // the rower holds its oars
         Call(player.GetComponent<Rods>(), "Awake");
         angler.bot = true;
+        (angler.lureSkin, angler.lipSkin) = (TackleBuilder.Lure(false), TackleBuilder.Lure(true)); // a world built before 2026-12-24 has none
         Call(angler, "Start");
         typeof(Angler).GetField("life", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, null); // the animals are not awake here
         inHand = true;
@@ -601,8 +602,7 @@ public static partial class WalkCheck
     /// The lure lost three times: twice another comes out of the pocket and is knotted on where one stands, then the pocket is empty and the camp's rest fills it. Tools/unity.sh WalkCheck.Spares "WALKED".
     public static void Spares()
     {
-        Begin(16);
-        Known(); Keep("rod");
+        (W, H) = (2560, 1440); Begin(16); Known(); Keep("rod");
         var (_, from, to) = Pool()[1];
         angler.TakeUp(Tackle.Lure, true, true);
         Stand(from, to); Play(1); Soon(99);

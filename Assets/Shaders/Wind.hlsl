@@ -5,6 +5,7 @@
 #include "Assets/Shaders/Rain.hlsl"
 // Feet of the player, and the distance at which ground plants are gone. Set by GroundCover.cs.
 float4 _Walker;
+float _Overcast; // how closed the clouds are by day, set by Day.cs
 
 float WindHash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 
@@ -42,6 +43,9 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float bend = length(push.xz);
     here.xz += push.xz * tall / (1 + bend * 0.6);
     here.y -= tall * (1 - 1 / sqrt(1 + bend * bend)) + tall * near * 0.35;
+    // And the tops, seed heads most of all, hang over.
+    float hang = _Wetness * clamp(tall - 0.3, 0, 0.3) * step(_Thickness, 0.8);
+    here += float3(arm.x, 0, arm.z) / (length(arm.xz) + 0.05) * hang * 0.6 - float3(0, hang * 0.45, 0);
     float gone = saturate((distance(root.xz, _WorldSpaceCameraPos.xz) / _Walker.w - 0.6) / 0.4);
     here.y -= (tall + 0.05) * gone;
     input.positionOS = TransformWorldToObject(GetCameraRelativePositionWS(here));
@@ -102,10 +106,10 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     float3 tone = lerp(float3(0.66, 0.98, 0.72), float3(1.2, 1.06, 0.9), smoothstep(0.25, 0.75, WindNoise(lies / 11) * 0.6 + WindNoise(lies / 2.3) * 0.4));
     tone = lerp(1, tone, saturate(4 - 4 * surfaceData.baseColor.b / max(surfaceData.baseColor.g, 0.01))); // no petal is dyed
 #endif
-    // Water fills what made it pale: rained on, grass is darker and of a deeper, yellower green, and straw goes ochre. No gloss: over whole blades it mirrored the white sky, like frost.
+    // Water fills what made it pale: rained on, grass is darker and of a slightly deeper green, and straw goes a dull greyish brown; deepened like the green it glowed orange in all the grey. No gloss: over whole blades it mirrored the white sky, like frost.
     float3 dry = max(surfaceData.baseColor * tone, 0.002);
     float straw = saturate(4 * dry.r / dry.g - 3.2);
-    tone *= lerp(1, lerp(0.75, 0.62, straw) * pow(dry / max(dry.r, max(dry.g, dry.b)), lerp(0.35, 0.8, straw)) * float3(1.12, 1, 0.8), _Wetness);
+    tone *= lerp(1, lerp(0.58, 0.3, straw) * pow(dry / max(dry.r, max(dry.g, dry.b)), lerp(0.2, -0.3, straw)) * float3(1, 1, 0.94), _Wetness);
     surfaceData.specularOcclusion *= 1 - 0.6 * _Wetness;
     surfaceData.baseColor *= tone;
     builtinData.bakeDiffuseLighting *= tone; // LitSurface has already lit it with the sky
@@ -139,7 +143,8 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     else
     {
         // What lies on the needles (0.85, FloorBuilder) is raised by night as they are (Ground.hlsl), or heaps lay there like holes and branches like cracks.
-        float lift = _Thickness > 0.8 ? pow(2.3, saturate(2 - 2 * SkyShare())) : 1;
+        float lift = _Thickness > 0.8 ? pow(2.3, saturate(2 - 2 * SkyShare())) * lerp(1, 0.5, Wet(GetAbsolutePositionWS(posInput.positionWS))) : 1; // and darkens in the rain as they do: dry, it lay there like a pink film
+        if (_Thickness > 0.8) surfaceData.specularOcclusion *= 1 - 0.8 * max(_Wetness, _Overcast); // under a grey sky its shine was a blue film on them, which the needles beside them do not have (Ground.hlsl)
         surfaceData.baseColor *= lift;
         builtinData.bakeDiffuseLighting *= lift;
         GreyAtNight(surfaceData, builtinData);

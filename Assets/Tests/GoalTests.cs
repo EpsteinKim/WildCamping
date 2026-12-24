@@ -122,6 +122,14 @@ public class GoalTests
         Assert.That((now, bout.let), Is.EqualTo((Bout.Act.Again, 1)));
         Go(1, false, true);
         Assert.That((now, bout.wound), Is.EqualTo((Bout.Act.None, 1)), "wound when it had stopped");
+        var brief = new Bout();
+        void Brief(float seconds, bool slips, bool winds) { for (float t = 0; t < seconds; t += 0.02f) now = brief.Tick(0.02f, true, slips, winds, false, false, false, 0); }
+        Brief(0.5f, true, false); Brief(0.8f, false, false);
+        Assert.That(now, Is.EqualTo(Bout.Act.Stay), "a short run: its words stand until they are read");
+        Brief(0.1f, false, true);
+        Assert.That(now, Is.EqualTo(Bout.Act.Again), "not over a hand that winds");
+        Brief(0.6f, false, false);
+        Assert.That(now, Is.EqualTo(Bout.Act.Again));
         Go(1, false, false, true);
         Assert.That(now, Is.EqualTo(Bout.Act.Slack));
         Go(1, false, true, near: true);

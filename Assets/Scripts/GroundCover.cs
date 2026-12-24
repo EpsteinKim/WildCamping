@@ -35,7 +35,7 @@ public class GroundCover : MonoBehaviour
         var q = new Vector2(p.x, p.z) + (20 - Mathf.Abs(p.y - 20)) * new Vector2(0.6f, -0.8f);
         Color At(float x, float y) => clouds.GetPixelBilinear(x, y);
         Color near = At(q.x / 210, q.y / 210), wide = At(q.x / 2300, q.y / 2300), tuft = At(q.x / 9.7f, q.y / 9.7f), drift = At(q.y / 2.9f, q.x / 2.9f);
-        return near.b * 0.7f + wide.g * 0.3f - 0.79f + (tuft.r * 0.6f + tuft.b * 0.4f - 0.5f) * 0.9f + (drift.b - 0.5f) * 0.3f;
+        return near.b * 0.35f + wide.g * 0.15f - 0.275f + (tuft.r * 0.6f + tuft.b * 0.4f - 0.5f) * 0.9f + (drift.b - 0.5f) * 0.3f;
     }
     /// Told by a colour nothing draws, see Forest.Shape: a fir alone in the meadow has turf up to its boughs.
     public const byte Lone = 2;
@@ -278,7 +278,12 @@ public class GroundCover : MonoBehaviour
                 {
                     // Young firs stand together where the wood lets light in, and nearly none between. Ferns: below.
                     float light = Mathf.Clamp01((Mathf.PerlinNoise(wx / 5.1f + 50, wz / 5.1f) - 0.56f) * 7);
-                    if (kind >= 0 && wild.NextDouble() < 0.75f * dark) kind = -1;
+                    if (kind >= 0 && wild.NextDouble() < 0.75f * dark)
+                    {
+                        // Where the paint is still turf it does not end with the last tall tuft: low, thin ones run on between the needles.
+                        if (grass > 0.5f && open && plants.Length > Floor + 11 && roll < 0.7f) Lay(Floor + 11, u, v, turn, new Vector3(1, 0.8f, 1) * (0.4f + 0.5f * pick));
+                        kind = -1;
+                    }
                     float what = (float)wild.NextDouble(), which = (float)wild.NextDouble(), big = (float)wild.NextDouble();
                     float moss = Moss(new(wx - 5000, data.GetInterpolatedHeight(u, v) + origin.y, wz - 5000));
                     // Dead boughs lie where the wind threw them down together, and round fallen trunks and stumps: strewn evenly they were neither seen nor right.

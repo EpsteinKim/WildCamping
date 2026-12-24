@@ -1085,6 +1085,14 @@ void PrepareSSRIndirect(uint2 groupThreadId : SV_GroupThreadID, uint groupId : S
 }
 #endif
 
+float Bumps(float2 p)
+{
+    float2 i = floor(p), f = p - i;
+    f *= f * (3 - 2 * f);
+    uint2 k = (uint2)((int2)i + 65536);
+    return lerp(lerp(GenerateHashedRandomFloat(k), GenerateHashedRandomFloat(k + uint2(1, 0)), f.x), lerp(GenerateHashedRandomFloat(k + uint2(0, 1)), GenerateHashedRandomFloat(k + 1), f.x), f.y);
+}
+
 #if defined (USE_INDIRECT)
 [numthreads(8, 8, 1)]
 void WATER_DEFERRED_LIGHTING(uint2 groupThreadId : SV_GroupThreadID, uint groupId : SV_GroupID)
@@ -1144,6 +1152,15 @@ void WATER_DEFERRED_LIGHTING(uint3 dispatchThreadId : SV_DispatchThreadID)
 
     // Combine both lighting terms and apply the exposure
     float3 finalColor = (lightLoopOutput.diffuseLighting + lightLoopOutput.specularLighting) * GetCurrentExposureMultiplier();
+
+    float over = posInput.positionWS.y - ComputeWorldSpacePosition(posInput.positionNDC, LoadCameraDepth(currentCoord), UNITY_MATRIX_I_VP).y;
+    UNITY_BRANCH if (bsdfData.frontFace && over < 0.06)
+    {
+        float2 p = GetAbsolutePositionWS(posInput.positionWS).xz;
+        float3 bed = LoadCameraColor(currentCoord);
+        float stands = saturate(0.5 * Luminance(bed) / max(Luminance(SampleCameraColor(posInput.positionNDC, 5)), 1e-5));
+        finalColor = lerp(bed, finalColor, smoothstep(0, 0.006, over - 0.018 * stands - 0.022 * Bumps(p * 2.3) - 0.012 * Bumps(p * 7.1)));
+    }
 
     // Output to the color buffer
     _CameraColorTextureRW[COORD_TEXTURE2D_X(currentCoord)] = float4(finalColor, 1.0);

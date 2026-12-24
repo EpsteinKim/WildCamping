@@ -259,3 +259,9 @@ What did not:
 - **Spots painted in a picture that narrows (the toe of a shoe) are drawn out to a smear:** take them from noise in space at the place each pixel lies.
 - **Leave the shape of a climbed scan alone.** Splinters under an overhang are folds within one scan. Pulled smooth, even only where the rock looks down, they took the lips of the holds beside them: the upper pitch of the practice cliff went from 7 moves to 12 and then to a fall. Closing slits with plates changed nothing in the climb. Run ClimbBuilder.Check after every change of the cliff.
 - Do not darken a big triangle at its corners to hide it in a slit: the shade shows its straight sides, and moss gathers on it.
+
+## Trail signs (2026-12-25)
+- **Letters are read by their stroke, not their height.** Routed 0.9 cm wide they were gone at 8 m; 1.4 cm wide, nearly black, 10 cm high, with a mip bias of -0.7 and 8 samples of anisotropy they are read from 6 m by day and in lantern light.
+- One atlas for all names: every board carries the uv of the first name and is shifted by whole cells. Two boards share no picture, all signs one material.
+- A sign that points exactly along its path stands edge-on to whoever comes: turn it to at least 60 degrees from the line of sight. The way is still plain.
+- Bolts need their own patch of rust in the atlas; with the wood on them they were wooden beads.

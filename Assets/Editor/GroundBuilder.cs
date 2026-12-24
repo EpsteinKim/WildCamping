@@ -192,7 +192,7 @@ public static class GroundBuilder
                     float run = 0;
                     for (int k = -4; k < 4; k++) run += Mathf.PerlinNoise((wx + down.x * k * 6) / 8 + 500, (wz + down.y * k * 6) / 8 + 500) - 0.5f;
                     run *= 0.5f;
-                    scree = Mathf.Max(scree, Soft(0.35f, 0.65f, about[z, x] + run));
+                    scree = Mathf.Max(scree, Soft(0.08f, 0.92f, about[z, x] + run)); // over some twenty metres; Ground.hlsl makes groups and then single stones of the shares
                     runs[z * n + x] = Mathf.Clamp01(runs[z * n + x] + run);
                 }
 

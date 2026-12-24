@@ -46,21 +46,21 @@ class Mesh:
                 self.v.append(p + w * r); self.uv.append((k / sides * turns, run / tile)); self.n.append(w)
             if i: self.f += [(b + (i - 1) * (sides + 1) + k, b + (i - 1) * (sides + 1) + k + 1, b + i * (sides + 1) + k + 1, b + i * (sides + 1) + k) for k in range(sides)]; self.m += [0] * sides
     def card(self, sheet, tile, path, side, wide, rows, fold, crown, soft=.6, t0=0., t1=1., flat=False):
-        """`path(t)`: the axis in space for t of the picture; `side`: across it. Two columns, the sides hanging by `fold` of their width, or `flat`: one, cut closer for as many triangles. `crown(p)`: outwards there."""
+        """`path(t)`: the axis in space for t of the picture; `side`: across it, for a twisted card a function of t. Two columns, the sides hanging by `fold` of their width, or `flat`: one, cut closer for as many triangles. `crown(p)`: outwards there."""
         if flat: (t0, t1), fold = sheet.ends[tile], 0
         w = 2 if flat else 3; b = len(self.v); ts = [t0 + (t1 - t0) * i / rows for i in range(rows + 1)]; step = (t1 - t0) / rows; low = math.inf
         for i, t in enumerate(ts):
-            lo, hi = sheet.edge(tile, max(t0, t - step * .55), min(t1, t + step * .55)); p = path(t); d = unit(path(min(1, t + .03)) - path(max(0, t - .03))); s = unit(side - d * np.dot(side, d)); up = np.cross(d, s)
+            lo, hi = sheet.edge(tile, max(t0, t - step * .55), min(t1, t + step * .55)); p = path(t); d = unit(path(min(1, t + .03)) - path(max(0, t - .03))); s = side(t) if callable(side) else side; s = unit(s - d * np.dot(s, d)); up = np.cross(d, s)
             if up[2] < 0: up = -up
             for a in ((lo, hi) if flat else (lo, .5, hi)):
                 x = (a - .5) * wide; q = p + s * x - up * abs(x) * fold; self.v.append(q); self.uv.append(sheet.uv(tile, t, a))
                 own = unit(up + s * np.sign(x) * fold); self.n.append((own, unit(crown(q))))
-        for i in range(rows):
-            for k in range(w - 1):
-                q = [b + i * w + k, b + i * w + k + 1, b + i * w + k + w + 1, b + i * w + k + w]; g = np.cross(self.v[q[1]] - self.v[q[0]], self.v[q[3]] - self.v[q[0]]); to = sum(self.n[j][1] for j in q) + UP * .8
-                self.f.append(tuple(q) if np.dot(g, to) > 0 else tuple(q[::-1])); self.m.append(1)
         for j in range(b, len(self.v)):
             own, away = self.n[j]; own = own if np.dot(own, away + UP * .8) > 0 else -own; self.n[j] = unit(own * (1 - soft) + away * soft + UP * .15)
+        for i in range(rows):
+            for k in range(w - 1):
+                q = [b + i * w + k, b + i * w + k + 1, b + i * w + k + w + 1, b + i * w + k + w]; g = np.cross(self.v[q[2]] - self.v[q[0]], self.v[q[3]] - self.v[q[1]])
+                self.f.append(tuple(q) if np.dot(g, sum(self.n[j] for j in q)) > 0 else tuple(q[::-1])); self.m.append(1)  # wound as they are lit: HDRP mirrors the normal of a face seen from behind
     def make(self, name, skins):
         m = bpy.data.meshes.new(name); m.from_pydata([tuple(p) for p in self.v], [], self.f); idx = np.empty(len(m.loops), np.int32); m.loops.foreach_get('vertex_index', idx)
         m.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array(self.uv, np.float32)[idx].ravel())
@@ -308,7 +308,13 @@ def alder(seed, name, size, turn, spray):
     if not BONES: BONES.append(bones())
     (c, faces), lines, leaves = BONES[0]
     rng = np.random.default_rng(seed); s = Sheet('leafy'); U = lambda a, b: float(rng.uniform(a, b)); lods = [Mesh() for _ in range(LEVELS)]; size, wide_ = V(*size), abs(size[0] * size[1]) ** .5; long, wide = s.size('alder0')
-    spin = np.array([[math.cos(turn), math.sin(turn), 0], [-math.sin(turn), math.cos(turn), 0], [0, 0, 1]]); set_ = lambda p: (p * size) @ spin - UP * .1
+    spin = np.array([[math.cos(turn), math.sin(turn), 0], [-math.sin(turn), math.cos(turn), 0], [0, 0, 1]])
+    own = np.random.default_rng(seed + 90); roots = [(k * math.tau / 5 + own.uniform(-.4, .4), own.uniform(.55, 1.15)) for k in range(5)]
+    def set_(p):
+        """A point of the scan in the tree. The scan's own roots end in a slab and stay under the ground; above it the stool runs out into five ridges, or the tree stood like a post."""
+        q = p * size - UP * .1; high = q[..., 2:] - .05; foot = V(.04, .35, 0) * size; a = np.arctan2(q[..., 1:2] - foot[1], q[..., 0:1] - foot[0])
+        ridge = sum(much * np.exp(-((a - at + math.pi) % math.tau - math.pi) ** 2 / .16) for at, much in roots)
+        return (foot + (q - foot) * np.where(UP > 0, 1, 1 + np.interp(high, (-.2, 0, .07, .18, .4), (1.3, 1, .55, .2, 0)) * (.15 + .95 * ridge))) @ spin
     storeys = gather(leaves, 90, rng); leaves = np.concatenate([set_(q.mean(0)) + ((q - q.mean(0)) * V(1.65, 1.65, 1) * wide_) for q in storeys])  # drawn out with the tree the storeys would be as high as they are wide
     top = leaves[:, 2].max(); mid = V(leaves[:, 0].mean(), leaves[:, 1].mean(), leaves[:, 2].mean())
     me = bpy.data.meshes.new('wood'); me.from_pydata([tuple(p) for p in set_(c)], [], faces if size[0] * size[1] > 0 else [f[::-1] for f in faces])
@@ -331,7 +337,8 @@ def alder(seed, name, size, turn, spray):
         for i, c in enumerate(gather(leaves, count, rng)):
             at = c.mean(0); axis = np.linalg.eigh(np.cov((c - at).T))[1][:, -1]; away = unit(crown(at)); axis = axis if np.dot(axis, away + UP * .5) > 0 else -axis; aim = unit((axis + away * .5) * V(1, 1, .5) + UP * .1)
             big = spray * grow * U(.8, 1.2) * (1 - .25 * max(0, at[2] / top - .6)); side = unit(np.cross(aim, UP + V(U(-.3, .3), U(-.3, .3), 0))); up = np.cross(side, aim); roll = U(-.6, .6); side = side * math.cos(roll) + up * math.sin(roll); hangs = U(.05, .2); foot = at - aim * big * .5
-            cards.append((s, f'tip{i % 12}' if level == 0 else f'alder{i % 3}', lambda q, foot=foot, aim=aim, big=big, hangs=hangs: foot + aim * big * q - UP * hangs * big * q * q, side, big * wide / long, 2 if close else rows, U(.05, .35), crown, .8))
+            twist = U(.6, 1.6) * rng.choice((-1, 1)); up = np.cross(side, aim); turned = lambda t, side=side, up=up, twist=twist: side * math.cos((t - .5) * twist) + up * math.sin((t - .5) * twist)  # a plane card seen from its edge was a bundle of straws
+            cards.append((s, f'tip{i % 12}' if level == 0 else f'alder{i % 3}', lambda q, foot=foot, aim=aim, big=big, hangs=hangs: foot + aim * big * q - UP * hangs * big * q * q, turned if close else side, big * wide / long, 2 if close else rows, U(.05, .35), crown, .8))
         if close:  # what hides within the crown goes: the cards that together make up the last of what is seen
             trial = Mesh(); [trial.card(*c, flat=True) for c in cards]; often = shown(trial, s, 0, 2); order_ = np.argsort(often); gone = set(order_[np.cumsum(often[order_]) < HIDDEN * often.sum()].tolist()); print('ALDER', name, 'level', level, 'cards', len(cards), 'hidden', len(gone)); cards = [c for k, c in enumerate(cards) if k not in gone]
         for c in cards: lods[level].card(*c, flat=close)

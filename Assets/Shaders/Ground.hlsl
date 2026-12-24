@@ -281,7 +281,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         Look crag = Crag(p, sx, sy, lay, Broken(p, wide, near), away); // not `bent`: it turns within 18 m, and cracks and ledges came out as waves
         // What breaks off a wall lies at its foot as steep as it can, some 35 degrees, and from afar it is one even grey.
         float talus = smoothstep(-0.03, 0.03, n.y - 0.78 + (0.8 - open) * 0.3 + (0.5 - crag.mask.b) * 0.14 + (near.g - 0.5) * 0.1); // highest up in the gullies
-        crag.colour = lerp(crag.colour, 1.5 + 0.3 * (near.a - 0.5), talus); crag.slope *= 1 - 0.85 * talus; crag.mask.g = lerp(crag.mask.g, 1, talus);
+        crag.colour = lerp(crag.colour, (1.5 + 0.3 * (near.a - 0.5)) * lerp(0.68, 1, smoothstep(250, 550, p.y)), talus); crag.slope *= 1 - 0.85 * talus; crag.mask.g = lerp(crag.mask.g, 1, talus);
         crag.colour = lerp(crag.colour, 1, 0.4 * lies); crag.mask.g = lerp(crag.mask.g, 1, 0.4 * lies); // its upright cracks ran down the humps like fur
         looks[2] = Afar(looks[2], crag, SAMPLE_TEXTURE2D_LOD(_Splat2, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale2.rgb, away, 3);
         looks[4] = Afar(looks[4], crag, SAMPLE_TEXTURE2D_LOD(_Splat5, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale5.rgb * lift, away, 3);

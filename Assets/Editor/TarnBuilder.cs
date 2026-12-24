@@ -166,7 +166,7 @@ public static class TarnBuilder
     /// Fifty degrees steep it was neither wall nor scree and looked like mud whatever was painted on it. In its place there is a wall, and against its foot what fell from it, as steep as loose stone lies.
     static readonly (int step, float off, float high, int like, float turn)[][] Flanks =
     {
-        new[] { (129, 14.5f, 8.5f, 2, 8f), (131, 16.5f, 12.5f, 3, -4f), (133, 15.5f, 5.5f, 9, 10f) },
+        new[] { (129, 14.5f, 8.5f, 2, 8f), (130, 17.5f, 15.5f, 6, 6f), (133, 15.5f, 9.5f, 3, -6f) },
         new[] { (180, 18.5f, 0f, 0, 0f), (185, 18, 0, 0, 0), (188, 15, 0, 0, 0), (191, 14.5f, 15, 6, 6), (194, 11, 16, 4, -5), (198, 9.5f, 17, 9, 4), (202, 9.8f, 18, 1, -6), (206, 9.5f, 16, 7, 5) },
     };
     const float Lies = 0.62f; // 32 degrees
@@ -201,7 +201,7 @@ public static class TarnBuilder
             float lies = Mathf.Lerp(steps[near].y, steps[near + (past > 0 ? 1 : -1)].y, Mathf.Abs(past) / 2) + (right - Half) * Lies + (Noise(p, 6, 47) - 0.45f) * 1.8f * Soft(Half, wall, right); // in cones
             float cone = lies - Lies * Mathf.Max(0, Vector2.Dot(At(first) - p, Along(first)), Vector2.Dot(p - At(last), Along(last)));
             float laid = Mathf.Max(Mathf.Min(y, lies), Mathf.Lerp(cone, y, Soft(3, 7, cone - y))); // into the abyss beside the ridge nothing is heaped
-            float share = Soft(first - 5, first - 2, k_) * Soft(last + 2, last, k_) * Soft(Half, Half + 0.6f, right) * Soft(wall + 1.2f, wall + 0.3f, right);
+            float share = Soft(first - 5, first - 2, k_) * Soft(last + 2, last, k_) * Soft(Half, Half + 0.6f, right) * Soft(wall + (flank[b - 1].high > 0 ? 1.2f : 6), wall + 0.3f, right); // without a wall it ended in a comb, one tooth to a cell
             y = Mathf.Lerp(y, laid, share);
         }
         return y;

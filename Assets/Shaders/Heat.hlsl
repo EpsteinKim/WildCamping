@@ -38,7 +38,7 @@ float Flesh(float3 p)
     // One eats the flank turned to the mouth, down to the bones: the other flank stays, and below, the belly is eaten only half way down, so
     // the skin of the lower side is still on. (A strip bare through both flanks read as a white plate.)
     float near = (p.x - (_Low.x + _High.x) * 0.5) * _Low.w * (_Spine.w < 0 ? -1 : 1) + 0.004; // _Spine.w: the flank towards the eye (Camper.Paint)
-    float belly = (_High.y - _Low.y) * _Low.w * 0.22;
+    float belly = (_High.y - _Low.y) * _Low.w * (0.36 + 0.08 * Grain(p * _Low.w * 6 + 2)); // nearly to the bottom: left half way it was a white band of flesh; now a torn strip of skin
     away = max(away, float3(max(-deep, -near), max(-deep, -near), max(max(deep, -deep - belly), -near))) - 0.004 + step(_Eaten.xyz, 0);
     float torn = 0.012 * (Grain(p * _Low.w * 3) - 0.5) + 0.004 * Grain(p * _Low.w * 11);
     return min(away.x, min(away.y, away.z)) + torn;

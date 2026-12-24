@@ -110,10 +110,14 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     GetSurfaceAndBuiltinData(input, V, posInput, surfaceData, builtinData);
     if (ON_THE_FLOOR) // _SOFT_PLANT is known to the vertex stage alone
     {
+#ifdef STANDS_IN_WATER
+    float3 tone = 1; // a bed of reeds is one plant and never dry: patches of straw and mint ran through it, and lily leaves went orange
+#else
     // Fresh in some places, dry in others, by the stride and by the stone's throw: one picture for a whole meadow looked dyed.
     float2 lies = GetAbsolutePositionWS(posInput.positionWS).xz;
     float3 tone = lerp(float3(0.66, 0.98, 0.72), float3(1.2, 1.06, 0.9), smoothstep(0.25, 0.75, WindNoise(lies / 11) * 0.6 + WindNoise(lies / 2.3) * 0.4));
     tone = lerp(1, tone, saturate(4 - 4 * surfaceData.baseColor.b / max(surfaceData.baseColor.g, 0.01))); // no petal is dyed
+#endif
     // Water fills what made it pale: rained on, grass is darker and of a deeper, yellower green, and straw goes ochre. No gloss: over whole blades it mirrored the white sky, like frost.
     float3 dry = max(surfaceData.baseColor * tone, 0.002);
     float straw = saturate(4 * dry.r / dry.g - 3.2);

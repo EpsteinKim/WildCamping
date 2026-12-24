@@ -242,7 +242,7 @@ def hang(m, s, tile, a, b, mid, deep, fold, crown, start, parts):
 
 # ---------------------------------------------------------------- trees with leaves
 HIDDEN = .08  # share of the seen leaves that may be lost with hidden cards
-SOURCE = os.path.expanduser('~/Library/Caches/WildCampingWork/forest-art/src/searsia_lucida/searsia_lucida.blend')  # Poly Haven, CC0
+SOURCE = os.path.expanduser('~/Library/Caches/WildCampingWork/forest-art/src/jacaranda_tree/jacaranda_tree.blend')  # Poly Haven, CC0
 
 def gather(points, count, rng):
     """k-means: `count` tufts of the leaves."""
@@ -270,55 +270,62 @@ def shown(m, sheet, first, each):
                     p = hit + go * 1e-4
     return count
 
-def alder(seed, name, tall, broad, spray):
-    """The stems and branches of a modelled bush with many stems from one root, drawn out to the slender build of a grey alder by a brook; where its small leaves sat, sprays of scanned alder leaves."""
-    import bmesh
-    rng = np.random.default_rng(seed); s = Sheet('leafy'); U = lambda a, b: float(rng.uniform(a, b)); lods = [Mesh() for _ in range(LEVELS)]; size = V(broad, broad, tall); 
-    with bpy.data.libraries.load(SOURCE) as (a, b): b.objects = [f'searsia_lucida_{name}_LOD0']
-    source = b.objects[0]; names = [x.name.split('.')[0] for x in source.material_slots]; wood, leaf = names.index('searsia_lucida'), names.index('searsia_lucida_leaves')
-    leaves = np.array([p.center[:] for p in source.data.polygons if p.material_index == leaf]) * size - UP * .25
-    top = leaves[:, 2].max(); mid = V(leaves[:, 0].mean(), leaves[:, 1].mean(), top * .5); long, wide = s.size('alder0')
-    bm = bmesh.new(); bm.from_mesh(source.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index != wood], context='FACES')
-    for v in bm.verts: v.co = Vector(V(*v.co) * size - UP * .25)
-    layer = bm.loops.layers.uv.active; seen, pieces = set(), []
-    for v in bm.verts:
-        if v in seen: continue
-        stack, piece = [v], []; seen.add(v)
-        while stack:
-            q = stack.pop(); piece.append(q)
-            for e in q.link_edges:
-                o = e.other_vert(q)
-                if o not in seen: seen.add(o); stack.append(o)
-        
-        c = np.array([q.co[:] for q in piece]); loops = [l for q in piece for l in q.link_loops]; edges = [((l.link_loop_next.vert.co - l.vert.co).length, abs(d.x), abs(d.y)) for l in loops for d in (l.link_loop_next[layer].uv - l[layer].uv,)]; round_ = [e / x * .04 for e, x, y in edges if x > .002 and y < .1 * x]; along = [e / y for e, x, y in edges if y > .001 and x < .1 * y]
-        if not round_ or not along: continue  # bare points and slivers
-        run = float(np.median(along))
-        girth = min(.8, float(np.median(round_))); pieces.append((np.ptp(c, 0).max() * girth, piece))  # the bark goes round once, so its pattern is as long as the branch is thick
-        for l in loops: u = l[layer].uv; l[layer].uv = ((u.x - .89) / .04, u.y * run / max(.15, girth))
-    pieces.sort(key=lambda x: -x[0]); print('ALDER', name, 'branches', len(pieces))
-    order = {v: k for k, (_, piece) in enumerate(pieces) for v in piece}; bm.verts.index_update()
-    whole = Parts(np.array([v.co[:] for v in bm.verts]), [[[v.index for v in f.verts] for f in {f for v in piece for f in v.link_faces}] for _, piece in pieces], [True] * len(pieces)); holder = whole.held(); print('ALDER', name, 'stems', sum(h is None for h in holder.values()), 'held', len(holder))
-    def grown(keep):
-        """The thickest branches, each with all that carries it."""
-        some = set()
-        for k in range(len(pieces)):
-            chain = []
-            while k in holder and k not in some and k not in chain: chain.append(k); k = holder[k]
-            if len(some) + len(chain) <= keep: some.update(chain)
-        return some
-    for level, (keep, faces) in enumerate(((420, 6500), (110, 2200), (16, 560), (9, 260))):
-        c = bm.copy(); c.verts.ensure_lookup_table(); some = grown(keep); short = [w for w, v in zip(c.verts, bm.verts) if order.get(v) not in some]; bmesh.ops.delete(c, geom=short, context='VERTS'); bmesh.ops.recalc_face_normals(c, faces=c.faces); me = bpy.data.meshes.new('wood'); c.to_mesh(me); c.free()
-        o = bpy.data.objects.new('wood', me); scene.collection.objects.link(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, faces / max(1, sum(len(p.vertices) - 2 for p in me.polygons))); d.use_collapse_triangulate = True
-        done = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); uv = done.uv_layers.active.data; m = lods[level]
-        for p in done.polygons:
-            b_ = len(m.v)
-            for l in p.loop_indices: v = done.vertices[done.loops[l].vertex_index]; m.v.append(V(*v.co)); m.n.append(V(*v.normal)); m.uv.append(tuple(uv[l].uv))
+def bones():
+    """The modelled tree: its stems as a mesh; its branches, drawn there as rings of points, as lines with a thickness, each with the place in the tree it starts from; and where its leaves sit."""
+    with bpy.data.libraries.load(SOURCE) as (a, b): b.objects = ['jacaranda_tree_trunk_LOD1', 'jacaranda_tree_geometry_nodes', 'jacaranda_tree_LOD1']
+    trunk, twigs, whole = (o.data for o in b.objects)
+    def got(what, name, wide, kind): a = np.empty(len(what) * wide, kind); what.foreach_get(name, a); return a.reshape(-1, wide) if wide > 1 else a
+    stems = got(trunk.vertices, 'co', 3, np.float32).astype(float), [tuple(p.vertices) for p in trunk.polygons]
+    leaf = got(whole.polygons, 'material_index', 1, np.int32) == [m.name.endswith('_leaves') for m in whole.materials].index(True); leaves = got(whole.polygons, 'center', 3, np.float32)[leaf].astype(float); leaves = leaves[np.random.default_rng(1).choice(len(leaves), 16000, replace=False)]
+    co, q, uv = got(twigs.vertices, 'co', 3, np.float32).astype(float), got(twigs.loops, 'vertex_index', 1, np.int32).reshape(-1, 4), got(twigs.uv_layers.active.data, 'uv', 2, np.float32).reshape(-1, 4, 2)
+    pairs, flat = np.stack([q, np.roll(q, -1, 1)], -1).reshape(-1, 2), (np.abs(uv[..., 1] - np.roll(uv[..., 1], -1, 1)) < 1e-4).ravel(); low = np.arange(len(co))
+    while True:
+        new = low.copy(); m = low[pairs[flat]].min(1); np.minimum.at(new, pairs[flat, 0], m); np.minimum.at(new, pairs[flat, 1], m); new = new[new]
+        if (new == low).all(): break
+        low = new
+    _, own, n = np.unique(low, return_inverse=True, return_counts=True); mid = np.zeros((len(n), 3)); np.add.at(mid, own, co); mid /= n[:, None]; thick = np.zeros(len(n)); np.add.at(thick, own, np.linalg.norm(co - mid[own], axis=1)); thick /= n
+    near = [set() for _ in n]; [(near[x].add(y), near[y].add(x)) for x, y in own[pairs[~flat]] if x != y]
+    # outwards from the stems, always along the thickest first: what goes on from a ring is the thickest of what follows it, the others branch off there
+    import heapq
+    from mathutils.kdtree import KDTree
+    tree = KDTree(len(stems[0])); [tree.insert(p, i) for i, p in enumerate(stems[0])]; tree.balance(); before = {}
+    heap = [(-thick[i], i, None) for i in range(len(n)) if len(near[i]) == 1 and thick[i] > .03 and tree.find(mid[i])[2] < .3]; heapq.heapify(heap); after = {}
+    while heap:
+        _, i, by = heapq.heappop(heap)
+        if i in before: continue
+        before[i] = by; after.setdefault(by, []).append(i); [heapq.heappush(heap, (-thick[k], k, i)) for k in near[i] if k not in before]
+    lines, todo = [], [(None, i) for i in after[None]]
+    while todo:
+        by, i = todo.pop(); line = [i] if by is None else [by, i]
+        while line[-1] in after: first, *rest = after[line[-1]]; todo += [(line[-1], k) for k in rest]; line.append(first)
+        r = np.minimum.accumulate(thick[line[1:]] if by is not None else thick[line]); lines.append((mid[line], np.r_[r[:1], r] if by is not None else r))
+    print('ALDER rings', len(n), 'reached', len(before), 'lines', len(lines)); [bpy.data.objects.remove(o) for o in b.objects]; bpy.ops.outliner.orphans_purge(do_recursive=True)
+    return stems, lines, leaves
+
+BONES = []
+def alder(seed, name, size, turn, spray):
+    """The stems and branches of a modelled broadleaf tree with four stems from one stool, drawn out to the slender build of a grey alder by a brook (`size`; below 0: its mirror picture); where its leaves sat, in flat storeys, sprays of real alder leaves."""
+    if not BONES: BONES.append(bones())
+    (c, faces), lines, leaves = BONES[0]
+    rng = np.random.default_rng(seed); s = Sheet('leafy'); U = lambda a, b: float(rng.uniform(a, b)); lods = [Mesh() for _ in range(LEVELS)]; size, wide_ = V(*size), abs(size[0] * size[1]) ** .5; long, wide = s.size('alder0')
+    spin = np.array([[math.cos(turn), math.sin(turn), 0], [-math.sin(turn), math.cos(turn), 0], [0, 0, 1]]); set_ = lambda p: (p * size) @ spin - UP * .1
+    storeys = gather(leaves, 90, rng); leaves = np.concatenate([set_(q.mean(0)) + ((q - q.mean(0)) * V(1.65, 1.65, 1) * wide_) for q in storeys])  # drawn out with the tree the storeys would be as high as they are wide
+    top = leaves[:, 2].max(); mid = V(leaves[:, 0].mean(), leaves[:, 1].mean(), leaves[:, 2].mean())
+    me = bpy.data.meshes.new('wood'); me.from_pydata([tuple(p) for p in set_(c)], [], faces if size[0] * size[1] > 0 else [f[::-1] for f in faces])
+    for level, (least, step, sides, most) in enumerate(((.012, 5, 5, 1900), (.03, 6, 3, 760), (.08, 8, 3, 330), (.1, 9, 3, 200))):
+        m = lods[level]; o = bpy.data.objects.new('wood', me); scene.collection.objects.link(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = most / (2 * len(faces)); d.use_collapse_triangulate = True
+        done = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        for p in done.polygons:  # the bark goes twice round a stem, by the way the bark faces
+            b_ = len(m.v); w = [done.vertices[i] for i in p.vertices]; u = [math.atan2(v.normal[1], v.normal[0]) / math.tau for v in w]
+            for v, a in zip(w, u): m.v.append(V(*v.co)); m.n.append(V(*v.normal)); m.uv.append(((a - round(a - u[0])) * 2, v.co[2] / .3))
             m.f.append(tuple(range(b_, len(m.v)))); m.m.append(0)
         bpy.data.objects.remove(o)
-        at_ = np.array(m.v)
-        for k in some:  # thinning cuts stems off above the ground
-            if holder[k] is None: p = min((V(*v.co) for v in pieces[k][1]), key=lambda p: p[2]); i = np.linalg.norm(at_ - p, axis=1).argmin(); same = np.linalg.norm(at_ - at_[i], axis=1) < 1e-4; [m.v.__setitem__(int(j), p) for j in np.flatnonzero(same)]
-    bm.free(); crown = lambda q: (q - mid) * V(1, 1, .7)
+        for at, r in lines:
+            k = int((r > least).sum())
+            if k < 3 or np.linalg.norm(at[k - 1] - at[0]) < .5: continue
+            take = np.unique(np.r_[0:k:step, k - 1]); m.tube(list(set_(at[take])), list(r[take] * wide_ * 1.15 + .002), sides if r[0] > .06 else 3, .3)
+    crown = lambda q: (q - mid) * V(1, 1, .7)
+    print('ALDER', name, 'wood', [m.faces for m in lods])
     for level, (count, grow, rows) in enumerate(((1680, .6, 1), (380, 1.2, 1), (165, 1.7, 1), (95, 2.1, 1))):
         cards = []; close = level < 2  # where every layer of leaves is paid for by the pixel
         for i, c in enumerate(gather(leaves, count, rng)):
@@ -328,15 +335,15 @@ def alder(seed, name, tall, broad, spray):
         if close:  # what hides within the crown goes: the cards that together make up the last of what is seen
             trial = Mesh(); [trial.card(*c, flat=True) for c in cards]; often = shown(trial, s, 0, 2); order_ = np.argsort(often); gone = set(order_[np.cumsum(often[order_]) < HIDDEN * often.sum()].tolist()); print('ALDER', name, 'level', level, 'cards', len(cards), 'hidden', len(gone)); cards = [c for k, c in enumerate(cards) if k not in gone]
         for c in cards: lods[level].card(*c, flat=close)
-    bpy.data.objects.remove(source); return lods, ('alder_bark', 'leafy_leaf')
+    return lods, ('alder_bark', 'leafy_leaf')
 
 TREES = {
     'fir_a': lambda: spruce(3, 19, 1.05, 1, 3.3, 'fir_tree_01_a', 'fir_tree_01_trunk_c', shaded=.5),   # at the wood's edge or alone: boughs to the ground, on one side
     'fir_b': lambda: spruce(8, 21.5, 1.15, 7.5, 2.7, 'fir_tree_01_b', 'fir_tree_01_trunk_a', thin_=.25, roof=1.7),              # within the wood: the lower third dead
     'fir_c': lambda: spruce(5, 9.5, 1.3, .25, 1.9, 'fir_sapling_medium_a', young=1),            # young
-    'alder_a': lambda: alder(2, 'a', 4.7, 2.9, 1.1),
-    'alder_b': lambda: alder(4, 'b', 4.5, 2.9, 1.1),
-    'alder_c': lambda: alder(6, 'c', 4.3, 3.0, 1.0),
+    'alder_a': lambda: alder(2, 'a', (.235, .285, .54), 0, 1.1),
+    'alder_b': lambda: alder(4, 'b', (-.205, .24, .455), 2, 1.1),
+    'alder_c': lambda: alder(6, 'c', (.205, .22, .36), 4, 1.0),
 }
 wanted = list(TREES) if args[1] == 'all' else args[1].split(',')
 made = {}

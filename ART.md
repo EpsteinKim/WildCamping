@@ -236,3 +236,5 @@ What did not:
 - **One picture's spots, equally thick everywhere, are printed cloth.** Thin them out over patches of 3 to 4 m and draw dark bands down the steep parts: two samples of the clouds, and a cliff has places.
 - **Metal without a picture is blue plastic in the shade:** it mirrors only the sky. Forged iron is mostly not metal at all (scale and rust, metal 0, bare only where rubbed); a used carabiner is metal of smoothness .3 to .45 with scratches.
 - **Spots painted in a picture that narrows (the toe of a shoe) are drawn out to a smear:** take them from noise in space at the place each pixel lies.
+- **Splinters under an overhang are folds within one scan, not two scans crossing.** Pull only the points at edges bent by more than a right angle towards their neighbours (Tools/make_cliff_folds.py), and only where the rock looks down: done everywhere it blunts the holds, and the upper pitch had no way up. Run ClimbBuilder.Check after every change of the cliff's shape.
+- Do not darken a big triangle at its corners to hide it in a slit: the shade shows its straight sides, and moss gathers on it.

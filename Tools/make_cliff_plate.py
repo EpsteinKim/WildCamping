@@ -1,11 +1,12 @@
 """Blender: closes the slits of the practice cliff. Its scans are open sheets laid into each other, and between two of them a finger's breadth of black showed, just where hands hold.
 Tools/blender.sh --factory-startup -b -P Tools/make_cliff_plate.py -- <cliff.fbx> <cliff.fbx to write>          once, after make_cliff_back.py
+... <cliff.fbx> <cliff.fbx to write> again          once more after make_cliff_tuck.py, with other looks: closes three quarters of the 249 places the first round missed
 Looks at the rock from half a metre to a metre and a half off, all over; wherever one sees into the dark through a hole no wider than a hand, a piece of dark rock is set just behind its rim, as a real crack has a floor."""
 import bpy, sys, numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
-src, out = sys.argv[-2:]
+args = sys.argv[sys.argv.index('--') + 1:]; src, out = args[:2]; again = 'again' in args
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 bpy.ops.import_scene.fbx(filepath=src, colors_type='LINEAR'); lods = sorted((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: o.name)
 for o in lods: o.data.transform(o.matrix_world); o.matrix_world.identity()
@@ -13,7 +14,7 @@ def shape(o):
     me = o.data; me.calc_loop_triangles(); v = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', v); t = np.empty(len(me.loop_triangles) * 3, int); me.loop_triangles.foreach_get('vertices', t); return v.reshape(-1, 3), t.reshape(-1, 3)
 def normals(v, t): n = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); a = np.linalg.norm(n, axis=1); return n / (a[:, None] + 1e-12), a
 def earth(x, y): f = np.clip((abs(x) - 3.5) / 2.5, 0, 1); b = y - 2.5 * f; return np.clip((b - 2) / 2, 0, 1) * 4.1 + np.clip((b - 4.2) / 3, 0, 1) * (6.1 - 1.7 * f) + .25   # ClimbBuilder.Dig: what lies under it nobody sees
-v, t = shape(lods[0]); n, area = normals(v, t); rock = BVHTree.FromPolygons(v.tolist(), t.tolist()); rng = np.random.default_rng(2); mid = v[t].mean(1)
+v, t = shape(lods[0]); n, area = normals(v, t); rock = BVHTree.FromPolygons(v.tolist(), t.tolist()); rng = np.random.default_rng(11 if again else 2); mid = v[t].mean(1)
 SKY = np.array([(np.sin(a) * np.cos(b), -np.cos(a) * np.cos(b), np.sin(b)) for a in np.radians((-75, -45, -15, 15, 45, 75)) for b in np.radians((15, 45, 75))])
 def free(tree, p): return sum(tree.ray_cast(Vector(p), Vector(s), 30)[2] is None for s in SKY)
 w = area * (np.abs(mid[:, 0]) < 11.5) * (mid[:, 2] > .2) * (mid[:, 2] > earth(mid[:, 0], mid[:, 1])) * (n[:, 1] < .2); looks = []
@@ -93,8 +94,8 @@ def seam(eye, fwd, up, ys, xs, step, reach):
         for i in (0, 1, 2): a = k + 4 * j + i; F.extend([(a, a + 4, a + 5), (a, a + 5, a + 1)])
     print('PLATE seam', 6 * (len(row) - 1), 'triangles')
 # From the eye of a beginner on the first holds (HandsCheck `Down` and `Sleeves`): under the left hand, and over the head.
-seam((-2.0204, 1.0483, 1.9149), (.0242, .3431, -.9390), (.0645, .9368, .3439), (66, 75, 110, 175, 235, 300, 340, 360), (165, 165, 188, 230, 290, 342, 372, 372), 8, 30)
-seam((-2.2671, 1.2493, 2.0220), (-.1642, .6229, .7649), (.1937, -.7399, .6442), (288, 294, 339, 345), (226, 230, 262, 266), 3, 15)
+if not again: seam((-2.0204, 1.0483, 1.9149), (.0242, .3431, -.9390), (.0645, .9368, .3439), (66, 75, 110, 175, 235, 300, 340, 360), (165, 165, 188, 230, 290, 342, 372, 372), 8, 30)
+if not again: seam((-2.2671, 1.2493, 2.0220), (-.1642, .6229, .7649), (.1937, -.7399, .6442), (288, 294, 339, 345), (226, 230, 262, 266), 3, 15)
 go2, leak2 = now(); used = sorted({a for q in F for a in q}); new = {a: k for k, a in enumerate(used)}; V = np.array(V)[used]; F = [[new[a] for a in q] for q in F]
 print('PLATE', len(F), 'triangles; into a slit now', (leak2 & leak).sum(), '; good rock now behind a plate', round(100 * ((go2 < go - .03) & ~leak).sum() / (~leak).sum(), 3), '%', flush=True)
 if 'only' in sys.argv: sys.exit()

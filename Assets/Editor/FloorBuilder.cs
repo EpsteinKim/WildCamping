@@ -30,9 +30,9 @@ public static class FloorBuilder
         shrub.SetFloat("_Smoothness", 0);
         shrub.SetColor("_BaseColor", new Color(0.58f, 0.43f, 0.42f));
         foreach (var m in new[] { needles, shrub }) NoBack(m);
-        // The meadow's thin grass, as dark as what else grows under firs: one colour for both, and single tufts shone teal on the wood's floor by night.
+        // The meadow's thin grass, a fifth of a stop darker than there: as bright, single tufts shone on the wood's floor by night; much darker, they stood black beside the meadow's at the wood's edge.
         var tufts = Forest.Soft("turf_wood", "Assets/Art/Cover/turf");
-        tufts.SetColor("_BaseColor", new Color(0.52f, 0.51f, 0.45f));
+        tufts.SetColor("_BaseColor", new Color(0.7f, 0.69f, 0.65f));
         NoBack(tufts);
         foreach (var m in cover.plants.Take(3).SelectMany(p => p.surfaces).SelectMany(s => s.list).Distinct()) NoBack(m); // the meadow's too: every other tuft stood there black beside its neighbour
         foreach (var m in new[] { shrub, tufts }) HDMaterial.SetDiffusionProfile(m, Forest.Needles()); // without the usual 4 % of mirrored light, which turned them grey in the sun
@@ -44,7 +44,7 @@ public static class FloorBuilder
     }
 
     /// Lit from above on either side: the backs of upright cards were black.
-    static void NoBack(Material m)
+    internal static void NoBack(Material m)
     {
         m.SetFloat("_DoubleSidedNormalMode", 2);
         m.SetVector("_DoubleSidedConstants", new Vector4(1, 1, 1, 0));

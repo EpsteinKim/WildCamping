@@ -81,7 +81,7 @@ public class Pot : MonoBehaviour
 
     float HookHeight => Pole - (0.06f + 0.1f * notch);
     /// Over the top of the wood, whose leaning logs Campfire.Top reckons at their high side.
-    const float Clear = 0.03f;
+    const float Clear = 0.05f;
 
     public void Take()
     {

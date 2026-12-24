@@ -11,7 +11,7 @@ args = sys.argv[sys.argv.index('--') + 1:]; kit.out = os.path.abspath(args[0]); 
 def ground(kind, x, y):
     """The ash they lie in."""
     r = np.hypot(x, y) + .022 * np.sin(3 * np.arctan2(y, x) + 1) + .012 * np.sin(5 * np.arctan2(y, x))
-    if kind == 'ash': return .034 * (1 - (np.hypot(x, y) / .5) ** 2) + .012 * np.exp(-(r / .15) ** 2) - .030 * ease(.455, .50, r) + .004 * np.array([perlin.noise(Vector((a * 9, b * 9, 2))) for a, b in zip(np.ravel(x), np.ravel(y))]).reshape(np.shape(x))
+    if kind == 'ash': return hearth_floor(x, y)
     if kind == 'coals': return ground('ash', x, y)
     top, wide = .010, .140
     return top * np.clip(1 - (r / wide) ** 2, -4, 1) + .0022 * np.array([perlin.noise(Vector((a * 28, b * 28, 3))) for a, b in zip(np.ravel(x), np.ravel(y))]).reshape(np.shape(x))
@@ -109,20 +109,6 @@ k = mask(np.clip(ao * (1 - .5 * checks), 0, 1), np.clip(.07 + .22 * (1 - ash) * 
 me = low.data; side = {}
 for name, x in (('coals_raked', 0), ('coals', 1)):
     o = copy(low, name); b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.delete(b, geom=[v for v in b.verts if (v.co.x > .5) != (x == 1)], context='VERTS'); b.to_mesh(o.data); b.free(); move(o, Matrix.Translation((-x, 0, 0))); n = tris(o); lods = [o] + [thinned(o, name, int(n * q)) for q in (.45, .14)]; export(name, lods)
-
-# The floor of the hearth, a metre wide: pale ash in the middle, soot and scorched earth towards the stones, crumbs of char trodden in.
-v = [(0, 0)] + [(i / 14 * .5 * math.cos(k * TAU / 40), i / 14 * .5 * math.sin(k * TAU / 40)) for i in range(1, 15) for k in range(40)]; v = np.array(v); at = lambda i, k: 1 + (i - 1) * 40 + k % 40; f = [(0, at(1, k), at(1, k + 1)) for k in range(40)] + [(at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1)) for i in range(1, 14) for k in range(40)]
-o = mesh('ash', np.c_[v, ground('ash', v[:, 0], v[:, 1])], f, [tuple(.5 + v[i] * .98) for q in f for i in q], ['ash'], sharp=180); export('ash', [o] + [thinned(o, 'ash', n) for n in (400, 100)])
-n = lambda *r: noise(rng, (N, N), *r); y, x = (.5 - (np.mgrid[0:N, 0:N] + .5) / N) / .98; x = -x; r = np.hypot(x, y) + .035 * n(260, 260) + .012 * n(60, 60); raw = np.hypot(x, y); worn_ = .045 * n(45, 45) + .030 * n(11, 11) + .018 * n(3, 3)
-earth = ease(-.055, .060, raw - .415 + worn_ + .012 * n(1.3, 1.3)); soot = ease(.03, -.03, raw - .165 + worn_ * .8)   # brown earth breaks through at the rim; under the coals all is black dust
-c = np.array((.25, .24, .228)) * (1 + .09 * n(60, 60) + .06 * n(20, 16) + .07 * n(6, 6) + .10 * n(1.2, 1.2))[..., None]; h = 1.6 * n(50, 42) + 1.1 * n(17, 14) + .30 * n(6, 6) + .12 * n(1.5, 1.5)
-for count, share, tall in ((70, .10, .5), (120, .16, .3), (220, .22, .16)):   # flakes, one over the other, white to dark
-    d, seam, own = cells(rng, N, count, count, 1020); on = ease(.1, .5, seam + .25 * n(2, 2)) * (own < share); tone = .72 + .62 * ((own * 7919) % 1); c = mix(c, np.array((.25, .243, .233)) * tone[..., None] * (1 + .10 * n(2, 2))[..., None], on * .55); h += on * tall
-c = mix(c, np.array((.085, .058, .038)) * (1 + .25 * n(20, 20) + .30 * n(2.5, 2.5))[..., None].clip(.3, 2), earth * .93); c = mix(c, np.array((.030, .028, .027)) * (1 + .4 * n(3, 3))[..., None].clip(.4, 3), soot * .9); drift = 1 - earth
-# Crumbs of char lie thick near the coals, in drifts.
-for count, big, share in ((60, 3.6, .07), (125, 1.7, .12)):
-    d, _, own = cells(rng, N, count, count, 1020); d = d * (1 + .22 * n(9, 9) + .12 * n(3, 3)); q = ease(1, .8, d / np.maximum(big * (.5 + own * .5 / share), .01)) * (own < share * np.clip(2 * ease(.27, .17, raw) + .9 * n(60, 60) * ease(.42, .25, raw), 0, 2)); c = mix(c, np.array((.016, .015, .015)) * (1 + .5 * n(3, 3))[..., None].clip(.4, 3), q * (.92 - .5 * ease(.2, 1.2, n(12, 12)) * drift)); h += q * big * .16
-save('ash_d.jpg', srgb(np.clip(c, 0, 1))); save('ash_n.jpg', bumps(h, (1020 / N, 1020 / N)))
 
 if 'look' in args:
     clean(); [bpy.data.meshes.remove(m) for m in list(bpy.data.meshes)]; folder = args[args.index('look') + 1]

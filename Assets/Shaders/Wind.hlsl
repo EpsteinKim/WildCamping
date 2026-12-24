@@ -177,7 +177,7 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
         // The scales stand out more towards the foot, where they are oldest and lift at the rim.
         float old = saturate(1.1 - up.y / 1.8);
         surfaceData.normalWS = normalize(lerp(input.tangentToWorld[2], surfaceData.normalWS, 1 + 0.4 * old));
-        float gaps = lerp(1, clamp(Luminance(surfaceData.baseColor) / 0.057, 0.4, 1.3), 0.4 * old) * (1 - 0.62 * Wet(GetAbsolutePositionWS(posInput.positionWS))); // soaked bark is not half as bright: dry, trunks stood in the rain like posts of cement
+        float gaps = lerp(1, clamp(Luminance(surfaceData.baseColor) / 0.057, 0.4, 1.3), 0.4 * old) * (1 - 0.75 * Wet(GetAbsolutePositionWS(posInput.positionWS))); // soaked bark is not half as bright: dry, trunks stood in the rain like posts of cement
         surfaceData.baseColor *= gaps;
         builtinData.bakeDiffuseLighting *= gaps;
         if (_Thickness > 0.99) Spruce(input, posInput.positionWS, up, surfaceData, builtinData);
@@ -196,7 +196,7 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
         float3 bare = max(surfaceData.baseColor, 0.002), trunk = builtinData.bakeDiffuseLighting;
         surfaceData.baseColor *= lift;
         bool rind = input.texCoord0.x > 0.75 && input.texCoord0.y < 0.25; // the bark in that picture (make_floor.py, TILES): roots keep the colour of their trunk
-        if (_Thickness > 0.8 && !rind) { surfaceData.baseColor = lerp(surfaceData.baseColor, Luminance(surfaceData.baseColor) * float3(1.3, 0.96, 0.6), 0.6 * saturate(8 * bare.r / bare.g - 7)) + (float3(0.0040, 0.0046, 0.0035) * ByDay() + float3(0.0075, 0.006, 0.005) * sunny) * (1 - _Wetness); builtinData.bakeDiffuseLighting *= FloorGlow(); } // lit as the needles round them (Ground.hlsl), or they were red blots
+        if (_Thickness > 0.8 && !rind) { surfaceData.baseColor = lerp(surfaceData.baseColor, Luminance(surfaceData.baseColor) * float3(1.25, 0.77, 0.47), 0.8 * step(0, input.texCoord0.x) * saturate(8 * bare.r / bare.g - 7)) + (float3(0.0040, 0.0033, 0.0022) * ByDay() + float3(0.0075, 0.006, 0.005) * sunny) * (1 - _Wetness); builtinData.bakeDiffuseLighting *= FloorGlow(); } // lit as the needles round them (Ground.hlsl), or they were red blots
         builtinData.bakeDiffuseLighting *= surfaceData.baseColor / bare;
         GreyAtNight(surfaceData, builtinData);
         // A root is the bark of the trunk over it: what the floor's brown tint (FloorBuilder), its light (LeafLight.hlsl) and its rain take from it is given back, except to what lies in the litter, fallen boughs and the ends of the roots.

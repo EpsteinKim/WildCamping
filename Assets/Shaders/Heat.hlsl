@@ -306,7 +306,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float sx = lerp((at.x * 2 - 1) * 4, side.x, step(_Spine.x, -0.5));
     float3 flank = lerp(_Left.xyz, _Right.xyz, smoothstep(-0.25, 0.25, sx + (mottle - 0.5) * 0.3));
     // Fins and the tail are thin: cooked through from either side, they dry and brown with the side below (on the stone the tail stayed raw blue).
-    float finny = saturate(max((abs(at.y * 2 - 1) - 0.6) * 4, (0.22 - at.z) * 7));
+    // A fin by what it is, a thin sheet in the middle plane, not by height (by height it took the lower fifth of the belly for a fin: a silver strip).
+    float finny = saturate(max((1 - smoothstep(0.08, 0.2, abs(at.x * 2 - 1))) * smoothstep(0.5, 0.8, abs(side.x)), (0.22 - at.z) * 7));
     flank = lerp(flank, max(_Left.xyz, _Right.xyz), finny * step(-0.5, _Spine.x));
     // A whole fish: the flank turned to the coals browns first, and its colour creeps round the lower edge on to the flank that is seen,
     // the higher the further it has gone, so a glance tells how the side below is doing.

@@ -596,7 +596,7 @@ public static class CampBuilder
         foreach (var r in looks)
         {
             int level = looks.Length == 1 ? 0 : r.name[^1] - '0'; // a lone mesh is named after its file
-            r.sharedMaterials = r.sharedMaterials.Select(m => Dress(name is "garlic_bunch" or "garlic_loose" && m.name.StartsWith("garlic") ? "cut" : name == "bilberries" ? "wildberry" : m.name)).ToArray();
+            r.sharedMaterials = r.sharedMaterials.Select(m => Dress(name is "garlic_bunch" or "garlic_loose" && m.name.StartsWith("garlic") ? "cut" : name == "bilberries" ? "wildberry" : name == "bundle" && m.name.StartsWith("branch") ? "kindling" : m.name)).ToArray();
             if (name == "ash") r.shadowCastingMode = ShadowCastingMode.Off; // it lies on the ground
             lods[level] = new LOD(level == looks.Length - 1 ? until[2] : until[level], new Renderer[] { r });
             if (level == looks.Length - 1) hull = r.GetComponent<MeshFilter>().sharedMesh;
@@ -652,6 +652,7 @@ public static class CampBuilder
             "wildberry" => Plant(name, null, null, new Color(0.04f, 0.055f, 0.16f)),
             "bowl" => Matt(Skin(name, name, white, 1), 0.3f), // carved birch, oiled by use, not varnish (Tools/make_birch_bowl.py)
             "pole" => Pole(),
+            "kindling" => Matt(Skin(name, "branch", new Color(0.84f, 0.77f, 0.67f), 1), 0.3f), // the bundle in the hand: as brown and dull as what lies on the needles, or the sky made pale splinters of it
             _ => Skin(name, name, white, 1),
         };
     }

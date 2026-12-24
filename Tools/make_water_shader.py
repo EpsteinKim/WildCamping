@@ -74,7 +74,7 @@ water = water.replace(old, old + '''    // The road of a low sun on the water: H
         float3 sun = directLighting.diffuse * PI / max(ComputeWrappedDiffuseLighting(dot(bsdfData.lowFrequencyNormalWS, -lightData.forward), 1.2), 0.1);
         directLighting.specular += sun * smoothstep(0.6, 0.3, -lightData.forward.y) * min(2, 0.08 * F_Schlick(bsdfData.fresnel0, dot(V, half_)) * exp(-dot(want, want) / lost) / (PI * lost * 4 * max(V.y, 0.12)));
     }
-    directLighting.specular *= 1 - smoothstep(0.35, 0.75, _Overcast);
+    directLighting.specular *= 1 - smoothstep(0.1, 0.4, _Overcast); // before Day.cs spreads it: half covered it lay over the lake as a brown film with a white rim
 ''')
 # The cloud that brings the rain is drawn over the finished picture (Veil.shader), so the lake mirrored the bright sky behind it, in white floes brighter than any sky above. What it mirrors from there is held to the cloud's own grey; hills are darker anyway.
 old = '    // Evaluate the total diffuse and specular terms\n'

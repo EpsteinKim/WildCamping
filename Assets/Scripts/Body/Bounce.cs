@@ -79,7 +79,7 @@ public class Bounce : MonoBehaviour
         float wood = Mathf.Round(Woods.On(ground).Density(transform.position) * 16) / 16;
         // Under the crowns the lit slopes behind the player are hidden by trunks, and only flecks of the floor shine back.
         var toSun = sun.isActiveAndEnabled ? -sun.transform.forward : Vector3.down;
-        var back = Returned(toSun, sun.intensity * Weather.Now.Sun, Nearness());
+        var back = Returned(toSun, sun.intensity * Weather.Now.Shine, Nearness());
         // On a rock wall nothing sunlit shines on the hands from its shaded side.
         bool wall = TryGetComponent<Climber>(out var climber) && climber.Climbing;
         shaded = wall ? Mathf.MoveTowards(shaded, Physics.Raycast(transform.position + Vector3.up * 1.5f, toSun, 200) ? 1 : 0, 0.2f) : 0;
@@ -96,7 +96,7 @@ public class Bounce : MonoBehaviour
         // Slowly by the fire, or the hands would flicker against it.
         heat = Mathf.Lerp(heat, Firelight(out var from, out float kelvin), Application.isPlaying ? 0.2f : 1);
         var glow = Mathf.CorrelatedColorTemperatureToRGB(kelvin) * heat;
-        float day = toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Sun).g : 0, bears = Bears(day, glow.g);
+        float day = toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Shine).g : 0, bears = Bears(day, glow.g);
         reds = hearth ? glow.g / Mathf.Max(day + glow.g, 1e-6f) * Before(fire.glow.transform.position) : 0;
         // Only the fish in the hands bears less: one in the brook has to be found. Within a second, or it would flash as it comes to hand and as it goes.
         var fishNow = angler.Sim != null ? angler.Caught : null; // the camp's checks never wake the angler

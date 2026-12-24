@@ -84,7 +84,7 @@ public partial class Angler
         else
         {
             float up = Mathf.SmoothStep(0, 1, lift / Taken);
-            fish.Hang(Vector3.Lerp(Sim.FishPosition, eye.TransformPoint(Hung), up) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(up * Mathf.PI)), eye.position, dt, Who.nature.wriggle * (lift < Taken ? 1 : 0.3f), Eel); // in the boat over the rail; still when the hand is there
+            fish.Hang(Vector3.Lerp(Sim.FishPosition, eye.TransformPoint(Hung), up) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(up * Mathf.PI)), eye.position, dt, Who.nature.wriggle * (lift < Taken ? 1 : 0.3f), Eel, OneHand); // in the boat over the rail; still when the hand is there
         }
         (Cradle, Stem) = (body.TransformPoint(0, 0, Belly), fish.Stem);
         Bowed = Mathf.MoveTowards(Bowed, TailFirst && lift >= Taken * 0.7f ? Mathf.Clamp(eye.position.y - 0.72f - Stem.position.y, 0, 0.9f) : 0, dt * 2.2f);

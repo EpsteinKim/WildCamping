@@ -376,7 +376,8 @@ public class Fish : MonoBehaviour
     /// Out of the water, hanging by the mouth at `at`, one flank towards `viewer`. It flaps in bursts that get weaker and rarer.
     /// Lively: as Nature.wriggle, a carp hangs heavy and a trout fights on. A small fish beats faster.
     /// `byNeck`: `at` is where a hand grips it behind the head (Neck), not the mouth: so an eel is held.
-    public void Hang(Vector3 at, Vector3 viewer, float dt, float lively = 1, bool byNeck = false)
+    /// `right`: which flank the viewer sees. The one that is seen in the hands too, or it has to flip over as they take it.
+    public void Hang(Vector3 at, Vector3 viewer, float dt, float lively = 1, bool byNeck = false, bool right = false)
     {
         Veil(0); // in the hand nothing veils it; a fish kept in the hands by a way that skipped Angler's own Veil(0) kept the water's dark (a black flank)
         Tired = 0; // out of the water the fight's lean is over; let go, a weak one wobbles by Angler.LetGo's own measure
@@ -423,7 +424,7 @@ public class Fish : MonoBehaviour
         var up = (at - com).normalized;
         var flank = Vector3.ProjectOnPlane(viewer - at, up).normalized;
         // A fish shows the viewer its flank; an eel, which bends from side to side all along, is turned a little to its back: its curves are seen, and the pale belly along the edge.
-        var want = Quaternion.LookRotation(up, Vector3.Cross(up, flank)) * Quaternion.Euler(0, 0, twist + (writhes ? -16 : 180)); // the left flank, as in the hands: from the right one it had to flip over as they took it
+        var want = Quaternion.LookRotation(up, Vector3.Cross(up, flank)) * Quaternion.Euler(0, 0, twist + (writhes ? -16 : right ? 0 : 180));
         transform.SetPositionAndRotation(at, Quaternion.Slerp(transform.rotation, want, hung > 0.8f ? 1 : 1 - Mathf.Exp(-(3 + hung * 25) * dt)));
         if (byNeck) transform.position += at - Neck.position; // the grip, not the snout, at the hand
 

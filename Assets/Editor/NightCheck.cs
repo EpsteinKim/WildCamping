@@ -358,7 +358,7 @@ public static class NightCheck
             Save.Clock = () => clock;
             day.Show(clock);
             Stand(On(new Vector3(1110, 0, 130)), 45, 14);
-            player.GetComponent<Bounce>().Refresh();
+            HandsCheck.Settle(cam, player); // or the eye is still adapted to the picture before, and the hand comes out black
             Shot("hands");
         }
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));

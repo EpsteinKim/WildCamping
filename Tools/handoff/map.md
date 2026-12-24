@@ -59,5 +59,5 @@
 56. 산정의 누운 바위 (Ground.hlsl의 lies, rubble): 절벽 스캔(cliff_d)에는 가로 결이 있어 밟고 다니는 바위에서는 늘어난 이끼로 보였다. 780 m 위의 누운 바위는 결 없는 rock_d를 쓰고, 가파르지 않은 곳은 깨진 돌이 덮는다. 길 양옆 6~13 m는 TarnBuilder.Paint(beside)가 따로 칠하고, 반쯤 묻힌 돌을 Stones 끝에서 놓는다(로그 `beside the path`). 가파른 맨바위는 아직 매끈하다.
 57. 썩은 나무토막 (Tools/make_rotten.py): 스캔한 통나무의 부러진 끝 20 cm를 거울처럼 맞붙이고 조금 비틀었다. 재질은 dead_tree_trunk 그대로다. 톱질한 camp_round는 이제 모닥불 쪽에서만 쓴다.
 58. 빗속: 너덜의 낮 그늘 밝힘(stone)은 비가 오면 꺼진다. 켜 두면 젖은 돌이 마른 돌보다 희다. 숲길의 솔잎 가장자리는 비가 와도 하늘을 비추지 않는다. 길가 돌탑(waymark)도 Wet 셰이더로 젖는다(Wet.hlsl, `_Thickness` 0). 젖은 씨이삭은 어둡고 잿빛 도는 갈색이다(Wind.hlsl의 straw): 풀처럼 색을 짙게 하면 주황으로 빛난다.
-59. 산정 길의 말뚝 (Tools/make_waypole.py, PlacesBuilder.Poles): 돌탑마다 하나, 1.24~1.5 m, 기운 정도가 다 다르다. 위쪽 띠는 등불의 빛을 온 쪽으로 되돌린다(Wet.hlsl, Lantern.cs의 `_Lantern`): 등불이 꺼졌거나 낮이면 칙칙한 띠다. 돌탑과 한 메시의 둘째 부분이라 그리는 물체는 늘지 않는다. `_TWIGS`는 uv1을 가지 굵기로 읽으므로 합친 메시에 uv1을 0으로 채워야 한다: 비우면 말뚝이 큰 판으로 터진다.
+59. 산정 길의 말뚝 (Tools/make_waypole.py, PlacesBuilder.Poles): 돌탑마다 하나, 1.6~1.8 m(낮에 돌탑 위로 솟아야 보인다), 기운 정도가 다 다르다. 나무는 볕에 바랜 은빛(Wet.hlsl의 pole): 갈색이면 바위에 묻힌다. 위쪽 띠는 등불의 빛을 온 쪽으로 되돌린다(Wet.hlsl, Lantern.cs의 `_Lantern`): 등불이 꺼졌거나 낮이면 칙칙한 띠다. 돌탑과 한 메시의 둘째 부분이라 그리는 물체는 늘지 않는다. `_TWIGS`는 uv1을 가지 굵기로 읽으므로 합친 메시에 uv1을 0으로 채워야 한다: 비우면 말뚝이 큰 판으로 터진다.
 60. 흐린 날 숲 바닥의 볕 같은 얼룩은 빛이 아니라 바늘잎 그림의 옅은 자리였다: 해를 끈 사진과 같다. `_Overcast`(Day.cs)만큼 그 대비를 줄인다(Ground.hlsl의 dry).

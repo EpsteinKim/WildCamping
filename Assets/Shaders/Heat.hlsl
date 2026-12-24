@@ -342,7 +342,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // A cut piece seen from above turns pale and matt from below upward with the heat the stone gives it, the thin rim first: once it is brown
     // below, nothing raw is left on top (a burnt underside under raw red flesh is not how fish cooks). The top itself does not brown.
     float cutFish = (1 - step(-0.5, _Spine.x)) * step(_Spine.y, 0.5);
-    flank.y = max(flank.y, cutFish * saturate(saturate(under.y) * 0.8 + saturate(under.z) * 0.5) * (0.85 + 0.15 * (1 - saturate(builtinData.opacity))));
+    // A steak is 3 cm thick: done below, its top is still raw but for the rim (above) and a little dulled; it is done through only once turned.
+    flank.y = max(flank.y, cutFish * saturate(saturate(under.y) * 0.3 + saturate(under.z) * 0.2) * (0.85 + 0.15 * (1 - saturate(builtinData.opacity))));
 
     float3 skin = surfaceData.baseColor;
 

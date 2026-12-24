@@ -114,7 +114,7 @@ def skin_of(o):
         if abs(n.x) > 0.7: continue
         for li in p.loop_indices:
             co = me.vertices[me.loops[li].vertex_index].co
-            got.append((round(around(co), 4), round(uv[li].uv[0], 4), round(uv[li].uv[1], 4)))
+            got.append((round(around(co), 4), round(min(1, max(0, co.x / o['T'] + 0.5)), 3), round(uv[li].uv[0], 4), round(uv[li].uv[1], 4)))
     return sorted(got)
 
 def bitten(o, deep, name):

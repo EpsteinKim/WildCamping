@@ -79,18 +79,29 @@ def picture(kind):
         flesh = Image.composite(Image.new('RGB', (N, N), skinRim), flesh, rim)
         atlas = Image.composite(flesh, atlas, mask)
         alpha = Image.composite(depth.point(lambda v: 10 + int(v * 245 / 255)), alpha, mask)
-        # The wall's skin: along the wall the fish's own picture where that point of the wall came from.
-        samples = [(a, u, v) for a, u, v in s['skin'] if u or v]
-        cols = 256
-        for c in range(cols):
-            t = (c + 0.5) / cols
-            near = sorted(samples, key=lambda q: min(abs(q[0] - t), 1 - abs(q[0] - t)))[:6]
-            r = g = b = 0
-            for _, u, v in near:
-                px = sp[min(sw - 1, int(u % 1 * sw)), min(sh - 1, int((1 - v % 1) * sh))]
-                r += px[0]; g += px[1]; b += px[2]
-            col = (r // len(near), g // len(near), b // len(near)) if near else (120, 120, 120)
-            ImageDraw.Draw(atlas).line([(slot * 256 + c, 0), (slot * 256 + c, 255)], fill=col)
+        # The wall's skin: at each point of the wall the fish's own picture where that point came from (round the section and across the 3 cm),
+        # averaged in cells and drawn smoothly between them (one sample a column drew wood grain).
+        A, X = 64, 6
+        cell = {}
+        for a, x, u, v in s['skin']:
+            if not (u or v): continue  # the gut's lining has no picture of its own
+            c = cell.setdefault((min(A - 1, int(a * A)), min(X - 1, int(x * X))), [0, 0, 0])
+            c[0] += u; c[1] += v; c[2] += 1
+        def at(ia, ix):
+            for r in range(A):  # the nearest filled cell round the wall
+                for da in (r, -r):
+                    c = cell.get(((ia + da) % A, ix)) or cell.get(((ia + da) % A, min(X - 1, max(0, ix))))
+                    if c: return c[0] / c[2], c[1] / c[2]
+            return 0.5, 0.5
+        uvs = [[at(ia, ix) for ix in range(X)] for ia in range(A)]
+        wall = atlas.load()
+        for py in range(256):
+            fx = (255 - py + 0.5) / 256 * X - 0.5; ix = max(0, min(X - 2, int(math.floor(fx)))); tx = max(0, min(1, fx - ix))
+            for c in range(256):
+                fa = (c + 0.5) / 256 * A - 0.5; ia = int(math.floor(fa)) % A; ta = fa - math.floor(fa); ib = (ia + 1) % A
+                u = (uvs[ia][ix][0] * (1 - ta) + uvs[ib][ix][0] * ta) * (1 - tx) + (uvs[ia][ix + 1][0] * (1 - ta) + uvs[ib][ix + 1][0] * ta) * tx
+                v = (uvs[ia][ix][1] * (1 - ta) + uvs[ib][ix][1] * ta) * (1 - tx) + (uvs[ia][ix + 1][1] * (1 - ta) + uvs[ib][ix + 1][1] * ta) * tx
+                wall[slot * 256 + c, py] = sp[min(sw - 1, int(u % 1 * sw)), min(sh - 1, int((1 - v % 1) * sh))]
     top = Image.new('L', (N, N), 0); ImageDraw.Draw(top).rectangle((0, 0, N - 1, N // 2 - 1), fill=255)
     atlas.putalpha(ImageChops.lighter(alpha, top))  # the skin above is opaque
     atlas.save(os.path.join(out, f'steak_{kind}_d.png'))

@@ -42,6 +42,41 @@ public static class HintCheck
         Debug.Log($"HINT DROPPED {(early && !late && cast && bite && hooked && kept ? "OK" : "WRONG")}: after 0.5 s told again {early}, after 4 s {late}; gone by a cast {cast}, a bite {bite}, a hooked fish {hooked}; only the unread one comes again {kept}");
     }
 
+    /// Every sentence of the first evening and of the lure and the fly that names a key, as drawn for the keyboard and, right of it, for an Xbox pad. No scene. Tools/unity.sh HintCheck.Pads "PADS DRAWN"
+    public static void Pads()
+    {
+        var literal = new Regex("\"((?:[^\"\\\\]|\\\\.)*)\"");
+        string[] files = { "Guide/Goals/Goals.cs", "Guide/FirstCasts.cs", "Guide/LineSign.cs", "Guide/Guide.cs", "Guide/Missed.cs", "Camp/Cooking/CookingSim.cs", "Camp/Sleeper.cs", "Camp/Camper.cs", "Camp/Lantern.cs" };
+        var rows = files.SelectMany(f => File.ReadAllLines("Assets/Scripts/" + f)).Where(l => !l.TrimStart().StartsWith("//")).SelectMany(l => literal.Matches(l).Cast<Match>().Select(m => m.Groups[1].Value))
+            .Where(t => Regex.IsMatch(t, "[가-힣]") && PadMap.Signs(t, PadFamily.Xbox) != t).Distinct().ToArray();
+        Ink.Paint = Shader.Find("Hidden/WildCamping/Ink") ?? Ink.Paint;
+        Directory.CreateDirectory("Logs/hints/pads");
+        const int each = 26, w = 3200, h = 1500;
+        for (int page = 0; page * each < rows.Length; page++)
+        {
+            var rt = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            RenderTexture.active = rt;
+            GL.Clear(true, true, new Color(0.05f, 0.06f, 0.08f));
+            Ink.Begin(w, h);
+            for (int i = 0; i < each && page * each + i < rows.Length; i++)
+            {
+                float y = (i + 0.7f) * h / (each + 0.4f);
+                for (int pad = 0; pad < 2; pad++)
+                {
+                    string text = PadMap.Signs(rows[page * each + i], pad == 1 ? PadFamily.Xbox : null);
+                    Ink.Line(text, new Vector2(w * (0.25f + 0.5f * pad), y), Mathf.Min(26, 26 * w * 0.48f / Mathf.Max(1, Ink.LineWide(text, 26))), Ink.White, 0.5f);
+                }
+            }
+            Ink.End();
+            var image = new Texture2D(w, h, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            File.WriteAllBytes($"Logs/hints/pads/{page + 1}.jpg", image.EncodeToJPG(90));
+            RenderTexture.active = null;
+            rt.Release();
+        }
+        Debug.Log($"PADS DRAWN {rows.Length}");
+    }
+
     public static void Lines()
     {
         var font = Resources.Load<Font>("GowunBatang");

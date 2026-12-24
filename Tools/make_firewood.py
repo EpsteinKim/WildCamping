@@ -247,7 +247,7 @@ if 'models' in args or 'crane' in args[:args.index('look') if 'look' in args els
         lods = [thinned(o, name, n) for n in counts]; bpy.data.objects.remove(o)
         for l in lods:
             c = l.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
-            for v, k in zip(l.data.vertices, c.data): x = min(1, max(.05, left(v.co, v.normal) * (1 + .5 * perlin.noise(v.co * 14) + .35 * perlin.noise(v.co * 45)))); k.color = (x, x, x, 1)
+            for v, k in zip(l.data.vertices, c.data): x = min(1, max(.012, left(v.co, v.normal) * (1 + .5 * perlin.noise(v.co * 14) + .35 * perlin.noise(v.co * 45)))); k.color = (x, x, x, 1)
         export(name, lods, colors_type='LINEAR')
     def over(p, n):   # black over the flames, on the side to them longer; brown at the fork, bare where the pole meets the ground
         way = Vector((0, 0, .3)) - p; off = math.hypot(p.x, p.y) - .3 * n.dot(way.normalized()); return .06 + .94 * float(ease(.35, 1.5, off)) ** 1.3

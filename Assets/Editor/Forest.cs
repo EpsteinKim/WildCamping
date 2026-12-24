@@ -203,6 +203,7 @@ public static class Forest
             m.SetFloat("_NormalScale", name == "alder_bark" ? 0.7f : 1.3f); // young alder bark is smooth
             m.SetColor("_BaseColor", name == "alder_bark" ? new Color(0.76f, 0.75f, 0.76f) : Color.white); // the scan is a pale bark: after sunset stems stood whitish
         }
+        if (name == "alder_bark") m.SetFloat("_Thickness", 0.98f); // bark, but no spruce's (Wind.hlsl)
         if (name == "spruce_bark") m.SetTextureScale("_BaseColorMap", new Vector2(2, 2.4f)); // 60 cm a picture, for scales of 1.5 to 2 cm; it goes round the trunk in whole turns
         if (picture == "leafy") Thin(m);
         if (name == "spruce_leaf") HDMaterial.SetDiffusionProfile(m, Needles());

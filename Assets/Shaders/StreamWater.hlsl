@@ -266,7 +266,18 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
             foam *= lerp(0.55, 1, thick) * smoothstep(0.004, 0.03, deep); // none on a stone that the water only wets
             // What falls between two boulders is white all through, in strands: as thin as in a riffle it was clear film.
             float falls = smoothstep(0.7, 0.98, broken);
-            foam = lerp(foam, 1, falls * lerp(0.45, 0.95, smoothstep(0.35, 0.6, rafts.z))); thick = max(thick, 0.8 * falls * bubbles.w);
+            foam = lerp(foam, 1, falls * lerp(0.3, 0.95, smoothstep(0.35, 0.6, lerp(rafts.z, bubbles.w, 0.5 * near)))); thick = max(thick, 0.8 * falls * bubbles.w); // bubbles too: of the rafts alone every wave at the foot was milky glass
+            // Down a drop it is torn into strands some hand's breadths long, opaque, with the dark rock between them (photographs): by the pattern of the run above it was a sheet of plastic hung over the stones.
+            float drops = smoothstep(0.35, 0.6, 1 - n.y) * saturate(white * 3); // from 50 degrees on: over a riffle they lay like silk
+            UNITY_BRANCH if (drops > 0)
+            {
+                float2 hangs = float2(uv.x, p.y);
+                float strand = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, hangs * float2(3.7, 0.5) + float2(0, time * 1.2)).z
+                    + (SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, hangs * float2(9, 2) + float2(0.4, time * 2.6)).z - 0.5) * near + (bubbles.w - 0.5) * 0.5 * near;
+                strand = smoothstep(0.4, 0.62, strand);
+                foam = lerp(foam, lerp(0.2, 1, strand) * smoothstep(0, 0.015, deep), drops);
+                thick = lerp(thick, strand, drops);
+            }
         }
         else
         {

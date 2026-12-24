@@ -26,7 +26,33 @@ def scan(i):
     only(o); bpy.ops.mesh.customdata_custom_splitnormals_clear()   # thinned, the scan's own lean the wrong way
     o.hide_render = True; return o, d / d[0]
 SCANS = [scan(i) for i in range(6, 13)]
-def light(faces): return [thinned(o, 'stone', faces) for o, _ in SCANS]
+def block(seed):
+    """A scan broken along flat joints, as stones for a wall are: hard edges, some of its weathered skin left. Fresh faces lie on the empty corner of its picture; Boulder.hlsl gives them their grain."""
+    g = np.random.default_rng(seed); o = thinned(SCANS[seed % 7][0], 'block', 2400); b = bmesh.new(); b.from_mesh(o.data); uv = b.loops.layers.uv[0]
+    planes = [(np.eye(3)[k // 2] * (1 - 2 * (k % 2)) + g.normal(0, .13, 3), g.uniform(.30, .43)) for k in range(6) if g.random() < .85] + [(g.normal(0, 1, 3) * (1, 1, .6), g.uniform(.40, .50)) for _ in range(2)]
+    for n, d in planes:
+        n = n / np.linalg.norm(n); cut = bmesh.ops.bisect_plane(b, geom=b.verts[:] + b.edges[:] + b.faces[:], plane_co=n * d, plane_no=n, clear_outer=True)['geom_cut']; had = set(b.faces)
+        bmesh.ops.holes_fill(b, edges=[e for e in cut if isinstance(e, bmesh.types.BMEdge)], sides=0); u = Vector(n).orthogonal().normalized(); v = Vector(n).cross(u)
+        for f in b.faces:
+            if f in had: continue
+            f.smooth = True
+            for l in f.loops: l[uv].uv = (.67 + l.vert.co.dot(u) * .4, .165 + l.vert.co.dot(v) * .2)
+    bmesh.ops.triangulate(b, faces=b.faces[:]); todo, bits = set(b.verts), []
+    while todo:   # crumbs cut loose go
+        own = {todo.pop()}; edge = list(own)
+        while edge:
+            for e in edge.pop().link_edges:
+                for q in e.verts:
+                    if q not in own: own.add(q); edge.append(q)
+        todo -= own; bits.append(own)
+    bmesh.ops.delete(b, geom=[v for own in sorted(bits, key=len)[:-1] for v in own], context='VERTS'); bmesh.ops.recalc_face_normals(b, faces=b.faces[:]); b.to_mesh(o.data); b.free(); p = np.array([v.co[:] for v in o.data.vertices]); low, high = p.min(0), p.max(0); d = high - low
+    move(o, Matrix.Diagonal((*(1 / d), 1)) @ Matrix.Translation(-Vector((low + high) / 2))); o.hide_render = True; return o, d / d[0]
+BLOCKS = [block(k) for k in range(16)]
+def light(faces, of=None): return [thinned(o, 'stone', faces) for o, _ in of or SCANS]
+def painted(o, pale, moss, wet):
+    """Told to Boulder.hlsl: red how pale, no green, blue how wet (it keeps the pale lichen off), alpha moss."""
+    m = o.data; a = m.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); n = np.array([v.normal[:] for v in m.vertices]); p = np.array([v.co[:] for v in m.vertices]); wide, spot = (np.array([perlin.noise(Vector(q * k + 9)) for q in p]) for k in (2.6, 17))
+    a.data.foreach_set('color', np.stack([pale * (1 + .3 * wide + .25 * spot), 0 * wide, 0 * wide + wet, moss * ease(-.2, .6, n[:, 2]) * ease(-.12, .16, wide + .4 * spot)], 1).clip(0, 1).astype(np.float32).ravel())
 def smooth(o, angle): o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons)); o.data.set_sharp_from_angle(angle=angle)
 
 def firering():
@@ -43,7 +69,7 @@ def firering():
     def soot(o, pale):
         """Told to Boulder.hlsl: red how pale, no green, blue how wet, alpha moss."""
         m = o.data; a = m.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); n = np.array([v.normal[:] for v in m.vertices]); p = np.array([v.co[:] for v in m.vertices]); way = np.array((0, 0, .15)) - p; away = np.hypot(p[:, 0], p[:, 1]); way /= np.linalg.norm(way, axis=1)[:, None]
-        spot = np.array([perlin.noise(Vector(q * 23)) for q in p]); wide = np.array([perlin.noise(Vector(q * 5 + 9)) for q in p]); licked = ease(0, 1, (n * way).sum(1) * 1.3 + .25 + .7 * spot) * ease(.80, .46, away); up = ease(.3, .9, n[:, 2])
+        spot = np.array([perlin.noise(Vector(q * 23)) for q in p]); wide = np.array([perlin.noise(Vector(q * 5 + 9)) for q in p]); licked = ease(0, 1, (n * way).sum(1) * 1.4 + .45 + .7 * spot) * ease(.80, .46, away); up = ease(.3, .9, n[:, 2])
         a.data.foreach_set('color', np.stack([pale * (1 + .4 * wide + .2 * spot) * (1 - licked) + .05 * licked, 0 * away, .05 + .08 * licked, .32 * up * (1 - licked) * ease(-.1, .3, wide)], 1).clip(0, 1).astype(np.float32).repeat(1, 0).ravel())
     # ---- the stones: round until the circle is closed, one kicked out, a gap where the wood was pushed in
     laid = []; R = .52; a = .5; end = a + TAU - .30
@@ -70,7 +96,7 @@ def firering():
         seen |= own; P = np.array([q.co[:] for q in own]); place = {q: i for i, q in enumerate(own)}; F = [[place[q] for q in f.verts] for f in {f for q in own for f in q.link_faces}]; size = np.ptp(P, 0).max()
         if .016 < size < .075 and len(F) > 12: single.append((P, F, size))
     b.free(); single.sort(key=lambda s: -s[2]); lumps = []
-    for k in range(46):
+    for k in range(64):
         P, F, size = single[int(rng.random() ** 1.5 * len(single))]; a = rng.uniform(0, TAU); r = .30 * rng.random() ** .7 if k % 6 else rng.uniform(.3, .43); mid = P.mean(0); rise = P[:, 2].min() - floor(mid[0], mid[1]); t = rng.uniform(0, TAU); Q = (P - mid) @ np.array(((math.cos(t), math.sin(t), 0), (-math.sin(t), math.cos(t), 0), (0, 0, 1)))
         at = np.array((math.cos(a) * r - .04, math.sin(a) * r, 0)); Q = Q + at; Q[:, 2] += floor(at[0], at[1]) - Q[:, 2].min() - size * rng.uniform(.10, .28); lumps.append((Q, F, size, rng.random(2)))
     def lump(Q, F, size, luck):
@@ -79,15 +105,15 @@ def firering():
             A, B, C = Q[f[0]], Q[f[1]], Q[f[2]]; n = np.abs(np.cross(B - A, C - A)); i, j = ((1, 2), (0, 2), (0, 1))[int(n.argmax())]; U += [(.51 + luck[0] * .28 + (Q[q][i] - low[i]) * 2, .02 + luck[1] * .8 + (Q[q][j] - low[j]) * 2) for q in f]
         return mesh('lump', Q, F, U, ['rest'], sharp=40)
 
-    # ---- three sticks burnt off at the inner end
-    sticks = [((.10, -.05, .056), (.36, -.225, .098), (.67, -.40, .128), .019, 0), ((-.09, .12, .050), (-.15, .28, .058), (-.19, .45, .064), .014, .25), ((.04, .03, .062), (-.11, -.07, .060), (-.29, -.17, .038), .011, .25)]
+    # ---- what did not burn: a thick one leaning on the ring, one across it, a thin one, a stub
+    sticks = [((.05, .03, .058), (.3, -.2, .098), (.60, -.34, .128), .029, 0), ((.17, .15, .058), (0, .02, .074), (-.27, -.05, .050), .019, .25), ((.10, .29, .040), (-.05, .31, .046), (-.21, .26, .050), .012, .25), ((-.21, -.24, .046), (-.13, -.235, .050), (-.03, -.22, .050), .019, 0)]
     p, q, r, thick, column = sticks[0]; ring = stones(130, .6); trees = [BVHTree.FromPolygons([v.co for v in o.data.vertices], [f.vertices[:] for f in o.data.polygons]) for o in ring]; p, r = np.array(p), np.array(r); lift = r[2]
     for s in np.linspace(.4, 1, 25):
         at = p + (r - p) * s; tops = [h.z for h in (t.ray_cast(Vector((at[0], at[1], 1)), Vector((0, 0, -1)))[0] for t in trees) if h]; lift = max([lift] + [p[2] + (z + thick * .8 - p[2]) / s for z in tops])
     r[2] = lift; sticks[0] = (p, p + (r - p) * .52 + (.012, .02, 0), r, thick, column)
     for o in ring: bpy.data.objects.remove(o)
     def bar(p, q, r, R, column, sides, rings):
-        path = curve([p, q, r], rings); n = len(path); far = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]); radii = R * (.60 + .40 * ease(0, .12, far)) * (1 + .05 * np.sin(far * 37 + R * 900)) * ease(-.012, .012, far) * (1 - .45 * ease(far[-1] - .02, far[-1] + .004, far))
+        path = curve([p, q, r], rings); n = len(path); far = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]); radii = R * (.78 + .22 * ease(0, .10, far)) * (1 + .05 * np.sin(far * 37 + R * 900)) * ease(-.012, .012, far) * (1 - .45 * ease(far[-1] - .02, far[-1] + .004, far))
         path = path + np.array([[perlin.noise(Vector((f * 9 + R * 700, k * 5, 1))) * R * .5 for k in range(3)] for f in far]); o = tube(path, radii, sides, 'rest', tile=.6, rough=.16, seed=R * 500)
         for l in o.data.uv_layers[0].data: l.uv = (column + .004 + l.uv[0] * .242, min(l.uv[1], .995))
         return o
@@ -106,7 +132,7 @@ def firering():
 CELL = .02
 class Ground:
     """How high it stands everywhere, seen from above."""
-    def __init__(s, reach): s.n = int(2 * reach / CELL); s.reach = reach; s.top = np.zeros((s.n, s.n)); s.put = []; s.rng = np.random.default_rng(5); s.rough = light(150)
+    def __init__(s, reach): s.n = int(2 * reach / CELL); s.reach = reach; s.top = np.zeros((s.n, s.n)); s.put = []; s.rng = np.random.default_rng(5); s.kinds = BLOCKS + SCANS; s.rough = light(150, s.kinds)
     def cell(s, x): return int(round((x + s.reach) / CELL))
     def under(s, k, size, turn, up=True):
         """Heights of its underside (or of its top) on the cells round its middle."""
@@ -118,31 +144,31 @@ class Ground:
         return a, h
     def lay(s, x, y, size, yaw, slack=.25, sink=0):
         """Where it lies steadiest near here: smallest gaps below it, borne under its middle."""
-        best = None; k = int(s.rng.integers(len(s.rough)))
+        best = None; k = int(s.rng.integers(len(BLOCKS) if s.rng.random() < .8 else len(s.rough)))
         for w in (yaw + s.rng.normal(0, slack), yaw + math.pi + s.rng.normal(0, slack)):
             for a in (-.16, 0, .16):
                 for b in (-.13, 0, .13):
                     turn = Matrix.Rotation(a, 4, 'X') @ Matrix.Rotation(b, 4, 'Y') @ Matrix.Rotation(w, 4, 'Z'); u, h = s.under(k, size, turn); on = ~np.isnan(u); grid = np.stack(np.nonzero(on), 1) - h
                     for dx in (-2, 0, 2):
                         for dy in (-2, 0, 2):
-                            i, j = s.cell(x) + dx, s.cell(y) + dy; top = s.top[i - h:i + h + 1, j - h:j + h + 1]; gap = (u - top)[on]; fall = np.quantile(gap, .22); gap = np.abs(gap - fall); near = gap < .015
+                            i, j = s.cell(x) + dx, s.cell(y) + dy; top = s.top[i - h:i + h + 1, j - h:j + h + 1]; gap = (u - top)[on]; fall = np.quantile(gap, .13); gap = np.abs(gap - fall); near = gap < .015
                             cost = np.minimum(gap, .08).mean() + .35 * np.hypot(*(grid[near].mean(0) * CELL)) + .03 * (abs(a) + abs(b))
                             if best is None or cost < best[0]: best = (cost, turn, dx, dy, fall)
         _, turn, dx, dy, fall = best; i, j = s.cell(x) + dx, s.cell(y) + dy; z = -fall - sink; t, h = s.under(k, size, turn, False); spot = s.top[i - h:i + h + 1, j - h:j + h + 1]; np.copyto(spot, np.fmax(spot, t + z))
         s.put.append((k, size, Matrix.Translation((i * CELL - s.reach, j * CELL - s.reach, z)) @ turn))
-    def export(s, name, faces, core=None):
+    def export(s, name, faces, tone, moss, wet, core=None):
         """faces: of a large stone from near, from the middle, and of all together from afar."""
         lods = []
-        for level, (n, angle) in enumerate(zip(faces, (.9, .6, .45))):
-            m = 30 if level == 2 else n; small, big = light(m // 2), light(m); parts = []
-            for k, size, at in s.put:
+        for level, (n, angle) in enumerate(zip(faces, (.62, .5, .45))):
+            m = 30 if level == 2 else n; small, big = light(m // 2, s.kinds), light(m, s.kinds); parts = []; g = np.random.default_rng(8); tones = g.choice((.24, .32, .42, .55), len(s.put), p=(.2, .35, .3, .15)) * g.uniform(.9, 1.1, len(s.put)) * tone
+            for (k, size, at), pale in zip(s.put, tones):
                 if level == 2 and size[0] < .22: continue   # lost from sight there
-                o = copy((big if size[0] > .24 else small)[k], 'stone'); o.hide_render = False; move(o, at @ Matrix.Diagonal((*size, 1))); smooth(o, angle); o.data.uv_layers[0].name = 'UVMap'; parts.append(o)
+                o = copy((big if size[0] > .24 else small)[k], 'stone'); o.hide_render = False; move(o, at @ Matrix.Diagonal((*size, 1))); smooth(o, angle); painted(o, pale, moss, wet); o.data.uv_layers[0].name = 'UVMap'; parts.append(o)
             for o in small + big: bpy.data.objects.remove(o)
-            if core: parts.append(copy(core, 'stone')); parts[-1].hide_render = False
+            if core: parts.append(copy(core, 'stone')); parts[-1].hide_render = False; painted(parts[-1], .12, 0, wet)
             lods.append(join(name, parts))
-            if level == 2: apply(lods[-1], 'DECIMATE', ratio=min(1, n / tris(lods[-1]))); b = bmesh.new(); b.from_mesh(lods[-1].data); bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS'); b.to_mesh(lods[-1].data); b.free(); smooth(lods[-1], angle)
-        print('STONES', name, len(s.put), flush=True); export(name, lods)
+            if level == 2: apply(lods[-1], 'DECIMATE', ratio=min(1, n / tris(lods[-1]))); b = bmesh.new(); b.from_mesh(lods[-1].data); bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS'); bmesh.ops.recalc_face_normals(b, faces=b.faces[:]); b.to_mesh(lods[-1].data); b.free(); smooth(lods[-1], angle)
+        print('STONES', name, len(s.put), flush=True); export(name, lods, colors_type='LINEAR')
 
 def windbreak():
     g = Ground(3.1); rng = g.rng; OPEN = .78
@@ -156,11 +182,11 @@ def windbreak():
             tries = [(goal(a) - level(a, r) + rng.normal(0, .025), a, r) for a in rng.uniform(OPEN, TAU - OPEN, 26) for r in rows]; miss, a, r = max(tries)
             if miss < .04: break
             l = rng.uniform(*sizes[0]); w = min(l * .95, rng.uniform(*sizes[1])); h = min(rng.uniform(*sizes[2]), miss + .06); through = rng.random() < .16; g.lay(math.cos(a) * r, math.sin(a) * r, (l, w, h), a + (0 if through else math.pi / 2), sink=sink)
-    course(30, ((.42, .70), (.32, .46), (.18, .27)), (1.80, 2.06), .04); course(44, ((.32, .58), (.24, .38), (.12, .20)), (1.80, 1.94, 2.08)); course(80, ((.24, .50), (.20, .34), (.07, .15)), (1.82, 1.94, 2.04)); course(60, ((.12, .24), (.10, .20), (.05, .10)), (1.78, 1.9, 2.0, 2.10))
+    course(9, ((.70, .95), (.42, .54), (.28, .38)), (1.94,), .05); course(22, ((.40, .66), (.30, .44), (.18, .28)), (1.80, 2.06), .04); course(52, ((.26, .60), (.22, .38), (.11, .22)), (1.80, 1.94, 2.08)); course(60, ((.22, .46), (.18, .32), (.07, .16)), (1.82, 1.94, 2.04)); course(28, ((.09, .22), (.08, .16), (.03, .07)), (1.76, 1.9, 2.0, 2.12))
     # What fell off, more of it at the ends and to leeward outside.
     for k in range(26):
         a = rng.choice((OPEN, TAU - OPEN)) + rng.normal(0, .22) if k % 2 else rng.uniform(OPEN, TAU - OPEN); r = 1.95 + rng.normal(0, .3) if k % 2 else 2.35 + abs(rng.normal(0, .16)); l = rng.uniform(.12, .40); g.lay(math.cos(a) * r, math.sin(a) * r, (l, l * rng.uniform(.6, .85), l * rng.uniform(.35, .55)), rng.uniform(0, 6), 1, l * .10)
-    g.export('windbreak', (190, 48, 1200))
+    g.export('windbreak', (190, 48, 1200), .55, 1, .15)
 
 def cairn():
     """Only what is seen is laid: in the middle an empty core rises with the courses and bears them."""
@@ -170,15 +196,15 @@ def cairn():
     while z < 2.9:
         R = wide(z); big = 1 - .42 * z / 3; g.top[far < R - .34] = np.maximum(g.top, z)[far < R - .34]
         for _ in range(60):
-            l, w, h = rng.uniform(.36, .72) * big, rng.uniform(.30, .44) * big, rng.uniform(.13, .25) * big; r = max(0, R - w * .5 + rng.normal(0, .02))
+            l = (rng.uniform(.22, .55) if rng.random() < .7 else rng.uniform(.55, .85)) * big; w, h = min(l * 1.1, rng.uniform(.28, .46) * big), l * rng.uniform(.32, .62); r = max(0, R - w * .5 + rng.normal(0, .035))
             now, a = min((level(math.cos(a) * r, math.sin(a) * r), a) for a in rng.uniform(0, TAU, 30))
-            if now > z + .05: break
-            through = rng.random() < .25; g.lay(math.cos(a) * r, math.sin(a) * r, (l, min(w, l), min(h, z + .26 - now)), a + (0 if through else math.pi / 2))
+            if now > z + .03: break
+            through = rng.random() < .33; g.lay(math.cos(a) * r, math.sin(a) * r, (l, min(w, l), min(h, z + .32 - now)), a + (0 if through else math.pi / 2))
         z += .13
     g.lay(0, 0, (.27, .20, .60), 1, sink=.05)
     # No daylight through the gaps.
     ring = lambda z: [(math.cos(k * TAU / 10) * (wide(z) - .30), math.sin(k * TAU / 10) * (wide(z) - .30), z) for k in range(10)]; v = ring(-.4) + ring(1.2) + ring(2.6); f = [q for i in (0, 10) for k in range(10) for q in ((i + k, i + (k + 1) % 10, i + 10 + (k + 1) % 10), (i + k, i + 10 + (k + 1) % 10, i + 10 + k))]
-    core = mesh('core', v, f, [(v[i][0] * .3 + .5, v[i][2] * .3 + .2) for q in f for i in q], ['stone']); core.hide_render = True; g.export('cairn', (180, 46, 2200), core)
+    core = mesh('core', v, f, [(v[i][0] * .3 + .5, v[i][2] * .3 + .2) for q in f for i in q], ['stone']); core.hide_render = True; g.export('cairn', (180, 46, 2200), .8, .15, 0, core)
 
 for n in want: globals()[n](); print('MADE', n, flush=True)
 

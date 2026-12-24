@@ -473,6 +473,18 @@ public static class PlacesBuilder
         Weight(Top(seat, at), 0.06f);
         var tin = Model("can", (n, _) => Skin("can_rusted", "can_rusted_d.jpg", "can_rusted_n.jpg", 0.3f));
         tin.transform.SetPositionAndRotation(On(at + new Vector2(0.45f, 0.1f)), Quaternion.Euler(0, 50, 0));
+        onTop.Clear();
+        foreach (Transform t in root)
+            if ((Flat(t.position) - at).magnitude < 0.8f) { var under = t == tin.transform ? Flat(t.position) : at; onTop.Add((t, under, t.position.y - Y(under.x, under.y))); }
+    }
+
+    static readonly List<(Transform thing, Vector2 under, float up)> onTop = new();
+
+    /// The builders of the climb and the tarn take half a metre of ground away beside the summit's cairn: the page there, its stone and the can come down with it.
+    internal static void Follow(Terrain terrain)
+    {
+        ground = terrain;
+        foreach (var (thing, under, up) in onTop) if (thing) thing.position = new Vector3(thing.position.x, Y(under.x, under.y) + up, thing.position.z);
     }
 
     // ---------------------------------------------------------------- building blocks
@@ -493,8 +505,8 @@ public static class PlacesBuilder
             Forest.Boulder(stone);
             return stone;
         }
-        // The camp's ash after some rains: darker, matted down.
-        var ash = Plain("ash", new Color(0.62f, 0.6f, 0.57f), 0.05f);
+        // The camp's ash after some rains: matted down.
+        var ash = Plain("ash", new Color(1.0f, 0.97f, 0.93f), 0.05f);
         ash.shader = Shader.Find("HDRP/Lit"); // RainBuilder's own does not know what validation has to set
         foreach (var (map, file) in new[] { ("_BaseColorMap", "ash_d.png"), ("_NormalMap", "ash_n.jpg"), ("_MaskMap", "ash_m.png") }) ash.SetTexture(map, AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/" + file));
         ash.SetFloat("_NormalScale", 0.4f);

@@ -1,6 +1,6 @@
 """Blender: the ashes of the camp fire, from under the coals to the last grains between the pebbles outside the ring (ash.fbx, ash_d.png with holes, ash_n.jpg, ash_m.png).
 Tools/blender.sh --factory-startup -b -P Tools/make_ash.py -- Assets/Art/Camp [look <folder>]
-As in photographs of old hearths: not a floor but a loose litter of curled flakes of 4 to 30 mm, near white, bluish or pinkish; black bits of char all through it, thick near the coals and swept against the stones;
+As in photographs of old hearths: not a floor but a loose litter of curled flakes of 4 to 30 mm, grey (near white in the photographs' sun, but then the pebbles beside it are paler still); black bits of char all through it, thickest round the logs and swept against the stones, worn through to scorched earth in places;
 heaped a little at the feet of the stones, run out between them, and thinning to grains and soot. No light in the colours: the gaps are dark by the mask's G alone.
 The coals (make_coals.py) and the logs (Campfire.Bed, Rake) stand on hearth_floor in kit.py, which within 30 cm of the middle must stay as it is."""
 import sys, os
@@ -22,7 +22,10 @@ def floor(x, y):
     return np.maximum(.005, hearth_floor(x, y) + out_ * ease(.72, .50, r) * (.0050 * smooth(x, y, .075, 1) + .0042 * smooth(x, y, .030, 2) + .0026 * smooth(x, y, .012, 4)))
 def black(x, y):
     """Where char lies thick."""
-    r = np.hypot(x, y); return np.clip(ease(.30, .15, r) + .9 * ease(-.1, 1.3, smooth(x, y, .075, 5)) + .8 * ease(.32, .42, r) * ease(-.4, .8, smooth(x, y, .05, 6)), 0, 1.3)
+    r = np.hypot(x, y); return np.clip(ease(.46, .20, r) + .9 * ease(-.1, 1.3, smooth(x, y, .075, 5)) + .8 * ease(.32, .42, r) * ease(-.4, .8, smooth(x, y, .05, 6)), 0, 1.3)
+def worn(x, y):
+    """1 where the earth shows through."""
+    return ease(.35, 1.25, smooth(x, y, .10, 12) + .45 * smooth(x, y, .028, 13)) * ease(.20, .32, np.hypot(x, y))
 def strewn(count, share):
     """Places, as thick as share(x, y) of 0..1 says."""
     x, y = (rng.uniform(-OUT, OUT, count) for _ in '12'); on = rng.random(count) < share(x, y); return x[on], y[on]
@@ -40,11 +43,11 @@ def laid(local, x, y, z, tilt, size):
 def many(f, count, points): return (f[None] + (np.arange(count) * points)[:, None, None]).reshape(-1, 3)
 
 # Flakes: broken along the grain, curled across it.
-x, y = strewn(74000, lambda x, y: spill(x, y) ** 3 * .9); k = len(x); size = np.clip(np.exp(rng.normal(math.log(.0030), .62, k)), .0012, .012) * (.40 + .60 * ease(.62, .47, np.hypot(x, y))); K = 8; t = np.arange(K) / K * TAU + rng.uniform(-.22, .22, (k, K)); long_ = rng.uniform(1, 2.3, (k, 1))
+x, y = strewn(74000, lambda x, y: spill(x, y) ** 3 * .9 * (1 - .88 * worn(x, y))); k = len(x); size = np.clip(np.exp(rng.normal(math.log(.0030), .62, k)), .0012, .012) * (.40 + .60 * ease(.62, .47, np.hypot(x, y))); K = 8; t = np.arange(K) / K * TAU + rng.uniform(-.22, .22, (k, K)); long_ = rng.uniform(1, 2.3, (k, 1))
 r = (np.abs(np.cos(t)) ** 5 + np.abs(np.sin(t)) ** 5) ** (-1 / 5) * rng.uniform(.68, 1.12, (k, K)); u, v = r * np.cos(t) * long_, r * np.sin(t); curl = rng.normal(.22, .45, (k, 1)); bend = rng.normal(0, .05, (k, 1))
 ring = lambda q: np.stack([u * q, v * q, curl * (v * q) ** 2 + bend * (u * q) ** 2 + rng.normal(0, .05, (k, K)) * q], -1); local = np.concatenate([np.zeros((k, 1, 3)), ring(.55), ring(1.)], 1)
 j = np.arange(K); j2 = (j + 1) % K; f = np.concatenate([np.c_[0 * j, 1 + j, 1 + j2], np.c_[1 + j, 1 + K + j, 1 + K + j2], np.c_[1 + j, 1 + K + j2, 1 + j2]])
-tone = np.clip(rng.normal(.47, .055, k), .25, .62); cool = rng.normal(0, 1, k) + .7 * smooth(x, y, .09, 7); tint = np.where(cool[:, None] > .5, (.93, .985, 1.03), np.where(cool[:, None] < -1.0, (1.06, .97, .90), (1.01, 1., .965))); half = rng.random(k) < .015 + .11 * np.clip(black(x, y), 0, 1); tone = np.where(half, rng.uniform(.03, .10, k), tone)
+tone = np.clip(rng.normal(.27, .045, k), .13, .38); cool = rng.normal(0, 1, k) + .7 * smooth(x, y, .09, 7); tint = np.where(cool[:, None] > .5, (.97, .995, 1.0), np.where(cool[:, None] < -1.0, (1.06, .98, .90), (1.01, 1., .965))); half = rng.random(k) < .015 + .11 * np.clip(black(x, y), 0, 1); tone = np.where(half, rng.uniform(.03, .10, k), tone)
 col = (tone[:, None] * tint)[:, None, :] * rng.uniform(.88, 1.10, (k, 1 + 2 * K, 1)) * np.clip(.96 + .11 * smooth(x, y, .11, 9) - .34 * np.clip(black(x, y), 0, 1), .4, 1.2)[:, None, None]; add(laid(local, x, y, floor(x, y) + rng.uniform(-.0035, .0040, k) + size * .10, np.abs(rng.normal(0, .55, k)), size), many(f, k, 1 + 2 * K), col)
 
 # Char: blocks broken across the grain, and grains.
@@ -53,7 +56,7 @@ def lumps(level, count, share, low, high, spread, hide):
     x, y = strewn(count, share); k = len(x); s = np.stack([rng.uniform(1, 2.8, k), rng.uniform(.5, 1, k), rng.uniform(.4, .9, k)], -1); w = rng.normal(0, 1, (k, 5, 3)) * (1.6, 1, 1); w /= np.linalg.norm(w, axis=-1, keepdims=True); d = rng.uniform(.5, .95, (k, 1, 5)); a, b, c = rng.uniform(0, TAU, (k, 1)), rng.uniform(0, TAU, (k, 1)), rng.uniform(-.7, .7, (k, 1, 2))
     cut = np.concatenate([np.abs(q)[None].repeat(k, 0), np.clip(np.einsum('pc,knc->kpn', q, w), 0, None) / d], -1); p = q[None] * ((cut ** 40).sum(-1) ** (-1 / 40))[..., None]; p = p * (1 + .05 * np.sin(p[..., 1] * 17 + a) + .05 * np.sin(p[..., 2] * 21 + b) - .10 * np.exp(-((p[..., :1] - c + .05 * np.sin(p[..., 1:2] * 7)) / .06) ** 2).sum(-1) + rng.normal(0, .02, (k, len(q))))[..., None] * s[:, None, :]   # ridged along the grain, checked across it
     size = np.clip(np.exp(rng.normal(math.log((low * high) ** .5), spread, k)), low, high); grey = rng.random(k) ** 3 * .10; top = np.clip(p[..., 2] / s[:, None, 2] + rng.normal(0, .3, p.shape[:2]), 0, 1); tone = .014 + rng.random((k, 1)) * .012 + grey[:, None] * top   # dusted with ash on top
-    add(laid(p, x, y, floor(x, y) + size * s[:, 2] * rng.uniform(-.2, 1.2, k) * hide, np.abs(rng.normal(0, .3, k)), size), many(f, k, len(q)), tone[..., None] * np.array((.95, .98, 1.05)))
+    add(laid(p, x, y, floor(x, y) + size * s[:, 2] * rng.uniform(-.2, 1.2, k) * hide, np.abs(rng.normal(0, .3, k)), size), many(f, k, len(q)), tone[..., None] * np.array((.985, .99, 1.)))
 lumps(3, 4600, lambda x, y: ease(.60, .44, np.hypot(x, y)) * (.02 + .85 * np.clip(black(x, y), 0, 1.1) ** 2.2), .0025, .0135, .5, .6)
 lumps(1, 42000, lambda x, y: spill(x, y) ** .8 * ease(.02, .3, spill(x, y)) * (.12 + .70 * black(x, y)) + .22 * ease(.74, .56, np.hypot(x, y)) * ease(.40, .52, np.hypot(x, y)), .0007, .0040, .5, .4)
 
@@ -77,8 +80,8 @@ bpy.data.objects.remove(high); print('BAKED', flush=True)
 
 # ---------------------------------------------------------------- pictures
 z = lambda *r: noise(rng, (N, N), *r); y, x = ((np.mgrid[0:N, 0:N] + .5) / N - .5) * WIDE; r = np.hypot(x, y); mm = WIDE * 1000 / N; bed = spill(x, y); dark = np.clip(black(x, y), 0, 1); fine = z(1, 1)
-dust = np.array((.35, .342, .326)) * (1 + .10 * z(30, 30) + .08 * z(6, 6) + .16 * fine)[..., None]; dust = mix(dust, np.array((.055, .053, .052)) * (1 + .35 * fine)[..., None].clip(.3, 2), np.clip(ease(.25, 1.7, z(1.5, 1.5) + 1.2 * dark) * .8, 0, 1)); dust = mix(dust, np.array((.10, .073, .052)) * (1 + .3 * fine)[..., None].clip(.3, 2), ease(.75, .35, bed) * .85)   # scorched earth in the last of it
-c = mix(dust, col / np.maximum(thing, .2)[..., None] * (1 + .06 * z(2.5, .8) + .05 * fine)[..., None], thing); film = ease(.1, 1.0, z(7, 7) + .8 * z(22, 22) + .5 * z(2, 2)) * (1 - .8 * dark) * (r > .13); c = mix(c, dust, film * .8); char = (col[..., 0] < .035) * thing   # powder drifted over the flakes
+dust = np.array((.215, .207, .194)) * (1 + .10 * z(30, 30) + .08 * z(6, 6) + .16 * fine)[..., None]; dust = mix(dust, np.array((.055, .053, .052)) * (1 + .35 * fine)[..., None].clip(.3, 2), np.clip(ease(.25, 1.7, z(1.5, 1.5) + 1.2 * dark) * .8, 0, 1)); dust = mix(dust, np.array((.10, .073, .052)) * (1 + .3 * fine)[..., None].clip(.3, 2), np.maximum(ease(.75, .35, bed), worn(x, y)) * .85)   # scorched earth in the last of it
+c = mix(dust, col / np.maximum(thing, .2)[..., None] * (1 + .06 * z(2.5, .8) + .05 * fine)[..., None], thing); film = (1 - .8 * worn(x, y)) * ease(.1, 1.0, z(7, 7) + .8 * z(22, 22) + .5 * z(2, 2)) * (1 - .8 * dark) * (r > .13); c = mix(c, dust, film * .8); char = (col[..., 0] < .035) * thing   # powder drifted over the flakes
 gap = np.clip(made['AO'][..., 0], 0, 1); c = mix(c, np.array((.060, .058, .056)), ease(.72, .28, gap) * .85); c = mix(c, np.array((.020, .019, .019)) * (1 + .4 * z(2, 2))[..., None].clip(.4, 2), ease(.20, .12, r + .02 * z(20, 20)) * .85)
 rank = np.argsort(np.argsort((z(.8, .8) + .5 * z(3, 3) + .4 * z(12, 12)).ravel())).reshape(N, N) / N ** 2; whole = np.maximum(ease(.4, .6, thing), ease(-.06, .06, bed ** .7 * 1.25 - .03 - rank)) * (r < OUT - .004); print('CLEAR', f'{(whole > .5).mean():.2f}', 'GREY', c[r < .4].mean(0).round(3), flush=True)
 save('ash_d.png', np.concatenate([srgb(c), whole[..., None]], -1)); half = lambda a: (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4

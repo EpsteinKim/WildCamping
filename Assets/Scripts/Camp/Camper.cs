@@ -81,6 +81,7 @@ public class Camper : MonoBehaviour
     Vector3 seatedEye, leaned; // leaned: how far the eye has come forward over the knees while roasting, in the world
     float lean;
     float spin, spinSpeed, reach, meal = -1, sit, sizzle, holdAge, turnTo, pitchTo;
+    float cool; // seconds the side down has not been hot enough to cook
     float brought, lay; // brought: how far the stick has come from the coals to before the body, 0 to 1; lay: how the fish lay over the coals, beside the stick's own roll
     int bitten;
     bool sitting, turning;
@@ -210,7 +211,7 @@ public class Camper : MonoBehaviour
     {
         if (meal >= 0 || sit is > 0 and < 1) return "";
         var kind = spot ? spot.kind : (CampSpot.Kind)(-1);
-        if (Cooking != null) return holdAge < 9 ? "왼쪽 버튼을 누르면 꼬치가 돌고, 휠로 멀리 또는 가까이 댑니다" : kind == CampSpot.Kind.Fire ? fire.Sim.Lit ? Cooking.Line(downLeft) : "불이 꺼졌습니다   E  꼬치 내려놓기"
+        if (Cooking != null) return holdAge < 9 ? "아래쪽이 익으면 왼쪽 버튼을 길게 눌러 꼬치를 뒤집습니다   휠  멀리, 가까이" : kind == CampSpot.Kind.Fire ? fire.Sim.Lit ? cool > 12 ? "불기운이 약해 익지 않습니다. 휠로 꼬치를 불 위에 맞추세요" : Cooking.Line(downLeft, true) : "불이 꺼졌습니다   E  꼬치 내려놓기"
             : Cooking.Is switch { Doneness.Raw => "아직 덜 익었습니다. 불을 보며 더 구우세요   E  그냥 먹기", Doneness.Burnt => "탔습니다   E  그래도 먹기", _ => "다 익었습니다   E  먹기" };
         if (log) return kind != CampSpot.Kind.Fire ? "모닥불을 보면 넣을 수 있습니다   E  장작 내려놓기" : fire.Sim.Logs.Count < FireSim.Most ? "E  장작 넣기" : "장작이 가득 찼습니다";
         return kind switch
@@ -229,8 +230,8 @@ public class Camper : MonoBehaviour
         var kind = spot ? spot.kind : (CampSpot.Kind)(-1);
         if (Cooking != null)
         {
-            // Not while the fish is in the fire's reach: a stray press should not end the roast.
-            if (kind != CampSpot.Kind.Fire) { meal = 0; bitten = 0; holdAge = 99; }
+            // Not while the fish is in the fire's reach: a stray press should not end the roast. Done on both sides it is no stray press.
+            if (kind != CampSpot.Kind.Fire || Cooking.Is == Doneness.Right) { meal = 0; bitten = 0; holdAge = 99; }
             else if (!fire.Sim.Lit) PutUp();
         }
         else if (log)
@@ -322,7 +323,7 @@ public class Camper : MonoBehaviour
         // Start with the fish over the fire when it is looked at.
         float near = Vector3.Distance(eye.position, fire.transform.position + Vector3.up * (fire.Top + 0.35f));
         (spin, spinSpeed, reach, meal, holdAge) = (90, 0, Mathf.Clamp(near, 0.8f, 1.7f), -1, 0);
-        brought = 0;
+        brought = cool = 0;
     }
 
     /// Whether something saved as standing there can be come to again: a save is a file anyone can edit, and the land may have changed since.
@@ -414,6 +415,7 @@ public class Camper : MonoBehaviour
         downLeft = Vector3.Dot(left, from) < 0; // the flank that faces the coals
         float half = box.extents.x * size;
         bool cooking = meal < 0;
+        cool = cooking && Cooking.Cool(downLeft) ? cool + dt : 0;
         Cooking.Tick(dt, cooking ? fire.Sim.HeatAt(from + left * half, left) : 0, cooking ? fire.Sim.HeatAt(from - left * half, -left) : 0);
 
         // Drawn broadside: across the view before the fire, over the near coals, lying on its side as it is turned, its upper flank to the eye.

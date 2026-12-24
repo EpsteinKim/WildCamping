@@ -85,6 +85,7 @@ What did not:
 - After a run read that every file was exported ("BOAT oar"): a comment put into the middle of a line had swallowed the oar's export for three rounds.
 
 - **Litter is laid, not painted** (Tools/make_ash.py): 74,000 curled flakes, char shards and crumbs strewn in Blender and baked from above onto 1,060 triangles read as ash; five rounds of painted noise had read as cement. Its edge is a cut-out thinning to grains, for a bed that ends in a line looks like a plate.
+- **Ash is judged by the pebbles beside it:** the photographs show it near white, but beside our pebbles a reflectance of 0.47 read as snow at noon and foil by the lantern. 0.27, char out to the ends of the logs and patches worn through to scorched earth read as ash.
 - **A normal picture made half as large loses a third of its slopes:** multiply x and y by 1.5 before writing it.
 - **Soot sits only on the side that sees the fire.** With the whole stone dark the ring looked like charred stumps; pale and different outsides made stones of them.
 - **What lies on another thing needs two bearings, one on each side of its middle,** and slides when steeper than about 30 degrees (Campfire.Lie); else logs hang in the air as soon as the flames are gone.
@@ -114,6 +115,9 @@ What did not:
 - **Sum the light between two steps instead of dithering the steps:** the flame is a thin skin where a noise field passes zero, and its light between two samples has an exact integral (`Sum` in Flame.shader), so 30 steps show neither layers nor dots.
 - **What moves without motion vectors is marked for the upscaler** (stencil bit ExcludeFromTUAndAA, only where there is light), or STP leaves a grid of points in it.
 - **By day a flame is pale yellow-orange and its thin parts vanish** against sunlit stones; it is strong only where folds lie together or before something dark (six daylight photographs). Weighed by the eye's exposure, from 9 EV on, so dusk and night keep their red-orange.
+- **By night a flame must stay under the top of the screen's curve:** brighter, all of it turns white and pink at the rim. Dim it until the body is yellow (2.4 after exposure), and let it hide 60 % of what is behind: pale wood and ash added to it made it white again.
+- **Firelight at 2900 K, not at its real 2000:** an eye beside the fire takes about half of the orange for white. At 2200 K every stone was the same orange; at 2900 K grey, red and brown ones can be told apart and still look warm (Campfire.cs).
+- **One exposure cannot show a fire from afar:** opened for the starlight, it burnt the camp white and hid the flame in a halo ten metres wide. The fire's light on things falls to a twentieth for an eye 12 m away (`Dazzle` in Campfire.cs), the flame itself rises: flame, warm camp, stars and forest are all seen, as in photographs of a camp at night.
 - **Guard sums of light against values below 0 before `pow`:** rounding in tanh gave a tiny minus, pow gave no number, and one such pixel made the whole picture black.
 
 ## Brook and falls (2026-12-24)

@@ -382,8 +382,9 @@ public class FishingSim
     /// A small fish never pulls the drag loose, and one that only rests or lies wedged does no harm either: it may be hauled at.
     void Wear(float h, float reel)
     {
-        bool against = Fish == FishState.Hooked && running && reel > 0 && line.Tension >= line.Drag * 0.98f;
-        if (against) Worn += h / Wears; else if (reel <= 0 || Fish != FishState.Hooked) Worn = Mathf.Max(0, Worn - h / Eases);
+        bool led = Led; // to the net the rod draws it, not the reel: the button held as the words there say must not twist the line
+        bool against = Fish == FishState.Hooked && running && reel > 0 && !led && line.Tension >= line.Drag * 0.98f;
+        if (against) Worn += h / Wears; else if (reel <= 0 || Fish != FishState.Hooked || led) Worn = Mathf.Max(0, Worn - h / Eases);
         if (Worn >= 1) { Worn = 1; line.Break(); }
         line.BreakingLoad = line.Drag >= whole ? whole : 1 / Mathf.Lerp(1 / whole, 1 / line.Drag, Worn);
     }

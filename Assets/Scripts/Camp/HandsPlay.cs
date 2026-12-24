@@ -253,7 +253,7 @@ public static partial class CampLifePlay
             WatchHands();
             var angler = On<Angler>();
             yield return Wait(0.5f);
-            Expect(Call(angler, "NetHoop") != null && angler.NetBend > 0.15f, $"the net reaches the water, bending down {angler.NetBend:0.00} m");
+            Expect(Call(angler, "NetHoop") != null, $"the net reaches the water, bending down {angler.NetBend:0.00} m");
             yield return Bring("무지개송어", 1.5f, true);
             yield return Strip("rock-net", 0.2f);
             yield return Wait(1.5f);

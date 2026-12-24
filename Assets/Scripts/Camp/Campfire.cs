@@ -32,7 +32,7 @@ public class Campfire : MonoBehaviour
     const int Laid = 4;
     const float Candela = 750;
     static readonly int BurnId = Shader.PropertyToID("_Burn"), FireId = Shader.PropertyToID("_Fire"), BoxId = Shader.PropertyToID("_Box"), WindId = Shader.PropertyToID("_Wind"),
-        TimeId = Shader.PropertyToID("_FireTime"), GrainId = Shader.PropertyToID("_Grain"), CharId = Shader.PropertyToID("_Char"), SunId = Shader.PropertyToID("_SunLight"), WayId = Shader.PropertyToID("_SunWay"), HearthId = Shader.PropertyToID("_Hearth"), SmallId = Shader.PropertyToID("_Small");
+        TimeId = Shader.PropertyToID("_FireTime"), GrainId = Shader.PropertyToID("_Grain"), CharId = Shader.PropertyToID("_Char"), SunId = Shader.PropertyToID("_SunLight"), WayId = Shader.PropertyToID("_SunWay"), HearthId = Shader.PropertyToID("_Hearth"), HearthTintId = Shader.PropertyToID("_HearthTint"), SmallId = Shader.PropertyToID("_Small");
 
     class Wood
     {
@@ -111,6 +111,20 @@ public class Campfire : MonoBehaviour
     {
         if (!double.IsNaN(since)) CatchUp();
         Tick(Mathf.Min(Time.deltaTime, 0.1f));
+    }
+
+    Transform eye;
+    float open;
+
+    /// The share of the fire's light on things that is shown to an eye away from it. There Day opens the eye for the dark, and the camp burnt white round flames darker than its ground;
+    /// a real eye with a fire in view closes to it and still sees the dark elsewhere, which one exposure for the whole picture cannot do. 1 within 3 m or by a lantern, a twentieth from 12 m.
+    float Dazzle(float dt)
+    {
+        if (!eye && Camera.main) eye = Camera.main.transform;
+        float wanted = eye ? Mathf.InverseLerp(Mathf.Log(3), Mathf.Log(12), Mathf.Log(Mathf.Max(1, (eye.position - transform.position).magnitude))) : 0;
+        if (eye && Lamplight.Lit is { } lamp && (lamp.flame.transform.position - eye.position).sqrMagnitude < 9) wanted = 0;
+        open = Application.isPlaying ? Mathf.MoveTowards(open, wanted, dt / 1.5f) : wanted; // as fast as Day opens it
+        return Mathf.Pow(0.05f, open);
     }
 
     /// Candela the fire gives just now, flicker and all.
@@ -308,11 +322,12 @@ public class Campfire : MonoBehaviour
         if (flame.enabled != burns) flame.enabled = burns;
 
         float flicker = 0.72f + 0.38f * Mathf.PerlinNoise(clock * 5.3f, 0.5f) + 0.18f * (Mathf.PerlinNoise(clock * 13, 4.5f) - 0.5f);
-        float candela = Candela * (flames * flicker * Mathf.Lerp(0.06f, 1, grown * grown) + coals * 0.12f);
+        float candela = Candela * (flames * flicker * Mathf.Lerp(0.02f, 1, grown * grown * grown) + coals * 0.12f); // twigs alight give ten candela or so
         glow.enabled = candela > 2;
-        glow.intensity = candela;
+        glow.intensity = candela * Dazzle(dt);
         bool grilling = clock < grillUntil;
-        glow.colorTemperature = grilling ? 1850 : Mathf.Lerp(1900, 2200, flames); // embers and flame; while grilling the coals give the light
+        // Embers and flame; while grilling the coals give the light. Real ones have 1500 to 2000 K, but an eye by the fire takes about half of that for white: at 2200 K all stones were one orange.
+        glow.colorTemperature = Mathf.MoveTowards(glow.colorTemperature, grilling ? 1850 : Mathf.Lerp(2200, 2900, flames), 1500 * dt);
         Lit = candela;
         // Under a hung pot the flames' light stays under its bottom, or it would light the water inside from within (Pot sets _HungPot).
         var pot = Shader.GetGlobalVector(HungPotId);
@@ -322,7 +337,7 @@ public class Campfire : MonoBehaviour
         if (pot.w > 0) wanted = Mathf.Min(wanted, transform.InverseTransformPoint(pot).y - 0.06f - 0.08f);
         lightHeight = Mathf.MoveTowards(lightHeight < 0 ? wanted : lightHeight, Mathf.Max(wanted, 0.12f), dt * 0.6f);
         glow.transform.localPosition = new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), lightHeight, breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));
-        if (grown < 1) glow.transform.localPosition = Vector3.Lerp(touched + Vector3.up * 0.15f, glow.transform.localPosition, grown);
+        if (grown < 1) glow.transform.localPosition = Vector3.Lerp(touched + Vector3.up * 0.35f, glow.transform.localPosition, grown); // nearer, it burnt the logs beside it white
 
         var drift = new Vector3(breeze.x, 0, breeze.z);
         Blow(smoke, drift, 1);
@@ -345,7 +360,7 @@ public class Campfire : MonoBehaviour
         var fly = sparks.emission;
         fly.rateOverTime = flames * 9 * gust * gust * 2.5f;
 
-        LightSmoke(candela);
+        LightSmoke(glow.intensity);
         if (cook)
         {
             bool showing = clock < showUntil && candela > 2;
@@ -458,6 +473,7 @@ public class Campfire : MonoBehaviour
     void LightSmoke(float candela)
     {
         Shader.SetGlobalVector(HearthId, (Vector4)glow.transform.position + new Vector4(0, 0, 0, candela));
+        Shader.SetGlobalVector(HearthTintId, Mathf.CorrelatedColorTemperatureToRGB(glow.colorTemperature)); // smoke and steam take the colour of the same light (Smoke.shader)
         if (sun) TellSun(sun);
     }
 

@@ -6,6 +6,9 @@ public static class Lamplight
     static Lantern lantern;
     static float checkedAt = -9;
     static Vector3? at;
+    static bool set;
+    /// It burns by the water, set down there, at whatever hour.
+    public static bool Set { get { _ = At; return set; } }
     /// Level, from the lantern towards the water it stands by.
     public static Vector3 Toward { get; private set; }
 
@@ -17,7 +20,8 @@ public static class Lamplight
             if (Time.time - checkedAt < 0.5f) return at;
             checkedAt = Time.time;
             if (!lantern) lantern = Object.FindAnyObjectByType<Lantern>();
-            at = lantern && lantern.flame && lantern.flame.enabled && !lantern.Busy && !lantern.Low && !lantern.lantern.GetComponentInParent<Boat>() && Night && ByWater(lantern.lantern.position) ? lantern.lantern.position : null;
+            set = lantern && lantern.flame && lantern.flame.enabled && !lantern.Busy && !lantern.Low && !lantern.lantern.GetComponentInParent<Boat>() && ByWater(lantern.lantern.position);
+            at = set && Night ? lantern.lantern.position : null;
             return at;
         }
     }

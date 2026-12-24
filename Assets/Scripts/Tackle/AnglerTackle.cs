@@ -800,7 +800,8 @@ public partial class Angler
         if (Way != Tackle.Float || !HookAtHand) return;
         if (!pouch) pouch = GetComponent<Pouch>();
         if (pouch && pouch.Open) return;
-        if (Day.Hour is > 19.5f or < 5) Hint.Once("ledger rig", "밤에는 휠로 찌 대신 봉돌(납 추)을 달아 바닥을 노릴 수 있습니다. 입질은 낚싯대 끝이 알려 줍니다");
+        if (idle > 1 && Day.Hour is (> 19.5f or < 5)) // at the water: it came by the fire, over the meal
+            Hint.Once("ledger rig", "밤에는 휠로 찌 대신 봉돌(납 추)을 달아 바닥을 노릴 수 있습니다. 입질은 낚싯대 끝이 알려 줍니다");
         float wheel = Controls.Step;
         // Either way of the wheel (either shoulder on a pad) changes it, so that a newcomer told "the wheel" finds it at once; one long scroll
         // must not change it back and forth, so after a change the wheel must stand still for half a second (a Mac trackpad glides on for a second or two).
@@ -1164,7 +1165,9 @@ public partial class Angler
             for (int i = 0; i < cast.Count; i++) drawn[i] += rolled[i] * Mathf.SmoothStep(0, 1, rolling) + Vector3.up * (0.25f * rolled[i].magnitude * Mathf.Sin(rolling * Mathf.PI));
         // The piece next to the tip is rounded against the tip too: a stiff fly line hangs from the ring in a bow and lies down in a curve, where
         // through its own point it fell in a V onto the water.
-        for (int pass = 0; pass < 4; pass++)
+        // Eight passes: with four the loop's front and the rod leg were tight corners between straight legs, a bent wire when seen from behind
+        // flying out (Logs/walk/28/r4-again in agent-a6e85f35b0e8ac238).
+        for (int pass = 0; pass < 8; pass++)
         {
             var before = drawn[0];
             for (int i = 1; i < cast.Count; i++) { var here = drawn[i]; drawn[i] = (before + 2 * here + (i + 1 < cast.Count ? drawn[i + 1] : tip)) * 0.25f; before = here; }

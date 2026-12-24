@@ -146,6 +146,13 @@ public static class GroundBuilder
         var smooth = Landscape.Blur(h, Mathf.RoundToInt(40 / cell));
         var paint = data.GetAlphamaps(0, 0, res, res);
         var fallen = everything ? null : Fallen(h, cell);
+        float[,] about = null; // how much of the 24 m round each sample is covered
+        if (fallen != null)
+        {
+            about = new float[n, n];
+            for (int k = 0; k < n * n; k++) about[k / n, k % n] = Mathf.Min(1, fallen[k]);
+            about = Landscape.Blur(about, Mathf.RoundToInt(12 / cell));
+        }
         var strewn = new float[res, res];
         float wind = Wind.Heading * Mathf.Deg2Rad;
         float windX = Mathf.Cos(wind), windZ = Mathf.Sin(wind);
@@ -179,7 +186,15 @@ public static class GroundBuilder
                     scree *= Soft(0.25f, 0.45f, slope) * Soft(1.05f, 0.85f, slope) * Mathf.Clamp01(0.5f + patch);
                 }
 
-                if (fallen != null) scree = Mathf.Max(scree, Soft(0.3f, 1.3f, fallen[z * n + x] + (patch - 0.5f) * 0.5f));
+                // The fans do not end in a line: tongues of stone run down into the turf and turf comes up between them, as the same runs give them their shades.
+                if (about != null && about[z, x] > 0.02f)
+                {
+                    float run = 0;
+                    for (int k = -4; k < 4; k++) run += Mathf.PerlinNoise((wx + down.x * k * 6) / 8 + 500, (wz + down.y * k * 6) / 8 + 500) - 0.5f;
+                    run *= 0.5f;
+                    scree = Mathf.Max(scree, Soft(0.35f, 0.65f, about[z, x] + run));
+                    runs[z * n + x] = Mathf.Clamp01(runs[z * n + x] + run);
+                }
 
                 // Wind strips the side it meets and drops the snow behind ridges and in hollows; the sun eats the south side.
                 float hollow = smooth[z, x] * Landscape.Height + Landscape.Bottom - y;
@@ -218,6 +233,7 @@ public static class GroundBuilder
                 {
                     var p = new Vector2(x * cell - size / 2, z * cell - size / 2);
                     float off = Mathf.Min((p - Sites.Foot).magnitude, (p - Sites.Pond).magnitude, (p - Basins.Centre).magnitude + 10); // the climb begins on the ground as it was, and pond and spring keep their shores
+                    h[z, x] += Mathf.Max(0, level[z, x] - h[z, x]) * Soft(16, 8, (p - new Vector2(1495, -311)).magnitude); // a nook in the rock that looked like a hole from the way to the spring
                     h[z, x] += Mathf.Clamp(level[z, x] - h[z, x], 0, 3 / Landscape.Height) * Soft(0.2f, 0.7f, strewn[z * (res - 1) / (n - 1), x * (res - 1) / (n - 1)]) * Soft(40, 70, off);
                 }
             });

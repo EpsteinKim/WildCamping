@@ -174,6 +174,10 @@ public class Hands : MonoBehaviour
             made.Set(onNet);
             (made.Wrist, made.Rotation) = (pole.position + pole.rotation * onNet.Wrist, pole.rotation * onNet.Rotation);
             Turn(made, pole.position, pole.forward, -1);
+            // With the end of the pole at the hip the forearm comes from behind it, not from the side: square to the pole, the elbow stuck up into the picture.
+            Vector3 back = made.Rotation * Vector3.back;
+            var slant = Quaternion.FromToRotation(back, Vector3.RotateTowards(back, -pole.forward, 0.6f * angler.Topped, 0));
+            (made.Wrist, made.Rotation) = (pole.position + slant * (made.Wrist - pole.position), slant * made.Rotation);
         }
         else if (job == Job.Fit)
         {
@@ -193,7 +197,7 @@ public class Hands : MonoBehaviour
             made.Set(target);
             var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
             made.Rotation = level * target.Rotation;
-            for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 4 * angler.LineOpen;
+            for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 4 * angler.LineOpen + 7 * angler.LetRun * angler.Gripping; // and give as a fish draws the line through them
             made.Wrist = Vector3.Lerp(angler.LineHand, angler.LineGrip, angler.Gripping) + level * target.Wrist; // a fish on, it holds the line below the rod hand's finger
         }
         // In the view's own space: turning the head must not drag the hand behind. Time, pace and bow of the way are those of people who reach (Tools/hands/mocap.py),
@@ -217,7 +221,7 @@ public class Hands : MonoBehaviour
         (made.Wrist, made.Rotation) = (eye.TransformPoint(now.Wrist), eye.rotation * now.Rotation);
         bow = Mathf.MoveTowards(bow, Mathf.Max(job == Job.Net ? angler.Stoop * 0.75f : 0, angler.Bowed), dt * 2.2f);
         // Winding, the elbow stays out at the left side and the wrist gives for it. Under a fish it gives a little too: quite in line, the sleeve lay level across the view.
-        Reach(made, -1, true, bow, job == Job.Water ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * Vector3.Slerp(new(-0.4f, -0.75f, -0.53f), new(-0.96f, -0.15f, -0.2f), angler.InArms || angler.Palmed ? 0 : inAir), 0.4f) : job == Job.Crank ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * (angler.Way == Tackle.Fly ? new Vector3(-0.8f, -0.2f, -0.56f) : new Vector3(-0.55f, -0.6f, -0.58f)), 0.45f) : null);
+        Reach(made, -1, true, bow, job == Job.Water ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * Vector3.Slerp(new(-0.4f, -0.75f, -0.53f), new(-0.96f, -0.15f, -0.2f), angler.InArms || angler.Palmed ? 0 : inAir), 0.4f) : job == Job.Crank ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * (angler.Way == Tackle.Fly ? new Vector3(-0.8f, -0.2f, -0.56f) : new Vector3(-0.55f, -0.6f, -0.58f)), 0.45f) : job == Job.Net ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.35f, 0.35f, -0.87f), angler.Topped) : null);
         arms[0].Pose(made);
     }
 

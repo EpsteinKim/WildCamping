@@ -1085,6 +1085,17 @@ public static partial class TackleCheck
         Debug.Log($"RODS fly take: taken at {had:0.00} s, struck at {struck:0.00} s, {angler.Sim.Fish}{log}");
     });
 
+    /// The forward cast seen from behind as it flies out: from the release, 1.2 s.
+    public static void RodFlyForward() => Run("rods-flyforward", 18.5, () =>
+    {
+        var (line, sideAt, lookAt) = FlyLaid();
+        angler.Hold = true;
+        float held = 0, after = 0;
+        for (; after < 0.45f || angler.Lifting is > 0 and < 1 || after < 1.7f && !line.Ripe; held += 1 / 60f) { Step(); after = angler.Lifting is > 0 and < 1 ? 0 : after + 1 / 60f; }
+        angler.Hold = false;
+        Pair("fly-forward", 0.1f, () => Step(), sideAt, lookAt, null, 12);
+    });
+
     /// From rest: the lift, the back cast, the wait and the forward cast, 2.4 s.
     public static void RodFlyStrip() => Run("rods-flystrip", 12, () =>
     {
@@ -1136,6 +1147,69 @@ public static partial class TackleCheck
             System.IO.File.WriteAllBytes($"{folder}/rest-{way.ToString().ToLower()}-{name}.jpg", sheet.EncodeToJPG(92));
         }
         cam.targetTexture = rt;
+    });
+
+    /// The float rod laid on its rest after the cast, as one fishing on the ground does, a second and three seconds after the hand lets go: looking
+    /// out over the water, and down to the rod. Noon and night.
+    public static void RodLaidNoon() => RodLaid("1200", 12, false);
+    public static void RodLaidNight() => RodLaid("2230", 22.5, false);
+    /// The same with the lead on the bottom: the rod in its forked stick with the glowing bead on its tip.
+    public static void RodLedgerNoon() => RodLaid("ledger-1200", 12, true);
+    public static void RodLedgerNight() => RodLaid("ledger-2230", 22.5, true);
+    static void RodLaid(string name, double hour, bool ledger) => Run("rods-laid", hour, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Float, true);
+        if (ledger) { typeof(Angler).GetProperty("Ledger").SetValue(angler, true); Call(angler, "NewRig"); }
+        cam.targetTexture = new RenderTexture(2560, 1440, 24); cam.fieldOfView = 65; // stepped for the size it is drawn at (Angler.Pixel)
+        for (int i = 0; i < 150; i++) Step();
+        angler.Hold = true;
+        for (float u = 0; u < 0.5f; u += 1 / 60f) Step();
+        angler.Hold = false;
+        for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+        for (int i = 0; i < 120; i++) Step();
+        Call(angler, "Lay");
+        for (int i = 0; i < 60 * 3; i++) Step();
+        EyeShot($"laid-{name}-out");
+        var tip = angler.Rod.TransformPoint(0, 0, 2.6f);
+        cam.transform.rotation = Quaternion.LookRotation(tip - cam.transform.position);
+        for (int i = 0; i < 30; i++) Step();
+        EyeShot($"laid-{name}-down");
+        Debug.Log($"RODS laid {name}: laid {angler.Laid}, the tip {cam.WorldToViewportPoint(tip)} in view");
+    });
+
+    /// A rig thrown onto the bank instead of the water, lure and float: it is wound in to the tip, and thrown again. Before, winding stopped as
+    /// soon as it was drawn off the ground into the air (the brook's stone, WalkCheck.FirstFly).
+    public static void RodOnLand() => Run("rods-onland", 12, () =>
+    {
+        var shore = Shore();
+        int wrong = 0;
+        void Must(bool so, string what) { if (!so) wrong++; Debug.Log($"RODS on land {(so ? "ok   " : "WRONG")} {what}"); }
+        foreach (var way in new[] { Tackle.Lure, Tackle.Float })
+        {
+            Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(14, 1.6f, 0)); // the back to the water
+            angler.TakeUp(way, true);
+            for (int i = 0; i < 150; i++) Step();
+            angler.Hold = true;
+            for (float u = 0; u < 0.5f; u += 1 / 60f) Step();
+            angler.Hold = false;
+            for (int i = 0; i < 180; i++) Step();
+            // The float has no ground of its own in the sim: it sinks through the bank to the water's level and counts as down there (drawn on the bank).
+            Must(Of<bool>(angler, "thrown") && (Of<bool>(angler, "splashed") || Of<bool>(angler, "cameDown")), $"{way}: came down on the bank, {angler.Sim.LineLength:0.0} m out, {(Of<bool>(angler, "cameDown") ? "on the ground" : "in the sim's water under it")}");
+            angler.Reel = true;
+            float t = 0;
+            for (; t < 40 && Of<bool>(angler, "thrown"); t += 1 / 60f) Step();
+            angler.Reel = false;
+            Must(!Of<bool>(angler, "thrown"), $"{way}: wound in to {angler.Sim.LineLength:0.00} m in {t:0.0} s, ready to throw");
+            for (int i = 0; i < 30; i++) Step();
+            angler.Hold = true;
+            for (float u = 0; u < 0.5f; u += 1 / 60f) Step();
+            angler.Hold = false;
+            for (int i = 0; i < 30; i++) Step();
+            Must(Of<bool>(angler, "thrown"), $"{way}: thrown again");
+        }
+        Debug.Log($"RODS on land: {wrong} wrong");
     });
 
     /// The fly line lying on the water from the eye, noon and 19:30, at half the screen's size.

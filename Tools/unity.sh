@@ -22,11 +22,14 @@ done
 served; began=$EPOCHSECONDS
 trap "rm -rf $lock" EXIT INT TERM
 log=$PWD/Logs/$1.log; rm -f $log
-# An editor script that renders in a loop can eat all memory; stop it before the Mac starts swapping.
+# An editor script that renders in a loop can eat all memory; stop it before the Mac starts swapping. One that never ends blocks everybody's queue (8 minutes, 2026-12-24):
+# of 1985 runs none but a build took over 245 s. UNITY_LIMIT=<seconds> for one that really needs longer.
+[[ $1 == (*Build|TestRun.*|Builder.*) ]] && limit=${UNITY_LIMIT:-1200} || limit=${UNITY_LIMIT:-300}
 ( while sleep 5; do
     for p in $(pgrep -f "Unity.app/Contents/MacOS/Unity -batchmode -quit -projectPath $PWD -execute"); do
       mb=$(top -l 1 -pid $p -stats mem | tail -1 | sed -E 's/([0-9]+)G.*/\1 1024/;s/([0-9]+)M.*/\1 1/' | awk '{print $1*$2}')
       (( ${mb:-0} > 12000 )) && { echo "STOPPED: Unity used ${mb} MB. Render fewer frames per run."; kill $p; }
+      (( EPOCHSECONDS - began > limit )) && { echo "STOPPED: over $limit s. A loop that does not end? Split it, or set UNITY_LIMIT."; kill $p; }
     done
   done ) & guard=$!
 trap "kill $guard 2>/dev/null; rm -rf $lock" EXIT INT TERM

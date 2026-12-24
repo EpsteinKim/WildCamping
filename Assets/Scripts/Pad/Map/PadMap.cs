@@ -117,7 +117,12 @@ public static class PadMap
     {
         var p = m.Groups["p"];
         string from = p.Success ? m.Value[..^p.Length] : m.Value, name = "";
-        if (f is { } pad) return Slot.Replace(Lookup[from], s => Cap + (name = Name(System.Enum.Parse<PadInput>(s.Groups[1].Value), pad)) + Uncap) + (p.Success ? Particle(name == "" ? Lookup[from] : name, p.Value) : "");
+        if (f is { } pad)
+        {
+            string signs = Slot.Replace(Lookup[from], s => Cap + (name = Name(System.Enum.Parse<PadInput>(s.Groups[1].Value), pad)) + Uncap);
+            if (name == "") signs = Cap + (name = Lookup[from]) + Uncap; // a whole stick
+            return signs + (p.Success ? Particle(name, p.Value) : "");
+        }
         if (Latin.IsMatch(from)) return Latin.Replace(from, k => Cap + k.Value + Uncap) + p.Value;
         bool left = from.Contains("왼쪽"), right = from.Contains("오른쪽");
         return $"{Mouse}{(left && right ? 'B' : left ? 'L' : right ? 'R' : from[0] == '휠' ? 'W' : 'M')}{from}{p.Value}";

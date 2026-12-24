@@ -856,7 +856,7 @@ public static class PlacesBuilder
         int bend = Enumerable.Range(10, bends.Count - 20).Where(i => Off(i) < 3 && Meadow((bends[i - 7] + bends[i + 7]) / 2)).OrderByDescending(Off).First();
         var chord = (from: bends[bend - 7], to: bends[bend + 7]);
         int strides = Mathf.CeilToInt((chord.to - chord.from).magnitude);
-        Lay("cut", Enumerable.Range(0, strides + 1).Select(i => Vector2.Lerp(chord.from, chord.to, i / (float)strides)).ToList(), dirt, new(), bare, new());
+        Lay("cut", Enumerable.Range(0, strides + 1).Select(i => Vector2.Lerp(chord.from, chord.to, i / (float)strides)).ToList(), dirt, new(), bare, null);
         log.Write($"| cut {bends[bend]} by {Off(bend):0.0} m ");
         foreach (var (name, at, water, from) in Stands(camp))
         {
@@ -865,7 +865,7 @@ public static class PlacesBuilder
             int steps = Mathf.CeilToInt((joins - at).magnitude);
             var aside = new Vector2(at.y - joins.y, joins.x - at.x) * 0.06f;
             var way = Enumerable.Range(0, steps + 1).Select(i => Vector2.Lerp(at, joins, i / (float)steps) + aside * Mathf.Sin(i * Mathf.PI / steps)).ToList();
-            Lay(name, way, dirt, laid, bare, new());
+            Lay(name, way, dirt, laid, bare, null);
             log.Write($"| {name} {at} towards {(water - at).normalized} ");
             // Where it leaves the path a cairn stands: from thirty metres off the turning itself is not seen.
             var fork = joins + (at - joins).normalized * 1.6f + aside.normalized * 1.2f;
@@ -912,6 +912,7 @@ public static class PlacesBuilder
             rest.GetComponent<Renderer>().sharedMaterials = rest.GetComponent<Renderer>().sharedMaterials.Select(m => m.name.Contains("cut") ? Plain("hazel_cut", new Color(0.72f, 0.62f, 0.44f), 0.25f) : Plain("hazel", new Color(0.3f, 0.23f, 0.15f), 0.3f)).ToArray();
         }
         Object.FindAnyObjectByType<GroundCover>().trodden = bare.ToArray();
+        cairns.RemoveAll(c => ways.Values.Any(way => way.Exists(p => (p - c).sqrMagnitude < 1.1f * 1.1f))); // on a way that was laid later
         Heaps(cairns);
         for (int i = 0; i < 80; i++) R(0, 1); // what forty heaps once drew: the hut and all else that follows lies as it did
         log.Write($"| cairns {cairns.Count} ");
@@ -1033,7 +1034,7 @@ public static class PlacesBuilder
                 float turn = girth + i * 72 + (i * 37 % 23 - 11), big = 0.5f + (i * 7 % 5) * 0.07f;
                 var from_ = stones[i % 4][Mathf.Min(level + 1, 2)];
                 var p = at + new Vector2(Mathf.Sin(turn * Mathf.Deg2Rad), Mathf.Cos(turn * Mathf.Deg2Rad)) * (0.13f + big * 0.12f);
-                return new CombineInstance { mesh = from_.GetComponent<MeshFilter>().sharedMesh, transform = sign.worldToLocalMatrix * Matrix4x4.TRS(On(p, 0.4f * big), Quaternion.Euler(180, turn * 3, 0), Vector3.one * big) * from_.localToWorldMatrix };
+                return new CombineInstance { mesh = from_.GetComponent<MeshFilter>().sharedMesh, transform = sign.worldToLocalMatrix * Matrix4x4.TRS(On(p, 0.2f * big), Quaternion.Euler(180, turn * 3, 0), Vector3.one * big) * from_.localToWorldMatrix };
             }).ToArray());
             AssetDatabase.CreateAsset(foot, World + foot.name + ".asset");
             return new[] { StreamBuilder.Put(sign, "signpost", mesh, skin, level < 2), StreamBuilder.Put(sign, "its stones", foot, pile, level == 0) };
@@ -1118,7 +1119,7 @@ public static class PlacesBuilder
         (ground, root) = (terrain, GameObject.Find("Places").transform);
         rng ??= new System.Random(17);
         var bare = new HashSet<Vector2Int>();
-        Lay(name, way, AssetDatabase.LoadAssetAtPath<Material>(World + "stream_path.mat"), new(), bare, new());
+        Lay(name, way, AssetDatabase.LoadAssetAtPath<Material>(World + "stream_path.mat"), new(), bare, null);
         Seat(name + " ");
         Join(Heaps(cairns, 1.4f), Poles(cairns)); // on a slope they stand deep in the ground, and there is nothing else to go by
         var cover = Object.FindAnyObjectByType<GroundCover>();
@@ -1338,6 +1339,7 @@ public static class PlacesBuilder
     static void Lay(string name, List<Vector2> way, Material dirt, HashSet<Vector2> laid, HashSet<Vector2Int> bare, List<Vector2> cairns)
     {
         const int across = 7, piece = 40;
+        float Stony(Vector2 p) => paint[(int)((p.y / Landscape.Size + 0.5f) * paint.GetLength(0)), (int)((p.x / Landscape.Size + 0.5f) * paint.GetLength(1)), Pebble];
         // Ways part at a sharp angle: they run in one strip until they are a metre and a half apart.
         bool Free(Vector2 p) => !laid.Any(q => (q - p).sqrMagnitude < 1.5f * 1.5f);
         int start = way.FindIndex(p => Free(p));
@@ -1360,6 +1362,7 @@ public static class PlacesBuilder
                     float half = 0.08f + 0.6f * Mathf.PerlinNoise(p.x / 4.7f + 11, p.y / 4.7f + 47); // twice as wide in one place as in another
                     // Widest where it leaves the fire: there one has to see it. And where people stand to fish.
                     if (name == "cut") half = 0.15f; else half = Mathf.Max(half, name.EndsWith("stand") ? Mathf.Lerp(1.1f, 0.3f, i / 5f) : Mathf.Lerp(0.6f, 0.2f, i / 25f));
+                    if (name != "tarn" && Stony(p) > 0.5f) half = Mathf.Max(half, 0.45f); // stones show it less than grass does
                     float here = Mathf.Clamp01((name.EndsWith("stand") && name != "lake stand" ? i : Mathf.Min(i, way.Count - 1 - i)) / 3f); // begins and ends in the grass, not with a cut; but from where one fishes it runs into the path, or a green patch lay between
                     for (int a = 0; a < across; a++)
                     {
@@ -1382,17 +1385,17 @@ public static class PlacesBuilder
             if (to == way.Count - 1) break;
         }
         foreach (var p in way) laid.Add(p);
+        if (cairns == null) return;
         // The next cairn is always in sight: 8 to 26 m on, where one looks for it, at a bend, on a crest, where grass turns to gravel.
         var gone = new float[way.Count];
         for (int i = 1; i < way.Count; i++) gone[i] = gone[i - 1] + (way[i] - way[i - 1]).magnitude;
-        float Stony(Vector2 p) => paint[(int)((p.y / Landscape.Size + 0.5f) * paint.GetLength(0)), (int)((p.x / Landscape.Size + 0.5f) * paint.GetLength(1)), Pebble];
         bool Hidden(Vector2 a, Vector2 b) => Enumerable.Range(1, 9).Any(t => { var q = Vector2.Lerp(a, b, t / 10f); return Y(q.x, q.y) > Mathf.Lerp(Y(a.x, a.y) + 1.6f, Y(b.x, b.y) + 0.4f, t / 10f); });
         float Tips(Vector2 p) => Mathf.Floor(ground.terrainData.GetSteepness(p.x / Landscape.Size + 0.5f, p.y / Landscape.Size + 0.5f) / 12);
         // On the side where the slope would not tip it over, else the higher one: along the lake the other lies in the waves.
         Vector2 Beside(int k)
         {
             var along = (way[k + 1] - way[k - 1]).normalized;
-            return new[] { 1.5f, -1.5f }.Select(side => way[k] + new Vector2(along.y, -along.x) * side).OrderBy(Tips).ThenByDescending(p => Y(p.x, p.y)).First();
+            return new[] { 1.5f, -1.5f }.Select(side => way[k] + new Vector2(along.y, -along.x) * side).OrderBy(p => laid.Concat(way).Any(q => (q - p).sqrMagnitude < 1.3f * 1.3f)).ThenBy(Tips).ThenByDescending(p => Y(p.x, p.y)).First();
         }
         float Tells(int from, int k)
         {

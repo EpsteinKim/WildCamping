@@ -911,7 +911,14 @@ public static partial class WalkCheck
         Walk(bed, 3); Look(player.transform.position + player.transform.right * 1.2f); Play(1); Play(0.1f, true); Play(1); Step("lantern in the camp");
         Walk(bed, 1.6f); Look(bed + Vector3.up * 0.1f); Await("눕기", 10); Play(0.1f, true); Step("down");
         Await("까지 자기", 10); Play(0.1f, true); Step("asleep"); Play(14); Step("awake"); if (guided == 0) Shot(shot + "6-awake");
-        Play(12); player.GetComponent<Sleeper>().Tick(Dt, new Chore.Press { leave = true }); Play(4); Step("up"); if (guided == 0) Shot(shot + "7-up"); Play(60);
+        Play(12); player.GetComponent<Sleeper>().Tick(Dt, new Chore.Press { leave = true }); Play(4); Step("up"); player.GetComponent<Forage>().Follow(int.MaxValue); Physics.SyncTransforms(); Play(20);
+        if (guide.Where(Goals.Bait) is { } lid)
+        {
+            Debug.Log($"WALK bait {Vector3.ProjectOnPlane(lid - player.transform.position, Vector3.up).magnitude:0} m off at {lid}, {Vector3.ProjectOnPlane(lid - fire, Vector3.up).magnitude:0} m from the fire, {Vector3.ProjectOnPlane(lid - bank, Vector3.up).magnitude:0} m from the bank");
+            Walk(lid, 6); Look(lid); Play(1); if (guided == 0) Shot(shot + "7-bait");
+            Walk(lid, 1.2f); Look(lid); Await("들춰 보기", 10); Play(0.1f, true); Play(12); Step("turned over");
+        }
+        Play(20);
         Step("the end"); hours = 0;
         Settings.Now.guide = 2;
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");

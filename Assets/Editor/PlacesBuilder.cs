@@ -862,12 +862,13 @@ public static class PlacesBuilder
     }
 
     /// Low heaps of shore stones, a pale one on top that is seen from afar (Tools/make_cairns.py).
-    static void Heaps(List<Vector2> cairns)
+    static List<GameObject> Heaps(List<Vector2> cairns)
     {
         var data = ground.terrainData;
         var skin = Skin("waymark", "Places/waymark_d.jpg", "Places/waymark_n.jpg", 0.2f);
         skin.SetFloat("_Thickness", 0); // the mark for Wet.hlsl: less of the raised night sky
         int next = 0;
+        var put = new List<GameObject>();
         foreach (var c in cairns)
         {
             var cairn = Model($"waymark_{next++ % 4}", (_, _) => skin);
@@ -877,6 +878,28 @@ public static class PlacesBuilder
             Lods(cairn, 0.12f, 0.03f, 0.003f);
             cairn.GetComponentsInChildren<MeshRenderer>().First(r => r.name.EndsWith("LOD2")).shadowCastingMode = ShadowCastingMode.Off;
             cairn.AddComponent<MeshCollider>().sharedMesh = Part(cairn, "LOD1");
+            put.Add(cairn);
+        }
+        return put;
+    }
+
+    /// Draws four neighbours at a time as one; all in one would be drawn as finely as the nearest of them.
+    static void Join(List<GameObject> heaps)
+    {
+        for (int n = 0; n < heaps.Count; n += 4)
+        {
+            var four = heaps.Skip(n).Take(4).Select(h => h.GetComponentsInChildren<MeshRenderer>().OrderBy(r => r.name).ToArray()).ToArray();
+            var part = new GameObject("Cairns").transform;
+            part.SetParent(root, false);
+            Renderer[] Look(int level)
+            {
+                var mesh = new Mesh { name = $"cairns_{n / 4}_{level}" };
+                mesh.CombineMeshes(four.Select(h => new CombineInstance { mesh = h[level].GetComponent<MeshFilter>().sharedMesh, transform = h[level].localToWorldMatrix }).ToArray());
+                AssetDatabase.CreateAsset(mesh, World + mesh.name + ".asset");
+                return new[] { StreamBuilder.Put(part, "cairns", mesh, four[0][0].sharedMaterial, level < 2) };
+            }
+            StreamBuilder.Levels(part, (0.9f, Look(0)), (0.3f, Look(1)), (0.04f, Look(2)));
+            foreach (var h in heaps.Skip(n).Take(4)) { Object.DestroyImmediate(h.GetComponent<LODGroup>()); foreach (var r in h.GetComponentsInChildren<MeshRenderer>()) Object.DestroyImmediate(r); }
         }
     }
 
@@ -913,7 +936,7 @@ public static class PlacesBuilder
         var bare = new HashSet<Vector2Int>();
         Lay(name, way, AssetDatabase.LoadAssetAtPath<Material>(World + "stream_path.mat"), new(), bare, new());
         Seat(name + " ");
-        Heaps(cairns);
+        Join(Heaps(cairns));
         var cover = Object.FindAnyObjectByType<GroundCover>();
         cover.trodden = cover.trodden.Concat(bare).ToArray();
     }

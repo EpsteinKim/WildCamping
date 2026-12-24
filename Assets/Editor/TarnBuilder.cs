@@ -66,6 +66,20 @@ public static class TarnBuilder
         var turns = new List<Vector2> { flat[2] + Vector2.Perpendicular((flat[3] - flat[1]).normalized) * 1.25f };
         foreach (int i in Enumerable.Range(4, flat.Count - 8).OrderByDescending(i => Vector2.Angle(flat[i] - flat[i - 4], flat[i + 4] - flat[i])).TakeWhile(i => Vector2.Angle(flat[i] - flat[i - 4], flat[i + 4] - flat[i]) > 45))
             if (turns.All(t => (t - flat[i]).magnitude > 12)) turns.Add(flat[i] + (flat[i] - (flat[i - 4] + flat[i + 4]) / 2).normalized * 1.25f);
+        // By lamp alone nothing of the line is seen: from each cairn the next one stands in the light. On the side where the ground lies level with the path and is free.
+        Physics.SyncTransforms();
+        float Bad(Vector2 c, Vector2 p) => Mathf.Abs(Y(c.x, c.y) - Y(p.x, p.y)) + (Physics.OverlapSphere(On(c, 0.5f), 0.4f).Any(h => h is not TerrainCollider) ? 9 : 0);
+        float since = 0;
+        for (int i = 3; i < flat.Count - 4; i++)
+        {
+            since += (flat[i] - flat[i - 1]).magnitude;
+            if (turns.Any(t => (t - flat[i]).magnitude < 2.5f)) since = 0;
+            if (since < 15 || turns.Any(t => (t - flat[i]).magnitude < 8)) continue;
+            var off = Vector2.Perpendicular((flat[i + 1] - flat[i - 1]).normalized) * 1.25f;
+            turns.Add(Bad(flat[i] + off, flat[i]) < Bad(flat[i] - off, flat[i]) ? flat[i] + off : flat[i] - off);
+        }
+        turns = turns.OrderBy(t => Enumerable.Range(0, flat.Count).OrderBy(i => (flat[i] - t).sqrMagnitude).First()).ToList();
+        Debug.Log($"TARN {turns.Count} cairns, widest gap {turns.Zip(turns.Skip(1), (a, b) => (a - b).magnitude).Max():0} m");
         PlacesBuilder.Track(ground, "tarn", flat, turns);
         var tarn = root.gameObject.AddComponent<Tarn>();
         (tarn.player, tarn.ground, tarn.water) = (player.transform, ground, water);

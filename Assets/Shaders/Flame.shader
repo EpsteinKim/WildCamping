@@ -138,9 +138,9 @@ Shader "WildCamping/Flame"
                 float bright = smoothstep(9, 12.5, eye) * lerp(0.4, 1, _Small); // the first small flame of bark and twigs is sooty and yellow by day too
                 colour = lerp(colour, 1.2 * thick * thick * float3(1, 0.2 + 0.24 * thick, 0.01 + 0.05 * thick), bright);
                 // Its brightness hardly follows the eye: always over what it lights, by day pale. By night no more than the curve of the screen still shows as yellow,
-                // and it hides some of the wood and ash behind it, which lie so near that added to it they made it white.
+                // and it hides some of the wood and ash behind it, which lie so near that added to it they made it white. To an eye open for the dark, from afar, it is the brightest thing there is.
                 float night = 1 - smoothstep(6, 9, eye);
-                return float4(colour * lerp(1.45 * pow(26000 * GetCurrentExposureMultiplier() + 1e-6, 0.13), 2.4, night), thick * lerp(0.03, 0.6, night)); // by day a flame is light, not a veil
+                return float4(colour * lerp(1.45 * pow(26000 * GetCurrentExposureMultiplier() + 1e-6, 0.13), lerp(6, 2.4, smoothstep(0, 3, eye)), night), thick * lerp(0.03, 0.6, night)); // by day a flame is light, not a veil
             }
             ENDHLSL
         }

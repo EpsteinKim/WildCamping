@@ -402,7 +402,7 @@ public class Hands : MonoBehaviour
             var back = angler.FishGrip * Vector3.up;
             if (angler.InArms) Grips.Under(photo, side, half); else Grips.Lying(photo, side, half);
             if (!angler.InArms) { photo.Thumb = Quaternion.Euler(25, 0, 0) * photo.Thumb; photo.Bend[0, 1] += 35; photo.Bend[0, 2] += 35; } // up over its back, where the angler sees it: the photograph was taken from the side
-            Round(photo, photo, 1, (angler.InArms ? angler.Cradle : fish.position - fish.forward * (Angler.InHandAt * length)) + back * middle, fish.forward, back);
+            Round(photo, photo, 1, (angler.InArms ? angler.Cradle : fish.position - fish.forward * (angler.InHandAt * length)) + back * middle, fish.forward, back);
             Mix(to, photo, inAir);
         }
         held.Cupped = 1 - open;

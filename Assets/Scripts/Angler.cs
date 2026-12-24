@@ -68,7 +68,7 @@ public partial class Angler : MonoBehaviour
     /// Held in both hands: a trout of a pound as well as the heavy ones. A smaller fish lies in the left hand alone, an eel hangs from the fist.
     public bool InArms => Big || kg >= 0.5f && !Eel && (Kneeling || Keeping || Sim.Fish == FishState.Landed);
     /// Where the left hand lies under it, in its own lengths from the snout: on a short head the thumb would cover the gills. In one hand the head is free past forefinger and thumb.
-    float Belly => InArms ? -0.42f - Mathf.Lerp(0.03f, 0.055f, Mathf.InverseLerp(0.3f, 0.45f, fish.Length)) / fish.Length : -Mathf.Clamp(0.13f / fish.Length, 0.5f, 0.62f);
+    float Belly => InArms ? Who.model == "carp" ? -0.4f : -0.42f - Mathf.Lerp(0.03f, 0.055f, Mathf.InverseLerp(0.3f, 0.45f, fish.Length)) / fish.Length : -Mathf.Clamp(0.13f / fish.Length, 0.5f, 0.62f);
     /// Where one hand holds a small fish in the air, in its lengths from the snout.
     public float InHandAt => Mathf.Max(Who.model == "crucian" ? 0.29f : 0.36f, 0.082f / fish.Length); // the thumb ahead of a crucian's long dorsal fin, not through it; on a short fish the forefinger behind the snout
     /// So small that it lies on its side on the open palm: fingers round it would hide it.
@@ -723,7 +723,8 @@ public partial class Angler : MonoBehaviour
     bool fits;
     /// 1: on the way down that hand has opened under its belly and the fish lies upright across it, its whole back to the eyes and the arm beneath it. 0: still in the hold it was carried in.
     public float Borne => StaysHeld ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, Down + 0.1f, letting)) : 0;
-    /// Free of the hook, the hand swings it round to the left.
+    /// Free of the hook, the hand turns to the left and the fish with it, in degrees: from ahead to across the view, or the arm hides it.
+    public float Turned => -60 * Across;
     float Across => StaysHeld ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless + 0.6f, Hookless + 2, letting)) : 0;
     /// Where a fish lies in the hands: level before the body, its back to the sky and a flank to the eyes; a kick makes the arms give.
     /// Across both arms its tail is to the right hand, a little lower and nearer, or the forearm hid the tail fin; in the left hand alone it lies nearer, across the fingers, its head up and away to the right and its flank to the eyes, as in photographs:
@@ -1407,15 +1408,15 @@ public partial class Angler : MonoBehaviour
             NewRig();
             if (old) { Say(taimen ? "두 손으로도 다 받치지 못한다. 아가미가 천천히 열렸다 닫힌다" : "많이 늙은 물고기다. 손바닥 위에서 천천히 숨을 쉰다"); if (Music.Now) Music.Now.Ask(Mood.Dawn); }
         }
-        if (letting < free && Across > 0) going = Quaternion.Euler(0, -60 * Across, 0) * headed; // from ahead to the left across the view, or the arm hides it
+        if (letting < free && Across > 0) going = Quaternion.Euler(0, Turned, 0) * headed;
         var rest = bank + Vector3.down * (0.13f + fish.Length * 0.13f) + going * (fish.Length * (Eel ? 0.3f : 0.42f));
         rest.y = Mathf.Max(rest.y, SeenBed(rest - going * (fish.Length * 0.4f)) + 0.06f + fish.Length * 0.1f); // room for the hand under it
         fish.Rounded = InArms && letting < free ? 1.3f * Mathf.Sin(1.2f * letting) * sunk : 0;
         if (StaysHeld)
         {
-            // It lies bent round the hand and slowly straight again; it swings round with a stroke of its own tail, and the tail works again before it goes.
-            float swings = Mathf.Sin(Across * Mathf.PI), eager = Mathf.InverseLerp(free - 0.8f, free, letting);
-            (fish.Current, fish.Rounded) = letting < free ? (going * (-fish.Length * Mathf.Max(1.5f * eager, 2.5f * swings)), (2 + 2.2f * Mathf.Cos(1.4f * (letting - Hookless - 1.4f))) * Across - 3 * swings) : default;
+            // It lies bent round the hand and slowly straight again; still until its tail works just before it goes.
+            float eager = Mathf.InverseLerp(free - 0.8f, free, letting);
+            (fish.Current, fish.Rounded) = letting < free ? (going * (-fish.Length * 1.5f * eager), (2 + 2.2f * Mathf.Cos(1.4f * (letting - Hookless - 1.4f))) * Across) : default;
         }
         if (letting < free)
         {

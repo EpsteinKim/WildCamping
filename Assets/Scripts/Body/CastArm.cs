@@ -12,7 +12,7 @@ public class CastArm
     // view for half a second (Logs/tackle-edit/04-rods-throw).
     static readonly Vector3[] over = { new(0.03f, 0.12f, 0.07f), new(0.06f, 0.17f, 0.04f), new(0.09f, 0.23f, -0.02f), new(0.1f, 0.26f, -0.07f), new(0.1f, 0.25f, -0.1f) };
     /// Seconds from the throw until the hand is down again.
-    const float Settles = 1.1f, Blend = 0.07f;
+    const float Settles = 1.1f, Blend = 0.16f;
     float since = 9;
 
     public void Throw() => since = 0;
@@ -22,7 +22,7 @@ public class CastArm
     /// `drawn`: 0 at rest, 1 with the rod all the way back.
     public Vector3 At(float drawn)
     {
-        float high = Mathf.Clamp01(since / Blend) * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.25f, Settles, since)));
+        float high = Mathf.SmoothStep(0, 1, since / Blend) * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.25f, Settles, since)));
         return Vector3.Lerp(On(back, drawn), On(over, drawn), high);
     }
 

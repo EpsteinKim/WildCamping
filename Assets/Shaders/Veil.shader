@@ -27,7 +27,7 @@ Shader "WildCamping/Veil"
             float4 _Spell; // hours since it reached the camp, its length, its strength, steam
             float4 _Wind, _SunLight, _SunWay, _Rain;
 
-            static const float CampAlong = 1090, Pace = 1000, Ceiling = 1900, Thick = 1 / 1000.0;
+            static const float CampAlong = 1090, Pace = 1000, Ceiling = 1900, Base = 500, Thick = 1 / 1000.0;
 
             float4 Vert(uint id : SV_VertexID) : SV_POSITION { return GetFullScreenTriangleVertexPosition(id, UNITY_RAW_FAR_CLIP_VALUE); }
 
@@ -61,7 +61,8 @@ Shader "WildCamping/Veil"
                 step_ = abs(step_) < 1e-4 ? 1e-4 : step_;
                 float2 cut = float2(back - 1000 - along, front + 1000 - along) / step_; // room for the tongues
                 float from = max(0, min(cut.x, cut.y)), until = min(len, max(cut.x, cut.y));
-                if (v.y > 0) until = min(until, (Ceiling - eye.y) / v.y);
+                float within = saturate(2 * _Rain.x), comes = Ease(-3, -2.3, _Spell.x); // drawn from three hours before, and it must not be there at once
+                if (v.y > 0) until = min(until, (lerp(Base, Ceiling, within) - eye.y) / v.y);
                 until = min(until, from + 7000);
                 float rain = 0, here = Tongue(dot(eye.xz, float2(-_Wind.y, _Wind.x)));
                 if (until > from)
@@ -83,18 +84,29 @@ Shader "WildCamping/Veil"
                     }
                 }
                 // Whoever stands in the rain sees neither shafts nor how far it has come: they were upright bands in the sky.
-                rain = lerp(rain, _Rain.x * max(0, until - from), saturate(2 * _Rain.x));
+                rain = lerp(rain * 1.5 * comes, _Rain.x * max(0, until - from), within);
                 float thin = exp(-rain * Thick);
                 float3 up = EvaluateAmbientProbe(float3(0, 1, 0)), down = EvaluateAmbientProbe(float3(0, -1, 0));
                 float ahead = dot(v, _SunWay.xyz);
                 // Rain has the cool grey of its cloud; the light thrown up by the ground made it beige against a blue-grey sky. A night sky is bluer than that grey: there it keeps the sky's own colour.
                 float3 around = up * 0.4 + down * 0.25;
-                float3 grey = lerp(Luminance(around) * float3(0.9, 1, 1.13), around, saturate(around.b / max(around.r, 1e-6) - 1.26)) + _SunLight.rgb * (0.04 + 0.3 * pow(saturate(ahead), 8));
+                float3 grey = lerp(Luminance(around) * float3(0.9, 1, 1.13), around, saturate(around.b / max(around.r, 1e-6) - 1.26)), lit = _SunLight.rgb * (0.04 + 0.3 * pow(saturate(ahead), 8));
                 // Over the ridges the cloud is seen edge on into the light beyond, and the lake mirrors that band, until drops break its mirror.
                 if (onLake || depth == UNITY_RAW_FAR_CLIP_VALUE) grey *= 1 + 0.4 * exp(-6 * abs(v.y)) * (onLake ? 1 - saturate(_Rain.x) : 1);
-                // The cloud over the rain is thicker in places.
-                if (depth == UNITY_RAW_FAR_CLIP_VALUE && !onLake) grey *= 1 + 0.22 * smoothstep(0.05, 0.4, v.y) * (0.5 - Grain(float3((eye.xz + v.xz * Ceiling / max(v.y, 0.05)) / 9000 - _Spell.x * 0.15, 0.4)));
-                float4 sum = float4(grey * (1 - thin), 1 - thin);
+                // The cloud that rains has a low dark base with a torn edge, seen over the hills long before the first drop. What falls under it hangs paler, but in its shade.
+                // The lake mirrors it. Whoever stands in the rain has one grey above, thicker in places.
+                bool open = depth == UNITY_RAW_FAR_CLIP_VALUE, sky = open && !onLake;
+                float2 above = eye.xz + v.xz * (open || onLake ? lerp(Base, Ceiling, within) / max(abs(v.y), 0.05) : len);
+                // Longer along the wind: evenly lumpy, it was streaks of smoke one over the other when seen from far.
+                float2 spread = above / lerp(4500, 9000, within);
+                spread -= _Wind.xy * dot(spread, _Wind.xy) * 0.65 * (1 - within);
+                float lump = sky ? Grain(float3(spread - _Spell.x * 0.15, 0.4)) - 0.5 : 0;
+                float since = _Spell.x - (dot(above, _Wind.xy) - CampAlong) / Pace;
+                float dark = Ease(-0.1, 0.3, since + 0.6 * lump) * Ease(-0.2, 0.5, _Spell.y - since) * comes * (1 - within) * saturate(2 * _Spell.z);
+                grey += lit * (1 - 0.8 * dark);
+                grey *= (1 - 0.22 * smoothstep(0.05, 0.4, v.y) * lump * within) * (1 - 0.35 * dark);
+                float4 sum = sky ? float4(Luminance(grey) * float3(0.88, 1, 1.17) * (0.7 - 0.9 * lump), 1) * 0.92 * dark : onLake ? float4(0, 0, 0, 0.5 * dark * Pow4(1 + v.y)) : 0;
+                sum = float4(grey * (1 - thin), 1 - thin) + sum * thin;
                 // Water beaten by drops is dull: far off it has the grey of the rain above it, where its mirror (Rings.hlsl) knows only the brown cloud without this curtain.
                 float dull = onLake ? 0.5 * sqrt(saturate(_Rain.x)) * smoothstep(8, 24, len) : 0;
                 sum += float4(grey * 0.55, 1) * dull * thin; // rough water sends back about half of the sky

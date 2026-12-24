@@ -53,8 +53,9 @@ colour = bare * np.clip(light, .2, 1.5)[..., None]; tone = colour @ LUM; colour 
 colour *= old * V(.80, .95, 1.02) / colour.mean((0, 1))
 # Needles that lie rot to a dark red brown; twigs without bark go grey and stay pale. As pale as the scan's soil the floor looked like sand in the sun (colours of photographs under spruces: red 1.4 to 1.7 of the green, blue .6).
 ramp = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); twig = (ramp(1.22, 1.08, colour[..., 0] / np.maximum(colour[..., 1], 1e-4)) * ramp(.05, .10, colour @ LUM))[..., None]
-colour *= V(.74, .69, .66) * (1 - twig) + twig; save('forest_d.jpg', coded(colour)); n[..., :2] *= .8; n /= np.linalg.norm(n, axis=-1, keepdims=True); save('forest_n.jpg', n * .5 + .5)
-save('forest_m.jpg', np.dstack([np.full(light.shape, .11), np.clip(.35 + .6 * light, 0, 1), np.clip(.14 + .62 * share(high, 4, 96), 0, 1)])); tone = colour @ LUM; print('LITTER colour', colour.mean((0, 1)).round(3), 'tone 5/50/95', np.percentile(tone, (5, 50, 95)).round(3), 'height m', np.percentile(high, (1, 50, 99)).round(3))
+colour *= V(.74, .69, .66) * (1 - twig) + twig; broad = soft(colour @ LUM); colour *= (broad.mean() / broad)[..., None] ** .9; save('forest_d.jpg', coded(colour)); n[..., :2] *= .8; n /= np.linalg.norm(n, axis=-1, keepdims=True); save('forest_n.jpg', n * .5 + .5)
+level = np.clip(.14 + .62 * share(high, 4, 96), 0, 1); level -= .8 * (soft(level) - level.mean())  # without the drifts under them: Ground.hlsl makes high needles pale, and the drifts lay there like spots of sun, under cloud too
+save('forest_m.jpg', np.dstack([np.full(light.shape, .11), np.clip(.35 + .6 * light, 0, 1), np.clip(level, 0, 1)])); tone = colour @ LUM; print('LITTER colour', colour.mean((0, 1)).round(3), 'tone 5/50/95', np.percentile(tone, (5, 50, 95)).round(3), 'height m', np.percentile(high, (1, 50, 99)).round(3))
 
 # ---------------------------------------------------------------- moss
 L = 1.2; moss, soil = Heap(), Heap(); middles = rng.uniform(0, L, (120, 2)); wide = rng.uniform(.05, .13, 120); wild = wave(L, 8, 12, .8)

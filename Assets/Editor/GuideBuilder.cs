@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
@@ -18,8 +19,19 @@ public static class GuideBuilder
         pass.shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/Glow.shader");
         var guide = player.AddComponent<Guide>();
         (guide.ground, guide.glow, guide.ink) = (ground, volume, AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/Ink.shader"));
+        Trails(guide);
         Survey(player.GetComponent<SketchMap>());
         Debug.Log("GUIDE ADDED");
+    }
+
+    /// The middles of the paths as they were laid, for the marks that lead along them.
+    public static void Trails(Guide guide)
+    {
+        string Name(MeshFilter f) => f.transform.parent.name;
+        guide.trails = Object.FindObjectsByType<MeshFilter>().Where(f => f.name == "path" && Name(f).StartsWith("Path ")).GroupBy(f => Name(f)[..Name(f).LastIndexOf(' ')]).OrderBy(g => g.Key, System.StringComparer.Ordinal)
+            .Select(g => new Guide.Trail { at = g.OrderBy(f => int.Parse(Name(f)[(Name(f).LastIndexOf(' ') + 1)..])).SelectMany(f => f.sharedMesh.vertices.Where((_, i) => i % 7 == 3).Select(f.transform.TransformPoint)).Select(v => new Vector2(v.x, v.z)).ToArray() }).ToArray();
+        EditorUtility.SetDirty(guide);
+        Debug.Log($"GUIDE trails {guide.trails.Length}, {guide.trails.Sum(t => t.at.Length)} points");
     }
 
     /// The map takes its measure from the places and gets its faint country, from the land as it is now.

@@ -16,8 +16,7 @@ public static class MeadowBuilder
         Wear(ground.terrainData);
         var cover = Object.FindAnyObjectByType<GroundCover>();
         var plants = cover.plants.Take(GroundCover.Flowers).ToList();
-        var skin = Skin();
-        for (int kind = 0; kind < 3; kind++) plants.Add(Flower(kind, skin));
+        plants.AddRange(Flowers());
         foreach (int k in new[] { 7, 10 }) plants.Add(Stone("rock_" + k));
         cover.plants = plants.ToArray();
         FloorBuilder.Add(ground, cover);
@@ -66,21 +65,25 @@ public static class MeadowBuilder
     static Material Skin()
     {
         const string path = World + "flowers.mat", picture = World + "flowers.asset";
-        AssetDatabase.DeleteAsset(path);
-        AssetDatabase.CreateAsset(Picture(), picture);
-        var m = new Material(AssetDatabase.LoadAssetAtPath<Material>(World + "turf.mat"));
+        Picture(picture);
+        var turf = AssetDatabase.LoadAssetAtPath<Material>(World + "turf.mat");
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (!m) AssetDatabase.CreateAsset(m = new Material(turf), path);
+        m.CopyPropertiesFromMaterial(turf);
         m.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>(picture));
         m.SetTexture("_NormalMap", null);
         m.SetColor("_BaseColor", Color.white);
-        AssetDatabase.CreateAsset(m, path);
+        EditorUtility.SetDirty(m);
         return m;
     }
 
     /// Four fields: daisy, hawkbit, bellflower, and a green strip for stems and leaves.
-    static Texture2D Picture()
+    static void Picture(string path)
     {
         const int n = 128;
-        var made = new Texture2D(n * 4, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, anisoLevel = 4, mipMapBias = -0.5f };
+        // Filled in place: a picture made anew over the old one was not there for a material that itself stayed the same (daisies as grey discs).
+        var made = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        if (!made) AssetDatabase.CreateAsset(made = new Texture2D(n * 4, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, anisoLevel = 4, mipMapBias = -0.5f }, path);
         var pixels = new Color[n * 4 * n];
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n * 4; x++)
@@ -94,11 +97,11 @@ public static class MeadowBuilder
                 if (kind == 3) (c, a) = (Color.Lerp(new Color(0.16f, 0.27f, 0.07f), new Color(0.3f, 0.42f, 0.13f), v * 0.5f + 0.5f) * (0.85f + 0.3f * speck), 1);
                 else
                 {
-                    float end = kind == 2 ? 0.5f + 0.42f * petal : (0.78f + 0.17f * uneven) * Mathf.Lerp(1, kind == 0 ? 0.55f : 0.8f, Mathf.Pow(1 - petal, 4));
+                    float end = kind == 2 ? 0.5f + 0.42f * petal : (0.78f + 0.17f * uneven) * Mathf.Lerp(1, kind == 0 ? 0.36f : 0.6f, Mathf.Pow(1 - petal, 2.5f));
                     a = r < end ? 1 : 0;
                     c = kind switch
                     {
-                        0 => r < 0.27f ? new Color(0.85f, 0.6f, 0.08f) * (0.7f + 0.5f * speck) : Color.Lerp(new Color(0.72f, 0.73f, 0.68f), new Color(0.93f, 0.93f, 0.9f), fibre),
+                        0 => r < 0.27f ? new Color(0.85f, 0.6f, 0.08f) * (0.7f + 0.5f * speck) : Color.Lerp(new Color(0.66f, 0.67f, 0.62f), new Color(0.86f, 0.86f, 0.83f), fibre) * Mathf.Lerp(0.7f, 1, petal),
                         1 => Color.Lerp(new Color(0.8f, 0.5f, 0.03f), new Color(0.95f, 0.76f, 0.08f), fibre * 0.6f + r * 0.4f),
                         _ => Color.Lerp(new Color(0.62f, 0.6f, 0.85f), new Color(0.3f, 0.25f, 0.62f), r * 0.8f + fibre * 0.3f),
                     };
@@ -108,7 +111,13 @@ public static class MeadowBuilder
             }
         made.SetPixels(pixels);
         made.Apply();
-        return made;
+        EditorUtility.SetDirty(made);
+    }
+
+    public static GroundCover.Plant[] Flowers()
+    {
+        var skin = Skin();
+        return Enumerable.Range(0, 3).Select(kind => Flower(kind, skin)).ToArray();
     }
 
     /// A few stems from one root, each with a head that looks up and a little aside, and two leaves at the ground. Further off only fewer, larger heads.
@@ -129,16 +138,35 @@ public static class MeadowBuilder
                 uvs.AddRange(new[] { new Vector2(u0, 0.01f), new Vector2(u1, 0.01f), new Vector2(u1, 0.99f), new Vector2(u0, 0.99f) });
                 faces.AddRange(new[] { k, k + 2, k + 1, k, k + 3, k + 2 });
             }
+            Vector3 group = default;
             for (int i = 0; i < 10; i++)
             {
-                var foot = new Vector3(R(-0.22f, 0.22f), -0.01f, R(-0.22f, 0.22f));
+                // Three groups, close within and apart from each other: evenly strewn they looked pinned on.
+                if (i % 4 == 0) group = new Vector3(R(-0.26f, 0.26f), -0.01f, R(-0.26f, 0.26f));
+                var foot = group + Quaternion.Euler(0, R(0, 360), 0) * Vector3.forward * R(0.01f, 0.09f);
                 var top = foot + new Vector3(R(-0.05f, 0.05f), kind == 0 ? R(0.16f, 0.3f) : kind == 1 ? R(0.12f, 0.24f) : R(0.2f, 0.36f), R(-0.05f, 0.05f));
                 float head = (kind == 2 ? R(0.015f, 0.021f) : R(0.018f, 0.026f)) * (level == 2 ? 1.5f : 1), spin = R(0, 360);
                 var look = Quaternion.Euler(R(15, kind == 2 ? 75 : 45), spin, 0) * Vector3.up;
                 var turn = Quaternion.FromToRotation(Vector3.forward, look) * Quaternion.Euler(0, 0, R(0, 360));
                 if (level == 2 && i > 4) continue;
                 Vector3 Corner(float x, float y) => top + turn * new Vector3(x, y, 0) * head;
-                Quad(Corner(-1, -1), Corner(1, -1), Corner(1, 1), Corner(-1, 1), look, kind);
+                if (level > 0) Quad(Corner(-1, -1), Corner(1, -1), Corner(1, 1), Corner(-1, 1), look, kind);
+                else
+                {
+                    // Near by the petals bend: a daisy's hang by their age, a bellflower is a cup. As flat squares they were discs of paper.
+                    int k = points.Count;
+                    float droop = kind == 0 ? R(0.05f, 0.5f) : kind == 1 ? R(-0.2f, 0.1f) : -0.9f;
+                    points.Add(top); normals.Add(look); uvs.Add(new Vector2((kind + 0.5f) / 4, 0.5f));
+                    for (int p = 0; p < 8; p++)
+                    {
+                        float at = p * Mathf.PI / 4, down = droop + (kind == 2 ? 0 : R(-0.12f, 0.18f)), wide = 1 / Mathf.Sqrt(1 + down * down);
+                        var out_ = new Vector3(Mathf.Cos(at), Mathf.Sin(at), 0);
+                        points.Add(top + turn * (out_ * wide - Vector3.forward * (down * wide)) * head);
+                        normals.Add(turn * (Vector3.forward + out_ * down).normalized);
+                        uvs.Add(new Vector2((kind + 0.5f + out_.x * 0.49f) / 4, 0.5f + out_.y * 0.49f));
+                        faces.AddRange(new[] { k, k + 1 + (p + 1) % 8, k + 1 + p });
+                    }
+                }
                 var side = Quaternion.Euler(0, spin, 0) * Vector3.right * 0.0016f * (level + 1);
                 Quad(foot - side, foot + side, top + side, top - side, Vector3.up, 3);
                 if (level > 0) continue;

@@ -220,6 +220,22 @@ public class GoalTests
     }
 
     [Test]
+    public void BeforeOneLeavesForTheBrookTheRodForItIsNamed()
+    {
+        var s = new Goals.Now { fish = 1, ate = true, bait = true, camp = true };
+        (string key, string words) At(bool alone) => Goals.Beside(s, Goals.Next(s).key, alone);
+        Assert.That(Goals.Next(s).words + Goals.Next(s).keys, Does.Contain("개울").And.Contain("루어").And.Contain("플라이"));
+        Assert.That((At(false).key, At(true).key), Is.EqualTo(((string)null, "brook rods")), "the corner says it");
+        (s.rod, s.way) = (true, 2);
+        Assert.That((At(false).key, At(true).key), Is.EqualTo(((string)null, "way to 개울")));
+        (s.way, s.slung) = (0, true);
+        Assert.That((At(false).key, At(false).words, Goals.Next(s).keys), Is.EqualTo(("other rod", At(true).words, Goals.Next(s).keys)));
+        Assert.That(At(false).words + Goals.Next(s).keys, Does.Contain("Q를").And.Contain("Q  "), "the float in the hand, the other on the back");
+        s.brook = true;
+        Assert.That(At(false).key, Is.EqualTo("other rod"), "and still at the pool");
+    }
+
+    [Test]
     public void InTheBoatOneIsToldEachStepUntilTheLineIsOutAndThenTheWayBack()
     {
         var s = new Goals.Now { fish = 1, ate = true, bait = true, rod = true, stream = 1, night = true, aboard = true, rowing = true, ground = "섬 둘레" };

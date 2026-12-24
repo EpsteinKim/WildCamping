@@ -55,6 +55,8 @@ public static class Holds
                 if (score <= top) continue;
                 // It must be open towards the climber.
                 if (Physics.Raycast(points[i, j] + (outward + Vector3.up * 0.4f) * 0.02f, outward + Vector3.up * 0.4f, 0.16f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                // The forearm hangs down and out from the hand. Where a knob stands in its way another edge close by is better: the sleeve went in on one side of it and came out on the other.
+                if (use == HoldUse.Hand && Physics.Linecast(points[i, j] + outward * 0.28f + Vector3.down * 0.3f, points[i, j] + outward * 0.07f + Vector3.down * 0.05f, ~0, QueryTriggerInteraction.Ignore) && (score -= 0.3f) <= top) continue;
                 top = score;
                 var normal = normals[i, j];
                 if (use != HoldUse.Piton) Edge(i, j, cell, outward, use == HoldUse.Hand, out normal);

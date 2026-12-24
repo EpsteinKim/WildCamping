@@ -15,6 +15,7 @@ TEXTURE2D(_GroundShape); // r: how open the ground lies to the sky, dark in gull
 TEXTURE2D(_GroundMoss);
 float _Canopy;
 float _Overcast; // how closed the clouds are by day, set by Day.cs
+float4 _Lantern; // where it hangs and how bright, 0 when out: Lantern.cs
 float4 _Pond, _Tarn; // x, z, how far its shore reaches, height of its water
 float4 _FallFoot; // where the fall lands, w: its height (Stream.cs)
 
@@ -84,10 +85,12 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float drop = smoothstep(0.1, 0.35, n.y - lie.y);
     w[2] += (w[0] + w[1] + w[3]) * drop;
     w[0] *= 1 - drop; w[1] *= 1 - drop; w[3] *= 1 - drop;
-    float slip = smoothstep(0.72, 0.62, lie.y) * saturate((p.y - 6) / 20); // nor does loose stone lie on what is steeper than some 45 degrees
+    float pixel = 2.5 * (lie.y > 0.97 ? sqrt(length(sx) * length(sy)) : min(length(sx), length(sy))); // the smallest thing worth drawing, metres
+    float caught = 0; // up by the tarn it lies in every hollow of the bare flanks
+    UNITY_BRANCH if (p.y > 800 && away < 150) caught = (Spots(p.xz, 1.9, pixel) - 0.5) * 0.3 * (1 - smoothstep(100, 150, away));
+    float slip = smoothstep(0.72, 0.62, lie.y + caught) * saturate((p.y - 6) / 20); // nor does loose stone lie on what is steeper than some 45 degrees
     w[4] += w[3] * slip; w[3] *= 1 - slip;
     float2 upright = Upright(p, lie);
-    float pixel = 2.5 * (lie.y > 0.97 ? sqrt(length(sx) * length(sy)) : min(length(sx), length(sy))); // the smallest thing worth drawing, metres
     // The wood's floor frays out into the turf over a metre or two: the paint has cells of two metres, and its edge ran through the grass as if cut.
     float poor = w[1]; // a third in the open, where the grass stands thin (FloorBuilder.Paint): below, only more than that frays, or whole slopes were spotted like a leopard
     UNITY_BRANCH if (min(w[0], w[1]) > 0.01 && away < 300)
@@ -175,7 +178,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     UNITY_BRANCH if (w[1] > 0.01)
     {
         looks[1] = Flat(_Splat1, _Normal1, _Mask1, 2.2, min(soilLevel, 1), bent, dx * 0.6, dy * 0.6); // a finer picture than the distance asks for: twigs and needles ran together 5 m off
-        looks[1].colour *= _DiffuseRemapScale1.rgb * lerp(float3(0.42, 0.42, 0.39), float3(0.74, 0.68, 0.62), near.g);
+        // Paler and darker places, their rims broken up by the needles themselves, and hardly any while the sun is away: wide and soft they were taken for its spots, under cloud too.
+        float pale = saturate((near.g - 0.5) * 1.6 + (looks[1].mask.b - 0.45) * 1.8 + 0.5);
+        looks[1].colour *= _DiffuseRemapScale1.rgb * lerp(float3(0.49, 0.48, 0.44), float3(0.67, 0.62, 0.57), lerp(0.5, pale, 0.3 + 0.7 * _LightNet));
         // Needles gather in drifts a hand or two wide, dry and pale on top, black and rotten between them.
         float4 tuft = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, q / 9.7, dx.xz / 9.7, dy.xz / 9.7);
         float4 drift = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, q.yx / 2.9, dx.zx / 2.9, dy.zx / 2.9);
@@ -208,7 +213,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float lying = lerp(Lying, 0.95, smoothstep(780, 850, p.y)); // round the tarn one walks on slopes of 30 to 40 degrees: from the side its lichen was drawn out to streaks
     UNITY_BRANCH if (w[2] > 0.01 && away < 150)
     {
-        looks[2] = Wall(_Splat2, _Normal2, _Mask2, 4, rockLevel, bent, sx, sy, lay, false, lying);
+        UNITY_BRANCH if (p.y > 800) looks[2] = Hold(_Splat2, _Normal2, _Mask2, 4, bent, sx, sy, lay, rockLevel); // the bare flanks by the tarn's path face between the axes: laid on one of them the rock was drawn out like bark
+        else looks[2] = Wall(_Splat2, _Normal2, _Mask2, 4, rockLevel, bent, sx, sy, lay, false, lying);
         looks[2].colour *= _DiffuseRemapScale2.rgb;
         looks[2].slope *= lerp(1, 2.2, lies);
         looks[2].colour = lerp(looks[2].colour, Grey(looks[2].colour) * float3(1.02, 1, 0.97), 0.6 * lies) * lerp(1, 0.75, lies); // as dark as the walls beside it
@@ -255,7 +261,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     }
     UNITY_BRANCH if (w[4] > 0.01 && away < 150)
     {
-        looks[4] = Wall(_Splat5, _Normal5, _Mask5, 5, rockLevel, bent, sx, sy, lay, false, lying);
+        UNITY_BRANCH if (p.y > 800) looks[4] = Hold(_Splat5, _Normal5, _Mask5, 5, bent, sx, sy, lay, rockLevel);
+        else looks[4] = Wall(_Splat5, _Normal5, _Mask5, 5, rockLevel, bent, sx, sy, lay, false, lying);
         looks[4].colour *= _DiffuseRemapScale5.rgb * lift;
     }
 
@@ -362,6 +369,12 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float stands = rain * litter * wet * smoothstep(0.5, 0.35, k.mask.b); // at the lake's edge the rain stands between the needles and gives back the sky
     surface.normalData = normalize(lerp(facing, n, stands));
     surface.smoothness = lerp(surface.smoothness, 0.88, stands);
+    // Needles and blades point all ways and catch the lantern from any side: carried low it left the far side of every hump black, as if the floor had holes.
+    UNITY_BRANCH if (_Lantern.w > 0)
+    {
+        float3 to = _Lantern.xyz - p; float apart = length(to); to /= apart;
+        surface.normalData = normalize(surface.normalData + to * max(0, 0.7 * dot(n, to) - dot(surface.normalData, to)) * saturate(w[0] + w[1]) * smoothstep(16, 8, apart));
+    }
     film = lerp(film, 1, stands);
     surface.metallic = 0;
     // Broken litter and moss have no gloss: they scatter that light. HDRP gives every surface some, for these dark ones half of what the sun lit, and the shade had none of it: it was a stop too dark.

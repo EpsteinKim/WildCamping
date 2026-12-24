@@ -42,8 +42,9 @@ Shader "WildCamping/Flame"
             float3 first = min(a, b), last = max(a, b);
             near = max(max(first.x, max(first.y, first.z)), 0);
             float depth = LinearEyeDepth(LoadCameraDepth(i.at.xy), _ZBufferParams) / max(dot(ray, GetViewForwardDir()), 1e-3);
-            far = min(last.x, min(last.y, last.z));
-            wall = min(far, depth);
+            // The way through the sides only, for the steps are reckoned by it: cut off at the ground it changed with every row of the picture and drew ripples on the flames' feet.
+            far = min(min(last.x, last.z), near + 1.2);
+            wall = min(min(far, last.y), depth);
             return wall > near;
         }
         ENDHLSL
@@ -72,6 +73,19 @@ Shader "WildCamping/Flame"
                 return (float2(Grain(q + float3(_FireTime * 0.07, 0, 0)), Grain(q + float3(-0.31, 0.13, 0.52 + _FireTime * 0.05))) - 0.5) * (0.03 + 0.3 * y);
             }
 
+            // Under a hung pot the flames spread along its bottom and lick a hand's breadth up its sides. What stands at p there is read from further in, where it would rise if nothing hung there.
+            // pot: xyz the middle of its bottom in the flame's own metres, w 1 while one hangs; less: what the way costs them.
+            float3 Spread(float3 p, float4 pot, out float less)
+            {
+                less = 0;
+                if (pot.w <= 0) return p;
+                float2 off = p.xz - pot.xz;
+                float r = length(off), against = smoothstep(0.14, 0, pot.y - p.y);
+                less = 7 * max(p.y - pot.y, 0);
+                p.xz = pot.xz + off * lerp(1, (min(r, 0.105) * 0.45 + max(r - 0.105, 0) * 1.2) / max(r, 1e-3), against);
+                return p;
+            }
+
             // over: metres above the wood that burns below. From it the flames rise, wherever it lies, and hold to it: a column about the middle left tongues standing on bare ash and in the air.
             float Field(float3 p, float2 roll, float tall, float wide, float2 held, out float over)
             {
@@ -81,10 +95,11 @@ Shader "WildCamping/Flame"
                 float young = smoothstep(1, 0.6, _Small);
                 wood = lerp(wood, float2(1 - smoothstep(wide * 0.4, wide * 0.8, length(p.xz)), 0), young); // just lit: one flame where the match was held
                 over = y - wood.y * 0.5;
-                float away = length(p.xz) / (wide * 1.25 * (1 - 0.5 * saturate(h))), most = 0.25 - 0.9 * away * away - 1.7 * h - 3 * max(h - 0.78, 0) + 0.25 * wood.x * (1 - smoothstep(0, 0.22, over)) - 1.6 * (1 - wood.x) * (1 - smoothstep(0, 0.5, over)); // the last term: what tears off dies within a hand of the tip, else a dozen red scraps hung in the dark above
+                float away = length(p.xz) / (wide * 1.25 * (1 - 0.5 * saturate(h))), most = 0.25 - 0.9 * away * away - 1.7 * h - 3 * max(h - 0.78, 0) + 0.25 * wood.x * (1 - smoothstep(0, 0.22, over)) - 1.6 * (1 - wood.x) * (1 - smoothstep(0, 0.5, over)) - 4 * max(0.4 - wood.x, 0); // the last: red scraps stood a hand beside the end of a log // the last term: what tears off dies within a hand of the tip, else a dozen red scraps hung in the dark above
                 if (most < -1.85) return most; // even the strongest noise lights nothing here
                 float big = Grain(float3(p.x * 1.5 + _FireTime * 0.11, up * 0.4 - _FireTime * 0.85, p.z * 1.5)) - 0.5;
                 most += big * 1.9;
+                most -= 2 * max(0.1 - most, 0) * smoothstep(0.35, 0.6, h); // high up only a broad flame stands: thin strands of the fine noise alone hung there as red loops
                 if (most < -0.9) return most;
                 float fine = Grain(float3(p.x * 2.6 + 0.4, up * 0.5 - _FireTime * 1.4, p.z * 2.6 + _FireTime * 0.17)) - 0.5; // drawn out upward: it parts them into tongues
                 float d = most + fine * 1.6;
@@ -99,8 +114,8 @@ Shader "WildCamping/Flame"
             {
                 if (_Fire.x < 0.005) discard;
                 // While something grills before it the flames are down to a hand's breadth or two and the coals give the light (Camper).
-                float tall = (0.3 + 0.6 * _Fire.x) * (_Held.w > 0 ? 0.36 : 1);
-                if (_HungPot.w > 0) tall = min(tall, max((_HungPot.y - GetAbsolutePositionWS(TransformObjectToWorld(float3(0, -0.5, 0))).y) / _Small, 0.2)); // a pot hung over it stops them (Pot)
+                float tall = (0.33 + 0.66 * _Fire.x) * (_Held.w > 0 ? 0.36 : 1);
+                float4 pot = float4((_HungPot.xyz - float3(0, 0.06, 0) - GetAbsolutePositionWS(TransformObjectToWorld(float3(0, -0.5, 0)))) / _Small, _HungPot.w);
                 float top = min(tall * 1.15, _Box.y), wide = 0.1 + 0.1 * saturate(_Fire.x); // no wider than the wood is long: tongues stood on the bare ash beside it
                 float3 from, ray; float near, far, wall;
                 if (!Enter(i, float3(wide + 0.09 + abs(_Fire.zw) * top, top).xzy * _Small, from, ray, near, far, wall)) discard;
@@ -113,7 +128,7 @@ Shader "WildCamping/Flame"
                 float stride = (far - near) / steps, t = near, light = 0;
                 // The rolling is broad and slow: read every third step and drawn straight between.
                 float2 roll = Roll(from + ray * t, tall), next = roll;
-                float over, was = Field(from + ray * t, roll, tall, wide, held, over);
+                float over, less, was = Field(Spread(from + ray * t, pot, less), roll, tall, wide, held, over) - less;
                 for (int n = 0; n < steps; n++)
                 {
                     if (n % 3 == 0) { roll = next; next = Roll(from + ray * (t + stride * 3), tall); }
@@ -121,7 +136,7 @@ Shader "WildCamping/Flame"
                     if (pace <= 0) break;
                     t += pace;
                     float3 p = from + ray * t;
-                    float now = Field(p, lerp(roll, next, (n % 3 + pace / stride) / 3), tall, wide, held, over), step_ = now - was, middle = clamp((now + was) * 0.5 / SKIN - 1, -9, 9);
+                    float now = Field(Spread(p, pot, less), lerp(roll, next, (n % 3 + pace / stride) / 3), tall, wide, held, over) - less, step_ = now - was, middle = clamp((now + was) * 0.5 / SKIN - 1, -9, 9);
                     float skin = abs(step_) > 0.01 ? (Sum(now) - Sum(was)) / step_ : 1 / (cosh(middle) * cosh(middle)) + (middle > -1 ? 0.09 : 0);
                     skin = max(skin, 0); // rounding in tanh over a short step: light below 0 is no number to pow
                     was = now;
@@ -140,6 +155,7 @@ Shader "WildCamping/Flame"
                 }
                 // As a photograph set for the surroundings shows it: red-orange where thin, yellow where several folds lie behind each other, never white.
                 float thick = saturate(1 - exp(-light * 26)); // one pixel that is no number blackens the whole picture
+                thick *= smoothstep(0.04, 0.4, thick); // the thinnest is not seen: it hung as red scraps beside the fire
                 if (thick < 0.004) discard; // and no mark for the upscaler
                 float3 colour = pow(thick, 0.8) * float3(1, 0.04 + 0.54 * pow(thick, 1.5), 0);
                 // By daylight (dusk at 19 h is 8 EV, a clear noon 13.6) the thin parts are lost against what is lit behind them: pale yellow-orange, strong only where folds lie together or before dark wood.

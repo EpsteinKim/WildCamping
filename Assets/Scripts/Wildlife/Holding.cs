@@ -500,7 +500,7 @@ public class Holding : Creature
                         var over = new Vector3(top.x, g.level, top.z);
                         if (g.level - top.y < 0.3f) w.Get<Rings>().Drop(over, dusk ? 1 : 0.6f, dusk ? 1 : 0.4f);
                         if (f.Seen) Glow.Note("먹는 고기", f.at, 0.4f, 3);
-                        if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Lore("nymphing", "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그 위쪽에서 미끼를 흘려 보세요");
+                        if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Lore("nymphing", "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그 위쪽으로 던져, 눈앞을 지나가게 해 보세요");
                     }
                 }
                 f.at = Vector3.MoveTowards(f.at, p, (f.taking > 0 ? 1.6f : 0.25f) * dt);
@@ -525,7 +525,7 @@ public class Holding : Creature
                 {
                     (f.feed, f.taking, f.roll) = (Random.Range(8f, 20f), Random.Range(0.8f, 1.5f), 0.6f);
                     if (f.Seen) Glow.Note("먹는 고기", f.at, 0.4f, 3);
-                    if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Lore("grubbing", "바닥을 쪼며 번쩍이는 물고기는 먹이를 찾고 있다. 미끼를 바닥 가까이 두어 보세요");
+                    if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Lore("grubbing", "바닥을 쪼며 번쩍이는 물고기는 먹이를 찾고 있다. 바닥 가까이 가라앉혀 보세요");
                 }
                 if (Flat(f.at, f.goal) < 0.4f || f.time < -40) { f.goal = Station(g, f, false); f.time = 0; if (Random.value < 0.3f) f.roll = 1; }
                 // The second keeps beside the first.

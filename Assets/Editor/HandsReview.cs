@@ -155,8 +155,8 @@ public static partial class HandsCheck
                 if (kg < 1) Film("film-in", 0.1f);
                 Step(2.5f);
                 angler.Reel = true; Step(Dt); angler.Reel = false;
-                Step(kg < 1 ? 1.6f : 1);
-                Film(kg < 1 ? "film-one" : "film-both", 0.32f);
+                Step(kg < 1 ? 0.3f : 1.2f);
+                Film(kg < 1 ? "film-one" : "film-both", 0.45f);
             });
         (Wide, High, Columns) = (800, 600, 4);
     }
@@ -239,17 +239,23 @@ public static partial class HandsCheck
         day.Show(12); Settle(cam, player);
         Look("무지개송어, 한낮", () => Step(1));
     });
-    /// `Contact`: how far palm and fingers are from the skin of each fish that is held, on the meshes as they are posed, millimetres (below 0: in it). No pictures.
+    /// `Contact`: how far palm and fingers are from the skin of each fish that is held, on the meshes as they are posed, millimetres (below 0: in it), and those in both arms from the eye and from across.
     static void Contact()
     {
         BodyBuilder.Girths();
+        Directory.CreateDirectory(folder);
         Run(() =>
         {
+            Step(2);
+            Bounds swing = new(cam.transform.InverseTransformPoint(Wrist(1)), Vector3.zero);
+            for (int i = 0; i < 80; i++) { Step(0.25f); swing.Encapsulate(cam.transform.InverseTransformPoint(Wrist(1))); }
+            Debug.Log($"HANDS sways {swing.size * 1000:0.0} mm in 20 s, at rest with the rod");
             foreach (var (kind, kg) in new[] { ("빙어", 0.02f), ("피라미", 0.03f), ("피라미", 0.08f), ("붕어", 0.15f), ("산천어", 0.2f), ("곤들매기", 0.4f), ("쏘가리", 0.4f), ("무지개송어", 0.4f),
                 ("붕어", 0.9f), ("곤들매기", 1), ("무지개송어", 1.2f), ("잉어", 2.8f), ("쏘가리", 1.5f), (Species.Catfish, 2), ("열목어", 4) })
             {
                 Land(kind, kg); Step(3);
                 Debug.Log($"HANDS contact {kind} {kg} kg, {angler.Caught.localScale.z * 100:0} cm:{Touching()}");
+                if (angler.InArms) { Near(Vector3.Lerp(angler.Stem.position, angler.Cradle, 0.5f)); Near(angler.Stem.position, new Vector3(0.3f, 0.1f, 0.25f)); }
                 var args = new object[] { Of<HandPose>(hands, "photo"), -1, angler.Caught.GetComponent<Fish>(), angler.InArms, 1f };
                 Call(hands, "Press", args);
                 var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -257,6 +263,7 @@ public static partial class HandsCheck
                 Debug.Log($"HANDS one reckoning {watch.Elapsed.TotalMilliseconds / 100:0.000} ms");
                 Step(6);
             }
+            Sheet("touch");
         });
     }
 
@@ -281,14 +288,14 @@ public static partial class HandsCheck
             var by = spots.Where(s => (s.at - palm.position).sqrMagnitude < 0.0625f).ToArray();
             text += side < 0 ? " LEFT" : " RIGHT";
             string[] names = { "thumb", "index", "middle", "ring", "little" };
-            for (int f = -1; f < 5; f++)
+            for (int f = -2; f < 5; f++) // the ball of the thumb, the palm, the fingers
             {
                 (float closest, float told) = (99, 99);
                 for (int i = 0; i < v.Length; i++)
                 {
                     var bone = skin.bones[w[i].boneIndex0].name;
                     int j = bone[^1] - '1';
-                    if (f < 0 ? bone != "hand" && !bone.StartsWith("palm") && bone != "thumb_1" : !bone.StartsWith(names[f]) || f == 0 && j == 0) continue;
+                    if (f == -2 ? bone != "thumb_1" : f < 0 ? bone != "hand" && !bone.StartsWith("palm") : !bone.StartsWith(names[f]) || f == 0 && j == 0) continue;
                     // The palm's side of the hand only, and of the fingers.
                     var pads = (f < 0 ? palm.rotation * Quaternion.Inverse(Of<Quaternion>(arm, "handRest")) : bones[f, j].rotation * Quaternion.Inverse(rest[f, j])) * Vector3.down;
                     Vector3 at = skin.transform.TransformPoint(v[i]), way = skin.transform.TransformDirection(n[i]).normalized;
@@ -301,7 +308,7 @@ public static partial class HandsCheck
                     if (gap < -3 && fish.Off(at) > 0.005f) continue; // the inside of the mouth, or the open end under the tail fin
                     if (gap < closest) (closest, told) = (gap, fish.Off(at) * 1000);
                 }
-                text += $" {(f < 0 ? "palm" : names[f])} {closest:0.0} [{told:0.0}]";
+                text += $" {(f == -2 ? "ball" : f < 0 ? "palm" : names[f])} {closest:0.0} [{told:0.0}]";
             }
             Object.DestroyImmediate(posed);
         }

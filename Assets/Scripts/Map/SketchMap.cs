@@ -89,6 +89,7 @@ public class SketchMap : MonoBehaviour
             Place(names[i], s.at + Vector3.up * (s.place == global::Place.Summit ? 2 : 5), marks[i], s.reach, seen[i], s.place == global::Place.Shelter, () => Places.Has(s.place));
         }
         Place("폭포", new Vector3(Brook.Foot.x + Brook.Face.x * 3, Brook.Lip - 4, Brook.Foot.y + Brook.Face.y * 3), Marks.Falls, 45, 1600);
+        Place(Goals.Stream, On(Array.FindLast(Brook.Down, k => k.deep > 0.7f).at), Marks.Stream, 25, been: () => Angler.Catches.Exists(c => c.where == Goals.Stream)); // the pool the path leads to
         Place("섬", On(Island.Centre) + Vector3.up * 4, Marks.Island, 28, 900);
         if (GameObject.Find("Practice cliff") is { } cliff) Place("연습 절벽", cliff.transform.position + Vector3.up * 6, Marks.Crag, 16, 160);
         Bare();
@@ -164,7 +165,7 @@ public class SketchMap : MonoBehaviour
 
     void Arrived(string name)
     {
-        if (name == "야영지") return; // where every journey begins
+        if (name is "야영지" or Goals.Stream) return; // where every journey begins; and where Goals.Beside has the words, for the rod in the hand
         var (words, next) = Goals.Onward.TryGetValue(name, out var told) ? told : ($"{name}에 닿았다", null);
         Hint.Once("at " + name, words);
         if (next != null && TryGetComponent<Guide>(out var guide)) guide.Hear(next);
@@ -392,6 +393,7 @@ public class SketchMap : MonoBehaviour
                     foreach (var r in red) bad += Shared(at, r) * 20;
                     foreach (var m in marks) bad += Shared(at, m.box) * 20 + (m.box != box && Off(at, m.box.center) < Off(at, c) + 30 ? 3000 : 0); // nearer to another drawing it would name that one
                     for (float u = at.xMin; u < at.xMax; u += 8) for (float v = at.yMin; v < at.yMax; v += 8) if (Inside(new Vector2(u, v))) bad += page.Sheet[(int)v * W + (int)u] * 0.05f;
+                    bad += Shore(at) * 400; // by the shore and the brook one finds one's way: words are not to cut it
                     if (at.xMin < LastPage.Wide + 24 && at.xMax > LastPage.Wide - 24 || at.xMin < Margin || at.xMax > W - Margin || at.yMin < Margin || at.yMax > H - Margin) bad += 1e7f;
                     if (bad < least) (least, best, notes[i]) = (bad, at, note);
                 }
@@ -419,6 +421,25 @@ public class SketchMap : MonoBehaviour
 
     static float Length(string text) => text.Sum(c => c == ' ' ? 0.3f : c < 128 ? 0.42f : 0.72f);
     static float Off(Rect a, Vector2 p) => new Vector2(Mathf.Max(0, a.xMin - p.x, p.x - a.xMax), Mathf.Max(0, a.yMin - p.y, p.y - a.yMax)).magnitude;
+    /// How much of the shore and the brook runs under the words, counted in cells of the page.
+    int Shore(Rect r)
+    {
+        const int cell = 16;
+        int wide = W / cell + 1, count = 0;
+        if (line == null)
+        {
+            line = new bool[wide * (H / cell + 1)];
+            var low = line.Select((_, i) => { var p = At(new Vector2(i % wide, i / wide) * cell); return Height(p.x, p.z) < 0; }).ToArray();
+            for (int i = 0; i + wide + 1 < line.Length; i++) line[i] = low[i] != low[i + 1] || low[i] != low[i + wide];
+            foreach (var k in Brook.Down) if (Dot(k.at.x, k.at.y) is var p && Inside(p)) line[(int)p.y / cell * wide + (int)p.x / cell] = true;
+        }
+        for (int y = Mathf.Max(0, (int)r.yMin / cell); y < Mathf.Min(H / cell, r.yMax / cell); y++)
+            for (int x = Mathf.Max(0, (int)r.xMin / cell); x < Mathf.Min(wide - 1, r.xMax / cell); x++)
+                if (line[y * wide + x]) count++;
+        return count;
+    }
+    bool[] line;
+
     static float Shared(Rect a, Rect b) => Mathf.Max(0, Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin)) * Mathf.Max(0, Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin));
 
     void OnDestroy() { if (shown) Destroy(shown); }
@@ -438,6 +459,7 @@ public static class Marks
         Crag = "-14,-12 -12,2 -7,9 0,12 8,8 12,0 14,-12 -14,-12;-7,9 -6,-6;3,11 1,-2 5,-12;-12,-2 -6,-1;1,-2 13,-4",
         Cairn = "-22,-14 -9,0 0,-3 10,1 22,-15;-8,0 -7,5 7,5 8,0;-5,5 -4,10 5,10 5,5;-3,10 -2,14 3,14 3,10;-1,14 0,18 2,14",
         Falls = "-9,17 -9,-11;-5,18 -4,-13;0,17 0,-12;5,18 4,-13;9,17 9,-11;-19,19 -9,17;9,17 20,20;-16,-13 -9,-17 0,-15 9,-18 17,-13;-20,18 -18,-9;20,19 18,-9",
+        Stream = "-22,9 -14,12 -7,8 0,3 8,4 15,0 22,-7;-22,-1 -14,2 -8,-2 0,-8 8,-7 14,-11 20,-17;-13,7 -7,3;0,-2 6,-2;12,-5 17,-10",
         Island = "-21,-4 -17,-11 -5,-15 9,-14 20,-8 21,0 15,4;-21,-4 -16,2;-8,-5 -8,12;-8,11 -13,5;-8,11 -3,5;-8,6 -14,-1;-8,6 -2,-1;7,-5 7,17;7,16 2,9;7,16 12,9;7,9 0,1;7,9 14,1",
         Spring = "-17,-8 -8,-3 8,-3 17,-8 8,-14 -8,-14 -17,-8;-8,2 -11,7 -6,12 -9,18;0,2 -3,8 2,13 -1,20;8,2 5,7 10,12 7,18";
 }

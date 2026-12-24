@@ -37,13 +37,16 @@ public class Camper : MonoBehaviour
     public void GiveFish(float kg, string kind = "")
     {
         bag.Enqueue((kg, kind));
-        Say("물고기를 챙겼습니다. 모닥불에서 구울 수 있습니다");
+        // By night one who has eaten is sent to bed next (Goals): the fire waits for the morning.
+        Say(Flavour.Tasted.Count > 0 && Day.Hour is > 19.5f or < 4.5f ? "물고기를 챙겼습니다. 아침에 모닥불에서 구워 먹을 수 있습니다" : "물고기를 챙겼습니다. 모닥불에서 구울 수 있습니다");
     }
 
     public int FishInBag => bag.Count;
     /// The kept fish, the next to be cooked first: the stringer in the shallows shows them. Not the one half roasted.
     public IEnumerable<(float kg, string kind)> Bag => rested != null ? bag.Skip(1) : bag;
     public (float kg, string kind) TakeFish() { rested = null; return bag.Dequeue(); }
+    /// The same, with how far it was roasted if it was put down half done (null if raw), for the stone to go on from there.
+    public (float kg, string kind) TakeFish(out CookingSim was) { was = rested; return TakeFish(); }
     public (float kg, string kind) NextFish => bag.Peek();
     public Kettle kettle { get; private set; }
     public HotStone stone { get; private set; }
@@ -556,7 +559,7 @@ public class Camper : MonoBehaviour
     public const float RakedFromMiddle = 0.33f;
     /// The raked bed is about a third as wide as the heap FireSim.HeatAt knows, so its heat falls off over as much shorter a way. At the height the fish begins with it cooks as 0.45 m over the heap (CookingTests).
     const float Raked = 2.8f;
-    const float Lowest = -0.05f, Highest = 0.24f;
+    const float Lowest = -0.05f, Highest = 0.12f; // from 0.14 on the tail leaves the top of the view
 
     /// Shows how far a fish is and what was bitten off. `box` is the whole mesh; the bones appear with the first bite.
     public static void Paint(MaterialPropertyBlock block, Renderer fish, CookingSim sim, Bounds box, Vector3 spine, Vector4 eaten, Renderer bones)

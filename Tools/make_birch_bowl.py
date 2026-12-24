@@ -102,7 +102,7 @@ phase = rho / 0.0026 + 2.2 * np.sin(rho * 140) + 0.8 * np.sin(rho * 410 + 1.3)
 f = phase % 1
 late = np.clip((f - 0.7) / 0.2, 0, 1) * np.clip((1.0 - f) / 0.1, 0, 1)  # a faint soft band of late wood at each ring's end, whole
 birch = np.array([0.82, 0.72, 0.56])
-col = birch[None, None, :] * (1 - 0.2 * late[..., None]) * (0.95 + 0.07 * wave(P, 900, 3))[..., None]
+col = birch[None, None, :] * (1 - 0.2 * late[..., None]) * (0.97 + 0.03 * wave(P, 90, 3))[..., None]  # no fine crossed sines: they made a dotted grid like pores
 # No pores: birch has none to see (dotted late wood read as oak or ash).
 # Inside, darker from soup, most in the floor; the rim worn darker and a little grey.
 floor = np.clip(1 - R / 0.05, 0, 1)

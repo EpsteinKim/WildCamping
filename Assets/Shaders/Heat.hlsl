@@ -291,11 +291,16 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float burning = smoothstep(1.3, 1.8, under.z);
     float reach = min(saturate(under.z) * 0.5 + saturate(under.y) * 0.25, 0.42) + 0.33 * burning + (mottle - 0.5) * lerp(0.06, 0.3, burning);
     wrap = max(wrap, flat * step(-0.5, _Spine.x) * smoothstep(0.98 - reach, 1.02 - reach, abs(rise)));
+    // The rim as the eye sees it: where the flank curves away from the view it is the side below that shows. The bounds' rise reached the
+    // body's edge only mid-length (fins make the bounds tall), so by the head and tail no rim was seen.
+    float edgeV = 1 - abs(dot(input.tangentToWorld[2], V));
+    wrap = max(wrap, flat * step(-0.5, _Spine.x) * smoothstep(0.78 - reach, 0.86 - reach, edgeV + (mottle - 0.5) * 0.08));
     // A cut piece on the stone: watched from above, its flesh turns opaque from below, a pale band creeping in from the rim (its picture's alpha
     // is 0 there) as far as the side underneath has cooked; real cooks read it so, and the side below is otherwise hidden.
     float creep = min(saturate(under.y) * 0.45 + saturate(under.z) * 0.15, 0.55);
     wrap = max(wrap, (1 - step(-0.5, _Spine.x)) * (1 - smoothstep(creep - 0.04, creep + 0.12, builtinData.opacity + (mottle - 0.5) * 0.05)) * step(0.02, creep));
-    flank.yz = max(flank.yz, under.yz * wrap * float2(1, 1.3)); // a little browner than it is, so the band is seen at a glance
+    // Blended, not scaled: held half flat (wrap 0.6) the band kept 60 % of the cooking below and fell under the done line, so no rim showed.
+    flank.yz = lerp(flank.yz, max(flank.yz, under.yz * float2(1, 1.3)), saturate(wrap * 1.6)); // a little browner than it is, so the band is seen at a glance
 
     float3 skin = surfaceData.baseColor;
 
@@ -324,7 +329,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Done by the cooking alone (the game says done at cooked 0.75, browned or not): a dry pale tan, darker along the back.
     // Darker by value than the raw silver, not only warmer: by firelight, where every colour is the fire's, raw and done read apart by
     // lightness alone (a stop between them; at the same lightness they looked alike).
-    colour = lerp(colour, lerp(float3(0.36, 0.27, 0.17), float3(0.23, 0.165, 0.10), smoothstep(-0.2, 0.75, high)) * (0.7 + 0.3 * lum), whole * 0.88 * smoothstep(0.6, 0.85, flank.y));
+    colour = lerp(colour, lerp(float3(0.36, 0.27, 0.17), float3(0.23, 0.165, 0.10), smoothstep(-0.2, 0.75, high)) * (0.7 + 0.3 * lum), whole * 0.92 * smoothstep(0.45, 0.75, flank.y)); // whole by 0.75, where the game says done
+    colour *= lerp(1, 0.62, whole * smoothstep(0.45, 0.75, flank.y)); // and the skin's own light and dark (the local contrast below) kept, a stop down in all
     // Golden only by the browning: clearly browner than done.
     colour = lerp(colour, lerp(float3(0.60, 0.36, 0.12), lerp(float3(0.30, 0.13, 0.02), float3(0.13, 0.045, 0.012), smoothstep(-0.2, 0.75, high)) * (0.7 + 0.3 * lum), whole), smoothstep(lerp(0.1, 0.25, whole), lerp(0.7, 0.8, whole), brown) * lerp(0.8, 0.92, whole));
     // The game says a side is done at cooked 0.75, browned or not: by then it must look done, golden, so the gold comes with the cooking too.
@@ -398,7 +404,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float skinBurnt = saturate(whole + fishCut * skinSide) * (1 - shroom);
     float crack = SAMPLE_TEXTURE2D(_Char, sampler_Char, (p * _Low.w).zy * 2.7).x;
     float3 charred = lerp(float3(0.012, 0.010, 0.009), lerp(float3(0.085, 0.05, 0.03), float3(0.012, 0.010, 0.009), max(smoothstep(0.45, 0.75, fry.g), smoothstep(0.4, 0.7, crack))), skinBurnt);
-    ash = max(ash, skinBurnt * smoothstep(0.6, 0.8, fry.r) * smoothstep(1.4, 1.9, brown) * 0.6);
+    ash = max(ash, skinBurnt * smoothstep(0.6, 0.8, fry.r) * smoothstep(1.5, 2.1, brown) * lerp(0.6, 0.25, whole)); // on a whole fish the char reads black, a little grey only where it is worst
     surfaceData.baseColor = lerp(colour, lerp(charred, float3(0.26, 0.25, 0.24), ash), black);
     float oil = smoothstep(0.2, 0.9, brown) * lerp(0.35 + 0.65 * mottle, 0.25 + 0.75 * smoothstep(0.6, 0.85, Grain(p * _Low.w * 4 + 5)), whole); // fat shines in a few places
     // Fat shines in highlights, not as a mirror of the sky (that washes golden out to beige); char is dull.

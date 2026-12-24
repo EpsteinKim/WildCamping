@@ -18,6 +18,9 @@ public static class Grips
         FlyKnob = Made(new(0.014f, 0.0042f, -0.1306f), new(0.3613f, -0.2621f, 0.8949f), new(0.9158f, -0.0807f, -0.3934f), new(0.049f, -0.33f, 0.943f), -6.4f, 14.5f, -9.5f, -0.6f, -2.8f, 1.9f, 6.4f, 14f, 18.5f, 72.6f, 29.1f, 70.7f, 73.7f, 33.5f, 77f, 44.7f, 24.3f, 88.1f, 16.2f, 10.2f),
         Line = Made(new(0.1124f, 0.0206f, -0.0387f), new(-0.49f, -0.5927f, 0.6392f), new(0.8507f, -0.1651f, 0.4991f), new(0.27f, -0.498f, 0.824f), 10.8f, 10.2f, 0.6f, 0.1f, -1.5f, 3.9f, 8.9f, 8.2f, 50.4f, 60.1f, 30.3f, 66.6f, 42.4f, 23.4f, 79.8f, 23.8f, 14.1f, 88.1f, 9.7f, 7f);
 
+    /// The eating bowl standing on the open hand, its foot at the origin and its rim towards -y: the thumb comes over the rim, the fingers up the far wall.
+    public static readonly HandPose Bowl = Made(new(-0.0785f, 0.0378f, 0.0246f), new(0.9907f, -0.0312f, -0.1322f), new(0.0518f, 0.9864f, 0.156f), new(0.423f, -0.894f, 0.146f), 0f, 6.2f, 1.5f, -3.9f, -8.8f, 3.8f, 0.1f, -17.4f, 43.3f, -0.2f, -2.9f, 46.6f, 0f, 2.7f, 44.8f, -0.3f, -2.6f, 46.1f, 0f, 0.7f);
+
     /// Round a bar along z, the back of the hand at +y. The pole of the net with the thumb along it; whole fists for bars of the radii below.
     public static readonly HandPose Net = Made(new(-0.0435f, 0.0291f, -0.0603f), new(0.7796f, 0.0473f, 0.6245f), new(0f, 0.9971f, -0.0755f), new(0.684f, -0.318f, 0.657f), 46.6f, 9.3f, 7.3f, 6.9f, 2.5f, -0.2f, 11f, 28.6f, 65.5f, 88f, 48f, 83f, 77.5f, 43.4f, 91.5f, 68.2f, 31f, 96.7f, 56.7f, 24.5f);
     static readonly float[] radii = { 0.004f, 0.01f, 0.018f, 0.03f, 0.045f, 0.06f };

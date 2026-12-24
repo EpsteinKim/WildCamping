@@ -638,6 +638,8 @@ public static class TarnBuilder
     /// Where the mountain is cut, rock ended against the sky and the far valley in lines by the ruler: wherever one sees that from the path, broken blocks sit in the edge.
     static int Edges(Transform root, Vector3[] steps)
     {
+        var faces = Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None).Where(c => !c.enabled).ToArray(); // the walls are solid only under a climber's hand, but seen by everyone
+        foreach (var f in faces) f.enabled = true;
         Physics.SyncTransforms();
         const int Wide = 480, High = 64; // 0.75 degrees round, 1 degree up, from 18 below the eye
         var rims = new List<(Vector3 at, float far)>();
@@ -660,6 +662,7 @@ public static class TarnBuilder
             for (int a = 0; a < Wide; a++) foreach (int aside in new[] { -1, 1 }) Run(High, 7, e => Rim(a, e, aside, 0), e => (a, e));
             for (int e = 0; e < High - 1; e++) Run(Wide, 8, a => Rim(a, e, 0, 1), a => (a, e));
         }
+        foreach (var f in faces) f.enabled = false;
         var put = new List<(Vector3 at, float size)>();
         foreach (var (at, far) in rims.OrderBy(_ => rng.Next()))
         {

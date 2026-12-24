@@ -59,7 +59,9 @@ for name in args[1:] or EDGE:
 
     for k, o in enumerate(lods):
         cut = np.zeros(len(o.data.vertices)); deep = cut.copy()
-        if k < 2:  # the two near models: the cover is parted from the body along its rear edge, the red gills lie under it
+        parted = k < 2 and name != 'catfish'  # a catfish's gill is shut by one soft skin: cut, it had a slit no catfish has
+        whole = bvhtree.BVHTree.FromPolygons([v.co.copy() for v in o.data.vertices], [q.vertices[:] for q in o.data.polygons if len(o.data.materials) < 2 or q.material_index == 0])
+        if parted:  # the two near models: the cover is parted from the body along its rear edge, the red gills lie under it
             for side in (1, -1):
                 def throat(q): t = q.copy(); t[:, 0] *= .72; t[:, 1] = F + .012; return t
                 def bulge(way, q, r): t = np.zeros(q.shape); t[:, 0] = -side * (.013 if way > 0 else .005) * np.sin(np.pi * r); return t  # both under the skin, the comb deeper
@@ -70,7 +72,7 @@ for name in args[1:] or EDGE:
         v = coords(o); x, y, z = v.T
         u = (z - mid) / half
         edge = line(v.T)
-        g = ramp(y, F, F + .03) * np.where(cut < 0, 1, np.where(cut > 0, 0, 1 - ramp(y, edge - .0005, edge + .0005) if k < 2 else 1 - ramp(y, edge - .004, edge + .005))) * (1 - ramp(np.abs(u + .08), .5, .78)) * ramp(np.abs(x) / wide, .25, .55)
+        g = ramp(y, F, F + .03) * np.where(cut < 0, 1, np.where(cut > 0, 0, 1 - ramp(y, edge - .0005, edge + .0005) if parted else 1 - ramp(y, edge - .004, edge + .005))) * (1 - ramp(np.abs(u + .08), .5, .78)) * ramp(np.abs(x) / wide, .25, .55)
         groups = {gr.index: gr for gr in o.vertex_groups}
         gl, gr_ = o.vertex_groups.new(name='gill_l'), o.vertex_groups.new(name='gill_r')
         skull = o.vertex_groups['head']; [skull.add([int(i)], 1, 'REPLACE') for i in np.flatnonzero(deep > 0) if not len(o.data.vertices[i].groups)]  # the lining is new and hangs on nothing yet
@@ -82,6 +84,17 @@ for name in args[1:] or EDGE:
             full = sum(el.weight for el in q.groups)
             if abs(full - 1) > .001: [groups_[el.group].add([q.index], el.weight / full, 'REPLACE') for groups_ in ({gr.index: gr for gr in o.vertex_groups},) for el in list(q.groups)]
         print('GILL', name, o.name, int((g > .5).sum()), 'of', len(v))
+        if parted:  # the cover ends in a soft hem that lies over the body: laid edge to edge the slit gaped at the side like a cut
+            for side in (1, -1):
+                lip = (cut < 0) & (deep == 0) & (x * side > 0) & (np.abs(y - edge) < .003)
+                if lip.sum() < 3: continue
+                q = v[lip]; far = ((q[:, None] - q[None]) ** 2).sum(-1); a, b = np.unravel_index(far.argmax(), far.shape)
+                ends = np.minimum(np.linalg.norm(v - q[a], axis=1), np.linalg.norm(v - q[b], axis=1)); hem = (cut <= 0) & (deep == 0) & (x * side > 0) & (y <= edge + .0004) & (np.sqrt(((v[:, None] - q[None]) ** 2).sum(-1)).min(1) < .03)
+                w = np.where(hem, np.clip(1 - (edge - y) / .022, 0, 1), 0) * ramp(ends, 0, .022); v[:, 1] += w * .0085; v[:, 0] += side * w * .0012
+                for i in np.flatnonzero(w > .05):  # over the body as it bulges behind the head, never in and out of it
+                    at = whole.ray_cast(Vector((side * .5, float(v[i, 1]), float(v[i, 2]))), Vector((-side, 0, 0)))[0]
+                    if at and abs(at.x) < wide * 1.6: v[i, 0] = side * max(side * v[i, 0], side * at.x + .0014 * w[i])
+            o.data.vertices.foreach_set('co', v.astype(np.float32).ravel()); o.data.update()
 
     bpy.ops.object.select_all(action='DESELECT'); arm.select_set(True)
     for o in lods: o.select_set(True)

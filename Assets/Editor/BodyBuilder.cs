@@ -95,6 +95,12 @@ public static class BodyBuilder
         skins[1].SetFloat("_DoubleSidedEnable", 1); // one thin sheet
         skins[1].SetFloat("_DoubleSidedNormalMode", 1);
         HDMaterial.SetDiffusionProfile(skins[1], Forest.Leaves);
+        // What is behind a fin shows between its rays. Drawn before the water, which then lies over it; Fish.Aired puts it after the water when it is out of it.
+        skins[1].SetTexture("_BaseColorMap", Picture(FishArt + name + "_f.png", false, true));
+        HDMaterial.SetSurfaceType(skins[1], true);
+        HDMaterial.SetRenderingPass(skins[1], HDMaterial.RenderingPass.BeforeRefraction);
+        skins[1].SetFloat("_TransparentWritingMotionVec", 1);
+        skins[1].SetFloat("_TransparentDepthPrepassEnable", 0); // it hid the water behind a fin: a black rim beside the tail
         foreach (var skin in skins) Done(skin);
 
         var root = new GameObject(name);

@@ -202,6 +202,26 @@ public static partial class WalkCheck
         return cliff;
     }
 
+    /// The chalk from 8 m and from an arm's length and a half, at noon and in the evening, laid anew on the rock. Tools/unity.sh WalkCheck.Chalk "WALKED".
+    public static void Chalk()
+    {
+        var cliff = AtCliff(12, 0);
+        ChalkBuilder.Add(cliff.gameObject);
+        angler.enabled = false;
+        Hold hold = default; // some way up, as ChalkBuilder finds them
+        for (float right = -0.6f; right < 2.2f; right += 0.15f)
+            if (ClimbRoute.Start(cliff, right, 0, out var first) && ClimbRoute.Find(cliff, first[0].Point, first[1].Point, 1.2f, 4.75f) is { Count: > 0 } way) { hold = way[Mathf.Min(2, way.Count - 1)].hold; break; }
+        foreach (float hour in new[] { 12, 19.5f })
+        {
+            Object.FindAnyObjectByType<Day>().Show(hour);
+            Stand(cliff.position + cliff.forward * 8, cliff.position + Vector3.up * 3); Play(1); Shot($"y{hour:00}-8m");
+            var (at, turn) = (cam.transform.position, cam.transform.rotation);
+            cam.transform.position = hold.Point + (hold.Out + Vector3.up * 0.25f).normalized * 1.1f; cam.transform.LookAt(hold.Point);
+            Shot($"y{hour:00}-near"); cam.transform.SetPositionAndRotation(at, turn);
+        }
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
     /// Up over the ledge to the top as the chalk shows, then the two falls that nobody asks for: what is said. Tools/unity.sh WalkCheck.WallTop "WALKED".
     public static void WallTop()
     {

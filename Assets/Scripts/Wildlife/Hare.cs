@@ -125,9 +125,9 @@ public class Hare : Creature
             var own = p < 0 ? q : Quaternion.Inverse(Turn(p)) * q;
             if (i == spine1) own = Quaternion.Euler(-16 * up + breath, 0, 0) * own;
             else if (i == spine2) own = Quaternion.Euler(-16 * up, 0, 0) * own;
-            else if (i == chest) own = Quaternion.Euler(-12 * up + 5 * nibble, 0, 0) * own;
-            else if (i == neck) own = Quaternion.Euler(14 * up + 22 * nibble, look * 0.5f, 0) * own;
-            else if (i == head) own = Quaternion.Euler(20 * up + 14 * nibble + chew, look * 0.5f, 0) * own;
+            else if (i == chest) own = Quaternion.Euler(-12 * up, 0, 0) * own;
+            else if (i == neck) own = Quaternion.Euler(14 * up + 6 * nibble, look * 0.5f, 0) * own;
+            else if (i == head) own = Quaternion.Euler(20 * up + 2 * nibble + chew, look * 0.5f, 0) * own;
             else if (i == earL || i == earR) { float g = i == earL ? 1 : -1; own = Quaternion.Euler(-57 * Mathf.Clamp01(speed / 9) - 12 * nibble, Wave(seed + g, time * 0.5f) * 24 * sit, 0) * own; }
             r.Set(i, own);
         }

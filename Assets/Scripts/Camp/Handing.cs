@@ -38,6 +38,7 @@ public class Handing
         thing.localPosition = Vector3.zero;
         thing.rotation = source ? source.rotation : turn * Quaternion.Euler(0, 40, 0);
         thing.localScale = Vector3.one * size;
+        Bounce.On(thing);
         if (source) source.gameObject.SetActive(false);
     }
 

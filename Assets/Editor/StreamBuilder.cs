@@ -361,19 +361,19 @@ public static class StreamBuilder
             }
             return sum / all;
         }
-        // Distance to the walls between bubbles.
-        static float Cells(float u, float v, int wrap, int seed)
+        // Bubbles of all sizes, one to a cell: 1 on top of each, 0 at its rim and between them. The walls between cells were a net of straight threads, like a football goal's.
+        static float Beads(float u, float v, int wrap, int seed)
         {
-            float x = u * wrap, y = v * wrap, first = 9, second = 9;
+            float x = Mathf.Repeat(u, 1) * wrap, y = Mathf.Repeat(v, 1) * wrap, top = 0;
             int i = Mathf.FloorToInt(x), j = Mathf.FloorToInt(y);
             for (int b = -1; b <= 1; b++)
                 for (int a = -1; a <= 1; a++)
                 {
                     int p = (i + a + wrap) % wrap, q = (j + b + wrap) % wrap;
-                    float dx = i + a + Hash(p, q, seed) - x, dy = j + b + Hash(p, q, seed + 1) - y, d = Mathf.Sqrt(dx * dx + dy * dy);
-                    if (d < first) (first, second) = (d, first); else if (d < second) second = d;
+                    float dx = i + a + Hash(p, q, seed) - x, dy = j + b + Hash(p, q, seed + 1) - y, size = Hash(p, q, seed + 2), r = 0.22f + 0.6f * size * size;
+                    top = Mathf.Max(top, 1 - (dx * dx + dy * dy) / (r * r));
                 }
-            return second - first;
+            return top;
         }
         var high = new float[n * n];
         Parallel.For(0, n, y => { for (int x = 0; x < n; x++) { float c = Cloud(x / (float)n, y / (float)n, 4, 64, 1, 0.55f); high[y * n + x] = 1 - Mathf.Abs(c - 0.5f) * 2.2f; } });
@@ -385,8 +385,8 @@ public static class StreamBuilder
                 float At(int a, int b) => high[(b + n) % n * n + (a + n) % n];
                 float u = x / (float)n, v = y / (float)n, dx = (At(x + 2, y) - At(x - 2, y)) * 5, dy = (At(x, y + 2) - At(x, y - 2)) * 5;
                 float bend = (Cloud(u, v, 8, 32, 5, 0.5f) - 0.5f) * 0.06f, patch = Cloud(u, v, 4, 32, 3, 0.6f);
-                float net = Mathf.Max(1 - Cells(Mathf.Repeat(u + bend, 1), Mathf.Repeat(v - bend, 1), 22, 11) * 2.6f, 0.8f - Cells(Mathf.Repeat(u - bend, 1), Mathf.Repeat(v + bend, 1), 47, 17) * 2.2f);
-                float foam = Mathf.Clamp01(patch * 1.25f - 0.28f + 0.42f * Mathf.Clamp01(net));
+                float beads = Mathf.Max(Beads(u + bend, v - bend, 31, 11), Mathf.Max(0.9f * Beads(u - bend, v + bend, 59, 17), 0.8f * Beads(u + bend, v + bend, 113, 23)));
+                float foam = Mathf.Clamp01(patch * 1.25f - 0.28f + 0.42f * beads);
                 pixels[y * n + x] = new Color32((byte)(255 * Mathf.Clamp01(0.5f + dx)), (byte)(255 * Mathf.Clamp01(0.5f + dy)), (byte)(255 * Cloud(u, v, 4, 64, 2, 0.6f)), (byte)(255 * foam));
             }
         });
@@ -542,10 +542,10 @@ public static class StreamBuilder
                 // Over the bank it lies on the land like a cloth, and thins out; out over the hollow there is no land.
                 bool hangs = land < y - 1.5f;
                 y = Mathf.Lerp(y, hangs ? y - 0.9f : land + 0.03f, rim);
-                if (!hangs && out_ > 0.6f) y = Mathf.Max(y, land + 0.03f);
+                if (!hangs && y < land + 0.03f) (y, wet) = (land + 0.03f, Mathf.Min(wet, k.level - land - 0.03f));
                 float thin = Mathf.Abs(t) > 0.999f ? 1 : Ease(0.7f, Bank - 0.1f, out_ + (Noise(p.x / 1.4f + 9, p.y / 1.4f) - 0.5f) * 1.3f);
                 s.points.Add(new Vector3(p.x, y, p.y));
-                s.uvs.Add((p - Across(k) * (off / k.half * Mathf.Clamp(wet, 0, 1))) / 2.6f); // down a steep bank the stones were drawn out into streaks
+                s.uvs.Add((p - Across(k) * (off / k.half * 0.45f * Mathf.Clamp(wet, 0, 1))) / 2.6f); // down a steep bank the stones were drawn out into streaks; by the whole depth they were squeezed flat along the water's edge
                 float tone = Noise(p.x / 1.9f + 40, p.y / 1.9f);
                 // Silt settles where the current slackens: along the banks of a glide and behind the stones, where the trout lie.
                 float slack = Ease(0.42f, 0.14f, Brook.Pace(run, k, off, p)) * Ease(0.1f, 0.3f, wet);
@@ -554,8 +554,26 @@ public static class StreamBuilder
             rows++;
             if (i == to) break;
         }
+        // Between its points the ground's own triangles stood up through the gravel as brown spikes.
+        var lift = new float[s.points.Count];
+        for (int c = 0; c < (rows - 1) * across; c++)
+        {
+            if (c % across == across - 1) continue;
+            Clear(c, c + 1);
+            Clear(c, c + across);
+            Clear(c, c + 1, c + across, c + across + 1);
+        }
+        for (int c = 0; c < lift.Length; c++) s.points[c] += Vector3.up * lift[c];
         s.Weave(0, rows, across);
         return s;
+
+        void Clear(params int[] around)
+        {
+            var mid = Vector3.zero;
+            foreach (int c in around) mid += s.points[c] / around.Length;
+            float need = Y(new Vector2(mid.x, mid.z)) + 0.02f - mid.y;
+            if (need > 0 && need < 0.3f) foreach (int c in around) lift[c] = Mathf.Max(lift[c], need); // more is the lip of a fall
+        }
     }
 
     /// What a stone does to quick water, from photographs of knee-deep riffles: a cushion in front, a ridge off either side that make a V, a slick hollow behind it,

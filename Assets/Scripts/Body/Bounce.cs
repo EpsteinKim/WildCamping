@@ -20,7 +20,7 @@ public class Bounce : MonoBehaviour
     const float Pace = 0.25f; // seconds between updates; the sun moves slowly
 
     static readonly List<Renderer> held = new();
-    static readonly HashSet<Renderer> cloth = new();
+    static readonly HashSet<Renderer> cloth = new(), gear = new();
     static readonly Dictionary<Renderer, Fish> fishes = new();
     static bool fresh;
 
@@ -38,7 +38,7 @@ public class Bounce : MonoBehaviour
     Transform caught;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Forget() { held.Clear(); cloth.Clear(); fishes.Clear(); lamp = default; opened = 0; Arm.Open = 1; }
+    static void Forget() { held.Clear(); cloth.Clear(); gear.Clear(); fishes.Clear(); lamp = default; opened = 0; Arm.Open = 1; }
 
     /// For everything made while playing that is held before the eye.
     public static void On(Component thing)
@@ -47,6 +47,7 @@ public class Bounce : MonoBehaviour
         {
             held.Add(r);
             if (r.name is "sleeve" or "Shoulder" or "Yoke") cloth.Add(r);
+            if (r.GetComponentInParent<RodModel>(true)) gear.Add(r);
             if (r.GetComponentInParent<Fish>(true) is { } fish) fishes[r] = fish;
         }
         fresh = true;
@@ -92,7 +93,7 @@ public class Bounce : MonoBehaviour
         // Slowly by the fire, or the hands would flicker against it.
         heat = Mathf.Lerp(heat, Firelight(out var from), Application.isPlaying ? 0.2f : 1);
         var glow = fire ? Mathf.CorrelatedColorTemperatureToRGB(fire.glow.colorTemperature) * heat : Color.black;
-        float bears = Bears((toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Sun).g : 0) + glow.g);
+        float bears = Bears(toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Sun).g : 0, glow.g);
         // Only the fish in the hands bears less: one in the brook has to be found. Within a second, or it would flash as it comes to hand and as it goes.
         var fishNow = angler.Sim != null ? angler.Caught : null; // the camp's checks never wake the angler
         if (caught != fishNow) (caught, taken) = (fishNow, 0);
@@ -118,7 +119,8 @@ public class Bounce : MonoBehaviour
         {
             var own = (cloth.Contains(r) ? sleeve : dusk) + near;
             // An arm's own colour is turned down and the light from all round up by as much: only what comes straight from the sun is less.
-            bool arm = Arms(r);
+            // So with the rod in it: the cork burnt white beside a hand that did not.
+            bool arm = Arms(r) || gear.Contains(r);
             float keeps = arm ? bears : 1, here = 1;
             if (fishes.TryGetValue(r, out var fish))
             {
@@ -146,12 +148,13 @@ public class Bounce : MonoBehaviour
     }
 
     /// How much of the light of sun and fire an arm keeps. Among trees the camera opens for a dark floor, half of it in shade; skin in the sun came out up to six times brighter than
-    /// white, sleeve and all, and by night the more beside a fire. The eye that looks sees it a stop or two over the floor: what goes past `most` counts half, stop by stop.
-    static float Bears(float lux)
+    /// white, sleeve and all, and by night the more beside a fire. The eye that looks sees it a stop or two over the floor: what goes past `most` counts half, stop by stop,
+    /// and of the fire next to nothing: its edge along a hand was a broken white line, where flesh glows red.
+    static float Bears(float day, float fire)
     {
         const float skin = 0.35f / Mathf.PI, most = 0.7f;
-        float over = Mathf.Max(1, lux * skin * opened / most);
-        return (1 + 0.5f * Mathf.Log(over, 2)) / over;
+        float lux = day + fire, over = Mathf.Max(1, lux * skin * opened / most);
+        return (1 + Mathf.Lerp(0.5f, 0.1f, fire / Mathf.Max(lux, 1e-6f)) * Mathf.Log(over, 2)) / over;
     }
 
     /// What luminance is multiplied by on its way into the picture, as the camera has settled for now; 0 as long as it is not known.
@@ -165,16 +168,24 @@ public class Bounce : MonoBehaviour
     }
 
     static readonly int BaseColour = Shader.PropertyToID("_BaseColor"), Smoothest = Shader.PropertyToID("_SmoothnessRemapMax");
+    static readonly List<Material> looks = new();
     void Give(Renderer r, SphericalHarmonicsL2 light, float bears = 0)
     {
         r.GetPropertyBlock(block);
-        if (bears > 0)
-        {
-            block.SetColor(BaseColour, r.sharedMaterial.GetColor(BaseColour) * bears);
-            block.SetFloat(Smoothest, Mathf.Lerp(0.35f, 1, bears)); // the gleam goes by no colour: with the fire behind it a hand had a broken white outline
-        }
         Write(block, light);
         r.SetPropertyBlock(block);
+        if (bears > 0)
+        {
+            r.GetSharedMaterials(looks);
+            for (int i = 0; i < looks.Count; i++)
+            {
+                if (!looks[i] || !looks[i].HasProperty(Smoothest)) continue;
+                var own = looks[i].GetColor(BaseColour);
+                block.SetColor(BaseColour, new Color(own.r * bears, own.g * bears, own.b * bears, own.a)); // the rods are drawn as glass is: with less alpha they were seen through
+                block.SetFloat(Smoothest, looks[i].GetFloat(Smoothest) * Mathf.InverseLerp(0.15f, 1, bears)); // the gleam goes by no colour
+                r.SetPropertyBlock(block, i);
+            }
+        }
         r.lightProbeUsage = LightProbeUsage.CustomProvided;
     }
 

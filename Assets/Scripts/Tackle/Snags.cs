@@ -34,9 +34,14 @@ public partial class Angler
         if ((spared -= dt) > 0 || moving is < 0.15f or > 3 || Sim.LineLength < 4) return;
         bool Chance(float perSecond) => Random.value < dt * perSecond;
         Grab? by = null;
+        bool low = at.y < ground + 0.12f, stone = false;
         for (int i = Physics.OverlapSphereNonAlloc(at, 0.09f, touched, ~0, QueryTriggerInteraction.Ignore) - 1; i >= 0; i--)
-            if (touched[i] is not (TerrainCollider or CharacterController) && !touched[i].GetComponentInParent<Boat>()) by = touched[i].name.Contains("rock") ? Grab.Ground : Grab.Wood;
-        bool low = at.y < ground + 0.12f;
+            if (touched[i] is not (TerrainCollider or CharacterController) && !touched[i].GetComponentInParent<Boat>())
+                // A brook's bed is a mesh of its own (StreamBuilder): it is ground like the lake's, not a thing that holds. A stone does now and then, wood always.
+                if (touched[i].name is "rock bed" or "rock pool") low = true;
+                else if (touched[i].name.Contains("rock")) stone = true;
+                else by = Grab.Wood;
+        if (by == null && stone && Chance(0.2f)) by = Grab.Ground;
         if (by == null && last == water)
         {
             var cover = Shallows.At(at);

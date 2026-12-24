@@ -69,6 +69,10 @@ What did not:
 - **Bake with every other object hidden:** two meshes in the same place darken each other in blotches.
 - **Thin cloth in grazing sun shows black blotches of its own shadow.** ClothShade casts the tent's shadow from a copy 15 cm along the light.
 - **Saplings sweep in one or two long bends.** Noise every 30 cm made worms of the tent poles.
+- **A wall of stones is laid, not strewn** (Tools/make_rest.py): scans pressed flat, each put where most is missing, turned and shifted until the gaps under it are smallest, and let down until a fifth of its underside is in the stones below. Resting on its one highest point, every stone hovered.
+- **What lies behind gaps needs a core:** daylight through a hollow cairn gave it away at once.
+- **Soot on ring stones by the colours of their points** (red 0.05 on the side to the fire); the splashed earth of Boulder.hlsl hid it until it stayed off what is that dark.
+- `customdata_custom_splitnormals_clear` on a scan before thinning it, or the far model keeps normals that point into the stone.
 - **Finished props whose sources are gone:** Tools/mend_lods.py mends their far levels in the FBX itself.
 - **Still pictures in the editor (CampLook):** wait for the sky's readback (AsyncGPUReadback.WaitAllRequests), or shade is black; turn TAA and dynamic resolution off, or speckled ghosts of other frames stay. The old Lake scene wears old materials: dress what you photograph. When something looks wrong, first render once with those off.
 - **What stands on a flat picture of pebbles looks cut off** at the ground, however good it is. Three stones of 11 to 19 cm round each foot (CampBuilder.Footed, the forest's stones at their last look, one mesh) end that.
@@ -110,6 +114,8 @@ What did not:
 - HDRP lets wet rock under an overhang mirror the open sky: white frost on every edge. Take specularOcclusion down by the normal's height (WetWall.hlsl). Pictures in the editor have neither the falling water nor the wetness of rain unless RockScan.Look sets them.
 - Moss: grain in its colour squared and twice in its normal; even so it reads as paint on smooth steep faces.
 - Give the judging agent the sheet without any word of what was changed. It was right about the ribs and the ledge when I was content.
+- **Scans that run through each other can be made one skin** (Tools/make_wall_skin.py, a trial on p01, 2026-12-24, not in the game): what light reaches from the front on a grid of 3.5 cm, smoothed only within 9 cm of a crossing, thinned to the old number of triangles. The paper corners and hard patches of colour at arm's length are gone. Smoothed within 16 cm it was wax. But hand holds fell from 75 to 66 % of the places (probably the narrow gaps under ledges are filled; not looked into), and small blades stand where two pieces cross at a flat angle.
+- Turned inside out, such a mesh looks right (the rock is drawn from both sides) and every ray goes through it: look at the holds, not only at the picture.
 
 ## Clothes on a moving body (2026-12-24)
 - **Folds come from cloth laid over a bending leg, not from noise** (Tools/make_trousers.py): the leg is bent in Blender to 45, 90 and 118 degrees with cloth on it, and the three states become shapes of the game mesh, weighed by the angle of the knee. What the few rings leave out goes into the normal map.

@@ -220,8 +220,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 1897853362901031099}
   m_AABB:
-    m_Center: {x: 0.0014663059, y: 0.018, z: 0.0017196061}
-    m_Extent: {x: 0.024162069, y: 0.05842832, z: 0.02996654}
+    m_Center: {x: -0.00014436152, y: 0.018, z: 0.0020795204}
+    m_Extent: {x: 0.020810533, y: 0.05833274, z: 0.030506065}
   m_DirtyAABB: 0
 --- !u!1 &2581401362141362971
 GameObject:
@@ -265,8 +265,8 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2581401362141362971}
   serializedVersion: 3
-  m_LocalReferencePoint: {x: 0.0014663059, y: 0.0017196052, z: 0.00011283532}
-  m_Size: 0.117082305
+  m_LocalReferencePoint: {x: -0.00011066161, y: 0.0021108314, z: -0.000025428832}
+  m_Size: 0.116796106
   m_FadeMode: 0
   m_AnimateCrossFading: 0
   m_LastLODIsBillboard: 0
@@ -435,8 +435,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 1897853362901031099}
   m_AABB:
-    m_Center: {x: 0.0013245381, y: 0.017651808, z: 0.0013086637}
-    m_Extent: {x: 0.023776572, y: 0.058305807, z: 0.028324392}
+    m_Center: {x: -0.00005883351, y: 0.018025428, z: 0.0021108333}
+    m_Extent: {x: 0.020792406, y: 0.05839806, z: 0.030610599}
   m_DirtyAABB: 0
 --- !u!1 &8448616276165150616
 GameObject:

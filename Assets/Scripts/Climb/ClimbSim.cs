@@ -224,6 +224,16 @@ public class ClimbSim
         else l.State = LimbState.Free;
     }
 
+    /// What a hand would take where the eyes rest: the one held out, or else the one on that side.
+    public bool Seek(out Hold hold, out bool far)
+    {
+        int hand = Limbs[0].State == LimbState.Reaching ? 0 : Limbs[1].State == LimbState.Reaching || Vector3.Dot(input.Look, Right) > Vector3.Dot((Limbs[0].At + Limbs[1].At) / 2 - input.Eye, Right) ? 1 : 0;
+        bool found = Look(HoldUse.Hand, hand, out hold);
+        far = found && Vector3.Distance(Shoulder(hand, hips), hold.Point) > ArmReach + 0.05f;
+        for (int i = 0; i < 2; i++) found &= !Limbs[i].On || Vector3.Distance(hold.Point, Limbs[i].At) > 0.11f; // a hand is there
+        return found;
+    }
+
     bool Look(HoldUse use, int limb, out Hold hold)
     {
         hold = default;
@@ -744,11 +754,18 @@ public class ClimbSim
         return level >= (wide ? 10 : 5);
     }
 
+    /// Ground right below to step off onto.
+    public bool Low => Floor(out _);
+    bool Floor(out RaycastHit hit)
+    {
+        hit = default;
+        return State is ClimbState.OnWall or ClimbState.OnRope && Physics.SphereCast(hips + Out * 0.1f, 0.15f, Vector3.down, out hit, 1.35f, ~0, QueryTriggerInteraction.Ignore) && hit.normal.y >= 0.65f && Roomy(hit.point);
+    }
+
     /// Steps off onto ground right below, if there is any.
     public bool StepOff()
     {
-        if (State != ClimbState.OnWall && State != ClimbState.OnRope) return false;
-        if (!Physics.SphereCast(hips + Out * 0.1f, 0.15f, Vector3.down, out var hit, 1.35f, ~0, QueryTriggerInteraction.Ignore) || hit.normal.y < 0.65f || !Roomy(hit.point)) return false;
+        if (!Floor(out var hit)) return false;
         StandAt = hit.point;
         Drop = 0;
         Finish();

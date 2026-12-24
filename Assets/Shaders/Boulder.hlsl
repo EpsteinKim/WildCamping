@@ -110,6 +110,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.perceptualSmoothness = 0.1 + 0.15 * height + max(0, _Smoothness - 0.25); // more only for the cooking slab while it is wet (HotStone.cs)
     // Earth is splashed up its foot and the light of the sky hardly reaches there.
     float low = 1 - smoothstep(0, 0.26, foot + (small.g - 0.5) * 0.3);
+    if (stream) low *= saturate(input.color.r * 4); // soot of a fire covers it
     surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.1, 0.08, 0.055) * lerp(1, 0.65, among) * (0.6 + 0.8 * height), low * 0.7 * (1 - under));
     surfaceData.ambientOcclusion = lerp(0.45, 1, smoothstep(-0.02, 0.3, foot)) * lerp(1, 0.6 + 0.8 * height, 0.5 * rough);
 

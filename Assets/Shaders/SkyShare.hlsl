@@ -1,5 +1,6 @@
 #ifndef WILDCAMPING_SKYSHARE
 #define WILDCAMPING_SKYSHARE
+float _LightNet; // how high and clear the sun stands, 0 to 1, set by Day.cs: how strongly it draws its net on the beds
 // Day.cs raises the sky's light fourfold in the dusk, ninefold by a clear night and sixteenfold under closed cloud, so that open ground can be read. 1 until the sun is low (2.2), then what undoes the raise: a power of it dims what does not lie open.
 float SkyShare() { return clamp(2.2 / max(_IndirectDiffuseLightingMultiplier, 0.01), 0.24, 1); }
 // For the floor of a wood: darker between the patches of the moon. Under cloud there are none, and the way must still be seen.
@@ -15,6 +16,8 @@ float Taken(float part) { return pow(SkyShare(), part * lerp(0.4, 1, saturate((1
 // For what lies bare under the open sky, gravel and loose stones: with all the raised light they shone pinkish white, four stops over the grass and brighter than all but the sky.
 // Multiplies the sky's light alone, so that fire and lantern colour them as before. After sunset that light is blue; HDRP's twilight is brown.
 float3 OpenNight(float part) { return Taken(part) * lerp(float3(0.86, 1, 1.09), 1, SkyShare()); }
+// For crowns and trunks. What sunlit gravel throws back into the shade at noon (Day.cs, groundTint and Raise) does not reach into a wood: needles and trunks stood there half a stop too bright.
+float Crowded() { return pow(SkyShare(), 0.9) * lerp(1, 0.6, _LightNet); }
 // 1 by day, 0 from dusk on.
 float ByDay() { return saturate(SkyShare() * 2.5 - 1.5); }
 // The hollows between needles come nearer to what lies round them, by day a fifth as much as after sunset: the picture's dark end doubles every difference, and they stood there like holes. Each needle keeps its own shade (high: how high it lies).

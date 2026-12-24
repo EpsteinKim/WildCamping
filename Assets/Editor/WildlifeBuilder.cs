@@ -43,7 +43,9 @@ public static class WildlifeBuilder
         w.loon = Model("loon", Skin("loon", "loon_d.png", true, 0.45f, new Color(0.9f, 0.9f, 0.9f)), eye, 1, 0.04f, 0.0015f);
         w.crow = Model("crow", Skin("crow", "crow_d.png", true, 0.42f, new Color(0.75f, 0.75f, 0.8f)), eye, 0, 0.05f, 0.001f);
         w.raptor = Model("raptor", Skin("raptor", "raptor_d.jpg", false, 0.2f, new Color(0.85f, 0.82f, 0.78f)), eye, 0, 0.03f, 0.0012f);
-        w.minnow = Model("minnow", Skin("minnow", "minnow_d.jpg", false, 0.38f, Color.white), eye, 2, 0.012f, 0.0022f);
+        // Tools/make_shoal.py. A little of a mirror, so that a flank turned up takes the sky.
+        Rig Little(string name) { var skin = Skin(name, name + "_d.jpg", false, 0.55f, Color.white); skin.SetFloat("_Metallic", 0.2f); return Model(name, skin, eye, 2, 0.012f, 0.0022f); }
+        (w.minnow, w.smelt) = (Little("minnow"), Little("smelt"));
         w.damselfly = Model("damselfly", Skin("damselfly", "damselfly_d.png", true, 0.65f, Color.white), eye, 0, 0.03f, 0.0025f);
         w.moth = Model("moth", Skin("moth", "moth_d.jpg", false, 0.1f, Color.white, thin: true), eye, 0, 0.002f);
         w.midge = Midge();

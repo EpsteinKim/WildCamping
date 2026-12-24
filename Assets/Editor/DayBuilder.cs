@@ -217,15 +217,15 @@ public static class DayBuilder
         float off = Vector3.Dot(d, across) + (Noise(d * 3 + Vector3.one * 9, 64, 3) - 0.5f) * 0.12f;
         float centre = Mathf.Exp(-Mathf.Pow(Vector3.Angle(d, core) / 45, 2));
         float wide = 0.11f + 0.09f * centre;
-        float glow = Mathf.Exp(-Mathf.Pow(off / wide, 2)) * (0.3f + 0.7f * centre) + 0.12f * Mathf.Exp(-Mathf.Pow(off / 0.4f, 2));
+        float glow = Mathf.Exp(-Mathf.Pow(off / wide, 2)) * (0.3f + 0.35f * centre) + 0.12f * Mathf.Exp(-Mathf.Pow(off / 0.4f, 2));
         glow *= 0.35f + 1.3f * Noise(d * 9 + Vector3.one * 20, 64, 5);
         // Dark dust runs along the middle and breaks up towards the edges.
         float dust = Mathf.InverseLerp(0.42f, 0.66f, Noise(d * 7 + Vector3.one * 40, 64, 6) + 0.16f * Mathf.Exp(-Mathf.Pow(off / 0.05f, 2)) - 0.04f);
         dust *= Mathf.Exp(-Mathf.Pow(off / (wide * 1.1f), 2));
         glow *= 1 - 0.85f * dust;
         glow *= 0.75f + 0.5f * Noise(d * 160 + Vector3.one * 300, 1024, 2); // unresolved stars
-        var tint = Color.Lerp(new Color(0.72f, 0.84f, 1.1f), new Color(1.02f, 0.94f, 0.86f), centre * 0.8f + dust * 0.3f);
-        return (tint * glow + new Color(0.125f, 0.16f, 0.215f)) * 0.012f; // after moonset this alone lights the land: with the blue it had, pebbles and foam were deep blue and the rest black
+        var tint = Color.Lerp(new Color(0.72f, 0.84f, 1.1f), new Color(0.93f, 0.95f, 1), centre * 0.8f + dust * 0.3f);
+        return (tint * glow + new Color(0.108f, 0.16f, 0.265f)) * 0.012f; // after moonset this alone lights the land: with the blue it had, pebbles and foam were deep blue and the rest black
     }
 
     /// A player with the day in it, for Tools/check_day.sh. Mist wisps and changes over time only show in a running game.

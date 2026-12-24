@@ -235,5 +235,10 @@ public class Lantern : Chore
         // Held out so far that one sees it hang from the hand, its flame at the lower edge of the view.
         if (reach >= 1) grip.Hold(dt, new Vector3(-0.32f, -0.2f, 0.55f) + hang * Vector3.down * top, hang, 0.8f);
         beam.transform.SetPositionAndRotation(flame.transform.position, Level); // it swings along, its light stays level
+        // Its strength is meant for level ground. What rises before it stood in the full beam, and the pale sand of a path up a bank burnt.
+        beam.intensity = Mathf.MoveTowards(beam.intensity, Beam * Mathf.Lerp(1, 0.5f, Mathf.InverseLerp(0.3f, 0.9f, Mathf.Max(Rise(-40), Rise(40)))), Beam * dt);
     }
+
+    /// Metres by which the ground three metres off is higher than here, `turn` degrees from straight ahead.
+    float Rise(float turn) => camper.ground.SampleHeight(transform.position + Quaternion.Euler(0, transform.eulerAngles.y + turn, 0) * Vector3.forward * 3) - camper.ground.SampleHeight(transform.position);
 }

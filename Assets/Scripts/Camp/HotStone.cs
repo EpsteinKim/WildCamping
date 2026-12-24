@@ -623,7 +623,7 @@ public class HotStone : Chore
     }
 
     /// A whole fish's form as it cooks (FishBend): held by the tail its head droops about 10 degrees; on the stone the skin below shrinks and
-    /// bows it, the tail's end lifting 4.5 cm and turning towards the cook, the head a little, so that its outline itself says it is time to
+    /// bows it, the tail's end lifting 5 cm and turning away from the cook, the head a little, so that its outline itself says it is time to
     /// turn, from the seat and by night (a little more than life); near burnt it curls further and draws in a tenth.
     void Sag(Shown s, Renderer fish, bool held, Platter.Piece p)
     {
@@ -631,7 +631,7 @@ public class HotStone : Chore
         float shrunk = FishBend.Shrunk(p.Sim), burning = FishBend.Burning(p.Down);
         var toCook = Vector3.ProjectOnPlane(eye.position - fish.bounds.center, Vector3.up);
         float droop = held ? 0.043f * s.look.shape.bounds.size.z * fish.transform.lossyScale.x : 0;
-        s.bend.Apply(fish, s.look.shape, block, droop, held ? 0 : 0.045f * shrunk + 0.02f * burning, held ? Vector3.zero : toCook.normalized, held ? 0 : 0.012f * shrunk, 0.09f * burning);
+        s.bend.Apply(fish, s.look.shape, block, droop, held ? 0 : 0.05f * shrunk + 0.02f * burning, held ? Vector3.zero : -toCook.normalized, held ? 0 : 0.012f * shrunk, 0.09f * burning); // aside away from the cook: from the seat lifting and turning then both move it up the picture (towards the cook they cancelled)
     }
 
 

@@ -211,7 +211,7 @@ public class Camper : MonoBehaviour
     {
         if (meal >= 0 || sit is > 0 and < 1) return "";
         var kind = spot ? spot.kind : (CampSpot.Kind)(-1);
-        if (Cooking != null) return holdAge < 9 ? "아래쪽이 익으면 왼쪽 버튼을 길게 눌러 꼬치를 뒤집습니다   휠  멀리, 가까이" : kind == CampSpot.Kind.Fire ? fire.Sim.Lit ? cool > 12 ? "불기운이 약해 익지 않습니다. 휠로 꼬치를 불 위에 맞추세요" : Cooking.Line(downLeft, true) : "불이 꺼졌습니다   E  꼬치 내려놓기"
+        if (Cooking != null) return holdAge < 9 ? "아래쪽이 익으면 왼쪽 버튼을 길게 눌러 꼬치를 뒤집습니다   휠  멀리, 가까이" : kind == CampSpot.Kind.Fire ? fire.Sim.Lit ? cool > 12 ? fire.Sim.Flame < 0.15f && fire.Sim.Coals < 0.5f ? "불이 잦아들어 익지 않습니다. 장작을 더 넣으세요" : "불기운이 약해 익지 않습니다. 휠로 꼬치를 불 위에 맞추세요" : Cooking.Line(downLeft, true) : "불이 꺼졌습니다   E  꼬치 내려놓기"
             : Cooking.Is switch { Doneness.Raw => "아직 덜 익었습니다. 불을 보며 더 구우세요   E  그냥 먹기", Doneness.Burnt => "탔습니다   E  그래도 먹기", _ => "다 익었습니다   E  먹기" };
         if (log) return kind != CampSpot.Kind.Fire ? "모닥불을 보면 넣을 수 있습니다   E  장작 내려놓기" : fire.Sim.Logs.Count < FireSim.Most ? "E  장작 넣기" : "장작이 가득 찼습니다";
         return kind switch

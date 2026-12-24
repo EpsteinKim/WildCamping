@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// What the line and the float say, for one who cannot read them yet. A stroke laid over the line at the rod's tip: whole while it is tight, in red pieces when it hangs slack and the hook will
-/// soon fall out, and red and trembling when it is wound against a running fish, or a snag, until it is near to breaking. Round the float a ring until two fish have been landed: wait, and now. It reads the rod and changes nothing.
+/// soon fall out, and red and trembling when it is wound against a running fish, or a snag, until it is near to breaking. Round the float, the fly or the lure rod's tip a ring until two fish have been landed that way: wait, and now. It reads the rod and changes nothing.
 public partial class Guide
 {
     const float SnagLoad = 8; // newtons, from where on a snagged line reddens
@@ -82,10 +82,35 @@ public partial class Guide
                 taken.Add(new Rect(by.x - w, by.y - tall, w, tall * 2));
             }
         }
-        if (Level < 2 || Angler.Catches.Count >= Learnt || angler.Way != Tackle.Float || !angler.isActiveAndEnabled || sim.Fish is not (FishState.Nibbling or FishState.Taking)) return;
-        bool now = sim.Fish == FishState.Taking;
-        if (OnScreen(sim.Ledger ? sim.Line[0] : sim.FloatPosition, wide, high) is not { } at) return;
-        float size = high / (now ? 10 : 12), text = high / 36;
+        if (Level < 2 || !angler.isActiveAndEnabled) return;
+        float text = high / 36;
+        // The cast: the line behind cannot be seen, and the rod is up beside the head. In the middle, where the eyes are on the water ahead.
+        if (beat != Stroke.Act.None)
+        {
+            bool loose = beat is Stroke.Act.Loose or Stroke.Act.Again;
+            string beats = beat switch { Stroke.Act.Wait => "기다리기", Stroke.Act.Loose => Controls.Signs("지금! 왼쪽 버튼 놓기"), Stroke.Act.Again => Controls.Signs("왼쪽 버튼 다시 누르기"), _ => "그대로 두기" };
+            var middle = new Vector2(wide / 2, high * 0.6f);
+            Ink.Back(middle, Ink.LineWide(beats, text), text * 1.6f, Ink.Behind);
+            Ink.Line(beats, middle, text, loose ? Ink.Warm : Ink.White, 0.5f);
+            return;
+        }
+        bool other = angler.Way != Tackle.Float, now;
+        Vector3 bite;
+        if (other)
+        {
+            // The dry fly is struck a breath after it is gone, or it is pulled out of the open mouth.
+            if (Own >= Learnt || angler.Pursuit is not { State: ChaseState.Taken } fish || angler.Way == Tackle.Fly && fish.Since < Chase.Breath) return;
+            now = true;
+            bite = angler.Loop is { } fly ? fly.Points[Mathf.Max(0, fly.Indicator)] : sim.Line[0];
+        }
+        else
+        {
+            if (Angler.Catches.Count >= Learnt || sim.Fish is not (FishState.Nibbling or FishState.Taking)) return;
+            now = sim.Fish == FishState.Taking;
+            bite = sim.Ledger ? sim.Line[0] : sim.FloatPosition;
+        }
+        if (OnScreen(bite, wide, high) is not { } at) return;
+        float size = high / (now ? 10 : 12);
         // Thin and wide: it is the float that one has to learn to look at.
         stroke.Clear();
         for (int i = 0; i <= 32; i++) stroke.Add(at + size / 2 * new Vector2(Mathf.Cos(i * Mathf.PI / 16), Mathf.Sin(i * Mathf.PI / 16)));

@@ -1,0 +1,92 @@
+using UnityEngine;
+
+/// The first casts with the fly and the lure rod: what the float shows by itself has to be told here. When to let the fly line go forward, why it fell in a heap, that a dragged fly is not taken, that a lure lying still
+/// is none, and the take. Until two fish have been landed with that rod; what spoiled a cast always. It reads the rod and changes nothing.
+public partial class Guide
+{
+    Stroke.Act beat; // what the hand on the fly rod should do now
+    int own, ownOf = -1; // fish landed with the rod in the hand, counted for so many catches of all
+    object ownList;
+    Tackle ownWay;
+    float lying, dragged;
+    bool taking, explained, wound, snagged;
+
+    /// Fish landed with the rod in the hand.
+    int Own
+    {
+        get
+        {
+            var all = Angler.Catches;
+            if (ownList == all && ownOf == all.Count && ownWay == angler.Way) return own;
+            (own, ownOf, ownWay, ownList) = (0, all.Count, angler.Way, all);
+            foreach (var c in all) if (c.by != null && (ownWay == Tackle.Lure ? c.by == "lure" : ownWay == Tackle.Fly && (c.by == "nymph" || c.by.StartsWith("fly") || c.by.StartsWith("tied")))) own++;
+            return own;
+        }
+    }
+
+    void Casts(float dt)
+    {
+        beat = Stroke.Act.None;
+        bool on = angler && angler.isActiveAndEnabled && angler.Way != Tackle.Float && angler.Sim is { Fish: FishState.None };
+        bool taken = on && angler.Pursuit?.State == ChaseState.Taken;
+        if (taken && !taking) explained = Hint.Explaining; // the first of its kind has words of its own
+        // Missed or struck, what the take said is over; it came back after the news and spoke of a fish long gone.
+        if (!taken && taking) { Hint.Drop("덜컥!"); Hint.Drop("파리를 삼켰다"); Hint.Drop("털뭉치가 멈칫"); Hint.Drop("약한 입질"); }
+        taking = taken;
+        bool stuck = on && angler.Sim.Stuck;
+        if (!stuck && snagged) { Hint.Drop("무언가에 걸렸다"); Hint.Drop("물풀에 걸렸다"); }
+        snagged = stuck;
+        if (!on) { lying = dragged = 0; wound = false; return; }
+        bool lure = angler.Way == Tackle.Lure, learning = Own < Learnt;
+        if (taken)
+        {
+            if (learning && !explained) Hint.Offer(angler.SoftTake ? "약한 입질! 바로 왼쪽 버튼으로 챕니다" : lure ? "덜컥! 왼쪽 버튼으로 채세요" : angler.Nymph ? "털뭉치가 멈칫했다! 바로 왼쪽 버튼으로 챕니다" : "파리를 삼켰다! 한 박자 쉬고 왼쪽 버튼으로 챕니다");
+            return;
+        }
+        if (lure) Lured(dt, learning); else if (angler.Loop is { } line) Flown(line, dt, learning);
+    }
+
+    void Lured(float dt, bool learning)
+    {
+        float far = angler.Sim.LineLength;
+        // The first one wound in with nothing on it: that is how it goes, and what one does then.
+        if (angler.Bare) wound = false;
+        if (wound && far < 1.5f) { wound = false; Hint.Once("fan", "빈 루어로 돌아오는 때가 더 많습니다. 조금씩 옆으로 옮겨 부채꼴로 던지세요   왼쪽 버튼  눌렀다 놓기"); }
+        wound |= angler.InWater && far > 6;
+        lying = far < 1.5f || angler.Reel || angler.Jigging || angler.Sim.Stuck || Rower.Under ? 0 : lying + dt;
+        if (!learning || lying < Lies) return;
+        Hint.Offer(!angler.InWater ? "루어가 물에 닿지 않았다. 오른쪽 버튼을 누르고 감은 뒤 다시 던지세요" : angler.Wooden ? "나무 루어는 감아야 헤엄친다. 오른쪽 버튼을 누르고 감으세요" : "루어는 움직여야 문다. 오른쪽 버튼을 누르고 감으세요");
+    }
+
+    void Flown(FlyLine line, float dt, bool learning)
+    {
+        var out_ = Flat(line.Fly - transform.position);
+        beat = kept.stroke.Tick(dt, line.Back, line.Casting, line.Ripe, line.Loaded, Vector3.Dot(out_, Flat(transform.forward).normalized), line.Straight, line.Length, line.Wet, atBrook ? 8 : 10, out var fell);
+        if (fell != Stroke.Why.None) Hint.Say(Spoiled(fell));
+        else if (kept.stroke.good > 0) Hint.While("far", "더 멀리 던지려면, 파리가 내려앉기 전에 왼쪽 버튼을 다시 눌러 앞뒤로 두세 번 되풀이하세요");
+        if (beat != Stroke.Act.None) Hint.Offer(beat switch
+        {
+            Stroke.Act.Wait => "줄이 등 뒤로 펴진다. 왼쪽 버튼을 누른 채 기다리세요",
+            Stroke.Act.Loose => "줄이 뒤로 다 펴졌다! 왼쪽 버튼을 놓아 앞으로 던지세요",
+            Stroke.Act.Again => "줄이 앞으로 펴졌다. 왼쪽 버튼을 다시 누르면 줄이 더 나가고, 두면 내려앉습니다",
+            _ => "잘 나갔다. 그대로 두면 내려앉습니다",
+        });
+        bool down = !line.Casting && line.Length > FlyLine.Least + 0.8f && !angler.Hold && !angler.Reel && angler.Pursuit == null;
+        lying = down ? lying + dt : 0;
+        dragged = down && angler.Dragging > 0.35f ? dragged + dt : 0; // from there on no fish comes to it (Angler.Drift)
+        if (!learning) return;
+        if (dragged > 1.5f) Hint.Offer("줄이 물살에 끌려 " + (angler.Nymph ? "님프가" : "파리가") + " 따라 끌린다. 그러면 물지 않으니, 왼쪽 버튼을 눌러 걷어 올려 다시 던지세요");
+        else if (lying > Still) Hint.Offer("한참 잠잠하다. 왼쪽 버튼을 눌러 걷어 올려, 두세 걸음 옆에 다시 던지세요");
+    }
+
+    /// Seconds a lure lies untouched since it was thrown, and a fly without a fish, until something is said.
+    const float Lies = 9, Still = 18;
+
+    static string Spoiled(Stroke.Why why) => why switch
+    {
+        Stroke.Why.Early => "줄이 뒤로 다 펴지기 전에 놓아 뭉쳐 떨어졌다. 왼쪽 버튼을 누르고 하나, 둘 센 뒤 놓으세요",
+        Stroke.Why.Late => "너무 오래 들고 있어 줄이 뒤에서 처졌다. 뒤에서 툭 당기는 느낌이 오면 바로 왼쪽 버튼을 놓으세요",
+        Stroke.Why.Land => "파리가 물에 닿지 않았다. 물을 바라보고 왼쪽 버튼으로 다시 던지세요",
+        _ => "앞뒤로 너무 빨리 흔들어 줄이 뭉쳤다. 줄을 내려놓고, 왼쪽 버튼을 누르고 하나, 둘 센 뒤 놓으세요",
+    };
+}

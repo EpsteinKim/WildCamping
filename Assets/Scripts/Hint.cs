@@ -41,6 +41,8 @@ public class Hint : MonoBehaviour
     public static void Explain(string text) { if (Self.waited != null && Self.Reading && Self.lessonAge < Early) told.Remove(Self.waited); Shown?.Invoke(text); Self.lesson = text; Self.waited = null; Self.lessonAge = 0; Self.lessonLife = Mathf.Clamp(2.5f + text.Length / 14f, Stays, 9); Self.enabled = true; }
 
     bool Reading => lessonAge < lessonLife;
+    /// An explanation has just come up.
+    public static bool Explaining => self && self.Reading && self.lessonAge < 0.5f;
 
     /// An explanation on screen that begins with `start` no longer applies: it fades out now. Gone before it could be read, the one told under `key` is kept for the next time.
     public static void Drop(string start, string key = null)

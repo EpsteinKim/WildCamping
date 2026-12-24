@@ -92,8 +92,9 @@ class Skin:
             n = len(s.p); ring = [(a, b) for a in range(1, 6) for b in range(10)]
             ball = [(0, 0, 1), (0, 0, -1)] + [(math.sin(a * math.pi / 6) * math.cos(b * math.tau / 10), math.sin(a * math.pi / 6) * math.sin(b * math.tau / 10), math.cos(a * math.pi / 6)) for a, b in ring]
             f = [(0, 2 + b, 2 + (b + 1) % 10) for b in range(10)] + [(1, 42 + (b + 1) % 10, 42 + b) for b in range(10)] + [(2 + a * 10 + b, 12 + a * 10 + b, 12 + a * 10 + (b + 1) % 10, 2 + a * 10 + (b + 1) % 10) for a in range(4) for b in range(10)]
+            lid = np.array([1, 1, .74 if iris else 1])   # between its lids an eye is no circle
             if iris: f = [q for q in f if sum(ball[i][0] for i in q) * g > .1 * len(q)]  # only the side that shows
-            s.p = np.vstack([s.p, np.array(ball) * r + (g * wide, y, z)]); s.f += [tuple(i + n for i in q) for q in f]; s.uv += [tuple(tuple(2.5 + ball[i][k] * (.5 if iris else .1) for k in (1, 2)) for i in q) for q in f]
+            s.p = np.vstack([s.p, np.array(ball) * r * lid + (g * wide, y, z)]); s.f += [tuple(i + n for i in q) for q in f]; s.uv += [tuple(tuple(2.5 + ball[i][k] * lid[k] * (.5 if iris else .1) for k in (1, 2)) for i in q) for q in f]
             s.w = {k: np.concatenate([w, np.full(len(ball), float(k == 'head'))]) for k, w in s.w.items()}
 
     def order(s):
@@ -285,8 +286,26 @@ def four(o):
         for k, w in top: v[lay][k] = w / whole
     b.to_mesh(o.data); b.free()
 
-def export(name, skin, counts):
-    """`counts`: triangles per LOD."""
+def strands(o, joints, count, long, wide, rule, top=9, dark=None):
+    """Loose hairs over the near mesh, one thin triangle each in the colour of the coat below it, or the outline is as smooth as clay. `rule`: joint -> (share of the length, way the hair lies); `top`: height above which none grows (antlers); `dark`: a black place in the picture, for half of the hairs on the back."""
+    s = Skin(o); s.joints = joints; body = np.array([v.normal for v in o.data.vertices]); rng = np.random.default_rng(5); n = len(s.p)
+    eye = np.unique([i for f, u in zip(s.f, s.uv) if u[0][0] > 1.5 for i in f]).astype(int); coat = [(f, u) for f, u in zip(s.f, s.uv) if u[0][0] <= 1.5]
+    F = np.array([(f[0], f[i], f[i + 1]) for f, _ in coat for i in range(1, len(f) - 1)]); T = np.array([(u[0], u[i], u[i + 1]) for f, u in coat for i in range(1, len(f) - 1)])
+    area = np.linalg.norm(np.cross(s.p[F[:, 1]] - s.p[F[:, 0]], s.p[F[:, 2]] - s.p[F[:, 0]]), axis=1); up = body[F].mean(1)[:, 2]; area *= .25 + np.clip(up + .4, 0, 1); k = rng.choice(len(F), count, p=area / area.sum()); a, b = rng.random((2, count)); fold = a + b > 1; a[fold], b[fold] = 1 - a[fold], 1 - b[fold]
+    B = np.c_[1 - a - b, a, b]; on = lambda v: np.einsum('ij,ij...->i...', B, v[F[k]]); W = {j: on(w) for j, w in s.w.items()}; whole = sum(W.values()).clip(1e-9); P, N = on(s.p), on(body); N /= np.linalg.norm(N, axis=1)[:, None].clip(1e-9)
+    size = sum(w * rule(j)[0] for j, w in W.items()) / whole; lie = sum(w[:, None] * np.array(rule(j)[1], float) for j, w in W.items()); lie -= (lie * N).sum(1)[:, None] * N; lie /= np.linalg.norm(lie, axis=1)[:, None].clip(1e-9)
+    clear = np.linalg.norm(P[:, None] - s.p[eye][None], axis=2).min(1) > .012 if len(eye) else np.ones(count, bool); ok = clear & (size > .1) & (P[:, 2] < top); side = np.cross(N, lie); lie += side * rng.normal(0, .3, count)[:, None]
+    tilt = rng.uniform(-1.4, 1.4, count)[:, None]; across = side * np.cos(tilt) + N * np.sin(tilt); L = (long * size * rng.uniform(.6, 1.3, count))[:, None]; half = wide / 2 * np.sqrt(size.clip(0))[:, None]; root = P - N * .001
+    pts = np.stack([root + across * half, root - across * half, root + lie * L + N * L * rng.uniform(.08, .34, count)[:, None]], 1)[ok]
+    edge1, edge2 = s.p[F[k, 1]] - s.p[F[k, 0]], s.p[F[k, 2]] - s.p[F[k, 0]]; G = np.stack([edge1, edge2], 2); uv = np.einsum('ij,ijk->ik', B, T[k]); inv = np.linalg.pinv(G); step = lambda d: np.einsum('ij,ijk->ik', np.einsum('ijk,ik->ij', inv, d), np.stack([T[k, 1] - T[k, 0], T[k, 2] - T[k, 0]], 1)) * .25
+    if dark: black = (N[:, 2] > .1) & (rng.random(count) < .5) & (sum(W[j] for j in ('head', 'nose')) < .3 * whole); uv[black] = dark
+    U = np.stack([uv + step(across * half), uv - step(across * half), uv + step(lie * L)], 1)[ok]; m = len(pts)
+    s.p = np.vstack([s.p, pts.reshape(-1, 3)]); s.w = {j: np.r_[w, np.repeat(W[j][ok], 3)] for j, w in s.w.items()}; s.f += [(n + 3 * i, n + 3 * i + 1, n + 3 * i + 2) for i in range(m)]; s.uv += [tuple(map(tuple, u)) for u in U]
+    name = o.name; mats = list(o.data.materials); bpy.data.objects.remove(o); o = s.mesh(name); [o.data.materials.append(q) for q in mats]; o.data.polygons.foreach_set('material_index', [int(u[0][0] > 1.5) for u in s.uv])
+    o.data.normals_split_custom_set_from_vertices(np.vstack([body, np.repeat(N[ok], 3, 0)]).tolist()); return o
+
+def export(name, skin, counts, hair=None):
+    """`counts`: triangles per LOD, `hair`: strands on the nearest."""
     bpy.ops.object.select_all(action='DESELECT')
     arm = bpy.data.armatures.new(name); rig = bpy.data.objects.new(name + '_rig', arm); bpy.context.scene.collection.objects.link(rig)
     bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode='EDIT')
@@ -295,7 +314,7 @@ def export(name, skin, counts):
         if q: b.parent = arm.edit_bones[q]
     bpy.ops.object.mode_set(mode='OBJECT'); obs = [rig]; mats = [bpy.data.materials.new(n) for n in ([name, 'eye'] if any(u[0][0] > 1.5 for u in skin.uv) else [name])]
     for k, count in enumerate(counts):
-        o = skin.mesh(f'{name}_LOD{k}'); [o.data.materials.append(m) for m in mats]; o.data.polygons.foreach_set('material_index', [int(u[0][0] > 1.5) for u in skin.uv]); thin(o, count); four(o); o.parent = rig; o.modifiers.new('Armature', 'ARMATURE').object = rig; obs.append(o)
+        o = skin.mesh(f'{name}_LOD{k}'); [o.data.materials.append(m) for m in mats]; o.data.polygons.foreach_set('material_index', [int(u[0][0] > 1.5) for u in skin.uv]); thin(o, count); four(o); o = strands(o, skin.joints, *hair) if hair and not k else o; o.parent = rig; o.modifiers.new('Armature', 'ARMATURE').object = rig; obs.append(o)
     for o in obs: o.select_set(True)
     bpy.ops.export_scene.fbx(filepath=f'{out}/{name}.fbx', use_selection=True, object_types={'MESH', 'ARMATURE'}, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False, bake_anim=False)
     names = skin.order()
@@ -414,17 +433,18 @@ def raptor():
         a = math.cos(i / 8 * math.tau) * 34 + 6; b = math.cos((i / 8 - .06) * math.tau) * 38 + 6; c = math.cos((i / 8 - .14) * math.tau) * 46 + 6; pose(f'flap{i}', a, b, c, max(0, math.sin(i / 8 * math.tau)) * 7)
     pose('glide', 7, 7, 12); save('raptor_d.jpg', look[..., :3] * np.array([.95, .85, .74])); export('raptor', s, (9000, 1800))
 
-def seat(s, high=.165):
+SITS = {'pelvis': -34, 'spine1': -30, 'spine2': -20, 'chest': -6, 'neck': -14, 'head': 0, 'nose': 0, 'tail': -30}
+FEEDS = {'pelvis': -22, 'spine1': -8, 'spine2': 8, 'chest': 20, 'neck': 80, 'head': 74, 'nose': 74, 'tail': -20}   # the rump highest, the back falls to the shoulders, the mouth in the grass
+def seat(s, high=.165, lean=SITS, reach=.040, paw=(-.20, -.980)):
     """A hare at rest: rump down on flat hind feet, fore legs straight under the chest. Turns about X, in the plane of y and z."""
     J = {n: np.array(j[0])[1:] for n, j in s.joints.items()}; spin = lambda a, v: np.array([v[0] * math.cos(a) - v[1] * math.sin(a), v[0] * math.sin(a) + v[1] * math.cos(a)])
-    lean = {'pelvis': -26, 'spine1': -22, 'spine2': -12, 'chest': 0, 'neck': -10, 'head': 2, 'nose': 2, 'tail': -30}
-    at, a = {}, {n: math.radians(v) for n, v in lean.items()}; toes = lambda n: (lambda p: p[np.argmax(np.linalg.norm(p, axis=1))])(s.p[s.w[n] > .8][:, 1:] - J[n]); down = np.array([-.3, -.954])
+    at, a = {}, {n: math.radians(v) for n, v in lean.items()}; toes = lambda n: (lambda p: p[np.argmax(np.linalg.norm(p, axis=1))])(s.p[s.w[n] > .8][:, 1:] - J[n]); down = np.array(paw)
     for n in s.order():
         if n[:3] == 'ear': continue
         q = s.joints[n][2]; at[n] = J[n] if q is None else at[q] + spin(a[q], J[n] - J[q])
         if n[:-1] in ('hip', 'arm'):  # two bones reach for the ground, the joint between them points forward (knee) or back (elbow)
             mid, end = ('knee', 'hock') if n[:-1] == 'hip' else ('elbow', 'hand'); mid += n[-1]; end += n[-1]; ground = J['pelvis'][1] - high
-            to = np.array([at[n][0] + .006, ground + .020]) if mid[0] == 'k' else np.array([at[n][0] - .002, ground + np.hypot(*toes(end)) * .954])
+            to = np.array([at[n][0] + .006, ground + .020]) if mid[0] == 'k' else np.array([at[n][0] - reach, ground + np.hypot(*toes(end)) * -paw[1]])
             one, two = J[mid] - J[n], J[end] - J[mid]; l, m = np.hypot(*one), np.hypot(*two); way = to - at[n]; d = min(np.hypot(*way), (l + m) * .995); way = way / np.hypot(*way)
             bend = math.acos(np.clip((l * l + d * d - m * m) / (2 * l * d), -1, 1)) * (-1 if mid[0] == 'k' else 1); first = spin(bend, way); k = at[n] + first * l; second = at[n] + way * d - k
             turn = lambda v, w: math.atan2(v[0] * w[1] - v[1] * w[0], v @ w); a[n], a[mid] = turn(one, first), turn(two, second)
@@ -463,7 +483,7 @@ def hare():
     s, _ = rigged('rabbit', lambda n: part.get(n.rsplit('_', 1)[0]), Matrix.Identity(3) * .0195, clips={f'run{k}': k * 1.04 for k in range(10)}, root='Root_M_02')
     s.turn(Matrix.Identity(3), (0, s.p[:, 1].mean(), s.p[:, 2].min()))
     V = lambda x, y, z: Vector((x, y, z)); ease = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
-    longer = {'neck': V(0, -.008, .008), 'head': V(0, -.016, .014)}
+    longer = {'spine1': V(0, -.012, 0), 'spine2': V(0, -.024, .002), 'chest': V(0, -.024, .002), 'neck': V(0, -.008, .008), 'head': V(0, -.016, .014)}   # a hare is long in the back
     for q in 'LR': longer.update({'elbow' + q: V(0, 0, -.026), 'hand' + q: V(0, 0, -.034), 'knee' + q: V(0, -.012, -.014), 'hock' + q: V(0, .016, -.03), 'paw' + q: V(0, -.02, 0)})
     s.bend({}, longer)
     skull = sum(s.w[n] for n in ('head', 'nose', 'earL', 'earR', 'earmidL', 'earmidR')); eye = s.joints['head'][0].y - .062
@@ -481,6 +501,10 @@ def hare():
     drawn = shape(s.p, skull, ear); at = lambda v, n: Vector(shape(v[None], np.array([float(n in ('head', 'nose') or n[:3] == 'ear')]), np.array([[float(n in ('earL', 'earmidL')), float(n in ('earR', 'earmidR'))]]))[0])
     joints = {n: (at(h, n), at(t, n), s.joints[n][2]) for n, (h, t) in old.items()}; s.p, s.joints = drawn, joints
     tail = s.w['tail'][:, None] * .7; root = np.array(s.joints['tail'][0]); s.p += tail * (s.p - root)  # a hare's scut is thick with hair
+    # The chest's hair comes down over the elbow and thins out towards the wrist: bare, the forelegs were sticks.
+    for q in 'LR':
+        for upper, lower, a, b in (('arm', 'elbow', .10, .55), ('elbow', 'hand', .75, .12)):
+            h, e = (np.array(s.joints[n + q][0]) for n in (upper, lower)); t = np.clip((s.p - h) @ (e - h) / ((e - h) @ (e - h)), 0, 1)[:, None]; s.p += s.w[upper + q][:, None] * (s.p - h - t * (e - h)) * (a + (b - a) * t) * (.6, 1, 1)
     ob = s.mesh('fine'); m = ob.modifiers.new('fine', 'SUBSURF'); m.levels = 1; m.uv_smooth = 'PRESERVE_BOUNDARIES'; bpy.context.view_layer.objects.active = ob; bpy.ops.object.modifier_apply(modifier='fine')
     fine = Skin(ob); fine.joints, fine.poses = s.joints, s.poses; s = fine
     # The coat: position, normal and the shares of ear, leg, foot and tail over the picture.
@@ -493,10 +517,10 @@ def hare():
     hair, tuft, patch = hairs(P, N, lie, .0008, .010, 1), hairs(P, N, lie, .0034, .013, 2, .6), noise(P / .035, 3)
     rgb = lambda *c: np.array(c) / 255; mix = lambda a, b, t: a + (b - a) * (t[:, None] if np.ndim(t) else t); eyes = np.array([.0, eye, 0])
     low = ease(.15, -.65, N[:, 2] - .25 * (patch - .5)) * (1 - ears); H = np.array(s.joints['head'][0]); snout = ease(.055, .10, H[1] - y) * head
-    band = mix(rgb(190, 152, 106), rgb(164, 142, 112), ease(-.1, .7, N[:, 2])); band = mix(band, rgb(166, 150, 126), ease(.03, .15, y) * .7); band = mix(band, rgb(192, 134, 84), ease(.0, -.09, y) * (1 - head) * ease(.75, .1, N[:, 2])); band = mix(band, rgb(190, 142, 94), np.maximum(fore, hind * .7)); band = mix(band, rgb(176, 146, 106), head)
+    band = mix(rgb(168, 142, 108), rgb(146, 131, 108), ease(-.1, .7, N[:, 2])); band = mix(band, rgb(150, 139, 121), ease(.0, .12, y) * .8); band = mix(band, rgb(178, 126, 82), ease(.0, -.09, y) * (1 - head) * ease(.75, .1, N[:, 2])); band = mix(band, rgb(176, 136, 96), np.maximum(fore, hind * .7)); band = mix(band, rgb(160, 136, 104), head)
     white = low * (1 - fore) * (1 - .5 * hind) * (1 - head * ease(H[2] - .022, H[2] - .002, z)); dark = mix(rgb(74, 58, 42), rgb(120, 86, 56), np.maximum(fore, hind) * .8)
     c = mix(dark, band, ease(-.05, .72, hair * .6 + tuft * .4))
-    tips = ease(.48, .9, hairs(P, N, lie, .0011, .007, 7, .5) * .7 + (1 - tuft) * .3) * ease(-.35, .55, N[:, 2]) * (1 - ears) * (1 - .6 * np.maximum(fore, hind)) * (1 - .55 * head); c = mix(c, rgb(34, 27, 22), tips * .8)
+    tips = ease(.42, .8, hairs(P, N, lie, .0011, .007, 7, .5) * .7 + (1 - tuft) * .3) * ease(-.35, .55, N[:, 2]) * (1 - ears) * (1 - .6 * np.maximum(fore, hind)) * (1 - .55 * head); c = mix(c, rgb(34, 27, 22), tips * .88)
     c = mix(c, rgb(232, 224, 210) * (.80 + .25 * hair)[:, None], white * .92)
     # Ears: grizzled outside with a black end, dusky inside with a pale rim.
     g = np.where(x > 0, 1., -1.); face = N[:, 0] * g * .74 - N[:, 1] * .67; out = ease(.15, -.15, face); rim = ease(.72, .3, np.abs(face)) * ease(.05, .2, up); inside = mix(rgb(120, 96, 80), rgb(74, 58, 48), ease(.2, .7, up)) * (.85 + .3 * hair)[:, None]; shell = mix(rgb(150, 128, 98), rgb(196, 178, 146), ease(.3, .75, hair)); shell = mix(shell, rgb(24, 20, 18) * (.8 + .5 * hair)[:, None], ease(.62, .74, up + .06 * (hair - .5)))
@@ -506,10 +530,12 @@ def hare():
     far = np.hypot(y - eye, (z - H[2] - .010) * 1.25); c = mix(c, rgb(214, 192, 152) * (.8 + .3 * hair)[:, None], ease(.026, .015, far) * head * .75); c = mix(c, rgb(38, 29, 24), ease(.0128, .0105, far) * head)
     tip = s.p[:, 1][(share('head', 'nose') > .9) & (np.abs(s.p[:, 0]) < .004)].min(); c = mix(c, rgb(92, 72, 64), ease(tip + .007, tip + .003, y) * head * ease(.009, .005, np.abs(x)))
     picture = np.zeros((2048, 2048, 3)) + rgb(150, 124, 92); picture[hit] = c; bump = np.zeros((2048, 2048)); bump[hit] = hair * .7 + tuft * .5
+    block = np.where(hit.reshape(64, 32, 64, 32).all((1, 3)), picture.mean(2).reshape(64, 32, 64, 32).mean((1, 3)), 9); black = tuple((k + .5) / 64 for k in np.unravel_index(block.argmin(), block.shape)[::-1]); print('BLACK', black, block.min())
     save('hare_d.jpg', picture); save('hare_n.jpg', bumped(bump, hit, 1.6))
-    s.poses.append(('sit', seat(s), Vector())); s.poses = [(n, d, Vector((0, 0, -s.lowest(d)))) for n, d, _ in s.poses]; s.poses += [(f'bound{k}', *bound(s, k / 10)) for k in range(10)]; print('LOWEST', [round(s.lowest(d) + l.z, 3) for _, d, l in s.poses[-10:]]); print('FEET', [round(p[2].z, 3) for p in s.poses])
-    v, u = np.mgrid[-1:1:128j, -1:1:128j] / .92; far = np.hypot(u, v); iris = mix(rgb(120, 76, 26), rgb(170, 118, 48), .5 + .5 * np.sin(np.arctan2(v, u).ravel() * 23) * .6).reshape(128, 128, 3); save('eye_d.png', np.where((far > .40)[..., None], iris * ease(.80, .62, far)[..., None], 0) + rgb(4, 3, 3))
-    s.eyes(eye, H[2] + .010, .0125, True, .68); export('hare', s, (5000, 1300))
+    s.poses += [('sit', seat(s), Vector()), ('feed', seat(s, .19, FEEDS, .035, (-.85, -.53)), Vector())]; s.poses = [(n, d, Vector((0, 0, -s.lowest(d)))) for n, d, _ in s.poses]; s.poses += [(f'bound{k}', *bound(s, k / 10)) for k in range(10)]; print('LOWEST', [round(s.lowest(d) + l.z, 3) for _, d, l in s.poses[-10:]]); print('FEET', [round(p[2].z, 3) for p in s.poses])
+    v, u = np.mgrid[-1:1:128j, -1:1:128j] / .92; far = np.hypot(u, v); iris = mix(rgb(92, 58, 24), rgb(136, 92, 40), .5 + .5 * np.sin(np.arctan2(v, u).ravel() * 23) * .6).reshape(128, 128, 3); save('eye_d.png', np.where((far > .46)[..., None], iris * ease(.80, .62, far)[..., None], 0) + rgb(4, 3, 3))
+    s.eyes(eye, H[2] + .010, .0125, True, .68); down = (0, .15, -1)
+    export('hare', s, (5000, 1300), (1500, .022, .0042, lambda j: (0, down) if j[:3] in ('ear', 'nos') else (.3, down) if j[:-1] in ('elbow', 'hand', 'hock', 'paw') else (.35, (0, 1, -.35)) if j == 'head' else (.7, down) if j[:-1] in ('arm', 'knee') else (1, (0, 1, -.35)), 9, black))
 
 ANTLER = 28, 26, 0  # degrees back, outwards, about itself
 def deer():
@@ -560,20 +586,22 @@ def deer():
     v = M[hit]; P, N = v[:, :3], v[:, 3:6] / np.linalg.norm(v[:, 3:6], axis=1)[:, None].clip(1e-6); ears, legs, tail, head = v[:, 6:].T; x, y, z = P.T; X = np.abs(x)
     rgb = lambda *c: np.array(c) / 255; mix = lambda a, b, t: a + (b - a) * (t[:, None] if np.ndim(t) else t); neck = ease(-.18, -.3, y) * (1 - head)
     lie = np.array([0, 1, -.3]) * (1 - np.maximum(legs, neck))[:, None] + np.array([0, .1, -1]) * legs[:, None] + np.array([0, .7, -.7]) * neck[:, None]; lie = lie * (1 - ears)[:, None] + np.array([.6, .2, .6]) * np.c_[np.sign(x), x * 0 + 1, x * 0 + 1] * ears[:, None]
-    hair, tuft = hairs(P, N, lie, .0017, .020, 1), hairs(P, N, lie, .0075, .045, 2, .5); patch = noise(P / .07, 3) * .6 + noise(P / .025, 4) * .4
-    c = mix(rgb(152, 102, 62), rgb(116, 76, 48), ease(-.1, .75, N[:, 2] + .5 * (patch - .5))); c = mix(c, rgb(126, 98, 74), neck * .75); c = mix(c, rgb(112, 88, 70), legs * .9)
-    c = mix(c, rgb(178, 154, 122), ease(-.25, -.8, N[:, 2] + .3 * (patch - .5)) * (1 - legs) * (1 - neck * .3))  # belly
-    c = mix(c, rgb(186, 162, 130), ease(.30, .42, y) * ease(-.1, -.6, N[:, 0] * np.sign(x)) * ease(.4, .5, z))  # inside of the thighs
+    hair, tuft = hairs(P, N, lie, .0017, .020, 1), hairs(P, N, lie, .011, .024, 2, .9); patch = noise(P / .07, 3) * .6 + noise(P / .025, 4) * .4
+    # Summer coat as measured on photographs of hinds: red brown, its red 1.6 to 1.8 times its blue (at 2.4 it was a fox), dark along nape and back, neck and legs greyer.
+    c = mix(rgb(118, 84, 62), rgb(80, 57, 44), ease(-.1, .8, N[:, 2] + .7 * (patch - .5))); c = mix(c, rgb(102, 85, 72), neck * .75); c = mix(c, rgb(98, 82, 69), legs * .9)
+    c = mix(c, rgb(52, 38, 31), np.exp(-(X / .036) ** 2) * ease(.1, .5, N[:, 2]) * (1 - head) * .8)
+    c = mix(c, rgb(184, 168, 146), ease(-.1, -.7, N[:, 2] + .3 * (patch - .5)) * (1 - legs) * (1 - neck * .3))  # belly
+    c = mix(c, rgb(190, 174, 152), ease(.30, .42, y) * ease(-.1, -.6, N[:, 0] * np.sign(x)) * ease(.4, .5, z))  # inside of the thighs
     # The pale mirror under the tail, with its dark edge.
-    far = np.hypot(X, (z - .755) * .62) + .10 * ease(.02, -.35, N[:, 1] - .45) + .055 * (patch - .5) + .03 * (hair - .5) + .012; back = ease(.42, .5, y); c = mix(c, rgb(62, 44, 32), back * ease(.125, .095, far) * .5); c = mix(c, rgb(204, 170, 122), back * ease(.096, .070, far) * .9)
-    c = mix(c, rgb(176, 130, 84), tail)
+    far = np.hypot(X, (z - .755) * .62) + .10 * ease(.02, -.35, N[:, 1] - .45) + .055 * (patch - .5) + .03 * (hair - .5) + .012; back = ease(.42, .5, y); c = mix(c, rgb(62, 44, 32), back * ease(.125, .095, far) * .5); c = mix(c, rgb(210, 192, 160), back * ease(.096, .070, far) * .9)
+    c = mix(c, rgb(158, 128, 100), tail)
     # Head: greyer, darker brow and bridge, pale lips, chin and eye ring; black nose.
     f = rgb(134, 110, 88); face = mix(f, rgb(98, 74, 56), ease(.2, .8, N[:, 2]) * .8); face = mix(face, rgb(196, 178, 152), ease(-.1, -.6, N[:, 2])); d = np.hypot(y + .534, (z - 1.031) * 1.2); face = mix(face, rgb(170, 146, 116), ease(.038, .022, d) * .7); face = mix(face, rgb(30, 23, 20), ease(.0215, .018, d))
     face = mix(face, rgb(178, 160, 136), ease(-.57, -.63, y) * ease(1.0, .95, z) * .8); c = mix(c, face, head * (1 - ears))
-    inner = ease(-.05, .5, -N[:, 1]); shell = mix(rgb(118, 92, 70), rgb(74, 56, 44), ease(.14, .2, X)); c = mix(c, mix(shell, rgb(192, 172, 146), inner), ears)
-    c = c * (.62 + .36 * hair + .36 * tuft)[:, None] * (1 + .30 * (patch - .5))[:, None]
+    inner = ease(-.05, .5, -N[:, 1]); shell = mix(rgb(118, 92, 70), rgb(74, 56, 44), ease(.14, .2, X)); c = mix(c, mix(shell, rgb(150, 137, 122), inner), ears)
+    c = c * (.84 + .20 * hair + .12 * tuft)[:, None] * (1 + .40 * (patch - .5))[:, None]   # a short coat lies close: long strokes brushed felt
     nose = ease(-.655, -.668, y) * ease(.93, .945, z); hoof = ease(.045, .035, z); c = mix(c, rgb(24, 20, 19), nose); c = mix(c, rgb(38, 32, 28) * (.8 + .4 * hair)[:, None], hoof)
-    picture = np.zeros((2048, 2048, 3)) + rgb(134, 96, 62); picture[hit] = c; bump = np.zeros((2048, 2048)); bump[hit] = (hair * .6 + tuft * .7) * (1 - nose) * (1 - .7 * hoof)
+    picture = np.zeros((2048, 2048, 3)) + rgb(118, 88, 70); picture[hit] = c; bump = np.zeros((2048, 2048)); bump[hit] = (hair * .6 + tuft * .35) * (1 - nose) * (1 - .7 * hoof)
     # A real antler (a scan) for the stag, laid into the largest free square of the picture.
     room = ~hit; room[:6] = room[-6:] = False; room[:, :6] = room[:, -6:] = False; best = np.zeros((2049, 2049), np.int32)
     for i in range(2048):
@@ -594,8 +622,9 @@ def deer():
     c = mix(rgb(70, 50, 36), rgb(136, 106, 78), ease(.1, .8, groove * .7 + pearl * .3)); c = mix(c, rgb(214, 196, 164), ease(.014, .007, width) * ease(.08, .14, away)); c = mix(c, rgb(58, 42, 32), ease(.05, .01, away) * .6)
     picture[on] = c; bump[on] = groove * .8 + pearl * .6 * ease(.3, .05, away); hit |= on
     save('deer_d.jpg', picture); save('deer_n.jpg', bumped(bump, hit, 1.5))
-    s.eyes(-.534, 1.031, .0165); import copy; stag = copy.deepcopy(s)
-    export('hind', s, (11218, 3800, 1000))
+    s.eyes(-.534, 1.031, .0165); down = (0, .1, -1); coat = 1500, .020, .0030, lambda j: (0, down) if j[:3] in ('hoo', 'toe', 'jaw') else (.35, down) if j[:-1] in ('radius', 'cannon', 'tibia', 'hock') else (.3, (0, 1, .1)) if j[:3] in ('hea', 'ear') else (.9, (0, .7, -.7)) if j[:4] == 'neck' else (1, (0, 1, -.3)), 1.085
+    import copy; stag = copy.deepcopy(s)
+    export('hind', s, (9000, 3800, 1000), coat)
     y, z = stag.p[:, 1], stag.p[:, 2]; ruff = ease(-.14, -.26, y) * ease(-.43, -.33, y) * ease(.6, .72, z); axis = np.interp(y, [-.40, -.2], [.93, .74]); stag.p[:, 0] *= 1 + .22 * ruff; stag.p[:, 2] += .20 * ruff * np.minimum(z - axis, 0)  # a stag's heavy neck
     body = stag.mesh('stag'); thin(body, 9000); stag2 = Skin(body); stag2.joints = stag.joints; stag2.w = {n: stag2.w.get(n, np.zeros(len(stag2.p))) for n in stag.w}
     up = np.array([[0, 1, 0], [0, 0, -1], [-1, 0, 0]], float)  # the scan's beam runs along -x, its tines point to +z, it bows towards +y: a right antler
@@ -603,7 +632,7 @@ def deer():
         k = copy.deepcopy(h); k.p = ((k.p - burr) / long * .56) @ up.T @ np.array(Rx(-ANTLER[0]) @ Ry(-ANTLER[1]) @ Rz(ANTLER[2])).T
         if g > 0: k.p[:, 0] *= -1; k.f = [f[::-1] for f in k.f]; k.uv = [u[::-1] for u in k.uv]
         k.p += (g * .036, -.468, 1.098); stag2.add(k)
-    export('deer', stag2, (13232, 4200, 1100))
+    export('deer', stag2, (11000, 4200, 1100), coat)
 
 def damselfly():
     obs, _ = source('damselfly'); wing = [o for o in obs if 'Material2' in o.data.materials[0].name]; rest = [o for o in obs if o not in wing]

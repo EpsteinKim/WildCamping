@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
@@ -119,6 +120,7 @@ public static class BodyBuilder
         var made = root.AddComponent<Fish>();
         (made.lengthAtKg, made.kind) = (lengthAtKg, name);
         (made.belly, made.tail, made.loin, made.scales) = Girths(made, lods[0]);
+        made.round = Skin(made, lods[0]);
         made.lip = Lip(made, lods[0]);
         if (System.IO.File.Exists(FishArt + name + "_dress_d.jpg")) made.dress = Picture(FishArt + name + "_dress_d.jpg", false, true);
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, FishArt + name + ".prefab").GetComponent<Fish>();
@@ -229,7 +231,7 @@ public static class BodyBuilder
     }
 
     /// Unity numbers the materials by the first face that wears them, and in the masu that is a fin: its body wore the fins' see-through material. The body has the most faces.
-    static int Flesh(Mesh mesh) => mesh.subMeshCount > 1 && mesh.GetSubMesh(1).indexCount > mesh.GetSubMesh(0).indexCount ? 1 : 0;
+    internal static int Flesh(Mesh mesh) => mesh.subMeshCount > 1 && mesh.GetSubMesh(1).indexCount > mesh.GetSubMesh(0).indexCount ? 1 : 0;
 
     /// Measures the fish as they are anew, without building them.
     public static void Girths()
@@ -242,6 +244,7 @@ public static class BodyBuilder
                 var near = root.GetComponentsInChildren<SkinnedMeshRenderer>().OrderBy(r => r.name).First();
                 (fish.belly, fish.tail, fish.loin, fish.scales) = Girths(fish, near);
                 fish.lip = Lip(fish, near);
+                fish.round = Skin(fish, near);
                 PrefabUtility.SaveAsPrefabAsset(root, path);
                 Debug.Log($"GIRTHS {fish.kind}: lip {fish.lip * 1000}, tail {fish.tail * 1000}, loin {fish.loin * 1000}, scales {fish.scales:0.00}");
             }
@@ -262,6 +265,47 @@ public static class BodyBuilder
         float Jaw(BoneWeight w) => (w.boneIndex0 == jaw ? w.weight0 : 0) + (w.boneIndex1 == jaw ? w.weight1 : 0) + (w.boneIndex2 == jaw ? w.weight2 : 0) + (w.boneIndex3 == jaw ? w.weight3 : 0);
         var best = Enumerable.Range(0, all.Length).Where(i => Jaw(weights[i]) is > 0.25f and < 0.75f).Select(i => to.MultiplyPoint3x4(all[i])).OrderByDescending(p => p.y + 0.6f * Mathf.Abs(p.x)).First();
         return new Vector3(Mathf.Abs(best.x), best.y, best.z);
+    }
+
+    /// Fish.round. Seen from outside, so that nothing in its mouth counts.
+    static float[] Skin(Fish fish, SkinnedMeshRenderer skin)
+    {
+        var mesh = new Mesh();
+        skin.BakeMesh(mesh, true);
+        var to = fish.transform.worldToLocalMatrix * skin.transform.localToWorldMatrix;
+        var all = mesh.vertices.Select(to.MultiplyPoint3x4).ToArray();
+        var faces = mesh.GetTriangles(Flesh(mesh));
+        Object.DestroyImmediate(mesh);
+        var made = new float[210];
+        for (int cut = 0; cut <= 20; cut++)
+        {
+            float z = -Mathf.Clamp(cut / 20f, 0.004f, 0.996f);
+            // Where the slice cuts the faces, as short lines.
+            var lines = new List<(Vector2 a, Vector2 b)>();
+            for (int i = 0; i < faces.Length; i += 3)
+            {
+                var on = new List<Vector2>();
+                for (int e = 0; e < 3; e++)
+                {
+                    Vector3 a = all[faces[i + e]], b = all[faces[i + (e + 1) % 3]];
+                    if (a.z < z != b.z < z) on.Add(Vector2.Lerp(a, b, (z - a.z) / (b.z - a.z)));
+                }
+                if (on.Count == 2) lines.Add((on[0], on[1]));
+            }
+            // The farthest skin from a point in one direction, 0 if there is none.
+            float Far(Vector2 at, Vector2 way) => lines.Select(l =>
+            {
+                Vector2 u = l.b - l.a, v = l.a - at;
+                float d = way.x * u.y - way.y * u.x;
+                if (Mathf.Abs(d) < 1e-12f) return 0;
+                float s = (way.y * v.x - way.x * v.y) / d;
+                return s is >= 0 and <= 1 ? Mathf.Max(0, (v.x * u.y - v.y * u.x) / d) : 0;
+            }).DefaultIfEmpty(0).Max();
+            float middle = (Far(new Vector2(0, -1), Vector2.up) - Far(new Vector2(0, 1), Vector2.down)) / 2;
+            made[cut * 10] = middle;
+            for (int a = 0; a < 9; a++) made[cut * 10 + 1 + a] = Far(new Vector2(0, middle), new Vector2(Mathf.Sin(a * Mathf.PI / 8), Mathf.Cos(a * Mathf.PI / 8)));
+        }
+        return made;
     }
 
     /// Fish.belly, tail, loin and scales, for the hands that hold it.

@@ -51,7 +51,7 @@ public class FlyLine
     readonly float[] light = new float[Room], a = new float[Room], b = new float[Room], c = new float[Room], d = new float[Room];
     readonly Vector3[] way = new Vector3[Room];
     Vector3 tip, origin; // all positions inside are from the origin, as in FishingSim: far from the middle of the map a float is too coarse for such small steps
-    Vector3 heading, aimWay; // aimWay: the way the eye looks for this stroke, back or forward
+    Vector3 heading;
     /// Level, the way the caster looks. Set, the loop is driven that way whatever the rod's lean draws; zero leaves it to the stroke.
     public Vector3 Aim { get; set; }
     /// A nymph: the fly and the leader below the indicator hang this far under the surface while the indicator floats. 0 for a dry fly.
@@ -207,7 +207,7 @@ public class FlyLine
     public void Spoil()
     {
         for (int i = 0; i < Count; i++) speed[i] *= 0.15f;
-        (Shoot, pending, running, Loaded, heading, aimWay) = (0, 0, 0, 0, Vector3.zero, Vector3.zero);
+        (Shoot, pending, running, Loaded, heading) = (0, 0, 0, 0, Vector3.zero);
     }
 
     /// One stroke ends and the other begins. The straighter the line lies behind or before the rod, the better it loads.
@@ -221,9 +221,16 @@ public class FlyLine
         heading = at[0] - tip;
         heading.y = 0;
         heading = heading.sqrMagnitude > 0.5f ? -heading.normalized : Vector3.zero;
-        // A caster aims with the rod: the fly goes where he looks. Only the side of it: driving the line that way kept it running through the stroke ends (2026-12-21).
-        // The back cast is left free: held to a line it could not swing round behind from a line lying off to one side.
-        aimWay = Aim.sqrMagnitude > 0.5f && !back ? Aim : Vector3.zero;
+        // A caster aims with the rod: the fly goes where he looks. The rod's plane is turned to it (Angler.PoseRod), and the line is thrown
+        // from where it lies to where it is to come down, ahead along the aim or straight behind: the line goes opposite to where it lay,
+        // so a back cast that lay a little out, as the leaned rod lays it, threw the fly 10 degrees off the other way (Logs/tackle-edit/51-rodmeasures).
+        // Turning each piece of the running leg to the aim instead drew the loop's front out of the rod's plane, across leg and tip.
+        if (heading != Vector3.zero && Aim.sqrMagnitude > 0.5f)
+        {
+            var to = tip + (back ? -Aim : Aim) * Length - at[0];
+            to.y = 0;
+            if (to.sqrMagnitude > 1) heading = to.normalized;
+        }
     }
 
     void Advance(float h, float pull)
@@ -251,14 +258,8 @@ public class FlyLine
                 float fast = Vector3.Dot(v, heading), aim = Mathf.Lerp(9, 17, Loaded);
                 if (fast > 3 && fast < aim) v += heading * ((aim - fast) * 5 * h);
                 if (fast > 3) v.y /= 1 + 2.5f * h;
-                // Aimed, the line hand keeps the running leg in line too: what the leaned rod throws aside dies away.
-                if (aimWay != Vector3.zero && Vector3.Dot(v, aimWay) > 3)
-                {
-                    // Turned towards it, never sped up: the loop still dies away at the end of the stroke.
-                    var level = new Vector3(v.x, 0, v.z);
-                    level = Vector3.RotateTowards(level, aimWay * level.magnitude, 5 * h, 0);
-                    v = new Vector3(level.x, v.y, level.z);
-                }
+                // No turning of the running leg towards the aim: that drew the loop's front out of the plane the rod was swung in, and from the
+                // eye loop, leg and tip crossed like a crumpled ribbon. The rod's plane is turned to the aim instead (Angler.PoseRod).
             }
             if (wet > 0)
             {
@@ -271,7 +272,7 @@ public class FlyLine
             at[i] += v * h;
         }
         if (Mouth is { } mouth) { at[0] = mouth - origin; speed[0] = Vector3.zero; }
-        for (int pass = 0; pass < 3; pass++) Hold(n, h, pass == 0);
+        for (int pass = 0; pass < 3; pass++) { Hold(n, h, pass == 0); if (pass < 2) Bend(n); }
         for (int i = 0; i < n; i++)
         {
             bool lies = at[i].y < Ground[i];
@@ -314,6 +315,26 @@ public class FlyLine
             last -= Piece;
         }
         while (last < Piece * 0.5f && Count > 4) { Count--; last += Piece; }
+    }
+
+    /// A fly line is a plastic tube of a millimetre and more: it turns no tighter than a hand's breadth. Each joint of the line opens to 90 degrees
+    /// off straight at most, so a turn right over takes two pieces, some 15 cm round. The loop's front folded in one joint, 7 cm round, its legs
+    /// 15 cm apart a metre behind it (Logs/tackle-edit/17-rods-flyaim). The leader, thin nylon, is left free. Lengths are put right by the Hold
+    /// after it. At 60 degrees and at 30 the loop grew and coiled in knots and the fly came down 4 to 9 degrees off the aim (11-, 12-rods-flyaim).
+    void Bend(int n)
+    {
+        const float Open = 0.707f; // cos 45 degrees: the ends of two pieces 90 degrees off straight stand (a + b) cos 45 apart
+        for (int i = LeaderPieces; i < n; i++)
+        {
+            bool atTip = i + 1 >= n;
+            var gap = (atTip ? tip : at[i + 1]) - at[i - 1];
+            float size = gap.magnitude, least = (Piece + (atTip ? last : Piece)) * Open;
+            float wa = light[i - 1], wb = atTip ? 0 : light[i + 1];
+            if (size >= least || size < 1e-5f || wa + wb <= 0) continue;
+            var push = gap * ((least - size) / (size * (wa + wb)));
+            at[i - 1] -= push * wa;
+            if (!atTip) at[i + 1] += push * wb;
+        }
     }
 
     /// All lengths at once: in a chain each piece only touches its two neighbours, so this is one sweep up and one down.

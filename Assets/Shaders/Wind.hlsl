@@ -1,37 +1,13 @@
 #ifndef WILDCAMPING_WIND
 #define WILDCAMPING_WIND
 
-// xy: direction on the ground, z: speed in m/s, w: metres to add to speed * time for the distance gusts have travelled. Set by Wind.cs.
-float4 _Wind;
+#include "Assets/Shaders/Gust.hlsl"
 #include "Assets/Shaders/Rain.hlsl"
 // Feet of the player, and the distance at which ground plants are gone. Set by GroundCover.cs.
 float4 _Walker;
+float _Overcast; // how closed the clouds are by day, set by Day.cs
 
 float WindHash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
-
-// Whole numbers only, so Wind.cs gets exactly the same gusts; a sine hash differs between processors.
-float WindCell(int2 c)
-{
-    uint h = asuint(c.x) * 0x9E3779B1u ^ asuint(c.y) * 0x85EBCA77u;
-    h = (h ^ h >> 15) * 0x2C1B3C6Du;
-    h = (h ^ h >> 12) * 0x297A2D39u;
-    return ((h ^ h >> 15) >> 8) / 16777216.0;
-}
-
-float WindNoise(float2 p)
-{
-    int2 i = (int2)floor(p);
-    float2 f = frac(p);
-    f = f * f * (3 - 2 * f);
-    return lerp(lerp(WindCell(i), WindCell(i + int2(1, 0)), f.x), lerp(WindCell(i + int2(0, 1)), WindCell(i + 1), f.x), f.y);
-}
-
-// 0..1: gusts about 70 m across that travel with the wind. Wind.Gust in Wind.cs is the same sum.
-float Gust(float2 at, float time)
-{
-    float2 p = at - _Wind.xy * (_Wind.z * time + _Wind.w);
-    return WindNoise(p / 70) * 0.7 + WindNoise(p / 23) * 0.3;
-}
 
 AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters)
 {
@@ -67,6 +43,9 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float bend = length(push.xz);
     here.xz += push.xz * tall / (1 + bend * 0.6);
     here.y -= tall * (1 - 1 / sqrt(1 + bend * bend)) + tall * near * 0.35;
+    // And the tops, seed heads most of all, hang over.
+    float hang = _Wetness * clamp(tall - 0.3, 0, 0.3) * step(_Thickness, 0.8);
+    here += float3(arm.x, 0, arm.z) / (length(arm.xz) + 0.05) * hang * 0.6 - float3(0, hang * 0.45, 0);
     float gone = saturate((distance(root.xz, _WorldSpaceCameraPos.xz) / _Walker.w - 0.6) / 0.4);
     here.y -= (tall + 0.05) * gone;
     input.positionOS = TransformWorldToObject(GetCameraRelativePositionWS(here));
@@ -108,16 +87,29 @@ void GreyAtNight(inout SurfaceData surfaceData, inout BuiltinData builtinData)
 void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
 {
     GetSurfaceAndBuiltinData(input, V, posInput, surfaceData, builtinData);
+#if SHADERPASS != SHADERPASS_SHADOWS && defined(_ALPHATEST_ON)
+    // A spray of alder is one card. Turned edge-on its leaves were drawn out to straws: they shrink away before that. The place comes from the depth, for the depth pass is not told it.
+    if (_Thickness < 0.5)
+    {
+        float3 at = ComputeWorldSpacePosition(input.positionSS.xy * _ScreenSize.zw, input.positionSS.z, UNITY_MATRIX_I_VP);
+        float faces = abs(dot(normalize(cross(ddx(at), ddy(at))), normalize(at)));
+        clip(builtinData.opacity - lerp(1, _AlphaCutoff, smoothstep(0.1, 0.32, faces)));
+    }
+#endif
     if (ON_THE_FLOOR) // _SOFT_PLANT is known to the vertex stage alone
     {
+#ifdef STANDS_IN_WATER
+    float3 tone = 1; // a bed of reeds is one plant and never dry: patches of straw and mint ran through it, and lily leaves went orange
+#else
     // Fresh in some places, dry in others, by the stride and by the stone's throw: one picture for a whole meadow looked dyed.
     float2 lies = GetAbsolutePositionWS(posInput.positionWS).xz;
     float3 tone = lerp(float3(0.66, 0.98, 0.72), float3(1.2, 1.06, 0.9), smoothstep(0.25, 0.75, WindNoise(lies / 11) * 0.6 + WindNoise(lies / 2.3) * 0.4));
     tone = lerp(1, tone, saturate(4 - 4 * surfaceData.baseColor.b / max(surfaceData.baseColor.g, 0.01))); // no petal is dyed
-    // Water fills what made it pale: rained on, grass is darker and of a deeper, yellower green, and straw goes ochre. No gloss: over whole blades it mirrored the white sky, like frost.
+#endif
+    // Water fills what made it pale: rained on, grass is darker and of a slightly deeper green, and straw goes a dull greyish brown; deepened like the green it glowed orange in all the grey. No gloss: over whole blades it mirrored the white sky, like frost.
     float3 dry = max(surfaceData.baseColor * tone, 0.002);
     float straw = saturate(4 * dry.r / dry.g - 3.2);
-    tone *= lerp(1, lerp(0.75, 0.62, straw) * pow(dry / max(dry.r, max(dry.g, dry.b)), lerp(0.35, 0.8, straw)) * float3(1.12, 1, 0.8), _Wetness);
+    tone *= lerp(1, lerp(0.58, 0.3, straw) * pow(dry / max(dry.r, max(dry.g, dry.b)), lerp(0.2, -0.3, straw)) * float3(1, 1, 0.94), _Wetness);
     surfaceData.specularOcclusion *= 1 - 0.6 * _Wetness;
     surfaceData.baseColor *= tone;
     builtinData.bakeDiffuseLighting *= tone; // LitSurface has already lit it with the sky
@@ -151,7 +143,8 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     else
     {
         // What lies on the needles (0.85, FloorBuilder) is raised by night as they are (Ground.hlsl), or heaps lay there like holes and branches like cracks.
-        float lift = _Thickness > 0.8 ? pow(2.3, saturate(2 - 2 * SkyShare())) : 1;
+        float lift = _Thickness > 0.8 ? pow(2.3, saturate(2 - 2 * SkyShare())) * lerp(1, 0.5, Wet(GetAbsolutePositionWS(posInput.positionWS))) : 1; // and darkens in the rain as they do: dry, it lay there like a pink film
+        if (_Thickness > 0.8) surfaceData.specularOcclusion *= 1 - 0.8 * max(_Wetness, _Overcast); // under a grey sky its shine was a blue film on them, which the needles beside them do not have (Ground.hlsl)
         surfaceData.baseColor *= lift;
         builtinData.bakeDiffuseLighting *= lift;
         GreyAtNight(surfaceData, builtinData);

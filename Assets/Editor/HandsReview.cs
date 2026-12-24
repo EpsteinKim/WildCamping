@@ -151,6 +151,205 @@ public static partial class HandsCheck
             angler.Reel = true; Look($"{way} 감기, 한낮", () => Step(1.5f));
         }
     });
+    /// `Lights`: rods at dusk, and a trout across both hands at dusk and at noon: hand, sleeve and shore in one light.
+    static void Lights() => Run(() =>
+    {
+        Directory.CreateDirectory(folder);
+        var day = Object.FindAnyObjectByType<Day>();
+        day.Show(19.4f); Settle(cam, player);
+        Take(Tackle.Lure); Step(2);
+        angler.Reel = true; Look("루어 감기, 해 질 녘", () => Step(1.5f));
+        angler.Reel = false; Take(Tackle.Fly); Step(2); Look("플라이 쉬기, 해 질 녘", () => Step(0.5f));
+        Take(Tackle.Float); Step(2);
+        Look("무지개송어, 해 질 녘", () => { Land("무지개송어", 1.2f); Step(3); });
+        day.Show(12); Settle(cam, player);
+        Look("무지개송어, 한낮", () => Step(1));
+    });
+    /// `Contact`: how far palm and fingers are from the skin of each fish that is held, on the meshes as they are posed, millimetres (below 0: in it). No pictures.
+    static void Contact()
+    {
+        BodyBuilder.Girths();
+        Run(() =>
+        {
+            foreach (var (kind, kg) in new[] { ("빙어", 0.02f), ("피라미", 0.03f), ("피라미", 0.08f), ("붕어", 0.15f), ("산천어", 0.2f), ("곤들매기", 0.4f), ("쏘가리", 0.4f), ("무지개송어", 0.4f),
+                ("붕어", 0.9f), ("곤들매기", 1), ("무지개송어", 1.2f), ("잉어", 2.8f), ("쏘가리", 1.5f), (Species.Catfish, 2), ("열목어", 4) })
+            {
+                Land(kind, kg); Step(3);
+                Debug.Log($"HANDS contact {kind} {kg} kg, {angler.Caught.localScale.z * 100:0} cm:{Touching()}");
+                var args = new object[] { Of<HandPose>(hands, "photo"), -1, angler.Caught.GetComponent<Fish>(), angler.InArms, 1f };
+                Call(hands, "Press", args);
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = 0; i < 100; i++) Call(hands, "Press", args);
+                Debug.Log($"HANDS one reckoning {watch.Elapsed.TotalMilliseconds / 100:0.000} ms");
+                Step(6);
+            }
+        });
+    }
+
+    static string Touching()
+    {
+        var fish = angler.Caught.GetComponent<Fish>();
+        var near = fish.GetComponentsInChildren<SkinnedMeshRenderer>().OrderBy(r => r.name).First();
+        var body = new Mesh();
+        near.BakeMesh(body, true);
+        var (all, faces) = (body.vertices.Select(near.transform.TransformPoint).ToArray(), body.GetTriangles(BodyBuilder.Flesh(body)));
+        // The middle of each face of the flesh, and where it looks.
+        var spots = Enumerable.Range(0, faces.Length / 3).Select(i => (a: all[faces[3 * i]], b: all[faces[3 * i + 1]], c: all[faces[3 * i + 2]])).Select(f => (at: (f.a + f.b + f.c) / 3, way: (Vector3.Cross(f.b - f.a, f.c - f.a) * 1e6f).normalized)).ToArray();
+        fish.Felt();
+        string text = "";
+        for (int side = -1; side < (angler.InArms ? 2 : 0); side += 2)
+        {
+            var arm = Of<Arm[]>(hands, "arms")[side < 0 ? 0 : 1];
+            var skin = arm.GetComponentsInChildren<SkinnedMeshRenderer>().First(r => r.name == "skin");
+            var (bones, rest, palm) = (Of<Transform[,]>(arm, "bones"), Of<Quaternion[,]>(arm, "rest"), Of<Transform>(arm, "hand"));
+            var posed = new Mesh(); skin.BakeMesh(posed, true);
+            var (v, n, w) = (posed.vertices, posed.normals, skin.sharedMesh.boneWeights);
+            var by = spots.Where(s => (s.at - palm.position).sqrMagnitude < 0.0625f).ToArray();
+            text += side < 0 ? " LEFT" : " RIGHT";
+            string[] names = { "thumb", "index", "middle", "ring", "little" };
+            for (int f = -1; f < 5; f++)
+            {
+                (float closest, float told) = (99, 99);
+                for (int i = 0; i < v.Length; i++)
+                {
+                    var bone = skin.bones[w[i].boneIndex0].name;
+                    int j = bone[^1] - '1';
+                    if (f < 0 ? bone != "hand" && !bone.StartsWith("palm") && bone != "thumb_1" : !bone.StartsWith(names[f]) || f == 0 && j == 0) continue;
+                    // The palm's side of the hand only, and of the fingers.
+                    var pads = (f < 0 ? palm.rotation * Quaternion.Inverse(Of<Quaternion>(arm, "handRest")) : bones[f, j].rotation * Quaternion.Inverse(rest[f, j])) * Vector3.down;
+                    Vector3 at = skin.transform.TransformPoint(v[i]), way = skin.transform.TransformDirection(n[i]).normalized;
+                    if (Vector3.Dot(way, pads) < (f < 0 ? -0.2f : 0.3f)) continue; // and the web beside it
+                    float least = 1; int k = -1;
+                    for (int s = 0; s < by.Length; s++) if ((by[s].at - at).sqrMagnitude is var off && off < least) (least, k) = (off, s);
+                    if (k < 0) continue;
+                    float gap = Vector3.Dot(at - by[k].at, by[k].way) * 1000, off3 = Mathf.Sqrt(least) * 1000;
+                    if (Mathf.Abs(gap) < 0.7f * off3 && off3 > 3) gap = off3; // past the end of it
+                    if (gap < -3 && fish.Off(at) > 0.005f) continue; // the inside of the mouth, or the open end under the tail fin
+                    if (gap < closest) (closest, told) = (gap, fish.Off(at) * 1000);
+                }
+                text += $" {(f < 0 ? "palm" : names[f])} {closest:0.0} [{told:0.0}]";
+            }
+            Object.DestroyImmediate(posed);
+        }
+        Object.DestroyImmediate(body);
+        return text;
+    }
+
+    /// `IntoHand`: a crucian and a cherry salmon from the line into the hand and let go again, every tenth of a second from the player's eye.
+    static void IntoHand()
+    {
+        (Wide, High, Columns) = (640, 400, 6);
+        foreach (var (kind, kg, name) in new[] { ("붕어", 0.15f, "crucian"), ("산천어", 0.2f, "masu") })
+            Run(() =>
+            {
+                Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable");
+                Step(1);
+                Land(kind, kg);
+                for (int i = 0; i < 18; i++) { Step(0.1f); Seen(Eyes); }
+                Sheet($"in-{name}");
+                Step(1.5f);
+                angler.Reel = true; Step(Dt); angler.Reel = false;
+                Step(1.8f);
+                for (int i = 0; i < 42; i++) { Step(0.1f); Seen(Eyes); }
+                Sheet($"go-{name}");
+            });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
+    /// `Freed`: a trout let go with both hands, every 0.15 s.
+    static void Freed()
+    {
+        (Wide, High, Columns) = (640, 400, 6);
+        Run(() =>
+        {
+            Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable");
+            Step(1);
+            Land("무지개송어", 1.2f); Step(3.3f);
+            angler.Reel = true; Step(Dt); angler.Reel = false;
+            for (int i = 0; i < 54; i++) { Step(0.15f); Seen(Eyes); }
+            Sheet("go-rainbow");
+        });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
+    /// `Upstream`: a masu held in the water with its head every way a brook may come from, degrees to the right of straight ahead.
+    static void Upstream()
+    {
+        (Wide, High, Columns) = (640, 400, 6);
+        Run(() =>
+        {
+            Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable");
+            Step(1);
+            foreach (int way in new[] { 0, 45, 90, 105, 135, 180, -150, -120, -90, -60, -40, -20 })
+            {
+                Land("산천어", 0.2f); Step(3.3f);
+                angler.Reel = true; Step(Dt); angler.Reel = false;
+                var ahead = Vector3.ProjectOnPlane(Of<Vector3>(angler, "bank") - player.transform.position, Vector3.up).normalized;
+                foreach (string s in new[] { "going", "headed" }) Set(angler, s, Quaternion.Euler(0, way, 0) * ahead);
+                Set(angler, "fits", way is > -35 and < 110);
+                Step(3.3f); Seen(Eyes); Step(6);
+            }
+            Sheet("upstream");
+        });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
+    /// `Soaked`: the arms as a masu is let go, with the scum that the wind lays along the shore and without it. The log has how high elbow and wrist are over the water and over the ground.
+    static void Soaked() => Run(() =>
+    {
+        Step(1); Land("산천어", 0.2f); Step(3.3f);
+        angler.Reel = true; Step(Dt); angler.Reel = false;
+        Step(1.5f);
+        var lane = Object.FindAnyObjectByType<FoamLane>().gameObject;
+        Seen(Eyes);
+        lane.SetActive(false); Seen(Eyes);
+        lane.SetActive(true);
+        Sheet("soaked");
+        var ground = Terrain.activeTerrain;
+        foreach (var arm in Of<Arm[]>(hands, "arms"))
+            foreach (string part in new[] { "upper", "fore", "hand" })
+            {
+                var at = Of<Transform>(arm, part).position;
+                Debug.Log($"HANDS {arm.name} {part}: {(at.y - Of<float>(angler, "waterAt")) * 100:0.0} cm over the water, {(at.y - ground.SampleHeight(at) - ground.transform.position.y) * 100:0.0} over the ground, in the view {cam.transform.InverseTransformPoint(at):0.00}");
+            }
+    });
+
+    /// `Casts`: the end of the loading and the throw on each rod, every tenth of a second.
+    static void Casts()
+    {
+        (Wide, High, Columns) = (640, 400, 6);
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly })
+            Run(() =>
+            {
+                Take(way); Step(1.5f);
+                if (way == Tackle.Fly) for (int stroke = 0; stroke < 2; stroke++) { angler.Hold = stroke == 0; Step(0.72f); }
+                angler.Hold = true; Step(way == Tackle.Fly ? 0.1f : 0.8f);
+                for (int i = 0; i < 6; i++) { Step(0.1f); Seen(Eyes); }
+                angler.Hold = false;
+                for (int i = 0; i < 12; i++) { Step(0.1f); Seen(Eyes); }
+                Sheet("cast-" + way.ToString().ToLower());
+            });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
+    /// `Ladle`: the bowl held beside the fire, not over it, while it is filled, from two sides of the hearth, and the first spoonful.
+    static void Ladle()
+    {
+        Directory.CreateDirectory(folder);
+        Camp();
+        CampLifeCheck.Burn();
+        var pot = player.GetComponent<Kettle>().pot;
+        pot.Sim.Fill(); pot.Hang(); pot.Sim.Add(Food.Mushroom); Play(150);
+        Stand(Hearth + new Vector3(-0.62f, 0, -0.66f), pot.transform.position + Vector3.up * 0.1f);
+        Look("국 뜨기", () => Play(1.3f, use: true));
+        Play(1.5f);
+        Look("국 떠먹기", () => { Play(0.1f, hold: true); Play(0.65f); });
+        Play(1);
+        for (int i = 0; i < 6; i++) { Play(0.1f, hold: true); Play(1.7f); }
+        if (!pot.Sim.Edible) { pot.Sim.Fill(); pot.Sim.Add(Food.Mushroom); Play(150); }
+        Stand(Hearth + new Vector3(0.7f, 0, -0.7f), pot.transform.position + Vector3.up * 0.1f);
+        Look("국 뜨기, 오른쪽에서", () => Play(1.3f, use: true));
+    }
     /// The fire burns well and the player stands an arm's length and a half beside it.
     static void Kindled()
     {

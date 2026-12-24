@@ -8,7 +8,10 @@ public static class Goals
     public struct Now
     {
         public bool cast, afloat, shallow, fight, held, bag, roasting, log, laid, bare, lit, ate, bait, night, slept, rod, boat, brook, riffle, nearing, hearth; // brook: at a deep pool of it; riffle: beside it where it is shallow; afloat: a line is out; shallow: it lies where nothing bites; fight: a fish is on the line; held: one is in the hands or on its way there; bag: a fish to cook, also the one over the fire; log: in the hands or on the fire; laid: on the fire; bare: none left on the pile; rod: another than the float rod was taken; brook: one stands by it; nearing: half way there; hearth: one stands at the fire
+        public bool away; // from any water one could cast into
+        public bool dry; // the rig has come down on land
         public bool lost; // the lure rod's line ends in nothing
+        public int spares; // lures in the pocket
         public bool nymph; // the sinking fly on its line
         public bool aboard, rowing, over, moored; // one sits in the boat; with the oars in the hands; over water where fish bite; on its anchor
         public int lamp; // the lantern: 0 in the camp, 1 in the hand, 2 set down at the water
@@ -29,6 +32,8 @@ public static class Goals
 
     /// How the rod in the hand is cast, and what to do with its line in the water: the float is watched, the fly left to drift, the lure wound in.
     static string Throw(Now s) => s.way == 1 ? "왼쪽 버튼을 누르고 하나, 둘 센 뒤 놓아 던지기" : "왼쪽 버튼을 1초쯤 눌렀다 놓아 던지기";
+    /// Before the cast: nobody throws from the tent. The key was named 18 m from the water, and whoever pressed it there had the float on the grass and was told to watch it.
+    static string Out(Now s) => s.dry ? "물에 닿지 않았다. 오른쪽 버튼으로 끝까지 감고, " + (s.away ? "물가까지 걸어가 던지기" : "물을 보고 다시 던지기") : s.away ? "W  앞으로 걷기   물가에 닿으면 던지기" : null;
     static string Fish(Now s) => s.way switch
     {
         1 => s.nymph ? "저절로 흐르게 두다가, 털뭉치가 멈칫하면 바로 왼쪽 버튼으로 채기" : "저절로 흐르게 두다가, 물이 튀며 파리가 사라지면 한 박자 쉬고 왼쪽 버튼으로 채기",
@@ -40,11 +45,12 @@ public static class Goals
     {
         ("fight", "", s => s.fight, _ => false, _ => "물고기 끌어오기", _ => "오른쪽 버튼  감기   세게 달아날 때는 손 떼기"),
         ("held", "", s => s.held, _ => false, _ => "잡은 물고기를 챙기거나 놓아주기", _ => "챙긴 물고기는 모닥불에서 구워 먹습니다"),
+        ("spare", "", s => s.lost && s.spares > 0, _ => false, _ => "새 루어 달기", s => $"휠  주머니에서 꺼내 달기   여벌 {s.spares}개"),
         ("lure", Rest, s => s.lost, _ => false, _ => "새 루어 달기", _ => "낚싯대 받침에 걸린 루어를 보고 E"),
         ("boat out", "섬", s => s.aboard && !s.fight, s => s.boat, s => s.over ? "배를 세우고 낚시하기" : "섬 쪽으로 노 저어 나가기", s =>
             !s.over ? s.rowing ? "W  앞으로   A D  돌기   S  멈추기, 뒤로" : "W  노 잡고 젓기" : s.rowing ? "W에서 손을 떼고, 배가 느려지면 E  노 거두기" : s.moored ? Throw(s) : "앞을 보고 E  닻 내리기"),
-        ("cast", Bank, _ => true, s => s.cast || s.fish > 0, s => $"물가에 서서 {(s.way == 1 ? "파리를" : s.way == 2 ? "루어를" : "찌를")} 던지기", s => s.way == 1 ? Throw(s) : "왼쪽 버튼을 1초쯤 눌렀다 놓기"),
-        ("first", Bank, _ => true, s => s.fish > 0, _ => "첫 물고기 낚기", s => s.shallow ? "여기는 얕아 물지 않는다. 오른쪽 버튼으로 끝까지 감아, 더 멀리 던지기" : s.afloat ? Fish(s) : Throw(s)),
+        ("cast", Bank, _ => true, s => s.cast || s.fish > 0, s => $"물가에 서서 {(s.way == 1 ? "파리를" : s.way == 2 ? "루어를" : "찌를")} 던지기", s => Out(s) ?? (s.way == 1 ? Throw(s) : "왼쪽 버튼을 1초쯤 눌렀다 놓기")),
+        ("first", Bank, _ => true, s => s.fish > 0, _ => "첫 물고기 낚기", s => s.shallow ? "여기는 얕아 물지 않는다. 오른쪽 버튼으로 끝까지 감고, 왼쪽 버튼을 더 오래 눌러 던지기" : s.afloat ? Fish(s) : Out(s) ?? Throw(s)),
         ("chop", Block, s => s.bag && !s.ate && !s.lit && !s.log && s.bare, s => !s.bare, _ => "통나무를 쪼개 장작 만들기", _ => "도끼가 박힌 나무토막을 보고 E"),
         ("log", Pile, s => s.bag && !s.ate && !s.lit, s => s.log || s.lit, _ => "장작더미에서 장작 가져오기", _ => "장작더미를 보고 E"),
         ("fire", Fire, s => s.bag && !s.ate, s => s.lit, _ => "모닥불에 불 피우기", s => s.laid ? "모닥불을 보고 E  불 붙이기" : "모닥불을 보고 E로 장작을 넣고, 다시 E로 불 붙이기"),
@@ -86,6 +92,7 @@ public static class Goals
                 : s.boat ? s.rowing ? default : ("boat back", $"돌아갈 때는 W로 노를 잡아 {(s.night ? "" : "빨간 담요가 걸린 ")}물가로 저어 가고, 배가 느려지면 E로 내립니다")
                 : !alone || !s.over || s.moored ? default
                 : s.rowing ? ("boat stop", "여기쯤이면 물고기가 있다. W에서 손을 떼고, 배가 느려지면 E로 노를 거두세요") : ("boat moor", "앞을 보고 E를 누르면 닻을 내린다. 닻이 없으면 배가 바람에 떠내려갑니다");
+        if (alone && goal == "cast" && s.away && !s.dry) return ("to water", "호수 물가까지 걸어가 물을 보고 서면 낚싯대를 던질 수 있습니다");
         if (alone && s.hearth && goal == "boat") return ("boat here", "물가에 배가 있다. 배를 보고 E를 누르면 밀고 타서, 섬까지 저어 갈 수 있습니다");
         if (s.brook) return ("at 개울", s.rod ? "개울에 닿았다. 송어는 물살이 느려지는 깊은 웅덩이와 큰 돌 뒤에 선다" : "개울에 닿았다. 송어는 깊은 웅덩이에 선다. 여기서는 루어 낚싯대가 낫고, 야영지의 낚싯대 받침에 있다");
         if (s.riffle && goal == "stream") return ("shallow 개울", "여기는 얕아 물고기가 없다. 물을 거슬러 조금 올라가면 물빛이 짙은 웅덩이가 있다");

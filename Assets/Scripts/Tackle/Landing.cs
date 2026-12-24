@@ -12,8 +12,8 @@ public partial class Angler
     public bool Grasped { private get; set; }
     /// Out of the net or the water the right hand takes it first, by the root of the tail, and the left comes under it after. On the line that hand has the rod: the left goes first.
     public bool TailFirst => tailFirst && Sim.Fish == FishState.Landed;
-    /// The left hand goes to the fish.
-    public bool LeftToFish => Sim.Fish == FishState.Landed && lift >= Taken && (InHand || !TailFirst);
+    /// The left hand goes to the fish: to one on the line while it still comes up.
+    public bool LeftToFish => Sim.Fish == FishState.Landed && (InHand || !TailFirst && lift >= Taken * 0.7f);
     /// 0: the right hand reaches down over the rim of the net, 1: the fish is up in both hands. The fist that took it from above turns it upright on the way.
     public float OutOfNet => fromNet && tailFirst && Sim.Fish == FishState.Landed ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Taken, 1, lift)) : 1;
     /// How far the body bends down to the fish, metres.
@@ -84,7 +84,7 @@ public partial class Angler
         else
         {
             float up = Mathf.SmoothStep(0, 1, lift / Taken);
-            fish.Hang(Vector3.Lerp(Sim.FishPosition, eye.TransformPoint(Hung), up) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(up * Mathf.PI)), eye.position, dt, Who.nature.wriggle * (lift < Taken ? 1 : 0.3f), Eel); // in the boat over the rail; still when the hand is there
+            fish.Hang(Vector3.Lerp(Sim.FishPosition, eye.TransformPoint(Hung), up) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(up * Mathf.PI)), eye.position, dt, Who.nature.wriggle, Eel, OneHand, LeftToFish); // in the boat over the rail; still when the hand is on its way
         }
         (Cradle, Stem) = (body.TransformPoint(0, 0, Belly), fish.Stem);
         Bowed = Mathf.MoveTowards(Bowed, TailFirst && lift >= Taken * 0.7f ? Mathf.Clamp(eye.position.y - 0.72f - Stem.position.y, 0, 0.9f) : 0, dt * 2.2f);

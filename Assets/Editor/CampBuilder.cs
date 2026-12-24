@@ -596,7 +596,7 @@ public static class CampBuilder
         foreach (var r in looks)
         {
             int level = looks.Length == 1 ? 0 : r.name[^1] - '0'; // a lone mesh is named after its file
-            r.sharedMaterials = r.sharedMaterials.Select(m => Dress(name is "garlic_bunch" or "garlic_loose" && m.name.StartsWith("garlic") ? "cut" : name == "bilberries" ? "wildberry" : m.name)).ToArray();
+            r.sharedMaterials = r.sharedMaterials.Select(m => Dress(name is "garlic_bunch" or "garlic_loose" && m.name.StartsWith("garlic") ? "cut" : name == "bilberries" ? "wildberry" : name == "bundle" && m.name.StartsWith("branch") ? "kindling" : m.name)).ToArray();
             if (name == "ash") r.shadowCastingMode = ShadowCastingMode.Off; // it lies on the ground
             lods[level] = new LOD(level == looks.Length - 1 ? until[2] : until[level], new Renderer[] { r });
             if (level == looks.Length - 1) hull = r.GetComponent<MeshFilter>().sharedMesh;
@@ -631,7 +631,7 @@ public static class CampBuilder
             "cord" or "rope" => Skin(name, "cord", white, 1),
             "ash" => Skin(name, name, white, 0.05f), // dry as dust
             "tarp" => Skin(name, name, white, 1, cloth: true, weave: new Vector2(66, 52)),
-            "blanket" => Skin(name, name, white, 1, cloth: true, weave: new Vector2(60, 45)), // felted: its threads hardly show
+            "blanket" => Blanket(),
             "bag" or "pillow" => Skin(name, "bag", white, 1, weave: new Vector2(43, 43)),
             "mat" => Skin(name, null, new Color(0.09f, 0.115f, 0.125f), 0.22f, weave: new Vector2(9, 9)), // closed foam: the grain of its skin
             "glass" => Glass(),
@@ -651,9 +651,17 @@ public static class CampBuilder
             "petal" => Plant(name, null, null, new Color(0.85f, 0.86f, 0.82f)),
             "wildberry" => Plant(name, null, null, new Color(0.04f, 0.055f, 0.16f)),
             "bowl" => Matt(Skin(name, name, white, 1), 0.3f), // carved birch, oiled by use, not varnish (Tools/make_birch_bowl.py)
+            "pole" => Pole(),
+            "kindling" => Matt(Skin(name, "branch", new Color(0.84f, 0.77f, 0.67f), 1), 0.3f), // the bundle in the hand: as brown and dull as what lies on the needles, or the sky made pale splinters of it
             _ => Skin(name, name, white, 1),
         };
     }
+
+    /// Felted: its threads hardly show. It hangs out in wind and rain: read once RainBuilder has given it the Wet shader.
+    static Material Blanket() { var m = Skin("blanket", "blanket", Color.white, 1, cloth: true, weave: new Vector2(60, 45)); m.EnableKeyword("_SWAY"); return m; }
+
+    /// The crane over the fire is blackened: its points' red says what the smoke left of the colour (Tools/make_firewood.py). Read once RainBuilder has given it the Wet shader.
+    static Material Pole() { var m = Skin("pole", "pole", Color.white, 1); m.EnableKeyword("_SOOT"); m.DisableKeyword("_TWIGS"); return m; }
 
     internal static Material Matt(Material m, float most) { m.SetFloat("_SmoothnessRemapMax", most); return m; }
 

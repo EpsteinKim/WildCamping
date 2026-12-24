@@ -15,6 +15,8 @@
 #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
 #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/Raytracing/Shaders/RayTracingCommon.hlsl"
 float _Overcast, _CloudGlow; // see Day.cs
+float4 _Rain; // see Rain.hlsl
+static float cloudTone = 1;
 #ifndef VOLUMETRIC_CLOUD_UTILITIES_H
 #define VOLUMETRIC_CLOUD_UTILITIES_H
 
@@ -644,6 +646,17 @@ VolumetricRayResult TraceVolumetricRay(CloudRay cloudRay)
                 float3 ambientTermBottom = SampleSH9(_VolumetricCloudsAmbientProbeBuffer, float3(0, -1, 0));
                 float3 ambient = max(0, lerp(ambientTermBottom, ambientTermTop, relativeHeight));
                 ambient = lerp(ambient, max(0, Luminance(ambientTermTop)) * float3(0.93, 1, 1.1), _Overcast) + _CloudGlow * float3(1.4, 1.2, 1.25); // the night's scatteringTint makes it grey again
+                #ifndef TRACE_FOR_SKY // what is seen only: the light on the ground stays even
+                // Closed cloud from below: broad rolls across the wind, dark where they are thick and pale between, lighter towards the sun and low over the land's end. Read once a ray, where it enters the cloud.
+                UNITY_BRANCH if (_Overcast > 0)
+                {
+                    float3 at = AnimateShapeNoisePosition(rayMarchStartPS + float3(_WorldSpaceCameraPos.x, 0, _WorldSpaceCameraPos.z) * _CameraSpace), look = cloudRay.direction;
+                    float3 roll = float3(dot(at.xz, _WindDirection), 0.65 * dot(at.xz, float2(-_WindDirection.y, _WindDirection.x)), at.y) / 12000; // longer, and they ran together over the ridges like rays of the sun
+                    float finer = log2(1 + rayMarchRange.start * 3e-5 / max(look.y, 0.03)); // far off a pixel holds many of them
+                    float thick = SAMPLE_TEXTURE3D_LOD(_Worley128RGBA, s_trilinear_repeat_sampler, roll, finer) + 0.35 * SAMPLE_TEXTURE3D_LOD(_Worley128RGBA, s_trilinear_repeat_sampler, roll * 3.4, 1 + finer) - 0.99; // 0.73 is the mean of that noise
+                    cloudTone = lerp(1, 0.94 - 1.7 * thick + 0.12 * exp(-8 * max(look.y, 0)) + 0.15 * Pow4(saturate(0.5 + 0.5 * dot(look, cloudRay.envLighting.sunDirection))), _Overcast * (1 - 0.6 * saturate(_Rain.x)));
+                }
+                #endif
 
                 volumetricRay.scattering = sunColor * volumetricRay.scattering;
                 volumetricRay.scattering += ambient * volumetricRay.ambient;
@@ -745,6 +758,8 @@ void RenderClouds(uint3 traceCoord : SV_DispatchThreadID, int groupIndex : SV_Gr
         result.scattering.xyz = result.scattering.xyz * (1 - skyOpacity) + skyColor * (1 - transmittance);
     }
     #endif
+
+    result.scattering *= cloudTone; // over the haze before the cloud too: under it nothing was left of the rolls
 
     // Output the result
     _CloudsLightingTextureRW[COORD_TEXTURE2D_X(traceCoord.xy)] = result.scattering;

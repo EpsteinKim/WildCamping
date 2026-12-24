@@ -200,15 +200,18 @@ public class Day : MonoBehaviour
         // Low over the horizon the air takes the blue out of starlight, and HDRP has no glow of the air itself to make up for it: sky and lake were brown as over a town.
         sky.alphaSaturation.Override(1 - moonless * dark);
         // Eyes used to the dark find shapes where a film shows black: the deepest shade by night is lifted, what fire and moon light is not.
-        deep.shadows.value = new Vector4(1, 1, 1, 0.2f * dark);
+        deep.shadows.value = new Vector4(1, 1, 1, 0.2f * dark + 0.2f * Ease(20, 5, height) * Ease(-4, 2, height) * (1 - weather.Cloud));
+        deep.shadowsEnd.value = 0.05f + 0.1f * Ease(20, 5, height) * Ease(-4, 2, height) * (1 - weather.Cloud); // the sun low before one's eyes: what faces away from it was nearly black
         mist *= 1 - weather.Cloud;
         // Under a high sun a thin haze reaches far up, so that distant ranges turn blue; low sun keeps its glow near the water.
         float high = Ease(15, 40, height), view = Mathf.Lerp(clearView, 5000, high);
         fog.meanFreePath.value = view * Mathf.Pow(130 / view, mist) * Mathf.Lerp(1, 0.6f, weather.Rain);
+        float early = Mathf.Min(1, 2 * mist) * Ease(3, -1, height) * Ease(-17, -12, height); // mist before sunrise, from the first dawn on
         // Light bounces many times inside real mist; HDRP counts one bounce, so thick mist comes out grey without this.
         fog.tint.value = fog.albedo.value = wisps.parameters.albedo = Color.Lerp(Color.white, new Color(0.72f, 0.84f, 1), Mathf.Max(high, 0.35f * mist)) * (1 + 0.9f * mist)
-            * Color.Lerp(Color.white, new Color(0.8f, 1.15f, 1.02f), mist * Ease(3, -1, height) * Ease(-16, -9, height)); // a little blue against the first warm light; and before it, from the first dawn on, HDRP's sky lacks green, and the mist was mauve
-        fog.anisotropy.value = Mathf.Lerp(Mathf.Lerp(glare, 0.1f, high), 0.15f, mist);
+            * Color.Lerp(Color.white, new Color(0.8f, 1.15f, 1.02f), early); // a little blue against the first warm light; and before it HDRP's sky lacks green, and the mist was mauve
+        // Before sunrise it shines alike to all sides: the red low in the east, which the mountains hide, coloured the mist on that side pink.
+        fog.anisotropy.value = Mathf.Lerp(Mathf.Lerp(glare, 0.1f, high), 0.15f, mist) * (1 - early);
         fog.maximumHeight.value = Mathf.Lerp(Mathf.Lerp(hazeTop, 6000, high), 100, mist);
         wisps.gameObject.SetActive(Misty = mist > 0.02f);
         wisps.parameters.meanFreePath = 35 / Mathf.Max(mist, 0.02f);

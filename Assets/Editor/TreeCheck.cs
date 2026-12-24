@@ -120,6 +120,7 @@ public static class TreeCheck
         if (lines.Contains("ways")) File.WriteAllLines("Logs/trees/ways.txt", Along(ground.terrainData));
         foreach (var shot in lines.Where(l => l[0] != '+' && l != "ways").Take(5))
         {
+            HDCamera.GetOrCreate(cam).Reset(); // or clouds of the hour before stay in blocks along the ridges, white in the dusk
             var w = shot.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries);
             var n = w.Skip(1).Where(t => t != "alder" && t != "fire" && !t.StartsWith("cut=")).Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             var ends = (w.FirstOrDefault(t => t.StartsWith("cut="))?[4..] ?? "18,135,0").Split(',').Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
@@ -144,26 +145,7 @@ public static class TreeCheck
             cam.fieldOfView = n.Length > 3 ? n[6] : 65;
             Object.FindAnyObjectByType<Day>().Show(n[0]);
             trees.Spawn();
-            // What the running game tells the shaders of rain. Drops and curtain are asked for once: no frame ends here, and asked again they lie over each other, whiter with every picture.
-            if (Weather.Now.Wet > 0 || Shader.GetGlobalFloat("_Wetness") > 0)
-            {
-                var rain = Object.FindAnyObjectByType<Rain>();
-                void Tell(string what, params object[] with) => typeof(Rain).GetMethod(what, hidden).Invoke(rain, with);
-                var at = cam.transform.position;
-                bool first = UnityEditor.AssetDatabase.Contains(rain.puddle);
-                if (first) { rain.puddle = new Material(rain.puddle); Tell("Awake"); }
-                typeof(Rain).GetField("eye", hidden).SetValue(rain, cam.transform);
-                for (int i = 0; i < 20; i++) Tell("Chart", at);
-                if (first) Tell("Update");
-                var sky = Weather.Now;
-                var spell = Weather.Near(Day.Clock);
-                Tell("Pool", sky.Puddles);
-                Shader.SetGlobalFloat("_Wetness", sky.Wet);
-                Shader.SetGlobalVector("_Rain", new Vector4(sky.Rain, sky.Puddles, sky.Drip, sky.Steam));
-                Shader.SetGlobalVector("_RainEye", new Vector4(at.x, at.y, at.z, Shader.GetGlobalVector("_RainEye").w));
-                Shader.SetGlobalVector("_Spell", new Vector4((float)(Day.Clock - spell.Start), spell.Long, spell.Strength, sky.Steam));
-                Debug.Log($"EYES rain {sky.Rain:0.00} wet {sky.Wet:0.00} puddles {sky.Puddles:0.00} sun {sky.Sun:0.000}");
-            }
+            TellRain(cam);
             MirrorBuilder.Keep(cam); // or at both edges of the picture the water mirrors bare sky instead of the mountains
             for (int i = 0; i < 26; i++)
             {
@@ -181,8 +163,28 @@ public static class TreeCheck
             }
             Shot(w[0], 1);
             Debug.Log($"EYES {w[0]} at {cam.transform.position} {cam.transform.eulerAngles} eye set for {Light(cam):0.0} EV, sky's light {Sky(Vector3.up)} from above, {Sky(Vector3.down)} from below");
+            Debug.Log($"COVER {w[0]} {Grown(cover, cam.transform.position)}");
         }
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// What GroundCover has grown round a place, in sight or behind: pieces and triangles, the wood's floor by itself.
+    static string Grown(GroundCover cover, Vector3 from)
+    {
+        var cells = (System.Collections.IDictionary)typeof(GroundCover).GetField("cells", (System.Reflection.BindingFlags)36).GetValue(cover);
+        var (pieces, faces) = (new int[cover.plants.Length], new long[cover.plants.Length]);
+        foreach (var patch in cells.Values)
+        {
+            if (patch == null) continue;
+            var at = (Matrix4x4[][])patch.GetType().GetField("at").GetValue(patch);
+            for (int k = 0; k < at.Length; k++)
+                foreach (var m in at[k])
+                {
+                    float away = Vector3.Distance(from, m.GetPosition());
+                    if (away < GroundCover.Reach) (pieces[k], faces[k]) = (pieces[k] + 1, faces[k] + cover.plants[k].lods[away < 10 ? 0 : away < 20 ? 1 : 2].triangles.Length / 3);
+                }
+        }
+        return $"all {pieces.Sum()} pieces {faces.Sum()} triangles; floor " + string.Join(", ", Enumerable.Range(GroundCover.Floor, pieces.Length - GroundCover.Floor).Select(k => $"{cover.plants[k].lods[0].name} {pieces[k]}/{faces[k]}"));
     }
 
     /// The sky's soft light on a face turned that way, red green blue, before Day raises it.
@@ -332,7 +334,7 @@ public static class TreeCheck
             cam.transform.SetPositionAndRotation(At(k * 4), Quaternion.LookRotation(new Vector3(to.x - from.x, 0, to.y - from.y)));
             trees.Spawn();
             if (k == 0) { Object.DestroyImmediate(Draw(16)); continue; }
-            var all = trees.GetComponentsInChildren<LODGroup>().Select(g => (g, was: Level(g, g.GetLODs(), At(k * 4 - n[5])), now: Level(g, g.GetLODs(), At(k * 4)))).ToArray();
+            var all = trees.GetComponentsInChildren<LODGroup>().Concat(Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.None).Where(g => g.name == "Alder")).Select(g => (g, was: Level(g, g.GetLODs(), At(k * 4 - n[5])), now: Level(g, g.GetLODs(), At(k * 4)))).ToArray();
             var back = At(k * 4) - At(k * 4 - n[5]); // the trees that much further off
             foreach (var t in all) t.g.localReferencePoint += t.g.transform.InverseTransformVector(back);
             var a = Draw(4);
@@ -364,6 +366,68 @@ public static class TreeCheck
         for (int i = 0; i < worst.Count; i++) { sheet.SetPixels(i * cell, 2 * cell, cell, 2 * cell, worst[i].before); sheet.SetPixels(i * cell, 0, cell, 2 * cell, worst[i].after); Debug.Log($"STEP {i + 1}: {worst[i].jump:0} {worst[i].what}"); }
         File.WriteAllBytes($"{folder}/{w[0]}-steps.jpg", sheet.EncodeToJPG(92));
         foreach (var (kind, sum) in kinds.OrderByDescending(p => p.Value.jump)) Debug.Log($"STEP KIND {kind}: {sum.count} trees, {sum.jump:0} in all");
+        Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// Do an alder's leaves blink in a strong wind? Eight frames some 0.05 s apart, 4 and 15 m from one, with the leaves shrinking away edge-on (above) and without (below). A pixel blinks if it leaps in one frame and is back in the next.
+    public static void Flutter()
+    {
+        Remake();
+        Open();
+        Maps();
+        const int wide = 1600, high = 900, cell = 400;
+        cam.targetTexture = rt = new RenderTexture(wide, high, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.fieldOfView = 65;
+        cam.transform.SetParent(null);
+        var plain = cam.GetComponent<HDAdditionalCameraData>();
+        (plain.antialiasing, plain.allowDynamicResolution) = (HDAdditionalCameraData.AntialiasingMode.SubpixelMorphologicalAntiAliasing, false); // nothing smooths over time: worse than in the game
+        Object.FindAnyObjectByType<Day>().Show(12);
+        Object.FindAnyObjectByType<Wind>().Blow(12);
+        trees.Spawn();
+        var alder = Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.InstanceID).Where(l => l.name == "Alder").OrderBy(l => l.transform.position.x).ThenBy(l => l.transform.position.z).ElementAt(10).transform;
+        var leaves = alder.GetComponentsInChildren<Renderer>().SelectMany(r => r.sharedMaterials).First(m => m.name == "leafy_leaf");
+        float own = leaves.GetFloat("_Thickness");
+        var way = Vector3.ProjectOnPlane(new Vector3(1036, 0, 52) - alder.position, Vector3.up).normalized;
+        // Outside the running game HDRP stops the shaders' clock, but for a camera that belongs to a preview.
+        const System.Reflection.BindingFlags hidden = (System.Reflection.BindingFlags)36;
+        var preview = new GameObject("clock").AddComponent<Camera>();
+        (preview.enabled, preview.cameraType) = (false, CameraType.Preview);
+        var eye = HDCamera.GetOrCreate(cam);
+        typeof(HDCamera).GetField("m_parentCamera", hidden).SetValue(eye, preview);
+        foreach (float away in new[] { 4f, 15f })
+        {
+            cam.transform.position = alder.position + way * away + Vector3.up * 1.65f;
+            cam.transform.LookAt(alder.position + Vector3.up * 3);
+            var sheet = new Texture2D(cell * 8, cell * 2, TextureFormat.RGB24, false);
+            foreach (bool shrinks in new[] { true, false })
+            {
+                leaves.SetFloat("_Thickness", shrinks ? own : 0.501f);
+                var frames = new List<Color[]>();
+                for (int i = -12; i < 8; i++)
+                {
+                    if (i == -12) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
+                    typeof(HDCamera).GetProperty("animateMaterialsTime", hidden).SetValue(eye, 40 + i * 0.05f);
+                    typeof(HDCamera).GetProperty("animateMaterialsTimeLast", hidden).SetValue(eye, 39.95f + i * 0.05f);
+                    cam.Render();
+                    if (i < 0) continue;
+                    RenderTexture.active = rt;
+                    sheet.ReadPixels(new Rect(wide / 2 - cell / 2, high / 2 - cell / 2, cell, cell), i * cell, shrinks ? cell : 0);
+                    RenderTexture.active = null;
+                    frames.Add(sheet.GetPixels(i * cell, shrinks ? cell : 0, cell, cell));
+                }
+                int blinks = 0, leaps = 0;
+                for (int i = 1; i < 7; i++) for (int p = 0; p < cell * cell; p++)
+                {
+                    float a = frames[i - 1][p].grayscale, b = frames[i][p].grayscale, c = frames[i + 1][p].grayscale;
+                    if (Mathf.Abs(b - a) < 0.15f) continue;
+                    leaps++;
+                    if (Mathf.Abs(c - a) < 0.05f) blinks++;
+                }
+                Debug.Log($"FLUTTER {away} m, {(shrinks ? "shrinking" : "as they are")}: leaps {100f * leaps / 6 / cell / cell:0.00} %, of them back at once {100f * blinks / 6 / cell / cell:0.00} %");
+            }
+            leaves.SetFloat("_Thickness", own);
+            File.WriteAllBytes($"{folder}/flutter-{away}.jpg", sheet.EncodeToJPG(93));
+        }
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
     }
 
@@ -694,5 +758,28 @@ public static class TreeCheck
         var band = image.GetPixels(0, (int)(rt.height * 0.52f), rt.width, (int)(rt.height * 0.16f));
         Debug.Log($"TREES {name}: band {band.Average(c => c.r) * 255:0} {band.Average(c => c.g) * 255:0} {band.Average(c => c.b) * 255:0}");
         Object.DestroyImmediate(image);
+    }
+
+    /// What the running game tells the shaders of rain. Drops and curtain are asked for once: no frame ends here, and asked again they lie over each other, whiter with every picture.
+    internal static void TellRain(Camera cam)
+    {
+        const System.Reflection.BindingFlags own = (System.Reflection.BindingFlags)36;
+        if (Weather.Now.Wet <= 0 && Shader.GetGlobalFloat("_Wetness") <= 0) return;
+        var rain = Object.FindAnyObjectByType<Rain>();
+        void Tell(string what, params object[] with) => typeof(Rain).GetMethod(what, own).Invoke(rain, with);
+        var at = cam.transform.position;
+        bool first = UnityEditor.AssetDatabase.Contains(rain.puddle);
+        if (first) { rain.puddle = new Material(rain.puddle); Tell("Awake"); }
+        typeof(Rain).GetField("eye", own).SetValue(rain, cam.transform);
+        for (int i = 0; i < 20; i++) Tell("Chart", at);
+        if (first) Tell("Update");
+        var sky = Weather.Now;
+        var spell = Weather.Near(Day.Clock);
+        Tell("Pool", sky.Puddles);
+        Shader.SetGlobalFloat("_Wetness", sky.Wet);
+        Shader.SetGlobalVector("_Rain", new Vector4(sky.Rain, sky.Puddles, sky.Drip, sky.Steam));
+        Shader.SetGlobalVector("_RainEye", new Vector4(at.x, at.y, at.z, Shader.GetGlobalVector("_RainEye").w));
+        Shader.SetGlobalVector("_Spell", new Vector4((float)(Day.Clock - spell.Start), spell.Long, spell.Strength, sky.Steam));
+        Debug.Log($"EYES rain {sky.Rain:0.00} wet {sky.Wet:0.00} puddles {sky.Puddles:0.00} sun {sky.Sun:0.000}");
     }
 }

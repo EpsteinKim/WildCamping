@@ -34,6 +34,26 @@ Look Hold(Texture2D colour, Texture2D normal, Texture2D mask, float tile, float3
     return k;
 }
 
+// Where the eye, looking along a face, meets its relief: seen from the side real rock hides itself behind its own knobs, while a flat picture was only squeezed together, into hair.
+// `deep`: metres from the highest knob to the deepest pit; w: how deep the eye got, 0 to 1. The height is that of Hold's picture on the plane it uses there.
+float4 Met(Texture2D mask, float tile, float deep, float3 p, float3 dx, float3 dy, float3 n, float3 V)
+{
+    float up = dot(V, n);
+    float3 d = normalize(step(0.5, abs(n) * 1.2) * (n < 0 ? -1 : 1)), t = normalize(cross(abs(d.y) > 0.9 ? float3(0, 0, 1) : float3(0, 1, 0), d)), b = cross(d, t);
+    float3 run = (n * up - V) * deep / max(up, 0.2); // along the face, from where the ray enters to where it reaches the deepest pit
+    float2 at = (float2(dot(p, t), dot(p, b)) + dot(d, float3(1.3, 2.9, 0.7))) / tile, way = float2(dot(run, t), dot(run, b)) / tile;
+    float2 gx = float2(dot(dx, t), dot(dx, b)) * 2 / tile, gy = float2(dot(dy, t), dot(dy, b)) * 2 / tile;
+    float many = floor(lerp(16, 6, up)), before = 0, last = 0, gap = 0;
+    for (float i = 0; i <= many; i++)
+    {
+        float down = i / many;
+        gap = down - 1 + SAMPLE_TEXTURE2D_GRAD(mask, STONE_SAMPLER, at + way * down, gx, gy).b;
+        if (gap >= 0) { last = i > 0 ? lerp(last, down, before / (before - gap)) : 0; break; }
+        before = gap; last = down;
+    }
+    return float4(p + run * last, last);
+}
+
 // A scanned face of the long climb, covered with the same rock as the mountain around it. The scan only gives the shape between that of the triangles and that
 // of the rock's grain, and only where it is sharp (vertex colour, see Rind.cs: red is how sharp, green is 0 in corners and 1 on edges).
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
@@ -55,7 +75,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float home = input.color.b * step(0.01, input.color.r); // the practice cliff
     float crumbs = Crumbs(_RockM, p.xz), hold = 0;
 #ifndef NO_HOLD // the wall of the fall and the stones of the spring are nobody's to climb
-    hold = saturate((10 - away) / 3) * step(home, 0);
+    hold = saturate((10 - away) / 3);
 #endif
     UNITY_BRANCH if (away < 150 && hold < 1) // farther off only Crag is left
     {
@@ -68,13 +88,21 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         k = Mix(k, b, smoothstep(lerp(0.9, 0.78, close), lerp(0.65, 0.5, close), lie.y) * saturate(0.5 + ((b.mask.b - k.mask.b) * 0.55 + (near.r - near.b) * 0.25) / 0.14));
     }
     UNITY_BRANCH if (away > 8) k = Afar(k, Crag(p, sx, sy, lie, Broken(p, wide, near), away), 0.25 * SAMPLE_TEXTURE2D_LOD(_RockD, STONE_SAMPLER, 0.5, 12).rgb + 0.8 * SAMPLE_TEXTURE2D_LOD(_CliffD, STONE_SAMPLER, 0.5, 12).rgb, away, 8);
+    float4 seen = float4(p, 0);
+    float broad = 0.5, slant = 0; // slant: 1 where a face is seen nearly along itself: there even the relief ran together into strands, and the pattern fades
     // The mountain's two pictures are soft in one and drawn out along the beds in the other: under the hands they were hair and smoke.
     UNITY_BRANCH if (hold > 0)
     {
-        Look h = Hold(_HoldD, _HoldN, _HoldM, 1.8, p, sx, sy, lie), large = Hold(_HoldD, _HoldN, _HoldM, 6.7, p + 2.3, sx, sy, lie); // the large one breaks up how often the small one repeats
+        float up = dot(V, lie), pit = 1, deep = 0.04 * saturate(up / 0.25) * saturate((5 - away) / 2) * saturate((0.9 - up) / 0.2);
+        UNITY_BRANCH if (deep > 0 && up > 0) seen = Met(_HoldM, 1.8, deep, p, sx, sy, lie, V);
+        pit = lerp(1, 1.3 - 0.75 * seen.w, saturate(deep / 0.03)); // the knobs stand in the light, between them it is dark
+        Look h = Hold(_HoldD, _HoldN, _HoldM, 1.8, seen.xyz, sx, sy, lie), large = Hold(_HoldD, _HoldN, _HoldM, 6.7, seen.xyz + 2.3, sx, sy, lie); // the large one breaks up how often the small one repeats
+        slant = saturate((0.34 - up) / 0.24);
+        h.colour = lerp(h.colour, float3(0.29, 0.28, 0.25), 0.6 * slant); h.slope *= 1 - 0.5 * slant;
         h.colour *= 0.5 * lerp(1, large.colour / float3(0.29, 0.28, 0.25), 0.9);
         h.colour *= lerp(1, float3(0.85, 0.5, 0.36), saturate((0.48 - large.mask.b + (near.r - near.b) * 0.5) * 3.5) * 0.8); // iron and dirt gather where it is low, as red as the mountain beside it
-        h.slope += large.slope * 0.6; h.mask.g *= large.mask.g;
+        broad = large.mask.b;
+        h.slope += large.slope * 0.6; h.mask.g *= large.mask.g * min(1, pit); h.colour *= pit;
         crumbs = lerp(crumbs, (h.mask.b + large.mask.b - 1) * 0.8, hold); // from above the snow's edge was drawn out down the steep faces
         k = Mix(k, h, hold);
     }
@@ -84,7 +112,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // The practice cliff is of the same stone as the boulders at its foot (blue; make_cliff_back.py).
     k.colour = lerp(k.colour, Grey(k.colour) * float3(1.09, 1.07, 1.03), 0.95 * home);
     // The practice cliff's own scan is soft and blotched seen from near: the relief of the stone gives it its edges back.
-    float practice = home * saturate((16 - away) / 8);
+    float practice = home * saturate((16 - away) / 8) * (1 - hold);
     UNITY_BRANCH if (practice > 0)
     {
         float4 g = Grain(_CliffN, _CliffM, 1.3, p, sx, sy, lie);
@@ -96,9 +124,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     UNITY_BRANCH if (grain > 0 && hold > 0)
     {
         // The same picture at a quarter of its size: crystals and the rims of the lichen.
-        Look f = Hold(_HoldD, _HoldN, _HoldM, 0.47, p + 0.7, sx, sy, lie);
+        Look f = Hold(_HoldD, _HoldN, _HoldM, 0.47, seen.xyz + 0.7, sx, sy, lie);
         k.slope += f.slope * grain;
-        k.colour *= lerp(1, Grey(f.colour) / 0.28, 0.75 * grain) * (1 + (f.mask.b - 0.5) * 0.4 * grain);
+        k.colour *= lerp(1, Grey(f.colour) / 0.28, 0.75 * grain * (1 - 0.7 * slant)) * (1 + (f.mask.b - 0.5) * 0.4 * grain);
         k.mask.b = lerp(k.mask.b, (k.mask.b + f.mask.b) * 0.5, 0.6 * grain);
     }
     else UNITY_BRANCH if (grain > 0)
@@ -118,14 +146,24 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Corners hold dirt, edges are worn bright.
     k.colour *= lerp(lerp(0.62, 0.8, home), lerp(1.2, 1.1, home), saturate(lerp(edge, 0.62, far * 0.8) + (k.mask.b - 0.5) * 0.3));
     // Earth gathers in the hollows on top of the practice cliff.
-    float hollow = home * smoothstep(0.62, 0.4, edge + (k.mask.b - 0.5) * 0.5 + (near.r - 0.5) * 0.4) * smoothstep(0.5, 0.8, n.y);
+    // Not on the back of a sheet: turned to the eye it passed for the floor of a hollow, and every slit between two scans was black with earth and moss.
+    bool back = !input.isFrontFace;
+    float hollow = back ? 0 : home * smoothstep(0.62, 0.4, edge + (k.mask.b - 0.5) * 0.5 + (near.r - 0.5) * 0.4) * smoothstep(0.5, 0.8, n.y);
     k.colour = lerp(k.colour, float3(0.052, 0.041, 0.028) * (0.5 + k.mask.b), 0.8 * hollow);
     float3 rough = normalize(lerp(lerp(n, surfaceData.normalWS, sharp * 0.85), whole, far * 0.7));
     float3 facing = normalize(rough - (k.slope - rough * dot(rough, k.slope)) * 1.2);
-    Grow(k, 0.35 + 0.6 * hollow, facing, n, p, near, open);
+    if (!back) Grow(k, 0.35 + 0.6 * hollow, facing, n, p, near, open);
 
+    // Where two scans run through each other (vertex alpha, see Joints in Rind.cs) the rock is cracked: a dark joint, now a finger wide, now a hair, instead of a cut.
+    UNITY_BRANCH if (hold > 0 && home == 0 && input.color.a < 0.99)
+    {
+        float off = (input.color.a - 0.5) * 0.32, steep = length(float2(ddx(off), ddy(off)) / max(1e-6, float2(length(sx), length(sy)))); // how fast the two part: where they run side by side whole faces were black
+        off = off / max(steep, 0.2) + (k.mask.b - 0.5) * 0.016;
+        float wide = lerp(-0.012, 0.007, smoothstep(0.35, 0.65, broad)), open_ = smoothstep(wide + 0.014, wide, off) * smoothstep(0.2, 0.45, steep) * hold;
+        k.colour *= lerp(1, 0.3, open_); k.mask.g *= lerp(1, 0.4, open_);
+    }
     float snow = smoothstep(540, 900, p.y + (near.r - 0.5) * 160), up = facing.y * 0.4 + n.y * 0.6;
-    float white = smoothstep(0, 0.16, snow * 0.42 + up - 1.02 + crumbs * 0.35 - k.mask.b * 0.1) * step(0.01, snow);
+    float white = smoothstep(0, 0.16, snow * 0.42 + up - 1.02 + crumbs * 0.35 - k.mask.b * 0.1 - 0.5 * hold * saturate(input.color.g - 0.6)) * step(0.01, snow);
     surfaceData.baseColor = lerp(saturate(k.colour * lerp(0.72, 1, open)), lerp(0.82, 0.62 + 0.2 * k.mask.b, hold), white);
     surfaceData.perceptualSmoothness = lerp(k.mask.r * 0.35, 0.3, white);
     surfaceData.ambientOcclusion = lerp(k.mask.g * saturate(0.55 + edge), 1, white) * lerp(0.45, 1, open);

@@ -40,7 +40,7 @@ public class Kettle : Chore
         base.Begin(owner);
         block = new MaterialPropertyBlock();
         onPot = new HandHold(pot.transform, new Vector3(0, 0.245f, 0), Vector3.left, new Vector3(0, 1, -0.25f), 0.004f) { Turns = 100 }; // the bail turns in the fist
-        onBowl = new HandHold(bowl, Vector3.zero, new Vector3(0.6f, 0, 0.8f)); // carried on the open palm: the wall opens too wide for a thumb round it
+        onBowl = HandHold.Pinch(bowl, Vector3.zero, new Vector3(-0.8f, 0, 0.6f), Vector3.down, Grips.Bowl); // it stands in the palm, the thumb on its rim
         onSpoon = new HandHold(spoon, new Vector3(0, 0.012f, -0.2f), Vector3.back, new Vector3(1, 0.2f, 0), 0.007f);
         Show(bowl, false); Show(spoon, false); Show(stream, false);
         Show(bowlBroth.transform, false);
@@ -261,7 +261,7 @@ public class Kettle : Chore
         // Between spoonfuls the bowl waits at the lower edge of the view; it comes up for the ladle and for each spoonful.
         float raised = act == Act.Ladle ? 1 : act == Act.Sip ? Ease(0, 0.4f, t) * (1 - Ease(0.95f, 1.5f, t)) : 0;
         (camper.Held[0], camper.Held[1]) = (onBowl, onSpoon);
-        bowlHeld.Hold(dt, away ? new Vector3(-0.2f, -0.75f, 0.35f) : Vector3.Lerp(new Vector3(-0.1f, -0.4f, 0.46f), new Vector3(-0.05f, -0.27f, 0.37f), raised), Quaternion.Euler(0, 20, 0), 0.5f);
+        bowlHeld.Hold(dt, away ? new Vector3(-0.2f, -0.75f, 0.35f) : Vector3.Lerp(new Vector3(-0.17f, -0.4f, 0.44f), act == Act.Ladle ? new Vector3(-0.25f, -0.31f, 0.34f) : new Vector3(-0.13f, -0.28f, 0.35f), raised), Quaternion.Euler(0, 20, 0), 0.5f); // while it is filled beside the fire: before the body the fingers were in the flames
         var inBowl = bowl.TransformPoint(0.012f, 0.032f, -0.008f);
         if (act == Act.Ladle)
         {

@@ -8,7 +8,9 @@ if __name__=='__main__':
         for f in F: k=g.part(f,np.array(X[f]),(T,W)); print('PART',nm,f,round(k[0],2))
         sc=view.scene(700,32,.55); sk=skinmat(); co=view.mat('c',(.42,.27,.14),.8); dk=view.mat('d',(.05,.05,.06),.4); Pz=pose({k:np.array(v) for k,v in X.items() if k in F}); q,_=R.skin(Pz); keep=R.v; R.v=R.v+pressed(g,(T,W),q,Pz); q,_=R.skin(Pz); R.v=keep; o=view.mesh('h',back(q@T.T+W),R.polys,sk); o.data.uv_layers.new(name='UVMap').data.foreach_set('uv',uv.astype(np.float32).ravel())
         l0,l1=(max(g.span[0],-.12),min(g.span[1],.28)); z=np.linspace(l0,l1,40); 
-        if isinstance(g,Body):
+        if isinstance(g,Bowl):
+            c=np.linspace(0,2*np.pi,49)[:-1]; w=np.concatenate([Bowl.WALL[:-1],Bowl.WALL[-2:1:-1]*(1,1)-(.0045,-.004)]); w[-1:]=((.0,.007),); view.mesh('bowl',back(np.array([(r*np.cos(a),-h,r*np.sin(a)) for r,h in w for a in c])),[(i*48+k,i*48+(k+1)%48,(i+1)*48+(k+1)%48,(i+1)*48+k) for i in range(len(w)-1) for k in range(48)],co,False)
+        elif isinstance(g,Body):
             t=np.linspace(0,2*np.pi,49)[:-1]; e=np.stack([np.sign(np.cos(t))*np.abs(np.cos(t))**(2/2.4)*g.w,np.sign(np.sin(t))*np.abs(np.sin(t))**(2/2.4)*g.h],1)@g.A+g.c; l0,l1=(-.12,.12); view.mesh('fish',back(np.array([(x,y,l) for l in (l0,l1) for x,y in e])),[(i,(i+1)%48,48+(i+1)%48,48+i) for i in range(48)]+[tuple(range(48)),tuple(range(48,96))],co,False)
         else:
           for a,b in zip(z[:-1],z[1:]): view.rod(back(np.zeros(3)),back(np.array((0,0,1.))),float(g.radius(np.array([a]))[0]),a,b,co)

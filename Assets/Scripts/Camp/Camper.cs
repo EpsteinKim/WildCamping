@@ -557,7 +557,7 @@ public class Camper : MonoBehaviour
     public const float RakedFromMiddle = 0.33f;
     /// The raked bed is about a third as wide as the heap FireSim.HeatAt knows, so its heat falls off over as much shorter a way. At the height the fish begins with it cooks as 0.45 m over the heap (CookingTests).
     const float Raked = 2.8f;
-    const float Lowest = -0.05f, Highest = 0.24f;
+    const float Lowest = -0.05f, Highest = 0.12f; // from 0.14 on the tail leaves the top of the view
 
     /// Shows how far a fish is and what was bitten off. `box` is the whole mesh; the bones appear with the first bite.
     public static void Paint(MaterialPropertyBlock block, Renderer fish, CookingSim sim, Bounds box, Vector3 spine, Vector4 eaten, Renderer bones)

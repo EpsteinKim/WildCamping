@@ -800,7 +800,10 @@ public static partial class WalkCheck
     public static void EveningBare() => Through(0);
 
     /// From the first fish kept to the first meal and the notebook, by one who does what the words say and nothing else; then a second fish over a fire that burns low. Tools/unity.sh WalkCheck.FirstMeal "WALKED". The words with their seconds are in the log ("WALK line", "WALK corner").
-    public static void FirstMeal()
+    public static void FirstMeal() => Meal(true);
+    /// Only its beginning: the fish over a fresh fire, and the wheel all the way up. Tools/unity.sh WalkCheck.FreshFire "WALKED".
+    public static void FreshFire() => Meal(false);
+    static void Meal(bool whole)
     {
         (W, H) = (2560, 1440);
         Begin(18.1f);
@@ -818,7 +821,8 @@ public static partial class WalkCheck
         Walk(fire, 1.6f); Look(fire + Vector3.up * 0.2f); Play(5); Said("before the hearth");
         if (camper.fire.Sim.Logs.Count == 0) Wood();
         Await("불 붙이기", 20); Play(0.1f, true); Play(3); Said("matches"); if (!Await("물고기 굽기", 12)) { Look(fire + Vector3.up * 0.2f); Await("물고기 굽기", 12); } Play(0.1f, true); Play(2); Said("on the stick");
-        Play(8); Shot("m1-held"); Wheel(10); Play(8); Heat("raised by ten notches"); Shot("m2-high"); Wheel(-10); Play(8); Heat("back again");
+        if (!whole) { Shot("m0-fresh"); Heat("fresh"); }
+        Play(8); Shot("m1-held"); Wheel(10); Play(8); Heat("raised by ten notches"); Shot("m2-high"); if (!whole) { Play(25); Heat("half a minute on"); Shot("m3-later"); Debug.Log($"WALKED {Path.GetFullPath(folder)}"); return; } Wheel(-10); Play(8); Heat("back again");
         Grill(null);
         Until(() => camper.Cooking == null, 12); Step("eaten");
         for (int i = 0; i < 8; i++) { Play(4); Said("after the meal"); if (line.Contains("수첩")) break; }
@@ -993,7 +997,9 @@ public static partial class WalkCheck
     static Vector2 Flat(Vector3 p) => new(p.x, p.z);
 
     static void Wheel(int notches) { for (int i = 0; i < Mathf.Abs(notches); i++) { wheel = Mathf.Sign(notches); Play(Dt * 0.5f); } }
-    static void Heat(string what) { var c = camper.Cooking; Step($"{what}: " + (c == null ? "no fish" : $"left {c.Left.Cooked:0.00} {c.Left.Temperature:0} C, right {c.Right.Cooked:0.00} brown {c.Right.Brown:0.00} {c.Right.Temperature:0} C, {(bool)Of(camper, "beyond")} beyond, lift {(float)Of(camper, "lift"):0.00}, flame {camper.fire.Sim.Flame:0.00} coals {camper.fire.Sim.Coals:0.00}, fish {((Transform)Of(camper, "fish")).GetComponent<Renderer>().bounds.center - camper.fire.transform.position}")); }
+    static void Heat(string what) { var c = camper.Cooking; Step($"{what}: " + (c == null ? "no fish" : $"left {c.Left.Cooked:0.00} {c.Left.Temperature:0} C, right {c.Right.Cooked:0.00} brown {c.Right.Brown:0.00} {c.Right.Temperature:0} C, {(bool)Of(camper, "beyond")} beyond, lift {(float)Of(camper, "lift"):0.00}, flame {camper.fire.Sim.Flame:0.00} coals {camper.fire.Sim.Coals:0.00}, fish {((Transform)Of(camper, "fish")).GetComponent<Renderer>().bounds.center - camper.fire.transform.position}, in the view from {Tall(((Transform)Of(camper, "fish")).GetComponent<Renderer>().bounds)}")); }
+    /// Lowest and highest corner of the box, as shares of the picture's height.
+    static string Tall(Bounds b) { var ys = Enumerable.Range(0, 8).Select(i => cam.WorldToViewportPoint(b.min + Vector3.Scale(b.size, new Vector3(i & 1, i >> 1 & 1, i >> 2))).y).ToList(); return $"{ys.Min():0.00} to {ys.Max():0.00}"; }
 
     /// The fish on the stick, turned and taken off as the words say, a little late.
     static void Grill(string shot)

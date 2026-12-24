@@ -164,9 +164,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     const float bend = 0.35;
 #else
     // Water bends the look aside by a quarter of the ripple's slope for each metre of depth. Five times that, the bed of the first glide was combed into rows of teeth.
-    // At one's knees the bed is bent as if it lay 25 cm down, as in the lake: a hand's depth showed no water at all.
+    // By the true depth and never quite still, as in the lake.
     float down = through * length(posInput.positionWS) / max(own, 0.01) * max(V.y, 0.05);
-    float bend = 0.18 * min(max(down, 0.25 * smoothstep(6, 2.5, own) * smoothstep(0, 0.04, down)), 1);
+    float bend = 0.18 * min(max(down, 0.015 * smoothstep(0, 0.015, down)), 1);
 #endif
 #ifdef WARM
     float2 bent = posInput.positionNDC + mul((float3x3)UNITY_MATRIX_V, normal - even).xy * bend * saturate(through * 2) / max(own, 1.2);
@@ -177,6 +177,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     bent = min(bent, 1 - _ScreenSize.zw); // beyond the last pixel there is no depth, and the water would look bottomless
 #endif
     float there = LinearEyeDepth(LoadCameraDepth(saturate(bent) * _ScreenSize.xy), _ZBufferParams) - own;
+#ifndef WARM
+    UNITY_BRANCH if (there > 0.02 && there < 0.7 * through) // a hand before the bed: bent only as far as the hand lies, or it has a second edge
+    {
+        bent = lerp(posInput.positionNDC, bent, there / through);
+        there = LinearEyeDepth(LoadCameraDepth(saturate(bent) * _ScreenSize.xy), _ZBufferParams) - own;
+    }
+#endif
     if (there < 0.02) { bent = posInput.positionNDC; there = through; }
     float ray = length(posInput.positionWS) / max(own, 0.01), path = there * ray, deep = path * max(V.y, 0.05);
     float3 bed = SampleCameraColor(bent, 0);

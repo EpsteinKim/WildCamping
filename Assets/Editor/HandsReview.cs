@@ -131,39 +131,39 @@ public static partial class HandsCheck
         Look("성냥 긋기", () => Play(0.95f, use: true)); Look("성냥에 불이 붙음", () => Play(0.32f)); Look("성냥 옮기기", () => Play(0.5f)); Look("잔가지에 대기", () => Play(0.9f));
     }
 
-    /// `Against`: what is laid beside photographs, from the player's eye at noon, at dusk and by the fire at night: each rod at rest and wound, and the match.
-    static void Against()
+    /// `Against`, `AgainstDusk`, `AgainstFire`: what is laid beside photographs, from the player's eye: each rod at rest and wound, and the match. One to a run, or Unity takes 12 GB.
+    static void Against() => Against(12, "한낮");
+    static void AgainstDusk() => Against(19.4f, "해 질 녘");
+    static void AgainstFire() => Against(22.5f, "불 곁");
+    static void Against(float hour, string when)
     {
         Directory.CreateDirectory(folder);
-        foreach (var (hour, when) in new[] { (12f, "한낮"), (19.4f, "해 질 녘"), (22.5f, "불 곁") })
+        Run(() =>
         {
-            Run(() =>
+            if (hour > 20)
             {
-                if (hour > 20)
-                {
-                    var fire = camper.fire;
-                    fire.Begin(); fire.Light();
-                    for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], fire.Coals + Vector3.up * 0.4f, Quaternion.identity).transform);
-                    for (float t = 0; t < 40; t += 1 / 30f) fire.Tick(1 / 30f);
-                    var at = fire.transform.position + new Vector3(1.3f, 0, 0.4f); at.y = Ground(at);
-                    player.transform.position = at;
-                }
-                Object.FindAnyObjectByType<Day>().Show(hour);
-                Settle(cam, player);
-                foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly })
-                {
-                    if (way != Tackle.Float) Take(way);
-                    angler.Reel = false; Step(2); Look($"{way} 쉬기, {when}", () => Step(0.5f));
-                    angler.Reel = true; Look($"{way} 감기, {when}", () => Step(1.5f));
-                }
-            });
-            Camp();
+                var fire = camper.fire;
+                fire.Begin(); fire.Light();
+                for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], fire.Coals + Vector3.up * 0.4f, Quaternion.identity).transform);
+                for (float t = 0; t < 40; t += 1 / 30f) fire.Tick(1 / 30f);
+                var at = fire.transform.position + new Vector3(1.3f, 0, 0.4f); at.y = Ground(at);
+                player.transform.position = at;
+            }
             Object.FindAnyObjectByType<Day>().Show(hour);
-            camper.fire.Feed(Object.Instantiate(camper.fire.logShapes[0], Hearth + Vector3.up * 0.5f, Quaternion.identity).transform);
-            player.GetComponent<Pouch>().Put(Food.Twigs);
-            Stand(Hearth + new Vector3(-0.9f, 0, -0.9f), Hearth + Vector3.up * 0.2f); Play(1.5f);
-            Play(0.95f, use: true); Look($"성냥에 불이 붙음, {when}", () => Play(0.32f));
-        }
+            Settle(cam, player);
+            foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly })
+            {
+                if (way != Tackle.Float) Take(way);
+                angler.Reel = false; Step(2); Look($"{way} 쉬기, {when}", () => Step(0.5f));
+                angler.Reel = true; Look($"{way} 감기, {when}", () => Step(1.5f));
+            }
+        });
+        Camp();
+        Object.FindAnyObjectByType<Day>().Show(hour);
+        camper.fire.Feed(Object.Instantiate(camper.fire.logShapes[0], Hearth + Vector3.up * 0.5f, Quaternion.identity).transform);
+        player.GetComponent<Pouch>().Put(Food.Twigs);
+        Stand(Hearth + new Vector3(-0.9f, 0, -0.9f), Hearth + Vector3.up * 0.2f); Play(1.5f);
+        Play(0.95f, use: true); Look($"성냥에 불이 붙음, {when}", () => Play(0.32f));
     }
 
     /// `OnLine`: a fish on the fly rod: the left hand takes the line, goes to the crank and back.

@@ -455,6 +455,16 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // The tail's rim and the fins' edges char black and crisp once cooked.
     float crispRim = onStone * whole * finny * smoothstep(0.5, 0.95, max(_Left.y, _Right.y)) * saturate(max(smoothstep(0.06, 0.0, at.z), smoothstep(0.82, 0.95, abs(high))));
     colour = lerp(colour, float3(0.03, 0.02, 0.014), crispRim * 0.85);
+    // On the stick the change climbs from the hot side from the very first: the skin of the seen flank goes milky and dull first, then gold, brown
+    // only at the very edge, and that line climbs with the side below's own doneness (raw nothing, a quarter a fifth of the height, half two
+    // fifths, at the turn the middle). Three zones without a cut, its front frayed by the skin's own scales, small drops of fat standing at it.
+    float hotDone = saturate(under.y);
+    float reachUp = 2 * (hotDone < 0.5 ? hotDone * 0.8 : 0.4 + (hotDone - 0.5) * 0.4); // in fromLow: 0 at the lowest edge, 2 at the highest
+    float lead = reachUp - fromLow + (own - 1) * 0.06 + (mottle - 0.5) * 0.04;
+    float climb = whole * (1 - onStone) * (1 - finny) * step(0.02, hotDone) * smoothstep(-0.04, 0.05, lead);
+    colour = lerp(colour, lerp(lum.xxx, skin, 0.45) * 1.05 + 0.025, climb * (1 - smoothstep(0.08, 0.28, lead)) * 0.85); // milky and dull, the newest
+    colour = lerp(colour, float3(0.30, 0.18, 0.065) * (0.8 + 0.4 * lum) * clamp(pow(own, 1.2), 0.5, 1.5), climb * smoothstep(0.08, 0.28, lead) * 0.85); // gold, lighter than the stone or the embers
+    colour = lerp(colour, float3(0.12, 0.06, 0.02) * clamp(pow(own, 1.2), 0.5, 1.5), climb * (1 - smoothstep(0.03, 0.14, fromLow)) * smoothstep(0.35, 0.75, hotDone) * 0.8); // brown only at the very edge
     float gill = whole * (1 - smoothstep(0.004, 0.012, abs(at.z - 0.8 - 0.03 * high))) * smoothstep(0.6, -0.2, abs(high)); // the gill cover's edge, across behind the head
     colour *= 1 - 0.55 * gill * smoothstep(0.4, 0.8, flank.y);
     // A cut piece of fish: raw it is deeper in colour and glassy, cooked it turns opaque and pale with its flakes and their lines still drawn,
@@ -558,6 +568,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.perceptualSmoothness = max(surfaceData.perceptualSmoothness, 0.88 * glint);
     surfaceData.perceptualSmoothness = max(surfaceData.perceptualSmoothness, 0.8 * smoothstep(0.2, 0.6, fry.b) * skinFried * (1 - black)); // tight and glossy with fat in patches, where the photograph shines
     surfaceData.ambientOcclusion *= 1 - 0.3 * cookedSkin; // less sky in the dull skin
+    // The climbing line's fat: a few drops standing at its front, shining.
+    surfaceData.perceptualSmoothness = max(surfaceData.perceptualSmoothness, 0.85 * climb * (1 - smoothstep(0.0, 0.06, abs(lead))) * smoothstep(0.6, 0.8, Grain(p * _Low.w * 40 + 21)));
     // Done, the skin glistens with fat where it turns away from the eye: by night that rim catches the fire and the fish stands off the dark stone.
     surfaceData.perceptualSmoothness = max(surfaceData.perceptualSmoothness, 0.74 * smoothstep(0.55, 0.85, edgeV) * whole * smoothstep(0.5, 0.9, flank.y) * (1 - black));
     surfaceData.metallic *= 1 - saturate(flank.y * 2);

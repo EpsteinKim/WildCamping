@@ -49,7 +49,7 @@ public class Midges : Creature
             stays[c] -= dt;
             bool lost = away > (c == 0 && !hatch ? 26 : reach[c]) || middle[c].y - w.eye.transform.position.y > 0.6f * away || // over the head of who has come near: one dances low before them instead
                 drowned[c] && !byLamp && stays[c] < 0 || c == 0 && (byLamp != atLamp || byLamp && Flat(middle[c], lamp.Value) > 4);
-            if (hatch && shown[c] > 0.5f) Over.Add(middle[c]);
+            if (hatch && c > 0 && shown[c] > 0.5f) Over.Add(middle[c]); // not the first: too shallow under it
             if (lost && shown[c] <= 0 && much > 0 && (look[c] -= dt) < 0) 
             {
                 look[c] = 0.5f; // twice a second: away from water in a hatch none is found

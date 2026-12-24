@@ -333,7 +333,7 @@ public static class TarnBuilder
             // A strip of the mountain a metre thin, left between two cuts, stands like a blade. What stands behind a face stays.
             blades = 0;
             var shorn = new bool[D, W];
-            bool Held(Vector2 p) => slabs.Concat(beside).Concat(patches).Any(s => { var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z); return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide / 2 + 1 && Vector3.Dot(d, s.into) > -1 && Vector3.Dot(d, s.into) < s.Depth + 2.5f; });
+            bool Held(Vector2 p) => slabs.Concat(beside).Concat(patches).Any(s => { var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z); return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide / 2 + 1 && Vector3.Dot(d, s.into) > -1 && Vector3.Dot(d, s.into) < s.Depth + 6; }); // as far as Behind lets the mountain fall away: shorn nearer, the rim was left as a comb
             for (int pass = 0; pass < 3; pass++)
             {
                 var was = (float[,])h.Clone();
@@ -687,6 +687,8 @@ public static class TarnBuilder
             float size = R(0.9f, 2.4f) * Mathf.Clamp(far / 30, 0.5f, 1.8f);
             if (!Physics.Raycast(edge + way * size * 0.5f + Vector3.up * size, Vector3.down, out var ledge, 2 * size, ~0, QueryTriggerInteraction.Ignore) || ledge.normal.y < 0.6f) continue; // in an upright edge it hung on the wall like a snail
             var at = ledge.point;
+            // Half as wide as the stone, it was a block glued to the middle of a face.
+            if (!Physics.Raycast(edge + way * size * 1.2f + Vector3.up * size, Vector3.down, out var back, 2 * size, ~0, QueryTriggerInteraction.Ignore) || Mathf.Abs(back.point.y - at.y) > size) continue;
             if (put.Any(o => (o.at - at).magnitude < 0.8f * (o.size + size)) || steps.Any(q => new Vector2(q.x - at.x, q.z - at.z).magnitude < Half + 0.8f + size && at.y - q.y is > -3 and < 7) || (new Vector2(at.x, at.z) - Camp).magnitude < 9) continue;
             var stone = Stone(root, new Vector2(at.x, at.z), size, 0);
             stone.transform.SetPositionAndRotation(at + Vector3.down * size * 0.15f, Quaternion.Euler(R(-35, 35), R(0, 360), R(-35, 35)));

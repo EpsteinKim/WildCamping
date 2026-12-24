@@ -349,20 +349,20 @@ public static class TarnRock
             var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z);
             return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide * share && Vector3.Dot(d, s.into) is var into && into > -0.5f && into < s.Depth + 0.5f;
         });
-        for (int i = 0; i < 16000 && all.Count < most; i++)
+        for (int i = 0; i < 40000 && all.Count < most; i++)
         {
-            bool first = i < 7000, above = !first && i < 10000; // what is seen from the water comes first, then the wall over the snow
+            bool first = i < 7000, above = !first && i < 10000, head = !first && !above && i < 14000; // what is seen from the water comes first, then the wall over the snow, then the head over the cove, which the whole ridge looks at
             var step = path[dice.Next(path.Length)];
             var beside = new Vector2(step.x, step.z); // everything else is looked at from the path
             float turn = Any(0, Mathf.PI * 2);
-            var p = first ? Tarn.Centre + new Vector2(Any(-85, 85), Any(-70, 70)) : above ? Tarn.Centre + new Vector2(Any(-35, 60), Any(50, 135)) : beside + new Vector2(Mathf.Sin(turn), Mathf.Cos(turn)) * Any(3.2f, 22);
+            var p = first ? Tarn.Centre + new Vector2(Any(-85, 85), Any(-70, 70)) : above ? Tarn.Centre + new Vector2(Any(-35, 60), Any(50, 135)) : head ? new Vector2(Any(155, 225), Any(1436, 1478)) : beside + new Vector2(Mathf.Sin(turn), Mathf.Cos(turn)) * Any(3.2f, 22);
             float out_ = Tarn.Out(p), apart = path.Min(c => (new Vector2(c.x, c.z) - p).sqrMagnitude);
-            if (out_ < 5 || out_ > (first ? 42 : above ? 112 : 78) && (first || above || apart > 22 * 22) || apart < 3.2f * 3.2f || taken(p) || up(p) < L - 1 && apart > 64 || Covered(p, 0.34f)) continue; // nobody sees the side that falls to the valley
+            if (out_ < 5 || !head && out_ > (first ? 42 : above ? 112 : 78) && (first || above || apart > 22 * 22) || apart < 3.2f * 3.2f || taken(p) || up(p) < L - 1 && apart > 64 || Covered(p, 0.34f)) continue; // nobody sees the side that falls to the valley
             var rise = new Vector2(up(p + Vector2.right * 2) - up(p + Vector2.left * 2), up(p + Vector2.up * 2) - up(p + Vector2.down * 2)) / 4;
             if (rise.magnitude < (first ? 0.95f : 1.15f)) continue;
             var like = WallBuilder.Pitches[dice.Next(12)];
             var way = rise.normalized;
-            float high = first ? Any(4, 11) : Any(6, 12);
+            float high = first ? Any(4, 11) : head ? Any(12, 20) : Any(6, 12);
             // Lower it until its top ends in the mountain.
             float least = first ? 2.4f : 4.5f;
             // The back of its top has to lie in the ground: by the path, the camp and against the western sky entirely, elsewhere nearly.

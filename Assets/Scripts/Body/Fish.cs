@@ -181,20 +181,21 @@ public class Fish : MonoBehaviour
     }
 
     Vector3[] corner;
-    int hooked = -1;
+    float? hooked; // -1 the left corner of the mouth, 1 the right
 
-    /// The corner of the mouth the hook sits in: the one nearer to where the line comes from when first asked for, and that one until another fish wears this body.
+    /// Where the line leaves the mouth: the corner on the side it comes from, `from`. When the fish is turned over in the hands the line slides round through the open mouth; to the other corner it went straight through the head.
     public Vector3 Lip(Vector3 from)
     {
         Bind();
-        if (hooked < 0) hooked = transform.InverseTransformPoint(from).x > 0 ? 0 : 1;
-        return head.TransformPoint(corner[hooked]);
+        float side = transform.InverseTransformPoint(from).normalized.x;
+        hooked = hooked is not float now ? Mathf.Sign(side) : Mathf.Abs(side) < 0.15f ? now : Mathf.MoveTowards(now, Mathf.Sign(side), 5 * Time.deltaTime);
+        return head.TransformPoint(Vector3.Lerp(corner[1], corner[0], (hooked.Value + 1) / 2));
     }
 
     public void Weigh(float kg)
     {
         Bind();
-        hooked = -1;
+        hooked = null;
         transform.localScale = Vector3.one * (lengthAtKg * Mathf.Pow(kg, 1 / 3f));
         float one = Mathf.Repeat(Mathf.Round(kg * 10000) * 0.618034f, 1); // from its weight, so that on the line, in the hand and on the stringer it is the same fish
         tone = Tone(one);

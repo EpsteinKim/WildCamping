@@ -239,6 +239,8 @@ public static class CampLifeCheck
             var burn = new MaterialPropertyBlock();
             if (coal) coal.GetPropertyBlock(burn);
             if (coal) Debug.Log($"LIFE EMBERS {name}: in the fire's bed {fire.bed.Contains(coal)}, shader {coal.sharedMaterial.shader.name}, charred {coal.sharedMaterial.IsKeywordEnabled("_CHARRED")}, burn {burn.GetVector("_Burn")}, colour {coal.sharedMaterial.GetColor("_BaseColor")}, map {(coal.sharedMaterial.GetTexture("_BaseColorMap") ? coal.sharedMaterial.GetTexture("_BaseColorMap").name : "none")}");
+            foreach (var piece in stone.On.pieces)
+                Debug.Log($"LIFE PIECE {name}: slot {piece.slot} turned {piece.turned} held {piece.held} left cooked {piece.left.Cooked:0.00} brown {piece.left.Brown:0.00} right cooked {piece.right.Cooked:0.00} brown {piece.right.Brown:0.00} down brown {piece.Down.Brown:0.00}");
             Debug.Log($"LIFE STEAM {name}: {stone.steam.particleCount} particles, rate {stone.steam.emission.rateOverTime.constant:0.0}, colour {stone.steam.main.startColor.color}, at {stone.steam.transform.position - stone.slab.position}, playing {stone.steam.isPlaying}, in all {all.Contains(stone.steam)}, space {stone.steam.main.simulationSpace}");
             Debug.Log($"LIFE STATE {name}: act {typeof(HotStone).GetField("act", F).GetValue(stone)}, stone looked {looked} at {args[0]}, spot {(spot ? spot.kind.ToString() : "none")}, hands free {camper.HandsFree}, busy {camper.GetComponents<Chore>().FirstOrDefault(c => c.Busy)?.GetType().Name ?? "none"}, eye {eye.position - stone.slab.position}");
         }
@@ -266,7 +268,13 @@ public static class CampLifeCheck
         Until(() => offer.Contains("탄내"), 200); Look(aim); Moment("stone-7-the-other-burns", part, 1);
         Until(() => offer.Contains("다 익었"), 200); Look(aim); Play(0.3f); Moment("stone-8-done", part, 1);
         Until(() => offer.Contains("타기") || offer.Contains("탔"), 200); Look(aim); Play(0.3f); Moment("stone-9-too-long", part, 1);
-        Look(aim); Play(0.1f, use: true); Play(1.5f); Moment("stone-10-eating", part, 1);
+        if (at > 18)
+        {
+            // By night from 5 m, standing: is the smoke of the burning piece found within two seconds?
+            var far = stone.slab.position + Vector3.ProjectOnPlane(stone.slab.position - Hearth, Vector3.up).normalized * 5;
+            Stand(far, stone.slab.position + Vector3.up * 0.25f); Play(1.5f); Moment("stone-10-from-5m", part, 1);
+        }
+        else { Look(aim); Play(0.1f, use: true); Play(1.5f); Moment("stone-10-eating", part, 1); }
         Debug.Log("LIFE DONE");
     }
 

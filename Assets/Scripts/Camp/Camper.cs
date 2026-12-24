@@ -530,7 +530,9 @@ public class Camper : MonoBehaviour
         block.SetVector("_Right", new Vector4(sim.Right.Wet, sim.Right.Cooked, sim.Right.Brown));
         block.SetVector("_Low", (Vector4)box.min + new Vector4(0, 0, 0, 1 / box.size.z));
         block.SetVector("_High", box.max);
-        block.SetVector("_Spine", spine);
+        // w: which flank faces the eye, the one that is bitten (Heat.hlsl Flesh). shortcut: follows the eye while it is eaten; fix it at the first bite if a turned fish shows its bite jump to the other side.
+        var eye = Camera.main;
+        block.SetVector("_Spine", new Vector4(spine.x, spine.y, spine.z, eye && Vector3.Dot(fish.transform.right, eye.transform.position - fish.bounds.center) < 0 ? -1 : 1));
         block.SetVector("_Eaten", eaten);
         fish.SetPropertyBlock(block);
         if (eaten.x <= 0 || !bones) return;

@@ -41,7 +41,9 @@ def fillet(kind, head_cut, tail_cut):
     sign = 1 if head_low else -1
     head = lo + head_cut * full if head_low else hi - head_cut * full
     tail = lo + tail_cut * full if head_low else hi - tail_cut * full
-    cut(bm, (0, head, 0), (0, sign, 0), True)   # the normal points to the tail: keep behind the head
+    # Behind the gill cover the knife goes in on a slant, the back further forward than the belly (photographs of trout fillets), not square.
+    zs0 = [v.co.z for v in bm.verts]; zc0 = (min(zs0) + max(zs0)) / 2
+    cut(bm, (0, head, zc0), (0, sign * 0.94, -0.34), True)   # the normal points to the tail: keep behind the head
     cut(bm, (0, tail, 0), (0, sign, 0), False)  # keep before the tail
     mid = [v.co.x for v in bm.verts]; cx = (min(mid) + max(mid)) / 2
     cut(bm, (cx + 0.01 * full, 0, 0), (1, 0, 0), True)  # one flank, cut 3 mm off the middle line, clear of the holes where the fins sat: through them the edge was a saw, closed they stood up as plates
@@ -186,5 +188,5 @@ def atlas(kind, bm, uv, box):
     save(colour, f'{out}/fillet_{kind}_atlas.png', False)
     save(normal, f'{out}/fillet_{kind}_atlas_n.png', True)
 
-fillet('trout', 0.24, 0.80)
-fillet('crucian', 0.30, 0.78)  # long as a fillet is; the anal fin's base is closed now (holes_fill), no grey notch
+fillet('trout', 0.24, 0.90)  # on to where the tail narrows: the belly edge curves up to it, not a plank with ruled edges
+fillet('crucian', 0.30, 0.86)  # long as a fillet is; the anal fin's base is closed now (holes_fill), no grey notch

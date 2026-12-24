@@ -12,6 +12,8 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 풀, 고사리, 바위, 쓰러진 나무: Poly Haven grass_medium_01, grass_medium_02, fern_02, rock_moss_set_01, rock_moss_set_02, dead_tree_trunk, tree_stump_01, CC0. Tools/make_cover.py로 변환했다. 바위의 빛깔(Tools/make_rock_skin.py)은 같은 스캔을 마른 화강암 밝기로 고친 것이고, 바위의 알갱이(boulder_grain)는 Poly Haven rock_08, CC0에서 만들었다.
 길가의 돌탑(waymark_0~3): 위의 rock_moss_set_02 스캔 돌을 납작하게 눌러 쌓고, 무늬는 바닥 재질의 rock(rock_boulder_dry)을 네 가지 빛깔로 쓴다. 모두 CC0. Tools/make_cairns.py로 만들었다.
 
+정상의 돌탑, 고개의 돌담, 옛 모닥불 자리(cairn, windbreak, firering): 같은 rock_moss_set_02 스캔 돌을 하나씩 쌓았다. 타다 남은 막대의 그림(rest_d, rest_n)은 야영지의 장대(pole)와 숯(char) 그림에서, 재와 숯 조각은 야영지 모닥불에서 왔다. Tools/make_rest.py로 만들었다.
+
 숲길을 가로지르는 뿌리(roots): Poly Haven single_root(드러난 소나무 뿌리의 스캔), CC0. 높이를 고르고 둘레의 흙을 땅속으로 내려 Tools/make_roots.py로 만들었다.
 먼 산의 바위 면(Ground/crag.png): Poly Haven marble_cliff_02, CC0. 높이와 기울기와 밝기만 뽑아 Tools/make_crag.py로 만들었다.
 너덜의 깨진 돌(Ground/scree.png): Poly Haven gray_rocks, CC0. 돌 사이의 낙엽과 풀을 지우고 밝기와 높이와 기울기만 뽑아 Tools/make_scree.py로 만들었다.

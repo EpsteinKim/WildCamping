@@ -59,3 +59,6 @@ Not found: first person with a float rod and a spinning reel.
 - The fish itself: at 51 to 53 s it is a snout beside the line at the top of the water and two low waves spreading behind it, the body not seen. At 54 s, about 1 m from the hoop, it is a dull greenish shape a hand under the surface, half on its side. At 55 s it lies flat on its side at the top, flank and belly out of the water and by far the brightest thing in the picture, one ring around it. At 56 s it slides over the rim.
 - The pole: from the hand low at the belly out to the hoop, seen from the side for most of its length.
 - 56 s: the fish splashes in the hoop, the rod upright. From the first lift of the rod to the net some 4 to 5 s.
+
+## Light spinning rod, strike and first five seconds, from the side: not found (2026-12-24)
+Ten minutes of search found no recording that shows it from the side with the blank in frame. nMvUiA3b0VM (Temple Fork ultralight) is head camera only; tJYiyydPPLE (spinner fishing for trout) is teaching and head camera, the fish only in the hand. The lure rod's first second (3 N, the tip 24 degrees off the butt, Logs/tackle-edit/01-rods-fights) stays as it is until such a recording is found; its taper sets the casting distance too.

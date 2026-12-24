@@ -132,7 +132,7 @@ WorldBuilder.Build에 한 줄: `GuideBuilder.Add(player, ground);` (ShoreBuilder
 
 그림: `Tools/unity.sh WalkCheck.FirstRods "WALKED"`, `WalkCheck.FirstFly`, 뜰채와 안내를 끈 불가와 맨 바위벽은 `WalkCheck.Unseen`. 화면에 뜬 말은 기록에 "WALK line 언제 for 몇 초"로 남는다.
 
-남은 함정(`Angler.cs`의 감는 조건, `method`에 알림): 루어가 물보다 돌에 먼저 떨어지면 `splashed`가 서지 않아, 감아 들이다 물 위에 매달린 2.6 m에서 더 감기지도 던져지지도 않는다(WalkCheck.FirstFly, 30초 감아도 그대로).
+고침(3ac87783, `Angler.CameDown`): 물보다 돌에 먼저 떨어진 채비가 2.6 m 줄에 매달려 감기지도 던져지지도 않던 것. 개울 첫 웅덩이의 아래쪽 끝에서 루어와 찌를 세 번씩 돌과 둑에 던져 여섯 번 다 1.13 m까지 감기고 다시 던져졌다(`WalkCheck.Stones`). 물에 떨어진 루어 하나는 곧바로 바닥에 걸렸다: 얕은 데의 밑걸림, 다른 일이다.
 
 줄 고치기(멘딩, 휠)는 권하지 않는다: 12-22에 잰 것으로 132번 가운데 5번만 때가 되고 그 절반만 끌림이 준다(4ee14c1f). 걷어 올려 다시 던지는 것이 확실하다. 휠은 그대로 되고 조작 안내에 있다.
 

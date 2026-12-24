@@ -279,6 +279,7 @@ public class Climber : MonoBehaviour
         // The view: carried by the hips, breathing, rolling a little with the lean, shaking when the grip goes.
         float tremble = 0;
         for (int i = 0; i < 2; i++) tremble = Mathf.Max(tremble, Tremble(i));
+        Rumble.Hold(new Vector2(0, 0.4f * Mathf.InverseLerp(0.35f, 1, tremble) * (0.5f + Mathf.PerlinNoise(clock * 18, 63)))); // the tremor in the pad, from where the words speak of it
         Grope(dt);
         Teach(dt, input);
         if (climbed > 30) Hint.While("climb piton", "갈라진 바위틈을 보고 F를 누르고 있으면 도끼로 다섯 번 쳐 피톤(쇠못)을 박습니다. 떨어지면 거기 건 줄이 잡아 줍니다");
@@ -421,6 +422,11 @@ public class Climber : MonoBehaviour
             }
         if (shaped < 0.999f) { pose.Wrist = wrist; pose.Rotation = turn; }
         else { pose.Wrist = wristGrip; pose.Rotation = grip.Rotation; }
+        if (limb.On && limb.Spent > 0) // the fingers of a hand with nothing left open bit by bit and draw to the brink
+        {
+            for (int f = 1; f < 5; f++) for (int j = 1; j < 3; j++) pose.Bend[f, j] -= 14 * limb.Spent;
+            pose.Wrist += (Sim.Out * 0.009f + Vector3.down * 0.014f) * limb.Spent;
+        }
         if (i == 0 || driving) held.gameObject.SetActive(Sim.PitonHand >= 0 && Sim.Limbs[Sim.PitonHand].Time < ClimbSim.Struck);
         if (driving)
         {

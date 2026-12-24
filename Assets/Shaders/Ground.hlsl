@@ -93,6 +93,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float2 upright = Upright(p, lie);
     // The wood's floor frays out into the turf over a metre or two: the paint has cells of two metres, and its edge ran through the grass as if cut.
     float poor = w[1]; // a third in the open, where the grass stands thin (FloorBuilder.Paint): below, only more than that frays, or whole slopes were spotted like a leopard
+    // Under the crowns the needles lie deep, red-brown and dark (photographs: red to green 1.7 to 2, this picture 1.35): so what is trodden is the pale thing in the wood.
+    float3 fallen = lerp(1, float3(0.92, 0.74, 0.63), smoothstep(0.35, 0.85, poor));
     UNITY_BRANCH if (min(w[0], w[1]) > 0.01 && away < 300)
     {
         float both = w[0] + w[1], share = w[1] / both, fringe = Spots(p.xz, 1.3, pixel) * 0.45 + Spots(p.zx, 0.35, pixel) * 0.3 + Spots(p.xz + 7.3, 0.09, pixel) * 0.25; // the smallest are single tufts and handfuls of needles: the last half metre thins out
@@ -196,7 +198,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         looks[1].colour *= clamp(1 + (Grey(looks[1].colour) / 0.04 - 1) * 0.5 * (grain - 1), 0.35, 2) / (1 + 0.1 * (grain - 1));
         // Paler and darker places, their rims broken up by the needles themselves, and hardly any while the sun is away: wide and soft they were taken for its spots, under cloud too.
         float pale = saturate((near.g - 0.5) * 1.6 + (looks[1].mask.b - 0.45) * 1.8 + 0.5);
-        looks[1].colour *= _DiffuseRemapScale1.rgb * lerp(float3(0.49, 0.48, 0.44), float3(0.67, 0.62, 0.57), lerp(0.5, pale, 0.3 + 0.7 * _LightNet));
+        looks[1].colour *= fallen * _DiffuseRemapScale1.rgb * lerp(float3(0.49, 0.48, 0.44), float3(0.67, 0.62, 0.57), lerp(0.5, pale, 0.3 + 0.7 * _LightNet));
         // Needles gather in drifts a hand or two wide, dry and pale on top, black and rotten between them.
         float4 tuft = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, q / 9.7, dx.xz / 9.7, dy.xz / 9.7);
         float4 drift = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, q.yx / 2.9, dx.zx / 2.9, dy.zx / 2.9);
@@ -405,7 +407,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     // Rained on it is as dull as the wet needles: with its film it lay there like milk.
     float lawn = saturate(w[0]) * (1 - smoothstep(60, 200, away)), sward = lawn * (1 - rain);
     groundMatt = saturate(litter * (1 - rain) + sward) * ByDay();
-    surface.albedo += (float3(0.0146, 0.0127, 0.0108) * litter * (1 - rain) + float3(0.008, 0.009, 0.0045) * sward) * ByDay(); // a little brown: grey, the shade under a blue sky looked like charcoal
+    surface.albedo += (float3(0.0146, 0.0127, 0.0108) * fallen * litter * (1 - rain) + float3(0.008, 0.009, 0.0045) * sward) * ByDay(); // a little brown: grey, the shade under a blue sky looked like charcoal
     groundDull = 1 - film * (1 - 0.85 * saturate(w[1] + lawn + w[3] * (1 - rain) * saturate((p.y - 6) / 20)) * (1 - wet)); groundGlow = lerp(1, FloorGlow(), saturate(w[1])) * lerp(1, OpenNight(0.6), saturate(w[3]) * (1 - far)); // loose needles mirror no sky: shade under the firs shone blue, as if wet
     groundGlow *= 1 + 0.35 * sward * _Overcast; // blades catch the light of a grey sky from all sides: beside them the trodden strip along a trail lay there as a flat dark green
     surface.ao = lerp(k.mask.g * lerp(0.45, 1, open), 1, 0.6 * turf) * // without the sun the ground between the tufts was a black hole: they shade it already on the screen

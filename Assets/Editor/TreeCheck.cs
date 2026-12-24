@@ -67,13 +67,19 @@ public static class TreeCheck
         }
     }
 
+    /// The trees' prefabs, if a model or Forest.cs is newer: no built world needed.
+    static void Remake()
+    {
+        foreach (var name in new[] { "fir_a", "fir_b", "fir_c", "alder_a", "alder_b", "alder_c" })
+            if (new[] { $"Assets/Art/Trees/{name}.fbx", "Assets/Editor/Forest.cs" }.Any(f => File.GetLastWriteTime(f) > File.GetLastWriteTime($"Assets/World/{name}_look.prefab"))) Forest.Tree(name);
+        UnityEditor.AssetDatabase.SaveAssets();
+    }
+
     /// What a player sees of trees, grass and shore: Logs/trees/eyes.txt, five lines a run at most: name, hour, x, z, height above the ground, yaw, pitch (down is positive), lens.
     /// "name hour alder 40 5" looks from 5 m on the camp's side at the 40th of the light trees along the brook. "name hour fire 60 2" stands 2 m behind the lit campfire and looks past it at 60 degrees. Night before day, and reeds first: the picture before leaves traces. A line "+ alder_a x z size" stands a tree there. Trees whose model is newer than their prefab are made anew. The scene is not saved.
     public static void Eyes()
     {
-        foreach (var name in new[] { "fir_a", "fir_b", "fir_c", "alder_a", "alder_b", "alder_c" })
-            if (File.GetLastWriteTime($"Assets/Art/Trees/{name}.fbx") > File.GetLastWriteTime($"Assets/World/{name}_look.prefab")) Forest.Tree(name);
-        UnityEditor.AssetDatabase.SaveAssets();
+        Remake();
         Open();
         var lines = File.ReadAllLines("Logs/trees/eyes.txt").Where(l => l.Trim() != "").ToArray();
         foreach (var w in lines.Where(l => l[0] == '+').Select(l => l.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries)))
@@ -273,12 +279,13 @@ public static class TreeCheck
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
     }
 
-    /// Which tree jumps as one walks? Logs/trees/steps.txt: name, hour, x and z of the start and of the end. Every 4 m the same view is drawn twice, with the levels of the place before and with its own: what differs is the jump alone.
-    /// The log names the worst; steps.jpg shows the ten worst, before above and after below. How the levels melt into each other is left out, so each jump is seen whole.
+    /// Which tree jumps as one walks? Logs/trees/steps.txt: name, hour, x and z of the start and of the end, and a step in metres. Every 4 m the same view is drawn twice, with the levels as they were a step before and as they are: what differs is the jump alone.
+    /// The log names the worst; steps.jpg shows the ten worst, before above and after below.
     public static void Steps()
     {
         var w = File.ReadAllText("Logs/trees/steps.txt").Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries);
-        var n = w.Skip(1).Take(5).Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        var n = w.Skip(1).Take(6).Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        Remake();
         Open();
         Maps();
         const int wide = 1600, high = 900, cell = 300;
@@ -290,10 +297,14 @@ public static class TreeCheck
         Object.FindAnyObjectByType<Day>().Show(n[0]);
         Vector2 from = new(n[1], n[2]), to = new(n[3], n[4]);
         Vector3 At(float metres) { var p = Vector2.MoveTowards(from, to, metres); return new Vector3(p.x, Mathf.Max(0, ground.SampleHeight(new Vector3(p.x, 0, p.y)) + Landscape.Bottom) + 1.65f, p.y); }
-        int Level(LODGroup g, LOD[] l, Vector3 eye)
+        // 1.3: the second level, three tenths melted into the third.
+        float Level(LODGroup g, LOD[] l, Vector3 eye)
         {
-            float tall = g.size * g.transform.lossyScale.y * QualitySettings.lodBias / (2 * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2) * Vector3.Distance(eye, g.transform.TransformPoint(g.localReferencePoint)));
-            return System.Array.FindIndex(l, k => tall >= k.screenRelativeTransitionHeight);
+            float size = g.size * g.transform.lossyScale.y * QualitySettings.lodBias / (2 * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2)), away = Vector3.Distance(eye, g.transform.TransformPoint(g.localReferencePoint));
+            int i = System.Array.FindIndex(l, k => size / away >= k.screenRelativeTransitionHeight);
+            if (i < 0) return l.Length;
+            float high = l[i].screenRelativeTransitionHeight, end = size / high, melt = end - size / (high + l[i].fadeTransitionWidth * ((i > 0 ? l[i - 1].screenRelativeTransitionHeight : 1) - high));
+            return i + (melt > 0 ? Mathf.Clamp01(1 - (end - away) / melt) : 0);
         }
         Texture2D Draw(int frames)
         {
@@ -311,14 +322,15 @@ public static class TreeCheck
             cam.transform.SetPositionAndRotation(At(k * 4), Quaternion.LookRotation(new Vector3(to.x - from.x, 0, to.y - from.y)));
             trees.Spawn();
             if (k == 0) { Object.DestroyImmediate(Draw(16)); continue; }
-            var all = trees.GetComponentsInChildren<LODGroup>().Select(g => (g, was: Level(g, g.GetLODs(), At(k * 4 - 4)), now: Level(g, g.GetLODs(), At(k * 4)))).ToArray();
-            foreach (var t in all) t.g.ForceLOD(t.was < 0 ? t.g.lodCount : t.was);
+            var all = trees.GetComponentsInChildren<LODGroup>().Select(g => (g, was: Level(g, g.GetLODs(), At(k * 4 - n[5])), now: Level(g, g.GetLODs(), At(k * 4)))).ToArray();
+            var back = At(k * 4) - At(k * 4 - n[5]); // the trees that much further off
+            foreach (var t in all) t.g.localReferencePoint += t.g.transform.InverseTransformVector(back);
             var a = Draw(4);
-            foreach (var t in all) t.g.ForceLOD(t.now < 0 ? t.g.lodCount : t.now);
+            foreach (var t in all) t.g.localReferencePoint -= t.g.transform.InverseTransformVector(back);
             var b = Draw(4);
-            foreach (var t in all.Where(t => t.was != t.now))
+            foreach (var t in all.Where(t => Mathf.Abs(t.was - t.now) > 0.01f))
             {
-                var box = t.g.GetLODs()[Mathf.Max(0, t.now)].renderers[0].bounds;
+                var box = t.g.GetLODs()[0].renderers[0].bounds;
                 var ends = Enumerable.Range(0, 8).Select(i => cam.WorldToScreenPoint(box.center + Vector3.Scale(box.extents, new Vector3(i % 2 * 2 - 1, i / 2 % 2 * 2 - 1, i / 4 * 2 - 1)))).ToArray();
                 if (ends.Any(p => p.z < 1)) continue;
                 int x0 = (int)Mathf.Clamp(ends.Min(p => p.x), 0, wide), x1 = (int)Mathf.Clamp(ends.Max(p => p.x), 0, wide), y0 = (int)Mathf.Clamp(ends.Min(p => p.y), 0, high), y1 = (int)Mathf.Clamp(ends.Max(p => p.y), 0, high);
@@ -326,12 +338,12 @@ public static class TreeCheck
                 Color[] pa = a.GetPixels(x0, y0, x1 - x0, y1 - y0), pb = b.GetPixels(x0, y0, x1 - x0, y1 - y0);
                 float jump = 0, share = 0;
                 for (int i = 0; i < pa.Length; i++) { float d = Mathf.Abs(pa[i].grayscale - pb[i].grayscale); jump += d; if (d > 0.08f) share++; }
-                string kind = $"{t.g.name.Split('(')[0]} {t.was}>{t.now}";
+                string kind = $"{t.g.name.Split('(')[0]} {(int)t.was}>{(int)t.now}";
                 var sum = kinds.GetValueOrDefault(kind);
                 kinds[kind] = (sum.count + 1, sum.jump + jump);
                 if (worst.Count >= 10 && jump <= worst[^1].jump) continue;
                 int mx = Mathf.Clamp((x0 + x1 - cell) / 2, 0, wide - cell), my = Mathf.Clamp((y0 + y1) / 2 - cell, 0, high - 2 * cell);
-                worst.Add((jump, $"{kind}, {Vector3.Distance(cam.transform.position, t.g.transform.position):0} m off, {t.g.size * t.g.transform.lossyScale.y:0.0} m tall, {x1 - x0} x {y1 - y0} px, {share / pa.Length:P0} of them changed, light {pa.Average(c => c.grayscale):0.000} to {pb.Average(c => c.grayscale):0.000}", a.GetPixels(mx, my, cell, 2 * cell), b.GetPixels(mx, my, cell, 2 * cell)));
+                worst.Add((jump, $"{kind} ({t.was:0.0} to {t.now:0.0}), {Vector3.Distance(cam.transform.position, t.g.transform.position):0} m off, {t.g.size * t.g.transform.lossyScale.y:0.0} m tall, {x1 - x0} x {y1 - y0} px, {share / pa.Length:P0} of them changed, light {pa.Average(c => c.grayscale):0.000} to {pb.Average(c => c.grayscale):0.000}", a.GetPixels(mx, my, cell, 2 * cell), b.GetPixels(mx, my, cell, 2 * cell)));
                 worst.Sort((x, y) => y.jump.CompareTo(x.jump));
                 if (worst.Count > 10) worst.RemoveAt(10);
             }

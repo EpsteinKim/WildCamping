@@ -482,7 +482,7 @@ public static class PlacesBuilder
     static void Summit(PutPage page)
     {
         var cairn = Model("cairn", Stones);
-        cairn.transform.SetPositionAndRotation(On(Sites.Summit, -0.05f), Quaternion.Euler(0, 30, 0));
+        cairn.transform.SetPositionAndRotation(On(Sites.Summit, -0.15f), Quaternion.Euler(0, 30, 0));
                 Lods(cairn, 0.4f, 0.1f, 0.0015f);
         cairn.AddComponent<MeshCollider>().sharedMesh = Part(cairn, "LOD1");
         var at = Sites.Summit + new Vector2(0.5f, -2.3f);

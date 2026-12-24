@@ -462,44 +462,167 @@ public static partial class WalkCheck
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
-    /// Lure and float thrown at the brook's first pool, from its lower end and from the stones beside it, a little ahead and to either side: wound in to the tip, shaken loose as the words say where they are caught, and can they be thrown again? Tools/unity.sh WalkCheck.Stones "WALKED". No pictures.
-    public static void Stones()
+    static bool Is(string what) => (bool)Of(angler, what);
+
+    /// Where one stands at the brook's first pool, and what one looks at.
+    static (string, Vector3, Vector3)[] Pool()
     {
-        Begin(18.4f);
-        Known(); Keep("rod");
         var pool = Brook.Down.Last(k => k.deep > 0.7f);
         var side = new Vector2(-pool.along.y, pool.along.x);
         side *= Mathf.Sign(Vector2.Dot(side, new Vector2(1033, 60) - pool.at)) * (pool.half + 1.1f);
         Vector3 On(float up, float wide) => new(pool.at.x + side.x * wide - pool.along.x * up, pool.level, pool.at.y + side.y * wide - pool.along.y * up);
         var tail = guide.Where(Goals.Stream).Value;
-        bool Is(string what) => (bool)Of(angler, what);
-        foreach (var (where, from, to) in new[] { ("lower end", new Vector3(tail.x, 0, tail.z) + new Vector3(side.x, 0, side.y) * 0.8f, On(3, 0)), ("beside the pool", On(-2, 1), On(5, 0)) })
+        return new[] { ("lower end", new Vector3(tail.x, 0, tail.z) + new Vector3(side.x, 0, side.y) * 0.8f, On(3, 0)), ("beside the pool", On(-2, 1), On(5, 0)) };
+    }
+
+    /// A lure and a float dropped on boulders of the pool: do they lie, slide or sink in, and do they come in again. Then a lure that hangs: shaken, pulled from another side, hauled until the line parts. Tools/unity.sh WalkCheck.Hung "WALKED".
+    public static void Hung()
+    {
+        Begin(18.4f);
+        Known(); Keep("rod");
+        var (_, from, to) = Pool()[1];
+        void Out(Tackle way)
+        {
+            angler.TakeUp(way == Tackle.Lure ? Tackle.Float : Tackle.Lure, true); angler.TakeUp(way, true);
+            Stand(from, to); Play(1); Soon(99);
+            angler.Hold = true; Play(0.2f); angler.Hold = false;
+        }
+        void Close(string name)
+        {
+            var at = angler.Sim.FloatPosition;
+            var (stood, turned) = (cam.transform.position, cam.transform.rotation);
+            cam.transform.position = at + (stood - at).normalized * 0.6f + Vector3.up * 0.3f; cam.transform.LookAt(at);
+            Shot(name); cam.transform.SetPositionAndRotation(stood, turned);
+        }
+        string Under() { var at = angler.Sim.FloatPosition; return Physics.Raycast(at + Vector3.up * 0.6f, Vector3.down, out var h, 3, ~(1 << Bather.Water), QueryTriggerInteraction.Ignore) ? $"{(at.y - h.point.y) * 100:0} cm over {h.collider.name}" : "over nothing"; }
+        void Set(string field, object value) => typeof(Angler).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, value);
+        var found = new System.Collections.Generic.Dictionary<string, Vector3>();
+        for (float x = -9; x <= 9; x += 0.15f)
+            for (float z = -9; z <= 9; z += 0.15f)
+            {
+                var p = to + new Vector3(x, 0, z);
+                if ((p - from).magnitude is < 3 or > 9 || !Physics.Raycast(p + Vector3.up * 3, Vector3.down, out var h, 6, ~(1 << Bather.Water), QueryTriggerInteraction.Ignore) || h.collider.name != "rock stones") continue;
+                float over = h.point.y - to.y;
+                string kind = over > 0.1f ? h.normal.y > 0.93f ? "dry and flat" : h.normal.y is > 0.4f and < 0.65f ? "dry and steep" : null : over < -0.12f && h.normal.y > 0.9f ? "under water" : null;
+                if (kind != null) found.TryAdd(kind, h.point);
+            }
+        foreach (var (kind, at) in found)
             foreach (var way in new[] { Tackle.Lure, Tackle.Float })
-                foreach (float off in new[] { 0f, -12, 12 })
-                {
-                    angler.TakeUp(way == Tackle.Lure ? Tackle.Float : Tackle.Lure, true); angler.TakeUp(way, true); // a fresh rig
-                    Stand(from, to); Play(1); Soon(99);
-                    player.transform.Rotate(0, off, 0);
-                    angler.Hold = true; Play(0.2f); angler.Hold = false;
-                    bool down = Until(() => Is("splashed") || Is("cameDown"), 6), wet = Is("splashed");
-                    Play(0.3f);
-                    float far = angler.Sim.LineLength, began = clock;
-                    string says = "";
-                    int shaken = 0;
-                    for (; shaken < 12; shaken++)
-                    {
-                        angler.Reel = true; Until(() => angler.Sim.Stuck || angler.Sim.LineBroken || !Is("thrown"), 40); angler.Reel = false;
-                        if (!angler.Sim.Stuck || angler.Sim.LineBroken) break;
-                        Play(shaken == 0 ? 2.5f : 0.5f); if (says == "") says = line;
-                        angler.Hold = true; Play(0.1f); angler.Hold = false; Play(0.4f); // as it says: flicked
-                    }
-                    float near = angler.Sim.LineLength, took = clock - began;
-                    bool broken = angler.Sim.LineBroken;
-                    Play(0.6f); string then = line;
-                    angler.Hold = true; Play(0.5f); angler.Hold = false; Play(1.5f);
-                    Debug.Log($"WALK {where}, {way} {off,3:0} deg: came down {(!down ? "NOWHERE" : wet ? "in the water" : "on stone or bank")} on {far:0.0} m; {(says == "" ? "not caught" : $"CAUGHT, says '{says}', flicked {shaken} times")}; wound {took:0.0} s to {near:0.00} m{(broken ? ", LINE BROKEN" : "")}, says '{then}'; thrown again {(Is("thrown") && !broken && near < 1.2f ? "yes" : "NO")}, {angler.Sim.LineLength:0.0} m");
-                }
-        Debug.Log("WALKED stones");
+            {
+                Out(way); Play(0.4f);
+                angler.Sim.Carry(at + Vector3.up, (Vector3)Of(angler, "tip"), to.y);
+                Set("rigAt", at + Vector3.up); // or it is stopped by what stands between
+                string path = "";
+                for (int i = 0; i < 8; i++) { Play(0.5f); path += $" {(angler.Sim.FloatPosition - at).magnitude * 100:0}/{Under()}"; }
+                Debug.Log($"WALK every half second, cm from there:{path}");
+                string lies = $"{Under()}, {(angler.Sim.FloatPosition - at).magnitude:0.00} m from where it fell, {(Is("splashed") ? "wet" : "dry")}, says '{line}'";
+                if (way == Tackle.Lure && kind != "dry and steep") Close("h-" + kind.Replace(' ', '-'));
+                float began = clock;
+                angler.Reel = true; Until(() => !Is("thrown") || angler.Sim.Stuck, 40); angler.Reel = false;
+                Debug.Log($"WALK boulder {kind} ({at.y - to.y:0.00} m), {way}: {lies}; wound {clock - began:0.0} s to {angler.Sim.LineLength:0.00} m{(angler.Sim.Stuck ? ", STUCK" : "")}{(Is("thrown") ? ", STILL OUT" : "")}");
+                angler.Sim.Stuck = false;
+            }
+        Vector3 Way() => Vector3.ProjectOnPlane((Vector3)Of(angler, "tip") - angler.Sim.FloatPosition, Vector3.up);
+        void Hang(int on)
+        {
+            Out(Tackle.Lure); Until(() => Is("splashed"), 4); Play(1);
+            Set("hold", Enum.ToObject(typeof(Angler).GetNestedType("Grab", BindingFlags.NonPublic), on)); Set("warned", false); Set("shakes", 0); Set("caughtWay", Way());
+            angler.Sim.Stuck = true; Play(1);
+        }
+        foreach (int on in new[] { 2, 2, 2, 2, 0, 0, 0 })
+        {
+            Hang(on);
+            float began = clock; int clicks = 0;
+            while (angler.Sim.Stuck && clicks < 40) { angler.Hold = true; Play(0.1f); angler.Hold = false; Play(0.5f); clicks++; }
+            Debug.Log($"WALK hangs on {(on == 0 ? "wood" : "stone")}: shaken loose after {clicks} clicks, {clock - began:0.0} s");
+        }
+        for (int i = 0; i < 6; i++) // the seventh in vain, which one in five comes free at
+        {
+            Hang(0); Set("shakes", 6);
+            Press(); Play(1);
+            if (!angler.Sim.Stuck) continue;
+            Debug.Log($"WALK after the seventh in vain it says '{line}'"); Play(9); Debug.Log($"WALK and ten seconds later '{line}'");
+            angler.Sim.Stuck = false;
+            break;
+        }
+        foreach (int on in new[] { 2, 0 })
+        {
+            Hang(on);
+            Vector3 hook = angler.Sim.FloatPosition, first = player.transform.position - hook;
+            float began = clock; int turned = 0;
+            for (; turned <= 120 && angler.Sim.Stuck; turned += 10) { Stand(hook + Quaternion.Euler(0, turned, 0) * first, hook); Play(1); angler.Reel = true; Until(() => !angler.Sim.Stuck || angler.Sim.Tension > 6, 5); angler.Reel = false; Play(0.2f); }
+            Debug.Log($"WALK hangs on {(on == 0 ? "wood" : "stone")}: pulled out from {turned - 10} degrees round, stuck {angler.Sim.Stuck}, broken {angler.Sim.LineBroken}, says '{line}'");
+        }
+        Hang(2);
+        {
+            float began = clock;
+            angler.Reel = true; Until(() => angler.Sim.LineBroken, 30); angler.Reel = false;
+            Debug.Log($"WALK hauled: line {(angler.Sim.LineBroken ? "parted" : "HOLDS")} after {clock - began:0.0} s");
+            Play(1); Debug.Log($"WALK then it says '{line}'"); Play(8); Press(); Play(1);
+            Debug.Log($"WALK and a click says '{line}'; the way there {(guide.Where(Goals.Rest) is { } rest ? $"{(rest - player.transform.position).magnitude:0} m" : "NONE")}");
+        }
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// Lure and float thrown at the brook's first pool with a tap of 0.2 and of 0.3 s, from its lower end and from the stones beside it: where they come down, whether they hang and after how long, what is said, and can they be thrown
+    /// again. Then the lure twelve times more, wound in at once as the words say, and one left lying on the bed. Tools/unity.sh WalkCheck.Stones "WALKED".
+    public static void Stones()
+    {
+        Begin(18.4f);
+        Known(); Keep("rod");
+        var places = Pool();
+        (bool wet, bool caught) Throw(string where, Vector3 from, Vector3 to, Tackle way, float off, float tap, bool atOnce)
+        {
+            angler.TakeUp(way == Tackle.Lure ? Tackle.Float : Tackle.Lure, true); angler.TakeUp(way, true); // a fresh rig
+            Stand(from, to); Play(1); Soon(99);
+            player.transform.Rotate(0, off, 0);
+            angler.Hold = true; Play(tap); angler.Hold = false;
+            bool down = Until(() => Is("splashed") || Is("cameDown"), 6), wet = Is("splashed");
+            float began = clock, far = angler.Sim.LineLength, hung = -1;
+            if (!atOnce) Play(0.3f);
+            string says = "";
+            int shaken = 0;
+            for (; shaken < 25; shaken++)
+            {
+                angler.Reel = true; Until(() => angler.Sim.Stuck || angler.Sim.LineBroken || !Is("thrown"), 40); angler.Reel = false;
+                if (!angler.Sim.Stuck || angler.Sim.LineBroken) break;
+                if (hung < 0) hung = clock - began;
+                Play(shaken == 0 ? 2 : 0.5f); if (says == "") says = line;
+                angler.Hold = true; Play(0.1f); angler.Hold = false; Play(0.4f); // as it says: flicked
+            }
+            float near = angler.Sim.LineLength, took = clock - began;
+            bool broken = angler.Sim.LineBroken;
+            Play(0.6f); string then = line;
+            angler.Hold = true; Play(0.5f); angler.Hold = false; Play(1.5f);
+            Debug.Log($"WALK {where}, {way} {off,3:0} deg, {tap:0.0} s: {(!down ? "NOWHERE" : wet ? "water" : "stone or bank")} {far:0.0} m; {(hung < 0 ? "not caught" : $"CAUGHT after {hung:0.0} s, says '{says}', flicked {shaken} times")}; in after {took:0.0} s at {near:0.00} m{(broken ? ", LINE BROKEN" : "")}, says '{then}'; again {(Is("thrown") && !broken && near < 1.2f ? "yes" : "NO")}");
+            return (wet, hung >= 0);
+        }
+        foreach (var (where, from, to) in places)
+            foreach (var way in new[] { Tackle.Lure, Tackle.Float })
+                foreach (float tap in new[] { 0.2f, 0.3f })
+                    foreach (float off in new[] { 0f, -12, 12 }) Throw(where, from, to, way, off, tap, false);
+        int threw = 0, caught = 0;
+        for (int i = 0; i < 24 && threw < 12; i++)
+        {
+            var (where, from, to) = places[i % 2];
+            var (wet, held) = Throw(where + " at once", from, to, Tackle.Lure, i % 5 * 3 - 6, 0.2f, true);
+            if (wet) { threw++; if (held) caught++; }
+        }
+        Debug.Log($"WALK wound in at once: {caught} of {threw} caught");
+        // Left to lie: on the bed one sees?
+        foreach (var (where, from, to) in places)
+        {
+            angler.TakeUp(Tackle.Float, true); angler.TakeUp(Tackle.Lure, true); Stand(from, to); Play(1); Soon(99);
+            angler.Hold = true; Play(0.2f); angler.Hold = false;
+            Until(() => Is("splashed"), 4); Play(4);
+            var at = angler.Sim.FloatPosition;
+            var under = Physics.RaycastAll(at + Vector3.up * 0.6f, Vector3.down, 2).Where(h => h.collider is not CharacterController).OrderByDescending(h => h.point.y).Select(h => $"{h.collider.name} {(at.y - h.point.y) * 100:0} cm under it");
+            Debug.Log($"WALK {where}: lies {(Is("splashed") ? "in water" : "dry")}, {string.Join(", ", under)}");
+            var (stood, turned) = (cam.transform.position, cam.transform.rotation);
+            cam.transform.position = at + (stood - at).normalized * 0.7f + Vector3.up * 0.35f; cam.transform.LookAt(at);
+            Shot("s-" + where.Replace(' ', '-')); cam.transform.SetPositionAndRotation(stood, turned);
+        }
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
     /// The words that had not been seen in the game: the net, the last metres, the hearth and the meal without the guide, a hand on bare rock. Tools/unity.sh WalkCheck.Unseen "WALKED".

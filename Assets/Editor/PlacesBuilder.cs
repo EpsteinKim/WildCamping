@@ -875,36 +875,33 @@ public static class PlacesBuilder
             if (name == "brook stand") Slab = at;
             if (name == "lake stand")
             {
-                // On soil, where worms are, not on the shingle; lying across the view of one who comes from the camp, on dark ground where nothing grows, against an old trunk that is seen from the tent.
+                // An old trunk lies on the pale shingle a step out of the grass, torn open towards the lake: in the grass, on dark earth, it was a black lump at dusk and nobody found it.
                 float Soil(Vector2 p) { int x = (int)((p.x / Landscape.Size + 0.5f) * paint.GetLength(1)), z = (int)((p.y / Landscape.Size + 0.5f) * paint.GetLength(0)); return paint[z, x, Grass] + paint[z, x, Litter]; }
-                var (step, side) = Enumerable.Range(1, steps - 1).SelectMany(i => new[] { (i, 1f), (i, -1f) }).Where(o => (way[o.i] - camp).magnitude > 5)
-                    .OrderBy(o => Mathf.Abs(o.i - steps * 0.5f) - 40 * Mathf.Min(0.6f, Soil(way[o.i] + Aside(o.i) * o.Item2 * 1.7f))).First();
                 Vector2 Aside(int i) => Vector2.Perpendicular((way[i] - way[i - 1]).normalized);
-                Log = way[step] + Aside(step) * side * 1.7f;
-                var ahead = way[step - 1] - way[step];
-                LogTurn = Mathf.Atan2(ahead.x, ahead.y) * Mathf.Rad2Deg + 70;
-                Stone("dead_tree_trunk", Log + Aside(step) * side * 1.6f, LogTurn - 50, 1.05f); // as thick as the piece that broke off it
-                Tint(Log + Aside(step) * side * 0.6f, 2.2f, Litter, 0.95f);
-                // What was torn off it lies about, pale: dark wood on dark earth was not seen from the tent.
-                var back = Aside(step) * side;
-                float look = Mathf.Atan2(camp.x - Log.x, camp.y - Log.y) * Mathf.Rad2Deg;
+                int step = Enumerable.Range(2, steps - 2).Last(i => (way[i] - camp).magnitude > 5 && Soil(way[i] + Aside(i) * 1.7f) < 0.2f) - 1;
+                Vector2 back = Aside(step), lake = (way[step - 1] - way[step]).normalized;
+                Log = way[step] + back * 1.7f;
+                float look = Mathf.Atan2(lake.x, lake.y) * Mathf.Rad2Deg;
+                LogTurn = look - 110;
+                Stone("dead_tree_trunk", Log + back * 1.6f, look + 20, 1.05f); // as thick as the piece that broke off it
+                // What was torn off it lies about on the stones, pale and red-brown, with a plate of bark.
                 var bark = AssetDatabase.LoadAssetAtPath<Material>(World + "dead_tree_trunk.mat");
-                var heart = Skin("rotten_heart", "Camp/split_d.jpg", "Camp/split_n.jpg", 0.12f);
-                heart.SetColor("_BaseColor", new Color(0.87f, 0.77f, 0.67f)); // browned by the rot: as pale as firewood it was sawn boards, any redder a pumpkin
-                var crumbs = Object.Instantiate(CampBuilder.Model("chips", false), root).transform; // no link: CampBuilder makes the prefab anew
-                crumbs.name = "Crumbs of the old trunk";
-                crumbs.SetPositionAndRotation(On(Log - back * 0.45f, 0.02f), Lie(ground, Log - back * 0.45f) * Quaternion.Euler(0, look, 0));
-                crumbs.localScale = new Vector3(0.62f, 1, 0.4f);
-                foreach (var r in crumbs.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(m => m.name.Contains("split") ? heart : bark).ToArray();
-                // Long side, distance towards the fire, height, how far it is tipped towards who looks, turn, size.
-                foreach (var (along, near, up_, tip, turn, big, piece) in new[] { (-0.42f, -0.35f, 0.14f, 35f, 75f, 2.3f, 0), (0.36f, 0.24f, 0.05f, 12f, 110f, 2f, 1), (-0.18f, 0.5f, 0.05f, 8f, 50f, 2.2f, 2), (0.7f, -0.12f, 0.04f, 20f, 15f, 1.7f, 0), (0.08f, 0.8f, 0.03f, 5f, 160f, 1.2f, 2), (-0.7f, 0.2f, 0.04f, 10f, 130f, 1.5f, 1) })
+                var heart = Skin("rotten_heart", "Cover/rotten_heart_d.jpg", "Cover/rotten_heart_n.jpg", 0.12f);
+                heart.SetColor("_BaseColor", Color.white);
+                GameObject Piece(string model, float big, Vector2 at, float up_, Quaternion turn)
                 {
-                    var split = Model($"sliver_{piece}", (name_, _) => name_ == "split" ? heart : bark);
-                    split.name = "Torn off the old trunk";
-                    Lods(split, 0.06f, 0.02f, 0.004f);
-                    split.transform.localScale *= big;
-                    split.transform.SetPositionAndRotation(On(Log - back * near + new Vector2(back.y, -back.x) * along, up_), Quaternion.Euler(tip, look, 0) * Quaternion.Euler(0, turn, 0)); // its bark lies down
+                    var piece = Model(model, (name_, _) => name_ == "split" ? heart : bark);
+                    piece.name = "Torn off the old trunk";
+                    Lods(piece, 0.06f, 0.02f, 0.004f);
+                    piece.transform.localScale *= big;
+                    piece.transform.SetPositionAndRotation(On(at, up_), Lie(ground, at) * Quaternion.Euler(0, look, 0) * turn);
+                    return piece;
                 }
+                foreach (var r in Piece("crumbs", 1.6f, Log + lake * 0.4f - back * 0.1f, 0.02f, Quaternion.Euler(0, 80, 0)).GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+                // Along the trunk, distance towards the lake, height, how far it is tipped towards who looks, turn, size.
+                foreach (var (along, near, up_, tip, turn, big, piece) in new[] { (0.3f, 0.3f, 0.12f, 35f, 80f, 2.1f, 0), (-0.25f, 0.55f, 0.04f, 8f, 50f, 1.9f, 1), (0.15f, 0.75f, 0.035f, 6f, 115f, 1.7f, 2), (-0.5f, 0.2f, 0.04f, 10f, 20f, 1.4f, 1), (0.55f, 0.5f, 0.035f, 8f, 160f, 1.2f, 2) })
+                    Piece($"sliver_{piece}", big, Log + lake * near + back * along, up_, Quaternion.Euler(tip, 0, 0) * Quaternion.Euler(0, turn, 0)); // its bark lies down
+                Piece("sliver_3", 1.9f, Log + lake * 0.85f + back * 0.6f, 0.05f, Quaternion.Euler(0, 35, 0) * Quaternion.Euler(0, 0, 180)); // a roof tile of bark
                 for (int i = 0; i < 49; i++) if (new Vector2(i % 7 - 3, i / 7 - 3).magnitude < 3.3f) bare.Add(Vector2Int.FloorToInt((Log + new Vector2(i % 7 - 3, i / 7 - 3) * 0.4f) * 2));
                 // Whoever fetches bait there has trodden down what stood between it and the fire: tall grass hid it from the tent.
                 for (float m = 1; m < 4.5f; m += 0.4f) for (int i = -2; i <= 2; i++) { var on = (camp - Log).normalized; bare.Add(Vector2Int.FloorToInt((Log + on * m + new Vector2(on.y, -on.x) * (i * 0.4f * (1 - m / 9))) * 2)); }
@@ -917,7 +914,6 @@ public static class PlacesBuilder
             rest.transform.localScale = new Vector3(1.6f, 0.75f, 1.6f); // its shaft is a metre long
             rest.GetComponent<Renderer>().sharedMaterials = rest.GetComponent<Renderer>().sharedMaterials.Select(m => m.name.Contains("cut") ? Plain("hazel_cut", new Color(0.72f, 0.62f, 0.44f), 0.25f) : Plain("hazel", new Color(0.3f, 0.23f, 0.15f), 0.3f)).ToArray();
         }
-        Object.FindAnyObjectByType<GroundCover>().trodden = bare.ToArray();
         cairns.RemoveAll(c => ways.Values.Any(way => way.Exists(p => (p - c).sqrMagnitude < 1.1f * 1.1f))); // on a way that was laid later
         Heaps(cairns);
         for (int i = 0; i < 80; i++) R(0, 1); // what forty heaps once drew: the hut and all else that follows lies as it did
@@ -935,6 +931,13 @@ public static class PlacesBuilder
         var (up, down) = (ways["falls"], ways["brook"]);
         var bank_ = (up[7] - up[5]).normalized;
         Sign(up[6] + new Vector2(bank_.y, -bank_.x) * (Vector2.Dot(new Vector2(bank_.y, -bank_.x), Brook.Down[^32].at - up[6]) > 0 ? -1.5f : 1.5f), down[^8], ("폭포", up[18]), ("야영지", down[^14]));
+        // Those who read it have trodden the grass away round its foot.
+        foreach (var post in root.Cast<Transform>().Where(t => t.name.StartsWith("Signpost ")).ToArray())
+        {
+            Vector2 foot = Flat(post.position), join = laid.OrderBy(p => (p - foot).sqrMagnitude).First(), on = (foot - join).normalized;
+            Lay("spur " + post.name[9..], Enumerable.Range(0, 1 + Mathf.CeilToInt(((foot - join).magnitude + 1) / 0.3f)).Select(i => join + on * (i * 0.3f)).ToList(), dirt, new(), bare, null);
+        }
+        Object.FindAnyObjectByType<GroundCover>().trodden = bare.ToArray();
         foreach (var g in goals) { Dot(g.at, 11, Color.black); Dot(g.at, 8, g.colour); }
         Dot(camp, 11, Color.black); Dot(camp, 8, Color.white);
         var image = new Texture2D(n, n);
@@ -1261,8 +1264,8 @@ public static class PlacesBuilder
             var put = new List<Vector2>();
             foreach (var (row, trunk) in rows.Where(r => r.shade > 0.4f && r.gravel < 0.1f).Select(r => (r, trunk: trunks.OrderBy(t => (t - r.at).sqrMagnitude).First())).Where(r => (r.trunk - r.r.at).magnitude is > 1 and < 4.5f).OrderBy(r => (r.trunk - r.r.at).sqrMagnitude))
             {
-                if (put.Count == 3) break;
-                if (put.Any(p => (p - row.at).sqrMagnitude < 144)) continue;
+                if (put.Count == 8) break;
+                if (put.Any(p => (p - row.at).sqrMagnitude < 36)) continue;
                 put.Add(row.at);
                 // From the trunk outwards, across the way rather than along it.
                 Vector2 off = (row.at - trunk).normalized, over = new(-row.along.y, row.along.x);
@@ -1356,7 +1359,7 @@ public static class PlacesBuilder
         {
             int to = Mathf.Min(from + piece, way.Count - 1);
             if (way.Count - 1 - to < 8) to = way.Count - 1;
-            var part = new GameObject($"Path {name} {parts}").transform;
+            var part = new GameObject($"{(name.StartsWith("spur ") ? "Spur" : "Path")} {name} {parts}").transform; // guide, edge stones and puddles go by "Path"
             part.SetParent(root, false);
             Mesh Strip(int every, float up, bool wear)
             {

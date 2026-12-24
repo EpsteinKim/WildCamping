@@ -180,36 +180,56 @@ public static class StreamBuilder
         Debug.Log("STREAM alders reach " + string.Join(", ", reach.Select(r => $"{r.crown:0.0} low {r.low:0.0}")));
         var own = new System.Random(41);
         float Any(float a, float b) => a + (b - a) * (float)own.NextDouble();
-        var grown = new List<(Vector2 at, float crown)>();
+        var grown = new List<(Vector2 at, float crown, int bush)>();
         var path = Object.FindAnyObjectByType<GroundCover>().trodden.Select(c => ((Vector2)c + Vector2.one / 2) / 2).ToArray();
         var pools = Brook.Down.Where(k => k.deep > 0.5f && k.half > 1.5f && k.speed < 1.2f).ToArray(); // as in Holding
         float end = Brook.Down[^1].s;
-        for (int i = Brook.Down.Length - 26; i > 0 && Brook.Down[i].s > end - 330; i--)
+        int bush = 0, alone = 0;
+        bool Grow(Vector2 p, float size, bool behind)
         {
-            var k = Brook.Down[i];
-            var out_ = Across(k);
-            var away = out_ * Mathf.Sign(Vector2.Dot(out_, Brook.Mouth - new Vector2(1036, 52))); // from the camp
-            float up = end - k.s;
-            foreach (bool behind in new[] { true, false })
-            {
-                // In clumps with gaps, as seed and floods leave them, and thinner further up.
-                float thick = Ease(0.35f, 0.6f, Noise(k.s / 17, behind ? 3 : 47));
-                if (Any(0, 1) > Mathf.Lerp(0.05f, behind ? 0.9f : 0.45f, thick) * Mathf.Lerp(1, 0.5f, up / 330) || !behind && up < 100) continue;
-                var p = k.at + away * ((behind ? 1 : -1) * (k.half + (behind ? Any(1.8f, 10) : Any(1.6f, 4))));
-                int kind = own.Next(3);
-                float size = Mathf.Lerp(1.15f, 0.95f, up / 330) * Any(0.72f, 1), crown = reach[kind].crown * size;
-                if (FromWater(p) < 1.5f || grown.Exists(g => (g.at - p).magnitude < (g.crown + crown) * 0.6f)) continue;
-                if (path.Any(q => (q - p).magnitude < reach[kind].low * size + 0.4f)) continue;
-                if (pools.Any(q => (q.at - p).magnitude < q.half + (behind ? crown * 0.7f : 9))) continue;
-                grown.Add((p, crown));
-                var tree = (GameObject)PrefabUtility.InstantiatePrefab(kinds[kind], root);
-                tree.name = "Alder";
-                tree.transform.SetPositionAndRotation(new Vector3(p.x, Y(p) - 0.05f, p.y), Quaternion.Euler(0, Any(0, 360), 0));
-                tree.transform.localScale = Vector3.one * size;
-                tree.GetComponent<CapsuleCollider>().height = 4; // the stems part above that
-                tree.GetComponent<CapsuleCollider>().center = Vector3.up * 2;
-            }
+            int kind = own.Next(3);
+            float crown = reach[kind].crown * size, turn = Any(0, 360);
+            bool stony = Brook.Gravel(p) > 0.6f; // floods let no bush grow old there, only a few young ones by themselves
+            if (stony && (size > 0.6f || alone >= 6)) return false;
+            if (FromWater(p) < 1.6f || grown.Exists(g => (g.at - p).magnitude < (g.crown + crown) * (g.bush == bush && !stony ? 0.25f : 0.6f))) return false;
+            if (path.Any(q => (q - p).magnitude < reach[kind].low * size + 0.4f)) return false;
+            if (pools.Any(q => (q.at - p).magnitude < q.half + (behind ? crown * 0.7f : 9))) return false;
+            if (stony) alone++;
+            grown.Add((p, crown, bush));
+            var tree = (GameObject)PrefabUtility.InstantiatePrefab(kinds[kind], root);
+            tree.name = "Alder";
+            tree.transform.SetPositionAndRotation(new Vector3(p.x, Y(p) - 0.05f, p.y), Quaternion.Euler(0, turn, 0));
+            tree.transform.localScale = Vector3.one * size;
+            var stem = tree.GetComponent<CapsuleCollider>();
+            if (size < 0.6f) Object.DestroyImmediate(stem); // one pushes through
+            else (stem.height, stem.center) = (4, Vector3.up * 2); // the stems part above that
+            return true;
         }
+        // Bushes of all ages with uneven gaps, most of them where it is wet by the lake: one old alder, one or two half grown behind it, and the young round its foot down to the water. All of one size and one distance they were an orchard.
+        for (float up = end - Brook.Down[^26].s; up < 330 && grown.Count < 74; up += up < 110 ? Any(12, 20) : Any(16, 35))
+        {
+            bool behind = up < 100 || own.Next(3) > 0, begun = false;
+            float size = Any(1.15f, 1.45f);
+            for (int go = 0; go < 12 && !begun; go++)
+            {
+                var k = Brook.Down.First(d => d.s >= end - up - Any(0, 6));
+                var out_ = Across(k);
+                var away = out_ * Mathf.Sign(Vector2.Dot(out_, Brook.Mouth - new Vector2(1036, 52))) * (behind ? 1 : -1); // from the camp
+                var heart = k.at + away * (k.half + Any(3, 7));
+                if (!(begun = Grow(heart, size, behind))) continue;
+                float wide = grown[^1].crown;
+                int half = own.Next(1, 3), all = up < 110 ? own.Next(6, 9) : own.Next(3, 5);
+                for (int n = 1, tries = 0; n < all && tries < 40; tries++)
+                {
+                    bool young = n > half;
+                    var side = (Vector2)(Quaternion.Euler(0, 0, Any(-100, 100)) * (young ? -away : away)); // the small ones towards the water, the larger behind
+                    if (Grow(heart + side * (wide * Any(0.35f, 0.9f)), young ? Any(0.3f, 0.6f) : Any(0.7f, 0.95f), behind)) n++;
+                }
+            }
+            if (!begun) Grow(Brook.Down.First(d => d.s >= end - up) is var by ? by.at + Across(by) * Mathf.Sign(Vector2.Dot(Across(by), Brook.Mouth - new Vector2(1036, 52))) * (by.half + Any(1.6f, 6)) : default, Any(0.3f, 0.5f), true);
+            bush++;
+        }
+        Debug.Log($"STREAM alders in {bush} bushes, {grown.Count(g => (g.at - Brook.Mouth).magnitude < 110)} near the lake");
         Debug.Log($"STREAM alders {grown.Count}");
     }
 

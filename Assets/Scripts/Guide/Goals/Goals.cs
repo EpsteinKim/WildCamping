@@ -7,7 +7,7 @@ public static class Goals
     /// The state of the journey.
     public struct Now
     {
-        public bool cast, afloat, shallow, fight, held, bag, roasting, log, laid, bare, lit, ate, bait, night, slept, rod, boat; // afloat: a line is out; shallow: it lies where nothing bites; fight: a fish is on the line; held: one is in the hands or on its way there; bag: a fish to cook, also the one over the fire; log: in the hands or on the fire; laid: on the fire; bare: none left on the pile; rod: another than the float rod was taken
+        public bool cast, afloat, shallow, fight, held, bag, roasting, log, laid, bare, lit, ate, bait, night, slept, rod, boat, brook; // afloat: a line is out; shallow: it lies where nothing bites; fight: a fish is on the line; held: one is in the hands or on its way there; bag: a fish to cook, also the one over the fire; log: in the hands or on the fire; laid: on the fire; bare: none left on the pile; rod: another than the float rod was taken; brook: one stands by it
         public int fish, kinds, stream, dark; // caught: all, of how many kinds, in running water, by night
         public string ground; // where the fish gather today
     }
@@ -19,6 +19,9 @@ public static class Goals
     /// Names the guide finds a place for.
     public const string Bank = "물가", Fire = "모닥불", Pile = "장작더미", Block = "도끼", Bed = "침낭", Rest = "낚싯대 받침", Stream = "개울", Boat = "배", Bait = "미끼", Ground = "오늘의 자리", Reeds = "갈대";
 
+    /// Whoever walks to the brook comes there at nightfall and stays for its first fish: the lantern stands at the camp, 180 m back.
+    static bool Stays(Now s) => s.brook && s.rod && s.stream == 0;
+
     static readonly (string key, string where, Func<Now, bool> fits, Func<Now, bool> done, Func<Now, string> words, Func<Now, string> keys)[] all =
     {
         ("fight", "", s => s.fight, _ => false, _ => "물고기 끌어오기", _ => "오른쪽 버튼  감기   세게 달아날 때는 손 떼기"),
@@ -29,11 +32,11 @@ public static class Goals
         ("log", Pile, s => s.bag && !s.ate && !s.lit, s => s.log || s.lit, _ => "장작더미에서 장작 가져오기", _ => "장작더미를 보고 E"),
         ("fire", Fire, s => s.bag && !s.ate, s => s.lit, _ => "모닥불에 불 피우기", s => s.laid ? "모닥불을 보고 E  불 붙이기" : "모닥불을 보고 E로 장작을 넣고, 다시 E로 불 붙이기"),
         ("cook", Fire, s => s.bag, s => s.ate, s => s.roasting ? "꼬치를 돌려 굽고, 익으면 먹기" : "모닥불에서 물고기 굽기", s => s.roasting ? "왼쪽 버튼  돌리기   휠  멀리, 가까이   익으면 불 밖을 보고 E  먹기" : "타는 모닥불을 보고 E"),
-        ("dark", Bank, s => s.night, s => s.dark > 0, _ => "물가에 등불을 내려놓고 밤낚시 하기", _ => "등불을 보고 E로 들고, 물가 바닥을 보고 E로 내려놓기"),
-        ("sleep", Bed, s => s.night, s => s.slept, _ => "침낭에서 자기", _ => "침낭을 보고 E"),
+        ("dark", Bank, s => s.night && !Stays(s), s => s.dark > 0, _ => "물가에 등불을 내려놓고 밤낚시 하기", _ => "등불을 보고 E로 들고, 물가 바닥을 보고 E로 내려놓기"),
+        ("sleep", Bed, s => s.night && !Stays(s), s => s.slept, _ => "침낭에서 자기", _ => "침낭을 보고 E"),
         ("bait", Bait, _ => true, s => s.bait, _ => "돌이나 나무토막을 들춰 미끼 찾기", _ => "돌이나 나무토막을 보고 E"),
         ("rod", Rest, s => s.stream == 0, s => s.rod, _ => "낚싯대 받침에서 루어(가짜 미끼) 낚싯대 들기", _ => "루어 낚싯대를 보고 E"),
-        ("stream", Stream, _ => true, s => s.stream > 0, _ => "개울에서 물고기 낚기", _ => "Shift  달리기   개울가에서 왼쪽 버튼  던지기"),
+        ("stream", Stream, _ => true, s => s.stream > 0, _ => "개울에서 물고기 낚기", s => s.brook ? "깊은 웅덩이로 왼쪽 버튼  던지기   오른쪽 버튼  감기" : "Shift  달리기   개울가에서 왼쪽 버튼  던지기"),
         ("boat", Boat, _ => true, s => s.boat, _ => "배를 타고 섬 쪽으로 나가기", _ => "배를 보고 E,  W S  노 젓기   A D  돌기"),
         ("kinds", Ground, _ => true, s => s.kinds >= Kinds, s => $"새 물고기 찾기  {s.kinds} / {Kinds}", s => $"오늘은 {s.ground}에 모인다   M  지도 보기"),
         ("ground", Ground, _ => true, _ => false, s => $"오늘 물고기는 {s.ground}에 모인다", _ => "M  지도 보기"),

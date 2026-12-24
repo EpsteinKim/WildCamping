@@ -1,4 +1,6 @@
+using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -51,6 +53,24 @@ public class PadTests
         Assert.That(PadMap.Words("T로 담고, 휠  고르기", PadFamily.Nintendo), Is.EqualTo("십자↓로 담고, L R  고르기"));
         Assert.That(PadMap.Words("M / V 누르고 있기 / H", PadFamily.PlayStation), Is.EqualTo("CREATE 꾹 / R3 꾹 / R3 꾹 + CREATE"));
         Assert.That(PadMap.Words("물이 20°C, 1.5kg, RT", PadFamily.Xbox), Is.EqualTo("물이 20°C, 1.5kg, RT"), "only keys change");
+    }
+
+    /// Every sentence of the game's own code, as each pad shows it: no key or mouse button is left, and no particle hangs on a name that says how it is pressed (R스틱 누르기, 꾹).
+    [Test]
+    public void NoSentenceKeepsAKeyOnAPad([Values] PadFamily pad)
+    {
+        var key = new Regex("(?<![A-Za-z0-9])([A-Z]|Shift|Tab|Esc|Space|Enter)(?![A-Za-z0-9])|마우스|휠|버튼|\u0001[^\u0002]*누르기\u0002[가-힣]|꾹[가-힣]");
+        int n = 0;
+        foreach (var file in Directory.GetFiles("Assets/Scripts", "*.cs", SearchOption.AllDirectories).Where(f => !Regex.IsMatch(f, "(Play|Check|Probe|Bench|PadMap)\\.cs$")))
+            foreach (Match m in Regex.Matches(File.ReadAllText(file), "\"((?:[^\"\\\\\n]|\\\\.)*)\""))
+            {
+                string text = Regex.Replace(m.Groups[1].Value, @"\{[^}]*\}", "");
+                if (!Regex.IsMatch(text, "[가-힣]") || text == "마우스 감도") continue; // the setting is the mouse's own
+                string shown = PadMap.Signs(text, pad), left = Regex.Replace(shown, "\u0001(?![^\u0002]*누르기\u0002[가-힣])[^\u0002]*\u0002", "");
+                if (shown != text) n++;
+                Assert.That(key.IsMatch(left), Is.False, $"{Path.GetFileName(file)}: {shown}");
+            }
+        Assert.That(n, Is.GreaterThan(150), "the sentences were found");
     }
 
     [Test]

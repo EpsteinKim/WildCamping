@@ -73,6 +73,18 @@ public class GoalTests
     }
 
     [Test]
+    public void NightDoesNotCallOneBackFromTheBrookBeforeItsFirstFish()
+    {
+        var s = new Goals.Now { fish = 1, ate = true, bait = true, rod = true, brook = true, night = true };
+        Assert.That(Next(s), Is.EqualTo("stream"));
+        Assert.That(Goals.Next(s).keys, Does.Not.Contain("Shift"), "there already: how to fish, not how to come");
+        s.brook = false;
+        Assert.That(Next(s), Is.EqualTo("dark"), "still on the way");
+        (s.brook, s.stream) = (true, 1);
+        Assert.That(Next(s), Is.EqualTo("dark"));
+    }
+
+    [Test]
     public void WordsThatNameAPlaceLeadThere()
     {
         Assert.That(Goals.Named("비로 개울이 불고 흐려졌다"), Is.EqualTo("개울"));

@@ -37,8 +37,8 @@ public class Hint : MonoBehaviour
     /// Something happened: shown for a few seconds.
     public static void Say(string text) { Shown?.Invoke(text); Self.note = text; Self.noteAge = 0; Self.enabled = true; }
 
-    /// Explains something now, for as long as it takes to read: a few seconds and a little more for every word.
-    public static void Explain(string text) { Shown?.Invoke(text); Self.lesson = text; Self.waited = null; Self.lessonAge = 0; Self.lessonLife = Mathf.Clamp(2.5f + text.Length / 14f, Stays, 9); Self.enabled = true; }
+    /// Explains something now, for as long as it takes to read: a few seconds and a little more for every word. One from the queue that it covers before it could be read is kept for the next time.
+    public static void Explain(string text) { if (Self.waited != null && Self.Reading && Self.lessonAge < Early) told.Remove(Self.waited); Shown?.Invoke(text); Self.lesson = text; Self.waited = null; Self.lessonAge = 0; Self.lessonLife = Mathf.Clamp(2.5f + text.Length / 14f, Stays, 9); Self.enabled = true; }
 
     bool Reading => lessonAge < lessonLife;
 
@@ -70,6 +70,9 @@ public class Hint : MonoBehaviour
 
     /// Explains something once in the life of a save, as soon as no other words are on screen. When that takes too long the moment is gone, and it is kept for the next time.
     public static void Once(string key, string text) { Met?.Invoke(key); if (First(key)) { waiting.Enqueue((key, text, free)); Self.enabled = true; } }
+
+    /// What water, sky and animals show by themselves. The notebook writes it down, but nothing is said of it before the first fish: words on the rings of the rise came before the ones on how to cast, which then were never given.
+    public static void Lore(string key, string text) { if (Told("notebook")) Once(key, text); else Met?.Invoke(key); }
 
     /// The same for what holds every frame: once told it costs nothing, where Once tells the notebook each time.
     public static void While(string key, string text) { if (!Told(key)) Once(key, text); }

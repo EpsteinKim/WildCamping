@@ -58,6 +58,7 @@ public class Kettle : Chore
 
     public override string Offer(CampSpot spot)
     {
+        if (handing.Busy) return "넣는 중";
         var sim = pot.Sim;
         if (act == Act.Carry)
         {

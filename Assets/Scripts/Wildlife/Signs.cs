@@ -101,7 +101,7 @@ public class Signs : Creature
     {
         var phase = Spawn.Now(Save.Clock());
         if (phase == Spawn.Phase.Hungry && w.Feet.y < 12 && Wildlife.Kind(w.Feet) != 0 && Out(Spawn.Kind, Waters.Lake, 1.2f))
-            Hint.Once("crucian hungry", "알을 낳은 붕어들이 얕은 곳에서 허기진 듯 먹는다. 갈대 가까이 찌를 던져 보세요");
+            Hint.Lore("crucian hungry", "알을 낳은 붕어들이 얕은 곳에서 허기진 듯 먹는다. 갈대 가까이 찌를 던져 보세요");
         if (phase != Spawn.Phase.Spawning || w.Feet.y > 12 || (splash -= dt) > 0) return;
         splash = Random.Range(2.5f, 6f);
         for (int i = 0; i < 12; i++)
@@ -119,7 +119,7 @@ public class Signs : Creature
             Later(0.9f + Random.value * 0.6f, p + new Vector3(Random.Range(-0.6f, 0.6f), 0, Random.Range(-0.6f, 0.6f)), 1, 0.6f); // and again
             Wildlife.Say(WildSound.Splash, p, 0.45f);
             if (Random.value < 0.5f && Flat(p, w.Feet) < 40) Break(p);
-            if (Flat(p, w.Feet) < 25 && w.InView(p, 1)) Hint.Once("crucian spawn", "갈대 사이에서 붕어들이 첨벙거린다. 알을 낳는 중이라 점심때까지는 물지 않는다");
+            if (Flat(p, w.Feet) < 25 && w.InView(p, 1)) Hint.Lore("crucian spawn", "갈대 사이에서 붕어들이 첨벙거린다. 알을 낳는 중이라 점심때까지는 물지 않는다");
             return;
         }
     }
@@ -179,7 +179,7 @@ public class Signs : Creature
             Later(0, gulp, 1.5f, 0.7f); Later(0.35f, gulp + Random.insideUnitSphere.normalized * 0.2f, 0.9f, 0.4f);
             FishWater.Say(FishWater.Mark.Slurp, gulp, 2.5f, 0.8f, true, 1.6f, "catfish"); // a heavy gulp at the top, low, carrying in the still night; not the burst a rise of this loudness would give
             Glow.Note("메기", gulp, 0.8f, 8); // heard rather than seen: the guide (V) shows where
-            if (Flat(gulp, w.Feet) < 20) Hint.Once("catfish gulp", "밤에 묵직하게 꿀럭이는 소리는 사냥하는 메기다. 그쪽 바닥에 미끼를 놓아 보세요");
+            if (Flat(gulp, w.Feet) < 20) Hint.Lore("catfish gulp", "밤에 묵직하게 꿀럭이는 소리는 사냥하는 메기다. 그쪽 바닥에 미끼를 놓아 보세요");
         }
     }
 

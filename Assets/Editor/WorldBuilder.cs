@@ -304,7 +304,7 @@ public static class WorldBuilder
         p.y = ground.SampleHeight(p) + Landscape.Bottom;
 
         var player = new GameObject("Player");
-        player.transform.SetPositionAndRotation(p + Vector3.up * 0.1f, Quaternion.Euler(0, -90, 0));
+        player.transform.SetPositionAndRotation(p + Vector3.up * 0.1f, Quaternion.Euler(0, -105, 0)); // a little south of west: straight west the first evening's sun stood in the middle of the first look
         var body = player.AddComponent<CharacterController>();
         body.height = 1.8f;
         body.center = Vector3.up * 0.9f;

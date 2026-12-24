@@ -1201,6 +1201,27 @@ public static class PlacesBuilder
     /// 0 on the hearth, 1 where the rows of a strip, a metre apart, no longer reach into its ring of stones: every way begins at the fire, 5 cm over the ground, and its gravel came up through the ashes.
     internal static float OffFire(Vector2 p) => Object.FindAnyObjectByType<Campfire>() is { } fire ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.8f, 1.6f, (Flat(fire.transform.position) - p).magnitude)) : 1;
 
+    /// A strip lies 5 cm over the ground: the camp's small things sank into it, the pot had gravel for a floor. None of it where they stand.
+    internal static void Aside(Mesh mesh)
+    {
+        var (at, tint, faces) = (mesh.vertices, mesh.colors, mesh.triangles);
+        foreach (string name in new[] { "camp_pot", "camp_lid", "camp_lantern", "camp_thermos" })
+        {
+            if (GameObject.Find(name) is not { } thing) continue;
+            var foot = Flat(thing.transform.position);
+            float over = float.MinValue;
+            for (int f = 0; f < faces.Length; f += 3)
+            {
+                var (a, b, c) = (faces[f], faces[f + 1], faces[f + 2]);
+                if (Mathf.Min(HandleUtility.DistancePointToLineSegment(foot, Flat(at[a]), Flat(at[b])), HandleUtility.DistancePointToLineSegment(foot, Flat(at[b]), Flat(at[c])), HandleUtility.DistancePointToLineSegment(foot, Flat(at[c]), Flat(at[a]))) > 0.2f) continue;
+                over = Mathf.Max(over, (at[a].y + at[b].y + at[c].y) / 3 - thing.transform.position.y);
+                foreach (int i in new[] { a, b, c }) tint[i].r = 0;
+            }
+            if (over > float.MinValue) Debug.Log($"PATHS leave {name} free, the strip lay {over * 100:0.0} cm over its foot");
+        }
+        mesh.colors = tint;
+    }
+
     static void Seat(string only)
     {
         var data = ground.terrainData;
@@ -1225,6 +1246,7 @@ public static class PlacesBuilder
             float Shade(Vector3 p) => Mathf.Max(over.Select(f => GroundCover.Shade((f.at - Flat(p)).magnitude, f.reach)).DefaultIfEmpty(0).Max(), Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.4f, 0.75f, Share(p, 1) / Mathf.Max(0.1f, Share(p, 0, 1)))));
             mesh.colors = mesh.vertices.Zip(mesh.colors, (v, c) => { float g = Share(v, Pebble, 2, 5, 4); return new Color(c.r * Trod(v), g, Share(v, 4), Shade(v)); }).ToArray();
             mesh.vertices = mesh.vertices.Zip(mesh.colors, (v, c) => (v, c)).Select((p, i) => On(Flat(p.v), path.name != "path" ? 0.12f : 0.05f + Rim[i % 7] * (1 - p.c.g))).ToArray();
+            Aside(mesh);
             if (path.name == "path") mesh.vertices = Clear(mesh.vertices, mesh.colors, mesh.triangles);
             Lit(mesh, data);
             mesh.RecalculateBounds();

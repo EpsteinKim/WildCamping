@@ -232,3 +232,7 @@ What did not:
 - Hammer marks: cells of uneven size from a jittered grid, the normal picture about twice as deep as real. Colour in the bowls makes snake skin.
 - Hooks are larger than one thinks: the gape of a treble is a sixth to a quarter of the lure's length. Wire thickness grows more slowly than the hook.
 - A clear lip needs a clear edge: a light rim of 0.4 mm looked like a cardboard frame.
+- **Snow within reach has lumps, not grain.** With its edge led by the rock's own relief it frayed into hair and lay like white paint. What works: the edge from a blurred picture seen from above (lumps a hand wide, few crumbs), a rim turned by the slope of its thickness over 3 cm, the grain of the rock under it gone, the rock beside it darker.
+- **One picture's spots, equally thick everywhere, are printed cloth.** Thin them out over patches of 3 to 4 m and draw dark bands down the steep parts: two samples of the clouds, and a cliff has places.
+- **Metal without a picture is blue plastic in the shade:** it mirrors only the sky. Forged iron is mostly not metal at all (scale and rust, metal 0, bare only where rubbed); a used carabiner is metal of smoothness .3 to .45 with scratches.
+- **Spots painted in a picture that narrows (the toe of a shoe) are drawn out to a smear:** take them from noise in space at the place each pixel lies.

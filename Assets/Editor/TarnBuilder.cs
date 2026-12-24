@@ -632,7 +632,46 @@ public static class TarnBuilder
                 Stone(root, p, size, 0.3f + Steep(p) / 200);
                 strewn++;
             }
-        Debug.Log($"TARN {put} stones, {strewn} beside the path of {steps.Length} steps, {trees} pines");
+        Debug.Log($"TARN {put} stones, {strewn} beside the path of {steps.Length} steps, {trees} pines, {Edges(root, steps)} blocks in straight edges");
+    }
+
+    /// Where the mountain is cut, rock ended against the sky and the far valley in lines by the ruler: wherever one sees that from the path, broken blocks sit in the edge.
+    static int Edges(Transform root, Vector3[] steps)
+    {
+        Physics.SyncTransforms();
+        const int Wide = 480, High = 64; // 0.75 degrees round, 1 degree up, from 18 below the eye
+        var rims = new List<(Vector3 at, float far)>();
+        for (int n = 10; n < steps.Length; n += 12)
+        {
+            var eye = steps[n] + Vector3.up * 1.65f;
+            var far = new float[Wide, High];
+            Vector3 Way(int a, int e) => Quaternion.Euler(18 - e, a * 0.75f, 0) * Vector3.forward;
+            for (int a = 0; a < Wide; a++) for (int e = 0; e < High; e++) far[a, e] = Physics.Raycast(eye, Way(a, e), out var hit, 400, ~0, QueryTriggerInteraction.Ignore) ? hit.distance : 400;
+            bool Rim(int a, int e, int aside, int up) => far[a, e] is > 6 and < 110 && far[(a + aside + Wide) % Wide, e + up] > far[a, e] * 2.5f;
+            void Run(int count, int least, System.Func<int, bool> rim, System.Func<int, (int, int)> cell)
+            {
+                for (int i = 0, run = 0; i <= count; i++)
+                {
+                    if (i < count && rim(i)) { run++; continue; }
+                    if (run >= least) for (int k = i - run; k < i; k++) { var (a, e) = cell(k); rims.Add((eye + Way(a, e) * far[a, e], far[a, e])); }
+                    run = 0;
+                }
+            }
+            for (int a = 0; a < Wide; a++) foreach (int aside in new[] { -1, 1 }) Run(High, 7, e => Rim(a, e, aside, 0), e => (a, e));
+            for (int e = 0; e < High - 1; e++) Run(Wide, 8, a => Rim(a, e, 0, 1), a => (a, e));
+        }
+        var put = new List<(Vector3 at, float size)>();
+        foreach (var (at, far) in rims.OrderBy(_ => rng.Next()))
+        {
+            if (put.Count == 140) break;
+            float size = R(0.9f, 2.4f) * Mathf.Clamp(far / 30, 0.5f, 1.8f);
+            if (put.Any(o => (o.at - at).magnitude < 0.8f * (o.size + size)) || steps.Any(q => new Vector2(q.x - at.x, q.z - at.z).magnitude < Half + 0.8f + size && at.y - q.y is > -3 and < 7) || (new Vector2(at.x, at.z) - Camp).magnitude < 9) continue;
+            var stone = Stone(root, new Vector2(at.x, at.z), size, 0);
+            stone.transform.SetPositionAndRotation(at + Vector3.down * size * 0.4f, Quaternion.Euler(R(-35, 35), R(0, 360), R(-35, 35)));
+            stone.transform.localScale = new Vector3(1, R(0.9f, 1.6f), 1) * size;
+            put.Add((at, size));
+        }
+        return put.Count;
     }
 
     /// A fire ring, a bag behind a low wall, a stone to sit on before the water, and a sheet under a pebble.

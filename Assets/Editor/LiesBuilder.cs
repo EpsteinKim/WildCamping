@@ -214,6 +214,7 @@ public static class LiesBuilder
             }
             if (i > 0 && !Hull(i)) { int k = inner + i * 2; tris.AddRange(new[] { k - 2, k, k - 1, k - 1, k, k + 1 }); }
         }
+        Rows(ref verts, ref uvs, ref tris);
         var mesh = new Mesh { name = "Foam lane" };
         mesh.SetVertices(verts); mesh.SetUVs(0, uvs); mesh.SetTriangles(tris, 0);
         mesh.RecalculateNormals(); mesh.RecalculateBounds();
@@ -226,6 +227,20 @@ public static class LiesBuilder
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         go.AddComponent<FoamLane>().line = points.ToArray();
         Debug.Log($"LIES foam lane of {points.Count} points, {along:0} m");
+    }
+
+    /// Three rows for each: FoamLane parts the scum by the row, around hands, legs and fish.
+    static void Rows(ref System.Collections.Generic.List<Vector3> verts, ref System.Collections.Generic.List<Vector2> uvs, ref System.Collections.Generic.List<int> tris)
+    {
+        var (v, u, t) = (new System.Collections.Generic.List<Vector3>(), new System.Collections.Generic.List<Vector2>(), new System.Collections.Generic.List<int>());
+        for (int q = 0; q < tris.Count; q += 6)
+        {
+            int k = tris[q];
+            for (int s = 0; s <= 3; s++)
+                for (int e = 0; e < 2; e++) { v.Add(Vector3.Lerp(verts[k + e], verts[k + 2 + e], s / 3f)); u.Add(Vector2.Lerp(uvs[k + e], uvs[k + 2 + e], s / 3f)); }
+            for (int s = 0; s < 3; s++) { int a = v.Count - 8 + s * 2; t.AddRange(new[] { a, a + 2, a + 1, a + 1, a + 2, a + 3 }); }
+        }
+        (verts, uvs, tris) = (v, u, t);
     }
 
     /// What a breeze leaves on clear water: threads of small bubbles, broken more often than not, a needle here and there. 12 m of it by the lane's 1.4 m.
@@ -243,7 +258,7 @@ public static class LiesBuilder
                 float cloud = ripples.GetPixelBilinear(u * 3, v * 0.7f + 0.13f).b, wide = ripples.GetPixelBilinear(u * 2, v * 0.3f + 0.4f).b;
                 float thread = Mathf.InverseLerp(0.04f, 0, Mathf.Abs(cloud - 0.5f)) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.4f, 0.55f, wide));
                 float bubbles = Mathf.InverseLerp(0.4f, 0.75f, ripples.GetPixelBilinear(u * 40, v * 4.7f).a);
-                px[y * w + x] = new Color(0.55f, 0.55f, 0.51f, thread * Mathf.Lerp(0.15f, 0.9f, bubbles) * Mathf.Clamp01(edge * 3));
+                px[y * w + x] = new Color(0.55f, 0.55f, 0.51f, thread * Mathf.Lerp(0.15f, 0.9f, bubbles) * Mathf.Clamp01(edge * 3 - 0.2f)); // the edge rows wholly clear, in the smaller pictures too: FoamLane slides them over a parted place
             }
         var bits = new System.Random(77);
         for (int i = 0; i < 4000; i++)

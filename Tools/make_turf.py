@@ -111,13 +111,25 @@ class Patch:
 
 SORTS = ((0, 0, 0, 2), (1, 3, 1, 3), (1, 3, 2, 3))
 shown = []
+def meadow(rng, k, count):
+    """Where each card stands, which way it turns, how tall it is and how far it leans. Grass stands in heaps of all sizes that lean apart, with low blades between: spaced evenly it looked planted."""
+    land = np.random.default_rng(k + 71)  # the same heaps at every level, so that none jumps
+    heaps = [(land.uniform(-.85, .85, 2), land.lognormal(-.25, .75)) for _ in range(30)]; heaps = [(c, min(w, 3.2)) for c, w in heaps if np.hypot(*c) < .88]; share = np.array([w for _, w in heaps]); share /= share.sum(); cards = []
+    while len(cards) < count:
+        if len(cards) % 5 < 3:
+            c, w = heaps[rng.choice(len(heaps), p=share)]; wide = .045 + .06 * math.sqrt(w); d = rng.normal(0, wide, 2); q = c + d; out = np.hypot(*d) / wide
+            card = (q, math.atan2(d[1], d[0]) - math.pi / 2 + rng.normal(0, .5), rng.uniform(.6, 1.05) * (.72 + .16 * min(w, 2.4)) * (1.1 - .15 * min(out, 2)), .11 * min(out, 2) + rng.uniform(-.03, .05))
+        else: q = rng.uniform(-.95, .95, 2); card = (q, rng.uniform(0, math.tau), rng.uniform(.35, .72), rng.uniform(-.24, .24))
+        if np.hypot(*q) < .97: cards.append(card)
+    return cards
 for k, sort in enumerate(SORTS):
     lods = []
     for level, (count, wide) in enumerate((((30, .15), (12, .15), (5, .3)) if k == 2 else ((194, .15), (60, .30), (16, .6)))):
         rng = np.random.default_rng(k * 10 + 3); p = Patch(); spots = []
-        while len(spots) < count:  # a patch lies even to its rim, or a meadow of them is a row of heaps; a tuft crowds in the middle
-            q = rng.normal(0, .14, 2) if k == 2 else rng.uniform(-.95, .95, 2)
-            if np.hypot(*q) < (.34 if k == 2 else .95) and all(np.hypot(*(q - s)) > (.1 if k == 2 else .5) / math.sqrt(count) for s in spots): spots.append(q)
+        while k == 2 and len(spots) < count:  # a tuft crowds in the middle
+            q = rng.normal(0, .14, 2)
+            if np.hypot(*q) < .34 and all(np.hypot(*(q - s)) > .1 / math.sqrt(count) for s in spots): spots.append(q)
+        for i, (q, turn, grow, lean) in enumerate(meadow(rng, k, count) if k < 2 else ()): p.card(rng, q, turn, wide, sort[i % 4], grow, lean, None)
         for i, q in enumerate(spots): r = np.hypot(*q); p.card(rng, q, rng.uniform(0, math.tau), wide, sort[i % 4], rng.uniform(.45, 1.15) * (1 - .3 * r), rng.uniform(-.24, .24), None)
         lods.append(p.make(f'grass_{k}_LOD{level}')); print('CARDS', k, level, f'{p.was:.2f} -> {p.now:.2f} m2, holes {1 - p.leaf / p.was:.0%} -> {1 - p.leaf / p.now:.0%}')
     bpy.ops.object.select_all(action='DESELECT')

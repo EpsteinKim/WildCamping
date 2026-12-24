@@ -134,10 +134,13 @@ Shader "WildCamping/Flame"
                 if (thick < 0.004) discard; // and no mark for the upscaler
                 float3 colour = pow(thick, 0.8) * float3(1, 0.04 + 0.54 * pow(thick, 1.5), 0);
                 // By daylight (dusk at 19 h is 8 EV, a clear noon 13.6) the thin parts are lost against what is lit behind them: pale yellow-orange, strong only where folds lie together or before dark wood.
-                float bright = smoothstep(9, 12.5, -log2(1.2 * GetCurrentExposureMultiplier() + 1e-9)) * lerp(0.4, 1, _Small); // the first small flame of bark and twigs is sooty and yellow by day too
+                float eye = -log2(1.2 * GetCurrentExposureMultiplier() + 1e-9);
+                float bright = smoothstep(9, 12.5, eye) * lerp(0.4, 1, _Small); // the first small flame of bark and twigs is sooty and yellow by day too
                 colour = lerp(colour, 1.2 * thick * thick * float3(1, 0.2 + 0.24 * thick, 0.01 + 0.05 * thick), bright);
-                // Its brightness hardly follows the eye: always over what it lights, by night without burning out, by day pale.
-                return float4(colour * 1.45 * pow(26000 * GetCurrentExposureMultiplier() + 1e-6, 0.13), thick * 0.03); // a flame is light, not a veil over what is behind it
+                // Its brightness hardly follows the eye: always over what it lights, by day pale. By night no more than the curve of the screen still shows as yellow,
+                // and it hides some of the wood and ash behind it, which lie so near that added to it they made it white.
+                float night = 1 - smoothstep(6, 9, eye);
+                return float4(colour * lerp(1.45 * pow(26000 * GetCurrentExposureMultiplier() + 1e-6, 0.13), 2.4, night), thick * lerp(0.03, 0.6, night)); // by day a flame is light, not a veil
             }
             ENDHLSL
         }

@@ -84,6 +84,7 @@ public partial class Guide : MonoBehaviour
     /// The first morning: what the hour is good for, and what now.
     void Risen()
     {
+        Hint.Forgo();
         if (Hint.Told("woke") || Day.Hour is < 4 or > 9) return;
         Think();
         Hint.Once("woke", $"날이 밝아 온다. 새벽에는 물고기가 얕은 데로 나와 잘 문다. 다음은 {goal.words}{(Level == 0 ? "   " + goal.keys : "")}");

@@ -1172,7 +1172,7 @@ public partial class Angler
     {
         // A smooth curve through the points of the chain. The chain turns over in one joint of 25 cm, which drew the loop as a sharp Z;
         // four passes of averaging round it into the U a real loop has. Drawing only: the fly and the end at the tip stay where they are.
-        const int Between = 3;
+        const int Between = 4; // 6 cm between drawn points: at 8 the rounded front still showed its facets
         int n = cast.Count * Between;
         System.Array.Copy(cast.Points, drawn, cast.Count);
         // A mend is reckoned in one step; it is seen to roll over through the air. At 1, the frame of the mend, the points are still the old ones.
@@ -1192,6 +1192,18 @@ public partial class Angler
         {
             var before = drawn[from - 1];
             for (int i = from; i < cast.Count; i++) { var here = drawn[i]; drawn[i] = (before + 2 * here + (i + 1 < cast.Count ? drawn[i + 1] : tip)) * 0.25f; before = here; }
+        }
+        // Then where it still turns hard, at the loop's front and where the leader turns over, again and again: the sim turns a joint by 90
+        // degrees at most (FlyLine.Bend), and drawn through its points as they are that still showed as a corner from the eye.
+        for (int pass = 0; pass < 12; pass++)
+        {
+            var before = drawn[0];
+            for (int i = 1; i < cast.Count; i++)
+            {
+                Vector3 here = drawn[i], a = here - before, b = (i + 1 < cast.Count ? drawn[i + 1] : tip) - here;
+                if (Vector3.Dot(a, b) < 0.9f * a.magnitude * b.magnitude) drawn[i] = (before + 2 * here + (i + 1 < cast.Count ? drawn[i + 1] : tip)) * 0.25f; // bent more than some 25 degrees
+                before = here;
+            }
         }
         Vector3 At(int i) => i <= 0 ? tip : drawn[Mathf.Max(0, cast.Count - i)];
         line.positionCount = n + 1;

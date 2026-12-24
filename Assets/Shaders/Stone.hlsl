@@ -53,6 +53,22 @@ Look Flat(Texture2D colour, Texture2D normal, Texture2D mask, float tile, float 
 }
 
 // Stones freshly broken off the walls, 5 to 15 cm where they are not `coarse`, 20 to 55 cm where they are, and small ones between the large in the middle. scree.png, Tools/make_scree.py: brightness (1 on average here), height, slope.
+// Blotches that never repeat, `size` metres wide or, further off, as wide as is needed to be no smaller than `least`: from there on each doubling takes over softly from the last. 0..1.
+float Spots(float2 p, float size, float least)
+{
+    float l = max(0, log2(least / size)); float2 two = 0;
+    for (int i = 0; i < 2; i++)
+    {
+        UNITY_BRANCH if (i == 0 || l > 0) // close by there is only one size
+        {
+            float2 at = float2(p.x * 0.82 + p.y * 0.57, p.y * 0.82 - p.x * 0.57) / (size * exp2(floor(l) + i)) + 40.3 * (floor(l) + i), cell = floor(at), f = smoothstep(0, 1, at - cell);
+            float4 own = frac(sin(float4(dot(cell, float2(12.7, 31.1)), dot(cell + float2(1, 0), float2(12.7, 31.1)), dot(cell + float2(0, 1), float2(12.7, 31.1)), dot(cell + 1, float2(12.7, 31.1)))) * 4375.85);
+            two[i] = lerp(lerp(own.x, own.y, f.x), lerp(own.z, own.w, f.x), f.y);
+        }
+    }
+    return lerp(two.x, two.y, frac(l));
+}
+
 TEXTURE2D(_GroundScree);
 Look Scree(float coarse, float2 p, float2 dx, float2 dy)
 {
@@ -215,7 +231,7 @@ float Crumbs(Texture2D mask, float2 q)
 // Moss in the hollows of shaded, not too steep rock; pale lichen on the open faces.
 void Grow(inout Look k, float rock, float3 facing, float3 n, float3 p, float4 near, float open)
 {
-    float damp = saturate(0.5 + n.z * 0.6 + (near.g - 0.5) * 1.6 + (1 - open) * 0.8 - saturate((p.y - 320) / 260));
+    float damp = saturate(0.5 + n.z * 0.6 + (near.g - 0.5) * 1.6 + (1 - open) * 0.8 - saturate((p.y - 320) / 260) - saturate((p.y - 900) / 100)); // none among the snow
     float moss = rock * smoothstep(0.35, 0.8, damp) * smoothstep(0.42, 0.75, facing.y) * saturate(1.5 - k.mask.b * 1.3);
     k.colour = lerp(k.colour, float3(0.055, 0.07, 0.02) * (0.6 + k.mask.b), moss * 0.85);
     float lichen = rock * (1 - moss) * smoothstep(0.6, 0.72, near.a) * smoothstep(0.45, 0.7, k.mask.b) * saturate(0.4 - n.z) * saturate((900 - p.y) / 300);

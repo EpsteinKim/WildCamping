@@ -9,49 +9,13 @@
 
 #define STONE_SAMPLER sampler_Splat0
 #include "Assets/Shaders/Stone.hlsl"
+#include "Assets/Shaders/LightNet.hlsl"
 #include "Assets/Shaders/Among.hlsl"
 TEXTURE2D(_GroundShape); // r: how open the ground lies to the sky, dark in gullies and at the foot of walls; g: tongues of lighter and darker stone down the fans (GroundBuilder.Fallen)
 TEXTURE2D(_GroundMoss);
 float _Canopy;
 float4 _Pond, _Tarn; // x, z, how far its shore reaches, height of its water
 float4 _FallFoot; // where the fall lands, w: its height (Stream.cs)
-
-float4 _Wind; // Wind.cs: direction, speed, lead
-float _LightNet; // how strongly the sun draws its net on the beds, set by Day.cs
-
-// The light that ripples gather on a bed, 1 where they gather none: eight waves of 105 to 6 cm bend each ray by a quarter of their slope, and where rays draw together it is as much brighter as they are closer.
-// One step of Newton's finds the place on the surface whose ray lands here; against rays sent down by the thousand it is hardly told apart until they cross, in deep water, where all is blurred anyway.
-// (Edges of cells were a football net: all closed, all of one width.) HDRP's own caustics come out as one even brightness here.
-float Net(float2 at, float deep, float away)
-{
-    float t = _TimeParameters.x, bent = 0.25 * deep, soft = 0.003 + deep * (0.006 + 0.018 * deep) + away * 0.0012;
-    // Smoother here than there, and rougher with the wind.
-    float rough = lerp(0.6, 1.15, saturate(_Wind.z / 4)) * (0.85 + 0.2 * sin(at.x * 1.1 + 1.3 * sin(at.y * 0.9)) + 0.2 * sin(at.y * 1.4 + 1.1 * sin(at.x * 0.7) + t * 0.2));
-    // Bends in the crests, or they run by the ruler.
-    float2 q = at + 0.1 * sin(at.yx * float2(2.1, 1.7) + t * float2(0.3, -0.27)) + 0.05 * sin(at.yx * float2(5.3, 4.6) - at.xy * float2(2.2, -2.9));
-    float det = 1;
-    [unroll] for (int n = 0; n < 2; n++)
-    {
-        float2 slope = 0;
-        float3 curve = 0;
-        float k = 6, steep = 0.3 * rough;
-        [unroll] for (int i = 0; i < 8; i++)
-        {
-            static const float2 ways[8] = { float2(0.693, 0.721), float2(0.999, 0.052), float2(0.636, -0.772), float2(0.317, 0.949), float2(0.574, -0.819), float2(0.986, 0.166), float2(0.756, 0.655), float2(0.344, -0.939) };
-            float2 way = ways[i];
-            float s, c;
-            sincos(k * dot(way, q) + i * i * 1.7 - sqrt(k) * 2.2 * t, s, c);
-            float high = steep * exp(-k * k * soft * soft);
-            slope += way * (c * high);
-            curve += way.xyx * way.xyy * (s * high * k);
-            k *= 1.5; steep *= 0.76;
-        }
-        float3 m = float3(1, 0, 1) + bent * curve;
-        det = m.x * m.z - m.y * m.y;
-        if (n == 0) q += bent * float2(m.z * slope.x - m.y * slope.y, m.x * slope.y - m.y * slope.x) / max(det, 0.25);
-    }
-    return rcp(abs(det) + 0.06 + 0.2 * deep);
-}
 
 // Where Spots lie on a slope. What stands on it, a tuft or a stone, is as high as wide, so it is laid on from the side; on the plan of the ground it was squeezed flat for whoever looks up the slope.
 float2 Upright(float3 p, float3 n) { return n.y > 0.97 ? p.xz : abs(n.x) > abs(n.z) ? p.zy : p.xy; }
@@ -208,7 +172,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             float high = bed.g * 0.35 + large.g * 0.65;
             float strewn = smoothstep(0.52, 0.7, looks[1].mask.b) * saturate(drift.r * 3 - 0.5); // the topmost needles lie on the moss
             float edge = grown + (tuft.r * 0.6 + tuft.b * 0.4 - 0.5) * 0.9 + (drift.b - 0.5) * 0.3 + (high - 0.72) * 0.14 + (0.5 - looks[1].mask.b) * 0.1, moss = smoothstep(0, 0.05, edge) * (1 - 0.8 * strewn), deep = smoothstep(0, 0.16, edge);
-            float3 green = lerp(float3(0.014, 0.021, 0.004), lerp(float3(0.037, 0.047, 0.007), float3(0.056, 0.053, 0.009), saturate(tuft.g * 1.2 + drift.a * 0.8 - 0.6)), bed.r);
+            float3 green = lerp(float3(0.013, 0.021, 0.007), lerp(float3(0.032, 0.045, 0.014), float3(0.044, 0.051, 0.016), saturate(tuft.g * 1.2 + drift.a * 0.8 - 0.6)), bed.r);
             looks[1].colour *= 1 - 0.5 * SkyShare() * saturate(1 + edge / 0.04) * (1 - moss);
             looks[1].colour = lerp(looks[1].colour, green * lerp(0.5, 1.12, smoothstep(0.15, 0.85, high)) * lerp(0.65, 1.05, deep), moss);
             looks[1].slope = lerp(looks[1].slope, float3(bed.b - 0.5, 0, bed.a - 0.5) * 0.9 + float3(large.a - 0.5, 0, large.b - 0.5) * 3 + float3(tuft.r - tuft.a, 0, tuft.b - tuft.g), moss);
@@ -299,8 +263,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         k.colour *= lerp(1, float3(0.86, 0.84, 0.58), smoothstep(0.15, 0.7, deep) * 0.8);
         k.colour = lerp(k.colour, float3(0.27, 0.235, 0.165) * (0.75 + 0.5 * drift), silt * 0.88);
         k.slope *= 1 - silt * 0.8;
-        float net = _LightNet * smoothstep(0.02, 0.15, deep) * smoothstep(4.5, 2, deep) * smoothstep(28, 14, away);
-        UNITY_BRANCH if (net > 0.01) k.colour *= 1 + net * 1.4 * (min(Net(p.xz, deep, away), 3.5) - 0.8);
+        k.colour *= NetLight(p.xz, deep, away);
     }
 
     float3 facing = normalize(n - (k.slope - n * dot(n, k.slope)) * 1.2);

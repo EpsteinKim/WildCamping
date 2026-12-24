@@ -35,20 +35,25 @@ def canvas():
     for at in np.arange(-1.4, 1.41, .4): fold += np.exp(-np.abs(x - at - .004 * m(70, 5)) / .005) * rng.uniform(.4, 1) * rng.choice((-1, 1)) * np.clip(.6 + .4 * m(60, 60), 0, 1.4)
     for at in np.arange(-1.0, 1.01, .5): fold += np.exp(-np.abs(y - at - .004 * m(5, 70)) / .005) * rng.uniform(.4, 1) * rng.choice((-1, 1)) * np.clip(.6 + .4 * m(60, 60), 0, 1.4)
     crumple = sum(w * np.abs(m(r, r)) for r, w in ((46, 2.6), (21, 1.2), (10, .4))); pucker = near * m(16, 5) * .9
-    # The ropes pull at the hem: sharp creases fan out from every eyelet up into the cloth, longest straight away from the stake.
-    pull = np.zeros((N, N))
+    # What holds the cloth pulls it into folds: broad and low, high side beside low side, fanning out from every eyelet and from the ends of the ridge, wider and higher the farther off until they die away.
+    pull = np.zeros((N, N)); wander = .10 * m(60, 60) + .03 * m(18, 18)
+    def fan(ex, ey, turn, reach, steep, seed):
+        """Folds from a point; `turn` is the way into the cloth. Their height grows with the distance, so that they are as steep near the point as far from it."""
+        g = np.random.default_rng(seed); d = np.hypot(x - ex, y - ey); a = (np.arctan2(y - ey, x - ex) - turn + math.pi) % TAU - math.pi; b = a + wander * ease(.05, .4, d); wave_ = np.interp(b, np.linspace(-1.9, 1.9, 256), blur(g.standard_normal(256), 9)); wave_ = wave_ / wave_.std()
+        far = reach * (.55 + .45 * np.cos(a)) * np.clip(1 + .35 * np.interp(b, np.linspace(-1.9, 1.9, 64), blur(g.standard_normal(64), 3) * 2.5), .3, 2); return wave_ * steep * d * 1000 * np.exp(-(d / np.maximum(far, .02)) ** 1.3) * ease(.012, .05, d) * ease(1.85, 1.35, np.abs(a))
     for e in (-1, 1):
-        for s in (-HALF + .02, *SEAMS, HALF - .02):
-            u, v = (ACROSS / 2 - .02) - e * x, y - s; d = np.hypot(u, v); a = np.arctan2(v, u); mid_ = -np.sign(s) * .5 * (abs(s) > 1)
-            for t in np.linspace(-1.0, 1.0, 7): t = mid_ + t + rng.normal(0, .07); long = .48 * math.cos((t - mid_) * 1.1) * rng.uniform(.6, 1.2); pull += rng.uniform(3.5, 6.5) * np.exp(-((a - t - .05 * np.sin(d * 14 + s)) * np.maximum(d, .02) / (.004 + .022 * d)) ** 2) * np.exp(-d / long) * ease(.015, .035, d) * (u > 0)
-    height = h + pull + 1.1 * fold - 1.0 * crumple + pucker + .1 * m(1, 1)
+        for k, s in enumerate((-HALF + .02, *SEAMS, HALF - .02)): pull += fan(e * (ACROSS / 2 - .02), s, (0 if e < 0 else math.pi) + e * .7 * np.sign(s) * (abs(s) > 1), .36 if abs(s) < 1 else .55, .036, 50 + k + 10 * (e > 0))
+    for q in (-1, 1):
+        for e in (-1, 1): pull += fan(0, q * (HALF - .01), -q * math.pi / 2, .62, .017, 80 + q) * ((x * e) > 0)
+    slack = 1.7 * m(130, 26) * ease(.1, .5, down) * ease(1.05, .7, down) + 1.1 * m(60, 60)   # and between them it hangs in long shallow waves from the ridge down
+    height = h + pull + slack + .8 * fold - .8 * crumple + pucker + .1 * m(1, 1)
     # Olive drab, bleached along the ridge and on the sunny side, dark and stained at the foot.
-    base = linear(np.array((104, 98, 70)) / 255); pale = linear(np.array((143, 134, 104)) / 255); sun = np.clip(.62 - .55 * down + .18 * (x > 0) + .12 * m(150, 150) + .05 * m(30, 30), 0, 1); c = mix(np.broadcast_to(base, (N, N, 3)), pale, sun)
-    c = c * (1 + .014 * m(.8, 30) + .014 * m(30, .8) + .035 * m(2, 2))[..., None]; c = mix(c, pale * 1.12, np.clip(np.abs(fold) * .2 + pull * .05 + stitch * .1, 0, .4)); 
+    base = linear(np.array((96, 95, 76)) / 255); pale = linear(np.array((140, 136, 114)) / 255); sun = np.clip(.62 - .55 * down + .18 * (x > 0) + .12 * m(150, 150) + .05 * m(30, 30), 0, 1); c = mix(np.broadcast_to(base, (N, N, 3)), pale, sun)
+    c = c * (1 + .03 * m(.6, 24) + .03 * m(24, .6) + .055 * m(.7, .7) + .02 * m(2, 2))[..., None]; c = mix(c, pale * 1.12, np.clip(np.abs(fold) * .16, 0, .4))   # yarns lighter and darker than their neighbours: salt and pepper three steps off
     # Rain runs down it and leaves tide marks; mud splashes up from the ground; mildew where it stayed damp.
-    runs = noise(rng, (N, N), 5, 170); c = mix(c, c * .72, np.clip(runs * .28 - .1, 0, .5) * ease(.1, .6, down)); tide = m(75, 75) + .12 * m(9, 9); c = mix(c, c * np.array((.72, .64, .5)), (np.exp(-((tide - .9) / .09) ** 2) * .16 * np.clip(.5 + .5 * m(30, 30), 0, 1) + ease(.9, 1.3, tide) * .12))
+    runs = noise(rng, (N, N), 5, 170); c = mix(c, c * .72, np.clip(runs * .28 - .1, 0, .5) * ease(.1, .6, down)); tide = m(75, 75) + .12 * m(9, 9); c = mix(c, c * np.array((.72, .64, .5)), (np.exp(-((tide - .9) / .16) ** 2) * .08 * np.clip(.5 + .5 * m(30, 30), 0, 1) + ease(.9, 1.3, tide) * .12))
     low = ease(.80, 1.02, down + .035 * m(26, 26) + .02 * m(7, 7)); mud = linear(np.array((92, 78, 58)) / 255); c = mix(c, mud, low * .62); spots = ease(2.1, 3.0, m(1.1, 1.1) + .5 * m(12, 12) + 1.2 * ease(.72, 1, down)); c = mix(c, mud * .8, spots * .5 * ease(.62, .8, down)); mould = ease(2.1, 2.7, m(1.5, 1.5)) * ease(.4, 1.4, m(60, 60) + .5 * down); c = mix(c, np.array((.02, .022, .016)), mould * .55)
-    c = mix(c, c * .62, np.clip(near * .32 * (1 - thick * .5), 0, 1)); c = mix(c, linear(np.array((168, 156, 122)) / 255), stitch * .55); c = mix(c, np.array((.16, .055, .018)), (rust * .5 * (1 - ring) * np.clip(.7 + .4 * m(6, 6), 0, 1)))
+    c = mix(c, c * .62, np.clip(near * .32 * (1 - thick * .5), 0, 1)); c = mix(c, linear(np.array((168, 156, 122)) / 255), stitch * .35); c = mix(c, np.array((.16, .055, .018)), (rust * .5 * (1 - ring) * np.clip(.7 + .4 * m(6, 6), 0, 1)))
     brass = np.array((.42, .27, .10)) * (1 + .25 * m(3, 3))[..., None]; c = mix(c, brass, ring); c = mix(c, np.array((.004, .004, .003)), hole)
     save('tarp_d.jpg', srgb(c)); save('tarp_n.jpg', bumps(height, MM)); k = mask(np.clip(1 - .35 * near * (1 - thick) - .5 * hole, 0, 1), np.clip(.16 - .05 * low + .02 * m(20, 20), .05, .3) * (1 - ring) + .5 * ring); k[..., 0] = ring * .9 * (1 - hole); k[..., 2] = 1 - ring; save('tarp_m.png', k)
     save('tarp_t.png', np.clip(.35 + .5 * thick + .25 * low + ring, 0, 1)[::2, ::2])   # how much light the cloth keeps back

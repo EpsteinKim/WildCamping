@@ -21,6 +21,8 @@ public partial class Angler
 
     /// The left hand is on the net: from the moment it is fetched, but not while it winds, until it goes over to the fish.
     public bool OnNet => netted ? netUp < Taken || TailFirst && !InHand : netBlend > 0 && unwound >= Lull;
+    /// From the key until the hoop is in the water: one hand cannot fetch the net and wind.
+    bool Fetching => netDown && Sim.Net == null && fetching < 1.5f;
     /// Set by Hands: the hand has all but reached the pole.
     [System.NonSerialized] public bool Poled;
     /// Where on the pole it holds, looking towards the hoop.
@@ -55,7 +57,7 @@ public partial class Angler
         Sim.NetOnly = netDown;
         // It waits behind the shoulder until the hand has been there for it: it came round into view by itself, and the hand closed on it only over the water.
         fetching = netDown && netBlend > 0 ? fetching + dt : 0;
-        if (!netDown || netBlend == 0 || Poled || Reel || fetching > 0.8f) netBlend = Mathf.MoveTowards(netBlend, netDown ? 1 : 0, dt / 0.7f);
+        if (!netDown || netBlend == 0 || Poled || fetching > 0.8f) netBlend = Mathf.MoveTowards(netBlend, netDown ? 1 : 0, dt / 0.7f);
         // To another side of a stone it is drawn through the water in some 0.3 s. Only the turn aside is eased: turning and walking it does not trail behind.
         if (hoop is { } h)
         {

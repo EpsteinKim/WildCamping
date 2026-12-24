@@ -68,7 +68,7 @@ public partial class Angler : MonoBehaviour
     /// Where the left hand lies under it, in its own lengths from the snout: on a short head the thumb would cover the gills. In one hand the head is free past forefinger and thumb.
     float Belly => InArms ? -0.42f - Mathf.Lerp(0.03f, 0.055f, Mathf.InverseLerp(0.3f, 0.45f, fish.Length)) / fish.Length : -Mathf.Clamp(0.13f / fish.Length, 0.5f, 0.62f);
     /// Where one hand holds a small fish in the air, in its lengths from the snout.
-    public const float InHandAt = 0.36f;
+    public float InHandAt => Who.model == "crucian" ? 0.29f : 0.36f; // the thumb ahead of its long dorsal fin, not through it
     /// So small that it lies on its side on the open palm: fingers round it would hide it.
     public bool Palmed => !InArms && fish.Length < 0.17f;
     /// How much a fish in both hands weighs on them, 0 to 1.
@@ -421,6 +421,7 @@ public partial class Angler : MonoBehaviour
             pressed = letGo = Hold = false;
         }
         if (laid && !letGo) Reel = false; // nor does a button held since then take it up
+        if (Fetching) Reel = false; // the hand has left the handle for the net; held on, the button winds again once the hoop is in the water
         if (Kneeling) pressed = released = false;
         Laying(dt, pressed);
         if (Sim.Fish == FishState.Landed && !Kneeling)

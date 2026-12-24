@@ -197,12 +197,12 @@ public static partial class HandsCheck
     static void Seat() => Run(() => { SeatRows(Tackle.Float); });
     static void SeatLure() => Run(() => { Take(Tackle.Lure); SeatRows(Tackle.Lure); });
     static void SeatFly() => Run(() => { Take(Tackle.Fly); SeatRows(Tackle.Fly); });
-    /// Four fish in the hands and the net from the winding to the lift, as the player sees them.
+    /// The twelve fish in the hands, each as the player sees it and close by; those that come small and large in both sizes.
     static void SeatFish() => Run(() =>
     {
-        (Wide, High, Columns) = (1280, 720, 2);
+        (Wide, High, Columns) = (1280, 720, 4);
         rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        foreach (var (kind, kg) in new[] { ("피라미", 0.02f), ("붕어", 0.15f), ("붕어", 0.3f), ("붕어", 0.5f), ("무지개송어", 0.3f), ("무지개송어", 0.8f), ("산천어", 0.3f), ("쏘가리", 1), ("잉어", 2.8f) })
+        foreach (var (kind, kg) in new[] { ("빙어", 0.02f), ("피라미", 0.03f), ("붕어", 0.15f), ("붕어", 0.4f), ("산천어", 0.2f), ("곤들매기", 0.35f), ("쏘가리", 0.4f), ("쏘가리", 1.2f), (Species.Catfish, 0.4f), (Species.Catfish, 2f), ("무지개송어", 0.35f), ("무지개송어", 1.2f), ("열목어", 1.5f), (Species.Taimen, 6f), ("잉어", 3f), (Species.Eel, 0.6f) })
         {
             Land(kind, kg); Step(3); Seen(Eyes); Near(angler.Cradle, null, 34); Step(6);
         }
@@ -764,12 +764,44 @@ public static partial class HandsCheck
         }
     });
 
-    /// From the net, the line and the water into the hands, every 0.1 s from the eye. Nothing may move the fish but what holds it.
-    static void Handover() => Run(() =>
+    /// The net fetched with the winding button held all the time: no line comes in before the hoop is in the water, and then it does again.
+    static void Fetch() => Run(() =>
     {
         (Wide, High, Columns) = (800, 450, 5);
         rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         cam.transform.localRotation = Quaternion.Euler(24, 0, 0);
+        ToWater();
+        Call(angler, "NewRig");
+        Call(angler, "Be", Species.Of("무지개송어"), 2.4f);
+        foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
+        var at = player.transform.position + new Vector3(-5, 0, 0);
+        at.y = Of<float>(angler, "waterAt") - 0.25f;
+        angler.Sim.Hook(at, 2.4f, 26);
+        void Wind(float seconds)
+        {
+            for (float t = 0; t < seconds - 1e-4f; t += 0.1f)
+            {
+                for (int i = 0; i < 6; i++) { typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, 0.2f); angler.Reel = true; Step(Dt); }
+                Seen(Eyes);
+            }
+        }
+        Wind(0.6f);
+        Set(angler, "netDown", true);
+        float before = angler.Sim.LineLength, took = 0;
+        Wind(0.1f);
+        while (angler.Sim.Net == null && took < 2) { Wind(0.1f); took += 0.1f; }
+        float sunk = angler.Sim.LineLength;
+        Wind(0.6f);
+        float after = angler.Sim.LineLength;
+        Sheet("net-fetch");
+        Debug.Log($"{(before - sunk < 0.05f && sunk - after > 0.1f && took < 1.6f ? "FETCH right" : "Exception: FETCH wrong")}: line {before:0.00} m at the key, {sunk:0.00} m with the hoop in the water after {took + 0.1f:0.0} s, {after:0.00} m 0.6 s later");
+        angler.Reel = false;
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+
+    /// Along the bank until the net has water under it.
+    static void ToWater()
+    {
         Step(Dt);
         for (int i = 0; i < 80 && typeof(Angler).GetMethod("NetHoop", Own).Invoke(angler, null) == null; i++)
         {
@@ -778,6 +810,15 @@ public static partial class HandsCheck
             player.transform.position = p;
             Step(Dt);
         }
+    }
+
+    /// From the net, the line and the water into the hands, every 0.1 s from the eye. Nothing may move the fish but what holds it.
+    static void Handover() => Run(() =>
+    {
+        (Wide, High, Columns) = (800, 450, 5);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.transform.localRotation = Quaternion.Euler(24, 0, 0);
+        ToWater();
         foreach (var (kind, kg, net) in new[] { ("산천어", 0.3f, false), ("무지개송어", 2.4f, true), ("붕어", 0.5f, false), (Species.Eel, 0.6f, false), ("잉어", 5f, false) })
         {
             cam.transform.localRotation = Quaternion.Euler(24, 0, 0);

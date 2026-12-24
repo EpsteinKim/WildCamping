@@ -1,4 +1,4 @@
-"""Blender: the storm lantern's own picture as old tinned steel (lantern_d.png, lantern_m.png); its model and relief stay as they are (make_camp.py).
+"""Blender: the storm lantern's own picture as old tinned steel (lantern_d.png, lantern_m.png); its relief stays as it is (make_camp.py). The furthest model is thinned anew, part by part.
 Tools/blender.sh --factory-startup -b -P Tools/make_lantern.py -- Assets/Art/Camp <folder with lantern_d.png, lantern_m.png as make_camp.py wrote them from Poly Haven's Lantern_01> [look <folder>]
 The scan is painted nearly black: at dusk it was lost on any ground, and the player is told to look for it. As on photographs of Feuerhand and Dietz lanterns that were used: dull grey tin, bright where hands and the bail rub it,
 brown rust in seams and spots, the hood smoked."""
@@ -25,10 +25,19 @@ tin = np.array((.40, .405, .40)) * (1 + .09 * n(30, 30) + .06 * n(5, 5) + .05 * 
 k = mix(tin, np.array((.60, .60, .58)), bright); k = mix(k, np.array((.135, .062, .030)) * (1 + .3 * n(2, 2))[..., None].clip(.4, 1.8), rust * .85); k = mix(k, np.array((.045, .040, .036)), smoke); k = mix(k, c, wick)
 steel = bright * (1 - rust) * (1 - smoke) * (1 - wick) > .5; smooth = np.where(steel, .62, .34 + .05 * n(4, 4)) * (1 - .55 * rust) * (1 - .35 * smoke); smooth = np.where(wick > .5, dull, smooth)
 save('lantern_d.png', np.concatenate([srgb(k), whole[..., 3:4]], -1)); save('lantern_m.png', np.stack([steel * 1., mask_[..., 1], np.ones((N, N)), np.clip(smooth, .05, .8)], -1)); print('TIN', k[used].mean(0).round(3))
+# Thinned as one, the furthest kept 290 triangles in the burner nobody sees and 3 in each side tube, and the bail became a white sail.
+lods = [next(p for p in bpy.data.objects if p.name.endswith(f'LOD{i}')) for i in (0, 1)]
+for p in lods[1:]: p.data.transform(p.matrix_world)
+for p in lods: p.parent = None; p.matrix_world = Matrix()
+for p in [p for p in bpy.data.objects if p not in lods]: bpy.data.objects.remove(p)
+far = copy(lods[0], 'far'); only(far); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=1e-5); bpy.ops.mesh.separate(type='LOOSE'); bpy.ops.object.mode_set(mode='OBJECT'); parts = []
+for p in list(bpy.context.selected_objects):
+    q = np.array([v.co[:] for v in p.data.vertices]); lo, hi = q.min(0), q.max(0); wide = hi - lo; inner = 'glass' not in p.data.materials[p.data.polygons[0].material_index].name and max(abs(lo[0]), hi[0]) < .029 and hi[2] < .08   # burner and collar
+    share = 130 if hi[2] > .28 else 26 if inner or max(wide) < .025 else 110 if wide.min() > .036 else 62
+    parts.append(thinned(p, 'far', min(share, tris(p)))); bpy.data.objects.remove(p)
+far = join('far', parts); bpy.ops.mesh.customdata_custom_splitnormals_clear(); far.data.set_sharp_from_angle(angle=math.radians(50)); lods.append(far); export('lantern', lods); o = lods[0]
 if 'look' in args:
     folder = args[args.index('look') + 1]; os.makedirs(folder, exist_ok=True)
-    for p in list(bpy.data.objects):
-        if p is not o: bpy.data.objects.remove(p)
-    o.parent = None; o.matrix_world = Matrix(); dress(); sky((.8, .2, .5), 3.2); h = float(high)
-    shoot(folder + '/lantern-side.jpg', (.55, -.75, h * 1.3), (0, 0, h * .5), 50, (760, 900)); shoot(folder + '/lantern-near.jpg', (.25, -.36, h * 1.0), (0, 0, h * .45), 40, (760, 900))
+    dress(); sky((.8, .2, .5), 3.2); h = float(high)
+    shoot(folder + '/lantern-side.jpg', (.55, -.75, h * 1.3), (0, 0, h * .5), 50, (760, 900)); shoot(folder + '/lantern-near.jpg', (.25, -.36, h * 1.0), (0, 0, h * .45), 40, (760, 900)); o.hide_render = True; lods[2].hide_render = False; shoot(folder + '/lantern-far.jpg', (.25, -.36, h * 1.0), (0, 0, h * .45), 40, (760, 900))
 print('LANTERN DONE')

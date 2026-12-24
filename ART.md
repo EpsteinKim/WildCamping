@@ -142,6 +142,8 @@ What did not:
 
 ## Flame (2026-12-24)
 - **Sum the light between two steps instead of dithering the steps:** the flame is a thin skin where a noise field passes zero, and its light between two samples has an exact integral (`Sum` in Flame.shader), so 30 steps show neither layers nor dots.
+- **Flames rise from the wood that burns, not from a point:** a column of noise about the middle left tongues standing on bare ash and in the air; the judges named it first. Campfire.Map writes where wood burns and how high it lies into 24 x 24 points; near it the field is raised, over bare ash lowered, and the noise is drawn out upward so that it parts into tongues.
+- **Shape a flame offline:** Tools/camp/flame_sim.py draws the shader's field over five logs in half a minute; the first picture from the game then looked like the sheet.
 - **What moves without motion vectors is marked for the upscaler** (stencil bit ExcludeFromTUAndAA, only where there is light), or STP leaves a grid of points in it.
 - **By day a flame is pale yellow-orange and its thin parts vanish** against sunlit stones; it is strong only where folds lie together or before something dark (six daylight photographs). Weighed by the eye's exposure, from 9 EV on, so dusk and night keep their red-orange.
 - **By night a flame must stay under the top of the screen's curve:** brighter, all of it turns white and pink at the rim. Dim it until the body is yellow (2.4 after exposure), and let it hide 60 % of what is behind: pale wood and ash added to it made it white again.

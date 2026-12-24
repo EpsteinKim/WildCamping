@@ -81,7 +81,7 @@ Shader "WildCamping/Flame"
                 float young = smoothstep(1, 0.6, _Small);
                 wood = lerp(wood, float2(1 - smoothstep(wide * 0.4, wide * 0.8, length(p.xz)), 0), young); // just lit: one flame where the match was held
                 over = y - wood.y * 0.5;
-                float away = length(p.xz) / (wide * 1.25 * (1 - 0.5 * saturate(h))), most = 0.25 - 0.9 * away * away - 1.7 * h - 3 * max(h - 0.78, 0) + (1 - smoothstep(0, 0.22, over)) * (1.35 * wood.x - 1.1); // the last term: what tears off dies within a hand of the tip, else a dozen red scraps hung in the dark above
+                float away = length(p.xz) / (wide * 1.25 * (1 - 0.5 * saturate(h))), most = 0.25 - 0.9 * away * away - 1.7 * h - 3 * max(h - 0.78, 0) + 0.25 * wood.x * (1 - smoothstep(0, 0.22, over)) - 1.6 * (1 - wood.x) * (1 - smoothstep(0, 0.5, over)); // the last term: what tears off dies within a hand of the tip, else a dozen red scraps hung in the dark above
                 if (most < -1.85) return most; // even the strongest noise lights nothing here
                 float big = Grain(float3(p.x * 1.5 + _FireTime * 0.11, up * 0.4 - _FireTime * 0.85, p.z * 1.5)) - 0.5;
                 most += big * 1.9;
@@ -126,7 +126,7 @@ Shader "WildCamping/Flame"
                     skin = max(skin, 0); // rounding in tanh over a short step: light below 0 is no number to pow
                     was = now;
                     // Clear at the root, where the gas has only begun to burn, and gone well below the top of the box.
-                    skin *= smoothstep(-0.03, 0.05, over) * (0.35 + 0.65 * smoothstep(0, 0.12, over)) * (1 - smoothstep(top * 0.75, top, p.y));
+                    skin *= smoothstep(-0.03, 0.03, over) * (0.5 + 0.5 * smoothstep(0, 0.09, over)) * (1 - smoothstep(top * 0.75, top, p.y));
                     // None inside a hung pot (Pot: xyz 6 cm over its foot, w its reach): low over the fire its tongues rose into it and were seen through the broth.
                     if (_HungPot.w > 0) { float3 inPot = eyeAt + ray * t * _Small - _HungPot.xyz; if (dot(inPot.xz, inPot.xz) < 0.105 * 0.105 && inPot.y > -0.07 && inPot.y < 0.09) skin = 0; }
                     // The flames part round a fish held in them, as they do round anything put into a fire: so it is seen in them.

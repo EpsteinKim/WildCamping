@@ -307,7 +307,7 @@ public class Campfire : MonoBehaviour
                 Vector3 at = w.body.position - foot, way = w.body.forward;
                 float half = 0.19f * w.body.localScale.z, along = Mathf.Clamp(((x - at.x) * way.x + (z - at.z) * way.z) / Mathf.Max(way.x * way.x + way.z * way.z, 0.01f), -half, half);
                 float dx = x - at.x - along * way.x, dz = z - at.z - along * way.z;
-                float s = w.log.Caught * Mathf.Clamp01((1 - w.log.Burnt) * 5) * (1 - 0.6f * Mathf.SmoothStep(0, 1, Mathf.Abs(along) / half * 2.5f - 1.5f)) * Mathf.Exp(-(dx * dx + dz * dz) / 0.0025f);
+                float s = w.log.Caught * Mathf.Clamp01((1 - w.log.Burnt) * 5) * (1 - 0.4f * Mathf.SmoothStep(0, 1, Mathf.Abs(along) / half * 2.5f - 1.5f)) * Mathf.Exp(-(dx * dx + dz * dz) / 0.0025f);
                 (all, none, heights) = (all + s, none * (1 - s), heights + s * Mathf.Max(at.y + along * way.y, 0));
             }
             cells[i * 2] = (ushort)(65535 * (1 - none));

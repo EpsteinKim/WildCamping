@@ -73,7 +73,7 @@ public class Falls : MonoBehaviour
         }
         if (dark < FadeOut + Black) return;
         if (!walker.enabled) { body.enabled = true; walker.enabled = true; apex = transform.position.y; }
-        if (dark > FadeOut + Black + FadeIn) dark = 0;
+        if (dark > FadeOut + Black + FadeIn) { dark = 0; Hint.Explain("높은 데서 떨어져 정신을 잃었다가, 마지막으로 쉬던 자리에서 깨어났다"); }
     }
 
     public void Land(float fell)

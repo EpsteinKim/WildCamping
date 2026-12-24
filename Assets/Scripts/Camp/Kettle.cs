@@ -64,7 +64,8 @@ public class Kettle : Chore
             string pour = sim.water > 0.02f ? "   왼쪽 버튼  쏟기" : "";
             if (Is(spot, CampSpot.Kind.Fire)) return "E  불 위에 걸기" + pour;
             if (sim.water < 0.95f && Lake()) return "E  물 뜨기" + pour;
-            return Floor(out _, out _) ? "E  내려놓기" + pour : pour.TrimStart();
+            string empty = sim.water < 0.05f ? "빈 냄비입니다. 호숫가에서 물을 내려다보고 E로 뜨세요" : "";
+            return Floor(out _, out _) ? (empty == "" ? "" : empty + "   ") + "E  내려놓기" + pour : empty + pour.TrimStart();
         }
         if (act == Act.Eat) return "왼쪽 버튼  떠먹기";
         if (act != Act.None || !Is(spot, CampSpot.Kind.Pot)) return "";

@@ -51,7 +51,7 @@ public class Rower : Chore
         switch (act)
         {
             case Act.None: return Is(spot, CampSpot.Kind.Boat) ? boat.Sim.Aground > 0 ? "E  배 밀고 타기" : "E  배 타기" : "";
-            case Act.Row: return ashore && (resting > 0.3f || boat.Sim.Aground > 0) ? "E  내리기" : resting > 2.5f && resting < 8 ? "E  노 거두기" : "";
+            case Act.Row: return ashore && (resting > 0.3f || boat.Sim.Aground > 0) ? "E  내리기" : resting > 2.5f && resting < 8 ? "E  노 거두고 낚시하기" : "";
             // Out of the way of the float after a moment; a look down at the oars brings it back.
             // With an anchor aboard, E looking ahead is the anchor's; the oars are W, or E looking down at them: one E at a time.
             case Act.Idle: return Loose && (offered > 0 && !GetComponent<Anchoring>() || walker.Pitch > 32) ? "E  노 잡기" : "";
@@ -63,7 +63,7 @@ public class Rower : Chore
     {
         if (act == Act.None && Is(spot, CampSpot.Kind.Boat)) Approach();
         else if (act == Act.Row && ashore) GetOut();
-        else if (act == Act.Row) { boat.Sim.Still(); oarsIn = true; offered = 5; Go(Act.Idle); Hint.Once("boatrod", "노를 거두면 낚싯대를 쓸 수 있습니다.  W  다시 노 젓기"); }
+        else if (act == Act.Row) { boat.Sim.Still(); oarsIn = true; offered = 5; Go(Act.Idle); Hint.Once("boatrod", "노를 거두었습니다. 이제 낚싯대를 쓸 수 있습니다   W  다시 노 젓기"); }
         else if (act == Act.Idle && Loose && !Moored) TakeOars();
     }
 

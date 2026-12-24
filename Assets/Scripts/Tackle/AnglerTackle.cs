@@ -60,7 +60,7 @@ public partial class Angler
         {
             float from = Flat(transform.position - layButt).magnitude;
             wander = Mathf.Max(wander, from);
-            if (from < 1.5f && !Elsewhere) Hint.Offer("왼쪽 버튼  들며 채기        F  들기");
+            if (from < 1.5f && !Elsewhere) Hint.Offer("왼쪽 버튼  들어 채기        F  그냥 들기");
             bool back = wander > 1.6f && from < 0.8f && !Elsewhere;
             if (pressed || Reel || back || Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
             if (Rower.Under) { layBlend = 0; lastTip = tip = PoseRod(swing); NewRig(); } // taken along into the boat, its line wound in: with the hands on the oars it would stand still, a fish at the bait with it
@@ -567,7 +567,7 @@ public partial class Angler
             if (Way == Tackle.Lure && !jigging && style != Style.None)
             {
                 Retrieve.Took(comer.name, style, Wooden);
-                Hint.Once("retrieve", $"{Retrieve.Names[(int)style]}에 물었다. 좋아하는 감기는 물고기와 물 온도마다 달라 수첩에 적어 둔다");
+                Hint.Once("retrieve", $"{Retrieve.Names[(int)style]}에 물었다. 좋아하는 감는 법은 물고기마다 달라 수첩에 적어 둡니다   N  수첩");
             }
             return;
         }
@@ -670,7 +670,7 @@ public partial class Angler
         Did?.Invoke(TackleSound.Bump, at);
         if (life && Way == Tackle.Fly && (last == water || last && last == Tarn.Water)) life.Get<Rings>().Drop(new Vector3(at.x, waterAt, at.z), 0.35f, 0.15f);
         // The first one says what it looks like, the rest only that it came: the window is the same as any take's.
-        Teach("soft", "약한 입질! 소리도 물결도 없이 대 끝만 톡톡 떨린다. 곧바로 왼쪽 버튼으로 챕니다", "약한 입질");
+        Teach("soft", "약한 입질! 이때는 기다리지 말고 바로 왼쪽 버튼으로 챕니다", "약한 입질");
     }
 
     void Took()
@@ -680,8 +680,8 @@ public partial class Angler
         {
             bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 6;
             Did?.Invoke(TackleSound.Take, lure.position);
-            if (jigging) Hint.Say("툭! 채세요"); // jigged, the take comes on the fall: a tick through the rod
-            else Teach("lure-take", "덜컥! 채세요"); // the cue itself: what to do was told while it sank, the window is only 1.3 s
+            if (jigging) Hint.Say("툭! 왼쪽 버튼으로 채세요"); // jigged, the take comes on the fall: a tick through the rod
+            else Teach("lure-take", "덜컥! 왼쪽 버튼으로 채세요"); // the cue itself: what to do was told while it sank, the window is only 1.3 s
             return;
         }
         var at = cast.Fly;
@@ -689,13 +689,13 @@ public partial class Angler
         if (Nymph) // taken deep: nothing breaks the surface, the indicator tells it
         {
             Did?.Invoke(TackleSound.Bump, at);
-            Teach("nymph take", "털뭉치가 멈칫하거나, 잠기거나, 물살을 거슬러 끌리면 곧바로 왼쪽 버튼으로 챕니다");
+            Teach("nymph take", "털뭉치가 멈칫했다! 바로 왼쪽 버튼으로 챕니다");
             return;
         }
         Did?.Invoke(TackleSound.Rise, at);
         if (life && (last == water || last && last == Tarn.Water)) { life.Get<Rings>().Drop(at, Mathf.Lerp(0.7f, 1.6f, kg), 0.8f); }
         if (life) life.Get<Rings>().Spray(at, 5);
-        Teach("rise", "물고기가 파리를 삼켰다. 한 박자 쉬고 왼쪽 버튼으로 챕니다");
+        Teach("rise", "파리를 삼켰다! 한 박자 쉬고 왼쪽 버튼으로 챕니다");
     }
 
     /// Everything about the other rods that goes on after the line has moved.
@@ -780,7 +780,7 @@ public partial class Angler
         if (Way != Tackle.Float || !HookAtHand) return;
         if (!pouch) pouch = GetComponent<Pouch>();
         if (pouch && pouch.Open) return;
-        if (Day.Hour is > 19.5f or < 5) Hint.Once("ledger rig", "밤에는 휠로 찌 대신 봉돌을 달아 바닥을 노릴 수 있습니다");
+        if (Day.Hour is > 19.5f or < 5) Hint.Once("ledger rig", "밤에는 휠로 찌 대신 봉돌(납 추)을 달아 바닥을 노릴 수 있습니다. 입질은 낚싯대 끝이 알려 줍니다");
         float wheel = Controls.Step;
         // Either way of the wheel (either shoulder on a pad) changes it, so that a newcomer told "the wheel" finds it at once; one long scroll
         // must not change it back and forth, so after a change the wheel must stand still for half a second (a Mac trackpad glides on for a second or two).
@@ -807,7 +807,7 @@ public partial class Angler
         fitting = FitSwap;
         Nymph = to == 3;
         if (!Nymph) Tie(to < 3 ? to : to - 1);
-        else { LookNymph(); Hint.Once("nymph rig", "님프는 털뭉치(인디케이터) 아래 가라앉아 흐릅니다. 한낮 개울 바닥의 물고기를 노립니다"); }
+        else { LookNymph(); Hint.Once("nymph rig", "님프는 물벌레를 닮아 가라앉는 파리입니다. 물에 뜬 털뭉치가 멈칫하면 물고기가 문 것입니다"); }
         Did?.Invoke(TackleSound.Change, tip);
         Say(FlyName + "를 달았다");
     }
@@ -901,32 +901,32 @@ public partial class Angler
         {
             Lose();
             Say(pace > 1.2f / comer.shy ? "발소리에 놀라 달아났다" : "그림자가 물에 드리워 달아났다");
-            Hint.Once("wary", "개울과 연못의 물고기는 발소리와 그림자에 놀랍니다. 해를 등지지 말고 서서 가만히 기다리세요");
+            Hint.Once("wary", "발소리와 그림자에 놀라 달아납니다. 천천히 다가가 가만히 서서 기다리세요");
             return; // or the reasons below would blame the fly or the way it was worked
         }
         bool had = chase.State == ChaseState.Taken;
         followed |= chase.State == ChaseState.Near && Way == Tackle.Lure && !jigging; // since it keeps up with a lure (Chase.Coming), one behind it is soon alongside
         chase.Tick(dt, bait, Way == Tackle.Fly ? drag * 0.6f : moving, GroundAt(chase.At), pressed);
         if (chase.State != ChaseState.Gone) return;
-        if (had && soft) Teach("soft late", "늦었다. 약한 입질은 대 끝이 톡톡 떨릴 때 바로 채야 한다", "늦었다. 살짝 물었다 놓았다");
+        if (had && soft) Teach("soft late", "늦었다. 약한 입질은 낚싯대 끝이 톡톡 떨릴 때 바로 채야 한다", "늦었다. 살짝 물었다 놓았다");
         else if (had) Say(Way == Tackle.Lure ? "늦었다. 루어를 뱉어 버렸다" : Nymph ? "늦었다. 님프를 뱉어 버렸다" : "늦었다. 파리를 뱉어 버렸다");
         // A fish that turned from a fly dragged across the water: the newcomer has to learn this, and nothing else shows it.
-        else if (wrongFly) Teach("match", "물고기가 파리를 보고 돌아섰다. 물 위의 날벌레와 다른 파리다. 줄을 감아 들이고 휠로 바꿔 보세요", "파리를 보고 돌아섰다");
+        else if (wrongFly) Teach("match", "물 위의 날벌레와 다른 파리라 돌아섰다. 줄을 감아 들이고 휠로 바꿔 보세요", "파리를 보고 돌아섰다");
         // Looked over and left, the fly as it should be: a wary one, and another drift may bring it. On top it shows as a swirl under the fly.
         else if (Way == Tackle.Fly && chase.Refused)
         {
             if (!Nymph) Swirl(new Vector3(bait.x, waterAt, bait.z), 1.3f);
-            Teach("refused", Nymph ? "물고기가 님프를 보고 돌아섰다. 조심성 많은 물고기다. 같은 줄기로 몇 번 더 흘려 보세요" : "물 밑에서 소용돌이만 일었다. 물고기가 파리를 보고 돌아섰다. 조심성 많은 물고기다. 같은 줄기로 몇 번 더 흘려 보세요", Nymph ? "님프를 보고 돌아섰다" : "파리를 보고 돌아섰다");
+            Teach("refused", Nymph ? "조심스러운 물고기가 님프를 보고 돌아섰다. 같은 물길로 몇 번 더 흘려 보세요" : "조심스러운 물고기가 파리를 보고 돌아섰다. 같은 물길로 몇 번 더 흘려 보세요", Nymph ? "님프를 보고 돌아섰다" : "파리를 보고 돌아섰다");
         }
-        else if (Nymph && chase.Dragged) Teach("nymph drag", "털뭉치가 물살보다 빨리 끌려 물고기가 님프를 보고 돌아섰다. 줄은 늘어질 때만 조금 당기세요", "님프가 끌려 물고기가 돌아섰다"); // no word of mending: measured, it eased the drag in no more than half the cases (MendOffer, 2026-12-22)
+        else if (Nymph && chase.Dragged) Teach("nymph drag", "님프가 줄에 끌려 물고기가 돌아섰다. 줄은 늘어질 때만 조금 당기세요", "님프가 끌려 물고기가 돌아섰다"); // no word of mending: measured, it eased the drag in no more than half the cases (MendOffer, 2026-12-22)
         // A fish that followed the lure in and turned: the way it was worked did not suit it, and that is what to change.
         else if (followed)
         {
             // Near the top it turns away with a swirl behind the lure.
             if (waterAt - bait.y < 1) Swirl(new Vector3(chase.At.x, waterAt, chase.At.z), 2.6f);
-            Teach("follow", "물고기가 루어를 따라오다 돌아섰다. 감는 방법을 바꿔 보세요. 꾸준히, 멈췄다 감기, 톡톡 채며, 바닥 가까이 천천히", "따라오다 돌아섰다");
+            Teach("follow", "루어를 따라오다 돌아섰다. 더 천천히 감거나, 잠깐 멈췄다 감아 보세요", "따라오다 돌아섰다");
         }
-        else if (Way == Tackle.Fly && chase.Dragged) Teach("drag", "물고기가 끌려가는 파리를 보고 돌아섰다. 줄은 늘어질 때만 조금 당기세요", "파리가 끌려 물고기가 돌아섰다");
+        else if (Way == Tackle.Fly && chase.Dragged) Teach("drag", "파리가 줄에 끌려 물고기가 돌아섰다. 줄은 늘어질 때만 조금 당기세요", "파리가 끌려 물고기가 돌아섰다");
         Lose();
     }
 
@@ -1100,7 +1100,7 @@ public partial class Angler
             if (Silent(at)) { lies = down; return; }
             TeachSpate();
             TeachPressure(at);
-            if (Hatching != Insect.None) Hint.Once("hatch fly", "물 위에 날벌레가 떼로 난다. 물고기는 그것과 닮은 파리를 문다. 줄을 감아 들이고 휠로 파리를 고르세요");
+            if (Hatching != Insect.None) Hint.Once("hatch fly", "물 위에 날벌레가 떼로 난다. 줄을 감아 들이고 휠로 닮은 파리를 고르세요");
             // Stripping drags the fly, and a dragged fly is refused: say to take in only the slack.
             if (Brook.Level(at) > 0.3f) Hint.Once("drift", "파리가 물살에 저절로 흐르게 두세요. 줄이 늘어질 때만 오른쪽 버튼으로 조금 당기세요");
             else Hint.Once("drift", "파리를 물 위에 가만히 두세요. 오른쪽 버튼을 짧게 누르면 파리가 조금 움직입니다");
@@ -1265,11 +1265,11 @@ public partial class Angler
         (deep, Sim.Spooling) = (true, !Wooden);
         if (Silent(Sim.FloatPosition)) return;
         TeachPressure(Sim.FloatPosition);
-        if (Rower.Under) Hint.Once("trail", "오른쪽 버튼을 짧게 누르면 줄이 잠깁니다. 배가 바람에 흘러가는 대로 루어가 따라옵니다");
+        if (Rower.Under) Hint.Once("trail", "오른쪽 버튼을 짧게 누르면 줄이 더 풀리지 않습니다. 배가 흘러가면 루어가 따라옵니다");
         if (Wooden) { Teach("minnow", "나무 루어는 물에 뜹니다. 오른쪽 버튼으로 감으면 헤엄쳐 내려가고, 멈추면 떠오릅니다"); return; }
         // The second cast on: the ways of working it, once the first has taught the reel and the strike.
-        if (++lureCasts > 1 && !Rower.Under) Hint.Once("retrieve ways", "오른쪽 버튼을 꾹 또는 끊어 누르며 감고, 감으며 왼쪽 버튼으로 톡톡 채 보세요. 바닥에 가라앉혀 천천히 끌어도 됩니다");
-        else Teach("lure-sink", "루어가 가라앉습니다. 수를 세다가 오른쪽 버튼으로 감고, 덜컥하면 왼쪽 버튼으로 챕니다");
+        if (++lureCasts > 1 && !Rower.Under) Hint.Once("retrieve ways", "오른쪽 버튼을 꾹 또는 끊어 누르며 감고, 감으며 왼쪽 버튼으로 톡톡 튕겨 보세요");
+        else Teach("lure-sink", "잠깐 가라앉힌 뒤 오른쪽 버튼으로 감으세요. 덜컥하면 왼쪽 버튼으로 챕니다");
     }
 
     void Work(Vector3 at, float dt)
@@ -1291,7 +1291,7 @@ public partial class Angler
         // Jigging: a still boat, the lure straight under the rod tip, deep, near the bed.
         float deepHere = waterAt - ground;
         jigging = !Wooden && Rower.Under && Rower.Under.Sim.Velocity.magnitude < 0.4f && deepHere > 3 && at.y - ground < 1.5f && Lies.Under(tip, at);
-        if (jigging) Hint.Once("jig", "배 밑 바닥에 닿았다. 오른쪽 버튼으로 줄을 거두고 왼쪽 버튼으로 툭 들었다 놓으세요. 떨어질 때 물면 챕니다");
+        if (jigging) Hint.Once("jig", "바닥에 닿았다. 오른쪽 버튼으로 줄을 거두고, 왼쪽 버튼으로 툭 들었다 놓으세요");
         if (chase != null || Sim.Stuck || moving < 0.15f) return;
         // By day they keep below, where it is cool and dim; in the evening they hunt near the top too.
         double hour = Save.Clock() % 24;

@@ -878,6 +878,63 @@ public static partial class TackleCheck
         return (line, sideAt + out_.normalized * 6 + Vector3.up * 1.2f, lookAt + Vector3.up * 1.6f);
     }
 
+    /// One picture from the eye at 2560x1440, the light bounced onto hands and sleeves new as the game makes it every 0.25 s (hands: without it
+    /// the sleeve's underside lay black).
+    static void EyeShot(string file)
+    {
+        const int w = 2560, h = 1440;
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var was = cam.targetTexture;
+        cam.targetTexture = small;
+        BodyCheck.Render(cam, 4);
+        player.GetComponent<Bounce>().Refresh();
+        BodyCheck.Render(cam, 8);
+        var sheet = new Texture2D(w, h, TextureFormat.RGB24, false);
+        RenderTexture.active = small;
+        sheet.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+        RenderTexture.active = null;
+        System.IO.File.WriteAllBytes($"{folder}/{file}.jpg", sheet.EncodeToJPG(92));
+        cam.targetTexture = was;
+        Object.DestroyImmediate(sheet); small.Release(); Object.DestroyImmediate(small);
+    }
+
+    /// The take and the strike at full size from the eye: just before the take, the rod coming up 0.2 s after the strike, the trout on 1.2 s after.
+    public static void RodFlyTakeFull() => Run("rods-flytakefull", 12, () =>
+    {
+        var (line, _, _) = FlyLaid();
+        var trout = Species.Of("무지개송어");
+        Call(angler, "Be", trout, 1.2f);
+        typeof(Angler).GetField("comer", Inside).SetValue(angler, trout); typeof(Angler).GetField("might", Inside).SetValue(angler, trout.might + trout.pull * 1.2f);
+        var from = line.Fly + Quaternion.Euler(0, 40, 0) * (line.Fly - cam.transform.position).normalized * 1.6f;
+        from.y = Of<float>(angler, "waterAt") - 0.8f;
+        UnityEngine.Random.InitState(3);
+        Call(angler, "Begin", from, line.Fly, true);
+        cam.targetTexture = new RenderTexture(2560, 1440, 24); cam.fieldOfView = 60; // stepped for the size it is drawn at (Angler.Pixel)
+        for (int i = 0; i < 84; i++) Step();
+        float had = -1, t = 0;
+        bool rest = false, rising = false;
+        for (int i = 0; i < 60 * 6; i++)
+        {
+            t += 1 / 60f;
+            if (had < 0 && angler.Pursuit?.State == ChaseState.Taken) had = t;
+            angler.Hold = had >= 0 && t > had + 0.25f && t < had + 0.45f;
+            angler.Reel = had >= 0 && t > had + 0.6f && angler.Sim.Tension < 6;
+            Step();
+            if (had >= 0 && Mathf.Repeat(t, 0.1f) < 1 / 60f)
+            {
+                // How bent: the tip's last stretch against the butt, and against the line's way out of it.
+                var made = (RodModel)typeof(Angler).GetProperty("Made", Inside).GetValue(angler);
+                var end = made.guides[^1].position - made.guides[^2].position;
+                Debug.Log($"RODS fly take {t - had:0.0} s after: {angler.Sim.Fish}, {angler.Sim.Tension:0.0} N, running {Of<float>(angler, "running"):0.00} m/s, lowered for a run {Of<float>(angler, "lowered2"):0.00}, the tip {Vector3.Angle(angler.Rod.forward, end):0} deg off the butt, the line {Vector3.Angle(end, angler.Sim.Line[1] - angler.Sim.Line[0]):0} deg off the tip, reel {angler.Reel}");
+            }
+            if (!rest && t > 0.45f) { rest = true; EyeShot("take-1-rest"); }
+            if (!rising && had >= 0 && t > had + 0.45f) { rising = true; EyeShot("take-2-strike"); }
+            if (had >= 0 && t > had + 1.45f) { EyeShot("take-3-on"); break; }
+        }
+        angler.Hold = angler.Reel = false;
+        Debug.Log($"RODS fly take full: taken at {had:0.00} s, {angler.Sim.Fish}, tension {angler.Sim.Tension:0.0} N");
+    });
+
     /// Resting, nothing pressed, 1.2 s.
     public static void RodFlyRest() => Run("rods-flyrest", 12, () =>
     {

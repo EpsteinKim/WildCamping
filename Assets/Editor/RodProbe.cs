@@ -1539,6 +1539,44 @@ public static partial class TackleCheck
         Debug.Log("RODS fly timings" + log);
     });
 
+    /// The float and the lure cast with the eye level, straight out and 20 degrees to either side: where the rig touches the water for a
+    /// click and for holds of 0.2 to 1.2 s, and where Angler.Lands said it would, the frame before the button was let go. No pictures.
+    public static void RodCastCurve() => Run("rods-castcurve", 12, () =>
+    {
+        var shore = Shore();
+        var log = new System.Text.StringBuilder();
+        foreach (var rig in new[] { Tackle.Float, Tackle.Lure })
+            foreach (float hold in new[] { 0.02f, 0.2f, 0.3f, 0.45f, 0.8f, 1.2f })
+            {
+                string row = "";
+                float sum = 0, miss = 0;
+                foreach (float turn in new[] { -20f, 0, 20 })
+                {
+                    UnityEngine.Random.InitState(5);
+                    var way = Quaternion.Euler(0, turn, 0) * Vector3.left;
+                    var at = shore + new Vector3(1.5f, 0, 0);
+                    Stand(at, at + way * 12);
+                    Stand(player.transform.position, player.transform.position + way * 12 + Vector3.up * (cam.transform.position.y - player.transform.position.y));
+                    angler.TakeUp(rig, true);
+                    for (int i = 0; i < 120; i++) Step();
+                    angler.Hold = true;
+                    Vector3? said = null;
+                    for (float t = 0; t < hold; t += 1 / 60f) { Step(); said = angler.Lands; }
+                    angler.Hold = false;
+                    for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+                    var p = angler.Sim.FloatPosition - player.transform.position;
+                    float far = new Vector2(p.x, p.z).magnitude;
+                    sum += far;
+                    if (said is { } s && Mathf.Abs(Vector3.Dot(angler.Sim.FloatPosition - s, way)) > Mathf.Abs(miss)) miss = Vector3.Dot(angler.Sim.FloatPosition - s, way);
+                    row += $" {far:0.0}";
+                    angler.Hold = false;
+                    for (int i = 0; i < 60; i++) Step();
+                }
+                log.Append($"\n  {rig} held {hold:0.00} s: comes down{row} m (mean {sum / 3:0.0}), Lands off by {miss:0.0} m at most (+: it went further than said)");
+            }
+        Debug.Log("RODS cast curve" + log);
+    });
+
     /// Where the fly comes down against where the eye aims: straight out and 20 degrees either side, with two strokes (some 8 m of line) and
     /// four (13 m), each let go when the line is straight behind and once early (a hurried stroke). No pictures.
     public static void RodFlyLandings() => Run("rods-flylandings", 12, () =>

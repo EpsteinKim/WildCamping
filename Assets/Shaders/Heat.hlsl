@@ -427,9 +427,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     colour = lerp(colour, colour * 1.2 + 0.02, onPan * smoothstep(-0.25, -0.7, high) * (1 - field)); // the belly paler
     // Ready to turn, seen from above: along the lower edge the skin goes from glossy to dull and golden, and that line climbs the side as the
     // side below cooks, a third of the way up when the game says turn (by the side's own cooked, so it climbs steadily while one waits).
-    float band = 0.42 * saturate(under.y / 0.75);
+    float band = 0.55 * saturate(under.y / 0.75); // of the half height from the edge: by the turn the lower third and more
     float ready = onStone * whole * (1 - finny) * step(0.02, band) * smoothstep(1 - band - 0.05, 1 - band + 0.03, abs(rise) + (mottle - 0.5) * 0.06);
-    colour = lerp(colour, float3(0.15, 0.085, 0.03) * (0.85 + 0.3 * lum), ready * 0.8 * (1 - onPan));
+    colour = lerp(colour, float3(0.10, 0.052, 0.018) * (0.85 + 0.3 * lum), ready * 0.9 * (1 - onPan)); // against the bright raw silver, by firelight too
     float gill = whole * (1 - smoothstep(0.004, 0.012, abs(at.z - 0.8 - 0.03 * high))) * smoothstep(0.6, -0.2, abs(high)); // the gill cover's edge, across behind the head
     colour *= 1 - 0.55 * gill * smoothstep(0.4, 0.8, flank.y);
     // A cut piece of fish: raw it is deeper in colour and glassy, cooked it turns opaque and pale with its flakes and their lines still drawn,

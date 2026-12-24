@@ -499,6 +499,9 @@ public class Fish : MonoBehaviour
     /// Half its width there, its lowest and highest point, metres.
     public Vector3 StemSize => Vector3.Lerp(tail, loin, Ahead * 10) * Length;
 
+    /// Whether the anal fin hangs below the body there. It ends 0.02 of the length ahead of the root of the tail, a mandarin's at the root; a catfish's runs on into the tail.
+    public bool Skirted(Vector3 at) => Vector3.Dot(at - spine[7].position, (spine[5].position - spine[7].position).normalized) > kind switch { "catfish" => -1, "mandarin" => 0, _ => 0.02f } * Length;
+
     /// Where a hand grips it behind the head (the root of the first bone of the back), turned so that forward runs from there towards the snout
     /// and up is the fish's back. As Stem is for the tail. For the eel above all.
     /// It lies 0.17 of the length behind the snout (`hands`: there a fist round it does not cover the head), on the body's line, which is straight there.

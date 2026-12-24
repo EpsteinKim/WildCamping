@@ -455,7 +455,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Burnt flesh is matt black and cracked too (the char's checks, Campfire), a dark brown in the cracks.
     // On a cut piece, skin and flesh alike: matt black with thin brown cracks (the char's checks), not brown patches and black blotches (camouflage).
     float3 charred = lerp(lerp(float3(0.014, 0.012, 0.010), float3(0.06, 0.038, 0.025), smoothstep(0.62, 0.72, crack) * (1 - smoothstep(0.78, 0.9, crack))), lerp(float3(0.085, 0.05, 0.03), float3(0.012, 0.010, 0.009), max(smoothstep(0.45, 0.75, fry.g), smoothstep(0.4, 0.7, crack))), whole);
-    ash = max(ash, skinBurnt * smoothstep(0.6, 0.8, fry.r) * smoothstep(1.5, 2.1, brown) * lerp(0.6, 0.25, whole)); // on a whole fish the char reads black, a little grey only where it is worst
+    ash = max(ash, skinBurnt * smoothstep(0.6, 0.8, fry.r) * smoothstep(1.5, 2.1, brown) * lerp(0.12, 0.25, whole)); // a burnt cut piece is matt black, not strewn with white squiggles // on a whole fish the char reads black, a little grey only where it is worst
     surfaceData.baseColor = lerp(colour, lerp(charred, float3(0.26, 0.25, 0.24), ash), black);
     surfaceData.baseColor *= lerp(1, lerp(0.45, 1, smoothstep(0, 0.25, lift)), wall); // the foot of its wall in the shadow where it lies on the stone: it sits, not floats
     float oil = smoothstep(0.2, 0.9, brown) * lerp(0.35 + 0.65 * mottle, 0.25 + 0.75 * smoothstep(0.6, 0.85, Grain(p * _Low.w * 4 + 5)), whole); // fat shines in a few places

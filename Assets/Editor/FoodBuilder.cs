@@ -169,7 +169,7 @@ public static class FoodBuilder
         // together and uneven (not a W across it, which read as printed cloth).
         float w = Mathf.Abs(v + 0.05f);
         // Many thin slanting lines, a shallow V pointing forward at the side line (photograph of a raw trout fillet): fourteen wide arcs read as tree rings.
-        float a = u * 30 + 1.6f * w + 0.5f * w * w + 0.5f * Noise(u * 3, v * 0.7f) + 0.25f * Noise(u * 12, v * 3), row = Mathf.Floor(a);
+        float a = u * 30 + 6 * w + 1.2f * w * w + 0.5f * Noise(u * 3, v * 0.7f) + 0.25f * Noise(u * 12, v * 3), row = Mathf.Floor(a); // slanting about 50 degrees (with 1.6 they stood upright as a barcode)
         own = Mathf.Repeat(Mathf.Sin(row * 12.9898f) * 43758.5f, 1);
         // A thin white line of fat between the bands, not an even ridge.
         // Thin, uneven, and fading out towards the belly, where the flesh is thin and the lines lie under it.

@@ -144,6 +144,7 @@ public static class FloorBuilder
         // But not round a fir alone in the meadow: it stood in the middle of a brown disc twice as wide as its boughs.
         float[,] all = Under(data, old), less = Under(data, old.Zip(data.treeInstances, (a, b) => b.lightmapColor.a == GroundCover.Lone ? b : a).ToArray());
         Share(data, (j, i, litter, soil) => all[j, i] > less[j, i] ? Mathf.Min(litter, less[j, i] * soil) : litter);
+        Forest.Stumps(data, Object.FindAnyObjectByType<GroundCover>().trodden);
     }
 
     /// Turf less than some ten metres wide among the firs becomes needles too: scraps of it lay on the brown floor like cut matting.

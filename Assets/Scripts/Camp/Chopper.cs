@@ -167,8 +167,9 @@ public class Chopper : Chore
             Hit();
             return;
         }
-        // Stuck fast; worked loose again.
-        float wiggle = t > 0.45f && t < 0.9f ? Mathf.Sin(t * 42) * 2.5f : 0;
+        // Stuck fast; the handle is rocked up and down until the edge comes loose, the other hand on the log.
+        float wiggle = t > 0.45f && t < 0.9f ? Mathf.Sin((t - 0.45f) * 28) * 6 : 0;
+        if (t < 0.95f && miss <= Wide + 0.02f) camper.Held[0] = onRound[0];
         Swing(0, 1 - Ease(0.9f, 1.3f, t), wiggle);
         Bend(0, dt);
         if (t > 1.3f) (act, t) = (Act.Ready, 0.5f);
@@ -218,11 +219,12 @@ public class Chopper : Chore
         bool past = miss > Wide + 0.02f && !(off.z > 0 && Mathf.Abs(off.x) < Wide + 0.02f);
         var contact = new Vector3(aim.x, past ? top.y : LogTop.y, aim.z);
         var hold = struck * (Butt * size);
-        var hit = contact + Vector3.down * 0.03f - struck * (edge * size) + hold;
+        var bite = Quaternion.AngleAxis(shake, right);
+        var hit = contact + Vector3.down * 0.03f - bite * (struck * (edge * size) - hold); // rocked about the edge, which stays in the wood
         var view = Quaternion.Euler(Mathf.DeltaAngle(0, eye.eulerAngles.x) * 0.6f, yaw, 0);
         // Lifted beside the ear, at the edge of the view: before the face the sleeve hid the log that is aimed at.
         var hand = eye.position + view * Vector3.Lerp(new Vector3(0.2f, -0.3f, 0.44f), new Vector3(0.28f, 0.04f, 0.23f), lift);
-        hand = Vector3.Lerp(hand, hit, down) + (level * Vector3.forward + Vector3.up) * (0.5f * down * (1 - down));
+        hand = Vector3.Lerp(hand, hit, down) + (level * Vector3.forward + Vector3.up) * ((act == Act.Strike ? 0.5f : 0.05f) * down * (1 - down)); // worked loose it is drawn back low: by the way of the blow the sleeve went before the eye
         var turn = Quaternion.AngleAxis(Mathf.Lerp(Mathf.Lerp(-78, -150, lift), 0, down) + shake, right) * struck;
         float taken = act == Act.Ready ? Mathf.SmoothStep(0, 1, fetched) : 1;
         hatchet.SetPositionAndRotation(Vector3.Lerp(rest.position, hand - turn * (Butt * size), taken), Quaternion.Slerp(rest.rotation, turn, taken));

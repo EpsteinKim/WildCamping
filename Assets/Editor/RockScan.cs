@@ -494,6 +494,15 @@ public static class RockScan
                 Debug.Log($"DRAWS {all.Average(a => a.many):0} on average over {all.Count} views");
                 continue;
             }
+            if (w[0] == "ask") // what stands at a pixel of the last picture at 1440p, counted from its upper left
+            {
+                var ray = cam.ViewportPointToRay(new Vector3(N(w[1]) / 2560, 1 - N(w[2]) / 1440));
+                static string Name(Component c) => string.Join("/", c.GetComponentsInParent<Transform>().Reverse().TakeLast(3).Select(t => t.name));
+                string struck = Physics.Raycast(ray, out var met, 3000) ? $"{Name(met.collider)} at {met.point}, {met.distance:0.0} m off" : "nothing";
+                var may = Object.FindObjectsByType<MeshRenderer>().Where(r => r.enabled && r.bounds.size.magnitude < 120 && r.bounds.IntersectRay(ray)).Select(r => (r, far: r.bounds.IntersectRay(ray, out float d) ? d : 0)).Where(r => r.far < met.distance + 5).OrderBy(r => r.far).Take(12);
+                Debug.Log($"ASKED {w[1]} {w[2]}: {struck}; in the way: {string.Join(", ", may.Select(r => $"{Name(r.r)} ({r.r.sharedMaterial?.name}) {r.far:0}"))}");
+                continue;
+            }
             if (w.Length < 7) continue;
             float F(int i) => w[i][0] == 'g' ? Ground(new Vector3(F(i - 1), 0, F(i + 1))) + N(w[i][1..]) : N(w[i]);
             Vector3 eye = new(F(1), F(2), F(3)), to = new(F(4), F(5), F(6));

@@ -97,6 +97,7 @@ public static class CampLook
             cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(to - eye));
             cam.fieldOfView = N(2);
             day.Show(N(1));
+            TreeCheck.TellRain(cam); // the clock alone says whether it rains
             // As the game smooths its edges, over time: "game" in the name. The rest of the pictures do without, see above.
             bool played = w[0].Contains("game");
             (plain.antialiasing, plain.allowDynamicResolution) = (played ? HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing : HDAdditionalCameraData.AntialiasingMode.SubpixelMorphologicalAntiAliasing, played);

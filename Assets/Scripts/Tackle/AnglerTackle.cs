@@ -1377,6 +1377,7 @@ public partial class Angler
     void Work(Vector3 at, float dt)
     {
         float ground = GroundAt(at);
+        if (Brook.Bed(new Vector2(at.x, at.z), out float seen)) ground = Mathf.Max(ground, seen); // the terrain lies under the bed one sees there, and the lure sank through it
         Sim.Floor = ground + 0.02f;
         moving = Mathf.Lerp(moving, (at - lastLure).magnitude / dt, 1 - Mathf.Exp(-10 * dt));
         lastLure = at;

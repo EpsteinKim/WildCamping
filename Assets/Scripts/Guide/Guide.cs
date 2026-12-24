@@ -421,15 +421,21 @@ public partial class Guide : MonoBehaviour
 
     void LateUpdate() { if (glow) glow.enabled = Glow.Tick(Time.deltaTime); }
 
-    Glow.Shape aim;
+    Glow.Shape aim, target;
+    float met; // how strongly the ring one throws at answers the other lying in it
     /// Where the float or the lure comes down if the button is let go now: how far a longer press goes is seen, not learnt by casts over the brook into the wood.
     /// It stays until it is down there. Not the fly's, whose line lays it. Paler than the ring one throws at; red and in pieces where there is no water, and seen through the wood it falls into.
     public void Aim()
     {
+        met = Mathf.MoveTowards(met, 0, Time.deltaTime * 0.8f);
         if (Level == 0 || angler.Lands is not { } at) { aim = null; return; }
+        if (Throwing && Flat(at - lands).magnitude < 1.5f) Target(met = 1);
         bool dry = WaterLevel.Still(at) - Height(at) < 0.05f;
         aim = Glow.At(at + Vector3.up * 0.1f, 0.5f + 0.03f * Flat(at - eye.position).magnitude, dry ? new Color(1, 0.3f, 0.16f) : new Color(0.8f, 0.97f, 1), 1.2f, dry ? -2 : -1, aim);
     }
+
+    /// The ring one throws at, filled; it lights up while the throw would come down in it.
+    void Target(float bright) => target = Glow.At(lands + Vector3.up * 0.1f, 2, Color.Lerp(Glow.Warm, new Color(1, 0.9f, 0.6f, 1), bright), Lasts, -1.25f, target);
 
     /// What can be used, near by; everything useful while looking round.
     public void Outline(bool all)
@@ -445,7 +451,7 @@ public partial class Guide : MonoBehaviour
         foreach (var n in Glow.Noted) if (n.called > 0) Glow.At(n.at, n.radius, new Color(1, 0.72f, 0.25f, 0.8f * n.called), Lasts, n.tall);
         if (Busy) return;
         // What the task is about, from farther off: its mark fades as one comes near, and the thing itself takes over.
-        if (Throwing) Glow.At(lands + Vector3.up * 0.1f, 2, Glow.Warm, Lasts, -1);
+        if (Throwing) Target(met);
         if (Wanted is { } thing) Glow.Hum(thing, Glow.Warm, Lasts);
         Useful(Hand);
         if (Under() is { } spot) Glow.Show(spot, Glow.Bright, Lasts);

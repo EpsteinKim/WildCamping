@@ -30,7 +30,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     UNITY_BRANCH if (_Wetness > 0)
     {
         float wet = Wet(GetAbsolutePositionWS(posInput.positionWS));
-        if (abs(_Thickness) < 0.02) surfaceData.baseColor *= lerp(1, 0.6, wet * ByDay()); // the ways' pale cairns, white in all the grey
+        if (abs(_Thickness) < 0.02) surfaceData.baseColor *= lerp(1, 0.42, wet * ByDay()); // the ways' pale cairns, white in all the grey
         Soak(wet, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
         surfaceData.specularOcclusion *= Film(wet, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     }

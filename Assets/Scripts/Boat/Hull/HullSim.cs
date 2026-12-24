@@ -225,18 +225,23 @@ public class HullSim
     void Support(out float high, out float nose, out float list)
     {
         var level = Quaternion.Euler(0, yaw, 0);
-        Span<float> on = stackalloc float[5];
+        Span<float> on = stackalloc float[5], bed = stackalloc float[5];
         Aground = -9;
         for (int i = 0; i < 5; i++)
         {
             var p = Points[i];
             float water = Water[i] + (Crew ? 0 : 0.035f), ground = Ground(now.at + level * new Vector3(p.x, 0, p.z)) - p.y;
             if (i < 3) Aground = Mathf.Max(Aground, ground - water);
-            on[i] = Mathf.Max(water, ground);
+            (on[i], bed[i]) = (Mathf.Max(water, ground), ground);
         }
+        // What the ground carries at one end the water no longer does: the other end goes down by half of what this one is lifted. Lifted level, a boat drawn up hung over the shallows.
+        float stern = on[2] - Water[2] - (Crew ? 0 : 0.035f), bow = on[0] - Water[0] - (Crew ? 0 : 0.035f);
+        on[0] = Mathf.Max(bed[0], on[0] - 0.5f * Mathf.Min(stern, 0.12f));
+        on[2] = Mathf.Max(bed[2], on[2] - 0.5f * Mathf.Min(bow, 0.12f));
         high = Mathf.Max((on[0] + on[2]) / 2, on[1]);
         nose = Mathf.Atan2(on[0] - on[2], Points[0].z - Points[2].z) * Mathf.Rad2Deg;
         list = Mathf.Atan2(on[3] - on[4], 1) * Mathf.Rad2Deg;
+        if (Held) list += (bed[3] < bed[4] ? -5 : 5) * Mathf.Clamp01(Aground / 0.08f); // left on its keel it falls to one side until the planks lie on the stones
     }
 
     // ---- the stroke: both hands keep one time, each oar has its own way

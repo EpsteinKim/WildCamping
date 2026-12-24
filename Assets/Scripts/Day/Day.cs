@@ -149,6 +149,7 @@ public class Day : MonoBehaviour
         // Even the hundredth part of the sun that comes through closed cloud would stand in smooth water as a white disc.
         // And the light that stands in for the stars around new moon has no disc to mirror.
         sunMore.affectSpecular = weather.Sun > 0.02f;
+        sunMore.angularDiameter = Mathf.Lerp(0.6f, 40, weather.Cloud * weather.Cloud); // through closed cloud it is a wide pale patch: as a point it lay on wet rock in white scraps like torn paper
         moonMore.affectSpecular = weather.Sun > 0.02f && lit > 0.08f;
         float open = weather.Sun * Ease(8, 30, height);
         Shader.SetGlobalFloat(NetId, open);

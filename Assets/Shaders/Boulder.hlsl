@@ -126,12 +126,14 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Soak(rain, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
     surfaceData.specularOcclusion *= Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     Drench(wet * (1 - under), 1 - height, surfaceData);
+    surfaceData.perceptualSmoothness = Broken(surfaceData.perceptualSmoothness, surfaceData.normalWS); // or the sun, even behind cloud, and the moon stood on wet rock in white scraps like torn paper
     // Under water no film of it shines. Silt settles on top and in the gaps.
     UNITY_BRANCH if (under > 0)
     {
         surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.1, saturate(under * 6));
         float silt = smoothstep(0.35, 0.8, (stream ? input.color.a : saturate(-over / 2.2)) + (n.y - 0.6) * 0.6 + (near.r - height) * 0.5) * under;
         surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.25, 0.215, 0.15) * (0.75 + 0.5 * near.r), silt * 0.8);
+        if (!stream) surfaceData.baseColor *= lerp(1, 0.6, under); // it stays about as dark as Drench left the rim above it: in the lake the foot of a dark rock was a pale veil from the waterline down
         surfaceData.baseColor *= NetLight(p.xz, -over, away); // over the stream there is none: StreamWater.hlsl draws its own
     }
     Shade(among, surfaceData);

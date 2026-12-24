@@ -49,6 +49,11 @@ public static class CampLook
         fire.logShapes = new[] { CampBuilder.Model("split_0"), CampBuilder.Model("split_1"), CampBuilder.Model("split_2") };
         fire.Begin();
         float burnt = -1;
+        // Grass is drawn by code in play mode only: without this the camp stood on a bare green carpet.
+        var cover = Object.FindAnyObjectByType<GroundCover>();
+        typeof(GroundCover).GetMethod("Start", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(cover, null);
+        Forest.Plants().CopyTo(cover.plants, 0);
+        var grow = typeof(GroundCover).GetMethod("LateUpdate", BindingFlags.NonPublic | BindingFlags.Instance);
         Object.FindAnyObjectByType<Pot>().Begin();
         typeof(Boat).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(Object.FindAnyObjectByType<Boat>(), null);
         var skins = BoatBuilder.Skins();
@@ -110,9 +115,12 @@ public static class CampLook
             var lantern = GameObject.Find("Lantern light");
             lantern.GetComponent<Light>().enabled = N(1) >= 24 && !w[0].StartsWith("moon");
             lantern.transform.GetChild(0).gameObject.SetActive(N(1) >= 24 && !w[0].StartsWith("moon"));
+            Object.FindAnyObjectByType<Wind>().Blow(w[0].Contains("gale") ? 14 : Wind.Speed); // time stands still in the editor: only the lean shows, not the swing
+            MirrorBuilder.Keep(cam); // or the water mirrors the bare sky: pale bands by moonlight
             for (int i = 0; i < 30; i++)
             {
-                if (i % 10 == 0) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
+                if (i % 10 == 0) MirrorBuilder.Fresh();
+                grow.Invoke(cover, null);
                 cam.Render();
                 if (failed) throw new Exception("not drawn: " + w[0]);
             }

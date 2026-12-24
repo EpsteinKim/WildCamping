@@ -41,7 +41,7 @@ public class Knotting : Chore
         onEnd = HandHold.Pinch(fingers, Vector3.zero, HandHold.Ahead(1), HandHold.ThumbSide(1));
         line = new GameObject("Line in hand").AddComponent<LineRenderer>();
         line.sharedMaterial = angler.lineSkin;
-        (line.positionCount, line.widthMultiplier) = (1 + Coil + Up, 0.0009f);
+        (line.positionCount, line.widthMultiplier) = (1 + Coil + Up, 0.0006f);
         line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         line.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
     }

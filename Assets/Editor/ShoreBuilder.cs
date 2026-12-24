@@ -16,12 +16,13 @@ public static class ShoreBuilder
     /// A step along a waterline: where, which way the water lies, how high it stands.
     struct Step { public Vector2 at, water; public float level; }
     /// One corner-list for each level of detail of a piece.
-    class Heap { public readonly StreamBuilder.Shape[] stones = { new(), new() }; public readonly StreamBuilder.Shape litter = new(); }
+    class Heap { public readonly StreamBuilder.Shape[] stones = { new(), new() }; public readonly StreamBuilder.Shape litter = new(), sticks = new(); }
 
     static Terrain ground;
     static System.Random rng;
     static readonly Dictionary<Vector3Int, Heap> heaps = new();
     static (Mesh mesh, Quaternion turn, Vector3 scale)[][] cobbles;
+    static (Mesh mesh, Matrix4x4 own)[] branches;
 
     static float R(float a, float b) => a + (b - a) * (float)rng.NextDouble();
     static float Bell(float spread) => (R(-1, 1) + R(-1, 1) + R(-1, 1)) / 3 * spread;
@@ -61,6 +62,9 @@ public static class ShoreBuilder
         cobbles = Enumerable.Range(0, 4).Select(i => AssetDatabase.LoadAssetAtPath<GameObject>($"{Art}cobble_{i}.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name)
             .Select(f => (f.sharedMesh, f.transform.rotation, f.transform.lossyScale)).ToArray()).ToArray();
 
+        branches = Enumerable.Range(0, 2).Select(i => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/Cover/branch_{i}.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).ElementAt(1))
+            .Select(f => (f.sharedMesh, f.transform.localToWorldMatrix)).ToArray();
+
         var camp = new Vector2(player.transform.position.x, player.transform.position.z);
         var boat = Object.FindAnyObjectByType<Boat>().home.position;
         var landing = new Vector2(boat.x, boat.z);
@@ -95,7 +99,7 @@ public static class ShoreBuilder
             {
                 var k = Brook.Down[i];
                 var out_ = new Vector2(k.along.y, -k.along.x) * side;
-                Wrack(new Step { at = k.at + out_ * k.half, water = -out_, level = k.level }, 0.55f, 0.24f);
+                Wrack(new Step { at = k.at + out_ * k.half, water = -out_, level = k.level }, 0.55f, 0.24f, true);
             }
         for (float a = 0; a < 360; a += 5)
         {
@@ -103,7 +107,7 @@ public static class ShoreBuilder
             if (local.y < Brook.WallAt(local.x) + 4) continue;
             Vector2 at = Brook.Place(local.x, local.y), middle = Brook.Place(0, Brook.PoolOut);
             var s = new Step { at = at, water = (middle - at).normalized, level = Brook.Floor };
-            Wrack(s, 0.8f, 0.3f);
+            Wrack(s, 0.8f, 0.3f, true);
             if (a is 60 or 135 && Drift(root, s, a == 60 ? 1 : 0, 0.35f)) wood++;
         }
         Strew(Brook.Place(0, Brook.PoolOut), 18, Brook.Floor, 1.3f, _ => true);
@@ -112,6 +116,7 @@ public static class ShoreBuilder
         var stone = Stone("shore_cobble", Color.white);
         var grey = Stone("shore_cobble_grey", new Color(0.72f, 0.8f, 0.88f)); // the tarn lies in grey rock
         var litter = Litter();
+        var floor = AssetDatabase.LoadAssetAtPath<Material>("Assets/World/floor.mat");
         int n = 0, faces = 0;
         foreach (var (key, heap) in heaps)
         {
@@ -126,7 +131,8 @@ public static class ShoreBuilder
                 far.Add(StreamBuilder.Put(part, "far cobbles", heap.stones[1].Save($"shore_{n}_1"), skin, false));
             }
             if (heap.litter.points.Count > 0) near.Add(StreamBuilder.Put(part, "wrack", heap.litter.Save($"shore_{n}_litter"), litter, false));
-            faces += (heap.stones[0].faces.Count + heap.litter.faces.Count) / 3;
+            if (heap.sticks.points.Count > 0) near.Add(StreamBuilder.Put(part, "sticks", heap.sticks.Save($"shore_{n}_sticks"), floor, false));
+            faces += (heap.stones[0].faces.Count + heap.litter.faces.Count + heap.sticks.faces.Count) / 3;
             // By the size of a piece, some 16 m: litter to about 30 m, stones to 90.
             var group = far.Count > 0 ? StreamBuilder.Levels(part, (0.42f, near.ToArray()), (0.14f, far.ToArray())) : StreamBuilder.Levels(part, (0.42f, near.ToArray()));
             group.size = Piece; group.localReferencePoint = part.InverseTransformPoint(near[0].bounds.center); // small ones would go too early
@@ -285,8 +291,8 @@ public static class ShoreBuilder
 
     // ---------------------------------------------------------------- litter
 
-    /// What the water left when it stood `high` above today's: heaps with bare stretches between.
-    static void Wrack(Step s, float much, float high)
+    /// What the water left when it stood `high` above today's: heaps with bare stretches between. `near`: where one bends over it with a lure in the hand; flat strips looked like paper there, so round sticks lie in their place.
+    static void Wrack(Step s, float much, float high, bool near = false)
     {
         float thick = Ease(0.42f, 0.68f, Mathf.PerlinNoise(s.at.x / 6 + 31, s.at.y / 6 + 77)) * much;
         if (thick < 0.05f) return;
@@ -301,10 +307,11 @@ public static class ShoreBuilder
             if (y > s.level + high) break;
         }
         var side = new Vector2(s.water.y, -s.water.x);
-        for (int i = Mathf.RoundToInt(thick * 110); i > 0; i--)
+        if (near && R(0, 1) < thick * 2) Stick(At(p, s.level).sticks, p + side * R(-0.5f, 0.5f) + s.water * Bell(0.3f), Mathf.Atan2(side.x, side.y) * Mathf.Rad2Deg + Bell(70));
+        for (int i = Mathf.RoundToInt(thick * (near ? 45 : 110)); i > 0; i--)
         {
             float across = Bell(0.45f);
-            Bit(At(p, s.level).litter, p + side * R(-0.55f, 0.55f) + s.water * across, s.level, Mathf.Atan2(side.x, side.y) * Mathf.Rad2Deg + Bell(120), Ease(0.45f, 0, Mathf.Abs(across)) * 0.035f);
+            Bit(At(p, s.level).litter, p + side * R(-0.55f, 0.55f) + s.water * across, s.level, Mathf.Atan2(side.x, side.y) * Mathf.Rad2Deg + Bell(120), Ease(0.45f, 0, Mathf.Abs(across)) * 0.035f, near);
         }
     }
 
@@ -327,6 +334,23 @@ public static class ShoreBuilder
         var at = stone - k.along * 0.95f;
         var go = Wood(root, 2);
         go.transform.SetPositionAndRotation(new Vector3(at.x, k.level - 0.03f, at.y), Quaternion.LookRotation(new Vector3(k.along.x, 0, k.along.y)) * Quaternion.Euler(R(-6, 6), R(-14, 14), R(-8, 8)));
+    }
+
+    /// One of the wood floor's scanned branches, broken small, lying on what is under its two ends.
+    static void Stick(StreamBuilder.Shape shape, Vector2 p, float yaw)
+    {
+        var (mesh, own) = branches[rng.Next(2)];
+        float size = R(0.25f, 0.55f), half = size * 0.5f;
+        var way = new Vector2(Mathf.Sin(yaw * Mathf.Deg2Rad), Mathf.Cos(yaw * Mathf.Deg2Rad));
+        if (!Top(p - way * half, out float back, level: 0.8f) || !Top(p + way * half, out float front, level: 0.8f) || !Top(p, out float y, level: 0.8f) || Mathf.Abs(front - back) > half) return;
+        var middle = mesh.bounds.center;
+        var m = Matrix4x4.TRS(new Vector3(p.x, Mathf.Max(y, (front + back) / 2) + 0.01f, p.y), Quaternion.LookRotation(new Vector3(way.x * 2 * half, front - back, way.y * 2 * half)) * Quaternion.Euler(0, 0, R(-10, 10)), Vector3.one * size) * own * Matrix4x4.Translate(-middle);
+        int first = shape.points.Count;
+        shape.points.AddRange(mesh.vertices.Select(v => m.MultiplyPoint3x4(v)));
+        shape.normals.AddRange(mesh.normals.Select(n => m.inverse.transpose.MultiplyVector(n).normalized));
+        shape.uvs.AddRange(mesh.uv);
+        shape.colours.AddRange(mesh.colors.Length > 0 ? mesh.colors : Enumerable.Repeat(Color.white, mesh.vertexCount));
+        shape.faces.AddRange(mesh.triangles.Select(t => first + t));
     }
 
     static Vector4 Cell(int x, int y, int w, int h) => new Vector4(x + 2, y + 2, x + w - 2, y + h - 2) / 2048; // of Assets/Art/Shallows/shallows_d.png, see Tools/make_shallows.py

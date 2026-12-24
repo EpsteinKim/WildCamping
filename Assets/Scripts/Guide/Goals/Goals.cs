@@ -92,6 +92,7 @@ public static class Goals
                 : s.boat ? s.rowing ? default : ("boat back", $"돌아갈 때는 W로 노를 잡아 {(s.night ? "" : "빨간 담요가 걸린 ")}물가로 저어 가고, 배가 느려지면 E로 내립니다")
                 : !alone || !s.over || s.moored ? default
                 : s.rowing ? ("boat stop", "여기쯤이면 물고기가 있다. W에서 손을 떼고, 배가 느려지면 E로 노를 거두세요") : ("boat moor", "앞을 보고 E를 누르면 닻을 내린다. 닻이 없으면 배가 바람에 떠내려갑니다");
+        if (alone && goal == "cast" && s.away && !s.dry) return ("to water", "호수 물가까지 걸어가 물을 보고 서면 낚싯대를 던질 수 있습니다");
         if (alone && s.hearth && goal == "boat") return ("boat here", "물가에 배가 있다. 배를 보고 E를 누르면 밀고 타서, 섬까지 저어 갈 수 있습니다");
         if (s.brook) return ("at 개울", s.rod ? "개울에 닿았다. 송어는 물살이 느려지는 깊은 웅덩이와 큰 돌 뒤에 선다" : "개울에 닿았다. 송어는 깊은 웅덩이에 선다. 여기서는 루어 낚싯대가 낫고, 야영지의 낚싯대 받침에 있다");
         if (s.riffle && goal == "stream") return ("shallow 개울", "여기는 얕아 물고기가 없다. 물을 거슬러 조금 올라가면 물빛이 짙은 웅덩이가 있다");

@@ -247,11 +247,11 @@ if 'models' in args or 'crane' in args[:args.index('look') if 'look' in args els
         lods = [thinned(o, name, n) for n in counts]; bpy.data.objects.remove(o)
         for l in lods:
             c = l.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
-            for v, k in zip(l.data.vertices, c.data): x = min(1, max(.05, left(v.co, v.normal) * (1 + .5 * perlin.noise(v.co * 14) + .35 * perlin.noise(v.co * 45)))); k.color = (x, x, x, 1)
+            for v, k in zip(l.data.vertices, c.data): x = min(1, max(.012, left(v.co, v.normal) * (1 + .5 * perlin.noise(v.co * 14) + .35 * perlin.noise(v.co * 45)))); k.color = (x, x, x, 1)
         export(name, lods, colors_type='LINEAR')
     def over(p, n):   # black over the flames, on the side to them longer; brown at the fork, bare where the pole meets the ground
         way = Vector((0, 0, .3)) - p; off = math.hypot(p.x, p.y) - .3 * n.dot(way.normalized()); return .06 + .94 * float(ease(.35, 1.5, off)) ** 1.3
-    hook = lambda p, n: .05 + .16 * float(ease(.15, .66, p.z)) ** 1.5
+    hook = lambda p, n: .015 + .19 * float(ease(.1, .66, p.z)) ** 1.5   # its end hangs a hand above the fire's light: at .05 it still burned white
     # The crane over the fire: a forked stick, a long pole weighted at its butt, and a hook with notches. The tip of the pole is above the origin, the pole comes from +x.
     tip, fork = Vector((0, 0, 1.18)), Vector((.86, 0, .92)); butt = fork + (fork - tip) * 1.16; butt.z = .035
     line = [tip.lerp(butt, t) + Vector((-.05, 0, 0)) * (1 - t) + Vector((0, .02 * math.sin(t * 7), .03 * math.sin(t * math.pi))) for t in np.linspace(0, 1, 9)]

@@ -93,10 +93,6 @@ def plume(s, root, tip, wide, bow, n, bare=.12, quill=.00016, barb='wing', stem=
             broad = lambda q: (1 - bare) * long / n * .6 * (1 - .7 * q)
             s.tube(pts, (lambda q: (broad(q), quill * .22)) if abs(way[2]) > .7 else (lambda q: (quill * .22, broad(q))), barb, 4)
 
-def treble(s, size, top):
-    """Three hooks on one shank hanging from a ring at `top`, bends below."""
-    for i in range(3): hook(s, size, top, i * 120, -1, eye=i == 0)
-
 def export(objs):
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs: o.select_set(True)
@@ -105,69 +101,173 @@ def export(objs):
 
 made = []
 
-# ---------------------------------------------------------------- the spoon: a cupped, polished blade 55 mm, split rings at both ends and a treble
-s = Solid(); L = .055
-def blade(t, x):
-    """Height of the polished face at t (0 nose to 1 tail) and x (-1 to 1 across): hollow upwards, with a little twist of the leaf."""
-    return (x * x - 1) * .07 * L * math.sin(math.pi * t) + .03 * L * math.sin(TAU * t) + .02 * L * x * math.sin(math.pi * t)
-rings = []
-for t in np.linspace(0, 1, 40):
-    wide = (.17 * max(0, math.sin(math.pi * t ** 1.3 * .97 + .03)) ** .7 + .018) * L; z = L / 2 - t * L
-    top = [(x * wide, blade(t, x), z) for x in np.linspace(-1, 1, 25)]
-    under = [(x * wide, blade(t, x) - .0007 - .0005 * (1 - x * x), z) for x in np.linspace(1, -1, 25)]
-    rings.append(top + under[1:-1])
-s.loft(rings, 'brass')
-stripe = []  # a red stripe painted in the hollow, a hair above the metal
-for t in np.linspace((L / 2 - .015) / L, (L / 2 + .009) / L, 16):
-    z = L / 2 - t * L; w = .0026 * max(.04, 1 - ((z - .003) / .012) ** 2); wide = (.17 * max(0, math.sin(math.pi * t ** 1.3 * .97 + .03)) ** .7 + .018) * L
-    stripe.append([(x, blade(t, x / wide) + .00012, z) for x in np.linspace(-w, w, 7)] + [(x, blade(t, x / wide) + .00004, z) for x in np.linspace(w, -w, 7)[1:-1]])
-s.loft(stripe, 'red')
-s.slot('nickel')
-s.ring((0, .0004, L / 2 + .0028), (1, 0, 0), .0034, .00042, 'steel', turns=1.85, rise=.0007)
-s.ring((0, .0006, -L / 2 - .0028), (1, 0, 0), .0034, .00042, 'steel', turns=1.85, rise=.0007)
-treble(s, .011, (0, .0006, -L / 2 - .0062))
-o = s.done('spoon', 30)
-names = o.data.materials.keys()  # the back of the blade, every face looking down, is plain nickel
-for p in o.data.polygons:
-    if names[p.material_index] == 'brass' and p.normal.z < -.3: p.material_index = names.index('nickel')
-made.append(o)
+# ---------------------------------------------------------------- the two lures, after photographs of a 7 cm balsa minnow and hammered spoons. They share one picture, lures_d/n/m.png, 512 x 512 at some 70 px/cm:
+# the minnow's body unrolled in the upper half (nose left, belly at both edges), the spoon's two faces below it, the lip and a patch of bare wood to their right.
+class Lure(Solid):
+    def skin(s, rings, lay, mat='lure', ends=None):
+        """Closed rings joined one to the next. lay(ring, column, first column of the face) says where in the picture; `ends` the same for a point of the two caps, None for no caps."""
+        n, c, base = len(rings), len(rings[0]), len(s.v)
+        for r in rings: s.v += [(-p[0], -p[2], p[1]) for p in r]
+        for i in range(n - 1):
+            for k in range(c):
+                j = (k + 1) % c
+                s.f.append([base + q for q in (i * c + k, i * c + j, (i + 1) * c + j, (i + 1) * c + k)]); s.m.append(s.slot(mat))
+                s.uv.append([lay(i, k, k), lay(i, k + 1, k), lay(i + 1, k + 1, k), lay(i + 1, k, k)])
+        for i in (0, n - 1) if ends else ():
+            s.f.append([base + i * c + k for k in range(c)]); s.m.append(s.slot(mat)); s.uv.append([ends(p) for p in rings[i]])
+    def treble(s, size, top, bend=6):
+        """Three points bent from one shank that hangs by its eye at `top` and trails along -z."""
+        w = .00012 + size * .022; at = lambda a, r, z: np.add(top, (math.sin(a) * r, -math.cos(a) * r, z)); gape = size * .46
+        s.ring(np.add(top, (0, 0, -.0010)), (1, 0, 0), .0011, w * .85, 'steel', sides=5, steps=9)
+        s.tube([at(0, 0, -z) for z in (.0019, .0026, size * .6, size * .84)], lambda t: w * (1.7 if t < .8 else 1.3), 'steel', 6)
+        for a in np.arange(3) * TAU / 3:
+            way = [at(a, 0, -size * .7)] + [at(a, gape / 2 * (1 - math.cos(q)) + w * .4, -size * .84 - gape * .56 * math.sin(q)) for q in np.linspace(.35, math.pi, bend)] + [at(a, gape * r + w * .4, -size * z) for r, z in ((1.0, .7), (.95, .52), (.9, .4))]
+            s.tube(way, lambda t: w * (1 if t < .75 else max(.12, (1 - t) / .25)), 'steel', 5)
+            s.tube([at(a, gape * .97, -size * .5), at(a, gape * .74, -size * .6)], lambda t: w * (.75 - .6 * t), 'steel', 4)  # the barb
 
-# ---------------------------------------------------------------- the wooden minnow: 70 mm in two pieces joined by screw eyes, a clear lip, painted eyes and two trebles
-s = Solid(); N = .036
-def height(t): return .0068 * max(0, math.sin(math.pi * min(1, t ** .78))) ** .55 + .0004
-def width(t): return height(t) * (.62 - .2 * t)
-def paint(p):
-    t = (N - p[2]) / (2 * N); h = height(min(max(t, 0), 1)); y = p[1] / max(h, 1e-4)
-    if .14 < t < .18 and -.5 < y < .45: return 'gill'
-    return 'back' if y > .38 else 'belly' if y < -.45 else 'flank'
-def piece(t0, t1):
+ACROSS = 512
+def noise(shape, cell, seed):
+    """Smooth noise of -1 to 1, its lumps `cell` = (rows, columns) picture points large."""
+    r = np.random.default_rng(seed); g = r.uniform(-1, 1, (int(shape[0] / cell[0]) + 3, int(shape[1] / cell[1]) + 3))
+    y, x = np.arange(shape[0]) / cell[0], np.arange(shape[1]) / cell[1]; i, j = y.astype(int), x.astype(int); f = lambda t: t * t * (3 - 2 * t)
+    a, b = f(y - i)[:, None], f(x - j)[None]; i, j = i[:, None], j[None]
+    return (g[i, j] * (1 - a) + g[i + 1, j] * a) * (1 - b) + (g[i, j + 1] * (1 - a) + g[i + 1, j + 1] * a) * b
+def step(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+def over(under, colour, much): return under + (np.array(colour, float) - under) * np.asarray(much)[..., None]
+def png(name, rgba):
+    import zlib, struct
+    rows = b''.join(b'\0' + r.tobytes() for r in (np.clip(rgba, 0, 1) * 255 + .5).astype(np.uint8))
+    part = lambda k, d: struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d))
+    open(f'{out}/{name}.png', 'wb').write(b'\x89PNG\r\n\x1a\n' + part(b'IHDR', struct.pack('>2I5B', rgba.shape[1], rgba.shape[0], 8, 6, 0, 0, 0)) + part(b'IDAT', zlib.compress(rows, 9)) + part(b'IEND', b''))
+def bumps(h, mm):
+    """Heights in mm to a normal picture; rows run down the picture, its green up. `mm` is the size of a point (rows, columns)."""
+    dy, dx = np.gradient(h, *mm); n = np.stack([-dx, dy, np.ones_like(h)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True); return n * .5 + .5
+
+# --- the wooden minnow, 70 mm in two pieces: a slim body, wire through it from the nose loop to the tail loop, a clear lip in a slot of the chin
+N = .035
+def tall(t): return .0059 * math.sin(math.pi * min(1, (t + .003) ** .62 * .985)) ** .62 + .0013 * t + .0002
+def broad(t): return tall(t) * (.66 - .16 * t)
+def high(t): return .0009 * math.sin(math.pi * t) - .0004  # the back a little arched
+s = Lure(); COLS = 20
+def piece(ts, cut):
+    """`cut`(t): the share of its width left, a wedge at the joint."""
     rings = []
-    for t in np.linspace(t0, t1, 18):
-        z, h, w = N - t * 2 * N, height(t), width(t)
-        rings.append([(math.cos(q) * w * (1 - .12 * math.sin(q)), math.sin(q) * h, z) for q in np.arange(20) * TAU / 20])
-    s.loft(rings, 'flank', paint=paint)
-piece(.005, .5); piece(.53, .995)
-# the tail fin, flat
-s.tube([(0, 0, -N + .0005), (0, 0, -N - .006)], lambda t: (.0004, .0018 + .0034 * t), 'back', 8)
-for side in (-1, 1):
-    x = side * (width(.1) - .0002)
-    s.lathe([(0, .0026), (.0004, .0026), (.0006, .0024)], 'eyewhite', 16, 0, (x, .0012, N - .0075)) if side > 0 else s.lathe([(0, .0026), (-.0004, .0026), (-.0006, .0024)], 'eyewhite', 16, 0, (x, .0012, N - .0075))
-    s.lathe([(0, .0014), (side * .0007, .0013), (side * .00085, .0008)], 'pupil', 12, 0, (x + side * .00035, .0012, N - .0075))
-# the lip: a rounded clear plate sloping down from the chin
-lip = []
-for k, a in enumerate(np.linspace(0, 1, 10)):
-    z, y = N - .0015 + a * .011 * math.cos(math.radians(38)), -.0035 - a * .011 * math.sin(math.radians(38))
-    w = .0056 * math.sqrt(max(0, 1 - (a / 1.02) ** 4)) + .0012
-    lip.append([(x, y + .0004 * (1 - (x / w) ** 2), z) for x in np.linspace(-w, w, 9)] + [(x, y - .0006, z) for x in np.linspace(w, -w, 9)[1:-1]])
-s.loft(lip, 'lip')
-s.ring((0, -.0047, N + .0045), (1, 0, 0), .0016, .00035, 'steel')  # where the line ties on, through the lip
-# the joint: two screw eyes linked
-s.ring((0, 0, N - .5 * 2 * N - .0003), (0, 1, 0), .0016, .00032, 'steel'); s.ring((0, 0, N - .53 * 2 * N + .0003), (1, 0, 0), .0016, .00032, 'steel')
-for t, z in ((.35, 0), (.97, 1)):
-    zz = N - t * 2 * N; top = (0, -height(t) - .0021 if z == 0 else -.0002, zz if z == 0 else -N - .0017)
-    s.ring((0, top[1] + .0017, top[2]), (1, 0, 0) if z == 0 else (0, 1, 0), .0014, .0003, 'steel')
-    treble(s, .0085, top)
-made.append(s.done('minnow', 35))
+    for t in ts:
+        less = cut(t); w, h = broad(t) * less, tall(t) * (1 - .5 * max(0, .72 - less)); q = -math.pi / 2 + np.arange(COLS) * TAU / COLS
+        rings.append([(math.copysign(abs(math.cos(a)) ** .88, math.cos(a)) * w, high(t) + math.sin(a) * h, N - t * 2 * N) for a in q])
+    s.skin(rings, lambda i, k, _: (ts[i], .5 + .5 * k / COLS), ends=lambda p: (.89 + p[0] * 13.6, .12 + p[1] * 13.6))
+piece([0, .008, .02, .04, .07, .115, .18, .25, .33, .4, .44, .463, .476, .482], lambda t: 1 - .74 * max(0, (t - .425) / .057) ** 1.8)
+piece([.528, .534, .547, .57, .62, .74, .81, .88, .94, .98, 1], lambda t: 1 - .74 * max(0, (.585 - t) / .057) ** 1.8)
+ring = lambda y, z, r=.0015, normal=(1, 0, 0): s.ring((0, y, z), normal, r, .00034, 'steel', sides=5, steps=12)
+ring(high(0), N + .0011)  # where the line ties on
+ring(high(.5), N - .482 * 2 * N - .0009); ring(high(.5), N - .528 * 2 * N + .0009, normal=(0, 1, 0))  # the joint: two screw eyes linked
+belly = high(.3) - tall(.3); ring(belly - .0005, N - .3 * 2 * N)
+s.treble(.0118, (0, belly - .0014, N - .3 * 2 * N - .0002))
+ring(high(1), -N - .0010); s.ring((0, high(1), -N - .0042), (0, 1, 0), .0021, .0003, 'steel', turns=1.8, rise=.0006, sides=5, steps=11)
+s.treble(.0118, (0, high(1), -N - .0056))
+LIP = 40; rings = []  # a thin plate, .8 mm, rounded in front, its edge the brightest of it
+A_LIP = [0, .2, .4, .56, .7, .82, .91, .97, 1]
+def wide_lip(a): return (.0036 + .0019 * math.sin(math.pi * min(1, a * 1.1) / 2)) * math.sqrt(max(.004, 1 - max(0, (a - .42) / .58) ** 2.3))
+for a in A_LIP:
+    z, y = N - .0052 + a * .0125 * math.cos(LIP * math.pi / 180), high(.05) - .0026 - a * .0125 * math.sin(LIP * math.pi / 180)
+    w = wide_lip(a); cup = lambda x: .0007 * (x / .0055) ** 2
+    xs = np.linspace(-1, 1, 7) * w
+    rings.append([(x, y + cup(x) + .0004, z) for x in xs] + [(x, y + cup(x) - .0004, z) for x in xs[::-1]])
+def lay_lip(i, k, first): x = rings[i][k % 14][0]; x += np.sign(round(x, 6)) * .0008 * (k % 14 > 6); return .885 + x * 13.6, .30 + A_LIP[i] * .17
+s.skin(rings, lay_lip, 'lip', ends=lambda p: (.885 + p[0] * 13.6, (.31 if p[2] < N else .46) + p[1] * 5))
+made.append(s.done('minnow', 40))
+
+def minnow_paint():
+    """256 rows from the back edge of the picture's upper half down: v = 1 at the top is the belly again."""
+    H = 256; t = (np.arange(ACROSS) + .5) / ACROSS; a = 1 - (np.arange(H) + .5) / H; T, A = np.meshgrid(t, a); P = lambda cell, seed: noise((H, ACROSS), cell, seed)
+    along = T * 70; girth = np.array([4.1 * (tall(x) + broad(x)) / 2 * 1530 for x in t])[None] / 1000  # mm round the body there
+    girth = np.array([math.pi * (tall(x) + broad(x)) * 1000 for x in t])[None]; up = -np.cos(TAU * A)
+    around = np.minimum(A, 1 - A) * girth  # mm from the belly line
+    grain = P((2.2, 60), 1) * .6 + P((1.3, 26), 2) * .4; cloud = P((26, 40), 3); spray = P((1.2, 1.2), 4)
+    b = up + cloud * .16 + spray * .10 + grain * .05
+    dark, pale = step(-.05, .82, b), 1 - step(-.86, -.05, b)
+    col = np.ones((H, ACROSS, 3)) * (.66, .60, .41); col = over(col, (.86, .82, .72), pale); col = over(col, (.13, .17, .12), dark)
+    for k in range(8):  # parr marks, breathed on
+        at = 17.5 + k * 6.6; d = np.hypot((along - at) / 1.7, (up - .12) / .62); col = over(col, (.22, .27, .22), .34 * (1 - step(.35, 1.15, d + spray * .12)))
+    net = np.minimum(np.abs(np.sin(math.pi * (along + around) / 1.05)), np.abs(np.sin(math.pi * (along - around) / 1.05)))  # sprayed through a net, as such scales are
+    scales = (1 - step(.10, .42, net)) * step(-.75, -.2, up) * (1 - .55 * step(.5, .95, up)) * step(.13, .22, T) * np.clip(.6 + .5 * cloud + .3 * spray, .1, 1)
+    col = over(col, (.20, .22, .15), scales * .34); col *= (1 + grain * .05)[..., None]
+    eye = np.arccos(-.22) / TAU; d = np.hypot(along - 7.6, (np.minimum(A, 1 - A) - eye) * girth)
+    throat = np.hypot((along - 9.5) / 8.5, (up + .80) / .34); col = over(col, (.66, .27, .10), .6 * (1 - step(.1, 1.1, throat + spray * .16 + cloud * .2)))
+    gill = np.hypot(along - 9.2, (np.minimum(A, 1 - A) - eye + .035) * girth); arc = (1 - step(.1, 1.5, np.abs(gill - 5.4) + spray * .2)) * step(8.6, 12.4, along) * step(-.75, -.1, up) * (1 - step(.3, .8, up)); col = over(col, (.17, .13, .08), arc * .5)
+    col = over(col, (.05, .05, .04), 1 - step(1.95, 2.2, d)); col = over(col, (.80, .58, .13), 1 - step(1.7, 1.9, d)); col = over(col, (.03, .03, .03), 1 - step(1.0, 1.15, d))
+    # Wear: chips down to the white ground and the wood where hooks knock, at the joint, the nose and the lip's slot; arcs the hooks have drawn.
+    near = np.exp(-((along - 21) ** 2 + around ** 2) / 18) + np.exp(-((along - 27.5) ** 2 / 9 + (around - 3.2) ** 2 / 5)) * .9 + np.exp(-(along - 33.2) ** 2 / .6) * .8 + np.exp(-(along - 37.5) ** 2 / .6) * .8 + np.exp(-(along / 1.1) ** 2) + np.exp(-((along - 69) / 1.6) ** 2) * .9
+    lump = P((5, 6), 5) * .6 + P((2.2, 2.6), 6) * .4; chip = lump * .62 + near * .78; wood, ground = step(.80, .84, chip), step(.71, .75, chip)
+    col = over(col, (.80, .77, .70), ground); col = over(col, (.60, .45, .28), wood); col *= (1 + wood * grain * .15)[..., None]
+    r = np.random.default_rng(8); cut = np.zeros_like(T); rr = np.hypot(along - 21, around); bearing = np.arctan2(around, along - 21)
+    for k in range(13):
+        m, l, side = r.uniform(.15, .95), r.uniform(.12, .35), r.integers(2); cut = np.maximum(cut, (1 - step(.07, .17, np.abs(rr - r.uniform(7.6, 10.2)))) * (np.abs(bearing - m) < l) * ((A > .5) == side) * r.uniform(.4, 1))
+    col = over(col, (.78, .74, .64), cut * .55)
+    h = -.05 * ground - .06 * wood - .02 * cut + grain * .0012; smooth = .80 + cloud * .04 + grain * .03 - scales * .02; smooth = np.where(ground > .5, .35, smooth); smooth = np.where(wood > .5, .22, smooth) - cut * .2
+    return col, bumps(h, (30 / H, 70 / ACROSS)), np.zeros_like(T), smooth
+
+# --- the spoon: a cupped blade 55 mm of hammered metal, brass outside with one half under red lacquer, nickelled in the hollow, a hole and a split ring at each end
+L = .055; HOLE = L / 2 - .0034
+def blade(t, x):
+    """Height of the hollow's face at t (0 nose to 1 tail) and x (-1 to 1 across): hollow upwards, with a little twist of the leaf."""
+    return (x * x - 1) * .07 * L * math.sin(math.pi * t) + .03 * L * math.sin(TAU * t) + .02 * L * x * math.sin(math.pi * t)
+def half(t): return (.158 * max(0, math.sin(math.pi * t ** 1.3 * .97 + .03)) ** .7 + .018) * L * (1 - max(0, 1 - t / .035) ** 2 * .75) * (1 - max(0, (t - .97) / .03) ** 2 * .6)
+s = Lure(); ts = [0, .008, .02, .04, .07, .11, .16] + list(np.linspace(.22, .82, 9)) + [.88, .92, .95, .97, .985, .994, 1]; xs = np.linspace(-1, 1, 11); THICK = .0010; rings = []; PX = 62 / 512 * 100 # of the picture's width per metre
+for t in ts:
+    w, z = half(t), L / 2 - t * L; b = min(.00025, w * .3); y = lambda x: blade(t, x / w)
+    top = [(x * (w - b), y(x * (w - b)), z) for x in xs]; under = [(x, q - THICK, z) for x, q, _ in top[::-1]]
+    rings.append(top + [(w, y(w) - .3 * THICK, z), (w, y(w) - .7 * THICK, z)] + under + [(-w, y(-w) - .7 * THICK, z), (-w, y(-w) - .3 * THICK, z)])
+def lay_blade(i, k, first):
+    """The hollow and the rim in the lowest quarter of the picture, the outside in the one above it."""
+    c = 26; x = rings[i][k % c][0]; u = .005 + ts[i] * L * PX
+    if 13 <= first < 23 : return u, .375 + x * PX
+    if first in (10, 11, 12): x = rings[i][10][0] + (k - 10) * .0004
+    if first in (23, 24, 25): x = rings[i][0][0] - (c - k) * .0004
+    return u, .125 + x * PX
+s.skin(rings, lay_blade, ends=lambda p: (.3 + p[0] * PX, .125 + p[1] * PX))
+o = s.done('spoon', 30)
+for end in (1, -1):  # the holes
+    t = .5 - end * HOLE / L; bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=.0012, depth=.01, location=(0, -end * HOLE, blade(t, 0))); cutter = bpy.context.object
+    for l in cutter.data.uv_layers.active.data: l.uv = (.3 + l.uv[0] * .04, .125 + l.uv[1] * .01)
+    cutter.data.materials.append(bpy.data.materials['lure']); m = o.modifiers.new('hole', 'BOOLEAN'); (m.object, m.operation, m.solver) = (cutter, 'DIFFERENCE', 'EXACT')
+    bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='hole'); bpy.data.objects.remove(cutter)
+b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.triangulate(b, faces=b.faces); bmesh.ops.dissolve_degenerate(b, dist=2e-5, edges=b.edges); b.to_mesh(o.data); b.free()  # slivers the cut leaves
+s = Lure(); nose, tail = HOLE + .0028, -HOLE - .0028
+for z in (nose, tail): s.ring((-.0003, blade(.5 - z / L, 0) if abs(z) < L / 2 else .0002, z), (1, 0, 0), .0028, .00036, 'steel', turns=1.8, rise=.0008, sides=5, steps=15)
+s.treble(.0175, (0, .0002, tail - .0027), 9)
+wires = s.done('wires', 40); bpy.ops.object.select_all(action='DESELECT'); wires.select_set(True); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.join(); made.append(o)
+
+def spoon_paint(outside):
+    H = 128; mm = 1000 / (PX * 512); u = (np.arange(ACROSS) + .5) / ACROSS; v = .125 - (np.arange(H) + .5) / 512 + .125; U, V = np.meshgrid(u, v)
+    z, x = (U - .005) / PX * 1000, (V - .125) / PX * 1000; P = lambda cell, seed: noise((H, ACROSS), cell, seed + 20 * outside)
+    r = np.random.default_rng(31 + outside); far = np.full(U.shape, 9.); step_ = 2.05  # hammer marks: shallow bowls side by side, a ridge where two meet
+    for i in range(-1, 30):
+        for k in range(-7, 8):
+            px, py = (i + .5 * (k % 2)) * step_ + r.normal(0, .34), k * step_ * .87 + r.normal(0, .34); far = np.minimum(far, ((z - px) ** 2 + (x - py) ** 2) * r.uniform(.7, 1.45))
+    # Twice as deep as real: the game's metal mirrors a plain sky, no dark bank for each facet to catch.
+    dent = far / 4.2 * (1 if outside else .8); rim = np.array([half(min(max(q, 0), 1)) * 1000 for q in z[0] / (L * 1000)])[None] - np.abs(x)
+    rim = np.minimum(rim, np.minimum(z, 55 - z)); cloud, fine = P((22, 30), 11), P((2, 2.4), 12); lump = P((5, 6), 13) * .6 + P((2, 2.4), 14) * .4
+    base = (.86, .64, .30) if outside else (.84, .83, .80); col = np.ones((H, ACROSS, 3)) * base; tarnish = np.clip(.38 + cloud * .35 + lump * .2 + (.6 - far) * .3, 0, 1)  # it stays in the bowls, the ridges are rubbed bright
+    col = over(col, (.50, .30, .12) if outside else (.55, .50, .42), tarnish * .4); metal = np.ones_like(U); smooth = .90 - tarnish * .12 + fine * .02; h = dent.copy()
+    lines = P((1.1, 34), 15); smooth -= np.clip(lines - .45, 0, 1) * .25
+    if outside:  # clear red lacquer over one half, the metal shining through it, gone at the rim, round the holes and here and there on a ridge
+        side = step(-.12, .12, x - .5 * np.sin(z / 9.) + .1); holes = np.minimum(np.hypot(z - 3.4, x), np.hypot(z - 51.6, x))
+        worn = lump * .45 + np.exp(-np.maximum(rim, 0) / .55) * 1.05 + np.exp(-np.maximum(holes - 1.2, 0) / .7) * .8 + np.clip(far - .75, 0, .6) * .75
+        paint = side * (1 - step(.60, .66, worn)); lip_ = side * (1 - step(.50, .56, worn))
+        col = over(col, (.62, .05, .05), paint); col *= (1 + paint * cloud * .10)[..., None]; smooth = np.where(paint > .5, .88 + cloud * .04, smooth); h += .05 * paint
+    return col, bumps(h, (mm, mm)), metal, smooth
+
+d, n, m = np.ones((512, 512, 4)), np.ones((512, 512, 4)) * (.5, .5, 1, 1), np.ones((512, 512, 4)) * (0, 1, 1, .8)
+for rows, got in ((slice(0, 256), minnow_paint()), (slice(256, 384), spoon_paint(1)), (slice(384, 512), spoon_paint(0))):
+    d[rows, :, :3], n[rows, :, :3], m[rows, :, 0], m[rows, :, 3] = got
+yy, xx = np.mgrid[256:512, 400:512]; wood = slice(384, 512), slice(400, 512)
+d[wood][..., :3] = np.array((.17, .18, .13)) * (1 + noise((128, 112), (3, 20), 41) * .15)[..., None]; n[wood][..., :3] = (.5, .5, 1); m[wood][..., 0] = 0; m[wood][..., 3] = .4  # the ends at the joint, painted once
+box = slice(256, 384), slice(400, 512); v = 1 - (np.arange(256, 384) + .5) / 512; a = np.clip((v - .30) / .17, 0, 1); x = ((np.arange(400, 512) + .5) / 512 - .885) / 13.6 * 1000
+w = np.array([wide_lip(q) * 1000 for q in a])[:, None]; edge = np.minimum(w - np.abs(x)[None], (1.0 - a[:, None]) * 12.5)
+haze = noise((128, 112), (12, 14), 42) * .5 + noise((128, 112), (2, 9), 43) * .5
+d[box] = (.93, .90, .80, 0); d[box][..., 3] = .10 + .05 * haze + .17 * (1 - step(.05, .4, edge)); n[box][..., :3] = (.5, .5, 1); m[box][..., 0] = 0; m[box][..., 3] = .92 - .1 * np.clip(haze, 0, 1)
+png('lures_d', d); png('lures_n', n); png('lures_m', m)
 
 # ---------------------------------------------------------------- the dry fly on a size 14 hook: tail, ribbed body, wings standing up, a full hackle
 s = Solid(); H = .011

@@ -426,11 +426,14 @@ public class Climber : MonoBehaviour
         }
         else pose.Wrist += swung[i] *= Mathf.Exp(-12 * dt);
 
-        // A bent arm starts beside or behind the eyes, never in front of them, or one looks into the sleeve.
-        float ahead = Vector3.Dot(pose.Shoulder - eye.position, eye.forward) + 0.12f;
-        if (ahead > 0)
+        // An arm starts behind the eyes, never in front of them, or one looks into the sleeve. Looking down, behind them is up, and the shoulder hung in the middle
+        // of the view, a round ball before the upper arm: there it goes out over the lower edge.
+        float half = Settings.Now.fieldOfView * 0.5f * Mathf.Deg2Rad, low = Mathf.InverseLerp(0, -0.5f, eye.forward.y);
+        var away = Vector3.Slerp(-eye.forward, -eye.up * Mathf.Cos(half) - eye.forward * Mathf.Sin(half), low);
+        float shown = Mathf.Lerp(0.12f, 0.075f, low) - Vector3.Dot(pose.Shoulder - eye.position, away);
+        if (shown > 0)
         {
-            var back = pose.Shoulder - eye.forward * ahead;
+            var back = pose.Shoulder + away * shown;
             pose.Shoulder = pose.Wrist + Vector3.ClampMagnitude(back - pose.Wrist, HandShape.UpperArm + HandShape.Forearm - 0.01f);
         }
 
@@ -461,6 +464,11 @@ public class Climber : MonoBehaviour
     /// How far the middle of a sleeve stays from the small window, 10 cm before the eye, through which the picture is seen: nearer than a sleeve is
     /// thick (7 cm), the window cuts it open and one looks into it.
     public static float Gap(HandPose pose, Transform eye) => Mathf.Min(Nearest(pose.Shoulder, pose.Elbow, eye, out _), Nearest(pose.Elbow, Cuff(pose), eye, out _));
+
+    /// The way the back goes from the hips to the shoulders, 38 cm up it. The chest keeps behind the eye, or it would hide the feet.
+    public Vector3 Spine => Vector3.up * 0.38f + Sim.Out * Mathf.Max(-0.1f, Vector3.Dot(Sim.Eye - Sim.Hips, Sim.Out) + 0.05f);
+    /// Where the jacket's side is at the height of the armpit.
+    public Vector3 Chest(int side) => Sim.Hips + Spine * 1.1f + Sim.Right * (side * 0.12f);
 
     const float Clear = 0.085f;
     static Vector3 Cuff(HandPose pose) => Vector3.Lerp(pose.Elbow, pose.Wrist, 0.85f); // the hand itself stays on the rock, however near

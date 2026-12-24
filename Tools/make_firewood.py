@@ -234,6 +234,14 @@ if 'models' in args:
     parts = branch([(.004 * math.sin(t * 9), .006 * math.sin(t * 5), t * .66) for t in np.linspace(0, 1, 8)], .0078, .009, 21, 14, 3, tile=.3) + branch([(0, 0, .016), (.012, 0, .003), (.029, 0, .009), (.038, 0, .032)], .0082, .0045, 22, 12, 0, tile=.3)
     for k in range(6): parts.append(tube([(.0015, .0065, .06 + k * .1), (.0065, .0070, .07 + k * .1), (.0125, .0070, .079 + k * .1)], [.0058, .0046, .0022], 8, 'split', None, .5))
     distances('hanger', join('hanger', parts), (2600, 700, 160))
+    # What the rods lean on (TackleBuilder.Rest): two forked sticks driven into the ground 0.95 m apart and a bar in their forks, its middle 1.02 m up. The bar lies in the forks, not through them.
+    high_, parts = 1.02, []
+    for k, (e, lean, one, two) in enumerate(((-1, .035, .12, .075), (1, -.02, .085, .11))):
+        x = e * .47; seat_ = high_ - .062; side = 1 if k else -1   # the thicker prong goes on as the stem does, the other leaves it at a wider angle
+        parts += branch([(x + lean, side * .02, -.25), (x + lean * .6, side * .012, .15), (x + lean * .2, -side * .006, .6), (x, 0, seat_ - .03), (x, -side * .013, seat_ + .02), (x - e * .004, -side * .030, high_), (x - e * .01, -side * .046, high_ + one)], .0185, .0115, 41 + k, 14, 5)
+        parts += branch([(x, -side * .004, seat_ - .045), (x + e * .002, side * .010, seat_ + .005), (x + e * .006, side * .030, high_), (x + e * .014, side * .056, high_ + two)], .0145, .0095, 44 + k, 12, 1)
+    parts += branch([(-.64, .002, high_ - .001), (-.47, 0, high_), (0, .003, high_ + .002), (.47, 0, high_), (.61, -.004, high_ + .002)], .0155, .0118, 47, 14, 5)
+    distances('rodrest', join('rodrest', parts), (3000, 800, 180))
     # Three pieces for the pile and the fire, lying along y with the heart to the left of the origin as before.
     for k, (span, R, L, kind) in enumerate(((1.5, .112, .40, (0, 1)), (2.05, .088, .42, (1, 3)), (1.12, .124, .38, (3, 0)))): distances(f'split_{k}', cleft(f'split_{k}', 5 + k, span, Stem(20 + k, R, L, .05, .04, k % 2), 90, 46, 26, kind, 0, (-R * .55, 0, 0)), (4200, 1000, 160))
     distances('round', whole('round', Stem(31, .107, .34, .03, .035, 1), 150, 110, (1, 2)), (6000, 1300, 200))
@@ -245,7 +253,7 @@ if 'look' in args:
     for n in names:
         was = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=f'{kit.out}/{n}.fbx'); new = [o for o in bpy.data.objects if o not in was]
         for o in new: o.hide_render = not o.name.endswith('LOD0')
-        o = next(o for o in new if o.name.endswith('LOD0')); o.parent = None; was_ = o.matrix_world.copy(); lie = {'split_0': (-.75, -.35, .06, 0), 'split_1': (-.72, -.62, .06, .3), 'split_2': (-.45, -.5, .06, -.2), 'round': (.05, -.55, .1, .5), 'half': (.4, -.65, .02, -.9), 'seat': (0, .45, .14, 1.5), 'block': (.85, -.25, 0, 0), 'crane': (-1.3, 1.1, 0, 0)}[n]
+        o = next(o for o in new if o.name.endswith('LOD0')); o.parent = None; was_ = o.matrix_world.copy(); lie = {'split_0': (-.75, -.35, .06, 0), 'split_1': (-.72, -.62, .06, .3), 'split_2': (-.45, -.5, .06, -.2), 'round': (.05, -.55, .1, .5), 'half': (.4, -.65, .02, -.9), 'seat': (0, .45, .14, 1.5), 'block': (.85, -.25, 0, 0), 'crane': (-1.3, 1.1, 0, 0), 'rodrest': (0, 0, 0, 0)}[n]
         o.matrix_world = Matrix.Translation(lie[:3]) @ Matrix.Rotation(lie[3], 4, 'Z') @ (Matrix.Rotation(-math.pi / 2 if n.startswith(('split', 'half')) else 0, 4, 'Y')) @ was_
     dress(); shoot(folder + '/wood.jpg', (.1, -2.3, 1.5), (.05, -.1, .15), 44); shoot(folder + '/wood-near.jpg', (-.15, -1.25, .6), (-.3, -.4, .05), 40); shoot(folder + '/wood-block.jpg', (.6, -1.1, .95), (.82, -.25, .3), 40)
 print('WOOD DONE')

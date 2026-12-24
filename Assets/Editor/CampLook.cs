@@ -29,6 +29,12 @@ public static class CampLook
         CampBuilder.hearth = CampBuilder.camp.position;
         foreach (var old in new[] { "Chopping block", "camp_hatchet" }) Object.DestroyImmediate(GameObject.Find(old));
         CampBuilder.Chopping();
+        // So may it hold the rods' rest of plain tubes.
+        if (GameObject.Find("Rod rest") is { } rest)
+        {
+            Object.DestroyImmediate(rest.transform.Find("Frame").gameObject);
+            ((GameObject)PrefabUtility.InstantiatePrefab(CampBuilder.Model("rodrest", false), rest.transform)).name = "Frame";
+        }
         var day = Object.FindAnyObjectByType<Day>();
         var fire = Object.FindAnyObjectByType<Campfire>();
         var cam = Camera.main;

@@ -328,7 +328,7 @@ public static class TackleBuilder
             rod.SetParent(rest, false);
             // The butt on the ground, leaning on the bar.
             var foot = rest.TransformPoint(x, 0, -0.28f);
-            foot.y = Ground(foot) + 0.2f;
+            foot.y = Ground(foot);
             var onBar = rest.TransformPoint(x, 0, 0);
             onBar.y = rest.position.y + Bar + 0.02f;
             rod.SetPositionAndRotation(foot, Quaternion.LookRotation(onBar - foot, -rest.forward));
@@ -356,6 +356,8 @@ public static class TackleBuilder
                     if (flyRod) wrap.GetComponent<Renderer>().sharedMaterial = Skin("wrap_fly", Angler.FlyThread, 0.7f);
                 }
             }
+            // It stands on its end, whatever grip it has: they hung a hand above the ground.
+            rod.position -= rod.forward * rod.GetComponentsInChildren<MeshRenderer>().Where(r => r.enabled).Select(r => r.GetComponent<MeshFilter>()).Min(m => m.sharedMesh.vertices.Min(v => rod.InverseTransformPoint(m.transform.TransformPoint(v)).z));
             var body = rod.gameObject.AddComponent<CapsuleCollider>();
             (body.direction, body.radius, body.height, body.center) = (2, 0.09f, 1.5f, Vector3.forward * 0.7f);
             body.isTrigger = false;
@@ -363,18 +365,10 @@ public static class TackleBuilder
             return rod.gameObject;
         }
 
-        // Two forked sticks and a bar, cut in the wood.
-        var bark = AssetDatabase.LoadAssetAtPath<Material>("Assets/World/camp_branch.mat");
-        var frame = New("Frame");
+        // Two forked sticks and a bar, cut in the wood (Tools/make_firewood.py).
+        var frame = ((GameObject)PrefabUtility.InstantiatePrefab(CampBuilder.Model("rodrest", false))).transform;
+        frame.name = "Frame";
         frame.SetParent(rest, false);
-        void Stick(Vector3 a, Vector3 b, float thick) => Put(frame, "stick", Tube.Along(Path(12, t => Vector3.Lerp(a, b, t) + new Vector3(Mathf.Sin(t * 5 + a.x * 9), 0, Mathf.Cos(t * 4 + a.x * 7)) * 0.008f), t => thick * (1.1f - 0.3f * t), 8), bark);
-        foreach (int s in new[] { -1, 1 })
-        {
-            Stick(new(s * 0.48f, -0.25f, 0), new(s * 0.46f, Bar - 0.03f, 0), 0.018f);
-            Stick(new(s * 0.46f, Bar - 0.04f, 0), new(s * 0.45f, Bar + 0.1f, 0.05f), 0.012f);
-            Stick(new(s * 0.46f, Bar - 0.04f, 0), new(s * 0.47f, Bar + 0.1f, -0.05f), 0.012f);
-        }
-        Stick(new(-0.6f, Bar, 0), new(0.6f, Bar, 0), 0.014f);
         // The lures on two nails at the end of the bar.
         GameObject Lure(string name, float x)
         {

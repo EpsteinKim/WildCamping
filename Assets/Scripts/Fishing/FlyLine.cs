@@ -30,7 +30,11 @@ public class FlyLine
     /// The back cast has unrolled: the line lies out straight behind. The moment to come forward. (Straight alone was high already as the
     /// back cast began, the line still lying out in front.)
     /// With the fly hanging at the tip when the back cast began there is no heading (Turn): then behind is away from where the caster looks.
-    public bool Ripe => Casting && Back && Straight > 0.8f && Vector3.Dot(at[0] - tip, heading != Vector3.zero ? heading : -new Vector3(Aim.x, 0, Aim.z).normalized) > 0.5f * Length;
+    // A short line, as at a brook, lies out behind sooner but never as straight (the leader droops, the grass holds it): there it counts at
+    // 0.7, and once it has had the time a line of its length takes to unroll (BackStroke and 0.08 s a metre) with the fly well back, it is ripe
+    // even so. Held for 6 s at the brook with 5 m out, it never was, while the guide said so (notebook, 2026-12-25).
+    public bool Ripe => Casting && Back && Vector3.Dot(at[0] - tip, heading != Vector3.zero ? heading : -new Vector3(Aim.x, 0, Aim.z).normalized) is var behind
+        && (Straight > (Length < 6.5f ? 0.7f : 0.8f) && behind > 0.5f * Length || since > BackStroke + 0.6f + 0.08f * Length && behind > 0.3f * Length);
     public bool Wet => Points[0].y < Water[0] + 0.03f;
     /// The caster: no line passes through this upright post.
     public Vector3 Body { get; set; }

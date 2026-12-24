@@ -24,9 +24,9 @@ def planks(name, asset, column, turned, stretch, colour, smooth):
     m = lambda *r: noise(np.random.default_rng(31), (H, W), *r); c, rough = colour(linear(get('Diffuse')), i, m), get('Rough')[..., 0]
     save(f'{name}_d.jpg', srgb(c)); save(f'{name}_n.jpg', n); save(f'{name}_m.png', mask(get('AO')[..., 0], np.clip(smooth(1 - rough), .03, .8), 1))   # blue 1: HDRP lays the wear of boat_worn on only where it stands; at 0 none of it was ever seen in the game; 
 def pine(c, i, m):
-    """Knotty softwood after some years out: honey where it is fresh, grey-brown where sun and rain had it, each plank in its own measure."""
-    f = (np.arange(c.shape[1]) + .5) / c.shape[1] * 5 % 1; lum = c.mean(-1, keepdims=True); honey = (c * .66 + lum * .34) * np.array((1.20, 1.05, .98)); grey = lum * np.array((1.06, .87, .66))
-    old = np.clip(np.array((.46, .70, .36, .58, .82))[i] + .20 * m(260, 45) + .10 * m(70, 3), .08, .95); wood = mix(honey, grey, old) * np.array((1.0, .90, 1.10, .96, .86))[i][..., None] * (1 + .07 * m(90, 20))[..., None] * (1 - ease(1.0, 2.4, m(70, 7))[..., None] * np.array((.22, .30, .38)))
+    """Knotty softwood after as many years out as the oars (make_oar.py): silver-grey, its soft grain washed out, a rest of brown in some planks. As honey-coloured as it was it lay orange as new pine under any sky."""
+    f = (np.arange(c.shape[1]) + .5) / c.shape[1] * 5 % 1; lum = c.mean(-1, keepdims=True); grain = (lum / kit.blur(lum[..., 0], 24, 24)[..., None]).clip(.4, 1.6); honey = (c * .5 + lum * .5) * np.array((.94, .80, .66)); grey = lum.mean() * np.array((.93, .84, .71)) * grain ** 2.0
+    old = np.clip(np.array((.78, .92, .66, .84, .95))[i] + .14 * m(260, 45) + .08 * m(70, 3), .3, 1); wood = mix(honey, grey, old) * np.array((1.0, .88, 1.10, .95, .82))[i][..., None] * (1 + .07 * m(90, 20))[..., None] * (1 - ease(1.0, 2.4, m(70, 7))[..., None] * np.array((.22, .30, .38)))
     lap = f[None, :] + .008 * m(30, 40); return wood * ((1 - .34 * ease(.80, .925, lap)) * (1 - .66 * ease(.918, .934, lap)))[..., None]   # darker towards the lap, its last 4 mm grimy: a sharp line (boat_worn is far too coarse for it)
 if 'grey' not in args: planks('boat_plank', 'hinoki_planks', lambda k: (lambda t: (1 - (t + 1) / 13 + .006, 1 - t / 13 - .006))((2, 6, 5, 3, 7)[k]), True, 2.2 / 1.89, pine, lambda s: s * .7 + .04)   # boards 4 and 9 of the scan show the same knots twice
 
@@ -269,7 +269,7 @@ def years(x, y, z, nx, ny, ao):
     """Dark (-) or rubbed pale (+), and wet (+) or dry. The game lays dark on by its square: .3 is hardly seen, .5 is a quarter of the way to black or white."""
     out_ = (nx * np.sign(x) > .12) & (ny < .5); far, near, fine = cloud(x, y, z, .35), cloud(x, y, z, .07), cloud(x, y, z, .018); inner = ~out_; n = .5 * far + .35 * near + .2 * fine
     dark = -.62 * (1 - ao) ** .8 + .07 * n; wet = -.05 * np.ones_like(x)
-    tide = y + .022 * far + .007 * near; boards = (np.abs(y - FLOOR + .006) < .012) & (np.abs(x) < np.interp(z, BEDS[0], BEDS[1], 0, 0)); low = ease(-.012, -.062, tide) * inner * np.where(boards, .10, 1); dark -= .46 * low; wet += .32 * low * np.clip(.85 + .15 * near, 0, 1)     # rain and spray stand under the floorboards
+    tide = y + .022 * far + .007 * near; boards = (np.abs(y - FLOOR + .006) < .012) & (np.abs(x) < np.interp(z, BEDS[0], BEDS[1], 0, 0)); low = ease(-.012, -.062, tide) * inner * np.where(boards, .10, 1); dark -= .60 * low; wet += .32 * low * np.clip(.85 + .15 * near, 0, 1)     # rain and spray stand under the floorboards
     dark -= (.42 * np.exp(-((tide + .012) / .006) ** 2) + .28 * np.exp(-((tide - .026 - .01 * far) / .005) ** 2)) * inner * (np.abs(ny) < .97) - .05 * ease(.07, .0, tide) * (tide > .0) * inner   # and leave a rim each time they dry
     edge_ = y - .018 + .005 * n; under = ease(.004, -.004, edge_) * out_; dark -= .62 * under * np.clip(.85 + .35 * near, .3, 1.2); wet += .14 * under; dark -= .80 * np.exp(-(edge_ / .009) ** 2) * out_   # weed and slime up to the waterline, its rim the darkest
     dark += .55 * np.exp(-((edge_ - .021) / .009) ** 2) * out_ * ease(-.6, .8, far + .4 * near)   # and above it the pale crust the lake leaves

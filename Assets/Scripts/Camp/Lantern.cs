@@ -111,9 +111,14 @@ public class Lantern : Chore
         Tell();
     }
 
-    static readonly int LanternId = Shader.PropertyToID("_Lantern");
-    /// For what throws its light back (Wet.hlsl).
-    void Tell() { var at = beam.transform.position; Shader.SetGlobalVector(LanternId, new Vector4(at.x, at.y, at.z, beam.enabled ? beam.intensity : 0)); }
+    static readonly int LanternId = Shader.PropertyToID("_Lantern"), FlameId = Shader.PropertyToID("_LanternFlame");
+    /// For what throws its light back, and for its own tin (Wet.hlsl).
+    void Tell()
+    {
+        Vector3 at = beam.transform.position, own = flame.transform.position;
+        Shader.SetGlobalVector(LanternId, new Vector4(at.x, at.y, at.z, beam.enabled ? beam.intensity : 0));
+        Shader.SetGlobalVector(FlameId, new Vector4(own.x, own.y, own.z, !flame.enabled ? 0 : Low ? 0.4f : 1));
+    }
 
     Quaternion Level => Quaternion.Euler(0, transform.eulerAngles.y, 0);
 
@@ -183,7 +188,7 @@ public class Lantern : Chore
         if (tell && Day.IsNight && !(TryGetComponent<Angler>(out var angler) && angler.Engaged))
         {
             tell = false;
-            if (Low) Hint.Say("해가 졌다. 야영지에 켜 둔 등불을 보고 돌아오세요. 등불을 들고 물가로 오면 밤낚시를 할 수 있습니다");
+            if (Low) { Hint.Done("night"); Hint.Say("해가 졌다. 야영지에 켜 둔 등불을 보고 돌아오세요. 등불을 들고 물가로 오면 밤낚시를 할 수 있습니다"); } // the guide says the second half too
         }
         if (away < 12 || !near) return;
         near = false;
@@ -259,6 +264,7 @@ public class Lantern : Chore
         beam.transform.SetPositionAndRotation(flame.transform.position, Level); // it swings along, its light stays level
         // Its strength is meant for level ground. What rises before it stood in the full beam, and the pale sand of a path up a bank burnt.
         beam.intensity = Mathf.MoveTowards(beam.intensity, Beam * Mathf.Lerp(1, 0.5f, Mathf.InverseLerp(0.3f, 0.9f, Mathf.Max(Rise(-40), Rise(40)))), Beam * dt);
+        Tell(); // after it has moved: a step's lag is more than the tubes' distance from the flame
     }
 
     /// Metres by which the ground three metres off is higher than here, `turn` degrees from straight ahead.

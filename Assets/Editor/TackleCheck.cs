@@ -106,13 +106,58 @@ public static partial class TackleCheck
         angler.enabled = false;
         Call(angler, "Stow", false);
         var baiting = player.GetComponent<Baiting>();
-        baiting.Begin(Food.Worm);
-        float t = 0;
-        foreach (var (at, lens) in new[] { (0.6f, 65f), (1.2f, 30), (1.7f, 30), (2.15f, 30), (2.2f, 65) })
+        Call(baiting, "Awake"); // the editor does not
+        foreach (var (food, name) in new[] { (Food.Worm, "worm"), (Food.Hopper, "hopper") })
         {
-            for (; t < at; t += 1 / 60f) { camper.Held[0] = camper.Held[1] = null; baiting.Tick(1 / 60f, default); hands.Draw(1 / 60f); }
-            Shot($"{at:0.00}-{lens}", lens);
+            float t = 0;
+            baiting.Begin(food);
+            void Until(float at) { for (; t < at; t += 1 / 60f) { camper.Held[0] = camper.Held[1] = null; baiting.Tick(1 / 60f, default); hands.Draw(1 / 60f); } }
+            // Close, and straight at the hook.
+            var straight = cam.transform.localRotation;
+            foreach (float at in new[] { 0.95f, 2.5f })
+            {
+                Until(at);
+                cam.transform.localRotation = straight * Quaternion.Euler(7, 0, 0);
+                Shot($"{name}-{at:0.00}", 16);
+                cam.transform.localRotation = straight;
+            }
+            Until(3.5f);
         }
+    });
+
+    /// Baiting by the lantern as it is set down for it, 1.2 m off: standing with a worm, sitting with a worm and a grasshopper, and the ground three metres round it.
+    public static void BaitingNight() => Run("baiting-night", 22.5, () =>
+    {
+        var stand = Shore() + new Vector3(2.6f, 0, 0);
+        Stand(stand, stand + new Vector3(-10, 0.6f, 0));
+        stand = player.transform.position;
+        var lantern = player.GetComponent<global::Lantern>();
+        lantern.Begin(camper);
+        var by = stand + new Vector3(-0.9f, 0, 0.8f); by.y = Ground(by);
+        Call(lantern, "Drop", new Pose(by, Quaternion.identity));
+        Call(lantern, "Light", true);
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        var baiting = player.GetComponent<Baiting>();
+        Call(baiting, "Awake"); // the editor does not
+        float eyes = cam.transform.localPosition.y;
+        foreach (var (name, food, sits) in new[] { ("stand-worm", Food.Worm, false), ("sit-worm", Food.Worm, true), ("sit-hopper", Food.Hopper, true) })
+        {
+            cam.transform.localPosition = new Vector3(0, sits ? 1 : eyes, 0);
+            baiting.Begin(food);
+            for (float t = 0; t < 1.7f; t += 1 / 60f) { camper.Held[0] = camper.Held[1] = null; baiting.Tick(1 / 60f, default); hands.Draw(1 / 60f); }
+            Debug.Log($"BAITING NIGHT {name}: {lantern.Lux(cam.transform.TransformPoint(0, -0.05f, 0.36f)):0.0} lux at the hook, {lantern.Lux(by + new Vector3(3, 0, 0)):0.0} on the ground 3 m from the lantern");
+            Shot(name, name == "sit-worm" ? 65 : 40);
+            for (float t = 0; t < 1.6f; t += 1 / 60f) { camper.Held[0] = camper.Held[1] = null; baiting.Tick(1 / 60f, default); hands.Draw(1 / 60f); }
+        }
+        // And what lies half a metre from it.
+        var pouch = player.GetComponent<Pouch>();
+        foreach (var (food, off) in new[] { (Food.Worm, 0.42f), (Food.Hopper, 0.5f) }) { var at = by + new Vector3(0.1f, 0, -off); at.y = Ground(at) + 0.02f; Object.Instantiate(pouch.shapes[(int)food], at, Quaternion.Euler(0, 60, 0)); }
+        cam.transform.localPosition = new Vector3(0, 1, 0);
+        cam.transform.LookAt(by + new Vector3(0.1f, 0, -0.4f));
+        Debug.Log($"BAITING NIGHT beside: {lantern.Lux(by + new Vector3(0.1f, 0.02f, -0.45f)):0.0} lux");
+        Shot("beside", 40);
+        Debug.Log("BAITING NIGHT END");
     });
 
     static void Step() { angler.Tick(1 / 60f); hands.Draw(1 / 60f); }
@@ -1479,6 +1524,75 @@ public static partial class TackleCheck
         Debug.Log("BOATKIT END");
     });
 
+    /// The oars in the hands at noon, the anchor stone on the boards: from the eye, down at the grips, the blade wet out of the water, and the stone.
+    public static void Oars() => Oars(false);
+    /// The blade alone, wet and dry.
+    public static void OarsDry() => Oars(true);
+    static void Oars(bool dry) => Run("oars", 12, () =>
+    {
+        var boat = Object.FindAnyObjectByType<global::Boat>();
+        var paint = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(BoatBuilder.Skins()("oar")); // the saved scene's oars may be older
+        foreach (var r in boat.oars.SelectMany(o => o.GetComponentsInChildren<MeshRenderer>(true))) r.sharedMaterials = new[] { paint };
+        Call(boat, "Awake");
+        boat.Lay(new Pose(new Vector3(800, 0, 40), Quaternion.Euler(0, -90, 0)));
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+        typeof(Rower).GetProperty("Under", any).SetValue(null, boat);
+        var rower = player.GetComponent<Rower>();
+        if (!rower) rower = player.AddComponent<Rower>();
+        rower.boat = boat;
+        rower.Begin(camper);
+        typeof(Rower).GetField("act", any).SetValue(rower, Enum.Parse(typeof(Rower).GetNestedType("Act", any), "Row"));
+        typeof(Rower).GetField("yawWas", any).SetValue(rower, boat.Sim.Yaw);
+        player.transform.rotation = Quaternion.Euler(0, -90, 0);
+        boat.Stowed = 0;
+        angler.enabled = false;
+        Call(angler, "Stow", false);
+        var anchoring = player.GetComponent<Anchoring>();
+        anchoring.Begin(camper);
+        Call(anchoring, "Show", false);
+        float down = 14;
+        void Pull()
+        {
+            const float dt = 1 / 60f;
+            boat.Sim.Row(1, 1);
+            boat.Tick(dt);
+            cam.transform.localRotation = Quaternion.Euler(down, 0, 0);
+            Call(rower, "Sit", dt);
+            camper.Held[0] = camper.Held[1] = null;
+            rower.Tick(dt, default);
+            Call(camper, "Bend", dt);
+            hands.Draw(dt);
+            Call(anchoring, "Show", false);
+        }
+        cam.nearClipPlane = 0.02f;
+        for (int i = 0; i < 150; i++) Pull();
+        for (int i = 0; i < 200 && boat.Sim.Now != HullSim.Beat.Return; i++) Pull();
+        for (int i = 0; i < 10; i++) Pull();
+        if (!dry) Shot("rowing", 65, Pull, 6);
+        void From(string name, Vector3 at, Vector3 to, float lens)
+        {
+            var held = cam.transform.Cast<Transform>().ToArray();
+            foreach (var child in held) child.SetParent(null, true);
+            cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(to - at));
+            Shot(name, lens);
+        }
+        var eye = cam.transform.position;
+        var oar = boat.oars[1];
+        if (!dry) From("grip", eye, oar.TransformPoint(0, 0, -0.35f), 38);
+        From("blade", eye, oar.TransformPoint(0, 0, 1.5f), 35);
+        if (dry)
+        {
+            var wood = oar.GetComponentInChildren<MeshRenderer>().sharedMaterial;
+            wood.SetFloat("_DetailAlbedoScale", 0); wood.SetFloat("_DetailSmoothnessScale", 0);
+            From("blade-dry", eye, oar.TransformPoint(0, 0, 1.5f), 35);
+            return;
+        }
+        var stone = Of<Transform>(anchoring, "weight").position;
+        From("anchor", boat.transform.TransformPoint(-0.1f, 0.75f, 1.15f), stone + Vector3.up * 0.1f, 40);
+        Debug.Log($"OARS wet {typeof(global::Boat).GetField("soaked", any).GetValue(boat)}, beat {boat.Sim.Now}, on the blade {string.Join(", ", boat.oars[1].GetComponentsInChildren<MeshRenderer>(true).Select(r => r.sharedMaterial.name + " " + r.sharedMaterial.GetFloat("_DetailAlbedoScale") + (r.HasPropertyBlock() ? " block" : "")))}");
+        Debug.Log("OARS END");
+    });
+
     /// Casting as it is seen, in strips from the eye: the lure cast, the fly's false casts and the line laid out, the float landing.
     public static void Casting() => Run("casting", 11, () =>
     {
@@ -1833,6 +1947,13 @@ public static partial class TackleCheck
         Debug.Log($"NET end: fish {sim.Fish}, hand on it {angler.OnNet}");
         cam.transform.localRotation = Quaternion.Euler(20, 0, 0);
         k = 0;
+        // Full size as well: going up, and held before the belt with the fish in it.
+        for (int i = 0; i < 45; i++) Step();
+        cam.transform.localRotation = Quaternion.Euler(38, 0, 0);
+        Shot("netted-up", 60, Step, 8);
+        for (int i = 0; i < 40; i++) Step();
+        Shot("netted-held", 60, Step, 8);
+        cam.transform.localRotation = Quaternion.Euler(20, 0, 0);
         Strip("netted", 8, 0.25f, Step);
         Debug.Log("NET END");
     });

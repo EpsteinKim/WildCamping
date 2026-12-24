@@ -40,9 +40,12 @@ public class Boat : MonoBehaviour
     /// For sound: where, and how hard from 0 to 1.
     public event Action<Vector3, float> Dipped, Lifted, Dripped, Knocked, Worked, Struck;
 
+    static readonly int Darkens = Shader.PropertyToID("_DetailAlbedoScale"), Shines = Shader.PropertyToID("_DetailSmoothnessScale");
     const float Grip = 0.555f, Along = 120;
     readonly Vector3[] blades = new Vector3[2], before = new Vector3[2];
     readonly float[] wet = new float[2];
+    Material wood;  // both oars'
+    float soaked;   // the water on their blades: 1 fresh from the lake, gone after three minutes in the air
     readonly Collider[] near = new Collider[12];
     readonly WaterSearchParameters[] search = new WaterSearchParameters[7];
     readonly WaterSearchResult[] found = new WaterSearchResult[7];
@@ -55,6 +58,8 @@ public class Boat : MonoBehaviour
         Sim.Began += On;
         Grips = new[] { new GameObject("Left grip").transform, new GameObject("Right grip").transform };
         foreach (var g in Grips) g.SetParent(transform, false);
+        foreach (var o in oars)
+            foreach (var r in o.GetComponentsInChildren<MeshRenderer>(true)) r.sharedMaterial = wood = wood ? wood : new Material(r.sharedMaterial);
         Sim.Put(home.position, home.rotation.eulerAngles.y);
         Sim.Held = true;
         Show();
@@ -211,10 +216,12 @@ public class Boat : MonoBehaviour
 
     void Stir(float dt)
     {
+        float soak = Mathf.Max(0, soaked - dt / 180);
         for (int i = 0; i < 2; i++)
         {
             var going = (blades[i] - before[i]) / Mathf.Max(dt, 1e-4f);
             before[i] = blades[i];
+            if (Sim.Oars[i].Dip > 0.1f) soak = 1;
             if (Sim.Oars[i].Dip > 0.1f) { if (Sim.Now != HullSim.Beat.Lift) wet[i] = 0; continue; }
             if (wet[i] <= 0) continue;
             wet[i] -= dt / 2.2f;
@@ -230,6 +237,9 @@ public class Boat : MonoBehaviour
                 Dripped?.Invoke(at, 0.4f + 0.6f * wet[i]);
             }
         }
+
+        if (Mathf.Ceil(soak * 40) != Mathf.Ceil(soaked * 40)) { wood.SetFloat(Darkens, soak); wood.SetFloat(Shines, soak); }
+        soaked = soak;
 
         // Bow wave and wake stand still in the boat's own space, so one picture that comes and goes with the speed is enough.
         float way = Mathf.Abs(Sim.Speed), want = Sim.Aground > 0 ? 0 : 0.11f * Mathf.Clamp01((way - 0.25f) / 1.3f);

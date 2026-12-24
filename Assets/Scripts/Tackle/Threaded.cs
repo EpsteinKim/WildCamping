@@ -12,7 +12,8 @@ public class Threaded
     readonly Vector2[] middle = new Vector2[Points]; // of its rings, which are not in a straight line
     readonly float from;
 
-    public Threaded(Transform shape)
+    /// `stiff`: keeps its own form, and is only ever laid along a straight line.
+    public Threaded(Transform shape, bool stiff = false)
     {
         this.shape = shape;
         float low = float.MaxValue, high = float.MinValue;
@@ -34,13 +35,18 @@ public class Threaded
         var counts = new int[Points];
         foreach (var part in parts) foreach (var v in part.rest) { int k = Mathf.RoundToInt((v.z - from) / Long * (Points - 1)); middle[k] += (Vector2)v; counts[k]++; }
         for (int k = 0; k < Points; k++) middle[k] = counts[k] > 0 ? middle[k] / counts[k] : k > 0 ? middle[k - 1] : Vector2.zero;
+        if (!stiff) return;
+        var centre = Vector2.zero;
+        int all = 0;
+        foreach (var part in parts) foreach (var v in part.rest) { centre += (Vector2)v; all++; }
+        System.Array.Fill(middle, centre / Mathf.Max(1, all));
     }
 
-    /// `line` has Points places in the shape's own space, evenly along the bait.
-    public void Lay(Vector3[] line)
+    /// `line` has Points places in the shape's own space, evenly along the bait; `up`: where its back is.
+    public void Lay(Vector3[] line, Vector3? up = null)
     {
         var turns = new Quaternion[Points];
-        var turn = Quaternion.LookRotation(line[1] - line[0]);
+        var turn = Quaternion.LookRotation(line[1] - line[0], up ?? Vector3.up);
         for (int k = 0; k < Points; k++) turns[k] = turn = Quaternion.FromToRotation(turn * Vector3.forward, line[Mathf.Min(k + 1, Points - 1)] - line[Mathf.Max(k - 1, 0)]) * turn;
         foreach (var (mesh, back, rest, normals, at, out_) in parts)
         {

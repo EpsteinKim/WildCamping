@@ -885,7 +885,18 @@ public static class PlacesBuilder
                 LogTurn = Mathf.Atan2(ahead.x, ahead.y) * Mathf.Rad2Deg + 70;
                 Stone("dead_tree_trunk", Log + Aside(step) * side * 1.3f, LogTurn - 50, 0.8f);
                 Tint(Log + Aside(step) * side * 0.6f, 2.2f, Litter, 0.95f);
+                // What was split off the old trunk leans on it, pale: dark wood on dark earth was not seen from the tent.
+                var back = Aside(step) * side;
+                float look = Mathf.Atan2(camp.x - Log.x, camp.y - Log.y) * Mathf.Rad2Deg;
+                foreach (var (along, up_, lean, roll, turn, piece) in new[] { (-0.55f, 0.17f, 58f, 8f, 20f, 0), (-0.2f, 0.06f, 5f, 40f, -12f, 1), (0.65f, 0.06f, -4f, 30f, 25f, 2) })
+                {
+                    var split = Object.Instantiate(CampBuilder.Model("split_" + piece), root).transform; // no link: CampBuilder makes the prefab anew
+                    split.name = "Split off the old trunk";
+                    split.SetPositionAndRotation(On(Log + back * 0.55f + new Vector2(back.y, -back.x) * along, up_), Quaternion.Euler(0, look - 90 + turn, 0) * Quaternion.Euler(-lean, 0, roll)); // the split face is its +x
+                }
                 for (int i = 0; i < 49; i++) if (new Vector2(i % 7 - 3, i / 7 - 3).magnitude < 3.3f) bare.Add(Vector2Int.FloorToInt((Log + new Vector2(i % 7 - 3, i / 7 - 3) * 0.4f) * 2));
+                // Whoever fetches bait there has trodden down what stood between it and the fire: tall grass hid it from the tent.
+                for (float m = 1; m < 4.5f; m += 0.4f) for (int i = -2; i <= 2; i++) { var on = (camp - Log).normalized; bare.Add(Vector2Int.FloorToInt((Log + on * m + new Vector2(on.y, -on.x) * (i * 0.4f * (1 - m / 9))) * 2)); }
                 log.Write($"| bait {Log} ");
             }
             Vector2 to = (water - at).normalized, stick = at + to * 0.5f + new Vector2(to.y, -to.x) * 0.45f;
@@ -898,6 +909,19 @@ public static class PlacesBuilder
         Object.FindAnyObjectByType<GroundCover>().trodden = bare.ToArray();
         Heaps(cairns);
         log.Write($"| cairns {cairns.Count} ");
+        // Where to? By the fire where the ways leave, and wherever they part.
+        Vector2 Out(string name, float metres) => ways[name].First(p => (p - camp).magnitude >= metres);
+        Vector2 By(string name, float metres, float aside) { Vector2 p = Out(name, metres), on = (Out(name, metres + 3) - p).normalized; return p + new Vector2(on.y, -on.x) * aside; }
+        Sign(By("brook", 7.5f, -1.5f), camp, ("개울", Out("brook", 24)), ("폭포", Out("brook", 24)));
+        Sign(By("bay", 7.5f, 1.5f), camp, ("잠긴 나무", Out("bay", 24)), ("산속 온천", Out("spring", 24)));
+        log.Write(Fork(ways["pass"], "바람 고개", ways["bay"], "잠긴 나무"));
+        // The way to the pond leaves that to the wall seven metres after the one to the hut does: one post for the three.
+        var (pond, hut) = (ways["pond"], ways["hut"]);
+        int parts = Enumerable.Range(0, pond.Count).Last(i => ways["foot of the wall"].Exists(p => (p - pond[i]).magnitude < 1.5f));
+        log.Write(Fork(hut, "대피소", ways["foot of the wall"], "북벽", ("거울 못", pond[Mathf.Min(pond.Count - 1, parts + 10)])));
+        var (up, down) = (ways["falls"], ways["brook"]);
+        var bank_ = (up[7] - up[5]).normalized;
+        Sign(up[6] + new Vector2(bank_.y, -bank_.x) * (Vector2.Dot(new Vector2(bank_.y, -bank_.x), Brook.Down[^32].at - up[6]) > 0 ? -1.5f : 1.5f), down[^8], ("폭포", up[18]), ("야영지", down[^14]));
         foreach (var g in goals) { Dot(g.at, 11, Color.black); Dot(g.at, 8, g.colour); }
         Dot(camp, 11, Color.black); Dot(camp, 8, Color.white);
         var image = new Texture2D(n, n);
@@ -945,6 +969,69 @@ public static class PlacesBuilder
             pole.transform.SetPositionAndRotation(On(c + new Vector2(Mathf.Sin(turn * Mathf.Deg2Rad), Mathf.Cos(turn * Mathf.Deg2Rad)) * 0.2f, 0), Quaternion.Euler(0, turn, 0) * Quaternion.Euler(R(2, 9), 0, R(-4, 4)) * Quaternion.Euler(0, R(0, 360), 0));
             return pole;
         }).ToList();
+    }
+
+    /// The cells of Places/sign_d, in the order of Tools/make_sign_pictures.py.
+    static readonly string[] Boards = { "개울", "폭포", "잠긴 나무", "산속 온천", "바람 고개", "대피소", "북벽", "거울 못", "야영지", "산정 호수", "연습 절벽" };
+
+    /// A weathered post with a board for every way that leaves here, its end cut to an arrow (Tools/make_signs.py). `from`: where one stands who looks for the way; `to`: a place some steps along it.
+    internal static void Sign(Vector2 at, Vector2 from, params (string name, Vector2 to)[] boards)
+    {
+        var skin = Skin("sign", "Places/sign_d.jpg", "Places/sign_n.jpg", 0.15f);
+        skin.shader = Shader.Find("WildCamping/Wet"); // the tarn's is put up after RainBuilder has given it to all others
+        var dice = new System.Random(Boards.ToList().IndexOf(boards[0].name) + 31); // its own, or all that is laid after it would lie elsewhere
+        float Any(float a, float b) => a + (b - a) * (float)dice.NextDouble();
+        var sign = new GameObject("Signpost " + boards[0].name).transform;
+        sign.SetParent(root, false);
+        sign.SetPositionAndRotation(On(at), Quaternion.Euler(Any(-2.5f, 2.5f), 0, Any(-2.5f, 2.5f)));
+        var parts = new List<(MeshRenderer[] looks, Matrix4x4 lies, Vector2 cell)>();
+        var models = new List<GameObject>();
+        MeshRenderer[] Part(string name) { models.Add(Model(name, (_, m) => m)); return models[^1].GetComponentsInChildren<MeshRenderer>().OrderBy(r => r.name).ToArray(); }
+        parts.Add((Part("signpost"), Matrix4x4.Rotate(Quaternion.Euler(0, Any(0, 360), 0)), default));
+        Vector2 sight = (at - from).normalized;
+        for (int i = 0; i < boards.Length; i++)
+        {
+            int cell = System.Array.IndexOf(Boards, boards[i].name);
+            var looks = Part(boards[i].name.Length > 2 ? "signboard_long" : "signboard_short");
+            // It shows the way, but never so much along one's sight that its letters are lost.
+            float turn = Vector2.SignedAngle(sight, boards[i].to - at);
+            turn = Mathf.Sign(turn) * Mathf.Clamp(Mathf.Abs(turn), 60, 120) * Mathf.Deg2Rad;
+            var way = new Vector2(sight.x * Mathf.Cos(turn) - sight.y * Mathf.Sin(turn), sight.x * Mathf.Sin(turn) + sight.y * Mathf.Cos(turn));
+            bool right = looks[0].bounds.center.x > root.position.x; // which way the model's arrow points
+            var stands = Quaternion.Euler(0, Mathf.Atan2(way.x, way.y) * Mathf.Rad2Deg + (right ? -90 : 90), 0);
+            var out_ = stands * Vector3.forward;
+            float side = Mathf.Sign(-(out_.x * sight.x + out_.z * sight.y)); // bolted on the side it is read from
+            parts.Add((looks, Matrix4x4.TRS(Vector3.up * (1.27f - 0.18f * i) + out_ * (side * 0.069f), stands * Quaternion.Euler(0, 0, Any(-3.5f, 3.5f)), Vector3.one), new Vector2(cell % 3 * 682 / 2048f, -(cell / 3) * 160 / 1024f)));
+        }
+        Renderer[] Look(int level)
+        {
+            var mesh = new Mesh { name = $"sign_{System.Array.IndexOf(Boards, boards[0].name)}_{(int)at.y}_{level}" };
+            mesh.CombineMeshes(parts.Select(p =>
+            {
+                var own = Object.Instantiate(p.looks[level].GetComponent<MeshFilter>().sharedMesh);
+                own.uv = own.uv.Select(q => q.x < 682 / 2048f && q.y > 1 - 160 / 1024f ? q + p.cell : q).ToArray(); // the boards carry the first name
+                return new CombineInstance { mesh = own, transform = p.lies * p.looks[level].localToWorldMatrix };
+            }).ToArray());
+            AssetDatabase.CreateAsset(mesh, World + mesh.name + ".asset");
+            return new[] { StreamBuilder.Put(sign, "signpost", mesh, skin, level < 2) };
+        }
+        StreamBuilder.Levels(sign, (0.25f, Look(0)), (0.08f, Look(1)), (0.01f, Look(2)));
+        foreach (var m in models) Object.DestroyImmediate(m);
+        var trunk = sign.gameObject.AddComponent<CapsuleCollider>();
+        (trunk.center, trunk.radius, trunk.height) = (new Vector3(0, 0.7f, 0), 0.07f, 1.5f);
+        Debug.Log($"SIGN {string.Join(", ", boards.Select(b => b.name))} at {at}, read from {from}");
+    }
+
+    /// Where the paths part: behind the fork between the two, seen by one who comes from the camp. The names of `a` and `b` are where they lead.
+    static string Fork(List<Vector2> a, string toA, List<Vector2> b, string toB, params (string name, Vector2 to)[] more)
+    {
+        int Near(Vector2 p) => Enumerable.Range(0, b.Count).OrderBy(i => (b[i] - p).sqrMagnitude).First();
+        int last = Enumerable.Range(0, a.Count).Last(i => (a[Mathf.Min(i, a.Count - 1)] - b[Near(a[i])]).magnitude < 1.5f), k = last;
+        while (k < a.Count - 1 && (a[k] - b[Near(a[k])]).magnitude < 3.4f) k++;
+        int other = Near(a[k]);
+        var at = (a[k] + b[other]) / 2;
+        Sign(at, a[Mathf.Max(0, last - 6)], more.Prepend((toB, b[Mathf.Min(b.Count - 1, other + 8)])).Prepend((toA, a[Mathf.Min(a.Count - 1, k + 8)])).ToArray());
+        return $"| {toA} parts from {toB} at {at} ";
     }
 
     /// Draws four neighbours at a time as one; all in one would be drawn as finely as the nearest of them.

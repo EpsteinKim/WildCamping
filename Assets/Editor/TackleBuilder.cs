@@ -23,7 +23,7 @@ public static class TackleBuilder
         player.GetComponent<Angler>().cordSkin = Cord();
         (player.GetComponent<Angler>().lureSkin, player.GetComponent<Angler>().lipSkin) = (Lure(false), Lure(true));
         var pouch = player.GetComponent<Pouch>();
-        pouch.shapes = pouch.shapes.Take(4).Concat(new[] { null, Caddis(), Worm(), Hopper(), Scrap(), Feather(), Hair() }).ToArray();
+        pouch.shapes = pouch.shapes.Take(4).Concat(new[] { null, Caddis(), Bait("worm", true), Bait("hopper", false), Scrap(), Feather(), Hair() }).ToArray();
         var forage = player.GetComponent<Forage>();
         forage.stone = Scaled("Assets/World/rock_3_look.prefab", "stone", 0.3f);
         // The stones of the stream itself, wet and grey; the forest's are yellow with lichen.
@@ -33,6 +33,10 @@ public static class TackleBuilder
         // It broke, nobody sawed it: both ends are the crumbled end of a scanned trunk (Tools/make_rotten.py).
         Forest.Rock("rotten", "dead_tree_trunk");
         forage.wood = Scaled("Assets/World/rotten_look.prefab", "wood", 0.42f);
+        // Torn open on one side; the pale heartwood is the firewood's.
+        var heart = AssetDatabase.LoadAssetAtPath<Material>("Assets/World/camp_split.mat") ?? throw new System.IO.FileNotFoundException("camp_split.mat");
+        foreach (var r in forage.wood.GetComponentsInChildren<Renderer>()) r.sharedMaterials = new[] { r.sharedMaterials[0], heart };
+        EditorUtility.SetDirty(forage.wood);
         forage.blade = Blade();
         player.AddComponent<Baiting>();
         if (!player.GetComponent<Tying>()) player.AddComponent<Tying>();
@@ -67,6 +71,7 @@ public static class TackleBuilder
         m.SetTexture("_NormalMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Cover/rock_moss_set_02_n.jpg"));
         m.SetColor("_BaseColor", new Color(0.7f, 0.71f, 0.71f));
         m.SetFloat("_Smoothness", 0.6f);
+        m.SetFloat("_NormalScale", 0.45f); // the scans were boulders: at a tenth of their size their pits would stand too deep
         HDMaterial.ValidateMaterial(m);
         EditorUtility.SetDirty(m);
         return m;
@@ -94,35 +99,43 @@ public static class TackleBuilder
         day.moon.gameObject.AddComponent<MoonHalo>();
     }
 
-    /// The landing net's cord: the Wet shader with _TWIGS reads each cord's radius from the second UV (make_tackle.py) and keeps it a pixel wide,
-    /// so it does not break into dashes two metres off. A material of the scene, so that the build keeps this variant of the shader.
+    /// The landing net: its holes are cut out by the picture of Tools/make_tackle.py; the smaller pictures keep their share of cord, so that the net thins out to a veil and does not vanish.
     static Material Cord()
     {
-        var m = Skin("net_cord", new Color(0.5f, 0.47f, 0.36f), 0.15f);
-        m.shader = Shader.Find("WildCamping/Wet");
-        m.EnableKeyword("_TWIGS");
+        var importer = (TextureImporter)AssetImporter.GetAtPath("Assets/Art/Tackle/net_d.png");
+        (importer.mipMapsPreserveCoverage, importer.alphaTestReferenceValue, importer.wrapModeU, importer.wrapModeV, importer.anisoLevel) = (true, 0.4f, TextureWrapMode.Repeat, TextureWrapMode.Clamp, 8);
+        if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+        var m = Skin("net_cord", new Color(0.42f, 0.42f, 0.32f), 0.15f);
+        m.shader = Shader.Find("HDRP/Lit");
+        m.DisableKeyword("_TWIGS");
+        m.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Tackle/net_d.png"));
+        m.SetFloat("_AlphaCutoffEnable", 1);
+        m.SetFloat("_AlphaCutoff", 0.4f);
+        m.SetFloat("_DoubleSidedEnable", 1);
+        HDMaterial.ValidateMaterial(m);
         EditorUtility.SetDirty(m);
         return m;
+    }
+
+    static Texture2D Picture(string name, TextureImporterType type, bool srgb)
+    {
+        string path = $"Assets/Art/Tackle/{name}.png";
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        (importer.textureType, importer.sRGBTexture, importer.maxTextureSize, importer.wrapMode, importer.anisoLevel) = (type, srgb, 2048, TextureWrapMode.Clamp, 4);
+        if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
     /// The one skin of both lures from the pictures of Tools/make_tackle.py, or with `clear` the minnow's plastic lip, whose edge is in the picture's alpha.
     /// The lip is drawn with the transparents and so not through the water, where clear plastic is hardly seen either.
     public static Material Lure(bool clear)
     {
-        Texture2D Picture(string end, TextureImporterType type, bool srgb)
-        {
-            string path = $"Assets/Art/Tackle/lures_{end}.png";
-            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-            (importer.textureType, importer.sRGBTexture, importer.maxTextureSize, importer.wrapMode, importer.anisoLevel) = (type, srgb, 512, TextureWrapMode.Clamp, 4);
-            if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
-            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-        }
         var m = Skin(clear ? "lure_lip" : "lure", Color.white, 1);
-        m.SetTexture("_BaseColorMap", Picture("d", TextureImporterType.Default, true));
-        m.SetTexture("_NormalMap", Picture("n", TextureImporterType.NormalMap, false));
-        m.SetTexture("_MaskMap", Picture("m", TextureImporterType.Default, false));
+        m.SetTexture("_BaseColorMap", Picture("lures_d", TextureImporterType.Default, true));
+        m.SetTexture("_NormalMap", Picture("lures_n", TextureImporterType.NormalMap, false));
+        m.SetTexture("_MaskMap", Picture("lures_m", TextureImporterType.Default, false));
         // Metal mirrors only the plain sky here, and the spoon was flat mustard: a dent that looks aside of the blade's own normal is darkened instead, and changes as it turns.
-        m.SetTexture("_BentNormalMap", Picture("b", TextureImporterType.NormalMap, false));
+        m.SetTexture("_BentNormalMap", Picture("lures_b", TextureImporterType.NormalMap, false));
         m.SetFloat("_SpecularOcclusionMode", 2);
         if (clear)
         {
@@ -149,13 +162,43 @@ public static class TackleBuilder
     }
 
     /// Tools/make_tackle.py: the spoon, minnow, fly, float and fly reel, each about the point the code holds it by.
-    static GameObject Models()
+    static GameObject Models() => Read("tackle");
+
+    static GameObject Read(string name)
     {
-        const string path = "Assets/Art/Tackle/tackle.fbx";
-        var importer = (ModelImporter)AssetImporter.GetAtPath(path); // readable: the worm is bent round the hook and the fly grows as it is tied
+        string path = $"Assets/Art/Tackle/{name}.fbx";
+        var importer = (ModelImporter)AssetImporter.GetAtPath(path); // readable: the baits are bent round the hook and the fly grows as it is tied
         (importer.importAnimation, importer.importCameras, importer.importLights, importer.isReadable) = (false, false, false, true);
         if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<GameObject>(path);
+    }
+
+    /// Tools/make_baits.py: the scanned grasshopper and the worm, near, a step off and far.
+    static GameObject Bait(string name, bool flesh)
+    {
+        var skin = Skin(name, Color.white, 1);
+        skin.SetTexture("_BaseColorMap", Picture(name + "_d", TextureImporterType.Default, true));
+        skin.SetTexture("_NormalMap", Picture(name + "_n", TextureImporterType.NormalMap, false));
+        skin.SetTexture("_MaskMap", Picture(name + "_m", TextureImporterType.Default, false));
+        if (flesh)
+        {
+            skin.SetFloat("_MaterialID", 0); // light goes through it as through a finger
+            skin.SetFloat("_TransmissionEnable", 1);
+            skin.SetFloat("_Thickness", 0.3f);
+            skin.SetFloat("_SubsurfaceMask", 0.3f); // all of it blurred the rings of so thin a thing into pink sugar
+            HDMaterial.SetDiffusionProfile(skin, AssetDatabase.LoadAssetAtPath<DiffusionProfileSettings>("Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/SkinDiffusionProfile.asset"));
+        }
+        HDMaterial.ValidateMaterial(skin);
+        var root = New(name);
+        var lods = Read(name).GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).Select((from, i) =>
+        {
+            var go = Object.Instantiate(from.gameObject, root, false);
+            go.name = from.name;
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = skin;
+            return new LOD(new[] { 0.03f, 0.012f, 0.004f }[i], new Renderer[] { r });
+        }).ToArray();
+        return Keep(root, lods);
     }
 
     /// A piece of the model at the camp, in paints kept as assets (in the hand Angler paints them itself).
@@ -172,10 +215,8 @@ public static class TackleBuilder
             "grip" => Skin("reel_grip", new Color(0.32f, 0.2f, 0.11f), 0.5f),
             "insert" => Skin("guide_insert", new Color(0.07f, 0.07f, 0.08f), 0.92f, 0.3f), "snake" => Skin("guide_snake", new Color(0.14f, 0.14f, 0.15f), 0.82f, 1),
             "wrap" => Skin("wrap_spin", Angler.SpinThread, 0.75f),
-            "anchor_stone" => AssetDatabase.LoadAssetAtPath<GameObject>("Assets/World/rock_3_look.prefab").GetComponentInChildren<Renderer>().sharedMaterial, "anchor_rope" => AssetDatabase.LoadAssetAtPath<Material>("Assets/World/rope.mat"),
+            "anchor_stone" => StreamStone(), "anchor_rope" => AssetDatabase.LoadAssetAtPath<Material>("Assets/World/camp_cord.mat"),
             "wood" => Skin("seat_wood", new Color(0.24f, 0.13f, 0.06f), 0.75f), "cork" => AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Hands/rod_cork.mat"),
-            "worm" => Skin("worm", new Color(0.36f, 0.15f, 0.13f), 0.8f), "worm_belly" => Skin("worm_belly", new Color(0.55f, 0.3f, 0.27f), 0.8f),
-            "worm_saddle" => Skin("worm_saddle", new Color(0.6f, 0.36f, 0.3f), 0.78f),
             _ => throw new Exception("no paint for " + m.name),
         }).ToArray();
         return go.transform;
@@ -193,14 +234,14 @@ public static class TackleBuilder
     }
 
     /// The meshes lie in one file beside the prefab.
-    static GameObject Keep(Transform root)
+    static GameObject Keep(Transform root, LOD[] lods = null)
     {
         string meshes = Art + root.name + ".asset";
         AssetDatabase.DeleteAsset(meshes);
         for (int i = 0; i < made.Count; i++) if (i == 0) AssetDatabase.CreateAsset(made[i], meshes); else AssetDatabase.AddObjectToAsset(made[i], meshes);
         made.Clear();
         var group = root.gameObject.AddComponent<LODGroup>();
-        group.SetLODs(new[] { new LOD(0.004f, root.GetComponentsInChildren<Renderer>()) });
+        group.SetLODs(lods ?? new[] { new LOD(0.004f, root.GetComponentsInChildren<Renderer>()) });
         group.RecalculateBounds();
         var prefab = PrefabUtility.SaveAsPrefabAsset(root.gameObject, Art + root.name + ".prefab");
         Object.DestroyImmediate(root.gameObject);
@@ -209,22 +250,6 @@ public static class TackleBuilder
 
     static Transform New(string name) => new GameObject(name).transform;
     static Vector3[] Path(int n, Func<float, Vector3> at) => Enumerable.Range(0, n).Select(i => at(i / (n - 1f))).ToArray();
-
-    static GameObject Worm()
-    {
-        var root = New("worm");
-        if (Models())
-        {
-            Model("worm", root); // Tools/make_tackle.py
-            return Keep(root);
-        }
-        // Ringed, with the paler saddle a third of the way along.
-        var path = Path(60, t => new Vector3(Mathf.Sin(t * 7) * 0.008f, 0.0024f, (t - 0.5f) * 0.068f));
-        Put(root, "body", Tube.Along(path, t => 0.0023f * Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Clamp(t, 0.02f, 0.98f)), 0.35f) * (1 + 0.05f * Mathf.Sin(t * 190)), 10), Skin("worm", new Color(0.42f, 0.2f, 0.17f), 0.78f));
-        var saddle = Path(10, t => path[16 + (int)(t * 8)]);
-        Put(root, "saddle", Tube.Along(saddle, t => 0.0022f + 0.0006f * Mathf.Sin(Mathf.PI * t), 10), Skin("worm_saddle", new Color(0.55f, 0.32f, 0.27f), 0.78f));
-        return Keep(root);
-    }
 
     /// Half out of its case of sand grains.
     static GameObject Caddis()
@@ -267,25 +292,6 @@ public static class TackleBuilder
             var dir = new Vector3(Mathf.Cos(a) * 0.25f, 0.1f + lean * 0.2f, 1).normalized;
             var from = new Vector3(Mathf.Cos(a) * 0.002f, 0.0025f + Mathf.Sin(a) * 0.0015f, -0.012f);
             Put(root, "hair", Tube.Along(Path(4, t => from + dir * (0.03f * t)), t => 0.00045f * (1.2f - t), 3), Skin(i % 3 == 0 ? "hair_tip" : "hair", i % 3 == 0 ? new Color(0.72f, 0.64f, 0.5f) : new Color(0.45f, 0.33f, 0.22f), 0.3f));
-        }
-        return Keep(root);
-    }
-
-    static GameObject Hopper()
-    {
-        var root = New("hopper");
-        Material green = Skin("hopper", new Color(0.25f, 0.36f, 0.09f), 0.5f), wing = Skin("hopper_wing", new Color(0.34f, 0.28f, 0.14f), 0.45f), eye = Skin("caddis_head", new Color(0.12f, 0.07f, 0.03f), 0.75f);
-        Put(root, "body", Tube.Along(Path(24, t => new Vector3(0, 0.006f + 0.0012f * t, -0.014f + t * 0.023f)), t => t < 0.62f ? 0.0011f + 0.0026f * t * (1 + 0.05f * Mathf.Sin(t * 70)) : 0.0031f, 10, 1.15f), green);
-        Put(root, "head", Tube.Along(Path(9, t => new Vector3(0, 0.0075f - 0.0035f * t * t, 0.0085f + t * 0.0042f)), t => 0.0031f * Mathf.Sqrt(Mathf.Max(0.02f, 1 - t * t * 0.95f)), 10, 1.2f), green);
-        void Limb(Material skin, float thick, params Vector3[] p) => Put(root, "limb", Tube.Along(p, t => thick * (1.25f - t), 5), skin);
-        foreach (int s in new[] { -1, 1 })
-        {
-            Put(root, "wing", Tube.Along(Path(8, t => new Vector3(s * 0.0012f, 0.0098f - 0.001f * t, 0.004f - t * 0.022f)), t => 0.0022f * Mathf.Sin(0.4f + t * 2.5f), 6, 0.35f), wing);
-            Put(root, "eye", Tube.Along(Path(5, t => new Vector3(s * (0.0018f + 0.0014f * t), 0.0085f, 0.0102f)), t => 0.0011f * Mathf.Sin(0.5f + t * 2.2f), 7), eye);
-            Limb(green, 0.0011f, new(s * 0.003f, 0.006f, -0.001f), new(s * 0.0052f, 0.0105f, -0.0075f), new(s * 0.0058f, 0.0142f, -0.0135f));
-            Limb(green, 0.0005f, new(s * 0.0058f, 0.0142f, -0.0135f), new(s * 0.0062f, 0.007f, -0.0155f), new(s * 0.0066f, 0.0003f, -0.0165f));
-            for (int i = 0; i < 2; i++) Limb(green, 0.0004f, new(s * 0.0026f, 0.005f, 0.003f + i * 0.003f), new(s * 0.0062f, 0.0062f, 0.004f + i * 0.005f), new(s * 0.0072f, 0.0003f, 0.005f + i * 0.0065f));
-            Limb(wing, 0.0002f, new(s * 0.001f, 0.0095f, 0.011f), new(s * 0.003f, 0.013f, 0.016f), new(s * 0.0055f, 0.0135f, 0.021f));
         }
         return Keep(root);
     }

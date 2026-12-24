@@ -23,7 +23,7 @@ back, end = t.nodes.new('ShaderNodeBackground'), t.nodes.new('ShaderNodeOutputWo
 ramp.inputs['From Min'].default_value, ramp.inputs['From Max'].default_value, ramp.inputs['To Min'].default_value, ramp.inputs['To Max'].default_value = -.2, .8, .12, 1
 t.links.new(at.outputs['Generated'], axes.inputs[0]); t.links.new(axes.outputs[2], ramp.inputs[0]); t.links.new(ramp.outputs[0], back.inputs[1]); t.links.new(back.outputs[0], end.inputs[0])
 
-TINT = dict(leafy=(.73, .67, .79), spruce=(.71, .67, .89), alder_bark=(.54, .52, .54))  # as in Forest.Skin, linear
+TINT = dict(leafy=(.73, .67, .79), spruce=(.71, .67, .89), alder_bark=(.54, .52, .54), spruce_bark=(.78, .69, .58))  # as in Forest.Skin, linear; the spruce's is what Wind.hlsl makes of it on the mean
 
 def dress(m, bare):
     skin = m.name.split('.')[0]; twig = skin.endswith('_leaf')

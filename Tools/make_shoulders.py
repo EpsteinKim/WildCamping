@@ -13,7 +13,7 @@ unit = lambda v: np.asarray(v, float) / np.linalg.norm(v)
 SEAT = np.array((-.190, -.010, .495))   # the right shoulder: in the middle of where the climber's go on the north wall (up .44 to .56, from 7 cm behind the hips to 21 before them)
 HANGS, RAISED = unit((-.80, -.30, -.50)), unit((-.22, -.90, -.30))   # the upper arm before and after; RAISED, the middle of how they lie there, is the one the model is saved with (StandInLegs.Raised)
 LOW, REACH = .310, .125                         # where it begins on the trunk; how far the simulated sleeve goes down the arm
-SEAM, ROUND = .002, .0725                       # the armhole of the game's model: there it lies round the end of the arm's own sleeve, whose first ring is 6.4 to 7.0 cm from its middle. Further down that sleeve sags to one side, and the two cut through each other raggedly
+SEAM, ROUND = .002, .0635                       # the armhole of the game's model: there it lies round the end of the arm's own sleeve, whose first ring is 5.5 to 6.1 cm from its middle. Further down that sleeve sags to one side, and the two cut through each other raggedly
 INWARD = unit(np.array((1, 0, 0)) - RAISED[0] * RAISED); TILT = .034
 def ring(r):
     """Where the armhole lies along the arm and how wide it is, for points off the arm's axis by r: slanted as a tailor cuts it, further down the arm towards the chest, or the cloth of the chest is crumpled up behind it."""

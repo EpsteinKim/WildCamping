@@ -42,11 +42,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 soil = lerp(straw, surfaceData.baseColor * float3(0.47, 0.43, 0.37) * lerp(1, 0.72, day), smoothstep(0.4, 0.75, trod + (earth - 0.25) * 0.6));
     // Under firs it is brown with rotten needles. By day the hollow and its rims show the way and it is hardly paler than the floor; by little light it stays as pale as it was, for then nothing else is seen.
     float middle = smoothstep(0.45, 0.8, trod + (earth - 0.25) * 0.5 - (needles.mask.b - 0.45) * 0.5);
-    float3 rotten = surfaceData.baseColor * lerp(float3(0.21, 0.165, 0.13), float3(0.25, 0.21, 0.175), smoothstep(0.45, 0.95, trod + (earth - 0.25) * 0.8)) * lerp(1, float3(0.74, 0.7, 0.66), day);
+    // Feet grind it fine: crumbs and grit of one tone, where the floor beside it is needles and twigs.
+    float3 rotten = lerp(surfaceData.baseColor, Grey(surfaceData.baseColor) * 0.5 + float3(0.105, 0.098, 0.088), 0.45) * lerp(float3(0.21, 0.165, 0.13), float3(0.25, 0.21, 0.175), smoothstep(0.45, 0.95, trod + (earth - 0.25) * 0.8)) * lerp(1, float3(0.74, 0.7, 0.66), day);
     float3 heaped = Lifted(needles.colour * (0.25 + 1.75 * needles.mask.b) * float3(0.52, 0.45, 0.35), needles.mask.b);
     soil = lerp(soil, lerp(heaped, rotten, middle), input.color.a);
     // Its colour goes by night, not its light; under firs it stays earth, or the moon made blue gravel of it, and its rims are the floor, which loses both.
     soil = lerp(ByNight(soil) / lerp(lerp(0.85, 1, SkyShare()), 1, input.color.a * (1 - middle)), soil * float3(1.1, 1, 0.86), 0.7 * input.color.a * middle * (1 - SkyShare()));
+    float foot = input.color.a * (1 - gravel) * (smoothstep(0.38, 0.55, trod) * smoothstep(0.8, 0.6, trod) - 0.5 * smoothstep(0.5, 0.3, trod)); // the rim's inner foot lies in its own shade, its crest catches the sky: so the hollow is seen under cloud too
     fir *= 1 - middle;
     // Over gravel, grit of the same stones, darker the more it is trodden.
     float fill = smoothstep(0.1, -0.1, stones.mask.b - (0.2 + 0.55 * trod));
@@ -70,15 +72,17 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float wet = max(smoothstep(0.68, 0.46, p.y + damp * 0.35 + high * 0.1), 0.6 * smoothstep(1.15, 0.5, p.y + damp * 0.6 + high * 0.3));
     surfaceData.baseColor *= lerp(1, 0.38, wet);
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.8, wet * (1 - 0.5 * fill));
-    float rain = Wet(p); // by night it darkens little: black between pale grass, it was lost in the rain
-    Soak(rain, surfaceData.normalWS.y, lerp(0.3, 1, day), surfaceData.baseColor, surfaceData.perceptualSmoothness, lerp(0.5, 0.75, gravel * (1 - 0.8 * fill))); // trodden grit is rough: as smooth as the pebbles it was a pale band of mirrored sky
+    float rain = Wet(p), sinks = lerp(0.3, 1, day); // by night it darkens little: black between pale grass, it was lost in the rain
+    float soaked = rain * gravel * (1 - wet) * sinks; // the gravel by the same numbers as the ground's pebbles beside it: half as bright, its colours stronger
+    surfaceData.baseColor = max(0, lerp(Grey(surfaceData.baseColor).xxx, surfaceData.baseColor, 1 + 0.5 * soaked)) * lerp(1, 0.5, soaked);
+    Soak(rain, surfaceData.normalWS.y, sinks * (1 - gravel), surfaceData.baseColor, surfaceData.perceptualSmoothness, lerp(0.5, 0.75, gravel * (1 - 0.8 * fill))); // trodden grit is rough: as smooth as the pebbles it was a pale band of mirrored sky
     surfaceData.specularOcclusion *= Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     surfaceData.specularOcclusion *= 1 - 0.45 * rain * input.color.a; // under firs it mirrors dark boughs, not the white sky; with less the way was lost in the rain
     float matt = input.color.a * (1 - gravel) * (1 - wet) * (1 - rain) * ByDay(); // as the needles beside it, see groundMatt in Ground.hlsl: with its gloss it shone orange in the low sun, and they did not
     surfaceData.baseColor += float3(0.0146, 0.0127, 0.0108) * matt;
     surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = 0.04 * (1 - matt);
-    surfaceData.specularOcclusion *= 1 - 0.85 * max(day * (1 - 0.35 * rain), input.color.a * (1 - middle)) * (1 - gravel) * (1 - wet); // earth mirrors no sky, as in Ground.hlsl: in the shade the path shone blue, and rained on it was paler than dry
+    surfaceData.specularOcclusion *= 1 - 0.85 * max(day, input.color.a * (1 - middle)) * (1 - gravel) * (1 - wet); // earth mirrors no sky, as in Ground.hlsl: in the shade the path shone blue. In the rain too: what it mirrored filled up again what the water had darkened. Puddles do mirror it
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
-    builtinData.bakeDiffuseLighting *= lerp(1, lerp(FloorGlow(), lerp(1, 0.75, rain), _Overcast * middle), input.color.a) * OpenNight(0.35); // as the floor beside it, and by night a little paler than the gravel, to show the way
+    builtinData.bakeDiffuseLighting *= lerp(1, lerp(FloorGlow(), lerp(1, 0.75, rain), lerp(0.65, 0.4, rain) * _Overcast * middle), input.color.a) * (1 - lerp(0.28, 0.4, rain) * foot * ByDay()) * OpenNight(0.35); // as the floor beside it, and by night a little paler than the gravel, to show the way
 #endif
 }

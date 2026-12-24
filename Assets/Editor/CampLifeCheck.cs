@@ -222,6 +222,7 @@ public static class CampLifeCheck
     static float stoneKg = 0.4f; // under Platter.Whole: a longer fish no longer goes on the stone
     public static void StoneWholeNoonA() { at = 12; stoneKg = 0.4f; Stone(0); }
     public static void StoneWholeNoonB() { at = 12; stoneKg = 0.4f; Stone(1); }
+    public static void StoneWholeNightA() { at = 21.5; stoneKg = 0.4f; Stone(0); }
     public static void StoneWholeNightB() { at = 21.5; stoneKg = 0.4f; Stone(1); }
     public static void StoneNoonB() { at = 12; Stone(1); }
     public static void StoneNightA() { at = 21.5; Stone(0); }

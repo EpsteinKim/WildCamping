@@ -18,8 +18,8 @@ void Waves(float2 q, float steep, float soft, const int first, out float2 slope,
         curve += way.xyx * way.xyy * (s * high * k);
     }
 }
-// Smoother here than there, and rougher with the wind. Never much above 1: there the net crosses itself into closed rings, like spilt oil. Nor under 0.9: whoever kneels in it moves the stillest water.
-float Ruffled(float2 at) { return clamp(lerp(0.6, 1.15, saturate(_Wind.z / 4)) * (0.85 + 0.2 * sin(at.x * 1.1 + 1.3 * sin(at.y * 0.9)) + 0.2 * sin(at.y * 1.4 + 1.1 * sin(at.x * 0.7) + _TimeParameters.x * 0.2)), 0.9, 1.05); }
+// Smoother here than there, and rougher with the wind. Never above 0.9: there the net crosses itself into small closed rings, like eyes on the stones (counted over eight moments: 264 at 1.05, 28 at 0.9 and a millimetre softer). Nor under 0.8: whoever kneels in it moves the stillest water.
+float Ruffled(float2 at) { return clamp(lerp(0.6, 1.15, saturate(_Wind.z / 4)) * (0.85 + 0.2 * sin(at.x * 1.1 + 1.3 * sin(at.y * 0.9)) + 0.2 * sin(at.y * 1.4 + 1.1 * sin(at.x * 0.7) + _TimeParameters.x * 0.2)), 0.8, 0.9); }
 // Bends in the crests, or they run by the ruler.
 float2 Bent(float2 at) { return at + 0.1 * sin(at.yx * float2(2.1, 1.7) + _TimeParameters.x * float2(0.3, -0.27)) + 0.05 * sin(at.yx * float2(5.3, 4.6) - at.xy * float2(2.2, -2.9)); }
 
@@ -28,7 +28,7 @@ float2 Bent(float2 at) { return at + 0.1 * sin(at.yx * float2(2.1, 1.7) + _TimeP
 // (Edges of cells were a football net: all closed, all of one width.) HDRP's own caustics come out as one even brightness here.
 float Net(float2 at, float deep, float away)
 {
-    float bent = 0.25 * deep, soft = 0.003 + deep * (0.001 + 0.018 * deep) + away * 0.0012, steep = 0.3 * Ruffled(at), det = 1;
+    float bent = 0.25 * deep, soft = 0.004 + deep * (0.001 + 0.018 * deep) + away * 0.0012, steep = 0.3 * Ruffled(at) * min(1, sqrt(0.3 / deep)), det = 1; // deeper down rays cross, and it drew eyes on the stones
     float2 q = Bent(at);
     [unroll] for (int n = 0; n < 2; n++)
     {
@@ -49,7 +49,7 @@ float Netted(float2 at, float deep, float away)
     float net = _LightNet * smoothstep(0, 0.04, deep) * smoothstep(4.5, 2, deep) * smoothstep(28, 14, away);
     UNITY_BRANCH if (net <= 0.01) return 1;
     float more = min(Net(at, max(deep, 0.3), away), 3) - 0.8;
-    return 1 + net * more * (more < 0 ? 1.8 : 3.2);
+    return 1 + net * more * (more < 0 ? 1.8 : 3.1);
 }
 // What still water does to the colour of a thing under it: a little darker and greener, and with the net on it. The water asks for it (WaterLighting.compute) for all it is looked through at: bed, pebbles, hand and fish.
 float3 NetLight(float2 at, float deep, float away) { return lerp(1, float3(0.8, 0.92, 0.86), smoothstep(0, 0.04, deep) * smoothstep(28, 14, away)) * Netted(at, deep, away); }
@@ -61,7 +61,7 @@ float2 Rippled(float2 at, float wide, float away)
     UNITY_BRANCH if (near <= 0) return 0;
     float2 slope;
     float3 curve;
-    Waves(Bent(at), 0.22 * Ruffled(at) * near, 0.6 * wide, 2, slope, curve);
+    Waves(Bent(at), 0.25 * Ruffled(at) * near, 0.6 * wide, 2, slope, curve);
     return slope;
 }
 

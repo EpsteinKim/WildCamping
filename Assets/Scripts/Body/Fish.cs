@@ -16,6 +16,9 @@ public class Fish : MonoBehaviour
     /// The same a tenth of its length ahead of the root of the tail, and how far behind it the scales reach before the fin begins.
     public Vector3 loin = new(0.032f, -0.06f, 0.062f);
     public float scales = 0.05f;
+    /// The body without its fins, in its own lengths, for the hands that close round it (Off): at every twentieth from the snout to the end the height of its middle, and from
+    /// there the way to the skin in nine directions, from the back round to the belly. BodyBuilder.Girths measures it.
+    public float[] round = { };
 
     /// The dress few of this kind wear, a courting male's; null where all look alike. The same fish always wears the same (Weigh).
     public Texture dress;
@@ -110,6 +113,8 @@ public class Fish : MonoBehaviour
         crest = GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name == "dorsal");
         if (crest) (crestRest, crestLaid) = (crest.localPosition, crest.parent.InverseTransformVector(transform.TransformVector(0, -0.1f, -0.06f)));
         corner = new[] { lip, new Vector3(-lip.x, lip.y, lip.z) }.Select(c => head.InverseTransformPoint(transform.TransformPoint(c))).ToArray();
+        for (int k = 0; k < Bones; k++) (straight[k], from[k]) = (transform.worldToLocalMatrix * spine[k].localToWorldMatrix, k == 0 ? 0 : transform.InverseTransformPoint(spine[k].position).z);
+        from[Bones] = -2;
         headRest = head.localRotation;
         headUp = head.parent.InverseTransformDirection(transform.up);
         jawRest = jaw.localRotation;
@@ -384,9 +389,11 @@ public class Fish : MonoBehaviour
     /// Out of the water, hanging by the mouth at `at`, one flank towards `viewer`. It flaps in bursts that get weaker and rarer.
     /// Lively: as Nature.wriggle, a carp hangs heavy and a trout fights on. A small fish beats faster.
     /// `byNeck`: `at` is where a hand grips it behind the head (Neck), not the mouth: so an eel is held.
+    /// `still`: the hand is on its way. It is steadied, or it swings its tail out of the arm's reach and the hand closes short of it.
     /// `right`: which flank the viewer sees. The one that is seen in the hands too, or it has to flip over as they take it.
-    public void Hang(Vector3 at, Vector3 viewer, float dt, float lively = 1, bool byNeck = false, bool right = false)
+    public void Hang(Vector3 at, Vector3 viewer, float dt, float lively = 1, bool byNeck = false, bool right = false, bool still = false)
     {
+        if (still) lively *= 0.3f;
         Veil(0); // in the hand nothing veils it; a fish kept in the hands by a way that skipped Angler's own Veil(0) kept the water's dark (a black flank)
         Tired = 0; // out of the water the fight's lean is over; let go, a weak one wobbles by Angler.LetGo's own measure
         float below = Length * 0.45f;
@@ -419,12 +426,12 @@ public class Fish : MonoBehaviour
         {
             float h = Mathf.Min(left, 1 / 240f);
             var pivot = Vector3.Lerp(at, lastPivot, (left - h) / dt);
-            comSpeed += (Vector3.down * 9.81f - comSpeed * 1.1f) * h;
+            comSpeed += (Vector3.down * 9.81f - comSpeed * (still ? 10 : 1.1f)) * h;
             // Swung in to the hand it goes no further than this to either side: from the rod's tip it went right over the hand, and the arm with it.
             var to = pivot + Vector3.RotateTowards(Vector3.down, com + comSpeed * h - pivot, 50 * Mathf.Deg2Rad, 0).normalized * below;
             comSpeed = Vector3.ClampMagnitude((to - com) / h, 4);
             com = to;
-            twistSpeed += (-twist * 9 - twistSpeed * 1.3f) * h;
+            twistSpeed += (still ? -twist * 36 - twistSpeed * 12 : -twist * 9 - twistSpeed * 1.3f) * h;
             twist += twistSpeed * h;
         }
         lastPivot = at;
@@ -511,6 +518,36 @@ public class Fish : MonoBehaviour
 
     /// 0 to 1 as it turns fast and throws its flank to the light: what one sees of a fighting fish in glare.
     public float Flash => Mathf.Clamp01(Mathf.Max((Mathf.Abs(turn) - 60) / 180, Mathf.Abs(Mathf.Sin((spinning + rolled) * Mathf.Deg2Rad)) * 0.8f));
+
+    readonly Matrix4x4[] straight = new Matrix4x4[Bones], into = new Matrix4x4[Bones]; // from each bone's space, and now from the world, into the body as it was modelled
+    readonly float[] from = new float[Bones + 1]; // where along it each bone begins
+
+    /// Before the hands ask Off: as it lies and bends now.
+    public void Felt() { Bind(); for (int k = 0; k < Bones; k++) into[k] = straight[k] * spine[k].worldToLocalMatrix; }
+
+    /// The root of its tail fin in its own space, metres: whether it has bent.
+    public Vector3 Tip { get { Bind(); return Quaternion.Inverse(transform.rotation) * (spine[Bones - 1].position - transform.position); } }
+
+    /// How far a point is from the skin of its body, metres; below 0 inside it.
+    public float Off(Vector3 at)
+    {
+        Vector3 q = default;
+        float least = 9;
+        for (int k = 0; k < Bones && least > 0; k++)
+        {
+            var p = into[k].MultiplyPoint3x4(at);
+            float beside = Mathf.Max(0, p.z - from[k], from[k + 1] - p.z);
+            if (beside < least) (least, q) = (beside, p);
+        }
+        float s = Mathf.Clamp(-q.z * 20, 0, 19.99f);
+        return Mathf.Lerp(Ring((int)s, q), Ring((int)s + 1, q), s % 1) * Length;
+    }
+    float Ring(int cut, Vector3 q)
+    {
+        float y = q.y - round[cut * 10], a = Mathf.Min(Mathf.Atan2(Mathf.Abs(q.x), y) / Mathf.PI * 8, 7.99f);
+        float one = round[cut * 10 + 1 + (int)a], next = round[cut * 10 + 2 + (int)a], skin = Mathf.Max(Mathf.Lerp(one, next, a % 1), 1e-4f), slope = (next - one) / (Mathf.PI / 8);
+        return (new Vector2(q.x, y).magnitude - skin) * skin / Mathf.Sqrt(skin * skin + slope * slope);
+    }
 
     /// How hard a hooked trout-like fish shakes its head just now, 0 to about 1.
     public float Shaking { get; private set; }

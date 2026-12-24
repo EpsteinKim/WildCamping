@@ -1316,15 +1316,31 @@ public partial class Angler
         }
         // A fish on: over the forefinger and through the left hand to the reel. Straight from the ring to the reel, and eased there from the
         // bight, it stood out from the rod in a zigzag for 0.4 s after the strike (Logs/tackle-edit/01-rods-flytakefull).
+        // From the finger on it is one soft curve to the reel, a parabola through a middle point: where the left hand has it, while it does
+        // (Thread, from Hands), else halfway, hanging a little and swaying while the reel is not wound. Two straight pieces met at the hand's
+        // place in a hard corner beside the reel, also with no hand there (Logs/tackle-edit/12-rods-fights/fight-fly-1200-04); through the
+        // hand's place with no hand, a hairpin to nothing (18-rods-fights).
+        heldLine = Mathf.MoveTowards(heldLine, handOnLine, dt / 0.2f);
+        handOnLine = 0;
         if (spooled > 0)
+        {
+            var middle = Vector3.Lerp(Vector3.Lerp(crook, reel, 0.5f) + (Vector3.down * 0.05f + eye.right * (0.012f * Mathf.Sin(clock * 2.3f))) * gripping, LineGrip, heldLine);
+            float a = Vector3.Distance(crook, middle), b = Vector3.Distance(middle, reel), at = Mathf.Clamp(a / Mathf.Max(a + b, 1e-4f), 0.15f, 0.85f);
             for (int i = 0; i < 26; i++)
             {
-                var on = i <= 3 ? Vector3.Lerp(ring, crook, i / 3f) : i <= AtHand ? Vector3.Lerp(crook, LineGrip, (i - 3) / 2f) : Vector3.Lerp(LineGrip, reel, (i - AtHand) / 20f);
+                var on = Vector3.Lerp(ring, crook, i / 3f);
+                if (i > 3)
+                {
+                    float t = i <= AtHand ? at * (i - 3) / 2f : at + (1 - at) * (i - AtHand) / 20f;
+                    on = crook * ((t - at) * (t - 1) / at) + middle * (t * (t - 1) / (at * (at - 1))) + reel * (t * (t - at) / (1 - at));
+                }
                 lay[i] = Vector3.Lerp(lay[i], on, Mathf.SmoothStep(0, 1, spooled));
             }
+        }
         Thread(default, default, default, 0);
     }
     const int AtHand = 5, Round = 9; // the point of `lay` in the left hand, and the points that take its place round the finger
+    float handOnLine, heldLine; // how far the left hand has the line round its finger, as Hands last said (Thread), and that eased
     readonly Vector3[] lay = new Vector3[26], strand = new Vector3[26 + Round - 1];
 
     /// The left hand draws the line on (Hands, once its fingers stand): round the inside of the index finger's middle bone, from `joint` to `next`, as a cord
@@ -1332,6 +1348,7 @@ public partial class Angler
     public void Thread(Vector3 joint, Vector3 next, Vector3 palm, float hold)
     {
         if (!loose) return;
+        handOnLine = Mathf.Max(handOnLine, hold);
         System.Array.Copy(lay, strand, AtHand);
         for (int i = 0; i < Round; i++) strand[AtHand + i] = lay[AtHand];
         if (hold > 0)

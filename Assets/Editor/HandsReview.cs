@@ -192,6 +192,21 @@ public static partial class HandsCheck
         Look("무지개송어, 불이 앞", () => { Land("무지개송어", 1.2f); Step(3); });
     });
 
+    /// Only the fish in the hands is painted darker beside the fire; the log tells it for each fish of the shoal, held and let go.
+    static void Bearing() => Run(() =>
+    {
+        Directory.CreateDirectory(folder);
+        Kindled();
+        Object.FindAnyObjectByType<Day>().Show(21.5f);
+        Settle(cam, player);
+        void Say(string when) => Debug.Log($"SUN {when}: " + string.Join(", ", Of<Fish[]>(angler, "shoal").Select(f => $"{f.name} {Of<float>(f, "bears"):0.00}")));
+        Look("무지개송어, 불이 옆", () => { Land("무지개송어", 1.2f); Step(3); });
+        Say("held");
+        Call(angler, "NewRig");
+        player.GetComponent<Bounce>().Refresh();
+        Say("let go");
+    });
+
     static void Beside(float hour, string when)
     {
         Directory.CreateDirectory(folder);

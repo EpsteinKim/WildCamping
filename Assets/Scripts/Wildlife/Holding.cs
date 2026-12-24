@@ -297,6 +297,34 @@ public class Holding : Creature
             for (int k = g.fish.Count - 1; k >= 0; k--) Live(g, g.fish[k], dt);
         }
         Nip(dt);
+        Shadows();
+    }
+
+    static readonly int LieId = Shader.PropertyToID("_FishLie"), WayId = Shader.PropertyToID("_FishWay"), SunId = Shader.PropertyToID("_FishSun");
+    readonly Vector4[] lies = new Vector4[4], ways = new Vector4[4];
+
+    /// Where the brook's fish throw their shadows on the bed (StreamWater.hlsl draws them): in clear water one sees the shadow before the fish.
+    void Shadows()
+    {
+        int n = 0;
+        foreach (var g in groups)
+            if (g.habit == Habit.Current)
+                foreach (var f in g.fish)
+                    if (n < lies.Length && f.Seen)
+                    {
+                        var t = f.body.transform;
+                        var way = Level(t.forward).normalized;
+                        lies[n] = t.position - t.forward * (f.body.Length / 2);
+                        lies[n].w = f.body.Length / 2;
+                        ways[n++] = new Vector4(way.x, way.z);
+                    }
+        var sun = w.Sunward;
+        float strong = n == 0 ? 0 : 0.7f * Weather.Now.Sun * Mathf.Clamp01(sun.y * 5) * (1 - Spate.At(Save.Clock()));
+        for (; n < lies.Length; n++) lies[n] = Vector4.zero;
+        var flat = new Vector2(sun.x, sun.z) / 1.33f; // water bends the ray down
+        Shader.SetGlobalVectorArray(LieId, lies);
+        Shader.SetGlobalVectorArray(WayId, ways);
+        Shader.SetGlobalVector(SunId, new Vector4(flat.x, flat.y, 0, 0) / Mathf.Sqrt(1 - flat.sqrMagnitude) + new Vector4(0, 0, strong));
     }
 
     void Live(Group g, One f, float dt)
@@ -417,12 +445,13 @@ public class Holding : Creature
                     else if ((f.feed -= dt * Eager(g) * (Hatching ? 1.6f : 1)) <= 0 && f.alarm < Wary.Uneasy)
                     {
                         var side = Vector3.Cross(Vector3.up, g.face).normalized;
-                        (f.feed, f.taking, f.roll) = (Random.Range(5f, 14f), 0.45f, 1);
+                        (f.feed, f.taking, f.roll) = (Random.Range(3f, 8f), 0.45f, 1);
                         f.take = side * Random.Range(-0.45f, 0.45f) + Vector3.up * Random.Range(0.05f, 0.2f) + g.face * Random.Range(0.1f, 0.35f);
+                        f.take.y = Mathf.Min(f.take.y, g.level - 0.06f - lie.y); // not out of the water
                         // The mouth opens on it, white inside, and close under the top the water bulges over the turn.
                         f.body.Take(0.6f);
                         var top = lie + f.take;
-                        if (g.level - top.y < 0.3f) w.Get<Rings>().Drop(new Vector3(top.x, g.level, top.z), 0.45f, 0.25f);
+                        if (g.level - top.y < 0.3f) w.Get<Rings>().Drop(new Vector3(top.x, g.level, top.z), 0.6f, 0.4f);
                         if (f.Seen) Glow.Note("먹는 고기", f.at, 0.4f, 3);
                         if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Lore("nymphing", "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그 위쪽에서 미끼를 흘려 보세요");
                     }
@@ -550,16 +579,18 @@ public class Holding : Creature
         t.Rotate(0, 0, -f.leans, Space.Self);
         if (f.speed > 0.05f) f.body.Swim(at, fight, dt); else f.body.Rest(at, way, dt);
         f.roll = Mathf.Max(0, f.roll - dt / 0.8f);
-        f.leans = 55 * Mathf.Sin(f.roll * Mathf.PI) * (f.seed > 50 ? 1 : -1);
+        // Always the flank one can see: half the flashes went off on the far side.
+        f.leans = 55 * Mathf.Sin(f.roll * Mathf.PI) * (w.eye && Vector3.Dot(t.right, w.eye.transform.position - at) > 0 ? 1 : -1);
         t.Rotate(0, 0, f.leans, Space.Self);
     }
 
     /// Whether one can make it out from where the eye is: glare towards the sun, the dark of a bank mirrored in the water, wind on it, cloud and dusk (Wary.Sight).
     void Glare(Group g, One f, Vector3 at, float dt)
     {
-        // A flank turned to the light shows for a moment through any glare: rushing into the lamplight, or turning hard as a follower or a feeder does.
-        float flash = Mathf.Max(f.dashing ? 1.3f * w.LampLit(new Vector3(at.x, g.level, at.z)) : 0, f.body.Flash);
-        f.body.Veil(f.sight.Hidden(w, at, g.level, (g.habit == Habit.Current ? 0.35f : 0) + (Shallows.Shaded(at) ? -1 : 0), dt, flash), Coloured(g), g.level - w.GroundAt(at));
+        // A flank turned to the light shows for a moment through any glare: rushing into the lamplight, turning hard as a follower or a feeder does, or on its side over food.
+        float side = Mathf.Abs(f.leans) / 55, flash = Mathf.Max(f.dashing ? 1.3f * w.LampLit(new Vector3(at.x, g.level, at.z)) : 0, f.body.Flash, side);
+        f.body.Veil(f.sight.Hidden(w, at, g.level, (g.habit == Habit.Current ? 0.35f : 0) + (Shallows.Shaded(at) ? -1 : 0), dt, flash), Coloured(g), g.level - w.GroundAt(at),
+            side * (0.6f + 0.8f * Weather.Now.Sun * Mathf.Clamp01(w.Sunward.y * 5))); // most in the sun: only as bright as the pebbles, the flash was lost among them
     }
 
     // ---------------------------------------------------------------- fright

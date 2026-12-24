@@ -40,6 +40,7 @@ public static class CampLook
         var cam = Camera.main;
         CampBuilder.Coals(fire);
         CampBuilder.Soot();
+        if (GameObject.Find("Rod rest") is { } stood) CampBuilder.Footed(stood.transform, "rest_stones");
         fire.logShapes = new[] { CampBuilder.Model("split_0"), CampBuilder.Model("split_1"), CampBuilder.Model("split_2") };
         fire.Begin();
         float burnt = -1;

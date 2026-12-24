@@ -369,6 +369,8 @@ public static class TackleBuilder
         var frame = ((GameObject)PrefabUtility.InstantiatePrefab(CampBuilder.Model("rodrest", false))).transform;
         frame.name = "Frame";
         frame.SetParent(rest, false);
+        (CampBuilder.land, CampBuilder.camp) = (ground, camp);
+        CampBuilder.Footed(rest, "rest_stones");
         // The lures on two nails at the end of the bar.
         GameObject Lure(string name, float x)
         {

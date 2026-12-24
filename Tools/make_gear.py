@@ -52,18 +52,23 @@ def sewn(name, wide, long, step, seams, blow, shape, spare, frames, floor_, at, 
 if 'bag' in args:
     clean(); scene.frame_set(1); n = 9; seams = [i / n for i in range(1, n)]; stir = lambda x, y, k: perlin.noise(Vector((x * 2.4, y * 1.9, k)))   # nobody lays it out straight: the seams wander
     narrow = lambda x, y: (x * (1 - .26 * max(0, -y / (LONG / 2)) ** 1.6 - .06 * max(0, y / (LONG / 2) - .7)) + .020 * stir(0, y, 3.), y + .022 * math.sin(x * 4) * max(0, y) + .055 * stir(x, y, 7.) * (1 - (2 * abs(y) / LONG) ** 6))
-    bag, rim, rows = sewn('bag', WIDE, LONG, .0110, seams, 7, narrow, .075, 80, .012, (0, 0, .03), 'bag', .02, .03, (.86, .03))
+    bag, rim, rows = sewn('bag', WIDE, LONG, .0110, seams, 5, narrow, .10, 80, .012, (0, 0, .03), 'bag', .02, .03, (.86, .03))
     # Its upper layer is thrown back towards the foot at the head: below the fold the filling is two layers thick, above it one, and nobody shakes it out evenly.
     FOLD, BACK = .46, .36; settle = lambda x, y, z: .012 + (z - .012) * (1 - .42 * float(ease(FOLD - .05, FOLD + .04, y))) * (1 + .42 * perlin.noise(Vector((x * 3.1, y * 3.3, 8))) + .25 * perlin.noise(Vector((x * 7, y * 6, 2)))) * (1 - .22 * math.exp(-(x / .17) ** 2) * float(ease(.5, .1, abs(y + .1)))) if z > .012 else z   # and flatter where one lay
     # A zip and its tape hold the sides nearly straight: a filled bag of cloth alone draws in at every seam and gets a rim like a leaf's.
     pull = []
     for col, way in ((0, -1), (-1, 1)):
-        ys, xs = rim[:, col, 1].copy(), rim[:, col, 0].copy(); k = np.exp(-(np.arange(-40, 41) / 15.) ** 2 / 2); even = np.convolve(np.pad(xs, 40, mode='reflect', reflect_type='odd'), k / k.sum(), 'valid'); o_ = np.argsort(ys); pull.append((way, ys[o_], xs[o_], (.75 * (even - xs))[o_]))
+        ys, xs = rim[:, col, 1].copy(), rim[:, col, 0].copy(); k = np.exp(-(np.arange(-40, 41) / 15.) ** 2 / 2); even = np.convolve(np.pad(xs, 40, mode='reflect', reflect_type='odd'), k / k.sum(), 'valid'); o_ = np.argsort(ys); pull.append((way, ys[o_], xs[o_], (.95 * (even - xs))[o_]))
     def straight(q):
         for way, ys, xs, d in pull:
-            if q[0] * way > 0: q[0] += np.interp(q[1], ys, d) * min(1, abs(q[0] / np.interp(q[1], ys, xs))) ** 4
+            if q[0] * way > 0: side = np.interp(q[1], ys, xs + d); q[0] += np.interp(q[1], ys, d) * min(1, abs(q[0] / np.interp(q[1], ys, xs))) ** 4; q[0] = way * min(way * q[0], way * side)   # and no puff hangs over it
     for v in bag.data.vertices: straight(v.co); v.co.z = settle(*v.co)
     for q in rim.reshape(-1, 3): straight(q); q[2] = settle(*q)
+    # The seams hold two layers of filling together, they do not reach the ground: smoothed along the bag they stay grooves, and the tubes no longer end in points at its sides.
+    nx, ny = rim.shape[1] - 1, rim.shape[0] - 1; size = (nx + 1) * (ny + 1); top_ = [bag.data.vertices[size + (j - 1) * (nx - 1) + i - 1] for j in range(1, ny) for i in range(1, nx)]; G = rim[..., 2].copy(); G[1:ny, 1:nx] = np.array([v.co.z for v in top_]).reshape(ny - 1, nx - 1)
+    k = np.exp(-(np.arange(-24, 25) / 8.) ** 2 / 2); k /= k.sum(); level = np.apply_along_axis(lambda q: np.convolve(np.pad(q, 24, mode='edge'), k, 'valid'), 0, G); share = np.clip(np.minimum(np.arange(nx + 1), nx - np.arange(nx + 1)) / 2., 0, 1)[None, :]; G2 = G + (level - G) * .62 * share
+    for v, z in zip(top_, G2[1:ny, 1:nx].ravel()):
+        x, y = v.co.x, v.co.y; w = abs(perlin.noise(Vector((x * 9 + y * 3, y * 15, 1)))) + .6 * abs(perlin.noise(Vector((x * 21, y * 26 - x * 7, 4)))); v.co.z = z + (.007 - .019 * w) * min(1, max(0, z - .02) / .04)   # crumpled: folds a few centimetres long, sharp in their valleys
     def cut(o, gone):
         b = bmesh.new(); b.from_mesh(o.data); uv = b.loops.layers.uv.active; bmesh.ops.delete(b, geom=[f for f in b.faces if gone(f, sum((l[uv].uv for l in f.loops), Vector((0, 0))) / len(f.loops) * LAYOUT)], context='FACES'); b.to_mesh(o.data); b.free()
     cut(bag, lambda f, at: .90 < at.x < .82 + WIDE and .07 < at.y < LONG - .01)   # the side it lies on, which nobody sees
@@ -93,7 +98,7 @@ if 'bag' in args:
     for o_, to in ((slide, lug), (hang, lambda q: ((1.76 + .02 * (q[0] % 1)) / LAYOUT, (1.92 + .02 * (q[1] % 1)) / LAYOUT))): [setattr(q, 'uv', to(q.uv)) for q in o_.data.uv_layers[0].data]
     band = join('band', [band, tape, slide, hang])
     high = join('high', [copy(bag, 'h1'), copy(pillow, 'h2'), copy(flap, 'h3')]); bag = join('bag', [bag, flap]); lows = [thinned(bag, 'bag', 5600), thinned(pillow, 'p', 1000)]; low = join('low', [copy(q) for q in lows]); N = 2048; made = bake(low, high, 'bag', N, .006); [bpy.data.objects.remove(x) for x in (high, low)]
-    # Colours: rust cotton, darker where hands and mud reach, pale on the puffs; the pillow in undyed flannel.
+    # Colours: rust nylon with a soft sheen, darker where hands and mud reach, pale on the puffs; the pillow in undyed flannel.
     rng = np.random.default_rng(5); j, i = (np.mgrid[0:N, 0:N] + .5) / N * LAYOUT; m = lambda *r: noise(rng, (N, N), *r); on = i > 1.71; band_ = on & (j > 1.85); y = (j - .03) / LONG; mm = (LAYOUT * 1000 / N,) * 2
     c = np.where(on[..., None], linear(np.array((166, 156, 134)) / 255), linear(np.array((112, 74, 52)) / 255)) * np.ones((N, N, 1)); line = np.zeros((N, N)); 
     for r in rows:
@@ -103,15 +108,15 @@ if 'bag' in args:
     check = linear(np.array((158, 138, 104)) / 255) * np.ones((N, N, 1)); red = linear(np.array((104, 44, 34)) / 255); dark = linear(np.array((52, 56, 48)) / 255)
     for t in (i, j): check = mix(check, red, weft(t) * .5); check = mix(check, dark, fine_(t) * .55)
     c = np.where(lining[..., None], check, c); line = line * ~lining
-    ao = np.where(band_, 1, np.clip(made['AO'][..., 0], 0, 1)); c = mix(c, c * 1.32, np.clip((ao - .75) * 1.6 + .12 * m(60, 60), 0, .7)); c = c * (1 + .04 * m(1.2, 1.2) + .02 * m(12, 12))[..., None]; c = mix(c, c * np.array((.62, .56, .5)), np.clip(.12 * m(110, 110) + .04 * m(25, 25) + .25 * ease(.22, 0, y) * ~on, 0, .6)); c = mix(c, linear(np.array((188, 140, 98)) / 255), line * .6)
-    c = np.where(band_[..., None], np.array((.028, .024, .021)) * (1 + .1 * m(2, 2))[..., None], c); wr = -.55 * np.abs(m(9, 9)) - .3 * np.abs(m(4, 4)); near = np.exp(-(np.abs(((j - .03) / LONG * 9 + .5) % 1 - .5) / .16) ** 2) * ~on; height = wr * .4 + near * m(26, 3.4) * .55 - 1.1 * line
+    ao = np.where(band_, 1, np.clip(made['AO'][..., 0], 0, 1)); c = mix(c, c * 1.32, np.clip((ao - .75) * 1.6 + .12 * m(60, 60), 0, .7)); c = c * (1 + .012 * m(1.2, 1.2) + .02 * m(12, 12))[..., None]; c = mix(c, c * np.array((.62, .56, .5)), np.clip(.12 * m(110, 110) + .04 * m(25, 25) + .25 * ease(.22, 0, y) * ~on, 0, .6)); c = mix(c, linear(np.array((188, 140, 98)) / 255), line * .6)
+    c = np.where(band_[..., None], np.array((.028, .024, .021)) * (1 + .1 * m(2, 2))[..., None], c); wr = -1.1 * np.abs(m(16, 11)) - .5 * np.abs(m(6, 5)); near = np.exp(-(np.abs(((j - .03) / LONG * 9 + .5) % 1 - .5) / .16) ** 2) * ~on; height = wr * .4 + near * m(26, 3.4) * .55 - 1.1 * line
     height -= on * (1.3 * np.abs(m(30, 9)) ** .7 + .8 * np.abs(m(8, 22)) ** .7)
     # Thin cloth sewn down over down: crisp little creases run out from the seams across every tube.
-    height -= (.35 + 1.0 * near) * ~on * (1.5 * np.abs(m(24, 5)) ** .7 + .7 * np.abs(m(11, 2.4)) ** .7)
+    height -= (.12 + 1.0 * near) * ~on * (1.5 * np.abs(m(24, 5)) ** .7 + .7 * np.abs(m(11, 2.4)) ** .7)
     # Tape and teeth of brass, 5 mm apart, one side's between the other's.
     zu, zv = i - ZIP[0], j - ZIP[1]; zone = (zu > -.01) & (zu < .036) & (zv > -.02) & (zv < .46); spot = (np.abs(zu - .05) < .013) & (np.abs(zv - .02) < .03); row_ = np.abs(((zv + .0025 * (zu > .012)) / .005) % 1 - .5) < .30; teeth = zone & (np.abs(zu - .012) < .0042) & row_; brass = teeth | spot
     c = np.where(zone[..., None], np.array((.030, .025, .021)) * (1 + .2 * m(.8, 2))[..., None], c); c = np.where(brass[..., None], np.array((.44, .31, .14)) * (1 + .18 * m(2, 2))[..., None], c); ao = np.where(zone | spot, np.where(teeth | ~(np.abs(zu - .012) < .0046), 1, .35), ao); height = np.where(zone | spot, 1.2 * teeth, height)
-    save('bag_d.jpg', srgb(c)); save('bag_n.jpg', over(made['NORMAL'], bumps(height, mm))); k = mask(ao, np.where(brass, .5, np.clip(.2 + .03 * m(20, 20) - .06 * on, .05, .35))); k[..., 0] = brass; k[..., 2] = 1; save('bag_m.png', k)
+    save('bag_d.jpg', srgb(c)); save('bag_n.jpg', over(made['NORMAL'], bumps(height, mm))); k = mask(ao, np.where(brass, .5, np.clip(.29 + .04 * m(20, 20) - .15 * (on | lining), .05, .5))); k[..., 0] = brass; k[..., 2] = 1; save('bag_m.png', k)
     # A mat of closed foam, worn round at its corners, curling a little at the foot.
     bpy.ops.mesh.primitive_grid_add(x_subdivisions=8, y_subdivisions=24, size=2); mat = bpy.context.object; mat.data.materials.append(material('mat')); move(mat, Matrix.Diagonal((.34, 1.02, 1, 1))); b = bmesh.new(); b.from_mesh(mat.data); bmesh.ops.bevel(b, geom=[v for v in b.verts if len(v.link_faces) == 1], offset=.07, segments=6, profile=.5, affect='VERTICES'); b.to_mesh(mat.data); b.free(); apply(mat, 'SOLIDIFY', thickness=.014, offset=-1)
     apply(mat, 'BEVEL', width=.004, segments=2, limit_method='ANGLE')

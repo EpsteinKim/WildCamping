@@ -194,7 +194,8 @@ def worn(name, s, wood, moss):
     u, v = s.uv(a, t); take = lambda D, k, x, y: sample(D[k], x, y)[..., :4 if k == 'm' else 3]; h = sample(high, u, v); MM = (TAU * s.R * 1000 / N, s.long * 1000 / N)
     # The picture of the wood is half a metre long: two places of it, changed for each other along cracks, or its knots come round three times.
     pu, pv = a / TAU * 3, t * s.long / .5 + .3; other = ease(-.08, .08, m(230, 60) + .15 * m(3, 40)); wooden = lambda k: mix(take(P, k, pu, pv), take(P, k, pu + 1.37, pv * .93 + .47), other)
-    gone = ease(-.05, .05, wood(a, t) + .22 * m(60, 45) + .1 * m(14, 11) + .05 * m(4, 4) - .22 * (h - .5)); c = linear(take(B, 'd', u, v)); c = mix(c, c.mean(-1, keepdims=True) * np.array((1.1, 1.0, .88)), .5); w = linear(wooden('d')); w = mix(w, w.mean(-1, keepdims=True) * np.array((1.14, 1.0, .85)), .45) * 1.25; w = mix(w, w * .62, np.clip(.2 + .25 * m(70, 120), 0, .6))
+    gone = ease(-.05, .05, wood(a, t) + .22 * m(60, 45) + .05 * m(14, 11) - .5 * (h - .5))   # it breaks off plate by plate, along the cracks between them
+    c = linear(take(B, 'd', u, v)); c = mix(c, c.mean(-1, keepdims=True) * np.array((1.1, 1.0, .88)), .5); w = linear(wooden('d')); w = mix(w, w.mean(-1, keepdims=True) * np.array((1.14, 1.0, .85)), .45) * 1.25; w = mix(w, w * .62, np.clip(.2 + .25 * m(70, 120), 0, .6))
     c = mix(c, w, gone); lip = np.clip((blur(gone, 5, 5) - gone) * 2.2, 0, 1); c = mix(c, c * .4, np.clip((gone - blur(gone, 7, 7)) * 2.4, 0, 1)); c = mix(c, np.array((.13, .07, .04)), lip * .6)
     # Moss: the shoots of the forest's picture (make_litter.py: tone, height) at .7 of their size. Where little grows only the tallest stand, first in the cracks of the bark, and round them the bark is green with a film: no edge anywhere.
     M = picture(f'{kit.out}/../Ground/moss.png'); shoots = sample(M, a * s.R / .84, t * s.long / .84); tone, tall = shoots[..., 0] * 2, shoots[..., 1]
@@ -202,21 +203,21 @@ def worn(name, s, wood, moss):
     film = ease(-.38, .12, grow) * (1 - g); c = mix(c, c * np.array((.72, .86, .42)), film * .75)
     leaf = mix(np.broadcast_to(np.array((.066, .080, .017)), c.shape), np.array((.120, .126, .026)), ease(-1, 1.2, m(45, 38) + .5 * m(8, 8))); leaf = mix(leaf, np.array((.105, .074, .030)), ease(.7, 1.9, m(28, 24) - .8 * thick))   # and some of it is dry
     c = mix(c, leaf * np.clip(tone ** 1.35, .22, 2)[..., None], g)
-    n = mix(take(B, 'n', u, v), wooden('n'), gone); n = over(n, bumps(-5 * gone + g * (1.5 + 4 * tall), MM)); k = mix(take(B, 'm', u, v), wooden('m'), gone); polish = np.exp(-((a - math.pi / 2) / .5) ** 2) * gone
-    save(name + '_d.jpg', srgb(c)); save(name + '_n.jpg', n); save(name + '_m.png', mask(np.clip((k[..., 1] - .4 * lip) * (1 - g * .6 * (1 - tall)), 0, 1), np.clip(k[..., 3] + .2 * polish - .1 * g, .03, .5))); return blur(gone, 11, 9), blur(g * tall, 6, 6) * 1.6   # the edge of the bark is drawn by the normals: the grid of the log made petals of it
+    n = mix(take(B, 'n', u, v), wooden('n'), gone); n = over(n, bumps(-3.5 * blur(gone, 4, 4) + g * (1.5 + 4 * tall), MM)); k = mix(take(B, 'm', u, v), wooden('m'), gone); polish = np.exp(-((a - math.pi / 2) / .5) ** 2) * gone
+    save(name + '_d.jpg', srgb(c)); save(name + '_n.jpg', n); save(name + '_m.png', mask(np.clip((k[..., 1] - .4 * lip) * (1 - g * .6 * (1 - tall)), 0, 1), np.clip(k[..., 3] * (.55 + .45 * gone) + .2 * polish - .1 * g, .03, .5))); return blur(gone, 11, 9), blur(g * tall, 6, 6) * 1.6   # the edge of the bark is drawn by the normals: the grid of the log made petals of it
 
 class Worn(Stem):
     def uv(s, a, t): return Stem.uv(s, a, t) if not getattr(s, 'own', None) else (a / TAU, t + .5)
     def radius(s, a, t):
         own, s.own = getattr(s, 'own', None), None; r = Stem.radius(s, a, t); s.own = own
-        if own: gone, g = own; bare = s.R - DEEP * .8 + .0015 * np.sin(5 * a + 9 * t); v = np.clip(t + .5, .002, .998); x = sample(gone, a / TAU, v); r = r * (1 - x) + (bare * r / r + (r - s.R) * .25) * x + .005 * sample(g, a / TAU, v)   # not over the edge of the picture: the other end's bark stood round the sawn face as a plate
+        if own: gone, g = own; bare = s.R - DEEP * .8 + .0015 * np.sin(5 * a + 9 * t); v = np.clip(t + .5, .02, .98); x = sample(gone, a / TAU, v); r = r * (1 - x) + (bare * r / r + (r - s.R) * .25) * x + .005 * sample(g, a / TAU, v)   # not over the edge of the picture: the other end's bark stood round the sawn face as a plate
         return r
 
 if 'models' in args:
     # The log to sit on, its middle at the origin: bark gone where people sit, moss only low on the side away from the fire: people sit here and it is dry.
     s = Worn(3, .19, 1.6, .06, .035, 2); up = lambda a: np.cos(a - math.pi / 2)
     s.own = worn('seat', s, lambda a, t: (up(a) - .62) * 1.5 - 1.5 * np.maximum(0, np.abs(t + .03) - .3) + .75 * np.exp(-((a - 5.6) / .5) ** 2 - ((t + .32) / .09) ** 2), lambda a, t: -.42 + .62 * np.exp(-((a - 3.75) / .62) ** 2) * (.75 + .5 * np.sin(t * 7 + 1)) + .5 * np.exp(-((a - 2.9) / .35) ** 2 - ((t - .36) / .1) ** 2))
-    distances('seat', whole('seat', s, 190, 240, (0, 0), 'seat', .03, lambda a, e: .007 + .004 * np.sin(3 * a + e) * np.sin(7 * a + 2)), (9000, 2200, 260))
+    distances('seat', whole('seat', s, 190, 240, (1, 1), 'seat', .03, lambda a, e: .007 + .004 * np.sin(3 * a + e) * np.sin(7 * a + 2)), (9000, 2200, 260))
     # The block, standing on the ground, 0.38 m of it above.
     # Missed blows have broken its upper rim away in places.
     chips = ((.5, .10, .022), (1.35, .05, .012), (2.3, .16, .028), (3.6, .07, .016), (4.4, .12, .010), (5.5, .09, .024)); s = Stem(12, .195, .52, -.07, .045, 1); o = whole('block', s, 170, 110, (0, 0), wear=lambda a, e: e * (.004 + sum(d * np.exp(-((a - at) / w) ** 4) for at, w, d in chips))); m = o.data; m.materials.append(material('block')); top = [p for p in m.polygons if p.material_index == 1 and p.center.y > 0]; uv = m.uv_layers[0].data

@@ -16,6 +16,8 @@ public static class TestRun
     public static void Saves() => Run("^SaveTests\\.");
     /// Only the rod's: Tools/unity.sh TestRun.Rods "TESTS PASSED", while the rest stand as they did.
     public static void Rods() => Run("^(RodBeamTests|ChaseTests|PadTests)\\.");
+    /// The float's and lure's throw by the load: Tools/unity.sh TestRun.Throw "TESTS PASSED".
+    public static void Throw() => Run("^SpeciesTests\\.(TheThrowGrowsWithTheLoad|AFlickLandsAFewMetresOff)");
     /// The fly line's casts: Tools/unity.sh TestRun.Fly "TESTS PASSED".
     public static void Fly() => Run("^TackleTests\\.(GoodTimingCarriesTheFlyFarAndBadTimingShort|TheCastIsTheSameFarFromTheMiddleOfTheMap|ALoopTravelsAlongTheLine|TheDryFlyPath|AnAimedFlyLandsWhereOneLooks)");
 

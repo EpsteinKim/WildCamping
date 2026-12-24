@@ -52,6 +52,13 @@ public class FishingSim
     public const float Leader = 0.8f, FloatHeight = 0.12f;
     /// Speed of the shortest throw, m/s: it lands some five metres off.
     public const float Flick = 3.2f;
+    /// How fast the rig leaves the tip for a load held so long, float and lure alike, where it comes down: a click 3 to 4 m out, 0.2 s 4 to 5,
+    /// 0.3 s 5 to 6.5, 0.45 s 8 to 10, 0.8 s 14, and the full load (1.1 s, Angler.FullLoad) as before. A click went 5 m and half a second 19 to 20 m, over the
+    /// pools of a brook and into the wood beyond (measured in play by notebook, 2026-12-24).
+    public static float Pace(float load) => load < 0.2f ? Mathf.Lerp(2, 3, load / 0.2f) : load < 0.3f ? Mathf.Lerp(3, 4, (load - 0.2f) / 0.1f)
+        : load < 0.45f ? Mathf.Lerp(4, 6.4f, (load - 0.3f) / 0.15f) : load < 0.8f ? Mathf.Lerp(6.4f, 9.4f, (load - 0.45f) / 0.35f) : Mathf.Lerp(9.4f, 19, (load - 0.8f) / 0.3f);
+    /// The rig's drag in flight, per metre per second of speed (Resist while casting): for Angler.Lands, which draws where it would come down.
+    public const float FlightDrag = 1.5e-4f / FloatMass;
     internal const float TopSpeed = 50;
 
     const float Step = 1 / 240f, Gravity = 9.81f;

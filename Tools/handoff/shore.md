@@ -243,3 +243,8 @@ The boat shone as at noon under a grey sky. Measured with a white box (`Strip("c
 - The sky was drawn dimmer than the light it gave: 0.65 of that light under closed cloud by day (`closed`), and the eye opens half a stop more. The land stays as it was, the sky turns pale.
 - An eighth of the sun came through a sky grey from end to end. `Weather.Shine` is the sun as the picture shows it (light, `_LightNet`, Bounce, smoke); fish and appetite keep `Weather.Sun`.
 - ShoreCheck never gave the boat its own light (Bounce); now it does.
+
+## The night's glints by the feet (2026-12-25)
+The closed white rings beside the lantern were the moon's, not the lamp's: it stands 40 degrees over the south at 21:00 and is mirrored left of an angler who looks west. Within 6 m HDRP's own smooth reflection of the moon is taken away and a third of `Sparks` is left (WaterLighting.compute, told from the sun by `_SunWay`). The lantern's own picture in the water is a warm upright streak, as it should be.
+LampOnWater, the unseen second light over the shallows: 90 cm above the water instead of 45 (a hot pool lay in the bed away from the lamp), and out of the fog (`affectsVolumetric`, TackleBuilder; an orange ball of mist hung over the lake). It comes into the game with the next building of the world.
+Look: `Tools/unity.sh NightCheck.Glints "NIGHT SEEN"`, 21:00 and 03:00, the lantern at the feet and 5 m along the shore.

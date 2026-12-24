@@ -702,7 +702,9 @@ DirectLighting EvaluateBSDF_Directional(LightLoopContext lightLoopContext,
     // that they throw the sun into the eye. Near by they are drawn one by one, farther off only their number counts. A twelfth of its true strength, which would hide the float.
     float3 half_ = normalize(V - lightData.forward);
     float2 want = half_.xz / max(half_.y, 0.01);
-    float sparks = smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0.3, 0.6, -lightData.forward.y);
+    float near = smoothstep(6, 2.5, posInput.linearDepth), sparks = near * smoothstep(0.3, 0.6, -lightData.forward.y);
+    // The moon keeps only a third of its sparks by one's feet: HDRP's own smooth ripples drew it there in thick white threads and rings beside the lantern's light.
+    if (dot(-lightData.forward, _SunWay.xyz) < 0.999) { directLighting.specular *= 1 - near; sparks *= 0.35; }
     UNITY_BRANCH if (sparks > 0) directLighting.specular += directLighting.diffuse * 60 * sparks * Sparks(GetAbsolutePositionWS(posInput.positionWS).xz, 2.5 * bsdfData.normalWS.xz / max(bsdfData.normalWS.y, 0.1), want, 2 * posInput.linearDepth / (_ScreenSize.y * abs(UNITY_MATRIX_P._m11)));
     UNITY_BRANCH if (bsdfData.frontFace && lightData.forward.y > -0.6 && dot(want, want) < 0.12 && dot(-lightData.forward, _SunWay.xyz) > 0.999)
     {

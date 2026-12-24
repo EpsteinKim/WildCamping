@@ -59,15 +59,16 @@ public class Matches : Chore
         var hearth = camper.fire.transform.position;
         var from = Vector3.ProjectOnPlane(eye.position - hearth, Vector3.up).normalized;
         kindling = hearth + from * 0.18f + Vector3.up * 0.12f;
-        // Where neither the flame nor the fingers go behind a log: under one, the player saw only a sleeve and nothing catch.
-        for (int k = 0; k < 18; k++)
+        // Where neither the flame nor the hand goes behind a log or into it: under one, the player saw only a sleeve and nothing catch.
+        int least = 4;
+        for (int k = 0; k < 27 && least > 0; k++)
         {
-            var way = Quaternion.Euler(0, (k / 2 + 1) / 2 * (k / 2 % 2 == 0 ? 14 : -14), 0) * from;
-            var there = hearth + way * (k % 2 == 0 ? 0.2f : 0.26f) + Vector3.up * 0.1f;
-            Vector3 head = there + from * 0.5f + Vector3.up * 0.78f, hand = there + Quaternion.LookRotation(-from) * Low * Vector3.back * Head;
-            if (camper.fire.Hides(head, there) || camper.fire.Hides(head, hand)) continue;
-            kindling = there;
-            break;
+            int step = (k / 3 + 1) / 2 * (k / 3 % 2 == 0 ? 15 : -15);
+            var there = hearth + Quaternion.Euler(0, step, 0) * from * (0.2f + 0.05f * (k % 3)) + Vector3.up * 0.1f;
+            Vector3 head = there + from * 0.5f + Vector3.up * 0.78f, back = Quaternion.LookRotation(-from) * Low * Vector3.back;
+            int hidden = 0;
+            foreach (float along in new[] { 0, Head, Head + 0.1f }) if (camper.fire.Hides(head, there + back * along)) hidden++;
+            if (hidden < least) (least, kindling) = (hidden, there);
         }
         // Down and forward until the arm reaches it, as in Forage.
         var to = kindling - eye.position;

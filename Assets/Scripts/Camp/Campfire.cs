@@ -150,8 +150,8 @@ public class Campfire : MonoBehaviour
         foreach (var w in woods)
             for (int k = -3; k <= 3; k++)
             {
-                var p = w.body.position + w.body.forward * (0.06f * k);
-                if ((p - eye - sight * Mathf.Clamp01(Vector3.Dot(p - eye, sight) / sight.sqrMagnitude)).sqrMagnitude < 0.06f * 0.06f) return true;
+                var p = w.body.position + w.body.forward * (0.065f * k);
+                if ((p - eye - sight * Mathf.Clamp01(Vector3.Dot(p - eye, sight) / sight.sqrMagnitude)).sqrMagnitude < 0.085f * 0.085f) return true;
             }
         return false;
     }

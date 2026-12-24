@@ -41,8 +41,8 @@ public class Boat : MonoBehaviour
     public event Action<Vector3, float> Dipped, Lifted, Dripped, Knocked, Worked, Struck;
 
     const float Grip = 0.555f, Along = 120;
-    readonly Vector3[] blades = new Vector3[2];
-    readonly float[] wet = new float[2], drip = new float[2];
+    readonly Vector3[] blades = new Vector3[2], before = new Vector3[2];
+    readonly float[] wet = new float[2];
     readonly Collider[] near = new Collider[12];
     readonly WaterSearchParameters[] search = new WaterSearchParameters[7];
     readonly WaterSearchResult[] found = new WaterSearchResult[7];
@@ -202,7 +202,7 @@ public class Boat : MonoBehaviour
             if (beat == HullSim.Beat.Catch) { Drop(at, 1, 0.8f * hard); Spray(at, hard > 0.7f ? 2 : 1); Dipped?.Invoke(at, hard); }
             if (beat == HullSim.Beat.Drive) Worked?.Invoke(oars[i].position, hard);
             if (beat == HullSim.Beat.Return && wet[i] > 0) Worked?.Invoke(oars[i].position, 0.45f * hard);
-            if (beat == HullSim.Beat.Lift) { Drop(at, 1.5f, 1.1f * hard); Lifted?.Invoke(at, hard); wet[i] = 1; drip[i] = 0.15f; }
+            if (beat == HullSim.Beat.Lift) { Drop(at, 1.5f, 1.1f * hard); Lifted?.Invoke(at, hard); wet[i] = 1; }
         }
     }
 
@@ -213,18 +213,22 @@ public class Boat : MonoBehaviour
     {
         for (int i = 0; i < 2; i++)
         {
+            var going = (blades[i] - before[i]) / Mathf.Max(dt, 1e-4f);
+            before[i] = blades[i];
             if (Sim.Oars[i].Dip > 0.1f) { if (Sim.Now != HullSim.Beat.Lift) wet[i] = 0; continue; }
             if (wet[i] <= 0) continue;
             wet[i] -= dt / 2.2f;
-            if ((drip[i] -= dt) > 0) continue;
-            drip[i] = Mathf.Lerp(0.5f, 0.1f, wet[i]) * Random.Range(0.7f, 1.4f);
-            // From the lower edge of the blade, in quick drops first and single ones later.
-            var from = blades[i] + oars[i].forward * Random.Range(-0.2f, 0.22f) + Vector3.down * 0.02f;
-            if (life) life.Get<Rings>()?.Drip(from);
-            if (Random.value > 0.45f) continue;
-            var at = new Vector3(from.x, water.transform.position.y, from.z);
-            Drop(at, 0.3f, 0.25f);
-            Dripped?.Invoke(at, 0.4f + 0.6f * wet[i]);
+            // Water runs off the lower edge of the blade: it pours at first, and within a second only single drops are left. They go on the way the blade went.
+            float pour = wet[i] * wet[i] * wet[i], often = Mathf.Lerp(2, 220, pour);
+            for (float n = often * dt; n > Random.value; n--)
+            {
+                var from = blades[i] + oars[i].forward * Random.Range(-0.2f, 0.22f) + Vector3.down * 0.02f;
+                if (life) life.Get<Rings>()?.Drip(from, going, 0.5f + 0.3f * pour);
+                if (Random.value * often > 4) continue; // of the pouring only some leave a ring
+                var at = new Vector3(from.x, water.transform.position.y, from.z);
+                Drop(at, 0.3f, 0.25f);
+                Dripped?.Invoke(at, 0.4f + 0.6f * wet[i]);
+            }
         }
 
         // Bow wave and wake stand still in the boat's own space, so one picture that comes and goes with the speed is enough.

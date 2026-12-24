@@ -122,8 +122,8 @@ public class Rings : Creature
         }
     }
 
-    /// A single drop that falls from a wet thing.
-    public void Drip(Vector3 from) => spray.Emit(new ParticleSystem.EmitParams { position = from, velocity = Vector3.down * 0.1f }, 1);
+    /// A single drop that falls from a wet thing, which moved `way`.
+    public void Drip(Vector3 from, Vector3 way = default, float heft = 1) => spray.Emit(new ParticleSystem.EmitParams { position = from, velocity = way + Vector3.down * 0.1f, startSize = Random.Range(0.003f, 0.009f) * heft }, 1);
 
     /// Water torn off by something drawn fast along the surface, going `way` at `speed`: a line (`size` 1), or the back of a fish (more).
     public void Cut(Vector3 at, Vector3 way, float speed, float size)

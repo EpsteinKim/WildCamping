@@ -109,6 +109,25 @@ public static partial class HandsCheck
         }
     }
 
+    /// `Judge`: what is laid beside photographs: each rod at rest and wound, five fish in the hand, the match. The stone is in `Grill`.
+    static void Judge()
+    {
+        Directory.CreateDirectory(folder);
+        foreach (var way in new[] { Tackle.Float, Tackle.Fly, Tackle.Lure })
+            Run(() =>
+            {
+                Take(way); Step(2); Look($"{way} 쉬기", () => Step(1));
+                angler.Reel = true;
+                Look($"{way} 감기", () => Step(1.5f)); Look($"{way} 감기 (이어서)", () => Step(0.2f));
+            });
+        Run(() => { foreach (var (kind, kg) in new[] { ("피라미", 0.02f), ("붕어", 0.3f), ("산천어", 0.3f), ("무지개송어", 0.8f), ("잉어", 2.8f) }) { Land(kind, kg); Look($"{kind} {kg} kg", () => Step(3)); Step(6); } });
+        Camp();
+        camper.fire.Feed(Object.Instantiate(camper.fire.logShapes[0], Hearth + Vector3.up * 0.5f, Quaternion.identity).transform);
+        player.GetComponent<Pouch>().Put(Food.Twigs);
+        Stand(Hearth + new Vector3(-0.9f, 0, -0.9f), Hearth + Vector3.up * 0.2f); Play(1.5f);
+        Look("성냥 긋기", () => Play(0.95f, use: true)); Look("성냥에 불이 붙음", () => Play(0.32f)); Look("성냥 옮기기", () => Play(0.5f)); Look("잔가지에 대기", () => Play(0.9f));
+    }
+
     /// `Gives`: fish and finds into the pot, twigs under the wood and berries into the mouth, step by step.
     static void Gives()
     {

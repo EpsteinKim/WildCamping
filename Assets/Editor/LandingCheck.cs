@@ -787,11 +787,12 @@ public static class LandingCheck
     }
 
     /// From the moment the hand is open: a trout and a crucian for 3.2 s each, every 0.2 s, to lay beside film. Logs/landing/<n>/off-*.jpg
-    public static void SwimsOff() => Off(("산천어", "masu", 0.2f), ("무지개송어", "trout", 0.45f));
-    public static void SwimsOffOthers() => Off(("잉어", "carp", 3.5f), ("피라미", "minnow", 0.06f));
-    static void Off(params (string, string, float)[] which)
+    public static void SwimsOff() => Off(false, ("산천어", "masu", 0.2f), ("무지개송어", "trout", 0.45f));
+    public static void SwimsOffOthers() => Off(false, ("잉어", "carp", 3.5f), ("피라미", "minnow", 0.06f));
+    public static void SwimsOffGrey() => Off(true, ("무지개송어", "trout", 0.45f), ("잉어", "carp", 3.5f));
+    static void Off(bool grey, params (string, string, float)[] which)
     {
-        double noon = Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0); // its shadow on the stones is half of what the eye follows
+        double noon = Noon(w => (grey ? w.Cloud > 0.8f : w.Sun > 0.9f && w.Cloud < 0.1f) && w.Wet == 0); // its shadow on the stones is half of what the eye follows
         Open(noon); Wildlife.Hour = () => 12; Save.Clock = () => noon;
         var life = Object.FindAnyObjectByType<Wildlife>();
         life.water.decalRegionAnchor = cam.transform;
@@ -817,6 +818,7 @@ public static class LandingCheck
                 {
                     for (float t = 0; t < 0.2f; t += 1 / 60f) { Step(1 / 60f); life.Get<Rings>().Tick(1 / 60f); }
                     var off = fish.transform.position - from;
+                    Debug.Log($"LANDING paint {model}: gleam {Of<float>(angler, "gleam"):0.00}, sun {Weather.Now.Sun:0.00}, raise {Day.Raise:0.00}, {string.Join(" ", fish.GetComponentsInChildren<Renderer>().Select(r => $"{r.name} {r.sharedMaterials[0].GetColor("_BaseColor").g:0.00} coat {r.sharedMaterials[0].GetFloat("_CoatMask"):0.00}"))}");
                     Debug.Log($"LANDING off {model} {Of<float>(angler, "letting") - free:0.0} s: {off.magnitude / fish.Length:0.0} lengths of {fish.Length:0.00} m, sunk {-off.y:0.00} m, {Vector3.Distance(fish.transform.position, cam.transform.position):0.0} m from the eye, heads {Vector3.SignedAngle(cam.transform.forward, fish.transform.forward, Vector3.up):0} deg, leans {fish.Leans:0}");
                 });
             }

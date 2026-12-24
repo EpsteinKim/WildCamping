@@ -155,12 +155,18 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
         // What lies on the needles (0.85, FloorBuilder) is raised by night as they are (Ground.hlsl), or heaps lay there like holes and branches like cracks.
         float lift = _Thickness > 0.8 ? pow(2.3, saturate(2 - 2 * SkyShare())) * lerp(1, 0.5, Wet(GetAbsolutePositionWS(posInput.positionWS))) : 1; // and darkens in the rain as they do: dry, it lay there like a pink film
         if (_Thickness > 0.8) surfaceData.specularOcclusion *= 0.2; // its shine was a blue film on them, under a grey sky and in the shade at noon, which the needles beside them do not have (Ground.hlsl)
-        float3 bare = max(surfaceData.baseColor, 0.002);
+        float3 bare = max(surfaceData.baseColor, 0.002), trunk = builtinData.bakeDiffuseLighting;
         surfaceData.baseColor *= lift;
         bool rind = input.texCoord0.x > 0.75 && input.texCoord0.y < 0.25; // the bark in that picture (make_floor.py, TILES): roots keep the colour of their trunk
         if (_Thickness > 0.8 && !rind) { surfaceData.baseColor = lerp(surfaceData.baseColor, Luminance(surfaceData.baseColor) * float3(1.3, 0.96, 0.6), 0.6 * saturate(8 * bare.r / bare.g - 7)) + float3(0.0040, 0.0046, 0.0035) * ByDay() * (1 - _Wetness); builtinData.bakeDiffuseLighting *= FloorGlow(); } // lit as the needles round them (Ground.hlsl), or they were red blots
         builtinData.bakeDiffuseLighting *= surfaceData.baseColor / bare;
         GreyAtNight(surfaceData, builtinData);
+        // A root is the bark of the trunk over it: what the floor's brown tint (FloorBuilder), its light (LeafLight.hlsl) and its rain take from it is given back, except to what lies in the litter, fallen boughs and the ends of the roots.
+        float4x4 lies = GetObjectToWorldMatrix();
+        float root = _Thickness > 0.8 && rind ? smoothstep(0.03, 0.08, dot(input.positionRWS - lies._m03_m13_m23, normalize(lies._m01_m11_m21))) : 0;
+        surfaceData.baseColor = lerp(surfaceData.baseColor, bare * float3(2.3, 2.71, 2.73), root);
+        builtinData.bakeDiffuseLighting = lerp(builtinData.bakeDiffuseLighting, trunk * float3(2.3, 2.71, 2.73) * Crowded() / (FloorShare() * FloorGlow()), root);
+        surfaceData.specularColor *= 1 - root;
     }
 }
 #define GetSurfaceAndBuiltinData GetBarkAndBuiltinData

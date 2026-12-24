@@ -214,7 +214,7 @@ public class Camper : MonoBehaviour
         if (use && meal < 0 && sit is 0 or 1) { if (chore) chore.Use(spot); else Use(spot); }
         foreach (var c in chores) c.Tick(dt, new Chore.Press { spot = spot, hold = turn, leave = leave, pouch = tab, flask = thermos, push = push, roll = roll });
 
-        warming.Tick(dt, seat && sit == 1 && (fire.transform.position - eye.position).sqrMagnitude < 9 && fire.Sim.Lit && Warmth.ColdAt(eye.position.y) > 0.1f && HandsFree && !(angler && angler.Thrown), eye, fire, Held);
+        warming.Tick(dt, seat && sit == 1 && (fire.transform.position - eye.position).sqrMagnitude < 9 && Chilly && HandsFree && !(angler && angler.Thrown), eye, fire, Held);
         if (fetches && !seat)
         {
             fetches = false;
@@ -253,10 +253,10 @@ public class Camper : MonoBehaviour
         return kind switch
         {
             CampSpot.Kind.Fire when !fire.Sim.Lit => fire.Sim.Logs.Count > 0 ? Dry ? bag.Count > 0 ? rested != null ? "E  불 붙이기. 불이 붙으면 굽던 물고기를 마저 굽습니다" : "E  불 붙이기. 불이 붙으면 가방의 물고기를 굽습니다" : "E  불 붙이기" : "E  불 붙이기. 숲에서 마른 가지를 주워 오면 더 잘 붙습니다" : Bare ? "장작이 없습니다. 도끼로 통나무를 쪼개세요" : "장작이 없습니다. 장작더미를 보고 E로 가져와 넣으세요",
-            CampSpot.Kind.Fire when fire.Sim.Logs.Count == 0 && Dying => "불이 잦아듭니다. 장작을 더 넣으세요" + (bag.Count > 0 ? "   " + Roasting : seat ? "   E  일어나기" : ""),
+            CampSpot.Kind.Fire when fire.Sim.Low => (Bare ? "장작이 거의 다 탔습니다. 도끼로 통나무를 쪼개 넣으세요" : "장작이 거의 다 탔습니다. 장작더미에서 가져와 넣으세요") + (bag.Count > 0 ? "   " + Roasting : seat ? "   E  일어나기" : ""),
             CampSpot.Kind.Fire when bag.Count > 0 => Roasting,
             CampSpot.Kind.Wood => Bare ? "장작더미가 비었습니다. 도끼로 통나무를 쪼개면 다시 쌓입니다" : bag.Count > 0 && !fire.Sim.Lit && fire.Sim.Logs.Count == 0 ? "E  장작 들기. 모닥불에 넣고 불을 붙이면 물고기를 굽습니다" : "E  장작 들기",
-            CampSpot.Kind.Seat => "E  앉기",
+            CampSpot.Kind.Seat => Chilly && (fire.transform.position - spot.transform.position).sqrMagnitude < 9 ? "E  앉기. 앉으면 불에 손을 녹입니다" : "E  앉기",
             _ => seat ? "E  일어나기" : "",
         };
     }
@@ -267,12 +267,15 @@ public class Camper : MonoBehaviour
     {
         if (holdAge < 9) return "아래쪽이 익으면 왼쪽 버튼을 길게 눌러 꼬치를 뒤집습니다   휠  들기, 낮추기";
         if (Cooking.Is == Doneness.Right) return atFire && fire.Sim.Lit ? Cooking.Line(downLeft, true) : "다 익었습니다   E  먹기";
-        if (atFire) return !fire.Sim.Lit ? "불이 꺼졌습니다   E  꼬치 내려놓기" : cool <= 12 ? Cooking.Line(downLeft, true) : Cold;
+        if (atFire) return !fire.Sim.Lit ? "불이 꺼졌습니다   E  꼬치 내려놓기" : cool <= 12 ? Cooking.Line(downLeft, true, Almost) : Cold;
         if (Cooking.Is == Doneness.Burnt) return "탔습니다   E  그래도 먹기";
         var way = fire.transform.position - transform.position;
         int side = Mathf.RoundToInt(Vector3.SignedAngle(transform.forward, new Vector3(way.x, 0, way.z), Vector3.up) / 90) & 3;
         return Elsewhere[side * 4 + (!fire.Sim.Lit || Dying ? 2 : 0) + (Far ? 1 : 0)];
     }
+
+    /// When to turn it by what is seen of it, the eye and the brown at the rim (Heat.hlsl: both are there when the side down is done). Without the guide it is thought once, until it has been turned in time.
+    static string Almost => Settings.Now.guide > 0 ? "거의 익음. 눈이 하얘지고 갈색이 옆구리로 번져 오르면 뒤집을 때" : Hint.Told("turn by eye") ? "아래쪽: 거의 익음" : "눈이 하얘지고 갈색이 옆구리로 오르면 뒤집자";
 
     const string NoHeat = "불이 약해 잘 익지 않습니다   E  꼬치를 내려놓고, 장작더미에서 장작을 가져와 넣으세요";
     /// Why the side down does not get hot, and what helps: a sinking fire is first followed down with the wheel, then fed.
@@ -316,6 +319,8 @@ public class Camper : MonoBehaviour
     }
 
     /// Too low to cook on wherever the stick is held: it wants wood.
+    /// Cold enough to hold the hands to the fire, and it burns.
+    bool Chilly => fire.Sim.Lit && Warmth.ColdAt(eye.position.y) > 0.1f;
     bool Dying => fire.Sim.Flame < 0.15f && fire.Sim.Coals < 0.5f;
 
     /// There is kindling under the logs or in the pouch.
@@ -450,7 +455,7 @@ public class Camper : MonoBehaviour
     void Roast(float dt, bool turn, float push, bool atFire)
     {
         holdAge += dt;
-        if (turn && !turning && meal < 0) Turned?.Invoke();
+        if (turn && !turning && meal < 0) { Turned?.Invoke(); if ((downLeft ? Cooking.Left : Cooking.Right).Cooked > 0.56f) Hint.First("turn by eye"); }
         turning = turn;
         spinSpeed += ((turn && meal < 0 ? 130 : 0) - spinSpeed) * (1 - Mathf.Exp(-7 * dt));
         spin += spinSpeed * dt;

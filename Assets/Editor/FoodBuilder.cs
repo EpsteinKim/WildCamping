@@ -168,7 +168,8 @@ public static class FoodBuilder
         // As a fillet shows them: arcs from the side line that curve back towards the tail as they go up to the back and down to the belly, close
         // together and uneven (not a W across it, which read as printed cloth).
         float w = Mathf.Abs(v + 0.05f);
-        float a = u * 14 + 2.5f * u * u + 2.2f * Mathf.Pow(Mathf.Min(w, 1), 1.6f) + 0.7f * Noise(u * 3, v * 0.7f) + 0.35f * Noise(u * 9, v * 3), row = Mathf.Floor(a);
+        // Many thin slanting lines, a shallow V pointing forward at the side line (photograph of a raw trout fillet): fourteen wide arcs read as tree rings.
+        float a = u * 30 + 6 * w + 1.2f * w * w + 0.5f * Noise(u * 3, v * 0.7f) + 0.25f * Noise(u * 12, v * 3), row = Mathf.Floor(a); // slanting about 50 degrees (with 1.6 they stood upright as a barcode)
         own = Mathf.Repeat(Mathf.Sin(row * 12.9898f) * 43758.5f, 1);
         // A thin white line of fat between the bands, not an even ridge.
         // Thin, uneven, and fading out towards the belly, where the flesh is thin and the lines lie under it.
@@ -291,7 +292,7 @@ public static class FoodBuilder
             // tail tapering (and a bitten end left open for Shell to close with flesh). Thinner, it lay as a flat plank from the cook's eye.
             float thick = 0.025f * At(deep, u) / most * Mathf.Lerp(0.16f, 1, Ease(-1, 0.45f, v)) * (1 - 0.2f * Ease(0.6f, 1, v));
             float ends = Mathf.Sqrt(Mathf.Clamp01(Mathf.Min(u / 0.06f, left < 1 ? 1 : (1 - u) / 0.03f)));
-            float rim = Mathf.Pow(Mathf.Max(0, 1 - Mathf.Pow(Mathf.Abs(v), 2.2f)), 0.6f) * ends;
+            float rim = Mathf.Pow(Mathf.Max(0, 1 - Mathf.Pow(Mathf.Abs(v), 2f)), 0.9f) * ends; // a rounded edge, not a wall cut square like a brick
             float x = side > 0 ? 0.4f * thick * rim : -0.6f * thick * rim + 0.0008f * Noise(u * 9, v * 4) * rim;
             var raw = new Vector3(x, y, z);
             // Cooked it shrinks, its ends rise on the flesh side and the flakes part on the cut face.

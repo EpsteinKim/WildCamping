@@ -218,7 +218,7 @@ public static class WorldBuilder
         water.scatteringColor = new Color(0.02f, 0.16f, 0.17f).linear;
         water.maxRefractionDistance = 0.6f;
         water.absorptionDistance = 12; // at 4 a fish 15 cm down and 4 m off was not to be seen: HDRP measures along the unbent line of sight and applies it twice
-        water.caustics = true;
+        water.caustics = false; // LightNet.hlsl draws them, the water asks for them itself (WaterLighting.compute)
     }
 
     static void Sun()
@@ -304,7 +304,7 @@ public static class WorldBuilder
         p.y = ground.SampleHeight(p) + Landscape.Bottom;
 
         var player = new GameObject("Player");
-        player.transform.SetPositionAndRotation(p + Vector3.up * 0.1f, Quaternion.Euler(0, -90, 0));
+        player.transform.SetPositionAndRotation(p + Vector3.up * 0.1f, Quaternion.Euler(0, -105, 0)); // a little south of west: straight west the first evening's sun stood in the middle of the first look
         var body = player.AddComponent<CharacterController>();
         body.height = 1.8f;
         body.center = Vector3.up * 0.9f;

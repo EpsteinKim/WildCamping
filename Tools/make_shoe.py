@@ -26,16 +26,22 @@ EYES = np.linspace(.148, .058, 7)
 def span(l): return np.linalg.norm(P(l, MID + .01) - P(l, MID - .01), axis=-1) / .02   # metres for one round, on top
 def lace(l, m): return P(l, MID + m / span(l))
 SHARE = .86   # the shoe's part of the picture; above it lace, then sock
-def tube(way, r, v0, squash=1.):
+def tube(way, r, v0, squash=.42):
     way = np.array(way); d = np.gradient(way, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]; a = np.cross(d, (0, 0, 1)); a /= np.linalg.norm(a, axis=1)[:, None] + 1e-9; b = np.cross(a, d); go = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))])
     v = [w + (x * math.cos(t) + y * math.sin(t) * squash) * r for w, x, y in zip(way, a, b) for t in np.arange(4) * math.pi / 2 + .785]; f, uv = [], []
     for i in range(len(way) - 1):
         for j in range(4): f.append((i * 4 + j, i * 4 + (j + 1) % 4, i * 4 + 4 + (j + 1) % 4, i * 4 + 4 + j)); uv += [(go[i] * 8 % 5, v0 + j * .01), (go[i] * 8 % 5, v0 + j * .01 + .01), (go[i + 1] * 8 % 5, v0 + j * .01 + .01), (go[i + 1] * 8 % 5, v0 + j * .01)]
     return v, f, uv
+def lumps(p, size, seed):
+    """Noise in space, not in the picture: towards the toe the picture narrows, and spots painted in it were drawn out to a black smear."""
+    q = p / size + seed * 7.3; i = np.floor(q).astype(np.int64); f = q - i; f = f * f * (3 - 2 * f); r = 0
+    for k in range(8):
+        d = np.array((k & 1, k >> 1 & 1, k >> 2)); j = i + d; h = np.sin(j @ np.array((127.1, 311.7, 74.7)) + seed) * 43758.5453; r = r + (h - np.floor(h)) * np.prod(np.where(d, f, 1 - f), -1)
+    return (r - .5) * 3.5
 def pictures():
     y, x = np.mgrid[0:N, 0:N]; s, along = (x + .5) / N, (y + .5) / N; l = C[0, 0] + np.clip(along / SHARE, 0, 1) * (C[-1, 0] - C[0, 0]); p = P(l, s); z = p[..., 2] - at(l, 4) + .038; m = (s - MID) * span(l); rng = np.random.default_rng(4); grain = rng.normal(size=(N, N))
     def soft(a, r): k = np.fft.fft2(a); fx = np.fft.fftfreq(N); return np.fft.ifft2(k * np.exp(-2 * (math.pi * r) ** 2 * (fx[:, None] ** 2 + fx[None] ** 2))).real
-    cloud = soft(grain, 14); cloud /= cloud.std(); fine = soft(grain, 1.2); fine /= fine.std(); up = s > SOLE
+    cloud = lumps(p, .022, 1) * .8 + lumps(p, .007, 2) * .6; rubbed = lumps(p, .012, 3) + .8 * lumps(p, .003, 4) + .5 * lumps(p, .0013, 5); fine = soft(grain, 1.2); fine /= fine.std(); up = s > SOLE
     edge = at(l, 5) + .0006 * cloud - z * 1.0; rubber = ~up | (edge > 0) | (l > .188 + .004 * np.cos(m * 60)); step = np.where(up & (l < .186), np.clip(edge / .0012, -9, 9), 9)
     wide = gap(l) + .0012 * (2 * abs((l / .005) % 1 - .5) * 2 - 1); open_ = (abs(m) < wide) & (l > .04) & (l < .158); collar = up & (l < .043) & (z > at(l, 3) - .0025) & (abs((s - MID) / (1 - SOLE)) < .5 - .30 * ramp(l, -.06, -.04) * 0 - .22)
     sew = np.zeros((N, N))
@@ -47,9 +53,9 @@ def pictures():
     col = np.ones((N, N, 3)) * c(118, 101, 84) * (1 + .12 * cloud + .05 * fine)[..., None]
     rim = np.clip(1 - abs(abs(m) - wide) / .003, 0, 1) * up * (l > .04) * (l < .158); col *= (1 - .35 * rim)[..., None]; col[open_] = c(74, 70, 58) * (1 + .1 * cloud[open_])[:, None]; col = col * (1 - .3 * sew[..., None]) + c(196, 180, 150) * .45 * sew[..., None]
     col = col * (1 - .85 * hole[..., None]); col *= (1 - .45 * np.clip(1 + step / 2.5, 0, 1) * ~rubber)[..., None]
-    dust = np.clip(.35 + .3 * cloud + .5 * ramp(l, .15, .2) + .25 * np.clip(1 - z / .012, 0, 1), 0, 1); black = c(25, 25, 26) * (1 - .22 * dust)[..., None] + c(120, 112, 102) * (.22 * dust)[..., None]; col[rubber] = black[rubber]; col[collar] = c(36, 38, 42)
-    rough = np.where(rubber, .62 + .25 * dust, .92); high = np.where(rubber, .0012, 0) - .001 * open_ - .0004 * sew + .00004 * fine * ~rubber + .00009 * cloud - .0006 * hole
-    la = along > SHARE; so = along > .95; col[la] = c(64, 52, 42); braid = np.sin((s * 5 * 24 + along * 100 * 2) * math.pi) * np.sin((s * 5 * 24 - along * 100 * 2) * math.pi); col[la] *= (1 + .35 * braid[la])[:, None]; high[la] = .0003 * braid[la]; col[so] = c(36, 38, 42) * (1 + .15 * np.sin(s[so] * 400))[:, None]; high[so] = .0002 * np.sin(s[so] * 400); rough[la] = .85; rough[so] = .95
+    dust = np.clip(.35 + .3 * cloud + .5 * ramp(l, .15, .2) + .25 * np.clip(1 - z / .012, 0, 1), 0, 1); scuff = ramp(rubbed + 1.6 * ramp(l, .165, .215) + 1.1 * np.clip(1 - z / .010, 0, 1), 1.3, 2.6) * up; black = c(30, 30, 31) * (1 - .30 * dust)[..., None] + c(120, 112, 102) * (.30 * dust)[..., None]; black += (c(128, 122, 114) - black) * (.42 * scuff)[..., None]; col[rubber] = black[rubber]; col[collar] = c(36, 38, 42)
+    rough = np.where(rubber, .62 + .25 * dust + .1 * scuff, .92); high = np.where(rubber, .0012, 0) - .001 * open_ - .0004 * sew + .00004 * fine * ~rubber + .00009 * cloud - .0006 * hole - .00012 * scuff * rubber
+    la = along > SHARE; so = along > .95; col[la] = c(158, 146, 122); braid = np.sin((s * 5 * 24 + along * 100 * 2) * math.pi) * np.sin((s * 5 * 24 - along * 100 * 2) * math.pi); col[la] *= (1 + .35 * braid[la])[:, None]; high[la] = .0003 * braid[la]; col[so] = c(36, 38, 42) * (1 + .15 * np.sin(s[so] * 400))[:, None]; high[so] = .0002 * np.sin(s[so] * 400); rough[la] = .85; rough[so] = .95
     du = np.linalg.norm(P(l, s + .002) - P(l, s - .002), axis=-1) / .004 / N + 2e-5; dv = (C[-1, 0] - C[0, 0]) / SHARE / N; du[la] = 1 / 40 / N * 5; high = soft(high, .6)
     gx, gy = (np.roll(high, -1, 1) - np.roll(high, 1, 1)) / 2 / du, (np.roll(high, -1, 0) - np.roll(high, 1, 0)) / 2 / dv; n = np.stack([-gx, -gy, np.ones_like(gx)], -1); n[..., :2] = np.clip(n[..., :2], -1.2, 1.2); n /= np.linalg.norm(n, axis=-1, keepdims=True)
     shade = np.clip(1 - .35 * rim - .5 * hole - .3 * open_, 0, 1)
@@ -64,10 +70,10 @@ def model():
         nonlocal F, U; a, b, c = t; q = np.array(a); mid = q.mean(0); inside = sum(np.dot(q[p[0]] - mid, np.cross(q[p[1]] - mid, q[p[2]] - mid)) for p in b) < 0
         if inside: k = 0; e = []; [(e.extend(c[k:k + len(p)][::-1]), k := k + len(p)) for p in b]; b, c = [p[::-1] for p in b], e
         F = F + [tuple(i + len(V) for i in p) for p in b]; V.extend(a); U = U + c
-    r = .0021
+    r = .0031   # a flat woven lace 5 mm wide, pale: dark ones on the dark tongue were a broken zigzag
     for i in range(len(EYES) - 1):
         for side in (1, -1):   # from an eyelet to the next one on the other side; one lies over the other in the middle
-            q = np.linspace(0, 1, 5); l = EYES[i] + (EYES[i + 1] - EYES[i]) * q; m = side * (1 - 2 * q) * (gap(l) + .0042); lift = np.array((-.001, .0025, .0042 if side > 0 else .0018, .0025, -.001)); add(tube(lace(l, m) + out(l, np.full(5, MID)) * lift[:, None], r, SHARE + .02))
+            q = np.linspace(0, 1, 7); l = EYES[i] + (EYES[i + 1] - EYES[i]) * q; m = side * (1 - 2 * q) * (gap(l) + .0046); lift = np.interp(q, (0, .12, .5, .88, 1), (-.0012, .0022, .0042 if side > 0 else .0020, .0022, -.0012)); add(tube(lace(l, m) + out(l, np.full(7, MID)) * lift[:, None], r, SHARE + .02))
     knot = lace(EYES[-1], 0) + out(EYES[-1], MID) * .005
     for side in (1, -1):   # the bow lies to both sides over the instep, its ends hang towards the toe
         for reach, wide, turns in ((.042, .012, True), (.05, 0, False)):

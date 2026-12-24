@@ -84,7 +84,7 @@ public static class RainBuilder
     }
 
     /// Rock, dead wood, the cliff, the hut and what stands around the camp darken and shine. The terrain reads _Wetness itself.
-    static void Soakable()
+    internal static void Soakable()
     {
         var wet = Shader.Find("WildCamping/Wet");
         var dry = new[] { "far", "card", "twig", "page", "tackle", "wick", "flame", "glow", "glass", "spill", "blanket", "stove", "camp_bag", "camp_pillow", "camp_mat", "Ground", "Distant", "rain_" };

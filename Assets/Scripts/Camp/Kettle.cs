@@ -261,7 +261,7 @@ public class Kettle : Chore
         // Between spoonfuls the bowl waits at the lower edge of the view; it comes up for the ladle and for each spoonful.
         float raised = act == Act.Ladle ? 1 : act == Act.Sip ? Ease(0, 0.4f, t) * (1 - Ease(0.95f, 1.5f, t)) : 0;
         (camper.Held[0], camper.Held[1]) = (onBowl, onSpoon);
-        bowlHeld.Hold(dt, away ? new Vector3(-0.2f, -0.75f, 0.35f) : Vector3.Lerp(new Vector3(-0.1f, -0.4f, 0.46f), new Vector3(-0.05f, -0.27f, 0.37f), raised), Quaternion.Euler(0, 20, 0), 0.5f);
+        bowlHeld.Hold(dt, away ? new Vector3(-0.2f, -0.75f, 0.35f) : Vector3.Lerp(new Vector3(-0.17f, -0.4f, 0.44f), act == Act.Ladle ? new Vector3(-0.25f, -0.31f, 0.34f) : new Vector3(-0.13f, -0.28f, 0.35f), raised), Quaternion.Euler(0, 20, 0), 0.5f); // while it is filled beside the fire: before the body the fingers were in the flames
         var inBowl = bowl.TransformPoint(0.012f, 0.032f, -0.008f);
         if (act == Act.Ladle)
         {

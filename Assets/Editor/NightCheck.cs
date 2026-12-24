@@ -85,6 +85,25 @@ public static class NightCheck
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The shore as one mostly finds it, the float 15 m out: under a dry closed sky at 10:00, and in rain at 15:00. A run each: rain stays in the pictures after it.
+    public static void Grey() => Common("grey-cloud", 10, s => s.Cloud > 0.7f && s.Wet <= 0 && s.Rain <= 0);
+    public static void Wet() => Common("grey-rain", 15, s => s.Rain > 0.6f);
+
+    static void Common(string name, float hour, System.Func<Weather.Sky, bool> sky)
+    {
+        Open(name, hour, _ => true, true, false);
+        AtShore(); Cast(15);
+        double clock = Enumerable.Range(2, 400).Select(d => d * 24 + (double)hour).First(c => sky(Weather.At(c, Rain.Late(cam.transform.position)))); // rain comes to the lake earlier or later than to the camp
+        moment = name;
+        Save.Clock = () => clock;
+        Object.FindAnyObjectByType<Day>().Show(clock);
+        for (int i = 0; i < 60; i++) { angler.Tick(Dt); hands.Draw(Dt); }
+        TreeCheck.TellRain(cam);
+        Shot("shore");
+        Debug.Log($"NIGHT {name}: day {clock / 24:0.0}, rain {Weather.Now.Rain:0.00}, cloud {Weather.Now.Cloud:0.00}");
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
     static void At(Day day, string name, float hour, System.Func<float, bool> moon, bool cloud)
     {
         moment = name;
@@ -360,7 +379,7 @@ public static class NightCheck
             Save.Clock = () => clock;
             day.Show(clock);
             Stand(On(new Vector3(1110, 0, 130)), 45, 14);
-            player.GetComponent<Bounce>().Refresh();
+            HandsCheck.Settle(cam, player); // or the eye is still adapted to the picture before, and the hand comes out black
             Shot("hands");
         }
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));

@@ -8,7 +8,7 @@ FoodBuilder turns them into its own frame (flesh to -x, skin to +x, head to +z) 
 blender --factory-startup -b -P Tools/make_fillets.py -- <folder with trout.fbx, trout_d.jpg, trout_n.jpg, crucian...> Assets/Art/Camp"""
 import bpy, bmesh, sys, os
 import numpy as np
-from mathutils import Vector
+from mathutils import Vector, Matrix
 args = sys.argv[sys.argv.index('--') + 1:]
 src, out = os.path.abspath(args[0]), os.path.abspath(args[1])
 SIZE = 512
@@ -28,6 +28,23 @@ def cut(bm, co, no, keep_front):
     edges = [e for e in r['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
     for f in bmesh.ops.holes_fill(bm, edges=edges, sides=0)['faces']: f.material_index = 1
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if f.material_index == 1 and len(f.verts) > 3], quad_method='BEAUTY', ngon_method='BEAUTY')
+
+def mend(bm):
+    """No face without area, and none whose UV is a point or a line (check_asset): the caps at the cuts got one u all over (flesh_uv runs along
+    the length). Such a face gets a tiny flat mapping of its own round the UV it had, so it still samples the same texels."""
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges[:])
+    bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method='BEAUTY', ngon_method='BEAUTY')  # judged as triangles (check_asset)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_area() <= 1e-6 * max(e.calc_length() for e in f.edges)], context='FACES')  # needles too, as check_asset counts them (here before scaling)
+    uv = bm.loops.layers.uv.active
+    mended = 0
+    for f in bm.faces:
+        q = [l[uv].uv.copy() for l in f.loops]
+        area = abs(sum(q[i].x * q[i - 1].y - q[i - 1].x * q[i].y for i in range(len(q)))) / 2
+        if area > 1e-7: continue
+        c = sum(q, Vector((0, 0))) / len(q)
+        for l, o in zip(f.loops, ((0, 0), (0.001, 0), (0, 0.001))): l[uv].uv = (c.x + o[0], c.y + o[1])  # a sliver of a texel, never flat
+        mended += 1
+    return mended
 
 def fillet(kind, head_cut, tail_cut):
     me, fins = body(kind)
@@ -100,16 +117,22 @@ def fillet(kind, head_cut, tail_cut):
     bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.object.modifier_apply(modifier='d')
     bm = bmesh.new(); bm.from_mesh(o.data); bpy.data.objects.remove(o)
     uv = bm.loops.layers.uv.active
+    print('MENDED', kind, mend(bm))
     atlas(kind, bm, uv, box)
     objs = []
+    full_len = abs(head - tail)
     for left in (1.0, 0.64, 0.34):
         b = bm.copy()
         if left < 1:
             cut(b, (0, tail + (head - tail) * left, 0), (0, sign, 0), True)
             for f in b.faces:
                 if f.material_index == 1: flesh_uv(f, b.loops.layers.uv.active)
+            mend(b)
         name = f'fillet_{kind}_{round(left * 100)}'
         m = bpy.data.meshes.new(name); b.to_mesh(m); b.free()
+        # At the size it has in the game (FoodBuilder.FilletLong, 16.5 cm for the whole one): FoodBuilder scales it so anyway, and check_asset
+        # reads the picture's density at this size.
+        m.transform(Matrix.Scale(0.165 / full_len, 4))
         o = bpy.data.objects.new(name, m); bpy.context.scene.collection.objects.link(o); objs.append(o)
         print('FILLET', name, sum(len(p.vertices) - 2 for p in m.polygons), 'triangles', tuple(round(d, 3) for d in o.dimensions))
     bpy.ops.object.select_all(action='DESELECT')

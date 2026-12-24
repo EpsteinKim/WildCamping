@@ -2,9 +2,11 @@
 import os,re,sys; sys.path.insert(0,os.environ['HANDS_CODE'])
 from trace import *
 OPEN=dict(finger=(5,6,6,6),thumb=(.12,.12,6,6,6,10))
-def lying(h,w):  # a small fish across the fingers of one hand, the tips up its near side
-    A={('index',1):.5,('middle',1):.6,('ring',1):.6,('little',1):.5,('middle',2):1,('ring',2):1,('little',2):1,('index',2):.6,'palm':.8,('thumb',2):.5}
-    return settle('small',h,w,.42,A,sides=[(n,3,(-1,0,0),.3) for n in ('middle','ring','little')])
+def lying(h,w):  # a small fish on the fingers of the left hand as its owner sees it: the thumb along its back, two fingers out from under the belly, the tips of the last two up its near side
+    A={('index',1):.5,('middle',1):.6,('ring',1):.6,('ring',2):1,('little',2):1,('thumb',2):.8,'palm':.5}
+    # Up in the fork of the thumb: by the pads alone there was a dark hollow of 14 mm over a slim one's back. A small or a deep one lies lower, or the forefinger comes over its snout.
+    fork=np.interp(h,(.018,.026),(.2,1))*np.interp(w/h,(.55,.72),(1,.35)); A.update({('thumb',0):.5*fork,('thumb',1):1.5*fork})
+    return settle('perch',h,w,.42,A,W=(0,-.008*fork,0),sides=[(n,3,(-1,0,0),.3) for n in ('ring','little')])
 def under(h,w):  # a bigger one along the hand's way under the belly: the palm below it, the fingers up its far side, the thumb along the near one towards the head
     # As in the photograph `belly`, but the hand further under: there the last two fingers show below the fish, which from above looks like a hand held out beside it.
     # Its tip stays near: held out along the fish it came to the gills, and into the flank of one that is thick there. On a big one it lies low.
@@ -33,7 +35,7 @@ if __name__=='__main__':
     for name,key in (('FlyKnob','reel'),('Line','line')):  # what the photograph gave, as it is
         q=HELD[key]; g=Trace(dict(w=0,h=0,f=1.,C0=np.eye(3),c0=np.zeros(3),thing=Bar(.004,.01),T0=np.array(q['at']),W0=np.array(q['wrist']),natural=q['fingers']))
         t,n=re.subn(rf'(\b{name} = )Made\(new\(.*?\)(?=[,;]\n)',lambda m:m[1]+row(g,np.zeros(34)),t); assert n==1,name
-    for name,(make,sizes) in TABLE.items():
+    for name,(make,sizes) in ((n,TABLE[n]) for n in sys.argv[1:-1] or TABLE):  # held.py [tables] <Grips.cs>
         rows=[]
         for h,w in sizes: g,c,x=make(h,w); rows.append('        '+row(g,x)); print(name,h,round(c,1),flush=True)
         t,n=re.subn(rf'(\b{name}High = ){{.*?}}',lambda m:m[1]+'{ '+', '.join(f'{h:g}f' for h,_ in sizes)+' }',t); assert n==1,name

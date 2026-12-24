@@ -13,14 +13,21 @@ public class Rods : Chore
 
     Angler angler;
     int spare = -1;
+    Knotting knotting;
     bool bare;
+    float asked; // seconds the wheel's wish for a spare still holds: right after the loss the rod is not ready yet
 
-    void Awake() => angler = GetComponent<Angler>(); // Start asks it, and may come before Begin
+    void Awake()
+    {
+        angler = GetComponent<Angler>(); // Start asks it, and may come before Begin
+        if (!TryGetComponent(out knotting)) knotting = gameObject.AddComponent<Knotting>();
+    }
 
-    void Start() => Save.Part("rods", () => new List<int> { (int)angler.Way, spare, angler.Bare ? 2 : angler.Wooden ? 1 : 0 }, list =>
+    void Start() => Save.Part("rods", () => new List<int> { (int)angler.Way, spare, (angler.Bare ? 2 : 0) + (angler.Wooden ? 1 : 0), angler.Spares }, list =>
     {
         bool good = list is { Count: >= 2 } && Enum.IsDefined(typeof(Tackle), list[0]) && list[0] != list[1];
-        angler.TakeUp(good ? (Tackle)list[0] : Tackle.Float, true, good && list.Count > 2 && list[2] == 1, good && list.Count > 2 && list[2] == 2);
+        angler.TakeUp(good ? (Tackle)list[0] : Tackle.Float, true, good && list.Count > 2 && (list[2] & 1) != 0, good && list.Count > 2 && (list[2] & 2) != 0);
+        angler.Spares = good && list.Count > 3 ? Mathf.Clamp(list[3], 0, Angler.Pocket) : Angler.Pocket;
         spare = good && Enum.IsDefined(typeof(Tackle), list[1]) ? list[1] : -1;
         Lay((int)angler.Way);
         Hang(angler.Wooden);
@@ -37,7 +44,7 @@ public class Rods : Chore
 
     static int At(CampSpot spot) => Is(spot, CampSpot.Kind.Rod) ? spot.transform.GetSiblingIndex() : -1;
 
-    public override string Offer(CampSpot spot) => CanTie(spot) ? (Wood(spot) ? "E  나무 루어" : "E  스푼(쇠 숟가락) 루어") + (angler.Bare ? " 달기" : "로 바꿔 달기") : At(spot) switch { 0 => "E  찌낚싯대 들기   찌와 미끼로 기다린다", 1 => "E  플라이 낚싯대 들기   깃털 파리를 물에 띄운다", 2 => "E  루어 낚싯대 들기   가짜 물고기를 던져 감는다", _ => "" };
+    public override string Offer(CampSpot spot) => CanTie(spot) ? (Wood(spot) ? "E  나무 루어" : "E  스푼(쇠 숟가락) 루어") + (angler.Bare ? " 달기" : "로 바꿔 달기") + (angler.Spares < Angler.Pocket ? "   주머니의 여벌도 채웁니다" : "") : At(spot) switch { 0 => "E  찌낚싯대 들기   찌와 미끼로 기다린다", 1 => "E  플라이 낚싯대 들기   깃털 파리를 물에 띄운다", 2 => "E  루어 낚싯대 들기   가짜 물고기를 던져 감는다", _ => "" };
 
     public override void Use(CampSpot spot)
     {
@@ -54,6 +61,12 @@ public class Rods : Chore
     public override void Tick(float dt, Press press)
     {
         if (bare != angler.Bare && angler.Idle) Hang(angler.Wooden);
+        asked = press.push != 0 && angler.Bare && angler.Way == Tackle.Lure && camper.HandsFree ? 4 : asked - dt;
+        if (asked > 0 && angler.Idle)
+        {
+            asked = 0;
+            if (angler.Spares > 0) knotting.Begin(); else Hint.Say("주머니에 여벌이 없다. 새 루어는 야영지의 낚싯대 받침에 있다");
+        }
         if (Controls.Pressed(Key.Q) && Cursor.lockState == CursorLockMode.Locked) Swap();
     }
 

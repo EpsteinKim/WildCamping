@@ -20,11 +20,11 @@ near=np.exp(-((v-.06)/.07)**2)+.8*np.exp(-((v-.25)/.06)**2)+.07; flat=ramp(v,HEM
 for nu,nv,amp in ((9,26,.00055),(17,52,.00032),(34,110,.00014)):
     n=noise(nu,nv)+.4*noise(nu*2,nv*2); r=np.exp(-np.abs(n)*4.5); h+=amp*r*near*flat*np.clip(noise(5,11)+.6,0,1.4); wear+=.30*(r>.75)*(r-.75)*4*near*flat*.5
 # the folds that the game's coarse sleeve leaves out, from the simulated one
-sys.path.insert(0,os.environ['HANDS_CODE']); from coarse import PICK,HALF
-d=np.load(S+'/out/sleeve.npz'); sides,rings=int(d['sides']),int(d['rings']); w=d['v'].reshape(rings,sides,3); rad=np.hypot(w[...,0]-w[...,0].mean(1,keepdims=True),w[...,2]-w[...,2].mean(1,keepdims=True))
+sys.path.insert(0,os.environ['HANDS_CODE']); from coarse import PICK,HALF,eased,soft as few_
+d=np.load(S+'/out/sleeve.npz'); sides,rings=int(d['sides']),int(d['rings']); w=eased(d['v'],rings,sides).reshape(rings,sides,3); rad=np.hypot(w[...,0]-w[...,0].mean(1,keepdims=True),w[...,2]-w[...,2].mean(1,keepdims=True))
 yi=np.clip(v[:,0]/LONG*(rings-1),0,rings-1.001); xi=u[0]/ROUND*sides; i,j=yi.astype(int),xi.astype(int)%sides; p,q=(yi-i)[:,None],(xi%1)[None]; J=(j+1)%sides
 over=lambda a:(a[i][:,j]*(1-p)+a[i+1][:,j]*p)*(1-q)+(a[i][:,J]*(1-p)+a[i+1][:,J]*p)*q
-few=rad[PICK][:,::HALF]; few=np.stack([np.interp(np.arange(sides),np.arange(0,sides+1,HALF),np.append(x,x[0])) for x in few]); few=np.stack([np.interp(np.arange(rings),PICK,few[:,k]) for k in range(sides)],1)
+w=few_(w,rings,sides).reshape(rings,sides,3); few=np.hypot(w[...,0]-w[...,0].mean(1,keepdims=True),w[...,2]-w[...,2].mean(1,keepdims=True))[PICK][:,::HALF]; few=np.stack([np.interp(np.arange(sides),np.arange(0,sides+1,HALF),np.append(x,x[0])) for x in few]); few=np.stack([np.interp(np.arange(rings),PICK,few[:,k]) for k in range(sides)],1)
 def soft(a,s,t):   # blurred by s round the sleeve and t along it
     def g(s): n=int(3*s)+1; k=np.exp(-.5*(np.arange(-n,n+1)/s)**2); return n,k/k.sum()
     (n,k),(m,l)=g(s),g(t); a=sum(k[i+n]*np.roll(a,i,1) for i in range(-n,n+1)); b=np.pad(a,((m,m),(0,0)),'edge'); return sum(l[i]*b[i:i+a.shape[0]] for i in range(2*m+1))

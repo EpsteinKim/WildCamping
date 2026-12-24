@@ -2,7 +2,7 @@
 import bpy,sys,os,math,numpy as np
 from mathutils import Vector,Matrix
 S=os.environ['HANDS_WORK']; sys.path.insert(0,os.environ['HANDS_CODE']); from rig import *
-from coarse import PICK,HALF
+from coarse import PICK,HALF,eased,soft
 OUT=sys.argv[sys.argv.index('--')+1]
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 sc=bpy.context.scene; R=Rig(S+'/out/rig.npz'); uv=np.load(S+'/out/uv.npy').astype(np.float32)
@@ -43,7 +43,7 @@ def arm(side):
     skin.shape_key_add(name='Basis')
     for k,d in R.shapes.items(): s=skin.shape_key_add(name=k); s.data.foreach_set('co',(back(g+d[used])*m).astype(np.float32).ravel()); s.value=0
     # ---- the sleeve, from the grid of the simulated one: cloth.py puts what is lost into its picture
-    d=np.load(S+'/out/sleeve.npz'); w=d['v'].astype(float); n,r=int(d['sides']),int(d['rings']); rows=w.reshape(r,n,3); ax=rows.mean(1,keepdims=True)
+    d=np.load(S+'/out/sleeve.npz'); n,r=int(d['sides']),int(d['rings']); w=soft(eased(d['v'],r,n),r,n); rows=w.reshape(r,n,3); ax=rows.mean(1,keepdims=True)
     # the simulated arm was round, this one is not: the cloth goes outside of it, lining and all
     skin_v=back(R.v)
     for i in range(r):

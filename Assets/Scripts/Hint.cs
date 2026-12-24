@@ -41,6 +41,8 @@ public class Hint : MonoBehaviour
     public static void Explain(string text) { if (Self.waited != null && Self.Reading && Self.lessonAge < Early) told.Remove(Self.waited); Shown?.Invoke(text); Self.lesson = text; Self.waited = null; Self.lessonAge = 0; Self.lessonLife = Mathf.Clamp(2.5f + text.Length / 14f, Stays, 9); Self.enabled = true; }
 
     bool Reading => lessonAge < lessonLife;
+    /// An explanation is on screen, or covered for a moment: news that can wait should.
+    public static bool Teaching => self && self.Reading;
     /// An explanation has just come up.
     public static bool Explaining => self && self.Reading && self.lessonAge < 0.5f;
 

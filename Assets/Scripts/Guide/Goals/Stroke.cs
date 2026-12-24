@@ -39,6 +39,6 @@ public class Stroke
         (was, cast) = (back, casting);
         if (!casting || good >= Learnt) return Act.None;
         if (back) return lay > 0 || held > Enough ? Act.Loose : Act.Wait;
-        return length >= enough ? Act.Rest : since > 0.5f && straight > 0.8f && ahead > 2 ? Act.Again : Act.None;
+        return since < 0.5f || straight < 0.8f || ahead < 2 ? Act.None : length >= enough ? Act.Rest : Act.Again;
     }
 }

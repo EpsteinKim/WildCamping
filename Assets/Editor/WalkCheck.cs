@@ -345,20 +345,20 @@ public static class WalkCheck
         Shore(); Play(6);
         // Thrown, and nothing more done until it is asked for.
         Cast(); Soon(99); Play(10);
-        angler.Reel = true; Until(() => angler.Sim.LineLength < 1.3f, 60); angler.Reel = false; Play(9);
+        angler.Reel = true; Until(() => angler.Sim.LineLength < 1.6f, 60); angler.Reel = false; Play(3); Said("almost in"); angler.Reel = true; Play(1); angler.Reel = false; Play(9);
         if (Taken()) { Play(0.35f); Shot("r1-lure-takes"); }
         Until(() => angler.Pursuit == null, 5); angler.Reel = false; Play(3);
         if (Taken()) { Play(0.4f); Press(); Play(1); Land(); camper.TakeFish(); }
         TakeRod(1);
         Shore(); Play(4); Soon(99);
         // As the words say, and pressed again when they say so.
-        angler.Hold = true; Play(0.7f); Shot("r2-back");
-        Until(() => Beat == Stroke.Act.Loose, 4); Play(0.25f); Shot("r3-let-go");
+        angler.Hold = true; Play(0.7f); Said("back");
+        Until(() => Beat == Stroke.Act.Loose, 4); Play(0.25f); Said("let go");
         angler.Hold = false; Until(() => Beat == Stroke.Act.Again, 4); Play(0.25f); Shot("r4-again");
         angler.Hold = true; Play(0.5f); Until(() => Beat == Stroke.Act.Loose, 4); Play(0.25f); angler.Hold = false; Down(); Play(24);
         // Shaken to and fro, as one does who does not know.
         for (int i = 0; i < 3; i++) { Back(i == 0 ? 0.9f : 0.4f); if (i < 2) Play(0.4f); }
-        Down(); Shot("r5-heap"); Play(6);
+        Down(); Said("heap"); Play(6);
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
@@ -416,13 +416,14 @@ public static class WalkCheck
         Stand(new Vector3(mouth.x + 6, 0, mouth.y), new Vector3(pool.at.x, pool.level, pool.at.y)); Play(9); Said("at the mouth");
         Vector3 On(float up, float wide) => new(pool.at.x + side.x * wide - pool.along.x * up, pool.level, pool.at.y + side.y * wide - pool.along.y * up);
         Stand(On(-1, 1), On(9, 0)); Play(9); Shot("y1-pool");
-        angler.Hold = true; Play(0.2f); angler.Hold = false; Play(3);
-        Debug.Log($"WALK lure {angler.Sim.LineLength:0.0} m out, in water {angler.InWater}");
-        Soon(0); angler.Reel = true; Play(12); angler.Reel = false; Play(4);
+        if (Taken(0.2f)) { Play(0.35f); Shot("y2-lure-takes"); }
+        Until(() => angler.Pursuit == null, 5); angler.Reel = false; Play(3);
+        if (Taken(0.2f)) { Play(0.4f); Press(); Play(1); Land(); camper.TakeFish(); }
+        while (Angler.Catches.Count > 1) Angler.Catches.RemoveAt(Angler.Catches.Count - 1); // the brook's first fish is still to come
         angler.TakeUp(Tackle.Fly, true);
         Stand(On(-5, 1), On(4, 0)); Play(2); Soon(99);
-        Back(1.7f); Down(); Said("fly on the pool");
-        if (Taken()) { Play(0.5f); Shot("y2-takes"); }
+        Stroked(); Said("fly on the pool"); Play(24);
+        if (Taken()) { Play(0.5f); Shot("y3-fly-takes"); }
         Until(() => angler.Pursuit == null, 5); Play(4);
         if (Taken()) { Press(); Play(3); } // before it has closed its mouth
         if (Taken()) { Play(0.6f); Press(); Play(2); Land(); camper.TakeFish(); }
@@ -431,7 +432,7 @@ public static class WalkCheck
         Vector2 over = new Vector2(-fast.along.y, fast.along.x);
         over *= Mathf.Sign(Vector2.Dot(over, new Vector2(1033, 60) - fast.at));
         Stand(new Vector3(fast.at.x + over.x * 5, 0, fast.at.y + over.y * 5), new Vector3(fast.at.x - over.x * 2, fast.level, fast.at.y - over.y * 2)); Play(3); Soon(99);
-        Back(1.7f); Down(); if (Until(() => (float)Of(guide, "dragged") > 1.7f, 25)) Shot("y3-drags");
+        Stroked(); if (Until(() => (float)Of(guide, "dragged") > 1.7f, 25)) Said("drags");
         Play(20);
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
@@ -526,15 +527,35 @@ public static class WalkCheck
         Play(0.7f);
     }
 
-    /// Until a fish has the fly or the lure in its mouth, thrown again as often as needed.
-    static bool Taken()
+    /// One back and forward stroke, let go a little after the words say so.
+    static void Stroked()
+    {
+        angler.Hold = true;
+        for (float t = 0; t < 2.4f && Beat != Stroke.Act.Loose && !(Beat == Stroke.Act.None && t > 1.2f); t += Dt) Play(Dt * 0.5f);
+        Play(0.25f); angler.Hold = false; Down();
+    }
+
+    /// Until a fish has the fly or the lure in its mouth, thrown again as often as needed; the lure is wound with pauses, as the words say after the first has turned away.
+    static bool Taken(float load = 1)
     {
         for (int i = 0; i < 6; i++)
         {
             if (angler.Bare) angler.TakeUp(Tackle.Lure, true);
-            if (angler.Way == Tackle.Lure) { if (angler.Sim.LineLength < 8) { angler.Reel = true; Until(() => angler.Sim.LineLength < 1.3f, 40); angler.Reel = false; Play(1); Cast(); Play(2); } angler.Reel = true; }
-            else if (!angler.LineOut) { Back(1.7f); Down(); }
-            if (Until(() => { if (angler.Pursuit == null) Soon(0); return angler.Pursuit?.State == ChaseState.Taken || angler.Way == Tackle.Lure && angler.Sim.LineLength < 3; }, 25) && angler.Pursuit?.State == ChaseState.Taken) return true;
+            if (angler.Way == Tackle.Lure && angler.Sim.LineLength < 4)
+            {
+                angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 40); Play(0.2f); angler.Reel = false; Play(1);
+                angler.Hold = true; Play(load); angler.Hold = false; Play(2);
+            }
+            else if (angler.Way == Tackle.Fly) { Stroked(); Play(1); }
+            for (float t = 0; t < 40 && !(angler.Way == Tackle.Lure && angler.Sim.LineLength < 3); t += Dt)
+            {
+                if (angler.Pursuit?.State == ChaseState.Taken) { angler.Reel = false; return true; }
+                if (angler.Pursuit == null) Soon(0);
+                angler.Reel = angler.Way == Tackle.Lure && t % 2.1f < 1.4f && !angler.Sim.Stuck;
+                if (angler.Sim.Stuck && t % 1 < Dt) Press();
+                Play(Dt * 0.5f);
+            }
+            angler.Reel = false;
         }
         Debug.Log("WALK nothing took it");
         return false;

@@ -8,6 +8,7 @@ public static class Goals
     public struct Now
     {
         public bool cast, afloat, shallow, fight, held, bag, roasting, log, laid, bare, lit, ate, bait, night, slept, rod, boat, brook, riffle, nearing, hearth; // brook: at a deep pool of it; riffle: beside it where it is shallow; afloat: a line is out; shallow: it lies where nothing bites; fight: a fish is on the line; held: one is in the hands or on its way there; bag: a fish to cook, also the one over the fire; log: in the hands or on the fire; laid: on the fire; bare: none left on the pile; rod: another than the float rod was taken; brook: one stands by it; nearing: half way there; hearth: one stands at the fire
+        public bool lost; // the lure rod's line ends in nothing
         public bool nymph; // the sinking fly on its line
         public int way; // the rod in the hand, as Tackle has them: 0 the float, 1 the fly, 2 the lure
         public int fish, kinds, stream, dark; // caught: all, of how many kinds, in running water, by night
@@ -37,6 +38,7 @@ public static class Goals
     {
         ("fight", "", s => s.fight, _ => false, _ => "물고기 끌어오기", _ => "오른쪽 버튼  감기   세게 달아날 때는 손 떼기"),
         ("held", "", s => s.held, _ => false, _ => "잡은 물고기를 챙기거나 놓아주기", _ => "챙긴 물고기는 모닥불에서 구워 먹습니다"),
+        ("lure", Rest, s => s.lost, _ => false, _ => "새 루어 달기", _ => "낚싯대 받침에 걸린 루어를 보고 E"),
         ("cast", Bank, _ => true, s => s.cast || s.fish > 0, s => $"물가에 서서 {(s.way == 1 ? "파리를" : s.way == 2 ? "루어를" : "찌를")} 던지기", s => s.way == 1 ? Throw(s) : "왼쪽 버튼을 1초쯤 눌렀다 놓기"),
         ("first", Bank, _ => true, s => s.fish > 0, _ => "첫 물고기 낚기", s => s.shallow ? "여기는 얕아 물지 않는다. 오른쪽 버튼으로 끝까지 감아, 더 멀리 던지기" : s.afloat ? Fish(s) : Throw(s)),
         ("chop", Block, s => s.bag && !s.ate && !s.lit && !s.log && s.bare, s => !s.bare, _ => "통나무를 쪼개 장작 만들기", _ => "도끼가 박힌 나무토막을 보고 E"),

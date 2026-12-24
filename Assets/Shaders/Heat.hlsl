@@ -490,6 +490,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // On a cut piece, skin and flesh alike: matt black with thin brown cracks (the char's checks), not brown patches and black blotches (camouflage).
     float3 charred = lerp(lerp(float3(0.014, 0.012, 0.010), float3(0.06, 0.038, 0.025), smoothstep(0.62, 0.72, crack) * (1 - smoothstep(0.78, 0.9, crack))), lerp(float3(0.085, 0.05, 0.03), float3(0.012, 0.010, 0.009), max(smoothstep(0.45, 0.75, fry.g), smoothstep(0.4, 0.7, crack))), whole);
     ash = max(ash, skinBurnt * smoothstep(0.6, 0.8, fry.r) * smoothstep(1.5, 2.1, brown) * lerp(0.12, 0.25, whole)); // a burnt cut piece is matt black, not strewn with white squiggles // on a whole fish the char reads black, a little grey only where it is worst
+    // Cooked, the eye turns opaque white with a grey middle (the lens sets). fish-art draws both eyes of every kind in one place of the picture:
+    // centres (0.968, 0.040) and (0.968, 0.110), radius 0.030, nothing else inside (make_fish.py).
+    float2 eu = input.texCoord0.xy;
+    float eyeR = min(distance(eu, float2(0.968, 0.040)), distance(eu, float2(0.968, 0.110)));
+    float eye = whole * (1 - shroom) * (1 - smoothstep(0.026, 0.030, eyeR)) * smoothstep(0.35, 0.75, max(flank.y, max(_Left.y, _Right.y)));
+    colour = lerp(colour, lerp(float3(0.80, 0.78, 0.72) * (0.9 + 0.1 * mottle), float3(0.46, 0.44, 0.41), 1 - smoothstep(0.007, 0.011, eyeR)), eye);
+    black *= 1 - 0.85 * eye;
     surfaceData.baseColor = lerp(colour, lerp(charred, float3(0.26, 0.25, 0.24), ash), black);
     surfaceData.baseColor *= lerp(1, lerp(0.45, 1, smoothstep(0, 0.25, lift)), wall);
     surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, surfaceData.geomNormalWS, 0.7 * fishCut * black)); // char is dull and even: the flesh's fine bumps under it sparkled like wet tar // the foot of its wall in the shadow where it lies on the stone: it sits, not floats

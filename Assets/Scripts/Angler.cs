@@ -68,7 +68,7 @@ public partial class Angler : MonoBehaviour
     /// Where the left hand lies under it, in its own lengths from the snout: on a short head the thumb would cover the gills. In one hand the head is free past forefinger and thumb.
     float Belly => InArms ? -0.42f - Mathf.Lerp(0.03f, 0.055f, Mathf.InverseLerp(0.3f, 0.45f, fish.Length)) / fish.Length : -Mathf.Clamp(0.13f / fish.Length, 0.5f, 0.62f);
     /// Where one hand holds a small fish in the air, in its lengths from the snout.
-    public const float InHandAt = 0.42f;
+    public const float InHandAt = 0.36f;
     /// So small that it lies on its side on the open palm: fingers round it would hide it.
     public bool Palmed => !InArms && fish.Length < 0.17f;
     /// How much a fish in both hands weighs on them, 0 to 1.
@@ -666,7 +666,7 @@ public partial class Angler : MonoBehaviour
     Quaternion Swung(Vector3 way, Quaternion lie)
     {
         var last = lie * Vector3.forward;
-        return Quaternion.AngleAxis(InArms || Palmed ? 0 : -90 * Mathf.InverseLerp(5, 75, Vector3.Angle(way, last)), way) * Quaternion.FromToRotation(last, way) * lie;
+        return Quaternion.AngleAxis(InArms || Palmed ? 0 : -55 * Mathf.InverseLerp(5, 75, Vector3.Angle(way, last)), way) * Quaternion.FromToRotation(last, way) * lie;
     }
     /// Where a fish lies in the hands: level before the body, its back to the sky and a flank to the eyes; a kick makes the arms give.
     /// Across both arms its tail is to the right hand; in the left hand alone it lies nearer, across the fingers, its head away to the right and its flank to the eyes, as in photographs.
@@ -675,7 +675,7 @@ public partial class Angler : MonoBehaviour
         var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
         var off = (InArms ? new Vector3(0.01f, -0.2f, 0.42f + 0.18f * fish.Length) : Palmed ? new(-0.1f, -0.2f, 0.36f + 0.18f * fish.Length) : new(-0.045f, -0.165f, 0.35f + 0.1f * fish.Length)) + Vector3.up * (0.005f * Mathf.Sin(clock * 1.5f) - 0.014f * fish.Kick);
         var middle = eye.position + Vector3.Lerp(level * off, eye.rotation * off, 0.5f);
-        var lie = level * (InArms ? Quaternion.LookRotation(new(-1, 0.06f - 0.12f * Load, 0.1f), new(0, 1, 0.2f)) : Palmed ? Quaternion.LookRotation(new(-0.95f, 0.06f, 0.3f), new(0, 0.3f, 1)) : Quaternion.LookRotation(new(0.65f, 0.24f, 0.72f), new(-0.75f, 0.34f, 0.57f)));
+        var lie = level * (InArms ? Quaternion.LookRotation(new(-1, 0.06f - 0.12f * Load, 0.1f), new(0, 1, 0.2f)) : Palmed ? Quaternion.LookRotation(new(-0.95f, 0.06f, 0.3f), new(0, 0.3f, 1)) : Quaternion.LookRotation(new(0.65f, 0.24f, 0.72f), new(-0.55f, 0.80f, 0.23f)));
         return (middle + lie * Vector3.forward * (fish.Length * (InArms || Palmed ? 0.48f : InHandAt)), lie);
     }
 
@@ -887,19 +887,19 @@ public partial class Angler : MonoBehaviour
         rod.SetLocalPositionAndRotation(at + lean + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * 0.006f, 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + 19 * aside + 10 * Slackened + angle + 0.9f * walking * Mathf.Cos((stride - 0.3f) * 2 * Mathf.PI) - 18 * up + 30 * low - LiftAngle + Drift(3) * 1.6f + shake * 1.5f, -5 + 26 * side - 11 * aside + Drift(4) * 1.6f, -12 * side - 38 * aside));
         // A turn of the view faster than a person swings 3.7 m of rod: the rod comes after, its tip no faster than about 7 m/s from turning, and
         // catches up softly. About the hand, which goes with the body; aim and cast stay the view's.
-        // At rest with the line on the water the fly rod points after the fly, its tip some 20 cm over the water: from the hand down 15 to 30
-        // degrees, as far as the hand stands over the water. Pitched in the eye's own frame it stayed at the eye's height, and the line fell from
+        // At rest with the line on the water the fly rod points after the fly, a little under level, its tip some 90 cm over the water with the line hanging from it, as
+        // filmed. Down to 20 cm no wrist could follow: the elbow came up level with the hand and the sleeve lay across the corner of the view. Pitched in the eye's own frame it stayed at the eye's height, and the line fell from
         // it like a pole to the feet (Logs/tackle-edit/05-rods-flywater).
         if (Way == Tackle.Fly && cast != null && lowered > 0)
         {
             var hand = rod.position;
             var toFly = cast.Fly - hand; toFly.y = 0;
             // Never more than some 30 degrees down: from a high bank the tip stays higher over the water, and the rod is seen.
-            float drop = Mathf.Clamp(waterAt + 0.2f - hand.y, -0.5f * RodLength, 0);
+            float drop = Mathf.Clamp(waterAt + 0.9f - hand.y, -0.5f * RodLength, 0);
             if (toFly.sqrMagnitude > 0.25f)
             {
                 // Across the body a little, as in the footage (jhRT61Ulz78 at 101 s): the rod is seen from the hand to the tip low on the left.
-                var aim = Quaternion.Euler(0, -20, 0) * toFly.normalized * Mathf.Sqrt(RodLength * RodLength - drop * drop) + Vector3.up * drop;
+                var aim = Quaternion.Euler(0, -8, 0) * toFly.normalized * Mathf.Sqrt(RodLength * RodLength - drop * drop) + Vector3.up * drop;
                 rod.rotation = Quaternion.Slerp(rod.rotation, Quaternion.LookRotation(aim, Vector3.up), Mathf.SmoothStep(0, 1, lowered));
             }
         }

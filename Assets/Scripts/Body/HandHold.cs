@@ -28,7 +28,10 @@ public class HandHold
         {
             var other = Regrip.to.Pose(side);
             mixed ??= new HandPose();
-            (mixed.Wrist, mixed.Rotation) = (Vector3.Lerp(held.Wrist, other.Wrist, Regrip.t), Quaternion.Slerp(held.Rotation, other.Rotation, Regrip.t));
+            // The hand turns about what it holds: with wrist and turn each going its own way, the thing left the fingers in between.
+            Vector3 From(HandPose p, HandHold of) => Quaternion.Inverse(p.Rotation) * (of.at - p.Wrist);
+            mixed.Rotation = Quaternion.Slerp(held.Rotation, other.Rotation, Regrip.t);
+            mixed.Wrist = Vector3.Lerp(at, Regrip.to.at, Regrip.t) - mixed.Rotation * Vector3.Lerp(From(held, this), From(other, Regrip.to), Regrip.t);
             mixed.Fingers(held, other, Regrip.t);
             held = mixed;
         }

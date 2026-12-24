@@ -32,7 +32,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     }
     // It frays over a hand or two into what lies beside it: crumbs of it, then ever fewer pixels, which the frames that follow one another blend.
     float crumbs = Spots(p.zx, 0.06, 2.5 * sqrt(length(sx) * length(sy))) - 0.5;
-    clip((rim + crumbs * 0.55) / 0.3 - InterleavedGradientNoise(posInput.positionSS, (int)_TaaFrameInfo.z));
+    clip((rim + crumbs * 0.7) / 0.1 - InterleavedGradientNoise(posInput.positionSS, (int)_TaaFrameInfo.z));
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     float3 n = normalize(input.tangentToWorld[2]);
     float day = saturate(SkyShare() * 2.5 - 1.5);

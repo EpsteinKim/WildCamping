@@ -225,7 +225,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         {
             // Fans of fallen stone are the palest thing on a mountain: freshly broken, without lichen, in runs from the gully down. The large stones roll furthest: small ones lie under the wall.
             float coarse = smoothstep(0.45, 0.85, open + (near.g - 0.5) * 0.45 - 0.2 * smoothstep(700, 900, p.y));
-            float fan = smoothstep(lerp(8, 25, coarse), lerp(36, 90, coarse), away); // its repeat would lie there like a net, that of the small stones, 0.9 m, much sooner
+            float fan = smoothstep(lerp(6, 14, coarse), lerp(28, 60, coarse), away); // its repeat would lie there like a net, that of the small stones, 0.9 m, much sooner
             Look stones = (Look)0;
             UNITY_BRANCH if (fan < 1) stones = Scree(coarse, bent.xz, dx.xz, dy.xz);
             float3 heap = 1; // what is left of single stones: grain down to a few pixels, and the shade in all their gaps. Without it the fan lay behind the trees like snow

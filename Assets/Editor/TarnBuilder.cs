@@ -44,6 +44,7 @@ public static class TarnBuilder
 
     public static void Add(GameObject player, Terrain terrain)
     {
+        PlacesBuilder.Walkable(terrain);
         if (without) return;
         ground = terrain;
         rng = new System.Random(41);
@@ -452,6 +453,7 @@ public static class TarnBuilder
         var faces = slabs.Select(s => WallBuilder.Shell(s.like.name, root, s.foot, Quaternion.LookRotation(-s.into), s.size)).ToArray();
         // A face is an open shell. Where the path or another cut has taken the ground from its rim it hangs in the air, and the curled back of its top may reach over the path.
         var rims = new Dictionary<Mesh, int[]>();
+        var report = new System.Text.StringBuilder();
         bool Astray(MeshCollider face)
         {
             var mesh = face.sharedMesh;
@@ -466,12 +468,21 @@ public static class TarnBuilder
             var place = face.transform.localToWorldMatrix;
             var points = mesh.vertices.Select(v => place.MultiplyPoint3x4(v)).ToArray();
             var by = steps.Where(s => face.GetComponent<Renderer>().bounds.SqrDistance(s) < 16).ToArray();
-            return rim.Count(i => points[i].y > Y(points[i].x, points[i].z) + 1.2f) > rim.Length * 0.12f
-                || points.Any(p => by.Any(s => p.y > s.y + 0.4f && p.y < s.y + 3 && new Vector2(p.x - s.x, p.z - s.z).sqrMagnitude < 1.2f * 1.2f));
+            // How much of the rim has no ground within a metre and a half at its own height: beside a wall as steep as this the height above the ground says nothing.
+            bool Free(Vector3 p)
+            {
+                for (int i = 0; i < 24; i++) { var q = new Vector2(p.x, p.z) + new Vector2(Mathf.Sin(i * Mathf.PI / 4), Mathf.Cos(i * Mathf.PI / 4)) * (0.5f * (1 + i / 8)); if (Y(q.x, q.y) > p.y - 0.4f) return false; }
+                return true;
+            }
+            float free = rim.Count(i => Free(points[i])) / (float)rim.Length;
+            bool over = points.Any(p => by.Any(s => p.y > s.y + 0.4f && p.y < s.y + 5 && new Vector2(p.x - s.x, p.z - s.z).sqrMagnitude < 1.2f * 1.2f));
+            report.AppendLine($"{face.transform.parent.name},{face.transform.position.x:0},{face.transform.position.y:0},{face.transform.position.z:0},{face.bounds.size.y:0.0},{free:0.00},{over},{steps.Min(s => (s - face.bounds.center).magnitude):0}");
+            return over;
         }
         var stray = faces.Select(Astray).ToArray();
         foreach (var (face, gone) in faces.Zip(stray, (f, g) => (f, g))) if (gone) Object.DestroyImmediate(face.GetComponentInParent<LODGroup>().gameObject);
         (faces, slabs) = (faces.Where((_, i) => !stray[i]).ToArray(), slabs.Where((_, i) => !stray[i]).ToList());
+        System.IO.File.WriteAllText("Logs/tarn-faces.csv", report.ToString());
         Debug.Log($"TARN {stray.Count(g => g)} faces hung free or reached over the path, {faces.Length} left");
         var rocks = faces.Where((_, i) => !slabs[i].soft).ToList();
         int fallen = 0;

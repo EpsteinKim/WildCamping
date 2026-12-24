@@ -775,6 +775,7 @@ public static class PlacesBuilder
             void Top(float x, float z) => cairns.Add(way.OrderBy(p => (p - new Vector2(x, z)).sqrMagnitude).First() + new Vector2(-1.2f, -0.9f));
             if (name == "falls") Top(932, -182);
             if (name == "brook") Top(950, -70);
+            if (name == "cliff") way.RemoveAll(p => (p - camp).magnitude < 11); // or it runs through the fire's crane and under the tarp
             ways[name] = way;
             if (name != "boat") Lay(name, way, dirt, laid, bare, cairns);
             for (int i = 0; i < line.Count; i++)
@@ -881,11 +882,62 @@ public static class PlacesBuilder
         (ground, root) = (terrain, GameObject.Find("Places").transform);
         rng ??= new System.Random(17);
         var bare = new HashSet<Vector2Int>();
-        Lay(name, way, AssetDatabase.LoadAssetAtPath<Material>(World + "path.mat"), new(), bare, new());
+        Lay(name, way, AssetDatabase.LoadAssetAtPath<Material>(World + "stream_path.mat"), new(), bare, new());
         Seat(name + " ");
         Heaps(cairns);
         var cover = Object.FindAnyObjectByType<GroundCover>();
         cover.trodden = cover.trodden.Concat(bare).ToArray();
+    }
+
+    /// Once the others have put down their stones and dug their basins: nothing one would stick at lies in the paths, and no step in them is too steep to stand on.
+    internal static void Walkable(Terrain terrain)
+    {
+        ground = terrain;
+        var data = ground.terrainData;
+        var paths = Object.FindObjectsByType<MeshFilter>().Where(f => f.name is "path" or "far path" && f.transform.parent.name.StartsWith("Path ")).ToArray();
+        var line = paths.Where(f => f.name == "path").SelectMany(f => f.sharedMesh.vertices.Where((_, i) => i % 7 == 3)).ToList();
+        Vector3 Slope(Vector3 p) => data.GetInterpolatedNormal(p.x / Landscape.Size + 0.5f, p.z / Landscape.Size + 0.5f);
+        var before = paths.Select(f => f.sharedMesh.vertices.Select(v => (On(Flat(v)).y, Slope(v))).ToArray()).ToArray();
+        const int R = 6, wide = 2 * R + 1;
+        int res = data.heightmapResolution, graded = 0;
+        for (int pass = 0; pass < 6; pass++)
+            foreach (var p in line)
+            {
+                if (Vector3.Angle(Slope(p), Vector3.up) < 43) continue;
+                int x = Mathf.RoundToInt((p.x / Landscape.Size + 0.5f) * (res - 1)), z = Mathf.RoundToInt((p.z / Landscape.Size + 0.5f) * (res - 1));
+                var h = data.GetHeights(x - 2 * R, z - 2 * R, 4 * R + 1, 4 * R + 1);
+                var to = new float[wide, wide];
+                for (int j = 0; j < wide; j++)
+                    for (int i = 0; i < wide; i++)
+                    {
+                        float sum = 0, all = 0;
+                        for (int b = -R; b <= R; b++) for (int a = -R; a <= R; a++) { float w = Mathf.Exp(-(a * a + b * b) / 8f); sum += h[j + R + b, i + R + a] * w; all += w; }
+                        to[j, i] = Mathf.Lerp(sum / all, h[j + R, i + R], Mathf.SmoothStep(0, 1, new Vector2(i - R, j - R).magnitude / R));
+                    }
+                data.SetHeights(x - R, z - R, to);
+                graded++;
+            }
+        foreach (var (f, was) in paths.Zip(before, (f, was) => (f, was)))
+        {
+            var mesh = f.sharedMesh;
+            var at = mesh.vertices;
+            var now = at.Select(v => (On(Flat(v)).y, Slope(v))).ToArray();
+            if (now.Zip(was, (a, b) => Mathf.Abs(a.y - b.y)).Max() < 0.001f) continue;
+            mesh.normals = mesh.normals.Select((n, i) => (n + now[i].Item2 - was[i].Item2).normalized).ToArray();
+            mesh.vertices = at.Select((v, i) => v + Vector3.up * (now[i].y - was[i].y)).ToArray();
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+        }
+        Physics.SyncTransforms();
+        var gone = new HashSet<GameObject>();
+        for (int i = 1; i < line.Count; i++)
+            for (float t = 0; t < 1 && (line[i] - line[i - 1]).magnitude < 4; t += 0.25f)
+            {
+                var p = On(Flat(Vector3.Lerp(line[i - 1], line[i], t)));
+                foreach (var c in Physics.OverlapCapsule(p + Vector3.up * 0.65f, p + Vector3.up * 1.5f, 0.3f)) if (c.name.StartsWith("rock_")) gone.Add(c.gameObject);
+            }
+        foreach (var g in gone) Object.DestroyImmediate(g);
+        Debug.Log($"PATHS {graded} steep places graded, {gone.Count} stones out of the way, steepest {line.Max(p => Vector3.Angle(Slope(p), Vector3.up)):0}");
     }
 
     static void Seat(string only)

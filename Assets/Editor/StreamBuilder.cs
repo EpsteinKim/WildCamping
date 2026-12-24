@@ -542,10 +542,10 @@ public static class StreamBuilder
                 // Over the bank it lies on the land like a cloth, and thins out; out over the hollow there is no land.
                 bool hangs = land < y - 1.5f;
                 y = Mathf.Lerp(y, hangs ? y - 0.9f : land + 0.03f, rim);
-                if (!hangs && out_ > 0.6f) y = Mathf.Max(y, land + 0.03f);
+                if (!hangs && y < land + 0.03f) (y, wet) = (land + 0.03f, Mathf.Min(wet, k.level - land - 0.03f));
                 float thin = Mathf.Abs(t) > 0.999f ? 1 : Ease(0.7f, Bank - 0.1f, out_ + (Noise(p.x / 1.4f + 9, p.y / 1.4f) - 0.5f) * 1.3f);
                 s.points.Add(new Vector3(p.x, y, p.y));
-                s.uvs.Add((p - Across(k) * (off / k.half * Mathf.Clamp(wet, 0, 1))) / 2.6f); // down a steep bank the stones were drawn out into streaks
+                s.uvs.Add((p - Across(k) * (off / k.half * 0.45f * Mathf.Clamp(wet, 0, 1))) / 2.6f); // down a steep bank the stones were drawn out into streaks; by the whole depth they were squeezed flat along the water's edge
                 float tone = Noise(p.x / 1.9f + 40, p.y / 1.9f);
                 // Silt settles where the current slackens: along the banks of a glide and behind the stones, where the trout lie.
                 float slack = Ease(0.42f, 0.14f, Brook.Pace(run, k, off, p)) * Ease(0.1f, 0.3f, wet);
@@ -554,8 +554,26 @@ public static class StreamBuilder
             rows++;
             if (i == to) break;
         }
+        // Between its points the ground's own triangles stood up through the gravel as brown spikes.
+        var lift = new float[s.points.Count];
+        for (int c = 0; c < (rows - 1) * across; c++)
+        {
+            if (c % across == across - 1) continue;
+            Clear(c, c + 1);
+            Clear(c, c + across);
+            Clear(c, c + 1, c + across, c + across + 1);
+        }
+        for (int c = 0; c < lift.Length; c++) s.points[c] += Vector3.up * lift[c];
         s.Weave(0, rows, across);
         return s;
+
+        void Clear(params int[] around)
+        {
+            var mid = Vector3.zero;
+            foreach (int c in around) mid += s.points[c] / around.Length;
+            float need = Y(new Vector2(mid.x, mid.z)) + 0.02f - mid.y;
+            if (need > 0 && need < 0.3f) foreach (int c in around) lift[c] = Mathf.Max(lift[c], need); // more is the lip of a fall
+        }
     }
 
     /// What a stone does to quick water, from photographs of knee-deep riffles: a cushion in front, a ridge off either side that make a V, a slick hollow behind it,

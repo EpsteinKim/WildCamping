@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 /// The first ten minutes as a newcomer has them, played over the saved lake by the game's own Angler, Camper, Guide and Hint without play mode: a picture, the words and the seconds of every step, in Logs/walk/NN/.
 /// Three runs, for the memory: Tools/unity.sh WalkCheck.Fishing "WALKED", WalkCheck.Fight and WalkCheck.Supper. Then a caption for each picture in captions.txt (name, tab, sentence), and WalkCheck.Strip "STRIP".
 /// Not played: the title, walking from place to place (the player is set down there), the mouse.
-public static class WalkCheck
+public static partial class WalkCheck
 {
     static int W = 1920, H = 1080;
     const float Dt = 1 / 60f;
@@ -70,6 +70,7 @@ public static class WalkCheck
         {
             camper.fire.Tick(Dt);
             cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
+            if (rower) { rower.boat.Tick(Dt); rower.Move(Dt, drive, steer); }
             camper.Tick(Dt, use, turn, 0, false);
             if (angler.enabled) angler.Tick(Dt);
             if (angler.enabled != inHand) Call(angler, (inHand = angler.enabled) ? "OnEnable" : "OnDisable"); // Unity does not outside play mode
@@ -101,9 +102,11 @@ public static class WalkCheck
 
     static string line = "";
     static float lineFor;
+    static string told; // in the corner
     /// The line of words by the second: what stands there, and how long nothing did.
     static void Follow()
     {
+        if ((Goals.Goal)Of(guide, "goal") is { keys: { } keys } corner && Settings.Now.guide > 0 && keys != told) Debug.Log($"WALK corner {clock,6:0.0} s: {corner.words} / {told = keys}");
         string now = "";
         if (Words && Words.enabled) now = (float)Of(Words, "news") > 0.5f ? (string)Of(Words, "note") : (float)Of(Words, "key") > 0.5f ? (string)Of(Words, "offer") : (float)Of(Words, "taught") > 0.5f ? (string)Of(Words, "lesson") : "";
         lineFor += Dt;

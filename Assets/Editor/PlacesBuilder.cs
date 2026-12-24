@@ -65,7 +65,9 @@ public static class PlacesBuilder
         Summit(Page);
 
         data.SetAlphamaps(0, 0, paint);
+        var before = data.treeInstances;
         data.SetTreeInstances(trees.ToArray(), true);
+        FloorBuilder.Regrow(data, before);
 
         var places = root.gameObject.AddComponent<Places>();
         places.player = player.transform;
@@ -681,6 +683,8 @@ public static class PlacesBuilder
         ("foot of the wall", Sites.Foot, new Color(1, 0.3f, 0.8f)), ("cliff", Flat(ClimbBuilder.Before(ground, camp)), new Color(0.9f, 0.9f, 0.4f)),
     };
 
+    internal static Vector2 Log, Slab;
+
     /// Dry ground beside the brook, on the camp's side.
     static Vector2 Bank(in Brook.Node k, Vector2 camp, float dry = 6)
     {
@@ -812,6 +816,15 @@ public static class PlacesBuilder
             var fork = joins + (at - joins).normalized * 1.6f + aside.normalized * 1.2f;
             if (name != "lake stand" && !cairns.Exists(c => (c - fork).sqrMagnitude < 36)) cairns.Add(fork);
             foreach (var p in way) { Tint(p, 1.5f, Litter, 0.3f); Clear(p, 2.5f); }
+            // Here bait lies for certain (Forage), beside the way where one sees it while walking: whoever has the marks turned off would otherwise find none.
+            if (name == "brook stand") Slab = at;
+            if (name == "lake stand")
+            {
+                Log = Enumerable.Range(3, steps - 3).SelectMany(i => new[] { 1f, -1f }.Select(side => way[i] + Vector2.Perpendicular((way[i] - way[i - 1]).normalized) * side))
+                    .First(p => (p - camp).magnitude > 9 && Y(p.x, p.y) > 0.4f && !trees.Any(t => (Flat(At(t)) - p).magnitude < 1.5f));
+                for (int i = 0; i < 25; i++) if (new Vector2(i % 5 - 2, i / 5 - 2).magnitude < 2.5f) bare.Add(Vector2Int.FloorToInt((Log + new Vector2(i % 5 - 2, i / 5 - 2) * 0.4f) * 2));
+                log.Write($"| bait {Log} ");
+            }
             Vector2 to = (water - at).normalized, stick = at + to * 0.5f + new Vector2(to.y, -to.x) * 0.45f;
             var rest = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Tackle/tackle.fbx").transform.Find("rest").gameObject, root);
             rest.name = "Forked stick";

@@ -225,18 +225,16 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         {
             // Fans of fallen stone are the palest thing on a mountain: freshly broken, without lichen, in runs from the gully down. The large stones roll furthest: small ones lie under the wall.
             float coarse = smoothstep(0.45, 0.85, open + (near.g - 0.5) * 0.45 - 0.7 * smoothstep(650, 850, p.y)); // high up the frost breaks it small
-            float fan = smoothstep(lerp(6, 14, coarse), lerp(28, 60, coarse), away); // its repeat would lie there like a net, that of the small stones, 0.9 m, much sooner
-            Look stones = (Look)0;
+            float fan = smoothstep(7, 16, away);
+            Look stones = (Look)0, heap = (Look)0;
             UNITY_BRANCH if (fan < 1) stones = Scree(coarse, bent.xz, dx.xz, dy.xz);
-            float3 heap = 1; // what is left of single stones: grain down to a few pixels, and the shade in all their gaps. Without it the fan lay behind the trees like snow
             UNITY_BRANCH if (fan > 0)
             {
-                float grain = Spots(upright, lerp(0.13, 0.35, coarse), pixel), block = smoothstep(0.55, 0.85, open);
-                UNITY_BRANCH if (block > 0) block *= smoothstep(0.76, 0.84, Spots(upright.yx, 1.2, pixel * 1.6));
-                heap = lerp(0.55, 0.9, smoothstep(150, 900, away)) * (0.45 + 1.1 * grain) * (1 + 0.7 * block);
+                heap = Heaped(0.6 * log2(max(away, 7) / 20) + coarse - 0.6, bent.xz, dx.xz, dy.xz, near.b);
+                heap.colour *= lerp(0.85, 1, smoothstep(150, 900, away)); // the shade in all the gaps
             }
-            stones.colour = lerp(stones.colour, heap, fan) * float3(0.168, 0.161, 0.151) * (0.4 + 0.5 * near.a + 0.7 * Cloud(q.yx / 43).g) * lerp(0.6, 1.4, shape.g);
-            stones.slope *= 1 - 0.9 * fan; stones.mask = lerp(stones.mask, float3(0.05, 1, 0.5), fan);
+            stones.colour = lerp(stones.colour, heap.colour, fan) * float3(0.168, 0.161, 0.151) * (0.4 + 0.5 * near.a + 0.7 * Cloud(q.yx / 43).g) * lerp(0.6, 1.4, shape.g);
+            stones.slope = lerp(stones.slope, heap.slope, fan); stones.mask = lerp(stones.mask, heap.mask, fan);
             looks[3] = Mix(looks[3], stones, scree);
         }
     }

@@ -14,6 +14,8 @@ public class Forage : Chore
     public GameObject bush, berries;
     /// What bait hides under: a stone in the stream, a piece of wood. And a blade of grass to sit on.
     public GameObject stone, wood, blade;
+    /// On the map: where a log lies for certain, beside the way to the water, and at which bank of the brook a stone (PlacesBuilder).
+    public Vector2 log, slab;
 
     /// For sound: what is being loosened, and what went into the pouch.
     public event Action<Food, Vector3> Touched, Picked;
@@ -197,12 +199,25 @@ public class Forage : Chore
         if (nodes.Length > 6)
         {
             var k = nodes[rng.Next(nodes.Length)];
-            float off = k.half * R(0.72f, 0.86f) * (rng.Next(2) * 2 - 1);
+            Slab(k, k.half * R(0.72f, 0.86f) * (rng.Next(2) * 2 - 1), 200);
+        }
+        void Slab(in Brook.Node k, float off, int id)
+        {
             var at = k.at + new Vector2(-k.along.y, k.along.x) * off;
             var place = new Vector3(at.x, Brook.Cross(k, Mathf.Abs(off), at), at.y);
-            finds.Add(Lid(Food.Caddis, Key(200), place, Vector3.up, stone, R(0, 360), R(0.9f, 1.15f), root));
+            finds.Add(Lid(Food.Caddis, Key(id), place, Vector3.up, stone, R(0, 360), R(0.9f, 1.15f), root));
         }
         bool wood_ = false, grass = false;
+        bool Here(Vector2 p) => p != default && Mathf.FloorToInt(p.x / Cell) == key.x && Mathf.FloorToInt(p.y / Cell) == key.y;
+        var own = rng; // so that the certain ones do not shift the others
+        rng = new System.Random(3);
+        if (Here(log)) { var at = new Vector3(log.x, 0, log.y); at.y = Height(at); finds.Add(Lid(Food.Worm, Key(209), at, Up(at), wood, R(0, 360), 1.15f, root)); }
+        if (Here(slab))
+        {
+            var k = Brook.Down.OrderBy(n => (n.at - slab).sqrMagnitude).First();
+            Slab(k, k.half * 0.86f * Mathf.Sign(Vector2.Dot(slab - k.at, new Vector2(-k.along.y, k.along.x))), 201);
+        }
+        rng = own;
         for (int i = 0; i < 14; i++)
         {
             float u = R(0, 1), v = R(0, 1), turn = R(0, 360), size = R(0.85f, 1.15f), luck = R(0, 1);

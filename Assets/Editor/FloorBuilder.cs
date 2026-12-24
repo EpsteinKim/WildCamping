@@ -124,7 +124,7 @@ public static class FloorBuilder
     /// Turf gives way to needles as far as the boughs of a fir reach, and between firs that stand close. Where none stands the soil is only poor, a third of needles, so that GroundCover lets single tufts grow there: brown patches lay in the open meadow. Paths, stones and rock keep their share.
     static void Paint(TerrainData data)
     {
-        float[,] shade = Under(data, data.treeInstances), near = Under(data, data.treeInstances, 1.7f);
+        float[,] shade = Under(data, data.treeInstances, 0.65f), near = Under(data, data.treeInstances, 0.75f); // the boughs of these firs end at half their reach over the grass
         Share(data, (j, i, litter, soil) => Mathf.Max(Mathf.Min(litter, Mathf.Lerp(0.32f, 1, near[j, i]) * soil), shade[j, i] * soil));
     }
 

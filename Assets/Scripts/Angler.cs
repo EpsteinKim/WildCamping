@@ -1488,6 +1488,12 @@ public partial class Angler : MonoBehaviour
     {
         Bail(dt);
         bool fly = Way == Tackle.Fly;
+        // The fly rod in its place on the rest or on the back, the hand not on it yet: its line is not drawn. From the hand and the eye's space it
+        // hung in the air as a yellow thread before there was a rod in the hand (hands, Logs/hands/164: 53, 54, 74).
+        bool away = fly && Exchanging && Settled > 0.1f;
+        if (line.enabled == away) line.enabled = !away;
+        if (loose && loose.enabled == away) loose.enabled = !away;
+        if (away) { inner.enabled = false; return; }
         bool shown = Made && line.gameObject.activeInHierarchy && !Sim.LineBroken && !(Sim.Lure && Bare) && (!fly || loose && loose.gameObject.activeInHierarchy);
         inner.enabled = shown;
         if (!shown) return;

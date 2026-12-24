@@ -1138,6 +1138,36 @@ public static partial class TackleCheck
         cam.targetTexture = rt;
     });
 
+    /// The float rod laid on its rest after the cast, as one fishing on the ground does, a second and three seconds after the hand lets go: looking
+    /// out over the water, and down to the rod. Noon and night.
+    public static void RodLaidNoon() => RodLaid("1200", 12, false);
+    public static void RodLaidNight() => RodLaid("2230", 22.5, false);
+    /// The same with the lead on the bottom: the rod in its forked stick with the glowing bead on its tip.
+    public static void RodLedgerNoon() => RodLaid("ledger-1200", 12, true);
+    public static void RodLedgerNight() => RodLaid("ledger-2230", 22.5, true);
+    static void RodLaid(string name, double hour, bool ledger) => Run("rods-laid", hour, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Float, true);
+        if (ledger) { typeof(Angler).GetProperty("Ledger").SetValue(angler, true); Call(angler, "NewRig"); }
+        cam.targetTexture = new RenderTexture(2560, 1440, 24); cam.fieldOfView = 65; // stepped for the size it is drawn at (Angler.Pixel)
+        for (int i = 0; i < 150; i++) Step();
+        angler.Hold = true;
+        for (float u = 0; u < 0.5f; u += 1 / 60f) Step();
+        angler.Hold = false;
+        for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+        for (int i = 0; i < 120; i++) Step();
+        Call(angler, "Lay");
+        for (int i = 0; i < 60 * 3; i++) Step();
+        EyeShot($"laid-{name}-out");
+        var tip = angler.Rod.TransformPoint(0, 0, 2.6f);
+        cam.transform.rotation = Quaternion.LookRotation(tip - cam.transform.position);
+        for (int i = 0; i < 30; i++) Step();
+        EyeShot($"laid-{name}-down");
+        Debug.Log($"RODS laid {name}: laid {angler.Laid}, the tip {cam.WorldToViewportPoint(tip)} in view");
+    });
+
     /// The fly line lying on the water from the eye, noon and 19:30, at half the screen's size.
     public static void RodFlyWaterNoon() => FlyWater("1200", 12);
     public static void RodFlyWaterDusk() => FlyWater("1930", 19.5);

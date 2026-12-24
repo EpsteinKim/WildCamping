@@ -16,11 +16,15 @@ public partial class Angler
     Material netCord, netRim;
     static readonly Color NetCordDry = new(0.5f, 0.47f, 0.36f), NetCordWet = new(0.27f, 0.26f, 0.2f);
     bool netDown, netted;
-    float netBlend, netUp, netWet = -1;
+    float netBlend, netUp, netWet = -1, fetching;
     Vector3 lastHoop;
 
     /// The left hand is on the net: from the moment it is fetched, but not while it winds, until it goes over to the fish.
     public bool OnNet => netted ? netUp < Taken || TailFirst && !InHand : netBlend > 0 && unwound >= Lull;
+    /// From the key until the hoop is in the water: one hand cannot fetch the net and wind.
+    bool Fetching => netDown && Sim.Net == null && fetching < 1.5f;
+    /// Set by Hands: the hand has all but reached the pole.
+    [System.NonSerialized] public bool Poled;
     /// Where on the pole it holds, looking towards the hoop.
     public Pose NetHold { get; private set; }
     /// The fish is tired and the net within its reach: what to do is said here, not by the guide.
@@ -51,7 +55,9 @@ public partial class Angler
         }
         // Only with the net on its way down or in the water: not sunk, or put away again, the fish comes out at the tip as before.
         Sim.NetOnly = netDown;
-        netBlend = Mathf.MoveTowards(netBlend, netDown ? 1 : 0, dt / 0.7f);
+        // It waits behind the shoulder until the hand has been there for it: it came round into view by itself, and the hand closed on it only over the water.
+        fetching = netDown && netBlend > 0 ? fetching + dt : 0;
+        if (!netDown || netBlend == 0 || Poled || fetching > 0.8f) netBlend = Mathf.MoveTowards(netBlend, netDown ? 1 : 0, dt / 0.7f);
         // To another side of a stone it is drawn through the water in some 0.3 s. Only the turn aside is eased: turning and walking it does not trail behind.
         if (hoop is { } h)
         {
@@ -156,7 +162,7 @@ public partial class Angler
     {
         var grip = Grip;
         (NetBend, netDeep) = (0, float.NaN);
-        if (NetReach.Hoop(grip, waterAt + 0.015f, Flat(Quaternion.Euler(0, -9, 0) * eye.forward).normalized, NetPole, out float bend, netDown) is not { } ahead) return null;
+        if (NetReach.Hoop(grip, waterAt + 0.015f, Flat(Quaternion.Euler(0, -13, 0) * eye.forward).normalized, NetPole, out float bend, netDown) is not { } ahead) return null;
         NetBend = bend;
         // Shallower, a tired fish lies on the stones short of it and cannot be drawn in: lifted at the tip as before. Once sunk, a step on does not take it out.
         float least = netDown ? 0.12f : 0.22f;

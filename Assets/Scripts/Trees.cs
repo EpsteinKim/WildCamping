@@ -98,12 +98,16 @@ public class Trees : MonoBehaviour
         return go;
     }
 
-    /// Where one of the terrain's trees or stones is. Trees stand upright; stones and fallen wood lean with the slope and are sunk into it.
+    /// Where one of the terrain's trees or stones is. Trees stand nearly upright; stones and fallen wood lean with the slope and are sunk into it.
     public static Pose Stand(TerrainData data, Vector3 origin, TreeInstance t)
     {
         var at = origin + Vector3.Scale(t.position, data.size);
         var turn = Quaternion.Euler(0, t.rotation * Mathf.Rad2Deg, 0);
-        if (t.prototypeIndex < 3) return new Pose(at, turn);
+        if (t.prototypeIndex < 3)
+        {
+            float far = Mathf.Repeat(t.rotation * 37, 1); // none stands plumb: most lean a degree or two, a few four, one at the wood's edge towards the light
+            return new Pose(at, turn * Quaternion.AngleAxis(0.6f + 3.8f * far * far * far, Vector3.forward));
+        }
         var up = data.GetInterpolatedNormal(t.position.x, t.position.z);
         float rise = Mathf.Sqrt(Mathf.Max(0, 1 - up.y * up.y)) / up.y;
         return new Pose(at + Vector3.down * (t.widthScale * 0.4f * rise), Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, up), 0.8f) * turn);

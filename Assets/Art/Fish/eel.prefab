@@ -131,7 +131,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -2441658855710207455, guid: 1d81f5a678893498a9f19e9698e18dcc, type: 3}
       propertyPath: m_Quality
-      value: 2
+      value: 4
       objectReference: {fileID: 0}
     - target: {fileID: -2441658855710207455, guid: 1d81f5a678893498a9f19e9698e18dcc, type: 3}
       propertyPath: m_AABB.m_Extent.x

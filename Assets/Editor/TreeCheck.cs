@@ -32,6 +32,25 @@ public static class TreeCheck
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
     }
 
+    /// Lines for eyes.txt, every 25 m along the paths from the camp where they run among trees: how many stand within 15 m comes first.
+    static System.Collections.Generic.IEnumerable<string> Along(TerrainData land)
+    {
+        var firs = land.treeInstances.Select(t => new Vector2(t.position.x * land.size.x, t.position.z * land.size.z)).ToArray();
+        foreach (var (name, line) in LandCheck.Paths())
+        {
+            float gone = 0, next = 0;
+            for (int i = 1; i < line.Count - 6; i++)
+            {
+                gone += (line[i] - line[i - 1]).magnitude;
+                if (gone < next) continue;
+                next = gone + 25;
+                int near = firs.Count(f => (f - line[i]).sqrMagnitude < 225);
+                var on = line[i + 6] - line[i];
+                if (near > 5) yield return System.FormattableString.Invariant($"{near} {name.Replace(' ', '-')}{gone:0} 12 {line[i].x:0.0} {line[i].y:0.0} 1.65 {Mathf.Atan2(on.x, on.y) * Mathf.Rad2Deg:0} 4 65");
+            }
+        }
+    }
+
     /// What a player sees of trees, grass and shore: Logs/trees/eyes.txt, five lines a run at most: name, hour, x, z, height above the ground, yaw, pitch (down is positive), lens.
     /// "name hour alder 40 5" looks from 5 m on the camp's side at the 40th of the light trees along the brook. "name hour fire 60 2" stands 2 m behind the lit campfire and looks past it at 60 degrees. Night before day, and reeds first: the picture before leaves traces. A line "+ alder_a x z size" stands a tree there. Trees whose model is newer than their prefab are made anew. The scene is not saved.
     public static void Eyes()
@@ -40,8 +59,6 @@ public static class TreeCheck
             if (File.GetLastWriteTime($"Assets/Art/Trees/{name}.fbx") > File.GetLastWriteTime($"Assets/World/{name}_look.prefab")) Forest.Tree(name);
         UnityEditor.AssetDatabase.SaveAssets();
         Open();
-        var data = ground.terrainData;
-        data.SetTreeInstances(data.treeInstances.Select(t => { if (t.prototypeIndex < 3) t.prototypeIndex = Forest.Kind(Forest.Wood(t.position.x * data.size.x, t.position.z * data.size.z), (int)(t.rotation * 1e4f) % 100); return t; }).ToArray(), false);
         var lines = File.ReadAllLines("Logs/trees/eyes.txt").Where(l => l.Trim() != "").ToArray();
         foreach (var w in lines.Where(l => l[0] == '+').Select(l => l.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries)))
         {
@@ -73,12 +90,23 @@ public static class TreeCheck
         var shallows = Object.FindAnyObjectByType<Shallows>();
         shallows.Sow();
         var grow = typeof(GroundCover).GetMethod("LateUpdate", hidden);
+        // The shadow maps as the running game cuts them; the scene alone has four.
+        var maps = new GameObject("Shadow distance").AddComponent<Volume>();
+        (maps.priority, maps.profile) = (10, ScriptableObject.CreateInstance<VolumeProfile>());
+        var cut = maps.profile.Add<HDShadowSettings>();
+        cut.maxShadowDistance.Override(900);
+        cut.cascadeShadowSplitCount.Override(Settings.Cascades);
         bool failed = false;
         Application.logMessageReceived += (_, _, type) => failed |= type == LogType.Exception; // a picture that cannot be drawn fills the memory at each try
-        foreach (var shot in lines.Where(l => l[0] != '+').Take(5))
+        if (lines.Contains("ways")) File.WriteAllLines("Logs/trees/ways.txt", Along(ground.terrainData));
+        foreach (var shot in lines.Where(l => l[0] != '+' && l != "ways").Take(5))
         {
             var w = shot.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries);
-            var n = w.Skip(1).Where(t => t != "alder" && t != "fire").Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            var n = w.Skip(1).Where(t => t != "alder" && t != "fire" && !t.StartsWith("cut=")).Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            var ends = (w.FirstOrDefault(t => t.StartsWith("cut="))?[4..] ?? "18,135,0").Split(',').Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            cut.cascadeShadowSplit0.Override(ends[0] / 900);
+            cut.cascadeShadowSplit1.Override(ends[1] / 900);
+            cut.cascadeShadowBorder0.Override(ends[2]);
             if (w[2] == "fire")
             {
                 var fire = Object.FindAnyObjectByType<Campfire>();

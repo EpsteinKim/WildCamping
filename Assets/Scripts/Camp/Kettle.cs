@@ -71,7 +71,7 @@ public class Kettle : Chore
         if (act == Act.Eat) return "왼쪽 버튼  떠먹기";
         if (act != Act.None || !Is(spot, CampSpot.Kind.Pot)) return "";
         string more = (sim.water > 0.05f && sim.temperature > 40 ? "   왼쪽 버튼  젓기" : "") + (pot.Hung ? "   휠  높이기, 낮추기" : "");
-        string state = pot.Hung ? sim.Line() + "   " : ""; // on the fire: what it is doing, before what the keys do
+        string state = pot.Hung ? Pot.Line(sim) + "   " : ""; // on the fire: what it is doing, before what the keys do
         if (Fishable) return state + "E  생선 넣기" + more;
         return state + (sim.Edible ? "E  그릇에 뜨기" : camper.FishInBag > 0 && sim.water < 0.05f ? "E  냄비 들기. 물을 떠서 불에 걸면 생선을 끓입니다" : "E  냄비 들기") + more;
     }
@@ -140,7 +140,8 @@ public class Kettle : Chore
             placing = Mathf.Max(0, placing - dt);
             if (pot.Hung) Lean(0.5f * Ease(0, 0.45f, placing) * (1 - Ease(0.65f, 1.05f, placing)));
         }
-        if (pot.Hung && (Is(press.spot, CampSpot.Kind.Pot) || act == Act.Eat)) camper.fire.Show(pot.transform.position, eye.position, true); // what is in it shows by night
+        if (pot.Hung && (Is(press.spot, CampSpot.Kind.Pot) || act == Act.Eat)) camper.fire.Show(act == Act.Eat ? bowl.position : pot.transform.position, eye.position, true); // what is in it shows by night
+        // eating, it is the bowl: held before the body with the fire behind it, it was a black ring by night
         switch (act)
         {
             case Act.None: Around(dt, press); break;

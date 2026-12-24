@@ -102,7 +102,7 @@ def scan(model, stem, high, bare, broad, thicker):
         order = {q: i for i, q in enumerate(piece)}; pieces.append((np.array([q.co[:] for q in piece]), [[order[q] for q in f.verts] for f in {f for q in piece for f in q.link_faces}], 'dead' in names[piece[0].link_faces[0].material_index]))
     bm.free(); pieces.sort(key=lambda x: -np.ptp(x[0], 0).max()); own, own_faces, _ = pieces.pop(0)
     def middle(c):
-        zs = np.linspace(c[:, 2].min() + .3, c[:, 2].max(), 30); near = [c[np.abs(c[:, 2] - z) < max(.1, np.ptp(c[:, 2]) / 40)] for z in zs]; mid = np.array([(n[:, :2].min(0) + n[:, :2].max(0)) / 2 if len(n) else (0, 0) for n in near]); wide = np.array([np.median(np.hypot(*(n[:, :2] - m).T)) if len(n) else 0 for n, m in zip(near, mid)])
+        zs = np.linspace(c[:, 2].min() + .3, c[:, 2].max(), 30); near = [c[np.abs(c[:, 2] - z) < max(.1, np.ptp(c[:, 2]) / 40)] for z in zs]; near = [n[(lambda d: d < 1.3 * np.median(d))(np.hypot(*(n[:, :2] - np.median(n[:, :2], 0)).T))] if len(n) else n for n in near]; mid = np.array([(n[:, :2].min(0) + n[:, :2].max(0)) / 2 if len(n) else (0, 0) for n in near]); wide = np.array([np.median(np.hypot(*(n[:, :2] - m).T)) if len(n) else 0 for n, m in zip(near, mid)])
         return lambda z: V(np.interp(z, zs, mid[:, 0]), np.interp(z, zs, mid[:, 1]), z), lambda z: float(np.interp(z, zs, wide))
     was, _ = middle(own); tall = own[:, 2].max(); feet, dead = [], []
     for c, faces, gone in pieces:
@@ -113,11 +113,28 @@ def scan(model, stem, high, bare, broad, thicker):
         bins = [np.abs(at_ - q) < .12 for q in np.linspace(0, 1, 7)]; feet.append((foot[2], way, long, np.array([[(d[k] @ side).mean() / long, d[k][:, 2].mean() / long] if k.any() else (np.nan, np.nan) for k in bins])))
     c, faces = own.copy(), own_faces
     if stem: c, faces = np.array([v.co[:] for v in b.objects[1].data.vertices]), [list(f.vertices) for f in b.objects[1].data.polygons]
-    c = c * V(thicker, thicker, high * .985 / c[:, 2].max()) - UP * .12; at, thick = middle(c)
+    c = c * V(thicker, thicker, high * .985 / c[:, 2].max()) - UP * .12; at, thick = middle(c); faces = no_stubs(c, faces, at, thick)
     lo, hi, most = min(f[0] for f in feet), max(f[0] for f in feet), max(f[2] for f in feet); real = [(bare + (z - lo) / (hi - lo) * (high - bare - .7), w, l / most * broad, curve) for z, w, l, curve in feet]
     dry = [(np.array([at(q[2] / lo * max(bare, 1.5) + 0) + (q - was(q[2])) * V(1, 1, 0) for q in c_]), f) for c_, f in dead]
     for o in list(b.objects): bpy.data.objects.remove(o)
     bpy.ops.outliner.orphans_purge(do_recursive=True); return at, thick, (c, faces), real, dry
+
+def no_stubs(c, faces, at, thick):
+    """Draws every broken stub of a scanned trunk into the spot of bark it grew from. Thinned with the rest it became a flat shard with smeared bark, and pressed against the trunk still a white splinter."""
+    out = c - np.array([at(q[2]) for q in c]); r, a = np.hypot(out[:, 0], out[:, 1]), np.arctan2(out[:, 1], out[:, 0]); off = np.zeros(len(c), bool); top = list(range(len(c))); rims = {}
+    for i in np.flatnonzero((c[:, 2] > .8) & (r > .9 * np.array([thick(q[2]) for q in c]))):   # against the bark round about, for a trunk is not round; its lower third, for a stub has more points than bark
+        off[i] = r[i] > 1.07 * np.percentile(r[(np.abs(c[:, 2] - c[i, 2]) < .15) & (np.abs((a - a[i] + math.pi) % math.tau - math.pi) < .5)], 30)
+    def head(i):
+        while top[i] != i: top[i] = top[top[i]]; i = top[i]
+        return i
+    for f in faces:
+        out = [i for i in f if off[i]]
+        for i in out[1:]: top[head(i)] = head(out[0])
+    for f in faces:
+        out = [i for i in f if off[i]]
+        if out: rims.setdefault(head(out[0]), set()).update(i for i in f if not off[i])
+    for h, rim in rims.items(): c[h] = c[list(rim)].mean(0) if rim else at(c[h][2])
+    left = [list(dict.fromkeys(head(i) if off[i] else i for i in f)) for f in faces]; print('STUBS', len(rims)); return [f for f in left if len(f) > 2]
 
 def fewer(mesh, points, faces, want, uv, bend=lambda q: q):
     """Lays a scanned piece into the mesh with some `want` triangles; `uv(corners)` puts the bark on."""
@@ -128,17 +145,15 @@ def fewer(mesh, points, faces, want, uv, bend=lambda q: q):
     bpy.data.objects.remove(o)
 
 # ---------------------------------------------------------------- spruce
-def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0.):
-    """`bare`: metres of trunk under the living crown, with dead stubs; `broad`: how far the lowest boughs reach."""
+def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0., shaded=0.):
+    """`bare`: metres of trunk under the living crown, with dead stubs; `broad`: how far the lowest boughs reach; `shaded`: up to this share of the crown the boughs on the side of -x are short or dead, for the wood stands there (Forest.Shape turns the tree)."""
     rng = np.random.default_rng(seed); s = Sheet('spruce'); U = lambda a, b: float(rng.uniform(a, b))
     at, thick, (points, faces), real, dry = scan(model, stem, high, bare, broad, thicker); lods = [Mesh() for _ in range(LEVELS)]
     def around(q):
         a = np.array([math.atan2(*(p - at(p[2]))[1::-1]) / math.tau for p in q]); return np.stack([np.where(a - a[0] > .5, a - 1, np.where(a - a[0] < -.5, a + 1, a)), q[:, 2] / 1.5], 1)
     swell = 1.45 * thick(1.6)
     def root(q):
-        """The scan ends in a skirt of ground, which hung in the air: beyond the root's swelling it is bent down into the earth. After the thinning, which tears folded faces. Its broken stubs, thinned to flat shards, are pressed into knots."""
-        o = q - at(q[2]); far = np.hypot(o[0], o[1]); knot = 1.22 * thick(q[2])
-        if q[2] > 1.4 and far > knot: return at(q[2]) + o * (knot + .06 * min(.3, far - knot)) / far
+        """The scan ends in a skirt of ground, which hung in the air: beyond the root's swelling it is bent down into the earth. After the thinning, which tears folded faces."""
         return q - UP * 2 * max(0, np.hypot(*(q - at(max(.3, q[2])))[:2]) - swell) if q[2] < 1.2 else q
     for m, want in zip(lods, (1800, 600, 80, 80)): fewer(m, points, faces, want, around, root)
     h = bare; turn = U(0, 6); count = 0; boughs = []
@@ -151,8 +166,14 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
             if not any(abs(h - z) < .30 and abs((a - w + math.pi) % math.tau - math.pi) < .6 for z, w, _, _ in real): boughs.append((h + U(-.14, .14), a, l, t, None))  # where the model has no branch of its own
         turn += 2.4; h += (.42 - .16 * t) * (1 - .25 * young) * U(.85, 1.15)
     boughs += [(z, w, max(l * 1.15, .35), (z - bare) / (high - bare), curve) for z, w, l, curve in real]; boughs.sort(key=lambda x: x[0]); print('FIR', model, 'branches', len(boughs), 'of the model', len(real), 'dead', len(dry))
+    def ratio(tile): long, wide = s.size(tile); return wide / long
+    gone = []
     for i, (h, a, l, t, curve) in enumerate(boughs):
         own = np.random.default_rng((seed, i)); free = min(1, 1.6 * (1 - t)); h += own.uniform(-.13, .13) * min(1, h) * free; l = min(l * (1 + own.uniform(-.22, .16) * free), broad * 1.25 * ((1 - t) ** .74 + .04)); drop, curl, roll = own.uniform(-.16, .10) * free, 1 + own.uniform(-.3, .6) * free, own.uniform(-.25, .25) * free  # no two alike: at one height, angle and length they stood as flat plates, one above the other. The top keeps its whorls
+        dark = max(0, 1 - t / shaded) ** .5 * max(0, .25 - math.cos(a)) if shaded else 0; l *= 1 - .45 * min(1, dark)
+        if own.random() < dark * 1.1:
+            if h > 1.2: gone.append((h, a, l))
+            continue
         out_ = V(math.cos(a), math.sin(a), 0); side = V(-math.sin(a), math.cos(a), 0); foot = at(max(.12, h)); r = thick(h)
         # Old boughs hang and lift their tips; young ones near the top reach up.
         rise, sag, lift = drop - .10 - .30 * (1 - t) ** 1.5 + .75 * t ** 1.5, (.42 * (1 - t) + .05) * curl, (.40 * (1 - t) + .05) * curl; turnaway = U(-.18, .18)
@@ -163,7 +184,6 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
             def path(q, l=l, foot=foot, out_=out_, side=side, r=r, d=drop - .10, c=(.30 * (1 - t) + .04) * curl): x, y = np.interp(q, knots, bend[:, 0]), np.interp(q, knots, bend[:, 1]); return foot + out_ * (r * .3 + l * q) + side * l * x + UP * max(l * (y + d * q - c * q * q + c * q ** 3), .06 - lowest + .10 * q)
         crown = lambda p, h=h: V(p[0] - at(h)[0], p[1] - at(h)[1], .35 * broad)
         tile = 'bough2' if t < .12 and rng.random() < .5 else ('bough0', 'bough1')[i % 2] if l > .9 else ('spray0', 'spray1')[i % 2]
-        def ratio(tile): long, wide = s.size(tile); return wide / long
         fold = U(.30, .55) * (1 - .4 * t); dice = [rng.random() for _ in range(4)]
         for level, (keep, grow_, rows) in enumerate(((1, 1, 4 if l > 1.2 else 3), (.76, 1.12, 2), (.50 if len(boughs) < 200 else .46, 1.3, 2 if l > .7 else 1), (.42, 1.45, 1))):
             m = lods[level]
@@ -180,24 +200,29 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
     def rod(m, pts, radii, sides):
         k = len(m.uv); m.tube(pts, radii, sides, .85); u0 = U(0, 1)
         for i in range(k, len(m.uv)): c = (i - k) % (sides + 1); m.uv[i] = (u0 + .2 * (c % sides) / sides, m.uv[i][1])  # a strip of the bark, there and back: no seam, and no side of one colour across
+    def bare_twigs(on, side, l, nth):
+        """The grey twigs of a dead branch, painted: rods as thin as they are were gone at ten paces, and the trunks stood naked."""
+        for level, (rolls, grow_, rows) in enumerate((((.6, -.7), 1, 2), ((.5, -.6), 1.2, 2), ((.2,), 1.6, 1))):
+            if level == 2 and nth % 2: continue
+            for roll in rolls: lods[level].card(s, 'dead0', on, side * math.cos(roll) + UP * math.sin(roll), l * ratio('dead0') * 1.5 * grow_, rows, 0, lambda p: V(p[0], p[1], 1), flat=level > 0)
     # The model's dead branches point one way, as in a wind, and are few: taken more than once at other heights (one walks under the lowest), turned round the trunk by the golden angle, each longer or shorter and sagging more or less.
-    more = [(c + (at(z) - at(c[np.hypot(*(c - np.array([at(x) for x in c[:, 2]])).T[:2]).argmin(), 2])), f) for (c, f), z in zip(dry * 2, np.linspace(2.7, bare + .8, DEAD - len(dry)))]
+    more = [(c + (at(z) - at(c[np.hypot(*(c - np.array([at(x) for x in c[:, 2]])).T[:2]).argmin(), 2])), f) for (c, f), z in zip(dry * 2, np.linspace(2.6, bare + .8, DEAD - len(dry)))]
     for nth, (c, _) in enumerate(sorted(dry + more, key=lambda x: x[0][:, 2].mean()) if bare > 1 else ()):
-        own = np.random.default_rng((seed, 900 + nth)); axis = np.array([at(z) for z in c[:, 2]]); q = (c - axis)[:, 0] + 1j * (c - axis)[:, 1]; far = abs(q); q = q * own.uniform(.35, .8) * np.exp(1j * (nth * 2.4 + own.uniform(-.5, .5) - np.angle(q[far.argmax()])))
+        own = np.random.default_rng((seed, 900 + nth)); axis = np.array([at(z) for z in c[:, 2]]); q = (c - axis)[:, 0] + 1j * (c - axis)[:, 1]; far = abs(q); q = q * own.uniform(.75, 1.35) * np.exp(1j * (nth * 2.4 + own.uniform(-.5, .5) - np.angle(q[far.argmax()])))
         c = axis + np.stack([q.real, q.imag, c[:, 2] - axis[:, 2] - own.uniform(-.05, .5) * (far - far.min()) * (.3 + .7 * (far - far.min()) / max(.1, np.ptp(far)))], 1)
         far = np.hypot(*(c - np.array([at(z) for z in c[:, 2]])).T[:2]); foot, tip = c[far.argmin()], c[far.argmax()].copy(); tip[2] = max(tip[2], foot[2] - .7 * np.ptp(far)); way = unit((tip - foot) * V(1, 1, 0)); side = V(-way[1], way[0], 0)
-        r = thick(foot[2]); l = max(.25, far.max() - r); foot = at(foot[2]) + way * r * .65; thin = .004 + .006 * min(l, 1.4); knots = (0, min(.3, (.35 * r + .06) / l), .55, 1)  # the second knot: just outside the bark, where the swollen foot ends
+        r = thick(foot[2])
+        if foot[2] < 2.5: continue  # where one walks they are broken off: they were straps across the view
+        longer = max(1, own.uniform(.6, .9) / max(.05, np.ptp(far))); tip = foot + (tip - foot) * longer
+        l = max(.25, np.hypot(*(tip - at(foot[2]))[:2]) - r); foot = at(foot[2]) + way * r * .65; thin = .004 + .004 * min(l, 1.4); knots = (0, min(.3, (.35 * r + .06) / l), .55, 1)  # the second knot: just outside the bark, where the swollen foot ends
         bent = lambda q: c[np.abs(far - far.min() - q * np.ptp(far)).argsort()[:6]].mean(0)
-        line = [foot + (tip - foot) * q + (((bent(q) - foot - (tip - foot) * q) * (.5 if np.ptp(far) > .5 * np.ptp(c[:, 2]) else 0) + side * U(-.02, .02) * l) if .4 < q < 1 else 0) for q in knots]
+        line = [foot + (tip - foot) * q + (((bent(q) - foot - (tip - foot) * q) * (.5 if longer == 1 and np.ptp(far) > .5 * np.ptp(c[:, 2]) else 0) + side * U(-.02, .02) * l) if .4 < q < 1 else 0) for q in knots]
         on = lambda q: V(*[np.interp(q, knots, [p[x] for p in line]) for x in range(3)])
-        twigs = [(.2 + .15 * k + U(0, .13), (1, -1)[k % 2], U(.5, .95), U(.35, .65)) for k in range(5)]
-        for level in (0, 1) if nth % 3 == 0 else (0,):
-            if level == 0: rod(lods[0], line, [thin * 2.4, thin * 1.1, thin * .75, .0015], 3)
-            else: rod(lods[1], [line[0], *line[2:]], [thin * 1.5, thin, .002], 3)
-            for q, hand, a, long in twigs[:(5, 2)[level]]:
-                w = l * long * (1.2 - .6 * q); p = on(q); end = p + (way * math.cos(a) + side * hand * math.sin(a)) * w - UP * w * .18
-                if level == 0: rod(lods[0], [p, end], [.0042, .0012], 3)
-                else: rod(lods[1], [p, end], [.003, .001], 3)
+        rod(lods[0], line, [thin * 2.4, thin * 1.1, thin * .75, .0015], 3); bare_twigs(on, side, l, nth)
+    for nth, (h, a, l) in enumerate(gone):
+        way = V(math.cos(a), math.sin(a), 0); l *= .8; foot = at(h) + way * thick(h) * .65
+        on = lambda q: foot + way * l * q - UP * l * .30 * q * q
+        rod(lods[0], [on(0), on(.5), on(1)], [.014, .007, .0015], 3); bare_twigs(on, V(-way[1], way[0], 0), l, nth)
     top = at(high - .75)
     for level, m in enumerate(lods):
         for k in range(2 if level < 2 else 1):
@@ -305,7 +330,7 @@ def alder(seed, name, tall, broad, spray):
     bpy.data.objects.remove(source); return lods, ('alder_bark', 'leafy_leaf')
 
 TREES = {
-    'fir_a': lambda: spruce(3, 19, 1.05, 1, 3.3, 'fir_tree_01_a', 'fir_tree_01_trunk_c'),   # at the wood's edge or alone: boughs to the ground
+    'fir_a': lambda: spruce(3, 19, 1.05, 1, 3.3, 'fir_tree_01_a', 'fir_tree_01_trunk_c', shaded=.5),   # at the wood's edge or alone: boughs to the ground, on one side
     'fir_b': lambda: spruce(8, 21.5, 1.15, 7.5, 2.7, 'fir_tree_01_b', 'fir_tree_01_trunk_a', thin_=.25),              # within the wood: the lower third dead
     'fir_c': lambda: spruce(5, 9.5, 1.3, .25, 1.9, 'fir_sapling_medium_a', young=1),            # young
     'alder_a': lambda: alder(2, 'a', 4.7, 2.9, 1.1),
@@ -318,7 +343,7 @@ for name in wanted:
     lods, skins = TREES[name](); [gather_in(m, f'{name} {i}') for i, m in enumerate(lods[:3])]; obs = [m.make(f'{name}_LOD{i}' if i < 3 else f'{name}_shadow', skins) for i, m in enumerate(lods)]
     h = max(max(v[2] for v in lods[0].v) * 1.02, 4.08 * max(max(abs(v[0]), abs(v[1])) for v in lods[0].v)); w = h / 2  # the picture is twice as high as wide
     vs, fs, uv = [], [], []
-    for a in (0, math.pi / 3, 2 * math.pi / 3):
+    for a in (0, math.pi / 3, -math.pi / 3):  # the right half of each towards +x, where fir_a has its low boughs
         dx, dy = math.cos(a) * w / 2, math.sin(a) * w / 2; b = len(vs); vs += [(-dx, -dy, 0), (dx, dy, 0), (dx, dy, h), (-dx, -dy, h)]; fs.append((b, b + 1, b + 2, b + 3)); uv += [(0, 0), (1, 0), (1, 1), (0, 1)]
     me = bpy.data.meshes.new(f'{name}_LOD3'); me.from_pydata(vs, [], fs); me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array(uv, np.float32).ravel()); me.materials.append(bpy.data.materials.new(f'{name}_card')); me.update()
     me.normals_split_custom_set_from_vertices([Vector((x * .5, y * .5, 1.5)).normalized() for x, y, z in vs]); card = bpy.data.objects.new(f'{name}_LOD3', me); scene.collection.objects.link(card); obs.append(card)

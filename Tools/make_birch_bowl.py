@@ -73,12 +73,15 @@ bpy.ops.object.select_all(action='DESELECT')
 for o in lods: o.select_set(True)
 bpy.ops.export_scene.fbx(filepath=f'{out}/bowl.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='FACE', add_leaf_bones=False)
 
+S = 4  # worked out 4 x 4 finer and averaged: thin rings sampled once a pixel broke into dotted lines
+
 def save(px, name, kind):
+    px = px.reshape(px.shape[0] // S, S, px.shape[1] // S, S, 4).mean((1, 3))
     h, w = px.shape[:2]
     im = bpy.data.images.new(name, w, h, alpha=True, is_data=kind != 'colour'); im.pixels.foreach_set(px.astype(np.float32).ravel())
     im.filepath_raw = f'{out}/{name}'; im.file_format = 'PNG' if name.endswith('png') else 'JPEG'; im.save(); bpy.data.images.remove(im)
 
-W, H = 1024, 256  # 24 px/cm round the bowl, 16 along the profile: held, 20 asked
+W, H = 1024 * S, 256 * S  # saved as 1024 x 256: 24 px/cm round the bowl, 16 along the profile: held, 20 asked
 u = (np.arange(W) + 0.5) / W; v = (np.arange(H) + 0.5) / H
 A = u * math.tau
 R = np.interp(v, along, [q[0] for q in profile]); Z = np.interp(v, along, [q[1] for q in profile]); inside = np.interp(v, along, [q[2] for q in profile]) > 0.5

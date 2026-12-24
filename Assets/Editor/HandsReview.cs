@@ -123,6 +123,7 @@ public static partial class HandsCheck
                 Look($"{way} 감기", () => Step(1.5f)); Look($"{way} 감기 (이어서)", () => Step(0.2f));
             });
         Run(() => { foreach (var (kind, kg) in new[] { ("피라미", 0.02f), ("붕어", 0.3f), ("산천어", 0.3f), ("무지개송어", 0.8f), ("잉어", 2.8f) }) { Land(kind, kg); Look($"{kind} {kg} kg", () => Step(3)); Step(6); } });
+        Run(() => { Land("산천어", 0.3f); for (int i = 1; i <= 9; i++) Look($"산천어 손으로 {i * 0.15f:0.00}초", () => Step(0.15f)); });
         Camp();
         camper.fire.Feed(Object.Instantiate(camper.fire.logShapes[0], Hearth + Vector3.up * 0.5f, Quaternion.identity).transform);
         player.GetComponent<Pouch>().Put(Food.Twigs);
@@ -534,4 +535,64 @@ public static partial class HandsCheck
             if (steps) for (int i = 0; i < 8; i++) Look($"정상에 돌 얹기 {(i + 1) * 0.4f:0.0}초", () => { for (int k = 0; k < 12; k++) stone.Lay(1 / 30f); });
             else Look("정상에 돌 얹기", () => { for (int i = 0; i < 50; i++) stone.Lay(1 / 30f); });
         });
+
+    /// On the practice cliff, each hand in turn held out to where one looks, and the body raised: how near the sleeves come to the picture's own
+    /// plane, which cuts them open. The four nearest are shown, with the near plane of the game.
+    static void Sleeves() { for (int hand = 0; hand < 2; hand++) Sleeved(hand); }
+    static void Sleeved(int hand) => Run(() =>
+    {
+        var climber = player.GetComponent<Climber>();
+        climber.bot = true;
+        foreach (var part in new MonoBehaviour[] { player.GetComponent<Falls>(), climber, player.GetComponent<StandInLegs>() })
+            foreach (var call in new[] { "Awake", "OnEnable", "Start" }) part.GetType().GetMethod(call, Own)?.Invoke(part, null);
+        var cliff = GameObject.Find("Practice cliff").transform;
+        bool on = false;
+        for (float right = -1.5f; right < 1.6f && !on; right += 0.5f)
+            for (float near = 6; near > -6; near -= 0.05f)
+            {
+                var chest = cliff.TransformPoint(new Vector3(-right, 1.5f, near));
+                if (!Physics.Raycast(chest, -cliff.forward, out var wall, 0.75f)) continue;
+                if (!Physics.Raycast(chest, Vector3.down, out var floor, 3)) break;
+                player.transform.position = floor.point;
+                var to = wall.point + Vector3.up * 0.15f - (floor.point + Vector3.up * Camper.Standing);
+                player.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, 0);
+                cam.transform.localPosition = Vector3.up * Camper.Standing;
+                cam.transform.localRotation = Quaternion.Euler(-Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg, 0, 0);
+                Physics.SyncTransforms();
+                on = climber.Take();
+                break;
+            }
+        if (!on) { Debug.Log("SLEEVES not on the wall"); return; }
+        cam.fieldOfView = Settings.Now.fieldOfView;
+        cam.nearClipPlane = 0.1f;
+        void Hang(float seconds, ClimbInput input) { for (float t = 0; t < seconds; t += Dt) { climber.Tick(Dt, input); hands.Draw(Dt); } }
+        Hang(3, default);
+        int all = 0, cut = 0;
+        var worst = new List<(float gap, string what, byte[] picture)>();
+        var pitch = typeof(Climber).GetField("pitch", Own);
+        var yaw = typeof(Climber).GetField("yaw", Own);
+        for (int turn = 0; turn < 7 * 5 && climber.Climbing; turn++)
+        {
+            foreach (var limb in climber.Sim.Limbs) limb.Strength = 1; // or he tires and falls after some 35 looks
+            (float to, float down) = (turn % 7 * 25 - 75, turn / 7 * 28 - 50);
+            yaw.SetValue(climber, to); pitch.SetValue(climber, down);
+            Hang(0.8f, new ClimbInput { Left = hand == 0, Right = hand == 1 });
+            all++;
+            float gap = Mathf.Min(Climber.Gap(climber.Hands[0], cam.transform), Climber.Gap(climber.Hands[1], cam.transform));
+            if (gap < 0.075f) cut++;
+            if (worst.Count < 3 || gap < worst[2].gap)
+            {
+                cam.targetTexture = rt;
+                BodyCheck.Render(cam, 4);
+                RenderTexture.active = rt;
+                var image = new Texture2D(Wide, High, TextureFormat.RGB24, false);
+                image.ReadPixels(new Rect(0, 0, Wide, High), 0, 0);
+                worst.Add((gap, $"{(hand == 0 ? "left out" : "right out")}, turned {to:0}, down {down:0}", image.EncodeToJPG(90)));
+                Object.DestroyImmediate(image);
+                worst = worst.OrderBy(w => w.gap).Take(3).ToList();
+            }
+        }
+        for (int i = 0; i < worst.Count; i++) { File.WriteAllBytes($"{folder}/sleeve-{hand}-{i}.jpg", worst[i].picture); Debug.Log($"SLEEVE {i}: {worst[i].gap * 100:0.0} cm, {worst[i].what}"); }
+        Debug.Log($"SLEEVES {(cut == 0 ? "right" : "WRONG")}: cut open in {cut} of {all} looks");
+    });
 }

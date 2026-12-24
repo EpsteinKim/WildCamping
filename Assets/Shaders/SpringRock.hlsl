@@ -1,4 +1,5 @@
 #define GetSurfaceAndBuiltinData DrySurface
+#define NO_HOLD
 #include "Assets/Shaders/Rock.hlsl"
 #undef GetSurfaceAndBuiltinData
 #include "Assets/Shaders/Spray.hlsl"

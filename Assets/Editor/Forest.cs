@@ -48,6 +48,51 @@ public static class Forest
     /// Deep in a wood stand tall firs, dead below; towards its edge, where light comes in, full ones with boughs to the ground, and young ones everywhere between. `dice`: 0..99.
     public static int Kind(float wood, int dice) => dice < 22 ? 2 : dice < 22 + 78 * Mathf.Clamp01((wood - 0.48f) / 0.08f) ? 1 : 0;
 
+    /// The wood as the light shapes it, when the last firs are felled. One with open ground beside it keeps its boughs down to the grass on that side, further in stand tall ones with dead twigs below; of the young near the light half are still 1.6 to 4 m high; thin and thick trunks stand side by side. No tree is added or moved.
+    public static void Shape(TerrainData data)
+    {
+        const float near = 14; // metres within which a neighbour takes the light
+        const byte shaped = 1; // told by a colour nothing draws: the brook may be laid twice
+        var trees = data.treeInstances;
+        if (System.Array.Exists(trees, t => t.lightmapColor.a == shaped)) return;
+        var at = System.Array.ConvertAll(trees, t => new Vector2(t.position.x * data.size.x, t.position.z * data.size.z));
+        var cells = Enumerable.Range(0, trees.Length).Where(i => trees[i].prototypeIndex < 3).ToLookup(i => Vector2Int.FloorToInt(at[i] / near));
+        // The way of the low boughs in the model itself.
+        var low = AssetDatabase.LoadAssetAtPath<GameObject>(World + "fir_a_look.prefab").GetComponentsInChildren<MeshFilter>()[0].sharedMesh;
+        var side = low.vertices.Where(v => v.y > 1.5f && v.y < 6).Aggregate(Vector3.zero, (sum, v) => sum + v);
+        float front = Mathf.Atan2(side.x, side.z);
+        var rng = new System.Random(7);
+        float R() => (float)rng.NextDouble();
+        var count = new int[5];
+        foreach (var cell in cells)
+            foreach (int i in cell)
+            {
+                var ways = new List<float>();
+                for (int k = 0; k < 9; k++)
+                    foreach (int j in cells[cell.Key + new Vector2Int(k % 3 - 1, k / 3 - 1)])
+                        if (j != i && (at[j] - at[i]).sqrMagnitude < near * near) ways.Add(Mathf.Atan2(at[j].x - at[i].x, at[j].y - at[i].y));
+                ways.Sort();
+                float gap = ways.Count == 0 ? 2 * Mathf.PI : 0, open = R() * 2 * Mathf.PI;
+                for (int k = 0; k < ways.Count; k++)
+                {
+                    float next = k + 1 < ways.Count ? ways[k + 1] : ways[0] + 2 * Mathf.PI;
+                    if (next - ways[k] > gap) (gap, open) = (next - ways[k], (next + ways[k]) / 2);
+                }
+                var t = trees[i];
+                if (t.prototypeIndex == 2)
+                {
+                    if (gap > 1.5f && R() < 0.5f) { t.heightScale = (1.6f + 2.4f * R()) / 9.5f; t.widthScale = t.heightScale * (1.1f + 0.4f * R()); count[3]++; }
+                }
+                else if (gap > 1.9f) { float old = 0.78f + 0.32f * R(); (t.prototypeIndex, t.rotation) = (0, open - front + R() - 0.5f); t.heightScale *= old; t.widthScale *= old * (0.88f + 0.3f * R()); } // as high as one another they stood like a fence
+                else { t.prototypeIndex = 1; float thick = R(); t.widthScale *= 0.76f + 0.72f * thick * thick; }
+                count[t.prototypeIndex]++;
+                t.lightmapColor.a = ways.Count < 2 ? GroundCover.Lone : shaped;
+                trees[i] = t;
+            }
+        data.SetTreeInstances(trees, false);
+        Debug.Log($"FOREST SHAPED: {count[0]} at an edge, {count[1]} within, {count[2]} young, {count[3]} of them small; low boughs at {front * Mathf.Rad2Deg:0} degrees of the model");
+    }
+
     public static void Plant(Terrain ground, Vector3 camp)
     {
         var kinds = new List<TreePrototype>();

@@ -37,6 +37,7 @@ public partial class Guide : MonoBehaviour
     CampSpot[] things = Array.Empty<CampSpot>();
     Vector3 camp;
     Vector3? bank, goalAt;
+    Vector3 lands; // where a throw from that bank comes down among fish
     (string whole, string brief) today;
     readonly HashSet<string> kinds = new();
     Goals.Goal goal;
@@ -180,23 +181,23 @@ public partial class Guide : MonoBehaviour
     /// Loaded for 0.4, 0.8 and 1.3 s the 3.7 m float rod lays its float 18, 26 and 31 m out: Fishable asks from 23 to 31. Before the tent fish come from about 22 m on; where half a cast is enough the bank lies 44 m away.
     Vector3? Bank()
     {
-        bool tent = Flat(camp - transform.position).magnitude < 150;
-        var from = tent ? camp : transform.position;
+        var from = Flat(camp - transform.position).magnitude < 150 ? camp : transform.position;
         for (float r = 0; r < 160; r += 2)
             for (int i = 0; i < 32; i++)
             {
-                var on = Quaternion.Euler(0, i * 11.25f, 0) * Vector3.forward;
-                var p = from + on * r;
+                var p = from + Quaternion.Euler(0, i * 11.25f, 0) * Vector3.forward * r;
                 float h = Height(p);
                 if (h < 0.03f || h > 0.8f) continue; // dry feet, as PlacesBuilder.Stands
-                if (tent) { if (Clear(on) && Fishable(p, on)) return new Vector3(p.x, Mathf.Max(h, 0), p.z); }
-                else for (int k = 0; k < 16; k++) if (Fishable(p, Quaternion.Euler(0, k * 22.5f, 0) * Vector3.forward)) return new Vector3(p.x, Mathf.Max(h, 0), p.z);
+                for (int k = 0; k < 16; k++)
+                {
+                    var over = Quaternion.Euler(0, k * 22.5f, 0) * Vector3.forward;
+                    if (!Fishable(p, over)) continue;
+                    lands = new Vector3(p.x, WaterLevel.Still(p), p.z) + over * 27;
+                    return new Vector3(p.x, Mathf.Max(h, 0), p.z);
+                }
             }
         return null;
     }
-
-    /// Who walks to the water from the tent throws straight on. On the first evening that was into the sun and its glitter, where nobody finds a float.
-    public static bool Clear(Vector3 on) => Vector3.Angle(on, Vector3.ProjectOnPlane(Day.ToSun(Day.Start), Vector3.up)) > 35;
 
     /// Deep enough under the boat for something to bite now.
     bool Over(Vector3 p) => Species.Bites(new global::Spot { waters = Waters.Lake, depth = -Height(p), hour = Day.Hour, clock = Save.Clock() });
@@ -303,7 +304,9 @@ public partial class Guide : MonoBehaviour
             if (Where(name) is { } at) New(as_ ?? name, at, goal, false);
         }
         if (Level == 0) return;
-        Add(goal.where, goal.where == Goals.Ground ? now.ground : null, true);
+        // On the bank the mark moves out to where to throw. On the first evening the sun and its glitter stood straight before whoever came from the tent, and there one looked for the float; fish are 34 degrees to the left.
+        if (goal.where == Goals.Bank && bank is { } stand && Flat(stand - transform.position).magnitude < 6) New("던질 곳", lands, true, false);
+        else Add(goal.where, goal.where == Goals.Ground ? now.ground : null, true);
         if (kept.marked) New("표시", On(new Vector2(kept.x, kept.z)), false, true);
         if (called != null && calledAge < 25) Add(called);
         if (Level < 2) return;

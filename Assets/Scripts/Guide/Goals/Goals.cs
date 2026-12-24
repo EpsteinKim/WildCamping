@@ -8,6 +8,7 @@ public static class Goals
     public struct Now
     {
         public bool cast, afloat, shallow, fight, held, bag, roasting, log, laid, bare, lit, ate, bait, night, slept, rod, boat, brook, riffle, nearing, hearth; // brook: at a deep pool of it; riffle: beside it where it is shallow; afloat: a line is out; shallow: it lies where nothing bites; fight: a fish is on the line; held: one is in the hands or on its way there; bag: a fish to cook, also the one over the fire; log: in the hands or on the fire; laid: on the fire; bare: none left on the pile; rod: another than the float rod was taken; brook: one stands by it; nearing: half way there; hearth: one stands at the fire
+        public bool camp, slung; // within 40 m of the fire; a lure or a fly rod is on the back
         public bool away; // from any water one could cast into
         public bool dry; // the rig has come down on land
         public bool lost; // the lure rod's line ends in nothing
@@ -58,8 +59,8 @@ public static class Goals
         ("dark", Bank, s => s.night && !Stays(s), s => s.dark > 0, s => s.lamp == 2 ? "등불 곁에서 밤낚시 하기" : s.lamp == 1 && s.aboard ? "배에 등불을 놓고 밤낚시 하기" : "물가에 등불을 내려놓고 밤낚시 하기", s => s.lamp switch { 0 => "등불을 보고 E로 들기", 1 => s.aboard ? "E  배에 등불 놓기" : "물가로 가서, 바닥을 보고 E로 내려놓기", _ => s.afloat ? Fish(s) : Throw(s) }),
         ("sleep", Bed, s => s.night && !Stays(s), s => s.slept, _ => "침낭에서 자기", s => s.lamp switch { 2 when !s.aboard => "등불을 들고 야영지로 가서, 침낭을 보고 E", 1 => "야영지에 등불을 내려놓고, 침낭을 보고 E", _ => "침낭을 보고 E" }),
         ("bait", Bait, _ => true, s => s.bait, _ => "돌이나 나무토막을 들춰 미끼 찾기", _ => "호숫가 길의 썩은 나무토막이나 개울의 납작한 돌을 보고 E"),
-        ("rod", Rest, s => s.stream == 0, s => s.rod, _ => "낚싯대 받침에서 루어(가짜 미끼) 낚싯대 들기", _ => "루어 낚싯대를 보고 E"),
-        ("stream", Stream, _ => true, s => s.stream > 0, _ => "개울에서 물고기 낚기", s => s.afloat ? Fish(s) : s.brook ? "웅덩이 아래쪽 끝에 서서 위쪽으로 " + (s.way == 1 ? Throw(s) : "왼쪽 버튼을 짧게 눌렀다 놓아 던지기") : s.riffle ? "물을 거슬러 깊은 웅덩이까지 올라가기" : "Shift  달리기   깊은 웅덩이에서 왼쪽 버튼  던지기"),
+        ("rod", Rest, s => s.stream == 0, s => s.rod, _ => "받침에서 개울에 맞는 낚싯대 들기", _ => "루어(가짜 물고기)나 플라이(깃털 파리) 낚싯대를 보고 E"),
+        ("stream", Stream, _ => true, s => s.stream > 0, _ => "개울에서 물고기 낚기", s => s.afloat ? Fish(s) : s.brook ? "웅덩이 아래쪽 끝에 서서 위쪽으로 " + (s.way == 1 ? Throw(s) : "왼쪽 버튼을 톡 눌렀다 놓아 던지기") : s.riffle ? "물을 거슬러 깊은 웅덩이까지 올라가기" : (s.way == 0 && s.slung ? "Q  낚싯대 바꾸기   " : "") + "돌탑이 선 길을 따라 걷기   Shift  달리기"),
         ("boat", Boat, _ => true, s => s.boat, _ => "배를 타고 섬 쪽으로 나가기", _ => "배를 보고 E,  W S  노 젓기   A D  돌기"),
         ("kinds", Ground, _ => true, s => s.kinds >= Kinds, s => $"새 물고기 찾기  {s.kinds} / {Kinds}", s => $"오늘은 {s.ground}에 모인다   M  지도 보기"),
         ("ground", Ground, _ => true, _ => false, s => $"오늘 물고기는 {s.ground}에 모인다", _ => "M  지도 보기"),
@@ -94,7 +95,11 @@ public static class Goals
                 : s.rowing ? ("boat stop", "여기쯤이면 물고기가 있다. W에서 손을 떼고, 배가 느려지면 E로 노를 거두세요") : ("boat moor", "앞을 보고 E를 누르면 닻을 내린다. 닻이 없으면 배가 바람에 떠내려갑니다");
         if (alone && goal == "cast" && s.away && !s.dry) return ("to water", "호수 물가까지 걸어가 물을 보고 서면 낚싯대를 던질 수 있습니다");
         if (alone && s.hearth && goal == "boat") return ("boat here", "물가에 배가 있다. 배를 보고 E를 누르면 밀고 타서, 섬까지 저어 갈 수 있습니다");
-        if (s.brook) return ("at 개울", s.rod ? "개울에 닿았다. 송어는 물살이 느려지는 깊은 웅덩이와 큰 돌 뒤에 선다" : "개울에 닿았다. 송어는 깊은 웅덩이에 선다. 여기서는 루어 낚싯대가 낫고, 야영지의 낚싯대 받침에 있다");
+        // The brook wants another rod: said before one leaves the camp. At the pool it came 300 m too late.
+        if (goal == "stream" && s.way == 0 && s.slung) return ("other rod", "개울에는 찌보다 루어나 플라이가 맞는다. Q를 누르면 등에 멘 낚싯대로 바꿔 듭니다");
+        if (alone && goal == "rod" && s.camp) return ("brook rods", "다음은 개울의 송어다. 루어(가짜 물고기)나 플라이(깃털 파리)가 맞으니, 낚싯대 받침을 보고 E로 하나 드세요");
+        if (alone && goal == "stream" && s.camp) return ("way to 개울", "호수를 오른쪽에 두고 '개울' 팻말과 돌탑을 따라가면 깊은 웅덩이가 있는 개울이다");
+        if (s.brook) return ("at 개울", s.rod ? "개울에 닿았다. 송어는 물살이 느려지는 깊은 웅덩이와 큰 돌 뒤에 선다" + (alone && s.way != 1 ? ". 왼쪽 버튼을 톡 눌렀다 놓으면 가까이 떨어집니다" : "") : "개울에 닿았다. 송어는 깊은 웅덩이에 선다. 여기서는 루어나 플라이 낚싯대가 낫고, 야영지의 낚싯대 받침에 있다");
         if (s.riffle && goal == "stream") return ("shallow 개울", "여기는 얕아 물고기가 없다. 물을 거슬러 조금 올라가면 물빛이 짙은 웅덩이가 있다");
         if (s.nearing && goal == "stream") return ("to 개울", s.night ? "길가의 옅은 돌을 따라가면 개울이다. 물소리가 커지는 쪽이다" : "어두운 숲 앞에 줄지어 선 밝은 나무들이 개울가다. 길을 따라가면 닿는다");
         if (goal == "dark" && s.lamp == 2) return ("lamp set", "작은 물고기는 불빛에 모이고, 큰 물고기는 그 가장자리에서 노린다. 빛이 끝나는 어두운 물로 던지세요");

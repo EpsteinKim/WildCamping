@@ -107,10 +107,11 @@ Shader "WildCamping/Veil"
                 float lump = 0;
                 // Two finer ones for its torn edge and the grain of its base: with the large alone it was rubbed ink.
                 UNITY_BRANCH if (clouds) lump = Grain(float3(spread - _Spell.x * 0.15, 0.4 + 0.5 * rise)) - 0.5 + 0.5 * (Grain(float3(above / 1800 - _Spell.x * 0.4, 0.7 + 1.2 * rise)) - 0.5) + 0.3 * (Grain(float3(above / 650 - _Spell.x, 0.2 + 3 * rise)) - 0.5);
-                float dark = max(Ease(-0.4, -0.05, since + 0.1 * lump), rise > 0 ? Ease(1.25, 0.8, rise - 2 * lump) : 0) * Ease(-0.2, 0.5, _Spell.y - since + 1.5 * lump) * comes * (1 - within) * saturate(2 * _Spell.z);
+                // Its far end is seen only once half the rain is over: before, a white gap over the pass said that it cleared up just where the rain came from.
+                float dark = max(Ease(-0.4, -0.05, since + 0.1 * lump), rise > 0 ? Ease(1.25, 0.8, rise - 2 * lump) : 0) * Ease(-0.2, 0.5, _Spell.y - since + 1.5 * lump + 20 * saturate(1 - 2 * _Spell.x / _Spell.y)) * comes * (1 - within) * saturate(2 * _Spell.z);
                 grey += lit * (1 - 0.8 * dark);
-                grey *= (1 - 0.22 * smoothstep(0.05, 0.4, v.y) * lump * within) * (1 - 0.35 * dark);
-                float4 sum = sky ? float4(Luminance(grey) * float3(0.88, 1, 1.17) * (0.72 - 0.6 * lump) * (1 + 0.9 * saturate(rise)), 1) * 0.92 * dark : onLake ? float4(0, 0, 0, (0.55 - 0.7 * lump) * dark * Pow4(1 + v.y) * Ease(0.06, 0.25, -v.y)) : 0; // lower down the water mirrors the hills: there the far end of the cloud drew a line across the lake
+                grey *= (1 - 0.22 * smoothstep(0.05, 0.4, v.y) * lump * within) * (1 - 0.35 * dark) * (1 - 0.45 * dark * exp(-6 * abs(v.y))); // darkest where it comes from
+                float4 sum = sky ? float4(Luminance(grey) * float3(0.88, 1, 1.17) * (0.72 - 0.6 * lump) * (1 + 0.9 * saturate(rise)), 1) * lerp(0.97, 0.92, saturate(5 * v.y)) * dark : onLake ? float4(0, 0, 0, (0.55 - 0.7 * lump) * dark * Pow4(1 + v.y) * Ease(0.06, 0.25, -v.y)) : 0; // lower down the water mirrors the hills: there the far end of the cloud drew a line across the lake
                 sum = float4(grey * (1 - thin), 1 - thin) + sum * thin;
                 // Water beaten by drops is dull: far off it has the grey of the rain above it, where its mirror (Rings.hlsl) knows only the brown cloud without this curtain.
                 float dull = onLake ? 0.5 * sqrt(saturate(_Rain.x)) * smoothstep(8, 24, len) : 0;

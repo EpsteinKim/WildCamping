@@ -38,7 +38,12 @@ float4 Carried(float2 uv, float2 way, float scale, float time, float life)
     float a = frac(time / life), b = frac(time / life + 0.5);
     float4 one = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, (uv - way * (a - 0.5) * life) * scale + floor(time / life) * float2(0.37, 0.61));
     float4 two = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, (uv - way * (b - 0.5) * life) * scale + floor(time / life + 0.5) * float2(0.71, 0.23) + 0.5);
-    return lerp(one, two, abs(a * 2 - 1));
+    float w = abs(a * 2 - 1);
+#ifdef WARM
+    return lerp(one, two, w);
+#else
+    return 0.5 + (lerp(one, two, w) - 0.5) / sqrt(w * w + (1 - w) * (1 - w)); // a mean of two is flatter than either: twice a turn all foam sank below its threshold together
+#endif
 }
 
 // Uv0: metres across the stream, and how far along the pattern is (Brook.Node.laid; in the hot spring metres). Vertex colour red: speed / 5, green: broken water, blue: 1 in the pool, where the flow runs outwards; below a half how sharp a seam between quick and slow water is there (Lies.Seam), alpha: where the sheet begins and ends.
@@ -134,6 +139,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     if (there < 0.02) { bent = posInput.positionNDC; there = through; }
     float ray = length(posInput.positionWS) / max(own, 0.01), path = there * ray, deep = path * max(V.y, 0.05);
     float3 bed = SampleCameraColor(bent, 0);
+#ifndef WARM
+    bed *= lerp(1, 0.45, quick); // the facets of quick water throw a good part of the light back before it reaches the stones: as bright as in a glide, the bed drowned the sky in them
+#endif
 
     // Light drawn together by the ripples dances on a shallow bed.
     UNITY_BRANCH if (away < 45 && deep < 2.5 && broken < 0.8)
@@ -178,14 +186,19 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #ifdef WARM
         float2 combed = 1;
 #else
-        float2 combed = pool ? 1 : float2(2.2, 0.7); // the current draws it out into streaks, that tear and end
+        float2 combed = pool ? 1 : float2(1.1, 2.1); // the pattern lies drawn out along the stream (Brook.Drawn): foam takes that back, for below a step it churns on the spot, and in long streaks it lay there like torn cloth
 #endif
-        float4 rafts = Carried(torn * combed, way * pulled * combed, 0.33, time, 1.1), bubbles = Carried(torn.yx + 5.3, way.yx * pulled.yx, pool ? 1.35 : 3.2, time, pool ? 0.7 : 0.45);
+#ifdef WARM
+        const float2 grains = 1;
+#else
+        float2 grains = pool ? 1 : float2(1, 1.8);
+#endif
+        float4 rafts = Carried(torn * combed, way * pulled * combed, 0.33, time, 1.1), bubbles = Carried((torn * grains).yx + 5.3, (way * pulled * grains).yx, pool ? 1.35 : 3.2, time, pool ? 0.7 : 0.45);
         float foamy = rafts.w * 0.62 + lerp(0.5, bubbles.w, calm) * 0.38, from = lerp(0.98, 0.26, saturate(white));
 #ifndef WARM
         // In a riffle white is the smaller part: the mesh lays it on crests below stones (StreamBuilder.Wake), and there it is a scatter of beads, thin at its edges, not a cloth.
         float near = saturate((26 - away) / 16);
-        if (!pool) { from = lerp(0.98, 0.44, saturate(white)); foamy = 0.5 + (rafts.z - 0.5) * 0.7 + ((bubbles.z - 0.5) * 1.1 + (bubbles.w - 0.5) * 0.9) * near; }
+        if (!pool) { from = lerp(1, 0.52, saturate(white)); foamy = 0.5 + (rafts.z - 0.5) * 0.5 + ((bubbles.z - 0.5) * 1.2 + (bubbles.w - 0.5) * 1.1) * near; }
 #endif
         foam = smoothstep(from, from + (pool ? 0.4 : 0.22), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool
         thick = smoothstep(from + 0.04, from + (pool ? 0.42 : 0.6), foamy); // lumps and hollows in it, not a white cloth

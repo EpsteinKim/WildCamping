@@ -94,6 +94,7 @@ What did not:
 - **Soot sits only on the side that sees the fire.** With the whole stone dark the ring looked like charred stumps; pale and different outsides made stones of them.
 - **Black wood a hand above the flames still glowed white** (the pot hook, 17:00 on 2026-12-24): the light of the fire stands 10 cm under it, and even black things mirror 4 %. `_SOOT` in Wet.hlsl takes colour, gloss and that mirror away by the points' red (Tools/make_firewood.py `sooted`): from 34 times as bright as the stones beside it to 11 at the tip, 3 above. Not under `_TWIGS`: a mesh without a second UV hands the shader its first, and poles were bent as branches.
 - **What lies on another thing needs two bearings, one on each side of its middle,** and slides when steeper than about 30 degrees (Campfire.Lie); else logs hang in the air as soon as the flames are gone.
+- **Small stones do not carry a rock scan:** its moss makes the normals of a coarse mesh point every way, and soot along thin triangles looks like combed hair. Plain grain, normals averaged over 2 to 3 cm, a gap between neighbours (CampBuilder.Soot).
 - Moss on wood or stone: never one green over a mask. The forest's shoots (Ground/moss.png: tone, height) at .7 of their size, kept where the growth is over the shoot's own lack of height, so that at the margin only the tallest stand; round it a green film on the bark. A log people sit on has little of it, low and away from the fire (make_firewood.py `worn`).
 - What a mesh gets from a picture is blurred to the size of its grid first; the sharp edge belongs to the normals. Else bark edges become petals.
 - Folds in pulled cloth: height growing with the distance from the eyelet, times a smooth random wave over the angle with high and low sides, dying away after 0.4 m (make_tent.py `fan`). Narrow ridges of one sign look embroidered. Yarns a little lighter and darker than their neighbours make canvas of what looked like suede.
@@ -144,6 +145,7 @@ What did not:
 - **By night a flame must stay under the top of the screen's curve:** brighter, all of it turns white and pink at the rim. Dim it until the body is yellow (2.4 after exposure), and let it hide 60 % of what is behind: pale wood and ash added to it made it white again.
 - **Firelight at 2900 K, not at its real 2000:** an eye beside the fire takes about half of the orange for white. At 2200 K every stone was the same orange; at 2900 K grey, red and brown ones can be told apart and still look warm (Campfire.cs).
 - **One exposure cannot show a fire from afar:** opened for the starlight, it burnt the camp white and hid the flame in a halo ten metres wide. The fire's light on things falls to a twentieth for an eye 12 m away (`Dazzle` in Campfire.cs), the flame itself rises: flame, warm camp, stars and forest are all seen, as in photographs of a camp at night.
+- **The air round a fire is black.** A light with a large radius and full fog share hung a glowing ball there; `volumetricDimmer` .15 leaves only the smoke lit.
 - **Guard sums of light against values below 0 before `pow`:** rounding in tanh gave a tiny minus, pow gave no number, and one such pixel made the whole picture black.
 
 ## Brook and falls (2026-12-24)
@@ -221,6 +223,10 @@ What did not:
 - Coats are measured, not remembered: the red of a hind's flank on photographs is 1.6 to 1.8 times its blue. At 2.4 it was a fox, and the low sun adds its own orange on top.
 - Antlers, horns and beaks: use a scan of the thing itself. One real antler, mirrored, did more than any paint. Its picture went into the largest free square of the coat's atlas.
 - An albedo that looks right on a grey background can glow in the low sun: brown fur reflects 15 to 25 % of the light.
+- **Two-bone reach must know which way a joint bends.** A clip whose fore knee went through straight came out bent backwards; `Reach` in Rig.cs mirrors the middle joint to its rest side, and nobody took the stag for a dog any more.
+- **A grazing neck is longer than a standing one:** bones only turned left the muzzle 20 cm over the grass or the chest on its knees. The neck stretches by a third while the head is down (Deer.cs), as the withers sink and the shoulder blades slide in life.
+- **A foot needs its toes.** Three dark furrows from the end of the foot back, in colour and height (`toes` in Tools/make_wildlife.py), turned a sausage into a paw.
+- An eye with a wide pale iris stares: pupil more than half of the iris, iris dark. A wet nose is the material of the eye, not black fur.
 
 ## Lures (2026-12-24)
 - One picture set of 512 px for both lures (Tools/make_tackle.py, `lures_d/n/m.png`): colour, brass, nickel, lacquer and glass eye differ in the mask, so a lure is one material plus the common steel, and the minnow its clear lip. Before: eight materials without pictures and twice the triangles.

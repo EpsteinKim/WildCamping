@@ -27,7 +27,7 @@ SPRIGS = [((988, 1585), (1000, 830), 335), ((1655, 750), (1660, 90), 300), ((161
 BERRY = [((204, 383), (381, 101), 71), ((390, 440), (372, 698), 100), ((153, 600), (152, 1000), 138)]  # sprigs of the camp's bilberry
 PICS = {'bilberry': tuple(os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/Assets/Art/Camp/bilberry_' + end for end in ('d.png', 'n.jpg'))}
 def leaf(l, t, r, b): return (((l + r) / 2, b), ((l + r) / 2, t), (r - l) / 2)
-ALDER = [leaf(*b) for b in ((799, 8, 1250, 660), (95, 13, 595, 671), (1473, 14, 1945, 663), (1471, 695, 1931, 1355), (108, 705, 573, 1342), (797, 721, 1260, 1353), (783, 1381, 1260, 2030), (105, 1383, 569, 2023))]
+ALDER = [leaf(*b) for b in ((123, 28, 556, 668), (123, 728, 556, 1368), (804, 28, 1219, 668), (804, 728, 1219, 1368), (1367, 28, 1999, 668), (1368, 728, 2000, 1368))]  # as make_alder_sources.py lays them: four upper sides, two under sides
 
 class Lay:
     """Collects cards of one source picture, and one mesh of plain wood."""
@@ -200,8 +200,8 @@ for name, (l, b, w, h) in tiles.items():
     elif name.startswith(('alder', 'tip')): leafy(x + w / 2, y + .01, h * .84, .62, ALDER, 'alder', (2048, 2048), .066, .74, .036, .9)
 
 # ---------------------------------------------------------------- the three pictures: bare colour, sky light, normal
-PICS |= {'twig': (f'{out}/twig_d.png', f'{out}/twig_n.jpg', None), 'alder': (f'{scans}/LeafSet024/LeafSet024_2K-JPG_',)}
-GRADE = {'twig': (.70, .86, .74), 'alder': (.80, .86, .62), 'wood': (1, 1, 1), 'grey': (1.1, 1.4, 1.75), 'bilberry': (1, 1, 1), 'stalk': (1.8, 1.15, .78)}
+PICS |= {'twig': (f'{out}/twig_d.png', f'{out}/twig_n.jpg', None), 'alder': (f'{scans}/AlderLeaves/AlderLeaves_',)}
+GRADE = {'twig': (.70, .86, .74), 'alder': (1.6, 1.55, 1.25), 'wood': (1, 1, 1), 'grey': (1.1, 1.4, 1.75), 'bilberry': (1, 1, 1), 'stalk': (1.8, 1.15, .78)}
 mats = {}
 def material(name):
     m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N, L = t.nodes.new, t.links.new

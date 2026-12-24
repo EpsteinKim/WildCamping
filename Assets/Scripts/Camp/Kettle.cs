@@ -29,7 +29,7 @@ public class Kettle : Chore
     Color broth;
     readonly List<GameObject> served = new();
     MaterialPropertyBlock block;
-    HandHold onPot, onBowl, onSpoon;
+    HandHold onPot, onBowl, onSpoon, onLever;
 
     readonly Handing handing = new();
     public override bool Busy => act != Act.None || handing.Busy;
@@ -39,9 +39,10 @@ public class Kettle : Chore
     {
         base.Begin(owner);
         block = new MaterialPropertyBlock();
-        onPot = new HandHold(pot.transform, new Vector3(0, 0.245f, 0), Vector3.left, new Vector3(0, 1, -0.25f), 0.004f) { Turns = 100 }; // the bail turns in the fist
+        onPot = new HandHold(pot.bail, new Vector3(0, 0.117f, 0), Vector3.left, new Vector3(0, 1, -0.25f), 0.004f) { Turns = 100 }; // the bail turns in the fist
         onBowl = HandHold.Pinch(bowl, Vector3.zero, new Vector3(-0.8f, 0, 0.6f), Vector3.down, Grips.Bowl); // it stands in the palm, the thumb on its rim
         onSpoon = new HandHold(spoon, new Vector3(0, 0.012f, -0.2f), Vector3.back, new Vector3(1, 0.2f, 0), 0.007f);
+        onLever = new HandHold(spoon, new Vector3(0, 0.012f, -0.2f), Vector3.forward, new Vector3(-1, 0.2f, 0), 0.007f);
         Show(bowl, false); Show(spoon, false); Show(stream, false);
         Show(bowlBroth.transform, false);
     }
@@ -230,16 +231,25 @@ public class Kettle : Chore
 
     void Pour(float dt)
     {
-        float tilt = Ease(0, 0.6f, t) * (1 - Ease(1.7f, 2.2f, t));
-        pot.transform.SetPositionAndRotation(eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * (Carried + new Vector3(0, 0.05f, 0.05f + 0.1f * tilt)), Quaternion.Euler(0, eye.eulerAngles.y, 0) * Quaternion.Euler(112 * tilt, 0, 0));
-        bool runs = t is > 0.55f and < 1.6f;
+        float tilt = Ease(0.15f, 0.7f, t) * (1 - Ease(1.7f, 2.15f, t));
+        // The bail stays upright in the fist and the pot turns in its ears; its hot bottom is pushed up with the spoon.
+        Quaternion ahead = Quaternion.Euler(0, eye.eulerAngles.y, 0), tipped = ahead * Quaternion.Euler(112 * tilt, 0, 0);
+        Vector3 ears = new(0, 0.128f, 0), left = eye.position + ahead * new Vector3(-0.2f, -0.62f, 0.2f);
+        pot.transform.SetPositionAndRotation(eye.position + ahead * (Carried + new Vector3(0, 0.05f, 0.05f + 0.1f * tilt)) + ears - tipped * ears, tipped);
+        pot.bail.localRotation = Quaternion.Euler(-112 * tilt, 0, 0);
+        var under = pot.transform.TransformPoint(-0.03f, -0.012f, -0.07f);
+        Show(spoon, t < 2.2f);
+        spoon.localScale = Vector3.one;
+        spoon.SetPositionAndRotation(Vector3.Lerp(left + Vector3.down * 0.5f, under, Ease(0, 0.25f, t) * (1 - Ease(1.95f, 2.2f, t))), Quaternion.LookRotation(under - left, Vector3.up));
+        camper.Held[0] = onLever;
+        bool runs = t is > 0.6f and < 1.6f;
         Show(stream, runs);
         if (runs)
         {
             var lip = pot.transform.TransformPoint(0, 0.142f, 0.1f);
-            Stream(stream, lip, camper.ground.SampleHeight(lip) + camper.ground.transform.position.y, Mathf.Lerp(0.026f, 0.008f, (t - 0.55f) / 1.05f), pot.Sim.Colour);
+            Stream(stream, lip, camper.ground.SampleHeight(lip) + camper.ground.transform.position.y, Mathf.Lerp(0.026f, 0.008f, t - 0.6f), pot.Sim.Colour);
         }
-        if (!done && t > 0.55f) { done = true; Poured?.Invoke(); }
+        if (!done && t > 0.6f) { done = true; Poured?.Invoke(); }
         if (t > 1.6f && pot.Sim.water > 0) pot.Sim.Empty();
         if (t < 2.2f) return;
         held.Again();

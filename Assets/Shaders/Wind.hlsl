@@ -141,6 +141,8 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     float against = smoothstep(0.3, 0.8, -dot(_LightWay.xyz, V));
     surfaceData.normalWS = normalize(surfaceData.normalWS - _LightWay.xyz * 2 * max(0, dot(surfaceData.normalWS, _LightWay.xyz)) * against);
     if (ON_THE_FLOOR) surfaceData.baseColor *= 1 + 1.2 * against; // after the sky's light: this is the sun's alone
+    // So is this. A low sun is gold on needles and olive through them; the green of their picture made it lime.
+    else if (_Thickness > 0.55) surfaceData.baseColor = lerp(surfaceData.baseColor, Luminance(surfaceData.baseColor) * float3(1.05, 0.8, 0.24), 0.4 * ByDay() * smoothstep(0.35, 0.12, _LightWay.y));
     GreyAtNight(surfaceData, builtinData);
 }
 #define GetSurfaceAndBuiltinData GetLeafAndBuiltinData

@@ -266,7 +266,18 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
             foam *= lerp(0.55, 1, thick) * smoothstep(0.004, 0.03, deep); // none on a stone that the water only wets
             // What falls between two boulders is white all through, in strands: as thin as in a riffle it was clear film.
             float falls = smoothstep(0.7, 0.98, broken);
-            foam = lerp(foam, 1, falls * lerp(0.45, 0.95, smoothstep(0.35, 0.6, rafts.z))); thick = max(thick, 0.8 * falls * bubbles.w);
+            foam = lerp(foam, 1, falls * lerp(0.3, 0.95, smoothstep(0.35, 0.6, lerp(rafts.z, bubbles.w, 0.5 * near)))); thick = max(thick, 0.8 * falls * bubbles.w); // bubbles too: of the rafts alone every wave at the foot was milky glass
+            // Down a drop it is torn into strands some hand's breadths long, opaque, with the dark rock between them (photographs): by the pattern of the run above it was a sheet of plastic hung over the stones.
+            float drops = smoothstep(0.35, 0.6, 1 - n.y) * saturate(white * 3); // from 50 degrees on: over a riffle they lay like silk
+            UNITY_BRANCH if (drops > 0)
+            {
+                float2 hangs = float2(uv.x, p.y);
+                float strand = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, hangs * float2(3.7, 0.5) + float2(0, time * 1.2)).z
+                    + (SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, hangs * float2(9, 2) + float2(0.4, time * 2.6)).z - 0.5) * near + (bubbles.w - 0.5) * 0.5 * near;
+                strand = smoothstep(0.4, 0.62, strand);
+                foam = lerp(foam, lerp(0.2, 1, strand) * smoothstep(0, 0.015, deep), drops);
+                thick = lerp(thick, strand, drops);
+            }
         }
         else
         {
@@ -293,9 +304,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float edge = smoothstep(0, 0.035, deep) * input.color.a, rim = 0;
 #else
     // It runs in between the pebbles and leaves their tops dry: the height picture of the gravel, laid on the map as StreamBuilder lays it. Cut by the triangles alone it ended like a sheet of film.
-    // Not on the side of a block: there it cut a row of teeth.
+    // Not on the side of a block: there it cut a row of teeth. Nor where the water falls: over the top of a stone behind it, holes in the shape of pebbles hung in the white as black splinters.
     float skin = through * ray * max(V.y, 0.05);
-    UNITY_BRANCH if (skin < 0.07) skin -= 0.1 * saturate(SAMPLE_TEXTURE2D(_HeightMap, sampler_StreamNoise, ground.xz / 2.6).b - 0.25) * smoothstep(0.5, 0.8, abs(lie.y));
+    UNITY_BRANCH if (skin < 0.07) skin -= 0.1 * saturate(SAMPLE_TEXTURE2D(_HeightMap, sampler_StreamNoise, ground.xz / 2.6).b - 0.25) * smoothstep(0.5, 0.8, abs(lie.y)) * smoothstep(-0.45, -0.25, along.y);
     float edge = smoothstep(0, 0.006, skin) * saturate(input.color.a * 2), rim = 0.12 * smoothstep(0.012, 0.005, skin) * smoothstep(0.42, 0.66, small.z) * calm; // its skin climbs the stones and shines there
 #endif
     float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normal, V)), 5);

@@ -333,6 +333,8 @@ public class Hands : MonoBehaviour
         if (stout)
         {
             // Too stout to close a hand round, a big carp's: it is borne from beneath, as the belly is by the other hand. Nearly square, close behind the anal fin: aslant, the little finger went through that.
+            // Its fingers always point ahead: by the world's up it swung round to the right while the fish hung from it head down.
+            over = Vector3.Cross(along, Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.1f * side, -0.15f, 0.98f)).normalized * side;
             Grips.Under(fist, side, (size.z - size.y) / 2);
             Round(fist, fist, 1, stem.position + over * ((size.z + size.y) / 2), -along, over);
             Vector3 ahead = Vector3.ProjectOnPlane(fist.Rotation * Vector3.forward, over).normalized, bears = stem.position + over * size.y, back = along * -0.01f;
@@ -359,6 +361,8 @@ public class Hands : MonoBehaviour
             fist.Wrist += reaches * ((Vector3.Dot(stem.position + up * ((size.z + size.y) / 2) - fist.Wrist, reaches) + edge - Fold) * angler.OutOfNet);
             LayOn(tailHold, fist, side, fish);
             // Where the anal fin hangs the fingers stay behind it: closed all the way they came through it.
+            // Where it runs on past the hand, a catfish's, the body above it is a thin wedge, and a tip came out of its near side: there they stay on the far one.
+            float low = fish.Skirted(stem.position - along * 0.06f) ? 0 : size.y;
             for (int f = 1; f < 5; f++)
             {
                 float knuckle = fist.Bend[f, 0], middle = fist.Bend[f, 1], last = fist.Bend[f, 2], straight = 0;
@@ -366,7 +370,7 @@ public class Hands : MonoBehaviour
                 {
                     (fist.Bend[f, 0], fist.Bend[f, 1], fist.Bend[f, 2]) = (knuckle - 45 * s, middle * (1 - 0.35f * s), last); // off the flank from the knuckle: straightened, the tips hung out below the fin
                     HandShape.Finger(fist, side, f, joints, turns);
-                    return !fish.Skirted(joints[3]) || Vector3.Dot(joints[3] - stem.position, up) > size.y || Vector3.Dot(joints[3] - stem.position, stem.rotation * Vector3.right) * side > HandShape.Radius[f];
+                    return !fish.Skirted(joints[3]) || Vector3.Dot(joints[3] - stem.position, up) > low || Vector3.Dot(joints[3] - stem.position, stem.rotation * Vector3.right) * side > HandShape.Radius[f];
                 }
                 if (Behind(0)) continue;
                 for (float step = 0.5f; step > 0.01f; step /= 2) if (!Behind(straight + step)) straight += step;
@@ -412,7 +416,7 @@ public class Hands : MonoBehaviour
                 to.Bend[f, j] = Mathf.Max(to.Bend[f, j] - open * (j == 0 ? 12 : 22), Mathf.Min(to.Bend[f, j], HandShape.Loose(f, j, 0.35f)));
     }
 
-    static readonly float[] uneven = { 0, -7, 2, -4, 6 };
+    static readonly float[] uneven = { 0, -7, 2, -4, 6 }, eased = { 0, -8, 4, 16, 10 }; // degrees a joint; the second in an open hand from which a fish has gone: no two fingers alike
     static readonly float[] onLineFinger = { 42, 50, 25 }, apart = { 0, 9, 2, -7, -17 }; // the fingers of an open hand
 
     /// From where the hand is, `t` of the way to the hook in the corner of the mouth, between thumb and index finger. It turns the hook back, then draws it.
@@ -553,14 +557,14 @@ public class Hands : MonoBehaviour
             Mix(to, photo, inAir);
             // From the one hold to the other the thumb lifts off and goes round over the back: only mixed, it went through the flank.
             float lifts = angler.StaysHeld ? Mathf.SmoothStep(0, 1, Mathf.Min(1 - inAir, inAir) * 5) : 0;
-            to.Thumb = Vector3.Slerp(to.Thumb, new Vector3(0.92f, 0.25f, 0.3f), lifts);
-            for (int j = 0; j < 3; j++) to.Bend[0, j] = Mathf.Lerp(to.Bend[0, j], HandShape.Loose(0, j, 0.5f), lifts);
+            to.Thumb = Vector3.Slerp(to.Thumb, new Vector3(0.88f, 0.02f, 0.47f), lifts); // low over the back: higher it stood up like a hitchhiker's
+            for (int j = 0; j < 3; j++) to.Bend[0, j] = Mathf.Lerp(to.Bend[0, j], HandShape.Loose(0, j, 0) + 6, lifts);
         }
         held.Cupped = 1 - open;
         held.Combed = angler.InArms || angler.Palmed ? 0 : inAir * (1 - open); // the hand over the back lays the dorsal fin down
         to.Wrist += level * (angler.StaysHeld ? new Vector3(-0.035f, 0.01f, -0.045f) : new Vector3(0, -0.012f, -0.04f)) * open;
         to.Thumb = Vector3.Slerp(to.Thumb, new Vector3(0.6f, -0.35f, 0.8f), open);
-        for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(to.Bend[f, j], HandShape.Loose(f, j, 0), open);
+        for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(to.Bend[f, j], HandShape.Loose(f, j, 0) + eased[f], open);
         for (int f = 1; f < 5; f++) to.Splay[f] = Mathf.Lerp(to.Splay[f], apart[f], open); // at ease, not spread like a star
     }
 
@@ -587,8 +591,11 @@ public class Hands : MonoBehaviour
         var back = Quaternion.Inverse(body.rotation);
         Vector3 wrist = back * (hand.Wrist - body.position), bent = fish.Tip;
         var turn = back * hand.Rotation;
-        if (on.fish != fish || on.length != fish.Length || (wrist - on.wrist).sqrMagnitude > 1e-6f || (bent - on.bent).sqrMagnitude > 9e-6f || Quaternion.Angle(turn, on.turn) > 0.7f)
+        // One fitting takes about a millisecond, and a fish that kicks asks for one with each hand every frame: one hand a frame, and the same one not twice running.
+        bool may = !Application.isPlaying || Time.frameCount > fitted && Time.frameCount > on.fitted + 1;
+        if (on.fish != fish || on.length != fish.Length || may && ((wrist - on.wrist).sqrMagnitude > 1e-6f || (bent - on.bent).sqrMagnitude > 9e-6f || Quaternion.Angle(turn, on.turn) > 0.7f))
         {
+            fitted = on.fitted = Time.frameCount;
             (on.fish, on.length, on.wrist, on.turn, on.bent) = (fish, fish.Length, wrist, turn, bent);
             Press(hand, side, fish, flat, reach);
             on.laid.Set(laid);
@@ -598,7 +605,8 @@ public class Hands : MonoBehaviour
         (laid.Wrist, laid.Rotation) = (body.position + body.rotation * on.laid.Wrist, body.rotation * on.laid.Rotation);
         Mix(hand, laid, all);
     }
-    class Hold { public readonly HandPose laid = new(); public Fish fish; public float length; public Vector3 wrist, bent; public Quaternion turn; }
+    class Hold { public readonly HandPose laid = new(); public Fish fish; public float length; public Vector3 wrist, bent; public Quaternion turn; public int fitted; }
+    int fitted; // the frame of the last one, by whichever hand
     readonly Hold tailHold = new(), bellyHold = new(), palmHold = new(), borneHold = new();
 
     void Press(HandPose hand, int side, Fish fish, bool flat, float reach)

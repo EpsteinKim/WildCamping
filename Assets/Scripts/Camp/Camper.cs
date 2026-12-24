@@ -88,7 +88,7 @@ public class Camper : MonoBehaviour
     Anchoring anchor;
     readonly RaycastHit[] hits = new RaycastHit[8];
     Transform eye, log, stick, fish, bones, stickEnd;
-    HandHold onLog, underLog, onStick;
+    HandHold onLog, offPile, underLog, onStick;
     float empty = 1; // seconds since the hands held something
     float given;     // while they still guide the log towards the fire
     Walker walker;
@@ -345,7 +345,7 @@ public class Camper : MonoBehaviour
         from.gameObject.SetActive(false);
         log.SetParent(eye, true);
         // Taken from above by the right hand, near its end; the left one comes under the other. However a wedge lies on the pile, the hands go by its own top and right end.
-        float end = Mathf.Sign(Vector3.Dot(log.forward, eye.right));
+        float end = Mathf.Sign(Vector3.Dot(log.forward, eye.right + 0.5f * eye.forward)); // lying away from the player it is taken from the right too
         var lies = Quaternion.LookRotation(Vector3.forward * end, log.InverseTransformDirection(Vector3.up));
         var wood = log.GetComponentInChildren<MeshFilter>();
         var box = new Bounds();
@@ -360,6 +360,11 @@ public class Camper : MonoBehaviour
         middle.SetLocalPositionAndRotation(lies * box.center, lies);
         float thick = Mathf.Clamp(box.extents.y, 0.035f, 0.06f);
         onLog = new HandHold(middle, new Vector3(0, box.extents.y - thick, 0.09f), Vector3.back, new Vector3(0.25f, 0.97f, 0), thick) { Closed = 0 };
+        // On the pile it is taken aslant, the heel of the hand up and towards the player: square across it the wrist gave out, and shoulder and all came into view.
+        var side = middle.InverseTransformDirection(Hands.Shoulder(eye, 1) - middle.position);
+        side.y = 0;
+        var aslant = Quaternion.AngleAxis(Mathf.Clamp(Vector3.SignedAngle(Vector3.right, side, Vector3.up), -40, 40), Vector3.up);
+        offPile = new HandHold(middle, new Vector3(0, box.extents.y - thick, 0.09f), aslant * Vector3.back, aslant * new Vector3(-0.4f, 0.92f, 0), thick);
         underLog = new HandHold(middle, new Vector3(0, -box.extents.y, -0.1f), new Vector3(-1, 0.1f, 0.35f), true) { Closed = 0 };
         logMiddle = (middle.localPosition, lies);
         (logFrom, logTurn, holdAge) = (log.position, log.rotation, 0);
@@ -394,6 +399,7 @@ public class Camper : MonoBehaviour
         float up = holdAge - grabs, t = Mathf.SmoothStep(0, 1, up / 0.65f);
         bow = up < 0 ? holdAge / grabs : Mathf.MoveTowards(bow, 0, dt / 0.8f);
         onLog.Closed = holdAge / grabs;
+        onLog.Regrip = (offPile, 1 - t);
         underLog.Closed = Mathf.InverseLerp(0.2f, 0.75f, up);
         (Held[0], Held[1]) = (up > 0.2f ? underLog : null, onLog);
         // Across before the chest, its top a little towards the face, so that one sees the hand on it.

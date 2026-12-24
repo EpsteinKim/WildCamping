@@ -19,7 +19,7 @@ public partial class Guide
         slack = !on || sim.Tension >= 0.2f ? 0 : angler.Reel ? slack : slack + dt;
         limp = on && sim.Tension < 0.2f ? limp + dt : 0;
         sign = Mathf.MoveTowards(sign, on || rod && sim.Stuck && sim.Tension > SnagLoad ? 1 : 0, dt * 3);
-        act = kept.bout.Tick(dt, on, on && sim.Tension >= sim.Drag * 0.98f, angler.Reel, on && sim.Tension < 0.2f, on && sim.Stamina < 0.3f && Flat(sim.FishPosition - transform.position).sqrMagnitude < 6 * 6, Angler.Catches.Count == 0, on ? sim.Worn : 0);
+        act = kept.bout.Tick(dt, on, on && sim.Tension >= sim.Drag * 0.98f, angler.Reel, on && sim.Tension < 0.2f, on && sim.Stamina < 0.3f && sim.LineLength < 6, Angler.Catches.Count == 0, on ? sim.Worn : 0);
         // With the guide off too: these words are all there is then. The net has its own.
         if (act != Bout.Act.None && !angler.Nets) { Hint.Drop("걸렸다!"); Hint.Offer(Whole(act)); }
         if (Level == 0 || !rod) return;

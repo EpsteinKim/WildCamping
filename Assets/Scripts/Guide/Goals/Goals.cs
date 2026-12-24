@@ -70,7 +70,7 @@ public static class Goals
         if (s.brook) return ("at 개울", s.rod ? "개울에 닿았다. 송어는 물살이 느려지는 깊은 웅덩이와 큰 돌 뒤에 선다" : "개울에 닿았다. 송어는 깊은 웅덩이에 선다. 여기서는 루어 낚싯대가 낫고, 야영지의 낚싯대 받침에 있다");
         if (s.riffle && goal == "stream") return ("shallow 개울", "여기는 얕아 물고기가 없다. 물을 거슬러 조금 올라가면 물빛이 짙은 웅덩이가 있다");
         if (s.nearing && goal == "stream") return ("to 개울", s.night ? "길가의 옅은 돌을 따라가면 개울이다. 물소리가 커지는 쪽이다" : "어두운 숲 앞에 줄지어 선 밝은 나무들이 개울가다. 길을 따라가면 닿는다");
-        if (!alone || !s.hearth || !s.bag || s.ate || s.roasting || s.log) return default;
+        if (!alone || !s.hearth || !s.bag || s.ate || s.roasting || s.log && !s.laid && !s.lit) return default; // log: one in the hand or in the fire
         if (s.lit) return ("cook here", "가방에 물고기가 있다. 타는 모닥불을 보고 E를 누르면 구울 수 있습니다");
         if (s.laid) return ("light here", "물고기를 구우려면 불이 있어야 한다. 모닥불을 보고 E로 불을 붙이세요");
         return ("wood here", s.bare ? "물고기를 구우려면 장작이 있어야 한다. 도끼가 박힌 나무토막을 보고 E로 통나무를 쪼개세요" : "물고기를 구우려면 장작이 있어야 한다. 장작더미를 보고 E로 들어 모닥불에 넣으세요");

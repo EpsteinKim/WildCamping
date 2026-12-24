@@ -165,6 +165,8 @@ public class GoalTests
         string At(bool alone = true) => Goals.Beside(s, Goals.Next(s).key, alone).key;
         Assert.That(At(false), Is.Null, "the corner says it");
         Assert.That(At(), Is.EqualTo("wood here"));
+        s.log = true;
+        Assert.That(At(), Is.Null, "it is in the hand, which has words of its own");
         s.laid = true;
         Assert.That(At(), Is.EqualTo("light here"));
         s.lit = true;

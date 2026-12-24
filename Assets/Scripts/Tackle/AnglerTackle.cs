@@ -237,7 +237,7 @@ public partial class Angler
     public float LineOpen => strip > 0.5f ? Mathf.Sin((strip - 0.5f) * 2 * Mathf.PI) : 0;
     float Drawn => Mathf.SmoothStep(0, 1, strip < 0.5f ? strip * 2 : 2 - strip * 2);
     const float Lift = 0.5f; // seconds the rod comes up from the water before the back stroke
-    float lifting; bool takingSlack, tookSlack;
+    float lifting; bool takingSlack, tookSlack, landed, drifted; // the last two: this cast has come down on water, and it has been said that it drifted out
     /// How many pulls the left hand has made since the line was last cast: the loops that hang from it (Hands).
     public int Strips { get; private set; }
     /// 0 to 1: the rod coming up from the water before a back cast.
@@ -763,6 +763,8 @@ public partial class Angler
     readonly System.Collections.Generic.Dictionary<float, Material> feathers = new();
     Pouch pouch;
     bool wrongFly, jigging;
+    /// The box's fly like what hatches now, by the name the wheel says.
+    string Alike => Hatches.Flies[(int)Hatching];
     /// The lure worked up and down on the bottom under the boat.
     public bool Jigging => jigging;
 
@@ -915,17 +917,18 @@ public partial class Angler
         followed |= chase.State == ChaseState.Near && Way == Tackle.Lure && !jigging; // since it keeps up with a lure (Chase.Coming), one behind it is soon alongside
         chase.Tick(dt, bait, Way == Tackle.Fly ? drag * 0.6f : moving, GroundAt(chase.At), pressed);
         if (chase.State != ChaseState.Gone) return;
-        if (had && soft) Teach("soft late", "늦었다. 약한 입질은 낚싯대 끝이 톡톡 떨릴 때 바로 왼쪽 버튼으로 채야 한다", "늦었다. 살짝 물었다 놓았다");
-        else if (had) { if (Way == Tackle.Lure) Teach("late lure", "늦었다. 루어를 뱉어 버렸다. 감다가 덜컥하면 바로 왼쪽 버튼으로 챕니다", "늦었다. 루어를 뱉어 버렸다"); else if (Nymph) Teach("late nymph", "늦었다. 님프를 뱉어 버렸다. 털뭉치가 멈칫하면 바로 왼쪽 버튼으로 챕니다", "늦었다. 님프를 뱉어 버렸다"); else Teach("late fly", "늦었다. 파리를 뱉어 버렸다. 물이 튀며 파리가 사라지면 한 박자만 쉬고 왼쪽 버튼으로 챕니다", "늦었다. 파리를 뱉어 버렸다"); }
+        if (had && soft) Teach("soft late", "늦었다. 약한 입질은 낚싯대 끝이 톡톡 떨릴 때 바로 왼쪽 버튼으로 채야 한다", "늦었다. 대 끝이 톡톡 떨릴 때 바로 왼쪽 버튼으로 챕니다");
+        else if (had) { if (Way == Tackle.Lure) Teach("late lure", "늦었다. 루어를 뱉어 버렸다. 감다가 덜컥하면 바로 왼쪽 버튼으로 챕니다", "늦었다. 덜컥하면 바로 왼쪽 버튼으로 챕니다"); else if (Nymph) Teach("late nymph", "늦었다. 님프를 뱉어 버렸다. 털뭉치가 멈칫하면 바로 왼쪽 버튼으로 챕니다", "늦었다. 털뭉치가 멈칫하면 바로 왼쪽 버튼으로 챕니다"); else Teach("late fly", "늦었다. 파리를 뱉어 버렸다. 물이 튀며 파리가 사라지면 한 박자만 쉬고 왼쪽 버튼으로 챕니다", "늦었다. 파리가 사라지면 한 박자만 쉬고 왼쪽 버튼으로 챕니다"); }
         // A fish that turned from a fly dragged across the water: the newcomer has to learn this, and nothing else shows it.
-        else if (wrongFly) Teach("match", "물 위의 날벌레와 다른 파리라 돌아섰다. 줄을 감아 들이고 휠로 바꿔 보세요", "파리를 보고 돌아섰다");
+        else if (wrongFly) Teach("match", $"물 위의 날벌레와 다른 파리라 돌아섰다. 오른쪽 버튼으로 줄을 감아 들이고, 휠로 바꿔 {Alike}를 다세요", $"날벌레와 다른 파리라 돌아섰다. 줄을 감아 들이고 휠로 {Alike}를 다세요");
         // Looked over and left, the fly as it should be: a wary one, and another drift may bring it. On top it shows as a swirl under the fly.
         else if (Way == Tackle.Fly && chase.Refused)
         {
             if (!Nymph) Swirl(new Vector3(bait.x, waterAt, bait.z), 1.3f);
-            Teach("refused", Nymph ? "조심스러운 물고기가 님프를 보고 돌아섰다. 같은 물길로 몇 번 더 흘려 보세요" : "조심스러운 물고기가 파리를 보고 돌아섰다. 같은 물길로 몇 번 더 흘려 보세요", Nymph ? "님프를 보고 돌아섰다" : "파리를 보고 돌아섰다");
+            string shy = Nymph ? "조심스러운 물고기가 님프를 보고 돌아섰다. 같은 물길로 몇 번 더 흘려 보세요" : "조심스러운 물고기가 파리를 보고 돌아섰다. 같은 물길로 몇 번 더 흘려 보세요";
+            Teach("refused", shy, shy);
         }
-        else if (Nymph && chase.Dragged) Teach("nymph drag", "님프가 줄에 끌려 물고기가 돌아섰다. 줄이 늘어질 때만 오른쪽 버튼을 짧게 눌러 당기세요", "님프가 끌려 물고기가 돌아섰다"); // no word of mending: measured, it eased the drag in no more than half the cases (MendOffer, 2026-12-22)
+        else if (Nymph && chase.Dragged) Teach("nymph drag", "님프가 줄에 끌려 물고기가 돌아섰다. 줄이 늘어질 때만 오른쪽 버튼을 짧게 눌러 당기세요", "님프가 끌려 물고기가 돌아섰다. 왼쪽 버튼으로 걷어 올려 다시 던지세요"); // no word of mending: measured, it eased the drag in no more than half the cases (MendOffer, 2026-12-22)
         // A fish that followed the lure in and turned: the way it was worked did not suit it, and that is what to change.
         else if (followed)
         {
@@ -939,7 +942,7 @@ public partial class Angler
             };
             Teach("follow", other, other);
         }
-        else if (Way == Tackle.Fly && chase.Dragged) Teach("drag", "파리가 줄에 끌려 물고기가 돌아섰다. 줄이 늘어질 때만 오른쪽 버튼을 짧게 눌러 당기세요", "파리가 끌려 물고기가 돌아섰다");
+        else if (Way == Tackle.Fly && chase.Dragged) Teach("drag", "파리가 줄에 끌려 물고기가 돌아섰다. 줄이 늘어질 때만 오른쪽 버튼을 짧게 눌러 당기세요", "파리가 끌려 물고기가 돌아섰다. 왼쪽 버튼으로 걷어 올려 다시 던지세요");
         Lose();
     }
 
@@ -987,7 +990,7 @@ public partial class Angler
         {
             // From the water a back cast lifts some 7.5 m (FlyLine.Lifted) and hauls the rest; with 13 to 15 m out the stage saw it lay the line behind.
             if (cast.Wet && cast.Length > 12) Teach("long lift", "줄이 너무 길게 나가 있어 다 들어 올리지 못한다. 오른쪽 버튼으로 조금 감아 들인 뒤 던지세요");
-            Threw?.Invoke(0.35f); lies = false; hauled = 0; Strips = 0;
+            Threw?.Invoke(0.35f); lies = landed = drifted = false; hauled = 0; Strips = 0;
         }
         if (!back && cast.Back) { Threw?.Invoke(0.3f + 0.5f * cast.Loaded); hauled = 0; }
         if (hauled >= 0) hauled += dt;
@@ -1110,10 +1113,18 @@ public partial class Angler
             Did?.Invoke(TackleSound.FlyDown, at);
             // The fly touching down leaves a small ring, the spot to watch: a little wider than a real one's, to be found 14 m off.
             if (life && !Nymph) life.Get<Rings>().Drop(new Vector3(at.x, waterAt, at.z), 0.6f, 0.25f);
+            // Afloat again after a dry stone or a riffle: the same cast still, and it was not thrown too short.
+            if (landed)
+            {
+                lies = down;
+                if (!drifted && Brook.Level(at) > 0.3f && !Species.Bites(Here(waterAt - GroundAt(at)))) { drifted = true; Say($"{(Nymph ? "님프가" : "파리가")} 얕은 데로 흘러 나왔다. 왼쪽 버튼을 눌러 걷어 올려, 웅덩이 위쪽으로 다시 던지세요"); }
+                return;
+            }
+            landed = true;
             if (Silent(at)) { lies = down; return; }
             TeachSpate();
             TeachPressure(at);
-            if (Hatching != Insect.None) Hint.Once("hatch fly", "물 위에 날벌레가 떼로 난다. 줄을 감아 들이고 휠로 닮은 파리를 고르세요");
+            if (Hatching != Insect.None && !Nymph && !Hatches.Matches(Dressed, Hatching)) Hint.Once("hatch fly", $"물 위에 날벌레가 떼로 난다. 오른쪽 버튼으로 줄을 감아 들이고, 휠로 닮은 {Alike}를 고르세요");
             // Stripping drags the fly, and a dragged fly is refused: say to take in only the slack.
             if (Brook.Level(at) > 0.3f) Hint.Once("drift", "파리가 물살에 저절로 흐르게 두세요. 줄이 늘어질 때만 오른쪽 버튼으로 조금 당기세요");
             else Hint.Once("drift", "파리를 물 위에 가만히 두세요. 오른쪽 버튼을 짧게 누르면 파리가 조금 움직입니다");

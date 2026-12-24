@@ -133,7 +133,7 @@ public static class WalkCheck
         BodyCheck.Render(cam, 10);
         RenderTexture.active = rt;
         Ink.Begin(W, H);
-        guide.Draw(W, H);
+        if (Settings.Now.guide > 0) guide.Draw(W, H);
         if (Words && Words.enabled) Words.Draw(W, H);
         Ink.End();
         var image = new Texture2D(W, H, TextureFormat.RGB24, false);
@@ -409,6 +409,10 @@ public static class WalkCheck
         Known(); Keep("rod");
         angler.TakeUp(Tackle.Lure, true);
         // Where the path to the falls passes the first deep pool (PlacesBuilder.Stands), looking up along it.
+        Shore(); Play(2);
+        if (Taken()) { Play(0.35f); Shot("y2-lure-takes"); }
+        Until(() => angler.Pursuit == null, 5); angler.Reel = false; Play(3);
+        if (Taken()) { Play(0.4f); Press(); Play(1); Land(); camper.TakeFish(); }
         var pool = Brook.Down.Last(k => k.deep > 0.7f);
         var side = new Vector2(-pool.along.y, pool.along.x);
         side *= Mathf.Sign(Vector2.Dot(side, new Vector2(1033, 60) - pool.at)) * (pool.half + 1.1f);
@@ -416,13 +420,12 @@ public static class WalkCheck
         Stand(new Vector3(mouth.x + 6, 0, mouth.y), new Vector3(pool.at.x, pool.level, pool.at.y)); Play(9); Said("at the mouth");
         Vector3 On(float up, float wide) => new(pool.at.x + side.x * wide - pool.along.x * up, pool.level, pool.at.y + side.y * wide - pool.along.y * up);
         Stand(On(-1, 1), On(9, 0)); Play(9); Shot("y1-pool");
-        if (Taken(0.2f)) { Play(0.35f); Shot("y2-lure-takes"); }
-        Until(() => angler.Pursuit == null, 5); angler.Reel = false; Play(3);
-        if (Taken(0.2f)) { Play(0.4f); Press(); Play(1); Land(); camper.TakeFish(); }
-        while (Angler.Catches.Count > 1) Angler.Catches.RemoveAt(Angler.Catches.Count - 1); // the brook's first fish is still to come
+        angler.Hold = true; Play(0.2f); angler.Hold = false; Play(0.6f);
+        angler.Reel = true; Until(() => angler.Sim.Stuck || angler.Sim.LineLength < 1.15f, 30); Said("wound at once in the pool"); Play(0.2f); angler.Reel = false; Play(3);
         angler.TakeUp(Tackle.Fly, true);
         Stand(On(-5, 1), On(4, 0)); Play(2); Soon(99);
         Stroked(); Said("fly on the pool"); Play(24);
+        angler.Tie((int)Hatches.Now(Save.Clock(), Weather.Now.Rain)); // as the words said
         if (Taken()) { Play(0.5f); Shot("y3-fly-takes"); }
         Until(() => angler.Pursuit == null, 5); Play(4);
         if (Taken()) { Press(); Play(3); } // before it has closed its mouth
@@ -444,7 +447,14 @@ public static class WalkCheck
         Begin(Day.Start);
         foreach (var (kg, name) in new[] { (2.2f, "u1-net"), (0.7f, "u2-near") })
         {
-            Shore(); Cast(); Play(3);
+            Shore();
+            if (kg > 1) // in to the knees, as deep as the net asks for
+            {
+                Vector3 from = player.transform.position, way = player.transform.forward;
+                for (float d = 0; d < 9; d += 0.25f) if (ground.SampleHeight(from + way * d) + ground.transform.position.y < -0.35f) { Stand(from + way * d, from + way * 30); break; }
+                Play(2);
+            }
+            Cast(); Play(3);
             angler.Meet(Species.Of("무지개송어"), kg, 10 * kg, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
             if (!Until(() => angler.Sim.Fish == FishState.Taking, 60)) continue;
             Play(0.35f); Press(); Play(1);

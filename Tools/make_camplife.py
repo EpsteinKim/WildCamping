@@ -165,14 +165,22 @@ export('berries', join('b', pile), (2600, 600))
 export('berries_loose', join('b', [berry((.078 * math.sqrt(k / 22) * math.cos(k * 2.4), .078 * math.sqrt(k / 22) * math.sin(k * 2.4), 0), .006, 'berry') for k in range(1, 23)]), (1500, 500))
 
 # --- wild garlic
-N = 512; y, x = np.mgrid[0:N, 0:N] / N; across = np.abs(x * 2 - 1)
-vein = .5 + .5 * np.cos(across * math.tau * 9); shade = .85 + .13 * vein + .05 * np.sin(y * 60 + across * 7) * vein
-leaf = flat((N, N), (.145, .30, .065)) * shade[..., None]
-rib = np.exp(-(across / .045) ** 2); pale = np.clip(1 - y / .22, 0, 1)
-leaf[..., :3] = leaf[..., :3] * (1 - .55 * rib[..., None]) + np.array([.38, .52, .20]) * .55 * rib[..., None]
+N = 1024; y, x = np.mgrid[0:N, 0:N] / N; across = np.abs(x * 2 - 1); chance = np.random.default_rng(61)
+def cloud(high, wide):
+    """Soft spots of that size in pixels, spread 1 about 0."""
+    f = np.fft.rfft2(chance.standard_normal((N, N))) * np.exp(-2 * math.pi ** 2 * ((np.fft.fftfreq(N)[:, None] * high) ** 2 + (np.fft.rfftfreq(N)[None] * wide) ** 2)); f = np.fft.irfft2(f, (N, N)); return f / f.std()
+# Veins run side by side from stalk to tip, finer and closer towards the edge; the blade puckers a little between them.
+run = across ** .85 * 15 + .10 * cloud(160, 60); vein = np.abs((run % 1) - .5) * 2; line = np.clip((vein - .80) / .20, 0, 1); fine = np.clip((np.abs((run * 3 % 1) - .5) * 2 - .7) / .3, 0, 1)
+pucker = cloud(26, 9) * (1 - line); blot = cloud(90, 50); speck = np.clip(cloud(3, 3) - 3.1, 0, 1) + np.clip(cloud(9, 7) - 3.2, 0, 1) * 1.5
+leaf = flat((N, N), (.165, .30, .085)) * (1 + .035 * blot + .05 * pucker - .06 * fine + .16 * line + .03 * cloud(2, 1))[..., None]
+leaf[..., :3] += np.clip(blot, 0, 2)[..., None] * np.array([.011, .008, -.003]); tip = np.clip((y - .86 + .02 * blot) / .14, 0, 1) ** 2
+leaf[..., :3] = leaf[..., :3] * (1 - tip[..., None] * .55) + np.array([.42, .40, .14]) * .55 * tip[..., None]; leaf[..., :3] = leaf[..., :3] * (1 - np.clip(speck, 0, .8)[..., None]) + np.array([.24, .17, .07]) * np.clip(speck, 0, .8)[..., None]
+rib = np.exp(-(across / .035) ** 2); pale = np.clip(1 - y / .22, 0, 1)
+leaf[..., :3] = leaf[..., :3] * (1 - .40 * rib[..., None]) + np.array([.34, .47, .19]) * .40 * rib[..., None]
 leaf[..., :3] = leaf[..., :3] * (1 - pale[..., None] * .7) + np.array([.55, .66, .36]) * .7 * pale[..., None]; leaf[..., 3] = 1
-save('garlic_d.jpg', (N, N), leaf)
-slope = np.gradient(vein * 1.6 - rib * 5, axis=1) * 5; save('garlic_n.jpg', (N, N), np.dstack([.5 - slope * .5, np.full((N, N), .5), np.full((N, N), .97), np.ones((N, N))]))
+save('garlic_d.jpg', (N, N), leaf, 512)
+high = pucker * 1.1 - line * 2.2 - fine * .5 - rib * 9 + cloud(60, 30) * 3; dy, dx = np.gradient(high); save('garlic_n.jpg', (N, N), np.dstack([.5 - dx * .30, .5 - dy * .30, np.full((N, N), .97), np.ones((N, N))]), 512)
+if '--leaf' in args: sys.exit()   # only the picture of the garlic
 
 def blade(long, wide, lean, droop, turn, at=(0, 0, 0), curl=.3):
     """A stalk that opens into a lance-shaped leaf, folded a little along its middle."""

@@ -556,7 +556,7 @@ public static class WallBuilder
         // The one up there: seventeen beside the paths have the same name, and the stone had come to one of those.
         float Off(Component c) => new Vector2(c.transform.position.x - Sites.Summit.x, c.transform.position.z - Sites.Summit.y).sqrMagnitude;
         var cairn = Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None).Where(c => c.name == "cairn").OrderBy(Off).First().gameObject;
-        // It is taller than a man: the stone goes on a step of its side, at the height of the chest, on the side where one arrives.
+        // It is as tall as a man: the stone goes on a step of its side, at the height of the chest, on the side where one arrives.
         var foot = cairn.transform.position;
         var top = foot + Vector3.up * 1.2f;
         float best = float.MinValue;

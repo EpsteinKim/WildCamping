@@ -62,7 +62,10 @@ for o, (rings, sides) in zip(objects, LEVELS):
         low, high = at[:, 2].min(), at[:, 2].max(); edge = np.linspace(low, high, 81); line = []
         for i in range(80):
             s = (at[:, 2] >= edge[i]) & (at[:, 2] <= edge[i + 1]); line.append(np.average(at[s], axis=0, weights=area[s]) if s.any() else line[-1])
-        line = smooth(np.array(line), 9); run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+        line = smooth(np.array(line), 9)
+        # The scan is torn below 90 cm and drew its middle half a metre aside, the whole foot with it: there the trunk goes on as it comes from above, a little steeper.
+        k = int(np.searchsorted(line[:, 2], .9)); lean = (line[k + 6] - line[k]) / (line[k + 6, 2] - line[k, 2]); down = line[:k, 2:] - line[k, 2]; line[:k] = line[k] + down * (lean * (.6, .6, 1))
+        run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
         spot = lambda s: np.stack([np.interp(s, run, line[:, i]) for i in range(3)], -1)
         way = np.gradient(line, run, axis=0); way /= np.linalg.norm(way, axis=1)[:, None]
         S = np.linspace(0, run[-1], 121); profile = []  # how far the bark is from the line, 48 ways round, at 121 places
@@ -80,10 +83,11 @@ for o, (rings, sides) in zip(objects, LEVELS):
         k0 = int(np.searchsorted(S, .45)); profile[:k0] = profile[k0]
         below = np.linspace(-DEEP, 0, 9)[:-1]; frame = [frame[0]] * 8 + frame; profile = np.r_[np.repeat(profile[:1], 8, 0), profile]; S = np.r_[below, S]; high0 = np.array([line[0][2] + s if s < 0 else spot(s)[2] for s in S])
         q = np.arange(48) / 48 * 2 * np.pi; rng = np.random.default_rng(11)
-        out_ = np.where(high0 > GROUND, np.exp(-np.maximum(high0 - GROUND, 0) / .26), 1.9 - .9 * np.exp((high0 - GROUND) / .23))[:, None]
-        roots = sum(a * np.exp(-((((q - t + np.pi) % (2 * np.pi)) - np.pi) / (w * (1 - .4 * np.minimum(out_, 1.4)))) ** 2) for t, a, w in zip(np.arange(6) * np.pi / 3 + rng.uniform(-.3, .3, 6), (.36, .44, .30, .29, .33, .42), rng.uniform(.24, .36, 6)))
+        flare = lambda h: np.where(h > GROUND, np.exp(-np.maximum(h - GROUND, 0) / .26), 1 + 3.6 * (GROUND - h))[:, None]  # under ground on at some 40 degrees: where it falls away, they must not end like a post
+        low = lambda t: .2 * max(0, np.cos(t - np.radians(188)))  # at the pass the ground falls 43 cm a metre that way: begun as high as the rest, those roots stood off it and ended in a lump
+        roots = sum(a * flare(high0 + low(t)) * np.exp(-((((q - t + np.pi) % (2 * np.pi)) - np.pi) / (w * (1 - .4 * np.minimum(flare(high0 + low(t)), 1.4)))) ** 2) for t, a, w in zip(np.arange(6) * np.pi / 3 + rng.uniform(-.3, .3, 6), (.36, .44, .30, .29, .33, .42), rng.uniform(.24, .36, 6)))
         wind = q[None] + TWIST / .25 * high0[:, None]; ridge = (np.sin(7 * wind) * .035 + np.sin(11 * wind + 1.3) * .022) * np.clip(1.3 - high0 / 4, .25, 1)[:, None]
-        profile = profile * (1 + ridge) + (roots + .05) * out_; girth = 2 * np.pi * profile.mean(1)
+        profile = profile * (1 + ridge) + roots + .05 * flare(high0); girth = 2 * np.pi * profile.mean(1)
         rise = np.r_[0, np.cumsum(np.diff(S) * TURNS / ((girth[1:] + girth[:-1]) / 2))]  # pictures of bark up to here
         print('BENT girth cm', [int(100 * girth[i]) for i in (8, 13, 18, 28, 48, 88, 127)], 'pictures up at metres', [(z, round(float(np.interp(z, high0, rise)), 1)) for z in (0, .25, 1, 2, 3, 5, 9)], round(rise[-1], 1))
     under = np.array([-.8, -.45, -.25, -.1])[::1 if rings > 20 else 2]; places = np.r_[under, S[-1] * np.linspace(0, 1, rings - len(under)) ** 1.6]; v, uv, faces = [], [], []  # closer at the foot

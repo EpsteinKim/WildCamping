@@ -14,7 +14,7 @@ public class Lantern : Chore
     public event Action Took, SetDown;
     public event Action<bool> Lit;
 
-    const float Standing = 3, Carried = 0.25f, Beam = 80, InBoat = 9; // candela
+    const float Standing = 3, Carried = 0.08f, Beam = 80, InBoat = 9; // candela
     /// How far over the flame the beam is while the lantern stands: from the flame itself every pebble would shade the ground behind it.
     const float Over = 0.6f;
     /// On the thwart behind the rower, in the boat's own space: it lights hands, hull and water and does not stand before the float.
@@ -102,7 +102,7 @@ public class Lantern : Chore
         flame.intensity = (carried ? Carried : Standing) * (Low ? Turned : 1);
         flame.range = carried ? 1.5f : 7;
         beam.enabled = on;
-        Bounce.Lamp = on && carried ? Mathf.CorrelatedColorTemperatureToRGB(beam.colorTemperature) * 0.15f : Color.black; // by eye: at 1 the hand burnt white
+        Bounce.Lamp = on && carried ? Mathf.CorrelatedColorTemperatureToRGB(beam.colorTemperature) * 0.15f : Color.black; // by eye: at 0.4 the hand lost its shape
         beam.intensity = boat ? InBoat : Low ? Beam * Turned : Beam; // there the hands are close before it
         beam.cookie = carried ? inHand : standing;
         beam.transform.SetPositionAndRotation(flame.transform.position + Vector3.up * (carried ? 0 : Over), Level);
@@ -235,5 +235,10 @@ public class Lantern : Chore
         // Held out so far that one sees it hang from the hand, its flame at the lower edge of the view.
         if (reach >= 1) grip.Hold(dt, new Vector3(-0.32f, -0.2f, 0.55f) + hang * Vector3.down * top, hang, 0.8f);
         beam.transform.SetPositionAndRotation(flame.transform.position, Level); // it swings along, its light stays level
+        // Its strength is meant for level ground. What rises before it stood in the full beam, and the pale sand of a path up a bank burnt.
+        beam.intensity = Mathf.MoveTowards(beam.intensity, Beam * Mathf.Lerp(1, 0.5f, Mathf.InverseLerp(0.3f, 0.9f, Mathf.Max(Rise(-40), Rise(40)))), Beam * dt);
     }
+
+    /// Metres by which the ground three metres off is higher than here, `turn` degrees from straight ahead.
+    float Rise(float turn) => camper.ground.SampleHeight(transform.position + Quaternion.Euler(0, transform.eulerAngles.y + turn, 0) * Vector3.forward * 3) - camper.ground.SampleHeight(transform.position);
 }

@@ -7,8 +7,10 @@ public class Hare : Creature
     public Rig body;
     public Vector3 at;
     public float speed, fear;
-    readonly Quaternion[][] run = new Quaternion[10][];
-    readonly float[] height = new float[10];
+    readonly Quaternion[][] run = new Quaternion[10][], bound = new Quaternion[10][]; // hopping, and stretched out at full speed
+    readonly float[] height = new float[10], rise = new float[10];
+    Quaternion[] seat;
+    float low;
     readonly List<int> near = new();
     float wait = 5, yaw, yawTo, phase, want, sit, up, upTo, dash, dodge, tilt, seed, step;
     int chest, neck, head, earL, earR, spine1, spine2, pelvis;
@@ -88,7 +90,8 @@ public class Hare : Creature
     public void Settle(Vector3 p)
     {
         body = w.Make(w.hare, Random.Range(0.95f, 1.08f));
-        for (int i = 0; i < 10; i++) { var q = body.Find("run" + i); run[i] = q.turn; height[i] = q.move.y; }
+        for (int i = 0; i < 10; i++) { var q = body.Find("run" + i); run[i] = q.turn; height[i] = q.move.y; q = body.Find("bound" + i) ?? q; bound[i] = q.turn; rise[i] = q.move.y; }
+        { var q = body.Find("sit") ?? body.Find("run0"); /* a world built before has no such pose */ seat = q.turn; low = q.move.y; }
         int J(string n) => body[n];
         pelvis = J("pelvis"); spine1 = J("spine1"); spine2 = J("spine2"); chest = J("chest"); neck = J("neck"); head = J("head"); earL = J("earL"); earR = J("earR");
         at = p; yaw = yawTo = Random.value * 360; seed = Random.value * 100; fear = 0; speed = want = 0; phase = 0.8f; dash = 3;
@@ -107,23 +110,25 @@ public class Hare : Creature
         tilt = Mathf.Lerp(tilt, Mathf.Atan2(fore - hind, 0.3f) * Mathf.Rad2Deg, 1 - Mathf.Exp(-14 * dt));
         at.y = (fore + hind) / 2;
         r.Clear();
+        float full = Mathf.InverseLerp(3, 7, speed);
+        Quaternion Turn(int i) => Quaternion.Slerp(Quaternion.Slerp(Quaternion.Slerp(run[a][i], run[b][i], f), Quaternion.Slerp(bound[a][i], bound[b][i], f), full), seat[i], sit);
         // `height` sets the lowest paw on the ground; in a run it leaves it between the push (0.15) and the landing (0.55).
-        r.shift = Vector3.up * (Mathf.Lerp(height[a], height[b], f) + 0.1f * Mathf.Clamp01(speed / 6) * Mathf.Max(0, Mathf.Sin((phase - 0.15f) / 0.4f * Mathf.PI)) * (phase is > 0.15f and < 0.55f ? 1 : 0));
+        r.shift = Vector3.up * (Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(height[a], height[b], f), Mathf.Lerp(rise[a], rise[b], f), full), low, sit) + 0.1f * (1 - full) * Mathf.Clamp01(speed / 6) * Mathf.Max(0, Mathf.Sin((phase - 0.15f) / 0.4f * Mathf.PI)) * (phase is > 0.15f and < 0.55f ? 1 : 0));
         r.transform.SetPositionAndRotation(at, flat * Quaternion.Euler(-tilt, 0, 0));
         // Sitting up: the back rises from the haunches and the fore paws leave the ground.
         float nibble = sit * (1 - up), chew = nibble * Mathf.Max(0, Mathf.Sin(time * 13)) * 2, breath = Mathf.Sin(time * 5) * 0.8f * sit;
         float look = Wave(seed, time * 0.3f) * 45 * up;
         for (int i = 0; i < r.bones.Length; i++)
         {
-            var q = Quaternion.Slerp(run[a][i], run[b][i], f);
+            var q = Turn(i);
             int p = r.parents[i];
-            var own = p < 0 ? q : Quaternion.Inverse(Quaternion.Slerp(run[a][p], run[b][p], f)) * q;
+            var own = p < 0 ? q : Quaternion.Inverse(Turn(p)) * q;
             if (i == spine1) own = Quaternion.Euler(-16 * up + breath, 0, 0) * own;
             else if (i == spine2) own = Quaternion.Euler(-16 * up, 0, 0) * own;
             else if (i == chest) own = Quaternion.Euler(-12 * up + 5 * nibble, 0, 0) * own;
             else if (i == neck) own = Quaternion.Euler(14 * up + 22 * nibble, look * 0.5f, 0) * own;
             else if (i == head) own = Quaternion.Euler(20 * up + 14 * nibble + chew, look * 0.5f, 0) * own;
-            else if (i == earL || i == earR) { float g = i == earL ? 1 : -1; own = Quaternion.Euler(-38 * Mathf.Clamp01(speed / 6) - 12 * nibble, Wave(seed + g, time * 0.5f) * 24 * sit, 0) * own; }
+            else if (i == earL || i == earR) { float g = i == earL ? 1 : -1; own = Quaternion.Euler(-57 * Mathf.Clamp01(speed / 9) - 12 * nibble, Wave(seed + g, time * 0.5f) * 24 * sit, 0) * own; }
             r.Set(i, own);
         }
         r.Apply();

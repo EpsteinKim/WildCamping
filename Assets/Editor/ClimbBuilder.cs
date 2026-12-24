@@ -296,19 +296,24 @@ public static class ClimbBuilder
             if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<Texture2D>(Art + file);
         }
-        (body.left, body.right, body.trunk) = (Leg("leg_L"), Leg("leg_R"), Leg("trunk"));
+        (body.left, body.right, body.trunk, body.boot) = (Leg("leg_L"), Leg("leg_R"), Leg("trunk"), Leg("shoe"));
         // The arms' own cloth, flatter: on the wide front low sun turned its creases into a leopard's spots.
         body.jacket = Plain("jacket", Color.white, 1);
         body.jacket.CopyPropertiesFromMaterial(AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Hands/sleeve.mat"));
         body.jacket.SetFloat("_NormalScale", 0.2f);
         body.belt = Plain("belt", new Color(0.03f, 0.03f, 0.035f), 0.35f);
-        body.shoe = Plain("shoe", new Color(0.1f, 0.09f, 0.08f), 0.3f);
-        body.trousers = Plain("trousers", Color.white, 1);
-        body.trousers.SetTexture("_BaseColorMap", Picture("trousers_d.jpg", TextureImporterType.Default, true));
-        body.trousers.SetTexture("_NormalMap", Picture("trousers_n.jpg", TextureImporterType.NormalMap));
-        body.trousers.SetTexture("_MaskMap", Picture("trousers_m.png", TextureImporterType.Default));
-        body.trousers.SetFloat("_AORemapMin", 0.5f);
-        HDMaterial.ValidateMaterial(body.trousers);
+        body.shoe = Pictured("shoe");
+        body.trousers = Pictured("trousers");
+        static Material Pictured(string name)
+        {
+            var m = Plain(name, Color.white, 1);
+            m.SetTexture("_BaseColorMap", Picture(name + "_d.jpg", TextureImporterType.Default, true));
+            m.SetTexture("_NormalMap", Picture(name + "_n.jpg", TextureImporterType.NormalMap));
+            m.SetTexture("_MaskMap", Picture(name + "_m.png", TextureImporterType.Default));
+            m.SetFloat("_AORemapMin", 0.5f);
+            HDMaterial.ValidateMaterial(m);
+            return m;
+        }
     }
 
     static GameObject Gear(string name)

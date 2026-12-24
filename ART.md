@@ -69,8 +69,8 @@ What did not:
 - **Bake with every other object hidden:** two meshes in the same place darken each other in blotches.
 - **Thin cloth in grazing sun shows black blotches of its own shadow.** ClothShade casts the tent's shadow from a copy 15 cm along the light.
 - **Saplings sweep in one or two long bends.** Noise every 30 cm made worms of the tent poles.
-- **A wall of stones is laid, not strewn** (Tools/make_rest.py): scans pressed flat, each put where most is missing, turned and shifted until the gaps under it are smallest, and let down until a fifth of its underside is in the stones below. Resting on its one highest point, every stone hovered.
-- **What lies behind gaps needs a core:** daylight through a hollow cairn gave it away at once.
+- **A wall of stones is laid, not strewn** (Tools/make_rest.py): scans pressed flat, each put where most is missing, turned and shifted until the gaps under it are smallest, and let down until a seventh of its underside is in the stones below. Resting on its one highest point, every stone hovered. Break all four sides off each scan (`block`): a boulder's own rim, pressed flat, is a blade. Stones of 10 to 20 cm between the courses, where it is lowest, make it look wedged by hand.
+- **What lies behind gaps needs a core:** daylight through a hollow cairn, and through a wall two stones thick, gave it away at once.
 - **Soot on ring stones by the colours of their points** (red 0.05 on the side to the fire); the splashed earth of Boulder.hlsl hid it until it stayed off what is that dark.
 - `customdata_custom_splitnormals_clear` on a scan before thinning it, or the far model keeps normals that point into the stone.
 - **Finished props whose sources are gone:** Tools/mend_lods.py mends their far levels in the FBX itself.
@@ -97,6 +97,8 @@ What did not:
 - What a mesh gets from a picture is blurred to the size of its grid first; the sharp edge belongs to the normals. Else bark edges become petals.
 - Folds in pulled cloth: height growing with the distance from the eyelet, times a smooth random wave over the angle with high and low sides, dying away after 0.4 m (make_tent.py `fan`). Narrow ridges of one sign look embroidered. Yarns a little lighter and darker than their neighbours make canvas of what looked like suede.
 - A cloth's own shadow under a sun as steep as the cloth: the copy that casts it stands behind along the light and also 6 cm below (ClothShade).
+- **A blanket thrown over a rope (make_airer.py):** hung straight it is a curtain. Askew by 10 cm, pushed together towards one end by a quarter of its width, bunches standing up from the rope, and pinned on an arc as wide as rope and wool together (17 mm), it is a blanket. Threads in the picture made linen of it: felted wool is mottled alike in every direction. Thin it by leaving out rows of its own grid, not by collapsing edges: stripes stay straight.
+- A thing to be known by from 90 m needs one colour the land does not have, 1.5 m of it, before something dark: 20 px at 1440p caught the eye at once, the tent of the same size in the colour of the beach never did.
 
 ## Rocks and cliffs (2026-12-23)
 - A black "hole" in a stone is usually not a hole: a triplanar weight `max(0, a - min(a) - 0.1)` is nothing at all where a face looks along no axis, and 0/0 is drawn black. Keep it above 0.001 (Stone.hlsl).
@@ -119,6 +121,14 @@ What did not:
 
 ## Clothes on a moving body (2026-12-24)
 - **Folds come from cloth laid over a bending leg, not from noise** (Tools/make_trousers.py): the leg is bent in Blender to 45, 90 and 118 degrees with cloth on it, and the three states become shapes of the game mesh, weighed by the angle of the knee. What the few rings leave out goes into the normal map.
+- **What is sewn on is laid on the finished cloth, not simulated with it** (Tools/make_trousers.py trunk; Tools/make_shoe.py): zip, pockets, flaps, laces are small grids a few millimetres over the surface, their rims turned down into it. 48 points round a leg look like 72 from half a metre, once the lost folds are baked into the normal map again.
+- **Seeing the back of a scan is not a hole; a hole is where no light comes.** A height field behind the whole face of the practice cliff closed nothing (11,000 triangles). What helped (Tools/make_cliff_plate.py): look at the rock from arm's length, all over, keep only looks into the dark that have rock on seven of eight sides, and set a small floor just behind the rim of each (2,157 triangles). **Reading an FBX back into Blender turns its vertex colours from linear to sRGB** unless `colors_type='LINEAR'` is given on import too: .02 became .0015, the shader took a fifth of the cliff for another rock, and it stood there in flat black.
+- **A flash under water must beat the pebbles, not equal them:** at a pebble's brightness a feeding fish only vanished for that moment. From 8 m on it is drawn as a mirror, wider and longer than real. A flank in the open sun stays at its own paint: half as bright again is white paper.
+- A grid of 72 x 150 is enough. Four times as many points crept up the calf like a sock and took ten times as long. Behind the knee the cloth is caught between two bodies: make both hollower there, take friction down, and smooth that place alone afterwards.
+- **Look where the player looks before mending the thing that was named.** The "ball of the knee" was the upper end of a thigh with no body over it. A jacket front with a belt mended it, set 5 cm behind the eye, or the chest hides the feet.
+- The normal map of a sleeve on a wide chest in low sun gives the spots of a leopard: a fifth of its strength there.
+
+## Clothes on a moving body (2026-12-24)
 - A grid of 72 x 150 is enough. Four times as many points crept up the calf like a sock and took ten times as long. Behind the knee the cloth is caught between two bodies: make both hollower there, take friction down, and smooth that place alone afterwards.
 - **Look where the player looks before mending the thing that was named.** The "ball of the knee" was the upper end of a thigh with no body over it. A jacket front with a belt mended it, set 5 cm behind the eye, or the chest hides the feet.
 - The normal map of a sleeve on a wide chest in low sun gives the spots of a leopard: a fifth of its strength there.
@@ -191,3 +201,13 @@ What worked (Tools/make_fish.py, one table row a species):
 What did not:
 - Taking a fin off without closing the skin (eel): a hole. It keeps the ragged breast fins of the scan.
 - 20 px/cm for the smelt: a fish of 12 cm is measured here as if it were a metre long. At its true size 1024 pixels give more than 100 px/cm.
+
+## Animals (2026-12-24)
+- What names an animal from ten metres is its outline and its markings, not its hair: black ear ends, the white under a black scut, the pale mirror of a deer. Paint these first, from photographs.
+- Hair as strokes that lie on the skin: noise averaged along the coat's direction after that direction is laid into the surface (`hairs` in Tools/make_wildlife.py). Noise stretched along one direction in space, as before, cuts the body like wood and shows a grain. Take 17 samples along a stroke; 9 leave a grid of dots.
+- Colour goes from dark roots over a tawny band to dark tips by the height of the stroke. Multiplying one colour by the noise looks like plush.
+- One species can be drawn out into another by moving joints apart (`bend` with moves) and stretching points by their bone shares, as long as joints get the same change: a rigged rabbit became a hare without touching its run.
+- **A hop played faster is not a gallop.** The rabbit's clip at nine metres a second never stretched. Now a table says when each foot is where (`FORE`, `HIND` in Tools/make_wildlife.py): a foot on the ground moves back by (its share of the bound) x (length of the bound), so it stands within 2 cm; two-bone reach and one wave each for back, pitch and height do the rest. Hare.cs goes from hop to bound between 3 and 7 m/s..
+- A resting pose is not a frame of the run. The hare "sat" on its hind toes; now flat hind feet, rump down and straight fore legs come from two-bone reach to the ground (`seat`).
+- Antlers, horns and beaks: use a scan of the thing itself. One real antler, mirrored, did more than any paint. Its picture went into the largest free square of the coat's atlas.
+- An albedo that looks right on a grey background can glow in the low sun: brown fur reflects 15 to 25 % of the light.

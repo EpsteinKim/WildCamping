@@ -5,7 +5,7 @@ Shader "WildCamping/Spray"
     Properties { _Foam("Foam", Float) = 0 }
     SubShader
     {
-        Tags { "RenderPipeline" = "HDRenderPipeline" "Queue" = "Transparent" "RenderType" = "HDUnlitShader" }
+        Tags { "RenderPipeline" = "HDRenderPipeline" "Queue" = "Transparent+10" "RenderType" = "HDUnlitShader" }
         Pass
         {
             Name "ForwardOnly"

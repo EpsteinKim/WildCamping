@@ -103,7 +103,12 @@ public static class WildlifeCheck
         Run(1.2f);
         Look(P(d) + (home - P(d)).normalized * 3 + Vector3.up * 0.8f, P(d) + Vector3.up * 0.2f, 45); Shot("deer-2-watch", 14);
         d = herd.deer[1];
-        for (int i = 0; i < 8; i++) { if (i == 0) { d.Fear = 0; typeof(Deer).GetField("want", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(d, 1.2f); typeof(Deer).GetField("wait", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(d, 9f); Run(2); } Run(0.95f / 8); var q = Lit(d.Body.transform); Look(P(d) + q * 4, P(d) + Vector3.down * 0.15f, 32); Shot($"walk-{i:00}", 4); }
+        // Away from the other two, or it stops behind them at once.
+        foreach (var x in herd.deer) x.Fear = 0;
+        var off = P(d) - (P(herd.deer[0]) + P(herd.deer[2])) / 2;
+        foreach (var (field, value) in new[] { ("want", 1.2f), ("wait", 9f), ("heading", Mathf.Atan2(off.x, off.z) * Mathf.Rad2Deg) }) typeof(Deer).GetField(field, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(d, value);
+        Run(3);
+        for (int i = 0; i < 8; i++) { Run(0.95f / 8); var q = Lit(d.Body.transform); Look(P(d) + q * 4, P(d) + Vector3.down * 0.15f, 32); Shot($"walk-{i:00}", 4); }
         d.Fear = 1.5f; Run(1.8f);
         float stride = 0.46f;
         for (int i = 0; i < 12; i++)
@@ -134,11 +139,19 @@ public static class WildlifeCheck
         at = t.bird.Place; Look(at + Vector3.ProjectOnPlane(w.Sunward, Vector3.up) * 1.6f + Vector3.down * 0.1f, at + Vector3.up * 0.03f, 35); Shot("song-2-tree", 12);
         birds.Go(o, true);
         for (int i = 0; i < 8; i++) { Run(1 / 60f); if (i == 4) Run(0.15f); at = o.bird.Place; Look(at + Lit(o.bird.Body.transform) * 0.9f + Vector3.up * 0.12f, at + Vector3.up * 0.03f, 32); Shot($"song-fly-{i:00}", 4); }
+        Debug.Log("WILDLIFE SHOT birds");
+    }
+
+    /// The hare alone: sitting, from nine metres, and one bound.
+    public static void OneHare()
+    {
+        Open(1280, 720, true);
         var hare = w.Get<Hare>();
         player.transform.position = home + Vector3.left * 8;
         hare.Settle(w.OnGround(home + new Vector3(12, 0, 9)));
         Run(1.5f);
-        at = hare.at; Look(at + Lit(hare.body.transform) * 1.5f + Vector3.up * 0.5f, at + Vector3.up * 0.17f, 35); Shot("hare-1-sit", 12);
+        var at = hare.at; Look(at + Lit(hare.body.transform) * 1.5f + Vector3.up * 0.5f, at + Vector3.up * 0.17f, 35); Shot("hare-1-sit", 12);
+        Look(at + Lit(hare.body.transform) * 9 + Vector3.up * 1.65f, at + Vector3.up * 0.17f, 20); Shot("hare-2-nine-metres", 8);
         hare.fear = 1.3f; player.transform.position = hare.at + Vector3.left * 6; Run(0.8f);
         for (int i = 0; i < 8; i++) { Run(0.2f / 8); at = hare.at; Look(at + Lit(hare.body.transform) * 1.9f + Vector3.up * 0.4f, at + Vector3.up * 0.17f, 35); Shot($"hare-run-{i:00}", 4); }
         Debug.Log("WILDLIFE SHOT hare speed " + hare.speed);

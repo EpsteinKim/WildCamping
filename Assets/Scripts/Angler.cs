@@ -575,7 +575,7 @@ public partial class Angler : MonoBehaviour
         // Whatever the rig first came down on, water, a stone, the bank, a rock under a cliff: from then on it is wound in and can be thrown again.
         // Asked only while it lay on the ground, a lure drawn off a stone at the brook hung in the air on 2.6 m of line, beyond winding and throwing
         // (notebook, WalkCheck.FirstFly; the float the same).
-        if (thrown && !splashed && GroundAt(Sim.FloatPosition) > Sim.FloatPosition.y - 0.1f) cameDown = true;
+        if (thrown && !splashed && Mathf.Max(GroundAt(Sim.FloatPosition), Sim.Floor) > Sim.FloatPosition.y - 0.1f) cameDown = true; // Floor: a brook's bed lies over the ground
         float reel = !thrown && over == 0 ? 4 : Reel && (CameDown || Sim.Fish != FishState.None) ? Winding : 0;
         Sim.Bottom = waterAt - GroundAt(Sim.FishPosition);
         // A stream takes the float along as it does someone wading to the hip, and lets it lie where it gets shallow.
@@ -583,7 +583,7 @@ public partial class Angler : MonoBehaviour
         Suit(dt);
         Hull(dt);
         Netting(dt);
-        if (Flying) Sim.Carry(cast.Fly, tip, waterAt); else Sim.Tick(dt, tip, waterAt, reel);
+        if (Flying) Sim.Carry(cast.Fly, tip, waterAt); else { Sim.Tick(dt, tip, waterAt, reel); Bump(dt); }
         Turn(reel == Winding && !Leads, dt);
         // Char hear steps on the rock, and so do the trout of a brook: these waters have to be fished standing still.
         if (Sim.Fish is FishState.None or FishState.Approaching)
@@ -693,7 +693,7 @@ public partial class Angler : MonoBehaviour
         var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
         var off = (InArms ? new Vector3(0.01f, -0.17f, 0.42f + 0.18f * fish.Length) : Palmed ? new(-0.1f, -0.13f, 0.4f + 0.18f * fish.Length) : new(-0.05f, -0.055f, 0.41f + 0.1f * fish.Length)) + Vector3.up * (0.005f * Mathf.Sin(clock * 1.5f) - 0.014f * fish.Kick);
         var middle = eye.position + Vector3.Lerp(level * off, eye.rotation * off, 0.5f);
-        var lie = level * (InArms ? Quaternion.LookRotation(new(-1, 0.06f - 0.12f * Load, 0.1f), new(0, 1, 0.2f)) : Palmed ? Quaternion.LookRotation(new(-0.95f, 0.06f, 0.3f), new(0, 0.3f, 1)) : Quaternion.LookRotation(new(0.53f, 0.45f, 0.72f), new(-0.83f, 0.44f, 0.34f)));
+        var lie = level * (InArms ? Quaternion.LookRotation(new(-1, 0.06f - 0.12f * Load, 0.1f), new(0, 1, 0.2f)) : Palmed ? Quaternion.LookRotation(new(-0.95f, 0.06f, 0.3f), new(0, 0.3f, 1)) : Quaternion.LookRotation(new(0.69f, 0.64f, 0.32f), new(-0.53f, 0.76f, -0.38f)));
         return (middle + lie * Vector3.forward * (fish.Length * (InArms || Palmed ? 0.48f : InHandAt)), lie);
     }
 

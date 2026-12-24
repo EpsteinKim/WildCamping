@@ -14,7 +14,7 @@ class Seat(Grip):
         c=np.interp(-p[:,1],(.013,.022,.036,.05,.062,.074),(.1552,.1543,.152,.147,.1425,.14)); g=np.clip(1-(-p[:,1]-.0145)/.006,0,1); q=np.hypot(np.maximum(np.abs(p[:,0])-.0012,0)/(.0036+.0022*g),(p[:,2]-c)/(.0082+.0025*g))
         leg=np.where((p[:,1]<-.012)&(p[:,1]>-.075),(q-1)*np.minimum(.0036+.0022*g+np.abs(p[:,2]-c)*.55,.0082),.02); return .0013+np.minimum(leg,box(p,(0,-.085,.138),(.014,.019,.025)))
 # The fist closed on the reel seat, the stem between middle and ring finger; the start has it there, a blind search leaves it behind the ring finger.
-spin=Seat(.155,slope=1.0,roll=(-14,-5),want=dict(middle=1.8),firm=True,along=.4,top=-.35,close=165,wrap=95)
+spin=Seat(.155,slope=1.0,roll=(-14,-5),want=dict(middle=1.8),firm=True,along=.15,top=-.9,close=165,wrap=95)
 SPIN=dict(at=[1.0,*LIES[1:3],0,-9,LIES[5]],index=[-.35,50,80,42],middle=[-.45,50,92,50],ring=[.45,77,78,34],little=[.4,78,68,34],thumb=[.6,-.3,0,0,0,0])
 fly=Grip(lambda z:np.interp(z,(.05,.06,.075,.1,.128,.15,.165,.18,.195,.21,.222),(.0128,.0134,.0135,.0131,.0125,.0127,.0126,.0119,.0106,.009,.007)),.106,span=(.052,.222),slope=1.0,roll=(8,25),wrap=95,firm=True,along=1.1,top=-.25,close=150)
 FLY=dict(SPIN,at=[1.0,*LIES[1:3],0,10,LIES[5]],index=[-.1,55,80,42],middle=[0,62,84,40],ring=[0,68,78,38],little=[.05,72,68,34])

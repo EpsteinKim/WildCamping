@@ -171,8 +171,18 @@ public class FishingSim
     {
         if (line.Broken || casting || Biting || line.Length > FishingLine.Shortest * 2 || !Finite(velocity)) return false;
         bob.Velocity = hook.Velocity = velocity;
-        casting = true;
+        casting = dry = true;
         return true;
+    }
+    bool dry; // cast, and not in the water yet
+
+    /// Held up by a stone or the bank: what would go into it is gone, and of the speed along it `keeps` is left.
+    public void Rest(Vector3 at, Vector3 normal, float keeps)
+    {
+        if (!Finite(at) || !Finite(normal) || Biting) return;
+        bob.At = bob.Before = at - origin;
+        bob.Velocity = Vector3.ProjectOnPlane(bob.Velocity, normal) * keeps;
+        FloatPosition = at;
     }
 
     /// Takes the origin along with an angler who walks or rows on.
@@ -364,8 +374,10 @@ public class FishingSim
             float distance = Vector3.Distance(tip, bob.At);
             line.Length = Mathf.Clamp(distance * CastSlack, line.Length, FishingLine.Spool);
             if (line.Length >= FishingLine.Spool) casting = false;
-            if (under > 0) { casting = false; Happened?.Invoke(FishingEvent.Splash); }
         }
+        // Also when it is drawn off a stone into the water.
+        if (dry && under > 0 && !biting) { casting = dry = false; Happened?.Invoke(FishingEvent.Splash); }
+        else if (!casting && line.Length <= FishingLine.Shortest * 2) dry = false; // in again
         Wear(h, reel);
         line.Load(Vector3.Distance(tip, biting ? fish.At : bob.At), biting ? Hang : 0);
         if (line.Broken && !wasBroken)

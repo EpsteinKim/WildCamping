@@ -50,6 +50,7 @@ public static class TarnBuilder
         rng = new System.Random(41);
         var steps = Steps();
         TarnRock.Peaks(ground.terrainData, steps);
+        WallBuilder.ground = ground;
         var slabs = Cut(steps);
         TarnRock.Shade(ground, X0, Z0, W);
         // Its edge is dark and wet like the lake's.
@@ -58,7 +59,6 @@ public static class TarnBuilder
         var root = new GameObject("Tarn").transform;
         Open(steps);
         var water = Water(root);
-        WallBuilder.ground = ground;
         MirrorBuilder.Reflect(water, 140, ground);
         Stones(root, steps, slabs);
         // A cairn where it leaves the climb, and one on the outer side of every turn: from one leg the next is out of sight.
@@ -512,11 +512,13 @@ public static class TarnBuilder
             spots.Add((new Vector3(Tarn.Centre.x + Mathf.Sin(a) * far, 0, Tarn.Centre.y + Mathf.Cos(a) * far), 4));
         }
         bool Off(Vector3 q, TarnRock.Slab s) { var d = q - s.foot; return Mathf.Abs(Vector3.Dot(d, s.Right)) > s.Wide * 0.4f || Vector3.Dot(d, s.into) < -1 || Vector3.Dot(d, s.into) > s.Depth; }
-        rocks.AddRange(WallBuilder.Outcrops(root, spots, q =>
+        var outcrops = WallBuilder.Outcrops(root, spots, q =>
         {
             var p = new Vector2(q.x, q.z);
             return Tarn.Out(p) > 2 && Tongue(p) < 0.3f && steps.All(s => (new Vector2(s.x, s.z) - p).magnitude > Half + 1.2f || Mathf.Abs(s.y + 1 - q.y) > 5) && (p - Camp).magnitude > 8 && slabs.All(s => Off(q, s));
-        }));
+        }).ToLookup(Astray);
+        foreach (var o in outcrops[true]) Object.DestroyImmediate(o.GetComponentInParent<LODGroup>().gameObject);
+        rocks.AddRange(outcrops[false]);
         Debug.Log($"TARN {slabs.Count} cliffs, {rocks.Count - slabs.Count(s => !s.soft)} outcrops, {fallen} fallen blocks");
         var crags = Object.FindAnyObjectByType<Crags>();
         crags.faces = crags.faces.Concat(rocks).ToArray();

@@ -53,6 +53,14 @@ public static class Grips
         Made(new(0.0744f, 0.0367f, -0.0702f), new(-0.3087f, -0.9056f, 0.291f), new(0.7902f, -0.4144f, -0.4514f), new(0.224f, -0.919f, 0.324f), 25.3f, -10.4f, -14.1f, 2.6f, 14.1f, 11.3f, -12f, -25f, 65f, 5.5f, 3.9f, 56.7f, 50.8f, 28.3f, 63.8f, 51.3f, 31.2f, 72.7f, 38.8f, 27.4f),
         Made(new(0.0752f, 0.0362f, -0.0935f), new(-0.3305f, -0.912f, 0.2431f), new(0.7767f, -0.4091f, -0.4788f), new(0.254f, -0.913f, 0.319f), 26.3f, -9.4f, -14.1f, 2.4f, 14.1f, 5.5f, -12.2f, -25f, 63.1f, 4.8f, 3.7f, 55.6f, 50.2f, 28.1f, 63.2f, 50.9f, 31.1f, 71.9f, 38.9f, 27.5f)
     };
+    static readonly float[] stoutsHigh = { 0.0121f, 0.02f, 0.028f, 0.034f };
+    static readonly HandPose[] stouts =
+    {
+        Made(new(0.0644f, 0.0331f, -0.0647f), new(-0.2308f, -0.8372f, 0.4959f), new(0.7485f, -0.4784f, -0.4592f), new(0.264f, -0.767f, 0.585f), 40.4f, -11.6f, -14.2f, 3.7f, 14.2f, 20.1f, -8.1f, -24.4f, 72.1f, 7.5f, 4f, 64.1f, 52.4f, 28.5f, 71.8f, 55.2f, 32.4f, 86.8f, 43.6f, 28.7f),
+        Made(new(0.0716f, 0.0376f, -0.067f), new(-0.2732f, -0.8847f, 0.3778f), new(0.8192f, -0.4198f, -0.3907f), new(0.271f, -0.838f, 0.474f), 29.7f, -10.6f, -14.2f, 2.2f, 14f, 13.6f, -11.4f, -24.9f, 67.2f, 6.5f, 4f, 60.1f, 49.7f, 27.6f, 67.2f, 50.2f, 30.2f, 77.6f, 37.4f, 26f),
+        Made(new(0.0754f, 0.0421f, -0.0896f), new(-0.3336f, -0.9113f, 0.2416f), new(0.8131f, -0.4078f, -0.4153f), new(0.248f, -0.905f, 0.346f), 27.4f, -9.5f, -14.1f, 2.3f, 14.1f, 9.4f, -12.1f, -25f, 62.5f, 6.6f, 4.4f, 56.1f, 49.9f, 27.8f, 63.4f, 49.8f, 30.4f, 73.6f, 37.3f, 26.8f),
+        Made(new(0.0768f, 0.0414f, -0.111f), new(-0.3407f, -0.9147f, 0.2177f), new(0.8267f, -0.4016f, -0.394f), new(0.205f, -0.94f, 0.272f), 27.2f, -9.6f, -14.1f, 2f, 14.1f, 8.2f, -12.1f, -25f, 60.8f, 7.4f, 4.5f, 55.9f, 48.1f, 27f, 62.6f, 48.7f, 30f, 71f, 37.1f, 26.6f)
+    };
     static readonly HandPose[] unders =
     {
         Made(new(0.0842f, -0.058f, 0.0185f), new(-0.9928f, -0.1129f, -0.04f), new(0.1025f, -0.9736f, 0.204f), new(0.706f, -0.63f, 0.324f), 29.3f, -5.9f, -0.9f, 5f, 5.4f, 1.3f, 2.9f, 2.6f, 65.8f, 28.9f, 15.2f, 69.2f, 25.7f, 13.5f, 62.6f, 24.1f, 13f, 55.8f, 17.7f, 8.9f),
@@ -79,7 +87,15 @@ public static class Grips
         to.Splay[1] -= 6; to.Splay[2] += 2;
     }
     public static void Palm(HandPose to, int side, float wide) => Between(to, side, widths, palms, wide);
+    /// `lying` is fitted to a fish half as wide as high, `stouts` to one three quarters as wide: see Stout.
     public static void Lying(HandPose to, int side, float high) => Between(to, side, lyingHigh, lying, high);
+    public static void Stouts(HandPose to, int side, float high) => Between(to, side, stoutsHigh, stouts, high);
+    /// 0 to 1: how far a body goes over from the one to the other; over 1 it is rounder still, like a catfish. Fish.belly leaves out the widest tenth, where the fingertips are.
+    public static float Stout(float high, float wide)
+    {
+        float slim = Mathf.Lerp(0.58f, 0.485f, Mathf.InverseLerp(lyingHigh[0], lyingHigh[^1], high));
+        return Mathf.Clamp((1.1f * wide / high - slim) / (0.75f - slim), 0, 1.5f);
+    }
     public static void Under(HandPose to, int side, float high) => Between(to, side, undersHigh, unders, high, -1);
     public static void Tail(HandPose to, int side, float high) => Between(to, side, tailsHigh, tails, high, 1);
 

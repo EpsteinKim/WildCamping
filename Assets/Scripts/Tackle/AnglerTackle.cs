@@ -263,7 +263,7 @@ public partial class Angler
     MeshRenderer blankLook;
     Renderer[] spinning;
     Transform flyReel, flySpool, flyKnob, fly, lure, spoon, minnowLure;
-    LineRenderer loose;
+    LineRenderer loose, looseOn; // the second from where the line turns round the left hand's finger to the reel
     Material flyLine, flyLineStill, flyBlank, lureBlank;
     /// The fly line's look: left out of the temporal upscaling while it flies (or the blending with earlier frames wiped out a loop crossing many
     /// times its own width in a frame), in it while it lies or a fish is on. Left out, it was drawn at two thirds of the resolution with no edge
@@ -414,8 +414,8 @@ public partial class Angler
         loose.sharedMaterial = flyLineStill;
         loose.shadowCastingMode = ShadowCastingMode.Off;
         loose.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
-        loose.positionCount = 26;
         loose.widthMultiplier = 0.0013f; // a 5-weight line is round and 1 to 1.5 mm thick: at 2 mm a flat ribbon near by
+        looseOn = Instantiate(loose, loose.transform);
         Bounce.On(fly); Bounce.On(lure); Bounce.On(flyReel);
         if (rods != null && rods.Length == 3 && rods.All(r => r))
         {
@@ -1279,23 +1279,66 @@ public partial class Angler
         LineGrip = Vector3.Lerp(Vector3.Lerp(crook, reel, 0.4f), crook + eye.rotation * new Vector3(-0.07f, -0.1f, -0.05f), gripping);
         var hand = Vector3.Lerp(LineHand, crook + Vector3.down * 0.03f, Mathf.SmoothStep(0, 1, fitted)); // the finger keeps it while the other hand is at the fly
         hand = Vector3.Lerp(hand, LineGrip, Mathf.SmoothStep(0, 1, spooled)); // and to where the left hand takes it as a fish comes on
-        for (int i = 0; i < 6; i++) loose.SetPosition(i, Vector3.Lerp(Vector3.Lerp(ring, hand, i / 5f), i < 4 ? Vector3.Lerp(ring, crook, i / 3f) : Vector3.Lerp(crook, hand, (i - 3) / 2f), crooked));
+        for (int i = 0; i < 6; i++) lay[i] = Vector3.Lerp(Vector3.Lerp(ring, hand, i / 5f), i < 4 ? Vector3.Lerp(ring, crook, i / 3f) : Vector3.Lerp(crook, hand, (i - 3) / 2f), crooked);
         // Pulled straight by the loop behind, it goes taut in the hand: the moment for the forward cast, while the rod is out of sight.
         taut = Mathf.MoveTowards(taut, Flying && cast.Ripe ? 1 : 0, dt / 0.08f);
         float hang = (0.16f + 0.22f * Drawn + 0.12f * Mathf.Min(Strips, 3)) * (1 - 0.85f * taut); // a loop more for each pull taken in
         for (int i = 1; i <= 20; i++)
         {
             float t = i / 20f;
-            loose.SetPosition(5 + i, Vector3.Lerp(hand, reel, t) + Vector3.down * (hang * 4 * t * (1 - t)));
+            lay[AtHand + i] = Vector3.Lerp(hand, reel, t) + Vector3.down * (hang * 4 * t * (1 - t));
         }
         // A fish on: over the forefinger and through the left hand to the reel. Straight from the ring to the reel, and eased there from the
         // bight, it stood out from the rod in a zigzag for 0.4 s after the strike (Logs/tackle-edit/01-rods-flytakefull).
         if (spooled > 0)
             for (int i = 0; i < 26; i++)
             {
-                var on = i <= 3 ? Vector3.Lerp(ring, crook, i / 3f) : i <= 6 ? Vector3.Lerp(crook, LineGrip, (i - 3) / 3f) : Vector3.Lerp(LineGrip, reel, (i - 6) / 19f);
-                loose.SetPosition(i, Vector3.Lerp(loose.GetPosition(i), on, Mathf.SmoothStep(0, 1, spooled)));
+                var on = i <= 3 ? Vector3.Lerp(ring, crook, i / 3f) : i <= AtHand ? Vector3.Lerp(crook, LineGrip, (i - 3) / 2f) : Vector3.Lerp(LineGrip, reel, (i - AtHand) / 20f);
+                lay[i] = Vector3.Lerp(lay[i], on, Mathf.SmoothStep(0, 1, spooled));
             }
+        Thread(default, default, default, 0);
+    }
+    const int AtHand = 5, Round = 9; // the point of `lay` in the left hand, and the points that take its place round the finger
+    readonly Vector3[] lay = new Vector3[26], strand = new Vector3[26 + Round - 1];
+
+    /// The left hand draws the line on (Hands, once its fingers stand): round the inside of the index finger's middle bone, from `joint` to `next`, as a cord
+    /// lies that is pulled round something round. In one point it turned in a sharp corner in the air beside the finger. `hold` 0: as Slack laid it.
+    public void Thread(Vector3 joint, Vector3 next, Vector3 palm, float hold)
+    {
+        if (!loose) return;
+        System.Array.Copy(lay, strand, AtHand);
+        for (int i = 0; i < Round; i++) strand[AtHand + i] = lay[AtHand];
+        if (hold > 0)
+        {
+            const float thick = 0.0093f; // the finger there and half the line
+            Vector3 axis = (next - joint).normalized, middle = Vector3.Lerp(joint, next, 0.6f) + palm * 0.001f, from = lay[3] - middle, to = lay[AtHand] + (lay[AtHand + 1] - lay[AtHand]) * 20 - middle;
+            // In the plane of its two ends, but never so far along the finger that it leaves this bone, the finger's outline is an ellipse; flattened along `v` by `slant` it is a circle.
+            var n = Vector3.Cross(from, to).normalized;
+            n = Vector3.RotateTowards(Vector3.Dot(n, axis) < 0 ? -axis : axis, n, 38 * Mathf.Deg2Rad, 0);
+            Vector3 u = Vector3.Cross(n, axis).normalized, v = Vector3.Cross(n, u);
+            float slant = Mathf.Abs(Vector3.Dot(n, axis));
+            Vector2 a = new(Vector3.Dot(from, u), Vector3.Dot(from, v) * slant), b = new(Vector3.Dot(to, u), Vector3.Dot(to, v) * slant);
+            float apart = Vector2.SignedAngle(a, b) * Mathf.Deg2Rad, way = -Mathf.Sign(apart), leaves = Mathf.Acos(Mathf.Min(1, thick / a.magnitude)), comes = Mathf.Acos(Mathf.Min(1, thick / b.magnitude));
+            float start = Mathf.Atan2(a.y, a.x) + way * leaves, sweep = way * Mathf.Max(0, 2 * Mathf.PI - Mathf.Abs(apart) - leaves - comes);
+            for (int i = 0; i < Round; i++)
+            {
+                float t = start + sweep * i / (Round - 1);
+                strand[AtHand + i] = Vector3.Lerp(lay[AtHand], middle + thick * (Mathf.Cos(t) * u + Mathf.Sin(t) / slant * v), hold);
+            }
+            strand[AtHand - 1] = Vector3.Lerp(lay[AtHand - 1], (lay[AtHand - 2] + strand[AtHand]) / 2, hold);
+        }
+        var off = strand[AtHand + Round - 1] - lay[AtHand];
+        for (int i = AtHand + 1; i < lay.Length; i++) strand[i + Round - 1] = lay[i] + off * (1 - (i - AtHand) / 20f);
+        // Where the line runs straight away from the eye or towards it, one ribbon turns its back or its edge from there on: all the way to the reel nothing was seen. Two meet there.
+        int turn = AtHand;
+        float along = 0;
+        for (int i = AtHand; hold > 0 && i < AtHand + Round - 1; i++)
+            if (Mathf.Abs(Vector3.Dot((strand[i + 1] - strand[i]).normalized, (strand[i] - eye.position).normalized)) is var a && a > along) (turn, along) = (i + 1, a);
+        loose.positionCount = turn + 1;
+        for (int i = 0; i <= turn; i++) loose.SetPosition(i, strand[i]);
+        looseOn.positionCount = strand.Length - turn;
+        for (int i = turn; i < strand.Length; i++) looseOn.SetPosition(i - turn, strand[i]);
+        (looseOn.sharedMaterial, looseOn.widthMultiplier, looseOn.enabled) = (loose.sharedMaterial, loose.widthMultiplier, loose.enabled);
     }
 
     // --- the lure

@@ -313,6 +313,7 @@ public class Shoal : Creature
     }
 
     protected virtual int Many => 16;
+    protected virtual Rig Kind => w.minnow;
     /// Comes to a lamp by the water at night.
     protected virtual bool Gathers => true;
     protected virtual bool Due => Wildlife.During(5, 20.5f) > 0.5f;
@@ -328,7 +329,7 @@ public class Shoal : Creature
         home = centre = p;
         for (int i = 0; i < Many; i++)
         {
-            var f = new Fish { body = w.Make(w.minnow, Random.Range(1.4f, 2.1f)), seed = Random.value * 100, yaw = Random.value * 360 };
+            var f = new Fish { body = w.Make(Kind, Random.Range(1.4f, 2.1f)), seed = Random.value * 100, yaw = Random.value * 360 };
             f.at = p + new Vector3(Random.Range(-0.7f, 0.7f), 0, Random.Range(-0.7f, 0.7f)); f.at.y = w.GroundAt(f.at) * 0.6f;
             f.going = Quaternion.Euler(0, f.yaw, 0) * Vector3.forward * 0.1f;
             root = f.body["root"]; mid = f.body["mid"]; rear = f.body["rear"]; fin = f.body["fin"];
@@ -384,7 +385,8 @@ public class Shoal : Creature
         f.beat += dt * (2.2f + speed * 9) * Mathf.PI * 2;
         float amp = Mathf.Lerp(2.5f, 15, Mathf.Clamp01(speed / 1.2f));
         var r = f.body;
-        r.transform.SetPositionAndRotation(f.at, Quaternion.Euler(Mathf.Clamp(-f.going.y / Mathf.Max(speed, 0.15f) * 40, -25, 25), f.yaw, 3 * Wave(f.seed + 2, time * 0.5f)));
+        float flash = Mathf.Pow(Mathf.Max(0, Mathf.Sin(time * 0.3f + f.seed)), 160); // now and then, for half a second, one turns on its side and its flank catches the sky
+        r.transform.SetPositionAndRotation(f.at, Quaternion.Euler(Mathf.Clamp(-f.going.y / Mathf.Max(speed, 0.15f) * 40, -25, 25), f.yaw, 3 * Wave(f.seed + 2, time * 0.5f) + 65 * flash));
         Quaternion Side(float lag, float k) => Quaternion.Euler(0, amp * k * Mathf.Sin(f.beat - lag) - f.bend * k, 0);
         r.Set(root, Side(0, -0.35f)); r.Set(mid, Side(0.9f, 0.7f)); r.Set(rear, Side(1.8f, 1.1f)); r.Set(fin, Side(2.8f, 1.5f));
         r.Apply();

@@ -50,9 +50,6 @@ rub=np.clip(np.exp(-((v-.03)/.05)**2)+.5,0,1)
 for k in range(900):
     x,y,r=int(q.random()*W),int(q.random()*H),q.uniform(.0003,.0007); n_=int(r*m[0])+1; yy,xx=np.mgrid[-n_:n_+1,-n_:n_+1]; b=np.clip(1-(xx**2+yy**2)/n_**2,0,1); Y,X=np.clip(y+yy,0,H-1),(x+xx)%W; lint[Y,X]=np.maximum(lint[Y,X],.35*b*rub[Y,0]); 
 wear+=.55*lint
-# how far water climbs from the hem, with an uneven front: the detail mask, turned up by Hands.cs
-soak=1-ramp(v+.012*noise(7,20)+.005*noise(23,70),.045,.075)
 col=np.array((.105,.118,.078),np.float32)*(weave*dirt*(1+.45*np.clip(wear,0,1.3)+.5*lint))[...,None]; col=np.where(col<=.0031308,col*12.92,1.055*np.clip(col,1e-6,1)**(1/2.4)-.055); save('sleeve_d',col)
-save('sleeve_m',np.stack([np.zeros((H,W)),shade*(1-.25*ramp(-h,.0001,.0004)),soak,.20+.10*np.clip(wear,0,1)],-1)); print('CLOTH',h.min(),h.max(),deep.min(),deep.max(),float(col.mean()))
-
-i=bpy.data.images.new('sleeve_w',8,8,alpha=True); i.colorspace_settings.name='Non-Color'; i.pixels[:]=[.14,.5,.66,.5]*64; i.file_format='PNG'; i.save(filepath=OUT+'/sleeve_w.png')
+save('sleeve_m',np.stack([np.zeros((H,W)),shade*(1-.25*ramp(-h,.0001,.0004)),np.ones((H,W)),.20+.10*np.clip(wear,0,1)],-1)); print('CLOTH',h.min(),h.max(),deep.min(),deep.max(),float(col.mean()))
+# sleeve_w.png, the water in it: soak.py

@@ -152,7 +152,7 @@ public static class BodyBuilder
         coat.SetTexture("_NormalMap", Picture(HandArt + "sleeve_n.jpg", true));
         coat.SetTexture("_MaskMap", Picture(HandArt + "sleeve_m.png", false));
         coat.SetFloat("_AORemapMin", 0.7f); // folds half a centimetre deep still see much of the sky: with all of the picture's shade the crook of the elbow was a black smudge
-        Water(coat, "sleeve_w.png", 1);
+        Water(coat, "sleeve_w.png", 1); // its meta repeats it round the sleeve only
         // The world's floors are dark (needles 0.06 of the light), the eye opens for them, and cloth of 0.12 was cream in a sun fleck: dark olive, 0.07, and tanned skin.
         coat.SetColor("_BaseColor", new Color(0.8f, 0.8f, 0.8f));
         skin.SetColor("_BaseColor", new Color(0.94f, 0.94f, 0.94f));

@@ -43,9 +43,10 @@ static class ChalkBuilder
             // From above and in front, as eyes see an edge: its top where the fingers lie, and the face below it, seen from the ground.
             var view = (h.Out + Vector3.up * 0.6f).normalized;
             var turn = Quaternion.AngleAxis(R(-18, 18), view);
-            Vector3 right = Vector3.Cross(Vector3.up, h.Out).normalized, up = turn * Vector3.Cross(view, right).normalized / R(0.4f, 0.5f);
-            right = turn * right / R(0.5f, 0.62f) * (i % 2 * 2 - 1);
+            Vector3 right = Vector3.Cross(Vector3.up, h.Out).normalized, up = turn * Vector3.Cross(view, right).normalized / R(0.44f, 0.6f);
+            right = turn * right / R(0.54f, 0.76f) * (i % 2 * 2 - 1);
             Vector3 On(int corner) { var p = corners[corner] - h.Point; return new(Vector3.Dot(p, right) + 0.5f, Vector3.Dot(p, up) + 0.62f, Vector3.Dot(p, view)); }
+            int kind = (i * 3 + i / 4) % 4; // which of the four marks
             var taken = new Dictionary<int, int>();
             for (int t = 0; t < rocks.Length; t += 3)
             {
@@ -63,25 +64,26 @@ static class ChalkBuilder
                         // What stands out before the hold or lies back behind it gets the thin rim of the picture: on a lip above the hold one speck of it was drawn out over whole triangles.
                         Vector3 on = On(corner);
                         var hand = new Vector2(0.5f, 0.55f);
-                        uvs.Add(hand + ((Vector2)on - hand) * (1 + on.z * on.z * 100)); // beyond the picture its empty rim goes on
+                        var uv = hand + ((Vector2)on - hand) * (1 + on.z * on.z * 60);
+                        uvs.Add((new Vector2(Mathf.Clamp01(uv.x), Mathf.Clamp01(uv.y)) + new Vector2(kind % 2, kind / 2)) * 0.5f); // beyond the mark its empty rim goes on
                     }
                     triangles.Add(n);
                 }
             }
         }
-        var mesh = new Mesh { name = "chalk" };
+        // Filled in place: overwritten with CopySerialized, the pictures of a run still showed the mesh of the run before.
+        var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(Shape);
+        if (mesh) mesh.Clear(); else AssetDatabase.CreateAsset(mesh = new Mesh { name = "chalk" }, Shape);
         mesh.SetVertices(points);
         mesh.SetNormals(normals);
         mesh.SetUVs(0, uvs);
         mesh.SetTriangles(triangles, 0);
         mesh.RecalculateBounds();
-        var kept = AssetDatabase.LoadAssetAtPath<Mesh>(Shape);
-        if (kept) EditorUtility.CopySerialized(mesh, kept); else AssetDatabase.CreateAsset(kept = mesh, Shape);
-        kept.UploadMeshData(false); // or pictures of this same run show the mesh of the run before
+        EditorUtility.SetDirty(mesh);
         if (cliff.transform.Find("Chalk") is { } old) Object.DestroyImmediate(old.gameObject);
         var go = new GameObject("Chalk", typeof(MeshFilter), typeof(MeshRenderer));
         go.transform.SetParent(cliff.transform, false);
-        go.GetComponent<MeshFilter>().sharedMesh = kept;
+        go.GetComponent<MeshFilter>().sharedMesh = mesh;
         var skin = go.GetComponent<MeshRenderer>();
         (skin.sharedMaterial, skin.shadowCastingMode) = (Skin(), ShadowCastingMode.Off);
         var group = cliff.GetComponent<LODGroup>();
@@ -94,7 +96,7 @@ static class ChalkBuilder
     static Material Skin()
     {
         var importer = (TextureImporter)AssetImporter.GetAtPath(Picture);
-        (importer.alphaIsTransparency, importer.wrapMode, importer.maxTextureSize) = (true, TextureWrapMode.Clamp, 512);
+        (importer.alphaIsTransparency, importer.wrapMode, importer.maxTextureSize) = (true, TextureWrapMode.Clamp, 1024);
         if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
         var m = AssetDatabase.LoadAssetAtPath<Material>(Look);
         if (!m) AssetDatabase.CreateAsset(m = new Material(Shader.Find("HDRP/Lit")), Look);

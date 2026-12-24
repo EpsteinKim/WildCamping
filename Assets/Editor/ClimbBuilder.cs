@@ -24,7 +24,9 @@ public static class ClimbBuilder
 
         player.AddComponent<Falls>();
         var climber = player.AddComponent<Climber>();
-        climber.rope = Plain("rope", new Color(0.75f, 0.2f, 0.06f), 0.15f);
+        climber.rope = Plain("rope", new Color(0.4f, 0.07f, 0.035f), 0.15f); // dyed nylon: as pale as before it was the brightest thing on the wall at dusk
+        climber.rope.shader = Shader.Find("WildCamping/Wet");
+        climber.rope.SetFloat("_Thickness", 0); // takes less of the raised sky by night (Wet.hlsl)
         climber.piton = Gear("piton");
         climber.carabiner = Gear("carabiner");
         var body = player.AddComponent<StandInLegs>();
@@ -46,6 +48,14 @@ public static class ClimbBuilder
     }
 
     /// A slope rising away from the camp, off to the side away from the lake.
+    /// Where one stands to look up at it, whether it is there already or not.
+    internal static Vector3 Before(Terrain ground, Vector2 camp)
+    {
+        if (GameObject.Find("Practice cliff") is { } cliff) return cliff.transform.position + cliff.transform.forward * 3.5f;
+        var (foot, uphill) = Site(new Vector3(camp.x, ground.SampleHeight(new Vector3(camp.x, 0, camp.y)) + ground.transform.position.y, camp.y), ground);
+        return foot - uphill * 3.5f;
+    }
+
     static (Vector3 foot, Vector3 uphill) Site(Vector3 camp, Terrain ground)
     {
         float Height(float x, float z) => ground.SampleHeight(new Vector3(x, 0, z)) + ground.transform.position.y;
@@ -126,6 +136,14 @@ public static class ClimbBuilder
                 shape += 0.9f * (Mathf.PerlinNoise(p.x / 1.7f + 60, p.z / 1.7f + 60) - 0.5f) * Mathf.InverseLerp(2.6f, 4, side) * Mathf.InverseLerp(12, 9, side) * Mathf.InverseLerp(2, 4, into) * Mathf.InverseLerp(12, 9, into);
                 // Behind the climb's own top it creeps over the scan's cut edge in tongues, low enough to walk on.
                 shape += 0.6f * (Mathf.PerlinNoise(p.x / 1.3f + 80, p.z / 1.3f + 80) - 0.3f) * Mathf.InverseLerp(4, 2.6f, side) * Mathf.InverseLerp(5, 6.2f, into) * Mathf.InverseLerp(11, 8, into);
+                // Between two points of the ground a slope runs straight, and where the rock falls away under it a thin brown sheet stuck out over the lip.
+                // No more than a foot and a half, or the hollows under the scan's edges gape.
+                if (into > 4 && into < 8 && side < 11)
+                {
+                    float least = shape - 0.45f;
+                    foreach (float ahead in new[] { 0.35f, 0.7f, 1 })
+                        if (RockTop(cliff, p + foot - uphill * (ahead * cell), 0) is var lip && lip > foot.y) shape = Mathf.Max(least, Mathf.Min(shape, lip + 0.2f));
+                }
                 float keep = Mathf.Max(Mathf.SmoothStep(0, 1, (side - 11) / 12), into < 0 ? Mathf.SmoothStep(0, 1, (-into - 4) / 9) : Mathf.SmoothStep(0, 1, (into - 14) / 22));
                 h[j, i] = (Mathf.Lerp(shape, old, keep) - origin.y) / data.size.y;
             }
@@ -196,17 +214,19 @@ public static class ClimbBuilder
         // Half sunk along the line where the earth of the shoulders meets the rock.
         var own = new System.Random(11);
         float O(float a, float b) => Mathf.Lerp(a, b, (float)own.NextDouble());
-        for (int i = 0; i < 22; i++)
+        for (int i = 0; i < 34; i++)
         {
-            var at = foot + right * ((i % 2 * 2 - 1) * Mathf.Lerp(3.1f, 9.5f, (i / 2 + O(0, 1)) / 11));
-            float into = 2.5f, small = O(0, 1), size = 0.35f + 0.6f * small * small;
+            // The last ones lie behind the climb's own top, no higher than a hand: one steps over them.
+            bool middle = i >= 22;
+            var at = foot + right * (middle ? Mathf.Lerp(-3.1f, 3.1f, (i - 22 + O(0, 1)) / 12) : (i % 2 * 2 - 1) * Mathf.Lerp(3.1f, 9.5f, (i / 2 + O(0, 1)) / 11));
+            float into = middle ? 4.5f : 2.5f, small = O(0, 1), size = middle ? 0.09f + 0.12f * small : 0.35f + 0.6f * small * small;
             float Earth(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
             while (into < 10 && Earth(at + uphill * into) < RockTop(cliff, at + uphill * into, 0)) into += 0.2f;
-            if (into is < 2.6f or >= 10) continue;
+            if (into is < 2.6f or >= 10 || middle && into < 4.6f) continue;
             at += uphill * (into + O(-0.1f, 0.3f));
             var look = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/rock_{own.Next(13)}_look.prefab");
             var stone = (GameObject)PrefabUtility.InstantiatePrefab(look, cliff.transform);
-            at.y = Earth(at) - 0.3f * size;
+            at.y = Earth(at) - (middle ? 0.2f : 0.3f) * size;
             stone.transform.SetPositionAndRotation(at, Quaternion.Euler(O(-14, 14), O(0, 360), O(-14, 14)));
             stone.transform.localScale = Vector3.one * size;
             foreach (var r in stone.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = Rock("block_" + r.sharedMaterial.name, ground, r.sharedMaterial);

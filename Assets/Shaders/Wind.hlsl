@@ -113,8 +113,11 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     float2 lies = GetAbsolutePositionWS(posInput.positionWS).xz;
     float3 tone = lerp(float3(0.66, 0.98, 0.72), float3(1.2, 1.06, 0.9), smoothstep(0.25, 0.75, WindNoise(lies / 11) * 0.6 + WindNoise(lies / 2.3) * 0.4));
     tone = lerp(1, tone, saturate(4 - 4 * surfaceData.baseColor.b / max(surfaceData.baseColor.g, 0.01))); // no petal is dyed
-    tone *= 1 - 0.25 * _Wetness; // rained on, grass goes darker as the ground does, and shines
-    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.55, _Wetness);
+    // Water fills what made it pale: rained on, grass is darker and of a deeper, yellower green, and straw goes ochre. No gloss: over whole blades it mirrored the white sky, like frost.
+    float3 dry = max(surfaceData.baseColor * tone, 0.002);
+    float straw = saturate(4 * dry.r / dry.g - 3.2);
+    tone *= lerp(1, lerp(0.75, 0.62, straw) * pow(dry / max(dry.r, max(dry.g, dry.b)), lerp(0.35, 0.8, straw)) * float3(1.12, 1, 0.8), _Wetness);
+    surfaceData.specularOcclusion *= 1 - 0.6 * _Wetness;
     surfaceData.baseColor *= tone;
     builtinData.bakeDiffuseLighting *= tone; // LitSurface has already lit it with the sky
     }
@@ -143,7 +146,14 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
         surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.036, 0.042, 0.011), moss * 0.85);
         builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was; // LitSurface has already lit the bare bark with the sky
     }
-    else GreyAtNight(surfaceData, builtinData);
+    else
+    {
+        // What lies on the needles (0.85, FloorBuilder) is raised by night as they are (Ground.hlsl), or heaps lay there like holes and branches like cracks.
+        float lift = _Thickness > 0.8 ? pow(2.3, saturate(2 - 2 * SkyShare())) : 1;
+        surfaceData.baseColor *= lift;
+        builtinData.bakeDiffuseLighting *= lift;
+        GreyAtNight(surfaceData, builtinData);
+    }
 }
 #define GetSurfaceAndBuiltinData GetBarkAndBuiltinData
 #endif

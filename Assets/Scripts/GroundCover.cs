@@ -37,6 +37,10 @@ public class GroundCover : MonoBehaviour
         Color near = At(q.x / 210, q.y / 210), wide = At(q.x / 2300, q.y / 2300), tuft = At(q.x / 9.7f, q.y / 9.7f), drift = At(q.y / 2.9f, q.x / 2.9f);
         return near.b * 0.7f + wide.g * 0.3f - 0.79f + (tuft.r * 0.6f + tuft.b * 0.4f - 0.5f) * 0.9f + (drift.b - 0.5f) * 0.3f;
     }
+    /// Told by a colour nothing draws, see Forest.Shape: a fir alone in the meadow has turf up to its boughs.
+    public const byte Lone = 2;
+    /// Metres from the trunk where the last needles lie.
+    public static float Needles(in TreeInstance t) => Boughs[t.prototypeIndex] * t.widthScale * (t.lightmapColor.a == Lone ? 0.65f : 1);
     public static float Shade(float away, float reach) => Mathf.SmoothStep(0, 1, (1 - away / reach) * 2);
 
     const float Cell = 8, Spacing = 1.15f;
@@ -188,7 +192,7 @@ public class GroundCover : MonoBehaviour
         for (int j = -1; j <= 1; j++)
             for (int i = -1; i <= 1; i++)
                 if (firs.TryGetValue(key + new Vector2Int(i, j), out var near))
-                    foreach (var t in near) over.Add(new(origin.x + t.position.x * data.size.x, origin.z + t.position.z * data.size.z, Boughs[t.prototypeIndex] * t.widthScale));
+                    foreach (var t in near) over.Add(new(origin.x + t.position.x * data.size.x, origin.z + t.position.z * data.size.z, Needles(t)));
         var blocks = new List<Vector4>();
         for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) if (rocks.TryGetValue(key + new Vector2Int(i, j), out var near)) blocks.AddRange(near);
         bool Rim(Vector2Int at) => !bare.Contains(at + Vector2Int.right) || !bare.Contains(at + Vector2Int.left) || !bare.Contains(at + Vector2Int.up) || !bare.Contains(at + Vector2Int.down);
@@ -281,15 +285,15 @@ public class GroundCover : MonoBehaviour
                         }
                     }
                     else if (what > 1 - 0.17f * dark) Lay(Floor + 4 + (int)(which * 1.999f), u, v, turn, Vector3.one * (0.5f + 0.6f * big));
-                    else if (moss < -0.03f && what < 0.95f * dark) Lay(Floor + 1 + (int)(which * 2.999f), u, v, turn, Vector3.one * (1 + 1.2f * big));
+                    else if (moss < -0.03f && what < 0.95f * dark && paint[b, a, 1] > paint[b, a, 0]) Lay(Floor + 1 + (int)(which * 2.999f), u, v, turn, Vector3.one * (1 + 1.2f * big));
                     else if (what > 1 - 0.17f * dark - 0.2f * light) Lay(Floor + 6, u, v, turn, Vector3.one * (0.35f + 0.9f * big));
                     // Bilberry and thin grass cover a third of the floor in patches that grow lower and thinner to their ends, most where the boughs end and light comes in.
-                    float thick = clear ? Mathf.Clamp01((0.7f * Mathf.PerlinNoise(wx / 5.3f + 90, wz / 5.3f) + 0.3f * Mathf.PerlinNoise(wx / 1.9f, wz / 1.9f + 90) + 0.6f * dark * (1 - dark) - 0.565f) * 9) : 0;
-                    if (thick > 0)
-                        for (int n = 0; n < 1 + 6 * thick; n++)
+                    float thick = clear && paint[b, a, 1] > paint[b, a, 0] ? Mathf.Clamp01((0.7f * Mathf.PerlinNoise(wx / 5.3f + 90, wz / 5.3f) + 0.3f * Mathf.PerlinNoise(wx / 1.9f, wz / 1.9f + 90) + 0.6f * dark * (1 - dark) - 0.565f) * 9) : 0;
+                    if (thick > 0.25f) // never one alone: a single sprig on bare needles read as some seedling
+                        for (int n = 0; n < 2 + 7 * thick; n++)
                         {
                             float W() => (float)wild.NextDouble();
-                            Lay(W() < 0.94f ? Floor + 7 : Floor + 11, u + (W() - 0.5f) * 1.15f / data.size.x, v + (W() - 0.5f) * 1.15f / data.size.z, 360 * W(), Vector3.one * (0.55f + 0.5f * thick + 0.7f * W() * W()));
+                            Lay(W() < 0.94f ? Floor + 7 : Floor + 11, u + (W() - 0.5f) * 0.85f / data.size.x, v + (W() - 0.5f) * 0.85f / data.size.z, 360 * W(), Vector3.one * (0.5f + 0.55f * thick + 0.6f * W() * W()));
                         }
                 }
                 // On a path nothing grows; feet have pushed stones to its rim, and a few are trodden in.

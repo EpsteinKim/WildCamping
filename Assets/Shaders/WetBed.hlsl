@@ -1,6 +1,7 @@
 #include "Assets/Shaders/Rain.hlsl"
 #include "Assets/Shaders/SkyShare.hlsl"
 #include "Assets/Shaders/Spray.hlsl"
+#include "Assets/Shaders/LightNet.hlsl"
 
 TEXTURE2D(_StreamNoise);
 SAMPLER(sampler_StreamNoise);
@@ -44,6 +45,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float silt = smoothstep(0.1, 0.6, input.color.a * 1.2 - saturate(grey * 1.6) * 0.7 + (cushions - 0.5) * 1.6) * under;
         surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.17, 0.145, 0.1) * (0.6 + 0.8 * cushions), silt * 0.85);
         surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, normalize(input.tangentToWorld[2]), silt * 0.8));
+        surfaceData.baseColor *= NetLight(p.xz, StillAt(p.xz) - p.y, distance(p, _WorldSpaceCameraPos)); // cobbles in the lake; the stream lies higher and draws its own (StreamWater.hlsl)
     }
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     builtinData.bakeDiffuseLighting *= OpenNight(0.7);

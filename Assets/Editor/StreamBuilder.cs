@@ -468,7 +468,7 @@ public static class StreamBuilder
             var bed = Bed(run, from, to, 1, 23).Save(key + "_bed");
             var near = Put(part, "rock bed", bed, bedSkin, false);
             near.gameObject.AddComponent<MeshCollider>().sharedMesh = bed;
-            var water = Put(part, "water", Water(run, from, to, 0.5f, 31).Save(key + "_water"), waterSkin, false);
+            var water = Put(part, "water", Water(run, from, to, 0.5f, 41).Save(key + "_water"), waterSkin, false);
             var midWater = Put(part, "mid water", Water(run, from, to, 1, 11).Save(key + "_water_mid"), waterSkin, false);
             var farBed = Put(part, "far bed", Bed(run, from, to, 4, 9).Save(key + "_bed_far"), bedSkin, false);
             var farWater = Put(part, "far water", Water(run, from, to, run[to].fan > 0.5f ? 1.5f : run == Brook.Up ? 2 : 3, run[to].fan > 0.5f ? 7 : run == Brook.Up ? 9 : 4).Save(key + "_water_far"), waterSkin, false);
@@ -480,15 +480,17 @@ public static class StreamBuilder
     }
 
     /// The node whose water stands at a place beside node i: the edge of a step is never a straight line across.
-    static Brook.Node Ragged(Brook.Node[] run, float i, float off)
+    static Brook.Node Ragged(Brook.Node[] run, float i, float off) => Ragged(run, i, off, out _);
+    /// `at`: which place along the run that is.
+    static Brook.Node Ragged(Brook.Node[] run, float i, float off, out float at)
     {
         int node = Mathf.Min((int)i, run.Length - 2);
         var k = Between(run, i);
         float shift = (Noise(off * 0.55f + 3, k.s * 0.06f) - 0.5f) * 6 + (Noise(off * 1.7f, k.s * 0.2f + 9) - 0.5f) * 3;
         float steep = Mathf.Clamp01((run[Mathf.Max(0, node - 6)].level - run[Mathf.Min(run.Length - 1, node + 6)].level) / 3);
-        float at = Mathf.Clamp(i + shift * Mathf.Lerp(1, 0.4f, steep) * Mathf.Clamp01(k.s / 4) * Mathf.Clamp01((run[^1].s - k.s) / 4), 0, run.Length - 1.001f);
+        at = Mathf.Clamp(i + shift * Mathf.Lerp(Mathf.Lerp(1, 0.4f, steep), 0.25f, k.sills) * Mathf.Clamp01(k.s / 4) * Mathf.Clamp01((run[^1].s - k.s) / 4), 0, run.Length - 1.001f);
         int low = (int)at;
-        (k.level, k.deep, k.drop) = (Mathf.Lerp(run[low].level, run[low + 1].level, at - low), Mathf.Lerp(run[low].deep, run[low + 1].deep, at - low), Mathf.Lerp(run[low].drop, run[low + 1].drop, at - low));
+        (k.level, k.hole, k.deep, k.drop) = (Brook.Between(run[low], run[low + 1], at - low), Mathf.Lerp(run[low].hole, run[low + 1].hole, at - low), Mathf.Lerp(run[low].deep, run[low + 1].deep, at - low), Mathf.Lerp(run[low].drop, run[low + 1].drop, at - low));
         return k;
     }
 
@@ -499,7 +501,8 @@ public static class StreamBuilder
         Brook.Node k = run[a], n = run[a + 1];
         (k.at, k.along, k.s) = (Vector2.Lerp(k.at, n.at, t), Vector2.Lerp(k.along, n.along, t).normalized, Mathf.Lerp(k.s, n.s, t));
         (k.pace, k.laid) = (Mathf.Lerp(k.pace, n.pace, t), Mathf.Lerp(k.laid, n.laid, t));
-        (k.level, k.half, k.deep, k.speed, k.drop) = (Mathf.Lerp(k.level, n.level, t), Mathf.Lerp(k.half, n.half, t), Mathf.Lerp(k.deep, n.deep, t), Mathf.Lerp(k.speed, n.speed, t), Mathf.Lerp(k.drop, n.drop, t));
+        (k.sills, k.hole) = (Mathf.Lerp(k.sills, n.sills, t), Mathf.Lerp(k.hole, n.hole, t));
+        (k.level, k.half, k.deep, k.speed, k.drop) = (Brook.Between(k, n, t), Mathf.Lerp(k.half, n.half, t), Mathf.Lerp(k.deep, n.deep, t), Mathf.Lerp(k.speed, n.speed, t), Mathf.Lerp(k.drop, n.drop, t));
         return k;
     }
 
@@ -552,13 +555,52 @@ public static class StreamBuilder
         return s;
     }
 
+    /// What a stone does to quick water, from photographs of knee-deep riffles: a cushion in front, a ridge off either side that make a V, a slick hollow behind it,
+    /// then waves that stand still, their arms swept downstream. `crest`: 1 where the first of them breaks, for the foam.
+    static float Wake(Vector2 away, float size, Vector2 along, float pace, out float crest)
+    {
+        float r = size * 0.7f, after = Vector2.Dot(away, along), aside = Mathf.Abs(away.x * along.y - away.y * along.x);
+        crest = 0;
+        if (after < -r - 0.4f || after > r + 3 || aside > r + 1.6f) return 0;
+        float high = Mathf.Clamp01(pace * 0.8f - 0.25f) * Mathf.Clamp(0.045f + 0.3f * r, 0.045f, 0.13f), length = Mathf.Clamp(0.6f * pace * pace, 0.45f, 1.05f); // a wave that stands is as long as the water is quick
+        float back = Mathf.Max(0, after), arm = after < 0 ? away.magnitude - r * 1.1f : aside - r * 1.1f - back * 0.4f;
+        float y = 0.8f * Mathf.Exp(-arm * arm / 0.012f) * Mathf.Exp(-back / (3 * r + 0.5f)), behind = after - r - aside * 0.55f;
+        if (after > 0)
+        {
+            float wide = aside / (r + 0.12f + 0.4f * back), turn = Mathf.Cos((behind / length - 0.55f) * 2 * Mathf.PI), left = Mathf.Exp(-wide * wide) * Mathf.Exp(-Mathf.Max(0, behind) / (1.4f * length)) * Ease(-0.1f, 0.12f, behind);
+            float peak = Mathf.Pow(0.5f + 0.5f * turn, 1.7f); // narrow crests, wide troughs
+            y += (peak * 1.7f - 0.6f) * left;
+            crest = peak * peak * left * Ease(1.2f * length, 0.7f * length, behind) * 1.5f;
+        }
+        crest = Mathf.Max(crest, 0.55f * Mathf.Exp(-arm * arm / 0.006f) * Ease(r * 1.6f + 0.3f, 0, back)) * Mathf.Clamp01(pace * 1.1f - 0.5f);
+        return y * high;
+    }
+
+    /// Where a step (Brook.Stairs) lets the water through between its stones, 0 to 1.
+    static float Gate(int step, float off) => Ease(0.4f, 0.56f, Noise(off * 1.15f + 31, step * 1.7f));
+
+    /// White below the nearest step above a place: only where its water strikes, for 20 to 60 cm. `wave`: how that water heaves behind it, in metres.
+    static float Struck(Brook.Node[] run, float at, float off, out float wave)
+    {
+        wave = 0;
+        for (int j = Mathf.Min((int)at, run.Length - 1), last = Mathf.Max(0, j - 4); j >= last; j--)
+        {
+            float far = (at - j - 0.75f) * 0.5f, high = run[j].step; // metres below where it strikes
+            if (high <= 0 || far < -0.12f) continue;
+            float gate = Gate(j, off), reach = (0.2f + 0.4f * Noise(off * 2.1f + 13, j * 3.1f)) * Mathf.Lerp(0.6f, 1, gate);
+            wave = -0.3f * Mathf.Min(high, 0.25f) * gate * Mathf.Cos(far / 0.7f * 2 * Mathf.PI) * Mathf.Exp(-Mathf.Max(0, far) / 0.5f) * Ease(-0.12f, 0.05f, far);
+            return Mathf.Clamp(high / 0.16f, 0.6f, 1.1f) * Mathf.Lerp(0.3f, 1, gate) * Ease(-0.12f, 0, far) * Ease(reach, reach * 0.45f, far);
+        }
+        return 0;
+    }
+
     /// `every`: nodes between two rows.
     static Shape Water(Brook.Node[] run, int from, int to, float every, int across)
     {
         var s = new Shape();
         // Closer together in a riffle, or its small stones would part no water.
         var lines = new List<float>();
-        for (float at = from; at < to; at += every * (every < 1 && Riffle(run[(int)at]) > 0.1f ? 0.5f : 1)) lines.Add(at);
+        for (float at = from; at < to; at += every * (every < 1 && (Riffle(run[(int)at]) > 0.1f || run[(int)at].sills > 0) ? 0.5f : 1)) lines.Add(at);
         lines.Add(to);
         int rows = lines.Count;
         bool lower = run == Brook.Down;
@@ -574,35 +616,44 @@ public static class StreamBuilder
             float above = run[Mathf.Max(i - 1, 0)].level, below = run[Mathf.Min(i + 1, run.Length - 1)].level, gap = run[Mathf.Min(i + 1, run.Length - 1)].s - run[Mathf.Max(i - 1, 0)].s;
             var along = new Vector3(k.along.x, (below - above) / gap, k.along.y).normalized;
             float ends = lower ? Ease(run[^1].s, run[^1].s - 5, k.s) : 1;
+            // Over a sill it runs down clear, and only where it strikes the slower water below does it break, and stands in waves for a few metres. A whole cascade is white all the way.
+            float ramp = Mathf.Clamp01(k.drop * 1.35f - 0.12f), strike = Mathf.Clamp01((white - ramp) * 4), since = 0;
+            while (since < 6 && i - (int)since > 0 && run[i - (int)since].drop < 0.12f) since++;
+            since = (since + row - i) * 0.5f;
+            float cascade = lower ? Mathf.Max(k.fan, Ease(0.15f, 0.4f, (run[Mathf.Max(0, i - 12)].level - run[Mathf.Min(run.Length - 1, i + 12)].level) / 12)) : 1, stands = Mathf.Clamp(0.6f * k.pace * k.pace, 0.5f, 1.05f);
             float calm = Ease(0, 3, k.s) * Ease(0, 3, run[^1].s - k.s); // meets the pool, the lake and the lip evenly
             for (int a = 0; a < across; a++)
             {
                 float t = a / (across - 1f) * 2 - 1, off = t * (k.half + 0.5f), mid = 1 - t * t;
                 var p = k.at + Across(k) * off;
-                var here = Ragged(run, row, off);
-                float broken = Mathf.Max(white * 0.95f, Mathf.Clamp01(here.drop * 1.5f - 0.1f));
+                var here = Ragged(run, row, off, out float place);
+                float broken = Mathf.Max(white * 0.95f, Mathf.Clamp01(here.drop * 1.5f - 0.1f)), steps = every <= 1 ? k.sills : 0, struck = Struck(run, place, off, out float wave);
                 // Most of the water finds one or two ways over a step; between them it runs thin over the stone.
                 float chute = Ease(0.3f, 0.62f, Noise(off * 0.95f + 31, k.s * 0.13f));
                 // Quick water stands in humps, falling water in ribs and lumps, and stones part it.
                 float hump = (Noise(off * 1.4f, k.s * 1.1f) - 0.5f) * 0.11f * Mathf.Clamp01(k.speed - 0.5f);
-                hump += broken * calm * ((chute - 0.55f) * 0.16f + (Noise(off * 3.3f + 5, k.s * 0.5f) - 0.5f) * 0.2f + (Noise(off * 2.6f, k.s * 2.4f + 17) - 0.5f) * 0.16f);
-                float around = 0, quick = Mathf.Clamp01(k.speed * 0.55f - 0.15f);
+                hump += broken * calm * (1 - 0.85f * steps) * ((chute - 0.55f) * 0.16f + (Noise(off * 3.3f + 5, k.s * 0.5f) - 0.5f) * 0.2f + (Noise(off * 2.6f, k.s * 2.4f + 17) - 0.5f) * 0.16f);
+                float around = 0, quick = Mathf.Clamp01(k.speed * 0.55f - 0.15f), waves = 0;
+                if (since < 3) waves = 0.09f * white * Mathf.Cos((since + (Noise(off * 0.9f, k.s * 0.1f + 70) - 0.5f) * 0.7f) / stands * 2 * Mathf.PI) * Mathf.Exp(-since / stands) * strike * (1 - steps);
+                waves += wave * steps;
                 foreach (var (at, size) in near)
                 {
                     var away = p - at;
                     float after = Vector2.Dot(away, k.along), aside = Mathf.Abs(away.x * k.along.y - away.y * k.along.x);
-                    if (after < -size * 2 || after > size * 6 || aside > size * 2.5f) continue;
-                    // It piles up in front, leaves a hollow behind, and a seam of foam trails from either side.
-                    hump += quick * 0.09f * (Ease(size * 2, size, away.magnitude) * (after < 0 ? 1 : 0) - 0.8f * Ease(size * 0.9f, size * 0.2f, aside) * Ease(size * 3, size, after) * Ease(0, size * 0.6f, after));
+                    waves += Wake(away, size, k.along, k.pace, out float crest);
+                    around = Mathf.Max(around, crest * Mathf.Lerp(0.5f, 1.2f, Noise(off * 3.1f + 3, k.s * 2.3f)));
+                    if (size < 0.5f || after < -size * 2 || after > size * 6 || aside > size * 2.5f) continue;
+                    // A large block: a seam of foam trails from either side.
                     float seam = (aside - size * 0.8f - Mathf.Max(0, after) * 0.14f) / (0.12f + 0.12f * size + Mathf.Max(0, after) * 0.06f);
-                    around = Mathf.Max(around, Mathf.Exp(-seam * seam) * Ease(-size * 0.9f, size * 0.2f, after) * Ease(size * 5, size, after) * (size > 0.5f ? Mathf.Max(quick, Mathf.Clamp01(k.pace * 1.25f)) : quick)); // a large block parts even slow water
-                    // Behind the slick in its lee the two halves fall together again: a broken white tail.
-                    around = Mathf.Max(around, quick * 1.25f * Ease(size * 0.7f + after * 0.12f, size * 0.2f, aside + (Noise(off * 4, k.s * 2.2f) - 0.5f) * size) * Ease(size * 0.6f, size * 1.5f, after) * Ease(size * 6, size * 2, after) * Mathf.Lerp(0.5f, 1, Noise(off * 5 + 3, k.s * 3.1f)));
+                    around = Mathf.Max(around, Mathf.Exp(-seam * seam) * Ease(-size * 0.9f, size * 0.2f, after) * Ease(size * 5, size, after) * Mathf.Max(quick, Mathf.Clamp01(k.pace * 1.25f)) * 0.75f); // it parts even slow water
                 }
+                if (every < 1) hump += Mathf.Clamp(waves, -0.11f, 0.17f) * calm; // a coarser mesh would make lumps of them
                 s.points.Add(new Vector3(p.x, here.level + Mathf.Clamp(hump, -0.14f, 0.2f) * mid + (lower ? 0.012f : 0), p.y));
                 s.tangents.Add(new Vector4(along.x, along.y, along.z, 1));
                 s.uvs.Add(new Vector2(off, k.laid));
                 float own = broken * (0.75f + 0.75f * Noise(off * 1.9f + 7, k.s * 0.7f)) * Mathf.Lerp(0.85f, 1.3f, chute) * Mathf.Lerp(0.6f, 1, mid);
+                own *= Mathf.Lerp(Mathf.Lerp(0.15f, 1, strike) * Mathf.Exp(-since * 0.8f), 1, cascade);
+                own = Mathf.Lerp(own, struck * Mathf.Lerp(0.6f, 1, mid), steps);
                 // Down the face above the fall it wanders in its bed, here a thread and there a veil: from the camp it was a ribbon cut with scissors.
                 if (!lower)
                 {
@@ -610,10 +661,8 @@ public static class StreamBuilder
                     own *= Mathf.Clamp01(1.3f - side * side) * Mathf.Lerp(0.6f, 1.1f, Noise(k.s / 4.5f, 21)) * Mathf.Max(lip, Ease(0.33f, 0.5f, Noise(k.s / 5.5f, 40))); // here and there it is lost behind rock
                 }
                 // A riffle: thin quick water over stones is ruffled all over and breaks here and there.
-                float riffle = Riffle(k) * Ease(0.4f, 0.75f, Noise(off * 1.3f + 11, k.s * 0.8f)) * mid * 0.2f;
-                // On the fan it tumbles white from stone to stone, with clear water between: below 0.75 the shader shows hardly any foam.
-                riffle = Mathf.Max(riffle, k.fan * calm * Mathf.Sqrt(mid) * 1.1f * Ease(0.25f, 0.46f, Noise(off * 0.7f + 11, k.s * 0.33f) * 0.7f + Noise(off * 2.1f, k.s * 1.3f + 5) * 0.3f));
-                s.colours.Add(new Color(Brook.Pace(run, k, off, p) / 5, Mathf.Clamp01(Mathf.Max(own, around * 0.75f * Ease(0.38f, 0.62f, mid), riffle)), 0.45f * Seam(p, k.level), ends));
+                float riffle = Riffle(k) * Ease(0.4f, 0.75f, Noise(off * 1.3f + 11, k.s * 0.8f)) * mid * 0.06f;
+                s.colours.Add(new Color(Brook.Pace(run, k, off, p) / 5, Mathf.Clamp01(Mathf.Max(own, around * Ease(0.2f, 0.5f, mid), riffle)), 0.45f * Seam(p, k.level), ends < 1 ? 0.5f * ends : 0.5f + 0.5f * Ease(0.36f, 0.24f, k.deep) * Ease(0.3f, 0.6f, k.speed)));
             }
         }
         s.Weave(0, rows, across);
@@ -688,7 +737,7 @@ public static class StreamBuilder
         var feet = Object.FindAnyObjectByType<GroundCover>().trodden.Select(c => ((Vector2)c + Vector2.one / 2) / 2).ToArray();
         var bits = new System.Random(9);
         // `above`: how far its top stands out of the water. It lies on the bed all the same, and is made large enough for that.
-        void Stone(Vector2 p, float size, float level, float sunk = 0.5f, float above = 0)
+        void Stone(Vector2 p, float size, float level, float sunk = 0.5f, float above = 0, float most = 1.5f)
         {
             // On the shoulder above the fall a block would stand against the sky like a cone.
             if (Brook.Local(p).y < 2 && Brook.Local(p).y > -34) (size, sunk) = (Mathf.Min(size, 0.4f), 0.6f);
@@ -705,7 +754,7 @@ public static class StreamBuilder
                 var (mesh, own) = shapes[kind][1];
                 var m = Matrix4x4.TRS(Vector3.zero, turn, new Vector3(1, flat, 1)) * Matrix4x4.TRS(Vector3.zero, own.rotation, own.lossyScale);
                 float top = mesh.vertices.Max(v => m.MultiplyPoint3x4(v).y);
-                size = Mathf.Clamp((level + above - y) / (top - sunk * 0.6f), size, 1.5f);
+                size = Mathf.Clamp((level + above - y) / (top - sunk * 0.6f), size, most);
             }
             if (bank && feet.Any(f => (f - p).magnitude < size * 0.6f + 0.2f)) return; // nobody treads a path into a block
             put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, y - size * sunk * 0.6f, p.y), turn, new Vector3(size, size * flat, size)), level, p));
@@ -737,7 +786,7 @@ public static class StreamBuilder
             Stone(Blocks[^1], size, k.level, 0.1f, 0.12f + 0.18f * (float)own.NextDouble());
             i += own.Next(20, 34);
         }
-        // Over the fan it breaks on stones all the way: that white is what one sees of it from the camp.
+        // On the fan stones stand out of flat water: the shader lays a white collar before each, and nothing else there is white.
         int bare = put.Count;
         for (int i = 0; i < Brook.Down.Length - 14; i++)
         {
@@ -785,12 +834,29 @@ public static class StreamBuilder
                 Stone(k.at + Across(k) * off + k.along * (off * lean + R(-0.3f, 0.3f)), 0.15f + 0.3f * small * small, k.level, 0.3f, rng.NextDouble() < 0.25 ? 0 : 0.03f + 0.17f * small);
             }
         }
+        // The stones that hold the steps, on either side of the gaps the water falls through. They part no water in Brook.Pace: the riffles drift as before, and with them the seams the fish know.
+        rng = new System.Random(43);
+        int sills = put.Count, wakes = stones.Count;
+        for (int i = 0; i < Brook.Down.Length - 2; i++)
+        {
+            var k = Brook.Down[i];
+            if (k.step <= 0) continue;
+            for (float off = -k.half * R(0.9f, 1.1f); off < k.half * 1.05f; off += R(0.45f, 0.8f))
+            {
+                if (Gate(i, off) > 0.6f) continue;
+                Ragged(Brook.Down, i, off, out float at);
+                var q = Between(Brook.Down, Mathf.Max(0, 2 * i + 0.4f - at));
+                Stone(q.at + Across(q) * off, R(0.3f, 0.5f), k.level, 0.35f, R(0.01f, 0.15f), R(0.45f, 0.85f)); // no larger, or they make a dam
+            }
+        }
+        stones.RemoveRange(wakes, stones.Count - wakes);
+        Debug.Log($"STREAM {Brook.Down.Count(k => k.step > 0)} steps, {Brook.Down.Where(k => k.step > 0).Min(k => k.step):0.00} to {Brook.Down.Max(k => k.step):0.00} m, held by {put.Count - sills} stones, {put.Skip(sills).Sum(s => shapes[s.kind][s.at.lossyScale.x < 0.37f ? 2 : 1].mesh.triangles.Length / 3)} triangles near; a stone has {shapes.Average(s => s[1].mesh.triangles.Length / 3):0} or {shapes.Average(s => s[2].mesh.triangles.Length / 3):0}");
         rng = before;
         Debug.Log($"STREAM stones in the riffles {put.Count - riffles} ({put.Skip(riffles).Count(s => s.at.lossyScale.x >= 0.37f)} cast shadows far off, {put.Skip(riffles).Sum(s => shapes[s.kind][s.at.lossyScale.x < 0.37f ? 2 : 1].mesh.triangles.Length / 3)} triangles near), all {put.Count}; riffles at {string.Join(" ", Brook.Down.Where((k, i) => i > 20 && k.fan < 0.5f && Riffle(k) >= 0.3f && Riffle(Brook.Down[i - 1]) < 0.3f).Select(k => k.s.ToString("0")))} m");
 
-        // Pieces of 30 metres, each one mesh for each picture.
+        // Pieces of 15 metres, each one mesh for each picture: of larger ones too much lay behind the eye or too far off for its finer stones.
         int n = 0;
-        foreach (var piece in put.GroupBy(s => (Mathf.FloorToInt(s.spot.x / 30), Mathf.FloorToInt(s.spot.y / 30))))
+        foreach (var piece in put.GroupBy(s => (Mathf.FloorToInt(s.spot.x / 15), Mathf.FloorToInt(s.spot.y / 15))))
         {
             var part = new GameObject("Stones " + n).transform;
             part.SetParent(root, false);
@@ -835,7 +901,8 @@ public static class StreamBuilder
                 }
                 looks[level] = found.ToArray();
             }
-            Levels(part, (0.45f, looks[0]), (0.07f, looks[1]));
+            // The finer ones within some 20 m; from 70 m on, where they are a few pixels, without the small ones.
+            Levels(part, (0.75f, looks[0]), (0.22f, looks[1]), (0.035f, looks[1].Where(r => r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off).ToArray()));
             n++;
         }
     }

@@ -8,7 +8,7 @@ import numpy as np
 SHEETS = {
     'spruce': (4.0, {'bough0': (0, .75, .5, .25), 'bough1': (.5, .75, .5, .25), 'bough2': (0, .5, .5, .25), 'curtain0': (.5, .5, .5, .25),
                      'curtain1': (0, .25, .5, .25), 'young0': (.5, .25, .1875, .125), 'young1': (.5, .375, .1875, .125), 'young2': (.6875, .25, .125, .125), 'young3': (.8125, .25, .1875, .125), 'leader': (.6875, .375, .3125, .03125),
-                     'spray0': (0, 0, .25, .25), 'spray1': (.25, 0, .25, .25), 'top': (.5, 0, .25, .25), 'bush0': (.75, .125, .25, .125), 'bush1': (.75, 0, .25, .125)}),
+                     'spray0': (0, 0, .25, .25), 'spray1': (.25, 0, .25, .25), 'top': (.5, 0, .25, .25), 'bush0': (.75, .125, .25, .125), 'bush1': (.75, 0, .25, .125), 'dead0': (.6875, .408, .3125, .09)}),
     'leafy': (2.4, {**{f'alder{k}': (k / 3, .5, 1 / 3, .5) for k in range(3)}, **{f'tip{k}': (k % 6 / 6, k // 6 / 4, 1 / 6, .25) for k in range(12)}}),  # whole sprays for the farther levels, tips for the nearest
 }
 
@@ -123,6 +123,20 @@ def dead(x, y, long, wide):
         lay('grey').wood(pts, r, r * .3)
     go((x + .01, y), U(-.05, .05), long, .010, 2)
 
+def brittle(x, y, long, high, seed):
+    """A dead branch from under the crown: grey, its fine twigs still on it, half as thick again as they grow, or they are gone at ten paces, some broken short."""
+    k = np.random.default_rng(seed); u = lambda a, b: float(k.uniform(a, b)); q = np.array([x + .01, y]); w, t, side = 0., 0., 1; pts = [(*q, 0)]
+    def twig(p, a, l, r, deep):
+        n = max(2, int(l / .035)); line = [(*p, 0)]; p = np.array(p, float)
+        for i in range(n):
+            p = p + np.array([math.cos(a), math.sin(a)]) * l / n; a += u(-.12, .12) - .10 * (a > 0) + .10 * (a < 0); line.append((*p, u(-.006, .006)))
+            if deep and u(0, 1) < .8: twig(p, a + (1 if i % 2 else -1) * u(.5, .9), l * u(.3, .6) * (1 - .6 * i / n), r * .8, 0)
+        lay('grey').wood(line, r, r * .5)
+    while t < 1:
+        step = u(.018, .034); q = q + np.array([math.cos(w), math.sin(w)]) * step; t += step / long; w += u(-.09, .09) - (q[1] - y) * .9; pts.append((*q, 0)); side = -side
+        if t > .10 and u(0, 1) < .92: a = u(.75, 1.15); twig(q, w + side * a, min((high / 2 - abs(q[1] - y)) / math.sin(a), high * .62 * (1.15 - .75 * t)) * u(.5, 1), .0028, 1)
+    lay('grey').wood(pts, .006, .002)
+
 def young(x, y, w, h, seed):
     """A branch of a tree some knee high, twice as large as life: single shoots, each clothed in needles, in pairs along the first. `h` of one shoot's width: the leader."""
     global rng
@@ -176,6 +190,7 @@ for name, (l, b, w, h) in tiles.items():
         if name == 'young0': dead(x, mid, 1.8, 1); lays.pop('grey')  # drawn for nothing: the sprays after it keep the chance they were made with
         young(x, y, w, h, 40 + len(name) + ord(name[-1]))
     elif name.startswith('bush'): bush(x, y, w, h, int(name[-1]))
+    elif name == 'dead0': brittle(x, mid, w * .95, h * .94, 12)
     elif name.startswith('spray'): bough(x, mid, w * .92, h * .40, .05, .08)
     elif name == 'top':
         # The leader stands up with whorls of short shoots, seen from the side, foot at the left.
@@ -186,7 +201,7 @@ for name, (l, b, w, h) in tiles.items():
 
 # ---------------------------------------------------------------- the three pictures: bare colour, sky light, normal
 PICS |= {'twig': (f'{out}/twig_d.png', f'{out}/twig_n.jpg', None), 'alder': (f'{scans}/LeafSet024/LeafSet024_2K-JPG_',)}
-GRADE = {'twig': (.70, .86, .74), 'alder': (.80, .86, .62), 'wood': (1, 1, 1), 'grey': (1.5, 1.75, 2.1), 'bilberry': (1, 1, 1), 'stalk': (1.8, 1.15, .78)}
+GRADE = {'twig': (.70, .86, .74), 'alder': (.80, .86, .62), 'wood': (1, 1, 1), 'grey': (1.1, 1.4, 1.75), 'bilberry': (1, 1, 1), 'stalk': (1.8, 1.15, .78)}
 mats = {}
 def material(name):
     m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N, L = t.nodes.new, t.links.new

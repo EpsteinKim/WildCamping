@@ -90,6 +90,7 @@ public class SketchMap : MonoBehaviour
         }
         Place("폭포", new Vector3(Brook.Foot.x + Brook.Face.x * 3, Brook.Lip - 4, Brook.Foot.y + Brook.Face.y * 3), Marks.Falls, 45, 1600);
         Place("섬", On(Island.Centre) + Vector3.up * 4, Marks.Island, 28, 900);
+        if (GameObject.Find("Practice cliff") is { } cliff) Place("연습 절벽", cliff.transform.position + Vector3.up * 6, Marks.Crag, 16, 160);
         Bare();
     }
 
@@ -149,15 +150,24 @@ public class SketchMap : MonoBehaviour
         foreach (var l in landmarks)
         {
             if (Chart.Visited(l.name)) continue;
-            if ((p - l.at).sqrMagnitude < l.reach * l.reach) Chart.Note(l.name, true, When());
+            if ((p - l.at).sqrMagnitude < l.reach * l.reach) { if (Chart.Note(l.name, true, When())) Arrived(l.name); }
             else if (l.been != null && l.been()) { Chart.Note(l.name, true); Learn(l.at, First); }
             else if (!Chart.Seen(l.name) && InView(l))
             {
                 looked.TryGetValue(l.name, out float so);
                 looked[l.name] = so + Beat;
-                if (so + Beat >= Look) Chart.Note(l.name, false);
+                // Before the first fish the words belong to the fishing: the place is drawn all the same, and its mark shows it.
+                if (so + Beat >= Look && Chart.Note(l.name, false) && Angler.Catches.Count > 0) Hint.Once("saw " + l.name, $"저기 보이는 곳, {l.name}. 지도에 옅게 그려 두었다   M  지도");
             }
         }
+    }
+
+    void Arrived(string name)
+    {
+        if (name == "야영지") return; // where every journey begins
+        var (words, next) = Goals.Onward.TryGetValue(name, out var told) ? told : ($"{name}에 닿았다", null);
+        Hint.Once("at " + name, words);
+        if (next != null && TryGetComponent<Guide>(out var guide)) guide.Hear(next);
     }
 
     bool InView(Landmark l)
@@ -425,6 +435,7 @@ public static class Marks
         Tarn = "-19,-9 -11,-3 2,-2 13,-4 20,-9 11,-15 -3,-17 -14,-14 -19,-9;-9,-9 3,-8;1,-12 11,-11;-22,0 -13,10 -7,6 1,19 7,11 12,13 22,-1;1,19 -1,8;12,13 11,4",
         Hut = "-16,-13 -16,3 16,3 16,-13 -16,-13;-20,2 0,17 20,2;-4,-13 -4,-3 4,-3 4,-13;9,10 9,18;10,20 14,23 11,26",
         Wall = "-21,-18 -18,4 -11,1 -9,15 -2,12 2,20 8,10 14,13 17,-2 22,-18;-11,1 -12,-14;-2,12 -4,-10;8,10 7,-12;2,4 1,-16;14,3 13,-15",
+        Crag = "-14,-12 -12,2 -7,9 0,12 8,8 12,0 14,-12 -14,-12;-7,9 -6,-6;3,11 1,-2 5,-12;-12,-2 -6,-1;1,-2 13,-4",
         Cairn = "-22,-14 -9,0 0,-3 10,1 22,-15;-8,0 -7,5 7,5 8,0;-5,5 -4,10 5,10 5,5;-3,10 -2,14 3,14 3,10;-1,14 0,18 2,14",
         Falls = "-9,17 -9,-11;-5,18 -4,-13;0,17 0,-12;5,18 4,-13;9,17 9,-11;-19,19 -9,17;9,17 20,20;-16,-13 -9,-17 0,-15 9,-18 17,-13;-20,18 -18,-9;20,19 18,-9",
         Island = "-21,-4 -17,-11 -5,-15 9,-14 20,-8 21,0 15,4;-21,-4 -16,2;-8,-5 -8,12;-8,11 -13,5;-8,11 -3,5;-8,6 -14,-1;-8,6 -2,-1;7,-5 7,17;7,16 2,9;7,16 12,9;7,9 0,1;7,9 14,1",

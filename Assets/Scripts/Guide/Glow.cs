@@ -93,6 +93,8 @@ public static class Glow
             int one = coarse && lods.Length > 1 && lods[1].renderers.Length > 0 ? 1 : 0;
             for (int i = 0; i < lods.Length; i++) foreach (var r in lods[i].renderers) if (System.Array.IndexOf(lods[one].renderers, r) < 0) all.Remove(r);
         }
+        // Strewn flat over the ground and cut out of a picture, as the ashes round the fire: each crumb would get a ring of its own.
+        if (all.FindAll(r => !(r.sharedMaterial.IsKeywordEnabled("_ALPHATEST_ON") && r.bounds.size.y < r.bounds.size.x * 0.15f)) is { Count: > 0 } solid) all = solid;
         // The rings along a rod and the like: a draw each, and nothing to be seen of their edge.
         float most = 0;
         foreach (var r in all) most = Mathf.Max(most, r.bounds.size.magnitude);

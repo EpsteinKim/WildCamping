@@ -909,7 +909,7 @@ public static class InputPlay
                     float water = (float)Of("waterAt");
                     Expect(down && angler.Sim.NetOnly, $"{how}: F sinks the net: \"{angler.Note}\""
                         + (down ? "" : $"; the game's hoop: {angler.NetWhy}; eye {eye.y - water:0.00} m over the water, ground {Ground(player.transform.position) - water:0.00}, bent {angler.NetBend:0.00}, stamina {angler.Sim.Stamina:0.00}, fish {Flat(angler.Sim.FishPosition - player.transform.position):0.0} m off, offer \"{shown.GetValue(FindAnyObjectByType<Hint>())}\""));
-                    yield return Wait(1);
+                    yield return Wait(1.5f);
                     if (round == 3)
                     {
                         var to = ((Transform)Of("net")).position - Camera.main.transform.position;

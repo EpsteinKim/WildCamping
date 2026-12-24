@@ -13,6 +13,7 @@ public static class Brook
         public float s, speed, drop;    // metres from the start, m/s, fall per metre
         public float fan;               // 1 on the gravel it has built into the lake, where it has hardly any banks
         public float pace, laid;        // how fast the surface runs in the middle; how far along the pattern of its ripples is there
+        public float step, hole, sills; // metres it falls over stones just below here; how much deeper the last step has dug the bed; 1 where such steps follow each other (Stairs)
     }
 
     /// The rock wall's foot in the middle of the fall, and which way it looks.
@@ -161,8 +162,58 @@ public static class Brook
             k.laid = i == 0 ? 0 : nodes[i - 1].laid + Step * (Drawn(nodes[i - 1].pace) + Drawn(k.pace)) / 2;
             nodes[i] = k;
         }
-        return nodes.ToArray();
+        var made = nodes.ToArray();
+        if (down) Stairs(made);
+        return made;
     }
+
+    /// No brook runs down an even ramp: stones hold it back in uneven steps, a stride or two apart, and below each it has dug a small hole.
+    /// Only the heights change. `deep`, `drop`, speed and drift stay as the ramp had them, and with them where the fish lie and what a riffle sounds like.
+    static void Stairs(Node[] run)
+    {
+        var rng = new System.Random(23);
+        float R(float from, float to) => Mathf.Lerp(from, to, (float)rng.NextDouble());
+        bool Shallow(int i) => i > 0 && i < run.Length - 1 && run[i].deep < 0.42f && run[i].drop <= 0.04f && run[i].fan < 0.5f && run[i].sills == 0;
+        for (int i = 1, next; i < run.Length - 1; i = next)
+        {
+            next = i + 1;
+            if (run[i].drop <= 0.04f || run[i].fan >= 0.5f) continue;
+            int a = i - 1, b = i;
+            while (b < run.Length - 1 && run[b].drop > 0.04f) b++;
+            next = b + 1;
+            float fall = run[a].level - run[b].level;
+            if (fall < 0.18f || b - a > 16) continue; // longer ones are the cascades below the pool, which have their steps
+            int many = Mathf.Clamp(Mathf.RoundToInt(fall / 0.15f), 2, 6);
+            // Room for them is taken from the shallow water on either side, never from a pool.
+            for (bool more = true; more && b - a < many * 2.6f;)
+            {
+                more = false;
+                if (Shallow(b + 1)) { b++; more = true; }
+                if (b - a < many * 2.6f && Shallow(a - 1)) { a--; more = true; }
+            }
+            next = b + 1;
+            many = Mathf.Min(many, (b - a) / 2);
+            if (many < 2) continue;
+            float top = run[a].level, slope = 0.06f * (top - run[b].level) / (b - a), sum = 0;
+            var high = new float[many];
+            for (int j = 0; j < many; j++) sum += high[j] = R(0.6f, 1.4f);
+            for (int j = 0, last = a - 2; j < many; j++)
+            {
+                last = Mathf.Clamp(a + Mathf.RoundToInt((j + R(0, 0.6f)) * (b - a) / many), last + 2, b - 1 - 2 * (many - 1 - j));
+                run[last].step = high[j] / sum * 0.94f * (top - run[b].level);
+                run[last + 1].hole = Mathf.Min(0.14f, 0.04f + 0.6f * run[last].step);
+            }
+            float level = top;
+            for (int j = a; j <= b; j++)
+            {
+                run[j].sills = 1;
+                if (j > a) run[j].level = level = level - slope - run[j - 1].step;
+            }
+        }
+    }
+
+    /// Height of the water between two nodes: over a step it slides down within a foot, elsewhere it runs on evenly.
+    public static float Between(in Node a, in Node b, float t) => Mathf.Lerp(a.level, b.level, a.step > 0 ? Ease(0.3f, 0.85f, t) : t);
 
     // ---- how the surface runs: what is drawn, and what the float and the fly drift with
 
@@ -249,7 +300,7 @@ public static class Brook
     public static float Cross(in Node k, float off, Vector2 at)
     {
         float t = off / k.half, bars = (Rough(at, 1.7f) - 0.5f) * (k.s > Down[^1].s - 30 ? 0.3f : 0.12f);
-        return (t < 1 ? k.level - k.deep * Mathf.Pow(1 - t * t, 0.8f) : k.level + 0.06f + (off - k.half) * Mathf.Lerp(0.24f, 0.05f, k.fan)) + bars * Mathf.Min(1, k.deep * 4);
+        return (t < 1 ? k.level - (k.deep + k.hole) * Mathf.Pow(1 - t * t, 0.8f) : k.level + 0.06f + (off - k.half) * Mathf.Lerp(0.24f, 0.05f, k.fan)) + bars * Mathf.Min(1, k.deep * 4);
     }
 
     /// The bed as it is seen, near the water. Returns false away from it.
@@ -276,8 +327,9 @@ public static class Brook
         // Along the line between two nodes the water level runs on.
         float t = Mathf.Clamp(Vector2.Dot(at - node.at, node.along) / Step, -1, 1);
         var other = run[Mathf.Clamp(best + (t < 0 ? -1 : 1), 0, run.Length - 1)];
+        float level = t < 0 ? Between(other, node, 1 + t) : Between(node, other, t);
         t = Mathf.Abs(t);
-        (node.level, node.half, node.deep, node.pace) = (Mathf.Lerp(node.level, other.level, t), Mathf.Lerp(node.half, other.half, t), Mathf.Lerp(node.deep, other.deep, t), Mathf.Lerp(node.pace, other.pace, t));
+        (node.level, node.half, node.deep, node.pace, node.hole) = (level, Mathf.Lerp(node.half, other.half, t), Mathf.Lerp(node.deep, other.deep, t), Mathf.Lerp(node.pace, other.pace, t), Mathf.Lerp(node.hole, other.hole, t));
         off = (Vector2.Lerp(node.at, other.at, t) - at).magnitude;
         return true;
     }

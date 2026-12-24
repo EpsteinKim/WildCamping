@@ -122,8 +122,8 @@ public class Rings : Creature
         }
     }
 
-    /// A single drop that falls from a wet thing.
-    public void Drip(Vector3 from) => spray.Emit(new ParticleSystem.EmitParams { position = from, velocity = Vector3.down * 0.1f }, 1);
+    /// A single drop that falls from a wet thing, which moved `way`.
+    public void Drip(Vector3 from, Vector3 way = default, float heft = 1) => spray.Emit(new ParticleSystem.EmitParams { position = from, velocity = way + Vector3.down * 0.1f, startSize = Random.Range(0.003f, 0.009f) * heft }, 1);
 
     /// Water torn off by something drawn fast along the surface, going `way` at `speed`: a line (`size` 1), or the back of a fish (more).
     public void Cut(Vector3 at, Vector3 way, float speed, float size)
@@ -197,11 +197,11 @@ public class Rings : Creature
     static void Omens(double clock)
     {
         if (clock % 24 is > 19 and < 23.5 && Weather.Now.High > 0.4f && Weather.Now.Rain == 0 && Tomorrow.Rain(clock))
-            Hint.Once("omen rain", "저녁 하늘에 엷은 구름이 번진다. 내일은 비가 오겠다");
+            Hint.Lore("omen rain", "저녁 하늘에 엷은 구름이 번진다. 내일은 비가 오겠다");
         if (clock % 24 is > 18.5 and < 22 && Moon.Named(clock) is { } moon)
-            Hint.Once($"omen moon {(int)(clock / 24 / Moon.Month)} {moon}", moon == "그믐" ? "오늘 밤은 그믐이다. 달이 없어 어둡다. 메기가 얕은 데까지 나와 먹을 밤이다" : "오늘 밤은 보름이다. 물가가 환해서 얕은 곳의 물고기가 사람을 일찍 알아챈다. 메기도 깊은 데로 물러난다");
-        if (Spawn.Tomorrow(clock) && Weather.Now.Rain == 0) Hint.Once("omen spawn", "따뜻한 비가 그쳤다. 내일 아침 물가 갈대 사이에서 붕어들이 첨벙거리겠다");
-        if (Tomorrow.Mist(clock) > 0.3f) Hint.Once("omen mist", "고요한 저녁 물 위에 안개가 앉는다. 내일 새벽엔 깔따구가 많이 나겠다");
+            Hint.Lore($"omen moon {(int)(clock / 24 / Moon.Month)} {moon}", moon == "그믐" ? "오늘 밤은 그믐이다. 달이 없어 메기가 얕은 데까지 나온다" : "오늘 밤은 보름이다. 물가가 환해 물고기가 사람을 일찍 알아챈다");
+        if (Spawn.Tomorrow(clock) && Weather.Now.Rain == 0) Hint.Lore("omen spawn", "따뜻한 비가 그쳤다. 내일 아침 물가 갈대 사이에서 붕어들이 첨벙거리겠다");
+        if (Tomorrow.Mist(clock) > 0.3f) Hint.Lore("omen mist", "고요한 저녁 물 위에 안개가 앉는다. 내일 새벽엔 깔따구가 많이 나겠다");
     }
 
     public void Rise(Vector3 p) => Rise(p, w.Depth(p));

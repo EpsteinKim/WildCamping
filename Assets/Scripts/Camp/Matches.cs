@@ -14,7 +14,7 @@ public class Matches : Chore
     /// For sound: the head goes over the strip and takes.
     public event Action Struck;
 
-    const float Strikes = 1.05f, Takes = 1.17f, There = 2.05f, Lights = 2.9f, Out = 3.35f, Thrown = 3.45f, Long = 4.2f;
+    const float Strikes = 1.05f, Takes = 1.17f, There = 2.05f, Catches = 2.2f, Lights = 2.9f, Out = 3.35f, Thrown = 3.45f, Long = 4.2f;
     const float Head = 0.092f, Strip = 0.0262f;
     // Before the eyes, the box in the left hand as a small fish lies in it, and the match held to its strip.
     static readonly Vector3 Before = new(-0.05f, -0.14f, 0.36f);
@@ -33,8 +33,8 @@ public class Matches : Chore
     Quaternion spin;
 
     public override bool Busy => t >= 0;
-    public override string Offer(CampSpot spot) => ""; // Camper says it, for it knows of the logs
-    public override void Use(CampSpot spot) => broken |= !lit;
+    public override string Offer(CampSpot spot) => t >= 0 && t < Lights && !broken ? "성냥을 그어 불을 붙이는 중" + (t > Takes && !lit ? "   E  그만두기" : "") : ""; // before that Camper says it, for it knows of the logs
+    public override void Use(CampSpot spot) => broken |= !lit && t > Takes; // a key pressed again before the match burns is impatience, not a change of mind
 
     public override void Begin(Camper owner)
     {
@@ -110,6 +110,9 @@ public class Matches : Chore
         }
         (world, tip) = (Vector3.Lerp(world, place + view * right, Mathf.Max(gone, hip)), world);
         onMatch.Regrip = (onAhead, go * (1 - away));
+        onBox.Elbow = Quaternion.Euler(0, view.eulerAngles.y, 0) * new Vector3(-0.45f, -0.75f, -0.48f);
+        // Reaching down to the wood the arm is all but straight, from the shoulder: left to itself it bent like a hose.
+        onMatch.Elbow = go > 0 && away < 1 ? (Hands.Shoulder(eye, 1) - fingers.position).normalized + view * new Vector3(0.35f, -0.35f, 0) : null;
         fingers.SetPositionAndRotation(world - turn * new Vector3(0, 0, Head), turn);
         float flight = Mathf.InverseLerp(Thrown, Thrown + 0.38f, t);
         if (flight <= 0) match.SetPositionAndRotation(fingers.position, turn);
@@ -135,7 +138,7 @@ public class Matches : Chore
             stick.SetPropertyBlock(block);
         }
         Burn(dt, match.position + match.rotation * new Vector3(0, 0, Head));
-        if (!lit && t >= Lights) { lit = true; camper.fire.Light(); }
+        if (!lit && t >= Catches) { lit = true; camper.fire.Light(kindling); }
         if (t < Long && back < 1) return;
         t = -1;
         eye.localPosition = lean;

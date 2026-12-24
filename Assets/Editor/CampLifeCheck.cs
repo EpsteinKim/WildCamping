@@ -126,6 +126,20 @@ public static class CampLifeCheck
         Debug.Log("LIFE DONE");
     }
 
+    /// The first eight seconds of the fire as the one who lights it sees them, from the match under the wood on, by noon and by night: Logs/camplife/strip-first-*.jpg, a picture every 0.25 s, and three large ones.
+    public static void First()
+    {
+        foreach (var hour in new[] { 12f, 22 })
+        {
+            Open();
+            Stand(Hearth + new Vector3(-0.9f, 0, -0.9f), Hearth + Vector3.up * 0.2f);
+            Hour(hour);
+            Play(1.5f);
+            Play(2, use: true); every = 0.25f; Film(0.75f); Shot($"first-{hour}-a", 20, Settings.Now.fieldOfView); Film(1.25f); Shot($"first-{hour}-b", 20, Settings.Now.fieldOfView); Film(6); Shot($"first-{hour}-c", 20, Settings.Now.fieldOfView); every = 1 / 15f; Sheet($"first-{hour}");
+        }
+        Debug.Log("LIFE DONE");
+    }
+
     /// The light of an hour on scene and hands, and the eye used to it.
     static void Hour(float hour)
     {
@@ -311,6 +325,8 @@ public static class CampLifeCheck
         typeof(Walker).GetField("eye", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(walker, eye);
         Object.FindAnyObjectByType<Trees>().Spawn();
         Physics.SyncTransforms();
+        CampBuilder.land = ground;
+        CampBuilder.Coals(fire); // however old the saved scene is; the bare model has no material and its coals were white cubes
         fire.Begin();
         pot.Begin();
         camper.Begin();
@@ -334,7 +350,7 @@ public static class CampLifeCheck
         {
             fire.Tick(dt);
             pot.Tick(dt);
-            if (stone) stone.Step(dt);
+            if (stone) stone.Step(dt); // its own Update in the game; without it the food on the stone has no colour
             // Simulate in small steps out of play mode drops the fraction of a particle each step: the stone's smoke, by its rate, all but vanished.
             if (stone && stone.steam.gameObject.activeInHierarchy) { owed += stone.steam.emission.rateOverTime.constant * dt; if (owed >= 1) { stone.steam.Emit((int)owed); owed -= (int)owed; } }
             eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
@@ -383,7 +399,6 @@ public static class CampLifeCheck
 
     internal static void Burn()
     {
-        fire.rakedShape = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Camp/coals_raked.fbx"); // however old the saved scene is
         fire.Light();
         Play(60);
     }

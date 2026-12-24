@@ -42,8 +42,8 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1387925603954294487}
   serializedVersion: 3
-  m_LocalReferencePoint: {x: -0.006729193, y: 0.03363046, z: -0.5043213}
-  m_Size: 1.6501602
+  m_LocalReferencePoint: {x: 0.0037381202, y: 0.050192654, z: -0.5030833}
+  m_Size: 1.6376468
   m_FadeMode: 0
   m_AnimateCrossFading: 0
   m_LastLODIsBillboard: 0
@@ -76,8 +76,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Fish
   lengthAtKg: 0.43
   kind: masu
-  belly: {x: 0.05460172, y: -0.10182214, z: 0.110426076}
-  tail: {x: 0.023311086, y: -0.033540986, z: 0.05323764}
+  belly: {x: 0.053588666, y: -0.10081247, z: 0.11203314}
+  tail: {x: 0.022886937, y: -0.033544745, z: 0.05442141}
+  loin: {x: 0.033301797, y: -0.05159332, z: 0.07340727}
+  scales: 0.06999993
   dress: {fileID: 0}
 --- !u!1001 &83103765376438045
 PrefabInstance:
@@ -133,24 +135,24 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -4958059534962410857, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: m_AABB.m_Extent.x
-      value: 0.22353105
+      value: 0.11274089
       objectReference: {fileID: 0}
     - target: {fileID: -4958059534962410857, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: m_AABB.m_Extent.y
-      value: 0.8004056
+      value: 0.8012108
       objectReference: {fileID: 0}
     - target: {fileID: -4958059534962410857, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: m_AABB.m_Extent.z
-      value: 0.36068386
+      value: 0.3253475
       objectReference: {fileID: 0}
     - target: {fileID: -4958059534962410857, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: fd1dd4216e45645d7858d9489c198b1a, type: 2}
+      objectReference: {fileID: 2100000, guid: 52475152c4dfe43039baa1f9c0668bf9, type: 2}
     - target: {fileID: -4958059534962410857, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: 'm_Materials.Array.data[1]'
       value: 
-      objectReference: {fileID: 2100000, guid: 52475152c4dfe43039baa1f9c0668bf9, type: 2}
+      objectReference: {fileID: 2100000, guid: fd1dd4216e45645d7858d9489c198b1a, type: 2}
     - target: {fileID: 919132149155446097, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: m_Name
       value: masu
@@ -161,48 +163,48 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7228203805368340518, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: m_AABB.m_Extent.x
-      value: 0.22514506
+      value: 0.11291983
       objectReference: {fileID: 0}
     - target: {fileID: 7228203805368340518, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: m_AABB.m_Extent.y
-      value: 0.80497235
+      value: 0.80118686
       objectReference: {fileID: 0}
     - target: {fileID: 7228203805368340518, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: m_AABB.m_Extent.z
-      value: 0.36659533
+      value: 0.33016247
       objectReference: {fileID: 0}
     - target: {fileID: 7228203805368340518, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: fd1dd4216e45645d7858d9489c198b1a, type: 2}
+      objectReference: {fileID: 2100000, guid: 52475152c4dfe43039baa1f9c0668bf9, type: 2}
     - target: {fileID: 7228203805368340518, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: 'm_Materials.Array.data[1]'
       value: 
-      objectReference: {fileID: 2100000, guid: 52475152c4dfe43039baa1f9c0668bf9, type: 2}
+      objectReference: {fileID: 2100000, guid: fd1dd4216e45645d7858d9489c198b1a, type: 2}
     - target: {fileID: 7657938724956639666, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: m_Quality
-      value: 2
+      value: 4
       objectReference: {fileID: 0}
     - target: {fileID: 7657938724956639666, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: m_AABB.m_Extent.x
-      value: 0.22520404
+      value: 0.11281824
       objectReference: {fileID: 0}
     - target: {fileID: 7657938724956639666, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: m_AABB.m_Extent.y
-      value: 0.8053867
+      value: 0.80110276
       objectReference: {fileID: 0}
     - target: {fileID: 7657938724956639666, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: m_AABB.m_Extent.z
-      value: 0.36763674
+      value: 0.33220908
       objectReference: {fileID: 0}
     - target: {fileID: 7657938724956639666, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: fd1dd4216e45645d7858d9489c198b1a, type: 2}
+      objectReference: {fileID: 2100000, guid: 52475152c4dfe43039baa1f9c0668bf9, type: 2}
     - target: {fileID: 7657938724956639666, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
       propertyPath: 'm_Materials.Array.data[1]'
       value: 
-      objectReference: {fileID: 2100000, guid: 52475152c4dfe43039baa1f9c0668bf9, type: 2}
+      objectReference: {fileID: 2100000, guid: fd1dd4216e45645d7858d9489c198b1a, type: 2}
     m_RemovedComponents:
     - {fileID: 4742473837712756890, guid: fc79462e9c15d4ddba10364f628f4edf, type: 3}
     m_RemovedGameObjects: []

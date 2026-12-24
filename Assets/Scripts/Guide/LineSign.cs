@@ -2,12 +2,12 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// What the line and the float say, for one who cannot read them yet. A stroke laid over the line at the rod's tip: whole while it is tight, in red pieces when it hangs slack and the hook will
-/// soon fall out, and red and trembling when it is wound against a running fish, or a snag, until it is near to breaking. Round the float a ring until two fish have been landed: wait, and now. It reads the rod and changes nothing.
+/// soon fall out, and red and trembling when it is wound against a running fish, or a snag, until it is near to breaking. Round the float, the fly or the lure rod's tip a ring until two fish have been landed that way: wait, and now. It reads the rod and changes nothing.
 public partial class Guide
 {
-    const float Late = 0.8f, SnagLoad = 8; // seconds of slack before it is spoken of; newtons, from where on a snagged line reddens
+    const float SnagLoad = 8; // newtons, from where on a snagged line reddens
     const int Learnt = 2; // fish landed, after which the float is left alone
-    bool warned, sung; // of the slack that hangs there now; of the line that is near to breaking
+    Bout.Act act; // what the reel should do now, in the first fights
     float slack, limp, sign; // limp: seconds without a pull, whoever winds
     readonly List<Vector2> stroke = new();
 
@@ -19,16 +19,25 @@ public partial class Guide
         slack = !on || sim.Tension >= 0.2f ? 0 : angler.Reel ? slack : slack + dt;
         limp = on && sim.Tension < 0.2f ? limp + dt : 0;
         sign = Mathf.MoveTowards(sign, on || rod && sim.Stuck && sim.Tension > SnagLoad ? 1 : 0, dt * 3);
+        act = kept.bout.Tick(dt, on, on && sim.Tension >= sim.Drag * 0.98f, angler.Reel, on && sim.Tension < 0.2f, on && sim.Stamina < 0.3f && sim.LineLength < 6, Angler.Catches.Count == 0, on ? sim.Worn : 0);
+        // With the guide off too: these words are all there is then. The net has its own.
+        if (act != Bout.Act.None && !angler.Nets) { Hint.Drop("걸렸다!"); Hint.Offer(Whole(act)); }
         if (Level == 0 || !rod) return;
-        // Before the first fish every time: who never winds never lands one (GuideCheck.Fights).
-        if (slack > Late && !warned && (Hint.First("slack") || Angler.Catches.Count == 0)) { warned = true; Hint.Explain("줄이 늘어져 있다! 바늘이 빠지기 전에 오른쪽 버튼을 누르고 감으세요"); }
-        if (slack == 0 && warned) { warned = false; Hint.Drop("줄이 늘어져 있다!"); }
-        if (sim.Worn > 0.35f && !sung && (Hint.First("worn soon") || Hint.First("worn soon 2"))) { sung = true; Hint.Explain("줄이 운다! 오른쪽 버튼에서 손을 떼고 달아나게 두세요"); }
-        if (sim.Worn == 0 && sung) { sung = false; Hint.Drop("줄이 운다!"); }
         // Pressed again and again by one who wants to throw anew: nothing at all came of it.
         if (sim.Fish == FishState.None && angler.Way == Tackle.Float && sim.LineLength > 3 && Cursor.lockState == CursorLockMode.Locked && Controls.LeftPressed)
             Hint.Once("not yet", "아직 물지 않았습니다. 다시 던지려면 오른쪽 버튼을 누르고 줄을 끝까지 감으세요");
     }
+
+    static string Whole(Bout.Act act) => act switch
+    {
+        Bout.Act.Break => "줄이 운다! 오른쪽 버튼에서 손을 떼세요",
+        Bout.Act.Let => "달아난다! 오른쪽 버튼에서 손을 떼세요",
+        Bout.Act.Stay => "달아난다. 멈출 때까지 그대로 두세요",
+        Bout.Act.Again => "멈췄다. 지금 오른쪽 버튼을 누르고 감으세요",
+        Bout.Act.Slack => "줄이 늘어져 있다! 바늘이 빠지기 전에 오른쪽 버튼을 누르고 감으세요",
+        Bout.Act.Lift => "다 왔다. 오른쪽 버튼을 누르고 발밑까지 감으세요",
+        _ => "오른쪽 버튼을 누르고 감으세요",
+    };
 
     Vector2? OnScreen(Vector3 at, float wide, float high)
     {
@@ -62,27 +71,56 @@ public partial class Guide
             float danger = sim.Fish == FishState.Hooked ? Mathf.Max(slack / FishingSim.SlackLimit, sim.Worn) : Mathf.InverseLerp(SnagLoad, sim.BreakingLoad, sim.Tension);
             Ink.Stroke(stroke, high / 260, Fade(Color.Lerp(Ink.White, Alarm, Mathf.Clamp01(danger * 2)), sign * (loose ? 1 : 0.8f)), loose ? high / 60 : 0);
             // The eyes are up here in a run, not on the line of words below: the one thing to do stands beside it, while that explains it.
-            if ((sung ? "손을 떼세요" : warned ? "감으세요" : null) is { } act && stroke.Count > 0)
+            if ((act switch { Bout.Act.None => null, Bout.Act.Let or Bout.Act.Break => "손을 떼세요", Bout.Act.Stay => "그대로 두세요", _ => "감으세요" }) is { } word && stroke.Count > 0)
             {
-                float tall = high / 32, w = Ink.Wide(act, tall);
-                var by = new Vector2(Mathf.Max(stroke[0].x - tall * 1.3f, w + tall), Mathf.Clamp(stroke[0].y + tall, tall * 5, high * 0.7f));
+                float tall = high / 32, w = Ink.Wide(word, tall);
+                // Over the line that runs down to the water, under one that rises to a leap: never on it.
+                float over = stroke[^1].y < stroke[0].y ? 1.2f : -1;
+                var by = new Vector2(Mathf.Max(stroke[0].x - tall * 1.3f, w + tall), Mathf.Clamp(stroke[0].y + tall * over, tall * 5, high * 0.7f));
                 Ink.Back(by - new Vector2(w / 2, 0), w, tall * 1.6f, Ink.Behind * sign);
-                Ink.Text(act, by, tall, Fade(Ink.White, sign), 1);
+                Ink.Text(word, by, tall, Fade(Ink.White, sign), 1);
                 taken.Add(new Rect(by.x - w, by.y - tall, w, tall * 2));
             }
         }
-        if (Level < 2 || Angler.Catches.Count >= Learnt || angler.Way != Tackle.Float || !angler.isActiveAndEnabled || sim.Fish is not (FishState.Nibbling or FishState.Taking)) return;
-        bool now = sim.Fish == FishState.Taking;
-        if (OnScreen(sim.Ledger ? sim.Line[0] : sim.FloatPosition, wide, high) is not { } at) return;
-        float size = high / (now ? 10 : 12), text = high / 36;
+        if (Level < 2 || !angler.isActiveAndEnabled) return;
+        float text = high / 36;
+        // The cast: the line behind cannot be seen, and the rod is up beside the head. Near the middle, where the eyes are on the water ahead, and left of the rod's way forward.
+        if (beat != Stroke.Act.None)
+        {
+            bool loose = beat is Stroke.Act.Loose or Stroke.Act.Again;
+            string beats = beat switch { Stroke.Act.Wait => "기다리기", Stroke.Act.Loose => Controls.Signs("지금! 왼쪽 버튼 놓기"), Stroke.Act.Again => Controls.Signs("왼쪽 버튼 다시 누르기"), _ => "그대로 두기" };
+            var middle = new Vector2(wide * 0.46f, high * 0.6f);
+            Ink.Back(middle, Ink.LineWide(beats, text), text * 1.6f, Ink.Behind);
+            Ink.Line(beats, middle, text, loose ? Ink.Warm : Ink.White, 0.5f);
+            return;
+        }
+        bool other = angler.Way != Tackle.Float, now;
+        Vector3 bite;
+        if (other)
+        {
+            // The dry fly is struck a breath after it is gone, or it is pulled out of the open mouth.
+            if (Own >= Learnt || angler.Pursuit is not { State: ChaseState.Taken } fish || angler.Way == Tackle.Fly && fish.Since < Chase.Breath) return;
+            now = true;
+            bite = angler.Loop is { } fly ? fly.Points[Mathf.Max(0, fly.Indicator)] : sim.Line[0];
+        }
+        else
+        {
+            if (Angler.Catches.Count >= Learnt || sim.Fish is not (FishState.Nibbling or FishState.Taking)) return;
+            now = sim.Fish == FishState.Taking;
+            bite = sim.Ledger ? sim.Line[0] : sim.FloatPosition;
+        }
+        if (OnScreen(bite, wide, high) is not { } at) return;
+        float size = high / (now ? 10 : 12);
         // Thin and wide: it is the float that one has to learn to look at.
         stroke.Clear();
         for (int i = 0; i <= 32; i++) stroke.Add(at + size / 2 * new Vector2(Mathf.Cos(i * Mathf.PI / 16), Mathf.Sin(i * Mathf.PI / 16)));
         Ink.Stroke(stroke, high / (now ? 330 : 500), Fade(now ? Ink.Warm : Ink.White, now ? 1 : 0.6f));
         string words = now ? Controls.Signs("지금! 왼쪽 버튼") : "아직 기다리기";
-        var over = at + new Vector2(0, -size / 2 - text);
-        Ink.Back(over, Ink.LineWide(words, text), text * 1.6f, Ink.Behind);
-        Ink.Line(words, over, text, now ? Ink.Warm : Ink.White, 0.5f);
+        // Beside the float, not over it, where the line comes down; the rod leans in from the right.
+        float broad = Ink.LineWide(words, text), gap = size / 2 + text * 0.7f;
+        var beside = at + new Vector2(at.x - gap - broad < text ? gap + broad / 2 : -gap - broad / 2, 0);
+        Ink.Back(beside, broad, text * 1.6f, Ink.Behind);
+        Ink.Line(words, beside, text, now ? Ink.Warm : Ink.White, 0.5f);
     }
 
     static readonly Color Alarm = new(1, 0.32f, 0.2f);

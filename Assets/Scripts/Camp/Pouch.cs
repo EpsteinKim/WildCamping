@@ -38,7 +38,7 @@ public class Pouch : Chore
     bool Tyes(Food food) => food is Food.Feather or Food.Hair;
     bool CanTie => tying && tying.Here && Has(Food.Feather) && Has(Food.Hair);
 
-    public override bool Busy => open || closing > 0;
+    public override bool Busy => open || closing > 0 || handing.Busy;
     public bool Full => things.Count >= Most;
     public bool Has(Food food) => things.Contains(food);
     public int Count(Food food) => things.FindAll(f => f == food).Count;
@@ -84,10 +84,11 @@ public class Pouch : Chore
     public override string Offer(CampSpot spot)
     {
         if (!open) return "";
+        if (handing.Busy) return handing.Away ? "넣는 중" : "";
         if (All == 0) return "주머니가 비어 있습니다. 숲과 물가에서 E로 주운 것이 담깁니다   Tab  접기";
         if (OnFly) return Hatches.Name(FlyAt(chosen - things.Count)) + "   E  플라이 낚싯대에 달기" + (All > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         string name = Name(things[chosen]);
-        if (CanBoil(spot)) return camper.kettle.pot.Sim.water < 0.1f ? "냄비에 물이 없습니다. 냄비를 들고 물가에서 E로 뜨세요" : $"{name}   E  냄비에 넣기";
+        if (CanBoil(spot)) return camper.kettle.pot.Sim.water < 0.1f ? "냄비에 물이 없습니다. 냄비를 들고 호숫가에서 E로 뜨세요" : $"{name}   E  냄비에 넣기";
         if (CanFry(spot)) return $"{name}   E  돌판에 올리기";
         if (CanBurn(spot)) return $"{name}   E  장작 밑에 넣기";
         if (Tyes(things[chosen])) return name + (CanTie ? "   E  플라이 매기" : "   모닥불 곁에서 깃털과 사슴 털로 플라이를 맵니다") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
@@ -97,7 +98,7 @@ public class Pouch : Chore
 
     public override void Use(CampSpot spot)
     {
-        if (!open || All == 0 || !held.There) return;
+        if (!open || All == 0 || !held.There || handing.Busy || tossing >= 0) return;
         if (OnFly)
         {
             angler.Tie(3 + chosen - things.Count);
@@ -124,14 +125,27 @@ public class Pouch : Chore
             baiting.Begin(food);
             return;
         }
-        if (CanBoil(spot)) { if (!camper.kettle.Drop(food)) { if (camper.kettle.pot.Sim.water >= 0.1f) Hint.Say("냄비가 가득 찼습니다"); return; } }
-        else if (CanFry(spot)) { if (!camper.stone.Drop(food)) return; }
-        else if (CanBurn(spot)) camper.fire.Sim.Lay();
-        else if (food == Food.Berries) { Hint.Say("새콤하고 떫다. 손끝이 보랏빛으로 물들었다"); Ate?.Invoke(food); }
-        else return;
-        things.RemoveAt(chosen);
-        Lay();
+        if (CanFry(spot))
+        {
+            if (!camper.stone.Drop(food)) return;
+            things.RemoveAt(chosen);
+            Lay();
+            return;
+        }
+        var pot = camper.kettle.pot;
+        if (CanBoil(spot))
+        {
+            if (pot.Sim.water < 0.1f) return;
+            if (pot.Sim.pieces.Count >= StewSim.Most) { Hint.Say("냄비가 가득 찼습니다"); return; }
+            Hand(food, pot.transform.position + Vector3.up * 0.1f, () => camper.kettle.Drop(food));
+        }
+        else if (CanBurn(spot)) Hand(food, camper.fire.transform.position + Vector3.up * 0.1f, camper.fire.Sim.Lay);
+        else if (food == Food.Berries) Hand(food, null, () => { Hint.Say("새콤하고 떫다. 손끝이 보랏빛으로 물들었다"); Ate?.Invoke(food); });
     }
+
+    readonly Handing handing = new();
+    /// Only once it is there it has left the pouch.
+    void Hand(Food food, Vector3? to, Action then) => handing.Begin(eye, shapes[(int)food], 0.85f, lying[chosen], to, () => { Spend(food); then(); });
 
     public override void Tick(float dt, Press press)
     {
@@ -155,15 +169,18 @@ public class Pouch : Chore
             if ((closing -= dt) <= 0) cloth.gameObject.SetActive(false);
         }
         Toss(dt);
+        if (!open) handing.Cancel();
+        handing.Tick(dt, camper, eye);
         Fly(dt);
         Drift(dt);
         if (!open) return;
         // A bait thrown by the handful (밑밥) where one looks on the water: F, a face button on a pad (it lays a rod down only with the cloth shut).
         // A second F while the hand is out is let go by.
-        if (tossing < 0 && !OnFly && All > 0 && Baiting.Is(things[chosen]) && Controls.Pressed(UnityEngine.InputSystem.Key.F) && ChumAt() is { } to)
+        if (tossing < 0 && !handing.Busy && !OnFly && All > 0 && Baiting.Is(things[chosen]) && Controls.Pressed(UnityEngine.InputSystem.Key.F) && ChumAt() is { } to)
             (tossing, tossed, tossTo, tossFrom, pinchFrom, tossOf) = (0, things[chosen], to, eye.position, lying[chosen].position, lying[chosen]);
         // Tilted a little towards the eyes, so that nothing hides behind the first row.
-        held.Hold(dt, new Vector3(0, -0.2f, 0.44f), Quaternion.Euler(-28, 0, 0), 0.6f);
+        bool aside = handing.Busy && handing.Away; // or the cloth hides the pot
+        held.Hold(dt, aside ? new Vector3(-0.2f, -0.33f, 0.4f) : new Vector3(0, -0.2f, 0.44f), Quaternion.Euler(-28, 0, 0), 0.6f);
         if (All > 1 && Mathf.Abs(press.push) > 0.5f) chosen = (chosen + (press.push > 0 ? 1 : All - 1)) % All;
         for (int i = 0; i < lying.Count; i++)
         {
@@ -290,7 +307,7 @@ public class Pouch : Chore
     void Drift(float dt)
     {
         if (Chum.Count == 0) return;
-        if (!Hint.Told("chum")) Hint.Once("chum", "물에 뿌린 미끼는 한동안 그 자리로 물고기를 부른다. 조금씩 자주, 너무 많이 뿌리면 배가 불러 오히려 오지 않는다"); // again while it lies there, when the words found no moment to be read
+        if (!Hint.Told("chum")) Hint.Once("chum", "뿌린 미끼가 물고기를 부른다. 조금씩 자주 뿌리세요. 너무 많으면 배가 불러 오지 않는다"); // again while it lies there, when the words found no moment to be read
         double clock = Save.Clock();
         var wind = Shader.GetGlobalVector("_Wind");
         Chum.Drift(dt, clock, p =>

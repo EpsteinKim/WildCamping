@@ -20,14 +20,14 @@ public partial class Angler
     /// Once, when a place has been fished hard.
     void TeachPressure(Vector3 at)
     {
-        if (Pressure.Factor(at, Save.Clock()) < 0.55f) Hint.Once("pressure", "여기서 여러 마리를 낚았다. 남은 물고기들이 조심한다. 자리를 옮기거나 내일 다시 와 보세요");
+        if (Pressure.Factor(at, Save.Clock()) < 0.55f) Hint.Once("pressure", "여러 마리를 낚아 남은 물고기들이 조심한다. 자리를 옮기거나 내일 다시 와 보세요");
     }
 
     void TeachSpate()
     {
         // Told at the lake too: one who fishes only by the camp would not know that the brook is worth going to now (the notebook writes it down).
         if (Stream.Muddy > 0.3f)
-            Hint.Once("spate", "비로 개울이 불고 흐려졌다. 물고기는 물살이 느린 가장자리와 바위 뒤로 모이고, 미끼와 큰 파리를 잘 문다");
+            Hint.Once("spate", "비로 개울이 불고 흐려졌다. 물고기는 물살이 느린 가장자리와 바위 뒤에 모인다");
     }
 
     Reading Read(Vector3 at)
@@ -61,7 +61,7 @@ public partial class Angler
     void TeachLie(Vector3 at)
     {
         if (Catches.Count == 0) return; // the first fish brings enough to learn: how to fight it, land it, keep or let it go and write it down
-        if (Grounds.In(at) > 0.5f) Hint.Once("ground " + Grounds.Now, $"오늘은 물고기들이 {Grounds.Name(Grounds.Now)}에 모여 먹는다. 날씨와 날에 따라 모이는 곳이 바뀐다");
+        if (Grounds.In(at) > 0.5f) Hint.Once("ground " + Grounds.Now, $"오늘은 물고기들이 {Grounds.Name(Grounds.Now)}에 모여 먹는다. 모이는 곳은 날마다 바뀐다");
         var (lie, _) = Read(at).Best;
         if (lie == Lie.None) return;
         Hint.Once("lie-" + lie, lie switch

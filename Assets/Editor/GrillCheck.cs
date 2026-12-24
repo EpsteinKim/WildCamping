@@ -28,6 +28,8 @@ public static class GrillCheck
     /// The stew over the fire at four moments, from over the rim as the cook looks in: just filled, simmering, boiling, done.
     public static void StewNoon() => Stew(12);
     public static void StewNight() => Stew(21.5);
+    /// A full fire under the pot at its lowest, the logs stacked as badly as they can lie: "GRILL SEEN" twice.
+    public static void PotLow() { Stew(12, true); Stew(21.5, true); }
 
     /// A cup of tea and a bowl of broth on the stones by the fire, at noon and in the low sun: plain hot water, berry tea, mushroom tea, the stew.
     /// Tools/unity.sh GrillCheck.Cups "GRILL CUPS" -> Logs/grill/<n>/cups-*.jpg
@@ -86,7 +88,8 @@ public static class GrillCheck
         Debug.Log("GRILL CUPS SEEN " + Path.GetFullPath(folder));
     }
 
-    static void Stew(double hour)
+    static int worst = -1;
+    static void Stew(double hour, bool low = false)
     {
         int n = 1;
         string folder;
@@ -136,10 +139,11 @@ public static class GrillCheck
         Play(1.5f);
         var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
+        var from = new Vector3(0.25f, 0.42f, -0.3f);
         void Shot(string name, bool side = false)
         {
             day.Show(24 + hour);
-            cam.transform.position = pot.transform.position + (side ? new Vector3(0.7f, 0.3f, -0.8f) : new Vector3(0.25f, 0.42f, -0.3f)); // side: the steam over it
+            cam.transform.position = pot.transform.position + (side ? new Vector3(0.7f, 0.3f, -0.8f) : from); // side: the steam over it
             cam.transform.LookAt(pot.transform.position + Vector3.up * (side ? 0.3f : 0.05f));
             cam.fieldOfView = 34;
             pot.Tick(0.01f); // it sets the broth's look only for an eye near it
@@ -154,6 +158,17 @@ public static class GrillCheck
             Debug.Log($"GRILL HEIGHTS {name}: top of the wood {fire.Top:0.00}, light {fire.LightHeight:0.00}, pot bottom {fire.transform.InverseTransformPoint(pot.transform.position).y:0.00} over the hearth");
             Debug.Log($"GRILL STEW {name}: {pot.Sim.temperature:0} C, boil {pot.Sim.Boil:0.00}, colour {pot.Sim.Colour}, {string.Join(" ", pot.Sim.pieces.Select(p => p.food + " " + p.cooked.ToString("0.00")))}, steam {pot.steam.particleCount} at {pot.steam.emission.rateOverTime.constant:0.0}/s, {pot.steam.main.startColor.color.a:0.00} {pot.steam.transform.position - pot.transform.position} {all.Contains(pot.steam)} {pot.steam.GetComponent<ParticleSystemRenderer>().enabled} {pot.steam.GetComponent<ParticleSystemRenderer>().sharedMaterial?.shader.name} {pot.steam.gameObject.activeInHierarchy}");
         }
+        if (low)
+        {
+            if (worst < 0) { worst = Evening(fire, pot, 150); Stew(hour, true); return; }
+            Evening(fire, pot, worst);
+            feeding = false;
+            Play(2);
+            from = new Vector3(0.95f, 0.38f, -0.75f); // crouched beside it
+            Shot("lowest");
+            Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
+            return;
+        }
         Shot("1-filled");
         pot.Sim.Add(global::Food.Fish, "무지개송어");
         pot.Sim.Add(global::Food.Mushroom);
@@ -166,6 +181,40 @@ public static class GrillCheck
         while (pot.Shift(1)) { } // done: raised off the flames, as a cook does, until it goes quiet
         Until(() => pot.Sim.Boil < 0.05f, 120); Shot("4-done"); Shot("4-done-side", true);
         Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// Three hours of feeding the fire whenever it takes a log, the pot let down as far as it goes each time. Stops at log `until`; tells which one came nearest to the pot.
+    static int Evening(Campfire fire, Pot pot, int until)
+    {
+        var rng = new System.Random(4);
+        var woods = (System.Collections.IEnumerable)typeof(Campfire).GetField("woods", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(fire);
+        var shape = pot.GetComponentsInChildren<MeshRenderer>().First(r => r.name.StartsWith("pot"));
+        float wide = Mathf.Max(shape.bounds.extents.x, shape.bounds.extents.z), least = 1, highest = 0;
+        int worst = 0, touching = 0;
+        for (int n = 0; n <= until; n++)
+        {
+            var log = Object.Instantiate(fire.logShapes[n % fire.logShapes.Length], fire.transform.position, Quaternion.identity).transform;
+            if (!fire.Feed(log)) Object.DestroyImmediate(log.gameObject);
+            for (int t = 0; t < 8; t++) { fire.Tick(0.5f); pot.Tick(0.5f); }
+            while (pot.Shift(-1)) { }
+            for (int t = 0; t < 8; t++) { fire.Tick(0.5f); pot.Tick(0.5f); }
+            float gap = 1;
+            foreach (var wood in woods)
+            {
+                var look = ((Renderer[])wood.GetType().GetField("looks").GetValue(wood))[0];
+                foreach (var v in look.GetComponent<MeshFilter>().sharedMesh.vertices)
+                {
+                    var off = look.transform.TransformPoint(v) - pot.transform.position;
+                    if (new Vector2(off.x, off.z).magnitude < wide) gap = Mathf.Min(gap, -off.y);
+                }
+            }
+            if (gap < 0) touching++;
+            if (gap < least) (least, worst) = (gap, n);
+            highest = Mathf.Max(highest, fire.Top);
+            if (n < until) for (int t = rng.Next(5, 90); t > 0; t--) { fire.Tick(1); pot.Tick(1); }
+        }
+        Debug.Log($"GRILL GAP {until + 1} logs under a pot {wide * 200:0} cm wide: least {least * 100:0.0} cm at log {worst}, touching {touching} times, wood up to {highest * 100:0} cm");
+        return worst;
     }
 
     static void Grill(double hour, bool strip = false, int story = -1)

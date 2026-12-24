@@ -208,13 +208,18 @@ class ClimbCheck
                 var h = Holds.Best(wall.point, sim.Out, HoldUse.Piton, 0.1f);
                 if (h.Quality > most) { most = h.Quality; spot = h.Point; }
             }
+        float[] moments = { 0.35f, 0.7f, 0.88f, 1.05f, 1.2f, 1.31f };
+        int seen = 0;
         for (float end = clock + 3.2f; clock < end && climber.Climbing && sim.Pitons.Count == 0;)
         {
             if (sim.PitonHand < 0) Face(spot);
             Frame(new ClimbInput { Piton = true });
-            if (sim.PitonDepth > 0.5f && pictures) { Shot(name + "-3-piton"); pictures = false; }
+            // Set by hand, down to the belt, laid on, drawn back, struck, put away.
+            if (sim.PitonHand < 0 || seen == moments.Length || sim.Limbs[sim.PitonHand].Time < moments[seen]) continue;
+            Shot($"{name}-3-piton-{seen++}");
         }
-        pictures = fps == 60;
+        for (int i = 0; i < 0.2f * fps; i++) Frame(new ClimbInput { Piton = true });
+        Shot(name + "-3-piton-away");
         Wait(0.6f);
         Face(spot - Vector3.up * 0.1f);
         Frame();

@@ -1,4 +1,5 @@
 #define GetSurfaceAndBuiltinData DrySurface
+#define NO_HOLD
 #include "Assets/Shaders/Rock.hlsl"
 #undef GetSurfaceAndBuiltinData
 #include "Assets/Shaders/Spray.hlsl"
@@ -31,8 +32,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // It is no carpet: worn off edges and in patches as wide as a stride, thick and yellow here, thin and brown there.
     float gap = Cloud(p.xz / 3.1 + p.y / 4.7).g, age = Cloud(p.zx / 7.3 + p.y / 9).r;
     float bare = smoothstep(0.55, 0.95, input.color.g + (gap - 0.5) * 0.7 + (g.w - 1) * 0.3) + smoothstep(0.44, 0.76, gap + (g.w - 1) * 0.5) * 0.9;
-    float moss = Overgrow(input.color.a * lerp(0.15, 0.85, seat) * (1 - 0.8 * saturate(bare)), streak + (g.w - 1) * 1.7, patch, surfaceData), rain = Wet(p) * saturate(0.95 + 0.8 * n.y), wet = max(input.color.b, rain * 0.75) * (1 - 0.7 * moss) * (1 - 0.6 * far); // moss drinks the film up and does not shine
-    surfaceData.baseColor = lerp(surfaceData.baseColor, surfaceData.baseColor * lerp(float3(0.8, 0.66, 0.6), float3(1.35, 1.2, 0.9), age), moss);
+    // Towards its edge it thins out into single cushions of a hand's breadth: by the wide patches alone it ended as if cut with scissors. Where no water reaches there is little of it.
+    float tuft = smoothstep(0.2, 0.8, Cloud(float2(p.x + p.z * 0.8, p.y * 1.3) / 1.1).b * 0.65 + Cloud(float2(p.y * 1.3, p.x - p.z * 0.8) / 2.7).b * 0.35);
+    float moss = Overgrow(input.color.a * lerp(0.15, 0.95, seat) * (1 - 0.8 * saturate(bare)) * lerp(0.6, 1.15, saturate(input.color.b * 1.6)), streak + (g.w - 1) * 1.7, patch, surfaceData, tuft), rain = Wet(p) * saturate(0.95 + 0.8 * n.y), wet = max(input.color.b, rain * 0.75) * (1 - 0.7 * moss) * (1 - 0.6 * far); // moss drinks the film up and does not shine
+    surfaceData.baseColor = lerp(surfaceData.baseColor, surfaceData.baseColor * lerp(float3(0.8, 0.66, 0.6), float3(1.35, 1.2, 0.9), age * saturate(input.color.b * 1.6 + 0.25)), moss); // yellow green only where the water reaches it, brown where it dries
     // It stands in cushions with dark gaps, not as a coat of paint.
     float3 slope = g.xyz * (0.5 + 2 * moss);
     surfaceData.normalWS = normalize(surfaceData.normalWS - (slope - surfaceData.normalWS * dot(surfaceData.normalWS, slope)));

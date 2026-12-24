@@ -54,6 +54,8 @@ public class Fish : MonoBehaviour
     Vector3[] paddleUp, paddleSide;
     float[] paddleOut, paddleOpen;
     bool[] breast;
+    Transform crest; // the dorsal fin; its weights grow with the height above the back, so that a push lays down every ray from its own root
+    Vector3 crestRest, crestLaid;
     float rowing;
     Quaternion[] gillRest;
     Vector3[] gillUp;
@@ -103,6 +105,8 @@ public class Fish : MonoBehaviour
         breast = paddles.Select(g => g.name.StartsWith("pec")).ToArray();
         paddleSide = paddles.Select(g => g.parent.InverseTransformDirection(transform.right)).ToArray();
         paddleOpen = new float[paddles.Length];
+        crest = GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name == "dorsal");
+        if (crest) (crestRest, crestLaid) = (crest.localPosition, crest.parent.InverseTransformVector(transform.TransformVector(0, -0.1f, -0.06f)));
         headRest = head.localRotation;
         headUp = head.parent.InverseTransformDirection(transform.up);
         jawRest = jaw.localRotation;
@@ -139,17 +143,18 @@ public class Fish : MonoBehaviour
 
     /// `brown`: how far the water it is in is up and coloured (Spate.At): there it fades into brown, not the clear water's green.
     /// `bottom`: metres of water under the surface there; within about a metre and a half the bed shows through, and the fish fades into it.
-    public void Veil(float hidden, float brown, float bottom = 9)
+    /// `gleam`: how much brighter than its paint a flank turned to the light is just now; its scales are small mirrors.
+    public void Veil(float hidden, float brown, float bottom = 9, float gleam = 0)
     {
         veil = hidden;
-        if (Mathf.Abs(hidden - shownVeil) < 0.02f && Mathf.Abs(brown - shownBrown) < 0.05f && Mathf.Abs(bottom - this.bottom) < 0.2f) return;
-        (shownVeil, shownBrown, this.bottom) = (hidden, brown, bottom);
+        if (Mathf.Abs(hidden - shownVeil) < 0.02f && Mathf.Abs(brown - shownBrown) < 0.05f && Mathf.Abs(bottom - this.bottom) < 0.2f && Mathf.Abs(gleam - shownGleam) < 0.05f) return;
+        (shownVeil, shownBrown, this.bottom, shownGleam) = (hidden, brown, bottom, gleam);
         Own();
         var into = Color.Lerp(Color.Lerp(Bed, Water, Mathf.InverseLerp(1.2f, 3, bottom)), Muddy, Mathf.Clamp01(brown * 1.5f));
-        for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint, into, hidden));
+        for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint, into, hidden) * (1 + gleam));
     }
     static readonly Color Muddy = new(0.13f, 0.09f, 0.045f);
-    float shownBrown;
+    float shownBrown, shownGleam;
 
     Renderer looks;
     /// The nearest picture of the body, for where water runs off it.
@@ -350,7 +355,8 @@ public class Fish : MonoBehaviour
             float h = Mathf.Min(left, 1 / 240f);
             var pivot = Vector3.Lerp(at, lastPivot, (left - h) / dt);
             comSpeed += (Vector3.down * 9.81f - comSpeed * 1.1f) * h;
-            var to = pivot + (com + comSpeed * h - pivot).normalized * below;
+            // Swung in to the hand it goes no further than this to either side: from the rod's tip it went right over the hand, and the arm with it.
+            var to = pivot + Vector3.RotateTowards(Vector3.down, com + comSpeed * h - pivot, 50 * Mathf.Deg2Rad, 0).normalized * below;
             comSpeed = Vector3.ClampMagnitude((to - com) / h, 4);
             com = to;
             twistSpeed += (-twist * 9 - twistSpeed * 1.3f) * h;
@@ -360,7 +366,7 @@ public class Fish : MonoBehaviour
         var up = (at - com).normalized;
         var flank = Vector3.ProjectOnPlane(viewer - at, up).normalized;
         // A fish shows the viewer its flank; an eel, which bends from side to side all along, its back, so that its curves are seen and not end on.
-        var want = Quaternion.LookRotation(up, Vector3.Cross(up, flank)) * Quaternion.Euler(0, 0, twist + (writhes ? 90 : 180)); // the left flank, as in the hands: from the right one it had to flip over as they took it
+        var want = Quaternion.LookRotation(up, Vector3.Cross(up, flank)) * Quaternion.Euler(0, 0, twist + (writhes ? -90 : 180)); // the left flank, as in the hands: from the right one it had to flip over as they took it
         transform.SetPositionAndRotation(at, Quaternion.Slerp(transform.rotation, want, hung > 0.8f ? 1 : 1 - Mathf.Exp(-(3 + hung * 25) * dt)));
         if (byNeck) transform.position += at - Neck.position; // the grip, not the snout, at the hand
 
@@ -416,6 +422,8 @@ public class Fish : MonoBehaviour
         // The paired fins stand out and row while it holds in the water, fold when it darts, and lie against the body in the air.
         (cup, Cupped) = (Mathf.MoveTowards(cup, Cupped, 5 * dt), 0);
         (sag, Sag) = (Mathf.MoveTowards(sag, Sag, 25 * dt), 0);
+        (comb, Combed) = (Mathf.MoveTowards(comb, Combed, 5 * dt), 0);
+        if (crest) crest.localPosition = crestRest + crestLaid * comb;
         for (int i = 0; i < paddles.Length; i++)
         {
             float open = hanging ? 5 * flap : breast[i] ? Mathf.Lerp(8, 44 + 13 * Mathf.Sin(clock * 3.4f + paddleOut[i]), rowing) : Mathf.Lerp(5, 24 + 4 * Mathf.Sin(clock * 2.1f), rowing);
@@ -429,7 +437,9 @@ public class Fish : MonoBehaviour
     public float Cupped { get; set; }
     /// Set each frame by the hand that carries it in the air: degrees by which its body hangs down behind the hand.
     public float Sag { get; set; }
-    float cup, sag;
+    /// Set each frame, 0 to 1, by the hand that closes over its back: the dorsal fin lies down under it, or the fingers stood through it.
+    public float Combed { get; set; }
+    float cup, sag, comb;
 
     /// 0 to 1 as it turns fast and throws its flank to the light: what one sees of a fighting fish in glare.
     public float Flash => Mathf.Clamp01(Mathf.Max((Mathf.Abs(turn) - 60) / 180, Mathf.Abs(Mathf.Sin((spinning + rolled) * Mathf.Deg2Rad)) * 0.8f));

@@ -116,5 +116,5 @@ class Piece:
         m.normals_split_custom_set_from_vertices([tuple(x) for x in self.n]); o = bpy.data.objects.new(name, m); scene.collection.objects.link(o); return o
 line = lambda n: [i / n for i in range(n + 1)]
 def export(name, lods, skin):
-    obs = [p.make(f'{name}_LOD{i}', skin) for i, p in enumerate(lods)]; print('PIECE', name, [sum(len(f) - 2 for f in p.f) for p in lods], [round(d, 2) for d in obs[0].dimensions]); bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]
+    obs = [p.make(f'{name}_LOD{i}', skin if isinstance(skin, str) else skin[i]) for i, p in enumerate(lods)]; print('PIECE', name, [sum(len(f) - 2 for f in p.f) for p in lods], [round(d, 2) for d in obs[0].dimensions]); bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]
     bpy.ops.export_scene.fbx(filepath=f'{out}/{name}.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False); return obs

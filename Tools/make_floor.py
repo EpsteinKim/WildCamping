@@ -32,8 +32,8 @@ x, y, w, h = TILES['bark']; soil_bark = Heap(); soil_bark.v.append(QUAD * V(w, h
 
 x, y, w, h = TILES['bark']; first = len(moss.tone); carpet(9000, lambda: (lambda p: p if rough(p[0] * 3, p[1] * 1.5, 72) > .25 else None)((U(x, x + w), U(y, y + h))), lambda *p: .03, size=(1.2, 2.0)); moss.tone[first:] = [t * .5 for t in moss.tone[first:]]  # on roots and fallen boughs; this tile gets no shade of its own
 cones = Heap(); x, y, w, h = TILES['cone']; cone(cones, V(x + w / 2, y + h / 2 - .03, .1), (0, 0, math.pi / 2), .55)
-mats = [material('moss', P('moss_01', 'diff_2k.jpg'), P('moss_01', 'alpha_2k.png'), grade=(.72, .72, .62)), material('wood', P('dry_branches_medium_01', 'diff_2k.jpg')), material('flake', P('bark_debris_01', 'diff_2k.jpg'), grade=(.9, .8, .75)),
-        material('soil', art + '/Ground/forest_d.jpg'), material('needle', None, colour=(.062, .042, .026)), material('spray', art + '/Trees/spruce_d.png', 'own', grade=(1.02, .72, .48), grey=True), material('bark', art + '/Trees/spruce_bark_d.jpg', grade=(1.2, 1.28, 1.6)), material('cone', None, colour=(.105, .064, .036))]
+mats = [material('moss', P('moss_01', 'diff_2k.jpg'), P('moss_01', 'alpha_2k.png'), grade=(.62, .72, .68)), material('wood', P('dry_branches_medium_01', 'diff_2k.jpg')), material('flake', P('bark_debris_01', 'diff_2k.jpg'), grade=(.9, .8, .75)),
+        material('soil', art + '/Ground/forest_d.jpg'), material('needle', None, colour=(.062, .042, .026)), material('spray', art + '/Trees/spruce_d.png', 'own', grade=(1.02, .72, .48), grey=True), material('bark', art + '/Trees/spruce_bark_d.jpg', grade=(1.53, 1.79, 2.25)), material('cone', None, colour=(.105, .064, .036))]
 for h_, (m, _, _) in zip((moss, wood, flake, soil, needle, spray, soil_bark, cones), mats): h_.make(m.name, m)
 
 camera(SIZE, METRES)
@@ -78,7 +78,7 @@ def roots(p, count, along, across):
         p.sheet(at, line(across), line(along), lambda s, t: ((x + w * (.05 + .05 * i + .7 * (s if i % 2 else 1 - s))) / METRES, (y + h * (.03 + .94 * abs((t * along + 1) % 2 - 1))) / METRES))  # to and fro between the rows, or the scales are drawn out
 def foot():
     """A low heap against a trunk of 1 m across at the ground, closed over its middle: trunks lean, and a ring stood off them. GroundCover scales it."""
-    got = []; way = [(1.25, .0), (.95, .035), (.68, .08), (.42, .15), (.12, .19)]
+    got = []; way = [(1.25, .0), (.95, .035), (.68, .085), (.42, .18), (.12, .30)]  # up to the roots: lower, one looked through under them
     for around, rows in ((20, (0, 1, 2, 3, 4)), (12, (0, 2, 4)), (8, (0, 3))):
         def at(s, t): r, z = [np.interp(t * 4, range(5), [q[k] for q in way]) for k in (0, 1)]; a = -s * math.tau; r = r * (1 + .10 * math.sin(3 * a + 1) * (1 - t) + .05 * math.sin(7 * a)); return V(math.cos(a) * r, math.sin(a) * r, z)
         p = Piece(); u = tile('ring'); p.sheet(at, line(around), [q / 4 for q in rows], lambda s, t: (s * 1.0, u(0, .06 + t * .90)[1]), up=lambda s, t: (math.cos(s * math.tau) * (.3 + .9 * t), -math.sin(s * math.tau) * (.3 + .9 * t), 1.1 - .6 * t)); got.append(p)
@@ -135,10 +135,32 @@ def shrub(seed):
                 p.v.append(out * (r + fold * .33 * abs(s - .5)) + side * .33 * grow * (s - .5) + (out * math.sin(lean) + UP * math.cos(lean)) * .155 * grow * t - UP * .005); p.uv.append((x + w * s, y + h * t)); p.n.append(out * .3 + side * (s - .5) * .5 + UP)
             p.f += [(b, b + 1, b + 5, b + 6, b + 7), (b + 1, b + 2, b + 3, b + 4, b + 5)] if fold else [(b, b + 1, b + 2, b + 3)]
         got.append(p)
-    return got
+    got[0] = sprigs(seed); return got
+# Of the camp's bilberry (Assets/Art/Camp/bilberry_d.png, 1024 px), the two fresh ones without berries (a third has withered dark tips): foot, tip, length in metres with leaves of 2 cm, and the corners of a close outline on either side, as shares of the length.
+SPRIGS = {'shoot': ((150, 560), (150, 985), .070, ((.255, .278), (.757, .309)), ((.104, .241), (.807, .228)))}
+def sprigs(seed):
+    """Bilberry near by: thin green stems from one root that stand apart, each in leaf nearly to the ground, with sprigs in turn to either side, crowded at the tip."""
+    k = np.random.default_rng(seed); u = k.uniform; p = Piece()
+    def sprig(name, foot, way, rise, big):
+        f, t, long, left, right = SPRIGS[name]; f, t = V(*f), V(*t); far = t - f; long = long * big; across = V(-far[1], far[0]); flip = 1 if u() < .5 else -1
+        out = V(math.cos(way), math.sin(way), 0); axis = out * math.cos(rise) + UP * math.sin(rise); side = V(-out[1], out[0], 0) * flip; up = UP * math.cos(rise) - out * math.sin(rise); roll = u(-.7, .7); side, up = side * math.cos(roll) + up * math.sin(roll), up * math.cos(roll) - side * math.sin(roll); b = len(p.v)
+        for x, y in ((-.02, 0), (.98, 0), left[0], left[1], *((x, -y) for x, y in right)):
+            p.v.append(foot + long * (axis * (x - .02) + side * y + up * (u(.15, .6) * abs(y) - .22 * x * x))); q = f + far * x + across * y; p.uv.append((q[0] / 1024, 1 - q[1] / 1024)); p.n.append(up * .5 + UP + out * .3 + side * y * .5)
+        p.f += [(b, b + 2, b + 3, b + 1), (b, b + 4, b + 5, b + 1)]
+    for i in range(6):
+        way = i * 2.4 + u(-.4, .4); lean = u(.03, .38); tall = u(.09, .19); foot = V(math.cos(way), math.sin(way), 0) * (.02 + .035 * i ** .5 * u(.7, 1.3)); out = V(math.cos(way), math.sin(way), 0); bend = u(-.02, .02)
+        at = lambda t: foot + out * tall * math.sin(lean) * t ** 1.4 + V(-out[1], out[0], 0) * bend * math.sin(math.pi * t) + UP * (tall * math.cos(lean) * t - .01 * (1 - t))
+        for j in range(2):
+            b = len(p.v); t = j
+            for c in range(3): d = V(math.cos(c * 2.1 + way), math.sin(c * 2.1 + way), 0); p.v.append(at(t) + d * (.0026 - .0015 * t)); p.uv.append((.50 + .10 * c, .65 + .30 * t)); p.n.append(d + UP * .6)
+            if j: p.f += [(b + c - 3, b + (c + 1) % 3 - 3, b + (c + 1) % 3, b + c) for c in range(3)]
+        side = 1 if u() < .5 else -1
+        for t in (.10, .42, .66, .86): side = -side; sprig('shoot', at(t), way + side * u(.5, 2.2), u(.45, 1.15), u(.6, 1.1))
+        sprig('shoot', at(1), way + u(-.5, .5), u(.7, 1.15), u(.8, 1.15))
+    return p
 UP = V(0, 0, 1)
 PIECES = {'foot_0': (foot(), 'floor'), 'litter_0': (scatter(flat('litter0', .02, (4, 2, 1), .008), 1, .30), 'floor'), 'litter_1': (flat('litter1', .02, (4, 2, 1), .008), 'floor'), 'litter_2': (scatter(flat('long', .02, (4, 2, 1), .008), 2, .24), 'floor'),
-          'branch_0': (branch([(0, ((0, 0), .3))], (360, 150, 60)), 'floor'), 'branch_1': (branch([(1, ((0, 0), 0)), (2, ((.25, .1), 1.1))], (420, 180, 70)), 'floor'), 'seedling_0': (seedling(3, .8), 'seedling'), 'shrub_0': (shrub(4), 'shrub')}
+          'branch_0': (branch([(0, ((0, 0), .3))], (360, 120, 28)), 'floor'), 'branch_1': (branch([(1, ((0, 0), 0)), (2, ((.25, .1), 1.1))], (420, 130, 32)), 'floor'), 'seedling_0': (seedling(3, .8), 'seedling'), 'shrub_0': (shrub(4), ('shrub_near', 'shrub', 'shrub'))}
 show = {}
 for name, (lods, skin) in PIECES.items():
     show[name] = export(name, lods, skin)

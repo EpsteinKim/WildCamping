@@ -14,6 +14,7 @@ public static class Grips
     public static readonly HandPose
         Pinch = Made(new(-0.0568f, 0.1032f, -0.0273f), new(-0.0518f, -0.9471f, -0.3169f), new(-0.4808f, 0.3017f, -0.8233f), new(0.153f, -0.639f, 0.754f), 0f, 4.1f, 1.1f, -0.4f, -1.3f, -2.1f, 4.2f, 16.8f, 65.8f, 36.2f, 22.5f, 47.9f, 64.3f, 32.4f, 51.5f, 60.1f, 30.7f, 51.1f, 51.8f, 23.9f),
         Knob = Made(new(-0.0249f, 0.0635f, -0.094f), new(0.3227f, -0.9127f, 0.2507f), new(0.2306f, -0.1811f, -0.956f), new(0.35f, -0.292f, 0.89f), 0f, 7.2f, 0.1f, -1.5f, 0.3f, 15.4f, 29.8f, 6.4f, 37.2f, 67.5f, 34.5f, 40.1f, 73.2f, 36.7f, 56.4f, 82.3f, 41.9f, 69.7f, 81.3f, 40.6f),
+        Crank = Made(new(-0.0249f, 0.0635f, -0.094f), new(0.3227f, -0.9127f, 0.2507f), new(0.2306f, -0.1811f, -0.956f), new(0.35f, -0.292f, 0.89f), 0f, 7.2f, 7f, 3f, 4f, 15.4f, 29.8f, 6.4f, 37.2f, 67.5f, 34.5f, 46f, 73f, 30f, 53f, 77f, 40f, 60f, 82f, 30f),
         FlyKnob = Made(new(0.014f, 0.0042f, -0.1306f), new(0.3613f, -0.2621f, 0.8949f), new(0.9158f, -0.0807f, -0.3934f), new(0.049f, -0.33f, 0.943f), -6.4f, 14.5f, -9.5f, -0.6f, -2.8f, 1.9f, 6.4f, 14f, 18.5f, 72.6f, 29.1f, 70.7f, 73.7f, 33.5f, 77f, 44.7f, 24.3f, 88.1f, 16.2f, 10.2f),
         Line = Made(new(0.1124f, 0.0206f, -0.0387f), new(-0.49f, -0.5927f, 0.6392f), new(0.8507f, -0.1651f, 0.4991f), new(0.27f, -0.498f, 0.824f), 10.8f, 10.2f, 0.6f, 0.1f, -1.5f, 3.9f, 8.9f, 8.2f, 50.4f, 60.1f, 30.3f, 66.6f, 42.4f, 23.4f, 79.8f, 23.8f, 14.1f, 88.1f, 9.7f, 7f);
 
@@ -70,6 +71,13 @@ public static class Grips
     };
 
     public static void Fist(HandPose to, int side, float radius) => Between(to, side, radii, fists, radius, 1);
+    /// Bends to add to a fist of about 2 cm, finger by finger from the index: closed all alike, the hand read as a mitten.
+    static readonly float[] ease = { -13, -6, -7, -4, -6, -3, 1, 6, 1, 4, 26, 10 };
+    public static void Ease(HandPose to)
+    {
+        for (int k = 0; k < 12; k++) to.Bend[1 + k / 3, k % 3] += ease[k];
+        to.Splay[1] -= 6; to.Splay[2] += 2;
+    }
     public static void Palm(HandPose to, int side, float wide) => Between(to, side, widths, palms, wide);
     public static void Lying(HandPose to, int side, float high) => Between(to, side, lyingHigh, lying, high);
     public static void Under(HandPose to, int side, float high) => Between(to, side, undersHigh, unders, high, -1);

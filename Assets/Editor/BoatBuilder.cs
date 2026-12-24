@@ -344,26 +344,39 @@ public static class BoatBuilder
         return AssetDatabase.LoadAssetAtPath<Texture2D>(Art + file);
     }
 
-    /// Crests that run out from the bow on both sides and a few rounder ones astern, as they stand behind a hull at a rower's pace.
-    static Material Wake()
+    /// The waves that stand behind a hull at a rower's pace, by Kelvin's sum: the bow presses waves in every direction, those stay that are as fast as the boat, and the stern draws the opposite ones.
+    /// (Drawn by hand they were a row of equal loops beside the gunwale.)
+    internal static Material Wake()
     {
         const int w = 256, h = 512;
         const float wide = 8, length = 16, bow = 2.3f - 1.9f; // metres; where the stem is, from the front edge
         var t = AssetDatabase.LoadAssetAtPath<Texture2D>(World + "boat_wake.asset");
         if (!t) AssetDatabase.CreateAsset(t = new Texture2D(w, h, TextureFormat.RHalf, false, true) { wrapMode = TextureWrapMode.Clamp }, World + "boat_wake.asset");
+        const float pace = 1.15f, press = 0.13f, stern = 3.9f; // metres a second; how wide the bow presses; metres from the stem
+        float X(int i) => Mathf.Abs((i + 0.5f) / w - 0.5f) * wide;
+        float S(int j) => (1 - (j + 0.5f) / h) * length - bow;
+        var z = new float[w / 2 * h];
+        float[] back = new float[h], out_ = new float[w / 2];
+        const int ways = 700; // fewer, and far astern the sum repeats itself
+        for (int n = 0; n < ways; n++)
+        {
+            float turn = (n + 0.5f) / ways * 1.46f, cos = Mathf.Cos(turn), k = 9.81f / (pace * pace * cos * cos), much = Mathf.Exp(-k * k * press * press / 2) / (cos * cos * cos);
+            if (much < 1e-4f) continue;
+            for (int j = 0; j < h; j++)
+            {
+                float s = S(j);
+                back[j] = much * Mathf.Exp(-Mathf.Max(0, s) / 6) * (Mathf.Cos(k * cos * s) * Mathf.Clamp01((s + 0.3f) / 0.5f) - 0.7f * Mathf.Cos(k * cos * (s - stern)) * Mathf.Clamp01((s - stern + 0.2f) / 0.5f));
+            }
+            for (int i = 0; i < w / 2; i++) out_[i] = Mathf.Cos(k * Mathf.Sin(turn) * X(i));
+            for (int j = 0; j < h; j++) for (int i = 0; i < w / 2; i++) z[j * w / 2 + i] += back[j] * out_[i];
+        }
+        // 1 is the highest crest that the hull does not cover.
+        float most = 0;
+        for (int j = 0; j < h; j++) for (int i = 0; i < w / 2; i++) if (X(i) > 0.75f || S(j) > stern + 0.3f) most = Mathf.Max(most, Mathf.Abs(z[j * w / 2 + i]));
         var p = new Color[w * h];
         for (int j = 0; j < h; j++)
             for (int i = 0; i < w; i++)
-            {
-                float x = Mathf.Abs((i + 0.5f) / w - 0.5f) * wide, s = (1 - (j + 0.5f) / h) * length - bow;
-                if (s < -0.3f) continue;
-                float arm = 0.12f + Mathf.Max(0, s) * 0.34f, off = x - arm, spread = 0.2f + Mathf.Max(0, s) * 0.06f;
-                float sides = Mathf.Exp(-off * off / (spread * spread)) * Mathf.Cos((off * 1.7f + s * 0.55f) * Mathf.PI * 2 / 0.75f) * Mathf.Exp(-Mathf.Max(0, s) / 5);
-                float lip = Mathf.Exp(-(s * s + x * x) / 0.12f) * 0.9f;
-                float aft = Mathf.Max(0, s - 3.9f), astern = aft > 0 ? Mathf.Cos(aft * Mathf.PI * 2 / 1.15f) * Mathf.Exp(-x * x / Mathf.Pow(0.45f + aft * 0.14f, 2)) * Mathf.Exp(-aft / 3.2f) * 0.55f * Mathf.Min(1, aft * 2) : 0;
-                float rim = Mathf.Clamp01((wide / 2 - x) / 0.8f) * Mathf.Clamp01((length - bow - s) / 3);
-                p[j * w + i].r = (sides + lip + astern) * rim;
-            }
+                p[j * w + i].r = z[j * w / 2 + Mathf.Min(i, w - 1 - i)] / most * Mathf.Clamp01((wide / 2 - X(i)) / 0.8f) * Mathf.Clamp01((length - bow - S(j)) / 3);
         t.SetPixels(p); t.Apply(false);
         EditorUtility.SetDirty(t);
         // The same kind of picture as the rings', so the same material with another one in it.

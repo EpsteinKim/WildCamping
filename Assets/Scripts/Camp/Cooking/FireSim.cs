@@ -19,6 +19,8 @@ public class FireSim
     public bool Lit { get; private set; }
     public float Flame { get; private set; }
     public float Coals { get; private set; }
+    /// Seconds since it was lit; one taken up from a save is no longer young.
+    public float Age { get; private set; } = 99;
     /// Twigs under the logs: 1 laid, 0 burnt away.
     public float Kindling { get; private set; } = 1;
 
@@ -46,6 +48,7 @@ public class FireSim
         static float Share(float x, float most = 1) => float.IsFinite(x) ? Mathf.Clamp(x, 0, most) : 0;
         Logs.Clear();
         foreach (var l in (s.logs ?? new()).Take(Most)) if (l.Burnt < 1) Logs.Add(new Log { Caught = Share(l.Caught), Burnt = Share(l.Burnt) });
+        Age = 99;
         (Lit, Flame, Coals, Kindling, left) = (s.lit, Share(s.flame, 1.4f), Share(s.coals, 1.2f), Share(s.kindling), 0);
         // A save from before there was a stone has no heat for it.
         bool old = !(s.slabHeat > 0);
@@ -63,6 +66,7 @@ public class FireSim
     {
         if (Lit || Logs.Count == 0) return false;
         Lit = true;
+        Age = 0;
         Kindling = Mathf.Max(Kindling, 0.35f); // without twigs, what bark and splinters lie around
         return true;
     }
@@ -79,6 +83,7 @@ public class FireSim
     {
         Warm();
         if (!Lit) return;
+        Age += Step;
         if (Kindling > 0) Kindling = Mathf.Max(0, Kindling - Step / 35);
         float flame = 0.45f * Mathf.SmoothStep(0, 1, (1 - Kindling) * 12) * Mathf.SmoothStep(0, 1, Kindling * 4), bed = 0;
         float warmth = Flame + Coals, dry = 1 - Quenched;

@@ -209,7 +209,7 @@ Material:
     - _ReceivesSSRTransparent: 0
     - _RefractionModel: 0
     - _Smoothness: 0.5
-    - _SmoothnessRemapMax: 1
+    - _SmoothnessRemapMax: 0.72
     - _SmoothnessRemapMin: 0
     - _SpecularAAScreenSpaceVariance: 0.1
     - _SpecularAAThreshold: 0.2
@@ -230,7 +230,7 @@ Material:
     - _TexWorldScaleEmissive: 1
     - _Thickness: 0.2
     - _TransmissionEnable: 1
-    - _TransmissionMask: 1
+    - _TransmissionMask: 0.3
     - _TransparentBackfaceEnable: 0
     - _TransparentCullMode: 2
     - _TransparentDepthPostpassEnable: 0

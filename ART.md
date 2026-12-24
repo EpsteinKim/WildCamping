@@ -38,6 +38,12 @@ What worked:
   5. Look at it from four sides on bare shapes (seconds in plain Python), only then in the game.
 - **A pose is one thing, the way into it another.** The first strip of 0.1 s showed the arm thrown across the view as a fish came off the line: the new hold followed the fish's spin. The hand takes the fish as it will lie, and the fish rolls into the grip.
 - **Ninth and last round (2026-12-24, stills and strips): not passed.** Of 10 for shape / skin / hold / wrist: fly reel 7 6 7 6, minnow on the palm 7 6 5 7, spinning reels 6 6 5 5, trout across one hand 6 6 5 5, fly line 6 6 4 5, both hands 4 to 5 5 1 to 4 3; motion 3 to 4. What decided it is not a pose: fins that go through fingers and leave tips afloat (the carp's tail over the right hand, the masu's belly fin). Next: the right wrist over the tail is humped where the photograph shows it nearly straight; pads that do not whiten; nails with too white a rim; thumb and forefinger too close to the line's edge. Only written down: poses are not searched further.
+- **Tenth and eleventh round (2026-12-24, stills): the rod at rest passed, the rest at 6 to 7 of 10. Closed.** Shape / skin / hold / arm, first and second time (another judge each):
+  - Rods at rest 7 7 7 6, then 7 7 7 8: passed. Tried: the elbow alone lower (no difference), the hand turned round the cork (worse), the rod more forward and its tip at 0.9 m instead of 0.2 (kept). Left: thumb and back of the hand in one wedge, fingertips like a row of beads.
+  - Winding 6 7 6 7, then 6 7 7 7: "a stiff hook, the lower fingers separate lumps". After it each finger got its own curl (Grips.Crank); not judged again.
+  - Fish 6 6 6 5 both times. Tried: back turned 25, 35, 45 degrees to the eyes, the thumb over the back, the hold nearer the head. At 35 degrees the left wrist was bent and swollen, the worst picture of the second round; afterwards 25 degrees and the head 20 degrees steeper, the wrist straight; not judged again. The trout in both hands is the best of the five.
+  - Slab 6 7 6 6, then 6 6 6 6: first the thumb beside the piece (mended by 2 cm), then "a mitten" (Grips.Ease afterwards; not judged again).
+  - Match 6 7 6 4, then 7 7 7 6: the arm like a hose (straight now); left: a small hand on a large sleeve where it reaches far. The hand with the lit match was the best of all.
 - **Give the solver the body where the hand really is.** It had the fish thinning towards the head as it does further forward, and in the game the thumb sank into the thicker flank there. The thumb's tip also needs a limit along the fish, or it ends on the gills.
 
 What did not:
@@ -52,6 +58,7 @@ What did not:
 - Thin a scan first and bend it afterwards; decimation tears folded faces. The skirt of ground around a scanned trunk goes into the earth.
 - A leaf's true size matters more than the number of cards: 4 to 7 cm for alder. Far levels may have fewer sprays, but not much larger ones.
 - A floor of a wood is mostly its paint: darker needles, moss by a height mask, then few flat pieces on it. A closed low heap at a leaning trunk looks grown; an open ring stands off it.
+- Bark: no scan of the right tree is no reason for lumps. Scales laid one over another by a script, as they lie on photographs, with a scan's grain and colour on them, passed at 1.5 m where the scan alone failed (`make_barks.py`). Fine dead twigs are painted on cards half as thick again as life; true to size they are gone at ten paces, twice as thick they are straps.
 
 ## Camp and boat (2026-12-23)
 - **A thing must show what it is for.** The sleeping bag was called a lounger until its upper layer lay folded back with a checked lining; no better cloth had changed that.
@@ -64,7 +71,10 @@ What did not:
 - **Saplings sweep in one or two long bends.** Noise every 30 cm made worms of the tent poles.
 - **Finished props whose sources are gone:** Tools/mend_lods.py mends their far levels in the FBX itself.
 - **Still pictures in the editor (CampLook):** wait for the sky's readback (AsyncGPUReadback.WaitAllRequests), or shade is black; turn TAA and dynamic resolution off, or speckled ghosts of other frames stay. The old Lake scene wears old materials: dress what you photograph. When something looks wrong, first render once with those off.
-- **Not passed (five rounds or more each, or stopped):** burning logs and coals (too even in size and char; no free scan found), sleeping bag (four rounds: no zip, angular rim), boat (the whole passed on 2026-12-24 in bare pine; wood, dirt and oars did not, and were mended afterwards without another judge). Passed: firewood, tent, seat log, block.
+- **What stands on a flat picture of pebbles looks cut off** at the ground, however good it is. Three stones of 11 to 19 cm round each foot (CampBuilder.Footed, the forest's stones at their last look, one mesh) end that.
+- **A quilted thing out of the cloth simulation is an air mattress:** every tube round, pointed at the sides. Draw its sides straight as a zip does, lift the seams by half towards the height of the filling, crumple it with folds of a few centimetres (Tools/make_gear.py, `straight` and `level`).
+- **Thin things (posts, rods, table legs) cast no sun shadow** while the first of the three shadow maps reaches 45 m (5 cm a texel): judges call them floating.
+- **Not passed (five rounds or more each, or stopped):** burning logs and coals (too even in size and char; no free scan found), sleeping bag (six rounds; sides, sheen and mat mended after the last), seat log (its sawn end, black in the shade, reads as a plate stuck on; lighter wood since) and rods' rest (no shadows, see above), all three stopped after two rounds on 2026-12-24; boat (the whole passed on 2026-12-24 in bare pine; wood, dirt and oars did not, and were mended afterwards without another judge). Passed: firewood, tent (again on 2026-12-24), block.
 - Charred wood: drawn cells look like tiles, whatever their size (failed six times). A frontal, evenly lit photograph of a burnt board (Wikimedia, CC BY) turned into cracks, ash and slope (Tools/make_firewood.py, `charred`) passed one judge and narrowly failed the next. Texels a bake never reached hold 0: give them a value of their own, or they glow as the hottest coal. Coals: thin glowing veins read as lava, and one layer with clean floor between is no heap; faces red all over, gaps yellow, crumbs between and black dust on the floor under them look right (not judged yet). Burning logs: ends eaten thin, the same picture drawn long in one place and square in another, white ash only on what looks up. CampLook's `bare` leaves the flames out, or nobody sees what the logs do.
 - **HDRP lays a detail map on only by the blue of the mask map.** The boat's wear, dirt and water stains sat in boat_worn.png from the first day with blue at 0: none of it was ever seen in the game, and five verdicts said "wear too even". See a layer in the game before tuning its strength; Blender's preview had it on. It also squares the strength: .3 is hardly seen, .5 is a quarter of the way to black or white.
 - **Look through a scan for its own clones** before choosing strips: hinoki_planks shows the same knots twice in boards 4 and 9 (counted from 0), and a judge finds a cloned knot first of all.
@@ -73,6 +83,15 @@ What did not:
 - A narrow slope that looks up on the shaded side of a thin wall catches the sun through the shadow as a bright or dotted line: keep ledges facing down, worn edges at 3 mm, or paint the ledge dark.
 - Painted planks with clean brown ribs give a boat away at once: what is riveted together was painted together.
 - After a run read that every file was exported ("BOAT oar"): a comment put into the middle of a line had swallowed the oar's export for three rounds.
+
+- **Litter is laid, not painted** (Tools/make_ash.py): 74,000 curled flakes, char shards and crumbs strewn in Blender and baked from above onto 1,060 triangles read as ash; five rounds of painted noise had read as cement. Its edge is a cut-out thinning to grains, for a bed that ends in a line looks like a plate.
+- **A normal picture made half as large loses a third of its slopes:** multiply x and y by 1.5 before writing it.
+- **Soot sits only on the side that sees the fire.** With the whole stone dark the ring looked like charred stumps; pale and different outsides made stones of them.
+- **What lies on another thing needs two bearings, one on each side of its middle,** and slides when steeper than about 30 degrees (Campfire.Lie); else logs hang in the air as soon as the flames are gone.
+- Moss on wood or stone: never one green over a mask. The forest's shoots (Ground/moss.png: tone, height) at .7 of their size, kept where the growth is over the shoot's own lack of height, so that at the margin only the tallest stand; round it a green film on the bark. A log people sit on has little of it, low and away from the fire (make_firewood.py `worn`).
+- What a mesh gets from a picture is blurred to the size of its grid first; the sharp edge belongs to the normals. Else bark edges become petals.
+- Folds in pulled cloth: height growing with the distance from the eyelet, times a smooth random wave over the angle with high and low sides, dying away after 0.4 m (make_tent.py `fan`). Narrow ridges of one sign look embroidered. Yarns a little lighter and darker than their neighbours make canvas of what looked like suede.
+- A cloth's own shadow under a sun as steep as the cloth: the copy that casts it stands behind along the light and also 6 cm below (ClothShade).
 
 ## Rocks and cliffs (2026-12-23)
 - A black "hole" in a stone is usually not a hole: a triplanar weight `max(0, a - min(a) - 0.1)` is nothing at all where a face looks along no axis, and 0/0 is drawn black. Keep it above 0.001 (Stone.hlsl).
@@ -84,6 +103,7 @@ What did not:
 - Noise never made a cliff: beds at even distances read as ribs. The depth of a real scan laid over the shape (Tools/make_fall_relief.py) helped a little; the scanned faces themselves, bent to the wall with their folds and sunk into it at their rims (StreamBuilder.Scans), helped far more and needed fewer triangles. Shown to a judge it still fell short: neighbouring faces have different grain, and moss coloured by the vertex shows the coarse triangles.
 - A wall is a few pieces as large as houses, not many of a man's height: nine turned faces of rock_face_01/02 enlarged three to four times and sunk into each other (Tools/make_fall_wall.py) read as a real fall at once where a patchwork of eighteen pieces had failed five times. Judge the grey form from where one stands, with the old wall behind it closing the gaps; first the great shoulders, overhangs and the hollow, then blocks over the seams.
 - Scans enlarged and bent fold over at their rims into blades: even out every edge whose two triangles face away from each other (unfold), and throw away scraps of fewer than 120 triangles.
+- **Rock under the hand needs its own scan, 1 to 2 m wide.** Pictures made for a mountainside (4 to 5 m, beds in them) were hair and smoke at half a metre, whatever the shader did. A lichened face without direction (ambientCG Rock043L) at its true size within 7 m, the same once more at 6.7 m for patches and rust in its hollows, and laid on the nearest of 26 planes instead of three axes (Rock.hlsl, Hold): slabs at 45 degrees had drawn it out. Snow takes its broken edge from the same height, never from above.
 - One bedding through the whole rock. The mountainside scan with its slanting pits, beside level beds, looked like another stone, melted; do not use it near the eye.
 - What is climbed keeps the scan's own triangles. Thinned from 180k to 90k with the rest, or with its lip bent, ClimbBuilder.Check fell off while still ending in CLIMB CHECKED: read the lines "lower DONE" and "upper DONE".
 - HDRP lets wet rock under an overhang mirror the open sky: white frost on every edge. Take specularOcclusion down by the normal's height (WetWall.hlsl). Pictures in the editor have neither the falling water nor the wetness of rain unless RockScan.Look sets them.
@@ -112,9 +132,34 @@ What did not:
 - The fall had 3 of 5 (2026-12-24, not a pass): two waters over each other from afar, hard flakes, a weak landing, foam like lace. All four were mended afterwards and not judged again.
 - **The outline of a fall is made by rock, not by noise at its edges:** two stones at the lip and one slab two fifths of the way down (StreamBuilder.Perched, Stream.Strike). Each strand is one strip with a bend in its path; what goes over together arrives and leaves the slab together, and no layer is added. Its speed for the torn picture is kept per point (last number of uv1).
 - **From afar a fall needs one outline over all its strands** (Fall.shader, `whole`): a thread at the lip, shifted by the ledge, then wider and thinner, with one ragged side. Drops and mist kept at a least size on the screen pile up into a bluish bar there: fade them out from 60 m on.
-- **Foam that slides like a cloth lacks its smallest layer, not sharpness in time:** a third read (`beads`, lumps of 5 cm, up to 26 m) in both the threshold and the normal broke it into lumps that glint one by one.
+- **A riffle is made by its shape, not by its foam:** three judges in turn called the white on an even ramp lace, sheet and cloth, whatever its pattern, and a third texture read did not help. What did: the ramp cut into uneven steps held by stones (`Brook.Stairs`: only heights change; depth, speed and drift stay), a small hole below each, white only where a step's water strikes (`StreamBuilder.Struck`, 20 to 60 cm), waves that stand behind stones in the mesh (`Wake`), and a bed darkened under quick water. The pattern of the ripples lies drawn out along the stream; foam must take that back, or it lies there in streaks.
+- **Shallow water is a surface first.** The bed under it at half its brightness, ripples even where it runs slowly, and the look bent only by a fifth of the slope for each metre of depth: more bend combs the pebbles into teeth, a brighter bed is glass laid on a floor. White only before stones and below drops.
 - StreamWater.hlsl also makes the hot spring (WARM, SpringWater.hlsl): declare what both use outside the `#ifndef`, and look for "Shader error" in the log; compile.py does not see shaders.
 - **Look at eight pictures 0.1 s apart (a name ending in `strip`):** foam that looked right in one picture came and went as a whole within half a second, because its streaks were longer than the step itself. Broken water needs a white that stays, with the pattern only running through it; streaks stay shorter than what they run over.
 - Mist of many faint sprites: thin it out with interleaved gradient noise shifted by sprite, not with white noise. The second never settles in the history and boils.
 - By moonlight a pale dry wall stood 3.3 stops over the grass, nearly all of it raised skylight, not moon. Bring pale stone down towards the wet (by its own brightness), or the wet parts go black with it.
 - A second judge gave 2.5 of 5 (2026-12-24, stricter than the first, no pass): riffle foam a white cloth, two bars from afar, drops like pellets, a weak landing. Mended once more afterwards, not judged again.
+
+## Fish (2026-12-24)
+What makes a caught fish look real, from the photographs:
+1. Its fins are one thin sheet that lets light through; straight fine rays fork on their way out. Out of the water the breast and belly fins lie folded back along the body.
+2. The mouth is shut, one thin line.
+3. The belly is pale and the back dark; a flank mirrors, but only where it is pale.
+4. The eye is a wet dome with a black pupil and a ring of metal colour. The scans' eyes are dead and clouded.
+5. Scales show at the lateral line and fade out towards the belly. Trout, char and smelt have hardly any to see.
+
+What worked (Tools/make_fish.py, one table row a species):
+- **Body from the scan, fins made new.** Scanned fins are thick, torn and black at the edge. Only their outline is kept, and a clean sheet is stretched between its root, front and hind edge.
+- **Shut the mouth on the dense mesh:** turn the lower jaw up, remesh the whole head as voxels, iron the join, paint the line. Afterwards look whether the jaw bone still holds points: ironing too far forward swallowed the smelt's lower jaw, and the picture looked right.
+- **Iron, remesh, iron again** where a fin was cut off. Smoothing alone draws its stub into a needle with all the points in the tip.
+- **Hide slivers and eyes from the packing of the picture.** One sliver took a third of it; the catfish went from 11 to 27 px/cm without a larger picture.
+- **Fin colour from a table, not from the scan,** then lightness set against photographs taken in shade. Limits meant for the back must leave the fins out: the smelt's dorsal stood black.
+- **Spots warped by ten waves and more.** With two or three the mandarin's marks ran down its side like drips.
+- A relative can stand in: lenok on a masu scan, taimen on a trout, mandarin on an aucha perch. Where the build differs, change it: a standing spiny dorsal for the mandarin, a head stretched by a third before the eye for the taimen (last of all, eyes moved but kept round).
+- **Read the rays off a net four times as fine as the fin.** On the fin's own few triangles they broke at every edge and looked like fishnet.
+- **Fins darker and with less light through them than seems right in Blender** (0.27 to 0.4, transmission 0.45). At full transmission they were cream paper at noon and glowed beside a dark flank in the evening. Judge fins in the game only.
+- **Little mirror over dark shingle.** At 0.75 the smelt mirrored the stones and went black; 0.38 and a lighter colour look like silver.
+
+What did not:
+- Taking a fin off without closing the skin (eel): a hole. It keeps the ragged breast fins of the scan.
+- 20 px/cm for the smelt: a fish of 12 cm is measured here as if it were a metre long. At its true size 1024 pixels give more than 100 px/cm.

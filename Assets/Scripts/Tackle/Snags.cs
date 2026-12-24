@@ -5,8 +5,14 @@ public partial class Angler
 {
     enum Grab { Wood, Weed, Ground }
 
-    /// The lure is lost, and the line ends in nothing. Another hangs at the rod rest.
+    /// The lure is lost, and the line ends in nothing. Another is in the pocket (Knotting) or hangs at the rod rest.
     public bool Bare { get; private set; }
+
+    public const int Pocket = 2; // spare lures it holds
+    /// Spare lures still in the pocket; the rod rest fills it again (Rods).
+    [System.NonSerialized] public int Spares = Pocket;
+    /// Where the next lure is, for whoever may lose this one.
+    public string NextLure => Spares > 0 ? $"여벌 루어는 주머니에 {Spares}개 있습니다" : "새 루어는 야영지에 있습니다";
 
     const float Parts = 20, Warning = 12; // newtons: the line's breaking load, and when one is told
     const float Patience = 3; // seconds of hauling past the warning before the line goes
@@ -25,7 +31,15 @@ public partial class Angler
     {
         Bare = true;
         lure.gameObject.SetActive(false);
-        Say("줄이 끊어졌다. 루어를 잃었다. 새 루어는 야영지의 낚싯대 받침에 있다");
+        Say("줄이 끊어졌다. 루어를 잃었다. " + (Spares > 0 ? $"휠을 굴려 주머니의 새 루어를 다세요. 여벌이 {Spares}개 있습니다" : "주머니도 비었다. 새 루어는 야영지의 낚싯대 받침에 있다"));
+    }
+
+    /// The spare is on the line: one like the one that was lost.
+    public void TieSpare()
+    {
+        Spares--;
+        TakeUp(Way, true, Wooden);
+        Say("새 루어를 달았다. " + (Spares > 0 ? $"주머니에 {Spares}개 남았다" : "마지막 여벌이다. 야영지의 낚싯대 받침에서 다시 채울 수 있다"));
     }
 
     /// Whether something takes hold of the lure, and how what has it lets go.
@@ -116,7 +130,7 @@ public partial class Angler
         else if (++shakes == Vain)
         {
             warned = true; // hauling until it parts is what is told now
-            Say("좀처럼 빠지지 않는다. 옆으로 걸어가 당겨 보고, 그래도 안 되면 오른쪽 버튼을 누르고 버텨 줄을 끊으세요. 새 루어는 야영지에 있습니다");
+            Say("좀처럼 빠지지 않는다. 옆으로 걸어가 당겨 보고, 그래도 안 되면 오른쪽 버튼을 누르고 버텨 줄을 끊으세요. " + NextLure);
         }
     }
 

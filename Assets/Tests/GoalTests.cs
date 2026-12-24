@@ -48,6 +48,16 @@ public class GoalTests
     }
 
     [Test]
+    public void ALostLureComesOutOfThePocketWhileOneIsLeftAndThenFromTheCamp()
+    {
+        var s = new Goals.Now { lost = true, spares = 1 };
+        Assert.That(Next(s), Is.EqualTo("spare"));
+        Assert.That(Goals.Next(s).where, Is.Empty, "nobody is sent away for it");
+        s.spares = 0;
+        Assert.That(Goals.Next(s).where, Is.EqualTo(Goals.Rest));
+    }
+
+    [Test]
     public void TheNightGoesBeforeWhatIsStillNewAndIsOnlyAskedForOnce()
     {
         var s = new Goals.Now { fish = 1, night = true };

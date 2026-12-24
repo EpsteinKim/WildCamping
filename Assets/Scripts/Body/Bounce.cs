@@ -90,8 +90,9 @@ public class Bounce : MonoBehaviour
         held.RemoveAll(r => !r);
         // The olive of the sleeve turned bottle green in the light that is right for skin.
         SphericalHarmonicsL2 dusk = Paler(light, 1) * share, sleeve = Paler(light, 0.35f) * share, near = default;
-        near.AddAmbientLight(lamp * 0.5f);
-        near.AddDirectionalLight(Vector3.down, lamp, 0.5f);
+        var bright = lamp / Day.Raise; // Day raises all light from round about by night, for the sky's sake: a lamp needs none of it, and burnt the hand to a yellow flat
+        near.AddAmbientLight(bright * 0.5f);
+        near.AddDirectionalLight(Vector3.down, bright, 0.5f);
         foreach (var r in held)
         {
             var own = (cloth.Contains(r) ? sleeve : dusk) + near;

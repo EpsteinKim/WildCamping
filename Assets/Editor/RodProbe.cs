@@ -971,6 +971,9 @@ public static partial class TackleCheck
     /// 3.5 m (the eye turned to it), and one 1.5 s after it is in the hand. Four pictures.
     public static void RodLip() { sharesOnly = lipShots = true; Fights("lip", 12, Tackle.Lure, Tackle.Float); }
     public static void RodLipLure() { sharesOnly = lipShots = true; Fights("lip", 12, Tackle.Lure); }
+    /// The float rod's: also swung in on the line to the hand ("wing"), the tip over the mouth and the float on the line between.
+    public static void RodLipFloat() { sharesOnly = lipShots = swungIn = true; Fights("lip", 12, Tackle.Float); }
+    static bool swungIn; // a small trout, 0.35 kg, swung in on the line to the hand, no net
     static bool lipShots;
     static void Fights(string name, double hour, params Tackle[] ways) => Run("rods-fights", hour, () =>
     {
@@ -1023,13 +1026,13 @@ public static partial class TackleCheck
                         if (had < 0 && angler.Pursuit?.State == ChaseState.Taken) had = t;
                         angler.Hold = had >= 0 && t > had + 0.25f && t < had + 0.45f;
                     }
-                    else if (had < 0 && t >= 1) { had = t; Hooked("무지개송어", 1.2f, angler.Sim.FloatPosition + Vector3.down * 0.8f); }
+                    else if (had < 0 && t >= 1) { had = t; Hooked("무지개송어", swungIn ? 0.35f : 1.2f, angler.Sim.FloatPosition + Vector3.down * 0.8f); }
                     if (angler.Sim.Fish == FishState.Hooked && t > had + 0.6f)
                     {
                         (hard, soft) = angler.Sim.Tension > 7.8f ? (hard + 1 / 60f, 0f) : (0f, soft + 1 / 60f);
                         angler.Reel = hard < 0.7f && soft > 0.7f;
                         var off = angler.Sim.FishPosition - player.transform.position; off.y = 0;
-                        if (angler.Sim.Stamina < 0.4f && off.magnitude < 10) typeof(Angler).GetField("netDown", Inside).SetValue(angler, true); // F, as the hint offers it
+                        if (angler.Sim.Stamina < 0.4f && off.magnitude < 10 && !swungIn) typeof(Angler).GetField("netDown", Inside).SetValue(angler, true); // F, as the hint offers it
                     }
                     else if (angler.Sim.Fish != FishState.Hooked) angler.Reel = false;
                     Step();
@@ -1041,13 +1044,15 @@ public static partial class TackleCheck
                     var to = body.position - cam.transform.position;
                     bool up = angler.Sim.FishPosition.y > Of<float>(angler, "waterAt") - 0.35f;
                     string shoot = angler.Sim.Fish == FishState.Hooked && new Vector2(to.x, to.z).magnitude < 3.5f && up && !shot.Contains(way + "s") ? "surface"
+                        : landed >= 0 && !angler.InHand && Of<float>(angler, "hanging") > 0.9f && Of<float>(angler, "lift") >= 0.55f && !shot.Contains(way + "w") ? "wing"
                         : landed >= 0 && t > landed + 2.5f && !shot.Contains(way + "h") ? "hand" : null;
                     if (shoot != null)
                     {
                         shot.Add(way + shoot[0].ToString());
                         // The eye turned to the fish as one looks at it, and the body after it over a third of a second, so rod and hands follow.
-                        Stand(player.transform.position, body.position);
-                        for (int i = 0; i < 20; i++) { t += 1 / 60f; Step(); }
+                        // Swung in on the line ("wing"), up between the fish and the tip, so that the whole line is seen.
+                        Stand(player.transform.position, shoot == "wing" ? body.position + Vector3.up * 0.25f : body.position);
+                        for (int i = 0; i < (shoot == "wing" ? 4 : 20); i++) { t += 1 / 60f; Step(); }
                         cam.fieldOfView = 65;
                         EyeShot($"lip-{way.ToString().ToLower()}-{shoot}");
                         if (shoot == "surface")
@@ -1067,6 +1072,8 @@ public static partial class TackleCheck
                             bends.Append($" {Vector3.Angle(p1 - p0, p2 - p1):0}deg/{Vector3.Distance(p1, p2):0.00}m/{p1.y - Of<float>(angler, "waterAt"):0.00}");
                         }
                         Debug.Log($"RODS lip {way} {shoot}: the line's last joints (bend, piece, over the water):{bends}, the end {drawnLine.GetPosition(drawnLine.positionCount - 1).y - Of<float>(angler, "waterAt"):0.00} over the water, {Vector3.Distance(drawnLine.GetPosition(drawnLine.positionCount - 1), body.position):0.00} m from the fish's middle{(typeof(Angler).GetField("rigHook", Inside).GetValue(angler) is Transform hook && hook.gameObject.activeInHierarchy ? $", the float's hook {Vector3.Distance(hook.position, Of<Vector3>(angler, "lipAt")) * 100:0} cm from the line's end on the fish" : "")}");
+                        var overMouth = Of<Vector3>(angler, "tip") - Of<Vector3>(angler, "lipAt");
+                        Debug.Log($"RODS lip {way} {shoot}: the tip {overMouth.y:0.00} m over the mouth and {new Vector2(overMouth.x, overMouth.z).magnitude:0.00} m aside, the line {Vector3.Angle(overMouth, Vector3.up):0} deg off upright");
                         Debug.Log($"RODS lip {way} {shoot}: the fish {(body.gameObject.activeInHierarchy ? "shown" : "hidden")} {Vector3.Distance(body.position, cam.transform.position):0.0} m from the eye, {Vector3.Distance(body.position, angler.Sim.FishPosition):0.00} m from the sim's, {body.position.y - Of<float>(angler, "waterAt"):0.00} m over the water");
                     }
                 }

@@ -52,6 +52,7 @@ public class FlyLine
     readonly Vector3[] way = new Vector3[Room];
     Vector3 tip, origin; // all positions inside are from the origin, as in FishingSim: far from the middle of the map a float is too coarse for such small steps
     Vector3 heading;
+    float stall; // 0 to 1: how much of the line's going back a forward stroke let go too early stops
     /// Level, the way the caster looks. Set, the loop is driven that way whatever the rod's lean draws; zero leaves it to the stroke.
     public Vector3 Aim { get; set; }
     /// A nymph: the fly and the leader below the indicator hang this far under the surface while the indicator floats. 0 for a dry fly.
@@ -214,6 +215,10 @@ public class FlyLine
     void Turn(bool back)
     {
         Loaded = !Casting ? 0.8f : Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.4f, 0.8f, Straight));
+        // Loaded only by line that lies out on the far side of the stroke: straight out in front, it loads no forward cast (let go too early,
+        // 0.3 s into the back stroke, it shot all 13 m as from a line laid out behind: Logs/tackle-edit/02-rods-flyhurried).
+        if (Casting && Aim.sqrMagnitude > 0.5f)
+            Loaded *= Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0, 0.6f * Length, Vector3.Dot(tip - at[0], new Vector3(Aim.x, 0, Aim.z).normalized) * (back ? -1 : 1)));
         haul = !Casting ? Mathf.Max(0, Length - Lifted) : 0;
         feed = Fed;
         (Back, Casting, since) = (back, true, 0);
@@ -230,6 +235,14 @@ public class FlyLine
             var to = tip + (back ? -Aim : Aim) * Length - at[0];
             to.y = 0;
             if (to.sqrMagnitude > 1) heading = to.normalized;
+            // Let go too early, the line has not gone back yet and the fly is still out in front: the stroke then drives what it can forward
+            // and the rest falls in a heap ahead. Taken as "from where the fly lies" the way pointed back, the line hand drove it on behind, and
+            // the fly came down 7 m behind the angler (Logs/tackle-edit/01-rods-flylandings, hurried).
+            var stroke = new Vector3(Aim.x, 0, Aim.z).normalized * (back ? -1 : 1);
+            if (Vector3.Dot(heading, stroke) < 0.3f) heading = stroke;
+            // And what still flies back from the short back stroke stalls in the air: the rod coming forward takes the life out of it, and it
+            // falls in a heap ahead. Flown on, the fly came down 2 to 7 m behind the angler (01-rods-flytimings).
+            stall = back ? 0 : 1 - Loaded;
         }
     }
 
@@ -256,11 +269,13 @@ public class FlyLine
             if (Casting && since is > 0.15f and < 1.6f && wet == 0)
             {
                 float fast = Vector3.Dot(v, heading), aim = Mathf.Lerp(9, 17, Loaded);
-                if (fast > 3 && fast < aim) v += heading * ((aim - fast) * 5 * h);
+                if (fast > 3 && fast < aim) v += heading * ((aim - fast) * 5 * h * (Aim.sqrMagnitude > 0.5f ? Mathf.Lerp(0.2f, 1, Mathf.InverseLerp(0, 0.5f, Loaded)) : 1)); // a slack line the hand cannot drive (only for an aimed cast, where Loaded knows which side the line lies)
                 if (fast > 3) v.y /= 1 + 2.5f * h;
                 // No turning of the running leg towards the aim: that drew the loop's front out of the plane the rod was swung in, and from the
                 // eye loop, leg and tip crossed like a crumpled ribbon. The rod's plane is turned to the aim instead (Angler.PoseRod).
             }
+            if (Casting && !Back && stall > 0 && since < 0.4f && Vector3.Dot(v, heading) < 0)
+                v -= heading * (Vector3.Dot(v, heading) * (1 - 1 / (1 + 10 * stall * h)));
             if (wet > 0)
             {
                 var still = v - Flow[i];
@@ -285,7 +300,7 @@ public class FlyLine
                 if (off.sqrMagnitude < round * round) at[i] += (off.sqrMagnitude > 1e-6f ? off.normalized : Vector3.right) * (round - off.magnitude);
             }
             speed[i] = (at[i] - before[i]) / h;
-            if (lies) speed[i] *= 0.9f;
+            if (lies) speed[i] /= 1 + 8 * h; // grass and stones hold it but it slides when drawn: at 0.9 a step a line dropped behind could not be drawn off and the fly came down at the feet
         }
     }
 

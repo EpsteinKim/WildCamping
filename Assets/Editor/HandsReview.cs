@@ -155,8 +155,8 @@ public static partial class HandsCheck
                 if (kg < 1) Film("film-in", 0.1f);
                 Step(2.5f);
                 angler.Reel = true; Step(Dt); angler.Reel = false;
-                Step(kg < 1 ? 1.6f : 1);
-                Film(kg < 1 ? "film-one" : "film-both", 0.32f);
+                Step(kg < 1 ? 0.3f : 1.2f);
+                Film(kg < 1 ? "film-one" : "film-both", 0.45f);
             });
         (Wide, High, Columns) = (800, 600, 4);
     }

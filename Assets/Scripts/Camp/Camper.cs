@@ -45,6 +45,8 @@ public class Camper : MonoBehaviour
     /// The kept fish, the next to be cooked first: the stringer in the shallows shows them. Not the one half roasted.
     public IEnumerable<(float kg, string kind)> Bag => rested != null ? bag.Skip(1) : bag;
     public (float kg, string kind) TakeFish() { rested = null; return bag.Dequeue(); }
+    /// The same, with how far it was roasted if it was put down half done (null if raw), for the stone to go on from there.
+    public (float kg, string kind) TakeFish(out CookingSim was) { was = rested; return TakeFish(); }
     public (float kg, string kind) NextFish => bag.Peek();
     public Kettle kettle { get; private set; }
     public HotStone stone { get; private set; }

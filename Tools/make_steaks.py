@@ -17,6 +17,7 @@ def body(kind):
     bpy.ops.import_scene.fbx(filepath=f'{src}/{kind}.fbx')
     o = bpy.data.objects[f'{kind}_LOD0']
     for m in list(o.modifiers): o.modifiers.remove(m)  # its rest shape
+    if o.data.shape_keys: o.shape_key_clear()  # its mouth and gills move by shape keys: kept, they undid every later change (a decimate would not apply)
     me = o.data.copy(); me.transform(o.matrix_world)
     return me
 
@@ -44,24 +45,34 @@ def steak(me, at, thick, real, gut, name):
     if gut > 0:
         # The gut cavity: an oval low in the section, and a slot from it through the belly, so the flaps hang apart a little.
         cut = bpy.data.meshes.new('cavity'); cb = bmesh.new()
-        # One outline: the oval up to where the slot leaves it, down the slot through the belly skin, and back.
-        a, b, zc, gap = 0.22 * gut * W, 0.22 * H * (0.6 + 0.4 * gut), z0 + 0.25 * H, 0.08 * W * (0.5 + 0.5 * gut)  # as narrow as in the photographs
+        # One outline: the oval up to where the slot leaves it, down the slot through the belly wall (about 1 cm of it), whose ends are rounded
+        # (the flaps of the photographs end round and a centimetre thick, nearly together, not in points), and back.
+        a, b = 0.22 * gut * W, 0.19 * H * (0.6 + 0.4 * gut)
+        zc, gap, r = z0 + 0.12 * H + b, 0.11 * W * (0.5 + 0.5 * gut), 0.09 * W
         t1 = math.pi - math.asin(min(0.99, gap / a))
         n = 48
         shape = [(cx + a * math.sin(t), zc + b * math.cos(t)) for t in (-t1 + 2 * t1 * k / n for k in range(n + 1))]
-        shape += [(cx + gap, z0 - 0.2 * H), (cx - gap, z0 - 0.2 * H)]
+        for side in (1, -1):  # right then left: down the slot wall, round the flap's end, out below the belly
+            arc = [(cx + side * (gap + r - r * math.cos(f * math.pi / 16)), z0 + r - r * math.sin(f * math.pi / 16)) for f in range(9)]
+            low = [(cx + side * (gap + r + W), z0 - 0.3 * H)]
+            shape += arc + low if side > 0 else (low + arc[::-1])
         A = [cb.verts.new((x, mid - 2 * half, z)) for x, z in shape]
         B = [cb.verts.new((x, mid + 2 * half, z)) for x, z in shape]
         cb.faces.new(A); cb.faces.new(B[::-1])
         for k in range(len(shape)): cb.faces.new((A[k], A[(k + 1) % len(shape)], B[(k + 1) % len(shape)], B[k]))
         bmesh.ops.triangulate(cb, faces=cb.faces[:], quad_method='BEAUTY', ngon_method='EAR_CLIP')
         bmesh.ops.recalc_face_normals(cb, faces=cb.faces); cb.to_mesh(cut); cb.free()
+        cut.materials.append(bpy.data.materials.get('lining') or bpy.data.materials.new('lining'))  # the gut's wall: its own dark lining in the picture
         co = bpy.data.objects.new('cavity', cut); bpy.context.scene.collection.objects.link(co)
-        m = o.modifiers.new('gut', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.object = co; m.solver = 'EXACT'; m.use_self = True; m.use_hole_tolerant = True
+        m = o.modifiers.new('gut', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.object = co; m.solver = 'EXACT'; m.use_self = True; m.use_hole_tolerant = True; m.material_mode = 'TRANSFER'
         bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.object.modifier_apply(modifier='gut')
         bpy.data.objects.remove(co)
         low = [v.co.z for v in o.data.vertices if abs(v.co.x - cx) < gap * 0.5]
         print('GUT', name, len(o.data.polygons), 'faces; section z', round(z0, 4), round(z0 + H, 4), 'x', round(cx, 4), 'W', round(W, 4), '; lowest in the slot', round(min(low), 4) if low else None, 'cavity bottom', round(zc - b, 4))
+    tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
+    if tris > 1500:  # before the rim is rounded: decimated after it, the rim came out in dark teeth
+        d = o.modifiers.new('d', 'DECIMATE'); d.ratio = 1500 / tris
+        bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.object.modifier_apply(modifier='d')
     # Into metres, its middle at the origin, the thickness along x: the fish's length (y here) becomes x, its width (x) becomes y, height stays z
     # (Blender z is Unity y; the export flips the rest as the chunks' were).
     scale = real / full
@@ -69,10 +80,12 @@ def steak(me, at, thick, real, gut, name):
     o.data.transform(Matrix.Scale(scale, 4))
     o.data.transform(Matrix.Rotation(-math.pi / 2, 4, 'Z'))
     bm = bmesh.new(); bm.from_mesh(o.data); bm.normal_update()
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0002)  # welded: the cut left slivers along the rim
     bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method='BEAUTY', ngon_method='BEAUTY')
+    bm.normal_update()
     cap = lambda f: abs(f.normal.x) > 0.9 and abs(abs(sum(v.co.x for v in f.verts) / 3) - thick / 2) < 0.002
     rim = [e for e in bm.edges if len(e.link_faces) == 2 and cap(e.link_faces[0]) != cap(e.link_faces[1])]
-    bmesh.ops.bevel(bm, geom=rim, offset=0.0015, segments=2, affect='EDGES', profile=0.5)
+    bmesh.ops.bevel(bm, geom=rim, offset=0.002, segments=3, affect='EDGES', profile=0.5, clamp_overlap=True)
     # Only the steak itself: crumbs the cut left (a fin root, a sliver) go.
     parts, seen = [], set()
     for f in bm.faces:
@@ -88,12 +101,10 @@ def steak(me, at, thick, real, gut, name):
     bmesh.ops.delete(bm, geom=[f for part in parts[:-1] for f in part], context='FACES')
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     if volume(bm) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces[:])  # the fish's own winding came through the cuts inside out
+    bm.normal_update()
+    for f in bm.faces: f.smooth = abs(f.normal.x) < 0.9  # the wall and the rounded rim smooth, the cut faces flat
     bm.to_mesh(o.data); bm.free()
-    o.data.materials.clear(); o.data.materials.append(bpy.data.materials.get('steak') or bpy.data.materials.new('steak'))
-    tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
-    if tris > 2400:
-        d = o.modifiers.new('d', 'DECIMATE'); d.ratio = 2400 / tris
-        bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.object.modifier_apply(modifier='d')
+    bpy.context.view_layer.update()  # the bounding box (dimensions) is only measured anew then
     print('STEAK', name, sum(len(p.vertices) - 2 for p in o.data.polygons), 'triangles', tuple(round(d * 100, 1) for d in o.dimensions), 'cm')
     o['H'], o['W'], o['T'] = o.dimensions.z, o.dimensions.y, thick
     return o
@@ -155,7 +166,7 @@ def bite_once(o, deep, name, turn):
     cut.materials.append(bpy.data.materials.get('bite') or bpy.data.materials.new('bite'))
     co = bpy.data.objects.new('bite', cut); bpy.context.scene.collection.objects.link(co)
     b = o.copy(); b.data = o.data.copy(); b.name = b.data.name = name; bpy.context.scene.collection.objects.link(b)
-    if len(b.data.materials) < 2: b.data.materials.append(bpy.data.materials.get('bite') or bpy.data.materials.new('bite'))
+    if 'bite' not in [m.name for m in b.data.materials if m]: b.data.materials.append(bpy.data.materials.get('bite') or bpy.data.materials.new('bite'))
     m = b.modifiers.new('bite', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.object = co; m.solver = 'EXACT'; m.material_mode = 'TRANSFER'
     bpy.context.view_layer.objects.active = b; bpy.ops.object.select_all(action='DESELECT'); b.select_set(True); bpy.ops.object.modifier_apply(modifier='bite')
     bpy.data.objects.remove(co)
@@ -167,11 +178,14 @@ def bite_once(o, deep, name, turn):
 def lay_uv(o, slot, k):
     """Cut faces and bitten faces on the section's picture of this slot (u 0.5 wide, v below 0.5), the wall on its skin strip above."""
     bite = [i for i, m in enumerate(o.data.materials) if m and m.name.startswith('bite')]
+    lining = [i for i, m in enumerate(o.data.materials) if m and m.name.startswith('lining')]
     bm = bmesh.new(); bm.from_mesh(o.data); bm.normal_update()
     uv = bm.loops.layers.uv.verify()
     for f in bm.faces:
         if abs(f.normal.x) > 0.7:
             for l in f.loops: l[uv].uv = (0.25 + 0.5 * slot + l.vert.co.z * k, 0.25 + l.vert.co.y * k)
+        elif f.material_index in lining:  # the gut's wall: the dark lining patch in the picture's corner
+            for l in f.loops: l[uv].uv = (0.975 + 0.015 * (l.vert.co.x / o['T']), 0.015 + 0.01 * (l.vert.co.z * k))
         elif f.material_index in bite:  # the bitten face stands across the section: the flesh where it stood, spread over its depth
             for l in f.loops: l[uv].uv = (0.25 + 0.5 * slot + (l.vert.co.z + 0.4 * l.vert.co.x) * k, 0.25 + (l.vert.co.y + 0.4 * l.vert.co.x) * k)
         else:
@@ -200,7 +214,7 @@ def export(objs, path):
             sel.append(lo_)
     bpy.ops.object.select_all(action='DESELECT')
     for o in sel: o.select_set(True)
-    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False)
+    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='FACE', add_leaf_bones=False)
 
 def render(objs, path):
     """Grey form: from above at the cook's angle and from low at the side, under one soft light."""

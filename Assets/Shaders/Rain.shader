@@ -81,7 +81,7 @@ Shader "WildCamping/Rain"
                     if (p.y < m.x || c.y < m.y) return None();
                     float away = length(from), far = 1 - smoothstep(16, 28, away);
                     // One that falls right before the eye is wide, blurred and hardly there.
-                    return Line(p, _RainFall.xyz * own / 28, 0.001 + 0.0022 * b.y * b.y + 0.006 * saturate(1.6 - away), 0.1 * (0.35 + frac(b.y * 37.7)) * far, corner);
+                    return Line(p, _RainFall.xyz * own / 28, 0.001 + 0.0022 * b.y * b.y + 0.006 * saturate(1.6 - away), lerp(0.1, 0.26, smoothstep(2, 9, away)) * (0.35 + frac(b.y * 37.7)) * far, corner); // Line takes back what a pixel is wider than a drop: far off they were gone
                 }
                 if (_Kind == 1)
                 {

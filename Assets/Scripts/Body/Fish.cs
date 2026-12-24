@@ -153,7 +153,7 @@ public class Fish : MonoBehaviour
 
     /// `brown`: how far the water it is in is up and coloured (Spate.At): there it fades into brown, not the clear water's green.
     /// `bottom`: metres of water under the surface there; within about a metre and a half the bed shows through, and the fish fades into it.
-    /// `gleam`: how much brighter than its paint a flank turned to the light is just now; its scales are small mirrors.
+    /// `gleam`: how much brighter than its paint the body is just now, a flank turned to the light; the fins never are. Above about half it burns out to a white cut-out.
     public void Veil(float hidden, float brown, float bottom = 9, float gleam = 0)
     {
         veil = hidden;
@@ -161,7 +161,7 @@ public class Fish : MonoBehaviour
         (shownVeil, shownBrown, this.bottom, shownGleam) = (hidden, brown, bottom, gleam);
         Own();
         var into = Color.Lerp(Color.Lerp(Bed, Water, Mathf.InverseLerp(1.2f, 3, bottom)), Muddy, Mathf.Clamp01(brown * 1.5f));
-        for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint * tone, into, hidden) * ((1 + gleam) * bears));
+        for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint * tone, into, hidden) * ((thin[i] ? 1 : 1 + gleam) * bears));
     }
     /// How much of the light of sun and fire it keeps in the hands (Bounce).
     public float Bears

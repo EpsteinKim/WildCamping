@@ -23,7 +23,7 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 - "Spargel Zander Kartoffeln" by Benreis, https://commons.wikimedia.org/wiki/File:Spargel_Zander_Kartoffeln.JPG, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modified: the fried skin cropped, its relief, browning and shine taken apart into a pattern for cooked fish skin. (Camp/crisp_skin.png)
 성냥과 성냥갑(matchbox, match, matches_*)과 성냥 불꽃(matchflame_d): Tools/make_matches.py로 직접 만들었다.
 
-절벽: Poly Haven rock_face_01, rock_face_02, mountainside, CC0. Tools/make_cliff.py로 조립했다. 그 옆과 뒤는 Tools/make_cliff_back.py가 이어 붙인다. 폭포 둘레의 큰 바위(fall_wall.fbx)는 rock_face_01, rock_face_02와 Cover의 돌로 Tools/make_fall_wall.py가 짠다. 폭포 바위의 요철(fall_relief.png)은 북벽의 같은 스캔에서 Tools/make_fall_relief.py로 떴다. 피톤과 카라비너는 같은 스크립트가 만든다. 북벽의 벽 열네 장(Climb/Wall)도 같은 스캔으로 Tools/make_wall.py가 만든다. 북벽에서 손 닿는 바위의 살결(Climb/hold_d, hold_n, hold_m)은 ambientCG Rock043L, CC0. Tools/make_hold.py로 밝기를 고르고 높이와 거칠기를 한 장에 담았다.
+절벽: Poly Haven rock_face_01, rock_face_02, mountainside, CC0. Tools/make_cliff.py로 조립했다. 그 옆과 뒤는 Tools/make_cliff_back.py가 이어 붙인다. 손가락 폭 틈은 Tools/make_cliff_plate.py가 막는다. 벽을 오르는 몸의 바지와 재킷(Tools/make_trousers.py), 암벽화(Tools/make_shoe.py)는 직접 만들었다. 폭포 둘레의 큰 바위(fall_wall.fbx)는 rock_face_01, rock_face_02와 Cover의 돌로 Tools/make_fall_wall.py가 짠다. 폭포 바위의 요철(fall_relief.png)은 북벽의 같은 스캔에서 Tools/make_fall_relief.py로 떴다. 피톤과 카라비너는 같은 스크립트가 만든다. 북벽의 벽 열네 장(Climb/Wall)도 같은 스캔으로 Tools/make_wall.py가 만든다. 북벽에서 손 닿는 바위의 살결(Climb/hold_d, hold_n, hold_m)은 ambientCG Rock043L, CC0. Tools/make_hold.py로 밝기를 고르고 높이와 거칠기를 한 장에 담았다.
 
 물가(떠밀려 온 나무와 나뭇결, 조약돌): Tools/make_shore.py로 직접 만들었다. 조약돌의 겉은 바닥 재질의 rock(rock_boulder_dry)이다.
 
@@ -167,4 +167,4 @@ Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈�
 
 온천: 장화는 Poly Haven rubber_boots, CC0. 돌이 된 숟가락은 위의 wooden_spoon을 다시 썼다. 다리, 가지, 실, 찌는 직접 만들었다(Tools/make_spring.py). 물, 김, 광물 껍질, 웅덩이 모양은 직접 만들었다(SpringBuilder). 물과 바위 셰이더는 HDRP의 Lit을 Tools/make_stream_shader.py로 고친 것이다, Unity Companion License.
 
-물가의 풀(갈대, 사초, 수련, 가래, 물속 풀): ambientCG (ambientcg.com)의 Foliage001(잎), Foliage002(갈대 이삭), LeafSet022(가래 잎) 사진, CC0. 줄기, 수련 잎과 꽃, 모양과 거리별 모델은 Tools/make_shallows.py로 직접 만들었다. 물풀 셰이더는 HDRP의 Lit을 Tools/make_foliage_shader.py와 Tools/make_shallows_shader.py로 고친 것이다, Unity Companion License. 가라앉은 나무와 속이 빈 바위는 위의 모델을 다시 썼다.
+물가의 풀(갈대, 사초, 수련, 가래, 물속 풀): 갈대와 사초의 잎은 Wikimedia Commons의 W.carter, New reeds at Broälven Nature Reserve 2, 갈대 이삭은 AnRo0002, 20150316Phragmites australis1과 2, 모두 CC0. 가래 잎은 ambientCG (ambientcg.com)의 LeafSet022, CC0. 줄기, 수련 잎과 꽃, 모양과 거리별 모델은 Tools/make_shallows.py로 직접 만들었다. 물풀 셰이더는 HDRP의 Lit을 Tools/make_foliage_shader.py와 Tools/make_shallows_shader.py로 고친 것이다, Unity Companion License. 가라앉은 나무와 속이 빈 바위는 위의 모델을 다시 썼다.

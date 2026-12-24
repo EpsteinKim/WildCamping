@@ -82,6 +82,7 @@ public static class TreeCheck
     {
         Remake();
         Open();
+        foreach (var s in Object.FindObjectsByType<Shallows>(FindObjectsSortMode.None)) { s.plants = ShallowsBuilder.Plants(); s.Sow(); }
         var lines = File.ReadAllLines("Logs/trees/eyes.txt").Where(l => l.Trim() != "").ToArray();
         foreach (var w in lines.Where(l => l[0] == '+').Select(l => l.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries)))
         {

@@ -102,9 +102,11 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
 #ifdef STANDS_IN_WATER
     float3 tone = 1; // a bed of reeds is one plant and never dry: patches of straw and mint ran through it, and lily leaves went orange
 #else
-    // Fresh in some places, dry in others, by the stride and by the stone's throw: one picture for a whole meadow looked dyed.
+    // Every tuft its own green, olive, straw or blue, and more straw in some places than in others: of one lime it was an artificial lawn. Photographs of alpine meadows in the sun have red to green .7 to 1.1, blue to green .23 to .49.
     float2 lies = GetAbsolutePositionWS(posInput.positionWS).xz;
-    float3 tone = lerp(float3(0.66, 0.98, 0.72), float3(1.2, 1.06, 0.9), smoothstep(0.25, 0.75, WindNoise(lies / 11) * 0.6 + WindNoise(lies / 2.3) * 0.4));
+    float own = WindHash(GetAbsolutePositionWS(GetObjectToWorldMatrix()._m03_m13_m23).xz);
+    float3 tone = lerp(float3(0.7, 0.98, 0.68), float3(1.35, 1.06, 0.95), smoothstep(0.25, 0.75, WindNoise(lies / 11) * 0.45 + WindNoise(lies / 0.5) * 0.55));
+    tone *= lerp(1, float3(0.86, 0.97, 1.3), smoothstep(0.65, 0.8, own)) * lerp(0.8, 1.2, frac(own * 57.3));
     tone = lerp(1, tone, saturate(4 - 4 * surfaceData.baseColor.b / max(surfaceData.baseColor.g, 0.01))); // no petal is dyed
 #endif
     // Water fills what made it pale: rained on, grass is darker and of a slightly deeper green, and straw goes a dull greyish brown; deepened like the green it glowed orange in all the grey. No gloss: over whole blades it mirrored the white sky, like frost.
@@ -119,7 +121,7 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     float4x4 stands = GetObjectToWorldMatrix();
     foot = 1 - smoothstep(0.005, 0.05, dot(input.positionRWS - stands._m03_m13_m23, normalize(stands._m01_m11_m21)));
     float3 blade = max(surfaceData.baseColor, 0.002);
-    surfaceData.baseColor = lerp(blade, (IN_THE_WOOD ? float3(0.028, 0.022, 0.014) : float3(0.032, 0.047, 0.014)) * lerp(1, 0.7, _Wetness) * clamp(Luminance(blade) / 0.035, 0.4, 1.8), foot); // each blade keeps its own light and dark, or the foot is a flat blot
+    surfaceData.baseColor = lerp(blade, (IN_THE_WOOD ? float3(0.028, 0.022, 0.014) : float3(0.036, 0.045, 0.015)) * lerp(1, 0.7, _Wetness) * clamp(Luminance(blade) / 0.035, 0.4, 1.8), foot); // each blade keeps its own light and dark, or the foot is a flat blot
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / blade;
 #endif
     }

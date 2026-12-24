@@ -922,7 +922,7 @@ public static partial class WalkCheck
     public static void SecondEveningBare() => Second(0);
     static void Second(int guided)
     {
-        Vector3 fire = Evening(19.2f, guided), bank = Bank, pile = camper.woodpile.position;
+        Vector3 fire = Evening(20.2f, guided), bank = Bank, pile = camper.woodpile.position;
         string shot = guided == 0 ? "s-bare-" : "s";
         Keep("ate", "bait", "slept");
         foreach (var key in new[] { "fed", "night", "bed", "woke", "light here", "cook here" }) Hint.First(key);

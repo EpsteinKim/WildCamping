@@ -324,7 +324,7 @@ public partial class Guide : MonoBehaviour
         return new Goals.Now
         {
             fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, way = (int)angler.Way, lost = angler.Way == Tackle.Lure && angler.Bare, spares = angler.Spares, nymph = angler.Nymph, cast = kept.cast |= angler.LineOut && (angler.Way == Tackle.Fly || angler.InWater), afloat = angler.LineOut && !angler.Aground && home <= 1, shallow = angler.TooShallow, away = away = !Rower.Under && !atBrook && Inland(), dry = angler.Aground, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
-            ate = kept.ate, bait = kept.bait |= thrown && !angler.LineOut && (all.Count > caught || soaked > Patience), baited = Baited || thrown && angler.LineOut, worm = pouch && (pouch.Has(Food.Worm) || pouch.Has(Food.Caddis) || pouch.Has(Food.Hopper) || pouch.Has(Food.Scrap)), slept = kept.slept,
+            ate = kept.ate, bait = kept.bait |= thrown && !angler.LineOut && (all.Count > caught || soaked > Patience) || angler.Way != Tackle.Float && angler.LineOut, baited = Baited || thrown && angler.LineOut, worm = pouch && (pouch.Has(Food.Worm) || pouch.Has(Food.Caddis) || pouch.Has(Food.Hopper) || pouch.Has(Food.Scrap)), slept = kept.slept,
             rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under && angler.LineOut, aboard = Rower.Under, rowing = Rower.Under && Rower.Under.Stowed < 1, moored = Rower.Under && Rower.Under.Sim.Anchor != null, over = Rower.Under && Over(Rower.Under.Sim.At), lamp = lantern && lantern.Busy ? 1 : Lamplight.Set ? 2 : 0, night = Day.Hour is > 19.5f or < 4.5f, brook = far < 25, riffle = far >= 25 && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6, camp = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 40 * 40, slung = rods && rods.Slung > 0,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
             ground = Brief(Grounds.Name(Grounds.Now)),
@@ -761,7 +761,7 @@ public partial class Guide : MonoBehaviour
         var p = new Vector2(wide / 2 + v.x / Mathf.Max(ahead, 0.01f) * scale, high / 2 - v.y / Mathf.Max(ahead, 0.01f) * scale);
         bool seen = ahead > 0.5f && p.x > rim && p.x < wide - rim && p.y > rim && p.y < high * 0.72f;
         // The camp and the boat are seen as soon as one is near them. A thing that is wanted has its outline then, but not behind one's back: two steps from the fire nothing said where the lantern stood.
-        float alpha = (s.goal ? !seen && InCamp(s.name) ? 1 : Mathf.InverseLerp(3, 5, far) : first ? Mathf.InverseLerp(Near, Near + 4, far) : Mathf.InverseLerp(25, 40, far)) * calm, shade = alpha;
+        float alpha = (s.goal ? !seen && InCamp(s.name) && Vector3.Angle(eye.forward, mark - eye.position) > 35 ? 1 : Mathf.InverseLerp(3, 5, far) : first ? Mathf.InverseLerp(Near, Near + 4, far) : Mathf.InverseLerp(25, 40, far)) * calm, shade = alpha;
         // The others are faint until one looks at them; the shade behind them is not, or on grass at noon they could not be read.
         if (!first) alpha *= Mathf.Lerp(0.5f, 1, Mathf.Max(look, Mathf.InverseLerp(14, 10, Vector3.Angle(Vector3.back, v))));
         if (alpha <= 0 || !first && look > 0 && placed.Count >= 3) return; // room for two things that lie nearer
@@ -827,7 +827,7 @@ public partial class Guide : MonoBehaviour
         told.Clear();
         if (look > 0 && Wanted is { } first) One(Name(first), first.transform.position, look); // before what only happens to be nearer
         var noted = Glow.Noted;
-        foreach (var n in noted) if (Mathf.Max(look, n.called) is > 0 and var seen && (n.called > 0 || Foremost(noted, n.name, Rank(n.at))) && (n.at - eye.position).sqrMagnitude < Far * Far) One(n.name, n.at + Vector3.up * (n.tall > 0 ? n.tall + n.radius : 0), seen, n.called > 0);
+        foreach (var n in noted) if (n.name != null && Mathf.Max(look, n.called) is > 0 and var seen && (n.called > 0 || Foremost(noted, n.name, Rank(n.at))) && (n.at - eye.position).sqrMagnitude < Far * Far) One(n.name, n.at + Vector3.up * (n.tall > 0 ? n.tall + n.radius : 0), seen, n.called > 0);
         if (look <= 0) return;
         // From farther off the camp is one name: twelve lay over one another before the tent, and what was looked for among them. What the task is about has its mark.
         if ((camper.fire.transform.position - eye.position).sqrMagnitude is > Wide * Wide and < Far * Far) One("야영지", camper.fire.transform.position + Vector3.up, look);

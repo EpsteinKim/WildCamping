@@ -212,7 +212,7 @@ public class Camper : MonoBehaviour
         if (use && meal < 0 && sit is 0 or 1) { if (chore) chore.Use(spot); else Use(spot); }
         foreach (var c in chores) c.Tick(dt, new Chore.Press { spot = spot, hold = turn, leave = leave, pouch = tab, flask = thermos, push = push, roll = roll });
 
-        warming.Tick(dt, seat && sit == 1 && (fire.transform.position - eye.position).sqrMagnitude < 9 && fire.Sim.Lit && Warmth.ColdAt(eye.position.y) > 0.1f && HandsFree && !(angler && angler.Thrown), eye, fire, Held);
+        warming.Tick(dt, seat && sit == 1 && (fire.transform.position - eye.position).sqrMagnitude < 9 && Chilly && HandsFree && !(angler && angler.Thrown), eye, fire, Held);
         if (log) Carry(dt); else bow = Mathf.MoveTowards(bow, 0, dt / 0.8f);
         if (!log && given > 0) { given -= dt; Held[0] ??= underLog; Held[1] ??= onLog; }
         if (Cooking != null) Roast(dt, turn, push, spot && spot.kind == CampSpot.Kind.Fire);
@@ -249,7 +249,7 @@ public class Camper : MonoBehaviour
             CampSpot.Kind.Fire when fire.Sim.Low => (Bare ? "장작이 거의 다 탔습니다. 도끼로 통나무를 쪼개 넣으세요" : "장작이 거의 다 탔습니다. 장작더미에서 가져와 넣으세요") + (bag.Count > 0 ? "   " + Roasting : seat ? "   E  일어나기" : ""),
             CampSpot.Kind.Fire when bag.Count > 0 => Roasting,
             CampSpot.Kind.Wood => Bare ? "장작더미가 비었습니다. 도끼로 통나무를 쪼개면 다시 쌓입니다" : bag.Count > 0 && !fire.Sim.Lit && fire.Sim.Logs.Count == 0 ? "E  장작 들기. 모닥불에 넣고 불을 붙이면 물고기를 굽습니다" : "E  장작 들기",
-            CampSpot.Kind.Seat => "E  앉기",
+            CampSpot.Kind.Seat => Chilly && (fire.transform.position - spot.transform.position).sqrMagnitude < 9 ? "E  앉기. 앉으면 불에 손을 녹입니다" : "E  앉기",
             _ => seat ? "E  일어나기" : "",
         };
     }
@@ -308,6 +308,8 @@ public class Camper : MonoBehaviour
     }
 
     /// Too low to cook on wherever the stick is held: it wants wood.
+    /// Cold enough to hold the hands to the fire, and it burns.
+    bool Chilly => fire.Sim.Lit && Warmth.ColdAt(eye.position.y) > 0.1f;
     bool Dying => fire.Sim.Flame < 0.15f && fire.Sim.Coals < 0.5f;
 
     /// There is kindling under the logs or in the pouch.

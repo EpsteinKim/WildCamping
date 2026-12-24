@@ -47,7 +47,8 @@ public class Midges : Creature
             // Without the sun on them they are seen only before the sky, as one finds them in life: one that has a hill behind it is let go, and another dances where none is.
             // The first keeps near enough to be found without searching.
             stays[c] -= dt;
-            bool lost = away > (c == 0 && !hatch ? 26 : reach[c]) || drowned[c] && !byLamp && stays[c] < 0 || c == 0 && (byLamp != atLamp || byLamp && Flat(middle[c], lamp.Value) > 4);
+            bool lost = away > (c == 0 && !hatch ? 26 : reach[c]) || reach[c] > 26 && away < 14 || // the high one is over the head of who comes near: one dances low before them instead
+                 drowned[c] && !byLamp && stays[c] < 0 || c == 0 && (byLamp != atLamp || byLamp && Flat(middle[c], lamp.Value) > 4);
             if (hatch && shown[c] > 0.5f) Over.Add(middle[c]);
             if (lost && shown[c] <= 0 && much > 0 && (look[c] -= dt) < 0) 
             {
@@ -79,7 +80,7 @@ public class Midges : Creature
             if (shown[c] < 0.3f) continue;
             // Named for the guide (V), and outlined with its name for a while once the hint has spoken of it, and again whenever a new one is first seen.
             float round = wide + 0.1f + 0.3f * bend * wind.magnitude;
-            Glow.Note("날벌레 떼", heart, round, 0.5f, Mathf.Max(0, tall * 0.48f - round), Mathf.Clamp01(Mathf.Min(w.Now - called[c], called[c] + 10 - w.Now)));
+            Glow.Note(drowned[c] ? null : "날벌레 떼", heart, round, 0.5f, Mathf.Max(0, tall * 0.48f - round), Mathf.Clamp01(Mathf.Min(w.Now - called[c], called[c] + 10 - w.Now)));
             // Not before the first fish is kept: the journey begins in a hatch, and the float is learned first. The notebook writes the hatch down (Met).
             if (told[c] && Hint.Told("hatch") || shown[c] < 0.6f || away > 14 || drowned[c] || !hatch && !(c == 0 && atLamp) || !Hint.Told("notebook") || !w.InView(heart, 0.5f)) continue;
             (told[c], called[c]) = (true, w.Now);
@@ -122,10 +123,11 @@ public class Midges : Creature
         // From the camp the water is too far for that, and none was to be seen all evening: there one stands higher over the near water, like smoke before the sky, as they do in life.
         for (int i = 0; i < 8; i++)
         {
-            var p = w.Feet + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(12f + 2 * i, 16f + 2 * i); // the nearest water first
+            float far = Random.Range(16f + 2 * i, 20f + 2 * i); // the nearest water first
+            var p = w.Feet + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * far;
             float still = Wildlife.Still(p);
             if (w.GroundAt(p) - still > -0.5f || Wildlife.Kind(p) == 0 || Flat(p, middle[3 - c]) < 6) continue;
-            for (float up = 0.9f; up < 7; up += dim ? 1 : 9)
+            for (float up = 0.9f; up < far / 4; up += dim ? 1 : 99) // and not above the picture
                 if (!dim || !Hill(new Vector3(p.x, still + up, p.z))) { (reach[c], told[c]) = (42, false); return new Vector3(p.x, still + up + (dim ? 1.2f : 0), p.z); } // all of it over the ridge
         }
         return null;

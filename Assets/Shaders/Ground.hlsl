@@ -91,8 +91,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float poor = w[1]; // a third in the open, where the grass stands thin (FloorBuilder.Paint): below, only more than that frays, or whole slopes were spotted like a leopard
     UNITY_BRANCH if (min(w[0], w[1]) > 0.01 && away < 300)
     {
-        float both = w[0] + w[1], share = w[1] / both, fringe = Spots(p.xz, 1.3, pixel) * 0.6 + Spots(p.zx, 0.35, pixel) * 0.4;
-        share = saturate((share - 0.5 + (fringe - 0.5) * 1.5 * saturate((share - 0.42) * 6)) * 2.2 + 0.5);
+        float both = w[0] + w[1], share = w[1] / both, fringe = Spots(p.xz, 1.3, pixel) * 0.45 + Spots(p.zx, 0.35, pixel) * 0.3 + Spots(p.xz + 7.3, 0.09, pixel) * 0.25; // the smallest are single tufts and handfuls of needles: the last half metre thins out
+        share = saturate((share - 0.5 + (fringe - 0.5) * 1.9 * saturate((share - 0.42) * 6)) * 1.8 + 0.5);
         w[1] = both * share; w[0] = both - w[1];
     }
     UNITY_BRANCH if (min(w[0], w[3]) > 0.01 && p.y > 20 && away < 600) // and the last stones of a fan lie singly in the turf
@@ -124,12 +124,23 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     {
         looks[0] = Flat(_Splat0, _Normal0, _Mask0, 2.4, min(soilLevel, 2), bent, dx, dy);
         // Level ground keeps the wet and stays green, a slope is last year's straw. Far off neither: the tints of the slopes are set there.
-        float damp = lerp(smoothstep(0.93, 0.99, lie.y), 0.5, smoothstep(60, 200, away));
+        // By the smoothed normal and frayed: the slope of the bare height map turns at every cell, and green met brown along straight lines.
+        float4 tuft = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, q / 6.1, dx.xz / 6.1, dy.xz / 6.1);
+        float high = looks[0].mask.b, close = 1 - smoothstep(25, 70, away);
+        float damp = lerp(smoothstep(0.91, 1, n.y + (tuft.r + near.g - 1) * 0.07 + (high - 0.5) * 0.04), 0.5, smoothstep(60, 200, away));
         // Worn to the earth in places, and straw-coloured round them.
-        float worn = smoothstep(0.56, 0.74, near.b * 0.75 + wide.r * 0.25 + 0.4 * poor + (looks[0].mask.b - 0.5) * 0.12 + (0.5 - damp) * 0.16);
+        float worn = smoothstep(0.56, 0.74, near.b * 0.75 + wide.r * 0.25 + 0.4 * poor + (tuft.b - 0.5) * 0.3 + (high - 0.5) * 0.12 + (0.5 - damp) * 0.16);
         looks[0].colour = lerp(looks[0].colour, Grey(looks[0].colour) * float3(1.25, 0.95, 0.62), worn * 0.45);
-        looks[0].colour = lerp(Grey(looks[0].colour).xxx, looks[0].colour, 0.88) * _DiffuseRemapScale0.rgb * lerp(float3(1, 1.03, 0.8), float3(0.8, 0.92, 0.64), saturate(wide.g * 1.6 + near.r * 0.8 - 0.7)) * lerp(float3(1.1, 0.97, 1), float3(0.84, 1.06, 0.9), damp); // as light as before
-        looks[0].colour *= lerp(float3(0.72, 0.74, 0.66), 1, smoothstep(22, 50, away)); // between standing blades (GroundCover) it lies in their shade; further off its colour stands for theirs
+        looks[0].colour = max(0, lerp(Grey(looks[0].colour).xxx, looks[0].colour, lerp(0.88, 1.2, close))) * _DiffuseRemapScale0.rgb * lerp(float3(1, 1.03, 0.8), float3(0.8, 0.92, 0.64), saturate(wide.g * 1.6 + near.r * 0.8 - 0.7)) * lerp(float3(1.1, 0.97, 1), float3(0.84, 1.06, 0.9), damp); // as light as before
+        UNITY_BRANCH if (close > 0)
+        {
+            // Tools/make_turf.py: lit tips over dark hollows, or it was felt, and brighter than the blades that stand in it. More dead stalks in some places than in others.
+            float3 turf = looks[0].colour * (0.25 + 1.45 * high);
+            turf = lerp(turf, Grey(turf) * float3(1.6, 1.25, 0.68), saturate((tuft.a - 0.5) * 3 + 0.3 + (high - 0.5)) * (1 - 0.6 * damp) * 0.45);
+            looks[0].colour = lerp(looks[0].colour, turf, close);
+            looks[0].slope = lerp(looks[0].slope, looks[0].slope * 1.3 + float3(tuft.r - tuft.a, 0, tuft.b - tuft.g) * 0.5, close);
+        }
+        looks[0].colour *= lerp(float3(0.53, 0.54, 0.44), 1, smoothstep(22, 50, away)); // between standing blades (GroundCover) it lies in their shade; further off its colour stands for theirs
         // Where none stand any more (GroundCover.Reach) the ground has to look like them, up to where a tuft is smaller than a pixel.
         float stand = smoothstep(36, 58, away) * (1 - 0.6 * smoothstep(250, 600, away));
         UNITY_BRANCH if (stand > 0)

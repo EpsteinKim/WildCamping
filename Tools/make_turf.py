@@ -1,136 +1,143 @@
-"""Blender: short turf for GroundCover, as pictures of a strip of grass (turf_d.png, turf_n.jpg) on small leaning cards with a few real blades between, in three kinds: short, tall with last year's stalks, both closed over two metres, and a single tuft for the sides of paths, the rim of gravel and the wood.
-blender --factory-startup -b -P Tools/make_turf.py -- Assets/Art/Cover [picture.jpg]"""
-import bpy, sys, os, math
+"""Mountain turf seen from straight above, planted blade by blade at its true size and rendered to a picture that repeats every 2.4 m.
+Tools/blender.sh --factory-startup -b -P Tools/make_turf.py -- <folder>   writes colour, normal and height there
+python3 Tools/make_turf.py <folder>                                        packs them into Assets/Art/Ground/grass_{d,n,m}.jpg (needs PIL, numpy)
+Colours: no light in them; the means are those of the picture before, so that far slopes keep their tone."""
+import math, sys, os
 import numpy as np
-from mathutils import Vector
-args = sys.argv[sys.argv.index('--') + 1:]; out = os.path.abspath(args[0]); scene = bpy.context.scene
-for o in list(bpy.data.objects): bpy.data.objects.remove(o)
-WIDE, HIGH, ROWS, TUFTS = 1.2, .3, 4, 8  # metres of one strip; four strips above one another; tufts side by side in each
 
-# Albedo, linear: where the blade leaves the ground, its middle, its tip.
-GREENS = [((.065, .065, .028), (.044, .090, .018), (.080, .125, .032)), ((.07, .065, .03), (.060, .104, .022), (.115, .135, .045)), ((.052, .056, .026), (.032, .070, .018), (.056, .098, .026)), ((.08, .072, .034), (.080, .108, .028), (.17, .145, .06))]
-STRAW = ((.12, .085, .045), (.24, .175, .095), (.30, .235, .14)); SEED = ((.27, .20, .11), (.36, .28, .165), (.43, .35, .215))  # ripe heads are the palest thing in a meadow
-THATCH = ((.030, .022, .013), (.085, .060, .033), (.15, .11, .062))
+T, N = 2.4, 2048
+MEAN = (0.0686, 0.0761, 0.0282)
 
-def blade(rng, x, y, high, wide, way, bend, colour, steps):
-    """One bent blade: points, faces of a ribbon whose flat side looks to -y, a colour per point."""
-    pts, cols = [], []; p = np.array([x, y, -.01]); e = math.pi / 2; w = np.array([math.cos(way), math.sin(way) * .6, 0]); tone = rng.uniform(.75, 1.2)
-    for i in range(steps + 1):
-        t = i / steps; half = wide / 2 * (1 - t ** 2.2) ** .8 + .00025; d = np.array([math.cos(e) * w[0], math.cos(e) * w[1], math.sin(e)]); s = np.array([d[2], 0, -d[0]]); s /= np.linalg.norm(s) + 1e-9
-        k = np.array(colour[0]) * (1 - min(1, t * 3)) + np.array(colour[1]) * min(1, t * 3) if t < .5 else np.array(colour[1]) * (2 - 2 * t) + np.array(colour[2]) * (2 * t - 1)
-        for q in (-1, 1): pts.append(p + s * half * q); cols.append(np.append(k * tone * (.92 + .16 * (q > 0)), 1))
-        p = p + d * high / steps; e -= bend / steps * (1 + t)
-    return pts, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(steps)], cols
+def noise(rng, cells, x, y, octaves=3):
+    """Cloudy, repeats after T, about -1..1."""
+    total, amp = 0, 1
+    for o in range(octaves):
+        c = cells * 2 ** o; g = rng.uniform(-1, 1, (c, c)); u, v = x / T * c, y / T * c
+        i, j = np.floor(u).astype(int), np.floor(v).astype(int); f, h = u - i, v - j; f, h = f * f * (3 - 2 * f), h * h * (3 - 2 * h)
+        at = lambda a, b: g[(j + b) % c, (i + a) % c]
+        total = total + amp * ((at(0, 0) * (1 - f) + at(1, 0) * f) * (1 - h) + (at(0, 1) * (1 - f) + at(1, 1) * f) * h); amp *= 0.55
+    return total
 
-def strip(rng, kind):
-    v, f, c = [], [], []; foot = np.random.default_rng(kind + 70)
-    count, low, top, straw, lie = ((640, .06, .17, .07, .7), (560, .10, .27, .12, .6), (230, .05, .19, .45, 1.1), (440, .08, .22, .14, .8))[kind]
-    for _ in range(count):
-        tuft = int(rng.integers(TUFTS)); off = float(np.clip(rng.normal(0, .3), -.8, .8)); x = (tuft + .5 + off * .42) * WIDE / TUFTS; y = rng.uniform(0, .12); clump = (.65 + .35 * math.sin(tuft * 2.4 + kind)) * (1 - .5 * off * off); high = rng.uniform(low, top) * clump; dead = rng.random() < straw
-        p, g, k = blade(rng, x, y, high, rng.uniform(.0014, .0032), (0 if rng.normal(off, .35) > 0 else math.pi) + rng.uniform(-.8, .8), (rng.uniform(.1, lie) + abs(off) * .9) * (1.5 if dead else 1), STRAW if dead else GREENS[int(rng.integers(4))], 6)
-        # Seen from above the foot of a tuft is round: what stands at its sides comes out of the ground further back. All from one line, or from under the ground, cards looked cut off with scissors.
-        rise = .008 + .075 * off * off + foot.uniform(0, .014); shade = 1 - .3 * y / .12; b = len(v); f += [tuple(b + i for i in q) for q in g]; c += [np.append(q[:3] * shade * (.45 + .55 * min(1, max(0, z[2]) / .05)), 1) for q, z in zip(k, p)]; v += [q + np.array([0, 0, rise]) for q in p]
-    for _ in range(count // 3):  # last year's leaves hang round it, curled down to the ground
-        off = float(np.clip(foot.normal(0, .38), -.95, .95)); x = (int(foot.integers(TUFTS)) + .5 + off * .42) * WIDE / TUFTS; long = foot.uniform(.02, .06)
-        p, g, k = blade(foot, x, foot.uniform(-.01, .03), long, foot.uniform(.0014, .003), (0 if foot.normal(off, .3) > 0 else math.pi) + foot.uniform(-.8, .8), foot.uniform(1, 2.1), THATCH, 5); rise = .004 + .075 * off * off + foot.uniform(0, .016)
-        b = len(v); v += [np.array([q[0], q[1], max(-.008, q[2] + rise)]) for q in p]; f += [tuple(b + i for i in q) for q in g]; c += k
-    if kind in (1, 3):  # stalks with seeds, most of them last year's
-        for _ in range(26 if kind == 3 else 9):
-            x = (rng.integers(TUFTS) + rng.uniform(.4, .6)) * WIDE / TUFTS; high = rng.uniform(.17, .275); lean = rng.uniform(-.35, .35); way = 0 if lean > 0 else math.pi; colour = STRAW if rng.random() < .7 else GREENS[3]
-            p, g, k = blade(rng, x, .0, high, .0019, way, abs(lean), colour, 6); b = len(v); v += p; f += [tuple(b + i for i in q) for q in g]; c += k
-            top_ = (p[-1] + p[-2]) / 2; d = top_ - (p[-3] + p[-4]) / 2; d /= np.linalg.norm(d)
-            long = rng.uniform(.05, .075)
-            for j in range(22):  # a loose spindle, widest below its middle
-                t = j / 22; at = top_ - d * long * t; p, g, k = blade(rng, at[0], at[1] - .001, rng.uniform(.008, .013) * (.5 + 1.1 * math.sin(math.pi * min(1, t * .8 + .1))), .0032, 0 if j % 2 else math.pi, .5, SEED, 2)
-                p = [q + np.array([0, 0, at[2] + .01]) for q in p]; b = len(v); v += p; f += [tuple(b + i for i in q) for q in g]; c += k
-    return v, f, c
+def plant():
+    rng = np.random.default_rng(4)
+    seeds = [np.random.default_rng(s) for s in range(20, 26)]
+    state = [s.bit_generator.state for s in seeds]
+    def field(k, cells, x, y, o=3): seeds[k].bit_generator.state = state[k]; return noise(seeds[k], cells, x, y, o)
+    ground = lambda x, y: 0.012 * field(0, 6, x, y) + 0.004 * field(1, 40, x, y, 2)
+    lush = lambda x, y: field(2, 5, x, y)        # green against last year's straw
+    thin = lambda x, y: field(3, 17, x, y)       # high: the earth shows, in spots of a hand: larger ones showed the repeat
+    mossy = lambda x, y: field(4, 11, x, y)
+    verts, faces, cols, n0 = [], [], [], 0
 
-def paint(name, value):
-    m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); e, o = t.nodes.new('ShaderNodeEmission'), t.nodes.new('ShaderNodeOutputMaterial'); t.links.new(e.outputs[0], o.inputs[0])
-    if value == 'colour': a = t.nodes.new('ShaderNodeVertexColor'); a.layer_name = 'Col'; t.links.new(a.outputs[0], e.inputs[0])
-    else:  # the bare side the camera sees, as a normal picture
-        a, s = t.nodes.new('ShaderNodeVertexColor'), t.nodes.new('ShaderNodeSeparateColor'); a.layer_name = 'Lie'; t.links.new(a.outputs[0], e.inputs[0]); t.nodes.remove(s)
-    return m
-colour, lie = paint('colour', 'colour'), paint('lie', 'lie'); strips = []
-for kind in range(ROWS):
-    rng = np.random.default_rng(kind + 7); v, f, c = strip(rng, kind); m = bpy.data.meshes.new('strip'); m.from_pydata([tuple(p + np.array([0, 0, kind * HIGH + .012])) for p in v], [], f)
-    a, b = m.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'), m.color_attributes.new('Lie', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.array(c).ravel()); turn = np.repeat(rng.uniform(-.45, .45, len(v) // 2 + 1), 2)[:len(v)] + np.tile([-.25, .25], len(v) // 2)
-    b.data.foreach_set('color', np.stack([turn * .5 + .5, np.full(len(v), .5), np.sqrt(np.clip(1 - turn ** 2, 0, 1)) * .5 + .5, np.ones(len(v))], -1).ravel())
-    m.materials.append(colour); o = bpy.data.objects.new('strip', m); scene.collection.objects.link(o); strips.append(o)
-cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); scene.collection.objects.link(cam); scene.camera = cam; cam.data.type = 'ORTHO'; cam.data.ortho_scale = WIDE; cam.location = (WIDE / 2, -3, ROWS * HIGH / 2); cam.rotation_euler = (math.pi / 2, 0, 0)
-scene.render.engine = 'CYCLES'; scene.cycles.device = 'CPU'; scene.cycles.samples = 32; scene.render.film_transparent = True; scene.render.resolution_x = scene.render.resolution_y = 2048
-def shoot(transform):
-    scene.view_settings.view_transform = transform; scene.render.filepath = f'{bpy.app.tempdir}/turf.png'; bpy.ops.render.render(write_still=True); i = bpy.data.images.load(scene.render.filepath, check_existing=False); a = np.empty(2048 * 2048 * 4, np.float32); i.pixels.foreach_get(a); return a.reshape(2048, 2048, 4)
-def save(name, a, fmt):
-    j = bpy.data.images.new(name, 2048, 2048, alpha=True); j.pixels.foreach_set(np.clip(a, 0, 1).astype(np.float32).ravel()); j.file_format = fmt; j.filepath_raw = f'{out}/{name}'; j.save(quality=92) if fmt == 'JPEG' else j.save()
-def spread(a):
-    """The colour of the blades under the holes between them, so that no pale or dark rim is mixed in from afar."""
-    rgb, w = a[..., :3] * a[..., 3:], a[..., 3:].copy(); full = np.zeros_like(rgb); got = np.zeros_like(w); size = 2048; levels = [(rgb, w)]
-    while size > 1: r, k = levels[-1]; h = lambda q: (q[::2, ::2] + q[1::2, ::2] + q[::2, 1::2] + q[1::2, 1::2]) / 4; levels.append((h(r), h(k))); size //= 2
-    low = levels[-1][0] / np.maximum(levels[-1][1], 1e-6)
-    for r, k in levels[-2::-1]: low = low.repeat(2, 0).repeat(2, 1); t = np.clip(k * 4, 0, 1); low = low * (1 - t) + r / np.maximum(k, 1e-6) * t
-    return np.dstack([low, a[..., 3]])
-art = spread(shoot('Standard')); save('turf_d.png', art, 'PNG')
-for o in strips: o.data.materials[0] = lie
-n = shoot('Raw'); n = spread(n); n[..., 3] = 1; save('turf_n.jpg', n, 'JPEG')
-for o in strips: bpy.data.objects.remove(o)
+    def blades(x, y, z, way, length, width, first, last, foot, tip, steps=4):
+        """Ribbons that bend over from `first` to `last` (radians from upright)."""
+        nonlocal n0
+        near = 0.16                              # whatever hangs over an edge comes back in at the other
+        copies = [(x, y, slice(None))]
+        for a in (-1, 0, 1):
+            for b in (-1, 0, 1):
+                if a or b:
+                    k = np.nonzero((x + a * T > -near) & (x + a * T < T + near) & (y + b * T > -near) & (y + b * T < T + near))[0]
+                    copies.append((x[k] + a * T, y[k] + b * T, k))
+        for cx, cy, k in copies:
+            if not len(cx): continue
+            L, w, d, A, B, zz, c0, c1 = length[k], width[k], way[k], first[k], last[k], z[k], foot[k], tip[k]
+            px, py, pz = cx.copy(), cy.copy(), zz.copy(); m = len(cx); rows = []
+            for s in range(steps + 1):
+                t = s / steps; half = w * 0.5 * (1 - t ** 2.5) + 0.0001
+                rows.append((px - np.sin(d) * half, py + np.cos(d) * half, pz, px + np.sin(d) * half, py - np.cos(d) * half, pz, t))
+                ang = A + (B - A) * (t + 0.5 / steps); px = px + np.sin(ang) * np.cos(d) * L / steps; py = py + np.sin(ang) * np.sin(d) * L / steps
+                pz = np.maximum(pz + np.cos(ang) * L / steps, ground(px % T, py % T) + 0.001)
+            v = np.stack([np.stack(r[:3], 1) if q == 0 else np.stack(r[3:6], 1) for r in rows for q in (0, 1)], 1)
+            c = np.stack([c0 + (c1 - c0) * r[6] ** 1.3 for r in rows for _ in (0, 1)], 1)
+            base = n0 + np.arange(m)[:, None] * 2 * (steps + 1)
+            for s in range(steps): faces.append(base + np.array([2 * s, 2 * s + 1, 2 * s + 3, 2 * s + 2]))
+            verts.append(v.reshape(-1, 3)); cols.append(c.reshape(-1, 3)); n0 += m * 2 * (steps + 1)
 
-# Nine tenths of a square card were holes, and each is looked at before it is thrown away. So its four corners follow the blades; one pixel in a hundred may be cut off.
-FOOT, fits = .004, {}
-def fit(kind, first, n):
-    """Corners (across 0..1, up 0..1) of the least card round n tufts of a strip, lower left, lower right, upper left, upper right, and how much of the square it had was blades."""
-    if (kind, first, n) in fits: return fits[kind, first, n]
-    size = 2048 // ROWS; cell = 2048 // TUFTS; y, x = np.nonzero(art[kind * size:(kind + 1) * size, first * cell:(first + n) * cell, 3] > .35); x = (x + .5) / (n * cell); y = (y + .5) / size
-    top = min(((k + a / 2, a, k) for a in np.linspace(-.6, .6, 25) for k in [np.quantile(y - a * x, .99) + .006]))
-    side = [max(((s * (k + a * top[0] / 2), a, k) for a in np.linspace(-1, 1, 41) for k in [np.quantile(x - a * y, .01 if s > 0 else .99) - s * .004])) for s in (1, -1)]
-    up = [(k + a * top[2]) / (1 - a * top[1]) for _, a, k in side]
-    corners = [(k + a * FOOT, FOOT) for _, a, k in side] + [(q, top[2] + top[1] * q) for q in up]; fits[kind, first, n] = [(min(1, max(0, q)), min(.985, h)) for q, h in corners], len(x) / (size * n * cell); return fits[kind, first, n]
-def area(c): (a, b, d, e) = [np.array(p) for p in c]; cross = lambda u, v: abs(u[0] * v[1] - u[1] * v[0]) / 2; return cross(b - a, e - a) + cross(e - a, d - a)
-class Patch:
-    def __init__(self): self.v, self.f, self.uv, self.n, self.was, self.now, self.leaf = [], [], [], [], 0, 0, 0
-    def card(self, rng, at, turn, wide, kind, grow, lean, crown):
-        side = np.array([math.cos(turn), math.sin(turn), 0]); face = np.array([-side[1], side[0], 0]); n = max(1, round(wide * TUFTS / WIDE)); first = int(rng.integers(TUFTS - n + 1)); wide = 1.2 * n * WIDE / TUFTS; b = len(self.v); tall = HIGH * grow
-        corners, leaf = fit(kind, first, n); square = wide * tall * (1 + grow) / 2; self.was += square; self.now += square * area(corners); self.leaf += square * leaf
-        for x, h in corners:
-            t = (h - FOOT) / (.985 - FOOT); q = x - .5
-            self.v.append(np.array([*at, 0]) + side * wide * q * (1 + (grow - 1) * t) + face * lean * t + np.array([0, 0, (tall + .012) * t - .012])); self.uv.append(((first + x * n) / TUFTS, (kind + h) / ROWS)); up = np.array([0, 0, 1]) + face * .35 * np.sign(lean) + side * q * .3; self.n.append(up / np.linalg.norm(up))
-        self.f.append((b, b + 1, b + 3, b + 2))
-    def make(self, name):
-        m = bpy.data.meshes.new(name); m.from_pydata([tuple(p) for p in self.v], [], self.f); u = m.uv_layers.new(name='UVMap')
-        for l in m.loops: u.data[l.index].uv = self.uv[l.vertex_index]
-        m.materials.append(bpy.data.materials.get('turf') or bpy.data.materials.new('turf'))
-        for p in m.polygons: p.use_smooth = True
-        m.normals_split_custom_set_from_vertices([tuple(q) for q in self.n]); o = bpy.data.objects.new(name, m); scene.collection.objects.link(o); return o
+    def shades(n, *some):
+        """Each blade between two of the colours, lighter or darker by a fifth."""
+        some = np.array(some); a, b, t = some[rng.integers(len(some), size=n)], some[rng.integers(len(some), size=n)], rng.random((n, 1))
+        return (a + (b - a) * t) * rng.uniform(0.8, 1.2, (n, 1))
+    def spots(n, keep):
+        x, y = rng.uniform(0, T, n), rng.uniform(0, T, n); k = rng.random(n) < keep(x, y); return x[k], y[k]
+    ramp = lambda v, a, b: np.clip((v - a) / (b - a), 0, 1)
+    U = lambda n, a, b: rng.uniform(a, b, n)
 
-SORTS = ((0, 0, 0, 2), (1, 3, 1, 3), (1, 3, 2, 3))
-shown = []
-for k, sort in enumerate(SORTS):
-    lods = []
-    for level, (count, wide) in enumerate((((30, .15), (12, .15), (5, .3)) if k == 2 else ((200, .15), (60, .30), (16, .6)))):
-        rng = np.random.default_rng(k * 10 + 3); p = Patch(); spots = []
-        while len(spots) < count:  # a patch lies even to its rim, or a meadow of them is a row of heaps; a tuft crowds in the middle
-            q = rng.normal(0, .14, 2) if k == 2 else rng.uniform(-.95, .95, 2)
-            if np.hypot(*q) < (.34 if k == 2 else .95) and all(np.hypot(*(q - s)) > (.1 if k == 2 else .5) / math.sqrt(count) for s in spots): spots.append(q)
-        for i, q in enumerate(spots): r = np.hypot(*q); p.card(rng, q, rng.uniform(0, math.tau), wide, sort[i % 4], rng.uniform(.45, 1.15) * (1 - .3 * r), rng.uniform(-.24, .24), None)
-        lods.append(p.make(f'grass_{k}_LOD{level}')); print('CARDS', k, level, f'{p.was:.2f} -> {p.now:.2f} m2, holes {1 - p.leaf / p.was:.0%} -> {1 - p.leaf / p.now:.0%}')
-    bpy.ops.object.select_all(action='DESELECT')
-    for o in lods: o.select_set(True)
-    print('TURF', k, [len(o.data.polygons) * 2 for o in lods], [round(d, 2) for d in lods[0].dimensions])
-    bpy.ops.export_scene.fbx(filepath=f'{out}/grass_{k}.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False); shown.append(lods)
+    # The earth, with crumbs.
+    q = 600; gx, gy = np.meshgrid(np.linspace(-0.05, T + 0.05, q), np.linspace(-0.05, T + 0.05, q)); gx, gy = gx.ravel(), gy.ravel()
+    crumb = field(5, 90, gx % T, gy % T, 2)
+    verts.append(np.stack([gx, gy, ground(gx % T, gy % T) + 0.002 * crumb], 1)); cols.append(np.array([0.050, 0.036, 0.023]) * (1 + 0.35 * crumb[:, None]))
+    i = (np.arange(q - 1)[:, None] * q + np.arange(q - 1)).ravel(); faces.append(np.stack([i, i + 1, i + q + 1, i + q], 1)); n0 += q * q
 
-if len(args) > 1:  # a meadow as the player sees it, on bare brown ground
-    m = bpy.data.materials['turf']; m.use_nodes = True; t = m.node_tree; t.nodes.clear(); pic = t.nodes.new('ShaderNodeTexImage'); pic.image = bpy.data.images.load(f'{out}/turf_d.png'); d, tr, add, cl, mix, end = (t.nodes.new('ShaderNode' + s) for s in ('BsdfDiffuse', 'BsdfTranslucent', 'AddShader', 'BsdfTransparent', 'MixShader', 'OutputMaterial'))
-    for s in (d, tr): t.links.new(pic.outputs[0], s.inputs[0])
-    mx = t.nodes.new('ShaderNodeMixShader'); mx.inputs[0].default_value = .3; t.links.new(d.outputs[0], mx.inputs[1]); t.links.new(tr.outputs[0], mx.inputs[2]); t.links.new(pic.outputs[1], mix.inputs[0]); t.links.new(cl.outputs[0], mix.inputs[1]); t.links.new(mx.outputs[0], mix.inputs[2]); t.links.new(mix.outputs[0], end.inputs[0])
-    rng = np.random.default_rng(1); scene.render.film_transparent = False
-    for i in range(-11, 12):
-        for j in range(0, 24):
-            y = j * 1.15 - 1; o = bpy.data.objects.new('p', shown[int(rng.choice([0, 0, 1, 2] if i > -2 else [2, 2, 0]))][0 if y < 10 else 1 if y < 20 else 2].data); s = rng.uniform(.75, 1.35)
-            if i < -2 and rng.random() < .5: continue
-            o.location = (i * 1.15 + rng.uniform(-.5, .5), y + rng.uniform(-.5, .5), 0); o.scale = (s, s, s); o.rotation_euler.z = rng.uniform(0, 6.28); scene.collection.objects.link(o)
-    for l in shown:
-        for o in l: o.hide_render = True
-    bpy.ops.mesh.primitive_plane_add(size=80); g = bpy.data.materials.new('g'); g.use_nodes = True; b = next(n for n in g.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); q = g.node_tree.nodes.new('ShaderNodeTexImage'); q.image = bpy.data.images.load(os.path.abspath('Assets/Art/Ground/grass_d.jpg')); mp, co = g.node_tree.nodes.new('ShaderNodeMapping'), g.node_tree.nodes.new('ShaderNodeTexCoord'); mp.inputs['Scale'].default_value = (33, 33, 33); g.node_tree.links.new(co.outputs['UV'], mp.inputs[0]); g.node_tree.links.new(mp.outputs[0], q.inputs[0]); g.node_tree.links.new(q.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = 1; bpy.context.object.data.materials.append(g)
-    sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); sun.data.energy = 4; sun.rotation_euler = (.7, .3, 0); scene.collection.objects.link(sun); w = scene.world or bpy.data.worlds.new('w'); scene.world = w; w.use_nodes = True; bg = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND'); bg.inputs[0].default_value = (.45, .6, .85, 1); bg.inputs[1].default_value = .9
-    cam.data.type = 'PERSP'; cam.data.angle = math.radians(80); cam.location = (0, -2, 1.65); cam.rotation_euler = (math.radians(72), 0, 0); scene.render.resolution_x, scene.render.resolution_y = 1600, 900; scene.view_settings.view_transform = 'AgX'; scene.view_settings.exposure = 1.1; scene.cycles.transparent_max_bounces = 64; scene.render.image_settings.file_format = 'JPEG'; scene.render.filepath = os.path.abspath(args[1]); bpy.ops.render.render(write_still=True)
-print('TURF DONE')
+    straw = [(0.30, 0.235, 0.125), (0.21, 0.155, 0.080), (0.235, 0.205, 0.15), (0.105, 0.068, 0.038)]
+    # Last year's leaves, matted flat over one another.
+    x, y = spots(150000, lambda x, y: (0.55 - 0.35 * lush(x, y)) * (1 - 0.85 * ramp(thin(x, y), 0.6, 1.0))); n = len(x)
+    c = shades(n, *straw) * 0.8; blades(x, y, ground(x, y) + U(n, 0, 0.008), U(n, 0, 6.283), U(n, 0.03, 0.10), U(n, 0.0012, 0.0028), U(n, 1.2, 1.6), U(n, 1.5, 1.75), c, c * U(n, 0.7, 1.1)[:, None], 3)
+    # Cushions of moss where it is damp.
+    x, y = spots(420000, lambda x, y: ramp(mossy(x, y) + 0.2 * lush(x, y), 0.45, 0.62)); n = len(x)
+    swell = 0.012 * ramp(mossy(x, y), 0.42, 0.9); c = shades(n, (0.050, 0.066, 0.012), (0.085, 0.098, 0.018), (0.060, 0.056, 0.016))
+    blades(x, y, ground(x, y) + swell, U(n, 0, 6.283), U(n, 0.005, 0.011), U(n, 0.0012, 0.002), U(n, 0.1, 0.8), U(n, 0.9, 1.6), c * 0.45, c * 1.25, 2)
+    # Living turf: shoots in tufts a hand wide, each tuft leaning its own way, with one green of its own.
+    tx, ty = spots(5200, lambda x, y: (0.75 + 0.35 * lush(x, y)) * (1 - ramp(thin(x, y), 0.5, 0.85)) * (1 - 0.75 * ramp(mossy(x, y), 0.45, 0.7))); m = len(tx)
+    own = shades(m, (0.064, 0.122, 0.016), (0.032, 0.074, 0.013), (0.060, 0.094, 0.036), (0.135, 0.155, 0.026)); lean = U(m, 0, 6.283); tall = U(m, 0.6, 1.25)
+    many = rng.integers(16, 52, m); k = np.repeat(np.arange(m), many); n = len(k)
+    far = np.abs(rng.normal(0, 0.017, n)); round_ = U(n, 0, 6.283); x, y = (tx[k] + far * np.cos(round_)) % T, (ty[k] + far * np.sin(round_)) % T
+    way = np.where(rng.random(n) < 0.6, round_ + rng.normal(0, 0.5, n), lean[k] + rng.normal(0, 0.7, n))
+    dead = rng.random(n) < 0.13 - 0.10 * lush(tx, ty)[k]; c = own[k] * U(n, 0.75, 1.25)[:, None]; c[dead] = shades(dead.sum(), *straw[:3])
+    tip = c * 1.15; brown = rng.random(n) < 0.25; tip[brown] = shades(brown.sum(), *straw[:2])
+    blades(x, y, ground(x, y), way, U(n, 0.03, 0.085) * tall[k], U(n, 0.0014, 0.0034), U(n, 0.05, 0.6), U(n, 1.0, 1.75), c * 0.75, tip, 5)
+    # Clover in a few places: three round leaflets on each stalk.
+    x, y = spots(9000, lambda x, y: ramp(lush(x, y) - 0.6 * np.abs(mossy(x, y)), 0.25, 0.5) * 0.8); n = len(x); first, size, z = U(n, 0, 6.283), U(n, 0.007, 0.012), ground(x, y) + U(n, 0.02, 0.04); c = shades(n, (0.045, 0.095, 0.022), (0.060, 0.110, 0.030))
+    for leaf in range(3): blades(x, y, z, first + leaf * 2.094, size, size * 0.95, U(n, 1.2, 1.5), U(n, 1.4, 1.75), c, c * 1.1, 3)
+    # A few stalks of last year on top of all.
+    x, y = spots(2600, lambda x, y: 0.55 - 0.3 * lush(x, y)); n = len(x); c = shades(n, *straw[:3]) * 1.15
+    blades(x, y, ground(x, y) + U(n, 0.015, 0.035), U(n, 0, 6.283), U(n, 0.08, 0.15), U(n, 0.001, 0.0018), U(n, 1.4, 1.6), U(n, 1.5, 1.7), c, c, 4)
+    return np.concatenate(verts), np.concatenate(faces), np.concatenate(cols)
+
+def bake(folder):
+    import bpy
+    v, f, c = plant(); print("TURF", len(v), "points", len(f), "faces")
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    mesh = bpy.data.meshes.new("turf"); mesh.vertices.add(len(v)); mesh.vertices.foreach_set("co", v.astype(np.float32).ravel())
+    mesh.loops.add(len(f) * 4); mesh.loops.foreach_set("vertex_index", f.astype(np.int32).ravel())
+    mesh.polygons.add(len(f)); mesh.polygons.foreach_set("loop_start", np.arange(0, len(f) * 4, 4, dtype=np.int32))
+    mesh.update(calc_edges=True)
+    mesh.attributes.new("tone", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", c.astype(np.float32).ravel())
+    mesh.polygons.foreach_set("use_smooth", np.ones(len(f), bool))
+    scene = bpy.context.scene; turf = bpy.data.objects.new("turf", mesh); scene.collection.objects.link(turf)
+    eye = bpy.data.cameras.new("eye"); eye.type = "ORTHO"; eye.ortho_scale = T; eye.clip_end = 5
+    look = bpy.data.objects.new("eye", eye); look.location = (T / 2, T / 2, 2); scene.collection.objects.link(look); scene.camera = look
+    r = scene.render; r.engine = "CYCLES"; r.resolution_x = r.resolution_y = N; r.resolution_percentage = 100
+    scene.cycles.samples = 24; scene.cycles.use_denoising = False; scene.cycles.max_bounces = 0; scene.cycles.use_adaptive_sampling = False
+    scene.view_settings.view_transform = "Raw"; scene.view_settings.look = "None"
+    r.image_settings.file_format = "PNG"; r.image_settings.color_mode = "RGB"; r.image_settings.color_depth = "16"; r.dither_intensity = 0
+    mat = bpy.data.materials.new("measure"); mat.use_nodes = True; t = mat.node_tree; t.nodes.clear(); mesh.materials.append(mat)
+    out, glow, geo, tone = (t.nodes.new(k) for k in ("ShaderNodeOutputMaterial", "ShaderNodeEmission", "ShaderNodeNewGeometry", "ShaderNodeAttribute"))
+    tone.attribute_name = "tone"; t.links.new(glow.outputs[0], out.inputs[0])
+    def shift(source, scale, add):
+        a = t.nodes.new("ShaderNodeVectorMath"); a.operation = "MULTIPLY_ADD"; t.links.new(source, a.inputs[0]); a.inputs[1].default_value, a.inputs[2].default_value = scale, add; return a.outputs[0]
+    for name, source in (("colour", shift(tone.outputs["Vector"], (2, 2, 2), (0, 0, 0))), ("normal", shift(geo.outputs["Normal"], (0.5, 0.5, 0.5), (0.5, 0.5, 0.5))), ("height", shift(geo.outputs["Position"], (0, 0, 8), (0, 0, 0.2)))):
+        t.links.new(source, glow.inputs[0]); r.filepath = os.path.join(folder, name + ".png"); bpy.ops.render.render(write_still=True)
+        seen = bpy.data.images.load(r.filepath); seen.colorspace_settings.name = "Non-Color"; a = np.empty(N * N * 4, np.float32); seen.pixels.foreach_get(a)
+        np.save(r.filepath[:-4], a.reshape(N, N, 4)[::-1, :, :3].astype(np.float16)) # PIL would leave 8 of the 16 bits
+
+def pack(folder):
+    from PIL import Image
+    def read(name):
+        return np.load(os.path.join(folder, name + ".npy")).astype(np.float64)
+    c, n, h = read("colour") / 2, read("normal") * 2 - 1, read("height")[..., 2]
+    n[n[..., 2] < 0] *= -1; n[..., 2] = np.maximum(n[..., 2], 0.25); n /= np.linalg.norm(n, axis=2, keepdims=True)
+    def soft(a, s):  # a blur that repeats at the edges
+        f = np.fft.fftfreq(N) * N; g = np.exp(-2 * (np.pi * s / N) ** 2 * (f[:, None] ** 2 + f[None] ** 2)); return np.fft.ifft2(np.fft.fft2(a) * g).real
+    rel = h - soft(h, 60); lo, mid, hi = np.percentile(rel, [4, 50, 97]); high = np.clip(np.interp(rel, [lo, mid, hi], [0.14, 0.5, 0.92]), 0, 1)
+    ao = np.clip(1 - 9 * np.maximum(0, soft(h, 7) - h), 0.35, 1)
+    c *= np.array(MEAN) / c.mean((0, 1))
+    srgb = np.where(c < 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - 0.055)
+    save = lambda a, name: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(f"Assets/Art/Ground/grass_{name}.jpg", quality=93, subsampling=0)
+    save(srgb, "d"); save(n * 0.5 + 0.5, "n"); save(np.stack([np.full_like(h, SMOOTH), ao, high], 2), "m")
+    print("PACKED light", (c @ [0.21, 0.72, 0.07]).mean().round(4), "spread", np.percentile(c @ [0.21, 0.72, 0.07], [5, 50, 95]).round(4), "hollows", np.percentile(ao, [5, 50]).round(2))
+
+SMOOTH = 0.05
+if __name__ == "__main__":
+    if "--" in sys.argv: bake(os.path.abspath(sys.argv[sys.argv.index("--") + 1]))
+    else: pack(os.path.abspath(sys.argv[1]))

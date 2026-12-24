@@ -13,7 +13,6 @@ public class HotStone : Chore
     public Pose laid;
     public GameObject embers;
     public ParticleSystem steam;
-    bool wispMade;
     static readonly int SlabId = Shader.PropertyToID("_Slab");
     Vector4 slabShown = new(0, 0, 0, -1);
     /// Steaks, for the two pieces of a larger fish in a save from before 2026-12-25 (no new ones are cut: Room): 3 cm thick, lying flat on a cut
@@ -472,30 +471,8 @@ public class HotStone : Chore
             Smell(s);
         }
 
-        // No puffs or cards over the stone (cotton balls; a veil not seen). One thin wisp only when a fish BEGINS to burn below: many specks of a
-        // centimetre, faint, rising straight from its rim and gone within 30 cm, so a thread is seen against the dark, not balls.
-        Shown burning = null; float most = 0.02f;
-        foreach (var p in On.pieces)
-        {
-            float k = p.held || p.food != Food.Fish ? 0 : Mathf.InverseLerp(1.05f, 1.3f, p.Down.Brown);
-            if (k > most && shown.TryGetValue(p, out var s)) (burning, most) = (s, k);
-        }
-        if (!wispMade)
-        {
-            var made = steam.main;
-            made.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.014f);
-            made.startLifetime = new ParticleSystem.MinMaxCurve(1.0f, 1.4f);
-            var grow = steam.sizeOverLifetime;
-            grow.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 1, 1, 3.2f));
-            var born = steam.shape;
-            born.radius = 0.01f;
-            wispMade = true;
-        }
-        var rate = steam.emission;
-        rate.rateOverTime = burning != null ? 55 * most : 0;
-        if (burning != null && act != Act.Eat) steam.transform.position = Middle(burning, 0) + Vector3.up * (burning.high + 0.005f);
-        var look = steam.main;
-        look.startColor = new Color(0.78f, 0.78f, 0.8f, 0.09f * most);
+        // No smoke or steam drawn over the stone: puffs read as cotton balls, a veil of cards and a thin wisp of specks when it begins to burn
+        // were not seen (2026-12-25). The sizzle, the rim going dark and the words tell it. shortcut: StoneBuilder still makes the steam system, unused here.
 
         // Wet stone is dark and shines; heat drives the damp out and leaves it pale.
         float dry = Laid ? Mathf.InverseLerp(40, 160, sim.SlabHeat) : 0, wet = Mathf.Max(sim.SlabWet, Laid ? 0 : Weather.Now.Wet) - dry * 0.25f;

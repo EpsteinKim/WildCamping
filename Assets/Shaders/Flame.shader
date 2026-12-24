@@ -81,7 +81,7 @@ Shader "WildCamping/Flame"
                 float young = smoothstep(1, 0.6, _Small);
                 wood = lerp(wood, float2(1 - smoothstep(wide * 0.4, wide * 0.8, length(p.xz)), 0), young); // just lit: one flame where the match was held
                 over = y - wood.y * 0.5;
-                float away = length(p.xz) / (wide * 1.25 * (1 - 0.5 * saturate(h))), most = 0.25 - 0.9 * away * away - 1.7 * h - 3 * max(h - 0.78, 0) + 0.25 * wood.x * (1 - smoothstep(0, 0.22, over)) - 1.6 * (1 - wood.x) * (1 - smoothstep(0, 0.5, over)); // the last term: what tears off dies within a hand of the tip, else a dozen red scraps hung in the dark above
+                float away = length(p.xz) / (wide * 1.25 * (1 - 0.5 * saturate(h))), most = 0.25 - 0.9 * away * away - 1.7 * h - 3 * max(h - 0.78, 0) + 0.25 * wood.x * (1 - smoothstep(0, 0.22, over)) - 1.6 * (1 - wood.x) * (1 - smoothstep(0, 0.5, over)) - 4 * max(0.4 - wood.x, 0); // the last: red scraps stood a hand beside the end of a log // the last term: what tears off dies within a hand of the tip, else a dozen red scraps hung in the dark above
                 if (most < -1.85) return most; // even the strongest noise lights nothing here
                 float big = Grain(float3(p.x * 1.5 + _FireTime * 0.11, up * 0.4 - _FireTime * 0.85, p.z * 1.5)) - 0.5;
                 most += big * 1.9;
@@ -140,6 +140,7 @@ Shader "WildCamping/Flame"
                 }
                 // As a photograph set for the surroundings shows it: red-orange where thin, yellow where several folds lie behind each other, never white.
                 float thick = saturate(1 - exp(-light * 26)); // one pixel that is no number blackens the whole picture
+                thick *= smoothstep(0.04, 0.4, thick); // the thinnest is not seen: it hung as red scraps beside the fire
                 if (thick < 0.004) discard; // and no mark for the upscaler
                 float3 colour = pow(thick, 0.8) * float3(1, 0.04 + 0.54 * pow(thick, 1.5), 0);
                 // By daylight (dusk at 19 h is 8 EV, a clear noon 13.6) the thin parts are lost against what is lit behind them: pale yellow-orange, strong only where folds lie together or before dark wood.

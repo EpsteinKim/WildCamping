@@ -159,7 +159,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float2 lean = (split.zw * 2 - 1) * black * (1 - 0.6 * ash);
         surfaceData.normalWS = normalize(surfaceData.normalWS + TransformObjectToWorldDir(u) * lean.x + TransformObjectToWorldDir(v) * lean.y);
         // The checks are dark but where the wood itself is red: softly, in patches, underneath and at the ends, next to the coals.
-        heat = black * _Burn.y * breath * saturate(0.6 - facing * 0.5) * (end ? 0.12 + 0.9 * split.x : 0.34 + split.x * 0.5) * smoothstep(0.44, 1.0, Grain(q * 2.3 + 0.4) * 0.8 + fine * 0.35 - facing * 0.4);
+        heat = black * _Burn.y * breath * saturate(0.6 - facing * 0.5) * (end ? 0.08 + 0.9 * split.x : 0.1 + split.x * 0.8) * smoothstep(0.44, 1.0, Grain(q * 2.3 + 0.4) * 0.8 + fine * 0.35 - facing * 0.4);
     }
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was; // LitSurface has already lit the raw wood with the sky: charred logs were brick red by day
     // Deep red at the edge of the heat, yellow in the middle of it, and no blue at all: night takes colour away, and red with a little blue turned pink.

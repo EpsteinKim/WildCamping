@@ -67,6 +67,7 @@ public static class TackleBuilder
         m.SetTexture("_NormalMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Cover/rock_moss_set_02_n.jpg"));
         m.SetColor("_BaseColor", new Color(0.7f, 0.71f, 0.71f));
         m.SetFloat("_Smoothness", 0.6f);
+        m.SetFloat("_NormalScale", 0.45f); // the scans were boulders: at a tenth of their size their pits would stand too deep
         HDMaterial.ValidateMaterial(m);
         EditorUtility.SetDirty(m);
         return m;
@@ -94,13 +95,20 @@ public static class TackleBuilder
         day.moon.gameObject.AddComponent<MoonHalo>();
     }
 
-    /// The landing net's cord: the Wet shader with _TWIGS reads each cord's radius from the second UV (make_tackle.py) and keeps it a pixel wide,
-    /// so it does not break into dashes two metres off. A material of the scene, so that the build keeps this variant of the shader.
+    /// The landing net: its holes are cut out by the picture of Tools/make_tackle.py; the smaller pictures keep their share of cord, so that the net thins out to a veil and does not vanish.
     static Material Cord()
     {
-        var m = Skin("net_cord", new Color(0.5f, 0.47f, 0.36f), 0.15f);
-        m.shader = Shader.Find("WildCamping/Wet");
-        m.EnableKeyword("_TWIGS");
+        var importer = (TextureImporter)AssetImporter.GetAtPath("Assets/Art/Tackle/net_d.png");
+        (importer.mipMapsPreserveCoverage, importer.alphaTestReferenceValue, importer.wrapModeU, importer.wrapModeV, importer.anisoLevel) = (true, 0.4f, TextureWrapMode.Repeat, TextureWrapMode.Clamp, 8);
+        if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+        var m = Skin("net_cord", new Color(0.42f, 0.42f, 0.32f), 0.15f);
+        m.shader = Shader.Find("HDRP/Lit");
+        m.DisableKeyword("_TWIGS");
+        m.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Tackle/net_d.png"));
+        m.SetFloat("_AlphaCutoffEnable", 1);
+        m.SetFloat("_AlphaCutoff", 0.4f);
+        m.SetFloat("_DoubleSidedEnable", 1);
+        HDMaterial.ValidateMaterial(m);
         EditorUtility.SetDirty(m);
         return m;
     }
@@ -203,7 +211,7 @@ public static class TackleBuilder
             "grip" => Skin("reel_grip", new Color(0.32f, 0.2f, 0.11f), 0.5f),
             "insert" => Skin("guide_insert", new Color(0.07f, 0.07f, 0.08f), 0.92f, 0.3f), "snake" => Skin("guide_snake", new Color(0.14f, 0.14f, 0.15f), 0.82f, 1),
             "wrap" => Skin("wrap_spin", Angler.SpinThread, 0.75f),
-            "anchor_stone" => AssetDatabase.LoadAssetAtPath<GameObject>("Assets/World/rock_3_look.prefab").GetComponentInChildren<Renderer>().sharedMaterial, "anchor_rope" => AssetDatabase.LoadAssetAtPath<Material>("Assets/World/rope.mat"),
+            "anchor_stone" => StreamStone(), "anchor_rope" => AssetDatabase.LoadAssetAtPath<Material>("Assets/World/camp_cord.mat"),
             "wood" => Skin("seat_wood", new Color(0.24f, 0.13f, 0.06f), 0.75f), "cork" => AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Hands/rod_cork.mat"),
             _ => throw new Exception("no paint for " + m.name),
         }).ToArray();

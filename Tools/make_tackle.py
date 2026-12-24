@@ -1,5 +1,5 @@
 """Blender: the small tackle seen a hand from the eye: the spoon, the jointed wooden minnow, the dry fly, the float and the fly reel.
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P Tools/make_tackle.py -- Assets/Art/Tackle
+Tools/blender.sh --factory-startup -b -P Tools/make_tackle.py -- Assets/Art/Tackle
 Measures are in Unity's axes and metres, each piece about its own origin, which is where the code holds it:
 the spoon and the minnow have their nose at +z and the line ties on in front; the fly's hook eye is at the origin with the shank along -z;
 the float's waterline is at y = 0; the fly reel turns about y, its foot towards +x where the rod is.
@@ -29,7 +29,8 @@ class Solid:
             s.f.append([base + q for q in face]); s.m.append(s.slot(paint(centre) if paint else mat))
             ks = [q % c for q in face]; seam = 0 in ks and c - 1 in ks
             if cap: s.uv.append([(rings[q // c][q % c][0] * 12, rings[q // c][q % c][1] * 12) for q in face]); return
-            s.uv.append([((c if seam and q % c == 0 else q % c) / c * 1.4, along[n if last and q // c == 0 else q // c] * 12) for q in face])
+            u, v = (1, 1 / .066) if mat == 'anchor_rope' else (1.4, 12)   # the camp's cord: one turn of its strands to the picture, as on the boat's painter
+            s.uv.append([((c if seam and q % c == 0 else q % c) / c * u, along[n if last and q // c == 0 else q // c] * v) for q in face])
         for i in range(n if loop else n - 1):
             for k in range(c): j = (k + 1) % c; i1 = (i + 1) % n; put((i * c + k, i * c + j, i1 * c + j, i1 * c + k), last=i == n - 1)
         if caps and not loop:
@@ -368,31 +369,44 @@ made.append(s.done('flygrip', 40))
 # ---------------------------------------------------------------- the float rig's hook, size 8, as Tube.Hook has it: eye at the origin, shank along -z, point up
 s = Solid(); hook(s, .012, up=1, wire=.00042, gape=.56, leg=.28, bend=22, sides=10); made.append(s.done('baithook', 60))
 
-# ---------------------------------------------------------------- the boat's anchor: a river stone of some 12 kg in a sling of rope, bands crossed under it and knotted on top
-# round an eye the anchor rope is tied to. It lies on the bed: the origin is under the stone; the rope goes through the eye 0.21 m above it (Anchoring.Tie).
-s = Solid(); RX, RY, RZ = .15, .07, .1
-def stone_r(d):
-    """Distance from the stone's middle to its skin along the unit direction d: a flattened, slightly lumpy pebble."""
-    e = (abs(d[0] / RX) ** 2.6 + abs(d[1] / RY) ** 2.6 + abs(d[2] / RZ) ** 2.6) ** (-1 / 2.6)
-    return e * (1 + .05 * math.sin(3 * d[0] + 1.3) * math.cos(4 * d[2] + .4) + .03 * math.sin(7 * d[1] + 5 * d[0]))
-middle = np.array((0, RY, 0))
-rings = []
-for lat in np.linspace(-math.pi / 2 + .02, math.pi / 2 - .02, 22):
-    ring = []
-    for lon in np.arange(36) * TAU / 36:
-        d = np.array((math.cos(lat) * math.cos(lon), math.sin(lat), math.cos(lat) * math.sin(lon)))
-        ring.append(middle + d * stone_r(d))
-    rings.append(ring)
-s.loft(rings, 'anchor_stone')
-for plane in ((1, 0), (0, 1)):  # the two bands of the sling, a little sunk into the stone where they bear
-    band = []
-    for a in np.linspace(0, TAU, 49)[:-1]:
-        d = np.array((math.sin(a) * plane[0], math.cos(a), math.sin(a) * plane[1])); band.append(middle + d * (stone_r(d) + .004))
-    s.tube(band + band[:1], .0075, 'anchor_rope', 8)
-top = middle + np.array((0, stone_r(np.array((0, 1, 0))) + .012, 0))
-s.lathe([(-.016, .001), (-.012, .014), (0, .019), (.012, .014), (.016, .001)], 'anchor_rope', 16, 1, tuple(top))  # the knot
-s.ring(tuple(top + np.array((0, .045, 0))), (0, 0, 1), .033, .008, 'anchor_rope', steps=28)  # the eye
-made.append(s.done('anchorstone', 50))
+# ---------------------------------------------------------------- the boat's anchor: a river stone of some 12 kg, a scan (Assets/Art/Cover/rock_9, rock_moss_set_02) worn round, in a sling of rope:
+# two bands crossed under it, drawn tight from bulge to bulge up to the wraps that hold them, over these the eye the anchor rope is tied to.
+# It lies on the bed: the origin is under the stone; the rope goes through the eye 0.21 m above it (Anchoring.Tie).
+def cobble(path, size, faces, rounds=40):
+    """The scan at a size (x, y up, z), its edges worn down as a river does it; its own picture stays on it."""
+    had = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=path); new = [o for o in bpy.data.objects if o not in had]; o = next(o for o in new if o.name.endswith('LOD0'))
+    o.data.transform(o.matrix_world); o.parent = None; o.matrix_world.identity(); [bpy.data.objects.remove(p) for p in new if p is not o]
+    b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-5); b.to_mesh(o.data); b.free()
+    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+    fit = lambda: (lambda c: o.data.vertices.foreach_set('co', ((c - (c.min(0) + c.max(0)) / 2) / np.ptp(c, 0) * np.array((size[0], size[2], size[1])) + (0, 0, size[1] / 2)).ravel()))(np.array([v.co[:] for v in o.data.vertices]))
+    fit(); m = o.modifiers.new('worn', 'SMOOTH'); m.factor, m.iterations = .5, rounds; bpy.ops.object.modifier_apply(modifier='worn')
+    m = o.modifiers.new('thin', 'DECIMATE'); m.ratio = faces / len(o.data.polygons); bpy.ops.object.modifier_apply(modifier='thin'); fit()
+    o.data.materials.clear(); o.data.materials.append(bpy.data.materials.get('anchor_stone') or bpy.data.materials.new('anchor_stone')); o.data.polygons.foreach_set('material_index', [0] * len(o.data.polygons)); o.data.update()
+    bpy.ops.object.shade_smooth(); return o
+def taut(o, turn, over, wire):
+    """The way of a rope drawn tight round the stone in the upright plane turned `turn`, held at the height `over` on the axis: the hull of its section, which spans the hollows."""
+    c, sn = math.cos(turn), math.sin(turn); v = np.array([(-p.co.x, p.co.z, -p.co.y) for p in o.data.vertices]); d = v[:, 0] * -sn + v[:, 2] * c; at = [(0, over)]
+    for e in o.data.edges:
+        i, j = e.vertices
+        if d[i] * d[j] < 0: p = v[i] + (v[j] - v[i]) * d[i] / (d[i] - d[j]); at.append((p[0] * c + p[2] * sn, p[1]))
+    def chain(points):
+        k = []
+        for p in points:
+            while len(k) > 1 and (k[-1][0] - k[-2][0]) * (p[1] - k[-2][1]) - (k[-1][1] - k[-2][1]) * (p[0] - k[-2][0]) <= 0: k.pop()
+            k.append(p)
+        return k[:-1]
+    at = sorted(set(at)); ring = np.array(chain(at) + chain(at[::-1])); ring = np.roll(ring, -int(ring[:, 1].argmax()), 0); ring = np.vstack([ring, ring[:1]])
+    far = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(ring, axis=0), axis=1))]); ring = np.stack([np.interp(np.linspace(0, far[-1], 45), far, ring[:, k]) for k in (0, 1)], 1)
+    way = np.roll(ring[:-1], -1, 0) - np.roll(ring[:-1], 1, 0); way = np.vstack([way, way[:1]]); out_ = np.stack([way[:, 1], -way[:, 0]], 1) / np.linalg.norm(way, axis=1)[:, None]; ring = ring + out_ * wire * .8; ring[[0, -1]] = (0, over)
+    return [(p[0] * c, p[1], p[0] * sn) for p in ring]
+rock = cobble(f'{out}/../Cover/rock_9.fbx', (.30, .145, .20), 1700); ROPE = .0072
+s = Solid()
+for turn in (.16, 1.45): s.tube(taut(rock, turn, .156, ROPE), ROPE, 'anchor_rope', 8, caps=False)
+s.tube([(math.cos(q) * .0125, .153 + .0315 * q / (3.6 * TAU), math.sin(q) * .0125) for q in np.linspace(0, 3.6 * TAU, 46)], ROPE, 'anchor_rope', 8)   # the wraps
+s.tube([(.0055 * math.cos(math.pi * t) + .029 * math.sin(TAU * t) * math.sin(math.pi * t) ** .6, .172 + .066 * math.sin(math.pi * t) ** .8, .003 * math.cos(math.pi * t)) for t in np.linspace(0, 1, 23)], ROPE, 'anchor_rope', 8)   # the eye
+s.tube([(.010, .176, .008), (.024, .178, .022), (.040, .170, .036), (.052, .157, .046), (.058, .146, .052)], lambda t: ROPE * (1 + .5 * max(0, t - .7) / .3), 'anchor_rope', 8)   # the short end, opened by the years
+sling = s.done('anchorstone', 60)
+bpy.ops.object.select_all(action='DESELECT'); rock.select_set(True); sling.select_set(True); bpy.context.view_layer.objects.active = sling; bpy.ops.object.join(); made.append(sling)
 
 # ---------------------------------------------------------------- the ledger: a pear lead of 25 g on a swivel (origin in its middle, the swivel up, towards the line),
 # a forked hazel rest pushed into the bank (origin in the crotch of the fork, the shaft down 1 m), a glowing bead clipped to the rod tip (origin in its middle)
@@ -478,24 +492,43 @@ s.tube([(0, 0, -HR + .03), yoke + (0, 0, -.025), yoke + up * .06], .011, 'netrim
 s.tube([yoke + up * .05, yoke + up * 1.5], lambda t: .0115 + .0015 * t, 'netrim', 10)  # the same bare aluminium: a dark pole vanished under the water
 s.tube([yoke + up * 1.27, yoke + up * 1.51], .0165, 'cork', 12)
 made.append(s.done('net', 50))
-# The bag apart, with the same origin, so that the code can let it hang deeper under a fish's weight: knotted pale cord, a diamond-ish mesh of
-# 24 lines down and 8 round, a little thicker than real cord so that it reads at two metres against stones.
-s = Solid()
-def bag(a, t):  # a round the hoop, t from the rim (0) to the bottom (1): it sags back towards the pole a little
-    r = HR * math.cos(t * math.pi / 2) ** .75
-    return (math.cos(a) * r, -.42 * math.sin(t * math.pi / 2) - .012, math.sin(a) * r - .04 * t)
-for k in range(24):
-    a = k * TAU / 24; s.tube([bag(a + .08 * math.sin(t * 9), t) for t in np.linspace(0, .97, 14)], .0018, 'cord', 4)
-for t in np.linspace(.1, .88, 8):
-    s.tube([bag(a, t) for a in np.linspace(0, TAU, 49)], .0016, 'cord', 4, caps=False)
-s.ring((0, -.004, 0), (0, 1, 0), HR, .0045, 'cord', steps=48, sides=6)  # the cord laced round the hoop
-o = s.done('netbag', 100)
-# Its cords' radius in the second UV (y 0), as make_dead_firs.py has it: Assets/Shaders/Twigs.hlsl (the Wet shader with _TWIGS) keeps them a pixel
-# wide and lit as one, instead of breaking into dashes two metres off. The lace round the hoop is the thicker one.
-thick = o.data.uv_layers.new(name='thick', do_init=False); vs = o.data.vertices
-for poly in o.data.polygons:
-    c = poly.center; r = .0045 if math.hypot(c.x, c.y) > HR - .012 and abs(c.z) < .012 else .0017
-    for li in poly.loop_indices: thick.data[li].uv = (r, 0)
-made.append(o)
+# The bag apart, with the same origin, so that the code can let it hang deeper under a fish's weight. After photographs of knotless nets: six-sided
+# holes of 13 mm in rubbered cord of 1.7 mm (1.2 mm, thinner than a pixel two metres off, fell to black dots under the ripples), a veil one sees through, drawn over the hoop so that the aluminium shows between; a thicker hem a hand under it; two sheets sewn
+# together down both sides and along the bottom, which is a line and not a point; upright folds, for the net is as wide below as at the hoop. The holes are a cut-out picture
+# (net_d.png): its middle 97 % is the net, u 6 times round, v down; the strip at the top is whole and is what the seams wear.
+NW, NH, TILE, SPAN = 512, 1024, TAU * HR / 6 * 1000, 620.  # mm: the picture's width and the length of net on its 97 %
+def net_picture():
+    y, x = np.mgrid[0:NH, 0:NW] + .5; x = x / NW * TILE; y = y / NH / .97 * SPAN; nx = 20; px = TILE / nx; py = px * .92; ny = int(SPAN / .97 / py) + 3
+    r = np.random.default_rng(3); off = r.normal(0, .055, (ny, nx, 2)) * px; near = np.full((3, NH, NW), 9e9)
+    j0 = np.floor(y / py).astype(int); i0 = np.floor(x / px).astype(int)
+    for dj in (-1, 0, 1, 2):
+        for di in (-2, -1, 0, 1, 2):
+            j = j0 + dj; i = i0 + di; o = off[np.clip(j, 0, ny - 1), i % nx]
+            d = np.hypot((i + .5 * (j % 2)) * px + o[..., 0] - x, j * py + o[..., 1] - y); near = np.sort(np.concatenate([near, d[None]]), 0)[:3]
+    edge = (near[1] - near[0]) / 2 * 1.08; joint = np.exp(-(near[2] - near[0]) / 1.1); w = .84 + .36 * joint
+    a = np.clip((w - edge) / .5 + .5, 0, 1); shade = .74 + .26 * np.clip(1 - (edge / w) ** 2, 0, 1) - .10 * np.clip(noise((NH, NW), (9, 4), 9), -1, 1)
+    whole = (np.arange(NH) + .5) / NH > .973; a[whole] = 1; shade[whole] = .8 + .2 * np.sin(np.arange(NW) / NW * TAU * 40)[None]
+    png('net_d', np.dstack([shade] * 3 + [a])[::-1])
+net_picture()
+s = Solid(); AROUND = 84
+def bag(a, t):  # a round the hoop, t from the rim (0) to the bottom (1); under the hoop it falls straight, sags back towards the pole a little and closes to a seam along x
+    q = a + .35 * math.sin(2 * a + .7) + .25 * t * math.sin(3 * a); fold = .55 * (1 - 1.7 * abs(math.sin(3.5 * q + .4)) ** .6) + .45 * math.sin(11 * q + 2.3) + .2 * math.sin(19 * a); f = .030 * step(.02, .45, t) * fold * (1 - .5 * step(.8, 1, t))
+    rx, rz = HR * (1 - .03 * step(0, .1, t) - .30 * t ** 1.4), HR * (1 - .04 * step(0, .1, t)) * max(0, 1 - t ** 2.7) ** .62
+    x, z = math.cos(a) * (rx + f), math.sin(a) * (rz + f * min(1, rz / .08)); return (x, -.012 - .418 * t * (1 - .30 * t * t * math.cos(a) ** 2) + .006 * fold * t * (1 - t) * 4, z - .04 * t + .02 * math.sin(2.6 * t) * math.sin(a * 2 + 1) * t)
+def lap(a, q):  # over the hoop, q from its inside (0) to its outside (1)
+    w = math.radians(-150 + 285 * q); r = HR + .0098 * math.sin(w); return (math.cos(a) * r, .0098 * math.cos(w), math.sin(a) * r)
+rows = [lambda a, q=q: lap(a, q) for q in np.linspace(0, 1, 8)] + [lambda a, t=t: bag(a, t) for t in np.r_[.03, .08, np.linspace(.14, .9, 14), .95, .98, 1]]
+turns = np.arange(AROUND + 1) * TAU / AROUND; grid = np.array([[row(a) for a in turns] for row in rows]); down = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(grid, axis=0), axis=2).mean(1))])
+print('NET length', round(down[-1], 3), 'm of', SPAN / 1000, flush=True)
+base = len(s.v); s.v += [(-p[0], -p[2], p[1]) for p in grid.reshape(-1, 3)]; W = AROUND + 1
+for i in range(len(rows) - 1):
+    for k in range(AROUND):
+        q = [(i, k), (i, k + 1), (i + 1, k + 1), (i + 1, k)]; s.f.append([base + r * W + c for r, c in q]); s.m.append(s.slot('cord')); s.uv.append([(c / AROUND * 6, min(.97, down[r] * 1000 / SPAN * .97)) for r, c in q])
+sewn = len(s.uv); hem = .13
+s.tube([np.multiply(bag(a, hem), (1.004, 1, 1.004)) for a in turns], .0024, 'cord', 4, caps=False)
+side = lambda a: [bag(a, t) for t in np.linspace(hem, .97, 12)]
+s.tube(side(0) + [bag(a, 1) for a in np.linspace(.35, math.pi - .35, 9)] + side(math.pi)[::-1], .0017, 'cord', 4)
+s.uv[sewn:] = [[(u, .98 + .015 * (v * 9 % 1)) for u, v in f] for f in s.uv[sewn:]]
+made.append(s.done('netbag', 100))
 
 export(made)

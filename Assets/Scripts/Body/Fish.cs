@@ -354,7 +354,8 @@ public class Fish : MonoBehaviour
             float h = Mathf.Min(left, 1 / 240f);
             var pivot = Vector3.Lerp(at, lastPivot, (left - h) / dt);
             comSpeed += (Vector3.down * 9.81f - comSpeed * 1.1f) * h;
-            var to = pivot + (com + comSpeed * h - pivot).normalized * below;
+            // Swung in to the hand it goes no further than this to either side: from the rod's tip it went right over the hand, and the arm with it.
+            var to = pivot + Vector3.RotateTowards(Vector3.down, com + comSpeed * h - pivot, 50 * Mathf.Deg2Rad, 0).normalized * below;
             comSpeed = Vector3.ClampMagnitude((to - com) / h, 4);
             com = to;
             twistSpeed += (-twist * 9 - twistSpeed * 1.3f) * h;

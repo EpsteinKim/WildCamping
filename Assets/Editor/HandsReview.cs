@@ -123,6 +123,7 @@ public static partial class HandsCheck
                 Look($"{way} 감기", () => Step(1.5f)); Look($"{way} 감기 (이어서)", () => Step(0.2f));
             });
         Run(() => { foreach (var (kind, kg) in new[] { ("피라미", 0.02f), ("붕어", 0.3f), ("산천어", 0.3f), ("무지개송어", 0.8f), ("잉어", 2.8f) }) { Land(kind, kg); Look($"{kind} {kg} kg", () => Step(3)); Step(6); } });
+        Run(() => { Land("산천어", 0.3f); for (int i = 1; i <= 9; i++) Look($"산천어 손으로 {i * 0.15f:0.00}초", () => Step(0.15f)); });
         Camp();
         camper.fire.Feed(Object.Instantiate(camper.fire.logShapes[0], Hearth + Vector3.up * 0.5f, Quaternion.identity).transform);
         player.GetComponent<Pouch>().Put(Food.Twigs);

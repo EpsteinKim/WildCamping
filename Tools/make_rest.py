@@ -1,5 +1,5 @@
 """Blender: what others left behind (Assets/Art/Places): firering.fbx, an old fire ring; windbreak.fbx, a wall of laid stones, open to +x; cairn.fbx, the summit's; and rest_d/_n.jpg, the half burnt sticks.
-Tools/blender.sh --factory-startup -b -P Tools/make_rest.py -- Assets/Art [firering] [windbreak] [cairn] [look <folder>]
+Tools/blender.sh --factory-startup -b -P Tools/make_rest.py -- Assets/Art [firering] [windbreak] [cairn] [blanket] [look <folder>]
 Stones are the scans of Assets/Art/Cover with their own picture (material `stone`, Boulder.hlsl: soot and moss come from the colours of the points on the ring), ash and lumps of char those of the camp fire (make_ash.py, make_coals.py).
 As on photographs: stones of a ring nearly touch, no two alike, a quarter in the ground, black only inside; the ash reaches their feet; one or two sticks burnt off at the inner end. A wall is laid flat, each stone where it wobbles least,
 large ones below, dark gaps, an uneven top and what fell off at its foot."""
@@ -9,7 +9,7 @@ import kit
 from kit import *
 from mathutils.bvhtree import BVHTree
 args = sys.argv[sys.argv.index('--') + 1:]; art = os.path.abspath(args[0]); kit.out = art + '/Places'; clean()
-want = [a for a in args[1:] if a in ('firering', 'windbreak', 'cairn')] or ['firering', 'windbreak', 'cairn']
+want = [a for a in args[1:] if a in ('firering', 'windbreak', 'cairn', 'blanket')] or ['firering', 'windbreak', 'cairn']
 
 def load(path):
     had = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=f'{art}/{path}.fbx'); new = [o for o in bpy.data.objects if o not in had]; own = sorted((o for o in new if o.type == 'MESH'), key=lambda o: o.name)
@@ -205,6 +205,32 @@ def cairn():
     # No daylight through the gaps.
     ring = lambda z: [(math.cos(k * TAU / 10) * (wide(z) - .30), math.sin(k * TAU / 10) * (wide(z) - .30), z) for k in range(10)]; v = ring(-.4) + ring(1.2) + ring(2.6); f = [q for i in (0, 10) for k in range(10) for q in ((i + k, i + (k + 1) % 10, i + 10 + (k + 1) % 10), (i + k, i + 10 + (k + 1) % 10, i + 10 + k))]
     core = mesh('core', v, f, [(v[i][0] * .3 + .5, v[i][2] * .3 + .2) for q in f for i in q], ['stone']); core.hide_render = True; g.export('cairn', (180, 46, 2200), .8, .15, 0, core)
+
+def blanket():
+    """The folded wool blanket on the bunk of the hut: one cloth laid to and fro, folds at the front, edges never quite on each other. Replaces the faces of that name in hut.fbx."""
+    rng = np.random.default_rng(5); N = 512; v, u = np.mgrid[0:N, 0:N] / N   # a metre of cloth: undyed wool with a dark band between two thin ones
+    fuzz = noise(rng, (N, N), 1.2) * .5 + noise(rng, (N, N), 6) * .5; edge = u + .0012 * noise(rng, (N, N), 1.5); band = lambda a, b: ease(a - .002, a + .002, edge) * (1 - ease(b - .002, b + .002, edge))
+    c = mix(np.broadcast_to(np.array([.165, .155, .122]), (N, N, 3)), (.045, .05, .055), np.clip(band(.52, .60) + band(.625, .635) + band(.485, .495), 0, 1)); save('blanket_d.jpg', srgb(c * (1 + .13 * fuzz)[..., None]), kit.out)
+    layers, step, half = 6, .021, .235; path = []
+    for k in range(layers):
+        way = 1 if k % 2 else -1; ends = [half + rng.uniform(-.012, .012) for _ in range(2)]
+        for s in np.linspace(-1, 1, 9)[1:-1]: path.append((way * s * ends[0 if s < 0 else 1], k * step))
+        if k < layers - 1:
+            for a in np.linspace(-1.2, 1.2, 4): path.append((way * (half + .008 + math.cos(a) * step * .5 + rng.uniform(-.003, .003)), (k + .5 + math.sin(a) * .5) * step))
+    path = np.array(path); long = np.r_[0, np.cumsum(np.hypot(*np.diff(path, axis=0).T))]; n, m = len(path), 13; P, UV = [], []
+    for i, (x, z) in enumerate(path):
+        for j in range(m):
+            y = (j / (m - 1) - .5) * .42; lift = z / step; sag = -.010 * (abs(x) / half) ** 3 * (lift / layers) - .008 * abs(y / .21) ** 3 * (lift / layers)   # settled, and rounder towards the top
+            ripple = .0022 * math.sin(x * 21 + lift * 1.7) * math.sin(y * 17 + lift * 2.3) * min(1, lift); slip = .006 * math.sin(lift * 2.1 + 1) + .004 * math.sin(x * 9 + lift)
+            P.append((x + .004 * math.sin(y * 13 + lift * 1.3), y + slip, z + sag + ripple)); UV.append((long[i], y))
+    f = [(i * m + j, i * m + j + 1, i * m + m + j + 1, i * m + m + j) for i in range(n - 1) for j in range(m - 1)]
+    o = mesh('new', P, f, [UV[i] for q in f for i in q], ['blanket'], sharp=180); s = o.modifiers.new('s', 'SOLIDIFY'); s.thickness = .0135; s.offset = 0; only(o); bpy.ops.object.modifier_apply(modifier='s'); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(); bpy.ops.object.mode_set(mode='OBJECT')
+    move(o, Matrix.Translation((-1.35, 1.06, .608)) @ Matrix.Rotation(math.pi / 2 + .06, 4, 'Z'))
+    own = {o.name.split('.')[0]: o for o in load('Places/hut')}; things = own['hut_things']; slot = next(i for i, m in enumerate(things.data.materials) if m.name.split('.')[0] == 'blanket'); before = tris(things)
+    b = bmesh.new(); b.from_mesh(things.data); bmesh.ops.delete(b, geom=[q for q in b.faces if q.material_index == slot], context='FACES'); b.to_mesh(things.data); b.free(); spare = o.data.materials[0]; o.data.materials[0] = things.data.materials[slot]; bpy.data.materials.remove(spare); things.data.materials[slot].name = 'blanket'; o.data.uv_layers[0].name = things.data.uv_layers[0].name
+    print('BLANKET old', before - tris(things), 'new', tris(o), 'materials', [m.name for m in things.data.materials]); only(things, o); bpy.context.view_layer.objects.active = things; bpy.ops.object.join()
+    only(*own.values()); bpy.ops.export_scene.fbx(filepath=f'{kit.out}/hut.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False)
+    if 'look' in args: kit.shown.append(things)
 
 for n in want: globals()[n](); print('MADE', n, flush=True)
 

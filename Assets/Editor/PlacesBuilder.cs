@@ -244,6 +244,21 @@ public static class PlacesBuilder
         });
     }
 
+    /// What the hut and the things in it are made of, by the names in hut.fbx.
+    internal static Material Household(string n)
+    {
+        var made = n switch
+        {
+            "planks_grey" => Skin("planks_grey", "planks_grey_d.jpg", "planks_grey_n.jpg", 0.2f), "planks_warm" => Skin("planks_warm", "planks_warm_d.jpg", "planks_warm_n.jpg", 0.22f),
+            "bark" => Skin("firewood_bark", "Trees/bark_d.jpg", "Trees/bark_n.jpg", 0.15f), "rope" => Skin("rope", "rope_d.png", null, 0.1f),
+            "blanket" => Skin("blanket", "blanket_d.jpg", "Camp/cloth_n.jpg", 0.05f), "iron" => Plain("iron", new Color(0.05f, 0.042f, 0.038f), 0.35f),
+            _ => Skin(n, n + "_d.jpg", n + "_n.jpg", 0.3f),
+        };
+        if (n == "blanket") made.SetColor("_BaseColor", Color.white); // it was a plain dark red
+        if (n == "barrel_stove") made.SetColor("_BaseColor", new Color(0.56f, 0.5f, 0.47f)); // rust that has been through many fires, not a barrel left in the rain
+        return made;
+    }
+
     static GameObject Hut(PutPage page, Vector2 camp)
     {
         Clear(Sites.Hut, 11);
@@ -257,13 +272,7 @@ public static class PlacesBuilder
             return along > 0 && along < 500 && aside < 4 + along * 0.03f && p.y + 18 * t.heightScale > lampHeight - along * drop - 1.5f;
         });
 
-        var hut = Model("hut", (n, _) => n switch
-        {
-            "planks_grey" => Skin("planks_grey", "planks_grey_d.jpg", "planks_grey_n.jpg", 0.2f), "planks_warm" => Skin("planks_warm", "planks_warm_d.jpg", "planks_warm_n.jpg", 0.22f),
-            "bark" => Skin("firewood_bark", "Trees/bark_d.jpg", "Trees/bark_n.jpg", 0.15f), "rope" => Skin("rope", "rope_d.png", null, 0.1f),
-            "blanket" => Plain("blanket", new Color(0.16f, 0.045f, 0.035f), 0.05f), "iron" => Plain("iron", new Color(0.05f, 0.042f, 0.038f), 0.35f),
-            _ => Skin(n, n + "_d.jpg", n + "_n.jpg", 0.3f),
-        });
+        var hut = Model("hut", (n, _) => Household(n));
         hut.name = "Hut";
         hut.transform.SetPositionAndRotation(On(Sites.Hut), Quaternion.LookRotation(new Vector3(way.x, 0, way.y)));
         var solid = hut.GetComponentsInChildren<MeshFilter>().First(f => f.name == "hut_COL");
@@ -900,21 +909,44 @@ public static class PlacesBuilder
     }
 
     /// Low heaps of shore stones, a pale one on top that is seen from afar (Tools/make_cairns.py).
-    static void Heaps(List<Vector2> cairns)
+    static List<GameObject> Heaps(List<Vector2> cairns, float tall = 1)
     {
         var data = ground.terrainData;
         var skin = Skin("waymark", "Places/waymark_d.jpg", "Places/waymark_n.jpg", 0.2f);
         skin.SetFloat("_Thickness", 0); // the mark for Wet.hlsl: less of the raised night sky
         int next = 0;
+        var put = new List<GameObject>();
         foreach (var c in cairns)
         {
             var cairn = Model($"waymark_{next++ % 4}", (_, _) => skin);
             cairn.name = "cairn"; // Walker and others know it by this
             cairn.transform.SetPositionAndRotation(On(c, -0.04f - 0.35f * Mathf.Tan(Mathf.Deg2Rad * Mathf.Min(45, data.GetSteepness(c.x / Landscape.Size + 0.5f, c.y / Landscape.Size + 0.5f)))), Quaternion.Euler(0, R(0, 360), 0));
-            cairn.transform.localScale *= R(0.75f, 0.9f) / Part(cairn, "LOD0").bounds.size.y; // metres high: lower ones are lost among the pebbles
+            cairn.transform.localScale *= tall * R(0.75f, 0.9f) / Part(cairn, "LOD0").bounds.size.y; // metres high: lower ones are lost among the pebbles
             Lods(cairn, 0.12f, 0.03f, 0.003f);
             cairn.GetComponentsInChildren<MeshRenderer>().First(r => r.name.EndsWith("LOD2")).shadowCastingMode = ShadowCastingMode.Off;
             cairn.AddComponent<MeshCollider>().sharedMesh = Part(cairn, "LOD1");
+            put.Add(cairn);
+        }
+        return put;
+    }
+
+    /// Draws four neighbours at a time as one; all in one would be drawn as finely as the nearest of them.
+    static void Join(List<GameObject> heaps)
+    {
+        for (int n = 0; n < heaps.Count; n += 4)
+        {
+            var four = heaps.Skip(n).Take(4).Select(h => h.GetComponentsInChildren<MeshRenderer>().OrderBy(r => r.name).ToArray()).ToArray();
+            var part = new GameObject("Cairns").transform;
+            part.SetParent(root, false);
+            Renderer[] Look(int level)
+            {
+                var mesh = new Mesh { name = $"cairns_{n / 4}_{level}" };
+                mesh.CombineMeshes(four.Select(h => new CombineInstance { mesh = h[level].GetComponent<MeshFilter>().sharedMesh, transform = h[level].localToWorldMatrix }).ToArray());
+                AssetDatabase.CreateAsset(mesh, World + mesh.name + ".asset");
+                return new[] { StreamBuilder.Put(part, "cairns", mesh, four[0][0].sharedMaterial, level < 2) };
+            }
+            StreamBuilder.Levels(part, (0.9f, Look(0)), (0.3f, Look(1)), (0.04f, Look(2)));
+            foreach (var h in heaps.Skip(n).Take(4)) { Object.DestroyImmediate(h.GetComponent<LODGroup>()); foreach (var r in h.GetComponentsInChildren<MeshRenderer>()) Object.DestroyImmediate(r); }
         }
     }
 
@@ -951,7 +983,7 @@ public static class PlacesBuilder
         var bare = new HashSet<Vector2Int>();
         Lay(name, way, AssetDatabase.LoadAssetAtPath<Material>(World + "stream_path.mat"), new(), bare, new());
         Seat(name + " ");
-        Heaps(cairns);
+        Join(Heaps(cairns, 1.4f)); // on a slope they stand deep in the ground, and there is nothing else to go by
         var cover = Object.FindAnyObjectByType<GroundCover>();
         cover.trodden = cover.trodden.Concat(bare).ToArray();
     }

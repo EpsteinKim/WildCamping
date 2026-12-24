@@ -30,11 +30,12 @@ public class Bounce : MonoBehaviour
     MaterialPropertyBlock block;
     float wait;
     SphericalHarmonicsL2 given;
-    float shared = 1, shaded, burnt = 1;
+    float shared = 1, shaded, burnt = 1, heat, warmed;
     Terrain ground;
+    Campfire fire;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Forget() { held.Clear(); cloth.Clear(); lamp = default; opened = 0; }
+    static void Forget() { held.Clear(); cloth.Clear(); lamp = default; opened = 0; Arm.Open = 1; }
 
     /// For everything made while playing that is held before the eye.
     public static void On(Component thing)
@@ -62,7 +63,7 @@ public class Bounce : MonoBehaviour
     public void Refresh()
     {
         block ??= new MaterialPropertyBlock();
-        if (!ground) ground = GetComponent<Camper>().ground;
+        if (!ground) (ground, fire) = (GetComponent<Camper>().ground, GetComponent<Camper>().fire);
         // In sixteenths, so that walking through a wood gives few new blocks.
         float wood = Mathf.Round(Woods.On(ground).Density(transform.position) * 16) / 16;
         // Under the crowns the lit slopes behind the player are hidden by trunks, and only flecks of the floor shine back.
@@ -73,43 +74,62 @@ public class Bounce : MonoBehaviour
         shaded = wall ? Mathf.MoveTowards(shaded, Physics.Raycast(transform.position + Vector3.up * 1.5f, toSun, 200) ? 1 : 0, 0.2f) : 0;
         var light = RenderSettings.ambientProbe + back * (Mathf.Lerp(1, 0.35f, wood) * (1 - shaded));
         // And the grey rock before them gives back sky and earth mixed: by the brown earth alone the wrist over the eye glowed orange.
-        if (wall)
-            for (int i = 0; i < 9; i++)
-            {
-                float grey = 0.2126f * light[0, i] + 0.7152f * light[1, i] + 0.0722f * light[2, i];
-                for (int c = 0; c < 3; c++) light[c, i] = Mathf.Lerp(light[c, i], grey, 0.8f);
-            }
+        if (wall) light = Tinted(light, Vector3.one, 0.8f);
+        // By day the blue of the sky comes through crowns and off brown needles as warm light; in the sky's own colour a hand in the wood was grey plaster.
+        else light = Tinted(light, UnderCrowns, 0.8f * wood * Mathf.InverseLerp(2.2f, 1.2f, Day.Raise));
         // At dusk the crowns hide most of the sky that is still bright, and the hand shone chalk white before dark trunks; by night the raise alone is taken back.
         float share = Mathf.Lerp(1, Day.SkyInWood * Mathf.Lerp(1, 0.2f, Day.Twilight), wood);
         Ask();
-        float bears = Bears(toSun, sun.isActiveAndEnabled ? sun.intensity * Weather.Now.Sun : 0);
+        // Slowly by the fire, or the hands would flicker against it.
+        heat = Mathf.Lerp(heat, Firelight(out var from), Application.isPlaying ? 0.2f : 1);
+        var glow = fire ? Mathf.CorrelatedColorTemperatureToRGB(fire.glow.colorTemperature) * heat : Color.black;
+        float bears = Bears((toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Sun).g : 0) + glow.g);
         // Every block given makes the engine sort every tree again, so only for a difference one could see.
-        if (!fresh && Mathf.Abs(share - shared) < 0.01f && Mathf.Abs(bears / burnt - 1) < 0.08f && Alike(light, given)) return;
+        if (!fresh && Mathf.Abs(share - shared) < 0.01f && Mathf.Abs(bears / burnt - 1) < 0.08f && Mathf.Abs(heat - warmed) <= 0.1f * Mathf.Max(heat, warmed) && Alike(light, given)) return;
         fresh = false;
-        (given, shared, burnt) = (light, share, bears);
+        (given, shared, burnt, warmed) = (light, share, bears, heat);
         held.RemoveAll(r => !r);
         // The olive of the sleeve turned bottle green in the light that is right for skin.
         SphericalHarmonicsL2 dusk = Paler(light, 1) * share, sleeve = Paler(light, 0.35f) * share, near = default;
         var bright = lamp / Day.Raise; // Day raises all light from round about by night, for the sky's sake: a lamp needs none of it, and burnt the hand to a yellow flat
         near.AddAmbientLight(bright * 0.5f);
         near.AddDirectionalLight(Vector3.down, bright, 0.5f);
+        // Lit pebbles and the player's own face and coat: before the flames a hand was black. Half from all round, or the far side is given less than nothing, and what stood there turned blue.
+        near.AddAmbientLight(glow * (0.05f / Mathf.PI));
+        near.AddDirectionalLight(from, glow * (0.1f / Mathf.PI), 0.5f);
+        Arm.Open = Mathf.Lerp(1, 0.35f, wood);
         foreach (var r in held)
         {
             var own = (cloth.Contains(r) ? sleeve : dusk) + near;
             // An arm's own colour is turned down and the light from all round up by as much: only what comes straight from the sun is less.
-            bool arm = r.name is "skin" or "sleeve" or "Shoulder" or "Yoke";
-            Give(r, arm ? own * (1 / bears) : own, arm ? bears : 0);
+            bool arm = Arms(r);
+            if (arm) own *= 1 / bears;
+            Give(r, r.name == "skin" ? own * (1 / Arm.Open) : own, arm ? bears : 0);
         }
         foreach (var r in props) if (r) Give(r, light);
     }
 
-    /// How much of the sun's light an arm keeps. Among trees the camera opens for a dark floor, half of it in shade; skin in the sun came out up to six times brighter than
-    /// white, sleeve and all. The eye that looks sees it a stop or two over the floor: what goes past that is pressed together.
-    static float Bears(Vector3 toSun, float lux)
+    static bool Arms(Renderer r) => r.name is "skin" or "sleeve" or "Shoulder" or "Yoke";
+
+    /// Lux that the fire throws on the nearer arm, and where what it lights throws some of that back from: beside the player and below.
+    float Firelight(out Vector3 back)
+    {
+        back = Vector3.down;
+        if (!fire || !fire.glow.enabled) return 0;
+        var at = fire.glow.transform.position;
+        back = (Vector3.ProjectOnPlane(transform.position - at, Vector3.up).normalized + Vector3.down).normalized;
+        float near = 100;
+        foreach (var r in held) if (Arms(r) && r.enabled && r.gameObject.activeInHierarchy) near = Mathf.Min(near, (r.bounds.ClosestPoint(at) - at).sqrMagnitude);
+        return fire.glow.intensity / Mathf.Max(0.1f, near);
+    }
+
+    /// How much of the light of sun and fire an arm keeps. Among trees the camera opens for a dark floor, half of it in shade; skin in the sun came out up to six times brighter than
+    /// white, sleeve and all, and by night the more beside a fire. The eye that looks sees it a stop or two over the floor: what goes past `most` counts half, stop by stop.
+    static float Bears(float lux)
     {
         const float skin = 0.35f / Mathf.PI, most = 0.7f;
-        float shown = toSun.y > 0 ? Through(toSun, lux).g * skin * opened : 0;
-        return shown > most ? Mathf.Pow(shown / most, -0.45f) : 1;
+        float over = Mathf.Max(1, lux * skin * opened / most);
+        return (1 + 0.5f * Mathf.Log(over, 2)) / over;
     }
 
     /// What luminance is multiplied by on its way into the picture, as the camera has settled for now; 0 as long as it is not known.
@@ -140,12 +160,19 @@ public class Bounce : MonoBehaviour
         // Deep night is no violet dusk any more: warm light there made the hand orange.
         float night = Mathf.InverseLerp(4.5f, 9, Day.Raise) * (1 - Day.Twilight), pale = Mathf.InverseLerp(2.2f, 4, Day.Raise) * Mathf.Lerp(0.9f, 0.45f, night) * most;
         var white = Vector3.Lerp(White, Vector3.one, night);
+        return Tinted(sky, white, pale);
+    }
+
+    static readonly Vector3 UnderCrowns = new(1.12f, 1, 0.68f);
+    /// As bright, `share` of its hue traded for `white`.
+    static SphericalHarmonicsL2 Tinted(SphericalHarmonicsL2 light, Vector3 white, float share)
+    {
         for (int i = 0; i < 9; i++)
         {
-            float grey = 0.2126f * sky[0, i] + 0.7152f * sky[1, i] + 0.0722f * sky[2, i];
-            for (int c = 0; c < 3; c++) sky[c, i] = Mathf.Lerp(sky[c, i], grey * white[c], pale);
+            float grey = 0.2126f * light[0, i] + 0.7152f * light[1, i] + 0.0722f * light[2, i];
+            for (int c = 0; c < 3; c++) light[c, i] = Mathf.Lerp(light[c, i], grey * white[c], share);
         }
-        return sky;
+        return light;
     }
 
     static bool Alike(in SphericalHarmonicsL2 a, in SphericalHarmonicsL2 b)

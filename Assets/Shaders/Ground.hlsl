@@ -173,7 +173,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             blades = lerp(blades, Grey(blades) * float3(1.6, 1.3, 0.75), saturate(seen.x * 2.5 - 1.5) * smoothstep(0.4, 0.62, field.a) * 0.55); // heads of straw, more of them in some places
             blades *= lerp(1.25, 1, smoothstep(60, 150, away)); // where the last blades end one saw a line
             // A slope is no lawn: low bushes in clumps, dark, and paler hollows between them. Without them the tufts were one hatching in one direction.
-            float clumps = Spots(q, 19, pixel) * 0.4 + Spots(q.yx, 5.3, pixel) * 0.4 + Spots(q + 5.1, 1.7, pixel) * 0.2, slopes = smoothstep(0.995, 0.96, n.y) * smoothstep(60, 130, away);
+            float clumps = Spots(q, 19, pixel) * 0.4 + Spots(q.yx, 5.3, pixel) * 0.4 + Spots(q + 5.1, 1.7, pixel) * 0.2, slopes = smoothstep(0.998, 0.985, n.y) * smoothstep(60, 130, away);
             blades = lerp(blades, float3(0.016, 0.025, 0.010) * (0.6 + 0.8 * seen.y), 0.9 * slopes * smoothstep(0.56, 0.61, clumps + (near.r - 0.5) * 0.3));
             blades = lerp(blades, Grey(blades) * float3(1.45, 1.35, 0.7), 0.6 * slopes * smoothstep(0.5, 0.36, clumps + (near.a - 0.5) * 0.3));
             looks[0].colour = lerp(looks[0].colour, blades, stand);

@@ -891,7 +891,7 @@ public static class PlacesBuilder
                 var bark = AssetDatabase.LoadAssetAtPath<Material>(World + "dead_tree_trunk.mat");
                 var heart = AssetDatabase.LoadAssetAtPath<Material>(World + "camp_split.mat");
                 // Long side, distance towards the fire, height, how far it is tipped towards who looks, turn, size.
-                foreach (var (along, near, up_, tip, turn, big, piece) in new[] { (-0.42f, -0.35f, 0.1f, 35f, 75f, 1.5f, 0), (0.36f, 0.24f, 0.03f, 12f, 110f, 1.35f, 1), (-0.18f, 0.42f, 0.03f, 8f, 50f, 1.6f, 2), (0.62f, -0.12f, 0.03f, 20f, 15f, 1.15f, 0), (0.08f, 0.6f, 0.025f, 5f, 160f, 0.9f, 2) })
+                foreach (var (along, near, up_, tip, turn, big, piece) in new[] { (-0.42f, -0.35f, 0.14f, 35f, 75f, 2.3f, 0), (0.36f, 0.24f, 0.05f, 12f, 110f, 2f, 1), (-0.18f, 0.5f, 0.05f, 8f, 50f, 2.2f, 2), (0.7f, -0.12f, 0.04f, 20f, 15f, 1.7f, 0), (0.08f, 0.8f, 0.03f, 5f, 160f, 1.2f, 2), (-0.7f, 0.2f, 0.04f, 10f, 130f, 1.5f, 1) })
                 {
                     var split = Model($"sliver_{piece}", (name_, _) => name_ == "split" ? heart : bark);
                     split.name = "Torn off the old trunk";
@@ -1026,14 +1026,14 @@ public static class PlacesBuilder
                 return new CombineInstance { mesh = own, transform = p.lies * p.looks[level].localToWorldMatrix };
             }).ToArray());
             AssetDatabase.CreateAsset(mesh, World + mesh.name + ".asset");
-            // Wedged with stones, as in ground too stony to dig deep: without them it stood there like a dropped peg.
+            // Wedged with stones (heaps upside down, or only their pale tops showed), as in ground too stony to dig deep: without them it stood there like a dropped peg.
             var foot = new Mesh { name = mesh.name + "_foot" };
             foot.CombineMeshes(Enumerable.Range(0, 5).Select(i =>
             {
                 float turn = girth + i * 72 + (i * 37 % 23 - 11), big = 0.5f + (i * 7 % 5) * 0.07f;
                 var from_ = stones[i % 4][Mathf.Min(level + 1, 2)];
                 var p = at + new Vector2(Mathf.Sin(turn * Mathf.Deg2Rad), Mathf.Cos(turn * Mathf.Deg2Rad)) * (0.13f + big * 0.12f);
-                return new CombineInstance { mesh = from_.GetComponent<MeshFilter>().sharedMesh, transform = sign.worldToLocalMatrix * Matrix4x4.TRS(On(p, -0.36f * big), Quaternion.Euler(0, turn * 3, 0), Vector3.one * big) * from_.localToWorldMatrix };
+                return new CombineInstance { mesh = from_.GetComponent<MeshFilter>().sharedMesh, transform = sign.worldToLocalMatrix * Matrix4x4.TRS(On(p, 0.4f * big), Quaternion.Euler(180, turn * 3, 0), Vector3.one * big) * from_.localToWorldMatrix };
             }).ToArray());
             AssetDatabase.CreateAsset(foot, World + foot.name + ".asset");
             return new[] { StreamBuilder.Put(sign, "signpost", mesh, skin, level < 2), StreamBuilder.Put(sign, "its stones", foot, pile, level == 0) };
@@ -1386,19 +1386,24 @@ public static class PlacesBuilder
         var gone = new float[way.Count];
         for (int i = 1; i < way.Count; i++) gone[i] = gone[i - 1] + (way[i] - way[i - 1]).magnitude;
         float Stony(Vector2 p) => paint[(int)((p.y / Landscape.Size + 0.5f) * paint.GetLength(0)), (int)((p.x / Landscape.Size + 0.5f) * paint.GetLength(1)), Pebble];
-        bool Hidden(Vector2 a, Vector2 b) => Enumerable.Range(1, 9).Any(t => { var q = Vector2.Lerp(a, b, t / 10f); return Y(q.x, q.y) > Mathf.Lerp(Y(a.x, a.y) + 1.6f, Y(b.x, b.y) + 0.6f, t / 10f); });
+        bool Hidden(Vector2 a, Vector2 b) => Enumerable.Range(1, 9).Any(t => { var q = Vector2.Lerp(a, b, t / 10f); return Y(q.x, q.y) > Mathf.Lerp(Y(a.x, a.y) + 1.6f, Y(b.x, b.y) + 0.4f, t / 10f); });
+        float Tips(Vector2 p) => Mathf.Floor(ground.terrainData.GetSteepness(p.x / Landscape.Size + 0.5f, p.y / Landscape.Size + 0.5f) / 12);
+        // On the side where the slope would not tip it over, else the higher one: along the lake the other lies in the waves.
+        Vector2 Beside(int k)
+        {
+            var along = (way[k + 1] - way[k - 1]).normalized;
+            return new[] { 1.5f, -1.5f }.Select(side => way[k] + new Vector2(along.y, -along.x) * side).OrderBy(Tips).ThenByDescending(p => Y(p.x, p.y)).First();
+        }
         float Tells(int from, int k)
         {
             var (a, p, b) = (way[k - 4], way[k], way[k + 4]);
-            return Vector2.Angle(p - a, b - p) / 45 + Y(p.x, p.y) - (Y(a.x, a.y) + Y(b.x, b.y)) / 2 + 0.7f * Mathf.Abs(Stony(a) - Stony(b)) + (gone[k] - gone[from]) / 26 - (Hidden(way[from], p) ? 10 : 0);
+            return Vector2.Angle(p - a, b - p) / 45 + Y(p.x, p.y) - (Y(a.x, a.y) + Y(b.x, b.y)) / 2 + 0.7f * Mathf.Abs(Stony(a) - Stony(b)) + (gone[k] - gone[from]) / 26 - 0.3f * Tips(Beside(k)) - (Hidden(way[from], Beside(k)) ? 10 : 0);
         }
         int Next(int from) => Enumerable.Range(from + 1, way.Count - from - 1).Where(k => k > 4 && k < way.Count - 5 && gone[k] - gone[from] is > 8 and < 26).OrderByDescending(k => Tells(from, k)).FirstOrDefault();
         for (int i = Next(0); i > 0; i = Next(i))
         {
-            // Where the slope would tip it over, a few steps on or on the other side.
-            var c = Enumerable.Range(0, 24).Select(k => (at: Mathf.Clamp(i + (k / 2 + 1) / 2 * (k / 2 % 2 * 2 - 1), 1, way.Count - 2), side: 1.5f - k % 2 * 3)).Select(k => { var along = (way[k.at + 1] - way[k.at - 1]).normalized; return way[k.at] + new Vector2(along.y, -along.x) * k.side; })
-                .OrderBy(p => Mathf.FloorToInt(ground.terrainData.GetSteepness(p.x / Landscape.Size + 0.5f, p.y / Landscape.Size + 0.5f) / 12)).First();
-            if (!cairns.Exists(o => (o - c).sqrMagnitude < 64) && Y(c.x, c.y) > 0.4f) cairns.Add(c);
+            var c = Beside(i);
+            if (!cairns.Exists(o => (o - c).sqrMagnitude < 64)) cairns.Add(c);
         }
     }
 

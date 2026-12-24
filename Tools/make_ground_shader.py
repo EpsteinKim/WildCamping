@@ -33,6 +33,9 @@ src = src.replace('    Properties\n    {', '''    Properties
         _Tarn("Tarn: x, z, reach, level", Vector) = (0, 0, 0, 0)''', 1)
 src = src.replace('#define _DEFERRED_CAPABLE_MATERIAL', '#define _DEFERRED_CAPABLE_MATERIAL\n    #define TERRAIN_PERPIXEL_NORMAL_OVERRIDE', 1)
 old = '"Packages/com.unity.render-pipelines.high-definition/Runtime/Material/TerrainLit/TerrainLit_Splatmap.hlsl"'
+mark = 'WriteMask [_StencilWriteMaskGBuffer]\n                Ref [_StencilRefGBuffer]'
+assert src.count(mark) == 1
+src = src.replace(mark, 'WriteMask 79 // what HDRP sets on the material (15 and 10) and its UserBit0: here the water may thin out (WaterLighting.compute). On the material it did not stay, HDRP sets both anew\n                Ref 74')
 src = src.replace(package + 'TerrainLitTemplate.hlsl', 'Assets/Shaders/GroundTemplate.hlsl')
 n = src.count(old)
 src = src.replace(old, '"Assets/Shaders/Ground.hlsl"')

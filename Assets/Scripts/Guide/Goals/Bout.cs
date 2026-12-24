@@ -10,33 +10,44 @@ public class Bout
     public const int Learnt = 3;
     /// Seconds: of line running out until it counts as a run, of none until it has stopped, of slack until it is spoken of, of the right thing until it counts, and after the strike, which has words of its own.
     const float Runs = 0.35f, Rests = 0.5f, Late = 0.8f, Right = 0.8f, First = 4;
-    /// Seconds the words of a run stand at least for a hand that is off the reel already: a short run was over in 0.5 s, and nobody had read them.
+    /// Seconds a word stands at least: a short run was over in 0.5 s, and nobody had read it. Only another run, slack or a line near to breaking cuts in.
     const float Reads = 1.5f;
     /// How far the line is worn (FishingSim.Worn) from where on it is about to break: some 2.3 s are left.
     const float Frays = 0.35f;
 
     public int let, wound; // how often done right: all that is saved
-    float slipping, still, slack, right, age, read; // read: seconds the words of the run have still to stand
-    bool runs, ran, counted, says;
+    float slipping, still, slack, right, age, since; // since: how long the word has stood
+    bool runs, ran, counted, says, hand; // hand: on the reel a moment ago
+    Act said;
 
     /// slips: the spool gives line; loose: no pull on the line; near: tired and at the feet; novice: nothing landed yet; worn: how near the line is to breaking, 0 to 1.
     public Act Tick(float dt, bool on, bool slips, bool winds, bool loose, bool near, bool novice, float worn)
     {
-        if (!on) { slipping = still = slack = right = age = read = 0; runs = ran = counted = says = false; return Act.None; }
+        var next = Now(dt, on, slips, winds, loose, near, novice, worn);
+        since += dt;
+        if (said is Act.Let or Act.Break && !winds) said = Act.Stay; // let go
+        // Whoever winds again has seen for himself that it has stopped.
+        bool sees = said == Act.Stay && winds && !hand;
+        hand = winds;
+        if (!on || sees || since > Reads || said == Act.None || next is Act.Let or Act.Stay or Act.Break or Act.Slack) { if (next != said) since = 0; said = next; }
+        return said;
+    }
+
+    Act Now(float dt, bool on, bool slips, bool winds, bool loose, bool near, bool novice, float worn)
+    {
+        if (!on) { slipping = still = slack = right = age = 0; runs = ran = counted = says = false; return Act.None; }
         bool was = runs, begins = age == 0;
         age += dt;
         still = slips ? 0 : still + dt;
         slipping = slips ? slipping + dt : still > 0.2f ? 0 : slipping; // it gives in jerks
         runs = was ? still < Rests : slipping > Runs;
         if (runs != was || begins) (right, counted, says) = (0, false, novice || (runs ? let : wound) < Learnt);
-        read = runs && !was && says ? Reads : read - dt;
         ran |= runs;
         right = winds != runs ? right + dt : 0;
         slack = !loose ? 0 : winds ? slack : slack + dt; // as the hook counts it itself (FishingSim): winding, the slack is being taken in
         if (right > Right && !counted) { counted = true; if (runs) let++; else wound++; }
         if (runs && winds && worn > Frays) return Act.Break;
         if (slack > Late) return Act.Slack;
-        if (read > 0 && !runs && !winds) return Act.Stay;
         if (!says) return Act.None;
         if (runs) return winds ? Act.Let : Act.Stay;
         if (near) return Act.Lift;

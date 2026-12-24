@@ -207,7 +207,7 @@ What did not:
 - **Water that breaks is no mirror** (smoothness 0.65): smooth, it is grey film with sharp edges where the sky ends and a tree begins. But only from `broken` 0.35 on, or every low wave on a glide is a pale slab.
 - **A picture laid along a slope** needs the same extra length in neighbouring rows: each row by itself, it slides sideways and the gravel is smeared.
 - **A ring far off** is one wave four pixels long whose steepness is limited; the decal's fine ripples fade from 10 to 22 m, or they stipple it black.
-- **Not solved:** falling water in the cascades. Three ways of painting strands on the brook's own mesh were judged 4.5, 3.5 and 4 of 10 (a painted cloth over a ramp); the great fall, made of ribbons (Fall.shader), was not faulted for that.
+- **Not solved:** falling water in the cascades. Painted on the brook's own mesh it was a sheet of glass to one judge, and with strands the steps got 3.5 and 4 of 10 (a painted cloth over a ramp); the great fall, made of ribbons (Fall.shader), was not faulted for that.
 - The stones of a brook are pale on a dry day and must lose more in the rain than those of the shore, which are aged already (`Boulder.hlsl`, stream 0.6).
 
 ## Fish (2026-12-24)

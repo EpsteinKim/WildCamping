@@ -76,7 +76,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Fish
   lengthAtKg: 0.42
   kind: mandarin
-  belly: {x: 0.052948076, y: -0.08093185, z: 0.10680806}
+  belly: {x: 0.052948076, y: -0.084759794, z: 0.11256397}
   tail: {x: 0.01337354, y: -0.042884514, z: 0.03298809}
   loin: {x: 0.024555923, y: -0.06858711, z: 0.05725456}
   scales: 0.01999998

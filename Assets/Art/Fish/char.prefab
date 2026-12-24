@@ -159,7 +159,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -510477637960870291, guid: 23bf825bbdb3548f29dacd592704bf70, type: 3}
       propertyPath: m_AABB.m_Extent.x
-      value: 0.12106073
+      value: 0.12174716
       objectReference: {fileID: 0}
     - target: {fileID: -510477637960870291, guid: 23bf825bbdb3548f29dacd592704bf70, type: 3}
       propertyPath: m_AABB.m_Extent.y

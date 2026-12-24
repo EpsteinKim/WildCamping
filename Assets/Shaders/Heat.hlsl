@@ -328,7 +328,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     wrap = max(wrap, flat * step(-0.5, _Spine.x) * smoothstep(0.78 - reach, 0.86 - reach, edgeV + (mottle - 0.5) * 0.08));
     // A cut piece on the stone: watched from above, its flesh turns opaque from below, a pale band creeping in from the rim (its picture's alpha
     // is 0 there) as far as the side underneath has cooked; real cooks read it so, and the side below is otherwise hidden.
-    float creep = min(saturate(under.y) * 0.45 + saturate(under.z) * 0.15, 0.55);
+    float creep = min(saturate(under.y) * 0.3 + saturate(under.z) * 0.12, 0.45); // a steak: 4 or 5 mm in from the rim when the side below is done
     wrap = max(wrap, (1 - step(-0.5, _Spine.x)) * (1 - smoothstep(creep - 0.04, creep + 0.12, builtinData.opacity + (mottle - 0.5) * 0.05)) * step(0.02, creep));
     // Blended, not scaled: held half flat (wrap 0.6) the band kept 60 % of the cooking below and fell under the done line, so no rim showed.
     // On a cut piece the band from the rim only turns the flesh opaque: drawn brown and black it was a pen outline round a white board.
@@ -343,7 +343,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // below, nothing raw is left on top (a burnt underside under raw red flesh is not how fish cooks). The top itself does not brown.
     float cutFish = (1 - step(-0.5, _Spine.x)) * step(_Spine.y, 0.5);
     // A steak is 3 cm thick: done below, its top is still raw but for the rim (above) and a little dulled; it is done through only once turned.
-    flank.y = max(flank.y, cutFish * saturate(saturate(under.y) * 0.3 + saturate(under.z) * 0.2) * (0.85 + 0.15 * (1 - saturate(builtinData.opacity))));
+    flank.y = max(flank.y, cutFish * saturate(saturate(under.y) * 0.15 + saturate(under.z) * 0.1) * (0.85 + 0.15 * (1 - saturate(builtinData.opacity))));
 
     float3 skin = surfaceData.baseColor;
 
@@ -363,7 +363,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // although its browning (the sim's) is still low; read from above at noon it was grey dough. The look only, up to golden.
     float onStone = step(_Eaten.w, -0.5);
     // The side above has cooked 0 (the stone does not cook through), so only what lay on it turns: golden by the time the game says done (0.75).
-    brown = lerp(brown, max(brown, 0.4 * smoothstep(0.35, 0.8, flank.y)), onStone * (1 - cutPiece * step(0.5, _Spine.y)));
+    brown = lerp(brown, max(brown, lerp(0.4, 0.8, cutPiece) * smoothstep(0.35, 0.8, flank.y)), onStone * (1 - cutPiece * step(0.5, _Spine.y))); // a steak's face lay flat on it all over: golden brown (at 0.4 it read cream at noon)
     brown *= lerp(1, 0.86 + 0.28 * Grain(p * _Low.w * 2.2 + 3), cutPiece); // seared on the stone the crust is even, darker only at the edges: wider, the flesh went pale with black blotches like granite
     // A whole fish keeps its markings through the fire: the skin dulls to tan and the spots stay dark, then it all goes gold and brown over them.
     float whole = 1 - cutPiece;

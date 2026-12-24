@@ -74,7 +74,7 @@ Shader "WildCamping/Flame"
             {
                 float y = max(p.y, 0), h = y / tall, up = sqrt(y + 0.03);
                 p.xz += roll - Lean(y, tall);
-                float away = length(p.xz) / (wide * (1 - 0.45 * saturate(h))), most = 0.35 - 0.9 * away * away - 1.7 * h;
+                float away = length(p.xz) / (wide * (1 - 0.45 * saturate(h))), most = 0.35 - 0.9 * away * away - 1.7 * h - 3 * max(h - 0.78, 0); // the last term: what tears off dies within a hand of the tip, else a dozen red scraps hung in the dark above
                 if (most < -1.95) return most; // even the strongest noise lights nothing here
                 float big = Grain(float3(p.x * 1.5 + _FireTime * 0.11, up * 0.6 - _FireTime * 0.85, p.z * 1.5)) - 0.5;
                 most += big * 2.6;

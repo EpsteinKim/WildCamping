@@ -444,15 +444,6 @@ def deer():
         horn = ((s.p[:, 2] > 1.125) | (s.p[:, 2] > 1.112) & (s.p[:, 1] < -.44)) & (s.p[:, 0] * g > 0); foot = s.p[horn & (s.p[:, 2] < 1.13)].mean(0); s.p[horn] = (foot[0] * .8, foot[1], 1.104)
     s.keep([len({tuple(np.round(s.p[i], 5)) for i in f}) > 2 for f in s.f]); s.eyes(-.534, 1.031, .0165); export('hind', s, (12000, 3800, 1000))
 
-def minnow():
-    obs, _ = source('minnow'); obs = [o for o in obs if len(o.data.polygons) > 20]; look = picture(obs[0]); s = Skin(weld(obs, 3000)); largest(s)
-    s.turn(Rz(90)); mid = (s.p.max(0) + s.p.min(0)) / 2; L = np.ptp(s.p[:, 1]); s.turn(Matrix.Identity(3) * (.085 / L), (np.median(s.p[:, 0]), mid[1], np.median(s.p[:, 2])))
-    ys = np.linspace(-.0425, .0425, 12); line = np.interp(s.p[:, 1], ys, [np.median(s.p[np.abs(s.p[:, 1] - a) < .006, 0]) for a in ys]); s.p[:, 0] -= line; s.p[:, 0] *= 1.2  # the specimen has sunk in
-    at = [-.018, -.002, .012, .025]; names = ['root', 'mid', 'rear', 'fin']
-    for k, n in enumerate(names): s.joints[n] = (Vector((0, at[k], 0)), Vector((0, at[k] + .012, 0)), names[k - 1] if k else None)
-    for k, n in enumerate(names): e = np.zeros(4); e[k] = 1; s.w[n] = np.interp(s.p[:, 1], [-.02, .003, .016, .03], e)
-    save('minnow_d.jpg', np.clip(look[..., :3], 0, 1) ** .5 * .45 + np.array([.62, .68, .66]) * .6)  # a silver fish: the scan's brown is lost over the stones; export('minnow', s, (1600, 260))
-
 def damselfly():
     obs, _ = source('damselfly'); wing = [o for o in obs if 'Material2' in o.data.materials[0].name]; rest = [o for o in obs if o not in wing]
     skin_, veins = picture(rest[0]), picture(wing[0], 'Color'); alpha = None
@@ -497,5 +488,5 @@ def moth():
     export('moth', s, (400,))
 
 os.makedirs(out, exist_ok=True)
-for f in (crow, loon, songbird, raptor, hare, deer, minnow, damselfly, moth):
+for f in (crow, loon, songbird, raptor, hare, deer, damselfly, moth):
     if len(args) == 2 or f.__name__ in args[2:]: fresh(); f()

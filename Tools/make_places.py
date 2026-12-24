@@ -1,4 +1,4 @@
-"""Blender: the hut, the bent tree, drowned firs, cairn and props of the places to find.
+"""Blender: the hut, the bent tree and props of the places to find.
 blender --factory-startup -b -P Tools/make_places.py -- <folder with Poly Haven sources> Assets/Art
 Firs and stones are reworked from the finished models in Assets/Art/Trees and Assets/Art/Cover."""
 import bpy, sys, os, math
@@ -121,66 +121,7 @@ snag.data.materials.clear(); snag.data.materials.append(mat('snag'))
 export('snag', [decimated(snag, 'snag_LOD0', 12000), decimated(snag, 'snag_LOD1', 3000), decimated(snag, 'snag_LOD2', 600)])
 picture(f'{src}/dead_tree_trunk_02/textures/dead_tree_trunk_02_diff_2k.jpg', 'snag_d.jpg'); picture(f'{src}/dead_tree_trunk_02/textures/dead_tree_trunk_02_nor_gl_2k.jpg', 'snag_n.jpg')
 
-# ---------------------------------------------------------------- stones
-
-rocks = [next(o for o in objects(f'{art}/Cover/rock_{i}.fbx') if o.name.endswith('LOD1')) for i in range(6, 13)]
-def stone(rng, at, size, turn, tilt=(0, 0)):
-    """One stone laid on its flat side: size = length, width, height."""
-    o = copy(rocks[rng.integers(len(rocks))], 'stone'); b = np.array([v[:] for v in o.bound_box]); d = b.max(0) - b.min(0)
-    # Longest side first, whatever way the scan lies.
-    turn0 = Matrix.Rotation(math.pi / 2, 4, 'Z') if d[1] > d[0] else Matrix(); d = np.array([max(d[0], d[1]), min(d[0], d[1]), d[2]])
-    o.data.transform(Matrix.Translation(at) @ Matrix.Rotation(turn, 4, 'Z') @ Matrix.Rotation(tilt[0], 4, 'X') @ Matrix.Rotation(tilt[1], 4, 'Y')
-        @ Matrix.Diagonal((*(np.array(size) / d), 1)) @ turn0 @ Matrix.Translation(-Vector((b.min(0) + b.max(0)) / 2)))
-    o.data.materials.clear(); o.data.materials.append(mat('stone')); return o
-
-def pile(name, stones, faces):
-    full = join(name + '_src', stones); export(name, [decimated(full, f'{name}_LOD{i}', f) for i, f in enumerate(faces)]); bpy.data.objects.remove(full)
-
-rng = np.random.default_rng(7); stones = []; z = 0
-while z < 3.05:
-    h = rng.uniform(.12, .2) * (1 - z * .07); r = 1.3 * (1 - z / 3.6) ** .9 + .06; a = rng.uniform(0, 6)
-    end = a + 2 * math.pi
-    while a < end:
-        l = rng.uniform(.3, .55) * (1 - z * .1); w = rng.uniform(.3, .42) * (1 - z * .09); rr = max(0, r - w / 2)
-        stones.append(stone(rng, (math.cos(a) * rr, math.sin(a) * rr, z + h / 2), (l, w, h * 1.25), a + math.pi / 2 + rng.normal(0, .15), (rng.normal(.1, .06), rng.normal(0, .05))))
-        a += l * .93 / max(rr, .12)
-    if r > .4: stones.append(stone(rng, (0, 0, z + h / 2), (r * 1.2, r * 1.1, h * 1.3), rng.uniform(0, 6)))
-    z += h * .93
-stones.append(stone(rng, (.02, 0, z + .21), (.24, .2, .55), 1, (.1, .05)))
-for i in range(14):
-    a = rng.uniform(0, 6.3); d = rng.uniform(1.5, 2.4); s = rng.uniform(.12, .34); stones.append(stone(rng, (math.cos(a) * d, math.sin(a) * d, s * .12), (s, s * .8, s * .5), a))
-pile('cairn', stones, (90000, 20000, 2200))
-
-# A knee-high ring someone stacked against the wind, open on the sheltered side (+x).
-rng = np.random.default_rng(12); stones = []
-for layer in range(6):
-    a = .75 + layer * .1
-    while a < 2 * math.pi - .75 - layer * .1:
-        l, w, h = rng.uniform(.35, .65), rng.uniform(.28, .4), rng.uniform(.16, .22)
-        r = 1.9 + rng.normal(0, .04); stones.append(stone(rng, (math.cos(a) * r, math.sin(a) * r, layer * .15 + .04), (l, w, h * 1.2), a + math.pi / 2 + rng.normal(0, .2), (rng.normal(0, .08), rng.normal(0, .08)))); a += l * .82 / r
-pile('windbreak', stones, (40000, 10000, 1200))
-
-rng = np.random.default_rng(5); stones = []
-for i in range(10):
-    a = i * .628 + rng.normal(0, .06); s = rng.uniform(.2, .29); stones.append(stone(rng, (math.cos(a) * .46, math.sin(a) * .46, .05), (s, s * .8, s * .75), a + 1.57, (rng.normal(0, .1), 0)))
-ring = join('ring', stones)
-def stick(p, q, r, name='char', sides=7):
-    p, q = Vector(p), Vector(q); d = (q - p).normalized(); u = d.orthogonal().normalized(); w = d.cross(u); vs, fs, uv = [], [], []; n = 6
-    for i in range(n + 1):
-        c = p.lerp(q, i / n) + u * rng.normal(0, r * .25); rr = r * rng.uniform(.8, 1.05) * (1 - .25 * i / n)
-        for s in range(sides + 1): a = s * 2 * math.pi / sides; vs.append(c + (u * math.cos(a) + w * math.sin(a)) * rr)
-    for i in range(n):
-        for s in range(sides):
-            a = i * (sides + 1) + s; fs.append((a, a + 1, a + sides + 2, a + sides + 1)); L = (q - p).length
-            uv.append([(s / sides * .25, i / n * L), ((s + 1) / sides * .25, i / n * L), ((s + 1) / sides * .25, (i + 1) / n * L), (s / sides * .25, (i + 1) / n * L)])
-    for e in (0, n): b = e * (sides + 1); fs.append(tuple(range(b, b + sides))[::-1 if e == 0 else 1]); uv.append([(.5, .5)] * sides)
-    return make('stick', vs, fs, uv, [name], [0] * len(fs), True)
-parts = [ring] + [stick((math.cos(a) * .3, math.sin(a) * .3, .04), (math.cos(a + 2.7) * .16, math.sin(a + 2.7) * .16, .07), .025) for a in (0, 1.3, 2.2, 3.9, 5.1)]
-vs, fs, uv = [(0, 0, .035)], [], []
-for i in range(20): a = i * math.pi / 10; vs.append((math.cos(a) * .42, math.sin(a) * .42, rng.uniform(-.02, .01)))
-for i in range(20): fs.append((0, i + 1, (i + 1) % 20 + 1)); uv.append([(v[0], v[1]) for v in (vs[0], vs[i + 1], vs[(i + 1) % 20 + 1])])
-parts.append(make('ash', vs, fs, uv, ['ash'], [0] * 20, True)); full = join('firering_src', parts)
-export('firering', [decimated(full, 'firering_LOD0', 14000), decimated(full, 'firering_LOD1', 3000), decimated(full, 'firering_LOD2', 500)])
+# The summit's cairn, the wall against the wind and the old fire rings: Tools/make_rest.py.
 
 # ---------------------------------------------------------------- hut
 

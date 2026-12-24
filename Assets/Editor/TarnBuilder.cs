@@ -637,7 +637,8 @@ public static class TarnBuilder
         var ring = BoatBuilder.Model(Places + "firering.fbx", root, n => World + n + ".mat");
         ring.name = "Tarn ring";
         var before = camp + turn * new Vector3(1.6f, 0, 1.5f);
-        ring.transform.position = On(new Vector2(before.x, before.z), 0.01f);
+        var hearth = new Vector2(before.x, before.z);
+        ring.transform.SetPositionAndRotation(On(hearth, 0.01f), PlacesBuilder.Lie(ground, hearth) * Quaternion.Euler(0, 250, 0));
         BoatBuilder.Lods(ring, 0.3f, 0.1f, 0.02f);
 
         var beside = camp + turn * new Vector3(2.3f, 0, -0.9f);

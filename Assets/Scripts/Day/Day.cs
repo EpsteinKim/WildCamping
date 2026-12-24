@@ -65,7 +65,7 @@ public class Day : MonoBehaviour
     IndirectLightingController bounce;
     /// 1 while the sun is gone and the sky still bright, 0 by day and in deep night.
     public static float Twilight { get; private set; }
-    /// The share of the raised light of the sky that is left under trees, as trunks and leaves have it (SkyShare.hlsl, LeafLight.hlsl); 1 by day.
+    /// The share of the raised light of the sky that is left under trees, as trunks and leaves have it (Crowded in SkyShare.hlsl); 1 by day but for noon.
     public static float SkyInWood { get; private set; } = 1;
     ShadowsMidtonesHighlights deep;
     CloudLayer veil;
@@ -150,7 +150,8 @@ public class Day : MonoBehaviour
         // And the light that stands in for the stars around new moon has no disc to mirror.
         sunMore.affectSpecular = weather.Sun > 0.02f;
         moonMore.affectSpecular = weather.Sun > 0.02f && lit > 0.08f;
-        Shader.SetGlobalFloat(NetId, weather.Sun * Ease(8, 30, height));
+        float open = weather.Sun * Ease(8, 30, height);
+        Shader.SetGlobalFloat(NetId, open);
         Campfire.TellSun(sun);
         moon.shadows = moonLeads ? LightShadows.Soft : LightShadows.None;
         sky.spaceRotation.value = Turn(clock).eulerAngles;
@@ -177,7 +178,7 @@ public class Day : MonoBehaviour
         float moonless = 1 - Ease(2, 15, Altitude(toMoon)) * Ease(0, 0.3f, lit);
         // Keeps the ground readable under stars alone. A low sun lights whole mountainsides, and their glow fills the shade opposite; without it shade is black.
         bounce.indirectDiffuseLightingMultiplier.value = Raise = 1.1f + 0.4f * Ease(8, 28, height) * (1 - weather.Cloud) + (8 + 7 * Mathf.Max(weather.Cloud, moonless)) * dark + 3 * twilight + 1.1f * Ease(28, 8, height) * (1 - dark) + 1.5f * glow;
-        SkyInWood = Mathf.Pow(Mathf.Clamp(2.2f / Raise, 0.24f, 1), 0.9f);
+        SkyInWood = Mathf.Pow(Mathf.Clamp(2.2f / Raise, 0.24f, 1), 0.9f) * Mathf.Lerp(1, 0.6f, open);
         // Eyes lose colour in the dark, but not beside a fire or a burning lantern: the loss fades with the warm light that reaches the eye.
         float warm = Warmth();
         seeing = Application.isPlaying ? Mathf.MoveTowards(seeing, warm, Time.deltaTime / 1.5f) : warm;
@@ -196,6 +197,8 @@ public class Day : MonoBehaviour
         colours.colorFilter.value = Color.Lerp(Color.white, new Color(0.94f, 0.98f, 1.02f), weather.Cloud * late)
             * Color.Lerp(Color.white, new Color(0.9f, 1, 1.12f), grey * late) // HDRP's closed cloud lights the ground brown
             * Color.Lerp(Color.white, new Color(0.88f, 0.98f, 1.17f), twilight * (1 - shut)); // HDRP's twilight, without the ozone that makes the real one blue, is brown
+        // Low over the horizon the air takes the blue out of starlight, and HDRP has no glow of the air itself to make up for it: sky and lake were brown as over a town.
+        sky.alphaSaturation.Override(1 - moonless * dark);
         // Eyes used to the dark find shapes where a film shows black: the deepest shade by night is lifted, what fire and moon light is not.
         deep.shadows.value = new Vector4(1, 1, 1, 0.2f * dark);
         mist *= 1 - weather.Cloud;

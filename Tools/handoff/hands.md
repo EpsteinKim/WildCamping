@@ -72,6 +72,7 @@ Strips of eight, `HandsReview.BareLake` / `BareMatch` / `BareStick` / `BareLamp`
 - By the fire: sitting within 3 m of it when `Warmth.ColdAt` is over 0.1 (about 20 to 11 o'clock) and nothing is in hand, the rod is laid by and the hands are held out, rubbed and sink again (Warming.cs). A line in the water keeps the rod in the hand (`Angler.Thrown`). It changes no number of the game.
 - A pinch opens by 14 degrees at the knuckle, not as a fist does (HandHold.Place): the forefinger shot up straight.
 - From empty hands to the next thing the hand goes over in 0.3 s (`HandHold.Empty`).
+- Tried and taken out again, both on the fish: (1) the tail hand 12 mm further up the fish: the upper lobe of the tail fin still comes out through the back of the hand (Logs/hands/321 and 335, touch.jpg). It lies across the wrist, so the fin has to bend or the forearm to come more from the side. (2) The thumb of the belly hand turned to where it is least deep: on the catfish still 19.6 mm in (Contact, runs 335 and 340), and scored by the thumb's own joints it sent a fingertip over the back of a char. Perhaps `Fish.Off` and the catfish's mesh differ there: measure again with fish-art's new body.
 - In these strips the first two frames after the start have the hands too dark: the camera's exposure comes back two frames late. In the game it is read all the time.
 - Still odd: the edges of the fingers before the fire are cream where flesh glows red; by the lantern worm and hook are dark before dark water.
 

@@ -153,11 +153,11 @@ public static class TarnBuilder
 
     /// A face is an open shell. Where the path or another cut has taken the ground from its rim it hangs in the air. How much of the rim has no ground within a metre and a half
     /// at its own height: beside a wall as steep as this the height above the ground says nothing. Stricter by the path.
-    static bool Hangs(string name, Vector3 foot, Quaternion turn, float size, Vector3[] steps, System.Func<Vector2, float> ground)
+    static bool Hangs(string name, Vector3 foot, Quaternion turn, float size, Vector3[] steps, System.Func<Vector2, float> ground, float spare = 0)
     {
         var rim = Shape(name).rim;
         bool Free(Vector3 p) => Enumerable.Range(0, 24).All(i => ground(new Vector2(p.x, p.z) + new Vector2(Mathf.Sin(i * Mathf.PI / 4), Mathf.Cos(i * Mathf.PI / 4)) * (0.5f * (1 + i / 8))) < p.y - 0.4f);
-        return rim.Count(p => Free(foot + turn * (p * size))) > rim.Length * (steps.Min(q => (q - foot).magnitude) < 30 ? 0.3f : 0.5f);
+        return rim.Count(p => Free(foot + turn * (p * size))) > rim.Length * (steps.Min(q => (q - foot).magnitude) < 30 ? 0.3f : 0.5f) - rim.Length * spare;
     }
 
     static List<TarnRock.Slab> Cut(Vector3[] steps)
@@ -263,7 +263,7 @@ public static class TarnBuilder
         var patches = new List<TarnRock.Slab>();
         int hung = 0, heaped = 0, blades = 0;
         Settle(); // first the great ones, or a patch is fitted to ground that goes with one of them
-        patches = TarnRock.Patches(Ground, Kept, steps, slabs.Concat(beside).ToList(), 240);
+        patches = TarnRock.Patches(Ground, Kept, steps, slabs.Concat(beside).ToList(), 300);
         TarnRock.Dip(patches);
         over += patches.RemoveAll(Reaches);
         Settle();
@@ -281,7 +281,7 @@ public static class TarnBuilder
                 System.Array.Copy(bared, h, h.Length); System.Array.Copy(free, loose, loose.Length);
                 Lean(); Back(); Weather();
                 cut = (float[,])h.Clone();
-                var out_ = beside.Concat(patches).AsParallel().Where(s => Hangs(s.like.name, s.foot, s.Turn, s.size, steps, Ground)).ToHashSet();
+                var out_ = beside.Concat(patches).AsParallel().Where(s => Hangs(s.like.name, s.foot, s.Turn, s.size, steps, Ground, 0.06f)) // stricter than Stones, which would take away the face alone.ToHashSet();
                 if (out_.Count == 0) return;
                 hung += out_.Count;
                 beside.RemoveAll(out_.Contains); patches.RemoveAll(out_.Contains);
@@ -333,7 +333,7 @@ public static class TarnBuilder
             // A strip of the mountain a metre thin, left between two cuts, stands like a blade. What stands behind a face stays.
             blades = 0;
             var shorn = new bool[D, W];
-            bool Held(Vector2 p) => slabs.Concat(beside).Concat(patches).Any(s => { var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z); return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide / 2 + 1 && Vector3.Dot(d, s.into) > -1 && Vector3.Dot(d, s.into) < s.Depth + 6; }); // as far as Behind lets the mountain fall away: shorn nearer, the rim was left as a comb
+            bool Held(Vector2 p) => slabs.Concat(beside).Concat(patches).Any(s => { var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z); return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide / 2 + 1 && Vector3.Dot(d, s.into) > -1 && Vector3.Dot(d, s.into) < s.Depth + s.Fall; }); // as far as Behind lets the mountain fall away: shorn nearer, the rim was left as a comb
             for (int pass = 0; pass < 3; pass++)
             {
                 var was = (float[,])h.Clone();
@@ -689,6 +689,8 @@ public static class TarnBuilder
             var at = ledge.point;
             // Half as wide as the stone, it was a block glued to the middle of a face.
             if (!Physics.Raycast(edge + way * size * 1.2f + Vector3.up * size, Vector3.down, out var back, 2 * size, ~0, QueryTriggerInteraction.Ignore) || Mathf.Abs(back.point.y - at.y) > size) continue;
+            // Nor wider than what it lies on, like the hat of a mushroom.
+            if (new[] { -1, 1 }.All(e => !Physics.Raycast(at + Vector3.Cross(Vector3.up, way) * (e * size * 0.9f) + Vector3.up * size, Vector3.down, 2 * size, ~0, QueryTriggerInteraction.Ignore))) continue;
             if (put.Any(o => (o.at - at).magnitude < 0.8f * (o.size + size)) || steps.Any(q => new Vector2(q.x - at.x, q.z - at.z).magnitude < Half + 0.8f + size && at.y - q.y is > -3 and < 7) || (new Vector2(at.x, at.z) - Camp).magnitude < 9) continue;
             var stone = Stone(root, new Vector2(at.x, at.z), size, 0);
             stone.transform.SetPositionAndRotation(at + Vector3.down * size * 0.15f, Quaternion.Euler(R(-35, 35), R(0, 360), R(-35, 35)));

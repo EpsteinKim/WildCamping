@@ -159,6 +159,8 @@ public static class TarnRock
         public float High => like.high * size;
         public float Wide => like.wide * size;
         public float Depth => High * like.Slope + 0.55f * size;
+        /// How far behind it the ground falls away from its top. A small one on the edge of a ridge stood there with a cone of gravel at its back.
+        public float Fall => High > 12 ? 6 : 2.5f;
     }
 
     /// Lets their beds dip, each its own way, and sinks them so far that the corner which rises stays in the ground.
@@ -415,12 +417,12 @@ public static class TarnRock
         {
             var off = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z);
             float into = Vector3.Dot(off, s.into), right = Vector3.Dot(off, s.Right), side = Mathf.Abs(right), half = s.Wide / 2;
-            if (side > half || into < -1 || into > s.Depth + 6) continue;
+            if (side > half || into < -1 || into > s.Depth + s.Fall) continue;
             if (into > s.Depth + 1.2f)
             {
                 // Where the mountain is a little lower behind the top it falls away to it: cut off there, the grid left a comb of teeth.
                 float down = s.foot.y - right * Mathf.Tan(s.dip * Mathf.Deg2Rad) + s.High - 0.1f - (into - s.Depth - 1.2f) * 1.1f;
-                if (!under) y = Mathf.Lerp(y, Mathf.Max(y, down), 1 - Soft(half - 3, half - 0.2f, side));
+                if (!under && s.High > 12) y = Mathf.Lerp(y, Mathf.Max(y, down), 1 - Soft(half - 3, half - 0.2f, side));
                 continue;
             }
             // The rim of a face curls back by a metre and a half and ends in there. Where two faces overlap the ground stays behind both.

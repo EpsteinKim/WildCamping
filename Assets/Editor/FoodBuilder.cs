@@ -14,16 +14,18 @@ public static class FoodBuilder
 
     public static void Add(HotStone stone, Pot pot)
     {
-        // A fish too long for a row goes on the stone in two chunks cut across with the skin on (Tools/make_chunks.py), not as fillets: their
-        // skin is the fish's own and roasts as on the stick; only the round cut end shows flesh (a real trout's, raw and cooked).
-        Mesh Chunk(string name) => AssetDatabase.LoadAllAssetsAtPath($"Assets/Art/Camp/{name}.fbx").OfType<Mesh>().OrderBy(m => m.name.EndsWith("_LOD0") ? 0 : 1).First();
-        stone.chunks = new[] { Chunk("chunk_trout_stone_front"), Chunk("chunk_trout_stone_back") };
-        stone.whiteChunks = new[] { Chunk("chunk_crucian_stone_front"), Chunk("chunk_crucian_stone_back") };
-        Texture2D Picture(string name) => AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Camp/{name}.jpg");
-        (stone.cutRaw, stone.cutCooked, stone.whiteCutRaw, stone.whiteCutCooked) = (Picture("chunk_end_raw"), Picture("chunk_end_cooked"), Picture("chunk_end_white_raw"), Picture("chunk_end_white_cooked")); // from a photograph (Tools/make_chunk_ends.py)
-        stone.cut = CampBuilder.Asset("stone_cut", "HDRP/Lit");
-        stone.cut.SetTexture("_BaseColorMap", stone.cutRaw);
-        stone.cut.SetFloat("_Smoothness", 0.35f); // wet but not a mirror: at 0.55 the cut reflected the grey sky and read as a hole // wet flesh
+        // A fish too long for a row goes on the stone as two steaks 3 cm thick lying flat on a cut face (Tools/make_steaks.py), cut from our own
+        // trout and crucian: from above one sees the section (a photograph of a raw salmon steak, CC0, set onto our outline: make_steak_faces.py).
+        Mesh[] Steaks(string kind)
+        {
+            var all = AssetDatabase.LoadAllAssetsAtPath($"Assets/Art/Camp/steak_{kind}.fbx").OfType<Mesh>().ToDictionary(m => m.name);
+            return new[] { "front", "back" }.SelectMany(end => new[] { "_LOD0", "_bite1", "_bite2" }.Select(state => all[$"steak_{kind}_{end}{state}"])).ToArray();
+        }
+        stone.steaks = Steaks("trout");
+        stone.whiteSteaks = Steaks("crucian");
+        Texture2D Face(string kind) => AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Camp/steak_{kind}_d.png");
+        stone.steak = Skin("steak", (Face("trout"), null), 0.45f);
+        stone.whiteSteak = Skin("steak_white", (Face("crucian"), null), 0.45f);
         stone.slices = new[] { Keep(Slice(0), "slice_0"), Keep(Slice(1), "slice_1"), Keep(Slice(2), "slice_2") };
         var cap = Cap();
         stone.slice = Skin("slice", cap, 0.3f);

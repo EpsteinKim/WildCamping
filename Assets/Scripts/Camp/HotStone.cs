@@ -15,11 +15,11 @@ public class HotStone : Chore
     public ParticleSystem steam;
     static readonly int SlabId = Shader.PropertyToID("_Slab");
     Vector4 slabShown = new(0, 0, 0, -1);
-    /// A fish too long for a row, cut across with the skin on (Tools/make_chunks.py): the piece behind the head and the middle one, from a trout
-    /// and from a crucian (FoodBuilder); white-fleshed kinds take the crucian's. Submesh 1 is the cut end; `cut` shows it, raw and cooked.
-    public Mesh[] chunks, whiteChunks;
-    public Material cut;
-    public Texture2D cutRaw, cutCooked, whiteCutRaw, whiteCutCooked;
+    /// A fish too long for a row is cut into two steaks 3 cm thick that lie flat on a cut face (Tools/make_steaks.py), from a 40 cm trout and a
+    /// 30 cm crucian; white-fleshed kinds take the crucian's. Per steak: whole, bitten once, bitten twice; the one from behind the head first.
+    public Mesh[] steaks, whiteSteaks;
+    public Material steak, whiteSteak; // one picture each: the two sections and the skin of their walls (Tools/make_steak_faces.py)
+    const float SteakFrom = 0.40f, WhiteSteakFrom = 0.30f; // the length of the fish they were cut from
     /// Three slices of one mushroom, and a handful of wild garlic. All of these have a blend shape for being cooked; see FoodBuilder.
     public Mesh[] slices;
     public Mesh leaves;
@@ -53,8 +53,6 @@ public class HotStone : Chore
         public float high;         // of the places over the stone, as long as it is raw
         public int told;
         public Vector4 eaten;
-        public Material end;       // a chunk's cut end, its own copy so that it can turn cooked
-        public bool endCooked;
         public Mesh sagged;        // a whole fish's own copy, bent while it is held by the tail
         public Vector3[] straight, bent;
         public Vector3 droop;
@@ -434,7 +432,8 @@ public class HotStone : Chore
 
     void Bite(Shown s, int i)
     {
-        if (s.piece.food == Food.Fish) s.eaten[Mathf.Clamp(bitten - 1, 0, 2)] = 1; // whole or a chunk, it is bitten as the fish on the stick (Heat.hlsl Flesh)
+        if (s.piece.food == Food.Fish && s.piece.whole) s.eaten[Mathf.Clamp(bitten - 1, 0, 2)] = 1; // bitten as the fish on the stick (Heat.hlsl Flesh)
+        else if (s.piece.food == Food.Fish && bitten < 3) s.bodies[i].GetComponent<MeshFilter>().sharedMesh = SteaksOf(s.piece)[s.piece.slot % 2 * 3 + bitten]; // a steak: from the belly towards the back the hand holds
         else s.bodies[i].gameObject.SetActive(false);
     }
 
@@ -536,21 +535,12 @@ public class HotStone : Chore
         if (piece.food == Food.Fish)
         {
             s.look = Camper.RoastFor(camper.roasts, piece.kind);
-            // A chunk: its skin roasts as the fish on the stick does, its cut end shows the flesh. The two halves of one fish lie side by side.
-            var mesh = piece.whole ? s.look.shape : ChunksOf(piece)[piece.slot % 2];
+            // A steak: the two pieces of one fish are its two steaks, as large as the fish they were cut from (two pieces of its weight).
+            bool white = Species.Of(piece.kind) is { white: true } && whiteSteaks is { Length: > 0 };
+            var mesh = piece.whole ? s.look.shape : SteaksOf(piece)[piece.slot % 2 * 3];
             var box = mesh.bounds;
-            // A chunk's mesh is cut from a 40 cm trout (0.75 kg); the piece weighs about 0.3 of its fish.
-            s.size = piece.whole ? Mathf.Pow(piece.kg, 1 / 3f) * s.look.lengthAtKg / box.size.z : Mathf.Pow(piece.kg / 0.3f / 0.75f, 1 / 3f);
-            var body = Body("Fish on the stone", mesh, s.look.skin);
-            if (!piece.whole)
-            {
-                bool white = Species.Of(piece.kind) is { white: true };
-                s.end = new Material(cut) { mainTexture = white ? whiteCutRaw : cutRaw };
-                s.end.SetTexture("_BaseColorMap", white ? whiteCutRaw : cutRaw);
-                // The import may put the cut ends first or second: they are the submesh with fewer triangles.
-                bool endsFirst = mesh.subMeshCount > 1 && mesh.GetSubMesh(0).indexCount < mesh.GetSubMesh(1).indexCount;
-                body.GetComponent<MeshRenderer>().sharedMaterials = endsFirst ? new[] { s.end, s.look.skin } : new[] { s.look.skin, s.end };
-            }
+            s.size = piece.whole ? Mathf.Pow(piece.kg, 1 / 3f) * s.look.lengthAtKg / box.size.z : Mathf.Pow(2 * piece.kg, 1 / 3f) * s.look.lengthAtKg / (white ? WhiteSteakFrom : SteakFrom);
+            var body = Body("Fish on the stone", mesh, piece.whole ? s.look.skin : white ? whiteSteak : steak);
             if (piece.whole)
             {
                 s.bones = Body("Bones", s.look.bones, s.look.skin);
@@ -560,13 +550,14 @@ public class HotStone : Chore
             body.localScale = Vector3.one * s.size;
             s.bodies = new[] { body };
             s.middle = box.center;
-            // A chunk lies askew, one cut end towards the cook, so its flesh is seen and not only its skin (from the side it read as a can).
-            s.rest = piece.whole ? Quaternion.LookRotation(Vector3.left, Vector3.forward) : Quaternion.LookRotation(new Vector3(-1, 0, -1).normalized, new Vector3(-1, 0, 1).normalized);
+            // A steak lies flat on a cut face (its x down, as a whole fish's flank), its back to the right where the hand takes it, the two
+            // never turned alike.
+            s.rest = piece.whole ? Quaternion.LookRotation(Vector3.left, Vector3.forward) : Quaternion.Euler(0, piece.slot % 2 == 0 ? -11 : 14, 0) * Quaternion.LookRotation(Vector3.forward, Vector3.right);
             s.eaten = new Vector4(0, 0, 0, -1); // on the stone: Heat.hlsl sears the side that touched it
             s.high = box.extents.x * s.size;
             s.places = new[] { place + Vector3.up * s.high };
-            (s.round, s.aside) = (0.02f, piece.whole ? 0 : 0.02f); // a whole one at the root of its tail
-            s.far = box.extents.z * s.size - (piece.whole ? 0.17f * box.size.z * s.size : 0.022f);
+            (s.round, s.aside) = (piece.whole ? 0.02f : 0.015f, 0); // a whole one at the root of its tail, a steak at its back
+            s.far = piece.whole ? box.extents.z * s.size - 0.17f * box.size.z * s.size : box.max.y * s.size - 0.012f;
             return s;
         }
         if (piece.food is Food.Mushroom or Food.Garlic)
@@ -591,7 +582,7 @@ public class HotStone : Chore
         return s;
     }
 
-    Mesh[] ChunksOf(Platter.Piece piece) => Species.Of(piece.kind) is { white: true } && whiteChunks is { Length: > 0 } ? whiteChunks : chunks;
+    Mesh[] SteaksOf(Platter.Piece piece) => Species.Of(piece.kind) is { white: true } && whiteSteaks is { Length: > 0 } ? whiteSteaks : steaks;
 
     /// Held by the tail, a cooked fish is not a board: its head droops 4 degrees, towards the ground however the hand turns it. Heat.hlsl takes
     /// the bend out again (_Bend) so that all it draws stays where it was. shortcut: the bones shown in the bites stay straight, a centimetre off at the head; bend them too if it shows.
@@ -634,7 +625,7 @@ public class HotStone : Chore
     }
 
     /// Tells Heat.hlsl that this is no whole fish.
-    static readonly Vector3 Cut = new(-1, 0, 0), Shroom = new(-1, 1, 0);
+    static readonly Vector3 Cut = new(-1, 0, 0), WhiteCut = new(-1, 0, 1), Shroom = new(-1, 1, 0); // a steak is cooked from below and from its rim
 
     void Paint(Shown s)
     {
@@ -642,14 +633,9 @@ public class HotStone : Chore
         if (p.food == Food.Fish)
         {
             var fish = s.bodies[0].GetComponent<Renderer>();
-            Camper.Paint(block, fish, p.Sim, p.whole ? s.look.shape.bounds : ChunksOf(p)[p.slot % 2].bounds, s.look.spine, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null);
+            var steaks = p.whole ? null : SteaksOf(p);
+            Camper.Paint(block, fish, p.Sim, p.whole ? s.look.shape.bounds : steaks[p.slot % 2 * 3].bounds, p.whole ? s.look.spine : steaks == whiteSteaks ? WhiteCut : Cut, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null);
             if (p.whole) Sag(s, fish, p.held);
-            // The cut end turns from glassy to opaque once the side below is done: one swap, not every frame.
-            if (s.end && !s.endCooked && p.Sim.Left.Cooked + p.Sim.Right.Cooked > 0.7)
-            {
-                s.endCooked = true;
-                s.end.SetTexture("_BaseColorMap", Species.Of(p.kind) is { white: true } ? whiteCutCooked : cutCooked);
-            }
             return;
         }
         if (p.food == Food.Mushroom)

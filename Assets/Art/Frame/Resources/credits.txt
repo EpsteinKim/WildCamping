@@ -36,7 +36,6 @@
 "Water Step Splashes (Yo Frankie!)" by Blender Foundation, https://opengameart.org/content/water-step-splashes-yo-frankie, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modified: filtered, mixed with other splashes, level changed.
 "Surface of Yakisugi" by japanese_craft_construction, https://commons.wikimedia.org/wiki/File:Surface_of_Yakisugi.jpg, licensed under CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/). Modified: cropped, made to repeat, turned into maps of cracks, ash and slope, and laid on the coals.
 "Spargel Zander Kartoffeln" by Benreis, https://commons.wikimedia.org/wiki/File:Spargel_Zander_Kartoffeln.JPG, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modified: the fried skin cropped, its relief, browning and shine taken apart into a pattern for cooked fish skin.
-"Rainbow trout fillet" (Journal.pone.0019032.g001) by Bjørn S. Dissing, Michael E. Nielsen, Bjarne K. Ersbøll and Stina Frosch, https://commons.wikimedia.org/wiki/File:Journal.pone.0019032.g001_trout_filet.png, licensed under CC BY 2.5 (https://creativecommons.org/licenses/by/2.5/). Modified: a part of the flesh cropped, its light taken out, recoloured and laid into the round cut ends of the fish chunks on the hot stone.
 ---
 # 글꼴
 고운바탕 (Gowun Batang)

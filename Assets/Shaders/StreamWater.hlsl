@@ -183,7 +183,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.perceptualSmoothness = lerp(0.95, 0.86, saturate(away / 60));
 #ifndef WARM
     // Broken and falling water is no mirror. Smooth, it was grey film, cut sharply into what mirrored the white sky and what met a tree.
-    float choppy = pool ? 0 : max(smoothstep(0.12, 0.45, broken), smoothstep(0.96, 0.85, n.y));
+    float choppy = pool ? 0 : max(smoothstep(0.35, 0.65, broken), smoothstep(0.85, 0.6, n.y));
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.65, choppy);
 #endif
 #endif
@@ -307,8 +307,16 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
                 float strand = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, hangs * float2(3.7, 0.5) + float2(0, time * 1.2)).z
                     + (SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, hangs * float2(9, 2) + float2(0.4, time * 2.6)).z - 0.5) * near + (bubbles.w - 0.5) * 0.5 * near;
                 strand = smoothstep(0.34, 0.58, strand);
-                foam = lerp(foam, lerp(0.45, 1, strand) * smoothstep(0, 0.015, skin), drops);
+                foam = lerp(foam, lerp(0.35, 1, strand) * smoothstep(0, 0.015, skin), drops);
                 thick = lerp(thick, strand, drops);
+            }
+            // Where it lands and runs out it boils: clots and beads with clear dark water between them, not marble.
+            float boil = smoothstep(0.55, 0.9, broken) * (1 - drops) * saturate((9 - away) / 5);
+            UNITY_BRANCH if (boil > 0)
+            {
+                float beads = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(uv.x, uv.y * 0.8) * 5.3 - float2(0, time * 0.9)).z;
+                beads = smoothstep(0.36, 0.56, beads + (bubbles.w - 0.5) * 0.5 + (rafts.z - 0.5) * 0.7);
+                foam *= lerp(1, lerp(0.25, 1, beads), boil); thick = lerp(thick, beads, boil * 0.8);
             }
         }
         else

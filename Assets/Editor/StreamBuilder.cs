@@ -807,7 +807,7 @@ public static class StreamBuilder
                 float falls = Ease(0.15f, 0.4f, (run[Mathf.Max(0, node - 12)].level - run[Mathf.Min(run.Length - 1, node + 12)].level) / 12);
                 if (falls <= 0) continue;
                 var high = Enumerable.Range(0, across).Select(a => s.points[first + a].y).ToArray();
-                for (int a = 1; a < across - 1; a++) s.points[first + a] += Vector3.up * (falls * ((high[a - 1] + high[a + 1]) / 2 - high[a]) * 0.6f);
+                for (int a = 2; a < across - 2; a++) s.points[first + a] += Vector3.up * (falls * ((high[a - 2] + high[a - 1] + high[a] + high[a + 1] + high[a + 2]) / 5 - high[a]));
             }
         s.Weave(0, rows, across);
         return s;
@@ -939,8 +939,8 @@ public static class StreamBuilder
             else if (size > 0.6f) for (int i = 0; i < 3; i++) Stone(p + (Vector2)(Quaternion.Euler(0, 0, (float)bits.NextDouble() * 360) * Vector2.right) * size * (0.55f + 0.3f * (float)bits.NextDouble()), 0.1f + 0.16f * (float)bits.NextDouble(), level, 0.5f);
         }
         // A boulder so wide that stands dry with its top at a height, its foot in the bed whatever that takes.
-        // `tread`: a flat one, laid level, to step on. `wedged`: set on edge by the flood, 15 to 40 degrees, most of them leaning downstream against the next. `lies`: small, on the ground as it finds it, whatever `top` says.
-        void Block(Vector2 p, float wide, float top, float level, Vector2 along = default, bool tread = false, float front = 0, bool wedged = false, bool lies = false)
+        // `wedged`: set on edge by the flood, 15 to 40 degrees, most of them leaning downstream against the next. `lies`: small, on the ground as it finds it, whatever `top` says.
+        void Block(Vector2 p, float wide, float top, float level, Vector2 along = default, float front = 0, bool wedged = false, bool lies = false)
         {
             if (feet.Any(f => (f - p).magnitude < wide * 0.5f + 0.2f)) return;
             if (!Brook.Bed(p, out float y)) y = Y(p);
@@ -950,9 +950,8 @@ public static class StreamBuilder
             int kind = rng.Next(13);
             if (wedged) while (flats.Contains(kind)) kind = rng.Next(13); // the loaves stay out of it
             else if (kind == 3) kind = 6;
-            if (tread) kind = flats[kind % flats.Length];
             var (mesh, own) = shapes[kind][1];
-            float lean = tread ? 5 : 9;
+            const float lean = 9;
             var turn = Quaternion.Euler(R(-lean, lean), R(0, 360), R(-lean, lean));
             if (wedged)
             {
@@ -971,15 +970,14 @@ public static class StreamBuilder
             float size = wide * 2 / (round.size.x + round.size.z);
             if (lies) top = y + round.size.y * size * R(0.5f, 0.75f);
             float need = (top - y + 0.12f) / (round.size.y * size);
-            float grown = Mathf.Clamp(need, 1, tread ? steep ? 1.8f : 1 : 1.35f); // in a cascade a flat one is the top of a thick one: thin, it needed another under it, loaves in a pile; and drawn up only, it was a post, its grain in long stripes
+            float grown = Mathf.Clamp(need, 1, 1.35f); // drawn up only, it was a post, its grain in long stripes
             size *= grown;
-            if (tread) front -= (grown - 1) * wide * 0.4f; // the larger one lies further in, not over the step below it
-            float flat = Mathf.Clamp(need / grown, tread ? 0.35f : 0.75f, tread ? 1 : 1.15f);
+            float flat = Mathf.Clamp(need / grown, 0.75f, 1.15f);
             if (!steep) top = Mathf.Max(top - 0.2f, Mathf.Min(top, y - 0.05f + round.size.y * size * flat)); // rather lower than hanging in the air; in a cascade it gets another under it, and steps keep their height
             float high = round.size.y * size * flat;
             // In a cascade the water falls past it: only its foot is brown with algae as under water.
             put.Add((kind, Matrix4x4.TRS(new Vector3(p.x + along.x * front, top - Box(flat).max.y * size, p.y + along.y * front), turn, new Vector3(size, size * flat, size)), steep ? Mathf.Min(level, top - 0.85f * high) : level, p));
-            if (steep && top - high > y + (wedged || tread ? 0.25f : 0.08f)) Block(p + along * (wide * 0.15f), wide * 0.95f, top - high * 0.6f, Mathf.Min(level, top - high * 0.6f - 0.3f), along, front: wide * 0.15f, wedged: wedged); // it lies on another, which stands out through the falling water, or the upper one seems to float
+            if (steep && top - high > y + (wedged ? 0.25f : 0.08f)) Block(p + along * (wide * 0.15f), wide * 0.95f, top - high * 0.6f, Mathf.Min(level, top - high * 0.6f - 0.3f), along, front: wide * 0.15f, wedged: wedged); // it lies on another, which stands out through the falling water, or the upper one seems to float
         }
         // Where the brook falls in cascades (Brook.Lay: no Stairs there) the water runs between boulders too, row behind row.
         static bool Cascade(Brook.Node[] run, int i) => run == Brook.Down && run[i].drop > 0.2f && run[i].sills == 0 && run[i].fan < 0.5f;
@@ -1115,7 +1113,7 @@ public static class StreamBuilder
             else if (Cascade(Brook.Down, i)) { rows.Add(i); Row(i, 0, Brook.Down[i - 1].level, Brook.Down[i + 1].level, true); i += 4; } // two metres and a half from row to row: fewer and larger, with water between them
         }
         foreach (var (at, wide, top, level) in lee) if (!great.Any(g => (g.at - at).magnitude < g.wide * 0.5f + 0.05f)) Block(at, wide, top, level); // not on the back of the next one
-        var ways = new List<(Vector2 at, float top, float level, float wide)>();
+        var ways = new List<(Vector2 at, float top)>();
         Ways();
         // Cobbles along the water, single and in drifts, the larger the nearer: the gravel beside them is a picture with stones to a hand's breadth.
         rng = new System.Random(59);
@@ -1145,11 +1143,11 @@ public static class StreamBuilder
                 }
         cobbles = put.Count - cobbles;
 
-        // A brook is fished upstream, behind the trout, from pool to pool. Between the boulders of the steps one gets up as it is (WadeCheck), but not in the cascades: there every row has one place, at the edge on the inside of the bend, where the water is slower, with flat stones to step up on, none 0.3 m over the last (the player's body steps no higher).
+        // A brook is fished upstream, behind the trout, from pool to pool. Between the boulders of the steps one gets up as it is (WadeCheck), but not in the cascades: there one walks up the gravel at the water's edge, on the inside of the bend, as anglers do, and no boulder lies in that way. Flat stones laid as steps were a pile of loaves.
         void Ways()
         {
             rng = new System.Random(53);
-            var crests = new List<(Vector2 at, float top, float level)>();
+            var crests = new List<Vector2>();
             float side = 1;
             for (int i = 8; i < Brook.Down.Length - 2; i++)
             {
@@ -1158,36 +1156,33 @@ public static class StreamBuilder
                 Vector2 before = Brook.Down[Mathf.Max(0, i - 10)].along, after = Brook.Down[Mathf.Min(Brook.Down.Length - 1, i + 10)].along;
                 float turns = before.x * after.y - before.y * after.x;
                 if (Mathf.Abs(turns) > 0.2f) side = Mathf.Sign(Vector2.Dot(Across(k), after - before)); // else it stays where the last row had it
-                float off = side * Mathf.Max(0.3f, k.half - 0.2f); // half in the bank: further in they stood there as a pile of loaves
+                float off = side * (k.half + 0.35f);
                 Ragged(Brook.Down, i, off, out float place);
                 var q = Between(Brook.Down, Mathf.Max(0, 2 * i - place));
-                crests.Add((q.at + Across(q) * off, Brook.Down[i - 1].level + 0.04f, Brook.Down[i + 1].level));
+                crests.Add(q.at + Across(q) * off);
             }
-            const float Rise = 0.24f;
             ways.Clear();
             for (int c = 0; c < crests.Count; c++)
             {
-                var (at, top, level) = crests[c];
-                var down = Brook.Down.OrderBy(n => (n.at - at).sqrMagnitude).First().along;
-                bool next = c + 1 < crests.Count && (crests[c + 1].at - at).magnitude < 3;
-                var foot = next ? crests[c + 1].at : at + down * 1.3f;
-                float low = next ? crests[c + 1].top : Brook.Bed(foot, out float bed) ? bed : level - 0.3f;
-                int many = Mathf.CeilToInt((top - low) / Rise);
-                ways.Add((at, top, level, R(1.05f, 1.25f)));
-                for (int j = 1; j < many; j++) ways.Add((Vector2.Lerp(at, foot, j / (float)many) + Across(new Brook.Node { along = down }) * R(-0.22f, 0.22f), Mathf.Lerp(top, low, j / (float)many), Mathf.Min(level, Mathf.Lerp(top, low, j / (float)many) - 0.2f), R(0.6f, 1.15f)));
+                var at = crests[c];
+                bool next = c + 1 < crests.Count && (crests[c + 1] - at).magnitude < 4;
+                var foot = next ? crests[c + 1] : at + Brook.Down.OrderBy(n => (n.at - at).sqrMagnitude).First().along * 1.3f;
+                for (float t = 0; t < 1; t += 0.4f / (foot - at).magnitude)
+                {
+                    var p = Vector2.Lerp(at, foot, t);
+                    ways.Add((p, Steep(p, 0.2f, out float seen) ? seen : Y(p)));
+                }
             }
-            ways.RemoveAll(w => holds.Any(h => (h - w.at).magnitude < w.wide * 0.5f + 0.3f));
-            // What stands in the way there higher than a step goes; the current keeps it, as in the cascades.
+            // What stands in it higher than a step goes; the current keeps it, as in the cascades.
             int gone = put.RemoveAll(s =>
             {
                 var near = ways.Where(w => (w.at - s.spot).sqrMagnitude < 6).ToArray();
                 if (near.Length == 0 || Blocks.Contains(s.spot)) return false;
                 var (mesh, own) = shapes[s.kind][1];
                 var m = s.at * Matrix4x4.TRS(Vector3.zero, own.rotation, own.lossyScale);
-                return mesh.vertices.Select(v => m.MultiplyPoint3x4(v)).Any(v => near.Any(w => v.y > w.top + 0.1f && (w.at - new Vector2(v.x, v.z)).magnitude < 0.55f));
+                return mesh.vertices.Select(v => m.MultiplyPoint3x4(v)).Any(v => near.Any(w => v.y > w.top + 0.2f && (w.at - new Vector2(v.x, v.z)).magnitude < 0.5f));
             });
-            foreach (var (at, top, level, wide) in ways) Block(at, wide, top, level, Brook.Down.OrderBy(n => (n.at - at).sqrMagnitude).First().along, true);
-            Debug.Log($"STREAM {crests.Count} rows with a way up of {ways.Count} flat stones (kinds {string.Join(" ", flats)}), {gone} boulders taken out of it");
+            Debug.Log($"STREAM {crests.Count} rows with a way up beside them, {gone} boulders taken out of it");
         }
         Debug.Log($"STREAM {cobbles} cobbles along the water");
         Debug.Log($"STREAM {Brook.Down.Count(k => k.step > 0)} steps, {Brook.Down.Where(k => k.step > 0).Min(k => k.step):0.00} to {Brook.Down.Max(k => k.step):0.00} m, held by {put.Count - sills} stones, {put.Skip(sills).Sum(s => shapes[s.kind][Detail(s.at, 0)].mesh.triangles.Length / 3)} triangles near; a stone has {shapes.Average(s => s[1].mesh.triangles.Length / 3):0} or {shapes.Average(s => s[2].mesh.triangles.Length / 3):0}");

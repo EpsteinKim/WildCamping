@@ -150,23 +150,33 @@ public static class RainBuilder
     {
         var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(World + "puddles.asset");
         var points = mesh.vertices;
-        int gone = 0;
+        int gone = 0, smaller = 0;
         for (int first = 0; first < points.Length; first += Wide * Wide)
         {
-            float low = float.MaxValue, top = float.MinValue;
-            for (int i = first; i < first + Wide * Wide; i++)
+            // Water stands level: where the ground falls more than a hand's breadth across it, only a smaller one stays, or none.
+            var lies = points.Skip(first).Take(Wide * Wide).ToArray();
+            var middle = lies[Wide * Wide / 2];
+            float low = 0, top = 1, share = 1;
+            for (; top - low > 0.07f && share > 0.35f; share *= 0.8f)
             {
-                points[i].y = ground.SampleHeight(points[i]) + ground.transform.position.y + 0.02f;
-                (low, top) = (Mathf.Min(low, points[i].y), Mathf.Max(top, points[i].y));
+                (low, top) = (float.MaxValue, float.MinValue);
+                for (int i = 0; i < lies.Length; i++)
+                {
+                    var p = Vector3.Lerp(middle, lies[i], share);
+                    p.y = ground.SampleHeight(p) + ground.transform.position.y + 0.02f;
+                    points[first + i] = p;
+                    (low, top) = (Mathf.Min(low, p.y), Mathf.Max(top, p.y));
+                }
             }
-            if (top - low < 0.6f) continue;
+            if (top - low <= 0.07f) { if (share < 0.8f) smaller++; continue; }
             gone++;
             for (int i = first; i < first + Wide * Wide; i++) points[i].y = low - 1;
         }
         mesh.vertices = points;
         mesh.RecalculateBounds();
         EditorUtility.SetDirty(mesh);
-        Debug.Log($"RAIN settled {points.Length / (Wide * Wide) - gone} puddles, {gone} gone");
+        var left = Enumerable.Range(0, points.Length / (Wide * Wide)).Select(k => points[k * Wide * Wide + Wide * Wide / 2]).Where(p => p.y > ground.SampleHeight(p) + ground.transform.position.y - 0.5f).ToArray();
+        Debug.Log($"RAIN settled {left.Length} puddles, {smaller} of them made smaller, {gone} gone: {string.Join(" ", left.Select(p => $"{p.x:0},{p.z:0}"))}");
     }
 
     const int Wide = 5; // points along each side of a puddle

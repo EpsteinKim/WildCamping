@@ -112,7 +112,6 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 - "Rabbit Rigged" by FourthGreen, https://sketchfab.com/3d-models/e7213589744d436b9d96e2dbb31198a5, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, rig simplified, recoloured, fur and eyes added. (토끼)
 - "Common Loon" by Innovation Studio, https://sketchfab.com/3d-models/24374cff63c345cba6fff9e80feb2c17, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, rigged, wings of another bird added. (아비의 몸, Carnegie Museum of Natural History 교육 소장품)
 - "Dragonfly" by 7SkyArtist, https://sketchfab.com/3d-models/3cbbe9177ae24f1a8ca953ca7eb8bb86, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, resized, rigged. (실잠자리)
-- "ヤチウグイ Yachi Swamp Minnow" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/139f0262fd324edc8fcedfd0d94f01e8, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, rigged. (물고기 떼)
 - 나방, 하루살이, 물결 고리는 직접 만들었다.
 
 글꼴: 고운바탕(Gowun Batang) Regular, The Gowun Batang Project Authors, SIL Open Font License 1.1. 원문은 Assets/Art/Frame/GowunBatang-OFL.txt. 종이와 붓 자국은 Tools/make_paper.py로 직접 만들었다.
@@ -126,7 +125,7 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 ## 물고기 (반드시 표시, CC BY 4.0)
 Tools/make_fish.py로 면을 줄이고, 펴고, 텍스처를 옮겨 굽고, 뼈대를 넣었다. Sketchfab에 공개된 스캔을 Objaverse(huggingface.co/datasets/allenai/objaverse)에서 로그인 없이 받았다. 게임 안 크레딧 화면에는 아래 글을 그대로 넣어야 한다.
 - "ビワマス Biwa Masu Salmon, Oncorhynchus masou ssp." by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/126ba459d6dd4d2db660882a3c68a17b, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: retopologised, rigged, repainted as a rainbow trout. (Fish/trout)
-- "オイカワ ♂ Pale Chub, Zacco platypus" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/44f5bb54600d42619bc7e65c8fe909e7, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: retopologised, rigged. (Fish/minnow)
+- "オイカワ ♂ Pale Chub, Zacco platypus" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/44f5bb54600d42619bc7e65c8fe909e7, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: retopologised, rigged. (Fish/minnow, 물고기 떼)
 - "ニッコウイワナ ♂ White-spotted Charr, S. l. pluvius" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/927130589c2e42ef8acc140206a5a8b6, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: retopologised, rigged. (Fish/char)
 - 메기: "CC0 ナマズ ♂ Amur Catfish, Silurus asotus" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/c7b7b06dcd864db6843f8d2b3bee3f8a, CC0, 표시 의무 없음. 같은 방법으로 줄이고, 벌어진 입을 거의 닫고, 수염을 새로 만들어 뼈대를 넣었다. (Fish/catfish)
 - 새 물고기 여덟 종도 모두 ffish.asia / floraZia.com의 CC0 스캔이라 표시 의무가 없다. 같은 방법으로 줄이고 뼈대를 넣었다.

@@ -257,7 +257,7 @@ public static class Forest
         foreach (var other in new[] { "_RockD", "_RockM", "_CliffD", "_CliffN", "_CliffM" }) m.SetTexture(other, null);
     }
 
-    static GameObject Rock(string name, string skin)
+    internal static GameObject Rock(string name, string skin)
     {
         var stone = Surface(skin, skin + "_d.jpg", skin + "_n.jpg", false, CoverArt, "HDRP/Lit");
         if (name.StartsWith("rock_")) Boulder(stone);

@@ -40,11 +40,12 @@ public static class ShoreBuilder
     }
 
     /// The ground one stands on there: the land, gravel or, unless it must be `bare`, a rock; false under anything else.
-    static bool Top(Vector2 p, out float y, bool bare = false)
+    static bool Top(Vector2 p, out float y, bool bare = false, float level = 0)
     {
         y = 0;
         if (!Physics.Raycast(new Vector3(p.x, Y(p) + 1.5f, p.y), Vector3.down, out var hit, 4, ~0, QueryTriggerInteraction.Ignore)) return false;
         y = hit.point.y;
+        if (hit.normal.y < level) return false;
         return hit.collider is TerrainCollider || (bare ? hit.collider.name is "rock pool" or "rock bed" && Seen(hit) : hit.collider.name.StartsWith("rock"));
     }
 
@@ -345,8 +346,8 @@ public static class ShoreBuilder
         {
             float t = i / (rows - 1f);
             var q = p + way * (half * (t * 2 - 1)) + side / wide * (bent * Mathf.Sin(t * Mathf.PI));
-            // One end on a rock and the other beside it would draw it out into an upright blade.
-            if (!Top(q, out float y) || i > 0 && Mathf.Abs(y - last) > 2 * half / (rows - 1)) { shape.points.RemoveRange(first, shape.points.Count - first); shape.normals.RemoveRange(first, shape.normals.Count - first); shape.uvs.RemoveRange(first, shape.uvs.Count - first); shape.colours.RemoveRange(first, shape.colours.Count - first); return; }
+            // One end on a rock and the other beside it would draw it out into an upright blade; and on what is steeper than 35 degrees nothing stays lying.
+            if (!Top(q, out float y, level: 0.82f) || i > 0 && Mathf.Abs(y - last) > 2 * half / (rows - 1)) { shape.points.RemoveRange(first, shape.points.Count - first); shape.normals.RemoveRange(first, shape.normals.Count - first); shape.uvs.RemoveRange(first, shape.uvs.Count - first); shape.colours.RemoveRange(first, shape.colours.Count - first); return; }
             last = y;
             foreach (int e in new[] { -1, 1 })
             {

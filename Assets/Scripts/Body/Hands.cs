@@ -437,9 +437,8 @@ public class Hands : MonoBehaviour
                 float little = wide > 1 ? Mathf.Max(0, 3 - 2 * wide) : wide; // the belly of a char or carp reaches back to the little finger, a catfish's ends before it
                 photo.Bend[4, 0] -= 16 * little; photo.Bend[4, 1] += 6 * little;
             }
-            if (!angler.InArms) { photo.Thumb = Quaternion.Euler(25, 0, 0) * photo.Thumb; photo.Bend[0, 1] += 35; photo.Bend[0, 2] += 35; } // up over its back, where the angler sees it: the photograph was taken from the side
             Round(photo, photo, 1, (angler.InArms ? angler.Cradle : fish.position - fish.forward * (angler.InHandAt * length)) + back * middle, fish.forward, back);
-            if (!angler.InArms) for (int f = 0; f < 2; f++) Touch(photo, side, f, fish.position + back * middle, Vector3.Cross(back, fish.forward), back, size.x, half);
+            if (!angler.InArms) Touch(photo, side, 0, fish.position + back * middle, Vector3.Cross(back, fish.forward), back, size.x, half);
             Mix(to, photo, inAir);
         }
         held.Cupped = 1 - open;
@@ -449,7 +448,7 @@ public class Hands : MonoBehaviour
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(to.Bend[f, j], HandShape.Loose(f, j, 0), open);
     }
 
-    /// Thumb and forefinger stood up beside a small fish, for in the photograph it lies loose: they close until they touch its body, `wide` and `high` from its middle line at `at`.
+    /// Closes a finger until it touches the fish's body, `wide` and `high` from its middle line at `at`.
     void Touch(HandPose hand, int side, int f, Vector3 at, Vector3 right, Vector3 up, float wide, float high)
     {
         float middle = hand.Bend[f, 1], last = hand.Bend[f, 2], closed = 0;

@@ -320,6 +320,9 @@ public static class LiesBuilder
             go.transform.localScale = new Vector3(size, size * 0.7f, size);
             foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
+        // Built a second time on a world already built (TackleCheck.Run adds the tackle again to the saved scene), the paint of the first run
+        // ends the course after a point or two: no mouth then, or line[^4] threw and every tackle check stopped (method, 2026-12-24).
+        if (line.Count < 4) return;
         var mouth = line[^1] + (line[^1] - line[^4]).normalized * 0.2f;
         var rill = new GameObject("Rill", typeof(Rill)).transform;
         rill.SetParent(root, false);

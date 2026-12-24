@@ -122,6 +122,14 @@ What did not:
 
 ## Clothes on a moving body (2026-12-24)
 - **Folds come from cloth laid over a bending leg, not from noise** (Tools/make_trousers.py): the leg is bent in Blender to 45, 90 and 118 degrees with cloth on it, and the three states become shapes of the game mesh, weighed by the angle of the knee. What the few rings leave out goes into the normal map.
+- **What is sewn on is laid on the finished cloth, not simulated with it** (Tools/make_trousers.py trunk; Tools/make_shoe.py): zip, pockets, flaps, laces are small grids a few millimetres over the surface, their rims turned down into it. 48 points round a leg look like 72 from half a metre, once the lost folds are baked into the normal map again.
+- **Seeing the back of a scan is not a hole; a hole is where no light comes.** A height field behind the whole face of the practice cliff closed nothing (11,000 triangles). What helped (Tools/make_cliff_plate.py): look at the rock from arm's length, all over, keep only looks into the dark that have rock on seven of eight sides, and set a small floor just behind the rim of each (2,157 triangles). **Reading an FBX back into Blender turns its vertex colours from linear to sRGB** unless `colors_type='LINEAR'` is given on import too: .02 became .0015, the shader took a fifth of the cliff for another rock, and it stood there in flat black.
+- **A flash under water must beat the pebbles, not equal them:** at a pebble's brightness a feeding fish only vanished for that moment. From 8 m on it is drawn as a mirror, wider and longer than real. A flank in the open sun stays at its own paint: half as bright again is white paper.
+- A grid of 72 x 150 is enough. Four times as many points crept up the calf like a sock and took ten times as long. Behind the knee the cloth is caught between two bodies: make both hollower there, take friction down, and smooth that place alone afterwards.
+- **Look where the player looks before mending the thing that was named.** The "ball of the knee" was the upper end of a thigh with no body over it. A jacket front with a belt mended it, set 5 cm behind the eye, or the chest hides the feet.
+- The normal map of a sleeve on a wide chest in low sun gives the spots of a leopard: a fifth of its strength there.
+
+## Clothes on a moving body (2026-12-24)
 - A grid of 72 x 150 is enough. Four times as many points crept up the calf like a sock and took ten times as long. Behind the knee the cloth is caught between two bodies: make both hollower there, take friction down, and smooth that place alone afterwards.
 - **Look where the player looks before mending the thing that was named.** The "ball of the knee" was the upper end of a thigh with no body over it. A jacket front with a belt mended it, set 5 cm behind the eye, or the chest hides the feet.
 - The normal map of a sleeve on a wide chest in low sun gives the spots of a leopard: a fifth of its strength there.

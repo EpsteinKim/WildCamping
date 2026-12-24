@@ -31,9 +31,11 @@ public class Bounce : MonoBehaviour
     MaterialPropertyBlock block;
     float wait;
     SphericalHarmonicsL2 given;
-    float shared = 1, shaded, burnt = 1, heat, warmed;
+    float shared = 1, shaded, burnt = 1, heat, warmed, taken;
     Terrain ground;
     Campfire fire;
+    Angler angler;
+    Transform caught;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() { held.Clear(); cloth.Clear(); fishes.Clear(); lamp = default; opened = 0; Arm.Open = 1; }
@@ -69,7 +71,7 @@ public class Bounce : MonoBehaviour
     public void Refresh()
     {
         block ??= new MaterialPropertyBlock();
-        if (!ground) (ground, fire) = (GetComponent<Camper>().ground, GetComponent<Camper>().fire);
+        if (!ground) (ground, fire, angler) = (GetComponent<Camper>().ground, GetComponent<Camper>().fire, GetComponent<Angler>());
         // In sixteenths, so that walking through a wood gives few new blocks.
         float wood = Mathf.Round(Woods.On(ground).Density(transform.position) * 16) / 16;
         // Under the crowns the lit slopes behind the player are hidden by trunks, and only flecks of the floor shine back.
@@ -84,34 +86,46 @@ public class Bounce : MonoBehaviour
         // By day the blue of the sky comes through crowns and off brown needles as warm light; in the sky's own colour a hand in the wood was grey plaster.
         else light = Tinted(light, UnderCrowns, 0.8f * wood * Mathf.InverseLerp(2.2f, 1.2f, Day.Raise));
         // At dusk the crowns hide most of the sky that is still bright, and the hand shone chalk white before dark trunks; by night the raise alone is taken back.
-        float share = Mathf.Lerp(1, Day.SkyInWood * Mathf.Lerp(1, 0.2f, Day.Twilight), wood);
+        // On the open shore a little too: there the hand came out as bright as the brightest water.
+        float share = Mathf.Lerp(Mathf.Lerp(1, 0.7f, Day.Twilight), Day.SkyInWood * Mathf.Lerp(1, 0.2f, Day.Twilight), wood);
         Ask();
         // Slowly by the fire, or the hands would flicker against it.
         heat = Mathf.Lerp(heat, Firelight(out var from), Application.isPlaying ? 0.2f : 1);
         var glow = fire ? Mathf.CorrelatedColorTemperatureToRGB(fire.glow.colorTemperature) * heat : Color.black;
         float bears = Bears((toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Sun).g : 0) + glow.g);
+        // Only the fish in the hands bears less: one in the brook has to be found. Within a second, or it would flash as it comes to hand and as it goes.
+        var fishNow = angler.Sim != null ? angler.Caught : null; // the camp's checks never wake the angler
+        if (caught != fishNow) (caught, taken) = (fishNow, 0);
+        float was = taken;
+        taken = Mathf.MoveTowards(taken, (angler.Holding || angler.Kneeling || angler.Keeping) && angler.Opened < 0.5f ? 1 : 0, Application.isPlaying ? 0.25f : 1);
+        fresh |= taken != was;
         // Every block given makes the engine sort every tree again, so only for a difference one could see.
         if (!fresh && Mathf.Abs(share - shared) < 0.01f && Mathf.Abs(bears / burnt - 1) < 0.08f && Mathf.Abs(heat - warmed) <= 0.1f * Mathf.Max(heat, warmed) && Alike(light, given)) return;
         fresh = false;
         (given, shared, burnt, warmed) = (light, share, bears, heat);
         held.RemoveAll(r => !r);
         // The olive of the sleeve turned bottle green in the light that is right for skin.
-        SphericalHarmonicsL2 dusk = Paler(light, 1) * share, sleeve = Paler(light, 0.35f) * share, near = default;
+        SphericalHarmonicsL2 dusk = Paler(light, 1) * share, sleeve = Paler(light, 0.35f) * share, near = default, warm = default;
         var bright = lamp / Day.Raise; // Day raises all light from round about by night, for the sky's sake: a lamp needs none of it, and burnt the hand to a yellow flat
         near.AddAmbientLight(bright * 0.5f);
         near.AddDirectionalLight(Vector3.down, bright, 0.5f);
         // Lit pebbles and the player's own face and coat: before the flames a hand was black. Half from all round, or the far side is given less than nothing, and what stood there turned blue.
         var thrown = glow / (Mathf.PI * Day.Raise);
-        near.AddAmbientLight(thrown * 0.05f);
-        near.AddDirectionalLight(from, thrown * 0.1f, 0.5f);
+        warm.AddAmbientLight(thrown * 0.05f);
+        warm.AddDirectionalLight(from, thrown * 0.1f, 0.5f);
         Arm.Open = Mathf.Lerp(1, 0.35f, wood);
         foreach (var r in held)
         {
             var own = (cloth.Contains(r) ? sleeve : dusk) + near;
             // An arm's own colour is turned down and the light from all round up by as much: only what comes straight from the sun is less.
             bool arm = Arms(r);
-            if (fishes.TryGetValue(r, out var fish)) fish.Bears = bears; // it paints itself
-            if (arm || fish) own *= 1 / bears;
+            float keeps = arm ? bears : 1, here = 1;
+            if (fishes.TryGetValue(r, out var fish))
+            {
+                here = fish.transform == caught ? taken : 0;
+                fish.Bears = keeps = Mathf.Lerp(1, bears, here); // it paints itself
+            }
+            own = (own + warm * here) * (1 / keeps);
             Give(r, r.name == "skin" ? own * (1 / Arm.Open) : own, arm ? bears : 0);
         }
         foreach (var r in props) if (r) Give(r, light);
@@ -150,11 +164,15 @@ public class Bounce : MonoBehaviour
         if (Camera.main && current?.GetValue(exposures.GetValue(HDCamera.GetOrCreate(Camera.main))) is RTHandle { rt: { } rt }) AsyncGPUReadback.Request(rt, 0, TextureFormat.RGFloat, answer);
     }
 
-    static readonly int BaseColour = Shader.PropertyToID("_BaseColor");
+    static readonly int BaseColour = Shader.PropertyToID("_BaseColor"), Smoothest = Shader.PropertyToID("_SmoothnessRemapMax");
     void Give(Renderer r, SphericalHarmonicsL2 light, float bears = 0)
     {
         r.GetPropertyBlock(block);
-        if (bears > 0) block.SetColor(BaseColour, r.sharedMaterial.GetColor(BaseColour) * bears);
+        if (bears > 0)
+        {
+            block.SetColor(BaseColour, r.sharedMaterial.GetColor(BaseColour) * bears);
+            block.SetFloat(Smoothest, Mathf.Lerp(0.35f, 1, bears)); // the gleam goes by no colour: with the fire behind it a hand had a broken white outline
+        }
         Write(block, light);
         r.SetPropertyBlock(block);
         r.lightProbeUsage = LightProbeUsage.CustomProvided;
@@ -162,7 +180,7 @@ public class Bounce : MonoBehaviour
 
     /// Day.cs raises the sky's light up to sixteenfold after sunset so that the ground can be read; raised so, its violet turned skin purple.
     /// What is held keeps the brightness and trades most of that hue, the more the higher the raise, for `White`: what looks white in the picture of a dusk. Plain grey light looks green there.
-    static readonly Vector3 White = new(1.25f, 0.97f, 0.75f);
+    static readonly Vector3 White = new(1.08f, 1, 0.88f);
     static SphericalHarmonicsL2 Paler(SphericalHarmonicsL2 sky, float most)
     {
         // Deep night is no violet dusk any more: warm light there made the hand orange.

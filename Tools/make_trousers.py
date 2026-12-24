@@ -82,7 +82,8 @@ def sim():
 if 'sim' in args: sim()
 
 # ---- the game's leg: which rings and sides of the simulated 150 x 72 it keeps, closest over the knee
-HALF = 1; PICK = list(range(0, 44, 4)) + list(range(44, 82)) + list(range(82, 146, 4)) + [146, 148, 149]
+ROUND_ = 48; PICK = list(range(0, 44, 5)) + [round(x) for x in np.linspace(45, 81, 30)] + list(range(85, 145, 6)) + [146, 148, 149]   # what the game keeps of the simulated cloth: points round, and rings; the eye is never nearer than half a metre
+def thin(a): n = a.shape[1]; s = np.arange(ROUND_) * n / ROUND_; i = s.astype(int); p = (s - i).reshape((1, -1) + (1,) * (a.ndim - 2)); return a[:, i] * (1 - p) + a[:, (i + 1) % n] * p
 def load():
     d = np.load(f'{WORK}/sim.npz'); n, r = int(d['sides']), int(d['rings']); t = d['weight'][:, None, None]; K = np.array((0, 0, -KNEE)); q = {b: d[f'b{b}'].reshape(r, n, 3) for b in BENDS}
     # beside and behind the bent knee the simulated cloth stands up in tabs and sharp pockets, which tear when shapes are mixed: rounded there
@@ -95,12 +96,12 @@ def load():
     return n, r, d['down'], d['weight'].reshape(r, n), q, base, shapes
 
 def export():
-    n, r, down, w, q, base, shapes = load(); fresh(); N = n // HALF
-    rows = base[PICK][:, ::HALF]; mid = rows.mean(1, keepdims=True); flat = np.array((1, 1, 0))
+    n, r, down, w, q, base, shapes = load(); fresh(); N = ROUND_
+    rows = thin(base[PICK]); mid = rows.mean(1, keepdims=True); flat = np.array((1, 1, 0))
     # above, the seat rounds off; below, the doubled hem turns up inside
     seat = [rows[0] + (mid[0] - rows[0]) * flat * s + np.array((0, 0, z)) for z, s in ((.145, .86), (.132, .5), (.105, .2), (.06, .03), (.03, .0))]
     lining = [rows[-1] + (mid[-1] - rows[-1]) * flat * s + np.array((0, 0, z)) for s, z in ((.03, .0006), (.06, .02), (.10, .05))]
-    V = np.concatenate([np.stack(seat), rows, np.stack(lining)]); many = len(V); W = np.concatenate([np.zeros((5, N)), w[PICK][:, ::HALF], np.ones((3, N))])
+    V = np.concatenate([np.stack(seat), rows, np.stack(lining)]); many = len(V); W = np.concatenate([np.zeros((5, N)), thin(w[PICK]), np.ones((3, N))])
     along = 1 - np.concatenate([[.10, .08, .06, .04, .02], np.array(PICK) / (r - 1), [.998, .98, .95]])
     f, U = [], []
     for i in range(many - 1):
@@ -114,7 +115,7 @@ def export():
         o = mesh('trousers', V.reshape(-1, 3) * m, g, paint('trousers', (.13, .115, .09), .85)); o.data.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array(uv, np.float32).ravel())
         o.shape_key_add(name='Basis')
         for b, d in shapes.items():
-            x = d[PICK][:, ::HALF]; x = np.concatenate([np.repeat(x[:1], 5, 0) * np.array((0, .2, .4, .7, .9))[:, None, None], x, np.repeat(x[-1:], 3, 0)]); s = o.shape_key_add(name=f'bend_{b}'); s.data.foreach_set('co', ((V + x).reshape(-1, 3) * m).astype(np.float32).ravel()); s.value = 0
+            x = thin(d[PICK]); x = np.concatenate([np.repeat(x[:1], 5, 0) * np.array((0, .2, .4, .7, .9))[:, None, None], x, np.repeat(x[-1:], 3, 0)]); s = o.shape_key_add(name=f'bend_{b}'); s.data.foreach_set('co', ((V + x).reshape(-1, 3) * m).astype(np.float32).ravel()); s.value = 0
         a = bpy.data.objects.new('leg', bpy.data.armatures.new('leg')); bpy.context.scene.collection.objects.link(a); bpy.context.view_layer.objects.active = a; bpy.ops.object.mode_set(mode='EDIT')
         for bone, h, t in (('thigh', 0, KNEE), ('shin', KNEE, ANKLE)): e = a.data.edit_bones.new(bone); e.head, e.tail = (0, 0, -h * 100), (0, 0, -t * 100)
         a.data.edit_bones['shin'].parent = a.data.edit_bones['thigh']; bpy.ops.object.mode_set(mode='OBJECT')
@@ -149,7 +150,7 @@ def pictures():
     hollow = np.exp(-((v + TOP - KNEE) / .07) ** 2) * (1 - .75 * np.exp(-((u / ROUND - .75) / .13) ** 2)); near = hollow + .15 * np.exp(-((v - .03) / .06) ** 2) + .6 * np.exp(-((v - LONG + .06) / .05) ** 2) + .10
     for nu, nv, s, amp in ((6, 34, .06, .0010), (13, 80, -.05, .0005), (30, 160, .03, .00020)): x = noise(nu, nv, s) + .4 * noise(nu * 2, nv * 2, s); ridge = np.exp(-np.abs(x) * 4); h += amp * ridge * near; wear += .25 * np.clip(ridge - .75, 0, 1) * 4 * near
     # the folds that the game's few rings leave out, from the leg bent by 90 degrees
-    fine = q[90]; ring = np.arange(r); few = fine[PICK][:, ::HALF]; few = np.stack([[np.interp(np.arange(n), np.arange(0, n + 1, HALF), np.append(row[:, k], row[0, k])) for k in range(3)] for row in few]); few = np.stack([[np.interp(ring, PICK, few[:, k, s]) for s in range(n)] for k in range(3)]).transpose(2, 1, 0)
+    fine = q[90]; ring = np.arange(r); few = thin(fine[PICK]); few = np.stack([[np.interp(np.arange(n), np.arange(ROUND_ + 1) * n / ROUND_, np.append(row[:, k], row[0, k])) for k in range(3)] for row in few]); few = np.stack([[np.interp(ring, PICK, few[:, k, s]) for s in range(n)] for k in range(3)]).transpose(2, 1, 0)
     def soft(a, s, t):
         def g(s): m = int(3 * s) + 1; k = np.exp(-.5 * (np.arange(-m, m + 1) / s) ** 2); return m, k / k.sum()
         (m, k), (o, l) = g(s), g(t); a = sum(k[i + m] * np.roll(a, i, 1) for i in range(-m, m + 1)); b = np.pad(a, ((o, o), (0, 0)), 'edge'); return sum(l[i] * b[i:i + a.shape[0]] for i in range(2 * o + 1))
@@ -191,18 +192,38 @@ def trunk():
     for fr in range(1, 91): sc.frame_set(fr)
     q = np.empty(S * R * 3, np.float32); o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh().vertices.foreach_get('co', q); q = q.reshape(R, S, 3).astype(float)
     for _ in range(5): q += (.5 * (np.roll(q, 1, 1) + np.roll(q, -1, 1)) + .5 * (np.concatenate([q[:1], q[:-1]]) + np.concatenate([q[1:], q[-1:]])) - 2 * q) * .3   # every second line is kept: folds sharper than that tear
+    # drawn together under the belt the cloth stands in upright folds, a hand's breadth long, no two alike; over them it hangs smooth
+    k = rng.normal(size=(6, 15)); yy, xx = np.meshgrid(np.linspace(0, 4.99, R), (np.arange(S) + .5) * 15 / S, indexing='ij'); i, j = yy.astype(int), xx.astype(int) % 15; p, u = e(yy - i), e(xx % 1); fold = (k[i, j] * (1 - p) + k[i + 1, j] * p) * (1 - u) + (k[i, (j + 1) % 15] * (1 - p) + k[i + 1, (j + 1) % 15] * p) * u
+    way = q - q.mean(1, keepdims=True); way[..., 2] = 0; way /= np.linalg.norm(way, axis=-1, keepdims=True); near = np.where(z0 > BELT[1], ramp(z0, BELT[1], BELT[1] + .012) * (1 - ramp(z0, .13, .28)), np.where(z0 < BELT[0], 1 - ramp(z0, .0, BELT[0]), 0)); q += way * (.009 * (1 - 2 * np.minimum(abs(fold), 1)) * near[:, None])[..., None]
     print('TRUNK', round(time.time() - T0), 's', q.min((0, 1)).round(3), q.max((0, 1)).round(3), flush=True)
     top = [q[0] + (q[0].mean(0) - q[0]) * np.array((1, 1, 0)) * s + np.array((0, 0, z)) for z, s in ((.037, .8), (.026, .5), (.012, .2))]; hem = [q[-1] + (q[-1].mean(0) - q[-1]) * np.array((1, 1, 0)) * s + np.array((0, 0, z)) for s, z in ((.02, .0005), (.03, .025))]
     rows = list(range(0, R, 2)) + [R - 1]; V = np.concatenate([np.stack(top), q[rows], np.stack(hem)])[:, ::2]; M, N = len(V), S // 2; z = z0[rows]; along = np.concatenate([[.57] * 3, np.where(z > .05, .40 + (z - .05) * .43, z + .095), [.001, .02]]) / .585   # the sleeve's own pictures: once round is 30 cm, its hem at v 0; not the deep folds of its elbow, between 15 and 38 cm
     f = wrap(M, N); U = [x for i in range(M - 1) for j in range(N) for x in ((j / N * 4, along[i]), (j / N * 4, along[i + 1]), ((j + 1) / N * 4, along[i + 1]), ((j + 1) / N * 4, along[i]))]
     U = [(V[i, j % N, 0] / .3, .84 + (V[i, j % N, 1] - .1) / .585) for i, j in ((i, j) for i in range(3) for j0 in range(N) for i, j in ((i, j0), (i + 1, j0), (i + 1, j0 + 1), (i, j0 + 1)))] + U[3 * N * 4:] + [(V[0, j, 0] / .3, .84 + (V[0, j, 1] - .1) / .585) for j in range(N)]; f.append(tuple(range(N)))   # laid flat on top
+    # what is sewn on in front: a strip over the zip, the zip, two pockets with flaps and studs. m: metres to the side of the middle, z: height, up: how far it stands off the cloth
+    G = q[rows][:, ::2]; cen = G.mean(1); sew = {'jacket': ([], [], []), 'zip': ([], [], [])}
+    def on(m, h, up):
+        i = np.interp(-h, -z, np.arange(len(z))); a = min(int(i), len(z) - 2); ring_ = G[a] + (G[a + 1] - G[a]) * (i - a); c_ = cen[a] + (cen[a + 1] - cen[a]) * (i - a); g = np.roll(ring_, -(N * 3 // 4 - N // 4), 0)[:N // 2 + 1]; d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(g, axis=0), axis=1))]); d -= d[N // 4]
+        x = np.array([np.interp(m, d, g[:, k]) for k in range(3)]); o_ = (x - c_) * np.array((1, 1, 0)); return x + o_ / np.linalg.norm(o_) * up
+    def patch(kind, ms, hs, up, bow=0.):   # a grid with its rim turned down to the cloth
+        P_, F_, U_ = sew[kind]; ms, hs = (np.array([x[0] - .0015 * np.sign(x[-1] - x[0]), *x, x[-1] + .0015 * np.sign(x[-1] - x[0])]) for x in (ms, hs)); a, b = len(hs), len(ms); s = len(P_); mid_ = ms.mean(); half = np.ptp(ms) / 2
+        for i, h in enumerate(hs):
+            for j, m in enumerate(ms): rim = i in (0, a - 1) or j in (0, b - 1); sag = bow * (1 - ((m - mid_) / half) ** 2) * (i >= a - 2); P_.append(on(m, h - sag, -.005 if rim else up))
+        uv_ = lambda i, j: (3 + ms[j] / .3, (.40 + (hs[i] - .05) * .43) / .585) if kind == 'jacket' else (hs[i] / .16, .957 + .03 * j / b)
+        for i in range(a - 1):
+            for j in range(b - 1): c4 = ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)); F_.append([s + x * b + y for x, y in c4]); U_ += [uv_(*x) for x in c4]
+    down_ = [x for x in z if .082 < x < .41]; patch('jacket', (-.015, 0, .015), down_, .0025); patch('zip', (-.0035, .0035), down_, .0046); patch('zip', (-.005, .005), (.372, .360), .009); patch('zip', (-.003, .003), (.360, .335), .0065)
+    for side in (-1, 1):
+        ms = side * .092 + np.linspace(-.058, .058, 8); patch('jacket', ms, np.linspace(.262, .150, 9), .0045); patch('jacket', ms * 1. + (ms - side * .092) * .05, np.linspace(.275, .228, 4), .0075, .008); patch('zip', side * .092 + np.array((-.0055, .0055)), (.2325, .2215), .0105)
+    P_, F_, U_ = sew['jacket']; f += [tuple(i + M * N for i in p) for p in F_]; U += U_
     # the belt: webbing 42 mm wide, 5 mm thick, round the gathered cloth
     mid = q[held].mean(0)[::2]; c0 = mid.mean(0); b = lambda out, z: (mid - c0) * np.array((1, 1, 0)) * (1 + out / .14) + np.array((c0[0], c0[1], z)); B = np.stack([b(-.004, BELT[0] - .0005), b(.0035, BELT[0]), b(.006, BELT[0] + .002), b(.006, BELT[1] - .002), b(.0035, BELT[1]), b(-.004, BELT[1] + .0005)][::-1])
-    fresh(); j_ = mesh('jacket', V.reshape(-1, 3) * 100, f, paint('jacket', (.09, .1, .065), .85)); j_.data.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array(U, np.float32).ravel())
+    fresh(); j_ = mesh('jacket', np.concatenate([V.reshape(-1, 3), P_]) * 100, f, paint('jacket', (.09, .1, .065), .85)); j_.data.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array(U, np.float32).ravel())
     b_ = mesh('belt', B.reshape(-1, 3) * 100, wrap(6, N), paint('belt', (.03, .03, .035), .6)); b_.data.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array([x for i in range(5) for j in range(N) for x in ((j / N * 23, i / 5), (j / N * 23, (i + 1) / 5), ((j + 1) / N * 23, (i + 1) / 5), ((j + 1) / N * 23, i / 5))], np.float32).ravel())
-    print('TRUNK triangles', *[sum(len(p.vertices) - 2 for p in x.data.polygons) for x in (j_, b_)]); bpy.context.scene.unit_settings.scale_length = .01
-    bpy.ops.object.select_all(action='DESELECT'); j_.select_set(True); b_.select_set(True); bpy.context.view_layer.objects.active = j_; bpy.ops.export_scene.fbx(filepath=f'{OUT}/trunk.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF')
-    for o in (j_, b_): o.scale = (.01,) * 3
+    z_ = mesh('zip', np.array(sew['zip'][0]) * 100, sew['zip'][1], paint('zip', (.02, .02, .022), .5)); z_.data.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array(sew['zip'][2], np.float32).ravel())
+    print('TRUNK triangles', *[sum(len(p.vertices) - 2 for p in x.data.polygons) for x in (j_, b_, z_)]); bpy.context.scene.unit_settings.scale_length = .01
+    bpy.ops.object.select_all(action='DESELECT'); j_.select_set(True); b_.select_set(True); z_.select_set(True); bpy.context.view_layer.objects.active = j_; bpy.ops.export_scene.fbx(filepath=f'{OUT}/trunk.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF')
+    for o in (j_, b_, z_): o.scale = (.01,) * 3
     for n, mid_, way, size in (('front', (0, 0, .17), (.4, -1, .3), .8), ('side', (0, 0, .17), (-1, -.1, .2), .8), ('eye', (0, 0, .2), (0, -.25, 1), .6)): shot(f'trunk-{n}', mid_, way, size)
 if 'trunk' in args: trunk()
 

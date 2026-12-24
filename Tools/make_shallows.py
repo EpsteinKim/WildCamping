@@ -1,9 +1,10 @@
 """Blender: reeds, sedge, water lilies and pondweed with LODs, and the one picture they share.
-Sources: Foliage001, Foliage002 and LeafSet022 of ambientcg.com (CC0, 2K-JPG), each unpacked in a folder of its name.
+Sources: LeafSet022 of ambientcg.com (CC0, 2K-JPG) unpacked in a folder of its name; and in a folder `reeds` three photographs from Wikimedia Commons, CC0:
+leaves.jpg (New reeds at Broälven Nature Reserve 2, W.carter), plumes_1.jpg and plumes_2.jpg (20150316Phragmites australis1 and 2, AnRo0002).
 blender --factory-startup -b -P Tools/make_shallows.py -- <folder with the sources> Assets/Art/Shallows"""
 import bpy, sys, os, math
 import numpy as np
-from mathutils import Vector
+from mathutils import Quaternion, Vector
 
 src, out = (os.path.abspath(p) for p in sys.argv[sys.argv.index('--') + 1:][:2])
 os.makedirs(out, exist_ok=True)
@@ -46,31 +47,38 @@ def put(name, x, y, c, n=None, inset=2):
     if n is not None: normal[y:y + h, x:x + w] = n; normal[y:y + h, x:x + w, 3] = 1
     cells[name] = ((x + inset) / N, (y + inset) / N, (x + w - inset) / N, (y + h - inset) / N)
 
-# Blades, straightened: row by row from edge to edge.
-c, n = sheet('Foliage001')
-for k, (x0, x1, y0, y1) in enumerate(((72, 192, 188, 1850), (304, 376, 188, 1925), (1488, 1600, 188, 1820), (1664, 1960, 190, 1790))):
-    H, W = 1024, 96
-    rows, left, right = np.linspace(y0, y1, H), np.zeros(H), np.zeros(H)
-    for j, y in enumerate(rows):
-        on = np.nonzero(c[int(y), x0 - 8:x1 + 8, 3] > .5)[0]
-        left[j], right[j] = (x0 - 8 + on[0], x0 - 8 + on[-1]) if len(on) else (left[j - 1], right[j - 1])
-    middle, half = (left + right) / 2, (right - left) / 2
-    soft = np.ones(25) / 25
-    middle = np.convolve(np.pad(middle, 12, 'edge'), soft, 'valid'); widest = np.percentile(half, 95) * 1.12
-    u = np.linspace(-1, 1, W)
-    yy, xx = np.repeat(rows[:, None], W, 1), middle[:, None] + u[None] * widest
-    p = sample(c, yy, xx); t = np.linspace(0, 1, H)[:, None]; edge = np.abs(u)[None]  # late in summer the tips dry out, from the point and the rims inwards
-    dry = np.clip((t + .10 * edge + .03 * np.sin(t * 90 + k) - (.80, .70, .86, 2)[k]) / .14, 0, 1)[..., None]
-    p[..., :3] = p[..., :3] * (1 - dry) + p[..., :3].mean(-1, keepdims=True) * np.array([1.45, 1.12, .68]) * dry
-    put(f'blade{k}', 8 + k * 112, 8, p, sample(n, yy, xx))
-# Plumes of reed, fuller and browner than the grass they come from.
-c, n = sheet('Foliage002')
-for k, (x0, x1) in enumerate(((760, 936), (1184, 1488))):
-    part = c[760:1840, x0:x1]; h, w = 512, 160
-    yy, xx = np.meshgrid(np.linspace(0, part.shape[0] - 1, h), np.linspace(0, part.shape[1] - 1, w), indexing='ij')
-    p = sample(part, yy, xx); p[..., 3] = np.clip(np.maximum.reduce([np.roll(p[..., 3], s, 1) for s in (-1, 0, 1)]) * 1.25, 0, 1)
-    p[..., :3] = p[..., :3].mean(-1, keepdims=True) * np.array([1.02, .82, .68])
-    put(f'plume{k}', 470 + k * 176, 8, p)
+# Leaves of reed, straightened out of the photograph: the lower half, from the edge to the midrib, serves for both sides. The blade fills its picture from rim to rim; the mesh tapers.
+def along(path, t):
+    p = np.array(path, float); d = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; d /= d[-1]; return np.interp(t, d, p[:, 0]), np.interp(t, d, p[:, 1])
+def soft(a, size, axis): k = np.ones(size) / size; return np.apply_along_axis(lambda r: np.convolve(np.pad(r, size // 2, 'reflect'), k, 'valid'), axis, a)
+photo = picture(f'{src}/reeds/leaves.jpg')[::-1]; grey = np.array([.21, .72, .07])
+A = [[(150 + 2 * x, 100 + 2 * y) for x, y in side] for side in ([(945, 1052), (900, 1022), (830, 952), (740, 868), (640, 773), (520, 647), (430, 552), (350, 457), (270, 352), (165, 207), (40, 40)], [(940, 1045), (925, 1000), (905, 930), (870, 850), (800, 765), (700, 680), (560, 555), (440, 450), (300, 315), (165, 175), (40, 40)])]
+B = [[(900 + 2.197 * x, 1300 + 2.197 * y) for x, y in side] for side in ([(700, 1000), (640, 962), (540, 911), (450, 866), (360, 822), (260, 780)], [(782, 1000), (740, 942), (660, 898), (560, 863), (470, 833), (370, 812), (260, 780)])]
+H, half = 1024, 48; t, v = np.linspace(0, 1, H)[:, None], np.linspace(1, 0, half)[None]
+def leaf_picture(sides, tone, ends, seed):
+    (ax, ay), (bx, by) = (along(side, np.linspace(.04, ends, H)) for side in sides); k = .05 + .45 * (1 - v)  # from just inside the edge to the midrib
+    p = sample(photo, ay[:, None] * (1 - k) + by[:, None] * k, ax[:, None] * (1 - k) + bx[:, None] * k)[..., :3]
+    lum = p @ grey; veins = lum / soft(soft(lum, 41, 0), 21, 1); veins = np.clip(1 + (veins - 1) * 1.3, .7, 1.4)
+    r = np.random.default_rng(seed); r0 = soft(r.normal(0, 1, (H, 1)), 121, 0) * 1.1; both = np.concatenate([veins, veins[:, ::-1] * .985], 1)
+    u = np.abs(np.linspace(-1, 1, 2 * half))[None]; rib = np.exp(-(u / .035) ** 2) * (1 - t) ** .5
+    c = np.array(tone)[None, None] * (both * (1 + .06 * r0) * (1 - .06 * u) * (.94 + .1 * t))[..., None]
+    c = c * (1 - .3 * rib[..., None]) + np.array([.56, .6, .42]) * .3 * rib[..., None]
+    dry = np.clip((t - .93 + .05 * u + .04 * r0) / .06, 0, 1)[..., None]; c = c * (1 - dry) + np.array([.55, .47, .33]) * both[..., None] * dry  # only the very point is dry in late summer
+    m = np.dstack([np.linspace(-.3, .3, 2 * half)[None] * 0 + np.where(np.linspace(-1, 1, 2 * half) < 0, .2, -.2)[None] * np.ones((H, 1)) - np.gradient(both, axis=1) * 2.5, np.zeros((H, 2 * half)), np.ones((H, 2 * half))]); m /= np.linalg.norm(m, axis=-1, keepdims=True)
+    return np.dstack([c, np.ones((H, 2 * half))]).astype(np.float32), np.dstack([m * .5 + .5, np.ones((H, 2 * half))]).astype(np.float32)
+def full(name, x, y, c, n=None, rim=8):
+    """A picture without holes runs on past its rims, or the gap darkens them from afar."""
+    put(name, x - rim, y, np.pad(c, ((0, 0), (rim, rim), (0, 0)), 'edge'), None if n is None else np.pad(n, ((0, 0), (rim, rim), (0, 0)), 'edge'), rim + 1)
+    u0, v0, u1, v1 = cells[name]; cells[name] = (u0, y / N, u1, (y + c.shape[0] - 2) / N)
+for k, (sides, tone, ends) in enumerate(((A, (.40, .475, .335), .93), (B, (.375, .45, .33), .93), (B, (.45, .515, .31), .9), (A, (.56, .5, .37), .93))):
+    full(f'blade{k}', 8 + k * 112, 8, *leaf_picture(sides, tone, ends, k))
+# Plumes, cut out of a clear sky. In late summer they are redder and darker than these, which have stood through a winter.
+for k, (name, x0, x1, y0, y1) in enumerate((('plumes_1', 1330, 1640, 280, 1010), ('plumes_2', 335, 560, 370, 830))):
+    part = picture(f'{src}/reeds/{name}.jpg')[::-1][y0:y1, x0:x1][::-1]; h, w = 512, 160
+    yy, xx = np.meshgrid(np.linspace(0, part.shape[0] - 1, h), np.linspace(0, part.shape[1] - 1, w), indexing='ij'); p = sample(part, yy, xx)
+    a = np.clip((p[..., 0] - .93 * p[..., 2] - .0) / .14, 0, 1); high, wide = np.meshgrid(np.linspace(0, 1, h), np.linspace(0, 1, w), indexing='ij')
+    if k == 0: a = a * (high > .13 * (wide > .28) + (wide - .6) * .5)  # a neighbour's plume looks in below
+    p[..., :3] = p[..., :3] * np.array([.8, .79, .74]); p[..., 3] = a; put(f'plume{k}', 470 + k * 176, 8, p)
 # Floating leaves of pondweed.
 c, n = sheet('LeafSet022')
 for k, (x0, x1, y0, y1) in enumerate(((840, 1208, 72, 952), (832, 1208, 1096, 1976), (1464, 1848, 96, 976))):
@@ -85,6 +93,13 @@ grain = rng.normal(0, .05, 32)[None] + np.convolve(rng.normal(0, .2, 1024), np.o
 base = np.stack([.42 - .08 * v, .43 - .03 * v, .2 - .03 * v], -1) * (1 + grain)[..., None] * (1 - .4 * joint)[..., None]
 put('stem', 1500, 8, np.dstack([base, np.ones_like(v)]).astype(np.float32))
 
+# The living stem: bleached at the foot, where its leaves have fallen, green above, a pale band under every joint.
+v, u = np.meshgrid(np.linspace(0, 1, 1024), np.linspace(-1, 1, 32), indexing='ij'); up = np.clip((v - .12) / .33, 0, 1)[..., None]
+knot = (v * 11) % 1; band = np.exp(-((knot - .5) / .02) ** 2)[..., None]; pale = np.exp(-((knot - .44) / .035) ** 2)[..., None]
+p = (np.array([.58, .52, .38]) * (1 - up) + np.array([.42, .475, .29]) * up) * (1 + grain * .8 - .16 * u ** 2)[..., None]; p = p * (1 - .25 * pale) + np.array([.62, .6, .42]) * .25 * pale
+full('culm', 1770, 8, np.dstack([p * (1 - .35 * band), np.ones_like(v)]).astype(np.float32))
+p = np.array([.6, .54, .42]) * (1 + grain * 1.4 - .2 * u ** 2)[..., None] * (1 - .3 * band)
+full('straw', 1830, 8, np.dstack([p, np.ones_like(v)]).astype(np.float32))
 put('dead', 1560 + 136, 8, np.dstack([base.mean(-1, keepdims=True) * np.array([1.75, 1.42, .95]), np.ones_like(v)]).astype(np.float32))
 put('stalk', 1536, 8, np.dstack([base[:, :16] * np.array([.3, .27, .25]), np.ones_like(v[:, :16])]).astype(np.float32))
 
@@ -137,6 +152,15 @@ class Mesh:
                 self.points.append(p + a * s); self.uv.append((u, w0 + (w1 - w0) * (v0 + (v1 - v0) * t))); self.roots.append(root); self.normals.append(m)
         for i in range(len(spine) - 1):
             k = first + i * 2; self.faces += [(k, k + 1, k + 3), (k, k + 3, k + 2)]
+    def leaf(self, pts, half, cell, root, twist=0., lift=.35):
+        """A leaf along `pts` that is widest a quarter of the way out and ends in a point; `twist` turns it over on its way."""
+        u0, v0, u1, v1 = cells[cell]; first, n = len(self.points), len(pts) - 1
+        for i, p in enumerate(pts):
+            t = i / n; d = (pts[min(i + 1, n)] - pts[max(i - 1, 0)]).normalized(); a = Vector((-d.y, d.x, 0)); a = (a.normalized() if a.length > 1e-4 else Vector((1, 0, 0))); a = Quaternion(d, twist * t) @ a
+            m = a.cross(d); m = -m if m.z < 0 else m; m = (m * (1 - lift) + Vector((0, 0, lift))).normalized(); w = half * (np.interp(t, (0, .1, .25, .55, .8, 1), (.5, .85, 1, .8, .45, 0)) if n > 1 else 1.25)
+            for s, u in (((0, (u0 + u1) / 2),) if i == n else ((-1, u0), (1, u1))): self.points.append(p + a * w * s); self.uv.append((u, v0 + (v1 - v0) * t)); self.roots.append(root); self.normals.append(m)
+        for i in range(n):
+            k = first + i * 2; self.faces += [(k, k + 1, k + 2)] if i == n - 1 else [(k, k + 1, k + 3), (k, k + 3, k + 2)]
     def make(self, name):
         m = bpy.data.meshes.new(name); m.from_pydata(self.points, [], self.faces)
         a, b = m.uv_layers.new(name='UVMap'), m.uv_layers.new(name='Root')
@@ -150,36 +174,37 @@ def flat(a): return Vector((math.cos(a), math.sin(a), 0))
 # Blender's x, y, z becomes Unity's -x, z, y on the way through FBX.
 def root_of(p): return (-p[0], -p[1])
 
-def curve(start, way, length, rise, droop, steps):
-    """A leaf that leaves at `rise` radians and bends over by `droop`."""
+def curve(start, way, length, rise, droop, steps, power=1.4):
+    """A leaf that leaves at `rise` radians and bends over by `droop`, the later the higher `power`."""
     pts, p = [start.copy()], start.copy()
     for i in range(steps):
-        e = rise - droop * ((i + .5) / steps) ** 1.4; p = p + (way * math.cos(e) + Vector((0, 0, math.sin(e)))) * (length / steps); pts.append(p.copy())
+        e = rise - droop * ((i + .5) / steps) ** power; p = p + (way * math.cos(e) + Vector((0, 0, math.sin(e)))) * (length / steps); pts.append(p.copy())
     return pts
 
+LEE = 1.  # the side to which the wind has turned the leaves of a whole bed (Shallows.Sow)
 def reed(seed, level):
-    r = np.random.default_rng(seed); m = Mesh(); count = (13, 8)[level]; grow = (1, 1.45)[level]
-    for s in range(13):
-        a, d = r.uniform(0, 6.28), .42 * math.sqrt(r.random()); at = flat(a) * d; high = r.uniform(1.75, 2.7); lean = flat(r.normal(1, .9)) * r.uniform(.05, .42)  # most of a clump leans one way, as the wind left it
-        old, plume, turn, seeds = r.random() < .32, r.random() < .6, r.uniform(0, 6.28), r.random((9, 5)); snapped = r.uniform(.4, .7) if old and r.random() < .55 else 2; fall = flat(r.uniform(0, 6.28))
-        if old: high *= .85
-        if s >= count: continue
-        def on(t):  # last year's stalks, some of them broken, the top hanging
-            b = min(t, snapped); p = at + lean * b * b * high / 2 + Vector((0, 0, high * b)); return p if t <= snapped else p + (fall * .8 + Vector((0, 0, -.45))) * high * (t - snapped)
-        root = root_of(at); ts = sorted({*np.linspace(0, 1, (6, 3)[level]), *([snapped] if snapped < 1 else [])}); spine = [on(t) for t in ts]
-        for side in ((0, 1.57) if level == 0 else (turn,)):
-            m.strip(spine, [flat(turn + side) * (.0048 * (1 - .6 * i / len(spine)) * grow) for i in range(len(spine))], 'dead' if old else 'stem', root)
-        for k in range(8):
-            q = seeds[k]; t = .3 + .66 * (k + q[0] * .5) / 8
-            if level and k % 2: continue
-            way = flat(turn + (k % 2) * math.pi + (q[1] - .5) * 1.1); start = on(t); length = (.34 + .22 * q[2]) * (1.15 - .5 * abs(t - .6))
-            dead = old or (k < 2 and q[3] < .6); pts = curve(start, way, length, .95 if not dead else .2, .9 + q[4] * .9, (5, 2)[level])
-            side = Vector((-way.y, way.x, 0)); w = (.013 + .006 * q[3]) * grow * (1.3 if level else 1)
-            m.strip(pts, [side * w * (.35 if i == 0 else 1) for i in range(len(pts))], 'blade3' if dead else f'blade{int(q[2] * 2.99)}', root, .08)
-        if plume:
-            top = spine[-1]; way = flat(seeds[8][0] * 6.28); pts = curve(top - Vector((0, 0, .04)), way, .24 + .1 * seeds[8][1], 1.45, .9, (3, 2)[level])
-            for side in ((0, 1.57) if level == 0 else (0,)):
-                b = flat(seeds[8][0] * 6.28 + 1.57 + side * .8); m.strip(pts, [b * .03 * grow] * len(pts), f'plume{s % 2}', root)
+    """Upright stems, bare and bleached below; stiff leaves that stand off at an angle and all turn to the lee; last year's stalks between them."""
+    r = np.random.default_rng(seed); m = Mesh(); near = level == 0
+    for s in range(15):
+        a, d = r.uniform(0, 6.28), .42 * math.sqrt(r.random()); at = flat(a) * d; at = at - flat(LEE) * .12; high = r.uniform(1.8, 2.6) * (.62 if s % 5 == 4 else 1); lean = flat(r.normal(LEE, .6)) * r.uniform(.04, .3); q = r.random((11, 6)); g = r.random(5)
+        if s >= (15, 12)[level]: continue
+        root = root_of(at); on = lambda t: at + lean * t * t * high / 2 + Vector((0, 0, high * t))
+        spine = [on(t) for t in np.linspace(0, 1, (4, 3)[level])]
+        for side in ((0, 1.57) if near else (g[0] * 3,)): m.strip(spine, [flat(g[0] * 6 + side) * (.0046, .0056)[level] * (1 - .55 * i / len(spine)) for i in range(len(spine))], 'culm', root)
+        count = (10, 9)[level]
+        for k in range(count):
+            t = .3 + .7 * (k + .6 * q[k][0]) / count; top = max(0, (t - .8) / .2); way = flat(LEE + (1 if k % 2 else -1) * (.45 + .8 * q[k][1]) + (math.pi if q[k][5] < .14 else 0))
+            length = (.3 + .2 * q[k][2]) * (1 - .35 * top) * (.75 if t < .45 else 1); broken = q[k][3] < .16; half = .0105 + .0065 * q[k][4]; cell = f'blade{(0, 0, 1, 1, 2)[int(q[k][2] * 4.99)]}'
+            pts = curve(on(t), way, length, .85 + .5 * top + .2 * q[k][0], 2.6 if broken else .15 + .8 * q[k][5], (4, 1)[level], 3 if broken else 1.4); m.leaf(pts, half * (1, 1.6)[level], cell, root, (q[k][1] - .5) * 2.4 if near else 0)
+        if g[1] < .5 and s % 5 < 4:
+            top = on(1); size = .24 + .08 * g[2]; pts = curve(top - Vector((0, 0, .05)), flat(LEE), size, 1.5, 1.1, (3, 1)[level])
+            for side in ((.35, -.6) if near else (.35,)):  # the plume hangs from its stalk to one side
+                b = flat(LEE + side + g[3] - .5) * size * .2; m.strip([p + b * .72 for p in pts], [b] * len(pts), f'plume{s % 2}', root, lift=.6)
+    for s in range(16):
+        a, d = r.uniform(0, 6.28), .5 * math.sqrt(r.random()); q = r.random(8); at = flat(a) * d; high = .35 + 1.15 * q[0] ** 1.5; lean = flat(q[1] * 6.28) * (.04 + .22 * q[2])
+        if s >= (16, 9)[level]: continue
+        for side in ((0, 1.57) if near else (0,)): m.strip([at, at + lean * high + Vector((0, 0, high))], [flat(q[3] * 6 + side) * (.0036, .005)[level]] * 2, 'straw', root_of(at))
+        if near and s < 6: m.leaf(curve(at + (lean * high + Vector((0, 0, high))) * (.4 + .5 * q[4]), flat(LEE + (q[5] - .5) * 3), .25 + .15 * q[6], .1, 1.5, 3), .008, 'blade3', root_of(at), q[7] * 2)
     return m
 
 def sedge(seed, level):
@@ -188,8 +213,8 @@ def sedge(seed, level):
         a, q = r.uniform(0, 6.28), r.random(5)
         if s >= keep: continue
         way = flat(a); at = flat(a + (q[4] - .5)) * (.11 * math.sqrt(q[0])); length = .45 + .5 * q[1]
-        pts = curve(at, way, length, 1.5 - .35 * q[2], .8 + 1.2 * q[3], (5, 3, 2)[level]); side = Vector((-way.y, way.x, 0))
-        m.strip(pts, [side * .0052 * grow] * len(pts), 'blade3' if q[4] < .3 else f'blade{s % 3}', root_of(at * .5))
+        pts = curve(at, way, length, 1.5 - .35 * q[2], .8 + 1.2 * q[3], (5, 3, 2)[level])
+        m.leaf(pts, .0055 * grow, 'blade3' if q[4] < .22 else f'blade{s % 3}', root_of(at * .5))
     return m
 
 def disc(m, centre, size, turn, cell, tilt, rings, parts, high=0., wide=1., cup=.0):

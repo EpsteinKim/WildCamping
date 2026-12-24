@@ -1192,7 +1192,7 @@ public partial class Angler
             indicator.position = on;
             indicator.localScale = Vector3.one * Mathf.Clamp(away / 0.9f, 1, 20);
         }
-        Slack();
+        Slack(dt);
         ShowChase(dt);
     }
 
@@ -1232,21 +1232,21 @@ public partial class Angler
     public Vector3 LineGrip { get; private set; }
     /// 0 to 1: how much the left hand holds the fly line at LineGrip: a fish on the fly rod and not winding.
     public float Gripping => Way == Tackle.Fly ? gripping * Mathf.SmoothStep(0, 1, spooled) : 0;
-    void Slack()
+    void Slack(float dt)
     {
         // While it is drawn in, the line runs under the index finger of the rod hand; for the cast that lets it go.
-        crooked = Mathf.MoveTowards(crooked, Flying && cast.Casting ? 0 : 1, Time.deltaTime / 0.15f);
+        crooked = Mathf.MoveTowards(crooked, Flying && cast.Casting ? 0 : 1, dt / 0.15f);
         // Hooked, the slack is wound up and the line runs straight to the reel.
         var first = guides?.FirstOrDefault(g => g.look.gameObject.activeInHierarchy).look; // it goes with the bent blank
         Vector3 ring = Made ? Made.guides[0].position : first ? first.TransformPoint(0, -0.012f, 0) : rod.TransformPoint(0, -0.012f, 0.62f), crook = Forefinger(),
             reel = Made ? Made.roller.position : flyReel.position + rod.forward * 0.03f;
-        gripping = Mathf.MoveTowards(gripping, Reel ? 0 : 1, Time.deltaTime / 0.3f);
+        gripping = Mathf.MoveTowards(gripping, Reel ? 0 : 1, dt / 0.3f);
         LineGrip = Vector3.Lerp(Vector3.Lerp(crook, reel, 0.4f), crook + eye.rotation * new Vector3(-0.02f, -0.12f, -0.04f), gripping);
         var hand = Vector3.Lerp(LineHand, crook + Vector3.down * 0.03f, Mathf.SmoothStep(0, 1, fitted)); // the finger keeps it while the other hand is at the fly
         hand = Vector3.Lerp(hand, LineGrip, Mathf.SmoothStep(0, 1, spooled)); // and to where the left hand takes it as a fish comes on
         for (int i = 0; i < 6; i++) loose.SetPosition(i, Vector3.Lerp(Vector3.Lerp(ring, hand, i / 5f), i < 4 ? Vector3.Lerp(ring, crook, i / 3f) : Vector3.Lerp(crook, hand, (i - 3) / 2f), crooked));
         // Pulled straight by the loop behind, it goes taut in the hand: the moment for the forward cast, while the rod is out of sight.
-        taut = Mathf.MoveTowards(taut, Flying && cast.Ripe ? 1 : 0, Time.deltaTime / 0.08f);
+        taut = Mathf.MoveTowards(taut, Flying && cast.Ripe ? 1 : 0, dt / 0.08f);
         float hang = (0.16f + 0.22f * Drawn + 0.12f * Mathf.Min(Strips, 3)) * (1 - 0.85f * taut); // a loop more for each pull taken in
         for (int i = 1; i <= 20; i++)
         {
@@ -1326,7 +1326,7 @@ public partial class Angler
             // In the corner of the mouth, no larger than it is; the rest of the way it hangs on the line.
             fly.SetPositionAndRotation(Sim.Fish == FishState.Landed ? Mouth : Sim.HookPosition, Quaternion.LookRotation((tip - Sim.HookPosition).normalized + Vector3.up * 0.001f));
             fly.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(eye.position, fly.position) / 1.6f, 1, 7);
-            Slack();
+            Slack(dt);
             Glint(fly.position, dt, true); // keeps the spoon dark
             return;
         }

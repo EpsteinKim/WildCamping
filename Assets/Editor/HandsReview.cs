@@ -121,13 +121,6 @@ public static partial class HandsCheck
                 Take(way); Step(2); Look($"{way} 쉬기", () => Step(1));
                 angler.Reel = true;
                 Look($"{way} 감기", () => Step(1.5f)); Look($"{way} 감기 (이어서)", () => Step(0.2f));
-                if (way != Tackle.Fly) return;
-                angler.Reel = false; Step(1);
-                Hooked(1.6f, 9);
-                for (int i = 1; i <= 8; i++) Look($"플라이에 걸림 {i * 0.2f:0.0}초", () => Step(0.2f));
-                Step(1); Look("줄을 잡고 버팀", () => Step(0.2f));
-                angler.Reel = true; for (int i = 1; i <= 4; i++) Look($"크랭크로 {i * 0.2f:0.0}초", () => Step(0.2f));
-                angler.Reel = false; for (int i = 1; i <= 4; i++) Look($"다시 줄로 {i * 0.2f:0.0}초", () => Step(0.2f));
             });
         Run(() => { foreach (var (kind, kg) in new[] { ("피라미", 0.02f), ("붕어", 0.3f), ("산천어", 0.3f), ("무지개송어", 0.8f), ("잉어", 2.8f) }) { Land(kind, kg); Look($"{kind} {kg} kg", () => Step(3)); Step(6); } });
         Camp();
@@ -135,6 +128,21 @@ public static partial class HandsCheck
         player.GetComponent<Pouch>().Put(Food.Twigs);
         Stand(Hearth + new Vector3(-0.9f, 0, -0.9f), Hearth + Vector3.up * 0.2f); Play(1.5f);
         Look("성냥 긋기", () => Play(0.95f, use: true)); Look("성냥에 불이 붙음", () => Play(0.32f)); Look("성냥 옮기기", () => Play(0.5f)); Look("잔가지에 대기", () => Play(0.9f));
+    }
+
+    /// `OnLine`: a fish on the fly rod: the left hand takes the line, goes to the crank and back.
+    static void OnLine()
+    {
+        Directory.CreateDirectory(folder);
+        Run(() =>
+        {
+            Take(Tackle.Fly); Step(2);
+            Hooked(1.6f, 9);
+            for (int i = 1; i <= 8; i++) Look($"플라이에 걸림 {i * 0.2f:0.0}초", () => Step(0.2f));
+            Step(1); Look("줄을 잡고 버팀", () => Step(0.2f));
+            angler.Reel = true; for (int i = 1; i <= 4; i++) Look($"크랭크로 {i * 0.2f:0.0}초", () => Step(0.2f));
+            angler.Reel = false; for (int i = 1; i <= 4; i++) Look($"다시 줄로 {i * 0.2f:0.0}초", () => Step(0.2f));
+        });
     }
 
     /// `Gives`: fish and finds into the pot, twigs under the wood and berries into the mouth, step by step.

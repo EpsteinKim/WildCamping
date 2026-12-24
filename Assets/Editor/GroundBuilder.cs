@@ -271,8 +271,8 @@ public static class GroundBuilder
                 float here = Stones(0), above = Stones(12);
                 bool foot = above > 0.4f && Stones(-9) < 0.45f;
                 if (Any(0, 1) > (foot ? 0.45f : here > 0.6f ? 0.05f : above > 0.05f && here < 0.3f && Stones(25) > 0.4f ? 0.08f : 0)) continue;
-                float big = 0.18f + Mathf.Pow(Any(0, 1), 3) * (foot ? 1.1f : 0.45f); // the models are three metres long
-                stands.Add(new TreeInstance { position = new Vector3((x + Any(-2, 2)) / (n - 1), 0, (z + Any(-2, 2)) / (n - 1)), prototypeIndex = 5 + dice.Next(13), rotation = Any(0, 6.28f), widthScale = big, heightScale = big * Any(0.8f, 1.1f), color = Color.white, lightmapColor = Color.white });
+                float big = 0.2f + Mathf.Pow(Any(0, 1), 2.5f) * (foot ? 1.2f : 0.5f); // the models are three metres long
+                stands.Add(new TreeInstance { position = new Vector3((x + Any(-2, 2)) / (n - 1), 0, (z + Any(-2, 2)) / (n - 1)), prototypeIndex = 5 + dice.Next(13), rotation = Any(0, 6.28f), widthScale = big, heightScale = big * Any(0.8f, 1.1f), color = Color.white, lightmapColor = new Color32(255, 255, 255, Trees.Block) });
                 blocks++;
             }
         data.SetTreeInstances(stands.ToArray(), true);

@@ -12,6 +12,9 @@ public class Trees : MonoBehaviour
     public Mesh[] cards;
     public Material[] farSkins;
 
+    /// In a TreeInstance's lightmap colour, which nothing draws: a block at the foot of a fan, seen from across the meadow.
+    public const byte Block = 4;
+
     const float Cell = 64, Near = 330, Keep = 370;
     const int PerFrame = 40;
 
@@ -147,6 +150,12 @@ public class Trees : MonoBehaviour
                 Place(t, out var at, out var turn, out var scale);
                 var made = Instantiate(looks[t.prototypeIndex], at, turn, patch.near.transform);
                 made.transform.localScale = scale;
+                if (t.lightmapColor.a == Block && made.TryGetComponent<LODGroup>(out var seen))
+                {
+                    var levels = seen.GetLODs();
+                    levels[^1].screenRelativeTransitionHeight = 0.004f; // the wood's stones go at 0.012: the fans were bare from the path
+                    seen.SetLODs(levels);
+                }
                 // A stone no larger than a loaf casts a shadow only while one stands at it.
                 if (t.widthScale < 0.3f && made.TryGetComponent<LODGroup>(out var group)) foreach (var r in group.GetLODs()[^1].renderers) r.shadowCastingMode = ShadowCastingMode.Off;
             }

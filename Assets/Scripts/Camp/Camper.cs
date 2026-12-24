@@ -72,6 +72,8 @@ public class Camper : MonoBehaviour
     public bool HasLog => log;
     public bool HandsFree => !log && Cooking == null && !Busy;
 
+    readonly Warming warming = new();
+
     public const float Standing = 1.65f;
     const float Sitting = 0.74f, SitSeconds = 1.5f, BiteSeconds = 1.15f, BitesEnd = 0.6f + 3 * BiteSeconds, MealSeconds = BitesEnd + 1.7f, Arm = 2.7f;
     // The model is 1.15 m long and drawn longer: from the seats a shorter one would not reach the fire.
@@ -100,13 +102,17 @@ public class Camper : MonoBehaviour
     float spin, spinSpeed, reach, meal = -1, sit, sizzle, holdAge, turnTo, pitchTo;
     float lift; // metres the wheel has raised the fish over the raked coals, or lowered it
     bool beyond; // the stick does not reach the coals from here
+    float stroke = 0.35f; // of the wrist, as it turns the stick: 0 to 0.7 over with it, then back
+    const float Stroke = 75; // degrees of the stick to each
     float cool; // seconds the side down has not been hot enough to cook
     float brought; // how far the stick has come from the coals to before the body, 0 to 1
     int bitten;
     bool sitting, turning;
     Quaternion hand;
-    Vector3 logFrom;
+    Vector3 logFrom, stoop; // as it lies on the pile, in the world; how far the eye has to come down for the hand to get there, in the player's axes
     Quaternion logTurn;
+    float grabs, bow;       // seconds until the hand is there; 0 to 1: how far down the eye is
+    (Vector3 at, Quaternion turn) logMiddle;
 
     void Start()
     {
@@ -190,6 +196,7 @@ public class Camper : MonoBehaviour
         var spot = walker.HandsFull || fights || Rower.Under ? null : Looked(); // from the boat nothing ashore is taken up: it could not be put down again there
         bool rod = HandsFree && !walker.HandsFull && empty > 0.3f; // they let go and sink first
         foreach (var c in chores) rod &= fights || !c.Wants(spot);
+        rod &= !warming.Here;
         // Laid down on its rest the rod stays there and goes on fishing, whatever the hands do meanwhile.
         if (angler) { angler.Elsewhere = !rod; if (angler.enabled != (rod || angler.Laid)) angler.enabled = rod || angler.Laid; }
         if (walker.HandsFull) { (Held[0], Held[1]) = (Reading[0], Reading[1]); if (pouch) pouch.Fly(dt); return; } // bait just thrown falls on
@@ -205,8 +212,9 @@ public class Camper : MonoBehaviour
         if (use && meal < 0 && sit is 0 or 1) { if (chore) chore.Use(spot); else Use(spot); }
         foreach (var c in chores) c.Tick(dt, new Chore.Press { spot = spot, hold = turn, leave = leave, pouch = tab, flask = thermos, push = push, roll = roll });
 
-        if (log) Carry(dt);
-        else if (given > 0) { given -= dt; Held[0] ??= underLog; Held[1] ??= onLog; }
+        warming.Tick(dt, seat && sit == 1 && (fire.transform.position - eye.position).sqrMagnitude < 9 && fire.Sim.Lit && Warmth.ColdAt(eye.position.y) > 0.1f && HandsFree && !(angler && angler.Thrown), eye, fire, Held);
+        if (log) Carry(dt); else bow = Mathf.MoveTowards(bow, 0, dt / 0.8f);
+        if (!log && given > 0) { given -= dt; Held[0] ??= underLog; Held[1] ??= onLog; }
         if (Cooking != null) Roast(dt, turn, push, spot && spot.kind == CampSpot.Kind.Fire);
         else if (heldShown) { fire.Rake(null, 0, dt); Shader.SetGlobalVector(HeldId, Vector4.zero); heldShown = false; }
         else Hiss(0);
@@ -320,11 +328,29 @@ public class Camper : MonoBehaviour
         foreach (var c in log.GetComponentsInChildren<Collider>()) c.enabled = false;
         from.gameObject.SetActive(false);
         log.SetParent(eye, true);
-        // Taken from above by the right hand, near its end; the left one comes under the other.
-        onLog = new HandHold(log, new Vector3(0, 0, 0.1f), Vector3.back, new Vector3(0.55f, 0.83f, 0), 0.062f);
-        underLog = new HandHold(log, new Vector3(0, -0.058f, -0.1f), new Vector3(-1, 0.1f, 0.35f), true) { Closed = 0 };
-        (logFrom, logTurn, holdAge) = (log.localPosition, log.localRotation, 0);
-        TookLog?.Invoke();
+        // Taken from above by the right hand, near its end; the left one comes under the other. However a wedge lies on the pile, the hands go by its own top and right end.
+        float end = Mathf.Sign(Vector3.Dot(log.forward, eye.right));
+        var lies = Quaternion.LookRotation(Vector3.forward * end, log.InverseTransformDirection(Vector3.up));
+        var wood = log.GetComponentInChildren<MeshFilter>();
+        var box = new Bounds();
+        for (int i = 0; i < 8; i++)
+        {
+            var corner = wood.sharedMesh.bounds.min + Vector3.Scale(wood.sharedMesh.bounds.size, new Vector3(i & 1, i >> 1 & 1, i >> 2));
+            corner = Quaternion.Inverse(lies) * log.InverseTransformPoint(wood.transform.TransformPoint(corner));
+            if (i == 0) box = new Bounds(corner, Vector3.zero); else box.Encapsulate(corner);
+        }
+        var middle = new GameObject("Middle of the log").transform;
+        middle.SetParent(log, false);
+        middle.SetLocalPositionAndRotation(lies * box.center, lies);
+        float thick = Mathf.Clamp(box.extents.y, 0.035f, 0.06f);
+        onLog = new HandHold(middle, new Vector3(0, box.extents.y - thick, 0.09f), Vector3.back, new Vector3(0.25f, 0.97f, 0), thick) { Closed = 0 };
+        underLog = new HandHold(middle, new Vector3(0, -box.extents.y, -0.1f), new Vector3(-1, 0.1f, 0.35f), true) { Closed = 0 };
+        logMiddle = (middle.localPosition, lies);
+        (logFrom, logTurn, holdAge) = (log.position, log.rotation, 0);
+        // Standing the arm ends short of the pile, and the log came to the hand.
+        var way = middle.TransformPoint(0, box.extents.y, 0.09f) + Vector3.up * 0.05f - Hands.Shoulder(eye, 1);
+        stoop = transform.InverseTransformVector(Vector3.ClampMagnitude(way.normalized * Mathf.Max(0, way.magnitude - Hands.Grasp + 0.05f), 0.75f));
+        grabs = 0.3f + 0.6f * stoop.magnitude;
     }
 
     void PutBack()
@@ -338,11 +364,15 @@ public class Camper : MonoBehaviour
     void Carry(float dt)
     {
         holdAge += dt;
-        float t = Mathf.SmoothStep(0, 1, holdAge / 0.6f);
-        underLog.Closed = Mathf.InverseLerp(0.3f, 0.85f, holdAge);
-        (Held[0], Held[1]) = (holdAge > 0.3f ? underLog : null, onLog);
-        log.localPosition = Vector3.Lerp(logFrom, new Vector3(0.03f, -0.3f + 0.006f * Mathf.Sin(holdAge * 2), 0.46f), t);
-        log.localRotation = Quaternion.Slerp(logTurn, Quaternion.Euler(6, 80, 12), t);
+        if (holdAge >= grabs && holdAge - dt < grabs) TookLog?.Invoke();
+        float up = holdAge - grabs, t = Mathf.SmoothStep(0, 1, up / 0.65f);
+        bow = up < 0 ? holdAge / grabs : Mathf.MoveTowards(bow, 0, dt / 0.8f);
+        onLog.Closed = holdAge / grabs;
+        underLog.Closed = Mathf.InverseLerp(0.2f, 0.75f, up);
+        (Held[0], Held[1]) = (up > 0.2f ? underLog : null, onLog);
+        // Across before the chest, its top a little towards the face, so that one sees the hand on it.
+        var turn = Quaternion.LookRotation(new Vector3(0.96f, -0.06f, -0.12f), new Vector3(0, 0.94f, -0.34f)) * Quaternion.Inverse(logMiddle.turn);
+        log.SetPositionAndRotation(Vector3.Lerp(logFrom, eye.TransformPoint(new Vector3(0.03f, -0.29f + 0.006f * Mathf.Sin(holdAge * 2), 0.46f) - turn * logMiddle.at), t), Quaternion.Slerp(logTurn, eye.rotation * turn, t));
     }
 
     // --- roasting
@@ -358,7 +388,7 @@ public class Camper : MonoBehaviour
         stick = Instantiate(stickShape).transform;
         // The stick rolls in the fingers, so the hand has a place of its own.
         stickEnd = new GameObject("Stick end").transform;
-        onStick = new HandHold(stickEnd, Vector3.zero, Vector3.forward, new Vector3(-0.42f, 0.91f, 0), 0.0085f); // knuckles up: the elbow hangs below the hand, and the sleeve does not stand before the fire
+        onStick = HandHold.Pinch(stickEnd, Vector3.zero, Vector3.forward, Vector3.up, Grips.Stick);
         stick.localScale = new Vector3(1, 1, Stretch);
         foreach (var c in stick.GetComponentsInChildren<Collider>()) c.enabled = false;
         fish = new GameObject("Fish on the stick", typeof(MeshFilter), typeof(MeshRenderer)).transform;
@@ -479,7 +509,11 @@ public class Camper : MonoBehaviour
         at = Vector3.Lerp(at, drawnAt, keep);
         hand = Quaternion.Slerp(hand, drawnHand, keep);
         roll = Quaternion.Slerp(roll, drawnRoll, keep);
-        stickEnd.SetPositionAndRotation(at, hand);
+        // The wrist lies on the shoulder's side of the stick, and turns it stroke by stroke: over with it, then back with the fingers a little open.
+        stroke = spinSpeed > 8 ? (stroke + spinSpeed * dt / Stroke) % 1 : Mathf.MoveTowards(stroke, stroke < 0.35f ? 0.35f : 0.85f, dt);
+        float goes = stroke < 0.7f ? Mathf.SmoothStep(-22, 22, stroke / 0.7f) : Mathf.SmoothStep(22, -22, (stroke - 0.7f) / 0.3f), loose = Mathf.Sin(Mathf.PI * Mathf.Clamp01((stroke - 0.7f) / 0.3f)) * Mathf.Clamp01(spinSpeed / 60);
+        for (int f = 1; f < 5; f++) onStick.Pose(1).Bend[f, 0] = Grips.Stick.Bend[f, 0] - 9 * loose;
+        stickEnd.SetPositionAndRotation(at, Quaternion.LookRotation(hand * Vector3.forward, shoulder - at) * Quaternion.Euler(0, 0, goes));
         Held[1] = onStick;
         Vector3 inFist = Vector3.Scale(StickAt(along - useFist), stick.localScale), inFish = Vector3.Scale(StickAt(along), stick.localScale);
         stick.rotation = roll * Quaternion.FromToRotation(inFish - inFist, Vector3.back);
@@ -667,6 +701,7 @@ public class Camper : MonoBehaviour
         var knee = Crouch(dt, !seat && !leave);
         if (!seat)
         {
+            knee += stoop * Mathf.SmoothStep(0, 1, bow);
             if (knee != Vector3.zero || crouched) eye.localPosition = Vector3.up * Standing + knee;
             crouched = knee != Vector3.zero;
             leaned = transform.TransformVector(knee);

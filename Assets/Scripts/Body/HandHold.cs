@@ -20,6 +20,8 @@ public class HandHold
     bool across, leaf;
     /// A fist on something small and light: each finger curled for itself, the index finger a little off the rest.
     public bool Easy;
+    /// Nothing is in the hand: what it takes up next it goes over to from here.
+    public bool Empty;
     HandPose pose, grip, mixed;
 
     /// Where the wrist is and how far the fingers are bent, in the world. The thing may be drawn larger or smaller; the hand is not.
@@ -42,7 +44,8 @@ public class HandHold
         to.Rotation = on.rotation * held.Rotation;
         // It comes from the heel of the hand and a little above, so that the open fingers pass the thing on both sides.
         to.Wrist = on.TransformPoint(at) + on.rotation * (held.Wrist - at) + to.Rotation * new Vector3(0, 0.03f, -0.16f) * (1 - Mathf.Clamp01(Closed * 1.6f));
-        for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(HandShape.Loose(f, j, 1), held.Bend[f, j], Mathf.Clamp01(k * 2 - 1));
+        // Fingertips part by an inch and no more; opened as a fist is, the index finger alone shot up straight.
+        for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(pinch ? held.Bend[f, j] - (f is 1 or 2 ? 14 - 3 * j : 3) : HandShape.Loose(f, j, 1), held.Bend[f, j], Mathf.Clamp01(k * 2 - 1));
     }
 
     /// `index` is the bar's direction on the index finger's side, `back` where the back of the hand looks.

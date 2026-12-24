@@ -437,7 +437,7 @@ public class Fish : MonoBehaviour
             aim[k] = flapSide * effort * (Mathf.Sin(wave - t * along) * swing + Mathf.Sin(wave * 0.5f) * 4) * (writhes ? 1 : 0.55f + 0.45f * Mathf.Sin(t * Mathf.PI)) + (1 - Life) * 1.2f * Mathf.Sin(hung * 0.6f);
             // An eel is never straight: its rear half hooks up towards the wrist, one way and, slowly, the other.
             if (writhes && k == 0) { aim[k] = 0; continue; } // straight inside the fist (about 9 cm round the grip); the curves begin below it
-            if (writhes) aim[k] += 9 * Mathf.Sin(hung * 1.3f + seed - t * 6) * Mathf.Lerp(0.5f, 1, Life); // also at rest, from just below the fist on: hanging straight it was a pole
+            if (writhes) aim[k] += Mathf.Lerp(7, 13, t) * Mathf.Sin(hung * 1.3f + seed - t * (3 + 5 * t)) * Mathf.Lerp(0.6f, 1, Life); // curves that tighten towards the tail, no two alike; also at rest, from just below the fist on: hanging straight it was a pole
             if (writhes) aim[k] += (Mathf.Sin(hung * 0.5f + seed) > 0 ? 1 : -1) * Mathf.Lerp(14, 26, Mathf.Abs(Mathf.Sin(hung * 0.5f + seed))) * Mathf.SmoothStep(0, 1, (t - 0.25f) / 0.5f);
         }
         Breathe(dt, Mathf.Lerp(2.2f, 5.5f, Life), (Mathf.Lerp(5, 12, Life) + effort * 5) * gait.flare);

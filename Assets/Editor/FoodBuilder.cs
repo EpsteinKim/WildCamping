@@ -26,7 +26,6 @@ public static class FoodBuilder
         Texture2D Face(string kind) => AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Camp/steak_{kind}_d.png");
         stone.steak = Skin("steak", (Face("trout"), null), 0.45f);
         stone.whiteSteak = Skin("steak_white", (Face("crucian"), null), 0.45f);
-        stone.stain = Stain();
         stone.slices = new[] { Keep(Slice(0), "slice_0"), Keep(Slice(1), "slice_1"), Keep(Slice(2), "slice_2") };
         var cap = Cap();
         stone.slice = Skin("slice", cap, 0.3f);
@@ -81,31 +80,6 @@ public static class FoodBuilder
         var made = PrefabUtility.SaveAsPrefabAsset(root, $"Assets/World/stew_{name}.prefab");
         UnityEngine.Object.DestroyImmediate(root);
         return made;
-    }
-
-    /// The fat run out of a whole fish on the stone: a soft dark oval, wet and shining, see-through at its edge (HotStone sets how dark).
-    static Material Stain()
-    {
-        var oval = new Texture2D(64, 32, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, name = "food_stain" };
-        for (int y = 0; y < 32; y++)
-            for (int x = 0; x < 64; x++)
-            {
-                float u = (x + 0.5f) / 32 - 1, v = (y + 0.5f) / 16 - 1, r = Mathf.Sqrt(u * u + v * v);
-                float wobble = 0.08f * Mathf.PerlinNoise(x * 0.21f, y * 0.37f);
-                oval.SetPixel(x, y, new Color(1, 1, 1, Mathf.SmoothStep(1, 0, Mathf.InverseLerp(0.45f - wobble, 1 - wobble, r))));
-            }
-        oval.Apply();
-        oval = Keep(oval, "stain");
-        var m = CampBuilder.Asset("stone_stain", "HDRP/Lit");
-        m.SetTexture("_BaseColorMap", oval);
-        m.SetColor("_BaseColor", new Color(0.035f, 0.028f, 0.02f, 0.4f));
-        m.SetFloat("_Smoothness", 0.9f);
-        m.SetFloat("_SurfaceType", 1); // transparent
-        m.SetFloat("_BlendMode", 0);   // alpha
-        m.SetFloat("_TransparentDepthPrepassEnable", 0);
-        HDMaterial.ValidateMaterial(m);
-        EditorUtility.SetDirty(m);
-        return m;
     }
 
     static Material Skin(string name, (Texture2D colour, Texture2D normal) look, float smoothness, bool heat = true)

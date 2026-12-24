@@ -415,8 +415,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // patches where it pressed on the stone, between them its own silver and dark back still seen, dulled; the belly paler; the gill line dark.
     float pressed = smoothstep(0.36, 0.72, Grain(p * _Low.w * 2.8 + 11) * 0.65 + Grain(p * _Low.w * 10 + 3) * 0.35) * smoothstep(-0.95, -0.4, -abs(high)); // wide soft patches where the flank bulges onto the stone, the back and belly edges less (photographs of pan-fried trout); small and sharp it was leopard spots
     float onPan = onStone * whole * smoothstep(0.45, 0.8, flank.y) * (1 - smoothstep(1.3, 1.7, brown));
-    float3 between = skin * float3(0.55, 0.52, 0.47) * (0.8 + 0.2 * mottle) + float3(0.02, 0.016, 0.01); // its own colours, cooked a stop darker
-    float3 patches = lerp(float3(0.38, 0.23, 0.09), float3(0.22, 0.11, 0.04), smoothstep(0.6, 1.2, brown + (speck - 0.5) * 0.3)) * (0.8 + 0.4 * lum); // golden brown at noon, not yellow
+    float3 between = lerp(lum.xxx, skin, 0.3) * float3(0.66, 0.65, 0.63) * (0.85 + 0.15 * mottle); // silver and the dark back, their pink and olive cooked out (in raw colours it read as mould)
+    float3 patches = lerp(float3(0.32, 0.19, 0.08), float3(0.19, 0.095, 0.035), smoothstep(0.6, 1.2, brown + (speck - 0.5) * 0.3)) * (0.75 + 0.5 * lum); // golden brown at noon, not yellow
     colour = lerp(colour, lerp(between, patches, pressed), onPan * 0.85);
     colour = lerp(colour, colour * 1.2 + 0.02, onPan * smoothstep(-0.25, -0.7, high) * (1 - pressed)); // the belly paler
     float gill = whole * (1 - smoothstep(0.004, 0.012, abs(at.z - 0.8 - 0.03 * high))) * smoothstep(0.6, -0.2, abs(high)); // the gill cover's edge, across behind the head

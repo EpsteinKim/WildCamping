@@ -244,6 +244,8 @@ public static class TarnBuilder
             }
         });
         var (bared, free) = ((float[,])h.Clone(), (float[,])loose.Clone());
+        var floor = new float[D, W]; // the height of the path at its nearest
+        Parallel.For(0, D, j => { for (int i = 0; i < W; i++) if (near[j, i] < 14) { var p = new Vector2(X0 + i * cell, Z0 + j * cell); floor[j, i] = TarnRock.Down(steps.OrderBy(q => (new Vector2(q.x, q.z) - p).sqrMagnitude).First().y + 0.3f); } });
         // Where the path has cut the mountain, faces of rock stand too.
         var cut = (float[,])h.Clone();
         float Ground(Vector2 p)
@@ -257,27 +259,40 @@ public static class TarnBuilder
         var beside = TarnRock.Beside(steps, Half, Ground, Taken);
         TarnRock.Dip(beside);
         over += beside.RemoveAll(Reaches);
-        Lean();
-        slabs.AddRange(beside);
-        cut = (float[,])h.Clone();
         bool Kept(Vector2 p) => Tarn.Out(p) < 4 || Tongue(p) > 0.5f || (p - Camp).magnitude < 4.8f || climb.Any(s => Off(p, new(s.a.x, s.a.z), new(s.b.x, s.b.z), out _) < 4.5f);
-        var patches = TarnRock.Patches(new Vector2(X0, Z0), W, Ground, Kept, steps, slabs, 240);
+        var patches = new List<TarnRock.Slab>();
+        int hung = 0, heaped = 0, blades = 0;
+        Settle(); // first the great ones, or a patch is fitted to ground that goes with one of them
+        patches = TarnRock.Patches(new Vector2(X0, Z0), W, Ground, Kept, steps, slabs.Concat(beside).ToList(), 240);
         TarnRock.Dip(patches);
         over += patches.RemoveAll(Reaches);
-        Back();
-        // One that would hang goes with the ground that was raised for it, and then perhaps its neighbour hangs.
-        int hung = 0;
-        foreach (var s in patches.Concat(beside)) Shape(s.like.name); // only the main thread may read a mesh
-        for (int round = 0; round < 4; round++)
+        Settle();
+        Debug.Log($"TARN {beside.Count} faces beside the path, {patches.Count} patches, {over} that would reach over the path, {hung} that would hang and {heaped} with no mountain behind them are left out, {blades} samples of blades taken away");
+        slabs.AddRange(beside.Concat(patches));
+        // One that would hang goes with the ground that was raised for it, and then perhaps its neighbour hangs. Judged by the ground as it is in the end: what went later left its ground standing as a fin.
+        void Settle()
         {
-            cut = (float[,])h.Clone();
-            var out_ = beside.Concat(patches).AsParallel().Where(s => Hangs(s.like.name, s.foot, s.Turn, s.size, steps, Ground)).ToHashSet();
-            if (out_.Count == 0) break;
-            hung += out_.Count;
-            beside.RemoveAll(out_.Contains); patches.RemoveAll(out_.Contains); slabs.RemoveAll(out_.Contains);
-            System.Array.Copy(bared, h, h.Length); System.Array.Copy(free, loose, loose.Length);
-            Lean(); Back();
+            foreach (var s in patches.Concat(beside)) Shape(s.like.name); // only the main thread may read a mesh
+            var alone = beside.Concat(patches).Where(Heaped).ToHashSet();
+            heaped += alone.Count;
+            beside.RemoveAll(alone.Contains); patches.RemoveAll(alone.Contains);
+            while (true)
+            {
+                System.Array.Copy(bared, h, h.Length); System.Array.Copy(free, loose, loose.Length);
+                Lean(); Back(); Weather();
+                cut = (float[,])h.Clone();
+                var out_ = beside.Concat(patches).AsParallel().Where(s => Hangs(s.like.name, s.foot, s.Turn, s.size, steps, Ground)).ToHashSet();
+                if (out_.Count == 0) return;
+                hung += out_.Count;
+                beside.RemoveAll(out_.Contains); patches.RemoveAll(out_.Contains);
+            }
         }
+        // Whether the mountain lacks more than three metres to its top, in the middle or at either end: heaped up, that stood as a tower of its own.
+        bool Heaped(TarnRock.Slab s) => new[] { -0.35f, 0, 0.35f }.Any(a =>
+        {
+            var q = s.foot + s.Right * (a * s.Wide) + s.into * (s.Depth + 0.5f);
+            return TarnRock.Up(bared[Mathf.Clamp(Mathf.RoundToInt((q.z - Z0) / cell), 0, D - 1), Mathf.Clamp(Mathf.RoundToInt((q.x - X0) / cell), 0, W - 1)]) < s.foot.y - a * s.Wide * Mathf.Tan(s.dip * Mathf.Deg2Rad) + s.High - 3;
+        });
         void Lean()
         {
             Parallel.For(0, D, j =>
@@ -305,54 +320,54 @@ public static class TarnBuilder
                 }
             });
         }
-        Debug.Log($"TARN {beside.Count} faces beside the path, {patches.Count} patches, {over} that would reach over the path and {hung} that would hang are left out");
-        slabs.AddRange(patches);
-        // The grid makes flutes of steep cuts; a little weathering takes them away.
-        for (int pass = 0; pass < 3; pass++)
+        void Weather()
         {
-            var was = (float[,])h.Clone();
-            for (int j = 1; j < D - 1; j++)
-                for (int i = 1; i < W - 1; i++)
-                    if (loose[j, i] > 0) h[j, i] = Mathf.Lerp(was[j, i], (was[j, i] * 4 + (was[j - 1, i] + was[j + 1, i] + was[j, i - 1] + was[j, i + 1]) * 2 + was[j - 1, i - 1] + was[j - 1, i + 1] + was[j + 1, i - 1] + was[j + 1, i + 1]) / 16, loose[j, i]);
+            // The grid makes flutes of steep cuts; a little weathering takes them away.
+            for (int pass = 0; pass < 3; pass++)
+            {
+                var was = (float[,])h.Clone();
+                for (int j = 1; j < D - 1; j++)
+                    for (int i = 1; i < W - 1; i++)
+                        if (loose[j, i] > 0) h[j, i] = Mathf.Lerp(was[j, i], (was[j, i] * 4 + (was[j - 1, i] + was[j + 1, i] + was[j, i - 1] + was[j, i + 1]) * 2 + was[j - 1, i - 1] + was[j - 1, i + 1] + was[j + 1, i - 1] + was[j + 1, i + 1]) / 16, loose[j, i]);
+            }
+            // A strip of the mountain a metre thin, left between two cuts, stands like a blade. What stands behind a face stays.
+            blades = 0;
+            var shorn = new bool[D, W];
+            bool Held(Vector2 p) => slabs.Concat(beside).Concat(patches).Any(s => { var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z); return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide / 2 + 1 && Vector3.Dot(d, s.into) > -1 && Vector3.Dot(d, s.into) < s.Depth + 2.5f; });
+            for (int pass = 0; pass < 3; pass++)
+            {
+                var was = (float[,])h.Clone();
+                for (int j = 2; j < D - 2; j++)
+                    for (int i = 2; i < W - 2; i++)
+                    {
+                        if (near[j, i] < 0.35f) continue;
+                        float lowest = was[j, i];
+                        var p = new Vector2(X0 + i * cell, Z0 + j * cell);
+                        // By the path humps and rows of teeth up to twelve metres wide go too, but never down past the path itself.
+                        int most = near[j, i] < 14 ? 3 : 1;
+                        float path = most > 1 ? floor[j, i] : 0;
+                        foreach (var (dx, dz) in new[] { (2, 0), (0, 2), (2, 2), (2, -2) })
+                            for (int m = 1; m <= most; m++)
+                            {
+                                if (j - 2 * m < 0 || j + 2 * m >= D || i - 2 * m < 0 || i + 2 * m >= W) continue;
+                                float side = Mathf.Max(was[j + dz * m, i + dx * m], was[j - dz * m, i - dx * m]);
+                                lowest = Mathf.Min(lowest, m == 1 ? side : Mathf.Max(side, path));
+                            }
+                        if ((was[j, i] - lowest) * Landscape.Height > 1.5f && !Kept(p) && !Held(p)) { h[j, i] = lowest; blades++; for (int b = -2; b <= 2; b++) for (int a = -2; a <= 2; a++) shorn[j + b, i + a] = true; }
+                    }
+            }
+            // What is left of it are teeth as wide as the grid.
+            for (int pass = 0; pass < 4; pass++)
+            {
+                var was = (float[,])h.Clone();
+                for (int j = 1; j < D - 1; j++)
+                    for (int i = 1; i < W - 1; i++)
+                    {
+                        var p = new Vector2(X0 + i * cell, Z0 + j * cell);
+                        if (shorn[j, i] && near[j, i] >= 0.35f && !Kept(p) && !Held(p)) h[j, i] = (was[j, i] * 4 + (was[j - 1, i] + was[j + 1, i] + was[j, i - 1] + was[j, i + 1]) * 2 + was[j - 1, i - 1] + was[j - 1, i + 1] + was[j + 1, i - 1] + was[j + 1, i + 1]) / 16;
+                    }
+            }
         }
-        // A strip of the mountain a metre thin, left between two cuts, stands like a blade. What stands behind a face stays.
-        int blades = 0;
-        var shorn = new bool[D, W];
-        bool Held(Vector2 p) => slabs.Any(s => { var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z); return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide / 2 + 1 && Vector3.Dot(d, s.into) > -1 && Vector3.Dot(d, s.into) < s.Depth + 2.5f; });
-        for (int pass = 0; pass < 3; pass++)
-        {
-            var was = (float[,])h.Clone();
-            for (int j = 2; j < D - 2; j++)
-                for (int i = 2; i < W - 2; i++)
-                {
-                    if (near[j, i] < 0.35f) continue;
-                    float lowest = was[j, i];
-                    var p = new Vector2(X0 + i * cell, Z0 + j * cell);
-                    // By the path humps and rows of teeth up to twelve metres wide go too, but never down past the path itself.
-                    int most = near[j, i] < 14 ? 3 : 1;
-                    float path = most > 1 ? TarnRock.Down(steps.OrderBy(q => (new Vector2(q.x, q.z) - p).sqrMagnitude).First().y + 0.3f) : 0;
-                    foreach (var (dx, dz) in new[] { (2, 0), (0, 2), (2, 2), (2, -2) })
-                        for (int m = 1; m <= most; m++)
-                        {
-                            if (j - 2 * m < 0 || j + 2 * m >= D || i - 2 * m < 0 || i + 2 * m >= W) continue;
-                            float side = Mathf.Max(was[j + dz * m, i + dx * m], was[j - dz * m, i - dx * m]);
-                            lowest = Mathf.Min(lowest, m == 1 ? side : Mathf.Max(side, path));
-                        }
-                    if ((was[j, i] - lowest) * Landscape.Height > 1.5f && !Kept(p) && !Held(p)) { h[j, i] = lowest; blades++; for (int b = -2; b <= 2; b++) for (int a = -2; a <= 2; a++) shorn[j + b, i + a] = true; }
-                }
-        }
-        // What is left of it are teeth as wide as the grid.
-        for (int pass = 0; pass < 4; pass++)
-        {
-            var was = (float[,])h.Clone();
-            for (int j = 1; j < D - 1; j++)
-                for (int i = 1; i < W - 1; i++)
-                {
-                    var p = new Vector2(X0 + i * cell, Z0 + j * cell);
-                    if (shorn[j, i] && near[j, i] >= 0.35f && !Kept(p) && !Held(p)) h[j, i] = (was[j, i] * 4 + (was[j - 1, i] + was[j + 1, i] + was[j, i - 1] + was[j, i + 1]) * 2 + was[j - 1, i - 1] + was[j - 1, i + 1] + was[j + 1, i - 1] + was[j + 1, i + 1]) / 16;
-                }
-        }
-        Debug.Log($"TARN {blades} samples of blades taken away");
         data.SetHeights(x0, z0, h);
         Paint(data, near, cell);
 
@@ -489,7 +504,7 @@ public static class TarnBuilder
         return go;
     }
 
-    static Material Local(Material stone) => Of(stone, "tarn_", new Color(0.5f, 0.43f, 0.34f)); // the walls and the ground up here are brown: grey-green and twice as bright they had been carried there from somewhere else
+    static Material Local(Material stone) => Of(stone, "tarn_", new Color(0.62f, 0.57f, 0.5f)); // the walls and the ground up here are brown: grey-green and twice as bright they had been carried there from somewhere else
 
     /// The forest's stone in the colour of the rock of a place.
     internal static Material Of(Material stone, string place, Color colour)

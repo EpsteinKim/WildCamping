@@ -71,7 +71,6 @@ public static class StreamBuilder
         root = GameObject.Find("Stream").transform;
         foreach (Transform part in root.Cast<Transform>().ToArray()) if (part.name.StartsWith("Stones") || part.name.StartsWith("Lower") || part.name.StartsWith("Upper") || part.name is "Plunge pool" or "Fall's rock" or "Young fir") Object.DestroyImmediate(part.gameObject);
         Dig();
-        Paint();
         Skins();
         Wall();
         Firs();

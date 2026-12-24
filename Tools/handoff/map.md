@@ -53,3 +53,4 @@
 50. 풀은 47도까지 선다(GroundCover.Lay, 꽃과 돌은 37도까지). 전에는 37도부터 맨 풀빛 판이었다.
 51. 못에서 넘치는 물(PlacesBuilder의 Spill): 땅에 붙은 띠이고 가장자리는 Spill edge.asset의 알파로 풀린다. 반사 보존을 끄지 않으면 옅어진 자리에도 하늘빛이 남아 보랏빛 얼룩이 된다.
 52. 비 웅덩이는 떠 있을 수 있다: RainBuilder.Puddles가 GroundBuilder.Refine과 StreamBuilder보다 먼저 놓여 폭포 길 끝(1175,-445)의 하나가 땅에서 약 40 cm 위에 있다. 마른 날에는 Rain이 꺼서 안 보이고, 편집기에서 찍은 사진에는 줄무늬 조각으로 나온다. 비 담당에게 알렸음, 고치지 않았음.
+53. 숲길의 가장자리는 바닥과 같은 빛을 받아야 한다(Path.hlsl과 Ground.hlsl): 어두운 바늘잎을 들어 올리는 식(SkyShare.hlsl의 Lifted), 저녁의 색(ByNight), 낮에 광택을 빼는 것(matt와 groundMatt), 하늘 반사. 하나라도 다르면 정오에는 맞고 17:42에만 톱니 모양의 어두운 선이 선다. 길 끝 꼭짓점의 노멀은 땅의 것이다(PlacesBuilder.Lit). 바닥의 빛을 바꾸면 길도 17:42에 (1084,694)에서 볼 것.

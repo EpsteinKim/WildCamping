@@ -575,7 +575,7 @@ public partial class Angler : MonoBehaviour
         // Whatever the rig first came down on, water, a stone, the bank, a rock under a cliff: from then on it is wound in and can be thrown again.
         // Asked only while it lay on the ground, a lure drawn off a stone at the brook hung in the air on 2.6 m of line, beyond winding and throwing
         // (notebook, WalkCheck.FirstFly; the float the same).
-        if (thrown && !splashed && GroundAt(Sim.FloatPosition) > Sim.FloatPosition.y - 0.1f) cameDown = true;
+        if (thrown && !splashed && Mathf.Max(GroundAt(Sim.FloatPosition), Sim.Floor) > Sim.FloatPosition.y - 0.1f) cameDown = true; // Floor: a brook's bed lies over the ground
         float reel = !thrown && over == 0 ? 4 : Reel && (CameDown || Sim.Fish != FishState.None) ? Winding : 0;
         Sim.Bottom = waterAt - GroundAt(Sim.FishPosition);
         // A stream takes the float along as it does someone wading to the hip, and lets it lie where it gets shallow.
@@ -583,7 +583,7 @@ public partial class Angler : MonoBehaviour
         Suit(dt);
         Hull(dt);
         Netting(dt);
-        if (Flying) Sim.Carry(cast.Fly, tip, waterAt); else Sim.Tick(dt, tip, waterAt, reel);
+        if (Flying) Sim.Carry(cast.Fly, tip, waterAt); else { Sim.Tick(dt, tip, waterAt, reel); Bump(dt); }
         Turn(reel == Winding && !Leads, dt);
         // Char hear steps on the rock, and so do the trout of a brook: these waters have to be fished standing still.
         if (Sim.Fish is FishState.None or FishState.Approaching)

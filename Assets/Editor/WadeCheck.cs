@@ -19,14 +19,10 @@ public static class WadeCheck
         var ground = GameObject.Find("Ground").GetComponent<Terrain>();
         WaterLevel.Tell();
         body = GameObject.Find("Player").GetComponent<CharacterController>();
-        foreach (var (rows, fords, name) in new[] { (false, false, "without rows"), (true, false, "rows"), (true, true, "rows with ways") })
-        {
-            (StreamBuilder.Rows, StreamBuilder.Fords) = (rows, fords);
-            StreamBuilder.Again(ground);
-            Physics.SyncTransforms();
-            Lines(name);
-            Wade(name);
-        }
+        StreamBuilder.Again(ground);
+        Physics.SyncTransforms();
+        Lines();
+        Wade();
         Debug.Log("WADE OVER");
     }
 
@@ -49,13 +45,14 @@ public static class WadeCheck
         return null;
     }
 
-    static void Wade(string name)
+    static void Wade()
     {
         var run = Brook.Down;
         // Everywhere across the brook that the feet can be, metre by metre.
         var reached = new Dictionary<int, Vector3>();
         var stops = new List<string>();
-        int least = 99, metres = 0;
+        var narrow = new List<string>();
+        int metres = 0;
         for (int i = run.Length - 20; i >= 6; i -= 2)
         {
             var k = run[i];
@@ -64,6 +61,7 @@ public static class WadeCheck
             foreach (var (from, p) in reached)
                 for (int c = Mathf.Max(-wide, from - 3); c <= Mathf.Min(wide, from + 3); c++)
                     if (!now.ContainsKey(c) && Go(p, k.at + Across(k) * (c * Cell)) is { } there) now[c] = there;
+            if (now.Count is 1 or 2) narrow.Add($"{k.s:0}");
             for (var open = new Queue<int>(now.Keys); open.Count > 0;)
             {
                 int c = open.Dequeue();
@@ -82,17 +80,18 @@ public static class WadeCheck
                     if (!Physics.CheckCapsule(feet + Vector3.up * 0.75f, feet + Vector3.up * 1.3f, 0.45f, ~(1 << 4), QueryTriggerInteraction.Ignore) && Go(feet, p) is { } stands) now[c] = stands;
                 }
             }
-            else { metres++; least = Mathf.Min(least, now.Count); }
+            else metres++;
             reached = now;
         }
-        Debug.Log($"WADE {name}: {metres} m waded, stopped {stops.Count} times (metres below the fall, c in a cascade): {string.Join(" ", stops)}");
+        Debug.Log($"WADE {metres} m waded, stopped {stops.Count} times (metres below the fall, c in a cascade): {string.Join(" ", stops)}; a way no more than half a metre wide {narrow.Count} times: {string.Join(" ", narrow)}");
     }
 
     /// From a rod tip on either bank, 4 to 10 m off, to the middle of every pool: whether the line hangs over a stone, and whether what is wound in just under the surface runs into one.
-    static void Lines(string name)
+    static void Lines()
     {
         var run = Brook.Down;
-        int pools = 0, lines = 0, over = 0, into = 0, soon = 0;
+        int pools = 0;
+        var tally = new int[3, 4]; // from below the pool, from beside it, from above: lines, on a stone, lures into one, those within 1.5 m of the middle
         var worst = new List<string>();
         for (int i = 12, end; i < run.Length - 20; i = end + 1)
         {
@@ -111,14 +110,16 @@ public static class WadeCheck
                     Vector3 tip = new(feet.x + way.x * 1.6f, stood.point.y + 2.4f, feet.y + way.y * 1.6f), lure = new(pool.at.x, pool.level - 0.08f, pool.at.y);
                     bool Stone(RaycastHit hit) => hit.collider.name == "rock stones";
                     all++;
-                    if (Physics.Linecast(tip, lure + Vector3.up * 0.1f, out var met, ~0, QueryTriggerInteraction.Ignore) && Stone(met)) over++;
+                    int from = Vector2.Dot(feet - pool.at, pool.along) is var below && below > 3 ? 0 : below < -3 ? 2 : 1;
+                    tally[from, 0]++;
+                    if (Physics.Linecast(tip, lure + Vector3.up * 0.1f, out var met, ~0, QueryTriggerInteraction.Ignore) && Stone(met)) tally[from, 1]++;
                     // Wound in until a rod's length from the feet, as long as it swims in the pool's own water.
                     float swims = Mathf.Max(0, far - 2.2f);
-                    if (Physics.SphereCast(lure, 0.06f, new Vector3(-way.x, 0, -way.y), out met, swims, ~0, QueryTriggerInteraction.Ignore) && Stone(met)) { into++; bad++; if (met.distance < 1.5f) soon++; }
+                    if (Physics.SphereCast(lure, 0.06f, new Vector3(-way.x, 0, -way.y), out met, swims, ~0, QueryTriggerInteraction.Ignore) && Stone(met)) { tally[from, 2]++; bad++; if (met.distance < 1.5f) tally[from, 3]++; }
                 }
-            lines += all;
             if (bad * 2 > all) worst.Add($"{pool.s:0} ({bad}/{all})");
         }
-        Debug.Log($"WADE lines {name}: {pools} pools, {lines} lines, {over} lie on a stone, {into} lures run into one ({soon} within 1.5 m of the middle); more than half at {string.Join(" ", worst)}");
+        string From(int f) => $"{tally[f, 0]} lines, {tally[f, 1]} on a stone, {tally[f, 2]} lures into one, {tally[f, 3]} of them within 1.5 m of the middle";
+        Debug.Log($"WADE lines, {pools} pools. From below: {From(0)}. From beside: {From(1)}. From above: {From(2)}. More than half at {string.Join(" ", worst)}");
     }
 }

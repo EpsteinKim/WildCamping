@@ -10,16 +10,16 @@ SAMPLER(sampler_StreamNoise);
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
 {
     LitSurface(input, V, posInput, surfaceData, builtinData);
-    // The gaps between the stones go first, then patches and the darker stones; single pale ones lie furthest out in the grass.
+    // Towards the meadow the grit goes first, then stone after stone, whole: cut from pixel to pixel by their brightness they lay in the grass like torn paper.
     UNITY_BRANCH if (input.color.g > 0.004)
     {
         float2 at = GetAbsolutePositionWS(posInput.positionWS).xz;
-        float stays = saturate(dot(surfaceData.baseColor, 0.333) * 2.4) * 0.6 + SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 0.23).z * 0.4;
-        clip(stays - lerp(0.05, 1.12, input.color.g));
+        float stays = SAMPLE_TEXTURE2D(_HeightMap, sampler_BaseColorMap, input.texCoord0.xy * _BaseColorMap_ST.xy + _BaseColorMap_ST.zw).r * 0.7 + SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 0.23).z * 0.4;
+        clip(stays - 1.08 * input.color.g);
     }
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     float3 p = GetAbsolutePositionWS(posInput.positionWS);
-    // Gravel (StreamBuilder marks it by its thickness): green how much sky reaches a place, blue how high it lies. As dark as the same pebbles at the lake (Ground.hlsl) and shaded in its gaps: without either the banks were a printed sheet, six times as bright as the turf, wet or dry.
+    // Gravel (StreamBuilder marks it by its thickness): red as above, green how much sky reaches a place, blue how high it lies. As dark as the same pebbles at the lake (Ground.hlsl) and shaded in its gaps: without either the banks were a printed sheet, six times as bright as the turf, wet or dry.
     bool gravel = _Thickness < 0.9;
     float3 lay = float3(0, 1, 0);
     UNITY_BRANCH if (gravel) lay = SAMPLE_TEXTURE2D(_HeightMap, sampler_BaseColorMap, input.texCoord0.xy * _BaseColorMap_ST.xy + _BaseColorMap_ST.zw).rgb;

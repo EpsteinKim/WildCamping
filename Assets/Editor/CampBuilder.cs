@@ -651,9 +651,13 @@ public static class CampBuilder
             "petal" => Plant(name, null, null, new Color(0.85f, 0.86f, 0.82f)),
             "wildberry" => Plant(name, null, null, new Color(0.04f, 0.055f, 0.16f)),
             "bowl" => Matt(Skin(name, name, white, 1), 0.3f), // carved birch, oiled by use, not varnish (Tools/make_birch_bowl.py)
+            "pole" => Pole(),
             _ => Skin(name, name, white, 1),
         };
     }
+
+    /// The crane over the fire is blackened: its points' red says what the smoke left of the colour (Tools/make_firewood.py). Read once RainBuilder has given it the Wet shader.
+    static Material Pole() { var m = Skin("pole", "pole", Color.white, 1); m.EnableKeyword("_SOOT"); m.DisableKeyword("_TWIGS"); return m; }
 
     internal static Material Matt(Material m, float most) { m.SetFloat("_SmoothnessRemapMax", most); return m; }
 

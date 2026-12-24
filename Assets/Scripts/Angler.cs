@@ -10,6 +10,7 @@ using UnityEngine.Rendering.HighDefinition;
 public partial class Angler : MonoBehaviour
 {
     public Material rodSkin, corkSkin, lineSkin, redSkin, whiteSkin;
+    public Material lureSkin, lipSkin; // the painted skin of both lures and the clear lip (TackleBuilder.Lure)
     public Material cordSkin; // the landing net's cord, kept a pixel wide far off (TackleBuilder.Cord)
     public Fish[] fishes; // one for each of Species.Models
     public GameObject handle;
@@ -69,7 +70,7 @@ public partial class Angler : MonoBehaviour
     /// Where the left hand lies under it, in its own lengths from the snout: on a short head the thumb would cover the gills. In one hand the head is free past forefinger and thumb.
     float Belly => InArms ? -0.42f - Mathf.Lerp(0.03f, 0.055f, Mathf.InverseLerp(0.3f, 0.45f, fish.Length)) / fish.Length : -Mathf.Clamp(0.13f / fish.Length, 0.5f, 0.62f);
     /// Where one hand holds a small fish in the air, in its lengths from the snout.
-    public float InHandAt => Mathf.Max(Who.model == "crucian" ? 0.29f : 0.36f, 0.075f / fish.Length); // the thumb ahead of a crucian's long dorsal fin, not through it; on a short fish the forefinger behind the snout
+    public float InHandAt => Mathf.Max(Who.model == "crucian" ? 0.29f : 0.36f, 0.082f / fish.Length); // the thumb ahead of a crucian's long dorsal fin, not through it; on a short fish the forefinger behind the snout
     /// So small that it lies on its side on the open palm: fingers round it would hide it.
     public bool Palmed => !InArms && fish.Length < 0.17f;
     /// How much a fish in both hands weighs on them, 0 to 1.
@@ -445,7 +446,7 @@ public partial class Angler : MonoBehaviour
         // Told to one who stands at the water with the rod and does not know what to do with it.
         idle = ready && load <= 0 && (transform.position - stood).magnitude < 0.2f * dt && GroundAt(transform.position + transform.forward * 4) < Still(transform.position + transform.forward * 4) - 0.02f ? idle + dt : 0;
         if (idle > 3 && Way != Tackle.Fly) Hint.Once(Way == Tackle.Lure ? "cast lure" : "cast", "왼쪽 버튼: 누르고 있다 놓으면 던집니다. 오래 누를수록 멀리"); // the fly rod has its own
-        if (pressed && Sim.Fish == FishState.Landed) { keptOff = Eel ? fish.Neck.position - eye.TransformPoint(Hung) : fish.transform.position - Armful().at; if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg, kind); Pressure.Add(hookedAt, Save.Clock(), true); Cut(); keeping = KeepSeconds; Hint.Once("notebook", "N  낚은 것과 본 것을 적는 수첩"); NewRig(); ready = false; held = true; load = -1; }
+        if (pressed && Sim.Fish == FishState.Landed) { keptOff = Eel ? fish.Neck.position - eye.TransformPoint(Hung) : fish.transform.position - Armful().at; if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg, kind); Pressure.Add(hookedAt, Save.Clock(), true); Cut(); keeping = KeepSeconds; if (Catches.Count > 1) Hint.Once("notebook", Notebook.Told); NewRig(); ready = false; held = true; load = -1; }
         else if (pressed && !ready && over == 0 && !Changing && (Way == Tackle.Float || Struck())) { bool twitch = Way == Tackle.Lure && Sim.Fish == FishState.None; Sim.Strike(); swingSpeed -= twitch && Sim.Fish == FishState.None ? 420 : 1300; if (!(twitch && Sim.Fish == FishState.None)) struckAt = clock; } // the strike lifts the rod up and back, some 40 degrees in a fifth of a second, as an angler sweeps it (720 gave 15 to 20, hardly seen from the eye); a twitch of the lure rod only a short flick of the tip, some 12
         if (ready && Hold && load >= 0) load = Mathf.Min(load + dt, FullLoad);
         if (over > 0 && over < 1e8f && (over -= dt) <= 0) { over = 0; NewRig(); }
@@ -694,7 +695,7 @@ public partial class Angler : MonoBehaviour
         var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
         var off = (InArms ? new Vector3(0.01f, -0.17f, 0.42f + 0.18f * fish.Length) : Palmed ? new(-0.1f, -0.13f, 0.4f + 0.18f * fish.Length) : new(-0.05f, -0.055f, 0.41f + 0.1f * fish.Length)) + Vector3.up * (0.005f * Mathf.Sin(clock * 1.5f) - 0.014f * fish.Kick);
         var middle = eye.position + Vector3.Lerp(level * off, eye.rotation * off, 0.5f);
-        var lie = level * (InArms ? Quaternion.LookRotation(new(-1, 0.06f - 0.12f * Load, 0.1f), new(0, 1, 0.2f)) : Palmed ? Quaternion.LookRotation(new(-0.95f, 0.06f, 0.3f), new(0, 0.3f, 1)) : Quaternion.LookRotation(new(0.69f, 0.64f, 0.32f), new(-0.53f, 0.76f, -0.38f)));
+        var lie = level * (InArms ? Quaternion.LookRotation(new(-1, 0.06f - 0.12f * Load, 0.1f), new(0, 1, 0.2f)) : Palmed ? Quaternion.LookRotation(new(-0.76f, 0.06f, 0.65f), new(0.3f, 0.3f, 1)) : Quaternion.LookRotation(new(0.69f, 0.64f, 0.32f), new(-0.53f, 0.76f, -0.38f)));
         return (middle + lie * Vector3.forward * (fish.Length * (InArms || Palmed ? 0.48f : InHandAt)), lie);
     }
 
@@ -1374,7 +1375,7 @@ public partial class Angler : MonoBehaviour
         eye.localPosition = upright;
         walker.Seated = Rower.Under;
         if (swimsOff != fish) fish.gameObject.SetActive(false);
-        Hint.Once("notebook", "N  낚은 것과 본 것을 적는 수첩");
+        Hint.Once("notebook", Notebook.Told);
         (letting, sunk, Opened) = (-1, 0, 0);
         if (!unhooked) NewRig();
     }

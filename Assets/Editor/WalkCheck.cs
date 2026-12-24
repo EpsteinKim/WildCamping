@@ -52,6 +52,7 @@ public static partial class WalkCheck
         Call(Object.FindAnyObjectByType<Boat>(), "Awake"); // the rower holds its oars
         Call(player.GetComponent<Rods>(), "Awake");
         angler.bot = true;
+        (angler.lureSkin, angler.lipSkin) = (TackleBuilder.Lure(false), TackleBuilder.Lure(true)); // a world built before 2026-12-24 has none
         Call(angler, "Start");
         typeof(Angler).GetField("life", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, null); // the animals are not awake here
         inHand = true;
@@ -356,7 +357,8 @@ public static partial class WalkCheck
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
-    /// The first three minutes of one who has never held a rod: the start, the way to the water, the bank, a throw that is far too short. Tools/unity.sh WalkCheck.FirstWay "WALKED", then WalkCheck.FirstFish.
+    /// The first three minutes of one who has never held a rod: the start, the way to the water, the bank, a throw that is far too short. Tools/unity.sh WalkCheck.FirstWay "WALKED", then WalkCheck.FirstFish. WayAlone: with the guide switched off.
+    public static void WayAlone() { Settings.Now.guide = 0; FirstWay(); Settings.Now.guide = 2; } // in memory only
     public static void FirstWay()
     {
         (W, H) = (2560, 1440);
@@ -379,13 +381,17 @@ public static partial class WalkCheck
     {
         (W, H) = (2560, 1440);
         Begin(Day.Start);
+        var stringer = Object.FindAnyObjectByType<Stringer>();
+        Call(stringer, "Start"); Call(stringer, "Update");
         Play(7); Shore(); Play(3); Cast(); Play(2); Shot("b1-float");
         angler.Meet(Species.Of("무지개송어"), 0.6f, 12, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
-        if (Until(() => angler.Sim.Fish == FishState.Taking, 60)) { Play(0.35f); Shot("b2-now"); Press(); }
+        if (Until(() => angler.Sim.Fish == FishState.Taking, 60)) { Play(0.35f); Press(); }
         Land();
-        Said("kept"); Play(4); Shot("b3-kept");
+        Said("kept"); Play(4); Shot("b2-kept");
         Vector3 fire = camper.fire.transform.position, at = player.transform.position;
-        Stand(at, fire + Vector3.up); Play(3); Shot("b4-next"); Play(20); Said("left alone");
+        Stand(at, fire + Vector3.up); Play(3); Shot("b3-next"); Play(20); Said("left alone");
+        // The stake with the fish, there now that nobody has looked.
+        Call(stringer, "Update"); Stand(at, stringer.stake.position); Play(1); Call(stringer, "Update"); Shot("b4-stake");
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
@@ -601,8 +607,7 @@ public static partial class WalkCheck
     /// The lure lost three times: twice another comes out of the pocket and is knotted on where one stands, then the pocket is empty and the camp's rest fills it. Tools/unity.sh WalkCheck.Spares "WALKED".
     public static void Spares()
     {
-        Begin(16);
-        Known(); Keep("rod");
+        (W, H) = (2560, 1440); Begin(16); Known(); Keep("rod");
         var (_, from, to) = Pool()[1];
         angler.TakeUp(Tackle.Lure, true, true);
         Stand(from, to); Play(1); Soon(99);

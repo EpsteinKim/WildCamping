@@ -329,13 +329,9 @@ public partial class Angler
         foreach (var one in new[] { spoon, minnowLure }) one.SetParent(lure, false);
         if (tackle)
         {
-            Material Wood(Color colour, float smooth = 0.7f) => Paint(whiteSkin, colour, smooth);
             var looks = new Dictionary<string, Material>
             {
-                ["steel"] = steel, ["brass"] = brass, ["red"] = redSkin, ["nickel"] = Paint(rodSkin, new Color(0.8f, 0.8f, 0.78f), 0.92f, 1),
-                ["back"] = Wood(new Color(0.1f, 0.16f, 0.1f)), ["flank"] = Wood(new Color(0.72f, 0.66f, 0.46f)), ["belly"] = Wood(new Color(0.88f, 0.84f, 0.72f)),
-                ["gill"] = Wood(new Color(0.6f, 0.08f, 0.05f)), ["eyewhite"] = Wood(new Color(0.9f, 0.72f, 0.15f), 0.85f), ["pupil"] = Wood(new Color(0.02f, 0.02f, 0.02f), 0.9f),
-                ["lip"] = Paint(rodSkin, new Color(0.4f, 0.37f, 0.3f), 0.95f),
+                ["steel"] = steel, ["lure"] = lureSkin ? lureSkin : brass, ["lip"] = lipSkin ? lipSkin : rodSkin,
                 ["feather"] = feather, ["rib"] = Paint(whiteSkin, new Color(0.1f, 0.08f, 0.05f), 0.35f), ["wing"] = wingLook = Paint(whiteSkin, new Color(0.9f, 0.9f, 0.88f), 0.25f),
                 ["frame"] = Paint(rodSkin, new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), ["line"] = flyLineStill, ["grip"] = Paint(whiteSkin, new Color(0.32f, 0.2f, 0.11f), 0.5f),
             };
@@ -364,19 +360,20 @@ public partial class Angler
             looks["bead"] = Paint(rodSkin, new Color(0.85f, 0.62f, 0.25f), 0.85f, 1); // the nymph's gold bead
             // What swims is drawn opaque: through the water HDRP shows only what was drawn before the transparents, and on rodSkin's material the
             // spoon's blade, the hooks and the bead were gone under the surface, only the red bead left (Logs/tackle-edit/02-rods-lureseen).
-            foreach (var k in new[] { "steel", "brass", "nickel", "bead" }) looks[k] = Paint(whiteSkin, looks[k].GetColor("_BaseColor"), Mathf.Min(0.72f, looks[k].GetFloat("_Smoothness")), looks[k].GetFloat("_Metallic")); // a little dulled, as a used spoon is: the sun's highlight spreads into the flash a fish sees
+            foreach (var k in new[] { "steel", "bead" }) looks[k] = Paint(whiteSkin, looks[k].GetColor("_BaseColor"), Mathf.Min(0.72f, looks[k].GetFloat("_Smoothness")), looks[k].GetFloat("_Metallic")); // a little dulled, as a used spoon is: the sun's highlight spreads into the flash a fish sees
             flyLooks = new[] { Piece("fly", fly, looks), Piece("fly_small", fly, looks), Piece("fly_large", fly, looks), Piece("nymph", fly, looks) };
             for (int i = 1; i < flyLooks.Length; i++) flyLooks[i].gameObject.SetActive(false);
-            // Its own copies of the metal, which flash in the sun (Glint).
-            var blade = Piece("spoon", spoon, looks).GetComponent<MeshRenderer>();
-            blade.sharedMaterials = blade.sharedMaterials.Select(m => m.GetFloat("_Metallic") > 0.5f ? new Material(m) : m).ToArray();
-            glints = blade.sharedMaterials.Where(m => m.GetFloat("_Metallic") > 0.5f).ToArray();
-            foreach (var m in glints) m.SetFloat("_EmissiveExposureWeight", 0);
-            // The minnow's flank is foil under the paint: it flashes as it wags, less than the spoon.
-            var body = Piece("minnow", minnowLure, looks).GetComponent<MeshRenderer>();
-            body.sharedMaterials = body.sharedMaterials.Select(m => m == looks["flank"] ? new Material(m) : m).ToArray();
-            flanks = body.sharedMaterials.Where(m => m.name.StartsWith(looks["flank"].name) && m != looks["flank"]).ToArray();
-            foreach (var m in flanks) m.SetFloat("_EmissiveExposureWeight", 0);
+            // Each its own copy of the paint, which flashes in the sun (Glint) in its own colours: the spoon's metal white and gold, the minnow's flank paler, less than the spoon.
+            Material[] Own(string name, Transform parent)
+            {
+                var body = Piece(name, parent, looks).GetComponent<MeshRenderer>();
+                var copy = new Material(looks["lure"]);
+                copy.SetFloat("_EmissiveExposureWeight", 0);
+                copy.SetFloat("_AlbedoAffectEmissive", 1);
+                body.sharedMaterials = body.sharedMaterials.Select(m => m == looks["lure"] ? copy : m).ToArray();
+                return new[] { copy };
+            }
+            (glints, flanks) = (Own("spoon", spoon), Own("minnow", minnowLure));
             looks["cord"] = netCord = cordSkin ? Paint(cordSkin, NetCordDry, 0.15f) : Paint(whiteSkin, NetCordDry, 0.15f); // pale knotted cord, which reads against stones
             looks["netrim"] = netRim = Paint(rodSkin, new Color(0.62f, 0.63f, 0.62f), 0.55f, 0.9f); // bare aluminium
             net = Piece("net", new GameObject("Landing net").transform, looks).parent;
@@ -540,7 +537,7 @@ public partial class Angler
         return copy;
     }
     /// The ring at its nose that the line goes through (Tools/make_tackle.py).
-    public Vector3 LureRing => Wooden ? new(0, -0.0047f, 0.042f) : new(0, 0.0004f, 0.0337f);
+    public Vector3 LureRing => Wooden ? new(0, 0.0005f, 0.0376f) : new(0, 0.0002f, 0.0303f);
 
     /// Carved from a hand's breadth of wood: a dark back, a pale belly, an eye, and the lip that makes it dive.
     static void Minnow(Transform root, System.Func<Color, Material> paint, Material steel)
@@ -1472,7 +1469,7 @@ public partial class Angler
         // Skimming at the top it was cut by the water's surface and not drawn through it: held a little under, as deep as its drawn size needs.
         var drawn = at;
         if (splashed && !held && GroundAt(at) < waterAt - 0.1f && at.y > waterAt - 0.035f * seen && at.y < waterAt + 0.05f) drawn.y = waterAt - 0.035f * seen;
-        lure.SetPositionAndRotation(drawn - lureTurn * Vector3.forward * 0.027f, lureTurn);
+        lure.SetPositionAndRotation(drawn - lureTurn * LureRing * seen, lureTurn);
         lure.localScale = Vector3.one * seen;
         Glint(drawn, dt, held);
         Wake(at, dt, held);

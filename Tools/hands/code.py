@@ -8,7 +8,7 @@ def made(name,up=False):
     aim=P['thumb'][0]; s=[P['thumb'][2]]+[X[f][0]*30 for f in F[1:]]; b=[x for f in F for x in P[f][1]]
     return f'Made({vec(W)}, {vec(T[:,2])}, {vec(T[:,1])}, {vec((-aim[0],aim[1],aim[2]),3)}, '+', '.join(n(x,1) for x in s+b)+')'
 path=sys.argv[-1]; t=open(path).read(); MADE=r'Made\(new\(.*?\)(?=[,;]?\n)'
-for k,name in dict(spin='Spin',fly='Fly',butt='Butt',pinch='Pinch',knob='Knob',net='Net').items():
+for k,name in dict(spin='Spin',fly='Fly',butt='Butt',pinch='Pinch',knob='Knob',net='Net',bowl='Bowl').items():
     if k in G: t,c=re.subn(rf'(\b{name} = ){MADE}',lambda m:m[1]+made(k,k=='net'),t); assert c==1,name
 for name,job,sizes,up in (('fists','fist',FISTS,True),('palms','fish',[w for w,*_ in PALMS],False)):
     head,tail=t.split(name+' =\n',1); body,rest=tail.split('};',1); had=re.findall(MADE,body+'\n'); rows=[made(f'{job}{r:g}',up) if f'{job}{r:g}' in G else had[k] for k,r in enumerate(sizes)]

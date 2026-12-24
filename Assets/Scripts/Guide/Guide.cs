@@ -76,6 +76,7 @@ public partial class Guide : MonoBehaviour
         Think();
         if (goal.key == "dark") Hint.Done("night"); // the same said again
         Hint.Once("fed", $"배를 채웠다. 다음은 {goal.words}{(Level == 0 ? "   " + goal.keys : "")}");
+        Hint.Once("notebook", Notebook.Told); // not when the first fish is kept: there the fire is next
     }
 
     /// The first morning: what the hour is good for, and what now.
@@ -279,7 +280,8 @@ public partial class Guide : MonoBehaviour
         goalAt = Where(goal.where);
         if (now.roasting) Hint.Drop("가방에 물고기가 있다"); // it lay over what the fish does
         if (now.lit || now.log && !now.laid) Hint.Drop("물고기를 구우려면"); // done, it came back under the words of the fire
-        if (Goals.Beside(now, goal.key, Level == 0) is { key: { } key } here) Hint.While(key, here.words);
+        if (!now.away) Hint.Done("to water");
+        if (!walker.Gazing && Goals.Beside(now, goal.key, Level == 0) is { key: { } key } here) Hint.While(key, here.words);
 
         foreach (var s in spots) spare.Push(s);
         spots.Clear();

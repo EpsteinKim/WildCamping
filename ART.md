@@ -298,3 +298,4 @@ What did not:
 - One atlas for all names: every board carries the uv of the first name and is shifted by whole cells. Two boards share no picture, all signs one material.
 - A sign that points exactly along its path stands edge-on to whoever comes: turn it to at least 60 degrees from the line of sight. The way is still plain.
 - Bolts need their own patch of rust in the atlas; with the wood on them they were wooden beads.
+- Roasting by night: what is to be seen is lit by a narrow cone that leans away from the eye (`Campfire.Show`, `above`), whiter (2600 K) than the fire round it; a point light on the cook's side lit the ring's stones more than the fish. A light nearer to a thing than its `shadowNearPlane` shines through it: that was the bright spot in the hung pot.

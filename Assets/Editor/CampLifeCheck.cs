@@ -239,6 +239,8 @@ public static class CampLifeCheck
             var burn = new MaterialPropertyBlock();
             if (coal) coal.GetPropertyBlock(burn);
             if (coal) Debug.Log($"LIFE EMBERS {name}: in the fire's bed {fire.bed.Contains(coal)}, shader {coal.sharedMaterial.shader.name}, charred {coal.sharedMaterial.IsKeywordEnabled("_CHARRED")}, burn {burn.GetVector("_Burn")}, colour {coal.sharedMaterial.GetColor("_BaseColor")}, map {(coal.sharedMaterial.GetTexture("_BaseColorMap") ? coal.sharedMaterial.GetTexture("_BaseColorMap").name : "none")}");
+            foreach (var piece in stone.On.pieces)
+                Debug.Log($"LIFE PIECE {name}: slot {piece.slot} turned {piece.turned} held {piece.held} left cooked {piece.left.Cooked:0.00} brown {piece.left.Brown:0.00} right cooked {piece.right.Cooked:0.00} brown {piece.right.Brown:0.00} down brown {piece.Down.Brown:0.00}");
             Debug.Log($"LIFE STEAM {name}: {stone.steam.particleCount} particles, rate {stone.steam.emission.rateOverTime.constant:0.0}, colour {stone.steam.main.startColor.color}, at {stone.steam.transform.position - stone.slab.position}, playing {stone.steam.isPlaying}, in all {all.Contains(stone.steam)}, space {stone.steam.main.simulationSpace}");
             Debug.Log($"LIFE STATE {name}: act {typeof(HotStone).GetField("act", F).GetValue(stone)}, stone looked {looked} at {args[0]}, spot {(spot ? spot.kind.ToString() : "none")}, hands free {camper.HandsFree}, busy {camper.GetComponents<Chore>().FirstOrDefault(c => c.Busy)?.GetType().Name ?? "none"}, eye {eye.position - stone.slab.position}");
         }
@@ -322,7 +324,15 @@ public static class CampLifeCheck
         eye = cam.transform;
         camper = player.GetComponent<Camper>();
         stone = player.GetComponent<HotStone>();
-        if (stone) stone.steam.GetComponent<ParticleSystemRenderer>().renderMode = ParticleSystemRenderMode.Billboard; // as StoneBuilder makes it now, in a world built before
+        if (stone)
+        {
+            // As StoneBuilder makes it now, in a world built before.
+            stone.steam.GetComponent<ParticleSystemRenderer>().renderMode = ParticleSystemRenderMode.Billboard;
+            var made = stone.steam.main;
+            made.startSize = new ParticleSystem.MinMaxCurve(0.105f, 0.14f);
+            var grow = stone.steam.sizeOverLifetime;
+            grow.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.025f / 0.14f), new Keyframe(0.4f, 0.55f), new Keyframe(1, 1)));
+        }
         if (!player.GetComponent<Matches>()) CampLifeBuilder.Matchbox(player, GameObject.Find("Camp").transform); // a scene from before 2026-12-24
         walker = player.GetComponent<Walker>();
         fire = Object.FindAnyObjectByType<Campfire>();

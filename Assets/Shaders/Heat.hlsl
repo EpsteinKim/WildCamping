@@ -390,8 +390,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Its own colour (a trout's flesh is orange-pink, its fat lines white) only shades the crust: multiplied it came out bright orange with white
     // specks. Golden, then a deep brown, as the skewered trout and photographs of seared fillets.
     float fleshLum = dot(flesh, 0.333);
-    flesh = lerp(flesh, float3(0.60, 0.40, 0.19) * (0.8 + 0.35 * fleshLum + 0.15 * mottle), smoothstep(0.05, 0.55, brown) * 0.9);
-    flesh = lerp(flesh, float3(0.30, 0.17, 0.07) * (0.85 + 0.3 * mottle), smoothstep(0.75, 1.35, brown + (speck - 0.5) * 0.15) * 0.85); // deep brown, not rust
+    flesh = lerp(flesh, float3(0.56, 0.36, 0.16) * (0.8 + 0.35 * fleshLum + 0.15 * mottle), smoothstep(0.05, 0.5, brown) * 0.9);
+    flesh = lerp(flesh, float3(0.30, 0.17, 0.07) * (0.85 + 0.3 * mottle), smoothstep(0.6, 1.2, brown + (speck - 0.5) * 0.15) * 0.85); // deep brown, not rust; by "about to burn" (Brown 1.25) most of the face (it read tan there)
     // Its skin side (the lower half of the picture) cooks as a whole fish does: the scales and spots stay, it goes tan, then gold and brown over them.
     float3 crisp = lerp(skin, skin * float3(0.58, 0.42, 0.24) + 0.03, saturate(flank.y * 1.5));
     // Golden, then a deep brown, carrying the skin's own light and dark (spots, scales) but not its pink: multiplied, a trout's skin went wine red.

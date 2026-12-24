@@ -92,7 +92,7 @@ public static class StoneBuilder
         (stone.slab, stone.laid, stone.embers) = (slab, laid, embers.gameObject);
         // Fish smoke off the stone is a thin rising thread that thickens as it burns (HotStone gives more of them): many small ones cover less
         // than a few large balls did.
-        stone.steam = CampBuilder.Particles("Stone steam", camp, 1.9f, 0.5f, 0.012f, 0.07f, 0.03f);
+        stone.steam = CampBuilder.Particles("Stone steam", camp, 1.9f, 0.5f, 0.025f, 0.14f, 0.03f);
         // Plain billboards: drawn out along their way they rose straight at the kneeling cook's eye and, seen end on, vanished.
         var many = stone.steam.main;
         many.maxParticles = 400;

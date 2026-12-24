@@ -796,6 +796,63 @@ public static partial class WalkCheck
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
+    /// The first five minutes at the brook with a rod one has never held, by one who knows the float alone: cast as the float is cast, then as the words say and a little late, then nothing done until it is asked for. Bare: the guide switched off.
+    /// Tools/unity.sh WalkCheck.NewFly "WALKED"; NewFlyBare, NewLure, NewLureBare.
+    public static void NewFly() => New(Tackle.Fly, 2);
+    public static void NewFlyBare() => New(Tackle.Fly, 0);
+    public static void NewLure() => New(Tackle.Lure, 2);
+    public static void NewLureBare() => New(Tackle.Lure, 0);
+    static void New(Tackle way, int guided)
+    {
+        (W, H) = (2560, 1440);
+        Begin(9);
+        Save.Clock = () => Day.Clock;
+        // The rings and the splash of a take are the animals' work: without them awake the ring stood round nothing.
+        Wildlife.Hour = () => Day.Hour; life = Object.FindAnyObjectByType<Wildlife>(); life.Begin(); hours = 33;
+        typeof(Angler).GetField("life", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, life);
+        Settings.Now.guide = guided; // in memory only
+        Known(); Keep("slept");
+        foreach (var key in new[] { "woke", "fed", "night", "bed", "look round", "run", "map" }) Hint.First(key);
+        bool fly = way == Tackle.Fly;
+        string shot = (fly ? "f" : "l") + (guided > 0 ? "" : "-bare-");
+        TakeRod(fly ? 1 : 2); Play(6);
+        var (_, from, to) = Pool()[0];
+        Stand(from, to); Soon(99); Step("at the pool"); Play(9);
+        // As the float is thrown.
+        angler.Hold = true; Play(1); angler.Hold = false;
+        if (fly) Down(); else Play(2.5f);
+        Step("thrown like the float"); Shot(shot + "1-like-the-float"); Play(9); Said("after it");
+        if (fly)
+        {
+            // Holds until told to let go, then does what is said, half a second late.
+            angler.Hold = true; bool told = Until(() => line.Contains("놓아 앞으로"), 5); Step(told ? "told to let go" : "never told to let go"); Play(0.4f); Shot(shot + "2-let-go"); angler.Hold = false;
+            if (Until(() => line.Contains("다시 누르면"), 4)) { Play(0.5f); angler.Hold = true; Until(() => line.Contains("놓아 앞으로"), 4); Play(0.4f); angler.Hold = false; }
+            Down(); Step("lies on the water"); Play(45); Step("45 s without a fish");
+            Said("no fish"); Shot(shot + "3-no-fish");
+        }
+        else
+        {
+            void In() { angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 40); Play(0.2f); angler.Reel = false; Play(1); }
+            In(); Step("wound in");
+            angler.Hold = true; Play(0.2f); angler.Hold = false; Play(1.5f);
+            Until(() => angler.Sim.HookPosition.y <= angler.Sim.Floor + 0.05f, 15); Step($"on the bottom, {angler.Sim.LineLength:0.0} m of line"); Play(0.6f); Shot(shot + "2-bottom"); Play(14); Said("left lying");
+            In(); Step("wound in, no fish");
+            for (int i = 0; i < 3; i++) { angler.Hold = true; Play(0.2f); angler.Hold = false; Play(3); In(); Play(4); }
+            Step("three more without a fish"); Said("no fish"); Shot(shot + "3-no-fish");
+        }
+        for (int i = 0; i < 2; i++)
+        {
+            Soon(0);
+            if (!Taken(0.2f)) break;
+            Step("taken"); Play(0.35f); if (i == 0) Shot(shot + "4-taken"); Play(i == 0 ? 0.75f : 0.25f);
+            Press(); Step($"struck {(i == 0 ? 1.1f : 0.6f)} s after it"); Play(6); Said("struck");
+            if (angler.Sim.Fish == FishState.Hooked) { Land(); break; }
+        }
+        Play(5);
+        Settings.Now.guide = 2;
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
     /// The first evening, from the first fish in the bag to the morning after, by one who does what the words say a little late, while the day goes on. Tools/unity.sh WalkCheck.Evening "WALKED"; EveningBare: the guide switched off.
     public static void Evening() => Through(2);
     public static void EveningBare() => Through(0);
@@ -1053,6 +1110,22 @@ public static partial class WalkCheck
         }
         Stand(camp, guide.Where(Goals.Stream).Value);
         GuideCheck.Page(player.GetComponent<SketchMap>(), guide, $"{folder}/w3-map-back-at-the-camp.jpg");
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// The mark of a place one was told of a while ago, on the meadow half way to the pass at noon: looked at, and from 20 degrees aside. Tools/unity.sh WalkCheck.Told "WALKED"
+    public static void Told()
+    {
+        (W, H) = (2560, 1440);
+        Begin(12);
+        Save.Clock = () => Day.Clock;
+        Known(); Keep("slept", "rod");
+        var pass = guide.Where("바람 고개").Value;
+        var at = guide.trails.SelectMany(t => t.at).Where(p => (p - Flat(pass)).magnitude is > 260 and < 300).OrderBy(p => p.x).First();
+        Stand(new Vector3(at.x, 0, at.y), pass); guide.Hear("바람 고개"); Play(14);
+        var mark = guide.Mark("바람 고개").Value;
+        Look(mark + Vector3.up * 2); guide.Settle(false); Play(0.5f); Shot("t1-looked-at");
+        Look(player.transform.position + Quaternion.Euler(0, 20, 0) * (mark - player.transform.position) + Vector3.up * 2); guide.Settle(false); Play(0.5f); Shot("t2-aside");
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 

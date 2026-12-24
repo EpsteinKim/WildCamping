@@ -728,7 +728,9 @@ public partial class Guide : MonoBehaviour
         var p = new Vector2(wide / 2 + v.x / Mathf.Max(ahead, 0.01f) * scale, high / 2 - v.y / Mathf.Max(ahead, 0.01f) * scale);
         bool seen = ahead > 0.5f && p.x > rim && p.x < wide - rim && p.y > rim && p.y < high * 0.72f;
         // The camp and the boat are seen as soon as one is near them. A thing that is wanted has its outline then, but not behind one's back: two steps from the fire nothing said where the lantern stood.
-        float alpha = (s.goal ? !seen && InCamp(s.name) ? 1 : Mathf.InverseLerp(3, 5, far) : first ? Mathf.InverseLerp(Near, Near + 4, far) : Mathf.InverseLerp(25, 40, far)) * calm * (first ? 1 : Mathf.Lerp(0.5f, 1, look));
+        float alpha = (s.goal ? !seen && InCamp(s.name) ? 1 : Mathf.InverseLerp(3, 5, far) : first ? Mathf.InverseLerp(Near, Near + 4, far) : Mathf.InverseLerp(25, 40, far)) * calm, shade = alpha;
+        // The others are faint until one looks at them; the shade behind them is not, or on grass at noon they could not be read.
+        if (!first) alpha *= Mathf.Lerp(0.5f, 1, Mathf.Max(look, Mathf.InverseLerp(14, 10, Vector3.Angle(Vector3.back, v))));
         if (alpha <= 0) return;
         var colour = s.goal ? Ink.Warm : Ink.White;
         string metres = Metres(far);
@@ -751,17 +753,16 @@ public partial class Guide : MonoBehaviour
             Words(p.x + side * text * 1.1f - (right ? w : 0), p.y);
             return;
         }
-        // Out of the way of what is being looked at.
-        if (!s.goal) alpha *= Mathf.Lerp(0.55f, 1, Mathf.InverseLerp(high * 0.04f, high * 0.12f, (p - new Vector2(wide, high) / 2).magnitude));
         // The rod in the hand would lie under the words: both stand left of it, the mark as near as it can.
         var under = p + new Vector2(0, -text * 1.25f);
         float rod = RodAt(under, span / 2, text * 1.5f, wide, high, s.aside);
         if (s.aside = rod < float.PositiveInfinity) (p.x, under.x) = (Mathf.Min(p.x, rod - text), Mathf.Min(under.x, rod - text * 0.9f - span / 2));
+        if (!first) Ink.Back(p, 0, text * 0.7f, 0.5f * shade);
         Ink.Mark(s.own ? Ink.Icon.Cross : Ink.Icon.Diamond, p, text * (first ? 0.85f : 0.6f), Fade(colour, alpha));
         if (Room(under, span, text) is not { } room) return;
         under = room;
         placed.Add(s.name);
-        Ink.Back(under, span, text * 1.5f, 0.5f * alpha);
+        Ink.Back(under, span, text * 1.5f, 0.5f * shade);
         Words(under.x - span / 2, under.y);
         // The name and the number apart: a number is laid out once for all names, not anew with every step.
         void Words(float left, float y)

@@ -263,7 +263,7 @@ public static class TarnBuilder
         var patches = new List<TarnRock.Slab>();
         int hung = 0, heaped = 0, blades = 0;
         Settle(); // first the great ones, or a patch is fitted to ground that goes with one of them
-        patches = TarnRock.Patches(new Vector2(X0, Z0), W, Ground, Kept, steps, slabs.Concat(beside).ToList(), 240);
+        patches = TarnRock.Patches(Ground, Kept, steps, slabs.Concat(beside).ToList(), 240);
         TarnRock.Dip(patches);
         over += patches.RemoveAll(Reaches);
         Settle();

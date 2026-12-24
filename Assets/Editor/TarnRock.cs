@@ -339,7 +339,7 @@ public static class TarnRock
     }
 
     /// Smaller faces for whatever else stands too steep to be anything but broken rock, fitted to the slope they stand on.
-    public static List<Slab> Patches(Vector2 from, float size, Func<Vector2, float> up, Func<Vector2, bool> taken, Vector3[] path, List<Slab> others, int most)
+    public static List<Slab> Patches(Func<Vector2, float> up, Func<Vector2, bool> taken, Vector3[] path, List<Slab> others, int most)
     {
         var dice = new System.Random(19);
         float Any(float a, float b) => a + (b - a) * (float)dice.NextDouble();
@@ -352,7 +352,10 @@ public static class TarnRock
         for (int i = 0; i < 16000 && all.Count < most; i++)
         {
             bool first = i < 7000, above = !first && i < 10000; // what is seen from the water comes first, then the wall over the snow
-            var p = first ? Tarn.Centre + new Vector2(Any(-85, 85), Any(-70, 70)) : above ? Tarn.Centre + new Vector2(Any(-35, 60), Any(50, 135)) : from + new Vector2(Any(6, size - 6), Any(6, size - 6));
+            var step = path[dice.Next(path.Length)];
+            var beside = new Vector2(step.x, step.z); // everything else is looked at from the path
+            float turn = Any(0, Mathf.PI * 2);
+            var p = first ? Tarn.Centre + new Vector2(Any(-85, 85), Any(-70, 70)) : above ? Tarn.Centre + new Vector2(Any(-35, 60), Any(50, 135)) : beside + new Vector2(Mathf.Sin(turn), Mathf.Cos(turn)) * Any(3.2f, 22);
             float out_ = Tarn.Out(p), apart = path.Min(c => (new Vector2(c.x, c.z) - p).sqrMagnitude);
             if (out_ < 5 || out_ > (first ? 42 : above ? 112 : 78) && (first || above || apart > 22 * 22) || apart < 3.2f * 3.2f || taken(p) || up(p) < L - 1 && apart > 64 || Covered(p, 0.34f)) continue; // nobody sees the side that falls to the valley
             var rise = new Vector2(up(p + Vector2.right * 2) - up(p + Vector2.left * 2), up(p + Vector2.up * 2) - up(p + Vector2.down * 2)) / 4;

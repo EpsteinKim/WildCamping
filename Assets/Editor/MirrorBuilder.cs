@@ -13,7 +13,8 @@ public static class MirrorBuilder
         // HDRP's water lifts the direction in which it looks up the sky by 11 degrees; ours does not, or no picture could line up.
         var global = new SerializedObject(AssetDatabase.LoadMainAssetAtPath("Assets/HDRPDefaultResources/HDRenderPipelineGlobalSettings.asset"));
         // And its screen-space reflection leaves black scraps of the hands on water one looks steeply down on; ours does not trace those rays.
-        foreach (var (field, ours) in new[] { ("m_WaterLightingCS", "WaterLighting"), ("m_ScreenSpaceReflectionsCS", "ScreenSpaceReflections") })
+        // And its closed cloud is lit from below by ground in full sun; ours from above.
+        foreach (var (field, ours) in new[] { ("m_WaterLightingCS", "WaterLighting"), ("m_ScreenSpaceReflectionsCS", "ScreenSpaceReflections"), ("m_VolumetricCloudsTraceCS", "VolumetricCloudsTrace") })
         {
             var part = global.GetIterator();
             while (part.Next(true) && part.name != field) { }

@@ -10,7 +10,7 @@
 #define STONE_SAMPLER sampler_Splat0
 #include "Assets/Shaders/Stone.hlsl"
 #include "Assets/Shaders/Among.hlsl"
-TEXTURE2D(_GroundShape); // how open the ground lies to the sky: dark in gullies and at the foot of walls
+TEXTURE2D(_GroundShape); // r: how open the ground lies to the sky, dark in gullies and at the foot of walls; g: tongues of lighter and darker stone down the fans (GroundBuilder.Fallen)
 TEXTURE2D(_GroundMoss);
 float _Canopy;
 float4 _Pond, _Tarn; // x, z, how far its shore reaches, height of its water
@@ -52,6 +52,22 @@ float Net(float2 at, float deep, float away)
     }
     return rcp(abs(det) + 0.06 + 0.2 * deep);
 }
+
+// Blotches that never repeat, `size` metres wide or, further off, as wide as is needed to be no smaller than `least`: from there on each doubling takes over softly from the last. 0..1.
+float Spots(float2 p, float size, float least)
+{
+    float l = max(0, log2(least / size)); float2 two;
+    for (int i = 0; i < 2; i++)
+    {
+        float2 at = float2(p.x * 0.82 + p.y * 0.57, p.y * 0.82 - p.x * 0.57) / (size * exp2(floor(l) + i)) + 40.3 * (floor(l) + i), cell = floor(at), f = smoothstep(0, 1, at - cell);
+        float4 own = frac(sin(float4(dot(cell, float2(12.7, 31.1)), dot(cell + float2(1, 0), float2(12.7, 31.1)), dot(cell + float2(0, 1), float2(12.7, 31.1)), dot(cell + 1, float2(12.7, 31.1)))) * 4375.85);
+        two[i] = lerp(lerp(own.x, own.y, f.x), lerp(own.z, own.w, f.x), f.y);
+    }
+    return lerp(two.x, two.y, frac(l));
+}
+
+// Where Spots lie on a slope. What stands on it, a tuft or a stone, is as high as wide, so it is laid on from the side; on the plan of the ground it was squeezed flat for whoever looks up the slope.
+float2 Upright(float3 p, float3 n) { return n.y > 0.97 ? p.xz : abs(n.x) > abs(n.z) ? p.zy : p.xy; }
 
 // Standing grass where no blades are drawn any more. Uneven rows of it stand some 1.2 m apart, fixed in the world, and the eye's ray passes through them before it meets the ground; no card and no triangle is needed, and nothing swims as one walks.
 // `p`, `ray`: across the rows, along them. `sink`: how fast the ray comes down on the ground. Returns how far up its blade the ray meets one, 0 where it reaches the foot, and how bright that tuft is.
@@ -116,10 +132,18 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float drop = smoothstep(0.1, 0.35, n.y - lie.y);
     w[2] += (w[0] + w[1] + w[3]) * drop;
     w[0] *= 1 - drop; w[1] *= 1 - drop; w[3] *= 1 - drop;
-    // Needles lie in the hollows of the turf.
-    float needles = w[0] * smoothstep(0.62, 0.8, near.g * 0.8 + wide.b * 0.2) * 0.5;
-    w[0] -= needles; w[1] += needles;
-    float open = SAMPLE_TEXTURE2D(_GroundShape, s_linear_clamp_sampler, uv).r;
+    float2 upright = Upright(p, lie);
+    float pixel = 2.5 * (lie.y > 0.97 ? sqrt(length(sx) * length(sy)) : min(length(sx), length(sy))); // the smallest thing worth drawing, metres
+    // The wood's floor frays out into the turf over a metre or two: the paint has cells of two metres, and its edge ran through the grass as if cut.
+    float poor = w[1]; // a third in the open, where the grass stands thin (FloorBuilder.Paint)
+    UNITY_BRANCH if (min(w[0], w[1]) > 0.01)
+    {
+        float both = w[0] + w[1], share = w[1] / both, fringe = Spots(p.xz, 1.3, pixel) * 0.6 + Spots(p.zx, 0.35, pixel) * 0.4;
+        share = saturate((share - 0.5 + (fringe - 0.5) * 1.5 * saturate((share - 0.3) * 4)) * 2.2 + 0.5);
+        w[1] = both * share; w[0] = both - w[1];
+    }
+    float2 shape = SAMPLE_TEXTURE2D(_GroundShape, s_linear_clamp_sampler, uv).rg;
+    float open = shape.r;
 
     // Two scans of rock share the walls. Close by, their soft edges into each other hung on the stone like smoke: there the sharper one has it alone, as light as both were.
     float alone = w[2] * saturate(w[4] * 2) * (1 - smoothstep(30, 150, away)), lift = 1 + 0.75 * alone / max(w[2] + w[4], 0.01);
@@ -133,7 +157,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     {
         looks[0] = Flat(_Splat0, _Normal0, _Mask0, 2.4, min(soilLevel, 2), bent, dx, dy);
         // Worn to the earth in places, and straw-coloured round them.
-        float worn = smoothstep(0.56, 0.74, near.b * 0.75 + wide.r * 0.25 + (looks[0].mask.b - 0.5) * 0.12);
+        float worn = smoothstep(0.56, 0.74, near.b * 0.75 + wide.r * 0.25 + 0.4 * poor + (looks[0].mask.b - 0.5) * 0.12);
         looks[0].colour = lerp(looks[0].colour, Grey(looks[0].colour) * float3(1.25, 0.95, 0.62), worn * 0.45);
         looks[0].colour = lerp(Grey(looks[0].colour).xxx, looks[0].colour, 0.88) * _DiffuseRemapScale0.rgb * lerp(float3(1, 1.03, 0.8), float3(0.8, 0.92, 0.64), saturate(wide.g * 1.6 + near.r * 0.8 - 0.7));
         looks[0].colour *= lerp(float3(0.72, 0.74, 0.66), 1, smoothstep(22, 50, away)); // between standing blades (GroundCover) it lies in their shade; further off its colour stands for theirs
@@ -148,6 +172,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             gust = saturate(gust * 4 - 1.6) * saturate(_Wind.z / 8);
             float sink = max(dot(-ray, n), 0.004), level = log2(max(length(sx), 1e-3) * 512 / 1.6) - 0.5, side = saturate((abs(ray.x) - abs(ray.z)) * 5 + 0.5);
             float2 seen = float2(0.62, 0.5); float rows = smoothstep(0.14, 0.07, sink) * (1 - smoothstep(130, 240, away)); // on a slope one would see how the rows run
+            UNITY_BRANCH if (rows < 1) seen = float2(smoothstep(0.1, 0.75, Spots(upright, 0.4, pixel)), 0.25 + 0.5 * Spots(upright.yx, 0.9, pixel * 1.5)); // there one looks down on single tufts
             UNITY_BRANCH if (rows > 0)
             {
                 float2 wavy = p.xz + (field.gb - 0.5) * 13, met = 0; // straight rows looked sown
@@ -213,10 +238,14 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         {
             // Fans of fallen stone are the palest thing on a mountain: freshly broken, without lichen, in runs from the gully down. The large stones roll furthest: small ones lie under the wall.
             Look stones = Scree(smoothstep(0.45, 0.85, open + (near.g - 0.5) * 0.45), bent.xz, dx.xz, dy.xz);
-            float fan = smoothstep(25, 120, away); // its repeat would lie there like a net
-            float3 heap = 1; // what is left of single stones: blocks and hollows of a few metres, and the shade in all their gaps. Without it the fan lay behind the trees like snow
-            UNITY_BRANCH if (fan > 0) heap = lerp(0.55, 0.9, smoothstep(150, 900, away)) * (1 + (SAMPLE_TEXTURE2D_GRAD(_GroundNoise, STONE_SAMPLER, q / 19, dx.xz / 19, dy.xz / 19).b - 0.5) * 1.5 * smoothstep(320, 110, away)); // further off its repeat is a net
-            stones.colour = lerp(stones.colour, heap, fan) * float3(0.168, 0.161, 0.151) * (0.4 + 0.5 * near.a + 0.7 * Cloud(q.yx / 43).g);
+            float fan = smoothstep(25, 90, away); // its repeat would lie there like a net
+            float3 heap = 1; // what is left of single stones: grain down to a few pixels, and the shade in all their gaps. Without it the fan lay behind the trees like snow
+            UNITY_BRANCH if (fan > 0)
+            {
+                float grain = Spots(upright, 0.35, pixel), block = smoothstep(0.76, 0.84, Spots(upright.yx, 1.2, pixel * 1.6)) * smoothstep(0.55, 0.85, open);
+                heap = lerp(0.55, 0.9, smoothstep(150, 900, away)) * (0.45 + 1.1 * grain) * (1 + 0.7 * block);
+            }
+            stones.colour = lerp(stones.colour, heap, fan) * float3(0.168, 0.161, 0.151) * (0.4 + 0.5 * near.a + 0.7 * Cloud(q.yx / 43).g) * lerp(0.6, 1.4, shape.g);
             stones.slope *= 1 - 0.9 * fan; stones.mask = lerp(stones.mask, float3(0.05, 1, 0.5), fan);
             looks[3] = Mix(looks[3], stones, scree);
         }

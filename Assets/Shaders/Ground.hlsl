@@ -357,6 +357,10 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     // Rain does more to pebbles, all of them and those the waves had wetted too: the shore looked the same as on a dry day.
     float litter = saturate(w[1]), rain = Wet(p) * (1 - under), soaked = rain * saturate(w[3]), dark = max(wet, soaked);
     k.colour = max(0, lerp(Grey(k.colour).xxx, k.colour, 1 + lerp(0.25, 0.5, soaked) * dark * (1 - drowned))) * lerp(1, lerp(lerp(0.55, 0.5, soaked), 0.72, max(drowned, litter)), dark);
+    k.colour *= lerp(1, Porous(k.colour * 2), soaked * (1 - litter)); // twice: it is already halved
+    float trees = 0;
+    UNITY_BRANCH if (soaked > 0.01) trees = smoothstep(0.08, 0.45, Among(p.xz, 3).y) * soaked;
+    k.colour *= Lichened(trees);
 
     surface.albedo = saturate(k.colour * lerp(0.72, 1, open));
     // The sky's light is raised at night for the ground one walks on. Far slopes had it too, and rock stood paler than the sky behind it: there it is as real as the sky.
@@ -370,8 +374,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     surface.normalData = facing;
     surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), lerp(lerp(0.45, 0.85, k.mask.b * (1 - litter)), 0.1, drowned), wet); // the film shines on top of the stones, between them it is broken; dry rock is dull: any shine washes whole slopes out against a low or high sun
     float soaks = saturate(w[0] + w[1] + rock), turf = rain * saturate(w[0]);
-    Soak(rain * (1 - wet), facing.y, (1 - cover) * soaks * lerp(1, 0.4, turf), surface.albedo, surface.smoothness, lerp(0.82, 0.42, soaks));
-    float film = Film(rain, facing, -groundFromEye, surface.smoothness) * lerp(1, 0.3, turf); // wet turf mirrors no more than wet needles
+    Soak(rain * (1 - wet), facing.y, (1 - cover) * soaks * lerp(1, 0.4, turf), surface.albedo, surface.smoothness, lerp(lerp(0.78, 0.6, saturate((p.y - 6) / 20)), 0.42, soaks)); // broken stone is rougher than pebbles
+    groundSheen = Sheen(soaked * (1 - drowned) * ByDay(), facing.y, away, trees);
+    float film = Film(rain, facing, -groundFromEye, surface.smoothness) * lerp(1, 0.3, turf) * Boughs(trees); // wet turf mirrors no more than wet needles
     float stands = rain * litter * wet * smoothstep(0.5, 0.35, k.mask.b); // at the lake's edge the rain stands between the needles and gives back the sky
     surface.normalData = normalize(lerp(facing, n, stands));
     surface.smoothness = lerp(surface.smoothness, 0.88, stands);

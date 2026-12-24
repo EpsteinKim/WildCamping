@@ -294,6 +294,7 @@ public static class StreamBuilder
         finish.Clear();
         bedSkin = StoneSkin("bed", "Assets/Art/Ground/pebble");
         bedSkin.SetFloat("_NormalScale", 1.3f);
+        bedSkin.SetFloat("_Thickness", 0.5f); // gravel, see WetBed.hlsl
         bedSkin.SetTexture("_HeightMap", Picture("Assets/Art/Ground/pebble_m.jpg")); // blue: which stones stand out of the moss (WetBed.hlsl)
         waterSkin = Make("water", "WildCamping/Stream");
         waterSkin.SetFloat("_SurfaceType", 1);

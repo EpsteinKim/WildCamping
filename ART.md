@@ -78,6 +78,8 @@ What did not:
 - **A normal picture made half as large loses a third of its slopes:** multiply x and y by 1.5 before writing it.
 - **Soot sits only on the side that sees the fire.** With the whole stone dark the ring looked like charred stumps; pale and different outsides made stones of them.
 - **What lies on another thing needs two bearings, one on each side of its middle,** and slides when steeper than about 30 degrees (Campfire.Lie); else logs hang in the air as soon as the flames are gone.
+- Moss on wood or stone: never one green over a mask. The forest's shoots (Ground/moss.png: tone, height) at .7 of their size, kept where the growth is over the shoot's own lack of height, so that at the margin only the tallest stand; round it a green film on the bark. A log people sit on has little of it, low and away from the fire (make_firewood.py `worn`).
+- What a mesh gets from a picture is blurred to the size of its grid first; the sharp edge belongs to the normals. Else bark edges become petals.
 
 ## Rocks and cliffs (2026-12-23)
 - A black "hole" in a stone is usually not a hole: a triplanar weight `max(0, a - min(a) - 0.1)` is nothing at all where a face looks along no axis, and 0/0 is drawn black. Keep it above 0.001 (Stone.hlsl).

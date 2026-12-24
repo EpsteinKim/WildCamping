@@ -119,13 +119,13 @@ public class Midges : Creature
         for (int i = 0; i < 24; i++)
         {
             bool front = c == 0 ? i < 10 : i % 3 > 0;
-            float far = c > 0 ? 14 + i + Random.Range(0, 5f) : front ? Random.Range(4.5f, 8f) : Random.Range(6f, 15f);
-            var p = w.Feet + Quaternion.Euler(0, front ? ahead + Random.Range(-35f, 35f) : Random.value * 360, 0) * Vector3.forward * far;
+            float far = c > 0 ? 14 + i + Random.Range(0, 5f) : front ? Random.Range(4.5f, 8f) : Random.Range(6f, i < 16 ? 15f : 34f); // from the camp over the shallows of the bank
+            var p = w.Feet + Quaternion.Euler(0, front || i > 17 ? ahead + Random.Range(-35f, 35f) : Random.value * 360, 0) * Vector3.forward * far;
             float still = Wildlife.Still(p);
             bool apart = true;
             for (int o = 0; o < Clouds; o++) if (o != c && Flat(p, middle[o]) < 4) apart = false;
             if (!apart || still - w.GroundAt(p) < (c == 0 ? 0.5f : Appetite.Deep) || Wildlife.Kind(p) == 0) continue;
-            (told[c], reach[c], grand[c]) = (false, c == 0 ? 14 : 42, Mathf.Lerp(1, 1.7f, Mathf.InverseLerp(12, 28, far)));
+            (told[c], reach[c], grand[c]) = (false, c == 0 && far < 15 ? 14 : 42, Mathf.Lerp(1, 1.7f, Mathf.InverseLerp(12, 28, far)));
             p.y = still + (dim ? 1.9f : 0.9f);
             if (!dim) return p;
             // As high as it takes to stand before the sky: over open water they dance up to a few metres above it.

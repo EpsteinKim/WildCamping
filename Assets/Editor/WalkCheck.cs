@@ -148,6 +148,7 @@ public static partial class WalkCheck
     {
         guide.Settle(all);
         guide.Think();
+        if (life) life.water.decalRegionAnchor = cam.transform; // only play mode follows the camera by itself: without it no ring of a fish was ever in these pictures
         var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         cam.targetTexture = rt;
         guide.Outline(all); guide.Aim();
@@ -188,10 +189,7 @@ public static partial class WalkCheck
         Begin(Day.Start);
         Shore();
         Shot("50-cast");
-        var pad = typeof(Controls).GetField("padLast", BindingFlags.NonPublic | BindingFlags.Static);
-        pad.SetValue(null, true);
-        Shot("51-cast-pad");
-        pad.SetValue(null, false);
+        ByPad(true); Shot("51-cast-pad"); ByPad(false);
         Cast();
         Play(3);
         angler.Meet(Species.Of("무지개송어"), 2.2f, 22, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
@@ -968,6 +966,7 @@ public static partial class WalkCheck
     {
         Vector3 fire = Evening(24 + 6.2f, guided), bank = Bank, pile = camper.woodpile.position;
         string shot = guided == 0 ? "d-bare-" : "d";
+        ByPad(guided > 0);
         var pouch = player.GetComponent<Pouch>();
         Keep("ate", "slept"); foreach (var key in new[] { "fed", "night", "bed", "woke", "light here", "cook here", "wood here", "morning bait" }) Hint.First(key);
         Stand(guide.Where(Goals.Bed).Value + Vector3.back, bank); Play(12); Step("out of the tent"); Shot(shot + "1-dawn");
@@ -994,8 +993,8 @@ public static partial class WalkCheck
         angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 60); Play(0.2f); angler.Reel = false;
         camper.fire.Sim.Light(); camper.GiveFish(0.6f, "무지개송어"); Walk(fire, 1.7f); Look(fire + Vector3.up * 0.2f); Play(12); Step("at the fire"); Shot(shot + "2-fire"); Play(6);
         angler.TakeUp(Tackle.Lure, true); while (angler.Spares > 0) angler.TieSpare();
-        Shore(); Cast(); angler.Sim.Break(); Play(5); Step("the last lure lost"); Shot(shot + "3-lost"); Play(6);
-        hours = 24 + 17.2; Play(3); Step($"the rain is over, {Weather.Now.Rain:0.0}"); Shot(shot + "4-clear"); Play(8);
+        Shore(); Cast(); angler.Sim.Break(); Play(5); Step("the last lure lost"); if (guided == 0) Shot(shot + "3-lost"); Play(6);
+        hours = 24 + 17.2; Play(20); Step($"the rain is over, {Weather.Now.Rain:0.0}"); Shot(shot + "4-clear"); if (guided > 0) { var sky = Weather.Now; var dry = sky; dry.Wet = 0; Weather.Now = dry; Shot(shot + "5-as-if-dry"); Weather.Now = sky; } Play(8);
         Close();
     }
 
@@ -1053,7 +1052,10 @@ public static partial class WalkCheck
         foreach (var key in new[] { "cast", "float", "hooked", "release", "notebook", "walk" }) Hint.First(key);
         return camper.fire.transform.position;
     }
-    static void Close() { Step("the end"); hours = 0; Settings.Now.guide = 2; Debug.Log($"WALKED {Path.GetFullPath(folder)}"); }
+    /// Words and marks name the pad's buttons, as after a touch of it.
+    static void ByPad(bool on) { _ = Controls.PadLast; typeof(Controls).GetField("padLast", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, on); }
+
+    static void Close() { ByPad(false); Step("the end"); hours = 0; Settings.Now.guide = 2; Debug.Log($"WALKED {Path.GetFullPath(folder)}"); }
 
     static void Dusk(int part, int guided)
     {

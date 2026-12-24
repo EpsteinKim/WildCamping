@@ -21,7 +21,7 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 - "Spargel Zander Kartoffeln" by Benreis, https://commons.wikimedia.org/wiki/File:Spargel_Zander_Kartoffeln.JPG, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modified: the fried skin cropped, its relief, browning and shine taken apart into a pattern for cooked fish skin. (Camp/crisp_skin.png)
 성냥과 성냥갑(matchbox, match, matches_*)과 성냥 불꽃(matchflame_d): Tools/make_matches.py로 직접 만들었다.
 
-절벽: Poly Haven rock_face_01, rock_face_02, mountainside, CC0. Tools/make_cliff.py로 조립했다. 그 옆과 뒤는 Tools/make_cliff_back.py가 이어 붙인다. 폭포 둘레의 큰 바위(fall_wall.fbx)는 rock_face_01, rock_face_02와 Cover의 돌로 Tools/make_fall_wall.py가 짠다. 폭포 바위의 요철(fall_relief.png)은 북벽의 같은 스캔에서 Tools/make_fall_relief.py로 떴다. 피톤과 카라비너는 같은 스크립트가 만든다. 북벽의 벽 열네 장(Climb/Wall)도 같은 스캔으로 Tools/make_wall.py가 만든다.
+절벽: Poly Haven rock_face_01, rock_face_02, mountainside, CC0. Tools/make_cliff.py로 조립했다. 그 옆과 뒤는 Tools/make_cliff_back.py가 이어 붙인다. 폭포 둘레의 큰 바위(fall_wall.fbx)는 rock_face_01, rock_face_02와 Cover의 돌로 Tools/make_fall_wall.py가 짠다. 폭포 바위의 요철(fall_relief.png)은 북벽의 같은 스캔에서 Tools/make_fall_relief.py로 떴다. 피톤과 카라비너는 같은 스크립트가 만든다. 북벽의 벽 열네 장(Climb/Wall)도 같은 스캔으로 Tools/make_wall.py가 만든다. 북벽에서 손 닿는 바위의 살결(Climb/hold_d, hold_n, hold_m)은 ambientCG Rock043L, CC0. Tools/make_hold.py로 밝기를 고르고 높이와 거칠기를 한 장에 담았다.
 
 물가(떠밀려 온 나무와 나뭇결, 조약돌): Tools/make_shore.py로 직접 만들었다. 조약돌의 겉은 바닥 재질의 rock(rock_boulder_dry)이다.
 

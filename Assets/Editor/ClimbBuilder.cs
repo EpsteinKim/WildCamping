@@ -24,7 +24,9 @@ public static class ClimbBuilder
 
         player.AddComponent<Falls>();
         var climber = player.AddComponent<Climber>();
-        climber.rope = Plain("rope", new Color(0.75f, 0.2f, 0.06f), 0.15f);
+        climber.rope = Plain("rope", new Color(0.4f, 0.07f, 0.035f), 0.15f); // dyed nylon: as pale as before it was the brightest thing on the wall at dusk
+        climber.rope.shader = Shader.Find("WildCamping/Wet");
+        climber.rope.SetFloat("_Thickness", 0); // takes less of the raised sky by night (Wet.hlsl)
         climber.piton = Gear("piton");
         climber.carabiner = Gear("carabiner");
         var body = player.AddComponent<StandInLegs>();

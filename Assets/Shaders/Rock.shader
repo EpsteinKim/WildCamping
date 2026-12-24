@@ -12,6 +12,9 @@ Shader "WildCamping/Rock"
         [NoScaleOffset] _CliffD("CliffD", 2D) = "gray" {}
         [NoScaleOffset] _CliffN("CliffN", 2D) = "gray" {}
         [NoScaleOffset] _CliffM("CliffM", 2D) = "gray" {}
+        [NoScaleOffset] _HoldD("HoldD", 2D) = "gray" {}
+        [NoScaleOffset] _HoldN("HoldN", 2D) = "gray" {}
+        [NoScaleOffset] _HoldM("HoldM", 2D) = "gray" {}
         // Following set of parameters represent the parameters node inside the MaterialGraph.
         // They are use to fill a SurfaceData. With a MaterialGraph this should not exist.
 

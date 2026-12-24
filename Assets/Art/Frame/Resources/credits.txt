@@ -17,20 +17,21 @@
 수첩의 물고기 그림도 이 물고기 스캔으로 그렸습니다.
 ---
 # 동물
-"deer_full body" by zcxsad1, https://sketchfab.com/3d-models/2205809f7e61444db62640b2d02c89f3, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, rigged, fur and eyes added.
+"deer_full body" by zcxsad1, https://sketchfab.com/3d-models/2205809f7e61444db62640b2d02c89f3, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, reshaped, rigged, antlers replaced, coat and eyes made anew.
 
 "Crow" by Alexei Ostapenko, https://sketchfab.com/3d-models/d5a9b0df4da3493688b63ce42c8a83e2, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, rig simplified, brightened, wings also used for the loon.
 
 "Dove Bird Rigged" by FourthGreen, https://sketchfab.com/3d-models/6b91be2a28fb4404a2d57d5ca98bd4dc, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: wings and wing beat fitted to another bird.
 
-"Rabbit Rigged" by FourthGreen, https://sketchfab.com/3d-models/e7213589744d436b9d96e2dbb31198a5, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, rig simplified, recoloured, fur and eyes added.
+"Rabbit Rigged" by FourthGreen, https://sketchfab.com/3d-models/e7213589744d436b9d96e2dbb31198a5, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reshaped into a hare, rig simplified, sitting pose, coat and eyes made anew.
 ---
 # 동물과 물소리
+"Red deer antler" by tuliii, https://sketchfab.com/3d-models/45356277d64f4bcb8df290bc98f46f0a, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, coloured, mirrored for the other side.
+
 "Common Loon" by Innovation Studio, https://sketchfab.com/3d-models/24374cff63c345cba6fff9e80feb2c17, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, rigged, wings of another bird added.
 
 "Dragonfly" by 7SkyArtist, https://sketchfab.com/3d-models/3cbbe9177ae24f1a8ca953ca7eb8bb86, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, resized, rigged.
 
-"ヤチウグイ Yachi Swamp Minnow" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/139f0262fd324edc8fcedfd0d94f01e8, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, rigged.
 
 "Water Step Splashes (Yo Frankie!)" by Blender Foundation, https://opengameart.org/content/water-step-splashes-yo-frankie, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modified: filtered, mixed with other splashes, level changed.
 "Surface of Yakisugi" by japanese_craft_construction, https://commons.wikimedia.org/wiki/File:Surface_of_Yakisugi.jpg, licensed under CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/). Modified: cropped, made to repeat, turned into maps of cracks, ash and slope, and laid on the coals.

@@ -215,8 +215,8 @@ public static class PlacesBuilder
         wall.AddComponent<MeshCollider>().sharedMesh = Part(wall, "LOD1");
         Tint(Sites.Pass, 1.9f, Litter, 0.85f);
         var fire = Sites.Pass + new Vector2(2.9f, 0.5f);
-        var ring = Model("firering", (n, _) => n == "stone" ? Stones(n, null) : n == "ash" ? Plain("ash", new Color(0.3f, 0.29f, 0.28f), 0.05f) : Plain("char", new Color(0.025f, 0.023f, 0.022f), 0.2f));
-        ring.transform.SetPositionAndRotation(On(fire, 0.01f), Quaternion.identity);
+        var ring = Model("firering", Stones);
+        ring.transform.SetPositionAndRotation(On(fire, 0.01f), Lie(ground, fire));
         Lods(ring, 0.3f, 0.1f, 0.02f);
         Tint(fire, 1.4f, Pebble, 0.8f);
         Stone("dead_tree_trunk", fire + new Vector2(0.3f, 1.7f), 8, 0.85f);
@@ -244,6 +244,21 @@ public static class PlacesBuilder
         });
     }
 
+    /// What the hut and the things in it are made of, by the names in hut.fbx.
+    internal static Material Household(string n)
+    {
+        var made = n switch
+        {
+            "planks_grey" => Skin("planks_grey", "planks_grey_d.jpg", "planks_grey_n.jpg", 0.2f), "planks_warm" => Skin("planks_warm", "planks_warm_d.jpg", "planks_warm_n.jpg", 0.22f),
+            "bark" => Skin("firewood_bark", "Trees/bark_d.jpg", "Trees/bark_n.jpg", 0.15f), "rope" => Skin("rope", "rope_d.png", null, 0.1f),
+            "blanket" => Skin("blanket", "blanket_d.jpg", "Camp/cloth_n.jpg", 0.05f), "iron" => Plain("iron", new Color(0.05f, 0.042f, 0.038f), 0.35f),
+            _ => Skin(n, n + "_d.jpg", n + "_n.jpg", 0.3f),
+        };
+        if (n == "blanket") made.SetColor("_BaseColor", Color.white); // it was a plain dark red
+        if (n == "barrel_stove") made.SetColor("_BaseColor", new Color(0.56f, 0.5f, 0.47f)); // rust that has been through many fires, not a barrel left in the rain
+        return made;
+    }
+
     static GameObject Hut(PutPage page, Vector2 camp)
     {
         Clear(Sites.Hut, 11);
@@ -257,13 +272,7 @@ public static class PlacesBuilder
             return along > 0 && along < 500 && aside < 4 + along * 0.03f && p.y + 18 * t.heightScale > lampHeight - along * drop - 1.5f;
         });
 
-        var hut = Model("hut", (n, _) => n switch
-        {
-            "planks_grey" => Skin("planks_grey", "planks_grey_d.jpg", "planks_grey_n.jpg", 0.2f), "planks_warm" => Skin("planks_warm", "planks_warm_d.jpg", "planks_warm_n.jpg", 0.22f),
-            "bark" => Skin("firewood_bark", "Trees/bark_d.jpg", "Trees/bark_n.jpg", 0.15f), "rope" => Skin("rope", "rope_d.png", null, 0.1f),
-            "blanket" => Plain("blanket", new Color(0.16f, 0.045f, 0.035f), 0.05f), "iron" => Plain("iron", new Color(0.05f, 0.042f, 0.038f), 0.35f),
-            _ => Skin(n, n + "_d.jpg", n + "_n.jpg", 0.3f),
-        });
+        var hut = Model("hut", (n, _) => Household(n));
         hut.name = "Hut";
         hut.transform.SetPositionAndRotation(On(Sites.Hut), Quaternion.LookRotation(new Vector3(way.x, 0, way.y)));
         var solid = hut.GetComponentsInChildren<MeshFilter>().First(f => f.name == "hut_COL");
@@ -473,7 +482,7 @@ public static class PlacesBuilder
     static void Summit(PutPage page)
     {
         var cairn = Model("cairn", Stones);
-        cairn.transform.SetPositionAndRotation(On(Sites.Summit, -0.05f), Quaternion.Euler(0, 30, 0));
+        cairn.transform.SetPositionAndRotation(On(Sites.Summit, -0.15f), Quaternion.Euler(0, 30, 0));
                 Lods(cairn, 0.4f, 0.1f, 0.0015f);
         cairn.AddComponent<MeshCollider>().sharedMesh = Part(cairn, "LOD1");
         var at = Sites.Summit + new Vector2(0.5f, -2.3f);
@@ -482,6 +491,18 @@ public static class PlacesBuilder
         Weight(Top(seat, at), 0.06f);
         var tin = Model("can", (n, _) => Skin("can_rusted", "can_rusted_d.jpg", "can_rusted_n.jpg", 0.3f));
         tin.transform.SetPositionAndRotation(On(at + new Vector2(0.45f, 0.1f)), Quaternion.Euler(0, 50, 0));
+        onTop.Clear();
+        foreach (Transform t in root)
+            if ((Flat(t.position) - at).magnitude < 0.8f) { var under = t == tin.transform ? Flat(t.position) : at; onTop.Add((t, under, t.position.y - Y(under.x, under.y))); }
+    }
+
+    static readonly List<(Transform thing, Vector2 under, float up)> onTop = new();
+
+    /// The builders of the climb and the tarn take half a metre of ground away beside the summit's cairn: the page there, its stone and the can come down with it.
+    internal static void Follow(Terrain terrain)
+    {
+        ground = terrain;
+        foreach (var (thing, under, up) in onTop) if (thing) thing.position = new Vector3(thing.position.x, Y(under.x, under.y) + up, thing.position.z);
     }
 
     // ---------------------------------------------------------------- building blocks
@@ -492,7 +513,33 @@ public static class PlacesBuilder
         m.EnableKeyword("_TWIGS"); // read once RainBuilder has given it the Wet shader
         return m;
     }
-    static Material Stones(string name, Material _) => Skin("stone", "Cover/rock_moss_set_02_d.jpg", "Cover/rock_moss_set_02_n.jpg", 0.2f);
+    /// Looks of what others left (Tools/make_rest.py), kept as stone, ash and rest.mat, where the island's and the tarn's rings find them.
+    internal static Material Stones(string name, Material _)
+    {
+        if (name == "rest") return Skin("rest", "rest_d.jpg", "rest_n.jpg", 0.15f);
+        if (name != "ash")
+        {
+            var stone = Skin("stone", "Cover/rock_moss_set_02_d.jpg", "Cover/rock_moss_set_02_n.jpg", 0.2f);
+            Forest.Boulder(stone);
+            return stone;
+        }
+        // The camp's ash after some rains: matted down.
+        var ash = Plain("ash", new Color(1.0f, 0.97f, 0.93f), 0.05f);
+        ash.shader = Shader.Find("HDRP/Lit"); // RainBuilder's own does not know what validation has to set
+        foreach (var (map, file) in new[] { ("_BaseColorMap", "ash_d.png"), ("_NormalMap", "ash_n.jpg"), ("_MaskMap", "ash_m.png") }) ash.SetTexture(map, AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/" + file));
+        ash.SetFloat("_NormalScale", 0.4f);
+        ash.SetFloat("_AlphaCutoffEnable", 1);
+        ash.SetFloat("_AlphaCutoff", 0.5f);
+        HDMaterial.ValidateMaterial(ash);
+        return ash;
+    }
+
+    /// Turned as the ground lies there.
+    internal static Quaternion Lie(Terrain land, Vector2 at)
+    {
+        var q = land.transform.InverseTransformPoint(new Vector3(at.x, 0, at.y)) / land.terrainData.size.x;
+        return Quaternion.FromToRotation(Vector3.up, land.terrainData.GetInterpolatedNormal(q.x, q.z));
+    }
 
     static Material Skin(string name, string colour, string normal, float smoothness)
     {
@@ -862,21 +909,44 @@ public static class PlacesBuilder
     }
 
     /// Low heaps of shore stones, a pale one on top that is seen from afar (Tools/make_cairns.py).
-    static void Heaps(List<Vector2> cairns)
+    static List<GameObject> Heaps(List<Vector2> cairns, float tall = 1)
     {
         var data = ground.terrainData;
         var skin = Skin("waymark", "Places/waymark_d.jpg", "Places/waymark_n.jpg", 0.2f);
         skin.SetFloat("_Thickness", 0); // the mark for Wet.hlsl: less of the raised night sky
         int next = 0;
+        var put = new List<GameObject>();
         foreach (var c in cairns)
         {
             var cairn = Model($"waymark_{next++ % 4}", (_, _) => skin);
             cairn.name = "cairn"; // Walker and others know it by this
             cairn.transform.SetPositionAndRotation(On(c, -0.04f - 0.35f * Mathf.Tan(Mathf.Deg2Rad * Mathf.Min(45, data.GetSteepness(c.x / Landscape.Size + 0.5f, c.y / Landscape.Size + 0.5f)))), Quaternion.Euler(0, R(0, 360), 0));
-            cairn.transform.localScale *= R(0.75f, 0.9f) / Part(cairn, "LOD0").bounds.size.y; // metres high: lower ones are lost among the pebbles
+            cairn.transform.localScale *= tall * R(0.75f, 0.9f) / Part(cairn, "LOD0").bounds.size.y; // metres high: lower ones are lost among the pebbles
             Lods(cairn, 0.12f, 0.03f, 0.003f);
             cairn.GetComponentsInChildren<MeshRenderer>().First(r => r.name.EndsWith("LOD2")).shadowCastingMode = ShadowCastingMode.Off;
             cairn.AddComponent<MeshCollider>().sharedMesh = Part(cairn, "LOD1");
+            put.Add(cairn);
+        }
+        return put;
+    }
+
+    /// Draws four neighbours at a time as one; all in one would be drawn as finely as the nearest of them.
+    static void Join(List<GameObject> heaps)
+    {
+        for (int n = 0; n < heaps.Count; n += 4)
+        {
+            var four = heaps.Skip(n).Take(4).Select(h => h.GetComponentsInChildren<MeshRenderer>().OrderBy(r => r.name).ToArray()).ToArray();
+            var part = new GameObject("Cairns").transform;
+            part.SetParent(root, false);
+            Renderer[] Look(int level)
+            {
+                var mesh = new Mesh { name = $"cairns_{n / 4}_{level}" };
+                mesh.CombineMeshes(four.Select(h => new CombineInstance { mesh = h[level].GetComponent<MeshFilter>().sharedMesh, transform = h[level].localToWorldMatrix }).ToArray());
+                AssetDatabase.CreateAsset(mesh, World + mesh.name + ".asset");
+                return new[] { StreamBuilder.Put(part, "cairns", mesh, four[0][0].sharedMaterial, level < 2) };
+            }
+            StreamBuilder.Levels(part, (0.9f, Look(0)), (0.3f, Look(1)), (0.04f, Look(2)));
+            foreach (var h in heaps.Skip(n).Take(4)) { Object.DestroyImmediate(h.GetComponent<LODGroup>()); foreach (var r in h.GetComponentsInChildren<MeshRenderer>()) Object.DestroyImmediate(r); }
         }
     }
 
@@ -913,7 +983,7 @@ public static class PlacesBuilder
         var bare = new HashSet<Vector2Int>();
         Lay(name, way, AssetDatabase.LoadAssetAtPath<Material>(World + "stream_path.mat"), new(), bare, new());
         Seat(name + " ");
-        Heaps(cairns);
+        Join(Heaps(cairns, 1.4f)); // on a slope they stand deep in the ground, and there is nothing else to go by
         var cover = Object.FindAnyObjectByType<GroundCover>();
         cover.trodden = cover.trodden.Concat(bare).ToArray();
     }

@@ -11,6 +11,11 @@ old = 'R += preLightData.upDirection * WATER_NORMAL_REDIRECTION_FACTOR;'
 assert water.count(old) == 1
 # A ray that dips below the horizon would bounce off the water once more.
 water = water.replace(old, 'R -= preLightData.upDirection * min(0.0, 2.0 * RdotUp);')
+# Light turns by a quarter of a wave's slope where it enters water (1 - 1 / 1.33). HDRP shifts what lies below by the whole slope: a boulder at one's feet was folded into swirls like oil paint.
+old = '''        bsdfData.normalWS, bsdfData.lowFrequencyNormalWS, bsdfData.frontFace,
+        preLightData.disableIOR,'''
+assert water.count(old) == 1
+water = water.replace(old, old.replace('bsdfData.normalWS', 'bsdfData.normalWS * (bsdfData.frontFace ? 0.25 : 1)', 1))
 src = open(hdrp + 'Water/Shaders/WaterLighting.compute').read()
 line = '#include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Water/Water.hlsl"'
 assert src.count(line) == 1

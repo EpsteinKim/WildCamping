@@ -29,6 +29,7 @@ public static class CampLook
         CampBuilder.hearth = CampBuilder.camp.position;
         foreach (var old in new[] { "Chopping block", "camp_hatchet" }) Object.DestroyImmediate(GameObject.Find(old));
         CampBuilder.Chopping();
+        if (!GameObject.Find("camp_airer")) CampBuilder.Airer();
         // So may it hold the rods' rest of plain tubes.
         if (GameObject.Find("Rod rest") is { } rest)
         {
@@ -40,6 +41,9 @@ public static class CampLook
         var cam = Camera.main;
         CampBuilder.Coals(fire);
         CampBuilder.Soot();
+        foreach (var r in Object.FindObjectsByType<MeshRenderer>())
+            if (AssetDatabase.GetAssetPath(r.GetComponent<MeshFilter>().sharedMesh) is var file && (file.EndsWith("/firering.fbx") || file.EndsWith("/windbreak.fbx") || file.EndsWith("/cairn.fbx") || file.EndsWith("/hut.fbx")))
+                r.sharedMaterials = AssetDatabase.LoadAllAssetsAtPath(file).OfType<GameObject>().First(g => g.TryGetComponent<MeshFilter>(out var f) && f.sharedMesh == r.GetComponent<MeshFilter>().sharedMesh).GetComponent<MeshRenderer>().sharedMaterials.Select(m => file.EndsWith("/hut.fbx") ? PlacesBuilder.Household(m.name.Split('.')[0]) : PlacesBuilder.Stones(m.name.Split('.')[0], m)).ToArray();
         if (GameObject.Find("Rod rest") is { } stood) CampBuilder.Footed(stood.transform, "rest_stones");
         fire.logShapes = new[] { CampBuilder.Model("split_0"), CampBuilder.Model("split_1"), CampBuilder.Model("split_2") };
         fire.Begin();
@@ -80,7 +84,8 @@ public static class CampLook
             var thing = GameObject.Find(w[3].Replace('_', ' ')) ?? GameObject.Find(w[3]) ?? throw new Exception("no " + w[3]);
             var at = thing.transform.position;
             at.y = ground.SampleHeight(at) + ground.transform.position.y;
-            Vector3 eye = at + new Vector3(N(4), N(5), N(6)), to = at + new Vector3(N(7), N(8), N(9));
+            var turn = w.Length > 10 && w[10] == "own" ? Quaternion.Euler(0, thing.transform.eulerAngles.y, 0) : Quaternion.identity; // measured from the thing's own front
+            Vector3 eye = at + turn * new Vector3(N(4), N(5), N(6)), to = at + turn * new Vector3(N(7), N(8), N(9));
             player.transform.position = new Vector3(eye.x, at.y, eye.z);
             cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(to - eye));
             cam.fieldOfView = N(2);

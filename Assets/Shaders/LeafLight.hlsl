@@ -10,7 +10,7 @@ void DimSkyBehind(float3 V, PositionInputs posInput, PreLightData preLightData, 
     builtinData.backBakeDiffuseLighting *= _ATDistance;
     ModifyBakedDiffuseLighting(V, posInput, preLightData, bsdfData, builtinData);
     // In a wood the crowns hide the sky from each other, from the trunks and from the floor. What lies on it (0.85, FloorBuilder) is as bright as the ground there (Ground.hlsl).
-    builtinData.bakeDiffuseLighting *= abs(_Thickness - 0.85) < 0.02 ? FloorShare() * FloorGlow() : ON_THE_FLOOR ? FloorShare() * lerp(0.6, 1, SkyShare()) * (IN_THE_WOOD ? FloorGlow() : 1) : pow(SkyShare(), 0.9); // what grows on the floor is lit as the floor is: under cloud it stood black on it
+    builtinData.bakeDiffuseLighting *= abs(_Thickness - 0.85) < 0.02 ? FloorShare() * FloorGlow() : ON_THE_FLOOR ? FloorShare() * lerp(0.6, 1, SkyShare()) * (IN_THE_WOOD ? FloorGlow() : 1) : Crowded(); // what grows on the floor is lit as the floor is: under cloud it stood black on it
 }
 #define ModifyBakedDiffuseLighting DimSkyBehind
 #endif

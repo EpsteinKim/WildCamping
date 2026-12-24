@@ -161,8 +161,20 @@ public class Fish : MonoBehaviour
         (shownVeil, shownBrown, this.bottom, shownGleam) = (hidden, brown, bottom, gleam);
         Own();
         var into = Color.Lerp(Color.Lerp(Bed, Water, Mathf.InverseLerp(1.2f, 3, bottom)), Muddy, Mathf.Clamp01(brown * 1.5f));
-        for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint * tone, into, hidden) * (thin[i] ? 1 : 1 + gleam));
+        for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint * tone, into, hidden) * ((thin[i] ? 1 : 1 + gleam) * bears));
     }
+    /// How much of the light of sun and fire it keeps in the hands (Bounce).
+    public float Bears
+    {
+        set
+        {
+            if (value == bears) return;
+            bears = value;
+            shownVeil = -1;
+            Veil(veil, shownBrown, bottom, shownGleam);
+        }
+    }
+    float bears = 1;
     static readonly Color Muddy = new(0.13f, 0.09f, 0.045f);
     float shownBrown, shownGleam;
 
@@ -397,8 +409,8 @@ public class Fish : MonoBehaviour
         lastPivot = at;
         var up = (at - com).normalized;
         var flank = Vector3.ProjectOnPlane(viewer - at, up).normalized;
-        // A fish shows the viewer its flank; an eel, which bends from side to side all along, is turned half way between back and flank: its curves are seen, and the pale belly too.
-        var want = Quaternion.LookRotation(up, Vector3.Cross(up, flank)) * Quaternion.Euler(0, 0, twist + (writhes ? -42 : 180)); // the left flank, as in the hands: from the right one it had to flip over as they took it
+        // A fish shows the viewer its flank; an eel, which bends from side to side all along, is turned a little to its back: its curves are seen, and the pale belly along the edge.
+        var want = Quaternion.LookRotation(up, Vector3.Cross(up, flank)) * Quaternion.Euler(0, 0, twist + (writhes ? -16 : 180)); // the left flank, as in the hands: from the right one it had to flip over as they took it
         transform.SetPositionAndRotation(at, Quaternion.Slerp(transform.rotation, want, hung > 0.8f ? 1 : 1 - Mathf.Exp(-(3 + hung * 25) * dt)));
         if (byNeck) transform.position += at - Neck.position; // the grip, not the snout, at the hand
 
@@ -498,6 +510,9 @@ public class Fish : MonoBehaviour
     }
     /// Half its width there, its lowest and highest point, metres.
     public Vector3 StemSize => Vector3.Lerp(tail, loin, Ahead * 10) * Length;
+
+    /// Whether the anal fin hangs below the body there. It ends 0.02 of the length ahead of the root of the tail, a mandarin's at the root; a catfish's runs on into the tail.
+    public bool Skirted(Vector3 at) => Vector3.Dot(at - spine[7].position, (spine[5].position - spine[7].position).normalized) > kind switch { "catfish" => -1, "mandarin" => 0, _ => 0.02f } * Length;
 
     /// Where a hand grips it behind the head (the root of the first bone of the back), turned so that forward runs from there towards the snout
     /// and up is the fish's back. As Stem is for the tail. For the eel above all.

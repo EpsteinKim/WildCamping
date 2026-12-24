@@ -66,6 +66,25 @@ public static class TarnBuilder
         var turns = new List<Vector2> { flat[2] + Vector2.Perpendicular((flat[3] - flat[1]).normalized) * 1.25f };
         foreach (int i in Enumerable.Range(4, flat.Count - 8).OrderByDescending(i => Vector2.Angle(flat[i] - flat[i - 4], flat[i + 4] - flat[i])).TakeWhile(i => Vector2.Angle(flat[i] - flat[i - 4], flat[i + 4] - flat[i]) > 45))
             if (turns.All(t => (t - flat[i]).magnitude > 12)) turns.Add(flat[i] + (flat[i] - (flat[i - 4] + flat[i + 4]) / 2).normalized * 1.25f);
+        // By lamp alone nothing of the line is seen: from beside each cairn the next one shows, 20 m on at most. They stand where the ground lies level with the path and is free.
+        Physics.SyncTransforms();
+        int Along(Vector2 c) => Enumerable.Range(0, flat.Count).OrderBy(i => (flat[i] - c).sqrMagnitude).First();
+        float Bad(Vector2 c, Vector2 p) => Mathf.Abs(Y(c.x, c.y) - Y(p.x, p.y)) + (Physics.OverlapSphere(On(c, 0.5f), 0.4f).Any(h => h is not TerrainCollider) ? 9 : 0);
+        void Fill(Vector2 a, Vector2 b)
+        {
+            int i = Along(a), k = Along(b), m = (i + k) / 2;
+            float far = Enumerable.Range(i, k - i).Sum(n => (flat[n + 1] - flat[n]).magnitude);
+            if (far < 8 || far < 20 && !Physics.Linecast(On(flat[i], 1.65f), On(b, 0.9f))) return;
+            var off = Vector2.Perpendicular((flat[m + 1] - flat[m - 1]).normalized) * 1.25f;
+            var c = Bad(flat[m] + off, flat[m]) < Bad(flat[m] - off, flat[m]) ? flat[m] + off : flat[m] - off;
+            turns.Add(c);
+            Fill(a, c);
+            Fill(c, b);
+        }
+        turns = turns.OrderBy(Along).ToList();
+        foreach (var (a, b) in turns.Zip(turns.Skip(1).Append(flat[^5]), (a, b) => (a, b)).ToArray()) Fill(a, b);
+        turns = turns.OrderBy(Along).ToList();
+        Debug.Log($"TARN {turns.Count} cairns, {turns.Zip(turns.Skip(1), (a, b) => Physics.Linecast(On(flat[Along(a)], 1.65f), On(b, 0.9f)) ? 1 : 0).Sum()} not seen from the one before, widest gap {turns.Zip(turns.Skip(1), (a, b) => (a - b).magnitude).Max():0} m");
         PlacesBuilder.Track(ground, "tarn", flat, turns);
         var tarn = root.gameObject.AddComponent<Tarn>();
         (tarn.player, tarn.ground, tarn.water) = (player.transform, ground, water);
@@ -618,7 +637,8 @@ public static class TarnBuilder
         var ring = BoatBuilder.Model(Places + "firering.fbx", root, n => World + n + ".mat");
         ring.name = "Tarn ring";
         var before = camp + turn * new Vector3(1.6f, 0, 1.5f);
-        ring.transform.position = On(new Vector2(before.x, before.z), 0.01f);
+        var hearth = new Vector2(before.x, before.z);
+        ring.transform.SetPositionAndRotation(On(hearth, 0.01f), PlacesBuilder.Lie(ground, hearth) * Quaternion.Euler(0, 250, 0));
         BoatBuilder.Lods(ring, 0.3f, 0.1f, 0.02f);
 
         var beside = camp + turn * new Vector3(2.3f, 0, -0.9f);

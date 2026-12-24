@@ -1025,6 +1025,61 @@ public static class LandingCheck
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The kept fish on the stringer at 18:30, in the water and lifted from it.
+    public static void Strung()
+    {
+        Open(42.5);
+        var camper = player.GetComponent<Camper>();
+        var stringer = Object.FindAnyObjectByType<Stringer>();
+        foreach (var (kind, kg) in new[] { ("무지개송어", 0.9f), ("붕어", 0.45f), ("산천어", 0.5f) }) camper.GiveFish(kg, kind);
+        void Call(string what) => typeof(Stringer).GetMethod(what, Own).Invoke(stringer, null);
+        Call("Start"); for (int i = 0; i < 60; i++) Call("Update");
+        var hung = Of<System.Collections.Generic.List<Fish>>(stringer, "hung");
+        var at = stringer.stake.position; at.y = Wildlife.Still(at);
+        var away = Vector3.ProjectOnPlane(player.transform.position - at, Vector3.up).normalized;
+        cam.transform.position = at + away * 0.75f + Vector3.up * 0.8f; cam.transform.LookAt(at + Vector3.down * 0.15f);
+        Shot("stringer-water", 24, 45);
+        for (int k = 0; k < 90; k++) for (int i = 0; i < hung.Count; i++) hung[i].Hang(at + Vector3.up * 0.75f + Quaternion.Euler(0, i * 120, 0) * Vector3.forward * 0.1f, cam.transform.position, 1 / 60f, 0.03f);
+        cam.transform.LookAt(at + Vector3.up * 0.5f);
+        Shot("stringer-lifted", 24, 45);
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// By the fire at 21:30: a trout and an eel in the hand, and a trout half done over the coals.
+    public static void ByFire()
+    {
+        Open(45.5);
+        var camper = player.GetComponent<Camper>();
+        var fire = camper.fire;
+        if (!fire.cook) fire.cook = CampBuilder.CookLight(fire.transform);
+        var smoke = Object.FindObjectsByType<ParticleSystem>();
+        // The fire comes to the shore: from the water only does a fish come to the hand, and it is gone again when he is put elsewhere.
+        var ahead = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
+        var hearth = player.transform.position + Quaternion.Euler(0, -105, 0) * ahead * 1.4f; hearth.y = Ground(hearth); fire.transform.position = hearth; // beside him, a little behind: straight ahead it lights only the far side of what he holds
+        fire.Begin(); fire.Light();
+        for (int i = 0; i < 3; i++) { var log = Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], fire.Coals + Vector3.up * 0.4f, Quaternion.identity); if (!fire.Feed(log.transform)) Object.DestroyImmediate(log); }
+        for (int i = 0; i < 900; i++) { fire.Tick(1 / 30f); foreach (var p in smoke) p.Simulate(1 / 30f, true, false); }
+        foreach (var (kind, kg) in new[] { ("뱀장어", 0.8f), ("무지개송어", 0.8f) }) { Land(kind, kg, 3); Shot("fire-hand-" + Species.Of(kind).model, 24); }
+
+        Shader.SetGlobalTexture("_Grain", fire.grain); Shader.SetGlobalTexture("_Crisp", fire.crisp ? fire.crisp : CampBuilder.Crisp()); Shader.SetGlobalTexture("_Char", fire.charred);
+        camper.roasts = CampBuilder.Roasts(); BodyBuilder.Roasts(camper, angler);
+        Of<Fish>(angler, "fish").gameObject.SetActive(false); angler.Rod.gameObject.SetActive(false);
+        foreach (var arm in Of<Arm[]>(hands, "arms")) arm.gameObject.SetActive(false);
+        var roast = Camper.RoastFor(camper.roasts, "무지개송어"); var box = roast.shape.bounds; var sim = new CookingSim(0.5f);
+        for (int t = 0; t < 2000 && sim.Left.Cooked < 0.4f; t++) sim.Tick(1, 230, 230);
+        var go = new GameObject("roast", typeof(MeshFilter), typeof(MeshRenderer));
+        go.GetComponent<MeshFilter>().sharedMesh = roast.shape; go.GetComponent<MeshRenderer>().sharedMaterial = roast.skin;
+        go.transform.localScale = Vector3.one * (Mathf.Pow(0.5f, 1 / 3f) * roast.lengthAtKg / box.size.z);
+        var back = Vector3.ProjectOnPlane(player.transform.position - hearth, Vector3.up).normalized; var over = fire.Coals + Vector3.up * 0.42f + back * 0.15f;
+        go.transform.rotation = Quaternion.LookRotation(Vector3.Cross(Vector3.up, back), Vector3.up) * Quaternion.Euler(0, 0, 25);
+        go.transform.position = over - go.transform.rotation * box.center * go.transform.localScale.x;
+        Camper.Paint(new MaterialPropertyBlock(), go.GetComponent<MeshRenderer>(), sim, box, roast.spine, Vector4.zero, null);
+        cam.transform.position = over + back * 0.6f + Vector3.up * 0.4f; cam.transform.LookAt(over);
+        for (int i = 0; i < 6; i++) { fire.Show(over, cam.transform.position, false); fire.Tick(1 / 30f); }
+        Shot("fire-stick", 24, 45);
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
     /// Mushroom and wild garlic in the pot, as the stew shows them.
     public static void Stew()
     {

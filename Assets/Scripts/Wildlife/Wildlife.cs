@@ -23,7 +23,7 @@ public class Wildlife : MonoBehaviour
 
     public Terrain ground;
     public WaterSurface water;
-    public Rig crow, loon, songbird, raptor, hare, stag, hind, minnow, damselfly, moth;
+    public Rig crow, loon, songbird, raptor, hare, stag, hind, minnow, smelt, damselfly, moth;
     public Material ring, midge;
     public Light[] lamps;
     public Transform cliff;

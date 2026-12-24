@@ -110,6 +110,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.perceptualSmoothness = 0.1 + 0.15 * height + max(0, _Smoothness - 0.25); // more only for the cooking slab while it is wet (HotStone.cs)
     // Earth is splashed up its foot and the light of the sky hardly reaches there.
     float low = 1 - smoothstep(0, 0.26, foot + (small.g - 0.5) * 0.3);
+    if (stream) low *= saturate(input.color.r * 4); // soot of a fire covers it
     surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.1, 0.08, 0.055) * lerp(1, 0.65, among) * (0.6 + 0.8 * height), low * 0.7 * (1 - under));
     surfaceData.ambientOcclusion = lerp(0.45, 1, smoothstep(-0.02, 0.3, foot)) * lerp(1, 0.6 + 0.8 * height, 0.5 * rough);
 
@@ -137,6 +138,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // The light of the sky was already taken up with the scan's own normal; take it again with the one above.
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     if (input.color.g < 0.1 || input.color.g > 0.5) builtinData.bakeDiffuseLighting *= OpenNight(0.9 * (1 - among)); // among grass and trees Shade has taken it already; the pale ones by the paths keep it
+    // The mountains round the valley hide the low sky, where a dawn glows brightest. HDRP lights a stone as on a plain: its east side shone long before sunrise.
+    UNITY_BRANCH if (SkyShare() < 1) builtinData.bakeDiffuseLighting *= pow(min(1, Luminance(EvaluateAmbientProbe(float3(0, 1, 0))) / max(Luminance(EvaluateAmbientProbe(surfaceData.normalWS)), 1e-6)), 1 - SkyShare());
     // Sunlit ground throws light back at what looks along it or down (as in Rock.hlsl): the shaded side of a stone was a black hole in a noon meadow.
     builtinData.bakeDiffuseLighting += surfaceData.baseColor * _SunLight.rgb * 0.1 * saturate(_SunWay.y * 4) * saturate(1 - surfaceData.normalWS.y);
 #endif

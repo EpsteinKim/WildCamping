@@ -34,16 +34,18 @@ public static class WildlifeBuilder
             (pond.deformation, pond.deformationRes, pond.decalRegionSize) = (true, WaterSurface.WaterDecalRegionResolution.Resolution256, new Vector2(60, 60));
         }
 
-        var eye = Skin("eye", null, false, 0.93f, new Color(0.012f, 0.009f, 0.007f));
-        var coat = Skin("deer", "deer_d.jpg", false, 0.22f, Color.white, "deer_n.jpg");
+        var eye = Skin("eye", "eye_d.png", false, 0.93f, Color.white); // black at the corner, where all eyes but the hare's look; an amber iris in the middle
+        var coat = Skin("deer", "deer_d.jpg", false, 0.16f, new Color(0.71f, 0.71f, 0.73f), "deer_n.jpg");
         w.stag = Model("deer", coat, eye, 2, 0.075f, 0.024f, 0.003f);
         w.hind = Model("hind", coat, eye, 2, 0.075f, 0.024f, 0.003f);
-        w.hare = Model("hare", Skin("hare", "hare_d.jpg", false, 0.18f, Color.white, "hare_n.jpg"), eye, 1, 0.035f, 0.003f);
+        w.hare = Model("hare", Skin("hare", "hare_d.jpg", false, 0.18f, new Color(0.74f, 0.73f, 0.71f), "hare_n.jpg"), eye, 1, 0.035f, 0.003f);
         w.songbird = Model("songbird", Skin("songbird", "songbird_d.png", true, 0.25f, new Color(0.86f, 0.84f, 0.8f)), eye, 1, 0.03f, 0.0025f);
         w.loon = Model("loon", Skin("loon", "loon_d.png", true, 0.45f, new Color(0.9f, 0.9f, 0.9f)), eye, 1, 0.04f, 0.0015f);
         w.crow = Model("crow", Skin("crow", "crow_d.png", true, 0.42f, new Color(0.75f, 0.75f, 0.8f)), eye, 0, 0.05f, 0.001f);
         w.raptor = Model("raptor", Skin("raptor", "raptor_d.jpg", false, 0.2f, new Color(0.85f, 0.82f, 0.78f)), eye, 0, 0.03f, 0.0012f);
-        w.minnow = Model("minnow", Skin("minnow", "minnow_d.jpg", false, 0.38f, Color.white), eye, 2, 0.012f, 0.0022f);
+        // Tools/make_shoal.py. A little of a mirror, so that a flank turned up takes the sky.
+        Rig Little(string name) { var skin = Skin(name, name + "_d.jpg", false, 0.55f, Color.white); skin.SetFloat("_Metallic", 0.2f); return Model(name, skin, eye, 2, 0.012f, 0.0022f); }
+        (w.minnow, w.smelt) = (Little("minnow"), Little("smelt"));
         w.damselfly = Model("damselfly", Skin("damselfly", "damselfly_d.png", true, 0.65f, Color.white), eye, 0, 0.03f, 0.0025f);
         w.moth = Model("moth", Skin("moth", "moth_d.jpg", false, 0.1f, Color.white, thin: true), eye, 0, 0.002f);
         w.midge = Midge();

@@ -808,7 +808,7 @@ IndirectLighting EvaluateBSDF_ScreenspaceRefraction(LightLoopContext lightLoopCo
     float2 distortedWaterNDC;
     float3 absorptionTint;
     ComputeWaterRefractionParams(positionWS, posInput.positionNDC, V,
-        bsdfData.normalWS, bsdfData.lowFrequencyNormalWS, bsdfData.frontFace,
+        bsdfData.normalWS * (bsdfData.frontFace ? 0.25 : 1), bsdfData.lowFrequencyNormalWS, bsdfData.frontFace,
         preLightData.disableIOR, preLightData.upDirection, preLightData.maxRefractionDistance,
         preLightData.extinction,
         refractedWaterPosRWS, distortedWaterNDC, absorptionTint);

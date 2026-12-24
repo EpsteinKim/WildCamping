@@ -714,8 +714,8 @@ def ground(c, p, used, shape, colours, steps, fine_r):
 def paint_lenok(c, p, used, shape):
     """Bronze, with round dark spots on the upper half and a purple flush along the side; the fins keep the red of the scan."""
     b, v, n, detail, fin = ground(c, p, used, shape, ((.83, .85, .83), (.61, .64, .585), (.35, .37, .30), (.15, .16, .115)), ((.1, .4), (.5, .8), (.78, 1)), 14)
-    y = p[..., 1]; fine = ripple(p, 380, 2); bars = np.clip(ripple(p * np.array((.2, 1, .25), np.float32), 75, 8), 0, 1) * np.exp(-((v - .45) / .22) ** 2) * ramp(y, .2, .3) * (1 - ramp(y, .8, .88))
-    b = mix(b, np.array((.42, .17, .15), np.float32) * detail[..., None], bars * .5)
+    y = p[..., 1]; fine = ripple(p, 380, 2); bars = np.clip(ripple(p * np.array((.2, 1, .25), np.float32), 46, 8) + .25 * ripple(p, 120, 9), 0, 1) * np.exp(-((v - .47) / .24) ** 2) * ramp(y, .2, .3) * (1 - ramp(y, .8, .88))
+    b = mix(b, np.array((.62, .37, .34), np.float32) * detail[..., None], bars * .55)
     head = 1 - ramp(y, .16, .22); from_ = np.hypot(y - .0745, p[..., 2] - .015); ring = used & (from_ > .027) & (from_ < .033)
     if ring.any(): c = mix(c, np.broadcast_to(np.median(c[ring], 0) * .9, c.shape), used * (from_ > .0183) * (1 - ramp(from_, .0225, .0265)))  # its eye is smaller than the scanned one's, whose rim stood round it
     b = mix(b, mix(c, c.mean(-1, keepdims=True) * np.array((.98, 1.0, .90), np.float32), .82), head * .85)
@@ -752,6 +752,15 @@ def thinned(o):
     off, _ = stump(q, skin); near = skin & (q[:, 1] > .7) & (off < .07); mid = np.median(q[near, 0]); t = .08 + .92 * ramp(off, 0, .07)  # flat where it meets the fin: rounded off in the last centimetre it caught the light as a step
     q[near, 0] = mid + (q[near, 0] - mid) * t[near]
     o.data.vertices.foreach_set('co', q.astype(np.float32).ravel()); o.data.update()
+
+def hemmed(o):
+    """The catfish's skin ends open above its long fin: through the gap the inside of its other flank mirrored the sky, a white broken seam. Its edge goes on down into the fin, both sides towards the middle."""
+    bm = bmesh.new(); bm.from_mesh(o.data); ys = [v.co.y for v in bm.verts]
+    rim = [e for e in bm.edges if e.is_boundary and not e.link_faces[0].material_index and .40 < (e.verts[0].co.y + e.verts[1].co.y) / 2 < .95 and max(v.co.z for v in e.verts) < -.02]
+    new = {v for v in bmesh.ops.extrude_edge_only(bm, edges=rim)['geom'] if isinstance(v, bmesh.types.BMVert)}
+    fin = np.array([v.co[:] for f in bm.faces if f.material_index == 1 for v in f.verts if v.co.z < -.02 and v.co.y > .38]); order = np.argsort(fin[:, 1])
+    for v in new: v.co.x += (float(np.interp(v.co.y, fin[order, 1], fin[order, 0])) - v.co.x) * .8; v.co.z -= .004
+    print('HEM', len(rim), 'edges'); bm.to_mesh(o.data); bm.free(); o.data.update()
 
 def rounded(o, line):
     """The scanned eel had sunk in: in life it is as broad as high as far as the vent, thick behind the jaws, and flat only towards the tail."""
@@ -954,7 +963,7 @@ def finned(c, normal, p, ray, sheets, own, tinted):
 
 PAINT = {'eel': paint_eel, 'masu': paint_masu, 'smelt': paint_smelt, 'minnow': paint_plain, 'catfish': paint_catfish, 'trout': paint_trout, 'lenok': paint_lenok, 'taimen': paint_taimen, 'mandarin': paint_mandarin}
 # Light and colour of the photographs against life: lamps burnt out bellies, and a fish out of water turns yellow.
-TINT = {'carp': (.98, .945, .81), 'crucian': (.90, .92, .90), 'smelt': (.86, .88, .86), 'masu': (.93, .94, .93)}
+TINT = {'carp': (.945, .95, .80), 'crucian': (.90, .92, .90), 'smelt': (.86, .88, .86), 'masu': (.93, .94, .93)}
 FADED = {'carp': .40, 'crucian': .5, 'smelt': .85}  # share of its colour a living one keeps of the scan's: dead ones brown
 # How light a living one is from belly to back, and its fins, read off photographs in shade: the scans are of dead, browned fish under a lamp.
 TONE = {'minnow': ((.88, .84, .66, .32), .40), 'carp': ((.88, .76, .54, .23), .29), 'crucian': ((.88, .74, .50, .20), .28), 'trout': (None, .30), 'taimen': (None, .29), 'smelt': ((.80, .74, .56, .15), .40), 'masu': ((.90, .84, .66, .36), .31), 'mandarin': (None, .29), 'lenok': (None, .28), 'char': (None, .29), 'catfish': (None, .27)}
@@ -1212,6 +1221,7 @@ for name in args[2:] or FISH:
     low.data.materials.clear()
     for n in (name, name + '_fins'): low.data.materials.append(bpy.data.materials.get(n) or bpy.data.materials.new(n))  # light shines through the fins
     low.data.polygons.foreach_set('material_index', kinds)
+    if name == 'catfish': hemmed(low)
     lod = [low, copy(low, f'{name}_LOD1', 4500), copy(low, f'{name}_LOD2', 1100)]
     for o in lod: only(o); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.delete_loose(use_verts=True, use_edges=True, use_faces=False); bpy.ops.object.mode_set(mode='OBJECT')
     c = look(c, wet, normal, name, size); inside, dim = gullet(c, wet, size); gills(c, wet, size); silver *= 1 - wet
@@ -1245,8 +1255,6 @@ for name in args[2:] or FISH:
     if name in GAPE or name in LIPS:  # the skin that turns in at the lips, and the thin end of the body between the rays of the tail, are seen edge on: they mirrored the whole sky, white
         shade = shade * (1 - (.5 if name == 'carp' else .85) * (used & ~sheets) * np.exp(-((at[..., 2] - lipline(name, shape, at[..., 1])) / .0032) ** 2) * (1 - ramp(at[..., 1], (GAPE if name in GAPE else LIPS)[name][0], (GAPE if name in GAPE else LIPS)[name][0] + .006)))
     shade = shade * (1 - (.8 if name == 'catfish' else .15) * ending)
-    if name == 'catfish':  # slivers of the torn lower edge stand every way over its long fin and mirrored the sky as a white broken seam
-        edge_ = (used & ~sheets) * ramp(at[..., 1], .55, .62) * (1 - ramp((at[..., 2] - np.interp(at[..., 1], shape[0], shape[1])) / np.interp(at[..., 1], shape[0], shape[2] - shape[1]), .05, .13)); shade = shade * (1 - .95 * edge_); c = c * (1 - .55 * edge_)[..., None]
     shade[inside] = dim  # as wet as it is, a mouth open to the sky was a white plate
     f_ = np.concatenate([np.where(grown(sheets, 10)[..., None], c, c[sheets].mean(0)), clear[..., None]], -1).astype(np.float32); save(f'{name}_f', sum(f_[i::size // 1024, k::size // 1024] for i in range(size // 1024) for k in range(size // 1024)) / (size // 1024) ** 2)
     save(f'{name}_d', c, 'JPEG'); save(f'{name}_n', normal, 'JPEG')

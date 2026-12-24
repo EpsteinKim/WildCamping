@@ -293,9 +293,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float edge = smoothstep(0, 0.035, deep) * input.color.a, rim = 0;
 #else
     // It runs in between the pebbles and leaves their tops dry: the height picture of the gravel, laid on the map as StreamBuilder lays it. Cut by the triangles alone it ended like a sheet of film.
-    // Not on the side of a block: there it cut a row of teeth.
+    // Not on the side of a block: there it cut a row of teeth. Nor where the water falls: over the top of a stone behind it, holes in the shape of pebbles hung in the white as black splinters.
     float skin = through * ray * max(V.y, 0.05);
-    UNITY_BRANCH if (skin < 0.07) skin -= 0.1 * saturate(SAMPLE_TEXTURE2D(_HeightMap, sampler_StreamNoise, ground.xz / 2.6).b - 0.25) * smoothstep(0.5, 0.8, abs(lie.y));
+    UNITY_BRANCH if (skin < 0.07) skin -= 0.1 * saturate(SAMPLE_TEXTURE2D(_HeightMap, sampler_StreamNoise, ground.xz / 2.6).b - 0.25) * smoothstep(0.5, 0.8, abs(lie.y)) * smoothstep(-0.45, -0.25, along.y);
     float edge = smoothstep(0, 0.006, skin) * saturate(input.color.a * 2), rim = 0.12 * smoothstep(0.012, 0.005, skin) * smoothstep(0.42, 0.66, small.z) * calm; // its skin climbs the stones and shines there
 #endif
     float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normal, V)), 5);

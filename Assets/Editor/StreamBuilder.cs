@@ -890,7 +890,7 @@ public static class StreamBuilder
         }
         // A boulder so wide that stands dry with its top at a height, its foot in the bed whatever that takes.
         // `tread`: a flat one, laid level, to step on.
-        void Block(Vector2 p, float wide, float top, float level, Vector2 along = default, bool tread = false)
+        void Block(Vector2 p, float wide, float top, float level, Vector2 along = default, bool tread = false, float front = 0)
         {
             if (feet.Any(f => (f - p).magnitude < wide * 0.5f + 0.2f)) return;
             if (!Brook.Bed(p, out float y)) y = Y(p);
@@ -917,9 +917,9 @@ public static class StreamBuilder
             size *= grown;
             float flat = Mathf.Clamp(need / grown, tread ? 0.35f : 0.75f, 1.15f);
             if (!steep) top = Mathf.Max(top - 0.2f, Mathf.Min(top, y - 0.05f + round.size.y * size * flat)); // rather lower than hanging in the air; in a cascade it gets another under it, and steps keep their height
-            put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, top - Box(flat).max.y * size, p.y), turn, new Vector3(size, size * flat, size)), level, p));
+            put.Add((kind, Matrix4x4.TRS(new Vector3(p.x + along.x * front, top - Box(flat).max.y * size, p.y + along.y * front), turn, new Vector3(size, size * flat, size)), level, p));
             float high = round.size.y * size * flat;
-            if (steep && top - high > y + 0.08f) Block(p + along * (wide * 0.15f), wide * 0.95f, top - high * 0.6f, level, along); // it lies on another
+            if (steep && top - high > y + 0.08f) Block(p + along * (wide * 0.15f), wide * 0.95f, top - high * 0.6f, level, along, front: wide * 0.15f); // it lies on another, which stands out through the falling water, or the upper one seems to float
         }
         // Where the brook falls in cascades (Brook.Lay: no Stairs there) the water runs between boulders too, row behind row.
         static bool Cascade(Brook.Node[] run, int i) => run == Brook.Down && run[i].drop > 0.2f && run[i].sills == 0 && run[i].fan < 0.5f;

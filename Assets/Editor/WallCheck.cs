@@ -237,6 +237,7 @@ public static class WallCheck
         var climber = player.GetComponent<Climber>();
         ClimbBuilder.Dress(player.GetComponent<StandInLegs>()); // as they are now, not as the saved world has them
         climber.rope = ClimbBuilder.Rope();
+        (climber.piton, climber.carabiner) = (ClimbBuilder.Gear("piton"), ClimbBuilder.Gear("carabiner"));
         climber.bot = true;
         foreach (var part in new MonoBehaviour[] { player.GetComponent<Walker>(), player.GetComponent<Falls>(), climber, player.GetComponent<StandInLegs>(), player.GetComponent<Hands>() })
             foreach (var call in new[] { "Awake", "OnEnable", "Setup" })

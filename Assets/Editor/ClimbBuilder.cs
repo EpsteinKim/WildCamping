@@ -337,10 +337,23 @@ public static class ClimbBuilder
         return m;
     }
 
-    static GameObject Gear(string name)
+    /// Forged iron or a carabiner's alloy (Tools/make_irons.py), laid on from three sides, 6 cm a tile.
+    static Material Irons(string name, Color colour)
+    {
+        var m = Plain(name, colour, 1, 1);
+        if (File.Exists(Art + name + "_d.jpg")) m.SetTexture("_BaseColorMap", Picture(name + "_d.jpg", TextureImporterType.Default, true));
+        m.SetTexture("_MaskMap", Picture(name + "_m.png", TextureImporterType.Default));
+        m.SetFloat("_UVBase", 5);
+        m.SetFloat("_ObjectSpaceUVMapping", 1);
+        m.SetFloat("_TexWorldScale", 1 / 0.06f);
+        HDMaterial.ValidateMaterial(m);
+        return m;
+    }
+
+    internal static GameObject Gear(string name)
     {
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx"));
-        foreach (var r in model.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = Plain("steel", new Color(0.55f, 0.56f, 0.58f), 0.6f, 1);
+        foreach (var r in model.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = name == "piton" ? Irons("iron", Color.white) : Irons("alloy", new Color(0.42f, 0.41f, 0.4f));
         var prefab = PrefabUtility.SaveAsPrefabAsset(model, Art + name + ".prefab");
         Object.DestroyImmediate(model);
         return prefab;

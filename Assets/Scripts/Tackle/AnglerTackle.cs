@@ -1350,7 +1350,9 @@ public partial class Angler
         if (!loose) return;
         handOnLine = Mathf.Max(handOnLine, hold);
         System.Array.Copy(lay, strand, AtHand);
-        for (int i = 0; i < Round; i++) strand[AtHand + i] = lay[AtHand];
+        // Spread along the line's own way: all in one point, a finger half round it made a hairpin of them.
+        for (int i = 0; i < Round; i++) { float s = 1.8f * i / (Round - 1) - 0.9f; strand[AtHand + i] = Vector3.Lerp(lay[AtHand], lay[AtHand + (s < 0 ? -1 : 1)], Mathf.Abs(s)); }
+        var off = Vector3.zero;
         if (hold > 0)
         {
             const float thick = 0.0093f; // the finger there and half the line
@@ -1366,11 +1368,12 @@ public partial class Angler
             for (int i = 0; i < Round; i++)
             {
                 float t = start + sweep * i / (Round - 1);
-                strand[AtHand + i] = Vector3.Lerp(lay[AtHand], middle + thick * (Mathf.Cos(t) * u + Mathf.Sin(t) / slant * v), hold);
+                var round = middle + thick * (Mathf.Cos(t) * u + Mathf.Sin(t) / slant * v);
+                strand[AtHand + i] = Vector3.Lerp(strand[AtHand + i], round, hold);
+                off = (round - lay[AtHand]) * hold;
             }
             strand[AtHand - 1] = Vector3.Lerp(lay[AtHand - 1], (lay[AtHand - 2] + strand[AtHand]) / 2, hold);
         }
-        var off = strand[AtHand + Round - 1] - lay[AtHand];
         for (int i = AtHand + 1; i < lay.Length; i++) strand[i + Round - 1] = lay[i] + off * (1 - (i - AtHand) / 20f);
         // Where the line runs straight away from the eye or towards it, one ribbon turns its back or its edge from there on: all the way to the reel nothing was seen. Two meet there.
         int turn = AtHand;

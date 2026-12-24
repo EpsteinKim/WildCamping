@@ -143,17 +143,31 @@ public static class WildlifeCheck
         Debug.Log("WILDLIFE SHOT birds");
     }
 
-    /// The hare alone: sitting, from nine metres, and one bound.
-    public static void OneHare()
+    static Hare Alone()
     {
         Open(1280, 720, true);
         var hare = w.Get<Hare>();
         player.transform.position = home + Vector3.left * 8;
         hare.Settle(w.OnGround(home + new Vector3(12, 0, 9)));
-        Run(1.5f);
-        var at = hare.at; Look(at + Lit(hare.body.transform) * 1.5f + Vector3.up * 0.5f, at + Vector3.up * 0.17f, 35); Shot("hare-1-sit", 12);
+        return hare;
+    }
+
+    /// The hare alone: feeding, reared up, sitting, and from nine metres.
+    public static void OneHare()
+    {
+        var hare = Alone();
+        void Does(float up) { foreach (var (field, value) in new[] { ("upTo", up), ("dash", 9f) }) typeof(Hare).GetField(field, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(hare, value); Run(1.5f); }
+        var at = hare.at;
+        foreach (var (name, up) in new[] { ("hare-1-feed", 0f), ("hare-1-rear", 1f), ("hare-1-sit", 0.5f) }) { Does(up); at = hare.at; Look(at + Lit(hare.body.transform) * 1.5f + Vector3.up * 0.5f, at + Vector3.up * 0.17f, 35); Shot(name, 12); }
         Look(at + Lit(hare.body.transform) * 9 + Vector3.up * 1.65f, at + Vector3.up * 0.17f, 20); Shot("hare-2-nine-metres", 8);
-        hare.fear = 1.3f; player.transform.position = hare.at + Vector3.left * 6; Run(0.8f);
+        Debug.Log("WILDLIFE SHOT hare");
+    }
+
+    /// One bound at full speed.
+    public static void HareBound()
+    {
+        var hare = Alone(); Vector3 at;
+        Run(1.5f); hare.fear = 1.3f; player.transform.position = hare.at + Vector3.left * 6; Run(0.8f);
         for (int i = 0; i < 8; i++) { Run(0.2f / 8); at = hare.at; Look(at + Lit(hare.body.transform) * 1.9f + Vector3.up * 0.4f, at + Vector3.up * 0.17f, 35); Shot($"hare-run-{i:00}", 4); }
         Debug.Log("WILDLIFE SHOT hare speed " + hare.speed);
     }

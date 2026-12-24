@@ -424,8 +424,9 @@ public class Hands : MonoBehaviour
         }
         // In the air as photographs show it, from the angler's own eye (Grips). Down at the water it may head any way, and the hand lies as above.
         // One that turns on the line is taken as it will lie, whatever flank it shows just then (Angler.FishGrip).
-        inAir = angler.StaysHeld ? 1 : 1 - lowered;
+        inAir = angler.StaysHeld ? 1 - angler.Borne : 1 - lowered;
         var held = angler.Caught.GetComponent<Fish>();
+        if (!angler.Palmed) LayOn(borneHold, to, side, held, (1 - inAir) * (1 - open), flat: true); // cupped round it: flat, the fish lay on the hand as on a plate
         held.Sag = (1 - lowered) * (1 - open) * (angler.InArms ? 5 + 8 * angler.Load : angler.Palmed ? 0 : 6);
         if (inAir > 0 && !angler.Palmed)
         {
@@ -443,7 +444,7 @@ public class Hands : MonoBehaviour
             }
             Round(photo, photo, 1, (angler.InArms ? angler.Cradle : fish.position - fish.forward * (angler.InHandAt * length)) + back * middle, fish.forward, back);
             // Still turning into the grip it is not yet where the hold takes it to be.
-            LayOn(bellyHold, photo, side, held, Mathf.InverseLerp(15, 3, Quaternion.Angle(angler.FishGrip, fish.rotation)), angler.InArms);
+            LayOn(bellyHold, photo, side, held, Mathf.InverseLerp(15, 3, Quaternion.Angle(angler.FishGrip, fish.rotation)), flat: true);
             Mix(to, photo, inAir);
         }
         held.Cupped = 1 - open;
@@ -453,12 +454,16 @@ public class Hands : MonoBehaviour
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(to.Bend[f, j], HandShape.Loose(f, j, 0), open);
     }
 
-    /// The skin of a right hand's palm, from the wrist, the last three in the web between thumb and forefinger; and how thick the flesh lies on the bones of each finger. From the model.
-    static readonly Vector3[] palm =
+    /// The skin of a right hand's palm: beside and before the wrist, the last in the web between thumb and forefinger and in the fold under the fingers, and how deep it lies there, millimetres:
+    /// under a fish on the open palm, under the belly in one hand and in both, and round a tail, where the ball of the thumb stands out. How thick the flesh lies on the bones of each finger. All from the model as it holds them.
+    static readonly Vector2[] palm =
     {
-        new(-0.022f, -0.041f, 0.03f), new(0.002f, -0.0354f, 0.03f), new(0.026f, -0.0274f, 0.03f), new(-0.022f, -0.0416f, 0.045f), new(0.002f, -0.033f, 0.045f), new(0.026f, -0.0241f, 0.045f),
-        new(-0.022f, -0.0365f, 0.06f), new(0.002f, -0.0239f, 0.06f), new(0.026f, -0.021f, 0.06f), new(0.002f, -0.0165f, 0.075f), new(0.026f, -0.0188f, 0.075f), new(-0.01f, -0.0179f, 0.088f), new(0.014f, -0.0165f, 0.088f), new(0.036f, -0.0171f, 0.088f),
-        new(-0.026f, -0.027f, 0.075f), new(-0.019f, -0.0228f, 0.078f), new(-0.014f, -0.0212f, 0.077f)
+        new(-22, 30), new(2, 30), new(26, 30), new(-22, 45), new(2, 45), new(26, 45), new(-22, 60), new(2, 60), new(26, 60), new(2, 75), new(26, 75), new(-10, 88), new(14, 88), new(36, 88), new(-26, 75), new(-19, 78), new(-14, 77), new(13, 71)
+    };
+    static readonly float[][] deep =
+    {
+        new[] { 38, 34, 27, 37, 31, 23, 27, 19, 17, 15, 20, 18, 17, 17, 17, 17, 17, 17f }, new[] { 30, 22, 18, 32, 20, 22, 22, 14, 20, 17, 19, 18, 17, 17, 17, 17, 16, 29f },
+        new[] { 38, 28, 24, 37, 27, 20, 20, 17, 16, 17, 19, 18, 17, 17, 18, 20, 18, 19f }, new[] { 37, 24, 18, 47, 21, 17, 48, 16, 17, 17, 19, 18, 17, 17, 15, 20, 19, 17f }
     };
     static readonly float[] flesh = { 0.0108f, 0.0092f, 0.0102f, 0.0084f, 0.0071f };
 
@@ -467,7 +472,7 @@ public class Hands : MonoBehaviour
     /// Reckoned anew only when the fish has moved in the hand by a millimetre or its tail by three; `on` keeps the last one, in the fish's own space.
     void LayOn(Hold on, HandPose hand, int side, Fish fish, float all = 1, bool flat = false, float reach = 1)
     {
-        if (all <= 0) return;
+        if (all <= 0 || fish.round.Length == 0) return; // not measured yet: the hand as the tables have it
         var body = fish.transform;
         var back = Quaternion.Inverse(body.rotation);
         Vector3 wrist = back * (hand.Wrist - body.position), bent = fish.Tip;
@@ -484,7 +489,7 @@ public class Hands : MonoBehaviour
         Mix(hand, laid, all);
     }
     class Hold { public readonly HandPose laid = new(); public Fish fish; public float length; public Vector3 wrist, bent; public Quaternion turn; }
-    readonly Hold tailHold = new(), bellyHold = new(), palmHold = new();
+    readonly Hold tailHold = new(), bellyHold = new(), palmHold = new(), borneHold = new();
 
     void Press(HandPose hand, int side, Fish fish, bool flat, float reach)
     {
@@ -492,14 +497,16 @@ public class Hands : MonoBehaviour
         fish.Felt();
         laid.Set(hand);
         var down = hand.Rotation * Vector3.down;
+        var skin = deep[!flat ? 3 : reach < 1 ? 0 : angler.InArms ? 2 : 1];
         float gone = 0, rolled = 0, tipped = 0;
         for (int again = 0; again < (flat ? 8 : 3); again++)
         {
-            float web = 1, beyond = 1, heel = 1; // on the thumb's side, on the little finger's, and near the wrist
-            foreach (var p in palm)
+            float web = 1, beyond = 1, heel = 1, roots = 1; // on the thumb's side, on the little finger's, near the wrist, and at the roots of the fingers
+            for (int k = 0; k < palm.Length; k++)
             {
-                float off = fish.Off(laid.Wrist + laid.Rotation * new Vector3(p.x * side, p.y, p.z));
-                if (p.z < 0.05f) heel = Mathf.Min(heel, off); else if (p.x < 0.01f) web = Mathf.Min(web, off); else beyond = Mathf.Min(beyond, off);
+                float x = palm[k].x, z = palm[k].y, off = fish.Off(laid.Wrist + laid.Rotation * new Vector3(x * side, -skin[k], z) * 0.001f);
+                if (z > 70 && x > -12) roots = Mathf.Min(roots, off);
+                if (z < 50) heel = Mathf.Min(heel, off); else if (x < 10) web = Mathf.Min(web, off); else beyond = Mathf.Min(beyond, off);
             }
             float front = Mathf.Min(web, beyond), go = Mathf.Clamp(gone + Mathf.Min(front, heel) + press, -0.03f, 0.03f) - gone;
             gone += go;
@@ -509,7 +516,7 @@ public class Hands : MonoBehaviour
             var root = new Vector3(-0.019f * side, -0.0228f, 0.078f);
             var pivot = laid.Wrist + laid.Rotation * root;
             float roll = Mathf.Clamp(rolled + 0.6f * Mathf.Rad2Deg * Mathf.Atan((beyond - web) / 0.045f), reach < 1 ? -MostRoll : 0, MostRoll) - rolled;
-            float tip = Mathf.Clamp(tipped + 0.6f * Mathf.Rad2Deg * Mathf.Atan((heel - front) / 0.04f), 0, MostTip) - tipped;
+            float tip = Mathf.Clamp(tipped + 0.6f * Mathf.Rad2Deg * Mathf.Atan((heel - roots) / 0.04f), 0, MostTip) - tipped;
             (rolled, tipped) = (rolled + roll, tipped + tip);
             laid.Rotation *= Quaternion.Euler(-tip, 0, -side * roll);
             laid.Wrist = pivot - laid.Rotation * root;

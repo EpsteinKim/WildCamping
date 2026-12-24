@@ -249,9 +249,48 @@ public static partial class HandsCheck
                 Sheet($"in-{name}");
                 Step(1.5f);
                 angler.Reel = true; Step(Dt); angler.Reel = false;
-                for (int i = 0; i < 48; i++) { Step(0.1f); Seen(Eyes); }
+                Step(1.8f);
+                for (int i = 0; i < 42; i++) { Step(0.1f); Seen(Eyes); }
                 Sheet($"go-{name}");
             });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
+    /// `Freed`: a trout let go with both hands, every 0.15 s.
+    static void Freed()
+    {
+        (Wide, High, Columns) = (640, 400, 6);
+        Run(() =>
+        {
+            Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable");
+            Step(1);
+            Land("무지개송어", 1.2f); Step(3.3f);
+            angler.Reel = true; Step(Dt); angler.Reel = false;
+            for (int i = 0; i < 54; i++) { Step(0.15f); Seen(Eyes); }
+            Sheet("go-rainbow");
+        });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
+    /// `Upstream`: a masu held in the water with its head every way a brook may come from, degrees to the right of straight ahead.
+    static void Upstream()
+    {
+        (Wide, High, Columns) = (640, 400, 6);
+        Run(() =>
+        {
+            Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable");
+            Step(1);
+            foreach (int way in new[] { 0, 45, 90, 105, 135, 180, -150, -120, -90, -60, -40, -20 })
+            {
+                Land("산천어", 0.2f); Step(3.3f);
+                angler.Reel = true; Step(Dt); angler.Reel = false;
+                var ahead = Vector3.ProjectOnPlane(Of<Vector3>(angler, "bank") - player.transform.position, Vector3.up).normalized;
+                foreach (string s in new[] { "going", "headed" }) Set(angler, s, Quaternion.Euler(0, way, 0) * ahead);
+                Set(angler, "fits", way is > -35 and < 110);
+                Step(3.3f); Seen(Eyes); Step(6);
+            }
+            Sheet("upstream");
+        });
         (Wide, High, Columns) = (800, 600, 4);
     }
 

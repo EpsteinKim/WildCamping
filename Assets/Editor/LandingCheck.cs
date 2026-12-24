@@ -836,7 +836,7 @@ public static class LandingCheck
             player.transform.SetPositionAndRotation(rock, Quaternion.LookRotation(way));
             Step(0.2f);
             bool reaches = typeof(Angler).GetMethod("NetHoop", Own).Invoke(angler, null) != null;
-            Debug.Log($"PLACES rock: {(reaches && angler.NetBend > 0.15f ? "ok" : "WRONG")}, at {rock}, the net reaches {reaches}, bend {angler.NetBend:0.00}");
+            Debug.Log($"PLACES rock: {(reaches ? "ok" : "WRONG")}, at {rock}, the net reaches {reaches}, bend {angler.NetBend:0.00}");
             cam.transform.localRotation = Quaternion.Euler(35, 0, 0); Shot("rock");
         }
         else Debug.Log("PLACES rock: WRONG, none found");

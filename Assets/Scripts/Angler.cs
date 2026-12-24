@@ -1104,6 +1104,7 @@ public partial class Angler : MonoBehaviour
         line.positionCount = n + 1;
         // How far the hooked fish is drawn above where the sim has it (the seen stones of a brook); the line's last metre and a half and the hook go with it.
         raised = Sim.Fish is FishState.Hooked or FishState.Taking or FishState.Approaching or FishState.Nibbling ? Raised(Sim.FishPosition) : 0;
+        if (Topped > 0 && Sim.Fish == FishState.Hooked) raised = Mathf.Max(raised, Mathf.SmoothStep(0, 1, Topped) * (waterAt - 0.01f * fish.Length - Sim.FishPosition.y));
         for (int i = 0; i < n; i++)
         {
             var p = Sim.Line[i];
@@ -1145,10 +1146,11 @@ public partial class Angler : MonoBehaviour
         {
             if (Sim.Fish == FishState.Taking && !tookShown) fish.Take();
             tookShown = Sim.Fish == FishState.Taking;
-            if (Sim.Fish == FishState.Hooked) fish.Tired = 1 - Sim.Stamina;
+            if (Sim.Fish == FishState.Hooked) (fish.Tired, fish.Viewer) = (Mathf.Lerp(1 - Sim.Stamina, 1, Topped), eye.position);
             fish.Swim(Sim.FishPosition + Vector3.up * raised, Sim.Fish == FishState.Hooked ? (0.35f + 0.65f * Sim.Stamina) * Who.nature.wriggle : 0, dt);
             // A back a hand's breadth under the surface shows through any glare: the veil lifts as it comes up.
-            if (life) fish.Veil(sight.Hidden(life, Sim.FishPosition, waterAt, 0, dt, fish.Flash) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.05f, 0.6f, waterAt - Sim.FishPosition.y)), InStream ? Spate.At(Save.Clock()) : 0, Sim.Bottom);
+            if (life) fish.Veil(sight.Hidden(life, Sim.FishPosition, waterAt, 0, dt, fish.Flash) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.05f, 0.6f, waterAt - Sim.FishPosition.y - raised)), InStream ? Spate.At(Save.Clock()) : 0, Sim.Bottom,
+                Topped * 0.7f * Weather.Now.Sun * Mathf.Clamp01(life.Sunward.y * 5)); // on its side at the top the wet flank throws the sun back; more, and it was a white cut-out
             if (life && Sim.Fish == FishState.Hooked) Cut(dt);
             return;
         }
@@ -1352,7 +1354,8 @@ public partial class Angler : MonoBehaviour
                 rings.Cut(at, moved.normalized, Mathf.Min(Cutting, 4), 1);
             }
         }
-        var swim = Sim.FishVelocity; swim.y = 0;
+        var swim = Leads ? (Sim.FishPosition - ledAt) / dt : Sim.FishVelocity; swim.y = 0; // led, it is drawn along and does not swim
+        ledAt = Sim.FishPosition;
         float under = waterAt - Sim.FishPosition.y - raised, fast = swim.magnitude;
         // At the top a trout shakes its head against the hook, and the water flies off it.
         if (under is > -0.05f and < 0.15f && fish.Shaking > 0.45f && (shakeIn -= dt) < 0)
@@ -1360,14 +1363,14 @@ public partial class Angler : MonoBehaviour
             shakeIn = 0.22f;
             rings.Spray(new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z), 2, global::Rings.Heft(kg, 0.8f) * 0.6f);
         }
-        if (under is > 0 and < 0.25f && fast > 0.6f && (wakeIn -= dt) < 0)
+        if (under is > 0 and < 0.25f && fast > (Leads ? 0.25f : 0.6f) && (wakeIn -= dt) < 0)
         {
             // Nearer the surface, the more it breaks it.
             float near = 1 - under / 0.25f;
             wakeIn = Random.Range(0.05f, 0.1f);
             var back = new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z);
-            rings.Cut(back, swim / fast, Mathf.Min(fast, 4), (1 + 2 * Mathf.Sqrt(kg)) * near);
-            if ((bulgeIn -= 1) < 0 && (last == water || last && last == Tarn.Water)) { bulgeIn = 5; rings.Drop(back, 0.5f + fish.Length, 0.35f * near); }
+            rings.Cut(back, swim / fast, Mathf.Min(fast, 4), Leads ? 0.7f : (1 + 2 * Mathf.Sqrt(kg)) * near);
+            if ((bulgeIn -= 1) < 0 && (last == water || last && last == Tarn.Water)) { bulgeIn = Leads ? 9 : 5; rings.Drop(back, 0.5f + fish.Length, (Leads ? 0.6f : 0.35f) * near); }
         }
     }
 
@@ -1466,7 +1469,7 @@ public partial class Angler : MonoBehaviour
         {
             var to = eye.InverseTransformPoint(lastHoop);
             if (Fetching || netted || Flat(Sim.FishPosition - lastHoop).magnitude < 3)
-                want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg + Lens.fieldOfView * 0.5f * 0.4f, -32 * Settings.HeadMovement, 0);
+                want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg + Lens.fieldOfView * 0.5f * 0.3f, -36 * Settings.HeadMovement, 0);
             want = Mathf.Min(want, eyeLifted);
         }
         else if (Sim.Fish == FishState.Landed && lift is > 0.2f and < 1) // and down to the fish that is taken out of the net or the water

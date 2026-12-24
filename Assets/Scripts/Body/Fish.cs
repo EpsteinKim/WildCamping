@@ -232,9 +232,12 @@ public class Fish : MonoBehaviour
             + Mathf.Clamp01(fight * (Mathf.PerlinNoise(clock * 1.1f, seed) * 2 - 0.85f) * 4) * (Mathf.PerlinNoise(seed + 5, clock * 0.4f) > 0.5f ? 50 : -50));
         // Spent, it lies over on its side, more the more it is done, and rights itself for a moment when it kicks: a trout shows its flank, a carp
         // rolls over heavily, a catfish nearly onto its back; an eel never lies on its side.
-        float lies = gait.spin > 0 ? 0 : gait.rolls > 50 ? 85 : gait.rolls > 0 ? 75 : 65;
+        float lies = gait.spin > 0 ? 0 : gait.rolls > 50 ? 85 : gait.rolls > 0 ? 75 : 80;
         float kick = Mathf.Clamp01(Mathf.PerlinNoise(clock * 0.5f, seed + 11) * 2.2f - 1.1f);
-        wanted += lies * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.45f, 1, Tired)) * (seed > 50 ? 1 : -1) * (1 - 0.7f * kick);
+        float shows = Viewer is { } from ? Vector3.Dot(Vector3.Cross(Vector3.up, transform.forward), (from - at).normalized) : 0;
+        if (side == 0) side = seed > 50 ? 1 : -1;
+        if (Mathf.Abs(shows) > 0.25f) side = Mathf.Sign(shows);
+        wanted += lies * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.45f, 1, Tired)) * side * (1 - Mathf.Lerp(0.7f, 0.2f, Mathf.InverseLerp(0.8f, 1, Tired)) * kick); // done for, it hardly rights itself any more
         rolled = Mathf.Lerp(rolled, wanted, 1 - Mathf.Exp(-(twists ? 9 : 3) * dt));
         if (hooked == 0) spinning = Mathf.MoveTowardsAngle(spinning, 0, 200 * dt);
         // The way it faces without the roll last given, so that whoever else turned it (Rest, Holding) is kept.
@@ -274,6 +277,10 @@ public class Fish : MonoBehaviour
 
     /// Degrees it lies over just now, set by the angler as he lets it go. Turned from outside instead, the roll was taken for its way of facing and added up.
     public float Leans { get; set; }
+
+    /// Who looks at it: spent, it lies with the pale side to them. By chance alone half of them turned the dark back to the eye and were lost among the stones.
+    public Vector3? Viewer { get; set; }
+    float side;
 
     /// 0 fresh to 1 spent: set by the angler from the hooked fish's stamina, for its looks only (slower beats, lying on its side). Fades when let go.
     public float Tired { get; set; }

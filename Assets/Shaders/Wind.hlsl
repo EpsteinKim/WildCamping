@@ -125,6 +125,16 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / blade;
 #endif
     }
+    // Rained on, needles are darker and of a deeper green, or they look dusted; and near by drops hang in them, each a small picture of the sky. The sheet of boughs is 4 m wide (make_sprays.py): one place for a drop every 3 cm.
+    if (_Wetness > 0 && _Thickness > 0.55 && _Thickness < 0.65)
+    {
+        float3 dry = max(surfaceData.baseColor, 0.002), wet = lerp(1, 0.65 * pow(dry / max(dry.r, max(dry.g, dry.b)), 0.35), _Wetness);
+        surfaceData.baseColor = dry * wet;
+        float2 at = input.texCoord0.xy * 120, cell = floor(at);
+        float own = WindHash(cell), near = _Wetness * smoothstep(6, 3, length(input.positionRWS));
+        float drop = near * step(0.88, own) * smoothstep(0.11, 0.05, length(at - cell - 0.25 - 0.5 * float2(frac(own * 17.3), frac(own * 91.7))));
+        builtinData.bakeDiffuseLighting *= lerp(wet, 0.35 / dry, drop);
+    }
     surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, normalize(GetObjectToWorldMatrix()._m01_m11_m21), foot)); // before the next line, not after it: towards the morning sun the feet stood edge-on to the eye and shone like scraps of paper
     surfaceData.normalWS = normalize(surfaceData.normalWS + V * max(0, 0.6 - dot(surfaceData.normalWS, V)));
     // Against a low sun even that is not enough: the mirrored light stood as grey-brown scraps of paper all over the morning meadow. There the eye sees a leaf's shaded side, and the light that came through it.

@@ -35,7 +35,7 @@ public static class WildlifeBuilder
         }
 
         var eye = Skin("eye", "eye_d.png", false, 0.93f, Color.white); // black at the corner, where all eyes but the hare's look; an amber iris in the middle
-        var coat = Skin("deer", "deer_d.jpg", false, 0.16f, new Color(0.6f, 0.6f, 0.61f), "deer_n.jpg");
+        var coat = Skin("deer", "deer_d.jpg", false, 0.16f, new Color(0.55f, 0.57f, 0.62f), "deer_n.jpg");
         w.stag = Model("deer", coat, eye, 2, 0.075f, 0.024f, 0.003f);
         w.hind = Model("hind", coat, eye, 2, 0.075f, 0.024f, 0.003f);
         w.hare = Model("hare", Skin("hare", "hare_d.jpg", false, 0.18f, new Color(0.56f, 0.56f, 0.56f), "hare_n.jpg"), eye, 1, 0.035f, 0.003f);

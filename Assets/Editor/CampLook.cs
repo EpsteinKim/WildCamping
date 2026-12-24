@@ -110,6 +110,7 @@ public static class CampLook
             var lantern = GameObject.Find("Lantern light");
             lantern.GetComponent<Light>().enabled = N(1) >= 24 && !w[0].StartsWith("moon");
             lantern.transform.GetChild(0).gameObject.SetActive(N(1) >= 24 && !w[0].StartsWith("moon"));
+            Object.FindAnyObjectByType<Wind>().Blow(w[0].Contains("gale") ? 14 : Wind.Speed); // time stands still in the editor: only the lean shows, not the swing
             MirrorBuilder.Keep(cam); // or the water mirrors the bare sky: pale bands by moonlight
             for (int i = 0; i < 30; i++)
             {

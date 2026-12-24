@@ -117,6 +117,8 @@ public static class ShoreBuilder
         var grey = Stone("shore_cobble_grey", new Color(0.72f, 0.8f, 0.88f)); // the tarn lies in grey rock
         var litter = Litter();
         var floor = AssetDatabase.LoadAssetAtPath<Material>("Assets/World/floor.mat");
+        floor = TarnBuilder.Of(floor, "brook_", floor.GetColor("_BaseColor"));
+        floor.EnableKeyword("_STILL"); // or Wind.hlsl sinks them as litter far from the eye: many in one mesh, they all have their root at the world's middle
         int n = 0, faces = 0;
         foreach (var (key, heap) in heaps)
         {

@@ -152,10 +152,24 @@ public static class TarnRock
         public float apron, end;
         /// So near the path that it must not catch the feet; the ground behind it is solid anyway.
         public bool soft;
+        /// How far its beds dip to one side, in degrees. Level, every wall was a box with a line of snow along its lid.
+        public float dip;
         public Vector3 Right => Vector3.Cross(Vector3.up, into);
+        public Quaternion Turn => Quaternion.LookRotation(-into) * Quaternion.Euler(0, 0, dip);
         public float High => like.high * size;
         public float Wide => like.wide * size;
         public float Depth => High * like.Slope + 0.55f * size;
+    }
+
+    /// Lets their beds dip, each its own way, and sinks them so far that the corner which rises stays in the ground.
+    public static void Dip(IEnumerable<Slab> slabs)
+    {
+        foreach (var s in slabs)
+        {
+            float n = Noise(s.foot.x / 9, s.foot.z / 9, 71) - 0.5f;
+            s.dip = Mathf.Sign(n) * Mathf.Lerp(4, 12, Mathf.Abs(n) * 3);
+            s.foot.y -= Mathf.Tan(Mathf.Abs(s.dip) * Mathf.Deg2Rad) * s.Wide * 0.35f;
+        }
     }
 
     const int Tiers = 4;
@@ -296,8 +310,10 @@ public static class TarnRock
                     else
                     {
                         // The top has to end in the mountain, and a strip of fallen stone stays before the foot.
+                        // At both its ends too: what the ground behind it lacked was heaped up, and at the end of a ridge the wall stood as a tower of its own.
+                        float aside = 0.36f * like.wide * tall / like.high;
                         for (float top = edge + 1.9f + deep; top < far; top += 0.5f)
-                            if (up(from + way * top) >= here + tall + 0.3f) { (high, foot, end) = (tall, top - deep, here + 0.1f); break; }
+                            if (up(from + way * top) >= here + tall + 0.3f && Mathf.Min(up(from + way * top + along * aside), up(from + way * top - along * aside)) >= here + tall - 1.5f) { (high, foot, end) = (tall, top - deep, here + 0.1f); break; }
                     }
                 }
                 if (high == 0) { next = gone + 3; continue; }
@@ -382,7 +398,7 @@ public static class TarnRock
             var off = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z);
             float ahead = -Vector3.Dot(off, s.into), side = Mathf.Abs(Vector3.Dot(off, s.Right)), half = s.Wide / 2;
             if (ahead < -1.5f || ahead > s.apron || side > half + 1.5f) continue;
-            float floor = Mathf.Lerp(s.foot.y + 0.35f, s.end, ahead / s.apron);
+            float floor = Mathf.Lerp(s.foot.y + 0.35f, s.end, ahead / s.apron) + Mathf.Max(0, Noise(p.x / 3.7f, p.y / 3.7f, 63) - 0.35f) * 0.75f * (s.apron - Mathf.Max(0, ahead)); // what has fallen lies in cones against it, or it met the gravel in a straight line
             y = Mathf.Lerp(Mathf.Min(y, floor), y, Soft(half - 0.5f, half + 1.5f, side));
         }
         return y;
@@ -395,10 +411,10 @@ public static class TarnRock
         foreach (var s in slabs)
         {
             var off = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z);
-            float into = Vector3.Dot(off, s.into), side = Mathf.Abs(Vector3.Dot(off, s.Right)), half = s.Wide / 2;
+            float into = Vector3.Dot(off, s.into), right = Vector3.Dot(off, s.Right), side = Mathf.Abs(right), half = s.Wide / 2;
             if (side > half || into < -1 || into > s.Depth + 1.2f) continue;
             // The rim of a face curls back by a metre and a half and ends in there. Where two faces overlap the ground stays behind both.
-            float deep = Mathf.Lerp(1.6f, 0.4f, Soft(half - 2, half - 0.3f, side)), wall = s.foot.y + Mathf.Clamp((into - deep) / s.like.Slope, 0, s.High - 0.1f);
+            float deep = Mathf.Lerp(1.6f, 0.4f, Soft(half - 2, half - 0.3f, side)), wall = s.foot.y - right * Mathf.Tan(s.dip * Mathf.Deg2Rad) + Mathf.Clamp((into - deep) / s.like.Slope, 0, s.High - 0.1f);
             // It ends within the rim: past it the support of a face would stick out before the next one as a cone.
             y = under ? Mathf.Min(y, wall) : Mathf.Lerp(y, wall, 1 - Soft(half - 1.4f, half - 0.2f, side));
             under |= side < half - 0.8f;

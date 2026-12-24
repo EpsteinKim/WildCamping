@@ -950,6 +950,9 @@ public partial class Angler : MonoBehaviour
             float t = tucked;
             rod.SetPositionAndRotation(Vector3.Lerp(rod.position, eye.position + level * new Vector3(0.22f, -0.46f, -0.12f), t), Quaternion.Slerp(rod.rotation, level * Quaternion.Euler(-10, 22, 0), t)); // under the arm and out ahead at the lower right: steeper, a stick stood in the picture that came from nowhere
         }
+        // Kneeling, butt and reel stay out of the lake: the rod is drawn over the water, so that what dips in is cut off at its line.
+        if (sunk > 0) rod.position += sunk * (Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.1f, 0, 0.16f) * (1 - tucked) // the hand further off, or raised so it filled the view
+            + Vector3.up * Mathf.Max(0, bank.y + 0.04f - Mathf.Min((rod.position - rod.forward * 0.33f).y, (rod.position - rod.up * 0.12f).y)));
         if (netBlend <= 0) netLift = 0;
         if (netBlend > 0) // the net in the water: the rod held high and a little across, to bring the fish in over the hoop, wherever the eye looks
         {
@@ -1266,15 +1269,19 @@ public partial class Angler : MonoBehaviour
             if (Vector3.Dot(side, transform.forward) < 0) side = -side;
             ways = new[] { side, -side };
         }
+        // Where the fish has water over its back, or else where it is deepest within reach.
+        float most = 0.09f + fish.Length * 0.17f, enough = 0.19f + fish.Length * 0.23f;
+        bool found = false;
         foreach (var way in ways)
-            for (float far = Rower.Under ? 1.25f : 0.6f; far < 1.55f; far += 0.1f)
+            for (float far = Rower.Under ? 1.25f : 0.6f; far < 1.75f; far += 0.1f)
             {
-                at = transform.position + way * far;
-                if (level - SeenBed(at) < 0.09f + fish.Length * 0.17f || Rower.Under && Rower.Under.Covers(at)) continue;
-                at.y = level;
-                return true;
+                var there = transform.position + way * far;
+                float deep = level - SeenBed(there);
+                if (deep < most || Rower.Under && Rower.Under.Covers(there)) continue;
+                (found, most, at) = (true, deep, new Vector3(there.x, level, there.z));
+                if (deep >= enough) return true;
             }
-        return false;
+        return found;
     }
 
     void Kneel()
@@ -1315,7 +1322,7 @@ public partial class Angler : MonoBehaviour
     {
         float far = Vector3.Distance(bank, new Vector3(transform.position.x, bank.y, transform.position.z));
         if (Rower.Under) return new(0, 0.76f, far - 0.35f);
-        return new(0, Mathf.Max(0.5f, bank.y + 0.43f - transform.position.y), Mathf.Clamp(far - 0.36f, 0.2f, 1.1f));
+        return new(0, Mathf.Max(0.45f, bank.y + 0.38f - transform.position.y), Mathf.Clamp(far - 0.36f, 0.2f, 1.3f));
     }
 
     /// When it leaves the hands, counted from the beginning of kneeling. A big fish is held until it wants to go.
@@ -1346,7 +1353,7 @@ public partial class Angler : MonoBehaviour
             if (old) { Say(taimen ? "두 손으로도 다 받치지 못한다. 아가미가 천천히 열렸다 닫힌다" : "많이 늙은 물고기다. 손바닥 위에서 천천히 숨을 쉰다"); if (Music.Now) Music.Now.Ask(Mood.Dawn); }
         }
         if (letting < free && Borne > 0) going = Quaternion.Euler(0, -60 * Borne, 0) * headed; // from ahead to the left across the view, or the arm hides it
-        var rest = bank + Vector3.down * (0.05f + fish.Length * 0.13f) + going * (fish.Length * (Eel ? 0.3f : 0.42f));
+        var rest = bank + Vector3.down * (0.13f + fish.Length * 0.13f) + going * (fish.Length * (Eel ? 0.3f : 0.42f));
         rest.y = Mathf.Max(rest.y, SeenBed(rest - going * (fish.Length * 0.4f)) + 0.06f + fish.Length * 0.1f); // room for the hand under it
         fish.Rounded = InArms && letting < free ? 1.3f * Mathf.Sin(1.2f * letting) * sunk : 0;
         if (StaysHeld) (fish.Current, fish.Rounded) = letting < free ? (going * (-1.5f * fish.Length * Mathf.InverseLerp(free - 0.8f, free, letting)), (2 + 2.2f * Mathf.Cos(1.4f * (letting - Hookless - 1.4f))) * Borne) : default; // round the hand and slowly straight again; its tail begins to work before it goes

@@ -48,6 +48,10 @@ public class Arm : MonoBehaviour
     static readonly int albedo = Shader.PropertyToID("_DetailAlbedoScale"), normal = Shader.PropertyToID("_DetailNormalScale"), smooth = Shader.PropertyToID("_DetailSmoothnessScale");
     float skinWetAt = -1e4f, cuffWetAt = -1e4f, skinShown = -1, cuffShown = -1;
     Material skinLook, coatLook;
+    const float SleeveLong = 0.585f; // Tools/hands/cloth.py LONG
+    static readonly int soak = Shader.PropertyToID("_DetailMap_ST"), mirror = Shader.PropertyToID("_SpecularColor");
+    float soaked;
+    Vector4 lain;
 
     /// HDRP mirrors the open sky in everything, also where crowns hide it, and skin turned grey in the wood. Its own shade holds the sky off; Bounce gives as much more soft light.
     public static float Open = 1;
@@ -61,8 +65,8 @@ public class Arm : MonoBehaviour
         // The sleeve is an open tube; a round shoulder closes it for a view straight down.
         GameObject shoulder = Bare(PrimitiveType.Sphere), over = Bare(PrimitiveType.Capsule);
         foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (r.name != "skin") coat = r;
+        shoulder.GetComponent<MeshRenderer>().sharedMaterial = over.GetComponent<MeshRenderer>().sharedMaterial = coat.sharedMaterial; // stays dry
         coat.sharedMaterial = coatLook = new Material(coat.sharedMaterial); // each arm gets wet by itself; Bounce already gives them a property block
-        shoulder.GetComponent<MeshRenderer>().sharedMaterial = over.GetComponent<MeshRenderer>().sharedMaterial = coatLook;
         for (int k = 0; k < coat.sharedMesh.blendShapeCount; k++) folds[coat.sharedMesh.GetBlendShapeName(k).EndsWith("bend_65") ? 0 : 1] = k;
         shoulder.name = "Shoulder";
         shoulder.transform.SetParent(upper, false);
@@ -148,6 +152,7 @@ public class Arm : MonoBehaviour
         if (low < water) Wet(1);
         if (pose.Wrist.y < water + 0.03f) cuffWetAt = Time.time;
         Dry();
+        if (cuffShown > 0) Soak(pose, water); else soaked = 0;
     }
 
     static GameObject Bare(PrimitiveType kind)
@@ -188,7 +193,25 @@ public class Arm : MonoBehaviour
             cuffShown = cuff;
             coatLook.SetFloat(albedo, cuff);
             coatLook.SetFloat(smooth, cuff);
+            coatLook.SetColor(mirror, new Color(0.012f, 0.012f, 0.012f) * cuff); // dry cloth has none
         }
+    }
+
+    /// How far from the hem, in metres along the sleeve, the arm lies under `level`.
+    static float Dipped(HandPose pose, float level)
+    {
+        float Under(float low, float high) => low >= level ? 0 : high < level ? 1 : (level - low) / (high - low);
+        float below = Under(pose.Wrist.y, pose.Elbow.y);
+        return below < 1 ? below * HandShape.Forearm : HandShape.Forearm + Under(pose.Elbow.y, pose.Shoulder.y) * HandShape.UpperArm;
+    }
+
+    /// Lays the wet of Tools/hands/soak.py from the water's edge on top of the sleeve, 8 cm over its middle, to where water has climbed; what is still under the lake darkens by the lake.
+    void Soak(HandPose pose, float water)
+    {
+        soaked = Mathf.Max(soaked, Dipped(pose, water) + 0.07f);
+        float from = Dipped(pose, water - 0.08f) is var under && under > 0 ? under : -0.03f, wide = 0.25f / Mathf.Max(soaked - from, 0.02f);
+        var laid = new Vector4(1, wide * SleeveLong, 0, 0.5f - wide * from);
+        if ((laid - lain).sqrMagnitude > 1e-5f) coatLook.SetVector(soak, lain = laid);
     }
 
     void OnDestroy()

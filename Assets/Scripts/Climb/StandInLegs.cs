@@ -1,11 +1,11 @@
 using UnityEngine;
 
-/// The climber's own body on the wall, below the arms: a jacket gathered under a belt, trousers from Tools/make_trousers.py, whose folds follow the bend of the knee, over plain shoes. It only reads the sim, so deleting it breaks nothing. The arms are in Hands.
+/// The climber's own body on the wall, below the arms: a jacket gathered under a belt, trousers from Tools/make_trousers.py, whose folds follow the bend of the knee, over rock shoes from Tools/make_shoe.py. It only reads the sim, so deleting it breaks nothing. The arms are in Hands.
 [DefaultExecutionOrder(61)]
 [RequireComponent(typeof(Climber))]
 public class StandInLegs : MonoBehaviour
 {
-    public GameObject left, right, trunk;
+    public GameObject left, right, trunk, boot;
     public Material trousers, shoe, jacket, belt;
 
     const float Thigh = 0.45f, Shin = 0.44f;
@@ -24,7 +24,7 @@ public class StandInLegs : MonoBehaviour
     public void Setup()
     {
         climber = GetComponent<Climber>();
-        if (!left) return; // a world saved before there were trousers
+        if (!boot) return; // a world saved before there were shoes
         root = new GameObject("Stand-in legs");
         for (int h = 0; h < 2; h++)
         {
@@ -35,20 +35,13 @@ public class StandInLegs : MonoBehaviour
             foreach (var t in leg.GetComponentsInChildren<Transform>())
                 if (t.name == "thigh") (thigh[h], thighRest) = (t, t.rotation);
                 else if (t.name == "shin") (shin[h], shinRest) = (t, t.rotation);
-            shoes[h] = Part(Tube(0.046f, 0.036f, 0.19f, 0.8f), shoe);
+            shoes[h] = Instantiate(boot, root.transform, false).transform;
+            shoes[h].GetComponentInChildren<MeshRenderer>().sharedMaterial = shoe;
+            if (h == 0) shoes[h].localScale = new Vector3(-1, 1, 1); // the model is the right one
         }
         body = Instantiate(trunk, root.transform, false).transform;
-        foreach (var r in body.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = r.name == "belt" ? belt : jacket;
+        foreach (var r in body.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = r.name == "belt" ? belt : r.name == "zip" ? shoe : jacket; // the zip's teeth are the sock's ribs
         root.SetActive(false);
-    }
-
-    Transform Part(Mesh mesh, Material look)
-    {
-        var go = new GameObject("part", typeof(MeshFilter), typeof(MeshRenderer));
-        go.transform.SetParent(root.transform, false);
-        go.GetComponent<MeshFilter>().sharedMesh = mesh;
-        go.GetComponent<MeshRenderer>().sharedMaterial = look;
-        return go.transform;
     }
 
     public void Draw()
@@ -86,37 +79,5 @@ public class StandInLegs : MonoBehaviour
     {
         Vector3 up = (from - to).normalized;
         bone.SetPositionAndRotation(from, Quaternion.LookRotation(Vector3.ProjectOnPlane(front, up), up) * rest);
-    }
-
-    /// A round tapering bone along z with rounded ends; `flat` squeezes it along y.
-    static Mesh Tube(float start, float end, float length, float flat)
-    {
-        const int rings = 14, sides = 14;
-        return Skin(rings, sides, (t, a) =>
-        {
-            // The first and last quarter of the rings make the round caps.
-            float cap = t < 0.3f ? 1 - t / 0.3f : t > 0.7f ? (t - 0.7f) / 0.3f : 0, along = Mathf.InverseLerp(0.3f, 0.7f, t);
-            float r = Mathf.Lerp(start, end, along), angle = cap * Mathf.PI / 2, z = along * length + (t < 0.5f ? -1 : 1) * Mathf.Sin(angle) * r;
-            r *= Mathf.Cos(angle);
-            return new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r * flat, z);
-        });
-    }
-
-    static Mesh Skin(int rings, int sides, System.Func<float, float, Vector3> at)
-    {
-        var v = new Vector3[rings * sides];
-        var tris = new int[(rings - 1) * sides * 6];
-        for (int r = 0, n = 0; r < rings; r++)
-            for (int s = 0; s < sides; s++)
-            {
-                v[r * sides + s] = at(r / (rings - 1f), s * Mathf.PI * 2 / sides);
-                if (r == rings - 1) continue;
-                int a = r * sides + s, b = r * sides + (s + 1) % sides;
-                tris[n++] = a; tris[n++] = b; tris[n++] = a + sides; tris[n++] = b; tris[n++] = b + sides; tris[n++] = a + sides;
-            }
-        var mesh = new Mesh { vertices = v, triangles = tris };
-        mesh.RecalculateNormals();
-        mesh.RecalculateBounds();
-        return mesh;
     }
 }

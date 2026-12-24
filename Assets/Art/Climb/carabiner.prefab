@@ -51,7 +51,7 @@ PrefabInstance:
     - target: {fileID: -7511558181221131132, guid: 198f35c96e39041ea954dcb528e8b088, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 263a4acc9748144fbaaf652f0c3adb6b, type: 2}
+      objectReference: {fileID: 2100000, guid: 5564d01319aa244cb97fcf554365b06d, type: 2}
     - target: {fileID: 919132149155446097, guid: 198f35c96e39041ea954dcb528e8b088, type: 3}
       propertyPath: m_Name
       value: carabiner

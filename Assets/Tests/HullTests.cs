@@ -48,6 +48,17 @@ public class HullTests
     }
 
     [Test]
+    public void DrawnUpByTheSternItsBowGoesDown()
+    {
+        var s = new HullSim { Held = true, Ground = p => -p.z * 0.09f - 0.19f };
+        s.Put(Vector3.zero, 0);
+        var afloat = new HullSim { Held = true };
+        afloat.Put(Vector3.zero, 0);
+        Assert.That(s.Aground, Is.InRange(0.05f, 0.2f));
+        Assert.That(s.Bow.y, Is.InRange(afloat.Bow.y - 0.08f, afloat.Bow.y - 0.02f));
+    }
+
+    [Test]
     public void UnwrittenMemoryIsNotWater()
     {
         // What the engine hands out after the pipeline was rebuilt: it says it found the surface, at any number.

@@ -9,7 +9,8 @@ class WallBot
     public readonly ClimbSim sim;
     public float time;
     public int moves, slips, falls, pitons;
-    public float weakest = 1;
+    public float weakest = 1, weakAt, longest, longAt; // the least strength in a hand, the longest way between two holds where a hand rests, and the heights of both
+    float rested;
     public string log = "";
     public bool talk;
     public System.Action Moved;
@@ -55,7 +56,14 @@ class WallBot
         }
         else sim.Tick(dt, input);
         time += dt;
-        if (sim.State == ClimbState.OnWall) weakest = Mathf.Min(weakest, sim.Limbs[0].Strength, sim.Limbs[1].Strength);
+        if (sim.State == ClimbState.OnWall)
+        {
+            float weak = Mathf.Min(sim.Limbs[0].Strength, sim.Limbs[1].Strength), y = sim.Hips.y;
+            if (weak < weakest) (weakest, weakAt) = (weak, y);
+            if (sim.Limbs[0].On && sim.Limbs[0].Rests || sim.Limbs[1].On && sim.Limbs[1].Rests) rested = y;
+            else if (y - rested > longest && rested > 0) (longest, longAt) = (y - rested, y);
+        }
+        else rested = sim.Hips.y;
     }
 
     void Wait(float seconds, ClimbInput input = default) { for (float end = time + seconds; time < end && Going;) Tick(input); }

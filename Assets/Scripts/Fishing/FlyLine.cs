@@ -7,7 +7,7 @@ public class FlyLine
 {
     public const float Piece = 0.25f, Least = 3.2f, Most = 15.5f, Furthest = 13; // metres: pieces, the shortest line, the longest, and the longest that is thrown
     const float Step = 1 / 240f, Gravity = 9.81f, Aloft = 0.75f, TopSpeed = 45;
-    const int LeaderPieces = 9;
+    public const int LeaderPieces = 9;
     public const int Room = 72;
     const float LineMass = 0.0011f * Piece, FlyMass = 0.00012f, Rub = 0.02f, Ready = 0.003f;
 

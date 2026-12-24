@@ -25,13 +25,22 @@ public static class ClimbBuilder
 
         player.AddComponent<Falls>();
         var climber = player.AddComponent<Climber>();
-        climber.rope = Plain("rope", new Color(0.4f, 0.07f, 0.035f), 0.15f); // dyed nylon: as pale as before it was the brightest thing on the wall at dusk
-        climber.rope.shader = Shader.Find("WildCamping/Wet");
-        climber.rope.SetFloat("_Thickness", 0); // takes less of the raised sky by night (Wet.hlsl)
+        climber.rope = Rope();
         climber.piton = Gear("piton");
         climber.carabiner = Gear("carabiner");
         Dress(player.AddComponent<StandInLegs>());
         Debug.Log($"CLIFF at {foot}, uphill {uphill}, {Vector3.Distance(foot, player.transform.position):0} m from the camp");
+    }
+
+    /// Its woven sheath, Tools/make_rope.py.
+    internal static Material Rope()
+    {
+        var m = Pictured("rope");
+        m.shader = Shader.Find("WildCamping/Wet");
+        m.SetFloat("_AORemapMin", 0);
+        m.SetFloat("_Thickness", 0); // takes less of the raised sky by night (Wet.hlsl)
+        HDMaterial.ValidateMaterial(m);
+        return m;
     }
 
     /// For a look at it (RockScan.Look): cliff, ground and blocks anew in the open world, on a copy of the ground.
@@ -290,37 +299,61 @@ public static class ClimbBuilder
             if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx");
         }
-        static Texture2D Picture(string file, TextureImporterType type, bool colour = false)
-        {
-            var importer = (TextureImporter)AssetImporter.GetAtPath(Art + file);
-            (importer.textureType, importer.sRGBTexture, importer.anisoLevel) = (type, colour, 8);
-            if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
-            return AssetDatabase.LoadAssetAtPath<Texture2D>(Art + file);
-        }
-        (body.left, body.right, body.trunk, body.boot) = (Leg("leg_L"), Leg("leg_R"), Leg("trunk"), Leg("shoe"));
+        (body.left, body.right, body.trunk, body.shoulders, body.boot) = (Leg("leg_L"), Leg("leg_R"), Leg("trunk"), Leg("shoulders"), Leg("shoe"));
         // The arms' own cloth, flatter: on the wide front low sun turned its creases into a leopard's spots.
         body.jacket = Plain("jacket", Color.white, 1);
         body.jacket.CopyPropertiesFromMaterial(AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Hands/sleeve.mat"));
         body.jacket.SetFloat("_NormalScale", 0.2f);
+        body.coat = Pictured("shoulders");
+        body.coat.SetColor("_BaseColor", body.jacket.GetColor("_BaseColor"));
         body.belt = Plain("belt", new Color(0.03f, 0.03f, 0.035f), 0.35f);
         body.shoe = Pictured("shoe");
         body.trousers = Pictured("trousers");
-        static Material Pictured(string name)
+        // As the sleeve's cloth (BodyBuilder.ArmPrefab): however rough, HDRP mirrors the sky along the edges, and a thin white line ran round the dark body before the rock.
+        foreach (var m in new[] { body.coat, body.belt, body.shoe, body.trousers })
         {
-            var m = Plain(name, Color.white, 1);
-            m.SetTexture("_BaseColorMap", Picture(name + "_d.jpg", TextureImporterType.Default, true));
-            m.SetTexture("_NormalMap", Picture(name + "_n.jpg", TextureImporterType.NormalMap));
-            m.SetTexture("_MaskMap", Picture(name + "_m.png", TextureImporterType.Default));
-            m.SetFloat("_AORemapMin", 0.5f);
+            m.SetFloat("_MaterialID", 4);
+            m.SetColor("_SpecularColor", Color.black);
             HDMaterial.ValidateMaterial(m);
-            return m;
         }
     }
 
-    static GameObject Gear(string name)
+    static Texture2D Picture(string file, TextureImporterType type, bool colour = false)
+    {
+        var importer = (TextureImporter)AssetImporter.GetAtPath(Art + file);
+        (importer.textureType, importer.sRGBTexture, importer.anisoLevel) = (type, colour, 8);
+        if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(Art + file);
+    }
+
+    static Material Pictured(string name)
+    {
+        var m = Plain(name, Color.white, 1);
+        m.SetTexture("_BaseColorMap", Picture(name + "_d.jpg", TextureImporterType.Default, true));
+        m.SetTexture("_NormalMap", Picture(name + "_n.jpg", TextureImporterType.NormalMap));
+        if (File.Exists(Art + name + "_m.png")) m.SetTexture("_MaskMap", Picture(name + "_m.png", TextureImporterType.Default));
+        m.SetFloat("_AORemapMin", 0.5f);
+        HDMaterial.ValidateMaterial(m);
+        return m;
+    }
+
+    /// Forged iron or a carabiner's alloy (Tools/make_irons.py), laid on from three sides, 6 cm a tile.
+    static Material Irons(string name, Color colour)
+    {
+        var m = Plain(name, colour, 1, 1);
+        if (File.Exists(Art + name + "_d.jpg")) m.SetTexture("_BaseColorMap", Picture(name + "_d.jpg", TextureImporterType.Default, true));
+        m.SetTexture("_MaskMap", Picture(name + "_m.png", TextureImporterType.Default));
+        m.SetFloat("_UVBase", 5);
+        m.SetFloat("_ObjectSpaceUVMapping", 1);
+        m.SetFloat("_TexWorldScale", 1 / 0.06f);
+        HDMaterial.ValidateMaterial(m);
+        return m;
+    }
+
+    internal static GameObject Gear(string name)
     {
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Art + name + ".fbx"));
-        foreach (var r in model.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = Plain("steel", new Color(0.55f, 0.56f, 0.58f), 0.6f, 1);
+        foreach (var r in model.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = name == "piton" ? Irons("iron", Color.white) : Irons("alloy", new Color(0.42f, 0.41f, 0.4f));
         var prefab = PrefabUtility.SaveAsPrefabAsset(model, Art + name + ".prefab");
         Object.DestroyImmediate(model);
         return prefab;

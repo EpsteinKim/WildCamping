@@ -46,7 +46,7 @@ public class Bounce : MonoBehaviour
         foreach (var r in thing.GetComponentsInChildren<Renderer>(true)) if (r is MeshRenderer or SkinnedMeshRenderer)
         {
             held.Add(r);
-            if (r.name is "sleeve" or "Shoulder" or "Yoke") cloth.Add(r);
+            if (r.name is "sleeve" or "Shoulder" or "Yoke" or "jacket") cloth.Add(r);
             if (r.GetComponentInParent<RodModel>(true)) gear.Add(r);
             if (r.GetComponentInParent<Fish>(true) is { } fish) fishes[r] = fish;
         }
@@ -133,7 +133,7 @@ public class Bounce : MonoBehaviour
         foreach (var r in props) if (r) Give(r, light);
     }
 
-    static bool Arms(Renderer r) => r.name is "skin" or "sleeve" or "Shoulder" or "Yoke";
+    static bool Arms(Renderer r) => r.name is "skin" or "sleeve" or "Shoulder" or "Yoke" or "jacket";
 
     /// Lux that the fire throws on the nearer arm, and where what it lights throws some of that back from: beside the player and below.
     float Firelight(out Vector3 back)

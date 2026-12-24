@@ -469,13 +469,15 @@ public partial class Angler : MonoBehaviour
 
         if (released && load > 0 && ready)
         {
-            float power = load > 0.12f ? load / FullLoad : 0; // a click only flicks it out, for pools too small for a cast
+            float power = load > 0.12f ? load / FullLoad : 0;
+            // A click only flicks it out, and up to half a second it goes little by little further, for the pools of a brook: from the click on it went 8 m at once and flew over them.
+            float pace = Mathf.Lerp(FishingSim.Flick, Mathf.Lerp(7, 19, power), Mathf.InverseLerp(0.05f, 0.45f, load));
             var aim = Quaternion.AngleAxis(Mathf.Clamp(eye.eulerAngles.x > 180 ? eye.eulerAngles.x - 360 : eye.eulerAngles.x, -30, 20), eye.right)
                 * Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
             // Let go not at the start of the forward stroke but at the release point, when the blank has loaded under the rig and begins to
             // unload (see below for when). Let go at once, the lure flew while the rod
             // still bent under it (Logs/tackle-edit/01-rods-throw).
-            (throwIn, throwAt, throwPower) = (Way == Tackle.Fly ? 0 : 0.25f, (aim + Vector3.up * 0.65f).normalized * ((power > 0 ? Mathf.Lerp(7, 19, power) : FishingSim.Flick) * (Way == Tackle.Lure ? 1.15f : 1)), power);
+            (throwIn, throwAt, throwPower) = (Way == Tackle.Fly ? 0 : 0.25f, (aim + Vector3.up * 0.65f).normalized * (pace * (Way == Tackle.Lure ? 1.15f : 1)), power);
             if (throwIn <= 0) Launch();
             // A soft sweep forward, under half a second (reference-rods.md), given over 0.2 s: thrown at once, the butt went from rest to 450 degrees a
             // second in a frame and the blank bent over by 80 and hung so after the stop.

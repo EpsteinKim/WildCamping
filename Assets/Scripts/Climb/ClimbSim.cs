@@ -257,7 +257,7 @@ public class ClimbSim
 
     void Drive()
     {
-        if (PitonHand >= 0) { if (!input.Piton) EndPiton(); return; }
+        if (PitonHand >= 0) { if (!input.Piton && Limbs[PitonHand].Time < Struck) EndPiton(); return; }
         if (!input.Piton) { refused = false; return; }
         if (refused || !Limbs[0].On || !Limbs[1].On) return;
         Pulled = Seen(input.Eye, input.Look);
@@ -405,26 +405,22 @@ public class ClimbSim
         l.At += l.Velocity * H;
     }
 
+    /// The piton is set into the crack by hand, the hatchet taken from the belt, five blows, and the hatchet put back.
+    public const float Placed = 0.4f, Fetched = 0.9f, Beat = 0.42f, Struck = Fetched + Blows * Beat, Stowed = Struck + 0.35f;
+    const int Blows = 5;
+
     void PitonWork(Limb l)
     {
-        const int strikes = 5;
-        float beat = 0.42f;
-        var rest = PitonSpot.Point + Out * (0.13f * (1 - PitonDepth) + 0.03f);
-        if (l.Time < 0.4f) { Follow(l, rest, 12); return; }
-        float t = (l.Time - 0.4f) / beat;
-        int done = Mathf.FloorToInt(t);
-        // Draw back slowly, thrust fast.
-        float f = t - done, draw = f < 0.75f ? Ease(f / 0.75f) : 1 - Ease((f - 0.75f) / 0.25f);
-        l.At = rest + Out * (0.05f * draw);
-        l.Velocity = Vector3.zero;
-        if (Mathf.FloorToInt((l.Time - H - 0.4f) / beat) >= done || done == 0) return;
-        float part = Mathf.Min(1, done / (float)strikes);
+        Follow(l, PitonSpot.Point + Out * (0.13f * (1 - PitonDepth) + 0.03f), 12);
+        if (l.Time > Stowed) { EndPiton(); return; }
+        int done = Mathf.FloorToInt((l.Time - Fetched) / Beat);
+        if (done < 1 || done > Blows || Mathf.FloorToInt((l.Time - H - Fetched) / Beat) >= done) return;
+        float part = done / (float)Blows;
         PitonDepth = Pulled != null ? 1 - part : part;
         Tell(ClimbEvent.PitonStrike, PitonSpot.Point, PitonSpot.Quality);
-        if (done < strikes) return;
+        if (done < Blows) return;
         if (Pulled != null) Take(Pulled);
         else Place(PitonSpot);
-        EndPiton();
     }
 
     /// Puts a piton in and the rope through it.

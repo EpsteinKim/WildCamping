@@ -589,6 +589,7 @@ public partial class Angler : MonoBehaviour
         stood = transform.position;
         if (Kneeling) LetGo(dt);
         Swap(dt);
+        Stooping(dt);
         ChooseRig(); // the float rod's own: float or lead (TackleTick is for the other rods)
         if (Way != Tackle.Float) TackleTick(dt, pressed);
         // Nothing can ever come there, and the word at the splash is long gone: said again to one who waits.
@@ -920,6 +921,7 @@ public partial class Angler : MonoBehaviour
             float t = Mathf.SmoothStep(0, 1, layBlend);
             rod.SetPositionAndRotation(Vector3.Lerp(rod.position, layButt, t), Quaternion.Slerp(rod.rotation, layTurn, t));
         }
+        if (Exchanging) PutAway();
         return rod.TransformPoint(0, 0, RodLength);
     }
 
@@ -1439,6 +1441,11 @@ public partial class Angler : MonoBehaviour
         {
             var to = eye.InverseTransformPoint(Stem.position);
             want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg + Lens.fieldOfView * 0.5f * 0.6f, -22 * Settings.HeadMovement, 0);
+        }
+        else if (laid && layBlend < 0.55f) // and to the hand that lays the rod down
+        {
+            var to = eye.InverseTransformPoint(layButt);
+            want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg + Lens.fieldOfView * 0.5f * 0.5f, -35 * Settings.HeadMovement, 0);
         }
         float next = Mathf.MoveTowards(eyeLifted, want, (Mathf.Abs(want) > Mathf.Abs(eyeLifted) ? 45 : 12) * dt);
         if (walker) walker.Pitch -= next - eyeLifted;

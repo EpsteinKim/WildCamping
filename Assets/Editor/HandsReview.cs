@@ -2,21 +2,122 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
-/// `Every` in Logs/hands/what.txt: each thing the hands do, one picture from the player's eye at its most telling moment, as NN.jpg with its name in names.txt.
+/// `AtCamp`, `AtLake` and `Stone` in Logs/hands/what.txt, each in a run of its own (one for all took 12 GB): each thing the hands do, one picture from the player's eye at its most telling moment, as NN.jpg with its name in names.txt.
 /// Left out: what has a sheet of its own (fish in the hand, reel, fly line, match, hatchet, lantern, oars) and the rock (ClimbBuilder.Check).
 public static partial class HandsCheck
 {
     static int shown;
 
-    static void Every()
+    /// `Burns`: sleeve and hand in the wood in the sun, low and high.
+    static void Burns()
     {
         Directory.CreateDirectory(folder);
-        AtCamp();
-        AtLake();
-        Stone();
+        Camp();
+        foreach (float hour in new[] { 17.7f, 11 })
+        {
+            Hour(hour);
+            foreach (var (food, name, at) in new[] { (Food.Worm, "나무토막", 1.5f), (Food.Mushroom, "버섯", 1.35f) })
+            {
+                var find = CampLifeCheck.Nearest(food);
+                Stand(find + new Vector3(-0.9f, 0, -0.9f), find);
+                Object.FindAnyObjectByType<Trees>().Spawn();
+                Play(0.1f);
+                Look($"{name}, {hour}시", () => Play(at, use: true));
+                Play(3);
+            }
+        }
+    }
+
+    /// `Swaps`: a rod from the back, one from the rest at the camp, and the ledger rod laid on its rest, step by step.
+    static void Swaps()
+    {
+        Directory.CreateDirectory(folder);
+        void Steps(string name, float each, int n) { for (int i = 1; i <= n; i++) Look($"{name} {i * each:0.00}초", () => Gaze(each)); }
+        void Gaze(float seconds) { for (float t = 0; t < seconds - 1e-4f; t += Dt) { Step(Dt); cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); } }
+        Run(() =>
+        {
+            var walker = player.GetComponent<Walker>();
+            walker.Pitch = 8; Gaze(0.5f);
+            angler.Change(Tackle.Lure);
+            Steps("등에 멘 것과 바꾸기", 0.17f, 8);
+            Gaze(0.5f);
+            var rods = player.GetComponent<Rods>();
+            var rest = GameObject.Find("Rod rest").transform;
+            player.transform.SetPositionAndRotation(rest.position - rest.forward * 1.25f, Quaternion.LookRotation(rest.forward));
+            walker.Pitch = 24; Gaze(1);
+            Set(rods, "spare", (int)Tackle.Float); Call(rods, "Lay", (int)Tackle.Lure);
+            rods.Use(rods.resting[(int)Tackle.Fly].GetComponent<CampSpot>());
+            Steps("받침에서 바꾸기", 0.17f, 10);
+        });
+        Run(() =>
+        {
+            player.GetComponent<Walker>().Pitch = 12;
+            Set(angler, "<Ledger>k__BackingField", true); Call(angler, "NewRig");
+            angler.Sim.Cast(new Vector3(-9, 7, 0));
+            foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
+            Gaze(4); Call(angler, "Lay");
+            Steps("받침에 내려놓기", 0.2f, 9);
+        });
+    }
+
+    /// `Grill`: the fish on the stick, on the stone, turned and eaten, step by step.
+    static void Grill()
+    {
+        Directory.CreateDirectory(folder);
+        void Steps(string name, float each, int n, Action first) { for (int i = 0; i < n; i++) { int k = i; Look($"{name} {(k + 1) * each:0.0}초", () => { if (k == 0) first(); Play(each); }); } }
+        Camp();
+        CampLifeCheck.Burn();
+        Stand(Hearth + new Vector3(-0.9f, 0, -0.9f), Hearth + Vector3.up * 0.2f);
+        camper.GiveFish(0.4f); Play(0.2f);
+        Steps("꼬치 굽기", 0.6f, 3, () => Play(0.001f, use: true));
+        Look("꼬치 돌리기", () => Play(0.7f, hold: true));
+        Play(8);
+        var toFire = Hearth - cam.transform.position;
+        for (int i = 1; i < 7; i++)
+        {
+            int k = i;
+            Look($"불에서 돌아서기 {k * 0.2f:0.0}초", () => { CampLifeCheck.Look(cam.transform.position + Quaternion.Euler(0, Mathf.Min(k, 5) * 28, 0) * new Vector3(toFire.x, -0.3f * k / 5, toFire.z)); Play(0.2f); });
+        }
+        Steps("꼬치 먹기", 0.5f, 4, () => Play(0.001f, use: true));
+        Camp();
+        CampLifeCheck.Burn();
+        var stone = player.GetComponent<HotStone>();
+        Stand(stone.slab.position + (stone.slab.position - Hearth).normalized * 0.7f, stone.slab.position); Play(0.2f); Play(5, use: true);
+        void OnPiece() { int slot = stone.On.pieces[0].slot; CampLifeCheck.Look(stone.slab.TransformPoint((slot % 2 * 2 - 1) * 0.118f, 0, (slot / 2 - 1) * 0.1f)); Play(0.1f); }
+        camper.GiveFish(0.4f); Play(0.1f); CampLifeCheck.Look(stone.laid.position); Play(0.1f);
+        Steps("돌판에 올리기", 0.4f, 4, () => Play(0.001f, use: true));
+        Play(3);
+        camper.fire.Sim.SlabHeat = 170; stone.Pass(90);
+        Steps("뒤집기", 0.25f, 7, () => { OnPiece(); Play(0.001f, hold: true); });
+        Play(6);
+        var piece = stone.On.pieces[0];
+        for (int i = 0; i < 80 && !piece.Edible; i++) { camper.fire.Sim.SlabHeat = 170; stone.Pass(5); }
+        Steps("집어 먹기", 0.5f, 5, () => { OnPiece(); Play(0.001f, use: true); });
+    }
+
+    /// `Gives`: fish and finds into the pot, twigs under the wood and berries into the mouth, step by step.
+    static void Gives()
+    {
+        Directory.CreateDirectory(folder);
+        void Steps(string name, float each, int n, Action first) { for (int i = 0; i < n; i++) { int k = i; Look($"{name} {(k + 1) * each:0.0}초", () => { if (k == 0) first(); Play(each); }); } }
+        Camp();
+        CampLifeCheck.Burn();
+        var pouch = player.GetComponent<Pouch>();
+        var pot = player.GetComponent<Kettle>().pot;
+        foreach (var f in new[] { Food.Berries, Food.Twigs, Food.Mushroom }) pouch.Put(f);
+        pot.Sim.Fill(); pot.Hang();
+        Stand(Hearth + new Vector3(-0.8f, 0, -0.9f), pot.transform.position + Vector3.up * 0.09f);
+        camper.GiveFish(0.6f); Play(0.3f);
+        Steps("생선 넣기", 0.2f, 5, () => Play(0.001f, use: true));
+        Play(1); Play(1, tab: true); CampLifeCheck.Look(pot.transform.position + Vector3.up * 0.09f); Play(0.2f);
+        Set(pouch, "chosen", 2); Play(0.3f);
+        Steps("버섯 넣기", 0.2f, 6, () => Play(0.001f, use: true));
+        CampLifeCheck.Look(Hearth + new Vector3(3, 0.6f, 3)); Set(pouch, "chosen", 0); Play(0.5f);
+        Steps("열매 먹기", 0.2f, 6, () => Play(0.001f, use: true));
     }
 
     /// Fish on the slab by the fire, and fish that are kept.
@@ -42,7 +143,7 @@ public static partial class HandsCheck
         });
     }
 
-    /// `Worst`: the three that were mended last, step by step. Not in one run with `Every`: 70 pictures are too much memory.
+    /// `Worst`: the three that were mended last, step by step. In a run of its own.
     static void Worst()
     {
         Directory.CreateDirectory(folder);
@@ -124,6 +225,10 @@ public static partial class HandsCheck
         (cam.targetTexture, cam.nearClipPlane, cam.fieldOfView) = (target, 0.02f, Settings.Now.fieldOfView * Settings.Steady);
         var feet = player.transform.position;
         Shader.SetGlobalVector("_Walker", new Vector4(feet.x, feet.y, feet.z, 55));
+        BodyCheck.Render(cam, 4);
+        // The sky's light of this hour is there only after a picture; the game asks for it four times a second.
+        typeof(Bounce).GetField("fresh", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, true);
+        player.GetComponent<Bounce>().Refresh();
         BodyCheck.Render(cam, 16);
         RenderTexture.active = target;
         var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
@@ -141,6 +246,8 @@ public static partial class HandsCheck
         CampLifeCheck.Open();
         (cam, player) = (Camera.main, GameObject.Find("Player"));
         (hands, camper, ground) = (player.GetComponent<Hands>(), player.GetComponent<Camper>(), GameObject.Find("Ground").GetComponent<Terrain>());
+        Set(player.GetComponent<Bather>(), "life", null); // no wildlife wakes in the editor
+        FoodBuilder.Add(player.GetComponent<HotStone>(), player.GetComponent<Kettle>().pot); // the saved world may be older than the fillets
     }
 
     static void Play(float seconds, bool use = false, bool hold = false, bool tab = false, bool thermos = false, bool leave = false) => CampLifeCheck.Play(seconds, use, hold, 0, leave, tab, thermos);
@@ -196,7 +303,7 @@ public static partial class HandsCheck
         CampLifeCheck.Burn();
         var fire = Hearth + new Vector3(-0.9f, 0, -0.9f);
         Stand(fire, Hearth + Vector3.up * 0.2f);
-        Look("꼬치 굽기", () => { Play(0.2f); Play(1.2f, use: true); CampLifeCheck.Look(Hearth + Vector3.up * 0.55f); Play(3, hold: true); });
+        Look("꼬치 굽기", () => { Play(0.2f); Play(1.2f, use: true); Play(3, hold: true); });
         Look("꼬치 먹기", () => { Stand(Hearth + new Vector3(-3, 0, -2), Hearth + new Vector3(-40, -4, -20)); Play(0.8f); Play(1.15f, use: true); });
         Play(6);
 
@@ -217,21 +324,26 @@ public static partial class HandsCheck
         Play(2); Play(0.8f, use: true); Play(2);
         Look("냄비 불에 걸기 (0.1초 뒤)", () => { Stand(Hearth + new Vector3(-0.95f, 0, -1), Hearth + Vector3.up * 0.3f); Play(0.6f); Play(0.1f, use: true); });
         Look("냄비에 재료 넣기 (0.1초 뒤)", () => { CampLifeCheck.Look(pot.transform.position + Vector3.up * 0.1f); Play(0.9f, tab: true); CampLifeCheck.Look(pot.transform.position + Vector3.up * 0.08f); Play(0.1f, use: true); });
-        Play(0.5f, use: true); Play(0.8f, tab: true);
+        Play(1.3f); Play(0.8f, tab: true);
         if (!pot.Hung) { pot.Sim.Fill(); pot.Hang(); pot.Sim.Add(Food.Mushroom); }
         Play(150);
         Stand(Hearth + new Vector3(-0.62f, 0, -0.66f), pot.transform.position + Vector3.up * 0.1f);
         Look("국 젓기", () => Play(1.2f, hold: true));
         Play(1.2f);
-        player.GetComponent<Flask>().Use(Spot(CampSpot.Kind.Flask));
-        Look("보온병에 담기", () => Play(1.2f, thermos: true));
-        Play(2);
         Look("국 뜨기", () => Play(1.3f, use: true));
         Play(1.5f);
         CampLifeCheck.Look(Hearth + new Vector3(2, 0.4f, 1));
         Look("국 떠먹기", () => { Play(0.5f); Play(0.1f, hold: true); Play(0.65f); });
         Play(1);
         for (int i = 0; i < 6; i++) { Play(0.1f, hold: true); Play(1.7f); }
+        // Soup does not go into the flask: berry tea for it.
+        var tea = pot.Sim;
+        tea.pieces.Clear(); Array.Clear(tea.flavour, 0, tea.flavour.Length);
+        tea.Fill(); tea.Add(Food.Berries); tea.temperature = 95;
+        CampLifeCheck.Look(pot.transform.position + Vector3.up * 0.1f); Play(0.5f);
+        player.GetComponent<Flask>().Use(Spot(CampSpot.Kind.Flask));
+        Look("보온병에 담기", () => Play(1.2f, thermos: true));
+        Play(2);
         Stand(Hearth + new Vector3(-3, 0, -2), Hearth + new Vector3(-40, -4, -20));
         Look("차 따르기", () => { Play(0.1f); Play(1.6f, thermos: true); });
         Play(2.2f);
@@ -267,10 +379,10 @@ public static partial class HandsCheck
         Run(() =>
         {
             angler.Change(Tackle.Lure);
-            Look("낚싯대 바꿔 들기", () => Step(0.6f));
+            Look("낚싯대 바꿔 들기", () => Step(1.1f));
             Step(1.5f);
             angler.Tie(true);
-            Look("루어 바꿔 달기", () => Step(0.6f));
+            Look("루어 바꿔 달기", () => Step(0.85f)); // at 0.6 the hand is below the picture with it
             Step(2);
             angler.TakeUp(Tackle.Float, true); Step(1);
             Set(angler, "<Ledger>k__BackingField", true); Call(angler, "NewRig");
@@ -292,6 +404,24 @@ public static partial class HandsCheck
             Call(tying, "End", false); Chore(tying, 0.5f);
             Settings.Steady = 1;
         });
+        Loads(false);
+    }
+
+    /// `Heavy`: a dry branch taken up, the boat pushed off, the anchor let down and hauled in, the stone laid on the cairn, step by step.
+    static void Heavy()
+    {
+        Directory.CreateDirectory(folder);
+        Camp();
+        var find = CampLifeCheck.Nearest(Food.Twigs);
+        Stand(find + new Vector3(-0.9f, 0, -0.9f), find);
+        Object.FindAnyObjectByType<Trees>().Spawn();
+        Play(0.1f);
+        for (int i = 0; i < 7; i++) { int k = i; Look($"마른 가지 줍기 {(k + 1) * 0.35f:0.00}초", () => Play(0.35f, use: k == 0)); }
+        Loads(true);
+    }
+
+    static void Loads(bool steps)
+    {
         Run(() =>
         {
             Away();
@@ -304,12 +434,13 @@ public static partial class HandsCheck
             foreach (string part in new[] { "body", "ground" }) if (typeof(Rower).GetField(part, Own) is { } f && f.GetValue(rower) == null) f.SetValue(rower, player.GetComponent(f.FieldType));
             var act = typeof(Rower).GetNestedType("Act", Own);
             float t = 0;
-            void Row(float seconds) { for (float s = 0; s < seconds; s += Dt) { Set(rower, "t", t += Dt); boat.Tick(Dt); Call(rower, Of<object>(rower, "act").ToString() switch { "Walk" => "Haul", "Push" => "Push", _ => "Climb" }, Dt); Chore(rower, Dt); } }
+            void Row(float seconds) { for (float s = 0; s < seconds; s += Dt) { Set(rower, "t", t += Dt); boat.Tick(Dt); Call(rower, Of<object>(rower, "act").ToString() switch { "Walk" => "Haul", "Push" => "Push", _ => "Climb" }, Dt); cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); Chore(rower, Dt); } }
             Look("배 밀기", () =>
             {
                 player.transform.position = boat.home.position + (player.transform.position - boat.home.position).normalized * 2; Call(rower, "Approach"); Row(1);
                 Set(rower, "act", Enum.Parse(act, "Push")); t = 0; Row(0.8f);
             });
+            if (steps) for (int i = 0; i < 2; i++) Look("배 밀기 (이어서)", () => Row(0.8f));
             Look("배에 오르기", () => { Call(rower, "Board"); t = 0; Row(1); });
         });
         Run(() =>
@@ -320,12 +451,32 @@ public static partial class HandsCheck
             Set(anchor, "rower", rower);
             for (int i = 0; i < 60; i++) { boat.Tick(Dt); Call(rower, "Sit", Dt); hands.Draw(Dt); }
             cam.transform.localRotation = Quaternion.Euler(20, 0, 0);
-            Look("닻 내리기 (0.2초 뒤)", () => { anchor.Drop(); for (int i = 0; i < 12; i++) { boat.Tick(Dt); anchor.Tick(Dt, default); hands.Draw(Dt); } });
+            anchor.Begin(camper);
+            void Hold(float seconds) { for (float s = 0; s < seconds - 1e-4f; s += Dt) { boat.Tick(Dt); Call(rower, "Sit", Dt); cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); Chore(anchor, Dt); } }
+            player.GetComponent<Walker>().Pitch = 20;
+            if (!steps) { Look("닻 내리기", () => { anchor.Use(null); Hold(1); }); }
+            else
+            {
+                for (int i = 0; i < 8; i++) { int k = i; Look($"닻 내리기 {(k + 1) * 0.25f:0.00}초", () => { if (k == 0) anchor.Use(null); Hold(0.25f); }); }
+                Hold(6);
+                for (int i = 0; i < 12; i++) { int k = i; Look($"닻 올리기 {(k + 1) * 0.3f:0.0}초", () => { if (k == 0) anchor.Use(null); Hold(0.3f); }); }
+            }
             typeof(Rower).GetProperty("Under", Own).SetValue(null, null);
         });
+        Cairn(steps);
+    }
+
+    /// `Peak`: only the stone on the summit.
+    static void Peak() { Directory.CreateDirectory(folder); Cairn(true); }
+
+    static void Cairn(bool steps) =>
         Run(() =>
         {
             Away();
+            // As the builder puts it now; the saved world may still have it elsewhere.
+            Object.DestroyImmediate(Object.FindAnyObjectByType<SummitStone>());
+            WallBuilder.ground = GameObject.Find("Ground").GetComponent<Terrain>();
+            typeof(WallBuilder).GetMethod("Summit", Own).Invoke(null, new object[] { GameObject.Find("Ground").transform, player });
             var stone = Object.FindAnyObjectByType<SummitStone>();
             var side = Holds.Flat(stone.place.position - new Vector3(Sites.Summit.x, stone.place.position.y, Sites.Summit.y), Vector3.right);
             var at = stone.place.position + side * 0.75f; at.y = Ground(at) + 0.05f;
@@ -334,7 +485,7 @@ public static partial class HandsCheck
             cam.transform.localRotation = Quaternion.Euler(28, 0, 0);
             Call(player.GetComponent<Walker>(), "Awake"); Call(stone, "Start");
             stone.Begin();
-            Look("정상에 돌 얹기", () => { for (int i = 0; i < 50; i++) stone.Lay(1 / 30f); });
+            if (steps) for (int i = 0; i < 8; i++) Look($"정상에 돌 얹기 {(i + 1) * 0.4f:0.0}초", () => { for (int k = 0; k < 12; k++) stone.Lay(1 / 30f); });
+            else Look("정상에 돌 얹기", () => { for (int i = 0; i < 50; i++) stone.Lay(1 / 30f); });
         });
-    }
 }

@@ -237,8 +237,8 @@ if 'models' in args:
     distances('rodrest', join('rodrest', parts), (3000, 800, 180))
     # Three pieces for the pile and the fire, lying along y with the heart to the left of the origin as before.
     for k, (span, R, L, kind) in enumerate(((1.5, .112, .40, (0, 1)), (2.05, .088, .42, (1, 3)), (1.12, .124, .38, (3, 0)))): distances(f'split_{k}', cleft(f'split_{k}', 5 + k, span, Stem(20 + k, R, L, .05, .04, k % 2), 90, 46, 26, kind, 0, (-R * .55, 0, 0)), (4200, 1000, 160))
-    distances('round', whole('round', Stem(31, .107, .34, .03, .035, 1), 150, 110, (1, 2)), (6000, 1300, 200))
-    distances('half', cleft('half', 9, math.pi, Stem(31, .107, .34, .03, .035, 1), 90, 80, 44, (1, 2)), (4500, 1000, 160))
+    distances('round', whole('round', Stem(31, .107, .34, .03, .035, 1), 150, 110, (0, 1)), (6000, 1300, 200))
+    distances('half', cleft('half', 9, math.pi, Stem(31, .107, .34, .03, .035, 1), 90, 80, 44, (0, 1)), (4500, 1000, 160))
     print('WOOD MODELS', flush=True)
 
 if 'models' in args or 'crane' in args[:args.index('look') if 'look' in args else None]:

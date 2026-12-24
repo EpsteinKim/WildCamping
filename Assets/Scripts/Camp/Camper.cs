@@ -572,10 +572,14 @@ public class Camper : MonoBehaviour
         // Steam and smoke rise from it and lean away from the cook.
         steam.transform.position = middle + Vector3.up * half + Vector3.ProjectOnPlane(middle - eye.position, Vector3.up).normalized * 0.04f;
         var rate = steam.emission;
-        rate.rateOverTime = cooking ? Cooking.Steam * 16 + Cooking.Smoke * 24 : 0;
+        // The steam thickens as the side below comes to the turn, and a dark thread of smoke rises when it is about to burn: by night that is what one
+        // sees from the seat (HotStone's plume does the same on the stone).
+        var below = downLeft ? Cooking.Left : Cooking.Right;
+        float turnSteam = Mathf.InverseLerp(0.35f, 0.75f, below.Cooked) * (1 - Mathf.InverseLerp(1.0f, 1.25f, below.Brown)), burnSmoke = Mathf.InverseLerp(1.05f, 1.35f, below.Brown);
+        rate.rateOverTime = cooking ? Cooking.Steam * 16 + Cooking.Smoke * 24 + turnSteam * 12 + burnSmoke * 16 : 0;
         var look = steam.main;
-        float grey = Mathf.Lerp(0.9f, 0.45f, Cooking.Smoke);
-        look.startColor = new Color(grey, grey, grey, 0.3f * Cooking.Steam + 0.4f * Cooking.Smoke);
+        float grey = Mathf.Lerp(0.9f, 0.4f, Mathf.Max(Cooking.Smoke, burnSmoke));
+        look.startColor = new Color(grey, grey, grey, Mathf.Clamp01(0.3f * Cooking.Steam + 0.4f * Cooking.Smoke + 0.25f * turnSteam + 0.35f * burnSmoke));
         Hiss(cooking ? Cooking.Sizzle : 0);
 
         if (meal >= MealSeconds) Finish();

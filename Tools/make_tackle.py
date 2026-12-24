@@ -247,27 +247,29 @@ def spoon_paint(outside):
             px, py = (i + .5 * (k % 2)) * step_ + r.normal(0, .34), k * step_ * .87 + r.normal(0, .34); far = np.minimum(far, ((z - px) ** 2 + (x - py) ** 2) * r.uniform(.7, 1.45))
     # Twice as deep as real: the game's metal mirrors a plain sky, no dark bank for each facet to catch.
     dent = far / 4.2 * (1 if outside else .8); rim = np.array([half(min(max(q, 0), 1)) * 1000 for q in z[0] / (L * 1000)])[None] - np.abs(x)
-    rim = np.minimum(rim, np.minimum(z, 55 - z)); cloud, fine = P((22, 30), 11), P((2, 2.4), 12); lump = P((5, 6), 13) * .6 + P((2, 2.4), 14) * .4
-    base = (.86, .64, .30) if outside else (.84, .83, .80); col = np.ones((H, ACROSS, 3)) * base; tarnish = np.clip(.38 + cloud * .35 + lump * .2 + (.6 - far) * .3, 0, 1)  # it stays in the bowls, the ridges are rubbed bright
-    col = over(col, (.50, .30, .12) if outside else (.55, .50, .42), tarnish * .4); metal = np.ones_like(U); smooth = .90 - tarnish * .12 + fine * .02; h = dent.copy()
+    rim = np.minimum(rim, np.minimum(z, 55 - z)); inner = step(.15, .7, rim); dent = dent * inner + .1 * (1 - inner)  # the edge is ground smooth: dented, it was a broken white line
+    cloud, fine = P((22, 30), 11), P((2, 2.4), 12); lump = P((5, 6), 13) * .6 + P((2, 2.4), 14) * .4
+    base = (.95, .87, .62) if outside else (.84, .83, .80); col = np.ones((H, ACROSS, 3)) * base; tarnish = np.clip(.38 + cloud * .35 + lump * .2 + (.6 - far) * .3, 0, 1)  # it stays in the bowls, the ridges are rubbed bright
+    col = over(col, (.62, .44, .22) if outside else (.55, .50, .42), tarnish * .4); metal = np.ones_like(U); smooth = .90 - tarnish * .12 + fine * .02; h = dent.copy()
     lines = P((1.1, 34), 15); smooth -= np.clip(lines - .45, 0, 1) * .25
     if outside:  # clear red lacquer over one half, the metal shining through it, gone at the rim, round the holes and here and there on a ridge
         side = step(-.12, .12, x - .5 * np.sin(z / 9.) + .1); holes = np.minimum(np.hypot(z - 3.4, x), np.hypot(z - 51.6, x))
-        worn = lump * .45 + np.exp(-np.maximum(rim, 0) / .55) * 1.05 + np.exp(-np.maximum(holes - 1.2, 0) / .7) * .8 + np.clip(far - .75, 0, .6) * .75
+        worn = lump * .45 * (1 - .8 * np.exp(-np.maximum(rim, 0) / .6)) + np.exp(-np.maximum(rim, 0) / .55) * 1.05 + np.exp(-np.maximum(holes - 1.2, 0) / .7) * .8 + np.clip(far - .75, 0, .6) * .75
         paint = side * (1 - step(.60, .66, worn)); lip_ = side * (1 - step(.50, .56, worn))
         col = over(col, (.62, .05, .05), paint); col *= (1 + paint * cloud * .10)[..., None]; smooth = np.where(paint > .5, .88 + cloud * .04, smooth); h += .05 * paint
-    return col, bumps(h, (mm, mm)), metal, smooth
+    return col, bumps(h, (mm, mm)), metal, smooth, 1 - .4 * inner  # the last: how much of the sky a dent sees round the blade's own normal (lures_b, bent normals); one that mirrors beside it is dark, as from a wooded bank
 
 d, n, m = np.ones((512, 512, 4)), np.ones((512, 512, 4)) * (.5, .5, 1, 1), np.ones((512, 512, 4)) * (0, 1, 1, .8)
 for rows, got in ((slice(0, 256), minnow_paint()), (slice(256, 384), spoon_paint(1)), (slice(384, 512), spoon_paint(0))):
-    d[rows, :, :3], n[rows, :, :3], m[rows, :, 0], m[rows, :, 3] = got
+    d[rows, :, :3], n[rows, :, :3], m[rows, :, 0], m[rows, :, 3] = got[:4]
+    if len(got) > 4: m[rows, :, 1] = got[4]
 yy, xx = np.mgrid[256:512, 400:512]; wood = slice(384, 512), slice(400, 512)
-d[wood][..., :3] = np.array((.17, .18, .13)) * (1 + noise((128, 112), (3, 20), 41) * .15)[..., None]; n[wood][..., :3] = (.5, .5, 1); m[wood][..., 0] = 0; m[wood][..., 3] = .4  # the ends at the joint, painted once
+d[wood][..., :3] = np.array((.17, .18, .13)) * (1 + noise((128, 112), (3, 20), 41) * .15)[..., None]; n[wood][..., :3] = (.5, .5, 1); m[wood][..., 0] = 0; m[wood][..., 1] = 1; m[wood][..., 3] = .4  # the ends at the joint, painted once
 box = slice(256, 384), slice(400, 512); v = 1 - (np.arange(256, 384) + .5) / 512; a = np.clip((v - .30) / .17, 0, 1); x = ((np.arange(400, 512) + .5) / 512 - .885) / 13.6 * 1000
 w = np.array([wide_lip(q) * 1000 for q in a])[:, None]; edge = np.minimum(w - np.abs(x)[None], (1.0 - a[:, None]) * 12.5)
 haze = noise((128, 112), (12, 14), 42) * .5 + noise((128, 112), (2, 9), 43) * .5
-d[box] = (.93, .90, .80, 0); d[box][..., 3] = .10 + .05 * haze + .17 * (1 - step(.05, .4, edge)); n[box][..., :3] = (.5, .5, 1); m[box][..., 0] = 0; m[box][..., 3] = .92 - .1 * np.clip(haze, 0, 1)
-png('lures_d', d); png('lures_n', n); png('lures_m', m)
+d[box] = (.93, .90, .80, 0); d[box][..., 3] = .10 + .05 * haze + .17 * (1 - step(.05, .4, edge)); n[box][..., :3] = (.5, .5, 1); m[box][..., 0] = 0; m[box][..., 1] = 1; m[box][..., 3] = .92 - .1 * np.clip(haze, 0, 1)
+png('lures_d', d); png('lures_n', n); png('lures_m', m); png('lures_b', np.ones((8, 8, 4)) * (.5, .5, 1, 1))
 
 # ---------------------------------------------------------------- the dry fly on a size 14 hook: tail, ribbed body, wings standing up, a full hackle
 s = Solid(); H = .011

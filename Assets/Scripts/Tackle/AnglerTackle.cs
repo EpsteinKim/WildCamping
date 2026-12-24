@@ -259,7 +259,11 @@ public partial class Angler
     Renderer[] spinning;
     Transform flyReel, flySpool, flyKnob, fly, lure, spoon, minnowLure;
     LineRenderer loose;
-    Material flyLine, flyBlank, lureBlank;
+    Material flyLine, flyLineStill, flyBlank, lureBlank;
+    /// The fly line's look: left out of the temporal upscaling while it flies (or the blending with earlier frames wiped out a loop crossing many
+    /// times its own width in a frame), in it while it lies or a fish is on. Left out, it was drawn at two thirds of the resolution with no edge
+    /// smoothing at all, and a line of two pixels fell into dashes, pale and green by turns, from the grip to the fish (03-rods-flytakefull).
+    Material FlyLineLook => Flying && cast != null && cast.Casting ? flyLine : flyLineStill;
     Matrix4x4 lastEye;
     Vector3 lastLure, lastStood;
     Quaternion lureTurn = Quaternion.identity;
@@ -289,6 +293,8 @@ public partial class Angler
         // The yellow that such lines are dyed in to be seen against forest, water and sky; ShowFly lets it shine by day.
         flyLine = Paint(rodSkin, lineYellow, 0.2f);
         flyLine.SetFloat("_EmissiveExposureWeight", 0);
+        flyLineStill = new Material(flyLine) { name = "Fly line, still" };
+        UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(flyLineStill);
         // In the air it crosses many times its own width in a frame, and the blending with earlier frames would wipe it out.
         // HDRP leaves only things out of that which it draws as transparent; the rod's material is one already (MirrorBuilder.AfterWater).
         flyLine.SetFloat("_ExcludeFromTUAndAA", 1);
@@ -323,7 +329,7 @@ public partial class Angler
                 ["gill"] = Wood(new Color(0.6f, 0.08f, 0.05f)), ["eyewhite"] = Wood(new Color(0.9f, 0.72f, 0.15f), 0.85f), ["pupil"] = Wood(new Color(0.02f, 0.02f, 0.02f), 0.9f),
                 ["lip"] = Paint(rodSkin, new Color(0.4f, 0.37f, 0.3f), 0.95f),
                 ["feather"] = feather, ["rib"] = Paint(whiteSkin, new Color(0.1f, 0.08f, 0.05f), 0.35f), ["wing"] = wingLook = Paint(whiteSkin, new Color(0.9f, 0.9f, 0.88f), 0.25f),
-                ["frame"] = Paint(rodSkin, new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), ["line"] = flyLine, ["grip"] = Paint(whiteSkin, new Color(0.32f, 0.2f, 0.11f), 0.5f),
+                ["frame"] = Paint(rodSkin, new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), ["line"] = flyLineStill, ["grip"] = Paint(whiteSkin, new Color(0.32f, 0.2f, 0.11f), 0.5f),
             };
             wingLook.SetFloat("_EmissiveExposureWeight", 0);
             Piece("flyreel", flyReel, looks);
@@ -372,7 +378,7 @@ public partial class Angler
         else
         {
             Transform Disc(Material m, float x, float wide, float thick) => Shape(PrimitiveType.Cylinder, m, flyReel, new Vector3(0, x, 0), new Vector3(wide, thick, wide), 0);
-            Disc(steel, 0.013f, 0.076f, 0.0016f); Disc(steel, -0.013f, 0.076f, 0.0016f); Disc(flyLine, 0, 0.062f, 0.012f); Disc(rodSkin, 0, 0.02f, 0.018f);
+            Disc(steel, 0.013f, 0.076f, 0.0016f); Disc(steel, -0.013f, 0.076f, 0.0016f); Disc(flyLineStill, 0, 0.062f, 0.012f); Disc(rodSkin, 0, 0.02f, 0.018f);
             Shape(PrimitiveType.Cube, steel, rod, new Vector3(0, -0.013f, 0.02f), new Vector3(0.008f, 0.012f, 0.05f), 0).SetParent(flyReel, true);
             Shape(PrimitiveType.Cylinder, rodSkin, flySpool, new Vector3(0.026f, -0.022f, 0), new Vector3(0.009f, 0.008f, 0.009f), 0);
             Part("Hook", Tube.Hook(0.011f), steel, fly);
@@ -400,7 +406,7 @@ public partial class Angler
         indicator.gameObject.SetActive(false);
         Bounce.On(indicator);
         loose = new GameObject("Loose line").AddComponent<LineRenderer>();
-        loose.sharedMaterial = flyLine;
+        loose.sharedMaterial = flyLineStill;
         loose.shadowCastingMode = ShadowCastingMode.Off;
         loose.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
         loose.positionCount = 26;
@@ -467,7 +473,7 @@ public partial class Angler
             foreach (var t in new[] { flyReel, flyGrip, spinGuides, flyGuides }) if (t) t.gameObject.SetActive(false);
             beam = null; // its length and guides are the new rod's
         }
-        line.sharedMaterial = Way == Tackle.Fly ? flyLine : lineSkin;
+        line.sharedMaterial = Way == Tackle.Fly ? flyLineStill : lineSkin;
         fly.gameObject.SetActive(inHand && Way == Tackle.Fly);
         loose.gameObject.SetActive(inHand && Way == Tackle.Fly);
         lure.gameObject.SetActive(inHand && Way == Tackle.Lure && !Bare);
@@ -1187,9 +1193,9 @@ public partial class Angler
         if (Mathf.Abs(lit - flyLit) > 0.01f)
         {
             flyLit = lit;
-            flyLine.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.06f, 0.55f, lit));
+            foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.06f, 0.55f, lit));
             // Dyed pale, it still stood out at 19:30 as the brightest thing about: darker with the light, as the pale pebbles are.
-            flyLine.SetColor("_BaseColor", lineYellow * Mathf.Lerp(0.75f, 1, Mathf.Sqrt(sunUp))); // at 0.4 and no light of its own it was gone at 19:30
+            foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_BaseColor", lineYellow * Mathf.Lerp(0.75f, 1, Mathf.Sqrt(sunUp))); // at 0.4 and no light of its own it was gone at 19:30
         }
         // Thicker than the float's line, as it is, down to a leader that is hardly there.
         float far = Vector3.Distance(eye.position, cast.Fly);

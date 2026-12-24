@@ -10,7 +10,26 @@ public class FoamLane : MonoBehaviour
     Material skin;
     float shown = -1;
 
-    void OnEnable() { here = this; skin = GetComponent<Renderer>().material; }
+    // Where hands, legs, a hull or a fish are in it, the scum is pushed aside, and closes again slowly behind them.
+    // A row's picture slides off its strip, whose edges are clear: no shader of its own, and the rest of the lane stays.
+    const float Clear = 1.8f, Whole = 3.2f;
+    Angler angler;
+    Mesh mesh;
+    Vector3[] at;
+    Vector2[] uv, slid;
+    float[] gone;
+    bool parted;
+
+    void OnEnable()
+    {
+        here = this;
+        skin = GetComponent<Renderer>().material;
+        if (mesh) return;
+        mesh = GetComponent<MeshFilter>().mesh;
+        mesh.MarkDynamic();
+        (at, uv, slid, gone) = (mesh.vertices, mesh.uv, mesh.uv, new float[mesh.vertexCount]);
+        angler = FindAnyObjectByType<Angler>();
+    }
     void OnDisable() { if (here == this) here = null; }
 
     /// 0 calm, 1 an ordinary afternoon's wind or more.
@@ -34,16 +53,40 @@ public class FoamLane : MonoBehaviour
         return a + (b - a) * t;
     }
 
-    void Update()
+    void Update() => Tick(Time.deltaTime);
+
+    public void Tick(float dt)
     {
         // It thickens as the wind holds and thins when it drops; and it creeps along the shore.
         float want = Blow;
         if (Mathf.Abs(want - shown) > 0.02f)
         {
-            shown = Mathf.MoveTowards(shown < 0 ? want : shown, want, Time.deltaTime * 0.05f);
+            shown = Mathf.MoveTowards(shown < 0 ? want : shown, want, dt * 0.05f);
             var c = skin.GetColor("_BaseColor");
             skin.SetColor("_BaseColor", new Color(c.r, c.g, c.b, 0.6f * shown));
         }
         skin.SetTextureOffset("_BaseColorMap", new Vector2(Time.time * 0.004f, 0));
+        if (angler) Part(dt);
     }
+
+    void Part(float dt)
+    {
+        var body = angler.transform.position;
+        var fish = angler.Sim != null ? angler.Sim.FishPosition : default;
+        bool inIt = angler.Kneeling || body.y < 0, // the lake's level; a boat's floor lies 6 cm under it
+             led = angler.Sim != null && angler.Sim.Fish == FishState.Hooked && fish.y > -0.6f;
+        if (!inIt && !led && !parted) return;
+        parted = false;
+        for (int i = 0; i < at.Length; i++)
+        {
+            float near = Mathf.Min(inIt ? Flat(at[i] - body) : Whole, led ? Flat(at[i] - fish) : Whole);
+            float want = Mathf.SmoothStep(1, 0, Mathf.InverseLerp(Clear, Whole, near));
+            gone[i] = want > gone[i] ? Mathf.Min(want, gone[i] + dt * 2) : Mathf.Max(want, gone[i] - dt * 0.06f);
+            parted |= gone[i] > 0;
+            slid[i].y = uv[i].y - gone[i];
+        }
+        mesh.SetUVs(0, slid);
+    }
+
+    static float Flat(Vector3 v) => Mathf.Sqrt(v.x * v.x + v.z * v.z);
 }

@@ -168,6 +168,7 @@ public class Pot : MonoBehaviour
         {
             shownLevel = Level;
             broth.transform.localPosition = Vector3.up * Level;
+            steam.transform.localPosition = Vector3.up * (Level + 0.02f); // it leaves the water and rises out of the pot, not a cloud already over the rim
         }
         if (wet && near)
         {
@@ -198,7 +199,7 @@ public class Pot : MonoBehaviour
             var main = steam.main;
             main.startColor = new Color(0.92f, 0.93f, 0.95f, 0.12f + 0.25f * rise + 0.5f * thick);
             if (steamSize == Vector2.zero) steamSize = new Vector2(main.startSize.constantMin, main.startSize.constantMax);
-            main.startSize = new ParticleSystem.MinMaxCurve(steamSize.x * (1 + 1.2f * thick), steamSize.y * (1 + 1.2f * thick));
+            main.startSize = new ParticleSystem.MinMaxCurve(steamSize.x * (1 + 0.45f * thick), steamSize.y * (1 + 0.45f * thick)); // twice as large at the boil made a clump wider than the pot beside it
         }
         if (Mathf.Abs(Sim.Boil - sound) > 0.02f || Sim.Boil == 0 && sound > 0) Bubbling?.Invoke(sound = Sim.Boil);
     }
@@ -348,13 +349,19 @@ public class Pot : MonoBehaviour
     /// held "almost" until the fish had fallen apart, and "done" was never said. Herbs are named only when they keep the bowl waiting.
     public static string Line(StewSim sim)
     {
+        // Not done yet, it says first what one waits for, then (Kettle) the key.
+        if (sim.water < 0.05f || sim.pieces.Count == 0) return sim.Line() switch { "물이 데워지는 중" => "물이 끓기를 기다리세요", "데워지는 중" => "끓기를 기다리세요", var said => said };
         var fish = sim.pieces.Find(p => p.food == Food.Fish);
-        if (fish == null || sim.water < 0.05f) return sim.Line();
-        if (fish.cooked > 2.2f) return "생선이 너무 오래 끓어 풀어졌습니다";
-        var raw = sim.pieces.Find(p => p.cooked < 0.3f);
-        if (raw != null && raw != fish && fish.cooked >= 1) { var n = Name(raw.food); return $"생선은 익었고, 나중에 넣은 {n}{((n[^1] - 0xAC00) % 28 != 0 ? "이" : "가")} 덜 익음"; }
-        if (raw != null) return sim.temperature < 90 ? "덜 익음, 데워지는 중" : "덜 익음";
-        return fish.cooked < 1 ? "거의 익음" : "알맞게 익음, 그릇에 뜨세요";
+        float least = float.MaxValue, most = 0;
+        foreach (var p in sim.pieces) (least, most) = (Mathf.Min(least, p.cooked), Mathf.Max(most, p.cooked));
+        if ((fish?.cooked ?? most) > 2.2f) return fish != null ? "생선이 너무 오래 끓어 풀어졌습니다" : "너무 오래 끓어 풀어졌습니다";
+        if (least < 0.3f)
+        {
+            var raw = sim.pieces.Find(p => p.cooked < 0.3f);
+            if (fish != null && raw != fish && fish.cooked >= 1) { var n = Name(raw.food); return $"생선은 익었고, 나중에 넣은 {n}{((n[^1] - 0xAC00) % 28 != 0 ? "이" : "가")} 익기를 기다리세요"; }
+            return sim.temperature < 90 ? "끓기를 기다리세요, 아직 덜 익음" : fish != null ? "생선이 익기를 기다리세요" : "익기를 기다리세요";
+        }
+        return (fish?.cooked ?? least) < 1 ? "거의 익음, 조금 더 기다리세요" : "알맞게 익음, 그릇에 뜨세요";
     }
 
     static string Name(Food food) => food switch { Food.Mushroom => "버섯", Food.Garlic => "산마늘", Food.Berries => "베리", _ => "생선" };

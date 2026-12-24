@@ -32,6 +32,22 @@ public static class TreeCheck
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The shadow maps as the running game cuts them; the scene alone has four.
+    static HDShadowSettings Maps()
+    {
+        var maps = new GameObject("Shadow distance").AddComponent<Volume>();
+        (maps.priority, maps.profile) = (10, ScriptableObject.CreateInstance<VolumeProfile>());
+        var cut = maps.profile.Add<HDShadowSettings>();
+        cut.maxShadowDistance.Override(900);
+        cut.cascadeShadowSplitCount.Override(Settings.Cascades);
+        cut.cascadeShadowSplit0.Override(18f / 900);
+        return cut;
+    }
+
+    /// TackleCheck's strips of hands and rod with those maps, which the scene it opens does not have. Tools/unity.sh TreeCheck.RodNoon "TACKLE SEEN"
+    public static void RodNoon() { EditorSceneManager.sceneOpened += (_, _) => Maps(); TackleCheck.RodLureEyeNoon(); }
+    public static void RodDusk() { EditorSceneManager.sceneOpened += (_, _) => Maps(); TackleCheck.RodLureEyeDusk(); }
+
     /// Lines for eyes.txt, every 25 m along the paths from the camp where they run among trees: how many stand within 15 m comes first.
     static System.Collections.Generic.IEnumerable<string> Along(TerrainData land)
     {
@@ -51,13 +67,19 @@ public static class TreeCheck
         }
     }
 
+    /// The trees' prefabs, if a model or Forest.cs is newer: no built world needed.
+    static void Remake()
+    {
+        foreach (var name in new[] { "fir_a", "fir_b", "fir_c", "alder_a", "alder_b", "alder_c" })
+            if (new[] { $"Assets/Art/Trees/{name}.fbx", "Assets/Editor/Forest.cs" }.Any(f => File.GetLastWriteTime(f) > File.GetLastWriteTime($"Assets/World/{name}_look.prefab"))) Forest.Tree(name);
+        UnityEditor.AssetDatabase.SaveAssets();
+    }
+
     /// What a player sees of trees, grass and shore: Logs/trees/eyes.txt, five lines a run at most: name, hour, x, z, height above the ground, yaw, pitch (down is positive), lens.
     /// "name hour alder 40 5" looks from 5 m on the camp's side at the 40th of the light trees along the brook. "name hour fire 60 2" stands 2 m behind the lit campfire and looks past it at 60 degrees. Night before day, and reeds first: the picture before leaves traces. A line "+ alder_a x z size" stands a tree there. Trees whose model is newer than their prefab are made anew. The scene is not saved.
     public static void Eyes()
     {
-        foreach (var name in new[] { "fir_a", "fir_b", "fir_c", "alder_a", "alder_b", "alder_c" })
-            if (File.GetLastWriteTime($"Assets/Art/Trees/{name}.fbx") > File.GetLastWriteTime($"Assets/World/{name}_look.prefab")) Forest.Tree(name);
-        UnityEditor.AssetDatabase.SaveAssets();
+        Remake();
         Open();
         var lines = File.ReadAllLines("Logs/trees/eyes.txt").Where(l => l.Trim() != "").ToArray();
         foreach (var w in lines.Where(l => l[0] == '+').Select(l => l.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries)))
@@ -90,12 +112,7 @@ public static class TreeCheck
         var shallows = Object.FindAnyObjectByType<Shallows>();
         shallows.Sow();
         var grow = typeof(GroundCover).GetMethod("LateUpdate", hidden);
-        // The shadow maps as the running game cuts them; the scene alone has four.
-        var maps = new GameObject("Shadow distance").AddComponent<Volume>();
-        (maps.priority, maps.profile) = (10, ScriptableObject.CreateInstance<VolumeProfile>());
-        var cut = maps.profile.Add<HDShadowSettings>();
-        cut.maxShadowDistance.Override(900);
-        cut.cascadeShadowSplitCount.Override(Settings.Cascades);
+        var cut = Maps();
         bool failed = false;
         Application.logMessageReceived += (_, _, type) => failed |= type == LogType.Exception; // a picture that cannot be drawn fills the memory at each try
         if (lines.Contains("ways")) File.WriteAllLines("Logs/trees/ways.txt", Along(ground.terrainData));
@@ -145,7 +162,7 @@ public static class TreeCheck
                 Shader.SetGlobalVector("_Spell", new Vector4((float)(Day.Clock - spell.Start), spell.Long, spell.Strength, sky.Steam));
                 Debug.Log($"EYES rain {sky.Rain:0.00} wet {sky.Wet:0.00} puddles {sky.Puddles:0.00} sun {sky.Sun:0.000}");
             }
-            MirrorBuilder.Take(cam); // or at both edges of the picture the water mirrors bare sky instead of the mountains
+            MirrorBuilder.Keep(cam); // or at both edges of the picture the water mirrors bare sky instead of the mountains
             for (int i = 0; i < 26; i++)
             {
                 if (i % 10 == 0) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
@@ -161,9 +178,17 @@ public static class TreeCheck
                 if (failed) throw new System.Exception("not drawn: " + w[0]);
             }
             Shot(w[0], 1);
-            Debug.Log($"EYES {w[0]} at {cam.transform.position} {cam.transform.eulerAngles} eye set for {Light(cam):0.0} EV");
+            Debug.Log($"EYES {w[0]} at {cam.transform.position} {cam.transform.eulerAngles} eye set for {Light(cam):0.0} EV, sky's light {Sky(Vector3.up)} from above, {Sky(Vector3.down)} from below");
         }
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// The sky's soft light on a face turned that way, red green blue, before Day raises it.
+    static string Sky(Vector3 way)
+    {
+        var c = new Color[1];
+        RenderSettings.ambientProbe.Evaluate(new[] { way }, c);
+        return $"({c[0].r:0.####} {c[0].g:0.####} {c[0].b:0.####})";
     }
 
     /// The three places at noon, in the evening and under a full moon. Two runs, because pictures pile up in memory.
@@ -259,6 +284,84 @@ public static class TreeCheck
             File.WriteAllBytes($"{folder}/walk-{kind}.jpg", strip.EncodeToJPG(93));
             Debug.Log($"TREES walk {kind}: changes at {change:0} m, a step is {change * 0.03f:0.0} m");
         }
+        Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// Which tree jumps as one walks? Logs/trees/steps.txt: name, hour, x and z of the start and of the end, and a step in metres. Every 4 m the same view is drawn twice, with the levels as they were a step before and as they are: what differs is the jump alone.
+    /// The log names the worst; steps.jpg shows the ten worst, before above and after below.
+    public static void Steps()
+    {
+        var w = File.ReadAllText("Logs/trees/steps.txt").Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries);
+        var n = w.Skip(1).Take(6).Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        Remake();
+        Open();
+        Maps();
+        const int wide = 1600, high = 900, cell = 300;
+        cam.targetTexture = rt = new RenderTexture(wide, high, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.fieldOfView = 65;
+        cam.transform.SetParent(null);
+        var plain = cam.GetComponent<HDAdditionalCameraData>();
+        (plain.antialiasing, plain.allowDynamicResolution) = (HDAdditionalCameraData.AntialiasingMode.SubpixelMorphologicalAntiAliasing, false); // no ghosts of the other level
+        Object.FindAnyObjectByType<Day>().Show(n[0]);
+        Vector2 from = new(n[1], n[2]), to = new(n[3], n[4]);
+        Vector3 At(float metres) { var p = Vector2.MoveTowards(from, to, metres); return new Vector3(p.x, Mathf.Max(0, ground.SampleHeight(new Vector3(p.x, 0, p.y)) + Landscape.Bottom) + 1.65f, p.y); }
+        // 1.3: the second level, three tenths melted into the third.
+        float Level(LODGroup g, LOD[] l, Vector3 eye)
+        {
+            float size = g.size * g.transform.lossyScale.y * QualitySettings.lodBias / (2 * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2)), away = Vector3.Distance(eye, g.transform.TransformPoint(g.localReferencePoint));
+            int i = System.Array.FindIndex(l, k => size / away >= k.screenRelativeTransitionHeight);
+            if (i < 0) return l.Length;
+            float high = l[i].screenRelativeTransitionHeight, end = size / high, melt = end - size / (high + l[i].fadeTransitionWidth * ((i > 0 ? l[i - 1].screenRelativeTransitionHeight : 1) - high));
+            return i + (melt > 0 ? Mathf.Clamp01(1 - (end - away) / melt) : 0);
+        }
+        Texture2D Draw(int frames)
+        {
+            for (int i = 0; i < frames; i++) { if (i == 0) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate(); cam.Render(); }
+            RenderTexture.active = rt;
+            var t = new Texture2D(wide, high, TextureFormat.RGB24, false);
+            t.ReadPixels(new Rect(0, 0, wide, high), 0, 0);
+            RenderTexture.active = null;
+            return t;
+        }
+        var worst = new List<(float jump, string what, Color[] before, Color[] after)>();
+        var kinds = new Dictionary<string, (int count, float jump)>();
+        for (int k = 0; k <= 10; k++)
+        {
+            cam.transform.SetPositionAndRotation(At(k * 4), Quaternion.LookRotation(new Vector3(to.x - from.x, 0, to.y - from.y)));
+            trees.Spawn();
+            if (k == 0) { Object.DestroyImmediate(Draw(16)); continue; }
+            var all = trees.GetComponentsInChildren<LODGroup>().Select(g => (g, was: Level(g, g.GetLODs(), At(k * 4 - n[5])), now: Level(g, g.GetLODs(), At(k * 4)))).ToArray();
+            var back = At(k * 4) - At(k * 4 - n[5]); // the trees that much further off
+            foreach (var t in all) t.g.localReferencePoint += t.g.transform.InverseTransformVector(back);
+            var a = Draw(4);
+            foreach (var t in all) t.g.localReferencePoint -= t.g.transform.InverseTransformVector(back);
+            var b = Draw(4);
+            foreach (var t in all.Where(t => Mathf.Abs(t.was - t.now) > 0.01f))
+            {
+                var box = t.g.GetLODs()[0].renderers[0].bounds;
+                var ends = Enumerable.Range(0, 8).Select(i => cam.WorldToScreenPoint(box.center + Vector3.Scale(box.extents, new Vector3(i % 2 * 2 - 1, i / 2 % 2 * 2 - 1, i / 4 * 2 - 1)))).ToArray();
+                if (ends.Any(p => p.z < 1)) continue;
+                int x0 = (int)Mathf.Clamp(ends.Min(p => p.x), 0, wide), x1 = (int)Mathf.Clamp(ends.Max(p => p.x), 0, wide), y0 = (int)Mathf.Clamp(ends.Min(p => p.y), 0, high), y1 = (int)Mathf.Clamp(ends.Max(p => p.y), 0, high);
+                if (x1 - x0 < 8 || y1 - y0 < 12) continue;
+                Color[] pa = a.GetPixels(x0, y0, x1 - x0, y1 - y0), pb = b.GetPixels(x0, y0, x1 - x0, y1 - y0);
+                float jump = 0, share = 0;
+                for (int i = 0; i < pa.Length; i++) { float d = Mathf.Abs(pa[i].grayscale - pb[i].grayscale); jump += d; if (d > 0.08f) share++; }
+                string kind = $"{t.g.name.Split('(')[0]} {(int)t.was}>{(int)t.now}";
+                var sum = kinds.GetValueOrDefault(kind);
+                kinds[kind] = (sum.count + 1, sum.jump + jump);
+                if (worst.Count >= 10 && jump <= worst[^1].jump) continue;
+                int mx = Mathf.Clamp((x0 + x1 - cell) / 2, 0, wide - cell), my = Mathf.Clamp((y0 + y1) / 2 - cell, 0, high - 2 * cell);
+                worst.Add((jump, $"{kind} ({t.was:0.0} to {t.now:0.0}), {Vector3.Distance(cam.transform.position, t.g.transform.position):0} m off, {t.g.size * t.g.transform.lossyScale.y:0.0} m tall, {x1 - x0} x {y1 - y0} px, {share / pa.Length:P0} of them changed, light {pa.Average(c => c.grayscale):0.000} to {pb.Average(c => c.grayscale):0.000}", a.GetPixels(mx, my, cell, 2 * cell), b.GetPixels(mx, my, cell, 2 * cell)));
+                worst.Sort((x, y) => y.jump.CompareTo(x.jump));
+                if (worst.Count > 10) worst.RemoveAt(10);
+            }
+            if (k == 5) File.WriteAllBytes($"{folder}/{w[0]}-midway.jpg", b.EncodeToJPG(92));
+            Object.DestroyImmediate(a); Object.DestroyImmediate(b);
+        }
+        var sheet = new Texture2D(cell * 10, cell * 4, TextureFormat.RGB24, false);
+        for (int i = 0; i < worst.Count; i++) { sheet.SetPixels(i * cell, 2 * cell, cell, 2 * cell, worst[i].before); sheet.SetPixels(i * cell, 0, cell, 2 * cell, worst[i].after); Debug.Log($"STEP {i + 1}: {worst[i].jump:0} {worst[i].what}"); }
+        File.WriteAllBytes($"{folder}/{w[0]}-steps.jpg", sheet.EncodeToJPG(92));
+        foreach (var (kind, sum) in kinds.OrderByDescending(p => p.Value.jump)) Debug.Log($"STEP KIND {kind}: {sum.count} trees, {sum.jump:0} in all");
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
     }
 

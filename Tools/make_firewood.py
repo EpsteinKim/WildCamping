@@ -204,7 +204,7 @@ def worn(name, s, wood, moss):
     leaf = mix(np.broadcast_to(np.array((.066, .080, .017)), c.shape), np.array((.120, .126, .026)), ease(-1, 1.2, m(45, 38) + .5 * m(8, 8))); leaf = mix(leaf, np.array((.105, .074, .030)), ease(.7, 1.9, m(28, 24) - .8 * thick))   # and some of it is dry
     c = mix(c, leaf * np.clip(tone ** 1.35, .22, 2)[..., None], g)
     n = mix(take(B, 'n', u, v), wooden('n'), gone); n = over(n, bumps(-3.5 * blur(gone, 4, 4) + g * (1.5 + 4 * tall), MM)); k = mix(take(B, 'm', u, v), wooden('m'), gone); polish = np.exp(-((a - math.pi / 2) / .5) ** 2) * gone
-    save(name + '_d.jpg', srgb(c)); save(name + '_n.jpg', n); save(name + '_m.png', mask(np.clip((k[..., 1] - .4 * lip) * (1 - g * .6 * (1 - tall)), 0, 1), np.clip(k[..., 3] * (.55 + .45 * gone) + .2 * polish - .1 * g, .03, .5))); return blur(gone, 11, 9), blur(g * tall, 6, 6) * 1.6   # the edge of the bark is drawn by the normals: the grid of the log made petals of it
+    save(name + '_d.jpg', srgb(c)); save(name + '_n.jpg', n); save(name + '_m.png', mask(np.clip((k[..., 1] - .4 * lip) * (1 - g * .6 * (1 - tall)), 0, 1), .6 * np.clip(k[..., 3] * (.55 + .45 * gone) + .2 * polish - .1 * g, .05, .5))); return blur(gone, 11, 9), blur(g * tall, 6, 6) * 1.6   # the edge of the bark is drawn by the normals: the grid of the log made petals of it
 
 class Worn(Stem):
     def uv(s, a, t): return Stem.uv(s, a, t) if not getattr(s, 'own', None) else (a / TAU, t + .5)

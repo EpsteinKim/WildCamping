@@ -1,6 +1,7 @@
 """Blender: reeds, sedge, water lilies and pondweed with LODs, and the one picture they share.
 Sources: LeafSet022 of ambientcg.com (CC0, 2K-JPG) unpacked in a folder of its name; and in a folder `reeds` three photographs from Wikimedia Commons, CC0:
-leaves.jpg (New reeds at Broälven Nature Reserve 2, W.carter), plumes_1.jpg and plumes_2.jpg (20150316Phragmites australis1 and 2, AnRo0002).
+leaves.jpg (New reeds at Broälven Nature Reserve 2, W.carter), plumes_1.jpg and plumes_2.jpg (20150316Phragmites australis1 and 2, AnRo0002);
+and in a folder `lily` flower.jpg (Nymphaea alba (weiße Seerose), public domain), pads2.jpg and pads3.jpg (20170815Nymphaea alba1 and 20170623Nymphaea alba3, AnRo0002, CC0).
 blender --factory-startup -b -P Tools/make_shallows.py -- <folder with the sources> Assets/Art/Shallows"""
 import bpy, sys, os, math
 import numpy as np
@@ -103,33 +104,32 @@ full('straw', 1830, 8, np.dstack([p, np.ones_like(v)]).astype(np.float32))
 put('dead', 1560 + 136, 8, np.dstack([base.mean(-1, keepdims=True) * np.array([1.75, 1.42, .95]), np.ones_like(v)]).astype(np.float32))
 put('stalk', 1536, 8, np.dstack([base[:, :16] * np.array([.3, .27, .25]), np.ones_like(v[:, :16])]).astype(np.float32))
 
-# Lily pads: wavy rim, a notch to the middle, veins that fork on the way out, rust and bites of beetles.
+# Leaves of the white water lily, spread out of the photographs from their heart to the rim.
 def noise(shape, cells_, seed):
     r = np.random.default_rng(seed); g = r.random((cells_ + 2, cells_ + 2)).astype(np.float32)[..., None]
     y, x = np.meshgrid(np.linspace(0, cells_, shape), np.linspace(0, cells_, shape), indexing='ij')
     return sample(g, y, x)[..., 0]
+PADS = (('pads3', 2.7778, (172, 530), [(197, 612), (235, 600), (270, 580), (295, 550), (302, 520), (290, 490), (262, 465), (225, 448), (180, 441), (135, 443), (95, 452), (60, 472), (38, 500), (34, 530), (50, 562), (85, 590), (125, 608), (165, 616), (178, 610)], (.27, .35, .17)),
+        ('pads2', 3.3333, (690, 268), [(765, 370), (800, 345), (820, 300), (824, 260), (815, 215), (790, 175), (750, 148), (715, 138), (690, 140), (650, 143), (610, 160), (575, 190), (557, 225), (553, 265), (562, 305), (580, 335), (605, 362), (635, 374), (665, 366)], (.225, .335, .15)))  # the heart, and the rim from one side of the slit to the other
 for k in range(3):
     S = 640; y, x = np.meshgrid(np.linspace(-1, 1, S), np.linspace(-1, 1, S), indexing='ij')
-    r, a = np.hypot(x, y), np.arctan2(x, y)  # the notch opens towards +y
-    cloudy = noise(S, 5, 10 + k) * .6 + noise(S, 17, 20 + k) * .4; fine = noise(S, 90, 30 + k)
-    rim = .95 + .012 * np.sin(a * 7 + k) + .008 * np.sin(a * 13 + 2 * k)
-    notch = np.abs(a) > .10 + .16 * np.clip(r - .05, 0, 1) + .03 * np.sin(r * 9)
-    b = a * 11 / math.pi; near = np.abs(b - np.round(b)) * math.pi / 11 * r
-    fork = np.abs(np.abs(b - np.round(b)) - np.clip(r - .45, 0, 1) * .55) * math.pi / 11 * r
-    vein = np.maximum(np.exp(-(near / .006) ** 2) * np.clip(1.1 - r, 0, 1), np.exp(-(fork / .005) ** 2) * (r > .45) * .6)
-    green = np.array([[.23, .33, .09], [.18, .29, .08], [.36, .33, .11]][k])
-    p = green[None, None] * (.75 + .5 * cloudy + .18 * (fine - .5))[..., None]
-    p = p * (1 + .35 * vein[..., None]) + vein[..., None] * np.array([.03, .035, .01])
-    red = np.clip((r - .8) / .16, 0, 1) * (.35 + .5 * cloudy) + np.clip((noise(S, 24, 40 + k) - .8) / .08, 0, 1) * .7
-    p = p * (1 - red[..., None]) + np.array([.3, .14, .06]) * red[..., None]
-    bites = (noise(S, 13, 50 + k) > .93) & (r > .5)
-    relief = cloudy * 3 + vein * .8; gy, gx = np.gradient(relief); m = np.dstack([-gx * 4, -gy * 4, np.ones_like(gx)]); m /= np.linalg.norm(m, axis=-1, keepdims=True)
-    put(f'pad{k}', 8 + k * 656, 1060, np.dstack([p, (r < rim) & notch & ~bites]).astype(np.float32), np.dstack([m * .5 + .5, np.ones_like(r)]).astype(np.float32), 0)
-# Petal, white with a green foot.
-v, u = np.meshgrid(np.linspace(0, 1, 256), np.linspace(-1, 1, 128), indexing='ij')
-wide = np.sin(np.clip(v, 0, 1) ** .75 * math.pi) ** .6 * .9 + .03
-p = np.stack([.86 - .25 * (1 - v) ** 6, .86 - .1 * (1 - v) ** 6, .8 - .4 * (1 - v) ** 4], -1) * (.94 + .06 * np.cos(u * 14))[..., None]
-put('petal', 1560, 8, np.dstack([p, np.abs(u) < wide]).astype(np.float32))
+    r, a = np.hypot(x, y), np.arctan2(x, y); name, scale, heart, edge, tone = PADS[k % 2]; pic = picture(f'{src}/lily/{name}.jpg')[::-1]  # the slit opens towards +y
+    rim = .955 + .010 * np.sin(a * 7 + k) + .007 * np.sin(a * 13 + 2 * k); slit = .035 + .07 * np.clip(r - .05, 0, 1) + .015 * np.sin(r * 9)
+    ex, ey = along(edge, np.clip(((a % math.tau) - slit) / (math.tau - 2 * slit), 0, 1)); out_ = np.minimum(r / rim, 1) * .95
+    p = sample(pic, (heart[1] + (ey - heart[1]) * out_) * scale, (heart[0] + (ex - heart[0]) * out_) * scale)[..., :3]; lum = p @ grey; broad = soft(soft(lum, 101, 0), 101, 1)
+    fine = np.clip(lum / broad, .55, 1.5); tint = p / lum[..., None]; tint = np.clip(tint / tint[r < .9].mean(0), .6, 1.6); p = np.array(tone) * (fine * (broad / broad[r < .9].mean()) ** .3)[..., None] * tint ** .7  # the sun's shine and the sky's go, veins and spots stay
+    if k == 2:  # an old leaf, as in old.jpg: yellow, brown from the rim inwards
+        cloudy = noise(S, 5, 12) * .6 + noise(S, 17, 22) * .4; gone = np.clip((r + cloudy * .55 - 1.1) / .1, 0, 1)[..., None]; p = (np.array([.45, .385, .14]) * (1 - gone) + np.array([.2, .135, .08]) * gone) * fine[..., None]
+    gy, gx = np.gradient(soft(soft(fine, 5, 0), 5, 1) * 3); m = np.dstack([-gx * 4, -gy * 4, np.ones_like(gx)]); m /= np.linalg.norm(m, axis=-1, keepdims=True)
+    put(f'pad{k}', 8 + k * 656, 1060, np.dstack([p, (r < rim) & (np.abs(a) > slit)]).astype(np.float32), np.dstack([m * .5 + .5, np.ones_like(r)]).astype(np.float32), 0)
+# Petals from rim to rim, as the reed's leaves; the mesh gives them their shape. The sepals of a bud are the same, green. The yellow heart as it is.
+pic = picture(f'{src}/lily/flower.jpg')[::-1]
+for k, sides in enumerate((([(735, 250), (748, 195), (790, 150), (850, 115), (903, 86)], [(900, 310), (926, 250), (938, 190), (930, 140), (905, 86)]), ([(1000, 508), (1080, 540), (1150, 595), (1190, 650), (1203, 682)], [(950, 692), (1000, 703), (1080, 708), (1150, 702), (1201, 690)]))):
+    t, v = np.linspace(0, .97, 256)[:, None], np.linspace(.04, .96, 48)[None]; (ax, ay), (bx, by) = (along([(q[0] * 1.3653, q[1] * 1.3653) for q in side], t) for side in sides)
+    p = sample(pic, ay * (1 - v) + by * v, ax * (1 - v) + bx * v)[..., :3]; lum = p @ grey; p = p / lum[..., None] * (.8 * (lum / lum.mean()) ** .6)[..., None]; p = p * (1 - .12 * np.abs(np.linspace(-1, 1, 48))[None, :, None] ** 3)
+    full(f'petal{k}', 1568 + k * 64, 8, np.dstack([p, np.ones_like(lum)]).astype(np.float32))
+    if k: full('sepal', 1568, 280, np.dstack([p * np.array([.42, .46, .27]), np.ones_like(lum)]).astype(np.float32))
+y, x = np.meshgrid(np.linspace(-1, 1, 128), np.linspace(-1, 1, 128), indexing='ij'); p = sample(pic, (500 + y * 132) * 1.3653, (700 + x * 132) * 1.3653); p[..., :3] *= .95; p[..., 3] = np.hypot(x, y) < .97 + .03 * np.sin(np.arctan2(x, y) * 15); put('heart', 1560, 560, p)
 
 def save(name, a, fmt):
     j = bpy.data.images.new('o', a.shape[1], a.shape[0], alpha=True); j.pixels.foreach_set(np.clip(a, 0, 1).astype(np.float32).ravel())
@@ -152,17 +152,18 @@ class Mesh:
                 self.points.append(p + a * s); self.uv.append((u, w0 + (w1 - w0) * (v0 + (v1 - v0) * t))); self.roots.append(root); self.normals.append(m)
         for i in range(len(spine) - 1):
             k = first + i * 2; self.faces += [(k, k + 1, k + 3), (k, k + 3, k + 2)]
-    def leaf(self, pts, half, cell, root, twist=0., lift=.35):
+    def leaf(self, pts, half, cell, root, twist=0., lift=.35, form=((0, .1, .25, .55, .8, 1), (.5, .85, 1, .8, .45, 0))):
         """A leaf along `pts` that is widest a quarter of the way out and ends in a point; `twist` turns it over on its way."""
         u0, v0, u1, v1 = cells[cell]; first, n = len(self.points), len(pts) - 1
         for i, p in enumerate(pts):
             t = i / n; d = (pts[min(i + 1, n)] - pts[max(i - 1, 0)]).normalized(); a = Vector((-d.y, d.x, 0)); a = (a.normalized() if a.length > 1e-4 else Vector((1, 0, 0))); a = Quaternion(d, twist * t) @ a
-            m = a.cross(d); m = -m if m.z < 0 else m; m = (m * (1 - lift) + Vector((0, 0, lift))).normalized(); w = half * (np.interp(t, (0, .1, .25, .55, .8, 1), (.5, .85, 1, .8, .45, 0)) if n > 1 else 1.25)
+            m = a.cross(d); m = -m if m.z < 0 else m; m = (m * (1 - lift) + Vector((0, 0, lift))).normalized(); w = half * (np.interp(t, *form) if n > 1 else 1.25)
             for s, u in (((0, (u0 + u1) / 2),) if i == n else ((-1, u0), (1, u1))): self.points.append(p + a * w * s); self.uv.append((u, v0 + (v1 - v0) * t)); self.roots.append(root); self.normals.append(m)
         for i in range(n):
             k = first + i * 2; self.faces += [(k, k + 1, k + 2)] if i == n - 1 else [(k, k + 1, k + 3), (k, k + 3, k + 2)]
     def make(self, name):
-        m = bpy.data.meshes.new(name); m.from_pydata(self.points, [], self.faces)
+        turned = lambda f: (self.points[f[1]] - self.points[f[0]]).cross(self.points[f[2]] - self.points[f[0]]).dot(sum((self.normals[i] for i in f), Vector())) < 0  # the game turns the normal of a face seen from behind: wound the wrong way, leaves were lit from below
+        m = bpy.data.meshes.new(name); m.from_pydata(self.points, [], [f[::-1] if turned(f) else f for f in self.faces])
         a, b = m.uv_layers.new(name='UVMap'), m.uv_layers.new(name='Root')
         for l in m.loops: a.data[l.index].uv = self.uv[l.vertex_index]; b.data[l.index].uv = self.roots[l.vertex_index]
         m.materials.append(bpy.data.materials.get('shallows') or bpy.data.materials.new('shallows'))
@@ -240,20 +241,26 @@ def spread(r, count, reach, gap):
         if len(spots) == count: break
     return spots
 
+PETAL = (0, .3, .6, .85, 1), (.45, .85, 1, .62, 0)
 def lily(seed, level):
     r = np.random.default_rng(seed); m = Mesh()
     for i, (x, y, s) in enumerate(spread(r, 17, .85, .1)):
         q = r.random(5); at = Vector((x, y, 0)); lifted = q[0] < .16
-        disc(m, at, .15 * s, q[1] * 6.28, f'pad{(0, 1, 0, 1, 2)[i % 5]}', (q[2] * 6.28, .3 if lifted else .03), (3, 1, 1)[level], (18, 10, 6)[level], .005 + .003 * (i % 3) + (.035 if lifted else 0), cup=.08 * q[3] if level == 0 else 0)
+        disc(m, at, .15 * s, q[1] * 6.28, f'pad{2 if i == 7 else i % 2}', (q[2] * 6.28, .14 if lifted else .03), (3, 1, 1)[level], (18, 10, 6)[level], .005 + .003 * (i % 3) + (.018 if lifted else 0), cup=.05 + .06 * q[3] if level == 0 else 0)
         if level == 0:  # the stalk, seen through clear water
             foot = at * .35 + Vector((0, 0, -.95)); m.strip([foot.lerp(at, t ** 1.6) * 1 + Vector((0, 0, 0)) if t < 1 else at for t in np.linspace(0, 1, 6)], [Vector((.0022, .0022, 0))] * 6, 'stalk', root_of(at))
-    if seed % 2 == 0 and level < 2:
-        at = Vector((.12, -.08, .035))
-        for ring, (n_, e, size) in enumerate(((5, .25, .034), (6, .7, .032), (5, 1.15, .024))):
-            if level and ring == 1: continue
+    if level == 2: return m
+    if seed % 2 == 0:  # open: three rings of pointed petals about a yellow heart, 13 cm across, flat on the water
+        at = Vector((.12, -.08, .018))
+        for ring, (n_, e, size) in enumerate(((8, .1, .066), (7, .5, .058), (5, .9, .046)) if level == 0 else ((7, .15, .066), (5, .7, .054))):
             for i in range(n_):
-                way = flat(i * 6.28 / n_ + ring * .5); pts = curve(at + way * .004, way, size, e, -.5, (3, 2)[level]); side = Vector((-way.y, way.x, 0))
-                m.strip(pts, [side * size * .36] * len(pts), 'petal', root_of(at), lift=.6)
+                q = r.random(3); way = flat((i + .25 * q[0]) * 6.28 / n_ + ring * .5); long = size * (.9 + .2 * q[1])
+                m.leaf(curve(at + way * .006 + Vector((0, 0, ring * .003)), way, long, e + .15 * q[2], -.45, (3, 2)[level]), long * .24, f'petal{i % 2}', root_of(at), lift=.6, form=PETAL)
+        disc(m, at + Vector((0, 0, .012)), .017, 0, 'heart', (0, 0), 1, (8, 4)[level], cup=.35)
+    else:  # still shut
+        at = Vector((-.1, .16, -.005)); lean = flat(2.) * .012
+        for i in range(4): way = flat(i * 1.57 + .3); m.leaf([at + way * w + lean * z * 12 + Vector((0, 0, z)) for w, z in (((.004, 0), (.017, .022), (.013, .045), (.001, .068)) if level == 0 else ((.004, 0), (.016, .03), (.001, .068)))], .0155, 'sepal', root_of(at), lift=.2, form=PETAL)
+        if level == 0: [m.leaf([at + flat(i * 2.1) * w + lean * z * 12 + Vector((0, 0, z)) for w, z in ((.004, .01), (.012, .04), (.001, .073))], .012, 'petal0', root_of(at), lift=.2, form=PETAL) for i in range(3)]
     return m
 
 def pondweed(seed, level):

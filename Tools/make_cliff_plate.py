@@ -40,9 +40,11 @@ def rim(i):
         to = side * np.cos(a) + up * np.sin(a)
         for s in (.01, .02, .035, .05, .07, .1, .14):
             d = looks[i, 3:] + to * s; k = np.linalg.norm(d); h = rock.ray_cast(Vector(looks[i, :3]), Vector(d / k), 30)
-            if h[2] is not None and abs(h[3] - far[i]) < .15: found.append(np.array(h[0]) + to * .012); wide.append(s); break
-    if len(found) < 7 or np.sort(wide)[-3] < .02: return None
-    return np.array(found) + way[i] * .025
+            if h[2] is not None and abs(h[3] - far[i]) < .25: found.append(np.array(h[0]) + to * .012); wide.append(s); break
+        else: found.append(None)   # a long slit runs on that way: the next piece takes over there
+    if len(wide) < 6 or np.sort(wide)[-3] < .02: return None
+    deep = np.mean([(k - looks[i, :3]) @ way[i] for k in found if k is not None])
+    return np.array([looks[i, :3] + looks[i, 3:] / far[i] * deep + (side * np.cos(a) + up * np.sin(a)) * .14 if k is None else k for a, k in zip(np.arange(8) * np.pi / 4, found)]) + way[i] * .025
 go, leak = see(rock, n); print('PLATE into the dark anywhere', leak.sum()); rims = {i: k for i in np.flatnonzero(leak) if (k := rim(i)) is not None}; leak[:] = False; leak[list(rims)] = True; q = (looks[:, :3] + looks[:, 3:])[leak]; print('PLATE looks', len(looks), 'into a slit', leak.sum(), 'places', len(np.unique(np.round(q / .3), axis=0)), flush=True)
 V, F = [], []
 # First every open edge by such a hole that lies in front of another sheet is drawn on to it, and a little through it. From behind it would stick out of the face in splinters.
@@ -74,12 +76,31 @@ for turn in range(4):
     left = np.flatnonzero(leak & now()[1]); _, one = np.unique(np.round((looks[left, :3] + looks[left, 3:]) / .12), axis=0, return_index=True)
     for i in left[one]: k = len(V); m = len(rims[i]); V += [rims[i].mean(0) + way[i] * .03, *rims[i]]; F += [(k, k + 1 + j, k + 1 + (j + 1) % m) for j in range(m)]
     print('PLATE holes left', len(left), 'pieces', len(one), 'triangles taken out', clear(), flush=True)
+def seam(eye, fwd, up, ys, xs, step, reach):
+    """A slit as the climber sees it, along the points xs, ys of a picture 640 by 360 with 65 degrees from top to bottom: rim is joined to rim, in front of the turned-up back of a sheet between them."""
+    eye, fwd, up = np.array(eye), np.array(fwd), np.array(up); side = np.cross(fwd, up); row = []; k = len(V)
+    for y in np.arange(ys[0], ys[-1], step):
+        line = []
+        for x in np.linspace(-reach, reach, 31):
+            d = fwd + (side * (np.interp(y, ys, xs) + x - 320) + up * (180 - y)) / 180 * np.tan(np.radians(32.5)); d /= np.linalg.norm(d); h = rock.ray_cast(Vector(eye), Vector(d), 9); line.append((d, h[3] or 9, h[2] is not None and n[h[2]] @ d > 0))
+        far_ = np.array([k_[1] for k_ in line]); turned = np.array([k_[2] for k_ in line]); r = l = c = int(np.argmax(turned * 9 + far_))   # the back of a sheet, or else the deepest place
+        while r < len(line) - 1 and (turned[r] or far_[r] > far_[c] - .07): r += 1
+        while l > 0 and (turned[l] or far_[l] > far_[r] + .06): l -= 1
+        deep = min((far_[l] + far_[r]) / 2, far_[l:r + 1][turned[l:r + 1]].min(initial=9) - .012) + rng.normal() * .004
+        row.append([eye + line[max(l - 1, 0)][0] * (far_[l] + .012), eye + line[l][0] * deep, eye + line[r][0] * deep, eye + line[min(r + 1, len(line) - 1)][0] * (far_[r] + .012)])
+    V.extend(q for w in row for q in w)
+    for j in range(len(row) - 1):
+        for i in (0, 1, 2): a = k + 4 * j + i; F.extend([(a, a + 4, a + 5), (a, a + 5, a + 1)])
+    print('PLATE seam', 6 * (len(row) - 1), 'triangles')
+# From the eye of a beginner on the first holds (HandsCheck `Down` and `Sleeves`): under the left hand, and over the head.
+seam((-2.0204, 1.0483, 1.9149), (.0242, .3431, -.9390), (.0645, .9368, .3439), (66, 75, 110, 175, 235, 300, 340, 360), (165, 165, 188, 230, 290, 342, 372, 372), 8, 30)
+seam((-2.2671, 1.2493, 2.0220), (-.1642, .6229, .7649), (.1937, -.7399, .6442), (288, 294, 339, 345), (226, 230, 262, 266), 3, 15)
 go2, leak2 = now(); used = sorted({a for q in F for a in q}); new = {a: k for k, a in enumerate(used)}; V = np.array(V)[used]; F = [[new[a] for a in q] for q in F]
 print('PLATE', len(F), 'triangles; into a slit now', (leak2 & leak).sum(), '; good rock now behind a plate', round(100 * ((go2 < go - .03) & ~leak).sum() / (~leak).sum(), 3), '%', flush=True)
 if 'only' in sys.argv: sys.exit()
 for o in lods[:2]:   # from where the third level is shown no slit is seen
-    me = bpy.data.meshes.new('plate'); me.from_pydata(V.tolist(), [], F); me.polygons.foreach_set('use_smooth', np.ones(len(F), bool)); me.uv_layers.new(name=o.data.uv_layers.active.name)   # no picture of its own: only the valley's rock, hence red .02; at 0 Rock.hlsl takes it for the north face, whose pictures this material lacks
-    c = me.color_attributes.new(name=o.data.color_attributes[0].name, type=o.data.color_attributes[0].data_type, domain=o.data.color_attributes[0].domain); c.data.foreach_set('color', np.tile(np.array((.02, .3, 1, 0), np.float32), len(c.data)))
+    me = bpy.data.meshes.new('plate'); me.from_pydata(V.tolist(), [], F); me.polygons.foreach_set('use_smooth', np.ones(len(F), bool)); me.uv_layers.new(name=o.data.uv_layers.active.name)   # no picture of its own: only the valley's rock, hence red .02 (at 0 Rock.hlsl takes it for the north face, whose pictures this material lacks) and green .62 (lower, earth and moss gather on it as in a hollow, and it is as black as the slit was)
+    c = me.color_attributes.new(name=o.data.color_attributes[0].name, type=o.data.color_attributes[0].data_type, domain=o.data.color_attributes[0].domain); c.data.foreach_set('color', np.tile(np.array((.02, .62, 1, 0), np.float32), len(c.data)))
     for m in o.data.materials: me.materials.append(m)
     p = bpy.data.objects.new('plate', me); bpy.context.scene.collection.objects.link(p); bpy.ops.object.select_all(action='DESELECT'); p.select_set(True); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.join()
 bpy.ops.object.select_all(action='DESELECT')

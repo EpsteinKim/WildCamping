@@ -1,5 +1,5 @@
 """Blender: the camp's wood: bark, sawn ends and split faces, then the firewood, the rounds, the chopping block and the log to sit on.
-Tools/blender.sh --factory-startup -b -P Tools/make_firewood.py -- <Poly Haven folder of Tools/camp/fetch.py> Assets/Art/Camp [pictures] [models] [look <folder>]
+Tools/blender.sh --factory-startup -b -P Tools/make_firewood.py -- <Poly Haven folder of Tools/camp/fetch.py> Assets/Art/Camp [pictures] [models] [crane] [look <folder>]
 Bark is Poly Haven's pine_bark (CC0) at half its size, as on a young tree; sawn ends and split faces are drawn here. `rings` holds four ends: grey, seasoned, fresh, stained."""
 import sys, os, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'camp'))
@@ -227,14 +227,6 @@ if 'models' in args:
     for v in m.vertices:
         if v.co.y > .24: d = math.hypot(v.co.x, v.co.z) / .195; v.co.y -= .006 * math.exp(-(d / .55) ** 2)   # hollowed by the blows
     move(o, Matrix.Translation((0, 0, .12)) @ Matrix.Rotation(math.pi / 2, 4, 'X')); distances('block', o, (6500, 1500, 220))
-    # The crane over the fire: a forked stick, a long pole weighted at its butt, and a hook with notches. The tip of the pole is above the origin, the pole comes from +x.
-    tip, fork = Vector((0, 0, 1.18)), Vector((.86, 0, .92)); butt = fork + (fork - tip) * 1.16; butt.z = .035
-    line = [tip.lerp(butt, t) + Vector((-.05, 0, 0)) * (1 - t) + Vector((0, .02 * math.sin(t * 7), .03 * math.sin(t * math.pi))) for t in np.linspace(0, 1, 9)]
-    parts = branch(line, .0125, .0245, 4, 16, 7) + branch([(.865, .004, -.22), (.857, .002, .1), (.866, -.004, .45), (.862, .0, .72), (.868, .032, .85), (.873, .058, .95), (.878, .068, 1.03)], .0215, .0125, 9, 16, 4) + branch([(.862, .004, .66), (.864, -.012, .76), (.868, -.037, .87), (.866, -.056, .97), (.872, -.06, 1.05)], .0155, .011, 14, 14, 1)
-    distances('crane', join('crane', parts), (4200, 1100, 240))
-    parts = branch([(.004 * math.sin(t * 9), .006 * math.sin(t * 5), t * .66) for t in np.linspace(0, 1, 8)], .0078, .009, 21, 14, 3, tile=.3) + branch([(0, 0, .016), (.012, 0, .003), (.029, 0, .009), (.038, 0, .032)], .0082, .0045, 22, 12, 0, tile=.3)
-    for k in range(6): parts.append(tube([(.0015, .0065, .06 + k * .1), (.0065, .0070, .07 + k * .1), (.0125, .0070, .079 + k * .1)], [.0058, .0046, .0022], 8, 'split', None, .5))
-    distances('hanger', join('hanger', parts), (2600, 700, 160))
     # What the rods lean on (TackleBuilder.Rest): two forked sticks driven into the ground 0.95 m apart and a bar in their forks, its middle 1.02 m up. The bar lies in the forks, not through them.
     high_, parts = 1.02, []
     for k, (e, lean, one, two) in enumerate(((-1, .035, .12, .075), (1, -.02, .085, .11))):
@@ -248,6 +240,27 @@ if 'models' in args:
     distances('round', whole('round', Stem(31, .107, .34, .03, .035, 1), 150, 110, (1, 2)), (6000, 1300, 200))
     distances('half', cleft('half', 9, math.pi, Stem(31, .107, .34, .03, .035, 1), 90, 80, 44, (1, 2)), (4500, 1000, 160))
     print('WOOD MODELS', flush=True)
+
+if 'models' in args or 'crane' in args[:args.index('look') if 'look' in args else None]:
+    # Smoke and heat have been at it for many evenings: the points' red is what they leave of the wood's colour (Wet.hlsl, _SOOT).
+    def sooted(name, o, counts, left):
+        lods = [thinned(o, name, n) for n in counts]; bpy.data.objects.remove(o)
+        for l in lods:
+            c = l.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
+            for v, k in zip(l.data.vertices, c.data): x = min(1, max(.05, left(v.co, v.normal) * (1 + .5 * perlin.noise(v.co * 14) + .35 * perlin.noise(v.co * 45)))); k.color = (x, x, x, 1)
+        export(name, lods, colors_type='LINEAR')
+    def over(p, n):   # black over the flames, on the side to them longer; brown at the fork, bare where the pole meets the ground
+        way = Vector((0, 0, .3)) - p; off = math.hypot(p.x, p.y) - .3 * n.dot(way.normalized()); return .06 + .94 * float(ease(.35, 1.5, off)) ** 1.3
+    hook = lambda p, n: .05 + .16 * float(ease(.15, .66, p.z)) ** 1.5
+    # The crane over the fire: a forked stick, a long pole weighted at its butt, and a hook with notches. The tip of the pole is above the origin, the pole comes from +x.
+    tip, fork = Vector((0, 0, 1.18)), Vector((.86, 0, .92)); butt = fork + (fork - tip) * 1.16; butt.z = .035
+    line = [tip.lerp(butt, t) + Vector((-.05, 0, 0)) * (1 - t) + Vector((0, .02 * math.sin(t * 7), .03 * math.sin(t * math.pi))) for t in np.linspace(0, 1, 9)]
+    parts = branch(line, .0125, .0245, 4, 16, 7, end=None) + branch([(.865, .004, -.22), (.857, .002, .1), (.866, -.004, .45), (.862, .0, .72), (.868, .032, .85), (.873, .058, .95), (.878, .068, 1.03)], .0215, .0125, 9, 16, 4, end=None) + branch([(.862, .004, .66), (.864, -.012, .76), (.868, -.037, .87), (.866, -.056, .97), (.872, -.06, 1.05)], .0155, .011, 14, 14, 1, end=None)
+    sooted('crane', join('crane', parts), (4200, 1100, 240), over)
+    parts = branch([(.004 * math.sin(t * 9), .006 * math.sin(t * 5), t * .66) for t in np.linspace(0, 1, 8)], .0078, .009, 21, 14, 3, tile=.3, end=None) + branch([(0, 0, .016), (.012, 0, .003), (.029, 0, .009), (.038, 0, .032)], .0082, .0045, 22, 12, 0, tile=.3, end=None)
+    for k in range(6): parts.append(tube([(.0015, .0065, .06 + k * .1), (.0065, .0070, .07 + k * .1), (.0125, .0070, .079 + k * .1)], [.0058, .0046, .0022], 8, 'pole', None, .5))
+    sooted('hanger', join('hanger', parts), (2600, 700, 160), hook)
+    print('CRANE DONE', flush=True)
 
 if 'look' in args:
     clean(); [bpy.data.meshes.remove(m) for m in list(bpy.data.meshes)]; folder = args[args.index('look') + 1]; names = [a for a in args[args.index('look') + 2:]] or ['split_0', 'split_1', 'split_2', 'round', 'half', 'seat', 'block', 'crane']; sky(power=4.2)

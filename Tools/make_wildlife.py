@@ -417,14 +417,14 @@ def raptor():
 def seat(s, high=.165):
     """A hare at rest: rump down on flat hind feet, fore legs straight under the chest. Turns about X, in the plane of y and z."""
     J = {n: np.array(j[0])[1:] for n, j in s.joints.items()}; spin = lambda a, v: np.array([v[0] * math.cos(a) - v[1] * math.sin(a), v[0] * math.sin(a) + v[1] * math.cos(a)])
-    lean = {'pelvis': -26, 'spine1': -22, 'spine2': -12, 'chest': 0, 'neck': -10, 'head': 2, 'nose': 2, 'tail': -30}
-    at, a = {}, {n: math.radians(v) for n, v in lean.items()}; toes = lambda n: (lambda p: p[np.argmax(np.linalg.norm(p, axis=1))])(s.p[s.w[n] > .8][:, 1:] - J[n]); down = np.array([-.3, -.954])
+    lean = {'pelvis': -34, 'spine1': -30, 'spine2': -20, 'chest': -6, 'neck': -14, 'head': 0, 'nose': 0, 'tail': -30}
+    at, a = {}, {n: math.radians(v) for n, v in lean.items()}; toes = lambda n: (lambda p: p[np.argmax(np.linalg.norm(p, axis=1))])(s.p[s.w[n] > .8][:, 1:] - J[n]); down = np.array([-.20, -.980])
     for n in s.order():
         if n[:3] == 'ear': continue
         q = s.joints[n][2]; at[n] = J[n] if q is None else at[q] + spin(a[q], J[n] - J[q])
         if n[:-1] in ('hip', 'arm'):  # two bones reach for the ground, the joint between them points forward (knee) or back (elbow)
             mid, end = ('knee', 'hock') if n[:-1] == 'hip' else ('elbow', 'hand'); mid += n[-1]; end += n[-1]; ground = J['pelvis'][1] - high
-            to = np.array([at[n][0] + .006, ground + .020]) if mid[0] == 'k' else np.array([at[n][0] - .002, ground + np.hypot(*toes(end)) * .954])
+            to = np.array([at[n][0] + .006, ground + .020]) if mid[0] == 'k' else np.array([at[n][0] - .040, ground + np.hypot(*toes(end)) * .980])
             one, two = J[mid] - J[n], J[end] - J[mid]; l, m = np.hypot(*one), np.hypot(*two); way = to - at[n]; d = min(np.hypot(*way), (l + m) * .995); way = way / np.hypot(*way)
             bend = math.acos(np.clip((l * l + d * d - m * m) / (2 * l * d), -1, 1)) * (-1 if mid[0] == 'k' else 1); first = spin(bend, way); k = at[n] + first * l; second = at[n] + way * d - k
             turn = lambda v, w: math.atan2(v[0] * w[1] - v[1] * w[0], v @ w); a[n], a[mid] = turn(one, first), turn(two, second)
@@ -463,7 +463,7 @@ def hare():
     s, _ = rigged('rabbit', lambda n: part.get(n.rsplit('_', 1)[0]), Matrix.Identity(3) * .0195, clips={f'run{k}': k * 1.04 for k in range(10)}, root='Root_M_02')
     s.turn(Matrix.Identity(3), (0, s.p[:, 1].mean(), s.p[:, 2].min()))
     V = lambda x, y, z: Vector((x, y, z)); ease = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
-    longer = {'neck': V(0, -.008, .008), 'head': V(0, -.016, .014)}
+    longer = {'spine1': V(0, -.012, 0), 'spine2': V(0, -.024, .002), 'chest': V(0, -.024, .002), 'neck': V(0, -.008, .008), 'head': V(0, -.016, .014)}   # a hare is long in the back
     for q in 'LR': longer.update({'elbow' + q: V(0, 0, -.026), 'hand' + q: V(0, 0, -.034), 'knee' + q: V(0, -.012, -.014), 'hock' + q: V(0, .016, -.03), 'paw' + q: V(0, -.02, 0)})
     s.bend({}, longer)
     skull = sum(s.w[n] for n in ('head', 'nose', 'earL', 'earR', 'earmidL', 'earmidR')); eye = s.joints['head'][0].y - .062

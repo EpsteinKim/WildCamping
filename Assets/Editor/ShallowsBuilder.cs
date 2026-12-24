@@ -258,7 +258,7 @@ public static class ShallowsBuilder
         var m = Forest.Surface(name, picture, card ? null : "shallows_n.jpg", true, Art, "WildCamping/Shallows");
         foreach (var k in new[] { "_WATER_PAD", "_WATER_WEED" }) if (k == moves) m.EnableKeyword(k); else m.DisableKeyword(k);
         m.SetFloat("_Smoothness", moves == "_WATER_PAD" ? 0.3f : 0.25f);
-        m.SetColor("_BaseColor", moves == "_WATER_WEED" ? new Color(0.8f, 0.83f, 0.5f) : new Color(0.82f, 0.82f, name.StartsWith("shallows_reed") ? 1 : 0.74f)); // reed is a grey, bluish green: 0.72 as much blue as green in photographs, 0.5 here without this
+        m.SetColor("_BaseColor", moves == "_WATER_WEED" ? new Color(0.8f, 0.83f, 0.5f) : name.StartsWith("shallows_reed") ? new Color(0.76f, 0.82f, 0.84f) : new Color(0.82f, 0.82f, 0.74f)); // in photographs of reeds 0.87 as much red as green and 0.70 as much blue
         m.SetFloat("_Thickness", 0.7f); // under the open sky, as grass (SkyShare.hlsl): as needles they got a wood's light
         EditorUtility.SetDirty(m);
         return m;

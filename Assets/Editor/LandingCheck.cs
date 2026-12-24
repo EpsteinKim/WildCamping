@@ -1042,6 +1042,10 @@ public static class LandingCheck
         for (int k = 0; k < 90; k++) for (int i = 0; i < hung.Count; i++) hung[i].Hang(at + Vector3.up * 0.75f + Quaternion.Euler(0, i * 120, 0) * Vector3.forward * 0.1f, cam.transform.position, 1 / 60f, 0.03f);
         cam.transform.LookAt(at + Vector3.up * 0.5f);
         Shot("stringer-lifted", 24, 45);
+        // Half through the surface, snout up, as one is drawn out: its fins are both under the water and in the air.
+        for (int k = 0; k < 90; k++) for (int i = 0; i < hung.Count; i++) hung[i].Hang(at + Vector3.up * 0.16f + Quaternion.Euler(0, i * 120, 0) * Vector3.forward * 0.16f, cam.transform.position, 1 / 60f, 0.03f);
+        cam.transform.LookAt(at);
+        Shot("surface", 24, 35);
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
@@ -1053,13 +1057,14 @@ public static class LandingCheck
         var fire = camper.fire;
         if (!fire.cook) fire.cook = CampBuilder.CookLight(fire.transform);
         var smoke = Object.FindObjectsByType<ParticleSystem>();
+        Land("무지개송어", 0.8f, 3); Shot("night-hand", 24);
         // The fire comes to the shore: from the water only does a fish come to the hand, and it is gone again when he is put elsewhere.
         var ahead = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
         var hearth = player.transform.position + Quaternion.Euler(0, -105, 0) * ahead * 1.4f; hearth.y = Ground(hearth); fire.transform.position = hearth; // beside him, a little behind: straight ahead it lights only the far side of what he holds
         fire.Begin(); fire.Light();
         for (int i = 0; i < 3; i++) { var log = Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], fire.Coals + Vector3.up * 0.4f, Quaternion.identity); if (!fire.Feed(log.transform)) Object.DestroyImmediate(log); }
         for (int i = 0; i < 900; i++) { fire.Tick(1 / 30f); foreach (var p in smoke) p.Simulate(1 / 30f, true, false); }
-        foreach (var (kind, kg) in new[] { ("뱀장어", 0.8f), ("무지개송어", 0.8f) }) { Land(kind, kg, 3); Shot("fire-hand-" + Species.Of(kind).model, 24); }
+        foreach (var (kind, kg) in new[] { ("뱀장어", 0.8f), ("쏘가리", 0.9f) }) { Land(kind, kg, 3); Shot("fire-hand-" + Species.Of(kind).model, 24); }
 
         Shader.SetGlobalTexture("_Grain", fire.grain); Shader.SetGlobalTexture("_Crisp", fire.crisp ? fire.crisp : CampBuilder.Crisp()); Shader.SetGlobalTexture("_Char", fire.charred);
         camper.roasts = CampBuilder.Roasts(); BodyBuilder.Roasts(camper, angler);

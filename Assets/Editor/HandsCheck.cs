@@ -207,7 +207,7 @@ public static partial class HandsCheck
     {
         (Wide, High, Columns) = (1280, 720, 2);
         rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        foreach (var (kind, kg) in new[] { ("피라미", 0.08f), ("붕어", 0.15f), ("산천어", 0.2f), ("무지개송어", 0.4f) }) { Land(kind, kg); Step(3); Near(angler.Cradle, null, 34); Step(6); }
+        foreach (var (kind, kg) in new[] { ("피라미", 0.03f), ("붕어", 0.15f), ("산천어", 0.2f), ("무지개송어", 0.4f) }) { Land(kind, kg); Step(3); Near(angler.Cradle, null, 34); Step(6); }
         Sheet("seat-close");
         (Wide, High, Columns) = (800, 600, 4);
     });

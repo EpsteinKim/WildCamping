@@ -321,7 +321,11 @@ public class Climber : MonoBehaviour
         bool reaching = Sim.Limbs[0].State == LimbState.Reaching || Sim.Limbs[1].State == LimbState.Reaching;
         bool low = easing > 0 && Sim.Low;
         if (low && Sim.Hips.y < top - 0.4f) Hint.Done("climb down");
+        // Told to rest on an edge too shallow for it, one waits until the hands open: a second of that, and it says so instead.
+        wearing = Mathf.Clamp01(wearing + (reaching || Sim.Limbs[0].Rests && Sim.Limbs[1].Rests ? -dt : dt));
+        if (wearing is 0 or 1) shallow = wearing == 1;
         if (!reaching && low) Hint.Offer("E  내려서기");
+        else if (strength < 0.35f && shallow) Hint.Offer("이 턱은 얕아 쉬어도 팔 힘이 빠진다. 더 깊고 넓은 턱으로 손을 옮기세요");
         else if (strength < 0.35f && !Hint.Told("rested")) Hint.Offer("팔 힘이 거의 없다. 깊은 턱에 두 손을 걸고, 움직이지 말고 쉬세요");
         else if (!reaching && !Hint.Told("climb hand")) Hint.Offer("왼쪽 버튼을 누른 채 더 높은 턱을 바라보고, 놓으면 왼손이 잡습니다.  오른쪽 버튼  오른손");
         else if (!reaching && !Hint.Told("climb rise")) Hint.Offer("W를 누르고 있으면 몸이 올라간다. 그러면 더 높은 턱에 손이 닿습니다");
@@ -341,6 +345,8 @@ public class Climber : MonoBehaviour
         if (climbed > 3) Hint.While("climb feet", "발은 저절로 따라온다. Shift 와 버튼으로 발을 직접 디디면 팔이 덜 지칩니다");
         if (climbed > 16) Hint.While("climb lean", "A D  옆으로 기울이기   내려갈 때는 S로 몸을 낮추고 낮은 턱을 잡습니다. 바닥이 가까우면 E  내려서기");
     }
+    float wearing; // seconds the hands have hung where they do not rest, up to one
+    bool shallow;
     bool tired, both, over; // both: the two hands held out at once; over: the edge, onto a ledge or the top
 
     /// Why the hands came off, and what to do the next time.

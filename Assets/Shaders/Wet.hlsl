@@ -8,7 +8,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     LitSurface(input, V, posInput, surfaceData, builtinData);
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     float3 was = max(surfaceData.baseColor, 0.02);
-#ifdef _TWIGS
+#if defined(_TWIGS) || defined(_SOOT)
     surfaceData.baseColor *= input.color.r;
     // The old reflecting band on the poles by the tarn's path (0.05: PlacesBuilder.Poles). It sends the lantern's light back to where it came from, so whoever carries the lamp sees it from afar; from the side, and by any other light, it is a dull strip.
     UNITY_BRANCH if (abs(_Thickness - 0.05) < 0.01 && input.color.g > 0.5)
@@ -21,6 +21,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         // Near by it would be a lamp itself: the 60 holds it down.
         builtinData.emissiveColor += float3(1, 0.66, 0.3) * (_Lantern.w * 8 / (far2 + 60) * back * back * sqrt(saturate(dot(surfaceData.normalWS, lamp) / sqrt(far2))) * lerp(0.25, 1, worn));
     }
+#endif
+#ifdef _SOOT
+    // What smoke has blackened is dull (the crane over the fire, Tools/make_firewood.py). Not under _TWIGS: a mesh without a second UV hands it the first, and it took the poles for branches.
+    surfaceData.perceptualSmoothness *= input.color.r;
+    surfaceData.metallic = saturate(1 - 2 * input.color.r); // no metal: this alone takes away the 4 % that anything else mirrors, by which a black hook a hand above the flames shone white
 #endif
     UNITY_BRANCH if (_Wetness > 0)
     {

@@ -232,7 +232,7 @@ public class Hands : MonoBehaviour
         var goal = eye.InverseTransformPoint(made.Wrist);
         float way = Vector3.Distance(from.Wrist, goal);
         bool toLine = angler.LeftToFish && !angler.InHand; // to a fish that hangs there: unhurried, and slow at the end
-        crossed = Mathf.Min(1, crossed + dt / ((0.39f + 0.81f * way) * (toLine ? 1.1f : angler.LeftToFish && angler.TailFirst ? 0.42f : angler.Sim.Fish == FishState.Hooked || angler.Casting || angler.LeftToFish || job is Job.Fit or Job.Net or Job.Held ? 0.6f : 1)));
+        crossed = Mathf.Min(1, crossed + dt / Mathf.Max(angler.Kneeling ? 3.5f * way : 0, (0.39f + 0.81f * way) * (toLine ? 1.1f : angler.LeftToFish && angler.TailFirst ? 0.42f : angler.Sim.Fish == FishState.Hooked || angler.Casting || angler.LeftToFish || job is Job.Fit or Job.Net or Job.Held ? 0.6f : 1))); // water brakes a hand: a third of a second to its own width
         angler.Grasped = job is Job.Water or Job.Neck && crossed >= 1;
         angler.Poled = job == Job.Net && crossed > 0.8f;
         float t = Mathf.SmoothStep(0, 1, Mathf.Pow(crossed, toLine ? 0.7f : 0.924f)), late = Mathf.SmoothStep(0, 1, crossed * 1.25f - 0.25f), open = Mathf.Sin(Mathf.PI * Mathf.Pow(crossed, 1.6f));
@@ -437,7 +437,7 @@ public class Hands : MonoBehaviour
     void Under(HandPose to, int side)
     {
         var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
-        Vector3 snout = angler.Kneeling ? Vector3.ProjectOnPlane(angler.Heading, Vector3.up).normalized : angler.Heading, head = snout;
+        Vector3 snout = angler.Kneeling ? Vector3.ProjectOnPlane(angler.StaysHeld ? angler.Caught.forward : angler.Heading, Vector3.up).normalized : angler.Heading, head = snout;
         float open = angler.Opened;
         var size = angler.BellySize;
         // The fingers go on as the forearm comes, from the hip ahead: across the body, so that the tail stays clear of the sleeve.
@@ -445,7 +445,7 @@ public class Hands : MonoBehaviour
         // With the fish, but never on its side; one that hangs on the line is taken round the middle from the hand's own side.
         float hangs = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.4f, 0.9f, Mathf.Abs(head.y))), on = 1 - hangs, length = angler.Caught.localScale.z;
         var up = Vector3.ProjectOnPlane(Vector3.Slerp(Vector3.RotateTowards(Vector3.up, angler.Caught.up, 0.35f, 0), level * new Vector3(-0.9f * side, 0.1f, -0.35f), hangs), head).normalized;
-        if (Vector3.Dot(Vector3.Cross(head, -up) * -side, fingers) < 0) head = -head;
+        if (!angler.StaysHeld && Vector3.Dot(Vector3.Cross(head, -up) * -side, fingers) < 0) head = -head;
         if (hangs > 0)
         {
             Grips.Palm(to, side, size.x);

@@ -555,7 +555,7 @@ public static class TarnBuilder
         return go;
     }
 
-    static Material Local(Material stone) => Of(stone, "tarn_", new Color(0.6f, 0.54f, 0.5f)); // the walls and the ground up here are brown: grey-green and twice as bright they had been carried there from somewhere else
+    static Material Local(Material stone) => Of(stone, "tarn_", new Color(0.59f, 0.555f, 0.51f)); // the walls and the ground up here are brown: grey-green and twice as bright they had been carried there from somewhere else
 
     /// The forest's stone in the colour of the rock of a place.
     internal static Material Of(Material stone, string place, Color colour)
@@ -577,7 +577,9 @@ public static class TarnBuilder
     {
         var ledges = WallBuilder.Ways.SelectMany(w => w.Zip(w.Skip(1), (a, b) => (a: new Vector2(a.x, a.z), b: new Vector2(b.x, b.z)))).Where(s => s.a.x < Land.North.x - 60).ToArray();
         bool Ledge(Vector2 p, float room) => ledges.Any(s => (p - Vector2.Lerp(s.a, s.b, Mathf.Clamp01(Vector2.Dot(p - s.a, s.b - s.a) / Mathf.Max(0.01f, (s.b - s.a).sqrMagnitude)))).magnitude < 2 + room);
-        bool Open(Vector2 p, float room) => (p - Camp).magnitude > 5 + room && steps.All(s => (new Vector2(s.x, s.z) - p).magnitude > Half + 0.6f + room) && !Ledge(p, room);
+        // On the brink of a drop, half of it over nothing, a large one hung there as if glued on: the ground under it may not bend away.
+        bool Brink(Vector2 p, float size) => size > 0.5f && Enumerable.Range(0, 4).Any(i => { var d = new Vector2(Mathf.Sin(i * Mathf.PI / 4), Mathf.Cos(i * Mathf.PI / 4)) * (1.2f * size); return Y(p.x, p.y) - (Y(p.x + d.x, p.y + d.y) + Y(p.x - d.x, p.y - d.y)) / 2 > 0.35f * size; });
+        bool Open(Vector2 p, float room) => !Brink(p, room) && (p - Camp).magnitude > 5 + room && steps.All(s => (new Vector2(s.x, s.z) - p).magnitude > Half + 0.6f + room) && !Ledge(p, room);
         bool Beach(Vector2 p) => Vector2.Dot((p - Tarn.Centre).normalized, ToCamp) > 0.86f;
         // Blocks from the headwall crowd the mountain's side; small ones line the rest. The gravel by the camp stays free for feet and float.
         int put = 0;
@@ -634,7 +636,8 @@ public static class TarnBuilder
                 var q = s.foot + s.Right * R(-0.5f, 0.5f) * s.Wide + s.into * (k == 3 ? s.Depth + R(1.5f, 4) : R(-5, -0.8f));
                 var p = new Vector2(q.x, q.z);
                 float size = 0.35f + Mathf.Pow(R(0, 1), 2.5f) * 2.4f;
-                if (!Open(p, size) || Tongue(p) > 0.3f || Steep(p) > 46 || k == 3 && Fixed(steps, p)) continue;
+                if (Fixed(steps, p)) size = Mathf.Min(size, 0.25f * Vector3.Dot(s.foot - q, s.into)); // the large ones rolled furthest; k = 3 lies above the wall: none
+                if (!Open(p, size) || Tongue(p) > 0.3f || Steep(p) > 46 || size <= 0) continue;
                 Stone(root, p, size, 0.25f);
                 fallen++;
             }

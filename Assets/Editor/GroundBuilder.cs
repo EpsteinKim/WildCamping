@@ -265,8 +265,8 @@ public static class GroundBuilder
                 float slope = rise.magnitude, here = about[z, x];
                 if (here is < 0.004f or > 0.4f || slope is < 0.08f or > 0.6f || Up(x, z) is < 20 or > 700) continue;
                 int ux = Mathf.RoundToInt(rise.x / slope * 12 / cell), uz = Mathf.RoundToInt(rise.y / slope * 12 / cell);
-                if (about[z + uz, x + ux] - about[z - uz, x - ux] < 0.02f + here * 0.6f || Any(0, 1) > (here > 0.05f ? 0.3f : 0.1f)) continue;
-                float big = 0.5f + Mathf.Pow(Any(0, 1), 3) * (here > 0.05f ? 2.6f : 1.3f);
+                if (about[z + uz, x + ux] - about[z - uz, x - ux] < 0.02f + here * 0.6f || Any(0, 1) > (here > 0.05f ? 0.16f : 0.05f)) continue;
+                float big = 0.2f + Mathf.Pow(Any(0, 1), 3) * (here > 0.05f ? 1.2f : 0.5f); // the models are three metres long
                 stands.Add(new TreeInstance { position = new Vector3((x + Any(-2, 2)) / (n - 1), 0, (z + Any(-2, 2)) / (n - 1)), prototypeIndex = 5 + dice.Next(13), rotation = Any(0, 6.28f), widthScale = big, heightScale = big * Any(0.8f, 1.1f), color = Color.white, lightmapColor = Color.white });
                 blocks++;
             }

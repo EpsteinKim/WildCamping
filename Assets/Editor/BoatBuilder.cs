@@ -152,7 +152,7 @@ public static class BoatBuilder
     {
         var ring = Model(Places + "firering.fbx", root, n => World + n + ".mat");
         ring.name = "Island ring";
-        ring.transform.position = On(Ring, 0.01f);
+        ring.transform.SetPositionAndRotation(On(Ring, 0.01f), PlacesBuilder.Lie(ground, Ring) * Quaternion.Euler(0, 140, 0));
         Lods(ring, 0.3f, 0.1f, 0.02f);
 
         // A trunk to sit on, the ring before it and the north wall beyond.

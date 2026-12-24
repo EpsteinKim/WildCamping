@@ -69,6 +69,10 @@ What did not:
 - **Bake with every other object hidden:** two meshes in the same place darken each other in blotches.
 - **Thin cloth in grazing sun shows black blotches of its own shadow.** ClothShade casts the tent's shadow from a copy 15 cm along the light.
 - **Saplings sweep in one or two long bends.** Noise every 30 cm made worms of the tent poles.
+- **A wall of stones is laid, not strewn** (Tools/make_rest.py): scans pressed flat, each put where most is missing, turned and shifted until the gaps under it are smallest, and let down until a fifth of its underside is in the stones below. Resting on its one highest point, every stone hovered.
+- **What lies behind gaps needs a core:** daylight through a hollow cairn gave it away at once.
+- **Soot on ring stones by the colours of their points** (red 0.05 on the side to the fire); the splashed earth of Boulder.hlsl hid it until it stayed off what is that dark.
+- `customdata_custom_splitnormals_clear` on a scan before thinning it, or the far model keeps normals that point into the stone.
 - **Finished props whose sources are gone:** Tools/mend_lods.py mends their far levels in the FBX itself.
 - **Still pictures in the editor (CampLook):** wait for the sky's readback (AsyncGPUReadback.WaitAllRequests), or shade is black; turn TAA and dynamic resolution off, or speckled ghosts of other frames stay. The old Lake scene wears old materials: dress what you photograph. When something looks wrong, first render once with those off.
 - **What stands on a flat picture of pebbles looks cut off** at the ground, however good it is. Three stones of 11 to 19 cm round each foot (CampBuilder.Footed, the forest's stones at their last look, one mesh) end that.

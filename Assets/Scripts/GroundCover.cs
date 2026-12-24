@@ -45,7 +45,7 @@ public class GroundCover : MonoBehaviour
 
     const float Cell = 8, Spacing = 1.15f;
     static readonly float[] LodEnds = { 10, 20 };
-    static readonly int WalkerId = Shader.PropertyToID("_Walker");
+    static readonly int WalkerId = Shader.PropertyToID("_Walker"), LightWayId = Shader.PropertyToID("_LightWay");
 
     class Patch { public Matrix4x4[][] at; public Bounds bounds; }
 
@@ -64,6 +64,7 @@ public class GroundCover : MonoBehaviour
     int[] count;
     Camera eye;
     Transform walker;
+    Day day;
 
     void Start()
     {
@@ -71,6 +72,7 @@ public class GroundCover : MonoBehaviour
         clouds = ground.materialTemplate.GetTexture("_GroundNoise") as Texture2D;
         if (clouds && !clouds.isReadable) clouds = null;
         walker = eye.transform.root;
+        day = FindAnyObjectByType<Day>();
         batch = new Matrix4x4[plants.Length * 3][];
         count = new int[batch.Length];
         for (int i = 0; i < batch.Length; i++) batch[i] = new Matrix4x4[1023];
@@ -102,6 +104,7 @@ public class GroundCover : MonoBehaviour
         var p = eye.transform.position;
         var feet = walker.position;
         Shader.SetGlobalVector(WalkerId, new Vector4(feet.x, feet.y, feet.z, Reach));
+        if (day) Shader.SetGlobalVector(LightWayId, -(day.sun.isActiveAndEnabled ? day.sun : day.moon).transform.forward); // Wind.hlsl
         GeometryUtility.CalculateFrustumPlanes(eye, frustum);
         var here = new Vector2Int(Mathf.FloorToInt(p.x / Cell), Mathf.FloorToInt(p.z / Cell));
         int far = Mathf.CeilToInt(Reach / Cell), grown = 0;

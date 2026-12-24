@@ -82,6 +82,16 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     #endif
     }
 #endif
+#if defined(_ROASTED) && defined(ATTRIBUTES_NEED_TEXCOORD0)
+    // A cut piece burnt below curls its rim up off the stone by a few millimetres, as a charred fillet does: the black edge shows from above.
+    if (_Spine.x < -0.5 && _Spine.y < 0.5)
+    {
+        float3 upOS = TransformWorldToObjectDir(float3(0, 1, 0)); // shortcut: millimetres in object space, right while FoodBuilder makes the pieces at scale 1
+        float below = smoothstep(1.3, 1.8, upOS.x > 0 ? _Left.z : _Right.z); // the side whose normal is +x shows _Right (as in the surface below)
+        float rim = 1 - smoothstep(0, 0.3, SAMPLE_TEXTURE2D_LOD(_BaseColorMap, sampler_BaseColorMap, input.uv0.xy, 0).a);
+        input.positionOS += upOS * 0.004 * below * rim * rim;
+    }
+#endif
     return input;
 }
 
@@ -301,6 +311,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     wrap = max(wrap, (1 - step(-0.5, _Spine.x)) * (1 - smoothstep(creep - 0.04, creep + 0.12, builtinData.opacity + (mottle - 0.5) * 0.05)) * step(0.02, creep));
     // Blended, not scaled: held half flat (wrap 0.6) the band kept 60 % of the cooking below and fell under the done line, so no rim showed.
     flank.yz = lerp(flank.yz, max(flank.yz, under.yz * float2(1, 1.3)), saturate(wrap * 1.6)); // a little browner than it is, so the band is seen at a glance
+    // A cut piece seen from above turns pale and matt from below upward with the heat the stone gives it, the thin rim first: once it is brown
+    // below, nothing raw is left on top (a burnt underside under raw red flesh is not how fish cooks). The top itself does not brown.
+    float cutFish = (1 - step(-0.5, _Spine.x)) * step(_Spine.y, 0.5);
+    flank.y = max(flank.y, cutFish * saturate(saturate(under.y) * 0.8 + saturate(under.z) * 0.5) * (0.85 + 0.15 * (1 - saturate(builtinData.opacity))));
 
     float3 skin = surfaceData.baseColor;
 
@@ -399,6 +413,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     colour *= lerp(1, 0.3, burnt);
     // a few large soft grey spots of ash at the raised rim only (its picture's alpha is 0 at the rim), not sesame all over; the rest reads black and dry
     ash = max(ash, burnt * smoothstep(0.8, 0.95, Grain(p * _Low.w * 2.5 + 4)) * (1 - smoothstep(0.08, 0.35, builtinData.opacity)) * smoothstep(1.5, 1.9, flank.z) * 0.45);
+    ash = max(ash, burnt * (1 - smoothstep(0.015, 0.05, builtinData.opacity)) * 0.7); // the curled edge itself crumbles grey: a thin pale line the firelight finds on the dark stone
     black = max(black, burnt * 0.8);
     black *= 1 - 0.45 * burnt * (1 - abs(surfaceData.normalWS.y));
     // Burnt skin: black blisters over a dark brown, cracked, dull grey where it turns to ash; not one flat black.

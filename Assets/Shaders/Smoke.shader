@@ -87,11 +87,13 @@ Shader "WildCamping/Smoke"
                 float3 off = p - _Hearth.xyz;
                 // Over the pot it is lit as the broth under it is, by the fire and the cook's light (Campfire.Show, 2800 K): orange steam over the paler broth
                 // only darkened it, in patches by night.
-                float3 fire = lerp(float3(1, 0.4, 0.1), float3(1, 0.72, 0.48) * 3, overPot) * _Hearth.w / (dot(off, off) + 0.25) * 0.08;
+                // One light with the flames' own (Campfire glow, about 2000 K): warm and dim, a little brighter over the pot, never white.
+                float3 fire = float3(1, 0.36, 0.08) * lerp(1, 1.5, overPot) * _Hearth.w / (dot(off, off) + 0.25) * 0.08;
                 // Close over a blaze at night it would be a white pillar that hides the camp: it stays orange and under the flame.
                 fire *= GetCurrentExposureMultiplier() * (1 + 9 * young); // the first thread stands in its small flame: by night it glows, or it is a dark stripe over the lit stones
-                fire /= 1 + fire.r / lerp(0.35, 1.6, overPot); // lit from below: an orange haze; the steam over a pot brighter than the broth under it, or it only dims it
-                return float4(i.colour.rgb * ((sky + sun) * GetCurrentExposureMultiplier() + fire) * a, a);
+                fire /= 1 + fire.r / lerp(0.35, 0.8, overPot); // lit from below: an orange haze; the steam over a pot brighter than the broth under it, or it only dims it
+                // Steam is marked white-blue only to be told from smoke (above): it is grey water, lit by what is round it, not blue.
+                return float4(lerp(i.colour.rgb, i.colour.rrr, steamy) * ((sky + sun) * GetCurrentExposureMultiplier() + fire) * a, a);
             }
             ENDHLSL
         }

@@ -28,7 +28,7 @@ public class Bounce : MonoBehaviour
     MaterialPropertyBlock block;
     float wait;
     SphericalHarmonicsL2 given;
-    float shared = 1;
+    float shared = 1, shaded;
     Terrain ground;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -64,7 +64,19 @@ public class Bounce : MonoBehaviour
         // In sixteenths, so that walking through a wood gives few new blocks.
         float wood = Mathf.Round(Woods.On(ground).Density(transform.position) * 16) / 16;
         // Under the crowns the lit slopes behind the player are hidden by trunks, and only flecks of the floor shine back.
-        var light = RenderSettings.ambientProbe + Returned(sun.isActiveAndEnabled ? -sun.transform.forward : Vector3.down, sun.intensity * Weather.Now.Sun, Nearness()) * Mathf.Lerp(1, 0.35f, wood);
+        var toSun = sun.isActiveAndEnabled ? -sun.transform.forward : Vector3.down;
+        var back = Returned(toSun, sun.intensity * Weather.Now.Sun, Nearness());
+        // On a rock wall nothing sunlit shines on the hands from its shaded side.
+        bool wall = TryGetComponent<Climber>(out var climber) && climber.Climbing;
+        shaded = wall ? Mathf.MoveTowards(shaded, Physics.Raycast(transform.position + Vector3.up * 1.5f, toSun, 200) ? 1 : 0, 0.2f) : 0;
+        var light = RenderSettings.ambientProbe + back * (Mathf.Lerp(1, 0.35f, wood) * (1 - shaded));
+        // And the grey rock before them gives back sky and earth mixed: by the brown earth alone the wrist over the eye glowed orange.
+        if (wall)
+            for (int i = 0; i < 9; i++)
+            {
+                float grey = 0.2126f * light[0, i] + 0.7152f * light[1, i] + 0.0722f * light[2, i];
+                for (int c = 0; c < 3; c++) light[c, i] = Mathf.Lerp(light[c, i], grey, 0.8f);
+            }
         // At dusk the crowns hide most of the sky that is still bright, and the hand shone chalk white before dark trunks; by night the raise alone is taken back.
         float share = Mathf.Lerp(1, Day.SkyInWood * Mathf.Lerp(1, 0.2f, Day.Twilight), wood);
         // Every block given makes the engine sort every tree again, so only for a difference one could see.

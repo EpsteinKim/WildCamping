@@ -523,7 +523,7 @@ public class FishingTests
         float spent = a.Now;
         var dir = Vector3.ProjectOnPlane(a.Sim.FishPosition - feet, Vector3.up).normalized;
         var eye = feet + Vector3.up * 1.65f;
-        var hoop = NetReach.Hoop(eye + Vector3.down * 0.32f + dir * 0.5f, 0.015f, dir, 1.699f, out _);
+        var hoop = NetReach.Hoop(eye + Vector3.up * NetReach.Hand.y + dir * NetReach.Hand.z, 0.015f, dir, 1.699f, out _);
         Assert.That(hoop, Is.Not.Null, "the net reaches the water");
         var butt = eye + dir * 0.32f + Vector3.down * 0.32f;
         var reach = Vector3.ProjectOnPlane(hoop.Value - butt, Vector3.up);

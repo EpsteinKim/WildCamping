@@ -1802,7 +1802,7 @@ public static partial class TackleCheck
         Vector3? Before(Vector3 foot, float yaw)
         {
             var turn = Quaternion.Euler(0, yaw, 0);
-            return NetReach.Hoop(foot + Vector3.up * 1.65f + turn * new Vector3(-0.22f, -0.32f, 0.5f), level + 0.015f, turn * Quaternion.Euler(0, -9, 0) * Vector3.forward, Pole, out _) is { } at && Ground(at) < level - 0.22f ? at : null;
+            return NetReach.Hoop(foot + Vector3.up * 1.65f + turn * NetReach.Hand, level + 0.015f, turn * Quaternion.Euler(0, NetReach.Aside, 0) * Vector3.forward, Pole, out _) is { } at && Ground(at) < level - 0.22f ? at : null;
         }
         // The stand of the net play, and the next two stones by the lake, 40 m and more away, where the net went into one.
         var stands = new System.Collections.Generic.List<Vector3> { new(993.14f, 0.37f, 99.06f) };

@@ -804,8 +804,8 @@ public static class InputPlay
             // a little left of the look, more than 22 cm of water under it.
             bool Reaches(Vector3 feet, Vector3 way)
             {
-                var grip = feet + Vector3.up * 1.65f + Quaternion.LookRotation(way) * new Vector3(-0.22f, -0.32f, 0.5f);
-                return NetReach.Hoop(grip, 0.015f, Quaternion.Euler(0, -9, 0) * way, 1.699f, out _) is { } hoop && Ground(hoop) < -0.3f;
+                var grip = feet + Vector3.up * 1.65f + Quaternion.LookRotation(way) * NetReach.Hand;
+                return NetReach.Hoop(grip, 0.015f, Quaternion.Euler(0, NetReach.Aside, 0) * way, 1.699f, out _) is { } hoop && Ground(hoop) < -0.3f;
             }
             // Dry as far as the pole goes and a little further, a good way to either side: a boulder in the lake has water behind it too.
             bool Dry(Vector3 feet, Vector3 way)

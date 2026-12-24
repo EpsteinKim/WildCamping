@@ -125,7 +125,7 @@ public static class TreeCheck
                 Shader.SetGlobalVector("_Spell", new Vector4((float)(Day.Clock - spell.Start), spell.Long, spell.Strength, sky.Steam));
                 Debug.Log($"EYES rain {sky.Rain:0.00} wet {sky.Wet:0.00} puddles {sky.Puddles:0.00} sun {sky.Sun:0.000}");
             }
-            MirrorBuilder.Take(cam); // or at both edges of the picture the water mirrors bare sky instead of the mountains
+            MirrorBuilder.Keep(cam); // or at both edges of the picture the water mirrors bare sky instead of the mountains
             for (int i = 0; i < 26; i++)
             {
                 if (i % 10 == 0) ((HDRenderPipeline)RenderPipelineManager.currentPipeline)?.RequestSkyEnvironmentUpdate();
@@ -141,9 +141,17 @@ public static class TreeCheck
                 if (failed) throw new System.Exception("not drawn: " + w[0]);
             }
             Shot(w[0], 1);
-            Debug.Log($"EYES {w[0]} at {cam.transform.position} {cam.transform.eulerAngles} eye set for {Light(cam):0.0} EV");
+            Debug.Log($"EYES {w[0]} at {cam.transform.position} {cam.transform.eulerAngles} eye set for {Light(cam):0.0} EV, sky's light {Sky(Vector3.up)} from above, {Sky(Vector3.down)} from below");
         }
         Debug.Log("TREES SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// The sky's soft light on a face turned that way, red green blue, before Day raises it.
+    static string Sky(Vector3 way)
+    {
+        var c = new Color[1];
+        RenderSettings.ambientProbe.Evaluate(new[] { way }, c);
+        return $"({c[0].r:0.####} {c[0].g:0.####} {c[0].b:0.####})";
     }
 
     /// The three places at noon, in the evening and under a full moon. Two runs, because pictures pile up in memory.

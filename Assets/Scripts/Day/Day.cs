@@ -39,7 +39,7 @@ public class Day : MonoBehaviour
 
     static readonly Vector3 Pole = new(0, Mathf.Sin(Latitude * Mathf.Deg2Rad), Mathf.Cos(Latitude * Mathf.Deg2Rad)); // north is +z
 
-    static readonly int NetId = Shader.PropertyToID("_LightNet"), OvercastId = Shader.PropertyToID("_Overcast");
+    static readonly int NetId = Shader.PropertyToID("_LightNet"), OvercastId = Shader.PropertyToID("_Overcast"), GlowId = Shader.PropertyToID("_CloudGlow");
 
     Wind wind;
     PhysicallyBasedSky sky;
@@ -171,8 +171,10 @@ public class Day : MonoBehaviour
         // Leaning over dark water to let a fish go, the eye must not open up for it: hands and sleeves in the sun would burn white. Standing again, it goes on at its own pace.
         // Under a low sun nothing burns, and held it would leave them in the dark.
         exposure.adaptationSpeedLightToDark.Override(angler && angler.Kneeling ? Mathf.Lerp(1, 0.001f, Ease(3, 12, height)) : 1);
+        // With no moon, or one that stands behind the mountains, as under closed cloud: the way, the water's edge and the float must still be found.
+        float moonless = 1 - Ease(2, 15, Altitude(toMoon)) * Ease(0, 0.3f, lit);
         // Keeps the ground readable under stars alone. A low sun lights whole mountainsides, and their glow fills the shade opposite; without it shade is black.
-        bounce.indirectDiffuseLightingMultiplier.value = Raise = 1.1f + (8 + 7 * weather.Cloud) * dark + 3 * twilight + 1.1f * Ease(28, 8, height) * (1 - dark) + 1.5f * glow;
+        bounce.indirectDiffuseLightingMultiplier.value = Raise = 1.1f + (8 + 7 * Mathf.Max(weather.Cloud, moonless)) * dark + 3 * twilight + 1.1f * Ease(28, 8, height) * (1 - dark) + 1.5f * glow;
         SkyInWood = Mathf.Pow(Mathf.Clamp(2.2f / Raise, 0.24f, 1), 0.9f);
         // Eyes lose colour in the dark, but not beside a fire or a burning lantern: the loss fades with the warm light that reaches the eye.
         float warm = Warmth();
@@ -218,6 +220,7 @@ public class Day : MonoBehaviour
         // By night it is HDRP's, lit by the moon and the land, brown without this.
         clouds.scatteringTint.value = Color.Lerp(Color.black, new Color(0.42f, 0.2f, 0), weather.Cloud * dark);
         Shader.SetGlobalFloat(OvercastId, shut);
+        Shader.SetGlobalFloat(GlowId, 0.0065f * weather.Cloud * dark);
         sky.colorSaturation.Override(1 - 0.8f * shut);
         // HDRP lets the sun shine into the air under closed cloud: a white glow hung in the rain where the sun would stand. Now only a wide faint brightening is left.
         // The sky's tables are made anew at each change, so it changes in steps.

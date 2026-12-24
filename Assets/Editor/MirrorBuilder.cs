@@ -29,7 +29,7 @@ public static class MirrorBuilder
         hidden.FindProperty("m_RayMaxIterations.m_OverrideState").boolValue = true;
         hidden.FindProperty("m_RayMaxIterations.m_Value").intValue = 128;
         hidden.ApplyModifiedPropertiesWithoutUndo();
-        screen.screenFadeDistance.Override(0.08f);
+        screen.screenFadeDistance.Override(0.25f); // an eighth of the width at each edge: in 4 % the change to the picture below was an upright line that went with the head
         EditorUtility.SetDirty(screen);
 
         var angler = player.GetComponent<Angler>();
@@ -80,6 +80,7 @@ public static class MirrorBuilder
     /// under rain clouds brown, with a bright rim where the two meet.
     internal static void Take(Camera cam)
     {
+        taken = Day.Clock;
         var eye = cam.transform.position;
         var own = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
         foreach (var mirror in Object.FindObjectsByType<Mirror>(FindObjectsSortMode.None))
@@ -106,6 +107,22 @@ public static class MirrorBuilder
                 typeof(HDProbe).GetField("m_LastStepFrameCount", own).SetValue(probe, -1);
                 cam.Render();
             }
+        }
+    }
+
+    static double taken;
+
+    /// Takes it anew only where Mirror would: at another place or another hour. Every tool that draws through BodyCheck.Render has it without asking.
+    internal static void Keep(Camera cam)
+    {
+        var eye = cam.transform.position;
+        foreach (var mirror in Object.FindObjectsByType<Mirror>(FindObjectsSortMode.None))
+        {
+            float high = eye.y - mirror.water.transform.position.y;
+            if (!mirror.water.isActiveAndEnabled || high is < 0 or > 30) continue;
+            if (mirror.GetComponent<HDAdditionalReflectionData>().enabled && System.Math.Abs(Day.Clock - taken) < 0.2 && (mirror.transform.position - eye - Vector3.down * 2 * high).sqrMagnitude < 25) continue;
+            Take(cam);
+            return;
         }
     }
 

@@ -8,32 +8,6 @@ float4 _SunLight, _SunWay; // set by Campfire.cs
 #include "Assets/Shaders/Rain.hlsl"
 #include "Assets/Shaders/Among.hlsl"
 
-// One picture laid on the plane that looks along `d`.
-Look Laid(Texture2D colour, Texture2D normal, Texture2D mask, float tile, float3 p, float3 dx, float3 dy, float3 d)
-{
-    float3 t = normalize(cross(abs(d.y) > 0.9 ? float3(0, 0, 1) : float3(0, 1, 0), d)), b = cross(d, t);
-    float2 slope;
-    Look k = Tile(colour, normal, mask, tile, 0, float2(dot(p, t), dot(p, b)) + dot(d, float3(1.3, 2.9, 0.7)), float2(dot(dx, t), dot(dx, b)), float2(dot(dy, t), dot(dy, b)), false, slope);
-    k.slope = t * slope.x + b * slope.y;
-    return k;
-}
-
-// As Wall, but besides the three axes also the planes halfway between them: on a slab at 45 degrees the pattern was drawn out into hair.
-Look Hold(Texture2D colour, Texture2D normal, Texture2D mask, float tile, float3 p, float3 dx, float3 dy, float3 n)
-{
-    float3 a = abs(n) * 1.2, own = step(0.5, a), off = abs(a - 0.5), way = n < 0 ? -1 : 1;
-    int i = off.x < off.y && off.x < off.z ? 0 : off.y < off.z ? 1 : 2;
-    float3 other = abs(own - float3(i == 0, i == 1, i == 2)); // the neighbour across the nearest border
-    Look k = Laid(colour, normal, mask, tile, p, dx, dy, normalize(own * way));
-    float t = 0.5 * saturate(1 - off[i] / 0.12);
-    UNITY_BRANCH if (t > 0.01)
-    {
-        Look o = Laid(colour, normal, mask, tile, p, dx, dy, normalize(other * way));
-        k = Mix(k, o, saturate(t + (o.mask.b - k.mask.b) * 4 * t * (1 - t)));
-    }
-    return k;
-}
-
 // Where the eye, looking along a face, meets its relief: seen from the side real rock hides itself behind its own knobs, while a flat picture was only squeezed together, into hair.
 // `deep`: metres from the highest knob to the deepest pit; w: how deep the eye got, 0 to 1. The height is that of Hold's picture on the plane it uses there.
 float4 Met(Texture2D mask, float tile, float deep, float3 p, float3 dx, float3 dy, float3 n, float3 V)
@@ -52,6 +26,17 @@ float4 Met(Texture2D mask, float tile, float deep, float3 p, float3 dx, float3 d
         before = gap; last = down;
     }
     return float4(p + run * last, last);
+}
+
+#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Filtering.hlsl"
+float Lump(float2 at) { return SAMPLE_TEXTURE2D_LOD(_HoldM, STONE_SAMPLER, at / 64, 5).b; } // that picture is 64 points wide
+// How high snow lies within reach, seen from above: lumps a hand wide, and crumbs. Between the points of so blurred a picture only a curve will do: straight lines showed on the snow as slanting stripes.
+float Lumps(float2 p)
+{
+    float2 at = p / 2.6 * 64 + 0.5, i = floor(at), w[2], o[2];
+    BicubicFilter(at - i, w, o);
+    float lump = w[0].y * (w[0].x * Lump(i + float2(o[0].x, o[0].y) - 0.5) + w[1].x * Lump(i + float2(o[1].x, o[0].y) - 0.5)) + w[1].y * (w[0].x * Lump(i + float2(o[0].x, o[1].y) - 0.5) + w[1].x * Lump(i + float2(o[1].x, o[1].y) - 0.5));
+    return (lump - 0.5) * 2.4 + (SAMPLE_TEXTURE2D_LOD(_HoldM, STONE_SAMPLER, p / 0.9, 3).b - 0.5) * 0.5;
 }
 
 // A scanned face of the long climb, covered with the same rock as the mountain around it. The scan only gives the shape between that of the triangles and that
@@ -73,7 +58,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Brightness as on the terrain's layers.
     Look k = (Look)0;
     float home = input.color.b * step(0.01, input.color.r); // the practice cliff
-    float crumbs = Crumbs(_RockM, p.xz), hold = 0;
+    float crumbs = Crumbs(_RockM, p.xz), hold = 0, lumps = 0, shaded = 0;
 #ifndef NO_HOLD // the wall of the fall and the stones of the spring are nobody's to climb
     hold = saturate((10 - away) / 3);
 #endif
@@ -104,7 +89,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         broad = large.mask.b;
         h.slope += large.slope * 0.6; h.mask.g *= large.mask.g * min(1, pit); h.colour *= pit;
         // Near by the snow ends in lumps a hand wide with a few crumbs, not along the grain of the rock, which frayed it into hair. It lies only on what is nearly level, so from above is right.
-        crumbs = lerp(crumbs, (SAMPLE_TEXTURE2D_LOD(_HoldM, STONE_SAMPLER, p.xz / 2.6, 5.5).b - 0.5) * 2.2 + (SAMPLE_TEXTURE2D_LOD(_HoldM, STONE_SAMPLER, p.xz / 0.9, 3.5).b - 0.5) * 0.5, hold);
+        float2 sunward = p.xz + _SunWay.xz / max(_SunWay.y, 0.35) * 0.045;
+        lumps = Lumps(p.xz); shaded = saturate(_SunWay.y * 4) * (Lumps(sunward) - lumps);
+        crumbs = lerp(crumbs, lumps, hold);
         k = Mix(k, h, hold);
     }
     k.colour = lerp(Grey(k.colour).xxx, k.colour, lerp(0.45, 0.8, hold)) * tint;
@@ -173,10 +160,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Within reach snow has a body: it covers the grain of the rock under it, ends in a rounded rim and not in the rock's own crumbs, and takes light from the stone beside it. Before, it was white paint.
     float snow = smoothstep(540, 900, p.y + (near.r - 0.5) * 160), up = lerp(n.y, facing.y, lerp(0.4, 0.03, hold));
     float lies = snow * 0.42 + up - 1.02 + crumbs * lerp(0.35, 0.25, hold) - k.mask.b * lerp(0.1, 0.02, hold) - 0.5 * hold * saturate(input.color.g - 0.6);
-    float white = smoothstep(0, lerp(0.16, 0.08, hold), lies) * step(0.01, snow), thick = smoothstep(0, 0.3, lies) * white * hold;
+    float white = smoothstep(0, lerp(0.16, clamp(fwidth(lies) * 1.5, 0.008, 0.08), hold), lies) * step(0.01, snow), thick = sqrt(saturate(lies / 0.3)) * white * hold; // round at the rim, as melting leaves it
+    float over = hold * step(0.01, snow) * smoothstep(0, 0.03, lies + shaded * 0.25) * (1 - white); // the snow on the side of the sun throws its shadow on the rock
+    float high = 0.035 * thick; // metres
     float3 rx = cross(sy, n), ry = cross(n, sx); float turned = dot(sx, rx);
-    float3 rim = (ddx(thick) * rx + ddy(thick) * ry) * 0.03 * sign(turned) / max(abs(turned), 1e-9); rim /= max(1, length(rim)); // three centimetres where it is deepest
-    surfaceData.baseColor = lerp(saturate(k.colour * lerp(0.72, 1, open)), lerp(0.82, lerp(0.62 + 0.2 * k.mask.b, 0.8, thick), hold), white);
+    float3 rim = (ddx(high) * rx + ddy(high) * ry) * sign(turned) / max(abs(turned), 1e-9); rim /= max(1, length(rim) / 1.2);
+    surfaceData.baseColor = lerp(saturate(k.colour * lerp(0.72, 1, open)), lerp(0.82, lerp(0.5, 0.66, thick) + 0.06 * (k.mask.b - 0.5), hold), white);
+    surfaceData.baseColor *= 1 - 0.5 * over;
     surfaceData.perceptualSmoothness = lerp(k.mask.r * 0.35, 0.3, white);
     surfaceData.ambientOcclusion = lerp(k.mask.g * saturate(0.55 + edge), 1, white) * lerp(0.45, 1, open) * (1 - 0.45 * hold * step(0.01, snow) * smoothstep(-0.12, 0, lies) * (1 - white));
     surfaceData.normalWS = normalize(lerp(facing, n, white * lerp(0.7, lerp(0.4, 0.95, thick), hold)) - rim);

@@ -203,7 +203,7 @@ public static class ShoreCheck
     public static void Cobbles() => Look("along", "group", "groupafar", "bay", "group-evening");
 
     /// The same place at several moments, all on one sheet, read left to right and down.
-    public static void Pass() => Strip("coming-rain", 35.6, 36.2, 36.6, 36.82);
+    public static void Pass() => Strip("coming-rain", 34.4, 35.3, 36.1, 36.7);
     public static void Bow() => Strip("bow-rain", 40.7, 40.9, 41.1, 41.2, 41.3, 41.5, 41.8, 42.2);
     /// Without the curtain and with it, then with the lantern in the hand with it and without it; the last two at the end of the rain.
     public static void Night()
@@ -336,7 +336,7 @@ public static class ShoreCheck
                 }
                 else if (night) Tell(Object.FindAnyObjectByType<Lantern>(), "Light", false);
             }
-            if (moments == null || moments.Length == 1) MirrorBuilder.Take(cam); // without it, in a strip of several hours, still water is browner under cloud than in the game
+            if (moments == null || moments.Length <= 4) MirrorBuilder.Take(cam); // without it, in a strip of several hours, still water is browner under cloud than in the game
             Tell(fall, "Light", true);
             var plants = ShallowsCheck.Plant(shallows, from);
             if (turn > 0 && moments[turn] != moments[turn - 1]) HDCamera.GetOrCreate(cam).Reset(); // day's light left in the history glows at night

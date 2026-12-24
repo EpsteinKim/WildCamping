@@ -133,6 +133,32 @@ Look Wall(Texture2D colour, Texture2D normal, Texture2D mask, float tile, float 
     return k;
 }
 
+// One picture laid on the plane that looks along `d`.
+Look Laid(Texture2D colour, Texture2D normal, Texture2D mask, float tile, float3 p, float3 dx, float3 dy, float3 d, float level = 0)
+{
+    float3 t = normalize(cross(abs(d.y) > 0.9 ? float3(0, 0, 1) : float3(0, 1, 0), d)), b = cross(d, t);
+    float2 slope;
+    Look k = Levels(colour, normal, mask, tile, level, float2(dot(p, t), dot(p, b)) + dot(d, float3(1.3, 2.9, 0.7)), float2(dot(dx, t), dot(dx, b)), float2(dot(dy, t), dot(dy, b)), false, slope);
+    k.slope = t * slope.x + b * slope.y;
+    return k;
+}
+
+// As Wall, but besides the three axes also the planes halfway between them: on a slab at 45 degrees the pattern was drawn out into hair.
+Look Hold(Texture2D colour, Texture2D normal, Texture2D mask, float tile, float3 p, float3 dx, float3 dy, float3 n, float level = 0)
+{
+    float3 a = abs(n) * 1.2, own = step(0.5, a), off = abs(a - 0.5), way = n < 0 ? -1 : 1;
+    int i = off.x < off.y && off.x < off.z ? 0 : off.y < off.z ? 1 : 2;
+    float3 other = abs(own - float3(i == 0, i == 1, i == 2)); // the neighbour across the nearest border
+    Look k = Laid(colour, normal, mask, tile, p, dx, dy, normalize(own * way), level);
+    float t = 0.5 * saturate(1 - off[i] / 0.12);
+    UNITY_BRANCH if (t > 0.01)
+    {
+        Look o = Laid(colour, normal, mask, tile, p, dx, dy, normalize(other * way), level);
+        k = Mix(k, o, saturate(t + (o.mask.b - k.mask.b) * 4 * t * (1 - t)));
+    }
+    return k;
+}
+
 // From some 200 m on a scan two strides wide would have to be blown up a hundredfold, and the mountain looked like one boulder seen through fog. There lies a scan of a whole
 // cliff instead (crag.png, Tools/make_crag.py), always at the same size: blocks of 5 to 30 m, once more four times as large, for buttresses, and up to 420 m off four times as small, for the ledges one could stand on. Its colour is only a shade, 1 on average.
 // `broken` 0..1: smooth slabs lie between shattered stretches, or a whole range is wrinkled alike.

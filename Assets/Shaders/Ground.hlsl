@@ -84,10 +84,12 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float drop = smoothstep(0.1, 0.35, n.y - lie.y);
     w[2] += (w[0] + w[1] + w[3]) * drop;
     w[0] *= 1 - drop; w[1] *= 1 - drop; w[3] *= 1 - drop;
-    float slip = smoothstep(0.72, 0.62, lie.y) * saturate((p.y - 6) / 20); // nor does loose stone lie on what is steeper than some 45 degrees
+    float pixel = 2.5 * (lie.y > 0.97 ? sqrt(length(sx) * length(sy)) : min(length(sx), length(sy))); // the smallest thing worth drawing, metres
+    float caught = 0; // up by the tarn it lies in every hollow of the bare flanks
+    UNITY_BRANCH if (p.y > 800 && away < 150) caught = (Spots(p.xz, 1.9, pixel) - 0.5) * 0.3 * (1 - smoothstep(100, 150, away));
+    float slip = smoothstep(0.72, 0.62, lie.y + caught) * saturate((p.y - 6) / 20); // nor does loose stone lie on what is steeper than some 45 degrees
     w[4] += w[3] * slip; w[3] *= 1 - slip;
     float2 upright = Upright(p, lie);
-    float pixel = 2.5 * (lie.y > 0.97 ? sqrt(length(sx) * length(sy)) : min(length(sx), length(sy))); // the smallest thing worth drawing, metres
     // The wood's floor frays out into the turf over a metre or two: the paint has cells of two metres, and its edge ran through the grass as if cut.
     float poor = w[1]; // a third in the open, where the grass stands thin (FloorBuilder.Paint): below, only more than that frays, or whole slopes were spotted like a leopard
     UNITY_BRANCH if (min(w[0], w[1]) > 0.01 && away < 300)
@@ -210,7 +212,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float lying = lerp(Lying, 0.95, smoothstep(780, 850, p.y)); // round the tarn one walks on slopes of 30 to 40 degrees: from the side its lichen was drawn out to streaks
     UNITY_BRANCH if (w[2] > 0.01 && away < 150)
     {
-        looks[2] = Wall(_Splat2, _Normal2, _Mask2, 4, rockLevel, bent, sx, sy, lay, false, lying);
+        UNITY_BRANCH if (p.y > 800) looks[2] = Hold(_Splat2, _Normal2, _Mask2, 4, bent, sx, sy, lay, rockLevel); // the bare flanks by the tarn's path face between the axes: laid on one of them the rock was drawn out like bark
+        else looks[2] = Wall(_Splat2, _Normal2, _Mask2, 4, rockLevel, bent, sx, sy, lay, false, lying);
         looks[2].colour *= _DiffuseRemapScale2.rgb;
         looks[2].slope *= lerp(1, 2.2, lies);
         looks[2].colour = lerp(looks[2].colour, Grey(looks[2].colour) * float3(1.02, 1, 0.97), 0.6 * lies) * lerp(1, 0.75, lies); // as dark as the walls beside it
@@ -257,7 +260,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     }
     UNITY_BRANCH if (w[4] > 0.01 && away < 150)
     {
-        looks[4] = Wall(_Splat5, _Normal5, _Mask5, 5, rockLevel, bent, sx, sy, lay, false, lying);
+        UNITY_BRANCH if (p.y > 800) looks[4] = Hold(_Splat5, _Normal5, _Mask5, 5, bent, sx, sy, lay, rockLevel);
+        else looks[4] = Wall(_Splat5, _Normal5, _Mask5, 5, rockLevel, bent, sx, sy, lay, false, lying);
         looks[4].colour *= _DiffuseRemapScale5.rgb * lift;
     }
 

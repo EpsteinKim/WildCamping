@@ -31,7 +31,7 @@ me = o.data; co = np.array([v.co[:] for v in me.vertices]); wide = np.ptp(co[:, 
 face = np.array([-math.cos(.6), 0, math.sin(.6)]); across = np.array([math.sin(.6), 0, math.cos(.6)])   # 34 degrees up; Blender's -x is Unity's +x
 rel = co - mid; a, t = rel[:, 1], rel @ across
 deep = np.array([.40 * wide + .16 * wide * perlin.noise(Vector((x * 6, y / wide * 4, 1))) + .16 * wide * perlin.noise(Vector((x * 9, y / wide * 11, 5))) + .07 * wide * perlin.noise(Vector((x * 16, y / wide * 26, 7))) + 2.2 * wide * max(0, abs(x) / np.ptp(co[:, 1]) * 2 - .5 - .5 * perlin.noise(Vector((3 + (x > 0) * 9, y / wide * 9, 9)))) for x, y in zip(a, t)])
-over = rel @ face - deep; torn = over > 0; co[torn] -= face * over[torn, None]; me.vertices.foreach_set('co', co.ravel())
+over = rel @ face - deep; torn = over > 0; whole = co.copy(); bark = [[tuple(me.uv_layers.active.data[l].uv) for l in p.loop_indices] for p in me.polygons]; co[torn] -= face * over[torn, None]; me.vertices.foreach_set('co', co.ravel())
 me.materials.append(material('split')); layer = me.uv_layers.active.data
 for p in me.polygons:
     if all(torn[i] for i in p.vertices):
@@ -39,8 +39,45 @@ for p in me.polygons:
         for l in p.loop_indices: i = me.loops[l].vertex_index; layer[l].uv = (t[i] / .22 + .3, a[i] / .22)
 me.update(); print('TORN', sum(p.material_index for p in me.polygons), 'of', len(me.polygons))
 b = bmesh.new(); b.from_mesh(o.data); print('OPEN EDGES', sum(len(e.link_faces) == 1 for e in b.edges)); b.free()
+def sliver(k, lo, hi, span, long, thick):
+    """What was torn off there: bark on its back, on its face the same torn wood. A strip of it, whose ends run out along the grain."""
+    edge = lambda y, s: .05 * wide * perlin.noise(Vector((y * 30, s * 7 + k, 3))) + .12 * wide * perlin.noise(Vector((y * 9, s * 5 + k, 8)))
+    end = np.array([.72 + .3 * perlin.noise(Vector((u / wide * 9, k * 3.3, 1))) for u in t]) * np.abs(a).max()   # every fibre broke at its own length
+    ok = torn & (t > lo * wide + np.array([edge(y, 1) for y in a])) & (t < hi * wide + np.array([edge(y, 2) for y in a])) & (np.abs(a) < end)
+    faces = [p for p in me.polygons if all(ok[i] for i in p.vertices)]; seen = {}
+    for p in faces:
+        for e in p.edge_keys: seen[e] = seen.get(e, 0) + 1
+    rim = {i for e, n in seen.items() if n == 1 for i in e}
+    middle = (co[ok] + whole[ok]).mean(0) / 2; turn = np.stack([across, (0, 1, 0), -face])   # it lies on its bark
+    def at(x): v = turn @ (x - middle); return v[0] * span, v[1] * long, v[2] * thick
+    v, index, polygons, uv, mats = [], {}, [], [], []
+    def vertex(i, back):
+        key = i, back and i not in rim
+        if key not in index: index[key] = len(v); v.append(at(whole[i] if key[1] else co[i]))
+        return index[key]
+    for p in faces:
+        polygons.append([vertex(i, True) for i in p.vertices]); uv.append(bark[p.index]); mats.append(0)
+        polygons.append([vertex(i, False) for i in p.vertices][::-1]); uv.append([(t[i] / .22 + .3, a[i] / .22) for i in p.vertices][::-1]); mats.append(1)
+    m = bpy.data.meshes.new('sliver'); m.from_pydata(v, [], polygons); layer = m.uv_layers.new(name='UVMap').data
+    for p, own, mat in zip(m.polygons, uv, mats):
+        p.material_index = mat; p.use_smooth = True
+        for l, q in zip(p.loop_indices, own): layer[l].uv = q
+    m.materials.append(material('dead_tree_trunk')); m.materials.append(material('split')); m.validate()
+    b = bmesh.new(); b.from_mesh(m); left = set(b.verts)
+    while left:   # crumbs that hang on nothing
+        part, grow = set(), [left.pop()]
+        while grow: x = grow.pop(); part.add(x); new = {e.other_vert(x) for e in x.link_edges} & left; left -= new; grow += new
+        if len(part) < 60: bmesh.ops.delete(b, geom=list(part), context='VERTS')
+    b.to_mesh(m); b.free()
+    s = bpy.data.objects.new('sliver', m); scene.collection.objects.link(s); print('SLIVER', k, len(m.polygons), 'faces', np.ptp(np.array(v), 0).round(3)); return s
+def tidy(o):
+    b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.dissolve_degenerate(b, dist=.0005, edges=b.edges[:]); bmesh.ops.triangulate(b, faces=b.faces[:]); bmesh.ops.recalc_face_normals(b, faces=b.faces[:])
+    bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS'); b.to_mesh(o.data); b.free(); o.data.set_sharp_from_angle(angle=math.radians(35)); return o
+slivers = [sliver(k, *how) for k, how in enumerate(((-.75, -.1, 1, 1.1, 1.1), (-.2, .5, .8, .95, .9), (.25, .85, .9, .75, 1)))]
 made = distances('rotten', o, (5000, 900, 180))
+folder = kit.out; kit.out = os.path.abspath(folder + '/../Places'); splinters = [export(f'sliver_{k}', [tidy(thinned(s, f'sliver_{k}', n)) for n in (1400, 460, 160)]) for k, s in enumerate(slivers)]; [bpy.data.objects.remove(s) for s in slivers]; kit.out = folder
 if 'look' in args:
+    for k, x in enumerate(splinters): x.location = (-.32, -.26 + .24 * k, -.1)
     m = material('dead_tree_trunk'); m.use_nodes = True; nt = m.node_tree; p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); p.inputs['Roughness'].default_value = .85
     t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(f'{kit.out}/dead_tree_trunk_d.jpg'); nt.links.new(t.outputs[0], p.inputs['Base Color'])
     u = nt.nodes.new('ShaderNodeTexImage'); u.image = bpy.data.images.load(f'{kit.out}/dead_tree_trunk_n.jpg'); u.image.colorspace_settings.name = 'Non-Color'; k = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(u.outputs[0], k.inputs['Color']); nt.links.new(k.outputs[0], p.inputs['Normal'])

@@ -55,7 +55,9 @@ for i, name in enumerate(NAMES):
         far = np.asarray(Image.fromarray(nd.distance_transform_edt(a).astype(np.float32) / big).resize((CELL, ROW), Image.BOX))
         cut = soft(0, 2.2, far); h -= DEEP * cut * (1 + .12 * nd.gaussian_filter(rng.standard_normal(h.shape), (1, 14)) * 5)
         # Dirt and damp stay in the groove; its upper edge is worn pale.
-        c = c * (1 - cut[..., None] * (1 - np.array([.06, .05, .042])))
+        # Rain and sun wash it out again along the grain, here more, there less: in one even black it was printed.
+        faded = soft(.2, 1.6, nd.gaussian_filter(rng.standard_normal(h.shape), (1.5, 22)) * 9 + nd.gaussian_filter(rng.standard_normal(h.shape), (12, 45)) * 26)
+        c = c * (1 - cut[..., None] * (1 - np.array([.06, .05, .042]) - .26 * faded[..., None]))
         c = c * (1 + .16 * (soft(4, 0, nd.distance_transform_edt(far <= .05)) * (far <= .05))[..., None])
     # Two cracks from the ends along the grain, darker toward the end and the lower edge, where water stands.
     for _ in range(2):

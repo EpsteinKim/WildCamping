@@ -499,6 +499,7 @@ public partial class Angler : MonoBehaviour
 
         if (Flying) (swing, swingSpeed) = (FlyTick(dt), 0);
         fightHold = Mathf.MoveTowards(fightHold, Sim.Fish == FishState.Hooked && netLift < 0.5f ? 1 : 0, dt / 0.7f);
+        hanging = Mathf.MoveTowards(hanging, Sim.Fish == FishState.Landed && lift > 0 && !InHand && !netted && !ashore && !fromNet ? 1 : 0, dt / 0.35f);
         // The fly lying on the water, the rod comes down to a little under level, the tip half a metre over the water and a little to the right,
         // pointing after the fly: held up at 13 degrees the line from the tip still hung down to the water like a pole in front of the eye
         // (Logs/tackle-edit/01-rods-flywater). Up again at once as a cast begins.
@@ -555,7 +556,9 @@ public partial class Angler : MonoBehaviour
         else if (Sim.Fish == FishState.None && beam.Carried > 0) beam.Line(0, toward);
         // Landed: the load is on the tip only while the fish hangs on the line, swung in; as the hand closes on it the angler gives slack and
         // the blank goes straight within half a second (it stayed bent as in a fight, the fish in the hand: Logs/tackle-edit/01-rods-lineheld).
-        else if (Sim.Fish == FishState.Landed) beam.Line(newtons * (1 - Slackened), toward);
+        // Swung in, it is the fish's own weight that hangs on the tip, down to its mouth: pulled by the sim's line towards where the fish was in
+        // the water, the tip curled over into a hook and pointed straight down beside it (Logs/tackle-edit/25-rods-fights/lip-float-wing).
+        else if (Sim.Fish == FishState.Landed) beam.Line(Mathf.Lerp(newtons, kg * 9.81f, hanging) * (1 - Slackened), hanging > 0 && (lipAt - tip).sqrMagnitude > 1e-4f ? Vector3.Slerp(toward.normalized, (lipAt - tip).normalized, hanging) : toward);
         else if (Sim.Fish == FishState.None && !splashed) beam.Line(Mathf.Min(newtons, 0.6f), toward); // flying out: the line runs from the reel
         else if (Flying || Sim.Line.Length < 2 || Sim.Tension <= 0 && newtons <= 0) beam.Line(newtons, toward);
         else beam.Line(newtons, Sim.Line[1], FishingSim.LineStiffness / Mathf.Max(1, Sim.LineLength));
@@ -962,6 +965,18 @@ public partial class Angler : MonoBehaviour
             var high = over.sqrMagnitude > 0.01f ? Quaternion.LookRotation(over, level * Vector3.up) : level * Quaternion.Euler(-58, -8, 0);
             rod.SetPositionAndRotation(Vector3.Lerp(rod.position, butt, t), Quaternion.Slerp(rod.rotation, high, t));
         }
+        // Swung in on the line to the hand: the rod up and its tip right over the mouth, so that the fish hangs straight under it and the float
+        // or the lead lies on that line (ToMouth). Held as for a fight, the tip stood 2 m off to the right and the line ran level from a float
+        // under it to a fish hanging straight down (Logs/hands/270/in-masu in agent-a07abb83ffbe677b3).
+        if (hanging > 0)
+        {
+            var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
+            float t = Mathf.SmoothStep(0, 1, hanging) * Mathf.SmoothStep(0, 1, Mathf.Min(1, lift / Taken));
+            var butt = eye.position + level * new Vector3(0.2f, -0.16f, 0.38f);
+            var reach = Flat(lipAt - butt);
+            var over = reach + Vector3.up * Mathf.Sqrt(Mathf.Max(0.25f, RodLength * RodLength - reach.sqrMagnitude));
+            rod.SetPositionAndRotation(Vector3.Lerp(rod.position, butt, t), Quaternion.Slerp(rod.rotation, Quaternion.LookRotation(over, level * Vector3.up), t));
+        }
         if (layBlend > 0) // laid down on the bank and the rest, wherever the angler goes
         {
             float t = Mathf.SmoothStep(0, 1, layBlend * 2); // all the way down with the hand still on it (Laid), and up again only once the hand is back
@@ -985,6 +1000,7 @@ public partial class Angler : MonoBehaviour
     }
     float fightHold; // 0 to 1: the rod up and out to the side for a fight
     float netLift;   // 0 to 1: the rod lifted to lead the fish over the sunk net
+    float hanging;   // 0 to 1: a landed fish swung in on the line, the rod up over it
     float lowered;   // 0 to 1: the fly rod lowered while the line lies on the water
     float aimed;     // 0 to 1: the fly rod's swing turned to the aim while it casts
     Vector3 backDrift; // where the hand had drifted to on the back cast, carried into the forward stroke
@@ -1151,9 +1167,10 @@ public partial class Angler : MonoBehaviour
         lipAt = onFish ? fish.Lip(tip, Sim.Fish == FishState.Hooked ? dt : 0) : Sim.HookPosition + Vector3.up * raised;
         // The way from where the sim's line ends to the mouth, given out over the line's last metre and a half. The lure's line ends at the
         // lure, which the sim keeps some 0.7 m from the fish: moved at its end alone, the line broke there in a corner of 120 degrees just before
-        // the mouth (Logs/tackle-edit/16-rods-fights/lip-lure-surface). The float's line ends at the float, which stays on the top; the hook below it moves.
+        // the mouth (Logs/tackle-edit/16-rods-fights/lip-lure-surface). The float's line ends at the float, which stays where it is: only the hook
+        // below it goes to the mouth (the last piece, to lipAt). Moved by the way from the hook to the mouth, the line's end left the float.
         var from = Sim.Lure && n > 0 ? Sim.Line[n - 1] : Sim.HookPosition;
-        var toMouth = onFish ? lipAt - from : Vector3.up * raised;
+        var toMouth = onFish ? Sim.Lure ? lipAt - from : Vector3.zero : Vector3.up * raised;
         for (int i = 0; i < n; i++)
         {
             var p = Sim.Line[i];
@@ -1214,6 +1231,7 @@ public partial class Angler : MonoBehaviour
             life.Get<Rings>().Drip(new Vector3(box.center.x + Random.Range(-0.5f, 0.5f) * box.extents.x, box.min.y + 0.01f, box.center.z + Random.Range(-0.5f, 0.5f) * box.extents.z));
         }
         ToHands(dt, n);
+        if (Sim.Ledger) sinker.position = bobber.position; // the lead on the line to the hanging fish, where ToMouth puts the float
     }
 
     /// Line and float from the tip to the fish in the hand, `t` of the way from where the water left them.

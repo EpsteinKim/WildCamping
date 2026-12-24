@@ -321,9 +321,19 @@ def alder(seed, name, size, turn, spray):
     for level, (least, step, sides, most) in enumerate(((.012, 5, 5, 1900), (.03, 6, 3, 760), (.08, 8, 3, 330), (.1, 9, 3, 200))):
         m = lods[level]; o = bpy.data.objects.new('wood', me); scene.collection.objects.link(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = most / (2 * len(faces)); d.use_collapse_triangulate = True
         done = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
-        for p in done.polygons:  # the bark goes twice round a stem, by the way the bark faces
-            b_ = len(m.v); w = [done.vertices[i] for i in p.vertices]; u = [math.atan2(v.normal[1], v.normal[0]) / math.tau for v in w]
-            for v, a in zip(w, u): m.v.append(V(*v.co)); m.n.append(V(*v.normal)); m.uv.append(((a - round(a - u[0])) * 2, v.co[2] / .3))
+        ax = (V(.04, .35, 0) * size) @ spin; near = [np.hypot(*(V(*v.co) - ax)[:2]) for v in done.vertices if .3 < v.co[2] < .5]; girth = float(np.median(near)) if near else .2
+        # The bark goes three times round a stem, evenly along its surface. By the way it faces alone, all of a flat side had one place in the picture, which was drawn out there to bands.
+        ways = np.array([math.atan2(v.normal[1], v.normal[0]) / math.tau for v in done.vertices]); i_, j_ = np.array([e.vertices[:] for e in done.edges]).T; co_ = np.array([v.co[:] for v in done.vertices])
+        w_ = 1 / np.maximum(np.linalg.norm(co_[i_] - co_[j_], axis=1), .005) ** 2; over = np.round(ways[j_] - ways[i_]) * w_; a_ = np.diag(np.full(len(ways), 1e-3 * w_.mean())); b__ = a_.diagonal() * ways
+        for x, y, q in ((i_, i_, w_), (j_, j_, w_), (i_, j_, -w_), (j_, i_, -w_)): np.add.at(a_, (x, y), q)
+        np.add.at(b__, i_, -over); np.add.at(b__, j_, over); even = np.linalg.solve(a_, b__)
+        for p in done.polygons:
+            b_ = len(m.v); w = [done.vertices[i] for i in p.vertices]; u = [ways[i] for i in p.vertices]; bark = [even[i] for i in p.vertices]
+            for v, a, e in zip(w, u, bark): m.v.append(V(*v.co)); m.n.append(V(*v.normal)); m.uv.append(((e - round(a - u[0])) * 3, v.co[2] / .3))
+            c_, n_ = V(*p.center) - ax, p.normal
+            if c_[2] < .4 and (n_[2] > .35 or c_[2] < .1):  # on a root's back the bark faces the sky, whatever its way: there it was drawn out like a fan. Laid on from above and from both sides, the grain runs out along the root
+                way = min((at + turn for at, much in roots), key=lambda q: abs((math.atan2(c_[1], c_[0]) - q + math.pi) % math.tau - math.pi)); out, side = V(math.cos(way), math.sin(way), 0), V(-math.sin(way), math.cos(way), 0); lean = float(np.dot(V(*n_), side))
+                for j, v in enumerate(w): q = V(*v.co) - ax; m.uv[b_ + j] = ((q @ side if n_[2] > abs(lean) else -math.copysign(1, lean) * q[2]) / .37, (q[2] - q @ out + girth) / .3)
             m.f.append(tuple(range(b_, len(m.v)))); m.m.append(0)
         bpy.data.objects.remove(o)
         for at, r in lines:

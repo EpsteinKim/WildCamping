@@ -119,7 +119,7 @@ for k in range(3):
     p = sample(pic, (heart[1] + (ey - heart[1]) * out_) * scale, (heart[0] + (ex - heart[0]) * out_) * scale)[..., :3]; lum = p @ grey; broad = soft(soft(lum, 101, 0), 101, 1)
     fine = np.clip(lum / broad, .55, 1.5); tint = p / lum[..., None]; tint = np.clip(tint / tint[r < .9].mean(0), .6, 1.6); p = np.array(tone) * (fine * (broad / broad[r < .9].mean()) ** .3)[..., None] * tint ** .7  # the sun's shine and the sky's go, veins and spots stay
     if k == 2:  # an old leaf, as in old.jpg: yellow, brown from the rim inwards
-        cloudy = noise(S, 5, 12) * .6 + noise(S, 17, 22) * .4; gone = np.clip((r + cloudy * .55 - 1.1) / .1, 0, 1)[..., None]; p = (np.array([.45, .385, .14]) * (1 - gone) + np.array([.2, .135, .08]) * gone) * fine[..., None]
+        cloudy = noise(S, 5, 12) * .6 + noise(S, 17, 22) * .4; gone = np.clip((r + cloudy * .55 - 1.1) / .1, 0, 1)[..., None]; still = np.clip((noise(S, 4, 31) * .6 + noise(S, 11, 32) * .4 - .4) / .3, 0, 1)[..., None]; p = ((np.array([.36, .345, .14]) * (1 - still) + np.array([.27, .31, .13]) * still) * (1 - gone) + np.array([.14, .108, .07]) * gone) * fine[..., None]  # still green in places; one even yellow stood orange on the dark water
     gy, gx = np.gradient(soft(soft(fine, 5, 0), 5, 1) * 3); m = np.dstack([-gx * 4, -gy * 4, np.ones_like(gx)]); m /= np.linalg.norm(m, axis=-1, keepdims=True)
     put(f'pad{k}', 8 + k * 656, 1060, np.dstack([p, (r < rim) & (np.abs(a) > slit)]).astype(np.float32), np.dstack([m * .5 + .5, np.ones_like(r)]).astype(np.float32), 0)
 # Petals from rim to rim, as the reed's leaves; the mesh gives them their shape. The sepals of a bud are the same, green. The yellow heart as it is.

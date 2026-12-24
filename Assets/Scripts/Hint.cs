@@ -101,7 +101,9 @@ public class Hint : MonoBehaviour
 
     /// One line at a time: news for a moment, then what a key does, once it has come up or changed; then the explanation, whose time stands still while it is covered.
     bool Offers => offerAge < 0.3f;
-    bool News => noteAge < (Offers || Reading ? Early : Stays);
+    bool News => noteAge < (Offers || Reading ? Brief : Stays);
+    /// How long a piece of news keeps the others waiting: until it is read, but while the hands are full what they should do comes sooner.
+    float Brief => now < busyUntil ? Early : Mathf.Clamp(1.5f + note.Length / 14f, Early, Stays);
     bool Key => Offers && (offerFor < Known || !Reading);
     bool Lesson => Reading && !News && !Key;
 
@@ -116,11 +118,12 @@ public class Hint : MonoBehaviour
         offered = offer;
         // The first moment always counts: words covered from the start would seem to begin again and again.
         if (Lesson || lessonAge < 0.1f || !Reading) (lessonAge, covered) = (lessonAge + dt, 0);
-        else if ((covered += dt) > Waits) lessonAge = lessonLife;
+        // Read when it was covered, it does not come back for its last second.
+        else if ((covered += dt) > Waits || lessonAge > Early && lessonLife - lessonAge < Early + 0.5f) lessonAge = lessonLife;
         if (!busy && !Reading) free += dt;
         while (waiting.TryPeek(out var old) && free - old.since > Waits) { waiting.Dequeue(); told.Remove(old.key); }
         // Read already, it is not repeated when the offer or the explanation goes.
-        if ((Offers || Reading) && noteAge is > Early and < Stays) noteAge = Stays;
+        if ((Offers || Reading) && noteAge > Brief && noteAge < Stays) noteAge = Stays;
         Ease(ref news, News && noteAge < Stays - 0.5f);
         Ease(ref key, Key);
         Ease(ref taught, Lesson && lessonAge < lessonLife - 0.5f);

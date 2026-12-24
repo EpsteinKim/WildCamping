@@ -94,7 +94,13 @@ public class Kettle : Chore
         {
             pot.White = Species.Of(camper.NextFish.kind) is { white: true };
             var cuts = pot.White && pot.whiteChunks is { Length: > 0 } ? pot.whiteChunks : pot.chunks is { Length: > 0 } ? pot.chunks : pot.steaks;
-            handing.Begin(eye, cuts[0], 1, null, pot.transform.position + Vector3.up * 0.1f, () => { if (Fishable && pot.Sim.Add(Food.Fish, camper.TakeFish().kind)) Dropped?.Invoke(); });
+            handing.Begin(eye, cuts[0], 1, null, pot.transform.position + Vector3.up * 0.1f, () =>
+            {
+                if (!Fishable) return;
+                // Half roasted on the stick and put down, it goes on in the pot from there: done on the stick at 0.75 a side is done in the pot at 1.
+                var (_, kind) = camper.TakeFish(out var was);
+                if (pot.Sim.Add(Food.Fish, kind, was == null ? 0 : Mathf.Min(1.2f, (was.Left.Cooked + was.Right.Cooked) / 2 / 0.75f))) Dropped?.Invoke();
+            });
         }
         else if (sim.Edible) { Go(Act.Ladle); bowlHeld = Raise(bowl, new Vector3(-0.3f, -0.8f, 0.3f)); stir = 0; }
         else

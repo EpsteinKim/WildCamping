@@ -44,6 +44,8 @@ public partial class Angler
     bool Far => laid && Flat(transform.position - layButt).magnitude > 5;
     /// How far it is on its way down to the rest, 0 to 1.
     public float Lowered => layBlend;
+    /// 0 to 1: the hand on its way down to the rod on the rest, to take it up; 0 at all other times.
+    public float Picking => laid || !Laid ? 0 : Mathf.InverseLerp(1, 0.5f, layBlend);
     bool CanLay => Way == Tackle.Float && Sim.Ledger && splashed && deep && !Sim.LineBroken && Sim.Fish is FishState.None or FishState.Approaching or FishState.Nibbling
         && !Kneeling && !Changing && rod.gameObject.activeSelf && !Rower.Under;
 
@@ -65,7 +67,7 @@ public partial class Angler
             if (pressed || Reel || back || Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
             if (Rower.Under) { layBlend = 0; lastTip = tip = PoseRod(swing); NewRig(); } // taken along into the boat, its line wound in: with the hands on the oars it would stand still, a fish at the bait with it
         }
-        layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 1.4f : 0.2f));
+        layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 1.4f : Laid ? 0.3f : 0.6f)); // up: 0.15 s for the hand to reach it, 0.3 s to lift it
     }
 
     void Lay()
@@ -178,6 +180,7 @@ public partial class Angler
     {
         var to = Vector3.zero;
         if (laid && layBlend < 0.55f) to = new Vector3(0, -0.72f, 0.12f) * Mathf.SmoothStep(0, 1, layBlend / 0.4f);
+        else if (Picking > 0) to = new Vector3(0, -0.3f, 0.05f); // a quick dip for it: at a strike no more
         else if (Exchanging && Place is { } place && place)
         {
             // As far as the arm needs to be there: the eye half a metre above and behind the hand.
@@ -195,6 +198,8 @@ public partial class Angler
     float fitting = -1, fitted; // seconds into it; how far the end of the line is in the fingers, 0 to 1
     /// The fingers have the end of the line, and where.
     public bool Fitting => fitting >= 0;
+    /// They come up with the new one, from below the view.
+    public bool FitUp => fitting >= FitSwap;
     public Vector3 FitAt => eye.TransformPoint(Vector3.Lerp(new(-0.05f, -0.11f, 0.4f), new(-0.2f, -0.5f, 0.28f), fitting < FitSwap ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.22f, FitSwap, fitting)) : Mathf.SmoothStep(1, 0, Mathf.InverseLerp(FitSwap, 0.85f, fitting))));
 
     void Fit(float dt)
@@ -790,7 +795,7 @@ public partial class Angler
         rigTurned = Time.time;
         if (gliding) return;
         Ledger = !Ledger;
-        fitting = FitSwap; // the hand comes up with it
+        (fitting, fitted) = (FitSwap, 1); // the hand comes up with it: flying down from the tip it was there before the hand
         NewRig();
         Did?.Invoke(TackleSound.Change, tip);
         Say(Ledger ? "봉돌을 달았다. 미끼가 바닥에 눕는다" : "찌를 달았다");
@@ -805,7 +810,7 @@ public partial class Angler
         if (wheel == 0) return;
         if (cast.Length > FlyLine.Least + 0.8f) { Mend(); return; } // cast out, the same wheel mends the line, also while the fly rides on a stone or skips; hanging at the feet it still changes the fly
         int all = 4 + Tied.Count, to = ((Slot + (wheel > 0 ? 1 : -1)) % all + all) % all;
-        fitting = FitSwap;
+        (fitting, fitted) = (FitSwap, 1);
         Nymph = to == 3;
         if (!Nymph) Tie(to < 3 ? to : to - 1);
         else { LookNymph(); Hint.Once("nymph rig", "님프는 물벌레를 닮아 가라앉는 파리입니다. 물에 뜬 털뭉치가 멈칫하면 물고기가 문 것입니다"); }

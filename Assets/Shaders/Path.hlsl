@@ -5,7 +5,7 @@ SAMPLER(sampler_PebbleM); // the one picture that every pass reads
 #include "Assets/Shaders/Rain.hlsl"
 #include "Assets/Shaders/SkyShare.hlsl"
 
-// A trodden path. Vertex colour red: how much feet have trodden (1 in the middle, 0 where the strip ends), green: gravel under it instead of a meadow's soil, alpha: how much needles of firs fall on it.
+// A trodden path. Vertex colour red: how much feet have trodden (1 in the middle, 0 where the strip ends), green: gravel under it instead of a meadow's soil, blue: snow, alpha: how much needles of firs fall on it.
 // Over gravel it is laid exactly as the ground lays its pebbles: the same stones run on under the path, their gaps filled with what feet ground small, the larger ones still sticking out.
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
 {
@@ -30,7 +30,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         needles = Flat(_NeedleD, _NeedleN, _NeedleM, 2.2, 0, p, sx * 0.6, sy * 0.6);
         rim = lerp(rim, trod * 1.5 - 0.08 - (1 - needles.mask.b) * 0.4, fir);
     }
-    clip(rim);
+    // It frays over a hand or two into what lies beside it: crumbs of it, then ever fewer pixels, which the frames that follow one another blend.
+    float crumbs = Spots(p.zx, 0.06, 2.5 * sqrt(length(sx) * length(sy))) - 0.5;
+    clip((rim + crumbs * 0.55) / 0.3 - InterleavedGradientNoise(posInput.positionSS, (int)_TaaFrameInfo.z));
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     float3 n = normalize(input.tangentToWorld[2]);
     float day = saturate(SkyShare() * 2.5 - 1.5);
@@ -47,7 +49,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float fill = smoothstep(0.1, -0.1, stones.mask.b - (0.2 + 0.55 * trod));
     Look grit = Flat(_PebbleD, _PebbleN, _PebbleM, 0.8, 0, p, sx, sy);
     grit.colour = lerp(grit.colour, Grey(grit.colour) * float3(0.52, 0.5, 0.47), scree) * 0.75;
-    float3 worn = lerp(stones.colour * 0.9, lerp(grit.colour, surfaceData.baseColor, 0.35) * lerp(0.7, 0.4, saturate(trod)), fill);
+    // High up feet have worn the lichen off and crushed what they press flat: there it is the paler line. Snow is trodden grey, with grit in it.
+    float3 worn = lerp(stones.colour * 0.9, lerp(grit.colour, surfaceData.baseColor, 0.35) * lerp(lerp(0.7, 0.4, saturate(trod)), 1.25, smoothstep(600, 800, p.y)), fill);
+    worn = lerp(worn, float3(0.4, 0.41, 0.43) * (0.6 + 0.6 * grit.mask.b), input.color.b * smoothstep(0.75, 0.45, stones.mask.b));
     float3 slope = lerp(stones.slope, grit.slope * 0.7, fill);
     surfaceData.baseColor = lerp(soil, worn, gravel);
     surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, n - (slope - n * dot(n, slope)) * 1.2, gravel));

@@ -819,7 +819,22 @@ public static class PlacesBuilder
             rest.GetComponent<Renderer>().sharedMaterials = rest.GetComponent<Renderer>().sharedMaterials.Select(m => m.name.Contains("cut") ? Plain("hazel_cut", new Color(0.72f, 0.62f, 0.44f), 0.25f) : Plain("hazel", new Color(0.3f, 0.23f, 0.15f), 0.3f)).ToArray();
         }
         Object.FindAnyObjectByType<GroundCover>().trodden = bare.ToArray();
-        // Low heaps of shore stones, a pale one on top that is seen from afar (Tools/make_cairns.py).
+        Heaps(cairns);
+        log.Write($"| cairns {cairns.Count} ");
+        foreach (var g in goals) { Dot(g.at, 11, Color.black); Dot(g.at, 8, g.colour); }
+        Dot(camp, 11, Color.black); Dot(camp, 8, Color.white);
+        var image = new Texture2D(n, n);
+        image.SetPixels(map);
+        Directory.CreateDirectory("Logs");
+        File.WriteAllBytes("Logs/places-map.png", image.EncodeToPNG());
+        Object.DestroyImmediate(image);
+        return log.ToString();
+    }
+
+    /// Low heaps of shore stones, a pale one on top that is seen from afar (Tools/make_cairns.py).
+    static void Heaps(List<Vector2> cairns)
+    {
+        var data = ground.terrainData;
         var skin = Skin("waymark", "Places/waymark_d.jpg", "Places/waymark_n.jpg", 0.2f);
         skin.SetFloat("_Thickness", 0); // the mark for Wet.hlsl: less of the raised night sky
         int next = 0;
@@ -833,15 +848,6 @@ public static class PlacesBuilder
             cairn.GetComponentsInChildren<MeshRenderer>().First(r => r.name.EndsWith("LOD2")).shadowCastingMode = ShadowCastingMode.Off;
             cairn.AddComponent<MeshCollider>().sharedMesh = Part(cairn, "LOD1");
         }
-        log.Write($"| cairns {cairns.Count} ");
-        foreach (var g in goals) { Dot(g.at, 11, Color.black); Dot(g.at, 8, g.colour); }
-        Dot(camp, 11, Color.black); Dot(camp, 8, Color.white);
-        var image = new Texture2D(n, n);
-        image.SetPixels(map);
-        Directory.CreateDirectory("Logs");
-        File.WriteAllBytes("Logs/places-map.png", image.EncodeToPNG());
-        Object.DestroyImmediate(image);
-        return log.ToString();
     }
 
     /// The paths' material. The ground's own pebbles run on through it, see Path.hlsl.
@@ -864,6 +870,26 @@ public static class PlacesBuilder
     internal static void Settle(Terrain terrain)
     {
         ground = terrain;
+        Seat("");
+        Edge();
+        Roots(ground.terrainData.treeInstances.Where(t => t.prototypeIndex < 2).Select(t => Flat(At(t))).ToArray());
+    }
+
+    /// A path for a place whose ground is only made later, with its cairns.
+    internal static void Track(Terrain terrain, string name, List<Vector2> way, List<Vector2> cairns)
+    {
+        (ground, root) = (terrain, GameObject.Find("Places").transform);
+        rng ??= new System.Random(17);
+        var bare = new HashSet<Vector2Int>();
+        Lay(name, way, AssetDatabase.LoadAssetAtPath<Material>(World + "path.mat"), new(), bare, new());
+        Seat(name + " ");
+        Heaps(cairns);
+        var cover = Object.FindAnyObjectByType<GroundCover>();
+        cover.trodden = cover.trodden.Concat(bare).ToArray();
+    }
+
+    static void Seat(string only)
+    {
         var data = ground.terrainData;
         var now = data.GetAlphamaps(0, 0, data.alphamapWidth, data.alphamapHeight);
         float Share(Vector3 p, params int[] of)
@@ -877,12 +903,13 @@ public static class PlacesBuilder
         var spill = GameObject.Find("Spill").GetComponent<MeshFilter>().sharedMesh.vertices.Where((_, i) => i % 5 == 2).Select(Flat).ToArray();
         float Trod(Vector3 p) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.7f, 1.5f, spill.Min(s => (s - Flat(p)).magnitude))) * (1 - 0.4f * Share(p, 2, 5));
         var firs = data.treeInstances.Where(t => t.prototypeIndex < 3).Select(t => (at: Flat(At(t)), reach: GroundCover.Boughs[t.prototypeIndex] * t.widthScale)).ToArray();
-        foreach (var path in Object.FindObjectsByType<MeshFilter>().Where(f => f.name is "path" or "far path" && f.transform.parent.name.StartsWith("Path ")))
+        foreach (var path in Object.FindObjectsByType<MeshFilter>().Where(f => f.name is "path" or "far path" && f.transform.parent.name.StartsWith("Path " + only)))
         {
+            // Blue was where it breaks off before a cairn; from here on it is snow.
             var mesh = path.sharedMesh;
             var over = firs.Where(f => mesh.bounds.SqrDistance(new Vector3(f.at.x, mesh.bounds.center.y, f.at.y)) < f.reach * f.reach).ToArray();
             float Shade(Vector3 p) => over.Select(f => GroundCover.Shade((f.at - Flat(p)).magnitude, f.reach)).DefaultIfEmpty(0).Max();
-            mesh.colors = mesh.vertices.Zip(mesh.colors, (v, c) => { float g = Share(v, Pebble, 2, 5); return new Color((c.r - 0.75f * c.b * Mathf.SmoothStep(0, 1, g * 2 - 0.6f)) * Trod(v), g, 0, Shade(v)); }).ToArray();
+            mesh.colors = mesh.vertices.Zip(mesh.colors, (v, c) => { float g = Share(v, Pebble, 2, 5, 4); return new Color((c.r - 0.75f * c.b * Mathf.SmoothStep(0, 1, g * 2 - 0.6f)) * Trod(v), g, Share(v, 4), Shade(v)); }).ToArray();
             mesh.vertices = mesh.vertices.Zip(mesh.colors, (v, c) => (v, c)).Select((p, i) => On(Flat(p.v), path.name != "path" ? 0.12f : 0.05f + Rim[i % 7] * (1 - p.c.g))).ToArray();
             mesh.RecalculateNormals();
             // Trodden hollow, deepest under firs; over gravel it lies flat. Mostly in how the light falls on it: a rim as high as it seems would show the strip's own triangles against the ground.
@@ -891,8 +918,6 @@ public static class PlacesBuilder
             mesh.RecalculateBounds();
             EditorUtility.SetDirty(mesh);
         }
-        Edge();
-        Roots(data.treeInstances.Where(t => t.prototypeIndex < 2).Select(t => Flat(At(t))).ToArray());
     }
 
     /// Across a path, from rim to rim: metres it rises, and the slope it is lit with.

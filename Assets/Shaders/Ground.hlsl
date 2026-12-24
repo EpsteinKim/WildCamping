@@ -53,19 +53,6 @@ float Net(float2 at, float deep, float away)
     return rcp(abs(det) + 0.06 + 0.2 * deep);
 }
 
-// Blotches that never repeat, `size` metres wide or, further off, as wide as is needed to be no smaller than `least`: from there on each doubling takes over softly from the last. 0..1.
-float Spots(float2 p, float size, float least)
-{
-    float l = max(0, log2(least / size)); float2 two;
-    for (int i = 0; i < 2; i++)
-    {
-        float2 at = float2(p.x * 0.82 + p.y * 0.57, p.y * 0.82 - p.x * 0.57) / (size * exp2(floor(l) + i)) + 40.3 * (floor(l) + i), cell = floor(at), f = smoothstep(0, 1, at - cell);
-        float4 own = frac(sin(float4(dot(cell, float2(12.7, 31.1)), dot(cell + float2(1, 0), float2(12.7, 31.1)), dot(cell + float2(0, 1), float2(12.7, 31.1)), dot(cell + 1, float2(12.7, 31.1)))) * 4375.85);
-        two[i] = lerp(lerp(own.x, own.y, f.x), lerp(own.z, own.w, f.x), f.y);
-    }
-    return lerp(two.x, two.y, frac(l));
-}
-
 // Where Spots lie on a slope. What stands on it, a tuft or a stone, is as high as wide, so it is laid on from the side; on the plan of the ground it was squeezed flat for whoever looks up the slope.
 float2 Upright(float3 p, float3 n) { return n.y > 0.97 ? p.xz : abs(n.x) > abs(n.z) ? p.zy : p.xy; }
 
@@ -136,7 +123,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float pixel = 2.5 * (lie.y > 0.97 ? sqrt(length(sx) * length(sy)) : min(length(sx), length(sy))); // the smallest thing worth drawing, metres
     // The wood's floor frays out into the turf over a metre or two: the paint has cells of two metres, and its edge ran through the grass as if cut.
     float poor = w[1]; // a third in the open, where the grass stands thin (FloorBuilder.Paint)
-    UNITY_BRANCH if (min(w[0], w[1]) > 0.01)
+    UNITY_BRANCH if (min(w[0], w[1]) > 0.01 && away < 300)
     {
         float both = w[0] + w[1], share = w[1] / both, fringe = Spots(p.xz, 1.3, pixel) * 0.6 + Spots(p.zx, 0.35, pixel) * 0.4;
         share = saturate((share - 0.5 + (fringe - 0.5) * 1.5 * saturate((share - 0.3) * 4)) * 2.2 + 0.5);
@@ -237,12 +224,15 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         UNITY_BRANCH if (scree > 0)
         {
             // Fans of fallen stone are the palest thing on a mountain: freshly broken, without lichen, in runs from the gully down. The large stones roll furthest: small ones lie under the wall.
-            Look stones = Scree(smoothstep(0.45, 0.85, open + (near.g - 0.5) * 0.45), bent.xz, dx.xz, dy.xz);
-            float fan = smoothstep(25, 90, away); // its repeat would lie there like a net
+            float coarse = smoothstep(0.45, 0.85, open + (near.g - 0.5) * 0.45 - 0.2 * smoothstep(700, 900, p.y));
+            float fan = smoothstep(lerp(8, 25, coarse), lerp(36, 90, coarse), away); // its repeat would lie there like a net, that of the small stones, 0.9 m, much sooner
+            Look stones = (Look)0;
+            UNITY_BRANCH if (fan < 1) stones = Scree(coarse, bent.xz, dx.xz, dy.xz);
             float3 heap = 1; // what is left of single stones: grain down to a few pixels, and the shade in all their gaps. Without it the fan lay behind the trees like snow
             UNITY_BRANCH if (fan > 0)
             {
-                float grain = Spots(upright, 0.35, pixel), block = smoothstep(0.76, 0.84, Spots(upright.yx, 1.2, pixel * 1.6)) * smoothstep(0.55, 0.85, open);
+                float grain = Spots(upright, lerp(0.13, 0.35, coarse), pixel), block = smoothstep(0.55, 0.85, open);
+                UNITY_BRANCH if (block > 0) block *= smoothstep(0.76, 0.84, Spots(upright.yx, 1.2, pixel * 1.6));
                 heap = lerp(0.55, 0.9, smoothstep(150, 900, away)) * (0.45 + 1.1 * grain) * (1 + 0.7 * block);
             }
             stones.colour = lerp(stones.colour, heap, fan) * float3(0.168, 0.161, 0.151) * (0.4 + 0.5 * near.a + 0.7 * Cloud(q.yx / 43).g) * lerp(0.6, 1.4, shape.g);

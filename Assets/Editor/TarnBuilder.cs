@@ -60,6 +60,12 @@ public static class TarnBuilder
         WallBuilder.ground = ground;
         MirrorBuilder.Reflect(water, 140, ground);
         Stones(root, steps, slabs);
+        // A cairn where it leaves the climb, and one on the outer side of every turn: from one leg the next is out of sight.
+        var flat = steps.Select(s => new Vector2(s.x, s.z)).ToList();
+        var turns = new List<Vector2> { flat[2] + Vector2.Perpendicular((flat[3] - flat[1]).normalized) * 1.25f };
+        foreach (int i in Enumerable.Range(4, flat.Count - 8).OrderByDescending(i => Vector2.Angle(flat[i] - flat[i - 4], flat[i + 4] - flat[i])).TakeWhile(i => Vector2.Angle(flat[i] - flat[i - 4], flat[i + 4] - flat[i]) > 45))
+            if (turns.All(t => (t - flat[i]).magnitude > 12)) turns.Add(flat[i] + (flat[i] - (flat[i - 4] + flat[i + 4]) / 2).normalized * 1.25f);
+        PlacesBuilder.Track(ground, "tarn", flat, turns);
         var tarn = root.gameObject.AddComponent<Tarn>();
         (tarn.player, tarn.ground, tarn.water) = (player.transform, ground, water);
         tarn.ring = Rest(root, player);
@@ -230,9 +236,6 @@ public static class TarnBuilder
                 for (int i = 1; i < W - 1; i++)
                     if (loose[j, i] > 0) h[j, i] = Mathf.Lerp(was[j, i], (was[j, i] * 4 + (was[j - 1, i] + was[j + 1, i] + was[j, i - 1] + was[j, i + 1]) * 2 + was[j - 1, i - 1] + was[j - 1, i + 1] + was[j + 1, i - 1] + was[j + 1, i + 1]) / 16, loose[j, i]);
         }
-        // A face is an open shell: where the path or another cut has taken the ground from under its rim it would hang in the air.
-        cut = (float[,])h.Clone();
-        int open = slabs.RemoveAll(s => new[] { -0.36f, -0.18f, 0, 0.18f, 0.36f }.Count(o => { var q = s.foot + s.Right * (o * s.Wide) + s.into * (s.Depth - 0.2f); return Ground(new Vector2(q.x, q.z)) < s.foot.y + s.High - 3; }) > 1);
         // A strip of the mountain a metre thin, left between two cuts, stands like a blade. What stands behind a face stays.
         int blades = 0;
         bool Held(Vector2 p) => slabs.Any(s => { var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z); return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide / 2 + 1 && Vector3.Dot(d, s.into) > -1 && Vector3.Dot(d, s.into) < s.Depth + 2.5f; });
@@ -249,7 +252,7 @@ public static class TarnBuilder
                     if ((was[j, i] - lowest) * Landscape.Height > 1.5f && !Kept(p) && !Held(p)) { h[j, i] = lowest; blades++; }
                 }
         }
-        Debug.Log($"TARN {blades} samples of blades taken away, {open} faces that stood free, {slabs.Count} left");
+        Debug.Log($"TARN {blades} samples of blades taken away");
         data.SetHeights(x0, z0, h);
         Paint(data, near, cell);
 
@@ -287,10 +290,10 @@ public static class TarnBuilder
                 float old = Take(Soft(52, 44, here) * Soft(0.35f, 0.6f, Tongue(p) + (Noise(p, 5, 91) - 0.5f) * 0.9f + (Noise(p, 2.1f, 95) - 0.5f) * 0.6f) * Soft(0.4f, 2, out_) * hollow * (1 - way) * Mathf.Clamp01(0.35f + 1.15f * Noise(p, 3.3f, 99) - 0.12f * Mathf.Abs(Mathf.Sin(p.x * 0.9f + p.y * 0.35f))));
                 float bare = Take(wall * (1 - way * Soft(38, 30, here))); // the path keeps its gravel where a wall touches it, but none hangs on the wall
                 float snow = Take(hollow > way ? (Noise(p, 7, 33) - 0.75f + Soft(L + 14, L + 60, y) * 0.55f) / 0.2f * Soft(L + 7, L + 14, y) : Soft(880, 1060, y) * (0.75f - Noise(p, 3.1f, 5) * 0.5f - 0.5f * way));
-                float gravel = Take(Mathf.Max(way * 0.75f, 1 - Soft(2, 11, out_ + (Noise(p, 4, 44) - 0.5f) * 4)) * (0.65f + 0.5f * Noise(p, 6, 51)));
+                float gravel = Take(Mathf.Max(way * 0.35f, 1 - Soft(2, 11, out_ + (Noise(p, 4, 44) - 0.5f) * 4)) * (0.65f + 0.5f * Noise(p, 6, 51)));
                 float grass = Take((Noise(p, 7, 61) * 0.6f + Noise(p, 2.6f, 71) * 0.4f - 0.4f) / 0.3f * Soft(34, 22, steep) * (1 - way) * 0.6f * hollow * Soft(16, 9, out_));
                 // What is not too steep lies under stone that the frost has broken.
-                float broken = 0.92f * Soft(38 + round, 30 + round, here);
+                float broken = 0.92f * Soft(38 + round, 30 + round, here) * (1 - 0.75f * way * Soft(0.3f, 0.6f, Noise(p, 5, 37))); // the bench of the path is bare rock in places: under stones from edge to edge it looked paved
                 float strata = Soft(0.2f, 0.8f, Mathf.PerlinNoise((p.x - Land.North.x) / 37 + 60, y / 14 + (p.y - Land.North.y) / 60 + 60) * 0.7f + Noise(p, 6, 81) * 0.3f); // beds, not stripes down the wall
                 (now[Snow], now[Pebble], now[Grass]) = (snow + old, gravel + left * broken, grass);
                 now[Litter] = 0;
@@ -447,6 +450,29 @@ public static class TarnBuilder
         }
         // The cliffs themselves, blocks that fell from them, and smaller broken rock wherever the ground between stands steep, also beside the path.
         var faces = slabs.Select(s => WallBuilder.Shell(s.like.name, root, s.foot, Quaternion.LookRotation(-s.into), s.size)).ToArray();
+        // A face is an open shell. Where the path or another cut has taken the ground from its rim it hangs in the air, and the curled back of its top may reach over the path.
+        var rims = new Dictionary<Mesh, int[]>();
+        bool Astray(MeshCollider face)
+        {
+            var mesh = face.sharedMesh;
+            if (!rims.TryGetValue(mesh, out var rim))
+            {
+                var (at, tris) = (mesh.vertices, mesh.triangles);
+                var edges = Enumerable.Range(0, tris.Length).Select(i => (a: at[tris[i]], b: at[tris[i / 3 * 3 + (i + 1) % 3]])).ToArray(); // by place: the skin's seams are no rim
+                var there = new HashSet<(Vector3, Vector3)>(edges);
+                var open = new HashSet<Vector3>(edges.Where(e => !there.Contains((e.b, e.a))).Select(e => e.a));
+                rims[mesh] = rim = Enumerable.Range(0, at.Length).Where(i => open.Contains(at[i])).ToArray();
+            }
+            var place = face.transform.localToWorldMatrix;
+            var points = mesh.vertices.Select(v => place.MultiplyPoint3x4(v)).ToArray();
+            var by = steps.Where(s => face.GetComponent<Renderer>().bounds.SqrDistance(s) < 16).ToArray();
+            return rim.Count(i => points[i].y > Y(points[i].x, points[i].z) + 1.2f) > rim.Length * 0.12f
+                || points.Any(p => by.Any(s => p.y > s.y + 0.4f && p.y < s.y + 3 && new Vector2(p.x - s.x, p.z - s.z).sqrMagnitude < 1.2f * 1.2f));
+        }
+        var stray = faces.Select(Astray).ToArray();
+        foreach (var (face, gone) in faces.Zip(stray, (f, g) => (f, g))) if (gone) Object.DestroyImmediate(face.GetComponentInParent<LODGroup>().gameObject);
+        (faces, slabs) = (faces.Where((_, i) => !stray[i]).ToArray(), slabs.Where((_, i) => !stray[i]).ToList());
+        Debug.Log($"TARN {stray.Count(g => g)} faces hung free or reached over the path, {faces.Length} left");
         var rocks = faces.Where((_, i) => !slabs[i].soft).ToList();
         int fallen = 0;
         foreach (var s in slabs)

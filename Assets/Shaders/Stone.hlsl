@@ -53,6 +53,22 @@ Look Flat(Texture2D colour, Texture2D normal, Texture2D mask, float tile, float 
 }
 
 // Stones freshly broken off the walls, 5 to 15 cm where they are not `coarse`, 20 to 55 cm where they are, and small ones between the large in the middle. scree.png, Tools/make_scree.py: brightness (1 on average here), height, slope.
+// Blotches that never repeat, `size` metres wide or, further off, as wide as is needed to be no smaller than `least`: from there on each doubling takes over softly from the last. 0..1.
+float Spots(float2 p, float size, float least)
+{
+    float l = max(0, log2(least / size)); float2 two = 0;
+    for (int i = 0; i < 2; i++)
+    {
+        UNITY_BRANCH if (i == 0 || l > 0) // close by there is only one size
+        {
+            float2 at = float2(p.x * 0.82 + p.y * 0.57, p.y * 0.82 - p.x * 0.57) / (size * exp2(floor(l) + i)) + 40.3 * (floor(l) + i), cell = floor(at), f = smoothstep(0, 1, at - cell);
+            float4 own = frac(sin(float4(dot(cell, float2(12.7, 31.1)), dot(cell + float2(1, 0), float2(12.7, 31.1)), dot(cell + float2(0, 1), float2(12.7, 31.1)), dot(cell + 1, float2(12.7, 31.1)))) * 4375.85);
+            two[i] = lerp(lerp(own.x, own.y, f.x), lerp(own.z, own.w, f.x), f.y);
+        }
+    }
+    return lerp(two.x, two.y, frac(l));
+}
+
 TEXTURE2D(_GroundScree);
 Look Scree(float coarse, float2 p, float2 dx, float2 dy)
 {

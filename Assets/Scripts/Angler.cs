@@ -589,6 +589,7 @@ public partial class Angler : MonoBehaviour
         stood = transform.position;
         if (Kneeling) LetGo(dt);
         Swap(dt);
+        Stooping(dt);
         ChooseRig(); // the float rod's own: float or lead (TackleTick is for the other rods)
         if (Way != Tackle.Float) TackleTick(dt, pressed);
         // Nothing can ever come there, and the word at the splash is long gone: said again to one who waits.
@@ -849,7 +850,7 @@ public partial class Angler : MonoBehaviour
         // Waiting on the back cast the hand drifts up and back a few centimetres as the loop unrolls, never twice the same; it stood dead still.
         // Resting, the hand stays up and comes forward, the cork in the lower right third as filmed: only the rod points down. Lowered 14 cm
         // the hand dragged the sleeve up over it like a knee; Hands lays the forearm level from the right for it instead (FlyRest).
-        at += new Vector3(0.08f, -0.03f, 0.1f) * Mathf.SmoothStep(0, 1, lowered); // forward and out to the right, the hand at 0.66 to 0.75 of the picture as filmed and most of the sleeve out of it; only the rod points down
+        at += new Vector3(0.08f, -0.07f, 0.1f) * Mathf.SmoothStep(0, 1, lowered); // forward, out to the right and low, the hand at 0.66 to 0.75 of the picture as filmed and the forearm in from the corner; only the rod points down
         // The forward stroke starts from where the drift ended and takes it back over 0.3 s: dropped in one frame, the hand jumped 5 cm forward
         // as the stroke began and threw a wave into the line.
         if (Way == Tackle.Fly && cast != null)
@@ -920,6 +921,7 @@ public partial class Angler : MonoBehaviour
             float t = Mathf.SmoothStep(0, 1, layBlend);
             rod.SetPositionAndRotation(Vector3.Lerp(rod.position, layButt, t), Quaternion.Slerp(rod.rotation, layTurn, t));
         }
+        if (Exchanging) PutAway();
         return rod.TransformPoint(0, 0, RodLength);
     }
 
@@ -1395,7 +1397,8 @@ public partial class Angler : MonoBehaviour
         {
             int b = Mathf.Min(end, a + step);
             float hb = Height(line.GetPosition(b));
-            for (int k = a; k <= b; k++) { var p = line.GetPosition(k); p.y = Mathf.Lerp(ha, hb, (k - a) / (float)(b - a)) + Clear; line.SetPosition(k, p); }
+            // A piece already in the air (the fly line's bow down from the tip) stays there: put on the wave it made a step where the bow met the water.
+            for (int k = a; k <= b; k++) { var p = line.GetPosition(k); float on = Mathf.Lerp(ha, hb, (k - a) / (float)(b - a)) + Clear; p.y = p.y > waterAt + 0.02f ? Mathf.Max(p.y, on) : on; line.SetPosition(k, p); }
             (a, ha) = (b, hb);
         }
     }
@@ -1438,6 +1441,11 @@ public partial class Angler : MonoBehaviour
         {
             var to = eye.InverseTransformPoint(Stem.position);
             want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg + Lens.fieldOfView * 0.5f * 0.6f, -22 * Settings.HeadMovement, 0);
+        }
+        else if (laid && layBlend < 0.55f) // and to the hand that lays the rod down
+        {
+            var to = eye.InverseTransformPoint(layButt);
+            want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg + Lens.fieldOfView * 0.5f * 0.5f, -35 * Settings.HeadMovement, 0);
         }
         float next = Mathf.MoveTowards(eyeLifted, want, (Mathf.Abs(want) > Mathf.Abs(eyeLifted) ? 45 : 12) * dt);
         if (walker) walker.Pitch -= next - eyeLifted;

@@ -17,6 +17,14 @@ public static class GrillCheck
     public static void Dusk() => Grill(19.6);
     /// The fire alone by night, eight pictures a tenth of a second apart: how the tongues move.
     public static void FireStrip() => Grill(21.5, true);
+    /// Grilling as the player sees it, from the eye, with what the game says (GRILL lines in the log): the fish set, first colour below, the game
+    /// saying turn, turned, done; then taken off and eaten; and a second fish left too long and burnt. Five pictures a run: A, then B.
+    public static void StoryNoonA() => Grill(12, false, 0);
+    public static void StoryNoonB() => Grill(12, false, 1);
+    public static void StoryDuskA() => Grill(19.6, false, 0);
+    public static void StoryDuskB() => Grill(19.6, false, 1);
+    public static void StoryNightA() => Grill(21.5, false, 0);
+    public static void StoryNightB() => Grill(21.5, false, 1);
     /// The stew over the fire at four moments, from over the rim as the cook looks in: just filled, simmering, boiling, done.
     public static void StewNoon() => Stew(12);
     public static void StewNight() => Stew(21.5);
@@ -94,6 +102,7 @@ public static class GrillCheck
         foreach (var chore in player.GetComponents<Chore>()) Object.DestroyImmediate(chore);
         Object.DestroyImmediate(player.GetComponent<Angler>());
         if (!fire.cook) fire.cook = CampBuilder.CookLight(fire.transform);
+        if (!fire.crisp) fire.crisp = CampBuilder.Crisp();
         fire.Begin();
         var pot = Object.FindAnyObjectByType<Pot>();
         pot.Begin();
@@ -159,7 +168,7 @@ public static class GrillCheck
         Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
     }
 
-    static void Grill(double hour, bool strip = false)
+    static void Grill(double hour, bool strip = false, int story = -1)
     {
         int n = 1;
         string folder;
@@ -183,6 +192,7 @@ public static class GrillCheck
             typeof(Walker).GetField("eye", Own).SetValue(walker, eye);
             if (!fire.cook) fire.cook = CampBuilder.CookLight(fire.transform); // the scene may be older than CampBuilder
             if (!fire.charred) { CampBuilder.land = ground; CampBuilder.Coals(fire); }
+            if (!fire.crisp) fire.crisp = CampBuilder.Crisp(); // the scene may be older than the fried skin
             if (!GameObject.Find("Glow")) GuideBuilder.Add(player, ground); // and than the guide's outlines
             fire.Begin();
             Object.FindAnyObjectByType<Pot>().Begin();
@@ -300,6 +310,28 @@ public static class GrillCheck
             CookingSim.Side Down() => (bool)downLeft.GetValue(camper) ? camper.Cooking.Left : camper.Cooking.Right;
             void Until(System.Func<bool> done, float most) { for (float t = 0; t < most && !done(); t += 0.5f) Play(0.5f); }
             void Turn() { Play(1.45f, false, true); Play(0.3f); }
+            if (story >= 0)
+            {
+                void S(string name, int part) { if (part == story) Shot(name, 24); else Debug.Log($"GRILL {hour} {name}: (not drawn) told \"{Told()}\""); }
+                void Watch() { if (camper.Cooking != null && typeof(Camper).GetField("fish", Own).GetValue(camper) is Transform f && f) Look(f.GetComponent<Renderer>().bounds.center + Vector3.up * 0.1f); }
+                S("1-set", 0);
+                Until(() => Down().Cooked >= 0.3f, 100); Watch(); S("2-first-colour-below", 0);
+                Until(() => Down().Is == Doneness.Right, 150); Watch(); S("3-game-says-turn", 0);
+                Turn(); Play(2); Watch(); S("4-turned", 0);
+                Until(() => camper.Cooking.Is == Doneness.Right, 200); Watch(); S("5-done", 0);
+                // Off the fire and eaten, as the game says: away from the fire, E.
+                Look(hearth + (player.transform.position - hearth) * 3 + Vector3.up * 0.2f); Play(0.6f); S("6-off-the-fire", 1);
+                Play(0.1f, true); Play(2.4f); S("7-eating", 1); // the first bites; three in all
+                for (float t = 0; t < 20 && camper.Cooking != null; t += 0.5f) Play(0.5f);
+                // A second fish, left too long.
+                camper.GiveFish(0.6f);
+                Look(coals); Play(0.1f); Play(1.2f, true); Play(1);
+                if (camper.Cooking == null) { Debug.Log("GRILL story: the second fish was not taken up"); return; }
+                Until(() => Down().Brown > 1.25f, 300); Watch(); S("8-too-long", 1);
+                Until(() => Down().Is == Doneness.Burnt, 150); Watch(); S("9-burnt", 1);
+                Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
+                return;
+            }
             Shot("1-raw");
             Until(() => Down().Cooked >= 0.45f, 150); Turn(); Shot("2-half"); // the seen flank at 0.6 of done
             // The moment the game first says it is done (both sides cooked 0.75): what the eye sees then must look done.

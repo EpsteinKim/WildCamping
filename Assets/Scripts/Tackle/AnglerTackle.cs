@@ -65,7 +65,7 @@ public partial class Angler
             if (pressed || Reel || back || Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
             if (Rower.Under) { layBlend = 0; lastTip = tip = PoseRod(swing); NewRig(); } // taken along into the boat, its line wound in: with the hands on the oars it would stand still, a fish at the bait with it
         }
-        layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 0.6f : 0.2f));
+        layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 1.4f : 0.2f));
     }
 
     void Lay()
@@ -77,10 +77,11 @@ public partial class Angler
         var aside = Quaternion.Euler(0, 90, 0) * way;
         way = Quaternion.Euler(0, -25, 0) * way;
         feet += aside * 0.35f;
-        // The butt on the bank at the angler's side, the rest a step out at the water's edge.
-        layButt = feet - way * 0.35f;
-        layButt.y = GroundAt(layButt) + 0.03f;
-        layFork = feet + way * 0.55f;
+        // The butt on the bank a step before the angler, where the hand that sets it down is seen, the rest at the water's edge. Over a steep bank all of it stays beside the feet.
+        float ahead = GroundAt(feet) - GroundAt(feet + way * 1.55f) > 0.9f ? -0.35f : 0.65f;
+        layButt = feet + way * ahead;
+        layButt.y = GroundAt(layButt) + 0.15f; // the hand's place on it: reel and butt lie on the stones
+        layFork = feet + way * (ahead + 0.9f);
         layFork.y = Mathf.Max(GroundAt(layFork), layButt.y - 0.1f) + 0.45f; // a short rest, knee high
         layTurn = Quaternion.LookRotation(layFork - layButt, Vector3.up);
         (laid, wander) = (true, 0);
@@ -142,8 +143,51 @@ public partial class Angler
     bool Flying => Way == Tackle.Fly && Sim.Fish == FishState.None && over == 0 && !Kneeling;
     bool Following => chase != null || parting > 0;
     bool Changing => change < 1;
-    /// How far the rod is put down while it is changed for another.
-    float Away => Changing ? (Fitting ? 0.12f : 1) * Mathf.Pow(Mathf.Sin(change * Mathf.PI), 0.7f) : 0;
+    /// How far the rod is put down while another lure is tied on.
+    float Away => Changing && !trading ? (Fitting ? 0.12f : 1) * Mathf.Pow(Mathf.Sin(change * Mathf.PI), 0.7f) : 0;
+
+    // --- one rod for another: the hand sets the old one down in its place and brings the new one up from there
+    Transform into, outOf; // where they stand on the rest at the camp; null: the pack on the back
+    System.Action swapped;
+    /// How far up from its grip a rod that leans on the rest is taken, metres: as it is set down it slips so far through the hand.
+    public const float Slip = 0.55f;
+    bool trading; // one rod for another, not a lure
+    public bool Exchanging => Changing && trading;
+    public float Exchanged => change;
+    /// Where the next rod stands, or null if it comes from the back.
+    public Transform OutOf => outOf;
+    Transform Place => change < 0.5f ? into : outOf;
+    /// 1 while a rod is in its place, 0 in the hand before the angler.
+    float Settled => Exchanging ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.5f, 0.1f, Mathf.Abs(change - 0.5f))) : 0;
+    public float Slid => Place ? Slip * Settled : 0;
+
+    void PutAway()
+    {
+        float t = Settled;
+        if (Place is { } place && place) { rod.SetPositionAndRotation(Vector3.Lerp(rod.position, place.position, t), Quaternion.Slerp(rod.rotation, place.rotation, t)); return; }
+        // Upright before the shoulder first, where it is seen in the hand, then down beside the hip into the pack.
+        var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
+        float near = Mathf.Abs(change - 0.5f) * 2, a = Mathf.SmoothStep(0, 1, (1 - near) / 0.5f), b = Mathf.SmoothStep(0, 1, (0.5f - near) / 0.42f);
+        rod.SetPositionAndRotation(Vector3.Lerp(Vector3.Lerp(rod.position, eye.position + level * new Vector3(0.2f, -0.24f, 0.42f), a), eye.position + level * new Vector3(0.34f, -0.72f, 0.05f), b),
+            Quaternion.Slerp(rod.rotation, level * Quaternion.Euler(-82, 0, 0), a));
+    }
+
+    /// The body goes down with a rod that is set on its rest, and comes up again. Not while something else has the eyes.
+    void Stooping(float dt)
+    {
+        var to = Vector3.zero;
+        if (laid && layBlend < 0.55f) to = new Vector3(0, -0.72f, 0.12f) * Mathf.SmoothStep(0, 1, layBlend / 0.4f);
+        else if (Exchanging && Place is { } place && place)
+        {
+            // As far as the arm needs to be there: the eye half a metre above and behind the hand.
+            var hand = place.position + place.forward * Slip;
+            to = Vector3.ClampMagnitude(transform.InverseTransformPoint(hand + Flat(transform.position - hand).normalized * 0.4f + Vector3.up * 0.55f) - Vector3.up * Camper.Standing, 0.95f) * Settled;
+        }
+        if (to == Vector3.zero && bent == Vector3.zero) return;
+        bent = to == Vector3.zero ? Vector3.MoveTowards(bent, to, dt * 1.3f) : Vector3.MoveTowards(bent, to, dt * 2.5f);
+        if (!Elsewhere && !Kneeling && !Rower.Under) eye.localPosition = Vector3.up * Camper.Standing + bent;
+    }
+    Vector3 bent;
 
     // --- another lure, fly or float on the end of the line, as the left hand sees to it. Only seen: the rig itself changes when it always did.
     const float FitSwap = 0.55f, FitDone = 1.05f;
@@ -446,13 +490,15 @@ public partial class Angler
     }
 
     /// Takes up another rod with a short movement. False while there is a fish or line in the water.
-    public bool Change(Tackle to)
+    /// `into` and `outOf` are the places of the two on the rest, null for the back; `swapped` is called when the one is down and the other in the hand.
+    public bool Change(Tackle to, Transform into = null, Transform outOf = null, System.Action swapped = null)
     {
         Ready();
         if (Changing || Kneeling || over != 0 || Sim.Fish != FishState.None || Way == to) return false;
         if (thrown || Fighting) { Hint.Say("먼저 오른쪽 버튼으로 줄을 감아 들이세요"); return false; } // a fly is never `thrown`, and a fish may have it in its mouth
         if (chase != null) Lose();
-        (next, nextWooden, change) = (to, Wooden, 0);
+        (next, nextWooden, change, trading) = (to, Wooden, 0, true);
+        (this.into, this.outOf, this.swapped) = (into, outOf, swapped);
         Did?.Invoke(TackleSound.Change, rod.position);
         return true;
     }
@@ -465,7 +511,7 @@ public partial class Angler
     {
         Ready();
         if (Way != Tackle.Lure || Wooden == wooden && !Bare || Changing || Kneeling || over != 0 || Sim.Fish != FishState.None || thrown) return false;
-        (next, nextWooden, tying, change, fitting) = (Way, wooden, true, 0, 0);
+        (next, nextWooden, tying, trading, change, fitting) = (Way, wooden, true, false, 0, 0);
         Did?.Invoke(TackleSound.Change, rod.position);
         return true;
     }
@@ -888,8 +934,8 @@ public partial class Angler
     {
         if (!Changing) return;
         float before = change;
-        change = Mathf.Min(1, change + dt / 1.1f);
-        if (before < 0.5f && change >= 0.5f) TakeUp(next);
+        change = Mathf.Min(1, change + dt / (!trading ? 1.1f : Place ? 1.7f : 1.5f));
+        if (before < 0.5f && change >= 0.5f) { TakeUp(next); if (trading) { swapped?.Invoke(); lastEye = eye.localToWorldMatrix; PoseRod(swing); Beam().Reset(rod.position, rod.rotation); lastTip = tip = BuildRod(); NewRig(); } }
         else if (change > 0.5f) NewRig(); // or what hangs at the tip would be flung about as the rod comes up
     }
 
@@ -1087,6 +1133,12 @@ public partial class Angler
         {
             var before = drawn[0];
             for (int i = 1; i < cast.Count; i++) { var here = drawn[i]; drawn[i] = (before + 2 * here + (i + 1 < cast.Count ? drawn[i + 1] : tip)) * 0.25f; before = here; }
+        }
+        // The last metre to the tip again, eight more times: a thick line bends no tighter than some 25 cm from the ring down to the water.
+        for (int pass = 0, from = Mathf.Max(1, cast.Count - 4); pass < 8; pass++)
+        {
+            var before = drawn[from - 1];
+            for (int i = from; i < cast.Count; i++) { var here = drawn[i]; drawn[i] = (before + 2 * here + (i + 1 < cast.Count ? drawn[i + 1] : tip)) * 0.25f; before = here; }
         }
         Vector3 At(int i) => i <= 0 ? tip : drawn[Mathf.Max(0, cast.Count - i)];
         line.positionCount = n + 1;

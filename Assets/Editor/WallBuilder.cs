@@ -552,20 +552,30 @@ public static class WallBuilder
 
     static void Summit(Transform root, GameObject player)
     {
-        var cairn = GameObject.Find("cairn");
+        // The one up there: seventeen beside the paths have the same name, and the stone had come to one of those.
+        float Off(Component c) => new Vector2(c.transform.position.x - Sites.Summit.x, c.transform.position.z - Sites.Summit.y).sqrMagnitude;
+        var cairn = Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None).Where(c => c.name == "cairn").OrderBy(Off).First().gameObject;
         // It is taller than a man: the stone goes on a step of its side, at the height of the chest, on the side where one arrives.
         var foot = cairn.transform.position;
         var top = foot + Vector3.up * 1.2f;
-        float best = 0;
+        float best = float.MinValue;
+        var pile = cairn.GetComponent<Collider>();
         Physics.SyncTransforms();
-        for (float r = 0.3f; r < 1.6f; r += 0.03f)
-            for (int k = -10; k <= 10; k++)
+        for (float r = 0.3f; r < 1.6f; r += 0.02f)
+            for (int k = -15; k <= 15; k++)
             {
-                var way = Quaternion.Euler(0, k * 6, 0) * Vector3.forward;
-                if (!cairn.GetComponent<Collider>().Raycast(new Ray(foot + way * r + Vector3.up * 1.6f, Vector3.down), out var hit, 1) || hit.normal.y < 0.6f) continue;
-                // Level and far out is best; nothing may hang over it.
+                var way = Quaternion.Euler(0, k * 4, 0) * Vector3.forward;
+                if (!pile.Raycast(new Ray(foot + way * r + Vector3.up * 1.6f, Vector3.down), out var hit, 1) || hit.normal.y < 0.6f) continue;
+                // Level and far out is best, with room behind and above for the stone and the hand on it, and rock under its outer half too.
+                // Looked at from outside: a ray that starts within the pile meets steps in there as well.
                 float worth = hit.normal.y + r * 0.6f - Mathf.Abs(hit.point.y - foot.y - 1.2f) * 0.8f;
-                if (worth <= best || cairn.GetComponent<Collider>().Raycast(new Ray(hit.point + Vector3.up * 0.02f, Vector3.up), out _, 0.25f)) continue;
+                foreach (var (over, up, cost) in new[] { (0.04f, 0, 1.5f), (0.1f, 0, 1), (0.17f, 0, 1), (0.24f, 0, 0.5f), (0.15f, 0.6f, 0.5f) })
+                {
+                    var back = way + Vector3.up * up;
+                    if (pile.Raycast(new Ray(hit.point + Vector3.up * over + back * 2, -back), out _, 2.05f * back.magnitude)) worth -= cost;
+                }
+                if (!pile.Raycast(new Ray(hit.point + way * 0.04f + Vector3.up * 0.05f, Vector3.down), out _, 0.09f)) worth -= 0.5f;
+                if (worth <= best) continue;
                 best = worth;
                 top = hit.point;
             }
@@ -579,7 +589,12 @@ public static class WallBuilder
         var size = mine.stone.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.size;
         mine.stone.localScale = Vector3.one * (0.15f / Mathf.Max(size.x, size.y, size.z));
         mine.stone.position = On(mine.stone.position, 0.02f);
-        mine.place = new Pose(top + Vector3.down * 0.005f, Quaternion.Euler(3, 130, -4));
+        // It rests on its lowest point, wherever its pivot is.
+        var ground_ = mine.stone.rotation;
+        mine.stone.rotation = Quaternion.Euler(3, 130, -4);
+        mine.place = new Pose(top + Vector3.up * (mine.stone.position.y - mine.stone.GetComponentInChildren<Renderer>().bounds.min.y - 0.01f), mine.stone.rotation);
+        mine.stone.rotation = ground_;
+        Debug.Log($"SUMMIT stone laid {top.y - foot.y:0.00} m up, {Vector3.ProjectOnPlane(top - foot, Vector3.up).magnitude:0.00} m out, worth {best:0.00}");
         mine.hand = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Hands/arm_R.prefab").GetComponent<Arm>();
         mine.sounds = Clips("Camp/log_");
     }

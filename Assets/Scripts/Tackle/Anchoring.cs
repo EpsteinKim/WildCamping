@@ -1,12 +1,23 @@
 using UnityEngine;
 
-/// The stone anchor in the bow of the boat. With the oars in, E lets it down on as much rope as the depth asks, and takes it up again;
-/// taking the oars takes it up too. On it the boat swings its bow into the wind and stays over the spot (HullSim.Anchor).
+/// The stone anchor of the boat; it lies on the boards before the thwart. With the oars in, E has the left hand lift it over the side and let it go on as much
+/// rope as the depth asks, and haul it in again; taking the oars hauls it in first. The right hand keeps the rod. On it the boat swings its bow into the wind and stays over the spot (HullSim.Anchor).
 public class Anchoring : Chore
 {
     public GameObject stone;
     const float Tie = 0.21f; // the eye of the stone's sling above the bed (Tools/make_tackle.py); only the drawn rope ends there
     public Material rope;
+
+    // In the boat's space: where the stone lies, where it hangs outside the rail, and the hand's way along the rope.
+    static readonly Vector3 Aboard = new(-0.2f, -0.06f, 0.45f), Outside = new(-0.9f, 0.2f, 0.35f), Low = new(-0.78f, 0.4f, 0.38f), High = new(-0.5f, 0.72f, 0.3f);
+    const float Ring = 0.24f, Takes = 0.6f, Over = 1.35f, Frees = 1.5f, Pull = 0.55f, Hauled = Takes + 3 * Pull, Slung = Hauled + 0.3f, Back = Slung + Over - Takes;
+
+    float t = -1, falls;
+    bool up;
+    Vector3 lay; // where the stone was on the bed
+    System.Action then;
+    Transform grip;
+    HandHold hold;
 
     Rower rower;
     LineRenderer line;
@@ -37,21 +48,81 @@ public class Anchoring : Chore
 
     /// There is one boat; it keeps its anchor whether anybody sits in it or not.
     Boat Boat => boat ? boat : boat = FindAnyObjectByType<Boat>();
-    bool Calm => Boat && rower && rower.Aboard && !rower.Busy && Rower.Under == Boat;
+    public bool Moving => t >= 0;
+    bool Calm => !Moving && Boat && rower && rower.Aboard && !rower.Busy && Rower.Under == Boat;
 
     public override string Offer(CampSpot spot) => !Calm || walker.Pitch > 15 ? "" : Boat.Sim.Anchor == null ? "E  닻 내리기" : "E  닻 올리기";
 
     public override void Use(CampSpot spot)
     {
         if (!Calm) return;
-        if (Boat.Sim.Anchor == null) Drop(); else Lift("닻을 올렸다");
+        if (!Haul(() => Hint.Say("닻을 올렸다"))) Reach(false, null);
     }
 
-    /// Lets the stone down under the bow.
-    public void Drop()
+    /// Hauls the stone in, and then does what was wanted; false if it is not down.
+    public bool Haul(System.Action then)
+    {
+        if (Moving) return true;
+        if (!Boat || Boat.Sim.Anchor == null) return false;
+        lay = Boat.Sim.Anchor.Value;
+        Reach(true, then);
+        return true;
+    }
+
+    void Reach(bool up, System.Action then)
+    {
+        (t, falls, this.up, this.then) = (0, 0, up, then);
+        if (grip) return;
+        grip = new GameObject("On the anchor").transform;
+        grip.SetParent(Boat.transform, false);
+        hold = new HandHold(grip, Vector3.zero, Vector3.right, new Vector3(0, 0.9f, 0.4f), 0.012f);
+    }
+
+    static float Ease(float a, float b, float t) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, t));
+    /// The stone's way over the rail.
+    static Vector3 Way(float k) => Vector3.Lerp(Aboard, Outside, k) + Vector3.up * (0.36f * Mathf.Sin(Mathf.PI * k));
+
+    void Handle(float dt)
+    {
+        float before = t, end = up ? Back : Frees;
+        t += dt;
+        var hull = Boat.transform;
+        walker.Toward(hull.TransformPoint(-0.5f, 0.3f, 0.5f) - eye.position, (1 - Mathf.Exp(-5 * dt)) * (1 - Ease(1, 1.4f, t)));
+        float k = up ? 1 - Ease(Slung, Back, t) : Ease(Takes, Over, t), open = 0;
+        (grip.localPosition, grip.localRotation) = (Way(k) + Vector3.up * Ring, Quaternion.identity);
+        if (up && t < Slung)
+        {
+            var along = Quaternion.FromToRotation(Vector3.right, High - Low);
+            float p = Mathf.Max(0, t - Takes) / Pull, last = Ease(Hauled, Slung, t), done = Mathf.Min(3, (int)p + Mathf.SmoothStep(0, 1, p % 1 / 0.7f));
+            open = p < 3 ? Mathf.Sin(Mathf.PI * Mathf.InverseLerp(0.7f, 1, p % 1)) : Mathf.Sin(Mathf.PI * last);
+            var at = p < 3 ? Vector3.Lerp(Low, High, Mathf.SmoothStep(0, 1, p % 1 / 0.7f) * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.7f, 1, p % 1)))) : Low;
+            weight.SetPositionAndRotation(Vector3.Lerp(lay, hull.TransformPoint(Outside + Vector3.down * (0.3f * (1 - last))), done / 3), hull.rotation);
+            (grip.localPosition, grip.localRotation) = (Vector3.Lerp(at, grip.localPosition, last), Quaternion.Slerp(along, Quaternion.identity, last));
+            if (before < Takes && t >= Takes) { BoatSounds.Anchor(false, hull.TransformPoint(Low), Boat.Sim.Rope); Boat.Sim.Anchor = null; }
+        }
+        else if (t < end) weight.SetPositionAndRotation(hull.TransformPoint(Way(k)), hull.rotation);
+        hold.Closed = Mathf.Min(Mathf.InverseLerp(0, Takes, t), 1 - 0.3f * open) * (1 - 0.4f * Mathf.InverseLerp(end - 0.08f, end, t));
+        // The body leans after the hand.
+        if (rower) rower.Leaning = Vector3.Lerp(new Vector3(0, -0.12f, 0.22f), new Vector3(-0.24f, -0.06f, 0.1f), up && t < Slung ? 1 : k) * (Ease(0, Takes, t) * (1 - Ease(end, end + 0.5f, t)));
+        if (t < end) { camper.Held[0] = hold; return; }
+        if (!up && Boat.Sim.Anchor == null)
+        {
+            falls += 9.8f * dt;
+            weight.position += Vector3.down * (falls * dt);
+            if (weight.position.y <= 0) { var at = weight.position; Drop(at); weight.position = at; }
+        }
+        if (before < end && up) Show(false);
+        if (t < end + 0.5f) return;
+        t = -1;
+        then?.Invoke();
+    }
+
+    /// Lets the stone down under the bow, or where it went in.
+    public void Drop(Vector3? at = null)
     {
         var sim = Boat.Sim;
-        var bow = sim.Bow;
+        var bow = at ?? sim.Bow;
+        bow.y = sim.Bow.y;
         float bed = Boat.ground.SampleHeight(bow) + Boat.ground.transform.position.y, depth = Mathf.Max(0.3f, bow.y - bed);
         (sim.Anchor, sim.Rope) = (new Vector3(bow.x, bed, bow.z), Rope(depth));
         Show(true);
@@ -79,23 +150,35 @@ public class Anchoring : Chore
             if (stone) weight = Instantiate(stone).transform;
         }
         line.gameObject.SetActive(down);
-        if (weight) weight.gameObject.SetActive(down);
-        if (down && weight) weight.position = Boat.Sim.Anchor.Value;
+        if (!weight) return;
+        if (down) weight.position = Boat.Sim.Anchor.Value; else weight.SetPositionAndRotation(Boat.transform.TransformPoint(Aboard), Boat.transform.rotation);
     }
 
     public override void Tick(float dt, Press press)
     {
         var boat = Boat;
-        if (!boat || boat.Sim.Anchor is not { } at) { if (line && line.gameObject.activeSelf) Show(false); return; }
+        if (!boat) return;
+        if (!line) Show(boat.Sim.Anchor != null);
+        if (Moving) Handle(dt);
+        if (boat.Sim.Anchor == null && !Moving) { Show(false); return; }
+        line.gameObject.SetActive(true);
+        if (boat.Sim.Anchor is { } bed && weight) weight.position = Vector3.MoveTowards(weight.position, bed, 1.5f * dt); // as fast as BoatSounds has it knock
+        var at = weight ? weight.position : boat.Sim.Anchor ?? boat.Sim.Bow;
         // Rowing off takes it up, as anyone would before the first stroke.
-        if (boat.Sim.Now != HullSim.Beat.Rest) { Lift("닻을 올리고 노를 잡았다"); return; } // stepping ashore leaves it down
+        if (!Moving && boat.Sim.Now != HullSim.Beat.Rest) { Lift("닻을 올리고 노를 잡았다"); return; } // stepping ashore leaves it down
         // The rope from the bow to the stone, sagging by as much as it is not drawn out.
         var bow = boat.Sim.Bow + boat.Sim.Turn * Vector3.up * 0.4f; // tied at the stem head, over the gunwale
-        float slack = Mathf.Max(0, boat.Sim.Rope - Vector3.Distance(bow, at));
+        float slack = Moving ? 0.16f : Mathf.Max(0, boat.Sim.Rope - Vector3.Distance(bow, at));
+        if (up && t >= Takes && t < Hauled)
+        {
+            var rail = boat.transform.TransformPoint(-0.73f, 0.35f, 0.37f); // over it and down to the stone
+            for (int i = 0; i < 9; i++) line.SetPosition(i, i < 5 ? Vector3.Lerp(bow, grip.position, i / 4f) + Vector3.down * (0.04f * i * (4 - i)) : Vector3.Lerp(rail, at + Vector3.up * Tie, (i - 5) / 3f));
+            return;
+        }
         for (int i = 0; i < 9; i++)
         {
-            float t = i / 8f;
-            line.SetPosition(i, Vector3.Lerp(bow, at + Vector3.up * Tie, t) + Vector3.down * (slack * 0.5f * 4 * t * (1 - t)));
+            float s = i / 8f;
+            line.SetPosition(i, Vector3.Lerp(bow, at + Vector3.up * Tie, s) + Vector3.down * (slack * 0.5f * 4 * s * (1 - s)));
         }
     }
 }

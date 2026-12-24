@@ -66,6 +66,7 @@ public class Camper : MonoBehaviour
     Chore[] chores = Array.Empty<Chore>();
     Pouch pouch;
     Flask flask;
+    Anchoring anchor;
     readonly RaycastHit[] hits = new RaycastHit[8];
     Transform eye, log, stick, fish, bones, stickEnd;
     HandHold onLog, underLog, onStick;
@@ -80,6 +81,7 @@ public class Camper : MonoBehaviour
     Vector3 seatedEye, leaned; // leaned: how far the eye has come forward over the knees while roasting, in the world
     float lean;
     float spin, spinSpeed, reach, meal = -1, sit, sizzle, holdAge, turnTo, pitchTo;
+    float brought, lay; // brought: how far the stick has come from the coals to before the body, 0 to 1; lay: how the fish lay over the coals, beside the stick's own roll
     int bitten;
     bool sitting, turning;
     Quaternion hand;
@@ -113,6 +115,7 @@ public class Camper : MonoBehaviour
         stone = GetComponent<HotStone>();
         pouch = GetComponent<Pouch>();
         flask = GetComponent<Flask>();
+        anchor = GetComponent<Anchoring>();
         chores = GetComponents<Chore>();
         foreach (var c in chores) c.Begin(this);
     }
@@ -135,7 +138,7 @@ public class Camper : MonoBehaviour
     {
         bool fine = false;
         if (!walker.HandsFull) foreach (var c in chores) fine |= c.Fine;
-        fine |= Cooking != null && meal < 0; // roasting too: the cook leans in to see how it does
+        fine |= Cooking != null && meal < 0 && brought == 0; // roasting too: the cook leans in to see how it does
         if (!closer.On && !fine) return;
         var cam = eye.GetComponent<Camera>();
         if (cam.usePhysicalProperties) { closer.Drop(); return; } // the photo camera has its own lens, and puts the view back itself
@@ -157,7 +160,7 @@ public class Camper : MonoBehaviour
     {
         Settle(dt, leave);
         Bend(dt);
-        empty = Held[0] != null || Held[1] != null ? 0 : empty + dt;
+        empty = Held[0] != null && !(anchor && anchor.Moving) || Held[1] != null ? 0 : empty + dt; // the anchor leaves the rod in the right hand
         Held[0] = Held[1] = null;
 
         // With the rod put away the fight would stand still, and a fish in the hands be gone: until it is over nothing in camp is seen, taken up or opened.
@@ -183,7 +186,7 @@ public class Camper : MonoBehaviour
 
         if (log) Carry(dt);
         else if (given > 0) { given -= dt; Held[0] ??= underLog; Held[1] ??= onLog; }
-        if (Cooking != null) Roast(dt, turn, push);
+        if (Cooking != null) Roast(dt, turn, push, spot && spot.kind == CampSpot.Kind.Fire);
         else if (heldShown) { fire.Rake(null, 0, dt); Shader.SetGlobalVector(HeldId, Vector4.zero); heldShown = false; }
         else Hiss(0);
     }
@@ -313,6 +316,7 @@ public class Camper : MonoBehaviour
         // Start with the fish over the fire when it is looked at.
         float near = Vector3.Distance(eye.position, fire.transform.position + Vector3.up * (fire.Top + 0.35f));
         (spin, spinSpeed, reach, meal, holdAge) = (90, 0, Mathf.Clamp(near, 0.8f, 1.7f), -1, 0);
+        brought = 0;
     }
 
     /// Whether something saved as standing there can be come to again: a save is a file anyone can edit, and the land may have changed since.
@@ -328,7 +332,7 @@ public class Camper : MonoBehaviour
         return new Vector3(-0.012f * Mathf.Sin(t * 5) * (1 - t), 0.01f * Mathf.Sin(t * 8 + 1) * (1 - t), -from / Stretch);
     }
 
-    void Roast(float dt, bool turn, float push)
+    void Roast(float dt, bool turn, float push, bool atFire)
     {
         holdAge += dt;
         if (turn && !turning && meal < 0) Turned?.Invoke();
@@ -409,7 +413,10 @@ public class Camper : MonoBehaviour
         // Drawn broadside: across the view before the fire, over the near coals, lying on its side as it is turned, its upper flank to the eye.
         // It eases back to the stick's own pose as the meal begins.
         float keep = meal < 0 ? 1 : 1 - Mathf.SmoothStep(0, 1, meal / 0.6f);
-        var (drawnMid, drawnRoll, drawnAt, drawnHand, drawnFist) = Broadside(left, heatAt, hand, fist);
+        // Turned away from the fire, as the game says when it is done, the player keeps the fish in view: it comes along, held low before the body.
+        if (cooking) brought = Mathf.MoveTowards(brought, !atFire && holdAge > 1.2f && new Vector2(off.x, off.z).magnitude > 0.6f ? 1 : 0, dt / 0.6f);
+        var (drawnMid, drawnRoll, drawnAt, drawnHand, drawnFist) = Broadside(left, heatAt, hand, fist, length * 0.5f + 0.2f);
+        if (cooking && holdAge < 1.2f) walker.Toward(Vector3.Lerp(drawnMid, drawnAt, 0.35f) - eye.position, 1 - Mathf.Exp(-4 * dt)); // the eyes go to the fish as it is held to the fire, and the hand stays in view
         float useFist = Mathf.Lerp(fist, drawnFist, keep);
         aim = Vector3.Lerp(aim, drawnMid, keep);
         at = Vector3.Lerp(at, drawnAt, keep);
@@ -456,7 +463,7 @@ public class Camper : MonoBehaviour
     /// across the view, so that as much of the flank is seen as a held stick allows. It lies on its side as the stick turns it, the flank the
     /// heat has below (`left` of the stick's own roll, against the coals) drawn facing away and down, so that a turn brings the browned side up.
     /// Returns the fish's middle, its turn, the fist, the hand's turn and how far the fist is from the middle.
-    (Vector3 middle, Quaternion roll, Vector3 fist, Quaternion hand, float along) Broadside(Vector3 heatLeft, Vector3 heatAt, Quaternion stickHand, float fist)
+    (Vector3 middle, Quaternion roll, Vector3 fist, Quaternion hand, float along) Broadside(Vector3 heatLeft, Vector3 heatAt, Quaternion stickHand, float fist, float close)
     {
         var ahead = Vector3.ProjectOnPlane(fire.Coals - eye.position, Vector3.up);
         float toFire = ahead.magnitude;
@@ -466,7 +473,7 @@ public class Camper : MonoBehaviour
         var sight = (mid - eye.position).normalized;
         // The fist: on the arm's reach round the shoulder, to the right, forward and down; the stick from it through the fish.
         var shoulder = Hands.Shoulder(eye, 1);
-        float most = Hands.Grasp - 0.03f, flattest = 2;
+        float most = Hands.Grasp - 0.03f, flattest = 9;
         var at = shoulder + (mid - shoulder).normalized * most;
         for (int i = 0; i < 64; i++)
         {
@@ -475,13 +482,24 @@ public class Camper : MonoBehaviour
             var d = mid - f;
             float len = d.magnitude, across = Mathf.Abs(Vector3.Dot(d / Mathf.Max(len, 1e-4f), sight));
             if (len > fist || len < 0.3f || f.y < mid.y - 0.05f) continue; // the fish is on the stick no further than that from the hand, and the hand above it
+            across += 0.02f * Mathf.Max(0, Vector3.Angle(f - eye.position, sight) - 34); // and in the view of one who looks at the fish
             if (across < flattest) (flattest, at) = (across, f);
+        }
+        if (brought > 0)
+        {
+            float o = Mathf.SmoothStep(0, 1, brought);
+            var low = new Vector3(-0.06f, -0.2f, 0.55f);
+            mid = Vector3.Lerp(mid, eye.TransformPoint(low), o);
+            at = Vector3.Lerp(at, eye.TransformPoint(low + new Vector3(1, -0.12f, -0.1f).normalized * close), o);
+            at = shoulder + Vector3.ClampMagnitude(at - shoulder, most);
+            sight = (mid - eye.position).normalized;
         }
         var tip = (mid - at).normalized;
         // How the stick's roll stands against the coals, in its own frame; drawn the same about the drawn stick.
         var axis = stickHand * Vector3.forward;
         var coals = Vector3.ProjectOnPlane(fire.Coals - heatAt, axis);
         float turn = coals.sqrMagnitude > 1e-6f ? Vector3.SignedAngle(coals, heatLeft, axis) : 0;
+        if (brought == 0) lay = turn - spin; else turn = lay + spin; // away from the coals the side that was up stays up
         // The flank towards the coals faces away from the eye and down, so the other is seen whole.
         var away = Vector3.ProjectOnPlane(sight + Vector3.down * 0.3f, tip).normalized;
         var leftDir = Quaternion.AngleAxis(turn, tip) * away;
@@ -564,7 +582,14 @@ public class Camper : MonoBehaviour
     void Settle(float dt, bool leave)
     {
         leaned = Vector3.zero;
-        if (!seat) return;
+        var knee = Crouch(dt, !seat && !leave);
+        if (!seat)
+        {
+            if (knee != Vector3.zero || crouched) eye.localPosition = Vector3.up * Standing + knee;
+            crouched = knee != Vector3.zero;
+            leaned = transform.TransformVector(knee);
+            return;
+        }
         if (leave && sit == 1) sitting = false;
         if (!sitting && sit == 1) Sat?.Invoke(false);
         float before = Mathf.SmoothStep(0, 1, sit);
@@ -578,7 +603,7 @@ public class Camper : MonoBehaviour
         }
         // Over the seat first, then down; the reverse on getting up.
         transform.position = Vector3.Lerp(stoodAt, satAt, Mathf.SmoothStep(0, 1, sit * 1.35f));
-        eye.localPosition = Vector3.Lerp(Vector3.up * Standing, seatedEye, Mathf.SmoothStep(0, 1, (sit - 0.2f) / 0.8f));
+        eye.localPosition = Vector3.Lerp(Vector3.up * Standing, seatedEye, Mathf.SmoothStep(0, 1, (sit - 0.2f) / 0.8f)) + knee;
         // Roasting, one leans forward over the knees towards the fire, to hold the fish over the coals and watch it.
         lean = Mathf.MoveTowards(lean, sitting && Cooking != null && meal < 0 ? 1 : 0, dt / 0.8f);
         if (lean > 0)
@@ -592,6 +617,17 @@ public class Camper : MonoBehaviour
         seat = null;
         body.enabled = true;
         walker.Seated = false;
+    }
+
+    float crouch;
+    bool crouched;
+    /// Roasting on one's feet one goes down on a knee before the fire, until one walks: from full height the fish was small and the hand below the view.
+    Vector3 Crouch(float dt, bool may)
+    {
+        var inward = Vector3.ProjectOnPlane(fire.transform.position - transform.position, Vector3.up);
+        crouch = Mathf.MoveTowards(crouch, may && Cooking != null && meal < 0 && inward.magnitude < 1.8f ? 1 : 0, dt / 0.7f);
+        if (crouch == 0) return Vector3.zero;
+        return (transform.InverseTransformDirection(inward.normalized) * Mathf.Clamp(inward.magnitude - 0.95f, 0, 0.4f) + Vector3.down * 0.62f) * Mathf.SmoothStep(0, 1, crouch);
     }
 
     static void Discard(GameObject what)

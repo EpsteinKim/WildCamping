@@ -150,7 +150,7 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
 void Spruce(FragInputs input, float3 positionRWS, float3 up, inout SurfaceData surfaceData, inout BuiltinData builtinData)
 {
     float3 was = max(surfaceData.baseColor, 0.002);
-    if (input.texCoord0.y < -10) surfaceData.baseColor = Luminance(was) * float3(0.62, 0.52, 0.43); // the broken stubs (make_wood.py)
+    if (input.texCoord0.y < -10) surfaceData.baseColor = Luminance(was) * float3(0.62, 0.48, 0.35); // dead wood: the broken stubs (make_wood.py) and stumps (make_stump.py)
     else
     {
         float2 at = GetAbsolutePositionWS(positionRWS - up).xz, own = abs(frac(float2(dot(at, float2(0.37, 0.61)), dot(at, float2(0.53, -0.29)))) * 2 - 1);

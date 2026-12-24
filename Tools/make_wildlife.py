@@ -384,7 +384,7 @@ def songbird():
     s.cut((z < .2) & (y < 4.95)); largest(s); s.turn(Rz(-14) * .07, (.3, 4.7, .2)); J = lambda x, y, z: Rz(-14) @ (Vector((x, y, z)) - Vector((.3, 4.7, .2))) * .07
     s.joints = {'root': (J(.33, 4.7, .6), J(.33, 4.4, 1), None), 'neck': (J(.33, 4.38, 1.08), J(.3, 4.28, 1.3), 'root'), 'head': (J(.28, 4.28, 1.3), J(-.05, 4.02, 1.45), 'neck'), 'tail': (J(.24, 5.2, .35), J(.08, 5.75, -.4), 'root')}
     z = s.p[:, 2] - .4 * (s.p[:, 1] + .02); base = J(.33, 4.38, 1.0).z; t = np.clip((z - base + .003) / .022, 0, 1); t = t * t * (3 - 2 * t)
-    s.w = {'head': np.clip(t * 2 - 1, 0, 1), 'neck': 1 - np.abs(t * 2 - 1)}; b = s.joints['tail'][0]; tail = np.clip((s.p[:, 1] - b.y) / .012, 0, 1); s.w['tail'] = tail; s.w['root'] = (1 - s.w['head'] - s.w['neck'] - tail).clip(0); s.smooth(6); plug(s)
+    s.w = {'head': np.clip(t * 2 - 1, 0, 1), 'neck': 1 - np.abs(t * 2 - 1)}; b = s.joints['tail'][0]; tail = np.clip((s.p[:, 1] - b.y) / .012, 0, 1); s.w['tail'] = tail; s.w['root'] = (1 - s.w['head'] - s.w['neck'] - tail).clip(0); s.smooth(6); plug(s, look)
     s.bend({'neck': Rz(32), 'head': Rz(41)})
     w, dark = finch_rig(); dark[..., :3] = np.array([78, 62, 47]) / 255 + np.clip((grey(dark) - .05) / .4, 0, 1) ** .7 * np.array([84, 79, 65]) / 255;  # brown quills with buff edges, as on the body
     wings(w, 'shoulder', .125, -40, (0, J(.33, 4.42, 1).y, J(.33, 4.42, 1).z))
@@ -413,7 +413,7 @@ def finch_rig():
 def raptor():
     obs, _ = source('buzzard'); look = picture(obs[0]); s = Skin(weld(obs, 40000, 2e-5)); s.turn(Rz(-4), (.085, 0, .3))
     x, y, z = s.p.T
-    s.cut((z < -.13) | (z < -.06) & (y < -.02) & (np.abs(x) < .13) | (z < -.09) & (y < .12)); largest(s); plug(s, look)
+    s.cut((z < -.13) | (z < -.06) & (y < -.02) & (np.abs(x) < .13) | (z < -.09) & (y < .12)); largest(s)
     s.keep([min(s.p[i, 0] for i in f) < 0 for f in s.f]); s.p[:, 0] = np.minimum(s.p[:, 0], 0); x, y, z = s.p.T
     def on(px, py): d = np.hypot(x - px, y - py); near = d < .035; return Vector((px, py, z[near].mean() if near.any() else 0))
     A, B, C, D = on(-.07, .03), on(-.19, .1), on(-.34, -.06), on(-.46, .44)
@@ -429,6 +429,14 @@ def raptor():
     m = Skin(); m.p = s.p * np.array([-1, 1, 1]); m.f = [f[::-1] for f in s.f]; m.uv = [u[::-1] for u in s.uv]; m.w = {k.replace('R', 'L') if k[-1] == 'R' else k: v for k, v in s.w.items()}
     m.joints = {k[:-1] + 'L': (Vector((-h.x, h.y, h.z)), Vector((-t.x, t.y, t.z)), q[:-1] + 'L' if q[-1] == 'R' else q) for k, (h, t, q) in s.joints.items() if k[-1] == 'R'}
     s.add(m); k = .68 / np.abs(s.p[:, 0]).max(); s.turn(Matrix.Identity(3) * k)
+    # The stand held the bird by its belly and the wings hung free of the flanks: seen from below it was hollow and notched. The breast is its back turned over, the gap is closed with the wing's own inner feathers.
+    F = [list(f) for f in s.f]; at = np.array([s.p[f].mean(0) for f in F]); up = np.array([np.cross(s.p[f[1]] - s.p[f[0]], s.p[f[2]] - s.p[f[0]])[2] for f in F]) > 0; own = np.array([(s.w['root'] + s.w['head'])[f].mean() for f in F])
+    def copied(faces, move, bones, turned):
+        q = Skin(); q.uv = [s.uv[i][::-1] if turned else s.uv[i] for i in faces]; q.f = [tuple(F[i][::-1] if turned else F[i]) for i in faces]; q.p = move(s.p); q.w = bones(s.w); q.keep([True] * len(faces)); return q
+    print('BODY', at[own > .5].min(0).round(3), at[own > .5].max(0).round(3)); back = np.nonzero((own > .5) & up)[0]; rim = np.percentile(at[back, 2], 32)
+    breast = copied(back, lambda p: np.c_[p[:, :2], rim - .7 * (p[:, 2] - rim)], lambda w: w, True)
+    inner = [copied(np.nonzero((np.abs(at[:, 0] - g * .245) < .065) & (at[:, 1] > .0))[0], lambda p, g=g: p + np.array([-g * .10, .004, -.004]), lambda w, g=g: {n: (w['root'] * 0 + 1.) * (n == ('shoulderL' if g > 0 else 'shoulderR')) for n in w}, False) for g in (1, -1)]
+    [s.add(q) for q in (breast, *inner)]
     def pose(label, a, b, c, sweep=0):
         d = {}
         for q, g in (('L', 1), ('R', -1)): d['shoulder' + q] = (Ry(-a * g) @ Rz(sweep * g)).to_quaternion(); d['elbow' + q] = Ry(-b * g).to_quaternion(); d['wrist' + q] = (Ry(-c * g) @ Rz(sweep * 2 * g)).to_quaternion()

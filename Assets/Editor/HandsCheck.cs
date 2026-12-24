@@ -1098,7 +1098,6 @@ public static partial class HandsCheck
         CampLifeCheck.Play(0.28f); Near(Wrist(1), null, 34);
         CampLifeCheck.Play(1); CampLifeCheck.Play(0.8f, tab: true);
         camper.GiveFish(0.6f);
-        Object.FindAnyObjectByType<Campfire>().rakedShape = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Camp/coals_raked.fbx"); // however old the saved scene is
         CampLifeCheck.Burn();
         CampLifeCheck.Stand(CampLifeCheck.Hearth + new Vector3(-0.9f, 0, -0.9f), CampLifeCheck.Hearth + Vector3.up * 0.2f);
         CampLifeCheck.Play(0.2f); CampLifeCheck.Play(1.2f, use: true); CampLifeCheck.Look(CampLifeCheck.Hearth + Vector3.up * 0.55f); CampLifeCheck.Play(3, hold: true);

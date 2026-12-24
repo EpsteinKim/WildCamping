@@ -45,7 +45,7 @@ public static class HintCheck
     public static void Lines()
     {
         var font = Resources.Load<Font>("GowunBatang");
-        var call = new Regex(@"(Hint\.Once|Hint\.Say|Hint\.Explain|Hint\.Offer|Teach|\bSay)\s*\(");
+        var call = new Regex(@"(Hint\.(Once|While|Lore|Say|Explain|Offer)|Teach|\bSay)\s*\(");
         var literal = new Regex("\\$?\"((?:[^\"\\\\]|\\\\.)*)\"");
         var hints = Directory.GetFiles("Assets/Scripts", "*.cs", SearchOption.AllDirectories).SelectMany(f => File.ReadAllLines(f).Select((line, n) => (f, n, line)))
             .SelectMany(l => call.Matches(l.line).Cast<Match>().SelectMany(m => literal.Matches(l.line[(m.Index + m.Length)..]).Cast<Match>()

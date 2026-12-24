@@ -90,9 +90,9 @@ static const float Lying = 0.6;
 
 // Triplanar, but only the two planes that face the surface most; the third always has no weight where it is swapped.
 // `turn` lays the level plane exactly as Flat does.
-Look Wall(Texture2D colour, Texture2D normal, Texture2D mask, float tile, float level, float3 p, float3 dx, float3 dy, float3 n, bool turn = false)
+Look Wall(Texture2D colour, Texture2D normal, Texture2D mask, float tile, float level, float3 p, float3 dx, float3 dy, float3 n, bool turn = false, float lying = Lying)
 {
-    float3 a = turn ? abs(n) : normalize(abs(n) * float3(1, Lying, 1));
+    float3 a = turn ? abs(n) : normalize(abs(n) * float3(1, lying, 1));
     int first = a.x > a.y && a.x > a.z ? 0 : a.y > a.z ? 1 : 2;
     int last = a.x < a.y && a.x < a.z ? 0 : a.y < a.z ? 1 : 2;
     if (last == first) last = (first + 1) % 3;

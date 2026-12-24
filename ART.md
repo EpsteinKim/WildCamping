@@ -74,6 +74,11 @@ What did not:
 - Painted planks with clean brown ribs give a boat away at once: what is riveted together was painted together.
 - After a run read that every file was exported ("BOAT oar"): a comment put into the middle of a line had swallowed the oar's export for three rounds.
 
+- **Litter is laid, not painted** (Tools/make_ash.py): 74,000 curled flakes, char shards and crumbs strewn in Blender and baked from above onto 1,060 triangles read as ash; five rounds of painted noise had read as cement. Its edge is a cut-out thinning to grains, for a bed that ends in a line looks like a plate.
+- **A normal picture made half as large loses a third of its slopes:** multiply x and y by 1.5 before writing it.
+- **Soot sits only on the side that sees the fire.** With the whole stone dark the ring looked like charred stumps; pale and different outsides made stones of them.
+- **What lies on another thing needs two bearings, one on each side of its middle,** and slides when steeper than about 30 degrees (Campfire.Lie); else logs hang in the air as soon as the flames are gone.
+
 ## Rocks and cliffs (2026-12-23)
 - A black "hole" in a stone is usually not a hole: a triplanar weight `max(0, a - min(a) - 0.1)` is nothing at all where a face looks along no axis, and 0/0 is drawn black. Keep it above 0.001 (Stone.hlsl).
 - Scans of cliffs are open sheets. Draw their open edges back into the hill (Tools/make_cliff_back.py): boundary loops, a dozen rows, noise that is nothing at the edge itself. No picture from the front shows the fault; look from the side and from above.
@@ -112,7 +117,7 @@ What did not:
 - The fall had 3 of 5 (2026-12-24, not a pass): two waters over each other from afar, hard flakes, a weak landing, foam like lace. All four were mended afterwards and not judged again.
 - **The outline of a fall is made by rock, not by noise at its edges:** two stones at the lip and one slab two fifths of the way down (StreamBuilder.Perched, Stream.Strike). Each strand is one strip with a bend in its path; what goes over together arrives and leaves the slab together, and no layer is added. Its speed for the torn picture is kept per point (last number of uv1).
 - **From afar a fall needs one outline over all its strands** (Fall.shader, `whole`): a thread at the lip, shifted by the ledge, then wider and thinner, with one ragged side. Drops and mist kept at a least size on the screen pile up into a bluish bar there: fade them out from 60 m on.
-- **Foam that slides like a cloth lacks its smallest layer, not sharpness in time:** a third read (`beads`, lumps of 5 cm, up to 26 m) in both the threshold and the normal broke it into lumps that glint one by one.
+- **A riffle is made by its shape, not by its foam:** three judges in turn called the white on an even ramp lace, sheet and cloth, whatever its pattern, and a third texture read did not help. What did: the ramp cut into uneven steps held by stones (`Brook.Stairs`: only heights change; depth, speed and drift stay), a small hole below each, white only where a step's water strikes (`StreamBuilder.Struck`, 20 to 60 cm), waves that stand behind stones in the mesh (`Wake`), and a bed darkened under quick water. The pattern of the ripples lies drawn out along the stream; foam must take that back, or it lies there in streaks.
 - StreamWater.hlsl also makes the hot spring (WARM, SpringWater.hlsl): declare what both use outside the `#ifndef`, and look for "Shader error" in the log; compile.py does not see shaders.
 - **Look at eight pictures 0.1 s apart (a name ending in `strip`):** foam that looked right in one picture came and went as a whole within half a second, because its streaks were longer than the step itself. Broken water needs a white that stays, with the pattern only running through it; streaks stay shorter than what they run over.
 - Mist of many faint sprites: thin it out with interleaved gradient noise shifted by sprite, not with white noise. The second never settles in the history and boils.

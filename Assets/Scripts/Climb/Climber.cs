@@ -262,20 +262,23 @@ public class Climber : MonoBehaviour
         clock += dt;
         input.Eye = eye.position;
         input.Look = eye.forward;
+        bool driving = Sim.PitonHand >= 0 && Sim.Limbs[Sim.PitonHand].Time < ClimbSim.Struck, pulling = Sim.Pulled != null;
         Sim.Tick(dt, input);
         if (Sim.State is ClimbState.Standing or ClimbState.Dead) { Leave(); return; }
 
         // The view: carried by the hips, breathing, rolling a little with the lean, shaking when the grip goes.
         float tremble = 0;
         for (int i = 0; i < 2; i++) tremble = Mathf.Max(tremble, Tremble(i));
+        Grope(dt);
         if (Mathf.Min(Sim.Limbs[0].Strength, Sim.Limbs[1].Strength) < 0.5f) Hint.While("tired", "팔이 떨린다. 두 손으로 큰 턱을 잡고 가만히 매달리면 힘이 돌아온다");
         // One thing at a time, by the seconds spent on rock: the hands were told at the first touch.
         if (clock > 7) Hint.While("climb feet", "Shift 와 버튼  발 옮기기.  발로 서면 팔이 덜 지칩니다");
         if (clock > 22) Hint.While("climb lean", "W S  몸 올리고 내리기   A D  옆으로 기울이기   바닥 가까이에서 E  내려서기");
-        if (clock > 40) Hint.While("climb piton", "바위틈을 보고 F를 누르고 있으면 피톤(쇠못)을 박습니다. 떨어지면 거기 건 줄이 잡아 줍니다");
+        if (clock > 40) Hint.While("climb piton", "갈라진 바위틈을 보고 F를 누르고 있으면 도끼로 다섯 번 쳐 피톤(쇠못)을 박습니다. 떨어지면 거기 건 줄이 잡아 줍니다");
         driven = input.Piton && (driven || Sim.PitonHand >= 0 || Sim.Carried == 0);
         float asked = asking;
         asking = input.Piton && !driven ? asking + dt : 0;
+        if (driving && Sim.PitonHand < 0 && !input.Piton && Sim.State == ClimbState.OnWall) Say($"피톤이 {(pulling ? "아직 안 빠졌다" : "덜 박혔다")}. 다섯 번 칠 때까지 F를 누르고 있으세요");
         if (asked < 0.8f && asking >= 0.8f) Say("여기는 피톤이 안 들어간다. 두 손으로 잡은 채, 갈라진 바위틈을 보고 F를 누르고 있으세요");
         float breath = Mathf.Sin(Sim.BreathPhase * Mathf.PI * 2);
         sway = Vector3.Lerp(sway, Vector3.zero, 1 - Mathf.Exp(-7 * dt));
@@ -288,6 +291,21 @@ public class Climber : MonoBehaviour
         eye.localRotation = Quaternion.Euler(pitch + move * breath * Mathf.Lerp(0.1f, 0.5f, Sim.Effort), 0, roll * move);
         for (int i = 0; i < 2; i++) Arm(i, dt);
         Rope();
+    }
+
+    float groping; // seconds a hand or foot has been held out to where it cannot hold
+    void Grope(float dt)
+    {
+        string why = null;
+        for (int i = 0; i < 4; i++)
+        {
+            var l = Sim.Limbs[i];
+            if (l.State != LimbState.Reaching || i == Sim.PitonHand) continue;
+            if (!l.Hold.Found) why = i < 2 ? "여기는 잡을 턱이 없다. 그대로 누른 채 튀어나온 턱이나 금으로 눈을 옮기세요" : "여기는 발 디딜 턱이 없다. 그대로 누른 채 튀어나온 턱으로 눈을 옮기세요";
+            else if (i < 2 && Vector3.Distance(Sim.Shoulder(i, Sim.Hips), l.Hold.Point) > ClimbSim.ArmReach + 0.05f) why = "턱이 팔보다 멀다   W  몸 올리기   Shift 와 버튼  발 먼저 옮기기";
+        }
+        groping = why == null ? 0 : groping + dt;
+        if (groping > 0.7f) Hint.Offer(why);
     }
 
     float Tremble(int hand)

@@ -242,7 +242,7 @@ public static class CampBuilder
             if (!made) AssetDatabase.CreateAsset(made = new Material(from), path); else made.CopyPropertiesFromMaterial(from);
             Forest.Boulder(made); // it alone reads the colours of the points
             made.SetTexture("_GroundNoise", bare);
-            made.SetColor("_BaseColor", new Color(0.95f, 0.8f, 0.62f));
+            made.SetColor("_BaseColor", new Color(1, 0.9f, 0.77f));
             return made;
         }
         // Into the file that is there: made anew it would leave whatever already shows it without a mesh.
@@ -262,8 +262,9 @@ public static class CampBuilder
             {
                 Vector3 p = to.MultiplyPoint3x4(v), way = coals - p;
                 float away = new Vector2(way.x, way.z).magnitude, patchy = Mathf.PerlinNoise(p.x * 23 + p.y * 17, p.z * 23 - p.y * 11);
-                float licked = Mathf.SmoothStep(0, 1, Vector3.Dot(turn.MultiplyVector(normals[i]).normalized, way.normalized) * 1.3f + 0.35f + (patchy - 0.5f) * 0.7f) * Mathf.InverseLerp(0.85f, 0.45f, away);
-                return new Color(Mathf.Lerp(0.24f + 0.08f * patchy, 0.03f, licked), 0, Mathf.Lerp(0.06f, 0.2f, licked), 0); // a little wet too: it takes the pale lichen away, and soot baked on has some glaze
+                float licked = Mathf.SmoothStep(0, 1, Vector3.Dot(turn.MultiplyVector(normals[i]).normalized, way.normalized) * 1.3f + 0.2f + (patchy - 0.5f) * 0.7f) * Mathf.InverseLerp(0.85f, 0.45f, away);
+                licked *= 1 - Mathf.InverseLerp(0.075f, 0.03f, p.y - fire.position.y + (patchy - 0.5f) * 0.04f) * 0.7f; // ash on its feet
+                return new Color(Mathf.Lerp(Mathf.Lerp(0.55f, 1.15f, Mathf.PerlinNoise(p.x * 4 + 9, p.z * 4)) + 0.2f * patchy, 0.06f, licked), 0, Mathf.Lerp(0.06f, 0.2f, licked), 0); // a little wet too: it takes the pale lichen away, and soot baked on has some glaze
             }).ToArray();
         }
 
@@ -301,7 +302,7 @@ public static class CampBuilder
         foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Where(r => r.enabled && r.name.StartsWith("rock_") && !r.transform.IsChildOf(fire)))
         {
             bool ashes = r.transform.parent && r.GetComponentsInParent<Transform>().Any(t => t.name == "Stone in the ashes"), block = r.bounds.size.x > 1.5f && r.sharedMaterial.name.Contains("rock_moss") && Vector3.Distance(r.bounds.center, fire.position) < 3.5f;
-            if (!ashes && !block || r.sharedMaterial.name.StartsWith("camp_hearth")) continue;
+            if (!ashes && !block || r.sharedMaterial.name.StartsWith("hearth_")) continue;
             var filter = r.GetComponent<MeshFilter>();
             var mesh = Object.Instantiate(filter.sharedMesh);
             mesh.colors = Sooted(mesh, r.localToWorldMatrix);
@@ -310,7 +311,7 @@ public static class CampBuilder
             n++;
         }
         // The slab for cooking has been used for years: greasy and dark in the middle, a little soot at the rim.
-        foreach (var r in fire.parent.Cast<Transform>().Where(t => t.name == "Flat stone").SelectMany(t => t.GetComponentsInChildren<MeshRenderer>(true)).Where(r => !r.sharedMaterial.name.StartsWith("camp_hearth")))
+        foreach (var r in fire.parent.Cast<Transform>().Where(t => t.name == "Flat stone").SelectMany(t => t.GetComponentsInChildren<MeshRenderer>(true)).Where(r => !r.sharedMaterial.name.StartsWith("hearth_")))
         {
             var filter = r.GetComponent<MeshFilter>();
             var mesh = Object.Instantiate(filter.sharedMesh);
@@ -510,6 +511,7 @@ public static class CampBuilder
         {
             int level = looks.Length == 1 ? 0 : r.name[^1] - '0'; // a lone mesh is named after its file
             r.sharedMaterials = r.sharedMaterials.Select(m => Dress(name is "garlic_bunch" or "garlic_loose" && m.name.StartsWith("garlic") ? "cut" : name == "bilberries" ? "wildberry" : m.name)).ToArray();
+            if (name == "ash") r.shadowCastingMode = ShadowCastingMode.Off; // it lies on the ground
             lods[level] = new LOD(level == looks.Length - 1 ? until[2] : until[level], new Renderer[] { r });
             if (level == looks.Length - 1) hull = r.GetComponent<MeshFilter>().sharedMesh;
         }
@@ -597,7 +599,7 @@ public static class CampBuilder
     {
         if (skins.TryGetValue(name, out var made)) return made;
         var m = Asset(name, "HDRP/Lit");
-        bool cut = picture == "lantern";
+        bool cut = picture is "lantern" or "ash";
         m.SetColor("_BaseColor", tint);
         m.SetFloat("_Smoothness", smoothness);
         m.SetFloat("_Metallic", metal);

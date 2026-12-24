@@ -51,7 +51,8 @@ public class Anchoring : Chore
     public bool Moving => t >= 0;
     bool Calm => !Moving && Boat && rower && rower.Aboard && !rower.Busy && Rower.Under == Boat;
 
-    public override string Offer(CampSpot spot) => !Calm || walker.Pitch > 15 ? "" : Boat.Sim.Anchor == null ? "E  닻 내리기" : "E  닻 올리기";
+    /// Hauling it in takes three seconds, in which W seems to do nothing: say what it waits for.
+    public override string Offer(CampSpot spot) => Moving ? !up ? "" : then?.Target is Rower ? "닻을 걷는 중. 다 올라오면 노를 잡습니다" : "닻을 걷는 중" : !Calm || walker.Pitch > 15 ? "" : Boat.Sim.Anchor == null ? "E  닻 내리기" : "E  닻 올리기";
 
     public override void Use(CampSpot spot)
     {
@@ -75,7 +76,7 @@ public class Anchoring : Chore
         if (grip) return;
         grip = new GameObject("On the anchor").transform;
         grip.SetParent(Boat.transform, false);
-        hold = new HandHold(grip, Vector3.zero, Vector3.right, new Vector3(0, 0.9f, 0.4f), 0.012f);
+        hold = new HandHold(grip, Vector3.zero, Vector3.right, new Vector3(0, 1, 0.1f), 0.012f);
     }
 
     static float Ease(float a, float b, float t) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, t));
@@ -90,6 +91,7 @@ public class Anchoring : Chore
         walker.Toward(hull.TransformPoint(-0.5f, 0.3f, 0.5f) - eye.position, (1 - Mathf.Exp(-5 * dt)) * (1 - Ease(1, 1.4f, t)));
         float k = up ? 1 - Ease(Slung, Back, t) : Ease(Takes, Over, t), open = 0;
         (grip.localPosition, grip.localRotation) = (Way(k) + Vector3.up * Ring, Quaternion.identity);
+        hold.Elbow = up && t < Hauled ? null : Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.7f, -0.3f, -0.6f); // below the hand, as with any weight that hangs; raised it stood before the view
         if (up && t < Slung)
         {
             var along = Quaternion.FromToRotation(Vector3.right, High - Low);
@@ -128,7 +130,7 @@ public class Anchoring : Chore
         Show(true);
         FindAnyObjectByType<Wildlife>()?.Get<Rings>()?.Drop(new Vector3(bow.x, 0, bow.z), 1.2f, 0.7f);
         BoatSounds.Anchor(true, bow, depth);
-        if (Hint.First("anchor")) Hint.Explain("닻을 내렸다. 이제 배가 바람에 떠내려가지 않습니다"); else Hint.Say("닻을 내렸다");
+        if (Hint.First("anchor")) Hint.Explain("닻을 내렸다. 이제 배가 바람에 떠내려가지 않습니다   W  닻 걷고 노 젓기"); else Hint.Say("닻을 내렸다");
     }
 
     public void Lift(string said)

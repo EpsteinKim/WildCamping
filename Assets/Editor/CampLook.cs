@@ -33,6 +33,7 @@ public static class CampLook
         var fire = Object.FindAnyObjectByType<Campfire>();
         var cam = Camera.main;
         CampBuilder.Coals(fire);
+        CampBuilder.Soot();
         fire.logShapes = new[] { CampBuilder.Model("split_0"), CampBuilder.Model("split_1"), CampBuilder.Model("split_2") };
         fire.Begin();
         float burnt = -1;

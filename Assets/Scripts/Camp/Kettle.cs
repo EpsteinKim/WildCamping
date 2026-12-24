@@ -58,21 +58,22 @@ public class Kettle : Chore
 
     public override string Offer(CampSpot spot)
     {
+        if (handing.Busy) return "넣는 중";
         var sim = pot.Sim;
         if (act == Act.Carry)
         {
             string pour = sim.water > 0.02f ? "   왼쪽 버튼  쏟기" : "";
             if (Is(spot, CampSpot.Kind.Fire)) return "E  불 위에 걸기" + pour;
             if (sim.water < 0.95f && Lake()) return "E  물 뜨기" + pour;
-            string empty = sim.water < 0.05f ? "빈 냄비입니다. 호숫가에서 물을 내려다보고 E로 뜨세요" : "";
-            return Floor(out _, out _) ? (empty == "" ? "" : empty + "   ") + "E  내려놓기" + pour : empty + pour.TrimStart();
+            string empty = sim.water < 0.05f ? "빈 냄비입니다. 호숫가에서 물을 내려다보고 E로 뜨세요" : "모닥불을 보면 불 위에 걸 수 있습니다";
+            return Floor(out _, out _) ? empty + "   E  내려놓기" + pour : empty + pour;
         }
         if (act == Act.Eat) return "왼쪽 버튼  떠먹기";
         if (act != Act.None || !Is(spot, CampSpot.Kind.Pot)) return "";
         string more = (sim.water > 0.05f && sim.temperature > 40 ? "   왼쪽 버튼  젓기" : "") + (pot.Hung ? "   휠  높이기, 낮추기" : "");
         string state = pot.Hung ? sim.Line() + "   " : ""; // on the fire: what it is doing, before what the keys do
         if (Fishable) return state + "E  생선 넣기" + more;
-        return state + (sim.Edible ? "E  그릇에 뜨기" : "E  냄비 들기") + more;
+        return state + (sim.Edible ? "E  그릇에 뜨기" : camper.FishInBag > 0 && sim.water < 0.05f ? "E  냄비 들기. 물을 떠서 불에 걸면 생선을 끓입니다" : "E  냄비 들기") + more;
     }
 
     bool Fishable => camper.FishInBag > 0 && pot.Sim.pieces.Count < StewSim.Most && pot.Sim.water > 0.3f && !pot.Sim.Has(Food.Fish);

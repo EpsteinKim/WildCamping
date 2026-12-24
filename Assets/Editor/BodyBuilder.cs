@@ -97,7 +97,8 @@ public static class BodyBuilder
         foreach (var old in model.GetComponentsInChildren<Animator>()) Object.DestroyImmediate(old);
         var lods = model.GetComponentsInChildren<SkinnedMeshRenderer>().OrderBy(r => r.name).ToArray();
         float[] until = { 0.2f, 0.06f, 0.006f };
-        foreach (var r in lods) { r.sharedMaterials = Flesh(r.sharedMesh) == 0 ? skins : new[] { skins[1], skins[0] }; r.quality = SkinQuality.Bone2; r.localBounds = new Bounds(r.localBounds.center, r.localBounds.size * 1.6f); }
+        foreach (var r in lods) { r.sharedMaterials = Flesh(r.sharedMesh) == 0 ? skins : new[] { skins[1], skins[0] }; r.quality = r == lods[0] ? SkinQuality.Bone4 : SkinQuality.Bone2; // near: two of the spine and the fin's own
+            r.localBounds = new Bounds(r.localBounds.center, r.localBounds.size * 1.6f); }
         var group = root.AddComponent<LODGroup>();
         group.SetLODs(lods.Select((r, k) => new LOD(until[k], new Renderer[] { r })).ToArray());
         group.RecalculateBounds();

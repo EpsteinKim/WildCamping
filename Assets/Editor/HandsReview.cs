@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
 
 /// `AtCamp`, `AtLake` and `Stone` in Logs/hands/what.txt, each in a run of its own (one for all took 12 GB): each thing the hands do, one picture from the player's eye at its most telling moment, as NN.jpg with its name in names.txt.
@@ -135,6 +137,34 @@ public static partial class HandsCheck
     static void Against() => Beside(12, "한낮");
     static void AgainstDusk() => Beside(19.4f, "해 질 녘");
     static void AgainstFire() => Beside(22.5f, "불 곁");
+    /// The fire burns well and the player stands an arm's length and a half beside it.
+    static void Kindled()
+    {
+        var fire = camper.fire;
+        fire.glow.GetComponent<HDAdditionalLightData>().normalBias = 2; // as CampBuilder has it, for a world saved before
+        fire.Begin(); fire.Light();
+        for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], fire.Coals + Vector3.up * 0.4f, Quaternion.identity).transform);
+        for (float t = 0; t < 40; t += 1 / 30f) fire.Tick(1 / 30f);
+        var at = fire.transform.position + new Vector3(1.3f, 0, 0.4f); at.y = Ground(at);
+        player.transform.position = at;
+    }
+
+    /// `ByFire`: rod and fish in the hands with the fire beside them, and before them.
+    static void ByFire() => Run(() =>
+    {
+        Directory.CreateDirectory(folder);
+        Kindled();
+        Object.FindAnyObjectByType<Day>().Show(21.5f);
+        Settle(cam, player);
+        Look("찌 낚싯대, 불이 옆", () => Step(2));
+        Look("무지개송어, 불이 옆", () => { Land("무지개송어", 1.2f); Step(3); });
+        Look("무지개송어, 불이 앞", () =>
+        {
+            player.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(camper.fire.transform.position - player.transform.position, Vector3.up));
+            Step(2);
+        });
+    });
+
     static void Beside(float hour, string when)
     {
         Directory.CreateDirectory(folder);
@@ -142,12 +172,7 @@ public static partial class HandsCheck
         {
             if (hour > 20)
             {
-                var fire = camper.fire;
-                fire.Begin(); fire.Light();
-                for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], fire.Coals + Vector3.up * 0.4f, Quaternion.identity).transform);
-                for (float t = 0; t < 40; t += 1 / 30f) fire.Tick(1 / 30f);
-                var at = fire.transform.position + new Vector3(1.3f, 0, 0.4f); at.y = Ground(at);
-                player.transform.position = at;
+                Kindled();
             }
             Object.FindAnyObjectByType<Day>().Show(hour);
             Settle(cam, player);
@@ -334,6 +359,7 @@ public static partial class HandsCheck
         // The sky's light of this hour is there only after a picture; the game asks for it four times a second.
         typeof(Bounce).GetField("fresh", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, true);
         player.GetComponent<Bounce>().Refresh();
+        hands.Draw(0.001f); // Arm.Open
         BodyCheck.Render(cam, 12);
         player.GetComponent<Bounce>().Refresh(); // the camera's eye has settled
         Debug.Log($"SUN {file} {name}: arms keep {Of<float>(player.GetComponent<Bounce>(), "burnt"):0.00}");

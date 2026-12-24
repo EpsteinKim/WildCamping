@@ -58,6 +58,7 @@ What did not:
 - Thin a scan first and bend it afterwards; decimation tears folded faces. The skirt of ground around a scanned trunk goes into the earth.
 - A leaf's true size matters more than the number of cards: 4 to 7 cm for alder. Far levels may have fewer sprays, but not much larger ones.
 - A floor of a wood is mostly its paint: darker needles, moss by a height mask, then few flat pieces on it. A closed low heap at a leaning trunk looks grown; an open ring stands off it.
+- Bark: no scan of the right tree is no reason for lumps. Scales laid one over another by a script, as they lie on photographs, with a scan's grain and colour on them, passed at 1.5 m where the scan alone failed (`make_barks.py`). Fine dead twigs are painted on cards half as thick again as life; true to size they are gone at ten paces, twice as thick they are straps.
 
 ## Camp and boat (2026-12-23)
 - **A thing must show what it is for.** The sleeping bag was called a lounger until its upper layer lay folded back with a checked lining; no better cloth had changed that.

@@ -146,7 +146,14 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
         surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.036, 0.042, 0.011), moss * 0.85);
         builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was; // LitSurface has already lit the bare bark with the sky
     }
-    else GreyAtNight(surfaceData, builtinData);
+    else
+    {
+        // What lies on the needles (0.85, FloorBuilder) is raised by night as they are (Ground.hlsl), or heaps lay there like holes and branches like cracks.
+        float lift = _Thickness > 0.8 ? pow(2.3, saturate(2 - 2 * SkyShare())) : 1;
+        surfaceData.baseColor *= lift;
+        builtinData.bakeDiffuseLighting *= lift;
+        GreyAtNight(surfaceData, builtinData);
+    }
 }
 #define GetSurfaceAndBuiltinData GetBarkAndBuiltinData
 #endif

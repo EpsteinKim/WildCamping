@@ -21,7 +21,7 @@ public static class FloorBuilder
         EditorUtility.SetDirty(ground.materialTemplate);
         var floor = Forest.Soft("floor");
         floor.shader = Shader.Find("HDRP/Lit");
-        floor.SetColor("_BaseColor", new Color(0.7f, 0.665f, 0.59f));
+        floor.SetColor("_BaseColor", new Color(0.55f, 0.475f, 0.42f)); // as dark and red as the needles it lies on
         Lie(floor);
         var needles = Forest.Soft("seedling", "Assets/Art/Trees/spruce");
         needles.SetFloat("_Smoothness", 0); // the sky's shine turned them mint green
@@ -29,15 +29,18 @@ public static class FloorBuilder
         var shrub = Forest.Soft("shrub", "Assets/Art/Trees/spruce");
         shrub.SetFloat("_Smoothness", 0);
         shrub.SetColor("_BaseColor", new Color(0.58f, 0.43f, 0.42f));
-        foreach (var m in new[] { needles, shrub }) NoBack(m);
+        var sprigs = Forest.Soft("shrub_near", "Assets/Art/Camp/bilberry"); // within 10 m bilberry stands in single sprigs, further off in strips of thicket
+        sprigs.SetFloat("_Smoothness", 0);
+        sprigs.SetColor("_BaseColor", shrub.GetColor("_BaseColor"));
+        foreach (var m in new[] { needles, shrub, sprigs }) NoBack(m);
         // The meadow's thin grass, a fifth of a stop darker than there: as bright, single tufts shone on the wood's floor by night; much darker, they stood black beside the meadow's at the wood's edge.
         var tufts = Forest.Soft("turf_wood", "Assets/Art/Cover/turf");
         tufts.SetColor("_BaseColor", new Color(0.7f, 0.69f, 0.65f));
         NoBack(tufts);
         foreach (var m in cover.plants.Take(3).SelectMany(p => p.surfaces).SelectMany(s => s.list).Distinct()) NoBack(m); // the meadow's too: every other tuft stood there black beside its neighbour
-        foreach (var m in new[] { shrub, tufts }) HDMaterial.SetDiffusionProfile(m, Forest.Needles()); // without the usual 4 % of mirrored light, which turned them grey in the sun
+        foreach (var m in new[] { shrub, sprigs, tufts }) HDMaterial.SetDiffusionProfile(m, Forest.Needles()); // without the usual 4 % of mirrored light, which turned them grey in the sun
         cover.plants = cover.plants.Take(GroundCover.Floor).Concat(new[] { "foot_0", "litter_0", "litter_1", "litter_2", "branch_0", "branch_1" }.Select(n => Forest.Plant(n, new[] { floor })))
-            .Append(Forest.Plant("seedling_0", new[] { needles })).Append(Forest.Plant("shrub_0", new[] { shrub }))
+            .Append(Forest.Plant("seedling_0", new[] { needles })).Append(Forest.Plant("shrub_0", new[] { sprigs, shrub }))
             .Concat(new[] { "fern_2", "fern_3", "fern_4" }.Select(n => Forest.Plant(n, cover.plants[3].surfaces[0].list))) // the picture of the two scanned ferns
             .Append(new GroundCover.Plant { lods = cover.plants[2].lods, surfaces = cover.plants[2].surfaces.ConvertAll(s => new GroundCover.Surfaces { lod = s.lod, list = new[] { tufts } }) }).ToArray();
         EditorUtility.SetDirty(cover);
@@ -133,6 +136,32 @@ public static class FloorBuilder
     {
         float[,] was = Under(data, before), now = Under(data, data.treeInstances);
         Share(data, (j, i, litter, soil) => was[j, i] > now[j, i] ? Mathf.Min(litter, now[j, i] * soil) : litter);
+        Close(data);
+        Forest.Shape(data); // after: where a crown is only made narrower the needles stay
+    }
+
+    /// Turf less than some ten metres wide among the firs becomes needles too: scraps of it lay on the brown floor like cut matting.
+    static void Close(TerrainData data)
+    {
+        const int half = 2;
+        int res = data.alphamapResolution;
+        var paint = data.GetAlphamaps(0, 0, res, res);
+        var near = Under(data, data.treeInstances, 1.7f);
+        var turf = new float[res, res];
+        for (int j = 0; j < res; j++) for (int i = 0; i < res; i++) { float soil = paint[j, i, Grass] + paint[j, i, Litter]; turf[j, i] = soil > 0.05f ? paint[j, i, Grass] / soil : 1; }
+        float[,] Spread(float[,] from, bool least)
+        {
+            for (int way = 0; way < 2; way++)
+            {
+                var to = new float[res, res]; var was = from;
+                Parallel.For(0, res, j => { for (int i = 0; i < res; i++) { float best = was[j, i]; for (int n = -half; n <= half; n++) { float v = way == 0 ? was[j, Mathf.Clamp(i + n, 0, res - 1)] : was[Mathf.Clamp(j + n, 0, res - 1), i]; best = least ? Mathf.Min(best, v) : Mathf.Max(best, v); } to[j, i] = best; } });
+                from = to;
+            }
+            return from;
+        }
+        var wide = Spread(Spread(turf, true), false);
+        Share(data, (j, i, litter, soil) => near[j, i] > 0 ? Mathf.Max(litter, (1 - wide[j, i]) * soil) : litter);
+        Debug.Log($"FLOOR CLOSED: {Enumerable.Range(0, res).Sum(j => Enumerable.Range(0, res).Count(i => near[j, i] > 0 && turf[j, i] - wide[j, i] > 0.3f))} cells of {data.size.x / res:0.00} m");
     }
 
     /// Divides anew what a cell has of turf and needles together.

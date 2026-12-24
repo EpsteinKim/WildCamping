@@ -281,15 +281,15 @@ public class GroundCover : MonoBehaviour
                         }
                     }
                     else if (what > 1 - 0.17f * dark) Lay(Floor + 4 + (int)(which * 1.999f), u, v, turn, Vector3.one * (0.5f + 0.6f * big));
-                    else if (moss < -0.03f && what < 0.95f * dark) Lay(Floor + 1 + (int)(which * 2.999f), u, v, turn, Vector3.one * (1 + 1.2f * big));
+                    else if (moss < -0.03f && what < 0.95f * dark && paint[b, a, 1] > paint[b, a, 0]) Lay(Floor + 1 + (int)(which * 2.999f), u, v, turn, Vector3.one * (1 + 1.2f * big));
                     else if (what > 1 - 0.17f * dark - 0.2f * light) Lay(Floor + 6, u, v, turn, Vector3.one * (0.35f + 0.9f * big));
                     // Bilberry and thin grass cover a third of the floor in patches that grow lower and thinner to their ends, most where the boughs end and light comes in.
-                    float thick = clear ? Mathf.Clamp01((0.7f * Mathf.PerlinNoise(wx / 5.3f + 90, wz / 5.3f) + 0.3f * Mathf.PerlinNoise(wx / 1.9f, wz / 1.9f + 90) + 0.6f * dark * (1 - dark) - 0.565f) * 9) : 0;
-                    if (thick > 0)
-                        for (int n = 0; n < 1 + 6 * thick; n++)
+                    float thick = clear && paint[b, a, 1] > paint[b, a, 0] ? Mathf.Clamp01((0.7f * Mathf.PerlinNoise(wx / 5.3f + 90, wz / 5.3f) + 0.3f * Mathf.PerlinNoise(wx / 1.9f, wz / 1.9f + 90) + 0.6f * dark * (1 - dark) - 0.565f) * 9) : 0;
+                    if (thick > 0.25f) // never one alone: a single sprig on bare needles read as some seedling
+                        for (int n = 0; n < 2 + 7 * thick; n++)
                         {
                             float W() => (float)wild.NextDouble();
-                            Lay(W() < 0.94f ? Floor + 7 : Floor + 11, u + (W() - 0.5f) * 1.15f / data.size.x, v + (W() - 0.5f) * 1.15f / data.size.z, 360 * W(), Vector3.one * (0.55f + 0.5f * thick + 0.7f * W() * W()));
+                            Lay(W() < 0.94f ? Floor + 7 : Floor + 11, u + (W() - 0.5f) * 0.85f / data.size.x, v + (W() - 0.5f) * 0.85f / data.size.z, 360 * W(), Vector3.one * (0.5f + 0.55f * thick + 0.6f * W() * W()));
                         }
                 }
                 // On a path nothing grows; feet have pushed stones to its rim, and a few are trodden in.

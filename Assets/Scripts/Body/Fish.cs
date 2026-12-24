@@ -403,7 +403,7 @@ public class Fish : MonoBehaviour
         leaveLeft -= dt;
         leaveSpeed = Mathf.Max(0.6f, leaveSpeed - 0.6f * dt);
         Swim(transform.position + leaveWay * (leaveSpeed * dt) + Vector3.down * (0.06f * dt), 0, dt);
-        Veil(Mathf.SmoothStep(0, 1, 1 - leaveLeft / leaveFor), shownBrown, bottom);
+        Veil(Mathf.SmoothStep(0, 1, 1 - leaveLeft / leaveFor), shownBrown, bottom, shownGleam);
         if (leaveLeft > 0) return true;
         gameObject.SetActive(false);
         return false;

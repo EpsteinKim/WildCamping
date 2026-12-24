@@ -37,6 +37,7 @@ public static class LandingCheck
         Object.FindAnyObjectByType<Day>().Show(hour);
         Physics.SyncTransforms();
         cam = Camera.main;
+        Settings.Apply(); // the sun's near shadow map as sharp as in the game: without it no hand and no fish cast a shadow in these pictures (HandsCheck)
         GameObject.Find("Lake").GetComponent<UnityEngine.Rendering.HighDefinition.WaterSurface>().absorptionDistance = 12; // as WorldBuilder now builds it; the saved scene may be older
         rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         int n = 1;
@@ -786,14 +787,16 @@ public static class LandingCheck
     }
 
     /// From the moment the hand is open: a trout and a crucian for 3.2 s each, every 0.2 s, to lay beside film. Logs/landing/<n>/off-*.jpg
-    public static void SwimsOff()
+    public static void SwimsOff() => Off(("산천어", "masu", 0.2f), ("무지개송어", "trout", 0.45f));
+    public static void SwimsOffOthers() => Off(("잉어", "carp", 3.5f), ("피라미", "minnow", 0.06f));
+    static void Off(params (string, string, float)[] which)
     {
         double noon = Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0); // its shadow on the stones is half of what the eye follows
         Open(noon); Wildlife.Hour = () => 12; Save.Clock = () => noon;
         var life = Object.FindAnyObjectByType<Wildlife>();
         life.water.decalRegionAnchor = cam.transform;
         (life.water.deformation, life.water.deformationRes) = (true, WildlifeBuilder.LakeRings);
-        foreach (var (kind, model, kg) in new[] { ("산천어", "masu", 0.2f), ("무지개송어", "trout", 0.45f) })
+        foreach (var (kind, model, kg) in which)
         {
             Land(kind, kg, 2.5f); Release();
             if (!angler.Kneeling) throw new System.Exception("it did not kneel");
@@ -802,7 +805,14 @@ public static class LandingCheck
             var fish = Of<Fish>(angler, "fish"); var from = fish.transform.position;
             for (int half = 1; half <= 2; half++)
             {
-                if (half == 2) { var was = cam.transform.rotation; cam.transform.LookAt(fish.transform.position); Shot($"off-{model}-near", 24, 24); var body = fish.GetComponentsInChildren<Renderer>(); foreach (var b in body) b.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; Shot($"off-{model}-bare", 24, 24); foreach (var b in body) b.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; cam.transform.rotation = was; cam.fieldOfView = 60; } // what its shadow does
+                if (half == 2)
+                {
+                    var was = cam.transform.rotation; cam.transform.LookAt(fish.transform.position);
+                    var middle = fish.transform.TransformPoint(0, 0, -0.45f); var sun = RenderSettings.sun ? RenderSettings.sun.transform.forward : Vector3.down;
+                    float over = middle.y - Ground(middle); var falls = middle + sun * (over / Mathf.Max(0.05f, -sun.y)); cam.fieldOfView = 24;
+                    Debug.Log($"LANDING shadow {model}: {over:0.00} m over the bed, sun {Mathf.Asin(-sun.y) * Mathf.Rad2Deg:0} deg high, body at {cam.WorldToViewportPoint(middle):0.00}, its shadow {Vector3.Distance(falls, middle):0.00} m on at {cam.WorldToViewportPoint(falls):0.00}");
+                    Shot($"off-{model}-near", 24, 24); cam.transform.rotation = was; cam.fieldOfView = 60;
+                }
                 Strip($"off-{model}-{half}", _ =>
                 {
                     for (float t = 0; t < 0.2f; t += 1 / 60f) { Step(1 / 60f); life.Get<Rings>().Tick(1 / 60f); }

@@ -166,6 +166,10 @@ What worked (Tools/make_fish.py, one table row a species):
 - **Look at the final head, not at the numbers for it.** Pressing the taimen's snout before the head was stretched made a beak four times; shaping the tip once, after the stretch, was right.
 - **Move every bone to its end and look, before calling a fish done.** Ten of the twelve had no mouth: the skin was drawn out over the falling jaw like a muzzle, and a caught fish gasps all the time. Tools/fish_slits.py parts the skin along a line, folds a lining in from both lips and closes it in the throat; mouth and gill covers are the same cut. 1000 to 2000 triangles, near models only.
 - **Cut where the picture shows the line.** Read it off the head from the side, with a ruler over it, not off the bone table: on four kinds it lay up to 1 cm beside the lips.
+- **A wound is a slit in its true red.** The gills under a lifted cover were painted as red as they are, and in the sun each fish had a cut in its neck. What lies in shade is painted dark, the cover lifts once a breath and is shut the rest of the time.
+- **Fins in the colour of the kind.** Set to one lightness for all twelve they were grey paddles: root, edge and belly fins each have their colour (PADDLE in Tools/make_fish.py), round or pointed, no two rays of one length, and light comes through towards the edge.
+- **A scan is a dead fish.** The eel's fins lay folded flat, so it was a hose: breast fins and the two long ribbons are made new, the back is olive and the border to the pale belly sharp.
+- **Read a big scan once.** Tools/make_fish.py keeps each one laid straight and thinned out as <scan>-small.blend: the carp took over 6 GB each time and was stopped for it.
 - **Little mirror over dark shingle.** At 0.75 the smelt mirrored the stones and went black; 0.38 and a lighter colour look like silver.
 
 What did not:

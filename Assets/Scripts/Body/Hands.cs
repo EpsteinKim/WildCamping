@@ -424,8 +424,9 @@ public class Hands : MonoBehaviour
         }
         // In the air as photographs show it, from the angler's own eye (Grips). Down at the water it may head any way, and the hand lies as above.
         // One that turns on the line is taken as it will lie, whatever flank it shows just then (Angler.FishGrip).
-        inAir = angler.StaysHeld ? 1 : 1 - lowered;
+        inAir = angler.StaysHeld ? 1 - angler.Borne : 1 - lowered;
         var held = angler.Caught.GetComponent<Fish>();
+        if (angler.Borne > 0) LayOn(borneHold, to, side, held, angler.Borne, flat: true); // cupped round it: flat, the fish lay on the hand as on a plate
         held.Sag = (1 - lowered) * (1 - open) * (angler.InArms ? 5 + 8 * angler.Load : angler.Palmed ? 0 : 6);
         if (inAir > 0 && !angler.Palmed)
         {
@@ -443,7 +444,7 @@ public class Hands : MonoBehaviour
             }
             Round(photo, photo, 1, (angler.InArms ? angler.Cradle : fish.position - fish.forward * (angler.InHandAt * length)) + back * middle, fish.forward, back);
             // Still turning into the grip it is not yet where the hold takes it to be.
-            LayOn(bellyHold, photo, side, held, Mathf.InverseLerp(15, 3, Quaternion.Angle(angler.FishGrip, fish.rotation)), angler.InArms);
+            LayOn(bellyHold, photo, side, held, Mathf.InverseLerp(15, 3, Quaternion.Angle(angler.FishGrip, fish.rotation)), flat: true);
             Mix(to, photo, inAir);
         }
         held.Cupped = 1 - open;
@@ -467,7 +468,7 @@ public class Hands : MonoBehaviour
     /// Reckoned anew only when the fish has moved in the hand by a millimetre or its tail by three; `on` keeps the last one, in the fish's own space.
     void LayOn(Hold on, HandPose hand, int side, Fish fish, float all = 1, bool flat = false, float reach = 1)
     {
-        if (all <= 0) return;
+        if (all <= 0 || fish.round.Length == 0) return; // not measured yet: the hand as the tables have it
         var body = fish.transform;
         var back = Quaternion.Inverse(body.rotation);
         Vector3 wrist = back * (hand.Wrist - body.position), bent = fish.Tip;
@@ -484,7 +485,7 @@ public class Hands : MonoBehaviour
         Mix(hand, laid, all);
     }
     class Hold { public readonly HandPose laid = new(); public Fish fish; public float length; public Vector3 wrist, bent; public Quaternion turn; }
-    readonly Hold tailHold = new(), bellyHold = new(), palmHold = new();
+    readonly Hold tailHold = new(), bellyHold = new(), palmHold = new(), borneHold = new();
 
     void Press(HandPose hand, int side, Fish fish, bool flat, float reach)
     {

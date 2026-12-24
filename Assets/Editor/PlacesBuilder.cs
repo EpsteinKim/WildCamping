@@ -423,7 +423,7 @@ public static class PlacesBuilder
         mesh.RecalculateBounds();
         AssetDatabase.CreateAsset(mesh, World + "Spill.asset");
         var wet = Skin("spill", null, "Ground/rock_n.jpg", 0.94f);
-        wet.SetColor("_BaseColor", new Color(0.02f, 0.025f, 0.025f, 0.5f));
+        wet.SetColor("_BaseColor", new Color(0.02f, 0.025f, 0.025f, 0.8f));
         wet.SetFloat("_NormalScale", 0.9f);
         wet.SetFloat("_SurfaceType", 1);
         // It thins out to both sides. Where it dived into the ground instead, the corners of both cut it off like broken glass.

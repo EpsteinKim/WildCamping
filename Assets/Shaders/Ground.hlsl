@@ -133,8 +133,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             float2 seen = float2(0.62, 0.5); float rows = smoothstep(0.14, 0.07, sink) * (1 - smoothstep(130, 240, away)); // on a slope one would see how the rows run
             UNITY_BRANCH if (rows < 1) // there one looks down on single tufts, which run together the smaller they are to the eye: as strong from afar, they were a leopard's skin
             {
-                float calm = smoothstep(0.12, 0.5, pixel);
-                seen = float2(lerp(smoothstep(0.1, 0.75, Spots(upright, 0.3, pixel)), 0.62, 0.8 * calm), 0.5 + 0.5 * (1 - 0.7 * calm) * (Spots(upright.yx, 0.7, pixel) - 0.5));
+                float strong = 0.35 * smoothstep(0.5, 0.12, pixel);
+                seen = float2(lerp(0.62, smoothstep(0.1, 0.75, Spots(upright, 0.3, pixel)), strong), 0.5 + strong * (Spots(upright.yx, 0.7, pixel) - 0.5));
             }
             UNITY_BRANCH if (rows > 0)
             {

@@ -118,11 +118,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Corners hold dirt, edges are worn bright.
     k.colour *= lerp(lerp(0.62, 0.8, home), lerp(1.2, 1.1, home), saturate(lerp(edge, 0.62, far * 0.8) + (k.mask.b - 0.5) * 0.3));
     // Earth gathers in the hollows on top of the practice cliff.
-    float hollow = home * smoothstep(0.62, 0.4, edge + (k.mask.b - 0.5) * 0.5 + (near.r - 0.5) * 0.4) * smoothstep(0.5, 0.8, n.y);
+    // Not on the back of a sheet: turned to the eye it passed for the floor of a hollow, and every slit between two scans was black with earth and moss.
+    bool back = !input.isFrontFace;
+    float hollow = back ? 0 : home * smoothstep(0.62, 0.4, edge + (k.mask.b - 0.5) * 0.5 + (near.r - 0.5) * 0.4) * smoothstep(0.5, 0.8, n.y);
     k.colour = lerp(k.colour, float3(0.052, 0.041, 0.028) * (0.5 + k.mask.b), 0.8 * hollow);
     float3 rough = normalize(lerp(lerp(n, surfaceData.normalWS, sharp * 0.85), whole, far * 0.7));
     float3 facing = normalize(rough - (k.slope - rough * dot(rough, k.slope)) * 1.2);
-    Grow(k, 0.35 + 0.6 * hollow, facing, n, p, near, open);
+    if (!back) Grow(k, 0.35 + 0.6 * hollow, facing, n, p, near, open);
 
     float snow = smoothstep(540, 900, p.y + (near.r - 0.5) * 160), up = facing.y * 0.4 + n.y * 0.6;
     float white = smoothstep(0, 0.16, snow * 0.42 + up - 1.02 + crumbs * 0.35 - k.mask.b * 0.1) * step(0.01, snow);

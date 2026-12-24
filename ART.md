@@ -80,6 +80,8 @@ What did not:
 - **What lies on another thing needs two bearings, one on each side of its middle,** and slides when steeper than about 30 degrees (Campfire.Lie); else logs hang in the air as soon as the flames are gone.
 - Moss on wood or stone: never one green over a mask. The forest's shoots (Ground/moss.png: tone, height) at .7 of their size, kept where the growth is over the shoot's own lack of height, so that at the margin only the tallest stand; round it a green film on the bark. A log people sit on has little of it, low and away from the fire (make_firewood.py `worn`).
 - What a mesh gets from a picture is blurred to the size of its grid first; the sharp edge belongs to the normals. Else bark edges become petals.
+- Folds in pulled cloth: height growing with the distance from the eyelet, times a smooth random wave over the angle with high and low sides, dying away after 0.4 m (make_tent.py `fan`). Narrow ridges of one sign look embroidered. Yarns a little lighter and darker than their neighbours make canvas of what looked like suede.
+- A cloth's own shadow under a sun as steep as the cloth: the copy that casts it stands behind along the light and also 6 cm below (ClothShade).
 
 ## Rocks and cliffs (2026-12-23)
 - A black "hole" in a stone is usually not a hole: a triplanar weight `max(0, a - min(a) - 0.1)` is nothing at all where a face looks along no axis, and 0/0 is drawn black. Keep it above 0.001 (Stone.hlsl).

@@ -32,6 +32,7 @@ public class Bounce : MonoBehaviour
     float wait;
     SphericalHarmonicsL2 given;
     float shared = 1, shaded, burnt = 1, heat, warmed, taken;
+    float reds, redden; // 0 to 1: hands held up between the eye and the hearth, by its light alone; and as last given
     Terrain ground;
     Campfire fire;
     Lantern lantern;
@@ -95,7 +96,8 @@ public class Bounce : MonoBehaviour
         // Slowly by the fire, or the hands would flicker against it.
         heat = Mathf.Lerp(heat, Firelight(out var from, out float kelvin), Application.isPlaying ? 0.2f : 1);
         var glow = Mathf.CorrelatedColorTemperatureToRGB(kelvin) * heat;
-        float bears = Bears(toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Sun).g : 0, glow.g);
+        float day = toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Sun).g : 0, bears = Bears(day, glow.g);
+        reds = hearth ? glow.g / Mathf.Max(day + glow.g, 1e-6f) * Before(fire.glow.transform.position) : 0;
         // Only the fish in the hands bears less: one in the brook has to be found. Within a second, or it would flash as it comes to hand and as it goes.
         var fishNow = angler.Sim != null ? angler.Caught : null; // the camp's checks never wake the angler
         if (caught != fishNow) (caught, taken) = (fishNow, 0);
@@ -103,9 +105,9 @@ public class Bounce : MonoBehaviour
         taken = Mathf.MoveTowards(taken, (angler.Holding || angler.Kneeling || angler.Keeping) && angler.Opened < 0.5f ? 1 : 0, Application.isPlaying ? 0.25f : 1);
         fresh |= taken != was;
         // Every block given makes the engine sort every tree again, so only for a difference one could see.
-        if (!fresh && Mathf.Abs(share - shared) < 0.01f && Mathf.Abs(bears / burnt - 1) < 0.08f && Mathf.Abs(heat - warmed) <= 0.1f * Mathf.Max(heat, warmed) && Alike(light, given)) return;
+        if (!fresh && Mathf.Abs(share - shared) < 0.01f && Mathf.Abs(bears / burnt - 1) < 0.08f && Mathf.Abs(heat - warmed) <= 0.1f * Mathf.Max(heat, warmed) && Mathf.Abs(reds - redden) < 0.08f && Alike(light, given)) return;
         fresh = false;
-        (given, shared, burnt, warmed) = (light, share, bears, heat);
+        (given, shared, burnt, warmed, redden) = (light, share, bears, heat, reds);
         // The olive of the sleeve turned bottle green in the light that is right for skin.
         SphericalHarmonicsL2 dusk = Paler(light, 1) * share, sleeve = Paler(light, 0.35f) * share, near = default, warm = default;
         var bright = lamp / Day.Raise; // Day raises all light from round about by night, for the sky's sake: a lamp needs none of it, and burnt the hand to a yellow flat
@@ -113,6 +115,7 @@ public class Bounce : MonoBehaviour
         near.AddDirectionalLight(Vector3.down, bright, 0.5f);
         // Lit pebbles and the player's own face and coat: before the flames a hand was black. Half from all round, or the far side is given less than nothing, and what stood there turned blue.
         var thrown = glow / (Mathf.PI * Day.Raise);
+        thrown *= Mathf.Lerp(1, 3.4f, reds); // the stones of the hearth itself, close under the hands: without it the backs of hands held out to the fire were black shapes
         warm.AddAmbientLight(thrown * 0.05f);
         warm.AddDirectionalLight(from, thrown * 0.1f, 0.5f);
         Arm.Open = Mathf.Lerp(1, 0.35f, wood);
@@ -129,7 +132,7 @@ public class Bounce : MonoBehaviour
                 fish.Bears = keeps = Mathf.Lerp(1, bears, here); // it paints itself
             }
             own = (own + warm * here) * (1 / keeps);
-            Give(r, r.name == "skin" ? own * (1 / Arm.Open) : own, arm ? bears : 0);
+            Give(r, r.name == "skin" ? Facing(own * (1 / Arm.Open), 0.42f * reds) : own, arm ? bears : 0);
         }
         foreach (var r in props) if (r) Give(r, light);
     }
@@ -139,21 +142,31 @@ public class Bounce : MonoBehaviour
     /// Lux that the fire, or the lantern that stands beside the angler, throws on the nearer arm, and where what it lights throws some of that back from: beside the player and below.
     float Firelight(out Vector3 back, out float kelvin)
     {
-        (back, kelvin) = (Vector3.down, 2000);
+        (back, kelvin, hearth) = (Vector3.down, 2000, false);
         float lux = 0;
         if (fire && fire.glow.enabled)
         {
             var at = fire.glow.transform.position;
             float near = 100;
             foreach (var r in held) if (Seen(r)) near = Mathf.Min(near, (r.bounds.ClosestPoint(at) - at).sqrMagnitude);
-            (lux, back, kelvin) = (fire.glow.intensity / Mathf.Max(0.1f, near), Beside(at), fire.glow.colorTemperature);
+            (lux, back, kelvin, hearth) = (fire.glow.intensity / Mathf.Max(0.1f, near), Beside(at), fire.glow.colorTemperature, fire.glow.shadows != LightShadows.None);
         }
         if (!lantern) return lux;
         float lamp = 0;
         foreach (var r in held) if (Seen(r)) lamp = Mathf.Max(lamp, lantern.Lux(r.bounds.center));
         if (lamp <= lux) return lux;
-        (back, kelvin) = (Beside(lantern.flame.transform.position), lantern.beam.colorTemperature);
+        (back, kelvin, hearth) = (Beside(lantern.flame.transform.position), lantern.beam.colorTemperature, false);
         return lamp;
+    }
+    bool hearth; // the light named by Firelight is the fire's, and casts shadows
+    /// How nearly a hand stands between the eye and the fire: 1 held out to it, 0 with the fire to the side or behind.
+    float Before(Vector3 at)
+    {
+        if (!Camera.main) return 0;
+        var eye = Camera.main.transform.position;
+        float most = 0;
+        foreach (var r in held) if (r.name == "skin" && Seen(r)) most = Mathf.Max(most, Vector3.Dot((r.bounds.center - eye).normalized, (at - r.bounds.center).normalized));
+        return Mathf.InverseLerp(0.65f, 0.85f, most);
     }
     static bool Seen(Renderer r) => Arms(r) && r.enabled && r.gameObject.activeInHierarchy;
     Vector3 Beside(Vector3 at) => (Vector3.ProjectOnPlane(transform.position - at, Vector3.up).normalized + Vector3.down).normalized;
@@ -178,7 +191,7 @@ public class Bounce : MonoBehaviour
         if (Camera.main && current?.GetValue(exposures.GetValue(HDCamera.GetOrCreate(Camera.main))) is RTHandle { rt: { } rt }) AsyncGPUReadback.Request(rt, 0, TextureFormat.RGFloat, answer);
     }
 
-    static readonly int BaseColour = Shader.PropertyToID("_BaseColor"), Smoothest = Shader.PropertyToID("_SmoothnessRemapMax");
+    static readonly int BaseColour = Shader.PropertyToID("_BaseColor"), Smoothest = Shader.PropertyToID("_SmoothnessRemapMax"), Lets = Shader.PropertyToID("_TransmissionMask"), Coat = Shader.PropertyToID("_CoatMask");
     static readonly List<Material> looks = new();
     void Give(Renderer r, SphericalHarmonicsL2 light, float bears = 0)
     {
@@ -194,6 +207,11 @@ public class Bounce : MonoBehaviour
                 var own = looks[i].GetColor(BaseColour);
                 block.SetColor(BaseColour, new Color(own.r * bears, own.g * bears, own.b * bears, own.a)); // the rods are drawn as glass is: with less alpha they were seen through
                 block.SetFloat(Smoothest, looks[i].GetFloat(Smoothest) * Mathf.InverseLerp(0.15f, 1, bears)); // the gleam goes by no colour
+                if (r.name == "skin")
+                {
+                    block.SetFloat(Lets, reds);
+                    block.SetFloat(Coat, reds); // under a coat HDRP reckons next to no mirror for the skin itself: the colour is turned down before the hearth, its mirror was not, and burnt every edge cream. Lit from the front the coat is lacquer
+                }
                 r.SetPropertyBlock(block, i);
             }
         }
@@ -220,6 +238,14 @@ public class Bounce : MonoBehaviour
             float grey = 0.2126f * light[0, i] + 0.7152f * light[1, i] + 0.0722f * light[2, i];
             for (int c = 0; c < 3; c++) light[c, i] = Mathf.Lerp(light[c, i], grey * white[c], share);
         }
+        return light;
+    }
+
+    /// HDRP also lets the light from round about through a hand that lets the fire's through, as if it were all as thin as a web: a red glove.
+    /// `through` is the red it lets by at the skin's least thickness (BodyBuilder); this takes away beforehand what comes from behind.
+    static SphericalHarmonicsL2 Facing(SphericalHarmonicsL2 light, float through)
+    {
+        for (int i = 0; i < 9; i++) light[0, i] /= i is > 0 and < 4 ? 1 - through : 1 + through; // the three that turn over with the direction
         return light;
     }
 

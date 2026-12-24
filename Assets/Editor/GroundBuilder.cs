@@ -171,28 +171,37 @@ public static class GroundBuilder
                 var down = slope > 0.01f ? -rise / slope : Vector2.zero;
 
                 // Fallen stone lies below walls, thinning out with the distance.
-                float scree = 0;
+                float scree = 0, chute = 0;
                 if (slope > 0.25f && slope < 1.05f)
                 {
-                    float ux = x, uz = z;
+                    float ux = x, uz = z, wall = 90;
                     for (float way = 0; way < 90; way += Mathf.Max(cell, 6))
                     {
                         var r = Rise((int)ux, (int)uz);
                         float m = r.magnitude;
                         if (m < 0.1f) break;
+                        if (m > 0.85f) wall = Mathf.Min(wall, way);
                         ux += r.x / m * Mathf.Max(1, 6 / cell); uz += r.y / m * Mathf.Max(1, 6 / cell);
                         if (Up((int)ux, (int)uz) - y > 14) scree = Mathf.Max(scree, Soft(1.15f, 1.6f, m) * (1 - way / 110));
                     }
                     scree *= Soft(0.25f, 0.45f, slope) * Soft(1.05f, 0.85f, slope) * Mathf.Clamp01(0.5f + patch);
+                    // A fan hangs together with the wall it came from: between the two the stones lie in tongues, where they went down. Only paint, or the paths would run elsewhere.
+                    if (about != null && wall < 80)
+                        for (float way = 8; way <= 64; way += 8)
+                        {
+                            int dx = Mathf.Clamp(x + Mathf.RoundToInt(down.x * way / cell), 0, n - 1), dz = Mathf.Clamp(z + Mathf.RoundToInt(down.y * way / cell), 0, n - 1);
+                            chute = Mathf.Max(chute, about[dz, dx] - way / 130);
+                        }
                 }
 
                 // The fans do not end in a line: tongues of stone run down into the turf and turf comes up between them, as the same runs give them their shades.
-                if (about != null && about[z, x] > 0.02f)
+                if (about != null && Mathf.Max(about[z, x], chute) > 0.02f)
                 {
                     float run = 0;
                     for (int k = -4; k < 4; k++) run += Mathf.PerlinNoise((wx + down.x * k * 6) / 8 + 500, (wz + down.y * k * 6) / 8 + 500) - 0.5f;
                     run *= 0.5f;
                     scree = Mathf.Max(scree, Soft(0.08f, 0.92f, about[z, x] + run)); // over some twenty metres; Ground.hlsl makes groups and then single stones of the shares
+                    chute = Soft(0.15f, 0.85f, chute + run * 1.4f);
                     runs[z * n + x] = Mathf.Clamp01(runs[z * n + x] + run);
                 }
 
@@ -203,6 +212,7 @@ public static class GroundBuilder
                 float snow = Soft(line - 70, line + 130, y) * (1 - 0.85f * Soft(0.95f, 1.75f, slope - Mathf.Clamp(hollow * 0.02f, 0, 0.5f)));
 
                 strewn[j, i] = scree;
+                scree = Mathf.Max(scree, chute);
                 float mine = everything ? 1 : Mathf.Max(Soft(260, 330, y), scree);
                 if (mine <= 0) continue;
                 float left = 1;

@@ -574,7 +574,7 @@ public partial class Angler : MonoBehaviour
         Hull(dt);
         Netting(dt);
         if (Flying) Sim.Carry(cast.Fly, tip, waterAt); else Sim.Tick(dt, tip, waterAt, reel);
-        Turn(reel == Winding, dt);
+        Turn(reel == Winding && !Leads, dt);
         // Char hear steps on the rock, and so do the trout of a brook: these waters have to be fished standing still.
         if (Sim.Fish is FishState.None or FishState.Approaching)
         {
@@ -933,7 +933,7 @@ public partial class Angler : MonoBehaviour
             float near = Sim.Fish == FishState.Hooked && !netted ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(4, 1.5f, Flat(Sim.FishPosition - lastHoop).magnitude)) : 1;
             float t = netLift = Mathf.SmoothStep(0, 1, netBlend) * near;
             // The hand up before the shoulder, in the picture with a piece of the blank (at 0.32 down, 0.32 ahead it lay below it and the rod came out of nothing).
-            var butt = eye.position + level * new Vector3(0.2f, -0.16f, 0.38f);
+            var butt = eye.position + level * Vector3.Lerp(new(0.2f, -0.16f, 0.38f), new(0.34f, -0.24f, 0.26f), Mathf.SmoothStep(0, 1, netLead));
             var reach = Flat(lastHoop - butt);
             var over = reach + Vector3.up * Mathf.Sqrt(Mathf.Max(0.25f, RodLength * RodLength - reach.sqrMagnitude)); // the tip right over the hoop: the fish comes in under it
             var high = over.sqrMagnitude > 0.01f ? Quaternion.LookRotation(over, level * Vector3.up) : level * Quaternion.Euler(-58, -8, 0);

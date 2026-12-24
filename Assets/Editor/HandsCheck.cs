@@ -765,8 +765,9 @@ public static partial class HandsCheck
     });
 
     /// The net fetched with the winding button held all the time: no line comes in before the hoop is in the water, and then it does again.
-    static void Fetch() { foreach (float hour in new[] { 11f, 22f }) Fetched(hour); }
-    static void Fetched(float hour) => Run(() =>
+    static void Fetch() { Fetched(11); Fetched(22); Fetched(11, true); }
+    /// runs: once led to the net, the fish gets its strength back for a second and a half.
+    static void Fetched(float hour, bool runs = false) => Run(() =>
     {
         (Wide, High, Columns) = (640, 360, 6);
         rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
@@ -781,13 +782,15 @@ public static partial class HandsCheck
         var at = player.transform.position + new Vector3(-9, 0, 0);
         at.y = Of<float>(angler, "waterAt") - 0.25f;
         angler.Sim.Hook(at, 2.4f, 26);
+        float led = 0;
         void Wind(float seconds)
         {
             for (float t = 0; t < seconds - 1e-4f; t += 0.1f)
             {
                 for (int i = 0; i < 6; i++)
                 {
-                    if (angler.Sim.Fish == FishState.Hooked) typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, angler.Sim.Net == null ? 0.21f : 0.05f);
+                    if (angler.Leads || led > 0) led += Dt;
+                    if (angler.Sim.Fish == FishState.Hooked) typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, runs && led is > 0.8f and < 2.3f ? 0.6f : angler.Sim.Net == null ? 0.21f : 0.05f);
                     angler.Reel = angler.Sim.Fish == FishState.Hooked;
                     Step(Dt);
                     cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); // Walker does this in play
@@ -807,7 +810,7 @@ public static partial class HandsCheck
         for (int i = 0; i < 100 && angler.Sim.Fish == FishState.Hooked; i++) Wind(0.1f);
         Debug.Log($"FETCH {angler.Sim.Fish}, {angler.NetWhy}, after {panels.Count * 0.1f:0.0} s, the eyes {walker.Pitch:0} degrees down");
         Wind(3.5f);
-        Sheet($"net-{hour:0}");
+        Sheet($"net-{hour:0}{(runs ? "-runs" : "")}");
         angler.Reel = false;
         (Wide, High, Columns) = (800, 600, 4);
     });

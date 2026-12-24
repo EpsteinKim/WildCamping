@@ -368,16 +368,19 @@ public static class BodyBuilder
             float at = From + j * Step;
             var (wide, low, high) = Slice(at);
             var root = On(at);
+            // Thin and few, as they show once the flesh is off: every other spine above and below, ribs only in the front half, a dozen a side
+            // (one on every joint read as a comb and a plate of teeth).
+            if (j % 2 == 1) continue;
             Vector3[] Blade(float far) => Enumerable.Range(0, 4).Select(i => root + new Vector3(0, far * i / 3, -Mathf.Abs(far) * 0.6f * i / 3)).ToArray();
-            float Thin(int i) => Mathf.Lerp(0.0032f, 0.001f, i / 3f);
-            Rod(Blade((high - root.y) * 0.8f), Thin, 4);
-            if (at < 0.46f) { Rod(Blade((low - root.y) * 0.8f), Thin, 4); continue; }
+            float Thin(int i) => Mathf.Lerp(0.0016f, 0.0006f, i / 3f);
+            Rod(Blade((high - root.y) * 0.55f), Thin, 4);
+            if (at < 0.5f) { Rod(Blade((low - root.y) * 0.55f), Thin, 4); continue; }
             foreach (int side in new[] { -1, 1 })
                 Rod(Enumerable.Range(0, 7).Select(i =>
                 {
                     float a = i / 6f * 1.9f;
                     return root + new Vector3(side * wide * 0.78f * Mathf.Sin(a), (low - root.y) * 0.8f * (1 - Mathf.Cos(a)) / 1.32f, -0.018f * size * i / 6f);
-                }).ToArray(), i => Mathf.Lerp(0.0029f, 0.0012f, i / 6f), 4);
+                }).ToArray(), i => Mathf.Lerp(0.0017f, 0.0007f, i / 6f), 4);
         }
         var mesh = new Mesh { vertices = verts.ToArray(), triangles = tris.ToArray() };
         mesh.uv = new Vector2[verts.Count];

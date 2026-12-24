@@ -35,7 +35,11 @@ float Flesh(float3 p)
     float3 front = lerp(hi - 0.02, lo, saturate(_Eaten.xyz)) + 3 * up * up + 0.008 * abs(sin(up * 90 + Grain(p * _Low.w * 4) * 4));
     float3 away = max(max(lo - at.z, at.z - hi), front - at.z);
     float deep = up + 0.012 * (Grain(p * _Low.w * 7 + 5) - 0.5);
-    away = max(away, float3(-deep, -deep, deep)) - 0.004 + step(_Eaten.xyz, 0);
+    // One eats the flank turned to the mouth, down to the bones: the other flank stays, and below, the belly is eaten only half way down, so
+    // the skin of the lower side is still on. (A strip bare through both flanks read as a white plate.)
+    float near = (p.x - (_Low.x + _High.x) * 0.5) * _Low.w * (_Spine.w < 0 ? -1 : 1) + 0.004; // _Spine.w: the flank towards the eye (Camper.Paint)
+    float belly = (_High.y - _Low.y) * _Low.w * 0.22;
+    away = max(away, float3(max(-deep, -near), max(-deep, -near), max(max(deep, -deep - belly), -near))) - 0.004 + step(_Eaten.xyz, 0);
     float torn = 0.012 * (Grain(p * _Low.w * 3) - 0.5) + 0.004 * Grain(p * _Low.w * 11);
     return min(away.x, min(away.y, away.z)) + torn;
 }
@@ -390,8 +394,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Its own colour (a trout's flesh is orange-pink, its fat lines white) only shades the crust: multiplied it came out bright orange with white
     // specks. Golden, then a deep brown, as the skewered trout and photographs of seared fillets.
     float fleshLum = dot(flesh, 0.333);
-    flesh = lerp(flesh, float3(0.56, 0.36, 0.16) * (0.8 + 0.35 * fleshLum + 0.15 * mottle), smoothstep(0.05, 0.5, brown) * 0.9);
-    flesh = lerp(flesh, float3(0.30, 0.17, 0.07) * (0.85 + 0.3 * mottle), smoothstep(0.6, 1.2, brown + (speck - 0.5) * 0.15) * 0.85); // deep brown, not rust; by "about to burn" (Brown 1.25) most of the face (it read tan there)
+    // Seared in patches where it touched the stone (the cut face is not flat), darker at the thin edge; between them only opaque and pale.
+    float touched = smoothstep(0.3, 0.7, Grain(p * _Low.w * 2.6 + 9) * 0.7 + Grain(p * _Low.w * 7 + 2) * 0.3 + (1 - saturate(builtinData.opacity)) * 0.3);
+    float seared = brown * lerp(0.45, 1.15, touched);
+    flesh = lerp(flesh, float3(0.56, 0.36, 0.16) * (0.8 + 0.35 * fleshLum + 0.15 * mottle), smoothstep(0.05, 0.5, seared) * 0.9);
+    flesh = lerp(flesh, float3(0.30, 0.17, 0.07) * (0.85 + 0.3 * mottle), smoothstep(0.6, 1.2, seared) * 0.85); // deep brown, not rust; by "about to burn" (Brown 1.25) most of the face (it read tan there)
     // Its skin side (the lower half of the picture) cooks as a whole fish does: the scales and spots stay, it goes tan, then gold and brown over them.
     float3 crisp = lerp(skin, skin * float3(0.58, 0.42, 0.24) + 0.03, saturate(flank.y * 1.5));
     // Golden, then a deep brown, carrying the skin's own light and dark (spots, scales) but not its pink: multiplied, a trout's skin went wine red.
@@ -412,7 +419,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     colour *= lerp(1, blistered, whole * skinFried);
     // Burnt: a whole fish chars black first at the belly, fins and tail, in patches that join, cracked, with brown left between them.
     // From the fins and the edge nearest the coals inwards, with soft borders: char, not rust.
-    float black = lerp(smoothstep(1.4, 2.1, brown + (speck - 0.5) * lerp(1.1, 0.5, fishCut * (1 - skinSide))), smoothstep(0.3, 0.85, saturate((brown - 1.2) * 0.9) + thin * 0.75 + (1 - smoothstep(0.08, 0.3, at.z)) * 0.35 * smoothstep(1.0, 1.4, brown) + (1 - saturate(fromLow)) * 0.3 * smoothstep(1.1, 1.5, brown) + (Grain(p * _Low.w * 2.5 + 11) * 0.6 + Grain(p * _Low.w * 7 + 3) * 0.4 - 0.5) * 0.4 * smoothstep(0.9, 1.4, brown)), whole); // thin parts first (rim, fins, tail) and running together there, few patches mid-flank, of many sizes and soft-edged
+    // A cut piece burns from its thin edge inward (its picture's alpha is 0 at the rim), never as dots strewn evenly over it (chipboard in the hand).
+    float black = lerp(smoothstep(1.45, 2.0, brown + (1 - saturate(builtinData.opacity)) * 0.7 + (Grain(p * _Low.w * 3.5 + 6) - 0.5) * 0.35 - 0.15), smoothstep(0.3, 0.85, saturate((brown - 1.2) * 0.9) + thin * 0.75 + (1 - smoothstep(0.08, 0.3, at.z)) * 0.35 * smoothstep(1.0, 1.4, brown) + (1 - saturate(fromLow)) * 0.3 * smoothstep(1.1, 1.5, brown) + (Grain(p * _Low.w * 2.5 + 11) * 0.6 + Grain(p * _Low.w * 7 + 3) * 0.4 - 0.5) * 0.4 * smoothstep(0.9, 1.4, brown)), whole); // thin parts first (rim, fins, tail) and running together there, few patches mid-flank, of many sizes and soft-edged
     // Fins go crisp and black at the edge once the skin is golden.
     black = max(black, whole * smoothstep(0.55, 0.95, thin) * smoothstep(0.6, 1.0, brown) * 0.9);
     float cracked = whole * smoothstep(0.8, 0.95, 1 - abs(frac(at.z * 16 + at.y * 5 + Grain(p * _Low.w * 5) * 2.2) - 0.5) * 2) * smoothstep(0.4, 0.9, black);
@@ -432,7 +440,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Burnt skin: black blisters over a dark brown, cracked, dull grey where it turns to ash; not one flat black.
     float skinBurnt = saturate(whole + fishCut * skinSide) * (1 - shroom);
     float crack = SAMPLE_TEXTURE2D(_Char, sampler_Char, (p * _Low.w).zy * 2.7).x;
-    float3 charred = lerp(float3(0.012, 0.010, 0.009), lerp(float3(0.085, 0.05, 0.03), float3(0.012, 0.010, 0.009), max(smoothstep(0.45, 0.75, fry.g), smoothstep(0.4, 0.7, crack))), skinBurnt);
+    // Burnt flesh is matt black and cracked too (the char's checks, Campfire), a dark brown in the cracks.
+    float3 charred = lerp(lerp(float3(0.014, 0.012, 0.010), float3(0.065, 0.042, 0.028), smoothstep(0.5, 0.75, crack)), lerp(float3(0.085, 0.05, 0.03), float3(0.012, 0.010, 0.009), max(smoothstep(0.45, 0.75, fry.g), smoothstep(0.4, 0.7, crack))), skinBurnt);
     ash = max(ash, skinBurnt * smoothstep(0.6, 0.8, fry.r) * smoothstep(1.5, 2.1, brown) * lerp(0.6, 0.25, whole)); // on a whole fish the char reads black, a little grey only where it is worst
     surfaceData.baseColor = lerp(colour, lerp(charred, float3(0.26, 0.25, 0.24), ash), black);
     float oil = smoothstep(0.2, 0.9, brown) * lerp(0.35 + 0.65 * mottle, 0.25 + 0.75 * smoothstep(0.6, 0.85, Grain(p * _Low.w * 4 + 5)), whole); // fat shines in a few places

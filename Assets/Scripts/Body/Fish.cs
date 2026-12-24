@@ -181,6 +181,8 @@ public class Fish : MonoBehaviour
             Own();
             for (int i = 0; i < skins.Length; i++) if (thin[i]) skins[i].SetFloat("_TransmissionMask", through[i] * value * value); // the fire through a fin besides the fire on it: they shone like lamps
             Veil(veil, shownBrown, bottom, shownGleam);
+            shownDry = -1;
+            Wet(0);
         }
     }
     float bears = 1;
@@ -194,9 +196,14 @@ public class Fish : MonoBehaviour
     void Own()
     {
         if (skins != null) return;
-        skins = GetComponentsInChildren<Renderer>(true).SelectMany(r => r.materials).ToArray();
+        var all = GetComponentsInChildren<Renderer>(true);
+        skins = all.SelectMany(r => r.materials).ToArray();
+        worn = all.Select(r => (r, r.sharedMaterials.Length)).ToArray();
+        clear = skins.ToArray();
+        if (sunk) solid = new Material(sunk);
         smooth = skins.Select(m => m.HasProperty("_SmoothnessRemapMax") ? m.GetFloat("_SmoothnessRemapMax") : 1).ToArray(); // with a mask map HDRP does not read _Smoothness
         coat = skins.Select(m => m.HasProperty("_CoatMask") ? m.GetFloat("_CoatMask") : 0).ToArray();
+        pearl = skins.Select(m => m.HasProperty("_IridescenceMask") ? m.GetFloat("_IridescenceMask") : 0).ToArray();
         through = skins.Select(m => m.HasProperty("_TransmissionMask") ? m.GetFloat("_TransmissionMask") : 0).ToArray();
         plain = skins.Select(m => m.HasProperty("_BaseColorMap") ? m.GetTexture("_BaseColorMap") : null).ToArray();
         thin = skins.Select(m => m.HasProperty("_MaterialID") && m.GetFloat("_MaterialID") == 5).ToArray();
@@ -204,17 +211,28 @@ public class Fish : MonoBehaviour
     }
 
     bool? aired;
-    /// Its fins let through what is behind them: in the water they are drawn before the water, which then lies over them, and out of it after the water, or the bare bed showed in them.
+    /// Out of the water its fins let through what is behind them. In it they are cut out and solid like the body: the water bends only what is solid, and clear ones lay over it as sharp flakes beside a body that swam.
     void Aired(Vector3 at)
     {
         bool now = at.y > WaterLevel.Still(at) + 0.02f;
         if (now == aired) return;
         aired = now;
         Own();
-        for (int i = 0; i < skins.Length; i++) if (thin[i]) skins[i].renderQueue = now ? 3000 : 2750; // HDRP: transparent, and before refraction
-        shownDry = -1;
+        if (sunk)
+        {
+            for (int i = 0; i < skins.Length; i++) if (thin[i]) skins[i] = now ? clear[i] : solid;
+            int from = 0;
+            foreach (var (r, many) in worn) { r.sharedMaterials = skins[from..(from + many)]; from += many; }
+        }
+        (shownVeil, shownDry) = (-1, -1);
+        Veil(veil, shownBrown, bottom, shownGleam);
         Wet(0);
     }
+    /// The fins as they are drawn under water.
+    public Material sunk;
+    Material solid;
+    Material[] clear;
+    (Renderer, int)[] worn;
 
     Vector3[] corner;
     float? hooked; // -1 the left corner of the mouth, 1 the right
@@ -250,7 +268,7 @@ public class Fish : MonoBehaviour
     Material[] skins;
     Texture[] plain;
     bool[] thin; // the fins: a wet film, never the glaze of the body
-    float[] smooth, coat, through;
+    float[] smooth, coat, through, pearl;
     float dry, shownDry = -1;
 
     /// 0 straight from the water, slime and all; 1 after about a minute and a half in the air, when the skin has gone dull.
@@ -264,11 +282,13 @@ public class Fish : MonoBehaviour
         shownDry = dry;
         Own();
         bool under = aired == false;
+        float gleams = Mathf.InverseLerp(0.03f, 0.25f, bears); // beside a fire the eye is open wide and the colour turned down thirtyfold, and the film's gleam goes by no colour: fins were blank cream, a cheek polished brass. Under a full coat HDRP takes the broad mirror from what lies below it, and leaves sharp glints
         for (int i = 0; i < skins.Length; i++)
         {
             // In the water nothing wet shines: water on a wet skin throws back a hundredth of what air does. What is left is the matt back and the soft silver of the flank.
             skins[i].SetFloat("_SmoothnessRemapMax", under ? smooth[i] * 0.45f : Mathf.Lerp(smooth[i], smooth[i] * 0.7f, dry));
-            if (skins[i].HasProperty("_CoatMask")) skins[i].SetFloat("_CoatMask", under ? 0 : Mathf.Lerp(thin[i] ? 0.15f : Mathf.Min(0.85f, coat[i] * 1.7f), thin[i] ? 0 : 0.1f, dry));
+            if (skins[i].HasProperty("_CoatMask")) skins[i].SetFloat("_CoatMask", under ? 0 : Mathf.Lerp(1, Mathf.Lerp(thin[i] ? 0.15f : Mathf.Min(0.85f, coat[i] * 1.7f), thin[i] ? 0 : 0.1f, dry), gleams));
+            if (pearl[i] > 0) skins[i].SetFloat("_IridescenceMask", under ? 0 : pearl[i]); // spread over the whole matt back it turned a trout turquoise
         }
     }
 

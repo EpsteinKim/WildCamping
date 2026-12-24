@@ -293,6 +293,7 @@ MonoBehaviour:
   - 0
   - 0
   dress: {fileID: 0}
+  sunk: {fileID: 2100000, guid: c9a02873ac5084a18a7d8e5494096e99, type: 2}
 --- !u!1001 &6520656198496043067
 PrefabInstance:
   m_ObjectHideFlags: 0

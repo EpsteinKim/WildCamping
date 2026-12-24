@@ -788,7 +788,8 @@ public static class LandingCheck
     /// From the moment the hand is open: a trout and a crucian for 3.2 s each, every 0.2 s, to lay beside film. Logs/landing/<n>/off-*.jpg
     public static void SwimsOff()
     {
-        Open(36); Wildlife.Hour = () => 12; Save.Clock = () => 36;
+        double noon = Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0); // its shadow on the stones is half of what the eye follows
+        Open(noon); Wildlife.Hour = () => 12; Save.Clock = () => noon;
         var life = Object.FindAnyObjectByType<Wildlife>();
         life.water.decalRegionAnchor = cam.transform;
         (life.water.deformation, life.water.deformationRes) = (true, WildlifeBuilder.LakeRings);
@@ -800,12 +801,15 @@ public static class LandingCheck
             while (Of<float>(angler, "letting") < free - 0.2f) Step(1 / 60f);
             var fish = Of<Fish>(angler, "fish"); var from = fish.transform.position;
             for (int half = 1; half <= 2; half++)
+            {
+                if (half == 2) { var was = cam.transform.rotation; cam.transform.LookAt(fish.transform.position); Shot($"off-{model}-near", 24, 24); var body = fish.GetComponentsInChildren<Renderer>(); foreach (var b in body) b.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; Shot($"off-{model}-bare", 24, 24); foreach (var b in body) b.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; cam.transform.rotation = was; cam.fieldOfView = 60; } // what its shadow does
                 Strip($"off-{model}-{half}", _ =>
                 {
                     for (float t = 0; t < 0.2f; t += 1 / 60f) { Step(1 / 60f); life.Get<Rings>().Tick(1 / 60f); }
                     var off = fish.transform.position - from;
                     Debug.Log($"LANDING off {model} {Of<float>(angler, "letting") - free:0.0} s: {off.magnitude / fish.Length:0.0} lengths of {fish.Length:0.00} m, sunk {-off.y:0.00} m, {Vector3.Distance(fish.transform.position, cam.transform.position):0.0} m from the eye, heads {Vector3.SignedAngle(cam.transform.forward, fish.transform.forward, Vector3.up):0} deg, leans {fish.Leans:0}");
                 });
+            }
             Step(5);
         }
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));

@@ -115,11 +115,11 @@ public static class Forest
                 for (int n = 1 + dice.Next(5); n > 0; n--)
                 {
                     var p = middle + new Vector2(R() - 0.5f, R() - 0.5f) * 20;
-                    float u = p.x / Landscape.Size + 0.5f, v = p.y / Landscape.Size + 0.5f, big = 1.05f + 0.6f * R();
+                    float u = p.x / Landscape.Size + 0.5f, v = p.y / Landscape.Size + 0.5f, big = 0.95f + 0.55f * R();
                     var one = new TreeInstance { position = new Vector3(u, 0, v), prototypeIndex = R() < 0.2f ? 3 : 4, rotation = R() * Mathf.PI * 2, heightScale = big * (0.8f + 0.5f * R()), widthScale = big, color = Color.white, lightmapColor = new Color32(255, 255, 255, felled) };
                     var cell = Vector2Int.FloorToInt(p / near);
                     var about = Enumerable.Range(0, 9).SelectMany(i => firs[cell + new Vector2Int(i % 3 - 1, i / 3 - 1)]).Select(f => (f - p).sqrMagnitude).Where(d => d < near * near).ToArray();
-                    if (about.Length < 4 || about.Min() < 2.2f * 2.2f || data.GetSteepness(u, v) > 28 || data.GetInterpolatedHeight(u, v) + Landscape.Bottom < 3.5f || Brook.Near(p) && Brook.Bed(p, out _)) continue;
+                    if (about.Length < 4 || about.Min() < 2.2f * 2.2f || data.GetSteepness(u, v) > 20 || data.GetInterpolatedHeight(u, v) + Landscape.Bottom < 3.5f || Brook.Near(p) && Brook.Bed(p, out _)) continue;
                     var foot = Vector2Int.FloorToInt(p * 2);
                     if (Enumerable.Range(0, 81).Any(i => ways.Contains(foot + new Vector2Int(i % 9 - 4, i / 9 - 4)))) continue;
                     trees.Add(one);
@@ -138,7 +138,7 @@ public static class Forest
             kinds.Add(new TreePrototype { prefab = Tree(name) });
 
         kinds.Add(new TreePrototype { prefab = Rock("dead_tree_trunk", "dead_tree_trunk") });
-        kinds.Add(new TreePrototype { prefab = Stone("stump_0", new[] { 0.15f, 0.04f, 0.012f }, Skin("spruce_bark"), Soft("floor")) }); // Tools/make_stump.py
+        kinds.Add(new TreePrototype { prefab = Stone("stump_0", new[] { 0.15f, 0.04f, 0.012f }, Stump()) }); // Tools/make_stump.py
         for (int i = 0; i < Rocks; i++) kinds.Add(new TreePrototype { prefab = Rock("rock_" + i, i < 6 ? "rock_moss_set_01" : "rock_moss_set_02") });
 
         var data = ground.terrainData;
@@ -302,6 +302,14 @@ public static class Forest
         var stone = Surface(skin, skin + "_d.jpg", skin + "_n.jpg", false, CoverArt, "HDRP/Lit");
         if (name.StartsWith("rock_")) Boulder(stone);
         return Stone(name, new[] { 0.35f, 0.1f, 0.012f }, stone);
+    }
+
+    /// Rotten wood, moss and needles in one picture, lit as the litter it stands in (Wind.hlsl).
+    static Material Stump()
+    {
+        var m = Surface("stump_bark", "stump_d.jpg", "stump_n.jpg", false, CoverArt);
+        m.SetFloat("_Thickness", 0.85f);
+        return m;
     }
 
     static GameObject Stone(string name, float[] until, params Material[] skins)

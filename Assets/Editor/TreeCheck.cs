@@ -121,8 +121,9 @@ public static class TreeCheck
         var cut = Maps();
         bool failed = false;
         Application.logMessageReceived += (_, _, type) => failed |= type == LogType.Exception; // a picture that cannot be drawn fills the memory at each try
+        if (lines.Contains("puddles")) RainBuilder.Settle(ground); // a line of its own: the puddles laid anew
         if (lines.Contains("ways")) File.WriteAllLines("Logs/trees/ways.txt", Along(ground.terrainData));
-        foreach (var shot in lines.Where(l => l[0] != '+' && l != "ways" && l != "1440p").Take(5))
+        foreach (var shot in lines.Where(l => l[0] != '+' && l != "puddles" && l != "ways" && l != "1440p").Take(5))
         {
             HDCamera.GetOrCreate(cam).Reset(); // or clouds of the hour before stay in blocks along the ridges, white in the dusk
             var w = shot.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries);

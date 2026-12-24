@@ -59,7 +59,8 @@ public class FishingSim
     public static float Pace(float load, bool lure) => Keyed(lure ? LurePace : FloatPace, load);
     static readonly float[] Loads = { 0, 0.05f, 0.3f, 0.6f, 0.9f, 1.15f, 1.35f, 1.5f, 1.6f },
         LurePace = { 2.3f, 2.5f, 4, 5.8f, 7.4f, 8.3f, 10.85f, 14, 21.9f }, FloatPace = { 0.4f, 0.5f, 2.3f, 5.2f, 7, 7.5f, 10.13f, 13.4f, 19 }; // m/s; the spoon's lighter line lets it go faster
-    static float Keyed(float[] at, float load)
+    /// A value for a load, between the ones given at the loads of the throw's curve (0, 0.05, 0.3, 0.6, 0.9, 1.15, 1.35, 1.5, 1.6 s).
+    public static float Keyed(float[] at, float load)
     {
         int k = 1;
         while (k < Loads.Length - 1 && load > Loads[k]) k++;

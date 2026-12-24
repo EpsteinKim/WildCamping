@@ -236,11 +236,12 @@ public class Chopper : Chore
         hatchet.SetPositionAndRotation(Vector3.Lerp(rest.position, hand - turn * (Butt * size), taken), Quaternion.Slerp(rest.rotation, turn, taken));
     }
 
-    /// Down to the log on the block: standing upright the arms end above it, and the hands closed on the air beside it.
+    /// Down to the log on the block: standing upright the arms end above it, and the hands closed on the air beside it. As fast as a man bends, and upright again when he looks away: the view is not drawn off to where it does not look.
     void Stoop(bool down, float dt)
     {
+        down &= Vector3.Angle(eye.forward, LogTop - eye.position) < 45;
         if (!down && stooped == 0) return;
-        stooped = Mathf.MoveTowards(stooped, down ? 1 : 0, dt / 0.45f);
+        stooped = Mathf.MoveTowards(stooped, down ? 1 : 0, dt / 0.75f);
         eye.localPosition = Vector3.up * Camper.Standing + new Vector3(0, -0.32f, 0.36f) * Mathf.SmoothStep(0, 1, stooped);
     }
 

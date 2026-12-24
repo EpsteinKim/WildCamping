@@ -180,7 +180,8 @@ public class Bounce : MonoBehaviour
             for (int i = 0; i < looks.Count; i++)
             {
                 if (!looks[i] || !looks[i].HasProperty(Smoothest)) continue;
-                block.SetColor(BaseColour, looks[i].GetColor(BaseColour) * bears);
+                var own = looks[i].GetColor(BaseColour);
+                block.SetColor(BaseColour, new Color(own.r * bears, own.g * bears, own.b * bears, own.a)); // the rods are drawn as glass is: with less alpha they were seen through
                 block.SetFloat(Smoothest, looks[i].GetFloat(Smoothest) * Mathf.InverseLerp(0.15f, 1, bears)); // the gleam goes by no colour
                 r.SetPropertyBlock(block, i);
             }

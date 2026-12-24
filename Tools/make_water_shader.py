@@ -64,7 +64,9 @@ water = water.replace(old, old + '''    // The road of a low sun on the water: H
     // that they throw the sun into the eye. Near by they are drawn one by one, farther off only their number counts. A twelfth of its true strength, which would hide the float.
     float3 half_ = normalize(V - lightData.forward);
     float2 want = half_.xz / max(half_.y, 0.01);
-    float sparks = smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0.3, 0.6, -lightData.forward.y);
+    float near = smoothstep(6, 2.5, posInput.linearDepth), sparks = near * smoothstep(0.3, 0.6, -lightData.forward.y);
+    // The moon keeps only a third of its sparks by one's feet: HDRP's own smooth ripples drew it there in thick white threads and rings beside the lantern's light.
+    if (dot(-lightData.forward, _SunWay.xyz) < 0.999) { directLighting.specular *= 1 - near; sparks *= 0.35; }
     UNITY_BRANCH if (sparks > 0) directLighting.specular += directLighting.diffuse * 60 * sparks * Sparks(GetAbsolutePositionWS(posInput.positionWS).xz, 2.5 * bsdfData.normalWS.xz / max(bsdfData.normalWS.y, 0.1), want, 2 * posInput.linearDepth / (_ScreenSize.y * abs(UNITY_MATRIX_P._m11)));
     UNITY_BRANCH if (bsdfData.frontFace && lightData.forward.y > -0.6 && dot(want, want) < 0.12 && dot(-lightData.forward, _SunWay.xyz) > 0.999)
     {
@@ -74,7 +76,7 @@ water = water.replace(old, old + '''    // The road of a low sun on the water: H
         float3 sun = directLighting.diffuse * PI / max(ComputeWrappedDiffuseLighting(dot(bsdfData.lowFrequencyNormalWS, -lightData.forward), 1.2), 0.1);
         directLighting.specular += sun * smoothstep(0.6, 0.3, -lightData.forward.y) * min(2, 0.08 * F_Schlick(bsdfData.fresnel0, dot(V, half_)) * exp(-dot(want, want) / lost) / (PI * lost * 4 * max(V.y, 0.12)));
     }
-    directLighting.specular *= 1 - smoothstep(0.35, 0.75, _Overcast);
+    directLighting.specular *= 1 - smoothstep(0.1, 0.4, _Overcast); // before Day.cs spreads it: half covered it lay over the lake as a brown film with a white rim
 ''')
 # The cloud that brings the rain is drawn over the finished picture (Veil.shader), so the lake mirrored the bright sky behind it, in white floes brighter than any sky above. What it mirrors from there is held to the cloud's own grey; hills are darker anyway.
 old = '    // Evaluate the total diffuse and specular terms\n'

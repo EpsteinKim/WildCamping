@@ -614,7 +614,7 @@ public class Campfire : MonoBehaviour
         var way = -sun.transform.forward;
         float thick = 1 / (Mathf.Max(way.y, 0) + 0.06f), up = Mathf.Clamp01(way.y * 12 + 0.2f);
         var tint = sun.useColorTemperature ? Mathf.CorrelatedColorTemperatureToRGB(sun.colorTemperature) : Color.white;
-        float light = sun.isActiveAndEnabled ? sun.intensity * Weather.Now.Sun * up / Mathf.PI : 0;
+        float light = sun.isActiveAndEnabled ? sun.intensity * Weather.Now.Shine * up / Mathf.PI : 0;
         Shader.SetGlobalVector(SunId, new Vector4(tint.r * Mathf.Exp(-0.05f * thick), tint.g * Mathf.Exp(-0.11f * thick), tint.b * Mathf.Exp(-0.24f * thick)) * light);
         Shader.SetGlobalVector(WayId, way);
     }

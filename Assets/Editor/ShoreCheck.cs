@@ -203,7 +203,7 @@ public static class ShoreCheck
     public static void Cobbles() => Look("along", "group", "groupafar", "bay", "group-evening");
 
     /// The same place at several moments, all on one sheet, read left to right and down.
-    public static void Pass() => Strip("coming-rain", 34.4, 35.3, 36.1, 36.7);
+    public static void Pass() => Strip("coming-rain", 35.3, 35.7, 36.1, 36.7);
     /// The minutes in which it reaches the camp.
     public static void Reach() => Strip("coming-rain", 36.7, 36.95, 37.1, 37.4);
     public static void Bow() => Strip("bow-rain", 40.7, 40.9, 41.1, 41.2, 41.3, 41.5, 41.8, 42.2);
@@ -350,6 +350,7 @@ public static class ShoreCheck
                 Shader.SetGlobalVector("_Brook", new Vector4(0.85f, time, time * 0.85f, 0));
                 grow.Invoke(cover, null);
                 cam.Render();
+                if (i % 8 == 7) player.GetComponent<Bounce>().Refresh(); // the boat's own light, which play asks for four times a second
             }
             shot = Time.realtimeSinceStartupAsDouble;
             Object.DestroyImmediate(plants);

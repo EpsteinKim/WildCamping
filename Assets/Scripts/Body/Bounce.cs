@@ -80,7 +80,7 @@ public class Bounce : MonoBehaviour
         float wood = Mathf.Round(Woods.On(ground).Density(transform.position) * 16) / 16;
         // Under the crowns the lit slopes behind the player are hidden by trunks, and only flecks of the floor shine back.
         var toSun = sun.isActiveAndEnabled ? -sun.transform.forward : Vector3.down;
-        var back = Returned(toSun, sun.intensity * Weather.Now.Sun, Nearness());
+        var back = Returned(toSun, sun.intensity * Weather.Now.Shine, Nearness());
         // On a rock wall nothing sunlit shines on the hands from its shaded side.
         bool wall = TryGetComponent<Climber>(out var climber) && climber.Climbing;
         shaded = wall ? Mathf.MoveTowards(shaded, Physics.Raycast(transform.position + Vector3.up * 1.5f, toSun, 200) ? 1 : 0, 0.2f) : 0;
@@ -97,7 +97,7 @@ public class Bounce : MonoBehaviour
         // Slowly by the fire, or the hands would flicker against it.
         heat = Mathf.Lerp(heat, Firelight(out var from, out float kelvin), Application.isPlaying ? 0.2f : 1);
         var glow = Mathf.CorrelatedColorTemperatureToRGB(kelvin) * heat;
-        float day = toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Sun).g : 0;
+        float day = toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Shine).g : 0;
         reds = hearth ? glow.g / Mathf.Max(day + glow.g, 1e-6f) : 0;
         beside = reds * (1 - Before(fire ? fire.glow.transform.position : default));
         reds -= beside;

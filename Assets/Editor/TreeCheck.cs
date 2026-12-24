@@ -120,6 +120,7 @@ public static class TreeCheck
         if (lines.Contains("ways")) File.WriteAllLines("Logs/trees/ways.txt", Along(ground.terrainData));
         foreach (var shot in lines.Where(l => l[0] != '+' && l != "ways").Take(5))
         {
+            HDCamera.GetOrCreate(cam).Reset(); // or clouds of the hour before stay in blocks along the ridges, white in the dusk
             var w = shot.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries);
             var n = w.Skip(1).Where(t => t != "alder" && t != "fire" && !t.StartsWith("cut=")).Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             var ends = (w.FirstOrDefault(t => t.StartsWith("cut="))?[4..] ?? "18,135,0").Split(',').Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();

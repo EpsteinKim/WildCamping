@@ -46,9 +46,9 @@ water = '#include "Assets/Shaders/LightNet.hlsl"\nfloat _Overcast; // see Day.cs
 old = '''    DirectLighting directLighting = ShadeSurface_Directional(lightLoopContext, posInput, builtinData, preLightData, lightData, bsdfData, V);
 '''
 assert water.count(old) == 1
-# And a few hard sparks of the sun near by: the crests that would throw them are too small and steep for the ripples drawn, so each counts as two and a half times as steep.
+# And a few hard sparks of the sun near by: the crests that would throw them are too small and steep for the ripples drawn, so each counts as two and a half times as steep. Not under a low sun, whose own track on the water needs no help.
 water = water.replace(old, old + '''    float3 tilt = normalize(bsdfData.normalWS * float3(2.5, 1, 2.5));
-    directLighting.specular += directLighting.diffuse * 25 * smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0.9993, 0.9997, dot(tilt, normalize(V - lightData.forward)));
+    directLighting.specular += directLighting.diffuse * 25 * smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0.3, 0.6, -lightData.forward.y) * smoothstep(0.9993, 0.9997, dot(tilt, normalize(V - lightData.forward)));
     directLighting.specular *= 1 - smoothstep(0.35, 0.75, _Overcast);
 ''')
 src = open(hdrp + 'Water/Shaders/WaterLighting.compute').read()

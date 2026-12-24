@@ -49,7 +49,7 @@ float Netted(float2 at, float deep, float away)
     float net = _LightNet * smoothstep(0, 0.04, deep) * smoothstep(4.5, 2, deep) * smoothstep(28, 14, away);
     UNITY_BRANCH if (net <= 0.01) return 1;
     float more = min(Net(at, max(deep, 0.3), away), 3) - 0.8;
-    return 1 + net * more * (more < 0 ? 1.8 : 3.2);
+    return 1 + net * more * (more < 0 ? 1.8 : 2.8);
 }
 // What still water does to the colour of a thing under it: a little darker and greener, and with the net on it. The water asks for it (WaterLighting.compute) for all it is looked through at: bed, pebbles, hand and fish.
 float3 NetLight(float2 at, float deep, float away) { return lerp(1, float3(0.8, 0.92, 0.86), smoothstep(0, 0.04, deep) * smoothstep(28, 14, away)) * Netted(at, deep, away); }

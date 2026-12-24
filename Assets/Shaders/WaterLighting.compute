@@ -696,7 +696,7 @@ DirectLighting EvaluateBSDF_Directional(LightLoopContext lightLoopContext,
     // Compute the direct lighting
     DirectLighting directLighting = ShadeSurface_Directional(lightLoopContext, posInput, builtinData, preLightData, lightData, bsdfData, V);
     float3 tilt = normalize(bsdfData.normalWS * float3(2.5, 1, 2.5));
-    directLighting.specular += directLighting.diffuse * 25 * smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0.9993, 0.9997, dot(tilt, normalize(V - lightData.forward)));
+    directLighting.specular += directLighting.diffuse * 25 * smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0.3, 0.6, -lightData.forward.y) * smoothstep(0.9993, 0.9997, dot(tilt, normalize(V - lightData.forward)));
     directLighting.specular *= 1 - smoothstep(0.35, 0.75, _Overcast);
 
     // Add the foam and sub-surface scattering terms

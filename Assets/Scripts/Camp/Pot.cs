@@ -344,5 +344,20 @@ public class Pot : MonoBehaviour
         }
     }
 
+    /// What the pot is doing, said by the fish in it, as the taste judges it (StewSim.Taste): with the fish in first, the mushrooms after it
+    /// held "almost" until the fish had fallen apart, and "done" was never said. Herbs are named only when they keep the bowl waiting.
+    public static string Line(StewSim sim)
+    {
+        var fish = sim.pieces.Find(p => p.food == Food.Fish);
+        if (fish == null || sim.water < 0.05f) return sim.Line();
+        if (fish.cooked > 2.2f) return "생선이 너무 오래 끓어 풀어졌습니다";
+        var raw = sim.pieces.Find(p => p.cooked < 0.3f);
+        if (raw != null && raw != fish && fish.cooked >= 1) { var n = Name(raw.food); return $"생선은 익었고, 나중에 넣은 {n}{((n[^1] - 0xAC00) % 28 != 0 ? "이" : "가")} 덜 익음"; }
+        if (raw != null) return sim.temperature < 90 ? "덜 익음, 데워지는 중" : "덜 익음";
+        return fish.cooked < 1 ? "거의 익음" : "알맞게 익음, 그릇에 뜨세요";
+    }
+
+    static string Name(Food food) => food switch { Food.Mushroom => "버섯", Food.Garlic => "산마늘", Food.Berries => "베리", _ => "생선" };
+
     public static void Discard(GameObject what) { if (Application.isPlaying) Destroy(what); else DestroyImmediate(what); }
 }

@@ -112,7 +112,21 @@ public class HotStone : Chore
 
     const float Row = 0.1f, Column = 0.118f;
     static Vector3 Place(int slot, bool whole) => new(whole ? 0 : (slot % 2 * 2 - 1) * Column, 0, (slot / 2 - 1) * Row);
-    Platter.Piece Under(Vector3 at) => On.At(Mathf.Clamp(Mathf.RoundToInt(at.z / Row) + 1, 0, 2) * 2 + (at.x > 0 ? 1 : 0));
+    Platter.Piece Under(Vector3 at) => On.At(Mathf.Clamp(Mathf.RoundToInt(at.z / Row) + 1, 0, 2) * 2 + (at.x > 0 ? 1 : 0)) ?? (Room ? null : Nearest(at));
+
+    /// Looked at between the pieces with nothing more to put down, the nearest answers: the empty middle of the stone said nothing at all.
+    Platter.Piece Nearest(Vector3 at)
+    {
+        Platter.Piece best = null;
+        float least = float.MaxValue;
+        foreach (var p in On.pieces)
+        {
+            var off = Place(p.slot, p.whole) - at;
+            off.y = 0;
+            if (off.sqrMagnitude < least) (best, least) = (p, off.sqrMagnitude);
+        }
+        return best;
+    }
 
     /// The next fish in the bag finds room: a small one whole, a larger one as two fillets.
     bool Room
@@ -436,7 +450,14 @@ public class HotStone : Chore
         spit = Mathf.MoveTowards(spit, 0, dt / 1.6f);
         // Water on a hot stone dances and is gone.
         float dancing = Laid ? sim.SlabWet * Mathf.InverseLerp(70, 130, sim.SlabHeat) : 0;
-        if (act != Act.Eat) steam.transform.position = slab.position + Vector3.up * 0.03f;
+        // The smoke rises from the piece that gives the most of it: the one burning shows itself while one looks at another.
+        Shown smoky = null; float most = 0.05f;
+        foreach (var p in On.pieces)
+        {
+            float k = p.held ? 0 : p.Herb ? Mathf.InverseLerp(3, 5, p.cooked) * 0.5f : p.Sim.Smoke;
+            if (k > most && shown.TryGetValue(p, out var s)) (smoky, most) = (s, k);
+        }
+        if (act != Act.Eat) steam.transform.position = (smoky != null ? Middle(smoky, 0) : slab.position) + Vector3.up * 0.03f;
         var rate = steam.emission;
         rate.rateOverTime = On.Steam * 12 + On.Smoke * 24 + dancing * 26;
         var main = steam.main;
@@ -479,8 +500,20 @@ public class HotStone : Chore
         if (now <= s.told) return;
         s.told = now;
         if (act == Act.Eat || (eye.position - slab.position).sqrMagnitude > 3 * 3) return;
-        Hint.Say(now == 2 ? "김에 매캐한 탄내가 섞인다" : p.food switch { Food.Garlic => "산마늘 향이 알싸하게 퍼진다", Food.Berries => "베리가 터지며 달큰한 김이 오른다", Food.Mushroom => "버섯에서 구수한 흙내가 올라온다", _ => "아래쪽에서 노릇하게 익는 냄새가 올라온다" });
+        Hint.Say(now == 2 ? Where(s) + Name(p.food) + "에서 매캐한 탄내가 난다. 연기 나는 조각을 뒤집거나 집으세요" : p.food switch { Food.Garlic => "산마늘 향이 알싸하게 퍼진다", Food.Berries => "베리가 터지며 달큰한 김이 오른다", Food.Mushroom => "버섯에서 구수한 흙내가 올라온다", _ => "아래쪽에서 노릇하게 익는 냄새가 올라온다" });
     }
+
+    /// Which of several it is, from where the player is: "먼 쪽 왼쪽 " and the like; nothing when it lies alone.
+    string Where(Shown s)
+    {
+        if (On.pieces.Count < 2) return "";
+        var off = Middle(s, 0) - slab.position;
+        var ahead = Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
+        float across = Vector3.Dot(off, eye.right), along = Vector3.Dot(off, ahead);
+        return (along > 0.05f ? "먼 쪽 " : along < -0.05f ? "가까운 쪽 " : "") + (across < -0.03f ? "왼쪽 " : across > 0.03f ? "오른쪽 " : "가운데 ");
+    }
+
+    static string Name(Food food) => food switch { Food.Garlic => "산마늘", Food.Berries => "베리", Food.Mushroom => "버섯", _ => "생선" };
 
     Shown See(Platter.Piece piece)
     {

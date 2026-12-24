@@ -63,7 +63,7 @@ Shader "WildCamping/Smoke"
                 // (The noise is looked up at its own scale, never at one that changes from place to place: that drew fine combs and a straight edge.)
                 // Steam and breath (white, a touch blue: Pot, Flask, Warmth) take the torn look anywhere, not only over the pot: a cup's steam drifted off as balls.
                 float bySlab = _Slab.w > 0 ? smoothstep(_Slab.w * 1.6, _Slab.w, length(p - _Slab.xyz)) : 0;
-                float steamy = max(max(overPot, bySlab), saturate((i.colour.b - i.colour.r) * 40) * step(0.7, i.colour.r)); // vertex colours come linear: 0.92 is 0.83; off the stone too: fish smoke rises in wisps, not balls
+                float steamy = max(overPot, saturate((i.colour.b - i.colour.r) * 40) * step(0.7, i.colour.r)); // vertex colours come linear: 0.92 is 0.83 (the stone's threads not: its noise, made for large puffs, hid small ones whole)
                 UNITY_BRANCH if (steamy > 0)
                 {
                     float3 w = (p - float3(0, _FireTime * 0.3, 0)) * float3(2.6, 0.9, 2.6);
@@ -95,7 +95,7 @@ Shader "WildCamping/Smoke"
                 fire *= GetCurrentExposureMultiplier() * (1 + 9 * young); // the first thread stands in its small flame: by night it glows, or it is a dark stripe over the lit stones
                 // Smoke between the eye and the fire glows (it scatters forward): the haze over a burning piece on the stone shows against the dark.
                 fire *= 0.6 + 2.4 * pow(saturate(dot(normalize(off), -v) * 0.5 + 0.5), 4);
-                fire /= 1 + fire.r / lerp(0.35, 0.8, max(overPot, bySlab)); // lit from below: an orange haze; the steam over a pot brighter than the broth under it, or it only dims it
+                fire /= 1 + fire.r / (lerp(0.35, 0.8, overPot) * lerp(1, 2.5, bySlab)); // the thin thread off the stone glows brighter, or by night it was not seen // lit from below: an orange haze; the steam over a pot brighter than the broth under it, or it only dims it
                 // Steam is marked white-blue only to be told from smoke (above): it is grey water, lit by what is round it, not blue.
                 return float4(lerp(i.colour.rgb, i.colour.rrr, steamy) * ((sky + sun) * GetCurrentExposureMultiplier() + fire) * a, a);
             }

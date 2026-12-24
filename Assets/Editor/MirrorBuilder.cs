@@ -85,6 +85,7 @@ public static class MirrorBuilder
         var own = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
         foreach (var mirror in Object.FindObjectsByType<Mirror>(FindObjectsSortMode.None))
         {
+            if (!mirror.water) continue; // a check that took the lake away (GrillCheck)
             float high = eye.y - mirror.water.transform.position.y;
             if (!mirror.water.isActiveAndEnabled || high is < 0 or > 30) continue;
             var probe = mirror.GetComponent<HDAdditionalReflectionData>();
@@ -118,6 +119,7 @@ public static class MirrorBuilder
         var eye = cam.transform.position;
         foreach (var mirror in Object.FindObjectsByType<Mirror>(FindObjectsSortMode.None))
         {
+            if (!mirror.water) continue; // a check that took the lake away (GrillCheck)
             float high = eye.y - mirror.water.transform.position.y;
             if (!mirror.water.isActiveAndEnabled || high is < 0 or > 30) continue;
             if (mirror.GetComponent<HDAdditionalReflectionData>().enabled && System.Math.Abs(Day.Clock - taken) < 0.2 && (mirror.transform.position - eye - Vector3.down * 2 * high).sqrMagnitude < 25) continue;

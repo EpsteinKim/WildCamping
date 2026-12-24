@@ -210,6 +210,7 @@ public static class CampBuilder
         more.shapeRadius = 0.25f; // wide, so the logs right under it do not burn out white
         more.SetShadowResolutionOverride(true);
         more.SetShadowResolution(512);
+        more.normalBias = 2; // at 0.75 the edge of light and shade ran in teeth over a hand or a fish beside the fire
         more.shadowNearPlane = 0.12f;
         fire.glow = glow.GetComponent<Light>();
         fire.glow.shadows = LightShadows.Soft;

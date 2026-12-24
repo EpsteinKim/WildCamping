@@ -261,6 +261,21 @@ public class Hands : MonoBehaviour
         float upright = Vector3.Dot(over, up);
         Grips.Tail(fist, side, Mathf.Lerp(size.x, (size.z - size.y) / 2, upright * upright));
         Round(fist, fist, 1, stem.position + up * ((size.z + size.y) / 2), along, over);
+        // Where the anal fin hangs the fingers stay behind it: closed all the way they came through it.
+        var fish = angler.Caught.GetComponent<Fish>();
+        for (int f = 1; f < 5; f++)
+        {
+            float middle = fist.Bend[f, 1], last = fist.Bend[f, 2], straight = 0;
+            bool Behind(float s)
+            {
+                (fist.Bend[f, 1], fist.Bend[f, 2]) = (middle * (1 - s), last * (1 - s));
+                HandShape.Finger(fist, side, f, joints, turns);
+                return !fish.Skirted(joints[3]) || Vector3.Dot(joints[3] - stem.position, stem.rotation * Vector3.right) * side > HandShape.Radius[f];
+            }
+            if (Behind(0)) continue;
+            for (float step = 0.5f; step > 0.01f; step /= 2) if (!Behind(straight + step)) straight += step;
+            Behind(straight);
+        }
         float open = Mathf.Sin(t * Mathf.PI) + angler.Opened * t;
         to.Wrist = Vector3.Lerp(to.Wrist, fist.Wrist, t) + (eye.rotation * new Vector3(0.05f * side, 0.03f, 0) + Vector3.up * (0.22f * (1 - angler.OutOfNet))) * open;
         to.Rotation = Quaternion.Slerp(to.Rotation, fist.Rotation, t);

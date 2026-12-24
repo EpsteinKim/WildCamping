@@ -66,6 +66,7 @@ for o in lods:
             if label[j] == label[i] and d < reach[j] and (x := (1 - d / reach[j]) ** 2 * far[j]) > w: best, w = move[j] * (1 - d / reach[j]) ** 2, x
         if best is not None: move[i] = best
     me.vertices.foreach_set('co', (v + move[same]).astype(np.float32).ravel()); me.update()
+    b = bmesh.new(); b.from_mesh(me); b.normal_update(); bmesh.ops.delete(b, geom=[f for f in b.faces if f.calc_area() < 1e-7], context='FACES'); b.to_mesh(me); b.free()   # what the cuts left without area
     print('TUCK', o.name, 'loose points', len(loose), 'edge points', len(edge), 'laid down', many, 'stood off cm', np.percentile(np.array(gaps) * 100, (10, 50, 90)).round(1) if gaps else '', 'points moved', int((np.abs(move).sum(1) > 0).sum()), 'of', m, flush=True)
 bpy.ops.object.select_all(action='DESELECT')
 for o in lods:

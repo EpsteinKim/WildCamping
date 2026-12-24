@@ -198,6 +198,10 @@ What did not:
 - Mist of many faint sprites: thin it out with interleaved gradient noise shifted by sprite, not with white noise. The second never settles in the history and boils.
 - By moonlight a pale dry wall stood 3.3 stops over the grass, nearly all of it raised skylight, not moon. Bring pale stone down towards the wet (by its own brightness), or the wet parts go black with it.
 - A second judge gave 2.5 of 5 (2026-12-24, stricter than the first, no pass): riffle foam a white cloth, two bars from afar, drops like pellets, a weak landing. Mended once more afterwards, not judged again.
+- **Water that falls has its own pattern, by height and not by the way along the stream:** two samples of the noise, drawn long downwards and running at different speeds, opaque strands with the dark rock between, from 50 degrees of steepness on. With the pattern of the run above it the fall was a sheet of plastic; from 30 degrees on the riffles lay like silk.
+- At the foot of a step the ground may stand higher than the water: gravel then lies in the fall as black splinters. Lift the water to 10 cm above the ground there, and do not cut its edge by the pebbles where it falls.
+- **A ring in the rain is one broad wave, broader the farther it is.** At 25 m from the eye of one who stands, a pixel covers 0.3 m of water: fine ripples are gone. Inside the ring the drops' marks and the grey of the rain are taken away; that, more than its height, makes it seen within two seconds. Cap the width (0.5 m), or pixels at the horizon show it as black specks.
+- The stones of a brook are pale on a dry day and must lose more in the rain than those of the shore, which are aged already (`Boulder.hlsl`, stream 0.6).
 
 ## Fish (2026-12-24)
 What makes a caught fish look real, from the photographs:

@@ -115,7 +115,7 @@ public class Bounce : MonoBehaviour
         near.AddDirectionalLight(Vector3.down, bright, 0.5f);
         // Lit pebbles and the player's own face and coat: before the flames a hand was black. Half from all round, or the far side is given less than nothing, and what stood there turned blue.
         var thrown = glow / (Mathf.PI * Day.Raise);
-        thrown *= Mathf.Lerp(1, 3.4f, reds); // the stones of the hearth itself, close under the hands: without it the backs of hands held out to the fire were black shapes
+        if (hearth) thrown *= Mathf.Lerp(2, 3.4f, reds); // the stones of the hearth itself, close under the hands: without it what is held beside the fire, and the backs of hands held out to it, were black shapes
         warm.AddAmbientLight(thrown * 0.05f);
         warm.AddDirectionalLight(from, thrown * 0.1f, 0.5f);
         Arm.Open = Mathf.Lerp(1, 0.35f, wood);

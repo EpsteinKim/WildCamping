@@ -48,6 +48,19 @@ public class Camper : MonoBehaviour
     /// The same, with how far it was roasted if it was put down half done (null if raw), for the stone to go on from there.
     public (float kg, string kind) TakeFish(out CookingSim was) { was = rested; return TakeFish(); }
     public (float kg, string kind) NextFish => bag.Peek();
+    /// Whether any fish in the bag is light enough, for the stone: a perch behind a pike may go on it.
+    public bool Holds(float most) => bag.Any(f => f.kg <= most);
+    /// The first fish in the bag that is light enough, taken out of it, the rest kept in their order; with how far it was roasted if it is the one
+    /// put down half done (null otherwise).
+    public (float kg, string kind) TakeFish(float most, out CookingSim was)
+    {
+        if (bag.Peek().kg <= most) return TakeFish(out was);
+        var all = bag.ToList(); int i = all.FindIndex(f => f.kg <= most);
+        var fish = all[i]; all.RemoveAt(i);
+        bag.Clear(); foreach (var f in all) bag.Enqueue(f);
+        was = null; // the one half roasted is the first, and stays first
+        return fish;
+    }
     public Kettle kettle { get; private set; }
     public HotStone stone { get; private set; }
     /// How the left and the right hand hold things right now; null for an empty hand.

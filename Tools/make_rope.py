@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The climbing rope's sheath: rope_d.jpg and rope_n.jpg in Assets/Art/Climb.
+"""The climbing rope's sheath: rope_d.jpg, rope_n.jpg and rope_m.png in Assets/Art/Climb.
   uv run --no-project -q --with numpy --with pillow python Tools/make_rope.py
 
 The rope is a ribbon turned to the eye (LineRenderer), so its roundness lies in the pictures: across them is half the way round as one sees it
@@ -23,10 +23,13 @@ high = high.reshape(H, FINE, W, FINE).mean((1, 3))
 dx = (np.roll(high, -1, 1) - np.roll(high, 1, 1)) / (2 * LONG / W); dy = np.gradient(high, 2 * R / H, axis=0)
 n = np.stack([-dx, -dy, np.ones_like(dx)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
 # red, with one dark and one pale strand each way: two thin lines that wind round it. ROUND strands on, it is the same strand again
-red, dark, pale = np.array((168, 74, 52.)), np.array((52, 40, 44.)), np.array((178, 150, 114.)); k = strand % ROUND
+red, dark, pale = np.array((142, 60, 45.)), np.array((46, 37, 40.)), np.array((152, 130, 102.)); k = strand % ROUND
 colour = np.where((k == 2)[..., None], pale, np.where(((k == 7) | (k == 8))[..., None], dark, red))
 rng = np.random.default_rng(3); colour = colour * (1 + .05 * threads + rng.normal(0, .05, threads.shape))[..., None]
 colour = colour.reshape(H, FINE, W, FINE, 3).mean((1, 3)); lin = np.where(colour / 255 < .04045, colour / 255 / 12.92, ((colour / 255 + .055) / 1.055) ** 2.4).mean((0, 1))
 print('mean linear colour', lin.round(3))
 Image.fromarray(colour.clip(0, 255).astype(np.uint8)[::-1]).save('Assets/Art/Climb/rope_d.jpg', quality=93, subsampling=0)
 Image.fromarray(((n * .5 + .5) * 255).round().astype(np.uint8)[::-1]).save('Assets/Art/Climb/rope_n.jpg', quality=95, subsampling=0)
+# where the sky does not reach: between the stitches, and towards the sides, where the rope hides half of it and lies on the rock. In the shade nothing else shows that it is round
+open_ = ((.35 + .65 * lump) * (.30 + .70 * np.sqrt(1 - s * s))).reshape(H, FINE, W, FINE).mean((1, 3)); full = np.full_like(open_, 255)
+Image.fromarray(np.stack([full * 0, open_ * 255, full * .5, full * .15], -1).round().astype(np.uint8)[::-1], 'RGBA').save('Assets/Art/Climb/rope_m.png')

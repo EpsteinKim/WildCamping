@@ -17,6 +17,8 @@ public class Rig : MonoBehaviour
     /// Where the joints are in the pose being built.
     [NonSerialized] public Vector3[] now;
     [NonSerialized] public Quaternion[] turn;
+    /// How much further from its parent than at rest a joint stands. Apply does not write it: whoever sets it moves the bone to `now` afterwards.
+    [NonSerialized] public float[] longer;
     /// Moves the joints that have no parent, and with them the whole body.
     [NonSerialized] public Vector3 shift;
 
@@ -32,6 +34,7 @@ public class Rig : MonoBehaviour
         now = new Vector3[bones.Length];
         turn = new Quaternion[bones.Length];
         back = new Quaternion[bones.Length];
+        longer = new float[bones.Length]; Array.Fill(longer, 1);
         for (int i = 0; i < bones.Length; i++) { index[bones[i].name] = i; back[i] = Quaternion.Inverse(rest[i]); }
         hold = Quaternion.Inverse(transform.rotation) * bones[0].parent.rotation;
         Clear();
@@ -59,7 +62,7 @@ public class Rig : MonoBehaviour
     void Place(int i)
     {
         int p = parents[i];
-        now[i] = p < 0 ? at[i] + shift : now[p] + turn[p] * (at[i] - at[p]);
+        now[i] = p < 0 ? at[i] + shift : now[p] + turn[p] * (at[i] - at[p]) * longer[i];
     }
 
     public Vector3 World(int i, Vector3 restPoint) => transform.TransformPoint(now[i] + turn[i] * (restPoint - at[i]));
@@ -97,6 +100,10 @@ public class Rig : MonoBehaviour
             chain[2] = chain[1] + (chain[2] - chain[1]).normalized * lb;
             chain[3] = chain[2] + (goal - chain[2]).normalized * lc;
         }
+        // The lower joint folds only the way it is bent at rest: found on the wrong side of the straight line, it goes to the mirrored place, as far from both its ends. A fore knee bent backwards and she ran on her elbows.
+        static Vector3 Off(Vector3 from, Vector3 joint, Vector3 to) => Vector3.ProjectOnPlane(joint - from, (to - from).normalized);
+        var bent = Off(chain[1], chain[2], chain[3]);
+        if (Vector3.Dot(bent, Quaternion.FromToRotation(end - at[b], chain[3] - chain[1]) * Off(at[b], at[c], end)) < 0) chain[2] -= 2 * bent;
         SetAll(a, Quaternion.FromToRotation(swing * (at[b] - at[a]), chain[1] - chain[0]) * swing);
         SetAll(b, Quaternion.FromToRotation(swing * (at[c] - at[b]), chain[2] - chain[1]) * swing);
         SetAll(c, Quaternion.FromToRotation(swing * (end - at[c]), chain[3] - chain[2]) * swing);

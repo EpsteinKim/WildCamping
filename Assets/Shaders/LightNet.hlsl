@@ -43,15 +43,15 @@ float Net(float2 at, float deep, float away)
     return rcp(length(float2(max(det, 0), 0.16 + 0.2 * deep)));
 }
 
-// What still water does to the colour of a thing `deep` under it: a little darker and greener, and with the net on it. The water asks for it (WaterLighting.compute) for all it is looked through at: bed, pebbles, hand and fish.
-// Just under the surface real ripples are too long to gather much; it is drawn there as 30 cm down, or a hand held in clear water looked dry.
-float3 NetLight(float2 at, float deep, float away)
+// How much brighter the net makes a thing `deep` under water. Just under the surface real ripples are too long to gather much; it is drawn there as 30 cm down, or a hand held in clear water looked dry.
+float Netted(float2 at, float deep, float away)
 {
-    float here = smoothstep(0, 0.04, deep) * smoothstep(28, 14, away), net = _LightNet * here * smoothstep(4.5, 2, deep);
-    float3 tint = lerp(1, float3(0.8, 0.92, 0.86), here);
-    UNITY_BRANCH if (net <= 0.01) return tint;
-    return tint * (1 + net * 2 * (min(Net(at, max(deep, 0.3), away), 3) - 0.8));
+    float net = _LightNet * smoothstep(0, 0.04, deep) * smoothstep(4.5, 2, deep) * smoothstep(28, 14, away);
+    UNITY_BRANCH if (net <= 0.01) return 1;
+    return 1 + net * 2 * (min(Net(at, max(deep, 0.3), away), 3) - 0.8);
 }
+// What still water does to the colour of a thing under it: a little darker and greener, and with the net on it. The water asks for it (WaterLighting.compute) for all it is looked through at: bed, pebbles, hand and fish.
+float3 NetLight(float2 at, float deep, float away) { return lerp(1, float3(0.8, 0.92, 0.86), smoothstep(0, 0.04, deep) * smoothstep(28, 14, away)) * Netted(at, deep, away); }
 
 // How the same ripples, from 47 cm down, tilt the water at one's feet, where HDRP's own have none so fine. `wide`: metres a pixel covers. Gone 6 m off, where a float has to be found among them.
 float2 Rippled(float2 at, float wide, float away)

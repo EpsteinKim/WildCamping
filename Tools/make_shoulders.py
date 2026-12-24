@@ -13,7 +13,11 @@ unit = lambda v: np.asarray(v, float) / np.linalg.norm(v)
 SEAT = np.array((-.190, -.010, .495))   # the right shoulder: in the middle of where the climber's go on the north wall (up .44 to .56, from 7 cm behind the hips to 21 before them)
 HANGS, RAISED = unit((-.80, -.30, -.50)), unit((-.22, -.90, -.30))   # the upper arm before and after; RAISED, the middle of how they lie there, is the one the model is saved with (StandInLegs.Raised)
 LOW, REACH = .310, .125                         # where it begins on the trunk; how far the simulated sleeve goes down the arm
-SEAM, ROUND = .010, .0712                       # the armhole of the game's model: there it lies round the end of the arm's own sleeve, whose first ring is 6.4 to 7.0 cm from its middle. Further down that sleeve sags to one side, and the two cut through each other raggedly
+SEAM, ROUND = .002, .0725                       # the armhole of the game's model: there it lies round the end of the arm's own sleeve, whose first ring is 6.4 to 7.0 cm from its middle. Further down that sleeve sags to one side, and the two cut through each other raggedly
+INWARD = unit(np.array((1, 0, 0)) - RAISED[0] * RAISED); TILT = .034
+def ring(r):
+    """Where the armhole lies along the arm and how wide it is, for points off the arm's axis by r: slanted as a tailor cuts it, further down the arm towards the chest, or the cloth of the chest is crumpled up behind it."""
+    a = np.clip(r @ INWARD / (np.linalg.norm(r, axis=-1) + 1e-9), 0, 1) ** 1.5; return SEAM + TILT * a, ROUND - .003 * a
 MIRROR = np.array((-1, 1, 1))
 TRUNK = [(.24, .189, .1345, .087), (.28, .190, .135, .095), (.33, .189, .133, .102), (.38, .186, .130, .110), (.42, .180, .122, .105), (.46, .150, .100, .100), (.49, .105, .075, .100)]
 def ramp(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -99,27 +103,30 @@ def make():
     d = np.load(f'{WORK}/sim.npz'); v, v0, f = d['v'].copy(), d['v0'], d['f']; side = np.where(v0[:, 0] < 0, 1, -1); flip = np.where(side[:, None] > 0, 1., MIRROR); many = int(os.environ.get('MANY', '2880'))
     # its ends go under: the lower one into the trunk, the sleeves' into the arms' own sleeves, so no edge stands out
     # cut in the pose it was sewn in, where the sleeve hangs clear of the chest; its ring then goes to the armhole, what lies behind it follows
-    p = v * flip; s0 = v0 * flip - SEAT; t0 = s0 @ HANGS; CUT = .062; on = (t0 > 0) & (np.linalg.norm(s0 - t0[:, None] * HANGS, axis=1) < .12) & (np.abs(v0[:, 0]) > .172) & (off(v0) > 1.08)
+    p = v * flip; s0 = v0 * flip - SEAT; t0 = s0 @ HANGS; CUT = .055; on = (t0 > 0) & (np.linalg.norm(s0 - t0[:, None] * HANGS, axis=1) < .12) & (np.abs(v0[:, 0]) > .172) & (off(v0) > 1.08)
     f = f[~(on & (t0 > CUT))[f].any(1)]; pairs = np.sort(np.concatenate([np.stack([f[:, k], f[:, (k + 1) % 4]], 1) for k in range(4)]), 1); u, many_ = np.unique(pairs, axis=0, return_counts=True); rim = np.zeros(len(v), bool); rim[u[many_ == 1]] = True; rim &= on & (t0 > CUT - .03)
     t = (p - SEAT) @ RAISED; far = p - SEAT - t[:, None] * RAISED; wide_ = np.linalg.norm(far, axis=1); near = np.where(on, ramp(t0, .005, CUT - .004), 0); near[rim] = 1
-    p += (SEAT + (SEAM - np.where(rim, 0, np.maximum(CUT - t0, .004)) * .5)[:, None] * RAISED + far * (ROUND / wide_)[:, None] - p) * near[:, None]
+    to, wide2 = ring(far); p += (SEAT + (to - np.where(rim, 0, np.maximum(CUT - t0, .004)) * .5)[:, None] * RAISED + far * (wide2 / wide_)[:, None] - p) * near[:, None]
     # ironed towards the ring, or the cloth pushed back there lies in torn-looking flaps
     e = np.unique(np.sort(np.concatenate([np.stack([f[:, k], f[:, (k + 1) % 4]], 1) for k in range(4)]), 1), axis=0); count = np.maximum(np.bincount(e.ravel(), minlength=len(p)), 1)[:, None]; soft = (np.where(rim, 0, near) ** .5)[:, None]
     for _ in range(40):
         mid = np.zeros_like(p); np.add.at(mid, e[:, 0], p[e[:, 1]]); np.add.at(mid, e[:, 1], p[e[:, 0]]); p += (mid / count - p) * soft * .6
     t = (p - SEAT) @ RAISED
     low = (1 - ramp(v0[:, 2], LOW + .004, LOW + .034)) * (~on); axis = np.stack([np.zeros(len(p)), np.full(len(p), .105), p[:, 2]], -1); p += (axis - p) * (low * .13)[:, None]; v = p * flip
-    a_ = np.arctan2(far @ unit(np.cross(RAISED, (0, 0, 1))), far @ unit(np.array((0, 0, 1)) - RAISED[2] * RAISED)); hem = np.stack([np.where(on, t, -.5), a_ * ROUND, np.zeros(len(v))], -1)   # how far from the armhole, and round it
+    a_ = np.arctan2(far @ unit(np.cross(RAISED, (0, 0, 1))), far @ unit(np.array((0, 0, 1)) - RAISED[2] * RAISED)); hem = np.stack([np.where(on, t - ring(p - SEAT - t[:, None] * RAISED)[0] + SEAM, -.5), a_ * ROUND, np.zeros(len(v))], -1)   # how far from the armhole, and round it
     used = np.unique(f); new = np.full(len(v), -1); new[used] = np.arange(len(used)); f = new[f]; v, v0, flip, hem, rim, on, t = v[used], v0[used], flip[used], hem[used], rim[used], on[used], t[used]
     sc = fresh(); fine = mesh('fine', v, f); m = fine.modifiers.new('s', 'SMOOTH'); m.iterations = 2; m.factor = .5; m = fine.modifiers.new('u', 'SUBSURF'); m.levels = m.render_levels = 1; a_ = fine.data.attributes.new('p0', 'FLOAT_VECTOR', 'POINT'); a_.data.foreach_set('vector', (v0 + .5).astype(np.float32).ravel()); a_ = fine.data.attributes.new('hem', 'FLOAT_VECTOR', 'POINT'); a_.data.foreach_set('vector', (hem + .5).astype(np.float32).ravel())
     o = mesh('Yoke', v, f); m = o.modifiers.new('s', 'SMOOTH'); m.iterations = 4; m.factor = .5; m = o.modifiers.new('d', 'DECIMATE'); m.ratio = many / (2 * len(f)); m.use_collapse_triangulate = True; lv, lf = get(o); bpy.data.objects.remove(o); lf = np.array(lf)
     # the armhole's edge turned in, or one looks past it at the sleeve's end
     e = np.concatenate([np.stack([lf[:, k], lf[:, (k + 1) % 3]], 1) for k in range(3)]); have = {(int(a), int(b)) for a, b in e}; m_ = np.where(lv[:, :1] < 0, 1., MIRROR); q = lv * m_ - SEAT; k_ = q @ RAISED; r_ = q - k_[:, None] * RAISED; last = {}; more, turned = [], []
+    # thinning and smoothing drew the edge in, and it cut through the sleeve in ragged slivers: back on to its ring
+    wide_ = np.linalg.norm(r_, axis=1); edge = np.zeros(len(lv), bool); edge[[i for a, b in have if (b, a) not in have for i in (a, b)]] = True; edge &= (k_ > -.022) & (k_ < .06) & (wide_ < .09); to, wide2 = ring(r_); close = ~edge & (wide_ < wide2 + .002) & (wide_ > .045) & (k_ > to - .004) & (k_ < to + .015)
+    k_ = np.where(edge, to, np.where(close, to - .004, k_)); r_ = np.where(edge[:, None], r_ / wide_[:, None] * wide2[:, None], r_); lv = np.where((edge | close)[:, None], (SEAT + k_[:, None] * RAISED + r_) * m_, lv); print('RING', edge.sum(), 'points on it,', close.sum(), 'pushed back')
     def inner(i):
         if i not in last: last[i] = len(lv) + len(more); more.append((SEAT + RAISED * (k_[i] - .010) + r_[i] / np.linalg.norm(r_[i]) * .061) * m_[i])
         return last[i]
     for a, b in have:
-        if (b, a) not in have and min(k_[a], k_[b]) > .005 and max(np.linalg.norm(r_[a]), np.linalg.norm(r_[b])) < .09: turned += [(b, a, inner(a)), (b, inner(a), inner(b))]
+        if (b, a) not in have and edge[a] and edge[b]: turned += [(b, a, inner(a)), (b, inner(a), inner(b))]
     print('LIP', len(turned), 'triangles'); lv = np.concatenate([lv, np.array(more)]); lf = np.concatenate([lf, np.array(turned)])
     tree = KDTree(len(v)); [tree.insert(x, i) for i, x in enumerate(v)]; tree.balance(); l0 = np.array([np.mean([v0[i] for _, i, _ in tree.find_n(x, 4)], 0) for x in lv])
     # pieces as a tailor cuts them: front and back, met over the shoulder and down the side
@@ -169,7 +176,7 @@ def make():
     c = np.array((.105, .118, .078), np.float32) * (weave * dirt * (1 + .45 * np.clip(wear, 0, 1.3)))[..., None]; c = c * (1 - teeth[..., None]) + np.array((.02, .02, .022)) * teeth[..., None]; c = np.clip(c, 1e-6, 1); c = np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055); save('shoulders_d', c, 2)
     save('shoulders_m', np.stack([np.zeros((S, S)), np.clip(shade * 1.1, 0, 1), np.zeros((S, S)), .20 + .1 * np.clip(wear, 0, 1) + .2 * teeth], -1), 2, True)
     # ---- the game's model: three bones, and it is saved with both arms up
-    t = ((lv * np.where(l0[:, :1] < 0, 1., MIRROR) - SEAT) @ RAISED); w = np.where(np.linalg.norm(lv * np.where(l0[:, :1] < 0, 1., MIRROR) - SEAT - t[:, None] * RAISED, axis=1) < .13, ramp(t, -.085, -.010), 0) * np.maximum(ramp(off(l0), 1.0, 1.15), ramp(l0[:, 2], .42, .46))
+    t = ((lv * np.where(l0[:, :1] < 0, 1., MIRROR) - SEAT) @ RAISED); w = np.where(np.linalg.norm(lv * np.where(l0[:, :1] < 0, 1., MIRROR) - SEAT - t[:, None] * RAISED, axis=1) < .13, ramp(t, -.125, -.004), 0) * np.maximum(ramp(off(l0), 1.0, 1.15), ramp(l0[:, 2], .42, .46))
     b = bmesh.new(); b.from_mesh(o.data); near = [[e.other_vert(q).index for e in q.link_edges] for q in b.verts]; b.free()
     for _ in range(4): w = np.array([.5 * w[i] + .5 * np.mean(w[k]) for i, k in enumerate(near)])
     W = {'chest': 1 - w, 'upper_R': w * (l0[:, 0] < 0), 'upper_L': w * (l0[:, 0] >= 0)}

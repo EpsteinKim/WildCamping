@@ -46,7 +46,7 @@ public class StewSim
         return "알맞게 익음, 그릇에 뜨세요";
     }
 
-    public bool Edible => water > 0.02f && pieces.TrueForAll(p => p.cooked > 0.3f) && !Plain;
+    public bool Edible => water > 0.02f && pieces.TrueForAll(p => p.cooked >= (p.food == Food.Fish ? 0.8f : 0.3f)) && !Plain;
 
     /// Tops it up with cold water.
     public void Fill()

@@ -723,7 +723,7 @@ public static class CampBuilder
             m.SetTexture("_NormalMap", Picture(picture + "_n.jpg", true, false));
             m.SetTexture("_MaskMap", Picture(picture + "_m.png", false, false));
         }
-        if (picture == "ash") m.SetFloat("_NormalScale", 0.55f); // at 1 its flakes glittered like foil by the lantern
+        if (picture == "ash") { m.SetFloat("_NormalScale", 0.55f); m.SetFloat("_Thickness", 2); } // at 1 its flakes glittered like foil by the lantern; Wet.hlsl knows it by its thickness
         if (cut) { m.SetFloat("_AlphaCutoffEnable", 1); m.SetFloat("_AlphaCutoff", 0.5f); }
         if (cloth)
         {

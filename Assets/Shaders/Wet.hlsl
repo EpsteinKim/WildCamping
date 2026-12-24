@@ -36,6 +36,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     {
         float wet = Wet(GetAbsolutePositionWS(posInput.positionWS));
         if (abs(_Thickness) < 0.02) surfaceData.baseColor *= lerp(1, 0.42, wet * ByDay()); // the ways' pale cairns, white in all the grey
+        if (_Thickness > 1.5) surfaceData.baseColor *= lerp(1, 0.6, wet); // the ash (CampBuilder): powder drinks more than anything, wet it is nearly as dark as wet gravel
         Soak(wet, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
         surfaceData.specularOcclusion *= Film(wet, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     }

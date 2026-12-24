@@ -308,3 +308,4 @@ What did not:
 - Bolts need their own patch of rust in the atlas; with the wood on them they were wooden beads.
 - Old boards are lines, not blotches: hard rings that run the whole length, 20 % paler, raised in the normal map, and letters that fade along them. With stains and flecks alone they were concrete.
 - A broken log reads as one thing only in one line: the piece that came off lies a hand from the end it left, as thick, its axis within 6 degrees. Beside the trunk it was a slab.
+- Roasting by night: what is to be seen is lit by a narrow cone that leans away from the eye (`Campfire.Show`, `above`), whiter (2600 K) than the fire round it; a point light on the cook's side lit the ring's stones more than the fish. A light nearer to a thing than its `shadowNearPlane` shines through it: that was the bright spot in the hung pot.

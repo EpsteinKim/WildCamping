@@ -566,7 +566,7 @@ public class Camper : MonoBehaviour
             Glow.Show(fish.GetComponent<MeshRenderer>(), ready ? new Color(Glow.Bright.r, Glow.Bright.g, Glow.Bright.b, Day.IsNight ? 0.5f : 0.25f) : new Color(Glow.Warm.r, Glow.Warm.g, Glow.Warm.b, Day.IsNight ? 0.25f : 0.1f), 0.3f); // by day the eye needs it less // faint: the fins are too thin for the half-sized outline picture and break it into dots
         }
         // The flames round it light its near side too: the cook sees what he is roasting, by night as by day.
-        if (cooking) { fire.Show(middle, eye.position); fire.Grill(); }
+        if (cooking) { fire.Show(middle, eye.position, false, 2600, 0.15f, true); fire.Grill(); }
 
         fire.Rake(cooking ? bed : null, Mathf.Clamp01(Cooking.Steam + Cooking.Smoke), dt);
         // Steam and smoke rise from it and lean away from the cook.

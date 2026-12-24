@@ -389,6 +389,7 @@ public static class WallBuilder
         foreach (var map in new[] { "_GroundNoise", "_GroundShape", "_GroundCrag" }) m.SetTexture(map, ground.materialTemplate.GetTexture(map));
         foreach (var layer in new[] { "Rock", "Cliff" })
             foreach (var map in new[] { "D", "N", "M" }) m.SetTexture($"_{layer}{map}", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Ground/{layer.ToLower()}_{map.ToLower()}.jpg"));
+        foreach (var map in new[] { "D", "N", "M" }) m.SetTexture("_Hold" + map, AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Climb/hold_{map.ToLower()}.jpg"));
         m.SetFloat("_Smoothness", 0.2f);
         m.SetFloat("_DoubleSidedEnable", 1); // the scans are open shells
         HDMaterial.ValidateMaterial(m);

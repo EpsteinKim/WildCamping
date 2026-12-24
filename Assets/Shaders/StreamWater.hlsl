@@ -10,26 +10,36 @@ float4 _Brook; // x: how much water comes down, 1 on a dry day; y: seconds; z: s
 float4 _RiseRings[8]; // rises on running water, set by Rings.cs: xy the middle on the map, carried by the current; z seconds since, below 0 none; w metres it spreads to
 float _RiseForce[8];
 #ifndef WARM
-// Fish standing in the brook, set by Holding: xyz the middle, w half the length (0: none); the way each faces on the map.
-float4 _FishLie[4], _FishWay[4], _FishSun; // _FishSun: xy how far aside the sun's ray runs in the water for each metre up, z how strong the shadow is
+// Fish standing in the brook, set by Holding: xyz the middle, w half the length (0: none); the way each faces, w how dark its shadow is; the flank it turns to the eye, w how much of its silver flashes just now.
+float4 _FishLie[4], _FishWay[4], _FishSide[4], _FishSun; // _FishSun: xy how far aside the sun's ray runs in the water for each metre up, z how much brighter than the bed around it silver is
 
-// The shadow of a fish on the bed, 1 in the dark of it. In clear water it is seen before the fish. The sun's own shadow map is far too coarse for a hand's length of fish.
-float FishShade(float3 bed)
+// Its shadow on the bed: in clear water that is seen before the fish, and the sun's own shadow map is far too coarse for a hand's length of fish.
+// And the flash of one that takes food: a band of scales along the flank, small mirrors, while back, belly and fins keep their paint.
+void Fishes(inout float3 bed, float dim, float2 seen)
 {
-    float shade = 0;
+    float3 at = GetAbsolutePositionWS(ComputeWorldSpacePosition(seen, LoadCameraDepth(saturate(seen) * _ScreenSize.xy), UNITY_MATRIX_I_VP));
+    float shade = 0, silver = 0, bright = 0;
     [unroll] for (int i = 0; i < 4; i++)
     {
-        float up = _FishLie[i].y - bed.y;
-        UNITY_BRANCH if (_FishLie[i].w > 0 && up > 0.03)
+        float reach = _FishLie[i].w;
+        float3 d = at - _FishLie[i].xyz, way = _FishWay[i].xyz, side = _FishSide[i].xyz;
+        UNITY_BRANCH if (reach > 0 && dot(d, d) < 4)
         {
-            float2 d = bed.xz + _FishSun.xy * up - _FishLie[i].xz, way = _FishWay[i].xy;
-            float a = dot(d, way) / _FishLie[i].w, b = abs(d.x * way.y - d.y * way.x) / _FishLie[i].w;
+            float up = -d.y;
+            float2 q = d.xz + _FishSun.xy * up, flat = normalize(way.xz);
+            float a = dot(q, flat) / reach, b = abs(q.x * flat.y - q.y * flat.x) / reach;
             float wide = a > -0.75 ? 0.24 * sqrt(saturate(1 - a * a * 0.9)) : 0.08 + 0.7 * (-0.75 - a); // the body, then the fan of the tail
-            float soft = 0.05 + 0.25 * up;
-            shade = max(shade, smoothstep(soft, -soft, b - wide) * smoothstep(1 + soft, 1 - soft, abs(a)) * saturate((up - 0.03) * 25));
+            float soft = 0.05 + 0.25 * max(up, 0);
+            shade = max(shade, _FishWay[i].w * smoothstep(soft, -soft, b - wide) * smoothstep(1 + soft, 1 - soft, abs(a)) * saturate((up - 0.06) * 25));
+            float along = dot(d, way) / reach, high = dot(d, cross(way, side)) / reach;
+            // Near by a line along the scales, no brighter than a pebble. From 8 m on the whole flank and a true mirror's flash: at a pebble's brightness the dark fish only vanished for that moment. Never less than three pixels of 1440 high.
+            float off = distance(_FishLie[i].xyz, _WorldSpaceCameraPos), far = smoothstep(4, 8, off), tall = max(lerp(0.08, 0.24, far), 3.0 / 1440 * off / (abs(UNITY_MATRIX_P._m11) * reach));
+            float s = _FishSide[i].w * step(abs(dot(d, side)), 0.3 * reach) * smoothstep(tall + 0.03, tall - 0.03, abs(high)) * smoothstep(-0.7, -0.45, along) * smoothstep(0.68, 0.5, along);
+            if (s > silver) { silver = s; bright = lerp(_FishSun.z, 5.5, far); }
         }
     }
-    return shade * _FishSun.z;
+    bed *= 1 - shade;
+    UNITY_BRANCH if (silver > 0.01) bed = lerp(bed, SampleCameraColor(seen, 5) * dim * bright, silver);
 }
 #endif
 
@@ -169,8 +179,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float ray = length(posInput.positionWS) / max(own, 0.01), path = there * ray, deep = path * max(V.y, 0.05);
     float3 bed = SampleCameraColor(bent, 0);
 #ifndef WARM
-    bed *= lerp(1, 0.45, max(quick, shallow)); // light coming out of water spreads by the square of 1.33, and the facets of quick water throw a good part of the light back before it reaches the stones: as bright as in a glide, the bed drowned the sky in them
-    UNITY_BRANCH if (_FishSun.z > 0 && away < 30) bed *= 1 - FishShade(p - V * path);
+    float dim = lerp(1, 0.45, max(quick, shallow)); // light coming out of water spreads by the square of 1.33, and the facets of quick water throw a good part of the light back before it reaches the stones: as bright as in a glide, the bed drowned the sky in them
+    bed *= dim;
+    UNITY_BRANCH if (_FishLie[0].w > 0 && away < 30) Fishes(bed, dim, bent);
 #endif
 
     // Light drawn together by the ripples dances on a shallow bed.

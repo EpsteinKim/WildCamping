@@ -207,7 +207,7 @@ public class Day : MonoBehaviour
         fog.meanFreePath.value = view * Mathf.Pow(130 / view, mist) * Mathf.Lerp(1, 0.6f, weather.Rain);
         // Light bounces many times inside real mist; HDRP counts one bounce, so thick mist comes out grey without this.
         fog.tint.value = fog.albedo.value = wisps.parameters.albedo = Color.Lerp(Color.white, new Color(0.72f, 0.84f, 1), Mathf.Max(high, 0.35f * mist)) * (1 + 0.9f * mist)
-            * Color.Lerp(Color.white, new Color(0.8f, 1.15f, 1.02f), mist * Ease(3, -1, height) * Ease(-5, -2, height)); // a little blue against the first warm light; and just before it HDRP's sky lacks green, and the mist was mauve
+            * Color.Lerp(Color.white, new Color(0.8f, 1.15f, 1.02f), mist * Ease(3, -1, height) * Ease(-16, -9, height)); // a little blue against the first warm light; and before it, from the first dawn on, HDRP's sky lacks green, and the mist was mauve
         fog.anisotropy.value = Mathf.Lerp(Mathf.Lerp(glare, 0.1f, high), 0.15f, mist);
         fog.maximumHeight.value = Mathf.Lerp(Mathf.Lerp(hazeTop, 6000, high), 100, mist);
         wisps.gameObject.SetActive(Misty = mist > 0.02f);
@@ -244,7 +244,7 @@ public class Day : MonoBehaviour
         sky.groundTint.Override(Color.Lerp(land, new Color(0.03f, 0.035f, 0.04f), Mathf.Round(3 * shut) / 3));
         // The thin cloud is painted again whenever it changes, so it changes in steps.
         // Overhead a real twilight is blue however red the sun, and so is the shade; HDRP's sky is brown there. Near the horizon it keeps its fire.
-        float low = Ease(-7, -3, height) * Ease(12, 0, height) * (1 - weather.Cloud);
+        float low = Ease(-16, -9, height) * Ease(12, 0, height) * (1 - weather.Cloud);
         sky.zenithTint.Override(Color.Lerp(Color.white, new Color(0.48f, 0.98f, 1.7f), low));
         if (!veil) return;
         // A real veil of thin cloud glows near a low sun only; HDRP's is lit alike on every side, and at dawn the whole land stood in orange light.

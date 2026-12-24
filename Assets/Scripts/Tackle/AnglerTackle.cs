@@ -891,18 +891,18 @@ public partial class Angler
         twitches *= fade;
         if (pressed && Sim.Fish == FishState.None) twitches++;
         wasReeling = Reel;
-        style = Retrieve.Of(reeled, Mathf.RoundToInt(starts), Mathf.RoundToInt(twitches), at.y - GroundAt(at));
+        style = Retrieve.Of(reeled, Mathf.RoundToInt(starts), Mathf.RoundToInt(twitches), at.y - Mathf.Max(GroundAt(at), Sim.Floor));
         // The first time each way of working it is kept up for a while, it is named: the four ways are learnt by doing them, not from a list.
         (styleHeld, lastStyle) = (style == lastStyle ? styleHeld + dt : 0, style);
         if (style != Style.None && splashed && !jigging && styleHeld > 1.5f && !Hint.Teaching && Hint.First("style " + (int)style)) Hint.Say("지금 감는 법: " + Retrieve.Names[(int)style]);
         if (chase != null && !jigging && comer != null) chase.Liking = Retrieve.Liking(comer.name, Cold, style) * Retrieve.LureLiking(comer.name, Wooden, Save.Clock(), Weather.Now.Cloud);
         // The spoon reaching the bed after the count: the line goes slack, the tip springs back, a tick through the hands.
-        if (!Wooden && splashed && !bedded && at.y <= GroundAt(at) + 0.05f)
+        if (!Wooden && splashed && !bedded && at.y <= Mathf.Max(Sim.Floor, under) + 0.03f)
         {
             bedded = true;
             bendSpeed -= (Sim.Line[1] - Sim.Line[0]).normalized * 1.5f;
             Did?.Invoke(TackleSound.Bump, at);
-            Hint.Once("bottom", "툭, 루어가 바닥에 닿았다. 그때까지 센 수가 이곳의 깊이다. 걸리기 전에 오른쪽 버튼으로 감으세요");
+            if (waterAt - at.y > 1) Hint.Once("bottom", "툭, 루어가 바닥에 닿았다. 그때까지 센 수가 이곳의 깊이다. 걸리기 전에 오른쪽 버튼으로 감으세요");
         }
         if (!splashed) bedded = false;
     }
@@ -1420,6 +1420,16 @@ public partial class Angler
         var at = held ? lipAt : Sim.FloatPosition; // in the corner of the mouth (Show)
         var along = (Sim.Line[^2] - Sim.Line[^1]).normalized;
         if (along.sqrMagnitude < 0.5f) along = Vector3.up;
+        // Seen from the eye: never shorter than some 14 px of a 1440 picture out to 12 m and beyond, growing smoothly, its true size within 4 m.
+        float away = Vector3.Distance(eye.position, at), seen = Mathf.Clamp(14f / 1440 * 2 * Mathf.Tan(Lens.fieldOfView * 0.5f * Mathf.Deg2Rad) * away / (Wooden ? 0.07f : 0.055f), 1, 4);
+        // On the bed it lies along it: drawn along the line it stood with its tail in the stones, and only the hook showed.
+        float room = held ? 1 : Mathf.Clamp01((at.y - Mathf.Max(Sim.Floor - 0.02f, under)) / (0.055f * seen));
+        if (along.y > room)
+        {
+            var flat = Flat(along);
+            if (flat.sqrMagnitude < 1e-4f) flat = Flat(lureTurn * Vector3.forward);
+            along = flat.normalized * Mathf.Sqrt(1 - room * room) + Vector3.up * room;
+        }
         wobble += dt * (Sim.Stuck ? 0 : 4 + 22 * Mathf.Min(moving, 1.2f));
         float beat = splashed && !Sim.Stuck ? Mathf.Clamp01(moving * 2) : 0;
         // The spoon rocks from side to side; the minnow wags its tail, nose down.
@@ -1431,12 +1441,10 @@ public partial class Angler
         // A twitch throws it on its side and off the line for a moment, the flash a fish turns on; a pause lets a spoon flutter down,
         // rocking slowly as a leaf falls, and a minnow rise nose up.
         darted = Mathf.Max(0, darted - dt);
-        float sinking = splashed && !Wooden && !Sim.Stuck && !held && !Reel && darted <= 0 ? Mathf.Clamp01((at.y - GroundAt(at) - 0.05f) / 0.1f) * Mathf.Clamp01(waterAt - at.y) : 0;
+        float sinking = splashed && !Wooden && !Sim.Stuck && !held && !Reel && darted <= 0 ? Mathf.Clamp01((at.y - Mathf.Max(GroundAt(at), under) - 0.05f) / 0.1f) * Mathf.Clamp01(waterAt - at.y) : 0;
         if (sinking > 0) { wobble += dt * 6 * sinking; want *= Quaternion.Euler(0, 0, Mathf.Sin(wobble * 0.9f) * 50 * sinking); }
         if (darted > 0) want *= Quaternion.Euler(0, 38 * Mathf.Sin(darted / 0.35f * Mathf.PI) * (Mathf.Repeat(wobble, 2) < 1 ? 1 : -1), 70 * darted / 0.35f);
         lureTurn = Quaternion.Slerp(lureTurn, want, 1 - Mathf.Exp(-25 * dt));
-        // Seen from the eye: never shorter than some 14 px of a 1440 picture out to 12 m and beyond, growing smoothly, its true size within 4 m.
-        float away = Vector3.Distance(eye.position, at), seen = Mathf.Clamp(14f / 1440 * 2 * Mathf.Tan(Lens.fieldOfView * 0.5f * Mathf.Deg2Rad) * away / (Wooden ? 0.07f : 0.055f), 1, 4);
         // Skimming at the top it was cut by the water's surface and not drawn through it: held a little under, as deep as its drawn size needs.
         var drawn = at;
         if (splashed && !held && GroundAt(at) < waterAt - 0.1f && at.y > waterAt - 0.035f * seen && at.y < waterAt + 0.05f) drawn.y = waterAt - 0.035f * seen;

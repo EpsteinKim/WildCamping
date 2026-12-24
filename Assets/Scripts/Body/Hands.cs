@@ -261,6 +261,21 @@ public class Hands : MonoBehaviour
         float upright = Vector3.Dot(over, up);
         Grips.Tail(fist, side, Mathf.Lerp(size.x, (size.z - size.y) / 2, upright * upright));
         Round(fist, fist, 1, stem.position + up * ((size.z + size.y) / 2), along, over);
+        // Where the anal fin hangs the fingers stay behind it: closed all the way they came through it.
+        var fish = angler.Caught.GetComponent<Fish>();
+        for (int f = 1; f < 5; f++)
+        {
+            float middle = fist.Bend[f, 1], last = fist.Bend[f, 2], straight = 0;
+            bool Behind(float s)
+            {
+                (fist.Bend[f, 1], fist.Bend[f, 2]) = (middle * (1 - s), last * (1 - s));
+                HandShape.Finger(fist, side, f, joints, turns);
+                return !fish.Skirted(joints[3]) || Vector3.Dot(joints[3] - stem.position, stem.rotation * Vector3.right) * side > HandShape.Radius[f];
+            }
+            if (Behind(0)) continue;
+            for (float step = 0.5f; step > 0.01f; step /= 2) if (!Behind(straight + step)) straight += step;
+            Behind(straight);
+        }
         float open = Mathf.Sin(t * Mathf.PI) + angler.Opened * t;
         to.Wrist = Vector3.Lerp(to.Wrist, fist.Wrist, t) + (eye.rotation * new Vector3(0.05f * side, 0.03f, 0) + Vector3.up * (0.22f * (1 - angler.OutOfNet))) * open;
         to.Rotation = Quaternion.Slerp(to.Rotation, fist.Rotation, t);
@@ -398,7 +413,7 @@ public class Hands : MonoBehaviour
             float stands = Vector3.Dot(palm, angler.Caught.up), high = (size.z - size.y) / 2;
             float low = (size.y + size.z) / 2 * stands - Mathf.Sqrt(high * high * stands * stands + size.x * size.x * (1 - stands * stands));
             (onPalm.Wrist, onPalm.Rotation) = (angler.Cradle + snout * 0.02f + palm * (low - 0.015f) - way * 0.108f, Quaternion.LookRotation(way, -palm));
-            onPalm.Thumb = new Vector3(0.5f, -0.05f, 0.86f);
+            onPalm.Thumb = new Vector3(0.72f, -0.05f, 0.69f); // well away from the fingers, or its snout ran into the thumb
             for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) onPalm.Bend[f, j] = f == 0 ? 6 * j : j == 1 ? 16 : f == 4 && j == 0 ? -2 : 10; // the little finger low, or the tail goes through it
             for (int f = 1; f < 5; f++) onPalm.Splay[f] = together[f];
             Mix(to, onPalm, flat);
@@ -424,6 +439,7 @@ public class Hands : MonoBehaviour
             }
             if (!angler.InArms) { photo.Thumb = Quaternion.Euler(25, 0, 0) * photo.Thumb; photo.Bend[0, 1] += 35; photo.Bend[0, 2] += 35; } // up over its back, where the angler sees it: the photograph was taken from the side
             Round(photo, photo, 1, (angler.InArms ? angler.Cradle : fish.position - fish.forward * (angler.InHandAt * length)) + back * middle, fish.forward, back);
+            if (!angler.InArms) for (int f = 0; f < 2; f++) Touch(photo, side, f, fish.position + back * middle, Vector3.Cross(back, fish.forward), back, size.x, half);
             Mix(to, photo, inAir);
         }
         held.Cupped = 1 - open;
@@ -431,6 +447,22 @@ public class Hands : MonoBehaviour
         to.Wrist += level * new Vector3(0, -0.012f, -0.04f) * open;
         to.Thumb = Vector3.Slerp(to.Thumb, new Vector3(0.6f, -0.35f, 0.8f), open);
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(to.Bend[f, j], HandShape.Loose(f, j, 0), open);
+    }
+
+    /// Thumb and forefinger stood up beside a small fish, for in the photograph it lies loose: they close until they touch its body, `wide` and `high` from its middle line at `at`.
+    void Touch(HandPose hand, int side, int f, Vector3 at, Vector3 right, Vector3 up, float wide, float high)
+    {
+        float middle = hand.Bend[f, 1], last = hand.Bend[f, 2], closed = 0;
+        bool Free(float s)
+        {
+            (hand.Bend[f, 1], hand.Bend[f, 2]) = (middle + 55 * s, last + 40 * s);
+            HandShape.Finger(hand, side, f, joints, turns);
+            for (int j = 2; j < 4; j++)
+                if (new Vector2(Vector3.Dot(joints[j] - at, right) / (wide + HandShape.Radius[f]), Vector3.Dot(joints[j] - at, up) / (high + HandShape.Radius[f])).sqrMagnitude < 1) return false;
+            return true;
+        }
+        for (float step = Free(0) ? 0.5f : 0; step > 0.01f; step /= 2) if (Free(closed + step)) closed += step;
+        Free(closed);
     }
 
     const float Arms = (HandShape.UpperArm + HandShape.Forearm) * 0.965f, Lean = 0.15f, Bends = 37;

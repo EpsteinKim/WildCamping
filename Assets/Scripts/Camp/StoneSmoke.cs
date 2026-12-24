@@ -74,7 +74,7 @@ public class StoneSmoke : MonoBehaviour
                     float h = j / (Points - 1f), y = h * High, free = Mathf.Max(0, y - Calm) / (High - Calm);
                     // Bends that travel upward and grow with height: 12 cm long low down, 25 cm at the top, as wide as a third of their length.
                     float wave = y / Mathf.Lerp(0.12f, 0.25f, free) * Mathf.PI * 2 - clock * 2.2f + seed;
-                    var bend = new Vector3(Mathf.Sin(wave), 0, Mathf.Cos(wave * 0.83f + seed)) * (0.055f * free * (0.6f + 0.4f * Mathf.PerlinNoise(seed + clock * 0.3f, h * 2)));
+                    var bend = new Vector3(Mathf.Sin(wave), 0, Mathf.Cos(wave * 0.83f + seed)) * (0.1f * free * (0.6f + 0.4f * Mathf.PerlinNoise(seed + clock * 0.3f, h * 2))); // 5 cm was lost from the kneeling eye, which looks down along it
                     path[j] = foot + Vector3.up * y + (drift + lean * 0.12f) * (free * free) + bend;
                 }
                 line.SetPositions(path);

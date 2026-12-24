@@ -118,3 +118,27 @@ What did not:
 - Mist of many faint sprites: thin it out with interleaved gradient noise shifted by sprite, not with white noise. The second never settles in the history and boils.
 - By moonlight a pale dry wall stood 3.3 stops over the grass, nearly all of it raised skylight, not moon. Bring pale stone down towards the wet (by its own brightness), or the wet parts go black with it.
 - A second judge gave 2.5 of 5 (2026-12-24, stricter than the first, no pass): riffle foam a white cloth, two bars from afar, drops like pellets, a weak landing. Mended once more afterwards, not judged again.
+
+## Fish (2026-12-24)
+What makes a caught fish look real, from the photographs:
+1. Its fins are one thin sheet that lets light through; straight fine rays fork on their way out. Out of the water the breast and belly fins lie folded back along the body.
+2. The mouth is shut, one thin line.
+3. The belly is pale and the back dark; a flank mirrors, but only where it is pale.
+4. The eye is a wet dome with a black pupil and a ring of metal colour. The scans' eyes are dead and clouded.
+5. Scales show at the lateral line and fade out towards the belly. Trout, char and smelt have hardly any to see.
+
+What worked (Tools/make_fish.py, one table row a species):
+- **Body from the scan, fins made new.** Scanned fins are thick, torn and black at the edge. Only their outline is kept, and a clean sheet is stretched between its root, front and hind edge.
+- **Shut the mouth on the dense mesh:** turn the lower jaw up, remesh the whole head as voxels, iron the join, paint the line. Afterwards look whether the jaw bone still holds points: ironing too far forward swallowed the smelt's lower jaw, and the picture looked right.
+- **Iron, remesh, iron again** where a fin was cut off. Smoothing alone draws its stub into a needle with all the points in the tip.
+- **Hide slivers and eyes from the packing of the picture.** One sliver took a third of it; the catfish went from 11 to 27 px/cm without a larger picture.
+- **Fin colour from a table, not from the scan,** then lightness set against photographs taken in shade. Limits meant for the back must leave the fins out: the smelt's dorsal stood black.
+- **Spots warped by ten waves and more.** With two or three the mandarin's marks ran down its side like drips.
+- A relative can stand in: lenok on a masu scan, taimen on a trout, mandarin on an aucha perch. Where the build differs, change it: a standing spiny dorsal for the mandarin, a head stretched by a third before the eye for the taimen (last of all, eyes moved but kept round).
+- **Read the rays off a net four times as fine as the fin.** On the fin's own few triangles they broke at every edge and looked like fishnet.
+- **Fins darker and with less light through them than seems right in Blender** (0.27 to 0.4, transmission 0.45). At full transmission they were cream paper at noon and glowed beside a dark flank in the evening. Judge fins in the game only.
+- **Little mirror over dark shingle.** At 0.75 the smelt mirrored the stones and went black; 0.38 and a lighter colour look like silver.
+
+What did not:
+- Taking a fin off without closing the skin (eel): a hole. It keeps the ragged breast fins of the scan.
+- 20 px/cm for the smelt: a fish of 12 cm is measured here as if it were a metre long. At its true size 1024 pixels give more than 100 px/cm.

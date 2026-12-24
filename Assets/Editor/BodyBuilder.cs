@@ -99,7 +99,8 @@ public static class BodyBuilder
         skins[1].SetTexture("_BaseColorMap", Picture(FishArt + name + "_f.png", false, true));
         HDMaterial.SetSurfaceType(skins[1], true);
         HDMaterial.SetRenderingPass(skins[1], HDMaterial.RenderingPass.BeforeRefraction);
-        foreach (var on in new[] { "_TransparentDepthPrepassEnable", "_TransparentWritingMotionVec" }) skins[1].SetFloat(on, 1);
+        skins[1].SetFloat("_TransparentWritingMotionVec", 1);
+        skins[1].SetFloat("_TransparentDepthPrepassEnable", 0); // it hid the water behind a fin: a black rim beside the tail
         foreach (var skin in skins) Done(skin);
 
         var root = new GameObject(name);

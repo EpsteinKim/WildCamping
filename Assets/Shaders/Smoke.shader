@@ -66,10 +66,12 @@ Shader "WildCamping/Smoke"
                     // 15 cm (uv.x up to 0.2), then one low noise of about one cell across, bent by a second slow one and drifting upward, of low
                     // contrast; thinning to nothing at the top. Gone where it is seen end on (uv.x then changes fast from pixel to pixel). The branch
                     // is the same for the whole draw, so the derivatives hold.
-                    float across = abs(i.uv.y * 2 - 1);
                     float bent = Grain(float3(i.uv.x * 1.5 - _FireTime * 0.12, 0.3, i.colour.g * 7)) - 0.5;
+                    // Higher up the band wanders inside its ribbon and parts into two, so its edge is never one straight line (a rod of glass).
+                    float up = smoothstep(0.2, 0.8, i.uv.x), side = i.uv.y * 2 - 1 - bent * 0.9 * up;
+                    float across = saturate(abs(abs(side) - 0.45 * up) / lerp(1, 0.55, up));
                     float body = Grain(float3(i.uv.y * 1.2 + bent * 1.5, i.uv.x * 3 - _FireTime * 0.35, 4.1));
-                    float broken = lerp(1, 0.55 + 0.6 * body, smoothstep(0.15, 0.4, i.uv.x));
+                    float broken = lerp(1, smoothstep(0.25, 0.75, body + (1 - i.uv.x) * 0.35), smoothstep(0.15, 0.45, i.uv.x)); // it breaks up as it rises
                     float endOn = 1 - smoothstep(0.012, 0.05, length(float2(ddx(i.uv.x), ddy(i.uv.x))));
                     a = (1 - smoothstep(0.33, 1, across)) * smoothstep(0, 0.06, i.uv.x) * (1 - smoothstep(0.4, 1, i.uv.x)) * saturate(broken) * endOn;
                 }

@@ -313,12 +313,25 @@ public static class FoodBuilder
         Color[] own = skin.GetPixels(), ownN = bumps.GetPixels(), colours = new Color[w * h], normals = new Color[w * h];
         var highs = new float[w * h];
         var flesh = FleshAt(white);
+        // The flesh from a photograph of a raw trout fillet (Tools/make_fillet_flesh.py, CC BY 2.5): its own flakes, fibres and fat specks, in
+        // the colour of our fish (a white fish's pale and grey); drawn ones read as tree rings and wood grain beside the photographs.
+        var photo = System.IO.File.Exists("Assets/Art/Camp/fillet_flesh_photo.png") ? Load("fillet_flesh_photo") : null;
+        float mean = 0;
+        if (photo) { foreach (var p in photo.GetPixels()) mean += p.grayscale; mean /= photo.width * photo.height; }
+        Color meat = white ? new Color(0.80f, 0.735f, 0.645f) : new Color(0.80f, 0.42f, 0.285f);
+        (Color, float) Photo(float u, float t)
+        {
+            float v = Mathf.Clamp01((t - 0.25f) / 0.47f + 0.5f), l = photo.GetPixelBilinear(u, v).grayscale / mean;
+            var c = meat * Mathf.Lerp(1, l, white ? 0.6f : 0.9f);
+            c.a = 1;
+            return (c, (l - 1) * 0.6f);
+        }
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
                 int i = y * w + x;
                 float t = (y + 0.5f) / h;
-                var (c, high) = t < 0.5f ? flesh((x + 0.5f) / w, t) : (own[i], 0);
+                var (c, high) = t < 0.5f ? photo ? Photo((x + 0.5f) / w, t) : flesh((x + 0.5f) / w, t) : (own[i], 0);
                 c.a = own[i].a;
                 (colours[i], highs[i]) = (c, high);
             }
@@ -329,7 +342,7 @@ public static class FoodBuilder
                 var n = new Vector3((High(x - 1, y) - High(x + 1, y)) * 2.2f * 0.5f, (High(x, y - 1) - High(x, y + 1)) * 2.2f * 0.5f, 1).normalized;
                 normals[y * w + x] = y < h / 2 ? new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1) : ownN[y * w + x];
             }
-        UnityEngine.Object.DestroyImmediate(skin); UnityEngine.Object.DestroyImmediate(bumps);
+        UnityEngine.Object.DestroyImmediate(skin); UnityEngine.Object.DestroyImmediate(bumps); if (photo) UnityEngine.Object.DestroyImmediate(photo);
         Texture2D Made(Color[] pixels, bool linear, TextureFormat packed, string what)
         {
             var picture = new Texture2D(w, h, TextureFormat.RGBA32, true, linear) { wrapMode = TextureWrapMode.Clamp, anisoLevel = 4 };

@@ -270,7 +270,7 @@ public class Hands : MonoBehaviour
             float knuckle = fist.Bend[f, 0], middle = fist.Bend[f, 1], last = fist.Bend[f, 2], straight = 0;
             bool Behind(float s)
             {
-                (fist.Bend[f, 0], fist.Bend[f, 1], fist.Bend[f, 2]) = (knuckle * (1 - 0.35f * s), middle * (1 - s), last);
+                (fist.Bend[f, 0], fist.Bend[f, 1], fist.Bend[f, 2]) = (knuckle - 45 * s, middle * (1 - 0.35f * s), last); // off the flank from the knuckle: straightened, the tips hung out below the fin
                 HandShape.Finger(fist, side, f, joints, turns);
                 return !fish.Skirted(joints[3]) || Vector3.Dot(joints[3] - stem.position, stem.rotation * Vector3.right) * side > HandShape.Radius[f];
             }

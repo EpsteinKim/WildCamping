@@ -93,6 +93,7 @@ public static partial class HandsCheck
         angler.TakeUp(way, true);
     }
 
+    static FoamLane lane; // where a strip shows the scum part round the arms
     static void Step(float seconds)
     {
         for (float t = 0; t < seconds - 1e-4f; t += Dt)
@@ -100,6 +101,7 @@ public static partial class HandsCheck
             if (angler.isActiveAndEnabled) angler.Tick(Dt);
             if (angler.Kneeling) cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); // Walker does this in play
             hands.Draw(Dt);
+            if (lane) lane.Tick(Dt);
         }
     }
 

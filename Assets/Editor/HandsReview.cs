@@ -242,6 +242,7 @@ public static partial class HandsCheck
         foreach (var (kind, kg, name) in new[] { ("붕어", 0.15f, "crucian"), ("산천어", 0.2f, "masu") })
             Run(() =>
             {
+                Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable");
                 Step(1);
                 Land(kind, kg);
                 for (int i = 0; i < 18; i++) { Step(0.1f); Seen(Eyes); }

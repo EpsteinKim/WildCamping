@@ -999,13 +999,18 @@ public static class PlacesBuilder
             mesh.colors = mesh.vertices.Zip(mesh.colors, (v, c) => { float g = Share(v, Pebble, 2, 5, 4); return new Color((c.r - 0.75f * c.b * Mathf.SmoothStep(0, 1, g * 2 - 0.6f)) * Trod(v), g, Share(v, 4), Shade(v)); }).ToArray();
             mesh.vertices = mesh.vertices.Zip(mesh.colors, (v, c) => (v, c)).Select((p, i) => On(Flat(p.v), path.name != "path" ? 0.12f : 0.05f + Rim[i % 7] * (1 - p.c.g))).ToArray();
             if (path.name == "path") mesh.vertices = Clear(mesh.vertices, mesh.colors, mesh.triangles);
-            mesh.RecalculateNormals();
-            // Trodden hollow, deepest under firs; over gravel it lies flat. Mostly in how the light falls on it: a rim as high as it seems would show the strip's own triangles against the ground.
-            var (at, tint) = (mesh.vertices, mesh.colors);
-            mesh.normals = mesh.normals.Select((n, i) => (n - (at[i / 7 * 7 + 6] - at[i / 7 * 7]).normalized * (Fall[i % 7] * (1 - tint[i].g) * (0.5f + 0.5f * tint[i].a))).normalized).ToArray();
+            Lit(mesh, data);
             mesh.RecalculateBounds();
             EditorUtility.SetDirty(mesh);
         }
+    }
+
+    /// Trodden hollow, deepest under firs; over gravel it lies flat. Mostly in how the light falls on it: a rim as high as it seems would show the strip's own triangles against the ground.
+    /// Where the strip ends it is lit as the ground is: tilted there, it was cut out of the floor along a dark line when the sun stood low.
+    internal static void Lit(Mesh mesh, TerrainData data)
+    {
+        var (at, tint) = (mesh.vertices, mesh.colors);
+        mesh.normals = at.Select((p, i) => (data.GetInterpolatedNormal(p.x / Landscape.Size + 0.5f, p.z / Landscape.Size + 0.5f) - (at[i / 7 * 7 + 6] - at[i / 7 * 7]).normalized * (Fall[i % 7] * (1 - tint[i].g) * (0.5f + 0.5f * tint[i].a))).normalized).ToArray();
     }
 
     /// Lifts the trodden middle where a hump of the ground came through between its corners: dark splinters lay on the path.
@@ -1024,7 +1029,7 @@ public static class PlacesBuilder
     }
 
     /// Across a path, from rim to rim: metres it rises, and the slope it is lit with.
-    static readonly float[] Rim = { -0.02f, 0.02f, 0.01f, -0.01f, 0.01f, 0.02f, -0.02f }, Fall = { 0.35f, 0.05f, -0.45f, 0, 0.45f, -0.05f, -0.35f };
+    static readonly float[] Rim = { -0.02f, 0.02f, 0.01f, -0.01f, 0.01f, 0.02f, -0.02f }, Fall = { 0, 0.1f, -0.45f, 0, 0.45f, -0.1f, 0 };
 
     /// Where a way passes close by the trunk of a fir the back of a root shows across it, in three places at most and 12 m apart. Both ends go down into the earth (Tools/make_roots.py).
     static void Roots(Vector2[] trunks)

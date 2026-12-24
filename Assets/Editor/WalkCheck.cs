@@ -45,6 +45,7 @@ public static partial class WalkCheck
         Object.FindAnyObjectByType<Trees>().Spawn();
         Physics.SyncTransforms();
         cam = player.GetComponentInChildren<Camera>();
+        Shader.SetGlobalTexture("_Cooked", UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/cooked_skin_d.png")); // HotStone sets it in the game
         (walker, angler, camper, guide, hands) = (player.GetComponent<Walker>(), player.GetComponent<Angler>(), player.GetComponent<Camper>(), player.GetComponent<Guide>(), player.GetComponent<Hands>());
         typeof(Walker).GetField("eye", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(walker, cam.transform);
         camper.fire.Begin();
@@ -75,6 +76,7 @@ public static partial class WalkCheck
             cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
             if (rower) { rower.boat.Tick(Dt); rower.Move(Dt, drive, steer); }
             camper.Tick(Dt, use, turn, wheel, false); wheel = 0;
+            if (camper.Cooking != null) camper.steam.Simulate(Dt, true, false); // what the words of the roast speak of
             if (angler.enabled) angler.Tick(Dt);
             if (angler.enabled != inHand) Call(angler, (inHand = angler.enabled) ? "OnEnable" : "OnDisable"); // Unity does not outside play mode
             hands.Draw(Dt);
@@ -155,7 +157,9 @@ public static partial class WalkCheck
         guide.glow.enabled = Glow.Tick(1);
         if (Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed); // no time passes here in which the eye could open
         MirrorBuilder.Take(cam);
-        BodyCheck.Render(cam, 10, hours > 0 ? () => { life.Tick(0.001f); ReadingCheck.RainFrame(); } : null); // the midges and the rain draw themselves anew for every frame
+        System.Action each = hours > 0 ? () => { life.Tick(0.001f); ReadingCheck.RainFrame(); } : null;
+        if (player.TryGetComponent<Bounce>(out var back)) for (int i = 0; i < 3; i++) { BodyCheck.Render(cam, 3, each); back.Refresh(); } // the light thrown back on the hands goes by the sky and the eye of a picture before: without it they were black before the fire
+        BodyCheck.Render(cam, 10, each); // the midges and the rain draw themselves anew for every frame
         RenderTexture.active = rt;
         Ink.Begin(W, H);
         if (Settings.Now.guide > 0) guide.Draw(W, H);

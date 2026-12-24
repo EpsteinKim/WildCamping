@@ -1202,6 +1202,18 @@ public partial class Angler
                 before = here;
             }
         }
+        // The leader, left out of Bend, still turned over in two corners in its last metre, a tick mark at the loop's end seen from the eye
+        // (Logs/tackle-edit/18-rods-flyaim): over it and a little beyond, every bend of more than 15 degrees is rounded again, some 5 cm round.
+        for (int pass = 0, upTo = Mathf.Min(cast.Count, FlyLine.LeaderPieces + 3); pass < 16; pass++)
+        {
+            var before = drawn[0];
+            for (int i = 1; i < upTo; i++)
+            {
+                Vector3 here = drawn[i], next = i + 1 < cast.Count ? drawn[i + 1] : tip, a = here - before, b = next - here;
+                if (Vector3.Dot(a, b) < 0.966f * a.magnitude * b.magnitude) drawn[i] = (before + 2 * here + next) * 0.25f;
+                before = here;
+            }
+        }
         Vector3 At(int i) => i <= 0 ? tip : drawn[Mathf.Max(0, cast.Count - i)];
         line.positionCount = n + 1;
         for (int i = 0; i <= n; i++)

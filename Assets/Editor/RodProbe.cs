@@ -1197,6 +1197,18 @@ public static partial class TackleCheck
                 int front = 0;
                 for (int i = 1; i < line.Count; i++) if (Vector3.Dot(line.Points[i] - line.Points[front], way) > 0) front = i;
                 string legs = front >= 8 && front + 8 < line.Count ? $", the front {Vector3.Dot(line.Points[front] - player.transform.position, way):0.0} m out, its legs {Vector3.Distance(line.Points[front - 4], line.Points[front + 4]):0.00} and {Vector3.Distance(line.Points[front - 8], line.Points[front + 8]):0.00} m apart 1 and 2 m behind it" : "";
+                // The drawn line's tightest turn in space: the angle between two drawn pieces over their length, as a radius.
+                var shown = (LineRenderer)typeof(Angler).GetField("line", Inside).GetValue(angler);
+                float tightest = 99, sharpest = 0; int tightAt = -1;
+                for (int i = 1; i + 1 < shown.positionCount; i++)
+                {
+                    Vector3 a = shown.GetPosition(i) - shown.GetPosition(i - 1), b = shown.GetPosition(i + 1) - shown.GetPosition(i);
+                    float turnBy = Vector3.Angle(a, b) * Mathf.Deg2Rad;
+                    if (turnBy < 1e-4f || a.magnitude < 1e-4f) continue;
+                    float radius = 0.5f * (a.magnitude + b.magnitude) / turnBy;
+                    if (radius < tightest) (tightest, tightAt, sharpest) = (radius, i, turnBy * Mathf.Rad2Deg);
+                }
+                legs += $", drawn tightest {tightest * 100:0} cm round ({sharpest:0} deg) at point {tightAt} of {shown.positionCount}";
                 Debug.Log($"RODS fly aim {turn} {name} {k}: the line off the rod's plane by {off:0.00} m at most, {near:0.00} m within 3 m of the tip{legs}");
                 BodyCheck.Render(cam, 8);
                 RenderTexture.active = small;

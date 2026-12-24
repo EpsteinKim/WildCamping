@@ -53,8 +53,8 @@ public class CookingSim
         };
     }
 
-    /// The side down is not hot enough to cook at all.
-    public bool Cool(bool leftDown) => (leftDown ? Left : Right).Temperature < 62;
+    /// The side down is not hot enough to cook, or so slowly (over a minute and a half) that one would think it does not.
+    public bool Cool(bool leftDown) => (leftDown ? Left : Right).Temperature < 80;
 
     /// Heat is what FireSim.HeatAt gives for each flank.
     public void Tick(float dt, float heatLeft, float heatRight)

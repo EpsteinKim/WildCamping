@@ -162,6 +162,18 @@ What worked (Tools/make_fish.py, one table row a species):
 - A relative can stand in: lenok on a masu scan, taimen on a trout, mandarin on an aucha perch. Where the build differs, change it: a standing spiny dorsal for the mandarin, a head stretched by a third before the eye for the taimen (last of all, eyes moved but kept round).
 - **Read the rays off a net four times as fine as the fin.** On the fin's own few triangles they broke at every edge and looked like fishnet.
 - **Fins darker and with less light through them than seems right in Blender** (0.27 to 0.4, transmission 0.45). At full transmission they were cream paper at noon and glowed beside a dark flank in the evening. Judge fins in the game only.
+- **Look at bellies and throats on the unrolled body** (length, angle round the axis), and fill holes there, not in the packed picture: neighbours in the picture are strangers on the fish, and the belly came out in square blots. The gill rays and the cut of the gill cover are drawn on the same map, colour and normal alike.
+- **A fin folds by moving its bone, not by turning it.** Weight on `dorsal` grows with the height of the ray, so a shift back and down lays each ray from its own root. Fish.Combed is how far a hand covers it.
+- **Fins that lie on the body let no light through** (red of the mask, on the fins' material): the flank is behind them. With light they were pale leaves at dusk; opaque and dark they were pasted leaves at noon, so the skin's own colour shows in them.
+- **Settle slivers after each reduction or stretch** (`settle`). A sliver between three points in a row bent the light on the cheek into a small step.
+- **Even the line of the belly** (`fair`): steps of 4 mm where fins were cut off are seen at once in the outline.
+- **Look at the final head, not at the numbers for it.** Pressing the taimen's snout before the head was stretched made a beak four times; shaping the tip once, after the stretch, was right.
+- **Move every bone to its end and look, before calling a fish done.** Ten of the twelve had no mouth: the skin was drawn out over the falling jaw like a muzzle, and a caught fish gasps all the time. Tools/fish_slits.py parts the skin along a line, folds a lining in from both lips and closes it in the throat; mouth and gill covers are the same cut. 1000 to 2000 triangles, near models only.
+- **Cut where the picture shows the line.** Read it off the head from the side, with a ruler over it, not off the bone table: on four kinds it lay up to 1 cm beside the lips.
+- **A wound is a slit in its true red.** The gills under a lifted cover were painted as red as they are, and in the sun each fish had a cut in its neck. What lies in shade is painted dark, the cover lifts once a breath and is shut the rest of the time.
+- **Fins in the colour of the kind.** Set to one lightness for all twelve they were grey paddles: root, edge and belly fins each have their colour (PADDLE in Tools/make_fish.py), round or pointed, no two rays of one length, and light comes through towards the edge.
+- **A scan is a dead fish.** The eel's fins lay folded flat, so it was a hose: breast fins and the two long ribbons are made new, the back is olive and the border to the pale belly sharp.
+- **Read a big scan once.** Tools/make_fish.py keeps each one laid straight and thinned out as <scan>-small.blend: the carp took over 6 GB each time and was stopped for it.
 - **Little mirror over dark shingle.** At 0.75 the smelt mirrored the stones and went black; 0.38 and a lighter colour look like silver.
 
 What did not:

@@ -185,7 +185,7 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
         crown = lambda p, h=h: V(p[0] - at(h)[0], p[1] - at(h)[1], .35 * broad)
         tile = 'bough2' if t < .12 and rng.random() < .5 else ('bough0', 'bough1')[i % 2] if l > .9 else ('spray0', 'spray1')[i % 2]
         fold = U(.30, .55) * (1 - .4 * t); dice = [rng.random() for _ in range(4)]
-        for level, (keep, grow_, rows) in enumerate(((1, 1, 4 if l > 1.2 else 3), (.76, 1.12, 2), (.50 if len(boughs) < 200 else .46, 1.3, 2 if l > .7 else 1), (.42, 1.45, 1))):
+        for level, (keep, grow_, rows) in enumerate(((1, 1, 4 if l > 1.2 else 3), (.76, 1.12, 2), (.50 if len(boughs) < 200 else .46, 1.3, 2 if l > .7 else 1), (.42, 1.95 if shaded else 2.4, 1))):  # the shadow's few boughs are so much wider that they stop as much of the sun as the tree does: with 1.45 a quarter too little, and the wood's floor lay in the sun
             m = lods[level]
             if (i * .618034 + seed * .1) % 1 >= keep: continue
             hung = level < 3 and l > .7 and t < .93

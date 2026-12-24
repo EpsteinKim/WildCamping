@@ -1070,6 +1070,7 @@ public partial class Angler : MonoBehaviour
     }
 
     Material tipGlow, bodyGlow;
+    float lineLit = -1, lineSmooth; Color lineBase; // the mono line's light as last set, and its own colour and smoothness
 
     /// By night the fluorescent paint has no light to give back and the luminous tip is what is seen; by day the other way round.
     void Glow()
@@ -1080,7 +1081,18 @@ public partial class Angler : MonoBehaviour
         // Clear mono in the air gives back the sky's light along its length: a pale thread, not the dark hair it was against the sky.
         // The pale wing of the dry fly is what is seen of it far out: it gives back the sky's light, as white hackle does.
         if (wingLook) { wingLook.SetColor("_EmissiveColor", new Color(0.9f, 0.9f, 0.88f) * Mathf.Lerp(0.02f, 0.35f, day)); }
-        if (lineSkin) lineSkin.SetColor("_EmissiveColor", new Color(0.8f, 0.83f, 0.8f) * Mathf.Lerp(0.01f, 0.25f, day));
+        // With the sun, as the fly line: high, the sky's light along it; low, at 19:30, hardly any, or it stood out as a white glowing wire before
+        // the pale pebbles (4986457a, 19:30).
+        float sunUp = life && life.Sunward != Vector3.zero ? Mathf.Clamp01(life.Sunward.y / 0.4f) : 0;
+        if (lineSkin) lineSkin.SetColor("_EmissiveColor", new Color(0.8f, 0.83f, 0.8f) * Mathf.Lerp(0.01f, 0.25f, day * sunUp * sunUp * Weather.Now.Sun));
+        // And dimmer and duller itself as the light goes: clear and smooth, it gave back the bright west sky over dark water and stones.
+        if (lineSkin && Mathf.Abs(sunUp - lineLit) > 0.01f)
+        {
+            if (lineLit < 0) (lineBase, lineSmooth) = (lineSkin.GetColor("_BaseColor"), lineSkin.GetFloat("_Smoothness"));
+            lineLit = sunUp;
+            lineSkin.SetColor("_BaseColor", lineBase * Mathf.Lerp(0.35f, 1, Mathf.Sqrt(sunUp)));
+            lineSkin.SetFloat("_Smoothness", Mathf.Lerp(0.35f, lineSmooth, sunUp));
+        }
     }
 
     void Show(float dt)
@@ -1142,7 +1154,7 @@ public partial class Angler : MonoBehaviour
         if (Way != Tackle.Float) ShowLure(dt);
         if (swimsOff == fish && (Following || Keeping)) { swimsOff.Stop(); swimsOff = null; } // the body is wanted for something else
         if (swimsOff && !swimsOff.Away(dt)) swimsOff = null;
-        if (Kneeling) { ToMouth(n, 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless + 0.1f, Hookless + 0.45f, letting))); return; }
+        if (Kneeling) { ToMouth(dt, n, 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless + 0.1f, Hookless + 0.45f, letting))); return; }
         // An unseen fish sent to the bait is drawn from the take: where float fish bite (a metre and more, ten metres off) one coming to the bait
         // cannot be seen (Logs/holding/1222-1323-nosing); a fish that could be seen before is drawn by Holding all the way (Shown).
         bool landed = Sim.Fish == FishState.Landed, alive = landed || Sim.Fish is FishState.Hooked or FishState.Taking;
@@ -1173,9 +1185,9 @@ public partial class Angler : MonoBehaviour
     }
 
     /// Line and float from the tip to the fish in the hand, `t` of the way from where the water left them.
-    void ToMouth(int n, float t)
+    void ToMouth(float dt, int n, float t)
     {
-        var Mouth = this.Mouth + Out * (0.07f * Drawing); // the hook in the fingers
+        var Mouth = fish.Lip(tip, dt) + Out * (0.07f * Drawing); // from the corner of the mouth, not across the chin from the snout; or the hook in the fingers
         // Given slack, it hangs between tip and mouth in a soft bow, a float down at its lowest.
         // Some 25 cm more line than tip to mouth: a parabola of that much more length sags sqrt(3 d s / 8) at its middle.
         float bow = Mathf.Sqrt(3 * Vector3.Distance(tip, Mouth) * 0.25f / 8) * Slackened;

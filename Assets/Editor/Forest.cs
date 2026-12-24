@@ -164,6 +164,7 @@ public static class Forest
         var fern = new[] { Soft("fern_02") };
         fern[0].SetFloat("_Smoothness", 0); // any shine turned them mint in the sun
         fern[0].SetColor("_BaseColor", new Color(0.84f, 0.8f, 0.84f)); // the scan is a fern in full light; those of the wood shone on its dark floor
+        fern[0].SetFloat("_Thickness", 0.715f); // IN_THE_WOOD, as FloorBuilder's plants
         return new[] { Plant("grass_0", blades), Plant("grass_1", blades), Plant("grass_2", blades), Plant("fern_0", fern), Plant("fern_1", fern) };
     }
 
@@ -206,6 +207,15 @@ public static class Forest
         if (picture == "leafy") Thin(m);
         if (name == "spruce_leaf") HDMaterial.SetDiffusionProfile(m, Needles());
         if (leaf) m.SetFloat("_Smoothness", 0); // any shine is stronger than the dark green itself and turns the sunny side grey
+        return m;
+    }
+
+    /// The bark of the trees bent by the wind (Tools/make_bent_tree.py): the firs' own, a little bleached by sun and wind.
+    public static Material BentBark()
+    {
+        var m = Surface("bent_bark", "spruce_bark_d.jpg", "spruce_bark_n.jpg", false);
+        m.SetFloat("_NormalScale", 1.3f);
+        m.SetColor("_BaseColor", new Color(1.12f, 1.12f, 1.14f));
         return m;
     }
 

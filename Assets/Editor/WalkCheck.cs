@@ -809,14 +809,15 @@ public static partial class WalkCheck
         }
         Walk(fire, 1.6f); Look(fire + Vector3.up * 0.2f); Play(5); Said("before the hearth"); Shot("m1-hearth");
         if (camper.fire.Sim.Logs.Count == 0) Wood();
-        Await("불 붙이기", 20); Play(0.1f, true); Play(3); Said("matches"); Await("물고기 굽기", 30); Shot("m2-burns"); Play(0.1f, true); Play(2); Said("on the stick");
+        Await("불 붙이기", 20); Play(0.1f, true); Play(3); Said("matches"); if (!Await("물고기 굽기", 12)) { Look(fire + Vector3.up * 0.2f); Await("물고기 굽기", 12); } Shot("m2-burns"); Play(0.1f, true); Play(2); Said("on the stick");
         Grill(null);
         Until(() => camper.Cooking == null, 12); Step("eaten");
-        for (int i = 0; i < 8; i++) { Play(4); Said("after the meal"); if (line.Contains("수첩")) { Shot("m3-notebook"); break; } }
+        for (int i = 0; i < 8; i++) { Play(4); Said("after the meal"); if (line.Contains("수첩")) break; }
         // The second one over the last of the log.
         camper.GiveFish(0.6f, "무지개송어"); Look(fire + Vector3.up * 0.2f);
         Await("물고기 굽기", 30); Play(0.1f, true); Step("second on the stick");
         foreach (var log in camper.fire.Sim.Logs) log.Burnt = 0.97f;
+        if (Until(() => line.Contains("다가서세요"), 90)) { Said("too far"); Shot("m3-far"); Walk(fire, 1.15f); Look(fire + Vector3.up * 0.2f); Until(() => line.StartsWith("아래쪽"), 40); Said("a step nearer"); }
         Until(() => line.Contains("잦아들어"), 400); Said("burnt low"); Shot("m4-low"); Play(0.1f, true); Play(1); Said("stick put down"); Wood(); Play(20); Said("wood laid on"); Await("물고기 굽기", 30); Step("again");
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
@@ -844,7 +845,7 @@ public static partial class WalkCheck
     }
 
     /// Waits for words that hold `part`, then reads them.
-    static bool Await(string part, float longest) { bool came = Until(() => line.Contains(part), longest); if (!came) Step($"never read \"{part}\", but \"{line}\""); Play(1.2f); return came; }
+    static bool Await(string part, float longest) { bool came = Until(() => line.Contains(part), longest); if (!came) Step($"never read \"{part}\", but \"{line}\"; the eyes rest on {(Physics.SphereCast(cam.transform.position, 0.07f, cam.transform.forward, out var on, 3) ? $"{on.collider.name} of {on.collider.transform.root.name} {on.distance:0.0} m off" : "nothing")}"); Play(1.2f); return came; }
 
     static void Through(int guided)
     {

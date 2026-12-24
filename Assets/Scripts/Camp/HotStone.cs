@@ -501,10 +501,10 @@ public class HotStone : Chore
         if (act != Act.Eat) steam.transform.position = (smoky != null ? Middle(smoky, 0) : slab.position) + Vector3.up * 0.02f;
         var rate = steam.emission;
         float smoke = smoky != null ? most : 0;
-        rate.rateOverTime = On.Steam * 10 + smoke * 14 + dancing * 26; // ten to fourteen puffs alive when it burns
+        rate.rateOverTime = On.Steam * 10 + smoke * 18 + dancing * 26; // ten to twenty puffs alive when it burns
         var main = steam.main;
         float grey = Mathf.Lerp(0.92f, 0.72f, smoke); // fish smoke is a pale blue-grey, seen against the dark stone
-        main.startColor = new Color(grey, grey, grey, Mathf.Clamp(0.22f * On.Steam + 0.85f * smoke + 0.3f * dancing + 0.25f * spit, 0.06f, 0.7f));
+        main.startColor = new Color(grey, grey, grey, Mathf.Clamp(0.22f * On.Steam + 1.5f * smoke + 0.3f * dancing + 0.25f * spit, 0.06f, 0.9f)); // few and small: each the denser
 
         // Wet stone is dark and shines; heat drives the damp out and leaves it pale.
         float dry = Laid ? Mathf.InverseLerp(40, 160, sim.SlabHeat) : 0, wet = Mathf.Max(sim.SlabWet, Laid ? 0 : Weather.Now.Wet) - dry * 0.25f;

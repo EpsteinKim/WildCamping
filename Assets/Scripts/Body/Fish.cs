@@ -186,6 +186,8 @@ public class Fish : MonoBehaviour
         }
     }
     float bears = 1;
+    /// 0 to 1: how much of the light on it is a fire's close by; set before Bears.
+    public float Firelit { private get; set; }
     static readonly Color Muddy = new(0.13f, 0.09f, 0.045f);
     float shownBrown, shownGleam;
 
@@ -202,6 +204,7 @@ public class Fish : MonoBehaviour
         clear = skins.ToArray();
         if (sunk) solid = new Material(sunk);
         smooth = skins.Select(m => m.HasProperty("_SmoothnessRemapMax") ? m.GetFloat("_SmoothnessRemapMax") : 1).ToArray(); // with a mask map HDRP does not read _Smoothness
+        metal = skins.Select(m => m.HasProperty("_MetallicRemapMax") ? m.GetFloat("_MetallicRemapMax") : 0).ToArray();
         coat = skins.Select(m => m.HasProperty("_CoatMask") ? m.GetFloat("_CoatMask") : 0).ToArray();
         pearl = skins.Select(m => m.HasProperty("_IridescenceMask") ? m.GetFloat("_IridescenceMask") : 0).ToArray();
         through = skins.Select(m => m.HasProperty("_TransmissionMask") ? m.GetFloat("_TransmissionMask") : 0).ToArray();
@@ -268,7 +271,7 @@ public class Fish : MonoBehaviour
     Material[] skins;
     Texture[] plain;
     bool[] thin; // the fins: a wet film, never the glaze of the body
-    float[] smooth, coat, through, pearl;
+    float[] smooth, coat, through, metal, pearl;
     float dry, shownDry = -1;
 
     /// 0 straight from the water, slime and all; 1 after about a minute and a half in the air, when the skin has gone dull.
@@ -282,13 +285,14 @@ public class Fish : MonoBehaviour
         shownDry = dry;
         Own();
         bool under = aired == false;
-        float gleams = Mathf.InverseLerp(0.03f, 0.25f, bears); // beside a fire the eye is open wide and the colour turned down thirtyfold, and the film's gleam goes by no colour: fins were blank cream, a cheek polished brass. Under a full coat HDRP takes the broad mirror from what lies below it, and leaves sharp glints
+        float gleams = Mathf.Min(Mathf.InverseLerp(0.03f, 0.25f, bears), 1 - Firelit * Mathf.InverseLerp(0.6f, 0.35f, bears)); // beside a fire the eye is open wide and the colour turned down thirtyfold, and the film's gleam goes by no colour: fins were blank cream, a cheek polished brass. Under a full coat HDRP takes the broad mirror from what lies below it, and leaves sharp glints
         for (int i = 0; i < skins.Length; i++)
         {
             // In the water nothing wet shines: water on a wet skin throws back a hundredth of what air does. What is left is the matt back and the soft silver of the flank.
             skins[i].SetFloat("_SmoothnessRemapMax", under ? smooth[i] * 0.45f : Mathf.Lerp(smooth[i], smooth[i] * 0.7f, dry));
             if (skins[i].HasProperty("_CoatMask")) skins[i].SetFloat("_CoatMask", under ? 0 : Mathf.Lerp(1, Mathf.Lerp(thin[i] ? 0.15f : Mathf.Min(0.85f, coat[i] * 1.7f), thin[i] ? 0 : 0.1f, dry), gleams));
-            if (pearl[i] > 0) skins[i].SetFloat("_IridescenceMask", under ? 0 : pearl[i]); // spread over the whole matt back it turned a trout turquoise
+            if (metal[i] > 0) skins[i].SetFloat("_MetallicRemapMax", metal[i] * Mathf.Lerp(0.2f, 1, gleams)); // silver before a fire is all mirror: a cream patch as wide as a hand. What is left is the film's small glints along the scales
+            if (pearl[i] > 0) skins[i].SetFloat("_IridescenceMask", under ? 0 : pearl[i] * gleams); // spread over the whole matt back it turned a trout turquoise
         }
     }
 

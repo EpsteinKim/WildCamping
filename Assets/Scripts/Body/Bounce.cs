@@ -133,6 +133,7 @@ public class Bounce : MonoBehaviour
             if (fishes.TryGetValue(r, out var fish))
             {
                 here = fish.transform == caught ? taken : 0;
+                fish.Firelit = (beside + reds) * here;
                 fish.Bears = keeps = Mathf.Lerp(1, bears, here); // it paints itself
             }
             own = (own + warm * (arm ? Mathf.Lerp(1, 0.8f, beside) : here)) * (1 / keeps); // on hands beside the fire as much again as the flames gave made one flat orange of them

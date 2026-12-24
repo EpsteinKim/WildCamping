@@ -1,0 +1,239 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+/// The first five minutes in the boat and on the practice cliff, by one who does what the words say a little late and waits when nothing is said: BoatDay and WallDay with the guide, BoatEve and WallEve at 19:30 without it. Tools/unity.sh WalkCheck.BoatDay "WALKED".
+public static partial class WalkCheck
+{
+    static Rower rower;
+    static float drive, steer; // the oars: W and S, D and A
+
+    public static void BoatDay() => InBoat(11, 2, "b");
+    public static void BoatEve() => InBoat(19.5f, 0, "c");
+    public static void WallDay() => OnWall(11, 2, "w");
+    public static void WallEve() => OnWall(19.5f, 0, "x");
+
+    /// One who has fished lake and brook and eaten; neither boat nor rock has been touched.
+    static void Ready(float hour, int guided)
+    {
+        (W, H) = (2560, 1440);
+        Begin(hour);
+        Settings.Now.guide = guided; // in memory only
+        Known();
+        Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.2f, where = "개울", hours = 18, by = "lure" });
+        Keep("rod");
+    }
+
+    static void Tell(string what)
+    {
+        var sim = rower.boat.Sim;
+        float deep = sim.At.y - sim.Ground(sim.At);
+        Debug.Log($"WALK step {clock,6:0.0} s: {what}; boat {(sim.At - rower.boat.home.position).magnitude:0} m from home, {deep:0.0} m deep, {sim.Velocity.magnitude:0.0} m/s, anchor {sim.Anchor != null}, line {angler.Sim.LineLength:0.0} m {angler.Sim.Fish}{(angler.Sim.Stuck ? " STUCK" : "")} [{Goal} / {((Goals.Goal)Of(guide, "goal")).keys}]");
+    }
+
+    /// Turns the bow to a place and rows there, until something is so.
+    static bool Row(Vector3 to, Func<bool> so, float longest)
+    {
+        for (float t = 0; t < longest; t += Dt)
+        {
+            if (so()) break;
+            var way = to - rower.boat.Sim.At;
+            float off = Mathf.DeltaAngle(rower.boat.Sim.Yaw, Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg);
+            steer = Mathf.Abs(off) > 6 ? Mathf.Sign(off) : 0;
+            drive = Mathf.Abs(off) > 45 ? 0 : 1;
+            Play(Dt * 0.5f);
+        }
+        (drive, steer) = (0, 0);
+        return so();
+    }
+
+    static void InBoat(float hour, int guided, string shot)
+    {
+        Ready(hour, guided);
+        rower = player.GetComponent<Rower>();
+        Call(player.GetComponent<Anchoring>(), "Awake");
+        var boat = rower.boat;
+        var sim = boat.Sim;
+        var fire = camper.fire.transform.position;
+        var at = boat.transform.position;
+        float Deep() => sim.At.y - sim.Ground(sim.At);
+        Stand(fire + (at - fire).normalized * 2, at); Play(1); Tell($"by the fire, {(at - fire).magnitude:0} m from the boat"); Shot(shot + "1-camp"); Play(8);
+        Walk(at, 2.4f); Look(at + Vector3.up * 0.2f);
+        Until(() => line.Contains("타기"), 10); Play(1); Tell("at the boat");
+        Play(0.1f, true); Until(() => rower.Aboard, 16); Tell("at the oars"); Play(1.5f); Shot(shot + "2-oars"); Play(9);
+        var out_ = sim.At + boat.transform.forward * 200;
+        Row(out_, () => Deep() > 3, 120); Tell("3 m of water"); Play(0.5f); Row(out_, () => false, 25); Tell("oars let go"); Play(1);
+        if (!Until(() => line.Contains("노 거두고"), 25)) { Tell("nobody says how to stop: backs water"); drive = -1; Play(2); drive = 0; Until(() => line.Contains("노 거두고"), 20); }
+        Play(1.2f); Play(0.1f, true); Tell("oars in"); Play(9);
+        walker.Pitch = 5; Play(12); Tell("sits there"); Shot(shot + "3-idle");
+        if (Until(() => line.Contains("닻 내리기"), 15)) { Play(0.1f, true); Play(3); Tell("anchor down"); } Play(12);
+        walker.Pitch = 0; Cast(); Tell("cast"); Play(20);
+        angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 60); Play(0.2f); angler.Reel = false; Tell("line in, wants to go home"); Play(20);
+        Look(fire); Play(0.5f); Shot(shot + "4-back");
+        drive = 1; Play(0.2f); drive = 0; Play(1);
+        if (line.Contains("줄이 나가")) { Tell("the line is still out: winds on"); angler.Reel = true; Until(() => angler.Sim.LineLength < 0.6f, 20); angler.Reel = false; drive = 1; Play(0.2f); drive = 0; }
+        Until(() => boat.Stowed == 0, 12); Tell("at the oars again");
+        Row(fire, () => line.Contains("내리기") || sim.Aground > 0.05f, 240); Tell("at the shore"); Play(1); Shot(shot + "5-shore");
+        if (Until(() => line.Contains("내리기"), 15)) { Play(0.1f, true); Until(() => !Rower.Under && !rower.Busy, 12); } Tell("ashore"); Play(20);
+        (rower, Settings.Now.guide) = (null, 2);
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// Whether one can walk from up there to the foot, half a metre at a time and never down more than a knee, and which way.
+    static void WayDown(Transform cliff, string what, Vector3 from)
+    {
+        const float Cell = 0.5f;
+        var foot = cliff.position + cliff.forward * 6;
+        bool Ground(Vector2Int c, float near, out Vector3 at)
+        {
+            var over = from + new Vector3(c.x * Cell, 0, c.y * Cell);
+            over.y = near + 1.2f;
+            bool hit = Physics.Raycast(over, Vector3.down, out var h, 2.2f, ~0, QueryTriggerInteraction.Ignore) && h.normal.y > 0.66f;
+            at = h.point;
+            return hit && at.y - near is > -0.6f and < 0.4f;
+        }
+        if (Physics.Raycast(from + Vector3.up * 3, Vector3.down, out var under, 6)) from = under.point;
+        if (!Ground(default, from.y, out var start)) { Debug.Log($"WALK way down from {what}: nothing to stand on at {from}"); return; }
+        var seen = new System.Collections.Generic.Dictionary<Vector2Int, (Vector3 at, Vector2Int before)> { [default] = (start, default) };
+        var open = new System.Collections.Generic.Queue<Vector2Int>(new[] { default(Vector2Int) });
+        while (open.Count > 0)
+        {
+            var c = open.Dequeue();
+            var at = seen[c].at;
+            if (new Vector2(at.x - foot.x, at.z - foot.z).magnitude < 2 && at.y < foot.y + 1.5f)
+            {
+                float far = 0, side = 0;
+                for (var b = c; b != default; b = seen[b].before) { far += Vector3.Distance(seen[b].at, seen[seen[b].before].at); float r = Vector3.Dot(seen[b].at - cliff.position, -cliff.right); if (Mathf.Abs(r) > Mathf.Abs(side)) side = r; }
+                Debug.Log($"WALK way down from {what}: {far:0} m, round by {side:0} m to the {(side > 0 ? "right" : "left")} as the climber sees it");
+                return;
+            }
+            foreach (var d in new[] { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right })
+                if ((c + d).magnitude < 90 && !seen.ContainsKey(c + d) && Ground(c + d, at.y, out var next)) { seen[c + d] = (next, c); open.Enqueue(c + d); }
+        }
+        Debug.Log($"WALK way down from {what}: NONE, {seen.Count} places reached, the lowest {seen.Values.Min(v => v.at.y) - cliff.position.y:0.0} m up");
+    }
+
+    static Climber climber;
+    static void Hang(float seconds, ClimbInput input = default)
+    {
+        for (float t = 0; t < seconds; t += Dt, clock += Dt)
+        {
+            climber.Tick(Dt, input);
+            falls.Tick(Dt);
+            hands.Draw(Dt);
+            guide.Step(Dt);
+            if (Words && Words.enabled) Words.Tick(Dt);
+            Follow();
+        }
+    }
+    static Falls falls;
+
+    /// Looks at a hold, the button held, and lets go.
+    static void Reach(int hand, Vector3 at, float rise = 0)
+    {
+        for (float t = 0; t < 0.9f && climber.Climbing; t += Dt)
+        {
+            var want = Quaternion.LookRotation(at - cam.transform.position).eulerAngles;
+            var now = cam.transform.eulerAngles;
+            climber.Turn(new Vector2(Mathf.DeltaAngle(now.y, want.y), -Mathf.DeltaAngle(now.x, want.x)) * 0.2f);
+            Hang(Dt * 0.5f, new ClimbInput { Left = hand == 0, Right = hand == 1, Rise = rise });
+        }
+        Hang(0.7f, new ClimbInput { Rise = rise * 0.4f });
+    }
+
+    /// Onto the rock where the chalk begins, and the holds it shows from there.
+    static System.Collections.Generic.List<(int hand, Hold hold)> Up(Transform cliff)
+    {
+        for (float right = -0.6f; right < 2.2f; right += 0.15f)
+        {
+            if (!ClimbRoute.Start(cliff, right, 0, out var first) || !Foot(cliff, right)) continue;
+            var way = ClimbRoute.Find(cliff, first[0].Point, first[1].Point, 1.2f, 4.75f);
+            if (way.Count > 0 && climber.Take()) return way;
+        }
+        return new();
+    }
+
+    /// The eyes on something, at once.
+    static void Glance(Vector3 at)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            Vector3 want = Quaternion.LookRotation(at - cam.transform.position).eulerAngles, now = cam.transform.eulerAngles;
+            climber.Turn(new Vector2(Mathf.DeltaAngle(now.y, want.y), -Mathf.DeltaAngle(now.x, want.x)));
+            Hang(0.2f);
+        }
+    }
+
+    static void Hangs(string what)
+    {
+        var l = climber.Sim.Limbs;
+        Debug.Log($"WALK step {clock,6:0.0} s: {what}; {climber.Sim.State}, feet {player.transform.position.y - GameObject.Find("Practice cliff").transform.position.y:0.0} m up, arms {l[0].Strength:0.00} {l[1].Strength:0.00}, strain {l[0].Strain:0.0} {l[1].Strain:0.0}");
+    }
+
+    /// Before the rock at its foot, an arm's length off; false where there is none.
+    static bool Foot(Transform cliff, float right)
+    {
+        for (float near = 6; near > -6; near -= 0.05f)
+        {
+            var chest = cliff.TransformPoint(new Vector3(-right, 1.5f, near));
+            if (!Physics.Raycast(chest, -cliff.forward, out var wall, 0.75f)) continue;
+            if (!Physics.Raycast(chest, Vector3.down, out var floor, 3)) return false;
+            player.transform.position = floor.point;
+            Look(wall.point + Vector3.up * 0.15f);
+            return true;
+        }
+        return false;
+    }
+
+    static void OnWall(float hour, int guided, string shot)
+    {
+        Ready(hour, guided);
+        (climber, falls) = (player.GetComponent<Climber>(), player.GetComponent<Falls>());
+        climber.bot = true;
+        foreach (var part in new MonoBehaviour[] { falls, climber, player.GetComponent<StandInLegs>() })
+            foreach (var call in new[] { "Awake", "OnEnable", "Start" }) part.GetType().GetMethod(call, BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(part, null);
+        climber.Sim.Happened += (e, at, s) => { if (e is ClimbEvent.Slip or ClimbEvent.Bump) Debug.Log($"WALK {clock:0.0} s {e} {s:0.0}"); };
+        var cliff = GameObject.Find("Practice cliff").transform;
+        if (!cliff.Find("Chalk")) ChalkBuilder.Add(cliff.gameObject);
+        foreach (var (what, up, into) in new[] { ("the top", 10.6f, 6f), ("the ledge", 4.5f, 2.6f) }) WayDown(cliff, what, cliff.position + Vector3.up * up - cliff.forward * into);
+        Stand(cliff.position + cliff.forward * 8, cliff.position + Vector3.up * 3); Play(1); Shot(shot + "1-cliff");
+        void Drawn(string name) { player.GetComponent<StandInLegs>().Draw(); Shot(shot + name); }
+        var way = Up(cliff);
+        Hangs($"on the wall, {way.Count} holds to the ledge"); Hang(1.5f); Hang(18); Hangs("hangs there, does nothing");
+        Glance(way[0].hold.Point); Drawn("2-hold");
+        // By the chalk and the words: a hand, then W, then the next hand.
+        int n = 0;
+        foreach (var (hand, hold) in way)
+        {
+            if (!climber.Climbing || climber.Sim.State != ClimbState.OnWall || n == 7) break;
+            if (Hint.Told("climb hand")) Hang(0.5f, new ClimbInput { Rise = 1 });
+            Reach(hand, hold.Point, Hint.Told("climb hand") ? 1 : 0);
+            if (n++ == 3) Drawn("3-up");
+            Hangs($"move {n}, {(climber.Sim.Limbs[hand].At - hold.Point).magnitude * 100:0} cm off");
+        }
+        Hang(24); Hangs("rests");
+        // The arms give out: how long until they are fresh?
+        if (climber.Climbing) { foreach (var l in climber.Sim.Limbs) l.Strength = 0.45f; Hang(3); foreach (var l in climber.Sim.Limbs) l.Strength = 0.25f; Hang(1); Drawn("4-tired"); Hang(16); Hangs("after resting"); Hang(10); }
+        // Both hands at once, as one does who does not know.
+        if (climber.Climbing) { Hang(1.5f, new ClimbInput { Left = true, Right = true }); Hangs("both hands off"); }
+        if (climber.Climbing) { Hang(1); Hang(Dt * 0.5f, new ClimbInput { Let = true }); Hangs("let go"); }
+        Hang(12); Hangs("after the fall");
+        // Again, and down.
+        way = Up(cliff);
+        Hang(1);
+        for (int i = 0; i < 4 && climber.Climbing; i++) { Hang(0.5f, new ClimbInput { Rise = 1 }); Reach(way[i].hand, way[i].hold.Point, 1); }
+        Hangs("wants to come down"); Hang(24);
+        for (int i = 3; i >= 0 && climber.Climbing; i--)
+        {
+            Hang(1, new ClimbInput { Rise = -1 });
+            if (line.Contains("내려서기")) break;
+            Reach(way[i].hand, climber.Sim.Shoulder(way[i].hand, climber.Sim.Hips) - climber.Sim.Out * 0.3f - Vector3.up * 0.1f, -1);
+        }
+        Hang(1); Hangs("low"); Drawn("5-low"); climber.Sim.StepOff(); Hang(6); Hangs("down");
+        Settings.Now.guide = 2;
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+}

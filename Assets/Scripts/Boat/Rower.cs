@@ -15,10 +15,10 @@ public class Rower : Chore
     const float Sole = -0.06f, Stoop = 1.02f, Deep = -0.55f; // Deep: how far down the bottom may be where one gets out
 
     Act act;
-    float t, offered, resting, yawWas, looked, steer;
+    float t, offered, resting, let, yawWas, looked, steer;
     Vector3 from, way, shore;       // where the eye came from; level, the way the boat is pushed; where the feet go
     float stand, kick;              // how high the eye was over the feet
-    bool ashore, oarsIn = true;
+    bool ashore, rowed, oarsIn = true; // rowed: since the oars were taken; let: seconds the oars have been let be, resting: and the boat hardly moves
     Quaternion tilt = Quaternion.identity;
     Transform rail;                 // what the hands lie on while pushing
     HandHold[] onRail, onOars;
@@ -51,10 +51,11 @@ public class Rower : Chore
         switch (act)
         {
             case Act.None: return Is(spot, CampSpot.Kind.Boat) ? boat.Sim.Aground > 0 ? "E  배 밀고 타기" : "E  배 타기" : "";
-            case Act.Row: return ashore && (resting > 0.3f || boat.Sim.Aground > 0) ? "E  내리기" : resting > 2.5f && resting < 8 ? "E  노 거두고 낚시하기" : "";
+            // Just got in, nobody wants out again: the words on the oars stood behind it.
+            case Act.Row: return ashore && (rowed || t > 12) && (resting > 0.3f || boat.Sim.Aground > 0) ? "E  내리기" : let > 2.5f && (let < 14 || !Hint.Told("boatrod")) && !(ashore && !rowed) ? "E  노 거두고 낚시하기" : "";
             // Out of the way of the float after a moment; a look down at the oars brings it back.
-            // With an anchor aboard, E looking ahead is the anchor's; the oars are W, or E looking down at them: one E at a time.
-            case Act.Idle: return !(TryGetComponent<Anchoring>(out var anchor) && anchor.Moving) && Loose && (offered > 0 && !anchor || walker.Pitch > 32) ? "E  노 잡기" : "";
+            // With an anchor aboard, E looking ahead is the anchor's; the oars are W, or E looking down at them: one E at a time. The eyes are down there still when it has just been let go: then not a word of oars.
+            case Act.Idle: return !(TryGetComponent<Anchoring>(out var anchor) && anchor.Moving) && Loose && boat.Sim.Anchor == null && (offered > 0 && !anchor || walker.Pitch > 32) ? "E  노 잡기" : "";
             default: return "";
         }
     }
@@ -69,7 +70,7 @@ public class Rower : Chore
 
     /// No fish and no line out: the rod can be put down.
     /// Or a lure caught somewhere: it may be rowed round, the rod laid across the thwart.
-    bool Loose => !angler || angler.Sim == null || angler.Sim.Stuck || angler.Sim.Fish == FishState.None && (angler.Sim.LineLength < 1.2f || angler.Sim.LineBroken) && !angler.Kneeling && !angler.Fighting;
+    bool Loose => !angler || angler.Sim == null || angler.Sim.Stuck || angler.Sim.Fish is FishState.None or FishState.Leaving && (angler.Sim.LineLength < 1.2f || angler.Sim.LineBroken) && !angler.Kneeling && !angler.Fighting;
 
     /// W takes the oars again: not with the pouch open or a bait between the fingers.
     bool CanRow => Loose && !walker.HandsFull && camper.HandsFree;
@@ -80,7 +81,7 @@ public class Rower : Chore
     /// How far the body leans after the hand that has the anchor, in the boat's space.
     [System.NonSerialized] public Vector3 Leaning;
 
-    void TakeOars() { oarsIn = false; resting = 0; Go(Act.Row); Hint.Once("row", "W S  노 젓기      A D  돌기"); }
+    void TakeOars() { oarsIn = rowed = false; resting = let = 0; Go(Act.Row); Hint.Once("row", "W  앞으로   A D  돌기   S  멈추기, 뒤로"); }
 
     void Go(Act next) => (act, t) = (next, 0);
 
@@ -93,9 +94,11 @@ public class Rower : Chore
             for (int i = 0; i < 2; i++) { onOars[i].Closed = Mathf.InverseLerp(0.9f, 0.45f, boat.Stowed); if (onOars[i].Closed > 0) camper.Held[i] = onOars[i]; }
     }
 
-    void LateUpdate()
+    void LateUpdate() => Move(Mathf.Min(Time.deltaTime, 0.1f), Axis(Key.W, Key.S), Axis(Key.D, Key.A));
+
+    /// Also called by the checks, which have no frames and no keys.
+    public void Move(float dt, float drive, float turn)
     {
-        float dt = Mathf.Min(Time.deltaTime, 0.1f);
         if (dt <= 0 || !boat || rail == null) return;
         if (act == Act.None)
         {
@@ -114,8 +117,8 @@ public class Rower : Chore
             case Act.Walk: Haul(dt); if (t > 1) Go(Act.Push); break;
             case Act.Push: Push(dt); break;
             case Act.Climb: Climb(dt); break;
-            case Act.Row: Steer(dt); Sit(dt); break;
-            case Act.Idle: Wait(dt); Sit(dt); break;
+            case Act.Row: Steer(dt, drive, turn); Sit(dt); break;
+            case Act.Idle: Wait(dt, drive); Sit(dt); break;
             case Act.Leave: Step(dt); break;
             case Act.Draw: Draw(dt); break;
         }
@@ -209,23 +212,28 @@ public class Rower : Chore
 
     static float Axis(Key plus, Key minus) => Cursor.lockState != CursorLockMode.Locked ? 0 : Controls.Axis(plus, minus);
 
-    void Steer(float dt)
+    void Steer(float dt, float drive, float turn)
     {
-        float drive = walker.HandsFull ? 0 : Axis(Key.W, Key.S), turn = walker.HandsFull ? 0 : Axis(Key.D, Key.A);
-        if (boat.Stowed > 0) drive = turn = 0;
+        if (walker.HandsFull || boat.Stowed > 0) drive = turn = 0;
         // Turning on the spot: one oar ahead, the other astern. Under way the inner oar rests.
         if (drive == 0) boat.Sim.Row(0.8f * turn, -0.8f * turn);
         else boat.Sim.Row(Mathf.Clamp(drive + turn, -1, 1), Mathf.Clamp(drive - turn, -1, 1));
+        rowed |= drive != 0;
+        let = drive == 0 && turn == 0 ? let + dt : 0;
         resting = drive == 0 && turn == 0 && Mathf.Abs(boat.Sim.Speed) < 0.6f ? resting + dt : 0;
         if ((steer -= dt) > 0) return;
         steer = 0.25f;
         ashore = boat.Sim.Velocity.magnitude < 0.9f && Landing(out _);
     }
 
-    void Wait(float dt)
+    void Wait(float dt, float drive)
     {
         offered -= dt;
-        if (CanRow && Axis(Key.W, Key.S) != 0 && !Moored) TakeOars();
+        // Wound right in with a fish still about the float: whoever wants to row lifts it out, and the fish goes. W did nothing for minutes, as the next one came.
+        if (drive != 0 && angler && angler.Sim is { Fish: FishState.Approaching or FishState.Nibbling, LineLength: < 1.2f }) { angler.Sim.Strike(); Hint.Say("찌를 걷어 올리니 맴돌던 물고기가 돌아섰다"); }
+        if (CanRow && drive != 0 && !Moored) TakeOars();
+        else if (drive != 0 && let > 0 && !Loose && !angler.Engaged) Hint.Say("줄이 나가 있다. 오른쪽 버튼으로 끝까지 감으면 노를 잡을 수 있습니다");
+        let = drive == 0 ? let + dt : 0;
         // A fish on the line draws the boat after it.
         var sim = angler ? angler.Sim : null;
         boat.Sim.Pull = Vector3.zero;

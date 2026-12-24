@@ -180,17 +180,23 @@ public partial class Guide : MonoBehaviour
     /// Loaded for 0.4, 0.8 and 1.3 s the 3.7 m float rod lays its float 18, 26 and 31 m out: Fishable asks from 23 to 31. Before the tent fish come from about 22 m on; where half a cast is enough the bank lies 44 m away.
     Vector3? Bank()
     {
-        var from = Flat(camp - transform.position).magnitude < 150 ? camp : transform.position;
+        bool tent = Flat(camp - transform.position).magnitude < 150;
+        var from = tent ? camp : transform.position;
         for (float r = 0; r < 160; r += 2)
             for (int i = 0; i < 32; i++)
             {
-                var p = from + Quaternion.Euler(0, i * 11.25f, 0) * Vector3.forward * r;
+                var on = Quaternion.Euler(0, i * 11.25f, 0) * Vector3.forward;
+                var p = from + on * r;
                 float h = Height(p);
                 if (h < 0.03f || h > 0.8f) continue; // dry feet, as PlacesBuilder.Stands
-                for (int k = 0; k < 16; k++) if (Fishable(p, Quaternion.Euler(0, k * 22.5f, 0) * Vector3.forward)) return new Vector3(p.x, Mathf.Max(h, 0), p.z);
+                if (tent) { if (Clear(on) && Fishable(p, on)) return new Vector3(p.x, Mathf.Max(h, 0), p.z); }
+                else for (int k = 0; k < 16; k++) if (Fishable(p, Quaternion.Euler(0, k * 22.5f, 0) * Vector3.forward)) return new Vector3(p.x, Mathf.Max(h, 0), p.z);
             }
         return null;
     }
+
+    /// Who walks to the water from the tent throws straight on. On the first evening that was into the sun and its glitter, where nobody finds a float.
+    public static bool Clear(Vector3 on) => Vector3.Angle(on, Vector3.ProjectOnPlane(Day.ToSun(Day.Start), Vector3.up)) > 35;
 
     /// Deep enough under the boat for something to bite now.
     bool Over(Vector3 p) => Species.Bites(new global::Spot { waters = Waters.Lake, depth = -Height(p), hour = Day.Hour, clock = Save.Clock() });

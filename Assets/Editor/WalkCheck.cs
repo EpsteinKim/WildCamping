@@ -377,6 +377,52 @@ public static partial class WalkCheck
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
+    /// What the first look shows, guide off: by night, half an hour earlier and later, and turned to where one fishes. Tools/unity.sh WalkCheck.FirstView "WALKED".
+    public static void FirstView()
+    {
+        (W, H) = (2560, 1440);
+        Settings.Now.guide = 0; // in memory only
+        Begin(Day.Start);
+        Play(1);
+        Vector3 at = player.transform.position, bank = guide.Where(Goals.Bank).Value;
+        void Lies(string what, Vector3 p) { var d = p - at; Debug.Log($"WALK view {what}: {new Vector2(d.x, d.z).magnitude:0} m, {Vector3.SignedAngle(player.transform.forward, new Vector3(d.x, 0, d.z), Vector3.up):0} degrees from the first look, {p}"); }
+        Lies("bank", bank); Lies("sun", at + Day.ToSun(Day.Start) * 100);
+        foreach (var name in new[] { "Forked stick", "Stringer stake", "Blanket", "camp_lantern" }) foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)) if (t.name == name) Lies(name, t.position);
+        Lies("boat", guide.Where(Goals.Boat).Value); Lies("fire", camper.fire.transform.position);
+        var first = player.transform.rotation;
+        void Look(float hour, float turn, string name) { Object.FindAnyObjectByType<Day>().Show(hour); player.transform.rotation = first * Quaternion.Euler(0, turn, 0); Play(4); Shot(name); }
+        Look(Day.Start - 0.5f, 0, "v1-earlier"); Look(Day.Start + 0.5f, 0, "v2-later"); Look(Day.Start, -30, "v3-turned"); Look(21, 0, "v4-night");
+        Settings.Now.guide = 2;
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// The float after a throw of a second from the bank the guide names, as one stands there who has walked on straight from the tent: old bank, new bank, new at half past six and at 21:00. And all banks near by from which that finds fish. Tools/unity.sh WalkCheck.FirstFloat "WALKED".
+    public static void FirstFloat()
+    {
+        (W, H) = (2560, 1440);
+        Begin(Day.Start);
+        Play(1);
+        Vector3 first = player.transform.forward, camp = (Vector3)Of(guide, "camp"), sun = Vector3.ProjectOnPlane(Day.ToSun(Day.Start), Vector3.up), boat = guide.Where(Goals.Boat).Value;
+        var fishable = typeof(Guide).GetMethod("Fishable", BindingFlags.NonPublic | BindingFlags.Instance);
+        for (float r = 8; r < 60; r += 2) for (int i = 0; i < 32; i++)
+        {
+            var over = Quaternion.Euler(0, i * 11.25f, 0) * Vector3.forward; var p = camp + over * r; p.y = ground.SampleHeight(p) + ground.transform.position.y;
+            if (p.y is > 0.03f and < 0.8f && (bool)fishable.Invoke(guide, new object[] { p, over })) Debug.Log($"WALK bank {r} m at {Vector3.SignedAngle(first, over, Vector3.up):0} of the first look, {Vector3.Angle(sun, over):0} off the sun, {Vector3.Distance(p, boat):0} m from the boat, {p}");
+        }
+        Known();
+        void Throw(Vector3 bank, float hour, string name)
+        {
+            Object.FindAnyObjectByType<Day>().Show(hour);
+            angler.TakeUp(Tackle.Lure, true); angler.TakeUp(Tackle.Float, true);
+            Stand(bank, bank + Vector3.ProjectOnPlane(bank - camp, Vector3.up).normalized * 20); Play(3); Cast(); Soon(99); Play(5);
+            Debug.Log($"WALK {name}: float {Vector3.Distance(angler.Sim.FloatPosition, player.transform.position):0} m off, {Vector3.Angle(Vector3.ProjectOnPlane(angler.Sim.FloatPosition - player.transform.position, Vector3.up), Vector3.ProjectOnPlane(Day.ToSun(hour), Vector3.up)):0} degrees beside the sun");
+            Shot(name);
+        }
+        var old = new Vector3(1015.35f, 0.21f, 63.51f);
+        Throw(old, Day.Start, "g1-old"); Throw(guide.Where(Goals.Bank).Value, Day.Start, "g2-new"); Throw(guide.Where(Goals.Bank).Value, 18.5f, "g3-later"); Throw(guide.Where(Goals.Bank).Value, 21, "g4-night");
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
     public static void FirstFish()
     {
         (W, H) = (2560, 1440);
@@ -639,6 +685,19 @@ public static partial class WalkCheck
     }
 
     static void Must(bool so, string what) => Debug.Log($"WALK {(so ? "OK" : "WRONG")}: {what}");
+
+    /// The lure thrown a few steps over the brook's first pool, every 0.1 s from the eye, from the release on: small pictures d-00 to d-11. Tools/unity.sh WalkCheck.Drops "WALKED".
+    public static void Drops()
+    {
+        Begin(17);
+        Known(); Keep("rod");
+        var (_, from, to) = Pool()[0];
+        angler.TakeUp(Tackle.Lure, true); Stand(from, to); Play(2); Soon(99);
+        angler.Hold = true; Play(0.2f); angler.Hold = false;
+        (W, H) = (960, 540);
+        for (int i = 0; i < 12; i++) { Shot($"d-{i:00}"); Debug.Log($"WALK drop {i * 0.1f:0.0} s: line {angler.Sim.LineLength:0.0} m, float at {angler.Sim.FloatPosition}, over the water {angler.Sim.FloatPosition.y - WaterLevel.Still(angler.Sim.FloatPosition):0.00} m, splashed {Is("splashed")}"); Play(0.1f); }
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
 
     /// Lure and float thrown at the brook's first pool with a tap of 0.2 and of 0.3 s, from its lower end and from the stones beside it: where they come down, whether they hang and after how long, what is said, and can they be thrown
     /// again. Then the lure twelve times more, wound in at once as the words say, and one left lying on the bed. Tools/unity.sh WalkCheck.Stones "WALKED".

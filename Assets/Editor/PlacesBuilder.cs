@@ -750,7 +750,7 @@ public static class PlacesBuilder
     /// Where one stands to fish, the water before one's feet, and the path that leads by: the shore below the tent (Guide.Bank finds the same), the first deep still pool of the brook, and the pool under the fall, beside where it runs out.
     static (string name, Vector2 at, Vector2 water, string from)[] Stands(Vector2 camp)
     {
-        // The same shore Guide.Bank marks, looked for in the same order and by the same rule: from there a cast of about a second lands where fish come. Here too with no tree before it, and along the middle of the ways that will do.
+        // The same shore Guide.Bank marks, looked for in the same order and by the same rule: from there a cast of about a second lands where fish come. Here too with no tree before it.
         (Vector2 at, Vector2 over)? lake = null;
         for (float r = 0; r < 160 && lake == null; r += 2)
             for (int i = 0; i < 32 && lake == null; i++)
@@ -760,8 +760,7 @@ public static class PlacesBuilder
                 bool Good(float turn) => Y(p.x + Way(turn).x * 4, p.y + Way(turn).y * 4) < -0.1f
                     && new[] { -20, 0, 20 }.All(t => new[] { 23, 27, 31 }.All(far => Species.Bites(new global::Spot { waters = Waters.Lake, depth = -Y(p.x + Way(turn + t).x * far, p.y + Way(turn + t).y * far), hour = 12 })))
                     && !trees.Any(t => Flat(At(t)) - p is var o && Vector2.Dot(o, Way(turn)) is > -2 and < 16 && Mathf.Abs(o.x * Way(turn).y - o.y * Way(turn).x) < 4);
-                var good = Enumerable.Range(0, 16).Select(k => k * 22.5f).Where(Good).ToArray();
-                if (good.Length > 0) lake = (p, Way(good[good.Length / 2]));
+                if (Guide.Clear(new Vector3(Way(i * 11.25f).x, 0, Way(i * 11.25f).y)) && Good(i * 11.25f)) lake = (p, Way(i * 11.25f));
             }
         static Vector2 Way(float turn) => new(Mathf.Sin(turn * Mathf.Deg2Rad), Mathf.Cos(turn * Mathf.Deg2Rad));
         if (lake is not { } shore) throw new System.Exception("no shore to fish from near the tent");

@@ -67,7 +67,7 @@ Shader "WildCamping/Veil"
                 float rain = 0, here = Tongue(dot(eye.xz, float2(-_Wind.y, _Wind.x)));
                 if (until > from)
                 {
-                    const int steps = 10;
+                    const int steps = 9;
                     float before = 0;
                     for (int i = 0; i < steps; i++)
                     {
@@ -96,19 +96,21 @@ Shader "WildCamping/Veil"
                 // The cloud that rains has a low dark base with a torn edge, seen over the hills long before the first drop. What falls under it hangs paler, but in its shade.
                 // Over that base its body stands up to 2 km high, paler towards the top: without it the base ended against the bright sky like a far hill.
                 // The lake mirrors it. Whoever stands in the rain has one grey above, thicker in places.
-                bool open = depth == UNITY_RAW_FAR_CLIP_VALUE, sky = open && !onLake;
-                float2 above = eye.xz + v.xz * (open || onLake ? lerp(Base, Ceiling, within) / max(abs(v.y), 0.05) : len);
+                bool open = depth == UNITY_RAW_FAR_CLIP_VALUE, sky = open && !onLake, clouds = open || onLake;
+                float2 above = eye.xz + v.xz * (clouds ? lerp(Base, Ceiling, within) / max(abs(v.y), 0.05) : len);
                 float since = _Spell.x - (dot(above, _Wind.xy) - CampAlong) / Pace, face = (front - along) / step_; // the way to the body's face
-                float rise = sky && since < 0 && face > 0 ? max(0, v.y * face - Base) / 1000 : 0;
+                float rise = clouds && since < 0 && face > 0 ? max(0, abs(v.y) * face - Base) / 1000 : 0;
                 if (rise > 0) above = eye.xz + v.xz * face;
                 // Longer along the wind: evenly lumpy, it was streaks of smoke one over the other when seen from far.
                 float2 spread = above / lerp(4500, 9000, within);
                 spread -= _Wind.xy * dot(spread, _Wind.xy) * 0.65 * (1 - within);
-                float lump = sky ? Grain(float3(spread - _Spell.x * 0.15, 0.4 + 0.5 * rise)) - 0.5 : 0;
-                float dark = max(Ease(-0.4, -0.05, since + 0.1 * lump), rise > 0 ? Ease(1.25, 0.8, rise - 2 * lump) : 0) * Ease(-0.2, 0.5, _Spell.y - since) * comes * (1 - within) * saturate(2 * _Spell.z);
+                float lump = 0;
+                // Two finer ones for its torn edge and the grain of its base: with the large alone it was rubbed ink.
+                UNITY_BRANCH if (clouds) lump = Grain(float3(spread - _Spell.x * 0.15, 0.4 + 0.5 * rise)) - 0.5 + 0.5 * (Grain(float3(above / 1800 - _Spell.x * 0.4, 0.7 + 1.2 * rise)) - 0.5) + 0.3 * (Grain(float3(above / 650 - _Spell.x, 0.2 + 3 * rise)) - 0.5);
+                float dark = max(Ease(-0.4, -0.05, since + 0.1 * lump), rise > 0 ? Ease(1.25, 0.8, rise - 2 * lump) : 0) * Ease(-0.2, 0.5, _Spell.y - since + 1.5 * lump) * comes * (1 - within) * saturate(2 * _Spell.z);
                 grey += lit * (1 - 0.8 * dark);
                 grey *= (1 - 0.22 * smoothstep(0.05, 0.4, v.y) * lump * within) * (1 - 0.35 * dark);
-                float4 sum = sky ? float4(Luminance(grey) * float3(0.88, 1, 1.17) * (0.7 - 0.9 * lump) * (1 + 0.9 * saturate(rise)), 1) * 0.92 * dark : onLake ? float4(0, 0, 0, 0.5 * dark * Pow4(1 + v.y)) : 0;
+                float4 sum = sky ? float4(Luminance(grey) * float3(0.88, 1, 1.17) * (0.72 - 0.6 * lump) * (1 + 0.9 * saturate(rise)), 1) * 0.92 * dark : onLake ? float4(0, 0, 0, (0.55 - 0.7 * lump) * dark * Pow4(1 + v.y) * Ease(0.06, 0.25, -v.y)) : 0; // lower down the water mirrors the hills: there the far end of the cloud drew a line across the lake
                 sum = float4(grey * (1 - thin), 1 - thin) + sum * thin;
                 // Water beaten by drops is dull: far off it has the grey of the rain above it, where its mirror (Rings.hlsl) knows only the brown cloud without this curtain.
                 float dull = onLake ? 0.5 * sqrt(saturate(_Rain.x)) * smoothstep(8, 24, len) : 0;

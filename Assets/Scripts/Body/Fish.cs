@@ -131,7 +131,14 @@ public class Fish : MonoBehaviour
         Veil(veil, shownBrown, bottom);
     }
 
-    Color tint = Color.white;
+    Color tint = Color.white, tone = Color.white;
+
+    /// No two of a kind have the same colour: some are darker or lighter, some browner or greyer, by the ground they live over. `n` runs from 0 to 1.
+    static Color Tone(float n)
+    {
+        float light = Mathf.Lerp(0.84f, 1.1f, n), warm = Mathf.Lerp(-0.05f, 0.05f, Mathf.Repeat(n * 7.3f, 1));
+        return new Color(light * (1 + warm), light, light * (1 - 1.4f * warm));
+    }
     Color[] colours;
     float veil, shownVeil = -1, bottom = 9;
     // What a fish lost in glare or dusk takes on: over the deep the water itself; in the clear shallows the stones it lies over, so that it
@@ -150,7 +157,7 @@ public class Fish : MonoBehaviour
         (shownVeil, shownBrown, this.bottom) = (hidden, brown, bottom);
         Own();
         var into = Color.Lerp(Color.Lerp(Bed, Water, Mathf.InverseLerp(1.2f, 3, bottom)), Muddy, Mathf.Clamp01(brown * 1.5f));
-        for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint, into, hidden));
+        for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint * tone, into, hidden));
     }
     static readonly Color Muddy = new(0.13f, 0.09f, 0.045f);
     float shownBrown;
@@ -173,10 +180,12 @@ public class Fish : MonoBehaviour
     {
         Bind();
         transform.localScale = Vector3.one * (lengthAtKg * Mathf.Pow(kg, 1 / 3f));
+        float one = Mathf.Repeat(Mathf.Round(kg * 10000) * 0.618034f, 1); // from its weight, so that on the line, in the hand and on the stringer it is the same fish
+        tone = Tone(one);
+        Dye(tint);
         if (dress)
         {
-            Own();
-            bool bright = Mathf.Repeat(Mathf.Round(kg * 10000) * 0.618034f, 1) < 0.12f; // from its weight, so that on the line, in the hand and on the stringer it is the same fish
+            bool bright = one < 0.12f;
             for (int i = 0; i < skins.Length; i++) skins[i].SetTexture("_BaseColorMap", bright ? dress : plain[i]);
         }
         (Life, hanging, moved, Tired, leaveLeft, Current) = (1, false, false, 0, 0, Vector3.zero);

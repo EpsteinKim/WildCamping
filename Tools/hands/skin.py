@@ -59,8 +59,8 @@ rat=rat*(1-.35*np.clip(sum(spot(J[n][1]+np.array((0,0,1))*.006,.011) for n in F)
 # ---- colour, linear-ish mixing in sRGB values
 def C(*c): return np.array(c,np.float32)/255
 def mix(a,b,t): return a+(b-a)*t[...,None]
-back_,palm_,pink,vein=C(185,143,121),C(201,147,127),C(200,111,95),C(158,142,136)
-col=mix(np.broadcast_to(palm_,pos.shape),back_,seam); col=mix(col,pink,np.clip((0.50*kn*seam+.36*tips+.34*pads*(1-seam))*(1+.35*noise(.0032,61)),0,.7)); col=col*(1+.022*noise(.011,1)+.018*noise(.0045,2))[...,None]; col[...,0]*=1+.012*noise(.017,3); col[...,2]*=1+.02*noise(.02,4)
+back_,palm_,pink,vein=C(185,143,121),C(211,159,138),C(200,111,95),C(158,142,136)
+col=mix(np.broadcast_to(palm_,pos.shape),back_,seam); col=mix(col,pink,np.clip((0.60*kn*seam+.58*tips+.42*pads*(1-seam))*(1+.35*noise(.0032,61)),0,.8)); col=col*(1+.022*noise(.011,1)+.018*noise(.0045,2))[...,None]; col[...,0]*=1+.012*noise(.017,3); col[...,2]*=1+.02*noise(.02,4)
 # blood in patches under the skin, paler islands between
 blot=np.clip(noise(.013,62)*.8+noise(.0045,63)*.25,-1,1); col*=1+blot[...,None]*np.array((.010,-.022,-.026),np.float32)
 # veins, low contrast, wandering over the back of the hand
@@ -69,7 +69,7 @@ def path(ps):
     for a,b in zip(ps[:-1],ps[1:]): t=np.clip((xy-a)@(b-a)/((b-a)@(b-a)),0,1); d=np.minimum(d,np.linalg.norm(xy-a-t[...,None]*(b-a),axis=-1))
     return d
 V=[[(-.033,-.083),(-.028,-.062),(-.017,-.042),(-.013,-.012),(-.012,.05)],[(-.011,-.082),(-.013,-.060),(-.017,-.042)],[(.011,-.080),(.009,-.055),(.017,-.032),(.021,.0),(.02,.05)],[(-.011,-.066),(.009,-.052)],[(.034,-.052),(.022,-.026)]]
-vd=np.min([path(v) for v in V],0); vm=np.exp(-(vd/.0023)**2)*np.clip(.75+.6*noise(.011,69),.25,1.1)*seam*ramp(on[...,2],.25,.7); col=mix(col,vein,.30*vm); col=mix(col,C(140,82,68),.38*lines)
+vd=np.min([path(v) for v in V],0); vm=np.exp(-(vd/.0023)**2)*np.clip(.75+.6*noise(.011,69),.25,1.1)*seam*ramp(on[...,2],.25,.7); col=mix(col,vein,.40*vm); col=mix(col,C(140,82,68),.38*lines)
 col=col*np.exp(rat*np.array((.70,.80,.82)))*(1+.0*grey)[...,None]
 d1,d2=cells(.00085,7); log('cells'); line=1-ramp(d2-d1,.02,.22); 
 fr=(rng.random(1)*0)[0]; freck=np.clip(noise(.0022,21)*.6+noise(.006,22)*.6-.62,0,1)*seam; col*= (1-.35*freck)[...,None]*np.array((1,1,1))

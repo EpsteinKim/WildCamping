@@ -161,7 +161,7 @@ public class Fish : MonoBehaviour
         (shownVeil, shownBrown, this.bottom, shownGleam) = (hidden, brown, bottom, gleam);
         Own();
         var into = Color.Lerp(Color.Lerp(Bed, Water, Mathf.InverseLerp(1.2f, 3, bottom)), Muddy, Mathf.Clamp01(brown * 1.5f));
-        for (int i = 0; i < skins.Length; i++) skins[i].SetColor("_BaseColor", Color.Lerp(colours[i] * tint * tone, into, hidden) * ((thin[i] ? 1 : 1 + gleam) * bears));
+        for (int i = 0; i < skins.Length; i++) { var c = Color.Lerp(colours[i] * tint * tone, into, hidden) * ((thin[i] ? 1 : 1 + gleam) * bears); c.a = 1; skins[i].SetColor("_BaseColor", c); } // the alpha is how much a fin hides
     }
     /// How much of the light of sun and fire it keeps in the hands (Bounce).
     public float Bears
@@ -192,6 +192,17 @@ public class Fish : MonoBehaviour
         colours = skins.Select(m => m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : Color.white).ToArray();
     }
 
+    bool? aired;
+    /// Its fins let through what is behind them: in the water they are drawn before the water, which then lies over them, and out of it after the water, or the bare bed showed in them.
+    void Aired(Vector3 at)
+    {
+        bool now = at.y > WaterLevel.Still(at) + 0.02f;
+        if (now == aired) return;
+        aired = now;
+        Own();
+        for (int i = 0; i < skins.Length; i++) if (thin[i]) skins[i].renderQueue = now ? 3000 : 2750; // HDRP: transparent, and before refraction
+    }
+
     Vector3[] corner;
     float? hooked; // -1 the left corner of the mouth, 1 the right
 
@@ -215,7 +226,7 @@ public class Fish : MonoBehaviour
         if (dress)
         {
             bool bright = one < 0.12f;
-            for (int i = 0; i < skins.Length; i++) skins[i].SetTexture("_BaseColorMap", bright ? dress : plain[i]);
+            for (int i = 0; i < skins.Length; i++) if (!thin[i]) skins[i].SetTexture("_BaseColorMap", bright ? dress : plain[i]);
         }
         (Life, hanging, moved, Tired, leaveLeft, Current) = (1, false, false, 0, 0, Vector3.zero);
         (applied, spinning, rolled, bank, turn, taking) = (0, 0, 0, 0, 0, 0); // the body may have been another fish a moment ago
@@ -249,6 +260,7 @@ public class Fish : MonoBehaviour
     /// In the water with the snout at `at`. `fight` is 0 for calm swimming, 1 for a hooked fish pulling with all it has.
     public void Swim(Vector3 at, float fight, float dt)
     {
+        Aired(at);
         clock += dt;
         if (dry > 0) Wet(dt * 3);
         if (!moved) { (lastAt, lastYaw) = (at, transform.eulerAngles.y); moved = true; }
@@ -407,6 +419,7 @@ public class Fish : MonoBehaviour
             twist += twistSpeed * h;
         }
         lastPivot = at;
+        Aired(com);
         var up = (at - com).normalized;
         var flank = Vector3.ProjectOnPlane(viewer - at, up).normalized;
         // A fish shows the viewer its flank; an eel, which bends from side to side all along, is turned a little to its back: its curves are seen, and the pale belly along the edge.
@@ -424,6 +437,7 @@ public class Fish : MonoBehaviour
             aim[k] = flapSide * effort * (Mathf.Sin(wave - t * along) * swing + Mathf.Sin(wave * 0.5f) * 4) * (writhes ? 1 : 0.55f + 0.45f * Mathf.Sin(t * Mathf.PI)) + (1 - Life) * 1.2f * Mathf.Sin(hung * 0.6f);
             // An eel is never straight: its rear half hooks up towards the wrist, one way and, slowly, the other.
             if (writhes && k == 0) { aim[k] = 0; continue; } // straight inside the fist (about 9 cm round the grip); the curves begin below it
+            if (writhes) aim[k] += 9 * Mathf.Sin(hung * 1.3f + seed - t * 6) * Mathf.Lerp(0.5f, 1, Life); // also at rest, from just below the fist on: hanging straight it was a pole
             if (writhes) aim[k] += (Mathf.Sin(hung * 0.5f + seed) > 0 ? 1 : -1) * Mathf.Lerp(14, 26, Mathf.Abs(Mathf.Sin(hung * 0.5f + seed))) * Mathf.SmoothStep(0, 1, (t - 0.25f) / 0.5f);
         }
         Breathe(dt, Mathf.Lerp(2.2f, 5.5f, Life), (Mathf.Lerp(5, 12, Life) + effort * 5) * gait.flare);
@@ -435,6 +449,7 @@ public class Fish : MonoBehaviour
     public void Carry(Vector3 at, Quaternion lie, float dt, float curl = 0)
     {
         Veil(0);
+        Aired(at);
         Tired = 0;
         if (!hanging) { (hanging, applied, spinning, rolled, bank) = (true, 0, 0, 0, 0); (hung, flap, nextFlap, flapSide) = (0, 0, 1.2f, 1); }
         hung += dt;

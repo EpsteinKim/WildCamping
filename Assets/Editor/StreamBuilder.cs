@@ -252,8 +252,8 @@ public static class StreamBuilder
                     if (Mathf.Abs(local.x) < 20 && local.y < Brook.WallAt(local.x) + 5) Put(Rock, 1);
                 }
                 // Under the gravel that thins out over the bank the meadow begins already, so that its tufts come up between the stones.
-                Put(Pebble, Ease(2.6f + mouth * 5 + fan * 9, 1 + mouth * 3 + fan * 4, off + (patch - 0.5f) * (1.6f + fan * 11)));
-                if (mouth < 0.5f && off is > 0.5f and < 4 && local.y > 30) Put(Grass, 0.75f * Ease(1.2f, 2.3f, off + (patch - 0.5f))); // nearer, tufts stood in the water and the wood's twigs lay across the gravel
+                Put(Pebble, Ease(1.5f + mouth * 5 + fan * 9, 0.1f + mouth * 3 + fan * 4, off + (patch - 0.5f) * (1.6f + fan * 11)));
+                if (mouth < 0.5f && off is > 0.5f and < 4 && local.y > 30) Put(Grass, 0.75f * Ease(1, 2, off + (patch - 0.5f))); // nearer, tufts stood in the water and the wood's twigs lay across the gravel
                 if (local.y < 3 && local.y > -70 && off < 4) Put(Cliff, 0.95f * Ease(3.5f, 1.5f, off));
                 // Litter does not lie on a steep bank.
                 if (off < 14) Put(Cliff, Ease(27, 35, data.GetSteepness((p.x + half) / data.size.x, (p.y + half) / data.size.z)));
@@ -914,9 +914,10 @@ public static class StreamBuilder
             }
             var round = Box(1);
             float size = wide * 2 / (round.size.x + round.size.z), need = (top - y + 0.12f) / (round.size.y * size);
-            size *= Mathf.Clamp(need, 1, 1.35f); // drawn up only, it was a post, its grain in long stripes
-            float flat = Mathf.Clamp(need / Mathf.Clamp(need, 1, 1.35f), tread ? 0.35f : 0.75f, 1.15f);
-            top = Mathf.Max(top - 0.2f, Mathf.Min(top, y - 0.05f + round.size.y * size * flat)); // rather lower than hanging in the air
+            float grown = Mathf.Clamp(need, 1, tread ? 1 : 1.35f); // drawn up only, it was a post, its grain in long stripes
+            size *= grown;
+            float flat = Mathf.Clamp(need / grown, tread ? 0.35f : 0.75f, 1.15f);
+            if (!steep) top = Mathf.Max(top - 0.2f, Mathf.Min(top, y - 0.05f + round.size.y * size * flat)); // rather lower than hanging in the air; in a cascade it gets another under it, and steps keep their height
             put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, top - Box(flat).max.y * size, p.y), turn, new Vector3(size, size * flat, size)), level, p));
             float high = round.size.y * size * flat;
             if (steep && top - high > y + 0.08f) Block(p + along * (wide * 0.15f), wide * 0.95f, top - high * 0.6f, level, along); // it lies on another

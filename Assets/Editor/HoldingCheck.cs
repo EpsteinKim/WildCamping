@@ -1352,8 +1352,8 @@ public static class HoldingCheck
             if (afar)
             {
                 rings.Drop(At(25, 0), 0.9f, 0.4f); rings.Drop(At(25, 0.2f), 1.3f, 0.5f); rings.Drop(At(25, 0.4f), 1.8f, 1); // as Risers does
-                Tick(0.6f); Shot("0.6s", At(25, 0.1f), 65, 24);
-                Tick(0.9f); Shot("1.5s", At(25, 0.1f), 65, 12);
+                Tick(0.5f); Shot("0.5s", At(25, 0.1f), 65, 24);
+                Tick(1); Shot("1.5s", At(25, 0.1f), 65, 12);
                 cam.targetTexture = null;
                 Debug.Log($"HOLDING SEEN {Path.GetFullPath(folder)} rain {sky.Rain:0.00} wind {Wind.Force:0.0}");
                 return;

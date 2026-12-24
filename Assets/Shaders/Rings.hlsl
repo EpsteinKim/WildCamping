@@ -3,6 +3,7 @@
 #ifndef SHADERGRAPH_PREVIEW
 #include "Assets/Shaders/Rain.hlsl"
 #include "Assets/Shaders/LightNet.hlsl"
+#include "Assets/Shaders/LakeRings.hlsl"
 
 // Slope of the rings that drops draw in one layer of cells. Each ring stays inside its own cell, so no neighbours are needed. `wide`: metres a pixel covers.
 // Drops are of all sizes: most rings stay small and faint, one in some ten grows large and clear. All of one size and strength on smooth water they were stamped on it.
@@ -22,6 +23,22 @@ float2 RingLayer(float2 p, float cell, uint layer, float wide)
     // Four or five fine waves run behind the front, some three centimetres each, as capillary waves are; the older the longer.
     float fine = lerp(200, 130, t) * cell, wave = (away - front) * fine, packet = exp(-wave * wave * (wave > 0 ? 0.3 : 0.007)) * smoothstep(0.42, 0.36, away);
     return f / max(away, 0.02) * sin(wave) * packet * strong * (1 - t) * smoothstep(0, 0.08, t) * smoothstep(0.024, 0.01, wide);
+}
+
+// A fish's ring among the drops. The ripples of the decal are finer than what a pixel covers from 15 m on, and a grey sky gives them nothing to mirror: 25 m off a rise in the rain
+// was not to be found (Logs/holding/1225-0507-rings-calm-far). So it is drawn once more as the eye takes it in: one broad wave, dark where it leans to the eye and bright where it leans
+// away, the broader the farther, round water that heaves. Steep only from afar: near by its own ripples are plain enough, and steeper they mirrored what lies below the horizon.
+float2 Risen(float2 p, float wide, float eye)
+{
+    float2 lean = 0;
+    for (int i = 0; i < (int)_LakeMany; i++)
+    {
+        float3 ring = LakeRing(i, p);
+        float away = ring.x, wave = max(0.36, 2.4 * wide), behind = (ring.y - away) / wave, heave = away / max(0.28, 1.2 * wide);
+        UNITY_BRANCH if (behind < -1) continue;
+        lean += (p - _LakeRings[i].xy) / max(away, 0.02) * (sin(behind * 6.2832) * exp(-pow((behind - 0.3) / 0.45, 2)) + 1.4 * heave * exp(-heave * heave - _LakeRings[i].z * 1.6)) * ring.z * sqrt(_LakeForce[i]);
+    }
+    return lean * 0.72 * smoothstep(2, 24, eye);
 }
 
 // A soft random tilt over patches one unit wide, another at every beat.
@@ -45,13 +62,15 @@ void Rings_float(float3 P, out float3 N)
     // the rain is drawn as what the eye sees there, the whole surface pocked and its mirror broken up, which a fish's single spreading ring stands out against.
     float footprint = length(fwidth(P.xz)), blur = smoothstep(0.012, 0.04, footprint);
     N.xz = Rippled(P.xz, footprint, away);
+    N.xz += Risen(P.xz, footprint, away);
+    float calm = Unbeaten(P.xz);
     UNITY_BRANCH if (_Rain.x > 0.01 && near * (1 - blur) > 0)
     {
         float2 slope = RingLayer(P.xz, 0.37, 1, footprint) + RingLayer(P.xz + 0.137, 0.61, 2, footprint) + RingLayer(P.zx + 0.391, 0.23, 3, footprint) + RingLayer(P.zx + 0.713, 0.16, 4, footprint);
         // What is left of all the older ones crosses everywhere: no spot between the rings is smooth.
         float beat = _RainMove.w * 6; uint now = (uint)beat;
         slope = slope * 0.75 + lerp(Pocks(P.xz / 0.03, now * 83492791u), Pocks(P.xz / 0.03, (now + 1u) * 83492791u), frac(beat)) * 0.17 * _Rain.x;
-        N += float3(slope.x, 0, slope.y) * near * (1 - blur);
+        N += float3(slope.x, 0, slope.y) * near * (1 - blur) * (1 - 0.7 * calm);
     }
     UNITY_BRANCH if (_Rain.x > 0.01 && blur > 0)
     {
@@ -70,7 +89,7 @@ void Rings_float(float3 P, out float3 N)
         uint beat = (uint)(_RainMove.w * 7) * 83492791u;
         float2 q = P.xz / 0.06 * exp2(-step_), pock = Pocks(q, beat);
         UNITY_BRANCH if (size > step_) pock = lerp(pock, Pocks(q * 0.5, beat), size - step_);
-        N += float3(pock.x, 0, pock.y) * blur * (0.1 + 0.08 * _Rain.x) * (fine - 0.08) / 0.92;
+        N += float3(pock.x, 0, pock.y) * blur * (0.1 + 0.08 * _Rain.x) * (fine - 0.08) / 0.92 * (1 - 0.7 * calm);
     }
 #endif
 }

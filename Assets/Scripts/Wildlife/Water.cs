@@ -5,13 +5,18 @@ using UnityEngine.Rendering.HighDefinition;
 /// Rings that spread on the water, and the fish that make them. They rise where and when they would bite, see Appetite; the one that shows is one that could be caught there.
 public class Rings : Creature
 {
-    class One { public WaterDecal decal; public float age = 9, life, reach, height; }
+    class One { public WaterDecal decal; public float age = 9, life, reach, height, force; }
     readonly One[] pool = new One[14];
     // Running water is a mesh of its own, which decals do not touch: its rings are drawn by StreamWater.hlsl and carried by the current.
     readonly Vector4[] running = new Vector4[8];
     readonly float[] runningForce = new float[8], runningLevel = new float[8];
     int nextRunning;
-    static readonly int RunningId = Shader.PropertyToID("_RiseRings"), RunningForceId = Shader.PropertyToID("_RiseForce");
+    // While it rains the lake's shader draws them too (LakeRings.hlsl).
+    readonly Vector4[] lake = new Vector4[8];
+    readonly float[] lakeForce = new float[8];
+    int lakeMany;
+    static readonly int RunningId = Shader.PropertyToID("_RiseRings"), RunningForceId = Shader.PropertyToID("_RiseForce"),
+        LakeId = Shader.PropertyToID("_LakeRings"), LakeForceId = Shader.PropertyToID("_LakeForce"), LakeManyId = Shader.PropertyToID("_LakeMany");
     ParticleSystem spray, foam;
     float wait = 2;
     int next;
@@ -33,12 +38,31 @@ public class Rings : Creature
         foam = spray.transform.Find("Foam") is { } f ? f.GetComponent<ParticleSystem>() : null;
         for (int i = 0; i < running.Length; i++) running[i].z = -1;
         Send();
+        Shader.SetGlobalFloat(LakeManyId, 0);
     }
 
     void Send()
     {
         Shader.SetGlobalVectorArray(RunningId, running);
         Shader.SetGlobalFloatArray(RunningForceId, runningForce);
+    }
+
+    void SendLake()
+    {
+        int had = lakeMany;
+        lakeMany = 0;
+        if (Weather.Now.Rain > 0.05f)
+            foreach (var o in pool)
+            {
+                if (o.age > o.life || lakeMany == lake.Length) continue;
+                var p = o.decal.transform.position;
+                lakeForce[lakeMany] = o.force;
+                lake[lakeMany++] = new Vector4(p.x, p.z, o.age, o.reach);
+            }
+        if (lakeMany == 0 && had == 0) return;
+        Shader.SetGlobalVectorArray(LakeId, lake);
+        Shader.SetGlobalFloatArray(LakeForceId, lakeForce);
+        Shader.SetGlobalFloat(LakeManyId, lakeMany);
     }
 
     /// Ages the rings on running water and lets the current take them along.
@@ -72,9 +96,9 @@ public class Rings : Creature
         }
         // In a wind the lake's own ripples swallow a ring a few metres off: it stands higher and spreads a little further, as it does on choppy water.
         float chop = Mathf.Clamp01((Wind.Force - 3) / 6); // Wind.Speed is an ordinary afternoon
-        reach *= 1 + 0.25f * chop;
+        reach *= 1 + 0.25f * chop + 0.6f * Weather.Now.Rain; // and among drops it is told by going on when theirs are gone
         var o = pool[next++ % pool.Length];
-        o.age = 0; o.reach = reach; o.life = 1.1f + reach * 1.1f; o.height = Mathf.Min(0.09f * force * (1 + 1.6f * chop), 0.19f); // drawn longer than real ripples (3 cm texels), so they stand higher to slope as much; no higher than the biggest was before
+        o.age = 0; o.force = force; o.reach = reach; o.life = 1.1f + reach * 1.1f; o.height = Mathf.Min(0.09f * force * (1 + 1.6f * chop), 0.19f); // drawn longer than real ripples (3 cm texels), so they stand higher to slope as much; no higher than the biggest was before
         o.decal.transform.position = new Vector3(at.x, Wildlife.Still(at), at.z);
         Shape(o);
         o.decal.gameObject.SetActive(true);
@@ -196,6 +220,7 @@ public class Rings : Creature
             o.age += dt;
             if (o.age > o.life) o.decal.gameObject.SetActive(false); else Shape(o);
         }
+        SendLake();
         if ((wait -= dt) > 0) return;
         wait = Appetite.Beat;
         Omens(Save.Clock());

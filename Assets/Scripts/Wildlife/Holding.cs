@@ -351,6 +351,7 @@ public class Holding : Creature
         float through = 0; // metres of crown on the way
         void Pass(Vector3 middle, Vector3 half)
         {
+            half *= 0.85f; // the box holds the last twig: at its full size two pools in the noon sun counted as shaded
             Vector3 way = new(sun.x / half.x, sun.y / half.y, sun.z / half.z), from = new((p.x - middle.x) / half.x, (p.y - middle.y) / half.y, (p.z - middle.z) / half.z);
             float a = way.sqrMagnitude, b = Vector3.Dot(way, from), c = b * b - a * (from.sqrMagnitude - 1);
             if (c > 0 && b < 0) through += 2 * Mathf.Sqrt(c) / a;

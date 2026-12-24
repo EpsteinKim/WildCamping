@@ -72,6 +72,7 @@ public static class TreeCheck
     {
         foreach (var name in new[] { "fir_a", "fir_b", "fir_c", "alder_a", "alder_b", "alder_c" })
             if (new[] { $"Assets/Art/Trees/{name}.fbx", "Assets/Editor/Forest.cs" }.Any(f => File.GetLastWriteTime(f) > File.GetLastWriteTime($"Assets/World/{name}_look.prefab"))) Forest.Tree(name);
+        Forest.BentBark();
         UnityEditor.AssetDatabase.SaveAssets();
     }
 

@@ -63,6 +63,18 @@ Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shou
 - Rejected: a thumb laid aside along the belly; an elbow level with the eye for the tail hand.
 - Items of HandsReview (Logs/hands/what.txt, at most two a run): Full with Verdict / Fishes / Lights / ByFire (1440p stills for a judge), Films (three strips), Contact, ByLamp, DoingsLake, DoingsCamp.
 
+## The hands without a fish (2026-12-25)
+Strips of eight, `HandsReview.BareLake` / `BareMatch` / `BareStick` / `BareLamp` / `BareLog` / `BareRest` (two a run), and `Full,BareLooks` for large ones. In a strip the light on the hands is only right after `Bounce.Refresh` (`Lit`).
+- Roasting stick: `Grips.Stick` (job `stick` in Tools/hands/holds.py): thumb on top of it, the wrist on the shoulder's side. A fist round it showed three dark holes from above. While it turns the wrist goes over with the stick for 0.7 of each 75 degrees and slips back with the fingers a little open (`stroke` in Camper.Roast).
+- Lantern: held 10 cm higher (Lantern.Tick), so that it hangs in the picture and not only a grey fist.
+- Match: `Matches.Light` looks for a place at the wood where neither head, fingers nor wrist go behind a log (`Campfire.Hides`); the flame leans from the eye, or seen from above it is a dot.
+- Log: the hands go by the bounds of the wedge itself, the fist over its top at the right end (`TakeLog`); before, by a round bar of 62 mm that no log is. From standing height the arm ends short of the pile, so the body bows as far as the arm lacks (`stoop` in Camper), and the log lies still until the hand has closed on it.
+- By the fire: sitting within 3 m of it when `Warmth.ColdAt` is over 0.1 (about 20 to 11 o'clock) and nothing is in hand, the rod is laid by and the hands are held out, rubbed and sink again (Warming.cs). A line in the water keeps the rod in the hand (`Angler.Thrown`). It changes no number of the game.
+- A pinch opens by 14 degrees at the knuckle, not as a fist does (HandHold.Place): the forefinger shot up straight.
+- From empty hands to the next thing the hand goes over in 0.3 s (`HandHold.Empty`).
+- In these strips the first two frames after the start have the hands too dark: the camera's exposure comes back two frames late. In the game it is read all the time.
+- Still odd: the edges of the fingers before the fire are cream where flesh glows red; by the lantern worm and hook are dark before dark water.
+
 ## The holds as the angler sees them (2026-12-25)
 - Tail hand (`Hands.Tail`): copied from an angler's own eye, YouTube 7lYG4CjzNOE at 1246 to 1261 s. Forearm from the lower right (elbow 0.9, -0.25, -0.35), hand 25 degrees aslant towards the head, turned 20 degrees down at most (60 before: a lump without fingers), thumb on the near flank. Seen are thumb, the web, three fingertips below and the tail fin; four knuckles are not, nor in the footage. The fish lies with its tail a little lower and nearer (`Armful`).
 - A small fish (`Palmed`) lies aslant over the open fingers, head to the forefinger, forearm from the left, palm to the eye, as in the minnow photograph. Letting go it turns into the old open palm (`lowered`).

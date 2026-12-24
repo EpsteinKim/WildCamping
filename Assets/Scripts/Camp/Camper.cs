@@ -96,8 +96,9 @@ public class Camper : MonoBehaviour
     int bitten;
     bool sitting, turning;
     Quaternion hand;
-    Vector3 logFrom;
+    Vector3 logFrom, stoop; // as it lies on the pile, in the world; how far the eye has to come down for the hand to get there, in the player's axes
     Quaternion logTurn;
+    float grabs, bow;       // seconds until the hand is there; 0 to 1: how far down the eye is
     (Vector3 at, Quaternion turn) logMiddle;
 
     void Start()
@@ -199,8 +200,8 @@ public class Camper : MonoBehaviour
         foreach (var c in chores) c.Tick(dt, new Chore.Press { spot = spot, hold = turn, leave = leave, pouch = tab, flask = thermos, push = push, roll = roll });
 
         warming.Tick(dt, seat && sit == 1 && (fire.transform.position - eye.position).sqrMagnitude < 9 && fire.Sim.Lit && Warmth.ColdAt(eye.position.y) > 0.1f && HandsFree && !(angler && angler.Thrown), eye, fire, Held);
-        if (log) Carry(dt);
-        else if (given > 0) { given -= dt; Held[0] ??= underLog; Held[1] ??= onLog; }
+        if (log) Carry(dt); else bow = Mathf.MoveTowards(bow, 0, dt / 0.8f);
+        if (!log && given > 0) { given -= dt; Held[0] ??= underLog; Held[1] ??= onLog; }
         if (Cooking != null) Roast(dt, turn, push, spot && spot.kind == CampSpot.Kind.Fire);
         else if (heldShown) { fire.Rake(null, 0, dt); Shader.SetGlobalVector(HeldId, Vector4.zero); heldShown = false; }
         else Hiss(0);
@@ -332,8 +333,11 @@ public class Camper : MonoBehaviour
         onLog = new HandHold(middle, new Vector3(0, box.extents.y - thick, 0.09f), Vector3.back, new Vector3(0.25f, 0.97f, 0), thick) { Closed = 0 };
         underLog = new HandHold(middle, new Vector3(0, -box.extents.y, -0.1f), new Vector3(-1, 0.1f, 0.35f), true) { Closed = 0 };
         logMiddle = (middle.localPosition, lies);
-        (logFrom, logTurn, holdAge) = (log.localPosition, log.localRotation, 0);
-        TookLog?.Invoke();
+        (logFrom, logTurn, holdAge) = (log.position, log.rotation, 0);
+        // Standing the arm ends short of the pile, and the log came to the hand.
+        var way = middle.TransformPoint(0, box.extents.y, 0.09f) + Vector3.up * 0.05f - Hands.Shoulder(eye, 1);
+        stoop = transform.InverseTransformVector(Vector3.ClampMagnitude(way.normalized * Mathf.Max(0, way.magnitude - Hands.Grasp + 0.05f), 0.75f));
+        grabs = 0.3f + 0.6f * stoop.magnitude;
     }
 
     void PutBack()
@@ -347,15 +351,15 @@ public class Camper : MonoBehaviour
     void Carry(float dt)
     {
         holdAge += dt;
-        const float Grabs = 0.3f;
-        float t = Mathf.SmoothStep(0, 1, (holdAge - Grabs) / 0.65f);
-        onLog.Closed = holdAge / Grabs;
-        underLog.Closed = Mathf.InverseLerp(0.5f, 1.05f, holdAge);
-        (Held[0], Held[1]) = (holdAge > 0.5f ? underLog : null, onLog);
+        if (holdAge >= grabs && holdAge - dt < grabs) TookLog?.Invoke();
+        float up = holdAge - grabs, t = Mathf.SmoothStep(0, 1, up / 0.65f);
+        bow = up < 0 ? holdAge / grabs : Mathf.MoveTowards(bow, 0, dt / 0.8f);
+        onLog.Closed = holdAge / grabs;
+        underLog.Closed = Mathf.InverseLerp(0.2f, 0.75f, up);
+        (Held[0], Held[1]) = (up > 0.2f ? underLog : null, onLog);
         // Across before the chest, its top a little towards the face, so that one sees the hand on it.
         var turn = Quaternion.LookRotation(new Vector3(0.96f, -0.06f, -0.12f), new Vector3(0, 0.94f, -0.34f)) * Quaternion.Inverse(logMiddle.turn);
-        log.localPosition = Vector3.Lerp(logFrom, new Vector3(0.03f, -0.29f + 0.006f * Mathf.Sin(holdAge * 2), 0.46f) - turn * logMiddle.at, t);
-        log.localRotation = Quaternion.Slerp(logTurn, turn, t);
+        log.SetPositionAndRotation(Vector3.Lerp(logFrom, eye.TransformPoint(new Vector3(0.03f, -0.29f + 0.006f * Mathf.Sin(holdAge * 2), 0.46f) - turn * logMiddle.at), t), Quaternion.Slerp(logTurn, eye.rotation * turn, t));
     }
 
     // --- roasting
@@ -684,6 +688,7 @@ public class Camper : MonoBehaviour
         var knee = Crouch(dt, !seat && !leave);
         if (!seat)
         {
+            knee += stoop * Mathf.SmoothStep(0, 1, bow);
             if (knee != Vector3.zero || crouched) eye.localPosition = Vector3.up * Standing + knee;
             crouched = knee != Vector3.zero;
             leaned = transform.TransformVector(knee);

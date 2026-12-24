@@ -269,7 +269,7 @@ public static partial class HandsCheck
         BareStart(12);
         var pile = GameObject.Find("Woodpile").transform.position;
         Stand(pile + new Vector3(-0.9f, 0, -0.7f), pile + Vector3.up * 0.15f); Play(0.1f); Play(0.05f, use: true);
-        Strip("bare-log", 8, BarePlay, 0.15f);
+        Strip("bare-log", 8, BarePlay, 0.2f);
         (Wide, High, Columns) = (800, 600, 4);
     }
     static void BareRest()

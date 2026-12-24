@@ -669,15 +669,16 @@ public class Hands : MonoBehaviour
     /// One finger of `laid`, as in `hand` first, opened or closed until it touches. Returns how deep it still is.
     float Close(HandPose hand, int side, int f, Fish fish, float press, float reach, bool ball)
     {
-        float a = hand.Bend[f, 0], b = hand.Bend[f, 1], c = hand.Bend[f, 2];
+        float a = hand.Bend[f, 0], b = hand.Bend[f, 1], c = hand.Bend[f, 2], bones = 1;
         float Least(float a, float b, float c)
         {
             (laid.Bend[f, 0], laid.Bend[f, 1], laid.Bend[f, 2]) = (a, b, c);
             HandShape.Finger(laid, side, f, joints, turns);
             float least = 1;
+            bones = 1;
             if (f == 0 && ball) for (int k = 1; k < 4; k++) least = Mathf.Min(least, fish.Off(Vector3.Lerp(joints[0], joints[1], 0.3f * k)) - 0.022f + 0.003f * k); // some of it gives
-            for (int j = f == 0 ? 1 : 0; j < 3; j++) for (int k = 1; k < 4; k++) least = Mathf.Min(least, fish.Off(Vector3.Lerp(joints[j], joints[j + 1], k / 3.3f)) - flesh[f] - (j == 0 && k == 1 ? 0.004f : 0)); // thicker at the root
-            return least + press;
+            for (int j = f == 0 ? 1 : 0; j < 3; j++) for (int k = 1; k < 4; k++) bones = Mathf.Min(bones, fish.Off(Vector3.Lerp(joints[j], joints[j + 1], k / 3.3f)) - flesh[f] - (j == 0 && k == 1 ? 0.004f : 0)); // thicker at the root
+            return Mathf.Min(least, bones) + press;
         }
         // How much of these further bends it takes, 0 to 1, before it is in the flesh.
         float Until(float a, float b, float c, float da, float db, float dc)
@@ -691,10 +692,14 @@ public class Hands : MonoBehaviour
         if (f == 0)
         {
             var (free, best) = (float.MinValue, hand.Thumb);
-            for (int k = 0; k < (ball ? 10 : 6) && free <= 0; k++)
+            bool clear = false;
+            for (int k = 0; k < (ball ? 10 : 6) && !clear; k++)
             {
                 laid.Thumb = k < 6 ? Vector3.Slerp(hand.Thumb, new Vector3(0.75f, -0.6f, 0.25f), k / 5f) : Vector3.Slerp(new Vector3(0.75f, -0.6f, 0.25f), new Vector3(0.92f, 0.25f, 0.3f), (k - 5) / 4f);
-                if (Least(-12, 0.2f * b, 0.2f * c) is var now && now > free) (free, best) = (now, laid.Thumb);
+                float now = Least(-12, 0.2f * b, 0.2f * c);
+                clear = now > 0;
+                // The ball may be stuck whichever way it points (a catfish): then the way in which the rest is clear of the fish.
+                if (clear || now + Mathf.Min(bones, 0) > free) (free, best) = (now + Mathf.Min(bones, 0), laid.Thumb);
             }
             laid.Thumb = best;
         }

@@ -84,6 +84,16 @@ Strips of eight, `HandsReview.BareLake` / `BareMatch` / `BareStick` / `BareLamp`
 - Touch (Contact, run 321), belly hand in both arms: palm 5 mm at most (catfish 10 deep), four fingers within 4; its thumb hangs 3 to 8 mm off, 13 to 14 on carp and taimen, unseen from the eye. Tail hand: palm, thumb and first finger within 6 (palm of the crucian 12); ring and little finger of crucian and mandarin fish 17 to 33 off, outside the fin.
 - Films under water are to be judged only once `shore` bends by the true depth.
 
+## The last judging (round 5, 2026-12-25, e560d4e5)
+Two judges who had seen nothing, photographs beside pictures at 1440p. Whole: FAIL, twice. Passed: rod grips R1 to R3, open palm R4 (narrowly), trout in both hands R7 and at dusk R9, strip A (narrowly). Not passed:
+- R5 (narrowly) and R6: one hand under a crucian or a cherry trout: middle and forefinger end beside the belly, on the photographs their pads lie on it.
+- R8: the big carp: left hand a flat tray, right hand on the back where the body is still deep.
+- R10: by the fire: skin one even orange, no nails, creases or dark side.
+- Strip B: picture 1 the thumb comes out of the flank (confirmed enlarged); 5 to 7 the fish turns on the palm with nothing to turn it.
+- Strip C (narrowly): 5 the thumb closes over the head; 1 to 8 the tail fan is not seen; 10 and 11 the hand opens like a star.
+- Both strips: no line where an arm enters the water.
+There is no sixth judging; the source of the hands stays.
+
 ## Lighting the fire (Camp/Matches.cs, 2026-12-24)
 - E at a cold fire with wood: down on a knee, a match struck on the box (1.1 s), under the wood (2 s), the fire takes (2.9 s), shaken out and thrown in. A second E once the match burns (1.17 s), or a step begun after the key, breaks it off; nothing burns then. An E before that is ignored: players pressed again because nothing burned yet, and that put an end to it. In rain the left hand is held round the flame (strip-match-rain, strip-match-broken).
 - `match` and `matchbox` are parents whose z runs to the head; the models in them are turned by 180 degrees. After the stroke the picture is shifted by 18 mm to the burnt match. Made by Tools/make_matches.py, put on the player by CampLifeBuilder.Matchbox.

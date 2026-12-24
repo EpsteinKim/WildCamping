@@ -20,6 +20,7 @@ public static class CampLifeCheck
     static Walker walker;
     static Campfire fire;
     static Pot pot;
+    static HotStone stone; // its Update cooks and moves the hand jobs: without Step nothing on it ever cooked
     static Hands hands;
     static RenderTexture rt;
     static Texture2D image;
@@ -41,6 +42,10 @@ public static class CampLifeCheck
         ground = GameObject.Find("Ground").GetComponent<Terrain>();
         if (!Object.FindAnyObjectByType<Day>()) DayBuilder.Add(player, ground);
         if (!player.GetComponent<Kettle>()) CampLifeBuilder.Add(player, ground);
+        // The base scene keeps the food it was built with: the fillets, mushrooms and fried skin are made again from what is in the repo now.
+        var hearth = Object.FindAnyObjectByType<Campfire>();
+        if (hearth) hearth.crisp = CampBuilder.Crisp();
+        if (player.GetComponent<HotStone>() is { } slab) FoodBuilder.Add(slab, Object.FindAnyObjectByType<Pot>());
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath, true);
         AssetDatabase.SaveAssets();
         Debug.Log("CAMPLIFE PREPARED");
@@ -221,7 +226,21 @@ public static class CampLifeCheck
     public static void StewNightA() { at = 21.5; Stew(0); }
     public static void StewNightB() { at = 21.5; Stew(1); }
 
-    static void Moment(string name, int part, int now) { if (part == now) Shot(name + "-" + (at < 18 ? "noon" : "night"), 20, 50); else Debug.Log($"LIFE SHOT {name}-{(at < 18 ? "noon" : "night")} (not drawn) [{offer}]"); }
+    static void Moment(string name, int part, int now)
+    {
+        if (stone)
+        {
+            const BindingFlags F = BindingFlags.NonPublic | BindingFlags.Instance;
+            var args = new object[] { null };
+            bool looked = (bool)typeof(HotStone).GetMethod("Looked", F).Invoke(stone, args);
+            var spot = (CampSpot)typeof(Camper).GetMethod("Looked", F).Invoke(camper, null);
+            var coal = stone.embers.GetComponentInChildren<Renderer>(true);
+            var burn = new MaterialPropertyBlock();
+            if (coal) coal.GetPropertyBlock(burn);
+            if (coal) Debug.Log($"LIFE EMBERS {name}: in the fire's bed {fire.bed.Contains(coal)}, shader {coal.sharedMaterial.shader.name}, charred {coal.sharedMaterial.IsKeywordEnabled("_CHARRED")}, burn {burn.GetVector("_Burn")}, colour {coal.sharedMaterial.GetColor("_BaseColor")}, map {(coal.sharedMaterial.GetTexture("_BaseColorMap") ? coal.sharedMaterial.GetTexture("_BaseColorMap").name : "none")}");
+            Debug.Log($"LIFE STATE {name}: act {typeof(HotStone).GetField("act", F).GetValue(stone)}, stone looked {looked} at {args[0]}, spot {(spot ? spot.kind.ToString() : "none")}, hands free {camper.HandsFree}, busy {camper.GetComponents<Chore>().FirstOrDefault(c => c.Busy)?.GetType().Name ?? "none"}, eye {eye.position - stone.slab.position}");
+        }
+        if (part == now) Shot(name + "-" + (at < 18 ? "noon" : "night"), 20, 50); else Debug.Log($"LIFE SHOT {name}-{(at < 18 ? "noon" : "night")} (not drawn) [{offer}]"); }
     static void Until(System.Func<bool> done, float most) { for (float t = 0; t < most && !done(); t += 0.5f) Play(0.5f); }
 
     static void Stone(int part)
@@ -236,13 +255,16 @@ public static class CampLifeCheck
         Play(0.3f); Moment("stone-1-before-laid", part, 0);
         Play(0.1f, use: true); Play(5);
         Look(mid); Play(20); Moment("stone-2-laid-hot", part, 0);
-        Look(mid); Play(0.1f, use: true); Play(2.5f); Look(mid); Play(0.5f); Moment("stone-3-fish-on", part, 0);
-        Until(() => offer.Contains("거의"), 120); Look(mid); Play(0.3f); Moment("stone-4-cooking-below", part, 0);
-        Until(() => offer.Contains("뒤집"), 150); Look(mid); Play(0.3f); Moment("stone-5-game-says-turn", part, 0);
-        Play(0.1f, hold: true); Play(2.5f); Look(mid); Play(0.3f); Moment("stone-6-turned", part, 1);
-        Until(() => offer.Contains("다 익었"), 200); Look(mid); Play(0.3f); Moment("stone-7-done", part, 1);
-        Until(() => offer.Contains("타기") || offer.Contains("탔"), 200); Look(mid); Play(0.3f); Moment("stone-8-too-long", part, 1);
-        Look(mid); Play(0.1f, use: true); Play(1.5f); Moment("stone-9-eating", part, 1);
+        // Two fillets lie side by side; the eye stays on the first, and only that one is turned: the other burns meanwhile.
+        var aim = stone.slab.TransformPoint(new Vector3(-0.118f, 0, -0.1f));
+        Look(mid); Play(0.1f, use: true); Play(2.5f); Look(aim); Play(0.5f); Moment("stone-3-fish-on", part, 0);
+        Until(() => offer.Contains("거의"), 120); Look(aim); Play(0.3f); Moment("stone-4-cooking-below", part, 0);
+        Until(() => offer.Contains("뒤집으세요"), 150); Look(aim); Play(0.3f); Moment("stone-5-game-says-turn", part, 0); // not "뒤집기", the key is always named
+        Play(0.1f, hold: true); Play(2.5f); Look(aim); Play(0.3f); Moment("stone-6-turned", part, 1);
+        Until(() => offer.Contains("탄내"), 200); Look(aim); Moment("stone-7-the-other-burns", part, 1);
+        Until(() => offer.Contains("다 익었"), 200); Look(aim); Play(0.3f); Moment("stone-8-done", part, 1);
+        Until(() => offer.Contains("타기") || offer.Contains("탔"), 200); Look(aim); Play(0.3f); Moment("stone-9-too-long", part, 1);
+        Look(aim); Play(0.1f, use: true); Play(1.5f); Moment("stone-10-eating", part, 1);
         Debug.Log("LIFE DONE");
     }
 
@@ -274,7 +296,8 @@ public static class CampLifeCheck
         Stand(Hearth + new Vector3(-0.62f, 0, -0.66f), pot.transform.position + Vector3.up * 0.1f);
         Play(1.2f); Play(1.3f, use: true); Moment("stew-7-ladled", part, 1);
         Play(1.5f); Look(eye.position + player.transform.forward * 2 - Vector3.up * 1.2f); Play(0.5f); Moment("stew-8-bowl", part, 1);
-        Play(0.1f, hold: true); Play(1.2f); Moment("stew-9-eating", part, 1);
+        for (int spoon = 0; spoon < 14 && offer.EndsWith("| "); spoon++) { Play(0.1f, hold: true); Play(1.2f); } // spoon after spoon until the taste is said
+        Moment("stew-9-eating", part, 1);
         Debug.Log($"LIFE stew {pot.Sim.temperature:0} C boil {pot.Sim.Boil:0.00}");
         Debug.Log("LIFE DONE");
     } // the wood taken, laid and lit, at dusk, for the grilling sheet (GrillCheck.Story)
@@ -290,6 +313,7 @@ public static class CampLifeCheck
         cam = Camera.main;
         eye = cam.transform;
         camper = player.GetComponent<Camper>();
+        stone = player.GetComponent<HotStone>();
         if (!player.GetComponent<Matches>()) CampLifeBuilder.Matchbox(player, GameObject.Find("Camp").transform); // a scene from before 2026-12-24
         walker = player.GetComponent<Walker>();
         fire = Object.FindAnyObjectByType<Campfire>();
@@ -324,6 +348,7 @@ public static class CampLifeCheck
         {
             fire.Tick(dt);
             pot.Tick(dt);
+            if (stone) stone.Step(dt);
             eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
             camper.Tick(dt, use, hold, push, leave, tab, thermos);
             if (player.TryGetComponent<HotStone>(out var stone)) stone.Step(dt); // its own Update in the game; without it the food on the stone has no colour

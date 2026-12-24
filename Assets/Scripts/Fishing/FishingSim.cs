@@ -52,11 +52,19 @@ public class FishingSim
     public const float Leader = 0.8f, FloatHeight = 0.12f;
     /// Speed of the shortest throw, m/s: it lands some five metres off.
     public const float Flick = 3.2f;
-    /// How fast the rig leaves the tip for a load held so long, float and lure alike, where it comes down: a click 3 to 4 m out, 0.2 s 4 to 5,
-    /// 0.3 s 5 to 6.5, 0.45 s 8 to 10, 0.8 s 14, and the full load (1.1 s, Angler.FullLoad) as before. A click went 5 m and half a second 19 to 20 m, over the
-    /// pools of a brook and into the wood beyond (measured in play by notebook, 2026-12-24).
-    public static float Pace(float load) => load < 0.2f ? Mathf.Lerp(2, 3, load / 0.2f) : load < 0.3f ? Mathf.Lerp(3, 4, (load - 0.2f) / 0.1f)
-        : load < 0.45f ? Mathf.Lerp(4, 6.4f, (load - 0.3f) / 0.15f) : load < 0.8f ? Mathf.Lerp(6.4f, 9.4f, (load - 0.45f) / 0.35f) : Mathf.Lerp(9.4f, 19, (load - 0.8f) / 0.3f);
+    /// How fast the rig leaves the tip for a load held so long (s), where it comes down from the bank: a click 4 m out, 0.3 s 5, 0.6 s 7,
+    /// 0.9 s 8.5, 1.15 s 10, 1.35 s 15, 1.5 s 22, and the full load at 1.6 s as before (31 m the float, 37 the spoon). About a second from the near
+    /// to the far edge of a pool of 4 to 10 m, as one lobs at a brook: the ring of Angler.Lands crossed it in half a second, and from 0.8 s on
+    /// it climbed 6 m a tenth (notebook's first five minutes, 2026-12-25). The float rod lets go 2 m further out and higher, so it is given less.
+    public static float Pace(float load, bool lure) => Keyed(lure ? LurePace : FloatPace, load);
+    static readonly float[] Loads = { 0, 0.05f, 0.3f, 0.6f, 0.9f, 1.15f, 1.35f, 1.5f, 1.6f },
+        LurePace = { 2.3f, 2.5f, 4, 5.8f, 7.4f, 8.3f, 10.85f, 14, 21.9f }, FloatPace = { 0.4f, 0.5f, 2.3f, 5.2f, 7, 7.5f, 10.13f, 13.4f, 19 }; // m/s; the spoon's lighter line lets it go faster
+    static float Keyed(float[] at, float load)
+    {
+        int k = 1;
+        while (k < Loads.Length - 1 && load > Loads[k]) k++;
+        return Mathf.Lerp(at[k - 1], at[k], Mathf.InverseLerp(Loads[k - 1], Loads[k], load));
+    }
     /// The rig's drag in flight, per metre per second of speed (Resist while casting): for Angler.Lands, which draws where it would come down.
     public const float FlightDrag = 1.5e-4f / FloatMass;
     internal const float TopSpeed = 50;

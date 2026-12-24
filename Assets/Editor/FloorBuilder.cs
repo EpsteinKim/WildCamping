@@ -137,7 +137,11 @@ public static class FloorBuilder
         float[,] was = Under(data, before), now = Under(data, data.treeInstances);
         Share(data, (j, i, litter, soil) => was[j, i] > now[j, i] ? Mathf.Min(litter, now[j, i] * soil) : litter);
         Close(data);
+        var old = data.treeInstances;
         Forest.Shape(data); // after: where a crown is only made narrower the needles stay
+        // But not round a fir alone in the meadow: it stood in the middle of a brown disc twice as wide as its boughs.
+        float[,] all = Under(data, old), less = Under(data, old.Zip(data.treeInstances, (a, b) => b.lightmapColor.a == GroundCover.Lone ? b : a).ToArray());
+        Share(data, (j, i, litter, soil) => all[j, i] > less[j, i] ? Mathf.Min(litter, less[j, i] * soil) : litter);
     }
 
     /// Turf less than some ten metres wide among the firs becomes needles too: scraps of it lay on the brown floor like cut matting.
@@ -190,7 +194,7 @@ public static class FloorBuilder
         foreach (var t in trees)
         {
             if (t.prototypeIndex >= 3) continue;
-            float reach = GroundCover.Boughs[t.prototypeIndex] * t.widthScale * wider, x = t.position.x * res, z = t.position.z * res;
+            float reach = GroundCover.Needles(t) * wider, x = t.position.x * res, z = t.position.z * res;
             int far = Mathf.CeilToInt(reach / cell);
             for (int j = Mathf.Max(0, (int)z - far); j <= Mathf.Min(res - 1, (int)z + far); j++)
                 for (int i = Mathf.Max(0, (int)x - far); i <= Mathf.Min(res - 1, (int)x + far); i++)

@@ -5,6 +5,7 @@ using UnityEngine;
 public class ClothShade : MonoBehaviour
 {
     const float Behind = 0.15f; // metres: under a light that grazes the cloth little of it counts, and the folds are a centimetre deep
+    const float Under = 0.06f; // and below it: a sun as high as the cloth is steep (noon) runs along both, and no way behind parts them
     Day day;
 
     void LateUpdate() => Follow();
@@ -13,6 +14,6 @@ public class ClothShade : MonoBehaviour
     {
         if (!day) day = FindAnyObjectByType<Day>(); // the camp is built before the day
         var light = day.sun.isActiveAndEnabled && day.sun.shadows != LightShadows.None ? day.sun : day.moon;
-        transform.position = transform.parent.position + light.transform.forward * Behind;
+        transform.position = transform.parent.position + light.transform.forward * Behind + Vector3.down * Under;
     }
 }

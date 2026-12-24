@@ -113,11 +113,28 @@ def scan(model, stem, high, bare, broad, thicker):
         bins = [np.abs(at_ - q) < .12 for q in np.linspace(0, 1, 7)]; feet.append((foot[2], way, long, np.array([[(d[k] @ side).mean() / long, d[k][:, 2].mean() / long] if k.any() else (np.nan, np.nan) for k in bins])))
     c, faces = own.copy(), own_faces
     if stem: c, faces = np.array([v.co[:] for v in b.objects[1].data.vertices]), [list(f.vertices) for f in b.objects[1].data.polygons]
-    c = c * V(thicker, thicker, high * .985 / c[:, 2].max()) - UP * .12; at, thick = middle(c)
+    c = c * V(thicker, thicker, high * .985 / c[:, 2].max()) - UP * .12; at, thick = middle(c); faces = no_stubs(c, faces, at, thick)
     lo, hi, most = min(f[0] for f in feet), max(f[0] for f in feet), max(f[2] for f in feet); real = [(bare + (z - lo) / (hi - lo) * (high - bare - .7), w, l / most * broad, curve) for z, w, l, curve in feet]
     dry = [(np.array([at(q[2] / lo * max(bare, 1.5) + 0) + (q - was(q[2])) * V(1, 1, 0) for q in c_]), f) for c_, f in dead]
     for o in list(b.objects): bpy.data.objects.remove(o)
     bpy.ops.outliner.orphans_purge(do_recursive=True); return at, thick, (c, faces), real, dry
+
+def no_stubs(c, faces, at, thick):
+    """Draws every broken stub of a scanned trunk into the spot of bark it grew from. Thinned with the rest it became a flat shard with smeared bark, and pressed against the trunk still a white splinter."""
+    out = c - np.array([at(q[2]) for q in c]); r, a = np.hypot(out[:, 0], out[:, 1]), np.arctan2(out[:, 1], out[:, 0]); off = np.zeros(len(c), bool); top = list(range(len(c))); rims = {}
+    for i in np.flatnonzero((c[:, 2] > .8) & (r > .9 * np.array([thick(q[2]) for q in c]))):   # against the bark round about, for a trunk is not round; its lower third, for a stub has more points than bark
+        off[i] = r[i] > 1.07 * np.percentile(r[(np.abs(c[:, 2] - c[i, 2]) < .15) & (np.abs((a - a[i] + math.pi) % math.tau - math.pi) < .5)], 30)
+    def head(i):
+        while top[i] != i: top[i] = top[top[i]]; i = top[i]
+        return i
+    for f in faces:
+        out = [i for i in f if off[i]]
+        for i in out[1:]: top[head(i)] = head(out[0])
+    for f in faces:
+        out = [i for i in f if off[i]]
+        if out: rims.setdefault(head(out[0]), set()).update(i for i in f if not off[i])
+    for h, rim in rims.items(): c[h] = c[list(rim)].mean(0) if rim else at(c[h][2])
+    left = [list(dict.fromkeys(head(i) if off[i] else i for i in f)) for f in faces]; print('STUBS', len(rims)); return [f for f in left if len(f) > 2]
 
 def fewer(mesh, points, faces, want, uv, bend=lambda q: q):
     """Lays a scanned piece into the mesh with some `want` triangles; `uv(corners)` puts the bark on."""
@@ -136,9 +153,7 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
         a = np.array([math.atan2(*(p - at(p[2]))[1::-1]) / math.tau for p in q]); return np.stack([np.where(a - a[0] > .5, a - 1, np.where(a - a[0] < -.5, a + 1, a)), q[:, 2] / 1.5], 1)
     swell = 1.45 * thick(1.6)
     def root(q):
-        """The scan ends in a skirt of ground, which hung in the air: beyond the root's swelling it is bent down into the earth. After the thinning, which tears folded faces. Its broken stubs, thinned to flat shards, are pressed in under the bark: a finger's breadth of them still looked like white splinters."""
-        o = q - at(q[2]); far = np.hypot(o[0], o[1]); knot = np.interp(q[2], (.8, 1.4), (1.6, 1.2)) * thick(q[2])
-        if q[2] > .8 and far > knot: return at(q[2]) + o * .95 * thick(q[2]) / far
+        """The scan ends in a skirt of ground, which hung in the air: beyond the root's swelling it is bent down into the earth. After the thinning, which tears folded faces."""
         return q - UP * 2 * max(0, np.hypot(*(q - at(max(.3, q[2])))[:2]) - swell) if q[2] < 1.2 else q
     for m, want in zip(lods, (1800, 600, 80, 80)): fewer(m, points, faces, want, around, root)
     h = bare; turn = U(0, 6); count = 0; boughs = []

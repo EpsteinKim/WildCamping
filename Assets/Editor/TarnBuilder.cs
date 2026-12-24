@@ -66,20 +66,25 @@ public static class TarnBuilder
         var turns = new List<Vector2> { flat[2] + Vector2.Perpendicular((flat[3] - flat[1]).normalized) * 1.25f };
         foreach (int i in Enumerable.Range(4, flat.Count - 8).OrderByDescending(i => Vector2.Angle(flat[i] - flat[i - 4], flat[i + 4] - flat[i])).TakeWhile(i => Vector2.Angle(flat[i] - flat[i - 4], flat[i + 4] - flat[i]) > 45))
             if (turns.All(t => (t - flat[i]).magnitude > 12)) turns.Add(flat[i] + (flat[i] - (flat[i - 4] + flat[i + 4]) / 2).normalized * 1.25f);
-        // By lamp alone nothing of the line is seen: from each cairn the next one stands in the light. On the side where the ground lies level with the path and is free.
+        // By lamp alone nothing of the line is seen: from beside each cairn the next one shows, 20 m on at most. They stand where the ground lies level with the path and is free.
         Physics.SyncTransforms();
+        int Along(Vector2 c) => Enumerable.Range(0, flat.Count).OrderBy(i => (flat[i] - c).sqrMagnitude).First();
         float Bad(Vector2 c, Vector2 p) => Mathf.Abs(Y(c.x, c.y) - Y(p.x, p.y)) + (Physics.OverlapSphere(On(c, 0.5f), 0.4f).Any(h => h is not TerrainCollider) ? 9 : 0);
-        float since = 0;
-        for (int i = 3; i < flat.Count - 4; i++)
+        void Fill(Vector2 a, Vector2 b)
         {
-            since += (flat[i] - flat[i - 1]).magnitude;
-            if (turns.Any(t => (t - flat[i]).magnitude < 2.5f)) since = 0;
-            if (since < 15 || turns.Any(t => (t - flat[i]).magnitude < 8)) continue;
-            var off = Vector2.Perpendicular((flat[i + 1] - flat[i - 1]).normalized) * 1.25f;
-            turns.Add(Bad(flat[i] + off, flat[i]) < Bad(flat[i] - off, flat[i]) ? flat[i] + off : flat[i] - off);
+            int i = Along(a), k = Along(b), m = (i + k) / 2;
+            float far = Enumerable.Range(i, k - i).Sum(n => (flat[n + 1] - flat[n]).magnitude);
+            if (far < 8 || far < 20 && !Physics.Linecast(On(flat[i], 1.65f), On(b, 0.9f))) return;
+            var off = Vector2.Perpendicular((flat[m + 1] - flat[m - 1]).normalized) * 1.25f;
+            var c = Bad(flat[m] + off, flat[m]) < Bad(flat[m] - off, flat[m]) ? flat[m] + off : flat[m] - off;
+            turns.Add(c);
+            Fill(a, c);
+            Fill(c, b);
         }
-        turns = turns.OrderBy(t => Enumerable.Range(0, flat.Count).OrderBy(i => (flat[i] - t).sqrMagnitude).First()).ToList();
-        Debug.Log($"TARN {turns.Count} cairns, widest gap {turns.Zip(turns.Skip(1), (a, b) => (a - b).magnitude).Max():0} m");
+        turns = turns.OrderBy(Along).ToList();
+        foreach (var (a, b) in turns.Zip(turns.Skip(1).Append(flat[^5]), (a, b) => (a, b)).ToArray()) Fill(a, b);
+        turns = turns.OrderBy(Along).ToList();
+        Debug.Log($"TARN {turns.Count} cairns, {turns.Zip(turns.Skip(1), (a, b) => Physics.Linecast(On(flat[Along(a)], 1.65f), On(b, 0.9f)) ? 1 : 0).Sum()} not seen from the one before, widest gap {turns.Zip(turns.Skip(1), (a, b) => (a - b).magnitude).Max():0} m");
         PlacesBuilder.Track(ground, "tarn", flat, turns);
         var tarn = root.gameObject.AddComponent<Tarn>();
         (tarn.player, tarn.ground, tarn.water) = (player.transform, ground, water);

@@ -862,7 +862,7 @@ public static class PlacesBuilder
     }
 
     /// Low heaps of shore stones, a pale one on top that is seen from afar (Tools/make_cairns.py).
-    static List<GameObject> Heaps(List<Vector2> cairns)
+    static List<GameObject> Heaps(List<Vector2> cairns, float tall = 1)
     {
         var data = ground.terrainData;
         var skin = Skin("waymark", "Places/waymark_d.jpg", "Places/waymark_n.jpg", 0.2f);
@@ -874,7 +874,7 @@ public static class PlacesBuilder
             var cairn = Model($"waymark_{next++ % 4}", (_, _) => skin);
             cairn.name = "cairn"; // Walker and others know it by this
             cairn.transform.SetPositionAndRotation(On(c, -0.04f - 0.35f * Mathf.Tan(Mathf.Deg2Rad * Mathf.Min(45, data.GetSteepness(c.x / Landscape.Size + 0.5f, c.y / Landscape.Size + 0.5f)))), Quaternion.Euler(0, R(0, 360), 0));
-            cairn.transform.localScale *= R(0.75f, 0.9f) / Part(cairn, "LOD0").bounds.size.y; // metres high: lower ones are lost among the pebbles
+            cairn.transform.localScale *= tall * R(0.75f, 0.9f) / Part(cairn, "LOD0").bounds.size.y; // metres high: lower ones are lost among the pebbles
             Lods(cairn, 0.12f, 0.03f, 0.003f);
             cairn.GetComponentsInChildren<MeshRenderer>().First(r => r.name.EndsWith("LOD2")).shadowCastingMode = ShadowCastingMode.Off;
             cairn.AddComponent<MeshCollider>().sharedMesh = Part(cairn, "LOD1");
@@ -936,7 +936,7 @@ public static class PlacesBuilder
         var bare = new HashSet<Vector2Int>();
         Lay(name, way, AssetDatabase.LoadAssetAtPath<Material>(World + "stream_path.mat"), new(), bare, new());
         Seat(name + " ");
-        Join(Heaps(cairns));
+        Join(Heaps(cairns, 1.4f)); // on a slope they stand deep in the ground, and there is nothing else to go by
         var cover = Object.FindAnyObjectByType<GroundCover>();
         cover.trodden = cover.trodden.Concat(bare).ToArray();
     }

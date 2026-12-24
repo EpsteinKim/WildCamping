@@ -37,6 +37,10 @@ public class GroundCover : MonoBehaviour
         Color near = At(q.x / 210, q.y / 210), wide = At(q.x / 2300, q.y / 2300), tuft = At(q.x / 9.7f, q.y / 9.7f), drift = At(q.y / 2.9f, q.x / 2.9f);
         return near.b * 0.7f + wide.g * 0.3f - 0.79f + (tuft.r * 0.6f + tuft.b * 0.4f - 0.5f) * 0.9f + (drift.b - 0.5f) * 0.3f;
     }
+    /// Told by a colour nothing draws, see Forest.Shape: a fir alone in the meadow has turf up to its boughs.
+    public const byte Lone = 2;
+    /// Metres from the trunk where the last needles lie.
+    public static float Needles(in TreeInstance t) => Boughs[t.prototypeIndex] * t.widthScale * (t.lightmapColor.a == Lone ? 0.65f : 1);
     public static float Shade(float away, float reach) => Mathf.SmoothStep(0, 1, (1 - away / reach) * 2);
 
     const float Cell = 8, Spacing = 1.15f;
@@ -188,7 +192,7 @@ public class GroundCover : MonoBehaviour
         for (int j = -1; j <= 1; j++)
             for (int i = -1; i <= 1; i++)
                 if (firs.TryGetValue(key + new Vector2Int(i, j), out var near))
-                    foreach (var t in near) over.Add(new(origin.x + t.position.x * data.size.x, origin.z + t.position.z * data.size.z, Boughs[t.prototypeIndex] * t.widthScale));
+                    foreach (var t in near) over.Add(new(origin.x + t.position.x * data.size.x, origin.z + t.position.z * data.size.z, Needles(t)));
         var blocks = new List<Vector4>();
         for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) if (rocks.TryGetValue(key + new Vector2Int(i, j), out var near)) blocks.AddRange(near);
         bool Rim(Vector2Int at) => !bare.Contains(at + Vector2Int.right) || !bare.Contains(at + Vector2Int.left) || !bare.Contains(at + Vector2Int.up) || !bare.Contains(at + Vector2Int.down);

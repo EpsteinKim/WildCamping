@@ -173,11 +173,12 @@ public static class TarnBuilder
         float Natural(Vector2 p) => TarnRock.Up(mountain[Mathf.Clamp(Mathf.RoundToInt((p.y - Z0) / cell), 0, D - 1), Mathf.Clamp(Mathf.RoundToInt((p.x - X0) / cell), 0, W - 1)]);
         var slabs = TarnRock.Slabs(Natural, Tongue, steps);
         slabs.AddRange(TarnRock.Gully(Gully, Natural, steps));
+        TarnRock.Dip(slabs);
         // None may reach over the path with the curled back of its top. Known before the ground is raised behind it: that would be left standing like a blade.
         bool Reaches(TarnRock.Slab s)
         {
             var by = steps.Where(q => (new Vector2(q.x, q.z) - new Vector2(s.foot.x, s.foot.z)).magnitude < s.Wide + s.Depth + 6 * s.size).ToArray();
-            var turn = Quaternion.LookRotation(-s.into);
+            var turn = s.Turn;
             return by.Length > 0 && Shape(s.like.name).all.Select(p => s.foot + turn * (p * s.size)).Any(p => by.Any(q => p.y > q.y + 0.4f && p.y < q.y + 5 && new Vector2(p.x - q.x, p.z - q.z).sqrMagnitude < 1.2f * 1.2f));
         }
         int over = slabs.RemoveAll(Reaches);
@@ -254,12 +255,14 @@ public static class TarnBuilder
         bool Taken(Vector2 p) => Tarn.Out(p) < 3 || Tongue(p) > 0.3f || (p - Camp).magnitude < 7 || climb.Any(s => Off(p, new(s.a.x, s.a.z), new(s.b.x, s.b.z), out _) < 4.5f)
             || slabs.Any(s => { var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z); return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide * 0.4f && Vector3.Dot(d, s.into) > -1 && Vector3.Dot(d, s.into) < s.Depth; });
         var beside = TarnRock.Beside(steps, Half, Ground, Taken);
+        TarnRock.Dip(beside);
         over += beside.RemoveAll(Reaches);
         Lean();
         slabs.AddRange(beside);
         cut = (float[,])h.Clone();
         bool Kept(Vector2 p) => Tarn.Out(p) < 4 || Tongue(p) > 0.5f || (p - Camp).magnitude < 4.8f || climb.Any(s => Off(p, new(s.a.x, s.a.z), new(s.b.x, s.b.z), out _) < 4.5f);
         var patches = TarnRock.Patches(new Vector2(X0, Z0), W, Ground, Kept, steps, slabs, 240);
+        TarnRock.Dip(patches);
         over += patches.RemoveAll(Reaches);
         Back();
         // One that would hang goes with the ground that was raised for it, and then perhaps its neighbour hangs.
@@ -268,7 +271,7 @@ public static class TarnBuilder
         for (int round = 0; round < 4; round++)
         {
             cut = (float[,])h.Clone();
-            var out_ = beside.Concat(patches).AsParallel().Where(s => Hangs(s.like.name, s.foot, Quaternion.LookRotation(-s.into), s.size, steps, Ground)).ToHashSet();
+            var out_ = beside.Concat(patches).AsParallel().Where(s => Hangs(s.like.name, s.foot, s.Turn, s.size, steps, Ground)).ToHashSet();
             if (out_.Count == 0) break;
             hung += out_.Count;
             beside.RemoveAll(out_.Contains); patches.RemoveAll(out_.Contains); slabs.RemoveAll(out_.Contains);
@@ -546,7 +549,7 @@ public static class TarnBuilder
             down++;
         }
         // The cliffs themselves, blocks that fell from them, and smaller broken rock wherever the ground between stands steep, also beside the path.
-        var faces = slabs.Select(s => WallBuilder.Shell(s.like.name, root, s.foot, Quaternion.LookRotation(-s.into), s.size)).ToArray();
+        var faces = slabs.Select(s => WallBuilder.Shell(s.like.name, root, s.foot, s.Turn, s.size)).ToArray();
         bool Astray(MeshCollider face)
         {
             var whole = face.GetComponentInParent<LODGroup>().transform;
@@ -635,14 +638,14 @@ public static class TarnBuilder
         Debug.Log($"TARN {put} stones, {strewn} beside the path of {steps.Length} steps, {trees} pines, {Edges(root, steps)} blocks in straight edges");
     }
 
-    /// Where the mountain is cut, rock ended against the sky and the far valley in lines by the ruler: wherever one sees that from the path, broken blocks sit in the edge.
+    /// Where the mountain is cut, rock ended against the sky and the far valley in lines by the ruler: wherever one sees that from the path, broken blocks lie on the ledge behind the edge.
     static int Edges(Transform root, Vector3[] steps)
     {
         var faces = Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None).Where(c => !c.enabled).ToArray(); // the walls are solid only under a climber's hand, but seen by everyone
         foreach (var f in faces) f.enabled = true;
         Physics.SyncTransforms();
         const int Wide = 480, High = 64; // 0.75 degrees round, 1 degree up, from 18 below the eye
-        var rims = new List<(Vector3 at, float far)>();
+        var rims = new List<(Vector3 at, Vector3 way, float far)>();
         for (int n = 10; n < steps.Length; n += 12)
         {
             var eye = steps[n] + Vector3.up * 1.65f;
@@ -655,25 +658,27 @@ public static class TarnBuilder
                 for (int i = 0, run = 0; i <= count; i++)
                 {
                     if (i < count && rim(i)) { run++; continue; }
-                    if (run >= least) for (int k = i - run; k < i; k++) { var (a, e) = cell(k); rims.Add((eye + Way(a, e) * far[a, e], far[a, e])); }
+                    if (run >= least) for (int k = i - run; k < i; k++) { var (a, e) = cell(k); rims.Add((eye + Way(a, e) * far[a, e], Vector3.ProjectOnPlane(Way(a, e), Vector3.up).normalized, far[a, e])); }
                     run = 0;
                 }
             }
             for (int a = 0; a < Wide; a++) foreach (int aside in new[] { -1, 1 }) Run(High, 7, e => Rim(a, e, aside, 0), e => (a, e));
             for (int e = 0; e < High - 1; e++) Run(Wide, 8, a => Rim(a, e, 0, 1), a => (a, e));
         }
-        foreach (var f in faces) f.enabled = false;
         var put = new List<(Vector3 at, float size)>();
-        foreach (var (at, far) in rims.OrderBy(_ => rng.Next()))
+        foreach (var (edge, way, far) in rims.OrderBy(_ => rng.Next()))
         {
             if (put.Count == 140) break;
             float size = R(0.9f, 2.4f) * Mathf.Clamp(far / 30, 0.5f, 1.8f);
+            if (!Physics.Raycast(edge + way * size * 0.5f + Vector3.up * size, Vector3.down, out var ledge, 2 * size, ~0, QueryTriggerInteraction.Ignore) || ledge.normal.y < 0.6f) continue; // in an upright edge it hung on the wall like a snail
+            var at = ledge.point;
             if (put.Any(o => (o.at - at).magnitude < 0.8f * (o.size + size)) || steps.Any(q => new Vector2(q.x - at.x, q.z - at.z).magnitude < Half + 0.8f + size && at.y - q.y is > -3 and < 7) || (new Vector2(at.x, at.z) - Camp).magnitude < 9) continue;
             var stone = Stone(root, new Vector2(at.x, at.z), size, 0);
-            stone.transform.SetPositionAndRotation(at + Vector3.down * size * 0.4f, Quaternion.Euler(R(-35, 35), R(0, 360), R(-35, 35)));
+            stone.transform.SetPositionAndRotation(at + Vector3.down * size * 0.15f, Quaternion.Euler(R(-35, 35), R(0, 360), R(-35, 35)));
             stone.transform.localScale = new Vector3(1, R(0.9f, 1.6f), 1) * size;
             put.Add((at, size));
         }
+        foreach (var f in faces) f.enabled = false;
         return put.Count;
     }
 

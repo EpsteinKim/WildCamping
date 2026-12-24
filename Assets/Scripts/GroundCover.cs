@@ -53,6 +53,8 @@ public class GroundCover : MonoBehaviour
     readonly Dictionary<Vector2Int, List<TreeInstance>> firs = new();
     /// Boulders in the turf: x, height, z of the middle and in w how far they reach.
     readonly Dictionary<Vector2Int, List<Vector4>> rocks = new();
+    /// Fallen trunks and stumps, the two kinds before the rocks.
+    readonly Dictionary<Vector2Int, List<Vector2>> fallen = new();
     readonly List<Vector2Int> old = new();
     /// Cells around the camera, nearest first: what is behind near blades is then dropped before it is shaded.
     readonly List<Vector2Int> rings = new();
@@ -83,6 +85,11 @@ public class GroundCover : MonoBehaviour
             {
                 if (!rocks.TryGetValue(key, out var some)) rocks[key] = some = new();
                 some.Add(new(origin.x + t.position.x * data.size.x, 0, origin.z + t.position.z * data.size.z, girth[t.prototypeIndex] * t.widthScale));
+            }
+            if (t.prototypeIndex is >= 3 and < Rocks)
+            {
+                if (!fallen.TryGetValue(key, out var lying)) fallen[key] = lying = new();
+                lying.Add(new(origin.x + t.position.x * data.size.x, origin.z + t.position.z * data.size.z));
             }
             if (t.prototypeIndex >= 3) continue;
             if (!firs.TryGetValue(key, out var list)) firs[key] = list = new();
@@ -195,6 +202,8 @@ public class GroundCover : MonoBehaviour
                     foreach (var t in near) over.Add(new(origin.x + t.position.x * data.size.x, origin.z + t.position.z * data.size.z, Needles(t)));
         var blocks = new List<Vector4>();
         for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) if (rocks.TryGetValue(key + new Vector2Int(i, j), out var near)) blocks.AddRange(near);
+        var wrecks = new List<Vector2>();
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) if (fallen.TryGetValue(key + new Vector2Int(i, j), out var near)) wrecks.AddRange(near);
         bool Rim(Vector2Int at) => !bare.Contains(at + Vector2Int.right) || !bare.Contains(at + Vector2Int.left) || !bare.Contains(at + Vector2Int.up) || !bare.Contains(at + Vector2Int.down);
         float Dark(float x, float z, float wider)
         {
@@ -272,6 +281,10 @@ public class GroundCover : MonoBehaviour
                     if (kind >= 0 && wild.NextDouble() < 0.75f * dark) kind = -1;
                     float what = (float)wild.NextDouble(), which = (float)wild.NextDouble(), big = (float)wild.NextDouble();
                     float moss = Moss(new(wx - 5000, data.GetInterpolatedHeight(u, v) + origin.y, wz - 5000));
+                    // Dead boughs lie where the wind threw them down together, and round fallen trunks and stumps: strewn evenly they were neither seen nor right.
+                    float heap = Mathf.Clamp01((Mathf.PerlinNoise(wx / 6.7f + 170, wz / 6.7f) - 0.58f) * 6) * dark;
+                    foreach (var w in wrecks) heap = Mathf.Max(heap, Mathf.Clamp01(1.6f - (new Vector2(wx - 5000, wz - 5000) - w).magnitude / 2.2f));
+                    heap *= 0.7f;
                     bool clear = open && paint[b, a, 0] + paint[b, a, 1] >= 0.6f;
                     if (!clear)
                     {
@@ -285,9 +298,9 @@ public class GroundCover : MonoBehaviour
                             if (beside && !bare.Contains(foot) && W() < 2 * dark - 0.5f) Lay(Floor + 2, (x - origin.x) / data.size.x, (z - origin.z) / data.size.z, 360 * W(), new Vector3(1, 1.3f, 1) * (0.7f + 0.6f * W()));
                         }
                     }
-                    else if (what > 1 - 0.17f * dark) Lay(Floor + 4 + (int)(which * 1.999f), u, v, turn, Vector3.one * (0.5f + 0.6f * big));
+                    else if (what > 1 - heap) Lay(Floor + 4 + (int)(which * 1.999f), u, v, turn, Vector3.one * (0.6f + 0.7f * big));
                     else if (moss < -0.03f && what < 0.95f * dark && paint[b, a, 1] > paint[b, a, 0]) Lay(Floor + 1 + (int)(which * 2.999f), u, v, turn, Vector3.one * (1 + 1.2f * big));
-                    else if (what > 1 - 0.17f * dark - 0.2f * light) Lay(Floor + 6, u, v, turn, Vector3.one * (0.35f + 0.9f * big));
+                    else if (what > 1 - heap - 0.2f * light) Lay(Floor + 6, u, v, turn, Vector3.one * (0.35f + 0.9f * big));
                     // Bilberry and thin grass cover a third of the floor in patches that grow lower and thinner to their ends, most where the boughs end and light comes in.
                     float thick = clear && paint[b, a, 1] > paint[b, a, 0] ? Mathf.Clamp01((0.7f * Mathf.PerlinNoise(wx / 5.3f + 90, wz / 5.3f) + 0.3f * Mathf.PerlinNoise(wx / 1.9f, wz / 1.9f + 90) + 0.6f * dark * (1 - dark) - 0.565f) * 9) : 0;
                     if (thick > 0.25f) // never one alone: a single sprig on bare needles read as some seedling

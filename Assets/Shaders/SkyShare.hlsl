@@ -6,6 +6,8 @@ float SkyShare() { return clamp(2.2 / max(_IndirectDiffuseLightingMultiplier, 0.
 float FloorShare() { return pow(SkyShare(), 0.35 * saturate((16.1 - _IndirectDiffuseLightingMultiplier) / 7)); }
 // Grass, ferns and shrubs, which Forest.Soft marks with a thickness of 0.7: the only thing about them that a pixel can read.
 #define ON_THE_FLOOR (abs(_Thickness - 0.7) < 0.02)
+// Those that grow under firs carry 0.715 (FloorBuilder.Add).
+#define IN_THE_WOOD (abs(_Thickness - 0.715) < 0.004)
 // By little light the eye loses colour first: leaves and moss stood out deep green against grey trunks after sunset and by the moon.
 float3 ByNight(float3 colour) { return lerp(colour, dot(colour, float3(0.21, 0.72, 0.07)) * float3(0.98, 1, 0.98), 0.6 * (1 - SkyShare())) * lerp(0.85, 1, SkyShare()); }
 // Under closed cloud and with the moon down less is taken, as from grass (FloorShare): the ground must still be read.

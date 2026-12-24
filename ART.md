@@ -111,6 +111,12 @@ What did not:
 - Moss: grain in its colour squared and twice in its normal; even so it reads as paint on smooth steep faces.
 - Give the judging agent the sheet without any word of what was changed. It was right about the ribs and the ledge when I was content.
 
+## Clothes on a moving body (2026-12-24)
+- **Folds come from cloth laid over a bending leg, not from noise** (Tools/make_trousers.py): the leg is bent in Blender to 45, 90 and 118 degrees with cloth on it, and the three states become shapes of the game mesh, weighed by the angle of the knee. What the few rings leave out goes into the normal map.
+- A grid of 72 x 150 is enough. Four times as many points crept up the calf like a sock and took ten times as long. Behind the knee the cloth is caught between two bodies: make both hollower there, take friction down, and smooth that place alone afterwards.
+- **Look where the player looks before mending the thing that was named.** The "ball of the knee" was the upper end of a thigh with no body over it. A jacket front with a belt mended it, set 5 cm behind the eye, or the chest hides the feet.
+- The normal map of a sleeve on a wide chest in low sun gives the spots of a leopard: a fifth of its strength there.
+
 ## Flame (2026-12-24)
 - **Sum the light between two steps instead of dithering the steps:** the flame is a thin skin where a noise field passes zero, and its light between two samples has an exact integral (`Sum` in Flame.shader), so 30 steps show neither layers nor dots.
 - **What moves without motion vectors is marked for the upscaler** (stencil bit ExcludeFromTUAndAA, only where there is light), or STP leaves a grid of points in it.

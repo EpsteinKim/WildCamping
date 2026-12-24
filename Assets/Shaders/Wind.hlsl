@@ -112,6 +112,15 @@ void GreyAtNight(inout SurfaceData surfaceData, inout BuiltinData builtinData)
 void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
 {
     GetSurfaceAndBuiltinData(input, V, posInput, surfaceData, builtinData);
+#if SHADERPASS != SHADERPASS_SHADOWS && defined(_ALPHATEST_ON)
+    // A spray of alder is one card. Turned edge-on its leaves were drawn out to straws: they shrink away before that. The place comes from the depth, for the depth pass is not told it.
+    if (_Thickness < 0.5)
+    {
+        float3 at = ComputeWorldSpacePosition(input.positionSS.xy * _ScreenSize.zw, input.positionSS.z, UNITY_MATRIX_I_VP);
+        float faces = abs(dot(normalize(cross(ddx(at), ddy(at))), normalize(at)));
+        clip(builtinData.opacity - lerp(1, _AlphaCutoff, smoothstep(0.1, 0.32, faces)));
+    }
+#endif
     if (ON_THE_FLOOR) // _SOFT_PLANT is known to the vertex stage alone
     {
 #ifdef STANDS_IN_WATER

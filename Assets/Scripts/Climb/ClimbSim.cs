@@ -609,7 +609,7 @@ public class ClimbSim
             {
                 float bent = 1.5f - 0.8f * Mathf.InverseLerp(0.4f, ArmReach * 0.97f, Vector3.Distance(Shoulder(i, hips), l.At));
                 // Whether it rests goes by the load itself, as a fresh hand feels it: measured against the grip it has left, a weak hand tired on every edge, however deep, until it opened.
-                float ease = 0.32f, fresh = l.Strain * Grip(l.Strength, l.Spent);
+                float ease = input.Rise == 0 && Limbs[0].On && Limbs[1].On ? 0.4f : 0.32f, fresh = l.Strain * Grip(l.Strength, l.Spent);
                 l.Rests = fresh <= ease;
                 if (!l.Rests) l.Strength -= Mathf.Pow(Mathf.Min(l.Strain, 1.6f), 1.6f) * bent / 19 * H;
                 else l.Strength += (1 - fresh / ease) * 0.09f * (1 + Warm) * H;

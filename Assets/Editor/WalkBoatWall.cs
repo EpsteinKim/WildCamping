@@ -267,6 +267,13 @@ public static partial class WalkCheck
     {
         float Held(float strength, float seconds, float spent = 0) { for (float t = 0; t < seconds; t += 0.01f) spent = ClimbSim.Spend(spent, strength, 0.01f); return ClimbSim.Grip(strength, spent); }
         Must(Mathf.Abs(Held(0.12f, 60) - 0.516f) < 1e-3f && Held(0, 0.5f) > 0.35f && Held(0, 3.1f) < 0.06f && Mathf.Abs(Held(0.2f, 1.1f, 1) - 0.56f) < 1e-3f, "the grip alone: weak it holds, spent it opens within three seconds, rested it closes again");
+        // The scripted climber of ClimbBuilder.Check, without its pictures: to the ledge and to the top as before.
+        UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        Physics.SyncTransforms();
+        var check = new ClimbCheck(GameObject.Find("Player"), GameObject.Find("Ground").GetComponent<Terrain>());
+        typeof(ClimbCheck).GetField("pictures", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(check, false);
+        foreach (var part in new[] { new object[] { "lower", 1.2f, 4.75f, -1 }, new object[] { "upper", 6f, 10.3f, 4 } })
+            Must((bool)typeof(ClimbCheck).GetMethod("Climb", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(check, part), $"the calm climber's {part[0]} way");
         var cliff = AtCliff(11, 2);
         var l = climber.Sim.Limbs;
         float weakest = 1;
@@ -294,7 +301,7 @@ public static partial class WalkCheck
                 if (n > way.Count) { if (climber.Climbing) Hang(Dt * 0.5f, new ClimbInput { Let = true }); Hang(8); break; }
                 Climb(way, n);
                 if (!climber.Climbing || climber.Sim.State != ClimbState.OnWall) { Hang(8); continue; }
-                bool rests = Mathf.Min(l[0].Hold.Quality, l[1].Hold.Quality) > 0.3f;
+                bool rests = Mathf.Min(l[0].Hold.Quality, l[1].Hold.Quality) > 0.45f || Mathf.Max(l[0].Hold.Quality, l[1].Hold.Quality) > 0.7f;
                 if (rests) stood++;
                 foreach (float weak in new[] { 0.33f, 0.12f })
                 {
@@ -311,11 +318,12 @@ public static partial class WalkCheck
             }
         Must(saved == stood, $"of {stood} stands with both hands deep a rest at the words' asking saves {saved}, one far too late {late}");
 
-        Climb(Up(cliff, true), 5);
+        Climb(Up(cliff), 5);
+        Glance(l[1].Hold.Point);
         l[0].Strength = l[1].Strength = 0.12f;
         float from = clock;
         var tremble = typeof(Climber).GetMethod("Tremble", BindingFlags.NonPublic | BindingFlags.Instance);
-        while (clock - from < 30 && climber.Climbing && climber.Sim.State == ClimbState.OnWall) { Hang(0.5f, new ClimbInput { Left = true }); Hangs($"one arm, spent {l[1].Spent:0.00}, trembles {tremble.Invoke(climber, new object[] { 1 }):0.00}, on {l[1].On}"); }
+        while (clock - from < 30 && climber.Climbing && climber.Sim.State == ClimbState.OnWall) { Hang(0.5f, new ClimbInput { Left = true }); Hangs($"one arm, spent {l[1].Spent:0.00}, trembles {tremble.Invoke(climber, new object[] { 1 }):0.00}, on {l[1].On}"); if (l[1].On && (l[1].Spent < 0.1f || l[1].Spent > 0.3f)) { player.GetComponent<StandInLegs>().Draw(); Shot($"w-spent{l[1].Spent * 100:00}"); } }
         Must(climber.Sim.State != ClimbState.OnWall, $"the arm opened after {clock - from:0.0} s"); Hang(14); Hangs("after it");
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }

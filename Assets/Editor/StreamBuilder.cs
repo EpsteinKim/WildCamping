@@ -235,7 +235,7 @@ public static class StreamBuilder
                     for (int l = 0; l < layers; l++) paint[z, x, l] = l == layer ? amount : paint[z, x, l] * keep;
                 }
                 // Green banks, ferns and litter in the shade of the hollow, gravel at the water.
-                if (off < 9) { Put(Grass, 0.8f * Ease(9, 3, off) * Ease(0.25f, 0.5f, patch)); Put(Litter, 0.85f * Ease(8, 3, off) * Ease(0.55f, 0.45f, patch)); }
+                if (off < 9) { Put(Grass, 0.8f * Ease(9, 3, off) * Ease(0.25f, 0.5f, patch)); Put(Litter, 0.85f * Ease(8, 5, off) * Ease(2.2f, 3.4f, off) * Ease(0.55f, 0.45f, patch)); }
                 // The hollow before the fall: moss and grass with litter blown together in heaps, running out unevenly.
                 float hollow = Ease(1.15f, 0.65f, new Vector2(local.x / 27, (local.y - 13) / 22).magnitude + (Noise(p.x / 8 + 40, p.y / 8) - 0.5f) * 0.9f), heap = Noise(p.x / 3.7f, p.y / 3.7f + 60) * 0.6f + patch * 0.4f;
                 if (hollow > 0)
@@ -252,7 +252,7 @@ public static class StreamBuilder
                     if (Mathf.Abs(local.x) < 20 && local.y < Brook.WallAt(local.x) + 5) Put(Rock, 1);
                 }
                 // Under the gravel that thins out over the bank the meadow begins already, so that its tufts come up between the stones.
-                Put(Pebble, Ease(2.1f + mouth * 5 + fan * 9, 0.6f + mouth * 3 + fan * 4, off + (patch - 0.5f) * (1.6f + fan * 11)));
+                Put(Pebble, Ease(2.6f + mouth * 5 + fan * 9, 1 + mouth * 3 + fan * 4, off + (patch - 0.5f) * (1.6f + fan * 11)));
                 if (mouth < 0.5f && off is > 0.5f and < 4 && local.y > 30) Put(Grass, 0.75f * Ease(1.2f, 2.3f, off + (patch - 0.5f))); // nearer, tufts stood in the water and the wood's twigs lay across the gravel
                 if (local.y < 3 && local.y > -70 && off < 4) Put(Cliff, 0.95f * Ease(3.5f, 1.5f, off));
                 // Litter does not lie on a steep bank.
@@ -482,7 +482,7 @@ public static class StreamBuilder
             near.gameObject.AddComponent<MeshCollider>().sharedMesh = bed;
             var water = Put(part, "water", Water(run, from, to, 0.5f, 41).Save(key + "_water"), waterSkin, false);
             var midWater = Put(part, "mid water", Water(run, from, to, 1, 11).Save(key + "_water_mid"), waterSkin, false);
-            var farBed = Put(part, "far bed", Bed(run, from, to, 4, 9).Save(key + "_bed_far"), bedSkin, false);
+            var farBed = Put(part, "far bed", Bed(run, from, to, 2, 15).Save(key + "_bed_far"), bedSkin, false);
             var farWater = Put(part, "far water", Water(run, from, to, run[to].fan > 0.5f ? 1.5f : run == Brook.Up ? 2 : 3, run[to].fan > 0.5f ? 7 : run == Brook.Up ? 9 : 4).Save(key + "_water_far"), waterSkin, false);
             // White water on a steep slope is seen from the lake, a quiet reach only from its banks.
             float steep = (run[from].level - run[to].level) / (run[to].s - run[from].s);
@@ -550,6 +550,7 @@ public static class StreamBuilder
         for (int i = from; ; i = Mathf.Min(i + every, to))
         {
             var k = run[i];
+            float over = every > 1 ? 0.1f : 0.03f; // coarser triangles need more, or the ground stands through them
             var (offs, highs, soaked, thins) = (new float[across], new float[across], new float[across], new float[across]);
             for (int a = 0; a < across; a++)
             {
@@ -558,10 +559,12 @@ public static class StreamBuilder
                 float y = Gravel(run, i, off, p), wet = k.level - y, land = Y(p);
                 // Over the bank it lies on the land like a cloth, and thins out; out over the hollow there is no land.
                 bool hangs = land < y - 1.5f;
-                y = Mathf.Lerp(y, hangs ? y - 0.9f : land + 0.03f, Ease(0.9f, 1.8f, out_));
-                if (!hangs && y < land + 0.03f) (y, wet) = (land + 0.03f, Mathf.Min(wet, k.level - land - 0.03f));
+                y = Mathf.Lerp(y, hangs ? y - 0.9f : land + over, Ease(0.9f, 1.8f, out_));
+                if (!hangs && y < land + over) (y, wet) = (land + over, Mathf.Min(wet, k.level - land - over));
                 (highs[a], soaked[a]) = (y, wet);
                 thins[a] = Mathf.Abs(t) > 0.999f ? 1 : Ease(0.7f, Bank - 0.1f, out_ + (Noise(p.x / 1.4f + 9, p.y / 1.4f) - 0.5f) * 1.3f);
+                // A brook leaves no gravel a metre above itself: there the bank is earth and turf.
+                thins[a] = Mathf.Max(thins[a], Ease(0.45f, 0.95f, y - k.level + (Noise(p.x / 0.9f, p.y / 0.9f + 70) - 0.5f) * 0.4f));
             }
             // The picture is laid along the slope, not from above, or on every steep bank its stones are drawn out into streaks. At the water's edge it lies as on the map: there the water runs round the same pebbles (StreamWater.hlsl).
             var more = new float[across];
@@ -799,10 +802,11 @@ public static class StreamBuilder
         int level = 0;
         while (level < all.lodCount - 1 && all.GetLod(0, level).indexCount > most * 3) level++;
         var range = all.GetLod(0, level);
-        var faces = new List<int>();
-        all.GetIndices(faces, 0, level, false);
-        if (faces.Count != range.indexCount) throw new System.Exception($"{mesh.name}: {faces.Count} indices, {range.indexCount} in level {level}");
+        // Mesh.GetIndices with a level gives nothing but noughts here: all stones far off had one point.
+        using var raw = Mesh.AcquireReadOnlyMeshData(all);
+        var faces = (all.indexFormat == IndexFormat.UInt16 ? raw[0].GetIndexData<ushort>().Select(v => (int)v) : raw[0].GetIndexData<int>().ToArray()).Skip((int)range.indexStart).Take((int)range.indexCount).ToList();
         var used = faces.Distinct().ToList();
+        if (used.Count < 20) throw new System.Exception($"{mesh.name}: {used.Count} points and {faces.Count} indices in level {level} of {all.lodCount}");
         var place = used.Select((v, i) => (v, i)).ToDictionary(t => t.v, t => t.i);
         T[] Of<T>(T[] from) => used.Select(v => from[v]).ToArray();
         return new Mesh { name = mesh.name + " far", vertices = Of(mesh.vertices), normals = Of(mesh.normals), uv = Of(mesh.uv), triangles = faces.Select(v => place[v]).ToArray() };

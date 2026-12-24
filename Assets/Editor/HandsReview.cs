@@ -151,7 +151,7 @@ public static partial class HandsCheck
                 Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable");
                 Step(1);
                 Land(kind, kg);
-                Step(0.3f);
+                Step(kg < 1 ? 0.7f : 0.3f);
                 if (kg < 1) Film("film-in", 0.1f);
                 Step(2.5f);
                 angler.Reel = true; Step(Dt); angler.Reel = false;
@@ -435,6 +435,15 @@ public static partial class HandsCheck
         var at = fire.transform.position + new Vector3(1.3f, 0, 0.4f); at.y = Ground(at);
         player.transform.position = at;
     }
+
+    /// `ByLamp`: winding, and a crucian in the hand, with the lantern on the stones before the left hand.
+    static void ByLamp() => Run(() =>
+    {
+        Directory.CreateDirectory(folder);
+        Hour(23.5f);
+        angler.Reel = true; Look("감기, 등불 곁", () => Step(2)); angler.Reel = false;
+        Look("붕어, 등불 곁", () => { Land("붕어", 0.3f); Step(3); });
+    });
 
     /// `ByFire`: rod and fish in the hands with the fire beside them, and before them.
     static void ByFire() => Fireside(false);

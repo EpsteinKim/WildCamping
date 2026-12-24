@@ -37,6 +37,17 @@ public class Hands : MonoBehaviour
     {
         arms = new[] { Instantiate(left), Instantiate(right) };
         foreach (var a in arms) { a.Bind(); Bounce.On(a); a.gameObject.SetActive(false); }
+        // Head and trunk of one who kneels over the water are only a shadow: with the sun behind it lies over hands and fish.
+        foreach (var (kind, at, size) in new[] { (PrimitiveType.Sphere, new Vector3(0, 0, -0.08f), new Vector3(0.19f, 0.24f, 0.21f)), (PrimitiveType.Capsule, new Vector3(0, -0.16f, -0.4f), new Vector3(0.42f, 0.36f, 0.26f)) })
+        {
+            if (!trunk) (trunk = new GameObject("Trunk").transform).SetParent(transform, false);
+            var part = Arm.Bare(kind).GetComponent<MeshRenderer>();
+            (part.shadowCastingMode, part.sharedMaterial) = (UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly, arms[0].GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMaterial);
+            part.transform.SetParent(trunk, false);
+            part.transform.SetLocalPositionAndRotation(at, kind == PrimitiveType.Capsule ? Quaternion.Euler(90, 0, 0) : Quaternion.identity);
+            part.transform.localScale = size;
+        }
+        trunk.gameObject.SetActive(false);
         angler = GetComponent<Angler>();
         climber = GetComponent<Climber>();
         camper = GetComponent<Camper>();
@@ -82,7 +93,14 @@ public class Hands : MonoBehaviour
             }
         for (int i = 0; i < 2; i++) { if (climbing) arms[i].Pose(climber.Hands[i]); arms[i].Join(climbing); }
         if (fishing) Fish(dt);
+        bool over = fishing && angler.Kneeling;
+        if (over) trunk.SetPositionAndRotation(eye.position, Quaternion.Euler(0, eye.eulerAngles.y, 0));
+        // Round the fish the net of light on the stones is faint (LightNet.hlsl): among it nobody saw the fish wake.
+        if (over || trunk.gameObject.activeSelf) Shader.SetGlobalVector(netHush, over ? new Vector4(angler.Cradle.x, angler.Cradle.z, 0.7f, 0.25f) : default);
+        if (trunk.gameObject.activeSelf != over) trunk.gameObject.SetActive(over);
     }
+    Transform trunk;
+    static readonly int netHush = Shader.PropertyToID("_NetHush");
 
     void Fish(float dt)
     {
@@ -97,7 +115,7 @@ public class Hands : MonoBehaviour
         idle = (turned - knobAt).sqrMagnitude > 1e-7f || angler.Reel || angler.Casting || job == Job.Butt || job == Job.Crank && crossed < 1 || angler.Sim.Fish == FishState.Hooked ? 0 : idle + dt;
         knobAt = turned;
         var other = camper ? camper.Held[0] : null; // the anchor, with the rod in the right hand
-        var want = other != null ? Job.Held : angler.Lowered > 0 || angler.Exchanging || angler.Kneeling && angler.Opened > 0.4f ? Job.Free : angler.Fitting ? Job.Fit : angler.OnNet ? Job.Net : angler.Eel && (angler.Kneeling || angler.Keeping || angler.LeftToFish) ? Job.Neck : angler.Changed ? Job.Tail : angler.InArms && angler.Unhooking >= 1 && angler.Drawing < 1 ? Job.Unhook : angler.Kneeling || angler.Keeping || angler.LeftToFish ? Job.Water : angler.Loading || job == Job.Butt && angler.Followed < (angler.Reel ? 0.45f : 0.8f) ? Job.Butt : angler.Way == Tackle.Fly && (angler.Sim.Fish != FishState.Hooked || angler.Gripping > 0.5f) ? Job.Strip : idle > Idle ? Job.Rest : Job.Crank;
+        var want = other != null ? Job.Held : angler.Lowered > 0 || angler.Exchanging || angler.Kneeling && angler.Opened > 0.9f ? Job.Free : angler.Fitting ? Job.Fit : angler.OnNet ? Job.Net : angler.Eel && (angler.Kneeling || angler.Keeping || angler.LeftToFish) ? Job.Neck : angler.Changed ? Job.Tail : angler.InArms && angler.Unhooking >= 1 && angler.Drawing < 1 ? Job.Unhook : angler.Kneeling || angler.Keeping || angler.LeftToFish ? Job.Water : angler.Loading || job == Job.Butt && angler.Followed < (angler.Reel ? 0.45f : 0.8f) ? Job.Butt : angler.Way == Tackle.Fly && (angler.Sim.Fish != FishState.Hooked || angler.Gripping > 0.5f) ? Job.Strip : idle > Idle ? Job.Rest : Job.Crank;
         // Both casts in the motion capture (CMU 79_35) agree: both hands stay on the rod while it swings through, stops and sinks, a second and more; then one goes to wind.
         if (want != job && (crossed >= 1 || job is Job.Rest or Job.Held)) { from.Set(now); fromButt = job == Job.Butt; crossed = want == Job.Fit && angler.FitUp && crossed >= 1 && job is Job.Free or Job.Rest ? 1 : 0; job = want; } // called back on its way down, it turns round at once; both below the view, it need not go over
 
@@ -105,6 +123,14 @@ public class Hands : MonoBehaviour
         // A heavier pull closes the fist.
         float squeeze = Mathf.Clamp01(angler.Sim.Tension / 12) * 3;
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) holding.Bend[f, j] = onRod.Bend[f, j] + (j == 2 ? squeeze : 0);
+        // It settles its grip now and then, a finger at a time.
+        alive += dt;
+        for (int f = 0; f < 5; f++)
+        {
+            float stir = Stir(f) * (1 - squeeze / 3) * (f == 1 ? 1 - Mathf.Abs(finger) : 1);
+            holding.Bend[f, 0] -= 5 * stir;
+            holding.Bend[f, 1] -= 4 * stir;
+        }
         // The index finger reaches down for the line, holds it while the cast is loaded and straightens to let it go.
         finger = Mathf.MoveTowards(finger, angler.Way == Tackle.Fly || !angler.Casting ? 0 : angler.Loading ? 1 : -1, dt / (angler.Casting && !angler.Loading ? 0.015f : 0.09f)); // it lets go at once, or the line would hang on it
         for (int j = 0; j < 3; j++) holding.Bend[1, j] = Mathf.Lerp(holding.Bend[1, j], finger > 0 ? onLineFinger[j] : 6, Mathf.Abs(finger));
@@ -144,7 +170,7 @@ public class Hands : MonoBehaviour
         // Setting a rod down, the arm comes from the shoulder over it, not along it.
         var above = Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.35f, 0.45f, -0.8f).normalized;
         float setting = Mathf.Max(angler.Laid ? 1 : Mathf.SmoothStep(0, 1, angler.Lowered * 3), angler.Slid / Angler.Slip);
-        Reach(holding, 1, angler.Laid, angler.Bowed, setting > 0 ? Vector3.Slerp(holding.Rotation * Vector3.back, above, setting) : angler.Carried > 0 ? Vector3.Slerp(holding.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * elbow, Mathf.Lerp(0.9f, 0.2f, angler.OutOfNet) * angler.Carried) : rest > 0 ? resting : null, wrist: !(setting > 0.3f || angler.Carried > 0 || angler.Unhooking > 0 || rest > 0.5f), placed: rest > 0.5f && setting <= 0 && angler.Carried <= 0);
+        Reach(holding, 1, angler.Laid, angler.Bowed, setting > 0 ? Vector3.Slerp(holding.Rotation * Vector3.back, above, setting) : angler.Carried > 0 ? Vector3.Slerp(holding.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * elbow, Mathf.Lerp(0.9f, 0.35f, angler.OutOfNet) * angler.Carried) : rest > 0 ? resting : null, wrist: !(setting > 0.3f || angler.Carried > 0 || angler.Unhooking > 0 || rest > 0.5f), placed: rest > 0.5f && setting <= 0 && angler.Carried <= 0);
         // A fish leaves its water on the hands that hold it.
         if (angler.InArms) foreach (var a in arms) a.Wet(0.75f);
         else if (angler.Unhooking > 0 || job is Job.Water or Job.Neck) arms[0].Wet(0.75f);
@@ -214,9 +240,26 @@ public class Hands : MonoBehaviour
         bool toKnob = fromButt && job == Job.Crank;
         if (toKnob) late = Mathf.SmoothStep(0, 1, crossed * 1.6f); // the back of the hand turns to the eye first, or the open palm would pass before it
         now.Wrist = Vector3.Lerp(from.Wrist, goal, t) + new Vector3(-0.13f, -0.09f, 0) * way * Mathf.Sin(t * Mathf.PI);
+        if (toLine)
+        {
+            // From the left, level with the fish, thumb before and fingers behind it: from below or from nearer they went through its tail.
+            var beside = goal + new Vector3(-0.17f, -0.03f, 0.02f);
+            now.Wrist = Vector3.Lerp(Vector3.Lerp(from.Wrist, beside, t), Vector3.Lerp(beside, goal, t), t);
+            late = Mathf.SmoothStep(0, 1, crossed * 1.7f);
+        }
+        // An arm that goes out takes the other shoulder back a little, and the weight of a fish on the line hangs on the hand until the other one has it. Springy, as flesh is.
+        var give = (now.Wrist - new Vector3(-0.24f, -0.6f, 0.16f)) * -0.03f + Vector3.down * (angler.Sim.Fish == FishState.Landed && !angler.InHand && !angler.InArms ? 0.012f : 0);
+        swaySpeed += ((give - angler.Swayed) * 70 - swaySpeed * 9) * Mathf.Min(dt, 0.033f);
+        angler.Swayed += swaySpeed * Mathf.Min(dt, 0.033f);
         now.Rotation = Quaternion.Slerp(from.Rotation, Quaternion.Inverse(eye.rotation) * made.Rotation, late);
         now.Fingers(from, made, toKnob ? t : late);
         if (toKnob) for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) now.Bend[f, j] = Mathf.Lerp(now.Bend[f, j], HandShape.Loose(f, j, 0.8f), open * 0.7f); // half shut all the way
+        else if (toLine)
+            for (int f = 0; f < 5; f++)
+            {
+                float shut = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.7f + 0.05f * f, 0.8f + 0.05f * f, f == 0 ? crossed - 0.2f : crossed)); // the forefinger first, the thumb last
+                for (int j = 0; j < 3; j++) now.Bend[f, j] = Mathf.Lerp(HandShape.Loose(f, j, 0.25f), made.Bend[f, j], shut);
+            }
         else Open(now, open);
         made.Set(now);
         (made.Wrist, made.Rotation) = (eye.TransformPoint(now.Wrist), eye.rotation * now.Rotation);
@@ -229,7 +272,18 @@ public class Hands : MonoBehaviour
         HandShape.Finger(made, -1, 1, joints, turns);
         angler.Thread(joints[1], joints[2], turns[1] * Vector3.down, threads);
     }
-    float threads;
+    float threads, alive;
+    Vector3 swaySpeed;
+
+    /// 0, and every few seconds, never evenly, up to 1 and back within half a second.
+    float Stir(int f)
+    {
+        float t = alive / (2.9f + 0.8f * f) + 0.37f * f;
+        int n = Mathf.FloorToInt(t);
+        float Dice(int k) => Mathf.Repeat(Mathf.Sin(n * 12.9898f + f * 78.233f + k * 37.719f) * 43758.55f, 1);
+        float at = (t - n - 0.75f * Dice(0)) * (2.9f + 0.8f * f) / 0.55f;
+        return at is > 0 and < 1 && Dice(1) > 0.35f ? (0.5f + 0.5f * Dice(2)) * Mathf.Pow(Mathf.Sin(at * Mathf.PI), 2) : 0;
+    }
     readonly Vector3[] joints = new Vector3[4];
     readonly Quaternion[] turns = new Quaternion[3];
 
@@ -262,6 +316,12 @@ public class Hands : MonoBehaviour
         float upright = Vector3.Dot(over, up);
         Grips.Tail(fist, side, Mathf.Lerp(size.x, (size.z - size.y) / 2, upright * upright));
         Round(fist, fist, 1, stem.position + up * ((size.z + size.y) / 2), along, over);
+        // Square across the tail, the wrist beside it and the whole fin free behind the hand: aslant, as the table has it, wrist and sleeve lay over the fin.
+        Vector3 points = Vector3.ProjectOnPlane(fist.Rotation * Vector3.forward, over), across = Vector3.Cross(along, over);
+        var square = Quaternion.AngleAxis(Mathf.Clamp(Vector3.SignedAngle(points, across * Mathf.Sign(Vector3.Dot(points, across)), over), -Square, Square), over);
+        (fist.Wrist, fist.Rotation) = (stem.position + square * (fist.Wrist - stem.position), square * fist.Rotation);
+        // Before the body it is held from below, where the elbow hangs: from above the forearm came level at the eye.
+        Turn(fist, stem.position, along, side, 60 * angler.OutOfNet);
         LayOn(tailHold, fist, side, angler.Caught.GetComponent<Fish>());
         // Where the anal fin hangs the fingers stay behind it: closed all the way they came through it.
         var fish = angler.Caught.GetComponent<Fish>();
@@ -272,7 +332,7 @@ public class Hands : MonoBehaviour
             {
                 (fist.Bend[f, 0], fist.Bend[f, 1], fist.Bend[f, 2]) = (knuckle - 45 * s, middle * (1 - 0.35f * s), last); // off the flank from the knuckle: straightened, the tips hung out below the fin
                 HandShape.Finger(fist, side, f, joints, turns);
-                return !fish.Skirted(joints[3]) || Vector3.Dot(joints[3] - stem.position, stem.rotation * Vector3.right) * side > HandShape.Radius[f];
+                return !fish.Skirted(joints[3]) || Vector3.Dot(joints[3] - stem.position, up) > size.y || Vector3.Dot(joints[3] - stem.position, stem.rotation * Vector3.right) * side > HandShape.Radius[f];
             }
             if (Behind(0)) continue;
             for (float step = 0.5f; step > 0.01f; step /= 2) if (!Behind(straight + step)) straight += step;
@@ -443,6 +503,13 @@ public class Hands : MonoBehaviour
                 photo.Bend[4, 0] -= 16 * little; photo.Bend[4, 1] += 6 * little;
             }
             Round(photo, photo, 1, (angler.InArms ? angler.Cradle : fish.position - fish.forward * (angler.InHandAt * length)) + back * middle, fish.forward, back);
+            if (angler.InArms)
+            {
+                // Aslant under the belly, as the forearm comes: square across it the wrist was bent hard at the cuff and only the thumb was seen.
+                Vector3 across = Vector3.ProjectOnPlane(photo.Rotation * Vector3.forward, back).normalized, bears = angler.Cradle + back * (middle - half);
+                var aslant = Quaternion.FromToRotation(across, Vector3.RotateTowards(across, -fish.forward, Aslant * Mathf.Deg2Rad, 0));
+                (photo.Wrist, photo.Rotation) = (bears + aslant * (photo.Wrist - bears), aslant * photo.Rotation);
+            }
             // Still turning into the grip it is not yet where the hold takes it to be.
             LayOn(bellyHold, photo, side, held, Mathf.InverseLerp(15, 3, Quaternion.Angle(angler.FishGrip, fish.rotation)), flat: true);
             Mix(to, photo, inAir);
@@ -508,7 +575,7 @@ public class Hands : MonoBehaviour
                 if (z > 70 && x > -12) roots = Mathf.Min(roots, off);
                 if (z < 50) heel = Mathf.Min(heel, off); else if (x < 10) web = Mathf.Min(web, off); else beyond = Mathf.Min(beyond, off);
             }
-            float front = Mathf.Min(web, beyond), go = Mathf.Clamp(gone + Mathf.Min(front, heel) + press, -0.03f, 0.03f) - gone;
+            float front = Mathf.Min(web, beyond), go = Mathf.Clamp(gone + Mathf.Min(front, heel) + (reach < 1 ? -0.003f : press), -0.03f, 0.03f) - gone;
             gone += go;
             laid.Wrist += down * go;
             if (!flat || again > 6) continue;
@@ -522,15 +589,17 @@ public class Hands : MonoBehaviour
             laid.Wrist = pivot - laid.Rotation * root;
         }
         // A finger whose root is in the flesh however far it opens moves the whole hand out.
-        for (int again = 0; again < 3; again++)
+        for (int again = 0; again < 4; again++)
         {
             float stuck = 0;
             foreach (int f in fromMiddle) if (Close(hand, side, f, fish, press, reach) is var deep && f > 0) stuck = Mathf.Min(stuck, deep);
             if (stuck > -0.0015f) break;
             laid.Wrist += down * stuck;
         }
-        // Under one that lies on the open palm no finger stands up by itself.
-        if (reach < 1) for (int f = 3; f < 6; f++) for (int j = 0; j < 3; j++) laid.Bend[f == 5 ? 1 : f, j] = Mathf.Min(laid.Bend[f == 5 ? 1 : f, j], laid.Bend[f == 5 ? 2 : f - 1, j] + 5);
+        // Round a tail the root of the fin gives way to the last fingers: they close as the one before them.
+        if (!flat) for (int f = 3; f < 5; f++) if (laid.Bend[f, 0] < laid.Bend[f - 1, 0] - 30) for (int j = 0; j < 3; j++) laid.Bend[f, j] = laid.Bend[f - 1, j] + 4;
+        // Under one that lies on the open palm, or across it, no finger stands up by itself.
+        if (reach < 1 || flat && angler.InArms) for (int f = 3; f < 6; f++) for (int j = 0; j < 3; j++) laid.Bend[f == 5 ? 1 : f, j] = Mathf.Min(laid.Bend[f == 5 ? 1 : f, j], laid.Bend[f == 5 ? 2 : f - 1, j] + 5);
     }
     static readonly int[] fromMiddle = { 0, 2, 3, 4, 1 };
 
@@ -578,6 +647,8 @@ public class Hands : MonoBehaviour
             }
             left = Least(a, b, c);
         }
+        // Straight at the knuckle because its root is against the back, and curled over nothing: the hand goes out a little.
+        if (f > 0 && reach == 1 && a < -5 && fish.Off(joints[3]) > 0.012f) return -0.003f;
         // Nothing there to close on: it lies beside the finger next to it, a little more bent.
         if (left > 0.006f)
         {
@@ -587,6 +658,7 @@ public class Hands : MonoBehaviour
         return Mathf.Min(0, left);
     }
     readonly HandPose laid = new();
+    const float Aslant = 38, Square = 70;
     const float MostRoll = 12, MostTip = 18;
 
     const float Arms = (HandShape.UpperArm + HandShape.Forearm) * 0.965f, Lean = 0.15f, Bends = 37;

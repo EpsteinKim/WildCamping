@@ -1160,7 +1160,14 @@ public static class LandingCheck
         fire.Begin(); fire.Light();
         for (int i = 0; i < 3; i++) { var log = Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], fire.Coals + Vector3.up * 0.4f, Quaternion.identity); if (!fire.Feed(log.transform)) Object.DestroyImmediate(log); }
         for (int i = 0; i < 900; i++) { fire.Tick(1 / 30f); foreach (var p in smoke) p.Simulate(1 / 30f, true, false); }
-        foreach (var (kind, kg) in new[] { ("잉어", 3.5f), ("쏘가리", 0.9f) }) { Land(kind, kg, 3); Shot("fire-hand-" + Species.Of(kind).model, 24); }
+        foreach (var (kind, kg) in new[] { ("잉어", 3.5f), ("쏘가리", 0.9f) }) 
+        {
+            Land(kind, kg, 3);
+            // What the hands and the fish keep of the fire goes by how far the camera's eye has opened (Bounce); play asks for it four times a second.
+            cam.targetTexture = rt;
+            for (int i = 0; i < 3; i++) { BodyCheck.Render(cam, 8); typeof(Bounce).GetField("fresh", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, true); player.GetComponent<Bounce>().Refresh(); hands.Draw(0.001f); }
+            Shot("fire-hand-" + Species.Of(kind).model, 24);
+        }
 
         Shader.SetGlobalTexture("_Grain", fire.grain); Shader.SetGlobalTexture("_Crisp", fire.crisp ? fire.crisp : CampBuilder.Crisp()); Shader.SetGlobalTexture("_Char", fire.charred);
         camper.roasts = CampBuilder.Roasts(); BodyBuilder.Roasts(camper, angler);

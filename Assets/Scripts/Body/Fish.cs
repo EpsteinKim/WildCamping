@@ -178,6 +178,8 @@ public class Fish : MonoBehaviour
             if (value == bears) return;
             bears = value;
             shownVeil = -1;
+            Own();
+            for (int i = 0; i < skins.Length; i++) if (thin[i]) skins[i].SetFloat("_TransmissionMask", through[i] * value * value); // the fire through a fin besides the fire on it: they shone like lamps
             Veil(veil, shownBrown, bottom, shownGleam);
         }
     }
@@ -195,6 +197,7 @@ public class Fish : MonoBehaviour
         skins = GetComponentsInChildren<Renderer>(true).SelectMany(r => r.materials).ToArray();
         smooth = skins.Select(m => m.HasProperty("_Smoothness") ? m.GetFloat("_Smoothness") : 0.5f).ToArray();
         coat = skins.Select(m => m.HasProperty("_CoatMask") ? m.GetFloat("_CoatMask") : 0).ToArray();
+        through = skins.Select(m => m.HasProperty("_TransmissionMask") ? m.GetFloat("_TransmissionMask") : 0).ToArray();
         plain = skins.Select(m => m.HasProperty("_BaseColorMap") ? m.GetTexture("_BaseColorMap") : null).ToArray();
         thin = skins.Select(m => m.HasProperty("_MaterialID") && m.GetFloat("_MaterialID") == 5).ToArray();
         colours = skins.Select(m => m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : Color.white).ToArray();
@@ -245,7 +248,7 @@ public class Fish : MonoBehaviour
     Material[] skins;
     Texture[] plain;
     bool[] thin; // the fins: a wet film, never the glaze of the body
-    float[] smooth, coat;
+    float[] smooth, coat, through;
     float dry, shownDry = -1;
 
     /// 0 straight from the water, slime and all; 1 after about a minute and a half in the air, when the skin has gone dull.

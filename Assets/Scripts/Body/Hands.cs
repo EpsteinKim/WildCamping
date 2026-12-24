@@ -443,7 +443,7 @@ public class Hands : MonoBehaviour
             }
             Round(photo, photo, 1, (angler.InArms ? angler.Cradle : fish.position - fish.forward * (angler.InHandAt * length)) + back * middle, fish.forward, back);
             // Still turning into the grip it is not yet where the hold takes it to be.
-            LayOn(bellyHold, photo, side, held, Mathf.InverseLerp(15, 3, Quaternion.Angle(angler.FishGrip, fish.rotation)), angler.InArms);
+            LayOn(bellyHold, photo, side, held, Mathf.InverseLerp(15, 3, Quaternion.Angle(angler.FishGrip, fish.rotation)), flat: true);
             Mix(to, photo, inAir);
         }
         held.Cupped = 1 - open;
@@ -467,7 +467,7 @@ public class Hands : MonoBehaviour
     /// Reckoned anew only when the fish has moved in the hand by a millimetre or its tail by three; `on` keeps the last one, in the fish's own space.
     void LayOn(Hold on, HandPose hand, int side, Fish fish, float all = 1, bool flat = false, float reach = 1)
     {
-        if (all <= 0) return;
+        if (all <= 0 || fish.round.Length == 0) return; // not measured yet: the hand as the tables have it
         var body = fish.transform;
         var back = Quaternion.Inverse(body.rotation);
         Vector3 wrist = back * (hand.Wrist - body.position), bent = fish.Tip;

@@ -531,6 +531,7 @@ public class Fish : MonoBehaviour
     /// How far a point is from the skin of its body, metres; below 0 inside it.
     public float Off(Vector3 at)
     {
+        if (round.Length == 0) return 9; // a prefab from before Girths measured it
         Vector3 q = default;
         float least = 9;
         for (int k = 0; k < Bones && least > 0; k++)

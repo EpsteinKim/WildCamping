@@ -976,6 +976,9 @@ public static partial class TackleCheck
     public static void RodLipLure() { sharesOnly = lipShots = true; Fights("lip", 12, Tackle.Lure); }
     /// The float rod's: also swung in on the line to the hand ("wing"), the tip over the mouth and the float on the line between.
     public static void RodLipFloat() { sharesOnly = lipShots = swungIn = true; Fights("lip", 12, Tackle.Float); }
+    /// Only the strip of the fish hanging on the float rod's line.
+    public static void RodHangFloat() { sharesOnly = lipShots = swungIn = hangStrip = true; Fights("lip", 12, Tackle.Float); }
+    static bool hangStrip;
     static bool swungIn; // a small trout, 0.35 kg, swung in on the line to the hand, no net
     static bool lipShots;
     static void Fights(string name, double hour, params Tackle[] ways) => Run("rods-fights", hour, () =>
@@ -1049,6 +1052,38 @@ public static partial class TackleCheck
                     string shoot = angler.Sim.Fish == FishState.Hooked && new Vector2(to.x, to.z).magnitude < 3.5f && up && !shot.Contains(way + "s") ? "surface"
                         : landed >= 0 && !angler.InHand && Of<float>(angler, "hanging") > 0.9f && Of<float>(angler, "lift") >= 0.55f && !shot.Contains(way + "w") ? "wing"
                         : landed >= 0 && t > landed + 2.5f && !shot.Contains(way + "h") ? "hand" : null;
+                    if (shoot != null && hangStrip && shoot != "wing") { shot.Add(way + shoot[0].ToString()); shoot = null; }
+                    if (shoot == "wing" && hangStrip)
+                    {
+                        // Swung in on the line: 15 pictures 0.1 s apart from the eye, how the rod bows and nods under the hanging fish.
+                        shot.Add(way + "w");
+                        // At the fish and a little down: looked at from under, the noon sun stood in the picture and burnt it white.
+                        Stand(player.transform.position, body.position + Vector3.down * 0.15f);
+                        // In the sheets' own cells, whose light has settled: a new picture of its own came out white for the first seconds.
+                        var hangCell = cam.targetTexture;
+                        int sw = hangCell.width, shh = hangCell.height;
+                        var strip = new Texture2D(sw * 5, shh * 3, TextureFormat.RGB24, false);
+                        // The light settled first, as EyeShot does it: drawn at once, the cells came out white.
+                        BodyCheck.Render(cam, 4);
+                        player.GetComponent<Bounce>().Refresh();
+                        BodyCheck.Render(cam, 8);
+                        var model = (RodModel)typeof(Angler).GetProperty("Made", Inside).GetValue(angler);
+                        var bends = new System.Text.StringBuilder();
+                        for (int k = 0; k < 15; k++)
+                        {
+                            for (int i = 0; i < 6; i++) { t += 1 / 60f; Step(); }
+                            BodyCheck.Render(cam, 8);
+                            RenderTexture.active = hangCell;
+                            strip.ReadPixels(new Rect(0, 0, sw, shh), (k % 5) * sw, (2 - k / 5) * shh);
+                            RenderTexture.active = null;
+                            var last = model.guides[^1].position - model.guides[^2].position;
+                            bends.Append($" {Vector3.Angle(angler.Rod.forward, last):0}{(angler.InHand ? "h" : "")}/{(float)typeof(Angler).GetProperty("Slackened", Inside).GetValue(angler):0.0}");
+                        }
+                        System.IO.File.WriteAllBytes($"{folder}/hang-{way.ToString().ToLower()}.jpg", strip.EncodeToJPG(88));
+                        cam.fieldOfView = 60;
+                        Debug.Log($"RODS hang {way}: the tip's last piece off the butt's line, every 0.1 s (deg, h once in the hand, / the slack given):{bends}");
+                        shoot = null;
+                    }
                     if (shoot != null)
                     {
                         shot.Add(way + shoot[0].ToString());
@@ -1546,7 +1581,7 @@ public static partial class TackleCheck
         var shore = Shore();
         var log = new System.Text.StringBuilder();
         foreach (var rig in new[] { Tackle.Float, Tackle.Lure })
-            foreach (float hold in new[] { 0.02f, 0.2f, 0.3f, 0.45f, 0.8f, 1.2f })
+            foreach (float hold in new[] { 0.02f, 0.3f, 0.6f, 0.9f, 1.15f, 1.35f, 1.5f, 1.7f })
             {
                 string row = "";
                 float sum = 0, miss = 0;
@@ -1575,6 +1610,54 @@ public static partial class TackleCheck
                 log.Append($"\n  {rig} held {hold:0.00} s: comes down{row} m (mean {sum / 3:0.0}), Lands off by {miss:0.0} m at most (+: it went further than said)");
             }
         Debug.Log("RODS cast curve" + log);
+    });
+
+    /// A small trout rising to the dry fly on the brook's first pool at 9:00, from the eye with a narrow lens: twelve pictures 0.15 s apart
+    /// from a second after it is sent, so that the ring, the fly going and the leader are in them. One sheet.
+    public static void RodBrookTake() => Run("rods-brooktake", 9, () =>
+    {
+        angler.TakeUp(Tackle.Fly, true);
+        var edge = global::Brook.Place(5, global::Brook.PoolOut + global::Brook.PoolLong + 0.3f);
+        var aim = global::Brook.Place(-1, global::Brook.PoolOut + 3.5f);
+        Stand(new Vector3(edge.x, 0, edge.y), new Vector3(aim.x, global::Brook.Floor + 1.2f, aim.y));
+        for (int i = 0; i < 90; i++) Step();
+        var line = Of<FlyLine>(angler, "cast");
+        for (int stroke = 0; stroke < 2; stroke++)
+        {
+            angler.Hold = stroke == 0;
+            for (float t = 0; t < 0.45f || angler.Lifting is > 0 and < 1 || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f) Step();
+        }
+        angler.Hold = false;
+        for (int i = 0; i < 400 && !(line.Wet && !line.Casting); i++) Step();
+        for (int i = 0; i < 60; i++) Step();
+        var trout = Species.Of("무지개송어");
+        Call(angler, "Be", trout, 0.3f);
+        typeof(Angler).GetField("comer", Inside).SetValue(angler, trout); typeof(Angler).GetField("might", Inside).SetValue(angler, trout.might + trout.pull * 0.3f);
+        var from = line.Fly + Quaternion.Euler(0, 40, 0) * (line.Fly - cam.transform.position).normalized * 1.2f;
+        from.y = Of<float>(angler, "waterAt") - 0.6f;
+        UnityEngine.Random.InitState(3);
+        Call(angler, "Begin", from, line.Fly, true);
+        Stand(player.transform.position, line.Fly);
+        const int w = 640, h = 360;
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        cam.targetTexture = small; cam.fieldOfView = 35;
+        // The water's rings age with the wildlife, which the angler's step alone does not move.
+        void Live() { Step(); life.Tick(1 / 60f); }
+        for (int i = 0; i < 60; i++) Live();
+        var sheet = new Texture2D(w * 4, h * 3, TextureFormat.RGB24, false);
+        var log = new System.Text.StringBuilder();
+        for (int k = 0; k < 12; k++)
+        {
+            if (k > 0) for (int i = 0; i < 9; i++) Live();
+            BodyCheck.Render(cam, 8);
+            RenderTexture.active = small;
+            sheet.ReadPixels(new Rect(0, 0, w, h), (k % 4) * w, (2 - k / 4) * h);
+            RenderTexture.active = null;
+            log.Append($" {k * 0.15f:0.00}s:{angler.Pursuit?.State}");
+        }
+        System.IO.File.WriteAllBytes($"{folder}/rise.jpg", sheet.EncodeToJPG(88));
+        cam.targetTexture = rt;
+        Debug.Log($"RODS brook take: the fly {Vector3.Distance(line.Fly, cam.transform.position):0.0} m from the eye, in running water {!float.IsNaN(global::Brook.Level(line.Fly))};{log}");
     });
 
     /// Where the fly comes down against where the eye aims: straight out and 20 degrees either side, with two strokes (some 8 m of line) and

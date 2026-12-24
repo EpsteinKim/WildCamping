@@ -699,7 +699,7 @@ public partial class Angler
         var at = Way == Tackle.Fly ? cast.Fly : lure.position;
         bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * (Way == Tackle.Fly ? 1.2f : 1.8f);
         Did?.Invoke(TackleSound.Bump, at);
-        if (life && Way == Tackle.Fly && (last == water || last && last == Tarn.Water)) life.Get<Rings>().Drop(new Vector3(at.x, waterAt, at.z), 0.35f, 0.15f);
+        if (life && Way == Tackle.Fly) life.Get<Rings>().Drop(new Vector3(at.x, waterAt, at.z), 0.35f, 0.15f); // on running water too: Rings carries it down the current
         // The first one says what it looks like, the rest only that it came: the window is the same as any take's.
         Teach("soft", "약한 입질! 이때는 기다리지 말고 바로 왼쪽 버튼으로 챕니다", "약한 입질");
     }
@@ -724,7 +724,9 @@ public partial class Angler
             return;
         }
         Did?.Invoke(TackleSound.Rise, at);
-        if (life && (last == water || last && last == Tarn.Water)) { life.Get<Rings>().Drop(at, Mathf.Lerp(0.7f, 1.6f, kg), 0.8f); }
+        // The ring on a brook as on the lake: Rings hands it to the running water, which carries it down and lets it go within a metre or two.
+        // Only the lake and the tarn had one, and a take on the brook was seen by nothing but five drops (notebook's first five minutes, 2026-12-25).
+        if (life) life.Get<Rings>().Drop(at, Mathf.Lerp(0.7f, 1.6f, kg), 0.8f);
         if (life) life.Get<Rings>().Spray(at, 5);
         Teach("rise", "파리를 삼켰다! 한 박자 쉬고 왼쪽 버튼으로 챕니다");
     }
@@ -993,7 +995,7 @@ public partial class Angler
         if (quiet) return;
         // Said at once: queued behind the rest's own offer they were dropped unseen, and the fly cast is the least obvious thing in the game.
         if (Way == Tackle.Fly) Teach("fly", "왼쪽 버튼을 누르면 줄이 뒤로 날아갑니다. 하나, 둘 세어 줄이 다 펴지면 놓아 앞으로 던집니다");
-        else if (Way == Tackle.Lure) Teach("lure", "왼쪽 버튼을 오래 눌렀다 놓으면 멀리 던집니다. 그다음은 오른쪽 버튼으로 감으며 낚습니다");
+        else if (Way == Tackle.Lure) Teach("lure", float.IsNaN(Brook.Level(transform.position + transform.forward * 4)) ? "왼쪽 버튼을 오래 눌렀다 놓으면 멀리 던집니다. 그다음은 오른쪽 버튼으로 감으며 낚습니다" : "왼쪽 버튼을 짧게 눌렀다 놓으면 웅덩이 안에 던집니다. 그다음은 오른쪽 버튼으로 감으며 낚습니다"); // at a brook "longer, further" threw it over the water
     }
 
     // --- the fly
@@ -1069,7 +1071,8 @@ public partial class Angler
         // from other banks or in a wind come down off the aim.
         cast.Aim = Quaternion.AngleAxis(6.5f * Mathf.InverseLerp(9, 11, cast.Length), Vector3.up) * cast.Aim;
         cast.Sinks = Nymph ? 0.6f : 0;
-        cast.Mouth = Nymph && chase?.State == ChaseState.Taken ? chase.At : null; // the fish has the nymph: the indicator stops, dips or is drawn off
+        // The fish has the fly: the nymph's indicator stops, dips or is drawn off; a dry fly is gone from the top, and the leader twitches after the mouth.
+        cast.Mouth = chase?.State == ChaseState.Taken ? chase.At + (Nymph ? Vector3.zero : Vector3.down * 0.06f) : null;
         int had = cast.Count;
         if (rolling == 1) cast.Points.CopyTo(rolled, 0); // the mend is in the line, not yet in its points
         // The rod is carried through the stroke in the line's own small steps, and the line pulls on it in the same steps: the rod loads
@@ -1258,9 +1261,10 @@ public partial class Angler
 
         var rest = cast.Wet ? Quaternion.Euler(0, eye.eulerAngles.y + 200, 0) : Quaternion.LookRotation((cast.Points[1] - cast.Fly).normalized + Vector3.up * 0.001f);
         bool taken = chase?.State == ChaseState.Taken;
-        fly.SetPositionAndRotation(taken ? chase.At : cast.Fly + Vector3.up * 0.003f, Quaternion.Slerp(fly.rotation, rest, 14 * dt));
+        // Taken, the dry fly is sucked under with the fish's mouth: gone from the top, as one sees it go (drawn on at its large size it sat on the ring).
+        fly.SetPositionAndRotation(taken ? chase.At + (Nymph ? Vector3.zero : Vector3.down * 0.08f) : cast.Fly + Vector3.up * 0.003f, Quaternion.Slerp(fly.rotation, rest, 14 * dt));
         // Up to ten times its size far out: at 14 m and seven times the dry fly was a dark speck that took looking for (Logs/tackle-edit/01-rods-baitseye).
-        fly.localScale = Vector3.one * Mathf.Clamp(far / 1.4f, 1, 10);
+        fly.localScale = Vector3.one * (taken && !Nymph ? 1 : Mathf.Clamp(far / 1.4f, 1, 10));
         bool marked = Nymph && cast.Indicator > 0;
         if (indicator.gameObject.activeSelf != marked) indicator.gameObject.SetActive(marked);
         if (marked)

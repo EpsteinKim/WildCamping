@@ -106,7 +106,7 @@ Shader "WildCamping/Swarm"
                 o.at = now;
                 o.spot = float4(at, streak * 0.5, r);
 
-                o.colour = float4(Lit(p, c, n, t) * GetCurrentExposureMultiplier(), 0.92 * saturate(share) * pow(saturate(real / r), 0.9));
+                o.colour = float4(Lit(p, c, n, t) * GetCurrentExposureMultiplier(), 0.92 * saturate(share) * pow(saturate(real / r), 0.45)); // seen from the camp: at 0.9 one 30 m off was a smear nobody found
                 return o;
             }
 

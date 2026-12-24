@@ -412,7 +412,7 @@ public class Camper : MonoBehaviour
     /// The look on the stick or the stone of a kind; the first stands for any kind without one of its own.
     public static OnStick RoastFor(OnStick[] roasts, string kind) => roasts.FirstOrDefault(r => r.kind == kind) is { shape: { } } own ? own : roasts[0];
 
-    /// The middle of the crooked stick at a distance from its thick end, in the model's space. Tools/make_camp.py draws it so.
+    /// The middle of the crooked stick at a distance from its thick end, in the model's space. Tools/make_stick.py draws it so.
     public static Vector3 StickAt(float from)
     {
         float t = from / StickLength;

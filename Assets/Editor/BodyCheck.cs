@@ -170,6 +170,14 @@ public static class BodyCheck
         Debug.Log($"BODY catch {angler.Sim.Fish} after {time:0} s, {angler.CaughtKg:0.00} kg, \"{angler.Note}\"");
     }
 
+    /// Without play no frame ends: what was moved before a picture counts as moving in every one of its frames, and the smoothing over time smears it.
+    /// The ash, lifted 12 mm, became a woven cloth with streaks in it (2026-12-25).
+    internal static void Still()
+    {
+        foreach (var r in Object.FindObjectsByType<MeshRenderer>())
+            if (r.motionVectorGenerationMode == MotionVectorGenerationMode.Object) r.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;
+    }
+
     public static void Render(Camera cam, int frames, System.Action each = null)
     {
         MirrorBuilder.Keep(cam); // or at both edges of the picture the lake mirrors bare sky
@@ -195,6 +203,7 @@ public static class BodyCheck
             stiff.Add(copy);
         }
         foreach (var s in soft) s.forceRenderingOff = true;
+        Still();
         for (int i = 0; i < frames; i++)
         {
             MirrorBuilder.Fresh();

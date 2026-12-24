@@ -182,8 +182,7 @@ for k, (span, R, L) in enumerate(((1.5, .11, .40), (2.0, .085, .42), (1.15, .12,
 
 seat = tube('seat', [(.02 * math.sin(i * .25), -.8 + i * .05, .01 * math.sin(i * .4)) for i in range(33)], [.19 + .008 * math.sin(i * .7) for i in range(33)], 36, 'log', .55, .12)
 export('seat', seat, (2500, 800, 180))
-stick = [(.012 * math.sin(t * 5) * (1 - t), t * 1.15, .01 * math.sin(t * 8 + 1) * (1 - t)) for t in np.linspace(0, 1, 30)]
-export('stick', join('stick', [tube('a', stick[:20], [.0085 - .00012 * i for i in range(20)], 10, 'log', .12, .25), tube('b', stick[19:], list(np.linspace(.0058, .0008, 11)), 10, 'split', .12, .1)]), (900, 300, 100))
+# The stick for roasting: Tools/make_stick.py
 
 # A low heap of broken charcoal.
 parts = []; rng = np.random.default_rng(9)

@@ -235,13 +235,23 @@ public class Campfire : MonoBehaviour
         for (int i = 0; i < woods.Count; i++) Lie(i);
         float reach = Free;
         if (cleared > 0) foreach (var w in woods) reach = Mathf.Max(reach, Vector3.Dot(w.at, cookSide) + Half(w) * Mathf.Abs(Vector3.Dot(w.along, cookSide)) + Wide(w) * 0.5f);
-        pushed = cookSide * (Mathf.Max(Free - reach, -0.25f) * Mathf.SmoothStep(0, 1, cleared));
+        var full = cookSide * Mathf.Max(Free - reach, -0.25f);
+        // No end into the stones of the ring: a leaning log's foot stands far out already, and pushed back it went 10 cm into them.
+        for (int turn = 0; cleared > 0 && turn < 8; turn++)
+            foreach (var w in woods)
+                for (int end = -1; end <= 1; end += 2)
+                {
+                    var tip = Vector3.ProjectOnPlane(w.at + w.along * (end * (Half(w) + 0.02f)), Vector3.up) + full;
+                    full -= tip.normalized * Mathf.Max(0, tip.magnitude - Ring);
+                }
+        pushed = full * Mathf.SmoothStep(0, 1, cleared);
     }
 
     // While something roasts the wood lies on the far side, across the cook's view, as one pushes it there to roast over the coals (Rake).
     Vector3 cookSide; // the way to the cook from the middle
     float cleared; // 0 to 1
     Vector3 pushed, shift; // how far the stack is to go, and how far the flames went with it
+    const float Ring = 0.4f; // where the middle of a log's end may come at most; the stones begin at 0.42 to 0.47 (CampBuilder)
     const float Free = 0.05f; // from the middle, no wood lies further to the cook's side
     static readonly float[] Across = { 0, 0, 32, -32, 0, 12 }; // degrees by which the logs of each place cross there: enough to bear each other, too little to reach over the coals
 

@@ -97,9 +97,14 @@ public static class CampLook
             cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(to - eye));
             cam.fieldOfView = N(2);
             day.Show(N(1));
+            // As the game smooths its edges, over time: "game" in the name. The rest of the pictures do without, see above.
+            bool played = w[0].Contains("game");
+            (plain.antialiasing, plain.allowDynamicResolution) = (played ? HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing : HDAdditionalCameraData.AntialiasingMode.SubpixelMorphologicalAntiAliasing, played);
+            if (w[0].Contains("stick")) ((GameObject)PrefabUtility.InstantiatePrefab(CampBuilder.Model("stick"))).transform.SetPositionAndRotation(to + Vector3.forward * 0.77f, Quaternion.identity); // in the air, the end of its bark where one looks
+            if (w[0].Contains("slab") && Object.FindAnyObjectByType<HotStone>() is { } stone) stone.slab.SetPositionAndRotation(stone.laid.position, stone.laid.rotation);
             if (w[0].StartsWith("burn"))
             {
-                if (burnt < 0) { fire.Light(); for (int i = 0; i < 3; i++) if (Object.Instantiate(fire.logShapes[i], fire.transform.position + Vector3.up * 0.5f, Quaternion.identity).transform is var log && !fire.Feed(log)) Object.DestroyImmediate(log.gameObject); burnt = 0; }
+                if (burnt < 0) { fire.Light(); for (int i = 0; i < (w[0].Contains("six") ? 6 : 3); i++) if (Object.Instantiate(fire.logShapes[i % 3], fire.transform.position + Vector3.up * 0.5f, Quaternion.identity).transform is var log && !fire.Feed(log)) Object.DestroyImmediate(log.gameObject); burnt = 0; }
                 var puffs = Object.FindObjectsByType<ParticleSystem>();
                 for (float until = float.Parse(new string(w[0].Skip(4).TakeWhile(char.IsDigit).ToArray())); burnt < until; burnt += 1 / 30f)
                 {
@@ -108,7 +113,10 @@ public static class CampLook
                     if (until - burnt < 6) foreach (var p in puffs) p.Simulate(1 / 30f, true, false);
                 }
             }
+            if (w[0].Contains("pot")) { var pot = Object.FindAnyObjectByType<Pot>(); pot.Hang(); for (int i = 0; i < 90; i++) { pot.Tick(1 / 30f); fire.Tick(1 / 30f); } }
             if (w[0].StartsWith("burn")) Debug.Log($"TOP of the wood {fire.Top:0.000} m, {burnt:0} s"); // a pot hangs over it (Pot)
+            // How far the logs reach out: the stones of the ring begin at 0.42 to 0.47.
+            if (w[0].Contains("rake")) Debug.Log("WOOD reaches " + string.Join(", ", fire.GetComponentsInChildren<MeshFilter>().Where(f => f.name.StartsWith("split_") && f.name.EndsWith("LOD0")).Select(f => f.sharedMesh.vertices.Max(v => Vector3.ProjectOnPlane(f.transform.TransformPoint(v) - fire.transform.position, Vector3.up).magnitude).ToString("0.00"))));
             if (w[0].Contains("bare")) foreach (var r in fire.GetComponentsInChildren<Renderer>()) if (r.sharedMaterial && r.sharedMaterial.shader.name.EndsWith("Flame")) r.enabled = false;
             // A scene from before these were built.
             if (GameObject.Find("camp_tarp") is { } tent) (tent.GetComponentInChildren<ClothShade>() is var shade && shade ? shade : CampBuilder.Shade(tent.transform)).Follow();
@@ -119,6 +127,7 @@ public static class CampLook
             lantern.transform.GetChild(0).gameObject.SetActive(N(1) >= 24 && !w[0].StartsWith("moon"));
             Object.FindAnyObjectByType<Wind>().Blow(w[0].Contains("gale") ? 14 : Wind.Speed); // time stands still in the editor: only the lean shows, not the swing
             MirrorBuilder.Keep(cam); // or the water mirrors the bare sky: pale bands by moonlight
+            BodyCheck.Still();
             for (int i = 0; i < 30; i++)
             {
                 if (i % 10 == 0) MirrorBuilder.Fresh();

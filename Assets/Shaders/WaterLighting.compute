@@ -49,6 +49,8 @@
 #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Material.hlsl"
 #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Lighting/LightLoop/LightLoopDef.hlsl"
 #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/NormalSurfaceGradient.hlsl"
+#include "Assets/Shaders/LightNet.hlsl"
+float _Overcast; // see Day.cs
 //-----------------------------------------------------------------------------
 // SurfaceData and BSDFData
 //-----------------------------------------------------------------------------
@@ -611,6 +613,7 @@ DirectLighting EvaluateBSDF_Directional(LightLoopContext lightLoopContext,
 {
     // Compute the direct lighting
     DirectLighting directLighting = ShadeSurface_Directional(lightLoopContext, posInput, builtinData, preLightData, lightData, bsdfData, V);
+    directLighting.specular *= 1 - smoothstep(0.35, 0.75, _Overcast);
 
     // Add the foam and sub-surface scattering terms
     directLighting.diffuse = ((1.0 + GetPhaseTerm(-lightData.forward, V, bsdfData, preLightData)) * bsdfData.diffuseColor + bsdfData.foamColor) * directLighting.diffuse;
@@ -807,8 +810,14 @@ IndirectLighting EvaluateBSDF_ScreenspaceRefraction(LightLoopContext lightLoopCo
     float3 refractedWaterPosRWS;
     float2 distortedWaterNDC;
     float3 absorptionTint;
+    float bends = 1;
+    if (bsdfData.frontFace)
+    {
+        float under = length(ComputeWorldSpacePosition(posInput.positionNDC, LoadCameraDepth(posInput.positionSS), UNITY_MATRIX_I_VP) - positionWS);
+        bends = 0.25 * max(1, 0.25 * smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0, 0.04, under) / max(under, 0.001));
+    }
     ComputeWaterRefractionParams(positionWS, posInput.positionNDC, V,
-        bsdfData.normalWS * (bsdfData.frontFace ? 0.25 : 1), bsdfData.lowFrequencyNormalWS, bsdfData.frontFace,
+        bsdfData.normalWS * bends, bsdfData.lowFrequencyNormalWS, bsdfData.frontFace,
         preLightData.disableIOR, preLightData.upDirection, preLightData.maxRefractionDistance,
         preLightData.extinction,
         refractedWaterPosRWS, distortedWaterNDC, absorptionTint);
@@ -827,7 +836,7 @@ IndirectLighting EvaluateBSDF_ScreenspaceRefraction(LightLoopContext lightLoopCo
             cameraColor *= absorptionTint * absorptionTint;
         #endif
 
-        lighting.specularTransmitted = (cameraColor * bsdfData.caustics) * (1 - saturate(bsdfData.foam));
+        lighting.specularTransmitted = cameraColor * NetLight(GetAbsolutePositionWS(refractedWaterPosRWS).xz, posInput.positionWS.y - refractedWaterPosRWS.y, length(refractedWaterPosRWS)) * (1 - saturate(bsdfData.foam));
     }
     else
         lighting.specularTransmitted = cameraColor * absorptionTint.x; // absorption is 0 or 1 depending on TIR
@@ -1154,12 +1163,24 @@ void WATER_DEFERRED_LIGHTING(uint3 dispatchThreadId : SV_DispatchThreadID)
     float3 finalColor = (lightLoopOutput.diffuseLighting + lightLoopOutput.specularLighting) * GetCurrentExposureMultiplier();
 
     float over = posInput.positionWS.y - ComputeWorldSpacePosition(posInput.positionNDC, LoadCameraDepth(currentCoord), UNITY_MATRIX_I_VP).y;
-    UNITY_BRANCH if (bsdfData.frontFace && over < 0.06)
+    // The ground's mark, see Ground.shader: a hull, a hand and the back of a fish keep their waterline.
+    UNITY_BRANCH if (bsdfData.frontFace && over < 0.06 && (stencilValue & 64) != 0)
     {
         float2 p = GetAbsolutePositionWS(posInput.positionWS).xz;
         float3 bed = LoadCameraColor(currentCoord);
         float stands = saturate(0.5 * Luminance(bed) / max(Luminance(SampleCameraColor(posInput.positionNDC, 5)), 1e-5));
         finalColor = lerp(bed, finalColor, smoothstep(0, 0.006, over - 0.018 * stands - 0.022 * Bumps(p * 2.3) - 0.012 * Bumps(p * 7.1)));
+    }
+    // And at those the water climbs a few millimetres: a thin line of the sky just under what stands out of it. Not at stems and lines, which are thinner than the three points looked at.
+    UNITY_BRANCH if (bsdfData.frontFace && posInput.linearDepth < 8)
+    {
+        int up = clamp((int)(3.5 / posInput.linearDepth), 1, 4);
+        int2 above = int2(currentCoord) - int2(0, up), aside = int2(2 * up + 2, -up);
+        float rim = LoadCameraDepth(above);
+        float3 off = abs(float3(LinearEyeDepth(rim, _ZBufferParams), LinearEyeDepth(LoadCameraDepth(above + aside), _ZBufferParams), LinearEyeDepth(LoadCameraDepth(above - int2(aside.x, up)), _ZBufferParams)) - posInput.linearDepth);
+        if (max(off.x, max(off.y, off.z)) < 0.12 && (GetStencilValue(LOAD_TEXTURE2D_X(_StencilTexture, above)) & 64) == 0
+            && ComputeWorldSpacePosition((above + 0.5) * _ScreenSize.zw, rim, UNITY_MATRIX_I_VP).y > posInput.positionWS.y)
+            finalColor += 0.22 * EvaluateAmbientProbe(float3(0, 1, 0)) * GetCurrentExposureMultiplier() + 0.8 * SampleCameraColor(posInput.positionNDC, 5);
     }
 
     // Output to the color buffer

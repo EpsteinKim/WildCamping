@@ -132,16 +132,17 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         // Worn to the earth in places, and straw-coloured round them.
         float worn = smoothstep(0.56, 0.74, near.b * 0.75 + wide.r * 0.25 + 0.4 * poor + (tuft.b - 0.5) * 0.3 + (high - 0.5) * 0.12 + (0.5 - damp) * 0.16);
         looks[0].colour = lerp(looks[0].colour, Grey(looks[0].colour) * float3(1.25, 0.95, 0.62), worn * 0.45);
-        looks[0].colour = max(0, lerp(Grey(looks[0].colour).xxx, looks[0].colour, lerp(0.88, 1.2, close))) * _DiffuseRemapScale0.rgb * lerp(float3(1, 1.03, 0.8), float3(0.8, 0.92, 0.64), saturate(wide.g * 1.6 + near.r * 0.8 - 0.7)) * lerp(float3(1.1, 0.97, 1), float3(0.84, 1.06, 0.9), damp); // as light as before
+        looks[0].colour = max(0, lerp(Grey(looks[0].colour).xxx, looks[0].colour, lerp(0.88, 0.95, close))) * _DiffuseRemapScale0.rgb * lerp(float3(1, 1.03, 0.8), float3(0.8, 0.92, 0.64), saturate(wide.g * 1.6 + near.r * 0.8 - 0.7)) * lerp(float3(1.1, 0.97, 1), float3(0.84, 1.06, 0.9), damp); // as light as before
         UNITY_BRANCH if (close > 0)
         {
             // Tools/make_sward.py: lit tips over dark hollows, or it was felt, and brighter than the blades that stand in it. More dead stalks in some places than in others.
             float3 turf = looks[0].colour * (0.25 + 1.45 * high);
-            turf = lerp(turf, Grey(turf) * float3(1.6, 1.25, 0.68), saturate((tuft.a - 0.5) * 3 + 0.3 + (high - 0.5)) * (1 - 0.6 * damp) * 0.45);
+            turf = lerp(turf, Grey(turf) * float3(1.6, 1.25, 0.68), saturate((tuft.a - 0.5) * 3 + 0.3 + (high - 0.5)) * (1 - 0.35 * damp) * 0.6);
+            turf = lerp(turf, float3(0.045, 0.033, 0.022), 0.7 * saturate((0.32 - high) * 6) * smoothstep(0.45, 0.65, tuft.g)); // and here and there earth between them
             looks[0].colour = lerp(looks[0].colour, turf, close);
             looks[0].slope = lerp(looks[0].slope, looks[0].slope * 1.3 + float3(tuft.r - tuft.a, 0, tuft.b - tuft.g) * 0.5, close);
         }
-        looks[0].colour *= lerp(float3(0.53, 0.54, 0.44), 1, smoothstep(22, 50, away)); // between standing blades (GroundCover) it lies in their shade; further off its colour stands for theirs
+        looks[0].colour *= lerp(float3(0.53, 0.53, 0.5), 1, smoothstep(22, 50, away)); // between standing blades (GroundCover) it lies in their shade; further off its colour stands for theirs
         // Where none stand any more (GroundCover.Reach) the ground has to look like them, up to where a tuft is smaller than a pixel.
         float stand = smoothstep(36, 58, away) * (1 - 0.6 * smoothstep(250, 600, away));
         UNITY_BRANCH if (stand > 0)
@@ -165,7 +166,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
                 UNITY_BRANCH if (side < 1) met += (1 - side) * Rows(wavy.yx, ray.zx, sink, level, gust);
                 seen = lerp(seen, met, rows);
             }
-            float3 blades = looks[0].colour * float3(0.7, 0.84, 0.56) * lerp(0.12, 1, seen.x) * lerp(0.65, 1.35, seen.y) * lerp(0.75, 1.2, lerp(0.55, smoothstep(0.35, 0.65, field.r), 0.35 + 0.65 * rows)) * (1 + 0.35 * gust * seen.x);
+            float3 blades = looks[0].colour * float3(0.76, 0.84, 0.6) * lerp(0.12, 1, seen.x) * lerp(0.65, 1.35, seen.y) * lerp(0.75, 1.2, lerp(0.55, smoothstep(0.35, 0.65, field.r), 0.35 + 0.65 * rows)) * (1 + 0.35 * gust * seen.x);
             blades = lerp(blades, Grey(blades) * float3(1.6, 1.3, 0.75), saturate(seen.x * 2.5 - 1.5) * smoothstep(0.4, 0.62, field.a) * 0.55); // heads of straw, more of them in some places
             looks[0].colour = lerp(looks[0].colour, blades, stand);
         }
@@ -302,7 +303,6 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         k.colour *= lerp(1, float3(0.86, 0.84, 0.58), smoothstep(0.15, 0.7, deep) * 0.8);
         k.colour = lerp(k.colour, float3(0.27, 0.235, 0.165) * (0.75 + 0.5 * drift), silt * 0.88);
         k.slope *= 1 - silt * 0.8;
-        k.colour *= NetLight(p.xz, deep, away);
     }
 
     float3 facing = normalize(n - (k.slope - n * dot(n, k.slope)) * 1.2);
@@ -341,8 +341,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     // It ends a hand's breadth from the edge: carried on to where the water is 20 cm deep, shallows were black, with the sun white on the bed, up to a line where the bed turned pale.
     float drowned = saturate(deep * 25);
     // Wet stones keep a good half of their brightness and gain in colour. Litter is dark when dry: darkened as much as they are it was a bank of tar.
-    float litter = saturate(w[1]);
-    k.colour = max(0, lerp(Grey(k.colour).xxx, k.colour, 1 + 0.25 * wet * (1 - drowned))) * lerp(1, lerp(0.55, 0.72, max(drowned, litter)), wet);
+    // Rain does more to pebbles, all of them and those the waves had wetted too: the shore looked the same as on a dry day.
+    float litter = saturate(w[1]), rain = Wet(p) * (1 - under), soaked = rain * saturate(w[3]), dark = max(wet, soaked);
+    k.colour = max(0, lerp(Grey(k.colour).xxx, k.colour, 1 + lerp(0.25, 0.5, soaked) * dark * (1 - drowned))) * lerp(1, lerp(lerp(0.55, 0.5, soaked), 0.72, max(drowned, litter)), dark);
 
     surface.albedo = saturate(k.colour * lerp(0.72, 1, open));
     // The sky's light is raised at night for the ground one walks on. Far slopes had it too, and rock stood paler than the sky behind it: there it is as real as the sky.
@@ -355,15 +356,21 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     surface.albedo *= moonlit;
     surface.normalData = facing;
     surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), lerp(lerp(0.45, 0.85, k.mask.b * (1 - litter)), 0.1, drowned), wet); // the film shines on top of the stones, between them it is broken; dry rock is dull: any shine washes whole slopes out against a low or high sun
-    float rain = Wet(p) * (1 - under);
-    float soaks = saturate(w[0] + w[1] + rock), turf = rain * saturate(w[0]); // pebbles are dense: they grow darker by a sixth, earth and moss by half
-    Soak(rain * (1 - wet), facing.y, (1 - cover) * lerp(0.35, 1, soaks) * lerp(1, 0.4, turf), surface.albedo, surface.smoothness, lerp(0.82, 0.42, soaks));
+    float soaks = saturate(w[0] + w[1] + rock), turf = rain * saturate(w[0]);
+    Soak(rain * (1 - wet), facing.y, (1 - cover) * soaks * lerp(1, 0.4, turf), surface.albedo, surface.smoothness, lerp(0.82, 0.42, soaks));
     float film = Film(rain, facing, -groundFromEye, surface.smoothness) * lerp(1, 0.3, turf); // wet turf mirrors no more than wet needles
+    float stands = rain * litter * wet * smoothstep(0.5, 0.35, k.mask.b); // at the lake's edge the rain stands between the needles and gives back the sky
+    surface.normalData = normalize(lerp(facing, n, stands));
+    surface.smoothness = lerp(surface.smoothness, 0.88, stands);
+    film = lerp(film, 1, stands);
     surface.metallic = 0;
     // Broken litter and moss have no gloss: they scatter that light. HDRP gives every surface some, for these dark ones half of what the sun lit, and the shade had none of it: it was a stop too dark.
-    groundMatt = litter * (1 - rain) * ByDay();
-    surface.albedo += float3(0.0146, 0.0127, 0.0108) * groundMatt; // a little brown: grey, the shade under a blue sky looked like charcoal
-    groundDull = 1 - film * (1 - 0.85 * saturate(w[1]) * (1 - wet)); groundGlow = lerp(1, FloorGlow(), saturate(w[1])) * lerp(1, OpenNight(0.6), saturate(w[3]) * (1 - far)); // loose needles mirror no sky: shade under the firs shone blue, as if wet
+    // Nor has turf near by: by day it wore a blue film of sky, teal under cloud and pale in the sun, and the blades that stand in it did not.
+    float sward = saturate(w[0]) * (1 - smoothstep(60, 200, away)) * (1 - rain);
+    groundMatt = saturate(litter * (1 - rain) + sward) * ByDay();
+    surface.albedo += (float3(0.0146, 0.0127, 0.0108) * litter * (1 - rain) + float3(0.008, 0.009, 0.0045) * sward) * ByDay(); // a little brown: grey, the shade under a blue sky looked like charcoal
+    groundDull = 1 - film * (1 - 0.85 * saturate(w[1] + sward) * (1 - wet)); groundGlow = lerp(1, FloorGlow(), saturate(w[1])) * lerp(1, OpenNight(0.6), saturate(w[3]) * (1 - far)); // loose needles mirror no sky: shade under the firs shone blue, as if wet
+    groundGlow *= 1 + 0.35 * sward * _Overcast; // blades catch the light of a grey sky from all sides: beside them the trodden strip along a trail lay there as a flat dark green
     surface.ao = lerp(k.mask.g * lerp(0.45, 1, open), 1, 0.6 * turf) * // without the sun the ground between the tufts was a black hole: they shade it already on the screen
          lerp(1, FloorShare(), saturate(w[1])) * lerp(1, SkyShare(), max(far, crag)) / moonlit; // under the firs, where needles lie
     surface.albedo *= 1 - 0.3 * rain * saturate(w[3]) * saturate((p.y - 6) / 20); // broken stone is rougher than pebbles and drinks more

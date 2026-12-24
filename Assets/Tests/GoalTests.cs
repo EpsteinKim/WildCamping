@@ -75,6 +75,7 @@ public class GoalTests
         Assert.That(Goals.Next(s).keys, Does.Contain("던지기"), "set down already, it is not asked for again");
         s.dark = 1;
         Assert.That(Next(s), Is.EqualTo("sleep"));
+        Assert.That(Goals.Next(s).keys, Does.StartWith("등불을 들고"), "the way back is dark without it");
         s.slept = true;
         Assert.That(Next(s), Is.EqualTo("bait"));
         Assert.That(Goals.Done("dark", s) && Goals.Done("sleep", s) && !Goals.Done("bait", s) && !Goals.Done(null, s));
@@ -120,19 +121,25 @@ public class GoalTests
         Assert.That(now, Is.EqualTo(Bout.Act.Stay));
         Go(1, true, false); Go(0.7f, false, false);
         Assert.That((now, bout.let), Is.EqualTo((Bout.Act.Again, 1)));
-        Go(1, false, true);
+        Go(1.6f, false, true);
         Assert.That((now, bout.wound), Is.EqualTo((Bout.Act.None, 1)), "wound when it had stopped");
         var brief = new Bout();
         void Brief(float seconds, bool slips, bool winds) { for (float t = 0; t < seconds; t += 0.02f) now = brief.Tick(0.02f, true, slips, winds, false, false, false, 0); }
         Brief(0.5f, true, false); Brief(0.8f, false, false);
-        Assert.That(now, Is.EqualTo(Bout.Act.Stay), "a short run: its words stand until they are read");
+        Assert.That(now, Is.EqualTo(Bout.Act.Stay), "a short run: its word stands until it is read");
         Brief(0.1f, false, true);
-        Assert.That(now, Is.EqualTo(Bout.Act.Again), "not over a hand that winds");
-        Brief(0.6f, false, false);
-        Assert.That(now, Is.EqualTo(Bout.Act.Again));
+        Assert.That(now, Is.EqualTo(Bout.Act.Again), "not over a hand that winds again");
+        Brief(1.2f, false, true);
+        Assert.That(now, Is.EqualTo(Bout.Act.Again), "that one too");
+        Brief(0.5f, false, true);
+        Assert.That(now, Is.EqualTo(Bout.Act.None));
+        Brief(0.5f, true, true); Brief(0.8f, false, true);
+        Assert.That(now, Is.EqualTo(Bout.Act.Let), "wound on through a short run: one word, not two");
+        Brief(0.1f, false, false);
+        Assert.That(now, Is.EqualTo(Bout.Act.Stay));
         Go(1, false, false, true);
         Assert.That(now, Is.EqualTo(Bout.Act.Slack));
-        Go(1, false, true, near: true);
+        Go(1.6f, false, true, near: true);
         Assert.That(now, Is.EqualTo(Bout.Act.Lift));
         for (int i = 0; i < 2; i++) { Go(1.5f, true, false); Go(1.5f, false, true); }
         Over();

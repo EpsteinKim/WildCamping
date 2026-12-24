@@ -106,8 +106,8 @@ MonoBehaviour:
   - 0.07105596
   - 0.07048949
   - 0.06707167
-  - 0.065806404
-  - 0.060896236
+  - 0.06533541
+  - 0.05974019
   - 0.059356317
   - 0.06745717
   - 0.0700299
@@ -167,7 +167,7 @@ MonoBehaviour:
   - 0.10148077
   - 0.07813827
   - 0.06732367
-  - 0.06503698
+  - 0.06502395
   - 0.070373274
   - 0.08532282
   - 0.1158111
@@ -383,7 +383,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5166678160314394980, guid: 1a6119f6e9c154666a205fb95e2cc394, type: 3}
       propertyPath: m_AABB.m_Extent.z
-      value: 0.4039894
+      value: 0.40370122
       objectReference: {fileID: 0}
     - target: {fileID: 5166678160314394980, guid: 1a6119f6e9c154666a205fb95e2cc394, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'

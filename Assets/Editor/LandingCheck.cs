@@ -151,7 +151,7 @@ public static class LandingCheck
             Land(kind, kg, 3);
             string model = Species.Of(kind).model;
             Shot(model + "-1-eye", 14);
-            var middle = Of<Fish>(angler, "fish").transform.TransformPoint(0, 0, -0.3f);
+            var middle = Of<Fish>(angler, "fish").transform.TransformPoint(0, 0, model == "eel" ? -0.14f : -0.3f);
             var (at, look) = (cam.transform.position, cam.transform.rotation);
             cam.transform.position = Vector3.Lerp(at, middle, 0.45f);
             cam.transform.LookAt(middle);
@@ -300,6 +300,59 @@ public static class LandingCheck
     }
 
     /// Every kind that can be kept, on the stick as Camper.TakeStick picks its look: raw, cooking, done and burnt side by side, on a dark ground in daylight. RoastA the first five kinds, RoastB the rest.
+    /// A beaten trout of 1.2 kg drawn in without the net, as the one who plays sees it: the eye at standing height turned to where the line goes, 8 and 4 metres
+    /// off, then two seconds as a strip. At night also with the lantern on the bank. Logs/landing/<n>/spent-*.jpg
+    public static void SpentNoon() => Spent(36);
+    public static void SpentDusk() => Spent(42.5);
+    public static void SpentNight() => Spent(45.5);
+    static void Spent(double hour)
+    {
+        Open(hour); Wildlife.Hour = () => (float)(hour % 24); Save.Clock = () => hour;
+        player.transform.rotation = Quaternion.Euler(0, -90, 0);
+        cam.transform.localRotation = Quaternion.Euler(4, 0, 0);
+        Physics.SyncTransforms();
+        var spray = Of<ParticleSystem>(NewSpray(), "spray");
+        var life = Object.FindAnyObjectByType<Wildlife>();
+        life.water.decalRegionAnchor = cam.transform; // only play mode follows the camera by itself
+        (life.water.deformation, life.water.deformationRes) = (true, WildlifeBuilder.LakeRings);
+        const float dt = 1 / 60f;
+        void Go(float seconds) { for (float t = 0; t < seconds; t += dt) { angler.Tick(dt); hands.Draw(dt); life.Get<Rings>().Tick(dt); spray.Simulate(dt, true, false, false); } }
+        Go(1); angler.Hold = true; Go(1.1f); angler.Hold = false; Go(4.5f);
+        var trout = Species.Of("무지개송어");
+        typeof(Angler).GetMethod("Be", Own).Invoke(angler, new object[] { trout, 1.2f });
+        foreach (var field in new[] { "thrown", "splashed", "deep" }) Set(angler, field, true);
+        var from = player.transform.position + Vector3.left * 11; from.y = -0.5f;
+        angler.Sim.Hook(from, 1.2f, trout.might + trout.pull * 1.2f, trout.nature);
+        float Off() { var to = angler.Sim.FishPosition - cam.transform.position; to.y = 0; return to.magnitude; }
+        void Until(float metres)
+        {
+            for (float t = 0; t < 60 && Off() > metres; t += dt)
+            {
+                typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, 0.15f);
+                angler.Reel = angler.Sim.Tension < 7;
+                Go(dt);
+            }
+            cam.transform.LookAt(new Vector3(angler.Sim.FishPosition.x, 0.35f, angler.Sim.FishPosition.z)); // where the line goes, not pinned on the fish
+            var fish = Of<Fish>(angler, "fish").transform;
+            Debug.Log($"LANDING spent {Off():0.0} m off, {angler.Sim.Fish}, stamina {angler.Sim.Stamina:0.00}, top {angler.AtTop:0.00}, sim at {angler.Sim.FishPosition.y:0.00}, drawn at {fish.position.y:0.00}, water {Of<float>(angler, "waterAt"):0.00}, turned {fish.eulerAngles}, bed {Ground(fish.position):0.00}, spray {spray.particleCount}, foam {spray.transform.Find("Foam").GetComponent<ParticleSystem>().particleCount}, rings {string.Join(" ", life.GetComponentsInChildren<UnityEngine.Rendering.HighDefinition.WaterDecal>().Select(d => $"{d.transform.position} {d.regionSize.x:0.0} m {d.amplitude * 100:0.0} cm"))}");
+        }
+        Until(8); Shot("spent-8m");
+        Until(4.2f);
+        for (int i = 0; i < 180 && Of<float>(Of<Fish>(angler, "fish"), "slapping") is 0 or > 0.6f; i++) Go(dt); // just after the tail came down
+        Shot("spent-4m");
+        if (hour % 24 > 20)
+        {
+            var at = player.transform.position + new Vector3(-0.3f, 0, 0.9f); at.y = Ground(at);
+            var lantern = player.GetComponent<Lantern>();
+            typeof(Lantern).GetMethod("Drop", Own).Invoke(lantern, new object[] { new Pose(at, Quaternion.identity) });
+            typeof(Lantern).GetMethod("Light", Own).Invoke(lantern, new object[] { true });
+            Shot("spent-4m-lantern");
+        }
+        cam.transform.LookAt(angler.Sim.FishPosition); cam.fieldOfView = 25; // near, for how it moves
+        Strip("spent-strip", s => { angler.Reel = false; typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, 0.15f); Go(s); });
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
     public static void RoastA() => Roast(0);
     public static void RoastB() => Roast(5);
 

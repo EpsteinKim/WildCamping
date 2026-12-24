@@ -1,19 +1,22 @@
 using UnityEngine;
 
-/// The climber's own body on the wall, below the arms: a jacket gathered under a belt, trousers from Tools/make_trousers.py, whose folds follow the bend of the knee, over rock shoes from Tools/make_shoe.py. It only reads the sim, so deleting it breaks nothing. The arms are in Hands.
+/// The climber's own body on the wall, below the arms: a jacket gathered under a belt, its shoulders from Tools/make_shoulders.py, which go over into the arms' sleeves, trousers from Tools/make_trousers.py, whose folds follow the bend of the knee, over rock shoes from Tools/make_shoe.py. It only reads the sim, so deleting it breaks nothing. The arms are in Hands.
 [DefaultExecutionOrder(61)]
 [RequireComponent(typeof(Climber))]
 public class StandInLegs : MonoBehaviour
 {
-    public GameObject left, right, trunk, boot;
-    public Material trousers, shoe, jacket, belt;
+    public GameObject left, right, trunk, shoulders, boot;
+    public Material trousers, shoe, jacket, coat, belt;
 
     const float Thigh = 0.45f, Shin = 0.44f;
     static readonly float[] Bent = { 0, 45, 90, 118 }; // the shapes of the cloth, bend_45 and on
 
     Climber climber;
     GameObject root;
-    Transform body;
+    Transform body, yoke;
+    static readonly Vector3 Raised = new Vector3(0.22f, -0.30f, 0.90f).normalized; // the right upper arm as Tools/make_shoulders.py saves it
+    readonly Transform[] upper = new Transform[2];
+    readonly Quaternion[] upperRest = new Quaternion[2];
     readonly SkinnedMeshRenderer[] cloth = new SkinnedMeshRenderer[2];
     readonly Transform[] thigh = new Transform[2], shin = new Transform[2], shoes = new Transform[2];
     Quaternion thighRest, shinRest;
@@ -41,6 +44,16 @@ public class StandInLegs : MonoBehaviour
         }
         body = Instantiate(trunk, root.transform, false).transform;
         foreach (var r in body.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = r.name == "belt" ? belt : r.name == "zip" ? shoe : jacket; // the zip's teeth are the sock's ribs
+        if (shoulders) // none in a world saved before there were any
+        {
+            (yoke = new GameObject("Shoulders").transform).SetParent(root.transform, false);
+            var r = Instantiate(shoulders, yoke, false).GetComponentInChildren<SkinnedMeshRenderer>();
+            r.sharedMaterial = coat;
+            r.updateWhenOffscreen = true;
+            foreach (var t in yoke.GetComponentsInChildren<Transform>())
+                if (t.name.StartsWith("upper_")) { int h = t.name == "upper_L" ? 0 : 1; (upper[h], upperRest[h]) = (t, t.rotation); }
+            Bounce.On(yoke); Bounce.On(body); // one cloth with the sleeves, in the same light
+        }
         root.SetActive(false);
     }
 
@@ -51,6 +64,16 @@ public class StandInLegs : MonoBehaviour
         if (!climber.Climbing) return;
         var spine = climber.Spine;
         body.SetPositionAndRotation(climber.Sim.Hips, Quaternion.LookRotation(Vector3.ProjectOnPlane(-climber.Sim.Out, spine), spine));
+        if (yoke)
+        {
+            yoke.SetPositionAndRotation(body.position, body.rotation);
+            for (int h = 0; h < 2; h++)
+            {
+                var arm = climber.Hands[h];
+                var raised = body.rotation * Vector3.Scale(Raised, new Vector3(2 * h - 1, 1, 1));
+                upper[h].SetPositionAndRotation(arm.Shoulder, Quaternion.FromToRotation(raised, arm.Elbow - arm.Shoulder) * body.rotation * upperRest[h]);
+            }
+        }
         for (int h = 0; h < 2; h++)
         {
             int side = h == 0 ? -1 : 1;

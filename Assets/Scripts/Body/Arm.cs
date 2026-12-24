@@ -17,7 +17,7 @@ public class Arm : MonoBehaviour
 
     public int side = 1; // -1 left, 1 right
 
-    Transform upper, fore, hand, yoke;
+    Transform upper, fore, hand, ball;
     readonly Transform[] twists = new Transform[3], palms = new Transform[2];
     Quaternion upperRest, foreRest, handRest;
     readonly Quaternion[] twistRest = new Quaternion[3], palmRest = new Quaternion[2];
@@ -48,6 +48,10 @@ public class Arm : MonoBehaviour
     static readonly int albedo = Shader.PropertyToID("_DetailAlbedoScale"), normal = Shader.PropertyToID("_DetailNormalScale"), smooth = Shader.PropertyToID("_DetailSmoothnessScale");
     float skinWetAt = -1e4f, cuffWetAt = -1e4f, skinShown = -1, cuffShown = -1;
     Material skinLook, coatLook;
+    const float SleeveLong = 0.585f; // Tools/hands/cloth.py LONG
+    static readonly int soak = Shader.PropertyToID("_DetailMap_ST"), mirror = Shader.PropertyToID("_SpecularColor");
+    float soaked;
+    Vector4 lain;
 
     /// HDRP mirrors the open sky in everything, also where crowns hide it, and skin turned grey in the wood. Its own shade holds the sky off; Bounce gives as much more soft light.
     public static float Open = 1;
@@ -59,18 +63,15 @@ public class Arm : MonoBehaviour
         Transform Find(string name) { foreach (var t in GetComponentsInChildren<Transform>(true)) if (t.name == name) return t; return null; }
         (upper, fore, hand) = (Find("upper"), Find("fore"), Find("hand"));
         // The sleeve is an open tube; a round shoulder closes it for a view straight down.
-        GameObject shoulder = Bare(PrimitiveType.Sphere), over = Bare(PrimitiveType.Capsule);
+        var shoulder = Bare(PrimitiveType.Sphere);
         foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (r.name != "skin") coat = r;
+        shoulder.GetComponent<MeshRenderer>().sharedMaterial = coat.sharedMaterial; // stays dry
         coat.sharedMaterial = coatLook = new Material(coat.sharedMaterial); // each arm gets wet by itself; Bounce already gives them a property block
-        shoulder.GetComponent<MeshRenderer>().sharedMaterial = over.GetComponent<MeshRenderer>().sharedMaterial = coatLook;
         for (int k = 0; k < coat.sharedMesh.blendShapeCount; k++) folds[coat.sharedMesh.GetBlendShapeName(k).EndsWith("bend_65") ? 0 : 1] = k;
         shoulder.name = "Shoulder";
-        shoulder.transform.SetParent(upper, false);
+        (ball = shoulder.transform).SetParent(upper, false);
         shoulder.transform.position = upper.position;
         shoulder.transform.localScale = Vector3.one * (0.134f / upper.lossyScale.x);
-        over.name = "Yoke";
-        (yoke = over.transform).SetParent(transform, false);
-        over.SetActive(false);
         skin = GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "skin");
         skin.sharedMaterial = skinLook = new Material(skin.sharedMaterial);
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) shapes[f, j] = -1;
@@ -148,6 +149,7 @@ public class Arm : MonoBehaviour
         if (low < water) Wet(1);
         if (pose.Wrist.y < water + 0.03f) cuffWetAt = Time.time;
         Dry();
+        if (cuffShown > 0) Soak(pose, water); else soaked = 0;
     }
 
     static GameObject Bare(PrimitiveType kind)
@@ -157,15 +159,8 @@ public class Arm : MonoBehaviour
         return made;
     }
 
-    /// On the wall one looks down past one's own shoulder, and the upper arm ended there in a ball: the jacket goes on from it to `chest`. Null: out of view.
-    public void Join(Vector3? chest)
-    {
-        yoke.gameObject.SetActive(chest != null);
-        if (chest == null) return;
-        var way = chest.Value - upper.position;
-        yoke.SetPositionAndRotation(upper.position + way / 2, Quaternion.FromToRotation(Vector3.up, way));
-        yoke.localScale = new Vector3(0.142f, way.magnitude / 2 + 0.067f, 0.142f) / transform.lossyScale.x;
-    }
+    /// On the wall one looks down past one's own shoulders: there the jacket's (StandInLegs) lie over the sleeve's end, and the ball would show through.
+    public void Join(bool jacket) => ball.gameObject.SetActive(!jacket);
 
     static float Shut(HandPose pose, int f) => Mathf.Pow(Mathf.Clamp01((pose.Bend[f, 0] + pose.Bend[f, 1]) / shut[f]), 3);
     static void Shape(SkinnedMeshRenderer on, int shape, float weight) { if (shape >= 0) on.SetBlendShapeWeight(shape, Mathf.Clamp(weight, 0, 1.1f) * 100); }
@@ -188,7 +183,25 @@ public class Arm : MonoBehaviour
             cuffShown = cuff;
             coatLook.SetFloat(albedo, cuff);
             coatLook.SetFloat(smooth, cuff);
+            coatLook.SetColor(mirror, new Color(0.012f, 0.012f, 0.012f) * cuff); // dry cloth has none
         }
+    }
+
+    /// How far from the hem, in metres along the sleeve, the arm lies under `level`.
+    static float Dipped(HandPose pose, float level)
+    {
+        float Under(float low, float high) => low >= level ? 0 : high < level ? 1 : (level - low) / (high - low);
+        float below = Under(pose.Wrist.y, pose.Elbow.y);
+        return below < 1 ? below * HandShape.Forearm : HandShape.Forearm + Under(pose.Elbow.y, pose.Shoulder.y) * HandShape.UpperArm;
+    }
+
+    /// Lays the wet of Tools/hands/soak.py from the water's edge on top of the sleeve, 8 cm over its middle, to where water has climbed; what is still under the lake darkens by the lake.
+    void Soak(HandPose pose, float water)
+    {
+        soaked = Mathf.Max(soaked, Dipped(pose, water) + 0.07f);
+        float from = Dipped(pose, water - 0.08f) is var under && under > 0 ? under : -0.03f, wide = 0.25f / Mathf.Max(soaked - from, 0.02f);
+        var laid = new Vector4(1, wide * SleeveLong, 0, 0.5f - wide * from);
+        if ((laid - lain).sqrMagnitude > 1e-5f) coatLook.SetVector(soak, lain = laid);
     }
 
     void OnDestroy()

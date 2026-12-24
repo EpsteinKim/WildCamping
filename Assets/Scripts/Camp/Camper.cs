@@ -81,6 +81,7 @@ public class Camper : MonoBehaviour
     Vector3 seatedEye, leaned; // leaned: how far the eye has come forward over the knees while roasting, in the world
     float lean;
     float spin, spinSpeed, reach, meal = -1, sit, sizzle, holdAge, turnTo, pitchTo;
+    bool beyond;
     float cool; // seconds the side down has not been hot enough to cook
     float brought, lay; // brought: how far the stick has come from the coals to before the body, 0 to 1; lay: how the fish lay over the coals, beside the stick's own roll
     int bitten;
@@ -203,6 +204,8 @@ public class Camper : MonoBehaviour
             if (hits[i].collider == body || hits[i].distance >= near) continue;
             near = hits[i].distance;
             best = hits[i].collider.GetComponentInParent<CampSpot>();
+            // The slab and the loose stones of the hearth are the fire too: after the match the eyes rested there, and nobody said that the fish goes on now.
+            if (!best && Vector3.ProjectOnPlane(hits[i].point - fire.transform.position, Vector3.up).sqrMagnitude < 0.65f * 0.65f) best = fire.GetComponent<CampSpot>();
         }
         return best && best == seat ? null : best;
     }
@@ -211,13 +214,12 @@ public class Camper : MonoBehaviour
     {
         if (meal >= 0 || sit is > 0 and < 1) return "";
         var kind = spot ? spot.kind : (CampSpot.Kind)(-1);
-        if (Cooking != null) return holdAge < 9 ? "아래쪽이 익으면 왼쪽 버튼을 길게 눌러 꼬치를 뒤집습니다   휠  멀리, 가까이" : kind == CampSpot.Kind.Fire ? fire.Sim.Lit ? cool > 12 ? fire.Sim.Flame < 0.15f && fire.Sim.Coals < 0.5f ? "불이 잦아들어 익지 않습니다. 장작을 더 넣으세요" : "불기운이 약해 익지 않습니다. 휠로 꼬치를 불 위에 맞추세요" : Cooking.Line(downLeft, true) : "불이 꺼졌습니다   E  꼬치 내려놓기"
-            : Cooking.Is switch { Doneness.Raw => "아직 덜 익었습니다. 불을 보며 더 구우세요   E  그냥 먹기", Doneness.Burnt => "탔습니다   E  그래도 먹기", _ => "다 익었습니다   E  먹기" };
+        if (Cooking != null) return Skewer(kind == CampSpot.Kind.Fire);
         if (log) return kind != CampSpot.Kind.Fire ? "모닥불을 보면 넣을 수 있습니다   E  장작 내려놓기" : fire.Sim.Logs.Count < FireSim.Most ? "E  장작 넣기" : "장작이 가득 찼습니다";
         return kind switch
         {
             CampSpot.Kind.Fire when !fire.Sim.Lit => fire.Sim.Logs.Count > 0 ? Dry ? bag.Count > 0 ? "E  불 붙이기. 불이 붙으면 가방의 물고기를 굽습니다" : "E  불 붙이기" : "E  불 붙이기. 숲에서 마른 가지를 주워 오면 더 잘 붙습니다" : Bare ? "장작이 없습니다. 도끼로 통나무를 쪼개세요" : "장작이 없습니다. 장작더미를 보고 E로 가져와 넣으세요",
-            CampSpot.Kind.Fire when fire.Sim.Logs.Count == 0 && fire.Sim.Coals < 0.3f => "불이 잦아듭니다. 장작을 더 넣으세요" + (bag.Count > 0 ? "   E  가방의 물고기 굽기" : seat ? "   E  일어나기" : ""),
+            CampSpot.Kind.Fire when fire.Sim.Logs.Count == 0 && Dying => "불이 잦아듭니다. 장작을 더 넣으세요" + (bag.Count > 0 ? "   E  가방의 물고기 굽기" : seat ? "   E  일어나기" : ""),
             CampSpot.Kind.Fire when bag.Count > 0 => "E  가방의 물고기 굽기",
             CampSpot.Kind.Wood => Bare ? "장작더미가 비었습니다. 도끼로 통나무를 쪼개면 다시 쌓입니다" : bag.Count > 0 && !fire.Sim.Lit && fire.Sim.Logs.Count == 0 ? "E  장작 들기. 모닥불에 넣고 불을 붙이면 물고기를 굽습니다" : "E  장작 들기",
             CampSpot.Kind.Seat => "E  앉기",
@@ -225,14 +227,32 @@ public class Camper : MonoBehaviour
         };
     }
 
+    string Skewer(bool atFire)
+    {
+        if (holdAge < 9) return "아래쪽이 익으면 왼쪽 버튼을 길게 눌러 꼬치를 뒤집습니다   휠  멀리, 가까이";
+        if (Cooking.Is == Doneness.Right) return atFire && fire.Sim.Lit ? Cooking.Line(downLeft, true) : "다 익었습니다   E  먹기";
+        if (atFire) return !fire.Sim.Lit ? "불이 꺼졌습니다   E  꼬치 내려놓기" : cool <= 12 ? Cooking.Line(downLeft, true) : Dying ? "불이 잦아들어 익지 않습니다   E  꼬치를 내려놓고, 장작더미에서 장작을 가져와 넣으세요"
+            : beyond ? "꼬치가 숯에서 멀어 익지 않습니다. 불을 보며 W로 한 걸음 다가서세요" : "꼬치가 숯에서 비껴 익지 않습니다. 불 한가운데를 보며 휠로 맞추세요";
+        if (Cooking.Is == Doneness.Burnt) return "탔습니다   E  그래도 먹기";
+        var way = fire.transform.position - transform.position;
+        int side = Mathf.RoundToInt(Vector3.SignedAngle(transform.forward, new Vector3(way.x, 0, way.z), Vector3.up) / 90) & 3;
+        return Elsewhere[side * 4 + (!fire.Sim.Lit || Dying ? 2 : 0) + (Far ? 1 : 0)];
+    }
+
+    /// Not done yet, and the eyes are not on the fire: where it is, by quarter turns to the right; whether it still cooks; whether the cook has walked off, and may put the stick down.
+    static readonly string[] Elsewhere = (from place in new[] { "앞의", "오른쪽", "등 뒤의", "왼쪽" } from low in new[] { false, true } from far in new[] { false, true }
+        select (low ? $"불이 약해 익지 않습니다. {place} 모닥불을 보세요" : $"아직 덜 익었습니다. {place} 모닥불을 보며 더 구우세요") + (far ? "   E  꼬치 내려놓기" : "")).ToArray();
+    bool Far => Vector3.ProjectOnPlane(fire.transform.position - transform.position, Vector3.up).sqrMagnitude > 2.5f * 2.5f;
+
     void Use(CampSpot spot)
     {
         var kind = spot ? spot.kind : (CampSpot.Kind)(-1);
         if (Cooking != null)
         {
-            // Not while the fish is in the fire's reach: a stray press should not end the roast. Done on both sides it is no stray press.
-            if (kind != CampSpot.Kind.Fire || Cooking.Is == Doneness.Right) { meal = 0; bitten = 0; holdAge = 99; }
-            else if (!fire.Sim.Lit) PutUp();
+            // Done on both sides it is eaten wherever one looks, burnt only away from the fire, raw never: a stray press should not end the roast.
+            bool atFire = kind == CampSpot.Kind.Fire;
+            if (Cooking.Is == Doneness.Right || Cooking.Is == Doneness.Burnt && !atFire) { meal = 0; bitten = 0; holdAge = 99; }
+            else if (atFire ? !fire.Sim.Lit || cool > 12 && Dying : Far && holdAge >= 9) PutUp(); // where Skewer says so: or the hands were never free for the wood it asks for
         }
         else if (log)
         {
@@ -249,6 +269,9 @@ public class Camper : MonoBehaviour
         else if (kind == CampSpot.Kind.Seat) SitDown(spot);
         else if (seat) sitting = false;
     }
+
+    /// Too low to cook on wherever the stick is held: it wants wood.
+    bool Dying => fire.Sim.Flame < 0.15f && fire.Sim.Coals < 0.5f;
 
     /// There is kindling under the logs or in the pouch.
     bool Dry => fire.Sim.Kindling >= 0.5f || !pouch || pouch.Has(Food.Twigs);
@@ -357,6 +380,7 @@ public class Camper : MonoBehaviour
         var toward = eye.forward;
         var upright = eye.position - leaned; // the stick is held from where one sits: leaning in to watch moves neither the fish nor its heat
         var overCoals = fire.transform.position + Vector3.up * (fire.Top + 0.12f) - upright;
+        beyond = !seat && overCoals.magnitude > 1.85f; // no turn of the wheel brings it over the coals from here
         float least = overCoals.y / Mathf.Max(overCoals.magnitude, 1e-3f);
         if (toward.y < least) toward = Vector3.ProjectOnPlane(toward, Vector3.up).normalized * Mathf.Sqrt(1 - least * least) + Vector3.up * least;
         var aim = upright + toward * reach;

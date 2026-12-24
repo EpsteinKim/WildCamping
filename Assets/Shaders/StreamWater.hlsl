@@ -164,7 +164,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     const float bend = 0.35;
 #else
     // Water bends the look aside by a quarter of the ripple's slope for each metre of depth. Five times that, the bed of the first glide was combed into rows of teeth.
-    float bend = 0.18 * min(through * length(posInput.positionWS) / max(own, 0.01) * max(V.y, 0.05), 1);
+    // At one's knees the bed is bent as if it lay 25 cm down, as in the lake: a hand's depth showed no water at all.
+    float down = through * length(posInput.positionWS) / max(own, 0.01) * max(V.y, 0.05);
+    float bend = 0.18 * min(max(down, 0.25 * smoothstep(6, 2.5, own) * smoothstep(0, 0.04, down)), 1);
 #endif
 #ifdef WARM
     float2 bent = posInput.positionNDC + mul((float3x3)UNITY_MATRIX_V, normal - even).xy * bend * saturate(through * 2) / max(own, 1.2);
@@ -184,14 +186,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     UNITY_BRANCH if (_FishLie[0].w > 0 && away < 30) Fishes(bed, dim, bent);
 #endif
 
-    // Light drawn together by the ripples dances on a shallow bed.
-    UNITY_BRANCH if (away < 45 && deep < 2.5 && broken < 0.8)
-    {
-        float2 light = (p.xz - V.xz * path) * 0.33;
-        float a = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, light + time * 0.031).z, b = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, light * 1.3 - time * float2(0.027, -0.034)).z;
-        float net = pow(saturate(1 - abs(a - b) * 5), 3);
-        bed *= 1 + _LightNet * (net * 1.1 - 0.25) * saturate(deep * 6) * exp(-deep * 1.2) * (1 - broken) * calm * saturate((45 - away) / 10);
-    }
+    // Light drawn together by the ripples dances on a shallow bed, as in the lake (LightNet.hlsl). Weaker with depth: over half a metre of green water it stood as white patches.
+    bed *= lerp(1, Netted(p.xz - V.xz * path, deep, away), saturate(1 - 1.25 * broken) * exp(-0.9 * deep));
 
     // After rain fine silt hides the bed within a hand or two and the water itself turns the colour of tea with milk.
     // Squared: what a real rain brings (about 0.5) is strong tea that still shows the bed at the edges; only the most is near opaque.

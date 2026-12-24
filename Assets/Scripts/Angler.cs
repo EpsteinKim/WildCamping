@@ -499,6 +499,7 @@ public partial class Angler : MonoBehaviour
 
         if (Flying) (swing, swingSpeed) = (FlyTick(dt), 0);
         fightHold = Mathf.MoveTowards(fightHold, Sim.Fish == FishState.Hooked && netLift < 0.5f ? 1 : 0, dt / 0.7f);
+        hanging = Mathf.MoveTowards(hanging, Sim.Fish == FishState.Landed && lift > 0 && !InHand && !netted && !ashore && !fromNet ? 1 : 0, dt / 0.35f);
         // The fly lying on the water, the rod comes down to a little under level, the tip half a metre over the water and a little to the right,
         // pointing after the fly: held up at 13 degrees the line from the tip still hung down to the water like a pole in front of the eye
         // (Logs/tackle-edit/01-rods-flywater). Up again at once as a cast begins.
@@ -555,7 +556,9 @@ public partial class Angler : MonoBehaviour
         else if (Sim.Fish == FishState.None && beam.Carried > 0) beam.Line(0, toward);
         // Landed: the load is on the tip only while the fish hangs on the line, swung in; as the hand closes on it the angler gives slack and
         // the blank goes straight within half a second (it stayed bent as in a fight, the fish in the hand: Logs/tackle-edit/01-rods-lineheld).
-        else if (Sim.Fish == FishState.Landed) beam.Line(newtons * (1 - Slackened), toward);
+        // Swung in, it is the fish's own weight that hangs on the tip, down to its mouth: pulled by the sim's line towards where the fish was in
+        // the water, the tip curled over into a hook and pointed straight down beside it (Logs/tackle-edit/25-rods-fights/lip-float-wing).
+        else if (Sim.Fish == FishState.Landed) beam.Line(Mathf.Lerp(newtons, kg * 9.81f, hanging) * (1 - Slackened), hanging > 0 && (lipAt - tip).sqrMagnitude > 1e-4f ? Vector3.Slerp(toward.normalized, (lipAt - tip).normalized, hanging) : toward);
         else if (Sim.Fish == FishState.None && !splashed) beam.Line(Mathf.Min(newtons, 0.6f), toward); // flying out: the line runs from the reel
         else if (Flying || Sim.Line.Length < 2 || Sim.Tension <= 0 && newtons <= 0) beam.Line(newtons, toward);
         else beam.Line(newtons, Sim.Line[1], FishingSim.LineStiffness / Mathf.Max(1, Sim.LineLength));
@@ -691,6 +694,7 @@ public partial class Angler : MonoBehaviour
     /// Where a fish lies in the hands: level before the body, its back to the sky and a flank to the eyes; a kick makes the arms give.
     /// Across both arms its tail is to the right hand; in the left hand alone it lies nearer, across the fingers, its head up and away to the right and its flank to the eyes, as in photographs:
     /// so steep that the forearm comes level from the left with a straight wrist, the back turned far enough to the eyes that the thumb on it is seen.
+    /// A very small one leans on the fingers, half upright: flat on its side it showed the eye its belly, and neither its dark back nor its eye.
     /// So high and far that snout, tail and hand are in the picture for one who looks straight ahead, with the narrowest view of the settings (50 degrees) too.
     (Vector3 at, Quaternion lie) Armful()
     {
@@ -946,6 +950,9 @@ public partial class Angler : MonoBehaviour
             float t = tucked;
             rod.SetPositionAndRotation(Vector3.Lerp(rod.position, eye.position + level * new Vector3(0.22f, -0.46f, -0.12f), t), Quaternion.Slerp(rod.rotation, level * Quaternion.Euler(-10, 22, 0), t)); // under the arm and out ahead at the lower right: steeper, a stick stood in the picture that came from nowhere
         }
+        // Kneeling, butt and reel stay out of the lake: the rod is drawn over the water, so that what dips in is cut off at its line.
+        if (sunk > 0) rod.position += sunk * (Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0.1f, 0, 0.16f) * (1 - tucked) // the hand further off, or raised so it filled the view
+            + Vector3.up * Mathf.Max(0, bank.y + 0.04f - Mathf.Min((rod.position - rod.forward * 0.33f).y, (rod.position - rod.up * 0.12f).y)));
         if (netBlend <= 0) netLift = 0;
         if (netBlend > 0) // the net in the water: the rod held high and a little across, to bring the fish in over the hoop, wherever the eye looks
         {
@@ -960,6 +967,18 @@ public partial class Angler : MonoBehaviour
             var over = reach + Vector3.up * Mathf.Sqrt(Mathf.Max(0.25f, RodLength * RodLength - reach.sqrMagnitude)); // the tip right over the hoop: the fish comes in under it
             var high = over.sqrMagnitude > 0.01f ? Quaternion.LookRotation(over, level * Vector3.up) : level * Quaternion.Euler(-58, -8, 0);
             rod.SetPositionAndRotation(Vector3.Lerp(rod.position, butt, t), Quaternion.Slerp(rod.rotation, high, t));
+        }
+        // Swung in on the line to the hand: the rod up and its tip right over the mouth, so that the fish hangs straight under it and the float
+        // or the lead lies on that line (ToMouth). Held as for a fight, the tip stood 2 m off to the right and the line ran level from a float
+        // under it to a fish hanging straight down (Logs/hands/270/in-masu in agent-a07abb83ffbe677b3).
+        if (hanging > 0)
+        {
+            var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
+            float t = Mathf.SmoothStep(0, 1, hanging) * Mathf.SmoothStep(0, 1, Mathf.Min(1, lift / Taken));
+            var butt = eye.position + level * new Vector3(0.2f, -0.16f, 0.38f);
+            var reach = Flat(lipAt - butt);
+            var over = reach + Vector3.up * Mathf.Sqrt(Mathf.Max(0.25f, RodLength * RodLength - reach.sqrMagnitude));
+            rod.SetPositionAndRotation(Vector3.Lerp(rod.position, butt, t), Quaternion.Slerp(rod.rotation, Quaternion.LookRotation(over, level * Vector3.up), t));
         }
         if (layBlend > 0) // laid down on the bank and the rest, wherever the angler goes
         {
@@ -984,6 +1003,7 @@ public partial class Angler : MonoBehaviour
     }
     float fightHold; // 0 to 1: the rod up and out to the side for a fight
     float netLift;   // 0 to 1: the rod lifted to lead the fish over the sunk net
+    float hanging;   // 0 to 1: a landed fish swung in on the line, the rod up over it
     float lowered;   // 0 to 1: the fly rod lowered while the line lies on the water
     float aimed;     // 0 to 1: the fly rod's swing turned to the aim while it casts
     Vector3 backDrift; // where the hand had drifted to on the back cast, carried into the forward stroke
@@ -1143,16 +1163,19 @@ public partial class Angler : MonoBehaviour
         line.positionCount = n + 1;
         // How far the hooked fish is drawn above where the sim has it (the seen stones of a brook); the line's last metre and a half and the hook go with it.
         raised = Sim.Fish is FishState.Hooked or FishState.Taking or FishState.Approaching or FishState.Nibbling ? Raised(Sim.FishPosition) : 0;
-        if (Topped > 0 && Sim.Fish == FishState.Hooked) raised = Mathf.Max(raised, Mathf.SmoothStep(0, 1, Topped) * (waterAt - 0.01f * fish.Length - Sim.FishPosition.y));
+        float deep = waterAt - Sim.FishPosition.y;
+        beaten = Mathf.MoveTowards(beaten, Sim.Fish == FishState.Hooked && Sim.Stamina <= 0.2f && deep < 1.2f && Flat(Sim.FishPosition - transform.position).magnitude < 10 ? 1 : 0, dt / 1.5f);
+        if (AtTop > 0 && Sim.Fish == FishState.Hooked) raised = Mathf.Max(raised, Mathf.SmoothStep(0, 1, AtTop) * (WaterAt(Sim.FishPosition) + 0.03f * fish.Length - Sim.FishPosition.y)); // rather more than half of it out: 3 to 4 cm of a fish of a kilo, and the thin root of its tail
         // On a fish that is drawn the line ends in the corner of its mouth on the side it comes from (Fish.Lip), not at the snout or under the
         // chin. Moved with dt while it is on the line; landed, ToMouth moves it (once a frame).
         bool onFish = fish.gameObject.activeSelf && Sim.Fish is FishState.Hooked or FishState.Landed;
         lipAt = onFish ? fish.Lip(tip, Sim.Fish == FishState.Hooked ? dt : 0) : Sim.HookPosition + Vector3.up * raised;
         // The way from where the sim's line ends to the mouth, given out over the line's last metre and a half. The lure's line ends at the
         // lure, which the sim keeps some 0.7 m from the fish: moved at its end alone, the line broke there in a corner of 120 degrees just before
-        // the mouth (Logs/tackle-edit/16-rods-fights/lip-lure-surface). The float's line ends at the float, which stays on the top; the hook below it moves.
+        // the mouth (Logs/tackle-edit/16-rods-fights/lip-lure-surface). The float's line ends at the float, which stays where it is: only the hook
+        // below it goes to the mouth (the last piece, to lipAt). Moved by the way from the hook to the mouth, the line's end left the float.
         var from = Sim.Lure && n > 0 ? Sim.Line[n - 1] : Sim.HookPosition;
-        var toMouth = onFish ? lipAt - from : Vector3.up * raised;
+        var toMouth = onFish ? Sim.Lure ? lipAt - from : Vector3.zero : Vector3.up * raised;
         for (int i = 0; i < n; i++)
         {
             var p = Sim.Line[i];
@@ -1196,14 +1219,16 @@ public partial class Angler : MonoBehaviour
         {
             if (Sim.Fish == FishState.Taking && !tookShown) fish.Take();
             tookShown = Sim.Fish == FishState.Taking;
-            if (Sim.Fish == FishState.Hooked) (fish.Tired, fish.Viewer) = (Mathf.Lerp(1 - Sim.Stamina, 1, Topped), eye.position);
+            if (Sim.Fish == FishState.Hooked) (fish.Tired, fish.Viewer) = (Mathf.Lerp(1 - Sim.Stamina, 1, AtTop), eye.position);
+            fish.Led = Sim.Fish == FishState.Hooked ? AtTop : 0;
             fish.Swim(Sim.FishPosition + Vector3.up * raised, Sim.Fish == FishState.Hooked ? (0.35f + 0.65f * Sim.Stamina) * Who.nature.wriggle : 0, dt);
             // A back a hand's breadth under the surface shows through any glare: the veil lifts as it comes up.
             if (life) fish.Veil(sight.Hidden(life, Sim.FishPosition, waterAt, 0, dt, fish.Flash) * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.05f, 0.6f, waterAt - Sim.FishPosition.y - raised)), InStream ? Spate.At(Save.Clock()) : 0, Sim.Bottom,
-                Topped * 0.3f * Weather.Now.Sun * Mathf.Clamp01(life.Sunward.y * 5)); // on its side at the top the wet flank throws the sun back; at 0.7 it burnt out to a white cut-out
+                AtTop * 0.45f); // on its side at the top the wet flank throws the sky back, or it lies there in the colours of the stones; at 0.7 in the sun it burnt out to a white cut-out
             if (life && Sim.Fish == FishState.Hooked) Cut(dt);
             return;
         }
+        fish.Led = 0;
         fish.Veil(0);
         // Water runs off a fish just out of the lake, fast at first, then a drop now and then; after half a minute it is only damp.
         if (life && air < 30 && (dripIn -= dt) < 0)
@@ -1213,6 +1238,7 @@ public partial class Angler : MonoBehaviour
             life.Get<Rings>().Drip(new Vector3(box.center.x + Random.Range(-0.5f, 0.5f) * box.extents.x, box.min.y + 0.01f, box.center.z + Random.Range(-0.5f, 0.5f) * box.extents.z));
         }
         ToHands(dt, n);
+        if (Sim.Ledger) sinker.position = bobber.position; // the lead on the line to the hanging fish, where ToMouth puts the float
     }
 
     /// Line and float from the tip to the fish in the hand, `t` of the way from where the water left them.
@@ -1247,15 +1273,19 @@ public partial class Angler : MonoBehaviour
             if (Vector3.Dot(side, transform.forward) < 0) side = -side;
             ways = new[] { side, -side };
         }
+        // Where the fish has water over its back, or else where it is deepest within reach.
+        float most = 0.09f + fish.Length * 0.17f, enough = 0.19f + fish.Length * 0.23f;
+        bool found = false;
         foreach (var way in ways)
-            for (float far = Rower.Under ? 1.25f : 0.6f; far < 1.55f; far += 0.1f)
+            for (float far = Rower.Under ? 1.25f : 0.6f; far < 1.75f; far += 0.1f)
             {
-                at = transform.position + way * far;
-                if (level - SeenBed(at) < 0.09f + fish.Length * 0.17f || Rower.Under && Rower.Under.Covers(at)) continue;
-                at.y = level;
-                return true;
+                var there = transform.position + way * far;
+                float deep = level - SeenBed(there);
+                if (deep < most || Rower.Under && Rower.Under.Covers(there)) continue;
+                (found, most, at) = (true, deep, new Vector3(there.x, level, there.z));
+                if (deep >= enough) return true;
             }
-        return false;
+        return found;
     }
 
     void Kneel()
@@ -1296,7 +1326,7 @@ public partial class Angler : MonoBehaviour
     {
         float far = Vector3.Distance(bank, new Vector3(transform.position.x, bank.y, transform.position.z));
         if (Rower.Under) return new(0, 0.76f, far - 0.35f);
-        return new(0, Mathf.Max(0.5f, bank.y + 0.43f - transform.position.y), Mathf.Clamp(far - 0.36f, 0.2f, 1.1f));
+        return new(0, Mathf.Max(0.45f, bank.y + 0.38f - transform.position.y), Mathf.Clamp(far - 0.36f, 0.2f, 1.3f));
     }
 
     /// When it leaves the hands, counted from the beginning of kneeling. A big fish is held until it wants to go.
@@ -1327,9 +1357,10 @@ public partial class Angler : MonoBehaviour
             if (old) { Say(taimen ? "두 손으로도 다 받치지 못한다. 아가미가 천천히 열렸다 닫힌다" : "많이 늙은 물고기다. 손바닥 위에서 천천히 숨을 쉰다"); if (Music.Now) Music.Now.Ask(Mood.Dawn); }
         }
         if (letting < free && Borne > 0) going = Quaternion.Euler(0, -60 * Borne, 0) * headed; // from ahead to the left across the view, or the arm hides it
-        var rest = bank + Vector3.down * (0.05f + fish.Length * 0.13f) + going * (fish.Length * (Eel ? 0.3f : 0.42f));
+        var rest = bank + Vector3.down * (0.13f + fish.Length * 0.13f) + going * (fish.Length * (Eel ? 0.3f : 0.42f));
         rest.y = Mathf.Max(rest.y, SeenBed(rest - going * (fish.Length * 0.4f)) + 0.06f + fish.Length * 0.1f); // room for the hand under it
-        if (StaysHeld) fish.Current = letting < free ? going * (-1.5f * fish.Length * Mathf.InverseLerp(free - 0.8f, free, letting)) : default; // its tail begins to work before it goes
+        fish.Rounded = InArms && letting < free ? 1.3f * Mathf.Sin(1.2f * letting) * sunk : 0;
+        if (StaysHeld) (fish.Current, fish.Rounded) = letting < free ? (going * (-1.5f * fish.Length * Mathf.InverseLerp(free - 0.8f, free, letting)), (2 + 2.2f * Mathf.Cos(1.4f * (letting - Hookless - 1.4f))) * Borne) : default; // round the hand and slowly straight again; its tail begins to work before it goes
         if (letting < free)
         {
             float t = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, Down, letting));
@@ -1418,18 +1449,30 @@ public partial class Angler : MonoBehaviour
             shakeIn = 0.22f;
             rings.Spray(new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z), 2, global::Rings.Heft(kg, 0.8f) * 0.6f);
         }
-        if (under is > 0 and < 0.25f && fast > (Leads ? 0.25f : 0.6f) && (wakeIn -= dt) < 0)
+        bool top = AtTop > 0.9f;
+        if (top && (slapIn -= dt) < 0)
+        {
+            slapIn = Random.Range(1f, 2f);
+            fish.Slap();
+            var tail = fish.Stem.position; tail.y = waterAt;
+            rings.Drop(tail, 0.5f + fish.Length, 1);
+            rings.Spray(tail, 3, 1.5f * global::Rings.Heft(kg, 1.2f)); // drops without the blots of foam a leap leaves
+            for (int k = 0; k < 3; k++) rings.Cut(tail, -fish.transform.forward, 1, 1.4f);
+        }
+        if (under is > -0.08f and < 0.25f && fast > (top ? 0.12f : 0.6f) && (wakeIn -= dt) < 0)
         {
             // Nearer the surface, the more it breaks it.
-            float near = 1 - under / 0.25f;
+            float near = Mathf.Clamp01(1 - under / 0.25f);
             wakeIn = Random.Range(0.05f, 0.1f);
             var back = new Vector3(Sim.FishPosition.x, waterAt, Sim.FishPosition.z);
-            rings.Cut(back, swim / fast, Mathf.Min(fast, 4), Leads ? 0.7f : (1 + 2 * Mathf.Sqrt(kg)) * near);
-            if ((bulgeIn -= 1) < 0 && (last == water || last && last == Tarn.Water)) { bulgeIn = Leads ? 14 : 5; rings.Drop(back, (Leads ? 1.1f : 0.5f) + fish.Length, (Leads ? 1 : 0.35f) * near); }
+            rings.Cut(back, swim / fast, Mathf.Min(fast, 4), top ? 0.7f : (1 + 2 * Mathf.Sqrt(kg)) * near);
+            if ((bulgeIn -= 1) < 0 && (last == water || last && last == Tarn.Water)) { bulgeIn = top ? 9 : 5; rings.Drop(back, top ? 0.7f : 0.5f + fish.Length, (top ? 1 : 0.35f) * near); } // one after another along its way they make the V behind a led fish; closer together each flattens the next (Rings.Shape)
         }
     }
 
-    float raised;
+    float raised, beaten, slapIn;
+    /// 0 to 1: a beaten fish near the angler lies on its side at the top, net or no net, as on any film of one. Only drawn there, as Topped.
+    public float AtTop => Mathf.Max(Topped, beaten);
     Fish swimsOff; // let go, swimming off by itself
 
     /// The line under the water is not drawn: a thread thinner than a pixel is smoothed over frames above it, but below it is seen only through the

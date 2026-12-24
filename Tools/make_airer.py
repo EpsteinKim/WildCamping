@@ -53,19 +53,29 @@ def sheet(P, far, near, beside):
 
 if 'shape' in args:
     wool_ = draped(); P = np.array([v.co[:] for v in wool_.data.vertices]).reshape(NY + 1, NX + 1, 3)
+    # Heavy cloth lets its narrow pleats run together on the way down: the simulation kept them to the hem, which came out as a flight of steps.
+    for i in range(NX + 1):
+        wide = 4 * min(1, float(HIGH - P[:, i, 2].mean()) / .6); r = np.arange(-21, 22); k = np.exp(-r ** 2 / (2 * wide ** 2 + 1e-6)); k /= k.sum()
+        long = np.concatenate([2 * P[0, i] - P[21:0:-1, i], P[:, i], 2 * P[-1, i] - P[-2:-23:-1, i]]); P[:, i] = np.stack([np.convolve(long[:, a], k, 'valid') for a in range(3)], 1)
     # Thick wool remembers how it lay: by simulation alone every fold and both edges fell as if along a ruler.
     for j in range(NY + 1):
         for i in range(NX + 1):
-            (x, y, z), down = P[j, i], HIGH - P[j, i, 2]; side = 5.3 if i < FRONT / LONG * NX else 0; n = lambda *q: perlin.noise(Vector(q)); P[j, i] += (.028 * min(1, down / .4) * n(y * 2.6, z * 2.1, .3), .10 * min(1, down / .5) * n(y * 1.1, z * 1.9 + 3, 2.3) + .06 * abs(j / NY * 2 - 1) ** 5 * min(1, down / .25) * n(y, z * 2.6, side + 7.4), 0)   # both halves alike, or one comes through the other
+            (x, y, z), down = P[j, i], HIGH - P[j, i, 2]; side = 5.3 if i < FRONT / LONG * NX else 0; n = lambda *q: perlin.noise(Vector(q)); P[j, i] += (.028 * min(1, down / .4) * n(y * 2.6, z * 2.1, .3) + .060 * min(1, down / .45) * n(y * 3.4 + .3 * z, z * .5, 9.1), .10 * min(1, down / .5) * n(y * 1.1, z * 1.9 + 3, 2.3) + .06 * abs(j / NY * 2 - 1) ** 5 * min(1, down / .25) * n(y, z * 2.6, side + 7.4), 0)   # both halves alike, or one comes through the other
+    # Felted wool does not end along a ruler: the hems run in and out by a centimetre, more at the corners.
+    for i, e in ((0, 1), (NX, -1)):
+        for j in range(NY + 1):
+            for k in range(6): P[j, i + e * k, 2] += (1 - k / 6) * (.026 * perlin.noise(Vector((j / NY * 7, i, 1.7))) + .009 * perlin.noise(Vector((j / NY * 23, i, 4.1))) + .018 * abs(j / NY * 2 - 1) ** 6)
     print('WOOL hangs', P.min((0, 1)).round(3), P.max((0, 1)).round(3), flush=True); rims, hard, thin = [], [], []
     # A bead along every edge makes the wool as thick as it is.
-    def rim(p, uv):
-        o = tube(p, .0026, 5, 'blanket', caps=False); l = o.data.uv_layers[0].data; far = np.linspace(0, 1, len(p)); n = 0
+    def rim(p, uv, r=.0026):
+        o = tube(p, r, 5, 'blanket', caps=False); l = o.data.uv_layers[0].data; far = np.linspace(0, 1, len(p)); n = 0
         for f in o.data.polygons:
             k = f.index // 5; [setattr(l[c], 'uv', uv(far[k + (q in (1, 2))], (f.index % 5 + (q > 1)) * .0005)) for q, c in enumerate(f.loop_indices)]
         rims.append(o)
     for i, u in ((0, .0005), (NX, .997)): rim(P[::2, i], lambda q, a, u=u: (u + a, q))
     for j, v in ((0, .0005), (NY, .997)): rim(P[j, ::2], lambda q, a, v=v: (q, v + a))
+    for n, (i, j) in enumerate(((0, 9), (0, 31), (0, 34), (0, 77), (NX, 14), (NX, 52), (NX, 57), (NX, 96))):   # stitches that came loose
+        a = P[j, i]; long = .03 + .012 * (n * 5 % 4); rim([a + np.array([.004 * math.sin(n + 4 * t), .011 * math.sin(2 * n + 3 * t) * t, .004 - long * t]) for t in np.linspace(0, 1, 5)], lambda q, a, i=i, j=j: (.0005 + a if i == 0 else .997 + a, (j + 2 * q) / NY), .0011)
     for n, e in enumerate((-1, 1)):
         y = e * POST
         for s in (-1, 1):

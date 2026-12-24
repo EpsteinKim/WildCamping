@@ -28,8 +28,9 @@ public static class CampLook
         // The saved world may still hold an older block, which stood otherwise.
         (CampBuilder.land, CampBuilder.camp) = (ground, GameObject.Find("Camp").transform);
         CampBuilder.hearth = CampBuilder.camp.position;
-        foreach (var old in new[] { "Chopping block", "camp_hatchet" }) Object.DestroyImmediate(GameObject.Find(old));
+        foreach (var old in new[] { "Chopping block", "camp_hatchet", "camp_chips" }) Object.DestroyImmediate(GameObject.Find(old));
         CampBuilder.Chopping();
+        if (GameObject.Find("Rounds") is { } rounds) CampLifeBuilder.Lay(rounds.transform);
         if (!GameObject.Find("camp_airer")) CampBuilder.Airer();
         // So may it hold the rods' rest of plain tubes.
         if (GameObject.Find("Rod rest") is { } rest)
@@ -49,6 +50,11 @@ public static class CampLook
         fire.logShapes = new[] { CampBuilder.Model("split_0"), CampBuilder.Model("split_1"), CampBuilder.Model("split_2") };
         fire.Begin();
         float burnt = -1;
+        // Grass is drawn by code in play mode only: without this the camp stood on a bare green carpet.
+        var cover = Object.FindAnyObjectByType<GroundCover>();
+        typeof(GroundCover).GetMethod("Start", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(cover, null);
+        Forest.Plants().CopyTo(cover.plants, 0);
+        var grow = typeof(GroundCover).GetMethod("LateUpdate", BindingFlags.NonPublic | BindingFlags.Instance);
         Object.FindAnyObjectByType<Pot>().Begin();
         typeof(Boat).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(Object.FindAnyObjectByType<Boat>(), null);
         var skins = BoatBuilder.Skins();
@@ -102,6 +108,7 @@ public static class CampLook
                     if (until - burnt < 6) foreach (var p in puffs) p.Simulate(1 / 30f, true, false);
                 }
             }
+            if (w[0].StartsWith("burn")) Debug.Log($"TOP of the wood {fire.Top:0.000} m, {burnt:0} s"); // a pot hangs over it (Pot)
             if (w[0].Contains("bare")) foreach (var r in fire.GetComponentsInChildren<Renderer>()) if (r.sharedMaterial && r.sharedMaterial.shader.name.EndsWith("Flame")) r.enabled = false;
             // A scene from before these were built.
             if (GameObject.Find("camp_tarp") is { } tent) (tent.GetComponentInChildren<ClothShade>() is var shade && shade ? shade : CampBuilder.Shade(tent.transform)).Follow();
@@ -115,6 +122,7 @@ public static class CampLook
             for (int i = 0; i < 30; i++)
             {
                 if (i % 10 == 0) MirrorBuilder.Fresh();
+                grow.Invoke(cover, null);
                 cam.Render();
                 if (failed) throw new Exception("not drawn: " + w[0]);
             }

@@ -124,13 +124,87 @@ public static partial class HandsCheck
                 angler.Reel = true;
                 Look($"{way} 감기", () => Step(1.5f)); Look($"{way} 감기 (이어서)", () => Step(0.2f));
             });
-        Run(() => { foreach (var (kind, kg) in new[] { ("피라미", 0.02f), ("붕어", 0.3f), ("산천어", 0.3f), ("무지개송어", 0.8f), ("잉어", 2.8f) }) { Land(kind, kg); Look($"{kind} {kg} kg", () => Step(3)); Step(6); } });
+        Fishes();
         Run(() => { Land("산천어", 0.3f); for (int i = 1; i <= 9; i++) Look($"산천어 손으로 {i * 0.15f:0.00}초", () => Step(0.15f)); });
         Camp();
         camper.fire.Feed(Object.Instantiate(camper.fire.logShapes[0], Hearth + Vector3.up * 0.5f, Quaternion.identity).transform);
         player.GetComponent<Pouch>().Put(Food.Twigs);
         Stand(Hearth + new Vector3(-0.9f, 0, -0.9f), Hearth + Vector3.up * 0.2f); Play(1.5f);
         Look("성냥 긋기", () => Play(0.95f, use: true)); Look("성냥에 불이 붙음", () => Play(0.32f)); Look("성냥 옮기기", () => Play(0.5f)); Look("잔가지에 대기", () => Play(0.9f));
+    }
+
+    /// `Fishes`: five of them held, small to large.
+    static void Fishes()
+    {
+        Directory.CreateDirectory(folder);
+        Run(() => { foreach (var (kind, kg) in new[] { ("피라미", 0.02f), ("붕어", 0.3f), ("산천어", 0.3f), ("무지개송어", 0.8f), ("잉어", 2.8f) }) { Land(kind, kg); Look($"{kind} {kg} kg", () => Step(3)); Step(6); } });
+    }
+
+    /// `Films`: into the hand, let go with one hand and with both, twelve pictures each, large enough for a judge.
+    static void Films()
+    {
+        (Wide, High, Columns) = (1280, 720, 3);
+        void Film(string name, float dt) { for (int i = 0; i < 12; i++) { Step(dt); Seen(Eyes); } Sheet(name); }
+        foreach (var (kind, kg) in new[] { ("산천어", 0.2f), ("무지개송어", 1.2f) })
+            Run(() =>
+            {
+                Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable");
+                Step(1);
+                Land(kind, kg);
+                Step(0.3f);
+                if (kg < 1) Film("film-in", 0.1f);
+                Step(2.5f);
+                angler.Reel = true; Step(Dt); angler.Reel = false;
+                Step(kg < 1 ? 1.6f : 1);
+                Film(kg < 1 ? "film-one" : "film-both", 0.32f);
+            });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
+    /// `DoingsLake`, `DoingsCamp`: hands with no fish in them, every tenth of a second: bait, knot, crank; a log, a fish eaten off the stick, tea.
+    static void Strip(string name, int frames, Action<float> step, float each = 0.1f)
+    {
+        for (int i = 0; i < frames; i++) { step(each); Seen(Eyes); }
+        Sheet(name);
+    }
+    static void DoingsLake()
+    {
+        Run(() =>
+        {
+            (Wide, High, Columns) = (640, 360, 6);
+            rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            cam.transform.localRotation = Quaternion.Euler(12, 0, 0);
+            Take(Tackle.Lure); Step(2);
+            angler.Reel = true; Step(1); Strip("do-crank", 12, Step, 0.05f); angler.Reel = false; Step(1);
+            Away();
+            var baiting = player.GetComponent<Baiting>();
+            baiting.Begin(Food.Worm); Strip("do-bait", 30, s => Chore(baiting, s)); Chore(baiting, 1);
+            var tying = player.GetComponent<Tying>();
+            tying.Begin(); Strip("do-tie", 36, s => Chore(tying, s));
+        });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+    static void DoingsCamp()
+    {
+        Directory.CreateDirectory(folder);
+        void Start() { Camp(); Object.FindAnyObjectByType<Day>().Show(12); Settle(cam, player); (Wide, High, Columns) = (640, 360, 6); rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); }
+        void Film(string name, int frames, bool use = false, bool hold = false, bool thermos = false) => Strip(name, frames, s => { Play(s - 1e-3f, use: use, hold: hold, thermos: thermos); (use, thermos) = (false, false); });
+        Start();
+        var pile = GameObject.Find("Woodpile").transform.position;
+        Stand(pile + new Vector3(-0.9f, 0, -0.7f), pile + Vector3.up * 0.15f); Play(0.1f); Film("do-log-taken", 12, use: true);
+        Stand(Hearth + new Vector3(-0.9f, 0, -0.9f), Hearth + Vector3.up * 0.2f); Play(0.3f); Film("do-log-laid", 12, use: true);
+        camper.GiveFish(0.4f);
+        CampLifeCheck.Burn();
+        Play(0.2f); Play(1.2f, use: true); Play(0.7f, hold: true); camper.Cooking.Tick(75, 70, 70); Play(8);
+        Stand(Hearth + new Vector3(-3, 0, -2), Hearth + new Vector3(-40, -4, -20)); Play(0.8f); Film("do-stick-eaten", 24, use: true);
+        Play(4);
+        var pot = player.GetComponent<Kettle>().pot;
+        pot.Sim.Fill(); pot.Hang(); pot.Sim.Add(Food.Berries); pot.Sim.temperature = 95;
+        Stand(Hearth + new Vector3(-0.62f, 0, -0.66f), pot.transform.position + Vector3.up * 0.1f); Play(0.5f);
+        player.GetComponent<Flask>().Use(Spot(CampSpot.Kind.Flask)); Play(1); Play(3.2f, thermos: true);
+        Stand(Hearth + new Vector3(-3, 0, -2), Hearth + new Vector3(-40, -4, -20)); Play(0.1f);
+        Film("do-tea-poured", 24, thermos: true); Play(1.5f); Film("do-tea-drunk", 12, hold: true);
+        (Wide, High, Columns) = (800, 600, 4);
     }
 
     /// `Against`, `AgainstDusk`, `AgainstFire`: what is laid beside photographs, from the player's eye: each rod at rest and wound, and the match. One to a run, or Unity takes 12 GB.
@@ -268,6 +342,28 @@ public static partial class HandsCheck
             angler.Reel = true; Step(Dt); angler.Reel = false;
             for (int i = 0; i < 54; i++) { Step(0.15f); Seen(Eyes); }
             Sheet("go-rainbow");
+        });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
+    /// `Upstream`: a masu held in the water with its head every way a brook may come from, degrees to the right of straight ahead.
+    static void Upstream()
+    {
+        (Wide, High, Columns) = (640, 400, 6);
+        Run(() =>
+        {
+            Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable");
+            Step(1);
+            foreach (int way in new[] { 0, 45, 90, 105, 135, 180, -150, -120, -90, -60, -40, -20 })
+            {
+                Land("산천어", 0.2f); Step(3.3f);
+                angler.Reel = true; Step(Dt); angler.Reel = false;
+                var ahead = Vector3.ProjectOnPlane(Of<Vector3>(angler, "bank") - player.transform.position, Vector3.up).normalized;
+                foreach (string s in new[] { "going", "headed" }) Set(angler, s, Quaternion.Euler(0, way, 0) * ahead);
+                Set(angler, "fits", way is > -35 and < 110);
+                Step(3.3f); Seen(Eyes); Step(6);
+            }
+            Sheet("upstream");
         });
         (Wide, High, Columns) = (800, 600, 4);
     }
@@ -564,6 +660,10 @@ public static partial class HandsCheck
         prints.PutAway();
     }
 
+    /// `Full` before other items in what.txt: their large pictures at the size the player sees.
+    static void Full() => large = (2560, 1440);
+    static (int wide, int high) large = (1280, 720);
+
     /// What the player sees now.
     static void Look(string name, Action first)
     {
@@ -571,7 +671,7 @@ public static partial class HandsCheck
         string file = $"{shown:00}.jpg";
         try { first(); }
         catch (Exception e) { Debug.Log($"REVIEW {file} {name}: {(e.InnerException ?? e).Message} {(e.InnerException ?? e).StackTrace?.Split('\n')[0]}"); }
-        var target = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var target = new RenderTexture(large.wide, large.high, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         (cam.targetTexture, cam.nearClipPlane, cam.fieldOfView) = (target, 0.02f, Settings.Now.fieldOfView * Settings.Steady);
         var feet = player.transform.position;
         Shader.SetGlobalVector("_Walker", new Vector4(feet.x, feet.y, feet.z, 55));
@@ -585,8 +685,8 @@ public static partial class HandsCheck
         Debug.Log($"SUN {file} {name}: arms keep {Of<float>(player.GetComponent<Bounce>(), "burnt"):0.00}");
         BodyCheck.Render(cam, 4);
         RenderTexture.active = target;
-        var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
-        image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+        var image = new Texture2D(large.wide, large.high, TextureFormat.RGB24, false);
+        image.ReadPixels(new Rect(0, 0, large.wide, large.high), 0, 0);
         RenderTexture.active = null;
         File.WriteAllBytes($"{folder}/{file}", image.EncodeToJPG(88));
         File.AppendAllText($"{folder}/names.txt", $"{file}\t{name}\n");

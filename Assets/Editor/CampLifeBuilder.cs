@@ -77,6 +77,13 @@ public static class CampLifeBuilder
         flame.SetActive(false);
     }
 
+    /// Six rounds as somebody tipped them there: three and two, their ends not flush, and one that rolled away. Stacked three, two, one and all flush they looked like tins in a shop.
+    internal static void Lay(Transform rounds)
+    {
+        (float x, float y, float z, float yaw)[] at = { (-0.228f, 0.1f, 0.035f, 5), (0, 0.1f, -0.05f, -4), (0.226f, 0.1f, 0.02f, 7), (-0.112f, 0.287f, -0.035f, -7), (0.112f, 0.286f, 0.055f, 4), (0.52f, 0.1f, 0.09f, 58) };
+        for (int i = 0; i < at.Length; i++) rounds.GetChild(i).SetLocalPositionAndRotation(new Vector3(at[i].x, at[i].y, at[i].z), Quaternion.Euler(0, i % 2 * 180 + at[i].yaw, 47 * i));
+    }
+
     public static void Add(GameObject player, Terrain ground)
     {
         var camp = CampBuilder.camp = GameObject.Find("Camp").transform;
@@ -204,12 +211,8 @@ public static class CampLifeBuilder
         var by = CampBuilder.OnGround(chopper.block.position + Quaternion.Euler(0, 40, 0) * new Vector3(0.75f, 0, 0.35f));
         chopper.rounds.SetPositionAndRotation(by, CampBuilder.Tilt(by, 70, 1));
         Spot(chopper.rounds, CampSpot.Kind.Block);
-        for (int i = 0; i < 6; i++)
-        {
-            int row = i < 3 ? 0 : i < 5 ? 1 : 2, at = i - (row == 0 ? 0 : row == 1 ? 3 : 5);
-            var log = Of(chopper.rounds, chopper.round, new Vector3((at - (2 - row) * 0.5f) * 0.222f, 0.1f + row * 0.19f, 0.02f * Mathf.Sin(i * 5)));
-            log.localRotation = Quaternion.Euler(0, i % 2 * 180 + 3 * Mathf.Sin(i * 3), 47 * i);
-        }
+        for (int i = 0; i < 6; i++) Of(chopper.rounds, chopper.round, Vector3.zero);
+        Lay(chopper.rounds);
         for (int i = 10; i < chopper.woodpile.childCount; i++) chopper.woodpile.GetChild(i).gameObject.SetActive(false);
 
         var lantern = player.AddComponent<Lantern>();

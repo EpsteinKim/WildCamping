@@ -11,7 +11,7 @@ float4 _SunLight, _SunWay; // set by Campfire.cs
 
 // A loose stone of the valley. The scan gives its form, two pictures the ground has loaded anyway its grain, and where it lies gives the rest: soil at the foot, a dark band and
 // a brown film at the water, moss on the shaded side, lichen where it is dry.
-// Stones of the stream carry colours (StreamBuilder.Boulders): red how pale, green 0 (0.25 on the pale stones beside the paths, PlacesBuilder.Edge), blue up to a half how wet and from there how deep under water, alpha how much moss, and under water silt.
+// Stones of the stream carry colours (StreamBuilder.Boulders): red how pale, green 0 (0.25 on the pale stones beside the paths, PlacesBuilder.Edge; 0.06 round the camp's fire, CampBuilder.Soot), blue up to a half how wet and from there how deep under water, alpha how much moss, and under water silt.
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
 // All others carry white and learn here what grows beside them, once a point instead of once a pixel: red grass and needles, blue needles.
 #define HAVE_MESH_MODIFICATION
@@ -110,7 +110,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.perceptualSmoothness = 0.1 + 0.15 * height + max(0, _Smoothness - 0.25); // more only for the cooking slab while it is wet (HotStone.cs)
     // Earth is splashed up its foot and the light of the sky hardly reaches there.
     float low = 1 - smoothstep(0, 0.26, foot + (small.g - 0.5) * 0.3);
-    if (stream) low *= saturate(input.color.r * 4); // soot of a fire covers it
+    if (stream) low *= saturate(input.color.r * 4) * (input.color.g > 0.03 && input.color.g < 0.1 ? 0.25 : 1); // soot of a fire covers it; stones laid round one are no higher than this earth, and all of it made them part of the ground
     surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.1, 0.08, 0.055) * lerp(1, 0.65, among) * (0.6 + 0.8 * height), low * 0.7 * (1 - under));
     surfaceData.ambientOcclusion = lerp(0.45, 1, smoothstep(-0.02, 0.3, foot)) * lerp(1, 0.6 + 0.8 * height, 0.5 * rough);
 
@@ -126,13 +126,14 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Soak(rain, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
     surfaceData.specularOcclusion *= Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     Drench(wet * (1 - under), 1 - height, surfaceData);
+    surfaceData.perceptualSmoothness = Broken(surfaceData.perceptualSmoothness, surfaceData.normalWS); // or the sun, even behind cloud, and the moon stood on wet rock in white scraps like torn paper
     // Under water no film of it shines. Silt settles on top and in the gaps.
     UNITY_BRANCH if (under > 0)
     {
         surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.1, saturate(under * 6));
         float silt = smoothstep(0.35, 0.8, (stream ? input.color.a : saturate(-over / 2.2)) + (n.y - 0.6) * 0.6 + (near.r - height) * 0.5) * under;
         surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.25, 0.215, 0.15) * (0.75 + 0.5 * near.r), silt * 0.8);
-        surfaceData.baseColor *= NetLight(p.xz, -over, away); // over the stream there is none: StreamWater.hlsl draws its own
+        if (!stream) surfaceData.baseColor *= lerp(1, 0.6, under); // it stays about as dark as Drench left the rim above it: in the lake the foot of a dark rock was a pale veil from the waterline down
     }
     Shade(among, surfaceData);
     // The light of the sky was already taken up with the scan's own normal; take it again with the one above.

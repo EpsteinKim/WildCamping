@@ -25,7 +25,7 @@ public class Platter
         public CookingSim Sim => sim ??= new CookingSim(kg, left, right);
         public CookingSim.Side Down => turned ? left : right;
         public bool Herb => food is Food.Garlic or Food.Berries;
-        public bool Edible => !Herb && !held && left.Cooked > 0.3f && right.Cooked > 0.3f;
+        public bool Edible => !Herb && !held && left.Cooked > 0.3f && right.Cooked > 0.3f && Sim.Is != Doneness.Raw; // half raw it stays on the stone: nobody eats that by a stray press
     }
 
     public const int Slots = 6; // three rows of two, the nearest first

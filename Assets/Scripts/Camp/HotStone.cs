@@ -13,18 +13,15 @@ public class HotStone : Chore
     public Pose laid;
     public GameObject embers;
     public ParticleSystem steam;
-    bool puffsSized;
+    StoneSmoke ribbons;
     static readonly int SlabId = Shader.PropertyToID("_Slab");
     Vector4 slabShown = new(0, 0, 0, -1);
-    /// A fish too long for a row, cut across with the skin on (Tools/make_chunks.py): the piece behind the head and the middle one, from a trout
-    /// and from a crucian (FoodBuilder); white-fleshed kinds take the crucian's. Submesh 1 is the cut end; `cut` shows it, raw and cooked.
-    public Mesh[] chunks, whiteChunks;
-    public Material cut;
-    public Texture2D cutRaw, cutCooked, whiteCutRaw, whiteCutCooked;
+    /// Whole, and after the first and second bite.
+    public Mesh[] fillets, whiteFillets; // cut from a trout and from a crucian (FoodBuilder); white-fleshed kinds take the crucian's
     /// Three slices of one mushroom, and a handful of wild garlic. All of these have a blend shape for being cooked; see FoodBuilder.
     public Mesh[] slices;
     public Mesh leaves;
-    public Material slice, leaf;
+    public Material fillet, whiteFillet, slice, leaf;
     public AudioClip[] thuds, scrapes, pats, bites;
 
     public const float Wide = 0.56f, Deep = 0.36f, Thick = 0.045f;
@@ -54,8 +51,6 @@ public class HotStone : Chore
         public float high;         // of the places over the stone, as long as it is raw
         public int told;
         public Vector4 eaten;
-        public Material end;       // a chunk's cut end, its own copy so that it can turn cooked
-        public bool endCooked;
     }
 
     readonly Dictionary<Platter.Piece, Shown> shown = new();
@@ -160,7 +155,7 @@ public class HotStone : Chore
         // How the piece looked at is doing on its side down, plainly (CookingSim.Line), before what the keys do.
         string state = piece is { Herb: false, held: false } ? piece.Sim.Is == Doneness.Right ? (piece.turned ? piece.Sim.Left : piece.Sim.Right).Brown > 1.25f ? "다 익었고 아래쪽이 타기 직전입니다" : "다 익었습니다" : piece.Sim.Line(piece.turned).Replace("불에서 떼세요", "집어 내세요") : ""; // the stick's words; a piece on the stone is taken up, not drawn from the fire
         // A stone gone cool does not cook: the cook must know why, and that wood helps (the same words as at the fire).
-        if (state != "" && piece.Sim.Is != Doneness.Right && camper.fire.Sim.SlabHeat < 90 && camper.fire.Sim.Flame + camper.fire.Sim.Coals < 0.6f) state = "돌판이 식어 익지 않습니다. 장작을 더 넣으세요";
+        if (state != "" && piece.Sim.Is != Doneness.Right && camper.fire.Sim.SlabHeat < 90 && camper.fire.Sim.Flame + camper.fire.Sim.Coals < 0.6f) state = "돌판이 식어 익지 않습니다. 장작더미에서 장작을 가져와 모닥불에 넣으세요";
         string keys = use != "" && turn != "" ? use + "   " + turn : use + turn;
         return state != "" && keys != "" ? state + "   " + keys : state + keys;
     }
@@ -241,7 +236,7 @@ public class HotStone : Chore
         bool click = press.hold && !was;
         was = press.hold;
         if (act == Act.None && click && camper.HandsFree && Laid && Looked(out var at) && Under(at) is { Herb: false } piece) Work(Act.Turn, piece);
-        if (Laid && On.pieces.Count > 0 && Looked(out var seen)) camper.fire.Show(seen, eye.position, false, 2800, 0.3f); // what lies on it shows by night, golden and not wine red
+        if (Laid && On.pieces.Count > 0 && Looked(out var seen)) camper.fire.Show(seen, eye.position, false, 2800, 0.5f); // what lies on it shows by night, golden and not wine red
         switch (act)
         {
             case Act.Lay: Lay(dt); break;
@@ -435,8 +430,9 @@ public class HotStone : Chore
 
     void Bite(Shown s, int i)
     {
-        if (s.piece.food == Food.Fish) s.eaten[Mathf.Clamp(bitten - 1, 0, 2)] = 1; // whole or a chunk, it is bitten as the fish on the stick (Heat.hlsl Flesh)
-        else s.bodies[i].gameObject.SetActive(false);
+        if (s.piece.whole) s.eaten[bitten - 1] = 1;
+        else if (s.bodies.Length > 1 || bitten >= FilletsOf(s.piece).Length) s.bodies[i].gameObject.SetActive(false);
+        else s.soft[i].sharedMesh = FilletsOf(s.piece)[bitten];
     }
 
     // --- the stone
@@ -478,38 +474,21 @@ public class HotStone : Chore
         spit = Mathf.MoveTowards(spit, 0, dt / 1.6f);
         // Water on a hot stone dances and is gone.
         float dancing = Laid ? sim.SlabWet * Mathf.InverseLerp(70, 130, sim.SlabHeat) : 0;
-        // The smoke rises from the piece nearest to burning (puffs as the campfire's, Smoke.shader): only what goes beyond brown smokes, a piece
-        // that is just cooking gives a little steam, so one sees which to turn.
-        Shown smoky = null; float most = 0.08f;
+        // Smoke rises off each piece as ribbons (StoneSmoke), most off the one burning: it shows itself while one looks at another, by night too.
+        // A side going black below smokes hard, grey and thick, as real fish does on stone. The particles are for steam and spitting fat only.
+        if (!ribbons) ribbons = GetComponent<StoneSmoke>() ? GetComponent<StoneSmoke>() : gameObject.AddComponent<StoneSmoke>();
         foreach (var p in On.pieces)
         {
+            // Only what goes beyond brown smokes as ribbons; a piece that is just cooking gives steam (the particles), or both seemed to burn.
             float k = p.held ? 0 : p.Herb ? Mathf.InverseLerp(3, 5, p.cooked) * 0.5f : Mathf.InverseLerp(1.0f, 1.6f, p.Down.Brown) * 0.8f + p.Sim.Smoke * 0.2f;
-            if (k > most && shown.TryGetValue(p, out var s)) (smoky, most) = (s, k);
+            if (k > 0.08f && shown.TryGetValue(p, out var s)) ribbons.Rise(p.slot, Middle(s, 0), slab.right, k);
         }
-        if (!puffsSized)
-        {
-            // Small puffs born over the whole piece, 2 cm at birth and 18 when they fade 40 to 60 cm up, as the campfire's (not cotton balls).
-            var made = steam.main;
-            made.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.08f);
-            made.startLifetime = new ParticleSystem.MinMaxCurve(1.3f, 1.9f);
-            var grow = steam.sizeOverLifetime;
-            grow.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.3f), new Keyframe(0.5f, 0.65f), new Keyframe(1, 1)));
-            var born = steam.shape;
-            born.radius = 0.04f;
-            // Drawn stretched along their rise, many thin overlapping wisps join into a rising thread: round, they read as cotton balls in every verdict.
-            var drawn = steam.GetComponent<ParticleSystemRenderer>();
-            drawn.renderMode = ParticleSystemRenderMode.Stretch;
-            drawn.velocityScale = 0.4f;
-            drawn.lengthScale = 2.2f;
-            puffsSized = true;
-        }
-        if (act != Act.Eat) steam.transform.position = (smoky != null ? Middle(smoky, 0) : slab.position) + Vector3.up * 0.02f;
+        ribbons.Step(dt);
+        if (act != Act.Eat) steam.transform.position = slab.position + Vector3.up * 0.03f;
         var rate = steam.emission;
-        float smoke = smoky != null ? most : 0;
-        rate.rateOverTime = On.Steam * 14 + smoke * 40 + dancing * 26; // forty to seventy thin wisps alive when it burns, a few square centimetres each
+        rate.rateOverTime = On.Steam * 12 + dancing * 26;
         var main = steam.main;
-        float grey = Mathf.Lerp(0.92f, 0.72f, smoke); // fish smoke is a pale blue-grey, seen against the dark stone
-        main.startColor = new Color(grey, grey, grey, Mathf.Clamp(0.18f * On.Steam + 0.6f * smoke + 0.3f * dancing + 0.2f * spit, 0.05f, 0.55f)); // many and thin: each faint, together a thread
+        main.startColor = new Color(0.92f, 0.92f, 0.92f, Mathf.Clamp(0.22f * On.Steam + 0.3f * dancing + 0.25f * spit, 0.06f, 0.5f));
 
         // Wet stone is dark and shines; heat drives the damp out and leaves it pale.
         float dry = Laid ? Mathf.InverseLerp(40, 160, sim.SlabHeat) : 0, wet = Mathf.Max(sim.SlabWet, Laid ? 0 : Weather.Now.Wet) - dry * 0.25f;
@@ -570,21 +549,11 @@ public class HotStone : Chore
         if (piece.food == Food.Fish)
         {
             s.look = Camper.RoastFor(camper.roasts, piece.kind);
-            // A chunk: its skin roasts as the fish on the stick does, its cut end shows the flesh. The two halves of one fish lie side by side.
-            var mesh = piece.whole ? s.look.shape : ChunksOf(piece)[piece.slot % 2];
+            var mesh = piece.whole ? s.look.shape : FilletsOf(piece)[0];
             var box = mesh.bounds;
-            // A chunk's mesh is cut from a 40 cm trout (0.75 kg); the piece weighs about 0.3 of its fish.
-            s.size = piece.whole ? Mathf.Pow(piece.kg, 1 / 3f) * s.look.lengthAtKg / box.size.z : Mathf.Pow(piece.kg / 0.3f / 0.75f, 1 / 3f);
-            var body = Body("Fish on the stone", mesh, s.look.skin);
-            if (!piece.whole)
-            {
-                bool white = Species.Of(piece.kind) is { white: true };
-                s.end = new Material(cut) { mainTexture = white ? whiteCutRaw : cutRaw };
-                s.end.SetTexture("_BaseColorMap", white ? whiteCutRaw : cutRaw);
-                // The import may put the cut ends first or second: they are the submesh with fewer triangles.
-                bool endsFirst = mesh.subMeshCount > 1 && mesh.GetSubMesh(0).indexCount < mesh.GetSubMesh(1).indexCount;
-                body.GetComponent<MeshRenderer>().sharedMaterials = endsFirst ? new[] { s.end, s.look.skin } : new[] { s.look.skin, s.end };
-            }
+            s.size = piece.whole ? Mathf.Pow(piece.kg, 1 / 3f) * s.look.lengthAtKg / box.size.z : Mathf.Pow(piece.kg / 0.12f, 1 / 3f);
+            var body = Body("Fish on the stone", mesh, piece.whole ? s.look.skin : Species.Of(piece.kind) is { white: true } ? whiteFillet : fillet, !piece.whole);
+            if (!piece.whole) s.soft = body.GetComponents<SkinnedMeshRenderer>();
             if (piece.whole)
             {
                 s.bones = Body("Bones", s.look.bones, s.look.skin);
@@ -594,9 +563,7 @@ public class HotStone : Chore
             body.localScale = Vector3.one * s.size;
             s.bodies = new[] { body };
             s.middle = box.center;
-            // A chunk lies askew, one cut end towards the cook, so its flesh is seen and not only its skin (from the side it read as a can).
-            s.rest = piece.whole ? Quaternion.LookRotation(Vector3.left, Vector3.forward) : Quaternion.LookRotation(new Vector3(-1, 0, -1).normalized, new Vector3(-1, 0, 1).normalized);
-            s.eaten = new Vector4(0, 0, 0, -1); // on the stone: Heat.hlsl sears the side that touched it
+            s.rest = Quaternion.LookRotation(Vector3.left, Vector3.forward);
             s.high = box.extents.x * s.size;
             s.places = new[] { place + Vector3.up * s.high };
             (s.round, s.aside) = (0.02f, piece.whole ? 0 : 0.02f); // a whole one at the root of its tail
@@ -625,7 +592,7 @@ public class HotStone : Chore
         return s;
     }
 
-    Mesh[] ChunksOf(Platter.Piece piece) => Species.Of(piece.kind) is { white: true } && whiteChunks is { Length: > 0 } ? whiteChunks : chunks;
+    Mesh[] FilletsOf(Platter.Piece piece) => Species.Of(piece.kind) is { white: true } && whiteFillets is { Length: > 0 } ? whiteFillets : fillets;
 
     static Transform Body(string name, Mesh mesh, Material skin, bool soft = false)
     {
@@ -649,13 +616,7 @@ public class HotStone : Chore
         var p = s.piece;
         if (p.food == Food.Fish)
         {
-            Camper.Paint(block, s.bodies[0].GetComponent<Renderer>(), p.Sim, p.whole ? s.look.shape.bounds : ChunksOf(p)[p.slot % 2].bounds, s.look.spine, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null);
-            // The cut end turns from glassy to opaque once the side below is done: one swap, not every frame.
-            if (s.end && !s.endCooked && p.Sim.Left.Cooked + p.Sim.Right.Cooked > 0.7)
-            {
-                s.endCooked = true;
-                s.end.SetTexture("_BaseColorMap", Species.Of(p.kind) is { white: true } ? whiteCutCooked : cutCooked);
-            }
+            Camper.Paint(block, s.bodies[0].GetComponent<Renderer>(), p.Sim, p.whole ? s.look.shape.bounds : FilletsOf(p)[0].bounds, p.whole ? s.look.spine : Cut, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null);
             return;
         }
         if (p.food == Food.Mushroom)

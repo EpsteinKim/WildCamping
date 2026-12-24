@@ -811,7 +811,8 @@ public partial class Angler
         if (Way != Tackle.Float || !HookAtHand) return;
         if (!pouch) pouch = GetComponent<Pouch>();
         if (pouch && pouch.Open) return;
-        if (idle > 1 && Day.Hour is (> 19.5f or < 5)) // at the water: it came by the fire, over the meal
+        // At the water, and once a fish has been caught by night on the float: before that the lantern is what matters, and this came first.
+        if (idle > 1 && Day.Hour is (> 19.5f or < 5) && Catches.Count > 0 && Catches[^1].hours % 24 is > 19.5f or < 5)
             Hint.Once("ledger rig", "밤에는 휠로 찌 대신 봉돌(납 추)을 달아 바닥을 노릴 수 있습니다. 입질은 낚싯대 끝이 알려 줍니다");
         float wheel = Controls.Step;
         // Either way of the wheel (either shoulder on a pad) changes it, so that a newcomer told "the wheel" finds it at once; one long scroll
@@ -1202,6 +1203,18 @@ public partial class Angler
                 before = here;
             }
         }
+        // The leader, left out of Bend, still turned over in two corners in its last metre, a tick mark at the loop's end seen from the eye
+        // (Logs/tackle-edit/18-rods-flyaim): over it and a little beyond, every bend of more than 15 degrees is rounded again, some 5 cm round.
+        for (int pass = 0, upTo = Mathf.Min(cast.Count, FlyLine.LeaderPieces + 3); pass < 16; pass++)
+        {
+            var before = drawn[0];
+            for (int i = 1; i < upTo; i++)
+            {
+                Vector3 here = drawn[i], next = i + 1 < cast.Count ? drawn[i + 1] : tip, a = here - before, b = next - here;
+                if (Vector3.Dot(a, b) < 0.966f * a.magnitude * b.magnitude) drawn[i] = (before + 2 * here + next) * 0.25f;
+                before = here;
+            }
+        }
         Vector3 At(int i) => i <= 0 ? tip : drawn[Mathf.Max(0, cast.Count - i)];
         line.positionCount = n + 1;
         for (int i = 0; i <= n; i++)
@@ -1350,7 +1363,9 @@ public partial class Angler
         if (!loose) return;
         handOnLine = Mathf.Max(handOnLine, hold);
         System.Array.Copy(lay, strand, AtHand);
-        for (int i = 0; i < Round; i++) strand[AtHand + i] = lay[AtHand];
+        // Spread along the line's own way: all in one point, a finger half round it made a hairpin of them.
+        for (int i = 0; i < Round; i++) { float s = 1.8f * i / (Round - 1) - 0.9f; strand[AtHand + i] = Vector3.Lerp(lay[AtHand], lay[AtHand + (s < 0 ? -1 : 1)], Mathf.Abs(s)); }
+        var off = Vector3.zero;
         if (hold > 0)
         {
             const float thick = 0.0093f; // the finger there and half the line
@@ -1366,11 +1381,12 @@ public partial class Angler
             for (int i = 0; i < Round; i++)
             {
                 float t = start + sweep * i / (Round - 1);
-                strand[AtHand + i] = Vector3.Lerp(lay[AtHand], middle + thick * (Mathf.Cos(t) * u + Mathf.Sin(t) / slant * v), hold);
+                var round = middle + thick * (Mathf.Cos(t) * u + Mathf.Sin(t) / slant * v);
+                strand[AtHand + i] = Vector3.Lerp(strand[AtHand + i], round, hold);
+                off = (round - lay[AtHand]) * hold;
             }
             strand[AtHand - 1] = Vector3.Lerp(lay[AtHand - 1], (lay[AtHand - 2] + strand[AtHand]) / 2, hold);
         }
-        var off = strand[AtHand + Round - 1] - lay[AtHand];
         for (int i = AtHand + 1; i < lay.Length; i++) strand[i + Round - 1] = lay[i] + off * (1 - (i - AtHand) / 20f);
         // Where the line runs straight away from the eye or towards it, one ribbon turns its back or its edge from there on: all the way to the reel nothing was seen. Two meet there.
         int turn = AtHand;

@@ -69,6 +69,13 @@ public class StoneTests
     };
 
     [Test]
+    public void HalfRawIsNotEaten()
+    {
+        Assert.That(Done("쏘가리", 0.6f).Edible, Is.False);
+        Assert.That(Done("쏘가리", 0.8f).Edible);
+    }
+
+    [Test]
     public void EachKindTastesOfItself()
     {
         Flavour.Tasted.Clear();

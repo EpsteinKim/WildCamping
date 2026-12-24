@@ -138,11 +138,16 @@ public partial class Guide : MonoBehaviour
         if (Rower.Under || (there - here).sqrMagnitude < 30 * 30) return null;
         if (!ways.TryGetValue(name, out var led)) ways[name] = led = new();
         if (led.way == null || (led.way.goal - there).sqrMagnitude > 8 * 8) led.way = net.To(there);
-        if (net.From(led.way, here) is not { } from || from < 0) return null;
+        if (net.From(led.way, here) is not { } from) return Above(place) && name != Wall && Where(Wall) is { } foot ? Along(Wall, foot) : null;
+        if (from < 0) return null;
         (led.from, led.metres, led.to) = (from, net.Metres(led.way, from, here), On(net.Ahead(led.way, from, here)));
         if ((led.now - led.to).sqrMagnitude > 60 * 60) led.now = led.to;
         return led;
     }
+
+    /// The summit and the tarn behind it are reached by the wall only: from below the way leads to its foot. The mark of the tarn stood straight over the lake.
+    const string Wall = "북벽";
+    bool Above(Vector3 place) => Where(Wall) is { } foot && place.y > foot.y + 40 && transform.position.y < foot.y + 40;
 
     /// Words on screen that speak of a place put a mark there: bright for a while, and it stays among the known ones.
     void Listen(string words)
@@ -554,7 +559,7 @@ public partial class Guide : MonoBehaviour
                 for (; at < step; at += 26) if (Vector2.Lerp(last, next, at / step) is var p && SketchMap.Inside(p) && (p - dot).magnitude > 40) yield return (Ink.Icon.Dash, p, 20, null, turn);
                 (at, last) = (at - step, next);
             }
-            yield return (Ink.Icon.Ring, dot, 64, s.name, 0);
+            yield return (Ink.Icon.Ring, dot, 64, SketchMap.Known.Exists(p => p.name == s.name && p.visited) ? null : s.name, 0); // its name in ink is enough
             close = far < 160; // its ring is enough of a word
         }
         // Places heard of and not yet drawn, and the boat when it was left somewhere.

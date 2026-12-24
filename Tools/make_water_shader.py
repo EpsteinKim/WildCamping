@@ -163,7 +163,7 @@ line = '                float3 ambient = max(0, lerp(ambientTermBottom, ambientT
 swap(line, line + '''                ambient = lerp(ambient, max(0, Luminance(ambientTermTop)) * float3(0.93, 1, 1.1), _Overcast) + _CloudGlow * float3(1.4, 1.2, 1.25); // the night's scatteringTint makes it grey again
                 #ifndef TRACE_FOR_SKY // what is seen only: the light on the ground stays even
                 // Closed cloud from below: broad rolls across the wind, dark where they are thick and pale between, lighter towards the sun and low over the land's end. Read once a ray, where it enters the cloud.
-                cloudTone = 1 + 1.2 * _HighSun; // HDRP's fair weather clouds were greyer than old snow; in photographs they are the brightest thing there is
+                cloudTone = 1 + 1.6 * _HighSun; // HDRP's fair weather clouds were greyer than old snow; in photographs they are the brightest thing there is
                 UNITY_BRANCH if (_Overcast > 0)
                 {
                     float3 at = AnimateShapeNoisePosition(rayMarchStartPS + float3(_WorldSpaceCameraPos.x, 0, _WorldSpaceCameraPos.z) * _CameraSpace), look = cloudRay.direction;

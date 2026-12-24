@@ -44,7 +44,10 @@ public static partial class HandsCheck
     });
 
     /// `Clear`: a masu held in the lake before it is let go, large, with the rings its moving makes: half a second apart, in the afternoon, and under a closed sky.
-    static void Clear()
+    static void Clear() => Holding(false);
+    /// The same hand in a pool of the brook.
+    static void Pool() => Holding(true);
+    static void Holding(bool brook)
     {
         (Wide, High, Columns) = (1280, 800, 2);
         Run(() =>
@@ -53,14 +56,26 @@ public static partial class HandsCheck
             var life = Of<Wildlife>(angler, "life");
             life.water.decalRegionAnchor = cam.transform; // only play mode follows the camera by itself
             void Hold(float seconds) { for (float t = 0; t < seconds; t += Dt) { Step(Dt); life.Get<Rings>().Tick(Dt); } }
+            if (brook)
+            {
+                Call(Object.FindAnyObjectByType<Stream>(), "Start");
+                var (stand, ahead) = CampLifePlay.BrookBank(1, angler.SeenBed);
+                player.transform.SetPositionAndRotation(stand, Quaternion.LookRotation(ahead));
+                Physics.SyncTransforms();
+                Settle(cam, player);
+            }
             Step(1); Land("산천어", 0.2f); Step(3.3f);
             angler.Reel = true; Step(Dt); angler.Reel = false;
             Hold(3.2f); Seen(Eyes);
             Hold(0.5f); Seen(Eyes);
             Debug.Log($"CLEAR rings {Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterDecal>().Length}, hand {angler.Cradle}");
-            Object.FindAnyObjectByType<Day>().Show(15); Settle(cam, player); Seen(Eyes);
-            Object.FindAnyObjectByType<Day>().Show(898); Settle(cam, player); Seen(Eyes);
-            Sheet("clear");
+            foreach (double hour in new[] { 15.0, 898 })
+            {
+                Object.FindAnyObjectByType<Day>().Show(hour);
+                Call(Object.FindAnyObjectByType<Stream>(), "Light", true); // or the brook keeps the sun of before
+                Settle(cam, player); Seen(Eyes);
+            }
+            Sheet(brook ? "pool" : "clear");
         });
         (Wide, High, Columns) = (800, 600, 4);
     }

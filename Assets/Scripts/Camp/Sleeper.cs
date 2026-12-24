@@ -17,6 +17,7 @@ public class Sleeper : Chore
 
     Act act;
     float t, yaw, pitch, rolling, told;
+    bool rested; // awake again: getting up comes first now
     Vector3 stood, eyeStood, lies;
     readonly Nap nap = new();
 
@@ -25,7 +26,7 @@ public class Sleeper : Chore
     public override string Offer(CampSpot spot) => act switch
     {
         // Out of the way of the sky after a while; any key or the wheel brings it back.
-        Act.Lie when told > 0 => $"E  {nap.Until}까지 자기   휠  깰 때 바꾸기   A D  돌아눕기   W  일어나기",
+        Act.Lie when told > 0 => rested ? $"W  일어나기   E  {nap.Until}까지 더 자기   휠  깰 때 바꾸기   A D  돌아눕기" : $"E  {nap.Until}까지 자기   휠  깰 때 바꾸기   A D  돌아눕기   W  일어나기",
         Act.None when Is(spot, CampSpot.Kind.Bed) && !camper.Seated => "E  눕기",
         _ => "",
     };
@@ -40,6 +41,7 @@ public class Sleeper : Chore
         lies = bag.TransformPoint(pillow);
         GetComponent<CharacterController>().enabled = false;
         nap.Next();
+        rested = false;
         Lay?.Invoke(true);
     }
 
@@ -81,9 +83,11 @@ public class Sleeper : Chore
                 if (press.leave && press.roll == 0) { Go(Act.Up); rolling = 0; Lay?.Invoke(false); }
                 break;
             case Act.Sleep:
+                Hint.Hold(); // nothing is read behind shut lids
                 if (!nap.Tick(dt, camper, FellAsleep, Woke)) break;
                 Go(Act.Lie);
                 told = 9;
+                rested = true;
                 break;
         }
     }
@@ -103,9 +107,10 @@ public class Nap
 
     public string Until => Wakes[wake].when;
 
-    /// Offers the next part of the day that is not just now.
+    /// Offers the next part of the day that is not just now. Whoever lies down in the evening means to sleep through: offered the deep night, they woke in the dark.
     public void Next()
     {
+        if (Wildlife.Hour() is > 19 or < 3) { wake = 0; return; }
         float least = 25;
         for (int i = 0; i < Wakes.Length; i++)
         {

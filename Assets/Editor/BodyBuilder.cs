@@ -82,11 +82,15 @@ public static class BodyBuilder
         // The silver of the scales shifts in colour with the angle, as mother-of-pearl does; an eel and a catfish have only slime.
         float pearl = name switch { "smelt" => 0.6f, "minnow" or "trout" or "masu" => 0.45f, "taimen" => 0.35f, "crucian" or "carp" or "lenok" => 0.28f, "char" => 0.2f, _ => 0 };
         skins[0].SetFloat("_MaterialID", pearl > 0 ? 3 : 1);
+        if (name == "eel") { skins[0].SetFloat("_MaterialID", 4); skins[0].SetColor("_SpecularColor", new Color(0.30f, 0.28f, 0.23f)); } // twice the mirror of bare skin: at dusk only the sky on its slime shows it, warmer than that sky, which made it a blue hose at noon
+        skins[0].SetFloat("_MetallicRemapMax", 1); // the red of the mask is the silver of the scales; trout, char and minnow kept a 0 from an older builder and were matt
         skins[0].SetFloat("_IridescenceMask", pearl);
         skins[0].SetFloat("_IridescenceThickness", 0.42f);
         skins[1].SetFloat("_MaterialID", 5); // the sun shines through fins
         skins[1].SetFloat("_Thickness", 0.2f);
         skins[1].SetFloat("_TransmissionMask", 0.3f); // at 1 they shone by themselves beside a dark flank
+        skins[1].SetTexture("_TransmissionMaskMap", skins[1].GetTexture("_MaskMap")); // its red says on fins where light passes: breast and belly fins lie on the body, and shone in the evening
+        skins[1].SetFloat("_MetallicRemapMax", 0);
         skins[1].SetFloat("_CoatMask", 0.1f);
         skins[1].SetFloat("_DoubleSidedEnable", 1); // one thin sheet
         skins[1].SetFloat("_DoubleSidedNormalMode", 1);
@@ -108,6 +112,7 @@ public static class BodyBuilder
         var made = root.AddComponent<Fish>();
         (made.lengthAtKg, made.kind) = (lengthAtKg, name);
         (made.belly, made.tail, made.loin, made.scales) = Girths(made, lods[0]);
+        made.lip = Lip(made, lods[0]);
         if (System.IO.File.Exists(FishArt + name + "_dress_d.jpg")) made.dress = Picture(FishArt + name + "_dress_d.jpg", false, true);
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, FishArt + name + ".prefab").GetComponent<Fish>();
         Object.DestroyImmediate(root);
@@ -224,12 +229,29 @@ public static class BodyBuilder
             var root = PrefabUtility.LoadPrefabContents(path);
             if (root.TryGetComponent<Fish>(out var fish))
             {
-                (fish.belly, fish.tail, fish.loin, fish.scales) = Girths(fish, root.GetComponentsInChildren<SkinnedMeshRenderer>().OrderBy(r => r.name).First());
+                var near = root.GetComponentsInChildren<SkinnedMeshRenderer>().OrderBy(r => r.name).First();
+                (fish.belly, fish.tail, fish.loin, fish.scales) = Girths(fish, near);
+                fish.lip = Lip(fish, near);
                 PrefabUtility.SaveAsPrefabAsset(root, path);
-                Debug.Log($"GIRTHS {fish.kind}: tail {fish.tail * 1000}, loin {fish.loin * 1000}, scales {fish.scales:0.00}");
+                Debug.Log($"GIRTHS {fish.kind}: lip {fish.lip * 1000}, tail {fish.tail * 1000}, loin {fish.loin * 1000}, scales {fish.scales:0.00}");
             }
             PrefabUtility.UnloadPrefabContents(root);
         }
+    }
+
+    /// Fish.lip: where jaw and skull share the skin, high and wide; further down they share the throat, further in the lining of the mouth.
+    static Vector3 Lip(Fish fish, SkinnedMeshRenderer skin)
+    {
+        var mesh = new Mesh();
+        skin.BakeMesh(mesh, true);
+        var to = fish.transform.worldToLocalMatrix * skin.transform.localToWorldMatrix;
+        var all = mesh.vertices;
+        Object.DestroyImmediate(mesh);
+        int jaw = System.Array.FindIndex(skin.bones, b => b.name == "jaw");
+        var weights = skin.sharedMesh.boneWeights;
+        float Jaw(BoneWeight w) => (w.boneIndex0 == jaw ? w.weight0 : 0) + (w.boneIndex1 == jaw ? w.weight1 : 0) + (w.boneIndex2 == jaw ? w.weight2 : 0) + (w.boneIndex3 == jaw ? w.weight3 : 0);
+        var best = Enumerable.Range(0, all.Length).Where(i => Jaw(weights[i]) is > 0.25f and < 0.75f).Select(i => to.MultiplyPoint3x4(all[i])).OrderByDescending(p => p.y + 0.6f * Mathf.Abs(p.x)).First();
+        return new Vector3(Mathf.Abs(best.x), best.y, best.z);
     }
 
     /// Fish.belly, tail, loin and scales, for the hands that hold it.
@@ -291,7 +313,7 @@ public static class BodyBuilder
         string path = FishArt + name + ".asset";
         mesh.name = name;
         var asset = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-        if (asset) { EditorUtility.CopySerialized(mesh, asset); asset.name = name; return asset; }
+        if (asset) { EditorUtility.CopySerialized(mesh, asset); asset.name = name; asset.UploadMeshData(false); return asset; } // without the upload the old triangles stay on the card for the rest of the run: a roasting catfish burst into sheets
         AssetDatabase.CreateAsset(mesh, path);
         return mesh;
     }

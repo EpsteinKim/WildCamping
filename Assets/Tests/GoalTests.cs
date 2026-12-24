@@ -52,6 +52,11 @@ public class GoalTests
     {
         var s = new Goals.Now { fish = 1, night = true };
         Assert.That(Next(s), Is.EqualTo("dark"));
+        Assert.That(Goals.Next(s).where, Is.EqualTo(Goals.Lamp), "first where the lantern stands");
+        s.lamp = 1;
+        Assert.That(Goals.Next(s).where, Is.EqualTo(Goals.Bank));
+        s.lamp = 2;
+        Assert.That(Goals.Next(s).keys, Does.Contain("던지기"), "set down already, it is not asked for again");
         s.dark = 1;
         Assert.That(Next(s), Is.EqualTo("sleep"));
         s.slept = true;
@@ -181,6 +186,33 @@ public class GoalTests
         Assert.That(Goals.Beside(s, "bait", false).key, Is.Null, "not on the way there");
         (s.nearing, s.brook) = (false, true);
         Assert.That(At(false), Is.EqualTo("at 개울"));
+    }
+
+    [Test]
+    public void InTheBoatOneIsToldEachStepUntilTheLineIsOutAndThenTheWayBack()
+    {
+        var s = new Goals.Now { fish = 1, ate = true, bait = true, rod = true, stream = 1, night = true, aboard = true, rowing = true, ground = "섬 둘레" };
+        string Keys() => Goals.Next(s).keys;
+        Assert.That((Next(s), Goals.Next(s).where), Is.EqualTo(("boat out", "섬")), "before the night on the shore");
+        Assert.That(Keys(), Does.Contain("멈추기"));
+        s.over = true;
+        Assert.That((Keys().Contains("노 거두기"), Goals.Next(s).where), Is.EqualTo((true, "")));
+        Assert.That(Goals.Beside(s, "boat out", true).key, Is.EqualTo("boat stop"));
+        Assert.That(Goals.Beside(s, "boat out", false).key, Is.Null, "the corner says it");
+        s.rowing = false;
+        Assert.That(Keys(), Does.Contain("닻 내리기"));
+        s.moored = true;
+        Assert.That(Keys(), Does.Contain("던지기"));
+        (s.boat, s.afloat) = (true, true);
+        Assert.That(Goals.Beside(s, "dark", false).key, Is.Null, "not over the float");
+        s.afloat = false;
+        Assert.That(Goals.Beside(s, "dark", false).key, Is.EqualTo("boat back"));
+        Assert.That((Next(s), Goals.Next(s).where), Is.EqualTo(("dark", Goals.Lamp)));
+        Assert.That(Keys(), Does.Contain("노 잡기"), "the lantern stands ashore");
+        s.lamp = 1;
+        Assert.That(Keys(), Does.Contain("배에 등불 놓기"));
+        (s.night, s.bag, s.ate, s.rowing) = (false, true, false, true);
+        Assert.That((Next(s), Keys()), Is.EqualTo(("log", "물가로 저어 가, 배가 느려지면 E  내리기")));
     }
 
     [Test]

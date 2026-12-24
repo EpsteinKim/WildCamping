@@ -88,6 +88,6 @@ public partial class Angler
         }
         (Cradle, Stem) = (body.TransformPoint(0, 0, Belly), fish.Stem);
         Bowed = Mathf.MoveTowards(Bowed, TailFirst && lift >= Taken * 0.7f ? Mathf.Clamp(eye.position.y - 0.72f - Stem.position.y, 0, 0.9f) : 0, dt * 2.2f);
-        ToMouth(n, netted || InHand ? 1 : Mathf.SmoothStep(0, 1, lift / Taken));
+        ToMouth(dt, n, netted || InHand ? 1 : Mathf.SmoothStep(0, 1, lift / Taken));
     }
 }

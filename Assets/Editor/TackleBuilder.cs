@@ -27,8 +27,12 @@ public static class TackleBuilder
         forage.stone = Scaled("Assets/World/rock_3_look.prefab", "stone", 0.3f);
         // The stones of the stream itself, wet and grey; the forest's are yellow with lichen.
         foreach (var r in forage.stone.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(_ => StreamStone()).ToArray();
+        forage.stone.transform.localScale = Vector3.Scale(forage.stone.transform.localScale, new(1.3f, 0.4f, 1.3f)); // case-bearers sit under flat ones; this stood on its edge like a shard
         EditorUtility.SetDirty(forage.stone);
         forage.wood = Scaled("Assets/World/camp_round.prefab", "wood", 0.34f);
+        // Years on the ground: a fresh cut is as bright as a biscuit.
+        foreach (var r in forage.wood.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(Rotten).ToArray();
+        EditorUtility.SetDirty(forage.wood);
         forage.blade = Blade();
         player.AddComponent<Baiting>();
         if (!player.GetComponent<Tying>()) player.AddComponent<Tying>();
@@ -52,6 +56,17 @@ public static class TackleBuilder
         Debug.Log("TACKLE ADDED");
     }
 
+    static Material Rotten(Material fresh)
+    {
+        string path = $"{Art}bait_{fresh.name}.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (!m) AssetDatabase.CreateAsset(m = new Material(fresh), path); else m.CopyPropertiesFromMaterial(fresh);
+        m.SetColor("_BaseColor", fresh.GetColor("_BaseColor") * new Color(0.68f, 0.63f, 0.56f));
+        HDMaterial.ValidateMaterial(m);
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
     /// The picture of the stream's stones, soaked. Their own material reads the colours of its meshes, which this stone has none of: it was cut away and nobody saw it.
     internal static Material StreamStone()
     {
@@ -61,8 +76,8 @@ public static class TackleBuilder
         m.shader = Shader.Find("HDRP/Lit");
         m.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Cover/rock_moss_set_02_d.jpg"));
         m.SetTexture("_NormalMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Cover/rock_moss_set_02_n.jpg"));
-        m.SetColor("_BaseColor", new Color(0.4f, 0.41f, 0.42f));
-        m.SetFloat("_Smoothness", 0.78f);
+        m.SetColor("_BaseColor", new Color(0.7f, 0.71f, 0.71f));
+        m.SetFloat("_Smoothness", 0.6f);
         HDMaterial.ValidateMaterial(m);
         EditorUtility.SetDirty(m);
         return m;

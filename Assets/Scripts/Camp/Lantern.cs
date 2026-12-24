@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 /// The lantern carried by its handle, swinging with the steps.
 public class Lantern : Chore
@@ -33,6 +34,7 @@ public class Lantern : Chore
     Grip grip;
     HandHold onHandle;
     float reach; // the hand on its way to the handle, 0 to 1; only then it is lifted
+    LensFlareComponentSRP star;
     float held, top, swing, swingSpeed, roll, rollSpeed;
     Vector3 before, pace;
 
@@ -44,7 +46,31 @@ public class Lantern : Chore
         ashore = lantern.parent;
         (standing, inHand) = (Spread(), Spread(carried: true));
         top = lantern.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.max.y;
+        star = Star(flame.gameObject);
         onHandle = new HandHold(lantern, new Vector3(0, top - 0.004f, 0), Vector3.right, new Vector3(0, 1, -0.3f), 0.004f);
+    }
+
+    /// By night a small flame is seen from far across the water, because the eye spreads it: drawn at its true size it was less than a pixel from the boat, and nobody could find back by it.
+    static LensFlareComponentSRP Star(GameObject at)
+    {
+        LensFlareDataElementSRP Disc(float size, float bright, float soft) => new()
+        {
+            flareType = SRPLensFlareType.Circle, position = 0, uniformScale = size, localIntensity = bright, fallOff = soft, edgeOffset = 1, modulateByLightColor = false, tint = new Color(1, 0.36f, 0.1f), // linear
+        };
+        var data = ScriptableObject.CreateInstance<LensFlareDataSRP>();
+        data.elements = new[] { Disc(0.14f, 2, 1), Disc(0.9f, 0.8f, 0.6f) };
+        var made = at.TryGetComponent<LensFlareComponentSRP>(out var old) ? old : at.AddComponent<LensFlareComponentSRP>();
+        (made.lensFlareData, made.useOcclusion, made.occlusionRadius, made.occlusionOffset, made.sampleCount, made.enabled) = (data, true, 0.1f, 0.2f, 8, false);
+        made.distanceAttenuationCurve = made.scaleByDistanceCurve = AnimationCurve.Constant(0, 1, 1);
+        return made;
+    }
+
+    /// From some ten metres on, where the flame itself begins to be too small, and after sunset only.
+    void Shine()
+    {
+        float bright = flame.enabled && !carried ? Mathf.InverseLerp(10, 40, Vector3.Distance(eye.position, lantern.position)) * Mathf.InverseLerp(2.3f, 4, Day.Raise) : 0;
+        star.intensity = 1.5f * bright;
+        if (star.enabled != bright > 0) star.enabled = bright > 0;
     }
 
     void Start()
@@ -180,6 +206,7 @@ public class Lantern : Chore
     {
         bool click = press.hold && !was;
         was = press.hold;
+        Shine();
         if (!carried) { Leave(); return; }
         held += dt;
         reach = Mathf.Min(1, reach + dt / 0.6f);

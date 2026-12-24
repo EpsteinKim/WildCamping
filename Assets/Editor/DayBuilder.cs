@@ -224,8 +224,8 @@ public static class DayBuilder
         dust *= Mathf.Exp(-Mathf.Pow(off / (wide * 1.1f), 2));
         glow *= 1 - 0.85f * dust;
         glow *= 0.75f + 0.5f * Noise(d * 160 + Vector3.one * 300, 1024, 2); // unresolved stars
-        var tint = Color.Lerp(new Color(0.72f, 0.84f, 1.1f), new Color(1.02f, 0.94f, 0.86f), centre * 0.8f + dust * 0.3f);
-        return (tint * glow + new Color(0.04f, 0.08f, 0.17f)) * 0.012f;
+        var tint = Color.Lerp(new Color(0.72f, 0.84f, 1.1f), new Color(0.93f, 0.95f, 1), centre * 0.8f + dust * 0.3f);
+        return (tint * glow + new Color(0.098f, 0.155f, 0.31f)) * 0.012f; // after moonset this alone lights the land: with the blue it had, pebbles and foam were deep blue and the rest black
     }
 
     /// A player with the day in it, for Tools/check_day.sh. Mist wisps and changes over time only show in a running game.

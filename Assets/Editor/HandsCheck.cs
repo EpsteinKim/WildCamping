@@ -59,6 +59,7 @@ public static partial class HandsCheck
         ground = GameObject.Find("Ground").GetComponent<Terrain>();
         Object.FindAnyObjectByType<Day>().Show(11);
         cam = Camera.main;
+        Settings.Apply(); // the sun's near shadow map as sharp as in the game: without it no hand, fish or net cast a shadow in these pictures
         rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         angler = player.GetComponent<Angler>();
         hands = player.GetComponent<Hands>();
@@ -198,15 +199,18 @@ public static partial class HandsCheck
     static void SeatLure() => Run(() => { Take(Tackle.Lure); SeatRows(Tackle.Lure); });
     static void SeatFly() => Run(() => { Take(Tackle.Fly); SeatRows(Tackle.Fly); });
     /// The twelve fish in the hands, each as the player sees it and close by; those that come small and large in both sizes.
-    static void SeatFish() => Run(() =>
+    static void SeatFish() => SeatFishes(("빙어", 0.02f), ("피라미", 0.03f), ("붕어", 0.15f), ("붕어", 0.4f), ("산천어", 0.2f), ("곤들매기", 0.4f), ("열목어", 0.4f), ("잉어", 0.4f), ("쏘가리", 0.4f), (Species.Catfish, 0.4f), ("무지개송어", 0.35f), (Species.Eel, 0.6f));
+    /// In both hands: a run of its own, or Unity takes 12 GB.
+    static void SeatBig() => SeatFishes(("쏘가리", 1.2f), (Species.Catfish, 2f), ("무지개송어", 1.2f), ("열목어", 1.5f), (Species.Taimen, 6f), ("잉어", 3f));
+    static void SeatFishes(params (string kind, float kg)[] all) => Run(() =>
     {
         (Wide, High, Columns) = (1280, 720, 4);
         rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        foreach (var (kind, kg) in new[] { ("빙어", 0.02f), ("피라미", 0.03f), ("붕어", 0.15f), ("붕어", 0.4f), ("산천어", 0.2f), ("곤들매기", 0.35f), ("쏘가리", 0.4f), ("쏘가리", 1.2f), (Species.Catfish, 0.4f), (Species.Catfish, 2f), ("무지개송어", 0.35f), ("무지개송어", 1.2f), ("열목어", 1.5f), (Species.Taimen, 6f), ("잉어", 3f), (Species.Eel, 0.6f) })
+        foreach (var (kind, kg) in all)
         {
             Land(kind, kg); Step(3); Seen(Eyes); Near(angler.Cradle, null, 34); Step(6);
         }
-        Sheet("seat-fish");
+        Sheet("seat-fish" + (all[0].kg > 1 ? "-big" : ""));
         (Wide, High, Columns) = (800, 600, 4);
     });
     static void SeatRows(Tackle way)
@@ -765,31 +769,52 @@ public static partial class HandsCheck
     });
 
     /// The net fetched with the winding button held all the time: no line comes in before the hoop is in the water, and then it does again.
-    static void Fetch() { foreach (float hour in new[] { 11f, 22f }) Fetched(hour); }
-    static void Fetched(float hour) => Run(() =>
+    static void Fetch() { Fetched(11); Fetched(22); Fetched(11, true); }
+    /// In water to the hips, at noon and at dusk: one run each, or Unity takes 12 GB.
+    static void Waist() => Fetched(12, stand: 0.88f);
+    static void WaistDusk() => Fetched(19.5f, stand: 0.88f);
+    /// runs: once led to the net, the fish gets its strength back for a second and a half.
+    /// stand: how deep the angler stands in the water.
+    static void Fetched(float hour, bool runs = false, float stand = 0) => Run(() =>
     {
         (Wide, High, Columns) = (640, 360, 6);
         rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         ToWater();
+        for (int i = 0; i < 200 && Of<float>(angler, "waterAt") - Ground(player.transform.position) < stand; i++)
+        {
+            var p = player.transform.position + Vector3.left * 0.1f;
+            p.y = Ground(p);
+            player.transform.position = p;
+            Step(Dt);
+        }
         var walker = player.GetComponent<Walker>();
         void Level(float down) => cam.transform.localRotation = Quaternion.Euler(walker.Pitch = down, 0, 0); // looking across the lake, as one who fights a fish does
         Level(2);
-        if (hour > 20) Hour(hour);
+        if (hour != 11) Hour(hour);
         Call(angler, "NewRig");
         Call(angler, "Be", Species.Of("무지개송어"), 2.4f);
         foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
         var at = player.transform.position + new Vector3(-9, 0, 0);
         at.y = Of<float>(angler, "waterAt") - 0.25f;
         angler.Sim.Hook(at, 2.4f, 26);
+        float led = 0;
+        var life = Of<Wildlife>(angler, "life");
+        var rings = life.Get<Rings>();
+        var drops = Of<ParticleSystem>(rings, "spray");
+        life.water.decalRegionAnchor = cam.transform; // only play mode follows the camera by itself
+        angler.Sim.Happened += e => Debug.Log($"FETCH event {e}, led {led:0.0} s, line {angler.Sim.LineLength:0.00} m, pull {angler.Sim.Tension:0.0} N, worn {angler.Sim.Worn:0.00}");
         void Wind(float seconds)
         {
             for (float t = 0; t < seconds - 1e-4f; t += 0.1f)
             {
                 for (int i = 0; i < 6; i++)
                 {
-                    if (angler.Sim.Fish == FishState.Hooked) typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, angler.Sim.Net == null ? 0.21f : 0.05f);
+                    if (angler.Leads || led > 0) led += Dt;
+                    if (angler.Sim.Fish == FishState.Hooked) typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, runs && led is > 0.8f and < 2.3f ? 0.6f : angler.Sim.Net == null ? 0.21f : 0.05f);
                     angler.Reel = angler.Sim.Fish == FishState.Hooked;
                     Step(Dt);
+                    rings.Tick(Dt);
+                    drops.Simulate(Dt, true, false, false);
                     cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); // Walker does this in play
                 }
                 Seen(Eyes);
@@ -807,7 +832,7 @@ public static partial class HandsCheck
         for (int i = 0; i < 100 && angler.Sim.Fish == FishState.Hooked; i++) Wind(0.1f);
         Debug.Log($"FETCH {angler.Sim.Fish}, {angler.NetWhy}, after {panels.Count * 0.1f:0.0} s, the eyes {walker.Pitch:0} degrees down");
         Wind(3.5f);
-        Sheet($"net-{hour:0}");
+        Sheet($"net-{hour:0}{(runs ? "-runs" : "")}{(stand > 0 ? "-deep" : "")}");
         angler.Reel = false;
         (Wide, High, Columns) = (800, 600, 4);
     });

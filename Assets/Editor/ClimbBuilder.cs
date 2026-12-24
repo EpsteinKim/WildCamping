@@ -21,6 +21,7 @@ public static class ClimbBuilder
         var cliff = Cliff(ground, foot, uphill);
         Dig(ground, foot, uphill, cliff);
         Boulders(ground, foot, uphill, cliff);
+        ChalkBuilder.Add(cliff);
 
         player.AddComponent<Falls>();
         var climber = player.AddComponent<Climber>();
@@ -43,6 +44,7 @@ public static class ClimbBuilder
         var cliff = Cliff(ground, foot, uphill);
         Dig(ground, foot, uphill, cliff);
         Boulders(ground, foot, uphill, cliff);
+        ChalkBuilder.Add(cliff);
     }
 
     /// A slope rising away from the camp, off to the side away from the lake.

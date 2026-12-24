@@ -20,13 +20,15 @@ public class Anchoring : Chore
     HandHold hold;
 
     Rower rower;
+    Angler angler;
+    float said; // seconds it has been offered: after that it would lie under the float for as long as one fishes; the key still does it
     LineRenderer line;
     Transform weight;
 
     [System.Serializable] struct Held { public bool down; public float rope; public Vector3 at; }
     Boat boat;
 
-    void Awake() => rower = GetComponent<Rower>();
+    void Awake() => (rower, angler) = (GetComponent<Rower>(), GetComponent<Angler>());
 
     void Start() => Save.Part("anchor", () => Boat && Boat.Sim.Anchor is { } at ? new Held { down = true, rope = Boat.Sim.Rope, at = at } : new Held(), h =>
     {
@@ -52,7 +54,7 @@ public class Anchoring : Chore
     bool Calm => !Moving && Boat && rower && rower.Aboard && !rower.Busy && Rower.Under == Boat;
 
     /// Hauling it in takes three seconds, in which W seems to do nothing: say what it waits for.
-    public override string Offer(CampSpot spot) => Moving ? !up ? "" : then?.Target is Rower ? "닻을 걷는 중. 다 올라오면 노를 잡습니다" : "닻을 걷는 중" : !Calm || walker.Pitch > 15 ? "" : Boat.Sim.Anchor == null ? "E  닻 내리기" : "E  닻 올리기";
+    public override string Offer(CampSpot spot) => Moving ? !up ? "" : then?.Target is Rower ? "닻을 걷는 중. 다 올라오면 노를 잡습니다" : "닻을 걷는 중" : !Calm || walker.Pitch > 15 || said > 6 && (!Hint.Told("anchor") ? angler.LineOut : !angler.Engaged) ? "" : Boat.Sim.Anchor == null ? "E  닻 내리기" : "E  닻 올리기";
 
     public override void Use(CampSpot spot)
     {
@@ -161,6 +163,7 @@ public class Anchoring : Chore
         var boat = Boat;
         if (!boat) return;
         if (!line) Show(boat.Sim.Anchor != null);
+        said = Calm && walker.Pitch <= 15 ? said + dt : 0;
         if (Moving) Handle(dt);
         if (boat.Sim.Anchor == null && !Moving) { Show(false); return; }
         line.gameObject.SetActive(true);

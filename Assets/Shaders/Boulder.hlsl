@@ -87,7 +87,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // What has long lain among trees and grass is weathered to nearly their darkness, or it stood there like fresh chalk: a dark film, on it hard-edged crusts of pale lichen and spots of black.
     float2 beside = stream ? 0 : input.color.rb;
     float among = beside.x;
-    UNITY_BRANCH if (among > 0)
+    // Nor is a big one on open gravel paler than it: on photographs of lake shores it is as dark or darker. Ours stood two stops over the pebbles at every hour, and by night as if it had a lamp of its own.
+    float aged = stream ? 0 : max(among, 0.85 * smoothstep(0.15, 0.3, size.x));
+    UNITY_BRANCH if (aged > 0)
     {
         float3 side = abs(lie);
         int axis = side.x > max(side.y, side.z) ? 0 : side.y > side.z ? 1 : 2;
@@ -96,7 +98,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float3 old = colour * lerp(float3(0.34, 0.345, 0.31), float3(0.52, 0.51, 0.48), smoothstep(0.35, 0.65, small.g));
         old = lerp(old, float3(0.1, 0.104, 0.086) * (0.5 + height), 0.75 * smoothstep(0.66, 0.71, spots.a * 0.6 + near.a * 0.4 + (height - 0.5) * 0.12));
         old *= lerp(1, 0.45, smoothstep(0.64, 0.69, spots.r * 0.7 + small.b * 0.3));
-        colour = lerp(colour, old * lerp(1, 0.7, beside.y), among * dry); // the floor of the wood is darker than a meadow
+        colour = lerp(colour, old * lerp(1, 0.7, beside.y), aged * (1 - stain)); // the floor of the wood is darker than a meadow
     }
 
     // Waves scour what they reach; above, water leaves a dark rim, below a brown film grows in the light.

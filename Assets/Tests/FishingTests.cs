@@ -523,7 +523,7 @@ public class FishingTests
         float spent = a.Now;
         var dir = Vector3.ProjectOnPlane(a.Sim.FishPosition - feet, Vector3.up).normalized;
         var eye = feet + Vector3.up * 1.65f;
-        var hoop = NetReach.Hoop(eye + Vector3.down * 0.32f + dir * 0.5f, 0.015f, dir, 1.699f, out _);
+        var hoop = NetReach.Hoop(eye + Vector3.up * NetReach.Hand.y + dir * NetReach.Hand.z, 0.015f, dir, 1.699f, out _);
         Assert.That(hoop, Is.Not.Null, "the net reaches the water");
         var butt = eye + dir * 0.32f + Vector3.down * 0.32f;
         var reach = Vector3.ProjectOnPlane(hoop.Value - butt, Vector3.up);
@@ -540,6 +540,39 @@ public class FishingTests
         float took = a.Now - spent;
         Assert.That(a.Sim.Fish, Is.EqualTo(FishState.Landed), $"{kg} kg from {stand} m: {a.Summary}");
         Assert.That(took, Is.LessThanOrEqualTo(10), $"{kg} kg from {stand} m: {took:0.0} s from spent within 10 m to netted;{trail}");
+    }
+
+    /// The words under the net say to hold the button: one who never lets go of it from there on does not break the line by it, though the spent fish still has its "runs".
+    [Test]
+    public void HoldingTheButtonAtTheNetDoesNotBreakTheLine([Values(1.2f, 2.4f, 5f)] float kg, [Values(3f, 8f)] float from)
+    {
+        int seen = 0, broke = 0;
+        float worst = 0, slowest = 0;
+        for (int seed = 1; seed <= 20; seed++)
+        {
+            var a = new Angler(60, seed);
+            a.Sim.NetOnly = true;
+            a.Hook(kg, 6 + 5 * kg);
+            a.Reel = 0.8f;
+            a.Run(240, () => a.Sim.Fish != FishState.Hooked || a.Sim.Stamina <= 0.2f && a.Sim.LineLength < from + 2);
+            if (a.Sim.Fish != FishState.Hooked) continue;
+            seen++;
+            var hoop = new Vector3(Tip.x, 0.015f, Tip.z + 1.3f);
+            var tip = hoop + new Vector3(0, 2.6f, 0.4f); // the rod raised over the hoop
+            a.Sim.Net = hoop;
+            int k = 0;
+            for (; k < 60 * 60 && a.Sim.Fish == FishState.Hooked; k++)
+            {
+                a.Sim.Tick(1f / 60, Vector3.Lerp(Tip, tip, k / 42f), 0, 1);
+                worst = Mathf.Max(worst, a.Sim.Worn);
+            }
+            slowest = Mathf.Max(slowest, k / 60f);
+            if (a.Saw(FishingEvent.LineBroke)) broke++;
+        }
+        TestContext.WriteLine($"{kg} kg from {from} m: {seen} led to the net with the button held, {broke} broke the line, worn to {worst:0.00}, in it after {slowest:0.0} s at most");
+        Assert.That(seen, Is.GreaterThan(10));
+        Assert.That(broke, Is.Zero);
+        Assert.That(worst, Is.LessThan(0.3f), "nor does it sound and look as if it were about to");
     }
 
     /// A mandarin fish that lies wedged among the stones as the net goes in is not drawn out through them, nor lost as snagged on its way to the net,

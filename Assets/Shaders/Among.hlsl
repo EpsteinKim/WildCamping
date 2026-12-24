@@ -17,6 +17,6 @@ float2 Among(float2 at, float level)
 void Shade(float among, inout SurfaceData surface)
 {
     surface.baseColor = lerp(surface.baseColor, ByNight(surface.baseColor), among);
-    surface.ambientOcclusion *= lerp(1, pow(SkyShare(), 0.9), among);
+    surface.ambientOcclusion *= lerp(1, Taken(0.9), among);
 }
 #endif

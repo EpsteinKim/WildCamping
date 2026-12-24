@@ -62,7 +62,8 @@ float Spots(float2 p, float size, float least)
         UNITY_BRANCH if (i == 0 || l > 0) // close by there is only one size
         {
             float2 at = float2(p.x * 0.82 + p.y * 0.57, p.y * 0.82 - p.x * 0.57) / (size * exp2(floor(l) + i)) + 40.3 * (floor(l) + i), cell = floor(at), f = smoothstep(0, 1, at - cell);
-            float4 own = frac(sin(float4(dot(cell, float2(12.7, 31.1)), dot(cell + float2(1, 0), float2(12.7, 31.1)), dot(cell + float2(0, 1), float2(12.7, 31.1)), dot(cell + 1, float2(12.7, 31.1)))) * 4375.85);
+            // Without a sine: with one, neighbouring cells came out alike, and the blotches ran together into the grain of wood.
+            float4 a = frac((cell.x + float4(0, 1, 0, 1)) * 0.1031), b = frac((cell.y + float4(0, 0, 1, 1)) * 0.1031), c = a * (b + 33.33) + b * (a + 33.33) + a * (a + 33.33), own = frac((a + b + 2 * c) * (a + c));
             two[i] = lerp(lerp(own.x, own.y, f.x), lerp(own.z, own.w, f.x), f.y);
         }
     }
@@ -70,6 +71,27 @@ float Spots(float2 p, float size, float least)
 }
 
 TEXTURE2D(_GroundScree);
+// The same from further off. The heap has stones of every size, and the eye picks out those that are still some pixels wide: so the picture is laid on larger and larger, each doubling (`grow`) taking over softly.
+// Wherever `drift` turns over it starts at another place and lies turned, or its repeat would show as a net.
+float4 Heap(float2 p, float2 dx, float2 dy, float size, float drift)
+{
+    float turn = floor(drift * 7 + size), odd = step(0.5, frac(turn / 2) + 0.25);
+    float2 at = frac(turn * float2(0.37, 0.71));
+    float4 k = SAMPLE_TEXTURE2D_GRAD(_GroundScree, STONE_SAMPLER, (odd > 0 ? float2(p.y, -p.x) : p) / size + at, (odd > 0 ? float2(dx.y, -dx.x) : dx) / size, (odd > 0 ? float2(dy.y, -dy.x) : dy) / size);
+    return odd > 0 ? float4(k.rg, 1 - k.a, k.b) : k;
+}
+// `coarse`: how many blocks nearly three times as large stand out between them. All of one size, it was a paved bank.
+Look Heaped(float grow, float2 p, float2 dx, float2 dy, float drift, float coarse)
+{
+    float size = 3.4 * exp2(floor(grow));
+    float next = smoothstep(0.2, 0.8, frac(grow)), least = lerp(0.78, 0.6, coarse);
+    float4 k = lerp(Heap(p, dx, dy, size, drift), Heap(p, dx, dy, size * 2, drift), next), block = lerp(Heap(p, dx, dy, size * 2.7, drift), Heap(p, dx, dy, size * 5.4, drift), next);
+    k = lerp(k, block, smoothstep(least, least + 0.1, block.g));
+    Look l;
+    l.colour = k.r * 3 * (0.3 + 1.2 * k.g); l.slope = float3(k.b * 4 - 2, 0, k.a * 4 - 2); l.mask = float3(0.05, lerp(0.35, 1, k.g), k.g);
+    return l;
+}
+
 Look Scree(float coarse, float2 p, float2 dx, float2 dy)
 {
     float4 small = SAMPLE_TEXTURE2D_GRAD(_GroundScree, STONE_SAMPLER, p / 0.9, dx / 0.9, dy / 0.9);

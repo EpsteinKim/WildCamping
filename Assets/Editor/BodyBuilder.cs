@@ -82,6 +82,7 @@ public static class BodyBuilder
         // The silver of the scales shifts in colour with the angle, as mother-of-pearl does; an eel and a catfish have only slime.
         float pearl = name switch { "smelt" => 0.6f, "minnow" or "trout" or "masu" => 0.45f, "taimen" => 0.35f, "crucian" or "carp" or "lenok" => 0.28f, "char" => 0.2f, _ => 0 };
         skins[0].SetFloat("_MaterialID", pearl > 0 ? 3 : 1);
+        if (name == "eel") { skins[0].SetFloat("_MaterialID", 4); skins[0].SetColor("_SpecularColor", new Color(0.33f, 0.34f, 0.35f)); } // twice the mirror of bare skin: at dusk only the sky on its slime shows it
         skins[0].SetFloat("_IridescenceMask", pearl);
         skins[0].SetFloat("_IridescenceThickness", 0.42f);
         skins[1].SetFloat("_MaterialID", 5); // the sun shines through fins

@@ -111,7 +111,7 @@ def settle(o):
 def copy(o, name, faces):
     c = o.copy(); c.data = o.data.copy(); c.name = c.data.name = name; scene.collection.objects.link(c); only(c)
     m = c.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, faces / sum(len(x.vertices) - 2 for x in c.data.polygons)); bpy.ops.object.modifier_apply(modifier='d')
-    settle(c)
+    if not name.startswith('eel'): settle(c)  # its thin fin edge would fall flat
     bpy.ops.object.shade_smooth()
     return c
 
@@ -428,6 +428,7 @@ def build(o, name, faces, eyes):
         if name == 'catfish': q = coords(mid); iron(mid, cheeks(q[:, 1], q[:, 2], outline(coords(o))), .03)
         if name in LIPS: q = coords(mid); d = np.abs(q[:, 2] - lipline(name, outline(coords(o)), q[:, 1])); iron(mid, (1 - ramp(q[:, 1], LIPS[name][0] + .02, LIPS[name][0] + .04)) * (1 - ramp(d, .022, .032)) * (.15 + .85 * ramp(d, .005, .010)), .007)
         q = coords(mid); e = q[:, 1].max(); c = q[q[:, 1] > e - .02, 0].mean(); q[:, 0] = c + (q[:, 0] - c) * (1 - .85 * ramp(q[:, 1], e - .05, e)); put(mid, q)  # the stem runs out thin into the tail fin
+    if name in ('masu', 'char', 'lenok', 'trout', 'taimen'): fair(mid, .15, .60)
     tree = bvh(mid); balls = [eyeball(tree, side, y, z, IRIS[name][0]) for side, (y, z, _) in zip((1, -1), eyes)]
     p = coords(mid)
     for (c, n), r in zip((b[3] for b in balls), (IRIS[name][0] for _ in eyes)):  # the dead eye sinks below the new one
@@ -738,6 +739,13 @@ def iron(o, w, reach):
     own, back = np.unique(e, return_inverse=True); e = back.reshape(-1, 2); P, W, n = p[own], w[own][:, None], len(own); many = np.maximum(np.bincount(e.ravel(), minlength=n), 1); size = np.median(np.linalg.norm(P[e[:, 0]] - P[e[:, 1]], axis=1))
     for _ in range(int(min(900, (reach / size) ** 2))): Q = np.stack([(np.bincount(e[:, 0], P[e[:, 1], i], n) + np.bincount(e[:, 1], P[e[:, 0], i], n)) / many for i in range(3)], 1); P = P + (Q - P) * W * .8
     p[own] = P; put(o, p)
+
+def fair(o, start, end):
+    """The line of the belly without the steps left where the scan's fins were cut off: the skin near it moves with the evened line."""
+    p = coords(o); ys = np.arange(0, 1, .005); near = np.abs(p[:, 0]) < .012
+    line = np.array([np.percentile(p[near & (np.abs(p[:, 1] - y) < .004), 2], 2) if (near & (np.abs(p[:, 1] - y) < .004)).any() else np.nan for y in ys]); ok = ~np.isnan(line); line = np.interp(ys, ys[ok], line[ok])
+    w = np.exp(-.5 * (np.arange(-24, 25) / 9) ** 2); even_ = np.convolve(np.pad(line, 24, 'edge'), w / w.sum(), 'valid'); by = (even_ - line) * ramp(ys, start, start + .06) * (1 - ramp(ys, end - .05, end))
+    high = p[:, 2] - np.interp(p[:, 1], ys, line); p[:, 2] += np.interp(p[:, 1], ys, by) * (1 - ramp(high, .006, .055)); put(o, p); print('FAIRED by', np.abs(by).max().round(4))
 
 def scar(name, shape, y, z):
     h = (z - np.interp(y, shape[0], shape[1])) / np.interp(y, shape[0], shape[2] - shape[1]); own = SCAR[name]

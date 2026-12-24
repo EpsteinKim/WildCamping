@@ -42,8 +42,8 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7139721495695432575}
   serializedVersion: 3
-  m_LocalReferencePoint: {x: 0.00021766871, y: 0.037799507, z: -0.53936684}
-  m_Size: 1.7499042
+  m_LocalReferencePoint: {x: 0.00021766871, y: 0.038227975, z: -0.5391054}
+  m_Size: 1.7491744
   m_FadeMode: 0
   m_AnimateCrossFading: 0
   m_LastLODIsBillboard: 0
@@ -76,9 +76,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Fish
   lengthAtKg: 0.385
   kind: crucian
-  belly: {x: 0.06366736, y: -0.13485684, z: 0.12556484}
-  tail: {x: 0.005639961, y: -0.060930397, z: 0.049012776}
-  loin: {x: 0.029377587, y: -0.07147188, z: 0.058620356}
+  belly: {x: 0.06366736, y: -0.13485682, z: 0.12556481}
+  tail: {x: 0.005639961, y: -0.06093035, z: 0.049012817}
+  loin: {x: 0.029377587, y: -0.071471855, z: 0.05862036}
   scales: 0
   dress: {fileID: 0}
 --- !u!1001 &4273692976197585529
@@ -139,11 +139,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -4272621397191208018, guid: 1a6119f6e9c154666a205fb95e2cc394, type: 3}
       propertyPath: m_AABB.m_Extent.y
-      value: 0.85391474
+      value: 0.85353535
       objectReference: {fileID: 0}
     - target: {fileID: -4272621397191208018, guid: 1a6119f6e9c154666a205fb95e2cc394, type: 3}
       propertyPath: m_AABB.m_Extent.z
-      value: 0.40438697
+      value: 0.40463892
       objectReference: {fileID: 0}
     - target: {fileID: -4272621397191208018, guid: 1a6119f6e9c154666a205fb95e2cc394, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
@@ -167,11 +167,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5166678160314394980, guid: 1a6119f6e9c154666a205fb95e2cc394, type: 3}
       propertyPath: m_AABB.m_Extent.y
-      value: 0.8534132
+      value: 0.850618
       objectReference: {fileID: 0}
     - target: {fileID: 5166678160314394980, guid: 1a6119f6e9c154666a205fb95e2cc394, type: 3}
       propertyPath: m_AABB.m_Extent.z
-      value: 0.40374342
+      value: 0.40398932
       objectReference: {fileID: 0}
     - target: {fileID: 5166678160314394980, guid: 1a6119f6e9c154666a205fb95e2cc394, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
@@ -191,11 +191,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8366233570007699660, guid: 1a6119f6e9c154666a205fb95e2cc394, type: 3}
       propertyPath: m_AABB.m_Extent.y
-      value: 0.8536625
+      value: 0.8532831
       objectReference: {fileID: 0}
     - target: {fileID: 8366233570007699660, guid: 1a6119f6e9c154666a205fb95e2cc394, type: 3}
       propertyPath: m_AABB.m_Extent.z
-      value: 0.40446147
+      value: 0.4047043
       objectReference: {fileID: 0}
     - target: {fileID: 8366233570007699660, guid: 1a6119f6e9c154666a205fb95e2cc394, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'

@@ -142,6 +142,12 @@ What worked (Tools/make_fish.py, one table row a species):
 - A relative can stand in: lenok on a masu scan, taimen on a trout, mandarin on an aucha perch. Where the build differs, change it: a standing spiny dorsal for the mandarin, a head stretched by a third before the eye for the taimen (last of all, eyes moved but kept round).
 - **Read the rays off a net four times as fine as the fin.** On the fin's own few triangles they broke at every edge and looked like fishnet.
 - **Fins darker and with less light through them than seems right in Blender** (0.27 to 0.4, transmission 0.45). At full transmission they were cream paper at noon and glowed beside a dark flank in the evening. Judge fins in the game only.
+- **Look at bellies and throats on the unrolled body** (length, angle round the axis), and fill holes there, not in the packed picture: neighbours in the picture are strangers on the fish, and the belly came out in square blots. The gill rays and the cut of the gill cover are drawn on the same map, colour and normal alike.
+- **A fin folds by moving its bone, not by turning it.** Weight on `dorsal` grows with the height of the ray, so a shift back and down lays each ray from its own root. Fish.Combed is how far a hand covers it.
+- **Fins that lie on the body let no light through** (red of the mask, on the fins' material): the flank is behind them. With light they were pale leaves at dusk; opaque and dark they were pasted leaves at noon, so the skin's own colour shows in them.
+- **Settle slivers after each reduction or stretch** (`settle`). A sliver between three points in a row bent the light on the cheek into a small step.
+- **Even the line of the belly** (`fair`): steps of 4 mm where fins were cut off are seen at once in the outline.
+- **Look at the final head, not at the numbers for it.** Pressing the taimen's snout before the head was stretched made a beak four times; shaping the tip once, after the stretch, was right.
 - **Little mirror over dark shingle.** At 0.75 the smelt mirrored the stones and went black; 0.38 and a lighter colour look like silver.
 
 What did not:

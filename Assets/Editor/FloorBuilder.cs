@@ -43,6 +43,8 @@ public static class FloorBuilder
             .Append(Forest.Plant("seedling_0", new[] { needles })).Append(Forest.Plant("shrub_0", new[] { sprigs, shrub }))
             .Concat(new[] { "fern_2", "fern_3", "fern_4" }.Select(n => Forest.Plant(n, cover.plants[3].surfaces[0].list))) // the picture of the two scanned ferns
             .Append(new GroundCover.Plant { lods = cover.plants[2].lods, surfaces = cover.plants[2].surfaces.ConvertAll(s => new GroundCover.Surfaces { lod = s.lod, list = new[] { tufts } }) }).ToArray();
+        // Under firs plants get the light the sunlit needles throw back, as the floor does (IN_THE_WOOD in SkyShare.hlsl): without it they stood in the shade as black bushes.
+        foreach (var m in new[] { needles, shrub, sprigs, tufts }) m.SetFloat("_Thickness", 0.715f);
         EditorUtility.SetDirty(cover);
     }
 

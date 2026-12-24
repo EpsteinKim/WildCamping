@@ -231,7 +231,7 @@ float Crumbs(Texture2D mask, float2 q)
 // Moss in the hollows of shaded, not too steep rock; pale lichen on the open faces.
 void Grow(inout Look k, float rock, float3 facing, float3 n, float3 p, float4 near, float open)
 {
-    float damp = saturate(0.5 + n.z * 0.6 + (near.g - 0.5) * 1.6 + (1 - open) * 0.8 - saturate((p.y - 320) / 260));
+    float damp = saturate(0.5 + n.z * 0.6 + (near.g - 0.5) * 1.6 + (1 - open) * 0.8 - saturate((p.y - 320) / 260) - saturate((p.y - 900) / 100)); // none among the snow
     float moss = rock * smoothstep(0.35, 0.8, damp) * smoothstep(0.42, 0.75, facing.y) * saturate(1.5 - k.mask.b * 1.3);
     k.colour = lerp(k.colour, float3(0.055, 0.07, 0.02) * (0.6 + k.mask.b), moss * 0.85);
     float lichen = rock * (1 - moss) * smoothstep(0.6, 0.72, near.a) * smoothstep(0.45, 0.7, k.mask.b) * saturate(0.4 - n.z) * saturate((900 - p.y) / 300);

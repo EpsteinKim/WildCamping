@@ -50,7 +50,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Look grit = Flat(_PebbleD, _PebbleN, _PebbleM, 0.8, 0, p, sx, sy);
     grit.colour = lerp(grit.colour, Grey(grit.colour) * float3(0.52, 0.5, 0.47), scree) * 0.75;
     // High up feet have worn the lichen off and crushed what they press flat: there it is the paler line. Snow is trodden grey, with grit in it.
-    float3 worn = lerp(stones.colour * 0.9, lerp(grit.colour, surfaceData.baseColor, 0.35) * lerp(lerp(0.7, 0.4, saturate(trod)), 1.25, smoothstep(600, 800, p.y)), fill);
+    float height = smoothstep(600, 800, p.y);
+    float3 worn = lerp(stones.colour * 0.9, lerp(grit.colour, lerp(surfaceData.baseColor, Grey(surfaceData.baseColor), 0.8 * height), 0.35) * lerp(lerp(0.7, 0.4, saturate(trod)), 1.25, height), fill);
     worn = lerp(worn, float3(0.4, 0.41, 0.43) * (0.6 + 0.6 * grit.mask.b), input.color.b * smoothstep(0.75, 0.45, stones.mask.b));
     float3 slope = lerp(stones.slope, grit.slope * 0.7, fill);
     surfaceData.baseColor = lerp(soil, worn, gravel);

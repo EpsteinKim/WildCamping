@@ -154,7 +154,7 @@ public static partial class WalkCheck
         guide.glow.enabled = Glow.Tick(1);
         if (Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed); // no time passes here in which the eye could open
         MirrorBuilder.Take(cam);
-        BodyCheck.Render(cam, 10, hours > 0 ? () => life.Tick(0.001f) : null); // the midges draw themselves anew for every frame
+        BodyCheck.Render(cam, 10, hours > 0 ? () => { life.Tick(0.001f); ReadingCheck.RainFrame(); } : null); // the midges and the rain draw themselves anew for every frame
         RenderTexture.active = rt;
         Ink.Begin(W, H);
         if (Settings.Now.guide > 0) guide.Draw(W, H);
@@ -940,6 +940,48 @@ public static partial class WalkCheck
         Walk(stool, 1.2f); Look(stool + Vector3.up * 0.3f); Await("앉기", 10); Play(0.1f, true); Play(2); Look(fire + Vector3.up * 0.2f); Play(4); Step("sits by the fire"); Shot(shot + "4-warming");
         // The stick, while the hands are held out.
         Await("물고기 굽기", 10); Play(0.1f, true); Play(1.5f); Step(camper.Cooking != null ? "OK the stick is taken from the glow" : "WRONG no stick");
+        Close();
+    }
+
+    /// The second day by one who has eaten and slept once: the morning (the bait stolen, the last bait gone, no wood left on the pile) and the rain that always comes at 12.9 h (at the water, over the fire, a lure lost, its end). Bare: the guide off.
+    /// Tools/unity.sh WalkCheck.DayMorning "WALKED". The boat is BoatDay.
+    public static void DayMorning() => Morning(2);
+    public static void DayMorningBare() => Morning(0);
+    public static void DayRain() => Rains(2);
+    public static void DayRainBare() => Rains(0);
+    static void Morning(int guided)
+    {
+        Vector3 fire = Evening(24 + 6.2f, guided), bank = Bank, pile = camper.woodpile.position;
+        string shot = guided == 0 ? "d-bare-" : "d";
+        var pouch = player.GetComponent<Pouch>();
+        Keep("ate", "slept"); foreach (var key in new[] { "fed", "night", "bed", "woke", "light here", "cook here", "wood here", "morning bait" }) Hint.First(key);
+        Stand(guide.Where(Goals.Bed).Value + Vector3.back, bank); Play(12); Step("out of the tent"); Shot(shot + "1-dawn");
+        angler.PutOn(Food.Worm); pouch.Put(Food.Worm); Shore(); Play(1); Cast(); Play(3); Step("the worm is thrown");
+        angler.Meet(Species.Of("붕어"), 0.4f, 12, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+        Must(Until(() => angler.Bait == Angler.None, 90), "slept through the bite, the bait is gone"); Play(9); Step("nine seconds after it"); Shot(shot + "2-stolen"); Play(8);
+        angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 60); Play(0.2f); angler.Reel = false; Play(3); Step("wound in");
+        angler.PutOn(Food.Worm); pouch.Spend(Food.Worm); Play(1); Cast(); Play(2); angler.PutOn(Angler.None); Play(7); Step("the last bait gone"); Shot(shot + "3-none", guided > 0); Play(6);
+        angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 60); Play(0.2f); angler.Reel = false;
+        foreach (Transform log in camper.woodpile) log.gameObject.SetActive(false);
+        camper.fire.Sim.Logs.Clear(); camper.GiveFish(0.6f, "무지개송어");
+        Walk(fire, 1.6f); Look(fire + Vector3.up * 0.2f); Play(5); Step("a fish, a cold hearth and no wood"); Shot(shot + "4-no-wood"); Play(5);
+        Walk(pile, 1.3f); Look(pile + Vector3.up * 0.1f); Play(4); Step("before the empty pile");
+        var block = guide.Where(Goals.Block).Value; Walk(block, 1.5f); Look(block + Vector3.up * 0.3f); Await("쪼개기", 10); Step("at the block");
+        Close();
+    }
+    static void Rains(int guided)
+    {
+        Vector3 fire = Evening(24 + 12.8f, guided), bank = Bank;
+        string shot = guided == 0 ? "e-bare-" : "e";
+        ReadingCheck.Raining(0); // awake
+        Keep("ate", "slept", "bait"); foreach (var key in new[] { "fed", "night", "bed", "woke", "light here", "cook here", "wood here", "morning bait", "bait" }) Hint.First(key);
+        angler.PutOn(Food.Worm); Shore(); Cast(); Step("before the rain");
+        Until(() => Weather.Now.Rain > 0.3f, 90); Play(4); Step($"it rains, {Weather.Now.Rain:0.0}"); Shot(shot + "1-rain"); Play(10);
+        angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 60); Play(0.2f); angler.Reel = false;
+        camper.fire.Sim.Light(); camper.GiveFish(0.6f, "무지개송어"); Walk(fire, 1.7f); Look(fire + Vector3.up * 0.2f); Play(12); Step("at the fire"); Shot(shot + "2-fire"); Play(6);
+        angler.TakeUp(Tackle.Lure, true); while (angler.Spares > 0) angler.TieSpare();
+        Shore(); Cast(); angler.Sim.Break(); Play(5); Step("the last lure lost"); Shot(shot + "3-lost"); Play(6);
+        hours = 24 + 17.2; Play(3); Step($"the rain is over, {Weather.Now.Rain:0.0}"); Shot(shot + "4-clear"); Play(8);
         Close();
     }
 

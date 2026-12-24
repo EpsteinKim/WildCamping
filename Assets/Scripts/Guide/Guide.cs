@@ -324,7 +324,7 @@ public partial class Guide : MonoBehaviour
         return new Goals.Now
         {
             fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, way = (int)angler.Way, lost = angler.Way == Tackle.Lure && angler.Bare, spares = angler.Spares, nymph = angler.Nymph, cast = kept.cast |= angler.LineOut && (angler.Way == Tackle.Fly || angler.InWater), afloat = angler.LineOut && !angler.Aground && home <= 1, shallow = angler.TooShallow, away = away = !Rower.Under && !atBrook && Inland(), dry = angler.Aground, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
-            ate = kept.ate, bait = kept.bait |= thrown && !angler.LineOut && (all.Count > caught || soaked > Patience) || angler.Way != Tackle.Float && angler.LineOut, baited = Baited || thrown && angler.LineOut, worm = pouch && (pouch.Has(Food.Worm) || pouch.Has(Food.Caddis) || pouch.Has(Food.Hopper) || pouch.Has(Food.Scrap)), slept = kept.slept,
+            ate = kept.ate, bait = kept.bait |= thrown && !angler.LineOut && (all.Count > caught || soaked > Patience) || angler.Way != Tackle.Float && angler.LineOut, baited = Baited, empty = angler.Way == Tackle.Float && angler.Bait == Angler.None && (thrown || kept.bait), rain = Weather.Now.Rain > 0.1f, worm = pouch && (pouch.Has(Food.Worm) || pouch.Has(Food.Caddis) || pouch.Has(Food.Hopper) || pouch.Has(Food.Scrap)), slept = kept.slept,
             rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under && angler.LineOut, aboard = Rower.Under, rowing = Rower.Under && Rower.Under.Stowed < 1, moored = Rower.Under && Rower.Under.Sim.Anchor != null, over = Rower.Under && Over(Rower.Under.Sim.At), lamp = lantern && lantern.Busy ? 1 : Lamplight.Set ? 2 : 0, night = Day.Hour is > 19.5f or < 4.5f, brook = far < 25, riffle = far >= 25 && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6, camp = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 40 * 40, slung = rods && rods.Slung > 0,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
             ground = Brief(Grounds.Name(Grounds.Now)),
@@ -345,6 +345,8 @@ public partial class Guide : MonoBehaviour
         if (now.lit || now.log && !now.laid) Hint.Drop("물고기를 구우려면"); // done, it came back under the words of the fire
         if (!now.away) Hint.Done("to water");
         if (!walker.Gazing && Goals.Beside(now, goal.key, Level == 0) is { key: { } key } here) Hint.While(key, here.words);
+        if (Goals.Hook(now) is { key: { } bare } hook) Hint.While(bare, hook.words);
+        if (Goals.Wet(now) is { key: { } falls } wet) Hint.While(falls, wet.words);
 
         foreach (var s in spots) spare.Push(s);
         spots.Clear();

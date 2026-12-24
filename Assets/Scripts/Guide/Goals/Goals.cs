@@ -10,7 +10,8 @@ public static class Goals
         public bool cast, afloat, shallow, fight, held, bag, roasting, log, laid, bare, lit, ate, bait, night, slept, rod, boat, brook, riffle, nearing, hearth; // brook: at a deep pool of it; riffle: beside it where it is shallow; afloat: a line is out; shallow: it lies where nothing bites; fight: a fish is on the line; held: one is in the hands or on its way there; bag: a fish to cook, also the one over the fire; log: in the hands or on the fire; laid: on the fire; bare: none left on the pile; rod: another than the float rod was taken; brook: one stands by it; nearing: half way there; hearth: one stands at the fire
         public bool camp, slung; // within 40 m of the fire; a lure or a fly rod is on the back
         public bool away; // from any water one could cast into
-        public bool worm, baited; // bait in the pouch; bait on the hook of the float in the hand
+        public bool worm, baited, empty; // bait in the pouch; bait on the hook of the float in the hand; none on it, and one has learned what it is for
+        public bool rain; // it falls now
         public bool dry; // the rig has come down on land
         public bool lost; // the lure rod's line ends in nothing
         public int spares; // lures in the pocket
@@ -117,8 +118,19 @@ public static class Goals
         return ("wood here", s.bare ? "물고기를 구우려면 장작이 있어야 한다. 도끼가 박힌 나무토막을 보고 E로 통나무를 쪼개세요" : "물고기를 구우려면 장작이 있어야 한다. 장작더미를 보고 E로 들어 모닥불에 넣으세요");
     }
 
+    /// The hook without bait: a fish took it or was caught on it, and nothing said so; the float stood over a bare hook until night.
+    public static (string key, string words) Hook(Now s) => !s.empty || s.fight || s.held ? default
+        : s.worm ? ("hook bare", (s.afloat ? "바늘이 비었다. 오른쪽 버튼으로 찌를 감아 들이고, " : "바늘이 비었다. ") + "Tab으로 주머니를 펴서 새 미끼를 꿰세요")
+        : ("bait out", "바늘에 미끼가 없다. 맨 바늘에는 입질이 뜸하다. 썩은 나무토막을 들추면 지렁이가 있습니다");
+
+    /// Rain falls on the second day for sure, and whoever has never camped packs up: what it is good for, and what the fire needs in it.
+    public static (string key, string words) Wet(Now s) => !s.rain || s.fight || s.held ? default
+        : s.hearth && s.lit ? ("rain fire", "빗물에 불이 약해진다. 장작을 더 넣어 크게 태우면 빗속에서도 구울 수 있습니다")
+        : ("rain", "비가 온다. 비 오는 동안과 막 갠 뒤에는 물고기가 더 잘 문다. 걷지 말고 계속 던져 보세요");
+
     static readonly (string word, string place)[] named =
     {
+        ("썩은 나무토막", Bait), ("도끼", Block), // before the wood that is split with it
         ("모여 먹는다", Ground), ("자리를 옮기거나", Ground), ("그쪽으로 옮겨", Ground), ("갈대", Reeds), ("쓰러진 전나무 끝", "쓰러진 전나무 끝"), // the ground's own name may hold another place
         ("개울 어귀", Stream), ("개울", Stream), ("폭포", "폭포"), ("거울 못", "거울 못"), ("연못", "거울 못"), ("산정 호수", "산정 호수"), ("섬", "섬"), ("북쪽 만", "잠긴 나무"), ("잠긴 나무", "잠긴 나무"), ("바람 고개", "바람 고개"), ("연습 절벽", "연습 절벽"), ("북벽", "북벽"),
         ("온천", "산속 온천"), ("대피소", "대피소"), ("낚싯대 받침", Rest), ("야영지 받침", Rest), ("야영지", "야영지"), ("모닥불", Fire), ("장작", Pile), ("침낭", Bed), ("배를", Boat), ("배에", Boat),

@@ -42,8 +42,9 @@ Shader "WildCamping/Flame"
             float3 first = min(a, b), last = max(a, b);
             near = max(max(first.x, max(first.y, first.z)), 0);
             float depth = LinearEyeDepth(LoadCameraDepth(i.at.xy), _ZBufferParams) / max(dot(ray, GetViewForwardDir()), 1e-3);
-            far = min(last.x, min(last.y, last.z));
-            wall = min(far, depth);
+            // The way through the sides only, for the steps are reckoned by it: cut off at the ground it changed with every row of the picture and drew ripples on the flames' feet.
+            far = min(min(last.x, last.z), near + 1.2);
+            wall = min(min(far, last.y), depth);
             return wall > near;
         }
         ENDHLSL

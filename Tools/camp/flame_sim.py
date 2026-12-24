@@ -36,7 +36,7 @@ MS,MH=wood_map()
 def Map(x,z):
     u=(x/R*.5+.5)*N-.5; v=(z/R*.5+.5)*N-.5; i=np.floor(u).astype(int); j=np.floor(v).astype(int); a=u-i; b=v-j; c=lambda q:np.clip(q,0,N-1)
     return [sum(w*M[c(j+q),c(i+p)] for p,q,w in((0,0,(1-a)*(1-b)),(1,0,a*(1-b)),(0,1,(1-a)*b),(1,1,a*b))) for M in (MS,MH)]
-SK=.1; F=1.0; THIN=(.04,.4) # what is thinner is not seen
+SK=.1; F=1.0;  THIN=(.04,.4) # what is thinner is not seen
 def roll(p,T):
     y=np.maximum(p[1],0); x,yy,z=p[0]*.6+.31,np.sqrt(y+.03)*.5-T*.8,p[2]*.6; k=.03+.3*y
     return (Grain(x+T*.07,yy,z)-.5)*k,(Grain(x-.31,yy+.13,z+.52+T*.05)-.5)*k
@@ -64,7 +64,7 @@ def shoot(field,eye,at,fov,T,w=300,h=300,steps=30):
             q=eye[:,None,None]+ray*t-m[:,None,None]; a=np.clip((q*d[:,None,None]).sum(0),-hl,hl); dist=np.linalg.norm(q-a*d[:,None,None],axis=0)-rad; t=t+np.maximum(dist,.0005)
         hit=(dist<.004)&(t<wall); wall=np.where(hit,t,wall); shade=np.where(hit,.09,shade)
     base=np.array([0,.06,0]); fr=eye-base; tall=.3+.6*F; top=tall*1.15; wide=.1+.1*sat(F); W=wide+.09
-    lo=np.array([-W,0,-W]); hi=np.array([W,top,W]); a=(lo-fr)[:,None,None]/ray; b=(hi-fr)[:,None,None]/ray; near=np.maximum(np.minimum(a,b).max(0),0); far=np.maximum(a,b).min(0); ok=np.minimum(far,wall)>near
+    lo=np.array([-W,0,-W]); hi=np.array([W,top,W]); a=(lo-fr)[:,None,None]/ray; b=(hi-fr)[:,None,None]/ray; near=np.maximum(np.minimum(a,b).max(0),0); far=np.maximum(a,b); wall=np.minimum(wall,far[1]); far=np.minimum(np.minimum(far[0],far[2]),near+1.2); ok=np.minimum(far,wall)>near
     st=np.where(ok,(far-near)/steps,0); light=np.zeros(wall.shape); fr3=fr[:,None,None]; was,_=field(fr3+ray*near,T,tall,wide); fx=ray[[0,2]]/np.hypot(ray[0],ray[2])
     for n in range(steps):
         t=near+st*(n+1); pace=np.clip(np.minimum(st,wall-t+st),0,None); p=fr3+ray*np.minimum(t,wall); now,rt=field(p,T,tall,wide); e=now-was

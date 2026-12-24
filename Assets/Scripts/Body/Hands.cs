@@ -36,7 +36,7 @@ public class Hands : MonoBehaviour
     public void Setup()
     {
         arms = new[] { Instantiate(left), Instantiate(right) };
-        foreach (var a in arms) { Bounce.On(a); a.gameObject.SetActive(false); }
+        foreach (var a in arms) { a.Bind(); Bounce.On(a); a.gameObject.SetActive(false); }
         angler = GetComponent<Angler>();
         climber = GetComponent<Climber>();
         camper = GetComponent<Camper>();
@@ -80,7 +80,7 @@ public class Hands : MonoBehaviour
                 else continue;
                 arms[i].Pose(holding);
             }
-        if (climbing) for (int i = 0; i < 2; i++) arms[i].Pose(climber.Hands[i]);
+        for (int i = 0; i < 2; i++) { if (climbing) arms[i].Pose(climber.Hands[i]); arms[i].Join(climbing ? climber.Chest(2 * i - 1) : null); }
         if (fishing) Fish(dt);
     }
 

@@ -286,6 +286,108 @@ public static partial class HandsCheck
         (Wide, High, Columns) = (800, 600, 4);
     }
 
+    /// `BareRow`, `BareNet`, `BareWall` by the lake and on the cliff; `BareAxe`, `BareTea`, `BareSeat` in the camp: a whole stroke, the hatchet up to where it is wrenched free, tea poured and drunk, the net with a fish, two holds taken, a log taken up from the seat.
+    static void BareRow() => Run(() =>
+    {
+        BareSize();
+        Away();
+        var (boat, rower) = AtTheOars();
+        Pull(boat, rower, 1.5f, 14); Seen(Eyes); panels.Clear(); // the camera's eye is known only after a picture
+        Strip("bare-row", 8, s => { Pull(boat, rower, s, 14); Lit(); }, 0.2f);
+        typeof(Rower).GetProperty("Under", Own).SetValue(null, null);
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+    static void BareNet() => Run(() =>
+    {
+        BareSize();
+        cam.transform.localRotation = Quaternion.Euler(24, 0, 0);
+        Step(Dt);
+        for (int i = 0; i < 80 && typeof(Angler).GetMethod("NetHoop", Own).Invoke(angler, null) == null; i++)
+        {
+            var p = player.transform.position + Vector3.left * 0.1f;
+            p.y = Ground(p);
+            player.transform.position = p;
+            Step(Dt);
+        }
+        Call(angler, "NewRig");
+        cam.transform.localRotation = Quaternion.Euler(24, 0, 0);
+        Call(angler, "Be", Species.Of("무지개송어"), 1.2f);
+        foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
+        var at = player.transform.position + new Vector3(-3.6f, 0, 0);
+        at.y = Of<float>(angler, "waterAt") - 0.25f;
+        if (!angler.Sim.Hook(at, 1.2f, 26)) throw new Exception("not hooked");
+        var walker = player.GetComponent<Walker>();
+        var tired = typeof(FishingSim).GetProperty("Stamina");
+        void Go(float seconds) { for (float t = 0; t < seconds - 1e-4f; t += Dt) { tired.SetValue(angler.Sim, Of<bool>(angler, "netDown") ? 0.05f : 0.2f); Step(Dt); cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); } Lit(); }
+        walker.Pitch = 24; // the eyes go down to the net by themselves
+        Go(0.5f);
+        Set(angler, "netDown", true);
+        var waits = new[] { 0.25f, 0.35f, 0.5f, 0.25f, 0.5f, 0.35f, 0.35f, 0.5f };
+        int frame = 0;
+        Strip("bare-net", 8, _ => { angler.Reel = frame is 3 or 4; Go(waits[frame++]); });
+        angler.Reel = false;
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+    static void BareWall() => Run(() =>
+    {
+        BareSize();
+        var climber = OnCliff();
+        var cliff = GameObject.Find("Practice cliff").transform;
+        var way = ClimbRoute.Find(cliff, climber.Sim.Limbs[0].At, climber.Sim.Limbs[1].At, 1.2f, 4.75f);
+        int frame = 0, move = 0;
+        // Held out to the next hold, there, closed on it, the weight on it: twice.
+        Strip("bare-wall", 8, _ =>
+        {
+            var (hand, hold) = way[move];
+            Call(climber, "LookAlong", (hold.Point - cam.transform.position).normalized);
+            bool held = frame % 4 < 2;
+            Hang(climber, frame % 4 == 3 ? 0.8f : 0.2f, new ClimbInput { Left = held && hand == 0, Right = held && hand == 1, Rise = frame % 4 == 3 ? 1 : 0 });
+            if (frame++ % 4 == 3) move++;
+            Lit();
+        });
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+    static void BareAxe()
+    {
+        BareStart(12);
+        var block = GameObject.Find("Chopping block").GetComponentInChildren<Renderer>().bounds;
+        var top = new Vector3(block.center.x, block.max.y, block.center.z);
+        Stand(top + new Vector3(-0.85f, 0, -0.5f), top); Play(0.1f); Play(0.05f, use: true);
+        // Not raised all the way: the edge sticks, and is worked loose.
+        var waits = new[] { 0.4f, 0.7f, 0.65f, 0.3f, 0.25f, 0.12f, 0.75f, 0.5f };
+        int frame = 0;
+        Strip("bare-axe", 8, _ => { if (frame == 1) CampLifeCheck.Look(top + Vector3.up * 0.34f); BarePlayed(waits[frame], frame is 3 or 4); frame++; });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+    static void BarePlayed(float s, bool hold) { Play(s, hold: hold); Lit(); }
+    static void BareTea()
+    {
+        BareStart(12);
+        CampLifeCheck.Burn();
+        var pot = player.GetComponent<Kettle>().pot;
+        pot.Sim.Fill(); pot.Hang(); pot.Sim.Add(Food.Berries); pot.Sim.temperature = 95;
+        Stand(Hearth + new Vector3(-0.62f, 0, -0.66f), pot.transform.position + Vector3.up * 0.1f); Play(0.5f);
+        player.GetComponent<Flask>().Use(Spot(CampSpot.Kind.Flask)); Play(1); Play(3.2f, thermos: true);
+        Stand(Hearth + new Vector3(-3, 0, -2), Hearth + new Vector3(-40, -4, -20)); Play(0.1f); Play(0.05f, thermos: true);
+        var waits = new[] { 0.45f, 0.45f, 0.4f, 0.35f, 0.6f, 1, 0.55f, 0.6f };
+        int frame = 0;
+        Strip("bare-tea", 8, _ => { if (frame == 6) Play(0.05f, hold: true); BarePlay(waits[frame++]); });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+    static void BareSeat()
+    {
+        BareStart(12);
+        var pile = GameObject.Find("Woodpile").transform.position;
+        var seats = Object.FindObjectsByType<CampSpot>().Where(s => s.kind == CampSpot.Kind.Seat).OrderBy(s => (s.transform.position - pile).sqrMagnitude).ToArray();
+        foreach (var s in seats) Debug.Log($"HANDS seat {s.name}: {(s.transform.position - pile).magnitude:0.00} m from the pile, {(s.transform.position - Hearth).magnitude:0.00} m from the hearth");
+        Stand(seats[0].transform.position + (seats[0].transform.position - Hearth).normalized * 0.3f, Hearth + Vector3.up * 0.2f);
+        Call(camper, "SitDown", seats[0]); Play(2);
+        CampLifeCheck.Look(pile + Vector3.up * 0.1f); Play(0.1f); Play(0.05f, use: true);
+        Debug.Log($"HANDS from the seat: {(camper.HasLog ? "a log in hand" : "no log yet")}, eye {(cam.transform.position - pile).magnitude:0.00} m from the pile");
+        Strip("bare-seat", 8, BarePlay, 0.42f);
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
     /// `Full` and `BareLooks`: a log held by noon, and the hands before the fire by night, as large as the player sees them.
     static void BareLooks()
     {
@@ -811,6 +913,7 @@ public static partial class HandsCheck
     static void Camp()
     {
         CampLifeCheck.Open();
+        if (!made) { BodyBuilder.ArmPrefab("arm_L", -1); BodyBuilder.ArmPrefab("arm_R", 1); made = true; CampLifeCheck.Open(); } // the scene's volume has to list the skin's light
         (cam, player) = (Camera.main, GameObject.Find("Player"));
         (hands, camper, ground) = (player.GetComponent<Hands>(), player.GetComponent<Camper>(), GameObject.Find("Ground").GetComponent<Terrain>());
         Set(player.GetComponent<Bather>(), "life", null); // no wildlife wakes in the editor

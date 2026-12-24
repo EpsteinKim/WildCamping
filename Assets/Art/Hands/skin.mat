@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Unity.RenderPipelines.HighDefinition.Runtime::UnityEditor.Rendering.HighDefinition.MaterialExternalReferences
   m_DiffusionProfileReferences:
-  - {fileID: 11400000, guid: 404820c4cf36ad944862fa59c56064f0, type: 2}
+  - {fileID: 11400000, guid: 8f39a9b356fd1413a958082604f91861, type: 2}
   m_MaterialReferences: []
 --- !u!21 &2100000
 Material:
@@ -31,6 +31,7 @@ Material:
   - _DISABLE_SSR_TRANSPARENT
   - _MASKMAP
   - _MATERIAL_FEATURE_SUBSURFACE_SCATTERING
+  - _MATERIAL_FEATURE_TRANSMISSION
   - _NORMALMAP
   - _NORMALMAP_TANGENT_SPACE
   m_InvalidKeywords: []
@@ -172,7 +173,7 @@ Material:
     - _DetailNormalScale: 0
     - _DetailSmoothnessScale: 0
     - _DiffusionProfile: 0
-    - _DiffusionProfileHash: 2.4138284
+    - _DiffusionProfileHash: 3.354492
     - _DisplacementLockObjectScale: 1
     - _DisplacementLockTilingScale: 1
     - _DisplacementMode: 0
@@ -242,9 +243,9 @@ Material:
     - _SurfaceType: 0
     - _TexWorldScale: 1
     - _TexWorldScaleEmissive: 1
-    - _Thickness: 1
-    - _TransmissionEnable: 0
-    - _TransmissionMask: 1
+    - _Thickness: 0.6
+    - _TransmissionEnable: 1
+    - _TransmissionMask: 0
     - _TransparentBackfaceEnable: 0
     - _TransparentCullMode: 2
     - _TransparentDepthPostpassEnable: 0
@@ -264,7 +265,7 @@ Material:
     m_Colors:
     - _BaseColor: {r: 0.94, g: 0.94, b: 0.94, a: 1}
     - _Color: {r: 0.94, g: 0.94, b: 0.94, a: 1}
-    - _DiffusionProfileAsset: {r: -641.1289, g: -1.7490154e-26, b: 8.8096007e+15, a: -2.8271828e+29}
+    - _DiffusionProfileAsset: {r: -0.000000078801456, g: 1.880513e-27, b: 4.7304635e-16, a: 1.7636554e+20}
     - _DoubleSidedConstants: {r: 1, g: 1, b: -1, a: 0}
     - _EmissionColor: {r: 1, g: 1, b: 1, a: 1}
     - _EmissiveColor: {r: 0, g: 0, b: 0, a: 1}

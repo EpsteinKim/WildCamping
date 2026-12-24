@@ -32,6 +32,7 @@ public class Bounce : MonoBehaviour
     float wait;
     SphericalHarmonicsL2 given;
     float shared = 1, shaded, burnt = 1, heat, warmed, taken;
+    float reds; // how much of the light through fingers is let through: only the hearth's
     Terrain ground;
     Campfire fire;
     Lantern lantern;
@@ -95,7 +96,8 @@ public class Bounce : MonoBehaviour
         // Slowly by the fire, or the hands would flicker against it.
         heat = Mathf.Lerp(heat, Firelight(out var from, out float kelvin), Application.isPlaying ? 0.2f : 1);
         var glow = Mathf.CorrelatedColorTemperatureToRGB(kelvin) * heat;
-        float bears = Bears(toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Sun).g : 0, glow.g);
+        float day = toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Sun).g : 0, bears = Bears(day, glow.g);
+        reds = hearth ? glow.g / Mathf.Max(day + glow.g, 1e-6f) : 0;
         // Only the fish in the hands bears less: one in the brook has to be found. Within a second, or it would flash as it comes to hand and as it goes.
         var fishNow = angler.Sim != null ? angler.Caught : null; // the camp's checks never wake the angler
         if (caught != fishNow) (caught, taken) = (fishNow, 0);
@@ -113,8 +115,8 @@ public class Bounce : MonoBehaviour
         near.AddDirectionalLight(Vector3.down, bright, 0.5f);
         // Lit pebbles and the player's own face and coat: before the flames a hand was black. Half from all round, or the far side is given less than nothing, and what stood there turned blue.
         var thrown = glow / (Mathf.PI * Day.Raise);
-        warm.AddAmbientLight(thrown * 0.05f);
-        warm.AddDirectionalLight(from, thrown * 0.1f, 0.5f);
+        warm.AddAmbientLight(thrown * 0.1f);
+        warm.AddDirectionalLight(from, thrown * 0.2f, 0.5f); // twice what bare stones give: with that the backs of hands held out to the fire were black shapes
         Arm.Open = Mathf.Lerp(1, 0.35f, wood);
         foreach (var r in held)
         {
@@ -139,22 +141,23 @@ public class Bounce : MonoBehaviour
     /// Lux that the fire, or the lantern that stands beside the angler, throws on the nearer arm, and where what it lights throws some of that back from: beside the player and below.
     float Firelight(out Vector3 back, out float kelvin)
     {
-        (back, kelvin) = (Vector3.down, 2000);
+        (back, kelvin, hearth) = (Vector3.down, 2000, false);
         float lux = 0;
         if (fire && fire.glow.enabled)
         {
             var at = fire.glow.transform.position;
             float near = 100;
             foreach (var r in held) if (Seen(r)) near = Mathf.Min(near, (r.bounds.ClosestPoint(at) - at).sqrMagnitude);
-            (lux, back, kelvin) = (fire.glow.intensity / Mathf.Max(0.1f, near), Beside(at), fire.glow.colorTemperature);
+            (lux, back, kelvin, hearth) = (fire.glow.intensity / Mathf.Max(0.1f, near), Beside(at), fire.glow.colorTemperature, fire.glow.shadows != LightShadows.None);
         }
         if (!lantern) return lux;
         float lamp = 0;
         foreach (var r in held) if (Seen(r)) lamp = Mathf.Max(lamp, lantern.Lux(r.bounds.center));
         if (lamp <= lux) return lux;
-        (back, kelvin) = (Beside(lantern.flame.transform.position), lantern.beam.colorTemperature);
+        (back, kelvin, hearth) = (Beside(lantern.flame.transform.position), lantern.beam.colorTemperature, false);
         return lamp;
     }
+    bool hearth; // the light named by Firelight is the fire's, and casts shadows
     static bool Seen(Renderer r) => Arms(r) && r.enabled && r.gameObject.activeInHierarchy;
     Vector3 Beside(Vector3 at) => (Vector3.ProjectOnPlane(transform.position - at, Vector3.up).normalized + Vector3.down).normalized;
 
@@ -178,7 +181,7 @@ public class Bounce : MonoBehaviour
         if (Camera.main && current?.GetValue(exposures.GetValue(HDCamera.GetOrCreate(Camera.main))) is RTHandle { rt: { } rt }) AsyncGPUReadback.Request(rt, 0, TextureFormat.RGFloat, answer);
     }
 
-    static readonly int BaseColour = Shader.PropertyToID("_BaseColor"), Smoothest = Shader.PropertyToID("_SmoothnessRemapMax");
+    static readonly int BaseColour = Shader.PropertyToID("_BaseColor"), Smoothest = Shader.PropertyToID("_SmoothnessRemapMax"), Lets = Shader.PropertyToID("_TransmissionMask");
     static readonly List<Material> looks = new();
     void Give(Renderer r, SphericalHarmonicsL2 light, float bears = 0)
     {
@@ -194,6 +197,7 @@ public class Bounce : MonoBehaviour
                 var own = looks[i].GetColor(BaseColour);
                 block.SetColor(BaseColour, new Color(own.r * bears, own.g * bears, own.b * bears, own.a)); // the rods are drawn as glass is: with less alpha they were seen through
                 block.SetFloat(Smoothest, looks[i].GetFloat(Smoothest) * Mathf.InverseLerp(0.15f, 1, bears)); // the gleam goes by no colour
+                if (r.name == "skin") block.SetFloat(Lets, reds);
                 r.SetPropertyBlock(block, i);
             }
         }

@@ -42,4 +42,24 @@ public static partial class HandsCheck
         Debug.Log($"SCUM {near.Length} rows near, {Thick(shift):0.00} thick; kneeling {angler.Kneeling}, wind {Wind.Force:0.0} m/s, player {player.transform.position}, fish {led}");
         Sheet("scum");
     });
+
+    /// `Clear`: a masu held in the lake before it is let go, large: without the water, with it, a third of a second later, and under a closed sky.
+    static void Clear()
+    {
+        (Wide, High, Columns) = (1280, 800, 2);
+        Run(() =>
+        {
+            Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable");
+            Step(1); Land("산천어", 0.2f); Step(3.3f);
+            angler.Reel = true; Step(Dt); angler.Reel = false;
+            Step(3.2f);
+            var lake = GameObject.Find("Lake").GetComponent<UnityEngine.Rendering.HighDefinition.WaterSurface>();
+            lake.enabled = false; Seen(Eyes);
+            lake.enabled = true; Seen(Eyes);
+            Step(0.3f); Seen(Eyes);
+            Object.FindAnyObjectByType<Day>().Show(898); Settle(cam, player); Seen(Eyes);
+            Sheet("clear");
+        });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
 }

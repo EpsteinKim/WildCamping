@@ -104,13 +104,14 @@ public static class LiesBuilder
                 stands.Add(new Shallows.Stand { plant = plant, at = new Vector3(p.x, plant is 4 or 5 or 6 ? 0 : y, p.y), yaw = R(0, 360), wide = R(0.85f, 1.3f), high = plant >= 7 ? Mathf.Min(R(0.5f, 1.3f), -y - 0.3f) : 1 });
             }
 
-        // Firs that lean over the water just north of the open lane: shade by day.
+        // Firs that lean over the water just north of the open lane: shade by day. A step or two up from it, where waves leave earth to root in: at one metre they stood stuck into bare shingle.
         var data = ground.terrainData;
         var trees = data.treeInstances.ToList();
         foreach (float along in new[] { 6.5f, 9f, 11f })
         {
             var p = Along(along);
-            p -= Fall(p) * R(0.6f, 1.4f);
+            p -= Fall(p) * R(2, 2.8f);
+            Foot(data, p, stands);
             var at = new Vector3(p.x / Landscape.Size + 0.5f, 0, p.y / Landscape.Size + 0.5f);
             trees.RemoveAll(t => new Vector2(t.position.x - at.x, t.position.z - at.z).magnitude * Landscape.Size < 1); // planted by an earlier call: the terrain is an asset
             float big = R(0.9f, 1.15f);
@@ -142,6 +143,41 @@ public static class LiesBuilder
         Tarn(root);
         StoneBed.Settle(ground); // no builder after this one plants trees or moves the ground
         Debug.Log($"LIES ADDED fir at {butt}, old trout at {lie} in {-Y(lie):0.0} m, {Bank(lie):0.0} m from the bank, boulders at {heap}, weed at {bed}, shore {shore}, landing {landing}, old masu at {ledge}, {Brook.Floor - Y(ledge):0.0} m deep, in the pool {Brook.InPool(new Vector3(ledge.x, Brook.Floor, ledge.y))}");
+    }
+
+    /// The foot of a fir on a stony shore: a low hump of what its roots have held and it has dropped, thin turf at the rim, sedge on the side of the water.
+    static void Foot(TerrainData data, Vector2 p, System.Collections.Generic.List<Shallows.Stand> stands)
+    {
+        const float wide = 3.4f, high = 0.18f;
+        float half = Landscape.Size / 2;
+        // How far inside the hump, 1 at the trunk, its rim uneven.
+        float In(float x, float z) => Mathf.SmoothStep(0, 1, 1.25f - (new Vector2(x, z) - p).magnitude / wide * (0.8f + 0.5f * Mathf.PerlinNoise(x / 1.7f + 60, z / 1.7f + 60)));
+        float cell = Landscape.Size / (data.heightmapResolution - 1);
+        int n = Mathf.CeilToInt(2 * wide / cell) + 2, x0 = Mathf.RoundToInt((p.x + half) / cell) - n / 2, z0 = Mathf.RoundToInt((p.y + half) / cell) - n / 2;
+        var h = data.GetHeights(x0, z0, n, n);
+        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) h[j, i] += high * In((x0 + i) * cell - half, (z0 + j) * cell - half) / Landscape.Height;
+        data.SetHeights(x0, z0, h);
+
+        cell = Landscape.Size / data.alphamapResolution;
+        n = Mathf.CeilToInt(2 * wide / cell) + 2; x0 = Mathf.RoundToInt((p.x + half) / cell) - n / 2; z0 = Mathf.RoundToInt((p.y + half) / cell) - n / 2;
+        var paint = data.GetAlphamaps(x0, z0, n, n);
+        for (int j = 0; j < n; j++)
+            for (int i = 0; i < n; i++)
+            {
+                float deep = In((x0 + i + 0.5f) * cell - half, (z0 + j + 0.5f) * cell - half), needles = Mathf.Clamp01(deep * 2 - 0.6f), turf = Mathf.Clamp01(deep * 3) - needles;
+                for (int k = 0; k < data.alphamapLayers; k++) paint[j, i, k] = paint[j, i, k] * (1 - needles - turf) + (k == 1 ? needles : k == 0 ? turf : 0); // 0 turf, 1 needles
+            }
+        data.SetAlphamaps(x0, z0, paint);
+
+        var own = new System.Random((int)(p.x * 10)); // not rng: what is laid after the firs stays where it was
+        float Own(float a, float b) => a + (b - a) * (float)own.NextDouble();
+        var down = Fall(p);
+        for (int k = 0; k < 14; k++)
+        {
+            float way = Mathf.Atan2(down.y, down.x) + Own(-1.5f, 1.5f), away = Own(1.2f, 2.3f);
+            var q = p + new Vector2(Mathf.Cos(way), Mathf.Sin(way)) * away;
+            if (Y(q) > 0.02f) stands.Add(new Shallows.Stand { plant = 2 + own.Next(2), at = new Vector3(q.x, Y(q), q.y), yaw = Own(0, 360), wide = Own(0.6f, 1), high = Own(0.45f, 0.8f) });
+        }
     }
 
     /// A green branch cut for a stake, `tall` metres from the point in the bed: a little bent, thinner at the top, a short fork left on it

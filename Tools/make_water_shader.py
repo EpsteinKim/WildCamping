@@ -15,7 +15,21 @@ water = water.replace(old, 'R -= preLightData.upDirection * min(0.0, 2.0 * RdotU
 old = '''        bsdfData.normalWS, bsdfData.lowFrequencyNormalWS, bsdfData.frontFace,
         preLightData.disableIOR,'''
 assert water.count(old) == 1
-water = water.replace(old, old.replace('bsdfData.normalWS', 'bsdfData.normalWS * (bsdfData.frontFace ? 0.25 : 1)', 1))
+water = water.replace(old, old.replace('bsdfData.normalWS', 'bsdfData.normalWS * bends', 1))
+# But a hand's breadth down that is two millimetres, and the bed at one's knees lay there as if dry: near the eye it is shifted as if it lay 25 cm down.
+old = 'ComputeWaterRefractionParams(positionWS, posInput.positionNDC, V,'
+assert water.count(old) == 1
+water = water.replace(old, '''float bends = 1;
+    if (bsdfData.frontFace)
+    {
+        float under = length(ComputeWorldSpacePosition(posInput.positionNDC, LoadCameraDepth(posInput.positionSS), UNITY_MATRIX_I_VP) - positionWS);
+        bends = 0.25 * max(1, 0.25 * smoothstep(6, 2.5, posInput.linearDepth) * smoothstep(0, 0.04, under) / max(under, 0.001));
+    }
+    ''' + old)
+# The net of light that ripples gather lies on whatever is seen through the water, on a hand and a fish as well as on the bed: so the water draws it, not each of them.
+old = 'lighting.specularTransmitted = (cameraColor * bsdfData.caustics) *'
+assert water.count(old) == 1
+water = '#include "Assets/Shaders/LightNet.hlsl"\n' + water.replace(old, 'lighting.specularTransmitted = cameraColor * NetLight(GetAbsolutePositionWS(refractedWaterPosRWS).xz, posInput.positionWS.y - refractedWaterPosRWS.y, length(refractedWaterPosRWS)) *')
 src = open(hdrp + 'Water/Shaders/WaterLighting.compute').read()
 line = '#include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Water/Water.hlsl"'
 assert src.count(line) == 1
@@ -38,12 +52,24 @@ line = '''    // Output to the color buffer
     _CameraColorTextureRW[COORD_TEXTURE2D_X(currentCoord)] = float4(finalColor, 1.0);'''
 assert src.count(line) == 1
 src = src.replace(line, '''    float over = posInput.positionWS.y - ComputeWorldSpacePosition(posInput.positionNDC, LoadCameraDepth(currentCoord), UNITY_MATRIX_I_VP).y;
-    UNITY_BRANCH if (bsdfData.frontFace && over < 0.06)
+    // The ground's mark, see Ground.shader: a hull, a hand and the back of a fish keep their waterline.
+    UNITY_BRANCH if (bsdfData.frontFace && over < 0.06 && (stencilValue & 64) != 0)
     {
         float2 p = GetAbsolutePositionWS(posInput.positionWS).xz;
         float3 bed = LoadCameraColor(currentCoord);
         float stands = saturate(0.5 * Luminance(bed) / max(Luminance(SampleCameraColor(posInput.positionNDC, 5)), 1e-5));
         finalColor = lerp(bed, finalColor, smoothstep(0, 0.006, over - 0.018 * stands - 0.022 * Bumps(p * 2.3) - 0.012 * Bumps(p * 7.1)));
+    }
+    // And at those the water climbs a few millimetres: a thin line of the sky just under what stands out of it. Not at stems and lines, which are thinner than the three points looked at.
+    UNITY_BRANCH if (bsdfData.frontFace && posInput.linearDepth < 8)
+    {
+        int up = clamp((int)(3.5 / posInput.linearDepth), 1, 4);
+        int2 above = int2(currentCoord) - int2(0, up), aside = int2(2 * up + 2, -up);
+        float rim = LoadCameraDepth(above);
+        float3 off = abs(float3(LinearEyeDepth(rim, _ZBufferParams), LinearEyeDepth(LoadCameraDepth(above + aside), _ZBufferParams), LinearEyeDepth(LoadCameraDepth(above - int2(aside.x, up)), _ZBufferParams)) - posInput.linearDepth);
+        if (max(off.x, max(off.y, off.z)) < 0.12 && (GetStencilValue(LOAD_TEXTURE2D_X(_StencilTexture, above)) & 64) == 0
+            && ComputeWorldSpacePosition((above + 0.5) * _ScreenSize.zw, rim, UNITY_MATRIX_I_VP).y > posInput.positionWS.y)
+            finalColor += 0.22 * EvaluateAmbientProbe(float3(0, 1, 0)) * GetCurrentExposureMultiplier() + 0.8 * SampleCameraColor(posInput.positionNDC, 5);
     }
 
 ''' + line)

@@ -96,6 +96,7 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
         clip(builtinData.opacity - lerp(1, _AlphaCutoff, smoothstep(0.1, 0.32, faces)));
     }
 #endif
+    float foot = 0;
     if (ON_THE_FLOOR) // _SOFT_PLANT is known to the vertex stage alone
     {
 #ifdef STANDS_IN_WATER
@@ -113,8 +114,17 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     surfaceData.specularOcclusion *= 1 - 0.6 * _Wetness;
     surfaceData.baseColor *= tone;
     builtinData.bakeDiffuseLighting *= tone; // LitSurface has already lit it with the sky
+#ifndef STANDS_IN_WATER
+    // The last 5 cm go over into what they stand in, turf or needles (Ground.hlsl), lit as it lies: a tuft ended in a dark jagged rim, as if cut out of paper.
+    float4x4 stands = GetObjectToWorldMatrix();
+    foot = 1 - smoothstep(0.005, 0.05, dot(input.positionRWS - stands._m03_m13_m23, normalize(stands._m01_m11_m21)));
+    float3 blade = max(surfaceData.baseColor, 0.002);
+    surfaceData.baseColor = lerp(blade, (IN_THE_WOOD ? float3(0.028, 0.022, 0.014) : float3(0.032, 0.047, 0.014)) * lerp(1, 0.7, _Wetness) * clamp(Luminance(blade) / 0.035, 0.4, 1.8), foot); // each blade keeps its own light and dark, or the foot is a flat blot
+    builtinData.bakeDiffuseLighting *= surfaceData.baseColor / blade;
+#endif
     }
     surfaceData.normalWS = normalize(surfaceData.normalWS + V * max(0, 0.6 - dot(surfaceData.normalWS, V)));
+    surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, normalize(GetObjectToWorldMatrix()._m01_m11_m21), foot));
     GreyAtNight(surfaceData, builtinData);
 }
 #define GetSurfaceAndBuiltinData GetLeafAndBuiltinData
@@ -144,9 +154,12 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     {
         // What lies on the needles (0.85, FloorBuilder) is raised by night as they are (Ground.hlsl), or heaps lay there like holes and branches like cracks.
         float lift = _Thickness > 0.8 ? pow(2.3, saturate(2 - 2 * SkyShare())) * lerp(1, 0.5, Wet(GetAbsolutePositionWS(posInput.positionWS))) : 1; // and darkens in the rain as they do: dry, it lay there like a pink film
-        if (_Thickness > 0.8) surfaceData.specularOcclusion *= 1 - 0.8 * max(_Wetness, _Overcast); // under a grey sky its shine was a blue film on them, which the needles beside them do not have (Ground.hlsl)
+        if (_Thickness > 0.8) surfaceData.specularOcclusion *= 0.2; // its shine was a blue film on them, under a grey sky and in the shade at noon, which the needles beside them do not have (Ground.hlsl)
+        float3 bare = max(surfaceData.baseColor, 0.002);
         surfaceData.baseColor *= lift;
-        builtinData.bakeDiffuseLighting *= lift;
+        bool rind = input.texCoord0.x > 0.75 && input.texCoord0.y < 0.25; // the bark in that picture (make_floor.py, TILES): roots keep the colour of their trunk
+        if (_Thickness > 0.8 && !rind) { surfaceData.baseColor = lerp(surfaceData.baseColor, Luminance(surfaceData.baseColor) * float3(1.3, 0.96, 0.6), 0.6 * saturate(8 * bare.r / bare.g - 7)) + float3(0.0040, 0.0046, 0.0035) * ByDay() * (1 - _Wetness); builtinData.bakeDiffuseLighting *= FloorGlow(); } // lit as the needles round them (Ground.hlsl), or they were red blots
+        builtinData.bakeDiffuseLighting *= surfaceData.baseColor / bare;
         GreyAtNight(surfaceData, builtinData);
     }
 }

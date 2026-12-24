@@ -302,7 +302,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     // Soaked where waves reach, between and over the stones alike; above that damp, drying first on top of the stones.
     float wet = max(smoothstep(0.68, 0.46, over + (near.b - 0.5) * 0.35 + k.mask.b * 0.1), 0.6 * smoothstep(1.15, 0.5, over + (near.b - 0.5) * 0.6 + k.mask.b * 0.3));
     // Under water there is no film of it to shine or to swallow light a second time: the water itself does both.
-    k.colour *= lerp(1, lerp(0.38, 0.72, under), wet);
+    // It ends a hand's breadth from the edge: carried on to where the water is 20 cm deep, shallows were black, with the sun white on the bed, up to a line where the bed turned pale.
+    float drowned = saturate(deep * 25);
+    k.colour *= lerp(1, lerp(0.38, 0.72, drowned), wet);
 
     surface.albedo = saturate(k.colour * lerp(0.72, 1, open));
     // The sky's light is raised at night for the ground one walks on. Far slopes had it too, and rock stood paler than the sky behind it: there it is as real as the sky.
@@ -314,7 +316,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float moonlit = lerp(1, lerp(0.3, 1, SkyShare()), far); // rock under a full moon stood as bright as its sky, on photographs two stops under it. Taken from what the moon itself lights: the sky's part gets it back below
     surface.albedo *= moonlit;
     surface.normalData = facing;
-    surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), lerp(0.85, 0.1, under), wet); // dry rock is dull: any shine washes whole slopes out against a low or high sun
+    surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), lerp(0.85, 0.1, drowned), wet); // dry rock is dull: any shine washes whole slopes out against a low or high sun
     float rain = Wet(p) * (1 - under);
     float soaks = saturate(w[0] + w[1] + rock), turf = rain * saturate(w[0]); // pebbles are dense: they grow darker by a sixth, earth and moss by half
     Soak(rain, facing.y, (1 - cover) * lerp(0.35, 1, soaks) * lerp(1, 0.4, turf), surface.albedo, surface.smoothness, lerp(0.82, 0.42, soaks));

@@ -221,7 +221,7 @@ public class Hands : MonoBehaviour
         (made.Wrist, made.Rotation) = (eye.TransformPoint(now.Wrist), eye.rotation * now.Rotation);
         bow = Mathf.MoveTowards(bow, Mathf.Max(job == Job.Net ? angler.Stoop * 0.75f : 0, angler.Bowed), dt * 2.2f);
         // Winding, the elbow stays out at the left side and the wrist gives for it. Under a fish it gives a little too: quite in line, the sleeve lay level across the view.
-        Reach(made, -1, true, bow, job == Job.Water ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * Vector3.Slerp(new(-0.4f, -0.75f, -0.53f), new(-0.96f, -0.15f, -0.2f), angler.InArms || angler.Palmed ? 0 : inAir), 0.4f) : job == Job.Crank ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * (angler.Way == Tackle.Fly ? new Vector3(-0.8f, -0.2f, -0.56f) : new Vector3(-0.55f, -0.6f, -0.58f)), 0.45f) : job == Job.Net ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.35f, 0.35f, -0.87f), angler.Topped) : null);
+        Reach(made, -1, true, bow, job == Job.Water ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * Vector3.Slerp(new(-0.4f, -0.75f, -0.53f), new(-0.96f, -0.15f, -0.2f), angler.InArms || angler.Palmed ? 0 : 1 - lowered), 0.4f) : job == Job.Crank ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * (angler.Way == Tackle.Fly ? new Vector3(-0.8f, -0.2f, -0.56f) : new Vector3(-0.55f, -0.6f, -0.58f)), 0.45f) : job == Job.Net ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.35f, 0.35f, -0.87f), angler.Topped) : null);
         arms[0].Pose(made);
         threads = Mathf.MoveTowards(threads, job == Job.Strip && crossed > 0.85f ? 1 : 0, dt / 0.15f);
         if (threads == 0) return;
@@ -420,9 +420,9 @@ public class Hands : MonoBehaviour
         }
         // In the air as photographs show it, from the angler's own eye (Grips). Down at the water it may head any way, and the hand lies as above.
         // One that turns on the line is taken as it will lie, whatever flank it shows just then (Angler.FishGrip).
-        inAir = 1 - lowered;
+        inAir = angler.StaysHeld ? 1 : 1 - lowered;
         var held = angler.Caught.GetComponent<Fish>();
-        held.Sag = inAir * (1 - open) * (angler.InArms ? 5 + 8 * angler.Load : angler.Palmed ? 0 : 6);
+        held.Sag = (1 - lowered) * (1 - open) * (angler.InArms ? 5 + 8 * angler.Load : angler.Palmed ? 0 : 6);
         if (inAir > 0 && !angler.Palmed)
         {
             var fish = angler.Caught;
@@ -443,7 +443,7 @@ public class Hands : MonoBehaviour
         }
         held.Cupped = 1 - open;
         held.Combed = angler.InArms || angler.Palmed ? 0 : inAir * (1 - open); // the hand over the back lays the dorsal fin down
-        to.Wrist += level * new Vector3(0, -0.012f, -0.04f) * open;
+        to.Wrist += level * (angler.StaysHeld ? new Vector3(-0.035f, 0.01f, -0.045f) : new Vector3(0, -0.012f, -0.04f)) * open;
         to.Thumb = Vector3.Slerp(to.Thumb, new Vector3(0.6f, -0.35f, 0.8f), open);
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(to.Bend[f, j], HandShape.Loose(f, j, 0), open);
     }

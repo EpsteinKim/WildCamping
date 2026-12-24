@@ -35,3 +35,20 @@ for r in FISTS: JOBS[f'fist{r}']=(bar(r/1000,slope=.1 if r==18 else .45,roll=(90
 PALMS=((7.5,14,-.35),(13,28,-.3),(17,37,-.25),(22,48,-.2),(42,75,-.2),(62,108,-.2))
 up=lambda w,h:min(48 if w<50 else 28,(1.55 if w>10 else 1.75)*h)
 for w,h,sl in PALMS: JOBS[f'fish{w:g}']=(Body(w/1000,h/1000,slope=sl,roll=(62,88),back=90,along=.1,top=-math.pi+math.atan(w/up(w,h)),thumb_up=up(w,h)/1000,wrap=195 if w<10 else 150,tips=w<10),None,dict(START,at=[sl,.07,0,0,75,.05],index=[0,45,45,25],middle=[0,45,45,25],ring=[0,45,45,25],little=[0,45,45,25],thumb=[.5,-.9,0,15,10]))
+class Bowl(Body):
+    """The eating bowl of make_birch_bowl.py standing on the open hand: the middle of its foot is the origin, its rim lies towards -y. The thumb comes over the rim, the fingers go up the far wall."""
+    HIGH,RIM=.0606,.0695
+    WALL=np.array([(0,0),(.033,0),(.035,.002)]+[(.0645*math.sqrt((h-.004)/.056)+.0045+.005*(1-h/.06)**2+.0055*math.sin(math.pi*min(h/.06,1))**1.5+max(0,.006*(1-h/.01)),h) for h in np.linspace(.0075,.0595,12)]+[(.0697,HIGH),(0,HIGH)])
+    def __init__(s,**k): Body.__init__(s,.074,.03,thumb_up=Bowl.HIGH,**k)
+    def field(s,p):
+        r=np.hypot(p[:,0],p[:,2]); q=np.stack([r,-p[:,1]],1); a,b=Bowl.WALL[:-1],Bowl.WALL[1:]; u=b-a; t=np.clip(((q[:,None]-a)*u).sum(2)/(u*u).sum(1),0,1); e=q[:,None]-a-t[...,None]*u; l=np.linalg.norm(e,axis=2); k=l.argmin(1); i=np.arange(len(q))
+        x=np.interp(q[:,1],Bowl.WALL[2:-1,1],Bowl.WALL[2:-1,0]); inside=(q[:,1]>0)&(q[:,1]<Bowl.HIGH)&(r<x); n=e[i,k]/np.maximum(l[i,k],1e-9)[:,None]*np.where(inside,-1,1)[:,None]
+        return l[i,k]*np.where(inside,-1,1),np.stack([n[:,0]*p[:,0]/np.maximum(r,1e-9),-n[:,1]],1)
+    def body(s,x):  # it stands where the fingers begin; the heel of the hand is free
+        T,W=s.place(x); p=SHUT@T.T+W; d=s.d(p); c=700*np.clip(-d-SOFT,0,1).max()+4*np.clip(-d-SOFT,0,1).sum(); q=np.sort(d[ZONE['pads']]); c+=60*abs(q[:20].mean()+PRESS)+20*np.clip(q[:len(q)//2].mean(),0,.03)
+        return c+((x[1]-.078)/.01)**2*.1+(x[0]/.5)**2*.1+(x[5]/.2)**2*.3+(np.clip(abs(x[4]-90)-20,0,90)/12)**2*.3+(x[3]/.02)**2*.1
+    def part(s,n,y,TW,full=False):
+        c,p,J=Body.part(s,n,y,TW,True)
+        if n=='thumb': o=parts[n]; m=p[o.pad&(o.seg==2)]; m=m.mean(0); c+=70*abs(math.hypot(m[0],m[2])-Bowl.RIM)
+        return (c,p,J) if full else (c,J)
+JOBS['bowl']=(Bowl(slope=0,roll=(70,110),back=90,along=.1,top=-math.radians(125),wrap=100),None,dict(START,at=[0,.078,0,0,90,0],index=[0,40,35,20],middle=[0,40,35,20],ring=[0,40,35,20],little=[0,40,35,20],thumb=[.8,-.7,0,15,10]))

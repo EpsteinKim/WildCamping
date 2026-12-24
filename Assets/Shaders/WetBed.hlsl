@@ -42,7 +42,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         // Brown algae coat what is always wet: bare, a dark block under water was a black hole that mirrored the sky.
         surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.12, 0.1, 0.062) * (0.55 + 0.9 * cushions), smoothstep(0.09, 0.02, dot(surfaceData.baseColor, 0.333)) * 0.8 * saturate(under * 4));
         surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.1, saturate(under * 6));
-        float silt = smoothstep(0.1, 0.6, input.color.a * 1.2 - saturate(grey * 1.6) * 0.7 + (cushions - 0.5) * 1.6) * under;
+        // It rises between the pebbles and their tops stay out the longest: laid on stones and gaps alike it ended in the brook like a sheet of paper, along a line of the mesh.
+        float top = SAMPLE_TEXTURE2D(_HeightMap, sampler_BaseColorMap, input.texCoord0.xy * _BaseColorMap_ST.xy + _BaseColorMap_ST.zw).b;
+        float drift = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, lie.yx * 0.37 + 0.4).z - 0.5 + (cushions - 0.5) * 0.8;
+        float silt = smoothstep(-0.1, 0.16, input.color.a * 1.15 - 0.3 + drift * 1.5 - top) * under;
         surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.17, 0.145, 0.1) * (0.6 + 0.8 * cushions), silt * 0.85);
         surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, normalize(input.tangentToWorld[2]), silt * 0.8));
         surfaceData.baseColor *= NetLight(p.xz, StillAt(p.xz) - p.y, distance(p, _WorldSpaceCameraPos)); // cobbles in the lake; the stream lies higher and draws its own (StreamWater.hlsl)

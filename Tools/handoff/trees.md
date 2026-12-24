@@ -108,3 +108,14 @@ Beyond some 100 m a fir is three crossed cards (LOD3), beyond 330 m the same car
 - 2026-12-24, small things: bent pine and the three dead firs pass check_asset.py (near). Dead sticks of the pine take their normals from their shape after thinning (up to 11 % of their area had pointed into the wood), points without a face are gone, the closed ends of dead twigs have a place in the picture. make_bent_tree.py starts from the pine of a4448dad (`git show a4448dad:Assets/Art/Places/bent_tree.fbx | git lfs smudge`), never from its own work. Triangles as before.
 - The wood at 18:30 and under closed cloud (clock 36.75 in eyes.txt: before the first day's rain): the path is plain at 1084,694, the densest place on any path. Logs/trees/204.
 - Alder, foot and rim (2026-12-24): the stool runs out into five ridges (`set_` in make_wood.py; the scan's own roots end in a slab and stay buried). Cards seen edge-on were bundles of straw: each is twisted by 35 to 90 degrees along its length, and in Wind.hlsl leaves with `_Thickness` under 0.5 (alder alone) shrink away before their card is edge-on. A fifth of the leaf area was wound against its normals and lit from below; `card` winds by the final normals now. The firs have at most 0.5 % of that and were not made again. check_asset.py still names "NORMALS turn over": the two halves of a twisted card.
+
+## 풀밭 바닥 (2026-12-24)
+- 바닥 그림은 Tools/make_sward.py가 만든다(make_turf.py는 풀 포기 모델의 도구로, 다른 것이다): 2.4미터 네모에 산 풀, 누운 묵은 줄기, 이끼, 토끼풀, 맨땅을 제 크기로 심고 위에서 색, 법선, 높이를 뽑는다. 색의 평균은 옛 그림과 같게 맞춰 먼 비탈의 빛깔이 그대로다. 옛 그림은 Builds/old/turf-1224.
+- Ground.hlsl: 가까이(25에서 70미터 사이에 사라짐) 높이를 색에 실어 잎 끝은 밝고 틈은 어둡다. 초록과 갈색을 가르는 기울기는 높이 지도(lie)가 아니라 부드러운 법선(n)과 구름 무늬로 잰다: lie로 재면 칸마다 곧은 모서리가 생긴다.
+- 숲 가장자리에서 큰 풀이 빠진 자리에는 낮고 성긴 풀이 바늘잎 사이로 이어진다(GroundCover).
+- 바람 속 잎의 깜박임은 TreeCheck.Flutter로 잰다(편집기의 셰이더 시계는 서 있으므로 그 안에서 돌린다).
+
+## 숲 바닥 (2026-12-24)
+- 이끼가 바닥의 13 %에서 40 %쯤으로 늘었다. 넓은 구름 무늬의 몫을 반으로 줄여 어느 쪽을 보아도 몇 군데는 있다. `grown`(Ground.hlsl)과 `GroundCover.Moss`는 같은 식이라 함께 고쳐야 한다: 솔잎 더미는 이끼 밖에만 놓인다.
+- 그늘의 솔잎이 보랏빛이면 바닥의 붉은 몫이 큰 것이다. 하늘빛만 받으면 붉은 갈색이 보라로 보인다.
+- TreeCheck.Eyes의 기록에 COVER 줄이 있다: 그 자리 55미터 안의 풀과 바닥 모델의 수와 삼각형.

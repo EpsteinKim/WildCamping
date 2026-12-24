@@ -941,6 +941,7 @@ public static partial class TackleCheck
     public static void RodFightsNoon() => Fights("1200", 12, Tackle.Float, Tackle.Lure, Tackle.Fly);
     public static void RodFightsDusk() => Fights("1930", 19.5, Tackle.Float, Tackle.Lure, Tackle.Fly);
     public static void RodFightFlyNoon() => Fights("1200", 12, Tackle.Fly);
+    public static void RodFightFloatNoon() => Fights("1200", 12, Tackle.Float);
     static void Fights(string name, double hour, params Tackle[] ways) => Run("rods-fights", hour, () =>
     {
         const int w = 640, h = 360, per = 24;

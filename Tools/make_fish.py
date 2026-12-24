@@ -654,7 +654,7 @@ def paint_trout(c, p, used, shape):
     b = mix(b, mix(c * tint, b, .3), head)
     # Spots: dense on the back, the dorsal and tail fins, thin out below the lateral line.
     s = dots(p, used, v, fine, 5, .4, lambda q, vq: max(ramp(vq, .4, .85), .8 * ramp(q[1], .87, .90)) * (.35 if q[1] < .19 else 1) * (np.hypot(q[1] - .0706, q[2] - .026) >= .021),
-             lambda vq: .0105 if vq < 1.05 else .012, lambda q, vq, u: u(.0022, .0044) * (1.15 if vq > 1.02 or q[1] > .87 else .7 if q[1] < .16 else 1))
+             lambda vq: .0075 if vq < 1.05 else .010, lambda q, vq, u: (.0012 + .0022 * u(0, 1) ** 1.6) * (1.3 if vq > 1.02 or q[1] > .87 else .8 if q[1] < .16 else 1), many=40000, edge=.55)  # small and many, few of them large
     return mix(b, np.array((.025, .03, .022), np.float32) * np.clip(detail, .7, 1.4)[..., None], s), s
 
 def dots(p, used, v, rough, seed, low, chance, gap, radius, many=26000, edge=.4):
@@ -710,7 +710,7 @@ def paint_taimen(c, p, used, shape):
     b, v, n, detail, fin = ground(c, p, used, shape, ((.78, .75, .68), (.50, .49, .43), (.27, .28, .235), (.12, .13, .105)), ((.12, .42), (.5, .8), (.78, 1)), 30)
     y = p[..., 1]; fine = ripple(p, 600, 2); head = 1 - ramp(y, .14, .22); b = mix(b, c * np.array((.72, .7, .6), np.float32), head * .75)
     b = mix(b, c * .9, fin); rust = np.maximum(np.maximum(ramp(y, .82, .95), .5 * ramp(y, .55, .85)), fin * (v < 0) * ramp(y, .5, .6)); b = mix(b, np.array((.42, .16, .10), np.float32) * detail[..., None], rust * .62)
-    s = dots(p, used, v, fine, 11, .3, lambda q, vq: ramp(vq, .3, .95) * .8 * (np.hypot(q[1] - .0706, q[2] - .022) >= .02) * (vq < 1.15), lambda vq: .021, lambda q, vq, u: u(.0018, .0034), many=14000, edge=.5)
+    s = dots(p, used, v, fine, 11, .3, lambda q, vq: ramp(vq, .3, .95) * .8 * (np.hypot(q[1] - .0706, q[2] - .022) >= .02) * (vq < 1.15), lambda vq: .015, lambda q, vq, u: .0010 + .0016 * u(0, 1) ** 1.5, many=16000, edge=.6)
     return mix(b, np.array((.03, .03, .025), np.float32), s), s
 
 def paint_mandarin(c, p, used, shape):

@@ -504,7 +504,7 @@ public static class TarnBuilder
         return go;
     }
 
-    static Material Local(Material stone) => Of(stone, "tarn_", new Color(0.62f, 0.57f, 0.5f)); // the walls and the ground up here are brown: grey-green and twice as bright they had been carried there from somewhere else
+    static Material Local(Material stone) => Of(stone, "tarn_", new Color(0.6f, 0.58f, 0.54f)); // the walls and the ground up here are brown: grey-green and twice as bright they had been carried there from somewhere else
 
     /// The forest's stone in the colour of the rock of a place.
     internal static Material Of(Material stone, string place, Color colour)

@@ -412,7 +412,14 @@ public static class TarnRock
         {
             var off = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z);
             float into = Vector3.Dot(off, s.into), right = Vector3.Dot(off, s.Right), side = Mathf.Abs(right), half = s.Wide / 2;
-            if (side > half || into < -1 || into > s.Depth + 1.2f) continue;
+            if (side > half || into < -1 || into > s.Depth + 6) continue;
+            if (into > s.Depth + 1.2f)
+            {
+                // Where the mountain is a little lower behind the top it falls away to it: cut off there, the grid left a comb of teeth.
+                float down = s.foot.y - right * Mathf.Tan(s.dip * Mathf.Deg2Rad) + s.High - 0.1f - (into - s.Depth - 1.2f) * 1.1f;
+                if (!under) y = Mathf.Lerp(y, Mathf.Max(y, down), 1 - Soft(half - 3, half - 0.2f, side));
+                continue;
+            }
             // The rim of a face curls back by a metre and a half and ends in there. Where two faces overlap the ground stays behind both.
             float deep = Mathf.Lerp(1.6f, 0.4f, Soft(half - 2, half - 0.3f, side)), wall = s.foot.y - right * Mathf.Tan(s.dip * Mathf.Deg2Rad) + Mathf.Clamp((into - deep) / s.like.Slope, 0, s.High - 0.1f);
             // It ends within the rim: past it the support of a face would stick out before the next one as a cone.

@@ -5,9 +5,9 @@ SAMPLER(sampler_RockN);
 #include "Assets/Shaders/Rain.hlsl"
 #include "Assets/Shaders/Among.hlsl"
 #include "Assets/Shaders/Spray.hlsl"
+#include "Assets/Shaders/LightNet.hlsl"
 
 float4 _SunLight, _SunWay; // set by Campfire.cs
-float4 _StillPond, _StillTarn; // x, z, how far its shore reaches, height of its water. Set by WaterLevel.cs
 
 // A loose stone of the valley. The scan gives its form, two pictures the ground has loaded anyway its grain, and where it lies gives the rest: soil at the foot, a dark band and
 // a brown film at the water, moss on the shaded side, lichen where it is dry.
@@ -74,7 +74,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     colour *= lerp(0.82, 1.18, wide.r) * lerp(float3(0.96, 1, 1.05), float3(1.06, 1, 0.92), saturate(near.r * 2 - 0.5));
     if (stream) colour *= input.color.r * 2 * (input.color.g > 0.1 ? 2 - ByDay() : 1); // the pale ones show the way by night; as pale by day they lay there like paper
 
-    float still = distance(p.xz, _StillPond.xy) < _StillPond.z ? _StillPond.w : distance(p.xz, _StillTarn.xy) < _StillTarn.z ? _StillTarn.w : 0, over = p.y - still;
+    float over = p.y - StillAt(p.xz);
     float wet = smoothstep(0.3, 0.1, over + (near.b - 0.5) * 0.25), under = smoothstep(0, 0.35, -over), stain = smoothstep(0.75, 0.3, over + (near.g - 0.5) * 0.5), dry = smoothstep(0.5, 1.2, over);
     if (stream) { wet = saturate(input.color.b * 2); under = saturate(input.color.b * 2 - 1); stain = saturate(wet * 1.5); dry = 1 - stain; }
 
@@ -129,6 +129,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.1, saturate(under * 6));
         float silt = smoothstep(0.35, 0.8, (stream ? input.color.a : saturate(-over / 2.2)) + (n.y - 0.6) * 0.6 + (near.r - height) * 0.5) * under;
         surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.25, 0.215, 0.15) * (0.75 + 0.5 * near.r), silt * 0.8);
+        surfaceData.baseColor *= NetLight(p.xz, -over, away); // over the stream there is none: StreamWater.hlsl draws its own
     }
     Shade(among, surfaceData);
     // The light of the sky was already taken up with the scan's own normal; take it again with the one above.

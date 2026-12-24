@@ -38,7 +38,8 @@ public class CookingSim
     public string Line(bool leftDown, bool stick = false)
     {
         var (down, up) = leftDown ? (Left, Right) : (Right, Left);
-        if (Is == Doneness.Right) return "다 익었습니다   E  먹기";
+        // Done stays done until a side is black (Brown 1.7): from 1.25 the side below is about to burn and is said so, or "done" ran straight into "burnt".
+        if (Is == Doneness.Right) return down.Brown > 1.25f ? "다 익었고 아래쪽이 타기 직전입니다!   E  먹기" : "다 익었습니다   E  먹기";
         if (down.Is == Doneness.Burnt) return stick ? "아래쪽: 탔습니다. 왼쪽 버튼을 길게 눌러 뒤집거나, 불 밖을 보고  E  먹기" : "아래쪽: 탔습니다. 뒤집거나 불에서 떼세요";
         if (down.Brown > 1.25f) return stick ? "아래쪽: 타기 직전! 왼쪽 버튼을 길게 눌러 뒤집으세요" : "아래쪽: 타기 직전, 뒤집으세요";
         if (down.Is == Doneness.Right) return up.Is != Doneness.Raw ? "아래쪽: 알맞게 익음" : stick ? "아래쪽: 알맞게 익음. 왼쪽 버튼을 길게 눌러 뒤집으세요" : "아래쪽: 알맞게 익음, 뒤집으세요";

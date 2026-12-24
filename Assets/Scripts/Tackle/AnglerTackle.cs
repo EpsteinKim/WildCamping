@@ -44,6 +44,8 @@ public partial class Angler
     bool Far => laid && Flat(transform.position - layButt).magnitude > 5;
     /// How far it is on its way down to the rest, 0 to 1.
     public float Lowered => layBlend;
+    /// 0 to 1: the hand on its way down to the rod on the rest, to take it up; 0 at all other times.
+    public float Picking => laid || !Laid ? 0 : Mathf.InverseLerp(1, 0.5f, layBlend);
     bool CanLay => Way == Tackle.Float && Sim.Ledger && splashed && deep && !Sim.LineBroken && Sim.Fish is FishState.None or FishState.Approaching or FishState.Nibbling
         && !Kneeling && !Changing && rod.gameObject.activeSelf && !Rower.Under;
 
@@ -65,7 +67,7 @@ public partial class Angler
             if (pressed || Reel || back || Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
             if (Rower.Under) { layBlend = 0; lastTip = tip = PoseRod(swing); NewRig(); } // taken along into the boat, its line wound in: with the hands on the oars it would stand still, a fish at the bait with it
         }
-        layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 1.4f : 0.2f));
+        layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 1.4f : Laid ? 0.3f : 0.6f)); // up: 0.15 s for the hand to reach it, 0.3 s to lift it
     }
 
     void Lay()
@@ -178,6 +180,7 @@ public partial class Angler
     {
         var to = Vector3.zero;
         if (laid && layBlend < 0.55f) to = new Vector3(0, -0.72f, 0.12f) * Mathf.SmoothStep(0, 1, layBlend / 0.4f);
+        else if (Picking > 0) to = new Vector3(0, -0.3f, 0.05f); // a quick dip for it: at a strike no more
         else if (Exchanging && Place is { } place && place)
         {
             // As far as the arm needs to be there: the eye half a metre above and behind the hand.
@@ -195,6 +198,8 @@ public partial class Angler
     float fitting = -1, fitted; // seconds into it; how far the end of the line is in the fingers, 0 to 1
     /// The fingers have the end of the line, and where.
     public bool Fitting => fitting >= 0;
+    /// They come up with the new one, from below the view.
+    public bool FitUp => fitting >= FitSwap;
     public Vector3 FitAt => eye.TransformPoint(Vector3.Lerp(new(-0.05f, -0.11f, 0.4f), new(-0.2f, -0.5f, 0.28f), fitting < FitSwap ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.22f, FitSwap, fitting)) : Mathf.SmoothStep(1, 0, Mathf.InverseLerp(FitSwap, 0.85f, fitting))));
 
     void Fit(float dt)
@@ -259,7 +264,11 @@ public partial class Angler
     Renderer[] spinning;
     Transform flyReel, flySpool, flyKnob, fly, lure, spoon, minnowLure;
     LineRenderer loose;
-    Material flyLine, flyBlank, lureBlank;
+    Material flyLine, flyLineStill, flyBlank, lureBlank;
+    /// The fly line's look: left out of the temporal upscaling while it flies (or the blending with earlier frames wiped out a loop crossing many
+    /// times its own width in a frame), in it while it lies or a fish is on. Left out, it was drawn at two thirds of the resolution with no edge
+    /// smoothing at all, and a line of two pixels fell into dashes, pale and green by turns, from the grip to the fish (03-rods-flytakefull).
+    Material FlyLineLook => Flying && cast != null && cast.Casting ? flyLine : flyLineStill;
     Matrix4x4 lastEye;
     Vector3 lastLure, lastStood;
     Quaternion lureTurn = Quaternion.identity;
@@ -289,6 +298,8 @@ public partial class Angler
         // The yellow that such lines are dyed in to be seen against forest, water and sky; ShowFly lets it shine by day.
         flyLine = Paint(rodSkin, lineYellow, 0.2f);
         flyLine.SetFloat("_EmissiveExposureWeight", 0);
+        flyLineStill = new Material(flyLine) { name = "Fly line, still" };
+        UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(flyLineStill);
         // In the air it crosses many times its own width in a frame, and the blending with earlier frames would wipe it out.
         // HDRP leaves only things out of that which it draws as transparent; the rod's material is one already (MirrorBuilder.AfterWater).
         flyLine.SetFloat("_ExcludeFromTUAndAA", 1);
@@ -323,7 +334,7 @@ public partial class Angler
                 ["gill"] = Wood(new Color(0.6f, 0.08f, 0.05f)), ["eyewhite"] = Wood(new Color(0.9f, 0.72f, 0.15f), 0.85f), ["pupil"] = Wood(new Color(0.02f, 0.02f, 0.02f), 0.9f),
                 ["lip"] = Paint(rodSkin, new Color(0.4f, 0.37f, 0.3f), 0.95f),
                 ["feather"] = feather, ["rib"] = Paint(whiteSkin, new Color(0.1f, 0.08f, 0.05f), 0.35f), ["wing"] = wingLook = Paint(whiteSkin, new Color(0.9f, 0.9f, 0.88f), 0.25f),
-                ["frame"] = Paint(rodSkin, new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), ["line"] = flyLine, ["grip"] = Paint(whiteSkin, new Color(0.32f, 0.2f, 0.11f), 0.5f),
+                ["frame"] = Paint(rodSkin, new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), ["line"] = flyLineStill, ["grip"] = Paint(whiteSkin, new Color(0.32f, 0.2f, 0.11f), 0.5f),
             };
             wingLook.SetFloat("_EmissiveExposureWeight", 0);
             Piece("flyreel", flyReel, looks);
@@ -372,7 +383,7 @@ public partial class Angler
         else
         {
             Transform Disc(Material m, float x, float wide, float thick) => Shape(PrimitiveType.Cylinder, m, flyReel, new Vector3(0, x, 0), new Vector3(wide, thick, wide), 0);
-            Disc(steel, 0.013f, 0.076f, 0.0016f); Disc(steel, -0.013f, 0.076f, 0.0016f); Disc(flyLine, 0, 0.062f, 0.012f); Disc(rodSkin, 0, 0.02f, 0.018f);
+            Disc(steel, 0.013f, 0.076f, 0.0016f); Disc(steel, -0.013f, 0.076f, 0.0016f); Disc(flyLineStill, 0, 0.062f, 0.012f); Disc(rodSkin, 0, 0.02f, 0.018f);
             Shape(PrimitiveType.Cube, steel, rod, new Vector3(0, -0.013f, 0.02f), new Vector3(0.008f, 0.012f, 0.05f), 0).SetParent(flyReel, true);
             Shape(PrimitiveType.Cylinder, rodSkin, flySpool, new Vector3(0.026f, -0.022f, 0), new Vector3(0.009f, 0.008f, 0.009f), 0);
             Part("Hook", Tube.Hook(0.011f), steel, fly);
@@ -400,7 +411,7 @@ public partial class Angler
         indicator.gameObject.SetActive(false);
         Bounce.On(indicator);
         loose = new GameObject("Loose line").AddComponent<LineRenderer>();
-        loose.sharedMaterial = flyLine;
+        loose.sharedMaterial = flyLineStill;
         loose.shadowCastingMode = ShadowCastingMode.Off;
         loose.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
         loose.positionCount = 26;
@@ -467,7 +478,7 @@ public partial class Angler
             foreach (var t in new[] { flyReel, flyGrip, spinGuides, flyGuides }) if (t) t.gameObject.SetActive(false);
             beam = null; // its length and guides are the new rod's
         }
-        line.sharedMaterial = Way == Tackle.Fly ? flyLine : lineSkin;
+        line.sharedMaterial = Way == Tackle.Fly ? flyLineStill : lineSkin;
         fly.gameObject.SetActive(inHand && Way == Tackle.Fly);
         loose.gameObject.SetActive(inHand && Way == Tackle.Fly);
         lure.gameObject.SetActive(inHand && Way == Tackle.Lure && !Bare);
@@ -799,7 +810,7 @@ public partial class Angler
         rigTurned = Time.time;
         if (gliding) return;
         Ledger = !Ledger;
-        fitting = FitSwap; // the hand comes up with it
+        (fitting, fitted) = (FitSwap, 1); // the hand comes up with it: flying down from the tip it was there before the hand
         NewRig();
         Did?.Invoke(TackleSound.Change, tip);
         Say(Ledger ? "봉돌을 달았다. 미끼가 바닥에 눕는다" : "찌를 달았다");
@@ -814,7 +825,7 @@ public partial class Angler
         if (wheel == 0) return;
         if (cast.Length > FlyLine.Least + 0.8f) { Mend(); return; } // cast out, the same wheel mends the line, also while the fly rides on a stone or skips; hanging at the feet it still changes the fly
         int all = 4 + Tied.Count, to = ((Slot + (wheel > 0 ? 1 : -1)) % all + all) % all;
-        fitting = FitSwap;
+        (fitting, fitted) = (FitSwap, 1);
         Nymph = to == 3;
         if (!Nymph) Tie(to < 3 ? to : to - 1);
         else { LookNymph(); Hint.Once("nymph rig", "님프는 물벌레를 닮아 가라앉는 파리입니다. 물에 뜬 털뭉치가 멈칫하면 물고기가 문 것입니다"); }
@@ -1188,9 +1199,9 @@ public partial class Angler
         if (Mathf.Abs(lit - flyLit) > 0.01f)
         {
             flyLit = lit;
-            flyLine.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.06f, 0.55f, lit));
+            foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.06f, 0.55f, lit));
             // Dyed pale, it still stood out at 19:30 as the brightest thing about: darker with the light, as the pale pebbles are.
-            flyLine.SetColor("_BaseColor", lineYellow * Mathf.Lerp(0.75f, 1, Mathf.Sqrt(sunUp))); // at 0.4 and no light of its own it was gone at 19:30
+            foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_BaseColor", lineYellow * Mathf.Lerp(0.75f, 1, Mathf.Sqrt(sunUp))); // at 0.4 and no light of its own it was gone at 19:30
         }
         // Thicker than the float's line, as it is, down to a leader that is hardly there.
         float far = Vector3.Distance(eye.position, cast.Fly);

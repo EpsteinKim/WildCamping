@@ -15,6 +15,7 @@ TEXTURE2D(_GroundShape); // r: how open the ground lies to the sky, dark in gull
 TEXTURE2D(_GroundMoss);
 float _Canopy;
 float _Overcast; // how closed the clouds are by day, set by Day.cs
+float4 _Lantern; // where it hangs and how bright, 0 when out: Lantern.cs
 float4 _Pond, _Tarn; // x, z, how far its shore reaches, height of its water
 float4 _FallFoot; // where the fall lands, w: its height (Stream.cs)
 
@@ -368,6 +369,12 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float stands = rain * litter * wet * smoothstep(0.5, 0.35, k.mask.b); // at the lake's edge the rain stands between the needles and gives back the sky
     surface.normalData = normalize(lerp(facing, n, stands));
     surface.smoothness = lerp(surface.smoothness, 0.88, stands);
+    // Needles and blades point all ways and catch the lantern from any side: carried low it left the far side of every hump black, as if the floor had holes.
+    UNITY_BRANCH if (_Lantern.w > 0)
+    {
+        float3 to = _Lantern.xyz - p; float apart = length(to); to /= apart;
+        surface.normalData = normalize(surface.normalData + to * max(0, 0.7 * dot(n, to) - dot(surface.normalData, to)) * saturate(w[0] + w[1]) * smoothstep(16, 8, apart));
+    }
     film = lerp(film, 1, stands);
     surface.metallic = 0;
     // Broken litter and moss have no gloss: they scatter that light. HDRP gives every surface some, for these dark ones half of what the sun lit, and the shade had none of it: it was a stop too dark.

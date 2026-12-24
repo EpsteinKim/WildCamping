@@ -7,13 +7,13 @@
 float _Overcast; // how closed the clouds are by day, set by Day.cs
 #ifdef MODIFY_BAKED_DIFFUSE_LIGHTING
 // A crown hides the sky from itself. In the sun its shadows show that; under closed cloud and in the evening nothing did, and boughs stood brighter than their trunk, one flat lime (photographs under cloud: a third as bright as the trunk, near black inside).
-// Darker towards the trunk and on the undersides. In merged far cells the root is the cell's, so that only the undersides count.
+// Darker towards the trunk and on the undersides. In merged far cells the root is the cell's: there a mean of it.
 // shortcut: the crown is taken to narrow above 14 m, whatever the tree; store its height when small firs come out too dark within
 float3 InTheCrown(float3 at, float3 normal)
 {
     float3 arm = at - GetObjectToWorldMatrix()._m03_m13_m23;
-    float open = lerp(0.25, 1, saturate(length(arm.xz) / 2.5 + max(0, arm.y - 14) / 10)) * lerp(0.4, 1, saturate(0.4 + normal.y));
-    return lerp(1, 0.65 * open * float3(1.15, 1, 1.08), max(_Overcast, 0.7 - 0.7 * _LightNet));
+    float off = length(arm.xz), open = off > 9 ? 0.7 : lerp(0.25, 1, saturate(off / 2.5 + max(0, arm.y - 14) / 10)) * lerp(0.4, 1, saturate(0.4 + normal.y));
+    return lerp(1, 0.65 * open * float3(1.15, 1, 1.08), max(_Overcast, 0.7 * (1 - _LightNet) * saturate(2 * SkyShare()))); // by night half as much, or the wood is one black wall
 }
 void DimSkyBehind(float3 V, PositionInputs posInput, PreLightData preLightData, BSDFData bsdfData, inout BuiltinData builtinData)
 {
@@ -21,7 +21,7 @@ void DimSkyBehind(float3 V, PositionInputs posInput, PreLightData preLightData, 
     ModifyBakedDiffuseLighting(V, posInput, preLightData, bsdfData, builtinData);
     if (_Thickness > 0.35 && _Thickness < 0.65) builtinData.bakeDiffuseLighting *= InTheCrown(posInput.positionWS, bsdfData.normalWS); // needles .6, alder .4, near and on the cards
     // In a wood the crowns hide the sky from each other, from the trunks and from the floor. What lies on it (0.85, FloorBuilder) is as bright as the ground there (Ground.hlsl).
-    builtinData.bakeDiffuseLighting *= abs(_Thickness - 0.85) < 0.02 ? FloorShare() * FloorGlow() : ON_THE_FLOOR ? FloorShare() * lerp(0.6, 1, SkyShare()) * (IN_THE_WOOD ? FloorGlow() : 1) : Crowded(); // what grows on the floor is lit as the floor is: under cloud it stood black on it
+    builtinData.bakeDiffuseLighting *= abs(_Thickness - 0.85) < 0.02 ? FloorShare() * FloorGlow() : ON_THE_FLOOR ? FloorShare() * lerp(0.6, 1, SkyShare()) * (IN_THE_WOOD ? lerp(FloorGlow(), 1, _Overcast) : 1) : Crowded(); // no needle is sunlit under closed cloud: with their glow bushes were lime, twice as bright as the floor. What grows on the floor is lit as the floor is: under cloud it stood black on it
 }
 #define ModifyBakedDiffuseLighting DimSkyBehind
 #endif

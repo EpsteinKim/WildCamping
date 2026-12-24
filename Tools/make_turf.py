@@ -11,14 +11,15 @@ WIDE, HIGH, ROWS, TUFTS = 1.2, .3, 4, 8  # metres of one strip; four strips abov
 GREENS = [((.065, .065, .028), (.044, .090, .018), (.080, .125, .032)), ((.07, .065, .03), (.060, .104, .022), (.115, .135, .045)), ((.052, .056, .026), (.032, .070, .018), (.056, .098, .026)), ((.08, .072, .034), (.080, .108, .028), (.17, .145, .06))]
 STRAW = ((.12, .085, .045), (.24, .175, .095), (.30, .235, .14)); SEED = ((.27, .20, .11), (.36, .28, .165), (.43, .35, .215))  # ripe heads are the palest thing in a meadow
 THATCH = ((.030, .022, .013), (.085, .060, .033), (.15, .11, .062))
+BROAD = [((.05, .055, .022), (.036, .070, .013), (.055, .092, .018)), ((.05, .055, .024), (.050, .080, .022), (.074, .106, .032)), ((.08, .042, .024), (.046, .070, .014), (.095, .068, .022))]  # plantain, lady's mantle, sorrel
 
-def blade(rng, x, y, high, wide, way, bend, colour, steps):
+def blade(rng, x, y, high, wide, way, bend, colour, steps, broad=False):
     """One bent blade: points, faces of a ribbon whose flat side looks to -y, a colour per point."""
     pts, cols = [], []; p = np.array([x, y, -.01]); e = math.pi / 2; w = np.array([math.cos(way), math.sin(way) * .6, 0]); tone = rng.uniform(.75, 1.2)
     for i in range(steps + 1):
-        t = i / steps; half = wide / 2 * (1 - t ** 2.2) ** .8 + .00025; d = np.array([math.cos(e) * w[0], math.cos(e) * w[1], math.sin(e)]); s = np.array([d[2], 0, -d[0]]); s /= np.linalg.norm(s) + 1e-9
+        t = i / steps; half = wide / 2 * (max(.12 * (1 - t), math.sin(math.pi * t ** 1.25) ** 1.2) if broad else (1 - t ** 2.2) ** .8) + .00025; d = np.array([math.cos(e) * w[0], math.cos(e) * w[1], math.sin(e)]); s = np.array([d[2], 0, -d[0]]); s /= np.linalg.norm(s) + 1e-9
         k = np.array(colour[0]) * (1 - min(1, t * 3)) + np.array(colour[1]) * min(1, t * 3) if t < .5 else np.array(colour[1]) * (2 - 2 * t) + np.array(colour[2]) * (2 * t - 1)
-        for q in (-1, 1): pts.append(p + s * half * q); cols.append(np.append(k * tone * (.92 + .16 * (q > 0)), 1))
+        for q in (-1, 1): pts.append(p + s * half * q); cols.append(np.append(k * tone * ((.8 + .35 * (q > 0)) if broad else (.92 + .16 * (q > 0))), 1))
         p = p + d * high / steps; e -= bend / steps * (1 + t)
     return pts, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(steps)], cols
 
@@ -34,14 +35,20 @@ def strip(rng, kind):
         off = float(np.clip(foot.normal(0, .38), -.95, .95)); x = (int(foot.integers(TUFTS)) + .5 + off * .42) * WIDE / TUFTS; long = foot.uniform(.02, .06)
         p, g, k = blade(foot, x, foot.uniform(-.01, .03), long, foot.uniform(.0014, .003), (0 if foot.normal(off, .3) > 0 else math.pi) + foot.uniform(-.8, .8), foot.uniform(1, 2.1), THATCH, 5); rise = .004 + .075 * off * off + foot.uniform(0, .016)
         b = len(v); v += [np.array([q[0], q[1], max(-.008, q[2] + rise)]) for q in p]; f += [tuple(b + i for i in q) for q in g]; c += k
+    for tuft in ((1, 4, 6), (), (1, 6), ())[kind]:  # low broad leaves fill the turf between the grasses: of blades alone it looked sown
+        sort = BROAD[int(foot.integers(3))]
+        for i in range(9):
+            x, long, wide, way, bend = (tuft + .5 + foot.uniform(-.2, .2)) * WIDE / TUFTS, foot.uniform(.05, .095), foot.uniform(.009, .016), (0 if i % 2 else math.pi) + foot.uniform(-.7, .7), foot.uniform(.9, 1.9); y = foot.uniform(-.02, .10); lift = .010 + .06 * y / .1
+            for size, tint, front in ((wide, 1, 0), (.0013, 1.5, .0008)):  # the leaf and its midrib
+                p, g, k = blade(foot, x, y - front, long, size, way, bend, [tuple(tint * q for q in shade) for shade in sort], 12, front == 0); b = len(v); v += [q + np.array([0, 0, lift]) for q in p]; f += [tuple(b + i for i in q) for q in g]; c += k
     if kind in (1, 3):  # stalks with seeds, most of them last year's
-        for _ in range(26 if kind == 3 else 9):
+        for _ in range(34 if kind == 3 else 12):
             x = (rng.integers(TUFTS) + rng.uniform(.4, .6)) * WIDE / TUFTS; high = rng.uniform(.17, .275); lean = rng.uniform(-.35, .35); way = 0 if lean > 0 else math.pi; colour = STRAW if rng.random() < .7 else GREENS[3]
-            p, g, k = blade(rng, x, .0, high, .0019, way, abs(lean), colour, 6); b = len(v); v += p; f += [tuple(b + i for i in q) for q in g]; c += k
+            p, g, k = blade(rng, x, .0, high, .0014, way, abs(lean), colour, 6); b = len(v); v += p; f += [tuple(b + i for i in q) for q in g]; c += k
             top_ = (p[-1] + p[-2]) / 2; d = top_ - (p[-3] + p[-4]) / 2; d /= np.linalg.norm(d)
-            long = rng.uniform(.05, .075)
-            for j in range(22):  # a loose spindle, widest below its middle
-                t = j / 22; at = top_ - d * long * t; p, g, k = blade(rng, at[0], at[1] - .001, rng.uniform(.008, .013) * (.5 + 1.1 * math.sin(math.pi * min(1, t * .8 + .1))), .0032, 0 if j % 2 else math.pi, .5, SEED, 2)
+            long = rng.uniform(.045, .085); loose = rng.choice([.0012, .0045])  # a tight ear or an open one, of single thin grains: a spindle of broad ones was a stick with teeth
+            for j in range(26):
+                t = j / 26; side = 1 if j % 2 else -1; at = top_ - d * long * t; at[0] += side * rng.uniform(.3, 1) * loose * math.sin(math.pi * min(1, t * .85 + .12)); p, g, k = blade(rng, at[0], at[1] - .001, rng.uniform(.005, .009), .0016, 0 if side > 0 else math.pi, .3, SEED, 2)
                 p = [q + np.array([0, 0, at[2] + .01]) for q in p]; b = len(v); v += p; f += [tuple(b + i for i in q) for q in g]; c += k
     return v, f, c
 
@@ -104,13 +111,25 @@ class Patch:
 
 SORTS = ((0, 0, 0, 2), (1, 3, 1, 3), (1, 3, 2, 3))
 shown = []
+def meadow(rng, k, count):
+    """Where each card stands, which way it turns, how tall it is and how far it leans. Grass stands in heaps of all sizes that lean apart, with low blades between: spaced evenly it looked planted."""
+    land = np.random.default_rng(k + 71)  # the same heaps at every level, so that none jumps
+    heaps = [(land.uniform(-.85, .85, 2), land.lognormal(-.25, .75)) for _ in range(30)]; heaps = [(c, min(w, 3.2)) for c, w in heaps if np.hypot(*c) < .88]; share = np.array([w for _, w in heaps]); share /= share.sum(); cards = []
+    while len(cards) < count:
+        if len(cards) % 5 < 3:
+            c, w = heaps[rng.choice(len(heaps), p=share)]; wide = .045 + .06 * math.sqrt(w); d = rng.normal(0, wide, 2); q = c + d; out = np.hypot(*d) / wide
+            card = (q, math.atan2(d[1], d[0]) - math.pi / 2 + rng.normal(0, .5), rng.uniform(.6, 1.05) * (.72 + .16 * min(w, 2.4)) * (1.1 - .15 * min(out, 2)), .11 * min(out, 2) + rng.uniform(-.03, .05))
+        else: q = rng.uniform(-.95, .95, 2); card = (q, rng.uniform(0, math.tau), rng.uniform(.35, .72), rng.uniform(-.24, .24))
+        if np.hypot(*q) < .97: cards.append(card)
+    return cards
 for k, sort in enumerate(SORTS):
     lods = []
-    for level, (count, wide) in enumerate((((30, .15), (12, .15), (5, .3)) if k == 2 else ((200, .15), (60, .30), (16, .6)))):
+    for level, (count, wide) in enumerate((((30, .15), (12, .15), (5, .3)) if k == 2 else ((194, .15), (60, .30), (16, .6)))):
         rng = np.random.default_rng(k * 10 + 3); p = Patch(); spots = []
-        while len(spots) < count:  # a patch lies even to its rim, or a meadow of them is a row of heaps; a tuft crowds in the middle
-            q = rng.normal(0, .14, 2) if k == 2 else rng.uniform(-.95, .95, 2)
-            if np.hypot(*q) < (.34 if k == 2 else .95) and all(np.hypot(*(q - s)) > (.1 if k == 2 else .5) / math.sqrt(count) for s in spots): spots.append(q)
+        while k == 2 and len(spots) < count:  # a tuft crowds in the middle
+            q = rng.normal(0, .14, 2)
+            if np.hypot(*q) < .34 and all(np.hypot(*(q - s)) > .1 / math.sqrt(count) for s in spots): spots.append(q)
+        for i, (q, turn, grow, lean) in enumerate(meadow(rng, k, count) if k < 2 else ()): p.card(rng, q, turn, wide, sort[i % 4], grow, lean, None)
         for i, q in enumerate(spots): r = np.hypot(*q); p.card(rng, q, rng.uniform(0, math.tau), wide, sort[i % 4], rng.uniform(.45, 1.15) * (1 - .3 * r), rng.uniform(-.24, .24), None)
         lods.append(p.make(f'grass_{k}_LOD{level}')); print('CARDS', k, level, f'{p.was:.2f} -> {p.now:.2f} m2, holes {1 - p.leaf / p.was:.0%} -> {1 - p.leaf / p.now:.0%}')
     bpy.ops.object.select_all(action='DESELECT')

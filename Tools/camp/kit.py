@@ -148,6 +148,11 @@ def bake(low, high, name, size, reach=.02, kinds=('NORMAL', 'AO'), samples=48):
     for w in was: low.data.materials.append(w)
     return made
 
+def hearth_floor(x, y):
+    """The ashes of the hearth over the ground under them: a low heap in the middle, banked against the feet of the stones, run out to nothing between them."""
+    a = np.arctan2(y, x); d = np.hypot(x, y); r = d + .022 * np.sin(3 * a + 1) + .012 * np.sin(5 * a); bank = .012 * (1 + .5 * np.sin(4 * a + 2) + .3 * np.sin(9 * a)) * ease(.30, .42, r)
+    h = .034 * (1 - (d / .5) ** 2) + .012 * np.exp(-(r / .15) ** 2) + bank + .004 * np.array([perlin.noise(Vector((p * 9, q * 9, 2))) for p, q in zip(np.ravel(x), np.ravel(y))]).reshape(np.shape(x)); t = ease(.43, .60, r); return h * (1 - t) + .005 * t
+
 # ---------------------------------------------------------------- a look at it
 def dress(tints={}, folder=None):
     """Every material with its pictures as Unity will show them. tints: name to (colour picture, linear tint, smoothness)."""

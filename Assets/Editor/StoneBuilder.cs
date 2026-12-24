@@ -54,8 +54,8 @@ public static class StoneBuilder
             var foot = CampBuilder.OnGround(at + level * new Vector3(side * 0.185f, 0, 0.1f));
             var mesh = rock.GetComponentInChildren<MeshFilter>();
             var size = mesh.sharedMesh.bounds.size;
-            float flat = 0.13f / Mathf.Max(size.x, size.z);
-            rock.localScale = new Vector3(flat, (top - foot.y + 0.04f) / size.y, flat);
+            float flat = 0.17f / Mathf.Max(size.x, size.z);
+            rock.localScale = new Vector3(flat, (top - foot.y + 0.12f) / size.y, flat);
             rock.SetPositionAndRotation(foot, Quaternion.Euler(0, 70 * side, 0));
             rock.position += Vector3.up * (top - mesh.sharedMesh.vertices.Max(v => mesh.transform.TransformPoint(v).y));
         }

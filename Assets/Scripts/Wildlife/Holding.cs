@@ -325,7 +325,7 @@ public class Holding : Creature
         float hides = Wary.Unseen(Surface(g), Coloured(g));
         rate *= hides;
         if (hides < 0.65f && f.alarm < Wary.Uneasy && w.pace > 0.6f && Flat(f.at, w.Feet) < 5 && f.Seen)
-            Hint.Once(Coloured(g) > 0.3f ? "spate hides" : "ripple hides", Coloured(g) > 0.3f ? "흙탕물에서는 물고기가 가까이 가도 사람을 잘 못 본다" : "바람에 물결이 일면 물고기가 사람을 잘 못 본다. 다가가기 좋은 때다");
+            Hint.Lore(Coloured(g) > 0.3f ? "spate hides" : "ripple hides", Coloured(g) > 0.3f ? "흙탕물에서는 물고기가 가까이 가도 사람을 잘 못 본다" : "바람에 물결이 일면 물고기가 사람을 잘 못 본다. 다가가기 좋은 때다");
         // A hooked fish thrashing close by frightens the rest, unless they are of its own shoal: those come after it to see.
         if (angler.Sim?.Fish == FishState.Hooked && Flat(f.at, angler.Sim.FishPosition) < 4 && Follows(g) == null) rate += 1.5f;
         // What a line or a lure has brought to 1 must not calm down before it is acted on.
@@ -396,7 +396,7 @@ public class Holding : Creature
             if (Flat(hooked, w.Feet) > 3.5f && g.level - w.GroundAt(to) > 0.4f)
             {
                 Swim(g, f, to, 0.9f, dt, false); // up or down to where the hooked one is, as followers do
-                if (f.Seen && Flat(f.at, w.Feet) < 12) Hint.Once("followers", "걸린 물고기를 다른 물고기들이 따라왔다. 무리가 모여 있는 곳이다");
+                if (f.Seen && Flat(f.at, w.Feet) < 12) Hint.Lore("followers", "걸린 물고기를 다른 물고기들이 따라왔다. 무리가 모여 있는 곳이다");
                 return;
             }
         }
@@ -424,7 +424,7 @@ public class Holding : Creature
                         var top = lie + f.take;
                         if (g.level - top.y < 0.3f) w.Get<Rings>().Drop(new Vector3(top.x, g.level, top.z), 0.45f, 0.25f);
                         if (f.Seen) Glow.Note("먹는 고기", f.at, 0.4f, 3);
-                        if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Once("nymphing", "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그 물길로 미끼나, 플라이 낚싯대에 휠로 고른 님프를 흘려 보세요");
+                        if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Lore("nymphing", "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그 위쪽에서 미끼를 흘려 보세요");
                     }
                 }
                 f.at = Vector3.MoveTowards(f.at, p, (f.taking > 0 ? 1.6f : 0.25f) * dt);
@@ -449,13 +449,13 @@ public class Holding : Creature
                 {
                     (f.feed, f.taking, f.roll) = (Random.Range(8f, 20f), Random.Range(0.8f, 1.5f), 0.6f);
                     if (f.Seen) Glow.Note("먹는 고기", f.at, 0.4f, 3);
-                    if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Once("grubbing", "바닥을 쪼며 번쩍이는 물고기는 먹이를 찾고 있다. 미끼를 바닥 가까이 두어 보세요");
+                    if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Lore("grubbing", "바닥을 쪼며 번쩍이는 물고기는 먹이를 찾고 있다. 미끼를 바닥 가까이 두어 보세요");
                 }
                 if (Flat(f.at, f.goal) < 0.4f || f.time < -40) { f.goal = Station(g, f, false); f.time = 0; if (Random.value < 0.3f) f.roll = 1; }
                 // The second keeps beside the first.
                 var goal = g.fish[0] != f && g.fish[0].doing == Doing.Idle ? g.fish[0].at - g.fish[0].way * 0.5f + Vector3.Cross(Vector3.up, g.fish[0].way) * 0.55f : f.goal;
                 Swim(g, f, goal, ((g.rests ? 0.12f : 0.3f) + 0.1f * Wave(f.seed, w.Now * 0.2f)) * (1 - 0.5f * ColdNow), dt);
-                if (ColdNow > 0.5f && f.Seen && Flat(f.at, w.Feet) < 12) Hint.Once("cold morning", "추운 아침이라 물고기가 깊이 가라앉아 굼뜨다. 해가 들면 올라온다");
+                if (ColdNow > 0.5f && f.Seen && Flat(f.at, w.Feet) < 12) Hint.Lore("cold morning", "추운 아침이라 물고기가 깊이 가라앉아 굼뜨다. 해가 들면 올라온다");
                 break;
         }
     }
@@ -528,7 +528,7 @@ public class Holding : Creature
         w.Get<Rings>().Drop(tail, Random.Range(0.3f, 0.5f), 0.3f);
         if (Random.value < 0.35f) FishWater.Say(FishWater.Mark.Dip, tail, f.kg, 0.3f); // now and then the tail slaps the surface softly; heard only from close by
         if (f.tailUp > 0) Glow.Note("꼬리 내민 고기", tail, 0.5f, 4);
-        if (f.tailUp > 0 && Flat(f.at, w.Feet) < 25 && w.InView(tail, 1)) Hint.Once("tailing", "얕은 곳에서 꼬리가 물 밖으로 들락거리면 바닥을 뒤지는 붕어나 잉어다. 그 바로 앞에 미끼를 살며시 놓아 보세요");
+        if (f.tailUp > 0 && Flat(f.at, w.Feet) < 25 && w.InView(tail, 1)) Hint.Lore("tailing", "물 밖으로 들락거리는 꼬리는 바닥을 뒤지는 붕어나 잉어다. 그 앞에 미끼를 살며시 놓아 보세요");
         return true;
     }
 
@@ -588,7 +588,7 @@ public class Holding : Creature
         if (!any) return;
         float before = Remembers(g);
         Memory.Add(g.home, Save.Clock(), 0.45f);
-        if (before > 0.3f) Hint.Once("fish remember", "이곳 물고기들은 아까 일을 기억한다. 오늘은 쉽게 다가오지 않는다");
+        if (before > 0.3f) Hint.Lore("fish remember", "이곳 물고기들은 아까 일을 기억한다. 오늘은 쉽게 다가오지 않는다");
         g.back = w.Now + Random.Range(70f, 160f) * (1 + before); // and stay away longer where they remember
         Wildlife.Say(WildSound.FishBolt, g.home, 0.5f);
         // A boil where they stood.

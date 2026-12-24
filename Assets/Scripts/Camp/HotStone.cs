@@ -291,10 +291,21 @@ public class HotStone : Chore
     Vector3 Middle(Shown s, int i) => s.bodies[i].TransformPoint(s.middle);
     static void Set(Shown s, int i, Vector3 middle, Quaternion turn) => s.bodies[i].SetPositionAndRotation(middle - turn * (s.middle * s.size), turn);
 
-    /// The fingers come over it from the near side and take it at its right end.
-    void Pinch(Shown s, Vector3 middle, Quaternion frame, float closed)
+    /// The hand comes round from the player's side to the right, a little from above: straight from the player the sleeve lay over the piece.
+    static readonly Quaternion Grasp = Quaternion.Euler(0, 45, 0) * Quaternion.Euler(0, 0, 25) * Quaternion.Euler(15, 0, 0);
+    /// The elbow beside the hand and a little towards the player, over the stone; and before the mouth, below it to the right.
+    static readonly Vector3 Beside = new(0.7f, 0.3f, -0.65f), Below = new(0.62f, -0.6f, -0.5f);
+    /// Before the mouth a piece shows its face, in degrees about its length, and its free end points up to the left.
+    const float Lie = -75, Rolled = -20;
+
+    /// The fingers come over it from the right and take it at its right end. `raised`: how far it is up before the mouth.
+    void Pinch(Shown s, Vector3 middle, Quaternion frame, float closed, float raised = 0)
     {
-        if (!pinches.TryGetValue(s.round, out var hold)) pinches[s.round] = hold = new HandHold(tip, new Vector3(0, 0.62f * s.round + 0.011f, 0), Vector3.left, new Vector3(0, 0.93f, 0.37f), s.round, 0.03f);
+        if (!pinches.TryGetValue(s.round, out var hold)) pinches[s.round] = hold = new HandHold(tip, new Vector3(0, 0.3f * s.round + 0.011f, 0), Grasp * Vector3.back, Grasp * Vector3.up, s.round, 0.03f);
+        // Lifted, the fingers slide to its two faces, the thumb on the near one, so that it is seen whole.
+        if (raised > 0 && !s.piece.whole && hold.Regrip.to == null) hold.Regrip.to = HandHold.Pinch(tip, Vector3.zero, Vector3.left, Quaternion.Euler(Lie + 12, 0, 0) * Vector3.up, Grips.Knob);
+        hold.Regrip.t = s.piece.whole ? 0 : raised;
+        hold.Elbow = Vector3.Slerp(slab.rotation * Beside, Quaternion.Euler(0, eye.eulerAngles.y, 0) * Below, raised);
         tip.SetPositionAndRotation(middle + frame * Vector3.right * s.far + Vector3.up * (0.22f * (1 - closed) + (s.bodies.Length > 1 ? 0.009f : 0)), frame); // in from above, not through the stone
         hold.Closed = closed;
         if (closed > 0) camper.Held[1] = hold;
@@ -350,7 +361,7 @@ public class HotStone : Chore
         }
         // The hand stays above while it falls, opens and draws back from the heat. It rolls in the fingers: turned with it, the elbow swung over the fire.
         float off = Ease(let, end, u);
-        Pinch(s, to + Vector3.up * (high + 0.05f * off), slab.rotation * Quaternion.Euler(-12 * Ease(0.7f, let, u) * (1 - off), 0, 0), Closed(s, i, Ease(0, held, u), off));
+        Pinch(s, to + Vector3.up * (high + 0.05f * off), slab.rotation * Quaternion.Euler(35 * Ease(0.7f, let, u) * (1 - off), 0, 0), Closed(s, i, Ease(0, held, u), off));
         if (!done && u >= fell)
         {
             done = true;
@@ -373,16 +384,16 @@ public class HotStone : Chore
         // The end that is bitten next lies before the mouth.
         float length = s.far * 2, next = s.piece.whole ? Mathf.Lerp(Mathf.Lerp(0.12f, -0.2f, Ease(0.8f, 1.2f, along)), 0, Ease(1.8f, 2.2f, along)) : slices ? 0.1f : Mathf.Lerp(0.36f, -0.3f, along / 3);
         var before = yaw * Quaternion.Euler(Mathf.DeltaAngle(0, eye.eulerAngles.x) * 0.6f, 0, 0);
-        var at = eye.position + before * Vector3.Lerp(new Vector3(0.02f, -0.15f, 0.4f), new Vector3(next * length, -0.125f, 0.27f), t < blown ? 0 : Mathf.Lerp(0.35f, 1, near));
+        var at = eye.position + before * Vector3.Lerp(new Vector3(0.02f, -0.15f, 0.4f), Quaternion.Euler(0, 0, Rolled) * Vector3.right * (next * length) + new Vector3(0, -0.125f, 0.27f), t < blown ? 0 : Mathf.Lerp(0.35f, 1, near));
         // Too hot to bite at once: it is held off and blown on.
         float breath = first ? Ease(up + 0.1f, up + 0.35f, t) * (1 - Ease(blown - 0.25f, blown, t)) : 0;
         if (breath > 0.5f && !done) { done = true; steam.transform.position = at; steam.Emit(10); }
         float down = s.piece.whole ? Ease(end + 0.35f, gone, t) : 0; // only bones are left to put down
         at += Vector3.down * (0.5f * down) + before * Vector3.forward * (0.02f * breath);
-        var lie = Quaternion.AngleAxis(s.piece.whole ? Mathf.Lerp(140, -40, Ease(1.75f, 2.1f, along)) : -35, Vector3.right) * s.rest;
+        var lie = Quaternion.AngleAxis(s.piece.whole ? Mathf.Lerp(140, -40, Ease(1.75f, 2.1f, along)) : Lie, Vector3.right) * s.rest;
         var middle = Vector3.Lerp(start.position, at, raised) + Vector3.up * (0.06f * Mathf.Sin(Mathf.PI * raised));
-        if (s.bodies[i].gameObject.activeSelf) Set(s, i, middle, Quaternion.Slerp(start.rotation, before * lie, raised));
-        Pinch(s, middle, Quaternion.Slerp(slab.rotation, before * Quaternion.Euler(-12, 0, 0), raised), Ease(0, held, t) * (1 - (s.piece.whole ? 0 : Ease(end - 0.3f, gone, t))));
+        if (s.bodies[i].gameObject.activeSelf) Set(s, i, middle, Quaternion.Slerp(start.rotation, before * Quaternion.Euler(0, 0, Rolled) * lie, raised)); // its free end up, for the hand has it from below
+        Pinch(s, middle, Quaternion.Slerp(slab.rotation, before * Quaternion.Euler(-12, 0, Rolled), raised), Ease(0, held, t) * (1 - (s.piece.whole ? 0 : Ease(end - 0.3f, gone, t))), raised);
         if (t > blown) camper.Nod(near);
         if (t < gone) return;
         s.bodies[i].gameObject.SetActive(false);

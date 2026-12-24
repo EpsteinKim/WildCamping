@@ -74,6 +74,11 @@ What did not:
 - Painted planks with clean brown ribs give a boat away at once: what is riveted together was painted together.
 - After a run read that every file was exported ("BOAT oar"): a comment put into the middle of a line had swallowed the oar's export for three rounds.
 
+- **Litter is laid, not painted** (Tools/make_ash.py): 74,000 curled flakes, char shards and crumbs strewn in Blender and baked from above onto 1,060 triangles read as ash; five rounds of painted noise had read as cement. Its edge is a cut-out thinning to grains, for a bed that ends in a line looks like a plate.
+- **A normal picture made half as large loses a third of its slopes:** multiply x and y by 1.5 before writing it.
+- **Soot sits only on the side that sees the fire.** With the whole stone dark the ring looked like charred stumps; pale and different outsides made stones of them.
+- **What lies on another thing needs two bearings, one on each side of its middle,** and slides when steeper than about 30 degrees (Campfire.Lie); else logs hang in the air as soon as the flames are gone.
+
 ## Rocks and cliffs (2026-12-23)
 - A black "hole" in a stone is usually not a hole: a triplanar weight `max(0, a - min(a) - 0.1)` is nothing at all where a face looks along no axis, and 0/0 is drawn black. Keep it above 0.001 (Stone.hlsl).
 - Scans of cliffs are open sheets. Draw their open edges back into the hill (Tools/make_cliff_back.py): boundary loops, a dozen rows, noise that is nothing at the edge itself. No picture from the front shows the fault; look from the side and from above.

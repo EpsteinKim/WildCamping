@@ -8,6 +8,8 @@ public class HandHold
     public float Closed = 1;
     /// Degrees a fist may be turned about the bar, towards where the elbow hangs.
     public float Turns;
+    /// Where the elbow lies from the wrist, in the world, for work that the sleeve would hide; without it the elbow goes where people's usually does.
+    public Vector3? Elbow;
     /// Another hold of the same thing, and how far the hand is on its way to it.
     public (HandHold to, float t) Regrip;
     public Vector3 Middle => on.TransformPoint(at);

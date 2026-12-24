@@ -25,7 +25,7 @@ public class Sleeper : Chore
     public override string Offer(CampSpot spot) => act switch
     {
         // Out of the way of the sky after a while; any key or the wheel brings it back.
-        Act.Lie when told > 0 => $"{nap.Until}에 깨기   E  눈 감기   휠  다른 때   A D  돌아눕기   W  일어나기",
+        Act.Lie when told > 0 => $"E  {nap.Until}까지 자기   휠  깰 때 바꾸기   A D  돌아눕기   W  일어나기",
         Act.None when Is(spot, CampSpot.Kind.Bed) && !camper.Seated => "E  눕기",
         _ => "",
     };

@@ -108,7 +108,7 @@ public class Forage : Chore
                 f.jumps++;
                 f.body.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(to - f.at, Vector3.up));
                 Touched?.Invoke(f.food, f.at);
-                if (f.jumps == 1) Hint.Once("hopper", "메뚜기는 뛰어가면 달아납니다. 천천히 다가가 한 걸음 앞에서 멈추고 E로 잡으세요");
+                if (f.jumps == 1) Hint.Lore("hopper", "메뚜기는 뛰어가면 달아납니다. 천천히 다가가 한 걸음 앞에서 멈추고 E로 잡으세요");
                 return;
             }
     }

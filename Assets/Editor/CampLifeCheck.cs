@@ -219,6 +219,10 @@ public static class CampLifeCheck
     /// Cooking from the player's eye with what the game says under each picture (LIFE SHOT lines): the hot stone and the stew, noon and night,
     /// five pictures a run (A, then B; B plays A again without drawing it).
     public static void StoneNoonA() { at = 12; Stone(0); }
+    static float stoneKg = 0.7f; // over Platter.Whole: two chunks
+    public static void StoneWholeNoonA() { at = 12; stoneKg = 0.4f; Stone(0); }
+    public static void StoneWholeNoonB() { at = 12; stoneKg = 0.4f; Stone(1); }
+    public static void StoneWholeNightB() { at = 21.5; stoneKg = 0.4f; Stone(1); }
     /// Grey, to see the size before the pieces are made: two chunks of a 40 cm trout cut across and two of a 32 cm crucian on the laid stone,
     /// on their flank, and a whole 35 cm trout (0.5 kg) beside them, from the kneeling eye.
     public static void ChunkSizes()
@@ -286,7 +290,7 @@ public static class CampLifeCheck
     static void Stone(int part)
     {
         Open();
-        camper.GiveFish(0.7f);
+        camper.GiveFish(stoneKg);
         Burn();
         var stone = player.GetComponent<HotStone>();
         var mid = stone.laid.position;

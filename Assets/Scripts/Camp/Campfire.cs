@@ -312,7 +312,8 @@ public class Campfire : MonoBehaviour
         glow.enabled = candela > 2;
         glow.intensity = candela;
         bool grilling = clock < grillUntil;
-        glow.colorTemperature = grilling ? 1850 : Mathf.Lerp(1900, 2200, flames); // embers and flame; while grilling the coals give the light
+        // Embers and flame; while grilling the coals give the light. Real ones have 1500 to 2000 K, but an eye by the fire takes about half of that for white: at 2200 K all stones were one orange.
+        glow.colorTemperature = Mathf.MoveTowards(glow.colorTemperature, grilling ? 1850 : Mathf.Lerp(2200, 2900, flames), 1500 * dt);
         Lit = candela;
         // Under a hung pot the flames' light stays under its bottom, or it would light the water inside from within (Pot sets _HungPot).
         var pot = Shader.GetGlobalVector(HungPotId);

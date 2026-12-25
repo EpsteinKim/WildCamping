@@ -1041,7 +1041,7 @@ public static class PlacesBuilder
             return new[] { StreamBuilder.Put(sign, "signpost", mesh, skin, level < 2) };
         }
         StreamBuilder.Levels(sign, (0.25f, Look(0)), (0.08f, Look(1)), (0.01f, Look(2)));
-        // Wedged with three stones as large as a fist or two, more than half of each in the earth, as in ground too stony to dig deep. Chips of slate stood on edge there or hung in the air.
+        // Wedged with three stones as large as a fist or two, half of each in the earth, as in ground too stony to dig deep. Chips of slate stood on edge there or hung in the air.
         for (int i = 0; i < 3; i++)
         {
             float turn = (girth + i * 120 + Any(-25, 25)) * Mathf.Deg2Rad, wide = Any(0.12f, 0.19f);
@@ -1050,7 +1050,7 @@ public static class PlacesBuilder
             stone.transform.localScale *= wide / Mathf.Max(bounds.x, bounds.z);
             stone.transform.SetPositionAndRotation(On(at + new Vector2(Mathf.Sin(turn), Mathf.Cos(turn)) * (0.05f + wide / 2)), Quaternion.Euler(Any(-12, 12), Any(0, 360), Any(-12, 12)));
             bounds = stone.GetComponentInChildren<MeshRenderer>().bounds.size;
-            stone.transform.position += Vector3.up * (On(at).y + 0.4f * bounds.y - stone.GetComponentInChildren<MeshRenderer>().bounds.max.y);
+            stone.transform.position += Vector3.up * (On(at).y + 0.025f + 0.55f * bounds.y - stone.GetComponentInChildren<MeshRenderer>().bounds.max.y);
             foreach (var c in stone.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
         }
         foreach (var m in models) Object.DestroyImmediate(m);

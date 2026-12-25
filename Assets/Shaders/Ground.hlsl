@@ -264,7 +264,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         UNITY_BRANCH if (scree < 1)
         {
             looks[3] = Flat(_Splat3, _Normal3, _Mask3, 3, min(soilLevel, 1), bent, dx, dy);
-            looks[3].colour *= _DiffuseRemapScale3.rgb * 0.75; // or patches of gravel in the turf shine like snow
+            looks[3].colour *= _DiffuseRemapScale3.rgb * lerp(0.75, 0.5, saturate((p.y - 8) / 6)); // or patches of gravel in the turf shine like snow
         }
         UNITY_BRANCH if (scree > 0)
         {
@@ -323,7 +323,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         // What breaks off a wall lies at its foot as steep as it can, some 35 degrees, and from afar it is one even grey.
         float talus = smoothstep(-0.03, 0.03, n.y - 0.78 + (0.8 - open) * 0.3 + (0.5 - crag.mask.b) * 0.14 + (near.g - 0.5) * 0.1); // highest up in the gullies
         crag.colour = lerp(crag.colour, (1.5 + 0.3 * (near.a - 0.5)) * lerp(0.5 * runs, 1, smoothstep(250, 550, p.y)), talus); crag.slope *= 1 - 0.85 * talus; crag.mask.g = lerp(crag.mask.g, 1, talus);
-        crag.colour *= lerp(1, lerp(float3(0.6, 0.63, 0.57), 0.82, _LightNet), smoothstep(550, 250, p.y) * smoothstep(80, 160, away)); // nor do the valley's walls shine down on the meadows
+        float slab = smoothstep(0.5, 0.7, n.y) * smoothstep(550, 250, p.y); // what leans back at the head of the meadow meets the sun full on and shows its beds squeezed: it was birch bark
+        crag.colour = lerp(crag.colour, 1, 0.4 * slab); crag.slope *= 1 - 0.3 * slab;
+        crag.colour *= lerp(1, lerp(float3(0.6, 0.63, 0.57), 0.82, _LightNet) * lerp(1, 0.72, slab), smoothstep(550, 250, p.y) * smoothstep(80, 160, away)); // nor do the valley's walls shine down on the meadows
         crag.colour = lerp(crag.colour, 1, 0.4 * lies); crag.mask.g = lerp(crag.mask.g, 1, 0.4 * lies); // its upright cracks ran down the humps like fur
         looks[2] = Afar(looks[2], crag, SAMPLE_TEXTURE2D_LOD(_Splat2, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale2.rgb, away, 3);
         looks[4] = Afar(looks[4], crag, SAMPLE_TEXTURE2D_LOD(_Splat5, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale5.rgb * lift, away, 3);

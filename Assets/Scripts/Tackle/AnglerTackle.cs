@@ -1669,7 +1669,7 @@ public partial class Angler
         if (Keeping && !seen) return;
         if (fish.gameObject.activeSelf != seen && Sim.Fish == FishState.None) fish.gameObject.SetActive(seen);
         if (!seen) return;
-        fish.Veil(0, 0, 9, Way == Tackle.Fly && !Nymph ? 0.5f : 0); // close under the top in the full light, olive silver over the dark bed: as dark as the bed, or darker, it was not to be found, and from 0.9 on, its flank to the sun, a pale scrap
+        fish.Veil(0, 0, 9, Way == Tackle.Fly && !Nymph ? -0.8f : 0); // from above a trout is its dark back, by day and in the evening: brighter than the bed (0.5 to 1.3 tried) it was a pale scrap. Over dark stones its shadow and the ring tell it
         if (chase != null) { leaving = chase.At; way = chase.Velocity; fish.Swim(chase.At, chase.State == ChaseState.Taken ? 0.8f : 0.15f, dt); return; }
         // Off and down until it cannot be made out any more.
         way = Vector3.Lerp(way, (leaving - eye.position).normalized * 2.2f + Vector3.down * 0.8f, 1 - Mathf.Exp(-5 * dt));

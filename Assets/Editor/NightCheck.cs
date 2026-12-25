@@ -64,6 +64,47 @@ public static class NightCheck
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The tackle some 12 m out at 21:00 and 01:00 under a full moon and a new one, looked at towards the moon as far as the shore lets one.
+    public static void FullFloat() => ByMoon(Tackle.Float);
+    public static void FullLure() => ByMoon(Tackle.Lure);
+    public static void FullFly() => ByMoon(Tackle.Fly);
+
+    static void ByMoon(Tackle way)
+    {
+        Open($"full-{way}", 21, m => m > 0.93f, fires: false);
+        var day = Object.FindAnyObjectByType<Day>();
+        angler.TakeUp(way, true);
+        var line = (FlyLine)typeof(Angler).GetField("cast", Own).GetValue(angler);
+        void Wait(float seconds) { for (float t = 0; t < seconds; t += Dt) { angler.Tick(Dt); hands.Draw(Dt); } }
+        Wait(2.5f); // the rod taken up, or the first fly falls at one's feet
+        foreach (bool full in new[] { true, false })
+            foreach (int hour in new[] { 21, 25 })
+            {
+                double clock = When(hour, m => full ? m > 0.93f : m < 0.05f, false);
+                moment = $"full-{way}-{hour % 24:00}00-{(full ? "full" : "new")}";
+                Save.Clock = () => clock;
+                day.Show(clock);
+                var moon = -day.moon.transform.forward;
+                float yaw = -90 + (full ? Mathf.Clamp(Mathf.DeltaAngle(-90, Mathf.Atan2(moon.x, moon.z) * Mathf.Rad2Deg), -55, 40) : 0);
+                Call(angler, "NewRig");
+                var p = shore; p.y = Ground(p);
+                Stand(p, yaw, 10);
+                if (way == Tackle.Fly)
+                {
+                    for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; float t = 0; for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += Dt) Wait(Dt / 2); }
+                    angler.Hold = false; Wait(3);
+                }
+                else Cast(12, yaw);
+                if (way == Tackle.Lure) { angler.Reel = true; Wait(1.5f); angler.Reel = false; }
+                var bait = way == Tackle.Fly ? line.Fly : angler.Sim.FloatPosition;
+                Debug.Log($"NIGHT {moment}: moon {Mathf.Asin(moon.y) * Mathf.Rad2Deg:0} degrees up at {Mathf.Atan2(moon.x, moon.z) * Mathf.Rad2Deg:0}, seen towards {yaw:0}, {way} {Vector3.Distance(bait, cam.transform.position):0.0} m off at {cam.WorldToViewportPoint(bait)}");
+                day.Show(clock);
+                HandsCheck.Settle(cam, player);
+                Shot("shore");
+            }
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
     /// Float and line before a bed of reeds, the float 13 and 19 m off.
     public static void Reeds()
     {

@@ -40,7 +40,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     UNITY_BRANCH if (_Wetness > 0 && !bedding)
     {
         float wet = Wet(GetAbsolutePositionWS(posInput.positionWS));
-        if (abs(_Thickness) < 0.02) surfaceData.baseColor *= lerp(1, 0.42, wet * (1 - night)); // the ways' pale cairns, white in all the grey
+        if (abs(_Thickness) < 0.02) surfaceData.baseColor *= lerp(1, 0.62, wet * (1 - night)); // the ways' cairns, white in all the grey
         if (abs(_Thickness - 2) < 0.1) surfaceData.baseColor *= lerp(1, 0.6, wet); // the ash (CampBuilder): powder drinks more than anything, wet it is nearly as dark as wet gravel
         float aslant = Pow4(1 - saturate(dot(surfaceData.normalWS, V)));
         if (drinks)
@@ -93,7 +93,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // The blanket on its rope: from dawn to dusk the sky's light is raised two- and threefold (Day.cs), and in the shade it glowed red, brighter than anything round it. OpenNight takes back only what is over 2.2; this the rest, down to noon's.
     builtinData.bakeDiffuseLighting *= OpenNight(1) * clamp(1.3 / max(_IndirectDiffuseLightingMultiplier, 0.01), 0.59, 1);
 #else
-    if (abs(_Thickness - 0.35) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(0.7); // the tent: mint white by all the raised sky. A little less than the rest, for one must find it
+    if (abs(_Thickness - 0.35) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(0.5); // the tent: mint white by all the raised sky. A little less than the rest, for one must find it
 #endif
     if (_Thickness < 0.1) builtinData.bakeDiffuseLighting *= _Thickness < -0.5 ? SkyShare() : pow(SkyShare(), lerp(1, 0.5, night));
     UNITY_BRANCH if (abs(_Thickness) < 0.02 && night < 1) builtinData.bakeDiffuseLighting *= lerp(1, Crowded(), Among(GetAbsolutePositionWS(posInput.positionWS).xz, 1).y * (1 - night)); // under firs no more of the sky than the trunks get

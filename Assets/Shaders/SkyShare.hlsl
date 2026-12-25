@@ -12,8 +12,8 @@ float FloorShare() { return pow(SkyShare(), 0.35 * saturate((16.1 - _IndirectDif
 #define IN_THE_WOOD (abs(_Thickness - 0.715) < 0.004)
 // By little light the eye loses colour first: leaves and moss stood out deep green against grey trunks after sunset and by the moon.
 float3 ByNight(float3 colour) { return lerp(colour, dot(colour, float3(0.21, 0.72, 0.07)) * float3(0.98, 1, 0.98), 0.6 * (1 - SkyShare())) * lerp(0.85, 1, SkyShare()); }
-// Under closed cloud and with the moon down less is taken, as from grass (FloorShare): the ground must still be read.
-float Taken(float part) { return pow(SkyShare(), part * lerp(0.4, 1, saturate((16.1 - _IndirectDiffuseLightingMultiplier) / 7))); }
+// The same by any night: at new moon, when the sky is raised most, less than half was taken, and boulders, shingle and paths lay there white, as if a lamp stood over them.
+float Taken(float part) { return pow(SkyShare(), part); }
 // For what lies bare under the open sky, gravel and loose stones: with all the raised light they shone pinkish white, four stops over the grass and brighter than all but the sky.
 // Multiplies the sky's light alone, so that fire and lantern colour them as before. After sunset that light is blue; HDRP's twilight is brown.
 float3 OpenNight(float part) { return Taken(part) * lerp(float3(0.86, 1, 1.09), 1, SkyShare()); }

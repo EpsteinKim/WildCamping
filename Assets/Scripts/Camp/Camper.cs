@@ -84,6 +84,7 @@ public class Camper : MonoBehaviour
     readonly Queue<(float kg, string kind)> bag = new();
     CookingSim rested; // the next fish of the bag, when it was put down half roasted: it goes on from there
     FishBend bend = new();
+    static readonly int DimId = Shader.PropertyToID("_Dim");
     bool wisps; // the fish on the stick's form as it cooks
     OnStick roast;
     Chore[] chores = Array.Empty<Chore>();
@@ -103,7 +104,7 @@ public class Camper : MonoBehaviour
     Vector3 stoodAt, satAt;
     Vector3 seatedEye, leaned; // leaned: how far the eye has come forward over the knees while roasting, in the world
     float lean;
-    float spin, spinSpeed, reach, meal = -1, sit, sizzle, holdAge, turnTo, pitchTo;
+    float spin, spinSpeed, reach, meal = -1, sit, sizzle, holdAge, swayed, turnTo, pitchTo;
     float lift; // metres the wheel has raised the fish over the raked coals, or lowered it
     bool beyond; // the stick does not reach the coals from here
     float stroke = 0.35f; // of the wrist, as it turns the stick: 0 to 0.7 over with it, then back
@@ -464,6 +465,7 @@ public class Camper : MonoBehaviour
     void Roast(float dt, bool turn, float push, bool atFire)
     {
         holdAge += dt;
+        swayed += dt;
         if (turn && !turning && meal < 0) { Turned?.Invoke(); if ((downLeft ? Cooking.Left : Cooking.Right).Cooked > 0.56f) Hint.First("turn by eye"); }
         turning = turn;
         spinSpeed += ((turn && meal < 0 ? 130 : 0) - spinSpeed) * (1 - Mathf.Exp(-7 * dt));
@@ -551,6 +553,11 @@ public class Camper : MonoBehaviour
         at = Vector3.Lerp(at, drawnAt, keep);
         hand = Quaternion.Slerp(hand, drawnHand, keep);
         roll = Quaternion.Slerp(roll, drawnRoll, keep);
+        // A stick held out is never dead still: breath lifts the fist a little, and the far end wanders with the arm. The heat above does not know of it.
+        float tires = keep * Mathf.Clamp01(holdAge - 1);
+        var sway = Quaternion.Euler(new Vector3(Mathf.PerlinNoise(0.7f * swayed, 5) - 0.5f, Mathf.PerlinNoise(0.5f * swayed, 9) - 0.5f, 0) * (3 * tires));
+        at += Vector3.up * (0.004f * tires * Mathf.Sin(1.7f * swayed));
+        (aim, hand, roll) = (at + sway * (aim - at), sway * hand, sway * roll);
         // The wrist lies on the shoulder's side of the stick, and turns it stroke by stroke: over with it, then back with the fingers a little open.
         stroke = spinSpeed > 8 ? (stroke + spinSpeed * dt / Stroke) % 1 : Mathf.MoveTowards(stroke, stroke < 0.35f ? 0.35f : 0.85f, dt);
         float goes = stroke < 0.7f ? Mathf.SmoothStep(-22, 22, stroke / 0.7f) : Mathf.SmoothStep(22, -22, (stroke - 0.7f) / 0.3f), loose = Mathf.Sin(Mathf.PI * Mathf.Clamp01((stroke - 0.7f) / 0.3f)) * Mathf.Clamp01(spinSpeed / 60);
@@ -565,7 +572,7 @@ public class Camper : MonoBehaviour
         fish.position = aim - fish.rotation * box.center * size;
         var middle = aim;
 
-        Paint(block, fish.GetComponent<MeshRenderer>(), Cooking, box, roast.spine, eaten, bones.GetComponent<MeshRenderer>());
+        Paint(block, fish.GetComponent<MeshRenderer>(), Cooking, box, roast.spine, eaten, bones.GetComponent<MeshRenderer>(), (1 - Bounce.Held) * Mathf.Max(brought, meal >= 0 ? 1 : 0));
         // As it cooks the skin below shrinks: the tail, which points at the fire, lifts and curls to the cook's side, near burnt further (FishBend).
         {
             var fishR = fish.GetComponent<MeshRenderer>();
@@ -664,9 +671,10 @@ public class Camper : MonoBehaviour
     const float Lowest = -0.05f, Highest = 0.12f; // from 0.14 on the tail leaves the top of the view
 
     /// Shows how far a fish is and what was bitten off. `box` is the whole mesh; the bones appear with the first bite.
-    public static void Paint(MaterialPropertyBlock block, Renderer fish, CookingSim sim, Bounds box, Vector3 spine, Vector4 eaten, Renderer bones)
+    public static void Paint(MaterialPropertyBlock block, Renderer fish, CookingSim sim, Bounds box, Vector3 spine, Vector4 eaten, Renderer bones, float dim = 0)
     {
         block.Clear();
+        block.SetFloat(DimId, dim); // held before the eye it keeps what the hand keeps of the fire (Bounce.Held): by night, eaten, it was a white board beside a hand that was not
         block.SetVector("_Left", new Vector4(sim.Left.Wet, sim.Left.Cooked, sim.Left.Brown));
         block.SetVector("_Right", new Vector4(sim.Right.Wet, sim.Right.Cooked, sim.Right.Brown));
         block.SetVector("_Low", (Vector4)box.min + new Vector4(0, 0, 0, 1 / box.size.z));

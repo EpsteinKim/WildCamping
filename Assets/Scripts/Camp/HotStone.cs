@@ -492,11 +492,11 @@ public class HotStone : Chore
             if (st + sm * 2 > turnSteam + burnSmoke * 2) (fumes, turnSteam, burnSmoke) = (s, st, sm);
         }
         var rate = steam.emission;
-        rate.rateOverTime = fumes != null ? 4 + turnSteam * 18 + burnSmoke * 20 : 0; // more and thinner threads
-        if (fumes != null && act != Act.Eat) FishBend.Along(steam, Middle(fumes, 0) + Vector3.up * (fumes.high + 0.005f), fumes.bodies[0].rotation, fumes.look.shape.bounds.size.z * fumes.size);
+        rate.rateOverTime = fumes != null ? 3 + turnSteam * 10 + burnSmoke * 12 : 0; // few thin threads
+        if (fumes != null && act != Act.Eat) FishBend.Along(steam, Middle(fumes, 0) + Vector3.up * (fumes.high + 0.005f), fumes.bodies[0].rotation, fumes.look.shape.bounds.size.z * fumes.size, eye.position, fumes.look.shape.bounds.extents.y * fumes.size, burnSmoke);
         var look = steam.main;
         float grey = Mathf.Lerp(0.9f, 0.6f, burnSmoke); // burning fat smokes a pale blue-grey; dark it was lost against the slab by night
-        look.startColor = new Color(grey, grey, grey, Mathf.Clamp01((Day.IsNight ? 0.08f : 0.03f) + (Day.IsNight ? 0.3f : 0.12f) * turnSteam + 0.45f * burnSmoke));
+        look.startColor = new Color(grey, grey, grey, Mathf.Clamp01((Day.IsNight ? 0.14f : 0.03f) + (Day.IsNight ? 0.55f : 0.12f) * turnSteam + 0.6f * burnSmoke)); // torn threads cover a third of what the puffs did: by night they must still be seen against the dark
 
         // The fat a whole fish gives off darkens the stone round it as it cooks, and stays when the fish is taken (until the stone is lifted): it
         // also parts the fish from the slab by night.

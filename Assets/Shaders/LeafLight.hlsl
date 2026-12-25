@@ -9,15 +9,17 @@ float _Overcast; // how closed the clouds are by day, set by Day.cs
 // A crown hides the sky from itself. In the sun its shadows show that; under closed cloud and in the evening nothing did, and boughs stood brighter than their trunk, one flat lime (photographs under cloud: a third as bright as the trunk, near black inside).
 // Darker towards the trunk and on the undersides. In merged far cells the root is the cell's: there a mean of it.
 // shortcut: the crown is taken to narrow above 14 m, whatever the tree; store its height when small firs come out too dark within
-float Veiled() { return max(_Overcast, 0.7 * (1 - _LightNet) * saturate(2 * SkyShare())); } // by night half as much, or the wood is one black wall
+float Veiled() { return max(max(_Overcast, 0.45 * ByDay()), 0.7 * (1 - _LightNet) * saturate(2 * SkyShare())); } // by night half as much, or the wood is one black wall; in the sun too, or the crowns were one glowing lime to the trunk
 float3 InTheCrown(float3 at, float3 normal)
 {
     float3 arm = at - GetObjectToWorldMatrix()._m03_m13_m23;
     float off = length(arm.xz), open = off > 9 ? 0.7 : lerp(0.25, 1, saturate(off / 2.5 + max(0, arm.y - 14) / 10)) * lerp(0.4, 1, saturate(0.4 + normal.y));
+    float far = smoothstep(35, 90, length(at)); // a picture on two crossed cards: by its own distance from the trunk a lone fir had a dark post in its middle and two pale sides
+    open = lerp(open, 0.6, far);
     // The ends of the boughs see the open sky and stay olive: as dark as within, a fir on the shore was a black cut-out in the rain (photographs under cloud: its middle 5 stops under the sky, the ends 3 to 4).
     // Within the wood (16 m around, Among.hlsl) the neighbours hide that sky: there the ends were half as bright again, a pale green wall towards evening.
     // Under a grey sky alone: towards a clear evening a fir that stands by itself was a mint green ghost.
-    float tip = off > 9 || _Overcast <= 0 ? 0 : _Overcast * saturate((off - 0.6) / 1.2) * saturate(1.3 - 2 * Among(GetAbsolutePositionWS(GetObjectToWorldMatrix()._m03_m13_m23).xz, 3).y);
+    float tip = off > 9 || _Overcast <= 0 ? 0 : _Overcast * lerp(saturate((off - 0.6) / 1.2), 0.4, far) * saturate(1.3 - 2 * Among(GetAbsolutePositionWS(GetObjectToWorldMatrix()._m03_m13_m23).xz, 3).y);
     return lerp(1, lerp(0.65 * open * float3(1.15, 1, 1.08), lerp(0.6, 1.1, saturate(0.4 + normal.y)) * float3(1.25, 1.12, 0.86), tip), Veiled());
 }
 void DimSkyBehind(float3 V, PositionInputs posInput, PreLightData preLightData, BSDFData bsdfData, inout BuiltinData builtinData)

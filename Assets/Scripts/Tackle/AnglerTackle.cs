@@ -628,6 +628,7 @@ public partial class Angler
         }
         string fly = Nymph ? "님프를" : "파리를", sign = Nymph ? "털뭉치가 멈칫할" : "물이 튀며 파리가 사라질";
         Say(rose ? "너무 빨랐다. 입을 다물기 전에 챘다. 파리를 삼키면 한 박자 쉬고 왼쪽 버튼으로 챕니다" : $"너무 일렀다. 물고기는 {fly} 보기만 했다. {sign} 때까지 기다렸다가 챕니다");
+        if (life && !Nymph) life.Get<Rings>().Drop(new Vector3(cast.Fly.x, waterAt, cast.Fly.z), 0.6f, 0.25f); // where the fly was torn away
         Lose();
     }
     float might;

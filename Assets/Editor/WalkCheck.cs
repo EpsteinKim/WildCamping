@@ -842,11 +842,15 @@ public static partial class WalkCheck
     /// The same at half past six, when the water mirrors a bright sky.
     public static void NewFlyEve() => New(Tackle.Fly, 2, 18.5f);
     public static void NewFlyBare() => New(Tackle.Fly, 0);
+    public static void NewFlyEveBare() => New(Tackle.Fly, 0, 18.5f);
+    /// The evening's, played with the pad: every word with the pad's signs.
+    public static void NewFlyPad() { ByPad(true); New(Tackle.Fly, 2, 18.5f); }
     public static void NewLure() => New(Tackle.Lure, 2);
     public static void NewLureBare() => New(Tackle.Lure, 0);
-    /// The rod struck while the fish only looks at the fly: once with a tap, once with the button held on. Tools/unity.sh WalkCheck.FlyEarly "WALKED".
+    /// With the pad: the rod struck while the fish only looks at the fly, once with a tap, once with the button held on; then too much line thrown over the pool and taken in. Tools/unity.sh WalkCheck.FlyEarly "WALKED".
     public static void FlyEarly() => New(Tackle.Fly, 2, 9, () =>
     {
+        ByPad(true);
         void Trace(string what, float seconds)
         {
             var log = new System.Text.StringBuilder();
@@ -855,11 +859,15 @@ public static partial class WalkCheck
         }
         bool Looks() { for (int i = 0; i < 4; i++) { Stroked(); Soon(0); if (Until(() => angler.Pursuit?.State == ChaseState.Near, 12)) return true; } return false; }
         Must(Looks(), "a fish looks at the fly"); Trace("before", 0.2f);
-        angler.Hold = true; Trace("a tap", 0.1f); angler.Hold = false; Trace("after it", 0.1f); Shot("e1-tap"); Must(angler.Pursuit == null && line.Contains("보기만"), $"it says it only looked: \"{line}\"");
-        Trace("the fly", 1.2f); Must(!angler.Loop.Casting, "a tap throws nothing"); Play(3); Step("read"); Until(() => line.Contains("따라오며"), 8); Step("the lesson"); Shot("e2-lesson"); Play(8);
+        angler.Hold = true; Trace("a tap", 0.1f); angler.Hold = false; Trace("after it", 0.3f); Shot("e1-tap"); Must(angler.Pursuit == null && line.Contains("보기만"), $"it says it only looked: \"{line}\"");
+        Trace("the fly", 1.2f); Must(!angler.Loop.Casting, "a tap throws nothing"); Play(8);
         Must(Looks(), "another looks at the fly");
-        angler.Hold = true; Trace("held", 0.7f); Shot("e3-held"); Must(angler.Loop.Back, "held on, the line goes back");
-        Until(() => angler.Loop.Ripe, 4); Play(0.3f); Shot("e4-ripe"); angler.Hold = false; Down(); Step("thrown again");
+        angler.Hold = true; Trace("held", 0.4f); Shot("e2-held"); Play(0.3f); Must(angler.Loop.Back, "held on, the line goes back");
+        Until(() => angler.Loop.Ripe, 4); Play(0.3f); angler.Hold = false; Down(); Step("thrown again"); Play(12);
+        // Three strokes, as one who presses on: over the pool. Then the line is taken in for as long as the words say.
+        for (int i = 0; i < 3; i++) { angler.Hold = true; Until(() => angler.Loop.Ripe, 4); Play(0.2f); angler.Hold = false; if (i < 2) { Play(0.6f); Until(() => angler.Loop.Straight > 0.88f, 1.5f); } }
+        Down(); Step("three strokes"); Play(1.5f); Shot("s1-over"); float t0 = clock; angler.Reel = true; var took = ""; int beats = 0; Until(() => { if (beats++ % 12 == 0) took += $" {angler.Loop.Length:0.0}{(angler.Loop.Wet ? "w" : "")}"; return !line.Contains("감아 들이세요"); }, 15); angler.Reel = false; Debug.Log("WALK metres of line, w with the fly on the water:" + took);
+        Step($"taken in for {clock - t0:0.0} s, {angler.Loop.Length:0.0} m left"); Play(1); Shot("s2-short"); Stroked(); Step("thrown with what is left"); Play(12); Step("after it");
     });
     static void New(Tackle way, int guided, float from = 9, Action then = null)
     {

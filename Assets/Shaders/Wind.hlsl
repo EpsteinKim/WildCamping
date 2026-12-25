@@ -117,6 +117,7 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     float3 dry = max(surfaceData.baseColor * tone, 0.002);
     float straw = saturate(4 * dry.r / dry.g - 3.2);
     tone *= lerp(1, lerp(0.58, 0.3, straw) * pow(dry / max(dry.r, max(dry.g, dry.b)), lerp(0.2, -0.3, straw)) * float3(1, 1, 0.94), _Wetness);
+    tone *= lerp(1, 0.72, straw * DUSK); // ears and dead tips stood out of the evening meadow as if they shone
     surfaceData.specularOcclusion *= 1 - 0.6 * _Wetness;
     surfaceData.baseColor *= tone;
     builtinData.bakeDiffuseLighting *= tone; // LitSurface has already lit it with the sky
@@ -147,7 +148,7 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     surfaceData.normalWS = normalize(surfaceData.normalWS - _LightWay.xyz * 2 * max(0, dot(surfaceData.normalWS, _LightWay.xyz)) * against);
     if (ON_THE_FLOOR) surfaceData.baseColor *= 1 + 1.2 * against; // after the sky's light: this is the sun's alone
     // So is this. A low sun is gold on needles and olive through them; the green of their picture made it lime.
-    else if (_Thickness > 0.55) surfaceData.baseColor = lerp(surfaceData.baseColor, Luminance(surfaceData.baseColor) * float3(1.05, 0.8, 0.24), 0.4 * ByDay() * smoothstep(0.35, 0.12, _LightWay.y));
+    else if (_Thickness > 0.55) surfaceData.baseColor = lerp(surfaceData.baseColor, Luminance(surfaceData.baseColor) * float3(1.05, 0.8, 0.24), 0.4 * ByDay() * lerp(0.5, 1, smoothstep(0.35, 0.12, _LightWay.y)));
     GreyAtNight(surfaceData, builtinData);
 }
 #define GetSurfaceAndBuiltinData GetLeafAndBuiltinData

@@ -67,8 +67,22 @@ float3 Unbent(float3 p)
     p.xy = mid + (p.xy - mid) / max(1 - _Bend.w, 0.5);
     return p;
 }
+float _Dim;       // how much less of fire and sun a fish held before the eye keeps, as the hand that holds it (1 - Bounce.Held); 0 elsewhere
+float _HeatProbe; // checks only (GrillCheck.Probe): 1 no colour, 2 no mirror either, 3 no light from round about either, 4 no coat, transmission or glow either
+// What a roast fish keeps of the light as the hand holding it does (Bounce): its colour turned down, so the light from round about it was lit
+// with stays; its gleam with it. And, for the checks only, what lights it taken away part by part.
+void Borne(inout SurfaceData surfaceData, inout BuiltinData builtinData)
+{
+    surfaceData.baseColor *= 1 - _Dim;
+    surfaceData.perceptualSmoothness *= saturate((0.85 - _Dim) / 0.85);
+    if (_HeatProbe > 0.5) surfaceData.baseColor = 0;
+    if (_HeatProbe > 1.5) surfaceData.metallic = 1; // no colour and all metal: no mirror at all
+    if (_HeatProbe > 2.5) builtinData.bakeDiffuseLighting = 0;
+    if (_HeatProbe > 3.5) { surfaceData.coatMask = 0; surfaceData.transmissionMask = 0; builtinData.emissiveColor = 0; }
+}
 #else
 float3 Unbent(float3 p) { return p; }
+void Borne(inout SurfaceData surfaceData, inout BuiltinData builtinData) { }
 #endif // back to the straight fish all the drawing is laid on
 #ifdef _BROTH
 // Broth: colour, and how far it hides the bottom. Boil: x 0 still to 1 rolling, y oil, z how far it was stirred round.
@@ -298,6 +312,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         surfaceData.baseColor = lerp(float3(0.74, 0.67, 0.53), meat, shred);
         surfaceData.perceptualSmoothness = lerp(0.35, 0.5, shred);
         surfaceData.metallic = 0;
+        Borne(surfaceData, builtinData);
         return;
     }
     #ifdef _DOUBLESIDED_ON
@@ -322,6 +337,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         surfaceData.geomNormalWS = surfaceData.normalWS;
         surfaceData.perceptualSmoothness = 0.55; // moist
         surfaceData.metallic = 0;
+        Borne(surfaceData, builtinData);
         return;
     }
     #endif
@@ -646,5 +662,6 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     builtinData.bakeDiffuseLighting *= min(surfaceData.baseColor / max(skin, 0.02), 3); // at most three times: over the black pupil the cooked eye's sky light came out forty times, a lamp by night
     // A little cool light of the night sky on its upper side, so that by the fire raw silver stays cooler than golden brown.
     builtinData.bakeDiffuseLighting += whole * surfaceData.baseColor * float3(0.45, 0.58, 1.0) * 0.1 * saturate(surfaceData.normalWS.y * 0.6 + 0.4) / GetCurrentExposureMultiplier();
+    Borne(surfaceData, builtinData);
 #endif
 }

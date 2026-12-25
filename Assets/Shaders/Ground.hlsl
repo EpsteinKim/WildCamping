@@ -331,7 +331,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
 
     UNITY_BRANCH if (away > 3 && w[2] + w[4] > 0.01)
     {
-        Look crag = Crag(p, sx, sy, lay, Broken(p, wide, near), away); // not `bent`: it turns within 18 m, and cracks and ledges came out as waves
+        Look crag = Crag(p, sx, sy, lay, Broken(p, wide, near), away, smoothstep(0.42, 0.58, n.y + (near.r - 0.5) * 0.25) * step(p.y, 550)); // not `bent`: it turns within 18 m, and cracks and ledges came out as waves
         // What breaks off a wall lies at its foot as steep as it can, some 35 degrees, and from afar it is one even grey.
         float talus = smoothstep(-0.03, 0.03, n.y - 0.78 + (0.8 - open) * 0.3 + (0.5 - crag.mask.b) * 0.14 + (near.g - 0.5) * 0.1); // highest up in the gullies
         crag.colour = lerp(crag.colour, (1.5 + 0.3 * (near.a - 0.5)) * lerp(0.5 * runs, 1, smoothstep(250, 550, p.y)), talus); crag.slope *= 1 - 0.85 * talus; crag.mask.g = lerp(crag.mask.g, 1, talus);
@@ -405,7 +405,15 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             k.colour = lerp(k.colour, lerp(0.72, 0.86, s.mask.b), white);
             facing = normalize(lerp(facing, normalize(n - (s.slope - n * dot(n, s.slope)) * 0.6), white));
         }
+        k.colour *= 1 - 0.4 * smoothstep(-0.15, 0.22, rest) * (1 - white) * smoothstep(300, 150, away); // what it melts into is wet
         cover = white;
+    }
+    float2 step2 = float2(ddx(cover), ddy(cover));
+    UNITY_BRANCH if (p.y > 800 && away < 80) // and it is a hand deep: its rim catches or loses the light
+    {
+        float3 rx = cross(sy, n), ry = cross(n, sx); float turned = dot(sx, rx);
+        float3 rim = (step2.x * rx + step2.y * ry) * sign(turned) / max(abs(turned), 1e-9) * 0.07;
+        facing = normalize(facing - rim / max(1, length(rim)) * smoothstep(80, 40, away));
     }
 
     // Waves keep the edge of the lake dark and shiny, the gaps between stones wettest. The pond lies still and wets less.

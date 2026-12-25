@@ -375,6 +375,9 @@ What did not:
 - The scans' own pictures (rock_moss_set_02), not a flat crop of a boulder: grain and lichen sit where the shape has them. The pale stone is the same scan bleached, in the right half of the picture: one material.
 - Splinters beside a path (chip_0..3) are the same scans thinned to 90 / 32 / 10 triangles and joined in pieces of 24 m.
 - Crumbs of rotten wood on pale shingle need the mulch under them, a low ragged heap whose rim sinks into the ground: alone they were charcoal on a cloth.
+- Where painted stones end in turf, lay handfuls of real ones over the edge: four shared meshes of 26 stones each, thousands of times (PlacesBuilder.Fringe). Joined into meshes of their own the same stones took 600 MB and stopped Unity.
+- Loose stones need the tone of the ground they lie on, by noon and by evening: the cairns' material was snow at 18:30, at 0.68 it was coal at noon.
+- On a bare mountain a marked way is found by painted rings on its poles, not by a paler path.
 
 ## Roast fish: finding what lights a thing (2026-12-25)
 - When a colour change does not move what is seen, take the light away part by part in one run of four pictures (GrillCheck.ProbeNight, Heat.hlsl Borne: no colour; no mirror either; no light from round about either; no coat, transmission or glow either): what is left at each step names the part. By night two thirds of a near-burnt fish on the stick was the flames' mirror, which no roughness turns down; a mirror colour of its own (F0 0.004) did.

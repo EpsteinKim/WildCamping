@@ -16,6 +16,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     bool pole = abs(_Thickness - 0.05) < 0.01;
     float grain = surfaceData.baseColor.g;
     if (pole) surfaceData.baseColor *= float3(2.4, 2.7, 3.2); // sun and frost have silvered it: brown, it was lost by day before brown rock
+    // Red and white rings from its top down, as on every marked way over bare rock, worn to the wood in places: grey on grey nobody found the next one. Blue: how far under the top, in units of two metres.
+    if (pole && input.color.b < 0.33) surfaceData.baseColor = lerp(surfaceData.baseColor, frac(input.color.b * 2 / 0.44) < 0.5 ? float3(0.36, 0.035, 0.022) : float3(0.52, 0.5, 0.46), 0.92 * smoothstep(0.02, 0.07, grain));
     UNITY_BRANCH if (pole && input.color.g > 0.5)
     {
         float worn = smoothstep(0.03, 0.16, grain); // the wood's dark cracks are its scratches
@@ -35,6 +37,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // The pale stone on top of a cairn is for the night. By day it is grey quartz, and greyer where the sun is away: white, it shone like a bulb in every shade.
     float night = smoothstep(0.45, 0.28, SkyShare());
     if (abs(_Thickness) < 0.02) surfaceData.baseColor *= lerp(1, lerp(0.36, 0.6, _LightNet), smoothstep(0.2, 0.5, surfaceData.baseColor.g) * (1 - night));
+    if (abs(_Thickness - 0.3) < 0.01) surfaceData.baseColor *= lerp(0.6, 1, _LightNet); // as much as the scree they lie on (Ground.hlsl)
     bool boards = abs(_Thickness - 4) < 0.1, drinks = _Thickness > 3.5 && _Thickness < 6.5; // the boat's; with them its oars and the camp's poles (5) and all rope (6) (BoatBuilder.Skins, CampBuilder.Pole)
     bool bedding = _Thickness > 6.5; // 7: the bed, dry under its tent (CampBuilder.Skin)
     UNITY_BRANCH if (_Wetness > 0 && !bedding)
@@ -113,6 +116,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // The blanket on its rope: from dawn to dusk the sky's light is raised two- and threefold (Day.cs), and in the shade it glowed red, brighter than anything round it. OpenNight takes back only what is over 2.2; this the rest, down to noon's.
     builtinData.bakeDiffuseLighting *= OpenNight(1) * clamp(1.3 / max(_IndirectDiffuseLightingMultiplier, 0.01), 0.59, 1);
 #else
+    if (abs(_Thickness - 0.3) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(1); // stones at the edge of a scree (PlacesBuilder.Fringe): by the plain sky they were snow on the evening's meadow
+    if (abs(_Thickness - 0.38) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(input.texCoord0.y > 0.36 ? 0.7 : 1); // the trail signs, as white as the tent after sunset: the post like all old wood, the boards (the picture's upper rows) a little paler, for one must read them
     if (abs(_Thickness - 0.35) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(0.5); // the tent: mint white by all the raised sky. A little less than the rest, for one must find it
 #endif
     if (_Thickness < 0.1) builtinData.bakeDiffuseLighting *= _Thickness < -0.5 ? SkyShare() : pow(SkyShare(), lerp(1, 0.5, night));

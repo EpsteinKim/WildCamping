@@ -11,11 +11,12 @@ float4 _SunWay; // set by Campfire.cs
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
 {
     LitSurface(input, V, posInput, surfaceData, builtinData);
+    // Not with the sampler of the colour: a pass that reads no colour has none (Metal).
     // Towards the meadow the grit goes first, then stone after stone, whole: cut from pixel to pixel by their brightness they lay in the grass like torn paper.
     UNITY_BRANCH if (input.color.g > 0.004)
     {
         float2 at = GetAbsolutePositionWS(posInput.positionWS).xz;
-        float stays = SAMPLE_TEXTURE2D(_HeightMap, sampler_BaseColorMap, input.texCoord0.xy * _BaseColorMap_ST.xy + _BaseColorMap_ST.zw).r * 0.7 + SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 0.23).z * 0.4;
+        float stays = SAMPLE_TEXTURE2D(_HeightMap, sampler_StreamNoise, input.texCoord0.xy * _BaseColorMap_ST.xy + _BaseColorMap_ST.zw).r * 0.7 + SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 0.23).z * 0.4;
         clip(stays - 1.08 * input.color.g);
     }
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD

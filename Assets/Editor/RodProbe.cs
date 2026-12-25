@@ -838,6 +838,43 @@ public static partial class TackleCheck
         Debug.Log($"RODS throw (released at 0.15 s):{log}");
     });
 
+    /// A trout takes the spoon hard at some 8 m while it is wound: the tip's bend every 0.05 s from 0.2 s before the take to 1.2 s after, and
+    /// from the eye 0.1 s and 0.5 s after it. Is the rod still pulled down 0.35 s after "덜컥!", as a real one is till the strike.
+    public static void RodLureTake() => Run("rods-luretake", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Lure, true);
+        for (int i = 0; i < 150; i++) Step();
+        angler.Hold = true;
+        for (float t = 0; t < 0.6f; t += 1 / 60f) Step();
+        angler.Hold = false;
+        for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+        for (int i = 0; i < 60; i++) Step();
+        angler.Reel = true;
+        for (int i = 0; i < 1800 && Vector3.Distance(cam.transform.position, angler.Sim.FloatPosition) > 8.5f; i++) Step();
+        var trout = Species.Of("무지개송어");
+        Call(angler, "Be", trout, 0.6f);
+        typeof(Angler).GetField("comer", Inside).SetValue(angler, trout); typeof(Angler).GetField("might", Inside).SetValue(angler, trout.might + trout.pull * 0.3f);
+        var lureAt = angler.Sim.FloatPosition;
+        UnityEngine.Random.InitState(3);
+        Call(angler, "Begin", lureAt + Vector3.left * 1.2f + Vector3.down * 0.5f, lureAt, true);
+        typeof(Angler).GetField("soft", Inside).SetValue(angler, false);
+        var beam = Of<RodBeam>(angler, "beam");
+        float Bend() { var p = beam.Points; int n = RodBeam.Nodes; return Vector3.Angle(p[n - 8] - p[1], p[n - 1] - p[n - 8]); }
+        var log = new System.Text.StringBuilder();
+        float taken = -1, clock = 0; int shots = 0;
+        for (int i = 0; i < 1200 && (taken < 0 || clock < taken + 1.2f); i++)
+        {
+            Step(); clock += 1 / 60f;
+            if (taken < 0 && angler.Pursuit?.State == ChaseState.Taken) { taken = clock; log.Append($"\n  taken at {clock:0.00} s, winding {angler.Reel}"); }
+            if (taken >= 0 && i % 3 == 0) log.Append($" {clock - taken:0.00}:{Bend():0}");
+            if (taken >= 0 && (shots == 0 && clock - taken >= 0.1f || shots == 1 && clock - taken >= 0.5f)) { shots++; cam.fieldOfView = 65; EyeShot($"take-{clock - taken:0.0}s"); }
+        }
+        angler.Reel = false;
+        Debug.Log($"RODS lure take: {(taken < 0 ? "no take" : "")} deg of the tip against the butt after the take:{log}");
+    });
+
     /// Numbers only: the fly line's widths in a back cast, keys and points.
     public static void RodFlyWidths() => Run("rods-flywidths", 12, () =>
     {
@@ -1621,6 +1658,7 @@ public static partial class TackleCheck
     /// The dry fly lying on the brook's first pool, from the eye: with its own lens and a narrow one, by 9:00 and 18:30. Two pictures a run.
     public static void RodBrookFly() => BrookTake("0900", 9, false);
     public static void RodBrookFlyDusk() => BrookTake("1830", 18.5, false);
+    public static void RodBrookFlyNight() => BrookTake("2200", 22, false);
     static void BrookTake(string name, double hour, bool fish = true) => Run(fish ? "rods-brooktake" : "rods-brookfly", hour, () =>
     {
         angler.TakeUp(Tackle.Fly, true);

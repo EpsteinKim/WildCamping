@@ -7,6 +7,7 @@ SAMPLER(sampler_StreamNoise);
 TEXTURE2D(_FallWater); // see Fall.shader
 float4 _FallFoot, _FallRight, _FallFace, _FallSun, _FallShade; // see Fall.shader
 #endif
+float4 _SunLight; // set by Campfire.cs
 float4 _Brook; // x: how much water comes down, 1 on a dry day; y: seconds; z: seconds that go faster when more comes down; w: how brown it runs after rain
 float4 _RiseRings[8]; // rises on running water, set by Rings.cs: xy the middle on the map, carried by the current; z seconds since, below 0 none; w metres it spreads to
 float _RiseForce[8];
@@ -332,7 +333,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // In the rain drops break up the last bubbles on quiet water: what drifted there looked like shadows of trees that wandered.
     if (!pool) white = saturate((white - lerp(0.16, 0.42, _Brook.w * smoothstep(1.3, 0.5, speed))) * 1.19); // what hardly breaks makes no foam: on a glide its peaks were white scraps without a cause
 #endif
-    float foam = 0, thick = 0, drops = 0;
+    float foam = 0, thick = 0, drops = 0, boil = 0;
     float3 lumps = normal;
     UNITY_BRANCH if (white > 0.02)
     {
@@ -378,13 +379,16 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
                 foam = lerp(foam, lerp(0.35, 1, strand) * smoothstep(0, 0.015, skin), drops);
                 thick = lerp(thick, strand, drops);
             }
-            // Where it lands and runs out it boils: clots and beads with clear dark water between them, not marble.
-            float boil = smoothstep(0.55, 0.9, broken) * (1 - drops) * saturate((9 - away) / 5);
+            // Where it lands and runs out it boils: clots and strings with clear dark water between them, not marble and not cloth. Read again a little further on where it is high, each is sharp at its upstream edge and torn at the lower one.
+            boil = smoothstep(0.3, 0.65, broken) * (1 - drops) * saturate((15 - away) / 6) * (1 - 0.6 * saturate(_Brook.w * 1.4)); // in the brown water of a spate they were white spots on a dark cloth
             UNITY_BRANCH if (boil > 0)
             {
-                float beads = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(uv.x, uv.y * 0.8) * 5.3 - float2(0, time * 0.9)).z;
-                beads = smoothstep(0.36, 0.56, beads + (bubbles.w - 0.5) * 0.5 + (rafts.z - 0.5) * 0.7);
-                foam *= lerp(1, lerp(0.25, 1, beads), boil); thick = lerp(thick, beads, boil * 0.8);
+                float2 at = float2(uv.x, uv.y * 1.7), runs = float2(0, time);
+                float clot = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 3.1 - runs * 1.1).z;
+                clot = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 3.1 - runs * 1.1 + float2(0, 0.3 * (clot - 0.5))).z;
+                float beads = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 8.3 - runs * 2.1 + 0.3 * clot).z, froth = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at.yx * 19 - runs.yx * 4.3).z;
+                clot = smoothstep(0.42, 0.6, clot + (beads - 0.5) * 0.8 + (froth - 0.5) * 0.4 + (rafts.z - 0.5) * 0.6 + (broken - 0.5) * 0.9); // the more it breaks the fewer holes
+                foam = lerp(foam, max(0.35 * foam, clot * smoothstep(0.2, 0.55, broken) * smoothstep(0.004, 0.03, skin) * lerp(0.6, 1, froth)), boil); thick = lerp(thick, clot * saturate(0.1 + 0.7 * beads + 0.8 * (froth - 0.3)), boil); // never white all through: full of bubbles, or it was torn paper
             }
         }
         else
@@ -401,6 +405,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float air = 0.16 * broken; // bubbles under the surface
 #else
     float air = 0.16 * saturate(pool ? broken : broken * 1.5 - 0.4) * (1 - 0.7 * saturate(_Brook.w)); // silt hides them; where it hardly breaks they lay on the bed as a grey veil
+    air *= 1 - 0.7 * boil; // and between clots the water is dark
 #endif
 #ifdef WARM
     const float3 bubbly = float3(0.35, 0.55, 0.55);
@@ -415,6 +420,22 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Not on the side of a block: there it cut a row of teeth. Nor where the water falls: over the top of a stone behind it, holes in the shape of pebbles hung in the white as black splinters.
     UNITY_BRANCH if (skin < 0.07) skin -= 0.1 * saturate(SAMPLE_TEXTURE2D(_HeightMap, sampler_StreamNoise, ground.xz / 2.6).b - 0.25) * smoothstep(0.5, 0.8, abs(lie.y)) * smoothstep(0.87, 0.96, n.y) * (1 - smoothstep(0.25, 0.5, broken)); // by the slope of the water itself: the edge of a step runs ragged, and `along`, the run's own, lay flat where it fell
     float edge = smoothstep(0, 0.006, skin) * saturate(input.color.a * 2), rim = 0.12 * smoothstep(0.012, 0.005, skin) * smoothstep(0.42, 0.66, small.z) * calm; // its skin climbs the stones and shines there
+#endif
+#ifndef WARM
+    if (!pool)
+    {
+        // Along the flank of a stone runs a thin broken line of froth, most on the side that faces the current: without it the water was cut off there as with a knife.
+        float line_ = smoothstep(0.75, 0.5, abs(lie.y)) * smoothstep(0.05, 0.02, skin) * smoothstep(0, 0.006, skin) * saturate(speed * 1.6 - 0.2) * smoothstep(0.42, 0.6, small.z * 0.6 + big.z * 0.4 + 0.12 * meets) * saturate((13 - away) / 7); // far off it was chips of paper
+        foam = max(foam, 0.9 * line_); thick = max(thick, 0.8 * line_);
+        // What little runs down between the stones beside a gap does so in threads: whole, it was a pane of grey glass leaning there.
+        float leans = smoothstep(0.1, 0.3, 1 - n.y) * smoothstep(0.7, 0.4, broken);
+        UNITY_BRANCH if (leans > 0)
+        {
+            float2 hangs = float2(uv.x, p.y);
+            float thread = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, hangs * float2(7, 0.8) + float2(0, _Brook.y * 0.9)).z * 0.55 + SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, hangs * float2(17, 2.5) + float2(0.4, _Brook.y * 2.2)).z * 0.45;
+            edge *= lerp(1, smoothstep(0.5, 0.58, thread), leans);
+        }
+    }
 #endif
     float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normal, V)), 5);
     // Thin foam lets the water's colour through, only heaped foam is white.
@@ -432,6 +453,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
     surfaceData.specularOcclusion = 1 - matt * 0.8;
 #ifndef WARM
+    // On a dry day too what is mirrored low down is wood and mountain: with the blue sky of a plain in it, shaded water was a navy wedge that hid its bed (without the mirror the bed was there, brown and dark).
+    float hills = pool ? 0 : smoothstep(1.1, 0.5, sky) * (1 - beaten) * lerp(1, 0.55, smoothstep(9, 16, away)); // far off the ripples keep some sky, or a pool lay there like clay
+    surfaceData.specularOcclusion *= 1 - 0.85 * hills;
     surfaceData.specularOcclusion *= lerp(1, lerp(0.06, 0.7, smoothstep(0.3, 0.9, sky)), beaten); // a flood under cloud is a dull brown, darker than the shingle: with more of the sky on it it was milk tea (that share alone, taken away, showed it). What tilts to the sky keeps it: the rings of the drops
 #endif
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.35, matt);
@@ -439,6 +463,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     // The picture behind is already exposed.
     builtinData.emissiveColor = bed * clear * (1 - foam) * (1 - air) * (1 - fresnel) * GetInverseCurrentExposureMultiplier();
+#ifndef WARM
+    builtinData.emissiveColor += (_SunLight.rgb * 0.02 + EvaluateAmbientProbe(float3(0, 1, 0)) * 0.05) * float3(0.95, 1, 0.8) * hills * fresnel * (1 - matt); // their own light
+#endif
 #ifndef WARM
     // The falling water is drawn without depth, so no mirror finds it: here the look is followed to where it stands. On photographs it lies as a bright streak in the pool.
     UNITY_BRANCH if (pool && _FallFoot.w > 1)

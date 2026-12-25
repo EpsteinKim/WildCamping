@@ -468,6 +468,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 scanCook = SAMPLE_TEXTURE2D(_Cooked, sampler_Cooked, cuvS).rgb;
     float3 scanBase = SAMPLE_TEXTURE2D_LOD(_Cooked, sampler_Cooked, cuvS, 4).rgb;
     float useScan = whole * (1 - shroom) * step(0.02, dot(scanCook, 1));
+    // Its islands of char strewn evenly read as a leopard: only about a third of them stay (by a noise of their own size), the others are lifted
+    // to the skin round them; larger ones come where it lay on the stone (below, with the field).
+    float3 scanWide = SAMPLE_TEXTURE2D_LOD(_Cooked, sampler_Cooked, cuvS, 6).rgb; // wider than the islands (at LOD 4 they were their own blur)
+    float isle = saturate(dot(scanWide - scanCook, 0.333) * 5);
+    float keepIsle = smoothstep(0.58, 0.66, Grain(p * _Low.w * 7 + 21));
+    scanCook = lerp(lerp(scanCook, scanWide, isle), scanCook, keepIsle);
+    scanBase = lerp(lerp(scanBase, scanWide, saturate(dot(scanWide - scanBase, 0.333) * 5)), scanBase, keepIsle);
     // Silver and bronze, not mustard: a third of the yellow out of the scan's gold, its char islands softened (brown along the back, on the ridges and
     // where it lay on the stone instead), and each fish's own silver let through on the lower flank.
     float3 scanSoft = lerp(scanBase, scanCook, 0.5);
@@ -492,6 +499,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // and dark multiplied in, not brown laid over it (laid over, it was one flat clay brown, as if painted).
     float drawing = clamp(pow(own, 1.6), 0.35, 1.8) * lerp(1, 1.45, smoothstep(-0.2, -0.75, high)) * lerp(1.15, 0.8, smoothstep(0.1, 0.7, high));
     colour = lerp(colour, lerp(between, fieldBrown * drawing, field), onPan * 0.9 * (1 - useScan)); // without the scan only
+    // Where it lay flat on the stone the crust chars in one or two large soft patches, as on photographs of trout fried on a stone, not in specks.
+    float patch = onPan * useScan * field * smoothstep(0.5, 0.72, Grain(p * _Low.w * 1.6 + 5) + (mottle - 0.5) * 0.15) * smoothstep(0.35, 0.8, brown);
+    colour = lerp(colour, float3(0.06, 0.035, 0.018) * clamp(own, 0.6, 1.4), patch * 0.8);
     // One or two splits across the flank where it bulged most, white flesh in them; a narrow line, not a stripe.
     float splitLine = smoothstep(0.955, 0.985, 1 - abs(frac(at.z * 2.3 + 0.25 + (Grain(p * _Low.w * 2.4 + 17) - 0.5) * 0.25) - 0.5) * 2) * saturate(1.2 - abs(high) * 2.2);
     colour = lerp(colour, float3(0.62, 0.55, 0.46) * (0.9 + 0.2 * mottle), onPan * field * splitLine * smoothstep(0.85, 1.1, flank.y) * (1 - useScan)); // over the scan they looked cut out and stuck on
@@ -607,7 +617,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // heat coming through, half as light as done (measured on the pictures, raw 1, turn 0.75, done 0.45, near burnt 0.22).
     float nearBurnt = whole * (1 - shroom) * smoothstep(1.05, 1.35, max(_Left.z, _Right.z));
     colour *= lerp(1, 0.56, whole * (1 - onStone) * (1 - eye) * smoothstep(0.6, 0.9, flank.y)); // done on the stick a shade darker (measured 0.52 of raw at 0.75, asked 0.45)
-    colour *= lerp(1, 0.1, nearBurnt * (1 - eye)); // at 0.25 it was 0.33 of raw by night on the stick, 0.24 by day on the stone; with its mirror at 0.008, at 0.15 still 0.26
+    colour *= lerp(1, lerp(0.1, 0.25, onStone), nearBurnt * (1 - eye)); // at 0.25 it was 0.33 of raw by night on the stick, 0.24 by day on the stone; with its mirror at 0.008, at 0.15 still 0.26
     surfaceData.baseColor = lerp(colour, lerp(charred, float3(0.26, 0.25, 0.24), ash), black);
     surfaceData.baseColor *= lerp(1, lerp(0.45, 1, smoothstep(0, 0.25, lift)), wall);
     surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, surfaceData.geomNormalWS, 0.7 * fishCut * black)); // char is dull and even: the flesh's fine bumps under it sparkled like wet tar // the foot of its wall in the shadow where it lies on the stone: it sits, not floats
@@ -639,7 +649,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.25, 0.62, smoothstep(0.55, 0.75, blisters)) * (1 - 0.6 * nearBurnt), whole * smoothstep(0.5, 0.9, flank.y) * (1 - black)); // near burnt it dries dull (by night its gloss under the cone kept it as light as done)
     // Done, the skin glistens with fat where it turns away from the eye: by night that rim catches the fire and the fish stands off the dark stone.
     surfaceData.perceptualSmoothness = max(surfaceData.perceptualSmoothness, 0.74 * smoothstep(0.55, 0.85, edgeV) * whole * smoothstep(0.5, 0.9, flank.y) * (1 - black) * (1 - 0.5 * nearBurnt));
-    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.05, nearBurnt); surfaceData.specularOcclusion *= 1 - 0.8 * nearBurnt; // near burnt the crust is dry and matt: by night its mirror of the flames was two thirds of all one saw of it (GrillCheck.ProbeNight: 0.13 of 0.20 with no colour at all)
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.05, nearBurnt); surfaceData.specularOcclusion *= 1 - 0.8 * nearBurnt * (1 - onStone); // near burnt the crust is dry and matt: by night its mirror of the flames was two thirds of all one saw of it (GrillCheck.ProbeNight: 0.13 of 0.20 with no colour at all)
     surfaceData.perceptualSmoothness *= 1 - 0.35 * through * (1 - black); // its wet shine fading as the heat comes through
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.12, eyeMatt); // the cooked eye is matt: glossy it was a button
     surfaceData.metallic *= 1 - eyeMatt;
@@ -674,7 +684,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     {
         float3 mirror = lerp(0.04, surfaceData.baseColor, surfaceData.metallic);
         surfaceData.baseColor *= 1 - surfaceData.metallic;
-        surfaceData.specularColor = lerp(mirror, 0.004, nearBurnt);
+        surfaceData.specularColor = lerp(mirror, lerp(0.004, 0.04, onStone), nearBurnt); // on the stone by day the sky it mirrors is what keeps it from black (at 0.02 it was 0.16 of raw)
         surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR;
     }
     Borne(surfaceData, builtinData);

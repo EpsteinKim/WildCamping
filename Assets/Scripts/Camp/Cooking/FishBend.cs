@@ -58,10 +58,10 @@ public class FishBend
 
     // The fish's own block as Paint left it, the bend added: the caller's block may since hold the bones' values (_Eaten.w 1), and set on the
     // fish it drew the whole fish as bones, a white bar before the eye while it was eaten.
-    readonly MaterialPropertyBlock own = new();
+    MaterialPropertyBlock own; // made when first used: Camper makes a FishBend while it is read from the scene, where no block may be made
     void Set(Renderer fish, MaterialPropertyBlock block)
     {
-        fish.GetPropertyBlock(own);
+        fish.GetPropertyBlock(own ??= new MaterialPropertyBlock());
         own.SetVector(BendId, new Vector4(shownDroop.x, shownDroop.y, shownDroop.z, shownThin));
         own.SetVector(CurlId, shownCurl);
         own.SetVector(HeadId, shownHead);

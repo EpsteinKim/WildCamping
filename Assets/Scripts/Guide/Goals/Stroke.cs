@@ -4,13 +4,13 @@ using System;
 [Serializable]
 public class Stroke
 {
-    public enum Act { None, Wait, Loose, Again, Rest }
+    public enum Act { None, Wait, Loose, Limp, Again, Rest } // Limp: it never lay straight behind, or no longer does
     public enum Why { None, Early, Late, Hasty, Land } // Hasty: the strokes before followed each other too fast, and the line never lay straight again; Land: no water under the fly
 
     public const int Learnt = 3;
     /// How well a stroke must load the rod (FlyLine.Loaded), or the line is thrown in a heap; metres in front of the angler that a cast should reach, and one that was let go at the wrong moment: let go a second in it lies 6.0 m off, and nothing was said; how straight it lies, 1 a rod's line; seconds after which it is as straight behind as it will get;
     /// seconds it may lie there before it sinks to the ground, and into the stroke before which it cannot lie there yet.
-    const float Poor = 0.4f, Short = 6, Spoilt = 7.5f, Heap = 0.5f, Enough = 2.2f, Sinks = 0.35f, First = 0.7f;
+    const float Poor = 0.4f, Short = 6, Spoilt = 7.5f, Heap = 0.5f, Enough = 2.2f, Sinks = 0.35f, First = 0.7f, Droops = 1.4f, Longest = 4;
 
     public int good; // casts let go in time
     public int[] told = new int[5]; // how often each fault was made; these two are saved
@@ -43,7 +43,8 @@ public class Stroke
         }
         (was, cast) = (back, casting);
         if (!casting || good >= Learnt) return Act.None;
-        if (back) return lay > 0 || held > Enough ? Act.Loose : Act.Wait;
+        // Told only when it is so: after 2.2 s it was said to lie straight whether it did or not, and whoever felt for the tug learnt nothing.
+        if (back) return lay > Droops || lay == 0 && held > Longest ? Act.Limp : lay > 0 ? Act.Loose : Act.Wait;
         return since < 0.5f || straight < 0.8f || ahead < 2 ? Act.None : length >= enough ? Act.Rest : Act.Again;
     }
 }

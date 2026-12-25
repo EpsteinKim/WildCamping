@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// The hot stone by ear: water boiling out of raw flesh, then fat spitting once the skin is dry, then hardly anything, which is when to turn it. Rain dances on it while it is hot and ticks on it when it is not.
+/// The hot stone by ear, by how far the sides below are (CookingSim.Side): a hiss as raw flesh is laid down and a low simmer, then fat that sizzles louder up to the turn, then a dry crackle, which is burning. Rain dances on it while it is hot and ticks on it when it is not.
 public class StoneSounds : MonoBehaviour
 {
     public HotStone stone;
@@ -22,8 +22,8 @@ public class StoneSounds : MonoBehaviour
         ticking = Voices.Source("Rain on the slab", at, rain, 0.8f);
     }
 
-    /// How oily its flesh is, 0 to 1: trout and their kin, white fish, mushrooms.
-    static float Oil(Platter.Piece p) => p.food != Food.Fish ? 0.05f : Species.Of(p.kind) is { white: true } ? 0.35f : 1;
+    /// How loud its own fat and juice are, 0 to 1: mushrooms, white fish, trout and their kin. The lean are heard as well: it is the sign to turn them.
+    static float Oil(Platter.Piece p) => p.food != Food.Fish ? 0.5f : Species.Of(p.kind) is { white: true } ? 0.7f : 1;
 
     void Update()
     {
@@ -42,8 +42,8 @@ public class StoneSounds : MonoBehaviour
             var side = p.Down;
             float large = Mathf.Clamp(Mathf.Pow(p.kg / 0.3f, 0.4f), 0.4f, 1.3f), warm = Mathf.InverseLerp(60, 98, side.Temperature);
             steam += hot * warm * Mathf.Sqrt(side.Wet) * large;
-            spit += hot * Oil(p) * Mathf.InverseLerp(0.75f, 0.25f, side.Wet) * Mathf.InverseLerp(95, 140, side.Temperature) * Mathf.InverseLerp(2.2f, 1.2f, side.Brown) * large;
-            charring = Mathf.Max(charring, hot * Mathf.InverseLerp(1.1f, 1.6f, side.Brown)); // past brown the skin crackles dry and sharp: one hears it burn
+            spit += 2 * Oil(p) * side.Near * large;
+            charring = Mathf.Max(charring, side.Burning);
         }
         if (held.Count > stone.On.pieces.Count) foreach (var gone in new List<Platter.Piece>(held.Keys)) if (!stone.On.pieces.Contains(gone)) held.Remove(gone);
 
@@ -52,10 +52,11 @@ public class StoneSounds : MonoBehaviour
         // Three pieces are louder than one, but not three times.
         boil = Mathf.Lerp(boil, Mathf.Max(burst, 1 - Mathf.Exp(-1.1f * steam)), quick);
         fry = Mathf.Lerp(fry, 1 - Mathf.Exp(-1.1f * (spit + 0.8f * charring)), quick);
+        CampSounds.Frying = fry;
         boiling.pitch = Mathf.Lerp(0.82f, 1.12f, Mathf.Max(hot, burst));
-        Voices.Run(boiling, boil < 0.01f ? 0 : level * 0.6f * boil);
+        Voices.Run(boiling, boil < 0.01f ? 0 : level * Mathf.Lerp(0.35f, 0.7f, burst) * boil);
         frying.pitch = Mathf.Lerp(0.9f, 1.08f, hot) + 0.3f * charring;
-        Voices.Run(frying, fry < 0.01f ? 0 : level * 0.5f * fry);
+        Voices.Run(frying, fry < 0.01f ? 0 : level * 0.95f * fry);
         if (Random.value < (fry * fry * 2.5f + charring * 6) * dt) Voices.Play(pops, stone.slab.position + Random.insideUnitSphere * 0.1f, Mathf.Lerp(0.04f, 0.3f, Mathf.Pow(Random.value, 3)), 1.2f, 1.7f, 0.2f);
 
         // Water on a stone that is hot enough skates about on its own steam and is gone.

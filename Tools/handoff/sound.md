@@ -66,7 +66,7 @@ Read from the code, not from play. ok: has its own sound or one that suits it. b
 |---|---|---|---|
 | Stone lifted, set down, pushed | Steps/rock, Steps/cliff | ok: stone on stone | unchanged |
 | Piece laid on it | Fishing/land, a fish out of the water | borrowed: 2.4 s of splashing on a dry stone | Camp/lay |
-| Cooking | Camp/sizzle, pitch by level | one sound for wet, fat and dry; the same bacon boils the kettle | three voices (StoneSounds): water boiling off, then fat, by heat, wetness, kind and weight; browned and quiet is when to turn |
+| Cooking | Camp/sizzle, pitch by level | one sound for wet, fat and dry; the same bacon boils the kettle | three voices (StoneSounds): a hiss as it is laid down, fat that grows to the turn, a dry crackle when it is about to burn, by the doneness of the side below (CookingSim.Side.Near, Burning); the stick by the same numbers (CampSounds) |
 | Turning | Steps/cliff | borrowed | a crackle as browned skin comes off, and the raw side hisses anew |
 | Rain on the hot stone | the same bacon at 1.45 pitch | borrowed | Camp/dance |
 | Cold stone in the rain | none | none: rain on stone is only heard on cliffs | Rain/stone, small, at the slab |

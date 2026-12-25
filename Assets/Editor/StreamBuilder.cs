@@ -1404,7 +1404,10 @@ public static class StreamBuilder
         Block(Brook.Place(1.5f, 5), 1.9f, Brook.Floor + 0.55f, Brook.Floor);
         Block(Brook.Place(-1.1f, 5.5f), 2.1f, Brook.Floor + 0.6f, Brook.Floor);
         int sills = put.Count;
-        var holds = Brook.Down.Where(n => n.deep > 0.5f && n.half > 1.5f && n.speed < 1.2f).Select(n => n.at).ToArray(); // where Holding lets fish stand
+        var calm = Brook.Down.Where(n => n.deep > 0.5f && n.half > 1.5f && n.speed < 1.2f).ToArray();
+        var holds = calm.Select(n => n.at).ToArray(); // where Holding lets fish stand
+        var pools = new List<Brook.Node>(); // and where it does put them: one in 6 m, as in Holding.Begin
+        foreach (var c in calm) if (pools.Count == 0 || c.s - pools[^1].s > 6) pools.Add(c);
         var great = new List<(Vector2 at, float wide)>();
         lee.Clear();
         // `cascade`: one boulder as large as a man from gap to gap, and in the gaps and at their feet what the flood has jammed there, in three sizes.
@@ -1435,7 +1438,7 @@ public static class StreamBuilder
                     Ragged(Brook.Down, i, off, out float place);
                     var q = Between(Brook.Down, cascade ? Along(Brook.Down, i, off) : Mathf.Max(0, 2 * i + at - place));
                     var p = q.at + Across(q) * off + q.along * R(-0.2f, 0.25f);
-                    if (holds.Any(h => (h - p).magnitude < own * (cascade ? 0.3f : 0.5f) + (cascade ? 0.1f : 0.3f))) continue; // on the lip of a fall no fish stands: the largest one was left out there and the pool ended over a wall of gravel
+                    if ((cascade ? pools.Select(n => n.at) : holds).Any(h => (h - p).magnitude < own * 0.5f + 0.3f)) { if (cascade) Debug.Log($"STREAM row at {k.s:0.0} m: no boulder {own:0.0} wide, a fish stands there"); continue; } // in the steps only where one does stand: left out for the mere chance, the pool ended over a wall of gravel
                     float low = cascade ? Mathf.Lerp(down, up, 0.15f) : down - 0.04f; // the water at its foot: by one half way up, the foot was brown with algae in the open air
                     float laid = Block(p, own * 1.12f, up + (Mathf.Abs(off) > k.half * 0.8f ? R(0.05f, 0.15f) : own > 0.8f ? R(cascade ? 0.18f : 0.1f, cascade ? 0.42f : 0.36f) : R(cascade ? 0.12f : 0.04f, cascade ? 0.3f : 0.2f)), low, q.along, wedged: cascade, soaked: 0.1f + 2 * Mathf.Max(0, up - low)); // to a hand above where the water comes over; its back stays dry
                     if (laid > 0) great.Add((p, laid));

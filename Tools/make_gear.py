@@ -54,7 +54,7 @@ if 'bag' in args:
     narrow = lambda x, y: (x * (1 - .26 * max(0, -y / (LONG / 2)) ** 1.6 - .06 * max(0, y / (LONG / 2) - .7)) + .020 * stir(0, y, 3.), y + .022 * math.sin(x * 4) * max(0, y) + .055 * stir(x, y, 7.) * (1 - (2 * abs(y) / LONG) ** 6))
     bag, rim, rows = sewn('bag', WIDE, LONG, .0110, seams, 5, narrow, .10, 80, .012, (0, 0, .03), 'bag', .02, .03, (.86, .03))
     # Its upper layer is thrown back towards the foot at the head: below the fold the filling is two layers thick, above it one, and nobody shakes it out evenly.
-    FOLD, BACK = .46, .36; settle = lambda x, y, z: .012 + (z - .012) * (1 - .42 * float(ease(FOLD - .05, FOLD + .04, y))) * (1 + .42 * perlin.noise(Vector((x * 3.1, y * 3.3, 8))) + .25 * perlin.noise(Vector((x * 7, y * 6, 2)))) * (1 - .22 * math.exp(-(x / .17) ** 2) * float(ease(.5, .1, abs(y + .1)))) if z > .012 else z   # and flatter where one lay
+    FOLD, BACK, SLANT = .46, .36, -.17; settle = lambda x, y, z: .012 + (z - .012) * (1 - .42 * float(ease(FOLD - .05, FOLD + .04, y - SLANT * x))) * (1 + .42 * perlin.noise(Vector((x * 3.1, y * 3.3, 8))) + .25 * perlin.noise(Vector((x * 7, y * 6, 2)))) * (1 - .22 * math.exp(-(x / .17) ** 2) * float(ease(.5, .1, abs(y + .1)))) if z > .012 else z   # and flatter where one lay
     # A zip and its tape hold the sides nearly straight: a filled bag of cloth alone draws in at every seam and gets a rim like a leaf's.
     pull = []
     for col, way in ((0, -1), (-1, 1)):
@@ -76,9 +76,13 @@ if 'bag' in args:
     from mathutils.bvhtree import BVHTree
     under_ = BVHTree.FromPolygons([v.co.copy() for v in bag.data.vertices], [tuple(q.vertices) for q in bag.data.polygons]); spots = [(a, b) for a in (-.04, 0, .04) for b in (-.05, -.02, .02, .05)]
     def drape(x, y):
-        y += FOLD - BACK / 2; hits = [under_.ray_cast(Vector((x + a, min(y + b, FOLD - .06), 1)), Vector((0, 0, -1)))[0] for a, b in spots]; z = [h.z for h in hits if h is not None] or [.05]; side = float(ease(.27, .33, abs(x))); return y, np.mean(z) * (1 - side) + max(z) * side - .010 * (1 - side) + .004 * side   # along its sides it lies on top of the tubes, or they come through
+        # Whoever got out took the corner by the zip and threw it across: folded over a slanting line, the cloth above it is mirrored in that line and hangs over the far side.
+        v = .5 - y / BACK; way = Vector((1, SLANT)).normalized(); q = Vector((x, (FOLD + SLANT * x) * (1 - v) + (FOLD + BACK) * v - FOLD)); q = 2 * q.dot(way) * way - q; x, y = q.x, q.y + FOLD
+        hits = [under_.ray_cast(Vector((x + a, min(y + b, FOLD + SLANT * x - .06), 1)), Vector((0, 0, -1)))[0] for a, b in spots]; z = [h.z for h in hits if h is not None] or [.012]; side = float(ease(.27, .33, abs(x))); z = np.mean(z) * (1 - side) + max(z) * side - .010 * (1 - side) + .004 * side   # along its sides it lies on top of the tubes, or they come through
+        loose = float(ease(.02, .25, v)); z += .020 * loose * max(0, perlin.noise(Vector(((x + y) * 3.2, (x - y) * 9, 2)))) # it fell as it would: a few slack folds run aslant
+        over_ = float(ease(.39, .49, abs(x))); return x, y, z * (1 - over_) + .012 * over_
     for o_ in ([v.co for v in flap.data.vertices], turned.reshape(-1, 3)):
-        for q in o_: y, z = drape(q[0], q[1]); q[1] = y; q[2] = q[2] * .8 + z
+        for q in o_: x, y, z = drape(q[0], q[1]); q[0] = x; q[1] = y; q[2] = q[2] * .8 + z
     top = max(v.co.z for v in bag.data.vertices if abs(v.co.y - .8) < .14)
     pillow, piped, _ = sewn('pillow', .30, .44, .0095, [], 9, lambda x, y: (x, y), .03, 60, 0, (0, 0, .02), 'pillow', 1.72, .05, (1.72, .55))
     for v in pillow.data.vertices: d = math.hypot(v.co.x / .10, v.co.y / .12); v.co.z -= .022 * math.exp(-d * d) * (v.co.z > .03)   # where the head lay
@@ -88,7 +92,7 @@ if 'bag' in args:
     loop = np.concatenate([rim[::2, 0], rim[-1, ::2], rim[::-2, -1], rim[0, ::-2]]); loop = np.array([p for i, p in enumerate(loop) if i == 0 or np.linalg.norm(p - loop[i - 1]) > .004]); band = tube(loop, .0052, 6, 'bag', caps=False, flat=(1, .7)); [setattr(q, 'uv', ((1.74 + .1 * (q.uv[0] % 1)) / LAYOUT, (1.90 + .1 * (q.uv[1] % 1)) / LAYOUT)) for q in band.data.uv_layers[0].data]
     hem = np.concatenate([turned[::-2, 0], turned[0, ::2], turned[::2, -1]]); hem = np.array([p for i, p in enumerate(hem) if i == 0 or np.linalg.norm(p - hem[i - 1]) > .004]); edge = tube(hem, .0052, 6, 'bag', caps=False, flat=(1, .7)); [setattr(q, 'uv', ((1.74 + .1 * (q.uv[0] % 1)) / LAYOUT, (1.90 + .1 * (q.uv[1] % 1)) / LAYOUT)) for q in edge.data.uv_layers[0].data]; band = join('band', [band, edge, piping])
     # The zip: from the fold down one side and round the foot, its tape flat outside the rim; the slider stands where the bag was opened.
-    down = round((FOLD - .05 + LONG / 2) / .0110); way = np.concatenate([rim[down:0:-2, -1], rim[0, ::-2][:22]]); way = np.array([p for i, p in enumerate(way) if i == 0 or np.linalg.norm(p - way[i - 1]) > .006]); d = np.gradient(way, axis=0); out_ = np.stack([-d[:, 1], d[:, 0], 0 * d[:, 0]], -1); out_ /= np.linalg.norm(out_, axis=1)[:, None]; far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))]
+    down = round((FOLD + SLANT * WIDE / 2 - .05 + LONG / 2) / .0110); way = np.concatenate([rim[down:0:-2, -1], rim[0, ::-2][:22]]); way = np.array([p for i, p in enumerate(way) if i == 0 or np.linalg.norm(p - way[i - 1]) > .006]); d = np.gradient(way, axis=0); out_ = np.stack([-d[:, 1], d[:, 0], 0 * d[:, 0]], -1); out_ /= np.linalg.norm(out_, axis=1)[:, None]; far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))]
     V = np.stack([way + out_ * w + np.array((0, 0, z)) for w, z in ((-.004, .001), (.010, .0035), (.022, -.002))], 1).reshape(-1, 3); V[:, 2] = np.maximum(V[:, 2], .004); F, U = [], []
     for i in range(len(way) - 1):
         base = math.floor(far[i] / .4) * .4
@@ -104,7 +108,7 @@ if 'bag' in args:
     for r in rows:
         d = (j - .03 - r * .0110); t = np.exp(-(d / .0016) ** 2) * (~on); line = np.maximum(line, t * (np.abs((i / .0075) % 1 - .5) * 2 < .62))
     # The lining: old checked flannel.
-    lining = ~on & ((j > .03 + LONG / 2 + FOLD - .03) | ((i > .87) & (j > .93) & (j < .97 + BACK))); weft = lambda t: ease(.018, .015, np.abs((t / .085) % 1 - .5) * .085); fine_ = lambda t: ease(.0016, .0010, np.abs(((t / .085) + .5) % 1 - .5) * .085)
+    lining = ~on & ((j > .03 + LONG / 2 + FOLD - .03 + SLANT * np.where(i < .84, i - .42, 0)) | ((i > .87) & (j > .93) & (j < .97 + BACK))); weft = lambda t: ease(.018, .015, np.abs((t / .085) % 1 - .5) * .085); fine_ = lambda t: ease(.0016, .0010, np.abs(((t / .085) + .5) % 1 - .5) * .085)
     check = linear(np.array((158, 138, 104)) / 255) * np.ones((N, N, 1)); red = linear(np.array((104, 44, 34)) / 255); dark = linear(np.array((52, 56, 48)) / 255)
     for t in (i, j): check = mix(check, red, weft(t) * .5); check = mix(check, dark, fine_(t) * .55)
     c = np.where(lining[..., None], check, c); line = line * ~lining

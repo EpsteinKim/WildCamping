@@ -230,6 +230,8 @@ What did not:
 - White water near the eye: noise read again a little further on where it is high gives clots sharp upstream and torn below; the more it breaks the fewer holes; bubbles inside, or it is torn paper. Not beyond 15 m.
 - A boulder's wet band needs the height of the water at its foot. Half way up the step, the foot was painted as under water: pale brown algae in the open air.
 - Before a boulder is put where a fish might stand, take the places Holding.Begin really picks (one in 6 m) and run WadeCheck.Up: too near, and 21 of 184 lines hung on a stone instead of 14.
+- A stone in front of a cascade pool stays under `Brook.Node.level`, not under the drawn water: there the picture stands up to 0.45 m higher than the water one casts to.
+- Pale leaves along a bank were the last pebbles of the gravel net over turf: end it sooner under trees (`thins` in Bed), and paint earth, not Cliff, on the slope behind it, or no fern takes root there.
 - **The steep part ended with 5.5, 3.5 and 4 of 10** (judge 12: 66, 29 and 39 m below the fall). Good: the pile of boulders, a fall held by rock on both sides, the trees that close the valley. Worst: the ground beside it, whose picture is laid on straight from above, is drawn out into streaks on every steep bank and breaks into pale flakes at the grass; it needs the picture laid on from the side (triplanar) there, not more stones. Then falls as separate white strips without churned landings, and boulders that shine like metal.
 
 ## Fish (2026-12-24)

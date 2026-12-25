@@ -365,6 +365,15 @@ public partial class Angler
             foreach (var k in new[] { "steel", "bead" }) looks[k] = Paint(whiteSkin, looks[k].GetColor("_BaseColor"), Mathf.Min(0.72f, looks[k].GetFloat("_Smoothness")), looks[k].GetFloat("_Metallic")); // a little dulled, as a used spoon is: the sun's highlight spreads into the flash a fish sees
             flyLooks = new[] { Piece("fly", fly, looks), Piece("fly_small", fly, looks), Piece("fly_large", fly, looks), Piece("nymph", fly, looks) };
             for (int i = 1; i < flyLooks.Length; i++) flyLooks[i].gameObject.SetActive(false);
+            // A post of bright yarn stands up out of the dry flies, as on a parachute pattern: what an angler ties in to see his fly at all. Without
+            // it the fly at 6 m was two pale strokes of 6 pixels that the words told the player to watch (notebook's first five minutes, 2026-12-25).
+            postLook = Paint(whiteSkin, PostColour, 0.3f);
+            postLook.SetFloat("_EmissiveExposureWeight", 0);
+            for (int i = 0; i < flyLooks.Length - 1; i++)
+            {
+                var post = Shape(PrimitiveType.Cylinder, postLook, flyLooks[i], new Vector3(0, 0.0065f, 0.001f), new Vector3(0.0035f, 0.0045f, 0.0035f), 0);
+                post.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
             // Each its own copy of the paint, which flashes in the sun (Glint) in its own colours: the spoon's metal white and gold, the minnow's flank paler, less than the spoon.
             Material[] Own(string name, Transform parent)
             {
@@ -1521,6 +1530,8 @@ public partial class Angler
 
     Material[] glints = new Material[0], flanks = new Material[0];
     Material wingLook; // the dry fly's pale wing, which gives back the sky's light by day (Glow)
+    Material postLook; // the dry fly's post of bright yarn, standing up out of the film (Glow)
+    static readonly Color PostColour = new(1, 0.62f, 0.42f); // hi-vis salmon: white is lost in the glare of the water, orange in its shade
     float glinted, lureWakeIn;
 
     /// The blade meeting the sun (or the moon) at the eye: a short bright flash at each beat it turns through, irregular as the spoon is curved,

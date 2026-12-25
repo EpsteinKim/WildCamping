@@ -1618,7 +1618,10 @@ public static partial class TackleCheck
     /// from a second after it is sent, so that the ring, the fly going and the leader are in them. One sheet.
     public static void RodBrookTake() => BrookTake("0900", 9);
     public static void RodBrookTakeDusk() => BrookTake("1830", 18.5);
-    static void BrookTake(string name, double hour) => Run("rods-brooktake", hour, () =>
+    /// The dry fly lying on the brook's first pool, from the eye: with its own lens and a narrow one, by 9:00 and 18:30. Two pictures a run.
+    public static void RodBrookFly() => BrookTake("0900", 9, false);
+    public static void RodBrookFlyDusk() => BrookTake("1830", 18.5, false);
+    static void BrookTake(string name, double hour, bool fish = true) => Run(fish ? "rods-brooktake" : "rods-brookfly", hour, () =>
     {
         angler.TakeUp(Tackle.Fly, true);
         var edge = global::Brook.Place(5, global::Brook.PoolOut + global::Brook.PoolLong + 0.3f);
@@ -1634,6 +1637,18 @@ public static partial class TackleCheck
         angler.Hold = false;
         for (int i = 0; i < 400 && !(line.Wet && !line.Casting); i++) Step();
         for (int i = 0; i < 60; i++) Step();
+        if (!fish)
+        {
+            Stand(player.transform.position, line.Fly);
+            for (int i = 0; i < 10; i++) Step();
+            foreach (var (lens, what) in new[] { (65f, "eye"), (22f, "near") })
+            {
+                cam.fieldOfView = lens;
+                EyeShot($"fly-{name}-{what}");
+            }
+            Debug.Log($"RODS brook fly: the fly {Vector3.Distance(line.Fly, cam.transform.position):0.0} m from the eye");
+            return;
+        }
         var trout = Species.Of("무지개송어");
         Call(angler, "Be", trout, 0.3f);
         typeof(Angler).GetField("comer", Inside).SetValue(angler, trout); typeof(Angler).GetField("might", Inside).SetValue(angler, trout.might + trout.pull * 0.3f);
@@ -1672,6 +1687,53 @@ public static partial class TackleCheck
         System.IO.File.WriteAllBytes($"{folder}/rise-{name}-narrow.jpg", sheet.EncodeToJPG(88));
         cam.targetTexture = rt;
         Debug.Log($"RODS brook take: the fly {Vector3.Distance(line.Fly, cam.transform.position):0.0} m from the eye, in running water {!float.IsNaN(global::Brook.Level(line.Fly))};{log}");
+    });
+
+    /// The back cast at the brook's first pool with a short line, as a beginner makes it there: the line laid on the water, then held back
+    /// for 3 s, every 0.1 s how straight it lies, how far behind the tip the fly is, how high over the ground, and when Ripe comes. No pictures.
+    public static void RodBrookRipe() => Run("rods-brookripe", 9, () =>
+    {
+        angler.TakeUp(Tackle.Fly, true);
+        var edge = global::Brook.Place(5, global::Brook.PoolOut + global::Brook.PoolLong + 0.3f);
+        var aim = global::Brook.Place(-1, global::Brook.PoolOut + 3.5f);
+        Stand(new Vector3(edge.x, 0, edge.y), new Vector3(aim.x, global::Brook.Floor + 1.2f, aim.y));
+        for (int i = 0; i < 90; i++) Step();
+        var line = Of<FlyLine>(angler, "cast");
+        var log = new System.Text.StringBuilder();
+        for (int round = -1; round < 2; round++)
+        {
+            // The very first, from the line hanging at the tip as the rod is taken up; then laid out first, back once and forward.
+            if (round >= 0)
+            {
+                for (int stroke = 0; stroke < 2; stroke++)
+                {
+                    angler.Hold = stroke == 0;
+                    for (float t = 0; t < 0.45f || angler.Lifting is > 0 and < 1 || t < 1.7f && line.Straight < 0.8f; t += 1 / 60f) Step();
+                }
+                angler.Hold = false;
+                for (int i = 0; i < 400 && !(line.Wet && !line.Casting); i++) Step();
+                for (int i = 0; i < 60; i++) Step();
+            }
+            log.Append($"\n  round {round}, line {line.Length:0.0} m {(line.Wet ? "on the water" : "hanging")}; held back:");
+            angler.Hold = true;
+            float ripeAt = -1;
+            for (int f = 0; f < 180; f++)
+            {
+                Step();
+                if (ripeAt < 0 && line.Ripe) ripeAt = f / 60f;
+                if (f % 6 == 5)
+                {
+                    var tip = Of<Vector3>(angler, "tip");
+                    var heading = Of<Vector3>(line, "heading");
+                    float behind = Vector3.Dot(line.Fly - tip, heading != Vector3.zero ? heading : -new Vector3(line.Aim.x, 0, line.Aim.z).normalized);
+                    log.Append($" {f / 60f + 1 / 60f:0.0}s:{line.Straight:0.00}/{behind / line.Length:0.00}/{line.Fly.y - Of<float>(angler, "waterAt"):0.0}{(line.Back ? "" : "f")}{(angler.Lifting is > 0 and < 1 ? "L" : "")}");
+                }
+            }
+            log.Append($" Ripe at {ripeAt:0.00} s");
+            angler.Hold = false;
+            for (int i = 0; i < 120; i++) Step();
+        }
+        Debug.Log("RODS brook ripe (straight / fly behind the tip in lengths / fly over the water m, f forward, L lifting):" + log);
     });
 
     /// Where the fly comes down against where the eye aims: straight out and 20 degrees either side, with two strokes (some 8 m of line) and

@@ -1091,6 +1091,7 @@ public partial class Angler
         atLine = Mathf.MoveTowards(atLine, back || cast.Casting || strip > 0 || Haul > 0 ? 1 : 0, dt / (back || strip > 0 ? 0.25f : 0.6f));
         atFinger = Mathf.MoveTowards(atFinger, strip > 0 ? 1 : 0, dt / 0.2f);
         pullOf = strip is > 0 and < 0.5f ? Mathf.Max(0, Drawn - before) * Pull / dt : 0;
+        if (Reel) pullOf = Mathf.Max(pullOf, 1e-4f); // no line fed out (FlyLine.Pay) while the hand goes back for more: for the first three seconds the water took back all it had stripped
 
         for (int i = 0; i < cast.Count; i++)
         {

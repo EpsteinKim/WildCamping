@@ -18,7 +18,7 @@ public class GroundCover : MonoBehaviour
     public static float Reach = 55;
     /// Where in `plants` the three flowers begin, and after them the stones; MeadowBuilder adds them.
     public const int Flowers = 5, Stones = 8;
-    /// Then what lies under firs, from FloorBuilder: the litter against a trunk's foot, three heaps of needles, two fallen branches, a seedling, a low shrub, three ferns (small, middling, large), the thin grass of the wood.
+    /// Then what lies under firs, from FloorBuilder: the litter against a trunk's foot, three heaps of needles, two fallen branches, a seedling, a low shrub, three ferns (small, middling, large), the thin grass of the wood, three cushions of moss.
     public const int Floor = 10;
     /// Metres above the lake where ferns begin: below, waves soak the shore (Ground.hlsl).
     public const float Dry = 0.6f;
@@ -214,19 +214,20 @@ public class GroundCover : MonoBehaviour
             foreach (var f in over) most = Mathf.Max(most, Shade(new Vector2(x - f.x, z - f.y).magnitude, f.z * wider));
             return most;
         }
-        void Lay(int kind, float u, float v, float turn, Vector3 size)
+        void Lay(int kind, float u, float v, float turn, Vector3 size, Vector2 lean = default)
         {
             var up = data.GetInterpolatedNormal(u, v);
             float y = data.GetInterpolatedHeight(u, v) + origin.y;
             if (kind >= plants.Length || up.y < (kind < Flowers ? 0.68f : 0.8f) || y < 0.2f) return; // turf holds on 45 degrees: bare from 37 on, the slopes by the hut were a green sheet
             if (up.y < 0.8f) up = (up + Vector3.up).normalized; // there it grows up, not out
+            up = (up + new Vector3(lean.x, 0, lean.y)).normalized;
             low = Mathf.Min(low, y); top = Mathf.Max(top, y);
             lists[kind].Add(Matrix4x4.TRS(new Vector3(origin.x + u * data.size.x, y, origin.z + v * data.size.z), Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, turn, 0), size));
         }
-        bool Worn(float x, float z) // a cushion or a branch is a stride wide: none within a metre of a path, or it hangs over it
+        bool Worn(float x, float z, int by = 2) // a cushion or a branch is a stride wide: none within a metre of a path, or it hangs over it
         {
             var foot = Vector2Int.FloorToInt(new Vector2(x, z) * 2);
-            for (int n = 0; n < 9; n++) if (bare.Contains(foot + new Vector2Int(n % 3 - 1, n / 3 - 1) * 2)) return true;
+            for (int n = 0; n < 9; n++) if (bare.Contains(foot + new Vector2Int(n % 3 - 1, n / 3 - 1) * by)) return true;
             return false;
         }
         // Three to nine ferns of all ages, the large ones in the middle.
@@ -289,6 +290,11 @@ public class GroundCover : MonoBehaviour
                     }
                     float what = (float)wild.NextDouble(), which = (float)wild.NextDouble(), big = (float)wild.NextDouble();
                     float moss = Moss(new(wx - 5000, data.GetInterpolatedHeight(u, v) + origin.y, wz - 5000));
+                    // The painted carpets of moss get a body: cushions inside them and more of them along their ends, small ones beside a path.
+                    float sort = Mathf.Repeat(which * 91.7f, 1), swell = Mathf.Repeat(big * 57.3f, 1);
+                    if (paint[b, a, 0] >= paint[b, a, 1] && paint[b, a, 1] > 0.3f) moss = Mathf.Max(moss, 0.1f); // there it comes up through the short turf
+                    if (plants.Length > Floor + 14 && moss > -0.03f && paint[b, a, 1] > 0.3f && Mathf.Repeat(what * 73.1f, 1) < (moss < 0.08f ? 0.6f : 0.3f) && !Worn(wx - 5000, wz - 5000, 1))
+                        Lay(Floor + (open ? 12 + (int)(sort * 2.999f) : 14), u, v, turn, new Vector3(1, 0.8f + 0.5f * pick, 1) * (open ? 0.7f + 0.8f * swell * swell : 0.5f + 0.3f * swell));
                     // Dead boughs lie where the wind threw them down together, and round fallen trunks and stumps: strewn evenly they were neither seen nor right.
                     float heap = Mathf.Clamp01((Mathf.PerlinNoise(wx / 6.7f + 170, wz / 6.7f) - 0.5f) * 6) * dark;
                     foreach (var w in wrecks) heap = Mathf.Max(heap, Mathf.Clamp01(1.6f - (new Vector2(wx - 5000, wz - 5000) - w).magnitude / 2.2f));
@@ -322,12 +328,16 @@ public class GroundCover : MonoBehaviour
                 if (kind == 2)
                 {
                     // Trodden low beside the path, and there it breaks the path's edge.
-                    for (int n = open ? 1 + (int)(5 * grass) : 9; n > 0; n--)
+                    for (int n = open ? 1 + (int)(5 * grass) : 14; n > 0; n--)
                     {
                         float x = wx - 5000 + ((float)thin.NextDouble() - 0.5f) * Spacing, z = wz - 5000 + ((float)thin.NextDouble() - 0.5f) * Spacing, big = (float)thin.NextDouble();
                         var foot = Vector2Int.FloorToInt(new Vector2(x, z) * 2);
                         if (bare.Contains(foot) && (big > 0.4f || forest > 0.5f || !Rim(foot))) continue; // in a wood the bare earth itself is the way
-                        Lay(dark > 0.05f || forest > 0.5f ? Floor + 11 : 2, (x - origin.x) / data.size.x, (z - origin.z) / data.size.z, big * 999, new Vector3(1, open ? 1 + 1.1f * tall : 0.8f, 1) * (0.6f + 0.6f * big));
+                        // Those at the very rim hang over the path, and there most of them stand.
+                        var way = Vector2.zero;
+                        if (!open) for (int k = 0; k < 9; k++) if (bare.Contains(foot + new Vector2Int(k % 3 - 1, k / 3 - 1))) way += new Vector2(k % 3 - 1, k / 3 - 1);
+                        if (!open && way == Vector2.zero && Mathf.Repeat(big * 7.7f, 1) < 0.5f) continue;
+                        Lay(dark > 0.05f || forest > 0.5f ? Floor + 11 : 2, (x - origin.x) / data.size.x, (z - origin.z) / data.size.z, big * 999, new Vector3(1, open ? 1 + 1.1f * tall : bare.Contains(foot) ? 0.7f : 1.1f, 1) * (0.6f + 0.6f * big), bare.Contains(foot) ? default : way.normalized * (0.3f + 0.4f * big));
                     }
                     if (!bare.Contains(half)) continue;
                 }

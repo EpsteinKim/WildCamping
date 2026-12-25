@@ -86,10 +86,12 @@ public partial class Angler : MonoBehaviour
     public bool Changed => changed && Kneeling;
     bool changed;
     /// The hand that takes the hook out, 0 to 1 and back: the right one from the rod for a small fish, for a big one the left before it goes under the belly.
-    public float Unhooking => !Kneeling || letting > Hookless + Back ? 0 : Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless - 1.6f, Hookless - (InArms && !Changed ? 1.15f : 0.3f), letting)) * Mathf.SmoothStep(1, 0, Mathf.InverseLerp(Hookless + 0.1f, Hookless + Back, letting));
+    public float Unhooking => !Kneeling || letting > Hookless + Back ? 0 : Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless - (InArms ? 1.6f : 2.05f), Hookless - (InArms ? Changed ? 0.3f : 1.15f : 0.75f), letting)) * Mathf.SmoothStep(1, 0, Mathf.InverseLerp(Hookless + 0.1f, Hookless + Back, letting));
     float Back => InArms ? 1.7f : 2.1f; // with the rod it comes back slower: in 1.7 s the reel shot up into the view
     /// How far the hook has been drawn from the mouth, 0 to 1, and which way the fish looks.
     public float Drawing => Kneeling ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Hookless - 0.1f, Hookless + 0.12f, letting)) : 0;
+    /// The fingers at the hook, 0 to 1, before it comes: they turn it to and fro.
+    public float Loosing => Kneeling ? Mathf.InverseLerp(Hookless - 0.72f, Hookless - 0.06f, letting) : 0;
     public Transform Caught => fish.transform;
     /// The way the hook leaves the mouth: to the side of the hand that draws it, and a little up.
     public Vector3 Out => Eel ? (fish.transform.right * 0.85f + fish.transform.forward * 0.5f).normalized : (Vector3.ProjectOnPlane(eye.right * (InArms && !Changed ? -1 : 1) + Vector3.up * 0.5f, fish.transform.forward).normalized * 0.85f + fish.transform.forward * 0.5f).normalized;
@@ -99,7 +101,7 @@ public partial class Angler : MonoBehaviour
     public bool Keeping => keeping > 0;
     float keeping, risen;
     Vector3 keptOff; // from its place in the hands, when it was kept
-    float Hookless => Down + (InArms ? 1.3f : 0.35f); // the belly hand of a big one first lays it in the water, then goes along it to the mouth
+    float Hookless => Down + (InArms ? 1.3f : 0.8f); // the belly hand of a big one first lays it in the water, then goes along it to the mouth; over a small one the hand had a third of a second for all of it
     const float KeepSeconds = 0.8f;
     /// The caught fish at the belly and at the root of its tail, metres: half its width, its lowest and its highest point from the line it is measured on.
     public Vector3 BellySize => fish.belly * fish.Length;
@@ -1440,7 +1442,8 @@ public partial class Angler : MonoBehaviour
             if (old) { Say(taimen ? "두 손으로도 다 받치지 못한다. 아가미가 천천히 열렸다 닫힌다" : "많이 늙은 물고기다. 손바닥 위에서 천천히 숨을 쉰다"); if (Music.Now) Music.Now.Ask(Mood.Dawn); }
         }
         if (letting < free && Across > 0) going = Quaternion.Euler(0, Turned, 0) * headed;
-        var rest = bank + Vector3.down * (0.13f + fish.Length * 0.13f) + going * (fish.Length * (Eel ? 0.3f : 0.42f));
+        // As high as its back stays well under water: 5 cm lower, the place where the arms go into the water lay under the edge of the picture.
+        var rest = bank + Vector3.down * (0.08f + fish.Length * 0.13f) + going * (fish.Length * (Eel ? 0.3f : 0.42f));
         rest.y = Mathf.Max(rest.y, SeenBed(rest - going * (fish.Length * 0.4f)) + 0.06f + fish.Length * 0.1f); // room for the hand under it
         fish.Rounded = InArms && letting < free ? 1.3f * Mathf.Sin(1.2f * letting) * sunk : 0;
         if (StaysHeld)

@@ -253,7 +253,7 @@ public class Hands : MonoBehaviour
         var goal = eye.InverseTransformPoint(made.Wrist);
         float way = Vector3.Distance(from.Wrist, goal);
         bool toLine = angler.LeftToFish && !angler.InHand; // to a fish that hangs there: unhurried, and slow at the end
-        crossed = Mathf.Min(1, crossed + dt / Mathf.Max(angler.Kneeling ? 3.5f * way : 0, (0.39f + 0.81f * way) * (toLine ? 1.1f : angler.LeftToFish && angler.TailFirst ? 0.42f : angler.Sim.Fish == FishState.Hooked || angler.Casting || angler.LeftToFish || job is Job.Fit or Job.Net or Job.Held ? 0.6f : 1))); // water brakes a hand: a third of a second to its own width
+        crossed = Mathf.Min(1, crossed + dt / Mathf.Max(angler.Kneeling ? 3.5f * way : 0, (0.39f + 0.81f * way) * (toLine ? 1.1f : angler.LeftToFish && angler.TailFirst ? 0.42f : angler.Sim.Fish == FishState.Hooked && !angler.Reel && job == Job.Crank ? 0.8f : angler.Sim.Fish == FishState.Hooked || angler.Casting || angler.LeftToFish || job is Job.Fit or Job.Net or Job.Held ? 0.6f : 1))); // water brakes a hand: a third of a second to its own width
         angler.Grasped = job is Job.Water or Job.Neck && crossed >= 1;
         angler.Poled = job == Job.Net && crossed > 0.8f;
         float t = Mathf.SmoothStep(0, 1, Mathf.Pow(crossed, toLine ? 0.7f : 0.924f)), late = Mathf.SmoothStep(0, 1, crossed * 1.25f - 0.25f), open = Mathf.Sin(Mathf.PI * Mathf.Pow(crossed, 1.6f));
@@ -278,11 +278,11 @@ public class Hands : MonoBehaviour
         now.Rotation = Quaternion.Slerp(from.Rotation, Quaternion.Inverse(eye.rotation) * made.Rotation, late);
         now.Fingers(from, made, toKnob ? t : late);
         if (toKnob) for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) now.Bend[f, j] = Mathf.Lerp(now.Bend[f, j], HandShape.Loose(f, j, 0.8f), open * 0.7f); // half shut all the way
-        else if (toLine)
+        else if (toLine || job == Job.Crank && crossed < 1) // to the knob too: shut from the start, the hand came up into the view after a strike as a finished pinch
             for (int f = 0; f < 5; f++)
             {
                 float shut = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.7f + 0.05f * f, 0.8f + 0.05f * f, f == 0 ? crossed - 0.2f : crossed)); // the forefinger first, the thumb last
-                for (int j = 0; j < 3; j++) now.Bend[f, j] = Mathf.Lerp(HandShape.Loose(f, j, 0.25f), made.Bend[f, j], shut);
+                for (int j = 0; j < 3; j++) now.Bend[f, j] = Mathf.Lerp(Mathf.Lerp(from.Bend[f, j], HandShape.Loose(f, j, 0.25f), crossed * 4), made.Bend[f, j], shut);
             }
         else Open(now, open);
         if (past) for (int f = 1; f < 5; f++) now.Splay[f] = Mathf.Lerp(now.Splay[f], apart[f], open);
@@ -447,8 +447,10 @@ public class Hands : MonoBehaviour
         float drawn = angler.Drawing, twist = Mathf.Sin(Mathf.PI * drawn);
         beat += 3.1f * step;
         // Before it comes the fingers work at it, never evenly; still, they seemed to rest there.
+        // Twice to and fro, the second time further, then it comes.
+        float wring = t * (0.6f + 0.4f * angler.Loosing) * Mathf.Sin(4 * Mathf.PI * Mathf.Pow(angler.Loosing, 1.25f));
         float Works(float seed) => (Mathf.PerlinNoise(beat, seed) - 0.5f) * 2 * t * (1 - drawn);
-        var turned = fish.rotation * Quaternion.Euler(-28 * twist + 16 * Works(61), 12 * Works(62), 24 * side * twist + 20 * Works(63)) * Quaternion.Inverse(fish.rotation);
+        var turned = fish.rotation * Quaternion.Euler(-28 * twist + 9 * wring + 16 * Works(61), 12 * Works(62), side * (24 * twist + 26 * wring) + 20 * Works(63)) * Quaternion.Inverse(fish.rotation);
         var turn = turned * easy;
         var at = fish.position + angler.Out * (0.012f + 0.07f * drawn + 0.006f * Works(64)) + turned * wrist;
         float open = Mathf.Sin(t * Mathf.PI);

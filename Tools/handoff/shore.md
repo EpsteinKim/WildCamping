@@ -269,3 +269,9 @@ At 38.8 the sun is at 0.00006 of its strength. In two runs of RockScan.Look from
 - Turf beyond 60 to 200 m has no gloss, as near turf already had none (`groundMatt` in Ground.hlsl).
 - Left: wet rock on the slopes glints while the sun is out; the shade by the boat is very dark at 17:20.
 Look: Eyes `41.25`, `41.29`, `41.42` at `1022 53 1.65 245 3 65`. WalkCheck.DayRain needs a newly built world.
+
+## Dark in the evening's shade, and the evening under closed cloud (2026-12-25)
+- Clear evening: nothing was dark under trees because Day.cs lifted the shadows in the finished picture (`deep.shadows` w 0.2 up to 0.15). Fog and the sky's light had no part in it: without either the darkest twentieth stayed 45 of 255. The lift is now the night's alone: 31 in the wood at 18:30, on a photograph 18. The rest is for crowns, stems and bushes (forest-art).
+- Grass at 18:30 read 0.46 : 1 : 0.46 (red, green, blue, linear), now 0.63 : 1 : 0.55; a Rocky Mountain meadow in open shade 0.70 : 1 : 0.35. What is left is the grass's own colour (forest-art).
+- Scree's paleness by day (`stone` in Ground.hlsl) goes with the sun (`_SunWay.y`): it stood white in the shade.
+- Closed evening (Eyes 378.5 cloud 0.75, 738.5 closed with rain): a broken deck was drawn by the bare low sun, white over black hills; a closed one got nearly none and was no lighter than the shore. `low` in make_water_shader.py (VolumetricCloudsTrace) sets both, with the sun under 17 degrees only, and only what is seen: the light on the ground is the same. And `limitMax` in Day.cs keeps the eye from closing for sky and lake (sun under 12 degrees). Sky 0.62, shingle 0.11 to 0.14, cliffs 0.08; photographs: sky 0.62 to 0.67, grass 0.07.

@@ -35,6 +35,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     UNITY_BRANCH if (fir > 0.01)
     {
         needles = Flat(_NeedleD, _NeedleN, _NeedleM, 2.2, 0, p, sx * 0.6, sy * 0.6);
+        float2 open = Nested(_NeedleM, 2.2, p.xz, sx.xz * 0.6, sy.xz * 0.6, needles.mask.b, _LightWay.xyz); // as on the floor (Ground.hlsl)
+        needles.colour *= lerp(lerp(0.35, 1.1, open.x) * lerp(1, 0.45, (1 - open.y) * ByDay() * (1 - _Overcast)), 1, smoothstep(9, 16, away));
         rim = lerp(rim, (trod - 0.7 * waves) * 1.5 - 0.08 - (1 - needles.mask.b) * 0.4, fir); // only the bare middle winds: where the heaped rim did, and where crumbs were missing from it, it had black holes
     }
     // It frays over a hand or two into what lies beside it: crumbs of it, then ever fewer pixels, which the frames that follow one another blend.
@@ -50,7 +52,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float middle = smoothstep(0.45, 0.8, trod + (earth - 0.25) * 0.5 - (needles.mask.b - 0.45) * 0.5);
     // Feet grind it fine: crumbs and grit of one tone, where the floor beside it is needles and twigs.
     float3 rotten = lerp(surfaceData.baseColor, Grey(surfaceData.baseColor) * 0.5 + float3(0.105, 0.098, 0.088), 0.45) * lerp(float3(0.21, 0.165, 0.13), float3(0.25, 0.21, 0.175), smoothstep(0.45, 0.95, trod + (earth - 0.25) * 0.8)) * lerp(1, float3(0.74, 0.7, 0.66), day);
-    float3 heaped = Lifted(needles.colour * (0.25 + 1.75 * needles.mask.b) * float3(0.52, 0.45, 0.35) * float3(0.92, 0.74, 0.63), needles.mask.b); // red-brown as the floor under the crowns (`fallen`, Ground.hlsl)
+    float3 heaped = Lifted(needles.colour * (0.25 + 1.75 * needles.mask.b) * float3(0.52, 0.45, 0.35) * float3(0.88, 0.83, 0.76), needles.mask.b); // the floor's own tone under the crowns (`fallen` and what is added for its glow, Ground.hlsl)
     soil *= 1 - 0.6 * meadow * smoothstep(0.4, 0.05, rim); // it lies a thumb lower than the turf, whose edge shades it
     soil = lerp(soil, lerp(heaped, rotten, middle), input.color.a);
     // Its colour goes by night, not its light; under firs it stays earth, or the moon made blue gravel of it, and its rims are the floor, which loses both.
@@ -64,7 +66,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // High up feet have worn the lichen off and crushed what they press flat: there it is the paler line. Snow is trodden grey, with grit in it.
     float height = smoothstep(600, 800, p.y);
     float3 worn = lerp(stones.colour * 0.9, lerp(grit.colour, lerp(surfaceData.baseColor, Grey(surfaceData.baseColor), 0.8 * height), 0.35) * lerp(0.7, 1.25, height), fill);
-    float3 fines = Grey(grit.colour) * (0.5 + 0.9 * grit.mask.b) * float3(1.16, 1, 0.74) * lerp(0.8, 1.9, smoothstep(0.35, 0.75, trod));
+    float3 fines = Grey(grit.colour) * (0.5 + 0.9 * grit.mask.b) * lerp(float3(1.16, 1, 0.74), float3(1.06, 1, 0.9), _Wetness) * lerp(0.8, 1.9, smoothstep(0.35, 0.75, trod));
     worn = lerp(lerp(worn, fines, fill * (1 - height)), worn * 0.55, (1 - height) * (1 - fill) * smoothstep(0.62, 0.35, trod) * smoothstep(0.6, 0.25, stones.mask.b));
     // Up there it is grit and dust of the brown rock it lies on, with every splinter to be seen: blended into one grey it was cement.
     float3 dust = Grey(grit.colour) * (0.3 + 1.5 * grit.mask.b) * lerp(1.1, 1.6, Cloud(p.xz / 5.3).b) * lerp(2.2, 1, ByDay()) * float3(1.08, 0.98, 0.86); // paler by lamp, which shows no more of it than its brightness
@@ -82,8 +84,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.baseColor *= lerp(1, 0.38, wet);
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.8, wet * (1 - 0.5 * fill));
     float rain = Wet(p), sinks = lerp(0.3, 1, day); // by night it darkens little: black between pale grass, it was lost in the rain
-    float soaked = rain * gravel * (1 - wet) * sinks * (1 - 0.55 * fill * (1 - height)); // the pressed fines stay duller and paler than wet stones, or in the rain nobody found the way; the gravel by the same numbers as the ground's pebbles beside it: half as bright, its colours stronger
-    surfaceData.baseColor = max(0, lerp(Grey(surfaceData.baseColor).xxx, surfaceData.baseColor, 1 + 0.5 * soaked)) * lerp(1, 0.5 * Porous(surfaceData.baseColor), soaked);
+    float soaked = rain * gravel * (1 - wet) * sinks * (1 - 0.35 * fill * (1 - height)); // the pressed fines stay duller and paler than wet stones, or in the rain nobody found the way; the gravel by the same numbers as the ground's pebbles beside it: half as bright, its colours stronger; not those of the fines, a strip of gold in all the grey
+    surfaceData.baseColor = max(0, lerp(Grey(surfaceData.baseColor).xxx, surfaceData.baseColor, 1 + 0.5 * soaked * (1 - fill))) * lerp(1, 0.5 * Porous(surfaceData.baseColor), soaked);
     Soak(rain, surfaceData.normalWS.y, sinks * (1 - gravel), surfaceData.baseColor, surfaceData.perceptualSmoothness, lerp(0.5, 0.75, gravel * (1 - 0.8 * fill))); // trodden grit is rough: as smooth as the pebbles it was a pale band of mirrored sky
     surfaceData.specularOcclusion *= Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     surfaceData.specularOcclusion *= 1 - 0.45 * rain * input.color.a; // under firs it mirrors dark boughs, not the white sky; with less the way was lost in the rain

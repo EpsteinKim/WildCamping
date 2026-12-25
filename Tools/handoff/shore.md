@@ -282,3 +282,11 @@ Look: Eyes `41.25`, `41.29`, `41.42` at `1022 53 1.65 245 3 65`. WalkCheck.DayRa
 - 17:20 to 17:40 after the rain: `limitMax` opened for the low sun only under 22 degrees and only without cloud; now from 30 degrees and under any cloud. Darkest twentieth 11 to 27, quarter 26 to 51 (photograph towards the sun: 30 and 56).
 - Rain by day: looked down at, wet wood was as pale as dry, for the eye opened 0.7 stops more than for the lake. The 0.4 stops that cloud adds go with `Wet`, and `limitMax` is 0.6 lower there, so that the shore does not sink against the sky. What Eyes prints as "eye set for" is some 0.6 to 1 below `limitMax`.
 - The sun's glints on wet stone still go out in one step at cloud 0.4: HDRP's directional light has only a switch for them (`HDGpuLightsBuilder.Jobs.cs`, specularDimmer).
+
+## Rainy evening, red floor, scree, the full moon (2026-12-25)
+- Rainy evening: `gloom` in Day.cs (cloud over 0.75, sun under 14 degrees) takes half a stop from the picture and turns it a little blue; 0.9 stops and twice the blue were a night. Dry closed evenings have cloud 0.75 and stay as they were.
+- The far lake in the rain was brighter than the sky over it (0.59 against 0.55): make_water_shader.py takes 0.4 of what it mirrors aslant in the rain. Now 0.30 against 0.36 in the evening and 0.38 against 0.57 by day.
+- The red floor of the wood under closed cloud is its own colour: from a clear to a closed evening it gains 1.34 in red and loses to 0.66 in blue, the light 1.33 and 0.72. By a clear evening the blue sky hides it. `FloorGlow` adds 1.13 of red on top.
+- Scree at 18:30 from 1190 540 looking 45 degrees: 0.195 at some 25 m, 0.114, 0.065, 0.03 under the wall. Not darkened twice. Without map's ramp (40 to 120 m) near 0.124 and far 0.017: no cure, not kept.
+- Full moon: `moonlit` in Day.cs, three times the moon on the ground and 0.4 stops more; from a half moon down as before. Camp, middle of the picture: 45 of 255, at new moon 29. Not looked at: the moon's glints by the feet at full moon (NightCheck.Glints takes the first moon over 0.4).
+Look: Eyes 738.5 (rainy evening), 190 (full moon), 502 (new moon).

@@ -120,7 +120,7 @@ class Pinch(Grip):
     def __init__(s,radius,half,ahead,thumb,free=0.,fingers=('index','middle'),spread=(-90,-90),away=.004,idle=((40,58),(50,58),(56,58)),bone={},reach=9): s.bone,s.reach=bone,reach; s.idle=dict(zip(F[2:],idle)); Grip.__init__(s,lambda z:np.full_like(z,radius),0,span=(-half,half)); s.order=0; s.ahead,s.thumbdir,s.free,s.fingers,s.spread,s.away=unit(ahead),unit(thumb),free,fingers,dict(zip(fingers,spread)),away
     def turn(s,x): a=x[3:6]*s.free; return axis((1,0,0),a[0])@axis((0,1,0),a[1])@axis((0,0,1),a[2])@look(s.ahead,s.thumbdir)
     def place(s,x): Q=s.turn(x); return Q.T,-Q.T@x[:3]
-    def body(s,x): T,W=s.place(x); d=s.d(PALM@T.T+W); return 600*np.clip(.002-d.min(),0,1)+.05*np.sum((x[3:6]/25)**2)+12*max(0,T[2,2]-.6)*(s.reach<1)  # with short finger ends the hand still comes from the side, or the wrist would bend
+    def body(s,x): T,W=s.place(x); d=s.d(PALM@T.T+W); return 600*np.clip(.002-d.min(),0,1)+.05*np.sum((x[3:6]/25)**2)+12*max(0,T[2,2]-.82)*(s.reach<1)  # with short finger ends the hand still comes from the side, or the wrist would bend
     def part(s,n,y,TW,full=False):
         T,W=TW; o=parts[n]
         if n=='thumb': aim=thumbaim(y[0],y[1]); b=y[2:5]

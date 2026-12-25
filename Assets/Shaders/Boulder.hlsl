@@ -137,6 +137,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, min(surfaceData.perceptualSmoothness, 0.3 + 0.4 * height), film);
         surfaceData.specularOcclusion *= lerp(1, 0.4, film);
         surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, n, 0.4 * film));
+        // In the sun it glints only where the grain stands up, in small sharp specks, and the rest is dark and dull (photographs): half smooth all over, a boulder had one broad milky gleam, like brushed metal.
+        float glints = smoothstep(0.52, 0.72, height);
+        film = wet * (1 - under) * (1 - rain);
+        surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.25, 0.72, glints), film);
+        surfaceData.specularColor *= lerp(1, lerp(0.15, 1, glints), film);
     }
     surfaceData.perceptualSmoothness = Broken(surfaceData.perceptualSmoothness, surfaceData.normalWS); // or the sun, even behind cloud, and the moon stood on wet rock in white scraps like torn paper
     // Under water no film of it shines. Silt settles on top and in the gaps.

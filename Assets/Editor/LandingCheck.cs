@@ -153,7 +153,7 @@ public static class LandingCheck
     public static void WholeSun() => ArtAt(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), true, "-sun");
     /// Carp and masu (art-pair.txt), each once as it is and once with its colour black: what is left is what its wet film mirrors.
     public static void Pair() => ArtAt(36, true, "-pair");
-    /// The carp in FishSkin.shader four times: as HDRP's own Lit, and with the sky shut out where it does not stand and 4 or 8 % of white mirror, 50 or 80 % where the film looks straight up; under cloud at noon, in full sun, and under a low sun.
+    /// One kind twice in FishSkin.shader: with 4 % of white mirror on the back and 18 % on the flank, and with 6 and 29; under cloud at noon, in full sun, and under a low sun.
     /// As chrome it mirrored a sky of 0.51 down to two thirds of its flank, 0.16 at the belly.
     public static void Sheen() => ArtAt(36, true, "-sheen");
     public static void SheenSun() => ArtAt(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), true, "-sheen-sun");
@@ -178,7 +178,7 @@ public static class LandingCheck
                     Shot(model + "-film", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
                 }
                 if (list.StartsWith("-sheen"))
-                    foreach (var (step, shut, sheen, glints) in new[] { ("a-lit", 0f, 0f, 0f), ("b-04-50", 1f, 0.04f, 0.5f), ("c-04-80", 1f, 0.04f, 0.8f), ("d-08-80", 1f, 0.08f, 0.8f) })
+                    foreach (var (step, shut, sheen, glints) in new[] { ("a-05-25", 1f, 0.05f, 0.25f), ("b-08-35", 1f, 0.08f, 0.35f) })
                     {
                         var skin = Of<Material[]>(fish, "skins")[0]; skin.shader = Shader.Find("WildCamping/FishSkin"); skin.SetFloat("_Shut", shut); skin.SetFloat("_Glints", glints); skin.SetFloat("_Sheen", sheen);
                         Shot($"{model}{list}-{step}", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
@@ -806,7 +806,8 @@ public static class LandingCheck
 
     /// From the moment the hand is open: a trout and a crucian for 3.2 s each, every 0.2 s, to lay beside film. Logs/landing/<n>/off-*.jpg
     public static void SwimsOff() => Off(false, ("산천어", "masu", 0.2f), ("무지개송어", "trout", 0.45f));
-    public static void SwimsOffOthers() => Off(false, ("잉어", "carp", 3.5f), ("피라미", "minnow", 0.06f));
+    public static void SwimsOffCarp() => Off(false, ("잉어", "carp", 3.5f));
+    public static void SwimsOffMandarin() => Off(false, ("쏘가리", "mandarin", 0.8f));
     public static void SwimsOffGrey() => Off(true, ("무지개송어", "trout", 0.45f), ("잉어", "carp", 3.5f));
     static void Off(bool grey, params (string, string, float)[] which)
     {

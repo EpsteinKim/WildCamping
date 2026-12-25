@@ -806,7 +806,8 @@ public static class LandingCheck
 
     /// From the moment the hand is open: a trout and a crucian for 3.2 s each, every 0.2 s, to lay beside film. Logs/landing/<n>/off-*.jpg
     public static void SwimsOff() => Off(false, ("산천어", "masu", 0.2f), ("무지개송어", "trout", 0.45f));
-    public static void SwimsOffOthers() => Off(false, ("잉어", "carp", 3.5f), ("피라미", "minnow", 0.06f));
+    public static void SwimsOffCarp() => Off(false, ("잉어", "carp", 3.5f));
+    public static void SwimsOffMandarin() => Off(false, ("쏘가리", "mandarin", 0.8f));
     public static void SwimsOffGrey() => Off(true, ("무지개송어", "trout", 0.45f), ("잉어", "carp", 3.5f));
     static void Off(bool grey, params (string, string, float)[] which)
     {

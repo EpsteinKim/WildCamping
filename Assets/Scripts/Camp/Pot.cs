@@ -232,11 +232,14 @@ public class Pot : MonoBehaviour
     public GameObject[] mushrooms;
 
     /// A white-fleshed fish shows its own cut face, not the trout's.
-    public void Tint(Transform bit, Food food)
+    public void Tint(Transform bit, Food food, bool cooked = false)
     {
-        if (food != Food.Fish || !White || !whiteSteak || Raw is { Length: > 0 }) return; // a piece of the fish itself has its own face (Cook)
+        if (food != Food.Fish) return;
+        // Served cooked, the piece in the bowl has the cooked face the pieces in the pot have (Cook): raw salmon pink in the bowl, before the eye.
+        var face = cooked ? White ? cookedWhiteSteak : cookedSteak : White && Raw is not { Length: > 0 } ? whiteSteak : null;
+        if (!face) return;
         var pale = new MaterialPropertyBlock();
-        pale.SetTexture("_BaseColorMap", whiteSteak); // a colour over the trout's picture would tint its skin rim teal too
+        pale.SetTexture("_BaseColorMap", face); // a colour over the trout's picture would tint its skin rim teal too
         foreach (var r in bit.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(pale);
     }
 

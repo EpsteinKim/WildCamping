@@ -224,6 +224,8 @@ public static class CampLifeCheck
     public static void StoneWholeNoonB() { at = 12; stoneKg = 0.4f; Stone(1); }
     public static void StoneWholeNightA() { at = 21.5; stoneKg = 0.4f; Stone(0); }
     public static void StoneWholeNightB() { at = 21.5; stoneKg = 0.4f; Stone(1); }
+    public static void StoneEatNoon() { at = 12; stoneKg = 0.4f; Stone(2); }
+    public static void StoneEatNight() { at = 21.5; stoneKg = 0.4f; Stone(2); }
     public static void StoneNoonB() { at = 12; Stone(1); }
     public static void StoneNightA() { at = 21.5; Stone(0); }
     public static void StoneNightB() { at = 21.5; Stone(1); }
@@ -270,8 +272,15 @@ public static class CampLifeCheck
         Until(() => offer.Contains("거의"), 120); Look(aim); Play(0.3f); Moment("stone-4-cooking-below", part, 0);
         Until(() => offer.Contains("뒤집으세요"), 150); Look(aim); Play(0.3f); Moment("stone-5-game-says-turn", part, 0); // not "뒤집기", the key is always named
         Play(0.1f, hold: true); Play(2.5f); Look(aim); Play(0.3f); Moment("stone-6-turned", part, 1);
-        Until(() => offer.Contains("탄내"), 200); Look(aim); Moment("stone-7-the-other-burns", part, 1);
+        if (part != 2) { Until(() => offer.Contains("탄내"), 200); Look(aim); Moment("stone-7-the-other-burns", part, 1); } // eaten done, not burnt
         Until(() => offer.Contains("다 익었"), 200); Look(aim); Play(0.3f); Moment("stone-8-done", part, -1); // logged, not drawn: four pictures a run
+        if (part == 2)
+        {
+            // Eaten off the stone, done: two bites, turned over, the bones, put down (HotStone.Eat's own times).
+            Until(() => offer.Contains("먹기"), 300); Look(aim); Play(0.1f, use: true); Play(4.2f); Moment("eat-1-bites", 2, 2); Play(2.3f); Moment("eat-2-turned", 2, 2); Play(3.0f); Moment("eat-3-bones", 2, 2); Play(0.8f); Moment("eat-4-put-down", 2, 2); // "다 익었" is also said of the side above alone
+            Debug.Log("LIFE DONE");
+            return;
+        }
         Until(() => offer.Contains("타기") || offer.Contains("탔"), 200); Look(aim); Play(0.3f); Moment("stone-9-too-long", part, 1);
         if (at > 18)
         {

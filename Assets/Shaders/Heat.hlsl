@@ -550,8 +550,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // fish, y), a quarter 0.25, a third 0.15. Counted on the fish, not on the view: the cook looks at it aslant, and by the view the whole flank
     // was rim. The picture runs ahead of the sim's state there; the cooking, its times and its words do not.
     float rimAt = hotDone < 0.25 ? lerp(0.9, 0.51, hotDone / 0.25) : hotDone < 0.5 ? lerp(0.51, 0.25, (hotDone - 0.25) / 0.25) : lerp(0.25, 0.15, saturate((hotDone - 0.5) / 0.25));
-    float rimSeen = whole * (1 - onStone) * (1 - finny) * step(0.02, hotDone) * smoothstep(rimAt - 0.03, rimAt + 0.02, abs(side.y) + (mottle - 0.5) * 0.05) * (1 - smoothstep(0.3, 0.7, flank.y));
-    colour = lerp(colour, float3(0.30, 0.18, 0.065) * (0.8 + 0.4 * lum) * clamp(pow(own, 1.2), 0.5, 1.5), rimSeen * 0.9); // a deeper gold than the turn's climb: over the pale belly at 0.40 it was as light as the silver
+    float rimSeen = whole * (1 - onStone) * (1 - finny) * step(0.02, hotDone) * smoothstep(rimAt - 0.03, rimAt + 0.02, abs(side.y) + (mottle - 0.5) * 0.12 + (speck - 0.5) * 0.04) * (1 - smoothstep(0.3, 0.7, flank.y));
+    float rimIn = saturate((abs(side.y) - rimAt) * 6); // paler inwards, to its frayed front: an even inner edge read as a painted band
+    colour = lerp(colour, lerp(float3(0.42, 0.29, 0.13), float3(0.30, 0.18, 0.065), rimIn) * (0.8 + 0.4 * lum) * clamp(pow(own, 1.2), 0.5, 1.5), rimSeen * 0.9); // a deeper gold than the turn's climb: over the pale belly at 0.40 it was as light as the silver
     colour = lerp(colour, float3(0.12, 0.06, 0.02) * clamp(pow(own, 1.2), 0.5, 1.5), rimSeen * smoothstep(0.4, 0.6, hotDone) * smoothstep(0.62, 0.74, Grain(p * _Low.w * 14 + 3)) * 0.8); // brown spots in it from two thirds
     climb = max(climb, rimSeen);
     float gill = whole * (1 - smoothstep(0.004, 0.012, abs(at.z - 0.8 - 0.03 * high))) * smoothstep(0.6, -0.2, abs(high)); // the gill cover's edge, across behind the head

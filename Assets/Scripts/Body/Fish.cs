@@ -298,7 +298,7 @@ public class Fish : MonoBehaviour
             if (thin[i] || !skins[i].HasProperty("_SpecularColor")) continue;
             // By a fire at night (above, `gleams` does it by the metal, for dusk) what it mirrors is turned down with its colour, which only this way of drawing can do: cheek and flank were polished brass. The eel is drawn so always, so the build has the shader.
             bool dim = !under && bears < 0.15f, own = lustre[i] != Color.white;
-            if (dim) skins[i].SetFloat("_CoatMask", 0);
+            if (dim) skins[i].SetFloat("_CoatMask", bears * 0.5f); // the film turned down with the colour. The white patch on a carp cheek is not its doing: it stayed with .1, .05 and this
             Switch(skins[i], "_MATERIAL_FEATURE_SPECULAR_COLOR", dim || own);
             if (pearl[i] > 0) Switch(skins[i], "_MATERIAL_FEATURE_IRIDESCENCE", !dim);
             skins[i].SetColor("_SpecularColor", (own ? lustre[i] : Silver * (pearl[i] > 0 ? 1 : 0.35f)) * (dim ? bears * 2.5f : 1)); // a little over its share, or it looks dry
@@ -509,7 +509,7 @@ public class Fish : MonoBehaviour
             float t = (k + 1f) / Bones;
             aim[k] = flapSide * effort * (Mathf.Sin(wave - t * along) * swing + Mathf.Sin(wave * 0.5f) * 4) * (writhes ? 1 : 0.55f + 0.45f * Mathf.Sin(t * Mathf.PI)) + (1 - Life) * 1.2f * Mathf.Sin(hung * 0.6f);
             // An eel is never straight: its rear half hooks up towards the wrist, one way and, slowly, the other.
-            if (writhes && k == 0) { aim[k] = 0; continue; } // straight inside the fist (about 9 cm round the grip); the curves begin below it
+            if (writhes && k < 2) { aim[k] = 0; continue; } // straight inside the fist (about 9 cm round the grip); the curves begin below it
             if (writhes) aim[k] += Mathf.Lerp(7, 13, t) * Mathf.Sin(hung * 1.3f + seed - t * (3 + 5 * t)) * Mathf.Lerp(0.6f, 1, Life); // curves that tighten towards the tail, no two alike; also at rest, from just below the fist on: hanging straight it was a pole
             if (writhes) aim[k] += (Mathf.Sin(hung * 0.5f + seed) > 0 ? 1 : -1) * Mathf.Lerp(13, 21, Mathf.Abs(Mathf.Sin(hung * 0.5f + seed))) * Mathf.SmoothStep(0, 1, (t - 0.08f) / 0.4f); // from just below the fist, and more than the waves can take away: they cancelled it now and then, and it hung like a pipe
         }
@@ -635,12 +635,11 @@ public class Fish : MonoBehaviour
     /// Whether the anal fin hangs below the body there. It ends 0.02 of the length ahead of the root of the tail, a mandarin's at the root; a catfish's runs on into the tail.
     public bool Skirted(Vector3 at) => Vector3.Dot(at - spine[7].position, (spine[5].position - spine[7].position).normalized) > kind switch { "catfish" => -1, "mandarin" => 0, _ => 0.02f } * Length;
 
-    /// Where a hand grips it behind the head (the root of the first bone of the back), turned so that forward runs from there towards the snout
-    /// and up is the fish's back. As Stem is for the tail. For the eel above all.
-    /// It lies 0.17 of the length behind the snout (`hands`: there a fist round it does not cover the head), on the body's line, which is straight there.
-    public Pose Neck { get { Bind(); var at = transform.TransformPoint(0, 0, -0.17f); return new(at, Quaternion.LookRotation(transform.position - at, transform.up)); } }
+    /// Where a hand grips it behind the head, turned so that forward runs from there towards the snout and up is the fish's back. As Stem is for the tail. For the eel above all.
+    /// It lies a quarter of the length behind the snout, on the first bone of the back: behind the breast fins, as anglers hold one, so that the whole head stands free over the fist.
+    public Pose Neck { get { Bind(); var at = Vector3.MoveTowards(spine[0].position, spine[1].position, 0.08f * Length); return new(at, Quaternion.LookRotation(transform.position - at, transform.up)); } }
     /// The body's half thickness there, metres: an eel's is about a fortieth of its length, a deep-bodied fish's far more.
-    public float NeckThick => Length * (Gait.Of(string.IsNullOrEmpty(kind) ? name.Split('(')[0].Trim() : kind).waves > 8 ? 0.0225f : 0.06f);
+    public float NeckThick => Length * (Gait.Of(string.IsNullOrEmpty(kind) ? name.Split('(')[0].Trim() : kind).waves > 8 ? 0.025f : 0.06f);
 
     void Bend(float dt, float stiffness, float damping, float nod, float open)
     {

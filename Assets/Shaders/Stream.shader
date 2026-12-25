@@ -3,7 +3,7 @@ Shader "WildCamping/Stream"
 {
     Properties
     {
-        [NoScaleOffset] _StreamNoise("Noise", 2D) = "gray" {}
+        [NoScaleOffset] _StreamNoise("Noise", 2D) = "gray" {} [NoScaleOffset] _FallWater("Torn water", 2D) = "gray" {}
         // Following set of parameters represent the parameters node inside the MaterialGraph.
         // They are use to fill a SurfaceData. With a MaterialGraph this should not exist.
 

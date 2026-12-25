@@ -47,6 +47,13 @@ water = water.replace(old, old + '''    UNITY_BRANCH if (bsdfData.frontFace && p
         refractedWaterPosRWS = ComputeWorldSpacePosition(distortedWaterNDC, SampleCameraDepth(distortedWaterNDC), UNITY_MATRIX_I_VP);
         absorptionTint = exp(-length(refractedWaterPosRWS - positionWS) * preLightData.extinction);
     }
+    // One look a pixel cannot bend a thing thinner than the bend itself: the landing net's cords broke into flickering dots and the sunk half of its hoop was gone. Round it one looks straight down.
+    UNITY_BRANCH if (bsdfData.frontFace && _NetAt.w > 0 && distance(GetAbsolutePositionWS(positionWS).xz, _NetAt.xz) < 2 * _NetAt.w)
+    {
+        distortedWaterNDC = lerp(posInput.positionNDC, distortedWaterNDC, smoothstep(1.4, 2, distance(GetAbsolutePositionWS(positionWS).xz, _NetAt.xz) / _NetAt.w));
+        refractedWaterPosRWS = ComputeWorldSpacePosition(distortedWaterNDC, SampleCameraDepth(distortedWaterNDC), UNITY_MATRIX_I_VP);
+        absorptionTint = exp(-length(refractedWaterPosRWS - positionWS) * preLightData.extinction);
+    }
 ''')
 line = '#include "Packages/com.unity.render-pipelines.high-definition/Runtime/Water/Shaders/WaterUtilities.hlsl"\n'
 assert water.count(line) == 1
@@ -54,7 +61,7 @@ water = water.replace(line, line + own)
 # The net of light that ripples gather lies on whatever is seen through the water, on a hand and a fish as well as on the bed: so the water draws it, not each of them.
 old = 'lighting.specularTransmitted = (cameraColor * bsdfData.caustics) *'
 assert water.count(old) == 1
-water = '#include "Assets/Shaders/LightNet.hlsl"\n#include "Assets/Shaders/RainCloud.hlsl"\nreal3 EvaluateAmbientProbe(real3 normalWS); // HDRP\'s, included further down\nfloat _Overcast; // see Day.cs\nfloat4 _SunWay; // see Campfire.cs\n' + water.replace(old, 'lighting.specularTransmitted = cameraColor * NetLight(GetAbsolutePositionWS(refractedWaterPosRWS).xz, posInput.positionWS.y - refractedWaterPosRWS.y, length(refractedWaterPosRWS)) *')
+water = '#include "Assets/Shaders/LightNet.hlsl"\n#include "Assets/Shaders/RainCloud.hlsl"\nreal3 EvaluateAmbientProbe(real3 normalWS); // HDRP\'s, included further down\nfloat _Overcast; // see Day.cs\nfloat4 _SunWay; // see Campfire.cs\nfloat4 _NetAt; // hoop of the sunk landing net, w its radius (Netting.cs)\n' + water.replace(old, 'lighting.specularTransmitted = cameraColor * NetLight(GetAbsolutePositionWS(refractedWaterPosRWS).xz, posInput.positionWS.y - refractedWaterPosRWS.y, length(refractedWaterPosRWS)) *')
 # Closed cloud spreads the sun over the whole sky. What light still comes from its side drew a white glitter on the lake that no sky above it had.
 old = '''    DirectLighting directLighting = ShadeSurface_Directional(lightLoopContext, posInput, builtinData, preLightData, lightData, bsdfData, V);
 '''

@@ -1902,7 +1902,10 @@ public static partial class TackleCheck
     public static void Net() => Net(false);
     /// The same from a bank about half a metre over the water: the angler bends to put the net in.
     public static void NetBank() => Net(true);
-    static void Net(bool bank) => Run(bank ? "net-bank" : "net", 11, () =>
+    /// Only the net waiting under the ripples: six frames 0.1 s apart, cut out at full size, to see whether its mesh flickers; below, the same without the water's straight look (_NetAt).
+    public static void NetFlicker() { flicker = true; Net(false); }
+    static bool flicker;
+    static void Net(bool bank) => Run(bank ? "net-bank" : flicker ? "net-flicker" : "net", 11, () =>
     {
         var shore = Shore();
         Stand(shore + new Vector3(bank ? 0.3f : -0.2f, 0, 0), shore + new Vector3(-10, -0.8f, 0));
@@ -1924,6 +1927,24 @@ public static partial class TackleCheck
         angler.Reel = false;
         Debug.Log($"NET hooked {on}, fish {sim.Fish} at {Flat(sim.FishPosition - player.transform.position):0.0} m, net only {sim.NetOnly}");
         int k = 0;
+        if (flicker)
+        {
+            const int w = 640, h = 540;
+            var sheet = new Texture2D(w * 3, h * 4, TextureFormat.RGB24, false);
+            cam.transform.LookAt(Of<Transform>(angler, "net").position);
+            cam.targetTexture = rt; cam.fieldOfView = 60;
+            var (still, turned) = (cam.transform.position, cam.transform.rotation);
+            for (; k < 12; k++)
+            {
+                // The eye held still, or without play the smoothing over time smears what is seen; first a third of a second for it to settle.
+                for (int i = k % 6 == 0 ? -20 : 0; i < 6; i++) { Step(); cam.transform.SetPositionAndRotation(still, turned); if (k > 5) Shader.SetGlobalVector("_NetAt", Vector4.zero); BodyCheck.Render(cam, 1); }
+                RenderTexture.active = rt;
+                sheet.ReadPixels(new Rect((rt.width - w) / 2, (rt.height - h) / 2, w, h), k % 3 * w, (3 - k / 3) * h);
+            }
+            RenderTexture.active = null;
+            File.WriteAllBytes($"{folder}/net-flicker.jpg", sheet.EncodeToJPG(92));
+            return;
+        }
         Strip("net", 8, 0.4f, () =>
         {
             k++;

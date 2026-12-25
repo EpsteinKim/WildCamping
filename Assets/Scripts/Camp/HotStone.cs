@@ -588,7 +588,7 @@ public class HotStone : Chore
         if (now <= s.told) return;
         s.told = now;
         if (act == Act.Eat || (eye.position - slab.position).sqrMagnitude > 3 * 3) return;
-        Hint.Say(now == 2 ? Where(s) + Name(p.food) + "에서 매캐한 탄내가 난다. 연기 나는 조각을 뒤집거나 집으세요" : p.food switch { Food.Garlic => "산마늘 향이 알싸하게 퍼진다", Food.Berries => "베리가 터지며 달큰한 김이 오른다", Food.Mushroom => "버섯에서 구수한 흙내가 올라온다", _ => "아래쪽에서 노릇하게 익는 냄새가 올라온다" });
+        Hint.Say(now == 2 ? Where(s) + Name(p.food) + "에서 매캐한 탄내가 난다. 검어지는 조각을 뒤집거나 집으세요" : p.food switch { Food.Garlic => "산마늘 향이 알싸하게 퍼진다", Food.Berries => "베리가 터지며 달큰한 김이 오른다", Food.Mushroom => "버섯에서 구수한 흙내가 올라온다", _ => "아래쪽에서 노릇하게 익는 냄새가 올라온다" });
     }
 
     /// Which of several it is, from where the player is: "먼 쪽 왼쪽 " and the like; nothing when it lies alone.

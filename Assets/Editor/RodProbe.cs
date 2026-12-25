@@ -254,6 +254,58 @@ public static partial class TackleCheck
     /// The strike and the first 1.4 s of a 1 kg trout's pull, every 0.1 s from the eye and from the side, for each rod (as against
     /// Tools/handoff/reference-rods.md): the button down at 0.1 s, the fish on at 0.3 s. Logged: the blank's turn in its butt, middle and tip
     /// thirds, and how far the tip's last piece points off the line.
+    /// Numbers only: after the strike, is the bent rod seen from the eye at the usual pitch of the view (some 8 degrees down to the water)?
+    /// Float and lure, a 0.3, 1 and 3 kg trout hooked 10 m out to the left, ahead and to the right, struck at 0.1 s and on at 0.3 s, then
+    /// 3 s of the fight with the line wound while it is under 7 N: the share of frames from 0.3 s on in which the tip, the middle of the bend
+    /// and the line a metre past the tip lie within 0.05 to 0.95 of the picture, where the tip is in it, and the mean pull.
+    public static void RodStrikeView() => Run("rods-strikeview", 12, () =>
+    {
+        var shore = Shore();
+        var log = new System.Text.StringBuilder();
+        var beam = default(RodBeam);
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure })
+            foreach (float kg in new[] { 0.3f, 1, 3 })
+                foreach (float side in new[] { -5f, 0, 5 })
+                {
+                    UnityEngine.Random.InitState(5);
+                    var at = shore + new Vector3(1.5f, 0, 0);
+                    Stand(at, at + new Vector3(-12, -0.1f, 0));
+                    Stand(player.transform.position, cam.transform.position + new Vector3(-12, -1.7f, 0));
+                    angler.TakeUp(way, true);
+                    for (int i = 0; i < 150; i++) Step();
+                    angler.Hold = true;
+                    for (float t = 0; t < 0.6f; t += 1 / 60f) Step();
+                    angler.Hold = false;
+                    for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+                    for (int i = 0; i < 120; i++) Step();
+                    beam = Of<RodBeam>(angler, "beam");
+                    int frames = 0, tipIn = 0, bendIn = 0, lineIn = 0; float pull = 0, lowX = 1, highX = 0, lowY = 1, highY = 0;
+                    bool In(Vector3 w) { var v = cam.WorldToViewportPoint(w); return v.z > 0 && v.x is > 0.05f and < 0.95f && v.y is > 0.05f and < 0.95f; }
+                    for (int f = 0; f < 200; f++)
+                    {
+                        angler.Hold = f is >= 6 and < 12;
+                        if (f == 18) Hooked("무지개송어", kg, at + new Vector3(-10, -0.6f, side) + Vector3.down * 0.4f);
+                        angler.Reel = f > 18 && angler.Sim.Tension < 7;
+                        Step();
+                        if (f < 18) continue;
+                        var p = beam.Points; int n = RodBeam.Nodes;
+                        frames++;
+                        if (In(p[n - 1])) tipIn++;
+                        if (In(p[n * 2 / 3])) bendIn++;
+                        var sim = angler.Sim.Line; Vector3 metre = p[n - 1];
+                        for (int k = 1; k < sim.Length; k++) if (Vector3.Distance(sim[k], p[n - 1]) >= 1) { metre = sim[k]; break; }
+                        if (In(metre)) lineIn++;
+                        var v = cam.WorldToViewportPoint(p[n - 1]);
+                        (lowX, highX, lowY, highY) = (Mathf.Min(lowX, v.x), Mathf.Max(highX, v.x), Mathf.Min(lowY, v.y), Mathf.Max(highY, v.y));
+                        pull += angler.Sim.Tension;
+                    }
+                    angler.Hold = angler.Reel = false;
+                    log.Append($"\n  {way} {kg} kg {(side < 0 ? "left" : side > 0 ? "right" : "ahead")}: tip in {100f * tipIn / frames:0}%, bend {100f * bendIn / frames:0}%, line {100f * lineIn / frames:0}%; the tip at x {lowX:0.00} to {highX:0.00}, y {lowY:0.00} to {highY:0.00}; pull {pull / frames:0.0} N, {angler.Sim.Fish}");
+                    for (int i = 0; i < 60; i++) Step();
+                }
+        Debug.Log("RODS strike view" + log);
+    });
+
     public static void RodBendFloat() => BendStrip(Tackle.Float);
     public static void RodBendLure() => BendStrip(Tackle.Lure);
     public static void RodBendFly() => BendStrip(Tackle.Fly);

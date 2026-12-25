@@ -5,6 +5,7 @@
 #include "Assets/Shaders/Rain.hlsl"
 // Feet of the player, and the distance at which ground plants are gone. Set by GroundCover.cs.
 float4 _Walker;
+float4 _Lantern; // where it hangs and how bright, 0 when out: Lantern.cs
 
 float WindHash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 
@@ -196,8 +197,9 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     {
         float sunny = ByDay() * (1 - _Overcast), soaked = Wet(GetAbsolutePositionWS(posInput.positionWS));
         // What lies on the needles (0.85, FloorBuilder) is raised by night as they are (Ground.hlsl), or heaps lay there like holes and branches like cracks.
-        bool stump = _Thickness > 0.8 && input.texCoord0.x < 0; // wood that stands up (make_stump.py): dark as the stems, raised less than the needles; cushions still less: they lay there four times as bright as the carpet round them
-        float lift = _Thickness > 0.8 ? pow(stump ? 1.4 : _Thickness > 0.86 ? 1.2 : 1.8, saturate(2 - 2 * SkyShare())) * lerp(1, 0.5, soaked) : 1; // and darkens in the rain as they do: dry, it lay there like a pink film
+        bool stump = _Thickness > 0.8 && input.texCoord0.x < 0; // wood that stands up (make_stump.py): dark as the stems, raised less than the needles; cushions still less: they lay there four times as bright as the carpet round them, but not by the lantern, which lights the carpet too (Ground.hlsl)
+        float lamp = _Lantern.w > 0 ? smoothstep(8, 3, distance(GetAbsolutePositionWS(posInput.positionWS), _Lantern.xyz)) : 0;
+        float lift = _Thickness > 0.8 ? pow(stump ? 1.4 : _Thickness > 0.86 ? lerp(1.2, 2.2, lamp) : 1.8, saturate(2 - 2 * SkyShare())) * lerp(1, 0.5, soaked) : 1; // and darkens in the rain as they do: dry, it lay there like a pink film
         if (_Thickness > 0.8) { surfaceData.specularOcclusion = 0; surfaceData.specularColor *= 1 - 0.9 * sunny; } // its shine was a blue film on them, under a grey sky and in the shade at noon, which the needles beside them do not have (Ground.hlsl); under the low morning sun heaps lay there as smooth grey plates
         float3 bare = max(surfaceData.baseColor, 0.002), trunk = builtinData.bakeDiffuseLighting;
         surfaceData.baseColor *= lift;

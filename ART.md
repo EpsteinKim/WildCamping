@@ -216,6 +216,10 @@ What did not:
 - **A row of pyramids in the ground beside a bend** came from asking for the nearest point of the brook: on the inside of a bend it jumps by metres of height. `Dig` evens out what stands more than 10 cm out of its four neighbours.
 - **Five judges for the falls in the cascades:** the last (level pools, bands, wet stones) gave 4.5 from 15 m, 2.5 from 2 m, riffle and pool 6; named were a sheet that ended in the air (the line past the lip still lay in the upper pool: `Along` had not come close enough), straight seams in the wet bank, a pile of flat stones and even curtains. Those were mended afterwards, without another judge.
 - The stones of a brook are pale on a dry day and must lose more in the rain than those of the shore, which are aged already (`Boulder.hlsl`, stream 0.6).
+- **A picture of the brook in the rain needs what the game tells the shaders:** `_Rain`, `_RainMove`, and flow and silt in `_Brook` (RockScan sets them since 2026-12-25). Before that every such picture showed low clear water without a ring, and was judged for it.
+- **Rain takes the sharp mirror off quick water:** with screen reflections each ripple met the wood or missed it, brown rags with sawn edges. Smoothness 0.8, and darker where it mirrors low (`beaten` in StreamWater.hlsl). A spate is brown all through, its thin foam too, and gets no more white than a dry day: with more every rent closed.
+- **White water stands, its grain runs.** Carried along with the rafts of foam whole chutes went white and clear twice a second; seen only in a strip of 0.1 s.
+- **A riffle's water still fails as a shape** (judge 11: 5, 6 and 5; banks 6 to 7): humps higher than the stones beside them, clean triangle edges, little churned white where it lands. Tearing the edges in the shader left scraps on the rocks and black holes: it wants the mesh lower between the stones.
 
 ## Fish (2026-12-24)
 What makes a caught fish look real, from the photographs:

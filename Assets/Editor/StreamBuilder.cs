@@ -693,6 +693,7 @@ public static class StreamBuilder
                 {
                     // The rubble lies as it has rolled, down into the pool too: as a wall it was hung with a picture of pebbles.
                     float past = (place - j) * 0.5f, heap = stands[j] + 0.04f + (past <= 0 ? 0.35f : -0.55f) * past - 0.95f * Mathf.Max(0, -0.1f - out_) + 0.16f * Mathf.Clamp(out_, 0, 1.3f) - 0.5f * Mathf.Max(0, out_ - 1.3f) + (Noise(p.x / 0.4f, p.y / 0.4f + 30) - 0.5f) * 0.12f;
+                    heap -= 3 * Gaps(run[j], j).Max(gap => Ease(Wide(run[j], j, gap) + 0.4f, Wide(run[j], j, gap) + 0.1f, Mathf.Abs(off - gap))); // not where the water comes down: it ran into the rubble and ended there in rags
                     y = Mathf.Max(y, Mathf.Max(heap, stands[j] - (past <= 0 ? 0.18f - 0.35f * past : 0.16f + 2.2f * past)));
                     shore = Mathf.Max(shore, Mathf.Min(stands[j], heap));
                     spray = Mathf.Max(spray, Ease(-0.3f, 0, past) * Ease(1.5f, 0.6f, past) * Ease(0.5f, 0, out_));
@@ -1041,7 +1042,7 @@ public static class StreamBuilder
                 {
                     float u = a / (n - 1f) * 2 - 1, v = r / (n - 1f) * 2 - 1, edge = Mathf.Min(1, Mathf.Sqrt(u * u + v * v));
                     var p = At((seed - 0.5f) * 0.5f + u * wide, far + v * along);
-                    s.points.Add(new Vector3(p.x, Top(p) + 0.03f + (0.09f + 0.06f * Noise(p.x * 5, p.y * 5)) * share * (1 - edge * edge), p.y));
+                    s.points.Add(new Vector3(p.x, Top(p) + 0.02f + (0.03f + 0.22f * Noise(p.x * 4, p.y * 4)) * share * (1 - edge * edge), p.y));
                     s.tangents.Add(new Vector4(k.along.x, 0, k.along.y, 1));
                     s.uvs.Add(new Vector2(id * 100 + 50 + u * wide, v * along));
                     s.colours.Add(new Color(edge, 1, 0.5f, 1));
@@ -1178,7 +1179,7 @@ public static class StreamBuilder
             // A stone just under the surface lay there as if under a pane of glass: it stands out, or lies deep.
             if (!bank && high > -0.15f && high < 0.08f) high = y + (drawn = Reaching(0.1f, Mathf.Max(least, size * 1.7f))) * top - level;
             if (bank && feet.Any(f => (f - p).magnitude < size * 0.6f + 0.2f)) return; // nobody treads a path into a block
-            put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, y - drawn * sunk * 0.6f, p.y), turn, new Vector3(drawn, drawn * flat, drawn)), level, p, 0.42f, 0));
+            put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, y - drawn * sunk * 0.6f, p.y), turn, new Vector3(drawn, drawn * flat, drawn)), level, p, 0.32f, 0));
             if (!bank) stones.Add((p, size * 0.75f, high));
             // What broke off it lies at its foot, half in the ground.
             else if (size > 0.6f) for (int i = 0; i < 3; i++) Stone(p + (Vector2)(Quaternion.Euler(0, 0, (float)bits.NextDouble() * 360) * Vector2.right) * size * (0.55f + 0.3f * (float)bits.NextDouble()), 0.1f + 0.16f * (float)bits.NextDouble(), level, 0.5f);
@@ -1223,7 +1224,7 @@ public static class StreamBuilder
             float high = round.size.y * size * flat;
             // In a cascade the water falls past it: only its foot is brown with algae as under water.
             put.Add((kind, Matrix4x4.TRS(new Vector3(p.x + along.x * front, top - Box(flat).max.y * size, p.y + along.y * front), turn, new Vector3(size, size * flat, size)), steep ? Mathf.Min(level, top - 0.85f * high) : level, p, soaked, coarser));
-            if (steep && top - high > y + (wedged ? 0.25f : 0.08f)) Block(p + along * (wide * 0.15f), wedged ? Mathf.Max(wide * 1.1f, 0.7f) : wide * 0.95f, top - high * 0.6f, Mathf.Min(level, top - high * 0.6f - 0.3f), along, front: wide * 0.15f, wedged: wedged, soaked: soaked, coarser: 1); // it lies on another, which stands out through the falling water, or the upper one seems to float
+            if (steep && top - high > y + (wedged ? 0.25f : 0.08f)) Block(p + along * (wide * 0.15f), Mathf.Max(wide * 1.15f, 0.7f), top - high * 0.6f, Mathf.Min(level, top - high * 0.6f - 0.3f), along, front: wide * 0.15f, wedged: wedged, soaked: soaked, coarser: 1); // it lies on another, which stands out through the falling water, or the upper one seems to float
             return wide * grown;
         }
         foreach (var run in new[] { Brook.Down, Brook.Up })

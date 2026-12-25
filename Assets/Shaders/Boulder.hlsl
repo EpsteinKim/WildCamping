@@ -134,8 +134,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     if (stream)
     {
         float film = max(wet * (1 - under), rain);
-        surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, min(surfaceData.perceptualSmoothness, 0.5 + 0.25 * height), film);
-        surfaceData.specularOcclusion *= lerp(1, 0.55, film);
+        surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, min(surfaceData.perceptualSmoothness, 0.3 + 0.4 * height), film);
+        surfaceData.specularOcclusion *= lerp(1, 0.4, film);
         surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, n, 0.4 * film));
     }
     surfaceData.perceptualSmoothness = Broken(surfaceData.perceptualSmoothness, surfaceData.normalWS); // or the sun, even behind cloud, and the moon stood on wet rock in white scraps like torn paper

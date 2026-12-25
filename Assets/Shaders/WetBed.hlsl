@@ -45,8 +45,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float bare = 0;
     UNITY_BRANCH if (gravel)
     {
-        float3 facet = normalize(cross(ddy(posInput.positionWS), ddx(posInput.positionWS))); // the points at a lip lean only half as far as its face
-        bare = smoothstep(0.86, 0.74, min(lean.y, abs(facet.y) + 0.06) + (cushions - 0.5) * 0.16);
+        bare = smoothstep(0.9, 0.78, lean.y + (cushions - 0.5) * 0.3); // not by the triangles' own lean: that drew straight seams across the bank
         float by = smoothstep(0.35, 0.65, abs(lean.x) / (abs(lean.x) + abs(lean.z) + 1e-4));
         float2 one = float2(p.x, p.y * 1.1) / 2.6 * _BaseColorMap_ST.xy, two = float2(p.z, p.y * 1.1) / 2.6 * _BaseColorMap_ST.xy + 0.37;
         float4 onX = ddx(float4(one, two)), onY = ddy(float4(one, two));
@@ -58,7 +57,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
             float3 relief = lerp(float3(u.x, u.y, 0), float3(0, v.y, v.x), by);
             float sticks = smoothstep(0.4, 0.5, high + (cushions - 0.5) * 0.8);
             float3 earth = lerp(float3(0.016, 0.012, 0.008), float3(0.016, 0.022, 0.006), smoothstep(0.5, 0.62, cushions)) * (0.3 + 1.4 * high);
-            surfaceData.baseColor = lerp(surfaceData.baseColor, lerp(earth, stone * 0.42 * (0.3 + high), sticks) * saturate(input.color.r * 2.4) * lerp(1, 0.5, wet), bare);
+            surfaceData.baseColor = lerp(surfaceData.baseColor, lerp(earth, stone * 0.6 * (0.3 + high), sticks) * saturate(input.color.r * 2.4) * lerp(1, 0.6, wet), bare);
             surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, lean + relief, bare));
             surfaceData.ambientOcclusion = lerp(surfaceData.ambientOcclusion, 0.25 + 0.75 * high, bare);
             surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.1, 0.5, wet), bare);

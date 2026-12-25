@@ -870,14 +870,14 @@ public static partial class WalkCheck
         Stand(foot, to); Soon(99); Step("at the pool"); Play(9); if (fly) Shot(shot + "1-pool"); if (fly && line.Contains("휠로")) { angler.Tie((int)Hatches.Now(Save.Clock(), Weather.Now.Rain)); Step("ties the fly it was told to"); Play(8); }
         // As the float is thrown.
         angler.Hold = true; Play(1); angler.Hold = false;
-        if (fly) Down(); else Play(2.5f);
+        if (fly) { Until(() => (float)Of(guide, "fresh") is > 0.6f and < 2, 8); Shot(shot + "2-comes-down"); Down(); } else Play(2.5f);
         Step("thrown like the float"); if (!fly) Shot(shot + "1-like-the-float"); Play(9); Said("after it");
         if (fly)
         {
             // Holds until told to let go, then does what is said, half a second late.
             float tugged = -1, t0 = clock; angler.Hold = true; bool told = Until(() => { if (tugged < 0 && angler.Loop.Ripe) tugged = clock - t0; return line.Contains("놓아 앞으로"); }, 5); Step($"{(told ? "told to let go" : "never told to let go")} after {clock - t0:0.0} s, ripe after {tugged:0.0}, {angler.Loop.Length:0.0} m of line"); Play(0.4f); angler.Hold = false;
             if (Until(() => line.Contains("다시 누르면"), 4)) { Play(0.5f); angler.Hold = true; Until(() => line.Contains("놓아 앞으로"), 4); Play(0.4f); angler.Hold = false; }
-            Until(() => (float)Of(guide, "fresh") is > 0.6f and < 2, 8); Shot(shot + "2-comes-down"); Down(); Step($"lies on the water, the fly at {cam.WorldToViewportPoint(angler.Loop.Fly)}"); Play(0.6f); Shot(shot + "3-on-the-water"); Play(45); Step("45 s without a fish");
+            Down(); Step($"lies on the water, the fly at {cam.WorldToViewportPoint(angler.Loop.Fly)}"); Play(0.6f); Shot(shot + "3-on-the-water"); Play(45); Step("45 s without a fish");
             Said("no fish");
         }
         else

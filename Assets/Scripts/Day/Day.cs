@@ -180,13 +180,14 @@ public class Day : MonoBehaviour
         // Under a high sun it stays set for what the sun lights, however much sky is in the picture: closing for the sky, it made noon at the lake dimmer than the morning.
         // Photographs under closed cloud have a sky brighter than anything it lights, white paper too. Ours was drawn dimmer than the light it gave: the boat shone on a grey lake. So less light, and the eye open by as much: the land stays as it was and the sky turns pale.
         float closed = weather.Cloud * Ease(0, 12, height);
-        exposure.limitMax.value = Mathf.Lerp(15 - 1.5f * clear - 2.8f * evening, 11 - 0.5f * closed, weather.Cloud * (1 - dark));
+        exposure.limitMax.value = Mathf.Lerp(15 - 1.5f * clear - 2.8f * Ease(-5, 2, height) * Ease(30, 14, height), 11 - 0.5f * closed - 0.6f * weather.Wet, weather.Cloud * (1 - dark));
         // Towards evening too: with sky and lake before it the eye closed a stop and more further than over grass, and the shore was nearly black.
         exposure.limitMax.value = Mathf.Min(exposure.limitMax.value, Mathf.Lerp(15, 7.7f + 2 * weather.Cloud, Ease(12, 4, height) * Ease(0.4f, 0.7f, weather.Cloud)));
         float twilight = Twilight = Ease(-1, -5, height) * Ease(-16, -9, height);
         // Sunlit mist is itself a lamp: it lights what stands in it from all sides, and it is bright.
         float glow = mist * (1 - weather.Cloud) * Ease(0, 10, height);
-        exposure.compensation.value = 0.5f * twilight + Mathf.Lerp(brightness + 0.3f * evening * Ease(4, 11, height) + 0.6f * Ease(20, 45, height) + 0.5f * mist + glow + 0.4f * weather.Cloud, -0.5f - 0.3f * (1 - lit) * (1 - weather.Cloud), dark);
+        // Under cloud half a stop more, but not over soaked ground: looked down at, wet wood was as pale as dry; `limitMax` holds the wet shore up against the sky instead.
+        exposure.compensation.value = 0.5f * twilight + Mathf.Lerp(brightness + 0.3f * evening * Ease(4, 11, height) + 0.6f * Ease(20, 45, height) + 0.5f * mist + glow + 0.4f * weather.Cloud * (1 - weather.Wet), -0.5f - 0.3f * (1 - lit) * (1 - weather.Cloud), dark);
         // When the sun comes out over soaked ground, dark wet rock in the shade opened the eye until all in the sun burned white: then more of the dark part of the picture is left out.
         exposure.histogramPercentages.Override(new Vector2(40 + 15 * weather.Wet * weather.Sun, 90));
         // Leaning over dark water to let a fish go, the eye must not open up for it: hands and sleeves in the sun would burn white. Standing again, it goes on at its own pace.

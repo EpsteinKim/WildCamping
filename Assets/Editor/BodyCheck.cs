@@ -187,7 +187,7 @@ public static class BodyCheck
         foreach (var s in soft)
         {
             if (!s.enabled || s.name.Contains("LOD") && !s.name.EndsWith("LOD0")) continue;
-            var copy = new GameObject("stiff", typeof(MeshFilter), typeof(MeshRenderer));
+            var copy = new GameObject("stiff", typeof(MeshFilter), typeof(MeshRenderer)) { layer = s.gameObject.layer };
             var mesh = new Mesh();
             s.BakeMesh(mesh, true);
             copy.GetComponent<MeshFilter>().sharedMesh = mesh;

@@ -77,14 +77,14 @@ public class Camper : MonoBehaviour
     readonly Warming warming = new();
 
     public const float Standing = 1.65f;
-    const float Sitting = 0.74f, SitSeconds = 1.5f, BiteSeconds = 1.15f, BitesEnd = 0.6f + 3 * BiteSeconds, MealSeconds = BitesEnd + 1.7f, Arm = 2.7f;
+    const float Sitting = 0.74f, SitSeconds = 1.5f, BiteSeconds = 1.4f, TurnSeconds = 0.8f, BitesEnd = 0.6f + 5 * BiteSeconds + TurnSeconds, MealSeconds = BitesEnd + 2.3f, Arm = 2.7f;
     // The model is 1.15 m long and drawn longer: from the seats a shorter one would not reach the fire.
     const float Stretch = 1.25f, StickLength = 1.15f * Stretch, FistFromEnd = 0.09f;
 
     readonly Queue<(float kg, string kind)> bag = new();
     CookingSim rested; // the next fish of the bag, when it was put down half roasted: it goes on from there
     FishBend bend = new();
-    static readonly int DimId = Shader.PropertyToID("_Dim");
+    static readonly int DimId = Shader.PropertyToID("_Dim"), EatenFarId = Shader.PropertyToID("_EatenFar");
     bool wisps; // the fish on the stick's form as it cooks
     OnStick roast;
     Chore[] chores = Array.Empty<Chore>();
@@ -112,6 +112,8 @@ public class Camper : MonoBehaviour
     float cool; // seconds the side down has not been hot enough to cook
     float brought; // how far the stick has come from the coals to before the body, 0 to 1
     int bitten;
+    float eatSide; // which flank was towards the eye at the first bite: it is eaten first, the other after turning it over (Heat.hlsl Flesh)
+    Vector3 mealFrom; // where the meal began: walking off ends it, nothing lost
     bool sitting, turning;
     Quaternion hand;
     bool fetches;           // getting up from the seat for a log
@@ -218,6 +220,7 @@ public class Camper : MonoBehaviour
         if (flask && HandsFree) offer += flask.Aside(spot);
         if (offer != "") Hint.Offer(offer);
         if (use && meal < 0 && sit is 0 or 1) { if (chore) chore.Use(spot); else Use(spot); }
+        else if (use && meal > 0.3f && meal < MealSeconds) meal = MealSeconds; // pressed again: it is eaten, at once, nothing lost; the meal never holds one up
         foreach (var c in chores) c.Tick(dt, new Chore.Press { spot = spot, hold = turn, leave = leave, pouch = tab, flask = thermos, push = push, roll = roll });
 
         bool near = seat && sit == 1 && (fire.transform.position - eye.position).sqrMagnitude < 9;
@@ -305,7 +308,7 @@ public class Camper : MonoBehaviour
         {
             // Done on both sides it is eaten wherever one looks, burnt only away from the fire, raw never: a stray press should not end the roast.
             bool atFire = kind == CampSpot.Kind.Fire;
-            if (Cooking.Is == Doneness.Right || Cooking.Is == Doneness.Burnt && !atFire) { meal = 0; bitten = 0; holdAge = 99; }
+            if (Cooking.Is == Doneness.Right || Cooking.Is == Doneness.Burnt && !atFire) { meal = 0; bitten = 0; holdAge = 99; eatSide = 0; mealFrom = transform.position; }
             else if (atFire ? !fire.Sim.Lit || cool > 12 && Cold == NoHeat : Far && holdAge >= 9) PutUp(); // where Skewer says so: or the hands were never free for the wood it asks for
         }
         else if (log)
@@ -500,25 +503,38 @@ public class Camper : MonoBehaviour
         }
         var eaten = Vector4.zero;
         float fist = along - FistFromEnd; // from the middle of the fish to the hand
+        var eatenFar = Vector4.zero;
         if (meal >= 0)
         {
-            // Held low, and brought up to the mouth for three bites: the back behind the head, the back towards the tail, then turned over for the belly.
+            // Some ten seconds, never holding one up (the button again, or walking off, ends it with nothing lost): held across the view some
+            // 35 cm before the eyes, its broad side to them; three bites off the flank towards the eye (the back behind the head, the back
+            // towards the tail, the belly), turned over, two off the other; the spine comes out, head and tail stay on the stick; a look at what
+            // is left, the bones go into the fire, the stick is laid down.
             meal += dt;
-            float low = Mathf.SmoothStep(0, 1, meal / 0.6f), bite = Mathf.Clamp(meal - 0.6f, 0, 3 * BiteSeconds - 0.001f) / BiteSeconds;
-            float up = Mathf.Pow(Mathf.Sin(bite % 1 * Mathf.PI), 2);
+            if ((transform.position - mealFrom).sqrMagnitude > 0.16f) meal = Mathf.Max(meal, MealSeconds);
+            float t = meal - 0.6f, firstEnd = 3 * BiteSeconds, secondFrom = firstEnd + TurnSeconds;
+            float low = Mathf.SmoothStep(0, 1, meal / 0.6f);
+            float bite = t < firstEnd ? Mathf.Max(t, 0) / BiteSeconds : t < secondFrom ? 3 - 1e-3f : Mathf.Min(3 + (t - secondFrom) / BiteSeconds, 5 - 1e-3f);
+            float up = t >= 0 && (t < firstEnd || t >= secondFrom) && t < firstEnd + TurnSeconds + 2 * BiteSeconds ? Mathf.Pow(Mathf.Sin(bite % 1 * Mathf.PI), 2) : 0;
             fist = Mathf.Lerp(fist, length * 0.5f + 0.13f, low); // the hand slides up the stick close to the fish: within reach of the mouth, and seen
-            grip = Vector3.Lerp(grip, eye.TransformPoint(Vector3.Lerp(new Vector3(0.78f, -0.36f, 0.42f), new Vector3(0.72f, -0.33f, 0.31f), up)), low);
-            aim = Vector3.Lerp(aim, eye.TransformPoint(Vector3.Lerp(new Vector3(0.0f, -0.17f, 0.5f), new Vector3(0.0f, -0.14f, 0.35f), up)), low);
+            grip = Vector3.Lerp(grip, eye.TransformPoint(Vector3.Lerp(new Vector3(0.62f, -0.3f, 0.3f), new Vector3(0.58f, -0.26f, 0.25f), up)), low);
+            aim = Vector3.Lerp(aim, eye.TransformPoint(Vector3.Lerp(new Vector3(-0.02f, -0.12f, 0.35f), new Vector3(0.0f, -0.09f, 0.26f), up)), low);
             Nod(up);
-            for (int i = 0; i < 3; i++) if (bite > i + 0.42f && bitten == i) { bitten++; Bit?.Invoke(Cooking.Is); }
+            for (int i = 0; i < 5; i++) if (bite > i + 0.42f && bitten == i) { bitten++; Bit?.Invoke(Cooking.Is); }
             for (int i = 0; i < 3; i++) eaten[i] = Mathf.Clamp01((bite - i - 0.42f) / 0.12f);
-            spin = Mathf.MoveTowardsAngle(spin, bite < 2 ? 40 : 220, 330 * dt);
+            eatenFar.x = eatenFar.y = Mathf.Clamp01((bite - 3 - 0.42f) / 0.12f);
+            eatenFar.z = Mathf.Clamp01((bite - 4 - 0.42f) / 0.12f);
+            // Its broad side to the eye: the turn about the stick that faces the flank to it, the other flank after it is turned over.
+            var along_ = (aim - grip).normalized;
+            var toEye = Quaternion.Inverse(Quaternion.LookRotation(along_)) * Vector3.ProjectOnPlane(eye.position - aim, along_);
+            float facing = Mathf.Atan2(-toEye.y, -toEye.x) * Mathf.Rad2Deg + (t >= firstEnd + TurnSeconds * 0.5f ? 180 : 0);
+            spin = Mathf.MoveTowardsAngle(spin, facing, (t >= firstEnd && t < secondFrom ? 260 : 400) * dt);
             // What is bitten next lies before the mouth; the head points back along the stick.
-            float next = Mathf.Lerp(Mathf.Lerp(0.12f, -0.2f, Mathf.SmoothStep(0, 1, (bite - 0.8f) / 0.4f)), 0, Mathf.SmoothStep(0, 1, (bite - 1.8f) / 0.4f));
+            float next = Mathf.Lerp(Mathf.Lerp(0.12f, -0.2f, Mathf.SmoothStep(0, 1, (bite % 3 - 0.8f) / 0.4f)), 0, Mathf.SmoothStep(0, 1, (bite % 3 - 1.8f) / 0.4f));
             var slide = (aim - grip).normalized * (next * length * low);
-            // A look at what is left, before the stick goes down.
-            float shown = Mathf.SmoothStep(0, 1, (meal - BitesEnd) / 0.4f), gone = Mathf.SmoothStep(0, 1, (meal - BitesEnd - 1.2f) / 0.45f);
-            var show = eye.TransformDirection(new Vector3(0, 0.12f, -0.08f)) * shown + Vector3.down * (0.6f * gone);
+            // A look at what is left; then the bones go off the stick into the fire, and the stick is laid down.
+            float shown = Mathf.SmoothStep(0, 1, (meal - BitesEnd) / 0.4f), gone = Mathf.SmoothStep(0, 1, (meal - BitesEnd - 1.6f) / 0.6f);
+            var show = eye.TransformDirection(new Vector3(0, 0.05f, 0.03f)) * shown + Vector3.down * (0.6f * gone);
             aim += slide + show;
             grip += slide + show;
         }
@@ -570,9 +586,17 @@ public class Camper : MonoBehaviour
         fish.localScale = Vector3.one * size;
         fish.rotation = roll;
         fish.position = aim - fish.rotation * box.center * size;
+        if (meal >= 0)
+        {
+            // The bones (head, spine, tail) slide off into the fire in an arc, and are gone in it.
+            float toss = Mathf.SmoothStep(0, 1, (meal - BitesEnd - 0.9f) / 0.6f);
+            if (toss > 0) fish.position = Vector3.Lerp(fish.position, fire.transform.position + Vector3.up * (fire.Top * 0.5f), toss) + Vector3.up * (0.25f * Mathf.Sin(toss * Mathf.PI));
+            if (fish.gameObject.activeSelf != toss < 1) fish.gameObject.SetActive(toss < 1);
+        }
         var middle = aim;
 
-        Paint(block, fish.GetComponent<MeshRenderer>(), Cooking, box, roast.spine, eaten, bones.GetComponent<MeshRenderer>(), (1 - Bounce.Held) * Mathf.Max(brought, meal >= 0 ? 1 : 0));
+        if (meal >= 0 && eatSide == 0 && bitten > 0) eatSide = Vector3.Dot(fish.right, eye.position - fish.GetComponent<Renderer>().bounds.center) < 0 ? -1 : 1;
+        Paint(block, fish.GetComponent<MeshRenderer>(), Cooking, box, roast.spine, eaten, bones.GetComponent<MeshRenderer>(), (1 - Bounce.Held) * Mathf.Max(brought, meal >= 0 ? 1 : 0), eatenFar, eatSide);
         // As it cooks the skin below shrinks: the tail, which points at the fire, lifts and curls to the cook's side, near burnt further (FishBend).
         {
             var fishR = fish.GetComponent<MeshRenderer>();
@@ -671,7 +695,7 @@ public class Camper : MonoBehaviour
     const float Lowest = -0.05f, Highest = 0.12f; // from 0.14 on the tail leaves the top of the view
 
     /// Shows how far a fish is and what was bitten off. `box` is the whole mesh; the bones appear with the first bite.
-    public static void Paint(MaterialPropertyBlock block, Renderer fish, CookingSim sim, Bounds box, Vector3 spine, Vector4 eaten, Renderer bones, float dim = 0)
+    public static void Paint(MaterialPropertyBlock block, Renderer fish, CookingSim sim, Bounds box, Vector3 spine, Vector4 eaten, Renderer bones, float dim = 0, Vector4 eatenFar = default, float side = 0)
     {
         block.Clear();
         block.SetFloat(DimId, dim); // held before the eye it keeps what the hand keeps of the fire (Bounce.Held): by night, eaten, it was a white board beside a hand that was not
@@ -681,8 +705,9 @@ public class Camper : MonoBehaviour
         block.SetVector("_High", box.max);
         // w: which flank faces the eye, the one that is bitten (Heat.hlsl Flesh). shortcut: follows the eye while it is eaten; fix it at the first bite if a turned fish shows its bite jump to the other side.
         var eye = Camera.main;
-        block.SetVector("_Spine", new Vector4(spine.x, spine.y, spine.z, eye && Vector3.Dot(fish.transform.right, eye.transform.position - fish.bounds.center) < 0 ? -1 : 1));
+        block.SetVector("_Spine", new Vector4(spine.x, spine.y, spine.z, side != 0 ? side : eye && Vector3.Dot(fish.transform.right, eye.transform.position - fish.bounds.center) < 0 ? -1 : 1)); // side: fixed at the first bite (the meal turns it over)
         block.SetVector("_Eaten", eaten);
+        block.SetVector(EatenFarId, eatenFar);
         fish.SetPropertyBlock(block);
         if (eaten.x <= 0 || !bones) return;
         bones.gameObject.SetActive(true);

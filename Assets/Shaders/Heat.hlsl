@@ -31,28 +31,37 @@ float4 _Left, _Right, _Low, _High;
 // Eaten: how far each of three bites has come (the back behind the head, the back towards the tail, the belly); w 1 on the skeleton, which shows only where the flesh is gone.
 // Spine: height of the backbone at the tail and at the snout, in fish lengths above Low; z 1 for white flesh, 0 for a trout's.
 float4 _Eaten, _Spine;
+// The same three bites on the other flank, after the fish is turned over (Camper's meal); 0 where it is not eaten there.
+float4 _EatenFar;
 
-// How far inside the flesh that is left, in fish lengths. Below 0 it has been eaten. Head and tail stay.
-float Flesh(float3 p)
+// The three bites of one flank (`near` above 0 on it), in fish lengths outside them.
+float Bites(float3 p, float3 at, float up, float3 eaten, float near)
 {
-    float3 at = (p - _Low.xyz) * _Low.w;
-    float up = at.y - lerp(_Spine.x, _Spine.y, at.z);
-    // Three bites (_Eaten: the back behind the head, the back towards the tail, the belly), each eaten from its head end on towards the tail
+    // Three bites (the back behind the head, the back towards the tail, the belly), each eaten from its head end on towards the tail
     // (z runs from the tail, 0, to the head, 1): the mouth begins behind the head, not as a band in the middle of the flank. The front of a bite
     // is round, furthest at the spine, nibbled into small arcs; the flesh tears unevenly along its flakes, not in a row of teeth.
     // Nothing straight: the ends and the face left along the spine are torn, as flakes come away unevenly (a plate with straight edges otherwise).
     float rag = Grain(p * _Low.w * 5 + 1.3) - 0.5;
     float3 lo = float3(0.44, 0.14, 0.14) + 0.03 * rag, hi = float3(0.80, 0.47, 0.80) - 0.03 * rag;
-    float3 front = lerp(hi - 0.02, lo, saturate(_Eaten.xyz)) + 3 * up * up + 0.008 * abs(sin(up * 90 + Grain(p * _Low.w * 4) * 4));
+    float3 front = lerp(hi - 0.02, lo, saturate(eaten)) + 3 * up * up + 0.008 * abs(sin(up * 90 + Grain(p * _Low.w * 4) * 4));
     float3 away = max(max(lo - at.z, at.z - hi), front - at.z);
     float deep = up + 0.012 * (Grain(p * _Low.w * 7 + 5) - 0.5);
     // One eats the flank turned to the mouth, down to the bones: the other flank stays, and below, the belly is eaten only half way down, so
     // the skin of the lower side is still on. (A strip bare through both flanks read as a white plate.)
-    float near = (p.x - (_Low.x + _High.x) * 0.5) * _Low.w * (_Spine.w < 0 ? -1 : 1) + 0.004; // _Spine.w: the flank towards the eye (Camper.Paint)
     float belly = (_High.y - _Low.y) * _Low.w * (0.36 + 0.08 * Grain(p * _Low.w * 6 + 2)); // nearly to the bottom: left half way it was a white band of flesh; now a torn strip of skin
-    away = max(away, float3(max(-deep, -near), max(-deep, -near), max(max(deep, -deep - belly), -near))) - 0.004 + step(_Eaten.xyz, 0);
+    away = max(away, float3(max(-deep, -near), max(-deep, -near), max(max(deep, -deep - belly), -near))) - 0.004 + step(eaten, 0);
+    return min(away.x, min(away.y, away.z));
+}
+
+// How far inside the flesh that is left, in fish lengths. Below 0 it has been eaten. Head and tail stay. First the flank that was towards the
+// eye at the first bite (_Spine.w, Camper.Paint), then, turned over, the other (_EatenFar): the spine comes out, head and tail stay on the stick.
+float Flesh(float3 p)
+{
+    float3 at = (p - _Low.xyz) * _Low.w;
+    float up = at.y - lerp(_Spine.x, _Spine.y, at.z);
+    float across = (p.x - (_Low.x + _High.x) * 0.5) * _Low.w * (_Spine.w < 0 ? -1 : 1);
     float torn = 0.012 * (Grain(p * _Low.w * 3) - 0.5) + 0.004 * Grain(p * _Low.w * 11);
-    return min(away.x, min(away.y, away.z)) + torn;
+    return min(Bites(p, at, up, _Eaten.xyz, across + 0.004), Bites(p, at, up, _EatenFar.xyz, -across + 0.004)) + torn;
 }
 #endif
 #if defined(_ROASTED)
@@ -316,7 +325,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         return;
     }
     #ifdef _DOUBLESIDED_ON
-    if (!input.isFrontFace && dot(_Eaten.xyz, 1) > 0)
+    if (!input.isFrontFace && dot(_Eaten.xyz + _EatenFar.xyz, 1) > 0)
     {
         // Looking past a bite at the inside of the far skin: show the bitten face of the flesh that lies in between.
         float3 ray = TransformWorldToObjectDir(V), cut = p;

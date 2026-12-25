@@ -343,6 +343,7 @@ public static class CampLifeCheck
         walker = player.GetComponent<Walker>();
         fire = Object.FindAnyObjectByType<Campfire>();
         pot = Object.FindAnyObjectByType<Pot>();
+        if (pot && !pot.cookedSteak) pot.cookedSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_cooked_d.jpg"); // the scene is older than CampLifeBuilder, as in GrillCheck
         foreach (var c in player.GetComponents<Chore>()) if (c is Rower or Baiting or Tying or Rods or Anchoring) Object.DestroyImmediate(c); // they want the rod or the boat
         Object.DestroyImmediate(player.GetComponent<Angler>());
         typeof(Walker).GetField("eye", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(walker, eye);

@@ -282,7 +282,7 @@ public class Camper : MonoBehaviour
     }
 
     /// When to turn it by what is seen of it, the eye and the brown at the rim (Heat.hlsl: both are there when the side down is done). Without the guide it is thought once, until it has been turned in time.
-    static string Almost => Settings.Now.guide > 0 ? "거의 익음. 김이 짙어지고 지글거리는 소리가 커지면 뒤집을 때" : Hint.Told("turn by eye") ? "아래쪽: 거의 익음" : "김이 짙어지고 크게 지글거리면 뒤집자";
+    static string Almost => Settings.Now.guide > 0 ? "거의 익음. 갈색이 옆구리로 번지고 지글거리는 소리가 커지면 뒤집을 때" : Hint.Told("turn by eye") ? "아래쪽: 거의 익음" : "갈색이 옆구리로 번지고 크게 지글거리면 뒤집자";
 
     const string NoHeat = "불이 약해 잘 익지 않습니다   E  꼬치를 내려놓고, 장작더미에서 장작을 가져와 넣으세요";
     /// Why the side down does not get hot, and what helps: a sinking fire is first followed down with the wheel, then fed.

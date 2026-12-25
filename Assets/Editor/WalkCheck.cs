@@ -1124,22 +1124,23 @@ public static partial class WalkCheck
             Stand(bank, fire); camper.GiveFish(0.6f, "무지개송어"); Step("in the bag"); Play(6);
             Walk(fire, 2.2f); Step("by the hearth"); Play(3); Lies("the woodpile", pile);
             if (camper.fire.Sim.Logs.Count == 0) Wood();
-            Walk(fire, 1.5f); Look(fire + Vector3.up * 0.2f); Await("불 붙이기", 20); Play(0.1f, true); Play(1.6f); Shot(shot + "1-match"); Step("match");
+            Walk(fire, 1.5f); Look(fire + Vector3.up * 0.2f); Await("불 붙이기", 20); Play(0.1f, true); Play(1.6f); Step("match");
             Await("물고기 굽기", 30); Play(0.1f, true); Step("on the stick"); Play(10);
             // By the words alone, as they come; what the fish shows at that moment is in the picture.
             int turned = 0; bool half = false, almost = false;
+            string Heard() { var c = camper.Cooking; bool l = c.Left.Temperature > c.Right.Temperature; var d = l ? c.Left : c.Right; return $"cooked {d.Cooked:0.00} brown {d.Brown:0.00}, sizzle {c.Sizzle(l):0.00}, crackle {camper.Charring:0.00}, tail {FishBend.Shrunk(c):0.00}"; }
             Until(() =>
             {
                 var c = camper.Cooking;
                 if (c == null) return true;
-                if (!half && line.Contains("반쯤")) { half = true; Step("half done"); }
-                if (!almost && Mathf.Max(c.Left.Cooked, c.Right.Cooked) > 0.66f) { almost = true; Step("almost"); Shot(shot + "2-almost"); }
+                if (!half && line.Contains("반쯤")) { half = true; Step("half done: " + Heard()); Shot(shot + "1-half"); }
+                if (!almost && Mathf.Max(c.Left.Cooked, c.Right.Cooked) > 0.66f) { almost = true; Step("almost: " + Heard()); Shot(shot + "2-almost"); }
                 if (line.Contains("다가서세요")) { Walk(fire, 1.15f); Look(fire + Vector3.up * 0.2f); }
                 if (line.Contains("낮춰")) Wheel(-1);
-                if (line.Contains("뒤집으세요")) { Play(1.2f); if (turned++ == 0) Shot(shot + "3-turn"); Play(1.45f, turn: true); Step("turned"); Play(1); }
+                if (line.Contains("뒤집으세요")) { Play(1.2f); Step("to be turned: " + Heard()); if (turned++ == 0) Shot(shot + "3-turn"); Play(1.45f, turn: true); Step("turned"); Play(1); }
                 return line.StartsWith("다 익었");
             }, 420);
-            Step("told it is done"); Play(1.2f); Shot(shot + "4-done"); Play(0.1f, true); Until(() => camper.Cooking == null, 12); Step("eaten"); Play(30);
+            Step("told it is done: " + Heard()); if (Until(() => line.Contains("타기 직전"), 90)) { Play(1.2f); Step("about to burn: " + Heard()); } Shot(shot + "4-burning"); Play(0.1f, true); Until(() => camper.Cooking == null, 12); Step("eaten"); Play(30);
         }
         else
         {

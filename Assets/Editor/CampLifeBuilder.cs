@@ -252,7 +252,7 @@ public static class CampLifeBuilder
         lantern.beam = beam.GetComponent<Light>();
         lantern.beam.lightUnit = LightUnit.Candela;
         lantern.beam.useColorTemperature = true;
-        lantern.beam.colorTemperature = 2000;
+        lantern.beam.colorTemperature = Lantern.Kelvin;
         lantern.beam.enabled = false;
 
         var forage = player.AddComponent<Forage>();

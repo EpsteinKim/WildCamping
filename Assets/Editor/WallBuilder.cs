@@ -378,7 +378,7 @@ public static class WallBuilder
         return Camps.All(c => Vector3.Distance(c.at, q) > 6) && Vector2.Distance(new(q.x, q.z), Sites.Summit) > 14 && Vector2.Distance(new(q.x, q.z), Sites.Foot) > 24;
     }
 
-    static readonly Dictionary<string, Material> rocks = new(); // set up once a build: each of 1951 shells saved all three to disk again
+    static readonly Dictionary<string, Material> rocks = new(); // set up once a build: every level of every shell saved all three to disk again, 5853 times
 
     static Material Rock(string scan)
     {

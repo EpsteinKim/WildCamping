@@ -302,6 +302,7 @@ public partial class Angler
     Quaternion lureTurn = Quaternion.identity;
     float change = 1, strip, pullOf, patience, drag, parting, moving, wobble;
     bool lies, tugged;
+    float thin; // seconds the fly has lain in water of the brook too thin for any fish since it was thrown; 9 once it was said, or it has met better water
     CharacterController self;
 
     void MakeTackle()
@@ -1208,11 +1209,12 @@ public partial class Angler
             if (landed)
             {
                 lies = down;
-                if (!drifted && Brook.Level(at) > 0.3f && !Species.Bites(Here(waterAt - GroundAt(at)))) { drifted = true; Say($"{(Nymph ? "님프가" : "파리가")} 얕은 데로 흘러 나왔다. 왼쪽 버튼을 눌러 걷어 올려, 웅덩이 위쪽으로 다시 던지세요"); }
+                if (!drifted && chase == null && Brook.Level(at) > 0.3f && !Species.Bites(Here(waterAt - GroundAt(at)))) { drifted = true; Say($"{(Nymph ? "님프가" : "파리가")} 얕은 데로 흘러 나왔다. 왼쪽 버튼을 눌러 걷어 올려, 웅덩이 위쪽으로 다시 던지세요"); }
                 return;
             }
             landed = true;
-            if (Silent(at)) { lies = down; return; }
+            thin = 0;
+            if (Brook.Level(at) > 0.3f ? !Species.Bites(Here(waterAt - GroundAt(at))) : Silent(at)) { lies = down; return; }
             TeachSpate();
             TeachPressure(at);
             if (Hatching != Insect.None && !Nymph && !Hatches.Matches(Dressed, Hatching)) Hint.Once("hatch fly", $"물 위에 날벌레가 떼로 난다. 오른쪽 버튼으로 줄을 감아 들이고, 휠로 닮은 {Alike}를 고르세요");
@@ -1221,6 +1223,9 @@ public partial class Angler
             else Hint.Once("drift", "파리를 물 위에 가만히 두세요. 오른쪽 버튼을 짧게 누르면 파리가 조금 움직입니다");
         }
         lies = down;
+        // On the brook the thin water may carry it on into the pool: told only when it has lain there for two seconds, and never under a fish that looks at it.
+        if (down && thin < 9) thin = chase == null && Brook.Level(at) > 0.3f && !Species.Bites(Here(waterAt - GroundAt(at))) ? thin + dt : 9;
+        if (thin is >= 2 and < 9) { thin = 9; Silent(at); }
         if (!down || chase != null || drag > 0.35f || cast.Out < FlyLine.Least + 0.8f || waterAt - GroundAt(at) < 0.3f) return;
         // Evening and early morning are the hours of the hatch, when fish look up, on top of their being hungrier then.
         double hour = Save.Clock() % 24;

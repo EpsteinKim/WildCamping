@@ -655,7 +655,8 @@ VolumetricRayResult TraceVolumetricRay(CloudRay cloudRay)
                     float3 roll = float3(dot(at.xz, _WindDirection), 0.65 * dot(at.xz, float2(-_WindDirection.y, _WindDirection.x)), at.y) / 12000; // longer, and they ran together over the ridges like rays of the sun
                     float finer = log2(1 + rayMarchRange.start * 3e-5 / max(look.y, 0.03)); // far off a pixel holds many of them
                     float thick = SAMPLE_TEXTURE3D_LOD(_Worley128RGBA, s_trilinear_repeat_sampler, roll, finer) + 0.35 * SAMPLE_TEXTURE3D_LOD(_Worley128RGBA, s_trilinear_repeat_sampler, roll * 3.4, 1 + finer) - 0.99; // 0.73 is the mean of that noise
-                    cloudTone = lerp(cloudTone, 0.94 - 1.7 * thick + 0.12 * exp(-8 * max(look.y, 0)) + 0.15 * Pow4(saturate(0.5 + 0.5 * dot(look, cloudRay.envLighting.sunDirection))), _Overcast * (1 - 0.6 * saturate(_Rain.x)));
+                    float low = lerp(1, lerp(0.3, 2.5, saturate(4 * _Overcast - 3)), smoothstep(0.3, 0.06, cloudRay.envLighting.sunDirection.y)); // on photographs grass lies 3 stops under the sky: a broken deck was lit by the bare low sun and stood white over black hills, a closed one got nearly none and was as dark as the shore
+                    cloudTone = lerp(cloudTone, low * (0.94 - 1.7 * thick + 0.12 * exp(-8 * max(look.y, 0)) + 0.15 * Pow4(saturate(0.5 + 0.5 * dot(look, cloudRay.envLighting.sunDirection)))), _Overcast * (1 - 0.6 * saturate(_Rain.x)));
                 }
                 #endif
 

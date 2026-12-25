@@ -81,23 +81,41 @@ float Spots(float2 p, float size, float least)
 
 TEXTURE2D(_GroundScree);
 // The same from further off. The heap has stones of every size, and the eye picks out those that are still some pixels wide: so the picture is laid on larger and larger, each doubling (`grow`) taking over softly.
-// Wherever `drift` turns over it starts at another place and lies turned, or its repeat would show as a net.
+// Wherever `drift` turns over it starts at another place and lies turned by another angle, or its repeat would show as a net; the higher stones of one lie on the other there, for cut off along a line they were patches.
+float4 Turned(float2 p, float2 dx, float2 dy, float size, float turn)
+{
+    float2 way; sincos(turn * 2.4, way.y, way.x);
+    float2x2 r = float2x2(way.x, way.y, -way.y, way.x);
+    float4 k = SAMPLE_TEXTURE2D_GRAD(_GroundScree, STONE_SAMPLER, mul(r, p) / size + frac(turn * float2(0.37, 0.71)), mul(r, dx) / size, mul(r, dy) / size);
+    k.ba = mul(k.ba * 4 - 2, r);
+    return k;
+}
 float4 Heap(float2 p, float2 dx, float2 dy, float size, float drift)
 {
-    float turn = floor(drift * 7 + size), odd = step(0.5, frac(turn / 2) + 0.25);
-    float2 at = frac(turn * float2(0.37, 0.71));
-    float4 k = SAMPLE_TEXTURE2D_GRAD(_GroundScree, STONE_SAMPLER, (odd > 0 ? float2(p.y, -p.x) : p) / size + at, (odd > 0 ? float2(dx.y, -dx.x) : dx) / size, (odd > 0 ? float2(dy.y, -dy.x) : dy) / size);
-    return odd > 0 ? float4(k.rg, 1 - k.a, k.b) : k;
+    float at = drift * 7 + size, turn = floor(at), next = saturate((at - turn - 0.7) / 0.3);
+    float4 k = Turned(p, dx, dy, size, turn);
+    UNITY_BRANCH if (next > 0)
+    {
+        float4 other = Turned(p, dx, dy, size, turn + 1);
+        k = lerp(k, other, saturate(next * 5 - 2 + 8 * next * (1 - next) * (other.g - k.g)));
+    }
+    return k;
 }
-// `coarse`: how many blocks nearly three times as large stand out between them. All of one size, it was a paved bank.
+// Which way a slope falls, to the next eighth of the round (`odd` frays where one eighth meets the next): x across it, y down it.
+float2 Down(float3 n, float odd) { float2 e; sincos(floor(atan2(n.z, n.x) / 0.7854 + 0.5 + (odd - 0.5) * 0.7) * 0.7854, e.y, e.x); return e; }
+// The place on a slope as whoever looks up it sees it: across, and down it. By the plan alone every stone lay squeezed flat, in level rows like tiles; the blocks of a fan lie with their long side down it.
+float2 Laid(float3 p, float2 down) { return float2(p.z * down.x - p.x * down.y, 0.12 * dot(p.xz, down) - 0.5 * p.y); } // stretched any more it was straw
+float3 LaidBack(float2 s, float2 down) { return float3(0.12 * s.y * down.x - s.x * down.y, -0.5 * s.y, s.x * down.x + 0.12 * s.y * down.y); }
+
+// `coarse`: how many blocks nearly three times as large stand out between them. All of one size, it was a paved bank. The slope comes back along `p`.
 Look Heaped(float grow, float2 p, float2 dx, float2 dy, float drift, float coarse)
 {
     float size = 3.4 * exp2(floor(grow));
-    float next = smoothstep(0.2, 0.8, frac(grow)), least = lerp(0.78, 0.6, coarse);
+    float next = smoothstep(0.2, 0.8, frac(grow)), least = lerp(0.8, 0.52, coarse);
     float4 k = lerp(Heap(p, dx, dy, size, drift), Heap(p, dx, dy, size * 2, drift), next), block = lerp(Heap(p, dx, dy, size * 2.7, drift), Heap(p, dx, dy, size * 5.4, drift), next);
     k = lerp(k, block, smoothstep(least, least + 0.1, block.g));
     Look l;
-    l.colour = k.r * 3 * (0.3 + 1.2 * k.g); l.slope = float3(k.b * 4 - 2, 0, k.a * 4 - 2); l.mask = float3(0.05, lerp(0.35, 1, k.g), k.g);
+    l.colour = k.r * 3 * (0.3 + 1.2 * k.g); l.slope = float3(k.b, 0, k.a); l.mask = float3(0.05, lerp(0.35, 1, k.g), k.g);
     return l;
 }
 

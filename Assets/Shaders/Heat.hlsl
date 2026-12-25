@@ -646,7 +646,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.25, 0.62, smoothstep(0.55, 0.75, blisters)) * (1 - 0.6 * nearBurnt), whole * smoothstep(0.5, 0.9, flank.y) * (1 - black)); // near burnt it dries dull (by night its gloss under the cone kept it as light as done)
     // Done, the skin glistens with fat where it turns away from the eye: by night that rim catches the fire and the fish stands off the dark stone.
     surfaceData.perceptualSmoothness = max(surfaceData.perceptualSmoothness, 0.74 * smoothstep(0.55, 0.85, edgeV) * whole * smoothstep(0.5, 0.9, flank.y) * (1 - black) * (1 - 0.5 * nearBurnt));
-    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.05, nearBurnt); surfaceData.specularOcclusion *= 1 - 0.8 * nearBurnt; // near burnt the crust is dry and matt: by night its mirror of the flames was two thirds of all one saw of it (GrillCheck.ProbeNight: 0.13 of 0.20 with no colour at all)
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.05, nearBurnt); surfaceData.specularOcclusion *= 1 - 0.8 * nearBurnt * (1 - onStone); // near burnt the crust is dry and matt: by night its mirror of the flames was two thirds of all one saw of it (GrillCheck.ProbeNight: 0.13 of 0.20 with no colour at all)
     surfaceData.perceptualSmoothness *= 1 - 0.35 * through * (1 - black); // its wet shine fading as the heat comes through
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.12, eyeMatt); // the cooked eye is matt: glossy it was a button
     surfaceData.metallic *= 1 - eyeMatt;

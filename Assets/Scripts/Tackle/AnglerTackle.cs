@@ -391,10 +391,12 @@ public partial class Angler
             // it the fly at 6 m was two pale strokes of 6 pixels that the words told the player to watch (notebook's first five minutes, 2026-12-25).
             postLook = Paint(whiteSkin, PostColour, 0.3f);
             postLook.SetFloat("_EmissiveExposureWeight", 0);
+            posts = new Transform[flyLooks.Length - 1];
             for (int i = 0; i < flyLooks.Length - 1; i++)
             {
                 var post = Shape(PrimitiveType.Cylinder, postLook, flyLooks[i], new Vector3(0, 0.0055f, 0.001f), new Vector3(0.0028f, 0.0033f, 0.0028f), 0); // a small tuft, not a column
                 post.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                posts[i] = post.transform;
             }
             // Each its own copy of the paint, which flashes in the sun (Glint) in its own colours: the spoon's metal white and gold, the minnow's flank paler, less than the spoon.
             Material[] Own(string name, Transform parent)
@@ -1318,6 +1320,16 @@ public partial class Angler
         fly.SetPositionAndRotation(taken ? chase.At + (Nymph ? Vector3.zero : Vector3.down * 0.08f) : cast.Fly + Vector3.up * 0.003f, Quaternion.Slerp(fly.rotation, rest, 14 * dt));
         // Up to ten times its size far out: at 14 m and seven times the dry fly was a dark speck that took looking for (Logs/tackle-edit/01-rods-baitseye).
         fly.localScale = Vector3.one * (taken && !Nymph ? 1 : Mathf.Clamp(far / 1.4f, 1, 10));
+        // On the water the post is never under some 7 by 8 pixels, larger than life far out as the rule allows: at 8.7 m by dusk it was a speck
+        // of four that could not be found in two seconds (notebook, 2026-12-25). Grown from its foot, which stays in the fly.
+        if (posts != null)
+            foreach (var post in posts)
+            {
+                float s = post.parent.lossyScale.x, on = cast.Wet && !cast.Casting && !taken ? 1 : 0;
+                float wide = Mathf.Max(1, on * 7 * pixel * far / (0.0028f * s)), tall = Mathf.Max(1, on * 8 * pixel * far / (0.0066f * s));
+                post.localScale = new Vector3(0.0028f * wide, 0.0033f * tall, 0.0028f * wide);
+                post.localPosition = new Vector3(0, 0.0022f + 0.0033f * tall, 0.001f);
+            }
         bool marked = Nymph && cast.Indicator > 0;
         if (indicator.gameObject.activeSelf != marked) indicator.gameObject.SetActive(marked);
         if (marked)
@@ -1575,7 +1587,8 @@ public partial class Angler
     Material[] glints = new Material[0], flanks = new Material[0];
     Material wingLook; // the dry fly's pale wing, which gives back the sky's light by day (Glow)
     Material postLook; // the dry fly's post of bright yarn, standing up out of the film (Glow)
-    static readonly Color PostColour = new(0.97f, 0.9f, 0.8f); // pale cream yarn: a pale speck on the water from 9 m
+    static readonly Color PostColour = new(1, 0.62f, 0.42f); // hi-vis salmon, as real parachute posts are: white is lost in the glare of the water
+    Transform[] posts; // the posts of the dry flies, kept from going under a few pixels far out (ShowFly)
     float glinted, lureWakeIn;
 
     /// The blade meeting the sun (or the moon) at the eye: a short bright flash at each beat it turns through, irregular as the spoon is curved,

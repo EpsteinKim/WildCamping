@@ -367,7 +367,7 @@ public static class StreamBuilder
                 if (mouth < 0.5f && off is > 0.5f and < 4 && local.y > 30) Put(Grass, 0.75f * Ease(1, 2, off + (patch - 0.5f))); // nearer, tufts stood in the water and the wood's twigs lay across the gravel
                 if (local.y < 3 && local.y > -70 && off < 4) Put(Cliff, 0.95f * Ease(3.5f, 1.5f, off));
                 // Litter does not lie on a steep bank.
-                if (off < 14) Put(Cliff, Ease(27, 35, data.GetSteepness((p.x + half) / data.size.x, (p.y + half) / data.size.z)));
+                if (off < 14) Put(Cliff, Ease(27, 35, data.GetSteepness((p.x + half) / data.size.x, (p.y + half) / data.size.z)) * (1 - 0.9f * Wooded(Beside(p).s))); // in the copse roots hold earth and fern there: bare, it was a white crust between moss and shingle
                 // Only in the copse beside the falls: roots hold it there, moss, fern and fallen leaves down to the boulders.
                 if (off is > 0.2f and < 13 && Wooded(Beside(p).s) * Ease(0.2f, 0.7f, off) * Ease(13, 8, off) * Ease(56, 44, data.GetSteepness((p.x + half) / data.size.x, (p.y + half) / data.size.z)) is > 0 and var wood) { Put(Grass, 0.95f * wood * Ease(0.5f, 0.6f, heap)); Put(Litter, 0.95f * wood * Ease(0.6f, 0.5f, heap)); }
             }
@@ -843,7 +843,7 @@ public static class StreamBuilder
                 float tone = Noise(p.x / 1.9f + 40, p.y / 1.9f);
                 // Silt settles where the current slackens: along the banks of a glide and behind the stones, where the trout lie.
                 float slack = Ease(0.42f, 0.14f, Brook.Pace(run, k, off, p)) * Ease(0.1f, 0.3f, wet);
-                if (run == Brook.Down && !coarse && Mathf.Abs(off) < k.half + 0.1f && StreamBuilder.rows.Any(j => row >= j && row < j + 0.8f)) (tone, wet, sprays[a]) = (-0.9f, 0, 1); // what the falls come down over is black with wet
+                if (run == Brook.Down && !coarse && Mathf.Abs(off) < k.half - 0.3f && StreamBuilder.rows.Any(j => row >= j && row < j + 0.8f)) (tone, wet, sprays[a]) = (-0.9f, 0, 1); // what the falls come down over is black with wet
                 s.colours.Add(new Color(Mathf.LerpUnclamped(0.36f, 0.62f, tone) * (run == Brook.Down ? 1 - 0.25f * Wooded(k.s) : 1), thin, Mathf.Max(0.5f * sprays[a], Damp(wet, 0.12f + 0.3f * Noise(p.x / 0.8f + 20, p.y / 0.8f))), wet > 0 ? slack : Ease(-0.02f, -0.25f, wet) * 0.9f)); // the shader breaks the moss up
             }
             rows++;

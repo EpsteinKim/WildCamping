@@ -78,7 +78,7 @@ public static partial class HandsCheck
         while (Ground(p) > -0.1f) p.x -= 0.2f;
         p.y = Ground(p);
         player.transform.SetPositionAndRotation(p, Quaternion.Euler(0, -90, 0));
-        cam.transform.localRotation = Quaternion.Euler(8, 0, 0);
+        cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch = 8, 0, 0); // both, or the view leapt as Step first took it from Walker
         Physics.SyncTransforms();
         Step(1.5f);
         look();
@@ -99,7 +99,7 @@ public static partial class HandsCheck
         for (float t = 0; t < seconds - 1e-4f; t += Dt)
         {
             if (angler.isActiveAndEnabled) angler.Tick(Dt);
-            if (angler.Kneeling) cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); // Walker does this in play
+            if (angler.Kneeling) { cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); Call(camper, "Bend", Dt); } // Walker and Camper do this in play
             hands.Draw(Dt);
             if (lane) lane.Tick(Dt);
         }

@@ -1,5 +1,6 @@
 #include "Assets/Shaders/Fire.hlsl"
 #include "Assets/Shaders/SkyShare.hlsl"
+#include "Assets/Shaders/Rain.hlsl"
 // Bend: how far the free end (the head; the hand has the tail) droops, in the mesh's own units (HotStone bends the mesh by it while held).
 float4 _Bend;
 // Curl: how far the tail lifts and turns aside as the skin below shrinks; Head: how far the head rises; _Bend.w: how much thinner the body drew
@@ -183,6 +184,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         surfaceData.ambientOcclusion *= 1 - 0.6 * split.x * black;
         float2 lean = (split.zw * 2 - 1) * black * (1 - 0.6 * ash);
         surfaceData.normalWS = normalize(surfaceData.normalWS + TransformObjectToWorldDir(u) * lean.x + TransformObjectToWorldDir(v) * lean.y);
+        // Rain soaks split wood as it does the boat's boards (Wet.hlsl); by numbers of its own it lay bone dry on wet gravel. What burns is dry.
+        UNITY_BRANCH if (_Wetness > 0)
+        {
+            float wet = Wet(GetAbsolutePositionWS(posInput.positionWS)) * (1 - black) * saturate(1 - 4 * _Burn.y);
+            surfaceData.baseColor *= lerp(1, float3(0.62, 0.52, 0.42), wet);
+            surfaceData.specularOcclusion *= lerp(1, 0.4, wet);
+        }
         // The checks are dark but where the wood itself is red: softly, in patches, underneath and at the ends, next to the coals.
         heat = black * _Burn.y * breath * saturate(0.6 - facing * 0.5) * (end ? 0.08 + 0.9 * split.x : 0.1 + split.x * 0.8) * smoothstep(0.44, 1.0, Grain(q * 2.3 + 0.4) * 0.8 + fine * 0.35 - facing * 0.4);
     }
@@ -259,7 +267,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float path = through * ray; // the veil by the depth straight below; only the picture is bent
     // Swallowed by its own colour: clear water almost nothing; a tea of berries bright red where thin, deep red in the middle; a broth amber with depth.
     float3 swallow = float3(1.2, 0.6, 0.6) + _Broth.a * (40 * max(0, -log(_Broth.rgb / max(peak, 0.01) + 0.02)) + 10 * -log(max(peak, 0.05))) * (1 - 0.6 * smoothstep(0.4, 0.7, peak)); // a pale broth swallows less than a dark tea: pale straw only where it is deep
-    swallow *= lerp(1, 3.5, smoothstep(0.28, 0.18, peak) * smoothstep(0.6, 0.8, sat)); // bilberries dye like ink: the centimetre left after a sip was pink milk over the sunlit bottom of the cup
+    swallow *= lerp(1, 7.5, smoothstep(0.28, 0.18, peak) * smoothstep(0.6, 0.8, sat)); // bilberries dye like ink: the centimetre left after a sip was pink milk over the sunlit bottom of the cup, and at 3.5 a neon disc
     // Veiled by what floats in it: fish and its fat (a pale colour) cloud it, one sees 2 to 3 cm in; teas of berries, mushroom or garlic stay clear;
     // golden, done broth is clearer than the cloudy one, so its amber comes from the depth.
     float cloud = 60 * smoothstep(0, 0.9, _Broth.a) * smoothstep(0.25, 0.5, peak) * lerp(1, 0.05, smoothstep(0.3, 0.55, sat)); // done, a clear fish broth: the copper wall going down and the pieces sinking into it; the cloudy one stays as it was

@@ -171,6 +171,7 @@ public class Camper : MonoBehaviour
         bool fine = false;
         if (!walker.HandsFull) foreach (var c in chores) fine |= c.Fine;
         fine |= Cooking != null && meal < 0 && brought == 0; // roasting too: the cook leans in to see how it does
+        fine |= angler && angler.Fine; // a small fish held up to take the hook out
         if (!closer.On && !fine) return;
         var cam = eye.GetComponent<Camera>();
         if (cam.usePhysicalProperties) { closer.Drop(); return; } // the photo camera has its own lens, and puts the view back itself

@@ -34,4 +34,6 @@ float3 Lifted(float3 needles, float high) { return needles * pow(max(1, 0.033 * 
 // The light that sunlit needles throw back into the shade beside them, which HDRP does not reckon: that shade was black at noon.
 // Only while the sun stands high enough to reach the floor (_LightNet): under cloud and in the evening it was on in full, and the wood lay there bright and brick red. Never 0: Wind.hlsl divides by it.
 float3 FloorGlow() { return lerp(1, float3(1.14, 1.01, 0.88), _LightNet); }
+// Grass and turf under a clear sky whose sun is low or gone: lit by the blue sky alone they were teal (red and blue to green 0.64 and 0.51; photographs of meadows in the evening's shade 0.70 to 1.1 and 0.35 to 0.41). At noon, under cloud and by night 1. (_Overcast is declared later than this file is read.)
+#define GRASS_AT_DUSK lerp(1, float3(1.22, 1, 0.68), (1 - _LightNet) * (1 - _Overcast) * saturate(2 * SkyShare() - 0.5))
 #endif

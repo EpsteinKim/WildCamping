@@ -1,5 +1,5 @@
 """Blender: the hatchet (a scan, its edge honed) and the sleeping bag with its pillow (blown up and sewn down by simulation, its folds baked).
-blender --factory-startup -b -P Tools/make_gear.py -- <folder of Tools/camp/fetch.py> Assets/Art/Camp [hatchet] [bag] [look <folder>]"""
+blender --factory-startup -b -P Tools/make_gear.py -- <folder of Tools/camp/fetch.py> Assets/Art/Camp [hatchet] [bag] [cup] [look <folder>]"""
 import sys, os, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'camp'))
 import kit
@@ -125,6 +125,13 @@ if 'bag' in args:
         for l in p.loop_indices: v = mat.data.vertices[mat.data.loops[l].vertex_index].co; mat.data.uv_layers[0].data[l].uv = (v.x + v.z, v.y + v.z)
     mat.data.polygons.foreach_set('use_smooth', [True] * len(mat.data.polygons)); thin = lambda a, b, d, e: join('bag', [thinned(bag, 'bag', a) if a != 5600 else copy(lows[0], 'bag'), thinned(pillow, 'p', b) if b != 1000 else copy(lows[1], 'p'), thinned(band, 'b', d), thinned(mat, 'm', e)])
     lods = [thin(5600, 1000, 1750, 450), thin(2600, 420, 500, 200), thin(480, 110, 60, 40)]; lods[2].data.set_sharp_from_angle(angle=math.radians(70)); [bpy.data.objects.remove(x) for x in (bag, pillow, band, mat, *lows)]; export('bag', lods)
+
+if 'cup' in args:
+    # The flask's cup: steel outside, cream enamel within and over its rolled rim, by which one knows it for a cup from where one stands.
+    clean(); turn = [(0, 0), (.026, 0), (.029, .002), (.0345, .050), (.0353, .0532), (.0366, .0542), (.0373, .0561), (.0367, .0579), (.0352, .0585), (.0339, .0577), (.0330, .0556), (.0325, .050), (.027, .004), (.0255, .0032), (0, .003)]; K = 40
+    V = [(r * math.cos(k / K * math.tau), r * math.sin(k / K * math.tau), z) for r, z in turn for k in range(K)]; F = [(i * K + k, i * K + (k + 1) % K, (i + 1) * K + (k + 1) % K, (i + 1) * K + k) for i in range(len(turn) - 1) for k in range(K)]
+    cup = mesh('cup', V, F, [(a / K, b / 14) for i in range(len(turn) - 1) for k in range(K) for a, b in ((k, i), (k + 1, i), (k + 1, i + 1), (k, i + 1))], ['steel', 'enamel'], [int(i > 2) for i in range(len(turn) - 1) for k in range(K)])
+    b = bmesh.new(); b.from_mesh(cup.data); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-5); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(cup.data); b.free(); distances('cup', cup, (900, 400, 120))
 
 if 'look' in args:
     clean(); [bpy.data.meshes.remove(m) for m in list(bpy.data.meshes)]; folder = args[args.index('look') + 1]; sky((.8, 0, .9), 4.2)

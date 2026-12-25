@@ -323,7 +323,10 @@ public class Kettle : Chore
         taste = sim.Taste();
         bool cooked = sim.pieces.Exists(x => x.food == Food.Fish && x.cooked >= 0.6f); // both before Ladle takes the pieces out
         broth = pot.Look();
-        broth.a = Mathf.Max(broth.a, 0.75f); // a served stew is cloudy: in the shallow bowl before the eye it was clear water over bare wood
+        broth.a = Mathf.Max(broth.a, 0.75f);
+        // The ladle stirs up what has settled: a fish soup is served pale and cloudy. In the pot's clear gold, three centimetres deep over yellow birch, one saw no soup at all.
+        // The colour does it: Heat.hlsl clouds a pale broth and leaves a strongly coloured one clear.
+        if (cooked) broth = Color.Lerp(broth, new Color(0.66f, 0.58f, 0.44f, 1), 0.7f);
         warmth = sim.temperature < 45 ? 0.08f : 0.4f + 0.12f * (sim.Has(Food.Fish) ? 2 : 0) + 0.1f * (sim.Has(Food.Mushroom) ? 1 : 0) + 0.08f * (sim.Has(Food.Garlic) ? 1 : 0);
         left = Spoonfuls;
         Clear();

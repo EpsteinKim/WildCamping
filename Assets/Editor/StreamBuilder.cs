@@ -127,7 +127,8 @@ public static class StreamBuilder
                 var k = Brook.Down[near];
                 float off = Vector2.Dot(p - k.at, Across(k)), at = near + Vector2.Dot(p - k.at, k.along) * 2;
                 if (Mathf.Abs(off) > k.half + 1.1f) continue;
-                float bed = Enumerable.Range(-1, 3).Min(n => Gravel(Brook.Down, Mathf.Clamp(at + n * 1.5f, 0, Brook.Down.Length - 1.001f), off, p)) - 0.15f, ends = (bed - ground.transform.position.y) / data.size.y;
+                // Its points are a metre apart: the last one above a lip lies as low as the pool below, or the ground came out in front of the fall.
+                float bed = Enumerable.Range(-1, Mathf.Abs(off) < k.half + 0.5f ? 4 : 3).Min(n => Gravel(Brook.Down, Mathf.Clamp(at + n * 1.5f, 0, Brook.Down.Length - 1.001f), off, p)) - 0.15f, ends = (bed - ground.transform.position.y) / data.size.y;
                 if (h[z, x] > ends) (h[z, x], lowered) = (ends, lowered + 1);
             }
         Debug.Log($"STREAM {lowered} points of the ground lowered under the pools of the steep part");
@@ -638,7 +639,8 @@ public static class StreamBuilder
         for (int j = Mathf.Max(0, (int)at - 6); j <= (int)at + 7; j++) if (rows.Contains(j)) near = Mathf.Max(near, Ease(6, 2.5f, Mathf.Abs(at - j)));
         if (near == 0) return at;
         float i = at;
-        for (int n = 0; n < 3; n++) { Ragged(run, i, off, out float place); i = Mathf.Clamp(i + at - place, 0, run.Length - 1.001f); }
+        for (int n = 0; n < 10; n++) { Ragged(run, i, off, out float place); // to within Edge, or a rag of the upper pool hangs over the lip
+            i = Mathf.Clamp(i + at - place, 0, run.Length - 1.001f); }
         return Mathf.Lerp(at, i, near);
     }
 

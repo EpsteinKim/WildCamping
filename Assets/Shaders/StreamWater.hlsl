@@ -425,7 +425,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     if (!pool)
     {
         // Along the flank of a stone runs a thin broken line of froth, most on the side that faces the current: without it the water was cut off there as with a knife.
-        float line_ = smoothstep(0.75, 0.5, abs(lie.y)) * smoothstep(0.05, 0.02, skin) * smoothstep(0, 0.006, skin) * saturate(speed * 1.6 - 0.2) * smoothstep(0.42, 0.6, small.z * 0.6 + big.z * 0.4 + 0.12 * meets);
+        float line_ = smoothstep(0.75, 0.5, abs(lie.y)) * smoothstep(0.05, 0.02, skin) * smoothstep(0, 0.006, skin) * saturate(speed * 1.6 - 0.2) * smoothstep(0.42, 0.6, small.z * 0.6 + big.z * 0.4 + 0.12 * meets) * saturate((13 - away) / 7); // far off it was chips of paper
         foam = max(foam, 0.9 * line_); thick = max(thick, 0.8 * line_);
         // What little runs down between the stones beside a gap does so in threads: whole, it was a pane of grey glass leaning there.
         float leans = smoothstep(0.1, 0.3, 1 - n.y) * smoothstep(0.7, 0.4, broken);
@@ -454,7 +454,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.specularOcclusion = 1 - matt * 0.8;
 #ifndef WARM
     // On a dry day too what is mirrored low down is wood and mountain: with the blue sky of a plain in it, shaded water was a navy wedge that hid its bed (without the mirror the bed was there, brown and dark).
-    float hills = pool ? 0 : smoothstep(0.75, 0.3, sky) * (1 - beaten);
+    float hills = pool ? 0 : smoothstep(1.1, 0.5, sky) * (1 - beaten) * lerp(1, 0.55, smoothstep(9, 16, away)); // far off the ripples keep some sky, or a pool lay there like clay
     surfaceData.specularOcclusion *= 1 - 0.85 * hills;
     surfaceData.specularOcclusion *= lerp(1, lerp(0.06, 0.7, smoothstep(0.3, 0.9, sky)), beaten); // a flood under cloud is a dull brown, darker than the shingle: with more of the sky on it it was milk tea (that share alone, taken away, showed it). What tilts to the sky keeps it: the rings of the drops
 #endif

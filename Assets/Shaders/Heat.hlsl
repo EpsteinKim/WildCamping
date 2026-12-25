@@ -599,7 +599,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float blisters = Grain(p * _Low.w * 90 + 5);
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(lerp(0.86, 0.72, saturate(under.y / 0.75)), 0.25 + 0.5 * field * smoothstep(0.5, 0.75, blisters), smoothstep(0.2, 0.6, flank.y)), onStone * whole * (1 - black)); // raw wet, drying above as the side below cooks; cooked: fat shines on the blisters' ridges, dull in the folds
     // The dull band of the side below climbing the edge, with fat sizzling along it: matt, a few sharp glints.
-    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.28, 0.9, smoothstep(0.86, 0.92, Grain(p * _Low.w * 60 + 13))), ready * (1 - black));
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.5, 0.9, smoothstep(0.86, 0.92, Grain(p * _Low.w * 60 + 13))), ready * (1 - black)); // still greasy: at 0.28 it lost the cone's shine by night and the turn fell to 0.6 of raw
     float glint = whole * (1 - onStone) * smoothstep(0.82, 0.9, Grain(p * _Low.w * 6 + 9)) * smoothstep(0.3, 0.9, brown) * (1 - black); // not on the stone: its sky glints along the back looked like snow at noon
     surfaceData.perceptualSmoothness = max(surfaceData.perceptualSmoothness, 0.88 * glint);
     surfaceData.perceptualSmoothness = max(surfaceData.perceptualSmoothness, 0.8 * smoothstep(0.2, 0.6, fry.b) * skinFried * (1 - black)); // tight and glossy with fat in patches, where the photograph shines

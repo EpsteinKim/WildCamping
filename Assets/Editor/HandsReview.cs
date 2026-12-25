@@ -821,8 +821,8 @@ public static partial class HandsCheck
     /// `Freed`: a trout let go with both hands, every 0.15 s.
     static void Freed() => Freed("무지개송어", 1.2f, 0, 54, 0.15f, "go-rainbow");
     /// `FreedOne`, `FreedTiny`: a small one from one hand and one that lies on the palm, from the hand at the hook until it is gone.
-    static void FreedOne() => Freed("산천어", 0.3f, 0.6f, 36, 0.16f, "go-one");
-    static void FreedTiny() => Freed("피라미", 0.06f, 0.6f, 30, 0.16f, "go-tiny");
+    static void FreedOne() => Freed("산천어", 0.3f, 0.9f, 36, 0.1f, "go-one");
+    static void FreedTiny() => Freed("피라미", 0.06f, 2.7f, 24, 0.1f, "go-tiny");
     static void Freed(string kind, float kg, float from, int frames, float each, string name)
     {
         (Wide, High, Columns) = (640, 400, 6);
@@ -896,6 +896,47 @@ public static partial class HandsCheck
                 for (int i = 0; i < 12; i++) { Step(0.1f); Seen(Eyes); }
                 Sheet("cast-" + way.ToString().ToLower());
             });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
+    /// `Long`, `LongFire`: the hands one looks at longest, a second of each in ten pictures, a row each: waiting and winding with the float, the lure and the fly; by the fire at night the stick, the cup, a bite off the stick.
+    static void LongSize() { (Wide, High, Columns) = (480, 270, 10); rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); }
+    static void Long()
+    {
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly })
+            Run(() =>
+            {
+                LongSize();
+                Take(way); Step(1.5f);
+                angler.Hold = true; Step(1.3f); angler.Hold = false; Step(5);
+                Debug.Log($"LONG {way} thrown {Of<bool>(angler, "thrown")} far {Vector3.Distance(angler.Tip, angler.Sim.HookPosition):0.0} m");
+                for (int i = 0; i < 10; i++) { Step(0.1f); Seen(Eyes); }
+                angler.Reel = true; Step(0.6f);
+                for (int i = 0; i < 20; i++) { Step(0.1f); Seen(Eyes); }
+                angler.Reel = false;
+                Sheet("long-" + way.ToString().ToLower());
+            });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+    static void LongFire()
+    {
+        BareStart(21.5f);
+        LongSize();
+        void Row(bool hold = false) { for (int i = 0; i < 10; i++) { BarePlayed(0.1f, hold); Seen(Eyes); } }
+        // Beside the fire, which stays at the right hand.
+        void Aside() { var at = Hearth + new Vector3(-0.9f, 0, -0.9f); Stand(at, at + new Vector3(-3, -0.9f, 3)); }
+        camper.GiveFish(0.4f);
+        CampLifeCheck.Burn();
+        Stand(Knelt, Hearth + Vector3.up * 0.2f); Play(0.2f); Play(1.2f, use: true); Play(2); Row();
+        Play(0.7f, hold: true); camper.Cooking.Tick(75, 70, 70); Play(8);
+        Aside(); Play(0.8f); Play(0.05f, use: true); Play(0.7f); Row();
+        Play(6);
+        var pot = player.GetComponent<Kettle>().pot;
+        pot.Sim.Fill(); pot.Hang(); pot.Sim.Add(Food.Berries); pot.Sim.temperature = 95;
+        Stand(Hearth + new Vector3(-0.62f, 0, -0.66f), pot.transform.position + Vector3.up * 0.1f); Play(0.5f);
+        player.GetComponent<Flask>().Use(Spot(CampSpot.Kind.Flask)); Play(1); Play(3.2f, thermos: true);
+        Aside(); Play(0.1f); Play(0.05f, thermos: true); Play(3.8f); Play(0.05f, hold: true); Play(0.25f); Row();
+        Sheet("long-fire");
         (Wide, High, Columns) = (800, 600, 4);
     }
 

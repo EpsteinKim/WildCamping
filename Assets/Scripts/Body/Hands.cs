@@ -30,7 +30,7 @@ public class Hands : MonoBehaviour
         rolled = new Vector3[2], // which way each elbow stands off the line from shoulder to hand
         wrists = new Vector3[2]; // where each hand was, from the eye
     Vector3 knobAt;
-    HandHold onHook, onEnd; // only for how the fingers bend, and in the view's axes
+    HandHold onHook, onShank, onEnd; // only for how the fingers bend, and in the view's axes
     Vector3 leftAt;     // where the right hand let go of the rod it laid down, in the view
     Quaternion leftTurn;
 
@@ -61,6 +61,7 @@ public class Hands : MonoBehaviour
     public void Draw(float dt)
     {
         (step, strain) = (dt, 0);
+        alive += dt;
         bool climbing = climber && climber.Climbing, fishing = !climbing && angler && angler.enabled && angler.Rod
             && (!angler.Laid || angler.Picking > 0 || raised > 0.03f && !(camper && (camper.Held[0] != null || camper.Held[1] != null))); // the rod laid down, they draw back out of sight
         if (!fishing) raised = raisedSpeed = 0;
@@ -89,6 +90,8 @@ public class Hands : MonoBehaviour
                         (holding.Wrist, holding.Rotation) = (Vector3.Lerp(eye.position + ahead * freed[i].Wrist, holding.Wrist, k), Quaternion.Slerp(ahead * freed[i].Rotation, holding.Rotation, k));
                         holding.Fingers(freed[i], holding, k);
                     }
+                    // Round a stick or a cup held for minutes a finger eases now and then and closes again; thumb and forefinger, which may pinch, stay.
+                    if (held.Closed >= 1) for (int f = 2; f < 5; f++) { float eases = Stir(f, out _, 5.3f * i); holding.Bend[f, 0] -= 6 * eases; holding.Bend[f, 1] -= 5 * eases; }
                     Reach(holding, side, along: held.Elbow, placed: held.Elbow != null);
                     freed[i].Set(holding);
                     (freed[i].Wrist, freed[i].Rotation, since[i]) = (Quaternion.Inverse(ahead) * (holding.Wrist - eye.position), Quaternion.Inverse(ahead) * holding.Rotation, 0);
@@ -144,7 +147,6 @@ public class Hands : MonoBehaviour
         float squeeze = Mathf.Clamp01(angler.Sim.Tension / 12) * 3;
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) holding.Bend[f, j] = onRod.Bend[f, j] + (j == 2 ? squeeze : 0);
         // It settles its grip now and then, a finger at a time.
-        alive += dt;
         for (int f = 0; f < 5; f++)
         {
             float stir = Stir(f, out float spot) * (1 - squeeze / 3) * (f == 1 ? 1 - Mathf.Abs(finger) : 1);
@@ -173,6 +175,7 @@ public class Hands : MonoBehaviour
                 Mix(holding, belly, turnedOver < 1 ? Mathf.SmoothStep(0, 1, turnedOver) : held);
             }
         }
+        else if (angler.Near && angler.Unhooking > 0) TakeHook(holding, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 1, angler.Unhooking)));
         else if (!angler.InArms && angler.Unhooking > 0) Unhook(holding, 1, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 1, angler.Unhooking))); // out of the hand and back into it under the arm, as above: on its way back the rod went through the wrist
         if (angler.Lowered > 0)
         {
@@ -304,9 +307,9 @@ public class Hands : MonoBehaviour
 
     /// 0, and every few seconds, never evenly, up to 1 and back within half a second.
     /// `spot`: 0 to 1, another one after each.
-    float Stir(int f, out float spot)
+    float Stir(int f, out float spot, float after = 0)
     {
-        float t = alive / (2.9f + 0.8f * f) + 0.37f * f;
+        float t = (alive + after) / (2.9f + 0.8f * f) + 0.37f * f;
         int n = Mathf.FloorToInt(t);
         float Dice(int k, int back = 0) => Mathf.Repeat(Mathf.Sin((n - back) * 12.9898f + f * 78.233f + k * 37.719f) * 43758.55f, 1);
         float at = (t - n - 0.75f * Dice(0)) * (2.9f + 0.8f * f) / 0.55f;
@@ -452,19 +455,36 @@ public class Hands : MonoBehaviour
         beat += 3.1f * step;
         // Before it comes the fingers work at it, never evenly; still, they seemed to rest there.
         // Twice to and fro, the second time further, then it comes.
-        float pinches = angler.Pinches, slips = (1 - pinches) * t;
-        float wring = angler.Near ? 2 * angler.Loosened * t : t * (0.6f + 0.4f * angler.Loosing) * Mathf.Sin(4 * Mathf.PI * Mathf.Pow(angler.Loosing, 1.25f));
+        float wring = t * (0.6f + 0.4f * angler.Loosing) * Mathf.Sin(4 * Mathf.PI * Mathf.Pow(angler.Loosing, 1.25f));
         float Works(float seed) => (Mathf.PerlinNoise(beat, seed) - 0.5f) * 2 * t * (1 - drawn);
         var turned = fish.rotation * Quaternion.Euler(-28 * twist + 9 * wring + 16 * Works(61), 12 * Works(62), side * (24 * twist + 26 * wring) + 20 * Works(63)) * Quaternion.Inverse(fish.rotation);
         var turn = turned * easy;
-        var at = (angler.Near ? angler.HookAt : fish.position + angler.Out * (0.012f + 0.07f * drawn)) + angler.Out * (0.006f * Works(64) + 0.02f * slips) + fish.up * (0.01f * slips * Mathf.Sin(beat * 2.6f)) + turned * wrist; // feeling for the shank, up and down before the mouth
-        float open = Mathf.Sin(Mathf.PI * Mathf.Min(1, angler.Near && drawn > 0 ? 1.6f * t : t)); // it goes off with the hook still between the fingers
+        var at = fish.position + angler.Out * (0.012f + 0.07f * drawn + 0.006f * Works(64)) + turned * wrist;
+        float open = Mathf.Sin(t * Mathf.PI);
         to.Wrist = Vector3.Lerp(to.Wrist, at, t) + eye.rotation * new Vector3(0.04f * side, 0.05f, 0) * open;
         to.Rotation = Quaternion.Slerp(to.Rotation, turn, t);
         to.Fingers(to, pinch, t);
-        // Ring finger and little finger are folded into the palm, as the footage has them: hanging loose they made a claw of it.
-        if (angler.Near) for (int f = 2; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] += (f == 2 ? 6 : 14 + 4 * f) * (j == 1 ? 1 : 0.6f) * t * pinches;
-        Open(to, Mathf.Max(open, 0.6f * slips));
+        Open(to, open);
+    }
+
+    /// A small fish's hook, before the eyes: the forearm in line with the hand, thumb and forefinger down on the shank from above. By the hook alone it came from below, and the hand stood on a hump over it.
+    void TakeHook(HandPose to, float t)
+    {
+        var held = (onShank ??= HandHold.Pinch(null, Vector3.zero, Vector3.forward, Vector3.up, Grips.Take)).Pose(1);
+        var into = -angler.Shank;
+        var on = Quaternion.LookRotation(into);
+        on = Quaternion.AngleAxis(Vector3.SignedAngle(Vector3.ProjectOnPlane(on * held.Rotation * Vector3.back, into), Vector3.ProjectOnPlane(angler.Forearm, into), into), into) * on;
+        beat += 3.1f * step;
+        float drawn = angler.Drawing, slips = 1 - angler.Pinches;
+        float Works(float seed) => (Mathf.PerlinNoise(beat, seed) - 0.5f) * 2 * (1 - drawn);
+        on = angler.Wrung * Quaternion.AngleAxis(9 * Works(63), angler.Forearm) * Quaternion.AngleAxis(8 * Works(61), into) * on;
+        // Feeling for the shank, up and down before the mouth.
+        var at = angler.HookAt - into * (0.004f * Works(64) + 0.018f * slips) + eye.up * (0.009f * slips * Mathf.Sin(beat * 2.6f)) + on * held.Wrist;
+        float open = Mathf.Sin(Mathf.PI * Mathf.Min(1, drawn > 0 ? 1.6f * t : t)); // it goes off with the hook still between the fingers
+        to.Wrist = Vector3.Lerp(to.Wrist, at, t) + eye.rotation * new Vector3(0.05f, 0.03f, 0) * open;
+        to.Rotation = Quaternion.Slerp(to.Rotation, on * held.Rotation, t);
+        to.Fingers(to, held, t);
+        Open(to, Mathf.Max(open, 0.6f * slips * t));
     }
 
     /// The fist round an eel behind its head, thumb and index finger towards it. It opens to let go.
@@ -582,8 +602,16 @@ public class Hands : MonoBehaviour
                 for (int f = 1; f < 5; f++) photo.Splay[f] += 0.5f * apart[f] * angler.Load; // the weight spreads them
             }
             // Still turning into the grip it is not yet where the hold takes it to be.
-            LayOn(bellyHold, photo, side, held, Mathf.InverseLerp(15, 3, Quaternion.Angle(angler.FishGrip, fish.rotation)), flat: true);
+            LayOn(bellyHold, photo, side, held, angler.Near ? 1 : Mathf.InverseLerp(15, 3, Quaternion.Angle(angler.FishGrip, fish.rotation)), flat: true);
             Mix(to, photo, inAir);
+            if (angler.Near)
+            {
+                // It feels the fish: no finger quite still, all of them hard as it kicks, and the thumb slips along the back and is set down again.
+                float hard = angler.Clenched, slides = angler.Slipped * inAir;
+                for (int f = 1; f < 5; f++) (to.Bend[f, 1], to.Bend[f, 2]) = (to.Bend[f, 1] + inAir * (11 * hard + 8 * (Mathf.PerlinNoise(0.8f * beat, 70 + f) - 0.5f)), to.Bend[f, 2] + inAir * 8 * hard);
+                to.Thumb = Vector3.Slerp(to.Thumb, new Vector3(0.3f, -0.1f, 0.95f), 0.7f * slides);
+                to.Bend[0, 1] += inAir * (8 * hard - 26 * slides);
+            }
             // From the one hold to the other the thumb lifts off and goes round over the back: only mixed, it went through the flank.
             float lifts = angler.StaysHeld ? Mathf.SmoothStep(0, 1, Mathf.Min(1 - inAir, inAir) * 5) : 0;
             to.Thumb = Vector3.Slerp(to.Thumb, new Vector3(0.88f, 0.02f, 0.47f), lifts); // low over the back: higher it stood up like a hitchhiker's

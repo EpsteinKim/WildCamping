@@ -48,11 +48,11 @@ for _ in range(6): foot = (np.roll(foot, 1) + 2 * foot + np.roll(foot, -1)) / 4
 # Its roots: which way each leaves, how far beyond the wall it runs, how high its back lies there, how much it bends. The scan has one, its earth is shaped into them.
 ROOTS = ((-2.50, .52, .11, .45), (-1.35, .30, .07, -.30), (-.20, .58, .13, .50), (.95, .36, .08, .35), (2.20, .44, .10, -.50))
 def beyond(a, far): return np.maximum(0, far - np.interp(a, (np.arange(72) + .5) / 72 * 6.2832 - np.pi, foot, period=6.2832))
-def rooted(a, far, off):  # they taper to a finger and sink slowly: cut off at once, one ended before the eye as a blunt stub. The nearest root's height over the ground, how far beside its axis, and where that stands
+def rooted(a, far, off):  # height and width go to nothing together: where the back fell 7 cm within a hand, the root ended before the eye as a blunt stub. The nearest root's height over the ground, how far beside its axis, and where that stands
     top, nearest, beside, axis = np.full(np.shape(a), -9.), np.full(np.shape(a), 9.), np.zeros(np.shape(a)), np.zeros(np.shape(a))
     for c, l, back, bend in ROOTS:
-        t = off / l; ax = c + bend * t; d = ((a - ax + np.pi) % 6.2832 - np.pi) * far; wide = .095 - .078 * np.clip(t, 0, 1) ** 1.3 + .03 * np.exp(-off / .06) + .008 * np.sin(off * 23 + c * 5)
-        z = (back * np.clip(1 - t, 0, 1) + .07 * np.exp(-off / .07) + .05) * np.clip(1 - (d / wide) ** 2, 0, 1) ** .75 - .05 - .025 * step(.2, .9, t) * (1 + np.sin(off * 19 + c * 7)) - .06 * step(.5, 1, t) - .3 * step(1, 1.35, t) - .3 * step(.95, 1.6, np.abs(d) / wide)
+        t = off / l; ax = c + bend * t; d = ((a - ax + np.pi) % 6.2832 - np.pi) * far; wide = .018 + .077 * np.clip(1 - t, 0, 1) ** 1.4 + .03 * np.exp(-off / .06) + .008 * np.sin(off * 23 + c * 5)
+        z = ((back + .03) * np.clip(1 - t, 0, 1) ** 1.3 + .07 * np.exp(-off / .07) + .05) * np.clip(1 - (d / wide) ** 2, 0, 1) ** .75 - .05 - .007 * step(.2, .5, t) * (1 + np.sin(off * 19 + c * 7)) - .3 * step(.95, 1.3, t) - .3 * step(.95, 1.6, np.abs(d) / wide)
         near = np.abs(d) < nearest; nearest = np.where(near, np.abs(d), nearest); top = np.maximum(top, z); beside = np.where(near, d / np.maximum(far, 1e-6) * (round_ + off), beside); axis = np.where(near, ax, axis)
     return top, beside, axis
 def downwards(z, off): return z - off * (1 - step(.06, .2, z))  # down the wall, then out along the root; higher up the wall leans over, and there height and way out cancelled each other: the picture was drawn out into slanting planks
@@ -101,7 +101,7 @@ for v in b.verts:  # only what hangs together with the stem: crumbs of the scan'
     whole = max(whole, part, key=len)
 whole = set(whole); print('STUMP crumbs', len(b.verts) - len(whole)); bmesh.ops.delete(b, geom=[v for v in b.verts if v not in whole], context='VERTS')
 # Its foot, a net of its own that begins within the wall: between the roots the wall goes down aslant, the roots run out and dive (the scan's earth lies folded under sticks there)
-net_a, net_o = np.meshgrid(np.linspace(-np.pi, np.pi, 300, endpoint=False), np.r_[-.09, -.05, -.02, np.linspace(0, .53, 50)]); deep_ = net_o.clip(0); reach = np.interp(net_a, (np.arange(72) + .5) / 72 * 6.2832 - np.pi, foot, period=6.2832) + net_o
+net_a, net_o = np.meshgrid(np.linspace(-np.pi, np.pi, 300, endpoint=False), np.r_[-.09, -.05, -.02, np.linspace(0, .50, 47)]); deep_ = net_o.clip(0); reach = np.interp(net_a, (np.arange(72) + .5) / 72 * 6.2832 - np.pi, foot, period=6.2832) + net_o
 top, *_ = rooted(net_a, reach, deep_); net_z = np.maximum(.07 * np.exp(-deep_ / .03) - .02 - .4 * step(.0, .15, deep_), top) - .5 * np.maximum(0, -net_o); net_x, net_y = reach * np.cos(net_a), reach * np.sin(net_a)
 gu, gv = thread(net_x, net_y, net_z); net_z = net_z - .016 * step(.2, .8, 1 - look(grain, gu, gv)) * step(-.03, .05, net_z) + .006 * waves(deep_ * 45, 31, 1, 5)
 shade, below = b.verts.layers.float_color['marks'], b.verts.layers.float.new('net'); corner = np.full(net_z.shape, None)
@@ -119,7 +119,7 @@ b.to_mesh(me); b.free(); me.polygons.foreach_set('use_smooth', [True] * len(me.p
 
 # The wall unrolled, and below it the roots, that get more room the further out
 grid = np.linspace(-np.pi, np.pi, 721); grid_ = np.cumsum(1 + 14 * sum(np.exp(-(((grid - c - bend / 2 + np.pi) % 6.2832 - np.pi) / .17) ** 2) for c, _, _, bend in ROOTS)); grid_ = (grid_ - grid_[0]) / (grid_[-1] - grid_[0]) * 6.2832 - np.pi
-def sheet_at(a, z, off): turn = np.floor((a + np.pi) / 6.2832) * 6.2832; w = downwards(z, off); return .5 + .97 * (a + (np.interp(a - turn, grid, grid_) + turn - a) * step(-.02, -.25, w)) / 6.2832, .01 + .835 * np.clip((w + .60) / (TOP + .62), 0, 1)
+def sheet_at(a, z, off): turn = np.floor((a + np.pi) / 6.2832) * 6.2832; w = downwards(z, off); return .5 + .97 * (a + (np.interp(a - turn, grid, grid_) + turn - a) * step(-.02, -.25, w)) / 6.2832, .01 + .885 * np.clip((w + .60) / (TOP + .62), 0, 1)
 
 # Its light copies
 def lighter(m, part, want):  # the stem (0) or the net of its roots (1), each with its own share: together the roots were torn off to spare the splinters
@@ -141,7 +141,9 @@ for level, wants in enumerate(((1700, 1290), (680, 490), (230, 190))):
         b.normal_update(); bad = [f for f in b.faces if any(f.normal.dot(k.normal) < -.9 for e in f.edges for k in e.link_faces if k is not f)]
         if not bad: break
         bmesh.ops.smooth_vert(b, verts=list({v for f in bad for v in f.verts if not v.is_boundary}), factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
-    bmesh.ops.dissolve_degenerate(b, edges=b.edges[:], dist=1e-4); bmesh.ops.triangulate(b, faces=b.faces[:]); bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS'); b.to_mesh(m); b.free()
+    bmesh.ops.dissolve_degenerate(b, edges=b.edges[:], dist=1e-4); bmesh.ops.triangulate(b, faces=b.faces[:]);
+    for _ in range(4): bmesh.ops.delete(b, geom=[f for f in b.faces if any(e.is_boundary for e in f.edges) and f.calc_area() < (.003, .003, .008)[level] * max(e.calc_length() for e in f.edges)], context='FACES')  # hairs at the roots' ends
+    bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS'); b.to_mesh(m); b.free()
     # Its picture in two sheets: the wall unrolled, the head a disc with room for the hollow's side. By place alone, so that the light copies fit it as well
     b = bmesh.new(); b.from_mesh(m); tree = kdtree.KDTree(len(p)); [tree.insert(x, i) for i, x in enumerate(p)]; tree.balance(); sheet = b.loops.layers.uv.get('uv') or b.loops.layers.uv.new('uv')
     head = {f: bool(cut[tree.find(f.calc_center_median())[1]]) for f in b.faces}
@@ -150,7 +152,7 @@ for level, wants in enumerate(((1700, 1290), (680, 490), (230, 190))):
         c = f.calc_center_median(); c = np.arctan2(c.y, c.x)
         for l in f.loops:
             v = l.vert.co; a = np.arctan2(v.y, v.x); q = np.hypot(v.x, v.y) / np.interp(a, (np.arange(72) + .5) / 72 * 6.2832 - np.pi, rim, period=6.2832); a = c + (a - c + np.pi) % 6.2832 - np.pi; k = .12 * (.5 * q + .5 * step(.42, .68, q))
-            l[sheet].uv = (.135 + k * np.cos(a), .875 + k * np.sin(a)) if head[f] else sheet_at(a, v.z, float(beyond(np.arctan2(v.y, v.x), np.hypot(v.x, v.y))))
+            l[sheet].uv = (.82 + k * np.cos(a), .875 + k * np.sin(a)) if head[f] else sheet_at(a, v.z, float(beyond(np.arctan2(v.y, v.x), np.hypot(v.x, v.y))))
     b.to_mesh(m); b.free()
     m.polygons.foreach_set('use_smooth', [True] * len(m.polygons)); turned = [f.index for f in m.polygons if any(m.corner_normals[k].vector.dot(f.normal) < .1 for k in f.loop_indices)]
     for k in turned: m.polygons[k].use_smooth = False  # splinters so thin that the rounded shading would turn away from the face
@@ -193,7 +195,7 @@ wood = wood * (1 - .93 * split2)[..., None] * (1 - .85 * inside * step(TOP - .10
 skin2 = own(grey(np.where(used[..., None], bark, .1)), 1.3) * np.array((.0084, .0065, .0050)); old = np.maximum(bare, cut)[..., None]; c = skin2 * (1 - old) + wood * old
 green = np.clip(step(1.0, .55, bark[..., 2] / np.maximum(bark[..., 0], 1e-4)) * step(.02, -.02, bark[..., 0] - bark[..., 1]) * (1 - old[..., 0]) + .8 * step(.3, .9, up) * step(.5, 1.4, waves(x * 22, 21, 1, 5) + waves(y * 22, 22, 1, 5) + .8 * np.cos(a - 2.6)) * step(.03, .10, z) * (1 - inside) + .75 * outside * step(.45, .85, up) * step(-.6, .5, waves(x * 30, 24, 1, 5) + waves(y * 30, 25, 1, 5)), 0, 1)[..., None]
 moss = (own(grey(np.where(used[..., None], bark, .1)), .8) * (1 - outside[..., None]) + look(own(grey(load(art + '/Ground/moss.png', True)), 1), x / 1.2, y / 1.2) * outside[..., None]) * np.array((.0095, .0122, .0030)); c = c * (1 - .85 * green) + .85 * green * moss
-f = load(art + '/Ground/forest_d.jpg'); litter = np.where(up[..., None] > .6, look(f, x / 1.6, y / 1.6), look(f, a * round_ / 1.6, z / 1.6)) * np.array((.24, .175, .125)); lies = np.clip(step(.03, .0, z + .02 * waves(a, 23, 4, 16)) + .7 * step(.6, .95, up) * inside * step(TOP - .1, TOP - .2, z), 0, 1)[..., None]
+f = load(art + '/Ground/forest_d.jpg'); litter = np.where(up[..., None] > .6, look(f, x / 1.6, y / 1.6), look(f, a * round_ / 1.6, z / 1.6)) * np.array((.24, .175, .125)); lies = np.clip(step(-.03, -.07, z + .02 * waves(a, 23, 4, 16)) + .7 * step(.6, .95, up) * inside * step(TOP - .1, TOP - .2, z), 0, 1)[..., None]
 c = c * (1 - lies) + litter * lies * (1 - .6 * inside[..., None]); c = c * (1 - .55 * step(.10, 0, z) * (1 - .4 * lies[..., 0]))[..., None]  # earth has splashed on its foot
 l = grey(c)[used]; print('STUMP lum of wood, darkest to palest', *(round(float(v), 4) for v in np.percentile(l, (2, 10, 50, 90, 98))), 'bare %.2f moss %.2f' % (old[used].mean(), green[used].mean())); assert np.percentile(l, 90) > 4 * np.percentile(l, 10)  # black cracks to grey-brown wood
 def save(a, name):

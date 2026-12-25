@@ -309,3 +309,7 @@ What did not:
 - Old boards are lines, not blotches: hard rings that run the whole length, 20 % paler, raised in the normal map, and letters that fade along them. With stains and flecks alone they were concrete.
 - A broken log reads as one thing only in one line: the piece that came off lies a hand from the end it left, as thick, its axis within 6 degrees. Beside the trunk it was a slab.
 - Roasting by night: what is to be seen is lit by a narrow cone that leans away from the eye (`Campfire.Show`, `above`), whiter (2600 K) than the fire round it; a point light on the cook's side lit the ring's stones more than the fish. A light nearer to a thing than its `shadowNearPlane` shines through it: that was the bright spot in the hung pot.
+
+## Light of evening and of closed cloud (2026-12-25)
+- **HDRP's sky stands over a plain that lies in the full sun**, behind mountains and under cloud too, and lights every shade from below: brown broth in the evening, a boat as at noon in the rain. Turn `groundTint` down with the sun that really arrives before touching any other number.
+- **Measure the sky's light, not the picture** (`RenderSettings.ambientProbe` straight up, green as 1). Shade under a clear evening sky wants red 0.7 to 0.8 and blue 1.4 to 1.6; as soon as green is the least of the three, grey stone is violet. Most of it comes from the lower sky: `horizonTint` does more than `zenithTint`.

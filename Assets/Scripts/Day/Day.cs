@@ -217,7 +217,7 @@ public class Day : MonoBehaviour
         // Low over the horizon the air takes the blue out of starlight, and HDRP has no glow of the air itself to make up for it: sky and lake were brown as over a town.
         sky.alphaSaturation.Override(1 - moonless * dark);
         // Eyes used to the dark find shapes where a film shows black: the deepest shade by night is lifted, what fire and moon light is not.
-        deep.shadows.value = new Vector4(1 - 0.08f * evening, 1, 1 + 0.05f * evening, 0.2f * dark + 0.2f * Ease(20, 5, height) * Ease(-4, 2, height) * (1 - weather.Cloud));
+        deep.shadows.value = new Vector4(1 - 0.12f * evening, 1, 1 + 0.04f * evening, 0.2f * dark + 0.2f * Ease(20, 5, height) * Ease(-4, 2, height) * (1 - weather.Cloud));
         deep.shadowsEnd.value = 0.05f + 0.1f * Ease(20, 5, height) * Ease(-4, 2, height) * (1 - weather.Cloud); // the sun low before one's eyes: what faces away from it was nearly black
         mist *= 1 - weather.Cloud;
         // Under a high sun a thin haze reaches far up, so that distant ranges turn blue; low sun keeps its glow near the water.
@@ -281,7 +281,7 @@ public class Day : MonoBehaviour
         // Under a high sun the real sky is brighter than the land and pales towards the hills; HDRP's was slate blue down to the ridges, darker than rock in the sun.
         Shader.SetGlobalFloat(HighId, clear);
         // Three quarters of the light on level ground come from the lower sky: with the top alone made blue, HDRP's red and blue without green between them lit shingle violet.
-        sky.horizonTint.Override(Color.Lerp(Color.Lerp(Color.white, new Color(4, 3.5f, 2.8f), clear), new Color(0.83f, 1.04f, 0.9f), low));
+        sky.horizonTint.Override(Color.Lerp(Color.Lerp(Color.white, new Color(4, 3.5f, 2.8f), clear), new Color(0.79f, 1.05f, 0.9f), low));
         sky.zenithTint.Override(Color.Lerp(Color.Lerp(Color.Lerp(Color.white, new Color(1.05f, 1.2f, 1.4f), clear), new Color(0.5f, 1.1f, 1.1f), low), new Color(0.32f, 1.05f, 1.8f), after));
         sky.horizonZenithShift.Override(-0.25f * clear - 0.35f * after);
         if (!veil) return;

@@ -5,6 +5,7 @@
 
 TEXTURE2D(_StreamNoise);
 SAMPLER(sampler_StreamNoise);
+float4 _SunWay; // set by Campfire.cs
 
 // Gravel and stones of the stream. Vertex colour green: how far the gravel has thinned out towards the meadow, blue: up to a half how wet, from there how deep under water (1: half a metre), alpha: how much moss grows, and under water how much silt settles.
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
@@ -34,7 +35,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Overgrow(moss, 0.4, saturate(grey * 3), surfaceData);
     float rain = Wet(p);
     surfaceData.baseColor = max(0, lerp(dot(surfaceData.baseColor, 0.333).xxx, surfaceData.baseColor, 1 + 0.5 * rain * (1 - wet))) * lerp(1, Porous(surfaceData.baseColor), rain * (1 - wet));
-    surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = Sheen(rain * (1 - under) * ByDay() * (gravel ? 1 : 0.4), surfaceData.normalWS.y, length(posInput.positionWS), 0);
+    surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = Sheen(rain * (1 - under) * ByDay() * (gravel ? 1 : 0.4), surfaceData.normalWS, -posInput.positionWS, 0, _SunWay.xz);
     Soak(rain, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness, 0.75);
     float film = Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     Drench(wet, 1 - saturate(grey * 2), surfaceData);
@@ -77,6 +78,6 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, normalize(input.tangentToWorld[2]), silt * 0.8));
     }
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
-    builtinData.bakeDiffuseLighting *= OpenNight(0.7);
+    builtinData.bakeDiffuseLighting *= OpenNight(1.1);
 #endif
 }

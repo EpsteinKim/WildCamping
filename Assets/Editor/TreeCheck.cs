@@ -151,6 +151,7 @@ public static class TreeCheck
             Object.FindAnyObjectByType<Day>().Show(n[0]);
             trees.Spawn();
             TellRain(cam);
+            if (Object.FindAnyObjectByType<FoamLane>() is { } lane) { typeof(FoamLane).GetMethod("OnEnable", hidden).Invoke(lane, null); lane.Tick(100); } // as thick as the wind and as bright as the hour make it
             bool lit = w.Contains("lantern"); // carried in the hand, as in ShoreCheck.Night
             typeof(Lantern).GetField("carried", hidden).SetValue(lantern, lit);
             lantern.lantern.SetPositionAndRotation(place, turned);

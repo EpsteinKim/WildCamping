@@ -128,7 +128,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.baseColor = max(0, lerp(dot(surfaceData.baseColor, 0.333).xxx, surfaceData.baseColor, 1 + 0.5 * rain)) * lerp(1, Porous(surfaceData.baseColor) * Lichened(trees) * (stream ? 0.6 : 1), rain); // those of the brook stay no paler than the wet gravel round them, as on a dry day (0.18 against 0.09)
     Soak(rain, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
     surfaceData.specularOcclusion *= Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness) * lerp(1, Boughs(trees), rain);
-    surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = Sheen(rain * ByDay() * 0.4, surfaceData.normalWS.y, away, trees);
+    surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = Sheen(rain * ByDay() * 0.4, surfaceData.normalWS, -posInput.positionWS, trees, _SunWay.xz);
     Drench(wet * (1 - under), 1 - height, surfaceData);
     // Beside the brook the water is a thin film in a coarse grain: as smooth as a pool, every lump had its own light, and the boulders were of rubber.
     if (stream)
@@ -155,7 +155,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Shade(among, surfaceData);
     // The light of the sky was already taken up with the scan's own normal; take it again with the one above.
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
-    builtinData.bakeDiffuseLighting *= OpenNight(hearth ? 0.6 : stream && input.color.g > 0.1 ? 0.35 : 0.9 * (1 - among)); // among grass and trees Shade has taken it already; the pale ones by the paths keep as much as the path does: with all of it they were lamps. Those of the hearth lie in open gravel, sooty: a little less is taken than from it (Ground.hlsl)
+    builtinData.bakeDiffuseLighting *= OpenNight(hearth ? 1.15 : stream && input.color.g > 0.1 ? 1.2 : 1.2 * (1 - among)); // among grass and trees Shade has taken it already; the pale ones by the paths keep as much as the path does: with all of it they were lamps. Those of the hearth lie in open gravel, sooty: a little less is taken than from it (Ground.hlsl)
     // Without a sun (evening, cloud) nothing round it shines, and it lies as dark as the scree does then (Ground.hlsl): pale and pink, it seemed lit by a lamp of its own.
     if (input.color.g > 0.1) builtinData.bakeDiffuseLighting *= lerp(1, lerp(0.6, 1, _LightNet), ByDay());
     // The mountains round the valley hide the low sky, where a dawn glows brightest. HDRP lights a stone as on a plain: its east side shone long before sunrise.

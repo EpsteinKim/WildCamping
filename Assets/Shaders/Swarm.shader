@@ -78,6 +78,8 @@ Shader "WildCamping/Swarm"
                 float3 light = (EvaluateAmbientProbe(float3(0, 1, 0)) * 0.6 + EvaluateAmbientProbe(float3(0, -1, 0)) * 0.4) * pale * 0.5;
                 // _SunLight fades too little near the horizon for a thing so thin: there the sky behind is the brighter, and they stand dark before it.
                 light += _SunLight.rgb * _SwarmLook[c].w * saturate(_SunWay.y * 3.5) * glint * (pale + 1.3 * pow(forth, 6));
+                // The sun gone, or behind the wood, a wing here and there still throws the glow of the sky behind it to the eye as it turns: by that one finds them. Less near by, where they looked like snow.
+                light += EvaluateAmbientProbe(float3(view.x, 0.1, view.z)) * (1 - _SwarmLook[c].w * saturate(_SunWay.y * 3.5)) * step(0.6, Dice(n, 12)) * lerp(2.5, 7, saturate((length(GetCameraRelativePositionWS(p)) - 4) / 12)) * pow(saturate(sin(t * (2.5 + 4 * Dice(n, 13)) + n)), 6);
                 light += (Lamp(p, _SwarmLamp.xyz, _SwarmCandela.x, _SwarmCandela.y) + Lamp(p, _Hearth.xyz, _Hearth.w, 0)) * glint * pale;
                 return light;
             }

@@ -41,6 +41,7 @@ public static class CampLook
         var day = Object.FindAnyObjectByType<Day>();
         var fire = Object.FindAnyObjectByType<Campfire>();
         var cam = Camera.main;
+        foreach (var path in Object.FindObjectsByType<MeshFilter>().Where(f => f.name is "path" or "far path")) PlacesBuilder.Aside(path.sharedMesh = Object.Instantiate(path.sharedMesh));
         CampBuilder.Coals(fire);
         CampBuilder.Soot();
         foreach (var r in Object.FindObjectsByType<MeshRenderer>())
@@ -96,7 +97,8 @@ public static class CampLook
             player.transform.position = new Vector3(eye.x, at.y, eye.z);
             cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(to - eye));
             cam.fieldOfView = N(2);
-            day.Show(N(1));
+            double hour = w[1][0] != 'r' ? N(1) : Enumerable.Range(3, 200).Select(d => d * 24 + double.Parse(w[1][1..], CultureInfo.InvariantCulture)).First(h => Weather.At(h).Rain > 0.6f && Weather.At(h).Puddles > 0.7f); // r12: noon of the first day it pours then
+            day.Show((float)hour);
             TreeCheck.TellRain(cam); // the clock alone says whether it rains
             // As the game smooths its edges, over time: "game" in the name. The rest of the pictures do without, see above.
             bool played = w[0].Contains("game");
@@ -136,8 +138,8 @@ public static class CampLook
             if (w[3] == "camp_bag") CampBuilder.Lay(thing.transform);
             if (w[3] == "Chopping_block") CampBuilder.Strike(GameObject.Find("camp_hatchet").transform, thing.transform);
             var lantern = GameObject.Find("Lantern light");
-            lantern.GetComponent<Light>().enabled = N(1) >= 24 && !w[0].StartsWith("moon");
-            lantern.transform.GetChild(0).gameObject.SetActive(N(1) >= 24 && !w[0].StartsWith("moon"));
+            lantern.GetComponent<Light>().enabled = (float)hour >= 24 && !w[0].StartsWith("moon");
+            lantern.transform.GetChild(0).gameObject.SetActive((float)hour >= 24 && !w[0].StartsWith("moon"));
             Object.FindAnyObjectByType<Wind>().Blow(w[0].Contains("gale") ? 14 : Wind.Speed); // time stands still in the editor: only the lean shows, not the swing
             MirrorBuilder.Keep(cam); // or the water mirrors the bare sky: pale bands by moonlight
             BodyCheck.Still();

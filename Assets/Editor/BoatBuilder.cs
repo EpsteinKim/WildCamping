@@ -307,7 +307,7 @@ public static class BoatBuilder
     {
         // One wood in all: what differs is the sun, the oil and the hands it had.
         var plank = Skin("boat_plank", Color.white);
-        var wood = Skin("boat_wood", new Color(0.8f, 0.77f, 0.73f)); // ribs, rail and knees, oiled once
+        var wood = Skin("boat_wood", new Color(0.8f, 0.82f, 0.82f)); // ribs, rail and knees
         var thwarts = Skin("boat_thwarts", Color.white);
         var floor = Skin("boat_floor", new Color(0.8f, 0.84f, 0.86f));
         // The oar has a picture of its own (Tools/make_oar.py), and its second layer is the water on it: none on a dry one (Boat.soaked).
@@ -316,7 +316,7 @@ public static class BoatBuilder
         foreach (var how in new[] { "Albedo", "Smoothness", "Normal" }) grip.SetFloat($"_Detail{how}Scale", 0);
         AssetDatabase.LoadAssetAtPath<Material>(thwarts).SetFloat("_NormalScale", 0.45f); // planed, and polished by sitting
         var iron = Skin("boat_iron", new Color(0.15f, 0.12f, 0.1f), false); // old iron, brown and dull
-        CampBuilder.Skin("cord", "cord", Color.white, 1);
+        CampBuilder.Skin("cord", "cord", Color.white, 1).shader = Shader.Find("WildCamping/Wet"); // as in Skin below
         return n => n switch { "boat_plank" => plank, "boat_wood" => wood, "oar" => oar, "boat_iron" => iron, "planks_warm" => thwarts, "planks_grey" => floor, "rope" => World + "camp_cord.mat", _ => World + n + ".mat" };
     }
 
@@ -334,6 +334,8 @@ public static class BoatBuilder
         m.SetFloat("_UVDetail", second ? 1 : 0);
         m.SetVector("_UVDetailsMappingMask", second ? new Vector4(0, 1, 0, 0) : new Vector4(1, 0, 0, 0));
         HDMaterial.ValidateMaterial(m);
+        m.shader = Shader.Find("WildCamping/Wet"); // the boat is made after RainBuilder has given it to all others: it lay dry in the rain
+        if (grain) m.SetFloat("_Thickness", second ? 4 : 5); // its boards and its oars, for Wet.hlsl
         return World + name + ".mat";
     }
 

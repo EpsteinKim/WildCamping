@@ -406,7 +406,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     // Nor has turf near by: by day it wore a blue film of sky, teal under cloud and pale in the sun, and the blades that stand in it did not.
     // Rained on it is as dull as the wet needles: with its film it lay there like milk.
     float lawn = saturate(w[0]) * (1 - smoothstep(60, 200, away)), sward = lawn * (1 - rain);
-    groundMatt = saturate(litter * (1 - rain) + sward) * ByDay();
+    groundMatt = saturate(litter * (1 - rain) + lawn) * ByDay(); // wet turf too: when the sun came out low after the rain, its moss was a field of snow
     surface.albedo += (float3(0.0146, 0.0127, 0.0108) * fallen * litter * (1 - rain) + float3(0.008, 0.009, 0.0045) * sward) * ByDay(); // a little brown: grey, the shade under a blue sky looked like charcoal
     groundDull = 1 - film * (1 - 0.85 * saturate(w[1] + lawn + w[3] * (1 - rain) * saturate((p.y - 6) / 20)) * (1 - wet)); groundGlow = lerp(1, FloorGlow(), saturate(w[1])) * lerp(1, OpenNight(0.6), saturate(w[3]) * (1 - far)); // loose needles mirror no sky: shade under the firs shone blue, as if wet
     groundGlow *= 1 + 0.35 * sward * _Overcast; // blades catch the light of a grey sky from all sides: beside them the trodden strip along a trail lay there as a flat dark green

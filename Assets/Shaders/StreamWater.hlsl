@@ -4,6 +4,7 @@
 TEXTURE2D(_StreamNoise); // xy: slope of ripples, z: their height, w: foam, dense where it holds longest
 SAMPLER(sampler_StreamNoise);
 #ifndef WARM
+TEXTURE2D(_FallWater); // see Fall.shader
 float4 _FallFoot, _FallRight, _FallFace, _FallSun, _FallShade; // see Fall.shader
 #endif
 float4 _Brook; // x: how much water comes down, 1 on a dry day; y: seconds; z: seconds that go faster when more comes down; w: how brown it runs after rain
@@ -96,10 +97,68 @@ float4 Carried(float2 uv, float2 way, float scale, float time, float life)
 #endif
 }
 
+#ifndef WARM
+// What falls through the gaps of a cascade (StreamBuilder.Tongue): glassy where it leaves the lip, torn and white within a hand's breadth, its strands drawn out as each bit of water falls by itself.
+void Thrown(FragInputs input, float3 V, PositionInputs posInput, inout SurfaceData surfaceData, inout BuiltinData builtinData)
+{
+    float id = floor(input.texCoord0.x / 100), x = input.texCoord0.x - id * 100 - 50, t = input.texCoord0.y, e = input.color.r * 2 - 1, springs = step(0.75, input.color.b);
+    float3 n = normalize(input.tangentToWorld[2]), across = normalize(cross(float3(0, 1, 0), V));
+    n *= dot(n, V) < 0 ? -1 : 1;
+    surfaceData.metallic = 0;
+    surfaceData.ambientOcclusion = 1;
+    float a, torn = 1, full;
+    float3 rough = 0;
+    UNITY_BRANCH if (input.color.b > 0.25 && springs < 1)
+    {
+        // The heap where it lands: froth that wells up in the middle and is torn at its edge.
+        float time = fmod(_Brook.y, 64);
+        float4 one = SAMPLE_TEXTURE2D(_FallWater, sampler_StreamNoise, float2(x, t) * 1.7 + float2(id * 0.37, -time * 0.375)), two = SAMPLE_TEXTURE2D(_FallWater, sampler_StreamNoise, float2(t, x) * 2.6 + float2(time * 0.3125, id * 0.61));
+        float over = (one.z + two.z) * 0.5 - 1 + saturate(1.4 - 1.35 * input.color.r);
+        full = saturate(over * 1.3); a = smoothstep(0, 0.3, over);
+        rough = float3(one.x + two.y - 1, 0, one.y + two.x - 1) * 1.3;
+    }
+    else
+    {
+        float left = fmod(_Brook.y, 64) - t; // when this water went over the lip
+        torn = max(smoothstep(-0.02, 0.22, t), springs);
+        x += torn * t * (0.05 * sin(left * 9 + x * 5 + id) + 0.02 * sin(left * 23 - x * 9 + id * 3));
+        float4 water = SAMPLE_TEXTURE2D(_FallWater, sampler_StreamNoise, float2(x / 0.6 + id * 0.37, left * lerp(1.25, 2.5, springs))); // z: the share of it that holds less water, w: drops
+        float lump = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 1.9 + id * 0.61, left * 1.5)).z;
+        float edge = smoothstep(0, lerp(0.15, 0.75, torn), 1 - abs(e) + (lump - 0.5) * torn);
+        float much = saturate(input.color.g * lerp(1, 0.5 + lump, torn)) * edge * lerp(0.85, 1.1, saturate(_Brook.x - 0.5)) * smoothstep(0, 0.6, input.color.a), over = water.z - 1 + much;
+        full = saturate(over / max(much, 0.05)); a = smoothstep(0, lerp(0.12, 0.45, torn), over);
+        float drops = smoothstep(0.45, 0.8, water.w) * torn * edge;
+        a = max(a, drops * saturate(much * 2)) * lerp(0.1, 1, torn);
+        // What springs up is drops, and thick only at its foot: as a sheet it stood there like torn paper.
+        a = lerp(a, max(drops, a * 0.8 * smoothstep(0.1, 0, t)) * smoothstep(0.34, 0.12, t), springs);
+        full = saturate(0.1 + 0.75 * full + 0.5 * (lump - 0.5) + springs);
+        rough = (across * (0.5 - water.x) + float3(0, 0.5 - water.y, 0)) * 1.8 * torn;
+    }
+#if SHADERPASS == SHADERPASS_TRANSPARENT_DEPTH_PREPASS
+    clip(a - 0.6); // through its holes the water behind it is seen
+#else
+    clip(a - 0.01);
+#endif
+    surfaceData.normalWS = normalize(n + float3(0, 0.8, 0) + rough); // full of air, it takes the light of the whole sky
+    // Strands with hollows between them: white all over, it was a sheet hung out in the sun.
+    surfaceData.baseColor = lerp(float3(0.2, 0.22, 0.22), float3(0.68, 0.665, 0.64), torn * full);
+    surfaceData.specularOcclusion = lerp(1, 0.25, torn);
+    surfaceData.perceptualSmoothness = lerp(0.9, 0.4, torn);
+#if SHADERPASS == SHADERPASS_FORWARD
+    GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
+    a *= smoothstep(0, 0.07, LinearEyeDepth(LoadCameraDepth(posInput.positionSS), _ZBufferParams) - posInput.linearDepth); // where a sheet runs into a boulder it ended in white triangles
+#endif
+    builtinData.opacity = a;
+}
+#endif
+
 // Uv0: metres across the stream, and how far along the pattern is (Brook.Node.laid; in the hot spring metres). Vertex colour red: speed / 5, green: broken water, blue: 1 in the pool, where the flow runs outwards; below a half how sharp a seam between quick and slow water is there (Lies.Seam), alpha: where the sheet begins and ends.
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
 {
     LitSurface(input, V, posInput, surfaceData, builtinData);
+#ifndef WARM
+    UNITY_BRANCH if (input.texCoord0.x > 50) { Thrown(input, V, posInput, surfaceData, builtinData); return; }
+#endif
     float3 p = GetAbsolutePositionWS(posInput.positionWS), n = normalize(input.tangentToWorld[2]);
     float3 along = normalize(input.tangentToWorld[0].xyz), aside = normalize(cross(n, along));
     float speed = input.color.r * 5, broken = input.color.g * lerp(0.75, 1.15, saturate(_Brook.x - 0.6)), away = length(posInput.positionWS);
@@ -145,6 +204,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     slope *= rough * calm;
     float3 rings = 0;
     Rings_float(p, rings);
+#ifndef WARM
+    rings *= (1 - smoothstep(0.3, 0.7, broken)) * smoothstep(0.75, 0.95, n.y); // a drop leaves no ring on white water, nor on what falls
+#endif
     // A fish's ring no steeper than a real one (slope 0.3 once the 0.6 below is applied): steeper, it mirrored the dark under the horizon, a black record,
     // and at 0.45 its bent view of the bed reached the brown gravel out of the water, brown bands inside the ring.
     float3 rise = RiseRings(p) * 3.5;
@@ -178,6 +240,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.ambientOcclusion = 1;
     surfaceData.specularOcclusion = 1;
     surfaceData.perceptualSmoothness = lerp(0.95, 0.86, saturate(away / 60));
+#ifndef WARM
+    // Broken and falling water is no mirror. Smooth, it was grey film, cut sharply into what mirrored the white sky and what met a tree.
+    float choppy = pool ? 0 : max(smoothstep(0.35, 0.65, broken), smoothstep(0.85, 0.6, n.y));
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.65, choppy);
+#endif
 #endif
 #if SHADERPASS == SHADERPASS_FORWARD
     // What lies under it, bent by the ripples.
@@ -246,13 +313,18 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #else
     // It piles up white against the side of a stone that faces it; behind the stone and along the banks it slips by.
     float meets = pool ? 0.3 : lerp(0.1, 1, smoothstep(0.15, 0.6, -dot(lie, along)));
-    float white = broken + smoothstep(0.12, 0.03, deep) * saturate(speed * 1.6 - 0.4) * meets;
+    // By the depth straight through, not along the bent look: every drop of rain bent it elsewhere, and the foam went on and off from pixel to pixel like a weave.
+    float skin = through * ray * max(V.y, 0.05);
+    float white = broken + smoothstep(0.12, 0.03, skin) * saturate(speed * 1.6 - 0.4) * meets;
 #endif
 #ifndef WARM
     white += _Brook.w * 0.4 * saturate(speed * 0.8 - 0.1); // a spate carries streaks of foam down its quick middle
     white += pool ? 0 : input.color.b * 0.85; // flecks gather where quick water runs beside slow, and there the trout lie
 #endif
-    float foam = 0, thick = 0;
+#ifndef WARM
+    if (!pool) white = saturate((white - 0.16) * 1.19); // what hardly breaks makes no foam: on a glide its peaks were white scraps without a cause
+#endif
+    float foam = 0, thick = 0, drops = 0;
     float3 lumps = normal;
     UNITY_BRANCH if (white > 0.02)
     {
@@ -273,28 +345,37 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float foamy = rafts.w * 0.62 + lerp(0.5, bubbles.w, calm) * 0.38, from = lerp(0.98, 0.26, saturate(white));
 #ifndef WARM
         // In a riffle white is the smaller part: the mesh lays it on crests below stones (StreamBuilder.Wake), and there it is a scatter of beads, thin at its edges, not a cloth.
-        float near = saturate((26 - away) / 16);
-        if (!pool) { from = lerp(0.95, 0.36, saturate(white)); foamy = 0.5 + (rafts.z - 0.5) * 0.9 + ((small.z - 0.5) * 0.9 + (bubbles.w - 0.5) * 0.9) * near; }
+        // Where hardly anything breaks it is strings of single bubbles, thin: by the rafts alone a white rag as large as a hand lay here and there on smooth water.
+        float near = saturate((26 - away) / 16), lone = 1 - smoothstep(0.12, 0.45, white);
+        if (!pool) { from = lerp(0.95, 0.36, saturate(white)); foamy = 0.5 + (rafts.z - 0.5) * 0.9 * (1 - 0.5 * lone) + ((small.z - 0.5) * 0.9 + (bubbles.w - 0.5) * 0.9 * (1 + 0.6 * lone)) * near; }
 #endif
         foam = smoothstep(from, from + (pool ? 0.4 : 0.42), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool
         thick = smoothstep(from + 0.04, from + (pool ? 0.42 : 0.6), foamy); // lumps and hollows in it, not a white cloth
 #ifndef WARM
         if (!pool)
         {
-            foam *= lerp(0.55, 1, thick) * smoothstep(0.004, 0.03, deep); // none on a stone that the water only wets
+            foam *= lerp(0.55, 1, thick) * (1 - 0.5 * lone) * smoothstep(0.004, 0.03, skin); // none on a stone that the water only wets
             // What falls between two boulders is white all through, in strands: as thin as in a riffle it was clear film.
             float falls = smoothstep(0.7, 0.98, broken);
             foam = lerp(foam, 1, falls * lerp(0.3, 0.95, smoothstep(0.35, 0.6, lerp(rafts.z, bubbles.w, 0.5 * near)))); thick = max(thick, 0.8 * falls * bubbles.w); // bubbles too: of the rafts alone every wave at the foot was milky glass
             // Down a drop it is torn into strands some hand's breadths long, opaque, with the dark rock between them (photographs): by the pattern of the run above it was a sheet of plastic hung over the stones.
-            float drops = smoothstep(0.35, 0.6, 1 - n.y) * saturate(white * 3); // from 50 degrees on: over a riffle they lay like silk
+            drops = smoothstep(0.35, 0.6, 1 - n.y) * saturate(white * 3); // from 50 degrees on: over a riffle they lay like silk
             UNITY_BRANCH if (drops > 0)
             {
                 float2 hangs = float2(uv.x, p.y);
                 float strand = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, hangs * float2(3.7, 0.5) + float2(0, time * 1.2)).z
                     + (SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, hangs * float2(9, 2) + float2(0.4, time * 2.6)).z - 0.5) * near + (bubbles.w - 0.5) * 0.5 * near;
-                strand = smoothstep(0.4, 0.62, strand);
-                foam = lerp(foam, lerp(0.2, 1, strand) * smoothstep(0, 0.015, deep), drops);
+                strand = smoothstep(0.34, 0.58, strand);
+                foam = lerp(foam, lerp(0.35, 1, strand) * smoothstep(0, 0.015, skin), drops);
                 thick = lerp(thick, strand, drops);
+            }
+            // Where it lands and runs out it boils: clots and beads with clear dark water between them, not marble.
+            float boil = smoothstep(0.55, 0.9, broken) * (1 - drops) * saturate((9 - away) / 5);
+            UNITY_BRANCH if (boil > 0)
+            {
+                float beads = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(uv.x, uv.y * 0.8) * 5.3 - float2(0, time * 0.9)).z;
+                beads = smoothstep(0.36, 0.56, beads + (bubbles.w - 0.5) * 0.5 + (rafts.z - 0.5) * 0.7);
+                foam *= lerp(1, lerp(0.25, 1, beads), boil); thick = lerp(thick, beads, boil * 0.8);
             }
         }
         else
@@ -323,22 +404,26 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #else
     // It runs in between the pebbles and leaves their tops dry: the height picture of the gravel, laid on the map as StreamBuilder lays it. Cut by the triangles alone it ended like a sheet of film.
     // Not on the side of a block: there it cut a row of teeth. Nor where the water falls: over the top of a stone behind it, holes in the shape of pebbles hung in the white as black splinters.
-    float skin = through * ray * max(V.y, 0.05);
-    UNITY_BRANCH if (skin < 0.07) skin -= 0.1 * saturate(SAMPLE_TEXTURE2D(_HeightMap, sampler_StreamNoise, ground.xz / 2.6).b - 0.25) * smoothstep(0.5, 0.8, abs(lie.y)) * smoothstep(0.87, 0.96, n.y); // by the slope of the water itself: the edge of a step runs ragged, and `along`, the run's own, lay flat where it fell
+    UNITY_BRANCH if (skin < 0.07) skin -= 0.1 * saturate(SAMPLE_TEXTURE2D(_HeightMap, sampler_StreamNoise, ground.xz / 2.6).b - 0.25) * smoothstep(0.5, 0.8, abs(lie.y)) * smoothstep(0.87, 0.96, n.y) * (1 - smoothstep(0.25, 0.5, broken)); // by the slope of the water itself: the edge of a step runs ragged, and `along`, the run's own, lay flat where it fell
     float edge = smoothstep(0, 0.006, skin) * saturate(input.color.a * 2), rim = 0.12 * smoothstep(0.012, 0.005, skin) * smoothstep(0.42, 0.66, small.z) * calm; // its skin climbs the stones and shines there
 #endif
     float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normal, V)), 5);
     // Thin foam lets the water's colour through, only heaped foam is white.
-    surfaceData.baseColor = lerp(depths * (1 - clear) + air * bubbly, lerp(bubbly * 0.6, 0.64, thick), max(foam, rim));
+    surfaceData.baseColor = lerp(depths * (1 - clear) + air * bubbly, lerp(bubbly * 0.6, float3(0.67, 0.65, 0.61), thick), max(foam, rim)); // a little warm: pure white, under the blue sky of the shade it was blue beside the brown stones
 #ifdef WARM
     float upper = 0;
 #else
     float upper = step(_FallFoot.y + _FallFoot.w - 0.5, p.y); // the run above the fall
 #endif
     surfaceData.baseColor *= lerp(1, (upper > 0 ? 0.38 : 0.8) * pow(SkyShare(), 0.8), smoothstep(80, 300, away)); // the thread above the fall shone by night as if lit, and by day it was brighter than the fall
-    surfaceData.specularOcclusion = 1 - foam * 0.8;
-    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.35, foam);
-    surfaceData.normalWS = normalize(lerp(normal, lumps, foam));
+    // In the shade what fell held the blue sky like a pane of glass.
+    float matt = max(foam, 0.9 * drops);
+#ifndef WARM
+    matt = max(matt, 0.6 * choppy);
+#endif
+    surfaceData.specularOcclusion = 1 - matt * 0.8;
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.35, matt);
+    surfaceData.normalWS = normalize(lerp(normal, lumps, foam) + float3(0, 0.8 * drops * foam, 0)); // what falls is lit through: by its slope alone half of it lay in flat grey shade, with edges
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     // The picture behind is already exposed.
     builtinData.emissiveColor = bed * clear * (1 - foam) * (1 - air) * (1 - fresnel) * GetInverseCurrentExposureMultiplier();

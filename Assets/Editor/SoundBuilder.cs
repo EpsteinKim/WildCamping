@@ -100,6 +100,7 @@ public static class SoundBuilder
             camp.camper = camper;
             camp.burning = Clip("Camp/fire");
             camp.sizzle = Clip("Camp/sizzle");
+            camp.dry = Clip("Camp/fry_fat");
             camp.pops = Takes("Camp/pop");
             camp.ignite = new[] { Clip("Camp/ignite") };
             camp.goneOut = new[] { Clip("Camp/out") };

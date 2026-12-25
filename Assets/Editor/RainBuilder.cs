@@ -160,6 +160,7 @@ public static class RainBuilder
     }
 
     /// Water stands where feet have worn soil hollow: in the lowest places of the ways, from which it can run off to no side, and in the prints before and behind them. Shingle drains.
+    /// After hours of rain it stands in the ruts too, wherever the way is level, in puddles some hand's breadths wide.
     /// Call last: builders after this one still move the ground and the ways.
     public static void Settle(Terrain ground)
     {
@@ -187,6 +188,7 @@ public static class RainBuilder
                 float Rise(Vector3 way) => new[] { 0.5f, 0.9f, 1.4f, 2, 3 }.Max(m => Top(at + way * m)) - at.y;
                 float deep = Mathf.Min(Mathf.Min(Rise(along), Rise(-along)), Mathf.Min(Rise(side), Rise(-side)));
                 if (deep > 0.008f) found.Add((deep, at, along));
+                else if (new[] { along * 0.8f, along * -0.8f, side * 0.45f, side * -0.45f }.All(o => Mathf.Abs(Top(at + o) - at.y) < 0.03f)) found.Add((R(0, 0.004f), at, along)); // a rut
             }
         }
         var points = new List<Vector3>(); var uvs = new List<Vector2>(); var faces = new List<int>();
@@ -212,12 +214,20 @@ public static class RainBuilder
         int prints = 0;
         foreach (var (deep, at, along) in found.OrderByDescending(f => f.deep))
         {
-            if (put.Count == 40) break;
-            if (put.Any(p => (p - at).sqrMagnitude < 8 * 8)) continue;
+            bool rut = deep < 0.008f;
+            if (put.Count == 140) break;
+            if (put.Any(p => (p - at).sqrMagnitude < (rut ? 4 * 4 : 8 * 8))) continue;
             var side = new Vector3(along.z, 0, -along.x);
             float level = at.y + 0.012f + Mathf.Min(deep * 0.9f, 0.05f);
             float Reach(Vector3 way) { float m = 0.1f; while (m < 1.3f && Top(at + way * m) + 0.012f < level) m += 0.1f; return m; }
             float ahead = Reach(along), back = Reach(-along), right = Reach(side), left = Reach(-side), half = (ahead + back) / 2, wide = (right + left) / 2;
+            if (rut)
+            {
+                float large = R(0.25f, 0.6f);
+                put.Add(at);
+                Lay(at + side * R(-0.15f, 0.15f), along, large * 1.5f, large * R(0.45f, 0.75f) * 1.5f, rng.Next(3), at.y + 0.015f, 7);
+                continue;
+            }
             if (half + wide < 0.5f) continue;
             put.Add(at);
             Lay(at + along * ((ahead - back) / 2) + side * ((right - left) / 2), along, half * 1.5f, wide * 1.5f, rng.Next(3), level, 9); // the blot fills two thirds of its cell
@@ -239,7 +249,7 @@ public static class RainBuilder
         mesh.SetTriangles(faces, 0);
         AssetDatabase.CreateAsset(mesh, World + "puddles.asset");
         Object.FindAnyObjectByType<Rain>().puddles.GetComponent<MeshFilter>().sharedMesh = mesh;
-        Debug.Log($"RAIN fills {put.Count} of {found.Count} hollows and {prints} prints, {faces.Count / 3} faces: {string.Join(" ", put.Select(p => $"{p.x:0},{p.z:0}"))}");
+        Debug.Log($"RAIN fills {put.Count} of {found.Count} hollows and ruts and {prints} prints, {faces.Count / 3} faces: {string.Join(" ", put.Select(p => $"{p.x:0},{p.z:0}"))}");
     }
 
     // ---- trying it out

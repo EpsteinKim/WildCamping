@@ -32,12 +32,23 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.perceptualSmoothness *= input.color.r;
     surfaceData.metallic = saturate(1 - 2 * input.color.r); // no metal: this alone takes away the 4 % that anything else mirrors, by which a black hook a hand above the flames shone white
 #endif
+    bool boards = abs(_Thickness - 4) < 0.1; // the boat's (BoatBuilder.Skin)
     UNITY_BRANCH if (_Wetness > 0)
     {
         float wet = Wet(GetAbsolutePositionWS(posInput.positionWS));
         if (abs(_Thickness) < 0.02) surfaceData.baseColor *= lerp(1, 0.42, wet * ByDay()); // the ways' pale cairns, white in all the grey
         if (abs(_Thickness - 2) < 0.1) surfaceData.baseColor *= lerp(1, 0.6, wet); // the ash (CampBuilder): powder drinks more than anything, wet it is nearly as dark as wet gravel
+        if (boards) surfaceData.baseColor *= lerp(1, float3(1.1, 0.96, 0.84), wet); // wet, old wood shows its red again
         Soak(wet, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
+        // Rain gathers in the bottom of the boat, level however it rolls: at the most a finger's breadth over the floor boards, which lie 6.5 cm under its waterline.
+        UNITY_BRANCH if (boards && _Rain.y > 0)
+        {
+            float deep = lerp(-0.12, -0.055, _Rain.y) - (posInput.positionWS.y - GetObjectToWorldMatrix()._m13), pool = saturate(deep / 0.004) * step(0, surfaceData.normalWS.y);
+            surfaceData.baseColor *= lerp(1, float3(0.5, 0.45, 0.38), pool); // brown with the dirt of the boards
+            surfaceData.specularOcclusion *= lerp(1, 0.5, pool); // the boat's own sides stand round it: with the whole sky in it, it was milk
+            surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, float3(0, 1, 0), pool * 0.96));
+            surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.94, pool);
+        }
         surfaceData.specularOcclusion *= Film(wet, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     }
     // What the flames that lick round a hung pot throw on its bottom and its outer sides: their one light burns under its middle, where the sides are turned away from it, and they stayed black.
@@ -58,6 +69,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     }
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was; // LitSurface has already lit the dry colour with the sky
     // _Thickness 0 marks the cairns by the ways (PlacesBuilder; tarp, linen, cut wood and moths have 0.2 and more; Lit itself reads it only where light passes through). By night, when Day.cs raises the sky's light, they stood like snowmen two stops over the path: one is enough to find them by.
+    if (abs(_Thickness - 4.5) < 0.6) builtinData.bakeDiffuseLighting *= OpenNight(1); // boat and oars, like the gravel they lie on
     if (_Thickness < 0.1) builtinData.bakeDiffuseLighting *= _Thickness < -0.5 ? SkyShare() : sqrt(SkyShare());
     // -1 marks the chalk on the practice cliff (ChalkBuilder): it takes the light of the rock it lies on, by day what the sunlit ground throws back as well (Rock.hlsl), or it was a blue-grey stain in the shade.
     if (_Thickness < -0.5) builtinData.bakeDiffuseLighting += surfaceData.baseColor * _SunLight.rgb * (0.14 * saturate(_SunWay.y * 4));

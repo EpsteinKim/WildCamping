@@ -261,7 +261,23 @@ public static partial class HandsCheck
         var lamp = GameObject.Find("camp_lantern").transform.position;
         Stand(lamp + new Vector3(-0.9f, 0, -0.6f), lamp + Vector3.up * 0.15f); Play(0.1f); Play(0.05f, use: true);
         int frame = 0;
-        Strip("bare-lamp", 8, s => { if (frame++ == 4) CampLifeCheck.Look(cam.transform.position + player.transform.forward * 9 - Vector3.up * 1.5f); BarePlay(s); }, 0.2f);
+        // Taken up, held standing, then a few steps with it. The clock stands still within a run, so the steps push the pendulum from here.
+        var swings = player.GetComponent<Lantern>();
+        float walked = 0;
+        Strip("bare-lamp", 8, s =>
+        {
+            if (frame++ == 3) CampLifeCheck.Look(cam.transform.position + player.transform.forward * 9 - Vector3.up * 1.5f);
+            if (frame < 6) { BarePlay(frame == 5 ? 1.2f : s); return; }
+            for (float left = 0.35f; left > 1e-4f; left -= Dt, walked += Dt)
+            {
+                var to = player.transform.position + player.transform.forward * (1.4f * Dt);
+                to.y = player.transform.position.y + camper.ground.SampleHeight(to) - camper.ground.SampleHeight(player.transform.position);
+                player.transform.position = to;
+                Set(swings, "swingSpeed", Of<float>(swings, "swingSpeed") + 0.35f * 110 * Mathf.Sin(walked * 11) * Dt);
+                Play(Dt);
+            }
+            Lit();
+        }, 0.2f);
         (Wide, High, Columns) = (800, 600, 4);
     }
     static void BareLog()
@@ -378,6 +394,29 @@ public static partial class HandsCheck
         Strip("bare-axe", 8, _ => { if (frame == 3) CampLifeCheck.Look(top + Vector3.up * 0.34f); BarePlayed(waits[frame], frame is 3 or 4); frame++; });
         (Wide, High, Columns) = (800, 600, 4);
     }
+    /// `Stooping`: the log set on the block, every 0.12 s as the player sees it; the second row looks away at 0.36 s.
+    static void Stooping()
+    {
+        BareStart(12);
+        (Wide, High, Columns) = (640, 360, 8);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var block = GameObject.Find("Chopping block").GetComponentInChildren<Renderer>().bounds;
+        var top = new Vector3(block.center.x, block.max.y, block.center.z);
+        foreach (bool away in new[] { false, true })
+        {
+            Stand(top + new Vector3(-0.85f, 0, -0.5f), top); Play(0.1f); Play(0.05f, use: true);
+            for (int i = 0; i < 16; i++)
+            {
+                if (away && i == 3) CampLifeCheck.Look(top + new Vector3(9, 1.5f, -9));
+                BarePlayed(0.12f, false);
+                Debug.Log($"STOOP {away} {i} eye {player.transform.InverseTransformPoint(cam.transform.position):F3}");
+                Seen(Eyes);
+            }
+            if (!away) { Play(1); Play(0.05f, use: true); Play(1); }
+        }
+        Sheet("stooping");
+        (Wide, High, Columns) = (800, 600, 4);
+    }
     static void BarePlayed(float s, bool hold) { Play(s, hold: hold); Lit(); }
     static void BareTea()
     {
@@ -437,14 +476,20 @@ public static partial class HandsCheck
         Object.FindAnyObjectByType<Day>().Show(12);
         var pile = GameObject.Find("Woodpile").transform.position;
         Look("장작 들기", () => { Stand(pile + new Vector3(-0.9f, 0, -0.7f), pile + Vector3.up * 0.15f); Play(0.1f); Play(1.2f, use: true); CampLifeCheck.Look(Hearth + Vector3.up * 0.3f); Play(0.3f); });
+        WarmedAt(21.5f);
+        Look("불 앞에서 손 비비기", () => Play(5));
+    }
+    /// `Full` and `Warmed`: the hands before the fire late in the evening, and at midnight with the moon behind the player.
+    static void Warmed() { Directory.CreateDirectory(folder); WarmedAt(21.5f); WarmedAt(0.2f); }
+    static void WarmedAt(float hour)
+    {
         Camp();
-        Object.FindAnyObjectByType<Day>().Show(21.5f);
-        Wildlife.Hour = () => 21.5f;
+        Object.FindAnyObjectByType<Day>().Show(hour);
+        Wildlife.Hour = () => hour;
         CampLifeCheck.Burn();
         var stool = Object.FindObjectsByType<CampSpot>().Where(s => s.kind == CampSpot.Kind.Seat).OrderBy(s => (s.transform.position - Hearth).sqrMagnitude).First();
         var at = stool.transform.position;
-        Look("불에 손 쬐기", () => { Stand(at + (at - Hearth).normalized * 0.3f, Hearth + Vector3.up * 0.2f); Call(camper, "SitDown", stool); Play(6); });
-        Look("불 앞에서 손 비비기", () => Play(5));
+        Look($"불에 손 쬐기, {hour}시", () => { Stand(at + (at - Hearth).normalized * 0.3f, Hearth + Vector3.up * 0.2f); Call(camper, "SitDown", stool); Play(6); Lit(); Object.FindAnyObjectByType<Day>().Show(hour); });
     }
 
     /// `Against`, `AgainstDusk`, `AgainstFire`: what is laid beside photographs, from the player's eye: each rod at rest and wound, and the match. One to a run, or Unity takes 12 GB.
@@ -646,18 +691,81 @@ public static partial class HandsCheck
         (Wide, High, Columns) = (800, 600, 4);
     });
 
+    /// `DeedsFloat`, `DeedsLure`: cast, winding slow and fast, strike and hook out, a picture every 0.1 s; move-*.csv holds each frame of both arms and the rod in the player's axes (Tools/hands/moves.py reads it).
+    static void DeedsFloat() => Deeds(Tackle.Float);
+    static void DeedsLure() => Deeds(Tackle.Lure);
+    /// `AloneFloat`, `AloneLure`: the same with arms, rod and fish alone on grey, for a judge whom the lake would tell which is the game.
+    static void AloneFloat() { alone = true; Deeds(Tackle.Float); alone = false; }
+    static void AloneLure() { alone = true; Deeds(Tackle.Lure); alone = false; }
+    static bool alone;
+    static void Alone()
+    {
+        const int Apart = 31;
+        foreach (var root in Of<Arm[]>(hands, "arms").Select(a => a.transform).Append(angler.Rod).Append(angler.Caught))
+            if (root) foreach (var r in root.GetComponentsInChildren<Renderer>(true)) if (r is not LineRenderer) r.gameObject.layer = Apart;
+        cam.cullingMask = 1 << Apart;
+        var hd = cam.GetComponent<HDAdditionalCameraData>();
+        (hd.clearColorMode, hd.backgroundColorHDR, hd.customRenderingSettings) = (HDAdditionalCameraData.ClearColorMode.Color, Color.gray, true);
+        foreach (var off in new[] { FrameSettingsField.Water, FrameSettingsField.AtmosphericScattering, FrameSettingsField.Volumetrics, FrameSettingsField.VolumetricClouds, FrameSettingsField.CustomPass, FrameSettingsField.Decals })
+        {
+            hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)off] = true;
+            hd.renderingPathCustomFrameSettings.SetEnabled(off, false);
+        }
+    }
+    static void Deeds(Tackle way) => Run(() =>
+    {
+        (Wide, High, Columns) = (640, 360, 7);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable");
+        string name = way == Tackle.Lure ? "lure" : "float";
+        var parts = Of<Arm[]>(hands, "arms").Select(a => new[] { "upper", "fore", "hand", "thumb_tip", "index_tip" }.Select(n => a.GetComponentsInChildren<Transform>(true).First(t => t.name == n)).ToArray()).ToArray();
+        void Film(string what, float seconds, Action<int> before = null, int each = 6)
+        {
+            var lines = new System.Text.StringBuilder();
+            string At(Vector3 v) => $",{v.x:0.00000},{v.y:0.00000},{v.z:0.00000}";
+            for (int i = 0; i < Mathf.RoundToInt(seconds / Dt); i++)
+            {
+                before?.Invoke(i);
+                Step(Dt);
+                var (body, rod) = (player.transform, angler.Rod);
+                lines.Append($"{(i + 1) * Dt:0.0000},{Of<float>(angler, "winding"):0.000}" + At(body.InverseTransformPoint(cam.transform.position)) + At(body.InverseTransformPoint(rod.position)) + At(body.InverseTransformDirection(rod.forward)) + At(body.InverseTransformPoint(angler.Tip)));
+                foreach (var p in parts) lines.Append(At(body.InverseTransformPoint(p[0].position)) + At(body.InverseTransformPoint(p[1].position)) + At(body.InverseTransformPoint(p[2].position)) + At(body.InverseTransformDirection(p[2].up)) + At(rod.InverseTransformPoint(p[2].position)));
+                lines.Append(At(rod.InverseTransformVector((parts[0][3].position + parts[0][4].position) / 2 - angler.Knob.position))).Append('\n');
+                if (i % each == each - 1) { if (alone) Alone(); Seen(Eyes); }
+            }
+            File.WriteAllText($"{folder}/move-{what}-{name}.csv", lines.ToString());
+            Sheet($"move-{what}-{name}");
+        }
+        Take(way); Step(2);
+        Film("cast", 3.5f, i => { angler.Hold = i < 54; angler.Reel = i > 170; });
+        if (way == Tackle.Lure) { angler.Reel = true; Step(1); Film("wind", 1.4f); angler.Reel = false; }
+        Hooked(1.2f, 9); Step(1.5f);
+        if (way == Tackle.Float) { angler.Reel = true; Step(1); Film("wind", 1.7f); angler.Reel = false; }
+        Call(angler, "NewRig"); Step(1);
+        angler.Hold = true; Step(0.8f); angler.Hold = false; Step(4);
+        Film("strike", 1.4f, i => { if (i == 18) Hooked(1.2f, 9); angler.Hold = i == 18; });
+        if (way == Tackle.Float) Land("붕어", 0.3f); else Land("무지개송어", 1.2f);
+        Step(3);
+        Film("hook", 3.5f, i => angler.Reel = i == 0);
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+
     /// `Freed`: a trout let go with both hands, every 0.15 s.
-    static void Freed()
+    static void Freed() => Freed("무지개송어", 1.2f, 0, 54, 0.15f, "go-rainbow");
+    /// `FreedOne`: a small one from one hand, from the open palm until it is gone.
+    static void FreedOne() => Freed("산천어", 0.3f, 3.4f, 24, 0.18f, "go-one");
+    static void Freed(string kind, float kg, float from, int frames, float each, string name)
     {
         (Wide, High, Columns) = (640, 400, 6);
         Run(() =>
         {
             Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable");
             Step(1);
-            Land("무지개송어", 1.2f); Step(3.3f);
+            Land(kind, kg); Step(3.3f);
             angler.Reel = true; Step(Dt); angler.Reel = false;
-            for (int i = 0; i < 54; i++) { Step(0.15f); Seen(Eyes); }
-            Sheet("go-rainbow");
+            if (from > 0) Step(from);
+            for (int i = 0; i < frames; i++) { Step(each); Seen(Eyes); }
+            Sheet(name);
         });
         (Wide, High, Columns) = (800, 600, 4);
     }

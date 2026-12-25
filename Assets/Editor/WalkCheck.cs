@@ -45,6 +45,7 @@ public static partial class WalkCheck
         Object.FindAnyObjectByType<Trees>().Spawn();
         Physics.SyncTransforms();
         cam = player.GetComponentInChildren<Camera>();
+        Shader.SetGlobalTexture("_Cooked", UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/cooked_skin_d.png")); // HotStone sets it in the game
         (walker, angler, camper, guide, hands) = (player.GetComponent<Walker>(), player.GetComponent<Angler>(), player.GetComponent<Camper>(), player.GetComponent<Guide>(), player.GetComponent<Hands>());
         typeof(Walker).GetField("eye", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(walker, cam.transform);
         camper.fire.Begin();
@@ -75,6 +76,7 @@ public static partial class WalkCheck
             cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
             if (rower) { rower.boat.Tick(Dt); rower.Move(Dt, drive, steer); }
             camper.Tick(Dt, use, turn, wheel, false); wheel = 0;
+            if (camper.Cooking != null) camper.steam.Simulate(Dt, true, false); // what the words of the roast speak of
             if (angler.enabled) angler.Tick(Dt);
             if (angler.enabled != inHand) Call(angler, (inHand = angler.enabled) ? "OnEnable" : "OnDisable"); // Unity does not outside play mode
             hands.Draw(Dt);
@@ -155,7 +157,9 @@ public static partial class WalkCheck
         guide.glow.enabled = Glow.Tick(1);
         if (Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed); // no time passes here in which the eye could open
         MirrorBuilder.Take(cam);
-        BodyCheck.Render(cam, 10, hours > 0 ? () => { life.Tick(0.001f); ReadingCheck.RainFrame(); } : null); // the midges and the rain draw themselves anew for every frame
+        System.Action each = hours > 0 ? () => { life.Tick(0.001f); ReadingCheck.RainFrame(); } : null;
+        if (player.TryGetComponent<Bounce>(out var back)) for (int i = 0; i < 3; i++) { BodyCheck.Render(cam, 3, each); back.Refresh(); } // the light thrown back on the hands goes by the sky and the eye of a picture before: without it they were black before the fire
+        BodyCheck.Render(cam, 10, each); // the midges and the rain draw themselves anew for every frame
         RenderTexture.active = rt;
         Ink.Begin(W, H);
         if (Settings.Now.guide > 0) guide.Draw(W, H);
@@ -835,44 +839,52 @@ public static partial class WalkCheck
     /// The first five minutes at the brook with a rod one has never held, by one who knows the float alone: cast as the float is cast, then as the words say and a little late, then nothing done until it is asked for. Bare: the guide switched off.
     /// Tools/unity.sh WalkCheck.NewFly "WALKED"; NewFlyBare, NewLure, NewLureBare.
     public static void NewFly() => New(Tackle.Fly, 2);
+    /// The same at half past six, when the water mirrors a bright sky.
+    public static void NewFlyEve() => New(Tackle.Fly, 2, 18.5f);
     public static void NewFlyBare() => New(Tackle.Fly, 0);
     public static void NewLure() => New(Tackle.Lure, 2);
     public static void NewLureBare() => New(Tackle.Lure, 0);
-    static void New(Tackle way, int guided)
+    static void New(Tackle way, int guided, float from = 9)
     {
         (W, H) = (2560, 1440);
-        Begin(9);
+        Begin(from);
         Save.Clock = () => Day.Clock;
         // The rings and the splash of a take are the animals' work: without them awake the ring stood round nothing.
-        Wildlife.Hour = () => Day.Hour; life = Object.FindAnyObjectByType<Wildlife>(); life.Begin(); hours = 33;
+        Wildlife.Hour = () => Day.Hour; life = Object.FindAnyObjectByType<Wildlife>(); life.Begin(); hours = 24 + from;
         typeof(Angler).GetField("life", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, life);
         Settings.Now.guide = guided; // in memory only
         Known(); Keep("slept");
         foreach (var key in new[] { "woke", "fed", "night", "bed", "look round", "run", "map" }) Hint.First(key);
         bool fly = way == Tackle.Fly;
-        string shot = (fly ? "f" : "l") + (guided > 0 ? "" : "-bare-");
+        string shot = (fly ? from > 12 ? "h" : "f" : "l") + (guided > 0 ? "" : "-bare-");
+        if (from > 12)
+        {
+            foreach (Transform log in camper.woodpile) log.gameObject.SetActive(false);
+            Walk(camper.woodpile.position, 1.3f); Look(camper.woodpile.position + Vector3.up * 0.1f); Play(1.5f); Must(line.Contains("비었습니다"), $"the bare pile says so: \"{line}\"");
+            foreach (Transform log in camper.woodpile) log.gameObject.SetActive(true);
+        }
         TakeRod(fly ? 1 : 2); Play(6);
         guide.Think();
         var took = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < 200; i++) guide.Think(); Debug.Log($"WALK thinking {took.Elapsed.TotalMilliseconds / 200:0.00} ms with the mark on the path");
-        var (_, from, to) = Pool()[0];
-        Stand(from, to); Soon(99); Step("at the pool"); Play(9);
+        var (_, foot, to) = Pool()[0];
+        Stand(foot, to); Soon(99); Step("at the pool"); Play(9); if (fly) Shot(shot + "1-pool"); if (fly && line.Contains("휠로")) { angler.Tie((int)Hatches.Now(Save.Clock(), Weather.Now.Rain)); Step("ties the fly it was told to"); Play(8); }
         // As the float is thrown.
         angler.Hold = true; Play(1); angler.Hold = false;
-        if (fly) Down(); else Play(2.5f);
-        Step("thrown like the float"); Shot(shot + "1-like-the-float"); Play(9); Said("after it");
+        if (fly) { Until(() => (float)Of(guide, "fresh") is > 0.6f and < 2, 8); Shot(shot + "2-comes-down"); Down(); } else Play(2.5f);
+        Step("thrown like the float"); if (!fly) Shot(shot + "1-like-the-float"); Play(9); Said("after it");
         if (fly)
         {
             // Holds until told to let go, then does what is said, half a second late.
-            angler.Hold = true; bool told = Until(() => line.Contains("놓아 앞으로"), 5); Step(told ? "told to let go" : "never told to let go"); Play(0.4f); Shot(shot + "2-let-go"); angler.Hold = false;
+            float tugged = -1, t0 = clock; angler.Hold = true; bool told = Until(() => { if (tugged < 0 && angler.Loop.Ripe) tugged = clock - t0; return line.Contains("놓아 앞으로"); }, 5); Step($"{(told ? "told to let go" : "never told to let go")} after {clock - t0:0.0} s, ripe after {tugged:0.0}, {angler.Loop.Length:0.0} m of line"); Play(0.4f); angler.Hold = false;
             if (Until(() => line.Contains("다시 누르면"), 4)) { Play(0.5f); angler.Hold = true; Until(() => line.Contains("놓아 앞으로"), 4); Play(0.4f); angler.Hold = false; }
-            Down(); Step("lies on the water"); Play(45); Step("45 s without a fish");
-            Said("no fish"); Shot(shot + "3-no-fish");
+            Down(); Step($"lies on the water, the fly at {cam.WorldToViewportPoint(angler.Loop.Fly)}"); Play(0.6f); Shot(shot + "3-on-the-water"); Play(45); Step("45 s without a fish");
+            Said("no fish");
         }
         else
         {
             void In() { angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 40); Play(0.2f); angler.Reel = false; Play(1); }
             In(); Step("wound in");
-            void Pooled() { Look(to); angler.Hold = true; Until(() => angler.Lands is { } at && new Vector2(at.x - from.x, at.z - from.z).magnitude > 7.5f, 2); angler.Hold = false; } // as the ring, or a few tries, have taught
+            void Pooled() { Look(to); angler.Hold = true; Until(() => angler.Lands is { } at && new Vector2(at.x - foot.x, at.z - foot.z).magnitude > 7.5f, 2); angler.Hold = false; } // as the ring, or a few tries, have taught
             Pooled(); Play(1.5f);
             Until(() => angler.Sim.HookPosition.y <= angler.Sim.Floor + 0.05f, 15); Step($"on the bottom, {angler.Sim.LineLength:0.0} m of line"); Play(0.6f); Shot(shot + "2-bottom"); Play(14); Said("left lying");
             In(); Step("wound in, no fish");
@@ -930,6 +942,25 @@ public static partial class WalkCheck
         Close();
     }
 
+    /// A ring 25 m off on calm water at dusk as it is, with a third and with two thirds of the broad wave it has in the rain (Rings.Calm). Tools/unity.sh WalkCheck.DuskRing "WALKED".
+    public static void DuskRing()
+    {
+        Vector3 fire = Evening(19.5f, 0), bank = Bank;
+        Keep("ate", "bait"); Stand(bank, bank + (bank - fire)); Shore(); Play(6);
+        var rings = life.Get<Rings>();
+        foreach (float calm in new[] { 0, 1 / 3f, 2 / 3f })
+        {
+            Rings.Calm = calm; Play(5);
+            foreach (var (turn, far) in new[] { (-14f, 25f), (0f, 18f), (12f, 25f) })
+            {
+                var at = player.transform.position + Quaternion.Euler(0, turn, 0) * Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized * far;
+                rings.Drop(at, 1.3f, 0.8f); Debug.Log($"WALK ring {far} m off at {cam.WorldToViewportPoint(new Vector3(at.x, Wildlife.Still(at), at.z))}");
+            }
+            Play(1.1f); Step($"calm {calm:0.00}"); Shot($"q-{calm * 3:0}");
+        }
+        Rings.Calm = 0; Close();
+    }
+
     /// The second evening, with the hearth burnt down and a fish in the bag: whether one learns where wood lies, and the hands at the log, the match and the glow from the player's side. Tools/unity.sh WalkCheck.SecondEvening "WALKED".
     public static void SecondEvening() => Second(2);
     public static void SecondEveningBare() => Second(0);
@@ -950,7 +981,7 @@ public static partial class WalkCheck
         if (!sim.Lit) { Await("불 붙이기", 20); Play(0.1f, true); Play(1.6f); Shot(shot + "3-match"); Step("match"); Until(() => sim.Lit, 10); }
         Play(6);
         var stool = Object.FindObjectsByType<CampSpot>(FindObjectsInactive.Exclude).Where(s => s.kind == CampSpot.Kind.Seat).OrderBy(s => (s.transform.position - fire).sqrMagnitude).First().transform.position;
-        Walk(stool, 1.2f); Look(stool + Vector3.up * 0.3f); Await("앉기", 10); Play(0.1f, true); Play(2); Look(fire + Vector3.up * 0.2f); Play(4); Step("sits by the fire"); Shot(shot + "4-warming");
+        Walk(stool, 1.2f); Look(stool + Vector3.up * 0.3f); Await("앉기", 10); Play(0.1f, true); Play(2); Look(fire + Vector3.up * 0.2f); Play(4); Step($"sits by the fire, warmth {Warmth.Level:0.00}"); Shot(shot + "4-warming"); Play(60); Step($"a minute later, warmth {Warmth.Level:0.00}");
         // The stick, while the hands are held out.
         Await("물고기 굽기", 10); Play(0.1f, true); Play(1.5f); Step(camper.Cooking != null ? "OK the stick is taken from the glow" : "WRONG no stick");
         Close();
@@ -1006,6 +1037,7 @@ public static partial class WalkCheck
     {
         Vector3 fire = Evening(20.95f, guided);
         string shot = guided == 0 ? "o-bare-" : "o";
+        ByPad(guided > 0);
         Keep("ate", "bait"); foreach (var key in new[] { "fed", "light here", "cook here", "wood here", "night", "lamp in hand", "hatch", "bait" }) Hint.First(key);
         foreach (var log in camper.fire.Sim.Logs) (log.Burnt, log.Caught) = (0.5f, 1);
         camper.fire.Sim.Light();
@@ -1015,7 +1047,9 @@ public static partial class WalkCheck
         Step("one caught by night"); Play(10);
         angler.PutOn(Food.Scrap); Shore(); Cast(); Until(() => Day.Hour > 22.5f, 420); Step("half past ten"); Shot(shot + "3-late");
         angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 60); Play(0.2f); angler.Reel = false; Play(1);
-        Look(fire + Vector3.up * 0.4f); Play(4); Step("turns to the camp"); Shot(shot + "4-back");
+        var lamp = player.GetComponent<Lantern>().lantern;
+        Walk(lamp.position, 1.4f); Look(lamp.position + Vector3.up * 0.12f); Await("등불 들기", 10); Play(0.1f, true); Play(1);
+        Walk(fire, 14); Look(fire + Vector3.up * 0.4f); Play(4); Step("the way back, lantern in hand"); Shot(shot + "4-back");
         Close();
     }
 
@@ -1090,22 +1124,23 @@ public static partial class WalkCheck
             Stand(bank, fire); camper.GiveFish(0.6f, "무지개송어"); Step("in the bag"); Play(6);
             Walk(fire, 2.2f); Step("by the hearth"); Play(3); Lies("the woodpile", pile);
             if (camper.fire.Sim.Logs.Count == 0) Wood();
-            Walk(fire, 1.5f); Look(fire + Vector3.up * 0.2f); Await("불 붙이기", 20); Play(0.1f, true); Play(1.6f); Shot(shot + "1-match"); Step("match");
+            Walk(fire, 1.5f); Look(fire + Vector3.up * 0.2f); Await("불 붙이기", 20); Play(0.1f, true); Play(1.6f); Step("match");
             Await("물고기 굽기", 30); Play(0.1f, true); Step("on the stick"); Play(10);
             // By the words alone, as they come; what the fish shows at that moment is in the picture.
             int turned = 0; bool half = false, almost = false;
+            string Heard() { var c = camper.Cooking; bool l = c.Left.Temperature > c.Right.Temperature; var d = l ? c.Left : c.Right; return $"cooked {d.Cooked:0.00} brown {d.Brown:0.00}, sizzle {c.Sizzle(l):0.00}, crackle {camper.Charring:0.00}, tail {FishBend.Shrunk(c):0.00}"; }
             Until(() =>
             {
                 var c = camper.Cooking;
                 if (c == null) return true;
-                if (!half && line.Contains("반쯤")) { half = true; Step("half done"); }
-                if (!almost && Mathf.Max(c.Left.Cooked, c.Right.Cooked) > 0.66f) { almost = true; Step("almost"); Shot(shot + "2-almost"); }
+                if (!half && line.Contains("반쯤")) { half = true; Step("half done: " + Heard()); Shot(shot + "1-half"); }
+                if (!almost && Mathf.Max(c.Left.Cooked, c.Right.Cooked) > 0.66f) { almost = true; Step("almost: " + Heard()); Shot(shot + "2-almost"); }
                 if (line.Contains("다가서세요")) { Walk(fire, 1.15f); Look(fire + Vector3.up * 0.2f); }
                 if (line.Contains("낮춰")) Wheel(-1);
-                if (line.Contains("뒤집으세요")) { Play(1.2f); if (turned++ == 0) Shot(shot + "3-turn"); Play(1.45f, turn: true); Step("turned"); Play(1); }
+                if (line.Contains("뒤집으세요")) { Play(1.2f); Step("to be turned: " + Heard()); if (turned++ == 0) Shot(shot + "3-turn"); Play(1.45f, turn: true); Step("turned"); Play(1); }
                 return line.StartsWith("다 익었");
             }, 420);
-            Step("told it is done"); Play(1.2f); Shot(shot + "4-done"); Play(0.1f, true); Until(() => camper.Cooking == null, 12); Step("eaten"); Play(30);
+            Step("told it is done: " + Heard()); if (Until(() => line.Contains("타기 직전"), 90)) { Play(1.2f); Step("about to burn: " + Heard()); } Shot(shot + "4-burning"); Play(0.1f, true); Until(() => camper.Cooking == null, 12); Step("eaten"); Play(30);
         }
         else
         {
@@ -1266,7 +1301,9 @@ public static partial class WalkCheck
     /// The second day: from the tent to the brook and the first cast there, straight along the mark by one who does what the corner says, or without marks along the path. Four pictures each. Tools/unity.sh WalkCheck.BrookMarks "WALKED", WalkCheck.BrookBare "WALKED".
     public static void BrookMarks() => ToBrook(2);
     public static void BrookBare() => ToBrook(0);
-    static void ToBrook(int guided)
+    /// The same with the fly rod in the hand.
+    public static void BrookFly() => ToBrook(2, 1);
+    static void ToBrook(int guided, int which = 2)
     {
         (W, H) = (2560, 1440);
         Begin(6.2f);
@@ -1278,7 +1315,7 @@ public static partial class WalkCheck
         Keep("cast", "ate", "bait", "slept");
         foreach (var key in new[] { "cast", "float", "hooked", "release", "notebook", "walk", "bait", "woke", "fed", "night", "bed" }) Hint.First(key);
         Vector3 bed = guide.Where(Goals.Bed).Value, bank = ((Vector3?)typeof(Guide).GetMethod("Bank", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(guide, null)).Value;
-        string shot = guided == 0 ? "j" : "k";
+        string shot = guided == 0 ? "j" : which == 1 ? "i" : "k";
         var brook = guide.Where(Goals.Stream).Value;
         // As PlacesBuilder lays it: the brook's path, then up along the bank on the camp's side to the pool.
         var trail = paths["brook"].ToList();
@@ -1294,7 +1331,7 @@ public static partial class WalkCheck
         if (guided > 0 || line.Contains("받침") || Hint.Told("brook rods"))
         {
             var rod = player.GetComponent<Rods>().resting[2].transform.position;
-            Look(rod); Play(2); Said("the rods from the tent"); Walk(rod, 1.6f); Look(rod + Vector3.down * 0.5f); Play(3); Step("at the rods"); TakeRod(2); Step("lure rod in hand"); Play(8);
+            Look(rod); Play(2); Said("the rods from the tent"); Walk(rod, 1.6f); Look(rod + Vector3.down * 0.5f); Play(3); Step("at the rods"); TakeRod(which); Step($"{angler.Way} in hand"); Play(8);
         }
         if (guided > 0) Look(guide.Mark(Goals.Stream).Value + Vector3.up * 2); else { Stand(new Vector3(trail[3].x, 0, trail[3].y), new Vector3(trail[14].x, player.transform.position.y + 1.2f, trail[14].y)); }
         Play(3); Shot(shot + "1-from-the-camp");

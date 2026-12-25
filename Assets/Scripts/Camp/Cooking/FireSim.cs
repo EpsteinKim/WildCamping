@@ -15,6 +15,9 @@ public class FireSim
     public const int Most = 6;
     const float LogSeconds = 420, Step = 1 / 30f; // a log burns 7 minutes (72 by the game's clock at 260 s already): two skewers one after the other now finish over flame
 
+    /// How warm one is after so many seconds with the hands held to it. It warms halfway only, and takes nothing away: food, tea and the bath do the rest.
+    public static float Warms(float level, float seconds) => Mathf.Max(level, Mathf.Min(0.5f, level + seconds / 90));
+
     public readonly List<Log> Logs = new();
     public bool Lit { get; private set; }
     /// It burns, but less than half a log is left: three minutes.

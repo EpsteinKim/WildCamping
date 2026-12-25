@@ -154,6 +154,8 @@ public static class TarnRock
         public bool soft;
         /// How far its beds dip to one side, in degrees. Level, every wall was a box with a line of snow along its lid.
         public float dip;
+        /// The mountain goes on above it and lies over its rim, which else wore one straight line of snow.
+        public bool buried;
         public Vector3 Right => Vector3.Cross(Vector3.up, into);
         public Quaternion Turn => Quaternion.LookRotation(-into) * Quaternion.Euler(0, 0, dip);
         public float High => like.high * size;
@@ -429,7 +431,7 @@ public static class TarnRock
             var off = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z);
             float into = Vector3.Dot(off, s.into), right = Vector3.Dot(off, s.Right), side = Mathf.Abs(right), half = s.Wide / 2;
             if (side > half || into < -1 || into > s.Depth + s.Fall) continue;
-            if (into > s.Depth + 1.2f)
+            if (into > s.Depth + (s.buried ? -0.8f : 1.2f))
             {
                 // Where the mountain is a little lower behind the top it falls away to it: cut off there, the grid left a comb of teeth.
                 float down = s.foot.y - right * Mathf.Tan(s.dip * Mathf.Deg2Rad) + s.High - 0.1f - (into - s.Depth - 1.2f) * 1.1f;

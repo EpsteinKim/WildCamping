@@ -23,6 +23,7 @@ public static class ShoreBuilder
     static readonly Dictionary<Vector3Int, Heap> heaps = new();
     static (Mesh mesh, Quaternion turn, Vector3 scale)[][] cobbles;
     static (Mesh mesh, Matrix4x4 own)[] branches;
+    static HashSet<Vector2Int> feet; // half metres within 1.5 m of a way: a trunk lay across the path to the brook
 
     static float R(float a, float b) => a + (b - a) * (float)rng.NextDouble();
     static float Bell(float spread) => (R(-1, 1) + R(-1, 1) + R(-1, 1)) / 3 * spread;
@@ -40,10 +41,11 @@ public static class ShoreBuilder
         return Enumerable.Range(0, 3).All(i => g.colours[g.faces[hit.triangleIndex * 3 + i]].g < 0.4f);
     }
 
-    /// The ground one stands on there: the land, gravel or, unless it must be `bare`, a rock; false under anything else.
+    /// The ground one stands on there: the land, gravel or, unless it must be `bare`, a rock; false under anything else and where people walk.
     static bool Top(Vector2 p, out float y, bool bare = false, float level = 0)
     {
         y = 0;
+        if (feet.Contains(Vector2Int.FloorToInt(p * 2))) return false;
         if (!Physics.Raycast(new Vector3(p.x, Y(p) + 1.5f, p.y), Vector3.down, out var hit, 4, ~0, QueryTriggerInteraction.Ignore)) return false;
         y = hit.point.y;
         if (hit.normal.y < level) return false;
@@ -56,6 +58,7 @@ public static class ShoreBuilder
         rng = new System.Random(61);
         heaps.Clear();
         gravel.Clear();
+        feet = Object.FindAnyObjectByType<GroundCover>().trodden.SelectMany(c => Enumerable.Range(0, 49).Select(i => new Vector2Int(i % 7 - 3, i / 7 - 3)).Where(o => o.sqrMagnitude <= 9).Select(o => c + o)).ToHashSet();
         if (GameObject.Find("Shore") is { } old) Object.DestroyImmediate(old);
         Physics.SyncTransforms();
         var root = new GameObject("Shore").transform;

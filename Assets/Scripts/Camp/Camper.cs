@@ -81,6 +81,7 @@ public class Camper : MonoBehaviour
 
     readonly Queue<(float kg, string kind)> bag = new();
     CookingSim rested; // the next fish of the bag, when it was put down half roasted: it goes on from there
+    FishBend bend = new(); // the fish on the stick's form as it cooks
     OnStick roast;
     Chore[] chores = Array.Empty<Chore>();
     Pouch pouch;
@@ -214,7 +215,9 @@ public class Camper : MonoBehaviour
         if (use && meal < 0 && sit is 0 or 1) { if (chore) chore.Use(spot); else Use(spot); }
         foreach (var c in chores) c.Tick(dt, new Chore.Press { spot = spot, hold = turn, leave = leave, pouch = tab, flask = thermos, push = push, roll = roll });
 
-        warming.Tick(dt, seat && sit == 1 && (fire.transform.position - eye.position).sqrMagnitude < 9 && Chilly && HandsFree && !(angler && angler.Thrown), eye, fire, Held);
+        bool near = seat && sit == 1 && (fire.transform.position - eye.position).sqrMagnitude < 9;
+        warming.Tick(dt, near && Chilly && HandsFree && !(angler && angler.Thrown), eye, fire, Held);
+        if (near && fire.Sim.Lit) Warmth.Glow(warming.Out ? dt : dt / 2);
         if (fetches && !seat)
         {
             fetches = false;
@@ -275,7 +278,7 @@ public class Camper : MonoBehaviour
     }
 
     /// When to turn it by what is seen of it, the eye and the brown at the rim (Heat.hlsl: both are there when the side down is done). Without the guide it is thought once, until it has been turned in time.
-    static string Almost => Settings.Now.guide > 0 ? "거의 익음. 눈이 하얘지고 갈색이 옆구리로 번져 오르면 뒤집을 때" : Hint.Told("turn by eye") ? "아래쪽: 거의 익음" : "눈이 하얘지고 갈색이 옆구리로 오르면 뒤집자";
+    static string Almost => Settings.Now.guide > 0 ? "거의 익음. 갈색이 옆구리로 번져 오르고 김이 짙어지면 뒤집을 때" : Hint.Told("turn by eye") ? "아래쪽: 거의 익음" : "갈색이 옆구리로 오르고 김이 짙어지면 뒤집자";
 
     const string NoHeat = "불이 약해 잘 익지 않습니다   E  꼬치를 내려놓고, 장작더미에서 장작을 가져와 넣으세요";
     /// Why the side down does not get hot, and what helps: a sinking fire is first followed down with the wheel, then fed.
@@ -425,6 +428,7 @@ public class Camper : MonoBehaviour
         foreach (var c in stick.GetComponentsInChildren<Collider>()) c.enabled = false;
         fish = new GameObject("Fish on the stick", typeof(MeshFilter), typeof(MeshRenderer)).transform;
         fish.GetComponent<MeshFilter>().sharedMesh = roast.shape;
+        bend = new FishBend(); // its own copy to bend as it cooks
         fish.GetComponent<MeshRenderer>().sharedMaterial = roast.skin;
         bones = new GameObject("Bones", typeof(MeshFilter), typeof(MeshRenderer)).transform;
         bones.SetParent(fish, false);
@@ -556,6 +560,12 @@ public class Camper : MonoBehaviour
         var middle = aim;
 
         Paint(block, fish.GetComponent<MeshRenderer>(), Cooking, box, roast.spine, eaten, bones.GetComponent<MeshRenderer>());
+        // As it cooks the skin below shrinks: the tail, which points at the fire, lifts and curls to the cook's side, near burnt further (FishBend).
+        {
+            var fishR = fish.GetComponent<MeshRenderer>();
+            float shrunk = FishBend.Shrunk(Cooking), burning = FishBend.Burning(downLeft ? Cooking.Left : Cooking.Right);
+            bend.Apply(fishR, roast.shape, block, 0, 0.04f * shrunk + 0.02f * burning, Vector3.ProjectOnPlane(eye.position - fishR.bounds.center, Vector3.up).normalized, 0.01f * shrunk, 0.09f * burning);
+        }
         Shader.SetGlobalVector(HeldId, cooking ? new Vector4(middle.x, middle.y, middle.z, length * 0.75f) : Vector4.zero); // the flames part round it (Flame.shader)
         heldShown = true;
         // A soft outline round it while it roasts, golden when the side down is done (and when it all is): the eye knows when without reading.
@@ -572,10 +582,14 @@ public class Camper : MonoBehaviour
         // Steam and smoke rise from it and lean away from the cook.
         steam.transform.position = middle + Vector3.up * half + Vector3.ProjectOnPlane(middle - eye.position, Vector3.up).normalized * 0.04f;
         var rate = steam.emission;
-        rate.rateOverTime = cooking ? Cooking.Steam * 16 + Cooking.Smoke * 24 : 0;
+        // The steam thickens as the side below comes to the turn, and a dark thread of smoke rises when it is about to burn: by night that is what one
+        // sees from the seat (HotStone's plume does the same on the stone).
+        var below = downLeft ? Cooking.Left : Cooking.Right;
+        float turnSteam = Mathf.InverseLerp(0.35f, 0.75f, below.Cooked) * (1 - Mathf.InverseLerp(1.0f, 1.25f, below.Brown)), burnSmoke = Mathf.InverseLerp(1.05f, 1.35f, below.Brown);
+        rate.rateOverTime = cooking ? Cooking.Steam * 16 + Cooking.Smoke * 24 + turnSteam * 12 + burnSmoke * 16 : 0;
         var look = steam.main;
-        float grey = Mathf.Lerp(0.9f, 0.45f, Cooking.Smoke);
-        look.startColor = new Color(grey, grey, grey, 0.3f * Cooking.Steam + 0.4f * Cooking.Smoke);
+        float grey = Mathf.Lerp(0.9f, 0.4f, Mathf.Max(Cooking.Smoke, burnSmoke));
+        look.startColor = new Color(grey, grey, grey, Mathf.Clamp01(0.3f * Cooking.Steam + 0.4f * Cooking.Smoke + 0.25f * turnSteam + 0.35f * burnSmoke));
         Hiss(cooking ? Cooking.Sizzle : 0);
 
         if (meal >= MealSeconds) Finish();

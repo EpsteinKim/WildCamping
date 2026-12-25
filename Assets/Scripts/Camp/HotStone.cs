@@ -13,6 +13,7 @@ public class HotStone : Chore
     public Pose laid;
     public GameObject embers;
     public ParticleSystem steam;
+    bool plumeMade;
     static readonly int SlabId = Shader.PropertyToID("_Slab");
     Vector4 slabShown = new(0, 0, 0, -1);
     /// Steaks, for the two pieces of a larger fish in a save from before 2026-12-25 (no new ones are cut: Room): 3 cm thick, lying flat on a cut
@@ -55,9 +56,7 @@ public class HotStone : Chore
         public float high;         // of the places over the stone, as long as it is raw
         public int told;
         public Vector4 eaten;
-        public Mesh sagged;        // a whole fish's own copy, bent while it is held by the tail
-        public Vector3[] straight, bent;
-        public Vector3 droop;
+        public FishBend bend;
         public float flank;        // a whole fish's half thickness, without its fins
     }
 
@@ -156,7 +155,7 @@ public class HotStone : Chore
         var piece = Under(at);
         string use = piece is { Edible: true } ? "E  집어 먹기" : Room ? "E  생선 올리기" : TooBig && piece == null ? TooLong : "", turn = piece is { Herb: false } ? "왼쪽 버튼  뒤집기" : "";
         // How the piece looked at is doing on its side down, plainly (CookingSim.Line), before what the keys do.
-        string state = piece is { Herb: false, held: false } ? piece.Sim.Is == Doneness.Right ? (piece.turned ? piece.Sim.Left : piece.Sim.Right).Brown > 1.25f ? "다 익었고 아래쪽이 타기 직전입니다" : "다 익었습니다" : piece.Sim.Line(piece.turned).Replace("불에서 떼세요", "집어 내세요") : ""; // the stick's words; a piece on the stone is taken up, not drawn from the fire
+        string state = piece is { Herb: false, held: false } ? piece.Sim.Is == Doneness.Right ? (piece.turned ? piece.Sim.Left : piece.Sim.Right).Brown > 1.25f ? "다 익었고 아래쪽이 타기 직전입니다" : "다 익었습니다" : (piece.whole ? piece.Sim.Line(piece.turned, false, "거의 익음. 꼬리가 들리고 김이 짙어지면 뒤집을 때") : piece.Sim.Line(piece.turned)).Replace("불에서 떼세요", "집어 내세요") : ""; // the stick's words; a piece on the stone is taken up, not drawn from the fire
         // A stone gone cool does not cook: the cook must know why, and that wood helps (the same words as at the fire).
         if (state != "" && piece.Sim.Is != Doneness.Right && camper.fire.Sim.SlabHeat < 90 && camper.fire.Sim.Flame + camper.fire.Sim.Coals < 0.6f) state = "돌판이 식어 익지 않습니다. 장작더미에서 장작을 가져와 모닥불에 넣으세요";
         string keys = use != "" && turn != "" ? use + "   " + turn : use + turn;
@@ -241,7 +240,7 @@ public class HotStone : Chore
         bool click = press.hold && !was;
         was = press.hold;
         if (act == Act.None && click && camper.HandsFree && Laid && Looked(out var at) && Under(at) is { Herb: false } piece) Work(Act.Turn, piece);
-        if (Laid && On.pieces.Count > 0 && Looked(out var seen)) camper.fire.Show(seen, eye.position, false, 2800, 0.3f); // what lies on it shows by night, golden and not wine red
+        if (Laid && On.pieces.Count > 0 && Looked(out var seen)) camper.fire.Show(seen, eye.position, false, 2600, 0.15f, true); // what lies on it shows by night: the narrow cone from above, as the stick's (from the cook's side it lit the ring's stones, and the fish was one with the slab)
         switch (act)
         {
             case Act.Lay: Lay(dt); break;
@@ -473,8 +472,29 @@ public class HotStone : Chore
             Smell(s);
         }
 
-        // No smoke or steam drawn over the stone: puffs read as cotton balls, a veil of cards and a thin wisp of specks when it begins to burn
-        // were not seen (2026-12-25). The sizzle, the rim going dark and the words tell it. shortcut: StoneBuilder still makes the steam system, unused here.
+        // Steam and smoke off the fish, as the stick's (Camper.steam, whose puffs it takes): the steam thickens as the side below comes to the turn,
+        // and turns into a thin dark thread of smoke when it is about to burn; by night the fire lights it from behind. That is how one knows by night.
+        if (!plumeMade && camper.steam)
+        {
+            var from = camper.steam.main; var made = steam.main;
+            (made.startSize, made.startLifetime) = (from.startSize, from.startLifetime);
+            var fromGrow = camper.steam.sizeOverLifetime; var grow = steam.sizeOverLifetime; grow.enabled = fromGrow.enabled; grow.size = fromGrow.size;
+            var born = steam.shape; born.radius = camper.steam.shape.radius;
+            plumeMade = true;
+        }
+        Shown fumes = null; float turnSteam = 0, burnSmoke = 0;
+        foreach (var p in On.pieces)
+        {
+            if (p.held || p.food != Food.Fish || !shown.TryGetValue(p, out var s)) continue;
+            float st = Mathf.InverseLerp(0.35f, 0.75f, p.Down.Cooked) * (1 - Mathf.InverseLerp(1.0f, 1.25f, p.Down.Brown)), sm = Mathf.InverseLerp(1.05f, 1.35f, p.Down.Brown);
+            if (st + sm * 2 > turnSteam + burnSmoke * 2) (fumes, turnSteam, burnSmoke) = (s, st, sm);
+        }
+        var rate = steam.emission;
+        rate.rateOverTime = fumes != null ? 3 + turnSteam * 14 + burnSmoke * 18 : 0;
+        if (fumes != null && act != Act.Eat) steam.transform.position = Middle(fumes, 0) + Vector3.up * (fumes.high + 0.01f);
+        var look = steam.main;
+        float grey = Mathf.Lerp(0.9f, 0.38f, burnSmoke);
+        look.startColor = new Color(grey, grey, grey, Mathf.Clamp01(0.08f + 0.3f * turnSteam + 0.45f * burnSmoke));
 
         // Wet stone is dark and shines; heat drives the damp out and leaves it pale.
         float dry = Laid ? Mathf.InverseLerp(40, 160, sim.SlabHeat) : 0, wet = Mathf.Max(sim.SlabWet, Laid ? 0 : Weather.Now.Wet) - dry * 0.25f;
@@ -602,32 +622,18 @@ public class HotStone : Chore
         return mesh;
     }
 
-    /// Held by the tail, a cooked fish is not a board: its head droops about 10 degrees, most of it in the last third, towards the ground however the hand turns it. Heat.hlsl takes
-    /// the bend out again (_Bend) so that all it draws stays where it was. shortcut: the bones shown in the bites stay straight, a centimetre off at the head; bend them too if it shows.
-    void Sag(Shown s, Renderer fish, bool held)
+    /// A whole fish's form as it cooks (FishBend): held by the tail its head droops about 10 degrees; on the stone the skin below shrinks and
+    /// bows it, the tail's end lifting 5 cm and turning away from the cook, the head a little, so that its outline itself says it is time to
+    /// turn, from the seat and by night (a little more than life); near burnt it curls further and draws in a tenth.
+    void Sag(Shown s, Renderer fish, bool held, Platter.Piece p)
     {
-        var size = s.look.shape.bounds.size.z;
-        var droop = held ? Vector3.ProjectOnPlane(fish.transform.InverseTransformDirection(Vector3.down), Vector3.forward) * (0.043f * size) : Vector3.zero; // about 10 degrees at the head (4 read as a board)
-        if ((droop - s.droop).sqrMagnitude > size * size * 1e-6f)
-        {
-            if (!s.sagged)
-            {
-                var lying = fish.GetComponent<MeshFilter>().sharedMesh;
-                s.sagged = Instantiate(lying);
-                s.straight = lying.vertices;
-                s.bent = new Vector3[s.straight.Length];
-                fish.GetComponent<MeshFilter>().sharedMesh = s.sagged;
-            }
-            float low = s.look.shape.bounds.min.z;
-            for (int v = 0; v < s.bent.Length; v++) { float t = Mathf.Clamp01((s.straight[v].z - low) / size), e = Mathf.Clamp01((t - 0.6f) / 0.4f); s.bent[v] = s.straight[v] + droop * (0.3f * t * t + 0.7f * e * e); } // Heat.hlsl Droop: most of it in the last third
-            s.sagged.SetVertices(s.bent);
-            s.droop = droop;
-        }
-        if (s.droop == Vector3.zero) return;
-        block.SetVector(BendId, s.droop);
-        fish.SetPropertyBlock(block);
+        s.bend ??= new FishBend();
+        float shrunk = FishBend.Shrunk(p.Sim), burning = FishBend.Burning(p.Down);
+        var toCook = Vector3.ProjectOnPlane(eye.position - fish.bounds.center, Vector3.up);
+        float droop = held ? 0.043f * s.look.shape.bounds.size.z * fish.transform.lossyScale.x : 0;
+        s.bend.Apply(fish, s.look.shape, block, droop, held ? 0 : 0.05f * shrunk + 0.02f * burning, held ? Vector3.zero : -toCook.normalized, held ? 0 : 0.012f * shrunk, 0.09f * burning); // aside away from the cook: from the seat lifting and turning then both move it up the picture (towards the cook they cancelled)
     }
-    static readonly int BendId = Shader.PropertyToID("_Bend");
+
 
     static Transform Body(string name, Mesh mesh, Material skin, bool soft = false)
     {
@@ -654,7 +660,7 @@ public class HotStone : Chore
             var fish = s.bodies[0].GetComponent<Renderer>();
             var steaks = p.whole ? null : SteaksOf(p);
             Camper.Paint(block, fish, p.Sim, p.whole ? s.look.shape.bounds : steaks[p.slot % 2 * 3].bounds, p.whole ? s.look.spine : steaks == whiteSteaks ? WhiteCut : Cut, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null);
-            if (p.whole) Sag(s, fish, p.held);
+            if (p.whole) Sag(s, fish, p.held, p);
             return;
         }
         if (p.food == Food.Mushroom)

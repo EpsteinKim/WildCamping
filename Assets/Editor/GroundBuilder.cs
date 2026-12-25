@@ -253,21 +253,26 @@ public static class GroundBuilder
         // No tree takes root where stones still come down.
         if (fallen == null) return;
         var stands = new List<TreeInstance>(System.Array.FindAll(data.treeInstances, t => t.prototypeIndex > 2 || fallen[Mathf.RoundToInt(t.position.z * (n - 1)) * n + Mathf.RoundToInt(t.position.x * (n - 1))] < 0.7f));
-        // The largest blocks roll furthest: they lie along the foot of the fans, a few beyond it in the turf. Without them the stones were a layer painted on the slope.
+        // The largest blocks roll furthest: they lie thick along the foot of the fans, a few beyond it in the turf, single ones on them. Without them the stones were a layer painted on the slope.
+        // Only where one comes near: within 380 m of the lines from the camp to where the ways lead.
+        var goals = new[] { Sites.Bay, Sites.Pass, Sites.Pond, Sites.Hut, new Vector2(1495, -311), new Vector2(1137, -417) };
+        bool Seen(Vector2 p) { var camp = new Vector2(1036, 52); return System.Array.Exists(goals, g => { var way = g - camp; return (camp + way * Mathf.Clamp01(Vector2.Dot(p - camp, way) / way.sqrMagnitude) - p).sqrMagnitude < 380 * 380; }); }
         var dice = new System.Random(43);
         float Any(float a, float b) => a + (b - a) * (float)dice.NextDouble();
         int blocks = 0;
-        for (float wz = -size / 2 + 40; wz < size / 2 - 40; wz += 5)
-            for (float wx = -size / 2 + 40; wx < size / 2 - 40; wx += 5)
+        for (float wz = -size / 2 + 40; wz < size / 2 - 40; wz += 4)
+            for (float wx = -size / 2 + 40; wx < size / 2 - 40; wx += 4)
             {
                 int x = Mathf.RoundToInt((wx + size / 2) / cell), z = Mathf.RoundToInt((wz + size / 2) / cell);
                 var rise = Rise(x, z);
-                float slope = rise.magnitude, here = about[z, x];
-                if (here is < 0.004f or > 0.4f || slope is < 0.08f or > 0.6f || Up(x, z) is < 20 or > 700) continue;
-                int ux = Mathf.RoundToInt(rise.x / slope * 12 / cell), uz = Mathf.RoundToInt(rise.y / slope * 12 / cell);
-                if (about[z + uz, x + ux] - about[z - uz, x - ux] < 0.02f + here * 0.6f || Any(0, 1) > (here > 0.05f ? 0.16f : 0.05f)) continue;
-                float big = 0.25f + Mathf.Pow(Any(0, 1), 3) * (here > 0.05f ? 1.6f : 0.6f); // the models are three metres long
-                stands.Add(new TreeInstance { position = new Vector3((x + Any(-2, 2)) / (n - 1), 0, (z + Any(-2, 2)) / (n - 1)), prototypeIndex = 5 + dice.Next(13), rotation = Any(0, 6.28f), widthScale = big, heightScale = big * Any(0.8f, 1.1f), color = Color.white, lightmapColor = Color.white });
+                float slope = rise.magnitude;
+                if (slope is < 0.06f or > 0.7f || Up(x, z) is < 20 or > 700 || !Seen(new Vector2(wx, wz))) continue;
+                float Stones(float up) { var at = rise / slope * (up / cell); return strewn[Mathf.RoundToInt((z + at.y) / (n - 1) * (res - 1)), Mathf.RoundToInt((x + at.x) / (n - 1) * (res - 1))]; }
+                float here = Stones(0), above = Stones(12);
+                bool foot = above > 0.4f && Stones(-9) < 0.45f;
+                if (Any(0, 1) > (foot ? 0.85f : here > 0.6f ? 0.1f : above > 0.05f && here < 0.3f && Stones(25) > 0.4f ? 0.08f : 0)) continue;
+                float big = foot ? 0.3f + Mathf.Pow(Any(0, 1), 2) * 1.1f : 0.2f + Mathf.Pow(Any(0, 1), 2.5f) * 0.7f; // the models are three metres long
+                stands.Add(new TreeInstance { position = new Vector3((x + Any(-2, 2)) / (n - 1), 0, (z + Any(-2, 2)) / (n - 1)), prototypeIndex = 5 + dice.Next(13), rotation = Any(0, 6.28f), widthScale = big, heightScale = big * Any(0.8f, 1.1f), color = Color.white, lightmapColor = new Color32(255, 255, 255, Trees.Block) });
                 blocks++;
             }
         data.SetTreeInstances(stands.ToArray(), true);

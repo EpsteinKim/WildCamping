@@ -1443,7 +1443,17 @@ public static class StreamBuilder
                     Ragged(Brook.Down, i, off, out float place);
                     var q = Between(Brook.Down, cascade ? Along(Brook.Down, i, off) : Mathf.Max(0, 2 * i + at - place));
                     var p = q.at + Across(q) * off + q.along * R(-0.2f, 0.25f);
-                    if ((cascade ? pools.Select(n => n.at) : holds).Any(h => (h - p).magnitude < own * 0.5f + 0.3f)) { if (cascade) Debug.Log($"STREAM row at {k.s:0.0} m: no boulder {own:0.0} wide, a fish stands there"); continue; } // in the steps only where one does stand: left out for the mere chance, the pool ended over a wall of gravel
+                    bool fish = (cascade ? pools.Select(n => n.at) : holds).Any(h => (h - p).magnitude < own * 0.5f + 0.3f);
+                    if (fish && cascade)
+                    {
+                        // In the steps only where one does stand, and there a flat-topped one just below it: with none the pool ended over a wall of gravel, its water cut off as with a ruler.
+                        while (pools.Any(n => (n.at - p).magnitude < own * 0.56f + 0.3f)) p += q.along * 0.1f;
+                        var dice = rng;
+                        rng = new System.Random(i); // or all below it came to lie elsewhere
+                        Debug.Log($"STREAM row at {k.s:0.0} m: a fish stands there, its boulder {own:0.0} wide lies {(p - q.at).magnitude:0.0} m off, {Block(p, own * 0.95f, Mathf.Min(up, k.level) - 0.05f, Mathf.Lerp(down, up, 0.15f), q.along, wedged: true, soaked: 2):0.0} wide, the water there {up - k.level:0.00} above the brook's"); // under the water one casts to: at that of the picture it caught every second line
+                        rng = dice;
+                    }
+                    if (fish) continue;
                     float low = cascade ? Mathf.Lerp(down, up, 0.15f) : down - 0.04f; // the water at its foot: by one half way up, the foot was brown with algae in the open air
                     float laid = Block(p, own * 1.12f, up + (Mathf.Abs(off) > k.half * 0.8f ? R(0.05f, 0.15f) : own > 0.8f ? R(cascade ? 0.18f : 0.1f, cascade ? 0.42f : 0.36f) : R(cascade ? 0.12f : 0.04f, cascade ? 0.3f : 0.2f)), low, q.along, wedged: cascade, soaked: 0.1f + 2 * Mathf.Max(0, up - low)); // to a hand above where the water comes over; its back stays dry
                     if (laid > 0) great.Add((p, laid));

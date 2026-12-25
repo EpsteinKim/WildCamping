@@ -144,6 +144,7 @@ public class Rings : Creature
             white.startSize = Random.Range(0.07f, 0.16f) * heft;
             white.position = at + Random.insideUnitSphere * 0.04f * heft + Vector3.up * white.startSize * 0.4f; // a face-on blot cut by the surface shows a straight edge
             white.velocity = Vector3.up * (Random.Range(0.15f, 0.6f) * lift);
+            white.startLifetime = Random.Range(0.35f, 0.6f) * Mathf.Min(1, heft); // what little a sip throws up is gone at once
             foam.Emit(white, 1);
         }
         if (heft < 0.8f) return;

@@ -303,7 +303,8 @@ public static class StreamBuilder
         var way = rows.Select(i => Brook.Down[i].at + Across(Brook.Down[i]) * (inside[i] * (Brook.Down[i].half + 0.35f))).ToArray();
         var path = Object.FindAnyObjectByType<GroundCover>().trodden.Select(c => ((Vector2)c + Vector2.one / 2) / 2).ToArray();
         var grown = new List<(Vector2 at, float crown)>();
-        int spruces = 0;
+        int spruces = 0, cast = 0;
+        float until = 0;
         for (float s = 15; s < 78; s += Any(0.35f, 0.7f))
         {
             var k = Brook.Down[(int)(s * 2)];
@@ -320,9 +321,12 @@ public static class StreamBuilder
             tree.name = fir ? "Young fir" : "Bank alder"; // not "Alder": in the shade of those fish lie (Holding)
             tree.transform.SetPositionAndRotation(new Vector3(p.x, Y(p) - 0.1f, p.y), Quaternion.Euler(0, Any(0, 360), 0));
             tree.transform.localScale = Vector3.one * size;
+            foreach (var r in tree.GetComponentsInChildren<MeshRenderer>()) if (r.shadowCastingMode == ShadowCastingMode.ShadowsOnly) cast += r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3;
+            var levels = tree.GetComponent<LODGroup>();
+            until = Mathf.Max(until, levels.size * size * QualitySettings.lodBias / (levels.GetLODs()[2].screenRelativeTransitionHeight * 1.155f)); // at 60 degrees
             if (tree.TryGetComponent(out CapsuleCollider stem)) (stem.height, stem.center) = (4, Vector3.up * 2);
         }
-        Debug.Log($"STREAM copse at the falls: {grown.Count - spruces} alders, {spruces} spruces; the path comes to {path.Min(w => FromWater(w)):0.0} m from the water");
+        Debug.Log($"STREAM copse at the falls: {grown.Count - spruces} alders, {spruces} spruces, their shadows {cast} triangles a map, the last of them {until:0} m off; the path comes to {path.Min(w => FromWater(w)):0.0} m from the water");
     }
 
     static void Paint()
@@ -1446,7 +1450,7 @@ public static class StreamBuilder
                         while (pools.Any(n => (n.at - p).magnitude < own * 0.56f + 0.3f)) p += q.along * 0.1f;
                         var dice = rng;
                         rng = new System.Random(i); // or all below it came to lie elsewhere
-                        Debug.Log($"STREAM row at {k.s:0.0} m: a fish stands there, its boulder {own:0.0} wide lies {(p - q.at).magnitude:0.0} m off, {Block(p, own * 1.12f, up - 0.03f, Mathf.Lerp(down, up, 0.15f), q.along, wedged: true, soaked: 2):0.0}");
+                        Debug.Log($"STREAM row at {k.s:0.0} m: a fish stands there, its boulder {own:0.0} wide lies {(p - q.at).magnitude:0.0} m off, {Block(p, own * 0.95f, Mathf.Min(up, k.level) - 0.05f, Mathf.Lerp(down, up, 0.15f), q.along, wedged: true, soaked: 2):0.0} wide, the water there {up - k.level:0.00} above the brook's"); // under the water one casts to: at that of the picture it caught every second line
                         rng = dice;
                     }
                     if (fish) continue;

@@ -245,7 +245,7 @@ public class Pot : MonoBehaviour
 
     /// The broth as it looks by how far what is in it has cooked (StewSim and its times untouched): clear water at first, cloudy and pale by a
     /// third, golden when it is done, so the eye tells when it is ready. The colour of the simulation (fish, mushroom, berries) is the golden end.
-    Color Look()
+    public Color Look()
     {
         var sim = Sim.Colour;
         if (Sim.pieces.Count == 0) return sim;

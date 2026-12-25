@@ -414,8 +414,9 @@ public partial class Angler : MonoBehaviour
     public float SeenBed(Vector3 p) => Brook.Bed(new Vector2(p.x, p.z), out float y) ? Mathf.Max(GroundAt(p), y + 0.08f) : GroundAt(p);
     /// Where the rig truly lets go against where Lands reckons it, along the throw, for each load: a short throw leaves the tip at once and
     /// further out, a long one is let go while the rod is still behind (Launch at 0.25 s or 60 degrees up). Measured by TackleCheck.RodCastCurve:
-    /// without it the ring and the splash lay up to 1.7 m apart (float, 0.9 s).
-    static readonly float[] FloatLets = { 1, 1, 0.5f, -0.7f, -1.7f, -1.4f, -0.9f, -0.9f, -1.1f }, LureLets = { 0.6f, 0.6f, 0.3f, -0.2f, -0.7f, -0.6f, -0.4f, 0.1f, 0.9f };
+    /// without it the ring and the splash lay up to 1.7 m apart (float, 0.9 s). Measured again with the hands of 10f6eb14 (the rod 30 to 45 ms
+    /// after the hand): the old table then said up to 1.1 m too far (float, 1.35 s).
+    static readonly float[] FloatLets = { 0.8f, 0.8f, 0.4f, -0.4f, -1.9f, -2.2f, -2f, -1.8f, -2f }, LureLets = { 0.3f, 0.3f, 0.3f, 0.2f, -0.5f, -0.9f, -0.8f, -0.6f, 0.4f };
     bool CanThrow => !thrown && Sim.LineLength < 1.2f && Sim.Fish == FishState.None && over == 0 && !Kneeling && Way != Tackle.Fly && !Changing && !(Bare && Way == Tackle.Lure);
     /// The throw for a load: up a third over where the eye looks (its tilt within -30 and 20 degrees), the spinning rod's lighter line a little faster.
     Vector3 ThrowSpeed(float load)

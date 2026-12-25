@@ -587,13 +587,13 @@ public class Camper : MonoBehaviour
         fire.Rake(cooking ? bed : null, Cooking.Sizzle(downLeft), dt);
         // Steam and smoke rise from it and lean away from the cook.
         if (!wisps) { FishBend.Wisps(steam); wisps = true; }
-        FishBend.Along(steam, middle + Vector3.up * half, fish.rotation, length); // off its upper side, the whole length of it
         var rate = steam.emission;
         // The steam thickens as the side below comes to the turn, and a dark thread of smoke rises when it is about to burn: by night that is what one
         // sees from the seat (HotStone's plume does the same on the stone).
         var below = downLeft ? Cooking.Left : Cooking.Right;
         float turnSteam = below.Near, burnSmoke = below.Burning;
-        rate.rateOverTime = cooking ? Cooking.Steam * 16 + Cooking.Smoke * 24 + turnSteam * 12 + burnSmoke * 24 : 0;
+        FishBend.Along(steam, middle + Vector3.up * half, fish.rotation, length, eye.position, box.extents.y * size, burnSmoke); // off its upper side, the whole length of it
+        rate.rateOverTime = cooking ? Cooking.Steam * 16 + Cooking.Smoke * 24 + turnSteam * 8 + burnSmoke * 14 : 0; // fewer threads
         var look = steam.main;
         float grey = Mathf.Lerp(0.9f, 0.62f, Mathf.Max(Cooking.Smoke, burnSmoke)); // a pale blue-grey: dark it was lost against the ash and the stones
         look.startColor = new Color(grey, grey, grey, Mathf.Clamp01((0.3f * Cooking.Steam + 0.25f * turnSteam) * (Day.IsNight ? 1 : 0.45f) + 0.4f * Cooking.Smoke + 0.55f * burnSmoke)); // by day the steam is all but unseen: dense it hung by the fish as white balls

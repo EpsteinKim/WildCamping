@@ -309,7 +309,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         meat *= lerp(0.72, 1, smoothstep(0.05, 0.45, flake)) * (0.85 + 0.3 * Grain(cut * _Low.w * 11));
         float3 was = max(surfaceData.baseColor, 0.03);
         surfaceData.baseColor = open ? meat : meat * 0.75; // a ray that missed the bitten face: flesh in shadow, not black (it drew black and white teeth)
-        builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was; // lit with the sky before its colour was changed
+        builtinData.bakeDiffuseLighting *= min(surfaceData.baseColor / was, 3); // lit with the sky before its colour was changed; at most three times: over the dark inside of the skin it was twenty, a white bar before the eye by night
         surfaceData.normalWS = open && dot(slope, slope) > 1e-12 ? normalize(TransformObjectToWorldNormal(-slope)) : V;
         surfaceData.geomNormalWS = surfaceData.normalWS;
         surfaceData.perceptualSmoothness = 0.55; // moist

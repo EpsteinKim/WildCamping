@@ -394,7 +394,8 @@ public partial class Angler
             posts = new Transform[flyLooks.Length - 1];
             for (int i = 0; i < flyLooks.Length - 1; i++)
             {
-                var post = Shape(PrimitiveType.Cylinder, postLook, flyLooks[i], new Vector3(0, 0.0055f, 0.001f), new Vector3(0.0028f, 0.0033f, 0.0028f), 0); // a small tuft, not a column
+                var post = Shape(PrimitiveType.Cylinder, postLook, flyLooks[i], new Vector3(0, 0.0055f, 0.001f), new Vector3(0.0028f, 0.0033f, 0.0028f), 0);
+                post.GetComponent<MeshFilter>().sharedMesh = tuft ??= Tuft(); // a tuft, not a column: grown far out, a cylinder was a small brick at 9 m
                 post.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 posts[i] = post.transform;
             }
@@ -729,6 +730,7 @@ public partial class Angler
     /// A hard take is on, not yet struck: the fish has turned on the lure and pulls.
     bool TakenHard => !soft && chase?.State == ChaseState.Taken;
     float tookAt; // the clock when the last hard take came
+    Vector3 takeWay; // where the fish pulls after it took: off along the line, aside and down
 
     /// A soft take: no ring, no jolt. The tip twitches along the line, a light knock through the hands, and the fly or lure just stops.
     void TookSoftly()
@@ -747,6 +749,11 @@ public partial class Angler
         if (Way == Tackle.Lure)
         {
             tookAt = clock;
+            // It turns away with the lure, down and to one side: from the eye the tip goes down and over towards it. Pulled along the line, the
+            // bend lay in the line of sight and 10 to 18 degrees of it were not seen (team-lead, 2026-12-25).
+            var along = Sim.Line[1] - Sim.Line[0]; along.y = 0;
+            along = along.sqrMagnitude > 1e-4f ? along.normalized : transform.forward;
+            takeWay = (along * 0.5f + Vector3.Cross(Vector3.up, along) * (Random.value < 0.5f ? 0.6f : -0.6f) + Vector3.down * 0.65f).normalized;
             bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 6;
             Did?.Invoke(TackleSound.Take, lure.position);
             if (jigging) Hint.Say("툭! 왼쪽 버튼으로 채세요"); // jigged, the take comes on the fall: a tick through the rod
@@ -1599,6 +1606,49 @@ public partial class Angler
     Material postLook; // the dry fly's post of bright yarn, standing up out of the film (Glow)
     static readonly Color PostColour = new(1, 0.62f, 0.42f); // hi-vis salmon, as real parachute posts are: white is lost in the glare of the water
     Transform[] posts; // the posts of the dry flies, kept from going under a few pixels far out (ShowFly)
+    static Mesh tuft;
+
+    /// The post's yarn as tied: eight fibres from a narrow foot, spread and frayed at the top and leaning a little to one side, in the
+    /// cylinder's room (radius 0.5, height -1 to 1) so that it takes its place and scale. Darker below: the normals there turn down, away from the sky.
+    static Mesh Tuft()
+    {
+        const int Fibres = 8;
+        var random = new System.Random(7);
+        float R(float a, float b) => a + (b - a) * (float)random.NextDouble();
+        var points = new Vector3[Fibres * 6];
+        var tris = new int[Fibres * 7 * 3];
+        int t = 0;
+        for (int f = 0; f < Fibres; f++)
+        {
+            float a = f * Mathf.PI * 2 / Fibres + R(-0.3f, 0.3f), turn = a + R(-0.4f, 0.4f), spread = R(0.28f, 0.48f);
+            var foot = new Vector3(Mathf.Cos(a) * 0.1f, -1, Mathf.Sin(a) * 0.1f);
+            var top = new Vector3(Mathf.Cos(turn) * spread + 0.1f, R(0.6f, 1), Mathf.Sin(turn) * spread);
+            var axis = (top - foot).normalized;
+            var across = Vector3.Cross(axis, Vector3.up).sqrMagnitude > 1e-4f ? Vector3.Cross(axis, Vector3.up).normalized : Vector3.right;
+            var other = Vector3.Cross(axis, across);
+            for (int k = 0; k < 3; k++)
+            {
+                float u = k * Mathf.PI * 2 / 3;
+                var round = across * Mathf.Cos(u) + other * Mathf.Sin(u);
+                points[f * 6 + k] = foot + round * 0.07f;
+                points[f * 6 + 3 + k] = top + round * R(0.1f, 0.16f); // frayed: each end its own width
+            }
+            for (int k = 0; k < 3; k++)
+            {
+                int a0 = f * 6 + k, a1 = f * 6 + (k + 1) % 3, b0 = a0 + 3, b1 = a1 + 3;
+                (tris[t++], tris[t++], tris[t++]) = (a0, a1, b0); // outward, as Unity winds a front face
+                (tris[t++], tris[t++], tris[t++]) = (a1, b1, b0);
+            }
+            (tris[t++], tris[t++], tris[t++]) = (f * 6 + 3, f * 6 + 4, f * 6 + 5);
+        }
+        var mesh = new Mesh { name = "Fly post tuft", vertices = points, triangles = tris };
+        mesh.RecalculateNormals();
+        var normals = mesh.normals;
+        for (int i = 0; i < normals.Length; i++) normals[i] = (normals[i] + Vector3.down * (0.8f * Mathf.InverseLerp(0.2f, -1, points[i].y))).normalized;
+        mesh.normals = normals;
+        mesh.RecalculateBounds();
+        return mesh;
+    }
     float glinted, lureWakeIn;
 
     /// The blade meeting the sun (or the moon) at the eye: a short bright flash at each beat it turns through, irregular as the spoon is curved,

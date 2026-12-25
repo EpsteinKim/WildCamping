@@ -206,7 +206,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             blades = lerp(blades, Grey(blades) * float3(1.45, 1.35, 0.7), 0.6 * slopes * smoothstep(0.5, 0.36, clumps + (near.a - 0.5) * 0.3));
             looks[0].colour = lerp(looks[0].colour, blades, stand);
         }
-        looks[0].colour = lerp(ByNight(looks[0].colour), looks[0].colour, smoothstep(80, 300, away)); // or it is a billiard table under the moon; far slopes are greyed below
+        looks[0].colour = GRASS_AT_DUSK * lerp(ByNight(looks[0].colour), looks[0].colour, smoothstep(80, 300, away)); // or it is a billiard table under the moon; far slopes are greyed below
     }
     UNITY_BRANCH if (w[1] > 0.01)
     {
@@ -271,6 +271,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         {
             looks[3] = Flat(_Splat3, _Normal3, _Mask3, 3, min(soilLevel, 1), bent, dx, dy);
             looks[3].colour *= _DiffuseRemapScale3.rgb * lerp(0.75, 0.5, saturate((p.y - 8) / 6)); // or patches of gravel in the turf shine like snow
+            looks[3].colour *= 1 - 0.6 * (1 - 0.5 * _Wetness) * smoothstep(0.36, 0.1, looks[3].mask.b); // no sun reaches between pebbles: in their picture the gaps are one stop darker than the stones, and at noon the shore lay there like a photograph. Half of it in the rain, which darkens them by itself
         }
         UNITY_BRANCH if (scree > 0)
         {
@@ -456,8 +457,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
          lerp(1, FloorShare(), saturate(w[1])) * lerp(1, SkyShare(), max(far, crag)) / moonlit; // under the firs, where needles lie
     surface.albedo *= 1 - 0.3 * rain * saturate(w[3]) * saturate((p.y - 6) / 20); // broken stone is rougher than pebbles and drinks more
     // By day stones lie in what the sunlit ground round them throws back (none in the rain), which HDRP does not reckon, and the gaps between them are dark in the colour already: a wall's shade was a black hole in its scree.
-    float stone = (1 - saturate(w[0] + w[1])) * (1 - under) * (1 - far) * ByDay() * (1 - rain) * smoothstep(0.1, 0.3, _SunWay.y); // nor does a sun that has left the ground: in the evening shade scree stood white as at noon
-    surface.ao = lerp(surface.ao, 1, 0.8 * stone); groundGlow *= lerp(1, float3(1.6, 1.5, 1.4), stone);
+    float stone = (1 - saturate(w[0] + w[1])) * (1 - under) * (1 - far) * ByDay() * smoothstep(0.1, 0.3, _SunWay.y); // nor does a sun that has left the ground: in the evening shade scree stood white as at noon
+    surface.ao = lerp(surface.ao, 1, 0.8 * stone * lerp(saturate((p.y - 6) / 20), 0.65, rain)); groundGlow *= lerp(1, float3(1.6, 1.5, 1.4), stone * (1 - rain)); // with all their shade in the rain, pebbles had rims of ink
+    surface.ao *= 1 - 0.55 * (1 - saturate(w[0] + w[1])) * saturate(_Wetness - Wet(p)); // what a cloth keeps dry it also keeps from the sky: dry gravel under the tent lay there like a patch of sun. Not the wood's floor: its boughs' shade is reckoned already
 #endif
 }
 #endif

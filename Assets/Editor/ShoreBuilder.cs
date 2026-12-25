@@ -284,10 +284,10 @@ public static class ShoreBuilder
         return true;
     }
 
-    static Material Stone(string name, Color tint)
+    internal static Material Stone(string name, Color tint, string picture = "Assets/Art/Ground/rock")
     {
         StreamBuilder.finish.Clear();
-        var m = StreamBuilder.StoneSkin(name, "Assets/Art/Ground/rock");
+        var m = StreamBuilder.StoneSkin(name, picture);
         m.SetColor("_BaseColor", tint);
         foreach (var f in StreamBuilder.finish) f();
         StreamBuilder.finish.Clear();

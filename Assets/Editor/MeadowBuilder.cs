@@ -51,7 +51,8 @@ public static class MeadowBuilder
         var parts = AssetDatabase.LoadAssetAtPath<GameObject>(Cover + name + ".fbx").GetComponentsInChildren<MeshFilter>();
         Mesh Level(int l) => parts.First(p => p.name.EndsWith("LOD" + l)).sharedMesh;
         var skin = AssetDatabase.LoadAssetAtPath<GameObject>(World + name + "_look.prefab").GetComponentInChildren<MeshRenderer>().sharedMaterials;
-        return Plant(new[] { Level(1), Level(2), Level(2) }, skin);
+        var far = AssetDatabase.LoadAssetAtPath<GameObject>(Cover + "rocks_far.fbx").GetComponentsInChildren<MeshFilter>().First(p => p.name == name + "_LOD3").sharedMesh; // Tools/make_far_stones.py
+        return Plant(new[] { Level(1), Level(2), far }, skin);
     }
 
     static GroundCover.Plant Plant(Mesh[] lods, Material[] skin)

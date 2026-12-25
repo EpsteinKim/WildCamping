@@ -113,8 +113,19 @@ public class Trees : MonoBehaviour
         }
         var up = data.GetInterpolatedNormal(t.position.x, t.position.z);
         float rise = Mathf.Sqrt(Mathf.Max(0, 1 - up.y * up.y)) / up.y;
-        // A stump's roots run with the slope: sunk as deep as a stone it lost them.
-        return new Pose(at + Vector3.down * (t.widthScale * (t.prototypeIndex == 4 ? 0.03f + 0.15f * rise : 0.4f * rise)), Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, up), 0.8f) * turn);
+        var tilt = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, up), 0.8f);
+        float sunk = t.widthScale * 0.4f * rise;
+        if (t.prototypeIndex == 4) // a stump. As deep as a stone it lost its roots, and by its own middle alone one hung in the air where the ground falls away: down to the lowest ground they reach
+        {
+            sunk = 0;
+            for (int i = 0; i < 8; i++)
+            {
+                var root = Quaternion.Euler(0, 45 * i, 0) * new Vector3(0, 0, 0.75f * t.widthScale);
+                sunk = Mathf.Max(sunk, (tilt * root).y + t.position.y * data.size.y - data.GetInterpolatedHeight(t.position.x + root.x / data.size.x, t.position.z + root.z / data.size.z));
+            }
+            sunk = Mathf.Min(sunk + 0.04f, 0.18f * t.widthScale);
+        }
+        return new Pose(at + Vector3.down * sunk, tilt * turn);
     }
 
     void Place(TreeInstance t, out Vector3 at, out Quaternion turn, out Vector3 scale)

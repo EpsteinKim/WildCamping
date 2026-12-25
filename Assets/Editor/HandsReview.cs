@@ -925,10 +925,10 @@ public static partial class HandsCheck
     {
         LongSize();
         Take(way); Step(1.5f);
-        if (way == Tackle.Fly) for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; Step(0.72f); }
+        if (way == Tackle.Fly) { angler.Hold = true; for (float t = 0; t < 3.5f && !Of<FlyLine>(angler, "cast").Ripe; t += Dt) Step(Dt); angler.Hold = false; } // as the game teaches it: held until the line lies straight behind
         else { angler.Hold = true; Step(1.3f); angler.Hold = false; }
         Step(5);
-        Debug.Log($"LONG {way} thrown {Of<bool>(angler, "thrown")}");
+        Debug.Log($"LONG {way} thrown {Of<bool>(angler, "thrown")}, fly line {(way == Tackle.Fly ? Of<FlyLine>(angler, "cast").Length : 0):0.0} m");
         for (int i = 0; i < 10; i++) { Step(0.1f); Seen(Eyes); }
         angler.Reel = true; Step(0.6f);
         for (int i = 0; i < 20; i++) { Step(0.1f); Seen(Eyes); }

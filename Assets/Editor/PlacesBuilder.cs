@@ -919,6 +919,14 @@ public static class PlacesBuilder
             rest.GetComponent<Renderer>().sharedMaterials = rest.GetComponent<Renderer>().sharedMaterials.Select(m => m.name.Contains("cut") ? Plain("hazel_cut", new Color(0.72f, 0.62f, 0.44f), 0.25f) : Plain("hazel", new Color(0.3f, 0.23f, 0.15f), 0.3f)).ToArray();
         }
         cairns.RemoveAll(c => ways.Values.Any(way => way.Exists(p => (p - c).sqrMagnitude < 1.1f * 1.1f))); // on a way that was laid later
+        // Their foot is a metre and more across: where a way passes closer than that they move aside, or one walks over the stones.
+        for (int pass = 0; pass < 3; pass++)
+            for (int i = 0; i < cairns.Count; i++)
+            {
+                var c = cairns[i];
+                var near = ways.Values.SelectMany(w => w.Zip(w.Skip(1), (a, b) => Vector2.Lerp(a, b, Mathf.Clamp01(Vector2.Dot(c - a, b - a) / Mathf.Max(0.01f, (b - a).sqrMagnitude))))).OrderBy(p => (p - c).sqrMagnitude).First();
+                if ((near - c).magnitude < 1.45f) cairns[i] = near + (c - near).normalized * 1.5f;
+            }
         Heaps(cairns);
         for (int i = 0; i < 80; i++) R(0, 1); // what forty heaps once drew: the hut and all else that follows lies as it did
         log.Write($"| cairns {cairns.Count} ");

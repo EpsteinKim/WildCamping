@@ -772,6 +772,7 @@ public static class CampBuilder
             "mat" => Skin(name, null, new Color(0.09f, 0.115f, 0.125f), 0.22f, weave: new Vector2(9, 9)), // closed foam: the grain of its skin
             "glass" => Glass(),
             "steel" => Skin(name, null, new Color(0.56f, 0.55f, 0.52f), 0.66f, metal: 1),
+            "enamel" => Skin(name, null, new Color(0.76f, 0.73f, 0.64f), 0.72f), // the inside and the rim of the cup
             "porcini" => Skin(name, name, white, 0.35f),
             "bolete" => Skin(name, name, white, 0.5f),
             "flesh" => Skin(name, null, new Color(0.72f, 0.6f, 0.42f), 0.5f),

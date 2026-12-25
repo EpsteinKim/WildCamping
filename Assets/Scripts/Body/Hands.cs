@@ -21,7 +21,7 @@ public class Hands : MonoBehaviour
     Job job;
     Tackle gripped;
     bool fromButt;
-    float crossed = 1, lowered, inAir, neckThick, turnedOver, bow, raised, raisedSpeed, finger, idle, step, strain;
+    float crossed = 1, lowered, inAir, neckThick, turnedOver, slack, bow, raised, raisedSpeed, finger, idle, step, strain;
     readonly HandPose[] freed = { new(), new() }; // how each hand last held something, from the eye and turned with the body
     readonly float[] since = { 1, 1 };            // 0 to 1: it has let go and sinks to the hip
     readonly HandHold[] last = new HandHold[2];
@@ -162,6 +162,7 @@ public class Hands : MonoBehaviour
         if (angler.Slid > 0) for (int f = 1; f < 5; f++) for (int j = 0; j < 3; j++) holding.Bend[f, j] += 12 * angler.Slid / Angler.Slip; // the blank is thinner there than the grip
         if (angler.Exchanging) Exchange(holding, angler.Exchanged);
         lowered = angler.Kneeling ? Mathf.MoveTowards(lowered, angler.Near && angler.Lowers <= 0 ? 0 : 1, dt) : 0;
+        slack = angler.Kneeling ? Mathf.MoveTowards(slack, angler.Opened > 0.9f ? 1 : 0, dt / 0.5f) : 0;
         turnedOver = angler.Carried <= 0 ? 0 : Mathf.MoveTowards(turnedOver, angler.Changed ? 1 : 0, dt / 0.5f);
         if (angler.Carried > 0)
         {
@@ -399,6 +400,25 @@ public class Hands : MonoBehaviour
         to.Rotation = Quaternion.Slerp(to.Rotation, fist.Rotation, t);
         to.Fingers(to, fist, t);
         Open(to, open);
+        Slacken(to, side, t);
+    }
+
+    /// The fish has gone out of it: a hand left in the water goes slack, the forefinger first, and the palm that bore it turns over. It kept the shape of the fish, a claw.
+    void Slacken(HandPose to, int side, float share = 1)
+    {
+        if (slack <= 0) return;
+        for (int f = 0; f < 5; f++)
+        {
+            float t = share * Mathf.SmoothStep(0, 1, 1.4f * slack - 0.1f * f);
+            for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(to.Bend[f, j], HandShape.Loose(f, j, 0) + eased[f], t);
+            to.Splay[f] = Mathf.Lerp(to.Splay[f], 0.3f * apart[f], t);
+        }
+        to.Thumb = Vector3.Slerp(to.Thumb, new Vector3(0.3f, -0.3f, 0.9f), share * slack); // beside the forefinger: held off, the empty hand still seemed to grasp
+        // The way a forearm turns, thumb over the top, however the palm lay.
+        var ahead = to.Rotation * Vector3.forward;
+        float over = Vector3.SignedAngle(to.Rotation * Vector3.down, Vector3.down, ahead) * side;
+        if (over < -90) over += 360;
+        to.Rotation = Quaternion.AngleAxis(Mathf.Clamp(over, 0, 100) * side * share * Mathf.SmoothStep(0, 1, slack), ahead) * to.Rotation;
     }
 
     Vector3 Pole(Vector3 shoulder, Vector3 wrist, int side)
@@ -624,6 +644,7 @@ public class Hands : MonoBehaviour
         to.Thumb = Vector3.Slerp(to.Thumb, new Vector3(0.6f, -0.35f, 0.8f), open);
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(to.Bend[f, j], HandShape.Loose(f, j, 0) + eased[f], open);
         for (int f = 1; f < 5; f++) to.Splay[f] = Mathf.Lerp(to.Splay[f], apart[f], open); // at ease, not spread like a star
+        Slacken(to, side);
     }
 
     /// The skin of a right hand's palm: beside and before the wrist, the last in the web between thumb and forefinger and in the fold under the fingers, and how deep it lies there, millimetres:

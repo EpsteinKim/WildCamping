@@ -675,14 +675,14 @@ def paint_trout(c, p, used, shape):
     grey = c.mean(-1); detail = np.clip(grey / np.maximum(blur(grey, used, 60), .02), .45, 1.9)
     n = ripple(p, 60, 1); fine = ripple(p, 380, 2)
     up = v + n * .035
-    belly, flank, shoulder, back = (np.array(x, np.float32) for x in ((.88, .88, .86), (.70, .71, .69), (.37, .38, .29), (.165, .175, .11)))
+    belly, flank, shoulder, back = (np.array(x, np.float32) for x in ((.88, .88, .87), (.68, .70, .735), (.37, .385, .31), (.165, .175, .11)))
     b = mix(belly[None, None], flank, ramp(up, .12, .42)); b = mix(b, shoulder, ramp(up, .56, .78)); b = mix(b, back, ramp(up, .74, .98))
     b = b * (detail ** .6)[..., None]
     pink = np.exp(-((v - .53 + n * .02) / .115) ** 2) * ramp(y, .05, .12) * (1 - ramp(y, .84, .9)) * (.72 + .2 * fine * .5 + .15 * n)
-    b = mix(b, np.array((.66, .36, .36), np.float32) * (detail ** .6)[..., None], np.clip(pink, 0, 1) * .72)
+    b = mix(b, np.array((.66, .37, .43), np.float32) * (detail ** .6)[..., None], np.clip(pink, 0, 1) * .72)
     # The head keeps the scan: eye, jaw and gill plates are right as they are.
     head = 1 - ramp(y, .15, .215); tint = np.array((1, 1, .9), np.float32)
-    b = mix(b, mix(c * tint, b, .3), head)
+    b = mix(b, mix(c * tint, b, .3), head); rosy = ramp(y, .115, .145) * (1 - ramp(y, .185, .21)) * np.exp(-((v - .50 + .05 * n) / .17) ** 2); b = mix(b, np.array((.66, .27, .29), np.float32) * detail[..., None], rosy * .55)  # the gill cover of a living one is the reddest of all
     # Spots: dense on the back, the dorsal and tail fins, thin out below the lateral line.
     s = dots(p, used, v, fine, 5, .4, lambda q, vq: max(ramp(vq, .4, .85), .8 * ramp(q[1], .87, .90)) * (.35 if q[1] < .19 else 1) * (np.hypot(q[1] - .0706, q[2] - .026) >= .021),
              lambda vq: .0075 if vq < 1.05 else .010, lambda q, vq, u: (.0012 + .0022 * u(0, 1) ** 1.6) * (1.3 if vq > 1.02 or q[1] > .87 else .8 if q[1] < .16 else 1), many=40000, edge=.55)  # small and many, few of them large
@@ -808,9 +808,9 @@ def paint_catfish(c, p, used, shape):
     warp = p + np.stack([ripple(p, 55, k) for k in (21, 22, 23)], -1) * .012; cloud = ripple(warp * np.array((1, .7, 1), np.float32), 95, 24) + .45 * ripple(warp, 260, 25)
     burnt = ramp(p[..., 2] + .45 * (y - .025), .002, .007) * ramp(y, .02, .028) * (1 - ramp(y, .08, .11)) * ramp(c.mean(-1), .26, .40); c = mix(c, np.array((.17, .155, .115), np.float32)[None, None] * np.clip(c.mean(-1) / .45, .7, 1.3)[..., None], burnt * .9)  # the lamp again
     lip = (1 - ramp(y, .05, .10)) * ramp(p[..., 2] + .008 * ripple(p, 70, 29), -.034, -.012); c = mix(c, np.array((.20, .18, .13), np.float32) * np.clip(c.mean(-1) / .5, .6, 1.3)[..., None], lip * .82)  # the lower jaw is dark to its rim, as the back is: pale it was a pig's nose
-    up = v + .035 * ripple(p, 40, 27) + .22 * ramp(y, .34, .46) * (1 - ramp(v, .2, .6)) + .5 * ramp(y, .70, .82); under, low, flank, back = (np.array(x, np.float32) for x in ((.76, .74, .68), (.55, .54, .42), (.34, .335, .21), (.125, .13, .078)))
+    up = v + .035 * ripple(p, 40, 27) + .22 * ramp(y, .34, .46) * (1 - ramp(v, .2, .6)) + .5 * ramp(y, .70, .82); under, low, flank, back = (np.array(x, np.float32) for x in ((.76, .74, .68), (.62, .61, .50), (.40, .395, .26), (.125, .13, .078)))
     b = mix(under[None, None], low, ramp(up, .10, .30)); b = mix(b, flank, ramp(up, .26, .52)); b = mix(b, back, ramp(up, .56, .88)); g = c.mean(-1); detail = np.clip(g / np.maximum(blur(g[..., None], used[..., None].astype(np.float32), 40)[..., 0], .02), .6, 1.6); detail = mix(detail, np.ones_like(detail), scar('catfish', shape, y, p[..., 2]))
-    b = b * np.exp((ripple(p, 1500, 12) + ripple(p, 600, 13)) * .05)[..., None]; b = b * (detail ** .7 * (1 + .20 * np.clip(cloud, -1, 1) * ramp(up, .12, .35)))[..., None]; b = mix(b, mix(c, g[..., None] * np.array((1.03, 1, .88), np.float32), .55), 1 - ramp(y, .10, .22))  # the head as it was photographed, but for the lamp's yellow
+    b = b * np.exp((ripple(p, 1500, 12) + ripple(p, 600, 13)) * .05)[..., None]; b = b * (detail ** .7 * (1 + .10 * np.clip(cloud, -1, 1) * ramp(up, .12, .35)))[..., None]; b = mix(b, mix(c, g[..., None] * np.array((1.03, 1, .88), np.float32), .55), 1 - ramp(y, .10, .22))  # the head as it was photographed, but for the lamp's yellow
     return b, np.zeros(y.shape, np.float32)
 
 def iron(o, w, reach):

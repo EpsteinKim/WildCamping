@@ -854,15 +854,16 @@ public static partial class WalkCheck
     public static void FlyTakeEve() => Takes(18.6f);
     static void Takes(float hour) => New(Tackle.Fly, 0, hour, () =>
     {
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 9; i++)
         {
             Stroked(); Soon(0);
-            if (!Until(() => angler.Pursuit?.State == ChaseState.Near, 12) || !Until(() => angler.Pursuit?.State != ChaseState.Near, 4) || angler.Pursuit == null) continue;
+            if (!Until(() => angler.Pursuit?.State == ChaseState.Near, 12)) continue;
+            Play(0.3f);
             var body = (Fish)Of(angler, "fish"); Debug.Log($"WALK the fish {(body.gameObject.activeInHierarchy ? "drawn" : "NOT drawn")} at {cam.WorldToViewportPoint(body.transform.position)}, {angler.Loop.Water[0] - body.transform.position.y:0.00} m deep, {string.Join(", ", body.GetComponentsInChildren<Renderer>().Select(r => $"{r.name} {r.enabled} {r.bounds.size.magnitude:0.00} m {r.sharedMaterial.shader.name} queue {r.sharedMaterial.renderQueue}"))}");
-            Shot("k1-comes"); if (!Until(() => angler.Pursuit?.State == ChaseState.Taken, 3)) continue;
+            if (!File.Exists($"{folder}/k1-looks.jpg")) Shot("k1-looks"); if (!Until(() => angler.Pursuit?.State == ChaseState.Taken, 3)) continue;
             var at = angler.Loop.Fly; Debug.Log($"WALK taken {(at - player.transform.position).magnitude:0.0} m off at {cam.WorldToViewportPoint(at)}, soft {angler.SoftTake}, {angler.Pursuit.At}");
             if (angler.SoftTake) { Play(3); continue; }
-            Play(0.1f); Shot("k2-tenth"); Play(0.3f); Shot("k3-four"); Play(0.5f); Shot("k4-nine");
+            Play(0.1f); Shot("k2-tenth"); Play(0.3f); Shot("k3-four");
             break;
         }
     });

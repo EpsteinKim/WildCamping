@@ -297,21 +297,20 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
                 }
                 heap.colour *= lerp(0.85, 1, smoothstep(150, 900, away)) * lerp(1, (0.56 + 0.56 * heap.mask.b) * float3(1.08, 1, 0.88), old); // the shade in all the gaps
             }
-            // Frost and feet sort it: by the stride grit, chips and a few slabs, with earth in the gaps. All of one size it was a paved yard.
+            // Splinters of one size, with earth and handfuls of grit in the gaps. The painted slabs among them were a mosaic: what is larger lies there itself (TarnBuilder.Chips).
             float sorted = smoothstep(650, 850, p.y) * (1 - smoothstep(25, 70, away));
             UNITY_BRANCH if (sorted > 0)
             {
-                float lot = Spots(p.xz, 2.1, pixel) * 0.6 + Spots(p.zx, 0.7, pixel) * 0.4, other = Spots(p.zx + 31, 1.4, pixel);
-                Look base = Mix(stones, heap, fan), grit = Scree(0, bent.xz * 3.1, dx.xz * 3.1, dy.xz * 3.1), slab = Scree(0, bent.zx / 2.6, dx.zx / 2.6, dy.zx / 2.6);
-                slab.slope = slab.slope.zyx;
-                base = Mix(base, grit, sorted * smoothstep(0.5, 0.6, lot + (0.5 - base.mask.b) * 0.3));
-                base = Mix(base, slab, sorted * smoothstep(0.62, 0.68, slab.mask.b * 0.55 + other * 0.5));
-                base.colour = lerp(base.colour, float3(0.62, 0.5, 0.38) * (0.6 + 0.5 * grit.mask.b), sorted * smoothstep(0.42, 0.24, base.mask.b + (0.5 - near.b) * 0.3));
+                float lot = Spots(p.xz, 2.1, pixel) * 0.6 + Spots(p.zx, 0.7, pixel) * 0.4;
+                Look base = Mix(stones, heap, fan), grit = Scree(0, bent.xz * 3.1, dx.xz * 3.1, dy.xz * 3.1);
+                base = Mix(base, grit, sorted * smoothstep(0.6, 0.7, lot + (0.5 - base.mask.b) * 0.3));
+                base.colour = lerp(base.colour, float3(0.56, 0.49, 0.4) * (0.6 + 0.5 * grit.mask.b), sorted * smoothstep(0.32, 0.14, base.mask.b + (0.5 - near.b) * 0.3));
                 stones = heap = base;
             }
             stones.colour = lerp(stones.colour, heap.colour, fan) * float3(0.158, 0.146, 0.13) * (0.4 + 0.5 * near.a + 0.7 * Cloud(q.yx / 43).g) * lerp(0.6, 1.4, shape.g) * lerp(1, 0.6 * lerp(0.68, 1.1, coarse), old); // fine and dark under the wall, where it is damp
             // In the sun a fan is nearly as pale as the wall it came from; darker it was a stain. Without the sun, under cloud and towards evening, it lies in the same shade as the grass: it stood there white and lilac, as bright as at noon.
-            stones.colour *= lerp(1, lerp(float3(0.56, 0.6, 0.52), 1.4, _LightNet), smoothstep(40, 120, away) * old) * lerp(runs, float3(0.55, 0.51, 0.43), level);
+            stones.colour *= lerp(1, lerp(float3(0.56, 0.6, 0.52), 2.3, _LightNet), smoothstep(40, 120, away) * old) * lerp(runs, float3(0.55, 0.51, 0.43), level);
+            stones.colour *= lerp(1, float3(0.68, 0.7, 0.62), smoothstep(650, 850, p.y)); // grown over with lichen; what feet keep bare is the pale line in it (Path.hlsl)
             stones.slope = lerp(stones.slope, heap.slope, fan); stones.mask = lerp(stones.mask, heap.mask, fan);
             looks[3] = Mix(looks[3], stones, scree);
         }
@@ -388,6 +387,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         float lies = facing.y + min(0, lie.y - n.y), thin = saturate((0.95 - lies) * 3);
         float rest = snow * 1.5 - 0.35 * k.mask.b - 1.5 * saturate(0.72 - lies) - 3.5 * saturate(0.5 - lies) * saturate((700 - away) / 200) + (near.r - 0.5) * 0.5 ;
         UNITY_BRANCH if (away < 500) rest += Crumbs(_Mask2, q) * thin;
+        // On broken stone it lies in sheets with a border, and only there do stones look out: everywhere at once they were a print on it.
+        UNITY_BRANCH if (p.y > 800 && away < 300) rest += (0.2 * k.mask.b + (Spots(p.xz, 3.1, pixel) * 0.65 + Spots(p.zx, 0.9, pixel) * 0.35 - 0.5) * 1.5) * saturate(w[3] * 2) * smoothstep(300, 150, away);
         float white = smoothstep(0.22, 0.46, rest);
         UNITY_BRANCH if (white > 0.01)
         {

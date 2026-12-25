@@ -69,7 +69,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 fines = Grey(grit.colour) * (0.5 + 0.9 * grit.mask.b) * lerp(float3(1.16, 1, 0.74), float3(1.06, 1, 0.9), _Wetness) * lerp(0.8, 1.9, smoothstep(0.35, 0.75, trod));
     worn = lerp(lerp(worn, fines, fill * (1 - height)), worn * 0.55, (1 - height) * (1 - fill) * smoothstep(0.62, 0.35, trod) * smoothstep(0.6, 0.25, stones.mask.b));
     // Up there it is grit and dust of the brown rock it lies on, with every splinter to be seen: blended into one grey it was cement.
-    float3 dust = Grey(grit.colour) * (0.3 + 1.5 * grit.mask.b) * lerp(1.1, 1.6, Cloud(p.xz / 5.3).b) * lerp(2.2, 1, ByDay()) * float3(1.08, 0.98, 0.86); // paler by lamp, which shows no more of it than its brightness
+    float3 dust = Grey(grit.colour) * (0.3 + 1.5 * grit.mask.b) * lerp(1.7, 2.2, Cloud(p.xz / 5.3).b) * lerp(1.5, 1, ByDay()) * float3(1.08, 0.98, 0.86); // paler by lamp, which shows no more of it than its brightness
     worn = lerp(worn, lerp(stones.colour * float3(1, 0.93, 0.82), dust, smoothstep(0.1, -0.1, stones.mask.b - (0.1 + 0.4 * trod))), height);
     worn = lerp(worn, float3(0.4, 0.41, 0.43) * (0.6 + 0.6 * grit.mask.b), input.color.b * smoothstep(0.75, 0.45, stones.mask.b));
     float3 slope = lerp(stones.slope, grit.slope * 0.7, fill);

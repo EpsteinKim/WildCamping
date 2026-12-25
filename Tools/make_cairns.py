@@ -47,7 +47,7 @@ def light(c): return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.
 def file(c): c = np.clip(c, 0, 1); return np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
 def half(a): return (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4
 own, bumps2 = half(light(pixels(art + '/Cover/rock_moss_set_02_d.jpg'))), half(pixels(art + '/Cover/rock_moss_set_02_n.jpg'))
-grey = own.mean(2, keepdims=True); tone_ = grey / grey.mean(); stone = tone_ ** 1.35 * (own / grey / (own / grey).mean((0, 1))) ** 2.2 * np.array((.205, .182, .152), np.float32)
+grey = own.mean(2, keepdims=True); tone_ = grey / grey.mean(); stone = tone_ ** 1.35 * (own / grey / (own / grey).mean((0, 1))) ** 2.2 * np.array((.155, .139, .115), np.float32)
 quartz = (tone_ ** .8 * .56) * np.array((1, .97, .9), np.float32) * (.75 + .25 * own / grey)
 def wide(name, a):
     j = bpy.data.images.new(name, 2 * SIDE, SIDE); j.pixels.foreach_set(np.dstack([np.clip(a, 0, 1), np.ones((SIDE, 2 * SIDE), np.float32)]).astype(np.float32).ravel()); j.file_format = 'JPEG'; j.filepath_raw = f'{out}/{name}'; j.save(quality=92)
@@ -131,6 +131,14 @@ for n, rings in enumerate(RINGS):
     print('CAIRN', n, len(laid), 'stones', [len(o.data.polygons) for o in lods], [round(x, 2) for x in lods[0].dimensions])
     bpy.ops.export_scene.fbx(filepath=f'{out}/waymark_{n}.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False)
     for o in lods: o.location.x = 1.3 * n - 2; o.hide_render = not o.name.endswith('LOD0')
+
+# Loose splinters beside a path, of the same rock (TarnBuilder.Chips joins them by the hundred).
+for n, i in enumerate((1, 4, 2, 3)):
+    m = flats[i].copy(); m.transform(Matrix.Diagonal((1.15, .9, (.5, .62, .4, .55)[n], 1))); bpy.ops.object.select_all(action='DESELECT')
+    for level, faces in enumerate((90, 32, 10)):
+        t = thin(m, faces); dressed(t, False); t.materials.clear(); t.materials.append(bpy.data.materials['heap']); t.polygons.foreach_set('use_smooth', [True] * len(t.polygons)); t.set_sharp_from_angle(angle=(.6, .3, .15)[level])
+        o = bpy.data.objects.new(f'chip_{n}_LOD{level}', t); scene.collection.objects.link(o); o.select_set(True); o.hide_render = True
+    bpy.ops.export_scene.fbx(filepath=f'{out}/chip_{n}.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False)
 
 # One pale stone each, worn round by the brook, its foot at z 0, to lie half a hand deep in the ground: it catches the moon.
 def worn(m):

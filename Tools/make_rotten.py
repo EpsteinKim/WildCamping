@@ -82,19 +82,33 @@ def sliver(k, lo, hi, span, long, thick, co=co):
 def tidy(o):
     b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.dissolve_degenerate(b, dist=.0005, edges=b.edges[:]); bmesh.ops.triangulate(b, faces=b.faces[:]); bmesh.ops.recalc_face_normals(b, faces=b.faces[:])
     bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS'); b.to_mesh(o.data); b.free(); o.data.set_sharp_from_angle(angle=math.radians(35)); return o
-slivers = [sliver(k, *how) for k, how in enumerate(((-.75, -.1, 1, 1.1, 1.1), (-.2, .5, .8, .95, .9), (.25, .85, .9, .75, 1)))] + [sliver(3, -.7, .75, 1.1, 1.15, .8, whole - face * .006)]   # the last is bark alone
+slivers = [sliver(k, *how) for k, how in enumerate(((-.75, -.1, 1, 1.1, 1.1), (-.2, .5, .8, .95, .9), (.25, .85, .9, .75, 1)))] + [sliver(3, -.7, .75, 1.1, 1.15, 1.7, whole - face * .006)]   # the last is bark alone
 # What the rot has left of the rest: cubes, most of them close by, the largest first.
 rng = np.random.default_rng(8); v, f, uv = [], [], []; pic = bpy.data.images.load(f'{kit.out}/rotten_heart_d.jpg'); pic = np.array(pic.pixels[:]).reshape(1024, 1024, 4)[20:-60, 20:450]
 red = np.argwhere(pic[..., 0] > 1.4 * pic[..., 2]) + 20   # most crumbs are of the red wood
 for big in np.sort(rng.gamma(4, .0021, 420))[::-1]:
-    c = np.array(np.meshgrid(*[(-1, 1)] * 3, indexing='ij')).reshape(3, -1).T * big * rng.uniform(.6, 1, 3) * .5 * rng.uniform(.7, 1.25, (8, 3)); q = Matrix.Rotation(rng.uniform(0, 6.3), 3, 'Z') @ Matrix.Rotation(rng.normal(0, .35), 3, 'X') @ Matrix.Rotation(rng.normal(0, .35), 3, 'Y')
+    c = np.array(np.meshgrid(*[(-1, 1)] * 3, indexing='ij')).reshape(3, -1).T * big * rng.uniform((.5, .7, .4), (.9, 2.4, .8)) * .5 * rng.uniform(.7, 1.25, (8, 3)); q = Matrix.Rotation(rng.uniform(0, 6.3), 3, 'Z') @ Matrix.Rotation(rng.normal(0, .35), 3, 'X') @ Matrix.Rotation(rng.normal(0, .35), 3, 'Y')
     c = c @ np.array(q).T + (*(rng.standard_normal(2) * (.09, .15)), big * .3); u0 = red[rng.integers(len(red))][::-1] / 1024 if rng.random() < .7 else rng.uniform((.03, 0), (.42, 1)); n = len(v); v += c.tolist()
     for side in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)): f.append([n + i for i in side]); uv += [(u0 + np.array(s) * big / .4).tolist() for s in ((0, 0), (1, 0), (1, 1), (0, 1))]
-def crumbs(n):
-    m = bpy.data.meshes.new('crumbs'); m.from_pydata(v[:8 * n], [], f[:6 * n]); m.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array(uv[:24 * n]).ravel()); m.materials.append(material('split'))
+def dust(cell):
+    """The mulch they lie in, a low ragged heap that sinks into the ground at its rim: on the bare white shingle they were charcoal on a cloth. Every cell shows a crumb of its own."""
+    own = np.random.default_rng(3); nx, ny = int(.62 / cell), int(.96 / cell); high = np.empty((ny + 1, nx + 1)); at = np.empty((ny + 1, nx + 1, 3))
+    for j in range(ny + 1):
+        for i in range(nx + 1):
+            x, y = (i / nx - .5) * .62 + own.normal(0, cell * .2), (j / ny - .5) * .96 + own.normal(0, cell * .2); r = math.hypot(x / .27, y / .43)
+            z = .05 * (1 - r) + .03 * perlin.noise(Vector((x * 9, y * 9, 2))) + .014 * perlin.noise(Vector((x * 31, y * 31, 4))); high[j, i] = z = max(-.03, min(z, .03)); at[j, i] = x, y, z + (own.normal(0, .0035) if z > 0 else 0)
+    v = at.reshape(-1, 3).tolist(); f, uv = [], []
+    for j in range(ny):
+        for i in range(nx):
+            if high[j:j + 2, i:i + 2].max() < -.012: continue
+            n = j * (nx + 1) + i; u0 = red[own.integers(len(red))][::-1] / 1024; f.append((n, n + 1, n + nx + 2, n + nx + 1)); uv += [(u0 + np.array(s) * min(cell, .03) / .4).tolist() for s in ((0, 0), (1, 0), (1, 1), (0, 1))]
+    return v, f, uv
+def crumbs(n, cell):
+    dv, df, duv = dust(cell); k = 8 * n
+    m = bpy.data.meshes.new('crumbs'); m.from_pydata(v[:k] + dv, [], f[:6 * n] + [[k + i for i in q] for q in df]); m.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array(uv[:24 * n] + duv).ravel()); m.materials.append(material('split'))
     o = bpy.data.objects.new('crumbs', m); scene.collection.objects.link(o); return tidy(o)
 made = distances('rotten', o, (5000, 900, 180))
-folder = kit.out; kit.out = os.path.abspath(folder + '/../Places'); splinters = [export(f'sliver_{k}', [tidy(thinned(s, f'sliver_{k}', n)) for n in (1400, 460, 160)]) for k, s in enumerate(slivers)] + [export('crumbs', [crumbs(n) for n in (420, 130, 30)])]; [bpy.data.objects.remove(s) for s in slivers]; kit.out = folder
+folder = kit.out; kit.out = os.path.abspath(folder + '/../Places'); splinters = [export(f'sliver_{k}', [tidy(thinned(s, f'sliver_{k}', n)) for n in (1400, 460, 160)]) for k, s in enumerate(slivers)] + [export('crumbs', [crumbs(*n) for n in ((420, .016), (130, .03), (30, .07))])]; [bpy.data.objects.remove(s) for s in slivers]; kit.out = folder
 if 'look' in args:
     for k, x in enumerate(splinters): x.location = (-.32, -.36 + .24 * k, -.1) if k < 4 else (-.3, 0, -.12)
     m = material('dead_tree_trunk'); m.use_nodes = True; nt = m.node_tree; p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); p.inputs['Roughness'].default_value = .85

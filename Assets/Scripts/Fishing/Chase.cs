@@ -16,6 +16,9 @@ public class Chase
 
     public Vector3 At { get; private set; }
     public Vector3 Velocity { get; private set; }
+    /// Level, where a fish that has the lure turns off to: away from the angler and aside, set when it takes (Angler.Took, the same way
+    /// the rod is pulled). Zero: on the way it came.
+    public Vector3 Away;
     public ChaseState State { get; private set; }
     /// Seconds since the take.
     public float Since { get; private set; }
@@ -133,8 +136,10 @@ public class Chase
                 break;
             case ChaseState.Taken:
                 Since += h;
-                // Down again with it, or aside.
-                Velocity = Vector3.Lerp(Velocity, new Vector3(last.x * 0.35f, fly ? -0.3f : -0.15f, last.z * 0.35f), 1 - Mathf.Exp(-5 * h));
+                // Down again with it, or aside. A trout that has a lure turns off within 0.2 s, aside and down away from the pull: on the way
+                // it came, after the lure, it swam on to the angler and the line hung from the tip as if the fish were at the feet.
+                var off = !fly && Away != Vector3.zero ? Away : last;
+                Velocity = Vector3.Lerp(Velocity, new Vector3(off.x * 0.35f, fly ? -0.3f : -0.15f, off.z * 0.35f), 1 - Mathf.Exp((!fly && Away != Vector3.zero ? -15 : -5) * h));
                 if (timer < 0) Leave();
                 return;
         }

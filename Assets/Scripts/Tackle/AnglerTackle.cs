@@ -754,6 +754,7 @@ public partial class Angler
             var along = Sim.Line[1] - Sim.Line[0]; along.y = 0;
             along = along.sqrMagnitude > 1e-4f ? along.normalized : transform.forward;
             takeWay = (along * 0.5f + Vector3.Cross(Vector3.up, along) * (Random.value < 0.5f ? 0.6f : -0.6f) + Vector3.down * 0.65f).normalized;
+            chase.Away = new Vector3(takeWay.x, 0, takeWay.z).normalized; // the fish goes where it pulls the rod
             bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 6;
             Did?.Invoke(TackleSound.Take, lure.position);
             if (jigging) Hint.Say("툭! 왼쪽 버튼으로 채세요"); // jigged, the take comes on the fall: a tick through the rod

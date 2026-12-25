@@ -133,6 +133,12 @@ public static class CampLifeBuilder
             var foot = CampBuilder.OnGround(hearth + way * along + Vector3.Cross(Vector3.up, way) * aside);
             stone.SetPositionAndRotation(foot, Quaternion.AngleAxis(lean, Vector3.Cross(Vector3.up, way)) * Quaternion.Euler(0, yaw, 0));
             stone.position += Vector3.up * (foot.y + low - mesh.sharedMesh.vertices.Min(v => mesh.transform.TransformPoint(v).y));
+            if (wide > 0.3f) return;
+            // The small ones never need the look of a boulder seen from beside it.
+            var group = stone.GetComponentInChildren<LODGroup>();
+            var looks = group.GetLODs();
+            foreach (var r in looks[0].renderers) r.enabled = false;
+            group.SetLODs(looks.Skip(1).ToArray());
         }
 
         var pot = Named("camp_pot").gameObject.AddComponent<Pot>();
@@ -187,6 +193,7 @@ public static class CampLifeBuilder
         flask.flask = Of(camp, CampBuilder.Model("thermos")); // the same prefab as the one that stands there, so it keeps its collider
         foreach (var c in flask.flask.GetComponentsInChildren<Collider>()) c.enabled = false;
         flask.cup = Of(camp, Bare("cup"));
+        Of(camp, Bare("cup")).SetPositionAndRotation(CampBuilder.OnGround(hearth + new Vector3(0.12f, 0, -1.12f)), Quaternion.Euler(0, 40, 0)); // another, left by the seat
         flask.stream = Stream("Poured tea");
         flask.tea = Of(flask.cup, Bare("broth")).GetComponentInChildren<Renderer>();
         flask.steam = CampBuilder.Particles("Cup steam", camp, 1.5f, 0.3f, 0.025f, 0.13f, 0.015f);

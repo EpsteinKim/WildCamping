@@ -61,20 +61,27 @@ public static class StoneBuilder
         }
 
         // Until then it leans on the outside of the ring: the near edge on the ground, as close as the ring lets it.
-        way = Quaternion.Euler(0, Aside, 0) * Vector3.forward;
-        var leaning = Quaternion.LookRotation(-way) * Quaternion.Euler(-Lean, 0, 0);
-        var lies = Vector3.zero;
-        float away = 0.6f;
-        for (; away < 1.1f; away += 0.01f)
+        float away = LeanOnRing(slab, Aside, Lean, HotStone.Wide, HotStone.Deep, HotStone.Thick);
+        // So does the pot's lid, put aside by whoever last looked into it.
+        LeanOnRing(GameObject.Find("camp_lid").transform, 5, 50, 0.2f, 0.212f, 0.002f);
+        float LeanOnRing(Transform what, float aside, float lean, float wide, float deep, float thick)
         {
-            lies = hearth + way * away;
-            // The lowest edge touches the ground.
-            float rise = float.MinValue;
-            for (int i = -2; i <= 2; i++) { var edge = lies + leaning * new Vector3(i * 0.11f, -HotStone.Thick, -HotStone.Deep / 2 + 0.02f); rise = Mathf.Max(rise, CampBuilder.OnGround(edge).y - edge.y); }
-            lies.y += rise - 0.006f;
-            if (!ring.Any(v => { var p = Quaternion.Inverse(leaning) * (v - lies); return Mathf.Abs(p.x) < HotStone.Wide / 2 && Mathf.Abs(p.z) < HotStone.Deep / 2 && p.y > -HotStone.Thick + 0.003f; })) break;
+            var way = Quaternion.Euler(0, aside, 0) * Vector3.forward;
+            var leaning = Quaternion.LookRotation(-way) * Quaternion.Euler(-lean, 0, 0);
+            var lies = Vector3.zero;
+            float away = 0.6f;
+            for (; away < 1.1f; away += 0.01f)
+            {
+                lies = hearth + way * away;
+                // The lowest edge touches the ground.
+                float rise = float.MinValue;
+                for (int i = -2; i <= 2; i++) { var edge = lies + leaning * new Vector3(i * wide / 4, -thick, -deep / 2 + 0.02f); rise = Mathf.Max(rise, CampBuilder.OnGround(edge).y - edge.y); }
+                lies.y += rise - 0.006f;
+                if (!ring.Any(v => { var p = Quaternion.Inverse(leaning) * (v - lies); return Mathf.Abs(p.x) < wide / 2 && Mathf.Abs(p.z) < deep / 2 && p.y > -thick + 0.003f; })) break;
+            }
+            what.SetPositionAndRotation(lies, leaning);
+            return away;
         }
-        slab.SetPositionAndRotation(lies, leaning);
 
         // Coals raked under it.
         var embers = ((GameObject)PrefabUtility.InstantiatePrefab(CampBuilder.Model("coals"))).transform;

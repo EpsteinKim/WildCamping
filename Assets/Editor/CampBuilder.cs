@@ -411,7 +411,7 @@ public static class CampBuilder
         }
         var heap = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
         heap.CombineMeshes(laid.ToArray(), true, true);
-        heap.colors = laid.SelectMany(c => { float tone = R(0.35f, 0.45f); return Enumerable.Repeat(new Color(tone, 0, 0, 0), c.mesh.vertexCount); }).ToArray(); // red, for WetBed.hlsl: as dark as Ground.hlsl makes the picture
+        heap.colors = laid.SelectMany(c => { float tone = R(0.27f, 0.44f); return Enumerable.Repeat(new Color(tone, 0, 0, 0), c.mesh.vertexCount); }).ToArray(); // red, for WetBed.hlsl: as dark as Ground.hlsl makes the picture
         var group = new GameObject("camp_strewn", typeof(LODGroup)).GetComponent<LODGroup>();
         group.transform.SetParent(camp);
         var mesh = Kept(heap, "strewn");
@@ -656,7 +656,20 @@ public static class CampBuilder
         block.name = "Chopping block";
         block.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Block;
         Model("chips", false); // nobody trips over them
-        Prop("chips", 2.7f, -30, 0, -0.012f); // the shingle stands a little above the ground's own height
+        var chips = Prop("chips", 2.7f, -30, 0, -0.012f); // the shingle stands a little above the ground's own height
+        // Pieces lie where they fell, each on its broadest face. Without colliders: who chops walks here.
+        foreach (var (shape, x, z, yaw) in new[] { (0, -0.62f, 0.12f, 25), (2, -0.42f, 0.5f, 118), (1, 0.12f, 0.66f, -20) })
+        {
+            var piece = ((GameObject)PrefabUtility.InstantiatePrefab(Model("split_" + shape))).transform;
+            Object.DestroyImmediate(piece.GetComponent<Collider>());
+            var mesh = piece.GetComponentInChildren<MeshFilter>();
+            var points = mesh.sharedMesh.vertices.Select(mesh.transform.TransformPoint).ToArray();
+            float Rests(float roll) => points.Average(p => (Quaternion.Euler(0, 0, roll) * p).y) - points.Min(p => (Quaternion.Euler(0, 0, roll) * p).y);
+            var at = OnGround(chips.position + new Vector3(x, 0, z));
+            var lies = Tilt(at, yaw, 1) * Quaternion.Euler(0, 0, Enumerable.Range(0, 36).Select(k => k * 10f).OrderBy(Rests).First());
+            piece.SetPositionAndRotation(at + Vector3.up * (0.006f - points.Min(p => (lies * p).y)), lies);
+            piece.SetParent(chips, true);
+        }
         var hatchet = ((GameObject)PrefabUtility.InstantiatePrefab(Model("hatchet"))).transform;
         hatchet.SetParent(camp);
         hatchet.localScale = Vector3.one * 1.35f; // the scan is of a very small one

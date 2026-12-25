@@ -211,7 +211,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 rings = 0;
     Rings_float(p, rings);
 #ifndef WARM
-    rings *= (1 - smoothstep(0.3, 0.7, broken)) * smoothstep(0.75, 0.95, n.y); // a drop leaves no ring on white water, nor on what falls
+    rings *= (1 - smoothstep(0.3, 0.7, broken)) * smoothstep(0.75, 0.95, n.y) * lerp(1, 2, saturate(_Rain.x * 2) * smoothstep(1.2, 0.5, speed)); // a drop leaves no ring on white water, nor on what falls
 #endif
     // A fish's ring no steeper than a real one (slope 0.3 once the 0.6 below is applied): steeper, it mirrored the dark under the horizon, a black record,
     // and at 0.45 its bent view of the bed reached the brown gravel out of the water, brown bands inside the ring.
@@ -305,10 +305,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     path = pool ? min(path + 0.25, 3) : min(path, 0.1); // over the lip there is nothing close behind the film
     float3 clear = exp(-path * float3(0.95, 0.17, 0.17)), depths = float3(0.022, 0.16, 0.19); // fine silica in it scatters blue
 #else
+    // The first hand's depth at the edge stays clear enough to show its stones: opaque to the brim, the pool was a brown board.
     // Down with the light and up again to the eye, which water bends steeply: along the straight look a hand's depth was dyed like two metres.
     // From photographs of granite brooks: red goes first, and what leaves give to the water takes the blue, so it is clear to the knee and bottle green in the plunge pool, never turquoise.
     float dyed = deep * (1 + 1 / sqrt(1 - (1 - V.y * V.y) / 1.77));
-    float3 clear = exp(-dyed * (float3(0.33, 0.15, 0.21) + silt * float3(2.3, 2.9, 4))), depths = lerp(float3(0.013, 0.02, 0.013), float3(0.062, 0.052, 0.027), saturate(_Brook.w * 1.4));
+    float3 clear = exp(-dyed * (float3(0.33, 0.15, 0.21) + silt * smoothstep(0, 0.14, deep) * float3(2.3, 2.9, 4))), depths = lerp(float3(0.013, 0.02, 0.013), float3(0.062, 0.052, 0.027), saturate(_Brook.w * 1.4));
 #endif
 
     // Foam: strings and patches torn from what breaks, and a thin seam where quick water meets a stone.
@@ -371,12 +372,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
             float falls = smoothstep(0.7, 0.98, broken);
             foam = lerp(foam, 1, falls * lerp(0.3, 0.95, smoothstep(0.35, 0.6, lerp(rafts.z, bubbles.w, 0.8 * near)))); thick = max(thick, 0.8 * falls * bubbles.w); // bubbles too: of the rafts alone every wave at the foot was milky glass
             // Down a drop it is torn into strands some hand's breadths long, opaque, with the dark rock between them (photographs): by the pattern of the run above it was a sheet of plastic hung over the stones.
-            drops = smoothstep(0.35, 0.6, 1 - n.y) * saturate(white * 3); // from 50 degrees on: over a riffle they lay like silk
+            drops = smoothstep(lerp(0.35, 0.2, falls), lerp(0.6, 0.42, falls), 1 - n.y) * saturate(white * 3); // from 50 degrees on, between two boulders from 37: over a riffle they lay like silk, and without them the jet of a step wore the clots of a pool
             UNITY_BRANCH if (drops > 0)
             {
                 float2 hangs = float2(uv.x, p.y);
                 float strand = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, hangs * float2(3.7, 0.5) + float2(0, time * 1.2)).z
-                    + (SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, hangs * float2(9, 2) + float2(0.4, time * 2.6)).z - 0.5) * near + (bubbles.w - 0.5) * 0.5 * near;
+                    + (SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, hangs * float2(11, 1.3) + float2(0.4, time * 2.6)).z - 0.5) * near + (bubbles.w - 0.5) * 0.5 * near;
                 strand = smoothstep(0.34, 0.58, strand);
                 foam = lerp(foam, lerp(0.35, 1, strand) * smoothstep(0, 0.015, skin), drops);
                 thick = lerp(thick, strand, drops);

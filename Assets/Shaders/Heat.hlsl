@@ -537,11 +537,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Counted from what the cook's eye sees (the upper half of the round only): from both outlines in, where the flank turns away from the eye.
     // At a third of the side below a gold rim of a tenth of the fish's breadth along each outline, at two thirds a quarter with the first brown
     // spots in it, at the turn as above (a front climbing from the belly by the bounds lay under the edge, out of sight: a third looked raw).
-    // Fusiform: a tenth of the breadth in from the outline is where the flank turns 0.86 to the eye, a quarter 0.97. The picture runs ahead
-    // of the sim's state there; the cooking, its times and its words do not.
-    float nv = abs(dot(normalize(input.tangentToWorld[2]), V));
-    float rimAt = hotDone < 0.25 ? lerp(0.5, 0.86, hotDone / 0.25) : hotDone < 0.5 ? lerp(0.86, 0.97, (hotDone - 0.25) / 0.25) : lerp(0.97, 0.988, saturate((hotDone - 0.5) / 0.25));
-    float rimSeen = whole * (1 - onStone) * (1 - finny) * step(0.02, hotDone) * smoothstep(rimAt + 0.008, rimAt - 0.012, nv + (mottle - 0.5) * 0.02) * (1 - smoothstep(0.3, 0.7, flank.y));
+    // Fusiform: a tenth of the breadth in from the outline the flank has turned to 0.51 of the way towards back or belly (its normal across the
+    // fish, y), a quarter 0.25, a third 0.15. Counted on the fish, not on the view: the cook looks at it aslant, and by the view the whole flank
+    // was rim. The picture runs ahead of the sim's state there; the cooking, its times and its words do not.
+    float rimAt = hotDone < 0.25 ? lerp(0.9, 0.51, hotDone / 0.25) : hotDone < 0.5 ? lerp(0.51, 0.25, (hotDone - 0.25) / 0.25) : lerp(0.25, 0.15, saturate((hotDone - 0.5) / 0.25));
+    float rimSeen = whole * (1 - onStone) * (1 - finny) * step(0.02, hotDone) * smoothstep(rimAt - 0.03, rimAt + 0.02, abs(side.y) + (mottle - 0.5) * 0.05) * (1 - smoothstep(0.3, 0.7, flank.y));
     colour = lerp(colour, float3(0.40, 0.25, 0.095) * (0.8 + 0.4 * lum) * clamp(pow(own, 1.2), 0.5, 1.5), rimSeen * 0.8);
     colour = lerp(colour, float3(0.12, 0.06, 0.02) * clamp(pow(own, 1.2), 0.5, 1.5), rimSeen * smoothstep(0.4, 0.6, hotDone) * smoothstep(0.62, 0.74, Grain(p * _Low.w * 14 + 3)) * 0.8); // brown spots in it from two thirds
     climb = max(climb, rimSeen);

@@ -76,7 +76,7 @@ void Borne(inout SurfaceData surfaceData, inout BuiltinData builtinData)
     surfaceData.baseColor *= 1 - _Dim;
     surfaceData.perceptualSmoothness *= saturate((0.85 - _Dim) / 0.85);
     if (_HeatProbe > 0.5) surfaceData.baseColor = 0;
-    if (_HeatProbe > 1.5) surfaceData.metallic = 1; // no colour and all metal: no mirror at all
+    if (_HeatProbe > 1.5) { surfaceData.metallic = 1; surfaceData.specularColor = 0; } // no colour and all metal: no mirror at all
     if (_HeatProbe > 2.5) builtinData.bakeDiffuseLighting = 0;
     if (_HeatProbe > 3.5) { surfaceData.coatMask = 0; surfaceData.transmissionMask = 0; builtinData.emissiveColor = 0; }
 }
@@ -662,6 +662,15 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     builtinData.bakeDiffuseLighting *= min(surfaceData.baseColor / max(skin, 0.02), 3); // at most three times: over the black pupil the cooked eye's sky light came out forty times, a lamp by night
     // A little cool light of the night sky on its upper side, so that by the fire raw silver stays cooler than golden brown.
     builtinData.bakeDiffuseLighting += whole * surfaceData.baseColor * float3(0.45, 0.58, 1.0) * 0.1 * saturate(surfaceData.normalWS.y * 0.6 + 0.4) / GetCurrentExposureMultiplier();
+    // A crust about to burn is dry and porous: it mirrors the flames less than any smooth skin (F0 0.04 at least in the metallic way). By night
+    // two thirds of what one saw of it was that mirror, however dull (GrillCheck.ProbeNight), so its mirror is given as a colour of its own.
+    if (nearBurnt > 0.001)
+    {
+        float3 mirror = lerp(0.04, surfaceData.baseColor, surfaceData.metallic);
+        surfaceData.baseColor *= 1 - surfaceData.metallic;
+        surfaceData.specularColor = lerp(mirror, 0.008, nearBurnt);
+        surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR;
+    }
     Borne(surfaceData, builtinData);
 #endif
 }

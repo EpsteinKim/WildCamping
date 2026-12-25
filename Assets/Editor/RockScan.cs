@@ -465,6 +465,20 @@ public static class RockScan
                 Debug.Log($"SKY {clock}: rain {sky.Rain:0.00}, puddles {sky.Puddles:0.00}, muddy {muddy:0.00}, flow {flow:0.00}");
                 continue;
             }
+            if (w[0] == "set") { Shader.SetGlobalFloat(w[1], N(w[2])); continue; }
+            if (w[0] == "float") // metres right of the brook's middle, along it: the game's float where the game knows the water
+            {
+                Vector3 rides = Along(new Vector3(N(w[1]), 0, N(w[2])));
+                rides.y = Brook.Level(rides);
+                foreach (var (up, size, paint) in new[] { (-0.012f, new Vector3(0.05f, 0.075f, 0.05f), Color.white), (0.012f, new Vector3(0.049f, 0.06f, 0.049f), new Color(1, 0.25f, 0.02f)), (0.08f, new Vector3(0.012f, 0.09f, 0.012f), new Color(1, 0.25f, 0.02f)) })
+                {
+                    var piece = GameObject.CreatePrimitive(PrimitiveType.Sphere).transform;
+                    (piece.position, piece.localScale) = (rides + Vector3.up * up, size);
+                    piece.GetComponent<Renderer>().material = new Material(Shader.Find("HDRP/Lit")) { color = paint };
+                }
+                Debug.Log($"FLOAT at {rides}, ground {Ground(rides):0.00}");
+                continue;
+            }
             if (w[0] == "hide") // "Ground" or what a renderer is called: which of the surfaces is it that looks wrong
             {
                 if (w[1] == "Ground") ground.drawHeightmap = false;

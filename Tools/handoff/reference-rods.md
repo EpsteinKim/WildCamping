@@ -52,6 +52,7 @@ Not found: first person with a float rod and a spinning reel (searched again 202
 - The line leaves the tip in a slant down to the water, away from the angler; one sees it part from the rod.
 - The rod hand at the lower right, butt along the forearm; the reel under the rod at the lower right third, its spool and bail whole in view; the winding hand comes in from the lower left to the crank, wrist and fingers seen, the whole hand in the picture.
 - The winding hand close (45.3 to 47 s, one turn in 0.7 s): palm down, its back to the eye, forefinger bent over the knob and thumb along its near side, no hole between them; the other fingers folded under. The arm of the crank comes out at the fingertips and some 5 cm of it are seen between them and the reel, black and thick; even at the top of the turn a third of a palm lies between the two hands.
+- Measures of a 2500 reel (2026-12-25): crank from axle to knob 50 mm (Daiwa Certate LT2500, a shop's table; only this one table found, Shimano's site refuses us). Off a photograph taken head on (Bates SAM 2500), the spool's 46 mm for a scale, so good to some 5 mm: the knob's middle 72 mm to the side of the reel's axis, that axis some 85 mm below the rod's. Ours had 52, 54 and 83: only the 54 was wrong.
 
 ## Netting a fish alone, spinning rod and float: youtube efl1nLhFZ-0, 38 to 56 s (an angler in a boat, filmed from beside and over the shoulder; watched 2026-12-24)
 - 38 to 45 s: the net lies ready with its hoop over the water's edge; the angler still plays the fish with both hands at the rod.

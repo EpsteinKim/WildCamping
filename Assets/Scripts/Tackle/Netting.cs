@@ -18,6 +18,7 @@ public partial class Angler
     bool netDown, netted;
     float netBlend, netUp, netWet = -1, fetching;
     Vector3 lastHoop;
+    static readonly int NetAtId = Shader.PropertyToID("_NetAt");
 
     /// The left hand is on the net: from the moment it is fetched, but not while it winds, until it goes over to the fish.
     public bool OnNet => netted ? netUp < Taken || TailFirst && !InHand : netBlend > 0 && (Leads || unwound >= Lull);
@@ -105,6 +106,7 @@ public partial class Angler
         stoop = Mathf.MoveTowards(stoop, netBlend > 0 && (hoop != null || netted) ? NetBend : 0, dt * 1.2f);
         bool shown = netBlend > 0 || netted;
         net.gameObject.SetActive(shown);
+        Shader.SetGlobalVector(NetAtId, new Vector4(lastHoop.x, lastHoop.y, lastHoop.z, 0.25f * (netted ? Mathf.Clamp01(1 - 3 * netUp) : netBlend))); // the water draws it unbroken
         if (!shown) { netHip = 0; return; }
         var turned = Quaternion.Euler(0, eye.eulerAngles.y, 0);
         // The bag drawn down by the fish as it leaves the water, half resting on the thighs when it is held there, and empty again once the hands have it.

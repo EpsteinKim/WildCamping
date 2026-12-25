@@ -377,7 +377,7 @@ public partial class Angler
             }
             (glints, flanks) = (Own("spoon", spoon), Own("minnow", minnowLure));
             looks["cord"] = netCord = cordSkin ? Paint(cordSkin, NetCordDry, 0.15f) : Paint(whiteSkin, NetCordDry, 0.15f); // green-grey nylon, dark when wet
-            looks["netrim"] = netRim = Paint(rodSkin, new Color(0.62f, 0.63f, 0.62f), 0.55f, 0.9f); // bare aluminium
+            looks["netrim"] = netRim = Paint(whiteSkin, new Color(0.62f, 0.63f, 0.62f), 0.55f, 0.9f); // bare aluminium; the rod's own skin is drawn after the water (MirrorBuilder), and what of the hoop is under it was gone
             net = Piece("net", new GameObject("Landing net").transform, looks).parent;
             netBag = Piece("netbag", net, looks);
             net.gameObject.SetActive(false);

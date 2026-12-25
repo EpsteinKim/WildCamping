@@ -25,7 +25,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 lay = float3(0, 1, 0);
     UNITY_BRANCH if (gravel) lay = SAMPLE_TEXTURE2D(_HeightMap, sampler_BaseColorMap, input.texCoord0.xy * _BaseColorMap_ST.xy + _BaseColorMap_ST.zw).rgb;
     float grey = dot(surfaceData.baseColor, 0.333);
-    surfaceData.baseColor *= input.color.r * 2 * lerp(1, 0.6, input.color.g) * (gravel ? 0.72 : 1); // red: brighter and darker stones, 0.5 as scanned; the last pale ones lay on the darker ground like chips of paper
+    surfaceData.baseColor *= input.color.r * 2 * lerp(1, 0.42, input.color.g) * (gravel ? 0.72 : 1); // red: brighter and darker stones, 0.5 as scanned; the last pale ones lay on the darker ground like chips of paper
     // Moss in cushions of every size, whatever the triangles are like.
     float2 lie = p.xz + p.y * float2(0.6, -0.5);
     float cushions = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, lie * 0.29).z * 0.6 + SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, lie.yx * 1.7).z * 0.4;

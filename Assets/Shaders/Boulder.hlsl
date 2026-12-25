@@ -77,7 +77,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 
     float over = p.y - StillAt(p.xz);
     float wet = smoothstep(0.3, 0.1, over + (near.b - 0.5) * 0.25), under = smoothstep(0, 0.35, -over), stain = smoothstep(0.75, 0.3, over + (near.g - 0.5) * 0.5), dry = smoothstep(0.5, 1.2, over);
-    if (stream) { wet = saturate(input.color.b * 2); under = saturate(input.color.b * 2 - 1); stain = saturate(wet * 1.5); dry = 1 - stain; }
+    if (stream) { stain = saturate(input.color.b * 3); wet = smoothstep(0.25, 0.65, input.color.b * 2); under = saturate(input.color.b * 2 - 1); dry = 1 - stain; } // a band at the water, not a slow fade up the whole stone
 
     // Lichen: pale crusts on what sees the sky and is seldom wet, a few of them ochre.
     float crust = dry * smoothstep(0.54, 0.6, small.r * 0.6 + near.a * 0.4 + (height - 0.5) * 0.12) * smoothstep(-0.3, 0.5, facing.y);

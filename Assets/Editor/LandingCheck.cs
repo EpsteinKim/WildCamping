@@ -153,8 +153,8 @@ public static class LandingCheck
     public static void WholeSun() => ArtAt(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), true, "-sun");
     /// Carp and masu (art-pair.txt), each once as it is and once with its colour black: what is left is what its wet film mirrors.
     public static void Pair() => ArtAt(36, true, "-pair");
-    /// The same two with a tenth and a fifth of a white mirror in the whole skin (Pair is without): does the sky then lie as a band along the upper flank?
-    public static void Band() => ArtAt(36, true, "-band");
+    /// The same two as chrome: what a fish in the hands mirrors at each turn of its skin; the second time without the shade HDRP takes from its hollows.
+    public static void Chrome() => ArtAt(36, true, "-chrome");
     static double Noon(System.Func<Weather.Sky, bool> sky) => Enumerable.Range(2, 400).Select(d => d * 24 + 12.0).First(c => sky(Weather.At(c)));
     static void ArtAt(double hour, bool whole = false, string list = "")
     {
@@ -168,17 +168,19 @@ public static class LandingCheck
             {
                 var fish = Of<Fish>(angler, "fish"); bool eel = model == "eel"; var half = fish.transform.TransformPoint(0, 0, eel ? -0.36f : -0.5f); var was = cam.transform.rotation; // hung up by the neck, its head was cut off
                 cam.transform.LookAt(half);
-                Shot(model + "-whole" + list, 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * (eel ? 1.5f : 0.70f) * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
+                if (list != "-chrome") Shot(model + "-whole" + list, 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * (eel ? 1.5f : 0.70f) * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
                 if (list == "-pair")
                 {
                     foreach (var skin in Of<Material[]>(fish, "skins")) skin.SetColor("_BaseColor", Color.black);
                     Shot(model + "-film", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
                 }
-                if (list == "-band")
-                    foreach (float share in new[] { 0.10f, 0.22f })
+                if (list == "-chrome")
+                    foreach (int step in new[] { 1, 2 })
                     {
-                        var skin = Of<Material[]>(fish, "skins")[0]; skin.EnableKeyword("_MATERIAL_FEATURE_SPECULAR_COLOR"); skin.DisableKeyword("_MATERIAL_FEATURE_IRIDESCENCE"); skin.SetColor("_SpecularColor", Color.white * share);
-                        Shot($"{model}-band-{share * 100:00}", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
+                        var skin = Of<Material[]>(fish, "skins")[0]; skin.EnableKeyword("_MATERIAL_FEATURE_SPECULAR_COLOR"); skin.DisableKeyword("_MATERIAL_FEATURE_IRIDESCENCE"); skin.SetColor("_SpecularColor", Color.white); skin.SetColor("_BaseColor", Color.black);
+                        foreach (var (key, value) in new[] { ("_CoatMask", 0f), ("_NormalScale", 0f), ("_SmoothnessRemapMin", 0.95f), ("_SmoothnessRemapMax", 0.95f), ("_AORemapMin", 1f) }) skin.SetFloat(key, value);
+                        if (step == 2) skin.EnableKeyword("_SPECULAR_OCCLUSION_NONE");
+                        Shot($"{model}-chrome-{step}", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
                     }
                 cam.transform.rotation = was;
                 continue;

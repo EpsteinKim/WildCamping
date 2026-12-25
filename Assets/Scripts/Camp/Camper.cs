@@ -145,6 +145,8 @@ public class Camper : MonoBehaviour
         walker = GetComponent<Walker>();
         angler = GetComponent<Angler>();
         body = GetComponent<CharacterController>();
+        // One steps over the pieces by the block: only the look meets them, or the half step to the block (Chopper) hopped onto one.
+        foreach (var spot in FindObjectsByType<CampSpot>(FindObjectsSortMode.None)) if (spot.kind == CampSpot.Kind.Wood && spot.TryGetComponent<Collider>(out var piece)) Physics.IgnoreCollision(body, piece);
         block = new MaterialPropertyBlock();
         kettle = GetComponent<Kettle>();
         stone = GetComponent<HotStone>();

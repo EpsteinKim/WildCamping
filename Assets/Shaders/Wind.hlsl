@@ -159,7 +159,7 @@ void Spruce(FragInputs input, float3 positionRWS, float3 up, inout SurfaceData s
         // The bark's own picture, blurred and drawn out, makes the edges of the crusts.
         float blots = Luminance(SAMPLE_TEXTURE2D_LOD(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy * float2(1, 1.3) + own, 4).rgb) / 0.057 - 1;
         float weather = dot(normalize(up.xz + 0.0001), float2(-0.7, 0.7));
-        surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.082, 0.095, 0.058) * clamp(Luminance(was) / 0.057, 0.4, 1.4), 0.6 * smoothstep(0.55, 1.05, 0.12 + 0.38 * weather + 0.2 * own.y + 2 * blots));
+        surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.056, 0.061, 0.039) * clamp(Luminance(was) / 0.057, 0.4, 1.4), 0.5 * smoothstep(0.55, 1.05, 0.12 + 0.38 * weather + 0.2 * own.y + 2 * blots));
         surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.040, 0.026, 0.016) * clamp(Luminance(was) / 0.057, 0.3, 1.8), 0.8 * smoothstep(0.45, 0.05, up.y + 0.8 * blots));
     }
     surfaceData.specularOcclusion *= 0.25; // it mirrors dark trees, not the sky: that shine was a grey film, as bright as the bark under it
@@ -191,7 +191,8 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     {
         float sunny = ByDay() * (1 - _Overcast), soaked = Wet(GetAbsolutePositionWS(posInput.positionWS));
         // What lies on the needles (0.85, FloorBuilder) is raised by night as they are (Ground.hlsl), or heaps lay there like holes and branches like cracks.
-        float lift = _Thickness > 0.8 ? pow(2.3, saturate(2 - 2 * SkyShare())) * lerp(1, 0.5, soaked) : 1; // and darkens in the rain as they do: dry, it lay there like a pink film
+        bool stump = _Thickness > 0.8 && input.texCoord0.x < 0; // wood that stands up (make_stump.py): dark as the stems, not raised with the needles
+        float lift = _Thickness > 0.8 ? (stump ? 1 : pow(2.3, saturate(2 - 2 * SkyShare()))) * lerp(1, 0.5, soaked) : 1; // and darkens in the rain as they do: dry, it lay there like a pink film
         if (_Thickness > 0.8) { surfaceData.specularOcclusion *= 0.2; surfaceData.specularColor *= 1 - 0.9 * sunny; } // its shine was a blue film on them, under a grey sky and in the shade at noon, which the needles beside them do not have (Ground.hlsl); under the low morning sun heaps lay there as smooth grey plates
         float3 bare = max(surfaceData.baseColor, 0.002), trunk = builtinData.bakeDiffuseLighting;
         surfaceData.baseColor *= lift;
@@ -201,10 +202,11 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
             float4x4 stands = GetObjectToWorldMatrix();
             float high = dot(input.positionRWS - stands._m03_m13_m23, normalize(stands._m01_m11_m21));
             clip(high - 0.03 * (1.1 - saturate(Luminance(bare) / 0.016)) + (InterleavedGradientNoise(posInput.positionSS, (int)_TaaFrameInfo.z) - 0.5) * 0.012);
-            surfaceData.baseColor *= lerp(0.3, 1.1, smoothstep(0.005, 0.05, high)) * lerp(0.75, 1.15, WindHash(GetAbsolutePositionWS(stands._m03_m13_m23).xz)) * float3(1.3, 1.3, 1.6) * (1 - 0.3 * soaked) * lerp(1, 2.6, sunny * saturate(2 * _LightWay.y)); // measured beside the carpets, under cloud, at noon and in the evening
+            surfaceData.baseColor *= lerp(0.3, 1.1, smoothstep(0.005, 0.05, high)) * lerp(0.75, 1.15, WindHash(GetAbsolutePositionWS(stands._m03_m13_m23).xz)) * float3(1.42, 1.24, 1.7) * (1 - 0.3 * soaked) * lerp(1, 2.6, sunny * saturate(2 * _LightWay.y)); // measured beside the carpets, under cloud, at noon and in the evening
         }
         bool rind = input.texCoord0.x > 0.75 && input.texCoord0.y < 0.25; // the bark in that picture (make_floor.py, TILES): roots keep the colour of their trunk
-        if (_Thickness > 0.8 && !rind) { surfaceData.baseColor = lerp(surfaceData.baseColor, Luminance(surfaceData.baseColor) * float3(1.25, 0.77, 0.47), 0.8 * step(0, input.texCoord0.x) * saturate(8 * bare.r / bare.g - 7)) + (float3(0.0040, 0.0033, 0.0022) * ByDay() + float3(0.0075, 0.006, 0.005) * sunny) * (cushion ? 0 : 1 - _Wetness); builtinData.bakeDiffuseLighting *= FloorGlow(); } // lit as the needles round them (Ground.hlsl), or they were red blots
+        if (_Thickness > 0.8 && !rind && !cushion && !stump) surfaceData.baseColor *= clamp(pow(Luminance(bare) / 0.0255, 0.8), 0.15, 1.9) * 0.95; // needles with gaps between them, as those of the ground (Nested, Stone.hlsl): of one tone the heaps lay there like a pink film. 0.0255: the picture's mean
+        if (_Thickness > 0.8 && !rind) { surfaceData.baseColor = lerp(surfaceData.baseColor, Luminance(surfaceData.baseColor) * float3(1.25, 0.77, 0.47), stump ? 0 : 0.8 * saturate(8 * bare.r / bare.g - 7)) + (float3(0.0040, 0.0033, 0.0022) * ByDay() + float3(0.0075, 0.006, 0.005) * sunny) * (cushion || stump ? 0 : 1 - _Wetness); builtinData.bakeDiffuseLighting *= FloorGlow(); } // lit as the needles round them (Ground.hlsl), or they were red blots
         builtinData.bakeDiffuseLighting *= surfaceData.baseColor / bare;
         GreyAtNight(surfaceData, builtinData);
         // A root is the bark of the trunk over it: what the floor's brown tint (FloorBuilder), its light (LeafLight.hlsl) and its rain take from it is given back, except to what lies in the litter, fallen boughs and the ends of the roots.

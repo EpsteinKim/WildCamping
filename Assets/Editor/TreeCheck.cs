@@ -127,7 +127,7 @@ public static class TreeCheck
         {
             HDCamera.GetOrCreate(cam).Reset(); // or clouds of the hour before stay in blocks along the ridges, white in the dusk
             var w = shot.Split((char[])null, System.StringSplitOptions.RemoveEmptyEntries);
-            var n = w.Skip(1).Where(t => t != "alder" && t != "fire" && t != "lantern" && !t.StartsWith("cut=")).Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            var n = w.Skip(1).Where(t => t != "alder" && t != "fire" && t != "lantern" && t != "cards" && !t.StartsWith("cut=")).Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             var ends = (w.FirstOrDefault(t => t.StartsWith("cut="))?[4..] ?? "18,135,0").Split(',').Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             cut.cascadeShadowSplit0.Override(ends[0] / 900);
             cut.cascadeShadowSplit1.Override(ends[1] / 900);
@@ -157,6 +157,16 @@ public static class TreeCheck
             if (lit) lantern.lantern.SetPositionAndRotation(cam.transform.TransformPoint(new Vector3(-0.3f, -0.4f, 0.62f)), Quaternion.Euler(0, cam.transform.eulerAngles.y + 20, 0));
             if (lit) foreach (var r in lantern.lantern.GetComponentsInChildren<Renderer>()) r.enabled = true;
             typeof(Lantern).GetMethod("Light", hidden).Invoke(lantern, new object[] { lit });
+            if (w.Contains("cards")) // dark grey (3 %, as bright as the needles; a brighter one burns out and loses its hue), grey (18 %) and white (90 %) on the floor before the eye: which red is the lamp's and which the floor's
+                foreach (var (tone, side) in new[] { (0.03f, -0.32f), (0.18f, 0), (0.9f, 0.32f) })
+                {
+                    var card = GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
+                    var spot = cam.transform.position + Quaternion.Euler(0, cam.transform.eulerAngles.y, 0) * new Vector3(side, 0, 1.7f);
+                    spot.y = ground.SampleHeight(spot) + Landscape.Bottom + 0.05f;
+                    (card.position, card.rotation, card.localScale) = (spot, Quaternion.Euler(0, cam.transform.eulerAngles.y, 0), new Vector3(0.28f, 0.01f, 0.28f));
+                    var plain = card.GetComponent<Renderer>().material = new Material(Shader.Find("HDRP/Lit"));
+                    plain.SetColor("_BaseColor", new Color(tone, tone, tone).gamma); plain.SetFloat("_Smoothness", 0);
+                }
             MirrorBuilder.Keep(cam); // or at both edges of the picture the water mirrors bare sky instead of the mountains
             for (int i = 0; i < 26; i++)
             {

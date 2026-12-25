@@ -153,6 +153,8 @@ public static class LandingCheck
     public static void WholeSun() => ArtAt(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), true, "-sun");
     /// Carp and masu (art-pair.txt), each once as it is and once with its colour black: what is left is what its wet film mirrors.
     public static void Pair() => ArtAt(36, true, "-pair");
+    /// The same two with a tenth and a fifth of a white mirror in the whole skin (Pair is without): does the sky then lie as a band along the upper flank?
+    public static void Band() => ArtAt(36, true, "-band");
     static double Noon(System.Func<Weather.Sky, bool> sky) => Enumerable.Range(2, 400).Select(d => d * 24 + 12.0).First(c => sky(Weather.At(c)));
     static void ArtAt(double hour, bool whole = false, string list = "")
     {
@@ -172,6 +174,12 @@ public static class LandingCheck
                     foreach (var skin in Of<Material[]>(fish, "skins")) skin.SetColor("_BaseColor", Color.black);
                     Shot(model + "-film", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
                 }
+                if (list == "-band")
+                    foreach (float share in new[] { 0.10f, 0.22f })
+                    {
+                        var skin = Of<Material[]>(fish, "skins")[0]; skin.EnableKeyword("_MATERIAL_FEATURE_SPECULAR_COLOR"); skin.DisableKeyword("_MATERIAL_FEATURE_IRIDESCENCE"); skin.SetColor("_SpecularColor", Color.white * share);
+                        Shot($"{model}-band-{share * 100:00}", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
+                    }
                 cam.transform.rotation = was;
                 continue;
             }
@@ -1192,22 +1200,22 @@ public static class LandingCheck
     }
 
     /// Carp and masu by the fire at 21:30, and the carp at 19:30 just above and just below the share of light where Fish.Wet changes its way of drawing: the two must look the same.
-    public static void FirePair()
+    public static void FirePair() => FireAt(45.5);
+    public static void FireEdge() => FireAt(43.5);
+    static void FireAt(double hour)
     {
-        foreach (double hour in new[] { 45.5, 43.5 })
+        Open(hour);
+        var fire = player.GetComponent<Camper>().fire;
+        if (!fire.cook) fire.cook = CampBuilder.CookLight(fire.transform);
+        Land("산천어", 0.35f, 3); Hearth(fire);
+        foreach (var (kind, kg) in hour > 45 ? new[] { ("산천어", 0.35f), ("잉어", 3.5f) } : new[] { ("잉어", 3.5f) })
         {
-            Open(hour);
-            var fire = player.GetComponent<Camper>().fire;
-            if (!fire.cook) fire.cook = CampBuilder.CookLight(fire.transform);
-            Land("산천어", 0.35f, 3); Hearth(fire);
-            foreach (var (kind, kg) in hour > 45 ? new[] { ("산천어", 0.35f), ("잉어", 3.5f) } : new[] { ("잉어", 3.5f) })
-            {
-                Land(kind, kg, 3); Adapt();
-                var fish = Of<Fish>(angler, "fish"); Debug.Log($"LANDING {hour} {kind} keeps {Of<float>(fish, "bears"):0.000} of the light");
-                if (hour > 45) { Shot("fire-2130-" + Species.Of(kind).model, 24); continue; }
-                fish.Bears = 0.151f; Shot("fire-1930-carp-above", 24);
-                fish.Bears = 0.149f; Shot("fire-1930-carp-below", 24);
-            }
+            Land(kind, kg, 3); Adapt();
+            var fish = Of<Fish>(angler, "fish"); Debug.Log($"LANDING {hour} {kind} keeps {Of<float>(fish, "bears"):0.000} of the light");
+            Shot($"fire-{hour}-{Species.Of(kind).model}", 24);
+            if (hour > 45) continue;
+            fish.Bears = 0.151f; Shot("fire-edge-above", 24);
+            fish.Bears = 0.149f; Shot("fire-edge-below", 24);
         }
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }

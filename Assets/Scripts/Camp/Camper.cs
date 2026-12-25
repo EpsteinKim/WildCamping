@@ -84,6 +84,7 @@ public class Camper : MonoBehaviour
     readonly Queue<(float kg, string kind)> bag = new();
     CookingSim rested; // the next fish of the bag, when it was put down half roasted: it goes on from there
     FishBend bend = new();
+    static readonly int DimId = Shader.PropertyToID("_Dim");
     bool wisps; // the fish on the stick's form as it cooks
     OnStick roast;
     Chore[] chores = Array.Empty<Chore>();
@@ -565,7 +566,7 @@ public class Camper : MonoBehaviour
         fish.position = aim - fish.rotation * box.center * size;
         var middle = aim;
 
-        Paint(block, fish.GetComponent<MeshRenderer>(), Cooking, box, roast.spine, eaten, bones.GetComponent<MeshRenderer>());
+        Paint(block, fish.GetComponent<MeshRenderer>(), Cooking, box, roast.spine, eaten, bones.GetComponent<MeshRenderer>(), (1 - Bounce.Held) * Mathf.Max(brought, meal >= 0 ? 1 : 0));
         // As it cooks the skin below shrinks: the tail, which points at the fire, lifts and curls to the cook's side, near burnt further (FishBend).
         {
             var fishR = fish.GetComponent<MeshRenderer>();
@@ -664,9 +665,10 @@ public class Camper : MonoBehaviour
     const float Lowest = -0.05f, Highest = 0.12f; // from 0.14 on the tail leaves the top of the view
 
     /// Shows how far a fish is and what was bitten off. `box` is the whole mesh; the bones appear with the first bite.
-    public static void Paint(MaterialPropertyBlock block, Renderer fish, CookingSim sim, Bounds box, Vector3 spine, Vector4 eaten, Renderer bones)
+    public static void Paint(MaterialPropertyBlock block, Renderer fish, CookingSim sim, Bounds box, Vector3 spine, Vector4 eaten, Renderer bones, float dim = 0)
     {
         block.Clear();
+        block.SetFloat(DimId, dim); // held before the eye it keeps what the hand keeps of the fire (Bounce.Held): by night, eaten, it was a white board beside a hand that was not
         block.SetVector("_Left", new Vector4(sim.Left.Wet, sim.Left.Cooked, sim.Left.Brown));
         block.SetVector("_Right", new Vector4(sim.Right.Wet, sim.Right.Cooked, sim.Right.Brown));
         block.SetVector("_Low", (Vector4)box.min + new Vector4(0, 0, 0, 1 / box.size.z));

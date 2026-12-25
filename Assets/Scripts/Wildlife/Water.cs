@@ -99,6 +99,8 @@ public class Rings : Creature
         reach *= 1 + 0.25f * chop + 0.6f * Mathf.Sqrt(Weather.Now.Rain); // and among drops it is told by going on when theirs are gone
         var o = pool[next++ % pool.Length];
         o.age = 0; o.force = force * (1 + 1.6f * chop); o.reach = reach; o.life = 1.1f + reach * 1.1f; o.height = Mathf.Min(0.09f * force * (1 + 1.6f * chop), 0.19f); // drawn longer than real ripples (3 cm texels), so they stand higher to slope as much; no higher than the biggest was before
+        // Far off in the rain Rings.hlsl draws it (Risen); the ripples of the decal, finer than a pixel there, only stippled it.
+        if (Weather.Now.Rain > 0.05f) o.height *= 1 - 0.9f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(10, 22, Flat(at, w.Feet)));
         o.decal.transform.position = new Vector3(at.x, Wildlife.Still(at), at.z);
         Shape(o);
         o.decal.gameObject.SetActive(true);

@@ -111,4 +111,12 @@ public class CookingTests
         for (int t = 0; t < 4000 && even.Is != Doneness.Right; t++) even.Tick(1, 230, 230);
         Assert.That(even.Line(false), Does.StartWith("다 익었습니다"), "both sides done");
     }
+
+    [Test]
+    public void AFireWarmsHalfwayAndTakesNothingAway()
+    {
+        Assert.That(FireSim.Warms(0, 9), Is.EqualTo(0.1f).Within(1e-4f));
+        Assert.That(FireSim.Warms(0.1f, 900), Is.EqualTo(0.5f));
+        Assert.That(FireSim.Warms(0.8f, 9), Is.EqualTo(0.8f), "a meal warms further, and the fire leaves that");
+    }
 }

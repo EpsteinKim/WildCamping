@@ -56,7 +56,8 @@ public static class WadeCheck
         for (int i = run.Length - 20; i >= 6; i -= 2)
         {
             var k = run[i];
-            int wide = Mathf.FloorToInt(k.half / Cell);
+            // Beside a cascade the way goes over the gravel at the water's edge (StreamBuilder.Ways).
+            int wide = Mathf.FloorToInt(k.half / Cell) + (run.Skip(i - 6).Take(13).Any(n => n.drop > 0.2f && n.sills == 0) ? 3 : 0);
             var now = new Dictionary<int, Vector3>();
             foreach (var (from, p) in reached)
                 for (int c = Mathf.Max(-wide, from - 3); c <= Mathf.Min(wide, from + 3); c++)

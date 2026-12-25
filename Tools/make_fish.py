@@ -344,7 +344,7 @@ def spread(ring, free, squat, least, spines=0, fan=1):
 def paired(name, tree, shape):
     """Breast and belly fins folded back along the body, as they lie out of the water; Fish.cs spreads them in it. (points, faces, rays, bone)."""
     from mathutils import Vector
-    full = PADDLE[name][0]; rag = 1 - .05 * np.random.default_rng(3).random((26, 1))  # round or pointed; no ray ends just where its neighbour does
+    full = PADDLE[name][0]; rag = 1 - (.012 if name == 'minnow' else .05) * np.random.default_rng(3).random((26, 1))  # round or pointed; no ray ends just where its neighbour does
     (py, pv, pl, *lie), (vy, vl) = PAIRED[name]; lie, drop = lie or (-3, .026); cs, lo, hi, wide = shape; made = []
     t, u = np.linspace(0, 1, 26)[:, None], np.linspace(0, 1, 8)[None, :]; blunt = 1 - .5 * ramp(t, .72, 1.02) ** 2  # its last rays round off into the root
     for sx, tag in ((1, 'l'), (-1, 'r')):
@@ -893,11 +893,11 @@ def lips(c, normal, p, name, shape, skin):
     c = mix(c, c * np.array((1.12, 1.0, .95), np.float32), lip * .7); return mix(c, np.array((.05, .025, .02), np.float32), inside * np.exp(-(d / .0009) ** 2) * .55)
 
 def paint_plain(c, p, used, shape):
-    """The minnow most of them are: a clean silver side under an olive back, a thin dusky gold line where they meet, a breath of blue below it. The scan's own light and dark patches went over the flank like a rubbed photograph: of it only the grain stays."""
+    """The minnow most of them are: a clean silver side under an olive back, a thin dusky gold line where they meet, a breath of blue below it. The scan's own light and dark patches went over the flank like a rubbed photograph: of it only the net of its scales stays."""
     even = np.ones(max(3, int(.16 / max(float(np.mean(np.diff(shape[0]))), 1e-4)) | 1)); smoothly = lambda e: np.convolve(np.pad(e, len(even) // 2, 'edge'), even / len(even), 'valid'); shape = (shape[0], smoothly(shape[1]), smoothly(shape[2]))  # the line runs straight, not along every dent of the belly
     v = (p[..., 2] - np.interp(p[..., 1], shape[0], shape[1])) / np.interp(p[..., 1], shape[0], shape[2] - shape[1]); y = p[..., 1]; own = used * ramp(y, .16, .26); mask = used[..., None].astype(np.float32)
-    smooth = blur(c, mask, 20); c = c + (smooth * np.clip(c / np.maximum(smooth, .01), .7, 1.35) - c) * own[..., None]; grey = c.mean(-1, keepdims=True)
-    edge = v + .008 * ripple(p, 70, 5) + .008 * ripple(p, 300, 6); even = np.interp(edge, (.0, .30, .56, .66, .78, 1), (.80, .76, .66, .42, .26, .19)); even = even * (1 - .10 * np.exp(-((edge - .655) / .022) ** 2) * ramp(y, .24, .4)); grain = np.clip(grey[..., 0] / np.maximum(blur(grey, mask, 9)[..., 0], .01), .85, 1.15); grey = mix(grey[..., 0], even * grain, own)[..., None]
+    smooth = blur(c, mask, 20); c = c + (smooth * np.clip(c / np.maximum(smooth, .01), .55, 1.6) - c) * own[..., None]; grey = c.mean(-1, keepdims=True)
+    edge = v + .008 * ripple(p, 70, 5) + .008 * ripple(p, 300, 6); even = np.interp(edge, (.0, .30, .56, .66, .78, 1), (.80, .76, .66, .42, .26, .19)); even = even * (1 - .10 * np.exp(-((edge - .655) / .022) ** 2) * ramp(y, .24, .4)); grain = np.clip(grey[..., 0] / np.maximum(blur(grey, mask, 14)[..., 0], .01), .6, 1.4); grey = mix(grey[..., 0], even * grain, own)[..., None]
     tint = mix(np.broadcast_to(np.array((.98, 1.0, 1.02), np.float32), c.shape), np.array((1.0, 1.01, .86), np.float32), ramp(v, .62, .86)); tint = mix(tint, np.array((.82, .95, 1.10), np.float32), np.exp(-((edge - .54) / .07) ** 2) * ramp(y, .24, .42) * .28); tint = mix(tint, np.array((1.16, 1.02, .70), np.float32), np.exp(-((edge - .69) / .022) ** 2) * ramp(y, .2, .35) * .22)
     return mix(c, grey * tint, used * (.82 + .10 * ramp(y, .16, .26))), np.zeros(used.shape, np.float32)
 
@@ -968,7 +968,7 @@ FADED = {'carp': .40, 'crucian': .5, 'smelt': .85}  # share of its colour a livi
 # How light a living one is from belly to back, and its fins, read off photographs in shade: the scans are of dead, browned fish under a lamp.
 TONE = {'minnow': ((.88, .84, .66, .32), .40), 'carp': ((.88, .76, .54, .23), .29), 'crucian': ((.88, .74, .50, .20), .28), 'trout': (None, .30), 'taimen': (None, .29), 'smelt': ((.80, .74, .56, .15), .40), 'masu': ((.90, .84, .66, .36), .31), 'mandarin': (None, .29), 'lenok': (None, .28), 'char': (None, .29), 'catfish': (None, .27)}
 SPECKLED = {'trout': ((.40, .39, .35), (.46, .41, .35)), 'taimen': ((.37, .34, .29), (.43, .41, .37)), 'masu': ((.46, .45, .42), (.60, .53, .43)), 'smelt': ((.66, .66, .61), (.69, .69, .65)), 'mandarin': ((.42, .37, .25), (.47, .39, .25)), 'lenok': ((.40, .37, .32), (.52, .38, .27)), 'char': ((.34, .31, .26), (.52, .43, .32)), 'catfish': ((.21, .20, .16), (.27, .245, .235))}  # the colour of the fins above and of those below; painted with spots, on the fins as well: nothing may smooth them away
-SCALES = {'crucian': (30, 14, .0013, .30, .252), 'carp': (37, 14, .00018, .26, .222, .045, 1), 'minnow': (46, 15, .0003, .12, .222, .03), 'trout': (118, 42, .00012, .09, .205), 'smelt': (56, 13, .00028, .30, .20, .04)}  # scales along the lateral line, rows from back to belly, how far an edge stands up in body lengths, how dark the pocket behind it, where the gill cover ends, how irregular, how soft
+SCALES = {'crucian': (30, 14, .0013, .30, .252), 'carp': (37, 14, .00018, .26, .222, .045, 1), 'trout': (118, 42, .00012, .09, .205), 'smelt': (56, 13, .00028, .30, .20, .04)}  # scales along the lateral line, rows from back to belly, how far an edge stands up in body lengths, how dark the pocket behind it, where the gill cover ends, how irregular, how soft
 SILVER = {'trout': .62, 'minnow': .78, 'char': .26, 'catfish': 0, 'masu': .62, 'lenok': .38, 'mandarin': .06, 'carp': .44, 'crucian': .42, 'smelt': .72, 'taimen': .60, 'eel': 0}
 
 GULLET = (ROOM + .003, .16, PATCH, .10)  # its place in the picture, above the eyes
@@ -1161,7 +1161,7 @@ for name in args[2:] or FISH:
         smooth = blur(c, body, 14); c = c if name in SPECKLED else c + (smooth * np.clip(c / np.maximum(smooth, .01), .5, 1.6) ** .3 - c) * share
         n = blur(normal, body, 22 if name == 'smelt' else 5) * 2 - 1; n = np.stack([n[..., 0] + plates[3][..., 0], n[..., 1] + plates[3][..., 1], n[..., 2]], -1); n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), .1); normal = normal + (n * .5 + .5 - normal) * share
     if name == 'eel': loose = sheets & (ray[..., 2] > .5); c = np.where(loose[..., None], np.float32(.3), c); c, normal, bone = finned(c, normal, at, ray, loose, .8, True)
-    if name != 'eel': c, normal, bone = finned(c, normal, at, ray, sheets, 0 if name in SCALES and name not in SPECKLED else .8, name in SPECKLED)
+    if name != 'eel': c, normal, bone = finned(c, normal, at, ray, sheets, 0 if name in ('carp', 'crucian', 'minnow') else .8, name in SPECKLED)
     if name in TONE:
         up = (at[..., 2] - np.interp(at[..., 1], shape[0], shape[1])) / np.interp(at[..., 1], shape[0], shape[2] - shape[1]); g = c.mean(-1); wide = np.ones_like(g)
         for part, want in ((used & ~sheets, TONE[name][0] and np.interp(up, (.05, .35, .7, .98), TONE[name][0])), (used & sheets, TONE[name][1])):
@@ -1230,7 +1230,7 @@ for name in args[2:] or FISH:
     # A fish fresh from the water glitters: at the edges of the scales and in the film on the head small mirrors stand a little upward and show the sky, or whatever light there is. Under a grey sky nothing else tells wet from dry.
     glint = ramp(ripple(at, 900, 84), .85, 1.25) * ramp(ripple(at, 45, 85), -.25, .6) * (.8 - .35 * (1 - ramp(at[..., 1], .16, .24)))
     if plates: glint = mix(glint, plates[4], share[..., 0])
-    glint = glint * skin * (1 - spots) * (1 - wet) * ramp(at[..., 1], .02, .05) * (1 - ramp(at[..., 1], .84, .89)) * ramp(v, .10, .28) * (1 - .55 * ramp(v, .82, .96)) * {'eel': .30, 'catfish': .35, 'mandarin': .6}.get(name, 1)
+    glint = glint * skin * (1 - spots) * (1 - wet) * ramp(at[..., 1], .02, .05) * (1 - ramp(at[..., 1], .84, .89)) * ramp(v, .10, .28) * (1 - .55 * ramp(v, .82, .96)) * {'eel': .30, 'catfish': .35, 'mandarin': .6, 'taimen': 0, 'minnow': 0}.get(name, 1)
     skyward = slope(-.5 * at[..., 2], at); skyward[..., :2] *= (1 + .55 * ripple(at, 260, 86))[..., None]; skyward /= np.linalg.norm(skyward, axis=-1, keepdims=True)
     normal = mix(normal, skyward * .5 + .5, glint * .9); c = mix(c, np.array((.93, .94, .92), np.float32), glint * .55); silver = np.maximum(silver, glint * .9)
     w = int(PATCH * size); vv, uu = np.mgrid[0:w, 0:w] / (w - 1) * 2 - 1; spot = 1 - ramp(np.hypot((uu + .16) / 1.15, vv - .34), .085, .15)  # and in each eye, above the pupil towards the snout, one point: a mirror too, so by day it is the sky and by night the fire

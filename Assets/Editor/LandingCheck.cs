@@ -153,7 +153,7 @@ public static class LandingCheck
     public static void WholeSun() => ArtAt(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), true, "-sun");
     /// Carp and masu (art-pair.txt), each once as it is and once with its colour black: what is left is what its wet film mirrors.
     public static void Pair() => ArtAt(36, true, "-pair");
-    /// The carp in FishSkin.shader four times: as HDRP's own Lit, with the sky shut out where it does not stand, and with 8 and 16 % of white mirror besides; under cloud at noon, in full sun, and under a low sun.
+    /// The carp in FishSkin.shader four times: as HDRP's own Lit, and with the sky shut out where it does not stand and 5 or 8 % of white mirror, 50 or 80 % where the film looks straight up; under cloud at noon, in full sun, and under a low sun.
     /// As chrome it mirrored a sky of 0.51 down to two thirds of its flank, 0.16 at the belly.
     public static void Sheen() => ArtAt(36, true, "-sheen");
     public static void SheenSun() => ArtAt(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), true, "-sheen-sun");
@@ -178,9 +178,9 @@ public static class LandingCheck
                     Shot(model + "-film", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
                 }
                 if (list.StartsWith("-sheen"))
-                    foreach (var (step, shut, sheen) in new[] { ("a-lit", 0f, 0f), ("b-shut", 1f, 0f), ("c-sheen-08", 1f, 0.08f), ("d-sheen-16", 1f, 0.16f) })
+                    foreach (var (step, shut, sheen, glints) in new[] { ("a-lit", 0f, 0f, 0f), ("b-05-50", 1f, 0.05f, 0.5f), ("c-08-50", 1f, 0.08f, 0.5f), ("d-08-80", 1f, 0.08f, 0.8f) })
                     {
-                        var skin = Of<Material[]>(fish, "skins")[0]; skin.shader = Shader.Find("WildCamping/FishSkin"); skin.SetFloat("_Shut", shut); skin.SetFloat("_Sheen", sheen);
+                        var skin = Of<Material[]>(fish, "skins")[0]; skin.shader = Shader.Find("WildCamping/FishSkin"); skin.SetFloat("_Shut", shut); skin.SetFloat("_Glints", glints); skin.SetFloat("_Sheen", sheen);
                         Shot($"{model}{list}-{step}", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
                     }
                 cam.transform.rotation = was;

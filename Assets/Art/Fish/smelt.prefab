@@ -42,7 +42,7 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2477217734362383040}
   serializedVersion: 3
-  m_LocalReferencePoint: {x: 0.0017373711, y: 0.021102637, z: -0.49591887}
+  m_LocalReferencePoint: {x: 0.0017373711, y: 0.021101385, z: -0.49591887}
   m_Size: 1.5889184
   m_FadeMode: 0
   m_AnimateCrossFading: 0
@@ -76,7 +76,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Fish
   lengthAtKg: 0.54
   kind: smelt
-  lip: {x: 0.027247828, y: 0.013926286, z: -0.03614741}
+  lip: {x: 0.02787946, y: 0.010693123, z: -0.038186044}
   belly: {x: 0.045345336, y: -0.062412374, z: 0.0672303}
   tail: {x: 0.019219598, y: -0.030484438, z: 0.033625428}
   loin: {x: 0.029321685, y: -0.0431427, z: 0.04511787}
@@ -352,7 +352,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -6363411996217874242, guid: 3402e8bd5e4094091851b1203d244697, type: 3}
       propertyPath: m_AABB.m_Extent.y
-      value: 0.7873879
+      value: 0.78724366
       objectReference: {fileID: 0}
     - target: {fileID: -6363411996217874242, guid: 3402e8bd5e4094091851b1203d244697, type: 3}
       propertyPath: m_AABB.m_Extent.z
@@ -404,7 +404,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5121394315666229874, guid: 3402e8bd5e4094091851b1203d244697, type: 3}
       propertyPath: m_AABB.m_Extent.y
-      value: 0.7874161
+      value: 0.7873654
       objectReference: {fileID: 0}
     - target: {fileID: 5121394315666229874, guid: 3402e8bd5e4094091851b1203d244697, type: 3}
       propertyPath: m_AABB.m_Extent.z

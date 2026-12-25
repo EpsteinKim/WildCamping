@@ -94,6 +94,13 @@ public partial class Guide
             Ink.Line(beats, middle, text, loose ? Ink.Warm : Ink.White, 0.5f);
             return;
         }
+        // Where the fly came down: a dot of yarn at the end of the line, which the eye has not seen fall.
+        if (fresh < 2.5f && Own < Learnt && angler.Way == Tackle.Fly && !angler.Nymph && angler.Pursuit is not { State: ChaseState.Taken } && angler.Loop is { } line && OnScreen(line.Fly, wide, high) is { } lit)
+        {
+            stroke.Clear();
+            for (int i = 0; i <= 32; i++) stroke.Add(lit + high / 24 * new Vector2(Mathf.Cos(i * Mathf.PI / 16), Mathf.Sin(i * Mathf.PI / 16)));
+            Ink.Stroke(stroke, high / 500, Fade(Ink.White, 0.7f * Mathf.Clamp01((2.5f - fresh) * 2)));
+        }
         bool other = angler.Way != Tackle.Float, now;
         Vector3 bite;
         if (other)

@@ -857,11 +857,17 @@ public static partial class WalkCheck
         foreach (var key in new[] { "woke", "fed", "night", "bed", "look round", "run", "map" }) Hint.First(key);
         bool fly = way == Tackle.Fly;
         string shot = (fly ? from > 12 ? "h" : "f" : "l") + (guided > 0 ? "" : "-bare-");
+        if (from > 12)
+        {
+            foreach (Transform log in camper.woodpile) log.gameObject.SetActive(false);
+            Walk(camper.woodpile.position, 1.3f); Look(camper.woodpile.position + Vector3.up * 0.1f); Play(1.5f); Must(line.Contains("비었습니다"), $"the bare pile says so: \"{line}\"");
+            foreach (Transform log in camper.woodpile) log.gameObject.SetActive(true);
+        }
         TakeRod(fly ? 1 : 2); Play(6);
         guide.Think();
         var took = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < 200; i++) guide.Think(); Debug.Log($"WALK thinking {took.Elapsed.TotalMilliseconds / 200:0.00} ms with the mark on the path");
         var (_, foot, to) = Pool()[0];
-        Stand(foot, to); Soon(99); Step("at the pool"); Play(9); if (fly) Shot(shot + "1-pool");
+        Stand(foot, to); Soon(99); Step("at the pool"); Play(9); if (fly) Shot(shot + "1-pool"); if (fly && line.Contains("휠로")) { angler.Tie((int)Hatches.Now(Save.Clock(), Weather.Now.Rain)); Step("ties the fly it was told to"); Play(8); }
         // As the float is thrown.
         angler.Hold = true; Play(1); angler.Hold = false;
         if (fly) Down(); else Play(2.5f);
@@ -869,9 +875,9 @@ public static partial class WalkCheck
         if (fly)
         {
             // Holds until told to let go, then does what is said, half a second late.
-            float tugged = -1, t0 = clock; angler.Hold = true; bool told = Until(() => { if (tugged < 0 && angler.Loop.Ripe) tugged = clock - t0; return line.Contains("놓아 앞으로"); }, 5); Step($"{(told ? "told to let go" : "never told to let go")} after {clock - t0:0.0} s, ripe after {tugged:0.0}, {angler.Loop.Length:0.0} m of line"); Play(0.4f); Shot(shot + "2-let-go"); angler.Hold = false;
+            float tugged = -1, t0 = clock; angler.Hold = true; bool told = Until(() => { if (tugged < 0 && angler.Loop.Ripe) tugged = clock - t0; return line.Contains("놓아 앞으로"); }, 5); Step($"{(told ? "told to let go" : "never told to let go")} after {clock - t0:0.0} s, ripe after {tugged:0.0}, {angler.Loop.Length:0.0} m of line"); Play(0.4f); angler.Hold = false;
             if (Until(() => line.Contains("다시 누르면"), 4)) { Play(0.5f); angler.Hold = true; Until(() => line.Contains("놓아 앞으로"), 4); Play(0.4f); angler.Hold = false; }
-            Down(); Step($"lies on the water, the fly at {cam.WorldToViewportPoint(angler.Loop.Fly)}"); Play(0.6f); Shot(shot + "3-on-the-water"); Play(45); Step("45 s without a fish");
+            Until(() => (float)Of(guide, "fresh") is > 0.6f and < 2, 8); Shot(shot + "2-comes-down"); Down(); Step($"lies on the water, the fly at {cam.WorldToViewportPoint(angler.Loop.Fly)}"); Play(0.6f); Shot(shot + "3-on-the-water"); Play(45); Step("45 s without a fish");
             Said("no fish");
         }
         else

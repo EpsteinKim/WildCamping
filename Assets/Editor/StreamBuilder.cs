@@ -97,6 +97,23 @@ public static class StreamBuilder
         int x0 = Mathf.RoundToInt((West + half) / cell), x1 = Mathf.RoundToInt((West + 390 + half) / cell), z0 = Mathf.RoundToInt((South + half) / cell), z1 = Mathf.RoundToInt((South + 520 + half) / cell);
         var h = data.GetHeights(x0, z0, x1 - x0, z1 - z0);
         Brook.Shape(h, new Vector2(x0 * cell - half, z0 * cell - half), cell);
+        // On the inside of a steep bend the nearest piece of the brook is another one from point to point, two metres higher or lower: its banks met there in a row of pyramids.
+        var beside = new HashSet<(int x, int z)>();
+        int around = Mathf.CeilToInt(13 / cell);
+        for (int i = 16; i < Brook.Down.Length - 40; i += 2)
+        {
+            var at = Brook.Down[i].at;
+            int x = Mathf.RoundToInt((at.x + half) / cell) - x0, z = Mathf.RoundToInt((at.y + half) / cell) - z0;
+            for (int a = -around; a <= around; a++) for (int b = -around; b <= around; b++) if (a * a + b * b < around * around) beside.Add((x + a, z + b));
+        }
+        beside.RemoveWhere(c => c.x < 1 || c.z < 1 || c.x >= h.GetLength(1) - 1 || c.z >= h.GetLength(0) - 1 || FromWater(new Vector2((x0 + c.x) * cell - half, (z0 + c.z) * cell - half)) < 1.2f);
+        for (int pass = 0; pass < 8; pass++)
+            foreach (var (x, z) in beside)
+            {
+                float even = (h[z - 1, x] + h[z + 1, x] + h[z, x - 1] + h[z, x + 1]) / 4;
+                if (Mathf.Abs(h[z, x] - even) * Landscape.Height > 0.1f) h[z, x] = Mathf.Lerp(h[z, x], even, 0.7f);
+            }
+        Debug.Log($"STREAM {beside.Count} points of the ground beside it, {cell:0.00} m apart, {beside.Count(c => Mathf.Abs(h[c.z, c.x] - (h[c.z - 1, c.x] + h[c.z + 1, c.x] + h[c.z, c.x - 1] + h[c.z, c.x + 1]) / 4) * Landscape.Height > 0.3f)} still stand out");
         data.SetHeights(x0, z0, h);
     }
 
@@ -830,7 +847,7 @@ public static class StreamBuilder
                 float falls = Ease(0.15f, 0.4f, (run[Mathf.Max(0, node - 12)].level - run[Mathf.Min(run.Length - 1, node + 12)].level) / 12);
                 if (falls <= 0) continue;
                 var high = Enumerable.Range(0, across).Select(a => s.points[first + a].y).ToArray();
-                for (int a = 2; a < across - 2; a++) s.points[first + a] += Vector3.up * (falls * ((high[a - 2] + high[a - 1] + high[a] + high[a + 1] + high[a + 2]) / 5 - high[a]));
+                for (int a = 2; a < across - 2; a++) s.points[first + a] += Vector3.up * (falls * ((high[a - 2] + high[a - 1] + high[a] + high[a + 1] + high[a + 2]) / 5 - high[a] + (Noise(s.points[first + a].x * 2.7f, s.points[first + a].z * 2.7f) - 0.5f) * 0.14f)); // and over uneven stones: its lips were ruled lines
             }
         s.Weave(0, rows, across);
         if (lower && every <= 1) foreach (int j in StreamBuilder.rows) if (j >= from && j < to) foreach (float gap in Gaps(run[j], j)) Tongue(s, run, j, gap, every < 1);

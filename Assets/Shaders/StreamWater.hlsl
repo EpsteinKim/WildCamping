@@ -130,6 +130,7 @@ void Thrown(FragInputs input, float3 V, PositionInputs posInput, inout SurfaceDa
     surfaceData.perceptualSmoothness = lerp(0.9, 0.4, torn);
 #if SHADERPASS == SHADERPASS_FORWARD
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
+    a *= smoothstep(0, 0.07, LinearEyeDepth(LoadCameraDepth(posInput.positionSS), _ZBufferParams) - posInput.linearDepth); // where a sheet runs into a boulder it ended in white triangles
 #endif
     builtinData.opacity = a;
 }
@@ -406,7 +407,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
     surfaceData.specularOcclusion = 1 - matt * 0.8;
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.35, matt);
-    surfaceData.normalWS = normalize(lerp(normal, lumps, foam));
+    surfaceData.normalWS = normalize(lerp(normal, lumps, foam) + float3(0, 0.8 * drops * foam, 0)); // what falls is lit through: by its slope alone half of it lay in flat grey shade, with edges
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     // The picture behind is already exposed.
     builtinData.emissiveColor = bed * clear * (1 - foam) * (1 - air) * (1 - fresnel) * GetInverseCurrentExposureMultiplier();

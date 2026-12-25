@@ -316,7 +316,9 @@ public static class BoatBuilder
         foreach (var how in new[] { "Albedo", "Smoothness", "Normal" }) grip.SetFloat($"_Detail{how}Scale", 0);
         AssetDatabase.LoadAssetAtPath<Material>(thwarts).SetFloat("_NormalScale", 0.45f); // planed, and polished by sitting
         var iron = Skin("boat_iron", new Color(0.15f, 0.12f, 0.1f), false); // old iron, brown and dull
-        CampBuilder.Skin("cord", "cord", Color.white, 1).shader = Shader.Find("WildCamping/Wet"); // as in Skin below
+        var cord = CampBuilder.Skin("cord", "cord", Color.white, 1);
+        cord.shader = Shader.Find("WildCamping/Wet"); // as in Skin below
+        cord.SetFloat("_Thickness", 6);
         return n => n switch { "boat_plank" => plank, "boat_wood" => wood, "oar" => oar, "boat_iron" => iron, "planks_warm" => thwarts, "planks_grey" => floor, "rope" => World + "camp_cord.mat", _ => World + n + ".mat" };
     }
 

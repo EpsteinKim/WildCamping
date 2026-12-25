@@ -277,7 +277,7 @@ public static class CampLifeCheck
         if (part == 2)
         {
             // Eaten off the stone, done: two bites, turned over, the bones, put down (HotStone.Eat's own times).
-            Until(() => offer.Contains("먹기"), 300); Look(aim); Play(0.1f, use: true); Play(4.2f); Moment("eat-1-bites", 2, 2); // "다 익었" is also said of the side above alone Play(2.3f); Moment("eat-2-turned", 2, 2); Play(3.0f); Moment("eat-3-bones", 2, 2); Play(0.8f); Moment("eat-4-put-down", 2, 2);
+            Until(() => offer.Contains("먹기"), 300); Look(aim); Play(0.1f, use: true); Play(4.2f); Moment("eat-1-bites", 2, 2); Play(2.3f); Moment("eat-2-turned", 2, 2); Play(3.0f); Moment("eat-3-bones", 2, 2); Play(0.8f); Moment("eat-4-put-down", 2, 2); // "다 익었" is also said of the side above alone
             Debug.Log("LIFE DONE");
             return;
         }

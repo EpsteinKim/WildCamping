@@ -44,7 +44,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 lean = normalize(input.tangentToWorld[2]);
     float bare = gravel ? smoothstep(0.84, 0.72, lean.y + (cushions - 0.5) * 0.16) : 0;
     surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.04, 0.03, 0.02) * (0.35 + 1.3 * cushions) * lerp(1, 0.55, wet), bare * 0.95);
-    surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, lean, bare * 0.85));
+    surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, lean, bare));
     surfaceData.ambientOcclusion = lerp(surfaceData.ambientOcclusion, 0.8, bare);
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.15, 0.5, wet), bare);
     // Under water no film of it shines or swallows light a second time. Where the current slackens silt fills the gaps, then covers the smaller stones.

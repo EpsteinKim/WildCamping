@@ -135,7 +135,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float film = max(wet * (1 - under), rain);
         surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, min(surfaceData.perceptualSmoothness, 0.5 + 0.25 * height), film);
         surfaceData.specularOcclusion *= lerp(1, 0.55, film);
-        surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, n, 0.45 * film));
+        surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, n, lerp(0.3, 0.5, film)));
     }
     surfaceData.perceptualSmoothness = Broken(surfaceData.perceptualSmoothness, surfaceData.normalWS); // or the sun, even behind cloud, and the moon stood on wet rock in white scraps like torn paper
     // Under water no film of it shines. Silt settles on top and in the gaps.

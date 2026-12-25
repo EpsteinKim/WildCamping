@@ -6,7 +6,8 @@ import numpy as np
 THROAT = {'masu': (.110, .130, .165, .190, .205, .215), 'lenok': (.095, .110, .140, .160, .175, .190), 'trout': (.105, .125, .153, .170, .184, .193), 'taimen': (.105, .125, .153, .170, .184, .193), 'smelt': (.105, .120, .145, .165, .180, .190), 'minnow': (.115, .128, .150, .166, .178, .187),
           'carp': (.122, .130, .150, .175, .195, .210), 'crucian': (.135, .145, .170, .190, .205, .215)}  # how far back the gill cover ends at the belly and 15, 30, 45, 60, 90 degrees up
 # Heads longer than the scanned relative's: from where to where each length moves, after everything is painted (make_fish.py, stretch).
-LONG = {'taimen': ((0, .045, .0706, .088, .108, .14, .205, 1), (0, .051, .080, .102, .125, .164, .247, 1)),
+LONG = {'taimen': ((0, .045, .0706, .088, .108, .14, .205, .40, 1), (0, .057, .089, .114, .140, .183, .276, .445, 1)),
+        'carp': ((0, .07, .222, .42, 1), (0, .079, .251, .438, 1)),
         'lenok': ((0, .040, .0745, .20, .34, 1), (0, .047, .0865, .231, .352, 1))}
 
 def slit(o, height, inside, axis, throat, bulge, rect, rings, near=.0006):

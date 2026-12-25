@@ -259,7 +259,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float path = through * ray; // the veil by the depth straight below; only the picture is bent
     // Swallowed by its own colour: clear water almost nothing; a tea of berries bright red where thin, deep red in the middle; a broth amber with depth.
     float3 swallow = float3(1.2, 0.6, 0.6) + _Broth.a * (40 * max(0, -log(_Broth.rgb / max(peak, 0.01) + 0.02)) + 10 * -log(max(peak, 0.05))) * (1 - 0.6 * smoothstep(0.4, 0.7, peak)); // a pale broth swallows less than a dark tea: pale straw only where it is deep
-    swallow *= lerp(1, 3.5, smoothstep(0.28, 0.18, peak) * smoothstep(0.6, 0.8, sat)); // bilberries dye like ink: the centimetre left after a sip was pink milk over the sunlit bottom of the cup
+    swallow *= lerp(1, 7.5, smoothstep(0.28, 0.18, peak) * smoothstep(0.6, 0.8, sat)); // bilberries dye like ink: the centimetre left after a sip was pink milk over the sunlit bottom of the cup, and at 3.5 a neon disc
     // Veiled by what floats in it: fish and its fat (a pale colour) cloud it, one sees 2 to 3 cm in; teas of berries, mushroom or garlic stay clear;
     // golden, done broth is clearer than the cloudy one, so its amber comes from the depth.
     float cloud = 60 * smoothstep(0, 0.9, _Broth.a) * smoothstep(0.25, 0.5, peak) * lerp(1, 0.05, smoothstep(0.3, 0.55, sat)); // done, a clear fish broth: the copper wall going down and the pieces sinking into it; the cloudy one stays as it was

@@ -302,6 +302,7 @@ public static class GrillCheck
                 RenderTexture.active = rt;
                 image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
                 File.WriteAllBytes($"{folder}/{(int)hour:00}{(int)(hour % 1 * 60):00}-{name}.jpg", image.EncodeToJPG(90));
+                CampLifeCheck.Flank($"{(int)hour:00}-{name}", image, cam);
                 RenderTexture.active = null;
                 cam.targetTexture = null;
                 var c = camper.Cooking;

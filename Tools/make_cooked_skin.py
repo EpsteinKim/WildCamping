@@ -97,6 +97,35 @@ def blur(img, mask, r):
     for ax in (0, 1):
         num = box(num, r, ax); m = box(m, r, ax)
     return num / np.maximum(m[..., None], 1e-3)
+# The plate where it shows in the fish (pale, grey, sharp-edged islands on the flank, named by three judges): found by colour and filled
+# from the skin round it, a ring at a time; the picture before and after is written beside the result.
+mxc, mnc = cooked.max(axis=2), cooked.min(axis=2)
+satc = (mxc - mnc) / np.maximum(mxc, 1e-3)
+local = blur(cooked, got, 12).mean(axis=2)
+plateIn = got & (((cooked.mean(axis=2) > local * 1.18) & (satc < 0.3)) | ((mxc > 0.7) & (satc < 0.2)) | (cooked[..., 2] > cooked[..., 0] + 0.02))
+plateIn = blur(plateIn[..., None].astype(np.float32), np.ones_like(plateIn), 2)[..., 0] > 0.05  # a little round them
+print('PLATE', int(plateIn.sum()), 'texels of plate in the fish')
+before = cooked.copy()
+fill = got & ~plateIn
+for _ in range(40):
+    if not (got & ~fill).any(): break
+    grown = blur(cooked, fill, 3)
+    newly = got & ~fill & (blur(fill[..., None].astype(np.float32), np.ones_like(fill), 3)[..., 0] > 0.02)
+    cooked = np.where(newly[..., None], grown, cooked); fill |= newly
+# No islands at all, pale or dark, at the scale of centimetres: the scan's own blotches (its plate, its pale belly carried to the flank, its grill
+# bars) were what three judges named. Its light and dark at that scale taken out against a wide blur of itself, about one even colour, so that
+# only its grain stays (skin, spots, blisters, fine char); where the browning and the char lie is Heat.hlsl's, by the form and the doneness.
+wide = blur(cooked, got, 36)
+mean = (cooked * got[..., None]).sum(axis=(0, 1)) / max(got.sum(), 1)
+yy, xx = np.mgrid[0:N, 0:N]
+eyes = ((xx / N - 0.968) ** 2 + (yy / N - 0.040) ** 2 < 0.035 ** 2) | ((xx / N - 0.968) ** 2 + (yy / N - 0.110) ** 2 < 0.035 ** 2)
+flat = np.clip(cooked / np.maximum(wide, 1e-3), 0.55, 1.6) * mean[None, None, :]
+cooked = np.where(eyes[..., None], cooked, flat)
+print('FLAT', mean.round(3), 'the even colour')
+for name, img_ in (('before', before), ('after', cooked)):
+    o_ = bpy.data.images.new(name, N, N, alpha=True)
+    o_.pixels = np.concatenate([img_, np.ones((N, N, 1), np.float32)], axis=2).ravel()
+    o_.filepath_raw = out.replace('.png', f'_{name}.png'); o_.file_format = 'PNG'; o_.save()
 soft = blur(cooked, got, 4)
 # Run on past the islands' edges, so mip levels do not bleed the background in.
 filled = got.copy(); res = np.where(got[..., None], soft, 0)

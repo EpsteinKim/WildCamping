@@ -109,7 +109,8 @@ public static class FloorBuilder
                         {
                             float away = Vector2.Distance(from, new Vector2(m.m03, m.m23));
                             if (away >= GroundCover.Reach) continue;
-                            int level = away < 10 ? 0 : away < 20 ? 1 : 2;
+                            int level = GroundCover.Level(k, away);
+                            if (level == 3) continue;
                             number[k, level]++;
                             if (k != 2 && k != GroundCover.Floor + 7 && k != GroundCover.Floor + 11) continue;
                             var mesh = cover.plants[k].lods[level];

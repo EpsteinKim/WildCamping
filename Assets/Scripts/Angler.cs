@@ -596,6 +596,9 @@ public partial class Angler : MonoBehaviour
         if (Sim.Ledger && Sim.Fish == FishState.Taking && Sim.Line.Length > 1) newtons += 7; // and drawn round as it moves off
         // A soft take is a fish mouthing the lure or fly without turning away: small sharp taps down the line, two or three a second, for as long as it holds it.
         if (SoftTake && Sim.Line.Length > 1) newtons += 3.5f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(clock * 16)), 8);
+        // A lure taken hard: the tip pulled down at once and held so till the strike, with a knock or two in the first half second as the fish
+        // turns on it. The one jolt of the take alone had the rod straight again 0.35 s after "덜컥!" (notebook, 2026-12-25).
+        if (Way == Tackle.Lure && TakenHard && Sim.Line.Length > 1) newtons += 3 + 5 * Mathf.Pow(Mathf.Max(0, Mathf.Sin((clock - tookAt) * 11)), 6) * Mathf.Clamp01(1 - (clock - tookAt) / 0.6f);
         if (Sim.Ledger) Bell?.Invoke(knock, Sim.Fish == FishState.Taking ? 1 : Sim.Fish == FishState.Hooked ? Mathf.Clamp01(Sim.Tension / 10) : 0); // for the bell on the tip
         // The fly line's pull is smoothed by the line itself; the other line stretches, and the beam follows that within the frame (RodBeam.Line).
         if (flown) { }
@@ -1756,11 +1759,12 @@ public partial class Angler : MonoBehaviour
         for (int s = first; s < rings - 1; s++)
         {
             var (a, b) = (threadPath[s], threadPath[s + 1]);
-            float sag = s >= 2 ? slack * Mathf.Min(0.015f, 0.03f * Vector3.Distance(a, b)) : 0; // from ring to ring only
+            // From ring to ring only, and not the fly line: drawn sagging, it hung beside the blank in a zigzag (Logs/tackle-edit/03-rods-brookfly).
+            float sag = s >= 2 && !fly ? slack * Mathf.Min(0.015f, 0.03f * Vector3.Distance(a, b)) : 0;
             for (int j = 0; j < Between; j++) { float t = j / (float)Between; ringPath[n++] = Vector3.Lerp(a, b, t) + Vector3.down * (sag * 4 * t * (1 - t)); }
         }
         ringPath[n++] = threadPath[rings - 1];
-        LayInner(n, pixel, fly ? 1.5f : 1.25f, fly ? 0.001f : 0.00025f);
+        LayInner(n, pixel, fly ? 2 : 1.25f, fly ? 0.001f : 0.00025f); // the fly line at two pixels along the blank: at one and a half it fell into dashes
     }
 
     /// The line inside the rod drawn through its `n` points, `px` pixels wide at the least (as the line outside, Widen), never under `least` metres.

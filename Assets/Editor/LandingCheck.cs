@@ -842,29 +842,28 @@ public static class LandingCheck
     }
 
     /// Does its wet film sparkle or crawl? Two seconds of turning and kicking under a clear noon sun, cut out at 1440p dot for dot around the shoulder, with nothing smoothed over time: worse than the game's upscaler shows it.
-    public static void Crawl()
+    public static void Crawl() => Crawl("잉어", 3.5f);
+    public static void CrawlMasu() => Crawl("산천어", 0.35f);
+    static void Crawl(string kind, float kg) // one kind a run: two went over 12 GB
     {
         Open(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0));
         var view = cam.GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>();
         (view.antialiasing, view.allowDynamicResolution) = (UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData.AntialiasingMode.SubpixelMorphologicalAntiAliasing, false);
         var full = new RenderTexture(2560, 1440, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         const int wide = 512, high = 384;
-        foreach (var (kind, kg) in new[] { ("산천어", 0.35f), ("잉어", 3.5f) })
+        Land(kind, kg, 1.3f);
+        var fish = Of<Fish>(angler, "fish"); var sheet = new Texture2D(wide * 5, high * 4, TextureFormat.RGB24, false);
+        cam.targetTexture = full; cam.fieldOfView = 60;
+        for (int i = 0; i < 20; i++)
         {
-            Land(kind, kg, 1.3f);
-            var fish = Of<Fish>(angler, "fish"); var sheet = new Texture2D(wide * 5, high * 4, TextureFormat.RGB24, false);
-            cam.targetTexture = full; cam.fieldOfView = 60;
-            for (int i = 0; i < 20; i++)
-            {
-                BodyCheck.Render(cam, i == 0 ? 24 : 2);
-                var at = cam.WorldToScreenPoint(fish.transform.TransformPoint(0, 0, -0.35f));
-                RenderTexture.active = full;
-                sheet.ReadPixels(new Rect(Mathf.Clamp(at.x - wide / 2, 0, 2560 - wide), Mathf.Clamp(at.y - high / 2, 0, 1440 - high), wide, high), wide * (i % 5), high * (3 - i / 5));
-                Step(0.1f);
-            }
-            File.WriteAllBytes($"{folder}/crawl-{Species.Of(kind).model}.png", sheet.EncodeToPNG());
-            RenderTexture.active = null; Object.DestroyImmediate(sheet);
+            BodyCheck.Render(cam, i == 0 ? 24 : 2);
+            var at = cam.WorldToScreenPoint(fish.transform.TransformPoint(0, 0, -0.35f));
+            RenderTexture.active = full;
+            sheet.ReadPixels(new Rect(Mathf.Clamp(at.x - wide / 2, 0, 2560 - wide), Mathf.Clamp(at.y - high / 2, 0, 1440 - high), wide, high), wide * (i % 5), high * (3 - i / 5));
+            Step(0.1f);
         }
+        File.WriteAllBytes($"{folder}/crawl-{Species.Of(kind).model}.png", sheet.EncodeToPNG());
+        RenderTexture.active = null; Object.DestroyImmediate(sheet);
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 

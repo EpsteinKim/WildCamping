@@ -14,6 +14,7 @@
 TEXTURE2D(_GroundShape); // r: how open the ground lies to the sky, dark in gullies and at the foot of walls; g: tongues of lighter and darker stone down the fans (GroundBuilder.Fallen)
 TEXTURE2D(_GroundMoss);
 float _Canopy;
+float4 _SunWay; // set by Campfire.cs
 float _Overcast; // how closed the clouds are by day, set by Day.cs
 float4 _Lantern; // where it hangs and how bright, 0 when out: Lantern.cs
 float4 _Pond, _Tarn; // x, z, how far its shore reaches, height of its water
@@ -441,7 +442,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
          lerp(1, FloorShare(), saturate(w[1])) * lerp(1, SkyShare(), max(far, crag)) / moonlit; // under the firs, where needles lie
     surface.albedo *= 1 - 0.3 * rain * saturate(w[3]) * saturate((p.y - 6) / 20); // broken stone is rougher than pebbles and drinks more
     // By day stones lie in what the sunlit ground round them throws back (none in the rain), which HDRP does not reckon, and the gaps between them are dark in the colour already: a wall's shade was a black hole in its scree.
-    float stone = (1 - saturate(w[0] + w[1])) * (1 - under) * (1 - far) * ByDay() * (1 - rain);
+    float stone = (1 - saturate(w[0] + w[1])) * (1 - under) * (1 - far) * ByDay() * (1 - rain) * saturate(4 * _SunWay.y); // nor does a sun that has left the ground: in the evening shade scree stood white as at noon
     surface.ao = lerp(surface.ao, 1, 0.8 * stone); groundGlow *= lerp(1, float3(1.6, 1.5, 1.4), stone);
 #endif
 }

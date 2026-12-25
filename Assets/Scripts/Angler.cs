@@ -563,7 +563,7 @@ public partial class Angler : MonoBehaviour
         // Up with the lift; struck, up over 0.3 s as a strike lifts the rod (over 0.15 s it stood from the water to upright between two
         // pictures 0.1 s apart, Logs/tackle-edit/02-rods-flytake).
         aimed = Mathf.MoveTowards(aimed, Way == Tackle.Fly && cast != null && (cast.Casting || Lifting > 0) ? 1 : 0, dt / 0.25f);
-        lowered = Mathf.MoveTowards(lowered, resting && Lifting <= 0 ? 1 : 0, dt / (resting && Lifting <= 0 ? 0.8f : Lifting > 0 ? 0.5f : 0.3f));
+        lowered = Mathf.MoveTowards(lowered, resting && Lifting <= 0 ? 1 : 0, dt / (resting && Lifting <= 0 ? 0.8f : Lifting > 0 ? clock - struckAt > 1 ? 0.5f : 0.4f : 0.3f));
         // Down for a run over 0.6 s, up again over 1.5 s: turned at once, the hand threw the blank about and the tip, left behind, curled away
         // from the taut line for a moment (an S, 0.1 m against an 8 N pull, TackleCheck.RodRun).
         // Fully down from 0.3 m/s of line going out: a 2 kg trout's rush is no faster, and at half down a run could not be told from holding.

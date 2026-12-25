@@ -844,7 +844,24 @@ public static partial class WalkCheck
     public static void NewFlyBare() => New(Tackle.Fly, 0);
     public static void NewLure() => New(Tackle.Lure, 2);
     public static void NewLureBare() => New(Tackle.Lure, 0);
-    static void New(Tackle way, int guided, float from = 9)
+    /// The rod struck while the fish only looks at the fly: once with a tap, once with the button held on. Tools/unity.sh WalkCheck.FlyEarly "WALKED".
+    public static void FlyEarly() => New(Tackle.Fly, 2, 9, () =>
+    {
+        void Trace(string what, float seconds)
+        {
+            var log = new System.Text.StringBuilder();
+            for (float t = 0; t < seconds; t += Dt) { Play(Dt * 0.5f); var f = angler.Loop.Fly; if ((int)(t / 0.1f) != (int)((t + Dt) / 0.1f)) log.Append($" {(f - player.transform.position).magnitude:0.0}/{(f.y - Brook.Level(f)) * 100:0}"); }
+            Debug.Log($"WALK {what}: metres off / cm over the water, every 0.1 s:{log}; {angler.Loop.Length:0.0} m of line, back {angler.Loop.Back}");
+        }
+        bool Looks() { for (int i = 0; i < 4; i++) { Stroked(); Soon(0); if (Until(() => angler.Pursuit?.State == ChaseState.Near, 12)) return true; } return false; }
+        Must(Looks(), "a fish looks at the fly"); Trace("before", 0.2f);
+        angler.Hold = true; Trace("a tap", 0.1f); angler.Hold = false; Trace("after it", 0.1f); Shot("e1-tap"); Must(angler.Pursuit == null && line.Contains("보기만"), $"it says it only looked: \"{line}\"");
+        Trace("the fly", 1.2f); Must(!angler.Loop.Casting, "a tap throws nothing"); Play(3); Step("read"); Until(() => line.Contains("따라오며"), 8); Step("the lesson"); Shot("e2-lesson"); Play(8);
+        Must(Looks(), "another looks at the fly");
+        angler.Hold = true; Trace("held", 0.7f); Shot("e3-held"); Must(angler.Loop.Back, "held on, the line goes back");
+        Until(() => angler.Loop.Ripe, 4); Play(0.3f); Shot("e4-ripe"); angler.Hold = false; Down(); Step("thrown again");
+    });
+    static void New(Tackle way, int guided, float from = 9, Action then = null)
     {
         (W, H) = (2560, 1440);
         Begin(from);
@@ -867,7 +884,8 @@ public static partial class WalkCheck
         guide.Think();
         var took = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < 200; i++) guide.Think(); Debug.Log($"WALK thinking {took.Elapsed.TotalMilliseconds / 200:0.00} ms with the mark on the path");
         var (_, foot, to) = Pool()[0];
-        Stand(foot, to); Soon(99); Step("at the pool"); Play(9); if (fly) Shot(shot + "1-pool"); if (fly && line.Contains("휠로")) { angler.Tie((int)Hatches.Now(Save.Clock(), Weather.Now.Rain)); Step("ties the fly it was told to"); Play(8); }
+        Stand(foot, to); Soon(99); Step("at the pool"); Play(9); if (fly && then == null) Shot(shot + "1-pool"); if (fly && line.Contains("휠로")) { angler.Tie((int)Hatches.Now(Save.Clock(), Weather.Now.Rain)); Step("ties the fly it was told to"); Play(8); }
+        if (then != null) { then(); Close(); return; }
         // As the float is thrown.
         angler.Hold = true; Play(1); angler.Hold = false;
         if (fly) { Until(() => (float)Of(guide, "fresh") is > 0.6f and < 2, 8); Shot(shot + "2-comes-down"); Down(); } else Play(2.5f);

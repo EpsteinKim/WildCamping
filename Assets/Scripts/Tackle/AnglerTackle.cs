@@ -269,13 +269,13 @@ public partial class Angler
     public float LineOpen => strip > 0.5f ? Mathf.Sin((strip - 0.5f) * 2 * Mathf.PI) : 0;
     float Drawn => Mathf.SmoothStep(0, 1, strip < 0.5f ? strip * 2 : 2 - strip * 2);
     const float Lift = 0.5f; // seconds the rod comes up from the water before the back stroke
-    float lifting; bool takingSlack, tookSlack, landed, drifted; // the last two: this cast has come down on water, and it has been said that it drifted out
+    float lifting; bool raising, takingSlack, tookSlack, landed, drifted; // the last two: this cast has come down on water, and it has been said that it drifted out
     /// How many pulls the left hand has made since the line was last cast: the loops that hang from it (Hands).
     public int Strips { get; private set; }
     /// 0 to 1: the rod coming up from the water before a back cast.
     public float Lifting => Mathf.SmoothStep(0, 1, Mathf.Clamp01(lifting / Lift));
     /// Degrees the lift has raised the rod: up to 25 over the lift, given back over the back stroke that starts from there, which carries it on.
-    float LiftAngle => lifting <= 0 ? 0 : lifting < Lift ? 25 * Lifting : 25 * (1 - Mathf.SmoothStep(0, 1, cast.Back ? cast.Since / 0.35f : 1));
+    float LiftAngle => lifting <= 0 ? 0 : lifting < Lift || !cast.Back ? 25 * Lifting : 25 * (1 - Mathf.SmoothStep(0, 1, cast.Since / 0.35f));
     const float Pull = 0.5f, PullSeconds = 0.85f, QuickPull = 0.42f; // metres of line and seconds for one pull of the hand and its way back; quick, with nothing on
     float stripping; // seconds the hand has been stripping without a break
 
@@ -601,11 +601,10 @@ public partial class Angler
             return true;
         }
         if (chase == null) return false;
-        bool took = chase.State == ChaseState.Taken;
-        if (!took && chase.State == ChaseState.Coming) { Lose(); return false; } // it was still far off and only misses the fly
+        if (chase.State == ChaseState.Coming) { Lose(); return false; } // it was still far off and only misses the fly
         Strike();
-        load = -1; // this press was the strike, not a back cast
-        return took;
+        if (Sim.Fish != FishState.None) load = -1; // this press was the strike, not a back cast; struck at nothing and held on, the line goes back with it (FlyTick)
+        return true;
     }
 
     void Strike()
@@ -627,7 +626,8 @@ public partial class Angler
             }
             return;
         }
-        Say(rose ? "너무 빨랐다. 입을 다물기 전에 챘다. 파리를 삼키면 한 박자 쉬고 왼쪽 버튼으로 챕니다" : Nymph ? "너무 일렀다. 털뭉치가 멈칫할 때 왼쪽 버튼으로 챕니다" : "너무 일렀다. 물이 튀며 파리가 사라진 뒤에 왼쪽 버튼으로 챕니다");
+        string fly = Nymph ? "님프를" : "파리를", sign = Nymph ? "털뭉치가 멈칫할" : "물이 튀며 파리가 사라질";
+        Say(rose ? "너무 빨랐다. 입을 다물기 전에 챘다. 파리를 삼키면 한 박자 쉬고 왼쪽 버튼으로 챕니다" : $"너무 일렀다. 물고기는 {fly} 보기만 했다. {sign} 때까지 기다렸다가 챕니다");
         Lose();
     }
     float might;
@@ -1036,15 +1036,21 @@ public partial class Angler
     float FlyTick(float dt)
     {
         // After a fish, or getting up from the water, the rod is somewhere else: the line hangs from it anew instead of being dragged there in one frame.
-        if (Time.frameCount - flown > 1) { lastEye = eye.localToWorldMatrix; cast.Reset(PoseRod(0), eye.forward); }
+        if (Time.frameCount - flown > 1) { lastEye = eye.localToWorldMatrix; cast.Reset(PoseRod(0), eye.forward); lifting = 0; }
         flown = Time.frameCount;
         bool back = Hold && load >= 0 && !Changing;
         // From the water the rod first comes up smoothly from its low rest, the line peeling off towards the angler; the stroke only when most
         // of it is off. Held at once into the stroke from the tip by the water, the line was torn off it in one jerk.
         // Let go while the rod still comes up, nothing is cast and the rod sinks again: said why, once. Held on, the cast from the water goes
         // further than it did without the lift (13.1 to 13.8 m against 12.6 to 13.0, TackleCheck.RodFlyCasts "pickup").
-        if (!back && lifting > 0 && lifting < Lift) Teach("lift", "줄이 물에서 떨어지는 동안 왼쪽 버튼을 누르고 있다가, 줄이 뒤로 다 펴지면 놓으세요", "줄이 물에서 다 떨어지기 전에 놓았다. 왼쪽 버튼을 더 오래 누르세요");
-        lifting = back && (lifting > 0 || cast.Wet && !cast.Casting) ? lifting + dt : 0;
+        // Struck at a fish that only looked, or a moment too soon: the rod sweeps up as for any strike and the fly jumps off the water. Held on,
+        // that is the lift of the next cast, as an angler's strike at nothing goes over into one; let go, the rod sinks again.
+        float struck = clock - struckAt;
+        bool missed = struck < 0.3f, raises = back || missed;
+        if (!raises && raising && lifting is > 0 and < Lift && struck > 1) Teach("lift", "줄이 물에서 떨어지는 동안 왼쪽 버튼을 누르고 있다가, 줄이 뒤로 다 펴지면 놓으세요", "줄이 물에서 다 떨어지기 전에 놓았다. 왼쪽 버튼을 더 오래 누르세요");
+        raising = raises;
+        if (!raises) lifting = cast.Casting ? 0 : Mathf.Max(0, Mathf.Min(lifting, Lift) - dt * 0.7f);
+        else if (lifting > 0 || cast.Wet && !cast.Casting) lifting = Mathf.Min(lifting + dt * (missed ? 1.5f : 1), back ? 9 : Lift * 0.6f); // a tap: a short lift, or five metres of line came back over the angler's head
         if (lifting > 0 && lifting < Lift) back = false;
         if (back && !cast.Back)
         {

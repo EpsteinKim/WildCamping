@@ -26,6 +26,11 @@ public class HotStone : Chore
     public Mesh[] slices;
     public Mesh leaves;
     public Material slice, leaf;
+    public Material stain; // the fat run out of a whole fish: a dark greasy patch on the stone a little larger than it (FoodBuilder)
+    readonly Renderer[] stains = new Renderer[Platter.Slots / 2];
+    readonly float[] stainShown = new float[Platter.Slots / 2];
+    MaterialPropertyBlock stainBlock;
+    static readonly int StainColour = Shader.PropertyToID("_BaseColor");
     public Texture2D cooked; // every fish's cooked skin (Tools/make_cooked_skin.py): Heat.hlsl's _Cooked, for the stick too
     public AudioClip[] thuds, scrapes, pats, bites;
 
@@ -78,7 +83,7 @@ public class HotStone : Chore
     public override void Begin(Camper owner)
     {
         base.Begin(owner);
-        block = new MaterialPropertyBlock();
+        block = new MaterialPropertyBlock(); stainBlock = new MaterialPropertyBlock();
         if (cooked) Shader.SetGlobalTexture("_Cooked", cooked);
         looks = slab.GetComponentsInChildren<Renderer>();
         solid = slab.GetComponent<Collider>();
@@ -240,7 +245,7 @@ public class HotStone : Chore
         bool click = press.hold && !was;
         was = press.hold;
         if (act == Act.None && click && camper.HandsFree && Laid && Looked(out var at) && Under(at) is { Herb: false } piece) Work(Act.Turn, piece);
-        if (Laid && On.pieces.Count > 0 && Looked(out var seen)) camper.fire.Show(seen, eye.position, false, 2600, 0.15f, true); // what lies on it shows by night: the narrow cone from above, as the stick's (from the cook's side it lit the ring's stones, and the fish was one with the slab)
+        if (Laid && On.pieces.Count > 0 && Looked(out var seen)) camper.fire.Show(seen, eye.position, false, 2600, 0.07f, true); // what lies on it shows by night: the narrow cone from above, as the stick's (from the cook's side it lit the ring's stones, and the fish was one with the slab)
         switch (act)
         {
             case Act.Lay: Lay(dt); break;
@@ -476,10 +481,7 @@ public class HotStone : Chore
         // and turns into a thin dark thread of smoke when it is about to burn; by night the fire lights it from behind. That is how one knows by night.
         if (!plumeMade && camper.steam)
         {
-            var from = camper.steam.main; var made = steam.main;
-            (made.startSize, made.startLifetime) = (from.startSize, from.startLifetime);
-            var fromGrow = camper.steam.sizeOverLifetime; var grow = steam.sizeOverLifetime; grow.enabled = fromGrow.enabled; grow.size = fromGrow.size;
-            var born = steam.shape; born.radius = camper.steam.shape.radius;
+            FishBend.Wisps(steam);
             plumeMade = true;
         }
         Shown fumes = null; float turnSteam = 0, burnSmoke = 0;
@@ -490,11 +492,39 @@ public class HotStone : Chore
             if (st + sm * 2 > turnSteam + burnSmoke * 2) (fumes, turnSteam, burnSmoke) = (s, st, sm);
         }
         var rate = steam.emission;
-        rate.rateOverTime = fumes != null ? 3 + turnSteam * 14 + burnSmoke * 18 : 0;
-        if (fumes != null && act != Act.Eat) steam.transform.position = Middle(fumes, 0) + Vector3.up * (fumes.high + 0.01f);
+        rate.rateOverTime = fumes != null ? 4 + turnSteam * 18 + burnSmoke * 20 : 0; // more and thinner threads
+        if (fumes != null && act != Act.Eat) FishBend.Along(steam, Middle(fumes, 0) + Vector3.up * (fumes.high + 0.005f), fumes.bodies[0].rotation, fumes.look.shape.bounds.size.z * fumes.size);
         var look = steam.main;
         float grey = Mathf.Lerp(0.9f, 0.38f, burnSmoke);
-        look.startColor = new Color(grey, grey, grey, Mathf.Clamp01(0.08f + 0.3f * turnSteam + 0.45f * burnSmoke));
+        look.startColor = new Color(grey, grey, grey, Mathf.Clamp01((Day.IsNight ? 0.08f : 0.03f) + (Day.IsNight ? 0.3f : 0.12f) * turnSteam + 0.45f * burnSmoke));
+
+        // The fat a whole fish gives off darkens the stone round it as it cooks, and stays when the fish is taken (until the stone is lifted): it
+        // also parts the fish from the slab by night.
+        if (stain)
+            for (int row = 0; row < stains.Length; row++)
+            {
+                var p = On.pieces.Find(x => x.whole && x.food == Food.Fish && x.slot / 2 == row);
+                float wetness = !Laid ? 0 : Mathf.Max(stainShown[row] > 0 && p == null ? stainShown[row] : 0, p == null ? 0 : 0.18f + 0.55f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, 1.0f, Mathf.Max(p.Sim.Left.Cooked, p.Sim.Right.Cooked))));
+                if (p != null && shown.TryGetValue(p, out var sp) && !stains[row])
+                {
+                    var fat = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    Destroy(fat.GetComponent<Collider>());
+                    fat.name = "Fat on the stone";
+                    fat.transform.SetParent(slab, false);
+                    fat.transform.localPosition = Place(row * 2, true) + Vector3.up * 0.0015f;
+                    fat.transform.localRotation = Quaternion.Euler(90, 0, 0);
+                    var box = sp.look.shape.bounds;
+                    fat.transform.localScale = new Vector3(box.size.z * sp.size * 1.15f, box.size.y * sp.size * 1.6f, 1);
+                    stains[row] = fat.GetComponent<MeshRenderer>();
+                    stains[row].sharedMaterial = stain;
+                    stains[row].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+                if (!stains[row] || Mathf.Abs(wetness - stainShown[row]) < 0.02f) continue;
+                stainShown[row] = wetness;
+                if (stains[row].enabled != wetness > 0) stains[row].enabled = wetness > 0;
+                stainBlock.SetColor(StainColour, new Color(0.03f, 0.024f, 0.018f, wetness));
+                stains[row].SetPropertyBlock(stainBlock);
+            }
 
         // Wet stone is dark and shines; heat drives the damp out and leaves it pale.
         float dry = Laid ? Mathf.InverseLerp(40, 160, sim.SlabHeat) : 0, wet = Mathf.Max(sim.SlabWet, Laid ? 0 : Weather.Now.Wet) - dry * 0.25f;

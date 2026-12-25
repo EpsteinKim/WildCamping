@@ -408,8 +408,45 @@ public static class CampLifeCheck
         RenderTexture.active = rt;
         image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
         File.WriteAllBytes("Logs/camplife/" + name + ".jpg", image.EncodeToJPG(90));
+        Flank(name, image, cam);
         Debug.Log($"LIFE SHOT {name} [{offer}]"); // what the game says as it is taken, for the sheets of the cooking from the player's eye
         if (fire && stone && stone.slab) Debug.Log($"LIFE LIGHT {name}: firelight {fire.LightHeight:0.00} m over the hearth, wood up to {fire.Top:0.00}, flames {fire.Sim.Flame:0.00}, coals {fire.Sim.Coals:0.00}, slab top {stone.slab.position.y - fire.transform.position.y:0.00} m, {Vector3.Distance(new Vector3(stone.slab.position.x, 0, stone.slab.position.z), new Vector3(fire.transform.position.x, 0, fire.transform.position.z)):0.00} m out");
+        if (fire && typeof(Campfire).GetField("cook", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)?.GetValue(fire) is Light cone)
+            Debug.Log($"LIFE CONE {name}: on {cone.enabled}, {cone.type}, {cone.intensity:0.0} cd, {cone.colorTemperature:0} K, {cone.transform.position - fire.transform.position}"); // the light that shows the food by night: is it lit when the picture is taken
+    }
+
+    /// The mean brightness (0..1, as in the picture) of the seen flank of the largest roasting fish in view: the middle of its outline on the picture,
+    /// half its length and a third of its height, so that neither fins nor what lies round it count. The four stages are told by it (team-lead):
+    /// raw 1, turn 0.75, done 0.45, near burnt 0.22 of the raw one.
+    internal static void Flank(string name, Texture2D image, Camera cam)
+    {
+        Renderer best = null; Rect shown = default;
+        foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+        {
+            if (!r.enabled || !r.gameObject.activeInHierarchy || !r.name.StartsWith("Fish on the")) continue;
+            var b = r.bounds; float x0 = 1, y0 = 1, x1 = 0, y1 = 0; bool behind = false;
+            for (int i = 0; i < 8; i++)
+            {
+                var v = cam.WorldToViewportPoint(b.center + Vector3.Scale(b.extents, new Vector3(i % 2 * 2 - 1, i / 2 % 2 * 2 - 1, i / 4 * 2 - 1)));
+                behind |= v.z < 0; (x0, y0, x1, y1) = (Mathf.Min(x0, v.x), Mathf.Min(y0, v.y), Mathf.Max(x1, v.x), Mathf.Max(y1, v.y));
+            }
+            var seen = Rect.MinMaxRect(Mathf.Max(x0, 0), Mathf.Max(y0, 0), Mathf.Min(x1, 1), Mathf.Min(y1, 1));
+            if (behind || seen.width <= 0 || seen.height <= 0 || best && seen.width * seen.height < shown.width * shown.height) continue;
+            (best, shown) = (r, seen);
+        }
+        if (!best) return;
+        // Its long side on the picture: along it half, across it a third.
+        bool wide = shown.width * image.width >= shown.height * image.height;
+        var c = shown.center; float along = (wide ? shown.width : shown.height) * 0.25f, across = (wide ? shown.height : shown.width) * 0.17f;
+        int ax = (int)((c.x - (wide ? along : across)) * image.width), bx = (int)((c.x + (wide ? along : across)) * image.width);
+        int ay = (int)((c.y - (wide ? across : along)) * image.height), by = (int)((c.y + (wide ? across : along)) * image.height);
+        double sum = 0; int n = 0;
+        for (int y = Mathf.Max(ay, 0); y < Mathf.Min(by, image.height); y += 2)
+            for (int x = Mathf.Max(ax, 0); x < Mathf.Min(bx, image.width); x += 2)
+            {
+                var p = image.GetPixel(x, y); sum += 0.2126 * p.r + 0.7152 * p.g + 0.0722 * p.b; n++;
+            }
+        if (n > 0) Debug.Log($"FLANK {name}: {sum / n:0.000} mean of {n} on {best.name}, box {ax}-{bx} x {ay}-{by}");
     }
 
     internal static void Burn()

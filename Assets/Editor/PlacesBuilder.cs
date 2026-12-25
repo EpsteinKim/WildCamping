@@ -1344,12 +1344,12 @@ public static class PlacesBuilder
         var dice = new System.Random(59);
         float Any(float a, float b) => a + (b - a) * (float)dice.NextDouble();
         var shapes = Enumerable.Range(0, 4).Select(i => AssetDatabase.LoadAssetAtPath<GameObject>(Art + $"chip_{i}.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).ToArray()).ToArray();
-        var skin = AssetDatabase.LoadAssetAtPath<Material>(World + "fallen.mat"); // the cairns' own, but a little darker, and after sunset not paler than the scree it lies on (Wet.hlsl, 0.3; moths have 0.2, others 0.25 and 0.35)
+        var skin = AssetDatabase.LoadAssetAtPath<Material>(World + "fallen.mat"); // the cairns' own, but a little darker, and after sunset not paler than the scree it lies on (Wet.hlsl, 0.25)
         if (!skin) AssetDatabase.CreateAsset(skin = new Material(Shader.Find("WildCamping/Wet")), World + "fallen.mat");
         var cairn = AssetDatabase.LoadAssetAtPath<Material>(World + "waymark.mat");
         skin.shader = cairn.shader;
         skin.CopyPropertiesFromMaterial(cairn);
-        skin.SetFloat("_Thickness", 0.3f);
+        skin.SetFloat("_Thickness", 0.25f); // not 0.2: the moths have that
         skin.SetColor("_BaseColor", cairn.GetColor("_BaseColor") * new Color(0.95f, 0.91f, 0.84f));
         var root = new GameObject("Stones at the fans' edges").transform;
         var handfuls = Enumerable.Range(0, 4).Select(n =>

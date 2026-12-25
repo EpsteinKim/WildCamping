@@ -744,11 +744,23 @@ public static class StreamBuilder
     static readonly List<(Vector2 at, float wide)> stand = new(); // the boulders of the rows
 
     /// 1 where a boulder of a row stands in the water's way, from its middle to its foot: there the surface goes down into it. Laid on over the stones it was a sheet of clear film; and where none stands it must not, or one sees under it.
-    static float Held(List<(Vector2 at, float wide)> near, Vector2 p, Vector2 along)
+    static float Held(Brook.Node[] run, float at, float off, List<(Vector2 at, float wide)> near, Vector2 p, Vector2 along)
     {
-        float held = 0;
-        foreach (var (at, wide) in near) held = Mathf.Max(held, Ease(wide * 0.6f, wide * 0.42f, (p - at - along * Mathf.Clamp(Vector2.Dot(p - at, along), 0, 0.4f)).magnitude));
-        return held;
+        float Stands(float from, float to) => near.Count == 0 ? 0 : near.Max(b => Ease(b.wide * from, b.wide * to, (p - b.at - along * Mathf.Clamp(Vector2.Dot(p - b.at, along), 0, 0.4f)).magnitude));
+        for (int j = Mathf.Max(0, (int)at - 3); j <= Mathf.Min(run.Length - 2, (int)at + 1); j++)
+        {
+            if (rows.Contains(j)) return Stands(0.52f, 0.38f);
+            if (run[j].step > 0 && (1 - Gate(run[j], j, off)) * Ease(-0.1f, 0.3f, at - j) * Ease(1.7f, 1.2f, at - j) is > 0 and var held) return held * Stands(0.75f, 0.5f);
+        }
+        return 0;
+    }
+
+    /// How high the stones of the brook reach at a place, as they are seen.
+    static float Crest(Vector2 p, float y)
+    {
+        float top = float.MinValue;
+        foreach (var hit in Physics.RaycastAll(new Vector3(p.x, y + 3, p.y), Vector3.down, 3.5f, ~0, QueryTriggerInteraction.Ignore)) if (hit.collider.name == "rock stones") top = Mathf.Max(top, hit.point.y);
+        return top;
     }
 
     /// White below the nearest step above a place: only where its water strikes, for 20 to 60 cm. `wave`: how that water heaves behind it, in metres.
@@ -779,6 +791,7 @@ public static class StreamBuilder
         int rows = lines.Count;
         bool lower = run == Brook.Down;
         var near = stones.FindAll(stone => { for (int i = from; i <= to; i += 4) if ((run[i].at - stone.at).sqrMagnitude < 64) return true; return false; });
+        Physics.SyncTransforms();
         var held_ = stand.FindAll(b => { for (int i = from; i <= to; i += 4) if (lower && (run[i].at - b.at).sqrMagnitude < 64) return true; return false; });
         for (int j = 0; j < rows; j++)
         {
@@ -824,7 +837,7 @@ public static class StreamBuilder
                     around = Mathf.Max(around, dry * Mathf.Exp(-seam * seam) * Ease(-size * 0.9f, size * 0.2f, after) * Ease(size * 5, size, after) * Mathf.Max(quick, Mathf.Clamp01(k.pace * 1.25f)) * 0.75f); // it parts even slow water
                 }
                 if (every < 1) hump += Mathf.Clamp(waves, -0.11f, 0.17f) * calm; // a coarser mesh would make lumps of them
-                float held = every <= 1 ? Held(held_, p, k.along) * Ease(k.half + 0.1f, k.half - 0.4f, Mathf.Abs(off)) : 0, // no stone stands at the very bank: there one point left up between two let down was a sharp sail
+                float held = every <= 1 ? Held(run, place, off, held_, p, k.along) * Ease(k.half + 0.1f, k.half - 0.4f, Mathf.Abs(off)) : 0, // no stone stands at the very bank: there one point left up between two let down was a sharp sail
                      y = here.level + Mathf.Clamp(hump, -0.14f, 0.2f) * mid + (lower ? 0.012f : 0) - 0.35f * held;
                 if (falls > 0)
                 {
@@ -832,6 +845,7 @@ public static class StreamBuilder
                     Vector2 down = k.along * 0.3f, side = Across(k) * 0.3f;
                     y += Mathf.Clamp(Mathf.Max(Y(p), Y(p + down), Y(p - down), Y(p + side), Y(p - side)) + 0.1f - y, 0, 0.35f) * falls * (1 - held) * Ease(0.8f, 0.45f, Mathf.Abs(t)); // not at the sides, where the ground is the bank: there it stood up as a spike
                 }
+                if (lower && every <= 1 && Crest(p, y) is var rock) y = Mathf.Lerp(y, Mathf.Min(y, rock - 0.08f), Ease(y - 0.2f, y - 0.02f, rock)); // a hand of water over a boulder's back was a hood of glass on it: it goes round
                 s.points.Add(new Vector3(p.x, y, p.y));
                 s.tangents.Add(new Vector4(along.x, along.y, along.z, 1));
                 s.uvs.Add(new Vector2(off, k.laid));
@@ -884,7 +898,12 @@ public static class StreamBuilder
             }
             return all > 0 ? sum / all : k.level;
         }
-        float lip = Top(At(0, -0.2f)) + 0.02f;
+        // Where the boulders leave it room.
+        float lip = 0;
+        bool Free(float aside) => (lip = Top(At(aside, -0.2f)) + 0.02f) > Crest(At(aside, 0), lip) + 0.03f && lip > Crest(At(aside, 0.25f), lip) + 0.03f;
+        float room = new[] { 0, 0.1f, -0.1f, 0.2f, -0.2f, 0.3f, -0.3f }.Where(Free).Append(9).First();
+        if (room > 8) return;
+        gap += room;
         float Any(float a, float b, float n) => Mathf.Lerp(a, b, Mathf.Repeat(seed * 13.7f + n * 0.618f, 1));
         void Sheet(float off, float half, float quick, float up, float from, float high, float spread, float cover, bool springs)
         {
@@ -1059,9 +1078,10 @@ public static class StreamBuilder
         }
         // A boulder so wide that stands dry with its top at a height, its foot in the bed whatever that takes.
         // `wedged`: set on edge by the flood, 15 to 40 degrees, most of them leaning downstream against the next. `lies`: small, on the ground as it finds it, whatever `top` says.
-        void Block(Vector2 p, float wide, float top, float level, Vector2 along = default, float front = 0, bool wedged = false, bool lies = false, float soaked = 0.12f)
+        // Returns how wide it became, 0 if it was not laid.
+        float Block(Vector2 p, float wide, float top, float level, Vector2 along = default, float front = 0, bool wedged = false, bool lies = false, float soaked = 0.12f)
         {
-            if (feet.Any(f => (f - p).magnitude < wide * 0.5f + 0.2f)) return;
+            if (feet.Any(f => (f - p).magnitude < wide * 0.5f + 0.2f)) return 0;
             if (!Brook.Bed(p, out float y)) y = Y(p);
             if (Brook.Bed(p + along * (wide * 0.35f), out float lower)) y = Mathf.Min(y, lower); // on the side it falls to its foot hung in the air
             bool steep = Steep(p, wide, out float seen);
@@ -1097,6 +1117,7 @@ public static class StreamBuilder
             // In a cascade the water falls past it: only its foot is brown with algae as under water.
             put.Add((kind, Matrix4x4.TRS(new Vector3(p.x + along.x * front, top - Box(flat).max.y * size, p.y + along.y * front), turn, new Vector3(size, size * flat, size)), steep ? Mathf.Min(level, top - 0.85f * high) : level, p, soaked));
             if (steep && top - high > y + (wedged ? 0.25f : 0.08f)) Block(p + along * (wide * 0.15f), wide * 0.95f, top - high * 0.6f, Mathf.Min(level, top - high * 0.6f - 0.3f), along, front: wide * 0.15f, wedged: wedged, soaked: soaked); // it lies on another, which stands out through the falling water, or the upper one seems to float
+            return wide * grown;
         }
         // Where the brook falls in cascades (Brook.Lay: no Stairs there) the water runs between boulders too, row behind row.
         static bool Cascade(Brook.Node[] run, int i) => run == Brook.Down && run[i].drop > 0.2f && run[i].sills == 0 && run[i].fan < 0.5f;
@@ -1221,8 +1242,8 @@ public static class StreamBuilder
                     var q = Between(Brook.Down, Mathf.Max(0, 2 * i + at - place));
                     var p = q.at + Across(q) * off + q.along * R(-0.2f, 0.25f);
                     if (holds.Any(h => (h - p).magnitude < own * 0.5f + 0.3f)) continue;
-                    Block(p, own * 1.12f, up + (Mathf.Abs(off) > k.half * 0.8f ? R(0.05f, 0.15f) : own > 0.8f ? R(0.1f, 0.36f) : R(0.04f, 0.2f)), Mathf.Lerp(down, up, cascade ? 0.15f : 0.4f), q.along, wedged: cascade, soaked: cascade ? Mathf.Max(0.35f, 0.7f * (up - down)) : 0.12f); // higher, and what hangs over the fall was brown as if it lay under water
-                    great.Add((p, own * 1.12f));
+                    float laid = Block(p, own * 1.12f, up + (Mathf.Abs(off) > k.half * 0.8f ? R(0.05f, 0.15f) : own > 0.8f ? R(0.1f, 0.36f) : R(0.04f, 0.2f)), Mathf.Lerp(down, up, cascade ? 0.15f : 0.4f), q.along, wedged: cascade, soaked: cascade ? Mathf.Max(0.35f, 0.7f * (up - down)) : 0.12f); // higher, and what hangs over the fall was brown as if it lay under water
+                    if (laid > 0) great.Add((p, laid));
                     if (cascade)
                         foreach (var (many, least, most) in new[] { (1, 0.4f, 0.6f), (2, 0.22f, 0.36f), (3, 0.11f, 0.2f) })
                             for (int l = 0; l < many; l++)

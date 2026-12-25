@@ -162,9 +162,9 @@ public static class LandingCheck
             string model = Species.Of(kind).model;
             if (whole)
             {
-                var fish = Of<Fish>(angler, "fish"); var half = fish.transform.TransformPoint(0, 0, -0.5f); var was = cam.transform.rotation;
+                var fish = Of<Fish>(angler, "fish"); bool eel = model == "eel"; var half = fish.transform.TransformPoint(0, 0, eel ? -0.36f : -0.5f); var was = cam.transform.rotation; // hung up by the neck, its head was cut off
                 cam.transform.LookAt(half);
-                Shot(model + "-whole" + list, 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
+                Shot(model + "-whole" + list, 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * (eel ? 1.5f : 0.70f) * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
                 cam.transform.rotation = was;
                 continue;
             }

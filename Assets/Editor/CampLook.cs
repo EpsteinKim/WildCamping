@@ -41,6 +41,7 @@ public static class CampLook
         var day = Object.FindAnyObjectByType<Day>();
         var fire = Object.FindAnyObjectByType<Campfire>();
         var cam = Camera.main;
+        foreach (var path in Object.FindObjectsByType<MeshFilter>().Where(f => f.name is "path" or "far path")) PlacesBuilder.Aside(path.sharedMesh = Object.Instantiate(path.sharedMesh));
         CampBuilder.Coals(fire);
         CampBuilder.Soot();
         foreach (var r in Object.FindObjectsByType<MeshRenderer>())

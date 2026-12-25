@@ -47,6 +47,13 @@ water = water.replace(old, old + '''    UNITY_BRANCH if (bsdfData.frontFace && p
         refractedWaterPosRWS = ComputeWorldSpacePosition(distortedWaterNDC, SampleCameraDepth(distortedWaterNDC), UNITY_MATRIX_I_VP);
         absorptionTint = exp(-length(refractedWaterPosRWS - positionWS) * preLightData.extinction);
     }
+    // One look a pixel cannot bend a thing thinner than the bend itself: the landing net's cords broke into flickering dots and the sunk half of its hoop was gone. Round it one looks straight down.
+    UNITY_BRANCH if (bsdfData.frontFace && _NetAt.w > 0 && distance(GetAbsolutePositionWS(positionWS).xz, _NetAt.xz) < 2 * _NetAt.w)
+    {
+        distortedWaterNDC = lerp(posInput.positionNDC, distortedWaterNDC, smoothstep(1.4, 2, distance(GetAbsolutePositionWS(positionWS).xz, _NetAt.xz) / _NetAt.w));
+        refractedWaterPosRWS = ComputeWorldSpacePosition(distortedWaterNDC, SampleCameraDepth(distortedWaterNDC), UNITY_MATRIX_I_VP);
+        absorptionTint = exp(-length(refractedWaterPosRWS - positionWS) * preLightData.extinction);
+    }
 ''')
 line = '#include "Packages/com.unity.render-pipelines.high-definition/Runtime/Water/Shaders/WaterUtilities.hlsl"\n'
 assert water.count(line) == 1
@@ -54,7 +61,7 @@ water = water.replace(line, line + own)
 # The net of light that ripples gather lies on whatever is seen through the water, on a hand and a fish as well as on the bed: so the water draws it, not each of them.
 old = 'lighting.specularTransmitted = (cameraColor * bsdfData.caustics) *'
 assert water.count(old) == 1
-water = '#include "Assets/Shaders/LightNet.hlsl"\n#include "Assets/Shaders/RainCloud.hlsl"\nreal3 EvaluateAmbientProbe(real3 normalWS); // HDRP\'s, included further down\nfloat _Overcast; // see Day.cs\nfloat4 _SunWay; // see Campfire.cs\n' + water.replace(old, 'lighting.specularTransmitted = cameraColor * NetLight(GetAbsolutePositionWS(refractedWaterPosRWS).xz, posInput.positionWS.y - refractedWaterPosRWS.y, length(refractedWaterPosRWS)) *')
+water = '#include "Assets/Shaders/LightNet.hlsl"\n#include "Assets/Shaders/RainCloud.hlsl"\nreal3 EvaluateAmbientProbe(real3 normalWS); // HDRP\'s, included further down\nfloat _Overcast; // see Day.cs\nfloat4 _SunWay; // see Campfire.cs\nfloat4 _NetAt; // hoop of the sunk landing net, w its radius (Netting.cs)\n' + water.replace(old, 'lighting.specularTransmitted = cameraColor * NetLight(GetAbsolutePositionWS(refractedWaterPosRWS).xz, posInput.positionWS.y - refractedWaterPosRWS.y, length(refractedWaterPosRWS)) *')
 # Closed cloud spreads the sun over the whole sky. What light still comes from its side drew a white glitter on the lake that no sky above it had.
 old = '''    DirectLighting directLighting = ShadeSurface_Directional(lightLoopContext, posInput, builtinData, preLightData, lightData, bsdfData, V);
 '''
@@ -118,6 +125,22 @@ src = src.replace(line, '''    float over = posInput.positionWS.y - ComputeWorld
         float3 bed = LoadCameraColor(currentCoord);
         float stands = saturate(0.5 * Luminance(bed) / max(Luminance(SampleCameraColor(posInput.positionNDC, 5)), 1e-5));
         finalColor = lerp(bed, finalColor, smoothstep(0, 0.006, over - 0.018 * stands - 0.022 * Bumps(p * 2.3) - 0.012 * Bumps(p * 7.1)));
+    }
+    // Round what one holds in the water at arm's length: the film that climbs it, a line of sky 2 to 3 mm high, broken as the water moves, and the shade under its bend. A sleeve goes in away from the eye, its dry part lies below or
+    // beside the line in the picture, so all four sides are looked at. Only where something dry is next to it: a fish just under the surface gets none.
+    UNITY_BRANCH if (bsdfData.frontFace && posInput.linearDepth < 2.2 && over > 0 && over < 0.014 && (stencilValue & 64) == 0)
+    {
+        int wide = clamp((int)(0.004 * _ScreenSize.y * abs(UNITY_MATRIX_P._m11) / posInput.linearDepth), 3, 14);
+        bool dry = false;
+        for (int side = 0; side < 4; side++)
+        {
+            int2 at = int2(currentCoord) + (side < 2 ? int2(side * 2 - 1, 0) : int2(0, side * 2 - 5)) * wide;
+            float deep = LoadCameraDepth(at);
+            dry = dry || abs(LinearEyeDepth(deep, _ZBufferParams) - posInput.linearDepth) < 0.06 && ComputeWorldSpacePosition((at + 0.5) * _ScreenSize.zw, deep, UNITY_MATRIX_I_VP).y > posInput.positionWS.y;
+        }
+        float nearby = smoothstep(2.2, 1.4, posInput.linearDepth);
+        finalColor *= 1 - 0.4 * nearby * smoothstep(0.014, 0.004, over);
+        if (dry) finalColor += 0.17 * nearby * smoothstep(0.0025, 0.001, over) * (0.15 + 0.85 * Bumps(GetAbsolutePositionWS(posInput.positionWS).xz * 60)) * EvaluateAmbientProbe(float3(0, 1, 0)) * GetCurrentExposureMultiplier();
     }
     // And at those the water climbs a few millimetres: a thin line of the sky just under what stands out of it. Not at stems and lines, which are thinner than the three points looked at.
     UNITY_BRANCH if (bsdfData.frontFace && posInput.linearDepth < 8)

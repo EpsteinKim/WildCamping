@@ -192,11 +192,33 @@ public partial class Angler
             var hand = place.position + place.forward * Slip;
             to = Vector3.ClampMagnitude(transform.InverseTransformPoint(hand + Flat(transform.position - hand).normalized * 0.4f + Vector3.up * 0.55f) - Vector3.up * Camper.Standing, 0.95f) * Settled;
         }
-        if (to == Vector3.zero && bent == Vector3.zero) return;
+        bool leant = Leaning(Mathf.Min(dt, 0.033f));
+        if (to == Vector3.zero && bent == Vector3.zero && !leant) return;
         bent = to == Vector3.zero ? Vector3.MoveTowards(bent, to, dt * 1.3f) : Vector3.MoveTowards(bent, to, dt * 2.5f);
-        if (!Elsewhere && !Kneeling && !Rower.Under) eye.localPosition = Vector3.up * Camper.Standing + bent;
+        if (!Elsewhere && !Kneeling && !Rower.Under) eye.localPosition = Vector3.up * Camper.Standing + bent + leans;
     }
-    Vector3 bent;
+    Vector3 bent, leans, leanSpeed;
+    float nodded;
+
+    /// The body's weight behind the arm: back with the rod, forward with the throw, back again at a strike, and over within the second. Never to the side, and none with the
+    /// head's movement turned off in the settings. The nod waits for the lure to be gone: it must not turn the throw. Whether the eye has to be put.
+    bool Leaning(float dt)
+    {
+        bool throws = Way != Tackle.Fly && load <= 0 && (throwIn > 0 || thrown) && Followed < 0.5f;
+        var want = Elsewhere || Kneeling || Rower.Under ? Vector3.zero
+            : load > 0 && Way != Tackle.Fly ? new Vector3(0, 0.008f, -0.013f) * Mathf.SmoothStep(0, 1, load / 0.4f)
+            : throws ? new Vector3(0, -0.012f, 0.027f)
+            : clock - struckAt < 0.35f ? new Vector3(0, 0.003f, -0.017f) : Vector3.zero;
+        want *= Settings.HeadMovement;
+        bool was = leans != Vector3.zero;
+        leanSpeed += ((want - leans) * 144 - leanSpeed * 24) * dt;
+        leans += leanSpeed * dt;
+        if (want == Vector3.zero && leans.sqrMagnitude < 1e-8f) leans = leanSpeed = Vector3.zero;
+        float nod = Mathf.Lerp(nodded, throws && throwIn <= 0 ? 0.5f * Settings.HeadMovement : 0, 1 - Mathf.Exp(-9 * dt));
+        if (walker) walker.Pitch += nod - nodded;
+        nodded = nod;
+        return was || leans != Vector3.zero;
+    }
 
     // --- another lure, fly or float on the end of the line, as the left hand sees to it. Only seen: the rig itself changes when it always did.
     const float FitSwap = 0.55f, FitDone = 1.05f;
@@ -371,7 +393,7 @@ public partial class Angler
             postLook.SetFloat("_EmissiveExposureWeight", 0);
             for (int i = 0; i < flyLooks.Length - 1; i++)
             {
-                var post = Shape(PrimitiveType.Cylinder, postLook, flyLooks[i], new Vector3(0, 0.0065f, 0.001f), new Vector3(0.0035f, 0.0045f, 0.0035f), 0);
+                var post = Shape(PrimitiveType.Cylinder, postLook, flyLooks[i], new Vector3(0, 0.0055f, 0.001f), new Vector3(0.0028f, 0.0033f, 0.0028f), 0); // a small tuft, not a column
                 post.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
             // Each its own copy of the paint, which flashes in the sun (Glint) in its own colours: the spoon's metal white and gold, the minnow's flank paler, less than the spoon.
@@ -386,7 +408,7 @@ public partial class Angler
             }
             (glints, flanks) = (Own("spoon", spoon), Own("minnow", minnowLure));
             looks["cord"] = netCord = cordSkin ? Paint(cordSkin, NetCordDry, 0.15f) : Paint(whiteSkin, NetCordDry, 0.15f); // green-grey nylon, dark when wet
-            looks["netrim"] = netRim = Paint(rodSkin, new Color(0.62f, 0.63f, 0.62f), 0.55f, 0.9f); // bare aluminium
+            looks["netrim"] = netRim = Paint(whiteSkin, new Color(0.62f, 0.63f, 0.62f), 0.55f, 0.9f); // bare aluminium; the rod's own skin is drawn after the water (MirrorBuilder), and what of the hoop is under it was gone
             net = Piece("net", new GameObject("Landing net").transform, looks).parent;
             netBag = Piece("netbag", net, looks);
             net.gameObject.SetActive(false);
@@ -701,6 +723,9 @@ public partial class Angler
     bool soft; // this take is a soft one (SoftTakes), decided when the fish came
     /// A soft take is on: the fish has the fly or lure without a jolt.
     public bool SoftTake => soft && chase?.State == ChaseState.Taken;
+    /// A hard take is on, not yet struck: the fish has turned on the lure and pulls.
+    bool TakenHard => !soft && chase?.State == ChaseState.Taken;
+    float tookAt; // the clock when the last hard take came
 
     /// A soft take: no ring, no jolt. The tip twitches along the line, a light knock through the hands, and the fly or lure just stops.
     void TookSoftly()
@@ -718,6 +743,7 @@ public partial class Angler
         if (soft) { TookSoftly(); return; }
         if (Way == Tackle.Lure)
         {
+            tookAt = clock;
             bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 6;
             Did?.Invoke(TackleSound.Take, lure.position);
             if (jigging) Hint.Say("툭! 왼쪽 버튼으로 채세요"); // jigged, the take comes on the fall: a tick through the rod
@@ -1233,6 +1259,23 @@ public partial class Angler
                 before = here;
             }
         }
+        // Lying on the water, the line hangs from the tip in a slack curve and comes down onto the water in a bend, as a chain onto a floor: drawn
+        // through the sim's pieces it met the water in a corner, a V under the tip (Logs/tackle-edit/03-rods-brookfly). From the last piece on the
+        // water to the tip, a curve that leaves the water level and rises to the ring.
+        if (cast.Wet && !cast.Casting)
+        {
+            int on = cast.Count - 1;
+            while (on > 0 && drawn[on].y > waterAt + 0.03f) on--;
+            if (on > 0 && on < cast.Count - 1)
+            {
+                Vector3 from = drawn[on], level = new Vector3(tip.x - from.x, 0, tip.z - from.z), bend = from + level * 0.55f;
+                for (int i = on + 1; i < cast.Count; i++)
+                {
+                    float u = (i - on) / (float)(cast.Count - on);
+                    drawn[i] = Vector3.Lerp(Vector3.Lerp(from, bend, u), Vector3.Lerp(bend, tip, u), u);
+                }
+            }
+        }
         Vector3 At(int i) => i <= 0 ? tip : drawn[Mathf.Max(0, cast.Count - i)];
         line.positionCount = n + 1;
         for (int i = 0; i <= n; i++)
@@ -1256,7 +1299,8 @@ public partial class Angler
         if (Mathf.Abs(lit - flyLit) > 0.01f)
         {
             flyLit = lit;
-            foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.06f, 0.55f, lit));
+            // Matt and as dark at dusk as all else: only what the sky gives, no glow of its own (at 0.06 to 0.55 it glowed in the dusk as if lit from inside).
+            foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0, 0.12f, lit));
             // Dyed pale, it still stood out at 19:30 as the brightest thing about: darker with the light, as the pale pebbles are.
             foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_BaseColor", lineYellow * Mathf.Lerp(0.75f, 1, Mathf.Sqrt(sunUp))); // at 0.4 and no light of its own it was gone at 19:30
         }
@@ -1291,7 +1335,7 @@ public partial class Angler
 
     readonly Vector3[] drawn = new Vector3[FlyLine.Room];
     float flyLit = -1; // the light the fly line was last given
-    static readonly Color lineYellow = new(0.95f, 0.95f, 0.3f);
+    static readonly Color lineYellow = new(0.84f, 0.84f, 0.62f); // pale cream-olive, as WF floating lines are; at (0.95, 0.95, 0.3) it was a yellow rope
 
 
     /// Under the rod hand's forefinger, where the line is held against the cork: the finger's middle joint, a little towards the blank. Where
@@ -1531,7 +1575,7 @@ public partial class Angler
     Material[] glints = new Material[0], flanks = new Material[0];
     Material wingLook; // the dry fly's pale wing, which gives back the sky's light by day (Glow)
     Material postLook; // the dry fly's post of bright yarn, standing up out of the film (Glow)
-    static readonly Color PostColour = new(1, 0.62f, 0.42f); // hi-vis salmon: white is lost in the glare of the water, orange in its shade
+    static readonly Color PostColour = new(0.97f, 0.9f, 0.8f); // pale cream yarn: a pale speck on the water from 9 m
     float glinted, lureWakeIn;
 
     /// The blade meeting the sun (or the moon) at the eye: a short bright flash at each beat it turns through, irregular as the spoon is curved,

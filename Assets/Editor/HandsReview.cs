@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 using Object = UnityEngine.Object;
@@ -843,6 +845,24 @@ public static partial class HandsCheck
     static void FreedTiny() => Freed("피라미", 0.06f, 2.7f, 24, 0.1f, "go-tiny");
     /// `FreedOff`: one from both hands and a carp, from the last moment in them until the angler stands: does the eye go along, do the empty hands wait.
     static void FreedOff() { Freed("무지개송어", 0.7f, -0.2f, 24, 0.2f, "go-off"); Freed("잉어", 3.5f, -0.2f, 24, 0.2f, "go-carp"); }
+    /// `FreedStop`: a second after a trout is free the player looks, steps or presses: the eye is theirs at once, or comes back.
+    static void FreedStop()
+    {
+        foreach (string by in new[] { "nothing", "mouse", "step", "button" }) Run(() =>
+        {
+            Step(1); Land("무지개송어", 0.7f); Step(3.3f);
+            angler.Reel = true; Step(Dt); angler.Reel = false;
+            while (Of<float>(angler, "letting") < (float)typeof(Angler).GetProperty("Swims", Own).GetValue(angler) + 1) Step(Dt);
+            void Still(string field, object to) => typeof(Controls).GetField(field, Own | BindingFlags.Static).SetValue(null, to);
+            float led = Of<float>(angler, "led"); var keys = InputSystem.AddDevice<Keyboard>();
+            if (by == "mouse") { Still("lookFrame", Time.frameCount); Still("look", new Vector2(3, 0)); }
+            if (by == "step") { keys.MakeCurrent(); InputSystem.QueueStateEvent(keys, new KeyboardState(Key.W)); InputSystem.Update(); }
+            if (by == "button") angler.Hold = true;
+            Step(Dt); Debug.Log($"FREED {by}: led {led:0.0}, then {Of<float>(angler, "led"):0.0}, lingers {angler.Lingers}");
+            Step(1); Debug.Log($"FREED {by}: a second later {Of<float>(angler, "led"):0.0}, rod hand {angler.Carried:0.00}");
+            angler.Hold = false; Still("look", Vector2.zero); InputSystem.RemoveDevice(keys);
+        });
+    }
     static void Freed(string kind, float kg, float from, int frames, float each, string name)
     {
         (Wide, High, Columns) = (640, 400, 6);

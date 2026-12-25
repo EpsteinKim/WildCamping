@@ -138,6 +138,9 @@ public static partial class HandsCheck
         // How far each hand is bent against its forearm: past some 60 degrees no wrist goes.
         var bent = Of<Arm[]>(hands, "arms").Select(a => a.gameObject.activeSelf ? $"{Vector3.Angle(Of<Transform>(a, "hand").position - Of<Transform>(a, "fore").position, a.GetComponentsInChildren<Transform>().First(b => b.name == "middle_1").position - Of<Transform>(a, "hand").position):0}" : "-");
         Debug.Log($"WRIST {panels.Count} left {string.Join(" right ", bent)}");
+        // Which way the rod hand is bent: to its back, to the little finger (below 0: to the palm, to the thumb); and where its forearm comes from, in the view.
+        var rodHand = Of<HandPose>(hands, "holding"); var fore = Quaternion.Inverse(rodHand.Rotation) * (rodHand.Wrist - rodHand.Elbow);
+        Debug.Log($"BENT {panels.Count} back {Mathf.Atan2(-fore.y, new Vector2(fore.x, fore.z).magnitude) * Mathf.Rad2Deg:0} little {Mathf.Atan2(-fore.x, fore.z) * Mathf.Rad2Deg:0}, elbow {Quaternion.Euler(0, -cam.transform.eulerAngles.y, 0) * (rodHand.Elbow - rodHand.Wrist).normalized:0.00}");
         t.SetPositionAndRotation(p, r);
         foreach (var child in held) child.SetParent(t, true);
     }

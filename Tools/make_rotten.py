@@ -85,16 +85,16 @@ def tidy(o):
 slivers = [sliver(k, *how) for k, how in enumerate(((-.75, -.1, 1, 1.1, 1.1), (-.2, .5, .8, .95, .9), (.25, .85, .9, .75, 1)))] + [sliver(3, -.7, .75, 1.1, 1.15, .8, whole - face * .006)]   # the last is bark alone
 # What the rot has left of the rest: cubes, most of them close by, the largest first.
 rng = np.random.default_rng(8); v, f, uv = [], [], []; pic = bpy.data.images.load(f'{kit.out}/rotten_heart_d.jpg'); pic = np.array(pic.pixels[:]).reshape(1024, 1024, 4)[20:-60, 20:450]
-red = np.argwhere(pic[..., 0] > 1.9 * pic[..., 2]) + 20   # most crumbs are of the red wood
-for big in np.sort(rng.gamma(4, .0021, 140))[::-1]:
+red = np.argwhere(pic[..., 0] > 1.4 * pic[..., 2]) + 20   # most crumbs are of the red wood
+for big in np.sort(rng.gamma(4, .0021, 420))[::-1]:
     c = np.array(np.meshgrid(*[(-1, 1)] * 3, indexing='ij')).reshape(3, -1).T * big * rng.uniform(.6, 1, 3) * .5 * rng.uniform(.7, 1.25, (8, 3)); q = Matrix.Rotation(rng.uniform(0, 6.3), 3, 'Z') @ Matrix.Rotation(rng.normal(0, .35), 3, 'X') @ Matrix.Rotation(rng.normal(0, .35), 3, 'Y')
-    c = c @ np.array(q).T + (*(rng.standard_normal(2) * (.1, .17)), big * .3); u0 = red[rng.integers(len(red))][::-1] / 1024 if rng.random() < .7 else rng.uniform((.03, 0), (.42, 1)); n = len(v); v += c.tolist()
+    c = c @ np.array(q).T + (*(rng.standard_normal(2) * (.09, .15)), big * .3); u0 = red[rng.integers(len(red))][::-1] / 1024 if rng.random() < .7 else rng.uniform((.03, 0), (.42, 1)); n = len(v); v += c.tolist()
     for side in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)): f.append([n + i for i in side]); uv += [(u0 + np.array(s) * big / .4).tolist() for s in ((0, 0), (1, 0), (1, 1), (0, 1))]
 def crumbs(n):
     m = bpy.data.meshes.new('crumbs'); m.from_pydata(v[:8 * n], [], f[:6 * n]); m.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array(uv[:24 * n]).ravel()); m.materials.append(material('split'))
     o = bpy.data.objects.new('crumbs', m); scene.collection.objects.link(o); return tidy(o)
 made = distances('rotten', o, (5000, 900, 180))
-folder = kit.out; kit.out = os.path.abspath(folder + '/../Places'); splinters = [export(f'sliver_{k}', [tidy(thinned(s, f'sliver_{k}', n)) for n in (1400, 460, 160)]) for k, s in enumerate(slivers)] + [export('crumbs', [crumbs(n) for n in (140, 55, 14)])]; [bpy.data.objects.remove(s) for s in slivers]; kit.out = folder
+folder = kit.out; kit.out = os.path.abspath(folder + '/../Places'); splinters = [export(f'sliver_{k}', [tidy(thinned(s, f'sliver_{k}', n)) for n in (1400, 460, 160)]) for k, s in enumerate(slivers)] + [export('crumbs', [crumbs(n) for n in (420, 130, 30)])]; [bpy.data.objects.remove(s) for s in slivers]; kit.out = folder
 if 'look' in args:
     for k, x in enumerate(splinters): x.location = (-.32, -.36 + .24 * k, -.1) if k < 4 else (-.3, 0, -.12)
     m = material('dead_tree_trunk'); m.use_nodes = True; nt = m.node_tree; p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); p.inputs['Roughness'].default_value = .85

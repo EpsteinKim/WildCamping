@@ -201,7 +201,7 @@ public static class GroundBuilder
                     float run = 0;
                     for (int k = -4; k < 4; k++) run += Mathf.PerlinNoise((wx + down.x * k * 6) / 8 + 500, (wz + down.y * k * 6) / 8 + 500) - 0.5f;
                     run *= 0.5f;
-                    scree = Mathf.Max(scree, Soft(0.08f, 0.92f, about[z, x] + run)); // over some twenty metres; Ground.hlsl makes groups and then single stones of the shares
+                    scree = Mathf.Max(scree, Soft(0.08f, 0.92f, about[z, x] + run * 1.5f)); // over some twenty metres; Ground.hlsl makes groups and then single stones of the shares
                     chute = Soft(0.15f, 0.85f, chute + run * 1.4f);
                     runs[z * n + x] = Mathf.Clamp01(runs[z * n + x] + run);
                 }
@@ -246,6 +246,25 @@ public static class GroundBuilder
                     float off = Mathf.Min((p - Sites.Foot).magnitude, (p - Sites.Pond).magnitude, (p - Basins.Centre).magnitude + 10); // the climb begins on the ground as it was, and pond and spring keep their shores
                     h[z, x] += Mathf.Max(0, level[z, x] - h[z, x]) * Soft(16, 8, (p - new Vector2(1495, -311)).magnitude); // a nook in the rock that looked like a hole from the way to the spring
                     h[z, x] += Mathf.Clamp(level[z, x] - h[z, x], 0, 3 / Landscape.Height) * Soft(0.2f, 0.7f, strewn[z * (res - 1) / (n - 1), x * (res - 1) / (n - 1)]) * Soft(40, 70, off);
+                }
+            });
+            // Ribs and runnels down the fans, a metre or two high and some thirty metres apart: what comes down follows the last. Smooth, they lay in the light like a painted sheet, and from the meadow no stone on them throws a shadow one can see.
+            float Even(int x, int z) => level[Mathf.Clamp(z, 0, n - 1), Mathf.Clamp(x, 0, n - 1)] * Landscape.Height;
+            Parallel.For(1, n - 1, z =>
+            {
+                for (int x = 1; x < n - 1; x++)
+                {
+                    float up = Up(x, z), share = Soft(0.15f, 0.6f, about[z, x]) * Soft(720, 640, up);
+                    if (share <= 0) continue;
+                    var p = new Vector2(x * cell - size / 2, z * cell - size / 2);
+                    float off = Mathf.Min((p - Sites.Foot).magnitude, (p - Sites.Pond).magnitude, (p - Basins.Centre).magnitude + 10);
+                    var fall = new Vector2(Even(x - 1, z) - Even(x + 1, z), Even(x, z - 1) - Even(x, z + 1)) / (2 * cell);
+                    share *= Soft(40, 70, off) * Soft(0.2f, 0.4f, fall.magnitude);
+                    if (share <= 0) continue;
+                    fall.Normalize();
+                    float rib = 0;
+                    for (int k = -5; k <= 5; k++) rib += Mathf.PerlinNoise((p.x + fall.x * k * 9) / 21 + 700, (p.y + fall.y * k * 9) / 21 + 700) - 0.5f;
+                    h[z, x] += Mathf.Clamp(rib * 1.5f, -1.8f, 1.8f) * share / Landscape.Height;
                 }
             });
             data.SetHeights(0, 0, h);

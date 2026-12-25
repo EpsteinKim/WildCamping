@@ -1,5 +1,5 @@
 #include "Assets/Shaders/Rain.hlsl"
-#include "Assets/Shaders/SkyShare.hlsl"
+#include "Assets/Shaders/Among.hlsl"
 #include "Assets/Shaders/Fire.hlsl"
 float4 _SunLight, _SunWay; // set by Campfire.cs
 float4 _HungPot, _Hearth, _HearthTint; // a pot hung over the fire: xyz 6 cm over its bottom, w 0 for none (Pot); the fire's light: xyz where, w candela (Campfire)
@@ -32,11 +32,14 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.perceptualSmoothness *= input.color.r;
     surfaceData.metallic = saturate(1 - 2 * input.color.r); // no metal: this alone takes away the 4 % that anything else mirrors, by which a black hook a hand above the flames shone white
 #endif
+    // The pale stone on top of a cairn is for the night. By day it is grey quartz, and greyer where the sun is away: white, it shone like a bulb in every shade.
+    float night = smoothstep(0.45, 0.28, SkyShare());
+    if (abs(_Thickness) < 0.02) surfaceData.baseColor *= lerp(1, lerp(0.36, 0.6, _LightNet), smoothstep(0.2, 0.5, surfaceData.baseColor.g) * (1 - night));
     bool boards = abs(_Thickness - 4) < 0.1, drinks = _Thickness > 3.5 && _Thickness < 6.5; // the boat's; with them its oars and the camp's poles (5) and all rope (6) (BoatBuilder.Skins, CampBuilder.Pole)
     UNITY_BRANCH if (_Wetness > 0)
     {
         float wet = Wet(GetAbsolutePositionWS(posInput.positionWS));
-        if (abs(_Thickness) < 0.02) surfaceData.baseColor *= lerp(1, 0.42, wet * ByDay()); // the ways' pale cairns, white in all the grey
+        if (abs(_Thickness) < 0.02) surfaceData.baseColor *= lerp(1, 0.42, wet * (1 - night)); // the ways' pale cairns, white in all the grey
         if (abs(_Thickness - 2) < 0.1) surfaceData.baseColor *= lerp(1, 0.6, wet); // the ash (CampBuilder): powder drinks more than anything, wet it is nearly as dark as wet gravel
         float aslant = Pow4(1 - saturate(dot(surfaceData.normalWS, V)));
         if (drinks)
@@ -88,7 +91,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // The blanket on its rope: from dawn to dusk the sky's light is raised two- and threefold (Day.cs), and in the shade it glowed red, brighter than anything round it. OpenNight takes back only what is over 2.2; this the rest, down to noon's.
     builtinData.bakeDiffuseLighting *= OpenNight(1) * clamp(1.3 / max(_IndirectDiffuseLightingMultiplier, 0.01), 0.59, 1);
 #endif
-    if (_Thickness < 0.1) builtinData.bakeDiffuseLighting *= _Thickness < -0.5 ? SkyShare() : sqrt(SkyShare());
+    if (_Thickness < 0.1) builtinData.bakeDiffuseLighting *= _Thickness < -0.5 ? SkyShare() : pow(SkyShare(), lerp(1, 0.5, night));
+    UNITY_BRANCH if (abs(_Thickness) < 0.02 && night < 1) builtinData.bakeDiffuseLighting *= lerp(1, Crowded(), Among(GetAbsolutePositionWS(posInput.positionWS).xz, 1).y * (1 - night)); // under firs no more of the sky than the trunks get
     // -1 marks the chalk on the practice cliff (ChalkBuilder): it takes the light of the rock it lies on, by day what the sunlit ground throws back as well (Rock.hlsl), or it was a blue-grey stain in the shade.
     if (_Thickness < -0.5) builtinData.bakeDiffuseLighting += surfaceData.baseColor * _SunLight.rgb * (0.14 * saturate(_SunWay.y * 4));
     builtinData.bakeDiffuseLighting += surfaceData.baseColor * licked;

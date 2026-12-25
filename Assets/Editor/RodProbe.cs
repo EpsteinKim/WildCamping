@@ -839,7 +839,7 @@ public static partial class TackleCheck
     });
 
     /// A trout takes the spoon hard at some 8 m while it is wound: the tip's bend every 0.05 s from 0.2 s before the take to 1.2 s after, and
-    /// from the eye 0.1 s and 0.5 s after it. Is the rod still pulled down 0.35 s after "덜컥!", as a real one is till the strike.
+    /// from the eye at it, 0.1 s and 0.3 s after. Is the rod still pulled down 0.35 s after "덜컥!", as a real one is till the strike.
     public static void RodLureTake() => Run("rods-luretake", 12, () =>
     {
         var shore = Shore();
@@ -863,13 +863,13 @@ public static partial class TackleCheck
         var beam = Of<RodBeam>(angler, "beam");
         float Bend() { var p = beam.Points; int n = RodBeam.Nodes; return Vector3.Angle(p[n - 8] - p[1], p[n - 1] - p[n - 8]); }
         var log = new System.Text.StringBuilder();
-        float taken = -1, clock = 0; int shots = 0;
+        float taken = -1, clock = 0; int shots = 0; Vector3 tipWas = default;
         for (int i = 0; i < 1200 && (taken < 0 || clock < taken + 1.2f); i++)
         {
             Step(); clock += 1 / 60f;
-            if (taken < 0 && angler.Pursuit?.State == ChaseState.Taken) { taken = clock; log.Append($"\n  taken at {clock:0.00} s, winding {angler.Reel}"); }
-            if (taken >= 0 && i % 3 == 0) log.Append($" {clock - taken:0.00}:{Bend():0}");
-            if (taken >= 0 && (shots == 0 && clock - taken >= 0.1f || shots == 1 && clock - taken >= 0.5f)) { shots++; cam.fieldOfView = 65; EyeShot($"take-{clock - taken:0.0}s"); }
+            if (taken < 0 && angler.Pursuit?.State == ChaseState.Taken) { taken = clock; tipWas = cam.transform.InverseTransformPoint(beam.Tip); log.Append($"\n  taken at {clock:0.00} s, winding {angler.Reel}"); }
+            if (taken >= 0 && i % 3 == 0) { var moved = (cam.transform.InverseTransformPoint(beam.Tip) - tipWas) * 100; log.Append($" {clock - taken:0.00}:{Bend():0} deg, tip {moved.x:0} right {moved.y:0} up cm;"); }
+            if (taken >= 0 && (shots == 0 || shots == 1 && clock - taken >= 0.1f || shots == 2 && clock - taken >= 0.3f)) { shots++; cam.fieldOfView = 65; EyeShot($"take-{clock - taken:0.0}s"); }
         }
         angler.Reel = false;
         Debug.Log($"RODS lure take: {(taken < 0 ? "no take" : "")} deg of the tip against the butt after the take:{log}");
@@ -1604,7 +1604,19 @@ public static partial class TackleCheck
             var at = line.Fly - player.transform.position;
             angler.Hold = false;
             float back = 0;
-            for (int i = 0; i < 480 && !line.Wet; i++) { Step(); back = Mathf.Min(back, Vector3.Dot(line.Fly - player.transform.position, way)); }
+            string trace = "";
+            for (int i = 0; i < 480 && !line.Wet; i++)
+            {
+                Step(); back = Mathf.Min(back, Vector3.Dot(line.Fly - player.transform.position, way));
+                // Late, every 0.1 s: where the fly is along the cast and over the ground, and the line's state.
+                if (when < -1 && i % 6 == 0 && i < 150)
+                {
+                    var pts = line.Points; int lying = 0;
+                    for (int k = 0; k < line.Count; k++) if (pts[k].y < line.Ground[k] + 0.02f) lying++;
+                    trace += $"\n    {i / 60f:0.0}s fly {Vector3.Dot(line.Fly - player.transform.position, way):0.0} m, {line.Fly.y - line.Ground[0]:0.00} up, {lying}/{line.Count} down, casting {line.Casting} back {line.Back} loaded {line.Loaded:0.00} heading {Of<Vector3>(line, "heading")}";
+                }
+            }
+            log.Append(trace);
             var lands = line.Fly - player.transform.position;
             log.Append($"\n  {(when > 0 ? $"{when:0.00} s into the back stroke" : $"{-when:0.0} s after the line lay straight behind")} ({held:0.00} s): the fly {Vector3.Dot(at, way):0.0} m along the cast, comes down {Vector3.Dot(lands, way):0.0} m out, at most {-back:0.0} m behind, the line {line.Length:0.0} m, said \"{angler.Note}\"");
             angler.Hold = false;

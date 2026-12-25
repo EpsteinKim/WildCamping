@@ -26,6 +26,11 @@ public class HotStone : Chore
     public Mesh[] slices;
     public Mesh leaves;
     public Material slice, leaf;
+    public Material stain; // the fat run out of a whole fish: a dark greasy patch on the stone a little larger than it (FoodBuilder)
+    readonly Renderer[] stains = new Renderer[Platter.Slots / 2];
+    readonly float[] stainShown = new float[Platter.Slots / 2];
+    MaterialPropertyBlock stainBlock;
+    static readonly int StainColour = Shader.PropertyToID("_BaseColor"), StainGloss = Shader.PropertyToID("_Smoothness");
     public Texture2D cooked; // every fish's cooked skin (Tools/make_cooked_skin.py): Heat.hlsl's _Cooked, for the stick too
     public AudioClip[] thuds, scrapes, pats, bites;
 
@@ -78,7 +83,7 @@ public class HotStone : Chore
     public override void Begin(Camper owner)
     {
         base.Begin(owner);
-        block = new MaterialPropertyBlock();
+        block = new MaterialPropertyBlock(); stainBlock = new MaterialPropertyBlock();
         if (cooked) Shader.SetGlobalTexture("_Cooked", cooked);
         looks = slab.GetComponentsInChildren<Renderer>();
         solid = slab.GetComponent<Collider>();
@@ -240,7 +245,7 @@ public class HotStone : Chore
         bool click = press.hold && !was;
         was = press.hold;
         if (act == Act.None && click && camper.HandsFree && Laid && Looked(out var at) && Under(at) is { Herb: false } piece) Work(Act.Turn, piece);
-        if (Laid && On.pieces.Count > 0 && Looked(out var seen)) camper.fire.Show(seen, eye.position, false, 2600, 0.15f, true); // what lies on it shows by night: the narrow cone from above, as the stick's (from the cook's side it lit the ring's stones, and the fish was one with the slab)
+        if (Laid && On.pieces.Count > 0 && Looked(out var seen)) camper.fire.Show(slab.TransformPoint(seen), eye.position, false, 2600, 0.08f, true); // what lies on it shows by night (raw flank 0.69 of white at 0.1, asked 0.6): the narrow cone from above, as the stick's (from the cook's side it lit the ring's stones, and the fish was one with the slab). Looked gives the slab's own frame: given as it was the cone stood a kilometre off, and the stone by night had only the fire
         switch (act)
         {
             case Act.Lay: Lay(dt); break;
@@ -476,10 +481,7 @@ public class HotStone : Chore
         // and turns into a thin dark thread of smoke when it is about to burn; by night the fire lights it from behind. That is how one knows by night.
         if (!plumeMade && camper.steam)
         {
-            var from = camper.steam.main; var made = steam.main;
-            (made.startSize, made.startLifetime) = (from.startSize, from.startLifetime);
-            var fromGrow = camper.steam.sizeOverLifetime; var grow = steam.sizeOverLifetime; grow.enabled = fromGrow.enabled; grow.size = fromGrow.size;
-            var born = steam.shape; born.radius = camper.steam.shape.radius;
+            FishBend.Wisps(steam);
             plumeMade = true;
         }
         Shown fumes = null; float turnSteam = 0, burnSmoke = 0;
@@ -490,11 +492,36 @@ public class HotStone : Chore
             if (st + sm * 2 > turnSteam + burnSmoke * 2) (fumes, turnSteam, burnSmoke) = (s, st, sm);
         }
         var rate = steam.emission;
-        rate.rateOverTime = fumes != null ? 3 + turnSteam * 14 + burnSmoke * 18 : 0;
-        if (fumes != null && act != Act.Eat) steam.transform.position = Middle(fumes, 0) + Vector3.up * (fumes.high + 0.01f);
+        rate.rateOverTime = fumes != null ? 4 + turnSteam * 18 + burnSmoke * 20 : 0; // more and thinner threads
+        if (fumes != null && act != Act.Eat) FishBend.Along(steam, Middle(fumes, 0) + Vector3.up * (fumes.high + 0.005f), fumes.bodies[0].rotation, fumes.look.shape.bounds.size.z * fumes.size);
         var look = steam.main;
-        float grey = Mathf.Lerp(0.9f, 0.38f, burnSmoke);
-        look.startColor = new Color(grey, grey, grey, Mathf.Clamp01(0.08f + 0.3f * turnSteam + 0.45f * burnSmoke));
+        float grey = Mathf.Lerp(0.9f, 0.6f, burnSmoke); // burning fat smokes a pale blue-grey; dark it was lost against the slab by night
+        look.startColor = new Color(grey, grey, grey, Mathf.Clamp01((Day.IsNight ? 0.08f : 0.03f) + (Day.IsNight ? 0.3f : 0.12f) * turnSteam + 0.45f * burnSmoke));
+
+        // The fat a whole fish gives off darkens the stone round it as it cooks, and stays when the fish is taken (until the stone is lifted): it
+        // also parts the fish from the slab by night.
+        if (stain)
+            for (int row = 0; row < stains.Length; row++)
+            {
+                var p = On.pieces.Find(x => x.whole && x.food == Food.Fish && x.slot / 2 == row);
+                float wetness = !Laid ? 0 : Mathf.Max(stainShown[row] > 0 && p == null ? stainShown[row] : 0, p == null ? 0 : 0.18f + 0.55f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, 1.0f, Mathf.Max(p.Sim.Left.Cooked, p.Sim.Right.Cooked))));
+                if (p != null && shown.TryGetValue(p, out var sp) && !stains[row])
+                {
+                    var fat = new GameObject("Fat on the stone", typeof(MeshFilter), typeof(MeshRenderer));
+                    fat.transform.SetParent(slab, false);
+                    var box = sp.look.shape.bounds;
+                    fat.GetComponent<MeshFilter>().sharedMesh = Patch(Place(row * 2, true), box.size.z * sp.size * 1.15f, box.size.y * sp.size * 1.6f);
+                    stains[row] = fat.GetComponent<MeshRenderer>();
+                    stains[row].sharedMaterial = stain;
+                    stains[row].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+                if (!stains[row] || Mathf.Abs(wetness - stainShown[row]) < 0.02f) continue;
+                stainShown[row] = wetness;
+                if (stains[row].enabled != wetness > 0) stains[row].enabled = wetness > 0;
+                stainBlock.SetColor(StainColour, new Color(0.03f, 0.024f, 0.018f, wetness));
+                stainBlock.SetFloat(StainGloss, 0.4f); // at 0.75 the cone above shone in it as a lamp's halo beside the fish
+                stains[row].SetPropertyBlock(stainBlock);
+            }
 
         // Wet stone is dark and shines; heat drives the damp out and leaves it pale.
         float dry = Laid ? Mathf.InverseLerp(40, 160, sim.SlabHeat) : 0, wet = Mathf.Max(sim.SlabWet, Laid ? 0 : Weather.Now.Wet) - dry * 0.25f;
@@ -504,6 +531,35 @@ public class HotStone : Chore
         block.SetColor(Colour, Color.Lerp(new Color(0.88f, 0.76f, 0.63f), new Color(0.34f, 0.34f, 0.35f), Mathf.InverseLerp(-0.25f, 0.8f, wet)));
         block.SetFloat(Smooth, Mathf.Lerp(0.22f, 0.74f, wet));
         foreach (var r in looks) r.SetPropertyBlock(block);
+    }
+
+    /// A patch lying on the slab's own rough top, in its frame: a grid dropped on to its mesh once (a flat quad sank into its bumps and was not seen).
+    Mesh Patch(Vector3 centre, float length, float width)
+    {
+        const int nx = 12, nz = 6;
+        var feel = new List<MeshCollider>();
+        foreach (var f in slab.GetComponentsInChildren<MeshFilter>())
+            if (f.sharedMesh && !f.transform.IsChildOf(embers.transform) && !f.name.StartsWith("Fat")) { var c = f.gameObject.AddComponent<MeshCollider>(); c.sharedMesh = f.sharedMesh; feel.Add(c); }
+        Physics.SyncTransforms();
+        var v = new Vector3[(nx + 1) * (nz + 1)]; var uv = new Vector2[v.Length]; var tri = new int[nx * nz * 6];
+        for (int j = 0, k = 0; j <= nz; j++)
+            for (int i = 0; i <= nx; i++, k++)
+            {
+                var local = centre + new Vector3((i / (float)nx - 0.5f) * length, 0, (j / (float)nz - 0.5f) * width);
+                float top = 0;
+                foreach (var c in feel) if (c.Raycast(new Ray(slab.TransformPoint(local + Vector3.up * 0.2f), -slab.up), out var hit, 0.5f)) top = Mathf.Max(top, slab.InverseTransformPoint(hit.point).y);
+                (v[k], uv[k]) = (new Vector3(local.x, top + 0.002f, local.z), new Vector2(i / (float)nx, j / (float)nz));
+            }
+        for (int j = 0, t = 0; j < nz; j++)
+            for (int i = 0; i < nx; i++, t += 6)
+            {
+                int k = j * (nx + 1) + i;
+                (tri[t], tri[t + 1], tri[t + 2], tri[t + 3], tri[t + 4], tri[t + 5]) = (k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2);
+            }
+        foreach (var c in feel) if (Application.isPlaying) Destroy(c); else DestroyImmediate(c);
+        var m = new Mesh { name = "Fat on the stone", vertices = v, uv = uv, triangles = tri };
+        m.RecalculateNormals(); m.RecalculateTangents(); m.RecalculateBounds();
+        return m;
     }
 
     /// Heat draws the water out: it shrinks, the flakes part, and the ends of a fillet rise on the side of the flesh. Lying on that side it stands on its ends.

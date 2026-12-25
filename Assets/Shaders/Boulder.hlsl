@@ -36,6 +36,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     bool stream = input.color.g < 0.5, hearth = input.color.g > 0.03 && input.color.g < 0.1; // round the camp's fire
     // Seen near, the scan has some 2 px a centimetre: its blots are held back and the grain below carries the stone.
     colour = lerp(0.2 * float3(1.08, 1, 0.9), colour, 0.6) * 0.62;
+    if (stream) facing = normalize(lerp(facing, n, 0.6)); // nor may its relief be as deep as on the small stone it was taken from: a boulder in the sun was hammered metal
 
     // In metres of the stone's own space, so that the grain stays on one that is carried.
     float4x4 to = GetWorldToObjectMatrix();
@@ -129,6 +130,14 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.specularOcclusion *= Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness) * lerp(1, Boughs(trees), rain);
     surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = Sheen(rain * ByDay() * 0.4, surfaceData.normalWS.y, away, trees);
     Drench(wet * (1 - under), 1 - height, surfaceData);
+    // Beside the brook the water is a thin film in a coarse grain: as smooth as a pool, every lump had its own light, and the boulders were of rubber.
+    if (stream)
+    {
+        float film = max(wet * (1 - under), rain);
+        surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, min(surfaceData.perceptualSmoothness, 0.3 + 0.4 * height), film);
+        surfaceData.specularOcclusion *= lerp(1, 0.4, film);
+        surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, n, 0.4 * film));
+    }
     surfaceData.perceptualSmoothness = Broken(surfaceData.perceptualSmoothness, surfaceData.normalWS); // or the sun, even behind cloud, and the moon stood on wet rock in white scraps like torn paper
     // Under water no film of it shines. Silt settles on top and in the gaps.
     UNITY_BRANCH if (under > 0)
@@ -142,9 +151,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // The light of the sky was already taken up with the scan's own normal; take it again with the one above.
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     if (input.color.g < 0.1 || input.color.g > 0.5) builtinData.bakeDiffuseLighting *= OpenNight(hearth ? 0.25 : 0.9 * (1 - among)); // among grass and trees Shade has taken it already; the pale ones by the paths keep it. Those of the hearth lie in open gravel, sooty as they are: with so little they were black holes in it
+    // Without a sun (evening, cloud) nothing round it shines, and it lies as dark as the scree does then (Ground.hlsl): pale and pink, it seemed lit by a lamp of its own.
+    if (input.color.g > 0.1) builtinData.bakeDiffuseLighting *= lerp(1, lerp(0.6, 1, _LightNet), ByDay());
     // The mountains round the valley hide the low sky, where a dawn glows brightest. HDRP lights a stone as on a plain: its east side shone long before sunrise.
-    UNITY_BRANCH if (SkyShare() < 1) builtinData.bakeDiffuseLighting *= pow(min(1, Luminance(EvaluateAmbientProbe(float3(0, 1, 0))) / max(Luminance(EvaluateAmbientProbe(surfaceData.normalWS)), 1e-6)), 1 - SkyShare());
+    UNITY_BRANCH if (SkyShare() * _LightNet < 1) builtinData.bakeDiffuseLighting *= pow(min(1, Luminance(EvaluateAmbientProbe(float3(0, 1, 0))) / max(Luminance(EvaluateAmbientProbe(surfaceData.normalWS)), 1e-6)), 1 - SkyShare() * _LightNet);
     // Sunlit ground throws light back at what looks along it or down (as in Rock.hlsl): the shaded side of a stone was a black hole in a noon meadow.
-    builtinData.bakeDiffuseLighting += surfaceData.baseColor * _SunLight.rgb * 0.1 * saturate(_SunWay.y * 4) * saturate(1 - surfaceData.normalWS.y);
+    builtinData.bakeDiffuseLighting += surfaceData.baseColor * _SunLight.rgb * 0.1 * smoothstep(0.1, 0.3, _SunWay.y) * saturate(1 - surfaceData.normalWS.y); // a sun this low is behind the mountains for the ground
 #endif
 }

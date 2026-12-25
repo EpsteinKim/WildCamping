@@ -1,5 +1,6 @@
 #ifndef WILDCAMPING_SKYSHARE
 #define WILDCAMPING_SKYSHARE
+float4 _LightWay; // towards the sun, or the moon by night (GroundCover.cs)
 float _LightNet; // how high and clear the sun stands, 0 to 1, set by Day.cs: how strongly it draws its net on the beds
 // Day.cs raises the sky's light fourfold in the dusk, ninefold by a clear night and sixteenfold under closed cloud, so that open ground can be read. 1 until the sun is low (2.2), then what undoes the raise: a power of it dims what does not lie open.
 float SkyShare() { return clamp(2.2 / max(_IndirectDiffuseLightingMultiplier, 0.01), 0.24, 1); }
@@ -20,10 +21,17 @@ float3 OpenNight(float part) { return Taken(part) * lerp(float3(0.86, 1, 1.09), 
 float Crowded() { return pow(SkyShare(), 0.9) * lerp(1, 0.6, _LightNet); }
 // 1 by day, 0 from dusk on.
 float ByDay() { return saturate(SkyShare() * 2.5 - 1.5); }
+// What reaches a spruce's stem. The floor sees the gaps overhead; an upright face sees only other stems and the undersides of crowns, up to where the crown narrows (14 m), and got the whole open sky: under cloud stems stood paler than the floor, like posts of cement (photographs: 0.2 to 0.7 of the floor). Brown from the needles below, a third more on the side towards the sun, clouds or not.
+// shortcut: a stem at the wood's edge counts as inside; give it the open share when edges look too dark
+float3 OnTheStem(float high, float3 normal, float3 sun)
+{
+    float side = 1 + 0.15 * dot(normal.xz, sun.xz) / max(length(sun.xz), 0.05);
+    return lerp(1, float3(0.50, 0.43, 0.36) * side, (1 - saturate((high - 14) / 10)) * saturate(1 - normal.y) * lerp(0.6, 1, ByDay()));
+}
 // The hollows between needles come nearer to what lies round them, by day a fifth as much as after sunset: the picture's dark end doubles every difference, and they stood there like holes. Each needle keeps its own shade (high: how high it lies).
 // For the wood's floor and for the rims of its paths: with one of them alone the path was cut out of the floor along a ragged dark line towards evening.
 float3 Lifted(float3 needles, float high) { return needles * pow(max(1, 0.033 * (0.2 + 1.75 * high) / max(dot(needles, float3(0.21, 0.72, 0.07)), 0.002)), saturate(max(2 - 2 * SkyShare(), 0.2 * ByDay()))); }
-// By day, the light that sunlit needles throw back into the shade beside them, which HDRP does not reckon: that shade was black.
-// At noon the sky's light is raised for open ground (_LightNet, Day.cs): under firs that much is taken back, or the shade floats and the wood looks like a park.
-float3 FloorGlow() { return lerp(1, float3(1.75, 1.55, 1.35), ByDay()) * lerp(1, 0.65, _LightNet); }
+// The light that sunlit needles throw back into the shade beside them, which HDRP does not reckon: that shade was black at noon.
+// Only while the sun stands high enough to reach the floor (_LightNet): under cloud and in the evening it was on in full, and the wood lay there bright and brick red. Never 0: Wind.hlsl divides by it.
+float3 FloorGlow() { return lerp(1, float3(1.14, 1.01, 0.88), _LightNet); }
 #endif

@@ -1,10 +1,9 @@
 """The inside of a rotten trunk and the moss on its back (Cover/rotten_heart_d.jpg, rotten_heart_n.jpg), 40 cm square. Left half: bleached fibres of the camp's split wood, and where the rot has eaten,
-red-brown wood that has dried into cubes. Right half: moss. It repeats from top to bottom only.
+brown wood that has dried into cubes, cracked along and across. Right half: moss. It repeats from top to bottom only.
 uv run --no-project --with pillow --with numpy --with scipy python Tools/make_rotten_pictures.py"""
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
-from scipy.spatial import cKDTree
 
 ART, N = 'Assets/Art/', 1024
 rng = np.random.default_rng(3)
@@ -15,24 +14,26 @@ def noise(sy, sx):
     n = nd.gaussian_filter(rng.standard_normal((N, N)), (sy, sx), mode='wrap'); return (n - n.mean()) / n.std()
 
 wood = np.asarray(Image.open(ART + 'Camp/split_d.jpg').convert('RGB').crop((610, 0, 1400, 2048)).resize((N // 4, N // 2), Image.LANCZOS), np.float32) / 255   # between its knots
-wood = np.tile(np.concatenate([wood, wood[:, ::-1]], 1), (2, 2, 1))
-wood = linear(wood); tone = wood.mean(-1); fibre = tone / nd.gaussian_filter(tone, (40, 12), mode='wrap')
+wood = np.tile(np.concatenate([wood, np.roll(wood[:, ::-1], 211, 0)], 1), (2, 2, 1))   # moved along: as its own mirror image it was a face
+wood = linear(wood); wood += (wood.mean(-1, keepdims=True) - wood) * .45   # it has lain for years: grey, no longer the yellow of split fir
+tone = wood.mean(-1); fibre = tone / nd.gaussian_filter(tone, (40, 12), mode='wrap')
 
-# Cubes: cells on a loose grid, longer along the grain (upright), parted by cracks.
-rows, cols = 24, 30
-at = np.stack(np.meshgrid(np.arange(rows), np.arange(cols), indexing='ij'), -1).reshape(-1, 2) + .5 + rng.uniform(-.33, .33, (rows * cols, 2))
-at += np.stack([.35 * np.sin(at[:, 1] * 2.1), 0 * at[:, 0]], -1)
-tag = np.arange(len(at)); every = np.concatenate([at + (dy, dx) for dy in (-rows, 0, rows) for dx in (-cols, 0, cols)]); own = np.tile(tag, 9)
-y, x = np.mgrid[:N, :N]; p = np.stack([(y + 5 * noise(9, 9)) / N * rows, (x + 5 * noise(9, 9)) / N * cols], -1)
-d, k = cKDTree(every).query(p.reshape(-1, 2), k=2, p=6)
-crack = 1 - soft(.02, .13, (d[:, 1] - d[:, 0]).reshape(N, N)); each = rng.uniform(.72, 1.25, len(at))[own[k[:, 0]]].reshape(N, N)
+# Cubes, 2 by 3 cm: long cracks along the grain (upright), and between two of them others straight across, each strip at heights of its own. As cells round a grid they were the skin of a crocodile.
+y, x = np.mgrid[:N, :N]; ax, ay = x + 5 * noise(70, 9) + 1.2 * noise(5, 3), y + 4 * noise(8, 45) + 1.2 * noise(3, 5)
+crack, each = np.zeros((N, N)), np.ones((N, N)); left = -30
+while left < N:
+    right = left + rng.uniform(34, 78); cuts = np.cumsum(rng.uniform(45, 120, 14)); cuts = cuts[cuts < N - 40]; strip = (ax >= left) & (ax < right)
+    gap = np.abs(((ay[..., None] - cuts) + N / 2) % N - N / 2); wide = rng.uniform(1.5, 5, len(cuts) + 1) * 1.3
+    crack = np.maximum(crack, strip * (1 - soft(.4, 1, gap / wide[:-1])).max(-1)); crack = np.maximum(crack, 1 - soft(.4, 1, np.abs(ax - right) / wide[-1] / np.clip(1 + .5 * noise(60, 60), .3, 2)))
+    each = np.where(strip, rng.uniform(.72, 1.25, len(cuts) + 1)[np.searchsorted(cuts, ay % N) % len(cuts)], each); left = right
 
-rot = soft(-.35, .55, .75 * noise(60, 24) + .35 * noise(14, 5) + .12 * noise(3, 1.2))
+rot = soft(-1.15, -.45, .75 * noise(60, 24) + .35 * noise(14, 5) + .12 * noise(3, 1.2))
 pale = wood * (.95, 1.0, 1.02) * 1.15 * fibre[..., None] ** 1.6
-red = np.array([.175, .082, .042]) * (each * fibre ** 1.2 * (1 + .12 * noise(2, 2) + .2 * noise(30, 30)))[..., None]
+red = np.array([.122, .078, .051])   # damp brown rot is cocoa; any redder, and the sun made a pumpkin of it
+red = red * (each * fibre ** 1.2 * (1 + .12 * noise(2, 2) + .2 * noise(30, 30)))[..., None]
 colour = pale + (red - pale) * rot[..., None]
 colour *= (1 - .82 * crack * soft(.45, .9, rot))[..., None]
-height = 3 * (fibre - 1) * 4 + rot * (each * 5 - 9 * crack - 5)
+height = 3 * (fibre - 1) * 4 + rot * (each * 6 - 14 * crack - 5)
 
 cushion = .55 * noise(16, 16) + .4 * noise(6, 6) + .35 * noise(2, 2) + .3 * noise(1, 1)
 lit = soft(-1.5, 1.7, cushion)[..., None]

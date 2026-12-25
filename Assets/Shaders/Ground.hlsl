@@ -33,11 +33,15 @@ float2 Rows(float2 p, float2 ray, float sink, float level, float gust)
     float2 seen = float2(0, 0.5);
     for (int i = 0; i < 6; i++, row++)
     {
-        float left = before - (row + 0.8 * frac(sin(row * way * 12.9898) * 437.5) - at) * step; // metres of the ray from this row to the ground
+        float lane = frac(sin(row * way * 12.9898) * 437.5), left = before - (row + 0.8 * lane - at) * step; // metres of the ray from this row to the ground
         if (left <= 0) break;
-        float up = left * sink, along = p.y - ray.y * left + gust * up * up * 0.7;
-        float4 tuft = SAMPLE_TEXTURE2D_LOD(_GroundNoise, s_trilinear_repeat_sampler, float2(along / 1.6 + row * way * 0.37, row * way * 0.173 + up * 0.15), level);
-        float high = tallest * saturate(0.6 + (tuft.r - 0.5) * 1.6 + (tuft.b - 0.5) * 0.8);
+        float along = p.y - ray.y * left + gust * left * sink * left * sink * 0.7;
+        float4 tuft = SAMPLE_TEXTURE2D_LOD(_GroundNoise, s_trilinear_repeat_sampler, float2(along / 1.6 + lane * 17, lane * 31 + left * sink * 0.15), level); // each row its own place in the picture: moved on by a little from row to row, its pale spots joined to furrows across them
+        // Each tuft, 0.9 m wide, stands before or behind its row and is round at the top: on ground that rises towards the eye whole rows were long pale waves, or furrows where one looked along them aslant.
+        float wide = along / 0.9 + tuft.b + lane * 9, own = frac(sin(floor(wide) * 78.233 + lane * 91) * 437.5), side = 2 * frac(wide) - 1;
+        float up = (left + (own - 0.5) * 2 * step) * sink;
+        if (up <= 0) continue;
+        float high = tallest * saturate(0.75 + (tuft.r - 0.5) * 1.6 + (own - 0.5) * 0.4) * (1 - 0.6 * side * side);
         seen = float2(saturate(up / high), saturate(0.5 + (tuft.g - 0.5) * 2));
         if (up < high) break;
         seen.x = 0.4; // past the last row looked at: somewhere among the stalks
@@ -189,14 +193,16 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             }
             UNITY_BRANCH if (rows > 0)
             {
-                float2 wavy = p.xz + (field.gb - 0.5) * 13, met = 0; // straight rows looked sown
+                float2 wavy = p.xz + (SAMPLE_TEXTURE2D_LOD(_GroundNoise, s_trilinear_repeat_sampler, q.yx / 170 + 0.3, 4.5).gb - 0.5) * 13, met = 0; // straight rows looked sown; bent by the finer grain of that picture too they folded into squiggles
                 UNITY_BRANCH if (side > 0) met += side * Rows(wavy, ray.xz, sink, level, gust);
                 UNITY_BRANCH if (side < 1) met += (1 - side) * Rows(wavy.yx, ray.zx, sink, level, gust);
+                met.x = lerp(0.62, met.x, lerp(1, 0.45, smoothstep(45, 110, away))); // their feet are lost among the tips of the next, more so the further off
                 seen = lerp(seen, met, rows);
             }
             float3 blades = looks[0].colour * float3(0.76, 0.84, 0.6) * lerp(0.12, 1, seen.x) * lerp(0.65, 1.35, seen.y) * lerp(0.75, 1.2, lerp(0.55, smoothstep(0.35, 0.65, field.r), 0.35 + 0.65 * rows)) * (1 + 0.35 * gust * seen.x);
             blades = lerp(blades, Grey(blades) * float3(1.6, 1.3, 0.75), saturate(seen.x * 2.5 - 1.5) * smoothstep(0.4, 0.62, field.a) * 0.55); // heads of straw, more of them in some places
             blades *= lerp(1.25, 1, smoothstep(60, 150, away)); // where the last blades end one saw a line
+            blades *= lerp(1, lerp(float3(0.76, 0.93, 0.78), float3(1.3, 1.08, 0.9), smoothstep(0.3, 0.7, Spots(p.xz, 11, pixel) * 0.65 + Spots(p.zx + 3.7, 3.4, pixel) * 0.35)), 1 - smoothstep(150, 400, away)); // green sorts and pale ones in patches, as among the blades (Wind.hlsl): of one kind it was rubbed cloth
             // A slope is no lawn: low bushes in clumps, dark, and paler hollows between them. Without them the tufts were one hatching in one direction.
             // They stand in strips down it, where the water runs, and fainter on gentle ground: dark and as wide as long, seen as flat as one sees a meadow, they were ovals of paint.
             float2 strip = run * float2(1, 0.22);

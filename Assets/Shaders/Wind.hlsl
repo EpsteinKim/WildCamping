@@ -117,7 +117,9 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     float3 dry = max(surfaceData.baseColor * tone, 0.002);
     float straw = saturate(4 * dry.r / dry.g - 3.2);
     tone *= lerp(1, lerp(0.58, 0.3, straw) * pow(dry / max(dry.r, max(dry.g, dry.b)), lerp(0.2, -0.3, straw)) * float3(1, 1, 0.94), _Wetness);
-    tone *= lerp(1, 0.72, straw * DUSK); // ears and dead tips stood out of the evening meadow as if they shone
+    // Ears and dead tips stood out of the evening meadow as if they shone, and by night petals with them: those darken where they overlap and towards the middle, a violet one as a whole.
+    float night = saturate(2 - 2 * SkyShare()), blue = surfaceData.baseColor.b / max(surfaceData.baseColor.g, 0.01), pale = max(surfaceData.baseColor.r, max(surfaceData.baseColor.g, surfaceData.baseColor.b));
+    tone *= lerp(1, 0.72, straw * max(DUSK, night) * saturate(4 - 4 * blue)) * lerp(1, lerp(0.85 * clamp(pow(pale / 0.86, 1.5), 0.5, 1), 0.75, saturate(5 * blue - 5.5)), night * saturate(4 * blue - 3));
     surfaceData.specularOcclusion *= 1 - 0.6 * _Wetness;
     surfaceData.baseColor *= tone;
     builtinData.bakeDiffuseLighting *= tone; // LitSurface has already lit it with the sky

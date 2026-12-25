@@ -168,7 +168,7 @@ public class Fish : MonoBehaviour
         (shownVeil, shownBrown, this.bottom, shownGleam) = (hidden, brown, bottom, gleam);
         Own();
         var into = Color.Lerp(Color.Lerp(Bed, Water, Mathf.InverseLerp(1.2f, 3, bottom)), Muddy, Mathf.Clamp01(brown * 1.5f));
-        for (int i = 0; i < skins.Length; i++) { var c = Color.Lerp(colours[i] * tint * tone, into, hidden) * ((thin[i] ? Mathf.Min(1, 1 + gleam) : 1 + gleam) * bears); c.a = 1; skins[i].SetColor("_BaseColor", c); } // the alpha is how much a fin hides
+        for (int i = 0; i < skins.Length; i++) { var c = Color.Lerp(colours[i] * tint * tone, into, hidden) * ((thin[i] ? Mathf.Min(1, 1 + gleam) * (glassy && aired == false ? 0.6f : 1) : 1 + gleam) * bears); c.a = 1; skins[i].SetColor("_BaseColor", c); } // the alpha is how much a fin hides
     }
     /// How much of the light of sun and fire it keeps in the hands (Bounce).
     public float Bears
@@ -195,9 +195,11 @@ public class Fish : MonoBehaviour
     /// The nearest picture of the body, for where water runs off it.
     public Renderer Looks => looks ? looks : looks = GetComponentInChildren<SkinnedMeshRenderer>();
 
+    bool glassy; // half clear fins: solid under water (Aired), they are as dark as what would show through them, or in the sun they were white shreds
     void Own()
     {
         if (skins != null) return;
+        glassy = kind is "minnow" or "smelt";
         var all = GetComponentsInChildren<Renderer>(true);
         skins = all.SelectMany(r => r.materials).ToArray();
         worn = all.Select(r => (r, r.sharedMaterials.Length)).ToArray();
@@ -545,7 +547,7 @@ public class Fish : MonoBehaviour
         Breathe(dt, Mathf.Lerp(1.6f, 3.4f, Life), Mathf.Lerp(4, 9, Life) + Kick * 4);
         // A catfish turns its broad head a little to the eye: straight from the side its wide mouth is only a hole at the tip.
         if (barbels.Length > 2 && Camera.main) lookTo = 13 * Mathf.Clamp(transform.InverseTransformPoint(Camera.main.transform.position).x * 4, -1, 1);
-        Bend(dt, 260, 0.7f, Kick * 2 * flapSide, 4 + 4 * Mathf.Sin(breath + 0.6f) + Kick * 5);
+        Bend(dt, 260, 0.7f, Kick * 2 * flapSide, Length < 0.17f ? 3 * Kick : 4 + 4 * Mathf.Sin(breath + 0.6f) + Kick * 5); // a very small one's open mouth was a beak
         if (curl != 0) hanging = false; // out of the bag into a hand, Hang or Carry begins afresh from where it lies
     }
 

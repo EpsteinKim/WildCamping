@@ -246,6 +246,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Broken and falling water is no mirror. Smooth, it was grey film, cut sharply into what mirrored the white sky and what met a tree.
     float choppy = pool ? 0 : max(smoothstep(0.35, 0.65, broken), smoothstep(0.85, 0.6, n.y));
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.65, choppy);
+    // Beaten by rain neither: in a sharp mirror each ripple either met the wood in the picture or missed it, rags of brown with sawn edges. Low over the ground stand woods, not the sky (as Film in Rain.hlsl).
+    float beaten = pool ? 0 : saturate(_Rain.x * 2), sky = 2 * dot(normal, V) * normal.y - V.y;
+    surfaceData.perceptualSmoothness = min(surfaceData.perceptualSmoothness, lerp(1, 0.8, beaten));
 #endif
 #endif
 #if SHADERPASS == SHADERPASS_FORWARD
@@ -320,7 +323,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float white = broken + smoothstep(0.12, 0.03, skin) * saturate(speed * 1.6 - 0.4) * meets;
 #endif
 #ifndef WARM
-    white += _Brook.w * 0.4 * saturate(speed * 0.8 - 0.1); // a spate carries streaks of foam down its quick middle
+    white += _Brook.w * 0.4 * saturate(speed * 0.8 - 0.1) * saturate(1 - 2 * broken); // what breaks already is white enough: more made one cloth of it. A spate carries streaks of foam down its quick middle
     white += pool ? 0 : input.color.b * 0.85; // flecks gather where quick water runs beside slow, and there the trout lie
 #endif
 #ifndef WARM
@@ -412,7 +415,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
     float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normal, V)), 5);
     // Thin foam lets the water's colour through, only heaped foam is white.
-    surfaceData.baseColor = lerp(depths * (1 - clear) + air * bubbly, lerp(bubbly * 0.6, float3(0.67, 0.65, 0.61), thick), max(foam, rim)); // a little warm: pure white, under the blue sky of the shade it was blue beside the brown stones
+    surfaceData.baseColor = lerp(depths * (1 - clear) + air * bubbly, lerp(bubbly * 0.6, float3(0.67, 0.65, 0.61), thick) * lerp(1, float3(0.86, 0.76, 0.62), saturate(_Brook.w)), max(foam, rim)); // the silt of a spate dyes its foam too; // a little warm: pure white, under the blue sky of the shade it was blue beside the brown stones
 #ifdef WARM
     float upper = 0;
 #else
@@ -425,6 +428,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     matt = max(matt, 0.6 * choppy);
 #endif
     surfaceData.specularOcclusion = 1 - matt * 0.8;
+#ifndef WARM
+    surfaceData.specularOcclusion *= lerp(1, lerp(0.3, 1, smoothstep(0, 0.55, sky)), beaten);
+#endif
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.35, matt);
     surfaceData.normalWS = normalize(lerp(normal, lumps, foam) + float3(0, 0.8 * drops * foam, 0)); // what falls is lit through: by its slope alone half of it lay in flat grey shade, with edges
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);

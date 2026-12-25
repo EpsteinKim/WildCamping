@@ -700,6 +700,11 @@ public static class StreamBuilder
                     shore = Mathf.Max(shore, Mathf.Min(stands[j], heap));
                     spray = Mathf.Max(spray, Ease(-0.3f, 0, past) * Ease(1.5f, 0.6f, past) * Ease(0.5f, 0, out_));
                 }
+        // A step of the riffles is stones packed between its boulders: where no gap is, the water only skins them. With the bed far below, a pane of clear water hung there with a dark hole under it.
+        if (run == Brook.Down && !coarse && out_ < 0)
+            for (int j = Mathf.Max(0, (int)place - 2); j <= (int)place + 1; j++)
+                if (run[j].step > 0)
+                    y = Mathf.Max(y, here.level - 0.04f - 0.35f * Mathf.Max(0, Mathf.Max(j - 0.2f - place, place - j - 0.9f)) + (Noise(p.x / 0.3f, p.y / 0.3f + 50) - 0.5f) * 0.1f - 2 * Gaps(run[j], j).Max(gap => Ease(Gap + 0.25f, Gap, Mathf.Abs(off - gap))));
         return out_ > 0.75f ? y : Mathf.Max(y, here.level + Mathf.Lerp(-0.6f, 0.03f, Ease(0.05f, 0.42f, out_))); // the water's own mesh ends half a metre out
     }
 

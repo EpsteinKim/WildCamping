@@ -113,7 +113,8 @@ public class Trees : MonoBehaviour
         }
         var up = data.GetInterpolatedNormal(t.position.x, t.position.z);
         float rise = Mathf.Sqrt(Mathf.Max(0, 1 - up.y * up.y)) / up.y;
-        return new Pose(at + Vector3.down * (t.widthScale * 0.4f * rise), Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, up), 0.8f) * turn);
+        // A stump's roots run with the slope: sunk as deep as a stone it lost them.
+        return new Pose(at + Vector3.down * (t.widthScale * (t.prototypeIndex == 4 ? 0.03f + 0.15f * rise : 0.4f * rise)), Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, up), 0.8f) * turn);
     }
 
     void Place(TreeInstance t, out Vector3 at, out Quaternion turn, out Vector3 scale)

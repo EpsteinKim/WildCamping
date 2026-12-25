@@ -105,7 +105,7 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     float2 lies = GetAbsolutePositionWS(posInput.positionWS).xz;
     float own = WindHash(GetAbsolutePositionWS(GetObjectToWorldMatrix()._m03_m13_m23).xz);
     float3 tone = lerp(float3(0.7, 0.98, 0.68), float3(1.35, 1.06, 0.95), smoothstep(0.25, 0.75, WindNoise(lies / 11) * 0.45 + WindNoise(lies / 0.5) * 0.55));
-    tone *= float3(1.09, 1, lerp(0.9, 0.7, _Overcast)) * lerp(1, float3(0.9, 0.98, 1.12), smoothstep(0.65, 0.8, own)) * lerp(0.8, 1.2, frac(own * 57.3)); // every fifth was teal beside the olive ground
+    tone *= GRASS_AT_DUSK * float3(1.09, 1, lerp(0.9, 0.7, _Overcast)) * lerp(1, float3(0.9, 0.98, 1.12), smoothstep(0.65, 0.8, own)) * lerp(0.8, 1.2, frac(own * 57.3)); // every fifth was teal beside the olive ground
     tone = lerp(1, tone, saturate(4 - 4 * surfaceData.baseColor.b / max(surfaceData.baseColor.g, 0.01))); // no petal is dyed
 #endif
     // Water fills what made it pale: rained on, grass is darker and of a slightly deeper green, and straw goes a dull greyish brown; deepened like the green it glowed orange in all the grey. No gloss: over whole blades it mirrored the white sky, like frost.
@@ -120,7 +120,7 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     float4x4 stands = GetObjectToWorldMatrix();
     foot = 1 - smoothstep(0.005, 0.05, dot(input.positionRWS - stands._m03_m13_m23, normalize(stands._m01_m11_m21)));
     float3 blade = max(surfaceData.baseColor, 0.002);
-    surfaceData.baseColor = lerp(blade, (IN_THE_WOOD ? float3(0.028, 0.022, 0.014) : float3(0.036, 0.045, 0.015)) * (IN_THE_WOOD ? lerp(1, 0.7, _Wetness) * clamp(Luminance(blade) / 0.035, 0.4, 1.8) : clamp(Luminance(blade) / lerp(0.035, 0.024, _Wetness), 0.4, 1.8)), foot); // each blade keeps its own light and dark, or the foot is a flat blot; wet turf stays paler than wet blades, and tufts hung over it on dark, cut-off ends
+    surfaceData.baseColor = lerp(blade, (IN_THE_WOOD ? float3(0.028, 0.022, 0.014) : float3(0.036, 0.045, 0.015) * GRASS_AT_DUSK) * (IN_THE_WOOD ? lerp(1, 0.7, _Wetness) * clamp(Luminance(blade) / 0.035, 0.4, 1.8) : clamp(Luminance(blade) / lerp(0.035, 0.024, _Wetness), 0.4, 1.8)), foot); // each blade keeps its own light and dark, or the foot is a flat blot; wet turf stays paler than wet blades, and tufts hung over it on dark, cut-off ends
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / blade;
 #endif
     }
@@ -192,8 +192,8 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     {
         float sunny = ByDay() * (1 - _Overcast), soaked = Wet(GetAbsolutePositionWS(posInput.positionWS));
         // What lies on the needles (0.85, FloorBuilder) is raised by night as they are (Ground.hlsl), or heaps lay there like holes and branches like cracks.
-        bool stump = _Thickness > 0.8 && input.texCoord0.x < 0; // wood that stands up (make_stump.py): dark as the stems, not raised with the needles
-        float lift = _Thickness > 0.8 ? (stump ? 1 : pow(2.3, saturate(2 - 2 * SkyShare()))) * lerp(1, 0.5, soaked) : 1; // and darkens in the rain as they do: dry, it lay there like a pink film
+        bool stump = _Thickness > 0.8 && input.texCoord0.x < 0; // wood that stands up (make_stump.py): dark as the stems, raised less than the needles
+        float lift = _Thickness > 0.8 ? (stump ? lerp(1.5, 1, SkyShare()) : pow(2.3, saturate(2 - 2 * SkyShare()))) * lerp(1, 0.5, soaked) : 1; // and darkens in the rain as they do: dry, it lay there like a pink film
         if (_Thickness > 0.8) { surfaceData.specularOcclusion = 0; surfaceData.specularColor *= 1 - 0.9 * sunny; } // its shine was a blue film on them, under a grey sky and in the shade at noon, which the needles beside them do not have (Ground.hlsl); under the low morning sun heaps lay there as smooth grey plates
         float3 bare = max(surfaceData.baseColor, 0.002), trunk = builtinData.bakeDiffuseLighting;
         surfaceData.baseColor *= lift;

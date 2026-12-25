@@ -5,7 +5,6 @@
 #include "Assets/Shaders/Rain.hlsl"
 // Feet of the player, and the distance at which ground plants are gone. Set by GroundCover.cs.
 float4 _Walker;
-float4 _LightWay; // towards the sun, or the moon by night (GroundCover.cs)
 
 float WindHash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 
@@ -156,13 +155,14 @@ void Spruce(FragInputs input, float3 positionRWS, float3 up, inout SurfaceData s
     else
     {
         float2 at = GetAbsolutePositionWS(positionRWS - up).xz, own = abs(frac(float2(dot(at, float2(0.37, 0.61)), dot(at, float2(0.53, -0.29)))) * 2 - 1);
-        surfaceData.baseColor *= lerp(float3(0.84, 0.64, 0.54), float3(0.80, 0.80, 0.68), own.x) * lerp(0.75, 1.15, own.y);
+        surfaceData.baseColor *= lerp(float3(0.84, 0.62, 0.50), float3(0.82, 0.74, 0.60), own.x) * lerp(0.75, 1.15, own.y);
         // The bark's own picture, blurred and drawn out, makes the edges of the crusts.
         float blots = Luminance(SAMPLE_TEXTURE2D_LOD(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy * float2(1, 1.3) + own, 4).rgb) / 0.057 - 1;
         float weather = dot(normalize(up.xz + 0.0001), float2(-0.7, 0.7));
         surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.082, 0.095, 0.058) * clamp(Luminance(was) / 0.057, 0.4, 1.4), 0.6 * smoothstep(0.55, 1.05, 0.12 + 0.38 * weather + 0.2 * own.y + 2 * blots));
         surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.040, 0.026, 0.016) * clamp(Luminance(was) / 0.057, 0.3, 1.8), 0.8 * smoothstep(0.45, 0.05, up.y + 0.8 * blots));
     }
+    surfaceData.specularOcclusion *= 0.25; // it mirrors dark trees, not the sky: that shine was a grey film, as bright as the bark under it
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was;
 }
 
@@ -211,7 +211,7 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
         float4x4 lies = GetObjectToWorldMatrix();
         float root = _Thickness > 0.8 && rind ? smoothstep(0.03, 0.08, dot(input.positionRWS - lies._m03_m13_m23, normalize(lies._m01_m11_m21))) : 0;
         surfaceData.baseColor = lerp(surfaceData.baseColor, bare * float3(2.3, 2.71, 2.73) * (1 - 0.5 * soaked), root);
-        builtinData.bakeDiffuseLighting = lerp(builtinData.bakeDiffuseLighting, trunk * float3(2.3, 2.71, 2.73) * (1 - 0.5 * soaked) * Crowded() / (FloorShare() * FloorGlow()), root);
+        builtinData.bakeDiffuseLighting = lerp(builtinData.bakeDiffuseLighting, trunk * float3(2.3, 2.71, 2.73) * (1 - 0.5 * soaked) * OnTheStem(0, surfaceData.normalWS, _LightWay) * Crowded() / (FloorShare() * FloorGlow()), root);
         surfaceData.specularColor *= 1 - root;
     }
 }

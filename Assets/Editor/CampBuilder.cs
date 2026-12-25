@@ -411,7 +411,7 @@ public static class CampBuilder
         }
         var heap = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
         heap.CombineMeshes(laid.ToArray(), true, true);
-        heap.colors = laid.SelectMany(c => { float tone = R(0.27f, 0.44f); return Enumerable.Repeat(new Color(tone, 0, 0, 0), c.mesh.vertexCount); }).ToArray(); // red, for WetBed.hlsl: as dark as Ground.hlsl makes the picture
+        heap.colors = laid.SelectMany((c, i) => { float tone = R(0.27f, 0.44f) * Mathf.Lerp(0.6f, 1, Mathf.InverseLerp(0.05f, 0.12f, spots[i].size)); /* what is small lies deeper between the others: after sunset it was the palest */ return Enumerable.Repeat(new Color(tone, 0, 0, 0), c.mesh.vertexCount); }).ToArray(); // red, for WetBed.hlsl: as dark as Ground.hlsl makes the picture
         var group = new GameObject("camp_strewn", typeof(LODGroup)).GetComponent<LODGroup>();
         group.transform.SetParent(camp);
         var mesh = Kept(heap, "strewn");

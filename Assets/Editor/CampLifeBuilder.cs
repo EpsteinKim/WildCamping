@@ -133,11 +133,11 @@ public static class CampLifeBuilder
             var foot = CampBuilder.OnGround(hearth + way * along + Vector3.Cross(Vector3.up, way) * aside);
             stone.SetPositionAndRotation(foot, Quaternion.AngleAxis(lean, Vector3.Cross(Vector3.up, way)) * Quaternion.Euler(0, yaw, 0));
             stone.position += Vector3.up * (foot.y + low - mesh.sharedMesh.vertices.Min(v => mesh.transform.TransformPoint(v).y));
-            if (wide > 0.3f) return;
-            // The small ones never need the look of a boulder seen from beside it.
+            // None needs the look of a boulder seen from beside it (9,000 triangles); the small ones are gone, with their shadows, from 15 m.
             var group = stone.GetComponentInChildren<LODGroup>();
             var looks = group.GetLODs();
             foreach (var r in looks[0].renderers) r.enabled = false;
+            if (wide < 0.3f) looks[^1].screenRelativeTransitionHeight = wide / (2 * 15 * Mathf.Tan(32.5f * Mathf.Deg2Rad));
             group.SetLODs(looks.Skip(1).ToArray());
         }
 

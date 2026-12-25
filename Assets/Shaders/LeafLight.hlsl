@@ -21,7 +21,7 @@ void DimSkyBehind(float3 V, PositionInputs posInput, PreLightData preLightData, 
     builtinData.backBakeDiffuseLighting *= _ATDistance;
     ModifyBakedDiffuseLighting(V, posInput, preLightData, bsdfData, builtinData);
     if (_Thickness > 0.35 && _Thickness < 0.65) builtinData.bakeDiffuseLighting *= InTheCrown(posInput.positionWS, bsdfData.normalWS); // needles .6, alder .4, near and on the cards
-    if (abs(_Thickness - 0.98) < 0.005) builtinData.bakeDiffuseLighting *= lerp(1, 0.45, Veiled()); // the grey stems of alders stand under those leaves: in the evening shade they were pale as bones
+    if (abs(_Thickness - 0.98) < 0.005) builtinData.bakeDiffuseLighting *= lerp(1, float3(0.2, 0.19, 0.165), Veiled()); // the grey stems of alders stand under those leaves: in the evening shade they were pale as bones
     if (_Thickness > 0.99) builtinData.bakeDiffuseLighting *= OnTheStem(GetAbsolutePositionWS(posInput.positionWS).y - GetAbsolutePositionWS(GetObjectToWorldMatrix()._m03_m13_m23).y, bsdfData.normalWS, _LightWay);
     // In a wood the crowns hide the sky from each other, from the trunks and from the floor. What lies on it (0.85, FloorBuilder) is as bright as the ground there (Ground.hlsl).
     builtinData.bakeDiffuseLighting *= abs(_Thickness - 0.85) < 0.02 ? FloorShare() * FloorGlow() : ON_THE_FLOOR ? FloorShare() * lerp(0.6, 1, SkyShare()) * (IN_THE_WOOD ? lerp(FloorGlow(), 1, _Overcast) : 1) : Crowded(); // no needle is sunlit under closed cloud: with their glow bushes were lime, twice as bright as the floor. What grows on the floor is lit as the floor is: under cloud it stood black on it

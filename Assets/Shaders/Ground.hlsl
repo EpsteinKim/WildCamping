@@ -206,7 +206,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             blades = lerp(blades, Grey(blades) * float3(1.45, 1.35, 0.7), 0.6 * slopes * smoothstep(0.5, 0.36, clumps + (near.a - 0.5) * 0.3));
             looks[0].colour = lerp(looks[0].colour, blades, stand);
         }
-        looks[0].colour = lerp(ByNight(looks[0].colour), looks[0].colour, smoothstep(80, 300, away)); // or it is a billiard table under the moon; far slopes are greyed below
+        looks[0].colour = GRASS_AT_DUSK * lerp(ByNight(looks[0].colour), looks[0].colour, smoothstep(80, 300, away)); // or it is a billiard table under the moon; far slopes are greyed below
     }
     UNITY_BRANCH if (w[1] > 0.01)
     {

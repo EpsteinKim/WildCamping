@@ -512,8 +512,12 @@ public partial class Angler : MonoBehaviour
         // flicked, the hand sprang up in 0.1 s and sank back at once.
         bool lifts = Way != Tackle.Fly && load <= 0 && clock - struckAt < (Sim.Fish == FishState.Hooked ? 1.2f : 0.4f);
         strikes = Mathf.MoveTowards(strikes, lifts ? 1 : 0, dt / (lifts ? 0.28f : load > 0 ? 0.3f : 0.9f));
+        // The fish jerks at it meanwhile, never evenly: the arm gives at once and recovers slowly. Held still it was one and the same picture for half a second.
+        bool jerks = lifts && strikes > 0.9f && Sim.Fish == FishState.Hooked && Mathf.Sin((clock - struckAt) * 11 + 2 * Mathf.PerlinNoise(clock * 0.9f, 17)) > 0.3f;
+        jerked = Mathf.MoveTowards(jerked, jerks ? 1 : 0, dt / (jerks ? 0.14f : 0.4f));
+        yields = Mathf.SmoothStep(0, 1, jerked) * (0.5f + Mathf.PerlinNoise(clock * 0.8f, 23));
         float rest = load > 0 ? (Way == Tackle.Lure ? -76 : -92) * Mathf.Sin(Mathf.Min(1, load / FullLoad) * Mathf.PI / 2)
-            : Mathf.Lerp(Sim.Fish == FishState.Hooked ? -6 : -34 * sunk, (Way == Tackle.Lure ? -25 : -31) + 6 * Mathf.InverseLerp(0.35f, 1.2f, clock - struckAt), Mathf.SmoothStep(0, 1, strikes));
+            : Mathf.Lerp(Sim.Fish == FishState.Hooked ? -6 : -34 * sunk, (Way == Tackle.Lure ? -25 : -31) + 6 * Mathf.InverseLerp(0.35f, 1.2f, clock - struckAt) + 7 * yields, Mathf.SmoothStep(0, 1, strikes));
         // After the throw the rod stops some 45 degrees up, pointing after the lure, and sinks to the waiting pose as the line runs out
         // (reference-rods.md). It went on down to near level at once.
         bool reaching = load <= 0 && (throwIn > 0 || thrown) && Way != Tackle.Fly && Sim.Fish == FishState.None && sunk <= 0 && Followed < Reaches;
@@ -965,7 +969,7 @@ public partial class Angler : MonoBehaviour
         var at = new Vector3(0.18f, -0.27f, 0.4f) + (Way == Tackle.Fly || sunk > 0 ? new Vector3(0.02f, 0.02f, -0.02f) * back : castArm.At(back)) + new Vector3(-0.02f, 0.03f, 0.1f) * out_;
         // After the throw both arms stay stretched out after the lure at the height of the chest, the elbow low, and sink a little; they came down in 0.15 s.
         at = Vector3.Lerp(at, new Vector3(0.15f, -0.21f - 0.03f * Mathf.InverseLerp(0.3f, 1.25f, Followed), 0.5f), Mathf.SmoothStep(0, 1, reached));
-        at = Vector3.Lerp(at, new Vector3(0.12f, -0.14f - 0.02f * Mathf.InverseLerp(0.35f, 1.2f, clock - struckAt), 0.34f), struck); // drawn down a little by the fish
+        at = Vector3.Lerp(at, new Vector3(0.12f, -0.14f - 0.03f * Mathf.InverseLerp(0.35f, 1.2f, clock - struckAt) - 0.03f * yields, 0.34f + 0.025f * yields), struck); // drawn down by the fish
         // The fly caster's hand goes 30 to 40 cm with the stroke, up beside the ear and back, and forward again (reference-rods.md).
         // Elbow out and the hand beside and behind the eye: a caster looking ahead does not see hand or reel on the back cast.
         // Back to about 1 o'clock, the hand by the ear and ahead of it: the butt and reel stay at the right edge of the view all through the back
@@ -1114,6 +1118,7 @@ public partial class Angler : MonoBehaviour
     /// 0 to 1: the fly rod resting, pointed down at the fly (Hands lays the forearm level from the right for it).
     public float FlyRest => Way == Tackle.Fly ? Mathf.SmoothStep(0, 1, lowered) : 0;
     float strikes;   // 0 to 1: the arm up with a strike
+    float jerked, yields; // by how much a jerk of the fish has drawn it down again: on its way, and as it is seen
     /// 0 to 1: the arm up with a strike, the forearm along the butt (Hands).
     public float StruckUp => Mathf.SmoothStep(0, 1, strikes);
     float fought;    // seconds of this fight
@@ -1496,7 +1501,10 @@ public partial class Angler : MonoBehaviour
             // The hand that holds it yields to the one at the hook: a little while that works, and after it as the hook comes free.
             float works = Unhooking * (1 - Drawing);
             float Tug(float seed) => (Mathf.PerlinNoise(letting * 2.4f, seed) - 0.5f) * works;
-            at += new Vector3(Tug(51), 0.7f * Tug(52), Tug(53)) * 0.03f + Out * (0.022f * Mathf.Sin(Mathf.PI * Mathf.Clamp01((letting - Hookless + 0.1f) / 0.45f)));
+            at += new Vector3(Tug(51), 0.7f * Tug(52), Tug(53)) * 0.03f;
+            // Both share the load: the fish comes along with each pull at the hook (Hands.Unhook), the last one longest, and springs back as it lets go. It lay in a parked hand under one that hovered.
+            float freed = letting - Hookless, pulled = Unhooking * (0.6f + 0.4f * Loosing) * Mathf.Abs(Mathf.Sin(2 * Mathf.PI * Mathf.Pow(Loosing, 1.25f)));
+            at += Out * (0.035f * pulled + 0.04f * (freed < 0 ? Mathf.SmoothStep(0, 1, 1 + freed / 0.2f) : Mathf.Exp(-6 * freed) * Mathf.Cos(9 * freed)));
             // Reviving in still water: moved gently forwards and back so water runs over the gills.
             if (float.IsNaN(Brook.Level(bank))) at += going * (Mathf.Sin(letting * 1.6f) * (reviving > 0 ? 0.035f : 0.01f) * t);
             if (t < 0.12f && Eel) fish.Hang(at + nape, eye.position, dt, Who.nature.wriggle, true);

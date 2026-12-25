@@ -13,6 +13,9 @@ public static class GrillCheck
 
     // One hour a run: four pictures, under the five a run may make (Tools/AGENT_RULES.md).
     public static void Night() => Grill(21.5);
+    /// The fire let burn down to two logs, to one, and that one half and nearly gone: is there still a flame to be seen?
+    public static void NightLast() { last = true; Grill(21.5); }
+    static bool last;
     public static void Noon() => Grill(12);
     public static void Dusk() => Grill(19.6);
     /// The fire alone by night, eight pictures a tenth of a second apart: how the tongues move.
@@ -344,6 +347,15 @@ public static class GrillCheck
             Play(0.1f); Play(0.8f, true); Play(1.2f);
             Play(30);
             Look(coals); Play(0.2f);
+            if (last)
+            {
+                void Leave(int n) { for (int i = n; i < fire.Sim.Logs.Count; i++) fire.Sim.Logs[i].Burnt = 1; Play(12); }
+                void Burn(float to) { fire.Sim.Logs[0].Burnt = to; Play(12); }
+                void Seen(string name) { Shot(name); Debug.Log($"GRILL {name}: {fire.Sim.Logs.Count} logs, flame {fire.Sim.Flame:0.00}, coals {fire.Sim.Coals:0.00}, low {fire.Sim.Low}"); }
+                Leave(2); Seen("1-two"); Leave(1); Seen("2-one"); Burn(0.5f); Seen("3-one-half"); Burn(0.8f); Seen("4-one-nearly-gone");
+                Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
+                return;
+            }
             if (strip)
             {
                 var small = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);

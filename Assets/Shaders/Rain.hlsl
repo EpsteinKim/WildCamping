@@ -79,4 +79,24 @@ float Film(float wet, float3 n, float3 eye, inout float smoothness)
     }
     return share;
 }
+
+// Slope of the rings that drops draw in one layer of cells. Each ring stays inside its own cell, so no neighbours are needed. `wide`: metres a pixel covers.
+// Drops are of all sizes: most rings stay small and faint, one in some ten grows large and clear. All of one size and strength on smooth water they were stamped on it.
+float2 RingLayer(float2 p, float cell, uint layer, float wide)
+{
+    float2 q = p / cell, i = floor(q), f = q - i - 0.5;
+    uint id = asuint((int)i.x) * 73856093u ^ asuint((int)i.y) * 19349663u ^ layer * 83492791u;
+    float2 own = RainHash(id);
+    float life = 0.6 + 0.7 * own.x, t = _RainMove.w / life + own.y * 17;
+    uint drop = id + (uint)t * 2654435u;
+    if (RainHash(id * 3 + (uint)t * 7u).x > _Rain.x * 0.95) return 0;
+    float2 now = RainHash(drop), kind = RainHash(drop * 5u + 1u);
+    float size = lerp(0.4, 1, kind.x * kind.x), strong = lerp(0.2, 1, kind.y * kind.y);
+    t = frac(t);
+    f -= (now - 0.5) * (1 - 0.84 * size);
+    float away = length(f), front = t * 0.36 * size;
+    // Four or five fine waves run behind the front, some three centimetres each, as capillary waves are; the older the longer.
+    float fine = lerp(200, 130, t) * cell, wave = (away - front) * fine, packet = exp(-wave * wave * (wave > 0 ? 0.3 : 0.007)) * smoothstep(0.42, 0.36, away);
+    return f / max(away, 0.02) * sin(wave) * packet * strong * (1 - t) * smoothstep(0, 0.08, t) * smoothstep(0.024, 0.01, wide);
+}
 #endif

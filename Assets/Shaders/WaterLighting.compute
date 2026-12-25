@@ -54,6 +54,7 @@
 real3 EvaluateAmbientProbe(real3 normalWS); // HDRP's, included further down
 float _Overcast; // see Day.cs
 float4 _SunWay; // see Campfire.cs
+float4 _NetAt; // hoop of the sunk landing net, w its radius (Netting.cs)
 //-----------------------------------------------------------------------------
 // SurfaceData and BSDFData
 //-----------------------------------------------------------------------------
@@ -927,6 +928,13 @@ IndirectLighting EvaluateBSDF_ScreenspaceRefraction(LightLoopContext lightLoopCo
     UNITY_BRANCH if (bsdfData.frontFace && posInput.linearDepth < 8 && under > 0.05)
     {
         distortedWaterNDC = FirstMet(posInput.positionNDC, distortedWaterNDC, posInput.linearDepth, Behind(posInput.positionNDC, posInput.linearDepth));
+        refractedWaterPosRWS = ComputeWorldSpacePosition(distortedWaterNDC, SampleCameraDepth(distortedWaterNDC), UNITY_MATRIX_I_VP);
+        absorptionTint = exp(-length(refractedWaterPosRWS - positionWS) * preLightData.extinction);
+    }
+    // One look a pixel cannot bend a thing thinner than the bend itself: the landing net's cords broke into flickering dots and the sunk half of its hoop was gone. Round it one looks straight down.
+    UNITY_BRANCH if (bsdfData.frontFace && _NetAt.w > 0 && distance(GetAbsolutePositionWS(positionWS).xz, _NetAt.xz) < 2 * _NetAt.w)
+    {
+        distortedWaterNDC = lerp(posInput.positionNDC, distortedWaterNDC, smoothstep(1.4, 2, distance(GetAbsolutePositionWS(positionWS).xz, _NetAt.xz) / _NetAt.w));
         refractedWaterPosRWS = ComputeWorldSpacePosition(distortedWaterNDC, SampleCameraDepth(distortedWaterNDC), UNITY_MATRIX_I_VP);
         absorptionTint = exp(-length(refractedWaterPosRWS - positionWS) * preLightData.extinction);
     }

@@ -151,6 +151,10 @@ public static class LandingCheck
     /// The same under closed cloud and in full sun, for how a wet skin shines.
     public static void WholeGrey() => ArtAt(Noon(w => w.Cloud > 0.8f && w.Wet == 0), true, "-grey");
     public static void WholeSun() => ArtAt(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), true, "-sun");
+    /// Carp and masu (art-pair.txt), each once as it is and once with its colour black: what is left is what its wet film mirrors.
+    public static void Pair() => ArtAt(36, true, "-pair");
+    /// The same two with 8 and 18 % of a white mirror in the whole skin (Pair is without): the sky lies along the upper flank as a band. As chrome they mirror a sky of 0.51 down to two thirds of the flank, 0.16 at the belly.
+    public static void Band() => ArtAt(36, true, "-band");
     static double Noon(System.Func<Weather.Sky, bool> sky) => Enumerable.Range(2, 400).Select(d => d * 24 + 12.0).First(c => sky(Weather.At(c)));
     static void ArtAt(double hour, bool whole = false, string list = "")
     {
@@ -162,9 +166,20 @@ public static class LandingCheck
             string model = Species.Of(kind).model;
             if (whole)
             {
-                var fish = Of<Fish>(angler, "fish"); var half = fish.transform.TransformPoint(0, 0, -0.5f); var was = cam.transform.rotation;
+                var fish = Of<Fish>(angler, "fish"); bool eel = model == "eel"; var half = fish.transform.TransformPoint(0, 0, eel ? -0.36f : -0.5f); var was = cam.transform.rotation; // hung up by the neck, its head was cut off
                 cam.transform.LookAt(half);
-                Shot(model + "-whole" + list, 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
+                if (list != "-band") Shot(model + "-whole" + list, 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * (eel ? 1.5f : 0.70f) * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
+                if (list == "-pair")
+                {
+                    foreach (var skin in Of<Material[]>(fish, "skins")) skin.SetColor("_BaseColor", Color.black);
+                    Shot(model + "-film", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
+                }
+                if (list == "-band")
+                    foreach (float share in new[] { 0.08f, 0.18f })
+                    {
+                        var skin = Of<Material[]>(fish, "skins")[0]; skin.EnableKeyword("_MATERIAL_FEATURE_SPECULAR_COLOR"); skin.DisableKeyword("_MATERIAL_FEATURE_IRIDESCENCE"); skin.SetColor("_SpecularColor", new Color(share, share, share).gamma); // a colour given is taken for sRGB: 0.22 came out as 0.04
+                        Shot($"{model}-band-{share * 100:00}", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
+                    }
                 cam.transform.rotation = was;
                 continue;
             }
@@ -1166,6 +1181,46 @@ public static class LandingCheck
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// A lit fire on the shore beside him: from the water only does a fish come to the hand, and it is gone again when he is put elsewhere.
+    static void Hearth(Campfire fire)
+    {
+        var smoke = Object.FindObjectsByType<ParticleSystem>();
+        var ahead = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
+        var hearth = player.transform.position + Quaternion.Euler(0, -105, 0) * ahead * 1.4f; hearth.y = Ground(hearth); fire.transform.position = hearth; // beside him, a little behind: straight ahead it lights only the far side of what he holds
+        fire.Begin(); fire.Light();
+        for (int i = 0; i < 3; i++) { var log = Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], fire.Coals + Vector3.up * 0.4f, Quaternion.identity); if (!fire.Feed(log.transform)) Object.DestroyImmediate(log); }
+        for (int i = 0; i < 900; i++) { fire.Tick(1 / 30f); foreach (var p in smoke) p.Simulate(1 / 30f, true, false); }
+    }
+
+    /// What the hands and the fish keep of the fire goes by how far the camera's eye has opened (Bounce); play asks for it four times a second.
+    static void Adapt()
+    {
+        cam.targetTexture = rt;
+        for (int i = 0; i < 3; i++) { BodyCheck.Render(cam, 8); typeof(Bounce).GetField("fresh", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, true); player.GetComponent<Bounce>().Refresh(); hands.Draw(0.001f); }
+        Debug.Log($"LANDING keeps {Of<float>(Of<Fish>(angler, "fish"), "bears"):0.000} of the light");
+    }
+
+    /// Carp and masu by the fire at 21:30, and the carp at 19:30 just above and just below the share of light where Fish.Wet changes its way of drawing: the two must look the same.
+    public static void FirePair() => FireAt(45.5);
+    public static void FireEdge() => FireAt(43.5);
+    static void FireAt(double hour)
+    {
+        Open(hour);
+        var fire = player.GetComponent<Camper>().fire;
+        if (!fire.cook) fire.cook = CampBuilder.CookLight(fire.transform);
+        Land("산천어", 0.35f, 3); Hearth(fire);
+        foreach (var (kind, kg) in hour > 45 ? new[] { ("산천어", 0.35f), ("잉어", 3.5f) } : new[] { ("잉어", 3.5f) })
+        {
+            Land(kind, kg, 3); Adapt();
+            var fish = Of<Fish>(angler, "fish");
+            Shot($"fire-{hour}-{Species.Of(kind).model}", 24);
+            if (hour > 45) continue;
+            fish.Bears = 0.151f; Shot("fire-edge-above", 24);
+            fish.Bears = 0.149f; Shot("fire-edge-below", 24);
+        }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
     /// By the fire at 21:30: a trout and an eel in the hand, and a trout half done over the coals.
     public static void ByFire()
     {
@@ -1173,20 +1228,12 @@ public static class LandingCheck
         var camper = player.GetComponent<Camper>();
         var fire = camper.fire;
         if (!fire.cook) fire.cook = CampBuilder.CookLight(fire.transform);
-        var smoke = Object.FindObjectsByType<ParticleSystem>();
         Land("무지개송어", 0.8f, 3); Shot("night-hand", 24);
-        // The fire comes to the shore: from the water only does a fish come to the hand, and it is gone again when he is put elsewhere.
-        var ahead = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
-        var hearth = player.transform.position + Quaternion.Euler(0, -105, 0) * ahead * 1.4f; hearth.y = Ground(hearth); fire.transform.position = hearth; // beside him, a little behind: straight ahead it lights only the far side of what he holds
-        fire.Begin(); fire.Light();
-        for (int i = 0; i < 3; i++) { var log = Object.Instantiate(fire.logShapes[i % fire.logShapes.Length], fire.Coals + Vector3.up * 0.4f, Quaternion.identity); if (!fire.Feed(log.transform)) Object.DestroyImmediate(log); }
-        for (int i = 0; i < 900; i++) { fire.Tick(1 / 30f); foreach (var p in smoke) p.Simulate(1 / 30f, true, false); }
+        Hearth(fire);
         foreach (var (kind, kg) in new[] { ("잉어", 3.5f), ("쏘가리", 0.9f) }) 
         {
             Land(kind, kg, 3);
-            // What the hands and the fish keep of the fire goes by how far the camera's eye has opened (Bounce); play asks for it four times a second.
-            cam.targetTexture = rt;
-            for (int i = 0; i < 3; i++) { BodyCheck.Render(cam, 8); typeof(Bounce).GetField("fresh", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, true); player.GetComponent<Bounce>().Refresh(); hands.Draw(0.001f); }
+            Adapt();
             Shot("fire-hand-" + Species.Of(kind).model, 24);
         }
 
@@ -1199,7 +1246,7 @@ public static class LandingCheck
         var go = new GameObject("roast", typeof(MeshFilter), typeof(MeshRenderer));
         go.GetComponent<MeshFilter>().sharedMesh = roast.shape; go.GetComponent<MeshRenderer>().sharedMaterial = roast.skin;
         go.transform.localScale = Vector3.one * (Mathf.Pow(0.5f, 1 / 3f) * roast.lengthAtKg / box.size.z);
-        var back = Vector3.ProjectOnPlane(player.transform.position - hearth, Vector3.up).normalized; var over = fire.Coals + Vector3.up * 0.42f + back * 0.15f;
+        var back = Vector3.ProjectOnPlane(player.transform.position - fire.transform.position, Vector3.up).normalized; var over = fire.Coals + Vector3.up * 0.42f + back * 0.15f;
         go.transform.rotation = Quaternion.LookRotation(Vector3.Cross(Vector3.up, back), Vector3.up) * Quaternion.Euler(0, 0, 25);
         go.transform.position = over - go.transform.rotation * box.center * go.transform.localScale.x;
         Camper.Paint(new MaterialPropertyBlock(), go.GetComponent<MeshRenderer>(), sim, box, roast.spine, Vector4.zero, null);

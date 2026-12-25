@@ -182,12 +182,14 @@ public class Day : MonoBehaviour
         float closed = weather.Cloud * Ease(0, 12, height);
         exposure.limitMax.value = Mathf.Lerp(15 - 1.5f * clear - 2.8f * Ease(-5, 2, height) * Ease(30, 14, height), 11 - 0.5f * closed - 0.6f * weather.Wet, weather.Cloud * (1 - dark));
         // Towards evening too: with sky and lake before it the eye closed a stop and more further than over grass, and the shore was nearly black.
-        exposure.limitMax.value = Mathf.Min(exposure.limitMax.value, Mathf.Lerp(15, 7.7f + 2 * weather.Cloud, Ease(12, 4, height) * Ease(0.4f, 0.7f, weather.Cloud)));
+        // But the eye does not make good all that goes: under closed cloud 18:30 looked like 13:00. Half a stop darker, and bluer (colorFilter).
+        float gloom = Ease(0.75f, 1, weather.Cloud) * Ease(14, 2, height) * (1 - dark);
+        exposure.limitMax.value = Mathf.Min(exposure.limitMax.value, Mathf.Lerp(15, 7.7f + 2 * weather.Cloud + 0.5f * gloom, Ease(12, 4, height) * Ease(0.4f, 0.7f, weather.Cloud)));
         float twilight = Twilight = Ease(-1, -5, height) * Ease(-16, -9, height);
         // Sunlit mist is itself a lamp: it lights what stands in it from all sides, and it is bright.
         float glow = mist * (1 - weather.Cloud) * Ease(0, 10, height);
         // Under cloud half a stop more, but not over soaked ground: looked down at, wet wood was as pale as dry; `limitMax` holds the wet shore up against the sky instead.
-        exposure.compensation.value = 0.5f * twilight + Mathf.Lerp(brightness + 0.3f * evening * Ease(4, 11, height) + 0.6f * Ease(20, 45, height) + 0.5f * mist + glow + 0.4f * weather.Cloud * (1 - weather.Wet), -0.5f - 0.3f * (1 - lit) * (1 - weather.Cloud), dark);
+        exposure.compensation.value = 0.5f * twilight - 0.5f * gloom + Mathf.Lerp(brightness + 0.3f * evening * Ease(4, 11, height) + 0.6f * Ease(20, 45, height) + 0.5f * mist + glow + 0.4f * weather.Cloud * (1 - weather.Wet), -0.5f - 0.3f * (1 - lit) * (1 - weather.Cloud), dark);
         // When the sun comes out over soaked ground, dark wet rock in the shade opened the eye until all in the sun burned white: then more of the dark part of the picture is left out.
         exposure.histogramPercentages.Override(new Vector2(40 + 15 * weather.Wet * weather.Sun, 90));
         // Leaning over dark water to let a fish go, the eye must not open up for it: hands and sleeves in the sun would burn white. Standing again, it goes on at its own pace.
@@ -216,6 +218,7 @@ public class Day : MonoBehaviour
         // The grey of closed cloud by day (Overcast) gives way to the night's over an hour, with all that keeps the night from being brown: with the sun 4 degrees down half of it was the night's, and the land went from grey to ink blue in half an hour and back again.
         float late = Ease(-4, -17, height), shut = weather.Cloud * (1 - late);
         colours.colorFilter.value = Color.Lerp(Color.white, new Color(0.94f, 0.98f, 1.02f), weather.Cloud * late)
+            * Color.Lerp(Color.white, new Color(0.94f, 0.985f, 1.05f), gloom)
             * Color.Lerp(Color.white, new Color(0.9f, 1, 1.12f), grey * late) // HDRP's closed cloud lights the ground brown
             * Color.Lerp(Color.white, new Color(0.88f, 0.98f, 1.17f), twilight * (1 - shut)); // HDRP's twilight, without the ozone that makes the real one blue, is brown
         // Low over the horizon the air takes the blue out of starlight, and HDRP has no glow of the air itself to make up for it: sky and lake were brown as over a town.

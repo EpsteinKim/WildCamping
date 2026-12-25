@@ -18,7 +18,7 @@ public class Rings : Creature
     /// How much of that broad wave a ring far off has on calm water too, 0 to 1: at a third one of two 25 m off at dusk was found, at two thirds both (WalkCheck.DuskRing).
     public static float Calm = 2 / 3f;
     static readonly int RunningId = Shader.PropertyToID("_RiseRings"), RunningForceId = Shader.PropertyToID("_RiseForce"),
-        LakeId = Shader.PropertyToID("_LakeRings"), LakeForceId = Shader.PropertyToID("_LakeForce"), LakeManyId = Shader.PropertyToID("_LakeMany");
+        LitId = Shader.PropertyToID("_SprayLit"), LakeId = Shader.PropertyToID("_LakeRings"), LakeForceId = Shader.PropertyToID("_LakeForce"), LakeManyId = Shader.PropertyToID("_LakeMany");
     ParticleSystem spray, foam;
     float wait = 2;
     int next;
@@ -114,10 +114,20 @@ public class Rings : Creature
     /// How hard something hits the water: 1 a fish of a kilogram falling at 1.5 m/s; roughly as its momentum. Small fish stay small.
     public static float Heft(float kg, float fall) => Mathf.Clamp(Mathf.Sqrt(kg) * (0.4f + 0.4f * Mathf.Abs(fall)), 0.3f, 2.2f);
 
+    /// Whether the sun reaches the water here, asked once a second: behind the mountain in the evening the splash of a take glowed like embers on dark water.
+    void Light(Vector3 at)
+    {
+        if (w.Now < judged) return;
+        judged = w.Now + 1;
+        Shader.SetGlobalFloat(LitId, Physics.Raycast(at + Vector3.up, w.Sunward, 1500) ? 0 : 1);
+    }
+    float judged;
+
     /// Drops thrown up from `at`, more and higher with `heft` (see Heft). From 4 drops on it is something breaking the surface: white foam, and above heft 0.8 a crown of water round it.
     public void Spray(Vector3 at, int drops, float heft = 1)
     {
         spray.transform.position = at;
+        Light(at);
         float lift = Mathf.Sqrt(heft);
         var e = new ParticleSystem.EmitParams();
         for (int i = 0, n = Mathf.RoundToInt(drops * 3 * heft); i < n; i++)
@@ -160,6 +170,7 @@ public class Rings : Creature
     public void Cut(Vector3 at, Vector3 way, float speed, float size)
     {
         spray.transform.position = at;
+        Light(at);
         float lift = Mathf.Sqrt(Mathf.Min(speed, 3) / 2 * Mathf.Max(size, 0.5f));
         var e = new ParticleSystem.EmitParams();
         for (int i = 0, n = 1 + (int)(size * 1.5f); i < n; i++)

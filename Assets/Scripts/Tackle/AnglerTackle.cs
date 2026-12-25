@@ -994,7 +994,7 @@ public partial class Angler
         chase.Tick(dt, bait, Way == Tackle.Fly ? drag * 0.6f : moving, GroundAt(chase.At), pressed);
         if (chase.State != ChaseState.Gone) return;
         if (had && soft) Teach("soft late", "늦었다. 약한 입질은 낚싯대 끝이 톡톡 떨릴 때 바로 왼쪽 버튼으로 채야 한다. 그대로 더 해 보세요", "늦었다. 낚싯대 끝이 톡톡 떨리면 바로 왼쪽 버튼으로 챕니다");
-        else if (had) { if (Way == Tackle.Lure) Teach("late lure", "늦었다. 루어를 뱉어 버렸다. 감다가 덜컥하면 바로 왼쪽 버튼으로 챕니다", "늦었다. 덜컥하면 바로 왼쪽 버튼으로 챕니다"); else if (Nymph) Teach("late nymph", "늦었다. 님프를 뱉어 버렸다. 털뭉치가 멈칫하면 바로 왼쪽 버튼으로 챕니다", "늦었다. 털뭉치가 멈칫하면 바로 왼쪽 버튼으로 챕니다"); else Teach("late fly", "늦었다. 파리를 뱉어 버렸다. 물이 튀며 파리가 사라지면 '하나'만 하고 왼쪽 버튼으로 챕니다", "늦었다. 파리가 사라지면 '하나'만 하고 왼쪽 버튼으로 챕니다"); }
+        else if (had) { if (Way == Tackle.Lure) Teach("late lure", "늦었다. 루어를 뱉어 버렸다. 감다가 덜컥하면 바로 왼쪽 버튼으로 챕니다", "늦었다. 덜컥하면 바로 왼쪽 버튼으로 챕니다"); else if (Nymph) Teach("late nymph", "늦었다. 님프를 뱉어 버렸다. 털뭉치가 멈칫하면 바로 왼쪽 버튼으로 챕니다", "늦었다. 털뭉치가 멈칫하면 바로 왼쪽 버튼으로 챕니다"); else Teach("late fly", "늦었다. 물고기가 파리를 뱉었다. 그대로 더 흘리다가, 물이 튀며 파리가 사라지면 '하나'만 하고 왼쪽 버튼으로 챕니다", "늦었다. 파리가 사라지면 '하나'만 하고 왼쪽 버튼으로 챕니다"); }
         // A fish that turned from a fly dragged across the water: the newcomer has to learn this, and nothing else shows it.
         else if (wrongFly) Teach("match", $"물 위의 날벌레와 다른 파리라 돌아섰다. 오른쪽 버튼으로 줄을 감아 들이고, 휠로 바꿔 {Alike}를 다세요", $"날벌레와 다른 파리라 돌아섰다. 줄을 감아 들이고 휠로 {Alike}를 다세요");
         // Looked over and left, the fly as it should be: a wary one, and another drift may bring it. On top it shows as a swirl under the fly.

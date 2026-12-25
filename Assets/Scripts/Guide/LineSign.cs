@@ -99,7 +99,12 @@ public partial class Guide
         {
             stroke.Clear();
             for (int i = 0; i <= 32; i++) stroke.Add(lit + high / 24 * new Vector2(Mathf.Cos(i * Mathf.PI / 16), Mathf.Sin(i * Mathf.PI / 16)));
-            Ink.Stroke(stroke, high / 500, Fade(Ink.White, 0.7f * Mathf.Clamp01((2.5f - fresh) * 2)));
+            float seen = Mathf.Clamp01((2.5f - fresh) * 2), room = Ink.LineWide(Dry, text);
+            Ink.Stroke(stroke, high / 500, Fade(Ink.White, 0.7f * seen));
+            // Without a name it was taken for the place to throw at next.
+            var name = lit - new Vector2(high / 24 + text * 0.7f + room / 2, 0);
+            Ink.Back(name, room, text * 1.6f, Ink.Behind * seen);
+            Ink.Line(Dry, name, text, Fade(Ink.White, seen), 0.5f);
         }
         bool other = angler.Way != Tackle.Float, now;
         Vector3 bite;
@@ -130,5 +135,6 @@ public partial class Guide
         Ink.Line(words, beside, text, now ? Ink.Warm : Ink.White, 0.5f);
     }
 
+    const string Dry = "깃털 파리";
     static readonly Color Alarm = new(1, 0.32f, 0.2f);
 }

@@ -152,11 +152,12 @@ public class Day : MonoBehaviour
         sunMore.volumetricDimmer = through * Ease(-1, 6, height);
         // Even the hundredth part of the sun that comes through closed cloud would stand in smooth water as a white disc.
         // And the light that stands in for the stars around new moon has no disc to mirror.
-        sunMore.affectSpecular = weather.Cloud < 0.7f;
+        // From 0.4 on, where the lake has let go of it (WaterLighting.compute): spread as wide as below it lay on every slope that stands against the light, ten times brighter than the grass itself, and after the rain the hills burned white like snow.
+        sunMore.affectSpecular = weather.Cloud < 0.4f;
         // Through closed cloud sun and moon are a wide pale patch: as points they lay on wet rock in white scraps like torn paper. (Their discs in the sky have a size of their own.)
         // Before it is shut off the sun's patch is spread until nothing of it is seen (80 is HDRP's roughest): over the clear brook it lay as a brown film, and hand and fish stood in milk.
         float wide = Mathf.Lerp(0.6f, 40, weather.Cloud * weather.Cloud);
-        sunMore.angularDiameter = Mathf.Lerp(wide, 80, Ease(0.35f, 0.7f, weather.Cloud));
+        sunMore.angularDiameter = Mathf.Lerp(wide, 80, Ease(0.3f, 0.4f, weather.Cloud));
         sunMore.softnessScale = wide / sunMore.angularDiameter; // its shadows stay as they were
         moonMore.angularDiameter = Mathf.Lerp(1.3f, 40, weather.Cloud * weather.Cloud);
         moonMore.affectSpecular = weather.Sun > 0.02f && lit > 0.08f;

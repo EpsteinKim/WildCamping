@@ -91,6 +91,7 @@ public static class WallBuilder
     public static void Add(GameObject player, Terrain terrain)
     {
         ground = terrain;
+        rocks.Clear();
         var root = new GameObject("North wall").transform;
         Carve();
         // The ground's openness was worked out before the ledges were cut: a ledge notched into the wall kept the slope's light and showed as a pale ruled line from afar.
@@ -377,10 +378,13 @@ public static class WallBuilder
         return Camps.All(c => Vector3.Distance(c.at, q) > 6) && Vector2.Distance(new(q.x, q.z), Sites.Summit) > 14 && Vector2.Distance(new(q.x, q.z), Sites.Foot) > 24;
     }
 
+    static readonly Dictionary<string, Material> rocks = new(); // set up once a build: each of 1951 shells saved all three to disk again
+
     static Material Rock(string scan)
     {
+        if (rocks.TryGetValue(scan, out var m) && m) return m;
         string path = Art + scan + ".mat";
-        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        m = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (!m) AssetDatabase.CreateAsset(m = new Material(Shader.Find("WildCamping/Rock")), path);
         // The practice cliff has set the same pictures up.
         m.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Climb/{scan}_d.jpg"));
@@ -395,7 +399,7 @@ public static class WallBuilder
         HDMaterial.ValidateMaterial(m);
         EditorUtility.SetDirty(m);
         AssetDatabase.SaveAssetIfDirty(m);
-        return m;
+        return rocks[scan] = m;
     }
 
     // ---- what stands on it ----

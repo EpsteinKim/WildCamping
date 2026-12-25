@@ -47,11 +47,12 @@ void Fishes(inout float3 bed, float dim, float2 seen)
 // Slope of the rings of rising fish, as a trout's take shows on running water: the water bulges over its nose for a moment, then two or three
 // thin rings run out one inside the other, the outer one lowest, each a few fine waves behind its front (as Rings.hlsl draws the lake's:
 // capillary waves of some centimetres, the older the longer), broken by the riffle and gone in some two seconds. One fat 20 cm ripple was
-// drawn here before, a rubber hoop growing on the water (Logs/tackle-edit/02-rods-brooktake). Never finer than about three pixels a wave far off.
+// drawn here before, a rubber hoop growing on the water (Logs/tackle-edit/02-rods-brooktake). Never finer than about five pixels a wave as long as that is
+// no more than 14 cm: at three, the smoothing from picture to picture wiped the ring of a take 7 m off away, and only its foam was seen.
 float3 RiseRings(float3 p)
 {
     float2 slope = 0;
-    float footprint = max(length(fwidth(p.xz)), 1e-4), most = 2.1 / footprint;
+    float footprint = max(length(fwidth(p.xz)), 1e-4), most = min(2.1 / footprint, max(1.3 / footprint, 45));
     [unroll] for (int i = 0; i < 8; i++)
     {
         float4 r = _RiseRings[i];
@@ -62,8 +63,8 @@ float3 RiseRings(float3 p)
             float away = length(d);
             float2 outward = d / max(away, 0.02);
             // The bulge over the nose, for the first fifth of a second.
-            float dome = exp(-away * away / 0.006) * saturate(1 - r.z / 0.2);
-            float2 one = -outward * (away / 0.003) * dome * 0.12;
+            float dome = exp(-away * away / 0.012) * saturate(1 - r.z / 0.2);
+            float2 one = -outward * (away / 0.006) * dome * 0.17;
             // The riffle breaks each ring into arcs, another way for each fish.
             float side = atan2(d.y, d.x), broken = saturate(0.55 + 0.6 * sin(side * 5 + i * 1.7) * sin(side * 3 - i * 2.3 + 1.1));
             float rings = 0;

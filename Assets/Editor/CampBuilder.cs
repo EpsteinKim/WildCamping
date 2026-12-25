@@ -679,10 +679,10 @@ public static class CampBuilder
     }
 
     /// Felted: its threads hardly show. It hangs out in wind and rain: read once RainBuilder has given it the Wet shader.
-    static Material Blanket() { var m = Skin("blanket", "blanket", Color.white, 1, cloth: true, weave: new Vector2(60, 45)); m.EnableKeyword("_SWAY"); return m; }
+    static Material Blanket() { var m = Skin("blanket", "blanket", Color.white, 1, cloth: true, weave: new Vector2(60, 45)); m.EnableKeyword("_SWAY"); m.SetFloat("_TransmissionMask", 0.3f); return m; } // 5 mm of fulled wool: hardly any light comes through
 
     /// The crane over the fire is blackened: its points' red says what the smoke left of the colour (Tools/make_firewood.py). Read once RainBuilder has given it the Wet shader.
-    static Material Pole() { var m = Skin("pole", "pole", Color.white, 1); m.EnableKeyword("_SOOT"); m.DisableKeyword("_TWIGS"); return m; }
+    static Material Pole() { var m = Skin("pole", "pole", Color.white, 1); m.EnableKeyword("_SOOT"); m.DisableKeyword("_TWIGS"); m.SetFloat("_Thickness", 5); return m; } // old bare wood, for Wet.hlsl
 
     internal static Material Matt(Material m, float most) { m.SetFloat("_SmoothnessRemapMax", most); return m; }
 

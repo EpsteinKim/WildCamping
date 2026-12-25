@@ -83,13 +83,21 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float snow = w1.x;
     float w[5] = { w0.x, w0.y, w0.z + snow * 0.5, w0.w, w1.y + snow * 0.5 }; // rock lies under the snow
     // Where the ground drops within the two metres over which the normal is smoothed, only rock can stay.
-    float drop = smoothstep(0.1, 0.35, n.y - lie.y);
+    float fall = lie.y;
+    // The height map's own cells drew the edge between broken stone and bare rock with a ruler, along every brink by the tarn's path: there each point asks a little to one side.
+    UNITY_BRANCH if (p.y > 800 && away < 120)
+    {
+        float2 aside = float2(Spots(p.xz, 1.1, 0.02), Spots(p.zx + 9, 1.1, 0.02)) * 2 + float2(Spots(p.xz + 3, 0.3, 0.02), Spots(p.zx + 17, 0.3, 0.02)) * 0.8 - 1.4, there = Rise(uv / _TerrainHeightmapRecipSize.zw + aside * 1.6 / _TerrainHeightmapScale.xz);
+        fall = min(lerp(lie.y, 1, 0.3), normalize(float3(-there.x * _TerrainHeightmapScale.y / _TerrainHeightmapScale.x, 1, -there.y * _TerrainHeightmapScale.y / _TerrainHeightmapScale.z)).y);
+        fall += 0.7 * max(0, Spots(p.xz + 5, 0.8, 0.02) * 0.6 + Spots(p.zx, 0.25, 0.02) * 0.4 - 0.45); // and handfuls of stones lie on the bare lip
+    }
+    float drop = smoothstep(0.1, 0.35, n.y - fall);
     w[2] += (w[0] + w[1] + w[3]) * drop;
     w[0] *= 1 - drop; w[1] *= 1 - drop; w[3] *= 1 - drop;
     float pixel = 2.5 * (lie.y > 0.97 ? sqrt(length(sx) * length(sy)) : min(length(sx), length(sy))); // the smallest thing worth drawing, metres
     float caught = 0; // up by the tarn it lies in every hollow of the bare flanks
     UNITY_BRANCH if (p.y > 800 && away < 150) caught = (Spots(p.xz, 1.9, pixel) - 0.5) * 0.3 * (1 - smoothstep(100, 150, away));
-    float slip = smoothstep(0.72, 0.62, lie.y + caught) * saturate((p.y - 6) / 20); // nor does loose stone lie on what is steeper than some 45 degrees
+    float slip = smoothstep(0.72, 0.62, fall + caught) * saturate((p.y - 6) / 20); // nor does loose stone lie on what is steeper than some 45 degrees
     w[4] += w[3] * slip; w[3] *= 1 - slip;
     float2 upright = Upright(p, lie);
     // The wood's floor frays out into the turf over a metre or two: the paint has cells of two metres, and its edge ran through the grass as if cut.
@@ -102,9 +110,10 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         share = saturate((share - 0.5 + (fringe - 0.5) * 1.9 * saturate((share - 0.42) * 6)) * 1.8 + 0.5);
         w[1] = both * share; w[0] = both - w[1];
     }
+    float2 down = Down(n, near.b), run = float2(p.z * down.x - p.x * down.y, dot(p.xz, down)); // across the slope and down it
     UNITY_BRANCH if (min(w[0], w[3]) > 0.01 && p.y > 20 && away < 600) // and the last stones of a fan lie singly in the turf
     {
-        float both = w[0] + w[3], share = w[3] / both, fringe = Spots(p.xz, 0.9, pixel) * 0.4 + Spots(p.zx, 2.7, pixel) * 0.35 + Spots(p.xz + 11, 7.5, pixel) * 0.25;
+        float both = w[0] + w[3], share = w[3] / both, fringe = Spots(p.xz, 0.9, pixel) * 0.35 + Spots(run * float2(1, 0.3), 2.7, pixel) * 0.3 + Spots(run * float2(1, 0.2) + 11, 6.5, pixel) * 0.35; // in tongues, up and down the slope
         share = saturate((share - 0.5 + (fringe - 0.5) * 3.4 * saturate(min(share, 1 - share) * 8)) * 3 + 0.5);
         w[3] = both * share; w[0] = both - w[3];
     }
@@ -115,11 +124,11 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float alone = w[2] * saturate(w[4] * 2) * (1 - smoothstep(30, 150, away)), lift = 1 + 0.75 * alone / max(w[2] + w[4], 0.01);
     w[2] -= alone; w[4] += alone;
     // The wall's scan has its grain along the beds: lying, as round the tarn, that was lichen drawn out to streaks. What one walks on up there wears the other, which has none.
-    float lies = smoothstep(780, 850, p.y) * smoothstep(0.45, 0.65, n.y) * (1 - smoothstep(60, 200, away)), trodden = w[4] * lies;
+    float lain = max(n.y, lie.y - 0.05), lies = smoothstep(780, 850, p.y) * smoothstep(0.45, 0.65, lain) * (1 - smoothstep(60, 200, away)), trodden = w[4] * lies;
     w[4] -= trodden; w[2] += trodden;
     UNITY_BRANCH if (lies > 0.01) // and where it is not too steep the frost's rubble covers it, thinning out on the steeper humps: bare, they were wet clay
     {
-        float rubble = lies * smoothstep(0, 0.12, n.y - 0.7 + (Spots(p.xz, 2.6, pixel) * 0.6 + Spots(p.zx, 0.7, pixel) * 0.4 - 0.5) * 0.7);
+        float rubble = lies * smoothstep(0, 0.12, lain - 0.7 + (Spots(p.xz, 2.6, pixel) * 0.6 + Spots(p.zx, 0.7, pixel) * 0.4 - 0.5) * 0.7);
         w[3] += w[2] * rubble; w[2] *= 1 - rubble;
     }
 
@@ -184,8 +193,11 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             blades = lerp(blades, Grey(blades) * float3(1.6, 1.3, 0.75), saturate(seen.x * 2.5 - 1.5) * smoothstep(0.4, 0.62, field.a) * 0.55); // heads of straw, more of them in some places
             blades *= lerp(1.25, 1, smoothstep(60, 150, away)); // where the last blades end one saw a line
             // A slope is no lawn: low bushes in clumps, dark, and paler hollows between them. Without them the tufts were one hatching in one direction.
-            float clumps = Spots(q, 13, pixel) * 0.3 + Spots(q.yx, 4.1, pixel) * 0.5 + Spots(q + 5.1, 1.7, pixel) * 0.2, slopes = smoothstep(0.998, 0.985, n.y) * smoothstep(50, 85, away);
-            blades = lerp(blades, float3(0.016, 0.025, 0.010) * (0.6 + 0.8 * seen.y), 0.9 * slopes * smoothstep(0.57, 0.61, clumps + (near.r - 0.5) * 0.3));
+            // They stand in strips down it, where the water runs, and fainter on gentle ground: dark and as wide as long, seen as flat as one sees a meadow, they were ovals of paint.
+            float2 strip = run * float2(1, 0.22);
+            float clumps = Spots(strip, 7, pixel) * 0.35 + Spots(strip.yx, 2.9, pixel) * 0.35 + Spots(run + 5.1, 1.1, pixel) * 0.3, slopes = smoothstep(0.998, 0.985, n.y) * smoothstep(50, 85, away);
+            float steep = smoothstep(0.985, 0.95, n.y);
+            blades = lerp(blades, lerp(float3(0.034, 0.048, 0.016), float3(0.022, 0.034, 0.013), steep) * (0.6 + 0.8 * seen.y), lerp(0.6, 0.8, steep) * slopes * smoothstep(lerp(0.48, 0.55, steep), 0.68, clumps + (near.r - 0.5) * 0.3));
             blades = lerp(blades, Grey(blades) * float3(1.45, 1.35, 0.7), 0.6 * slopes * smoothstep(0.5, 0.36, clumps + (near.a - 0.5) * 0.3));
             looks[0].colour = lerp(looks[0].colour, blades, stand);
         }
@@ -254,14 +266,25 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         {
             // Fans of fallen stone are the palest thing on a mountain: freshly broken, without lichen, in runs from the gully down. The large stones roll furthest: small ones lie under the wall.
             // Down in the valley it has lain for long and is as grey as the wall it came from: as pale as fresh stone it was the whitest thing in every picture, a sheet laid on the turf.
-            float old = 1 - smoothstep(500, 750, p.y), coarse = smoothstep(0.45, 0.85, open + (near.g - 0.5) * 0.45 - 0.7 * smoothstep(650, 850, p.y)); // high up the frost breaks it small
+            float old = 1 - smoothstep(500, 750, p.y), low = smoothstep(0.8, 0.93, n.y), // where the slope eases, at its foot
+                coarse = smoothstep(0.4, 0.85, lerp(open, open * 0.45 + low * 0.55, old) + (near.g - 0.5) * 0.45 - 0.7 * smoothstep(650, 850, p.y)); // high up the frost breaks it small
+            float level = smoothstep(0.89, 0.95, n.y) * old; // gravel that shows through the turf of a meadow: small and earthy, or it was a white sheet spread to dry
+            coarse *= 1 - level;
             float fan = smoothstep(7, 16, away);
             Look stones = (Look)0, heap = (Look)0;
             UNITY_BRANCH if (fan < 1) stones = Scree(coarse, bent.xz, dx.xz, dy.xz);
             UNITY_BRANCH if (fan > 0)
             {
-                heap = Heaped(lerp(0.6, 0.4, old) * log2(max(away, 7) / 20) + coarse - 0.6, bent.xz, dx.xz, dy.xz, near.b, coarse);
-                heap.colour *= lerp(0.85, 1, smoothstep(150, 900, away)) * lerp(1, (0.35 + 0.95 * heap.mask.b) * float3(1.08, 1, 0.88), old); // the shade in all the gaps
+                float grow = lerp(0.6, 0.4, old) * log2(max(away, 7) / 20) + coarse - 0.6 + (Spots(run * float2(1, 0.35), 9, pixel) - 0.5) * 1.6 * old; // finer and coarser runs side by side
+                float beside = smoothstep(60, 110, away) * step(p.y + (near.r - 0.5) * 80, 650); // near by one looks down on them
+                UNITY_BRANCH if (beside < 1) heap = Heaped(grow, bent.xz, dx.xz, dy.xz, near.b, coarse);
+                UNITY_BRANCH if (beside > 0)
+                {
+                    Look up = Heaped(grow, Laid(p, down), Laid(sx, down), Laid(sy, down), near.b, coarse);
+                    up.slope = LaidBack(up.slope.xz, down) * 1.4;
+                    heap = Mix(heap, up, saturate(beside * 3 - 1 + 6 * beside * (1 - beside) * (up.mask.b - heap.mask.b)));
+                }
+                heap.colour *= lerp(0.85, 1, smoothstep(150, 900, away)) * lerp(1, (0.56 + 0.56 * heap.mask.b) * float3(1.08, 1, 0.88), old); // the shade in all the gaps
             }
             // Frost and feet sort it: by the stride grit, chips and a few slabs, with earth in the gaps. All of one size it was a paved yard.
             float sorted = smoothstep(650, 850, p.y) * (1 - smoothstep(25, 70, away));
@@ -275,7 +298,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
                 base.colour = lerp(base.colour, float3(0.62, 0.5, 0.38) * (0.6 + 0.5 * grit.mask.b), sorted * smoothstep(0.42, 0.24, base.mask.b + (0.5 - near.b) * 0.3));
                 stones = heap = base;
             }
-            stones.colour = lerp(stones.colour, heap.colour, fan) * float3(0.158, 0.146, 0.13) * (0.4 + 0.5 * near.a + 0.7 * Cloud(q.yx / 43).g) * lerp(0.6, 1.4, shape.g) * lerp(1, 0.62, old);
+            stones.colour = lerp(stones.colour, heap.colour, fan) * float3(0.158, 0.146, 0.13) * (0.4 + 0.5 * near.a + 0.7 * Cloud(q.yx / 43).g) * lerp(0.6, 1.4, shape.g) * lerp(1, 0.6 * lerp(0.68, 1.1, coarse), old); // fine and dark under the wall, where it is damp
+            // Without the sun, under cloud and towards evening, it lies in the same shade as the grass: it stood there white and lilac, as bright as at noon.
+            stones.colour *= lerp(1, lerp(float3(0.56, 0.6, 0.52), 1, _LightNet), smoothstep(40, 120, away) * old) * lerp(1, float3(0.55, 0.51, 0.43), level);
             stones.slope = lerp(stones.slope, heap.slope, fan); stones.mask = lerp(stones.mask, heap.mask, fan);
             looks[3] = Mix(looks[3], stones, scree);
         }
@@ -293,6 +318,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         // What breaks off a wall lies at its foot as steep as it can, some 35 degrees, and from afar it is one even grey.
         float talus = smoothstep(-0.03, 0.03, n.y - 0.78 + (0.8 - open) * 0.3 + (0.5 - crag.mask.b) * 0.14 + (near.g - 0.5) * 0.1); // highest up in the gullies
         crag.colour = lerp(crag.colour, (1.5 + 0.3 * (near.a - 0.5)) * lerp(0.68, 1, smoothstep(250, 550, p.y)), talus); crag.slope *= 1 - 0.85 * talus; crag.mask.g = lerp(crag.mask.g, 1, talus);
+        crag.colour *= lerp(1, lerp(float3(0.6, 0.63, 0.57), 0.82, _LightNet), smoothstep(550, 250, p.y) * smoothstep(80, 160, away)); // nor do the valley's walls shine down on the meadows
         crag.colour = lerp(crag.colour, 1, 0.4 * lies); crag.mask.g = lerp(crag.mask.g, 1, 0.4 * lies); // its upright cracks ran down the humps like fur
         looks[2] = Afar(looks[2], crag, SAMPLE_TEXTURE2D_LOD(_Splat2, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale2.rgb, away, 3);
         looks[4] = Afar(looks[4], crag, SAMPLE_TEXTURE2D_LOD(_Splat5, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale5.rgb * lift, away, 3);
@@ -407,8 +433,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     // Nor has turf near by: by day it wore a blue film of sky, teal under cloud and pale in the sun, and the blades that stand in it did not.
     // Rained on it is as dull as the wet needles: with its film it lay there like milk.
     float lawn = saturate(w[0]) * (1 - smoothstep(60, 200, away)), sward = lawn * (1 - rain);
-    // Turf has none at any distance, wet or dry: grass against a low sun threw it back like snow (HDRP's sheen at a grazing look is ten times what turf gives), and after rain near moss and far hills stood white.
-    groundMatt = saturate(litter * (1 - rain) + w[0]) * ByDay();
+    // Wet or dry, near or far (`lawn` and what lies beyond it): when the sun came out low after the rain, the moss of the turf was a field of snow and the far hills stood white (HDRP's sheen at a grazing look is ten times what turf gives).
+    groundMatt = saturate(litter * (1 - rain) + saturate(w[0])) * ByDay();
     surface.albedo += (float3(0.0146, 0.0127, 0.0108) * fallen * litter * (1 - rain) + float3(0.008, 0.009, 0.0045) * sward) * ByDay(); // a little brown: grey, the shade under a blue sky looked like charcoal
     groundDull = 1 - film * (1 - 0.85 * saturate(w[1] + lawn + w[3] * (1 - rain) * saturate((p.y - 6) / 20)) * (1 - wet)); groundGlow = lerp(1, FloorGlow(), saturate(w[1])) * lerp(1, OpenNight(0.6), saturate(w[3]) * (1 - far)); // loose needles mirror no sky: shade under the firs shone blue, as if wet
     groundGlow *= 1 + 0.35 * sward * _Overcast; // blades catch the light of a grey sky from all sides: beside them the trodden strip along a trail lay there as a flat dark green

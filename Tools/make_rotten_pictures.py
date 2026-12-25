@@ -15,8 +15,9 @@ def noise(sy, sx):
     n = nd.gaussian_filter(rng.standard_normal((N, N)), (sy, sx), mode='wrap'); return (n - n.mean()) / n.std()
 
 wood = np.asarray(Image.open(ART + 'Camp/split_d.jpg').convert('RGB').crop((610, 0, 1400, 2048)).resize((N // 4, N // 2), Image.LANCZOS), np.float32) / 255   # between its knots
-wood = np.tile(np.concatenate([wood, wood[:, ::-1]], 1), (2, 2, 1))
-wood = linear(wood); tone = wood.mean(-1); fibre = tone / nd.gaussian_filter(tone, (40, 12), mode='wrap')
+wood = np.tile(np.concatenate([wood, np.roll(wood[:, ::-1], 211, 0)], 1), (2, 2, 1))   # moved along: as its own mirror image it was a face
+wood = linear(wood); wood += (wood.mean(-1, keepdims=True) - wood) * .45   # it has lain for years: grey, no longer the yellow of split fir
+tone = wood.mean(-1); fibre = tone / nd.gaussian_filter(tone, (40, 12), mode='wrap')
 
 # Cubes: cells on a loose grid, longer along the grain (upright), parted by cracks.
 rows, cols = 24, 30
@@ -29,7 +30,8 @@ crack = 1 - soft(.02, .13, (d[:, 1] - d[:, 0]).reshape(N, N)); each = rng.unifor
 
 rot = soft(-.35, .55, .75 * noise(60, 24) + .35 * noise(14, 5) + .12 * noise(3, 1.2))
 pale = wood * (.95, 1.0, 1.02) * 1.15 * fibre[..., None] ** 1.6
-red = np.array([.175, .082, .042]) * (each * fibre ** 1.2 * (1 + .12 * noise(2, 2) + .2 * noise(30, 30)))[..., None]
+red = np.array([.118, .072, .046])   # damp brown rot is cocoa; any redder, and the sun made a pumpkin of it
+red = red * (each * fibre ** 1.2 * (1 + .12 * noise(2, 2) + .2 * noise(30, 30)))[..., None]
 colour = pale + (red - pale) * rot[..., None]
 colour *= (1 - .82 * crack * soft(.45, .9, rot))[..., None]
 height = 3 * (fibre - 1) * 4 + rot * (each * 5 - 9 * crack - 5)

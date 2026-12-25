@@ -331,3 +331,12 @@ What did not:
 ## Light of evening and of closed cloud (2026-12-25)
 - **HDRP's sky stands over a plain that lies in the full sun**, behind mountains and under cloud too, and lights every shade from below: brown broth in the evening, a boat as at noon in the rain. Turn `groundTint` down with the sun that really arrives before touching any other number.
 - **Measure the sky's light, not the picture** (`RenderSettings.ambientProbe` straight up, green as 1). Shade under a clear evening sky wants red 0.7 to 0.8 and blue 1.4 to 1.6; as soon as green is the least of the three, grey stone is violet. Most of it comes from the lower sky: `horizonTint` does more than `zenithTint`.
+
+## Scree on a slope seen from below (2026-12-25)
+- A picture laid from above is squeezed flat for someone who looks up the slope: every stone became a tile in a level row. Beyond 60 to 110 m a second picture takes over whose long side runs down the slope (Stone.hlsl, Laid): 0.12 of the way down and 0.5 of the height. Stretched further it was straw.
+- Never turn a picture continuously with the slope: far from the origin it swirls. Eight directions, their borders frayed by noise.
+- What hides the repeat: patches turned by any angle, joined where the higher stone wins (Heap), not by fading one into the other.
+- One texture is no fan. It needs ribs and runnels in the ground itself (30 m apart, up to 1.8 m high), fine and dark at the top, coarse at the foot, turf running up into it in tongues, and single boulders before it.
+- Round spots on flat ground are ovals of paint for someone who stands in it. Strips down the slope read as bushes and runnels.
+- A guide's white stone: 0.6 of quartz by day, 0.36 without sun, 0.42 of that when wet, full only by night. Ask `_LightNet` whether the sun shines: at dusk the light of the sky is not yet changed.
+- Rows of stones on the lip of a drop must be half a metre and more: smaller ones do not break the straight line of the height map from ten paces.

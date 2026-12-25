@@ -88,7 +88,7 @@ public partial class Guide
         if (beat != Stroke.Act.None)
         {
             bool loose = beat is Stroke.Act.Loose or Stroke.Act.Again;
-            string beats = beat switch { Stroke.Act.Wait => "기다리기", Stroke.Act.Loose => Controls.Signs("지금! 왼쪽 버튼 놓기"), Stroke.Act.Again => Controls.Signs("왼쪽 버튼 다시 누르기"), _ => "그대로 두기" };
+            string beats = beat switch { Stroke.Act.Wait => "기다리기", Stroke.Act.Loose => Controls.Signs("지금! 왼쪽 버튼 놓기"), Stroke.Act.Limp => Controls.Signs("왼쪽 버튼 놓기"), Stroke.Act.Again => Controls.Signs("왼쪽 버튼 다시 누르기"), _ => "그대로 두기" };
             var middle = new Vector2(wide * 0.46f, high * 0.6f);
             Ink.Back(middle, Ink.LineWide(beats, text), text * 1.6f, Ink.Behind);
             Ink.Line(beats, middle, text, loose ? Ink.Warm : Ink.White, 0.5f);

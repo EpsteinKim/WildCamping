@@ -1112,7 +1112,7 @@ public static class PlacesBuilder
         foreach (var f in StreamBuilder.finish) f();
         StreamBuilder.finish.Clear();
         const string art = "Assets/Art/Ground/";
-        foreach (var (slot, file) in new[] { ("_BaseColorMap", "path_d"), ("_NormalMap", "path_n"), ("_PebbleD", "pebble_d"), ("_PebbleN", "pebble_n"), ("_PebbleM", "pebble_m"), ("_GrassD", "grass_d"), ("_NeedleD", "forest_d"), ("_NeedleN", "forest_n"), ("_NeedleM", "forest_m") })
+        foreach (var (slot, file) in new[] { ("_BaseColorMap", "path_d"), ("_NormalMap", "path_n"), ("_PebbleD", "pebble_d"), ("_PebbleN", "pebble_n"), ("_PebbleM", "pebble_m"), ("_GrassD", "grass_d"), ("_GrassM", "grass_m"), ("_NeedleD", "forest_d"), ("_NeedleN", "forest_n"), ("_NeedleM", "forest_m") })
             m.SetTexture(slot, StreamBuilder.Picture(art + file + ".jpg"));
         m.EnableKeyword("_NORMALMAP");
         m.EnableKeyword("_NORMALMAP_TANGENT_SPACE");

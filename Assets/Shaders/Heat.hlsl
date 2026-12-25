@@ -416,7 +416,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Cooked, a whole fish loses its colours: the pink stripe and the spots fade into a matt, pale, opaque skin, only their shadow left.
     done = lerp(done, lerp(skin * float3(0.48, 0.46, 0.44) + float3(0.08, 0.075, 0.065), dot(skin, 0.333) * 0.4 + float3(0.15, 0.14, 0.12), 0.8), whole);
     // Raw, a whole fish is wet bright silver, a little blue.
-    float3 colour = lerp(lerp(skin, skin * float3(0.98, 1.0, 1.04), whole * (1 - onStoneEarly)), done, saturate(flank.y * 1.5)); // raw silver grey, not brightened: at 1.2 times it was porcelain by the fire at dusk, the whitest thing in the picture // on the stone at noon, brightened, it burnt out to white paper
+    float3 colour = lerp(lerp(skin, skin * float3(0.72, 0.74, 0.78), whole * (1 - onStoneEarly)), done, saturate(flank.y * 1.5)); // raw silver grey: at 1.2 times its picture it was porcelain by the fire at dusk, the whitest thing in the picture, and at 1.0 still 0.59 of white // on the stone at noon, brightened, it burnt out to white paper
     // On the stick the heat comes through from below: the skin seen goes dull, its pink and its wet shine fading, from a third of the side below on
     // (by day the side seen stayed raw silver until the turn, and the cook could not see it coming).
     float through = whole * (1 - onStoneEarly) * smoothstep(0.08, 0.5, under.y) * (1 - saturate(flank.y * 1.5));

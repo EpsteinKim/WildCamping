@@ -320,8 +320,9 @@ public static class CampLifeCheck
         Stand(Hearth + new Vector3(-0.62f, 0, -0.66f), pot.transform.position + Vector3.up * 0.1f);
         Play(1.2f); Play(1.3f, use: true); Moment("stew-7-ladled", part, 1);
         Play(1.5f); Look(eye.position + player.transform.forward * 2 - Vector3.up * 1.2f); Play(0.5f); Moment("stew-8-bowl", part, 1);
+        for (int spoon = 0; spoon < 3 && offer.EndsWith("| "); spoon++) { Play(0.1f, hold: true); Play(1.2f); } // three spoonfuls: the level has fallen
+        Play(0.1f, hold: true); Play(1.0f); Moment("stew-9-eating", part, 1); // a second into the next spoonful, the eye down at the bowl (after the last it was up at the pot)
         for (int spoon = 0; spoon < 14 && offer.EndsWith("| "); spoon++) { Play(0.1f, hold: true); Play(1.2f); } // spoon after spoon until the taste is said
-        Moment("stew-9-eating", part, 1);
         Debug.Log($"LIFE stew {pot.Sim.temperature:0} C boil {pot.Sim.Boil:0.00}");
         Debug.Log("LIFE DONE");
     } // the wood taken, laid and lit, at dusk, for the grilling sheet (GrillCheck.Story)

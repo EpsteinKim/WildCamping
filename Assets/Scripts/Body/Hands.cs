@@ -661,7 +661,7 @@ public class Hands : MonoBehaviour
         }
         laid.Set(on.laid);
         // Fitted anew a finger may find another place on the fish, and jumped there from one frame to the next: it goes as fast as a finger does.
-        for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) laid.Bend[f, j] = on.bends[f, j] = other ? laid.Bend[f, j] : Mathf.MoveTowards(on.bends[f, j], laid.Bend[f, j], 220 * step);
+        for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) laid.Bend[f, j] = on.bends[f, j] = other ? laid.Bend[f, j] : Mathf.MoveTowards(on.bends[f, j], laid.Bend[f, j], (angler.Near && angler.Borne > 0 ? 130 : 220) * step); // in no hurry round one that turns in the water
         (laid.Wrist, laid.Rotation) = (body.position + body.rotation * on.laid.Wrist, body.rotation * on.laid.Rotation);
         Mix(hand, laid, all);
     }
@@ -756,6 +756,8 @@ public class Hands : MonoBehaviour
         if (!flat) for (int f = 3; f < 5; f++) if (laid.Bend[f, 0] < laid.Bend[f - 1, 0] - 30) for (int j = 0; j < 3; j++) laid.Bend[f, j] = laid.Bend[f - 1, j] + 4;
         // On its way down in one hand a small one touches a finger here and there: those that missed it stood out straight, like a fan.
         if (flat && reach == 1 && angler.Near && angler.Borne > 0) for (int f = 3; f < 6; f++) for (int j = 0; j < 3; j++) laid.Bend[f == 5 ? 1 : f, j] = Mathf.Clamp(laid.Bend[f == 5 ? 1 : f, j], laid.Bend[f == 5 ? 2 : f - 1, j] - 10, laid.Bend[f == 5 ? 2 : f - 1, j] + 8);
+        // And as it turns across them they give way, but never as straight as a board.
+        if (flat && reach == 1 && angler.Near && angler.Borne > 0) for (int f = 1; f < 5; f++) for (int j = 1; j < 3; j++) laid.Bend[f, j] = Mathf.Max(laid.Bend[f, j], j == 1 ? 16 : 9);
         // Under one that lies on the open palm, or across it, no finger stands up by itself.
         if (reach < 1 || flat && angler.InArms) for (int f = 3; f < 6; f++) for (int j = 0; j < 3; j++) laid.Bend[f == 5 ? 1 : f, j] = Mathf.Min(laid.Bend[f == 5 ? 1 : f, j], laid.Bend[f == 5 ? 2 : f - 1, j] + 5);
     }
@@ -881,7 +883,8 @@ public class Hands : MonoBehaviour
         var usual = (HandShape.Middle(body, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, Pole(body, pose.Wrist, side)) - pose.Wrist).normalized;
         var easy = pose.Wrist + Vector3.RotateTowards(usual, along ?? pose.Rotation * Vector3.back, placed ? Mathf.PI : side > 0 && angler.Casting && !angler.Loading ? 0.4f : 1, 0) * HandShape.Forearm;
         // Nobody holds a wrist dead straight: with the forearm in line with every hand two hands at a hook stood up out of the picture like puppets. It gives a little towards where the elbow hangs.
-        if (along == null && !wrist)
+        // Not at the hook of a fish in the other hand: with the elbow down, the wrist stood up between them as a hump.
+        if (along == null && !wrist && !(side > 0 && angler.Near && angler.Unhooking > 0))
         {
             var behind = pose.Rotation * Vector3.back;
             if (Vector3.Angle(behind, easy - pose.Wrist) < Gives) easy = pose.Wrist + Vector3.RotateTowards(behind, usual, Gives * Mathf.Deg2Rad, 0) * HandShape.Forearm;

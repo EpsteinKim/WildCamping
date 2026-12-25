@@ -1044,7 +1044,7 @@ public static class PlacesBuilder
         // Wedged with three stones as large as a fist or two, half of each in the earth, as in ground too stony to dig deep. Chips of slate stood on edge there or hung in the air.
         for (int i = 0; i < 3; i++)
         {
-            float turn = (girth + i * 120 + Any(-25, 25)) * Mathf.Deg2Rad, wide = Any(0.12f, 0.19f);
+            float turn = (girth + i * 120 + Any(-25, 25)) * Mathf.Deg2Rad, wide = Any(0.16f, 0.25f);
             var stone = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(World + $"rock_{(int)Any(0, 12.99f)}_look.prefab"), sign);
             var bounds = stone.GetComponentInChildren<MeshRenderer>().bounds.size;
             stone.transform.localScale *= wide / Mathf.Max(bounds.x, bounds.z);

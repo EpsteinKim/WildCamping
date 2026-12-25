@@ -476,14 +476,20 @@ public static partial class HandsCheck
         Object.FindAnyObjectByType<Day>().Show(12);
         var pile = GameObject.Find("Woodpile").transform.position;
         Look("장작 들기", () => { Stand(pile + new Vector3(-0.9f, 0, -0.7f), pile + Vector3.up * 0.15f); Play(0.1f); Play(1.2f, use: true); CampLifeCheck.Look(Hearth + Vector3.up * 0.3f); Play(0.3f); });
+        Warmed(21.5f);
+        Look("불 앞에서 손 비비기", () => Play(5));
+    }
+    /// `Full` and `Warmed`: the hands before the fire late in the evening, and at midnight with the moon behind the player.
+    static void Warmed() { Directory.CreateDirectory(folder); Warmed(21.5f); Warmed(0.2f); }
+    static void Warmed(float hour)
+    {
         Camp();
-        Object.FindAnyObjectByType<Day>().Show(21.5f);
-        Wildlife.Hour = () => 21.5f;
+        Object.FindAnyObjectByType<Day>().Show(hour);
+        Wildlife.Hour = () => hour;
         CampLifeCheck.Burn();
         var stool = Object.FindObjectsByType<CampSpot>().Where(s => s.kind == CampSpot.Kind.Seat).OrderBy(s => (s.transform.position - Hearth).sqrMagnitude).First();
         var at = stool.transform.position;
-        Look("불에 손 쬐기", () => { Stand(at + (at - Hearth).normalized * 0.3f, Hearth + Vector3.up * 0.2f); Call(camper, "SitDown", stool); Play(6); });
-        Look("불 앞에서 손 비비기", () => Play(5));
+        Look($"불에 손 쬐기, {hour}시", () => { Stand(at + (at - Hearth).normalized * 0.3f, Hearth + Vector3.up * 0.2f); Call(camper, "SitDown", stool); Play(6); Lit(); Object.FindAnyObjectByType<Day>().Show(hour); });
     }
 
     /// `Against`, `AgainstDusk`, `AgainstFire`: what is laid beside photographs, from the player's eye: each rod at rest and wound, and the match. One to a run, or Unity takes 12 GB.
@@ -688,6 +694,24 @@ public static partial class HandsCheck
     /// `DeedsFloat`, `DeedsLure`: cast, winding slow and fast, strike and hook out, a picture every 0.1 s; move-*.csv holds each frame of both arms and the rod in the player's axes (Tools/hands/moves.py reads it).
     static void DeedsFloat() => Deeds(Tackle.Float);
     static void DeedsLure() => Deeds(Tackle.Lure);
+    /// `AloneFloat`, `AloneLure`: the same with arms, rod and fish alone on grey, for a judge whom the lake would tell which is the game.
+    static void AloneFloat() { alone = true; Deeds(Tackle.Float); alone = false; }
+    static void AloneLure() { alone = true; Deeds(Tackle.Lure); alone = false; }
+    static bool alone;
+    static void Alone()
+    {
+        const int Apart = 31;
+        foreach (var root in Of<Arm[]>(hands, "arms").Select(a => a.transform).Append(angler.Rod).Append(angler.Caught))
+            if (root) foreach (var r in root.GetComponentsInChildren<Renderer>(true)) if (r is not LineRenderer) r.gameObject.layer = Apart;
+        cam.cullingMask = 1 << Apart;
+        var hd = cam.GetComponent<HDAdditionalCameraData>();
+        (hd.clearColorMode, hd.backgroundColorHDR, hd.customRenderingSettings) = (HDAdditionalCameraData.ClearColorMode.Color, Color.gray, true);
+        foreach (var off in new[] { FrameSettingsField.Water, FrameSettingsField.AtmosphericScattering, FrameSettingsField.Volumetrics, FrameSettingsField.VolumetricClouds, FrameSettingsField.CustomPass, FrameSettingsField.Decals })
+        {
+            hd.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)off] = true;
+            hd.renderingPathCustomFrameSettings.SetEnabled(off, false);
+        }
+    }
     static void Deeds(Tackle way) => Run(() =>
     {
         (Wide, High, Columns) = (640, 360, 7);
@@ -707,7 +731,7 @@ public static partial class HandsCheck
                 lines.Append($"{(i + 1) * Dt:0.0000},{Of<float>(angler, "winding"):0.000}" + At(body.InverseTransformPoint(cam.transform.position)) + At(body.InverseTransformPoint(rod.position)) + At(body.InverseTransformDirection(rod.forward)) + At(body.InverseTransformPoint(angler.Tip)));
                 foreach (var p in parts) lines.Append(At(body.InverseTransformPoint(p[0].position)) + At(body.InverseTransformPoint(p[1].position)) + At(body.InverseTransformPoint(p[2].position)) + At(body.InverseTransformDirection(p[2].up)) + At(rod.InverseTransformPoint(p[2].position)));
                 lines.Append(At(rod.InverseTransformVector((parts[0][3].position + parts[0][4].position) / 2 - angler.Knob.position))).Append('\n');
-                if (i % each == each - 1) Seen(Eyes);
+                if (i % each == each - 1) { if (alone) Alone(); Seen(Eyes); }
             }
             File.WriteAllText($"{folder}/move-{what}-{name}.csv", lines.ToString());
             Sheet($"move-{what}-{name}");

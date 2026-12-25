@@ -368,7 +368,7 @@ public static partial class TackleCheck
                 var p = beam.Points; int n = RodBeam.Nodes, third = (n - 2) / 3;
                 var lineWay = angler.Sim.Line.Length > 1 ? angler.Sim.Line[1] - p[n - 1] : Vector3.zero; // from the blank's tip, which the beam is pulled from
                 float opens = lineWay == Vector3.zero ? 180 : Vector3.Angle(p[1] - p[n - 1], lineWay);
-                log.Append($"\n  {frame / 60f:0.0} s: butt and line {opens:0} deg apart, turn butt {Turn(1, 1 + third):0} mid {Turn(1 + third, 1 + 2 * third):0} tip {Turn(1 + 2 * third, n - 1):0} deg, the tip {(lineWay == Vector3.zero ? "-" : Vector3.Angle(p[n - 1] - p[n - 2], lineWay).ToString("0"))} deg off the line, pull {angler.Sim.Tension:0.0} N, {angler.Sim.Fish}");
+                log.Append($"\n  {frame / 60f:0.0} s: butt and line {opens:0} deg apart (lowered {Of<float>(angler, "closing"):0.00}, the rod {Vector3.Angle(angler.Rod.forward, Vector3.ProjectOnPlane(angler.Rod.forward, Vector3.up)):0} deg off level), turn butt {Turn(1, 1 + third):0} mid {Turn(1 + third, 1 + 2 * third):0} tip {Turn(1 + 2 * third, n - 1):0} deg, the tip {(lineWay == Vector3.zero ? "-" : Vector3.Angle(p[n - 1] - p[n - 2], lineWay).ToString("0"))} deg off the line, pull {angler.Sim.Tension:0.0} N, {angler.Sim.Fish}");
             }
         }, sideAt, lookAt, null, 16);
         angler.Hold = false;

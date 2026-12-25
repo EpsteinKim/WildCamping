@@ -322,6 +322,7 @@ public class Kettle : Chore
         var sim = pot.Sim;
         taste = sim.Taste();
         broth = sim.Colour;
+        broth.a = Mathf.Max(broth.a, 0.75f); // a served stew is cloudy: in the shallow bowl before the eye it was clear water over bare wood
         warmth = sim.temperature < 45 ? 0.08f : 0.4f + 0.12f * (sim.Has(Food.Fish) ? 2 : 0) + 0.1f * (sim.Has(Food.Mushroom) ? 1 : 0) + 0.08f * (sim.Has(Food.Garlic) ? 1 : 0);
         left = Spoonfuls;
         Clear();
@@ -335,7 +336,7 @@ public class Kettle : Chore
                 bit.localPosition = new Vector3(Mathf.Cos(a) * (spread ? 0 : 0.02f), 0.044f + 0.002f * n - (food == Food.Fish ? 0.008f : 0), Mathf.Sin(a) * (spread ? 0 : 0.02f));
                 bit.localRotation = Quaternion.Euler(food == Food.Fish ? 84 : 5, n * 77, 0);
                 bit.localScale = Vector3.one * (spread ? 0.45f : 0.8f);
-                pot.Tint(bit, food);
+                pot.Tint(bit, food, sim.pieces.Exists(x => x.food == Food.Fish && x.cooked >= 0.6f));
                 served.Add(bit.gameObject);
             }
         Level();

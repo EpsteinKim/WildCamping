@@ -42,7 +42,7 @@ public class BrookRises : Creature
         if (who == null || Rises.Of(who, kg, clock) is not (Rise.Sip or Rise.Roll) || Appetite.At(Waters.Stream, deep, clock) <= 0) return;
         quiet = Random.Range(8f, 16f);
         (Shown, Last) = (Shown + 1, lie + new Vector3(Random.Range(-0.2f, 0.2f), 0, Random.Range(-0.2f, 0.2f)));
-        w.Get<Risers>().Show(Last, who, kg);
+        w.Get<Risers>().Show(Last, who, kg, Rise.Roll); // head, back and tail: by day the nose alone was looked for in vain
     }
 
     public override void Tick(float dt)

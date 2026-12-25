@@ -856,7 +856,7 @@ public static partial class WalkCheck
     {
         if (Hatches.Now(Save.Clock(), Weather.Now.Rain) is var flies && flies != Insect.None) angler.Tie((int)flies); // as the words say, or every fish turns away
         var rises = life.Get<BrookRises>(); int had = rises.Shown;
-        Must(Until(() => rises.Shown > had, 30), "a trout rises before the first cast"); Play(1.8f); Shot("k0-rises");
+        Must(Until(() => rises.Shown > had, 30), "a trout rises before the first cast"); Play(1.6f); Shot("k0-rises");
         Debug.Log($"WALK rose {had} times in the first 9 s, now {(rises.Last - player.transform.position).magnitude:0.0} m off at {cam.WorldToViewportPoint(rises.Last)}; standing in the brook: {string.Join(", ", life.Get<Holding>().groups.ConvertAll(g => $"{g.who.name} {(g.home - player.transform.position).magnitude:0.0} m off"))}");
         for (int i = 0; i < 9; i++)
         {

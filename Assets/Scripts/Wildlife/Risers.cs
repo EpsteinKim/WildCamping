@@ -11,11 +11,11 @@ public class Risers : Creature
 
     protected override void Begin() => angler = w.walker.GetComponent<Angler>();
 
-    /// Returns the seconds until it breaks the surface.
-    public float Show(Vector3 p, Species who, float kg)
+    /// Returns the seconds until it breaks the surface. `shown` instead of the way its kind rises just now.
+    public float Show(Vector3 p, Species who, float kg, Rise? shown = null)
     {
         float after = 0;
-        var how = Rises.Of(who, kg, Save.Clock());
+        var how = shown ?? Rises.Of(who, kg, Save.Clock());
         var rings = w.Get<Rings>();
         if (how == Rise.Swirl) { rings.Drop(p, 2.6f, 0.45f); FishWater.Say(FishWater.Mark.Swirl, p, kg, 0.6f, true, 1, who.model); return 0; }
         // Minnows seldom come alone.
@@ -31,6 +31,7 @@ public class Risers : Creature
             }
             o.body.Weigh(o.kg = kg);
             o.body.Dye(who.tint);
+            o.body.Veil(0, 0, 9, how == Rise.Roll ? -0.7f : 0); // a wet back against the water is dark; in the colours of its flank it was one more stone
             float l = o.body.Length;
             (o.how, o.dropped, o.said, o.first) = (how, 0, 0, i == 1); // one sound for them all
             o.at = how == Rise.Pop ? p + new Vector3(Random.Range(-0.5f, 0.5f), 0, Random.Range(-0.5f, 0.5f)) : p;

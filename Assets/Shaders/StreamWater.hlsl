@@ -49,35 +49,35 @@ void Fishes(inout float3 bed, float dim, float2 seen)
 // capillary waves of some centimetres, the older the longer), broken by the riffle and gone in some two seconds. One fat 20 cm ripple was
 // drawn here before, a rubber hoop growing on the water (Logs/tackle-edit/02-rods-brooktake). Never finer than about five pixels a wave as long as that is
 // no more than 14 cm: at three, the smoothing from picture to picture wiped the ring of a take 7 m off away, and only its foam was seen.
-float3 RiseRings(float3 p)
+float3 RiseRings(float3 p, out float lens)
 {
     float2 slope = 0;
-    float footprint = max(length(fwidth(p.xz)), 1e-4), most = min(2.1 / footprint, max(1.3 / footprint, 45));
+    lens = 0; // how its crests gather the sun on the bed, its troughs spread it: over a sunlit bed that is what one sees of a ring
+    float footprint = max(length(fwidth(p.xz)), 1e-4);
     [unroll] for (int i = 0; i < 8; i++)
     {
         float4 r = _RiseRings[i];
         UNITY_BRANCH if (r.z >= 0)
         {
-            float life = 1.1 + r.w * 1.1, t = saturate(r.z / life);
+            float t = saturate(r.z / (1 + r.w * 0.6)); // as long as Rings.Carry keeps it
             float2 d = p.xz - r.xy;
             float away = length(d);
             float2 outward = d / max(away, 0.02);
             // The bulge over the nose, for the first fifth of a second.
             float dome = exp(-away * away / 0.012) * saturate(1 - r.z / 0.2);
             float2 one = -outward * (away / 0.006) * dome * 0.17;
-            // The riffle breaks each ring into arcs, another way for each fish.
-            float side = atan2(d.y, d.x), broken = saturate(0.55 + 0.6 * sin(side * 5 + i * 1.7) * sin(side * 3 - i * 2.3 + 1.1));
-            float rings = 0;
-            [unroll] for (int k = 0; k < 3; k++)
-            {
-                float late = k * 0.12, tk = saturate((r.z - late) / life);
-                float front = lerp(0.04, r.w * (1 - 0.22 * k), 1 - (1 - tk) * (1 - tk));
-                float wave = min(lerp(150, 95, tk), most), x = (away - front) * wave;
-                float packet = exp(-x * x * (x > 0 ? 0.3 : 0.012));
-                rings += sin(x) * packet * (k == 0 ? 0.55 : k == 1 ? 0.85 : 1) * smoothstep(late, late + 0.05, r.z); // the outer ring lowest
-            }
-            // As steep as the one fat ripple was at its front, or from the bank at 9 m it was not seen at all (05-rods-brooktake).
-            one += outward * rings * (0.35 + 0.65 * broken) * (1 - t) * (1 - t) * smoothstep(0, 0.05, r.z) * 1.8 / (1 + 0.5 * away);
+            // The current pulls it out of round and tears it into arcs, more and more, another way for each fish.
+            float side = atan2(d.y, d.x), front = lerp(0.04, r.w, 1 - (1 - t) * (1 - t));
+            away += front * 0.09 * t * (sin(side * 2 + i * 2.1) + 0.6 * sin(side * 5 - i * 1.3 + r.z * 2));
+            // Three or four waves, the outermost the clearest and the next always three quarters as far behind it as that before: ten even ones looked drawn with
+            // compasses. No wave under five pixels: finer ones are wiped out by the smoothing over time.
+            float k = (front - away) / max(0.3 * front, 5 * footprint);
+            k = k > 0 ? log2(max(1 - 0.25 * k, 0.1)) / log2(0.75) : k * 1.5;
+            float rings = (k > 0 ? exp(-0.4 * k) * smoothstep(4, 2.5, k) : exp(-6 * k * k));
+            float torn = saturate(0.55 + 0.6 * sin(side * 4 + i * 1.7 + k) * sin(side * 3 - i * 2.3 + 1.1));
+            rings *= lerp(1, torn, 0.3 + 0.6 * t) * (1 - t * t) * smoothstep(0, 0.05, r.z);
+            one += outward * sin(6.2832 * k) * rings * 0.35;
+            lens += cos(6.2832 * k) * rings * _RiseForce[i];
             slope += one * _RiseForce[i];
         }
     }
@@ -213,7 +213,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
     // A fish's ring no steeper than a real one (slope 0.3 once the 0.6 below is applied): steeper, it mirrored the dark under the horizon, a black record,
     // and at 0.45 its bent view of the bed reached the brown gravel out of the water, brown bands inside the ring.
-    float3 rise = RiseRings(p) * 3.5;
+    float lens;
+    float3 rise = RiseRings(p, lens) * 3.5;
     rise *= min(1, 0.5 / max(length(rise), 1e-4));
     rings += rise;
 #ifdef WARM
@@ -282,7 +283,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 bed = SampleCameraColor(bent, 0);
 #ifndef WARM
     float dim = lerp(lerp(1, 0.55, _LightNet), 0.45, max(quick, shallow)); // light coming out of water spreads by the square of 1.33: by day the bed is darker than the dry gravel beside it, and the facets of quick water throw a good part of the light back before it reaches the stones: as bright as in a glide, the bed drowned the sky in them
-    bed *= dim;
+    bed *= dim * (1 + 1.8 * clamp(lens, -0.4, 0.6) * _LightNet);
     UNITY_BRANCH if (_FishLie[0].w > 0 && away < 30) Fishes(bed, dim, bent);
 #endif
 

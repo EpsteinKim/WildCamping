@@ -524,7 +524,7 @@ public class Camper : MonoBehaviour
             float up = t >= 0 && (t < firstEnd || t >= secondFrom) && t < firstEnd + TurnSeconds + 2 * BiteSeconds ? Mathf.Pow(Mathf.Sin(bite % 1 * Mathf.PI), 2) : 0;
             fist = Mathf.Lerp(fist, length * 0.5f + 0.13f, low); // the hand slides up the stick close to the fish: within reach of the mouth, and seen
             grip = Vector3.Lerp(grip, eye.TransformPoint(Vector3.Lerp(new Vector3(0.62f, -0.3f, 0.3f), new Vector3(0.58f, -0.26f, 0.25f), up)), low);
-            aim = Vector3.Lerp(aim, eye.TransformPoint(Vector3.Lerp(new Vector3(-0.02f, -0.12f, 0.35f), new Vector3(0.0f, -0.09f, 0.26f), up)), low);
+            aim = Vector3.Lerp(aim, eye.TransformPoint(Vector3.Lerp(new Vector3(-0.02f, -0.06f, 0.36f), new Vector3(0.0f, -0.05f, 0.27f), up)), low); // the whole fish in the picture: lower its head and belly were cut off
             Nod(up);
             for (int i = 0; i < 5; i++) if (bite > i + 0.42f && bitten == i) { bitten++; Bit?.Invoke(Cooking.Is); }
             for (int i = 0; i < 3; i++) eaten[i] = Mathf.Clamp01((bite - i - 0.42f) / 0.12f);
@@ -602,7 +602,7 @@ public class Camper : MonoBehaviour
         var middle = aim;
 
         if (meal >= 0 && eatSide == 0 && bitten > 0) eatSide = Vector3.Dot(fish.right, eye.position - fish.GetComponent<Renderer>().bounds.center) < 0 ? -1 : 1;
-        Paint(block, fish.GetComponent<MeshRenderer>(), Cooking, box, roast.spine, eaten, bones.GetComponent<MeshRenderer>(), (1 - Bounce.Held) * Mathf.Max(brought, meal >= 0 ? 1 : 0), eatenFar, eatSide);
+        Paint(block, fish.GetComponent<MeshRenderer>(), Cooking, box, roast.spine, eaten, bones.GetComponent<MeshRenderer>(), (1 - Bounce.Held) * Bounce.AtHearth * Mathf.Max(brought, meal >= 0 ? 1 : 0), eatenFar, eatSide); // only the fire's share: by day the sun's turned down made it nearly black beside the done one
         // As it cooks the skin below shrinks: the tail, which points at the fire, lifts and curls to the cook's side, near burnt further (FishBend).
         {
             var fishR = fish.GetComponent<MeshRenderer>();

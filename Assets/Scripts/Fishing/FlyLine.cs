@@ -17,6 +17,8 @@ public class FlyLine
     public readonly Vector3[] Points = new Vector3[Room];
     public int Count { get; private set; }
     public float Length => (Count - 1) * Piece + last;
+    /// How far it is fished: as it lay down, less what was stripped in to come home (Shorten). The slack the left hand takes up by itself does not count: with it no fish came any more two seconds after a cast of seven metres (WalkCheck.NewFlyEve).
+    public float Out => Mathf.Max(Length, lastFished);
     public Vector3 Fly => Points[0];
     public Vector3 FlySpeed { get; private set; }
     /// How fast a piece of the line moves (the indicator's, for a nymph).
@@ -90,7 +92,7 @@ public class FlyLine
         }
         var hang = lying.sqrMagnitude > 1e-4f ? (new Vector3(lying.x, 0, lying.z).normalized * 0.6f + Vector3.down * 0.8f).normalized : Vector3.down;
         for (int i = 0; i < Count; i++) { at[i] = before[i] = tip + hang * (last + (Count - 1 - i) * Piece); speed[i] = Vector3.zero; }
-        (haul, feed) = (0, 0);
+        (haul, feed, lastFished) = (0, 0, 0);
         (Shoot, Tension, running, ahead, Swing, swingSpeed, pending, since, strokeTo, Reach) = (0, 0, 0, 0, 0, 0, 0, 9, float.NaN, 0);
         Back = Casting = false;
         Show(1);

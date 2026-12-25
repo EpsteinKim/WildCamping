@@ -863,6 +863,7 @@ public static partial class WalkCheck
             Stroked(); Soon(0);
             if (!Until(() => angler.Pursuit?.State == ChaseState.Near, 12)) continue;
             Play(0.3f);
+            typeof(Chase).GetField("picky", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler.Pursuit, 0f); // the picture is of a take: in the evening five wary ones in a row only looked
             var body = (Fish)Of(angler, "fish"); Debug.Log($"WALK the fish {(body.gameObject.activeInHierarchy ? "drawn" : "NOT drawn")} at {cam.WorldToViewportPoint(body.transform.position)}, {angler.Loop.Water[0] - body.transform.position.y:0.00} m deep, {string.Join(", ", body.GetComponentsInChildren<Renderer>().Select(r => $"{r.name} {r.enabled} {r.bounds.size.magnitude:0.00} m {r.sharedMaterial.shader.name} queue {r.sharedMaterial.renderQueue}"))}");
             Debug.Log($"WALK sun on it {Of(life.Get<Holding>(), "looksLit"):0.00}"); if (!File.Exists($"{folder}/k1-looks.jpg")) Shot("k1-looks"); if (!Until(() => angler.Pursuit?.State == ChaseState.Taken, 3)) continue;
             var at = angler.Loop.Fly; Debug.Log($"WALK taken {(at - player.transform.position).magnitude:0.0} m off at {cam.WorldToViewportPoint(at)}, soft {angler.SoftTake}, {angler.Pursuit.At}");

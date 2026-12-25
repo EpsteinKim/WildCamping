@@ -507,14 +507,10 @@ public class HotStone : Chore
                 float wetness = !Laid ? 0 : Mathf.Max(stainShown[row] > 0 && p == null ? stainShown[row] : 0, p == null ? 0 : 0.18f + 0.55f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, 1.0f, Mathf.Max(p.Sim.Left.Cooked, p.Sim.Right.Cooked))));
                 if (p != null && shown.TryGetValue(p, out var sp) && !stains[row])
                 {
-                    var fat = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                    Destroy(fat.GetComponent<Collider>());
-                    fat.name = "Fat on the stone";
+                    var fat = new GameObject("Fat on the stone", typeof(MeshFilter), typeof(MeshRenderer));
                     fat.transform.SetParent(slab, false);
-                    fat.transform.localPosition = Place(row * 2, true) + Vector3.up * 0.0015f;
-                    fat.transform.localRotation = Quaternion.Euler(90, 0, 0);
                     var box = sp.look.shape.bounds;
-                    fat.transform.localScale = new Vector3(box.size.z * sp.size * 1.15f, box.size.y * sp.size * 1.6f, 1);
+                    fat.GetComponent<MeshFilter>().sharedMesh = Patch(Place(row * 2, true), box.size.z * sp.size * 1.15f, box.size.y * sp.size * 1.6f);
                     stains[row] = fat.GetComponent<MeshRenderer>();
                     stains[row].sharedMaterial = stain;
                     stains[row].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -534,6 +530,35 @@ public class HotStone : Chore
         block.SetColor(Colour, Color.Lerp(new Color(0.88f, 0.76f, 0.63f), new Color(0.34f, 0.34f, 0.35f), Mathf.InverseLerp(-0.25f, 0.8f, wet)));
         block.SetFloat(Smooth, Mathf.Lerp(0.22f, 0.74f, wet));
         foreach (var r in looks) r.SetPropertyBlock(block);
+    }
+
+    /// A patch lying on the slab's own rough top, in its frame: a grid dropped on to its mesh once (a flat quad sank into its bumps and was not seen).
+    Mesh Patch(Vector3 centre, float length, float width)
+    {
+        const int nx = 12, nz = 6;
+        var feel = new List<MeshCollider>();
+        foreach (var f in slab.GetComponentsInChildren<MeshFilter>())
+            if (f.sharedMesh && !f.transform.IsChildOf(embers.transform) && !f.name.StartsWith("Fat")) { var c = f.gameObject.AddComponent<MeshCollider>(); c.sharedMesh = f.sharedMesh; feel.Add(c); }
+        Physics.SyncTransforms();
+        var v = new Vector3[(nx + 1) * (nz + 1)]; var uv = new Vector2[v.Length]; var tri = new int[nx * nz * 6];
+        for (int j = 0, k = 0; j <= nz; j++)
+            for (int i = 0; i <= nx; i++, k++)
+            {
+                var local = centre + new Vector3((i / (float)nx - 0.5f) * length, 0, (j / (float)nz - 0.5f) * width);
+                float top = 0;
+                foreach (var c in feel) if (c.Raycast(new Ray(slab.TransformPoint(local + Vector3.up * 0.2f), -slab.up), out var hit, 0.5f)) top = Mathf.Max(top, slab.InverseTransformPoint(hit.point).y);
+                (v[k], uv[k]) = (new Vector3(local.x, top + 0.002f, local.z), new Vector2(i / (float)nx, j / (float)nz));
+            }
+        for (int j = 0, t = 0; j < nz; j++)
+            for (int i = 0; i < nx; i++, t += 6)
+            {
+                int k = j * (nx + 1) + i;
+                (tri[t], tri[t + 1], tri[t + 2], tri[t + 3], tri[t + 4], tri[t + 5]) = (k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2);
+            }
+        foreach (var c in feel) if (Application.isPlaying) Destroy(c); else DestroyImmediate(c);
+        var m = new Mesh { name = "Fat on the stone", vertices = v, uv = uv, triangles = tri };
+        m.RecalculateNormals(); m.RecalculateTangents(); m.RecalculateBounds();
+        return m;
     }
 
     /// Heat draws the water out: it shrinks, the flakes part, and the ends of a fillet rise on the side of the flesh. Lying on that side it stands on its ends.

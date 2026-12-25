@@ -420,33 +420,25 @@ public static class CampLifeCheck
     /// raw 1, turn 0.75, done 0.45, near burnt 0.22 of the raw one.
     internal static void Flank(string name, Texture2D image, Camera cam)
     {
-        Renderer best = null; Rect shown = default;
-        foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+        // Sampled where the fish's own vertices fall on the picture, those of its flank turned to the eye (not fins: thin sheets in its middle plane,
+        // nor the rim where the flank turns away), so the stone round it does not count.
+        foreach (var f in Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None))
         {
-            if (!r.enabled || !r.gameObject.activeInHierarchy || !r.name.StartsWith("Fish on the")) continue;
-            var b = r.bounds; float x0 = 1, y0 = 1, x1 = 0, y1 = 0; bool behind = false;
-            for (int i = 0; i < 8; i++)
+            if (!f.name.StartsWith("Fish on the") || !f.sharedMesh || f.GetComponent<Renderer>() is not { enabled: true } || !f.gameObject.activeInHierarchy) continue;
+            var mesh = f.sharedMesh; var v = mesh.vertices; var n = mesh.normals; var box = mesh.bounds;
+            double sum = 0; int count = 0;
+            for (int i = 0; i < v.Length; i++)
             {
-                var v = cam.WorldToViewportPoint(b.center + Vector3.Scale(b.extents, new Vector3(i % 2 * 2 - 1, i / 2 % 2 * 2 - 1, i / 4 * 2 - 1)));
-                behind |= v.z < 0; (x0, y0, x1, y1) = (Mathf.Min(x0, v.x), Mathf.Min(y0, v.y), Mathf.Max(x1, v.x), Mathf.Max(y1, v.y));
+                if (Mathf.Abs(v[i].x - box.center.x) < box.extents.x * 0.3f) continue; // the middle plane: fins, the back's and the belly's edge
+                var w = f.transform.TransformPoint(v[i]);
+                if (Vector3.Dot(f.transform.TransformDirection(n[i]).normalized, (cam.transform.position - w).normalized) < 0.5f) continue;
+                var s = cam.WorldToViewportPoint(w);
+                if (s.z < 0 || s.x < 0 || s.x > 1 || s.y < 0 || s.y > 1) continue;
+                var p = image.GetPixel((int)(s.x * image.width), (int)(s.y * image.height));
+                sum += 0.2126 * p.r + 0.7152 * p.g + 0.0722 * p.b; count++;
             }
-            var seen = Rect.MinMaxRect(Mathf.Max(x0, 0), Mathf.Max(y0, 0), Mathf.Min(x1, 1), Mathf.Min(y1, 1));
-            if (behind || seen.width <= 0 || seen.height <= 0 || best && seen.width * seen.height < shown.width * shown.height) continue;
-            (best, shown) = (r, seen);
+            if (count > 0) Debug.Log($"FLANK {name}: {sum / count:0.000} mean of {count} points on {f.name}");
         }
-        if (!best) return;
-        // Its long side on the picture: along it half, across it a third.
-        bool wide = shown.width * image.width >= shown.height * image.height;
-        var c = shown.center; float along = (wide ? shown.width : shown.height) * 0.25f, across = (wide ? shown.height : shown.width) * 0.17f;
-        int ax = (int)((c.x - (wide ? along : across)) * image.width), bx = (int)((c.x + (wide ? along : across)) * image.width);
-        int ay = (int)((c.y - (wide ? across : along)) * image.height), by = (int)((c.y + (wide ? across : along)) * image.height);
-        double sum = 0; int n = 0;
-        for (int y = Mathf.Max(ay, 0); y < Mathf.Min(by, image.height); y += 2)
-            for (int x = Mathf.Max(ax, 0); x < Mathf.Min(bx, image.width); x += 2)
-            {
-                var p = image.GetPixel(x, y); sum += 0.2126 * p.r + 0.7152 * p.g + 0.0722 * p.b; n++;
-            }
-        if (n > 0) Debug.Log($"FLANK {name}: {sum / n:0.000} mean of {n} on {best.name}, box {ax}-{bx} x {ay}-{by}");
     }
 
     internal static void Burn()

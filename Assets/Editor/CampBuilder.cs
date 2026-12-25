@@ -190,13 +190,13 @@ public static class CampBuilder
         }
         fire.kindling = twigs.ToArray();
 
-        var box_ = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        box_.name = "Flame";
-        Object.DestroyImmediate(box_.GetComponent<Collider>());
-        box_.transform.SetParent(root);
-        box_.transform.localScale = new Vector3(1.5f, 2.2f, 1.5f);
-        box_.transform.position = hearth + Vector3.up * (1.1f + 0.06f);
-        fire.flame = box_.GetComponent<MeshRenderer>();
+        var whole = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        whole.name = "Flame";
+        Object.DestroyImmediate(whole.GetComponent<Collider>());
+        whole.transform.SetParent(root);
+        whole.transform.localScale = new Vector3(1.5f, 2.2f, 1.5f);
+        whole.transform.position = hearth + Vector3.up * (1.1f + 0.06f);
+        fire.flame = whole.GetComponent<MeshRenderer>();
         fire.flame.sharedMaterial = Asset("flame", "WildCamping/Flame");
         fire.flame.shadowCastingMode = ShadowCastingMode.Off;
 
@@ -248,7 +248,7 @@ public static class CampBuilder
             if (!plain) return made;
             // Without the scan's own pictures: they show moss, and its strands in brown made clods with hair of the stones. The shader's grain is enough at this size.
             foreach (var picture in new[] { "_BaseColorMap", "_NormalMap", "_MaskMap" }) made.SetTexture(picture, null);
-            made.SetColor("_BaseColor", new Color(0.5f, 0.47f, 0.43f));
+            made.SetColor("_BaseColor", new Color(0.6f, 0.555f, 0.495f)); // at 0.5 a black ring in the evening's gravel
             return made;
         }
         // The scans' moss made every normal of the coarse looks point another way, and light and soot ran along their thin triangles like combed hair: each takes the mean of what lies within two or three centimetres.
@@ -327,13 +327,100 @@ public static class CampBuilder
             {
                 float patchy = Mathf.PerlinNoise(v.x * 13 + 40, v.z * 13 + 40) * 0.6f + Mathf.PerlinNoise(v.x * 41 + 9, v.z * 41 + 9) * 0.4f;
                 float grease = v.y < -0.01f ? 0 : Mathf.SmoothStep(0, 1, 1.45f - new Vector2(v.x / HotStone.Wide, v.z / HotStone.Deep).magnitude * 2.6f + (patchy - 0.5f) * 1.1f);
-                return new Color(Mathf.Lerp(0.46f + 0.18f * patchy, 0.25f, grease), 0.06f, Mathf.Lerp(0.06f, 0.16f, grease), 0);
+                return new Color(Mathf.Lerp(0.62f + 0.2f * patchy, 0.36f, grease), 0.06f, Mathf.Lerp(0.06f, 0.16f, grease), 0);
             }).ToArray();
             filter.sharedMesh = Kept(mesh, "hearth_slab_" + r.name[^2..]);
             r.sharedMaterial = Dusty(r.sharedMaterial);
         }
         Footed(GameObject.Find("camp_tarp").transform, "tent_stones");
+        Strewn();
         Debug.Log($"SOOT on {ring.Length} stones of the ring, {lods.Count} looks, and {n} looks of stones beside it");
+    }
+
+    /// On a flat picture of pebbles nothing rises, hides a foot or throws a shade: the first thing by which a judge knew the whole camp for a game.
+    /// The shore's own cobbles, as large as those in the picture, lie against whatever stands there and in drifts between. One mesh without colliders; without shadows from 8 m, gone from 22 m.
+    internal static void Strewn()
+    {
+        if (GameObject.Find("camp_strewn") is { } before) Object.DestroyImmediate(before);
+        var rng = new System.Random(23);
+        float R(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
+        var kinds = Enumerable.Range(0, 4).Select(i => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/Shore/cobble_{i}.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).Last()).ToArray();
+        // What stands there, with the points by which it touches the ground.
+        string[] open = { "tarp", "stool", "airer", "ring_", "rest", "tent_stones", "crane" }; // hollow: stones may lie between their feet
+        var things = camp.GetComponentsInChildren<MeshRenderer>().Where(r => r.enabled && (r.bounds.center - hearth).magnitude < 7 && !r.name.Contains("LOD2") && !r.name.Contains("LOD3")).Select(r =>
+        {
+            var mesh = r.GetComponent<MeshFilter>().sharedMesh;
+            var low = mesh.vertices.Select(r.transform.TransformPoint).Where(v => Mathf.Abs(v.y - OnGround(v).y) < 0.025f).ToArray();
+            return (r, low, solid: !r.GetComponentsInParent<Transform>().Any(t => open.Any(t.name.Contains)));
+        }).ToArray();
+        var laid = new List<CombineInstance>();
+        var spots = new List<(Vector3 at, float size)>();
+        bool Lay(Vector3 at, float size)
+        {
+            at = OnGround(at);
+            if (new Vector2(at.x - hearth.x, at.z - hearth.z).magnitude < 0.72f || spots.Any(s => (s.at - at).magnitude < (s.size + size) * 0.42f)) return false; // the ash is raked clean
+            foreach (var (r, _, solid) in things)
+            {
+                if (!solid) continue;
+                var box = r.localBounds; var scale = r.transform.lossyScale;
+                box.Expand(new Vector3(size * 0.5f / Mathf.Abs(scale.x), size * 0.5f / Mathf.Abs(scale.y), size * 0.5f / Mathf.Abs(scale.z)));
+                if (box.Contains(r.transform.InverseTransformPoint(at + Vector3.up * size * 0.3f))) return false;
+            }
+            var kind = kinds[rng.Next(4)];
+            var own = Matrix4x4.TRS(Vector3.zero, kind.transform.rotation, kind.transform.lossyScale);
+            var whole = GeometryUtility.CalculateBounds(kind.sharedMesh.vertices, own);
+            float scaled = size / Mathf.Max(whole.size.x, whole.size.z);
+            laid.Add(new CombineInstance { mesh = kind.sharedMesh, transform = Matrix4x4.TRS(at - Vector3.up * (whole.min.y + whole.size.y * R(0.15f, 0.38f)) * scaled, Quaternion.Euler(R(-14, 14), R(0, 360), R(-14, 14)), Vector3.one * scaled) * own });
+            spots.Add((at, size));
+            return true;
+        }
+        foreach (var (r, low, _) in things)
+        {
+            if (low.Length == 0) continue;
+            float round = Mathf.Clamp(r.bounds.size.x + r.bounds.size.z, 0.2f, 3);
+            for (int i = 0, n = Mathf.RoundToInt(round * 9); i < n; i++)
+            {
+                var foot = low[rng.Next(low.Length)];
+                var away = foot - r.bounds.center; away.y = 0;
+                float size = R(0.045f, 0.07f + 0.06f * Mathf.Min(round, 1.4f));
+                Lay(foot + away.normalized * size * R(0.4f, 0.9f), size);
+            }
+        }
+        // Round the ring, where its ash thins out in specks over the picture.
+        for (int i = 0; i < 70; i++) Lay(hearth + Quaternion.Euler(0, R(0, 360), 0) * Vector3.forward * R(0.74f, 0.98f), R(0.05f, 0.13f));
+        int feet = spots.Count;
+        var middle = hearth + new Vector3(1.6f, 0, 1.2f);
+        var (data, origin) = (land.terrainData, land.transform.position);
+        for (int i = 0; i < 1400; i++)
+        {
+            float turn = R(0, 6.283f), far = 5.5f * Mathf.Sqrt(R(0, 1)), roll = R(0, 1);
+            var at = middle + new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn)) * far;
+            if (Mathf.PerlinNoise(at.x * 0.9f + 7, at.z * 0.9f + 3) < R(0.36f, 0.76f)) continue; // in drifts, bare between
+            int x = (int)((at.x - origin.x) / data.size.x * data.alphamapWidth), z = (int)((at.z - origin.z) / data.size.z * data.alphamapHeight);
+            if (data.GetAlphamaps(x, z, 1, 1)[0, 0, 3] < 0.6f) continue;
+            Lay(at, Mathf.Lerp(0.05f, 0.23f, roll * roll * roll));
+        }
+        var heap = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+        heap.CombineMeshes(laid.ToArray(), true, true);
+        heap.colors = laid.SelectMany(c => { float tone = R(0.24f, 0.72f); return Enumerable.Repeat(new Color(tone, 0, 0, 0), c.mesh.vertexCount); }).ToArray(); // as ShoreBuilder.Cobble tells WetBed.hlsl
+        var group = new GameObject("camp_strewn", typeof(LODGroup)).GetComponent<LODGroup>();
+        group.transform.SetParent(camp);
+        var mesh = Kept(heap, "strewn");
+        Renderer Put(string name, ShadowCastingMode shadow)
+        {
+            var o = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            o.transform.SetParent(group.transform);
+            o.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var r = o.GetComponent<MeshRenderer>();
+            (r.sharedMaterial, r.shadowCastingMode) = (AssetDatabase.LoadAssetAtPath<Material>("Assets/World/stream_shore_cobble.mat"), shadow);
+            return r;
+        }
+        Renderer near = Put("strewn near", ShadowCastingMode.On), plain = Put("strewn far", ShadowCastingMode.Off);
+        group.SetLODs(new[] { new LOD(0.5f, new[] { near }), new LOD(0.1f, new[] { plain }) });
+        group.RecalculateBounds();
+        float At(float metres) => group.size / (2 * metres * Mathf.Tan(32.5f * Mathf.Deg2Rad));
+        group.SetLODs(new[] { new LOD(Mathf.Min(0.95f, At(8)), new[] { near }), new LOD(At(22), new[] { plain }) });
+        Debug.Log($"STREWN {spots.Count} stones, {feet} of them at feet, {mesh.triangles.Length / 3} triangles");
     }
 
     /// Poles do not stand by themselves in shingle: whoever sets them up lays stones round their feet. Without them each stood as if cut off on a picture of pebbles.
@@ -726,6 +813,7 @@ public static class CampBuilder
             m.SetTexture("_MaskMap", Picture(picture + "_m.png", false, false));
         }
         if (picture == "ash") { m.SetFloat("_NormalScale", 0.55f); m.SetFloat("_Thickness", 2); } // at 1 its flakes glittered like foil by the lantern; Wet.hlsl knows it by its thickness
+        if (picture is "seat" or "stool") m.SetFloat("_Thickness", 5); // old bare wood like the poles: it drinks the rain, and after sunset it is no paler than the gravel
         if (picture == "lantern") m.SetFloat("_Thickness", 3); // and this one, which its own flame lights from a hand's breadth
         if (cut) { m.SetFloat("_AlphaCutoffEnable", 1); m.SetFloat("_AlphaCutoff", 0.5f); }
         if (cloth)

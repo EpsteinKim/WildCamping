@@ -419,7 +419,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 colour = lerp(lerp(skin, skin * float3(1.15, 1.22, 1.32) + float3(0.02, 0.025, 0.035), whole * (1 - onStoneEarly)), done, saturate(flank.y * 1.5)); // on the stone at noon, brightened, it burnt out to white paper
     // On the stick the heat comes through from below: the skin seen goes dull, its pink and its wet shine fading, from a third of the side below on
     // (by day the side seen stayed raw silver until the turn, and the cook could not see it coming).
-    float through = whole * (1 - onStoneEarly) * smoothstep(0.15, 0.6, under.y) * (1 - saturate(flank.y * 1.5));
+    float through = whole * (1 - onStoneEarly) * smoothstep(0.08, 0.5, under.y) * (1 - saturate(flank.y * 1.5));
     colour = lerp(colour, lerp(colour, dot(colour, 0.333).xxx, 0.45) * 0.82, through);
     // Gold first, then deep brown where it is thin or has lain longest, then black.
     // A whole fish goes golden brown, not salmon: the gold laid over the skin's own light and dark, so spots and scales still show.
@@ -448,7 +448,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // mouth, spots and scales drawn in the gold and the brown, for any species, by its maps alone.
     float own = dot(SAMPLE_TEXTURE2D(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy).rgb, 0.333) / max(0.02, dot(SAMPLE_TEXTURE2D_LOD(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy, 6).rgb, 0.333));
     colour *= lerp(1, clamp(pow(own, 1.3), 0.5, 1.5), whole * smoothstep(0.2, 0.6, max(brown, flank.y - 0.4)));
-    colour = lerp(colour, float3(0.2, 0.11, 0.04) * clamp(pow(own, 1.2), 0.5, 1.5), whole * finny * smoothstep(0.1, 0.55, flank.y) * 0.75); // fins and tail brown with the side below from a third on: what the cook sees change first
+    colour = lerp(colour, float3(0.2, 0.11, 0.04) * clamp(pow(own, 1.2), 0.5, 1.5), whole * finny * smoothstep(0.05, 0.45, flank.y) * 0.75); // fins and tail brown with the side below from a third on: what the cook sees change first
     colour *= lerp(1, 0.5, whole * finny * smoothstep(0.4, 0.9, flank.y)); // the fins dry and brown first: early on the stick, something has begun // cooked fins dry thin and dark brown, as on the skewered fish of the photographs (at half, one still stood pale below a fish by night)
     // Blisters: small dark raised spots in the browning skin.
     float blister = whole * smoothstep(0.78, 0.86, Grain(p * _Low.w * 9 + 2)) * smoothstep(0.5, 0.9, brown);
@@ -518,7 +518,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // only at the very edge, and that line climbs with the side below's own doneness (raw nothing, a quarter a fifth of the height, half two
     // fifths, at the turn the middle). Three zones without a cut, its front frayed by the skin's own scales, small drops of fat standing at it.
     float hotDone = saturate(under.y);
-    float reachUp = min(1, 0.2 + 0.6 * hotDone); // from both edges a third of the height by the turn (measured: by half it took the turn's flank to 0.65 of raw, not 0.75); seen from the first third on
+    float reachUp = min(1, 0.3 + 0.5 * hotDone); // from both edges a third of the height by the turn (measured: by half it took the turn's flank to 0.65 of raw, not 0.75); seen from the first third on
     float lead = reachUp * 0.5 - min(fromLow, 2 - fromLow) + (own - 1) * 0.06 + (mottle - 0.5) * 0.04; // from both edges, the near one too (from the lowest alone it was out of sight)
     float climb = whole * (1 - onStone) * (1 - finny) * step(0.02, hotDone) * smoothstep(-0.04, 0.05, lead) * (1 - smoothstep(0.3, 0.7, flank.y)); // on the seen flank while it is not yet cooked itself (over a cooked one it laid milk on the scan's gold)
     colour = lerp(colour, lerp(lum.xxx, skin, 0.3) * 0.85 + 0.02, climb * (1 - smoothstep(0.03, 0.12, lead)) * 0.85); // milky and dull, the newest: duller than the wet silver above it, or at a third it was not seen
@@ -599,7 +599,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // centres (0.968, 0.040) and (0.968, 0.110), radius 0.030, nothing else inside (make_fish.py).
     float2 eu = input.texCoord0.xy;
     float eyeR = min(distance(eu, float2(0.968, 0.040)), distance(eu, float2(0.968, 0.110)));
-    float eye = whole * (1 - shroom) * (1 - smoothstep(0.026, 0.030, eyeR)) * smoothstep(0.2, 0.6, max(flank.y, max(_Left.y, _Right.y))); // white from a third on: the heat is in the head before the side below is done
+    float eye = whole * (1 - shroom) * (1 - smoothstep(0.026, 0.030, eyeR)) * smoothstep(0.15, 0.55, max(flank.y, max(_Left.y, _Right.y))); // white from a third on: the heat is in the head before the side below is done
     colour = lerp(colour, lerp(float3(0.36, 0.35, 0.33) * (0.9 + 0.1 * mottle) * lerp(1, 0.55, smoothstep(0.018, 0.029, eyeR)), float3(0.16, 0.155, 0.15), 1 - smoothstep(0.009, 0.014, eyeR)), eye); // milky, its rim shaded where it sank in, a grey pupil (white it was a button)
     black *= 1 - 0.85 * eye;
     eyeMatt = eye;

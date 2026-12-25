@@ -163,7 +163,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
     float3 p = GetAbsolutePositionWS(posInput.positionWS), n = normalize(input.tangentToWorld[2]);
     float3 along = normalize(input.tangentToWorld[0].xyz), aside = normalize(cross(n, along));
-    float speed = input.color.r * 5, broken = input.color.g * lerp(0.75, 1.15, saturate(_Brook.x - 0.6)), away = length(posInput.positionWS);
+    float speed = input.color.r * 5, broken = input.color.g * min(0.87, lerp(0.75, 1.15, saturate(_Brook.x - 0.6))), away = length(posInput.positionWS); // more in a spate closed every rent: crumpled paper
 #ifdef WARM
     float time = _Brook.y;
 #else
@@ -353,7 +353,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         // In a riffle white is the smaller part: the mesh lays it on crests below stones (StreamBuilder.Wake), and there it is a scatter of beads, thin at its edges, not a cloth.
         // Where hardly anything breaks it is strings of single bubbles, thin: by the rafts alone a white rag as large as a hand lay here and there on smooth water.
         float near = saturate((26 - away) / 16), lone = 1 - smoothstep(0.12, 0.45, white);
-        if (!pool) { from = lerp(0.95, 0.36, saturate(white)); foamy = 0.5 + (rafts.z - 0.5) * 0.9 * (1 - 0.5 * lone) + ((small.z - 0.5) * 0.9 + (bubbles.w - 0.5) * 0.9 * (1 + 0.6 * lone)) * near; }
+        float stands = smoothstep(0.15, 0.5, broken); // what a stone breaks is white in its place and only its grain runs: with the rafts whole chutes went white and clear twice a second
+        if (!pool) { from = lerp(0.95, 0.36, saturate(white)); foamy = 0.5 + (rafts.z - 0.5) * 0.9 * (1 - 0.5 * lone) * lerp(1, 0.35, stands) + ((small.z - 0.5) * 0.9 + (bubbles.w - 0.5) * 0.9 * (1 + 0.6 * lone)) * near; }
 #endif
         foam = smoothstep(from, from + (pool ? 0.4 : 0.42), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool
         thick = smoothstep(from + 0.04, from + (pool ? 0.42 : 0.6), foamy); // lumps and hollows in it, not a white cloth
@@ -363,7 +364,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
             foam *= lerp(0.55, 1, thick) * (1 - 0.5 * lone) * smoothstep(0.004, 0.03, skin); // none on a stone that the water only wets
             // What falls between two boulders is white all through, in strands: as thin as in a riffle it was clear film.
             float falls = smoothstep(0.7, 0.98, broken);
-            foam = lerp(foam, 1, falls * lerp(0.3, 0.95, smoothstep(0.35, 0.6, lerp(rafts.z, bubbles.w, 0.5 * near)))); thick = max(thick, 0.8 * falls * bubbles.w); // bubbles too: of the rafts alone every wave at the foot was milky glass
+            foam = lerp(foam, 1, falls * lerp(0.3, 0.95, smoothstep(0.35, 0.6, lerp(rafts.z, bubbles.w, 0.8 * near)))); thick = max(thick, 0.8 * falls * bubbles.w); // bubbles too: of the rafts alone every wave at the foot was milky glass
             // Down a drop it is torn into strands some hand's breadths long, opaque, with the dark rock between them (photographs): by the pattern of the run above it was a sheet of plastic hung over the stones.
             drops = smoothstep(0.35, 0.6, 1 - n.y) * saturate(white * 3); // from 50 degrees on: over a riffle they lay like silk
             UNITY_BRANCH if (drops > 0)
@@ -415,7 +416,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
     float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normal, V)), 5);
     // Thin foam lets the water's colour through, only heaped foam is white.
-    surfaceData.baseColor = lerp(depths * (1 - clear) + air * bubbly, lerp(bubbly * 0.6, float3(0.67, 0.65, 0.61), thick) * lerp(1, float3(0.86, 0.76, 0.62), saturate(_Brook.w)), max(foam, rim)); // the silt of a spate dyes its foam too; // a little warm: pure white, under the blue sky of the shade it was blue beside the brown stones
+    surfaceData.baseColor = lerp(depths * (1 - clear) + air * bubbly, lerp(lerp(bubbly * 0.6, float3(0.13, 0.1, 0.06), saturate(_Brook.w * 1.4)), float3(0.67, 0.65, 0.61) * lerp(1, float3(0.9, 0.82, 0.7), saturate(_Brook.w)), thick), max(foam, rim)); // the silt of a spate dyes its foam too; // a little warm: pure white, under the blue sky of the shade it was blue beside the brown stones
 #ifdef WARM
     float upper = 0;
 #else
@@ -429,7 +430,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
     surfaceData.specularOcclusion = 1 - matt * 0.8;
 #ifndef WARM
-    surfaceData.specularOcclusion *= lerp(1, lerp(0.3, 1, smoothstep(0, 0.55, sky)), beaten);
+    surfaceData.specularOcclusion *= lerp(1, lerp(0.2, 1, smoothstep(0.15, 0.75, sky)), beaten);
 #endif
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.35, matt);
     surfaceData.normalWS = normalize(lerp(normal, lumps, foam) + float3(0, 0.8 * drops * foam, 0)); // what falls is lit through: by its slope alone half of it lay in flat grey shade, with edges

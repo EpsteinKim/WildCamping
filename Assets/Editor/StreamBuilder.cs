@@ -704,7 +704,11 @@ public static class StreamBuilder
         if (run == Brook.Down && !coarse && out_ < 0)
             for (int j = Mathf.Max(0, (int)place - 2); j <= (int)place + 1; j++)
                 if (run[j].step > 0)
-                    y = Mathf.Max(y, here.level - 0.04f - 0.35f * Mathf.Max(0, Mathf.Max(j - 0.2f - place, place - j - 0.9f)) + (Noise(p.x / 0.3f, p.y / 0.3f + 50) - 0.5f) * 0.1f - 2 * Gaps(run[j], j).Max(gap => Ease(Gap + 0.25f, Gap, Mathf.Abs(off - gap))));
+                {
+                    float by = Mathf.Max(0, Mathf.Max(j - 0.2f - place, place - j - 0.9f));
+                    spray = Mathf.Max(spray, Ease(1.2f, 0.4f, by)); // black with wet: pale, it was a wall of dry pebbles in the middle of the brook
+                    y = Mathf.Max(y, here.level - 0.1f - 0.35f * by + (Noise(p.x / 0.3f, p.y / 0.3f + 50) - 0.5f) * 0.1f - 2 * Gaps(run[j], j).Max(gap => Ease(Gap + 0.25f, Gap, Mathf.Abs(off - gap))));
+                }
         return out_ > 0.75f ? y : Mathf.Max(y, here.level + Mathf.Lerp(-0.6f, 0.03f, Ease(0.05f, 0.42f, out_))); // the water's own mesh ends half a metre out
     }
 
@@ -883,7 +887,7 @@ public static class StreamBuilder
             if (high <= 0 || far < torn) continue;
             float gate = Gate(run[j], j, off), reach = (0.4f + 0.9f * Noise(off * 2.1f + 13, j * 3.1f)) * Mathf.Lerp(0.3f, 1, gate);
             wave = -0.3f * Mathf.Min(high, 0.25f) * gate * Mathf.Cos(far / 0.7f * 2 * Mathf.PI) * Mathf.Exp(-Mathf.Max(0, far) / 0.5f) * Ease(-0.12f, 0.05f, far);
-            if (run[j].step <= 0) reach *= 1.5f; // from a man's height it stays white for a metre and more
+            reach *= 1.5f; // most of the white of a riffle lies below its steps, and thins out downstream
             return Mathf.Clamp(high / 0.18f, 0.35f, 1.1f) * Mathf.Lerp(0.3f, 1, gate) * Ease(torn, torn + 0.12f, far) * Ease(reach, reach * 0.45f, far);
         }
         return 0;

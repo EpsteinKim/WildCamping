@@ -616,7 +616,7 @@ public static class CampBuilder
         light.lightUnit = LightUnit.Candela;
         light.intensity = 14;
         light.useColorTemperature = true;
-        light.colorTemperature = 2000;
+        light.colorTemperature = global::Lantern.Kelvin;
         light.enabled = false;
         var wick = new GameObject("Wick flame", typeof(MeshFilter), typeof(MeshRenderer));
         wick.transform.SetParent(go.transform, false);

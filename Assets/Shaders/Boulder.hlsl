@@ -151,9 +151,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // The light of the sky was already taken up with the scan's own normal; take it again with the one above.
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     if (input.color.g < 0.1 || input.color.g > 0.5) builtinData.bakeDiffuseLighting *= OpenNight(stream && input.color.g > 0.03 ? 0.25 : 0.9 * (1 - among)); // among grass and trees Shade has taken it already; the pale ones by the paths keep it. Those of the hearth lie in open gravel, sooty as they are: with so little they were black holes in it
+    // Without a sun (evening, cloud) nothing round it shines, and it lies as dark as the scree does then (Ground.hlsl): pale and pink, it seemed lit by a lamp of its own.
+    if (input.color.g > 0.1) builtinData.bakeDiffuseLighting *= lerp(1, lerp(0.6, 1, _LightNet), ByDay());
     // The mountains round the valley hide the low sky, where a dawn glows brightest. HDRP lights a stone as on a plain: its east side shone long before sunrise.
-    UNITY_BRANCH if (SkyShare() < 1) builtinData.bakeDiffuseLighting *= pow(min(1, Luminance(EvaluateAmbientProbe(float3(0, 1, 0))) / max(Luminance(EvaluateAmbientProbe(surfaceData.normalWS)), 1e-6)), 1 - SkyShare());
+    UNITY_BRANCH if (SkyShare() * _LightNet < 1) builtinData.bakeDiffuseLighting *= pow(min(1, Luminance(EvaluateAmbientProbe(float3(0, 1, 0))) / max(Luminance(EvaluateAmbientProbe(surfaceData.normalWS)), 1e-6)), 1 - SkyShare() * _LightNet);
     // Sunlit ground throws light back at what looks along it or down (as in Rock.hlsl): the shaded side of a stone was a black hole in a noon meadow.
-    builtinData.bakeDiffuseLighting += surfaceData.baseColor * _SunLight.rgb * 0.1 * saturate(_SunWay.y * 4) * saturate(1 - surfaceData.normalWS.y);
+    builtinData.bakeDiffuseLighting += surfaceData.baseColor * _SunLight.rgb * 0.1 * smoothstep(0.1, 0.3, _SunWay.y) * saturate(1 - surfaceData.normalWS.y); // a sun this low is behind the mountains for the ground
 #endif
 }

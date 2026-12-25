@@ -756,6 +756,8 @@ public partial class Angler : MonoBehaviour
             // it stays seen and does not fall into dashes on the 67 % picture. At three pixels at the least it was a yellow rope with knots before
             // the eye (Logs/tackle-edit/05-rods-brooktake).
             float width = fly ? Mathf.Max(0.0012f, away * pixel * 1.5f) / Mathf.Max(0.2f, line.widthMultiplier) : Mathf.Max(0.00025f, away * pixel * 1.25f);
+            // A weight-forward line thins over its last 2.5 m to the leader (the front taper): drawn even to its end it was a rope.
+            if (fly && leaderLine && leaderLine.enabled) width *= Mathf.Lerp(1, 0.6f, Mathf.InverseLerp(all - 2.5f, all, along));
             lineKeys[k++] = new Keyframe(t, width, 0, 0);
             last = t;
         }

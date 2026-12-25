@@ -1320,7 +1320,7 @@ public partial class Angler
         {
             flyLit = lit;
             // Matt and as dark at dusk as all else: only what the sky gives, no glow of its own (at 0.06 to 0.55 it glowed in the dusk as if lit from inside).
-            foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0, 0.12f, lit));
+            foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0, 0.05f, lit));
             // Dyed pale, it still stood out at 19:30 as the brightest thing about: darker with the light, as the pale pebbles are.
             foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_BaseColor", lineYellow * Mathf.Lerp(0.75f, 1, Mathf.Sqrt(sunUp))); // at 0.4 and no light of its own it was gone at 19:30
         }
@@ -1365,7 +1365,7 @@ public partial class Angler
 
     readonly Vector3[] drawn = new Vector3[FlyLine.Room];
     float flyLit = -1; // the light the fly line was last given
-    static readonly Color lineYellow = new(0.84f, 0.84f, 0.62f); // pale cream-olive, as WF floating lines are; at (0.95, 0.95, 0.3) it was a yellow rope
+    static readonly Color lineYellow = new(0.68f, 0.66f, 0.48f); // pale cream-olive, as WF floating lines are; at (0.95, 0.95, 0.3) a yellow rope, at (0.84, 0.84, 0.62) a white one brighter than the foam beside it (leader-0900)
 
 
     /// Under the rod hand's forefinger, where the line is held against the cork: the finger's middle joint, a little towards the blank. Where

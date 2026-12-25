@@ -987,8 +987,9 @@ Shader "WildCamping/Stream"
 
             Stencil
             {
-                WriteMask [_StencilWriteMask]
-                Ref [_StencilRef]
+                // ExcludeFromTUAndAA (HDStencilUsage), here and not in the material: the saved one had lost it (2026-12-25), the upscaler laid the foam's earlier places over it, and in the game all white water was gauze while pictures of a brook built anew showed it crisp.
+                WriteMask 6
+                Ref 2
                 Comp Always
                 Pass Replace
             }

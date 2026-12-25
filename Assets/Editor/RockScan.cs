@@ -465,6 +465,12 @@ public static class RockScan
                 Debug.Log($"SKY {clock}: rain {sky.Rain:0.00}, puddles {sky.Puddles:0.00}, muddy {muddy:0.00}, flow {flow:0.00}");
                 continue;
             }
+            if (w[0] == "hide") // "Ground" or what a renderer is called: which of the surfaces is it that looks wrong
+            {
+                if (w[1] == "Ground") ground.drawHeightmap = false;
+                else foreach (var r in Object.FindObjectsByType<MeshRenderer>().Where(r => r.name.Replace(' ', '_') == w[1])) r.enabled = false;
+                continue;
+            }
             if (w[0] == "fire") { for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i], fire.transform.position + Vector3.up * 0.5f, Quaternion.identity).transform); fire.Light(); for (int i = 0; i < 1800; i++) fire.Tick(1 / 30f); frames = 24; continue; }
             if (w[0] == "fish") // name, kg, metres right of the brook's middle, along it
             {
@@ -604,13 +610,15 @@ public static class RockScan
     {
         var planes = GeometryUtility.CalculateFrustumPlanes(cam);
         long sum = 0;
+        var parts = new Dictionary<string, long>();
         foreach (var group in Object.FindAnyObjectByType<Stream>().GetComponentsInChildren<LODGroup>())
         {
             float tall = group.size * group.transform.lossyScale.y * QualitySettings.lodBias / (2 * Vector3.Distance(cam.transform.position, group.transform.TransformPoint(group.localReferencePoint)) * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2));
             var level = group.GetLODs().FirstOrDefault(l => tall >= l.screenRelativeTransitionHeight);
             foreach (var r in level.renderers ?? new Renderer[0])
-                if (r && GeometryUtility.TestPlanesAABB(planes, r.bounds) && r.TryGetComponent(out MeshFilter f)) for (int i = 0; i < f.sharedMesh.subMeshCount; i++) sum += f.sharedMesh.GetIndexCount(i) / 3;
+                if (r && GeometryUtility.TestPlanesAABB(planes, r.bounds) && r.TryGetComponent(out MeshFilter f)) for (int i = 0; i < f.sharedMesh.subMeshCount; i++) { long n = f.sharedMesh.GetIndexCount(i) / 3; sum += n; parts[group.name.Split(' ')[0]] = parts.GetValueOrDefault(group.name.Split(' ')[0]) + n; }
         }
+        Debug.Log("DRAWN " + string.Join(", ", parts.OrderByDescending(p => p.Value).Select(p => $"{p.Key} {p.Value}")));
         return (int)sum;
     }
 

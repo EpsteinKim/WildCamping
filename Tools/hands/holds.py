@@ -26,6 +26,8 @@ JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None,FLY),butt=(bar(.0128,slope=.8,roll
  stick=(bar(.0085,slope=1.0,roll=(8,25),wrap=95,firm=True,along=1.1,top=-.25,close=150),None,dict(FLY,at=[1.0,LIES[1]-.004,LIES[2],0,10,LIES[5]],index=[-.1,60,90,50],middle=[0,68,95,50],ring=[0,74,95,48],little=[.05,78,85,44])),
  pinch=(Pinch(.0012,.006,(.22,-.914,-.342),(.074,.365,-.928),.6,('index',),(-90,)),(-.0278,-.075,.085)),
  # A reel's handle as people wind (with the side of the forefinger behind it, only a thumb was seen on it): the pad of the thumb against those of the first two fingers, the others curled below; the knob turns between them.
+ # The hook in a fish's mouth: as `pinch`, but the fingers less folded back under the hand, ring finger and little finger in the palm.
+ take=(Pinch(.0012,.006,(-.15,-.72,.68),(-.12,-.66,-.74),.6,('index',),(-90,),idle=((50,66),(64,76),(70,74))),(-.026,-.066,.104)),
  knob=(Pinch(.0101,.0115,(-.25,-.87,.42),(-.12,-.42,-.9),.6,('index','middle'),(-72,-108),idle=IDLE),(-.022,-.062,.085),dict(KNOB,index=[0,34,58,26],middle=[0,42,58,28])),
  flyknob=(Pinch(.0043,.008,(-.25,-.87,.42),(-.12,-.42,-.9),.6,('index','middle'),(-70,-110),idle=IDLE),(-.022,-.068,.08),KNOB))
 CLOSED=dict(at=[.45,.055,0,0,90,0],index=[0,88,111,68],middle=[0,88,111,68],ring=[0,88,111,66],little=[0,88,110,62],thumb=[.5,-1.1,20,50,30,0])

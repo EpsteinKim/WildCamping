@@ -67,8 +67,22 @@ float3 Unbent(float3 p)
     p.xy = mid + (p.xy - mid) / max(1 - _Bend.w, 0.5);
     return p;
 }
+float _Dim;       // how much less of fire and sun a fish held before the eye keeps, as the hand that holds it (1 - Bounce.Held); 0 elsewhere
+float _HeatProbe; // checks only (GrillCheck.Probe): 1 no colour, 2 no mirror either, 3 no light from round about either, 4 no coat, transmission or glow either
+// What a roast fish keeps of the light as the hand holding it does (Bounce): its colour turned down, so the light from round about it was lit
+// with stays; its gleam with it. And, for the checks only, what lights it taken away part by part.
+void Borne(inout SurfaceData surfaceData, inout BuiltinData builtinData)
+{
+    surfaceData.baseColor *= 1 - _Dim;
+    surfaceData.perceptualSmoothness *= saturate((0.85 - _Dim) / 0.85);
+    if (_HeatProbe > 0.5) surfaceData.baseColor = 0;
+    if (_HeatProbe > 1.5) { surfaceData.metallic = 1; surfaceData.specularColor = 0; } // no colour and all metal: no mirror at all
+    if (_HeatProbe > 2.5) builtinData.bakeDiffuseLighting = 0;
+    if (_HeatProbe > 3.5) { surfaceData.coatMask = 0; surfaceData.transmissionMask = 0; builtinData.emissiveColor = 0; }
+}
 #else
 float3 Unbent(float3 p) { return p; }
+void Borne(inout SurfaceData surfaceData, inout BuiltinData builtinData) { }
 #endif // back to the straight fish all the drawing is laid on
 #ifdef _BROTH
 // Broth: colour, and how far it hides the bottom. Boil: x 0 still to 1 rolling, y oil, z how far it was stirred round.
@@ -298,6 +312,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         surfaceData.baseColor = lerp(float3(0.74, 0.67, 0.53), meat, shred);
         surfaceData.perceptualSmoothness = lerp(0.35, 0.5, shred);
         surfaceData.metallic = 0;
+        Borne(surfaceData, builtinData);
         return;
     }
     #ifdef _DOUBLESIDED_ON
@@ -322,6 +337,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         surfaceData.geomNormalWS = surfaceData.normalWS;
         surfaceData.perceptualSmoothness = 0.55; // moist
         surfaceData.metallic = 0;
+        Borne(surfaceData, builtinData);
         return;
     }
     #endif
@@ -401,6 +417,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     done = lerp(done, lerp(skin * float3(0.48, 0.46, 0.44) + float3(0.08, 0.075, 0.065), dot(skin, 0.333) * 0.4 + float3(0.15, 0.14, 0.12), 0.8), whole);
     // Raw, a whole fish is wet bright silver, a little blue.
     float3 colour = lerp(lerp(skin, skin * float3(1.15, 1.22, 1.32) + float3(0.02, 0.025, 0.035), whole * (1 - onStoneEarly)), done, saturate(flank.y * 1.5)); // on the stone at noon, brightened, it burnt out to white paper
+    // On the stick the heat comes through from below: the skin seen goes dull, its pink and its wet shine fading, from a third of the side below on
+    // (by day the side seen stayed raw silver until the turn, and the cook could not see it coming).
+    float through = whole * (1 - onStoneEarly) * smoothstep(0.08, 0.5, under.y) * (1 - saturate(flank.y * 1.5));
+    colour = lerp(colour, lerp(colour, dot(colour, 0.333).xxx, 0.45) * 0.82, through);
     // Gold first, then deep brown where it is thin or has lain longest, then black.
     // A whole fish goes golden brown, not salmon: the gold laid over the skin's own light and dark, so spots and scales still show.
     float lum = dot(skin, 0.333);
@@ -428,7 +448,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // mouth, spots and scales drawn in the gold and the brown, for any species, by its maps alone.
     float own = dot(SAMPLE_TEXTURE2D(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy).rgb, 0.333) / max(0.02, dot(SAMPLE_TEXTURE2D_LOD(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy, 6).rgb, 0.333));
     colour *= lerp(1, clamp(pow(own, 1.3), 0.5, 1.5), whole * smoothstep(0.2, 0.6, max(brown, flank.y - 0.4)));
-    colour *= lerp(1, 0.28, whole * finny * smoothstep(0.2, 0.8, flank.y)); // the fins dry and brown first: early on the stick, something has begun // cooked fins dry thin and dark brown, as on the skewered fish of the photographs (at half, one still stood pale below a fish by night)
+    colour = lerp(colour, float3(0.2, 0.11, 0.04) * clamp(pow(own, 1.2), 0.5, 1.5), whole * finny * smoothstep(0.05, 0.45, flank.y) * 0.75); // fins and tail brown with the side below from a third on: what the cook sees change first
+    colour *= lerp(1, 0.5, whole * finny * smoothstep(0.4, 0.9, flank.y)); // the fins dry and brown first: early on the stick, something has begun // cooked fins dry thin and dark brown, as on the skewered fish of the photographs (at half, one still stood pale below a fish by night)
     // Blisters: small dark raised spots in the browning skin.
     float blister = whole * smoothstep(0.78, 0.86, Grain(p * _Low.w * 9 + 2)) * smoothstep(0.5, 0.9, brown);
     colour *= 1 - 0.45 * blister;
@@ -497,12 +518,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // only at the very edge, and that line climbs with the side below's own doneness (raw nothing, a quarter a fifth of the height, half two
     // fifths, at the turn the middle). Three zones without a cut, its front frayed by the skin's own scales, small drops of fat standing at it.
     float hotDone = saturate(under.y);
-    float reachUp = min(1, 0.15 + 0.7 * hotDone); // from both edges a third of the height by the turn (measured: by half it took the turn's flank to 0.65 of raw, not 0.75)
+    float reachUp = min(1, 0.3 + 0.5 * hotDone); // from both edges a third of the height by the turn (measured: by half it took the turn's flank to 0.65 of raw, not 0.75); seen from the first third on
     float lead = reachUp * 0.5 - min(fromLow, 2 - fromLow) + (own - 1) * 0.06 + (mottle - 0.5) * 0.04; // from both edges, the near one too (from the lowest alone it was out of sight)
     float climb = whole * (1 - onStone) * (1 - finny) * step(0.02, hotDone) * smoothstep(-0.04, 0.05, lead) * (1 - smoothstep(0.3, 0.7, flank.y)); // on the seen flank while it is not yet cooked itself (over a cooked one it laid milk on the scan's gold)
-    colour = lerp(colour, lerp(lum.xxx, skin, 0.45) * 1.05 + 0.025, climb * (1 - smoothstep(0.08, 0.28, lead)) * 0.85); // milky and dull, the newest
-    colour = lerp(colour, float3(0.40, 0.25, 0.095) * (0.8 + 0.4 * lum) * clamp(pow(own, 1.2), 0.5, 1.5), climb * smoothstep(0.08, 0.28, lead) * 0.85); // gold, lighter than the stone or the embers (at 0.30 the turn measured 0.63 of raw, asked 0.75)
-    colour = lerp(colour, float3(0.12, 0.06, 0.02) * clamp(pow(own, 1.2), 0.5, 1.5), climb * (1 - smoothstep(0.03, 0.14, fromLow)) * smoothstep(0.35, 0.75, hotDone) * 0.8); // brown only at the very edge
+    colour = lerp(colour, lerp(lum.xxx, skin, 0.3) * 0.85 + 0.02, climb * (1 - smoothstep(0.03, 0.12, lead)) * 0.85); // milky and dull, the newest: duller than the wet silver above it, or at a third it was not seen
+    colour = lerp(colour, float3(0.40, 0.25, 0.095) * (0.8 + 0.4 * lum) * clamp(pow(own, 1.2), 0.5, 1.5), climb * smoothstep(0.03, 0.12, lead) * 0.85); // gold, lighter than the stone or the embers (at 0.30 the turn measured 0.63 of raw, asked 0.75); from a hand's breadth behind the front
+    colour = lerp(colour, float3(0.12, 0.06, 0.02) * clamp(pow(own, 1.2), 0.5, 1.5), climb * (1 - smoothstep(0.03, 0.14, fromLow)) * smoothstep(0.2, 0.6, hotDone) * 0.8); // brown only at the very edge, from a third on
     float gill = whole * (1 - smoothstep(0.004, 0.012, abs(at.z - 0.8 - 0.03 * high))) * smoothstep(0.6, -0.2, abs(high)); // the gill cover's edge, across behind the head
     colour *= 1 - 0.55 * gill * smoothstep(0.4, 0.8, flank.y);
     // A cut piece of fish: raw it is deeper in colour and glassy, cooked it turns opaque and pale with its flakes and their lines still drawn,
@@ -578,7 +599,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // centres (0.968, 0.040) and (0.968, 0.110), radius 0.030, nothing else inside (make_fish.py).
     float2 eu = input.texCoord0.xy;
     float eyeR = min(distance(eu, float2(0.968, 0.040)), distance(eu, float2(0.968, 0.110)));
-    float eye = whole * (1 - shroom) * (1 - smoothstep(0.026, 0.030, eyeR)) * smoothstep(0.35, 0.75, max(flank.y, max(_Left.y, _Right.y)));
+    float eye = whole * (1 - shroom) * (1 - smoothstep(0.026, 0.030, eyeR)) * smoothstep(0.15, 0.55, max(flank.y, max(_Left.y, _Right.y))); // white from a third on: the heat is in the head before the side below is done
     colour = lerp(colour, lerp(float3(0.36, 0.35, 0.33) * (0.9 + 0.1 * mottle) * lerp(1, 0.55, smoothstep(0.018, 0.029, eyeR)), float3(0.16, 0.155, 0.15), 1 - smoothstep(0.009, 0.014, eyeR)), eye); // milky, its rim shaded where it sank in, a grey pupil (white it was a button)
     black *= 1 - 0.85 * eye;
     eyeMatt = eye;
@@ -586,7 +607,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // heat coming through, half as light as done (measured on the pictures, raw 1, turn 0.75, done 0.45, near burnt 0.22).
     float nearBurnt = whole * (1 - shroom) * smoothstep(1.05, 1.35, max(_Left.z, _Right.z));
     colour *= lerp(1, 0.56, whole * (1 - onStone) * (1 - eye) * smoothstep(0.6, 0.9, flank.y)); // done on the stick a shade darker (measured 0.52 of raw at 0.75, asked 0.45)
-    colour *= lerp(1, 0.15, nearBurnt * (1 - eye)); // at 0.25 it was 0.33 of raw by night on the stick, 0.24 by day on the stone
+    colour *= lerp(1, 0.1, nearBurnt * (1 - eye)); // at 0.25 it was 0.33 of raw by night on the stick, 0.24 by day on the stone; with its mirror at 0.008, at 0.15 still 0.26
     surfaceData.baseColor = lerp(colour, lerp(charred, float3(0.26, 0.25, 0.24), ash), black);
     surfaceData.baseColor *= lerp(1, lerp(0.45, 1, smoothstep(0, 0.25, lift)), wall);
     surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, surfaceData.geomNormalWS, 0.7 * fishCut * black)); // char is dull and even: the flesh's fine bumps under it sparkled like wet tar // the foot of its wall in the shadow where it lies on the stone: it sits, not floats
@@ -618,7 +639,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.25, 0.62, smoothstep(0.55, 0.75, blisters)) * (1 - 0.6 * nearBurnt), whole * smoothstep(0.5, 0.9, flank.y) * (1 - black)); // near burnt it dries dull (by night its gloss under the cone kept it as light as done)
     // Done, the skin glistens with fat where it turns away from the eye: by night that rim catches the fire and the fish stands off the dark stone.
     surfaceData.perceptualSmoothness = max(surfaceData.perceptualSmoothness, 0.74 * smoothstep(0.55, 0.85, edgeV) * whole * smoothstep(0.5, 0.9, flank.y) * (1 - black) * (1 - 0.5 * nearBurnt));
-    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.15, nearBurnt * 0.85); // near burnt the skin is dry and dull: by the flames its gloss kept it at a third of raw however dark its colour
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.05, nearBurnt); surfaceData.specularOcclusion *= 1 - 0.8 * nearBurnt; // near burnt the crust is dry and matt: by night its mirror of the flames was two thirds of all one saw of it (GrillCheck.ProbeNight: 0.13 of 0.20 with no colour at all)
+    surfaceData.perceptualSmoothness *= 1 - 0.35 * through * (1 - black); // its wet shine fading as the heat comes through
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.12, eyeMatt); // the cooked eye is matt: glossy it was a button
     surfaceData.metallic *= 1 - eyeMatt;
     surfaceData.metallic *= 1 - saturate(flank.y * 2);
@@ -646,5 +668,15 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     builtinData.bakeDiffuseLighting *= min(surfaceData.baseColor / max(skin, 0.02), 3); // at most three times: over the black pupil the cooked eye's sky light came out forty times, a lamp by night
     // A little cool light of the night sky on its upper side, so that by the fire raw silver stays cooler than golden brown.
     builtinData.bakeDiffuseLighting += whole * surfaceData.baseColor * float3(0.45, 0.58, 1.0) * 0.1 * saturate(surfaceData.normalWS.y * 0.6 + 0.4) / GetCurrentExposureMultiplier();
+    // A crust about to burn is dry and porous: it mirrors the flames less than any smooth skin (F0 0.04 at least in the metallic way). By night
+    // two thirds of what one saw of it was that mirror, however dull (GrillCheck.ProbeNight), so its mirror is given as a colour of its own.
+    if (nearBurnt > 0.001)
+    {
+        float3 mirror = lerp(0.04, surfaceData.baseColor, surfaceData.metallic);
+        surfaceData.baseColor *= 1 - surfaceData.metallic;
+        surfaceData.specularColor = lerp(mirror, 0.004, nearBurnt);
+        surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR;
+    }
+    Borne(surfaceData, builtinData);
 #endif
 }

@@ -197,6 +197,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float rough = lerp(0.06, 0.85, smoothstep(0.15, 0.8, quick)) + 0.5 * broken; // a glide is nearly smooth, a riffle ruffled
     float shallow = pool ? 0 : saturate(input.color.a * 2 - 1); // the lower half of alpha is how it ends (StreamBuilder.Water)
     rough = max(rough, 0.6 * shallow); // a hand deep over pebbles even slow water shivers: smooth, it was glass laid on a floor
+    rough *= lerp(1, 0.4, saturate(_Rain.x * 2) * smoothstep(1.4, 0.6, speed)); // rain beats small waves down, and on slow water the rings of its drops are what one sees
 #endif
 #ifndef WARM
     if (pool) rough = max(rough, 0.6 * smoothstep(9.5, 3, input.texCoord0.y)); // what lands there keeps half the pool in a chop, and breaks up the fall's picture in it
@@ -233,7 +234,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #ifndef WARM
     // No ripple turns away from the eye further than the water it lies on: the backs of small waves mirrored the white horizon whole, as scraps of paper.
     float turned = dot(n, V);
-    normal = normalize(normal + V * max(0, (turned < 0 ? 0.6 : min(0.15, turned)) - dot(normal, V))); // below 0: seen from beneath, where it comes up again at the foot of a boulder (StreamBuilder.Held)
+    normal = normalize(normal + V * max(0, (turned < 0 ? 0.6 : min(0.15, turned)) - dot(normal, V))); // below 0: seen from beneath, where it comes up again at the foot of a boulder
 #endif
 
 #if SHADERPASS == SHADERPASS_FORWARD || SHADERPASS == SHADERPASS_TRANSPARENT_DEPTH_PREPASS
@@ -303,7 +304,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Down with the light and up again to the eye, which water bends steeply: along the straight look a hand's depth was dyed like two metres.
     // From photographs of granite brooks: red goes first, and what leaves give to the water takes the blue, so it is clear to the knee and bottle green in the plunge pool, never turquoise.
     float dyed = deep * (1 + 1 / sqrt(1 - (1 - V.y * V.y) / 1.77));
-    float3 clear = exp(-dyed * (float3(0.33, 0.15, 0.21) + silt * float3(2.3, 2.9, 4))), depths = lerp(float3(0.013, 0.02, 0.013), float3(0.1, 0.07, 0.035), saturate(_Brook.w * 1.4));
+    float3 clear = exp(-dyed * (float3(0.33, 0.15, 0.21) + silt * float3(2.3, 2.9, 4))), depths = lerp(float3(0.013, 0.02, 0.013), float3(0.062, 0.052, 0.027), saturate(_Brook.w * 1.4));
 #endif
 
     // Foam: strings and patches torn from what breaks, and a thin seam where quick water meets a stone.
@@ -398,12 +399,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #ifdef WARM
     float air = 0.16 * broken; // bubbles under the surface
 #else
-    float air = 0.16 * saturate(pool ? broken : broken * 1.5 - 0.4); // where it hardly breaks they lay on the bed as a grey veil
+    float air = 0.16 * saturate(pool ? broken : broken * 1.5 - 0.4) * (1 - 0.7 * saturate(_Brook.w)); // silt hides them; where it hardly breaks they lay on the bed as a grey veil
 #endif
 #ifdef WARM
     const float3 bubbly = float3(0.35, 0.55, 0.55);
 #else
-    const float3 bubbly = float3(0.42, 0.5, 0.45);
+    float3 bubbly = lerp(float3(0.42, 0.5, 0.45), float3(0.36, 0.3, 0.2), saturate(_Brook.w * 1.4)); // the silt of a spate dyes them
 #endif
 
 #ifdef WARM
@@ -416,7 +417,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
     float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normal, V)), 5);
     // Thin foam lets the water's colour through, only heaped foam is white.
-    surfaceData.baseColor = lerp(depths * (1 - clear) + air * bubbly, lerp(lerp(bubbly * 0.6, float3(0.13, 0.1, 0.06), saturate(_Brook.w * 1.4)), float3(0.67, 0.65, 0.61) * lerp(1, float3(0.9, 0.82, 0.7), saturate(_Brook.w)), thick), max(foam, rim)); // the silt of a spate dyes its foam too; // a little warm: pure white, under the blue sky of the shade it was blue beside the brown stones
+    surfaceData.baseColor = lerp(depths * (1 - clear) + air * bubbly, lerp(bubbly * 0.6, float3(0.67, 0.65, 0.61) * lerp(1, float3(0.9, 0.82, 0.7), saturate(_Brook.w)), thick), max(foam, rim)); // the silt of a spate dyes its foam too; // a little warm: pure white, under the blue sky of the shade it was blue beside the brown stones
 #ifdef WARM
     float upper = 0;
 #else
@@ -430,7 +431,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
     surfaceData.specularOcclusion = 1 - matt * 0.8;
 #ifndef WARM
-    surfaceData.specularOcclusion *= lerp(1, lerp(0.2, 1, smoothstep(0.15, 0.75, sky)), beaten);
+    surfaceData.specularOcclusion *= lerp(1, lerp(0.06, 0.7, smoothstep(0.3, 0.9, sky)), beaten); // a flood under cloud is a dull brown, darker than the shingle: with more of the sky on it it was milk tea (that share alone, taken away, showed it). What tilts to the sky keeps it: the rings of the drops
 #endif
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.35, matt);
     surfaceData.normalWS = normalize(lerp(normal, lumps, foam) + float3(0, 0.8 * drops * foam, 0)); // what falls is lit through: by its slope alone half of it lay in flat grey shade, with edges

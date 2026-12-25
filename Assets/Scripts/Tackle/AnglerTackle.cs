@@ -261,7 +261,8 @@ public partial class Angler
     // The pull begins right behind the rod hand's forefinger, where the line runs over it (hands): fixed in the eye's space the left hand began
     // at the very bottom edge of the view, and the line could end in the air. Not while the rod hand is up in the cast: the left hand stays
     // low by the waist to haul, where it went up with the forefinger and filled the view.
-    public Vector3 LineHand => eye.TransformPoint(Vector3.Lerp(new(-0.12f, -0.38f, 0.34f), Vector3.Lerp(Vector3.Lerp(new(-0.075f, -0.26f, 0.47f), eye.InverseTransformPoint(Forefinger()) + new Vector3(-0.03f, -0.03f, -0.05f), atFinger), new(-0.2f, -0.36f, 0.3f), Drawn) + new Vector3(-0.03f, -0.17f, -0.08f) * Haul, Mathf.SmoothStep(0, 1, atLine)));
+    // It pulls level across to the left: down to the hip it was out of the view after a tenth of a second, and one saw nobody draw the line.
+    public Vector3 LineHand => eye.TransformPoint(Vector3.Lerp(new(-0.12f, -0.38f, 0.34f), Vector3.Lerp(Vector3.Lerp(new(-0.075f, -0.26f, 0.47f), eye.InverseTransformPoint(Forefinger()) + new Vector3(-0.035f, 0.004f, -0.02f), atFinger), new(-0.21f, -0.225f, 0.45f), Drawn) + new Vector3(-0.03f, -0.17f, -0.08f) * Haul, Mathf.SmoothStep(0, 1, atLine)));
     float atLine, atFinger; // atFinger only while it strips: in a cast it would go along with the rod hand and lie over it
     /// The haul as it is seen, 0 to 1: with each stroke the line hand pulls down towards the hip and drifts back up to the rod as the loop goes out. Only the hand: the line's own speed is FlyLine's.
     float Haul => hauled is > 0 and < 0.8f ? (hauled < 0.16f ? Mathf.SmoothStep(0, 1, hauled / 0.16f) : Mathf.SmoothStep(1, 0, (hauled - 0.16f) / 0.64f)) : 0;
@@ -754,6 +755,7 @@ public partial class Angler
             var along = Sim.Line[1] - Sim.Line[0]; along.y = 0;
             along = along.sqrMagnitude > 1e-4f ? along.normalized : transform.forward;
             takeWay = (along * 0.5f + Vector3.Cross(Vector3.up, along) * (Random.value < 0.5f ? 0.6f : -0.6f) + Vector3.down * 0.65f).normalized;
+            chase.Away = new Vector3(takeWay.x, 0, takeWay.z).normalized; // the fish goes where it pulls the rod
             bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 6;
             Did?.Invoke(TackleSound.Take, lure.position);
             if (jigging) Hint.Say("툭! 왼쪽 버튼으로 채세요"); // jigged, the take comes on the fall: a tick through the rod
@@ -1315,11 +1317,12 @@ public partial class Angler
         // With the sun: high, it gives back much; low and at 19:30, little, as bright as the pale pebbles, found but not a glowing wire.
         float sunUp = life && life.Sunward != Vector3.zero ? Mathf.Clamp01(life.Sunward.y / 0.4f) : 0;
         float lit = sunUp * sunUp * Weather.Now.Sun;
-        if (Mathf.Abs(lit - flyLit) > 0.01f)
+        float by = lit - Day.Moonlit; // sun or moon, never both
+        if (Mathf.Abs(by - flyLit) > 0.01f)
         {
-            flyLit = lit;
-            // Matt and as dark at dusk as all else: only what the sky gives, no glow of its own (at 0.06 to 0.55 it glowed in the dusk as if lit from inside).
-            foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0, 0.12f, lit));
+            flyLit = by;
+            // Matt and as dark at dusk as all else: only what the sky gives, no glow of its own (at 0.06 to 0.55 it glowed in the dusk as if lit from inside). A little by a full moon, against which it was a dark hair on dark water.
+            foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.04f * Day.Moonlit, 0.05f, lit));
             // Dyed pale, it still stood out at 19:30 as the brightest thing about: darker with the light, as the pale pebbles are.
             foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_BaseColor", lineYellow * Mathf.Lerp(0.75f, 1, Mathf.Sqrt(sunUp))); // at 0.4 and no light of its own it was gone at 19:30
         }
@@ -1363,8 +1366,8 @@ public partial class Angler
     }
 
     readonly Vector3[] drawn = new Vector3[FlyLine.Room];
-    float flyLit = -1; // the light the fly line was last given
-    static readonly Color lineYellow = new(0.84f, 0.84f, 0.62f); // pale cream-olive, as WF floating lines are; at (0.95, 0.95, 0.3) it was a yellow rope
+    float flyLit = -9; // the light the fly line was last given
+    static readonly Color lineYellow = new(0.68f, 0.66f, 0.48f); // pale cream-olive, as WF floating lines are; at (0.95, 0.95, 0.3) a yellow rope, at (0.84, 0.84, 0.62) a white one brighter than the foam beside it (leader-0900)
 
 
     /// Under the rod hand's forefinger, where the line is held against the cork: the finger's middle joint, a little towards the blank. Where

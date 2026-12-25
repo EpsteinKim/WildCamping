@@ -96,6 +96,9 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
         clip(builtinData.opacity - lerp(1, _AlphaCutoff, smoothstep(0.1, 0.32, faces)));
     }
 #endif
+#ifdef STANDS_IN_WATER
+    surfaceData.transmissionMask *= lerp(0.1, 1, SkyShare()); // reeds with the full moon behind them shone like a white wall across the lake
+#endif
     float foot = 0;
     if (ON_THE_FLOOR) // _SOFT_PLANT is known to the vertex stage alone
     {

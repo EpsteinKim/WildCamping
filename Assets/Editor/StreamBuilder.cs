@@ -693,7 +693,7 @@ public static class StreamBuilder
                 {
                     // The rubble lies as it has rolled, down into the pool too: as a wall it was hung with a picture of pebbles.
                     float past = (place - j) * 0.5f, heap = stands[j] + 0.04f + (past <= 0 ? 0.35f : -0.55f) * past - 0.95f * Mathf.Max(0, -0.1f - out_) + 0.16f * Mathf.Clamp(out_, 0, 1.3f) - 0.5f * Mathf.Max(0, out_ - 1.3f) + (Noise(p.x / 0.4f, p.y / 0.4f + 30) - 0.5f) * 0.12f;
-                    y = Mathf.Max(y, Mathf.Max(heap, stands[j] - (past <= 0 ? 0.1f - 0.35f * past : 0.16f + 2.2f * past)));
+                    y = Mathf.Max(y, Mathf.Max(heap, stands[j] - (past <= 0 ? 0.18f - 0.35f * past : 0.16f + 2.2f * past)));
                     shore = Mathf.Max(shore, Mathf.Min(stands[j], heap));
                     spray = Mathf.Max(spray, Ease(-0.3f, 0, past) * Ease(1.5f, 0.6f, past) * Ease(0.5f, 0, out_));
                 }
@@ -736,7 +736,7 @@ public static class StreamBuilder
                 float out_ = Mathf.Abs(off) - k.half, at = Mathf.Lerp(Along(run, row, off), row, Ease(0.5f, 1.5f, out_));
                 var on = Between(run, at);
                 var p = spots[a] = on.at + Across(on) * off;
-                float level = Ragged(run, at, off).level, y = Gravel(run, at, off, p, out float shore, out float spray), wet = level - y, land = Y(p);
+                float level = Ragged(run, at, off).level, y = Gravel(run, at, off, p, out float shore, out float spray), wet = Mathf.Min(level - y, 0.12f - 0.4f * (out_ - 0.25f)), land = Y(p); // behind its bank the ground may lie lower than the pool, but not under water
                 // Over the bank it lies on the land like a cloth, and thins out; out over the hollow there is no land.
                 bool hangs = land < y - 1.5f;
                 y = Mathf.Lerp(y, hangs ? y - 0.9f : land + over, Ease(0.9f, 1.8f, out_));
@@ -762,7 +762,7 @@ public static class StreamBuilder
                 float tone = Noise(p.x / 1.9f + 40, p.y / 1.9f);
                 // Silt settles where the current slackens: along the banks of a glide and behind the stones, where the trout lie.
                 float slack = Ease(0.42f, 0.14f, Brook.Pace(run, k, off, p)) * Ease(0.1f, 0.3f, wet);
-                if (run == Brook.Down && !coarse && Mathf.Abs(off) < k.half + 0.1f && StreamBuilder.rows.Any(j => row >= j && row < j + 0.8f)) tone = -0.9f; // what the falls come down over is black with wet
+                if (run == Brook.Down && !coarse && Mathf.Abs(off) < k.half + 0.1f && StreamBuilder.rows.Any(j => row >= j && row < j + 0.8f)) (tone, wet, sprays[a]) = (-0.9f, 0, 1); // what the falls come down over is black with wet
                 s.colours.Add(new Color(Mathf.LerpUnclamped(0.36f, 0.62f, tone), thin, Mathf.Max(0.5f * sprays[a], Damp(wet, 0.12f + 0.3f * Noise(p.x / 0.8f + 20, p.y / 0.8f))), wet > 0 ? slack : Ease(-0.02f, -0.25f, wet) * 0.9f)); // the shader breaks the moss up
             }
             rows++;
@@ -944,7 +944,7 @@ public static class StreamBuilder
                 }
                 if (every < 1) hump += Mathf.Clamp(waves, -0.11f, 0.17f) * calm; // a coarser mesh would make lumps of them
                 float held = every <= 1 ? Held(run, place, off, held_, p, k.along) * Ease(k.half + 0.1f, k.half - 0.4f, Mathf.Abs(off)) : 0, // no stone stands at the very bank: there one point left up between two let down was a sharp sail
-                     y = here.level + Mathf.Clamp(hump, -0.14f, 0.2f) * mid + (lower ? 0.012f : 0) - 0.35f * held;
+                     y = here.level + Mathf.Clamp(hump, pools ? -0.04f : -0.14f, pools ? 0.1f : 0.2f) * mid + (lower ? 0.012f : 0) - 0.35f * held;
                 if (falls > 0 && !pools)
                 {
                     // The ground is too coarse for the steps and stands above the water at their foot, and its pebbles hung in the white like rubbish: there the water runs over it.
@@ -1354,7 +1354,7 @@ public static class StreamBuilder
                     var q = Between(Brook.Down, cascade ? Along(Brook.Down, i, off) : Mathf.Max(0, 2 * i + at - place));
                     var p = q.at + Across(q) * off + q.along * R(-0.2f, 0.25f);
                     if (holds.Any(h => (h - p).magnitude < own * 0.5f + 0.3f)) continue;
-                    float laid = Block(p, own * 1.12f, up + (Mathf.Abs(off) > k.half * 0.8f ? R(0.05f, 0.15f) : own > 0.8f ? R(0.1f, cascade ? 0.28f : 0.36f) : R(0.04f, 0.2f)), Mathf.Lerp(down, up, cascade ? 0.15f : 0.4f), q.along, wedged: cascade, soaked: 0.4f + 1.4f * Mathf.Max(0, up - down)); // to where the water comes over; its back stays dry
+                    float laid = Block(p, own * 1.12f, up + (Mathf.Abs(off) > k.half * 0.8f ? R(0.05f, 0.15f) : own > 0.8f ? R(cascade ? 0.18f : 0.1f, cascade ? 0.42f : 0.36f) : R(cascade ? 0.12f : 0.04f, cascade ? 0.3f : 0.2f)), Mathf.Lerp(down, up, cascade ? 0.15f : 0.4f), q.along, wedged: cascade, soaked: 0.4f + 1.4f * Mathf.Max(0, up - down)); // to where the water comes over; its back stays dry
                     if (laid > 0) great.Add((p, laid));
                     if (cascade)
                         foreach (var (many, least, most) in new[] { (1, 0.4f, 0.6f), (2, 0.22f, 0.36f), (3, 0.11f, 0.2f) })

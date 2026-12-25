@@ -40,23 +40,38 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Drench(wet, 1 - saturate(grey * 2), surfaceData);
     surfaceData.specularOcclusion = lerp(1, 0.4, wet) * film * lay.g;
     surfaceData.ambientOcclusion *= lay.g; // pebbles shade each other from the sky: soaked gravel in the shade of the wall shone lilac
-    // Pebbles do not lie on a bank steeper than they roll: there it is dark earth. As gravel it was wallpaper, drawn out into streaks.
+    // Pebbles do not lie on a bank steeper than they roll: there single stones stick in dark earth, laid on from the side. As gravel it was wallpaper, drawn out into streaks.
     float3 lean = normalize(input.tangentToWorld[2]);
-    float bare = gravel ? smoothstep(0.84, 0.72, lean.y + (cushions - 0.5) * 0.16) : 0;
-    surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.04, 0.03, 0.02) * (0.35 + 1.3 * cushions) * lerp(1, 0.55, wet), bare * 0.95);
-    surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, lean, bare));
-    surfaceData.ambientOcclusion = lerp(surfaceData.ambientOcclusion, 0.8, bare);
-    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.15, 0.5, wet), bare);
+    float bare = 0;
+    UNITY_BRANCH if (gravel)
+    {
+        float3 facet = normalize(cross(ddy(posInput.positionWS), ddx(posInput.positionWS))); // the points at a lip lean only half as far as its face
+        bare = smoothstep(0.86, 0.74, min(lean.y, abs(facet.y) + 0.06) + (cushions - 0.5) * 0.16);
+        float by = smoothstep(0.35, 0.65, abs(lean.x) / (abs(lean.x) + abs(lean.z) + 1e-4));
+        float2 one = float2(p.x, p.y * 1.1) / 2.6 * _BaseColorMap_ST.xy, two = float2(p.z, p.y * 1.1) / 2.6 * _BaseColorMap_ST.xy + 0.37;
+        float4 onX = ddx(float4(one, two)), onY = ddy(float4(one, two));
+        UNITY_BRANCH if (bare > 0)
+        {
+            float3 stone = lerp(SAMPLE_TEXTURE2D_GRAD(_BaseColorMap, sampler_BaseColorMap, one, onX.xy, onY.xy).rgb, SAMPLE_TEXTURE2D_GRAD(_BaseColorMap, sampler_BaseColorMap, two, onX.zw, onY.zw).rgb, by);
+            float high = lerp(SAMPLE_TEXTURE2D_GRAD(_HeightMap, sampler_BaseColorMap, one, onX.xy, onY.xy).b, SAMPLE_TEXTURE2D_GRAD(_HeightMap, sampler_BaseColorMap, two, onX.zw, onY.zw).b, by);
+            float sticks = smoothstep(0.5, 0.62, high + (cushions - 0.5) * 0.5);
+            float3 earth = lerp(float3(0.026, 0.019, 0.012), float3(0.02, 0.026, 0.008), smoothstep(0.5, 0.62, cushions)) * (0.3 + 1.4 * high);
+            surfaceData.baseColor = lerp(surfaceData.baseColor, lerp(earth, stone * 0.4 * (0.4 + high), sticks) * saturate(input.color.r * 2.4) * lerp(1, 0.5, wet), bare);
+            surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, lean, bare));
+            surfaceData.ambientOcclusion = lerp(surfaceData.ambientOcclusion, 0.35 + 0.65 * high, bare);
+            surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.1, 0.5, wet), bare);
+        }
+    }
     // Under water no film of it shines or swallows light a second time. Where the current slackens silt fills the gaps, then covers the smaller stones.
     UNITY_BRANCH if (under > 0)
     {
         surfaceData.baseColor *= lerp(1, 1.15, under);
         // Brown algae coat what is always wet: bare, a dark block under water was a black hole that mirrored the sky.
-        surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.12, 0.1, 0.062) * (0.55 + 0.9 * cushions), smoothstep(0.09, 0.02, dot(surfaceData.baseColor, 0.333)) * 0.8 * saturate(under * 4));
+        surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.12, 0.1, 0.062) * (0.55 + 0.9 * cushions), smoothstep(0.09, 0.02, dot(surfaceData.baseColor, 0.333)) * 0.8 * saturate(under * 4) * (1 - bare));
         surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.1, saturate(under * 6));
         // It rises between the pebbles and their tops stay out the longest: laid on stones and gaps alike it ended in the brook like a sheet of paper, along a line of the mesh.
         float drift = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, lie.yx * 0.37 + 0.4).z - 0.5 + (cushions - 0.5) * 0.8;
-        float silt = smoothstep(-0.1, 0.16, input.color.a * 1.15 - 0.3 + drift * 1.5 - lay.b) * under;
+        float silt = smoothstep(-0.1, 0.16, input.color.a * 1.15 - 0.3 + drift * 1.5 - lay.b) * under * (1 - bare); // nor does any settle on a steep side
         surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.17, 0.145, 0.1) * (0.6 + 0.8 * cushions), silt * 0.85);
         surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, normalize(input.tangentToWorld[2]), silt * 0.8));
     }

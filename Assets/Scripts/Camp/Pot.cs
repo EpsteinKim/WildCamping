@@ -139,7 +139,7 @@ public class Pot : MonoBehaviour
         if (height != HookHeight)
         {
             height = Mathf.MoveTowards(height, HookHeight, dt * 0.3f);
-            hanger.localPosition = new Vector3(0, height, 0.024f);
+            hanger.localPosition = new Vector3(0, height, 0);
         }
         moving = Mathf.Min(1, moving + dt / 0.7f);
         Place();

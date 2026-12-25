@@ -76,6 +76,7 @@ public static class NightCheck
         angler.TakeUp(way, true);
         var line = (FlyLine)typeof(Angler).GetField("cast", Own).GetValue(angler);
         void Wait(float seconds) { for (float t = 0; t < seconds; t += Dt) { angler.Tick(Dt); hands.Draw(Dt); } }
+        Wait(2.5f); // the rod taken up, or the first fly falls at one's feet
         foreach (bool full in new[] { true, false })
             foreach (int hour in new[] { 21, 25 })
             {

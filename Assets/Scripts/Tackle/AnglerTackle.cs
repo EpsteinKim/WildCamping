@@ -1315,11 +1315,12 @@ public partial class Angler
         // With the sun: high, it gives back much; low and at 19:30, little, as bright as the pale pebbles, found but not a glowing wire.
         float sunUp = life && life.Sunward != Vector3.zero ? Mathf.Clamp01(life.Sunward.y / 0.4f) : 0;
         float lit = sunUp * sunUp * Weather.Now.Sun;
-        if (Mathf.Abs(lit - flyLit) > 0.01f)
+        float by = lit - Day.Moonlit; // sun or moon, never both
+        if (Mathf.Abs(by - flyLit) > 0.01f)
         {
-            flyLit = lit;
-            // Matt and as dark at dusk as all else: only what the sky gives, no glow of its own (at 0.06 to 0.55 it glowed in the dusk as if lit from inside).
-            foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0, 0.12f, lit));
+            flyLit = by;
+            // Matt and as dark at dusk as all else: only what the sky gives, no glow of its own (at 0.06 to 0.55 it glowed in the dusk as if lit from inside). A little by a full moon, against which it was a dark hair on dark water.
+            foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.04f * Day.Moonlit, 0.12f, lit));
             // Dyed pale, it still stood out at 19:30 as the brightest thing about: darker with the light, as the pale pebbles are.
             foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_BaseColor", lineYellow * Mathf.Lerp(0.75f, 1, Mathf.Sqrt(sunUp))); // at 0.4 and no light of its own it was gone at 19:30
         }
@@ -1363,7 +1364,7 @@ public partial class Angler
     }
 
     readonly Vector3[] drawn = new Vector3[FlyLine.Room];
-    float flyLit = -1; // the light the fly line was last given
+    float flyLit = -9; // the light the fly line was last given
     static readonly Color lineYellow = new(0.84f, 0.84f, 0.62f); // pale cream-olive, as WF floating lines are; at (0.95, 0.95, 0.3) it was a yellow rope
 
 

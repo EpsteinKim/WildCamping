@@ -1260,9 +1260,11 @@ public partial class Angler : MonoBehaviour
         bodyGlow.SetColor("_EmissiveColor", new Color(1, 0.16f, 0.02f) * Mathf.Lerp(0.08f, 0.45f, day));
         // Clear mono in the air gives back the sky's light along its length: a pale thread, not the dark hair it was against the sky.
         // The pale wing of the dry fly is what is seen of it far out: it gives back the sky's light, as white hackle does.
-        if (wingLook) { wingLook.SetColor("_EmissiveColor", new Color(0.9f, 0.9f, 0.88f) * Mathf.Lerp(0.02f, 0.35f, day)); }
+        // By a full moon both give back three times as much, as the water round them does: orange on its haze, the yarn was lost beside the moon's road.
+        float moon = 1 + 2 * Day.Moonlit;
+        if (wingLook) { wingLook.SetColor("_EmissiveColor", new Color(0.9f, 0.9f, 0.88f) * Mathf.Lerp(0.02f * moon, 0.35f, day)); }
         // The yarn gives back what sky there is, a little more at dusk than the water does, so it is found there too.
-        if (postLook) postLook.SetColor("_EmissiveColor", PostColour * Mathf.Lerp(0.04f, 0.3f, day));
+        if (postLook) postLook.SetColor("_EmissiveColor", PostColour * Mathf.Lerp(0.04f * moon, 0.3f, day));
         // With the sun, as the fly line: high, the sky's light along it; low, at 19:30, hardly any, or it stood out as a white glowing wire before
         // the pale pebbles (4986457a, 19:30).
         float sunUp = life && life.Sunward != Vector3.zero ? Mathf.Clamp01(life.Sunward.y / 0.4f) : 0;

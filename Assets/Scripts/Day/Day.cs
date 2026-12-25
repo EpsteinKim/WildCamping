@@ -68,6 +68,8 @@ public class Day : MonoBehaviour
     public static float Twilight { get; private set; }
     /// The share of the raised light of the sky that is left under trees, as trunks and leaves have it (Crowded in SkyShare.hlsl); 1 by day but for noon.
     public static float SkyInWood { get; private set; } = 1;
+    /// 0 to 1: how far a full moon lights the ground, for what must stand out on water that it lights as well.
+    public static float Moonlit { get; private set; }
     ShadowsMidtonesHighlights deep;
     CloudLayer veil;
     HDAdditionalLightData sunMore, moonMore;
@@ -148,6 +150,7 @@ public class Day : MonoBehaviour
         moonMore.lightDimmer = moonMore.volumetricDimmer = weather.Sun;
         // The raised light of the sky (Raise) drowned every shadow, and the night of the full moon looked like that of the new: on photographs its shadows are as sharp as the sun's. The sky grows brighter with it, by less than twice; Moon.Light stays, for fish see by it.
         float moonlit = Ease(0.5f, 1, lit) * Ease(3, 20, Altitude(toMoon)) * weather.Sun;
+        Moonlit = moonlit * Ease(0, -12, height);
         moonMore.lightDimmer *= 1 + 2 * moonlit;
         // A low sun goes through closed cloud the long way and does not come out: a mountain side burned orange under a grey sky.
         float through = sunMore.lightDimmer = weather.Shine * (1 - 0.98f * Ease(25, 6, height) * Ease(0.3f, 0.7f, weather.Cloud));

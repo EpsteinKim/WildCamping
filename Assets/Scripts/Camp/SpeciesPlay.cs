@@ -191,7 +191,7 @@ public static partial class CampLifePlay
             }
             bool fightShot = false, followShot = false, told = true;
             var wait = typeof(Angler).GetField("wait", BindingFlags.NonPublic | BindingFlags.Instance);
-            float far = new Vector2(stand.x - target.x, stand.z - target.z).magnitude, hold = s.model is "masu" or "eel" ? 0.05f : Mathf.Clamp(far * 0.045f - 0.2f, 0.14f, 1.1f), since = 0, took = 0, strike = 0, highest = -9, lowest = 9, rest = 0, hooked = 0;
+            float far = new Vector2(stand.x - target.x, stand.z - target.z).magnitude, hold = s.model is "masu" or "eel" ? 0.05f : Mathf.Clamp(far * 0.045f - 0.2f, 0.14f, 1.7f), since = 0, took = 0, strike = 0, highest = -9, lowest = 9, rest = 0, hooked = 0;
             // Why nothing bit, before the line is wound in.
             void Why()
             {
@@ -221,7 +221,7 @@ public static partial class CampLifePlay
                     var f = angler.Sim.FloatPosition;
                     float went = new Vector2(f.x - player.transform.position.x, f.z - player.transform.position.z).magnitude;
                     Log($"  cast {++casts}, held {hold:0.00} s, went {went:0.0} m, ground {f.y - Ground(f):0.0} m below the float, \"{angler.Note}\"");
-                    if (s.model is not ("masu" or "eel")) hold = Mathf.Clamp(hold + (far - went) * 0.04f, 0.14f, 1.1f);
+                    if (s.model is not ("masu" or "eel")) hold = Mathf.Clamp(hold + (far - went) * 0.04f, 0.14f, 1.7f);
                     since = Time.time;
                     told = false;
                     if (shoal != null && angler.Sim.Fish == FishState.None) { if (went > 9) Gather(f); else since -= 40; } // too short: wound in at once

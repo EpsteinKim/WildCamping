@@ -336,7 +336,7 @@ public static partial class TacklePlay
             yield return Wait(1.5f);
             Expect(angler.Bait == Food.Worm && angler.enabled, "worm on the hook");
             yield return Shot("bait-ready");
-            angler.Hold = true; yield return Wait(1.1f); angler.Hold = false; yield return Wait(4);
+            angler.Hold = true; yield return Wait(1.7f); angler.Hold = false; yield return Wait(4);
             typeof(Angler).GetField("wait", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(angler, 0.5f);
             for (int tries = 0; tries < 4 && angler.Sim.Fish != FishState.Hooked; tries++)
             {
@@ -408,7 +408,7 @@ public static partial class TacklePlay
             }
             for (int tries = 0; tries < 6 && angler.Sim.Fish != FishState.Hooked; tries++)
             {
-                angler.Hold = true; yield return Wait(1.1f); angler.Hold = false;
+                angler.Hold = true; yield return Wait(1.7f); angler.Hold = false;
                 yield return Wait(0.5f); if (tries == 0) yield return Shot("lure-10-flight");
                 yield return Wait(6);
                 var at = angler.Sim.FloatPosition;

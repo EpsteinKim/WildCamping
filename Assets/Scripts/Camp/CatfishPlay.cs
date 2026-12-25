@@ -40,7 +40,7 @@ public static partial class CampLifePlay
                 }
                 if (sim.Fish == FishState.None && sim.LineLength < 1.2f)
                 {
-                    angler.Reel = false; angler.Hold = true; yield return Wait(1.1f); angler.Hold = false; yield return Wait(5);
+                    angler.Reel = false; angler.Hold = true; yield return Wait(1.7f); angler.Hold = false; yield return Wait(5);
                     if (pictures) { pictures = false; Time.timeScale = 1; yield return Big("cat-0-waiting"); yield return Float("cat-0-float"); }
                     continue;
                 }

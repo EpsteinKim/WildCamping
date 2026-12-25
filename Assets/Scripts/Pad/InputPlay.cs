@@ -977,7 +977,7 @@ public static class InputPlay
             bool followed = false;
             for (int cast = 1; cast <= 4 && angler.Sim.Fish != FishState.Hooked; cast++)
             {
-                Set(MouseButton.Left, true); yield return Wait(1.1f); Set(MouseButton.Left, false);
+                Set(MouseButton.Left, true); yield return Wait(1.7f); Set(MouseButton.Left, false);
                 yield return Wait(4);
                 Log($"cast {cast}: line {angler.Sim.LineLength:0.0} m, \"{angler.Note}\"");
                 if (cast == 1)

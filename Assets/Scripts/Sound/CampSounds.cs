@@ -30,14 +30,14 @@ public class CampSounds : MonoBehaviour
     {
         fire.Ignited += Ignited; fire.Dripped += Dripped; fire.LogLanded += LogLanded; fire.WentOut += WentOut; fire.Crackle += Crackle;
         camper.TookLog += TookLog; camper.Turned += Turned; camper.Sizzle += Sizzle; camper.Bit += Bit; camper.Sat += Sat;
-        if (camper.TryGetComponent(out Matches matches)) matches.Struck += Struck;
+        if (camper && camper.TryGetComponent(out Matches matches)) matches.Struck += Struck;
     }
 
     void OnDisable()
     {
         fire.Ignited -= Ignited; fire.Dripped -= Dripped; fire.LogLanded -= LogLanded; fire.WentOut -= WentOut; fire.Crackle -= Crackle;
         camper.TookLog -= TookLog; camper.Turned -= Turned; camper.Sizzle -= Sizzle; camper.Bit -= Bit; camper.Sat -= Sat;
-        if (camper.TryGetComponent(out Matches matches)) matches.Struck -= Struck;
+        if (camper && camper.TryGetComponent(out Matches matches)) matches.Struck -= Struck;
     }
 
     float struck = -9;

@@ -478,7 +478,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float ringReach = lerp(0.55, 0.94, saturate(max(under.y, flank.y * downSide) / 0.75));
     ready = max(ready, onStone * whole * (1 - finny) * step(0.02, band) * smoothstep(ringReach + 0.01, ringReach - 0.02, abs(normalize(input.tangentToWorld[2]).y) + (mottle - 0.5) * 0.03));
     // Dull gold, its drawing still in it, against the glossy raw silver above (by firelight too); from the very edge in.
-    colour = lerp(colour, float3(0.17, 0.10, 0.035) * clamp(pow(own, 1.4), 0.4, 1.6), ready * 0.9 * (1 - onPan));
+    colour = lerp(colour, float3(0.27, 0.165, 0.06) * clamp(pow(own, 1.4), 0.4, 1.6), ready * 0.9 * (1 - onPan)); // dull gold, not brown: at (0.17, 0.10, 0.035) the turn measured 0.6 of raw, asked 0.75
     colour = lerp(colour, float3(0.12, 0.065, 0.022) * clamp(pow(own, 1.4), 0.4, 1.6), ready * 0.9 * onPan); // the turned fish's second side climbing its edge: browner
     // The tail's rim and the fins' edges char black and crisp once cooked.
     float crispRim = whole * max(finny * max(smoothstep(0.6, 0.85, max(_Left.y, _Right.y)) * smoothstep(0.08, 0.0, at.z), smoothstep(1.05, 1.35, max(_Left.z, _Right.z)) * saturate(max(smoothstep(0.1, 0.0, at.z), smoothstep(0.75, 0.92, abs(high))))), smoothstep(1.05, 1.35, max(_Left.z, _Right.z)) * smoothstep(0.82, 0.95, high)); // the tail's edge black from the turn on (it stands out against the stone); near burnt fins, tail and the back's edge black

@@ -68,6 +68,7 @@ public static class BodyBuilder
         var skins = new[] { Lit(FishArt + name + ".mat"), Lit(FishArt + name + "_fins.mat") };
         foreach (var skin in skins)
         {
+            skin.shader = Shader.Find("HDRP/Lit"); // Done knows no other
             skin.SetTexture("_BaseColorMap", Picture(FishArt + name + "_d.jpg", false, true));
             skin.SetTexture("_NormalMap", Picture(FishArt + name + "_n.jpg", true));
             skin.SetTexture("_MaskMap", Picture(FishArt + name + "_m.png", false));
@@ -107,7 +108,14 @@ public static class BodyBuilder
         HDMaterial.SetRenderingPass(skins[1], HDMaterial.RenderingPass.Default);
         skins[1].SetFloat("_TransparentWritingMotionVec", 1);
         skins[1].SetFloat("_TransparentDepthPrepassEnable", 0); // it hid the water behind a fin: a black rim beside the tail
-        foreach (var skin in skins) Done(skin);
+        foreach (var skin in skins)
+        {
+            Done(skin);
+            int queue = skin.renderQueue;
+            skin.shader = Shader.Find("WildCamping/FishSkin"); // what a wet skin mirrors, and where; Fish.Wet takes it back as it dries
+            skin.renderQueue = queue;
+            if (skin == skins[0]) { skin.SetFloat("_Sheen", 0.05f); skin.SetFloat("_Glints", 0.42f); skin.SetFloat("_Shut", name == "eel" ? 0.45f : 1); } // an eel hangs upright, all of it flank: shut, it was a dull strap
+        }
         var sunk = Lit(FishArt + name + "_sunk.mat");
         sunk.CopyPropertiesFromMaterial(skins[1]);
         HDMaterial.SetSurfaceType(sunk, false);

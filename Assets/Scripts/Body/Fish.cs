@@ -206,6 +206,7 @@ public class Fish : MonoBehaviour
         smooth = skins.Select(m => m.HasProperty("_SmoothnessRemapMax") ? m.GetFloat("_SmoothnessRemapMax") : 1).ToArray(); // with a mask map HDRP does not read _Smoothness
         metal = skins.Select(m => m.HasProperty("_MetallicRemapMax") ? m.GetFloat("_MetallicRemapMax") : 0).ToArray();
         coat = skins.Select(m => m.HasProperty("_CoatMask") ? m.GetFloat("_CoatMask") : 0).ToArray();
+        sheen = skins.Select(m => m.HasProperty("_Sheen") ? new Vector2(m.GetFloat("_Sheen"), m.GetFloat("_Glints")) : default).ToArray();
         pearl = skins.Select(m => m.HasProperty("_IridescenceMask") ? m.GetFloat("_IridescenceMask") : 0).ToArray();
         lustre = skins.Select(m => m.IsKeywordEnabled("_MATERIAL_FEATURE_SPECULAR_COLOR") ? m.GetColor("_SpecularColor") : Color.white).ToArray();
         through = skins.Select(m => m.HasProperty("_TransmissionMask") ? m.GetFloat("_TransmissionMask") : 0).ToArray();
@@ -273,6 +274,7 @@ public class Fish : MonoBehaviour
     Texture[] plain;
     bool[] thin; // the fins: a wet film, never the glaze of the body
     float[] smooth, coat, through, metal, pearl;
+    Vector2[] sheen;
     Color[] lustre;
     float dry, shownDry = -1;
 
@@ -301,7 +303,8 @@ public class Fish : MonoBehaviour
             if (dim) skins[i].SetFloat("_CoatMask", bears * 0.5f); // the film turned down with the colour. At the step the gleam on a cheek falls by a third; led down to it by degrees it fell by more than half, the broad mirror below showed
             Switch(skins[i], "_MATERIAL_FEATURE_SPECULAR_COLOR", dim || own);
             if (pearl[i] > 0) Switch(skins[i], "_MATERIAL_FEATURE_IRIDESCENCE", !dim);
-            skins[i].SetColor("_SpecularColor", (own ? lustre[i] : Silver * (pearl[i] > 0 ? 1 : 0.35f)) * (dim ? bears * 2.5f : 1)); // a little over its share, or it looks dry
+            if (sheen[i] != default) { var film = sheen[i] * (under || dim ? 0 : (1 - 0.8f * dry) * gleams); skins[i].SetFloat("_Sheen", film.x); skins[i].SetFloat("_Glints", film.y); } // the sky in the water on its back (FishSkin.hlsl)
+            skins[i].SetColor("_SpecularColor", (own ? lustre[i] : Silver * (pearl[i] > 0 ? 1 : 0.35f)) * (dim ? bears * 1.4f : 1)); // a little over its share, or it looks dry; at 2.5 the flames stood white on a carp's cheek
         }
     }
 

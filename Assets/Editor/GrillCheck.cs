@@ -28,6 +28,10 @@ public static class GrillCheck
     public static void StoryDuskB() => Grill(19.6, false, 1);
     public static void StoryNightA() => Grill(21.5, false, 0);
     public static void StoryNightB() => Grill(21.5, false, 1);
+    /// The flank the cook sees as the side below cooks, by day: raw, a third, two thirds, done below.
+    public static void SeenNoon() => Grill(12, false, 2);
+    /// About to burn by night, what lights it taken away part by part: no colour, no mirror, no light from round about, no coat.
+    public static void ProbeNight() => Grill(21.5, false, 3);
     /// The stew over the fire at four moments, from over the rim as the cook looks in: just filled, simmering, boiling, done.
     public static void StewNoon() => Stew(12);
     public static void StewNight() => Stew(21.5);
@@ -268,6 +272,7 @@ public static class GrillCheck
             var hands = player.GetComponent<Hands>();
             hands.Setup();
             var all = Object.FindObjectsByType<ParticleSystem>();
+            var bounce = player.GetComponent<Bounce>(); float bounced = 0;
             void Play(float seconds, bool use = false, bool turn = false)
             {
                 const float dt = 1 / 30f;
@@ -277,6 +282,7 @@ public static class GrillCheck
                     eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
                     camper.Tick(dt, use, turn, 0, false);
                     hands.Draw(dt);
+                    if ((bounced += dt) > 0.25f) { bounced = 0; UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); bounce.Refresh(); } // its LateUpdate, as in the game: what hands and held things keep of the fire
                     Glow.Tick(dt);
                     use = false;
                     eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
@@ -394,6 +400,25 @@ public static class GrillCheck
             {
                 void S(string name, int part) { if (part == story) Shot(name, 24); else Debug.Log($"GRILL {hour} {name}: (not drawn) told \"{Told()}\""); }
                 void Watch() { if (camper.Cooking != null && typeof(Camper).GetField("fish", Own).GetValue(camper) is Transform f && f) Look(f.GetComponent<Renderer>().bounds.center + Vector3.up * 0.1f); }
+                if (story == 2)
+                {
+                    // The side the cook sees while the one below cooks, by day: raw, a third, two thirds, done below (the turn).
+                    Watch(); Shot("s1-raw", 24);
+                    Until(() => Down().Cooked >= 0.25f, 100); Watch(); Shot("s2-a-third", 24);
+                    Until(() => Down().Cooked >= 0.5f, 100); Watch(); Shot("s3-two-thirds", 24);
+                    Until(() => Down().Is == Doneness.Right, 150); Watch(); Shot("s4-done-below", 24);
+                    Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
+                    return;
+                }
+                if (story == 3)
+                {
+                    // About to burn, by night: what lights it, taken away part by part (Heat.hlsl Borne).
+                    Until(() => Down().Brown > 1.25f, 400); Watch();
+                    for (int k = 1; k <= 4; k++) { Shader.SetGlobalFloat("_HeatProbe", k); Shot($"p{k}", 24); }
+                    Shader.SetGlobalFloat("_HeatProbe", 0);
+                    Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
+                    return;
+                }
                 S("1-set", 0);
                 Until(() => Down().Cooked >= 0.3f, 100); Watch(); S("2-first-colour-below", 0);
                 Until(() => Down().Is == Doneness.Right, 150); Watch(); S("3-game-says-turn", 0);

@@ -242,8 +242,8 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
         for i in range(k, len(m.uv)): c = (i - k) % (sides + 1); m.uv[i] = (u0 + .2 * (c % sides) / sides, m.uv[i][1])  # a strip of the bark, there and back: no seam, and no side of one colour across
     def bare_twigs(on, side, l, nth):
         """The grey twigs of a dead branch, painted: rods as thin as they are were gone at ten paces, and the trunks stood naked."""
-        for level, (rolls, grow_, rows) in enumerate((((.6, -.7), 1, 2), ((.5, -.6), 1.2, 2), ((.2,), 1.6, 1))):
-            if level == 2 and nth % 2: continue
+        for level, (rolls, grow_, rows) in enumerate((((.6, -.7), 1, 2), ((.5,), 1.2, 1), ((), 0, 0))):
+            if level and nth % (1, 1, 3)[level] == 0: lods[level].tube([on(0), on(.92)], [(0, .015, .024)[level], (0, .007, .012)[level]], 3, .85)  # from 16 m the painted twigs melt away (alpha test) and the trunk stood a bare pole up to its crown: the branch itself as a rod about a pixel wide, for the triangles of the second card
             for roll in rolls: lods[level].card(s, 'dead0', on, side * math.cos(roll) + UP * math.sin(roll), l * ratio('dead0') * 1.5 * grow_, rows, 0, lambda p: V(p[0], p[1], 1), flat=level > 0)
     # The model's dead branches point one way, as in a wind, and are few: taken more than once at other heights (one walks under the lowest), turned round the trunk by the golden angle, each longer or shorter and sagging more or less.
     more = [(c + (at(z) - at(c[np.hypot(*(c - np.array([at(x) for x in c[:, 2]])).T[:2]).argmin(), 2])), f) for (c, f), z in zip(dry * 2, np.linspace(2.6, bare + .8, DEAD - len(dry)))]

@@ -209,7 +209,7 @@ public static class CampBuilder
         more.SetRange(16);
         more.shapeRadius = 0.25f; // wide, so the logs right under it do not burn out white
         more.SetShadowResolutionOverride(true);
-        more.SetShadowResolution(512);
+        more.SetShadowResolution(128); // coarse, for the edge is five of its points wide whatever shapeRadius says: at 512 a fish threw a shadow like a knife, and a fire is half a metre wide
         more.normalBias = 2; // at 0.75 the edge of light and shade ran in teeth over a hand or a fish beside the fire
         more.shadowNearPlane = 0.12f;
         fire.glow = glow.GetComponent<Light>();
@@ -595,7 +595,14 @@ public static class CampBuilder
     }
 
     /// On the wick, whose end is at 8.3 cm (the glass goes from 6 to 13). At 13.5 cm the flame was hidden in the collar of the chimney.
-    internal static void Alight(Transform flame) => (flame.localPosition, flame.GetChild(0).localScale) = (Vector3.up * 0.096f, new Vector3(0.013f, 0.027f, 0.006f));
+    /// The match's flame, broader: a ball of 6000 nit was a white lump by night that hid glass, cage and paint. Its light on the ground is the lights' own.
+    internal static void Alight(Transform flame)
+    {
+        flame.localPosition = Vector3.up * 0.096f;
+        var tongue = flame.GetChild(0);
+        (tongue.GetComponent<MeshFilter>().sharedMesh, tongue.GetComponent<MeshRenderer>().sharedMaterial) = CampLifeBuilder.Tongue();
+        (tongue.localPosition, tongue.localScale) = (Vector3.down * 0.0145f, new Vector3(0.03f, 0.03f, 1));
+    }
 
     static void Lantern(Transform lantern)
     {
@@ -611,15 +618,10 @@ public static class CampBuilder
         light.useColorTemperature = true;
         light.colorTemperature = 2000;
         light.enabled = false;
-        var wick = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        wick.name = "Wick flame";
-        Object.DestroyImmediate(wick.GetComponent<Collider>());
+        var wick = new GameObject("Wick flame", typeof(MeshFilter), typeof(MeshRenderer));
         wick.transform.SetParent(go.transform, false);
         Alight(go.transform);
-        var look = wick.GetComponent<MeshRenderer>();
-        look.shadowCastingMode = ShadowCastingMode.Off;
-        look.sharedMaterial = Skin("wick", null, Color.black, 0);
-        look.sharedMaterial.SetColor("_EmissiveColor", new Color(1, 0.5f, 0.14f) * 6000);
+        wick.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         wick.SetActive(false);
     }
 
@@ -824,6 +826,7 @@ public static class CampBuilder
             m.SetTexture("_MaskMap", Picture(picture + "_m.png", false, false));
         }
         if (picture == "ash") { m.SetFloat("_NormalScale", 0.55f); m.SetFloat("_Thickness", 2); } // at 1 its flakes glittered like foil by the lantern; Wet.hlsl knows it by its thickness
+        if (picture == "bag" || name == "mat") { m.shader = Shader.Find("WildCamping/Wet"); m.SetFloat("_Thickness", 7); } // stays dry, but takes no more of the evening's sky than what lies round it (Wet.hlsl)
         if (picture is "seat" or "stool") m.SetFloat("_Thickness", 5); // old bare wood like the poles: it drinks the rain, and after sunset it is no paler than the gravel
         if (picture == "lantern") m.SetFloat("_Thickness", 3); // and this one, which its own flame lights from a hand's breadth
         if (cut) { m.SetFloat("_AlphaCutoffEnable", 1); m.SetFloat("_AlphaCutoff", 0.5f); }

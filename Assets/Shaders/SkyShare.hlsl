@@ -12,8 +12,8 @@ float FloorShare() { return pow(SkyShare(), 0.35 * saturate((16.1 - _IndirectDif
 #define IN_THE_WOOD (abs(_Thickness - 0.715) < 0.004)
 // By little light the eye loses colour first: leaves and moss stood out deep green against grey trunks after sunset and by the moon.
 float3 ByNight(float3 colour) { return lerp(colour, dot(colour, float3(0.21, 0.72, 0.07)) * float3(0.98, 1, 0.98), 0.6 * (1 - SkyShare())) * lerp(0.85, 1, SkyShare()); }
-// Under closed cloud and with the moon down less is taken, as from grass (FloorShare): the ground must still be read.
-float Taken(float part) { return pow(SkyShare(), part * lerp(0.4, 1, saturate((16.1 - _IndirectDiffuseLightingMultiplier) / 7))); }
+// The same by any night: at new moon, when the sky is raised most, less than half was taken, and boulders, shingle and paths lay there white, as if a lamp stood over them.
+float Taken(float part) { return pow(SkyShare(), part); }
 // For what lies bare under the open sky, gravel and loose stones: with all the raised light they shone pinkish white, four stops over the grass and brighter than all but the sky.
 // Multiplies the sky's light alone, so that fire and lantern colour them as before. After sunset that light is blue; HDRP's twilight is brown.
 float3 OpenNight(float part) { return Taken(part) * lerp(float3(0.86, 1, 1.09), 1, SkyShare()); }
@@ -34,6 +34,8 @@ float3 Lifted(float3 needles, float high) { return needles * pow(max(1, 0.033 * 
 // The light that sunlit needles throw back into the shade beside them, which HDRP does not reckon: that shade was black at noon.
 // Only while the sun stands high enough to reach the floor (_LightNet): under cloud and in the evening it was on in full, and the wood lay there bright and brick red. Never 0: Wind.hlsl divides by it.
 float3 FloorGlow() { return lerp(1, float3(1.14, 1.01, 0.88), _LightNet); }
-// Grass and turf under a clear sky whose sun is low or gone: lit by the blue sky alone they were teal (red and blue to green 0.64 and 0.51; photographs of meadows in the evening's shade 0.70 to 1.1 and 0.35 to 0.41). At noon, under cloud and by night 1. (_Overcast is declared later than this file is read.)
-#define GRASS_AT_DUSK lerp(1, float3(1.22, 1, 0.68), (1 - _LightNet) * (1 - _Overcast) * saturate(2 * SkyShare() - 0.5))
+// A clear sky whose sun is low or gone, before night: 0 at noon, under cloud and by night. (_Overcast is declared later than this file is read.)
+#define DUSK ((1 - _LightNet) * (1 - _Overcast) * saturate(2 * SkyShare() - 0.5))
+// Grass and turf under a clear sky whose sun is low or gone: lit by the blue sky alone they were teal (red and blue to green 0.64 and 0.51; photographs of meadows in the evening's shade 0.70 to 1.1 and 0.35 to 0.41).
+#define GRASS_AT_DUSK lerp(1, float3(1.22, 1, 0.68), DUSK)
 #endif

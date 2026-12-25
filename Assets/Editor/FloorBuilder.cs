@@ -30,7 +30,7 @@ public static class FloorBuilder
         cushion.SetFloat("_Thickness", 0.865f); // Wind.hlsl: dark and frayed at the rim
         var needles = Forest.Soft("seedling", "Assets/Art/Trees/spruce");
         needles.SetFloat("_Smoothness", 0); // the sky's shine turned them mint green
-        needles.SetColor("_BaseColor", new Color(0.5f, 0.53f, 0.46f)); // young firs in the shade are no brighter than the boughs above
+        needles.SetColor("_BaseColor", new Color(0.58f, 0.51f, 0.33f)); // young firs in the shade are no brighter than the boughs above, and no bluer: under cloud they were teal
         var shrub = Forest.Soft("shrub", "Assets/Art/Trees/spruce");
         shrub.SetFloat("_Smoothness", 0);
         shrub.SetColor("_BaseColor", new Color(0.58f, 0.43f, 0.42f));
@@ -43,7 +43,7 @@ public static class FloorBuilder
         tufts.SetColor("_BaseColor", new Color(0.7f, 0.69f, 0.65f));
         NoBack(tufts);
         foreach (var m in cover.plants.Take(3).SelectMany(p => p.surfaces).SelectMany(s => s.list).Distinct()) NoBack(m); // the meadow's too: every other tuft stood there black beside its neighbour
-        foreach (var m in new[] { shrub, sprigs, tufts }) HDMaterial.SetDiffusionProfile(m, Forest.Needles()); // without the usual 4 % of mirrored light, which turned them grey in the sun
+        foreach (var m in new[] { needles, shrub, sprigs, tufts }) HDMaterial.SetDiffusionProfile(m, Forest.Needles()); // without the usual 4 % of mirrored light, which turned them grey in the sun and young firs teal under cloud
         cover.plants = cover.plants.Take(GroundCover.Floor).Concat(new[] { "foot_0", "litter_0", "litter_1", "litter_2", "branch_0", "branch_1" }.Select(n => Forest.Plant(n, new[] { floor })))
             .Append(Forest.Plant("seedling_0", new[] { needles })).Append(Forest.Plant("shrub_0", new[] { sprigs, shrub }))
             .Concat(new[] { "fern_2", "fern_3", "fern_4" }.Select(n => Forest.Plant(n, cover.plants[3].surfaces[0].list))) // the picture of the two scanned ferns

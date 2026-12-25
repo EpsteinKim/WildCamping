@@ -449,9 +449,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     // Rained on it is as dull as the wet needles: with its film it lay there like milk.
     float lawn = saturate(w[0]) * (1 - smoothstep(60, 200, away)), sward = lawn * (1 - rain);
     // Wet or dry, near or far (`lawn` and what lies beyond it): when the sun came out low after the rain, the moss of the turf was a field of snow and the far hills stood white (HDRP's sheen at a grazing look is ten times what turf gives).
-    groundMatt = saturate(litter * (1 - rain) + saturate(w[0])) * ByDay();
+    groundMatt = saturate(litter * (1 - 0.4 * rain) + saturate(w[0])) * ByDay(); // soaked needles keep a little gloss; with all of it the bare floor was blue-black in the rain
     surface.albedo += (float3(0.0146, 0.0127, 0.0108) * nested * nested * fallen * litter * (1 - rain) + float3(0.008, 0.009, 0.0045) * sward) * ByDay(); // a little brown: grey, the shade under a blue sky looked like charcoal
-    groundDull = 1 - film * (1 - 0.85 * saturate(w[1] + lawn + w[3] * (1 - rain) * saturate((p.y - 6) / 20)) * (1 - wet)); groundGlow = lerp(1, FloorGlow(), saturate(w[1])) * lerp(1, OpenNight(0.6), saturate(w[3]) * (1 - far)); // loose needles mirror no sky: shade under the firs shone blue, as if wet
+    groundDull = 1 - film * (1 - 0.85 * saturate(w[1] + lawn + w[3] * (1 - rain) * saturate((p.y - 6) / 20)) * (1 - wet)); groundGlow = lerp(1, FloorGlow(), saturate(w[1])) * lerp(1, OpenNight(0.9), saturate(w[3]) * (1 - far)); // loose needles mirror no sky: shade under the firs shone blue, as if wet
     groundGlow *= 1 + 0.35 * sward * _Overcast; // blades catch the light of a grey sky from all sides: beside them the trodden strip along a trail lay there as a flat dark green
     surface.ao = lerp(k.mask.g * lerp(0.45, 1, open), 1, 0.6 * turf) * // without the sun the ground between the tufts was a black hole: they shade it already on the screen
          lerp(1, FloorShare(), saturate(w[1])) * lerp(1, SkyShare(), max(far, crag)) / moonlit; // under the firs, where needles lie

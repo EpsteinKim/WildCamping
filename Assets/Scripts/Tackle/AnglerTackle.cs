@@ -728,6 +728,7 @@ public partial class Angler
     /// A hard take is on, not yet struck: the fish has turned on the lure and pulls.
     bool TakenHard => !soft && chase?.State == ChaseState.Taken;
     float tookAt; // the clock when the last hard take came
+    Vector3 takeWay; // where the fish pulls after it took: off along the line, aside and down
 
     /// A soft take: no ring, no jolt. The tip twitches along the line, a light knock through the hands, and the fly or lure just stops.
     void TookSoftly()
@@ -746,6 +747,11 @@ public partial class Angler
         if (Way == Tackle.Lure)
         {
             tookAt = clock;
+            // It turns away with the lure, down and to one side: from the eye the tip goes down and over towards it. Pulled along the line, the
+            // bend lay in the line of sight and 10 to 18 degrees of it were not seen (team-lead, 2026-12-25).
+            var along = Sim.Line[1] - Sim.Line[0]; along.y = 0;
+            along = along.sqrMagnitude > 1e-4f ? along.normalized : transform.forward;
+            takeWay = (along * 0.5f + Vector3.Cross(Vector3.up, along) * (Random.value < 0.5f ? 0.6f : -0.6f) + Vector3.down * 0.65f).normalized;
             bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 6;
             Did?.Invoke(TackleSound.Take, lure.position);
             if (jigging) Hint.Say("툭! 왼쪽 버튼으로 채세요"); // jigged, the take comes on the fall: a tick through the rod

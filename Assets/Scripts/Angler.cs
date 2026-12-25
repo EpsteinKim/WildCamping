@@ -259,7 +259,13 @@ public partial class Angler : MonoBehaviour
         // The fly line's leader, two metres and more of clear nylon from the line's end to the fly: drawn as the mono line is, a glint, not as
         // the end of the yellow line (Widen hands it the last pieces).
         leaderLine = new GameObject("Leader").AddComponent<LineRenderer>();
-        (leaderLine.sharedMaterial, leaderLine.shadowCastingMode, leaderLine.motionVectorGenerationMode, leaderLine.numCornerVertices, leaderLine.enabled) = (lineSkin, ShadowCastingMode.Off, MotionVectorGenerationMode.ForceNoMotion, 1, false);
+        // Clear nylon has no light of its own and mostly the water's colour: drawn in the mono line's grey glow it read as a white thread at 9:00.
+        // Seen through, a third of it its own, and smooth, so that it glints only where it lies across the light.
+        var leaderSkin = new Material(lineSkin);
+        leaderSkin.SetColor("_EmissiveColor", Color.black);
+        leaderSkin.SetColor("_BaseColor", new Color(0.7f, 0.72f, 0.7f, 0.3f));
+        leaderSkin.SetFloat("_Smoothness", 0.92f);
+        (leaderLine.sharedMaterial, leaderLine.shadowCastingMode, leaderLine.motionVectorGenerationMode, leaderLine.numCornerVertices, leaderLine.enabled) = (leaderSkin, ShadowCastingMode.Off, MotionVectorGenerationMode.ForceNoMotion, 1, false);
         MakeTackle();
         lastTip = tip = PoseRod(0);
         NewRig();
@@ -626,6 +632,7 @@ public partial class Angler : MonoBehaviour
         else if (Sim.Fish == FishState.Landed) beam.Line(Mathf.Lerp(newtons, kg * 9.81f * (1 + 0.5f * Mathf.Pow(Mathf.PerlinNoise(clock * 2.6f, 4.7f), 3) * 2.5f), hanging) * (1 - Slackened), hanging > 0 && (lipAt - tip).sqrMagnitude > 1e-4f ? Vector3.Slerp(toward.normalized, (lipAt - tip).normalized, hanging) : toward);
         else if (Sim.Fish == FishState.None && !splashed) beam.Line(Mathf.Min(newtons, 0.6f), toward); // flying out: the line runs from the reel
         else if (Flying || Sim.Line.Length < 2 || Sim.Tension <= 0 && newtons <= 0) beam.Line(newtons, toward);
+        else if (Way == Tackle.Lure && TakenHard) beam.Line(newtons, Vector3.Slerp(toward.normalized, takeWay, 0.7f)); // the fish turned away with it (Took)
         else beam.Line(newtons, Sim.Line[1], FishingSim.LineStiffness / Mathf.Max(1, Sim.LineLength));
         // Knocks given by the rest of the code (a bump, a take, the blade beating) as a speed at the tip.
         beam.Kick(bendSpeed);
@@ -702,7 +709,7 @@ public partial class Angler : MonoBehaviour
             leaderLine.positionCount = count - from;
             for (int i = from; i < count; i++) leaderLine.SetPosition(i - from, line.GetPosition(i));
             line.positionCount = from + 1;
-            leaderLine.widthMultiplier = Mathf.Max(0.0003f, Vector3.Distance(eye.position, line.GetPosition(from)) * Pixel(Lens) * 0.9f);
+            leaderLine.widthMultiplier = Mathf.Max(0.0003f, Vector3.Distance(eye.position, line.GetPosition(from)) * Pixel(Lens) * 0.6f); // seen on dark water in short pieces, as real nylon
         }
         line.numCapVertices = leads ? 3 : 0; // cut off square where it ended, it looked like no line
         if (!line || !line.gameObject.activeInHierarchy || line.positionCount < 2) return;
@@ -1001,6 +1008,8 @@ public partial class Angler : MonoBehaviour
         float aside = Mathf.SmoothStep(0, 1, retrieving), across = aside * (1 - Mathf.SmoothStep(0, 1, sinking));
         at += new Vector3(-0.03f, -0.01f, 0.01f) * aside; // the reel leans over to the winding hand: with it upright the elbow has to stand out and the forearm lies across the view
         at += new Vector3(0, -0.02f, 0.04f) * Slackened; // the fish in the hand: the rod given forward and down a little, slack to the mouth
+        // The take jerks the rod in the hand, 1.5 cm towards the fish at once, and it is held there a little till the strike.
+        if (Way == Tackle.Lure && TakenHard) { float since = clock - tookAt; at += eye.InverseTransformDirection(takeWay) * (0.015f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(since / 0.1f) * 0.5f) * Mathf.Lerp(1, 0.3f, Mathf.Clamp01((since - 0.1f) / 0.2f))); }
         // Walking, the arm is drawn in and gives with the steps: lowest a moment after the foot comes down, over to the side of the foot that carries, the tip after the hand.
         at += new Vector3(0.009f * Mathf.Sin((stride - 0.1f) * Mathf.PI), -0.02f - 0.010f * Mathf.Cos((stride - 0.12f) * 2 * Mathf.PI), -0.025f) * walking;
         // The hand that holds gives to the one that turns: pushed forward with the knob at the top, down with it in front. Winding or with a fish on it

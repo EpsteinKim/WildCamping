@@ -449,7 +449,7 @@ public partial class Angler : MonoBehaviour
     /// further out, a long one is let go while the rod is still behind (Launch at 0.25 s or 60 degrees up). Measured by TackleCheck.RodCastCurve:
     /// without it the ring and the splash lay up to 1.7 m apart (float, 0.9 s). Measured again with the hands of 10f6eb14 (the rod 30 to 45 ms
     /// after the hand): the old table then said up to 1.1 m too far (float, 1.35 s).
-    static readonly float[] FloatLets = { 0.8f, 0.8f, 0.4f, -0.4f, -1.9f, -2.2f, -2f, -1.8f, -2f }, LureLets = { 0.3f, 0.3f, 0.3f, 0.2f, -0.5f, -0.9f, -0.8f, -0.6f, 0.4f };
+    static readonly float[] FloatLets = { 0.8f, 0.8f, 0.4f, -0.4f, -1.9f, -2.5f, -2.5f, -2.3f, -2.5f }, LureLets = { 0.3f, 0.3f, 0.3f, 0.2f, -0.5f, -0.9f, -0.8f, -0.6f, 0.4f };
     bool CanThrow => !thrown && Sim.LineLength < 1.2f && Sim.Fish == FishState.None && over == 0 && !Kneeling && Way != Tackle.Fly && !Changing && !(Bare && Way == Tackle.Lure);
     /// The throw for a load: up a third over where the eye looks (its tilt within -30 and 20 degrees), the spinning rod's lighter line a little faster.
     Vector3 ThrowSpeed(float load)

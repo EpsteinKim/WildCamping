@@ -31,10 +31,14 @@ public class RodBeam
         /// 10 to 15 cm at the tip held level; a 2.1 m spinning rod about 5.5.
         /// The tips a third as stiff as they were (0.006, 0.01, 0.012 of the butt): under a 1 kg trout the last piece pointed 20 to 50 degrees
         /// off the line (TackleCheck.RodBendFloat/Lure/Fly). A real tip of 1.5 mm against a 12 mm butt is far softer still.
-        public static Taper Float(float length) => new(length, 0.33f, 2.5f * Mathf.Pow(3.7f / length, 1.5f), 6, 0.002f, 0.03f * length, 0.55f, 0.3f); // damped more than the bare blank: carbon with a rig and line in the air (a throw left the tip hanging 0.3 s at 0.45)
+        /// The float rod bent through: first swing 2.0 Hz at 3.7 m, action 1.6, tip 0.01, 0.6 of the fall spread evenly from the grip (team-lead,
+        /// reckoned with these formulas). With action 6 it kept the butt's stiffness nearly to the end, a stick with a curled tip from the eye:
+        /// under 5 N it turned 12/26/40/69 degrees at a quarter, half, three quarters and the end, now 13/33/61/79; droops some 15 cm held level.
+        public static Taper Float(float length) => new(length, 0.33f, 2.0f * Mathf.Pow(3.7f / length, 1.5f), 1.6f, 0.01f, 0.03f * length, 0.55f, 0.6f); // damped more than the bare blank: carbon with a rig and line in the air (a throw left the tip hanging 0.3 s at 0.45)
         /// The spinning rod softer above its middle (first swing 4.5 Hz, action 2, was 5.5 and 3): a trout of a kilo drew only its last third over,
         /// 6/9/31 degrees, a broomstick from the eye; light trout spinning rods bend their upper half 60 degrees and more under such a fish.
-        public static Taper Lure(float length) => new(length, 0.33f, 4.5f * Mathf.Pow(2.1f / length, 1.5f), 2, 0.0033f, 0.04f * length, 0.4f, 0.3f);
+        /// And through as well: 3.3 Hz, action 1.6, tip 0.006 (team-lead): under 5 N 12/30/58/80 against 7/19/43/72, droop 5 cm.
+        public static Taper Lure(float length) => new(length, 0.33f, 3.3f * Mathf.Pow(2.1f / length, 1.5f), 1.6f, 0.006f, 0.04f * length, 0.4f, 0.3f);
         public static Taper Fly(float length) => new(length, 0.256f, 3.0f * Mathf.Pow(2.75f / length, 1.5f), 1.4f, 0.004f, 0.022f * length, 0.5f); // more than the others: at the stop the tip dips once and rests, it does not spring back up and lift the loop
     }
 

@@ -323,6 +323,7 @@ public static class CampLifeCheck
         foreach (var m in AppDomain.CurrentDomain.GetAssemblies().SelectMany(a => a.GetName().Name == "WildCamping.Tests" ? a.GetTypes() : Type.EmptyTypes).Where(t => t.Name is "StewTests" or "CookingTests").SelectMany(t => t.GetMethods()).Where(m => m.GetCustomAttributes().Any(a => a.GetType().Name == "TestAttribute")))
             try { m.Invoke(Activator.CreateInstance(m.DeclaringType), null); Debug.Log("LIFE ok " + m.Name); } catch (Exception e) { Debug.Log("LIFE FAIL " + m.Name + " " + e.InnerException?.Message.Replace('\n', ' ')); }
         EditorSceneManager.OpenScene(ScenePath);
+        Settings.Now.guide = 0; // the judge's pictures without the guide's outlines and marks
         player = GameObject.Find("Player");
         ground = GameObject.Find("Ground").GetComponent<Terrain>();
         cam = Camera.main;

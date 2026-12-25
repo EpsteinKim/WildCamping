@@ -45,7 +45,7 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     // And the tops, seed heads most of all, hang over.
     float hang = _Wetness * clamp(tall - 0.3, 0, 0.3) * step(_Thickness, 0.8);
     here += float3(arm.x, 0, arm.z) / (length(arm.xz) + 0.05) * hang * 0.6 - float3(0, hang * 0.45, 0);
-    float gone = saturate((distance(root.xz, _WorldSpaceCameraPos.xz) / _Walker.w - 0.6) / 0.4);
+    float gone = saturate((distance(root.xz, _WorldSpaceCameraPos.xz) / (_Thickness > 0.86 && _Thickness < 0.9 ? min(_Walker.w, 22) : _Walker.w) - 0.6) / 0.4); // cushions of moss end sooner (Level, GroundCover.cs)
     here.y -= (tall + 0.05) * gone;
     input.positionOS = TransformWorldToObject(GetCameraRelativePositionWS(here));
     return input;
@@ -202,6 +202,7 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
             float4x4 stands = GetObjectToWorldMatrix();
             float high = dot(input.positionRWS - stands._m03_m13_m23, normalize(stands._m01_m11_m21));
             clip(high - 0.03 * (1.1 - saturate(Luminance(bare) / 0.016)) + (InterleavedGradientNoise(posInput.positionSS, (int)_TaaFrameInfo.z) - 0.5) * 0.012);
+            surfaceData.baseColor *= sqrt(max(1, 0.02 / max(Luminance(bare), 0.002))); // the gaps between its shoots were black specks when one lay at the feet
             surfaceData.baseColor *= lerp(0.3, 1.1, smoothstep(0.005, 0.05, high)) * lerp(0.75, 1.15, WindHash(GetAbsolutePositionWS(stands._m03_m13_m23).xz)) * float3(1.42, 1.24, 1.7) * (1 - 0.3 * soaked) * lerp(1, 2.6, sunny * saturate(2 * _LightWay.y)); // measured beside the carpets, under cloud, at noon and in the evening
         }
         bool rind = input.texCoord0.x > 0.75 && input.texCoord0.y < 0.25; // the bark in that picture (make_floor.py, TILES): roots keep the colour of their trunk

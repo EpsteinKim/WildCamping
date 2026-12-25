@@ -298,7 +298,7 @@ public class Fish : MonoBehaviour
             if (thin[i] || !skins[i].HasProperty("_SpecularColor")) continue;
             // By a fire at night (above, `gleams` does it by the metal, for dusk) what it mirrors is turned down with its colour, which only this way of drawing can do: cheek and flank were polished brass. The eel is drawn so always, so the build has the shader.
             bool dim = !under && bears < 0.15f, own = lustre[i] != Color.white;
-            if (dim) skins[i].SetFloat("_CoatMask", bears * 0.5f); // the film turned down with the colour. The white patch on a carp cheek is not its doing: it stayed with .1, .05 and this
+            if (dim) skins[i].SetFloat("_CoatMask", bears * 0.5f); // the film turned down with the colour. At the step the gleam on a cheek falls by a third; led down to it by degrees it fell by more than half, the broad mirror below showed
             Switch(skins[i], "_MATERIAL_FEATURE_SPECULAR_COLOR", dim || own);
             if (pearl[i] > 0) Switch(skins[i], "_MATERIAL_FEATURE_IRIDESCENCE", !dim);
             skins[i].SetColor("_SpecularColor", (own ? lustre[i] : Silver * (pearl[i] > 0 ? 1 : 0.35f)) * (dim ? bears * 2.5f : 1)); // a little over its share, or it looks dry

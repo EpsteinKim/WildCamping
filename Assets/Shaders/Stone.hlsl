@@ -52,6 +52,15 @@ Look Flat(Texture2D colour, Texture2D normal, Texture2D mask, float tile, float 
     return k;
 }
 
+// What lies on a picture laid by Flat (level 0) throws its shade: x, how open a point lies among what is higher round it, a hand wide; y, whether the sun reaches it. Without this cones, flakes and twigs were print on bare earth.
+float2 Nested(Texture2D mask, float tile, float2 p, float2 dx, float2 dy, float here, float3 sun)
+{
+    const float2x2 turned = float2x2(0.955336, -0.295520, 0.295520, 0.955336);
+    float2 at = mul(turned, p) / tile, way = mul(turned, sun.xz / max(sun.y, 0.4)) * 0.014 / tile;
+    float about = SAMPLE_TEXTURE2D_LOD(mask, STONE_SAMPLER, at, 5.5).b, over = SAMPLE_TEXTURE2D_GRAD(mask, STONE_SAMPLER, at + way, mul(turned, dx) / tile, mul(turned, dy) / tile).b;
+    return 1 - float2(smoothstep(-0.01, 0.13, about - here), smoothstep(0.03, 0.12, over - here));
+}
+
 // Stones freshly broken off the walls, 5 to 15 cm where they are not `coarse`, 20 to 55 cm where they are, and small ones between the large in the middle. scree.png, Tools/make_scree.py: brightness (1 on average here), height, slope.
 // Blotches that never repeat, `size` metres wide or, further off, as wide as is needed to be no smaller than `least`: from there on each doubling takes over softly from the last. 0..1.
 float Spots(float2 p, float size, float least)

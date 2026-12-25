@@ -35,6 +35,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     UNITY_BRANCH if (fir > 0.01)
     {
         needles = Flat(_NeedleD, _NeedleN, _NeedleM, 2.2, 0, p, sx * 0.6, sy * 0.6);
+        float2 open = Nested(_NeedleM, 2.2, p.xz, sx.xz * 0.6, sy.xz * 0.6, needles.mask.b, _LightWay.xyz); // as on the floor (Ground.hlsl)
+        needles.colour *= lerp(lerp(0.35, 1.1, open.x) * lerp(1, 0.45, (1 - open.y) * ByDay() * (1 - _Overcast)), 1, smoothstep(9, 16, away));
         rim = lerp(rim, (trod - 0.7 * waves) * 1.5 - 0.08 - (1 - needles.mask.b) * 0.4, fir); // only the bare middle winds: where the heaped rim did, and where crumbs were missing from it, it had black holes
     }
     // It frays over a hand or two into what lies beside it: crumbs of it, then ever fewer pixels, which the frames that follow one another blend.
@@ -50,7 +52,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float middle = smoothstep(0.45, 0.8, trod + (earth - 0.25) * 0.5 - (needles.mask.b - 0.45) * 0.5);
     // Feet grind it fine: crumbs and grit of one tone, where the floor beside it is needles and twigs.
     float3 rotten = lerp(surfaceData.baseColor, Grey(surfaceData.baseColor) * 0.5 + float3(0.105, 0.098, 0.088), 0.45) * lerp(float3(0.21, 0.165, 0.13), float3(0.25, 0.21, 0.175), smoothstep(0.45, 0.95, trod + (earth - 0.25) * 0.8)) * lerp(1, float3(0.74, 0.7, 0.66), day);
-    float3 heaped = Lifted(needles.colour * (0.25 + 1.75 * needles.mask.b) * float3(0.52, 0.45, 0.35) * float3(0.92, 0.74, 0.63), needles.mask.b); // red-brown as the floor under the crowns (`fallen`, Ground.hlsl)
+    float3 heaped = Lifted(needles.colour * (0.25 + 1.75 * needles.mask.b) * float3(0.52, 0.45, 0.35) * float3(0.88, 0.83, 0.76), needles.mask.b); // the floor's own tone under the crowns (`fallen` and what is added for its glow, Ground.hlsl)
     soil *= 1 - 0.6 * meadow * smoothstep(0.4, 0.05, rim); // it lies a thumb lower than the turf, whose edge shades it
     soil = lerp(soil, lerp(heaped, rotten, middle), input.color.a);
     // Its colour goes by night, not its light; under firs it stays earth, or the moon made blue gravel of it, and its rims are the floor, which loses both.

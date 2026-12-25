@@ -1735,7 +1735,8 @@ public partial class Angler : MonoBehaviour
             var to = eye.InverseTransformPoint(layButt);
             want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg + Lens.fieldOfView * 0.5f * 0.5f, -35 * Settings.HeadMovement, 0);
         }
-        float next = Mathf.MoveTowards(eyeLifted, want, (Mathf.Abs(want) > Mathf.Abs(eyeLifted) ? netDown || netted ? 28 : 45 : 12) * dt);
+        // It gathers way and comes to rest, as a head does, and lags a little behind what flies: at 45 degrees a second from one frame to the next the whole picture jerked with every throw.
+        float next = Mathf.SmoothDamp(eyeLifted, want, ref eyeTurns, 0.28f, Mathf.Abs(want) > Mathf.Abs(eyeLifted) ? netDown || netted ? 28 : 33 : 16, dt);
         if (walker) walker.Pitch -= next - eyeLifted;
         eyeLifted = next;
     }
@@ -1847,7 +1848,7 @@ public partial class Angler : MonoBehaviour
     /// Metres a second of line the fish takes off the reel, the drag giving.
     public float Giving => Sim != null && Sim.Fish == FishState.Hooked ? running : 0;
     float landing; // seconds the float is still coming up from its landing
-    float eyeLifted; // degrees the eye is lifted after the flying float
+    float eyeLifted, eyeTurns; // degrees the eye is lifted after the flying float, and how fast
 
     /// A float or a lure landing: a spurt of drops and a ring, a little larger than a 15 g rig makes, so that the spot is found 30 m off.
     void Plop(Vector3 at)

@@ -76,6 +76,7 @@ public static partial class WalkCheck
             cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
             if (rower) { rower.boat.Tick(Dt); rower.Move(Dt, drive, steer); }
             camper.Tick(Dt, use, turn, wheel, false); wheel = 0;
+            if (life) life.transform.Find("Spray").GetComponent<ParticleSystem>().Simulate(Dt, true, false); // the splash of a take: without it the words spoke of water that never moved
             if (camper.Cooking != null) camper.steam.Simulate(Dt, true, false); // what the words of the roast speak of
             if (angler.enabled) angler.Tick(Dt);
             if (angler.enabled != inHand) Call(angler, (inHand = angler.enabled) ? "OnEnable" : "OnDisable"); // Unity does not outside play mode
@@ -842,9 +843,53 @@ public static partial class WalkCheck
     /// The same at half past six, when the water mirrors a bright sky.
     public static void NewFlyEve() => New(Tackle.Fly, 2, 18.5f);
     public static void NewFlyBare() => New(Tackle.Fly, 0);
+    public static void NewFlyEveBare() => New(Tackle.Fly, 0, 18.5f);
+    /// The evening's, played with the pad: every word with the pad's signs.
+    public static void NewFlyPad() { pads = true; New(Tackle.Fly, 2, 18.5f); }
+    static bool pads;
     public static void NewLure() => New(Tackle.Lure, 2);
     public static void NewLureBare() => New(Tackle.Lure, 0);
-    static void New(Tackle way, int guided, float from = 9)
+    /// Without the guide, what the water itself shows of a take: the fish under the fly, then a tenth, four tenths and nine tenths of a second after it. Tools/unity.sh WalkCheck.FlyTake "WALKED"; FlyTakeEve at a quarter to seven.
+    public static void FlyTake() => Takes(9);
+    public static void FlyTakeEve() => Takes(18.6f);
+    static void Takes(float hour) => New(Tackle.Fly, 0, hour, () =>
+    {
+        for (int i = 0; i < 9; i++)
+        {
+            Stroked(); Soon(0);
+            if (!Until(() => angler.Pursuit?.State == ChaseState.Near, 12)) continue;
+            Play(0.3f);
+            var body = (Fish)Of(angler, "fish"); Debug.Log($"WALK the fish {(body.gameObject.activeInHierarchy ? "drawn" : "NOT drawn")} at {cam.WorldToViewportPoint(body.transform.position)}, {angler.Loop.Water[0] - body.transform.position.y:0.00} m deep, {string.Join(", ", body.GetComponentsInChildren<Renderer>().Select(r => $"{r.name} {r.enabled} {r.bounds.size.magnitude:0.00} m {r.sharedMaterial.shader.name} queue {r.sharedMaterial.renderQueue}"))}");
+            if (!File.Exists($"{folder}/k1-looks.jpg")) Shot("k1-looks"); if (!Until(() => angler.Pursuit?.State == ChaseState.Taken, 3)) continue;
+            var at = angler.Loop.Fly; Debug.Log($"WALK taken {(at - player.transform.position).magnitude:0.0} m off at {cam.WorldToViewportPoint(at)}, soft {angler.SoftTake}, {angler.Pursuit.At}");
+            if (angler.SoftTake) { Play(3); continue; }
+            Play(0.1f); Shot("k2-tenth"); Play(0.3f); Shot("k3-four");
+            break;
+        }
+    });
+    /// With the pad: the rod struck while the fish only looks at the fly, once with a tap, once with the button held on; then too much line thrown over the pool and taken in. Tools/unity.sh WalkCheck.FlyEarly "WALKED".
+    public static void FlyEarly() => New(Tackle.Fly, 2, 9, () =>
+    {
+        ByPad(true);
+        void Trace(string what, float seconds)
+        {
+            var log = new System.Text.StringBuilder();
+            for (float t = 0; t < seconds; t += Dt) { Play(Dt * 0.5f); var f = angler.Loop.Fly; if ((int)(t / 0.1f) != (int)((t + Dt) / 0.1f)) log.Append($" {(f - player.transform.position).magnitude:0.0}/{(f.y - Brook.Level(f)) * 100:0}"); }
+            Debug.Log($"WALK {what}: metres off / cm over the water, every 0.1 s:{log}; {angler.Loop.Length:0.0} m of line, back {angler.Loop.Back}");
+        }
+        bool Looks() { for (int i = 0; i < 4; i++) { Stroked(); Soon(0); if (Until(() => angler.Pursuit?.State == ChaseState.Near, 12)) return true; } return false; }
+        Must(Looks(), "a fish looks at the fly"); Trace("before", 0.2f);
+        angler.Hold = true; Trace("a tap", 0.1f); angler.Hold = false; Trace("after it", 0.3f); Shot("e1-tap"); Must(angler.Pursuit == null && line.Contains("보기만"), $"it says it only looked: \"{line}\"");
+        Trace("the fly", 1.2f); Must(!angler.Loop.Casting, "a tap throws nothing"); Play(8);
+        Must(Looks(), "another looks at the fly");
+        angler.Hold = true; Trace("held", 0.4f); Shot("e2-held"); Play(0.3f); Must(angler.Loop.Back, "held on, the line goes back");
+        Until(() => angler.Loop.Ripe, 4); Play(0.3f); angler.Hold = false; Down(); Step("thrown again"); Play(12);
+        // Three strokes, as one who presses on: over the pool. Then the line is taken in for as long as the words say.
+        for (int i = 0; i < 3; i++) { angler.Hold = true; Until(() => angler.Loop.Ripe, 4); Play(0.2f); angler.Hold = false; if (i < 2) { Play(0.6f); Until(() => angler.Loop.Straight > 0.88f, 1.5f); } }
+        Down(); Step("three strokes"); Play(1.5f); Shot("s1-over"); float t0 = clock; angler.Reel = true; var took = ""; int beats = 0; Until(() => { if (beats++ % 12 == 0) took += $" {angler.Loop.Length:0.0}{(angler.Loop.Wet ? "w" : "")}"; return !line.Contains("감아 들이세요"); }, 15); angler.Reel = false; Debug.Log("WALK metres of line, w with the fly on the water:" + took);
+        Step($"taken in for {clock - t0:0.0} s, {angler.Loop.Length:0.0} m left"); Play(1); Shot("s2-short"); Stroked(); Step("thrown with what is left"); Play(12); Step("after it");
+    });
+    static void New(Tackle way, int guided, float from = 9, Action then = null)
     {
         (W, H) = (2560, 1440);
         Begin(from);
@@ -853,6 +898,7 @@ public static partial class WalkCheck
         Wildlife.Hour = () => Day.Hour; life = Object.FindAnyObjectByType<Wildlife>(); life.Begin(); hours = 24 + from;
         typeof(Angler).GetField("life", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, life);
         Settings.Now.guide = guided; // in memory only
+        ByPad(pads);
         Known(); Keep("slept");
         foreach (var key in new[] { "woke", "fed", "night", "bed", "look round", "run", "map" }) Hint.First(key);
         bool fly = way == Tackle.Fly;
@@ -867,7 +913,8 @@ public static partial class WalkCheck
         guide.Think();
         var took = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < 200; i++) guide.Think(); Debug.Log($"WALK thinking {took.Elapsed.TotalMilliseconds / 200:0.00} ms with the mark on the path");
         var (_, foot, to) = Pool()[0];
-        Stand(foot, to); Soon(99); Step("at the pool"); Play(9); if (fly) Shot(shot + "1-pool"); if (fly && line.Contains("휠로")) { angler.Tie((int)Hatches.Now(Save.Clock(), Weather.Now.Rain)); Step("ties the fly it was told to"); Play(8); }
+        Stand(foot, to); Soon(99); Step("at the pool"); Play(9); if (fly && then == null) Shot(shot + "1-pool"); if (fly && line.Contains("휠로")) { angler.Tie((int)Hatches.Now(Save.Clock(), Weather.Now.Rain)); Step("ties the fly it was told to"); Play(8); }
+        if (then != null) { then(); Close(); return; }
         // As the float is thrown.
         angler.Hold = true; Play(1); angler.Hold = false;
         if (fly) { Until(() => (float)Of(guide, "fresh") is > 0.6f and < 2, 8); Shot(shot + "2-comes-down"); Down(); } else Play(2.5f);
@@ -958,7 +1005,7 @@ public static partial class WalkCheck
             }
             Play(1.1f); Step($"calm {calm:0.00}"); Shot($"q-{calm * 3:0}");
         }
-        Rings.Calm = 0; Close();
+        Rings.Calm = 2 / 3f; Close();
     }
 
     /// The second evening, with the hearth burnt down and a fish in the bag: whether one learns where wood lies, and the hands at the log, the match and the glow from the player's side. Tools/unity.sh WalkCheck.SecondEvening "WALKED".

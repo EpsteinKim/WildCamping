@@ -147,9 +147,11 @@ public class Hands : MonoBehaviour
         alive += dt;
         for (int f = 0; f < 5; f++)
         {
-            float stir = Stir(f) * (1 - squeeze / 3) * (f == 1 ? 1 - Mathf.Abs(finger) : 1);
-            holding.Bend[f, 0] -= 5 * stir;
-            holding.Bend[f, 1] -= 4 * stir;
+            float stir = Stir(f, out float spot) * (1 - squeeze / 3) * (f == 1 ? 1 - Mathf.Abs(finger) : 1);
+            bool shifts = f == 1 && angler.Way != Tackle.Fly; // the forefinger comes off and lies down on another spot; on the fly rod it has the line under it
+            holding.Bend[f, 0] -= (shifts ? 14 : 5) * stir;
+            holding.Bend[f, 1] -= (shifts ? 26 : 4) * stir;
+            if (shifts) holding.Splay[f] = onRod.Splay[f] - 7 * spot * (1 - Mathf.Abs(finger));
         }
         // The index finger reaches down for the line, holds it while the cast is loaded and straightens to let it go.
         finger = Mathf.MoveTowards(finger, angler.Way == Tackle.Fly || !angler.Casting ? 0 : angler.Loading ? 1 : -1, dt / (angler.Casting && !angler.Loading ? 0.015f : 0.09f)); // it lets go at once, or the line would hang on it
@@ -301,13 +303,15 @@ public class Hands : MonoBehaviour
     Vector3 swaySpeed;
 
     /// 0, and every few seconds, never evenly, up to 1 and back within half a second.
-    float Stir(int f)
+    /// `spot`: 0 to 1, another one after each.
+    float Stir(int f, out float spot)
     {
         float t = alive / (2.9f + 0.8f * f) + 0.37f * f;
         int n = Mathf.FloorToInt(t);
-        float Dice(int k) => Mathf.Repeat(Mathf.Sin(n * 12.9898f + f * 78.233f + k * 37.719f) * 43758.55f, 1);
+        float Dice(int k, int back = 0) => Mathf.Repeat(Mathf.Sin((n - back) * 12.9898f + f * 78.233f + k * 37.719f) * 43758.55f, 1);
         float at = (t - n - 0.75f * Dice(0)) * (2.9f + 0.8f * f) / 0.55f;
-        return at is > 0 and < 1 && Dice(1) > 0.35f ? (0.5f + 0.5f * Dice(2)) * Mathf.Pow(Mathf.Sin(at * Mathf.PI), 2) : 0;
+        spot = Mathf.Lerp(Dice(3, 1), Dice(3), Mathf.SmoothStep(0, 1, at));
+        return at is > 0 and < 1 && (f == 1 || Dice(1) > 0.35f) ? (0.5f + 0.5f * Dice(2)) * Mathf.Pow(Mathf.Sin(at * Mathf.PI), 2) : 0;
     }
     readonly Vector3[] joints = new Vector3[4];
     readonly Quaternion[] turns = new Quaternion[3];
@@ -843,8 +847,10 @@ public class Hands : MonoBehaviour
         if (wrist)
         {
             // Round a rod the wrist gives only so much, to the back of the hand and to the little finger: past that the elbow goes with the hand. It hangs as low as that lets it.
-            var fore = Quaternion.Inverse(pose.Rotation) * -usual;
-            var bent = Vector2.ClampMagnitude(new(Mathf.Clamp(Mathf.Atan2(-fore.y, new Vector2(fore.x, fore.z).magnitude) * Mathf.Rad2Deg, 0, 22), Mathf.Clamp(Mathf.Atan2(-fore.x, fore.z) * Mathf.Rad2Deg, 0, 20)), 24);
+            // In a strike the butt lies along under the forearm, for which the hand bends further to the little finger.
+            float struck = angler.StruckUp;
+            var fore = Quaternion.Inverse(pose.Rotation) * Vector3.Slerp(-usual, rod.forward, 0.8f * struck);
+            var bent = Vector2.ClampMagnitude(new(Mathf.Clamp(Mathf.Atan2(-fore.y, new Vector2(fore.x, fore.z).magnitude) * Mathf.Rad2Deg, 0, 22), Mathf.Clamp(Mathf.Atan2(-fore.x, fore.z) * Mathf.Rad2Deg, 0, 20 + 12 * struck)), 24 + 10 * struck);
             easy = pose.Wrist - pose.Rotation * (Quaternion.Euler(bent.x, -bent.y, 0) * Vector3.forward) * HandShape.Forearm;
             // In a throw and a quick turn, with nothing on the line, the wrist gives all it can and the elbow stays under the hand: level with it the sleeve lay across the view.
             float hang = angler.Loading ? 0 : Mathf.Max(angler.Casting ? 1 : 0, Mathf.InverseLerp(8, 40, Mathf.Abs(angler.Trailing)));
@@ -857,7 +863,8 @@ public class Hands : MonoBehaviour
         var to = Quaternion.Inverse(ahead) * (easy - eye.position);
         // Going down on the knees the hand sinks fast, and the elbow, left behind over it, stood up in the view like a knee (Logs/hands/375).
         var at = Quaternion.Inverse(ahead) * (pose.Wrist - eye.position);
-        if (angler.Kneeling) elbows[i] += (at - wrists[i]) * 0.8f;
+        // In a strike too the forearm goes with the hand.
+        if (angler.Kneeling || side > 0 && angler.StruckUp > 0) elbows[i] += (at - wrists[i]) * 0.8f;
         wrists[i] = at;
         if ((to - elbows[i]).sqrMagnitude > 0.16f) (elbows[i], elbowSpeeds[i], rolled[i]) = (to, default, default);
         for (float left = step; left > 0; left -= 1 / 60f)

@@ -36,7 +36,8 @@ public class Stroke
         if (cast && !casting)
         {
             bool poor = ahead < (why == Why.None ? Short : Spoilt) || straight < Heap;
-            fell = !wet ? Why.Land : !poor ? Why.None : why == Why.None && lay > Sinks ? Why.Late : why;
+            // Fallen in a heap on the bank at one's feet it was the stroke, not the way one looked.
+            fell = poor && why != Why.None ? why : !wet ? Why.Land : !poor ? Why.None : why == Why.None && lay > Sinks ? Why.Late : why;
             if (why == Why.None && wet && !poor) good++;
             (run, last) = (fell == last ? run + 1 : 1, fell);
             if (fell != Why.None && ++told[(int)fell] > 2 && run % 3 != 0) fell = Why.None;

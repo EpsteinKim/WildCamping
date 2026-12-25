@@ -129,21 +129,24 @@ public class Bounce : MonoBehaviour
         warm.AddAmbientLight(thrown * Mathf.Lerp(0.05f, 0.015f, reds));
         warm.AddDirectionalLight(level, thrown * Mathf.Lerp(0.1f, 0.11f, reds), 0.5f);
         Arm.Open = Mathf.Lerp(1, 0.35f, wood);
+        // The picture keeps a thing's own colour in 8 bits. Turned down to 0.04 skin had so few steps left that it came out in yellow patches: before the hearth it keeps 0.15, and lets as much less of the fire through.
+        // What of the fire falls on the backs from above is more by as much, and what comes back from the player half.
+        float kept = Mathf.Max(bears, 0.15f * reds), lets = reds * bears / kept, half = 1 - 0.7f * (1 - bears / kept);
         foreach (var r in held)
         {
             var own = (cloth.Contains(r) ? sleeve : dusk) + near;
             // An arm's own colour is turned down and the light from all round up by as much: only what comes straight from the sun is less.
             // So with the rod in it: the cork burnt white beside a hand that did not.
             bool arm = Arms(r) || gear.Contains(r);
-            float keeps = arm ? bears : 1, here = 1;
+            float keeps = r.name == "skin" ? kept : arm ? bears : 1, here = 1;
             if (fishes.TryGetValue(r, out var fish))
             {
                 here = fish.transform == caught ? taken : 0;
                 fish.Firelit = (beside + reds) * here;
                 fish.Bears = keeps = Mathf.Lerp(1, bears, here); // it paints itself
             }
-            own = (own + warm * (arm ? Mathf.Lerp(1, 0.8f, beside) : here)) * (1 / keeps); // on hands beside the fire as much again as the flames gave made one flat orange of them
-            Give(r, r.name == "skin" ? Facing(own * (1 / Arm.Open), 0.42f * reds) : own, arm ? bears : 0);
+            own = (own + warm * (arm ? Mathf.Lerp(1, 0.8f, beside) * (r.name == "skin" ? half : 1) : here)) * (1 / keeps); // on hands beside the fire as much again as the flames gave made one flat orange of them
+            Give(r, r.name == "skin" ? Facing(own * (1 / Arm.Open), 0.42f * lets) : own, arm ? keeps : 0, lets);
         }
         foreach (var r in props) if (r) Give(r, light);
     }
@@ -204,7 +207,7 @@ public class Bounce : MonoBehaviour
 
     static readonly int BaseColour = Shader.PropertyToID("_BaseColor"), Smoothest = Shader.PropertyToID("_SmoothnessRemapMax"), Lets = Shader.PropertyToID("_TransmissionMask"), Coat = Shader.PropertyToID("_CoatMask");
     static readonly List<Material> looks = new();
-    void Give(Renderer r, SphericalHarmonicsL2 light, float bears = 0)
+    void Give(Renderer r, SphericalHarmonicsL2 light, float bears = 0, float lets = 0)
     {
         r.GetPropertyBlock(block);
         Write(block, light);
@@ -223,7 +226,7 @@ public class Bounce : MonoBehaviour
                     // Beside the fire skin is cream and not orange on a photograph (more blue than this, and its dark side was mauve), and shows its nails and creases by their gleam.
                     block.SetColor(BaseColour, new Color(own.r * bears, own.g * bears * (1 + 0.08f * beside + 0.12f * reds), own.b * bears * (1 + 0.15f * beside + 0.25f * reds), own.a));
                     block.SetFloat(Smoothest, looks[i].GetFloat(Smoothest) * Mathf.Max(Mathf.InverseLerp(0.15f, 1, bears), 0.5f * beside));
-                    block.SetFloat(Lets, reds);
+                    block.SetFloat(Lets, lets);
                     block.SetFloat(Coat, reds); // under a coat HDRP reckons next to no mirror for the skin itself: the colour is turned down before the hearth, its mirror was not, and burnt every edge cream. Lit from the front the coat is lacquer
                 }
                 r.SetPropertyBlock(block, i);

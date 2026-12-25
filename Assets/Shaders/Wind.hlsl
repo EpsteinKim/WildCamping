@@ -98,6 +98,7 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
 #endif
 #ifdef STANDS_IN_WATER
     surfaceData.transmissionMask *= lerp(0.1, 1, SkyShare()); // reeds with the full moon behind them shone like a white wall across the lake
+    builtinData.bakeDiffuseLighting *= lerp(0.35, 1, SkyShare()); // and at new moon they were the palest thing on their shore, twice the grass behind them
 #endif
     float foot = 0;
     if (ON_THE_FLOOR) // _SOFT_PLANT is known to the vertex stage alone

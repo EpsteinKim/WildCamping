@@ -202,7 +202,7 @@ public class Day : MonoBehaviour
         seeing = Application.isPlaying ? Mathf.MoveTowards(seeing, warm, Time.deltaTime / 1.5f) : warm;
         float grey = weather.Cloud * dark * Mathf.Clamp01(1 - 3 * seeing); // closed cloud leaves less colour still, but not in what a fire lights from some way off
         // Only what is dark loses its colour: taken from the whole picture, it made a fire white with a pink rim from some metres off and in its first seconds.
-        float left = 1 - 0.3f * dark * (1 - seeing) - 0.15f * grey - 0.25f * evening * (1 - dark); // the shade of an evening too: grass in it was emerald
+        float left = 1 - 0.3f * dark * (1 - seeing) - 0.15f * grey - 0.4f * evening * (1 - dark); // the shade of an evening too: grass in it was emerald
         if (Mathf.Abs(left - colourLeft) > 0.005f)
         {
             colourLeft = left; // each change draws the curve anew
@@ -218,8 +218,8 @@ public class Day : MonoBehaviour
         // Low over the horizon the air takes the blue out of starlight, and HDRP has no glow of the air itself to make up for it: sky and lake were brown as over a town.
         sky.alphaSaturation.Override(1 - moonless * dark);
         // Eyes used to the dark find shapes where a film shows black: the deepest shade by night is lifted, what fire and moon light is not.
-        deep.shadows.value = new Vector4(1 - 0.12f * evening, 1, 1 + 0.04f * evening, 0.2f * dark + 0.2f * Ease(20, 5, height) * Ease(-4, 2, height) * (1 - weather.Cloud));
-        deep.shadowsEnd.value = 0.05f + 0.1f * Ease(20, 5, height) * Ease(-4, 2, height) * (1 - weather.Cloud); // the sun low before one's eyes: what faces away from it was nearly black
+        // Not in the evening: lifted there, nothing under trees and behind stems was dark any more (its darkest twentieth 45 of 255, on photographs 18).
+        deep.shadows.value = new Vector4(1, 1, 1, 0.2f * dark);
         mist *= 1 - weather.Cloud;
         // Under a high sun a thin haze reaches far up, so that distant ranges turn blue; low sun keeps its glow near the water.
         float high = Ease(15, 40, height), view = Mathf.Lerp(clearView, 5000 + 3000 * clear, high);

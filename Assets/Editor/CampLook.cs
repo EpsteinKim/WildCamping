@@ -100,6 +100,11 @@ public static class CampLook
             double hour = w[1][0] != 'r' ? N(1) : Enumerable.Range(3, 200).Select(d => d * 24 + double.Parse(w[1][1..], CultureInfo.InvariantCulture)).First(h => Weather.At(h).Rain > 0.6f && Weather.At(h).Puddles > 0.7f); // r12: noon of the first day it pours then
             day.Show((float)hour);
             TreeCheck.TellRain(cam); // the clock alone says whether it rains
+            if (w[0].Contains("undrenched")) { Shader.SetGlobalVector("_Rain", Vector4.zero); Shader.SetGlobalFloat("_Wetness", 0); } // by the light of the rain, but dry: what the wet alone does
+            // One exposure for all pictures so named: where a dark thing fills the view, the eye opens for it and hides how much darker it became.
+            exposure.mode.Override(w[0].Contains("even") ? ExposureMode.Fixed : ExposureMode.AutomaticHistogram);
+            exposure.fixedExposure.Override(11);
+            Debug.Log($"LIGHT {w[0]}: raise {Day.Raise:0.00}, wet {Shader.GetGlobalFloat("_Wetness"):0.00}");
             // As the game smooths its edges, over time: "game" in the name. The rest of the pictures do without, see above.
             bool played = w[0].Contains("game");
             (plain.antialiasing, plain.allowDynamicResolution) = (played ? HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing : HDAdditionalCameraData.AntialiasingMode.SubpixelMorphologicalAntiAliasing, played);

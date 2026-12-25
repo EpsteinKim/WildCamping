@@ -319,3 +319,7 @@ What did not:
 - A lamp whose light must reach over the ground burns its own body white: the body takes no light from the side towards the flame and gets its own small one in the shader (`_LanternFlame`, Wet.hlsl). Glass with a pale base colour is a milky lump beside a light: nearly black, it is clear.
 - What was black or glowed at dusk was the sky's raised light, not the colour: each shader takes its own share back (`OpenNight`). Compare with the gravel beside it at noon and at dusk before painting anything.
 - Old wood outdoors is grey first and brown second: silver from the mean brightness times its own grain, squared, with a rest of brown per board (`pine` in make_boat.py). Tinting fresh wood darker leaves it orange. What is built after `RainBuilder.Add` must ask for the Wet shader itself, or it stays dry in the rain.
+
+## Light of evening and of closed cloud (2026-12-25)
+- **HDRP's sky stands over a plain that lies in the full sun**, behind mountains and under cloud too, and lights every shade from below: brown broth in the evening, a boat as at noon in the rain. Turn `groundTint` down with the sun that really arrives before touching any other number.
+- **Measure the sky's light, not the picture** (`RenderSettings.ambientProbe` straight up, green as 1). Shade under a clear evening sky wants red 0.7 to 0.8 and blue 1.4 to 1.6; as soon as green is the least of the three, grey stone is violet. Most of it comes from the lower sky: `horizonTint` does more than `zenithTint`.

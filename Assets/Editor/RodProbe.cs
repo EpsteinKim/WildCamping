@@ -279,7 +279,16 @@ public static partial class TackleCheck
                     for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
                     for (int i = 0; i < 120; i++) Step();
                     beam = Of<RodBeam>(angler, "beam");
-                    int frames = 0, tipIn = 0, bendIn = 0, lineIn = 0; float pull = 0, lowX = 1, highX = 0, lowY = 1, highY = 0, upper = 0;
+                    int frames = 0, tipIn = 0, bendIn = 0, lineIn = 0; float pull = 0, lowX = 1, highX = 0, lowY = 1, highY = 0, upper = 0, seen = 0, cork = 0;
+                    // The bend as the eye has it: the turn in the picture from the lowest tenth of the blank to the last tenth of it still inside.
+                    Vector2 Flat(Vector3 w) { var v = cam.WorldToViewportPoint(w); return new Vector2(v.x * cam.aspect, v.y); }
+                    float Seen(Vector3[] q)
+                    {
+                        int first = -1, last = -1;
+                        for (int k = 1; k < RodBeam.Nodes; k++) { var v = cam.WorldToViewportPoint(q[k]); if (v.z > 0 && v.x is > 0 and < 1 && v.y is > 0 and < 1) { if (first < 0) first = k; last = k; } }
+                        if (first < 0 || last - first < 6) return 0;
+                        return Vector2.Angle(Flat(q[first + 2]) - Flat(q[first]), Flat(q[last]) - Flat(q[last - 2]));
+                    }
                     bool In(Vector3 w) { var v = cam.WorldToViewportPoint(w); return v.z > 0 && v.x is > 0.05f and < 0.95f && v.y is > 0.05f and < 0.95f; }
                     for (int f = 0; f < 200; f++)
                     {
@@ -299,9 +308,11 @@ public static partial class TackleCheck
                         (lowX, highX, lowY, highY) = (Mathf.Min(lowX, v.x), Mathf.Max(highX, v.x), Mathf.Min(lowY, v.y), Mathf.Max(highY, v.y));
                         pull += angler.Sim.Tension;
                         upper += Vector3.Angle(p[n / 2 + 1] - p[n / 2], p[n - 1] - p[n - 2]); // the upper half's turn
+                        if (f >= 60) { seen += Seen(p); cork += cam.WorldToViewportPoint(angler.Rod.position).y; } // from 1 s on
+                        if (f == 100 && kg == 1 && side == 0) { var dump = new System.Text.StringBuilder(" nodes:"); for (int k = 0; k < n; k++) { var vp = cam.WorldToViewportPoint(p[k]); dump.Append($" ({vp.x:0.00},{vp.y:0.00},{vp.z:0.0})"); } log.Append(dump.Append($" seen {Seen(p):0}")); }
                     }
                     angler.Hold = angler.Reel = false;
-                    log.Append($"\n  {way} {kg} kg {(side < 0 ? "left" : side > 0 ? "right" : "ahead")}: tip in {100f * tipIn / frames:0}%, bend {100f * bendIn / frames:0}%, line {100f * lineIn / frames:0}%; the tip at x {lowX:0.00} to {highX:0.00}, y {lowY:0.00} to {highY:0.00}; pull {pull / frames:0.0} N, the upper half turned {upper / frames:0} deg, {angler.Sim.Fish}");
+                    log.Append($"\n  {way} {kg} kg {(side < 0 ? "left" : side > 0 ? "right" : "ahead")}: tip in {100f * tipIn / frames:0}%, bend {100f * bendIn / frames:0}%, line {100f * lineIn / frames:0}%; the tip at x {lowX:0.00} to {highX:0.00}, y {lowY:0.00} to {highY:0.00}; pull {pull / frames:0.0} N, the upper half turned {upper / frames:0} deg, in the picture {seen / (frames - 42):0} deg, the grip at y {cork / (frames - 42):0.00}, {angler.Sim.Fish}");
                     for (int i = 0; i < 60; i++) Step();
                 }
         Debug.Log("RODS strike view" + log);
@@ -310,7 +321,9 @@ public static partial class TackleCheck
     public static void RodBendFloat() => BendStrip(Tackle.Float);
     public static void RodBendLure() => BendStrip(Tackle.Lure);
     public static void RodBendFly() => BendStrip(Tackle.Fly);
-    static void BendStrip(Tackle way) => Run("rods-bendstrip", 12, () =>
+    /// The fly rod with the fish hooked 2.5 m out at one's feet: does the rod fold (butt and line under 60 degrees)?
+    public static void RodBendFlyNear() => BendStrip(Tackle.Fly, true);
+    static void BendStrip(Tackle way, bool near = false) => Run("rods-bendstrip", 12, () =>
     {
         var shore = Shore();
         Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
@@ -323,7 +336,7 @@ public static partial class TackleCheck
             angler.Hold = false;
             for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
         }
-        else
+        else if (!near)
         {
             // Cast out with three false casts, some 13 m, as one fishes: tied on, the fly lay 4 m off and the fish came in under the rod.
             var cast = Of<FlyLine>(angler, "cast");
@@ -347,17 +360,19 @@ public static partial class TackleCheck
         {
             frame++;
             angler.Hold = frame is >= 6 and < 12;
-            if (frame == 18) Hooked("무지개송어", 1, (way == Tackle.Fly ? Of<FlyLine>(angler, "cast").Fly : angler.Sim.FloatPosition) + Vector3.down * 0.6f);
+            var ahead = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
+            if (frame == 18) Hooked("무지개송어", 1, near ? cam.transform.position + ahead * 2.5f + Vector3.down * 2.2f : (way == Tackle.Fly ? Of<FlyLine>(angler, "cast").Fly : angler.Sim.FloatPosition) + Vector3.down * 0.6f);
             Step();
             if (frame % 6 == 0)
             {
                 var p = beam.Points; int n = RodBeam.Nodes, third = (n - 2) / 3;
                 var lineWay = angler.Sim.Line.Length > 1 ? angler.Sim.Line[1] - p[n - 1] : Vector3.zero; // from the blank's tip, which the beam is pulled from
-                log.Append($"\n  {frame / 60f:0.0} s: turn butt {Turn(1, 1 + third):0} mid {Turn(1 + third, 1 + 2 * third):0} tip {Turn(1 + 2 * third, n - 1):0} deg, the tip {(lineWay == Vector3.zero ? "-" : Vector3.Angle(p[n - 1] - p[n - 2], lineWay).ToString("0"))} deg off the line, pull {angler.Sim.Tension:0.0} N, {angler.Sim.Fish}");
+                float opens = lineWay == Vector3.zero ? 180 : Vector3.Angle(p[1] - p[n - 1], lineWay);
+                log.Append($"\n  {frame / 60f:0.0} s: butt and line {opens:0} deg apart, turn butt {Turn(1, 1 + third):0} mid {Turn(1 + third, 1 + 2 * third):0} tip {Turn(1 + 2 * third, n - 1):0} deg, the tip {(lineWay == Vector3.zero ? "-" : Vector3.Angle(p[n - 1] - p[n - 2], lineWay).ToString("0"))} deg off the line, pull {angler.Sim.Tension:0.0} N, {angler.Sim.Fish}");
             }
         }, sideAt, lookAt, null, 16);
         angler.Hold = false;
-        Debug.Log($"RODS bend strip {way}:{log}");
+        Debug.Log($"RODS bend strip {way}{(near ? " near" : "")}:{log}");
     });
 
     /// A 2 kg trout on the float rod as one who plays it right: holding (RodFightHold), and from the start of its first run (RodFightRun), every

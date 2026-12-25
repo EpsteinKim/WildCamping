@@ -1512,7 +1512,8 @@ public partial class Angler
     {
         float depth = waterAt - GroundAt(at);
         var spot = Here(depth);
-        string why = spot.waters == 0 ? "따뜻한 물이라 물고기가 없다. 줄을 감아 들이고 호수나 개울에 던지세요" : depth < 0.3f && spot.waters != Waters.Stream ? Way == Tackle.Fly ? ShallowFly : Shallow
+        // Not while a fish is at the fly or lure: "물살이 얕다" was said as one looked it over (notebook).
+        string why = chase != null ? null : spot.waters == 0 ? "따뜻한 물이라 물고기가 없다. 줄을 감아 들이고 호수나 개울에 던지세요" : depth < 0.3f && spot.waters != Waters.Stream ? Way == Tackle.Fly ? ShallowFly : Shallow
             : !Species.Bites(spot) ? spot.waters == Waters.Stream ? Quiet(spot) : spot.waters == Waters.Lake && Species.Bites(Here(depth + 3)) ? Way != Tackle.Fly ? Shallow : cast.Length > 10 ? "너무 얕습니다. 줄이 닿는 데까지 얕은 물가다. 개울의 깊은 웅덩이로 가세요" : ShallowFly : "물이 조용하다. 지금은 아무것도 먹지 않는 듯하다. 다른 물이나 해 질 녘이 낫다" : null;
         if (why != null) Say(why);
         return why != null;

@@ -32,7 +32,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.perceptualSmoothness *= input.color.r;
     surfaceData.metallic = saturate(1 - 2 * input.color.r); // no metal: this alone takes away the 4 % that anything else mirrors, by which a black hook a hand above the flames shone white
 #endif
-    bool boards = abs(_Thickness - 4) < 0.1, drinks = _Thickness > 3.5 && _Thickness < 6.5; // the boat's; with them its oars (5) and rope (6) (BoatBuilder.Skins)
+    bool boards = abs(_Thickness - 4) < 0.1, drinks = _Thickness > 3.5 && _Thickness < 6.5; // the boat's; with them its oars and the camp's poles (5) and all rope (6) (BoatBuilder.Skins, CampBuilder.Pole)
     UNITY_BRANCH if (_Wetness > 0)
     {
         float wet = Wet(GetAbsolutePositionWS(posInput.positionWS));
@@ -83,9 +83,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     }
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was; // LitSurface has already lit the dry colour with the sky
     // _Thickness 0 marks the cairns by the ways (PlacesBuilder; tarp, linen, cut wood and moths have 0.2 and more; Lit itself reads it only where light passes through). By night, when Day.cs raises the sky's light, they stood like snowmen two stops over the path: one is enough to find them by.
-    if (abs(_Thickness - 4.5) < 0.6) builtinData.bakeDiffuseLighting *= OpenNight(1); // boat and oars, like the gravel they lie on
+    if (drinks) builtinData.bakeDiffuseLighting *= OpenNight(1); // boat, oars, ropes and poles, like the gravel they lie on: after sunset they shone white
 #ifdef _SWAY
-    builtinData.bakeDiffuseLighting *= OpenNight(1); // the blanket on its rope: with all the raised light it glowed red in the shade of the evening, brighter than anything round it
+    // The blanket on its rope: from dawn to dusk the sky's light is raised two- and threefold (Day.cs), and in the shade it glowed red, brighter than anything round it. OpenNight takes back only what is over 2.2; this the rest, down to noon's.
+    builtinData.bakeDiffuseLighting *= OpenNight(1) * clamp(1.3 / max(_IndirectDiffuseLightingMultiplier, 0.01), 0.59, 1);
 #endif
     if (_Thickness < 0.1) builtinData.bakeDiffuseLighting *= _Thickness < -0.5 ? SkyShare() : sqrt(SkyShare());
     // -1 marks the chalk on the practice cliff (ChalkBuilder): it takes the light of the rock it lies on, by day what the sunlit ground throws back as well (Rock.hlsl), or it was a blue-grey stain in the shade.

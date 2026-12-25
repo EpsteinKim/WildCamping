@@ -13,6 +13,9 @@ public class Midges : Creature
     readonly Vector3[] middle = new Vector3[Clouds];
     /// Clouds over the water in a hatch, seen now: the fish rise under them (Lake).
     public static readonly List<Vector3> Over = new();
+    /// One of them is before the eyes, near enough to be found at once (Guide).
+    public static bool InSight { get; private set; }
+    readonly bool[] brook = new bool[Clouds]; // over a pool of the brook
     readonly float[] shown = new float[Clouds], look = new float[Clouds], lit = new float[Clouds], sunny = new float[Clouds], called = new float[Clouds];
     readonly bool[] told = new bool[Clouds], drowned = new bool[Clouds]; // drowned: after sunset, and a dark hill behind it
     readonly float[] reach = { 14, 26, 26 }, grand = { 1, 1, 1 }, stays = new float[Clouds]; // how far one may be left behind; how much larger, for those to be seen from the camp; seconds before one with a hill behind it looks for a better place again
@@ -35,7 +38,7 @@ public class Midges : Creature
     {
         float hour = Wildlife.Raining ? 0 : Mathf.Max(Wildlife.During(5.3f, 8.5f), Wildlife.During(16.8f, 20.5f), Appetite.Before(Save.Clock()));
         bool hatch = Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None;
-        Over.Clear();
+        Over.Clear(); InSight = false;
         bool any = false, dim = w.Sunward == Vector3.zero;
         // Once the sun is gone one gathers in the light of a lantern set down by the water.
         Vector3? lamp = dim && !Wildlife.Raining && Lamplight.Set && Lamplight.Lit is { } l && Flat(l.lantern.position, w.Feet) < 25 ? l.lantern.position : null;
@@ -58,13 +61,14 @@ public class Midges : Creature
                 {
                     middle[c] = byLamp ? new Vector3(place.x, Wildlife.Still(place) + Low + 0.1f, place.z) : place;
                     if (c == 0) atLamp = byLamp;
+                    brook[c] &= !byLamp;
                     (sunny[c], stays[c]) = (0, 10);
                     told[c] &= !byLamp; // the fish come to the light as well (Lamplight.Edge)
                 }
             }
             shown[c] = Mathf.MoveTowards(shown[c], lost ? 0 : much, dt * 0.5f);
             // A hill or a wood between them and the sun puts them out: looked for once a second.
-            if (shown[c] > 0 && (sunny[c] -= dt) < 0) { sunny[c] = 1; drowned[c] = dim && !byLamp && Hill(middle[c]); lit[c] = Physics.Raycast(middle[c] + Vector3.up, w.Sunward, 1500) ? 0 : 1; }
+            if (shown[c] > 0 && (sunny[c] -= dt) < 0) { sunny[c] = 1; drowned[c] = dim && !byLamp && !brook[c] && Hill(middle[c]); lit[c] = Physics.Raycast(middle[c] + Vector3.up, w.Sunward, 1500) ? 0 : 1; }
             float tall = c == 0 && atLamp ? 1.5f : Tall[c] * grand[c], wide = Wide[c] * grand[c];
             looks[c] = new Vector4(tall, wide, c * 2.4f, Mathf.MoveTowards(looks[c].w, lit[c], dt));
             var foot = middle[c] + Vector3.down * Low;
@@ -82,6 +86,12 @@ public class Midges : Creature
             // Named for the guide (V), and outlined with its name for a while once the hint has spoken of it, and again whenever a new one is first seen.
             float round = wide + 0.1f + 0.3f * bend * wind.magnitude;
             Glow.Note(drowned[c] ? null : "날벌레 떼", heart, round, 0.5f, Mathf.Max(0, tall * 0.48f - round), Mathf.Clamp01(Mathf.Min(w.Now - called[c], called[c] + 10 - w.Now)));
+            InSight |= shown[c] > 0.6f && away < 24 && !drowned[c] && w.InView(heart, 0.5f);
+            if (brook[c])
+            {
+                if (!told[c] && Hint.Told("hatch fly")) (told[c], called[c]) = (true, w.Now); // outlined while the guide says which fly is like them
+                continue;
+            }
             // Not before the first fish is kept: the journey begins in a hatch, and the float is learned first. The notebook writes the hatch down (Met).
             if (told[c] && Hint.Told("hatch") || shown[c] < 0.6f || away > 34 || drowned[c] || c == 0 && !atLamp || !hatch && c > 0 || // not of the one over the shallows: nothing bites there
                  !Hint.Told("notebook") || !w.InView(heart, 0.5f)) continue;
@@ -96,6 +106,8 @@ public class Midges : Creature
     Vector3? Find(int c)
     {
         float ahead = w.eye.transform.eulerAngles.y;
+        var pool = Pooled(c, ahead);
+        if (brook[c] = pool != null) { (told[c], reach[c], grand[c]) = (false, 26, 1); return pool; }
         if (Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None) return Hatched(c, ahead);
         (reach[c], grand[c]) = (26, 1);
         for (int i = 0; i < 16; i++)
@@ -109,6 +121,27 @@ public class Midges : Creature
             if (g > -0.8f - 2 * low && g < 1.6f - 2 * low && apart) return new Vector3(p.x, still + Mathf.Max(g, 0) + 1.7f - 0.75f * low, p.z);
         }
         return null;
+    }
+
+    /// By the brook they dance low over its pools, where the trout stand and look up: the nearest ahead, then the next ones. The lake lay hundreds of metres off, and a hatch was spoken of with not a fly in the air.
+    Vector3? Pooled(int c, float ahead)
+    {
+        Vector3? found = null;
+        float best = 40; bool beside = false;
+        for (int i = 0; i < Brook.Down.Length; i += 2)
+        {
+            var k = Brook.Down[i];
+            var p = new Vector3(k.at.x, k.level + Low + 0.7f, k.at.y);
+            float far = Flat(p, w.Feet);
+            beside |= far < 12;
+            if (k.deep < 0.55f || far is < 4.5f or > 25) continue;
+            bool apart = true;
+            for (int o = 0; o < Clouds; o++) if (o != c && Flat(p, middle[o]) < 4) apart = false;
+            var way = p - w.Feet;
+            far += Mathf.Abs(Mathf.DeltaAngle(ahead, Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg)) > 40 ? 15 : 0;
+            if (apart && far < best) (best, found) = (far, p);
+        }
+        return beside ? found : null;
     }
 
     /// In a hatch they come off the water itself. The first over the shallows a few steps off, where it is seen at once; the others where fish can rise under them and a float can be thrown, the nearest such water first:

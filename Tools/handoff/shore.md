@@ -248,3 +248,24 @@ The boat shone as at noon under a grey sky. Measured with a white box (`Strip("c
 The closed white rings beside the lantern were the moon's, not the lamp's: it stands 40 degrees over the south at 21:00 and is mirrored left of an angler who looks west. Within 6 m HDRP's own smooth reflection of the moon is taken away and a third of `Sparks` is left (WaterLighting.compute, told from the sun by `_SunWay`). The lantern's own picture in the water is a warm upright streak, as it should be.
 LampOnWater, the unseen second light over the shallows: 90 cm above the water instead of 45 (a hot pool lay in the bed away from the lamp), and out of the fog (`affectsVolumetric`, TackleBuilder; an orange ball of mist hung over the lake). It comes into the game with the next building of the world.
 Look: `Tools/unity.sh NightCheck.Glints "NIGHT SEEN"`, 21:00 and 03:00, the lantern at the feet and 5 m along the shore.
+
+## Colour of the evening's shade, and a low sun in the picture (2026-12-25)
+Shingle was violet and grass teal at 18:30 to 18:45 (my own 6c7af147). The sky's light had red and blue with too little green between: 0.94 : 1 : 1.89 at 18:45. `zenithTint` alone hardly mended it, for some three quarters of the light on level ground come from the lower sky: `horizonTint` now goes to (0.79, 1.05, 0.9) with `low`. Now about 0.77 : 1 : 1.6 at 18:45 and 0.68 : 1 : 1.5 at 18:30. `deep.shadows` holds red back by 12 % and adds 4 % of blue (was 10 and 15). A quarter of the colour is taken out in the evening (`left`): grass in the shade was emerald.
+- 17:42 towards the sun: the eye may open 2.8 stops more in the evening (`limitMax`), so the sky round the sun runs from pale yellow to pale blue instead of brown; `flareSize` 1.5 and `flareFalloff` 8 (HDRP: 2 and 4) make the white hole a small disc.
+- Clouded evenings (Eyes at hour 378.5 dry, 738.5 with rain): the blue does not come through, `evening` and `low` both go with the open sky.
+- Alder trunks in the shade by the brook at 18:30 no longer stand out.
+
+## The line of water round an arm (2026-12-25)
+It was looked for only above a pixel; a sleeve goes in away from the eye, its dry part is below. WaterLighting.compute (make_water_shader.py) now asks all four neighbours, within 2.2 m, only where less than 14 mm of water lies over something that is not ground: a line of sky 1 to 2 mm high, broken along its length, and shade under it. No texture reads.
+While a fish is let go the place where the sleeve goes in lies just BELOW the picture (some 3 to 10 cm of water over the sleeve at its lower edge, 14 degrees more of a bow show it). So in ordinary play it is seen only by who looks down, or once the fish is held some 5 cm higher (`rest` in Angler.LetGo, not mine).
+Look: `Clear` as before; pictures 2 to 4 look down.
+
+## White patches on the brook in the rain are no shadows (2026-12-25)
+At 38.8 the sun is at 0.00006 of its strength. In two runs of RockScan.Look from the same place, the water some frames further on, the patches lie elsewhere: they are the rafts of foam (`rafts` in StreamWater.hlsl), hard at their edges beside flat grey water.
+
+## Hills white as snow after the rain (2026-12-25)
+17:12 to 17:40 of the second day, looking west. It was the sun's own sheen on the slopes that stand against it: with `affectSpecular` off nothing of it was left, with the diffuse light off all of it stayed. Behind cloud Day.cs spread the sun's patch up to 80 degrees; that wide, HDRP throws back some ten times what dark grass scatters, on every slope at once.
+- The sun's specular light goes off at cloud 0.4 (was 0.7) and is spread only between 0.3 and 0.4. The lake takes it off by itself between 0.1 and 0.4, so nothing jumps there; wet rock and stones lose their last glint in one step.
+- Turf beyond 60 to 200 m has no gloss, as near turf already had none (`groundMatt` in Ground.hlsl).
+- Left: wet rock on the slopes glints while the sun is out; the shade by the boat is very dark at 17:20.
+Look: Eyes `41.25`, `41.29`, `41.42` at `1022 53 1.65 245 3 65`. WalkCheck.DayRain needs a newly built world.

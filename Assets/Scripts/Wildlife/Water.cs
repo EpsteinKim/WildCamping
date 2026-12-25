@@ -15,6 +15,8 @@ public class Rings : Creature
     readonly Vector4[] lake = new Vector4[8];
     readonly float[] lakeForce = new float[8];
     int lakeMany;
+    /// How much of that broad wave a ring far off has on calm water too, 0 to 1.
+    public static float Calm;
     static readonly int RunningId = Shader.PropertyToID("_RiseRings"), RunningForceId = Shader.PropertyToID("_RiseForce"),
         LakeId = Shader.PropertyToID("_LakeRings"), LakeForceId = Shader.PropertyToID("_LakeForce"), LakeManyId = Shader.PropertyToID("_LakeMany");
     ParticleSystem spray, foam;
@@ -51,12 +53,15 @@ public class Rings : Creature
     {
         int had = lakeMany;
         lakeMany = 0;
-        if (Weather.Now.Rain > 0.05f)
+        bool rain = Weather.Now.Rain > 0.05f;
+        if (rain || Calm > 0)
             foreach (var o in pool)
             {
                 if (o.age > o.life || lakeMany == lake.Length) continue;
                 var p = o.decal.transform.position;
-                lakeForce[lakeMany] = o.force;
+                float far = rain ? 1 : Calm * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(10, 22, Flat(p, w.Feet)));
+                if (far < 0.01f) continue;
+                lakeForce[lakeMany] = o.force * far * far; // Risen takes its root
                 lake[lakeMany++] = new Vector4(p.x, p.z, o.age, o.reach);
             }
         if (lakeMany == 0 && had == 0) return;

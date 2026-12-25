@@ -64,7 +64,7 @@ public class Platter
         {
             if (p.Herb || p.held) continue;
             p.Sim.Lie(dt, stone, p.turned);
-            Sizzle = Mathf.Max(Sizzle, p.Sim.Sizzle);
+            Sizzle = Mathf.Max(Sizzle, p.Sim.Sizzle(p.turned));
             Steam = Mathf.Max(Steam, p.Sim.Steam);
             Smoke = Mathf.Max(Smoke, p.Sim.Smoke);
         }

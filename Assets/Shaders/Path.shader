@@ -8,6 +8,7 @@ Shader "WildCamping/Path"
         [NoScaleOffset] _PebbleN("PebbleN", 2D) = "gray" {}
         [NoScaleOffset] _PebbleM("PebbleM", 2D) = "gray" {}
         [NoScaleOffset] _GrassD("GrassD", 2D) = "gray" {}
+        [NoScaleOffset] _GrassM("GrassM", 2D) = "gray" {}
         [NoScaleOffset] _NeedleD("NeedleD", 2D) = "gray" {}
         [NoScaleOffset] _NeedleN("NeedleN", 2D) = "gray" {}
         [NoScaleOffset] _NeedleM("NeedleM", 2D) = "gray" {}

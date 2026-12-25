@@ -57,6 +57,7 @@ public class FlyLine
     Vector3 tip, origin; // all positions inside are from the origin, as in FishingSim: far from the middle of the map a float is too coarse for such small steps
     Vector3 heading;
     float stall; // 0 to 1: how much of the line's going back a forward stroke let go too early stops
+    float lastFished; bool pickedUp; // the length the line lay on the water before it was picked up, and the forward cast after that still to come
     /// Level, the way the caster looks. Set, the loop is driven that way whatever the rod's lean draws; zero leaves it to the stroke.
     public Vector3 Aim { get; set; }
     /// A nymph: the fly and the leader below the indicator hang this far under the surface while the indicator floats. 0 for a dry fly.
@@ -115,7 +116,7 @@ public class FlyLine
             tip = rodTip(Swing, Mathf.Clamp01((float)(ahead / dt))) - origin;
             if (since > 0.17f && pending > 0) (Shoot, pending) = (pending, 0);
             Advance(Step, pull);
-            if (Casting && !Back && since > 0.6f && (Wet || since > 4)) Casting = false;
+            if (Casting && !Back && since > 0.6f && (Wet || since > 4)) (Casting, lastFished) = (false, Length);
         }
         ahead -= dt;
         tip = rodTip(Swing, 1) - origin;
@@ -225,8 +226,16 @@ public class FlyLine
             Loaded *= Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0, 0.6f * Length, Vector3.Dot(tip - at[0], new Vector3(Aim.x, 0, Aim.z).normalized) * (back ? -1 : 1)));
         haul = !Casting ? Mathf.Max(0, Length - Lifted) : 0;
         feed = Fed;
+        // Picked up off the water, the first forward cast goes out as far as the line was fished, no further: a beginner who did as told at a
+        // 9.5 m brook landed one throw in four on the far bank (notebook, 2026-12-25). Casting on from there, each stroke shoots as before.
+        bool fromWater = !Casting;
+        // The length it was fished at is the one it last lay down at, before any was stripped in; a line just tied on, no longer than the leader
+        // and a little, is to be cast out.
+        if (back && fromWater) (lastFished, pickedUp) = (Mathf.Max(lastFished, Length), Length > Least + 1.5f);
         (Back, Casting, since) = (back, true, 0);
         (Shoot, pending) = (0, 0.3f + 2.7f * Loaded);
+        if (pickedUp) pending = Mathf.Min(pending, Mathf.Max(0, lastFished - Length)); // the back stroke shoots as well
+        if (!back) pickedUp = false;
         heading = at[0] - tip;
         heading.y = 0;
         heading = heading.sqrMagnitude > 0.5f ? -heading.normalized : Vector3.zero;

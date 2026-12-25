@@ -67,13 +67,15 @@ public static partial class HandsCheck
             Step(1); Land("산천어", 0.2f); Step(3.3f);
             angler.Reel = true; Step(Dt); angler.Reel = false;
             Hold(3.2f); Seen(Eyes);
-            Hold(0.5f); Seen(Eyes);
+            // And with the head bent to where the sleeve goes in, which lies just below the first picture.
+            void Down(float lens) => Shot(cam.transform.position, cam.transform.position + cam.transform.rotation * Quaternion.Euler(lens > 40 ? 14 : 22, lens > 40 ? 0 : -14, 0) * Vector3.forward, lens);
+            Hold(0.5f); Down(Eyes); Down(24);
             Debug.Log($"CLEAR rings {Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterDecal>().Length}, hand {angler.Cradle}");
-            foreach (double hour in new[] { 15.0, 898 })
+            foreach (double hour in new[] { 898.0 })
             {
                 Object.FindAnyObjectByType<Day>().Show(hour);
                 if (brook) Call(Object.FindAnyObjectByType<Stream>(), "Light", true); // or the brook keeps the sun of before
-                Settle(cam, player); Seen(Eyes);
+                Settle(cam, player); if (hour > 24) Down(Eyes); else Seen(Eyes);
             }
             Sheet(brook ? "pool" : "clear");
         });

@@ -112,6 +112,26 @@ public class CookingTests
         Assert.That(even.Line(false), Does.StartWith("다 익었습니다"), "both sides done");
     }
 
+    [TestCase(0.15f), TestCase(0.5f), TestCase(2f)]
+    public void ItSizzlesLoudestWhenItIsTimeToTurnItWhateverItsSize(float kg)
+    {
+        var sim = new CookingSim(kg);
+        float raw = 0, turn = 0;
+        for (int t = 0; t < 9000 && sim.Left.Brown < 1; t++)
+        {
+            sim.Tick(0.1f, 190, 0);
+            if (sim.Left.Cooked < 0.35f) raw = Mathf.Max(raw, sim.Sizzle(true));
+            if (turn == 0 && sim.Left.Is == Doneness.Right) turn = sim.Sizzle(true);
+        }
+        Assert.That(raw, Is.LessThan(0.15f));
+        Assert.That(turn, Is.GreaterThan(0.95f));
+        Assert.That(sim.Left.Burning, Is.Zero, "no crackle while it is golden");
+        for (int t = 0; t < 9000 && sim.Left.Brown < 1.4f; t++) sim.Tick(0.1f, 190, 0);
+        Assert.That((sim.Left.Near, sim.Left.Burning), Is.EqualTo((0f, 1f)), "then only the crackle, before it is burnt");
+        sim.Tick(20, 0, 0);
+        Assert.That(sim.Left.Burning, Is.Zero, "off the fire it falls silent");
+    }
+
     [Test]
     public void AFireWarmsHalfwayAndTakesNothingAway()
     {

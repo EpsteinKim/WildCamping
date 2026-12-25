@@ -44,7 +44,7 @@ public static partial class HandsCheck
         Directory.CreateDirectory(folder);
         foreach (string name in names)
         {
-            try { typeof(HandsCheck).GetMethod(name, Own).Invoke(null, null); }
+            try { typeof(HandsCheck).GetMethod(name, Own, null, System.Type.EmptyTypes, null).Invoke(null, null); }
             catch (Exception e) { Debug.LogError($"Exception: HANDS {name}: {e.InnerException ?? e}"); }
             Debug.Log($"HANDS {name}, {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() >> 20} MB");
         }

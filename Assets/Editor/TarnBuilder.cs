@@ -714,20 +714,20 @@ public static class TarnBuilder
                 Stone(root, p, size, 0.3f + Steep(p) / 200);
                 strewn++;
             }
-        // And along the lip of every drop beside it: the height map's cells cut it off against the valley with a ruler, bare and smooth. Half sunk, their heads stand over the line.
+        // And along the lip of every drop beside it: the height map's cells cut it off against the valley with a ruler, bare and smooth. Half a metre to a metre long: smaller ones were not seen from ten paces.
         int lip = 0;
         for (int i = 2; i < 2 * steps.Length - 4; i++)
             for (int side = -1; side <= 1; side += 2)
             {
-                float keeps = R(0, 1), size = 0.08f + Mathf.Pow(R(0, 1), 2) * 0.24f, turn = R(-0.3f, 0.3f);
+                float keeps = R(0, 1), size = 0.15f + Mathf.Pow(R(0, 1), 2) * 0.27f, turn = R(-0.3f, 0.3f);
                 Vector3 at = Vector3.Lerp(steps[i / 2], steps[i / 2 + 1], i % 2 / 2f), along = steps[i / 2 + 1] - steps[i / 2];
                 Vector2 from = new(at.x, at.z), way = new Vector2(along.z, -along.x).normalized * side;
-                if (keeps > 0.75f || along.sqrMagnitude < 0.01f) continue;
+                if (keeps > 0.3f || along.sqrMagnitude < 0.01f) continue;
                 float m = Half + 0.7f;
                 while (m < 7 && Y(from.x + way.x * m, from.y + way.y * m) - Y(from.x + way.x * (m + 0.8f), from.y + way.y * (m + 0.8f)) < 0.8f) m += 0.25f;
                 var p = from + way * (m + turn);
                 if (m >= 7 || Tarn.Out(p) < 2 || (p - Camp).magnitude < 6 || steps.Any(s => (new Vector2(s.x, s.z) - p).magnitude < Half + 0.3f + size) || Ledge(p, size)) continue;
-                Stone(root, p, size, 0.35f);
+                Stone(root, p, size, 0.2f);
                 lip++;
             }
         Debug.Log($"TARN {put} stones, {strewn} beside the path of {steps.Length} steps, {lip} along the lip, {trees} pines, {Edges(root, steps)} blocks in straight edges");

@@ -1,5 +1,23 @@
 # Handoff: the water and the banks of the lower brook
 
+## 2026-12-25, where it stopped (branch brook-water-1224; what follows below this section is of 2026-12-17)
+Needs a world build. The boulder before the pool at 24.5 m was taken out after the last build and run: not seen in a picture, not counted again (the same lines as at cd4ebbc0, where 14 of 184 casts hung).
+
+Done: shade over shallow water shows its bed (`hills` in StreamWater.hlsl), clots in white water, wet foot and broken foam line at boulders, gravel beside the steps let out along the brook, no pale leaves at brook-28's right bank, earth and shingle instead of the white cliff paint on the copse's slopes, the rain pool shows its bed at the edge. In real rain (clock 930.5) boulders have no milky gloss with shore's Sheen at 0.4.
+
+Open, in this order:
+1. brook-28, row at 24.5 m: a wall of gravel under a straight lip of water. No boulder there: a fish stands at that node. Heap gravel and small stones (Row, `Block(... lies: true)`) at its foot, under `Brook.Node.level`. Then `Tools/unity.sh WadeCheck.Up "WADE OVER"`: from below 14 of 184 on a stone, beside 0 of 21, above 17 of 182.
+2. At 24.5 m the drawn water stands 0.45 m above the brook's own height, so float and fish are that much under it. Not measured at the other pools of the steep part. Brook.cs is map's.
+3. brook-5, front jet: a bent ribbon, for the boulders on both sides cut it. Two rounds in the shader did not help; the stones would have to move.
+4. Moss drawn out into stripes on slopes over 45 degrees (brook-34 left, brook-46 lower left): the ground's picture is laid from above.
+5. brook-5: hard rim of the moss on boulders (Boulder.hlsl, shore's); a flat yellow disc at the right edge, a moss cushion as it seems (forest-art's).
+6. Rings of the rain on the pool are seen only near by; white water of brook-3 in clear weather reads a little as torn paper.
+7. Fifty trees beside the falls: 24905 triangles in one shadow map, the largest casts to about 327 m by calculation. Frame time not measured, nor that of the water shader (white water within 15 m reads its noise 4 times instead of once, steep thin water twice more).
+8. No judge has seen the brook since judge 14.
+
+Tools: `RockScan.Look` reads Logs/rocks/views.txt; lines `stream` (brook anew in memory), `hour H`, `hide <renderer>`, `set <shader value> <number>`, `float <right> <along>` (a stand-in at Brook.Level, not the game's float), `brook-<name> across height along across height along`. Views: brook-28 0.4 1.8 29 0 0 20; brook-34 -1 1.8 39 0.6 0 32; brook-5 2.4 1.65 66 -0.3 0 58; brook-46 2.6 1.7 51 -0.5 0 43; brook-3 -2.6 1.65 304 0.3 0 294; brook-1 3.2 1.65 425 0 0 415; brook-pool 2 1.65 299 0.3 0 293.
+Others in StreamWater.hlsl: `RiseRings` is notebook's (its time is also in Water.cs `Carry`), `OpenNight` shore's.
+
 Branch worktree-agent-a37970846b364c4e6, on integrate c8fb2b6. Needs a world build: the water meshes carry a new coordinate, and Stream a list of stones.
 
 ## Cause of the stripes

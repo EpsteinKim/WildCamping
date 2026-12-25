@@ -1368,7 +1368,9 @@ public static class PlacesBuilder
                 return new[] { StreamBuilder.Put(part, "stones", mesh, skin, level == 0) };
             }
             StreamBuilder.Levels(part, (0.35f, Look(0)), (0.12f, Look(1)), (0.04f, Look(2)));
-            return part;
+            var made = PrefabUtility.SaveAsPrefabAsset(part.gameObject, World + $"handful_{n}.prefab"); // written out one by one they made the scene file 50 MB larger
+            Object.DestroyImmediate(part.gameObject);
+            return made;
         }).ToArray();
         int res = paint.GetLength(0), count = 0;
         foreach (var cell in middles.SelectMany(m => Enumerable.Range(0, 225).Select(i => Vector2Int.FloorToInt(m / 8) + new Vector2Int(i % 15 - 7, i / 15 - 7))).Distinct().OrderBy(c => c.x).ThenBy(c => c.y).ToArray())
@@ -1380,11 +1382,10 @@ public static class PlacesBuilder
                 if (keep > Mathf.Clamp01(share * 3) * Mathf.Clamp01((1.1f - share) * 3) || Y(p.x, p.y) is < 12 or > 700 || middles.Any(m => (m - p).sqrMagnitude < 7)) continue;
                 var up = ground.terrainData.GetInterpolatedNormal(p.x / Landscape.Size + 0.5f, p.y / Landscape.Size + 0.5f);
                 if (up.y < 0.72f) continue;
-                var one = Object.Instantiate(handfuls[count++ % 4], On(p), Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, turn, 0), root);
+                var one = ((GameObject)PrefabUtility.InstantiatePrefab(handfuls[count++ % 4], root)).transform;
+                one.SetPositionAndRotation(On(p), Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, turn, 0));
                 one.localScale = Vector3.one * size;
-                one.name = "Handful";
             }
-        foreach (var h in handfuls) Object.DestroyImmediate(h.gameObject);
         Debug.Log($"PLACES {count} handfuls of stones at the fans' edges");
     }
 

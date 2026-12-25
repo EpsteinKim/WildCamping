@@ -351,7 +351,7 @@ public static class Forest
             m.SetFloat("_AlphaCutoff", 0.4f);
             m.SetFloat("_DoubleSidedEnable", 1);
             m.SetFloat("_DoubleSidedNormalMode", normal == null ? 2 : 1);
-            m.SetFloat("_MaterialID", normal == null ? 1 : 5); // near needles are translucent: the low sun glows through
+            m.SetFloat("_MaterialID", 5); // translucent: the low sun glows through, and only so does it get the light of Wind.hlsl. The far reeds had none of it and stood along the shore in mint by day and by night like a white wall
             m.SetFloat("_Thickness", 0.6f);
             HDMaterial.SetDiffusionProfile(m, Leaves);
         }

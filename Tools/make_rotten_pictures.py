@@ -29,10 +29,10 @@ while left < N:
 
 rot = soft(-1.15, -.45, .75 * noise(60, 24) + .35 * noise(14, 5) + .12 * noise(3, 1.2))
 pale = wood * (.95, 1.0, 1.02) * 1.15 * fibre[..., None] ** 1.6
-red = np.array([.122, .078, .051])   # damp brown rot is cocoa; any redder, and the sun made a pumpkin of it
+red = np.array([.142, .094, .063])   # damp brown rot is cocoa; any redder, and the sun made a pumpkin of it
 red = red * (each * fibre ** 1.2 * (1 + .12 * noise(2, 2) + .2 * noise(30, 30)))[..., None]
 colour = pale + (red - pale) * rot[..., None]
-colour *= (1 - .82 * crack * soft(.45, .9, rot))[..., None]
+colour *= (1 - .7 * crack * soft(.45, .9, rot))[..., None]
 height = 3 * (fibre - 1) * 4 + rot * (each * 6 - 14 * crack - 5)
 
 cushion = .55 * noise(16, 16) + .4 * noise(6, 6) + .35 * noise(2, 2) + .3 * noise(1, 1)

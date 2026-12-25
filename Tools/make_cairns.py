@@ -1,6 +1,7 @@
-"""Blender: four heaps of flat stones that mark the paths (Places/waymark_0..3.fbx), three pale ones that lie along their edges (wayside_0..2.fbx) and their picture. The summit's big cairn is in make_places.py.
-Tools/blender.sh --factory-startup -b -P Tools/make_cairns.py -- Assets/Art
-The stones are the scans of Assets/Art/Cover (rock_moss_set_02), the picture the scan of Assets/Art/Ground/rock (rock_boulder_dry) in four tones: grey, brown, dark, and pale for the stone on top."""
+"""Blender: four cairns that mark the paths (Places/waymark_0..3.fbx) with their picture (waymark_heap_d/_n), and three pale stones that lie along the paths' edges (wayside_0..2.fbx) with theirs (waymark_d/_n). The summit's big cairn is in make_places.py.
+Tools/blender.sh --factory-startup -b -P Tools/make_cairns.py -- Assets/Art [look <folder>]
+A cairn as hill walkers build it: rings of flat stones, each ring narrower and its joints over the middles of the last, a flat one over them and a small pale one on top. Seen from afar it is a cone, and nothing in nature is.
+The stones are the scans of Assets/Art/Cover (rock_moss_set_02) with their own picture, once as it is and once bleached for the pale one. Those by the edges wear the scan of Assets/Art/Ground/rock (rock_boulder_dry)."""
 import bpy, bmesh, sys, os, math, itertools
 import numpy as np
 from mathutils import Matrix, Vector
@@ -41,9 +42,20 @@ side = np.where(np.arange(H)[:, None] < BAND, 1, 0); pale *= (1 - side * (.3 - .
 over(side * np.clip((.4 + (spot - .5) * 1.2 - up) * 4, 0, 1) * .8, (.34, .28, .21))
 save('waymark_d.jpg', flat); save('waymark_n.jpg', rough)
 
-def scan(i):
+# The cairns' picture: left the scans' own, warm grey as weathered stone is, right the same bleached to quartz, of which only the grain and a little lichen are left.
+def light(c): return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+def file(c): c = np.clip(c, 0, 1); return np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
+def half(a): return (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4
+own, bumps2 = half(light(pixels(art + '/Cover/rock_moss_set_02_d.jpg'))), half(pixels(art + '/Cover/rock_moss_set_02_n.jpg'))
+grey = own.mean(2, keepdims=True); tone_ = grey / grey.mean(); stone = tone_ ** 1.35 * (own / grey / (own / grey).mean((0, 1))) ** 2.2 * np.array((.155, .139, .115), np.float32)
+quartz = (tone_ ** .8 * .56) * np.array((1, .97, .9), np.float32) * (.75 + .25 * own / grey)
+def wide(name, a):
+    j = bpy.data.images.new(name, 2 * SIDE, SIDE); j.pixels.foreach_set(np.dstack([np.clip(a, 0, 1), np.ones((SIDE, 2 * SIDE), np.float32)]).astype(np.float32).ravel()); j.file_format = 'JPEG'; j.filepath_raw = f'{out}/{name}'; j.save(quality=92)
+wide('waymark_heap_d.jpg', np.hstack([file(stone), file(quartz)])); wide('waymark_heap_n.jpg', np.hstack([bumps2, bumps2]))
+
+def scan(i, level='LOD0'):
     had = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=f'{art}/Cover/rock_{i}.fbx')
-    new = [o for o in bpy.data.objects if o not in had]; o = next(o for o in new if o.name.endswith('LOD0'))
+    new = [o for o in bpy.data.objects if o not in had]; o = next(o for o in new if o.name.endswith(level))
     o.data.transform(o.matrix_world); o.matrix_world = Matrix(); m = o.data.copy()
     for p in new: bpy.data.objects.remove(p)
     b = np.array([v.co[:] for v in m.vertices]); low, high = b.min(0), b.max(0); d = high - low
@@ -58,24 +70,20 @@ def thin(mesh, faces):
 
 def tree(m, at): return BVHTree.FromPolygons([at @ v.co for v in m.vertices], [p.vertices[:] for p in m.polygons])
 
-GRID = .012
-def settle(pile, m, x, y, rng):
-    """Turned, tilted a little and let down until it touches: of many ways to lie the one with the smallest gaps, borne under its middle."""
-    best = None
-    for yaw in rng.uniform(0, 6.3, 5):
-        for a, b in itertools.product((-.2, -.1, 0, .1, .2), repeat=2):
+GRID = .03
+def settle(pile, m, x, y, yaw, rng):
+    """Tilted a little and let down until it touches: of some ways to lie the one with the smallest gaps, borne under its middle."""
+    best = None; near_ = [t for t, u, v, r in pile if math.hypot(u - x, v - y) < r + .25]
+    for yaw in yaw + rng.normal(0, .22, 3):
+        for a, b in itertools.product((-.14, 0, .14), repeat=2):
             turn = Matrix.Rotation(a, 4, 'X') @ Matrix.Rotation(b, 4, 'Y') @ Matrix.Rotation(yaw, 4, 'Z'); own = tree(m, turn); gaps, at = [], []
-            for u, v in itertools.product(np.arange(-.3, .3, GRID * 2), repeat=2):
+            for u, v in itertools.product(np.arange(-.21, .211, GRID), repeat=2):
                 under = own.ray_cast(Vector((u, v, -1)), Vector((0, 0, 1)))[0]
                 if under is None: continue
-                top = 0
-                for t in pile:
-                    hit = t.ray_cast(Vector((x + u, y + v, 3)), Vector((0, 0, -1)))[0]
-                    if hit: top = max(top, hit.z)
-                gaps.append(under.z - top); at.append((u, v))
-            gaps = np.array(gaps); at = np.array(at); fall = gaps.min(); gaps -= fall; near = gaps < .012
-            cost = np.minimum(gaps, .05).mean() + .6 * np.hypot(*at[near].mean(0)) + .02 * (abs(a) + abs(b))
-            if best is None or cost < best[0]: best = (cost, Matrix.Translation((x, y, -fall - .003)) @ turn)
+                hits = [t.ray_cast(Vector((x + u, y + v, 3)), Vector((0, 0, -1)))[0] for t in near_]; gaps.append(under.z - max([0] + [h.z for h in hits if h])); at.append((u, v))
+            gaps = np.array(gaps); at = np.array(at); fall = np.partition(gaps, 1)[1]; gaps -= fall; near = gaps < .015   # one corner may sink in: it is packed, not balanced
+            cost = np.minimum(gaps, .05).mean() + .4 * np.hypot(*at[near].mean(0)) + .02 * (abs(a) + abs(b))
+            if best is None or cost < best[0]: best = (cost, Matrix.Translation((x, y, -fall - .004)) @ turn)
     return best[1]
 
 def finish(m, look, luck, foot=False):
@@ -89,35 +97,48 @@ def finish(m, look, luck, foot=False):
             if look == PALE:
                 k = axes[1]; v = c[k] * scale; layer.data[l].uv[1] = (v0 + (4 + v if foot and k == 2 else BAND + 8 + min(v, H - BAND - 16))) / SIDE
 
-# Stones from the ground up: x, y, length, width, height in cm, tone. The last stands or lies on top and is pale.
-HEAPS = [
-    [(-13, 3, 34, 26, 15, DARK), (14, -2, 31, 27, 13, GREY), (0, 0, 52, 36, 11, BROWN), (1, 1, 40, 31, 9, GREY), (-10, 0, 21, 17, 12, BROWN), (11, 1, 24, 18, 11, DARK), (0, 0, 31, 19, 6, GREY), (1, 0, 22, 17, 28, PALE)],
-    [(0, 0, 50, 38, 13, GREY), (2, -1, 42, 31, 10, BROWN), (-2, 1, 37, 29, 8, DARK), (1, 1, 33, 23, 9, GREY), (0, -1, 26, 21, 6, BROWN), (-1, 0, 23, 17, 8, GREY), (1, 1, 19, 14, 5, DARK), (0, 0, 25, 19, 17, PALE)],
-    [(-15, -9, 29, 23, 14, BROWN), (15, -8, 27, 24, 13, GREY), (0, 15, 30, 22, 14, DARK), (0, 0, 44, 33, 8, GREY), (3, 0, 27, 22, 10, BROWN), (1, 1, 22, 17, 7, DARK), (34, 16, 20, 15, 9, GREY), (1, 0, 20, 15, 27, PALE)],
-    [(-17, -12, 28, 24, 12, GREY), (16, -14, 30, 22, 11, BROWN), (18, 13, 25, 21, 12, GREY), (-15, 14, 29, 23, 13, DARK), (0, 0, 30, 26, 14, BROWN), (-9, -5, 30, 22, 9, GREY), (12, 4, 29, 21, 8, DARK), (0, 2, 33, 22, 7, BROWN), (-3, 0, 20, 16, 9, GREY), (-2, 1, 28, 21, 18, PALE)],
-]
-for n, heap in enumerate(HEAPS):
-    rng = np.random.default_rng(20 + n); pile, laid = [], []
-    for x, y, *size, look in heap:
-        # The upright one on top is a scan on end.
-        upright = size[2] > size[0]; m = scans[int(rng.integers(len(scans)))].copy()
-        if upright: m.transform(Matrix.Rotation(math.pi / 2, 4, 'Y'))
-        m.transform(Matrix.Diagonal((*(np.array(size) / 100), 1)))
-        body = thin(m, 240); at = settle(pile, body, x / 100, y / 100, rng); pile.append(tree(body, at)); laid.append((m, at, look, rng.random(2)))
+flats = [scan(i, 'LOD1') for i in (7, 8, 9, 11, 12)]
+def dressed(m, pale):
+    for q in m.uv_layers[0].data: q.uv = (q.uv[0] % 1 / 2 + (.5 if pale else 0), q.uv[1])
+# Rings from the ground up: how far out their faces stand, how high the stones are, in metres; the last cairn is a slighter one.
+RINGS = [[(.40, .14), (.35, .13), (.29, .12), (.235, .11), (.18, .10)], [(.37, .16), (.305, .14), (.24, .125), (.18, .11)], [(.43, .13), (.375, .13), (.32, .115), (.265, .11), (.21, .10), (.155, .09)], [(.34, .15), (.28, .13), (.22, .12), (.165, .10)]]
+for n, rings in enumerate(RINGS):
+    rng = np.random.default_rng((40, 51, 42, 43)[n]); pile, laid, first = [], [], 0
+    def lay(size, x, y, yaw, pale=False):
+        m = flats[int(rng.integers(len(flats)))].copy(); m.transform(Matrix.Diagonal((*size, 1)))
+        if rng.random() < .5: m.transform(Matrix.Rotation(math.pi, 4, 'X'))
+        body = thin(m, 120); at = settle(pile, body, x, y, yaw, rng); pile.append((tree(body, at), x, y, max(size) / 2)); laid.append((m, at, pale))
+    for far, high in rings:
+        deep = min(.2, far * .75); long = max(.16, min(.30, far * .8)); count = max(3, round(math.tau * (far - deep / 2) / long)); first += math.pi / count
+        if far > .15: lay((max(.13, 2 * (far - deep) + .05), max(.11, 2 * (far - deep) + .02), high), 0, 0, rng.random() * 6)   # what fills the middle bears the next ring
+        for k in range(count):
+            turn = first + k * math.tau / count + rng.normal(0, .05); l = long * rng.uniform(.88, 1.16); r = far - deep / 2 + rng.normal(0, .012)
+            lay((l, deep * rng.uniform(.85, 1.15), high * rng.uniform(.75, 1.2)), math.cos(turn) * r, math.sin(turn) * r, turn + math.pi / 2)
+    last = rings[-1][0]; lay((last * 1.8, last * 1.5, .085), 0, 0, rng.random() * 6); lay((.15, .125, .12), .01, 0, rng.random() * 6, True)
+    for u in range(3): t = rng.random() * 6.28; lay((.17, .13, .08), math.cos(t) * (rings[0][0] + .1), math.sin(t) * (rings[0][0] + .1), rng.random() * 6)   # rolled off it
     lods = []
-    for level, faces in enumerate((260, 110, 28)):  # the lighter, the more edges are left hard, or the shading runs against the shape
+    for level, faces in enumerate((150, 44, 12)):  # the lighter, the more edges are left hard, or the shading runs against the shape
         parts = []
-        for m, at, look, shift in laid:
-            t = thin(m, faces); t.uv_layers.remove(t.uv_layers[0]); finish(t, look, shift); t.transform(at); t.materials.clear(); t.materials.append(bpy.data.materials.get('waymark') or bpy.data.materials.new('waymark'))
-            t.polygons.foreach_set('use_smooth', [True] * len(t.polygons)); t.set_sharp_from_angle(angle=(.9, .45, .3)[level])
+        for m, at, pale in laid:
+            t = thin(m, faces); dressed(t, pale); t.transform(at); t.materials.clear(); t.materials.append(bpy.data.materials.get('heap') or bpy.data.materials.new('heap'))
+            t.polygons.foreach_set('use_smooth', [True] * len(t.polygons)); t.set_sharp_from_angle(angle=(.75, .45, .15)[level])
             o = bpy.data.objects.new('stone', t); scene.collection.objects.link(o); parts.append(o)
         bpy.ops.object.select_all(action='DESELECT')
         for o in parts: o.select_set(True)
         bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.join(); parts[0].name = parts[0].data.name = f'waymark_{n}_LOD{level}'; lods.append(parts[0])
     bpy.ops.object.select_all(action='DESELECT')
     for o in lods: o.select_set(True)
-    print('CAIRN', n, len(heap), 'stones', [len(o.data.polygons) for o in lods], [round(x, 2) for x in lods[0].dimensions])
+    print('CAIRN', n, len(laid), 'stones', [len(o.data.polygons) for o in lods], [round(x, 2) for x in lods[0].dimensions])
     bpy.ops.export_scene.fbx(filepath=f'{out}/waymark_{n}.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False)
+    for o in lods: o.location.x = 1.3 * n - 2; o.hide_render = not o.name.endswith('LOD0')
+
+# Loose splinters beside a path, of the same rock (TarnBuilder.Chips joins them by the hundred).
+for n, i in enumerate((1, 4, 2, 3)):
+    m = flats[i].copy(); m.transform(Matrix.Diagonal((1.15, .9, (.5, .62, .4, .55)[n], 1))); bpy.ops.object.select_all(action='DESELECT')
+    for level, faces in enumerate((90, 32, 10)):
+        t = thin(m, faces); dressed(t, False); t.materials.clear(); t.materials.append(bpy.data.materials['heap']); t.polygons.foreach_set('use_smooth', [True] * len(t.polygons)); t.set_sharp_from_angle(angle=(.6, .3, .15)[level])
+        o = bpy.data.objects.new(f'chip_{n}_LOD{level}', t); scene.collection.objects.link(o); o.select_set(True); o.hide_render = True
+    bpy.ops.export_scene.fbx(filepath=f'{out}/chip_{n}.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False)
 
 # One pale stone each, worn round by the brook, its foot at z 0, to lie half a hand deep in the ground: it catches the moon.
 def worn(m):
@@ -128,10 +149,23 @@ for n, size in enumerate(((36, 27, 16), (31, 25, 15), (27, 20, 15))):
     lods = []
     for level, faces in enumerate((220, 80, 36)):
         t = thin(worn(scans[(0, 2, 4)[n]]), faces); t.transform(Matrix.Diagonal((*(np.array(size) / 100), 1))); t.transform(Matrix.Translation((0, 0, -min(v.co.z for v in t.vertices))))
-        t.uv_layers.remove(t.uv_layers[0]); finish(t, BROWN if n == 1 else PALE, np.array((.3 * n, .2 * n)), True); t.materials.clear(); t.materials.append(bpy.data.materials['waymark'])
+        t.uv_layers.remove(t.uv_layers[0]); finish(t, BROWN if n == 1 else PALE, np.array((.3 * n, .2 * n)), True); t.materials.clear(); t.materials.append(bpy.data.materials.get('waymark') or bpy.data.materials.new('waymark'))
         t.polygons.foreach_set('use_smooth', [True] * len(t.polygons)); t.set_sharp_from_angle(angle=(1.2, .8, .7)[level])
         o = bpy.data.objects.new(f'wayside_{n}_LOD{level}', t); t.name = o.name; scene.collection.objects.link(o); lods.append(o)
     bpy.ops.object.select_all(action='DESELECT')
     for o in lods: o.select_set(True)
     print('WAYSIDE', n, [len(o.data.polygons) for o in lods], [round(x, 2) for x in lods[0].dimensions])
     bpy.ops.export_scene.fbx(filepath=f'{out}/wayside_{n}.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False)
+
+if 'look' in sys.argv:
+    for o in scene.objects: o.hide_render = o.hide_render or o.name.startswith('wayside')
+    m = bpy.data.materials['heap']; m.use_nodes = True; nt = m.node_tree; p = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED'); p.inputs['Roughness'].default_value = .85
+    t, u, k = nt.nodes.new('ShaderNodeTexImage'), nt.nodes.new('ShaderNodeTexImage'), nt.nodes.new('ShaderNodeNormalMap'); t.image = bpy.data.images.load(f'{out}/waymark_heap_d.jpg'); u.image = bpy.data.images.load(f'{out}/waymark_heap_n.jpg'); u.image.colorspace_settings.name = 'Non-Color'
+    nt.links.new(t.outputs[0], p.inputs['Base Color']); nt.links.new(u.outputs[0], k.inputs['Color']); nt.links.new(k.outputs[0], p.inputs['Normal'])
+    bpy.ops.mesh.primitive_plane_add(size=200); g = bpy.data.materials.new('grass'); g.use_nodes = True; next(x for x in g.node_tree.nodes if x.type == 'BSDF_PRINCIPLED').inputs['Base Color'].default_value = (.06, .075, .025, 1); bpy.context.object.data.materials.append(g)
+    w = bpy.data.worlds.new('w'); scene.world = w; w.use_nodes = True; q = next(x for x in w.node_tree.nodes if x.type == 'BACKGROUND'); q.inputs[0].default_value = (.6, .75, 1, 1); q.inputs[1].default_value = .7
+    l = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); l.data.energy = 4; l.data.angle = .01; l.rotation_euler = (.7, .35, .5); scene.collection.objects.link(l)
+    c = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); scene.collection.objects.link(c); scene.camera = c; c.data.lens = 30
+    scene.render.engine = 'CYCLES'; scene.cycles.samples = 32; scene.render.resolution_x, scene.render.resolution_y = 1400, 700; scene.view_settings.view_transform = 'Standard'
+    for i, (eye, to) in enumerate((((0, -3.6, 1.65), (0, 0, .3)), ((-3.5, -1.6, 1.2), (-2, 0, .35)), ((0, -40, 1.65), (0, 0, .5)))):
+        c.location = eye; c.rotation_euler = (Vector(to) - c.location).to_track_quat('-Z', 'Y').to_euler(); c.data.lens = 200 if i == 2 else 30; scene.render.filepath = f'{sys.argv[-1]}/c{i}.png'; bpy.ops.render.render(write_still=True)

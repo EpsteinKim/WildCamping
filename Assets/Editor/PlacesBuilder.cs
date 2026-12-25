@@ -919,6 +919,14 @@ public static class PlacesBuilder
             rest.GetComponent<Renderer>().sharedMaterials = rest.GetComponent<Renderer>().sharedMaterials.Select(m => m.name.Contains("cut") ? Plain("hazel_cut", new Color(0.72f, 0.62f, 0.44f), 0.25f) : Plain("hazel", new Color(0.3f, 0.23f, 0.15f), 0.3f)).ToArray();
         }
         cairns.RemoveAll(c => ways.Values.Any(way => way.Exists(p => (p - c).sqrMagnitude < 1.1f * 1.1f))); // on a way that was laid later
+        // Their foot is a metre and more across: where a way passes closer than that they move aside, or one walks over the stones.
+        for (int pass = 0; pass < 3; pass++)
+            for (int i = 0; i < cairns.Count; i++)
+            {
+                var c = cairns[i];
+                var near = ways.Values.SelectMany(w => w.Zip(w.Skip(1), (a, b) => Vector2.Lerp(a, b, Mathf.Clamp01(Vector2.Dot(c - a, b - a) / Mathf.Max(0.01f, (b - a).sqrMagnitude))))).OrderBy(p => (p - c).sqrMagnitude).First();
+                if ((near - c).magnitude < 1.45f) cairns[i] = near + (c - near).normalized * 1.5f;
+            }
         Heaps(cairns);
         for (int i = 0; i < 80; i++) R(0, 1); // what forty heaps once drew: the hut and all else that follows lies as it did
         log.Write($"| cairns {cairns.Count} ");
@@ -952,11 +960,11 @@ public static class PlacesBuilder
         return log.ToString();
     }
 
-    /// Low heaps of shore stones, a pale one on top that is seen from afar (Tools/make_cairns.py).
+    /// Cones of flat stones, knee-high to hip-high, with a small pale one on top: from afar the shape tells the way, nothing in nature has it (Tools/make_cairns.py).
     static List<GameObject> Heaps(List<Vector2> cairns, float tall = 1)
     {
         var data = ground.terrainData;
-        var skin = Skin("waymark", "Places/waymark_d.jpg", "Places/waymark_n.jpg", 0.2f);
+        var skin = Skin("waymark", "Places/waymark_heap_d.jpg", "Places/waymark_heap_n.jpg", 0.2f);
         skin.SetFloat("_Thickness", 0); // the mark for Wet.hlsl: less of the raised night sky
         skin.shader = Shader.Find("WildCamping/Wet"); // the tarn's are laid after RainBuilder has given it to all others, and Skin takes it away again
         int next = 0;
@@ -967,9 +975,8 @@ public static class PlacesBuilder
         {
             var cairn = Model($"waymark_{next++ % 4}", (_, _) => skin);
             cairn.name = "cairn"; // Walker and others know it by this
-            // Every third is only the three upper stones, larger.
-            float high = Any(0.7f, 0.95f) * (tall == 1 && next % 3 == 0 ? 1.5f : tall), sunk = tall == 1 && next % 3 == 0 ? high * 0.42f : 0;
-            cairn.transform.SetPositionAndRotation(On(c, -0.04f - sunk - 0.35f * Mathf.Tan(Mathf.Deg2Rad * Mathf.Min(45, data.GetSteepness(c.x / Landscape.Size + 0.5f, c.y / Landscape.Size + 0.5f)))), Quaternion.Euler(0, Any(0, 360), 0));
+            float high = Any(0.85f, 1.05f) * tall;
+            cairn.transform.SetPositionAndRotation(On(c, -0.04f - 0.45f * Mathf.Tan(Mathf.Deg2Rad * Mathf.Min(45, data.GetSteepness(c.x / Landscape.Size + 0.5f, c.y / Landscape.Size + 0.5f)))), Quaternion.Euler(0, Any(0, 360), 0));
             cairn.transform.localScale *= high / Part(cairn, "LOD0").bounds.size.y; // metres high: lower ones are lost among the pebbles
             Lods(cairn, 0.12f, 0.03f, 0.003f);
             cairn.GetComponentsInChildren<MeshRenderer>().First(r => r.name.EndsWith("LOD2")).shadowCastingMode = ShadowCastingMode.Off;
@@ -1134,7 +1141,7 @@ public static class PlacesBuilder
         var bare = new HashSet<Vector2Int>();
         Lay(name, way, AssetDatabase.LoadAssetAtPath<Material>(World + "stream_path.mat"), new(), bare, null);
         Seat(name + " ");
-        Join(Heaps(cairns, 1.4f), Poles(cairns)); // on a slope they stand deep in the ground, and there is nothing else to go by
+        Join(Heaps(cairns, 1.15f), Poles(cairns)); // on a slope they stand deep in the ground, and there is nothing else to go by
         var cover = Object.FindAnyObjectByType<GroundCover>();
         cover.trodden = cover.trodden.Concat(bare).ToArray();
     }

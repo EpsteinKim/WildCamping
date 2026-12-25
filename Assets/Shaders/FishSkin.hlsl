@@ -39,7 +39,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     bool eye = uv.x > 0.936 && uv.y < 0.142; // their place in the picture (make_fish.py): a veil over the pupil is a dead fish's
     float metal = surfaceData.metallic, thick = smoothstep(0.35, 0.8, broad.x), mirror = eye ? 0 : _Sheen * lerp(0.8, 3.6, silver); // _Sheen .05: 4 % on the back and the marks, 18 % on the flank
     // One soft gleam along the upper side, broken by the scales alone, with small hard points in drops and runs: hard-edged all over it was flakes of paint, everywhere at once crumpled foil.
-    float sheen = eye ? 0 : saturate(mirror + _Glints * (0.4 * smoothstep(0.35, 0.95, r.y) + 0.8 * thick * smoothstep(0.972, 0.992, r.y)));
+    float sheen = eye ? 0 : saturate(mirror + _Glints * (0.4 * smoothstep(0.35, 0.95, r.y) + 0.6 * thick * smoothstep(0.93, 1.0, r.y)));
     if (_Sheen + _Glints > 0)
     {
 #ifdef _MATERIAL_FEATURE_SPECULAR_COLOR

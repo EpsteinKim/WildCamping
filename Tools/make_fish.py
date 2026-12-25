@@ -1125,12 +1125,12 @@ for name in args[2:] or FISH:
     if name in SPECKLED and name not in RAWFINS:  # torn and black in the scan
         g = c.mean(-1); rays = np.clip(g / np.maximum(blur(g, sheets.astype(np.float32), 20), .01), .45, 1.6)
         top, under = (np.array(k, np.float32) for k in SPECKLED[name]); fin = mix(np.broadcast_to(under, c.shape), top, np.maximum(ramp(at[..., 2], -.02, .02), ramp(at[..., 1], .82, .86)))
-        if name == 'taimen': fin = mix(fin, np.array((.58, .20, .13), np.float32), np.maximum(ramp(at[..., 1], .80, .90), ramp(at[..., 1], .60, .66) * (at[..., 2] < 0)))  # red behind only
+        if name == 'taimen': fin = mix(fin, np.array((.46, .235, .17), np.float32), .75 * np.maximum(ramp(at[..., 1], .80, .90), ramp(at[..., 1], .60, .66) * (at[..., 2] < 0)))  # red behind only
         fin = fin * rays[..., None]; c = np.where(sheets[..., None], mix(fin, fin * .12, spots * np.clip((.72 if name == 'trout' else .3 if name == 'mandarin' else .5) + .4 * ripple(at, 120, 63), .15, 1)), c)  # and no spot on them as dark as the next
     if name == 'catfish': c = np.where((ray[..., 2] < -.005)[..., None], np.array((.21, .185, .13), np.float32) * np.clip(1 + .15 * ripple(at, 200, 28), .7, 1.3)[..., None], c)  # the barbels
     if name == 'crucian': c = c * (1 - .5 * ramp(at[..., 1], .66, .83) * (1 - ramp(at[..., 1], .8, .86)))[..., None]  # the photographs stop short of the tail
     if name == 'eel': loose = sheets & (ray[..., 2] > .5); c = np.where(loose[..., None], np.float32(.3), c); c, normal, bone = finned(c, normal, at, ray, loose, .8, True)
-    if name != 'eel': c, normal, bone = finned(c, normal, at, ray, sheets, .45 if name == 'minnow' else 1, name in SPECKLED and name not in RAWFINS, True)
+    if name != 'eel': c, normal, bone = finned(c, normal, at, ray, sheets, 0 if name == 'minnow' else 1, name in SPECKLED and name not in RAWFINS, name != 'minnow')  # the minnow's own are torn into white shreds
     if name in TONE:
         up = (at[..., 2] - np.interp(at[..., 1], shape[0], shape[1])) / np.interp(at[..., 1], shape[0], shape[2] - shape[1]); g = c.mean(-1); wide = np.ones_like(g)
         for part, want in ((used & ~sheets, TONE[name][0] and np.interp(up, (.05, .35, .7, .98), TONE[name][0])), (used & sheets, TONE[name][1])):

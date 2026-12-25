@@ -202,9 +202,17 @@ public static class HandShape
         }
         // A lump below the edge on every way in: lay the palm on the lump and let the fingers find what they can.
         if (Lift(hand, side)) for (int f = 1; f < 5; f++) if (!Press(hand, side, f, hold)) Wrap(hand, side, f);
+        // One that found nothing, or began in the rock, stood straight up beside the others: it curls with the one next to it.
+        foreach (int f in fromMiddle)
+        {
+            int next = f < 3 ? f + 1 : f - 1; // the forefinger last, by a middle one that is right
+            if (hand.Bend[f, 0] + hand.Bend[f, 1] + hand.Bend[f, 2] > hand.Bend[next, 0] + hand.Bend[next, 1] + hand.Bend[next, 2] - 45) continue;
+            for (int j = 0; j < 3; j++) hand.Bend[f, j] = hand.Bend[next, j] - (j == 0 ? 6 : 3);
+        }
         Wrap(hand, side, 0);
         return true;
     }
+    static readonly int[] fromMiddle = { 2, 3, 4, 1 };
 
     static bool Press(HandPose hand, int side, int f, Hold hold)
     {

@@ -100,6 +100,9 @@ public static class LandingCheck
         Debug.Log($"LANDED {kind} {kg} kg, {fish.Length:0.00} m, big {angler.Big}, carried {angler.Carried:0.0}, stem {cam.transform.InverseTransformPoint(angler.Stem.position)}, belly {cam.transform.InverseTransformPoint(angler.Cradle)}");
     }
 
+    /// When the fish leaves the hands, counted from Release: longer for a big one, a spent one, one freed of its hook before the eyes.
+    static float Leaves => (float)typeof(Angler).GetProperty("Swims", Own).GetValue(angler);
+
     static void Release()
     {
         angler.Reel = true; Step(1 / 60f); angler.Reel = false;
@@ -111,9 +114,9 @@ public static class LandingCheck
     {
         Open(33.5);
         Land("무지개송어", 0.7f, 60); Release(); Step(6); Shot("1-reviving-in-the-hand");
-        Step(6.4f); Shot("2-spent-wobbling-off");
+        Step(Leaves + 1 - 6); Shot("2-spent-wobbling-off");
         Step(9);
-        Land("무지개송어", 0.7f, 2); Release(); Step(4.4f); Shot("3-fresh-kicks-away");
+        Land("무지개송어", 0.7f, 2); Release(); Step(Leaves + 1); Shot("3-fresh-kicks-away");
         Step(5); // the fresh one gone and the angler up again
         // In the brook, from its bank: held facing the current.
         var pool = Brook.Down.Where(n => n.half > 1.5f && n.speed > 0.3f && n.speed < 1.2f).OrderByDescending(n => n.deep).First();
@@ -557,20 +560,21 @@ public static class LandingCheck
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
-    /// Movement judged from a sheet: 8 frames 0.25 s apart, from the player's own eye (the camera where Angler puts it), 4 across and 2 down.
-    static void Strip(string name, System.Action<float> step)
+    /// Movement judged from a sheet: 8 frames 0.25 s apart, from the player's own eye (the camera where Angler puts it), 4 across and 2 down, or as asked.
+    static void Strip(string name, System.Action<float> step, int across = 4, int down = 2)
     {
-        var sheet = new Texture2D(960 * 4, 540 * 2, TextureFormat.RGB24, false);
-        var small = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        int wide = 3840 / across, high = wide * 9 / 16;
+        var sheet = new Texture2D(wide * across, high * down, TextureFormat.RGB24, false);
+        var small = new RenderTexture(wide, high, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         cam.targetTexture = small;
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < across * down; i++)
         {
             step(0.25f);
             BodyCheck.Render(cam, i == 0 ? 24 : 6);
             RenderTexture.active = small;
-            var frame = new Texture2D(960, 540, TextureFormat.RGB24, false);
-            frame.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
-            sheet.SetPixels(960 * (i % 4), 540 * (1 - i / 4), 960, 540, frame.GetPixels());
+            var frame = new Texture2D(wide, high, TextureFormat.RGB24, false);
+            frame.ReadPixels(new Rect(0, 0, wide, high), 0, 0);
+            sheet.SetPixels(wide * (i % across), high * (down - 1 - i / across), wide, high, frame.GetPixels());
             Object.DestroyImmediate(frame);
         }
         RenderTexture.active = null;
@@ -806,6 +810,37 @@ public static class LandingCheck
 
     /// From the moment the hand is open: a trout and a crucian for 3.2 s each, every 0.2 s, to lay beside film. Logs/landing/<n>/off-*.jpg
     public static void SwimsOff() => Off(false, ("산천어", "masu", 0.2f), ("무지개송어", "trout", 0.45f));
+    /// The rings on the lake, which only play sets up and moves.
+    static Rings Swirls()
+    {
+        var life = Object.FindAnyObjectByType<Wildlife>();
+        life.water.decalRegionAnchor = cam.transform;
+        (life.water.deformation, life.water.deformationRes) = (true, WildlifeBuilder.LakeRings);
+        Set(angler, "last", Of<object>(angler, "water")); // as if it had been caught in the lake: elsewhere Angler.Ripple draws no rings
+        return life.Get<Rings>();
+    }
+
+    /// The last second in the hands and the first two in the water, every 0.1 s: a trout from both hands, a carp too big to hold, a masu from one hand.
+    public static void Parting()
+    {
+        Open(33.5);
+        var rings = Swirls(); var spray = Of<ParticleSystem>(NewSpray(), "spray");
+        foreach (var (kind, model, kg) in new[] { ("무지개송어", "trout", 0.7f), ("잉어", "carp", 3.5f), ("산천어", "masu", 0.2f) })
+        {
+            Land(kind, kg, 2); Release();
+            float free = Leaves; Step(free - 1.1f);
+            var fish = Of<Fish>(angler, "fish"); var from = fish.transform.position;
+            Strip($"parting-{model}", _ =>
+            {
+                for (int i = 0; i < 6; i++) { Step(1 / 60f); rings.Tick(1 / 60f); spray.Simulate(1 / 60f, true, false, false); }
+                var seen = cam.WorldToViewportPoint(fish.transform.TransformPoint(0, 0, -0.45f));
+                Debug.Log($"LANDING parting {model} {Of<float>(angler, "letting") - free:0.0} s: opened {angler.Opened:0.00}, {Vector3.Distance(fish.transform.position, from) / fish.Length:0.0} lengths off, middle at {seen.x:0.00} {seen.y:0.00} of the view, eyes {player.GetComponent<Walker>().Pitch:0} deg down");
+            }, 6, 5);
+            Step(6);
+        }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
     public static void SwimsOffCarp() => Off(false, ("잉어", "carp", 3.5f));
     public static void SwimsOffMandarin() => Off(false, ("쏘가리", "mandarin", 0.8f));
     public static void SwimsOffGrey() => Off(true, ("무지개송어", "trout", 0.45f), ("잉어", "carp", 3.5f));
@@ -813,14 +848,12 @@ public static class LandingCheck
     {
         double noon = Noon(w => (grey ? w.Cloud > 0.8f : w.Sun > 0.9f && w.Cloud < 0.1f) && w.Wet == 0); // its shadow on the stones is half of what the eye follows
         Open(noon); Wildlife.Hour = () => 12; Save.Clock = () => noon;
-        var life = Object.FindAnyObjectByType<Wildlife>();
-        life.water.decalRegionAnchor = cam.transform;
-        (life.water.deformation, life.water.deformationRes) = (true, WildlifeBuilder.LakeRings);
+        var rings = Swirls();
         foreach (var (kind, model, kg) in which)
         {
             Land(kind, kg, 2.5f); Release();
             if (!angler.Kneeling) throw new System.Exception("it did not kneel");
-            float free = (float)typeof(Angler).GetProperty("Swims", Own).GetValue(angler);
+            float free = Leaves;
             while (Of<float>(angler, "letting") < free - 0.2f) Step(1 / 60f);
             var fish = Of<Fish>(angler, "fish"); var from = fish.transform.position;
             for (int half = 1; half <= 2; half++)
@@ -835,7 +868,7 @@ public static class LandingCheck
                 }
                 Strip($"off-{model}-{half}", _ =>
                 {
-                    for (float t = 0; t < 0.2f; t += 1 / 60f) { Step(1 / 60f); life.Get<Rings>().Tick(1 / 60f); }
+                    for (float t = 0; t < 0.2f; t += 1 / 60f) { Step(1 / 60f); rings.Tick(1 / 60f); }
                     var off = fish.transform.position - from;
                     Debug.Log($"LANDING paint {model}: gleam {Of<float>(angler, "gleam"):0.00}, sun {Weather.Now.Sun:0.00}, raise {Day.Raise:0.00}, {string.Join(" ", fish.GetComponentsInChildren<Renderer>().Select(r => $"{r.name} {r.sharedMaterials[0].GetColor("_BaseColor").g:0.00} coat {r.sharedMaterials[0].GetFloat("_CoatMask"):0.00}"))}");
                     Debug.Log($"LANDING off {model} {Of<float>(angler, "letting") - free:0.0} s: {off.magnitude / fish.Length:0.0} lengths of {fish.Length:0.00} m, sunk {-off.y:0.00} m, {Vector3.Distance(fish.transform.position, cam.transform.position):0.0} m from the eye, heads {Vector3.SignedAngle(cam.transform.forward, fish.transform.forward, Vector3.up):0} deg, leans {fish.Leans:0}");

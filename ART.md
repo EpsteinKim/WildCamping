@@ -353,3 +353,5 @@ What did not:
 - Round spots on flat ground are ovals of paint for someone who stands in it. Strips down the slope read as bushes and runnels.
 - A guide's white stone: 0.6 of quartz by day, 0.36 without sun, 0.42 of that when wet, full only by night. Ask `_LightNet` whether the sun shines: at dusk the light of the sky is not yet changed.
 - Rows of stones on the lip of a drop must be half a metre and more: smaller ones do not break the straight line of the height map from ten paces.
+- **A small flame is a sheet with an exposure of its own** (`_EmissiveExposureWeight` 0, CampLifeBuilder.Tongue), for match and lantern alike: a ball of 6000 nit was a white lump by night that hid glass, cage and paint. What lights the ground are the lights beside it.
+- **Soft shadows of the fire cost less, not more:** at our filter quality the edge is five points of the shadow map wide, whatever `shapeRadius` says. 128 instead of 512 made a fish's shadow on the slab fade as before a real fire.

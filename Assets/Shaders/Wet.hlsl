@@ -36,7 +36,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float night = smoothstep(0.45, 0.28, SkyShare());
     if (abs(_Thickness) < 0.02) surfaceData.baseColor *= lerp(1, lerp(0.36, 0.6, _LightNet), smoothstep(0.2, 0.5, surfaceData.baseColor.g) * (1 - night));
     bool boards = abs(_Thickness - 4) < 0.1, drinks = _Thickness > 3.5 && _Thickness < 6.5; // the boat's; with them its oars and the camp's poles (5) and all rope (6) (BoatBuilder.Skins, CampBuilder.Pole)
-    UNITY_BRANCH if (_Wetness > 0)
+    bool bedding = _Thickness > 6.5; // 7: the bed, dry under its tent (CampBuilder.Skin)
+    UNITY_BRANCH if (_Wetness > 0 && !bedding)
     {
         float wet = Wet(GetAbsolutePositionWS(posInput.positionWS));
         if (abs(_Thickness) < 0.02) surfaceData.baseColor *= lerp(1, 0.42, wet * (1 - night)); // the ways' pale cairns, white in all the grey
@@ -86,10 +87,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     }
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was; // LitSurface has already lit the dry colour with the sky
     // _Thickness 0 marks the cairns by the ways (PlacesBuilder; tarp, linen, cut wood and moths have 0.2 and more; Lit itself reads it only where light passes through). By night, when Day.cs raises the sky's light, they stood like snowmen two stops over the path: one is enough to find them by.
-    if (drinks) builtinData.bakeDiffuseLighting *= OpenNight(1); // boat, oars, ropes and poles, like the gravel they lie on: after sunset they shone white
+    if (abs(_Thickness - 2) < 0.1) builtinData.bakeDiffuseLighting *= Taken(0.8); // the ash: a patch of snow after sunset
+    if (drinks || bedding) builtinData.bakeDiffuseLighting *= OpenNight(1); // boat, oars, ropes and poles, like the gravel they lie on: after sunset they shone white
 #ifdef _SWAY
     // The blanket on its rope: from dawn to dusk the sky's light is raised two- and threefold (Day.cs), and in the shade it glowed red, brighter than anything round it. OpenNight takes back only what is over 2.2; this the rest, down to noon's.
     builtinData.bakeDiffuseLighting *= OpenNight(1) * clamp(1.3 / max(_IndirectDiffuseLightingMultiplier, 0.01), 0.59, 1);
+#else
+    if (abs(_Thickness - 0.35) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(0.7); // the tent: mint white by all the raised sky. A little less than the rest, for one must find it
 #endif
     if (_Thickness < 0.1) builtinData.bakeDiffuseLighting *= _Thickness < -0.5 ? SkyShare() : pow(SkyShare(), lerp(1, 0.5, night));
     UNITY_BRANCH if (abs(_Thickness) < 0.02 && night < 1) builtinData.bakeDiffuseLighting *= lerp(1, Crowded(), Among(GetAbsolutePositionWS(posInput.positionWS).xz, 1).y * (1 - night)); // under firs no more of the sky than the trunks get

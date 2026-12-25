@@ -314,7 +314,12 @@ public class Holding : Creature
         // colours was not to be seen, and "it only looked" spoke of nothing. The splash comes after it.
         if (angler.Way == Tackle.Fly && !angler.Nymph && angler.Pursuit is { State: ChaseState.Near or ChaseState.Rising })
         {
-            if (looks < 0) (looks, looksLit) = (w.Now, strong > 0 ? Sunlit(angler.Pursuit.At, sun) : 0);
+            if (looks < 0)
+            {
+                (looks, looksLit) = (w.Now, strong > 0 ? Sunlit(angler.Pursuit.At, sun) : 0);
+                // Seen from behind, as it stands into the current, the flank is a speck: the water it pushes up under the fly tells it, a low ring without the white of a take.
+                if (angler.Loop is { } line) w.Get<Rings>().Drop(line.Fly, 0.6f, 0.4f);
+            }
             var t = angler.Caught;
             float length = t.localScale.z;
             lies[n] = t.position - t.forward * (length / 2);

@@ -1605,9 +1605,9 @@ public partial class Angler : MonoBehaviour
             if (since - dt <= 0) shows = Mathf.Sign(Vector3.Dot(eye.position - fish.transform.position, fish.transform.right));
             float flashes = weak || old ? 0 : Mathf.Pow(Mathf.Sin(2 * Mathf.PI * Mathf.InverseLerp(wakes - 0.1f, wakes + 1.7f, since)), 2);
             fish.Leans = weak ? 35 * Mathf.Sin(since * 4) * Mathf.Clamp01(1 - since / 3) : 55 * shows * flashes;
-            // The flank turned up catches the sky. Between, it parts from the stones: a dark back over them in the sun, where they are pale, a little lighter under cloud, where they are dark. The broad side of a big one, and the silver of the smallest, turned as white as the stones in the sun.
+            // The flank turned up catches the sky. Between, it parts from the stones: a dark back over them in the sun, where they are pale, a little lighter under cloud, where they are dark. The broad side of a big one, the gold of a mandarin and the silver of the smallest turned as white as the stones in the sun.
             float sunlit = Weather.Now.Sun * (1 - Mathf.InverseLerp(1.6f, 3, Day.Raise));
-            gleam = Mathf.Lerp(Mathf.Lerp(0.15f, -0.25f, sunlit), Mathf.Lerp(0.35f, kg >= Heavy ? -0.45f : kg < 0.1f ? -0.1f : 0.1f, sunlit), flashes) * Mathf.SmoothStep(0, 1, since / 0.4f);
+            gleam = Mathf.Lerp(Mathf.Lerp(0.15f, -0.25f, sunlit), Mathf.Lerp(0.35f, kg >= Heavy || Catches[^1].kind == "쏘가리" ? -0.45f : kg < 0.1f ? -0.1f : 0.1f, sunlit), flashes) * Mathf.SmoothStep(0, 1, since / 0.4f);
             fish.Veil(0, 0, 9, gleam); // here: while kneeling, Show returns before it paints the fish, and none of this was ever seen
             if (speed < 0.03f) fish.Rest(at, way, dt); else fish.Swim(at, old || weak || since < wakes ? 0 : 0.35f * vigour * Mathf.Clamp01(1 - (since - wakes) / 0.6f), dt);
             Opened = Mathf.Max(Opened, Mathf.SmoothStep(0, 1, since / (old || Big ? 1.2f : Mathf.Max(0.6f, wakes + 0.1f)))); // the hand stays until the tail has passed

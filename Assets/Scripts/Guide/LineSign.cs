@@ -30,9 +30,9 @@ public partial class Guide
 
     static string Whole(Bout.Act act) => act switch
     {
-        Bout.Act.Break => "줄이 운다! 오른쪽 버튼에서 손을 떼세요",
+        Bout.Act.Break => "줄이 운다! 곧 끊어지니 오른쪽 버튼에서 손을 떼세요",
         Bout.Act.Let => "달아난다! 오른쪽 버튼에서 손을 떼세요",
-        Bout.Act.Stay => "달아난다. 멈출 때까지 그대로 두세요",
+        Bout.Act.Stay => "달아난다. 멈출 때까지 감지 말고 기다리세요",
         Bout.Act.Again => "멈췄다. 지금 오른쪽 버튼을 누르고 감으세요",
         Bout.Act.Slack => "줄이 늘어져 있다! 바늘이 빠지기 전에 오른쪽 버튼을 누르고 감으세요",
         Bout.Act.Lift => "다 왔다. 오른쪽 버튼을 누르고 발밑까지 감으세요",
@@ -71,7 +71,7 @@ public partial class Guide
             float danger = sim.Fish == FishState.Hooked ? Mathf.Max(slack / FishingSim.SlackLimit, sim.Worn) : Mathf.InverseLerp(SnagLoad, sim.BreakingLoad, sim.Tension);
             Ink.Stroke(stroke, high / 260, Fade(Color.Lerp(Ink.White, Alarm, Mathf.Clamp01(danger * 2)), sign * (loose ? 1 : 0.8f)), loose ? high / 60 : 0);
             // The eyes are up here in a run, not on the line of words below: the one thing to do stands beside it, while that explains it.
-            if ((act switch { Bout.Act.None => null, Bout.Act.Let or Bout.Act.Break => "손을 떼세요", Bout.Act.Stay => "그대로 두세요", _ => "감으세요" }) is { } word && stroke.Count > 0)
+            if ((act switch { Bout.Act.None => Angler.Catches.Count == 0 && angler.Reel && sim.Fish == FishState.Hooked ? "계속 감으세요" : null, Bout.Act.Let or Bout.Act.Break => "손을 떼세요", Bout.Act.Stay => "감지 말고 기다리세요", _ => "감으세요" }) is { } word && stroke.Count > 0)
             {
                 float tall = high / 32, w = Ink.Wide(word, tall);
                 // Over the line that runs down to the water, under one that rises to a leap: never on it.

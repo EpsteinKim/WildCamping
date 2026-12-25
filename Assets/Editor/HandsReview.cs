@@ -184,6 +184,24 @@ public static partial class HandsCheck
         });
         (Wide, High, Columns) = (800, 600, 4);
     }
+    /// `DoingsFine`: another lure tied on, a worm on the hook, a fly tied: both hands before the eyes, with their wrists (WRIST in the log).
+    static void DoingsFine()
+    {
+        Run(() =>
+        {
+            (Wide, High, Columns) = (640, 360, 6);
+            rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            cam.transform.localRotation = Quaternion.Euler(12, 0, 0);
+            Take(Tackle.Lure); Step(2);
+            angler.Tie(true); Strip("do-lure", 18, Step); Step(1);
+            Away();
+            var baiting = player.GetComponent<Baiting>();
+            baiting.Begin(Food.Worm); Chore(baiting, 0.5f); Strip("do-bait", 12, s => Chore(baiting, s), 0.2f); Chore(baiting, 1);
+            var tying = player.GetComponent<Tying>();
+            tying.Begin(); Chore(tying, 0.5f); Strip("do-tie", 12, s => Chore(tying, s), 0.25f);
+        });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
     static void DoingsCamp()
     {
         Directory.CreateDirectory(folder);
@@ -901,23 +919,23 @@ public static partial class HandsCheck
 
     /// `Long`, `LongFire`: the hands one looks at longest, a second of each in ten pictures, a row each: waiting and winding with the float, the lure and the fly; by the fire at night the stick, the cup, a bite off the stick.
     static void LongSize() { (Wide, High, Columns) = (480, 270, 10); rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); }
-    static void Long()
+    static void Long() { foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly }) LongOf(way); }
+    static void LongFly() => LongOf(Tackle.Fly);
+    static void LongOf(Tackle way) => Run(() =>
     {
-        foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly })
-            Run(() =>
-            {
-                LongSize();
-                Take(way); Step(1.5f);
-                angler.Hold = true; Step(1.3f); angler.Hold = false; Step(5);
-                Debug.Log($"LONG {way} thrown {Of<bool>(angler, "thrown")} far {Vector3.Distance(angler.Tip, angler.Sim.HookPosition):0.0} m");
-                for (int i = 0; i < 10; i++) { Step(0.1f); Seen(Eyes); }
-                angler.Reel = true; Step(0.6f);
-                for (int i = 0; i < 20; i++) { Step(0.1f); Seen(Eyes); }
-                angler.Reel = false;
-                Sheet("long-" + way.ToString().ToLower());
-            });
+        LongSize();
+        Take(way); Step(1.5f);
+        if (way == Tackle.Fly) for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; Step(0.72f); }
+        else { angler.Hold = true; Step(1.3f); angler.Hold = false; }
+        Step(5);
+        Debug.Log($"LONG {way} thrown {Of<bool>(angler, "thrown")}");
+        for (int i = 0; i < 10; i++) { Step(0.1f); Seen(Eyes); }
+        angler.Reel = true; Step(0.6f);
+        for (int i = 0; i < 20; i++) { Step(0.1f); Seen(Eyes); }
+        angler.Reel = false;
+        Sheet("long-" + way.ToString().ToLower());
         (Wide, High, Columns) = (800, 600, 4);
-    }
+    });
     static void LongFire()
     {
         BareStart(21.5f);

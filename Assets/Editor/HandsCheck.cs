@@ -96,6 +96,8 @@ public static partial class HandsCheck
     static FoamLane lane; // where a strip shows the scum part round the arms
     static void Step(float seconds)
     {
+        // A picture waits some frames for the sky: to the fly line it looked as if the rod had been away, and it hung anew from the tip.
+        if (Of<int>(angler, "flown") > 0) Set(angler, "flown", Time.frameCount);
         for (float t = 0; t < seconds - 1e-4f; t += Dt)
         {
             if (angler.isActiveAndEnabled) angler.Tick(Dt);

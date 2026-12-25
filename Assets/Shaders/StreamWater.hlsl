@@ -101,31 +101,47 @@ float4 Carried(float2 uv, float2 way, float scale, float time, float life)
 // What falls through the gaps of a cascade (StreamBuilder.Tongue): glassy where it leaves the lip, torn and white within a hand's breadth, its strands drawn out as each bit of water falls by itself.
 void Thrown(FragInputs input, float3 V, PositionInputs posInput, inout SurfaceData surfaceData, inout BuiltinData builtinData)
 {
-    float id = floor(input.texCoord0.x / 100), x = input.texCoord0.x - id * 100 - 50, t = input.texCoord0.y, e = input.color.r * 2 - 1, springs = input.color.b;
-    float left = fmod(_Brook.y, 64) - t; // when this water went over the lip
-    float torn = max(smoothstep(-0.02, 0.22, t), springs);
-    x += torn * t * (0.05 * sin(left * 9 + x * 5 + id) + 0.02 * sin(left * 23 - x * 9 + id * 3));
-    float4 water = SAMPLE_TEXTURE2D(_FallWater, sampler_StreamNoise, float2(x / 0.6 + id * 0.37, left * lerp(1.25, 2.5, springs))); // z: the share of it that holds less water, w: drops
-    float lump = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 1.9 + id * 0.61, left * 1.5)).z;
-    float edge = smoothstep(0, lerp(0.15, 0.75, torn), 1 - abs(e) + (lump - 0.5) * torn);
-    float much = saturate(input.color.g * lerp(1, 0.5 + lump, torn)) * edge * lerp(0.85, 1.1, saturate(_Brook.x - 0.5)) * smoothstep(0, 0.6, input.color.a), over = water.z - 1 + much;
-    float full = saturate(over / max(much, 0.05)), a = smoothstep(0, lerp(0.12, 0.45, torn), over);
-    float drops = smoothstep(0.45, 0.8, water.w) * torn * edge;
-    a = max(a, drops * saturate(much * 2)) * lerp(0.3, 1, torn);
-    // What springs up is drops, and thick only at its foot: as a sheet it stood there like torn paper.
-    a = lerp(a, max(drops, a * 0.8 * smoothstep(0.1, 0, t)) * smoothstep(0.34, 0.12, t), springs);
+    float id = floor(input.texCoord0.x / 100), x = input.texCoord0.x - id * 100 - 50, t = input.texCoord0.y, e = input.color.r * 2 - 1, springs = step(0.75, input.color.b);
+    float3 n = normalize(input.tangentToWorld[2]), across = normalize(cross(float3(0, 1, 0), V));
+    n *= dot(n, V) < 0 ? -1 : 1;
+    surfaceData.metallic = 0;
+    surfaceData.ambientOcclusion = 1;
+    float a, torn = 1, full;
+    float3 rough = 0;
+    UNITY_BRANCH if (input.color.b > 0.25 && springs < 1)
+    {
+        // The heap where it lands: froth that wells up in the middle and is torn at its edge.
+        float time = fmod(_Brook.y, 64);
+        float4 one = SAMPLE_TEXTURE2D(_FallWater, sampler_StreamNoise, float2(x, t) * 1.7 + float2(id * 0.37, -time * 0.375)), two = SAMPLE_TEXTURE2D(_FallWater, sampler_StreamNoise, float2(t, x) * 2.6 + float2(time * 0.3125, id * 0.61));
+        float over = (one.z + two.z) * 0.5 - 1 + saturate(1.4 - 1.35 * input.color.r);
+        full = saturate(over * 1.3); a = smoothstep(0, 0.3, over);
+        rough = float3(one.x + two.y - 1, 0, one.y + two.x - 1) * 1.3;
+    }
+    else
+    {
+        float left = fmod(_Brook.y, 64) - t; // when this water went over the lip
+        torn = max(smoothstep(-0.02, 0.22, t), springs);
+        x += torn * t * (0.05 * sin(left * 9 + x * 5 + id) + 0.02 * sin(left * 23 - x * 9 + id * 3));
+        float4 water = SAMPLE_TEXTURE2D(_FallWater, sampler_StreamNoise, float2(x / 0.6 + id * 0.37, left * lerp(1.25, 2.5, springs))); // z: the share of it that holds less water, w: drops
+        float lump = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 1.9 + id * 0.61, left * 1.5)).z;
+        float edge = smoothstep(0, lerp(0.15, 0.75, torn), 1 - abs(e) + (lump - 0.5) * torn);
+        float much = saturate(input.color.g * lerp(1, 0.5 + lump, torn)) * edge * lerp(0.85, 1.1, saturate(_Brook.x - 0.5)) * smoothstep(0, 0.6, input.color.a), over = water.z - 1 + much;
+        full = saturate(over / max(much, 0.05)); a = smoothstep(0, lerp(0.12, 0.45, torn), over);
+        float drops = smoothstep(0.45, 0.8, water.w) * torn * edge;
+        a = max(a, drops * saturate(much * 2)) * lerp(0.1, 1, torn);
+        // What springs up is drops, and thick only at its foot: as a sheet it stood there like torn paper.
+        a = lerp(a, max(drops, a * 0.8 * smoothstep(0.1, 0, t)) * smoothstep(0.34, 0.12, t), springs);
+        full = saturate(0.1 + 0.75 * full + 0.5 * (lump - 0.5) + springs);
+        rough = (across * (0.5 - water.x) + float3(0, 0.5 - water.y, 0)) * 1.8 * torn;
+    }
 #if SHADERPASS == SHADERPASS_TRANSPARENT_DEPTH_PREPASS
     clip(a - 0.6); // through its holes the water behind it is seen
 #else
     clip(a - 0.01);
 #endif
-    float3 n = normalize(input.tangentToWorld[2]), across = normalize(cross(float3(0, 1, 0), V));
-    n *= dot(n, V) < 0 ? -1 : 1;
-    surfaceData.normalWS = normalize(n + float3(0, 0.8, 0) + (across * (0.5 - water.x) + float3(0, 0.5 - water.y, 0)) * 1.6 * torn); // full of air, it takes the light of the whole sky
+    surfaceData.normalWS = normalize(n + float3(0, 0.8, 0) + rough); // full of air, it takes the light of the whole sky
     // Strands with hollows between them: white all over, it was a sheet hung out in the sun.
-    surfaceData.baseColor = lerp(0.3, 0.8, torn * saturate(0.1 + 0.75 * full + 0.5 * (lump - 0.5) + springs)) * float3(1, 0.985, 0.96);
-    surfaceData.metallic = 0;
-    surfaceData.ambientOcclusion = 1;
+    surfaceData.baseColor = lerp(float3(0.2, 0.22, 0.22), float3(0.68, 0.665, 0.64), torn * full);
     surfaceData.specularOcclusion = lerp(1, 0.25, torn);
     surfaceData.perceptualSmoothness = lerp(0.9, 0.4, torn);
 #if SHADERPASS == SHADERPASS_FORWARD

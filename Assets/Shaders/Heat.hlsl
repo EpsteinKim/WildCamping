@@ -670,7 +670,6 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // On the stick by the fire raw silver is grey with a warm sheen, not a mirror of the flames and the cook's light: as a mirror (metallic 0.2,
     // wet 0.86) it was porcelain, the whitest thing in the picture at dusk.
     float rawStick = whole * (1 - onStone) * (1 - saturate(flank.y * 2));
-    surfaceData.metallic = lerp(surfaceData.metallic, min(surfaceData.metallic, 0.06), rawStick);
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, min(surfaceData.perceptualSmoothness, 0.66), rawStick);
     surfaceData.metallic *= 1 - 0.6 * onStone; // lying flat under the noon sky it mirrored it whole, a can of foil
     surfaceData.perceptualSmoothness *= 1 - 0.3 * onStone * whole;

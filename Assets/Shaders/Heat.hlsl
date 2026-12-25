@@ -577,7 +577,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Near burnt (either side, by the smoke and the words at 1.25) the darkest of the four on the picture: the seen flank dries and darkens with the
     // heat coming through, half as light as done (measured on the pictures, raw 1, turn 0.75, done 0.45, near burnt 0.22).
     float nearBurnt = whole * (1 - shroom) * smoothstep(1.05, 1.35, max(_Left.z, _Right.z));
-    colour *= lerp(1, 0.75, whole * (1 - onStone) * (1 - eye) * smoothstep(0.6, 0.9, flank.y)); // done on the stick a shade darker (measured 0.51 of raw, asked 0.45)
+    colour *= lerp(1, 0.56, whole * (1 - onStone) * (1 - eye) * smoothstep(0.6, 0.9, flank.y)); // done on the stick a shade darker (measured 0.52 of raw at 0.75, asked 0.45)
     colour *= lerp(1, 0.25, nearBurnt * (1 - eye));
     surfaceData.baseColor = lerp(colour, lerp(charred, float3(0.26, 0.25, 0.24), ash), black);
     surfaceData.baseColor *= lerp(1, lerp(0.45, 1, smoothstep(0, 0.25, lift)), wall);

@@ -30,7 +30,7 @@ public static class FloorBuilder
         cushion.SetFloat("_Thickness", 0.865f); // Wind.hlsl: dark and frayed at the rim
         var needles = Forest.Soft("seedling", "Assets/Art/Trees/spruce");
         needles.SetFloat("_Smoothness", 0); // the sky's shine turned them mint green
-        needles.SetColor("_BaseColor", new Color(0.5f, 0.53f, 0.46f)); // young firs in the shade are no brighter than the boughs above
+        needles.SetColor("_BaseColor", new Color(0.58f, 0.51f, 0.33f)); // young firs in the shade are no brighter than the boughs above, and no bluer: under cloud they were teal
         var shrub = Forest.Soft("shrub", "Assets/Art/Trees/spruce");
         shrub.SetFloat("_Smoothness", 0);
         shrub.SetColor("_BaseColor", new Color(0.58f, 0.43f, 0.42f));

@@ -9,6 +9,11 @@ float4 _Lantern; // where it hangs and how bright, 0 when out: Lantern.cs
 
 float WindHash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 
+// How deep a cushion of moss is sunk at a place, metres.
+float Sunk(float2 p) { return 0.085 * smoothstep(0.3, 0.7, WindNoise(p / 0.26)); }
+// 1 where GroundCover.Lay found a carpet of moss.
+float OnMoss() { float4x4 m = GetObjectToWorldMatrix(); return saturate(50 * (length(m._m00_m10_m20) / length(m._m02_m12_m22) - 1)); }
+
 AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters)
 {
     float time = timeParameters.x;
@@ -40,6 +45,10 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     push.xz += away / max(apart, 0.05) * near * near * 1.6;
     push.xz += arm.xz / (length(arm.xz) + 0.05) * 0.35 * _Wetness; // heavy with rain the blades hang outwards
     push *= _Thickness < 0.8; // needles, moss and fallen wood lie still
+    if (_Thickness > 0.86 && _Thickness < 0.9) here.y -= Sunk(here.xz); // a dome of moss is a sharp oval: bays and islands break it up
+#ifndef STANDS_IN_WATER
+    else if (_Thickness < 0.8) here.y -= 0.015 * saturate(1 - tall / 0.1); // a tuft grows out of the floor and does not stand on it
+#endif
     float bend = length(push.xz);
     here.xz += push.xz * tall / (1 + bend * 0.6);
     here.y -= tall * (1 - 1 / sqrt(1 + bend * bend)) + tall * near * 0.35;
@@ -96,6 +105,13 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
         clip(builtinData.opacity - lerp(1, _AlphaCutoff, smoothstep(0.1, 0.32, faces)));
     }
 #endif
+#if SHADERPASS != SHADERPASS_SHADOWS && defined(_ALPHATEST_ON) && !defined(STANDS_IN_WATER)
+    if (ON_THE_FLOOR) // blade by blade it ends at another height: cards cut off level stood on the floor like cut flowers
+    {
+        float4x4 stands = GetObjectToWorldMatrix(); float3 at = ComputeWorldSpacePosition(input.positionSS.xy * _ScreenSize.zw, input.positionSS.z, UNITY_MATRIX_I_VP);
+        clip(dot(at - stands._m03_m13_m23, normalize(stands._m01_m11_m21)) - 0.03 * WindHash(floor(input.texCoord0.xx * 256)) + 0.012 * InterleavedGradientNoise(input.positionSS.xy, (int)_TaaFrameInfo.z));
+    }
+#endif
 #ifdef STANDS_IN_WATER
     surfaceData.transmissionMask *= lerp(0.1, 1, SkyShare()); // reeds with the full moon behind them shone like a white wall across the lake
 #endif
@@ -126,9 +142,12 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
 #ifndef STANDS_IN_WATER
     // The last 5 cm go over into what they stand in, turf or needles (Ground.hlsl), lit as it lies: a tuft ended in a dark jagged rim, as if cut out of paper.
     float4x4 stands = GetObjectToWorldMatrix();
-    foot = 1 - smoothstep(0.005, 0.05, dot(input.positionRWS - stands._m03_m13_m23, normalize(stands._m01_m11_m21)));
+    float high = dot(input.positionRWS - stands._m03_m13_m23, normalize(stands._m01_m11_m21)), stalk = WindHash(floor(input.texCoord0.xx * 256));
+    foot = 1 - smoothstep(0.005, 0.05, high);
     float3 blade = max(surfaceData.baseColor, 0.002);
-    surfaceData.baseColor = lerp(blade, (IN_THE_WOOD ? float3(0.028, 0.022, 0.014) : float3(0.036, 0.045, 0.015) * GRASS_AT_DUSK) * (IN_THE_WOOD ? lerp(1, 0.7, _Wetness) * clamp(Luminance(blade) / 0.035, 0.4, 1.8) : clamp(Luminance(blade) / lerp(0.035, 0.024, _Wetness), 0.4, 1.8)), foot); // each blade keeps its own light and dark, or the foot is a flat blot; wet turf stays paler than wet blades, and tufts hung over it on dark, cut-off ends
+    // In a wood last year's blades hang brown round the foot, and no two reach equally far down.
+    if (abs(_Thickness - 0.718) < 0.001) surfaceData.baseColor = lerp(blade, float3(0.056, 0.040, 0.020) * clamp(Luminance(blade) / 0.035, 0.4, 1.8), 0.85 * step(0.3, stalk) * smoothstep(0.05 + 0.1 * stalk, 0.03, high));
+    surfaceData.baseColor = lerp(surfaceData.baseColor, (IN_THE_WOOD ? lerp(float3(0.028, 0.022, 0.014), float3(0.030, 0.041, 0.009), OnMoss()) : float3(0.036, 0.045, 0.015) * GRASS_AT_DUSK) * (IN_THE_WOOD ? lerp(1, 0.7, _Wetness) * clamp(Luminance(blade) / 0.035, 0.4, 1.8) : clamp(Luminance(blade) / lerp(0.035, 0.024, _Wetness), 0.4, 1.8)), foot); // each blade keeps its own light and dark, or the foot is a flat blot; wet turf stays paler than wet blades, and tufts hung over it on dark, cut-off ends
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / blade;
 #endif
     }
@@ -211,9 +230,11 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
         {
             float4x4 stands = GetObjectToWorldMatrix();
             float high = dot(input.positionRWS - stands._m03_m13_m23, normalize(stands._m01_m11_m21));
+            float2 lies = GetAbsolutePositionWS(posInput.positionWS).xz; float fine = WindNoise(lies / 0.08), mossy = OnMoss();
             clip(high - 0.03 * (1.1 - saturate(Luminance(bare) / 0.016)) + (InterleavedGradientNoise(posInput.positionSS, (int)_TaaFrameInfo.z) - 0.5) * 0.012);
             surfaceData.baseColor *= sqrt(max(1, 0.02 / max(Luminance(bare), 0.002))); // the gaps between its shoots were black specks when one lay at the feet
-            surfaceData.baseColor *= lerp(0.3, 1.1, smoothstep(0.005, 0.05, high)) * lerp(0.75, 1.15, WindHash(GetAbsolutePositionWS(stands._m03_m13_m23).xz)) * float3(1.42, 1.24, 1.7) * lerp(1, float3(0.83, 1, 1.4), _Overcast) * (1 - 0.1 * soaked) * lerp(1, 2.6, sunny * saturate(2 * _LightWay.y)); // measured beside the carpets, under cloud, at noon and in the evening
+            surfaceData.baseColor *= lerp(0.6, 1.1, smoothstep(0.005, 0.05, high)) * lerp(0.5, 1.4, fine) * (1 - 6 * Sunk(lies)) * lerp(0.75, 1.15, WindHash(GetAbsolutePositionWS(stands._m03_m13_m23).xz)) * float3(1.42, 1.24, 1.7) * lerp(1, float3(0.83, 1, 1.4), _Overcast) * (1 - 0.1 * soaked) * lerp(1, 2.6, sunny * saturate(2 * _LightWay.y)); // measured beside the carpets, under cloud, at noon and in the evening
+            surfaceData.baseColor = lerp(surfaceData.baseColor, lerp(float3(0.028, 0.022, 0.014), float3(0.034, 0.045, 0.009), mossy) * lift * clamp(Luminance(bare) / 0.016, 0.3, 2), smoothstep(0.045, 0.01, high - 0.03 * (fine - 0.3))); // needles lie over its rim, or it runs out into the carpet
         }
         bool rind = input.texCoord0.x > 0.75 && input.texCoord0.y < 0.25; // the bark in that picture (make_floor.py, TILES): roots keep the colour of their trunk
         if (_Thickness > 0.8 && !rind && !cushion && !stump) surfaceData.baseColor *= clamp(pow(Luminance(bare) / 0.0108, 0.8), 0.15, 1.9) * 0.95; // needles with gaps between them, as those of the ground (Nested, Stone.hlsl): of one tone the heaps lay there like a pink film. 0.0108: the mean of its needles, linear and with the material's tint; measured without that the heaps lay there as black plates

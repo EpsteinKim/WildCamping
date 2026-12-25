@@ -252,7 +252,7 @@ if 'models' in args or 'crane' in args[:args.index('look') if 'look' in args els
     HANG, SHAVED = 1.17, 1.175   # the height of the pole's tip over the ground (Pot.cs), and of the flat face shaved on it
     def over(p, n):   # black over the flames, on the side to them longer; brown at the fork, bare where the pole meets the ground
         if p.x < .085 and n.z > .5 and p.z > HANG: return .75   # where the knife was the wood is young
-        way = Vector((0, 0, .3)) - p; off = math.hypot(p.x, p.y) - .3 * n.dot(way.normalized()); return .06 + .94 * float(ease(.30, 1.15, off)) ** 1.2
+        way = Vector((0, 0, .3)) - p; off = math.hypot(p.x, p.y) - .3 * n.dot(way.normalized()); return .22 + .78 * float(ease(.30, 1.15, off)) ** 1.2
     # The crane over the fire, after photographs of such cranes in use (Paul Kirtley, "How to carve beaked notch pot hangers"): a crooked pole lies in a forked stick, stones hold its foot down, and its tip,
     # shaved flat, sits under the beak of a notch in the hanger, which so stands above the pole. The tip is above the origin, the pole comes from +x.
     pole, = branch([(.002, 0, 1.181), (.07, .003, 1.160), (.22, .016, 1.108), (.41, .036, 1.022), (.60, .026, .888), (.86, -.004, .700), (1.12, -.026, .530), (1.40, -.018, .345), (1.66, -.004, .170), (1.87, .004, .020)], .0135, .0255, 4, 16, 7, end=None)
@@ -285,8 +285,8 @@ if 'models' in args or 'crane' in args[:args.index('look') if 'look' in args els
     limb = branch([(.012, .0, -.030), (.002, .0005, -.0135), (-.014, .002, .0015), (-.029, .001, .019), (-.040, -.002, .043)], .0095, .0068, 22, 12, 0, tile=.3, end=None)
     from mathutils.kdtree import KDTree
     tree = KDTree(len(shaved)); [tree.insert(q, i) for i, q in enumerate(shaved)]; tree.balance()
-    def hook(p, n):   # its end hangs a hand above the fire's light: at .05 it still burned white. The notches are paler than the smoked wood
-        dark = .07 + .36 * float(ease(.08, .60, p.z)) ** 1.3; return dark + (.7 * float(ease(.02, .3, p.z)) if n.x > -.3 and tree.find(p)[2] < .0015 else 0)
+    def hook(p, n):   # its end hangs a hand above the fire's light: at .05 it still burned white. Soot is a dark brown grey, no black; the notches and the crotch, where the pot's bail rubs, are paler
+        dark = .25 + .20 * float(ease(.08, .60, p.z)) ** 1.3 + .35 * float(ease(.022, .010, p.length)); return dark + (.45 * float(ease(-.02, .2, p.z)) if n.x > -.3 and tree.find(p)[2] < .0015 else 0)
     sooted('hanger', join('hanger', [stick] + limb), (2600, 900, 160), hook)
     print('CRANE DONE', flush=True)
 if 'models' in args or 'chips' in args[:args.index('look') if 'look' in args else None]:

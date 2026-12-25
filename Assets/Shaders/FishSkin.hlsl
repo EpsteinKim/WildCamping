@@ -24,16 +24,18 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 {
     LitSurface(input, V, posInput, surfaceData, builtinData);
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
-    // The film of water rides over the scales by half their slope and has waves of its own: they break the edge of the sky, and what looks straight up glints. Without them the sky lay on the back as a painted band.
+    // The film of water rides over the scales by most of their slope and has waves of its own: they break the edge of the sky, and what looks straight up glints. Without them the sky lay on the back as a painted band.
     float2 uv = input.texCoord0.xy;
-    float3 broad = FilmHeight(uv * 115), fine = FilmHeight(uv.yx * 310 + 7);
-    float2 wave = broad.yz * 0.17 + fine.zy * 0.08;
-    float3 film = normalize(lerp(surfaceData.geomNormalWS, surfaceData.normalWS, 0.5) + input.tangentToWorld[0] * wave.x + input.tangentToWorld[1] * wave.y), r = reflect(-V, film);
+    float3 broad = FilmHeight(uv * 210), fine = FilmHeight(uv.yx * 520 + 7);
+    float2 wave = broad.yz * 0.22 + fine.zy * 0.10;
+    float3 film = normalize(lerp(surfaceData.geomNormalWS, surfaceData.normalWS, 0.7) + input.tangentToWorld[0] * wave.x + input.tangentToWorld[1] * wave.y), r = reflect(-V, film);
     surfaceData.specularOcclusion *= lerp(1, OpenSky(r, V, surfaceData.metallic), _Shut); // silver is nothing but what it mirrors: water and pale shingle, less dark than wood
 #ifndef _MATERIAL_FEATURE_TRANSMISSION
     // The silver under a clear skin is white, whatever the skin's colour: with HDRP's metal a dark back could mirror only darkly.
     bool eye = uv.x > 0.936 && uv.y < 0.142; // their place in the picture (make_fish.py): a veil over the pupil is a dead fish's
-    float sheen = eye ? 0 : saturate(_Sheen + _Glints * smoothstep(0.95, 0.985, r.y) * smoothstep(0.44, 0.68, broad.x)), metal = surfaceData.metallic; // drops and runs, not one sheet: everywhere at once it was crumpled foil
+    float metal = surfaceData.metallic, thick = smoothstep(0.35, 0.8, broad.x);
+    // A soft gleam round a small hard point, in drops and runs: hard-edged all over it was flakes of paint, everywhere at once crumpled foil.
+    float sheen = eye ? 0 : saturate(_Sheen + _Glints * thick * (0.3 * smoothstep(0.80, 0.98, r.y) + 0.9 * smoothstep(0.972, 0.992, r.y)));
     if (_Sheen + _Glints > 0)
     {
 #ifdef _MATERIAL_FEATURE_SPECULAR_COLOR
@@ -43,7 +45,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         surfaceData.baseColor *= 1 - metal;
         surfaceData.metallic = 0;
 #endif
-        surfaceData.baseColor *= 1 - sheen;
+        surfaceData.baseColor *= 1 - _Sheen; // not by the glints: when the sun is low the sky overhead is dimmer than the skin, and they lay on it like mould
         surfaceData.materialFeatures = (surfaceData.materialFeatures & ~MATERIALFEATUREFLAGS_LIT_IRIDESCENCE) | MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR;
         GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData); // the sky's light is by then multiplied by the old colour
     }

@@ -24,7 +24,6 @@ public class Kettle : Chore
     Vector3 shore;
     float t, warmth, stir, round;
     bool done, was;
-    float gaze; // the eye goes down to the bowl while one eats from it
     int left;
     string taste;
     Color broth;
@@ -278,8 +277,7 @@ public class Kettle : Chore
         // While one eats the bowl is held before the chest, 30 to 35 cm off, tilted a little to the eye, and the eye goes down to it: what is in it
         // is seen, and how it goes down (at the lower edge of the view only its rim was, and by night a dark lump). It comes up a little for each spoonful.
         float raised = act == Act.Ladle ? 1 : act == Act.Sip ? Ease(0, 0.4f, t) * (1 - Ease(0.95f, 1.5f, t)) : 0;
-        gaze = Mathf.MoveTowards(gaze, act is Act.Eat or Act.Sip ? 1 : 0, dt / 0.6f);
-        eye.localRotation *= Quaternion.Euler(26 * Mathf.SmoothStep(0, 1, gaze), 0, 0); // Walker sets the view anew every frame: nothing of it stays
+        if (act is Act.Eat or Act.Sip) walker.Pitch = Mathf.MoveTowards(walker.Pitch, Mathf.Max(walker.Pitch, 42), 70 * dt); // the eye goes down to it, as to the hook; it may look up again
         (camper.Held[0], camper.Held[1]) = (onBowl, onSpoon);
         var eating = Vector3.Lerp(new Vector3(-0.05f, -0.27f, 0.33f), new Vector3(-0.04f, -0.22f, 0.3f), raised);
         bowlHeld.Hold(dt, away ? new Vector3(-0.2f, -0.75f, 0.35f) : act == Act.Ladle ? new Vector3(-0.25f, -0.31f, 0.34f) : eating, act == Act.Ladle || away ? Quaternion.Euler(0, 20, 0) : Quaternion.Euler(-16, 12, 0), 0.5f); // while it is filled beside the fire: before the body the fingers were in the flames

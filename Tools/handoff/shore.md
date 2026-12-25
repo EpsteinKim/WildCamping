@@ -262,3 +262,10 @@ Look: `Clear` as before; pictures 2 to 4 look down.
 
 ## White patches on the brook in the rain are no shadows (2026-12-25)
 At 38.8 the sun is at 0.00006 of its strength. In two runs of RockScan.Look from the same place, the water some frames further on, the patches lie elsewhere: they are the rafts of foam (`rafts` in StreamWater.hlsl), hard at their edges beside flat grey water.
+
+## Hills white as snow after the rain (2026-12-25)
+17:12 to 17:40 of the second day, looking west. It was the sun's own sheen on the slopes that stand against it: with `affectSpecular` off nothing of it was left, with the diffuse light off all of it stayed. Behind cloud Day.cs spread the sun's patch up to 80 degrees; that wide, HDRP throws back some ten times what dark grass scatters, on every slope at once.
+- The sun's specular light goes off at cloud 0.4 (was 0.7) and is spread only between 0.3 and 0.4. The lake takes it off by itself between 0.1 and 0.4, so nothing jumps there; wet rock and stones lose their last glint in one step.
+- Turf beyond 60 to 200 m has no gloss, as near turf already had none (`groundMatt` in Ground.hlsl).
+- Left: wet rock on the slopes glints while the sun is out; the shade by the boat is very dark at 17:20.
+Look: Eyes `41.25`, `41.29`, `41.42` at `1022 53 1.65 245 3 65`. WalkCheck.DayRain needs a newly built world.

@@ -56,29 +56,38 @@ public class FishBend
         Set(fish, block);
     }
 
+    // The fish's own block as Paint left it, the bend added: the caller's block may since hold the bones' values (_Eaten.w 1), and set on the
+    // fish it drew the whole fish as bones, a white bar before the eye while it was eaten.
+    MaterialPropertyBlock own; // made when first used: Camper makes a FishBend while it is read from the scene, where no block may be made
     void Set(Renderer fish, MaterialPropertyBlock block)
     {
-        block.SetVector(BendId, new Vector4(shownDroop.x, shownDroop.y, shownDroop.z, shownThin));
-        block.SetVector(CurlId, shownCurl);
-        block.SetVector(HeadId, shownHead);
-        fish.SetPropertyBlock(block);
+        fish.GetPropertyBlock(own ??= new MaterialPropertyBlock());
+        own.SetVector(BendId, new Vector4(shownDroop.x, shownDroop.y, shownDroop.z, shownThin));
+        own.SetVector(CurlId, shownCurl);
+        own.SetVector(HeadId, shownHead);
+        fish.SetPropertyBlock(own);
     }
 
     /// Steam off a roasting fish: thin threads off the whole length of its upper side, small at birth and rising, not a ball of cotton wool
     /// beside it (the noon judge). Once; the system is then turned along the fish each frame (its shape is a thin box along local z).
     public static void Wisps(ParticleSystem ps)
     {
+        var look = ps.GetComponent<ParticleSystemRenderer>();
+        look.sharedMaterial = new Material(look.sharedMaterial) { name = "Fish wisps" }; // its own: the fire's smoke keeps its puffs
+        look.sharedMaterial.SetFloat("_Wisp", 1);
         var main = ps.main;
-        main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.12f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.18f);
         main.startLifetime = new ParticleSystem.MinMaxCurve(1.0f, 1.7f);
         var grow = ps.sizeOverLifetime; grow.enabled = true;
-        grow.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.15f), new Keyframe(0.5f, 0.55f), new Keyframe(1, 1)));
+        grow.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.35f), new Keyframe(0.5f, 0.7f), new Keyframe(1, 1)));
         var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Box; shape.radius = 0.01f;
     }
 
     /// Lays the wisps along the fish: on its upper side, as long as most of it.
-    public static void Along(ParticleSystem ps, Vector3 top, Quaternion fish, float length)
+    /// Smoke (burning, 0 to 1) rises off its far edge, away from the eye: off the top it stood over the fish and lit it pale by night.
+    public static void Along(ParticleSystem ps, Vector3 top, Quaternion fish, float length, Vector3 eye = default, float halfWide = 0, float burning = 0)
     {
+        if (burning > 0) top += Vector3.ProjectOnPlane(top - eye, Vector3.up).normalized * (halfWide * burning);
         ps.transform.SetPositionAndRotation(top, fish);
         var shape = ps.shape; shape.scale = new Vector3(0.015f, 0.004f, length * 0.7f);
     }

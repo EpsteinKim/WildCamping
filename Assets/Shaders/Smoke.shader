@@ -1,7 +1,7 @@
 // Soft particles: smoke and steam lit by the sky, the sun and the fire below, or sparks (_Spark = 1).
 Shader "WildCamping/Smoke"
 {
-    Properties { _Spark("Spark", Float) = 0 }
+    Properties { _Spark("Spark", Float) = 0 _Wisp("Wisp", Float) = 0 }
     SubShader
     {
         Tags { "RenderPipeline" = "HDRenderPipeline" "Queue" = "Transparent" "RenderType" = "HDUnlitShader" }
@@ -24,6 +24,7 @@ Shader "WildCamping/Smoke"
             #include "Assets/Shaders/Fire.hlsl"
 
             float _Spark;
+            float _Wisp;      // 1: the steam and smoke off a roasting fish (FishBend.Wisps): torn threads, never a disc
             float4 _SunLight; // radiance of white smoke in the sun
             float4 _SunWay;   // towards the sun
             float4 _Hearth;   // xyz: fire, w: candela
@@ -71,10 +72,20 @@ Shader "WildCamping/Smoke"
                     float steam = saturate((wisp - 0.6 + round * 0.4) * 1.6) * round * (overPot > 0 ? 1 - smoothstep(0.2, 0.65, pot.y) : 1);
                     a = lerp(a, steam, steamy);
                 }
+                // Off a roasting fish: threads of noise drawn out upward and rising, cut off sharply, under an edge of the quad far softer than
+                // they are, so no round outline is ever seen (round puffs beside the fish were the first thing that said game).
+                UNITY_BRANCH if (_Wisp > 0)
+                {
+                    float3 w = (p - float3(0, _FireTime * 0.35, 0)) * float3(11, 2.4, 11);
+                    float thread = Grain(w) * 0.65 + Grain(w * 2.3 + 3.1) * 0.35;
+                    float soft = smoothstep(0.0, 0.9, round);
+                    a = saturate((thread - 0.56) * 3) * soft * soft;
+                    steamy = 1;
+                }
                 a *= i.colour.a;
                 // Nor the smoke off the hot stone at the fire's edge: by night it is all that shows a piece burning underneath, and it rises straight
                 // at the kneeling cook from a hand over the stone, so it may not wait for the stone's depth to fall behind before it shows.
-                a *= saturate(behind * lerp(2.5, 15, max(young, bySlab))) * saturate(i.at.w * 3 - 0.3); // steam stands between the cook's eye (half a metre off) and the pot: it fades only within a hand of the eye
+                a *= saturate(behind * (_Wisp > 0 ? 5 : lerp(2.5, 15, max(young, bySlab)))) * saturate(i.at.w * 3 - 0.3); // a fish's threads melt into it where they pass before it: they do not veil it // steam stands between the cook's eye (half a metre off) and the pot: it fades only within a hand of the eye
                 // Down among the logs the soft edge leaves smoke only in the gaps between them, where it shows as pale panels: it rises clear of the wood first.
                 float3 low = p - _Hearth.xyz;
                 // Nor the smoke of a fish held in the fire: low among the logs, but it is how one sees the side below burn.

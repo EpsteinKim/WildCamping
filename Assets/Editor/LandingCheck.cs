@@ -153,8 +153,11 @@ public static class LandingCheck
     public static void WholeSun() => ArtAt(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), true, "-sun");
     /// Carp and masu (art-pair.txt), each once as it is and once with its colour black: what is left is what its wet film mirrors.
     public static void Pair() => ArtAt(36, true, "-pair");
-    /// The same two with 8 and 18 % of a white mirror in the whole skin (Pair is without): the sky lies along the upper flank as a band. As chrome they mirror a sky of 0.51 down to two thirds of the flank, 0.16 at the belly.
-    public static void Band() => ArtAt(36, true, "-band");
+    /// The carp in FishSkin.shader four times: as HDRP's own Lit, and with the sky shut out where it does not stand and 4 or 8 % of white mirror, 50 or 80 % where the film looks straight up; under cloud at noon, in full sun, and under a low sun.
+    /// As chrome it mirrored a sky of 0.51 down to two thirds of its flank, 0.16 at the belly.
+    public static void Sheen() => ArtAt(36, true, "-sheen");
+    public static void SheenSun() => ArtAt(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), true, "-sheen-sun");
+    public static void SheenLow() => ArtAt(41.7, true, "-sheen-low");
     static double Noon(System.Func<Weather.Sky, bool> sky) => Enumerable.Range(2, 400).Select(d => d * 24 + 12.0).First(c => sky(Weather.At(c)));
     static void ArtAt(double hour, bool whole = false, string list = "")
     {
@@ -168,17 +171,17 @@ public static class LandingCheck
             {
                 var fish = Of<Fish>(angler, "fish"); bool eel = model == "eel"; var half = fish.transform.TransformPoint(0, 0, eel ? -0.36f : -0.5f); var was = cam.transform.rotation; // hung up by the neck, its head was cut off
                 cam.transform.LookAt(half);
-                if (list != "-band") Shot(model + "-whole" + list, 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * (eel ? 1.5f : 0.70f) * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
+                if (!list.StartsWith("-sheen")) Shot(model + "-whole" + list, 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * (eel ? 1.5f : 0.70f) * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
                 if (list == "-pair")
                 {
                     foreach (var skin in Of<Material[]>(fish, "skins")) skin.SetColor("_BaseColor", Color.black);
                     Shot(model + "-film", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
                 }
-                if (list == "-band")
-                    foreach (float share in new[] { 0.08f, 0.18f })
+                if (list.StartsWith("-sheen"))
+                    foreach (var (step, shut, sheen, glints) in new[] { ("a-lit", 0f, 0f, 0f), ("b-04-50", 1f, 0.04f, 0.5f), ("c-04-80", 1f, 0.04f, 0.8f), ("d-08-80", 1f, 0.08f, 0.8f) })
                     {
-                        var skin = Of<Material[]>(fish, "skins")[0]; skin.EnableKeyword("_MATERIAL_FEATURE_SPECULAR_COLOR"); skin.DisableKeyword("_MATERIAL_FEATURE_IRIDESCENCE"); skin.SetColor("_SpecularColor", new Color(share, share, share).gamma); // a colour given is taken for sRGB: 0.22 came out as 0.04
-                        Shot($"{model}-band-{share * 100:00}", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
+                        var skin = Of<Material[]>(fish, "skins")[0]; skin.shader = Shader.Find("WildCamping/FishSkin"); skin.SetFloat("_Shut", shut); skin.SetFloat("_Glints", glints); skin.SetFloat("_Sheen", sheen);
+                        Shot($"{model}{list}-{step}", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
                     }
                 cam.transform.rotation = was;
                 continue;
@@ -1218,6 +1221,34 @@ public static class LandingCheck
             fish.Bears = 0.151f; Shot("fire-edge-above", 24);
             fish.Bears = 0.149f; Shot("fire-edge-below", 24);
         }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// The carp by the fire at 21:30, the first fish after the hearth is lit: as it is, and with one thing at a time taken away. What a patch on the cheek is, is what it goes with: it went with the skin's mirror, not with the film, so it is the flames themselves seen in it.
+    public static void FireSkin() => FireWithout("as-is", "coat", "mirror", "relief");
+    public static void FireLights() => FireWithout("as-is", "flames", "lights");
+    static void FireWithout(params string[] parts)
+    {
+        Open(45.5);
+        var fire = player.GetComponent<Camper>().fire;
+        if (!fire.cook) fire.cook = CampBuilder.CookLight(fire.transform);
+        Hearth(fire); Land("잉어", 3.5f, 3); Adapt();
+        var fish = Of<Fish>(angler, "fish"); var skin = Of<Material[]>(fish, "skins")[0]; var lit = Object.FindObjectsByType<Light>().Where(l => l.isActiveAndEnabled).ToArray();
+        foreach (var l in lit) Debug.Log($"LANDING light {l.name} {l.type} {l.intensity:0.##} {l.lightUnit}, {Vector3.Distance(l.transform.position, fish.transform.position):0.00} m, range {l.range:0.0}, under {(l.transform.parent ? l.transform.parent.name : "-")}");
+        Debug.Log("LANDING skin " + string.Join(" ", new[] { "_CoatMask", "_MetallicRemapMax", "_SmoothnessRemapMax", "_IridescenceMask", "_Sheen", "_Glints", "_NormalScale" }.Select(k => $"{k} {skin.GetFloat(k):0.000}")) + $" colour {skin.GetColor("_BaseColor")} mirror {skin.GetColor("_SpecularColor")} {string.Join(" ", skin.shaderKeywords)}");
+        foreach (var part in parts)
+        {
+            var kept = new Material(skin);
+            if (part == "coat") skin.SetFloat("_CoatMask", 0);
+            if (part == "mirror") { skin.SetFloat("_CoatMask", 0); skin.SetColor("_SpecularColor", Color.black); }
+            if (part == "relief") skin.SetFloat("_NormalScale", 0);
+            var off = part == "lights" ? lit : part == "flames" ? lit.Where(l => l.transform.IsChildOf(fire.transform)).ToArray() : new Light[0];
+            foreach (var l in off) l.enabled = false;
+            Shot("fire-without-" + part, 24);
+            foreach (var l in off) l.enabled = true;
+            skin.CopyPropertiesFromMaterial(kept);
+        }
+        if (parts.Contains("flames")) { Land("쏘가리", 0.9f, 3); Adapt(); Shot("fire-mandarin", 24); }
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 

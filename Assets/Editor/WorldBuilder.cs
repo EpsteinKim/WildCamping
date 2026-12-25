@@ -20,16 +20,14 @@ public static class WorldBuilder
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
         var layers = GroundLayers();
 
-        var heights = Landscape.Build(2049, Landscape.Size);
-        Landscape.Erode(heights, Landscape.Size, 900_000, 7);
+        var heights = Worn(2049, Landscape.Size, 900_000, 7);
         Sites.Shape(heights);
         var ground = MakeTerrain("Ground", heights, Landscape.Size, 2048, layers);
         ground.heightmapPixelError = 3;
 
         // Mountains beyond the playable map, lowered where the real ground covers them.
         const float far = 16384;
-        var distant = Landscape.Build(1025, far);
-        Landscape.Erode(distant, far, 250_000, 11, 400);
+        var distant = Worn(1025, far, 250_000, 11, 400);
         for (int j = 0; j < 1025; j++)
             for (int i = 0; i < 1025; i++)
                 if (Mathf.Max(Mathf.Abs(i - 512), Mathf.Abs(j - 512)) * 16 < Landscape.Size / 2 - 16)
@@ -74,6 +72,34 @@ public static class WorldBuilder
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         AssetDatabase.SaveAssets();
         Debug.Log("WORLD BUILT");
+    }
+
+    /// Landscape.Build and Erode, which took 95 s of every world, made once and kept for all checkouts under the text of the code they come from.
+    internal static float[,] Worn(int n, float size, int drops, int seed, float hold = 120)
+    {
+        string code = System.IO.File.ReadAllText("Assets/Scripts/Landscape.cs") + System.IO.File.ReadAllText("Assets/Scripts/Places/Land.cs") + $"{n} {size} {drops} {seed} {hold} {Application.unityVersion}";
+        string folder = System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile) + "/Library/Caches/WildCampingLand/", path = folder + Hash128.Compute(code) + ".bytes";
+        int one = n * n * sizeof(float);
+        bool walked = size == Landscape.Size; // then Erode makes the first land too
+        var h = new float[n, n];
+        if (System.IO.File.Exists(path) && System.IO.File.ReadAllBytes(path) is var kept && kept.Length == (walked ? 2 : 1) * one)
+        {
+            System.Buffer.BlockCopy(kept, 0, h, 0, one);
+            if (walked) System.Buffer.BlockCopy(kept, one, Land.First = new float[n, n], 0, one);
+            Debug.Log($"LAND kept {path}");
+            return h;
+        }
+        h = Landscape.Build(n, size);
+        Landscape.Erode(h, size, drops, seed, hold);
+        var bytes = new byte[(walked ? 2 : 1) * one];
+        System.Buffer.BlockCopy(h, 0, bytes, 0, one);
+        if (walked) System.Buffer.BlockCopy(Land.First, 0, bytes, one, one);
+        System.IO.Directory.CreateDirectory(folder);
+        string half = path + System.Diagnostics.Process.GetCurrentProcess().Id;
+        System.IO.File.WriteAllBytes(half, bytes);
+        System.IO.File.Copy(half, path, true); System.IO.File.Delete(half);
+        Debug.Log($"LAND made {path}");
+        return h;
     }
 
     static void SetUpProject()

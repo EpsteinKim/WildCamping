@@ -98,6 +98,18 @@ public static class Brook
             gone += way;
         }
         int n = nodes.Count;
+        // Below the hollow it swings from side to side: straight down the slope one looked up it as up a chute. Only the places move: with a longer course every pool below, and the fish in it, would lie elsewhere.
+        if (seed == 11)
+        {
+            var straight = nodes.ToArray();
+            for (int i = 1; i < n - 1; i++)
+            {
+                var k = straight[i];
+                var ahead = (straight[i + 1].at - straight[i - 1].at).normalized;
+                k.at += new Vector2(ahead.y, -ahead.x) * (3 * Mathf.Sin((k.s - 14) / 30 * 2 * Mathf.PI) * Ease(14, 22, k.s) * Ease(74, 66, k.s));
+                nodes[i] = k;
+            }
+        }
         float Plain(int i) => plain[Mathf.Clamp(i, 0, n - 1)];
         // Steps and pools where it is steep, riffles and pools where it is not.
         var rng = new System.Random(seed);

@@ -32,13 +32,13 @@ public static class CampLook
         CampBuilder.Chopping();
         if (GameObject.Find("Rounds") is { } rounds) CampLifeBuilder.Lay(rounds.transform);
         if (!GameObject.Find("camp_airer")) CampBuilder.Airer();
-        foreach (var name in new[] { "blanket", "pole" }) AssetDatabase.LoadAssetAtPath<Material>($"Assets/World/camp_{name}.mat").shader = Shader.Find("WildCamping/Wet"); // as RainBuilder.Soakable gives it when the world is built
         // So may it hold the rods' rest of plain tubes.
         if (GameObject.Find("Rod rest") is { } rest)
         {
             Object.DestroyImmediate(rest.transform.Find("Frame").gameObject);
             ((GameObject)PrefabUtility.InstantiatePrefab(CampBuilder.Model("rodrest", false), rest.transform)).name = "Frame";
         }
+        foreach (var name in new[] { "blanket", "pole" }) AssetDatabase.LoadAssetAtPath<Material>($"Assets/World/camp_{name}.mat").shader = Shader.Find("WildCamping/Wet"); // as RainBuilder.Soakable gives it when the world is built; after the rest, whose making gives the poles a dry one
         var day = Object.FindAnyObjectByType<Day>();
         var fire = Object.FindAnyObjectByType<Campfire>();
         var cam = Camera.main;

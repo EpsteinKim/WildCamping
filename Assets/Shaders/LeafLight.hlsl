@@ -3,7 +3,7 @@
 // Stands between Lit.hlsl, which makes ModifyBakedDiffuseLighting, and LitData.hlsl, which calls it.
 // HDRP lets the sky's light from behind through a leaf as if nothing stood there. In a crown the other leaves do, so after sunset thin leaves shone in a dark valley.
 // _ATDistance, which only refraction uses, holds how much of that light arrives (1 as HDRP has it). The sun is not touched: its shadows already know what stands in the way.
-#include "Assets/Shaders/SkyShare.hlsl"
+#include "Assets/Shaders/Among.hlsl"
 float _Overcast; // how closed the clouds are by day, set by Day.cs
 #ifdef MODIFY_BAKED_DIFFUSE_LIGHTING
 // A crown hides the sky from itself. In the sun its shadows show that; under closed cloud and in the evening nothing did, and boughs stood brighter than their trunk, one flat lime (photographs under cloud: a third as bright as the trunk, near black inside).
@@ -15,7 +15,8 @@ float3 InTheCrown(float3 at, float3 normal)
     float3 arm = at - GetObjectToWorldMatrix()._m03_m13_m23;
     float off = length(arm.xz), open = off > 9 ? 0.7 : lerp(0.25, 1, saturate(off / 2.5 + max(0, arm.y - 14) / 10)) * lerp(0.4, 1, saturate(0.4 + normal.y));
     // The ends of the boughs see the open sky and stay olive: as dark as within, a fir on the shore was a black cut-out in the rain (photographs under cloud: its middle 5 stops under the sky, the ends 3 to 4).
-    float tip = off > 9 ? 0 : saturate((off - 0.6) / 1.2);
+    // Within the wood (16 m around, Among.hlsl) the neighbours hide that sky: there the ends were half as bright again, a pale green wall towards evening.
+    float tip = off > 9 || Veiled() <= 0 ? 0 : saturate((off - 0.6) / 1.2) * saturate(1.3 - 2 * Among(GetAbsolutePositionWS(GetObjectToWorldMatrix()._m03_m13_m23).xz, 3).y);
     return lerp(1, lerp(0.65 * open * float3(1.15, 1, 1.08), lerp(0.6, 1.1, saturate(0.4 + normal.y)) * float3(1.25, 1.12, 0.86), tip), Veiled());
 }
 void DimSkyBehind(float3 V, PositionInputs posInput, PreLightData preLightData, BSDFData bsdfData, inout BuiltinData builtinData)

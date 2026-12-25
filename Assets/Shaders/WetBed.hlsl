@@ -39,7 +39,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Soak(rain, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness, 0.75);
     float film = Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     Drench(wet, 1 - saturate(grey * 2), surfaceData);
-    surfaceData.specularOcclusion = lerp(1, 0.4, wet) * film * lay.g;
+    surfaceData.specularOcclusion = lerp(1, 0.4, max(wet, rain)) * film * lay.g; // rain wets it as the brook does: with all of the sky in it the shingle along the grass was white as paper beside the dark bank
     surfaceData.ambientOcclusion *= lay.g; // pebbles shade each other from the sky: soaked gravel in the shade of the wall shone lilac
     // Pebbles do not lie on a bank steeper than they roll: there single stones stick in dark earth, laid on from the side. As gravel it was wallpaper, drawn out into streaks.
     float3 lean = normalize(input.tangentToWorld[2]);

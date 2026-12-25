@@ -322,7 +322,8 @@ public partial class Guide : MonoBehaviour
             if (c.hours % 24 is > 19.5 or < 5) dark++;
         }
         // The fly at the rod's tip touches the water where one stands by it, and floats there as if thrown: at the pool the corner changed every two seconds between "throw" and "let it drift".
-        bool cast = angler.LineOut && (angler.Way != Tackle.Fly || angler.Loop is { } loop && loop.Length > FlyLine.Least + 0.8f);
+        // In a riffle it is off the water for a second now and then (dry): still the same cast.
+        bool cast = (angler.LineOut || angler.Way == Tackle.Fly && dry < 2.5f && !flying) && (angler.Way != Tackle.Fly || angler.Loop is { } loop && loop.Out > FlyLine.Least + 0.8f);
         return new Goals.Now
         {
             fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, way = (int)angler.Way, lost = angler.Way == Tackle.Lure && angler.Bare, spares = angler.Spares, nymph = angler.Nymph, cast = kept.cast |= cast && (angler.Way == Tackle.Fly || angler.InWater), afloat = cast && !angler.Aground && home <= 1, shallow = angler.TooShallow, away = away = !Rower.Under && !atBrook && Inland(), dry = angler.Aground, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,

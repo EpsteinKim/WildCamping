@@ -178,6 +178,6 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // The light of the sky was already taken up with the scan's own colour and normal; take it again with those above.
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     // In its folds the sun comes back from the rock and the ground around: without that a face was a black square in the lit mountain.
-    builtinData.bakeDiffuseLighting += surfaceData.baseColor * _SunLight.rgb * (0.07 + 0.07 * home) * saturate(_SunWay.y * 4) * (1 - far) * saturate(0.4 + edge);
+    builtinData.bakeDiffuseLighting += surfaceData.baseColor * _SunLight.rgb * (0.07 + 0.07 * home) * smoothstep(0.1, 0.3, _SunWay.y) * (1 - far) * saturate(0.4 + edge);
 #endif
 }

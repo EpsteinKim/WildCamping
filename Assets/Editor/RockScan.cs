@@ -465,6 +465,12 @@ public static class RockScan
                 Debug.Log($"SKY {clock}: rain {sky.Rain:0.00}, puddles {sky.Puddles:0.00}, muddy {muddy:0.00}, flow {flow:0.00}");
                 continue;
             }
+            if (w[0] == "hide") // "Ground" or what a renderer is called: which of the surfaces is it that looks wrong
+            {
+                if (w[1] == "Ground") ground.drawHeightmap = false;
+                else foreach (var r in Object.FindObjectsByType<MeshRenderer>().Where(r => r.name.Replace(' ', '_') == w[1])) r.enabled = false;
+                continue;
+            }
             if (w[0] == "fire") { for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i], fire.transform.position + Vector3.up * 0.5f, Quaternion.identity).transform); fire.Light(); for (int i = 0; i < 1800; i++) fire.Tick(1 / 30f); frames = 24; continue; }
             if (w[0] == "fish") // name, kg, metres right of the brook's middle, along it
             {

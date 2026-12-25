@@ -45,7 +45,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     clip((rim + crumbs * lerp(0.25, 0.7, gravel)) / 0.1 - InterleavedGradientNoise(posInput.positionSS, (int)_TaaFrameInfo.z));
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     float3 n = normalize(input.tangentToWorld[2]);
-    float day = saturate(SkyShare() * 2.5 - 1.5);
+    float day = saturate(SkyShare() * 2.5 - 1.5), late = _Overcast * smoothstep(0.35, 0.1, _LightWay.y) * lerp(0.4, 1, smoothstep(-0.1, 0, _LightWay.y)); // a grey evening; less once the sun is down, or the way was lost in the pale needles
+    float twilight = saturate(1 - 2 * _Overcast) * smoothstep(0.02, -0.06, _LightWay.y) * smoothstep(-0.32, -0.2, _LightWay.y); // a clear sky after sunset: _LightWay is the sun's until it is 19 degrees down (Day.cs), and the moon's never lies as low
     // In a meadow bare dark earth, and at the rim grass lying flat and dead.
     float3 straw = Grey(SAMPLE_TEXTURE2D(_GrassD, STONE_SAMPLER, p.xz / 2.7).rgb) * float3(1.15, 0.9, 0.5);
     float3 soil = lerp(straw, surfaceData.baseColor * float3(0.47, 0.43, 0.37) * lerp(1, 0.72, day), smoothstep(0.4, 0.75, trod + (earth - 0.25) * 0.6));
@@ -70,7 +71,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 fines = Grey(grit.colour) * (0.5 + 0.9 * grit.mask.b) * lerp(float3(1.16, 1, 0.74), float3(1.06, 1, 0.9), _Wetness) * lerp(0.8, 1.9, smoothstep(0.35, 0.75, trod));
     worn = lerp(lerp(worn, fines, fill * (1 - height)), worn * 0.55, (1 - height) * (1 - fill) * smoothstep(0.62, 0.35, trod) * smoothstep(0.6, 0.25, stones.mask.b));
     // Up there it is grit and dust of the brown rock it lies on, with every splinter to be seen: blended into one grey it was cement.
-    float3 dust = Grey(grit.colour) * (0.3 + 1.5 * grit.mask.b) * lerp(1.1, 1.6, Cloud(p.xz / 5.3).b) * lerp(2.2, 1, ByDay()) * float3(1.08, 0.98, 0.86); // paler by lamp, which shows no more of it than its brightness
+    float3 dust = lerp(Grey(grit.colour), 0.1, 0.4) * (0.5 + 1.1 * grit.mask.b) * lerp(1.7, 2.2, Cloud(p.xz / 5.3).b) * lerp(1.5, 1, ByDay()) * float3(1.08, 0.98, 0.86); // paler by lamp, which shows no more of it than its brightness
     worn = lerp(worn, lerp(stones.colour * float3(1, 0.93, 0.82), dust, smoothstep(0.1, -0.1, stones.mask.b - (0.1 + 0.4 * trod))), height);
     worn = lerp(worn, float3(0.4, 0.41, 0.43) * (0.6 + 0.6 * grit.mask.b), input.color.b * smoothstep(0.75, 0.45, stones.mask.b));
     float3 slope = lerp(stones.slope, grit.slope * 0.7, fill);
@@ -95,7 +96,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = Sheen(soaked * ByDay(), surfaceData.normalWS, -posInput.positionWS, input.color.a, _SunWay.xz) * (1 - matt);
     surfaceData.specularOcclusion *= 1 - 0.85 * max(day, input.color.a * (1 - middle)) * (1 - gravel) * (1 - wet); // earth mirrors no sky, as in Ground.hlsl: in the shade the path shone blue. In the rain too: what it mirrored filled up again what the water had darkened. Puddles do mirror it
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
-    builtinData.bakeDiffuseLighting *= lerp(1, lerp(FloorGlow(), lerp(1, lerp(0.75, 0.5, saturate(2 * dot(n, V))), rain), lerp(0.65, 0.4, rain) * _Overcast * middle), input.color.a) * (1 - lerp(0.28, 0.4, rain) * foot * ByDay()) * OpenNight(lerp(0.35, 0.95, gravel)) // as the floor beside it, and by night a little paler than the gravel, to show the way
-        * lerp(1, float3(0.8, 0.75, 0.6), DUSK * lerp(0.5, middle, input.color.a)); // towards evening the crowns keep the blue sky from it as from the needles: it lay there blue and more than twice as bright as they; a little brighter it stays, to be found
+    builtinData.bakeDiffuseLighting *= lerp(1, lerp(FloorGlow(), lerp(1, lerp(0.75, 0.5, saturate(2 * dot(n, V))), rain), lerp(0.65, 0.4, rain) * _Overcast * middle), input.color.a) * (1 - lerp(0.28, 0.4, rain) * foot * ByDay()) * OpenNight(lerp(lerp(0.58, 0.35, input.color.a), 0.95, gravel)) // as the floor beside it, and by night a little paler than the gravel, to show the way; in the open with as little taken as under firs it was a white ribbon after sunset
+        * lerp(1, float3(0.8, 0.75, 0.6), max(max(DUSK, twilight), late) * lerp(0.8, middle, input.color.a)); // towards evening, and in a grey one, the crowns keep the blue sky from it as from the needles: it lay there blue and more than twice as bright as they; a little brighter it stays, to be found
 #endif
 }

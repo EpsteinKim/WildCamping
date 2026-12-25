@@ -243,23 +243,51 @@ if 'models' in args:
 
 if 'models' in args or 'crane' in args[:args.index('look') if 'look' in args else None]:
     # Smoke and heat have been at it for many evenings: the points' red is what they leave of the wood's colour (Wet.hlsl, _SOOT).
-    def sooted(name, o, counts, left):
-        lods = [thinned(o, name, n) for n in counts]; bpy.data.objects.remove(o)
+    def sooted(name, o, counts, left, far=None):   # far: what the last look is made of, if not of o
+        lods = [thinned(p, name, n) for p, n in zip((o, o, far or o), counts)]; [bpy.data.objects.remove(p) for p in (o, far) if p]
         for l in lods:
             c = l.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
             for v, k in zip(l.data.vertices, c.data): x = min(1, max(.012, left(v.co, v.normal) * (1 + .5 * perlin.noise(v.co * 14) + .35 * perlin.noise(v.co * 45)))); k.color = (x, x, x, 1)
         export(name, lods, colors_type='LINEAR')
+    HANG, SHAVED = 1.17, 1.175   # the height of the pole's tip over the ground (Pot.cs), and of the flat face shaved on it
     def over(p, n):   # black over the flames, on the side to them longer; brown at the fork, bare where the pole meets the ground
+        if p.x < .085 and n.z > .5 and p.z > HANG: return .75   # where the knife was the wood is young
         way = Vector((0, 0, .3)) - p; off = math.hypot(p.x, p.y) - .3 * n.dot(way.normalized()); return .06 + .94 * float(ease(.30, 1.15, off)) ** 1.2
-    hook = lambda p, n: .015 + .19 * float(ease(.1, .66, p.z)) ** 1.5   # its end hangs a hand above the fire's light: at .05 it still burned white
-    # The crane over the fire: a forked stick, a long pole weighted at its butt, and a hook with notches. The tip of the pole is above the origin, the pole comes from +x.
-    tip, fork = Vector((0, 0, 1.18)), Vector((.86, 0, .92)); butt = fork + (fork - tip) * 1.16; butt.z = .035
-    line = [tip.lerp(butt, t) + Vector((-.05, 0, 0)) * (1 - t) + Vector((0, .02 * math.sin(t * 7), .03 * math.sin(t * math.pi))) for t in np.linspace(0, 1, 9)]
-    parts = branch(line, .0125, .0245, 4, 16, 7, end=None) + branch([(.865, .004, -.22), (.857, .002, .1), (.866, -.004, .45), (.862, .0, .72), (.868, .032, .85), (.873, .058, .95), (.878, .068, 1.03)], .0215, .0125, 9, 16, 4, end=None) + branch([(.862, .004, .66), (.864, -.012, .76), (.868, -.037, .87), (.866, -.056, .97), (.872, -.06, 1.05)], .0155, .011, 14, 14, 1, end=None)
-    sooted('crane', join('crane', parts), (4200, 1100, 240), over)
-    parts = branch([(.004 * math.sin(t * 9), .006 * math.sin(t * 5), t * .66) for t in np.linspace(0, 1, 8)], .0078, .009, 21, 14, 3, tile=.3, end=None) + branch([(0, 0, .016), (.012, 0, .003), (.029, 0, .009), (.038, 0, .032)], .0082, .0045, 22, 12, 0, tile=.3, end=None)
-    for k in range(6): parts.append(tube([(.0015, .0065, .06 + k * .1), (.0065, .0070, .07 + k * .1), (.0125, .0070, .079 + k * .1)], [.0058, .0046, .0022], 8, 'pole', None, .5))
-    sooted('hanger', join('hanger', parts), (2600, 700, 160), hook)
+    # The crane over the fire, after photographs of such cranes in use (Paul Kirtley, "How to carve beaked notch pot hangers"): a crooked pole lies in a forked stick, stones hold its foot down, and its tip,
+    # shaved flat, sits under the beak of a notch in the hanger, which so stands above the pole. The tip is above the origin, the pole comes from +x.
+    pole, = branch([(.002, 0, 1.181), (.07, .003, 1.160), (.22, .016, 1.108), (.41, .036, 1.022), (.60, .026, .888), (.86, -.004, .700), (1.12, -.026, .530), (1.40, -.018, .345), (1.66, -.004, .170), (1.87, .004, .020)], .0135, .0255, 4, 16, 7, end=None)
+    for v in pole.data.vertices:
+        if v.co.x < .09: v.co.z = min(v.co.z, SHAVED + .03 * v.co.x)
+    at = np.array([v.co[:] for v in pole.data.vertices]); at = at[abs(at[:, 0] - .86) < .012]; y, z = at[:, 1].mean(), at[:, 2].mean(); thick = np.ptp(at[:, 1]) / 2
+    low = z - (thick + .012) / math.sin(math.radians(27))   # where the arms' middles meet, for the pole to rest on both
+    parts = [pole] + branch([(.872, y + .012, -.22), (.857, y + .004, .08), (.868, y - .010, .34), (.861, y - .002, low - .05), (.861, y + .003, low), (.863, y + .036, low + .07), (.866, y + .068, low + .14), (.870, y + .080, low + .185)], .0225, .0105, 9, 16, 3, end=None)
+    parts += branch([(.862, y + .002, low - .10), (.861, y + .001, low - .03), (.861, y - .008, low + .015), (.859, y - .037, low + .07), (.856, y - .063, low + .13), (.855, y - .070, low + .155)], .0085, .0115, 14, 14, 0, end=None)
+    far = join('far', [copy(p) for p in parts])
+    for x, side, up, long, r in ((.335, -.6, .8, .034, .0055), (.425, .75, .75, .085, .0085), (.70, -.9, -.2, .022, .0055), (1.01, .5, .95, .050, .0070), (1.30, -.7, .6, .024, .0065)):   # stubs of its twigs, broken off short: they lean towards the tip
+        near = np.array([v.co[:] for v in pole.data.vertices]); c = Vector(near[abs(near[:, 0] - x) < .015].mean(0)); out_ = Vector((-.75, side, up)).normalized()
+        parts.append(tube([c, c + out_ * (.012 + long * .5), c + out_ * (.012 + long) + Vector((0, 0, .004))], [r * 1.5, r, r * .8], 8, 'pole', None, .5, rough=.5, seed=x))
+    print('CRANE fork', round(y, 3), round(z, 3), 'pole', round(thick, 4), 'arms meet', round(low, 3)); sooted('crane', join('crane', parts), (4200, 1100, 240), over, far)
+    # The hanger: a stick whose own side limb is the hook, and six beaked notches a hand apart, open to the pole. A notch's beak is level with the pole's tip when its height is used.
+    NOTCHES = [.06 + .1 * k for k in range(6)]; LONG = (.026, .034, .024, .038, .029, .033); DEEP_ = (.95, 1.08, .88, 1.12, 1.0, .9); SIDES = 14; cut = set()
+    fine = [n + d for n in NOTCHES for d in (-.034, -.027, -.020, -.013, -.006, 0, .0006, .006)]; zs = sorted(fine + [q for q in np.arange(-.036, .606, .011) if min(abs(q - w) for w in fine) > .003])
+    path = [Vector((.0125 * float(ease(.07, -.02, q)) + .0022 * math.sin(q * 13) * float(ease(.05, .2, q)), .004 * math.sin(q * 8 + .5) + .0015 * math.sin(q * 31), q)) for q in zs]
+    radii = [.0117 - .0028 * q / .6 + .0011 * math.exp(-((q - .33) / .009) ** 2) + .0009 * math.exp(-((q - .115) / .008) ** 2) + .0010 * math.exp(-((q - .505) / .008) ** 2) for q in zs]
+    stick = tube(path, radii, SIDES, 'pole', None, .3, rough=.06, seed=3)
+    for i, (q, c, r) in enumerate(zip(zs, path, radii)):
+        k = next((k for k, n in enumerate(NOTCHES) if n - LONG[k] < q < n + 1e-4), None)
+        if k is None: continue
+        n = NOTCHES[k]; most = c.x + r * (1 - DEEP_[k] * min(1, (q - n + LONG[k]) / (LONG[k] - .006)))   # a long slope into the wood, to its middle
+        for v in stick.data.vertices[i * SIDES:(i + 1) * SIDES]:
+            if v.co.x > most:
+                v.co.x = most; cut.add(v.index)
+                if q > n - 1e-4: v.co.z += .007   # behind the beak
+    shaved = [stick.data.vertices[i].co.copy() for i in cut]
+    limb = branch([(.012, .0, -.030), (.002, .0005, -.0135), (-.014, .002, .0015), (-.029, .001, .019), (-.040, -.002, .043)], .0095, .0068, 22, 12, 0, tile=.3, end=None)
+    from mathutils.kdtree import KDTree
+    tree = KDTree(len(shaved)); [tree.insert(q, i) for i, q in enumerate(shaved)]; tree.balance()
+    def hook(p, n):   # its end hangs a hand above the fire's light: at .05 it still burned white. The notches are paler than the smoked wood
+        dark = .07 + .36 * float(ease(.08, .60, p.z)) ** 1.3; return dark + (.7 * float(ease(.02, .3, p.z)) if n.x > -.3 and tree.find(p)[2] < .0015 else 0)
+    sooted('hanger', join('hanger', [stick] + limb), (2600, 900, 160), hook)
     print('CRANE DONE', flush=True)
 if 'models' in args or 'chips' in args[:args.index('look') if 'look' in args else None]:
     # What falls beside a chopping block: flat chips and flakes of bark, thick within a step of it, thin further out. The block stood on clean pebbles as if just set down.

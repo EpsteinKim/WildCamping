@@ -159,7 +159,9 @@ public class Day : MonoBehaviour
         float wide = Mathf.Lerp(0.6f, 40, weather.Cloud * weather.Cloud);
         sunMore.angularDiameter = Mathf.Lerp(wide, 80, Ease(0.3f, 0.4f, weather.Cloud));
         sunMore.softnessScale = wide / sunMore.angularDiameter; // its shadows stay as they were
-        moonMore.angularDiameter = Mathf.Lerp(1.3f, 40, Mathf.Max(weather.Cloud * weather.Cloud, Bounce.AtHearth));
+        // For hands held to the fire too, whose every pore had the moon in it, but only with the moon behind the eye: before it the lake became one pale sheet.
+        float behind = eye ? Mathf.InverseLerp(0.2f, -0.3f, Vector3.Dot(Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized, toMoon)) : 0;
+        moonMore.angularDiameter = Mathf.Lerp(1.3f, 40, Mathf.Max(weather.Cloud * weather.Cloud, Bounce.AtHearth * behind));
         moonMore.affectSpecular = weather.Sun > 0.02f && lit > 0.08f;
         float open = weather.Shine * Ease(8, 30, height);
         clear = weather.Shine * Ease(20, 35, height);

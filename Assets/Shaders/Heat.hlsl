@@ -681,7 +681,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     {
         float3 mirror = lerp(0.04, surfaceData.baseColor, surfaceData.metallic);
         surfaceData.baseColor *= 1 - surfaceData.metallic;
-        surfaceData.specularColor = lerp(mirror, lerp(0.004, 0.02, onStone), nearBurnt); // on the stone by day as dark as that it was black (0.11 of raw)
+        surfaceData.specularColor = lerp(mirror, lerp(0.004, 0.04, onStone), nearBurnt); // on the stone by day the sky it mirrors is what keeps it from black (at 0.02 it was 0.16 of raw)
         surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR;
     }
     Borne(surfaceData, builtinData);

@@ -120,6 +120,11 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float2 shape = SAMPLE_TEXTURE2D(_GroundShape, s_linear_clamp_sampler, uv).rg;
     float open = shape.r;
 
+    // From afar a fan is one even sheet of small stones: what one sees on it are the runs, 4 to 10 m wide and ten times as long, the fresh ones pale and the old ones dark with lichen.
+    float runs = 1;
+    UNITY_BRANCH if (p.y > 6 && p.y < 750 && away > 30 && w[2] + w[3] + w[4] > 0.01)
+        runs = lerp(1, lerp(0.66, 1.36, smoothstep(0.3, 0.7, Spots(run * float2(1, 0.1), 9, pixel) * 0.6 + Spots(run * float2(1, 0.14) + 23, 3.7, pixel) * 0.4)) * lerp(0.86, 1.14, Spots(run * float2(1, 0.5) + 5, 0.9, pixel)), smoothstep(30, 90, away) * (1 - smoothstep(500, 750, p.y)));
+
     // Two scans of rock share the walls. Close by, their soft edges into each other hung on the stone like smoke: there the sharper one has it alone, as light as both were.
     float alone = w[2] * saturate(w[4] * 2) * (1 - smoothstep(30, 150, away)), lift = 1 + 0.75 * alone / max(w[2] + w[4], 0.01);
     w[2] -= alone; w[4] += alone;
@@ -201,7 +206,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             blades = lerp(blades, Grey(blades) * float3(1.45, 1.35, 0.7), 0.6 * slopes * smoothstep(0.5, 0.36, clumps + (near.a - 0.5) * 0.3));
             looks[0].colour = lerp(looks[0].colour, blades, stand);
         }
-        looks[0].colour = lerp(ByNight(looks[0].colour), looks[0].colour, smoothstep(80, 300, away)); // or it is a billiard table under the moon; far slopes are greyed below
+        looks[0].colour = GRASS_AT_DUSK * lerp(ByNight(looks[0].colour), looks[0].colour, smoothstep(80, 300, away)); // or it is a billiard table under the moon; far slopes are greyed below
     }
     UNITY_BRANCH if (w[1] > 0.01)
     {
@@ -265,8 +270,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         UNITY_BRANCH if (scree < 1)
         {
             looks[3] = Flat(_Splat3, _Normal3, _Mask3, 3, min(soilLevel, 1), bent, dx, dy);
-            looks[3].colour *= _DiffuseRemapScale3.rgb * 0.75; // or patches of gravel in the turf shine like snow
-            looks[3].colour *= 1 - 0.6 * smoothstep(0.36, 0.1, looks[3].mask.b); // no sun reaches between pebbles: in their picture the gaps are one stop darker than the stones, and at noon the shore lay there like a photograph
+            looks[3].colour *= _DiffuseRemapScale3.rgb * lerp(0.75, 0.5, saturate((p.y - 8) / 6)); // or patches of gravel in the turf shine like snow
+            looks[3].colour *= 1 - 0.6 * (1 - 0.5 * _Wetness) * smoothstep(0.36, 0.1, looks[3].mask.b); // no sun reaches between pebbles: in their picture the gaps are one stop darker than the stones, and at noon the shore lay there like a photograph. Half of it in the rain, which darkens them by itself
         }
         UNITY_BRANCH if (scree > 0)
         {
@@ -281,7 +286,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             UNITY_BRANCH if (fan < 1) stones = Scree(coarse, bent.xz, dx.xz, dy.xz);
             UNITY_BRANCH if (fan > 0)
             {
-                float grow = lerp(0.6, 0.4, old) * log2(max(away, 7) / 20) + coarse - 0.6 + (Spots(run * float2(1, 0.35), 9, pixel) - 0.5) * 1.6 * old; // finer and coarser runs side by side
+                // Up at the tarn the stones grow with the distance, or there is nothing to see. In the valley they hardly do: at 160 m they were as large as sheds, and the fan a wall of tiles. Finer and coarser runs lie side by side.
+                float afar = log2(max(away, 7) / 20), grow = lerp(0.6 * afar + coarse - 0.6, min(0.4 * afar, 0.33) + 0.5 * coarse - 0.4 + (Spots(run * float2(1, 0.35), 9, pixel) - 0.5) * 0.6, old);
                 float beside = smoothstep(60, 110, away) * step(p.y + (near.r - 0.5) * 80, 650); // near by one looks down on them
                 UNITY_BRANCH if (beside < 1) heap = Heaped(grow, bent.xz, dx.xz, dy.xz, near.b, coarse);
                 UNITY_BRANCH if (beside > 0)
@@ -305,8 +311,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
                 stones = heap = base;
             }
             stones.colour = lerp(stones.colour, heap.colour, fan) * float3(0.158, 0.146, 0.13) * (0.4 + 0.5 * near.a + 0.7 * Cloud(q.yx / 43).g) * lerp(0.6, 1.4, shape.g) * lerp(1, 0.6 * lerp(0.68, 1.1, coarse), old); // fine and dark under the wall, where it is damp
-            // Without the sun, under cloud and towards evening, it lies in the same shade as the grass: it stood there white and lilac, as bright as at noon.
-            stones.colour *= lerp(1, lerp(float3(0.56, 0.6, 0.52), 1, _LightNet), smoothstep(40, 120, away) * old) * lerp(1, float3(0.55, 0.51, 0.43), level);
+            // In the sun a fan is nearly as pale as the wall it came from; darker it was a stain. Without the sun, under cloud and towards evening, it lies in the same shade as the grass: it stood there white and lilac, as bright as at noon.
+            stones.colour *= lerp(1, lerp(float3(0.56, 0.6, 0.52), 1.4, _LightNet), smoothstep(40, 120, away) * old) * lerp(runs, float3(0.55, 0.51, 0.43), level);
             stones.slope = lerp(stones.slope, heap.slope, fan); stones.mask = lerp(stones.mask, heap.mask, fan);
             looks[3] = Mix(looks[3], stones, scree);
         }
@@ -323,8 +329,10 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         Look crag = Crag(p, sx, sy, lay, Broken(p, wide, near), away); // not `bent`: it turns within 18 m, and cracks and ledges came out as waves
         // What breaks off a wall lies at its foot as steep as it can, some 35 degrees, and from afar it is one even grey.
         float talus = smoothstep(-0.03, 0.03, n.y - 0.78 + (0.8 - open) * 0.3 + (0.5 - crag.mask.b) * 0.14 + (near.g - 0.5) * 0.1); // highest up in the gullies
-        crag.colour = lerp(crag.colour, (1.5 + 0.3 * (near.a - 0.5)) * lerp(0.68, 1, smoothstep(250, 550, p.y)), talus); crag.slope *= 1 - 0.85 * talus; crag.mask.g = lerp(crag.mask.g, 1, talus);
-        crag.colour *= lerp(1, lerp(float3(0.6, 0.63, 0.57), 0.82, _LightNet), smoothstep(550, 250, p.y) * smoothstep(80, 160, away)); // nor do the valley's walls shine down on the meadows
+        crag.colour = lerp(crag.colour, (1.5 + 0.3 * (near.a - 0.5)) * lerp(0.5 * runs, 1, smoothstep(250, 550, p.y)), talus); crag.slope *= 1 - 0.85 * talus; crag.mask.g = lerp(crag.mask.g, 1, talus);
+        float slab = smoothstep(0.5, 0.7, n.y) * smoothstep(550, 250, p.y); // what leans back at the head of the meadow meets the sun full on and shows its beds squeezed: it was birch bark
+        crag.colour = lerp(crag.colour, 1, 0.4 * slab); crag.slope *= 1 - 0.3 * slab;
+        crag.colour *= lerp(1, lerp(float3(0.6, 0.63, 0.57), 0.82, _LightNet) * lerp(1, 0.72, slab), smoothstep(550, 250, p.y) * smoothstep(80, 160, away)); // nor do the valley's walls shine down on the meadows
         crag.colour = lerp(crag.colour, 1, 0.4 * lies); crag.mask.g = lerp(crag.mask.g, 1, 0.4 * lies); // its upright cracks ran down the humps like fur
         looks[2] = Afar(looks[2], crag, SAMPLE_TEXTURE2D_LOD(_Splat2, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale2.rgb, away, 3);
         looks[4] = Afar(looks[4], crag, SAMPLE_TEXTURE2D_LOD(_Splat5, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale5.rgb * lift, away, 3);
@@ -448,8 +456,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
          lerp(1, FloorShare(), saturate(w[1])) * lerp(1, SkyShare(), max(far, crag)) / moonlit; // under the firs, where needles lie
     surface.albedo *= 1 - 0.3 * rain * saturate(w[3]) * saturate((p.y - 6) / 20); // broken stone is rougher than pebbles and drinks more
     // By day stones lie in what the sunlit ground round them throws back (none in the rain), which HDRP does not reckon, and the gaps between them are dark in the colour already: a wall's shade was a black hole in its scree.
-    float stone = (1 - saturate(w[0] + w[1])) * (1 - under) * (1 - far) * ByDay() * (1 - rain) * saturate(4 * _SunWay.y); // nor does a sun that has left the ground: in the evening shade scree stood white as at noon
-    surface.ao = lerp(surface.ao, 1, 0.8 * stone * saturate((p.y - 6) / 20)); groundGlow *= lerp(1, float3(1.6, 1.5, 1.4), stone);
+    float stone = (1 - saturate(w[0] + w[1])) * (1 - under) * (1 - far) * ByDay() * saturate(4 * _SunWay.y); // nor does a sun that has left the ground: in the evening shade scree stood white as at noon
+    surface.ao = lerp(surface.ao, 1, 0.8 * stone * lerp(saturate((p.y - 6) / 20), 0.65, rain)); groundGlow *= lerp(1, float3(1.6, 1.5, 1.4), stone * (1 - rain)); // with all their shade in the rain, pebbles had rims of ink
+    surface.ao *= 1 - 0.55 * (1 - saturate(w[0] + w[1])) * saturate(_Wetness - Wet(p)); // what a cloth keeps dry it also keeps from the sky: dry gravel under the tent lay there like a patch of sun. Not the wood's floor: its boughs' shade is reckoned already
 #endif
 }
 #endif

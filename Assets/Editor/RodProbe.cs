@@ -251,6 +251,48 @@ public static partial class TackleCheck
         angler.Hold = angler.Reel = false;
     });
 
+    /// The strike and the first 1.4 s of a 1 kg trout's pull, every 0.1 s from the eye and from the side, for each rod (as against
+    /// Tools/handoff/reference-rods.md): the button down at 0.1 s, the fish on at 0.3 s. Logged: the blank's turn in its butt, middle and tip
+    /// thirds, and how far the tip's last piece points off the line.
+    public static void RodBendFloat() => BendStrip(Tackle.Float);
+    public static void RodBendLure() => BendStrip(Tackle.Lure);
+    public static void RodBendFly() => BendStrip(Tackle.Fly);
+    static void BendStrip(Tackle way) => Run("rods-bendstrip", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(way, true);
+        for (int i = 0; i < 150; i++) Step();
+        if (way != Tackle.Fly)
+        {
+            angler.Hold = true;
+            for (float t = 0; t < 0.6f; t += 1 / 60f) Step();
+            angler.Hold = false;
+            for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+        }
+        for (int i = 0; i < 240; i++) Step();
+        var beam = Of<RodBeam>(angler, "beam");
+        var log = new System.Text.StringBuilder();
+        float Turn(int a, int b) { var p = beam.Points; return Vector3.Angle(p[a + 1] - p[a], p[b] - p[b - 1]); }
+        var (sideAt, lookAt) = SideOf(0.6f);
+        int frame = 0;
+        Pair($"bend-{way.ToString().ToLower()}", 0.1f, () =>
+        {
+            frame++;
+            angler.Hold = frame is >= 6 and < 12;
+            if (frame == 18) Hooked("무지개송어", 1, (way == Tackle.Fly ? Of<FlyLine>(angler, "cast").Fly : angler.Sim.FloatPosition) + Vector3.down * 0.6f);
+            Step();
+            if (frame % 6 == 0)
+            {
+                var p = beam.Points; int n = RodBeam.Nodes, third = (n - 2) / 3;
+                var lineWay = angler.Sim.Line.Length > 1 ? angler.Sim.Line[1] - angler.Sim.Line[0] : Vector3.zero;
+                log.Append($"\n  {frame / 60f:0.0} s: turn butt {Turn(1, 1 + third):0} mid {Turn(1 + third, 1 + 2 * third):0} tip {Turn(1 + 2 * third, n - 1):0} deg, the tip {(lineWay == Vector3.zero ? "-" : Vector3.Angle(p[n - 1] - p[n - 2], lineWay).ToString("0"))} deg off the line, pull {angler.Sim.Tension:0.0} N, {angler.Sim.Fish}");
+            }
+        }, sideAt, lookAt, null, 16);
+        angler.Hold = false;
+        Debug.Log($"RODS bend strip {way}:{log}");
+    });
+
     /// A 2 kg trout on the float rod as one who plays it right: holding (RodFightHold), and from the start of its first run (RodFightRun), every
     /// 0.15 s. The hand lets go 0.7 s into a hard pull and winds 0.7 s after it eases.
     public static void RodFightHold() => Fought(false);
@@ -839,7 +881,7 @@ public static partial class TackleCheck
     });
 
     /// A trout takes the spoon hard at some 8 m while it is wound: the tip's bend every 0.05 s from 0.2 s before the take to 1.2 s after, and
-    /// from the eye 0.1 s and 0.5 s after it. Is the rod still pulled down 0.35 s after "덜컥!", as a real one is till the strike.
+    /// from the eye at it, 0.1 s and 0.3 s after. Is the rod still pulled down 0.35 s after "덜컥!", as a real one is till the strike.
     public static void RodLureTake() => Run("rods-luretake", 12, () =>
     {
         var shore = Shore();
@@ -863,13 +905,13 @@ public static partial class TackleCheck
         var beam = Of<RodBeam>(angler, "beam");
         float Bend() { var p = beam.Points; int n = RodBeam.Nodes; return Vector3.Angle(p[n - 8] - p[1], p[n - 1] - p[n - 8]); }
         var log = new System.Text.StringBuilder();
-        float taken = -1, clock = 0; int shots = 0;
+        float taken = -1, clock = 0; int shots = 0; Vector3 tipWas = default;
         for (int i = 0; i < 1200 && (taken < 0 || clock < taken + 1.2f); i++)
         {
             Step(); clock += 1 / 60f;
-            if (taken < 0 && angler.Pursuit?.State == ChaseState.Taken) { taken = clock; log.Append($"\n  taken at {clock:0.00} s, winding {angler.Reel}"); }
-            if (taken >= 0 && i % 3 == 0) log.Append($" {clock - taken:0.00}:{Bend():0}");
-            if (taken >= 0 && (shots == 0 && clock - taken >= 0.1f || shots == 1 && clock - taken >= 0.5f)) { shots++; cam.fieldOfView = 65; EyeShot($"take-{clock - taken:0.0}s"); }
+            if (taken < 0 && angler.Pursuit?.State == ChaseState.Taken) { taken = clock; tipWas = cam.transform.InverseTransformPoint(beam.Tip); log.Append($"\n  taken at {clock:0.00} s, winding {angler.Reel}"); }
+            if (taken >= 0 && i % 3 == 0) { var moved = (cam.transform.InverseTransformPoint(beam.Tip) - tipWas) * 100; log.Append($" {clock - taken:0.00}:{Bend():0} deg, tip {moved.x:0} right {moved.y:0} up cm;"); }
+            if (taken >= 0 && (shots == 0 || shots == 1 && clock - taken >= 0.1f || shots == 2 && clock - taken >= 0.3f)) { shots++; cam.fieldOfView = 65; EyeShot($"take-{clock - taken:0.0}s"); }
         }
         angler.Reel = false;
         Debug.Log($"RODS lure take: {(taken < 0 ? "no take" : "")} deg of the tip against the butt after the take:{log}");

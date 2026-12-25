@@ -33,7 +33,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     float3 p = GetAbsolutePositionWS(posInput.positionWS), n = normalize(input.tangentToWorld[2]), facing = surfaceData.normalWS, colour = surfaceData.baseColor;
     float away = distance(p, _WorldSpaceCameraPos), scan = Grey(colour);
-    bool stream = input.color.g < 0.5;
+    bool stream = input.color.g < 0.5, hearth = input.color.g > 0.03 && input.color.g < 0.1; // round the camp's fire
     // Seen near, the scan has some 2 px a centimetre: its blots are held back and the grain below carries the stone.
     colour = lerp(0.2 * float3(1.08, 1, 0.9), colour, 0.6) * 0.62;
     if (stream) facing = normalize(lerp(facing, n, 0.6)); // nor may its relief be as deep as on the small stone it was taken from: a boulder in the sun was hammered metal
@@ -111,9 +111,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.perceptualSmoothness = 0.1 + 0.15 * height + max(0, _Smoothness - 0.25); // more only for the cooking slab while it is wet (HotStone.cs)
     // Earth is splashed up its foot and the light of the sky hardly reaches there.
     float low = 1 - smoothstep(0, 0.26, foot + (small.g - 0.5) * 0.3);
-    if (stream) low *= saturate(input.color.r * 4) * (input.color.g > 0.03 && input.color.g < 0.1 ? 0.25 : 1); // soot of a fire covers it; stones laid round one are no higher than this earth, and all of it made them part of the ground
+    if (stream) low *= saturate(input.color.r * 4) * (hearth ? 0.25 : 1); // soot of a fire covers it; stones laid round one are no higher than this earth, and all of it made them part of the ground
     surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.1, 0.08, 0.055) * lerp(1, 0.65, among) * (0.6 + 0.8 * height), low * 0.7 * (1 - under));
-    surfaceData.ambientOcclusion = lerp(0.45, 1, smoothstep(-0.02, 0.3, foot)) * lerp(1, 0.6 + 0.8 * height, 0.5 * rough);
+    surfaceData.ambientOcclusion = lerp(0.45, 1, smoothstep(-0.02, hearth ? 0.07 : 0.3, foot)) * lerp(1, 0.6 + 0.8 * height, 0.5 * rough); // those of the hearth are no higher than a boulder's foot: all in its shade, they were a blue-black hole in the evening's gravel
 
     // Moss sits in cushions on the shaded side and in the damp near the ground, never where waves scour.
     float damp = 0.32 + 0.3 * n.z + 0.35 * (wide.g - 0.5) + 0.25 * smoothstep(0.7, 0.1, foot) + among * (0.45 * smoothstep(0.35, 0.9, n.y) + 0.25 * smoothstep(0.7, 0.1, foot));
@@ -150,7 +150,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Shade(among, surfaceData);
     // The light of the sky was already taken up with the scan's own normal; take it again with the one above.
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
-    if (input.color.g < 0.1 || input.color.g > 0.5) builtinData.bakeDiffuseLighting *= OpenNight(stream && input.color.g > 0.03 ? 0.25 : 0.9 * (1 - among)); // among grass and trees Shade has taken it already; the pale ones by the paths keep it. Those of the hearth lie in open gravel, sooty as they are: with so little they were black holes in it
+    if (input.color.g < 0.1 || input.color.g > 0.5) builtinData.bakeDiffuseLighting *= OpenNight(hearth ? 0.25 : 0.9 * (1 - among)); // among grass and trees Shade has taken it already; the pale ones by the paths keep it. Those of the hearth lie in open gravel, sooty as they are: with so little they were black holes in it
     // Without a sun (evening, cloud) nothing round it shines, and it lies as dark as the scree does then (Ground.hlsl): pale and pink, it seemed lit by a lamp of its own.
     if (input.color.g > 0.1) builtinData.bakeDiffuseLighting *= lerp(1, lerp(0.6, 1, _LightNet), ByDay());
     // The mountains round the valley hide the low sky, where a dawn glows brightest. HDRP lights a stone as on a plain: its east side shone long before sunrise.

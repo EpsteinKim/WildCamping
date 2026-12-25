@@ -31,7 +31,9 @@ float3 OnTheStem(float high, float3 normal, float3 sun)
 // The hollows between needles come nearer to what lies round them, by day a fifth as much as after sunset: the picture's dark end doubles every difference, and they stood there like holes. Each needle keeps its own shade (high: how high it lies).
 // For the wood's floor and for the rims of its paths: with one of them alone the path was cut out of the floor along a ragged dark line towards evening.
 float3 Lifted(float3 needles, float high) { return needles * pow(max(1, 0.033 * (0.2 + 1.75 * high) / max(dot(needles, float3(0.21, 0.72, 0.07)), 0.002)), saturate(max(2 - 2 * SkyShare(), 0.2 * ByDay()))); }
-// By day, the light that sunlit needles throw back into the shade beside them, which HDRP does not reckon: that shade was black.
-// At noon the sky's light is raised for open ground (_LightNet, Day.cs): under firs that much is taken back, or the shade floats and the wood looks like a park.
-float3 FloorGlow() { return lerp(1, float3(1.75, 1.55, 1.35), ByDay()) * lerp(1, 0.65, _LightNet); }
+// The light that sunlit needles throw back into the shade beside them, which HDRP does not reckon: that shade was black at noon.
+// Only while the sun stands high enough to reach the floor (_LightNet): under cloud and in the evening it was on in full, and the wood lay there bright and brick red. Never 0: Wind.hlsl divides by it.
+float3 FloorGlow() { return lerp(1, float3(1.14, 1.01, 0.88), _LightNet); }
+// Grass and turf under a clear sky whose sun is low or gone: lit by the blue sky alone they were teal (red and blue to green 0.64 and 0.51; photographs of meadows in the evening's shade 0.70 to 1.1 and 0.35 to 0.41). At noon, under cloud and by night 1. (_Overcast is declared later than this file is read.)
+#define GRASS_AT_DUSK lerp(1, float3(1.22, 1, 0.68), (1 - _LightNet) * (1 - _Overcast) * saturate(2 * SkyShare() - 0.5))
 #endif

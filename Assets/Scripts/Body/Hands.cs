@@ -159,7 +159,7 @@ public class Hands : MonoBehaviour
         holding.Wrist += rod.forward * angler.Slid;
         if (angler.Slid > 0) for (int f = 1; f < 5; f++) for (int j = 0; j < 3; j++) holding.Bend[f, j] += 12 * angler.Slid / Angler.Slip; // the blank is thinner there than the grip
         if (angler.Exchanging) Exchange(holding, angler.Exchanged);
-        lowered = angler.Kneeling ? Mathf.MoveTowards(lowered, 1, dt) : 0;
+        lowered = angler.Kneeling ? Mathf.MoveTowards(lowered, angler.Near && angler.Lowers <= 0 ? 0 : 1, dt) : 0;
         turnedOver = angler.Carried <= 0 ? 0 : Mathf.MoveTowards(turnedOver, angler.Changed ? 1 : 0, dt / 0.5f);
         if (angler.Carried > 0)
         {
@@ -452,16 +452,19 @@ public class Hands : MonoBehaviour
         beat += 3.1f * step;
         // Before it comes the fingers work at it, never evenly; still, they seemed to rest there.
         // Twice to and fro, the second time further, then it comes.
-        float wring = t * (0.6f + 0.4f * angler.Loosing) * Mathf.Sin(4 * Mathf.PI * Mathf.Pow(angler.Loosing, 1.25f));
+        float pinches = angler.Pinches, slips = (1 - pinches) * t;
+        float wring = angler.Near ? 2 * angler.Loosened * t : t * (0.6f + 0.4f * angler.Loosing) * Mathf.Sin(4 * Mathf.PI * Mathf.Pow(angler.Loosing, 1.25f));
         float Works(float seed) => (Mathf.PerlinNoise(beat, seed) - 0.5f) * 2 * t * (1 - drawn);
         var turned = fish.rotation * Quaternion.Euler(-28 * twist + 9 * wring + 16 * Works(61), 12 * Works(62), side * (24 * twist + 26 * wring) + 20 * Works(63)) * Quaternion.Inverse(fish.rotation);
         var turn = turned * easy;
-        var at = fish.position + angler.Out * (0.012f + 0.07f * drawn + 0.006f * Works(64)) + turned * wrist;
-        float open = Mathf.Sin(t * Mathf.PI);
+        var at = (angler.Near ? angler.HookAt : fish.position + angler.Out * (0.012f + 0.07f * drawn)) + angler.Out * (0.006f * Works(64) + 0.02f * slips) + fish.up * (0.01f * slips * Mathf.Sin(beat * 2.6f)) + turned * wrist; // feeling for the shank, up and down before the mouth
+        float open = Mathf.Sin(Mathf.PI * Mathf.Min(1, angler.Near && drawn > 0 ? 1.6f * t : t)); // it goes off with the hook still between the fingers
         to.Wrist = Vector3.Lerp(to.Wrist, at, t) + eye.rotation * new Vector3(0.04f * side, 0.05f, 0) * open;
         to.Rotation = Quaternion.Slerp(to.Rotation, turn, t);
         to.Fingers(to, pinch, t);
-        Open(to, open);
+        // Ring finger and little finger are folded into the palm, as the footage has them: hanging loose they made a claw of it.
+        if (angler.Near) for (int f = 2; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] += (f == 2 ? 6 : 14 + 4 * f) * (j == 1 ? 1 : 0.6f) * t * pinches;
+        Open(to, Mathf.Max(open, 0.6f * slips));
     }
 
     /// The fist round an eel behind its head, thumb and index finger towards it. It opens to let go.

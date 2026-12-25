@@ -121,8 +121,7 @@ public static class GroundBuilder
     {
         const int n = 2049, mid = 1024, edge = 256;
         const float cell = Far / (n - 1);
-        var h = Landscape.Build(n, Far);
-        Landscape.Erode(h, Far, 900_000, 11, 60);
+        var h = WorldBuilder.Worn(n, Far, 900_000, 11, 60);
         var real = map.GetHeights(0, 0, map.heightmapResolution, map.heightmapResolution);
         int per = (map.heightmapResolution - 1) / (2 * edge);
         float Real(int i, int j) => real[(j + edge) * per, (i + edge) * per];
@@ -201,7 +200,7 @@ public static class GroundBuilder
                     float run = 0;
                     for (int k = -4; k < 4; k++) run += Mathf.PerlinNoise((wx + down.x * k * 6) / 8 + 500, (wz + down.y * k * 6) / 8 + 500) - 0.5f;
                     run *= 0.5f;
-                    scree = Mathf.Max(scree, Soft(0.08f, 0.92f, about[z, x] + run)); // over some twenty metres; Ground.hlsl makes groups and then single stones of the shares
+                    scree = Mathf.Max(scree, Soft(0.08f, 0.92f, about[z, x] + run * 1.5f)); // over some twenty metres; Ground.hlsl makes groups and then single stones of the shares
                     chute = Soft(0.15f, 0.85f, chute + run * 1.4f);
                     runs[z * n + x] = Mathf.Clamp01(runs[z * n + x] + run);
                 }

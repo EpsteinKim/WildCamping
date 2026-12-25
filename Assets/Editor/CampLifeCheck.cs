@@ -408,8 +408,37 @@ public static class CampLifeCheck
         RenderTexture.active = rt;
         image.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
         File.WriteAllBytes("Logs/camplife/" + name + ".jpg", image.EncodeToJPG(90));
+        Flank(name, image, cam);
         Debug.Log($"LIFE SHOT {name} [{offer}]"); // what the game says as it is taken, for the sheets of the cooking from the player's eye
         if (fire && stone && stone.slab) Debug.Log($"LIFE LIGHT {name}: firelight {fire.LightHeight:0.00} m over the hearth, wood up to {fire.Top:0.00}, flames {fire.Sim.Flame:0.00}, coals {fire.Sim.Coals:0.00}, slab top {stone.slab.position.y - fire.transform.position.y:0.00} m, {Vector3.Distance(new Vector3(stone.slab.position.x, 0, stone.slab.position.z), new Vector3(fire.transform.position.x, 0, fire.transform.position.z)):0.00} m out");
+        if (fire && typeof(Campfire).GetField("cook", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)?.GetValue(fire) is Light cone)
+            Debug.Log($"LIFE CONE {name}: on {cone.enabled}, {cone.type}, {cone.intensity:0.0} cd, {cone.colorTemperature:0} K, {cone.transform.position - fire.transform.position}"); // the light that shows the food by night: is it lit when the picture is taken
+    }
+
+    /// The mean brightness (0..1, as in the picture) of the seen flank of the largest roasting fish in view: the middle of its outline on the picture,
+    /// half its length and a third of its height, so that neither fins nor what lies round it count. The four stages are told by it (team-lead):
+    /// raw 1, turn 0.75, done 0.45, near burnt 0.22 of the raw one.
+    internal static void Flank(string name, Texture2D image, Camera cam)
+    {
+        // Sampled where the fish's own vertices fall on the picture, those of its flank turned to the eye (not fins: thin sheets in its middle plane,
+        // nor the rim where the flank turns away), so the stone round it does not count.
+        foreach (var f in Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None))
+        {
+            if (!f.name.StartsWith("Fish on the") || !f.sharedMesh || f.GetComponent<Renderer>() is not { enabled: true } || !f.gameObject.activeInHierarchy) continue;
+            var mesh = f.sharedMesh; var v = mesh.vertices; var n = mesh.normals; var box = mesh.bounds;
+            double sum = 0; int count = 0;
+            for (int i = 0; i < v.Length; i++)
+            {
+                if (Mathf.Abs(v[i].x - box.center.x) < box.extents.x * 0.3f) continue; // the middle plane: fins, the back's and the belly's edge
+                var w = f.transform.TransformPoint(v[i]);
+                if (Vector3.Dot(f.transform.TransformDirection(n[i]).normalized, (cam.transform.position - w).normalized) < 0.5f) continue;
+                var s = cam.WorldToViewportPoint(w);
+                if (s.z < 0 || s.x < 0 || s.x > 1 || s.y < 0 || s.y > 1) continue;
+                var p = image.GetPixel((int)(s.x * image.width), (int)(s.y * image.height));
+                sum += 0.2126 * p.r + 0.7152 * p.g + 0.0722 * p.b; count++;
+            }
+            if (count > 0) Debug.Log($"FLANK {name}: {sum / count:0.000} mean of {count} points on {f.name}");
+        }
     }
 
     internal static void Burn()

@@ -123,7 +123,7 @@ public static class Forest
                     var foot = Vector2Int.FloorToInt(p * 2);
                     if (Enumerable.Range(0, 81).Any(i => ways.Contains(foot + new Vector2Int(i % 9 - 4, i / 9 - 4)))) continue;
                     trees.Add(one);
-                    log.Add($"{one.prototypeIndex} {p.x:0.0} {p.y:0.0} {big:0.00}");
+                    log.Add($"{one.prototypeIndex} {p.x:0.0} {p.y:0.0} {big:0.00} {data.GetSteepness(u, v):0}");
                 }
             }
         System.IO.File.WriteAllLines("Logs/stumps.txt", log);

@@ -181,6 +181,8 @@ public class Day : MonoBehaviour
         // Photographs under closed cloud have a sky brighter than anything it lights, white paper too. Ours was drawn dimmer than the light it gave: the boat shone on a grey lake. So less light, and the eye open by as much: the land stays as it was and the sky turns pale.
         float closed = weather.Cloud * Ease(0, 12, height);
         exposure.limitMax.value = Mathf.Lerp(15 - 1.5f * clear - 2.8f * evening, 11 - 0.5f * closed, weather.Cloud * (1 - dark));
+        // Towards evening too: with sky and lake before it the eye closed a stop and more further than over grass, and the shore was nearly black.
+        exposure.limitMax.value = Mathf.Min(exposure.limitMax.value, Mathf.Lerp(15, 7.7f + 2 * weather.Cloud, Ease(12, 4, height) * Ease(0.4f, 0.7f, weather.Cloud)));
         float twilight = Twilight = Ease(-1, -5, height) * Ease(-16, -9, height);
         // Sunlit mist is itself a lamp: it lights what stands in it from all sides, and it is bright.
         float glow = mist * (1 - weather.Cloud) * Ease(0, 10, height);

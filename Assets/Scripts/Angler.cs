@@ -619,7 +619,8 @@ public partial class Angler : MonoBehaviour
             var bent = Beam().Points;
             opens = Vector3.Angle(bent[1] - bent[RodBeam.Nodes - 1], Sim.Line[1] - bent[RodBeam.Nodes - 1]);
         }
-        closing = Mathf.MoveTowards(closing, Mathf.Clamp01((85 - opens) / 25), dt / 0.3f);
+        var nearBy = Sim.HookPosition - eye.position; nearBy.y = 0;
+        closing = Mathf.MoveTowards(closing, nearBy.sqrMagnitude < 36 ? Mathf.Clamp01((85 - opens) / 25) : 0, dt / 0.3f); // only for a fish within 6 m: further out the fly rod held up against a run closes to 60 as it should
         hanging = Mathf.MoveTowards(hanging, Sim.Fish == FishState.Landed && lift > 0 && !InHand && !netted && !ashore && !fromNet ? 1 : 0, dt / (InHand ? 1.1f : 0.35f)); // the fish in the hand, the rod sinks at ease: in a third of a second it fell
         // The fly lying on the water, the rod comes down to a little under level, the tip half a metre over the water and a little to the right,
         // pointing after the fly: held up at 13 degrees the line from the tip still hung down to the water like a pole in front of the eye

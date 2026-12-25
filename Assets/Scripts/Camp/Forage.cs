@@ -212,7 +212,7 @@ public class Forage : Chore
         bool Here(Vector2 p) => p != default && Mathf.FloorToInt(p.x / Cell) == key.x && Mathf.FloorToInt(p.y / Cell) == key.y;
         var own = rng; // so that the certain ones do not shift the others
         rng = new System.Random(3);
-        if (Here(log)) { var at = new Vector3(log.x, 0, log.y); at.y = Height(at); finds.Add(Lid(Food.Worm, Key(209), at, Up(at), wood, logTurn, 1.5f, root)); }
+        if (Here(log)) { var at = new Vector3(log.x, 0, log.y); at.y = Height(at); finds.Add(Lid(Food.Worm, Key(209), at, Up(at), wood, logTurn, 1.2f, root)); }
         if (Here(slab))
         {
             var k = Brook.Down.OrderBy(n => (n.at - slab).sqrMagnitude).First();

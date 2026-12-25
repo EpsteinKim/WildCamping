@@ -882,15 +882,15 @@ public static class PlacesBuilder
                 Vector2 back = Aside(step), lake = (way[step - 1] - way[step]).normalized;
                 Log = way[step] + back * 1.7f;
                 float look = Mathf.Atan2(lake.x, lake.y) * Mathf.Rad2Deg;
-                // The piece and the trunk lie in one line, a hand apart: side by side the piece was a slab that leant on a log. It is 63 cm long, the trunk 3.2 m; both as thick.
+                // The piece and the trunk lie in one line, a hand apart: side by side the piece was a slab that leant on a log. It is half a metre long (Forage), the trunk 3.8 m; both as thick.
                 const float Askew = -12;
                 LogTurn = look + Askew - 84;
                 float along_ = (look + Askew + 90) * Mathf.Deg2Rad;
-                Stone("dead_tree_trunk", Log + new Vector2(Mathf.Sin(along_), Mathf.Cos(along_)) * 2, look + Askew, 1.05f);
+                Stone("dead_tree_trunk", Log + new Vector2(Mathf.Sin(along_), Mathf.Cos(along_)) * 2.25f, look + Askew, 1.25f);
                 // What was torn off it lies about on the stones, pale and red-brown, with a plate of bark.
                 var bark = AssetDatabase.LoadAssetAtPath<Material>(World + "dead_tree_trunk.mat");
                 var heart = Skin("rotten_heart", "Cover/rotten_heart_d.jpg", "Cover/rotten_heart_n.jpg", 0.12f);
-                heart.SetColor("_BaseColor", new Color(0.88f, 0.8f, 0.7f)); // damp: white it was plaster, any redder and it was fresh pine
+                heart.SetColor("_BaseColor", new Color(0.86f, 0.83f, 0.78f)); // damp: white it was plaster, any redder and it was fresh pine, or a pumpkin
                 GameObject Piece(string model, float big, Vector2 at, float up_, Quaternion turn)
                 {
                     var piece = Model(model, (name_, _) => name_ == "split" ? heart : bark);

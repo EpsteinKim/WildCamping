@@ -193,6 +193,16 @@ Mended since, by my own eyes beside the photographs only: R5, R6, R8, strip B 1 
 - The rod hand's wrist at rest and winding with a reel was bent 34 degrees to the little finger and 16 to 25 back, against the stop of 37 (`BENT` lines, HandsCheck). An elbow further down makes it worse, about a degree a degree, for the rod then lies straight on from the forearm. Mended: elbow out to the side at the height of the hand, fist 15 degrees round the grip (the foot of the reel stays between the same fingers). Now 20 to 21 to the little finger and 6 to 13 back; the lure rod at rest, nearly level, still 30 and 18. The rod did not move in the picture.
 - `FreedStop`: mouse, a step and the button each end the gaze after a freed fish; back to the middle within a second.
 
+- Casting and striking with the turned grip (`DeedsLure` 453, `DeedsFloat` 454): the hand does not move on the rod (0.1 mm). Lure against 407, before: the forearm turns at most 400 degrees/s in the throw (405) and 216 in the strike (226). Float 291 and 133. Just after the throw the wrist lies at the stop of 37 for 0.3 s, 36 of it to the little finger, as a follow-through does; in the strike 30 to 35.
+- After letting go the hands go slack (`Slacken`, Hands.cs): from when the tail has passed, in 0.5 s, the forefinger first, and the palm that bore the fish turns over by the thumb's side, at most 100 degrees. Before, both kept the shape of the fish.
+
+### Next (week of 2026-12-28)
+1. Eating from the stick (fish's wish): written, on the local branch `real-hands-stick`, not merged. The wrist rolls it over in two strokes (4.8 to 5.6 s): seen, right. The flick that throws the bones off (9.0 to 9.6 s, they fly from 9.3): mended after 456, where the turn piled up from frame to frame and the hand leapt up; not seen since. Look at `Ate` first, then merge.
+2. The hook: the forearm turns 40 to 60 degrees, the hand comes open and closes only at the hook, elbow lower.
+3. The cup: the thumb opposite the fingers at half height, not along the bottom edge.
+4. Arm and wrist in the fight at 0.3, 1 and 3 kg, float and lure, once method's new tapers are merged.
+5. A second blind judge, the same five subjects.
+
 ## Motion from motion capture
 - Tools/hands/mocap.py reads the CMU clips named in it. Taken from them: the path of the casting hand (CastArm.cs), where the elbow goes (HandShape.Pole; error 43 to 16.5 degrees), pace and bow of a reach (0.39 + 0.81 s per metre, start and stop like people).
 - The cast is cut short on the way back: a real hand goes behind the ear, and the player would not see how far the rod is drawn.

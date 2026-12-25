@@ -2,6 +2,12 @@
 
 Branch worktree-agent-a61bcec8dfa2391e2, merged with integrate 38b927b on 2026-12-21. Nobody has listened to any of it: everything here is measured.
 
+## 사용자가 귀로 들어 볼 세 순간
+아무도 아직 듣지 않았다. 셋 다 소리를 듣고 손을 움직이는 때라, 틀리면 바로 놓친다.
+- 모닥불에 꼬치를 들고 굽기: 처음에는 거의 조용하다가, 갈색이 옆구리로 번지면서 지글거림이 불 소리보다 커지면 뒤집을 때다. 더 두면 지글거림이 죽고 마른 타닥 소리가 난다.
+- 플라이 낚싯대를 뒤로 든 채 기다리기: 줄이 바람을 가르는 소리가 뒤로 지나간 다음, 손안에서 "톡" 하고 낮게 한 번 당긴다. 그때 놓으면 멀리 나간다.
+- 큰 물고기가 줄을 끌고 달릴 때: 릴이 빨라질수록 크고 잦게 드르륵거리고, 줄이 끊어지기 직전에는 그 위로 가는 휘파람 같은 소리가 선다. 그 소리가 나면 손을 뗀다.
+
 ## What can be seen or touched, and what it sounded like at e020e7b
 Read from the code, not from play. ok: has its own sound or one that suits it. borrowed: plays the sound of something else. none: silent.
 

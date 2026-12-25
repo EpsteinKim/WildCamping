@@ -94,6 +94,8 @@ water = water.replace(old, '''    UNITY_BRANCH if (_Spell.z > 0 && _Spell.x > -3
         float3 grey = 0.65 * Luminance(EvaluateAmbientProbe(float3(0, 1, 0)) * 0.4 + EvaluateAmbientProbe(float3(0, -1, 0)) * 0.25) * float3(0.88, 1, 1.17) * (1 + 0.9 * saturate(cloud.w));
         lighting.indirect.specularReflected = lerp(lighting.indirect.specularReflected, min(lighting.indirect.specularReflected, preLightData.specularFGD * grey), 0.9 * Covered(cloud.z, cloud.w, 0));
     }
+    // Pocked by rain and seen aslant, water shows the near side of every ripple, which mirrors half of the sky at best: flat as HDRP draws it far off, it was brighter than the sky over it.
+    lighting.indirect.specularReflected *= 1 - 0.4 * saturate(4 * _Rain.x) * smoothstep(0.25, 0.05, V.y);
 
 ''' + old)
 src = open(hdrp + 'Water/Shaders/WaterLighting.compute').read()
@@ -219,7 +221,8 @@ swap(line, line + '''                ambient = lerp(ambient, max(0, Luminance(am
                     float3 roll = float3(dot(at.xz, _WindDirection), 0.65 * dot(at.xz, float2(-_WindDirection.y, _WindDirection.x)), at.y) / 12000; // longer, and they ran together over the ridges like rays of the sun
                     float finer = log2(1 + rayMarchRange.start * 3e-5 / max(look.y, 0.03)); // far off a pixel holds many of them
                     float thick = SAMPLE_TEXTURE3D_LOD(_Worley128RGBA, s_trilinear_repeat_sampler, roll, finer) + 0.35 * SAMPLE_TEXTURE3D_LOD(_Worley128RGBA, s_trilinear_repeat_sampler, roll * 3.4, 1 + finer) - 0.99; // 0.73 is the mean of that noise
-                    cloudTone = lerp(cloudTone, 0.94 - 1.7 * thick + 0.12 * exp(-8 * max(look.y, 0)) + 0.15 * Pow4(saturate(0.5 + 0.5 * dot(look, cloudRay.envLighting.sunDirection))), _Overcast * (1 - 0.6 * saturate(_Rain.x)));
+                    float low = lerp(1, lerp(0.3, 2.5, saturate(4 * _Overcast - 3)), smoothstep(0.3, 0.06, cloudRay.envLighting.sunDirection.y)); // on photographs grass lies 3 stops under the sky: a broken deck was lit by the bare low sun and stood white over black hills, a closed one got nearly none and was as dark as the shore
+                    cloudTone = lerp(cloudTone, low * (0.94 - 1.7 * thick + 0.12 * exp(-8 * max(look.y, 0)) + 0.15 * Pow4(saturate(0.5 + 0.5 * dot(look, cloudRay.envLighting.sunDirection)))), _Overcast * (1 - 0.6 * saturate(_Rain.x)));
                 }
                 #endif
 ''')

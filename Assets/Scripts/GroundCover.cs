@@ -232,6 +232,8 @@ public class GroundCover : MonoBehaviour
             up = (up + new Vector3(lean.x, 0, lean.y)).normalized;
             if (kind is Floor + 4 or Floor + 5 && Physics.CheckSphere(new Vector3(origin.x + u * data.size.x, y + 0.55f, origin.z + v * data.size.z), 0.4f)) return; // a branch that came out through a boulder was a black crack in it
             low = Mathf.Min(low, y); top = Mathf.Max(top, y);
+            // Up to 2 % wider than deep tells the shader (Wind.hlsl) that it stands on a carpet of moss and not on needles, so that its foot takes that colour.
+            if (kind is 2 or Floor + 11 or >= Floor + 12) size.x *= 1 + 0.02f * Mathf.Clamp01(Moss(new(origin.x + u * data.size.x, y, origin.z + v * data.size.z)) / 0.05f + 0.3f);
             lists[kind].Add(Matrix4x4.TRS(new Vector3(origin.x + u * data.size.x, y, origin.z + v * data.size.z), Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, turn, 0), size));
         }
         bool Worn(float x, float z, int by = 2) // a cushion or a branch is a stride wide: none within a metre of a path, or it hangs over it

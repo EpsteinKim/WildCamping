@@ -150,7 +150,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Shade(among, surfaceData);
     // The light of the sky was already taken up with the scan's own normal; take it again with the one above.
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
-    builtinData.bakeDiffuseLighting *= OpenNight(hearth ? 0.5 : stream && input.color.g > 0.1 ? 0.35 : 0.9 * (1 - among)); // among grass and trees Shade has taken it already; the pale ones by the paths keep as much as the path does: with all of it they were lamps. Those of the hearth lie in open gravel, sooty as they are: with so little they were black holes in it
+    builtinData.bakeDiffuseLighting *= OpenNight(hearth ? 0.6 : stream && input.color.g > 0.1 ? 0.35 : 0.9 * (1 - among)); // among grass and trees Shade has taken it already; the pale ones by the paths keep as much as the path does: with all of it they were lamps. Those of the hearth lie in open gravel, sooty: a little less is taken than from it (Ground.hlsl)
     // Without a sun (evening, cloud) nothing round it shines, and it lies as dark as the scree does then (Ground.hlsl): pale and pink, it seemed lit by a lamp of its own.
     if (input.color.g > 0.1) builtinData.bakeDiffuseLighting *= lerp(1, lerp(0.6, 1, _LightNet), ByDay());
     // The mountains round the valley hide the low sky, where a dawn glows brightest. HDRP lights a stone as on a plain: its east side shone long before sunrise.

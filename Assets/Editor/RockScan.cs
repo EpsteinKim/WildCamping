@@ -604,13 +604,15 @@ public static class RockScan
     {
         var planes = GeometryUtility.CalculateFrustumPlanes(cam);
         long sum = 0;
+        var parts = new Dictionary<string, long>();
         foreach (var group in Object.FindAnyObjectByType<Stream>().GetComponentsInChildren<LODGroup>())
         {
             float tall = group.size * group.transform.lossyScale.y * QualitySettings.lodBias / (2 * Vector3.Distance(cam.transform.position, group.transform.TransformPoint(group.localReferencePoint)) * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2));
             var level = group.GetLODs().FirstOrDefault(l => tall >= l.screenRelativeTransitionHeight);
             foreach (var r in level.renderers ?? new Renderer[0])
-                if (r && GeometryUtility.TestPlanesAABB(planes, r.bounds) && r.TryGetComponent(out MeshFilter f)) for (int i = 0; i < f.sharedMesh.subMeshCount; i++) sum += f.sharedMesh.GetIndexCount(i) / 3;
+                if (r && GeometryUtility.TestPlanesAABB(planes, r.bounds) && r.TryGetComponent(out MeshFilter f)) for (int i = 0; i < f.sharedMesh.subMeshCount; i++) { long n = f.sharedMesh.GetIndexCount(i) / 3; sum += n; parts[group.name.Split(' ')[0]] = parts.GetValueOrDefault(group.name.Split(' ')[0]) + n; }
         }
+        Debug.Log("DRAWN " + string.Join(", ", parts.OrderByDescending(p => p.Value).Select(p => $"{p.Key} {p.Value}")));
         return (int)sum;
     }
 

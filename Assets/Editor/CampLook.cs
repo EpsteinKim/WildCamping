@@ -129,7 +129,6 @@ public static class CampLook
                 bool held = w[0].Contains("held");
                 player.transform.rotation = Quaternion.Euler(0, cam.transform.eulerAngles.y, 0);
                 typeof(Lantern).GetField("carried", hidden).SetValue(lamp, held);
-                CampBuilder.Alight(lamp.flame.transform);
                 if (held) lamp.lantern.SetPositionAndRotation(cam.transform.TransformPoint(new Vector3(-0.2f, -0.24f, 0.52f)), Quaternion.Euler(0, cam.transform.eulerAngles.y + 20, 0));
                 typeof(Lantern).GetMethod("Light", hidden).Invoke(lamp, new object[] { true });
                 lamp.beam.cookie = (Texture)typeof(Lantern).GetMethod("Spread", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { 0.2466f, 3f, 0f, held }); // as Begin does
@@ -146,6 +145,8 @@ public static class CampLook
             var lantern = GameObject.Find("Lantern light");
             lantern.GetComponent<Light>().enabled = (float)hour >= 24 && !w[0].StartsWith("moon");
             lantern.transform.GetChild(0).gameObject.SetActive((float)hour >= 24 && !w[0].StartsWith("moon"));
+            CampBuilder.Alight(lantern.transform);
+            lantern.transform.GetChild(0).rotation = Lantern.Upright(lantern.transform.position - cam.transform.position);
             Object.FindAnyObjectByType<Wind>().Blow(w[0].Contains("gale") ? 14 : Wind.Speed); // time stands still in the editor: only the lean shows, not the swing
             MirrorBuilder.Keep(cam); // or the water mirrors the bare sky: pale bands by moonlight
             BodyCheck.Still();

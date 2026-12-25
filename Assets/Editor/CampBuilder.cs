@@ -338,13 +338,17 @@ public static class CampBuilder
     }
 
     /// On a flat picture of pebbles nothing rises, hides a foot or throws a shade: the first thing by which a judge knew the whole camp for a game.
-    /// The shore's own cobbles, as large as those in the picture, lie against whatever stands there and in drifts between. One mesh without colliders; without shadows from 8 m, gone from 22 m.
+    /// The shore's own cobbles, as large as those in the picture and each clad in one of them, lie against whatever stands there and in drifts between. One mesh without colliders; without shadows from 8 m, gone from 22 m.
+    /// (Clad in the rock's picture, as at the shore, they were chalky buns on a print.) x, y and radius of whole pebbles in pebble_d.jpg, of 1024.
+    static readonly (int x, int y, int r)[] Pebbles = { (124, 356, 26), (372, 968, 26), (930, 949, 26), (72, 438, 24), (784, 669, 24), (223, 919, 22), (394, 106, 24), (292, 67, 22), (556, 678, 19), (937, 359, 21), (671, 545, 20), (922, 564, 17),
+        (532, 389, 21), (242, 374, 20), (956, 787, 20), (676, 792, 24), (774, 106, 20), (871, 475, 23), (743, 890, 22), (183, 875, 20), (729, 686, 21), (504, 87, 18), (308, 344, 16), (995, 308, 17) };
+
     internal static void Strewn()
     {
         if (GameObject.Find("camp_strewn") is { } before) Object.DestroyImmediate(before);
         var rng = new System.Random(23);
         float R(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
-        var kinds = Enumerable.Range(0, 4).Select(i => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/Shore/cobble_{i}.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).Last()).ToArray();
+        var kinds = Enumerable.Range(0, 4).Select(i => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/Shore/cobble_{i}.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).ToArray()).ToArray();
         // What stands there, with the points by which it touches the ground.
         string[] open = { "tarp", "stool", "airer", "ring_", "rest", "tent_stones", "crane" }; // hollow: stones may lie between their feet
         var things = camp.GetComponentsInChildren<MeshRenderer>().Where(r => r.enabled && (r.bounds.center - hearth).magnitude < 7 && !r.name.Contains("LOD2") && !r.name.Contains("LOD3")).Select(r =>
@@ -359,18 +363,23 @@ public static class CampBuilder
         {
             at = OnGround(at);
             if (new Vector2(at.x - hearth.x, at.z - hearth.z).magnitude < 0.72f || spots.Any(s => (s.at - at).magnitude < (s.size + size) * 0.42f)) return false; // the ash is raked clean
-            foreach (var (r, _, solid) in things)
+            foreach (var (thing, _, solid) in things)
             {
                 if (!solid) continue;
-                var box = r.localBounds; var scale = r.transform.lossyScale;
+                var box = thing.localBounds; var scale = thing.transform.lossyScale;
                 box.Expand(new Vector3(size * 0.5f / Mathf.Abs(scale.x), size * 0.5f / Mathf.Abs(scale.y), size * 0.5f / Mathf.Abs(scale.z)));
-                if (box.Contains(r.transform.InverseTransformPoint(at + Vector3.up * size * 0.3f))) return false;
+                if (box.Contains(thing.transform.InverseTransformPoint(at + Vector3.up * size * 0.3f))) return false;
             }
-            var kind = kinds[rng.Next(4)];
+            var kind = kinds[rng.Next(4)][size > 0.17f ? 0 : 1];
             var own = Matrix4x4.TRS(Vector3.zero, kind.transform.rotation, kind.transform.lossyScale);
-            var whole = GeometryUtility.CalculateBounds(kind.sharedMesh.vertices, own);
-            float scaled = size / Mathf.Max(whole.size.x, whole.size.z);
-            laid.Add(new CombineInstance { mesh = kind.sharedMesh, transform = Matrix4x4.TRS(at - Vector3.up * (whole.min.y + whole.size.y * R(0.15f, 0.38f)) * scaled, Quaternion.Euler(R(-14, 14), R(0, 360), R(-14, 14)), Vector3.one * scaled) * own });
+            var shape = Object.Instantiate(kind.sharedMesh);
+            var points = shape.vertices.Select(own.MultiplyPoint3x4).ToArray();
+            var whole = GeometryUtility.CalculateBounds(points, Matrix4x4.identity);
+            var (x, y, r) = Pebbles[rng.Next(Pebbles.Length)];
+            shape.uv = points.Select(p => new Vector2(x + (p.x - whole.center.x) / whole.extents.x * r, 1024 - y + (p.z - whole.center.z) / whole.extents.z * r) / 1024).ToArray();
+            shape.RecalculateTangents();
+            float scaled = size / Mathf.Max(whole.size.x, whole.size.z), flat = scaled * R(0.65f, 0.85f); // water has worn them flat
+            laid.Add(new CombineInstance { mesh = shape, transform = Matrix4x4.TRS(at - Vector3.up * (whole.min.y + whole.size.y * R(0.3f, 0.48f)) * flat, Quaternion.Euler(R(-9, 9), R(0, 360), R(-9, 9)), new Vector3(scaled, flat, scaled)) * own });
             spots.Add((at, size));
             return true;
         }
@@ -402,17 +411,19 @@ public static class CampBuilder
         }
         var heap = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
         heap.CombineMeshes(laid.ToArray(), true, true);
-        heap.colors = laid.SelectMany(c => { float tone = R(0.24f, 0.72f); return Enumerable.Repeat(new Color(tone, 0, 0, 0), c.mesh.vertexCount); }).ToArray(); // as ShoreBuilder.Cobble tells WetBed.hlsl
+        heap.colors = laid.SelectMany(c => { float tone = R(0.35f, 0.45f); return Enumerable.Repeat(new Color(tone, 0, 0, 0), c.mesh.vertexCount); }).ToArray(); // red, for WetBed.hlsl: as dark as Ground.hlsl makes the picture
         var group = new GameObject("camp_strewn", typeof(LODGroup)).GetComponent<LODGroup>();
         group.transform.SetParent(camp);
         var mesh = Kept(heap, "strewn");
+        foreach (var c in laid) Object.DestroyImmediate(c.mesh);
+        var skin = ShoreBuilder.Stone("camp_strewn", Color.white, "Assets/Art/Ground/pebble");
         Renderer Put(string name, ShadowCastingMode shadow)
         {
             var o = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
             o.transform.SetParent(group.transform);
             o.GetComponent<MeshFilter>().sharedMesh = mesh;
             var r = o.GetComponent<MeshRenderer>();
-            (r.sharedMaterial, r.shadowCastingMode) = (AssetDatabase.LoadAssetAtPath<Material>("Assets/World/stream_shore_cobble.mat"), shadow);
+            (r.sharedMaterial, r.shadowCastingMode) = (skin, shadow);
             return r;
         }
         Renderer near = Put("strewn near", ShadowCastingMode.On), plain = Put("strewn far", ShadowCastingMode.Off);

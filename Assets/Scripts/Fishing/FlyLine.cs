@@ -321,6 +321,7 @@ public class FlyLine
     void Pay(float h, float pull)
     {
         // The line lying ready has to be set going by the pull of the loop, against the rub in the rings.
+        if (pull > 0) Shoot = pending = 0; // the hand has closed on the line: what the cast had not yet shot ran out again as fast as it was stripped in
         running = Shoot > 0 ? Mathf.Clamp(running + ((Tension - Rub) / Ready - running * 1.2f) * h, 0, 14) : 0;
         float gone = Mathf.Min(running * h, Mathf.Min(Shoot, Mathf.Max(0, Furthest - Length)));
         last += gone;

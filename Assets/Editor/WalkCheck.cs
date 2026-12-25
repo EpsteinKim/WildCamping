@@ -76,6 +76,7 @@ public static partial class WalkCheck
             cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
             if (rower) { rower.boat.Tick(Dt); rower.Move(Dt, drive, steer); }
             camper.Tick(Dt, use, turn, wheel, false); wheel = 0;
+            if (life) life.transform.Find("Spray").GetComponent<ParticleSystem>().Simulate(Dt, true, false); // the splash of a take: without it the words spoke of water that never moved
             if (camper.Cooking != null) camper.steam.Simulate(Dt, true, false); // what the words of the roast speak of
             if (angler.enabled) angler.Tick(Dt);
             if (angler.enabled != inHand) Call(angler, (inHand = angler.enabled) ? "OnEnable" : "OnDisable"); // Unity does not outside play mode
@@ -844,9 +845,26 @@ public static partial class WalkCheck
     public static void NewFlyBare() => New(Tackle.Fly, 0);
     public static void NewFlyEveBare() => New(Tackle.Fly, 0, 18.5f);
     /// The evening's, played with the pad: every word with the pad's signs.
-    public static void NewFlyPad() { ByPad(true); New(Tackle.Fly, 2, 18.5f); }
+    public static void NewFlyPad() { pads = true; New(Tackle.Fly, 2, 18.5f); }
+    static bool pads;
     public static void NewLure() => New(Tackle.Lure, 2);
     public static void NewLureBare() => New(Tackle.Lure, 0);
+    /// Without the guide, what the water itself shows of a take: the fish under the fly, then a tenth, four tenths and nine tenths of a second after it. Tools/unity.sh WalkCheck.FlyTake "WALKED"; FlyTakeEve at a quarter to seven.
+    public static void FlyTake() => Takes(9);
+    public static void FlyTakeEve() => Takes(18.6f);
+    static void Takes(float hour) => New(Tackle.Fly, 0, hour, () =>
+    {
+        for (int i = 0; i < 6; i++)
+        {
+            Stroked(); Soon(0);
+            if (!Until(() => angler.Pursuit?.State == ChaseState.Near, 12) || !Until(() => angler.Pursuit?.State != ChaseState.Near, 4) || angler.Pursuit == null) continue;
+            Shot("k1-comes"); if (!Until(() => angler.Pursuit?.State == ChaseState.Taken, 3)) continue;
+            var at = angler.Loop.Fly; Debug.Log($"WALK taken {(at - player.transform.position).magnitude:0.0} m off at {cam.WorldToViewportPoint(at)}, soft {angler.SoftTake}, {angler.Pursuit.At}");
+            if (angler.SoftTake) { Play(3); continue; }
+            Play(0.1f); Shot("k2-tenth"); Play(0.3f); Shot("k3-four"); Play(0.5f); Shot("k4-nine");
+            break;
+        }
+    });
     /// With the pad: the rod struck while the fish only looks at the fly, once with a tap, once with the button held on; then too much line thrown over the pool and taken in. Tools/unity.sh WalkCheck.FlyEarly "WALKED".
     public static void FlyEarly() => New(Tackle.Fly, 2, 9, () =>
     {
@@ -878,6 +896,7 @@ public static partial class WalkCheck
         Wildlife.Hour = () => Day.Hour; life = Object.FindAnyObjectByType<Wildlife>(); life.Begin(); hours = 24 + from;
         typeof(Angler).GetField("life", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, life);
         Settings.Now.guide = guided; // in memory only
+        ByPad(pads);
         Known(); Keep("slept");
         foreach (var key in new[] { "woke", "fed", "night", "bed", "look round", "run", "map" }) Hint.First(key);
         bool fly = way == Tackle.Fly;

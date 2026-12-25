@@ -94,6 +94,8 @@ water = water.replace(old, '''    UNITY_BRANCH if (_Spell.z > 0 && _Spell.x > -3
         float3 grey = 0.65 * Luminance(EvaluateAmbientProbe(float3(0, 1, 0)) * 0.4 + EvaluateAmbientProbe(float3(0, -1, 0)) * 0.25) * float3(0.88, 1, 1.17) * (1 + 0.9 * saturate(cloud.w));
         lighting.indirect.specularReflected = lerp(lighting.indirect.specularReflected, min(lighting.indirect.specularReflected, preLightData.specularFGD * grey), 0.9 * Covered(cloud.z, cloud.w, 0));
     }
+    // Pocked by rain and seen aslant, water shows the near side of every ripple, which mirrors half of the sky at best: flat as HDRP draws it far off, it was brighter than the sky over it.
+    lighting.indirect.specularReflected *= 1 - 0.4 * saturate(4 * _Rain.x) * smoothstep(0.25, 0.05, V.y);
 
 ''' + old)
 src = open(hdrp + 'Water/Shaders/WaterLighting.compute').read()

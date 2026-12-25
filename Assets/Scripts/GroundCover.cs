@@ -62,8 +62,8 @@ public class GroundCover : MonoBehaviour
     readonly Dictionary<Vector2Int, List<TreeInstance>> firs = new();
     /// Boulders in the turf: x, height, z of the middle and in w how far they reach.
     readonly Dictionary<Vector2Int, List<Vector4>> rocks = new();
-    /// Fallen trunks and stumps, the two kinds before the rocks.
-    readonly Dictionary<Vector2Int, List<Vector2>> fallen = new();
+    /// Fallen trunks and stumps, the two kinds before the rocks: x, z and how wide a stump is, 0 for a trunk.
+    readonly Dictionary<Vector2Int, List<Vector3>> fallen = new();
     readonly List<Vector2Int> old = new();
     /// Cells around the camera, nearest first: what is behind near blades is then dropped before it is shaded.
     readonly List<Vector2Int> rings = new();
@@ -100,7 +100,7 @@ public class GroundCover : MonoBehaviour
             if (t.prototypeIndex is >= 3 and < Rocks)
             {
                 if (!fallen.TryGetValue(key, out var lying)) fallen[key] = lying = new();
-                lying.Add(new(origin.x + t.position.x * data.size.x, origin.z + t.position.z * data.size.z));
+                lying.Add(new(origin.x + t.position.x * data.size.x, origin.z + t.position.z * data.size.z, t.prototypeIndex == Rocks - 1 ? t.widthScale : 0));
             }
             if (t.prototypeIndex >= 3) continue;
             if (!firs.TryGetValue(key, out var list)) firs[key] = list = new();
@@ -214,7 +214,7 @@ public class GroundCover : MonoBehaviour
                     foreach (var t in near) over.Add(new(origin.x + t.position.x * data.size.x, origin.z + t.position.z * data.size.z, Needles(t)));
         var blocks = new List<Vector4>();
         for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) if (rocks.TryGetValue(key + new Vector2Int(i, j), out var near)) blocks.AddRange(near);
-        var wrecks = new List<Vector2>();
+        var wrecks = new List<Vector3>();
         for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) if (fallen.TryGetValue(key + new Vector2Int(i, j), out var near)) wrecks.AddRange(near);
         bool Rim(Vector2Int at) => !bare.Contains(at + Vector2Int.right) || !bare.Contains(at + Vector2Int.left) || !bare.Contains(at + Vector2Int.up) || !bare.Contains(at + Vector2Int.down);
         float Dark(float x, float z, float wider)
@@ -306,7 +306,7 @@ public class GroundCover : MonoBehaviour
                         Lay(Floor + (open ? 12 + (int)(sort * 2.999f) : 14), u, v, turn, new Vector3(1, 0.8f + 0.5f * pick, 1) * (open ? 0.7f + 0.8f * swell * swell : 0.5f + 0.3f * swell));
                     // Dead boughs lie where the wind threw them down together, and round fallen trunks and stumps: strewn evenly they were neither seen nor right.
                     float heap = Mathf.Clamp01((Mathf.PerlinNoise(wx / 6.7f + 170, wz / 6.7f) - 0.5f) * 6) * dark;
-                    foreach (var w in wrecks) heap = Mathf.Max(heap, Mathf.Clamp01(1.6f - (new Vector2(wx - 5000, wz - 5000) - w).magnitude / 2.2f));
+                    foreach (var w in wrecks) heap = Mathf.Max(heap, Mathf.Clamp01(1.6f - (new Vector2(wx - 5000, wz - 5000) - (Vector2)w).magnitude / 2.2f));
                     heap *= 0.85f;
                     bool clear = open && paint[b, a, 0] + paint[b, a, 1] >= 0.6f;
                     if (!clear)
@@ -373,6 +373,15 @@ public class GroundCover : MonoBehaviour
                 float side = 6.283f * (float)wild.NextDouble();
                 if (t.prototypeIndex < 2 && wild.NextDouble() < 0.45f) Ferns(origin.x + t.position.x * data.size.x + 1.2f * Mathf.Cos(side), origin.z + t.position.z * data.size.z + 1.2f * Mathf.Sin(side));
             }
+        // Needles washed down the slope lie gathered against a stump on its upper side, and a few beside it.
+        if (fallen.TryGetValue(key, out var felled))
+            foreach (var w in felled)
+                for (int n = 0; n < 2 && w.z > 0; n++)
+                {
+                    var down = data.GetInterpolatedNormal((w.x - origin.x) / data.size.x, (w.y - origin.z) / data.size.z);
+                    float lot = Mathf.Repeat(w.x * 7.3f + w.y * 3.1f, 1), way = Mathf.Atan2(-down.z, -down.x) + (n == 0 ? 0 : 1.3f + 2.2f * lot);
+                    Lay(Floor + 1 + n, (w.x + 0.42f * w.z * Mathf.Cos(way) - origin.x) / data.size.x, (w.y + 0.42f * w.z * Mathf.Sin(way) - origin.z) / data.size.z, 360 * lot, new Vector3(1, 1.6f, 1) * (n == 0 ? 1.1f : 0.8f) * w.z);
+                }
         // No mouth and no foot comes close to a boulder: there the grass stands high and leans on it.
         if (rocks.TryGetValue(key, out var own))
             foreach (var r in own)

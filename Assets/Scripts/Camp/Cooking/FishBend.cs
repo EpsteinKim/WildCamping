@@ -15,17 +15,17 @@ public class FishBend
     /// How far the shrinking has come, 0 to 1: from 0.56 of the more cooked side to 0.75, the turn (notebook's words follow it: Side.Cooked 0.75).
     public static float Shrunk(CookingSim sim) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.56f, 0.75f, Mathf.Max(sim.Left.Cooked, sim.Right.Cooked)));
     /// How near burnt the side below is, 0 to 1.
-    public static float Burning(CookingSim.Side below) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.1f, 1.5f, below.Brown));
+    public static float Burning(CookingSim.Side below) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.05f, 1.35f, below.Brown)); // with the smoke and the crackle (notebook's Side.Burning), so the words at 1.25 find it curled
 
     /// droop: world metres the head hangs at its end (held by the tail); lift: world metres the tail's end rises; aside: world direction the tail
-    /// turns to (flat, or zero); head: world metres the head rises; thin: how much thinner the body draws (0 to 0.1).
+    /// turns to (flat, or zero; its length the share of the lift, 1 for 0.6 of it); head: world metres the head rises; thin: how much thinner the body draws (0 to 0.1).
     public void Apply(Renderer fish, Mesh shape, MaterialPropertyBlock block, float droop, float lift, Vector3 aside, float head, float thin)
     {
         var t = fish.transform;
         float scale = Mathf.Max(t.lossyScale.x, 1e-4f), size = shape.bounds.size.z, low = shape.bounds.min.z;
         Vector3 Flat(Vector3 world) => Vector3.ProjectOnPlane(t.InverseTransformDirection(world), Vector3.forward);
         var droopV = droop > 0 ? Flat(Vector3.down).normalized * (droop / scale) : Vector3.zero;
-        var curlV = lift > 0 ? (Flat(Vector3.up).normalized * lift + Flat(aside).normalized * (aside.magnitude > 0 ? lift * 0.6f : 0)) / scale : Vector3.zero;
+        var curlV = lift > 0 ? (Flat(Vector3.up).normalized * lift + Flat(aside).normalized * (lift * 0.6f * aside.magnitude)) / scale : Vector3.zero;
         var headV = head > 0 ? Flat(Vector3.up).normalized * (head / scale) : Vector3.zero;
         float tol = size * size * 1e-6f;
         if ((droopV - shownDroop).sqrMagnitude + (curlV - shownCurl).sqrMagnitude + (headV - shownHead).sqrMagnitude < tol && Mathf.Abs(thin - shownThin) < 0.003f)
@@ -62,5 +62,24 @@ public class FishBend
         block.SetVector(CurlId, shownCurl);
         block.SetVector(HeadId, shownHead);
         fish.SetPropertyBlock(block);
+    }
+
+    /// Steam off a roasting fish: thin threads off the whole length of its upper side, small at birth and rising, not a ball of cotton wool
+    /// beside it (the noon judge). Once; the system is then turned along the fish each frame (its shape is a thin box along local z).
+    public static void Wisps(ParticleSystem ps)
+    {
+        var main = ps.main;
+        main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.12f);
+        main.startLifetime = new ParticleSystem.MinMaxCurve(1.0f, 1.7f);
+        var grow = ps.sizeOverLifetime; grow.enabled = true;
+        grow.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0.15f), new Keyframe(0.5f, 0.55f), new Keyframe(1, 1)));
+        var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Box; shape.radius = 0.01f;
+    }
+
+    /// Lays the wisps along the fish: on its upper side, as long as most of it.
+    public static void Along(ParticleSystem ps, Vector3 top, Quaternion fish, float length)
+    {
+        ps.transform.SetPositionAndRotation(top, fish);
+        var shape = ps.shape; shape.scale = new Vector3(0.015f, 0.004f, length * 0.7f);
     }
 }

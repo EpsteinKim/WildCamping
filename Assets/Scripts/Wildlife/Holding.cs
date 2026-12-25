@@ -310,6 +310,26 @@ public class Holding : Creature
         int n = 0;
         var sun = w.Sunward;
         float strong = 0.7f * Weather.Now.Sun * Mathf.Clamp01(sun.y * 5) * (1 - Spate.At(Save.Clock()));
+        // One that has come up under a dry fly tilts to look at it, and its flank flashes: 35 cm under the fly and 7 m off a trout with the bed's own
+        // colours was not to be seen, and "it only looked" spoke of nothing. The splash comes after it.
+        if (angler.Way == Tackle.Fly && !angler.Nymph && angler.Pursuit is { State: ChaseState.Near or ChaseState.Rising })
+        {
+            if (looks < 0)
+            {
+                (looks, looksLit) = (w.Now, strong > 0 ? Sunlit(angler.Pursuit.At, sun) : 0);
+                // Seen from behind, as it stands into the current, the flank is a speck: the water it pushes up under the fly tells it, a low ring without the white of a take.
+                if (angler.Loop is { } line) w.Get<Rings>().Drop(line.Fly, 0.6f, 0.4f);
+            }
+            var t = angler.Caught;
+            float length = t.localScale.z;
+            lies[n] = t.position - t.forward * (length / 2);
+            lies[n].w = length / 2;
+            ways[n] = t.forward;
+            ways[n].w = strong * looksLit;
+            sides[n] = t.right * (w.eye && Vector3.Dot(t.right, w.eye.transform.position - t.position) < 0 ? -1 : 1);
+            sides[n++].w = Mathf.Exp(-Mathf.Pow(((w.Now - looks) % 0.9f - 0.3f) / 0.17f, 2));
+        }
+        else looks = -1;
         foreach (var g in groups)
             if (g.habit == Habit.Current)
                 foreach (var f in g.fish)
@@ -335,6 +355,7 @@ public class Holding : Creature
         Shader.SetGlobalVector(SunId, new Vector4(flat.x, flat.y, Mathf.Lerp(4.5f, 1.8f, strong / 0.7f))); // in the sun no brighter than the brightest pebble; at dusk and by night it is all there is to see
     }
 
+    float looks = -1, looksLit; // since when the one under the fly has been looking at it, and how much of the sun reaches it there
     Bounds[] alders, firs;
 
     /// How much of the sun comes through the crowns to a place, 0 to 1: under a tree a fish throws no shadow.

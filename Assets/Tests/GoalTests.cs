@@ -192,6 +192,8 @@ public class GoalTests
         Assert.That((Cast(0.4f, 1.2f, 0, 3), now), Is.EqualTo((Stroke.Why.None, Stroke.Act.None)), "learnt, and said twice already");
         Assert.That((Cast(0.4f, 1.2f, 0, 3), Cast(0.4f, 1.2f, 0, 3)), Is.EqualTo((Stroke.Why.None, Stroke.Why.Early)), "the third running");
         stroke = new Stroke();
+        Assert.That(Cast(0.4f, 1.2f, 0, 2, false), Is.EqualTo(Stroke.Why.Early), "in a heap on the bank at one's feet: the stroke, not the way one looked");
+        stroke = new Stroke();
         Assert.That((Cast(3, 9, 0.1f, 4), now), Is.EqualTo((Stroke.Why.Hasty, Stroke.Act.Wait)), "not said to lie straight before it does");
         Assert.That((Cast(5, 9, 0.1f, 4), now), Is.EqualTo((Stroke.Why.Late, Stroke.Act.Limp)), "held on and on: not told to be slower");
         Assert.That((Cast(3, 1.2f, 0.1f, 4), now), Is.EqualTo((Stroke.Why.Late, Stroke.Act.Limp)), "it lay straight and sank");

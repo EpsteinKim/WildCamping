@@ -26,6 +26,7 @@ Shader "WildCamping/Spray"
             float _Foam;
             float4 _SunLight;
             float4 _SunWay;
+            float _SprayLit; // Rings.Light: 0 in the shade of the mountain or the wood
 
             struct In { float3 p : POSITION; float4 colour : COLOR; float2 uv : TEXCOORD0; };
             struct Mid { float4 at : SV_POSITION; float4 colour : COLOR; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; };
@@ -66,7 +67,7 @@ Shader "WildCamping/Spray"
                 float3 sky = EvaluateAmbientProbe(up) * 0.75 + EvaluateAmbientProbe(-up) * 0.25;
                 float ahead = saturate(dot(v, _SunWay.xyz) * 0.5 + 0.5);
                 // Foam scatters the sun all ways; a clear drop lets most through and flashes when it lies between eye and sun.
-                float3 sun = _SunLight.rgb * (_Foam > 0 ? 0.8 + 0.4 * ahead : 0.12 + 1.4 * pow(ahead, 8));
+                float3 sun = _SunLight.rgb * _SprayLit * (_Foam > 0 ? 0.8 + 0.4 * ahead : 0.12 + 1.4 * pow(ahead, 8));
                 float3 body = _Foam > 0 ? float3(1, 1, 1) : float3(0.75, 0.82, 0.85);
                 return float4(body * i.colour.rgb * (sky + sun) * GetCurrentExposureMultiplier() * a, a);
             }

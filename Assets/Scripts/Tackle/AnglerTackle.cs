@@ -269,13 +269,13 @@ public partial class Angler
     public float LineOpen => strip > 0.5f ? Mathf.Sin((strip - 0.5f) * 2 * Mathf.PI) : 0;
     float Drawn => Mathf.SmoothStep(0, 1, strip < 0.5f ? strip * 2 : 2 - strip * 2);
     const float Lift = 0.5f; // seconds the rod comes up from the water before the back stroke
-    float lifting; bool takingSlack, tookSlack, landed, drifted; // the last two: this cast has come down on water, and it has been said that it drifted out
+    float lifting; bool raising, takingSlack, tookSlack, landed, drifted; // the last two: this cast has come down on water, and it has been said that it drifted out
     /// How many pulls the left hand has made since the line was last cast: the loops that hang from it (Hands).
     public int Strips { get; private set; }
     /// 0 to 1: the rod coming up from the water before a back cast.
     public float Lifting => Mathf.SmoothStep(0, 1, Mathf.Clamp01(lifting / Lift));
     /// Degrees the lift has raised the rod: up to 25 over the lift, given back over the back stroke that starts from there, which carries it on.
-    float LiftAngle => lifting <= 0 ? 0 : lifting < Lift ? 25 * Lifting : 25 * (1 - Mathf.SmoothStep(0, 1, cast.Back ? cast.Since / 0.35f : 1));
+    float LiftAngle => lifting <= 0 ? 0 : lifting < Lift || !cast.Back ? 25 * Lifting : 25 * (1 - Mathf.SmoothStep(0, 1, cast.Since / 0.35f));
     const float Pull = 0.5f, PullSeconds = 0.85f, QuickPull = 0.42f; // metres of line and seconds for one pull of the hand and its way back; quick, with nothing on
     float stripping; // seconds the hand has been stripping without a break
 
@@ -391,10 +391,12 @@ public partial class Angler
             // it the fly at 6 m was two pale strokes of 6 pixels that the words told the player to watch (notebook's first five minutes, 2026-12-25).
             postLook = Paint(whiteSkin, PostColour, 0.3f);
             postLook.SetFloat("_EmissiveExposureWeight", 0);
+            posts = new Transform[flyLooks.Length - 1];
             for (int i = 0; i < flyLooks.Length - 1; i++)
             {
                 var post = Shape(PrimitiveType.Cylinder, postLook, flyLooks[i], new Vector3(0, 0.0055f, 0.001f), new Vector3(0.0028f, 0.0033f, 0.0028f), 0); // a small tuft, not a column
                 post.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                posts[i] = post.transform;
             }
             // Each its own copy of the paint, which flashes in the sun (Glint) in its own colours: the spoon's metal white and gold, the minnow's flank paler, less than the spoon.
             Material[] Own(string name, Transform parent)
@@ -601,11 +603,10 @@ public partial class Angler
             return true;
         }
         if (chase == null) return false;
-        bool took = chase.State == ChaseState.Taken;
-        if (!took && chase.State == ChaseState.Coming) { Lose(); return false; } // it was still far off and only misses the fly
+        if (chase.State == ChaseState.Coming) { Lose(); return false; } // it was still far off and only misses the fly
         Strike();
-        load = -1; // this press was the strike, not a back cast
-        return took;
+        if (Sim.Fish != FishState.None) load = -1; // this press was the strike, not a back cast; struck at nothing and held on, the line goes back with it (FlyTick)
+        return true;
     }
 
     void Strike()
@@ -627,7 +628,9 @@ public partial class Angler
             }
             return;
         }
-        Say(rose ? "너무 빨랐다. 입을 다물기 전에 챘다. 파리를 삼키면 한 박자 쉬고 왼쪽 버튼으로 챕니다" : Nymph ? "너무 일렀다. 털뭉치가 멈칫할 때 왼쪽 버튼으로 챕니다" : "너무 일렀다. 물이 튀며 파리가 사라진 뒤에 왼쪽 버튼으로 챕니다");
+        string fly = Nymph ? "님프를" : "파리를", sign = Nymph ? "털뭉치가 멈칫할" : "물이 튀며 파리가 사라질";
+        Say(rose ? "너무 빨랐다. 입을 다물기 전에 챘다. 파리를 삼키면 한 박자 쉬고 왼쪽 버튼으로 챕니다" : $"너무 일렀다. 물고기는 {fly} 보기만 했다. {sign} 때까지 기다렸다가 챕니다");
+        if (life && !Nymph) life.Get<Rings>().Drop(new Vector3(cast.Fly.x, waterAt, cast.Fly.z), 0.6f, 0.25f); // where the fly was torn away
         Lose();
     }
     float might;
@@ -1040,15 +1043,21 @@ public partial class Angler
     float FlyTick(float dt)
     {
         // After a fish, or getting up from the water, the rod is somewhere else: the line hangs from it anew instead of being dragged there in one frame.
-        if (Time.frameCount - flown > 1) { lastEye = eye.localToWorldMatrix; cast.Reset(PoseRod(0), eye.forward); }
+        if (Time.frameCount - flown > 1) { lastEye = eye.localToWorldMatrix; cast.Reset(PoseRod(0), eye.forward); lifting = 0; }
         flown = Time.frameCount;
         bool back = Hold && load >= 0 && !Changing;
         // From the water the rod first comes up smoothly from its low rest, the line peeling off towards the angler; the stroke only when most
         // of it is off. Held at once into the stroke from the tip by the water, the line was torn off it in one jerk.
         // Let go while the rod still comes up, nothing is cast and the rod sinks again: said why, once. Held on, the cast from the water goes
         // further than it did without the lift (13.1 to 13.8 m against 12.6 to 13.0, TackleCheck.RodFlyCasts "pickup").
-        if (!back && lifting > 0 && lifting < Lift) Teach("lift", "줄이 물에서 떨어지는 동안 왼쪽 버튼을 누르고 있다가, 줄이 뒤로 다 펴지면 놓으세요", "줄이 물에서 다 떨어지기 전에 놓았다. 왼쪽 버튼을 더 오래 누르세요");
-        lifting = back && (lifting > 0 || cast.Wet && !cast.Casting) ? lifting + dt : 0;
+        // Struck at a fish that only looked, or a moment too soon: the rod sweeps up as for any strike and the fly jumps off the water. Held on,
+        // that is the lift of the next cast, as an angler's strike at nothing goes over into one; let go, the rod sinks again.
+        float struck = clock - struckAt;
+        bool missed = struck < 0.3f, raises = back || missed;
+        if (!raises && raising && lifting is > 0 and < Lift && struck > 1) Teach("lift", "줄이 물에서 떨어지는 동안 왼쪽 버튼을 누르고 있다가, 줄이 뒤로 다 펴지면 놓으세요", "줄이 물에서 다 떨어지기 전에 놓았다. 왼쪽 버튼을 더 오래 누르세요");
+        raising = raises;
+        if (!raises) lifting = cast.Casting ? 0 : Mathf.Max(0, Mathf.Min(lifting, Lift) - dt * 0.7f);
+        else if (lifting > 0 || cast.Wet && !cast.Casting) lifting = Mathf.Min(lifting + dt * (missed ? 1.5f : 1), back ? 9 : Lift * 0.6f); // a tap: a short lift, or five metres of line came back over the angler's head
         if (lifting > 0 && lifting < Lift) back = false;
         if (back && !cast.Back)
         {
@@ -1080,10 +1089,12 @@ public partial class Angler
             stripping = pulls ? stripping + dt : 0;
             strip += dt / (takingSlack || stripping > 1 && chase == null && Sim.Fish == FishState.None ? QuickPull : PullSeconds);
             if (strip >= 1) { strip = 0; Strips++; }
+            if (Reel && (stripping > 1 || !cast.Wet)) cast.Shorten(); // not a pull or two at the slack of a drift
         }
         atLine = Mathf.MoveTowards(atLine, back || cast.Casting || strip > 0 || Haul > 0 ? 1 : 0, dt / (back || strip > 0 ? 0.25f : 0.6f));
         atFinger = Mathf.MoveTowards(atFinger, strip > 0 ? 1 : 0, dt / 0.2f);
         pullOf = strip is > 0 and < 0.5f ? Mathf.Max(0, Drawn - before) * Pull / dt : 0;
+        if (Reel) pullOf = Mathf.Max(pullOf, 1e-4f); // nor is line fed after the fly (FlyLine.Pay) while the hand goes back for more
 
         for (int i = 0; i < cast.Count; i++)
         {
@@ -1104,7 +1115,8 @@ public partial class Angler
         // degrees at 13 (Logs/tackle-edit/01-rods-flylandings), always that side. The whole cast is turned by as much the other way, as a caster
         // learns to aim. shortcut: measured on one bank at noon, by line length only; mend it at its cause (the lean of the back stroke) if casts
         // from other banks or in a wind come down off the aim.
-        cast.Aim = Quaternion.AngleAxis(6.5f * Mathf.InverseLerp(9, 11, cast.Length), Vector3.up) * cast.Aim;
+        // Measured again with the hands of 10f6eb14: 1 degree right at 8.7 m, 1.1 more left at 13 (13-rods-flylandings).
+        cast.Aim = Quaternion.AngleAxis(Mathf.Lerp(-1, 7.6f, Mathf.InverseLerp(9, 11, cast.Length)), Vector3.up) * cast.Aim;
         cast.Sinks = Nymph ? 0.6f : 0;
         // The fish has the fly: the nymph's indicator stops, dips or is drawn off; a dry fly is gone from the top, and the leader twitches after the mouth.
         cast.Mouth = chase?.State == ChaseState.Taken ? chase.At + (Nymph ? Vector3.zero : Vector3.down * 0.06f) : null;
@@ -1318,6 +1330,16 @@ public partial class Angler
         fly.SetPositionAndRotation(taken ? chase.At + (Nymph ? Vector3.zero : Vector3.down * 0.08f) : cast.Fly + Vector3.up * 0.003f, Quaternion.Slerp(fly.rotation, rest, 14 * dt));
         // Up to ten times its size far out: at 14 m and seven times the dry fly was a dark speck that took looking for (Logs/tackle-edit/01-rods-baitseye).
         fly.localScale = Vector3.one * (taken && !Nymph ? 1 : Mathf.Clamp(far / 1.4f, 1, 10));
+        // On the water the post is never under some 7 by 8 pixels, larger than life far out as the rule allows: at 8.7 m by dusk it was a speck
+        // of four that could not be found in two seconds (notebook, 2026-12-25). Grown from its foot, which stays in the fly.
+        if (posts != null)
+            foreach (var post in posts)
+            {
+                float s = post.parent.lossyScale.x, on = cast.Wet && !cast.Casting && !taken ? 1 : 0;
+                float wide = Mathf.Max(1, on * 7 * pixel * far / (0.0028f * s)), tall = Mathf.Max(1, on * 8 * pixel * far / (0.0066f * s));
+                post.localScale = new Vector3(0.0028f * wide, 0.0033f * tall, 0.0028f * wide);
+                post.localPosition = new Vector3(0, 0.0022f + 0.0033f * tall, 0.001f);
+            }
         bool marked = Nymph && cast.Indicator > 0;
         if (indicator.gameObject.activeSelf != marked) indicator.gameObject.SetActive(marked);
         if (marked)
@@ -1575,7 +1597,8 @@ public partial class Angler
     Material[] glints = new Material[0], flanks = new Material[0];
     Material wingLook; // the dry fly's pale wing, which gives back the sky's light by day (Glow)
     Material postLook; // the dry fly's post of bright yarn, standing up out of the film (Glow)
-    static readonly Color PostColour = new(0.97f, 0.9f, 0.8f); // pale cream yarn: a pale speck on the water from 9 m
+    static readonly Color PostColour = new(1, 0.62f, 0.42f); // hi-vis salmon, as real parachute posts are: white is lost in the glare of the water
+    Transform[] posts; // the posts of the dry flies, kept from going under a few pixels far out (ShowFly)
     float glinted, lureWakeIn;
 
     /// The blade meeting the sun (or the moon) at the eye: a short bright flash at each beat it turns through, irregular as the spoon is curved,

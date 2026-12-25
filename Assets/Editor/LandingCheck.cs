@@ -153,8 +153,11 @@ public static class LandingCheck
     public static void WholeSun() => ArtAt(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), true, "-sun");
     /// Carp and masu (art-pair.txt), each once as it is and once with its colour black: what is left is what its wet film mirrors.
     public static void Pair() => ArtAt(36, true, "-pair");
-    /// The same two with 8 and 18 % of a white mirror in the whole skin (Pair is without): the sky lies along the upper flank as a band. As chrome they mirror a sky of 0.51 down to two thirds of the flank, 0.16 at the belly.
-    public static void Band() => ArtAt(36, true, "-band");
+    /// The carp in FishSkin.shader four times: as HDRP's own Lit, with the sky shut out where it does not stand, and with 8 and 16 % of white mirror besides; under cloud at noon, in full sun, and under a low sun.
+    /// As chrome it mirrored a sky of 0.51 down to two thirds of its flank, 0.16 at the belly.
+    public static void Sheen() => ArtAt(36, true, "-sheen");
+    public static void SheenSun() => ArtAt(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), true, "-sheen-sun");
+    public static void SheenLow() => ArtAt(41.7, true, "-sheen-low");
     static double Noon(System.Func<Weather.Sky, bool> sky) => Enumerable.Range(2, 400).Select(d => d * 24 + 12.0).First(c => sky(Weather.At(c)));
     static void ArtAt(double hour, bool whole = false, string list = "")
     {
@@ -168,17 +171,17 @@ public static class LandingCheck
             {
                 var fish = Of<Fish>(angler, "fish"); bool eel = model == "eel"; var half = fish.transform.TransformPoint(0, 0, eel ? -0.36f : -0.5f); var was = cam.transform.rotation; // hung up by the neck, its head was cut off
                 cam.transform.LookAt(half);
-                if (list != "-band") Shot(model + "-whole" + list, 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * (eel ? 1.5f : 0.70f) * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
+                if (!list.StartsWith("-sheen")) Shot(model + "-whole" + list, 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * (eel ? 1.5f : 0.70f) * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
                 if (list == "-pair")
                 {
                     foreach (var skin in Of<Material[]>(fish, "skins")) skin.SetColor("_BaseColor", Color.black);
                     Shot(model + "-film", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
                 }
-                if (list == "-band")
-                    foreach (float share in new[] { 0.08f, 0.18f })
+                if (list.StartsWith("-sheen"))
+                    foreach (var (step, shut, sheen) in new[] { ("a-lit", 0f, 0f), ("b-shut", 1f, 0f), ("c-sheen-08", 1f, 0.08f), ("d-sheen-16", 1f, 0.16f) })
                     {
-                        var skin = Of<Material[]>(fish, "skins")[0]; skin.EnableKeyword("_MATERIAL_FEATURE_SPECULAR_COLOR"); skin.DisableKeyword("_MATERIAL_FEATURE_IRIDESCENCE"); skin.SetColor("_SpecularColor", new Color(share, share, share).gamma); // a colour given is taken for sRGB: 0.22 came out as 0.04
-                        Shot($"{model}-band-{share * 100:00}", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
+                        var skin = Of<Material[]>(fish, "skins")[0]; skin.shader = Shader.Find("WildCamping/FishSkin"); skin.SetFloat("_Shut", shut); skin.SetFloat("_Sheen", sheen);
+                        Shot($"{model}{list}-{step}", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
                     }
                 cam.transform.rotation = was;
                 continue;

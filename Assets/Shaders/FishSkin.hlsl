@@ -2,22 +2,22 @@ float _Sheen, _Glints, _Shut;
 
 // HDRP gives a skin the sky on all sides: chrome, a carp in the hands mirrored a bright horizon down to two thirds of its flank. In truth only the back mirrors the sky;
 // the flank mirrors shore, wood and ground, and the angler's own dark coat.
-float OpenSky(float3 r, float3 V)
+float OpenSky(float3 r, float3 V, float metal)
 {
     float2 to = normalize(V.xz + 1e-4), way = normalize(r.xz + 1e-4);
     float beyond = smoothstep(0.3, 0.9, -dot(to, way)); // away from the eye, over the ridge of the back, lies what is seen behind the fish: mostly bright water. Shut out too, it drew a black line round the back
-    float open = lerp(lerp(0.15, 0.8, beyond), 1, smoothstep(0.08, 0.45, r.y)); // whole from some 25 degrees up
+    float open = lerp(lerp(lerp(0.15, 0.6, metal), 0.8, beyond), 1, smoothstep(0.08, 0.45, r.y)); // whole from some 25 degrees up
     float body = smoothstep(0.7, 0.95, dot(to, way)) * (1 - smoothstep(V.y, V.y + 0.2, r.y)); // he stands towards the eye, as high as it is
     return open * (1 - 0.8 * body);
 }
 
 float FilmHash(float2 p) { p = frac(p * float2(0.1031, 0.1030) + 0.07); p += dot(p, p.yx + 33.33); return frac((p.x + p.y) * p.x); }
-// How a smooth random height slopes.
-float2 FilmSlope(float2 p)
+// A smooth random height, and in y and z how it slopes.
+float3 FilmHeight(float2 p)
 {
     float2 i = floor(p), f = p - i, u = f * f * (3 - 2 * f);
-    float a = FilmHash(i), b = FilmHash(i + float2(1, 0)), c = FilmHash(i + float2(0, 1)), d = FilmHash(i + 1);
-    return 6 * f * (1 - f) * (float2(b - a, c - a) + (a - b - c + d) * u.yx);
+    float a = FilmHash(i), b = FilmHash(i + float2(1, 0)), c = FilmHash(i + float2(0, 1)), d = FilmHash(i + 1), e = a - b - c + d;
+    return float3(a + (b - a) * u.x + (c - a) * u.y + e * u.x * u.y, 6 * f * (1 - f) * (float2(b - a, c - a) + e * u.yx));
 }
 
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
@@ -26,19 +26,24 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     // The film of water rides over the scales by half their slope and has waves of its own: they break the edge of the sky, and what looks straight up glints. Without them the sky lay on the back as a painted band.
     float2 uv = input.texCoord0.xy;
-    float2 wave = FilmSlope(uv * 170) * 0.12 + FilmSlope(uv.yx * 430 + 7).yx * 0.10;
+    float3 broad = FilmHeight(uv * 115), fine = FilmHeight(uv.yx * 310 + 7);
+    float2 wave = broad.yz * 0.17 + fine.zy * 0.08;
     float3 film = normalize(lerp(surfaceData.geomNormalWS, surfaceData.normalWS, 0.5) + input.tangentToWorld[0] * wave.x + input.tangentToWorld[1] * wave.y), r = reflect(-V, film);
-    float open = OpenSky(r, V);
-    surfaceData.specularOcclusion *= lerp(1, open, _Shut);
-#if !defined(_MATERIAL_FEATURE_SPECULAR_COLOR) && !defined(_MATERIAL_FEATURE_TRANSMISSION)
+    surfaceData.specularOcclusion *= lerp(1, OpenSky(r, V, surfaceData.metallic), _Shut); // silver is nothing but what it mirrors: water and pale shingle, less dark than wood
+#ifndef _MATERIAL_FEATURE_TRANSMISSION
     // The silver under a clear skin is white, whatever the skin's colour: with HDRP's metal a dark back could mirror only darkly.
     bool eye = uv.x > 0.936 && uv.y < 0.142; // their place in the picture (make_fish.py): a veil over the pupil is a dead fish's
-    float sheen = eye ? 0 : saturate(_Sheen + _Glints * smoothstep(0.95, 0.985, r.y)), metal = surfaceData.metallic;
+    float sheen = eye ? 0 : saturate(_Sheen + _Glints * smoothstep(0.95, 0.985, r.y) * smoothstep(0.44, 0.68, broad.x)), metal = surfaceData.metallic; // drops and runs, not one sheet: everywhere at once it was crumpled foil
     if (_Sheen + _Glints > 0)
     {
-        surfaceData.specularColor = lerp(0.04, surfaceData.baseColor, metal) * (1 - sheen) + sheen;
-        surfaceData.baseColor *= (1 - metal) * (1 - sheen);
+#ifdef _MATERIAL_FEATURE_SPECULAR_COLOR
+        surfaceData.specularColor = lerp(surfaceData.specularColor, 1, sheen);
+#else
+        surfaceData.specularColor = lerp(lerp(0.04, surfaceData.baseColor, metal), 1, sheen);
+        surfaceData.baseColor *= 1 - metal;
         surfaceData.metallic = 0;
+#endif
+        surfaceData.baseColor *= 1 - sheen;
         surfaceData.materialFeatures = (surfaceData.materialFeatures & ~MATERIALFEATUREFLAGS_LIT_IRIDESCENCE) | MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR;
         GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData); // the sky's light is by then multiplied by the old colour
     }

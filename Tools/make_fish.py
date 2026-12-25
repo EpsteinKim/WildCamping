@@ -910,14 +910,14 @@ def paint_minnow(c, p, used, shape):
         for side in (-1, 1):
             m = at + g.normal(0, .006); lean, thick, foot, top = g.normal(.02, .02), g.uniform(.009, .016), g.uniform(-.1, .12), g.uniform(.62, .80)
             bars = np.maximum(bars, np.exp(-((y - m - lean * (v - .4) - .006 * wave - .0045 * ripple(p, 330, 71)) / (thick * (1.25 - .7 * v))) ** 2) * ramp(v, foot - .1, foot + .1) * (1 - ramp(v, top - .12, top)) * (np.sign(p[..., 0]) == side))
-    blue, pink, olive = np.array((.80, .99, 1.17), np.float32), np.array((1.34, .99, .90), np.float32), np.array((1.04, 1.04, .80), np.float32); own = used * ramp(y, .2, .26)
+    blue, pink, olive = np.array((.90, 1.0, 1.07), np.float32), np.array((1.26, 1.0, .92), np.float32), np.array((1.04, 1.04, .80), np.float32); own = used * ramp(y, .2, .26)
     smooth = blur(c, used[..., None].astype(np.float32), 20); c = c + (smooth * np.clip(c / np.maximum(smooth, .01), .6, 1.5) - c) * own[..., None]; grey = c.mean(-1, keepdims=True)
     c = mix(c, grey * olive, own * ramp(v, .55, .85) * .85); c = mix(c, grey * blue * .86, flank * .60); c = mix(c, grey * pink, bars * own * .62); return c, np.zeros(used.shape, np.float32)
 
 def scales(p, used, shape, along, rows, high, dark, gill, loose=0, soft=0):
     """Rows of overlapping scales, each a bright plate standing a little its own way, dark in the pocket behind the one before: the scans of dried fish keep only
     pale rims of them. `soft`: a big scale under a film of water: it lies flat, its edge rounds off, and its colour runs from dusk in the pocket to pale at the rim, as on the photographs
-    of a carp; each of another shade and tilt, they were paper plates. Returns their share of the skin, a factor for its colour, one for its silver, the normal in the space of the picture, and the few spots at the edges that glint."""
+    of a carp; each of another shade and tilt, they were paper plates. Returns their share of the skin, a factor for its colour, one for its silver, and the normal in the space of the picture."""
     y = p[..., 1]; cs = np.linspace(.15, .95, 81); own = [p[..., 2][used & (np.abs(y - c) < .006)] for c in cs]; cs, own = cs[[len(o) > 50 for o in own]], [o for o in own if len(o) > 50]; w = np.ones(9) / 9
     lo, hi = (np.convolve(np.pad([np.percentile(o, k) for o in own], 4, 'edge'), w, 'valid') for k in (.3, 99.7)); tall = np.interp(y, cs, hi - lo); up = np.clip((p[..., 2] - np.interp(y, cs, lo)) / tall, 0, 1)
     a = np.linspace(0, np.pi, 200); wide = np.ptp(p[..., 0][used]) / (hi - lo).max(); arc = np.cumsum(np.hypot(np.sin(a), wide * np.cos(a))); t = np.interp(up, (1 - np.cos(a)) / 2, (arc - arc[0]) / (arc[-1] - arc[0])) * rows
@@ -935,7 +935,7 @@ def scales(p, used, shape, along, rows, high, dark, gill, loose=0, soft=0):
     rim = np.exp(-(x / .07) ** 2); pore = np.exp(-(d / .09) ** 2) * (r == rows // 2) * ramp(x, .1, .2) * (1 - ramp(x, .55, .7))
     begin = gill - .05 * ramp(up, .68, .95) - .006 * ramp(np.abs(up - .5), .1, .3) + .02 * (1 - ramp(up, .05, .25)); share = ramp(y - begin, 0, .012 + .05 * (1 - ramp(up, .05, .3))) * (1 - ramp(y, .87, .9)) * used
     worn = ramp(ripple(p, 48, 54) + .5 * ripple(p, 150, 55) + 1.2 * (chance(4) - .5), .25, .7) if loose else 0; share = share * (1 - .8 * min(1, loose / .12) * worn)  # and patches where they have rubbed off
-    return share, 1 + .26 * min(1, 50 / along) ** 1.5 * (1 - .4 * soft) * (chance(3) - .5) + .10 * rim * calm + .05 * soft * (.42 - x) - dark * pocket - .52 * nook + .22 * soft * (chance(8) - .5) * chance(9) - (.35 + .6 * soft) * dark * pore, (1 - .7 * np.maximum(pocket, nook)) * (1 + soft * 1.1 * (chance(5) - .5)), n, np.exp(-((x - .13) / .08) ** 2) * np.exp(-((d - .5 * (chance(7) - .5)) / .17) ** 2) * ramp(chance(6), .35, .95)
+    return share, 1 + .26 * min(1, 50 / along) ** 1.5 * (1 - .4 * soft) * (chance(3) - .5) + .10 * rim * calm + .05 * soft * (.42 - x) - dark * pocket - .52 * nook + .22 * soft * (chance(8) - .5) * chance(9) - (.35 + .6 * soft) * dark * pore, (1 - .7 * np.maximum(pocket, nook)) * (1 + soft * 1.1 * (chance(5) - .5)), n
 
 def slope(h, p):
     """The normal, in the space of the picture, of a skin that stands up by h."""
@@ -1227,12 +1227,6 @@ for name in args[2:] or FISH:
     c = look(c, wet, normal, name, size); inside, dim = gullet(c, wet, size); gills(c, wet, size); silver *= 1 - wet
     if name == 'minnow': save('minnow_dress_d', np.where((sheets | (wet > 0))[..., None], c, paint_minnow(c.copy(), at, used & ~sheets, shape)[0].clip(0, .95)), 'JPEG')  # a courting male, rare
     if name == 'eel': normal = slime(normal, at, used & ~sheets)
-    # A fish fresh from the water glitters: at the edges of the scales and in the film on the head small mirrors stand a little upward and show the sky, or whatever light there is. Under a grey sky nothing else tells wet from dry.
-    glint = ramp(ripple(at, 900, 84), .85, 1.25) * ramp(ripple(at, 45, 85), -.25, .6) * (.8 - .35 * (1 - ramp(at[..., 1], .16, .24)))
-    if plates: glint = mix(glint, plates[4], share[..., 0])
-    glint = glint * skin * (1 - spots) * (1 - wet) * ramp(at[..., 1], .02, .05) * (1 - ramp(at[..., 1], .84, .89)) * ramp(v, .10, .28) * (1 - .55 * ramp(v, .82, .96)) * {'eel': .30, 'catfish': .35, 'mandarin': .6, 'taimen': 0, 'minnow': 0}.get(name, 1)
-    skyward = slope(-.5 * at[..., 2], at); skyward[..., :2] *= (1 + .55 * ripple(at, 260, 86))[..., None]; skyward /= np.linalg.norm(skyward, axis=-1, keepdims=True)
-    normal = mix(normal, skyward * .5 + .5, glint * .9); c = mix(c, np.array((.93, .94, .92), np.float32), glint * .55); silver = np.maximum(silver, glint * .9)
     w = int(PATCH * size); vv, uu = np.mgrid[0:w, 0:w] / (w - 1) * 2 - 1; spot = 1 - ramp(np.hypot((uu + .16) / 1.15, vv - .34), .085, .15)  # and in each eye, above the pupil towards the snout, one point: a mirror too, so by day it is the sky and by night the fire
     for k in range(2): q = np.s_[int((.01 + k * (PATCH + .01)) * size):, int((ROOM + .003) * size):]; q = np.s_[q[0].start:q[0].start + w, q[1].start:q[1].start + w]; c[q] = mix(c[q], np.array((.95, .95, .95), np.float32), spot); silver[q] = np.maximum(silver[q], spot); normal[q] = mix(normal[q], np.array((.5, .80, .90), np.float32), spot)
     if name == 'smelt':  # its thin scales come off in the hand: here they show, there the skin is bare
@@ -1262,7 +1256,7 @@ for name in args[2:] or FISH:
     f_ = np.concatenate([np.where(grown(sheets, 10)[..., None], c, c[sheets].mean(0)), clear[..., None]], -1).astype(np.float32); save(f'{name}_f', sum(f_[i::size // 1024, k::size // 1024] for i in range(size // 1024) for k in range(size // 1024)) / (size // 1024) ** 2)
     save(f'{name}_d', c, 'JPEG'); save(f'{name}_n', normal, 'JPEG')
     silver = np.where(sheets, np.where(ray[..., 2] <= .5, 1 - runs, .55 * ramp(ray[..., 1], .25, .9)), silver)  # on fins: how much light passes; breast and belly fins lie on the body and stand off it only at the edge
-    save(f'{name}_m', np.stack([silver, shade, np.zeros_like(grey), (.11 * ripple(at, 60, 71) + .06 * ripple(at, 240, 72)) * (name == 'catfish') * body + np.maximum(np.maximum(.66 + .14 * body - .10 * ramp(grey, .5, .05), .97 * wet), .95 * glint) * np.where(sheets, 1, .35 + .65 * shade) + .10 * film + {'catfish': .12, 'eel': .06, 'smelt': -.16, 'minnow': -.10}.get(name, 0) - .22 * sheets * (1 - runs) * (name != 'eel')], -1))
+    save(f'{name}_m', np.stack([silver, shade, np.zeros_like(grey), (.11 * ripple(at, 60, 71) + .06 * ripple(at, 240, 72)) * (name == 'catfish') * body + np.maximum(.66 + .14 * body - .10 * ramp(grey, .5, .05), .97 * wet) * np.where(sheets, 1, .35 + .65 * shade) + .10 * film + {'catfish': .12, 'eel': .06, 'smelt': -.16, 'minnow': -.10}.get(name, 0) - .22 * sheets * (1 - runs) * (name != 'eel')], -1))
     if name in GAPE or name in LIPS: gape(lod, name, shape)
     if name == 'eel': line = (shape[0], (shape[1] + shape[2]) / 2, (shape[2] - shape[1]) / 2); [rounded(o, line) for o in lod]
     else: [thinned(o) for o in lod]

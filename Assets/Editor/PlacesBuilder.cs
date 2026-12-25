@@ -321,10 +321,10 @@ public static class PlacesBuilder
         var hd = light.AddHDLight(LightType.Point);
         burn.flame = light.GetComponent<Light>();
         burn.flame.lightUnit = LightUnit.Candela;
-        burn.flame.intensity = 90;
+        burn.flame.intensity = 69; // of white: the lux that 90 gave at 2000 K, as in Lantern.cs
         burn.flame.range = 14;
         burn.flame.useColorTemperature = true;
-        burn.flame.colorTemperature = 2000;
+        burn.flame.colorTemperature = global::Lantern.Kelvin;
         burn.flame.shadows = LightShadows.Soft;
         hd.SetShadowResolutionOverride(true);
         hd.SetShadowResolution(256);

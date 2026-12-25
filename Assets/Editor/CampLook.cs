@@ -90,8 +90,9 @@ public static class CampLook
         {
             var w = line.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
             float N(int i) => float.Parse(w[i], CultureInfo.InvariantCulture);
-            var thing = GameObject.Find(w[3].Replace('_', ' ')) ?? GameObject.Find(w[3]) ?? throw new Exception("no " + w[3]);
-            var at = thing.transform.position;
+            var spot = w[3].Split(','); // or a place in the world, x,z
+            var thing = spot.Length == 2 ? CampBuilder.camp.gameObject : GameObject.Find(w[3].Replace('_', ' ')) ?? GameObject.Find(w[3]) ?? throw new Exception("no " + w[3]);
+            var at = spot.Length == 2 ? new Vector3(float.Parse(spot[0], CultureInfo.InvariantCulture), 0, float.Parse(spot[1], CultureInfo.InvariantCulture)) : thing.transform.position;
             at.y = ground.SampleHeight(at) + ground.transform.position.y;
             var turn = w.Length > 10 && w[10] == "own" ? Quaternion.Euler(0, thing.transform.eulerAngles.y, 0) : Quaternion.identity; // measured from the thing's own front
             Vector3 eye = at + turn * new Vector3(N(4), N(5), N(6)), to = at + turn * new Vector3(N(7), N(8), N(9));
@@ -129,6 +130,8 @@ public static class CampLook
                 bool held = w[0].Contains("held");
                 player.transform.rotation = Quaternion.Euler(0, cam.transform.eulerAngles.y, 0);
                 typeof(Lantern).GetField("carried", hidden).SetValue(lamp, held);
+                lamp.beam.colorTemperature = lamp.flame.colorTemperature = Lantern.Kelvin; // the saved world may hold an older one
+                if (w[0].Contains("set")) lamp.lantern.SetPositionAndRotation(new Vector3(to.x, ground.SampleHeight(to) + ground.transform.position.y, to.z), Quaternion.identity); // put down where one looks
                 if (held) lamp.lantern.SetPositionAndRotation(cam.transform.TransformPoint(new Vector3(-0.2f, -0.24f, 0.52f)), Quaternion.Euler(0, cam.transform.eulerAngles.y + 20, 0));
                 typeof(Lantern).GetMethod("Light", hidden).Invoke(lamp, new object[] { true });
                 lamp.beam.cookie = (Texture)typeof(Lantern).GetMethod("Spread", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { 0.2466f, 3f, 0f, held }); // as Begin does

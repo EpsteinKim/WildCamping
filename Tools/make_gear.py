@@ -1,5 +1,5 @@
 """Blender: the hatchet (a scan, its edge honed) and the sleeping bag with its pillow (blown up and sewn down by simulation, its folds baked).
-blender --factory-startup -b -P Tools/make_gear.py -- <folder of Tools/camp/fetch.py> Assets/Art/Camp [hatchet] [bag] [look <folder>]"""
+blender --factory-startup -b -P Tools/make_gear.py -- <folder of Tools/camp/fetch.py> Assets/Art/Camp [hatchet] [bag] [cup] [look <folder>]"""
 import sys, os, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'camp'))
 import kit
@@ -54,7 +54,7 @@ if 'bag' in args:
     narrow = lambda x, y: (x * (1 - .26 * max(0, -y / (LONG / 2)) ** 1.6 - .06 * max(0, y / (LONG / 2) - .7)) + .020 * stir(0, y, 3.), y + .022 * math.sin(x * 4) * max(0, y) + .055 * stir(x, y, 7.) * (1 - (2 * abs(y) / LONG) ** 6))
     bag, rim, rows = sewn('bag', WIDE, LONG, .0110, seams, 5, narrow, .10, 80, .012, (0, 0, .03), 'bag', .02, .03, (.86, .03))
     # Its upper layer is thrown back towards the foot at the head: below the fold the filling is two layers thick, above it one, and nobody shakes it out evenly.
-    FOLD, BACK = .46, .36; settle = lambda x, y, z: .012 + (z - .012) * (1 - .42 * float(ease(FOLD - .05, FOLD + .04, y))) * (1 + .42 * perlin.noise(Vector((x * 3.1, y * 3.3, 8))) + .25 * perlin.noise(Vector((x * 7, y * 6, 2)))) * (1 - .22 * math.exp(-(x / .17) ** 2) * float(ease(.5, .1, abs(y + .1)))) if z > .012 else z   # and flatter where one lay
+    FOLD, BACK, SLANT = .46, .36, -.17; settle = lambda x, y, z: .012 + (z - .012) * (1 - .42 * float(ease(FOLD - .05, FOLD + .04, y - SLANT * x))) * (1 + .42 * perlin.noise(Vector((x * 3.1, y * 3.3, 8))) + .25 * perlin.noise(Vector((x * 7, y * 6, 2)))) * (1 - .22 * math.exp(-(x / .17) ** 2) * float(ease(.5, .1, abs(y + .1)))) if z > .012 else z   # and flatter where one lay
     # A zip and its tape hold the sides nearly straight: a filled bag of cloth alone draws in at every seam and gets a rim like a leaf's.
     pull = []
     for col, way in ((0, -1), (-1, 1)):
@@ -76,9 +76,13 @@ if 'bag' in args:
     from mathutils.bvhtree import BVHTree
     under_ = BVHTree.FromPolygons([v.co.copy() for v in bag.data.vertices], [tuple(q.vertices) for q in bag.data.polygons]); spots = [(a, b) for a in (-.04, 0, .04) for b in (-.05, -.02, .02, .05)]
     def drape(x, y):
-        y += FOLD - BACK / 2; hits = [under_.ray_cast(Vector((x + a, min(y + b, FOLD - .06), 1)), Vector((0, 0, -1)))[0] for a, b in spots]; z = [h.z for h in hits if h is not None] or [.05]; side = float(ease(.27, .33, abs(x))); return y, np.mean(z) * (1 - side) + max(z) * side - .010 * (1 - side) + .004 * side   # along its sides it lies on top of the tubes, or they come through
+        # Whoever got out took the corner by the zip and threw it across: folded over a slanting line, the cloth above it is mirrored in that line and hangs over the far side.
+        v = .5 - y / BACK; way = Vector((1, SLANT)).normalized(); q = Vector((x, (FOLD + SLANT * x) * (1 - v) + (FOLD + BACK) * v - FOLD)); q = 2 * q.dot(way) * way - q; x, y = q.x, q.y + FOLD
+        hits = [under_.ray_cast(Vector((x + a, min(y + b, FOLD + SLANT * x - .06), 1)), Vector((0, 0, -1)))[0] for a, b in spots]; z = [h.z for h in hits if h is not None] or [.012]; side = float(ease(.27, .33, abs(x))); z = np.mean(z) * (1 - side) + max(z) * side - .010 * (1 - side) + .004 * side   # along its sides it lies on top of the tubes, or they come through
+        loose = float(ease(.02, .25, v)); z += .020 * loose * max(0, perlin.noise(Vector(((x + y) * 3.2, (x - y) * 9, 2)))) # it fell as it would: a few slack folds run aslant
+        over_ = float(ease(.39, .49, abs(x))); return x, y, z * (1 - over_) + .012 * over_
     for o_ in ([v.co for v in flap.data.vertices], turned.reshape(-1, 3)):
-        for q in o_: y, z = drape(q[0], q[1]); q[1] = y; q[2] = q[2] * .8 + z
+        for q in o_: x, y, z = drape(q[0], q[1]); q[0] = x; q[1] = y; q[2] = q[2] * .8 + z
     top = max(v.co.z for v in bag.data.vertices if abs(v.co.y - .8) < .14)
     pillow, piped, _ = sewn('pillow', .30, .44, .0095, [], 9, lambda x, y: (x, y), .03, 60, 0, (0, 0, .02), 'pillow', 1.72, .05, (1.72, .55))
     for v in pillow.data.vertices: d = math.hypot(v.co.x / .10, v.co.y / .12); v.co.z -= .022 * math.exp(-d * d) * (v.co.z > .03)   # where the head lay
@@ -88,7 +92,7 @@ if 'bag' in args:
     loop = np.concatenate([rim[::2, 0], rim[-1, ::2], rim[::-2, -1], rim[0, ::-2]]); loop = np.array([p for i, p in enumerate(loop) if i == 0 or np.linalg.norm(p - loop[i - 1]) > .004]); band = tube(loop, .0052, 6, 'bag', caps=False, flat=(1, .7)); [setattr(q, 'uv', ((1.74 + .1 * (q.uv[0] % 1)) / LAYOUT, (1.90 + .1 * (q.uv[1] % 1)) / LAYOUT)) for q in band.data.uv_layers[0].data]
     hem = np.concatenate([turned[::-2, 0], turned[0, ::2], turned[::2, -1]]); hem = np.array([p for i, p in enumerate(hem) if i == 0 or np.linalg.norm(p - hem[i - 1]) > .004]); edge = tube(hem, .0052, 6, 'bag', caps=False, flat=(1, .7)); [setattr(q, 'uv', ((1.74 + .1 * (q.uv[0] % 1)) / LAYOUT, (1.90 + .1 * (q.uv[1] % 1)) / LAYOUT)) for q in edge.data.uv_layers[0].data]; band = join('band', [band, edge, piping])
     # The zip: from the fold down one side and round the foot, its tape flat outside the rim; the slider stands where the bag was opened.
-    down = round((FOLD - .05 + LONG / 2) / .0110); way = np.concatenate([rim[down:0:-2, -1], rim[0, ::-2][:22]]); way = np.array([p for i, p in enumerate(way) if i == 0 or np.linalg.norm(p - way[i - 1]) > .006]); d = np.gradient(way, axis=0); out_ = np.stack([-d[:, 1], d[:, 0], 0 * d[:, 0]], -1); out_ /= np.linalg.norm(out_, axis=1)[:, None]; far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))]
+    down = round((FOLD + SLANT * WIDE / 2 - .05 + LONG / 2) / .0110); way = np.concatenate([rim[down:0:-2, -1], rim[0, ::-2][:22]]); way = np.array([p for i, p in enumerate(way) if i == 0 or np.linalg.norm(p - way[i - 1]) > .006]); d = np.gradient(way, axis=0); out_ = np.stack([-d[:, 1], d[:, 0], 0 * d[:, 0]], -1); out_ /= np.linalg.norm(out_, axis=1)[:, None]; far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))]
     V = np.stack([way + out_ * w + np.array((0, 0, z)) for w, z in ((-.004, .001), (.010, .0035), (.022, -.002))], 1).reshape(-1, 3); V[:, 2] = np.maximum(V[:, 2], .004); F, U = [], []
     for i in range(len(way) - 1):
         base = math.floor(far[i] / .4) * .4
@@ -104,7 +108,7 @@ if 'bag' in args:
     for r in rows:
         d = (j - .03 - r * .0110); t = np.exp(-(d / .0016) ** 2) * (~on); line = np.maximum(line, t * (np.abs((i / .0075) % 1 - .5) * 2 < .62))
     # The lining: old checked flannel.
-    lining = ~on & ((j > .03 + LONG / 2 + FOLD - .03) | ((i > .87) & (j > .93) & (j < .97 + BACK))); weft = lambda t: ease(.018, .015, np.abs((t / .085) % 1 - .5) * .085); fine_ = lambda t: ease(.0016, .0010, np.abs(((t / .085) + .5) % 1 - .5) * .085)
+    lining = ~on & ((j > .03 + LONG / 2 + FOLD - .03 + SLANT * np.where(i < .84, i - .42, 0)) | ((i > .87) & (j > .93) & (j < .97 + BACK))); weft = lambda t: ease(.018, .015, np.abs((t / .085) % 1 - .5) * .085); fine_ = lambda t: ease(.0016, .0010, np.abs(((t / .085) + .5) % 1 - .5) * .085)
     check = linear(np.array((158, 138, 104)) / 255) * np.ones((N, N, 1)); red = linear(np.array((104, 44, 34)) / 255); dark = linear(np.array((52, 56, 48)) / 255)
     for t in (i, j): check = mix(check, red, weft(t) * .5); check = mix(check, dark, fine_(t) * .55)
     c = np.where(lining[..., None], check, c); line = line * ~lining
@@ -125,6 +129,13 @@ if 'bag' in args:
         for l in p.loop_indices: v = mat.data.vertices[mat.data.loops[l].vertex_index].co; mat.data.uv_layers[0].data[l].uv = (v.x + v.z, v.y + v.z)
     mat.data.polygons.foreach_set('use_smooth', [True] * len(mat.data.polygons)); thin = lambda a, b, d, e: join('bag', [thinned(bag, 'bag', a) if a != 5600 else copy(lows[0], 'bag'), thinned(pillow, 'p', b) if b != 1000 else copy(lows[1], 'p'), thinned(band, 'b', d), thinned(mat, 'm', e)])
     lods = [thin(5600, 1000, 1750, 450), thin(2600, 420, 500, 200), thin(480, 110, 60, 40)]; lods[2].data.set_sharp_from_angle(angle=math.radians(70)); [bpy.data.objects.remove(x) for x in (bag, pillow, band, mat, *lows)]; export('bag', lods)
+
+if 'cup' in args:
+    # The flask's cup: steel outside, cream enamel within and over its rolled rim, by which one knows it for a cup from where one stands.
+    clean(); turn = [(0, 0), (.026, 0), (.029, .002), (.0345, .050), (.0353, .0532), (.0366, .0542), (.0373, .0561), (.0367, .0579), (.0352, .0585), (.0339, .0577), (.0330, .0556), (.0325, .050), (.027, .004), (.0255, .0032), (0, .003)]; K = 40
+    V = [(r * math.cos(k / K * math.tau), r * math.sin(k / K * math.tau), z) for r, z in turn for k in range(K)]; F = [(i * K + k, i * K + (k + 1) % K, (i + 1) * K + (k + 1) % K, (i + 1) * K + k) for i in range(len(turn) - 1) for k in range(K)]
+    cup = mesh('cup', V, F, [(a / K, b / 14) for i in range(len(turn) - 1) for k in range(K) for a, b in ((k, i), (k + 1, i), (k + 1, i + 1), (k, i + 1))], ['steel', 'enamel'], [int(i > 2) for i in range(len(turn) - 1) for k in range(K)])
+    b = bmesh.new(); b.from_mesh(cup.data); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-5); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(cup.data); b.free(); distances('cup', cup, (900, 400, 120))
 
 if 'look' in args:
     clean(); [bpy.data.meshes.remove(m) for m in list(bpy.data.meshes)]; folder = args[args.index('look') + 1]; sky((.8, 0, .9), 4.2)

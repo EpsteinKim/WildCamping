@@ -274,10 +274,13 @@ public class Kettle : Chore
     void Meal(float dt, bool click)
     {
         bool away = act == Act.Done;
-        // Between spoonfuls the bowl waits at the lower edge of the view; it comes up for the ladle and for each spoonful.
+        // While one eats the bowl is held before the chest, 30 to 35 cm off, tilted a little to the eye, and the eye goes down to it: what is in it
+        // is seen, and how it goes down (at the lower edge of the view only its rim was, and by night a dark lump). It comes up a little for each spoonful.
         float raised = act == Act.Ladle ? 1 : act == Act.Sip ? Ease(0, 0.4f, t) * (1 - Ease(0.95f, 1.5f, t)) : 0;
+        if (act == Act.Eat && t < 0.9f) walker.Pitch = Mathf.MoveTowards(walker.Pitch, Mathf.Max(walker.Pitch, Mathf.Lerp(walker.Pitch, 42, Settings.HeadMovement)), 70 * dt); // once, as the meal begins, the eye goes down to it, as to the hook; after that one looks where one likes
         (camper.Held[0], camper.Held[1]) = (onBowl, onSpoon);
-        bowlHeld.Hold(dt, away ? new Vector3(-0.2f, -0.75f, 0.35f) : Vector3.Lerp(new Vector3(-0.17f, -0.4f, 0.44f), act == Act.Ladle ? new Vector3(-0.25f, -0.31f, 0.34f) : new Vector3(-0.13f, -0.28f, 0.35f), raised), Quaternion.Euler(0, 20, 0), 0.5f); // while it is filled beside the fire: before the body the fingers were in the flames
+        var eating = Vector3.Lerp(new Vector3(-0.05f, -0.27f, 0.33f), new Vector3(-0.04f, -0.22f, 0.3f), raised);
+        bowlHeld.Hold(dt, away ? new Vector3(-0.2f, -0.75f, 0.35f) : act == Act.Ladle ? new Vector3(-0.25f, -0.31f, 0.34f) : eating, act == Act.Ladle || away ? Quaternion.Euler(0, 20, 0) : Quaternion.Euler(-16, 12, 0), 0.5f); // while it is filled beside the fire: before the body the fingers were in the flames
         var inBowl = bowl.TransformPoint(0.012f, 0.032f, -0.008f);
         if (act == Act.Ladle)
         {
@@ -318,7 +321,12 @@ public class Kettle : Chore
     {
         var sim = pot.Sim;
         taste = sim.Taste();
-        broth = sim.Colour;
+        bool cooked = sim.pieces.Exists(x => x.food == Food.Fish && x.cooked >= 0.6f); // both before Ladle takes the pieces out
+        broth = pot.Look();
+        broth.a = Mathf.Max(broth.a, 0.75f);
+        // The ladle stirs up what has settled: a fish soup is served pale and cloudy. In the pot's clear gold, three centimetres deep over yellow birch, one saw no soup at all.
+        // The colour does it: Heat.hlsl clouds a pale broth and leaves a strongly coloured one clear.
+        if (cooked) broth = Color.Lerp(broth, new Color(0.66f, 0.58f, 0.44f, 1), 0.7f);
         warmth = sim.temperature < 45 ? 0.08f : 0.4f + 0.12f * (sim.Has(Food.Fish) ? 2 : 0) + 0.1f * (sim.Has(Food.Mushroom) ? 1 : 0) + 0.08f * (sim.Has(Food.Garlic) ? 1 : 0);
         left = Spoonfuls;
         Clear();
@@ -332,7 +340,7 @@ public class Kettle : Chore
                 bit.localPosition = new Vector3(Mathf.Cos(a) * (spread ? 0 : 0.02f), 0.044f + 0.002f * n - (food == Food.Fish ? 0.008f : 0), Mathf.Sin(a) * (spread ? 0 : 0.02f));
                 bit.localRotation = Quaternion.Euler(food == Food.Fish ? 84 : 5, n * 77, 0);
                 bit.localScale = Vector3.one * (spread ? 0.45f : 0.8f);
-                pot.Tint(bit, food);
+                pot.Tint(bit, food, cooked);
                 served.Add(bit.gameObject);
             }
         Level();

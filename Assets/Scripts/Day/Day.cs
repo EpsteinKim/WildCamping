@@ -215,7 +215,8 @@ public class Day : MonoBehaviour
         seeing = Application.isPlaying ? Mathf.MoveTowards(seeing, warm, Time.deltaTime / 1.5f) : warm;
         float grey = weather.Cloud * dark * Mathf.Clamp01(1 - 3 * seeing); // closed cloud leaves less colour still, but not in what a fire lights from some way off
         // Only what is dark loses its colour: taken from the whole picture, it made a fire white with a pink rim from some metres off and in its first seconds.
-        float left = 1 - 0.3f * dark * (1 - seeing) - 0.15f * grey - 0.4f * evening * (1 - dark); // the shade of an evening too: grass in it was emerald
+        // The shade of an evening too: grass in it was emerald. And the blue hour: grey stones were cobalt, red to blue 0.18; photographs taken after sunset have 0.6 to 1, the eye takes the blue back.
+        float left = 1 - 0.3f * dark * (1 - seeing) - 0.15f * grey - 0.4f * evening * (1 - dark) - 0.35f * twilight * (1 - weather.Cloud);
         if (Mathf.Abs(left - colourLeft) > 0.005f)
         {
             colourLeft = left; // each change draws the curve anew
@@ -228,7 +229,7 @@ public class Day : MonoBehaviour
         colours.colorFilter.value = Color.Lerp(Color.white, new Color(0.94f, 0.98f, 1.02f), weather.Cloud * late)
             * Color.Lerp(Color.white, new Color(0.94f, 0.985f, 1.05f), gloom)
             * Color.Lerp(Color.white, new Color(0.9f, 1, 1.12f), grey * late) // HDRP's closed cloud lights the ground brown
-            * Color.Lerp(Color.white, new Color(0.88f, 0.98f, 1.17f), twilight * (1 - shut)); // HDRP's twilight, without the ozone that makes the real one blue, is brown
+            * Color.Lerp(Color.white, new Color(0.94f, 0.99f, 1.085f), twilight * (1 - shut)); // HDRP's twilight, without the ozone that makes the real one blue, is brown
         // Low over the horizon the air takes the blue out of starlight, and HDRP has no glow of the air itself to make up for it: sky and lake were brown as over a town.
         sky.alphaSaturation.Override(1 - moonless * dark);
         // Eyes used to the dark find shapes where a film shows black: the deepest shade by night is lifted, what fire and moon light is not.

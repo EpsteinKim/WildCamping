@@ -292,7 +292,7 @@ public partial class Angler
     Renderer[] spinning;
     Transform flyReel, flySpool, flyKnob, fly, lure, spoon, minnowLure;
     LineRenderer loose, looseOn; // the second from where the line turns round the left hand's finger to the reel
-    Material flyLine, flyLineStill, flyBlank, lureBlank;
+    Material flyLine, flyLineStill, flyLineWound, flyBlank, lureBlank;
     /// The fly line's look: left out of the temporal upscaling while it flies (or the blending with earlier frames wiped out a loop crossing many
     /// times its own width in a frame), in it while it lies or a fish is on. Left out, it was drawn at two thirds of the resolution with no edge
     /// smoothing at all, and a line of two pixels fell into dashes, pale and green by turns, from the grip to the fish (03-rods-flytakefull).
@@ -327,6 +327,13 @@ public partial class Angler
         // The yellow that such lines are dyed in to be seen against forest, water and sky; ShowFly lets it shine by day.
         flyLine = Paint(rodSkin, lineYellow, 0.2f);
         flyLine.SetFloat("_EmissiveExposureWeight", 0);
+        // Its edges fade over the outer quarter of its width on either side: drawn hard, two pixels wide and bright, it showed steps all along both
+        // sides (leader-0900b). Drawn half again as wide (Angler.Widen, LayInner, the loose line) for it, so that it reads as wide as before.
+        var edge = new Texture2D(1, 16, TextureFormat.RGBA32, false, true) { name = "Fly line edge", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        for (int i = 0; i < 16; i++) edge.SetPixel(0, i, new Color(1, 1, 1, Mathf.Clamp01(Mathf.Min(i + 0.5f, 15.5f - i) / 4)));
+        edge.Apply(false, true);
+        flyLineWound = new Material(flyLine) { name = "Fly line, wound" }; // on the reel: a mesh, whose own UVs the edge would stripe
+        flyLine.SetTexture("_BaseColorMap", edge);
         flyLineStill = new Material(flyLine) { name = "Fly line, still" };
         UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(flyLineStill);
         // In the air it crosses many times its own width in a frame, and the blending with earlier frames would wipe it out.
@@ -359,7 +366,7 @@ public partial class Angler
             {
                 ["steel"] = steel, ["lure"] = lureSkin ? lureSkin : brass, ["lip"] = lipSkin ? lipSkin : rodSkin,
                 ["feather"] = feather, ["rib"] = Paint(whiteSkin, new Color(0.1f, 0.08f, 0.05f), 0.35f), ["wing"] = wingLook = Paint(whiteSkin, new Color(0.9f, 0.9f, 0.88f), 0.25f),
-                ["frame"] = Paint(rodSkin, new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), ["line"] = flyLineStill, ["grip"] = Paint(whiteSkin, new Color(0.32f, 0.2f, 0.11f), 0.5f),
+                ["frame"] = Paint(rodSkin, new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), ["line"] = flyLineWound, ["grip"] = Paint(whiteSkin, new Color(0.32f, 0.2f, 0.11f), 0.5f),
             };
             wingLook.SetFloat("_EmissiveExposureWeight", 0);
             Piece("flyreel", flyReel, looks);
@@ -421,7 +428,7 @@ public partial class Angler
         else
         {
             Transform Disc(Material m, float x, float wide, float thick) => Shape(PrimitiveType.Cylinder, m, flyReel, new Vector3(0, x, 0), new Vector3(wide, thick, wide), 0);
-            Disc(steel, 0.013f, 0.076f, 0.0016f); Disc(steel, -0.013f, 0.076f, 0.0016f); Disc(flyLineStill, 0, 0.062f, 0.012f); Disc(rodSkin, 0, 0.02f, 0.018f);
+            Disc(steel, 0.013f, 0.076f, 0.0016f); Disc(steel, -0.013f, 0.076f, 0.0016f); Disc(flyLineWound, 0, 0.062f, 0.012f); Disc(rodSkin, 0, 0.02f, 0.018f);
             Shape(PrimitiveType.Cube, steel, rod, new Vector3(0, -0.013f, 0.02f), new Vector3(0.008f, 0.012f, 0.05f), 0).SetParent(flyReel, true);
             Shape(PrimitiveType.Cylinder, rodSkin, flySpool, new Vector3(0.026f, -0.022f, 0), new Vector3(0.009f, 0.008f, 0.009f), 0);
             Part("Hook", Tube.Hook(0.011f), steel, fly);
@@ -1191,7 +1198,7 @@ public partial class Angler
     float Level(Vector3 p) => Basins.Level(p) is var bath && !float.IsNaN(bath) ? bath : Brook.InPool(p) ? Brook.Floor : Brook.Level(p) is > 0.3f and var stream ? stream : last ? waterAt : Still(p);
 
     /// How soon a fish comes to what hangs there, for every rod.
-    float Hunger(Vector3 at) => Appetite.At(Kinds(), waterAt - GroundAt(at), Save.Clock()) * Appetite.Near(at, Time.time) * Pressure.Factor(at, Save.Clock()); // how soon only
+    float Hunger(Vector3 at) => Appetite.At(Kinds(), waterAt - GroundAt(at) + Brook.Dip(at), Save.Clock()) * Appetite.Near(at, Time.time) * Pressure.Factor(at, Save.Clock()); // how soon only
 
     void Drift(Vector3 at, float dt)
     {
@@ -1226,7 +1233,7 @@ public partial class Angler
         // On the brook the thin water may carry it on into the pool: told only when it has lain there for two seconds, and never under a fish that looks at it.
         if (down && thin < 9) thin = chase == null && Brook.Level(at) > 0.3f && !Species.Bites(Here(waterAt - GroundAt(at))) ? thin + dt : 9;
         if (thin is >= 2 and < 9) { thin = 9; Silent(at); }
-        if (!down || chase != null || drag > 0.35f || cast.Out < FlyLine.Least + 0.8f || waterAt - GroundAt(at) < 0.3f) return;
+        if (!down || chase != null || drag > 0.35f || cast.Out < FlyLine.Least + 0.8f || waterAt - GroundAt(at) + Brook.Dip(at) < 0.3f) return;
         // Evening and early morning are the hours of the hatch, when fish look up, on top of their being hungrier then.
         double hour = Save.Clock() % 24;
         float looking = hour is > 16.5 and < 21 or > 4.3 and < 8.5 ? 1.4f : hour is > 21 or < 4.3 ? 0.6f : 1;
@@ -1327,9 +1334,9 @@ public partial class Angler
         {
             flyLit = by;
             // Matt and as dark at dusk as all else: only what the sky gives, no glow of its own (at 0.06 to 0.55 it glowed in the dusk as if lit from inside). A little by a full moon, against which it was a dark hair on dark water.
-            foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.04f * Day.Moonlit, 0.05f, lit));
+            foreach (var m in new[] { flyLine, flyLineStill, flyLineWound }) m.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.04f * Day.Moonlit, 0.05f, lit));
             // Dyed pale, it still stood out at 19:30 as the brightest thing about: darker with the light, as the pale pebbles are.
-            foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_BaseColor", lineYellow * Mathf.Lerp(0.75f, 1, Mathf.Sqrt(sunUp))); // at 0.4 and no light of its own it was gone at 19:30
+            foreach (var m in new[] { flyLine, flyLineStill, flyLineWound }) m.SetColor("_BaseColor", lineYellow * Mathf.Lerp(0.75f, 1, Mathf.Sqrt(sunUp))); // at 0.4 and no light of its own it was gone at 19:30
         }
         // Thicker than the float's line, as it is, down to a leader that is hardly there.
         float far = Vector3.Distance(eye.position, cast.Fly);
@@ -1351,7 +1358,8 @@ public partial class Angler
             foreach (var post in posts)
             {
                 float s = post.parent.lossyScale.x, on = cast.Wet && !cast.Casting && !taken ? 1 : 0;
-                float wide = Mathf.Max(1, on * 7 * pixel * far / (0.0028f * s)), tall = Mathf.Max(1, on * 8 * pixel * far / (0.0066f * s));
+                // By night a third larger still: at 14 m under the full moon it was a small orange speck, found only just (shore, NightCheck.FullFly).
+                float dark = Mathf.Lerp(1.35f, 1, day), wide = Mathf.Max(1, on * 7 * dark * pixel * far / (0.0028f * s)), tall = Mathf.Max(1, on * 8 * dark * pixel * far / (0.0066f * s));
                 post.localScale = new Vector3(0.0028f * wide, 0.0033f * tall, 0.0028f * wide);
                 post.localPosition = new Vector3(0, 0.0022f + 0.0033f * tall, 0.001f);
             }

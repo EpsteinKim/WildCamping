@@ -279,7 +279,7 @@ public static partial class TackleCheck
                     for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
                     for (int i = 0; i < 120; i++) Step();
                     beam = Of<RodBeam>(angler, "beam");
-                    int frames = 0, tipIn = 0, bendIn = 0, lineIn = 0; float pull = 0, lowX = 1, highX = 0, lowY = 1, highY = 0;
+                    int frames = 0, tipIn = 0, bendIn = 0, lineIn = 0; float pull = 0, lowX = 1, highX = 0, lowY = 1, highY = 0, upper = 0;
                     bool In(Vector3 w) { var v = cam.WorldToViewportPoint(w); return v.z > 0 && v.x is > 0.05f and < 0.95f && v.y is > 0.05f and < 0.95f; }
                     for (int f = 0; f < 200; f++)
                     {
@@ -298,9 +298,10 @@ public static partial class TackleCheck
                         var v = cam.WorldToViewportPoint(p[n - 1]);
                         (lowX, highX, lowY, highY) = (Mathf.Min(lowX, v.x), Mathf.Max(highX, v.x), Mathf.Min(lowY, v.y), Mathf.Max(highY, v.y));
                         pull += angler.Sim.Tension;
+                        upper += Vector3.Angle(p[n / 2 + 1] - p[n / 2], p[n - 1] - p[n - 2]); // the upper half's turn
                     }
                     angler.Hold = angler.Reel = false;
-                    log.Append($"\n  {way} {kg} kg {(side < 0 ? "left" : side > 0 ? "right" : "ahead")}: tip in {100f * tipIn / frames:0}%, bend {100f * bendIn / frames:0}%, line {100f * lineIn / frames:0}%; the tip at x {lowX:0.00} to {highX:0.00}, y {lowY:0.00} to {highY:0.00}; pull {pull / frames:0.0} N, {angler.Sim.Fish}");
+                    log.Append($"\n  {way} {kg} kg {(side < 0 ? "left" : side > 0 ? "right" : "ahead")}: tip in {100f * tipIn / frames:0}%, bend {100f * bendIn / frames:0}%, line {100f * lineIn / frames:0}%; the tip at x {lowX:0.00} to {highX:0.00}, y {lowY:0.00} to {highY:0.00}; pull {pull / frames:0.0} N, the upper half turned {upper / frames:0} deg, {angler.Sim.Fish}");
                     for (int i = 0; i < 60; i++) Step();
                 }
         Debug.Log("RODS strike view" + log);
@@ -321,6 +322,20 @@ public static partial class TackleCheck
             for (float t = 0; t < 0.6f; t += 1 / 60f) Step();
             angler.Hold = false;
             for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+        }
+        else
+        {
+            // Cast out with three false casts, some 13 m, as one fishes: tied on, the fly lay 4 m off and the fish came in under the rod.
+            var cast = Of<FlyLine>(angler, "cast");
+            for (int stroke = 0; stroke < 4; stroke++)
+            {
+                angler.Hold = stroke % 2 == 0;
+                float t = 0, from = 0;
+                for (; t - from < 0.45f || angler.Lifting is > 0 and < 1 || t - from < 1.7f && cast.Straight < 0.8f; t += 1 / 60f) { Step(); if (angler.Lifting is > 0 and < 1) from = t; }
+            }
+            angler.Hold = false;
+            for (int i = 0; i < 360 && !cast.Wet; i++) Step();
+            Debug.Log($"RODS bend strip: the fly {Vector3.Distance(cast.Fly, cam.transform.position):0.0} m out, the line {cast.Length:0.0} m");
         }
         for (int i = 0; i < 240; i++) Step();
         var beam = Of<RodBeam>(angler, "beam");

@@ -51,7 +51,14 @@ float Porous(float3 colour) { return lerp(1, 0.68, saturate(dot(colour, 0.333) *
 // What its film mirrors straight on. Day.cs raises the sky's light on matt things twofold but not in mirrors: with water's own 0.04 the sheen drowned and wet pebbles looked dry. Far off it is all slant, and there more of it was frost.
 // Boulders take 0.4 of it: their broad tops went milky. By day only (callers give wet * ByDay()): the fire's light is not raised, and by it stones were tinfoil.
 // `trees`: among them it mirrors dark boughs, not the sky: slabs in the wood shone white.
-float Sheen(float wet, float up, float away, float trees) { return 0.04 + 0.07 * wet * (1 - trees) * smoothstep(0.3, 0.9, up) * smoothstep(45, 12, away); }
+// A closed sky is brightest high up, a little to the sun's side, and on photographs of wet pebbles just that lies on each: a bright patch where it is turned there, the rest its own dark colour.
+// By the height of the normal alone every top had one even grey to its rim and lay there like a plate.
+float Sheen(float wet, float3 n, float3 eye, float trees, float2 sun)
+{
+    float away = length(eye);
+    float bright = smoothstep(0.6, 0.97, dot(reflect(-eye / away, n), normalize(float3(sun.x * 0.35, 1, sun.y * 0.35))));
+    return lerp(0.04, lerp(0.03, 0.22, bright), wet * (1 - trees) * smoothstep(45, 12, away));
+}
 float Boughs(float trees) { return 1 - 0.85 * trees; }
 // The lichen and dirt on stones among trees drink like soil. Only half as bright as dry they lay in the wet wood like paving, three times as bright as the moss.
 float Lichened(float trees) { return lerp(1, 0.5, trees); }

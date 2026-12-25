@@ -14,7 +14,9 @@ public class Lantern : Chore
     public event Action Took, SetDown;
     public event Action<bool> Lit;
 
-    const float Standing = 3, Carried = 0.08f, Beam = 80, InBoat = 9; // candela
+    /// A wick burns at 2000 K, but an eye that has sat by it takes half of that for white: at 2000 a grey card on the ground came out brick red.
+    public const float Kelvin = 2700;
+    const float Standing = 2.3f, Carried = 0.06f, Beam = 62, InBoat = 7; // candela of white: with this colour the same lux as 3, 0.08, 80 and 9 gave at 2000 K
     /// How far over the flame the beam is while the lantern stands: from the flame itself every pebble would shade the ground behind it.
     const float Over = 0.6f;
     /// On the thwart behind the rower, in the boat's own space: it lights hands, hull and water and does not stand before the float.
@@ -104,7 +106,7 @@ public class Lantern : Chore
         flame.intensity = (carried ? Carried : Standing) * (Low ? Turned : 1);
         flame.range = carried ? 1.5f : 7;
         beam.enabled = on;
-        Bounce.Lamp = on && carried ? Mathf.CorrelatedColorTemperatureToRGB(beam.colorTemperature) * 0.22f : Color.black; // by eye: at 0.4 the hand lost its shape
+        Bounce.Lamp = on && carried ? Mathf.CorrelatedColorTemperatureToRGB(beam.colorTemperature) * 0.17f : Color.black; // by eye: at 0.31 the hand lost its shape
         beam.intensity = boat ? InBoat : Low ? Beam * Turned : Beam; // there the hands are close before it
         beam.cookie = carried ? inHand : standing;
         beam.transform.SetPositionAndRotation(flame.transform.position + Vector3.up * (carried ? 0 : Over), Level);

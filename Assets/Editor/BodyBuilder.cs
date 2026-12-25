@@ -114,7 +114,7 @@ public static class BodyBuilder
             int queue = skin.renderQueue;
             skin.shader = Shader.Find("WildCamping/FishSkin"); // what a wet skin mirrors, and where; Fish.Wet takes it back as it dries
             skin.renderQueue = queue;
-            if (skin == skins[0]) { skin.SetFloat("_Sheen", 0.05f); skin.SetFloat("_Glints", 0.42f); skin.SetFloat("_Shut", name == "eel" ? 0.45f : 1); } // an eel hangs upright, all of it flank: shut, it was a dull strap
+            if (skin == skins[0]) { skin.SetFloat("_Sheen", 0.05f); skin.SetFloat("_Glints", 0.25f); skin.SetFloat("_Shut", name == "eel" ? 0.45f : 1); } // an eel hangs upright, all of it flank: shut, it was a dull strap
         }
         var sunk = Lit(FishArt + name + "_sunk.mat");
         sunk.CopyPropertiesFromMaterial(skins[1]);

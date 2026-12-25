@@ -224,6 +224,8 @@ public static class CampLifeCheck
     public static void StoneWholeNoonB() { at = 12; stoneKg = 0.4f; Stone(1); }
     public static void StoneWholeNightA() { at = 21.5; stoneKg = 0.4f; Stone(0); }
     public static void StoneWholeNightB() { at = 21.5; stoneKg = 0.4f; Stone(1); }
+    public static void StoneEatNoon() { at = 12; stoneKg = 0.4f; Stone(2); }
+    public static void StoneEatNight() { at = 21.5; stoneKg = 0.4f; Stone(2); }
     public static void StoneNoonB() { at = 12; Stone(1); }
     public static void StoneNightA() { at = 21.5; Stone(0); }
     public static void StoneNightB() { at = 21.5; Stone(1); }
@@ -270,8 +272,15 @@ public static class CampLifeCheck
         Until(() => offer.Contains("거의"), 120); Look(aim); Play(0.3f); Moment("stone-4-cooking-below", part, 0);
         Until(() => offer.Contains("뒤집으세요"), 150); Look(aim); Play(0.3f); Moment("stone-5-game-says-turn", part, 0); // not "뒤집기", the key is always named
         Play(0.1f, hold: true); Play(2.5f); Look(aim); Play(0.3f); Moment("stone-6-turned", part, 1);
-        Until(() => offer.Contains("탄내"), 200); Look(aim); Moment("stone-7-the-other-burns", part, 1);
+        if (part != 2) { Until(() => offer.Contains("탄내"), 200); Look(aim); Moment("stone-7-the-other-burns", part, 1); } // eaten done, not burnt
         Until(() => offer.Contains("다 익었"), 200); Look(aim); Play(0.3f); Moment("stone-8-done", part, -1); // logged, not drawn: four pictures a run
+        if (part == 2)
+        {
+            // Eaten off the stone, done: two bites, turned over, the bones, put down (HotStone.Eat's own times).
+            Until(() => offer.Contains("먹기"), 300); Look(aim); Play(0.1f, use: true); Play(4.2f); Moment("eat-1-bites", 2, 2); Play(2.3f); Moment("eat-2-turned", 2, 2); Play(3.0f); Moment("eat-3-bones", 2, 2); Play(0.8f); Moment("eat-4-put-down", 2, 2); // "다 익었" is also said of the side above alone
+            Debug.Log("LIFE DONE");
+            return;
+        }
         Until(() => offer.Contains("타기") || offer.Contains("탔"), 200); Look(aim); Play(0.3f); Moment("stone-9-too-long", part, 1);
         if (at > 18)
         {
@@ -311,8 +320,9 @@ public static class CampLifeCheck
         Stand(Hearth + new Vector3(-0.62f, 0, -0.66f), pot.transform.position + Vector3.up * 0.1f);
         Play(1.2f); Play(1.3f, use: true); Moment("stew-7-ladled", part, 1);
         Play(1.5f); Look(eye.position + player.transform.forward * 2 - Vector3.up * 1.2f); Play(0.5f); Moment("stew-8-bowl", part, 1);
+        for (int spoon = 0; spoon < 3 && offer.EndsWith("| "); spoon++) { Play(0.1f, hold: true); Play(1.2f); } // three spoonfuls: the level has fallen
+        Play(0.1f, hold: true); Play(1.0f); Moment("stew-9-eating", part, 1); // a second into the next spoonful, the eye down at the bowl (after the last it was up at the pot)
         for (int spoon = 0; spoon < 14 && offer.EndsWith("| "); spoon++) { Play(0.1f, hold: true); Play(1.2f); } // spoon after spoon until the taste is said
-        Moment("stew-9-eating", part, 1);
         Debug.Log($"LIFE stew {pot.Sim.temperature:0} C boil {pot.Sim.Boil:0.00}");
         Debug.Log("LIFE DONE");
     } // the wood taken, laid and lit, at dusk, for the grilling sheet (GrillCheck.Story)
@@ -334,6 +344,7 @@ public static class CampLifeCheck
         walker = player.GetComponent<Walker>();
         fire = Object.FindAnyObjectByType<Campfire>();
         pot = Object.FindAnyObjectByType<Pot>();
+        if (pot && !pot.cookedSteak) pot.cookedSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_cooked_d.jpg"); // the scene is older than CampLifeBuilder, as in GrillCheck
         foreach (var c in player.GetComponents<Chore>()) if (c is Rower or Baiting or Tying or Rods or Anchoring) Object.DestroyImmediate(c); // they want the rod or the boat
         Object.DestroyImmediate(player.GetComponent<Angler>());
         typeof(Walker).GetField("eye", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(walker, eye);
@@ -634,6 +645,25 @@ public static class CampLifeCheck
         Look(top); Play(0.1f); Play(2.2f, use: true);
         Debug.Log($"LIFE pile {before} -> {Count()}");
         Debug.Log("LIFE DONE");
+    }
+
+    /// A split piece lying by the block is taken like one of the stack, and put back it lies on the stack.
+    public static void Piece()
+    {
+        Open();
+        var camper = player.GetComponent<Camper>();
+        int Loose() => Object.FindObjectsByType<CampSpot>(FindObjectsSortMode.None).Count(c => c.enabled && c.kind == CampSpot.Kind.Wood && c.name != "Woodpile");
+        int Stack() => camper.woodpile.Cast<Transform>().Count(t => t.gameObject.activeSelf);
+        var piece = Object.FindObjectsByType<CampSpot>(FindObjectsSortMode.None).First(c => c.kind == CampSpot.Kind.Wood && c.name.EndsWith("split_0"));
+        var at = piece.GetComponentInChildren<Renderer>().bounds.center;
+        (int loose, int stack) = (Loose(), Stack());
+        Stand(at + new Vector3(-0.8f, 0, 0.9f), at);
+        Play(0.6f); Shot("piece-seen", 20, Settings.Now.fieldOfView);
+        Play(0.5f, use: true); Shot("piece-reached", 20, Settings.Now.fieldOfView); Play(1.7f); Shot("piece-held", 20, Settings.Now.fieldOfView);
+        Debug.Log($"LIFE piece: loose {loose} -> {Loose()}, in hand {camper.HasLog}, stack {stack} -> {Stack()}");
+        Play(0.5f, use: true);
+        Debug.Log($"LIFE put back: in hand {camper.HasLog}, stack {Stack()}");
+        Debug.Log(!camper.HasLog && Loose() == loose - 1 && Stack() == stack + 1 ? "LIFE DONE" : "LIFE FAILED");
     }
 
     public static void Night()

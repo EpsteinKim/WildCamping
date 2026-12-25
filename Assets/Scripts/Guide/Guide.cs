@@ -527,7 +527,7 @@ public partial class Guide : MonoBehaviour
     void Useful(float within, bool round = false)
     {
         useful.Clear();
-        foreach (var t in things) if (t && t.isActiveAndEnabled) Add(t, null, Name(t), t.transform.position, t.kind is CampSpot.Kind.Lantern or CampSpot.Kind.Pot or CampSpot.Kind.Block or CampSpot.Kind.Flask or CampSpot.Kind.Cup or CampSpot.Kind.Rod or CampSpot.Kind.Lure ? 5 : Wide);
+        foreach (var t in things) if (t && t.isActiveAndEnabled) Add(t, null, Name(t), t.transform.position, Loose(t) || t.kind is CampSpot.Kind.Lantern or CampSpot.Kind.Pot or CampSpot.Kind.Block or CampSpot.Kind.Flask or CampSpot.Kind.Cup or CampSpot.Kind.Rod or CampSpot.Kind.Lure ? 5 : Wide);
         foreach (var f in finds) if (f.food >= 0 && f.body) Add(f.body, f.lid || f.gone.Length == 0 ? null : f.gone, Name(f.food), f.at, Wide);
         void Add(Component body, Transform[] parts, string name, Vector3 at, float named)
         {
@@ -544,9 +544,11 @@ public partial class Guide : MonoBehaviour
     /// Of several with one name only one has it written.
     bool Foremost(List<(string name, Vector3 at, float radius, float until, float tall, float called)> noted, string name, float rank) { foreach (var o in noted) if (o.name == name && Rank(o.at) < rank) return false; return true; }
 
+    /// A split piece lying by the block, not the stack: the stack is only a parent of its logs and has no collider of its own.
+    static bool Loose(CampSpot t) => t.kind == CampSpot.Kind.Wood && t.TryGetComponent<Collider>(out _);
     static string Name(CampSpot t) => t.kind switch
     {
-        CampSpot.Kind.Fire => "모닥불", CampSpot.Kind.Wood => "장작더미", CampSpot.Kind.Seat => "앉을 자리", CampSpot.Kind.Lantern => "등불", CampSpot.Kind.Pot => "냄비", CampSpot.Kind.Bed => "침낭",
+        CampSpot.Kind.Fire => "모닥불", CampSpot.Kind.Wood => Loose(t) ? "장작" : "장작더미", CampSpot.Kind.Seat => "앉을 자리", CampSpot.Kind.Lantern => "등불", CampSpot.Kind.Pot => "냄비", CampSpot.Kind.Bed => "침낭",
         CampSpot.Kind.Block => "도끼", CampSpot.Kind.Flask => "보온병", CampSpot.Kind.Cup => "잔", CampSpot.Kind.Boat => "배", CampSpot.Kind.Bath => "온천", CampSpot.Kind.Rod => "낚싯대", CampSpot.Kind.Lure => "루어", _ => "",
     };
 

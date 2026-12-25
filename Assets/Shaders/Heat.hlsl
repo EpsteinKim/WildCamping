@@ -325,7 +325,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         return;
     }
     #ifdef _DOUBLESIDED_ON
-    if (!input.isFrontFace && dot(_Eaten.xyz + _EatenFar.xyz, 1) > 0)
+    if (!input.isFrontFace && dot(_Eaten.xyz + _EatenFar.xyz, 1) > 0 && Flesh(Unbent(TransformWorldToObject(posInput.positionWS))) < 0.04) // only behind a bite: the tail's other side, seen from behind, drew as pale flesh
     {
         // Looking past a bite at the inside of the far skin: show the bitten face of the flesh that lies in between.
         float3 ray = TransformWorldToObjectDir(V), cut = p;

@@ -197,6 +197,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float rough = lerp(0.06, 0.85, smoothstep(0.15, 0.8, quick)) + 0.5 * broken; // a glide is nearly smooth, a riffle ruffled
     float shallow = pool ? 0 : saturate(input.color.a * 2 - 1); // the lower half of alpha is how it ends (StreamBuilder.Water)
     rough = max(rough, 0.6 * shallow); // a hand deep over pebbles even slow water shivers: smooth, it was glass laid on a floor
+    rough *= lerp(1, 0.4, saturate(_Rain.x * 2) * smoothstep(1.4, 0.6, speed)); // rain beats small waves down, and on slow water the rings of its drops are what one sees
 #endif
 #ifndef WARM
     if (pool) rough = max(rough, 0.6 * smoothstep(9.5, 3, input.texCoord0.y)); // what lands there keeps half the pool in a chop, and breaks up the fall's picture in it
@@ -403,7 +404,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #ifdef WARM
     const float3 bubbly = float3(0.35, 0.55, 0.55);
 #else
-    const float3 bubbly = float3(0.42, 0.5, 0.45);
+    float3 bubbly = lerp(float3(0.42, 0.5, 0.45), float3(0.36, 0.3, 0.2), saturate(_Brook.w * 1.4)); // the silt of a spate dyes them
 #endif
 
 #ifdef WARM
@@ -416,7 +417,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
     float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normal, V)), 5);
     // Thin foam lets the water's colour through, only heaped foam is white.
-    surfaceData.baseColor = lerp(depths * (1 - clear) + air * bubbly, lerp(lerp(bubbly * 0.6, float3(0.13, 0.1, 0.06), saturate(_Brook.w * 1.4)), float3(0.67, 0.65, 0.61) * lerp(1, float3(0.9, 0.82, 0.7), saturate(_Brook.w)), thick), max(foam, rim)); // the silt of a spate dyes its foam too; // a little warm: pure white, under the blue sky of the shade it was blue beside the brown stones
+    surfaceData.baseColor = lerp(depths * (1 - clear) + air * bubbly, lerp(bubbly * 0.6, float3(0.67, 0.65, 0.61) * lerp(1, float3(0.9, 0.82, 0.7), saturate(_Brook.w)), thick), max(foam, rim)); // the silt of a spate dyes its foam too; // a little warm: pure white, under the blue sky of the shade it was blue beside the brown stones
 #ifdef WARM
     float upper = 0;
 #else

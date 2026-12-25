@@ -841,6 +841,8 @@ public static partial class HandsCheck
     /// `FreedOne`, `FreedTiny`: a small one from one hand and one that lies on the palm, from the hand at the hook until it is gone.
     static void FreedOne() => Freed("산천어", 0.3f, 0.9f, 36, 0.1f, "go-one");
     static void FreedTiny() => Freed("피라미", 0.06f, 2.7f, 24, 0.1f, "go-tiny");
+    /// `FreedOff`: one from both hands and a carp, from the last moment in them until the angler stands: does the eye go along, do the empty hands wait.
+    static void FreedOff() { Freed("무지개송어", 0.7f, -0.2f, 24, 0.2f, "go-off"); Freed("잉어", 3.5f, -0.2f, 24, 0.2f, "go-carp"); }
     static void Freed(string kind, float kg, float from, int frames, float each, string name)
     {
         (Wide, High, Columns) = (640, 400, 6);
@@ -851,12 +853,13 @@ public static partial class HandsCheck
             Land(kind, kg); Step(3.3f);
             angler.Reel = true; Step(Dt); angler.Reel = false;
             if (from > 0) Step(from);
+            else while (Of<float>(angler, "letting") < (float)typeof(Angler).GetProperty("Swims", Own).GetValue(angler) + from) Step(Dt);
             for (int i = 0; i < frames; i++)
             {
                 Step(each);
                 Seen(Eyes);
                 var hand = Of<HandPose>(hands, "now").Bend;
-                Debug.Log($"FREED {i:00} borne {angler.Borne:0.00} open {angler.Opened:0.00}, bends {string.Join("  ", Enumerable.Range(1, 4).Select(f => $"{hand[f, 0]:0}/{hand[f, 1]:0}/{hand[f, 2]:0}"))}");
+                Debug.Log($"FREED {i:00} borne {angler.Borne:0.00} open {angler.Opened:0.00}, eye led {Of<float>(angler, "led"):0.0}, rod hand {angler.Carried:0.00}, bends {string.Join("  ", Enumerable.Range(1, 4).Select(f => $"{hand[f, 0]:0}/{hand[f, 1]:0}/{hand[f, 2]:0}"))}");
             }
             Sheet(name);
         });

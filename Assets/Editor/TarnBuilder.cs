@@ -588,7 +588,7 @@ public static class TarnBuilder
         bool Ledge(Vector2 p, float room) => ledges.Any(s => (p - Vector2.Lerp(s.a, s.b, Mathf.Clamp01(Vector2.Dot(p - s.a, s.b - s.a) / Mathf.Max(0.01f, (s.b - s.a).sqrMagnitude)))).magnitude < 2 + room);
         // On the brink of a drop, half of it over nothing, a large one hung there as if glued on: the ground under it may not bend away.
         bool Brink(Vector2 p, float size) => size > 1.2f && Steep(p) > GroundBuilder.StonesUpTo || size > 0.5f && Enumerable.Range(0, 4).Any(i => { var d = new Vector2(Mathf.Sin(i * Mathf.PI / 4), Mathf.Cos(i * Mathf.PI / 4)) * (1.2f * size); return Y(p.x, p.y) - (Y(p.x + d.x, p.y + d.y) + Y(p.x - d.x, p.y - d.y)) / 2 > 0.35f * size; })
-            || size > 0.5f && Enumerable.Range(0, 8).Any(i => Y(p.x, p.y) - Y(p.x + Mathf.Sin(i * Mathf.PI / 4) * 1.4f * size, p.y + Mathf.Cos(i * Mathf.PI / 4) * 1.4f * size) > 1.05f * size); // nor drop from under one end of it
+            || size > 0.5f && Enumerable.Range(0, 8).Any(i => Y(p.x, p.y) - Y(p.x + Mathf.Sin(i * Mathf.PI / 4) * 1.4f * size, p.y + Mathf.Cos(i * Mathf.PI / 4) * 1.4f * size) > (size > 1.2f ? 0.75f : 1.05f) * size); // nor drop from under one end of it: the models are three metres long
         bool Open(Vector2 p, float room) => !Brink(p, room) && (p - Camp).magnitude > 5 + room && steps.All(s => (new Vector2(s.x, s.z) - p).magnitude > Half + 0.6f + room) && !Ledge(p, room);
         bool Beach(Vector2 p) => Vector2.Dot((p - Tarn.Centre).normalized, ToCamp) > 0.86f;
         // Blocks from the headwall crowd the mountain's side; small ones line the rest. The gravel by the camp stays free for feet and float.
@@ -714,7 +714,23 @@ public static class TarnBuilder
                 Stone(root, p, size, 0.3f + Steep(p) / 200);
                 strewn++;
             }
-        Debug.Log($"TARN {put} stones, {strewn} beside the path of {steps.Length} steps, {trees} pines, {Edges(root, steps)} blocks in straight edges");
+        // And along the lip of every drop beside it: the height map's cells cut it off against the valley with a ruler, bare and smooth. Half sunk, their heads stand over the line.
+        int lip = 0;
+        for (int i = 2; i < 2 * steps.Length - 4; i++)
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float keeps = R(0, 1), size = 0.08f + Mathf.Pow(R(0, 1), 2) * 0.24f, turn = R(-0.3f, 0.3f);
+                Vector3 at = Vector3.Lerp(steps[i / 2], steps[i / 2 + 1], i % 2 / 2f), along = steps[i / 2 + 1] - steps[i / 2];
+                Vector2 from = new(at.x, at.z), way = new Vector2(along.z, -along.x).normalized * side;
+                if (keeps > 0.75f || along.sqrMagnitude < 0.01f) continue;
+                float m = Half + 0.7f;
+                while (m < 7 && Y(from.x + way.x * m, from.y + way.y * m) - Y(from.x + way.x * (m + 0.8f), from.y + way.y * (m + 0.8f)) < 0.8f) m += 0.25f;
+                var p = from + way * (m + turn);
+                if (m >= 7 || Tarn.Out(p) < 2 || (p - Camp).magnitude < 6 || steps.Any(s => (new Vector2(s.x, s.z) - p).magnitude < Half + 0.3f + size) || Ledge(p, size)) continue;
+                Stone(root, p, size, 0.35f);
+                lip++;
+            }
+        Debug.Log($"TARN {put} stones, {strewn} beside the path of {steps.Length} steps, {lip} along the lip, {trees} pines, {Edges(root, steps)} blocks in straight edges");
     }
 
     /// Where the mountain is cut, rock ended against the sky and the far valley in lines by the ruler: wherever one sees that from the path, broken blocks lie on the ledge behind the edge.
@@ -756,7 +772,7 @@ public static class TarnBuilder
             var side = Vector3.Cross(Vector3.up, way) * (0.5f * size);
             if (Rests(at + side) != Rests(at - side)) at += Rests(at + side) ? side : -side;
             if (Physics.Raycast(at + Vector3.up * size, Vector3.down, out var rest, 2 * size, ~0, QueryTriggerInteraction.Ignore)) at = rest.point;
-            if (!Rests(at) || !Rests(at + side) || !Rests(at - side) || !Rests(at + way * (0.6f * size))) continue;
+            if (!Rests(at) || !Rests(at + side * 2.2f) || !Rests(at - side * 2.2f) || !Rests(at + way * (0.6f * size))) continue;
             if (Fixed(steps, new Vector2(at.x, at.z)) || put.Any(o => (o.at - at).magnitude < 0.8f * (o.size + size)) || steps.Any(q => new Vector2(q.x - at.x, q.z - at.z).magnitude < Half + 0.8f + size && at.y - q.y is > -3 and < 7) || (new Vector2(at.x, at.z) - Camp).magnitude < 9) continue;
             var stone = Stone(root, new Vector2(at.x, at.z), size, 0);
             stone.transform.SetPositionAndRotation(at + Vector3.down * size * 0.15f, Quaternion.Euler(R(-35, 35), R(0, 360), R(-35, 35)));

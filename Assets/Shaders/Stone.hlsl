@@ -95,8 +95,8 @@ float4 Heap(float2 p, float2 dx, float2 dy, float size, float drift)
 // Which way a slope falls, to the next eighth of the round (`odd` frays where one eighth meets the next): x across it, y down it.
 float2 Down(float3 n, float odd) { float2 e; sincos(floor(atan2(n.z, n.x) / 0.7854 + 0.5 + (odd - 0.5) * 0.7) * 0.7854, e.y, e.x); return e; }
 // The place on a slope as whoever looks up it sees it: across, and down it. By the plan alone every stone lay squeezed flat, in level rows like tiles; the blocks of a fan lie with their long side down it.
-float2 Laid(float3 p, float2 down) { return float2(p.z * down.x - p.x * down.y, 0.08 * dot(p.xz, down) - 0.4 * p.y); }
-float3 LaidBack(float2 s, float2 down) { return float3(0.08 * s.y * down.x - s.x * down.y, -0.4 * s.y, s.x * down.x + 0.08 * s.y * down.y); }
+float2 Laid(float3 p, float2 down) { return float2(p.z * down.x - p.x * down.y, 0.12 * dot(p.xz, down) - 0.5 * p.y); } // stretched any more it was straw
+float3 LaidBack(float2 s, float2 down) { return float3(0.12 * s.y * down.x - s.x * down.y, -0.5 * s.y, s.x * down.x + 0.12 * s.y * down.y); }
 
 // `coarse`: how many blocks nearly three times as large stand out between them. All of one size, it was a paved bank. The slope comes back along `p`.
 Look Heaped(float grow, float2 p, float2 dx, float2 dy, float drift, float coarse)

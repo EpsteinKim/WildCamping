@@ -931,11 +931,11 @@ def scales(p, used, shape, along, rows, high, dark, gill, loose=0, soft=0):
     chance = lambda k: np.modf(np.abs(np.sin(c * 127.1 + r * 311.7 + side * 74.7 + k * 53.3) * 43758.5))[0]
     calm = 1 - .7 * soft; h = high * (((1 - x) * (1 - soft * (1 - ramp(x, 0, .6))) - .55 * d * d) * (1 - .6 * soft) + ((chance(1) - .5) * .9 * (1 - x) + (chance(2) - .5) * 1.2 * d) * (1 - .35 * soft))
     n = slope(h, p)
-    pocket = np.exp(-(past / (.2 + .08 * soft)) ** 2); nook = soft * np.exp(-(past / .34) ** 2 - (d / .24) ** 2); pale = 1 - .75 * soft * (1 - ramp(up, .06, .42)); nook = nook * pale; pocket = pocket * pale * (1 - .45 * soft);  # where two edges meet over the next one a carp has a dusky corner
+    pocket = np.exp(-(past / (.2 - .09 * soft)) ** 2); nook = soft * np.exp(-(past / .25) ** 2 - (d / .19) ** 2); pale = 1 - .75 * soft * (1 - ramp(up, .06, .42)); nook = nook * pale; pocket = pocket * pale * (1 - .45 * soft);  # where two edges meet over the next one a carp has a dusky corner
     rim = np.exp(-(x / .07) ** 2); pore = np.exp(-(d / .09) ** 2) * (r == rows // 2) * ramp(x, .1, .2) * (1 - ramp(x, .55, .7))
     begin = gill - .05 * ramp(up, .68, .95) - .006 * ramp(np.abs(up - .5), .1, .3) + .02 * (1 - ramp(up, .05, .25)); share = ramp(y - begin, 0, .012 + .05 * (1 - ramp(up, .05, .3))) * (1 - ramp(y, .87, .9)) * used
     worn = ramp(ripple(p, 48, 54) + .5 * ripple(p, 150, 55) + 1.2 * (chance(4) - .5), .25, .7) if loose else 0; share = share * (1 - .8 * min(1, loose / .12) * worn)  # and patches where they have rubbed off
-    return share, 1 + .26 * min(1, 50 / along) ** 1.5 * (1 - .4 * soft) * (chance(3) - .5) + .10 * rim * calm + .10 * soft * (.42 - x) - dark * pocket - .52 * nook + .22 * soft * (chance(8) - .5) * chance(9) - (.35 + .6 * soft) * dark * pore, (1 - .7 * np.maximum(pocket, nook)) * (1 + soft * 1.1 * (chance(5) - .5)), n, np.exp(-((x - .13) / .08) ** 2) * np.exp(-((d - .5 * (chance(7) - .5)) / .17) ** 2) * ramp(chance(6), .35, .95)
+    return share, 1 + .26 * min(1, 50 / along) ** 1.5 * (1 - .4 * soft) * (chance(3) - .5) + .10 * rim * calm + .05 * soft * (.42 - x) - dark * pocket - .52 * nook + .22 * soft * (chance(8) - .5) * chance(9) - (.35 + .6 * soft) * dark * pore, (1 - .7 * np.maximum(pocket, nook)) * (1 + soft * 1.1 * (chance(5) - .5)), n, np.exp(-((x - .13) / .08) ** 2) * np.exp(-((d - .5 * (chance(7) - .5)) / .17) ** 2) * ramp(chance(6), .35, .95)
 
 def slope(h, p):
     """The normal, in the space of the picture, of a skin that stands up by h."""
@@ -1255,6 +1255,9 @@ for name in args[2:] or FISH:
     if name in GAPE or name in LIPS:  # the skin that turns in at the lips, and the thin end of the body between the rays of the tail, are seen edge on: they mirrored the whole sky, white
         shade = shade * (1 - (.5 if name == 'carp' else .85) * (used & ~sheets) * np.exp(-((at[..., 2] - lipline(name, shape, at[..., 1])) / .0032) ** 2) * (1 - ramp(at[..., 1], (GAPE if name in GAPE else LIPS)[name][0], (GAPE if name in GAPE else LIPS)[name][0] + .006)))
     shade = shade * (1 - (.8 if name == 'catfish' else .15) * ending)
+    if name == 'catfish':  # where its flank ends over the long fin it is torn, and slivers of skin and fin mirrored the sky as a white seam: a dark groove instead. Measured on the skin itself, `shape` reaches down into the fin
+        rest_ = at[used & ~sheets]; ys_ = [y for y in np.arange(.40, .97, .01) if (np.abs(rest_[:, 1] - y) < .008).sum() > 50]; low_ = np.interp(at[..., 1], ys_, [np.percentile(rest_[np.abs(rest_[:, 1] - y) < .008, 2], 1) for y in ys_]); groove = ramp(at[..., 1], .42, .50) * (1 - ramp(at[..., 1], .92, .96)) * np.where(sheets, (at[..., 2] < -.01) * ramp(at[..., 2] - low_, -.006, .001), 1 - ramp(at[..., 2] - low_, .005, .015))
+        shade = shade * (1 - .96 * groove); c = c * (1 - .6 * groove)[..., None]
     shade[inside] = dim  # as wet as it is, a mouth open to the sky was a white plate
     f_ = np.concatenate([np.where(grown(sheets, 10)[..., None], c, c[sheets].mean(0)), clear[..., None]], -1).astype(np.float32); save(f'{name}_f', sum(f_[i::size // 1024, k::size // 1024] for i in range(size // 1024) for k in range(size // 1024)) / (size // 1024) ** 2)
     save(f'{name}_d', c, 'JPEG'); save(f'{name}_n', normal, 'JPEG')

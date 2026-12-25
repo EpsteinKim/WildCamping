@@ -596,7 +596,7 @@ public class Camper : MonoBehaviour
         rate.rateOverTime = cooking ? Cooking.Steam * 16 + Cooking.Smoke * 24 + turnSteam * 8 + burnSmoke * 14 : 0; // fewer threads
         var look = steam.main;
         float grey = Mathf.Lerp(0.9f, 0.62f, Mathf.Max(Cooking.Smoke, burnSmoke)); // a pale blue-grey: dark it was lost against the ash and the stones
-        look.startColor = new Color(grey, grey, grey, Mathf.Clamp01((0.3f * Cooking.Steam + 0.25f * turnSteam) * (Day.IsNight ? 1 : 0.45f) + 0.4f * Cooking.Smoke + 0.55f * burnSmoke)); // by day the steam is all but unseen: dense it hung by the fish as white balls
+        look.startColor = new Color(grey, grey, grey, Mathf.Clamp01((0.3f * Cooking.Steam + 0.25f * turnSteam) * (Day.IsNight ? 1.6f : 0.45f) + 0.4f * Cooking.Smoke + 0.7f * burnSmoke)); // by day the steam is all but unseen: dense it hung by the fish as white balls
         Hiss(cooking ? Cooking.Sizzle(downLeft) : 0);
         Charring = cooking ? burnSmoke : 0;
 

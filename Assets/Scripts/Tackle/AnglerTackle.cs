@@ -774,7 +774,7 @@ public partial class Angler
         // The ring on a brook as on the lake: Rings hands it to the running water, which carries it down and lets it go within a metre or two.
         // Only the lake and the tarn had one, and a take on the brook was seen by nothing but five drops (notebook's first five minutes, 2026-12-25).
         if (life) life.Get<Rings>().Drop(at, Mathf.Lerp(0.7f, 1.6f, kg), 0.8f);
-        if (life) life.Get<Rings>().Spray(at, 5);
+        if (life) life.Get<Rings>().Spray(at, 7, 0.35f); // a few thin drops: at full weight its foam lay there like a small white boat
         Teach("rise", "파리를 삼켰다! 한 박자 쉬고 왼쪽 버튼으로 챕니다");
     }
 
@@ -886,7 +886,7 @@ public partial class Angler
         if (Way != Tackle.Fly || !Idle || cast.Casting || (pouch && pouch.Open)) return;
         float wheel = Controls.Step;
         if (wheel == 0) return;
-        if (cast.Length > FlyLine.Least + 0.8f) { Mend(); return; } // cast out, the same wheel mends the line, also while the fly rides on a stone or skips; hanging at the feet it still changes the fly
+        if (cast.Out > FlyLine.Least + 0.8f) { Mend(); return; } // cast out, the same wheel mends the line, also while the fly rides on a stone or skips; hanging at the feet it still changes the fly
         int all = 4 + Tied.Count, to = ((Slot + (wheel > 0 ? 1 : -1)) % all + all) % all;
         (fitting, fitted) = (FitSwap, 1);
         Nymph = to == 3;
@@ -1190,7 +1190,7 @@ public partial class Angler
     float Level(Vector3 p) => Basins.Level(p) is var bath && !float.IsNaN(bath) ? bath : Brook.InPool(p) ? Brook.Floor : Brook.Level(p) is > 0.3f and var stream ? stream : last ? waterAt : Still(p);
 
     /// How soon a fish comes to what hangs there, for every rod.
-    float Hunger(Vector3 at) => Appetite.At(Kinds(), waterAt - GroundAt(at), Save.Clock()) * Appetite.Near(at, Time.time) * Pressure.Factor(at, Save.Clock()); // how soon only
+    float Hunger(Vector3 at) => Appetite.At(Kinds(), waterAt - GroundAt(at) + Brook.Dip(at), Save.Clock()) * Appetite.Near(at, Time.time) * Pressure.Factor(at, Save.Clock()); // how soon only
 
     void Drift(Vector3 at, float dt)
     {
@@ -1199,7 +1199,7 @@ public partial class Angler
         slip.y = 0;
         drag = Mathf.Lerp(drag, slip.magnitude, 1 - Mathf.Exp(-8 * dt));
         bool down = cast.Wet && !cast.Casting && waterAt - GroundAt(at) > 0.12f;
-        if (down && !lies && cast.Length > FlyLine.Least + 0.8f)
+        if (down && !lies && cast.Out > FlyLine.Least + 0.8f)
         {
             Did?.Invoke(TackleSound.FlyDown, at);
             // The fly touching down leaves a small ring, the spot to watch: a little wider than a real one's, to be found 14 m off.
@@ -1221,7 +1221,7 @@ public partial class Angler
             else Hint.Once("drift", "파리를 물 위에 가만히 두세요. 오른쪽 버튼을 짧게 누르면 파리가 조금 움직입니다");
         }
         lies = down;
-        if (!down || chase != null || drag > 0.35f || cast.Length < FlyLine.Least + 0.8f || waterAt - GroundAt(at) < 0.3f) return;
+        if (!down || chase != null || drag > 0.35f || cast.Out < FlyLine.Least + 0.8f || waterAt - GroundAt(at) + Brook.Dip(at) < 0.3f) return;
         // Evening and early morning are the hours of the hatch, when fish look up, on top of their being hungrier then.
         double hour = Save.Clock() % 24;
         float looking = hour is > 16.5 and < 21 or > 4.3 and < 8.5 ? 1.4f : hour is > 21 or < 4.3 ? 0.6f : 1;
@@ -1716,6 +1716,7 @@ public partial class Angler
         if (Keeping && !seen) return;
         if (fish.gameObject.activeSelf != seen && Sim.Fish == FishState.None) fish.gameObject.SetActive(seen);
         if (!seen) return;
+        fish.Veil(0, 0, 9, Way == Tackle.Fly && !Nymph ? -0.8f : 0); // from above a trout is its dark back, by day and in the evening: brighter than the bed (0.5 to 1.3 tried) it was a pale scrap. Over dark stones its shadow and the ring tell it
         if (chase != null) { leaving = chase.At; way = chase.Velocity; fish.Swim(chase.At, chase.State == ChaseState.Taken ? 0.8f : 0.15f, dt); return; }
         // Off and down until it cannot be made out any more.
         way = Vector3.Lerp(way, (leaving - eye.position).normalized * 2.2f + Vector3.down * 0.8f, 1 - Mathf.Exp(-5 * dt));

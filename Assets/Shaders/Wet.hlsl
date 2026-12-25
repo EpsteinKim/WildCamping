@@ -40,7 +40,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     UNITY_BRANCH if (_Wetness > 0 && !bedding)
     {
         float wet = Wet(GetAbsolutePositionWS(posInput.positionWS));
-        if (abs(_Thickness) < 0.02) surfaceData.baseColor *= lerp(1, 0.42, wet * (1 - night)); // the ways' pale cairns, white in all the grey
+        if (abs(_Thickness) < 0.02) surfaceData.baseColor *= lerp(1, 0.62, wet * (1 - night)); // the ways' cairns, white in all the grey
         if (abs(_Thickness - 2) < 0.1) surfaceData.baseColor *= lerp(1, 0.6, wet); // the ash (CampBuilder): powder drinks more than anything, wet it is nearly as dark as wet gravel
         float aslant = Pow4(1 - saturate(dot(surfaceData.normalWS, V)));
         if (drinks)

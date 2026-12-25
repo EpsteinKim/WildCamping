@@ -12,7 +12,7 @@ public class CookingSim
         public float Temperature = 15, Wet = 1, Cooked, Brown; // Brown: 1 golden, 1.7 burnt, 2.5 charcoal
         public Doneness Is => Brown > 1.7f ? Doneness.Burnt : Cooked < 0.75f ? Doneness.Raw : Doneness.Right;
         /// How far it is told by steam (Camper, HotStone) and sizzle (CampSounds, StoneSounds), 0 to 1: Near grows from half raw to the turn and is over when the skin is dry;
-        /// then comes Burning, dark smoke and a dry crackle. Water boils off a side long before a thick one is done, so steam and noise by that said "now" too early.
+        /// then comes Burning, a black rim, thin pale smoke and a dry crackle. Water boils off a side long before a thick one is done, so steam and noise by that said "now" too early.
         /// Off the heat both die away within seconds.
         public float Near => Mathf.InverseLerp(0.35f, 0.75f, Cooked) * (1 - Mathf.InverseLerp(1, 1.25f, Brown)) * Mathf.InverseLerp(70, 95, Temperature);
         public float Burning => Mathf.InverseLerp(1.05f, 1.35f, Brown) * Mathf.InverseLerp(80, 110, Temperature);
@@ -47,7 +47,7 @@ public class CookingSim
         // Done stays done until a side is black (Brown 1.7): from 1.25 the side below is about to burn and is said so, or "done" ran straight into "burnt".
         if (Is == Doneness.Right) return down.Brown > 1.25f ? "다 익었고 아래쪽이 타기 직전입니다!   E  먹기" : "다 익었습니다   E  먹기";
         if (down.Is == Doneness.Burnt) return stick ? "아래쪽: 탔습니다. 왼쪽 버튼을 길게 눌러 뒤집거나, 불 밖을 보고  E  먹기" : "아래쪽: 탔습니다. 뒤집거나 불에서 떼세요";
-        if (down.Brown > 1.25f) return stick ? "아래쪽: 타기 직전! 가장자리가 검어지고 타닥거린다. 왼쪽 버튼을 길게 눌러 뒤집으세요" : "아래쪽: 타기 직전! 검은 연기가 오르고 타닥거린다. 뒤집으세요";
+        if (down.Brown > 1.25f) return stick ? "아래쪽: 타기 직전! 가장자리가 검어지고 타닥거린다. 왼쪽 버튼을 길게 눌러 뒤집으세요" : "아래쪽: 타기 직전! 가장자리가 검어지고 타닥거린다. 뒤집으세요";
         if (down.Is == Doneness.Right) return up.Is != Doneness.Raw ? "아래쪽: 알맞게 익음" : stick ? "아래쪽: 알맞게 익음. 왼쪽 버튼을 길게 눌러 뒤집으세요" : "아래쪽: 알맞게 익음, 뒤집으세요";
         bool other = up.Is == Doneness.Right;
         return down.Cooked switch

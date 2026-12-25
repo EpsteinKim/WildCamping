@@ -86,6 +86,7 @@ public static class TarnBuilder
         turns = turns.OrderBy(Along).ToList();
         Debug.Log($"TARN {turns.Count} cairns, {turns.Zip(turns.Skip(1), (a, b) => Physics.Linecast(On(flat[Along(a)], 1.65f), On(b, 0.9f)) ? 1 : 0).Sum()} not seen from the one before, widest gap {turns.Zip(turns.Skip(1), (a, b) => (a - b).magnitude).Max():0} m");
         PlacesBuilder.Track(ground, "tarn", flat, turns);
+        Chips(root, flat);
         var leaves = (flat[3] - flat[1]).normalized;
         PlacesBuilder.Sign(flat[2] + new Vector2(leaves.y, -leaves.x) * 1.4f, flat[2] - leaves * 5, ("산정 호수", flat[8]));
         var tarn = root.gameObject.AddComponent<Tarn>();
@@ -551,6 +552,46 @@ public static class TarnBuilder
     }
 
     // ---------------------------------------------------------------- what lies about
+
+    /// What feet and frost pushed off the path lies loose along both its sides, thickest at the rim: painted stones alone were a paved yard, and the way in it was not seen.
+    static void Chips(Transform root, List<Vector2> way)
+    {
+        var shapes = Enumerable.Range(0, 4).Select(i => AssetDatabase.LoadAssetAtPath<GameObject>($"{Places}chip_{i}.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).ToArray()).ToArray();
+        var skin = AssetDatabase.LoadAssetAtPath<Material>(World + "waymark.mat");
+        var dice = new System.Random(56); // its own, or all that is laid later would move with their number
+        float Any(float a, float b) => a + (b - a) * (float)dice.NextDouble();
+        var data = ground.terrainData;
+        var put = new List<(int piece, int kind, Matrix4x4 at)>();
+        float gone = 0;
+        for (int i = 1; i < way.Count; i++)
+        {
+            Vector2 along = way[i] - way[i - 1];
+            for (int k = 0, many = Mathf.RoundToInt(along.magnitude * 9); k < many; k++)
+            {
+                float off = 0.5f + 3.4f * Mathf.Pow(Any(0, 1), 1.7f), size = 0.07f + 0.27f * Mathf.Pow(Any(0, 1), 2) * Mathf.Clamp01(off - 0.4f); // they are not solid: beside one's feet only small ones
+                var p = way[i - 1] + along * Any(0, 1) + new Vector2(along.y, -along.x).normalized * (dice.Next(2) == 0 ? off : -off);
+                var up = data.GetInterpolatedNormal((p.x - ground.transform.position.x) / data.size.x, (p.y - ground.transform.position.z) / data.size.z);
+                var turn = Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(Any(-14, 14), Any(0, 360), Any(-14, 14));
+                if (Tarn.Out(p) < 1 || up.y < 0.72f || way.Any(w => (w - p).magnitude < 0.45f)) continue;
+                put.Add(((int)(gone / 24), dice.Next(4), Matrix4x4.TRS(On(p, 0.18f * size), turn, Vector3.one * size)));
+            }
+            gone += along.magnitude;
+        }
+        foreach (var piece in put.GroupBy(s => s.piece))
+        {
+            var part = new GameObject("Chips").transform;
+            part.SetParent(root, false);
+            Renderer[] Look(int level)
+            {
+                var mesh = new Mesh { name = $"tarn_chips_{piece.Key}_{level}" };
+                mesh.CombineMeshes(piece.Select(s => new CombineInstance { mesh = shapes[s.kind][level].sharedMesh, transform = s.at * shapes[s.kind][level].transform.localToWorldMatrix }).ToArray());
+                AssetDatabase.CreateAsset(mesh, World + mesh.name + ".asset");
+                return new[] { StreamBuilder.Put(part, "chips", mesh, skin, level == 0) };
+            }
+            StreamBuilder.Levels(part, (0.9f, Look(0)), (0.35f, Look(1)), (0.1f, Look(2)));
+        }
+        Debug.Log($"TARN {put.Count} chips");
+    }
 
     static GameObject Stone(Transform root, Vector2 at, float size, float sink, int kind = -1)
     {

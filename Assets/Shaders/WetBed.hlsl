@@ -40,6 +40,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Drench(wet, 1 - saturate(grey * 2), surfaceData);
     surfaceData.specularOcclusion = lerp(1, 0.4, wet) * film * lay.g;
     surfaceData.ambientOcclusion *= lay.g; // pebbles shade each other from the sky: soaked gravel in the shade of the wall shone lilac
+    // Pebbles do not lie on a bank steeper than they roll: there it is dark earth. As gravel it was wallpaper, drawn out into streaks.
+    float3 lean = normalize(input.tangentToWorld[2]);
+    float bare = gravel ? smoothstep(0.84, 0.72, lean.y + (cushions - 0.5) * 0.16) : 0;
+    surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.05, 0.037, 0.024) * (0.35 + 1.3 * cushions) * lerp(1, 0.55, wet), bare * 0.92);
+    surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, lean, bare * 0.7));
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.15, 0.5, wet), bare);
     // Under water no film of it shines or swallows light a second time. Where the current slackens silt fills the gaps, then covers the smaller stones.
     UNITY_BRANCH if (under > 0)
     {

@@ -129,6 +129,14 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.specularOcclusion *= Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness) * lerp(1, Boughs(trees), rain);
     surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = Sheen(rain * ByDay() * 0.4, surfaceData.normalWS.y, away, trees);
     Drench(wet * (1 - under), 1 - height, surfaceData);
+    // Beside the brook the water is a thin film in a coarse grain: as smooth as a pool, every lump had its own light, and the boulders were of rubber.
+    if (stream)
+    {
+        float film = max(wet * (1 - under), rain);
+        surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, min(surfaceData.perceptualSmoothness, 0.5 + 0.25 * height), film);
+        surfaceData.specularOcclusion *= lerp(1, 0.55, film);
+        surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, n, 0.45 * film));
+    }
     surfaceData.perceptualSmoothness = Broken(surfaceData.perceptualSmoothness, surfaceData.normalWS); // or the sun, even behind cloud, and the moon stood on wet rock in white scraps like torn paper
     // Under water no film of it shines. Silt settles on top and in the gaps.
     UNITY_BRANCH if (under > 0)

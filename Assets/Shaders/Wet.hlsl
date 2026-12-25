@@ -83,7 +83,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         else // the inner side: the deeper below the gunwale, the less sky; under thwarts and knees least
         {
             float2 rise = max(0, float2(at.z / 1.95, -at.z / 1.9));
-            shaded = lerp(1, 0.35, smoothstep(0.03, 0.36, 0.32 + 0.17 * rise.x * rise.x + 0.07 * rise.y * rise.y - at.y));
+            shaded = lerp(1, 0.45, smoothstep(0.03, 0.36, 0.32 + 0.17 * rise.x * rise.x + 0.07 * rise.y * rise.y - at.y));
             surfaceData.specularOcclusion *= shaded;
         }
     }

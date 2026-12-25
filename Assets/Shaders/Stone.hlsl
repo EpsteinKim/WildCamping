@@ -190,7 +190,7 @@ Look Hold(Texture2D colour, Texture2D normal, Texture2D mask, float tile, float3
 // cliff instead (crag.png, Tools/make_crag.py), always at the same size: blocks of 5 to 30 m, once more four times as large, for buttresses, and up to 420 m off four times as small, for the ledges one could stand on. Its colour is only a shade, 1 on average.
 // `broken` 0..1: smooth slabs lie between shattered stretches, or a whole range is wrinkled alike.
 TEXTURE2D(_GroundCrag);
-Look Crag(float3 p, float3 dx, float3 dy, float3 n, float broken, float away)
+Look Crag(float3 p, float3 dx, float3 dy, float3 n, float broken, float away, float lean = 0)
 {
     float3 a = abs(n) * float3(1, Lying, 1), w = max(0.001, a - min(a.x, min(a.y, a.z)) - 0.1);
     w /= w.x + w.y + w.z;
@@ -206,7 +206,10 @@ Look Crag(float3 p, float3 dx, float3 dy, float3 n, float broken, float away)
             float shade = lerp(1, small.a * 2.4 * lerp(0.5, 1.3, small.r), lerp(0.1, 1, broken)) * large.a * 2.3 * lerp(0.6, 1.25, large.r) * lerp(1.35, 1, saturate(broken * 3)); // sound rock is washed clean
             UNITY_BRANCH if (fine > 0)
             {
-                float4 ledge = SAMPLE_TEXTURE2D_GRAD(_GroundCrag, STONE_SAMPLER, at / 53 + 0.71, ax / 53, ay / 53);
+                // On a slab that leans back all its beds drawn along it were bark: there the ledges run down it, across the cracks.
+                float2 on = lean > 0.5 ? at.yx : at, onx = lean > 0.5 ? ax.yx : ax, ony = lean > 0.5 ? ay.yx : ay;
+                float4 ledge = SAMPLE_TEXTURE2D_GRAD(_GroundCrag, STONE_SAMPLER, on / 53 + 0.71, onx / 53, ony / 53);
+                if (lean > 0.5) ledge.gb = ledge.bg;
                 slope += (ledge.gb - 0.5) * 5 * fine * lerp(0.15, 1, broken);
                 shade *= lerp(1, ledge.a * 2.4 * lerp(0.6, 1.2, ledge.r), fine * lerp(0.15, 1, broken));
             }

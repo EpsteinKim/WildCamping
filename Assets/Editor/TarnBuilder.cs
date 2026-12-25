@@ -595,6 +595,7 @@ public static class TarnBuilder
 
     static GameObject Stone(Transform root, Vector2 at, float size, float sink, int kind = -1)
     {
+        size = Mathf.Min(size, 1.5f); // the scans are three metres long: four times as large they were lumps of clay
         var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"{World}rock_{(kind < 0 ? rng.Next(13) : kind)}_look.prefab"), root);
         var data = ground.terrainData;
         var up = data.GetInterpolatedNormal((at.x - ground.transform.position.x) / data.size.x, (at.y - ground.transform.position.z) / data.size.z);

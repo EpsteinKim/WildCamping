@@ -1,6 +1,8 @@
 """The inside of a rotten trunk and the moss on its back (Cover/rotten_heart_d.jpg, rotten_heart_n.jpg), 40 cm square. Left half: bleached fibres of the camp's split wood, and where the rot has eaten,
 brown wood that has dried into cubes, cracked along and across. Right half: moss. It repeats from top to bottom only.
-uv run --no-project --with pillow --with numpy --with scipy python Tools/make_rotten_pictures.py"""
+And the mulch below it (Cover/mulch_d.jpg, mulch_n.jpg), one metre square: Poly Haven's wood_chips (CC0) as a file, reddened as brown rot is.
+uv run --no-project --with pillow --with numpy --with scipy python Tools/make_rotten_pictures.py [<wood_chips_diff_2k.jpg> <wood_chips_nor_gl_2k.jpg>]"""
+import sys
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
@@ -45,3 +47,8 @@ n = np.stack([-nd.sobel(height, 1, mode='wrap') / 8, nd.sobel(height, 0, mode='w
 Image.fromarray((srgb(colour) * 255 + .5).astype(np.uint8)).save(ART + 'Cover/rotten_heart_d.jpg', quality=92)
 Image.fromarray(((n * .5 + .5) * 255 + .5).astype(np.uint8)).save(ART + 'Cover/rotten_heart_n.jpg', quality=94)
 print('mean pale', (srgb(pale.mean((0, 1))) * 255).round(), 'red', (srgb(red.mean((0, 1))) * 255).round(), 'moss', (srgb(moss.mean((0, 1))) * 255).round(), 'rot share', rot.mean().round(2))
+if len(sys.argv) > 2:
+    chips = linear(np.asarray(Image.open(sys.argv[1]).convert('RGB').crop((500, 700, 500 + N, 700 + N)), np.float32) / 255); tone = chips.mean(-1, keepdims=True)
+    chips = (tone + (chips - tone) * .6) * (1.02, .95, 1.15)   # damp cocoa, not the yellow of fresh chips
+    Image.fromarray((srgb(chips) * 255 + .5).astype(np.uint8)).save(ART + 'Cover/mulch_d.jpg', quality=92); Image.open(sys.argv[2]).convert('RGB').crop((500, 700, 500 + N, 700 + N)).save(ART + 'Cover/mulch_n.jpg', quality=94)
+    print('mulch', (srgb(chips.mean((0, 1))) * 255).round())

@@ -1,5 +1,5 @@
 """Blender: the poles wedged into the cairns on the way to the tarn (Places/waypole_0..3.fbx), each with a band of old reflecting tape near its top. One material, the camp's weathered pole (Camp/pole_d, pole_n).
-Vertex colour: r how bright the wood is, g 1 on the band (Wet.hlsl). The ground is at z 0; 0.4 m stand in it.
+Vertex colour: r how bright the wood is, g 1 on the band, b how far under the top in units of 2 m, for its painted rings (Wet.hlsl). The ground is at z 0; 0.4 m stand in it.
 Tools/blender.sh --factory-startup -b -P Tools/make_waypole.py -- Assets/Art/Places [look <folder>]"""
 import sys, os, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'camp'))
@@ -8,8 +8,8 @@ from kit import *
 args = sys.argv[sys.argv.index('--') + 1:]
 kit.out = os.path.abspath(args[0]); clean()
 SIDES = 14
-def toned(o, tone, band):
-    c = np.zeros((len(o.data.vertices), 4), np.float32); c[:] = (tone, band, 0, 1); o.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', c.ravel()); return o
+def toned(o, tone, band, high):
+    c = np.zeros((len(o.data.vertices), 4), np.float32); c[:] = (tone, band, 0, 1); c[:, 2] = [(high - v.co.z) / 2 for v in o.data.vertices]; o.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', c.ravel()); return o
 def ring(rows, uv):
     """A strip round the pole through some of its own rings, a little outside them; it closes on itself."""
     V = [p for r in rows for p in r]; F, U = [], []
@@ -35,7 +35,7 @@ for n, (high, thick, bow, tone) in enumerate(((1.72, .033, .04, .95), (1.6, .036
     print('BAND', n, round(float(np.ptp(band[:, :, 2].mean(1))) * 100, 1), 'cm', flush=True)
     lods = []
     for count, some in ((900, range(9)), (260, (0, 1, 7, 8)), (70, (1, 7))):
-        lods.append(join('p', [toned(thinned(pole, 'p', count), tone, 0), toned(ring([band[k].tolist() for k in some], .3), 1, 1)]))
+        lods.append(join('p', [toned(thinned(pole, 'p', count), tone, 0, high), toned(ring([band[k].tolist() for k in some], .3), 1, 1, high)]))
     bpy.data.objects.remove(pole); export(f'waypole_{n}', lods, colors_type='LINEAR')
 if 'look' in args:
     m = material('pole'); m.use_nodes = True; nt = m.node_tree; p = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED'); p.inputs['Roughness'].default_value = .85

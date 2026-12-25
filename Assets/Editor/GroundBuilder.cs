@@ -277,7 +277,17 @@ public static class GroundBuilder
         bool Seen(Vector2 p) { var camp = new Vector2(1036, 52); return System.Array.Exists(goals, g => { var way = g - camp; return (camp + way * Mathf.Clamp01(Vector2.Dot(p - camp, way) / way.sqrMagnitude) - p).sqrMagnitude < 380 * 380; }); }
         var dice = new System.Random(43);
         float Any(float a, float b) => a + (b - a) * (float)dice.NextDouble();
-        int blocks = 0;
+        var found = new List<(bool foot, float die, TreeInstance stone)>();
+        // Those that nobody sees from the ways are left out: what they cost lies along the edges of the fans instead.
+        var eyes = new List<Vector3>();
+        foreach (var g in goals) for (float t = 0; t <= 1; t += 60 / (g - new Vector2(1036, 52)).magnitude) { var e = Vector2.Lerp(new Vector2(1036, 52), g, t); eyes.Add(new Vector3(e.x, Up(Mathf.RoundToInt((e.x + size / 2) / cell), Mathf.RoundToInt((e.y + size / 2) / cell)) + 1.7f, e.y)); }
+        bool Shown(Vector3 top) => eyes.Exists(e =>
+        {
+            float far = (top - e).magnitude;
+            if (far > 380) return false;
+            for (float m = 12; m < far - 6; m += 8) { var at = Vector3.Lerp(e, top, m / far); if (Up(Mathf.RoundToInt((at.x + size / 2) / cell), Mathf.RoundToInt((at.z + size / 2) / cell)) > at.y) return false; }
+            return true;
+        });
         for (float wz = -size / 2 + 40; wz < size / 2 - 40; wz += 4)
             for (float wx = -size / 2 + 40; wx < size / 2 - 40; wx += 4)
             {
@@ -288,13 +298,18 @@ public static class GroundBuilder
                 float Stones(float up) { var at = rise / slope * (up / cell); return strewn[Mathf.RoundToInt((z + at.y) / (n - 1) * (res - 1)), Mathf.RoundToInt((x + at.x) / (n - 1) * (res - 1))]; }
                 float here = Stones(0), above = Stones(12);
                 bool foot = above > 0.4f && Stones(-9) < 0.45f;
-                if (Any(0, 1) > (foot ? 0.85f : here > 0.6f ? 0.1f : above > 0.05f && here < 0.3f && Stones(25) > 0.4f ? 0.08f : 0)) continue;
-                float big = foot ? 0.3f + Mathf.Pow(Any(0, 1), 2) * 1.1f : 0.2f + Mathf.Pow(Any(0, 1), 2.5f) * 0.7f; // the models are three metres long
-                stands.Add(new TreeInstance { position = new Vector3((x + Any(-2, 2)) / (n - 1), 0, (z + Any(-2, 2)) / (n - 1)), prototypeIndex = 5 + dice.Next(13), rotation = Any(0, 6.28f), widthScale = big, heightScale = big * Any(0.8f, 1.1f), color = Color.white, lightmapColor = new Color32(255, 255, 255, Trees.Block) });
-                blocks++;
+                bool edge = !foot && here is > 0.2f and < 0.7f;
+                if (Any(0, 1) > (foot ? 0.85f : edge ? 0.45f : here > 0.6f ? 0.1f : above > 0.05f && here < 0.3f && Stones(25) > 0.4f ? 0.08f : 0)) continue;
+                float big = edge ? 0.18f + Mathf.Pow(Any(0, 1), 2) * 0.35f : foot ? 0.3f + Mathf.Pow(Any(0, 1), 2) * 1.1f : 0.2f + Mathf.Pow(Any(0, 1), 2.5f) * 0.7f; // the models are three metres long
+                if (!Shown(new Vector3(wx, Up(x, z) + big, wz))) continue;
+                found.Add((foot, Any(0, 1), new TreeInstance { position = new Vector3((x + Any(-2, 2)) / (n - 1), 0, (z + Any(-2, 2)) / (n - 1)), prototypeIndex = 5 + dice.Next(13), rotation = Any(0, 6.28f), widthScale = big, heightScale = big * Any(0.8f, 1.1f), color = Color.white, lightmapColor = new Color32(255, 255, 255, Trees.Block) }));
             }
+        const int Most = 3322; // as many as before
+        found.Sort((a, b) => a.foot != b.foot ? b.foot.CompareTo(a.foot) : a.die.CompareTo(b.die));
+        int all = found.Count, blocks = Mathf.Min(Most, all);
+        for (int i = 0; i < blocks; i++) stands.Add(found[i].stone);
         data.SetTreeInstances(stands.ToArray(), true);
-        Debug.Log($"GROUND {blocks} blocks along the feet of the fans");
+        Debug.Log($"GROUND {blocks} of {all} blocks along the feet of the fans");
     }
 
     /// How deep the stones lie, in metres, that have come down from steep rock. Each takes the steepest way over those before it and stays where nothing drops as steeply as they can lie:

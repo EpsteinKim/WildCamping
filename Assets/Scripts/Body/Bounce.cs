@@ -106,6 +106,7 @@ public class Bounce : MonoBehaviour
         beside = reds * (1 - Before(fire ? fire.glow.transform.position : default));
         AtHearth = reds -= beside;
         float bears = Bears(day, glow.g, beside);
+        Held = bears;
         // Only the fish in the hands bears less: one in the brook has to be found. Within a second, or it would flash as it comes to hand and as it goes.
         var fishNow = angler.Sim != null ? angler.Caught : null; // the camp's checks never wake the angler
         if (caught != fishNow) (caught, taken) = (fishNow, 0);
@@ -150,6 +151,9 @@ public class Bounce : MonoBehaviour
         }
         foreach (var r in props) if (r) Give(r, light);
     }
+
+    /// What a thing held before the eye keeps of the light of sun and fire, as the gear in the hands does (Bears): Camper's roast fish takes it while it is eaten.
+    public static float Held { get; private set; } = 1;
 
     static bool Arms(Renderer r) => r.name is "skin" or "sleeve" or "Shoulder" or "Yoke" or "jacket";
 

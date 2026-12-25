@@ -73,7 +73,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     }
     // One valley, one stone: a little paler or darker, warmer or cooler from place to place.
     colour *= lerp(0.82, 1.18, wide.r) * lerp(float3(0.96, 1, 1.05), float3(1.06, 1, 0.92), saturate(near.r * 2 - 0.5));
-    if (stream) colour *= input.color.r * 2 * (input.color.g > 0.1 ? 2 - ByDay() : 1); // the pale ones show the way by night; as pale by day they lay there like paper
+    if (stream) colour *= input.color.r * 2 * (input.color.g > 0.1 ? 1.5 - 0.5 * ByDay() : 1); // the pale ones show the way by night; as pale by day they lay there like paper
 
     float over = p.y - StillAt(p.xz);
     float wet = smoothstep(0.3, 0.1, over + (near.b - 0.5) * 0.25), under = smoothstep(0, 0.35, -over), stain = smoothstep(0.75, 0.3, over + (near.g - 0.5) * 0.5), dry = smoothstep(0.5, 1.2, over);
@@ -155,7 +155,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Shade(among, surfaceData);
     // The light of the sky was already taken up with the scan's own normal; take it again with the one above.
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
-    if (input.color.g < 0.1 || input.color.g > 0.5) builtinData.bakeDiffuseLighting *= OpenNight(hearth ? 0.6 : 0.9 * (1 - among)); // among grass and trees Shade has taken it already; the pale ones by the paths keep it. Those of the hearth lie in open gravel and take its number (Ground.hlsl)
+    builtinData.bakeDiffuseLighting *= OpenNight(hearth ? 0.6 : stream && input.color.g > 0.1 ? 0.35 : 0.9 * (1 - among)); // among grass and trees Shade has taken it already; the pale ones by the paths keep as much as the path does: with all of it they were lamps. Those of the hearth lie in open gravel, sooty: a little less is taken than from it (Ground.hlsl)
     // Without a sun (evening, cloud) nothing round it shines, and it lies as dark as the scree does then (Ground.hlsl): pale and pink, it seemed lit by a lamp of its own.
     if (input.color.g > 0.1) builtinData.bakeDiffuseLighting *= lerp(1, lerp(0.6, 1, _LightNet), ByDay());
     // The mountains round the valley hide the low sky, where a dawn glows brightest. HDRP lights a stone as on a plain: its east side shone long before sunrise.

@@ -303,6 +303,8 @@ public static class GrillCheck
                 image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
                 File.WriteAllBytes($"{folder}/{(int)hour:00}{(int)(hour % 1 * 60):00}-{name}.jpg", image.EncodeToJPG(90));
                 CampLifeCheck.Flank($"{(int)hour:00}-{name}", image, cam);
+                foreach (var shownFish in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+                    if (shownFish.name == "Fish on the stick" && shownFish.enabled) { var b = new MaterialPropertyBlock(); shownFish.GetPropertyBlock(b); Debug.Log($"GRILL BLOCK {name}: left {b.GetVector("_Left")}, right {b.GetVector("_Right")}, eaten {b.GetVector("_Eaten")}, shader {shownFish.sharedMaterial.shader.name}, keywords {string.Join(" ", shownFish.sharedMaterial.shaderKeywords)}"); }
                 if (fire.cook) Debug.Log($"GRILL CONE {name}: on {fire.cook.enabled}, {fire.cook.intensity:0.0} cd, {fire.cook.type}, {fire.cook.transform.position - eye.position} from the eye");
                 RenderTexture.active = null;
                 cam.targetTexture = null;

@@ -56,12 +56,16 @@ public class FishBend
         Set(fish, block);
     }
 
+    // The fish's own block as Paint left it, the bend added: the caller's block may since hold the bones' values (_Eaten.w 1), and set on the
+    // fish it drew the whole fish as bones, a white bar before the eye while it was eaten.
+    readonly MaterialPropertyBlock own = new();
     void Set(Renderer fish, MaterialPropertyBlock block)
     {
-        block.SetVector(BendId, new Vector4(shownDroop.x, shownDroop.y, shownDroop.z, shownThin));
-        block.SetVector(CurlId, shownCurl);
-        block.SetVector(HeadId, shownHead);
-        fish.SetPropertyBlock(block);
+        fish.GetPropertyBlock(own);
+        own.SetVector(BendId, new Vector4(shownDroop.x, shownDroop.y, shownDroop.z, shownThin));
+        own.SetVector(CurlId, shownCurl);
+        own.SetVector(HeadId, shownHead);
+        fish.SetPropertyBlock(own);
     }
 
     /// Steam off a roasting fish: thin threads off the whole length of its upper side, small at birth and rising, not a ball of cotton wool

@@ -118,7 +118,11 @@ public class Lantern : Chore
         Vector3 at = beam.transform.position, own = flame.transform.position;
         Shader.SetGlobalVector(LanternId, new Vector4(at.x, at.y, at.z, beam.enabled ? beam.intensity : 0));
         Shader.SetGlobalVector(FlameId, new Vector4(own.x, own.y, own.z, !flame.enabled ? 0 : Low ? 0.4f : 1));
+        if (flame.enabled && eye) flame.transform.GetChild(0).rotation = Upright(own - eye.position);
     }
+
+    /// The flame is a sheet: it stands upright and faces the eye.
+    public static Quaternion Upright(Vector3 look) => Quaternion.LookRotation(Vector3.ProjectOnPlane(look, Vector3.up) + Vector3.forward * 1e-4f);
 
     Quaternion Level => Quaternion.Euler(0, transform.eulerAngles.y, 0);
 

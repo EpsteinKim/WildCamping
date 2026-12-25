@@ -44,6 +44,23 @@ public static class CampLifeBuilder
         (matches.box, matches.match) = (One("matchbox"), One("match"));
         foreach (var r in matches.match.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off; // 2 mm
 
+        var (sheet, look) = Tongue();
+        var flame = new GameObject("Match flame", typeof(MeshFilter), typeof(MeshRenderer));
+        flame.transform.SetParent(matches.match, false);
+        flame.GetComponent<MeshFilter>().sharedMesh = sheet;
+        var shown = flame.GetComponent<MeshRenderer>();
+        (shown.sharedMaterial, shown.shadowCastingMode) = (look, ShadowCastingMode.Off);
+        matches.flame = flame.transform;
+        matches.glow = CampBuilder.CookLight(flame.transform);
+        matches.glow.name = "Match light";
+        matches.glow.transform.localPosition = new Vector3(0, 0.6f, 0);
+        matches.glow.enabled = true;
+        flame.SetActive(false);
+    }
+
+    /// The small flame of a match and of the lantern: an upright sheet, its lower edge at 0, that its owner turns to the eye.
+    internal static (Mesh sheet, Material look) Tongue()
+    {
         const string path = "Assets/World/camp_matchflame.mat";
         var look = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (!look) AssetDatabase.CreateAsset(look = new Material(Shader.Find("HDRP/Unlit")), path);
@@ -64,17 +81,7 @@ public static class CampLifeBuilder
             sheet.RecalculateBounds();
             AssetDatabase.CreateAsset(sheet, "Assets/World/camp_matchflame.asset");
         }
-        var flame = new GameObject("Match flame", typeof(MeshFilter), typeof(MeshRenderer));
-        flame.transform.SetParent(matches.match, false);
-        flame.GetComponent<MeshFilter>().sharedMesh = sheet;
-        var shown = flame.GetComponent<MeshRenderer>();
-        (shown.sharedMaterial, shown.shadowCastingMode) = (look, ShadowCastingMode.Off);
-        matches.flame = flame.transform;
-        matches.glow = CampBuilder.CookLight(flame.transform);
-        matches.glow.name = "Match light";
-        matches.glow.transform.localPosition = new Vector3(0, 0.6f, 0);
-        matches.glow.enabled = true;
-        flame.SetActive(false);
+        return (sheet, look);
     }
 
     /// Six rounds as somebody tipped them there: three and two, their ends not flush, and one that rolled away. Stacked three, two, one and all flush they looked like tins in a shop.

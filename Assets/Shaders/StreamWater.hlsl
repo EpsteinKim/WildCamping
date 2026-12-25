@@ -122,13 +122,15 @@ void Thrown(FragInputs input, float3 V, PositionInputs posInput, inout SurfaceDa
         float left = fmod(_Brook.y, 64) - t; // when this water went over the lip
         torn = max(smoothstep(-0.02, 0.22, t), springs);
         x += torn * t * (0.05 * sin(left * 9 + x * 5 + id) + 0.02 * sin(left * 23 - x * 9 + id * 3));
-        float4 water = SAMPLE_TEXTURE2D(_FallWater, sampler_StreamNoise, float2(x / 0.6 + id * 0.37, left * lerp(1.25, 2.5, springs))); // z: the share of it that holds less water, w: drops
+        float4 water = SAMPLE_TEXTURE2D(_FallWater, sampler_StreamNoise, float2(x / 0.6 + id * 0.37, left * lerp(0.75, 2.5, springs))); // z: the share of it that holds less water, w: drops
         float lump = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 1.9 + id * 0.61, left * 1.5)).z;
         float edge = smoothstep(0, lerp(0.15, 0.75, torn), 1 - abs(e) + (lump - 0.5) * torn);
-        float much = saturate(input.color.g * lerp(1, 0.5 + lump, torn)) * edge * lerp(0.85, 1.1, saturate(_Brook.x - 0.5)) * smoothstep(0, 0.6, input.color.a), over = water.z - 1 + much;
+        float ropes = lerp(1, smoothstep(0.28, 0.62, SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 0.8 + id * 0.23, t * 0.35 + id * 0.7)).z) * 1.15 + 0.1, smoothstep(0, 0.3, t)); // it draws together into ropes: evenly spread it was a curtain
+        float much = saturate(input.color.g * ropes * lerp(1, 0.5 + lump, torn)) * edge * lerp(0.85, 1.1, saturate(_Brook.x - 0.5)) * smoothstep(0, 0.6, input.color.a), over = water.z - 1 + much;
         full = saturate(over / max(much, 0.05)); a = smoothstep(0, lerp(0.12, 0.45, torn), over);
         float drops = smoothstep(0.45, 0.8, water.w) * torn * edge;
         a = max(a, drops * saturate(much * 2)) * lerp(0.1, 1, torn);
+        a = max(a, 0.4 * smoothstep(0.35, 0.9, much) * torn * smoothstep(0.1, 0.9, edge)); // between the strands a thin veil: strands alone were a comb
         // What springs up is drops, and thick only at its foot: as a sheet it stood there like torn paper.
         a = lerp(a, max(drops, a * 0.8 * smoothstep(0.1, 0, t)) * smoothstep(0.34, 0.12, t), springs);
         full = saturate(0.1 + 0.75 * full + 0.5 * (lump - 0.5) + springs);
@@ -322,7 +324,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     white += pool ? 0 : input.color.b * 0.85; // flecks gather where quick water runs beside slow, and there the trout lie
 #endif
 #ifndef WARM
-    if (!pool) white = saturate((white - 0.16) * 1.19); // what hardly breaks makes no foam: on a glide its peaks were white scraps without a cause
+    // In the rain drops break up the last bubbles on quiet water: what drifted there looked like shadows of trees that wandered.
+    if (!pool) white = saturate((white - lerp(0.16, 0.42, _Brook.w * smoothstep(1.3, 0.5, speed))) * 1.19); // what hardly breaks makes no foam: on a glide its peaks were white scraps without a cause
 #endif
     float foam = 0, thick = 0, drops = 0;
     float3 lumps = normal;

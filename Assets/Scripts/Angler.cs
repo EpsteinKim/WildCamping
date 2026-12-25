@@ -252,6 +252,10 @@ public partial class Angler : MonoBehaviour
         line.shadowCastingMode = ShadowCastingMode.Off;
         line.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion; // its mesh is new every frame and knows no earlier place: blurred by that, it became a band
         line.numCapVertices = 0;
+        // The fly line's leader, two metres and more of clear nylon from the line's end to the fly: drawn as the mono line is, a glint, not as
+        // the end of the yellow line (Widen hands it the last pieces).
+        leaderLine = new GameObject("Leader").AddComponent<LineRenderer>();
+        (leaderLine.sharedMaterial, leaderLine.shadowCastingMode, leaderLine.motionVectorGenerationMode, leaderLine.numCornerVertices, leaderLine.enabled) = (lineSkin, ShadowCastingMode.Off, MotionVectorGenerationMode.ForceNoMotion, 1, false);
         MakeTackle();
         lastTip = tip = PoseRod(0);
         NewRig();
@@ -676,6 +680,18 @@ public partial class Angler : MonoBehaviour
     /// Mono a pixel and a quarter and no less than 0.25 mm; the fly line two pixels and the leader one and a half, as ShowFly had them.
     void Widen()
     {
+        bool leads = Way == Tackle.Fly && line && line.enabled && line.gameObject.activeInHierarchy && line.positionCount > 48;
+        if (leaderLine && leaderLine.enabled != leads) leaderLine.enabled = leads;
+        if (leads)
+        {
+            // The last pieces, the leader's (FlyLine.LeaderPieces, drawn four points a piece), go over to the leader; the line ends round there.
+            int count = line.positionCount, from = count - 1 - FlyLine.LeaderPieces * 4;
+            leaderLine.positionCount = count - from;
+            for (int i = from; i < count; i++) leaderLine.SetPosition(i - from, line.GetPosition(i));
+            line.positionCount = from + 1;
+            leaderLine.widthMultiplier = Mathf.Max(0.0003f, Vector3.Distance(eye.position, line.GetPosition(from)) * Pixel(Lens) * 0.9f);
+        }
+        line.numCapVertices = leads ? 3 : 0; // cut off square where it ended, it looked like no line
         if (!line || !line.gameObject.activeInHierarchy || line.positionCount < 2) return;
         int n = line.positionCount;
         if (linePoints.Length < n) linePoints = new Vector3[Mathf.NextPowerOfTwo(n)];
@@ -696,7 +712,7 @@ public partial class Angler : MonoBehaviour
             // A WF5 line is a millimetre thick: so near by, and further off never under a pixel and a half of the screen, the leader a pixel, so that
             // it stays seen and does not fall into dashes on the 67 % picture. At three pixels at the least it was a yellow rope with knots before
             // the eye (Logs/tackle-edit/05-rods-brooktake).
-            float width = fly ? Mathf.Max(0.001f, away * pixel * (i < 0.8f * n ? 1.5f : 1)) / Mathf.Max(0.2f, line.widthMultiplier) : Mathf.Max(0.00025f, away * pixel * 1.25f);
+            float width = fly ? Mathf.Max(0.0012f, away * pixel * 1.5f) / Mathf.Max(0.2f, line.widthMultiplier) : Mathf.Max(0.00025f, away * pixel * 1.25f);
             lineKeys[k++] = new Keyframe(t, width, 0, 0);
             last = t;
         }
@@ -706,6 +722,7 @@ public partial class Angler : MonoBehaviour
         line.widthCurve = lineCurve;
         line.widthMultiplier = fly ? line.widthMultiplier : 1;
     }
+    LineRenderer leaderLine;
     Vector3[] linePoints = new Vector3[64];
     readonly Keyframe[] lineKeys = new Keyframe[32];
     Keyframe[] lineCurveKeys = new Keyframe[0];
@@ -1188,7 +1205,7 @@ public partial class Angler : MonoBehaviour
         // The pale wing of the dry fly is what is seen of it far out: it gives back the sky's light, as white hackle does.
         if (wingLook) { wingLook.SetColor("_EmissiveColor", new Color(0.9f, 0.9f, 0.88f) * Mathf.Lerp(0.02f, 0.35f, day)); }
         // The yarn gives back what sky there is, a little more at dusk than the water does, so it is found there too.
-        if (postLook) postLook.SetColor("_EmissiveColor", PostColour * Mathf.Lerp(0.12f, 0.45f, day));
+        if (postLook) postLook.SetColor("_EmissiveColor", PostColour * Mathf.Lerp(0.04f, 0.3f, day));
         // With the sun, as the fly line: high, the sky's light along it; low, at 19:30, hardly any, or it stood out as a white glowing wire before
         // the pale pebbles (4986457a, 19:30).
         float sunUp = life && life.Sunward != Vector3.zero ? Mathf.Clamp01(life.Sunward.y / 0.4f) : 0;

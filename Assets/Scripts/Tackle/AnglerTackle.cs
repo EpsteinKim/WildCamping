@@ -371,7 +371,7 @@ public partial class Angler
             postLook.SetFloat("_EmissiveExposureWeight", 0);
             for (int i = 0; i < flyLooks.Length - 1; i++)
             {
-                var post = Shape(PrimitiveType.Cylinder, postLook, flyLooks[i], new Vector3(0, 0.0065f, 0.001f), new Vector3(0.0035f, 0.0045f, 0.0035f), 0);
+                var post = Shape(PrimitiveType.Cylinder, postLook, flyLooks[i], new Vector3(0, 0.0055f, 0.001f), new Vector3(0.0028f, 0.0033f, 0.0028f), 0); // a small tuft, not a column
                 post.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
             // Each its own copy of the paint, which flashes in the sun (Glint) in its own colours: the spoon's metal white and gold, the minnow's flank paler, less than the spoon.
@@ -1256,7 +1256,8 @@ public partial class Angler
         if (Mathf.Abs(lit - flyLit) > 0.01f)
         {
             flyLit = lit;
-            foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.06f, 0.55f, lit));
+            // Matt and as dark at dusk as all else: only what the sky gives, no glow of its own (at 0.06 to 0.55 it glowed in the dusk as if lit from inside).
+            foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0, 0.12f, lit));
             // Dyed pale, it still stood out at 19:30 as the brightest thing about: darker with the light, as the pale pebbles are.
             foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_BaseColor", lineYellow * Mathf.Lerp(0.75f, 1, Mathf.Sqrt(sunUp))); // at 0.4 and no light of its own it was gone at 19:30
         }
@@ -1291,7 +1292,7 @@ public partial class Angler
 
     readonly Vector3[] drawn = new Vector3[FlyLine.Room];
     float flyLit = -1; // the light the fly line was last given
-    static readonly Color lineYellow = new(0.95f, 0.95f, 0.3f);
+    static readonly Color lineYellow = new(0.84f, 0.84f, 0.62f); // pale cream-olive, as WF floating lines are; at (0.95, 0.95, 0.3) it was a yellow rope
 
 
     /// Under the rod hand's forefinger, where the line is held against the cork: the finger's middle joint, a little towards the blank. Where
@@ -1531,7 +1532,7 @@ public partial class Angler
     Material[] glints = new Material[0], flanks = new Material[0];
     Material wingLook; // the dry fly's pale wing, which gives back the sky's light by day (Glow)
     Material postLook; // the dry fly's post of bright yarn, standing up out of the film (Glow)
-    static readonly Color PostColour = new(1, 0.62f, 0.42f); // hi-vis salmon: white is lost in the glare of the water, orange in its shade
+    static readonly Color PostColour = new(0.97f, 0.9f, 0.8f); // pale cream yarn: a pale speck on the water from 9 m
     float glinted, lureWakeIn;
 
     /// The blade meeting the sun (or the moon) at the eye: a short bright flash at each beat it turns through, irregular as the spoon is curved,

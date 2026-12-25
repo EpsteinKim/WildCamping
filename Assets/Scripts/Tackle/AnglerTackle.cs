@@ -192,11 +192,33 @@ public partial class Angler
             var hand = place.position + place.forward * Slip;
             to = Vector3.ClampMagnitude(transform.InverseTransformPoint(hand + Flat(transform.position - hand).normalized * 0.4f + Vector3.up * 0.55f) - Vector3.up * Camper.Standing, 0.95f) * Settled;
         }
-        if (to == Vector3.zero && bent == Vector3.zero) return;
+        bool leant = Leaning(Mathf.Min(dt, 0.033f));
+        if (to == Vector3.zero && bent == Vector3.zero && !leant) return;
         bent = to == Vector3.zero ? Vector3.MoveTowards(bent, to, dt * 1.3f) : Vector3.MoveTowards(bent, to, dt * 2.5f);
-        if (!Elsewhere && !Kneeling && !Rower.Under) eye.localPosition = Vector3.up * Camper.Standing + bent;
+        if (!Elsewhere && !Kneeling && !Rower.Under) eye.localPosition = Vector3.up * Camper.Standing + bent + leans;
     }
-    Vector3 bent;
+    Vector3 bent, leans, leanSpeed;
+    float nodded;
+
+    /// The body's weight behind the arm: back with the rod, forward with the throw, back again at a strike, and over within the second. Never to the side, and none with the
+    /// head's movement turned off in the settings. The nod waits for the lure to be gone: it must not turn the throw. Whether the eye has to be put.
+    bool Leaning(float dt)
+    {
+        bool throws = Way != Tackle.Fly && load <= 0 && (throwIn > 0 || thrown) && Followed < 0.5f;
+        var want = Elsewhere || Kneeling || Rower.Under ? Vector3.zero
+            : load > 0 && Way != Tackle.Fly ? new Vector3(0, 0.008f, -0.013f) * Mathf.SmoothStep(0, 1, load / 0.4f)
+            : throws ? new Vector3(0, -0.012f, 0.027f)
+            : clock - struckAt < 0.35f ? new Vector3(0, 0.003f, -0.017f) : Vector3.zero;
+        want *= Settings.HeadMovement;
+        bool was = leans != Vector3.zero;
+        leanSpeed += ((want - leans) * 144 - leanSpeed * 24) * dt;
+        leans += leanSpeed * dt;
+        if (want == Vector3.zero && leans.sqrMagnitude < 1e-8f) leans = leanSpeed = Vector3.zero;
+        float nod = Mathf.Lerp(nodded, throws && throwIn <= 0 ? 0.5f * Settings.HeadMovement : 0, 1 - Mathf.Exp(-9 * dt));
+        if (walker) walker.Pitch += nod - nodded;
+        nodded = nod;
+        return was || leans != Vector3.zero;
+    }
 
     // --- another lure, fly or float on the end of the line, as the left hand sees to it. Only seen: the rig itself changes when it always did.
     const float FitSwap = 0.55f, FitDone = 1.05f;
@@ -386,7 +408,7 @@ public partial class Angler
             }
             (glints, flanks) = (Own("spoon", spoon), Own("minnow", minnowLure));
             looks["cord"] = netCord = cordSkin ? Paint(cordSkin, NetCordDry, 0.15f) : Paint(whiteSkin, NetCordDry, 0.15f); // green-grey nylon, dark when wet
-            looks["netrim"] = netRim = Paint(rodSkin, new Color(0.62f, 0.63f, 0.62f), 0.55f, 0.9f); // bare aluminium
+            looks["netrim"] = netRim = Paint(whiteSkin, new Color(0.62f, 0.63f, 0.62f), 0.55f, 0.9f); // bare aluminium; the rod's own skin is drawn after the water (MirrorBuilder), and what of the hoop is under it was gone
             net = Piece("net", new GameObject("Landing net").transform, looks).parent;
             netBag = Piece("netbag", net, looks);
             net.gameObject.SetActive(false);

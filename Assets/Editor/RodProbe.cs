@@ -1604,7 +1604,19 @@ public static partial class TackleCheck
             var at = line.Fly - player.transform.position;
             angler.Hold = false;
             float back = 0;
-            for (int i = 0; i < 480 && !line.Wet; i++) { Step(); back = Mathf.Min(back, Vector3.Dot(line.Fly - player.transform.position, way)); }
+            string trace = "";
+            for (int i = 0; i < 480 && !line.Wet; i++)
+            {
+                Step(); back = Mathf.Min(back, Vector3.Dot(line.Fly - player.transform.position, way));
+                // Late, every 0.1 s: where the fly is along the cast and over the ground, and the line's state.
+                if (when < -1 && i % 6 == 0 && i < 150)
+                {
+                    var pts = line.Points; int lying = 0;
+                    for (int k = 0; k < line.Count; k++) if (pts[k].y < line.Ground[k] + 0.02f) lying++;
+                    trace += $"\n    {i / 60f:0.0}s fly {Vector3.Dot(line.Fly - player.transform.position, way):0.0} m, {line.Fly.y - line.Ground[0]:0.00} up, {lying}/{line.Count} down, casting {line.Casting} back {line.Back} loaded {line.Loaded:0.00} heading {Of<Vector3>(line, "heading")}";
+                }
+            }
+            log.Append(trace);
             var lands = line.Fly - player.transform.position;
             log.Append($"\n  {(when > 0 ? $"{when:0.00} s into the back stroke" : $"{-when:0.0} s after the line lay straight behind")} ({held:0.00} s): the fly {Vector3.Dot(at, way):0.0} m along the cast, comes down {Vector3.Dot(lands, way):0.0} m out, at most {-back:0.0} m behind, the line {line.Length:0.0} m, said \"{angler.Note}\"");
             angler.Hold = false;

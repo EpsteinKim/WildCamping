@@ -958,7 +958,7 @@ public static partial class WalkCheck
             }
             Play(1.1f); Step($"calm {calm:0.00}"); Shot($"q-{calm * 3:0}");
         }
-        Rings.Calm = 0; Close();
+        Rings.Calm = 2 / 3f; Close();
     }
 
     /// The second evening, with the hearth burnt down and a fish in the bag: whether one learns where wood lies, and the hands at the log, the match and the glow from the player's side. Tools/unity.sh WalkCheck.SecondEvening "WALKED".

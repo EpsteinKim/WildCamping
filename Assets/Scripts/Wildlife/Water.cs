@@ -15,8 +15,8 @@ public class Rings : Creature
     readonly Vector4[] lake = new Vector4[8];
     readonly float[] lakeForce = new float[8];
     int lakeMany;
-    /// How much of that broad wave a ring far off has on calm water too, 0 to 1.
-    public static float Calm;
+    /// How much of that broad wave a ring far off has on calm water too, 0 to 1: at a third one of two 25 m off at dusk was found, at two thirds both (WalkCheck.DuskRing).
+    public static float Calm = 2 / 3f;
     static readonly int RunningId = Shader.PropertyToID("_RiseRings"), RunningForceId = Shader.PropertyToID("_RiseForce"),
         LakeId = Shader.PropertyToID("_LakeRings"), LakeForceId = Shader.PropertyToID("_LakeForce"), LakeManyId = Shader.PropertyToID("_LakeMany");
     ParticleSystem spray, foam;

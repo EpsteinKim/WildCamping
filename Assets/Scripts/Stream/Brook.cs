@@ -429,14 +429,17 @@ public static class Brook
     /// Height of the stream's water at a place, or NaN where there is none.
     public static float Level(Vector3 p) => Wet(p, out _) ? surface : float.NaN;
 
-    static float surface;
+    /// How far Top lies below the level its places were laid by. What bites where goes by that one: with the drawn water alone, riffles of 0.40 to 0.45 m had no fish any more.
+    public static float Dip(Vector3 p) => Wet(p, out _) ? dip : 0;
+
+    static float surface, dip;
 
     public static bool InPool(Vector3 p) => Mathf.Abs(p.y - Floor) < 4 && Out(Local(new Vector2(p.x, p.z))) < 0;
 
     /// Whether there is stream water at a place on the map, with its current in m/s. `Level` is the height of that water.
     static bool Wet(Vector3 p, out Vector3 current)
     {
-        current = default;
+        (current, dip) = (default, 0);
         if (Basins.Level(p) is var warm && !float.IsNaN(warm)) { surface = warm; return true; } // the hot spring up the mountain, still water
         var at = new Vector2(p.x, p.z);
         if (!Near(at)) return false;
@@ -453,7 +456,7 @@ public static class Brook
         bool above = local.y < LipOut && p.y > Lip - 2;
         Closest(above ? Up : Down, at, out var k, out float away);
         if (away > k.half || Mathf.Abs(p.y - k.level) > 2.5f) return false;
-        surface = Top(k);
+        (surface, dip) = (Top(k), k.level - Top(k));
         float share = 1 - away / k.half;
         current = new Vector3(k.along.x, 0, k.along.y) * (k.speed * Mathf.Sqrt(share));
         return true;

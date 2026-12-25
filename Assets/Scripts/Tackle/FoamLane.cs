@@ -8,7 +8,7 @@ public class FoamLane : MonoBehaviour
     public Vector3[] line;
     static FoamLane here;
     Material skin;
-    float shown = -1;
+    float shown = -1, dimmed = 1;
 
     // Where hands, legs, a hull or a fish are in it, the scum is pushed aside, and closes again slowly behind them.
     // A row's picture slides off its strip, whose edges are clear: no shader of its own, and the rest of the lane stays.
@@ -58,12 +58,13 @@ public class FoamLane : MonoBehaviour
     public void Tick(float dt)
     {
         // It thickens as the wind holds and thins when it drops; and it creeps along the shore.
-        float want = Blow;
-        if (Mathf.Abs(want - shown) > 0.02f)
+        // By night it takes no more of the raised light of the sky than the pebbles beside it (OpenNight, SkyShare.hlsl): it was the whitest thing on the shore at new moon.
+        float want = Blow, dim = Mathf.Clamp(2.2f / Day.Raise, 0.24f, 1);
+        if (Mathf.Abs(want - shown) > 0.02f || Mathf.Abs(dim - dimmed) > 0.01f)
         {
             shown = Mathf.MoveTowards(shown < 0 ? want : shown, want, dt * 0.05f);
-            var c = skin.GetColor("_BaseColor");
-            skin.SetColor("_BaseColor", new Color(c.r, c.g, c.b, 0.6f * shown));
+            dimmed = dim;
+            skin.SetColor("_BaseColor", new Color(dim, dim, dim, 0.6f * shown));
         }
         skin.SetTextureOffset("_BaseColorMap", new Vector2(Time.time * 0.004f, 0));
         if (angler) Part(dt);

@@ -39,7 +39,7 @@ public class Flask : Chore
         base.Begin(owner);
         block = new MaterialPropertyBlock();
         onFlask = new HandHold(flask, new Vector3(0, 0.13f, 0), Vector3.up, Vector3.right, 0.05f);
-        onCup = new HandHold(cup, new Vector3(0, -0.012f, 0), Vector3.up, Vector3.left, 0.037f, 0.03f); // the forefinger just under the rim, the little one under the bottom
+        onCup = new HandHold(cup, new Vector3(0, -0.012f, 0), new Vector3(0, 0.98f, -0.17f), new Vector3(-0.87f, 0, 0.5f), 0.037f, 0.03f); // the forefinger just under the rim, the little one under the bottom; from the side where the elbow is, so that the thumb lies across the near face and the knuckles look at the fire
         foreach (var t in new[] { flask, cup, stream, tea.transform }) t.gameObject.SetActive(false);
     }
 
@@ -91,7 +91,9 @@ public class Flask : Chore
         bool away = act == Act.Away;
         float pour = act == Act.Pour ? Ease(0.7f, 1.15f, t) * (1 - Ease(1.9f, 2.3f, t)) : 0, drink = act == Act.Sip ? Ease(0, 0.55f, t) * (1 - Ease(1.1f, 1.6f, t)) : 0;
         // Poured into, the cup is held low and to the left, clear of both hands, so that the stream is seen to fall into it.
-        var rest = Vector3.Lerp(new Vector3(-0.07f, -0.2f, 0.36f), new Vector3(-0.14f, -0.27f, 0.4f), act == Act.Pour ? 1 - Ease(2.1f, 2.9f, t) : 0);
+        // Between sips it is held where one still sees it: out before a level look, down before the chest as one looks into the fire; kept out, it hung over the flames on a stretched arm.
+        var chest = Vector3.Lerp(new Vector3(-0.1f, -0.21f, 0.38f), new Vector3(-0.12f, -0.35f, 0.3f), Mathf.InverseLerp(5, 40, Mathf.DeltaAngle(0, eye.eulerAngles.x)));
+        var rest = Vector3.Lerp(chest, new Vector3(-0.14f, -0.27f, 0.4f), act == Act.Pour ? 1 - Ease(2.1f, 2.9f, t) : 0);
         cupHeld.Hold(dt, away ? new Vector3(-0.2f, -0.7f, 0.3f) : Vector3.Lerp(rest, new Vector3(0, -0.115f, 0.21f), drink), Quaternion.Euler(-48 * drink * (1.3f - 0.3f * left), 0, 0), 1 - drink * 0.9f);
         if (act == Act.Pour)
         {

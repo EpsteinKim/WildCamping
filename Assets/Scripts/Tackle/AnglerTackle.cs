@@ -1190,7 +1190,7 @@ public partial class Angler
     float Level(Vector3 p) => Basins.Level(p) is var bath && !float.IsNaN(bath) ? bath : Brook.InPool(p) ? Brook.Floor : Brook.Level(p) is > 0.3f and var stream ? stream : last ? waterAt : Still(p);
 
     /// How soon a fish comes to what hangs there, for every rod.
-    float Hunger(Vector3 at) => Appetite.At(Kinds(), waterAt - GroundAt(at), Save.Clock()) * Appetite.Near(at, Time.time) * Pressure.Factor(at, Save.Clock()); // how soon only
+    float Hunger(Vector3 at) => Appetite.At(Kinds(), waterAt - GroundAt(at) + Brook.Dip(at), Save.Clock()) * Appetite.Near(at, Time.time) * Pressure.Factor(at, Save.Clock()); // how soon only
 
     void Drift(Vector3 at, float dt)
     {
@@ -1221,7 +1221,7 @@ public partial class Angler
             else Hint.Once("drift", "파리를 물 위에 가만히 두세요. 오른쪽 버튼을 짧게 누르면 파리가 조금 움직입니다");
         }
         lies = down;
-        if (!down || chase != null || drag > 0.35f || cast.Out < FlyLine.Least + 0.8f || waterAt - GroundAt(at) < 0.3f) return;
+        if (!down || chase != null || drag > 0.35f || cast.Out < FlyLine.Least + 0.8f || waterAt - GroundAt(at) + Brook.Dip(at) < 0.3f) return;
         // Evening and early morning are the hours of the hatch, when fish look up, on top of their being hungrier then.
         double hour = Save.Clock() % 24;
         float looking = hour is > 16.5 and < 21 or > 4.3 and < 8.5 ? 1.4f : hour is > 21 or < 4.3 ? 0.6f : 1;

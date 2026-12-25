@@ -347,13 +347,15 @@ def spinner(body, trim, rotor, spool, lip, line, knob, knob_end):
     p.append(tube('grip', [(-10.6, 0, 234.6), (-7, 0, 236.8), (0, 0, 237.6), (7, 0, 236.8), (10.6, 0, 234.6)], (3.6, 3.0), knob_end, 24, (0, 1, 0), power=3)); p.append(lathe('pip', [(236, 3.9), (240.3, 3.9), (240.8, 3.4), (240.8, 0)], lip, 32))
     clip = tube('clip', [(23.4, 0, 198.6), (24.9, 0, 199), (25.2, 0, 200.6), (24.9, 0, 202.4), (23.4, 0, 202.8)], (2.6, .55), 'steel', 12, (0, 1, 0), power=3); p.append(clip)
     made['spool'] = join('spool', p, (0, 0, 204)); made['spool']['at'] = [0, AY * .001, .204]
-    # Crank on the angler's left, about x, the arm hanging down; the round knob turns on its own pin.
-    p = [lathe('hub', [(-17, 4), (-17, 6.4), (-17.6, 7), (-21, 7), (-22, 6.4), (-23, 5.6), (-28.6, 5.4), (-29.4, 4.6), (-29.4, 0)], trim, 40, 0)]
-    q = lambda: smooth([(-25.4, 5, 0), (-25.6, 0, 0), (-27.4, -9, 1.6), (-31.4, -21, 3.6), (-34, -34, 3.2), (-34.2, -45, 1.0), (-34, -52, 0), (-34, -57, 0)], 6); p.append(cast('arm', finely(lambda: [tube('arm', q(), lambda t: (2.1 - .3 * t, 6.6 - 3.1 * math.sin(math.pi * min(1, t * 1.05)) ** .8 - .6 * t), body, 24, power=2.8), lathe('eye', [(-36, 4.6), (-35.4, 5.4), (-32.4, 5.4), (-31.8, 4.6)], body, 32, 0, (0, -52, 0))]), trim, 2600, .4, 3))
-    p.append(lathe('pin', [(-35, 3.2), (-37.5, 3.2), (-37.9, 2.6), (-42.5, 2.6)], 'steel', 24, 0, (0, -52, 0))); p += screw((-31.7, -52, 0), 0, 1, 2.2) + screw((-28.4, -5.5, .9), 0, -1, 2.4)
+    # Crank on the angler's left, about x, the arm hanging down; the round knob turns on its own pin. 52 mm long (Daiwa gives 50 for an LT2500); its knob's middle 72 mm to
+    # the side, as on a 2500 photographed head on, the spool's 46 mm for a scale (reference-rods.md): at 54 the winding hand ran into the one on the rod at the top of each turn.
+    OUT = -18
+    p = [lathe('hub', [(-17, 4), (-17, 6.4), (-17.6, 7), (-21, 7), (-22, 6.4), (-23, 5.6), (-28.6, 5.4), (-29.4, 4.6), (-29.4, 0)], body, 40, 0)]
+    q = lambda: smooth([(-25.4, 5, 0), (-26.5, 0, 0), (-32, -9, 1.6), (-41, -21, 3.6), (-49, -33, 3.2), (-52.2, -44, 1.0), (-52, -52, 0), (-52, -57, 0)], 6); p.append(cast('arm', finely(lambda: [tube('arm', q(), lambda t: (3.8 - 1.2 * t, 7 - 2.6 * math.sin(math.pi * min(1, t * 1.05)) ** .8 - .6 * t), body, 24, power=2.8), lathe('eye', [(-36, 4.6), (-35.4, 5.4), (-32.4, 5.4), (-31.8, 4.6)], body, 32, 0, (OUT, -52, 0))]), body, 2600, .4, 3))
+    p.append(lathe('pin', [(-35, 3.2), (-37.5, 3.2), (-37.9, 2.6), (-42.5, 2.6)], 'steel', 24, 0, (OUT, -52, 0))); p += screw((OUT - 31.7, -52, 0), 0, 1, 2.2) + screw((-29.6, -.5, 0), 0, -1, 2.4)
     made['crank'] = join('crank', p); made['crank']['at'] = [0, AY * .001, CZ * .001]
-    p = [lathe('knob', [(-40.2, 3), (-40.2, 5.4), (-41, 6.6), (-43, 7.7), (-47, 9.2), (-52, 10.3), (-56, 10.5), (-60.5, 9.9), (-64, 8.6), (-65.2, 7.8), (-65.2, 0)], knob, 56, 0), lathe('cap', [(-64.6, 7.7), (-65.6, 7.7), (-66.7, 6.6), (-67.2, 4), (-67.3, 0)], lip, 40, 0), lathe('band', [(-40.0, 3), (-40.0, 5.7), (-40.7, 6.5), (-41.6, 6.9), (-41.6, 3)], lip, 40, 0)]
-    made['knob'] = join('knob', p, (-54, 0, 0)); made['knob']['at'] = [-.054, -.052, 0]
+    p = [lathe('knob', [(-40.2, 3), (-40.2, 5.4), (-41, 6.6), (-43, 7.7), (-47, 9.2), (-52, 10.3), (-56, 10.5), (-60.5, 9.9), (-64, 8.6), (-65.2, 7.8), (-65.2, 0)], knob, 56, 0, (OUT, 0, 0)), lathe('cap', [(-64.6, 7.7), (-65.6, 7.7), (-66.7, 6.6), (-67.2, 4), (-67.3, 0)], lip, 40, 0, (OUT, 0, 0)), lathe('band', [(-40.0, 3), (-40.0, 5.7), (-40.7, 6.5), (-41.6, 6.9), (-41.6, 3)], lip, 40, 0, (OUT, 0, 0))]
+    made['knob'] = join('knob', p, (OUT - 54, 0, 0)); made['knob']['at'] = [(OUT - 54) * .001, -.052, 0]
     return made, {'crank': 'reel', 'knob': 'crank', 'bail': 'rotor'}, {'roller': ('bail', roller), 'wound': ('rotor', [.0116, .0179, .022]),  # where the line leaves the spool: behind the roller as the rotor turns, touching the winding
          'foot': ('', [0, -.0155, .155]), 'hold': ('', [0, 0, .152])}
 

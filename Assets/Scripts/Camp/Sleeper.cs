@@ -62,9 +62,9 @@ public class Sleeper : Chore
                 {
                     // Sits first, then leans back and looks out of the open end, over the lake to the sky.
                     transform.Rotate(0, Mathf.DeltaAngle(yaw, Mathf.Atan2(bag.position.x - lies.x, bag.position.z - lies.z) * Mathf.Rad2Deg) * (k - last), 0);
-                    walker.Pitch += (-16 - pitch) * (k - last);
+                    walker.Pitch += (-10 - pitch) * (k - last); // the opening of the tent in the middle of the view
                 }
-                else walker.Pitch += 12 * (k - last);
+                else walker.Pitch += 6 * (k - last);
                 float way = act == Act.Down ? t / long_ : 1 - t / long_;
                 var foot = new Vector3(lies.x, camper.ground.SampleHeight(lies) + camper.ground.transform.position.y, lies.z);
                 transform.position = Vector3.Lerp(stood, foot, Mathf.SmoothStep(0, 1, way * 1.1f));

@@ -89,6 +89,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // _Thickness 0 marks the cairns by the ways (PlacesBuilder; tarp, linen, cut wood and moths have 0.2 and more; Lit itself reads it only where light passes through). By night, when Day.cs raises the sky's light, they stood like snowmen two stops over the path: one is enough to find them by.
     if (abs(_Thickness - 2) < 0.1) builtinData.bakeDiffuseLighting *= Taken(0.8); // the ash: a patch of snow after sunset
     if (drinks || bedding) builtinData.bakeDiffuseLighting *= OpenNight(1); // boat, oars, ropes and poles, like the gravel they lie on: after sunset they shone white
+    // At dusk the side of the hull that faces the camp was as dark as the water behind it, and of the boat one saw a rim, like a ghost's. The pale beach before it lights what stands upright there.
+    if (boards) builtinData.bakeDiffuseLighting *= 1 + 0.7 * (1 - abs(surfaceData.normalWS.y)) * smoothstep(0.3, 0.1, _SunWay.y) * (1 - night);
 #ifdef _SWAY
     // The blanket on its rope: from dawn to dusk the sky's light is raised two- and threefold (Day.cs), and in the shade it glowed red, brighter than anything round it. OpenNight takes back only what is over 2.2; this the rest, down to noon's.
     builtinData.bakeDiffuseLighting *= OpenNight(1) * clamp(1.3 / max(_IndirectDiffuseLightingMultiplier, 0.01), 0.59, 1);

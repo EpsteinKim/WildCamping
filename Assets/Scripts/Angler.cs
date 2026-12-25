@@ -921,7 +921,7 @@ public partial class Angler : MonoBehaviour
         return fish;
     }
 
-    Spot Here(float depth) => new() { waters = Kinds(), depth = depth, hour = (float)(Save.Clock() % 24), clock = Save.Clock(), ledger = Sim != null && Sim.Ledger, spate = (Kinds() & (Waters.Stream | Waters.Fall)) != 0 ? Spate.At(Save.Clock()) : 0, rain = Weather.Now.Rain, offer = Offered, weeds = Shallows.At(Sim.FloatPosition).weeds, timber = Shallows.At(Sim.FloatPosition).timber };
+    Spot Here(float depth) => new() { waters = Kinds(), depth = depth + Brook.Dip(Sim.FloatPosition), hour = (float)(Save.Clock() % 24), clock = Save.Clock(), ledger = Sim != null && Sim.Ledger, spate = (Kinds() & (Waters.Stream | Waters.Fall)) != 0 ? Spate.At(Save.Clock()) : 0, rain = Weather.Now.Rain, offer = Offered, weeds = Shallows.At(Sim.FloatPosition).weeds, timber = Shallows.At(Sim.FloatPosition).timber };
 
     Waters Kinds()
     {

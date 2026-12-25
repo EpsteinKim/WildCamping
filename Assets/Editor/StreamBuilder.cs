@@ -430,8 +430,6 @@ public static class StreamBuilder
         finish.Clear();
         waterSkin.SetTexture("_StreamNoise", Ripples());
         waterSkin.SetTexture("_FallWater", Picture("Assets/Art/Stream/fall.png"));
-        // HDRP's mark for pixels that history must not smooth away (ExcludeFromTUAndAA, as in Fall.shader): otherwise foam leaves a row of its earlier places behind it.
-        foreach (string mark in new[] { "_StencilRef", "_StencilWriteMask" }) waterSkin.SetFloat(mark, (int)waterSkin.GetFloat(mark) | 2);
         foreach (var map in new[] { "_GroundNoise", "_GroundShape", "_GroundCrag" }) wallSkin.SetTexture(map, ground.materialTemplate.GetTexture(map));
         wallSkin.SetTexture("_Speck", AssetDatabase.LoadAssetAtPath<Texture2D>(Cover + "boulder_grain.jpg")); // imported by Forest.Boulder
         foreach (var layer in new[] { "Rock", "Cliff" })
@@ -955,7 +953,9 @@ public static class StreamBuilder
             float far = (at - j - 0.75f) * 0.5f, high = run[j].step > 0 ? run[j].step : run == Brook.Down && rows.Contains(j) ? stands[j] - after[j] : 0; // metres below where it strikes
             float torn = Mathf.Lerp(-0.12f, -0.35f, Mathf.InverseLerp(0.12f, 0.3f, high)); // what falls further is white before it lands
             if (high <= 0 || far < torn) continue;
-            float gate = Gate(run[j], j, off), reach = (0.4f + 0.9f * Noise(off * 2.1f + 13, j * 3.1f)) * Mathf.Lerp(0.3f, 1, gate);
+            // What comes through a gap of a riffle spreads below it to both sides, and behind the boulders only lees stay dark: as wide as the gap all the way it was a white ribbon on a still pond.
+            float open = run[j].step > 0 ? 0.55f * Mathf.Max(0, far) : 0;
+            float gate = Gaps(run[j], j).Max(gap => Ease(Wide(run[j], j, gap) + 0.12f + open, Wide(run[j], j, gap) - 0.06f + 0.4f * open, Mathf.Abs(off - gap)) * Share(run[j], j, gap)), reach = (0.4f + 0.9f * Noise(off * 2.1f + 13, j * 3.1f)) * Mathf.Lerp(0.3f, 1, gate);
             wave = -0.3f * Mathf.Min(high, 0.25f) * gate * Mathf.Cos(far / 0.7f * 2 * Mathf.PI) * Mathf.Exp(-Mathf.Max(0, far) / 0.5f) * Ease(-0.12f, 0.05f, far);
             reach *= 1.5f; // most of the white of a riffle lies below its steps, and thins out downstream
             return Mathf.Clamp(high / 0.18f, 0.35f, 1.1f) * Mathf.Lerp(0.3f, 1, gate) * Ease(torn, torn + 0.12f, far) * Ease(reach, reach * 0.45f, far);
@@ -1011,7 +1011,7 @@ public static class StreamBuilder
                 hump += (pools ? 0.25f : broken) * calm * (1 - 0.85f * steps) * ((chute - 0.55f) * 0.16f + (Noise(off * 3.3f + 5, k.s * 0.5f) - 0.5f) * 0.2f + (Noise(off * 2.6f, k.s * 2.4f + 17) - 0.5f) * 0.16f);
                 float around = 0, quick = Mathf.Clamp01(k.speed * 0.55f - 0.15f), waves = 0;
                 if (since < 3) waves = 0.09f * white * Mathf.Cos((since + (Noise(off * 0.9f, k.s * 0.1f + 70) - 0.5f) * 0.7f) / stands * 2 * Mathf.PI) * Mathf.Exp(-since / stands) * strike * (1 - steps);
-                waves += wave * steps;
+                waves += (wave + 0.14f * struck * (Noise(off * 3.9f + 3, k.s * 3.1f + 9) - 0.5f)) * steps; // and it boils up in lumps there
                 foreach (var (at, size, high) in near)
                 {
                     var away = p - at;

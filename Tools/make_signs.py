@@ -8,7 +8,7 @@ from kit import *
 args = sys.argv[sys.argv.index('--') + 1:]
 kit.out = os.path.abspath(args[0]); clean()
 W, H, ROW, CELL, PLAIN = 2048, 1024, 160, 2048 // 3, 64   # px, as in make_sign_pictures.py; 10 of them to a centimetre
-THICK, TALL, BEVEL, TAIL = .042, .156, .005, .08   # metres; the post's axis is TAIL from the blunt end
+THICK, TALL, BEVEL, TAIL = .042, .156, .009, .08   # metres; the post's axis is TAIL from the blunt end
 def at(x, y): return x / W, 1 - y / H
 def plain(p, under): return at(300 + p[0] * 1000 + under * 700, 4 * ROW + 32 + p[1] * 1000)
 def bump(*p): return perlin.noise(Vector(p))

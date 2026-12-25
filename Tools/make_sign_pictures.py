@@ -65,12 +65,12 @@ for i, name in enumerate(NAMES):
         faded = soft(-.1, 1.5, ring * .45 + nd.gaussian_filter(rng.standard_normal(h.shape), (1.5, 22)) * 9 + nd.gaussian_filter(rng.standard_normal(h.shape), (12, 45)) * 26)
         c = c * (1 - cut[..., None] * (1 - np.array([.06, .05, .042]) - .4 * faded[..., None]))
         c = c * (1 + .16 * (soft(4, 0, nd.distance_transform_edt(far <= .05)) * (far <= .05))[..., None])
-    # Two cracks from the ends along the grain, darker toward the end and the lower edge, where water stands.
-    for _ in range(2):
-        side, row, long = rng.integers(2), rng.uniform(.18, .85) * ROW, rng.uniform(60, 170); xs = np.arange(CELL); off = (CELL - BOARD) / 2
-        run = (xs - off) if side == 0 else (CELL - off - xs); line = row + np.cumsum(rng.normal(0, .12, CELL)); w = np.clip(1.5 * (1 - run / long), 0, 1.5)
-        gap = np.clip(1 - np.abs(np.arange(ROW)[:, None] - line) / np.maximum(w, 1e-3), 0, 1) * (w > 0); c *= 1 - .8 * gap[..., None]; h -= 3 * gap
-    v = np.arange(ROW)[:, None] / ROW; c *= (1 - .22 * soft(.8, 1, v))[..., None]
+    # Cracks from the ends along the grain, two from the blunt one and one from the tip, half a centimetre wide where they begin; darker toward the end and the lower edge, where water stands.
+    for side in (0, 0, 1):
+        row, long = rng.uniform(.18, .85) * ROW if side == 0 else rng.uniform(.42, .58) * ROW, rng.uniform(110, 240); xs = np.arange(CELL); off = (CELL - BOARD) / 2
+        run = (xs - off) if side == 0 else (CELL - off - xs); line = row + np.cumsum(rng.normal(0, .12, CELL)); w = np.clip(3.2 * (1 - run / long), 0, 3.2) * (run < long)
+        gap = np.clip(1 - np.abs(np.arange(ROW)[:, None] - line) / np.maximum(w, 1e-3), 0, 1) * (w > 0); c *= 1 - .8 * gap[..., None]; h -= 6 * gap
+    v = np.arange(ROW)[:, None] / ROW; c *= ((1 - .22 * soft(.8, .95, v)) * (1 + .35 * np.maximum(soft(.07, .02, v), soft(.93, .98, v))))[..., None]   # hands and weather have rubbed the edges pale
     colour[y:y + ROW, x:x + CELL], normal[y:y + ROW, x:x + CELL], height[y:y + ROW, x:x + CELL] = c, n, h
 
 # The last cell is blank but for the sawn top of the post in its middle, 11 cm across: rings, split from the heart, grey and nearly black toward the rim.
@@ -81,7 +81,7 @@ disc = soft(66, 63, far); top = np.array([.25, .225, .19]) * (.72 + .34 * ring)[
 cell = slice(3 * ROW, 4 * ROW), slice(2 * CELL, 3 * CELL); colour[cell] = colour[cell] * (1 - disc[..., None]) + top * disc[..., None]; normal[cell] = normal[cell] * (1 - disc[..., None]) + np.array([0, 0, 1]) * disc[..., None]; height[cell] = height[cell] * (1 - disc) + disc * (.5 * ring - 3 * split)
 iron = slice(3 * ROW + 20, 3 * ROW + 80), slice(2 * CELL + 20, 2 * CELL + 80); colour[iron] = np.array([.075, .05, .036]) * (1 + .25 * nd.gaussian_filter(rng.standard_normal((60, 60)), 2) * 4)[..., None]; normal[iron] = (0, 0, 1)   # the bolts' heads
 y = 4 * ROW
-c, n = plank(3, PLAIN, W); colour[y:y + PLAIN], normal[y:y + PLAIN] = c * .8, n   # edges, backs of cracks, ends
+c, n = plank(3, PLAIN, W); colour[y:y + PLAIN], normal[y:y + PLAIN] = c * 1.1, n   # edges, backs of cracks, ends
 y += PLAIN; tall = H - y; unit = 750   # the pole's picture is 75 cm
 c, n = small(pole, tall, unit), small(pole_n.astype(np.float32), tall, unit); reps = W // unit + 1
 c, n = np.tile(c, (1, reps, 1))[:, :W], np.tile(n, (1, reps, 1))[:, :W]

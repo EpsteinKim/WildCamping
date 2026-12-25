@@ -425,7 +425,7 @@ public static class RockScan
         void Tell(string what, params object[] with) => typeof(Stream).GetMethod(what, hidden).Invoke(stream, with);
         Tell("Start");
         Shader.SetGlobalVector("_FallWind", new Vector4(1, 0.4f));
-        float time = 40;
+        float time = 40, run = 34, flow = 0.85f, muddy = 0;
         bool drawn = false;
         // Fish standing in the brook, put there by the game's own Holding: `fish` lines below, before the first `hour`.
         Wildlife life = null;
@@ -436,7 +436,8 @@ public static class RockScan
             for (int i = 0; i < many; i++, time += 1 / 60f)
             {
                 if (life) { life.Tick(1 / 60f); life.transform.Find("Spray").GetComponent<ParticleSystem>().Simulate(1 / 60f, true, false); } // outside play mode they hang still
-                Shader.SetGlobalVector("_Brook", new Vector4(0.85f, time, time * 0.85f, 0));
+                Shader.SetGlobalVector("_Brook", new Vector4(flow, time, run += flow / 60, muddy));
+                Shader.SetGlobalVector("_RainMove", Shader.GetGlobalVector("_RainMove") + new Vector4(0, 0, 0, 1 / 60f)); // the rings of the drops
                 MirrorBuilder.Fresh();
                 cam.Render();
             }
@@ -456,6 +457,12 @@ public static class RockScan
                 typeof(Campfire).GetMethod("LightSmoke", hidden).Invoke(fire, new object[] { 0f });
                 Tell("Light", true);
                 Shader.SetGlobalFloat("_Wetness", Weather.Now.Rain > 0.05f ? 1 : 0); // as Rain, once it has rained a while
+                // As Rain and Stream: without these the brook lay in the rain without a ring, clear and low as on a dry day.
+                var sky = Weather.Now;
+                Shader.SetGlobalVector("_Rain", new Vector4(sky.Rain, sky.Puddles, sky.Drip, sky.Steam));
+                muddy = Spate.At(clock);
+                flow = 0.85f + Mathf.Max(0.7f * sky.Puddles, 0.6f * muddy) + 0.25f * sky.Rain;
+                Debug.Log($"SKY {clock}: rain {sky.Rain:0.00}, puddles {sky.Puddles:0.00}, muddy {muddy:0.00}, flow {flow:0.00}");
                 continue;
             }
             if (w[0] == "fire") { for (int i = 0; i < 3; i++) fire.Feed(Object.Instantiate(fire.logShapes[i], fire.transform.position + Vector3.up * 0.5f, Quaternion.identity).transform); fire.Light(); for (int i = 0; i < 1800; i++) fire.Tick(1 / 30f); frames = 24; continue; }
@@ -540,7 +547,7 @@ public static class RockScan
                 Debug.Log($"FISH {f.body.name} {Vector3.Distance(eye, f.at):0.0} m off, {f.doing}, seen {f.sight.seen:0.00}, in the sun {f.lit:0.00}");
                 if (w[0].Contains("take")) f.feed = 0; // it takes food now
             }
-            for (int i = 0; i < (w[0].EndsWith("strip") ? 8 : 1); i++)
+            for (int i = 0; i < (w[0].EndsWith("strip") ? 11 : 1); i++)
             {
                 if (i > 0) Draw(6);
                 RenderTexture.active = target;

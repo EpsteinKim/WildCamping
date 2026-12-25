@@ -48,11 +48,11 @@ for _ in range(6): foot = (np.roll(foot, 1) + 2 * foot + np.roll(foot, -1)) / 4
 # Its roots: which way each leaves, how far beyond the wall it runs, how high its back lies there, how much it bends. The scan has one, its earth is shaped into them.
 ROOTS = ((-2.50, .52, .11, .45), (-1.35, .30, .07, -.30), (-.20, .58, .13, .50), (.95, .36, .08, .35), (2.20, .44, .10, -.50))
 def beyond(a, far): return np.maximum(0, far - np.interp(a, (np.arange(72) + .5) / 72 * 6.2832 - np.pi, foot, period=6.2832))
-def rooted(a, far, off):  # the nearest root's height over the ground, how far beside its axis, and where that stands
+def rooted(a, far, off):  # they taper to a finger and sink slowly: cut off at once, one ended before the eye as a blunt stub. The nearest root's height over the ground, how far beside its axis, and where that stands
     top, nearest, beside, axis = np.full(np.shape(a), -9.), np.full(np.shape(a), 9.), np.zeros(np.shape(a)), np.zeros(np.shape(a))
     for c, l, back, bend in ROOTS:
-        t = off / l; ax = c + bend * t; d = ((a - ax + np.pi) % 6.2832 - np.pi) * far; wide = .095 - .042 * np.clip(t, 0, 1) + .03 * np.exp(-off / .06) + .008 * np.sin(off * 23 + c * 5)
-        z = (back * np.clip(1 - t, 0, 1) + .07 * np.exp(-off / .07) + .05) * np.clip(1 - (d / wide) ** 2, 0, 1) ** .75 - .05 - .025 * step(.2, .9, t) * (1 + np.sin(off * 19 + c * 7)) - .3 * step(.8, 1.15, t) - .3 * step(.95, 1.6, np.abs(d) / wide)
+        t = off / l; ax = c + bend * t; d = ((a - ax + np.pi) % 6.2832 - np.pi) * far; wide = .095 - .078 * np.clip(t, 0, 1) ** 1.3 + .03 * np.exp(-off / .06) + .008 * np.sin(off * 23 + c * 5)
+        z = (back * np.clip(1 - t, 0, 1) + .07 * np.exp(-off / .07) + .05) * np.clip(1 - (d / wide) ** 2, 0, 1) ** .75 - .05 - .025 * step(.2, .9, t) * (1 + np.sin(off * 19 + c * 7)) - .06 * step(.5, 1, t) - .3 * step(1, 1.35, t) - .3 * step(.95, 1.6, np.abs(d) / wide)
         near = np.abs(d) < nearest; nearest = np.where(near, np.abs(d), nearest); top = np.maximum(top, z); beside = np.where(near, d / np.maximum(far, 1e-6) * (round_ + off), beside); axis = np.where(near, ax, axis)
     return top, beside, axis
 def downwards(z, off): return z - off * (1 - step(.06, .2, z))  # down the wall, then out along the root; higher up the wall leans over, and there height and way out cancelled each other: the picture was drawn out into slanting planks
@@ -101,7 +101,7 @@ for v in b.verts:  # only what hangs together with the stem: crumbs of the scan'
     whole = max(whole, part, key=len)
 whole = set(whole); print('STUMP crumbs', len(b.verts) - len(whole)); bmesh.ops.delete(b, geom=[v for v in b.verts if v not in whole], context='VERTS')
 # Its foot, a net of its own that begins within the wall: between the roots the wall goes down aslant, the roots run out and dive (the scan's earth lies folded under sticks there)
-net_a, net_o = np.meshgrid(np.linspace(-np.pi, np.pi, 300, endpoint=False), np.r_[-.09, -.05, -.02, np.linspace(0, .6, 56)]); deep_ = net_o.clip(0); reach = np.interp(net_a, (np.arange(72) + .5) / 72 * 6.2832 - np.pi, foot, period=6.2832) + net_o
+net_a, net_o = np.meshgrid(np.linspace(-np.pi, np.pi, 300, endpoint=False), np.r_[-.09, -.05, -.02, np.linspace(0, .53, 50)]); deep_ = net_o.clip(0); reach = np.interp(net_a, (np.arange(72) + .5) / 72 * 6.2832 - np.pi, foot, period=6.2832) + net_o
 top, *_ = rooted(net_a, reach, deep_); net_z = np.maximum(.07 * np.exp(-deep_ / .03) - .02 - .4 * step(.0, .15, deep_), top) - .5 * np.maximum(0, -net_o); net_x, net_y = reach * np.cos(net_a), reach * np.sin(net_a)
 gu, gv = thread(net_x, net_y, net_z); net_z = net_z - .016 * step(.2, .8, 1 - look(grain, gu, gv)) * step(-.03, .05, net_z) + .006 * waves(deep_ * 45, 31, 1, 5)
 shade, below = b.verts.layers.float_color['marks'], b.verts.layers.float.new('net'); corner = np.full(net_z.shape, None)

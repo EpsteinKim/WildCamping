@@ -476,12 +476,12 @@ public static partial class HandsCheck
         Object.FindAnyObjectByType<Day>().Show(12);
         var pile = GameObject.Find("Woodpile").transform.position;
         Look("장작 들기", () => { Stand(pile + new Vector3(-0.9f, 0, -0.7f), pile + Vector3.up * 0.15f); Play(0.1f); Play(1.2f, use: true); CampLifeCheck.Look(Hearth + Vector3.up * 0.3f); Play(0.3f); });
-        Warmed(21.5f);
+        WarmedAt(21.5f);
         Look("불 앞에서 손 비비기", () => Play(5));
     }
     /// `Full` and `Warmed`: the hands before the fire late in the evening, and at midnight with the moon behind the player.
-    static void Warmed() { Directory.CreateDirectory(folder); Warmed(21.5f); Warmed(0.2f); }
-    static void Warmed(float hour)
+    static void Warmed() { Directory.CreateDirectory(folder); WarmedAt(21.5f); WarmedAt(0.2f); }
+    static void WarmedAt(float hour)
     {
         Camp();
         Object.FindAnyObjectByType<Day>().Show(hour);

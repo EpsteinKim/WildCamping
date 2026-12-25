@@ -106,9 +106,9 @@ public partial class Guide
         if (other)
         {
             // The dry fly is struck a breath after it is gone, or it is pulled out of the open mouth.
-            if (Own >= Learnt || angler.Pursuit is not { State: ChaseState.Taken } fish || angler.Way == Tackle.Fly && fish.Since < Chase.Breath) return;
+            if (Own >= Learnt || angler.Pursuit is not { State: ChaseState.Taken } fish || angler.Way == Tackle.Fly && !angler.SoftTake && fish.Since < Chase.Breath) return;
             now = true;
-            bite = angler.Loop is { } fly ? fly.Points[Mathf.Max(0, fly.Indicator)] : sim.Line[0];
+            bite = angler.Loop is { } fly && !angler.SoftTake ? fly.Points[Mathf.Max(0, fly.Indicator)] : sim.Line[0];
         }
         else
         {

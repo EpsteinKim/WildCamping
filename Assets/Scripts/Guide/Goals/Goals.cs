@@ -17,6 +17,7 @@ public static class Goals
         public bool lost; // the lure rod's line ends in nothing
         public int spares; // lures in the pocket
         public bool nymph; // the sinking fly on its line
+        public bool soft; // a fish has the fly and only plucks at it: no waiting then
         public bool aboard, rowing, over, moored; // one sits in the boat; with the oars in the hands; over water where fish bite; on its anchor
         public int lamp; // the lantern: 0 in the camp, 1 in the hand, 2 set down at the water
         public int way; // the rod in the hand, as Tackle has them: 0 the float, 1 the fly, 2 the lure
@@ -43,8 +44,8 @@ public static class Goals
     static string Out(Now s) => s.dry ? "물에 닿지 않았다. 오른쪽 버튼으로 끝까지 감고, " + (s.away ? "물가까지 걸어가 던지기" : "물을 보고 다시 던지기") : s.away ? "W  앞으로 걷기   물가에 닿으면 던지기" : null;
     static string Fish(Now s) => s.way switch
     {
-        1 => s.nymph ? "저절로 흐르게 두다가, 털뭉치가 멈칫하면 바로 왼쪽 버튼으로 채기" : "저절로 흐르게 두다가, 물이 튀며 파리가 사라지면 한 박자 쉬고 왼쪽 버튼으로 채기",
-        2 => "오른쪽 버튼으로 감다가, 덜컥하면 바로 왼쪽 버튼으로 채기",
+        1 => s.soft ? "약한 입질: 바로 왼쪽 버튼을 눌러 채기" : s.nymph ? "저절로 흐르게 두다가, 물에 뜬 털뭉치가 멈칫하면 바로 왼쪽 버튼을 눌러 채기" : "저절로 흐르게 두다가, 물이 튀며 파리가 사라지면 '하나' 하고 왼쪽 버튼을 눌러 채기",
+        2 => "오른쪽 버튼을 누르고 감다가, 덜컥하면 바로 왼쪽 버튼을 눌러 채기",
         _ => "찌가 톡톡 흔들리면 기다리고, 쑥 잠기면 왼쪽 버튼으로 채기(낚싯대를 휙 당기기)",
     };
 
@@ -67,7 +68,7 @@ public static class Goals
         // Found, threaded, thrown here, and a fish on it or a good while without one, or a lure or a fly thrown instead (Guide): with the worm in the pouch it was ticked off, and one was sent to the brook before it had been on the hook.
         ("bait", Bait, _ => true, s => s.bait, s => s.baited ? s.afloat ? "미끼를 단 찌 지켜보기" : "미끼를 단 찌를 물에 던지기" : s.worm ? "주머니의 미끼를 바늘에 꿰기" : "돌이나 나무토막을 들춰 미끼 찾기", s => s.baited ? s.afloat ? Fish(s) : Throw(s) : s.worm ? s.way != 0 ? "찌낚싯대를 들고   Tab  주머니에서 미끼 고르기" : s.afloat ? "오른쪽 버튼  찌 감아 들이기   Tab  주머니에서 미끼 고르기" : "Tab  주머니에서 미끼 고르기" : "호숫가 길의 썩은 나무토막이나 개울의 납작한 돌을 보고 E"),
         ("rod", Rest, s => s.stream == 0, s => s.rod, _ => "받침에서 개울에 맞는 낚싯대 들기", _ => "루어(가짜 물고기)나 플라이(깃털 파리) 낚싯대를 보고 E"),
-        ("stream", Stream, _ => true, s => s.stream > 0, _ => "개울에서 물고기 낚기", s => s.afloat ? Fish(s) : s.brook ? "웅덩이 아래쪽 끝에 서서 위쪽으로 " + Throw(s) : s.riffle ? "물을 거슬러 깊은 웅덩이까지 올라가기" : (s.way == 0 && s.slung ? "Q  낚싯대 바꾸기   " : "") + "돌탑이 선 길을 따라 걷기   Shift  달리기"),
+        ("stream", Stream, _ => true, s => s.stream > 0, _ => "개울에서 물고기 낚기", s => s.afloat ? Fish(s) : s.brook ? "웅덩이의 하류 쪽 끝에 서서, 상류 쪽으로 " + Throw(s) : s.riffle ? "물을 거슬러 깊은 웅덩이까지 올라가기" : (s.way == 0 && s.slung ? "Q  낚싯대 바꾸기   " : "") + "돌탑이 선 길을 따라 걷기   Shift  달리기"),
         ("boat", Boat, _ => true, s => s.boat, _ => "배를 타고 섬 쪽으로 나가기", _ => "배를 보고 E,  W S  노 젓기   A D  돌기"),
         ("kinds", Ground, _ => true, s => s.kinds >= Kinds, s => $"새 물고기 찾기  {s.kinds} / {Kinds}", s => $"오늘은 {s.ground}에 모인다   M  지도 보기"),
         ("ground", Ground, _ => true, _ => false, s => $"오늘 물고기는 {s.ground}에 모인다", _ => "M  지도 보기"),
@@ -106,7 +107,7 @@ public static class Goals
         if (goal == "stream" && s.way == 0 && s.slung) return ("other rod", "개울에는 찌보다 루어나 플라이가 맞는다. Q를 누르면 등에 멘 낚싯대로 바꿔 듭니다");
         if (alone && goal == "rod" && s.camp) return ("brook rods", "다음은 개울의 송어다. 루어(가짜 물고기)나 플라이(깃털 파리)가 맞으니, 낚싯대 받침을 보고 E로 하나 드세요");
         if (alone && goal == "stream" && s.camp) return ("way to 개울", "호수를 오른쪽에 두고 '개울' 팻말과 돌탑을 따라가면 깊은 웅덩이가 있는 개울이다");
-        if (s.brook) return ("at 개울", s.rod ? "개울에 닿았다. 송어는 물살이 느려지는 깊은 웅덩이와 큰 돌 뒤에 선다" + (alone && s.way != 1 ? ". 왼쪽 버튼을 짧게 누르면 웅덩이에, 오래 누르면 건너편 뭍에 떨어집니다" : "") : "개울에 닿았다. 송어는 깊은 웅덩이에 선다. 여기서는 루어나 플라이 낚싯대가 낫고, 야영지의 낚싯대 받침에 있다");
+        if (s.brook) return ("at 개울", s.rod ? "개울에 닿았다. 송어는 물살이 느린 깊은 웅덩이와, 큰 돌이 물살을 막아 주는 뒤쪽에 머문다" + (alone && s.way != 1 ? ". 왼쪽 버튼을 짧게 누르면 웅덩이에, 오래 누르면 건너편 뭍에 떨어집니다" : "") : "개울에 닿았다. 송어는 깊은 웅덩이에 선다. 여기서는 루어나 플라이 낚싯대가 낫고, 야영지의 낚싯대 받침에 있다");
         if (s.riffle && goal == "stream") return ("shallow 개울", "여기는 얕아 물고기가 없다. 물을 거슬러 조금 올라가면 물빛이 짙은 웅덩이가 있다");
         if (s.nearing && goal == "stream") return ("to 개울", s.night ? "길가의 옅은 돌을 따라가면 개울이다. 물소리가 커지는 쪽이다" : "어두운 숲 앞에 줄지어 선 밝은 나무들이 개울가다. 길을 따라가면 닿는다");
         if (goal == "dark" && s.lamp == 2) return ("lamp set", "작은 물고기는 불빛에 모이고, 큰 물고기는 그 가장자리에서 노린다. 빛이 끝나는 어두운 물로 던지세요");

@@ -5,6 +5,7 @@ using UnityEngine;
 public partial class Guide
 {
     Stroke.Act beat; // what the hand on the fly rod should do now
+    bool spoilt; // the last throw fell in a heap, and one was told to throw again: the corner said to let it drift
     int own, ownOf = -1; // fish landed with the rod in the hand, counted for so many catches of all
     object ownList;
     Tackle ownWay;
@@ -55,7 +56,7 @@ public partial class Guide
         bool lure = angler.Way == Tackle.Lure, learning = Own < Learnt;
         if (taken)
         {
-            if (learning && !explained) Hint.Offer(angler.SoftTake ? "약한 입질! 바로 왼쪽 버튼으로 챕니다" : lure ? "덜컥! 왼쪽 버튼으로 채세요" : angler.Nymph ? "털뭉치가 멈칫했다! 바로 왼쪽 버튼으로 챕니다" : "파리를 삼켰다! 한 박자 쉬고 왼쪽 버튼으로 챕니다");
+            if (learning && !explained) Hint.Offer(angler.SoftTake ? "약한 입질! 바로 왼쪽 버튼으로 챕니다" : lure ? "덜컥! 왼쪽 버튼으로 채세요" : angler.Nymph ? "털뭉치가 멈칫했다! 바로 왼쪽 버튼으로 챕니다" : "파리를 삼켰다! '하나' 하고 왼쪽 버튼으로 챕니다");
             return;
         }
         if (lure) Lured(dt, learning); else if (angler.Loop is { } line) Flown(line, dt, learning);
@@ -123,6 +124,7 @@ public partial class Guide
             Hint.Explain($"물 위에 {(on == Insect.Midge ? "깔따구" : "하루살이")}가 떼로 춤춘다. 물고기가 그것만 찾으니, 휠로 {Hatches.Flies[(int)on]}를 달고 던지세요");
         beat = kept.stroke.Tick(dt, line.Back, air, line.Ripe, line.Loaded, Vector3.Dot(out_, Flat(transform.forward).normalized), line.Straight, line.Length, wet, atBrook ? Mathf.Min(8, room - Shoots) : 10, out var fell);
         // Nothing else is read while the line is in the air: between two strokes the brook was spoken of for half a second.
+        spoilt = !air && (spoilt || fell != Stroke.Why.None);
         if (flying) { Hint.Hold(); if (beat != Stroke.Act.None) Hint.Over(); }
         // At once, and as long as it takes to read.
         if (!air && wet) Hint.Drop("파리가 물에 닿지 않았다"); // off a stone or the shingle the brook has taken it along
@@ -134,15 +136,15 @@ public partial class Guide
         else if (over) { over = false; Hint.Explain("줄이 알맞게 짧아졌다. 물을 바라보고 왼쪽 버튼으로 다시 던지세요"); }
         else if (fell != Stroke.Why.None) Hint.Explain(Spoiled(fell));
         else if (down && wet && !angler.TooShallow && Hint.First("fly down"))
-            Hint.Explain((atBrook ? "이제 그대로 흘려보내세요. " : "이제 가만히 기다리세요. ") + (angler.Nymph ? "물에 뜬 털뭉치가 멈칫하면, 바로 왼쪽 버튼으로 챕니다" : "줄 끝에 뜬 파리를 보다가, 물이 튀며 사라지면 한 박자 쉬고 왼쪽 버튼으로 챕니다"));
+            Hint.Explain((atBrook ? "이제 그대로 흘려보내세요. " : "이제 가만히 기다리세요. ") + (angler.Nymph ? "물에 뜬 털뭉치가 멈칫하면, 바로 왼쪽 버튼으로 챕니다" : "줄 끝에 뜬 파리를 보다가, 물이 튀며 사라지면 '하나' 하고 왼쪽 버튼으로 챕니다"));
         if (beat == Stroke.Act.Rest && out_.magnitude > room) beat = Stroke.Act.None; // well thrown, but over the water
         if (beat != Stroke.Act.None) Hint.Offer(beat switch
         {
-            Stroke.Act.Wait => "줄이 등 뒤로 펴진다. 왼쪽 버튼을 누른 채 기다리세요",
+            Stroke.Act.Wait => "줄이 등 뒤로 펴진다. 다 펴질 때까지 왼쪽 버튼을 누르고 있으세요",
             Stroke.Act.Loose => "줄이 뒤로 다 펴졌다! 왼쪽 버튼을 놓아 앞으로 던지세요",
             Stroke.Act.Limp => "줄이 등 뒤에서 처졌다. 왼쪽 버튼을 놓아 앞으로 보낸 뒤, 다시 눌러 처음부터 하세요",
             Stroke.Act.Again => "줄이 앞으로 펴졌다. 왼쪽 버튼을 다시 누르면 줄이 더 나가고, 두면 내려앉습니다",
-            _ => "잘 나갔다. 그대로 두면 내려앉습니다",
+            _ => "잘 나갔다. 그대로 두면 줄과 파리가 물에 내려앉습니다",
         });
         // In a riffle it is off the water for a moment now and then: that is still one wait.
         bool still = !air && !angler.Hold && !angler.Reel && angler.Pursuit == null, short_ = line.Out < FlyLine.Least + 0.8f;
@@ -154,7 +156,7 @@ public partial class Guide
         // Before the next throw, not after it: what lies out goes out again (FlyLine.Turn), and more than twelve metres are not lifted in one go.
         if (still && wet && fresh > 5 && line.Out > Mathf.Min(Fits + 0.5f, 12))
             Hint.While("strip", $"줄이 길어 이대로 다시 던지면 {(atBrook ? "물을 넘어갑니다" : "다 들리지 않습니다")}. 던지기 전에 오른쪽 버튼을 누른 채 줄을 조금 감아 들이세요");
-        if (Due(home, 1)) Hint.Offer((angler.Nymph ? "님프가" : "파리가") + " 가까이 와서 이제 물지 않는다. 왼쪽 버튼을 눌러 걷어 올려, 같은 길이로 위쪽 물에 다시 던지세요");
+        if (Due(home, 1)) Hint.Offer((angler.Nymph ? "님프가" : "파리가") + " 가까이 와서 이제 물지 않는다. 왼쪽 버튼을 눌러 걷어 올려, 같은 길이로 상류 쪽에 다시 던지세요");
         else if (home > 0) return; // not that the line is short: it was long enough, and longer it goes over the water
         else if (dragged > 1.5f) Hint.Offer("줄이 물살에 끌려 " + (angler.Nymph ? "님프가" : "파리가") + " 따라 끌린다. 그러면 물지 않으니, 왼쪽 버튼을 눌러 걷어 올려 다시 던지세요");
         else if ((dry < 2 || !short_) && Due(lying, Still)) Hint.Offer(dry > 2 ? Spoiled(Stroke.Why.Land) : short_ ? "줄이 짧아 물고기가 오지 않는다. 왼쪽 버튼을 눌렀다 놓기를 두세 번 되풀이해 줄을 늘리세요" : "한참 잠잠하다. 왼쪽 버튼을 눌러 걷어 올려, 두세 걸음 옆에 다시 던지세요");
@@ -187,7 +189,7 @@ public partial class Guide
 
     static string Spoiled(Stroke.Why why) => why switch
     {
-        Stroke.Why.Early => "줄이 뒤로 다 펴지기 전에 놓아 뭉쳐 떨어졌다. 왼쪽 버튼을 누르고 하나, 둘 센 뒤 놓으세요",
+        Stroke.Why.Early => "줄이 뒤로 다 펴지기 전에 놓아 뭉쳐 떨어졌다. 다시 왼쪽 버튼을 누르고 하나, 둘 센 뒤 놓으세요",
         Stroke.Why.Late => "너무 오래 들고 있어 줄이 뒤에서 처졌다. 뒤에서 툭 당기는 느낌이 오면 바로 왼쪽 버튼을 놓으세요",
         Stroke.Why.Land => "파리가 물에 닿지 않았다. 물을 바라보고 왼쪽 버튼으로 다시 던지세요",
         _ => "앞뒤로 너무 빨리 흔들어 줄이 뭉쳤다. 줄을 내려놓고, 왼쪽 버튼을 누르고 하나, 둘 센 뒤 놓으세요",

@@ -148,18 +148,19 @@ public static partial class WalkCheck
         Physics.SyncTransforms();
     }
 
-    // A film for one who knows nothing of the game: a picture half a second after each word that has not been read before, in the line or alone in the corner; four to a run, the others only told in the log.
+    // A film for one who knows nothing of the game: a picture a moment after each word that has not been read before, in the line or alone in the corner; four to a run, the others only told in the log.
     static int film = -1, frames; // which four; -1: no film
     static bool filming;
     static float newAt = -1;
     static string saying;
+    static string[] only; // parts of the words to be photographed, null: all
     static readonly System.Collections.Generic.HashSet<string> read = new();
     static void Film()
     {
         if (film < 0 || filming) return;
         string says = line == "" ? told : line;
         if (says != saying) (saying, newAt) = (says, clock);
-        if (clock - newAt < (line == "" ? 1.5f : 0.5f) || !read.Add(says ?? "")) return;
+        if (clock - newAt < (line == "" ? 1.5f : 0.3f) || !read.Add(says ?? "") || only != null && !only.Any(says.Contains)) return;
         Still();
     }
 
@@ -891,6 +892,17 @@ public static partial class WalkCheck
     public static void FilmLure4() { film = 4; New(Tackle.Lure, 2); }
     public static void FilmFly4() { film = 4; New(Tackle.Fly, 2); }
     public static void FilmFly3() { film = 3; New(Tackle.Fly, 2); }
+    /// The same, but only of the words that were changed after the first reading (2026-12-25).
+    public static void FilmFloatNew0() { only = floatNew; FilmFloat(0); }
+    public static void FilmFloatNew1() { only = floatNew; FilmFloat(1); }
+    public static void FilmLureNew0() { only = brookNew; film = 0; New(Tackle.Lure, 2); }
+    public static void FilmLureNew1() { only = brookNew; film = 1; New(Tackle.Lure, 2); }
+    public static void FilmLureNew2() { only = brookNew; film = 2; New(Tackle.Lure, 2); }
+    public static void FilmFlyNew0() { only = brookNew; film = 0; New(Tackle.Fly, 2); }
+    public static void FilmFlyNew1() { only = brookNew; film = 1; New(Tackle.Fly, 2); }
+    public static void FilmFlyNew2() { only = brookNew; film = 2; New(Tackle.Fly, 2); }
+    static readonly string[] floatNew = { "'던질 곳'", "너무 얕습니다", "걸렸다!", "감지 말고", "줄이 풀리면 손 떼기", "챙기기", "앞까지 걸어가" },
+        brookNew = { "등에 멨습니다", "하류 쪽 끝", "머문다", "물이 얕으니", "감다가, 덜컥", "이렇게 감고", "돌아섰다", "톡톡 튕겨", "다 펴질 때까지", "뭉쳐 떨어졌다", "다 펴졌다", "내려앉습니다", "'하나'", "입질", "늦었다", "덜컥!" };
     static void FilmFloat(int part)
     {
         (W, H) = (2560, 1440);
@@ -907,8 +919,8 @@ public static partial class WalkCheck
         var mark = (Vector3)Of(guide, "lands"); Look(mark + Vector3.up);
         angler.Hold = true; Until(() => angler.Lands is { } at && Vector3.ProjectOnPlane(at - mark, Vector3.up).magnitude < 1.5f, 3); angler.Hold = false; Step("thrown at the mark"); Play(8);
         angler.Meet(Species.Of("무지개송어"), 0.8f, 14, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
-        if (Until(() => angler.Sim.Fish == FishState.Nibbling, 60)) { Play(0.3f); Still(); }
-        if (Until(() => angler.Sim.Fish == FishState.Taking, 60)) { Play(0.5f); Still(); Play(0.3f); Press(); Step("struck"); }
+        if (Until(() => angler.Sim.Fish == FishState.Nibbling, 60)) { Play(0.3f); if (only == null) Still(); }
+        if (Until(() => angler.Sim.Fish == FishState.Taking, 60)) { Play(0.5f); if (only == null) Still(); Play(0.3f); Press(); Step("struck"); }
         Play(2); Land(); Step("landed"); Play(20);
         film = -1; Close();
     }
@@ -1711,6 +1723,7 @@ public static partial class WalkCheck
             {
                 if (angler.Pursuit?.State == ChaseState.Taken) { angler.Reel = false; return true; }
                 if (angler.Pursuit == null) Soon(0);
+                else if (film >= 0) typeof(Chase).GetField("picky", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler.Pursuit, 0f); // the story goes on to a fish
                 angler.Reel = angler.Way == Tackle.Lure && t % 2.1f < 1.4f && !angler.Sim.Stuck;
                 if (angler.Sim.Stuck && t % 1 < Dt) Press();
                 Play(Dt * 0.5f);

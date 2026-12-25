@@ -58,7 +58,9 @@ public class FishingSim
     /// it climbed 6 m a tenth (notebook's first five minutes, 2026-12-25). The float rod lets go 2 m further out and higher, so it is given less.
     public static float Pace(float load, bool lure) => Keyed(lure ? LurePace : FloatPace, load);
     static readonly float[] Loads = { 0, 0.05f, 0.3f, 0.6f, 0.9f, 1.15f, 1.35f, 1.5f, 1.6f },
-        LurePace = { 2.3f, 2.5f, 4, 5.8f, 7.4f, 8.3f, 10.85f, 14, 21.9f }, FloatPace = { 0.4f, 0.5f, 2.3f, 5.2f, 7, 7.5f, 10.13f, 13.4f, 19 }; // m/s; the spoon's lighter line lets it go faster
+        LurePace = { 2.3f, 2.5f, 4, 5.72f, 7.4f, 8.3f, 10.85f, 14, 21.9f }, FloatPace = { 0.4f, 0.5f, 2.3f, 5.13f, 7, 7.63f, 10.36f, 13.53f, 19.16f }; // m/s; the spoon's lighter line lets it go faster
+        // Retuned for the softer, through-bending float and spinning rods (RodBeam.Taper, 2026-12-25), which let go a little later and lower:
+        // the same throw then came down up to 4 % short (float, 1.35 s) or 3 % long (0.6 s) of what it did.
     /// A value for a load, between the ones given at the loads of the throw's curve (0, 0.05, 0.3, 0.6, 0.9, 1.15, 1.35, 1.5, 1.6 s).
     public static float Keyed(float[] at, float load)
     {

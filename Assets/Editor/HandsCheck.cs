@@ -688,6 +688,11 @@ public static partial class HandsCheck
                 }
                 var arm = Of<Arm[]>(hands, "arms")[0];
                 Vector3 elbow = cam.transform.InverseTransformPoint(Of<Transform>(arm, "fore").position), hand = cam.transform.InverseTransformPoint(Of<Transform>(arm, "hand").position);
+                var other = Of<Arm[]>(hands, "arms")[1].GetComponentsInChildren<SkinnedMeshRenderer>().First(r => r.name == "skin");
+                var left = v.Where((_, i) => i % 3 == 0).Select(body.transform.TransformPoint).ToArray();
+                other.BakeMesh(skin, true);
+                var right = skin.vertices.Where((_, i) => i % 3 == 0).Select(other.transform.TransformPoint).ToArray();
+                text += $"; hands apart {Mathf.Sqrt(left.Min(a => right.Min(b => (a - b).sqrMagnitude))) * 1000:0}";
                 Debug.Log($"KNOB {way} {what} mm:{text}; elbow {elbow:0.00}, wrist {hand:0.00} in the view");
             }
             angler.Reel = true; Step(1.4f); angler.Reel = false; Step(0.5f);

@@ -32,6 +32,9 @@ public static class GrillCheck
     public static void SeenNoon() => Grill(12, false, 2);
     /// About to burn by night, what lights it taken away part by part: no colour, no mirror, no light from round about, no coat.
     public static void ProbeNight() => Grill(21.5, false, 3);
+    /// Eaten from the stick: the first bites, half, the last, and after: bites, bones, the empty stick.
+    public static void EatNoon() => Grill(12, false, 4);
+    public static void EatNight() => Grill(21.5, false, 4);
     /// The stew over the fire at four moments, from over the rim as the cook looks in: just filled, simmering, boiling, done.
     public static void StewNoon() => Stew(12);
     public static void StewNight() => Stew(21.5);
@@ -426,7 +429,14 @@ public static class GrillCheck
                 Until(() => camper.Cooking.Is == Doneness.Right, 200); Watch(); S("5-done", 0);
                 // Off the fire and eaten, as the game says: away from the fire, E.
                 Look(hearth + (player.transform.position - hearth) * 3 + Vector3.up * 0.2f); Play(0.6f); S("6-off-the-fire", 1);
-                Play(0.1f, true); Play(2.4f); S("7-eating", 1); // the first bites; three in all
+                if (story == 4) { cam.targetTexture = rt; BodyCheck.Render(cam, 3); cam.targetTexture = null; UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); Play(0.3f); } // the camera's exposure known before the first bite, as in the game (unknown, the eaten fish was not turned down: 0.77 for 0.62)
+                var mealAt = typeof(Camper).GetField("meal", Own);
+                void UntilMeal(float m) { for (float k = 0; k < 15 && camper.Cooking != null && (float)mealAt.GetValue(camper) < m; k += 0.1f) Play(0.1f); }
+                Play(0.1f, true); Play(2.4f); S("7-eating", 1); // the first bites
+                UntilMeal(2.3f); S("e1-first-bites", 4); // two bites off the flank towards the eye
+                UntilMeal(5.3f); S("e2-turned-over", 4); // that flank eaten, turned over
+                UntilMeal(8.7f); S("e3-bones", 4); // both flanks: the spine, head and tail on the stick
+                UntilMeal(9.9f); S("e4-into-the-fire", 4); // the bones off into the fire
                 for (float t = 0; t < 20 && camper.Cooking != null; t += 0.5f) Play(0.5f);
                 // A second fish, left too long.
                 camper.GiveFish(0.6f);

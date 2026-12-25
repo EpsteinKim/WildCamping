@@ -841,6 +841,8 @@ public static partial class HandsCheck
     /// `FreedOne`, `FreedTiny`: a small one from one hand and one that lies on the palm, from the hand at the hook until it is gone.
     static void FreedOne() => Freed("산천어", 0.3f, 0.9f, 36, 0.1f, "go-one");
     static void FreedTiny() => Freed("피라미", 0.06f, 2.7f, 24, 0.1f, "go-tiny");
+    /// `FreedOff`: one from both hands and a carp, from the last moment in them until the angler stands: does the eye go along, do the empty hands wait.
+    static void FreedOff() { Freed("무지개송어", 0.7f, -0.2f, 24, 0.2f, "go-off"); Freed("잉어", 3.5f, -0.2f, 24, 0.2f, "go-carp"); }
     static void Freed(string kind, float kg, float from, int frames, float each, string name)
     {
         (Wide, High, Columns) = (640, 400, 6);
@@ -851,7 +853,14 @@ public static partial class HandsCheck
             Land(kind, kg); Step(3.3f);
             angler.Reel = true; Step(Dt); angler.Reel = false;
             if (from > 0) Step(from);
-            for (int i = 0; i < frames; i++) { Step(each); Seen(Eyes); }
+            else while (Of<float>(angler, "letting") < (float)typeof(Angler).GetProperty("Swims", Own).GetValue(angler) + from) Step(Dt);
+            for (int i = 0; i < frames; i++)
+            {
+                Step(each);
+                Seen(Eyes);
+                var hand = Of<HandPose>(hands, "now").Bend;
+                Debug.Log($"FREED {i:00} borne {angler.Borne:0.00} open {angler.Opened:0.00}, eye led {Of<float>(angler, "led"):0.0}, rod hand {angler.Carried:0.00}, bends {string.Join("  ", Enumerable.Range(1, 4).Select(f => $"{hand[f, 0]:0}/{hand[f, 1]:0}/{hand[f, 2]:0}"))}");
+            }
             Sheet(name);
         });
         (Wide, High, Columns) = (800, 600, 4);
@@ -917,21 +926,24 @@ public static partial class HandsCheck
         (Wide, High, Columns) = (800, 600, 4);
     }
 
-    /// `Long`, `LongFire`: the hands one looks at longest, a second of each in ten pictures, a row each: waiting and winding with the float, the lure and the fly; by the fire at night the stick, the cup, a bite off the stick.
-    static void LongSize() { (Wide, High, Columns) = (480, 270, 10); rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); }
+    /// `Long`, `LongFire`: the hands one looks at longest: waiting (a row, every 0.2 s) and winding (two rows, every 0.1 s) with the float, the lure and the fly; by the fire at night the stick, the cup, a bite off the stick, a second of each in ten pictures.
+    static void LongSize(int wide = 480, int columns = 10) { (Wide, High, Columns) = (wide, wide * 9 / 16, columns); rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); }
     static void Long() { foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly }) LongOf(way); }
     static void LongFly() => LongOf(Tackle.Fly);
+    /// The rods put together anew after Tools/make_rods.py, before an item that shows them.
+    static void NewRods() => RodBuilder.Make();
+    static void LongSpin() { LongOf(Tackle.Float); LongOf(Tackle.Lure); }
     static void LongOf(Tackle way) => Run(() =>
     {
-        LongSize();
+        LongSize(960, 5);
         Take(way); Step(1.5f);
         if (way == Tackle.Fly) { angler.Hold = true; for (float t = 0; t < 3.5f && !Of<FlyLine>(angler, "cast").Ripe; t += Dt) Step(Dt); angler.Hold = false; } // as the game teaches it: held until the line lies straight behind
         else { angler.Hold = true; Step(1.3f); angler.Hold = false; }
         Step(5);
         Debug.Log($"LONG {way} thrown {Of<bool>(angler, "thrown")}, fly line {(way == Tackle.Fly ? Of<FlyLine>(angler, "cast").Length : 0):0.0} m");
-        for (int i = 0; i < 10; i++) { Step(0.1f); Seen(Eyes); }
+        for (int i = 0; i < 5; i++) { Step(0.2f); Seen(Eyes); }
         angler.Reel = true; Step(0.6f);
-        for (int i = 0; i < 20; i++) { Step(0.1f); Seen(Eyes); }
+        for (int i = 0; i < 10; i++) { Step(0.1f); Seen(Eyes); }
         angler.Reel = false;
         Sheet("long-" + way.ToString().ToLower());
         (Wide, High, Columns) = (800, 600, 4);
@@ -953,7 +965,12 @@ public static partial class HandsCheck
         pot.Sim.Fill(); pot.Hang(); pot.Sim.Add(Food.Berries); pot.Sim.temperature = 95;
         Stand(Hearth + new Vector3(-0.62f, 0, -0.66f), pot.transform.position + Vector3.up * 0.1f); Play(0.5f);
         player.GetComponent<Flask>().Use(Spot(CampSpot.Kind.Flask)); Play(1); Play(3.2f, thermos: true);
-        Aside(); Play(0.1f); Play(0.05f, thermos: true); Play(3.8f); Play(0.05f, hold: true); Play(0.25f); Row();
+        Aside(); Play(0.1f); Play(0.05f, thermos: true); Play(3.8f);
+        // The cup: at rest beside the fire, before it, and a sip.
+        for (int i = 0; i < 3; i++) { BarePlayed(0.2f, false); Seen(Eyes); }
+        Stand(Hearth + new Vector3(-0.8f, 0, -1.3f), Hearth + Vector3.up * 0.3f); Play(0.5f);
+        for (int i = 0; i < 3; i++) { BarePlayed(0.2f, false); Seen(Eyes); }
+        Play(0.05f, hold: true); for (int i = 0; i < 4; i++) { BarePlayed(0.3f, false); Seen(Eyes); }
         Sheet("long-fire");
         (Wide, High, Columns) = (800, 600, 4);
     }

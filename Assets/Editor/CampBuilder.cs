@@ -30,8 +30,8 @@ public static class CampBuilder
         var tent = Prop("tarp", 4.1f, 40, 62, 0, 0);
         Shade(tent);
         var bag = Prop("bag", 0, 0, 0, 0, 0.5f);
-        // The feet look out of the open end and the pillow lies just under its edge: sky and lake to see, and dry in the rain.
-        var bed = OnGround(tent.position + Quaternion.Euler(0, tent.eulerAngles.y + 180, 0) * Vector3.forward * 1.4f);
+        // All of it under the cloth, 2.5 m long, the feet a hand's breadth from the open end: nobody leaves a sleeping bag in the rain, and out between the poles one still sees lake and sky.
+        var bed = OnGround(tent.position + Quaternion.Euler(0, tent.eulerAngles.y + 180, 0) * Vector3.forward * 0.12f);
         bag.SetPositionAndRotation(bed, Quaternion.Euler(0, tent.eulerAngles.y + 180, 0));
         Lay(bag);
         Prop("thermos", 1.75f, 30, 200);
@@ -411,7 +411,7 @@ public static class CampBuilder
         }
         var heap = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
         heap.CombineMeshes(laid.ToArray(), true, true);
-        heap.colors = laid.SelectMany(c => { float tone = R(0.35f, 0.45f); return Enumerable.Repeat(new Color(tone, 0, 0, 0), c.mesh.vertexCount); }).ToArray(); // red, for WetBed.hlsl: as dark as Ground.hlsl makes the picture
+        heap.colors = laid.SelectMany((c, i) => { float tone = R(0.27f, 0.44f) * Mathf.Lerp(0.6f, 1, Mathf.InverseLerp(0.05f, 0.12f, spots[i].size)); /* what is small lies deeper between the others: after sunset it was the palest */ return Enumerable.Repeat(new Color(tone, 0, 0, 0), c.mesh.vertexCount); }).ToArray(); // red, for WetBed.hlsl: as dark as Ground.hlsl makes the picture
         var group = new GameObject("camp_strewn", typeof(LODGroup)).GetComponent<LODGroup>();
         group.transform.SetParent(camp);
         var mesh = Kept(heap, "strewn");
@@ -656,7 +656,20 @@ public static class CampBuilder
         block.name = "Chopping block";
         block.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Block;
         Model("chips", false); // nobody trips over them
-        Prop("chips", 2.7f, -30, 0, -0.012f); // the shingle stands a little above the ground's own height
+        var chips = Prop("chips", 2.7f, -30, 0, -0.012f); // the shingle stands a little above the ground's own height
+        // Pieces lie where they fell, each on its broadest face, and can be taken like those of the stack.
+        foreach (var (shape, x, z, yaw) in new[] { (0, -0.62f, 0.12f, 25), (2, -0.42f, 0.5f, 118), (1, 0.12f, 0.66f, -20) })
+        {
+            var piece = ((GameObject)PrefabUtility.InstantiatePrefab(Model("split_" + shape))).transform;
+            piece.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Wood;
+            var mesh = piece.GetComponentInChildren<MeshFilter>();
+            var points = mesh.sharedMesh.vertices.Select(mesh.transform.TransformPoint).ToArray();
+            float Rests(float roll) => points.Average(p => (Quaternion.Euler(0, 0, roll) * p).y) - points.Min(p => (Quaternion.Euler(0, 0, roll) * p).y);
+            var at = OnGround(chips.position + new Vector3(x, 0, z));
+            var lies = Tilt(at, yaw, 1) * Quaternion.Euler(0, 0, Enumerable.Range(0, 36).Select(k => k * 10f).OrderBy(Rests).First());
+            piece.SetPositionAndRotation(at + Vector3.up * (0.006f - points.Min(p => (lies * p).y)), lies);
+            piece.SetParent(chips, true);
+        }
         var hatchet = ((GameObject)PrefabUtility.InstantiatePrefab(Model("hatchet"))).transform;
         hatchet.SetParent(camp);
         hatchet.localScale = Vector3.one * 1.35f; // the scan is of a very small one
@@ -744,7 +757,9 @@ public static class CampBuilder
         var white = Color.white;
         return name switch
         {
-            "log" or "split" or "rings" => Skin(name, name, white, 1, heat: "_CHARRED"),
+            "log" => Skin(name, name, white, 1, heat: "_CHARRED"),
+            // Split and sawn pine from photographs is three times as bright as its bark: evening and firelight made lamps of it. Twice is what the eye allows beside grey stones.
+            "split" or "rings" => Skin(name, name, new Color(0.84f, 0.835f, 0.83f), 1, heat: "_CHARRED"),
             "coal" => Skin(name, name, white, 1, heat: "_CHARRED"),
             "branch" => Skin(name, "branch", white, 1, heat: "_CHARRED"),
             "stick" => Skin(name, name, white, 1),

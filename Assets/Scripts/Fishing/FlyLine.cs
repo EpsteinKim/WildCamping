@@ -57,6 +57,8 @@ public class FlyLine
     Vector3 tip, origin; // all positions inside are from the origin, as in FishingSim: far from the middle of the map a float is too coarse for such small steps
     Vector3 heading;
     float stall; // 0 to 1: how much of the line's going back a forward stroke let go too early stops
+    /// Stripped in to be thrown shorter: the next cast goes no further than what is out now.
+    public void Shorten() => lastFished = Mathf.Min(lastFished, Length);
     float lastFished; bool pickedUp; // the length the line lay on the water before it was picked up, and the forward cast after that still to come
     /// Level, the way the caster looks. Set, the loop is driven that way whatever the rod's lean draws; zero leaves it to the stroke.
     public Vector3 Aim { get; set; }
@@ -229,9 +231,10 @@ public class FlyLine
         // Picked up off the water, the first forward cast goes out as far as the line was fished, no further: a beginner who did as told at a
         // 9.5 m brook landed one throw in four on the far bank (notebook, 2026-12-25). Casting on from there, each stroke shoots as before.
         bool fromWater = !Casting;
-        // The length it was fished at is the one it last lay down at, before any was stripped in; a line just tied on, no longer than the leader
+        // The length it was fished at is the one it last lay down at, before slack was taken in or line fed after the fly (fed, 8.7 m became 10.5, over a
+        // pool of ten), unless the hand has shortened it for the next throw (Shorten); a line just tied on, no longer than the leader
         // and a little, is to be cast out.
-        if (back && fromWater) (lastFished, pickedUp) = (Mathf.Max(lastFished, Length), Length > Least + 1.5f);
+        if (back && fromWater) pickedUp = Length > Least + 1.5f;
         (Back, Casting, since) = (back, true, 0);
         (Shoot, pending) = (0, 0.3f + 2.7f * Loaded);
         if (pickedUp) pending = Mathf.Min(pending, Mathf.Max(0, lastFished - Length)); // the back stroke shoots as well

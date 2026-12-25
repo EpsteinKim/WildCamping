@@ -1089,6 +1089,7 @@ public partial class Angler
             stripping = pulls ? stripping + dt : 0;
             strip += dt / (takingSlack || stripping > 1 && chase == null && Sim.Fish == FishState.None ? QuickPull : PullSeconds);
             if (strip >= 1) { strip = 0; Strips++; }
+            if (Reel && (stripping > 1 || !cast.Wet)) cast.Shorten(); // not a pull or two at the slack of a drift
         }
         atLine = Mathf.MoveTowards(atLine, back || cast.Casting || strip > 0 || Haul > 0 ? 1 : 0, dt / (back || strip > 0 ? 0.25f : 0.6f));
         atFinger = Mathf.MoveTowards(atFinger, strip > 0 ? 1 : 0, dt / 0.2f);

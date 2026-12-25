@@ -18,14 +18,14 @@ public class FishBend
     public static float Burning(CookingSim.Side below) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.05f, 1.35f, below.Brown)); // with the smoke and the crackle (notebook's Side.Burning), so the words at 1.25 find it curled
 
     /// droop: world metres the head hangs at its end (held by the tail); lift: world metres the tail's end rises; aside: world direction the tail
-    /// turns to (flat, or zero); head: world metres the head rises; thin: how much thinner the body draws (0 to 0.1).
+    /// turns to (flat, or zero; its length the share of the lift, 1 for 0.6 of it); head: world metres the head rises; thin: how much thinner the body draws (0 to 0.1).
     public void Apply(Renderer fish, Mesh shape, MaterialPropertyBlock block, float droop, float lift, Vector3 aside, float head, float thin)
     {
         var t = fish.transform;
         float scale = Mathf.Max(t.lossyScale.x, 1e-4f), size = shape.bounds.size.z, low = shape.bounds.min.z;
         Vector3 Flat(Vector3 world) => Vector3.ProjectOnPlane(t.InverseTransformDirection(world), Vector3.forward);
         var droopV = droop > 0 ? Flat(Vector3.down).normalized * (droop / scale) : Vector3.zero;
-        var curlV = lift > 0 ? (Flat(Vector3.up).normalized * lift + Flat(aside).normalized * (aside.magnitude > 0 ? lift * 0.6f : 0)) / scale : Vector3.zero;
+        var curlV = lift > 0 ? (Flat(Vector3.up).normalized * lift + Flat(aside).normalized * (lift * 0.6f * aside.magnitude)) / scale : Vector3.zero;
         var headV = head > 0 ? Flat(Vector3.up).normalized * (head / scale) : Vector3.zero;
         float tol = size * size * 1e-6f;
         if ((droopV - shownDroop).sqrMagnitude + (curlV - shownCurl).sqrMagnitude + (headV - shownHead).sqrMagnitude < tol && Mathf.Abs(thin - shownThin) < 0.003f)

@@ -30,7 +30,7 @@ public class HotStone : Chore
     readonly Renderer[] stains = new Renderer[Platter.Slots / 2];
     readonly float[] stainShown = new float[Platter.Slots / 2];
     MaterialPropertyBlock stainBlock;
-    static readonly int StainColour = Shader.PropertyToID("_BaseColor");
+    static readonly int StainColour = Shader.PropertyToID("_BaseColor"), StainGloss = Shader.PropertyToID("_Smoothness");
     public Texture2D cooked; // every fish's cooked skin (Tools/make_cooked_skin.py): Heat.hlsl's _Cooked, for the stick too
     public AudioClip[] thuds, scrapes, pats, bites;
 
@@ -245,7 +245,7 @@ public class HotStone : Chore
         bool click = press.hold && !was;
         was = press.hold;
         if (act == Act.None && click && camper.HandsFree && Laid && Looked(out var at) && Under(at) is { Herb: false } piece) Work(Act.Turn, piece);
-        if (Laid && On.pieces.Count > 0 && Looked(out var seen)) camper.fire.Show(seen, eye.position, false, 2600, 0.07f, true); // what lies on it shows by night: the narrow cone from above, as the stick's (from the cook's side it lit the ring's stones, and the fish was one with the slab)
+        if (Laid && On.pieces.Count > 0 && Looked(out var seen)) camper.fire.Show(seen, eye.position, false, 2600, 0.25f, true); // what lies on it shows by night: the narrow cone from above, as the stick's (from the cook's side it lit the ring's stones, and the fish was one with the slab)
         switch (act)
         {
             case Act.Lay: Lay(dt); break;
@@ -495,7 +495,7 @@ public class HotStone : Chore
         rate.rateOverTime = fumes != null ? 4 + turnSteam * 18 + burnSmoke * 20 : 0; // more and thinner threads
         if (fumes != null && act != Act.Eat) FishBend.Along(steam, Middle(fumes, 0) + Vector3.up * (fumes.high + 0.005f), fumes.bodies[0].rotation, fumes.look.shape.bounds.size.z * fumes.size);
         var look = steam.main;
-        float grey = Mathf.Lerp(0.9f, 0.38f, burnSmoke);
+        float grey = Mathf.Lerp(0.9f, 0.6f, burnSmoke); // burning fat smokes a pale blue-grey; dark it was lost against the slab by night
         look.startColor = new Color(grey, grey, grey, Mathf.Clamp01((Day.IsNight ? 0.08f : 0.03f) + (Day.IsNight ? 0.3f : 0.12f) * turnSteam + 0.45f * burnSmoke));
 
         // The fat a whole fish gives off darkens the stone round it as it cooks, and stays when the fish is taken (until the stone is lifted): it
@@ -519,6 +519,7 @@ public class HotStone : Chore
                 stainShown[row] = wetness;
                 if (stains[row].enabled != wetness > 0) stains[row].enabled = wetness > 0;
                 stainBlock.SetColor(StainColour, new Color(0.03f, 0.024f, 0.018f, wetness));
+                stainBlock.SetFloat(StainGloss, 0.4f); // at 0.75 the cone above shone in it as a lamp's halo beside the fish
                 stains[row].SetPropertyBlock(stainBlock);
             }
 

@@ -565,7 +565,7 @@ public class Camper : MonoBehaviour
         {
             var fishR = fish.GetComponent<MeshRenderer>();
             float shrunk = FishBend.Shrunk(Cooking), burning = FishBend.Burning(downLeft ? Cooking.Left : Cooking.Right);
-            bend.Apply(fishR, roast.shape, block, 0, 0.04f * shrunk + 0.02f * burning, Vector3.ProjectOnPlane(eye.position - fishR.bounds.center, Vector3.up).normalized, 0.01f * shrunk, 0.09f * burning);
+            bend.Apply(fishR, roast.shape, block, 0, 0.025f * shrunk + 0.015f * burning, Vector3.ProjectOnPlane(eye.position - fishR.bounds.center, Vector3.up).normalized * 2.6f, 0.01f * shrunk, 0.09f * burning); // the cook looks down on it: a lift is not seen, the tail turning aside is
         }
         Shader.SetGlobalVector(HeldId, cooking ? new Vector4(middle.x, middle.y, middle.z, length * 0.75f) : Vector4.zero); // the flames part round it (Flame.shader)
         heldShown = true;
@@ -588,10 +588,10 @@ public class Camper : MonoBehaviour
         // sees from the seat (HotStone's plume does the same on the stone).
         var below = downLeft ? Cooking.Left : Cooking.Right;
         float turnSteam = Mathf.InverseLerp(0.35f, 0.75f, below.Cooked) * (1 - Mathf.InverseLerp(1.0f, 1.25f, below.Brown)), burnSmoke = Mathf.InverseLerp(1.05f, 1.35f, below.Brown);
-        rate.rateOverTime = cooking ? Cooking.Steam * 16 + Cooking.Smoke * 24 + turnSteam * 12 + burnSmoke * 16 : 0;
+        rate.rateOverTime = cooking ? Cooking.Steam * 16 + Cooking.Smoke * 24 + turnSteam * 12 + burnSmoke * 24 : 0;
         var look = steam.main;
-        float grey = Mathf.Lerp(0.9f, 0.4f, Mathf.Max(Cooking.Smoke, burnSmoke));
-        look.startColor = new Color(grey, grey, grey, Mathf.Clamp01(0.3f * Cooking.Steam + 0.4f * Cooking.Smoke + 0.25f * turnSteam + 0.35f * burnSmoke));
+        float grey = Mathf.Lerp(0.9f, 0.62f, Mathf.Max(Cooking.Smoke, burnSmoke)); // a pale blue-grey: dark it was lost against the ash and the stones
+        look.startColor = new Color(grey, grey, grey, Mathf.Clamp01(0.3f * Cooking.Steam + 0.4f * Cooking.Smoke + 0.25f * turnSteam + 0.55f * burnSmoke));
         Hiss(cooking ? Cooking.Sizzle : 0);
 
         if (meal >= MealSeconds) Finish();

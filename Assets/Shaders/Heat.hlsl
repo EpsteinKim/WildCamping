@@ -474,7 +474,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float ready = onStone * whole * (1 - finny) * step(0.02, band) * smoothstep(1 - band - 0.05, 1 - band + 0.03, abs(rise) + (mottle - 0.5) * 0.06);
     // Seen from above the edge is where the flank turns away from the sky: by the turn the outer third of the seen width (its normal under 0.975 of
     // straight up), climbing with the side below. By the bounds' rise alone no band showed at noon (the fins make the bounds tall).
-    float ringReach = lerp(0.55, 0.975, saturate(max(under.y, flank.y * downSide) / 0.75));
+    float ringReach = lerp(0.55, 0.94, saturate(max(under.y, flank.y * downSide) / 0.75));
     ready = max(ready, onStone * whole * (1 - finny) * step(0.02, band) * smoothstep(ringReach + 0.01, ringReach - 0.02, abs(normalize(input.tangentToWorld[2]).y) + (mottle - 0.5) * 0.03));
     // Dull gold, its drawing still in it, against the glossy raw silver above (by firelight too); from the very edge in.
     colour = lerp(colour, float3(0.17, 0.10, 0.035) * clamp(pow(own, 1.4), 0.4, 1.6), ready * 0.9 * (1 - onPan));
@@ -575,7 +575,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     eyeMatt = eye;
     // Near burnt (either side, by the smoke and the words at 1.25) the darkest of the four on the picture: the seen flank dries and darkens with the
     // heat coming through, half as light as done (measured on the pictures, raw 1, turn 0.75, done 0.45, near burnt 0.22).
-    colour *= lerp(1, 0.25, whole * (1 - shroom) * (1 - eye) * smoothstep(1.05, 1.35, max(_Left.z, _Right.z)));
+    float nearBurnt = whole * (1 - shroom) * smoothstep(1.05, 1.35, max(_Left.z, _Right.z));
+    colour *= lerp(1, 0.25, nearBurnt * (1 - eye));
     surfaceData.baseColor = lerp(colour, lerp(charred, float3(0.26, 0.25, 0.24), ash), black);
     surfaceData.baseColor *= lerp(1, lerp(0.45, 1, smoothstep(0, 0.25, lift)), wall);
     surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, surfaceData.geomNormalWS, 0.7 * fishCut * black)); // char is dull and even: the flesh's fine bumps under it sparkled like wet tar // the foot of its wall in the shadow where it lies on the stone: it sits, not floats
@@ -594,7 +595,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.18, cookedSkin * (1 - black));
     // By firelight colour hardly tells raw from done: raw is wet, a sharp glint; done dull, but fat shines where it pressed on the stone.
     float blisters = Grain(p * _Low.w * 90 + 5);
-    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(lerp(0.86, 0.5, saturate(under.y / 0.75)), 0.25 + 0.5 * field * smoothstep(0.5, 0.75, blisters), smoothstep(0.2, 0.6, flank.y)), onStone * whole * (1 - black)); // raw wet, drying above as the side below cooks; cooked: fat shines on the blisters' ridges, dull in the folds
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(lerp(0.86, 0.72, saturate(under.y / 0.75)), 0.25 + 0.5 * field * smoothstep(0.5, 0.75, blisters), smoothstep(0.2, 0.6, flank.y)), onStone * whole * (1 - black)); // raw wet, drying above as the side below cooks; cooked: fat shines on the blisters' ridges, dull in the folds
     // The dull band of the side below climbing the edge, with fat sizzling along it: matt, a few sharp glints.
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.28, 0.9, smoothstep(0.86, 0.92, Grain(p * _Low.w * 60 + 13))), ready * (1 - black));
     float glint = whole * (1 - onStone) * smoothstep(0.82, 0.9, Grain(p * _Low.w * 6 + 9)) * smoothstep(0.3, 0.9, brown) * (1 - black); // not on the stone: its sky glints along the back looked like snow at noon
@@ -604,9 +605,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // The climbing line's fat: a few drops standing at its front, shining.
     surfaceData.perceptualSmoothness = max(surfaceData.perceptualSmoothness, 0.85 * climb * (1 - smoothstep(0.0, 0.06, abs(lead))) * smoothstep(0.6, 0.8, Grain(p * _Low.w * 40 + 21)));
     // Crisp skin, stick and stone alike: fat shines in patches over the ridges of its blisters (0.55 to 0.65), dull between them (0.25).
-    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.25, 0.62, smoothstep(0.55, 0.75, blisters)), whole * smoothstep(0.5, 0.9, flank.y) * (1 - black));
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.25, 0.62, smoothstep(0.55, 0.75, blisters)) * (1 - 0.6 * nearBurnt), whole * smoothstep(0.5, 0.9, flank.y) * (1 - black)); // near burnt it dries dull (by night its gloss under the cone kept it as light as done)
     // Done, the skin glistens with fat where it turns away from the eye: by night that rim catches the fire and the fish stands off the dark stone.
-    surfaceData.perceptualSmoothness = max(surfaceData.perceptualSmoothness, 0.74 * smoothstep(0.55, 0.85, edgeV) * whole * smoothstep(0.5, 0.9, flank.y) * (1 - black));
+    surfaceData.perceptualSmoothness = max(surfaceData.perceptualSmoothness, 0.74 * smoothstep(0.55, 0.85, edgeV) * whole * smoothstep(0.5, 0.9, flank.y) * (1 - black) * (1 - 0.5 * nearBurnt));
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.12, eyeMatt); // the cooked eye is matt: glossy it was a button
     surfaceData.metallic *= 1 - eyeMatt;
     surfaceData.metallic *= 1 - saturate(flank.y * 2);

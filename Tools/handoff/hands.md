@@ -200,7 +200,7 @@ Mended since, by my own eyes beside the photographs only: R5, R6, R8, strip B 1 
 1. Eating from the stick (fish's wish): written, on the local branch `real-hands-stick`, not merged. The wrist rolls it over in two strokes (4.8 to 5.6 s): seen, right. The flick that throws the bones off (9.0 to 9.6 s, they fly from 9.3): mended after 456, where the turn piled up from frame to frame and the hand leapt up; not seen since. Look at `Ate` first, then merge.
 2. The hook: the forearm turns 40 to 60 degrees, the hand comes open and closes only at the hook, elbow lower.
 3. The cup: the thumb opposite the fingers at half height, not along the bottom edge.
-4. Arm and wrist in the fight at 0.3, 1 and 3 kg, float and lure, once method's new tapers are merged.
+4. Arm and wrist in the fight at 0.3, 1 and 3 kg, float and lure, once method's new tapers and pose (a0597b5d on bend-1223: `acrossTo`, `leanSide`, `closing` in PoseRod) are merged.
 5. A second blind judge, the same five subjects.
 
 ## Motion from motion capture

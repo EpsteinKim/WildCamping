@@ -19,6 +19,8 @@ public class Camper : MonoBehaviour
     /// For sound. Sizzle gives 0..1 every time the level moves; Sat gives true on sitting down, false on getting up.
     public event Action Turned, TookLog;
     public event Action<float> Sizzle;
+    /// How near to burning the side below of what roasts on the stick is, 0 to 1 (CampSounds crackles).
+    public float Charring { get; private set; }
     public event Action<Doneness> Bit, Ate;
     public event Action<bool> Sat;
 
@@ -242,6 +244,8 @@ public class Camper : MonoBehaviour
             best = hits[i].collider.GetComponentInParent<CampSpot>();
             // The slab and the loose stones of the hearth are the fire too: after the match the eyes rested there, and nobody said that the fish goes on now.
             if (!best && Vector3.ProjectOnPlane(hits[i].point - fire.transform.position, Vector3.up).sqrMagnitude < 0.65f * 0.65f) best = fire.GetComponent<CampSpot>();
+            // The bare ground of the pile is the pile too: only its logs can be hit, and once they were gone nothing said where wood comes from.
+            if (!best && Bare && (hits[i].point - woodpile.position).sqrMagnitude < 0.55f * 0.55f) best = woodpile.GetComponent<CampSpot>();
         }
         return best && best == seat ? null : best;
     }
@@ -277,7 +281,7 @@ public class Camper : MonoBehaviour
     }
 
     /// When to turn it by what is seen of it, the eye and the brown at the rim (Heat.hlsl: both are there when the side down is done). Without the guide it is thought once, until it has been turned in time.
-    static string Almost => Settings.Now.guide > 0 ? "거의 익음. 갈색이 옆구리로 번져 오르고 김이 짙어지면 뒤집을 때" : Hint.Told("turn by eye") ? "아래쪽: 거의 익음" : "갈색이 옆구리로 오르고 김이 짙어지면 뒤집자";
+    static string Almost => Settings.Now.guide > 0 ? "거의 익음. 김이 짙어지고 지글거리는 소리가 커지면 뒤집을 때" : Hint.Told("turn by eye") ? "아래쪽: 거의 익음" : "김이 짙어지고 크게 지글거리면 뒤집자";
 
     const string NoHeat = "불이 약해 잘 익지 않습니다   E  꼬치를 내려놓고, 장작더미에서 장작을 가져와 넣으세요";
     /// Why the side down does not get hot, and what helps: a sinking fire is first followed down with the wheel, then fed.
@@ -570,19 +574,21 @@ public class Camper : MonoBehaviour
         // The flames round it light its near side too: the cook sees what he is roasting, by night as by day.
         if (cooking) { fire.Show(middle, eye.position, false, 2600, 0.15f, true); fire.Grill(); }
 
-        fire.Rake(cooking ? bed : null, Mathf.Clamp01(Cooking.Steam + Cooking.Smoke), dt);
+        // Fat runs and drips as the flesh sets, so the spits on the coals come quicker towards the turn too.
+        fire.Rake(cooking ? bed : null, Cooking.Sizzle(downLeft), dt);
         // Steam and smoke rise from it and lean away from the cook.
         steam.transform.position = middle + Vector3.up * half + Vector3.ProjectOnPlane(middle - eye.position, Vector3.up).normalized * 0.04f;
         var rate = steam.emission;
         // The steam thickens as the side below comes to the turn, and a dark thread of smoke rises when it is about to burn: by night that is what one
         // sees from the seat (HotStone's plume does the same on the stone).
         var below = downLeft ? Cooking.Left : Cooking.Right;
-        float turnSteam = Mathf.InverseLerp(0.35f, 0.75f, below.Cooked) * (1 - Mathf.InverseLerp(1.0f, 1.25f, below.Brown)), burnSmoke = Mathf.InverseLerp(1.05f, 1.35f, below.Brown);
+        float turnSteam = below.Near, burnSmoke = below.Burning;
         rate.rateOverTime = cooking ? Cooking.Steam * 16 + Cooking.Smoke * 24 + turnSteam * 12 + burnSmoke * 16 : 0;
         var look = steam.main;
         float grey = Mathf.Lerp(0.9f, 0.4f, Mathf.Max(Cooking.Smoke, burnSmoke));
         look.startColor = new Color(grey, grey, grey, Mathf.Clamp01(0.3f * Cooking.Steam + 0.4f * Cooking.Smoke + 0.25f * turnSteam + 0.35f * burnSmoke));
-        Hiss(cooking ? Cooking.Sizzle : 0);
+        Hiss(cooking ? Cooking.Sizzle(downLeft) : 0);
+        Charring = cooking ? burnSmoke : 0;
 
         if (meal >= MealSeconds) Finish();
     }
@@ -705,7 +711,7 @@ public class Camper : MonoBehaviour
         Discard(fish.gameObject);
         Cooking = null;
         meal = -1;
-        Hiss(0);
+        Hiss(Charring = 0);
     }
 
     void Hiss(float level)

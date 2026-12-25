@@ -224,6 +224,13 @@ public class FlyLine
         // 0.3 s into the back stroke, it shot all 13 m as from a line laid out behind: Logs/tackle-edit/02-rods-flyhurried).
         if (Casting && Aim.sqrMagnitude > 0.5f)
             Loaded *= Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0, 0.6f * Length, Vector3.Dot(tip - at[0], new Vector3(Aim.x, 0, Aim.z).normalized) * (back ? -1 : 1)));
+        // Come down behind, the line loads the rod only by its rub on the ground: the forward cast drags it off and lays it out short.
+        if (Casting)
+        {
+            int down = 0;
+            for (int i = 0; i < Count; i++) if (at[i].y < Ground[i] + 0.02f) down++;
+            Loaded *= Mathf.Lerp(1, 0.1f, down / (float)Count);
+        }
         haul = !Casting ? Mathf.Max(0, Length - Lifted) : 0;
         feed = Fed;
         // Picked up off the water, the first forward cast goes out as far as the line was fished, no further: a beginner who did as told at a
@@ -281,9 +288,17 @@ public class FlyLine
             // The running leg of the loop keeps its speed: what a good caster does with his line hand.
             if (Casting && since is > 0.15f and < 1.6f && wet == 0)
             {
-                float fast = Vector3.Dot(v, heading), aim = Mathf.Lerp(9, 17, Loaded);
-                if (fast > 3 && fast < aim) v += heading * ((aim - fast) * 5 * h * (Aim.sqrMagnitude > 0.5f ? Mathf.Lerp(0.2f, 1, Mathf.InverseLerp(0, 0.5f, Loaded)) : 1)); // a slack line the hand cannot drive (only for an aimed cast, where Loaded knows which side the line lies)
-                if (fast > 3) v.y /= 1 + 2.5f * h;
+                // Line lying on the ground is torn up off it by the stroke towards the tip high above, from rest and more slowly: chained by three
+                // passes a step, the pull of the tip did not reach 9 m of it; drawn level, it slid along the grass under the tip into the shallows
+                // at the feet (07-rods-flytimings). This stands for that pull.
+                bool land = float.IsNaN(Water[i]), down = land && at[i].y < Ground[i] + 0.02f, near = land && at[i].y < Ground[i] + 0.3f;
+                float fast = Vector3.Dot(v, heading), aim = down ? 6 : Mathf.Lerp(9, 17, Loaded);
+                if ((down || fast > 3) && fast < aim) v += heading * ((aim - fast) * 5 * h * (Aim.sqrMagnitude > 0.5f ? Mathf.Lerp(0.2f, 1, Mathf.InverseLerp(0, 0.5f, Loaded)) : 1)); // a slack line the hand cannot drive (only for an aimed cast, where Loaded knows which side the line lies)
+                // Drawn over the grass, it goes the way it is pulled, up to the tip, and leaves the ground: drawn level it skimmed the grass at
+                // 12 m/s under the tip into the shallows at the feet (09-rods-flytimings).
+                var toTip = tip - at[i];
+                if (near && toTip.y > 0.3f) v = Vector3.Lerp(v, toTip.normalized * v.magnitude, 6 * h);
+                else if (fast > 3) v.y /= 1 + 2.5f * h;
                 // No turning of the running leg towards the aim: that drew the loop's front out of the plane the rod was swung in, and from the
                 // eye loop, leg and tip crossed like a crumpled ribbon. The rod's plane is turned to the aim instead (Angler.PoseRod).
             }
@@ -313,7 +328,14 @@ public class FlyLine
                 if (off.sqrMagnitude < round * round) at[i] += (off.sqrMagnitude > 1e-6f ? off.normalized : Vector3.right) * (round - off.magnitude);
             }
             speed[i] = (at[i] - before[i]) / h;
-            if (lies) speed[i] /= 1 + 8 * h; // grass and stones hold it but it slides when drawn: at 0.9 a step a line dropped behind could not be drawn off and the fly came down at the feet
+            // Grass and stones hold it by its weight, not by its speed: drawn, it slides against a rub of some 0.4 g. Held back by its speed
+            // (1 + 8h a step) a line dropped behind could not be drawn off by a late forward cast and the fly came down at the feet (01-rods-flytimings).
+            if (lies)
+            {
+                var flat = new Vector3(speed[i].x, 0, speed[i].z);
+                float fast = flat.magnitude;
+                if (fast > 1e-5f) speed[i] -= flat * (Mathf.Min(fast, 4 * h) / fast);
+            }
         }
     }
 

@@ -1106,7 +1106,8 @@ public partial class Angler
         // degrees at 13 (Logs/tackle-edit/01-rods-flylandings), always that side. The whole cast is turned by as much the other way, as a caster
         // learns to aim. shortcut: measured on one bank at noon, by line length only; mend it at its cause (the lean of the back stroke) if casts
         // from other banks or in a wind come down off the aim.
-        cast.Aim = Quaternion.AngleAxis(6.5f * Mathf.InverseLerp(9, 11, cast.Length), Vector3.up) * cast.Aim;
+        // Measured again with the hands of 10f6eb14: 1 degree right at 8.7 m, 1.1 more left at 13 (13-rods-flylandings).
+        cast.Aim = Quaternion.AngleAxis(Mathf.Lerp(-1, 7.6f, Mathf.InverseLerp(9, 11, cast.Length)), Vector3.up) * cast.Aim;
         cast.Sinks = Nymph ? 0.6f : 0;
         // The fish has the fly: the nymph's indicator stops, dips or is drawn off; a dry fly is gone from the top, and the leader twitches after the mouth.
         cast.Mouth = chase?.State == ChaseState.Taken ? chase.At + (Nymph ? Vector3.zero : Vector3.down * 0.06f) : null;

@@ -304,7 +304,7 @@ public class Fish : MonoBehaviour
             Switch(skins[i], "_MATERIAL_FEATURE_SPECULAR_COLOR", dim || own);
             if (pearl[i] > 0) Switch(skins[i], "_MATERIAL_FEATURE_IRIDESCENCE", !dim);
             if (sheen[i] != default) { var film = sheen[i] * (under || dim ? 0 : (1 - 0.8f * dry) * gleams); skins[i].SetFloat("_Sheen", film.x); skins[i].SetFloat("_Glints", film.y); } // the sky in the water on its back (FishSkin.hlsl)
-            skins[i].SetColor("_SpecularColor", (own ? lustre[i] : Silver * (pearl[i] > 0 ? 1 : 0.35f)) * (dim ? bears * 2.5f : 1)); // a little over its share, or it looks dry
+            skins[i].SetColor("_SpecularColor", (own ? lustre[i] : Silver * (pearl[i] > 0 ? 1 : 0.35f)) * (dim ? bears * 1.4f : 1)); // a little over its share, or it looks dry; at 2.5 the flames stood white on a carp's cheek
         }
     }
 

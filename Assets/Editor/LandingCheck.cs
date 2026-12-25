@@ -1224,6 +1224,34 @@ public static class LandingCheck
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The carp by the fire at 21:30, the first fish after the hearth is lit: as it is, and with one thing at a time taken away. What a patch on the cheek is, is what it goes with: it went with the skin's mirror, not with the film, so it is the flames themselves seen in it.
+    public static void FireSkin() => FireWithout("as-is", "coat", "mirror", "relief");
+    public static void FireLights() => FireWithout("as-is", "flames", "lights");
+    static void FireWithout(params string[] parts)
+    {
+        Open(45.5);
+        var fire = player.GetComponent<Camper>().fire;
+        if (!fire.cook) fire.cook = CampBuilder.CookLight(fire.transform);
+        Hearth(fire); Land("잉어", 3.5f, 3); Adapt();
+        var fish = Of<Fish>(angler, "fish"); var skin = Of<Material[]>(fish, "skins")[0]; var lit = Object.FindObjectsByType<Light>().Where(l => l.isActiveAndEnabled).ToArray();
+        foreach (var l in lit) Debug.Log($"LANDING light {l.name} {l.type} {l.intensity:0.##} {l.lightUnit}, {Vector3.Distance(l.transform.position, fish.transform.position):0.00} m, range {l.range:0.0}, under {(l.transform.parent ? l.transform.parent.name : "-")}");
+        Debug.Log("LANDING skin " + string.Join(" ", new[] { "_CoatMask", "_MetallicRemapMax", "_SmoothnessRemapMax", "_IridescenceMask", "_Sheen", "_Glints", "_NormalScale" }.Select(k => $"{k} {skin.GetFloat(k):0.000}")) + $" colour {skin.GetColor("_BaseColor")} mirror {skin.GetColor("_SpecularColor")} {string.Join(" ", skin.shaderKeywords)}");
+        foreach (var part in parts)
+        {
+            var kept = new Material(skin);
+            if (part == "coat") skin.SetFloat("_CoatMask", 0);
+            if (part == "mirror") { skin.SetFloat("_CoatMask", 0); skin.SetColor("_SpecularColor", Color.black); }
+            if (part == "relief") skin.SetFloat("_NormalScale", 0);
+            var off = part == "lights" ? lit : part == "flames" ? lit.Where(l => l.transform.IsChildOf(fire.transform)).ToArray() : new Light[0];
+            foreach (var l in off) l.enabled = false;
+            Shot("fire-without-" + part, 24);
+            foreach (var l in off) l.enabled = true;
+            skin.CopyPropertiesFromMaterial(kept);
+        }
+        if (parts.Contains("flames")) { Land("쏘가리", 0.9f, 3); Adapt(); Shot("fire-mandarin", 24); }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
     /// By the fire at 21:30: a trout and an eel in the hand, and a trout half done over the coals.
     public static void ByFire()
     {

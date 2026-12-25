@@ -59,12 +59,13 @@ public class FoamLane : MonoBehaviour
     {
         // It thickens as the wind holds and thins when it drops; and it creeps along the shore.
         // By night it takes no more of the raised light of the sky than the pebbles beside it (OpenNight, SkyShare.hlsl): it was the whitest thing on the shore at new moon.
-        float want = Blow, dim = Mathf.Clamp(2.2f / Day.Raise, 0.24f, 1);
+        float want = Blow, dim = Mathf.Sqrt(Mathf.Clamp(2.2f / Day.Raise, 0.24f, 1)); // with the whole share it was as dark as the water it lay on
         if (Mathf.Abs(want - shown) > 0.02f || Mathf.Abs(dim - dimmed) > 0.01f)
         {
             shown = Mathf.MoveTowards(shown < 0 ? want : shown, want, dt * 0.05f);
             dimmed = dim;
-            skin.SetColor("_BaseColor", new Color(dim, dim, dim, 0.6f * shown));
+            float grey = Mathf.LinearToGammaSpace(dim); // a material's colour is taken for sRGB
+            skin.SetColor("_BaseColor", new Color(grey, grey, grey, 0.6f * shown));
         }
         skin.SetTextureOffset("_BaseColorMap", new Vector2(Time.time * 0.004f, 0));
         if (angler) Part(dt);

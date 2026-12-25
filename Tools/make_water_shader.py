@@ -126,6 +126,22 @@ src = src.replace(line, '''    float over = posInput.positionWS.y - ComputeWorld
         float stands = saturate(0.5 * Luminance(bed) / max(Luminance(SampleCameraColor(posInput.positionNDC, 5)), 1e-5));
         finalColor = lerp(bed, finalColor, smoothstep(0, 0.006, over - 0.018 * stands - 0.022 * Bumps(p * 2.3) - 0.012 * Bumps(p * 7.1)));
     }
+    // Round what one holds in the water at arm's length: the film that climbs it, a line of sky 2 to 3 mm high, broken as the water moves, and the shade under its bend. A sleeve goes in away from the eye, its dry part lies below or
+    // beside the line in the picture, so all four sides are looked at. Only where something dry is next to it: a fish just under the surface gets none.
+    UNITY_BRANCH if (bsdfData.frontFace && posInput.linearDepth < 2.2 && over > 0 && over < 0.014 && (stencilValue & 64) == 0)
+    {
+        int wide = clamp((int)(0.004 * _ScreenSize.y * abs(UNITY_MATRIX_P._m11) / posInput.linearDepth), 3, 14);
+        bool dry = false;
+        for (int side = 0; side < 4; side++)
+        {
+            int2 at = int2(currentCoord) + (side < 2 ? int2(side * 2 - 1, 0) : int2(0, side * 2 - 5)) * wide;
+            float deep = LoadCameraDepth(at);
+            dry = dry || abs(LinearEyeDepth(deep, _ZBufferParams) - posInput.linearDepth) < 0.06 && ComputeWorldSpacePosition((at + 0.5) * _ScreenSize.zw, deep, UNITY_MATRIX_I_VP).y > posInput.positionWS.y;
+        }
+        float nearby = smoothstep(2.2, 1.4, posInput.linearDepth);
+        finalColor *= 1 - 0.4 * nearby * smoothstep(0.014, 0.004, over);
+        if (dry) finalColor += 0.17 * nearby * smoothstep(0.0025, 0.001, over) * (0.15 + 0.85 * Bumps(GetAbsolutePositionWS(posInput.positionWS).xz * 60)) * EvaluateAmbientProbe(float3(0, 1, 0)) * GetCurrentExposureMultiplier();
+    }
     // And at those the water climbs a few millimetres: a thin line of the sky just under what stands out of it. Not at stems and lines, which are thinner than the three points looked at.
     UNITY_BRANCH if (bsdfData.frontFace && posInput.linearDepth < 8)
     {

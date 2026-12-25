@@ -119,7 +119,7 @@ public static class Goals
     }
 
     /// The hook without bait: a fish took it or was caught on it, and nothing said so; the float stood over a bare hook until night.
-    public static (string key, string words) Hook(Now s) => !s.empty || s.fight || s.held ? default
+    public static (string key, string words) Hook(Now s) => !s.empty || s.fight || s.held || s.hearth ? default // by the fire one cooks
         : s.worm ? ("hook bare", (s.afloat ? "바늘이 비었다. 오른쪽 버튼으로 찌를 감아 들이고, " : "바늘이 비었다. ") + "Tab으로 주머니를 펴서 새 미끼를 꿰세요")
         : ("bait out", "바늘에 미끼가 없다. 맨 바늘에는 입질이 뜸하다. 썩은 나무토막을 들추면 지렁이가 있습니다");
 

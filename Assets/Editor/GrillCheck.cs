@@ -240,6 +240,7 @@ public static class GrillCheck
         Directory.CreateDirectory(folder);
         {
             EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        Settings.Now.guide = 0; // the judge's pictures without the guide's outlines and marks
             var player = GameObject.Find("Player");
             var ground = GameObject.Find("Ground").GetComponent<Terrain>();
             Shader.SetGlobalTexture("_Cooked", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/cooked_skin_d.png")); // HotStone sets it in the game; Lake.unity may be older than FoodBuilder

@@ -12,11 +12,13 @@ public class Warming
     /// `may`: one sits, the hands are free and it is cold.
     public void Tick(float dt, bool may, Transform eye, Campfire fire, HandHold[] held)
     {
+        Out = false;
         if (!may) { t = 0; return; }
         t += dt;
         if (t > Again) t = First;
         float up = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(First, First + Up, t)) * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Sinks, Down, t)));
         if (up <= 0) return;
+        Out = true;
         float close = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Rubs, Rubs + 0.8f, t)) * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Rubbed, Rubbed + 0.8f, t)));
         var to = fire.transform.position - eye.position;
         var ahead = Quaternion.LookRotation(Vector3.ProjectOnPlane(to, Vector3.up));
@@ -46,6 +48,9 @@ public class Warming
             held[i] ??= holds[i];
         }
     }
+
+    /// The hands are at the glow (Warmth.Glow).
+    public bool Out { get; private set; }
 
     /// From when on the rod is away: before the hands come up, and as long as they are here.
     public bool Here => t > 0.3f;

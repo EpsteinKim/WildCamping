@@ -252,6 +252,10 @@ public partial class Angler : MonoBehaviour
         line.shadowCastingMode = ShadowCastingMode.Off;
         line.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion; // its mesh is new every frame and knows no earlier place: blurred by that, it became a band
         line.numCapVertices = 0;
+        // The fly line's leader, two metres and more of clear nylon from the line's end to the fly: drawn as the mono line is, a glint, not as
+        // the end of the yellow line (Widen hands it the last pieces).
+        leaderLine = new GameObject("Leader").AddComponent<LineRenderer>();
+        (leaderLine.sharedMaterial, leaderLine.shadowCastingMode, leaderLine.motionVectorGenerationMode, leaderLine.numCornerVertices, leaderLine.enabled) = (lineSkin, ShadowCastingMode.Off, MotionVectorGenerationMode.ForceNoMotion, 1, false);
         MakeTackle();
         lastTip = tip = PoseRod(0);
         NewRig();
@@ -404,6 +408,10 @@ public partial class Angler : MonoBehaviour
     // At the hot spring the terrain lies under the model of the rock, which is what float, line and hook have to rest on.
     /// The ground as one sees it: the stones in and along a brook lie up to 0.3 m over the ground under them.
     public float SeenBed(Vector3 p) => Brook.Bed(new Vector2(p.x, p.z), out float y) ? Mathf.Max(GroundAt(p), y + 0.08f) : GroundAt(p);
+    /// Where the rig truly lets go against where Lands reckons it, along the throw, for each load: a short throw leaves the tip at once and
+    /// further out, a long one is let go while the rod is still behind (Launch at 0.25 s or 60 degrees up). Measured by TackleCheck.RodCastCurve:
+    /// without it the ring and the splash lay up to 1.7 m apart (float, 0.9 s).
+    static readonly float[] FloatLets = { 1, 1, 0.5f, -0.7f, -1.7f, -1.4f, -0.9f, -0.9f, -1.1f }, LureLets = { 0.6f, 0.6f, 0.3f, -0.2f, -0.7f, -0.6f, -0.4f, 0.1f, 0.9f };
     bool CanThrow => !thrown && Sim.LineLength < 1.2f && Sim.Fish == FishState.None && over == 0 && !Kneeling && Way != Tackle.Fly && !Changing && !(Bare && Way == Tackle.Lure);
     /// The throw for a load: up a third over where the eye looks (its tilt within -30 and 20 degrees), the spinning rod's lighter line a little faster.
     Vector3 ThrowSpeed(float load)
@@ -433,7 +441,7 @@ public partial class Angler : MonoBehaviour
                 v /= 1 + FishingSim.FlightDrag * v.magnitude * h;
                 p += v * h;
                 float under = Mathf.Max(GroundAt(p), WaterLevel.Still(p));
-                if (p.y <= under) { p.y = under; return p; }
+                if (p.y <= under) { p.y = under; return p + new Vector3(v.x, 0, v.z).normalized * FishingSim.Keyed(Way == Tackle.Lure ? LureLets : FloatLets, load); }
             }
             return p;
         }
@@ -672,6 +680,18 @@ public partial class Angler : MonoBehaviour
     /// Mono a pixel and a quarter and no less than 0.25 mm; the fly line two pixels and the leader one and a half, as ShowFly had them.
     void Widen()
     {
+        bool leads = Way == Tackle.Fly && line && line.enabled && line.gameObject.activeInHierarchy && line.positionCount > 48;
+        if (leaderLine && leaderLine.enabled != leads) leaderLine.enabled = leads;
+        if (leads)
+        {
+            // The last pieces, the leader's (FlyLine.LeaderPieces, drawn four points a piece), go over to the leader; the line ends round there.
+            int count = line.positionCount, from = count - 1 - FlyLine.LeaderPieces * 4;
+            leaderLine.positionCount = count - from;
+            for (int i = from; i < count; i++) leaderLine.SetPosition(i - from, line.GetPosition(i));
+            line.positionCount = from + 1;
+            leaderLine.widthMultiplier = Mathf.Max(0.0003f, Vector3.Distance(eye.position, line.GetPosition(from)) * Pixel(Lens) * 0.9f);
+        }
+        line.numCapVertices = leads ? 3 : 0; // cut off square where it ended, it looked like no line
         if (!line || !line.gameObject.activeInHierarchy || line.positionCount < 2) return;
         int n = line.positionCount;
         if (linePoints.Length < n) linePoints = new Vector3[Mathf.NextPowerOfTwo(n)];
@@ -689,9 +709,10 @@ public partial class Angler : MonoBehaviour
             if (t <= last + 1e-5f) continue;
             float away = Vector3.Distance(eye.position, linePoints[i]);
             // On the water as in the air: the floating line tells where the fly is and whether it drags.
-            // The picture is drawn at two thirds of the screen (HDRP's forced 67 %) and filled in: a line under two of those pixels falls into dashes
-            // as it crosses them (03-rods-flytakefull), so three of the screen's at the least, the leader two.
-            float width = fly ? Mathf.Max(0.0014f, away * pixel * (i < 0.8f * n ? 3.2f : 2.2f)) / Mathf.Max(0.2f, line.widthMultiplier) : Mathf.Max(0.00025f, away * pixel * 1.25f);
+            // A WF5 line is a millimetre thick: so near by, and further off never under a pixel and a half of the screen, the leader a pixel, so that
+            // it stays seen and does not fall into dashes on the 67 % picture. At three pixels at the least it was a yellow rope with knots before
+            // the eye (Logs/tackle-edit/05-rods-brooktake).
+            float width = fly ? Mathf.Max(0.0012f, away * pixel * 1.5f) / Mathf.Max(0.2f, line.widthMultiplier) : Mathf.Max(0.00025f, away * pixel * 1.25f);
             lineKeys[k++] = new Keyframe(t, width, 0, 0);
             last = t;
         }
@@ -701,6 +722,7 @@ public partial class Angler : MonoBehaviour
         line.widthCurve = lineCurve;
         line.widthMultiplier = fly ? line.widthMultiplier : 1;
     }
+    LineRenderer leaderLine;
     Vector3[] linePoints = new Vector3[64];
     readonly Keyframe[] lineKeys = new Keyframe[32];
     Keyframe[] lineCurveKeys = new Keyframe[0];
@@ -1182,6 +1204,8 @@ public partial class Angler : MonoBehaviour
         // Clear mono in the air gives back the sky's light along its length: a pale thread, not the dark hair it was against the sky.
         // The pale wing of the dry fly is what is seen of it far out: it gives back the sky's light, as white hackle does.
         if (wingLook) { wingLook.SetColor("_EmissiveColor", new Color(0.9f, 0.9f, 0.88f) * Mathf.Lerp(0.02f, 0.35f, day)); }
+        // The yarn gives back what sky there is, a little more at dusk than the water does, so it is found there too.
+        if (postLook) postLook.SetColor("_EmissiveColor", PostColour * Mathf.Lerp(0.04f, 0.3f, day));
         // With the sun, as the fly line: high, the sky's light along it; low, at 19:30, hardly any, or it stood out as a white glowing wire before
         // the pale pebbles (4986457a, 19:30).
         float sunUp = life && life.Sunward != Vector3.zero ? Mathf.Clamp01(life.Sunward.y / 0.4f) : 0;
@@ -1710,7 +1734,7 @@ public partial class Angler : MonoBehaviour
         // The loose line to the hand and reel as wide as the rest where it is furthest, at the first ring: at its 1.3 mm it was some two pixels
         // there and fell into dashes as the line outside did.
         // Reckoned at the forefinger, the middle of this short line: at the first ring, twice as far as the reel, it came out as thick as a pencil beside the reel.
-        if (fly) loose.widthMultiplier = Mathf.Max(0.0013f, Vector3.Distance(eye.position, Forefinger()) * pixel * 3.2f);
+        if (fly) loose.widthMultiplier = Mathf.Max(0.001f, Vector3.Distance(eye.position, Forefinger()) * pixel * 1.5f);
         const int Between = 3; // points in each stretch between two rings, for the slack
         int rings = Made.guides.Length + 2, most = (rings - 1) * Between + 1;
         if (threadPath.Length != rings) (threadPath, ringPath, widthKeys, innerWidths) = (new Vector3[rings], new Vector3[most], new Keyframe[0], new AnimationCurve());
@@ -1736,7 +1760,7 @@ public partial class Angler : MonoBehaviour
             for (int j = 0; j < Between; j++) { float t = j / (float)Between; ringPath[n++] = Vector3.Lerp(a, b, t) + Vector3.down * (sag * 4 * t * (1 - t)); }
         }
         ringPath[n++] = threadPath[rings - 1];
-        LayInner(n, pixel, fly ? 3.2f : 1.25f, fly ? 0.0014f : 0.00025f);
+        LayInner(n, pixel, fly ? 1.5f : 1.25f, fly ? 0.001f : 0.00025f);
     }
 
     /// The line inside the rod drawn through its `n` points, `px` pixels wide at the least (as the line outside, Widen), never under `least` metres.

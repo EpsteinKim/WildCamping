@@ -29,7 +29,7 @@ face = (p[:, 2] > .19) & (n[:, 2] > .8)
 for k in range(30):  # the cut slopes: its plane, grown from its highest edge
     fit = np.linalg.lstsq(np.c_[p[face, :2], np.ones(face.sum())], p[face, 2], rcond=None)[0]; face = (n[:, 2] > .8) & (np.abs(p[:, 2] - p[:, :2] @ fit[:2] - fit[2]) < .008) & (np.hypot(*(p[:, :2] - mid).T) < .06 + .01 * k); mid = (np.percentile(p[face, :2], 1, 0) + np.percentile(p[face, :2], 99, 0)) / 2
 print('STUMP cut', mid, p[face].min(0), p[face].max(0))
-b = bmesh.new(); b.from_mesh(me); bmesh.ops.delete(b, geom=[v for v in b.verts if (v.co.x - mid[0]) ** 2 + (v.co.y - mid[1]) ** 2 > (.5 / SCALE) ** 2], context='VERTS'); b.to_mesh(me); b.free()
+b = bmesh.new(); b.from_mesh(me); bmesh.ops.delete(b, geom=[v for v in b.verts if (v.co.x - mid[0]) ** 2 + (v.co.y - mid[1]) ** 2 > (.95 / SCALE) ** 2], context='VERTS'); b.to_mesh(me); b.free()
 p = (places(me) - (*mid, 0)) * SCALE; n = ways(me)
 r, az = np.hypot(p[:, 0], p[:, 1]), np.arctan2(p[:, 1], p[:, 0]); ring = (r > .36) & (r < .45)
 for _ in range(4): fit = np.linalg.lstsq(np.c_[p[ring, :2], np.ones(ring.sum())], p[ring, 2], rcond=None)[0]; lie = p[:, :2] @ fit[:2] + fit[2]; slope = fit; ring &= np.abs(p[:, 2] - lie) < .04  # it stood on a slope, among sticks
@@ -43,8 +43,22 @@ R = np.interp(az, (np.arange(72) + .5) / 72 * 6.2832 - np.pi, rim, period=6.2832
 print('STUMP scan', len(p), 'height %.2f, the ground slopes %.2f %.2f, the rim every 20 degrees' % (tall, *slope[:2]), rim[::4].round(2))
 
 # Its wall, without the bark: the mean outline by height, less the bark, grooved by the grain and by cracks
-near = kdtree.KDTree(int((stands := (h > .05) & (r < .36)).sum())); [near.insert((x, y, 0), i) for i, (x, y) in enumerate(p[stands, :2])]; near.balance()
-off = np.array([0 if on else near.find((x, y, 0))[2] for on, (x, y, _) in zip(stands, p)])
+stands = (h > .05) & (h < .14) & (r < .36); foot = np.array([np.percentile(r[here], 92) if (here := stands & (bins == i)).sum() > 9 else np.nan for i in range(72)]); ok = ~np.isnan(foot); foot = np.interp(np.arange(72), np.flatnonzero(ok), foot[ok], period=72)
+for _ in range(6): foot = (np.roll(foot, 1) + 2 * foot + np.roll(foot, -1)) / 4
+# Its roots: which way each leaves, how far beyond the wall it runs, how high its back lies there, how much it bends. The scan has one, its earth is shaped into them.
+ROOTS = ((-2.50, .52, .11, .45), (-1.35, .30, .07, -.30), (-.20, .58, .13, .50), (.95, .36, .08, .35), (2.20, .44, .10, -.50))
+def beyond(a, far): return np.maximum(0, far - np.interp(a, (np.arange(72) + .5) / 72 * 6.2832 - np.pi, foot, period=6.2832))
+def rooted(a, far, off):  # the nearest root's height over the ground, how far beside its axis, and where that stands
+    top, nearest, beside, axis = np.full(np.shape(a), -9.), np.full(np.shape(a), 9.), np.zeros(np.shape(a)), np.zeros(np.shape(a))
+    for c, l, back, bend in ROOTS:
+        t = off / l; ax = c + bend * t; d = ((a - ax + np.pi) % 6.2832 - np.pi) * far; wide = .095 - .042 * np.clip(t, 0, 1) + .03 * np.exp(-off / .06) + .008 * np.sin(off * 23 + c * 5)
+        z = (back * np.clip(1 - t, 0, 1) + .07 * np.exp(-off / .07) + .05) * np.clip(1 - (d / wide) ** 2, 0, 1) ** .75 - .05 - .025 * step(.2, .9, t) * (1 + np.sin(off * 19 + c * 7)) - .3 * step(.8, 1.15, t) - .3 * step(.95, 1.6, np.abs(d) / wide)
+        near = np.abs(d) < nearest; nearest = np.where(near, np.abs(d), nearest); top = np.maximum(top, z); beside = np.where(near, d / np.maximum(far, 1e-6) * (round_ + off), beside); axis = np.where(near, ax, axis)
+    return top, beside, axis
+def downwards(z, off): return z - off * (1 - step(.06, .2, z))  # down the wall, then out along the root; higher up the wall leans over, and there height and way out cancelled each other: the picture was drawn out into slanting planks
+def thread(x, y, z):  # the grain runs down the wall and on along the root
+    a, far = np.arctan2(y, x), np.hypot(x, y); off = beyond(a, far); _, beside, axis = rooted(a, far, off); return (axis * round_ + beside) / GRAIN, downwards(z, off) / GRAIN
+off = np.maximum(0, beyond(az, r) - .6 * np.clip(h, 0, .2))  # a bulge of the wall is not yet the ground
 wall = (h > .03) & (r < .34) & (q > .9) & ~cut; hi = np.clip((h / tall * 20).astype(int), 0, 19); ai = ((az / 6.2832 + .5) * 120).astype(int) % 120
 sums, count = np.zeros((20, 120)), np.zeros((20, 120)); np.add.at(sums, (hi[wall], ai[wall]), r[wall]); np.add.at(count, (hi[wall], ai[wall]), 1)
 for k in range(24): sums, count = ((sums + .5 * (np.roll(sums, 1, 1) + np.roll(sums, -1, 1)) + .25 * (np.vstack((sums[:1], sums[:-1])) + np.vstack((sums[1:], sums[-1:])))) for sums in (sums, count))
@@ -74,49 +88,73 @@ h2 = np.where(h > 0, h * TOP / tall, h); lean = .06 * (1 + np.cos(az - 2.6)) * .
 inner = .80 + .05 * waves(az, 7, 3, 9); hole = .58 + .08 * waves(az, 8, 2, 7); crumbs = .012 * waves(p[:, 0] * 90, 9, 1, 5) * waves(p[:, 1] * 90, 10, 1, 5)
 lid = TOP - lean - np.where(q > inner, teeth(11, .02, .15, .09), .03 + teeth(12, .02, .13, .12)) - .21 * step(hole + .10, hole - .16, q) + crumbs * step(hole + .05, hole - .1, q)
 head = (r < R + .07) & (h > .05); h2 = np.where(head, np.minimum(h2, np.maximum(lid, .06)), h2)
-h2 = h2 - .45 * step(0, .11, off)
 p[:, 0], p[:, 1], p[:, 2] = r2 * np.cos(az), r2 * np.sin(az), h2
 me.vertices.foreach_set('co', p.astype(np.float32).ravel()); me.update()
 marks = me.attributes.new('marks', 'FLOAT_COLOR', 'POINT'); marks.data.foreach_set('color', np.stack((bare, cut, np.maximum(cracks, .85 * step(.3, .8, deep)) * bare, np.ones(len(p))), 1).astype(np.float32).ravel())
-gone = (off > .105) | (h2 < -.24); b = bmesh.new(); b.from_mesh(me); b.verts.ensure_lookup_table();
+gone = (off > .012 + .1 * step(.08, .16, h2)) | (h2 < -.16); b = bmesh.new(); b.from_mesh(me); b.verts.ensure_lookup_table();
 bmesh.ops.delete(b, geom=[b.verts[i] for i in np.flatnonzero(gone)], context='VERTS')
+seen, whole = set(), []
+for v in b.verts:  # only what hangs together with the stem: crumbs of the scan's earth kept the light copies from getting light
+    if v in seen: continue
+    seen.add(v); part = [v]
+    for u in part: part += (more := [k for e in u.link_edges if (k := e.other_vert(u)) not in seen]); seen.update(more)
+    whole = max(whole, part, key=len)
+whole = set(whole); print('STUMP crumbs', len(b.verts) - len(whole)); bmesh.ops.delete(b, geom=[v for v in b.verts if v not in whole], context='VERTS')
+# Its foot, a net of its own that begins within the wall: between the roots the wall goes down aslant, the roots run out and dive (the scan's earth lies folded under sticks there)
+net_a, net_o = np.meshgrid(np.linspace(-np.pi, np.pi, 300, endpoint=False), np.r_[-.09, -.05, -.02, np.linspace(0, .6, 56)]); deep_ = net_o.clip(0); reach = np.interp(net_a, (np.arange(72) + .5) / 72 * 6.2832 - np.pi, foot, period=6.2832) + net_o
+top, *_ = rooted(net_a, reach, deep_); net_z = np.maximum(.07 * np.exp(-deep_ / .03) - .02 - .4 * step(.0, .15, deep_), top) - .5 * np.maximum(0, -net_o); net_x, net_y = reach * np.cos(net_a), reach * np.sin(net_a)
+gu, gv = thread(net_x, net_y, net_z); net_z = net_z - .016 * step(.2, .8, 1 - look(grain, gu, gv)) * step(-.03, .05, net_z) + .006 * waves(deep_ * 45, 31, 1, 5)
+shade, below = b.verts.layers.float_color['marks'], b.verts.layers.float.new('net'); corner = np.full(net_z.shape, None)
+for i in np.ndindex(net_z.shape): v = corner[i] = b.verts.new((net_x[i], net_y[i], net_z[i])); v[shade] = (1, 0, 0, 1); v[below] = 1
+for i, k in np.ndindex(net_z.shape[0] - 1, net_z.shape[1]):
+    four = [(i, k), (i, (k + 1) % 300), (i + 1, (k + 1) % 300), (i + 1, k)]
+    if max(net_z[c] for c in four) > -.10: b.faces.new([corner[c] for c in reversed(four)])
+bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS')
 own = b.loops.layers.uv.new('grain'); scanned = b.loops.layers.uv[0]; scanned_name = scanned.name
+b.verts.ensure_lookup_table(); xyz = np.array([v.co[:] for v in b.verts]); b.verts.index_update(); gu, gv = thread(*xyz.T)
 for f in b.faces:
-    a = [np.arctan2(l.vert.co.y, l.vert.co.x) for l in f.loops]; far = max(a) - min(a) > np.pi
-    for l, x in zip(f.loops, a): l[own].uv = ((x + 6.2832 * (far and x < 0)) * round_ / GRAIN, l.vert.co.z / GRAIN)
-loose = [v for v in b.verts if not v.link_faces]; bmesh.ops.delete(b, geom=loose, context='VERTS'); b.to_mesh(me); b.free(); me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
+    a = [gu[l.vert.index] for l in f.loops]; torn = max(a) - min(a) > .5  # where one root's grain meets the next one's
+    for l in f.loops: l[own].uv = (a[0] if torn else gu[l.vert.index], gv[l.vert.index])
+b.to_mesh(me); b.free(); me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
+
+# The wall unrolled, and below it the roots, that get more room the further out
+grid = np.linspace(-np.pi, np.pi, 721); grid_ = np.cumsum(1 + 14 * sum(np.exp(-(((grid - c - bend / 2 + np.pi) % 6.2832 - np.pi) / .17) ** 2) for c, _, _, bend in ROOTS)); grid_ = (grid_ - grid_[0]) / (grid_[-1] - grid_[0]) * 6.2832 - np.pi
+def sheet_at(a, z, off): turn = np.floor((a + np.pi) / 6.2832) * 6.2832; w = downwards(z, off); return .5 + .97 * (a + (np.interp(a - turn, grid, grid_) + turn - a) * step(-.02, -.25, w)) / 6.2832, .01 + .835 * np.clip((w + .60) / (TOP + .62), 0, 1)
 
 # Its light copies
-made = []
-for level, want in enumerate((1900, 650, 280)):
-    if made: m = made[0].data.copy()
-    else: m = me.copy()
-    m.name = f'stump_0_LOD{level}'; o = bpy.data.objects.new(m.name, m); s.collection.objects.link(o)
-    if not made:
-        [m.uv_layers.remove(m.uv_layers[0]) for _ in range(len(m.uv_layers))]; m.attributes.remove(m.attributes['marks'])
-        b = bmesh.new(); b.from_mesh(m); bmesh.ops.triangulate(b, faces=b.faces[:]); bmesh.ops.delete(b, geom=[e for e in b.edges if not e.link_faces], context='EDGES'); b.to_mesh(m); b.free()
-    g = o.vertex_groups.new(name='head'); [g.add([v.index], min(.6, max(0, (v.co.z - .1) / .3)), 'REPLACE') for v in m.vertices]
-    bpy.context.view_layer.objects.active = o
+def lighter(m, part, want):  # the stem (0) or the net of its roots (1), each with its own share: together the roots were torn off to spare the splinters
+    b = bmesh.new(); b.from_mesh(m); of = b.verts.layers.float['net']; bmesh.ops.triangulate(b, faces=b.faces[:]); bmesh.ops.delete(b, geom=[v for v in b.verts if (v[of] > .5) != part or not v.link_faces], context='VERTS'); bmesh.ops.delete(b, geom=[e for e in b.edges if not e.link_faces], context='EDGES'); m = bpy.data.meshes.new('part'); b.to_mesh(m); b.free()
+    o = bpy.data.objects.new('part', m); s.collection.objects.link(o); bpy.context.view_layer.objects.active = o
+    g = o.vertex_groups.new(name='head'); [g.add([v.index], min(.5, max(0, (v.co.z - .1) / .3)) if part == 0 else .3 * (v.co.z > -.03), 'REPLACE') for v in m.vertices]
     for _ in range(30):
         if len(m.polygons) <= 1.03 * want: break
         d = o.modifiers.new('d', 'DECIMATE'); d.ratio = max(.3 if len(m.polygons) > 20000 else .6, want / len(m.polygons)); d.vertex_group = 'head'; d.invert_vertex_group = True; d.vertex_group_factor = 1; bpy.ops.object.modifier_apply(modifier='d')
-    b = bmesh.new(); b.from_mesh(m); b.faces.ensure_lookup_table()
-    for _ in range(0 if made else 4):  # where the decimation folded a face over, its corners are drawn together
+    o.vertex_groups.clear(); bpy.data.objects.remove(o); return m
+made = []
+for level, wants in enumerate(((1700, 1290), (680, 490), (230, 190))):
+    b = bmesh.new(); [b.from_mesh(lighter(made[0].data if made else me, part, want)) for part, want in enumerate(wants)]; want = sum(wants)
+    m = bpy.data.meshes.new(f'stump_0_LOD{level}'); o = bpy.data.objects.new(m.name, m); s.collection.objects.link(o)
+    if not made:
+        [b.loops.layers.uv.remove(b.loops.layers.uv[0]) for _ in range(len(b.loops.layers.uv))]; b.verts.layers.float_color.remove(b.verts.layers.float_color['marks'])
+    b.faces.ensure_lookup_table()
+    for _ in range(4 if level < 2 else 0):  # where the decimation folded a face over, its corners are drawn together
         b.normal_update(); bad = [f for f in b.faces if any(f.normal.dot(k.normal) < -.9 for e in f.edges for k in e.link_faces if k is not f)]
         if not bad: break
         bmesh.ops.smooth_vert(b, verts=list({v for f in bad for v in f.verts if not v.is_boundary}), factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bmesh.ops.dissolve_degenerate(b, edges=b.edges[:], dist=1e-4); bmesh.ops.triangulate(b, faces=b.faces[:]); bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS'); b.to_mesh(m); b.free()
-    if not made:  # its picture in two sheets: the wall unrolled, the head a disc with room for the hollow's side
-        b = bmesh.new(); b.from_mesh(m); tree = kdtree.KDTree(len(p)); [tree.insert(x, i) for i, x in enumerate(p)]; tree.balance(); sheet = b.loops.layers.uv.new('uv')
-        head = {f: bool(cut[tree.find(f.calc_center_median())[1]]) for f in b.faces}
-        for _ in range(12): head = {f: (vote := sum(head[k] for e in f.edges for k in e.link_faces if k is not f)) > 1 or (vote == 1 and head[f]) for f in b.faces}
-        for f in b.faces:
-            c = f.calc_center_median(); c = np.arctan2(c.y, c.x)
-            for l in f.loops:
-                v = l.vert.co; a = np.arctan2(v.y, v.x); q = np.hypot(v.x, v.y) / np.interp(a, (np.arange(72) + .5) / 72 * 6.2832 - np.pi, rim, period=6.2832); a = c + (a - c + np.pi) % 6.2832 - np.pi; k = .26 * (.5 * q + .5 * step(.42, .68, q))
-                l[sheet].uv = (.3 + k * np.cos(a), .7 + k * np.sin(a)) if head[f] else (.5 + .92 * a / 6.2832, .02 + .39 * (v.z + .24) / (TOP + .26))
-        b.to_mesh(m); b.free()
-    m.polygons.foreach_set('use_smooth', [True] * len(m.polygons)); o.vertex_groups.clear(); made.append(o); print('STUMP', level, len(m.polygons), [round(x, 2) for x in o.dimensions]); assert .5 * want < len(m.polygons) < 1.3 * want
+    # Its picture in two sheets: the wall unrolled, the head a disc with room for the hollow's side. By place alone, so that the light copies fit it as well
+    b = bmesh.new(); b.from_mesh(m); tree = kdtree.KDTree(len(p)); [tree.insert(x, i) for i, x in enumerate(p)]; tree.balance(); sheet = b.loops.layers.uv.get('uv') or b.loops.layers.uv.new('uv')
+    head = {f: bool(cut[tree.find(f.calc_center_median())[1]]) for f in b.faces}
+    for _ in range(12): head = {f: (vote := sum(head[k] for e in f.edges for k in e.link_faces if k is not f)) > 1 or (vote == 1 and head[f]) for f in b.faces}
+    for f in b.faces:
+        c = f.calc_center_median(); c = np.arctan2(c.y, c.x)
+        for l in f.loops:
+            v = l.vert.co; a = np.arctan2(v.y, v.x); q = np.hypot(v.x, v.y) / np.interp(a, (np.arange(72) + .5) / 72 * 6.2832 - np.pi, rim, period=6.2832); a = c + (a - c + np.pi) % 6.2832 - np.pi; k = .12 * (.5 * q + .5 * step(.42, .68, q))
+            l[sheet].uv = (.135 + k * np.cos(a), .875 + k * np.sin(a)) if head[f] else sheet_at(a, v.z, float(beyond(np.arctan2(v.y, v.x), np.hypot(v.x, v.y))))
+    b.to_mesh(m); b.free()
+    m.polygons.foreach_set('use_smooth', [True] * len(m.polygons)); turned = [f.index for f in m.polygons if any(m.corner_normals[k].vector.dot(f.normal) < .1 for k in f.loop_indices)]
+    for k in turned: m.polygons[k].use_smooth = False  # splinters so thin that the rounded shading would turn away from the face
+    made.append(o); print('STUMP', level, len(m.polygons), [round(x, 2) for x in o.dimensions]); assert .5 * want < len(m.polygons) < 1.3 * want
 
 # Its pictures, from the carved scan onto the first copy
 s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.cycles.samples = 4
@@ -137,7 +175,7 @@ def bake(what, start):
     if start: [t.links.remove(l) for l in list(shine.inputs[0].links)]; link(start, shine.inputs[0]); link(shine.outputs[0], end.inputs[0])
     else: link(body.outputs[0], end.inputs[0])
     bpy.ops.object.select_all(action='DESELECT'); high.select_set(True); low.select_set(True); bpy.context.view_layer.objects.active = low
-    bpy.ops.object.bake(type='EMIT' if start else 'NORMAL', use_selected_to_active=True, cage_extrusion=.03, max_ray_distance=.09, margin=10); return pixels(i)
+    bpy.ops.object.bake(type='EMIT' if start else 'NORMAL', use_selected_to_active=True, cage_extrusion=.05, max_ray_distance=.13, margin=10); return pixels(i)
 place, up, bark, m3, relief2 = bake('place', geo.outputs['Position']), bake('up', geo.outputs['Normal'])[..., 2], bake('bark', skin.outputs[0]), bake('marks', mark.outputs[0]), bake('normal', None)
 used = np.abs(place).sum(-1) > 0;  # what no ray met is left black
 x, y, z = (np.where(used, place[..., k], 0) for k in range(3)); bare, cut, split2 = (np.where(used, m3[..., k], 0) for k in range(3)); a = np.arctan2(y, x); far = np.hypot(x, y)
@@ -146,20 +184,21 @@ def own(l, power, most=2.6):  # light and dark of a picture, without its pale an
     soft = l.copy()
     for k in range(2, 7): soft = (soft + np.roll(soft, 2 ** k, 0) + np.roll(soft, -2 ** k, 0) + np.roll(soft, 2 ** k, 1) + np.roll(soft, -2 ** k, 1)) / 5
     return np.clip(l / np.maximum(soft, .004), .1, most)[..., None] ** power
-pic = plank; g = look(own(grey(pic), 2), a * round_ / GRAIN, z / GRAIN); pale = look(pic, a * round_ / GRAIN, z / GRAIN); inside = np.maximum(cut, 0) * step(.92, .78, far / R)
-flat = step(.55, .9, up)[..., None]; g = g * (1 - flat) + own(grey(np.where(used[..., None], bark, .1)), 1.5, 1.5) * .8 * flat  # there the grain is seen from its end: the scan's rings
+gu, gv = thread(x, y, z); off = beyond(a, far); outside = step(.0, .05, off)
+pic = plank; g = look(own(grey(pic), 2), gu, gv); pale = look(pic, gu, gv); inside = np.maximum(cut, 0) * step(.92, .78, far / R)
+flat = (step(.55, .9, up) * cut)[..., None]; g = g * (1 - flat) + own(grey(np.where(used[..., None], bark, .1)), 1.5, 1.5) * .8 * flat  # there the grain is seen from its end: the scan's rings
 wood = g * np.array((.0144, .0114, .0088)) * (.65 + .7 * step(.02, .06, grey(pale)))[..., None] * (1 + .5 * step(TOP - .12, TOP, z) * (1 - inside))[..., None]
 rot = g * np.array((.0080, .0052, .0034)); wood = wood * (1 - inside[..., None]) + rot * inside[..., None]
 wood = wood * (1 - .93 * split2)[..., None] * (1 - .85 * inside * step(TOP - .10, TOP - .24, z))[..., None]
 skin2 = own(grey(np.where(used[..., None], bark, .1)), 1.3) * np.array((.0084, .0065, .0050)); old = np.maximum(bare, cut)[..., None]; c = skin2 * (1 - old) + wood * old
-green = np.clip(step(1.0, .55, bark[..., 2] / np.maximum(bark[..., 0], 1e-4)) * step(.02, -.02, bark[..., 0] - bark[..., 1]) * (1 - old[..., 0]) + .8 * step(.3, .9, up) * step(.5, 1.4, waves(x * 22, 21, 1, 5) + waves(y * 22, 22, 1, 5) + .8 * np.cos(a - 2.6)) * step(.03, .10, z) * (1 - inside), 0, 1)[..., None]
-moss = own(grey(np.where(used[..., None], bark, .1)), .8) * np.array((.0095, .0122, .0030)); c = c * (1 - .85 * green) + .85 * green * moss
-f = load(art + '/Ground/forest_d.jpg'); litter = np.where(up[..., None] > .6, look(f, x / 1.6, y / 1.6), look(f, a * round_ / 1.6, z / 1.6)) * np.array((.24, .175, .125)); lies = np.clip(step(.045, .01, z + .02 * waves(a, 23, 4, 16)) + .7 * step(.6, .95, up) * inside * step(TOP - .1, TOP - .2, z), 0, 1)[..., None]
+green = np.clip(step(1.0, .55, bark[..., 2] / np.maximum(bark[..., 0], 1e-4)) * step(.02, -.02, bark[..., 0] - bark[..., 1]) * (1 - old[..., 0]) + .8 * step(.3, .9, up) * step(.5, 1.4, waves(x * 22, 21, 1, 5) + waves(y * 22, 22, 1, 5) + .8 * np.cos(a - 2.6)) * step(.03, .10, z) * (1 - inside) + .75 * outside * step(.45, .85, up) * step(-.6, .5, waves(x * 30, 24, 1, 5) + waves(y * 30, 25, 1, 5)), 0, 1)[..., None]
+moss = (own(grey(np.where(used[..., None], bark, .1)), .8) * (1 - outside[..., None]) + look(own(grey(load(art + '/Ground/moss.png', True)), 1), x / 1.2, y / 1.2) * outside[..., None]) * np.array((.0095, .0122, .0030)); c = c * (1 - .85 * green) + .85 * green * moss
+f = load(art + '/Ground/forest_d.jpg'); litter = np.where(up[..., None] > .6, look(f, x / 1.6, y / 1.6), look(f, a * round_ / 1.6, z / 1.6)) * np.array((.24, .175, .125)); lies = np.clip(step(.03, .0, z + .02 * waves(a, 23, 4, 16)) + .7 * step(.6, .95, up) * inside * step(TOP - .1, TOP - .2, z), 0, 1)[..., None]
 c = c * (1 - lies) + litter * lies * (1 - .6 * inside[..., None]); c = c * (1 - .55 * step(.10, 0, z) * (1 - .4 * lies[..., 0]))[..., None]  # earth has splashed on its foot
 l = grey(c)[used]; print('STUMP lum of wood, darkest to palest', *(round(float(v), 4) for v in np.percentile(l, (2, 10, 50, 90, 98))), 'bare %.2f moss %.2f' % (old[used].mean(), green[used].mean())); assert np.percentile(l, 90) > 4 * np.percentile(l, 10)  # black cracks to grey-brown wood
 def save(a, name):
     i = bpy.data.images.new(name, SIZE, SIZE); i.colorspace_settings.name = 'Non-Color'; w = np.ones((SIZE, SIZE, 4), np.float32); w[..., :3] = a; i.pixels.foreach_set(w.ravel()); i.filepath_raw = f'{out}/{name}.jpg'; i.file_format = 'JPEG'; i.save(quality=92)
 c = np.where(used[..., None], np.clip(c, 0, 1), c[used].mean(0)); save(np.where(c < .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055), 'stump_d'); save(np.where((used & (relief2[..., 2] > .6))[..., None], relief2, (.5, .5, 1)), 'stump_n')  # where the wall folds the rays met its back: black spots
-for o in made: o.hide_set(False); v = o.data.uv_layers[0].data; w = np.empty(len(v) * 2, np.float32); v.foreach_get('uv', w); w[::2] -= 1; v.foreach_set('uv', w)  # a picture to the left: by that Wind.hlsl tells it from floor_d.png, whose browns it dyes and whose corner it takes for bark
+for o in made: o.hide_set(False); o.data.attributes.remove(o.data.attributes['net']); v = o.data.uv_layers[0].data; w = np.empty(len(v) * 2, np.float32); v.foreach_get('uv', w); w[::2] -= 1; v.foreach_set('uv', w)  # a picture to the left: by that Wind.hlsl tells it from floor_d.png, whose browns it dyes and whose corner it takes for bark
 bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in made]
 bpy.ops.export_scene.fbx(filepath=f'{out}/stump_0.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False); print('STUMP DONE')

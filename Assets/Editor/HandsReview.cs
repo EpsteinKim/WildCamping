@@ -481,7 +481,7 @@ public static partial class HandsCheck
     }
     /// `Full` and `Warmed`: the hands before the fire late in the evening, and at midnight with the moon behind the player.
     static void Warmed() { Directory.CreateDirectory(folder); WarmedAt(21.5f); WarmedAt(0.2f); }
-    /// `Full` and `Glitter`: hands at the fire before the moon's path on the lake, with the moon widened for them (Day) and as it is without.
+    /// `Full` and `Glitter`: hands at the fire before the moon's path on the lake (Day spreads the moon's glint for them only with the moon behind the back: `Warmed`, 0.2 h).
     static void Glitter()
     {
         Directory.CreateDirectory(folder);
@@ -496,7 +496,6 @@ public static partial class HandsCheck
         at.y = ground.SampleHeight(at) + ground.transform.position.y + stool.transform.position.y - ground.SampleHeight(stool.transform.position) - ground.transform.position.y;
         stool.transform.position = at;
         Look("달빛 길, 손을 쬐는 동안", () => { Stand(at - over * 0.3f, Hearth + Vector3.up * 0.2f); Call(camper, "SitDown", stool); Play(6); player.GetComponent<Walker>().Pitch = 8; Play(0.1f); Lit(); Night(); Debug.Log($"SUN AtHearth {Bounce.AtHearth:0.00}, moon {Mathf.Asin(-day.moon.transform.forward.y) * Mathf.Rad2Deg:0} degrees up"); });
-        Look("달빛 길, 쬐지 않을 때의 달", () => { typeof(Bounce).GetProperty("AtHearth").SetValue(null, 0f); Night(); });
     }
     static void WarmedAt(float hour)
     {

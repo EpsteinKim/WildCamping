@@ -129,6 +129,7 @@ void Thrown(FragInputs input, float3 V, PositionInputs posInput, inout SurfaceDa
         full = saturate(over / max(much, 0.05)); a = smoothstep(0, lerp(0.12, 0.45, torn), over);
         float drops = smoothstep(0.45, 0.8, water.w) * torn * edge;
         a = max(a, drops * saturate(much * 2)) * lerp(0.1, 1, torn);
+        a = max(a, 0.4 * much * torn * smoothstep(0.02, 0.2, edge)); // between the strands a thin veil: strands alone were a comb
         // What springs up is drops, and thick only at its foot: as a sheet it stood there like torn paper.
         a = lerp(a, max(drops, a * 0.8 * smoothstep(0.1, 0, t)) * smoothstep(0.34, 0.12, t), springs);
         full = saturate(0.1 + 0.75 * full + 0.5 * (lump - 0.5) + springs);

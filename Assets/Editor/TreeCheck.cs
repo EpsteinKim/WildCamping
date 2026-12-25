@@ -192,10 +192,11 @@ public static class TreeCheck
                 foreach (var m in at[k])
                 {
                     float away = Vector3.Distance(from, m.GetPosition());
-                    if (away < GroundCover.Reach) (pieces[k], faces[k]) = (pieces[k] + 1, faces[k] + cover.plants[k].lods[away < 10 ? 0 : away < 20 ? 1 : 2].triangles.Length / 3);
+                    int level = GroundCover.Level(k, away);
+                    if (away < GroundCover.Reach && level < 3) (pieces[k], faces[k]) = (pieces[k] + 1, faces[k] + cover.plants[k].lods[level].triangles.Length / 3);
                 }
         }
-        return $"all {pieces.Sum()} pieces {faces.Sum()} triangles; floor " + string.Join(", ", Enumerable.Range(GroundCover.Floor, pieces.Length - GroundCover.Floor).Select(k => $"{cover.plants[k].lods[0].name} {pieces[k]}/{faces[k]}"));
+        return $"all {pieces.Sum()} pieces {faces.Sum()} triangles; " + string.Join(", ", Enumerable.Range(0, pieces.Length).Select(k => $"{cover.plants[k].lods[0].name} {pieces[k]}/{faces[k]}"));
     }
 
     /// The sky's soft light on a face turned that way, red green blue, before Day raises it.

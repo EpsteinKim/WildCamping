@@ -1336,7 +1336,7 @@ public static class PlacesBuilder
         Debug.Log("PLACES roots" + log);
     }
 
-    /// Where the fans run out into the turf, within 40 m of a way: the paint ended there as if cut with scissors. Handfuls of stones lie over its edge, thinning out into the grass: four of them, always the same
+    /// Where the fans run out into the turf, within 56 m of a way: the paint ended there as if cut with scissors. Handfuls of stones lie over its edge, thinning out into the grass: four of them, always the same
     /// meshes, for as meshes of their own 32 000 stones took 600 MB.
     static void Fringe()
     {
@@ -1344,19 +1344,19 @@ public static class PlacesBuilder
         var dice = new System.Random(59);
         float Any(float a, float b) => a + (b - a) * (float)dice.NextDouble();
         var shapes = Enumerable.Range(0, 4).Select(i => AssetDatabase.LoadAssetAtPath<GameObject>(Art + $"chip_{i}.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).ToArray()).ToArray();
-        var skin = AssetDatabase.LoadAssetAtPath<Material>(World + "fallen.mat"); // the cairns' own, but darker, and after sunset not paler than the scree it lies on (Wet.hlsl, 0.2)
+        var skin = AssetDatabase.LoadAssetAtPath<Material>(World + "fallen.mat"); // the cairns' own, but a little darker, and after sunset not paler than the scree it lies on (Wet.hlsl, 0.2)
         if (!skin) AssetDatabase.CreateAsset(skin = new Material(Shader.Find("WildCamping/Wet")), World + "fallen.mat");
         var cairn = AssetDatabase.LoadAssetAtPath<Material>(World + "waymark.mat");
         skin.shader = cairn.shader;
         skin.CopyPropertiesFromMaterial(cairn);
         skin.SetFloat("_Thickness", 0.2f);
-        skin.SetColor("_BaseColor", cairn.GetColor("_BaseColor") * new Color(0.68f, 0.66f, 0.62f));
+        skin.SetColor("_BaseColor", cairn.GetColor("_BaseColor") * new Color(0.95f, 0.91f, 0.84f));
         var root = new GameObject("Stones at the fans' edges").transform;
         var handfuls = Enumerable.Range(0, 4).Select(n =>
         {
-            var put = Enumerable.Range(0, 16).Select(_ =>
+            var put = Enumerable.Range(0, 26).Select(_ =>
             {
-                float size = 0.12f + 0.45f * Mathf.Pow(Any(0, 1), 3), way = Any(0, Mathf.PI * 2), off = 1.3f * Mathf.Sqrt(Any(0, 1));
+                float size = 0.12f + 0.45f * Mathf.Pow(Any(0, 1), 3), way = Any(0, Mathf.PI * 2), off = 1.7f * Mathf.Sqrt(Any(0, 1));
                 return (kind: dice.Next(4), at: Matrix4x4.TRS(new Vector3(Mathf.Cos(way) * off, 0.05f * size, Mathf.Sin(way) * off * 0.7f), Quaternion.Euler(Any(-14, 14), Any(0, 360), Any(-14, 14)), Vector3.one * size));
             }).ToArray();
             var part = new GameObject("Handful").transform;
@@ -1367,17 +1367,17 @@ public static class PlacesBuilder
                 AssetDatabase.CreateAsset(mesh, World + mesh.name + ".asset");
                 return new[] { StreamBuilder.Put(part, "stones", mesh, skin, level == 0) };
             }
-            StreamBuilder.Levels(part, (0.35f, Look(0)), (0.12f, Look(1)), (0.03f, Look(2)));
+            StreamBuilder.Levels(part, (0.35f, Look(0)), (0.12f, Look(1)), (0.04f, Look(2)));
             return part;
         }).ToArray();
         int res = paint.GetLength(0), count = 0;
-        foreach (var cell in middles.SelectMany(m => Enumerable.Range(0, 121).Select(i => Vector2Int.FloorToInt(m / 8) + new Vector2Int(i % 11 - 5, i / 11 - 5))).Distinct().OrderBy(c => c.x).ThenBy(c => c.y).ToArray())
-            for (int i = 0; i < 9; i++)
+        foreach (var cell in middles.SelectMany(m => Enumerable.Range(0, 225).Select(i => Vector2Int.FloorToInt(m / 8) + new Vector2Int(i % 15 - 7, i / 15 - 7))).Distinct().OrderBy(c => c.x).ThenBy(c => c.y).ToArray())
+            for (int i = 0; i < 7; i++)
             {
                 var p = (cell + new Vector2(Any(0, 1), Any(0, 1))) * 8;
                 float keep = Any(0, 1), turn = Any(0, 360), size = Any(0.8f, 1.3f);
                 float share = paint[Mathf.Clamp(Mathf.RoundToInt((p.y / Landscape.Size + 0.5f) * (res - 1)), 0, res - 1), Mathf.Clamp(Mathf.RoundToInt((p.x / Landscape.Size + 0.5f) * (res - 1)), 0, res - 1), Pebble];
-                if (keep > Mathf.Clamp01(share * 3) * Mathf.Clamp01((0.95f - share) * 3) || Y(p.x, p.y) is < 12 or > 700 || middles.Any(m => (m - p).sqrMagnitude < 5)) continue;
+                if (keep > Mathf.Clamp01(share * 3) * Mathf.Clamp01((1.1f - share) * 3) || Y(p.x, p.y) is < 12 or > 700 || middles.Any(m => (m - p).sqrMagnitude < 7)) continue;
                 var up = ground.terrainData.GetInterpolatedNormal(p.x / Landscape.Size + 0.5f, p.y / Landscape.Size + 0.5f);
                 if (up.y < 0.72f) continue;
                 var one = Object.Instantiate(handfuls[count++ % 4], On(p), Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, turn, 0), root);

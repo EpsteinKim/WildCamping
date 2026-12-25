@@ -49,6 +49,6 @@ Image.fromarray(((n * .5 + .5) * 255 + .5).astype(np.uint8)).save(ART + 'Cover/r
 print('mean pale', (srgb(pale.mean((0, 1))) * 255).round(), 'red', (srgb(red.mean((0, 1))) * 255).round(), 'moss', (srgb(moss.mean((0, 1))) * 255).round(), 'rot share', rot.mean().round(2))
 if len(sys.argv) > 2:
     chips = linear(np.asarray(Image.open(sys.argv[1]).convert('RGB').crop((500, 700, 500 + N, 700 + N)), np.float32) / 255); tone = chips.mean(-1, keepdims=True)
-    chips = (tone + (chips - tone) * .6) * (1.02, .95, 1.15)   # damp cocoa, not the yellow of fresh chips
+    chips = (tone + (chips - tone) * .6) * (.86, .86, .8)   # damp cocoa, not the yellow of fresh chips
     Image.fromarray((srgb(chips) * 255 + .5).astype(np.uint8)).save(ART + 'Cover/mulch_d.jpg', quality=92); Image.open(sys.argv[2]).convert('RGB').crop((500, 700, 500 + N, 700 + N)).save(ART + 'Cover/mulch_n.jpg', quality=94)
     print('mulch', (srgb(chips.mean((0, 1))) * 255).round())

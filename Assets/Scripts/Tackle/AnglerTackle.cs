@@ -723,6 +723,9 @@ public partial class Angler
     bool soft; // this take is a soft one (SoftTakes), decided when the fish came
     /// A soft take is on: the fish has the fly or lure without a jolt.
     public bool SoftTake => soft && chase?.State == ChaseState.Taken;
+    /// A hard take is on, not yet struck: the fish has turned on the lure and pulls.
+    bool TakenHard => !soft && chase?.State == ChaseState.Taken;
+    float tookAt; // the clock when the last hard take came
 
     /// A soft take: no ring, no jolt. The tip twitches along the line, a light knock through the hands, and the fly or lure just stops.
     void TookSoftly()
@@ -740,6 +743,7 @@ public partial class Angler
         if (soft) { TookSoftly(); return; }
         if (Way == Tackle.Lure)
         {
+            tookAt = clock;
             bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 6;
             Did?.Invoke(TackleSound.Take, lure.position);
             if (jigging) Hint.Say("툭! 왼쪽 버튼으로 채세요"); // jigged, the take comes on the fall: a tick through the rod
@@ -1259,6 +1263,23 @@ public partial class Angler
                 Vector3 here = drawn[i], next = i + 1 < cast.Count ? drawn[i + 1] : tip, a = here - before, b = next - here;
                 if (Vector3.Dot(a, b) < 0.966f * a.magnitude * b.magnitude) drawn[i] = (before + 2 * here + next) * 0.25f;
                 before = here;
+            }
+        }
+        // Lying on the water, the line hangs from the tip in a slack curve and comes down onto the water in a bend, as a chain onto a floor: drawn
+        // through the sim's pieces it met the water in a corner, a V under the tip (Logs/tackle-edit/03-rods-brookfly). From the last piece on the
+        // water to the tip, a curve that leaves the water level and rises to the ring.
+        if (cast.Wet && !cast.Casting)
+        {
+            int on = cast.Count - 1;
+            while (on > 0 && drawn[on].y > waterAt + 0.03f) on--;
+            if (on > 0 && on < cast.Count - 1)
+            {
+                Vector3 from = drawn[on], level = new Vector3(tip.x - from.x, 0, tip.z - from.z), bend = from + level * 0.55f;
+                for (int i = on + 1; i < cast.Count; i++)
+                {
+                    float u = (i - on) / (float)(cast.Count - on);
+                    drawn[i] = Vector3.Lerp(Vector3.Lerp(from, bend, u), Vector3.Lerp(bend, tip, u), u);
+                }
             }
         }
         Vector3 At(int i) => i <= 0 ? tip : drawn[Mathf.Max(0, cast.Count - i)];

@@ -323,7 +323,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     white += pool ? 0 : input.color.b * 0.85; // flecks gather where quick water runs beside slow, and there the trout lie
 #endif
 #ifndef WARM
-    if (!pool) white = saturate((white - 0.16) * 1.19); // what hardly breaks makes no foam: on a glide its peaks were white scraps without a cause
+    // In the rain drops break up the last bubbles on quiet water: what drifted there looked like shadows of trees that wandered.
+    if (!pool) white = saturate((white - lerp(0.16, 0.42, _Brook.w * smoothstep(1.3, 0.5, speed))) * 1.19); // what hardly breaks makes no foam: on a glide its peaks were white scraps without a cause
 #endif
     float foam = 0, thick = 0, drops = 0;
     float3 lumps = normal;

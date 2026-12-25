@@ -54,11 +54,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         {
             float3 stone = lerp(SAMPLE_TEXTURE2D_GRAD(_BaseColorMap, sampler_BaseColorMap, one, onX.xy, onY.xy).rgb, SAMPLE_TEXTURE2D_GRAD(_BaseColorMap, sampler_BaseColorMap, two, onX.zw, onY.zw).rgb, by);
             float high = lerp(SAMPLE_TEXTURE2D_GRAD(_HeightMap, sampler_BaseColorMap, one, onX.xy, onY.xy).b, SAMPLE_TEXTURE2D_GRAD(_HeightMap, sampler_BaseColorMap, two, onX.zw, onY.zw).b, by);
-            float sticks = smoothstep(0.5, 0.62, high + (cushions - 0.5) * 0.5);
-            float3 earth = lerp(float3(0.026, 0.019, 0.012), float3(0.02, 0.026, 0.008), smoothstep(0.5, 0.62, cushions)) * (0.3 + 1.4 * high);
-            surfaceData.baseColor = lerp(surfaceData.baseColor, lerp(earth, stone * 0.4 * (0.4 + high), sticks) * saturate(input.color.r * 2.4) * lerp(1, 0.5, wet), bare);
-            surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, lean, bare));
-            surfaceData.ambientOcclusion = lerp(surfaceData.ambientOcclusion, 0.35 + 0.65 * high, bare);
+            float3 u = UnpackNormalMapRGorAG(SAMPLE_TEXTURE2D_GRAD(_NormalMap, sampler_NormalMap, one, onX.xy, onY.xy), 1.6), v = UnpackNormalMapRGorAG(SAMPLE_TEXTURE2D_GRAD(_NormalMap, sampler_NormalMap, two, onX.zw, onY.zw), 1.6);
+            float3 relief = lerp(float3(u.x, u.y, 0), float3(0, v.y, v.x), by);
+            float sticks = smoothstep(0.4, 0.5, high + (cushions - 0.5) * 0.8);
+            float3 earth = lerp(float3(0.016, 0.012, 0.008), float3(0.016, 0.022, 0.006), smoothstep(0.5, 0.62, cushions)) * (0.3 + 1.4 * high);
+            surfaceData.baseColor = lerp(surfaceData.baseColor, lerp(earth, stone * 0.42 * (0.3 + high), sticks) * saturate(input.color.r * 2.4) * lerp(1, 0.5, wet), bare);
+            surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, lean + relief, bare));
+            surfaceData.ambientOcclusion = lerp(surfaceData.ambientOcclusion, 0.25 + 0.75 * high, bare);
             surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, lerp(0.1, 0.5, wet), bare);
         }
     }

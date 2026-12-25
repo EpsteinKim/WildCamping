@@ -1379,7 +1379,7 @@ public static class StreamBuilder
                 for (float at = i + R(0.5f, 0.9f); at < Mathf.Min(next - 0.4f, i + 5); at += R(0.7f, 1.2f))
                 {
                     var q = Between(Brook.Down, at);
-                    float wide = R(0.38f, 0.8f), off = side * (q.half + R(-0.45f, 0));
+                    float wide = R(0.38f, 0.8f), off = side * (q.half + (side == inside[i] ? R(-0.8f, -0.45f) : R(-0.45f, 0))); // clear of the way up
                     var p = q.at + Across(q) * off;
                     if (holds.Any(h => (h - p).magnitude < wide * 0.5f + 0.3f)) continue;
                     Block(p, wide, Gravel(Brook.Down, at, off, p) + R(0.04f, 0.2f), after[i], q.along, wedged: true, soaked: 0.4f + 0.8f * Ease(i + 3, i + 1, at));

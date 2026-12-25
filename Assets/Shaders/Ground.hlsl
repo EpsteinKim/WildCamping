@@ -309,8 +309,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             }
             stones.colour = lerp(stones.colour, heap.colour, fan) * float3(0.158, 0.146, 0.13) * (0.4 + 0.5 * near.a + 0.7 * Cloud(q.yx / 43).g) * lerp(0.6, 1.4, shape.g) * lerp(1, 0.6 * lerp(0.68, 1.1, coarse), old); // fine and dark under the wall, where it is damp
             // In the sun a fan is nearly as pale as the wall it came from; darker it was a stain. Without the sun, under cloud and towards evening, it lies in the same shade as the grass: it stood there white and lilac, as bright as at noon.
-            stones.colour *= lerp(1, lerp(float3(0.56, 0.6, 0.52), 2.3, _LightNet), smoothstep(40, 120, away) * old) * lerp(runs, float3(0.55, 0.51, 0.43), level);
-            stones.colour *= lerp(1, float3(0.68, 0.7, 0.62), smoothstep(650, 850, p.y)); // grown over with lichen; what feet keep bare is the pale line in it (Path.hlsl)
+            stones.colour *= lerp(1, lerp(float3(0.95, 1, 0.9), 1.4, _LightNet), smoothstep(40, 120, away) * old) * lerp(runs, float3(0.55, 0.51, 0.43), level);
+            stones.colour *= lerp(1, float3(0.7, 0.68, 0.63), smoothstep(650, 850, p.y)); // grown over with lichen; what feet keep bare is the pale line in it (Path.hlsl)
             stones.slope = lerp(stones.slope, heap.slope, fan); stones.mask = lerp(stones.mask, heap.mask, fan);
             looks[3] = Mix(looks[3], stones, scree);
         }

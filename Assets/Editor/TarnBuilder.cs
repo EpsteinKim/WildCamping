@@ -568,12 +568,12 @@ public static class TarnBuilder
             Vector2 along = way[i] - way[i - 1];
             for (int k = 0, many = Mathf.RoundToInt(along.magnitude * 9); k < many; k++)
             {
-                float off = 0.5f + 3.4f * Mathf.Pow(Any(0, 1), 1.7f), size = 0.04f + 0.24f * Mathf.Pow(Any(0, 1), 3) * Mathf.Clamp01(off - 0.4f); // they are not solid: beside one's feet only small ones
+                float off = 0.5f + 3.4f * Mathf.Pow(Any(0, 1), 1.7f), size = 0.07f + 0.27f * Mathf.Pow(Any(0, 1), 2) * Mathf.Clamp01(off - 0.4f); // they are not solid: beside one's feet only small ones
                 var p = way[i - 1] + along * Any(0, 1) + new Vector2(along.y, -along.x).normalized * (dice.Next(2) == 0 ? off : -off);
                 var up = data.GetInterpolatedNormal((p.x - ground.transform.position.x) / data.size.x, (p.y - ground.transform.position.z) / data.size.z);
                 var turn = Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(Any(-14, 14), Any(0, 360), Any(-14, 14));
                 if (Tarn.Out(p) < 1 || up.y < 0.72f || way.Any(w => (w - p).magnitude < 0.45f)) continue;
-                put.Add(((int)(gone / 24), dice.Next(4), Matrix4x4.TRS(On(p, 0.12f * size), turn, Vector3.one * size)));
+                put.Add(((int)(gone / 24), dice.Next(4), Matrix4x4.TRS(On(p, 0.18f * size), turn, Vector3.one * size)));
             }
             gone += along.magnitude;
         }

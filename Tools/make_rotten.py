@@ -86,6 +86,7 @@ slivers = [sliver(k, *how) for k, how in enumerate(((-.75, -.1, 1, 1.1, 1.1), (-
 # What the rot has left of the rest: cubes, most of them close by, the largest first.
 rng = np.random.default_rng(8); v, f, uv = [], [], []; pic = bpy.data.images.load(f'{kit.out}/rotten_heart_d.jpg'); pic = np.array(pic.pixels[:]).reshape(1024, 1024, 4)[20:-60, 20:450]
 red = np.argwhere(pic[..., 0] > 1.4 * pic[..., 2]) + 20   # most crumbs are of the red wood
+dark = red[np.argsort(pic[red[:, 0] - 20, red[:, 1] - 20, 0], kind='stable')][:len(red) // 4]; red = rng.permutation(red)
 for big in np.sort(rng.gamma(4, .0021, 420))[::-1]:
     c = np.array(np.meshgrid(*[(-1, 1)] * 3, indexing='ij')).reshape(3, -1).T * big * rng.uniform((.5, .7, .4), (.9, 2.4, .8)) * .5 * rng.uniform(.7, 1.25, (8, 3)); q = Matrix.Rotation(rng.uniform(0, 6.3), 3, 'Z') @ Matrix.Rotation(rng.normal(0, .35), 3, 'X') @ Matrix.Rotation(rng.normal(0, .35), 3, 'Y')
     c = c @ np.array(q).T + (*(rng.standard_normal(2) * (.09, .15)), big * .3); u0 = red[rng.integers(len(red))][::-1] / 1024 if rng.random() < .7 else rng.uniform((.03, 0), (.42, 1)); n = len(v); v += c.tolist()
@@ -95,13 +96,13 @@ def dust(cell):
     own = np.random.default_rng(3); nx, ny = int(.62 / cell), int(.96 / cell); high = np.empty((ny + 1, nx + 1)); at = np.empty((ny + 1, nx + 1, 3))
     for j in range(ny + 1):
         for i in range(nx + 1):
-            x, y = (i / nx - .5) * .62 + own.normal(0, cell * .2), (j / ny - .5) * .96 + own.normal(0, cell * .2); r = math.hypot(x / .27, y / .43)
-            z = .05 * (1 - r) + .03 * perlin.noise(Vector((x * 9, y * 9, 2))) + .014 * perlin.noise(Vector((x * 31, y * 31, 4))); high[j, i] = z = max(-.03, min(z, .03)); at[j, i] = x, y, z + (own.normal(0, .0035) if z > 0 else 0)
+            x, y = (i / nx - .5) * .62 + own.normal(0, cell * .2), (j / ny - .5) * .96 + own.normal(0, cell * .2); r = math.hypot(x / .19, y / .31)
+            z = .05 * (1 - r) + .042 * perlin.noise(Vector((x * 9, y * 9, 2))) + .014 * perlin.noise(Vector((x * 31, y * 31, 4))); high[j, i] = z = max(-.03, min(z, .03)); at[j, i] = x, y, z + (own.normal(0, .0035) if z > 0 else 0)
     v = at.reshape(-1, 3).tolist(); f, uv = [], []
     for j in range(ny):
         for i in range(nx):
             if high[j:j + 2, i:i + 2].max() < -.012: continue
-            n = j * (nx + 1) + i; u0 = red[own.integers(len(red))][::-1] / 1024; f.append((n, n + 1, n + nx + 2, n + nx + 1)); uv += [(u0 + np.array(s) * min(cell, .03) / .4).tolist() for s in ((0, 0), (1, 0), (1, 1), (0, 1))]
+            n = j * (nx + 1) + i; u0 = (dark if own.random() < .55 else red)[own.integers(len(dark))][::-1] / 1024; f.append((n, n + 1, n + nx + 2, n + nx + 1)); uv += [(u0 + np.array(s) * min(cell, .03) / .4).tolist() for s in ((0, 0), (1, 0), (1, 1), (0, 1))]
     return v, f, uv
 def crumbs(n, cell):
     dv, df, duv = dust(cell); k = 8 * n

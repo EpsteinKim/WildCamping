@@ -967,7 +967,7 @@ public static class PlacesBuilder
         {
             var cairn = Model($"waymark_{next++ % 4}", (_, _) => skin);
             cairn.name = "cairn"; // Walker and others know it by this
-            float high = Any(0.7f, 0.95f) * tall;
+            float high = Any(0.85f, 1.05f) * tall;
             cairn.transform.SetPositionAndRotation(On(c, -0.04f - 0.45f * Mathf.Tan(Mathf.Deg2Rad * Mathf.Min(45, data.GetSteepness(c.x / Landscape.Size + 0.5f, c.y / Landscape.Size + 0.5f)))), Quaternion.Euler(0, Any(0, 360), 0));
             cairn.transform.localScale *= high / Part(cairn, "LOD0").bounds.size.y; // metres high: lower ones are lost among the pebbles
             Lods(cairn, 0.12f, 0.03f, 0.003f);

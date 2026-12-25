@@ -343,3 +343,10 @@ What did not:
 - Round spots on flat ground are ovals of paint for someone who stands in it. Strips down the slope read as bushes and runnels.
 - A guide's white stone: 0.6 of quartz by day, 0.36 without sun, 0.42 of that when wet, full only by night. Ask `_LightNet` whether the sun shines: at dusk the light of the sky is not yet changed.
 - Rows of stones on the lip of a drop must be half a metre and more: smaller ones do not break the straight line of the height map from ten paces.
+
+## Cairns by the way (2026-12-25)
+- What makes a heap of stones a cairn from 40 m is its outline: a broad foot, every ring narrower, one small stone on top. A few stones on top of one another, the pale one as large as the rest, were a mushroom.
+- Tools/make_cairns.py builds it as people do: rings of 7 to 10 flat stones with their joints over the middles of the last ring, a flat one in the middle of every ring to bear the next, a flat lid, a pale stone of 12 to 15 cm. Each stone is let down by rays until it touches; of 27 ways to lie the one with the smallest gaps is taken. The dice decide a lot: look at six seeds side by side and choose.
+- The scans' own pictures (rock_moss_set_02), not a flat crop of a boulder: grain and lichen sit where the shape has them. The pale stone is the same scan bleached, in the right half of the picture: one material.
+- Splinters beside a path (chip_0..3) are the same scans thinned to 90 / 32 / 10 triangles and joined in pieces of 24 m.
+- Crumbs of rotten wood on pale shingle need the mulch under them, a low ragged heap whose rim sinks into the ground: alone they were charcoal on a cloth.

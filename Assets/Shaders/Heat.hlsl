@@ -468,6 +468,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 scanCook = SAMPLE_TEXTURE2D(_Cooked, sampler_Cooked, cuvS).rgb;
     float3 scanBase = SAMPLE_TEXTURE2D_LOD(_Cooked, sampler_Cooked, cuvS, 4).rgb;
     float useScan = whole * (1 - shroom) * step(0.02, dot(scanCook, 1));
+    // Its islands of char strewn evenly read as a leopard: only about a third of them stay (by a noise of their own size), the others are lifted
+    // to the skin round them; larger ones come where it lay on the stone (below, with the field).
+    float isle = saturate(dot(scanBase - scanCook, 0.333) * 6);
+    scanCook = lerp(lerp(scanCook, scanBase * 0.95, isle), scanCook, smoothstep(0.56, 0.68, Grain(p * _Low.w * 7 + 21)));
     // Silver and bronze, not mustard: a third of the yellow out of the scan's gold, its char islands softened (brown along the back, on the ridges and
     // where it lay on the stone instead), and each fish's own silver let through on the lower flank.
     float3 scanSoft = lerp(scanBase, scanCook, 0.5);
@@ -492,6 +496,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // and dark multiplied in, not brown laid over it (laid over, it was one flat clay brown, as if painted).
     float drawing = clamp(pow(own, 1.6), 0.35, 1.8) * lerp(1, 1.45, smoothstep(-0.2, -0.75, high)) * lerp(1.15, 0.8, smoothstep(0.1, 0.7, high));
     colour = lerp(colour, lerp(between, fieldBrown * drawing, field), onPan * 0.9 * (1 - useScan)); // without the scan only
+    // Where it lay flat on the stone the crust chars in one or two large soft patches, as on photographs of trout fried on a stone, not in specks.
+    float patch = onPan * useScan * field * smoothstep(0.5, 0.72, Grain(p * _Low.w * 1.6 + 5) + (mottle - 0.5) * 0.15) * smoothstep(0.55, 1.1, brown);
+    colour = lerp(colour, float3(0.06, 0.035, 0.018) * clamp(own, 0.6, 1.4), patch * 0.8);
     // One or two splits across the flank where it bulged most, white flesh in them; a narrow line, not a stripe.
     float splitLine = smoothstep(0.955, 0.985, 1 - abs(frac(at.z * 2.3 + 0.25 + (Grain(p * _Low.w * 2.4 + 17) - 0.5) * 0.25) - 0.5) * 2) * saturate(1.2 - abs(high) * 2.2);
     colour = lerp(colour, float3(0.62, 0.55, 0.46) * (0.9 + 0.2 * mottle), onPan * field * splitLine * smoothstep(0.85, 1.1, flank.y) * (1 - useScan)); // over the scan they looked cut out and stuck on

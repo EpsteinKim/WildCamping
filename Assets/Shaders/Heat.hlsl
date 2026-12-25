@@ -1,5 +1,6 @@
 #include "Assets/Shaders/Fire.hlsl"
 #include "Assets/Shaders/SkyShare.hlsl"
+#include "Assets/Shaders/Rain.hlsl"
 // Bend: how far the free end (the head; the hand has the tail) droops, in the mesh's own units (HotStone bends the mesh by it while held).
 float4 _Bend;
 // Curl: how far the tail lifts and turns aside as the skin below shrinks; Head: how far the head rises; _Bend.w: how much thinner the body drew
@@ -183,6 +184,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         surfaceData.ambientOcclusion *= 1 - 0.6 * split.x * black;
         float2 lean = (split.zw * 2 - 1) * black * (1 - 0.6 * ash);
         surfaceData.normalWS = normalize(surfaceData.normalWS + TransformObjectToWorldDir(u) * lean.x + TransformObjectToWorldDir(v) * lean.y);
+        // Rain soaks split wood as it does the boat's boards (Wet.hlsl); by numbers of its own it lay bone dry on wet gravel. What burns is dry.
+        UNITY_BRANCH if (_Wetness > 0)
+        {
+            float wet = Wet(GetAbsolutePositionWS(posInput.positionWS)) * (1 - black) * saturate(1 - 4 * _Burn.y);
+            surfaceData.baseColor *= lerp(1, float3(0.62, 0.52, 0.42), wet);
+            surfaceData.specularOcclusion *= lerp(1, 0.4, wet);
+        }
         // The checks are dark but where the wood itself is red: softly, in patches, underneath and at the ends, next to the coals.
         heat = black * _Burn.y * breath * saturate(0.6 - facing * 0.5) * (end ? 0.08 + 0.9 * split.x : 0.1 + split.x * 0.8) * smoothstep(0.44, 1.0, Grain(q * 2.3 + 0.4) * 0.8 + fine * 0.35 - facing * 0.4);
     }

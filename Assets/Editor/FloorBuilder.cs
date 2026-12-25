@@ -23,6 +23,11 @@ public static class FloorBuilder
         floor.shader = Shader.Find("HDRP/Lit");
         floor.SetColor("_BaseColor", new Color(0.55f, 0.475f, 0.42f)); // as dark and red as the needles it lies on
         Lie(floor);
+        // Cushions of moss (Tools/make_cushions.py), lit as the carpets round them.
+        var cushion = Forest.Surface("cushion", "cushion_d.jpg", "cushion_n.jpg", false, "Assets/Art/Cover/");
+        Lie(cushion);
+        cushion.SetColor("_BaseColor", new Color(0.674f, 0.64f, 0.70f)); // as dark as the carpets
+        cushion.SetFloat("_Thickness", 0.865f); // Wind.hlsl: dark and frayed at the rim
         var needles = Forest.Soft("seedling", "Assets/Art/Trees/spruce");
         needles.SetFloat("_Smoothness", 0); // the sky's shine turned them mint green
         needles.SetColor("_BaseColor", new Color(0.5f, 0.53f, 0.46f)); // young firs in the shade are no brighter than the boughs above
@@ -42,7 +47,8 @@ public static class FloorBuilder
         cover.plants = cover.plants.Take(GroundCover.Floor).Concat(new[] { "foot_0", "litter_0", "litter_1", "litter_2", "branch_0", "branch_1" }.Select(n => Forest.Plant(n, new[] { floor })))
             .Append(Forest.Plant("seedling_0", new[] { needles })).Append(Forest.Plant("shrub_0", new[] { sprigs, shrub }))
             .Concat(new[] { "fern_2", "fern_3", "fern_4" }.Select(n => Forest.Plant(n, cover.plants[3].surfaces[0].list))) // the picture of the two scanned ferns
-            .Append(new GroundCover.Plant { lods = cover.plants[2].lods, surfaces = cover.plants[2].surfaces.ConvertAll(s => new GroundCover.Surfaces { lod = s.lod, list = new[] { tufts } }) }).ToArray();
+            .Append(new GroundCover.Plant { lods = cover.plants[2].lods, surfaces = cover.plants[2].surfaces.ConvertAll(s => new GroundCover.Surfaces { lod = s.lod, list = new[] { tufts } }) })
+            .Concat(new[] { "cushion_0", "cushion_1", "cushion_2" }.Select(n => Forest.Plant(n, new[] { cushion }))).ToArray();
         // Under firs plants get the light the sunlit needles throw back, as the floor does (IN_THE_WOOD in SkyShare.hlsl): without it they stood in the shade as black bushes.
         foreach (var m in new[] { needles, shrub, sprigs, tufts }) m.SetFloat("_Thickness", 0.715f);
         EditorUtility.SetDirty(cover);

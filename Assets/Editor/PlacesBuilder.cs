@@ -882,15 +882,15 @@ public static class PlacesBuilder
                 Vector2 back = Aside(step), lake = (way[step - 1] - way[step]).normalized;
                 Log = way[step] + back * 1.7f;
                 float look = Mathf.Atan2(lake.x, lake.y) * Mathf.Rad2Deg;
-                // The piece and the trunk lie in one line, a hand apart: side by side the piece was a slab that leant on a log. It is 63 cm long, the trunk 3.2 m; both as thick.
+                // The piece and the trunk lie in one line, a hand apart: side by side the piece was a slab that leant on a log. It is half a metre long (Forage), the trunk 3.8 m; both as thick.
                 const float Askew = -12;
                 LogTurn = look + Askew - 84;
                 float along_ = (look + Askew + 90) * Mathf.Deg2Rad;
-                Stone("dead_tree_trunk", Log + new Vector2(Mathf.Sin(along_), Mathf.Cos(along_)) * 2, look + Askew, 1.05f);
+                Stone("dead_tree_trunk", Log + new Vector2(Mathf.Sin(along_), Mathf.Cos(along_)) * 2.25f, look + Askew, 1.25f);
                 // What was torn off it lies about on the stones, pale and red-brown, with a plate of bark.
                 var bark = AssetDatabase.LoadAssetAtPath<Material>(World + "dead_tree_trunk.mat");
                 var heart = Skin("rotten_heart", "Cover/rotten_heart_d.jpg", "Cover/rotten_heart_n.jpg", 0.12f);
-                heart.SetColor("_BaseColor", new Color(0.88f, 0.8f, 0.7f)); // damp: white it was plaster, any redder and it was fresh pine
+                heart.SetColor("_BaseColor", new Color(0.86f, 0.83f, 0.78f)); // damp: white it was plaster, any redder and it was fresh pine, or a pumpkin
                 GameObject Piece(string model, float big, Vector2 at, float up_, Quaternion turn)
                 {
                     var piece = Model(model, (name_, _) => name_ == "split" ? heart : bark);
@@ -1112,7 +1112,7 @@ public static class PlacesBuilder
         foreach (var f in StreamBuilder.finish) f();
         StreamBuilder.finish.Clear();
         const string art = "Assets/Art/Ground/";
-        foreach (var (slot, file) in new[] { ("_BaseColorMap", "path_d"), ("_NormalMap", "path_n"), ("_PebbleD", "pebble_d"), ("_PebbleN", "pebble_n"), ("_PebbleM", "pebble_m"), ("_GrassD", "grass_d"), ("_NeedleD", "forest_d"), ("_NeedleN", "forest_n"), ("_NeedleM", "forest_m") })
+        foreach (var (slot, file) in new[] { ("_BaseColorMap", "path_d"), ("_NormalMap", "path_n"), ("_PebbleD", "pebble_d"), ("_PebbleN", "pebble_n"), ("_PebbleM", "pebble_m"), ("_GrassD", "grass_d"), ("_GrassM", "grass_m"), ("_NeedleD", "forest_d"), ("_NeedleN", "forest_n"), ("_NeedleM", "forest_m") })
             m.SetTexture(slot, StreamBuilder.Picture(art + file + ".jpg"));
         m.EnableKeyword("_NORMALMAP");
         m.EnableKeyword("_NORMALMAP_TANGENT_SPACE");
@@ -1201,6 +1201,27 @@ public static class PlacesBuilder
     /// 0 on the hearth, 1 where the rows of a strip, a metre apart, no longer reach into its ring of stones: every way begins at the fire, 5 cm over the ground, and its gravel came up through the ashes.
     internal static float OffFire(Vector2 p) => Object.FindAnyObjectByType<Campfire>() is { } fire ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.8f, 1.6f, (Flat(fire.transform.position) - p).magnitude)) : 1;
 
+    /// A strip lies 5 cm over the ground: the camp's small things sank into it, the pot had gravel for a floor. None of it where they stand.
+    internal static void Aside(Mesh mesh)
+    {
+        var (at, tint, faces) = (mesh.vertices, mesh.colors, mesh.triangles);
+        foreach (string name in new[] { "camp_pot", "camp_lid", "camp_lantern", "camp_thermos" })
+        {
+            if (GameObject.Find(name) is not { } thing) continue;
+            var foot = Flat(thing.transform.position);
+            float over = float.MinValue;
+            for (int f = 0; f < faces.Length; f += 3)
+            {
+                var (a, b, c) = (faces[f], faces[f + 1], faces[f + 2]);
+                if (Mathf.Min(HandleUtility.DistancePointToLineSegment(foot, Flat(at[a]), Flat(at[b])), HandleUtility.DistancePointToLineSegment(foot, Flat(at[b]), Flat(at[c])), HandleUtility.DistancePointToLineSegment(foot, Flat(at[c]), Flat(at[a]))) > 0.2f) continue;
+                over = Mathf.Max(over, (at[a].y + at[b].y + at[c].y) / 3 - thing.transform.position.y);
+                foreach (int i in new[] { a, b, c }) tint[i].r = 0;
+            }
+            if (over > float.MinValue) Debug.Log($"PATHS leave {name} free, the strip lay {over * 100:0.0} cm over its foot");
+        }
+        mesh.colors = tint;
+    }
+
     static void Seat(string only)
     {
         var data = ground.terrainData;
@@ -1225,6 +1246,7 @@ public static class PlacesBuilder
             float Shade(Vector3 p) => Mathf.Max(over.Select(f => GroundCover.Shade((f.at - Flat(p)).magnitude, f.reach)).DefaultIfEmpty(0).Max(), Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.4f, 0.75f, Share(p, 1) / Mathf.Max(0.1f, Share(p, 0, 1)))));
             mesh.colors = mesh.vertices.Zip(mesh.colors, (v, c) => { float g = Share(v, Pebble, 2, 5, 4); return new Color(c.r * Trod(v), g, Share(v, 4), Shade(v)); }).ToArray();
             mesh.vertices = mesh.vertices.Zip(mesh.colors, (v, c) => (v, c)).Select((p, i) => On(Flat(p.v), path.name != "path" ? 0.12f : 0.05f + Rim[i % 7] * (1 - p.c.g))).ToArray();
+            Aside(mesh);
             if (path.name == "path") mesh.vertices = Clear(mesh.vertices, mesh.colors, mesh.triangles);
             Lit(mesh, data);
             mesh.RecalculateBounds();

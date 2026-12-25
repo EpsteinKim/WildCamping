@@ -47,6 +47,13 @@ water = water.replace(old, old + '''    UNITY_BRANCH if (bsdfData.frontFace && p
         refractedWaterPosRWS = ComputeWorldSpacePosition(distortedWaterNDC, SampleCameraDepth(distortedWaterNDC), UNITY_MATRIX_I_VP);
         absorptionTint = exp(-length(refractedWaterPosRWS - positionWS) * preLightData.extinction);
     }
+    // One look a pixel cannot bend a thing thinner than the bend itself: the landing net's cords broke into flickering dots and the sunk half of its hoop was gone. Round it one looks straight down.
+    UNITY_BRANCH if (bsdfData.frontFace && _NetAt.w > 0 && distance(GetAbsolutePositionWS(positionWS).xz, _NetAt.xz) < 2 * _NetAt.w)
+    {
+        distortedWaterNDC = lerp(posInput.positionNDC, distortedWaterNDC, smoothstep(1.4, 2, distance(GetAbsolutePositionWS(positionWS).xz, _NetAt.xz) / _NetAt.w));
+        refractedWaterPosRWS = ComputeWorldSpacePosition(distortedWaterNDC, SampleCameraDepth(distortedWaterNDC), UNITY_MATRIX_I_VP);
+        absorptionTint = exp(-length(refractedWaterPosRWS - positionWS) * preLightData.extinction);
+    }
 ''')
 line = '#include "Packages/com.unity.render-pipelines.high-definition/Runtime/Water/Shaders/WaterUtilities.hlsl"\n'
 assert water.count(line) == 1
@@ -54,7 +61,7 @@ water = water.replace(line, line + own)
 # The net of light that ripples gather lies on whatever is seen through the water, on a hand and a fish as well as on the bed: so the water draws it, not each of them.
 old = 'lighting.specularTransmitted = (cameraColor * bsdfData.caustics) *'
 assert water.count(old) == 1
-water = '#include "Assets/Shaders/LightNet.hlsl"\n#include "Assets/Shaders/RainCloud.hlsl"\nreal3 EvaluateAmbientProbe(real3 normalWS); // HDRP\'s, included further down\nfloat _Overcast; // see Day.cs\nfloat4 _SunWay; // see Campfire.cs\n' + water.replace(old, 'lighting.specularTransmitted = cameraColor * NetLight(GetAbsolutePositionWS(refractedWaterPosRWS).xz, posInput.positionWS.y - refractedWaterPosRWS.y, length(refractedWaterPosRWS)) *')
+water = '#include "Assets/Shaders/LightNet.hlsl"\n#include "Assets/Shaders/RainCloud.hlsl"\nreal3 EvaluateAmbientProbe(real3 normalWS); // HDRP\'s, included further down\nfloat _Overcast; // see Day.cs\nfloat4 _SunWay; // see Campfire.cs\nfloat4 _NetAt; // hoop of the sunk landing net, w its radius (Netting.cs)\n' + water.replace(old, 'lighting.specularTransmitted = cameraColor * NetLight(GetAbsolutePositionWS(refractedWaterPosRWS).xz, posInput.positionWS.y - refractedWaterPosRWS.y, length(refractedWaterPosRWS)) *')
 # Closed cloud spreads the sun over the whole sky. What light still comes from its side drew a white glitter on the lake that no sky above it had.
 old = '''    DirectLighting directLighting = ShadeSurface_Directional(lightLoopContext, posInput, builtinData, preLightData, lightData, bsdfData, V);
 '''
@@ -212,7 +219,8 @@ swap(line, line + '''                ambient = lerp(ambient, max(0, Luminance(am
                     float3 roll = float3(dot(at.xz, _WindDirection), 0.65 * dot(at.xz, float2(-_WindDirection.y, _WindDirection.x)), at.y) / 12000; // longer, and they ran together over the ridges like rays of the sun
                     float finer = log2(1 + rayMarchRange.start * 3e-5 / max(look.y, 0.03)); // far off a pixel holds many of them
                     float thick = SAMPLE_TEXTURE3D_LOD(_Worley128RGBA, s_trilinear_repeat_sampler, roll, finer) + 0.35 * SAMPLE_TEXTURE3D_LOD(_Worley128RGBA, s_trilinear_repeat_sampler, roll * 3.4, 1 + finer) - 0.99; // 0.73 is the mean of that noise
-                    cloudTone = lerp(cloudTone, 0.94 - 1.7 * thick + 0.12 * exp(-8 * max(look.y, 0)) + 0.15 * Pow4(saturate(0.5 + 0.5 * dot(look, cloudRay.envLighting.sunDirection))), _Overcast * (1 - 0.6 * saturate(_Rain.x)));
+                    float low = lerp(1, lerp(0.3, 2.5, saturate(4 * _Overcast - 3)), smoothstep(0.3, 0.06, cloudRay.envLighting.sunDirection.y)); // on photographs grass lies 3 stops under the sky: a broken deck was lit by the bare low sun and stood white over black hills, a closed one got nearly none and was as dark as the shore
+                    cloudTone = lerp(cloudTone, low * (0.94 - 1.7 * thick + 0.12 * exp(-8 * max(look.y, 0)) + 0.15 * Pow4(saturate(0.5 + 0.5 * dot(look, cloudRay.envLighting.sunDirection)))), _Overcast * (1 - 0.6 * saturate(_Rain.x)));
                 }
                 #endif
 ''')

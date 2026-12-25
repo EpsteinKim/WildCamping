@@ -160,6 +160,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Within reach snow has a body: it covers the grain of the rock under it, ends in a rounded rim and not in the rock's own crumbs, and takes light from the stone beside it. Before, it was white paint.
     float snow = smoothstep(540, 900, p.y + (near.r - 0.5) * 160), up = lerp(n.y, facing.y, lerp(0.4, 0.03, hold));
     float lies = snow * 0.42 + up - 1.02 + crumbs * lerp(0.35, 0.25, hold) - k.mask.b * lerp(0.1, 0.02, hold) - 0.5 * hold * saturate(input.color.g - 0.6);
+    // The scans end in a level rim, and snow drew a line along it with a ruler: wind and sun leave it in patches there, a stride or two long, with the stone between.
+    lies -= 0.5 * smoothstep(0.7, 0.92, n.y) * smoothstep(0.38, 0.6, Spots(p.xz, 2.3, 0.02 + 0.001 * away) * 0.65 + Spots(p.zx + 5, 0.7, 0.02 + 0.001 * away) * 0.35);
     float white = smoothstep(0, lerp(0.16, clamp(fwidth(lies) * 1.5, 0.008, 0.08), hold), lies) * step(0.01, snow), thick = sqrt(saturate(lies / 0.3)) * white * hold; // round at the rim, as melting leaves it
     float over = hold * step(0.01, snow) * smoothstep(0, 0.03, lies + shaded * 0.25) * (1 - white); // the snow on the side of the sun throws its shadow on the rock
     float high = 0.035 * thick; // metres

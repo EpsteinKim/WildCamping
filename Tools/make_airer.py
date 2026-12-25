@@ -13,7 +13,7 @@ def wool():
     """Fulled wool, 1024 px: threads felted together, two cream bands at each end, a yarn sewn round the ends."""
     N = 1024; rng = np.random.default_rng(31); m = lambda *r: noise(rng, (N, N), *r); j, i = (np.mgrid[0:N, 0:N] + .5) / N; x, y = i * LONG, j * WIDE; MM = (LONG * 1000 / N, WIDE * 1000 / N)
     end = np.minimum(x, LONG - x); side = np.minimum(y, WIDE - y); weft = .0012 * m(50, 50) + .0005 * m(2, 1)   # a band's edge runs with the weft
-    red, cream, dark = (linear(np.array(c) / 255) for c in ((112, 33, 29), (190, 174, 142), (62, 26, 23)))
+    red, cream, dark = (linear(np.array(c) / 255) for c in ((92, 31, 28), (170, 156, 128), (62, 26, 23)))
     band = ease(-.001, .001, end + weft - .13) * ease(.001, -.001, end + weft - .30) + ease(-.001, .001, end + weft - .345) * ease(.001, -.001, end + weft - .385)
     c = mix(np.broadcast_to(red, (N, N, 3)), cream, np.clip(band, 0, 1))
     # Yarns of uneven dye, neps and pilling; a little faded along the middle fold, grey where hands and the ground touch the ends.

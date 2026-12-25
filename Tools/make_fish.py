@@ -723,14 +723,14 @@ def paint_lenok(c, p, used, shape):
     s = blur(s[..., None], np.ones_like(s)[..., None], 1)[..., 0] * np.clip(.88 + .14 * ripple(p, 90, 9) + .10 * fine, .5, 1); return mix(b, np.array((.060, .050, .034), np.float32) * detail[..., None], s), s  # they sit in the skin, none as dark as the next
 
 def paint_masu(c, p, used, shape):
-    """The scanned fish had gone dull: its belly white and its flank silver again, with the breath of pink along the middle."""
+    """The scanned fish had gone dull: its belly white and its flank silver again, with the breath of pink along the middle. Its marks are its own."""
     v = (p[..., 2] - np.interp(p[..., 1], shape[0], shape[1])) / np.interp(p[..., 1], shape[0], shape[2] - shape[1]); y = p[..., 1]; back = ramp(y, .13, .25)
-    mask = used[..., None].astype(np.float32); own = used * ramp(y, .19, .25) * (1 - ramp(y, .86, .91)) * ramp(v, .14, .26) * (1 - ramp(v, .80, .92)); c = mix(c, blur(c, mask, 60) * np.clip(c / np.maximum(blur(c, mask, 9), .02), np.interp(v, (.55, .7), (.90, .5))[..., None], 1.06), own * .94)  # its marks were smudged: taken off, and painted as they stand on a living one, one row of upright ovals
-    gen = np.random.default_rng(9); marks = np.zeros(y.shape, np.float32)
-    for k in range(9):
-        for side in (-1, 1): m, h, w_, t_ = .245 + .071 * k + gen.normal(0, .009), .57 + gen.normal(0, .022), gen.uniform(.0145, .0200) * (1 - .03 * k), gen.uniform(.25, .33); marks = np.maximum(marks, (1 - ramp(np.hypot((y - m) / w_, (v - h) / t_) + .16 * ripple(p, 90, 31) + .06 * ripple(p, 420, 32), .40, 1.24)) * (np.sign(p[..., 0]) == side))
-    marks = marks * own; c = c * (1 - (marks * .58)[..., None]); g = c.mean(-1, keepdims=True); c = mix(c, g * mix(np.broadcast_to(np.array((.98, 1.0, 1.02), np.float32), c.shape), np.array((1.0, 1.06, .80), np.float32), ramp(v, .58, .92)), .85); c = c * np.interp(v, (0, .3, .6, .8, 1), (1.42, 1.36, 1.36, 1.42, 1.40))[..., None]; c = c / (1 + (c / .80) ** 4) ** .25  # its white belly keeps what marks it has
-    pink = np.exp(-((v - .50 + .03 * ripple(p, 30, 6)) / .12) ** 2) * back * ramp(g[..., 0], .16, .34); return np.clip(c * mix(np.ones_like(c), np.array((1.18, .88, .84), np.float32), pink * .6 * (1 - marks)) * mix(np.ones_like(c), np.array((.93, 1.0, 1.07), np.float32), marks), 0, .93), np.zeros(y.shape, np.float32)
+    g = c.mean(-1, keepdims=True); c = mix(c, g * mix(np.broadcast_to(np.array((.98, 1.0, 1.02), np.float32), c.shape), np.array((1.0, 1.06, .80), np.float32), ramp(v, .58, .92)), .85); c = c * np.interp(v, (0, .3, .6, .8, 1), (1.42, 1.36, 1.36, 1.42, 1.40))[..., None]; c = c / (1 + (c / .80) ** 4) ** .25
+    pink = np.exp(-((v - .50 + .03 * ripple(p, 30, 6)) / .12) ** 2) * back * ramp(g[..., 0], .26, .46); return np.clip(c * mix(np.ones_like(c), np.array((1.18, .88, .84), np.float32), pink * .6), 0, .93), np.zeros(y.shape, np.float32)
+
+def paint_carp(c, p, used, shape):
+    """The broad colour alone, from the back to the belly: its bruises and the blood along the gill cover stay behind, grain() lays scales and head on it again."""
+    body = used[..., None].astype(np.float32); c = blur(over(c, p, shape, used), body, 50); red = np.clip(c[..., 0] - c[..., 1] - .13, 0, 1) * used; return c - red[..., None] * np.array((.8, 0, 0), np.float32), np.zeros(used.shape, np.float32)
 
 def paint_eel(c, p, used, shape):
     """Olive brown above, bronze on the side, the belly pale and yellowish, one passing softly into the next: with a dark side cut off hard from the belly it was a leather strap."""
@@ -914,6 +914,19 @@ def paint_minnow(c, p, used, shape):
     smooth = blur(c, used[..., None].astype(np.float32), 20); c = c + (smooth * np.clip(c / np.maximum(smooth, .01), .6, 1.5) - c) * own[..., None]; grey = c.mean(-1, keepdims=True)
     c = mix(c, grey * olive, own * ramp(v, .55, .85) * .85); c = mix(c, grey * blue * .86, flank * .60); c = mix(c, grey * pink, bars * own * .62); return c, np.zeros(used.shape, np.float32)
 
+OWN = {'carp', 'masu'}  # fish whose scales, head and rays are the scan's own, only the broad colour is mine: drawn ones, however regular, were a pattern on a smooth shape
+def grain(c, normal, p, shape, skin, gone, wide=40, back=.225):
+    """The fine part of the scan: how much lighter or darker each point is than the skin round it (`wide`: more than half a scale), with half of its shift in hue, and its relief. Where the breast fin lay on the side (`gone`) both are borrowed from as high on the same side, but further `back`."""
+    m = (skin & (gone < .02))[..., None].astype(np.float32); near = np.maximum(blur(c, m, wide), .01); g = np.clip(c / near, .30, 1.35); lum = g.mean(-1, keepdims=True); g = lum * (.5 + .5 * g / np.maximum(lum, .01))
+    at = np.argwhere(gone * skin > .02)
+    if len(at):
+        n, k = 1500, 1100; good = np.argwhere(m[..., 0] > 0); place = lambda q, on=0: (np.clip((p[q[:, 0], q[:, 1], 1] + on) * n, 0, n - 1).astype(int), (about(p[q[:, 0], q[:, 1]], shape) / (2 * np.pi) + .5) * k)
+        y, a = place(good); net = np.zeros((n, k, 7), np.float32); net[y, a.astype(int) % k] = np.concatenate([g[good[:, 0], good[:, 1]], normal[good[:, 0], good[:, 1]], np.ones((len(good), 1), np.float32)], -1); have = net[..., 6:]; net = np.where(have > 0, net[..., :6], blur(net[..., :6], have, 2))
+        w = gone[at[:, 0], at[:, 1]]; got, bent = np.ones((len(at), 3), np.float32), np.broadcast_to(np.float32((.5, .5, 1)), (len(at), 3)).copy()
+        for on in (back + .09, back): y, a = place(at, on); new = net[y, a.astype(int) % k]; ok = (new[:, 2] > 0) & (new[:, 5] > .5) & (np.abs(a / k - .5) > .04); got[ok], bent[ok] = new[ok, :3], new[ok, 3:]
+        at = tuple(at.T); g[at] = mix(g[at], got, w); normal = normal.copy(); normal[at] = mix(normal[at], bent, w)
+    return np.where(skin[..., None], g, 1), normal
+
 def scales(p, used, shape, along, rows, high, dark, gill, loose=0, soft=0):
     """Rows of overlapping scales, each a bright plate standing a little its own way, dark in the pocket behind the one before: the scans of dried fish keep only
     pale rims of them. `soft`: a big scale under a film of water: it lies flat, its edge rounds off, and its colour runs from dusk in the pocket to pale at the rim, as on the photographs
@@ -949,8 +962,8 @@ def stump(p, skin):
     y, z = p[..., 1], p[..., 2]; end = skin & (y > np.quantile(y[skin], .999) - .06); lo, hi = np.quantile(z[end], (.01, .99)); at = np.linspace(lo, hi, 15); half = (hi - lo) / 15
     far = np.array([y[end][np.abs(z[end] - h) < half].max(initial=-1) for h in at]); far = np.interp(at, at[far > 0], far[far > 0]); return np.interp(z, at, far) - y, (z - lo) / (hi - lo)
 
-def finned(c, normal, p, ray, sheets, own, tinted):
-    """Fins as thin skin over rays that fork twice on their way out and are jointed; `own` is how much of the scan's own marks stay."""
+def finned(c, normal, p, ray, sheets, own, tinted, true=False):
+    """Fins as thin skin over rays that fork twice on their way out and are jointed; `own` is how much of the scan's own marks stay. `true`: where there is a scan under it, its rays are taken as they are."""
     t, u, many = ray[..., 0], ray[..., 1], np.round(ray[..., 2] * 100); on = sheets & (many > 0); k = sheets[..., None].astype(np.float32); loose = many > 50; many = np.where(loose, many - 50, many)  # above 50: made without a scan under it, so without a colour
     if loose.any() and not tinted: mean = np.median(c[on & ~loose], 0); c = np.where(loose[..., None], mean, c)
     many = np.round(many * np.where(loose, 1.25, 1.6)); way = t * many + .06 * np.sin(t * many * 1.9 + 1) + .05 * np.sin(t * many * .83 + 2.2); f = np.modf(np.abs(way))[0]; each = np.modf(np.abs(np.sin(np.floor(way) * 91.7 + 3)) * 4375.85)[0]  # no two rays stand alike: evenly ruled it was corrugated card, and winding along their length the grain of wood
@@ -959,16 +972,17 @@ def finned(c, normal, p, ray, sheets, own, tinted):
     wide = blur(c, k, 36); marks = np.clip(blur(c, k, 1).mean(-1) / np.maximum(wide.mean(-1), .01), .4, 1.8) ** own
     shade = marks * (1.13 + .10 * lit - bone * (.36 - .08 * joint * ramp(u, .3, .5))) * (.70 + .30 * ramp(u, 0, .45)) * (1 + .05 * ripple(p, 90, 12)); root = ramp(u, .0, .06)
     new = np.where(loose[..., None], wide * shade[..., None], mix(c, wide * shade[..., None], root)); n = slope(bone * .00012 * (1 - .6 * u), p) * .5 + .5
+    if true: scan = on & ~loose; g = c.mean(-1); m = np.clip(g / np.maximum(blur(g, k[..., 0], 14), .01), .45, 1.7); bone = np.where(scan, np.clip(.35 + (1 - m) * 2.2, 0, 1), bone); on = on & loose
     return np.where(on[..., None], new, c), np.where(on[..., None], n, normal), bone
 
-PAINT = {'eel': paint_eel, 'masu': paint_masu, 'smelt': paint_smelt, 'minnow': paint_plain, 'catfish': paint_catfish, 'trout': paint_trout, 'lenok': paint_lenok, 'taimen': paint_taimen, 'mandarin': paint_mandarin}
+PAINT = {'carp': paint_carp, 'eel': paint_eel, 'masu': paint_masu, 'smelt': paint_smelt, 'minnow': paint_plain, 'catfish': paint_catfish, 'trout': paint_trout, 'lenok': paint_lenok, 'taimen': paint_taimen, 'mandarin': paint_mandarin}
 # Light and colour of the photographs against life: lamps burnt out bellies, and a fish out of water turns yellow.
-TINT = {'carp': (.945, .95, .80), 'crucian': (.90, .92, .90), 'smelt': (.86, .88, .86), 'masu': (.93, .94, .93)}
+TINT = {'carp': (.97, .94, .84), 'crucian': (.90, .92, .90), 'smelt': (.86, .88, .86), 'masu': (.93, .94, .93)}
 FADED = {'carp': .40, 'crucian': .5, 'smelt': .85}  # share of its colour a living one keeps of the scan's: dead ones brown
 # How light a living one is from belly to back, and its fins, read off photographs in shade: the scans are of dead, browned fish under a lamp.
 TONE = {'minnow': ((.88, .84, .66, .32), .40), 'carp': ((.88, .76, .54, .23), .29), 'crucian': ((.88, .74, .50, .20), .28), 'trout': (None, .30), 'taimen': (None, .29), 'smelt': ((.80, .74, .56, .15), .40), 'masu': ((.90, .84, .66, .36), .31), 'mandarin': (None, .29), 'lenok': (None, .28), 'char': (None, .29), 'catfish': (None, .27)}
 SPECKLED = {'trout': ((.40, .39, .35), (.46, .41, .35)), 'taimen': ((.37, .34, .29), (.43, .41, .37)), 'masu': ((.46, .45, .42), (.60, .53, .43)), 'smelt': ((.66, .66, .61), (.69, .69, .65)), 'mandarin': ((.42, .37, .25), (.47, .39, .25)), 'lenok': ((.40, .37, .32), (.52, .38, .27)), 'char': ((.34, .31, .26), (.52, .43, .32)), 'catfish': ((.21, .20, .16), (.27, .245, .235))}  # the colour of the fins above and of those below; painted with spots, on the fins as well: nothing may smooth them away
-SCALES = {'crucian': (30, 14, .0013, .30, .252), 'carp': (37, 14, .00018, .26, .222, .045, 1), 'trout': (118, 42, .00012, .09, .205), 'smelt': (56, 13, .00028, .30, .20, .04)}  # scales along the lateral line, rows from back to belly, how far an edge stands up in body lengths, how dark the pocket behind it, where the gill cover ends, how irregular, how soft
+SCALES = {'crucian': (30, 14, .0013, .30, .252), 'trout': (118, 42, .00012, .09, .205), 'smelt': (56, 13, .00028, .30, .20, .04)}  # scales along the lateral line, rows from back to belly, how far an edge stands up in body lengths, how dark the pocket behind it, where the gill cover ends, how irregular, how soft
 SILVER = {'trout': .62, 'minnow': .78, 'char': .26, 'catfish': 0, 'masu': .62, 'lenok': .38, 'mandarin': .06, 'carp': .44, 'crucian': .42, 'smelt': .72, 'taimen': .34, 'eel': 0}
 
 GULLET = (ROOM + .003, .16, PATCH, .10)  # its place in the picture, above the eyes
@@ -1089,7 +1103,7 @@ def shovel(lods, a, eyes):
 MOUTH = {'trout': (-.008, -.25), 'minnow': (-.02, .1), 'char': (-.018, -.1), 'catfish': (0, 0),
          'masu': (-.036, -.5), 'lenok': (-.022, -.28), 'mandarin': (-.034, -.6), 'carp': (-.012, -.32), 'crucian': (-.033, -.6), 'smelt': (-.021, -.58), 'taimen': (-.008, -.25), 'eel': (-.012, 0)}
 UPPER = {'masu': (75, 100), 'smelt': (75, 100)}
-SCAR = {'minnow': (.165, .48, -.06, .22), 'carp': (.205, .42, .08, .30), 'crucian': (.245, .41, .14, .36), 'trout': [(.20, .33, -.05, .20), (.48, .56, -.4, .06)], 'taimen': [(.20, .33, -.05, .20), (.48, .56, -.4, .06)], 'masu': [(.175, .27, -.5, .25), (.43, .52, -.5, .30)], 'mandarin': [(.300, .43, .12, .62), (.265, .46, -.6, .10)], 'smelt': [(.036, .28, -.8, .15), (.44, .53, -.5, .14)], 'lenok': [(.165, .27, -.5, .25), (.42, .53, -.5, .30)], 'char': [(.175, .27, -.5, .25), (.43, .50, -.5, .30)], 'catfish': [(.185, .33, .08, .58), (.38, .88, -.9, .06)]}  # where the scan's breast fin lies grown into the side: ironed flat
+SCAR = {'minnow': (.165, .48, -.06, .22), 'carp': [(.205, .42, .08, .30), (.425, .55, -.4, .09)], 'crucian': (.245, .41, .14, .36), 'trout': [(.20, .33, -.05, .20), (.48, .56, -.4, .06)], 'taimen': [(.20, .33, -.05, .20), (.48, .56, -.4, .06)], 'masu': [(.175, .27, -.5, .25), (.43, .52, -.5, .30)], 'mandarin': [(.300, .43, .12, .62), (.265, .46, -.6, .10)], 'smelt': [(.036, .28, -.8, .15), (.44, .53, -.5, .14)], 'lenok': [(.165, .27, -.5, .25), (.42, .53, -.5, .30)], 'char': [(.175, .27, -.5, .25), (.43, .50, -.5, .30)], 'catfish': [(.185, .33, .08, .58), (.38, .88, -.9, .06)]}  # where the scan's breast fin lies grown into the side: ironed flat
 BLADE = {'trout': (.088, .0052), 'taimen': (.108, .0060), 'masu': (.080, .0074)}  # how far back the upper jaw's bone reaches, half its height
 LIPS = {'carp': (.050, 17, (-.0235, -.2)), 'crucian': (.042, 10, None), 'minnow': (.055, 3, None), 'trout': (.074, 19, None), 'taimen': (.088, 19, None), 'smelt': (.027, 16, (-.027, -.5))}  # where the corner of the mouth lies, by how many degrees the scan gapes, and the line that parts its jaws where it is not MOUTH
 MELT = {'char', 'catfish', 'masu', 'lenok', 'mandarin'}  # their mouths are shut and whole in the scan
@@ -1140,9 +1154,11 @@ for name in args[2:] or FISH:
     if name != 'eel': c = mix(c, over(c, at, shape, used & ~sheets & seen) * np.exp((ripple(at, 1500, 12) + ripple(at, 600, 13)) * .05)[..., None], w)  # the muzzle made anew, and holes
     if name in CLEAR: colour, share = CLEAR[name]; c = mix(c, np.array(colour, np.float32) * np.clip(c.mean(-1) / np.maximum(blur(c.mean(-1)[..., None], sheets[..., None].astype(np.float32), 24)[..., 0], .02), .7, 1.3)[..., None], sheets * share)
     spots = np.zeros(used.shape, np.float32)
+    raw, normal_ = c, normal
     if name in SCAR: w = scar(name, shape, at[..., 1], at[..., 2]) * (used & ~sheets); c = mix(c, over(c, at, shape, used & ~sheets & hit & (w < .02)) * np.exp((ripple(at, 1500, 12) + ripple(at, 600, 13)) * (.09 if name == 'mandarin' else .035))[..., None], np.minimum(1, w * 1.5)); normal = mix(normal, np.array((.5, .5, 1), np.float32), w)
-    if name in PAINT: own = c; c, spots = PAINT[name](c, at, used, shape); c = np.where(sheets[..., None], mix(own, own.mean(-1, keepdims=True), .55), c) if name == 'minnow' else c
-    if name in SPECKLED:  # torn and black in the scan
+    if name in PAINT: own = c; c, spots = PAINT[name](c, at, used, shape); c = np.where(sheets[..., None], mix(own, own.mean(-1, keepdims=True), .55), c) if name == 'minnow' else np.where(sheets[..., None], own, c) if name == 'masu' else c
+    if name == 'carp': own, normal = grain(raw, normal_, at, shape, used & ~sheets, w); c = np.where(sheets[..., None], raw, c * own)
+    if name in SPECKLED and name not in OWN:  # torn and black in the scan
         top, under = (np.array(k, np.float32) for k in SPECKLED[name]); fin = mix(np.broadcast_to(under, c.shape), top, np.maximum(ramp(at[..., 2], -.02, .02), ramp(at[..., 1], .82, .86)))
         if name == 'taimen': fin = mix(fin, np.array((.58, .20, .13), np.float32), np.maximum(ramp(at[..., 1], .80, .90), ramp(at[..., 1], .60, .66) * (at[..., 2] < 0)))  # red behind only
         c = np.where(sheets[..., None], mix(fin, fin * .12, spots * np.clip((.72 if name in ('trout', 'mandarin') else .5) + .4 * ripple(at, 120, 63), .15, 1)), c)  # and no spot on them as dark as the next
@@ -1155,17 +1171,15 @@ for name in args[2:] or FISH:
         g = blur(c, body, 6)
         up = (at[..., 2] - np.interp(at[..., 1], shape[0], shape[1])) / np.interp(at[..., 1], shape[0], shape[2] - shape[1]); lying = (name == 'crucian') * ramp((g[..., 0] - g[..., 2]) / np.maximum(g.mean(-1), .02), .42, .6) * (1 - ramp(at[..., 1], .42, .47)) * (1 - ramp(up, .34, .42))  # the breast fin pressed to the side
         c = mix(c, blur(c, body * (1 - lying)[..., None], 60), lying); share = (plates[0] * ~sheets * ramp(np.abs(about(at, shape)), .10, .42))[..., None]  # squeezed out of shape along the middle of the belly
-        if name == 'carp':  # bruises, blood along the gill cover and the outlines of dried scales: on the living fish the colour runs evenly from the back to the belly
-            even_ = over(c, at, shape, skin); wide_ = blur(even_, body, 50); far_ = ramp(at[..., 1], .185, .225) * skin; c = mix(c, wide_ * np.clip(c / np.maximum(wide_, .01), .90, 1.10), far_ * .92)
-            face = blur(c, body, 90); red = np.clip(c[..., 0] - c[..., 1] - .13, 0, 1) * skin; c = c - red[..., None] * np.array((.8, 0, 0), np.float32); c = mix(c, face * np.clip(c / np.maximum(face, .01), .90, 1.08), skin * (1 - far_) * ramp(at[..., 1], .10, .13) * .9)
         smooth = blur(c, body, 14); c = c if name in SPECKLED else c + (smooth * np.clip(c / np.maximum(smooth, .01), .5, 1.6) ** .3 - c) * share
         n = blur(normal, body, 22 if name == 'smelt' else 5) * 2 - 1; n = np.stack([n[..., 0] + plates[3][..., 0], n[..., 1] + plates[3][..., 1], n[..., 2]], -1); n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), .1); normal = normal + (n * .5 + .5 - normal) * share
     if name == 'eel': loose = sheets & (ray[..., 2] > .5); c = np.where(loose[..., None], np.float32(.3), c); c, normal, bone = finned(c, normal, at, ray, loose, .8, True)
-    if name != 'eel': c, normal, bone = finned(c, normal, at, ray, sheets, 0 if name in ('carp', 'crucian', 'minnow') else .8, name in SPECKLED)
+    if name != 'eel': c, normal, bone = finned(c, normal, at, ray, sheets, 0 if name in ('carp', 'crucian', 'minnow') else .8, name in SPECKLED and name not in OWN, name in OWN)
     if name in TONE:
         up = (at[..., 2] - np.interp(at[..., 1], shape[0], shape[1])) / np.interp(at[..., 1], shape[0], shape[2] - shape[1]); g = c.mean(-1); wide = np.ones_like(g)
         for part, want in ((used & ~sheets, TONE[name][0] and np.interp(up, (.05, .35, .7, .98), TONE[name][0])), (used & sheets, TONE[name][1])):
             if want is not None: wide = np.where(part, np.clip(want / np.maximum(blur(g[..., None], part[..., None].astype(np.float32), 45)[..., 0], .03), .5, 4.5), wide)
+        if name == 'masu': skin = used & ~sheets; k = np.clip((up * 24).astype(int), 0, 23); light = np.array([np.percentile(g[skin & (k == i)], 60) for i in range(24)]); light = np.convolve(np.pad(light, 1, 'edge'), np.ones(3) / 3, 'valid'); wide = np.where(skin, np.clip(np.interp(up, (.05, .35, .7, .98), TONE[name][0]) / np.interp(up * 24 - .5, range(24), light), .5, 4.5), wide); wide = wide * np.where(skin, np.clip(g * wide / np.interp(up, (.05, .35, .7, .98), TONE[name][0]), .4, 1.1) ** .45, 1)  # by height alone, or its marks are lifted with the shade; and in water they are darker than on the dead one
         c = np.clip(c * wide[..., None], 0, .93)
         if TONE[name][0]: c *= np.where(sheets, 1, np.minimum(1, 1.3 * np.interp(up, (.05, .35, .7, .98), TONE[name][0]) / np.maximum(c.mean(-1), .01)))[..., None]
     if name == 'char': edge = (sheets & (at[..., 2] < 0) & (at[..., 1] < .8)) * (1 - ramp(ray[..., 0], .045, .075)); c = mix(c, np.array((.86, .84, .78), np.float32)[None, None], edge * .95)  # its lower fins have a white front edge
@@ -1180,16 +1194,16 @@ for name in args[2:] or FISH:
     if name == 'carp': c = np.where((ray[..., 2] < -.005)[..., None], np.array((.66, .47, .28), np.float32) * (1 + .1 * ripple(at, 150, 28))[..., None], c)  # its barbels, of the skin of the lips
     if name == 'char': low_ = (1 - ramp(np.abs(about(at, shape)), .5, 1.0)) * ramp(at[..., 1], .16, .22) * skin; c = mix(c, c.mean(-1, keepdims=True) * np.array((1.06, 1.0, .86), np.float32), low_ * .85); c = c / (1 + (c / .82) ** 6) ** (1 / 6)  # the lamp had made its belly yellow
     if name == 'eel': c = mix(c, c.mean(-1, keepdims=True) * np.array((1.04, 1.0, .84), np.float32), skin * (1 - ramp(at[..., 1], .10, .15)) * .8)
-    if name in THROAT: c = throat(c, normal, at, name, shape, skin)
+    if name in THROAT and name not in OWN: c = throat(c, normal, at, name, shape, skin)
     if name in PADDLE:
         base, edge, belly = (k + (k.mean() - k) * .25 for k in np.array(PADDLE[name][1:], np.float32)); loose = sheets & (ray[..., 2] > .5); g = c.mean(-1); marks = np.clip(g / np.maximum(blur(g[..., None], loose[..., None].astype(np.float32), 30)[..., 0], .02), .45, 1.6)
         c = np.where(loose[..., None], mix(np.broadcast_to(base, c.shape), np.where(((at[..., 1] > max(PAIRED[name][1][0], .3) - .03) & (at[..., 2] < 0))[..., None], belly, edge), ramp(ray[..., 1], .1, .9)) * (marks ** np.where(ray[..., 2] > .9, .4, 1.25))[..., None], c)  # in a long ribbon the rays only just show
         if name == 'mandarin': c = np.where(loose[..., None], c * (1 - .35 * ramp(np.sin(ray[..., 1] * 26 + 1.5 * ripple(at, 120, 31)), .25, .8))[..., None], c)  # dusky bars across the rays
-        c = mix(c, c.mean(-1, keepdims=True) * belly / belly.mean(), sheets * ~loose * (.8 if name == 'crucian' else .9 * (1 - ramp(at[..., 2], -.03, .02)) if name == 'carp' else .55 * (1 - ramp(at[..., 2], -.03, .02))))  # the hind fin and the lower half of the tail have the colour of the belly fins
+        c = mix(c, c.mean(-1, keepdims=True) * belly / belly.mean(), sheets * ~loose * (0 if name == 'masu' else .8 if name == 'crucian' else .9 * (1 - ramp(at[..., 2], -.03, .02)) if name == 'carp' else .55 * (1 - ramp(at[..., 2], -.03, .02))))  # the hind fin and the lower half of the tail have the colour of the belly fins
     ending, runs = np.zeros(used.shape, np.float32), np.zeros(used.shape, np.float32)
     if name != 'eel':  # the scales run out between the rays of the tail in teeth: cut off straight, the fin was stuck on a stump
         off, high_ = stump(at, skin); far = sheets & (at[..., 1] > .84) & (ray[..., 1] > .15) & (ray[..., 1] < .5); teeth = np.abs(np.modf(np.abs(high_ * 9 + .25 * ripple(at, 90, 66)))[0] - .5) * 2
-        ending = skin * (at[..., 1] > .7) * (1 - ramp(off + .020 * teeth, .014, .050)); bare = c; c = mix(c, np.median(c[far], 0) * (.92 + .16 * teeth)[..., None], ending * .2) if far.any() else c; normal = mix(normal, np.array((.5, .5, 1), np.float32), ending * .9)
+        ending = skin * (at[..., 1] > .7) * (1 - ramp(off + .020 * teeth, .014, .050)); bare = c; c = mix(c, np.median(c[far], 0) * (.92 + .16 * teeth)[..., None], ending * (0 if name == 'masu' else .2)) if far.any() else c; normal = mix(normal, np.array((.5, .5, 1), np.float32), ending * .9)
     if name != 'eel':  # the skin runs out over the root of the tail between its rays, in the colour the end of the body has at that height
         stub = float(np.percentile(at[..., 1][skin > 0], 99.9)); close = ramp(high_, -.30, -.02) * (1 - ramp(high_, 1.02, 1.30)) * (ray[..., 2] <= .5) * ramp(at[..., 1], stub - .05, stub - .015); tail = sheets & (close > 0) & (off < .03); t_, u_ = ray[..., 0], ray[..., 1]; foot_ = tail & (u_ < .12); last = skin & (off > .004) & (off < .035) & (at[..., 1] > .7)
         cut = np.linspace(0, 1, 17); mids = (cut[1:] + cut[:-1]) / 2
@@ -1212,11 +1226,12 @@ for name in args[2:] or FISH:
         c = c * (1 - here * (.27 * np.exp(-(e / .0021) ** 2) + .24 * (e > 0) * np.exp(-np.maximum(e, 0) / .007)))[..., None]; normal = normal.copy(); normal[..., :2] += (slope(here * .0011 * (1 - ramp(e, -.0014, .0014)), at) * .5)[..., :2]
     v = (at[..., 2] - np.interp(at[..., 1], shape[0], shape[1])) / np.interp(at[..., 1], shape[0], shape[2] - shape[1]); body = ramp(v, -.04, .03) * (1 - ramp(v, .98, 1.05)) * (1 - ramp(at[..., 1], .86, .9))
     grey = c.mean(-1); silver = body * (ramp(grey, .12, .36) if name in ('smelt', 'minnow', 'taimen', 'masu') else ramp(grey, .22, .6)) * (1 - spots) * SILVER[name]
+    guanine = body * skin * ramp(grey, .16, .42) * (1 - spots) * min(1, SILVER[name] / .4) * ramp(v, .02, .16) * (1 - ramp(v, .58, .86))  # the mirror under the scales of the flank, none on the back and the marks: FishSkin.hlsl reads it from the blue of the mask
     if plates: silver = silver * (1 + (plates[2] - 1) * share[..., 0])
     silver = silver * (1 - skin * (at[..., 1] > .7) * (1 - ramp(off, .004, .05))) if name != 'eel' else silver
     if name in ('masu', 'trout', 'taimen', 'lenok', 'smelt'): silver = silver * (.3 + .7 * ramp(v, .10, .36))  # a white belly: as metal it was grey as the stones below it
     film = skin * ramp(v, .52, .74) * ramp(at[..., 1], .14, .22) * (name not in ('eel', 'catfish', 'smelt')); flat_ = blur(normal, skin[..., None].astype(np.float32), 16)  # water stands over the scales of the back: a broad sheen, not one from every rim
-    normal = mix(normal, flat_, film * .65)
+    normal = mix(normal, flat_, film * (.3 if name in OWN else .65))
     if name == 'mandarin': normal = mix(normal, flat_, skin * (1 - ramp(v, .18, .42)) * .85)  # its belly was a crust
     low.data.materials.clear()
     for n in (name, name + '_fins'): low.data.materials.append(bpy.data.materials.get(n) or bpy.data.materials.new(n))  # light shines through the fins
@@ -1224,7 +1239,7 @@ for name in args[2:] or FISH:
     if name == 'catfish': hemmed(low)
     lod = [low, copy(low, f'{name}_LOD1', 4500), copy(low, f'{name}_LOD2', 1100)]
     for o in lod: only(o); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.delete_loose(use_verts=True, use_edges=True, use_faces=False); bpy.ops.object.mode_set(mode='OBJECT')
-    c = look(c, wet, normal, name, size); inside, dim = gullet(c, wet, size); gills(c, wet, size); silver *= 1 - wet
+    c = look(c, wet, normal, name, size); inside, dim = gullet(c, wet, size); gills(c, wet, size); silver *= 1 - wet; guanine *= 1 - wet
     if name == 'minnow': save('minnow_dress_d', np.where((sheets | (wet > 0))[..., None], c, paint_minnow(c.copy(), at, used & ~sheets, shape)[0].clip(0, .95)), 'JPEG')  # a courting male, rare
     if name == 'eel': normal = slime(normal, at, used & ~sheets)
     w = int(PATCH * size); vv, uu = np.mgrid[0:w, 0:w] / (w - 1) * 2 - 1; spot = 1 - ramp(np.hypot((uu + .16) / 1.15, vv - .34), .085, .15)  # and in each eye, above the pupil towards the snout, one point: a mirror too, so by day it is the sky and by night the fire
@@ -1248,7 +1263,7 @@ for name in args[2:] or FISH:
     shade = np.repeat(np.repeat(1 - .85 * np.exp(-(near_ / (.013 if name == 'catfish' else .0055)) ** 2) * (1 - (ramp(own_[..., 1], .94, .98) if name == 'catfish' else ramp(own_[..., 1], .80, .86))), step, 0), step, 1).astype(np.float32); shade = np.where(sheets, np.maximum(np.interp(out_, (0, .16), (.35, 1)), ramp(at[..., 1], .80, .86)), blur(shade[..., None], np.ones_like(shade)[..., None], step)[..., 0])
     if name in GAPE or name in LIPS:  # the skin that turns in at the lips, and the thin end of the body between the rays of the tail, are seen edge on: they mirrored the whole sky, white
         shade = shade * (1 - (.5 if name == 'carp' else .85) * (used & ~sheets) * np.exp(-((at[..., 2] - lipline(name, shape, at[..., 1])) / .0032) ** 2) * (1 - ramp(at[..., 1], (GAPE if name in GAPE else LIPS)[name][0], (GAPE if name in GAPE else LIPS)[name][0] + .006)))
-    shade = shade * (1 - (.8 if name == 'catfish' else .15) * ending)
+    shade = shade * (1 - (.8 if name == 'catfish' else .3 if name == 'masu' else .15) * ending)
     if name == 'catfish':  # where its flank ends over the long fin it is torn, and slivers of skin and fin mirrored the sky as a white seam: a dark groove instead. Measured on the skin itself, `shape` reaches down into the fin
         rest_ = at[used & ~sheets]; ys_ = [y for y in np.arange(.40, .97, .01) if (np.abs(rest_[:, 1] - y) < .008).sum() > 50]; low_ = np.interp(at[..., 1], ys_, [np.percentile(rest_[np.abs(rest_[:, 1] - y) < .008, 2], 1) for y in ys_]); groove = ramp(at[..., 1], .42, .50) * (1 - ramp(at[..., 1], .92, .96)) * np.where(sheets, (at[..., 2] < -.01) * ramp(at[..., 2] - low_, -.006, .001), 1 - ramp(at[..., 2] - low_, .005, .015))
         shade = shade * (1 - .96 * groove); c = c * (1 - .6 * groove)[..., None]
@@ -1256,7 +1271,7 @@ for name in args[2:] or FISH:
     f_ = np.concatenate([np.where(grown(sheets, 10)[..., None], c, c[sheets].mean(0)), clear[..., None]], -1).astype(np.float32); save(f'{name}_f', sum(f_[i::size // 1024, k::size // 1024] for i in range(size // 1024) for k in range(size // 1024)) / (size // 1024) ** 2)
     save(f'{name}_d', c, 'JPEG'); save(f'{name}_n', normal, 'JPEG')
     silver = np.where(sheets, np.where(ray[..., 2] <= .5, 1 - runs, .55 * ramp(ray[..., 1], .25, .9)), silver)  # on fins: how much light passes; breast and belly fins lie on the body and stand off it only at the edge
-    save(f'{name}_m', np.stack([silver, shade, np.zeros_like(grey), (.11 * ripple(at, 60, 71) + .06 * ripple(at, 240, 72)) * (name == 'catfish') * body + np.maximum(.66 + .14 * body - .10 * ramp(grey, .5, .05), .97 * wet) * np.where(sheets, 1, .35 + .65 * shade) + .10 * film + {'catfish': .12, 'eel': .06, 'smelt': -.16, 'minnow': -.10}.get(name, 0) - .22 * sheets * (1 - runs) * (name != 'eel')], -1))
+    save(f'{name}_m', np.stack([silver, shade, guanine, (.11 * ripple(at, 60, 71) + .06 * ripple(at, 240, 72)) * (name == 'catfish') * body + np.maximum(.66 + .14 * body - .10 * ramp(grey, .5, .05), .97 * wet) * np.where(sheets, 1, .35 + .65 * shade) + .10 * film + {'catfish': .12, 'eel': .06, 'smelt': -.16, 'minnow': -.10}.get(name, 0) - .22 * sheets * (1 - runs) * (name != 'eel')], -1))
     if name in GAPE or name in LIPS: gape(lod, name, shape)
     if name == 'eel': line = (shape[0], (shape[1] + shape[2]) / 2, (shape[2] - shape[1]) / 2); [rounded(o, line) for o in lod]
     else: [thinned(o) for o in lod]

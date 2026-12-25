@@ -2699,7 +2699,7 @@ public static partial class TackleCheck
         var sim = angler.Sim;
         sim.SendFish(sim.HookPosition + new Vector3(1.5f, 0.3f, 0.5f), 1.2f, 6, Nature.Plain);
         for (int i = 0; i < 1500 && sim.Fish != FishState.Taking; i++) Go(1);
-        var wood = Object.FindObjectsByType<CampSpot>(FindObjectsSortMode.None).First(c => c.kind == CampSpot.Kind.Wood);
+        var wood = Object.FindObjectsByType<CampSpot>(FindObjectsSortMode.None).First(c => c.name == "Woodpile");
         Look(wood);
         Must(angler.Laid && sim.Fish == FishState.Taking && Looked() == wood, $"at the woodpile, a fish at the laid rod: laid {angler.Laid}, {sim.Fish}, looks at {Looked()}");
         var journal = player.GetComponent<Journal>();
@@ -3002,7 +3002,7 @@ public static partial class TackleCheck
             At(lake, lake + new Vector3(-9, -0.5f, 0)); Go(0.5f);
             if (with is "the rod laid" or "the float out") Throw(with == "the rod laid");
             if (with == "the lantern") { var lamp = lantern.lantern.position; At(lamp + new Vector3(0.9f, 0, 0.6f), lamp + Vector3.up * 0.15f); Go(0.1f); Go(1.2f, use: true); }
-            if (with == "a log") { var wood = Object.FindObjectsByType<CampSpot>(FindObjectsSortMode.None).First(c => c.kind == CampSpot.Kind.Wood); var at = wood.GetComponentInChildren<Collider>().bounds.center; At(at + new Vector3(1.2f, 0, 0), at); Go(0.1f); Go(1, use: true); }
+            if (with == "a log") { var wood = Object.FindObjectsByType<CampSpot>(FindObjectsSortMode.None).First(c => c.name == "Woodpile"); var at = wood.GetComponentInChildren<Collider>().bounds.center; At(at + new Vector3(1.2f, 0, 0), at); Go(0.1f); Go(1, use: true); }
             if (with is "a handful half thrown" or "the pouch open") Go(1, tab: true);
             if (with == "a handful half thrown") { Toss(); Go(0.2f); }
             bool lamped = lantern.Busy, logged = camper.HasLog;

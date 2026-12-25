@@ -268,7 +268,7 @@ public class Camper : MonoBehaviour
             CampSpot.Kind.Fire when !fire.Sim.Lit => fire.Sim.Logs.Count > 0 ? Dry ? bag.Count > 0 ? rested != null ? "E  불 붙이기. 불이 붙으면 굽던 물고기를 마저 굽습니다" : "E  불 붙이기. 불이 붙으면 가방의 물고기를 굽습니다" : "E  불 붙이기" : "E  불 붙이기. 숲에서 마른 가지를 주워 오면 더 잘 붙습니다" : Bare ? "장작이 없습니다. 도끼로 통나무를 쪼개세요" : "장작이 없습니다. 장작더미를 보고 E로 가져와 넣으세요",
             CampSpot.Kind.Fire when fire.Sim.Low => (Bare ? "장작이 거의 다 탔습니다. 도끼로 통나무를 쪼개 넣으세요" : "장작이 거의 다 탔습니다. 장작더미에서 가져와 넣으세요") + (bag.Count > 0 ? "   " + Roasting : seat ? "   E  일어나기" : ""),
             CampSpot.Kind.Fire when bag.Count > 0 => Roasting,
-            CampSpot.Kind.Wood => Bare ? "장작더미가 비었습니다. 도끼로 통나무를 쪼개면 다시 쌓입니다" : bag.Count > 0 && !fire.Sim.Lit && fire.Sim.Logs.Count == 0 ? "E  장작 들기. 모닥불에 넣고 불을 붙이면 물고기를 굽습니다" : "E  장작 들기",
+            CampSpot.Kind.Wood => !Wood(spot) ? "장작더미가 비었습니다. 도끼로 통나무를 쪼개면 다시 쌓입니다" : bag.Count > 0 && !fire.Sim.Lit && fire.Sim.Logs.Count == 0 ? "E  장작 들기. 모닥불에 넣고 불을 붙이면 물고기를 굽습니다" : "E  장작 들기",
             CampSpot.Kind.Seat => Chilly && (fire.transform.position - spot.transform.position).sqrMagnitude < 9 ? "E  앉기. 앉으면 불에 손을 녹입니다" : "E  앉기",
             _ => seat ? "E  일어나기" : "",
         };
@@ -322,10 +322,10 @@ public class Camper : MonoBehaviour
             if (fire.Sim.Logs.Count > 0 && TryGetComponent(out Matches matches)) matches.Light(); else fire.Light();
         }
         else if (kind == CampSpot.Kind.Fire && bag.Count > 0) TakeStick(bag.Dequeue());
-        else if (kind == CampSpot.Kind.Wood && Pile())
+        else if (kind == CampSpot.Kind.Wood && Wood(spot))
         {
             // From the seat no arm gets there: up first, then to the pile.
-            if (seat) (sitting, fetches) = (false, true); else TakeLog(Pile());
+            if (seat) (sitting, fetches) = (false, true); else TakeLog(Wood(spot));
         }
         else if (kind == CampSpot.Kind.Seat) SitDown(spot);
         else if (seat) sitting = false;
@@ -351,9 +351,13 @@ public class Camper : MonoBehaviour
         return null;
     }
 
+    /// The pile's topmost log, or the piece lying by the block that one looks at.
+    Transform Wood(CampSpot spot) => spot.transform == woodpile ? Pile() : spot.transform;
+
     void TakeLog(Transform from)
     {
         log = Instantiate(from.gameObject, from.position, from.rotation).transform;
+        if (log.TryGetComponent(out CampSpot own)) own.enabled = false; // in the hand it is nothing to look for (Guide)
         foreach (var c in log.GetComponentsInChildren<Collider>()) c.enabled = false;
         from.gameObject.SetActive(false);
         log.SetParent(eye, true);

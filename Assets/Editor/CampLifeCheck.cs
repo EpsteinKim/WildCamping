@@ -636,6 +636,25 @@ public static class CampLifeCheck
         Debug.Log("LIFE DONE");
     }
 
+    /// A split piece lying by the block is taken like one of the stack, and put back it lies on the stack.
+    public static void Piece()
+    {
+        Open();
+        var camper = player.GetComponent<Camper>();
+        int Loose() => Object.FindObjectsByType<CampSpot>(FindObjectsSortMode.None).Count(c => c.enabled && c.kind == CampSpot.Kind.Wood && c.name != "Woodpile");
+        int Stack() => camper.woodpile.Cast<Transform>().Count(t => t.gameObject.activeSelf);
+        var piece = Object.FindObjectsByType<CampSpot>(FindObjectsSortMode.None).First(c => c.kind == CampSpot.Kind.Wood && c.name.EndsWith("split_0"));
+        var at = piece.GetComponentInChildren<Renderer>().bounds.center;
+        (int loose, int stack) = (Loose(), Stack());
+        Stand(at + new Vector3(-0.8f, 0, 0.9f), at);
+        Play(0.6f); Shot("piece-seen", 20, Settings.Now.fieldOfView);
+        Play(0.5f, use: true); Shot("piece-reached", 20, Settings.Now.fieldOfView); Play(1.7f); Shot("piece-held", 20, Settings.Now.fieldOfView);
+        Debug.Log($"LIFE piece: loose {loose} -> {Loose()}, in hand {camper.HasLog}, stack {stack} -> {Stack()}");
+        Play(0.5f, use: true);
+        Debug.Log($"LIFE put back: in hand {camper.HasLog}, stack {Stack()}");
+        Debug.Log(!camper.HasLog && Loose() == loose - 1 && Stack() == stack + 1 ? "LIFE DONE" : "LIFE FAILED");
+    }
+
     public static void Night()
     {
         Open();

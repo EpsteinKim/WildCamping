@@ -32,7 +32,9 @@ public class RodBeam
         /// The tips a third as stiff as they were (0.006, 0.01, 0.012 of the butt): under a 1 kg trout the last piece pointed 20 to 50 degrees
         /// off the line (TackleCheck.RodBendFloat/Lure/Fly). A real tip of 1.5 mm against a 12 mm butt is far softer still.
         public static Taper Float(float length) => new(length, 0.33f, 2.5f * Mathf.Pow(3.7f / length, 1.5f), 6, 0.002f, 0.03f * length, 0.55f, 0.3f); // damped more than the bare blank: carbon with a rig and line in the air (a throw left the tip hanging 0.3 s at 0.45)
-        public static Taper Lure(float length) => new(length, 0.33f, 5.5f * Mathf.Pow(2.1f / length, 1.5f), 3, 0.0033f, 0.04f * length, 0.4f, 0.3f);
+        /// The spinning rod softer above its middle (first swing 4.5 Hz, action 2, was 5.5 and 3): a trout of a kilo drew only its last third over,
+        /// 6/9/31 degrees, a broomstick from the eye; light trout spinning rods bend their upper half 60 degrees and more under such a fish.
+        public static Taper Lure(float length) => new(length, 0.33f, 4.5f * Mathf.Pow(2.1f / length, 1.5f), 2, 0.0033f, 0.04f * length, 0.4f, 0.3f);
         public static Taper Fly(float length) => new(length, 0.256f, 3.0f * Mathf.Pow(2.75f / length, 1.5f), 1.4f, 0.004f, 0.022f * length, 0.5f); // more than the others: at the stop the tip dips once and rests, it does not spring back up and lift the loop
     }
 

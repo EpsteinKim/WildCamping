@@ -60,7 +60,8 @@ public class HotStone : Chore
         public SkinnedMeshRenderer[] soft; // what shrinks and curls
         public float high;         // of the places over the stone, as long as it is raw
         public int told;
-        public Vector4 eaten;
+        public Vector4 eaten, eatenFar; // eatenFar: the other flank, after it is turned over (Heat.hlsl Flesh)
+        public float side; // the flank towards the eye at the first bite, eaten first
         public FishBend bend;
         public float flank;        // a whole fish's half thickness, without its fins
     }
@@ -402,21 +403,27 @@ public class HotStone : Chore
     {
         var (s, i) = jobs.Peek();
         bool slices = s.bodies.Length > 1, first = !slices || i == s.bodies.Length - 1;
-        const float held = 0.45f, up = 1.2f, bite = 1.15f;
-        float blown = first ? 2.1f : up, end = blown + (slices ? 0.9f : 3 * bite), gone = slices ? end : end + (s.piece.whole ? 1.1f : 0.3f);
+        // A whole fish as off the stick (Camper's meal): three bites off the flank towards the eye, turned over, two off the other; the spine
+        // comes out, head and tail stay, and the bones are put down. A steak or a cut piece as before.
+        const float held = 0.45f, up = 1.2f, bite = 1.3f, turn = 0.7f;
+        bool whole = s.piece.whole && s.piece.food == Food.Fish;
+        float blown = first ? 2.1f : up, end = blown + (slices ? 0.9f : whole ? 5 * bite + turn : 3 * bite), gone = slices ? end : end + (s.piece.whole ? 1.1f : 0.3f);
         var yaw = Quaternion.Euler(0, eye.eulerAngles.y, 0);
-        float raised = Ease(held + 0.1f, up, t), along = Mathf.Clamp(t - blown, 0, 3 * bite - 0.001f) / (slices ? 0.9f : bite), near = t < blown || t > end ? 0 : Mathf.Pow(Mathf.Sin(along % 1 * Mathf.PI), 2);
-        int count = slices ? 1 : 3;
+        float tb = Mathf.Max(t - blown, 0);
+        float along = whole ? (tb < 3 * bite ? tb / bite : tb < 3 * bite + turn ? 3 - 0.001f : Mathf.Min(3 + (tb - 3 * bite - turn) / bite, 5 - 0.001f)) : Mathf.Min(tb, 3 * bite - 0.001f) / (slices ? 0.9f : bite);
+        bool turning = whole && tb >= 3 * bite && tb < 3 * bite + turn;
+        float raised = Ease(held + 0.1f, up, t), near = t < blown || t > end || turning ? 0 : Mathf.Pow(Mathf.Sin(along % 1 * Mathf.PI), 2);
+        int count = slices ? 1 : whole ? 5 : 3;
         for (int n = 0; n < count; n++) if (along > n + 0.42f && bitten == n) { bitten++; Voices.Play(bites, eye.position + eye.forward * 0.3f, s.piece.Sim.Is == Doneness.Raw ? 0.2f : 0.5f, 1, s.piece.Sim.Is == Doneness.Burnt ? 1.2f : 1); Bite(s, i); }
         // The end that is bitten next lies before the mouth.
-        float length = s.far * 2, next = s.piece.whole ? Mathf.Lerp(Mathf.Lerp(0.12f, -0.2f, Ease(0.8f, 1.2f, along)), 0, Ease(1.8f, 2.2f, along)) : slices ? 0.1f : Mathf.Lerp(0.36f, -0.3f, along / 3);
+        float length = s.far * 2, next = s.piece.whole ? Mathf.Lerp(Mathf.Lerp(0.12f, -0.2f, Ease(0.8f, 1.2f, along % 3)), 0, Ease(1.8f, 2.2f, along % 3)) : slices ? 0.1f : Mathf.Lerp(0.36f, -0.3f, along / 3);
         var before = yaw * Quaternion.Euler(Mathf.DeltaAngle(0, eye.eulerAngles.x) * 0.6f, 0, 0);
         var at = eye.position + before * Vector3.Lerp(new Vector3(0.02f, -0.15f, 0.4f), Quaternion.Euler(0, 0, Rolled) * Vector3.right * (next * length) + new Vector3(0, -0.125f, 0.27f), t < blown ? 0 : Mathf.Lerp(0.35f, 1, near));
         // Too hot to bite at once: it is held off and blown on.
         float breath = first ? Ease(up + 0.1f, up + 0.35f, t) * (1 - Ease(blown - 0.25f, blown, t)) : 0;
         float down = s.piece.whole ? Ease(end + 0.35f, gone, t) : 0; // only bones are left to put down
         at += Vector3.down * (0.5f * down) + before * Vector3.forward * (0.02f * breath);
-        var lie = Quaternion.AngleAxis(s.piece.whole ? Mathf.Lerp(180 + Lie, Lie, Ease(1.75f, 2.1f, along)) : Lie, Vector3.right) * s.rest;
+        var lie = Quaternion.AngleAxis(s.piece.whole ? Mathf.Lerp(180 + Lie, Lie, whole ? Ease(blown + 3 * bite, blown + 3 * bite + turn, t) : Ease(1.75f, 2.1f, along)) : Lie, Vector3.right) * s.rest; // turned over after the third bite
         var middle = Vector3.Lerp(start.position, at, raised) + Vector3.up * (0.06f * Mathf.Sin(Mathf.PI * raised));
         if (s.bodies[i].gameObject.activeSelf) Set(s, i, middle, Quaternion.Slerp(start.rotation, before * Quaternion.Euler(0, 0, Rolled) * lie, raised)); // its free end up, for the hand has it from below
         Pinch(s, middle, Quaternion.Slerp(slab.rotation, before * Quaternion.Euler(-12, 0, Rolled), raised), Ease(0, held, t) * (1 - (s.piece.whole ? 0 : Ease(end - 0.3f, gone, t))), raised);
@@ -436,7 +443,14 @@ public class HotStone : Chore
 
     void Bite(Shown s, int i)
     {
-        if (s.piece.food == Food.Fish && s.piece.whole) s.eaten[Mathf.Clamp(bitten - 1, 0, 2)] = 1; // bitten as the fish on the stick (Heat.hlsl Flesh)
+        if (s.piece.food == Food.Fish && s.piece.whole)
+        {
+            // Bitten as the fish on the stick (Heat.hlsl Flesh): the flank towards the eye first, fixed then, the other after it is turned over.
+            if (bitten == 1) s.side = Vector3.Dot(s.bodies[i].right, eye.position - s.bodies[i].GetComponent<Renderer>().bounds.center) < 0 ? -1 : 1;
+            if (bitten <= 3) s.eaten[bitten - 1] = 1;
+            else if (bitten == 4) s.eatenFar.x = s.eatenFar.y = 1;
+            else s.eatenFar.z = 1;
+        }
         else if (s.piece.food == Food.Fish && bitten < 3) s.bodies[i].GetComponent<MeshFilter>().sharedMesh = SteaksOf(s.piece)[s.piece.slot % 2 * 3 + bitten]; // a steak: from the belly towards the back the hand holds
         else s.bodies[i].gameObject.SetActive(false);
     }
@@ -588,7 +602,7 @@ public class HotStone : Chore
         if (now <= s.told) return;
         s.told = now;
         if (act == Act.Eat || (eye.position - slab.position).sqrMagnitude > 3 * 3) return;
-        Hint.Say(now == 2 ? Where(s) + Name(p.food) + "에서 매캐한 탄내가 난다. 연기 나는 조각을 뒤집거나 집으세요" : p.food switch { Food.Garlic => "산마늘 향이 알싸하게 퍼진다", Food.Berries => "베리가 터지며 달큰한 김이 오른다", Food.Mushroom => "버섯에서 구수한 흙내가 올라온다", _ => "아래쪽에서 노릇하게 익는 냄새가 올라온다" });
+        Hint.Say(now == 2 ? Where(s) + Name(p.food) + "에서 매캐한 탄내가 난다. 검어지는 조각을 뒤집거나 집으세요" : p.food switch { Food.Garlic => "산마늘 향이 알싸하게 퍼진다", Food.Berries => "베리가 터지며 달큰한 김이 오른다", Food.Mushroom => "버섯에서 구수한 흙내가 올라온다", _ => "아래쪽에서 노릇하게 익는 냄새가 올라온다" });
     }
 
     /// Which of several it is, from where the player is: "먼 쪽 왼쪽 " and the like; nothing when it lies alone.
@@ -715,7 +729,7 @@ public class HotStone : Chore
         {
             var fish = s.bodies[0].GetComponent<Renderer>();
             var steaks = p.whole ? null : SteaksOf(p);
-            Camper.Paint(block, fish, p.Sim, p.whole ? s.look.shape.bounds : steaks[p.slot % 2 * 3].bounds, p.whole ? s.look.spine : steaks == whiteSteaks ? WhiteCut : Cut, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null);
+            Camper.Paint(block, fish, p.Sim, p.whole ? s.look.shape.bounds : steaks[p.slot % 2 * 3].bounds, p.whole ? s.look.spine : steaks == whiteSteaks ? WhiteCut : Cut, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null, p.held && act == Act.Eat ? (1 - Bounce.Held) * Bounce.AtHearth : 0, s.eatenFar, s.side); // in the hand before the eye it keeps what the hand keeps of the fire
             if (p.whole) Sag(s, fish, p.held, p);
             return;
         }

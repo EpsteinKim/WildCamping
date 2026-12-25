@@ -321,10 +321,10 @@ public static class PlacesBuilder
         var hd = light.AddHDLight(LightType.Point);
         burn.flame = light.GetComponent<Light>();
         burn.flame.lightUnit = LightUnit.Candela;
-        burn.flame.intensity = 90;
+        burn.flame.intensity = 69; // of white: the lux that 90 gave at 2000 K, as in Lantern.cs
         burn.flame.range = 14;
         burn.flame.useColorTemperature = true;
-        burn.flame.colorTemperature = 2000;
+        burn.flame.colorTemperature = global::Lantern.Kelvin;
         burn.flame.shadows = LightShadows.Soft;
         hd.SetShadowResolutionOverride(true);
         hd.SetShadowResolution(256);
@@ -1344,12 +1344,12 @@ public static class PlacesBuilder
         var dice = new System.Random(59);
         float Any(float a, float b) => a + (b - a) * (float)dice.NextDouble();
         var shapes = Enumerable.Range(0, 4).Select(i => AssetDatabase.LoadAssetAtPath<GameObject>(Art + $"chip_{i}.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).ToArray()).ToArray();
-        var skin = AssetDatabase.LoadAssetAtPath<Material>(World + "fallen.mat"); // the cairns' own, but a little darker, and after sunset not paler than the scree it lies on (Wet.hlsl, 0.2)
+        var skin = AssetDatabase.LoadAssetAtPath<Material>(World + "fallen.mat"); // the cairns' own, but a little darker, and after sunset not paler than the scree it lies on (Wet.hlsl, 0.25)
         if (!skin) AssetDatabase.CreateAsset(skin = new Material(Shader.Find("WildCamping/Wet")), World + "fallen.mat");
         var cairn = AssetDatabase.LoadAssetAtPath<Material>(World + "waymark.mat");
         skin.shader = cairn.shader;
         skin.CopyPropertiesFromMaterial(cairn);
-        skin.SetFloat("_Thickness", 0.2f);
+        skin.SetFloat("_Thickness", 0.25f); // not 0.2: the moths have that
         skin.SetColor("_BaseColor", cairn.GetColor("_BaseColor") * new Color(0.95f, 0.91f, 0.84f));
         var root = new GameObject("Stones at the fans' edges").transform;
         var handfuls = Enumerable.Range(0, 4).Select(n =>

@@ -260,7 +260,7 @@ lid = haven('brass_pot_01', 'pot', lambda n: 'lid' in n, False); lid.data.transf
 # The bowl is turned in Tools/make_birch_bowl.py (the burl wooden_bowl_02 read as papier-mache).
 spoon = haven('wooden_spoon', 'spoon'); lo, hi = box(spoon); P = np.array([v.co[:] for v in spoon.data.vertices]); print('SPOON', lo, hi, 'wide end', 'low' if np.ptp(P[P[:, 1] < lo[1] + .05][:, 0]) > np.ptp(P[P[:, 1] > hi[1] - .05][:, 0]) else 'high')
 spoon.data.transform(Matrix.Translation((-(lo[0] + hi[0]) / 2, -lo[1], -lo[2]))); export('spoon', spoon, (2600, 600, 160))
-export('cup', lathe([(0, 0), (.026, 0), (.029, .002), (.0345, .05), (.0355, .056), (.0362, .0565), (.0355, .0575), (.0335, .056), (.0325, .05), (.027, .004), (0, .003)], 40, 'steel'), (900, 400, 120))
+# The cup is turned in Tools/make_gear.py.
 
 # The surface of a soup, radius 1.
 V, F, U = [(0, 0, 0)], [], []

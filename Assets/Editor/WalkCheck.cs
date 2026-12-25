@@ -85,6 +85,7 @@ public static partial class WalkCheck
             if (Words && Words.enabled) Words.Tick(Dt);
             Pass();
             Follow();
+            Film();
             use = false;
         }
     }
@@ -147,8 +148,35 @@ public static partial class WalkCheck
         Physics.SyncTransforms();
     }
 
+    // A film for one who knows nothing of the game: a picture a moment after each word that has not been read before, in the line or alone in the corner; four to a run, the others only told in the log.
+    static int film = -1, frames; // which four; -1: no film
+    static bool filming;
+    static float newAt = -1;
+    static string saying;
+    static string[] only; // parts of the words to be photographed, null: all
+    static readonly System.Collections.Generic.HashSet<string> read = new();
+    static void Film()
+    {
+        if (film < 0 || filming) return;
+        string says = line == "" ? told : line;
+        if (says != saying) (saying, newAt) = (says, clock);
+        if (clock - newAt < (line == "" ? 1.5f : 0.3f) || !read.Add(says ?? "") || only != null && !only.Any(says.Contains)) return;
+        Still();
+    }
+
+    static void Still()
+    {
+        if (film < 0) return;
+        filming = true;
+        var luck = UnityEngine.Random.state; // the same story in every run, whichever four are drawn
+        if (frames / 4 == film) Shot($"n{frames:00}"); else Said($"n{frames:00}");
+        UnityEngine.Random.state = luck;
+        frames++; filming = false;
+    }
+
     static void Shot(string name, bool all = false)
     {
+        if (film >= 0 && !filming) { Said(name); return; }
         guide.Settle(all);
         guide.Think();
         if (life) life.water.decalRegionAnchor = cam.transform; // only play mode follows the camera by itself: without it no ring of a fish was ever in these pictures
@@ -848,22 +876,75 @@ public static partial class WalkCheck
     public static void NewFlyPad() { pads = true; New(Tackle.Fly, 2, 18.5f); }
     static bool pads;
     public static void NewLure() => New(Tackle.Lure, 2);
+    /// The first minutes with each rod as a row of pictures to be shown to somebody who has never seen the game (Film), four to a run. Tools/unity.sh WalkCheck.FilmFloat0 "WALKED", then 1, 2 and so on; FilmLure0, FilmFly0.
+    public static void FilmFloat0() => FilmFloat(0);
+    public static void FilmFloat1() => FilmFloat(1);
+    public static void FilmFloat2() => FilmFloat(2);
+    public static void FilmFloat3() => FilmFloat(3);
+    public static void FilmFloat4() => FilmFloat(4);
+    public static void FilmLure0() { film = 0; New(Tackle.Lure, 2); }
+    public static void FilmLure1() { film = 1; New(Tackle.Lure, 2); }
+    public static void FilmLure2() { film = 2; New(Tackle.Lure, 2); }
+    public static void FilmLure3() { film = 3; New(Tackle.Lure, 2); }
+    public static void FilmFly0() { film = 0; New(Tackle.Fly, 2); }
+    public static void FilmFly1() { film = 1; New(Tackle.Fly, 2); }
+    public static void FilmFly2() { film = 2; New(Tackle.Fly, 2); }
+    public static void FilmLure4() { film = 4; New(Tackle.Lure, 2); }
+    public static void FilmFly4() { film = 4; New(Tackle.Fly, 2); }
+    public static void FilmFly3() { film = 3; New(Tackle.Fly, 2); }
+    /// The same, but only of the words that were changed after the first reading (2026-12-25).
+    public static void FilmFloatNew0() { only = floatNew; FilmFloat(0); }
+    public static void FilmFloatNew1() { only = floatNew; FilmFloat(1); }
+    public static void FilmLureNew0() { only = brookNew; film = 0; New(Tackle.Lure, 2); }
+    public static void FilmLureNew1() { only = brookNew; film = 1; New(Tackle.Lure, 2); }
+    public static void FilmLureNew2() { only = brookNew; film = 2; New(Tackle.Lure, 2); }
+    public static void FilmFlyNew0() { only = brookNew; film = 0; New(Tackle.Fly, 2); }
+    public static void FilmFlyNew1() { only = brookNew; film = 1; New(Tackle.Fly, 2); }
+    public static void FilmFlyNew2() { only = brookNew; film = 2; New(Tackle.Fly, 2); }
+    static readonly string[] floatNew = { "'던질 곳'", "너무 얕습니다", "걸렸다!", "감지 말고", "줄이 풀리면 손 떼기", "챙기기", "앞까지 걸어가" },
+        brookNew = { "등에 멨습니다", "하류 쪽 끝", "머문다", "물이 얕으니", "감다가, 덜컥", "이렇게 감고", "돌아섰다", "톡톡 튕겨", "다 펴질 때까지", "뭉쳐 떨어졌다", "다 펴졌다", "내려앉습니다", "'하나'", "입질", "늦었다", "덜컥!" };
+    static void FilmFloat(int part)
+    {
+        (W, H) = (2560, 1440);
+        Begin(Day.Start); film = part;
+        Save.Clock = () => Day.Clock;
+        Wildlife.Hour = () => Day.Hour; life = Object.FindAnyObjectByType<Wildlife>(); life.Begin(); hours = 24 + Day.Start;
+        typeof(Angler).GetField("life", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, life);
+        Play(9);
+        Vector3 from = player.transform.position, bank = guide.Where(Goals.Bank).Value;
+        for (float far = 0; far < (bank - from).magnitude - 0.5f; far += 2.4f * 0.25f) { Stand(Vector3.MoveTowards(from, bank, far), bank + (bank - from).normalized * 20); Play(0.25f); }
+        Step("at the bank"); Play(6);
+        angler.Hold = true; Play(1.2f); angler.Hold = false; Step("thrown too short"); Play(8);
+        angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 60); Play(0.3f); angler.Reel = false; Play(1);
+        var mark = (Vector3)Of(guide, "lands"); Look(mark + Vector3.up);
+        angler.Hold = true; Until(() => angler.Lands is { } at && Vector3.ProjectOnPlane(at - mark, Vector3.up).magnitude < 1.5f, 3); angler.Hold = false; Step("thrown at the mark"); Play(8);
+        angler.Meet(Species.Of("무지개송어"), 0.8f, 14, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+        if (Until(() => angler.Sim.Fish == FishState.Nibbling, 60)) { Play(0.3f); if (only == null) Still(); }
+        if (Until(() => angler.Sim.Fish == FishState.Taking, 60)) { Play(0.5f); if (only == null) Still(); Play(0.3f); Press(); Step("struck"); }
+        Play(2); Land(); Step("landed"); Play(20);
+        film = -1; Close();
+    }
     public static void NewLureBare() => New(Tackle.Lure, 0);
-    /// Without the guide, what the water itself shows of a take: the fish under the fly, then a tenth, four tenths and nine tenths of a second after it. Tools/unity.sh WalkCheck.FlyTake "WALKED"; FlyTakeEve at a quarter to seven.
+    /// Without the guide, what the water itself shows of a take: a rise before the first cast, the fish under the fly, then a tenth and eight tenths of a second after it. Tools/unity.sh WalkCheck.FlyTake "WALKED"; FlyTakeEve at a quarter to seven.
     public static void FlyTake() => Takes(9);
     public static void FlyTakeEve() => Takes(18.6f);
     static void Takes(float hour) => New(Tackle.Fly, 0, hour, () =>
     {
+        if (Hatches.Now(Save.Clock(), Weather.Now.Rain) is var flies && flies != Insect.None) angler.Tie((int)flies); // as the words say, or every fish turns away
+        var rises = life.Get<BrookRises>(); int had = rises.Shown;
+        Must(Until(() => rises.Shown > had, 30), "a trout rises before the first cast"); Play(1.6f); Shot("k0-rises");
+        Debug.Log($"WALK rose {had} times in the first 9 s, now {(rises.Last - player.transform.position).magnitude:0.0} m off at {cam.WorldToViewportPoint(rises.Last)}; standing in the brook: {string.Join(", ", life.Get<Holding>().groups.ConvertAll(g => $"{g.who.name} {(g.home - player.transform.position).magnitude:0.0} m off"))}");
         for (int i = 0; i < 9; i++)
         {
             Stroked(); Soon(0);
             if (!Until(() => angler.Pursuit?.State == ChaseState.Near, 12)) continue;
             Play(0.3f);
+            typeof(Chase).GetField("picky", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler.Pursuit, 0f); // the picture is of a take: in the evening five wary ones in a row only looked
             var body = (Fish)Of(angler, "fish"); Debug.Log($"WALK the fish {(body.gameObject.activeInHierarchy ? "drawn" : "NOT drawn")} at {cam.WorldToViewportPoint(body.transform.position)}, {angler.Loop.Water[0] - body.transform.position.y:0.00} m deep, {string.Join(", ", body.GetComponentsInChildren<Renderer>().Select(r => $"{r.name} {r.enabled} {r.bounds.size.magnitude:0.00} m {r.sharedMaterial.shader.name} queue {r.sharedMaterial.renderQueue}"))}");
-            if (!File.Exists($"{folder}/k1-looks.jpg")) Shot("k1-looks"); if (!Until(() => angler.Pursuit?.State == ChaseState.Taken, 3)) continue;
+            Debug.Log($"WALK sun on it {Of(life.Get<Holding>(), "looksLit"):0.00}"); if (!File.Exists($"{folder}/k1-looks.jpg")) Shot("k1-looks"); if (!Until(() => angler.Pursuit?.State == ChaseState.Taken, 3)) continue;
             var at = angler.Loop.Fly; Debug.Log($"WALK taken {(at - player.transform.position).magnitude:0.0} m off at {cam.WorldToViewportPoint(at)}, soft {angler.SoftTake}, {angler.Pursuit.At}");
             if (angler.SoftTake) { Play(3); continue; }
-            Play(0.1f); Shot("k2-tenth"); Play(0.3f); Shot("k3-four");
+            Play(0.1f); Shot("k2-tenth"); Play(0.7f); Shot("k3-eight");
             break;
         }
     });
@@ -935,7 +1016,7 @@ public static partial class WalkCheck
             Pooled(); Play(1.5f);
             Until(() => angler.Sim.HookPosition.y <= angler.Sim.Floor + 0.05f, 15); Step($"on the bottom, {angler.Sim.LineLength:0.0} m of line"); Play(0.6f); Shot(shot + "2-bottom"); Play(14); Said("left lying");
             In(); Step("wound in, no fish");
-            for (int i = 0; i < 3; i++) { Pooled(); Play(3); In(); Play(4); }
+            for (int i = 0; i < 3 && film < 0; i++) { Pooled(); Play(3); In(); Play(4); }
             Step("three more without a fish"); Said("no fish"); Shot(shot + "3-no-fish");
         }
         for (int i = 0; i < 2; i++)
@@ -1603,6 +1684,7 @@ public static partial class WalkCheck
         var at = rods.resting[which].transform.position;
         Stand(at + (player.transform.position - at).normalized * 1.3f, at); Play(1);
         rods.Use(rods.resting[which].GetComponent<CampSpot>());
+        if (film >= 0) { Play(2.5f); Look(guide.Where(Goals.Stream).Value); } // as one does with the rod in the hand
         Play(8); Said("rod " + angler.Way);
     }
 
@@ -1634,13 +1716,14 @@ public static partial class WalkCheck
             if (angler.Way == Tackle.Lure && angler.Sim.LineLength < 4)
             {
                 angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 40); Play(0.2f); angler.Reel = false; Play(1);
-                angler.Hold = true; Play(load); angler.Hold = false; Play(2);
+                angler.Hold = true; if (film < 0) Play(load); else Until(() => angler.Lands is { } at && Vector3.ProjectOnPlane(at - player.transform.position, Vector3.up).magnitude > 7.5f, 2); angler.Hold = false; Play(2);
             }
             else if (angler.Way == Tackle.Fly) { Stroked(); Play(1); }
             for (float t = 0; t < 40 && !(angler.Way == Tackle.Lure && angler.Sim.LineLength < 3); t += Dt)
             {
                 if (angler.Pursuit?.State == ChaseState.Taken) { angler.Reel = false; return true; }
                 if (angler.Pursuit == null) Soon(0);
+                else if (film >= 0) typeof(Chase).GetField("picky", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler.Pursuit, 0f); // the story goes on to a fish
                 angler.Reel = angler.Way == Tackle.Lure && t % 2.1f < 1.4f && !angler.Sim.Stuck;
                 if (angler.Sim.Stuck && t % 1 < Dt) Press();
                 Play(Dt * 0.5f);

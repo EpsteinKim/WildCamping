@@ -22,6 +22,8 @@ done
 served; began=$EPOCHSECONDS
 trap "rm -rf $lock" EXIT INT TERM
 log=$PWD/Logs/$1.log; rm -f $log
+# A Unity that was killed leaves its lock file, and the next one here ends within a second without a word (fish-art, 2026-12-25).
+[[ -e Temp/UnityLockfile ]] && ! pgrep -if "projectpath $PWD( |\$)" >/dev/null && mv -f Temp/UnityLockfile Logs/UnityLockfile.old
 # An editor script that renders in a loop can eat all memory; stop it before the Mac starts swapping. One that never ends blocks everybody's queue (8 minutes, 2026-12-24):
 # of 1985 runs none but a build took over 245 s. UNITY_LIMIT=<seconds> for one that really needs longer.
 [[ $1 == (*Build|TestRun.*|Builder.*) ]] && limit=${UNITY_LIMIT:-1200} || limit=${UNITY_LIMIT:-300}
@@ -35,5 +37,6 @@ log=$PWD/Logs/$1.log; rm -f $log
 trap "kill $guard 2>/dev/null; rm -rf $lock" EXIT INT TERM
 open -g -j -n -W -a /Applications/Unity/Hub/Editor/6000.6.11f1/Unity.app --args -batchmode -quit -projectPath "$PWD" -executeMethod $1 -logFile $log
 echo "$(date +%m-%d\ %H:%M) $1 waited $(( began - asked )) s, ran $(( EPOCHSECONDS - began )) s, turns ${UNITY_TURNS:-1}, ${PWD:t}" >> /tmp/wildcamping-times.log
+[[ -s $log ]] || echo "NO LOG: Unity ended before it began. Is another one open on $PWD?"
 grep -E "error CS|Exception:|$2" $log | sort -u | head -30
 grep -q "$2" $log

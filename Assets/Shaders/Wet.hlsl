@@ -37,7 +37,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // The pale stone on top of a cairn is for the night. By day it is grey quartz, and greyer where the sun is away: white, it shone like a bulb in every shade.
     float night = smoothstep(0.45, 0.28, SkyShare());
     if (abs(_Thickness) < 0.02) surfaceData.baseColor *= lerp(1, lerp(0.36, 0.6, _LightNet), smoothstep(0.2, 0.5, surfaceData.baseColor.g) * (1 - night));
-    if (abs(_Thickness - 0.2) < 0.01) surfaceData.baseColor *= lerp(0.6, 1, _LightNet); // as much as the scree they lie on (Ground.hlsl)
+    if (abs(_Thickness - 0.25) < 0.01) surfaceData.baseColor *= lerp(0.6, 1, _LightNet); // as much as the scree they lie on (Ground.hlsl)
     bool boards = abs(_Thickness - 4) < 0.1, drinks = _Thickness > 3.5 && _Thickness < 6.5; // the boat's; with them its oars and the camp's poles (5) and all rope (6) (BoatBuilder.Skins, CampBuilder.Pole)
     bool bedding = _Thickness > 6.5; // 7: the bed, dry under its tent (CampBuilder.Skin)
     UNITY_BRANCH if (_Wetness > 0 && !bedding)
@@ -72,6 +72,24 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         }
         if (!drinks) surfaceData.specularOcclusion *= Film(wet, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     }
+    // The boat is solid by its own shade and the lake's mark, not by being bright: with inside, transom and far side in one grey it looked like glass. Measures as in Tools/make_boat.py: y up from the waterline, z to the bow.
+    float shaded = 1;
+    UNITY_BRANCH if (boards)
+    {
+        float3 at = TransformWorldToObject(posInput.positionWS), out_ = TransformWorldToObjectNormal(input.tangentToWorld[2]);
+        if (out_.y < 0.5 && (out_.x * sign(at.x) > 0.12 || at.z < -1.8 && out_.z < -0.5)) // its outer side, or the transom's: wet a hand's breadth up, where the ripples reach
+        {
+            float lapped = smoothstep(0.02, -0.02, at.y - 0.085 + 0.05 * (Grain(at * 1.7) - 0.5));
+            surfaceData.baseColor *= lerp(1, float3(0.34, 0.31, 0.27), lapped);
+            surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.55, lapped);
+        }
+        else // the inner side: the deeper below the gunwale, the less sky; under thwarts and knees least
+        {
+            float2 rise = max(0, float2(at.z / 1.95, -at.z / 1.9));
+            shaded = lerp(1, 0.45, smoothstep(0.03, 0.36, 0.32 + 0.17 * rise.x * rise.x + 0.07 * rise.y * rise.y - at.y));
+            surfaceData.specularOcclusion *= shaded;
+        }
+    }
     // What the flames that lick round a hung pot throw on its bottom and its outer sides: their one light burns under its middle, where the sides are turned away from it, and they stayed black.
     float3 licked = 0;
     UNITY_BRANCH if (_HungPot.w > 0)
@@ -92,11 +110,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // _Thickness 0 marks the cairns by the ways (PlacesBuilder; tarp, linen, cut wood and moths have 0.2 and more; Lit itself reads it only where light passes through). By night, when Day.cs raises the sky's light, they stood like snowmen two stops over the path: one is enough to find them by.
     if (abs(_Thickness - 2) < 0.1) builtinData.bakeDiffuseLighting *= Taken(0.8); // the ash: a patch of snow after sunset
     if (drinks || bedding) builtinData.bakeDiffuseLighting *= OpenNight(1); // boat, oars, ropes and poles, like the gravel they lie on: after sunset they shone white
+    // At dusk the side of the hull that faces the camp was as dark as the water behind it, and of the boat one saw a rim, like a ghost's. The pale beach before it lights what stands upright there.
+    if (boards) builtinData.bakeDiffuseLighting *= shaded * (1 + (shaded < 1 ? 0 : 0.35) * (1 - abs(surfaceData.normalWS.y)) * smoothstep(0.3, 0.1, _SunWay.y) * (1 - night));
 #ifdef _SWAY
     // The blanket on its rope: from dawn to dusk the sky's light is raised two- and threefold (Day.cs), and in the shade it glowed red, brighter than anything round it. OpenNight takes back only what is over 2.2; this the rest, down to noon's.
     builtinData.bakeDiffuseLighting *= OpenNight(1) * clamp(1.3 / max(_IndirectDiffuseLightingMultiplier, 0.01), 0.59, 1);
 #else
-    if (abs(_Thickness - 0.2) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(1); // stones at the edge of a scree (PlacesBuilder.Fringe): by the plain sky they were snow on the evening's meadow
+    if (abs(_Thickness - 0.25) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(1); // stones at the edge of a scree (PlacesBuilder.Fringe): by the plain sky they were snow on the evening's meadow
     if (abs(_Thickness - 0.38) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(input.texCoord0.y > 0.36 ? 0.7 : 1); // the trail signs, as white as the tent after sunset: the post like all old wood, the boards (the picture's upper rows) a little paler, for one must read them
     if (abs(_Thickness - 0.35) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(0.5); // the tent: mint white by all the raised sky. A little less than the rest, for one must find it
 #endif
@@ -111,7 +131,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     {
         float3 flame = GetCameraRelativePositionWS(_LanternFlame.xyz) - posInput.positionWS;
         float far2 = dot(flame, flame), facing = dot(surfaceData.normalWS, flame) / sqrt(far2), turned = saturate(facing * 6 + 0.3);
-        builtinData.emissiveColor += surfaceData.baseColor * float3(1, 0.36, 0.08) * (_LanternFlame.w * 0.016 * saturate(facing * 0.85 + 0.15) / (far2 + 0.0008));
+        builtinData.emissiveColor += surfaceData.baseColor * float3(1, 0.47, 0.16) * (_LanternFlame.w * 0.013 * saturate(facing * 0.85 + 0.15) / (far2 + 0.0008));
         builtinData.bakeDiffuseLighting *= Taken(1); // beside its flame the night's raised sky made blue enamel of it
         surfaceData.baseColor *= 1 - turned;
         surfaceData.metallic = max(surfaceData.metallic, turned); // black metal mirrors nothing

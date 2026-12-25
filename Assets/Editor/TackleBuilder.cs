@@ -53,7 +53,7 @@ public static class TackleBuilder
             light.SetRange(9);
             light.affectsVolumetric = false; // the air round it glowed like a lamp that nobody had set there
             var l = glow.GetComponent<Light>();
-            (l.lightUnit, l.intensity, l.useColorTemperature, l.colorTemperature, l.shadows, l.enabled) = (UnityEngine.Rendering.LightUnit.Candela, 14, true, 2000, LightShadows.None, false);
+            (l.lightUnit, l.intensity, l.useColorTemperature, l.colorTemperature, l.shadows, l.enabled) = (UnityEngine.Rendering.LightUnit.Candela, 11, true, Lantern.Kelvin, LightShadows.None, false);
             player.AddComponent<LampOnWater>().glow = l;
         }
         Halo();

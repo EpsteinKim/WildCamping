@@ -29,7 +29,11 @@ JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None,FLY),butt=(bar(.0128,slope=.8,roll
  # The hook in a fish's mouth: as `pinch`, but the fingers less folded back under the hand, ring finger and little finger in the palm.
  take=(Pinch(.0012,.006,(-.15,-.72,.68),(-.12,-.66,-.74),.6,('index',),(-90,),idle=((50,66),(64,76),(70,74))),(-.026,-.066,.104)),
  knob=(Pinch(.0101,.0115,(-.25,-.87,.42),(-.12,-.42,-.9),.6,('index','middle'),(-72,-108),idle=IDLE),(-.022,-.062,.085),dict(KNOB,index=[0,34,58,26],middle=[0,42,58,28])),
+ # The reel's handle: deep between thumb and the middle bone of the forefinger, as filmed (reference-rods.md, TSUUmWgg2oA). At the fingertips, as `knob`, the hand stood round it as an open ring.
+ crank=(Pinch(.0101,.0115,(-.25,-.87,.42),(-.12,-.42,-.9),.6,('index','middle'),(-72,-108),idle=IDLE,bone=dict(index=1),reach=.012),(-.026,-.048,.075),dict(KNOB,index=[0,40,80,60],middle=[0,54,86,46])),
  flyknob=(Pinch(.0043,.008,(-.25,-.87,.42),(-.12,-.42,-.9),.6,('index','middle'),(-70,-110),idle=IDLE),(-.022,-.068,.08),KNOB))
+# The winding hand sits 7 mm out along the knob of make_rods.py (Hands.cs), so the finger ends lie over its inner end: its true outline there, not a long bar.
+k=JOBS['crank'][0]; k.span=(-.006,.0208); k.radius=lambda z:np.interp(z-.007,(-.013,-.0112,-.0065,-.002,.002,.007,.011,.0138),(.004,.0078,.0099,.0105,.0103,.0092,.0077,.0054))
 CLOSED=dict(at=[.45,.055,0,0,90,0],index=[0,88,111,68],middle=[0,88,111,68],ring=[0,88,111,66],little=[0,88,110,62],thumb=[.5,-1.1,20,50,30,0])
 FISTS=(4,10,18,30,45,60)  # mm: a whole hand round a bar of each radius, the back of the hand at +y; the game goes between them
 # 18: an oar, the hatchet, a stick: the thumb closes round it under the fingers and none of them stands off its neighbour (along below -1).

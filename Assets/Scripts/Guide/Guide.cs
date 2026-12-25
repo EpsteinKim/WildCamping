@@ -322,10 +322,11 @@ public partial class Guide : MonoBehaviour
             if (c.hours % 24 is > 19.5 or < 5) dark++;
         }
         // The fly at the rod's tip touches the water where one stands by it, and floats there as if thrown: at the pool the corner changed every two seconds between "throw" and "let it drift".
-        bool cast = angler.LineOut && (angler.Way != Tackle.Fly || angler.Loop is { } loop && loop.Length > FlyLine.Least + 0.8f);
+        // In a riffle it is off the water for a second now and then (dry): still the same cast.
+        bool cast = (angler.LineOut || angler.Way == Tackle.Fly && dry < 2.5f && !flying) && (angler.Way != Tackle.Fly || angler.Loop is { } loop && loop.Out > FlyLine.Least + 0.8f);
         return new Goals.Now
         {
-            fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, way = (int)angler.Way, lost = angler.Way == Tackle.Lure && angler.Bare, spares = angler.Spares, nymph = angler.Nymph, cast = kept.cast |= cast && (angler.Way == Tackle.Fly || angler.InWater), afloat = cast && !angler.Aground && home <= 1, shallow = angler.TooShallow, away = away = !Rower.Under && !atBrook && Inland(), dry = angler.Aground, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
+            fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, way = (int)angler.Way, lost = angler.Way == Tackle.Lure && angler.Bare, spares = angler.Spares, nymph = angler.Nymph, soft = angler.SoftTake, cast = kept.cast |= cast && (angler.Way == Tackle.Fly || angler.InWater), afloat = cast && !angler.Aground && home <= 1 && !spoilt, shallow = angler.TooShallow, marked = Throwing, away = away = !Rower.Under && !atBrook && Inland(), dry = angler.Aground, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
             ate = kept.ate, bait = kept.bait |= thrown && !cast && (all.Count > caught || soaked > Patience) || angler.Way != Tackle.Float && cast, baited = Baited, empty = angler.Way == Tackle.Float && angler.Bait == Angler.None && (thrown || kept.bait), rain = Weather.Now.Rain > 0.1f, worm = pouch && (pouch.Has(Food.Worm) || pouch.Has(Food.Caddis) || pouch.Has(Food.Hopper) || pouch.Has(Food.Scrap)), slept = kept.slept,
             rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under && cast, aboard = Rower.Under, rowing = Rower.Under && Rower.Under.Stowed < 1, moored = Rower.Under && Rower.Under.Sim.Anchor != null, over = Rower.Under && Over(Rower.Under.Sim.At), lamp = lantern && lantern.Busy ? 1 : Lamplight.Set ? 2 : 0, night = Day.Hour is > 19.5f or < 4.5f, brook = far < 25, riffle = far >= 25 && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6, camp = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 40 * 40, slung = rods && rods.Slung > 0,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
@@ -391,7 +392,8 @@ public partial class Guide : MonoBehaviour
 
     bool Quiet => Time.timeScale == 0 || !Save.Open || walker.Gazing || walker.HandsFull && !journal.Map;
     /// Something is going on that wants the eyes: a line in the water, a fish, food over the fire.
-    bool Busy => angler && angler.isActiveAndEnabled && (angler.Engaged || angler.Sim is { LineLength: > 3 }) || camper.Cooking != null;
+    // Not with the float in thin water: told to throw farther, one looked for the place to throw at, and its mark was gone.
+    bool Busy => angler && angler.isActiveAndEnabled && (angler.Engaged || angler.Sim is { LineLength: > 3 }) && !(Throwing && angler.TooShallow) || camper.Cooking != null;
 
     /// What a frame thinks, without keys or outlines: the checks call it themselves.
     public void Step(float dt)
@@ -525,7 +527,7 @@ public partial class Guide : MonoBehaviour
     void Useful(float within, bool round = false)
     {
         useful.Clear();
-        foreach (var t in things) if (t && t.isActiveAndEnabled) Add(t, null, Name(t), t.transform.position, t.kind is CampSpot.Kind.Lantern or CampSpot.Kind.Pot or CampSpot.Kind.Block or CampSpot.Kind.Flask or CampSpot.Kind.Cup or CampSpot.Kind.Rod or CampSpot.Kind.Lure ? 5 : Wide);
+        foreach (var t in things) if (t && t.isActiveAndEnabled) Add(t, null, Name(t), t.transform.position, Loose(t) || t.kind is CampSpot.Kind.Lantern or CampSpot.Kind.Pot or CampSpot.Kind.Block or CampSpot.Kind.Flask or CampSpot.Kind.Cup or CampSpot.Kind.Rod or CampSpot.Kind.Lure ? 5 : Wide);
         foreach (var f in finds) if (f.food >= 0 && f.body) Add(f.body, f.lid || f.gone.Length == 0 ? null : f.gone, Name(f.food), f.at, Wide);
         void Add(Component body, Transform[] parts, string name, Vector3 at, float named)
         {
@@ -542,9 +544,11 @@ public partial class Guide : MonoBehaviour
     /// Of several with one name only one has it written.
     bool Foremost(List<(string name, Vector3 at, float radius, float until, float tall, float called)> noted, string name, float rank) { foreach (var o in noted) if (o.name == name && Rank(o.at) < rank) return false; return true; }
 
+    /// A split piece lying by the block, not the stack: the stack is only a parent of its logs and has no collider of its own.
+    static bool Loose(CampSpot t) => t.kind == CampSpot.Kind.Wood && t.TryGetComponent<Collider>(out _);
     static string Name(CampSpot t) => t.kind switch
     {
-        CampSpot.Kind.Fire => "모닥불", CampSpot.Kind.Wood => "장작더미", CampSpot.Kind.Seat => "앉을 자리", CampSpot.Kind.Lantern => "등불", CampSpot.Kind.Pot => "냄비", CampSpot.Kind.Bed => "침낭",
+        CampSpot.Kind.Fire => "모닥불", CampSpot.Kind.Wood => Loose(t) ? "장작" : "장작더미", CampSpot.Kind.Seat => "앉을 자리", CampSpot.Kind.Lantern => "등불", CampSpot.Kind.Pot => "냄비", CampSpot.Kind.Bed => "침낭",
         CampSpot.Kind.Block => "도끼", CampSpot.Kind.Flask => "보온병", CampSpot.Kind.Cup => "잔", CampSpot.Kind.Boat => "배", CampSpot.Kind.Bath => "온천", CampSpot.Kind.Rod => "낚싯대", CampSpot.Kind.Lure => "루어", _ => "",
     };
 

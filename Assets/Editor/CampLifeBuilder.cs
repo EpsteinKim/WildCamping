@@ -120,15 +120,31 @@ public static class CampLifeBuilder
         post.transform.SetParent(crane, false);
         post.transform.position = CampBuilder.OnGround(hearth + way * 0.86f) + Vector3.up * 0.45f;
         (post.radius, post.height) = (0.05f, 1);
-        var weight = Of(camp, AssetDatabase.LoadAssetAtPath<GameObject>("Assets/World/rock_4_look.prefab"));
-        var size = weight.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.size;
-        weight.localScale = Vector3.one * (0.42f / Mathf.Max(size.x, size.z));
-        weight.SetPositionAndRotation(CampBuilder.OnGround(hearth + way * 1.83f) + Vector3.up * 0.03f, Quaternion.Euler(0, 40, 0));
+        // Stones hold the pole's foot (1.87 m out, 7 cm thick with its slope): a big one behind it, one on either side, and one over it that rests on all of them.
+        Weight(4, 2, 0, 0.42f, 40, 0, -0.05f);
+        Weight(9, 1.74f, 0.15f, 0.25f, 110, 0, -0.04f);
+        Weight(2, 1.71f, -0.145f, 0.22f, 200, 0, -0.03f);
+        Weight(4, 1.82f, 0.02f, 0.29f, 155, 14, 0.075f);
+        void Weight(int rock, float along, float aside, float wide, float yaw, float lean, float low) // low: its lowest point over the ground
+        {
+            var stone = Of(camp, AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/rock_{rock}_look.prefab"));
+            var mesh = stone.GetComponentInChildren<MeshFilter>();
+            stone.localScale = Vector3.one * (wide / Mathf.Max(mesh.sharedMesh.bounds.size.x, mesh.sharedMesh.bounds.size.z));
+            var foot = CampBuilder.OnGround(hearth + way * along + Vector3.Cross(Vector3.up, way) * aside);
+            stone.SetPositionAndRotation(foot, Quaternion.AngleAxis(lean, Vector3.Cross(Vector3.up, way)) * Quaternion.Euler(0, yaw, 0));
+            stone.position += Vector3.up * (foot.y + low - mesh.sharedMesh.vertices.Min(v => mesh.transform.TransformPoint(v).y));
+            // None needs the look of a boulder seen from beside it (9,000 triangles); the small ones are gone, with their shadows, from 15 m.
+            var group = stone.GetComponentInChildren<LODGroup>();
+            var looks = group.GetLODs();
+            foreach (var r in looks[0].renderers) r.enabled = false;
+            if (wide < 0.3f) looks[^1].screenRelativeTransitionHeight = wide / (2 * 15 * Mathf.Tan(32.5f * Mathf.Deg2Rad));
+            group.SetLODs(looks.Skip(1).ToArray());
+        }
 
         var pot = Named("camp_pot").gameObject.AddComponent<Pot>();
         Spot(pot.transform, CampSpot.Kind.Pot);
         pot.fire = fire;
-        pot.hanger = Of(crane, Bare("hanger"), new Vector3(0, 0.9f, 0.024f));
+        pot.hanger = Of(crane, Bare("hanger"), new Vector3(0, 0.9f, 0));
         pot.bail = Of(pot.transform, Bare("bail"), new Vector3(0, 0.128f, 0));
         pot.broth = Of(pot.transform, Bare("broth")).GetComponentInChildren<Renderer>();
         pot.broth.transform.localScale = Vector3.one * 0.1015f;
@@ -177,6 +193,7 @@ public static class CampLifeBuilder
         flask.flask = Of(camp, CampBuilder.Model("thermos")); // the same prefab as the one that stands there, so it keeps its collider
         foreach (var c in flask.flask.GetComponentsInChildren<Collider>()) c.enabled = false;
         flask.cup = Of(camp, Bare("cup"));
+        Of(camp, Bare("cup")).SetPositionAndRotation(CampBuilder.OnGround(hearth + new Vector3(0.12f, 0, -1.12f)), Quaternion.Euler(0, 40, 0)); // another, left by the seat
         flask.stream = Stream("Poured tea");
         flask.tea = Of(flask.cup, Bare("broth")).GetComponentInChildren<Renderer>();
         flask.steam = CampBuilder.Particles("Cup steam", camp, 1.5f, 0.3f, 0.025f, 0.13f, 0.015f);
@@ -235,7 +252,7 @@ public static class CampLifeBuilder
         lantern.beam = beam.GetComponent<Light>();
         lantern.beam.lightUnit = LightUnit.Candela;
         lantern.beam.useColorTemperature = true;
-        lantern.beam.colorTemperature = 2000;
+        lantern.beam.colorTemperature = Lantern.Kelvin;
         lantern.beam.enabled = false;
 
         var forage = player.AddComponent<Forage>();
@@ -266,7 +283,7 @@ public static class CampLifeBuilder
         sounds.sips = SoundBuilder.Takes("Fishing/nibble");
         sounds.cloths = SoundBuilder.Takes("Camp/sit");
         sounds.clicks = SoundBuilder.Takes("Camp/turn");
-        Debug.Log($"CAMP LIFE ADDED pillow {sleeper.pillow} crane mirrored {mirrored}");
+        Debug.Log($"CAMP LIFE ADDED pillow {sleeper.pillow} crane mirrored {mirrored}, its foot on ground {CampBuilder.OnGround(hearth + way * 1.87f).y - hearth.y:0.000} over the hearth");
     }
 
     /// Models that lie in a hand, a pot or on another thing and stop nobody.

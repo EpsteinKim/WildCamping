@@ -221,6 +221,9 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
         if curve is not None:  # bent as the model's branch is, its tip lifted a little less
             ok = ~np.isnan(curve[:, 0]); knots = np.linspace(0, 1, 7)[ok]; bend = curve[ok]
             def path(q, l=l, foot=foot, out_=out_, side=side, r=r, d=drop - .10, c=(.30 * (1 - t) + .04) * curl): x, y = np.interp(q, knots, bend[:, 0]), np.interp(q, knots, bend[:, 1]); return foot + out_ * (r * .3 + l * q) + side * l * x + UP * max(l * (y + d * q - c * q * q + c * q ** 3), .06 - lowest + .10 * q)
+        kinks, knees = own.uniform(-.05, .05, (2, 3)) * l, np.linspace(0, 1, 5)  # no bough is straight between trunk and tip: along the top of the nearest ones ran a ruler's edge
+        if foot[2] < 1.5: kinks[0] = abs(kinks[0])  # not into the ground
+        def path(q, straight=path, side=side, z=np.r_[0, kinks[0], 0], y=np.r_[0, kinks[1], 0]): return straight(q) + UP * np.interp(q, knees, z) + side * np.interp(q, knees, y)
         crown = lambda p, h=h: V(p[0] - at(h)[0], p[1] - at(h)[1], .35 * broad)
         tile = 'bough2' if t < .12 and rng.random() < .5 else ('bough0', 'bough1')[i % 2] if l > .9 else ('spray0', 'spray1')[i % 2]
         fold = U(.30, .55) * (1 - .4 * t); dice = [rng.random() for _ in range(4)]
@@ -243,7 +246,7 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
     def bare_twigs(on, side, l, nth):
         """The grey twigs of a dead branch, painted: rods as thin as they are were gone at ten paces, and the trunks stood naked."""
         for level, (rolls, grow_, rows) in enumerate((((.6, -.7), 1, 2), ((.5,), 1.2, 1), ((), 0, 0))):
-            if level and nth % (1, 1, 3)[level] == 0: lods[level].tube([on(0), on(.92)], [(0, .015, .024)[level], (0, .007, .012)[level]], 3, .85)  # from 16 m the painted twigs melt away (alpha test) and the trunk stood a bare pole up to its crown: the branch itself as a rod about a pixel wide, for the triangles of the second card
+            if level and nth % (1, 1, 3)[level] == 0: lods[level].tube([on(0), on(min(.92, 1.2 / l))], [(0, .015, .024)[level], (0, .007, .012)[level]], 3, .85)  # from 16 m the painted twigs melt away (alpha test) and the trunk stood a bare pole up to its crown: the branch itself as a rod about a pixel wide, for the triangles of the second card; the long ones broken off, or they stood out of the needles like poles
             for roll in rolls: lods[level].card(s, 'dead0', on, side * math.cos(roll) + UP * math.sin(roll), l * ratio('dead0') * 1.5 * grow_, rows, 0, lambda p: V(p[0], p[1], 1), flat=level > 0)
     # The model's dead branches point one way, as in a wind, and are few: taken more than once at other heights (one walks under the lowest), turned round the trunk by the golden angle, each longer or shorter and sagging more or less.
     more = [(c + (at(z) - at(c[np.hypot(*(c - np.array([at(x) for x in c[:, 2]])).T[:2]).argmin(), 2])), f) for (c, f), z in zip(dry * 2, np.linspace(2.6, bare + .8, DEAD - len(dry)))]

@@ -292,7 +292,7 @@ public partial class Angler
     Renderer[] spinning;
     Transform flyReel, flySpool, flyKnob, fly, lure, spoon, minnowLure;
     LineRenderer loose, looseOn; // the second from where the line turns round the left hand's finger to the reel
-    Material flyLine, flyLineStill, flyBlank, lureBlank;
+    Material flyLine, flyLineStill, flyLineWound, flyBlank, lureBlank;
     /// The fly line's look: left out of the temporal upscaling while it flies (or the blending with earlier frames wiped out a loop crossing many
     /// times its own width in a frame), in it while it lies or a fish is on. Left out, it was drawn at two thirds of the resolution with no edge
     /// smoothing at all, and a line of two pixels fell into dashes, pale and green by turns, from the grip to the fish (03-rods-flytakefull).
@@ -302,6 +302,7 @@ public partial class Angler
     Quaternion lureTurn = Quaternion.identity;
     float change = 1, strip, pullOf, patience, drag, parting, moving, wobble;
     bool lies, tugged;
+    float thin; // seconds the fly has lain in water of the brook too thin for any fish since it was thrown; 9 once it was said, or it has met better water
     CharacterController self;
 
     void MakeTackle()
@@ -326,6 +327,13 @@ public partial class Angler
         // The yellow that such lines are dyed in to be seen against forest, water and sky; ShowFly lets it shine by day.
         flyLine = Paint(rodSkin, lineYellow, 0.2f);
         flyLine.SetFloat("_EmissiveExposureWeight", 0);
+        // Its edges fade over the outer quarter of its width on either side: drawn hard, two pixels wide and bright, it showed steps all along both
+        // sides (leader-0900b). Drawn half again as wide (Angler.Widen, LayInner, the loose line) for it, so that it reads as wide as before.
+        var edge = new Texture2D(1, 16, TextureFormat.RGBA32, false, true) { name = "Fly line edge", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        for (int i = 0; i < 16; i++) edge.SetPixel(0, i, new Color(1, 1, 1, Mathf.Clamp01(Mathf.Min(i + 0.5f, 15.5f - i) / 4)));
+        edge.Apply(false, true);
+        flyLineWound = new Material(flyLine) { name = "Fly line, wound" }; // on the reel: a mesh, whose own UVs the edge would stripe
+        flyLine.SetTexture("_BaseColorMap", edge);
         flyLineStill = new Material(flyLine) { name = "Fly line, still" };
         UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(flyLineStill);
         // In the air it crosses many times its own width in a frame, and the blending with earlier frames would wipe it out.
@@ -358,7 +366,7 @@ public partial class Angler
             {
                 ["steel"] = steel, ["lure"] = lureSkin ? lureSkin : brass, ["lip"] = lipSkin ? lipSkin : rodSkin,
                 ["feather"] = feather, ["rib"] = Paint(whiteSkin, new Color(0.1f, 0.08f, 0.05f), 0.35f), ["wing"] = wingLook = Paint(whiteSkin, new Color(0.9f, 0.9f, 0.88f), 0.25f),
-                ["frame"] = Paint(rodSkin, new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), ["line"] = flyLineStill, ["grip"] = Paint(whiteSkin, new Color(0.32f, 0.2f, 0.11f), 0.5f),
+                ["frame"] = Paint(rodSkin, new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), ["line"] = flyLineWound, ["grip"] = Paint(whiteSkin, new Color(0.32f, 0.2f, 0.11f), 0.5f),
             };
             wingLook.SetFloat("_EmissiveExposureWeight", 0);
             Piece("flyreel", flyReel, looks);
@@ -420,7 +428,7 @@ public partial class Angler
         else
         {
             Transform Disc(Material m, float x, float wide, float thick) => Shape(PrimitiveType.Cylinder, m, flyReel, new Vector3(0, x, 0), new Vector3(wide, thick, wide), 0);
-            Disc(steel, 0.013f, 0.076f, 0.0016f); Disc(steel, -0.013f, 0.076f, 0.0016f); Disc(flyLineStill, 0, 0.062f, 0.012f); Disc(rodSkin, 0, 0.02f, 0.018f);
+            Disc(steel, 0.013f, 0.076f, 0.0016f); Disc(steel, -0.013f, 0.076f, 0.0016f); Disc(flyLineWound, 0, 0.062f, 0.012f); Disc(rodSkin, 0, 0.02f, 0.018f);
             Shape(PrimitiveType.Cube, steel, rod, new Vector3(0, -0.013f, 0.02f), new Vector3(0.008f, 0.012f, 0.05f), 0).SetParent(flyReel, true);
             Shape(PrimitiveType.Cylinder, rodSkin, flySpool, new Vector3(0.026f, -0.022f, 0), new Vector3(0.009f, 0.008f, 0.009f), 0);
             Part("Hook", Tube.Hook(0.011f), steel, fly);
@@ -631,7 +639,7 @@ public partial class Angler
             return;
         }
         string fly = Nymph ? "님프를" : "파리를", sign = Nymph ? "털뭉치가 멈칫할" : "물이 튀며 파리가 사라질";
-        Say(rose ? "너무 빨랐다. 입을 다물기 전에 챘다. 파리를 삼키면 한 박자 쉬고 왼쪽 버튼으로 챕니다" : $"너무 일렀다. 물고기는 {fly} 보기만 했다. {sign} 때까지 기다렸다가 챕니다");
+        Say(rose ? "너무 빨랐다. 입을 다물기 전에 챘다. 파리를 삼키면 '하나' 하고 왼쪽 버튼으로 챕니다" : $"너무 일렀다. 물고기는 {fly} 보기만 했다. {sign} 때까지 기다렸다가 챕니다");
         if (life && !Nymph) life.Get<Rings>().Drop(new Vector3(cast.Fly.x, waterAt, cast.Fly.z), 0.6f, 0.25f); // where the fly was torn away
         Lose();
     }
@@ -741,7 +749,7 @@ public partial class Angler
         Did?.Invoke(TackleSound.Bump, at);
         if (life && Way == Tackle.Fly) life.Get<Rings>().Drop(new Vector3(at.x, waterAt, at.z), 0.35f, 0.15f); // on running water too: Rings carries it down the current
         // The first one says what it looks like, the rest only that it came: the window is the same as any take's.
-        Teach("soft", "약한 입질! 이때는 기다리지 말고 바로 왼쪽 버튼으로 챕니다", "약한 입질");
+        Teach("soft", "약한 입질! 물고기가 살짝 물었다. 기다리지 말고 바로 왼쪽 버튼으로 챕니다", "약한 입질! 바로 왼쪽 버튼으로 챕니다");
     }
 
     void Took()
@@ -774,8 +782,8 @@ public partial class Angler
         // The ring on a brook as on the lake: Rings hands it to the running water, which carries it down and lets it go within a metre or two.
         // Only the lake and the tarn had one, and a take on the brook was seen by nothing but five drops (notebook's first five minutes, 2026-12-25).
         if (life) life.Get<Rings>().Drop(at, Mathf.Lerp(0.7f, 1.6f, kg), 0.8f);
-        if (life) life.Get<Rings>().Spray(at, 5);
-        Teach("rise", "파리를 삼켰다! 한 박자 쉬고 왼쪽 버튼으로 챕니다");
+        if (life) life.Get<Rings>().Spray(at, 7, 0.35f); // a few thin drops: at full weight its foam lay there like a small white boat
+        Teach("rise", "파리를 삼켰다! '하나' 하고 왼쪽 버튼으로 챕니다");
     }
 
     /// Everything about the other rods that goes on after the line has moved.
@@ -886,7 +894,7 @@ public partial class Angler
         if (Way != Tackle.Fly || !Idle || cast.Casting || (pouch && pouch.Open)) return;
         float wheel = Controls.Step;
         if (wheel == 0) return;
-        if (cast.Length > FlyLine.Least + 0.8f) { Mend(); return; } // cast out, the same wheel mends the line, also while the fly rides on a stone or skips; hanging at the feet it still changes the fly
+        if (cast.Out > FlyLine.Least + 0.8f) { Mend(); return; } // cast out, the same wheel mends the line, also while the fly rides on a stone or skips; hanging at the feet it still changes the fly
         int all = 4 + Tied.Count, to = ((Slot + (wheel > 0 ? 1 : -1)) % all + all) % all;
         (fitting, fitted) = (FitSwap, 1);
         Nymph = to == 3;
@@ -954,7 +962,7 @@ public partial class Angler
         style = Retrieve.Of(reeled, Mathf.RoundToInt(starts), Mathf.RoundToInt(twitches), at.y - Mathf.Max(GroundAt(at), Sim.Floor));
         // The first time each way of working it is kept up for a while, it is named: the four ways are learnt by doing them, not from a list.
         (styleHeld, lastStyle) = (style == lastStyle ? styleHeld + dt : 0, style);
-        if (style != Style.None && splashed && !jigging && styleHeld > 1.5f && !Hint.Teaching && Hint.First("style " + (int)style)) Hint.Say("지금 감는 법: " + Retrieve.Names[(int)style]);
+        if (style != Style.None && splashed && !jigging && styleHeld > 1.5f && !Hint.Teaching && Hint.First("style " + (int)style)) Hint.Say("지금 이렇게 감고 있습니다: " + Retrieve.Names[(int)style]);
         if (chase != null && !jigging && comer != null) chase.Liking = Retrieve.Liking(comer.name, Cold, style) * Retrieve.LureLiking(comer.name, Wooden, Save.Clock(), Weather.Now.Cloud);
         // The spoon reaching the bed after the count: the line goes slack, the tip springs back, a tick through the hands.
         if (!Wooden && splashed && !bedded && at.y <= Mathf.Max(Sim.Floor, under) + 0.03f)
@@ -992,8 +1000,8 @@ public partial class Angler
         followed |= chase.State == ChaseState.Near && Way == Tackle.Lure && !jigging; // since it keeps up with a lure (Chase.Coming), one behind it is soon alongside
         chase.Tick(dt, bait, Way == Tackle.Fly ? drag * 0.6f : moving, GroundAt(chase.At), pressed);
         if (chase.State != ChaseState.Gone) return;
-        if (had && soft) Teach("soft late", "늦었다. 약한 입질은 낚싯대 끝이 톡톡 떨릴 때 바로 왼쪽 버튼으로 채야 한다", "늦었다. 대 끝이 톡톡 떨릴 때 바로 왼쪽 버튼으로 챕니다");
-        else if (had) { if (Way == Tackle.Lure) Teach("late lure", "늦었다. 루어를 뱉어 버렸다. 감다가 덜컥하면 바로 왼쪽 버튼으로 챕니다", "늦었다. 덜컥하면 바로 왼쪽 버튼으로 챕니다"); else if (Nymph) Teach("late nymph", "늦었다. 님프를 뱉어 버렸다. 털뭉치가 멈칫하면 바로 왼쪽 버튼으로 챕니다", "늦었다. 털뭉치가 멈칫하면 바로 왼쪽 버튼으로 챕니다"); else Teach("late fly", "늦었다. 파리를 뱉어 버렸다. 물이 튀며 파리가 사라지면 한 박자만 쉬고 왼쪽 버튼으로 챕니다", "늦었다. 파리가 사라지면 한 박자만 쉬고 왼쪽 버튼으로 챕니다"); }
+        if (had && soft) Teach("soft late", "늦었다. 약한 입질은 낚싯대 끝이 톡톡 떨릴 때 바로 왼쪽 버튼으로 채야 한다. 그대로 더 해 보세요", "늦었다. 낚싯대 끝이 톡톡 떨리면 바로 왼쪽 버튼으로 챕니다");
+        else if (had) { if (Way == Tackle.Lure) Teach("late lure", "늦었다. 루어를 뱉어 버렸다. 감다가 덜컥하면 바로 왼쪽 버튼으로 챕니다", "늦었다. 덜컥하면 바로 왼쪽 버튼으로 챕니다"); else if (Nymph) Teach("late nymph", "늦었다. 님프를 뱉어 버렸다. 털뭉치가 멈칫하면 바로 왼쪽 버튼으로 챕니다", "늦었다. 털뭉치가 멈칫하면 바로 왼쪽 버튼으로 챕니다"); else Teach("late fly", "늦었다. 물고기가 파리를 뱉었다. 그대로 더 흘리다가, 물이 튀며 파리가 사라지면 '하나'만 하고 왼쪽 버튼으로 챕니다", "늦었다. 파리가 사라지면 '하나'만 하고 왼쪽 버튼으로 챕니다"); }
         // A fish that turned from a fly dragged across the water: the newcomer has to learn this, and nothing else shows it.
         else if (wrongFly) Teach("match", $"물 위의 날벌레와 다른 파리라 돌아섰다. 오른쪽 버튼으로 줄을 감아 들이고, 휠로 바꿔 {Alike}를 다세요", $"날벌레와 다른 파리라 돌아섰다. 줄을 감아 들이고 휠로 {Alike}를 다세요");
         // Looked over and left, the fly as it should be: a wary one, and another drift may bring it. On top it shows as a swirl under the fly.
@@ -1041,8 +1049,8 @@ public partial class Angler
         Dress();
         if (quiet) return;
         // Said at once: queued behind the rest's own offer they were dropped unseen, and the fly cast is the least obvious thing in the game.
-        if (Way == Tackle.Fly) Teach("fly", "왼쪽 버튼을 누르면 줄이 뒤로 날아갑니다. 하나, 둘 세어 줄이 다 펴지면 놓아 앞으로 던집니다");
-        else if (Way == Tackle.Lure) Teach("lure", float.IsNaN(Brook.Level(transform.position + transform.forward * 4)) ? "왼쪽 버튼을 오래 눌렀다 놓으면 멀리 던집니다. 그다음은 오른쪽 버튼으로 감으며 낚습니다" : "왼쪽 버튼을 짧게 눌렀다 놓으면 웅덩이 안에 던집니다. 그다음은 오른쪽 버튼으로 감으며 낚습니다"); // at a brook "longer, further" threw it over the water
+        if (Way == Tackle.Fly) Teach("fly", "물가에 서서 왼쪽 버튼을 누르면 줄이 뒤로 날아갑니다. 하나, 둘 세어 줄이 다 펴지면 놓아 앞으로 던집니다");
+        else if (Way == Tackle.Lure) Teach("lure", float.IsNaN(Brook.Level(transform.position + transform.forward * 4)) ? "물가에 서서 왼쪽 버튼을 오래 눌렀다 놓으면 멀리 던집니다. 그다음은 오른쪽 버튼으로 감으며 낚습니다" : "왼쪽 버튼을 짧게 눌렀다 놓으면 웅덩이 안에 던집니다. 그다음은 오른쪽 버튼으로 감으며 낚습니다"); // at a brook "longer, further" threw it over the water
     }
 
     // --- the fly
@@ -1190,7 +1198,7 @@ public partial class Angler
     float Level(Vector3 p) => Basins.Level(p) is var bath && !float.IsNaN(bath) ? bath : Brook.InPool(p) ? Brook.Floor : Brook.Level(p) is > 0.3f and var stream ? stream : last ? waterAt : Still(p);
 
     /// How soon a fish comes to what hangs there, for every rod.
-    float Hunger(Vector3 at) => Appetite.At(Kinds(), waterAt - GroundAt(at), Save.Clock()) * Appetite.Near(at, Time.time) * Pressure.Factor(at, Save.Clock()); // how soon only
+    float Hunger(Vector3 at) => Appetite.At(Kinds(), waterAt - GroundAt(at) + Brook.Dip(at), Save.Clock()) * Appetite.Near(at, Time.time) * Pressure.Factor(at, Save.Clock()); // how soon only
 
     void Drift(Vector3 at, float dt)
     {
@@ -1199,7 +1207,7 @@ public partial class Angler
         slip.y = 0;
         drag = Mathf.Lerp(drag, slip.magnitude, 1 - Mathf.Exp(-8 * dt));
         bool down = cast.Wet && !cast.Casting && waterAt - GroundAt(at) > 0.12f;
-        if (down && !lies && cast.Length > FlyLine.Least + 0.8f)
+        if (down && !lies && cast.Out > FlyLine.Least + 0.8f)
         {
             Did?.Invoke(TackleSound.FlyDown, at);
             // The fly touching down leaves a small ring, the spot to watch: a little wider than a real one's, to be found 14 m off.
@@ -1208,20 +1216,24 @@ public partial class Angler
             if (landed)
             {
                 lies = down;
-                if (!drifted && Brook.Level(at) > 0.3f && !Species.Bites(Here(waterAt - GroundAt(at)))) { drifted = true; Say($"{(Nymph ? "님프가" : "파리가")} 얕은 데로 흘러 나왔다. 왼쪽 버튼을 눌러 걷어 올려, 웅덩이 위쪽으로 다시 던지세요"); }
+                if (!drifted && chase == null && Brook.Level(at) > 0.3f && !Species.Bites(Here(waterAt - GroundAt(at)))) { drifted = true; Say($"{(Nymph ? "님프가" : "파리가")} 얕은 데로 흘러 나왔다. 왼쪽 버튼을 눌러 걷어 올려, 웅덩이의 상류 쪽으로 다시 던지세요"); }
                 return;
             }
             landed = true;
-            if (Silent(at)) { lies = down; return; }
+            thin = 0;
+            if (Brook.Level(at) > 0.3f ? !Species.Bites(Here(waterAt - GroundAt(at))) : Silent(at)) { lies = down; return; }
             TeachSpate();
             TeachPressure(at);
             if (Hatching != Insect.None && !Nymph && !Hatches.Matches(Dressed, Hatching)) Hint.Once("hatch fly", $"물 위에 날벌레가 떼로 난다. 오른쪽 버튼으로 줄을 감아 들이고, 휠로 닮은 {Alike}를 고르세요");
             // Stripping drags the fly, and a dragged fly is refused: say to take in only the slack.
-            if (Brook.Level(at) > 0.3f) Hint.Once("drift", "파리가 물살에 저절로 흐르게 두세요. 줄이 늘어질 때만 오른쪽 버튼으로 조금 당기세요");
+            if (Brook.Level(at) > 0.3f) Hint.Once("drift", "파리가 물살에 저절로 흐르게 두세요. 줄이 늘어질 때만 오른쪽 버튼을 짧게 눌러 당기세요");
             else Hint.Once("drift", "파리를 물 위에 가만히 두세요. 오른쪽 버튼을 짧게 누르면 파리가 조금 움직입니다");
         }
         lies = down;
-        if (!down || chase != null || drag > 0.35f || cast.Length < FlyLine.Least + 0.8f || waterAt - GroundAt(at) < 0.3f) return;
+        // On the brook the thin water may carry it on into the pool: told only when it has lain there for two seconds, and never under a fish that looks at it.
+        if (down && thin < 9) thin = chase == null && Brook.Level(at) > 0.3f && !Species.Bites(Here(waterAt - GroundAt(at))) ? thin + dt : 9;
+        if (thin is >= 2 and < 9) { thin = 9; Silent(at); }
+        if (!down || chase != null || drag > 0.35f || cast.Out < FlyLine.Least + 0.8f || waterAt - GroundAt(at) + Brook.Dip(at) < 0.3f) return;
         // Evening and early morning are the hours of the hatch, when fish look up, on top of their being hungrier then.
         double hour = Save.Clock() % 24;
         float looking = hour is > 16.5 and < 21 or > 4.3 and < 8.5 ? 1.4f : hour is > 21 or < 4.3 ? 0.6f : 1;
@@ -1322,9 +1334,9 @@ public partial class Angler
         {
             flyLit = by;
             // Matt and as dark at dusk as all else: only what the sky gives, no glow of its own (at 0.06 to 0.55 it glowed in the dusk as if lit from inside). A little by a full moon, against which it was a dark hair on dark water.
-            foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.04f * Day.Moonlit, 0.05f, lit));
+            foreach (var m in new[] { flyLine, flyLineStill, flyLineWound }) m.SetColor("_EmissiveColor", lineYellow * Mathf.Lerp(0.04f * Day.Moonlit, 0.05f, lit));
             // Dyed pale, it still stood out at 19:30 as the brightest thing about: darker with the light, as the pale pebbles are.
-            foreach (var m in new[] { flyLine, flyLineStill }) m.SetColor("_BaseColor", lineYellow * Mathf.Lerp(0.75f, 1, Mathf.Sqrt(sunUp))); // at 0.4 and no light of its own it was gone at 19:30
+            foreach (var m in new[] { flyLine, flyLineStill, flyLineWound }) m.SetColor("_BaseColor", lineYellow * Mathf.Lerp(0.75f, 1, Mathf.Sqrt(sunUp))); // at 0.4 and no light of its own it was gone at 19:30
         }
         // Thicker than the float's line, as it is, down to a leader that is hardly there.
         float far = Vector3.Distance(eye.position, cast.Fly);
@@ -1346,7 +1358,8 @@ public partial class Angler
             foreach (var post in posts)
             {
                 float s = post.parent.lossyScale.x, on = cast.Wet && !cast.Casting && !taken ? 1 : 0;
-                float wide = Mathf.Max(1, on * 7 * pixel * far / (0.0028f * s)), tall = Mathf.Max(1, on * 8 * pixel * far / (0.0066f * s));
+                // By night a third larger still: at 14 m under the full moon it was a small orange speck, found only just (shore, NightCheck.FullFly).
+                float dark = Mathf.Lerp(1.35f, 1, day), wide = Mathf.Max(1, on * 7 * dark * pixel * far / (0.0028f * s)), tall = Mathf.Max(1, on * 8 * dark * pixel * far / (0.0066f * s));
                 post.localScale = new Vector3(0.0028f * wide, 0.0033f * tall, 0.0028f * wide);
                 post.localPosition = new Vector3(0, 0.0022f + 0.0033f * tall, 0.001f);
             }
@@ -1716,6 +1729,7 @@ public partial class Angler
         if (Keeping && !seen) return;
         if (fish.gameObject.activeSelf != seen && Sim.Fish == FishState.None) fish.gameObject.SetActive(seen);
         if (!seen) return;
+        fish.Veil(0, 0, 9, Way == Tackle.Fly && !Nymph ? -0.8f : 0); // from above a trout is its dark back, by day and in the evening: brighter than the bed (0.5 to 1.3 tried) it was a pale scrap. Over dark stones its shadow and the ring tell it
         if (chase != null) { leaving = chase.At; way = chase.Velocity; fish.Swim(chase.At, chase.State == ChaseState.Taken ? 0.8f : 0.15f, dt); return; }
         // Off and down until it cannot be made out any more.
         way = Vector3.Lerp(way, (leaving - eye.position).normalized * 2.2f + Vector3.down * 0.8f, 1 - Mathf.Exp(-5 * dt));

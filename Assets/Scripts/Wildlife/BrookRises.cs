@@ -85,7 +85,7 @@ public class BrookRises : Creature
             var k = Brook.Down[Random.Range(0, Brook.Down.Length)];
             if (k.deep < 0.35f) return null;
             var aside = new Vector2(-k.along.y, k.along.x) * (Random.Range(-0.8f, 0.8f) * k.half);
-            at = new Vector3(k.at.x + aside.x, k.level, k.at.y + aside.y);
+            at = new Vector3(k.at.x + aside.x, Brook.Top(k), k.at.y + aside.y);
             deep = k.level - w.GroundAt(at);
         }
         float d = Flat(at, w.Feet);

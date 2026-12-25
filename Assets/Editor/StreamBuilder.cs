@@ -1013,7 +1013,7 @@ public static class StreamBuilder
                 }
                 if (every < 1) hump += Mathf.Clamp(waves, -0.11f, 0.17f) * calm; // a coarser mesh would make lumps of them
                 float y;
-                if (parts) tops.Add(Crest(p, y = here.level + Mathf.Clamp(hump, -0.05f, 0.07f) * mid + 0.012f - 0.05f * k.sills)); // lower than the shoulders of its stones, and no hump higher than they are
+                if (parts) tops.Add(Crest(p, y = Brook.Top(here) + Mathf.Clamp(hump, -0.05f, 0.07f) * mid + 0.012f)); // lower than the shoulders of its stones, and no hump higher than they are
                 else
                 {
                     tops.Add(float.NaN);
@@ -1268,7 +1268,7 @@ public static class StreamBuilder
             // A stone just under the surface lay there as if under a pane of glass: it stands out, or lies deep.
             if (!bank && high > -0.15f && high < 0.08f) high = y + (drawn = Reaching(0.1f, Mathf.Max(least, size * 1.7f))) * top - level;
             if (bank && feet.Any(f => (f - p).magnitude < size * 0.6f + 0.2f)) return; // nobody treads a path into a block
-            put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, y - drawn * sunk * 0.6f, p.y), turn, new Vector3(drawn, drawn * flat, drawn)), level, p, 0.32f, 0));
+            put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, y - drawn * sunk * 0.6f, p.y), turn, new Vector3(drawn, drawn * flat, drawn)), level, p, 0.28f, 0));
             if (!bank) stones.Add((p, size * 0.75f, high));
             // What broke off it lies at its foot, half in the ground.
             else if (size > 0.6f) for (int i = 0; i < 3; i++) Stone(p + (Vector2)(Quaternion.Euler(0, 0, (float)bits.NextDouble() * 360) * Vector2.right) * size * (0.55f + 0.3f * (float)bits.NextDouble()), 0.1f + 0.16f * (float)bits.NextDouble(), level, 0.5f);
@@ -1276,7 +1276,7 @@ public static class StreamBuilder
         // A boulder so wide that stands dry with its top at a height, its foot in the bed whatever that takes.
         // `wedged`: set on edge by the flood, 15 to 40 degrees, most of them leaning downstream against the next. `lies`: small, on the ground as it finds it, whatever `top` says.
         // Returns how wide it became, 0 if it was not laid.
-        float Block(Vector2 p, float wide, float top, float level, Vector2 along = default, float front = 0, bool wedged = false, bool lies = false, float soaked = 0.42f, int coarser = 0)
+        float Block(Vector2 p, float wide, float top, float level, Vector2 along = default, float front = 0, bool wedged = false, bool lies = false, float soaked = 0.28f, int coarser = 0)
         {
             if (feet.Any(f => (f - p).magnitude < wide * 0.5f + 0.2f)) return 0;
             if (lies && FromWater(p) > 0.9f || !Brook.Bed(p, out float y)) y = Y(p); // out there the land lies as it likes, and a stone hung over it
@@ -1436,7 +1436,8 @@ public static class StreamBuilder
                     var q = Between(Brook.Down, cascade ? Along(Brook.Down, i, off) : Mathf.Max(0, 2 * i + at - place));
                     var p = q.at + Across(q) * off + q.along * R(-0.2f, 0.25f);
                     if (holds.Any(h => (h - p).magnitude < own * 0.5f + 0.3f)) continue;
-                    float laid = Block(p, own * 1.12f, up + (Mathf.Abs(off) > k.half * 0.8f ? R(0.05f, 0.15f) : own > 0.8f ? R(cascade ? 0.18f : 0.1f, cascade ? 0.42f : 0.36f) : R(cascade ? 0.12f : 0.04f, cascade ? 0.3f : 0.2f)), Mathf.Lerp(down, up, cascade ? 0.15f : 0.4f), q.along, wedged: cascade, soaked: 0.4f + 1.4f * Mathf.Max(0, up - down)); // to where the water comes over; its back stays dry
+                    float low = Mathf.Lerp(down, up, cascade ? 0.15f : 0.4f);
+                    float laid = Block(p, own * 1.12f, up + (Mathf.Abs(off) > k.half * 0.8f ? R(0.05f, 0.15f) : own > 0.8f ? R(cascade ? 0.18f : 0.1f, cascade ? 0.42f : 0.36f) : R(cascade ? 0.12f : 0.04f, cascade ? 0.3f : 0.2f)), low, q.along, wedged: cascade, soaked: 0.1f + 2 * Mathf.Max(0, up - low)); // to a hand above where the water comes over; its back stays dry
                     if (laid > 0) great.Add((p, laid));
                     if (cascade)
                         foreach (var (many, least, most) in new[] { (1, 0.4f, 0.6f), (2, 0.22f, 0.36f), (3, 0.11f, 0.2f) })
@@ -1573,7 +1574,7 @@ public static class StreamBuilder
                         int first = s.points.Count;
                         var normals = mesh.normals;
                         var points = mesh.vertices;
-                        float tone = R(0.32f, 0.5f), ashore = Ease(0.1f, 0.9f, FromWater(spot));
+                        float tone = R(0.42f, 0.64f), ashore = Ease(0.1f, 0.9f, FromWater(spot));
                         for (int v = 0; v < points.Length; v++)
                         {
                             var p = m.MultiplyPoint3x4(points[v]);
@@ -1583,7 +1584,7 @@ public static class StreamBuilder
                             // Spray and the last high water wet it to an uneven edge, half of `soaked` up; out on the bank it is dry. The water looks white only against stones that are nearly black there.
                             float above = p.y - water, edge = (Noise((p.x + p.y) / 0.45f + 11, (p.z - p.y) / 0.45f) - 0.5f) * 0.3f;
                             float wet = Damp(above > 0 ? Mathf.Min(0, edge * Ease(0, 0.1f, above) - above) : -above, soaked * Mathf.Lerp(1, 0.15f, ashore));
-                            s.colours.Add(new Color(tone * Mathf.Lerp(1, 1.25f, wet * 2), 0, wet, above > 0 ? Ease(0.5f, 0.2f, wet) * Mathf.Clamp01(normal.y + 0.35f) : 0));
+                            s.colours.Add(new Color(tone, 0, wet, above > 0 ? Ease(0.5f, 0.2f, wet) * Mathf.Clamp01(normal.y + 0.35f) : 0));
                         }
                         s.uvs.AddRange(mesh.uv);
                         bool mirrored = m.determinant < 0;

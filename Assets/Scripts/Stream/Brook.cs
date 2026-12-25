@@ -227,6 +227,9 @@ public static class Brook
     /// Height of the water between two nodes: over a step it slides down within a foot, elsewhere it runs on evenly.
     public static float Between(in Node a, in Node b, float t) => Mathf.Lerp(a.level, b.level, a.step > 0 ? Ease(0.3f, 0.85f, t) : t);
 
+    /// Where the surface is seen: among the stones of a riffle it runs a little lower than the levels by which its bed and boulders are laid.
+    public static float Top(in Node k) => k.level - 0.05f * k.sills;
+
     // ---- how the surface runs: what is drawn, and what the float and the fly drift with
 
     /// Quick water draws its ripples out along the stream: how much of the pattern lies on a metre. StreamWater.hlsl has the same line.
@@ -341,7 +344,7 @@ public static class Brook
         var other = run[Mathf.Clamp(best + (t < 0 ? -1 : 1), 0, run.Length - 1)];
         float level = t < 0 ? Between(other, node, 1 + t) : Between(node, other, t);
         t = Mathf.Abs(t);
-        (node.level, node.half, node.deep, node.pace, node.hole) = (level, Mathf.Lerp(node.half, other.half, t), Mathf.Lerp(node.deep, other.deep, t), Mathf.Lerp(node.pace, other.pace, t), Mathf.Lerp(node.hole, other.hole, t));
+        (node.level, node.sills, node.half, node.deep, node.pace, node.hole) = (level, Mathf.Lerp(node.sills, other.sills, t), Mathf.Lerp(node.half, other.half, t), Mathf.Lerp(node.deep, other.deep, t), Mathf.Lerp(node.pace, other.pace, t), Mathf.Lerp(node.hole, other.hole, t));
         off = (Vector2.Lerp(node.at, other.at, t) - at).magnitude;
         return true;
     }
@@ -450,7 +453,7 @@ public static class Brook
         bool above = local.y < LipOut && p.y > Lip - 2;
         Closest(above ? Up : Down, at, out var k, out float away);
         if (away > k.half || Mathf.Abs(p.y - k.level) > 2.5f) return false;
-        surface = k.level;
+        surface = Top(k);
         float share = 1 - away / k.half;
         current = new Vector3(k.along.x, 0, k.along.y) * (k.speed * Mathf.Sqrt(share));
         return true;

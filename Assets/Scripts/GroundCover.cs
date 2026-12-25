@@ -230,6 +230,7 @@ public class GroundCover : MonoBehaviour
             if (kind >= plants.Length || up.y < (kind < Flowers ? 0.68f : 0.8f) || y < 0.2f) return; // turf holds on 45 degrees: bare from 37 on, the slopes by the hut were a green sheet
             if (up.y < 0.8f) up = (up + Vector3.up).normalized; // there it grows up, not out
             up = (up + new Vector3(lean.x, 0, lean.y)).normalized;
+            if (kind is Floor + 4 or Floor + 5 && Physics.CheckSphere(new Vector3(origin.x + u * data.size.x, y + 0.55f, origin.z + v * data.size.z), 0.4f)) return; // a branch that came out through a boulder was a black crack in it
             low = Mathf.Min(low, y); top = Mathf.Max(top, y);
             lists[kind].Add(Matrix4x4.TRS(new Vector3(origin.x + u * data.size.x, y, origin.z + v * data.size.z), Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, turn, 0), size));
         }

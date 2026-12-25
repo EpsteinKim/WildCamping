@@ -105,7 +105,7 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     float2 lies = GetAbsolutePositionWS(posInput.positionWS).xz;
     float own = WindHash(GetAbsolutePositionWS(GetObjectToWorldMatrix()._m03_m13_m23).xz);
     float3 tone = lerp(float3(0.7, 0.98, 0.68), float3(1.35, 1.06, 0.95), smoothstep(0.25, 0.75, WindNoise(lies / 11) * 0.45 + WindNoise(lies / 0.5) * 0.55));
-    tone *= lerp(1, float3(0.86, 0.97, 1.3), smoothstep(0.65, 0.8, own)) * lerp(0.8, 1.2, frac(own * 57.3));
+    tone *= float3(1.09, 1, lerp(0.9, 0.7, _Overcast)) * lerp(1, float3(0.9, 0.98, 1.12), smoothstep(0.65, 0.8, own)) * lerp(0.8, 1.2, frac(own * 57.3)); // every fifth was teal beside the olive ground
     tone = lerp(1, tone, saturate(4 - 4 * surfaceData.baseColor.b / max(surfaceData.baseColor.g, 0.01))); // no petal is dyed
 #endif
     // Water fills what made it pale: rained on, grass is darker and of a slightly deeper green, and straw goes a dull greyish brown; deepened like the green it glowed orange in all the grey. No gloss: over whole blades it mirrored the white sky, like frost.
@@ -134,6 +134,7 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
         float drop = near * step(0.88, own) * smoothstep(0.11, 0.05, length(at - cell - 0.25 - 0.5 * float2(frac(own * 17.3), frac(own * 91.7))));
         builtinData.bakeDiffuseLighting *= lerp(wet, 0.35 / dry, drop);
     }
+    surfaceData.specularOcclusion *= saturate(1 - 3 * foot); // the ground there mirrors nothing (groundMatt, Ground.hlsl): the feet stood in a violet haze of sky
     surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, normalize(GetObjectToWorldMatrix()._m01_m11_m21), foot)); // before the next line, not after it: towards the morning sun the feet stood edge-on to the eye and shone like scraps of paper
     surfaceData.normalWS = normalize(surfaceData.normalWS + V * max(0, 0.6 - dot(surfaceData.normalWS, V)));
     // Against a low sun even that is not enough: the mirrored light stood as grey-brown scraps of paper all over the morning meadow. There the eye sees a leaf's shaded side, and the light that came through it.
@@ -193,7 +194,7 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
         // What lies on the needles (0.85, FloorBuilder) is raised by night as they are (Ground.hlsl), or heaps lay there like holes and branches like cracks.
         bool stump = _Thickness > 0.8 && input.texCoord0.x < 0; // wood that stands up (make_stump.py): dark as the stems, not raised with the needles
         float lift = _Thickness > 0.8 ? (stump ? 1 : pow(2.3, saturate(2 - 2 * SkyShare()))) * lerp(1, 0.5, soaked) : 1; // and darkens in the rain as they do: dry, it lay there like a pink film
-        if (_Thickness > 0.8) { surfaceData.specularOcclusion *= 0.2; surfaceData.specularColor *= 1 - 0.9 * sunny; } // its shine was a blue film on them, under a grey sky and in the shade at noon, which the needles beside them do not have (Ground.hlsl); under the low morning sun heaps lay there as smooth grey plates
+        if (_Thickness > 0.8) { surfaceData.specularOcclusion = 0; surfaceData.specularColor *= 1 - 0.9 * sunny; } // its shine was a blue film on them, under a grey sky and in the shade at noon, which the needles beside them do not have (Ground.hlsl); under the low morning sun heaps lay there as smooth grey plates
         float3 bare = max(surfaceData.baseColor, 0.002), trunk = builtinData.bakeDiffuseLighting;
         surfaceData.baseColor *= lift;
         bool cushion = _Thickness > 0.86 && _Thickness < 0.9; // of moss (make_cushions.py): no two alike, dark where they end, and that edge frays shoot by shoot into what they lie on
@@ -206,8 +207,8 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
             surfaceData.baseColor *= lerp(0.3, 1.1, smoothstep(0.005, 0.05, high)) * lerp(0.75, 1.15, WindHash(GetAbsolutePositionWS(stands._m03_m13_m23).xz)) * float3(1.42, 1.24, 1.7) * (1 - 0.3 * soaked) * lerp(1, 2.6, sunny * saturate(2 * _LightWay.y)); // measured beside the carpets, under cloud, at noon and in the evening
         }
         bool rind = input.texCoord0.x > 0.75 && input.texCoord0.y < 0.25; // the bark in that picture (make_floor.py, TILES): roots keep the colour of their trunk
-        if (_Thickness > 0.8 && !rind && !cushion && !stump) surfaceData.baseColor *= clamp(pow(Luminance(bare) / 0.0255, 0.8), 0.15, 1.9) * 0.95; // needles with gaps between them, as those of the ground (Nested, Stone.hlsl): of one tone the heaps lay there like a pink film. 0.0255: the picture's mean
-        if (_Thickness > 0.8 && !rind) { surfaceData.baseColor = lerp(surfaceData.baseColor, Luminance(surfaceData.baseColor) * float3(1.25, 0.77, 0.47), stump ? 0 : 0.8 * saturate(8 * bare.r / bare.g - 7)) + (float3(0.0040, 0.0033, 0.0022) * ByDay() + float3(0.0075, 0.006, 0.005) * sunny) * (cushion || stump ? 0 : 1 - _Wetness); builtinData.bakeDiffuseLighting *= FloorGlow(); } // lit as the needles round them (Ground.hlsl), or they were red blots
+        if (_Thickness > 0.8 && !rind && !cushion && !stump) surfaceData.baseColor *= clamp(pow(Luminance(bare) / 0.0108, 0.8), 0.15, 1.9) * 0.95; // needles with gaps between them, as those of the ground (Nested, Stone.hlsl): of one tone the heaps lay there like a pink film. 0.0108: the mean of its needles, linear and with the material's tint; measured without that the heaps lay there as black plates
+        if (_Thickness > 0.8 && !rind) { surfaceData.baseColor = lerp(surfaceData.baseColor, Luminance(surfaceData.baseColor) * float3(1.25, 0.77, 0.47), stump ? 0 : 0.8 * saturate(8 * bare.r / bare.g - 7)) + (float3(0.0040, 0.0033, 0.0022) * ByDay() + float3(0.0075, 0.006, 0.005) * sunny) * (cushion || stump ? 0 : 1 - _Wetness); builtinData.bakeDiffuseLighting *= lerp(float3(1.75, 1.55, 1.35), FloorGlow(), _LightNet); } // lit as the needles round them (Ground.hlsl), or they were red blots
         builtinData.bakeDiffuseLighting *= surfaceData.baseColor / bare;
         GreyAtNight(surfaceData, builtinData);
         // A root is the bark of the trunk over it: what the floor's brown tint (FloorBuilder), its light (LeafLight.hlsl) and its rain take from it is given back, except to what lies in the litter, fallen boughs and the ends of the roots.

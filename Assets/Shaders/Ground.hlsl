@@ -271,7 +271,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         {
             looks[3] = Flat(_Splat3, _Normal3, _Mask3, 3, min(soilLevel, 1), bent, dx, dy);
             looks[3].colour *= _DiffuseRemapScale3.rgb * lerp(0.75, 0.5, saturate((p.y - 8) / 6)); // or patches of gravel in the turf shine like snow
-            looks[3].colour *= 1 - 0.6 * (1 - 0.5 * _Wetness) * smoothstep(0.36, 0.1, looks[3].mask.b); // no sun reaches between pebbles: in their picture the gaps are one stop darker than the stones, and at noon the shore lay there like a photograph. Half of it in the rain, which darkens them by itself
+            looks[3].colour *= 1 - 0.6 * (1 - 0.5 * _Wetness) * lerp(smoothstep(0.36, 0.1, looks[3].mask.b), 0.2, smoothstep(6, 20, away)); // no sun reaches between pebbles: in their picture the gaps are one stop darker than the stones, and at noon the shore lay there like a photograph. Half of it in the rain, which darkens them by itself. They take a fifth of the ground: far off, where none is seen for itself, that share of it
         }
         UNITY_BRANCH if (scree > 0)
         {
@@ -409,9 +409,10 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     // It ends a hand's breadth from the edge: carried on to where the water is 20 cm deep, shallows were black, with the sun white on the bed, up to a line where the bed turned pale.
     float drowned = saturate(deep * 25);
     // Wet stones keep a good half of their brightness and gain in colour. Litter is dark when dry: darkened as much as they are it was a bank of tar.
+    // Dry ones are greyer than their picture: on photographs of shingle at noon red, green and blue are as good as equal, here it was cream.
     // Rain does more to pebbles, all of them and those the waves had wetted too: the shore looked the same as on a dry day.
-    float litter = saturate(w[1]), rain = Wet(p) * (1 - under), soaked = rain * saturate(w[3]), dark = max(wet, soaked);
-    k.colour = max(0, lerp(Grey(k.colour).xxx, k.colour, 1 + lerp(0.25, 0.5, soaked) * dark * (1 - drowned))) * lerp(1, lerp(lerp(0.55, 0.5, soaked), 0.72, max(drowned, litter)), dark);
+    float litter = saturate(w[1]), rain = Wet(p) * (1 - under), soaked = rain * saturate(w[3]), dark = max(wet, soaked), pebbles = saturate(w[3]) * (1 - saturate((p.y - 6) / 20));
+    k.colour = max(0, lerp(Grey(k.colour).xxx, k.colour, 1 + lerp(0.25, 0.5, soaked) * dark * (1 - drowned) - 0.35 * pebbles * (1 - dark) * (1 - under))) * lerp(1, lerp(lerp(0.55, 0.5, soaked), 0.72, max(drowned, litter)), dark);
     k.colour *= lerp(1, Porous(k.colour * 2), soaked * (1 - litter)); // twice: it is already halved
     float trees = 0;
     UNITY_BRANCH if (soaked > 0.01) trees = smoothstep(0.08, 0.45, Among(p.xz, 3).y) * soaked;
@@ -430,8 +431,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     surface.smoothness = lerp(k.mask.r * lerp(0.75, 0.35, rock), lerp(lerp(0.45, 0.85, k.mask.b * (1 - litter)), 0.1, drowned), wet); // the film shines on top of the stones, between them it is broken; dry rock is dull: any shine washes whole slopes out against a low or high sun
     float soaks = saturate(w[0] + w[1] + rock), turf = rain * saturate(w[0]);
     Soak(rain * (1 - wet), facing.y, (1 - cover) * soaks * lerp(1, 0.4, turf), surface.albedo, surface.smoothness, lerp(lerp(0.78, 0.6, saturate((p.y - 6) / 20)), 0.42, soaks)); // broken stone is rougher than pebbles
-    groundSheen = Sheen(soaked * (1 - drowned) * ByDay(), facing.y, away, trees);
-    float film = Film(rain, facing, -groundFromEye, surface.smoothness) * lerp(1, 0.3, turf) * Boughs(trees); // wet turf mirrors no more than wet needles
+    groundSheen = Sheen(soaked * (1 - drowned) * ByDay() * smoothstep(0.35, 0.85, k.mask.g), facing, -groundFromEye, trees, _SunWay.xz);
+    float film = Film(rain, facing, -groundFromEye, surface.smoothness) * lerp(1, 0.3, turf) * Boughs(trees) * (1 - 0.55 * soaked * smoothstep(3, 12, away)); // far off pebbles mirror the woods and hills over there, not the sky: with it all the shore in the rain was lilac and paler than at one's feet. Wet turf mirrors no more than wet needles
     float stands = rain * litter * wet * smoothstep(0.5, 0.35, k.mask.b); // at the lake's edge the rain stands between the needles and gives back the sky
     surface.normalData = normalize(lerp(facing, n, stands));
     surface.smoothness = lerp(surface.smoothness, 0.88, stands);

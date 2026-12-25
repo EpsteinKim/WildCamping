@@ -12,7 +12,7 @@ public class CookingSim
         public float Temperature = 15, Wet = 1, Cooked, Brown; // Brown: 1 golden, 1.7 burnt, 2.5 charcoal
         public Doneness Is => Brown > 1.7f ? Doneness.Burnt : Cooked < 0.75f ? Doneness.Raw : Doneness.Right;
         /// How far it is told by steam (Camper, HotStone) and sizzle (CampSounds, StoneSounds), 0 to 1: Near grows from half raw to the turn and is over when the skin is dry;
-        /// then comes Burning, dark smoke and a dry crackle. Water boils off a side long before a thick one is done, so steam and noise by that said "now" too early.
+        /// then comes Burning, a black rim, thin pale smoke and a dry crackle. Water boils off a side long before a thick one is done, so steam and noise by that said "now" too early.
         /// Off the heat both die away within seconds.
         public float Near => Mathf.InverseLerp(0.35f, 0.75f, Cooked) * (1 - Mathf.InverseLerp(1, 1.25f, Brown)) * Mathf.InverseLerp(70, 95, Temperature);
         public float Burning => Mathf.InverseLerp(1.05f, 1.35f, Brown) * Mathf.InverseLerp(80, 110, Temperature);

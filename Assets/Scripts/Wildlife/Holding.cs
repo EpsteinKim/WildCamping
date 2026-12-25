@@ -323,11 +323,12 @@ public class Holding : Creature
             var t = angler.Caught;
             float length = t.localScale.z;
             lies[n] = t.position - t.forward * (length / 2);
-            lies[n].w = length / 2;
+            lies[n].w = length / 2 * 1.3f; // its shadow a little larger than life: beside it on the bed that is what one sees first by day
             ways[n] = t.forward;
-            ways[n].w = strong * looksLit;
+            ways[n].w = 1.2f * strong * looksLit;
             sides[n] = t.right * (w.eye && Vector3.Dot(t.right, w.eye.transform.position - t.position) < 0 ? -1 : 1);
-            sides[n++].w = Mathf.Exp(-Mathf.Pow(((w.Now - looks) % 0.9f - 0.3f) / 0.17f, 2));
+            // In the sun its dark back and the shadow tell it, and a whole flash lay under the fly like a scrap of white paper: only a glint is left of it there.
+            sides[n++].w = Mathf.Exp(-Mathf.Pow(((w.Now - looks) % 0.9f - 0.3f) / 0.17f, 2)) * (1 - 0.9f * looksLit * Mathf.Clamp01(strong * 2));
         }
         else looks = -1;
         foreach (var g in groups)

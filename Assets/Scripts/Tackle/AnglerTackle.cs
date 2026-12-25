@@ -1663,7 +1663,7 @@ public partial class Angler
         if (Keeping && !seen) return;
         if (fish.gameObject.activeSelf != seen && Sim.Fish == FishState.None) fish.gameObject.SetActive(seen);
         if (!seen) return;
-        fish.Veil(0, 0, 9, Way == Tackle.Fly && !Nymph ? -0.5f : 0); // from above a trout is its dark back: in the colours of its flank it was one more pebble under the fly
+        fish.Veil(0, 0, 9, Way == Tackle.Fly && !Nymph ? -0.8f : 0); // from above a trout is its dark back: in the colours of its flank it was one more pebble under the fly
         if (chase != null) { leaving = chase.At; way = chase.Velocity; fish.Swim(chase.At, chase.State == ChaseState.Taken ? 0.8f : 0.15f, dt); return; }
         // Off and down until it cannot be made out any more.
         way = Vector3.Lerp(way, (leaving - eye.position).normalized * 2.2f + Vector3.down * 0.8f, 1 - Mathf.Exp(-5 * dt));

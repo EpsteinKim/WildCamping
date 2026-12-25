@@ -33,7 +33,10 @@ public static class GrillCheck
 
     /// A cup of tea and a bowl of broth on the stones by the fire, at noon and in the low sun: plain hot water, berry tea, mushroom tea, the stew.
     /// Tools/unity.sh GrillCheck.Cups "GRILL CUPS" -> Logs/grill/<n>/cups-*.jpg
-    public static void Cups()
+    public static void Cups() => Cups(false);
+    /// Berry tea only: the full cup, and what is left after a sip as one looks down into it.
+    public static void Sip() => Cups(true);
+    static void Cups(bool sip)
     {
         int n = 1;
         string folder;
@@ -64,6 +67,7 @@ public static class GrillCheck
         foreach (var hour in new[] { 12.0, 18.6 })
             foreach (var (name, tea) in new[] { ("plain", Color.clear), ("berries", Tea((global::Food.Berries, 1))), ("mushroom", Tea((global::Food.Mushroom, 1))) })
             {
+                if (sip && name != "berries") continue;
                 day.Show(24 + hour);
                 block.SetVector("_Broth", tea); block.SetVector("_Boil", Vector4.zero); flask.tea.SetPropertyBlock(block);
                 block.SetVector("_Broth", stew); block.SetVector("_Boil", new Vector4(0, 0.4f, 1)); kettle.bowlBroth.SetPropertyBlock(block);
@@ -73,7 +77,9 @@ public static class GrillCheck
                 var toward = Vector3.ProjectOnPlane(sun, Vector3.up).normalized;
                 foreach (var (view, from, at) in new[] { ("", spot + new Vector3(0.05f, 0.33f, -0.3f), spot + new Vector3(0.08f, 0.03f, 0)), ("-held", flask.cup.position - toward * 0.36f + Vector3.up * 0.26f, flask.cup.position + Vector3.up * 0.04f) })
                 {
-                    cam.transform.position = from;
+                    float full = sip && view != "" ? 0.5f : 1; // as Flask.Level
+                    flask.tea.transform.localPosition = Vector3.up * Mathf.Lerp(0.006f, 0.046f, full); flask.tea.transform.localScale = Vector3.one * Mathf.Lerp(0.0275f, 0.0325f, full);
+                    cam.transform.position = full < 1 ? flask.cup.position - toward * 0.16f + Vector3.up * 0.38f : from;
                     cam.transform.LookAt(at);
                     cam.fieldOfView = view == "" ? 40 : 30;
                     cam.targetTexture = rt;

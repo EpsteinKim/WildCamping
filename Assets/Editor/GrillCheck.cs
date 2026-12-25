@@ -303,6 +303,7 @@ public static class GrillCheck
                 image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
                 File.WriteAllBytes($"{folder}/{(int)hour:00}{(int)(hour % 1 * 60):00}-{name}.jpg", image.EncodeToJPG(90));
                 CampLifeCheck.Flank($"{(int)hour:00}-{name}", image, cam);
+                if (fire.cook) Debug.Log($"GRILL CONE {name}: on {fire.cook.enabled}, {fire.cook.intensity:0.0} cd, {fire.cook.type}, {fire.cook.transform.position - eye.position} from the eye");
                 RenderTexture.active = null;
                 cam.targetTexture = null;
                 var c = camper.Cooking;

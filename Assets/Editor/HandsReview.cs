@@ -481,6 +481,23 @@ public static partial class HandsCheck
     }
     /// `Full` and `Warmed`: the hands before the fire late in the evening, and at midnight with the moon behind the player.
     static void Warmed() { Directory.CreateDirectory(folder); WarmedAt(21.5f); WarmedAt(0.2f); }
+    /// `Full` and `Glitter`: hands at the fire before the moon's path on the lake, with the moon widened for them (Day) and as it is without.
+    static void Glitter()
+    {
+        Directory.CreateDirectory(folder);
+        Camp();
+        var day = Object.FindAnyObjectByType<Day>();
+        void Night() { day.Show(0.2f); Wildlife.Hour = () => 0.2f; }
+        Night();
+        CampLifeCheck.Burn();
+        var stool = Object.FindObjectsByType<CampSpot>().Where(s => s.kind == CampSpot.Kind.Seat).OrderBy(s => (s.transform.position - Hearth).sqrMagnitude).First();
+        var over = Vector3.ProjectOnPlane(-day.moon.transform.forward, Vector3.up).normalized;
+        var at = Hearth - over * Vector3.ProjectOnPlane(stool.transform.position - Hearth, Vector3.up).magnitude;
+        at.y = ground.SampleHeight(at) + ground.transform.position.y + stool.transform.position.y - ground.SampleHeight(stool.transform.position) - ground.transform.position.y;
+        stool.transform.position = at;
+        Look("달빛 길, 손을 쬐는 동안", () => { Stand(at - over * 0.3f, Hearth + Vector3.up * 0.2f); Call(camper, "SitDown", stool); Play(6); player.GetComponent<Walker>().Pitch = 8; Play(0.1f); Lit(); Night(); Debug.Log($"SUN AtHearth {Bounce.AtHearth:0.00}, moon {Mathf.Asin(-day.moon.transform.forward.y) * Mathf.Rad2Deg:0} degrees up"); });
+        Look("달빛 길, 쬐지 않을 때의 달", () => { typeof(Bounce).GetProperty("AtHearth").SetValue(null, 0f); Night(); });
+    }
     static void WarmedAt(float hour)
     {
         Camp();
@@ -712,6 +729,9 @@ public static partial class HandsCheck
             hd.renderingPathCustomFrameSettings.SetEnabled(off, false);
         }
     }
+    /// `Sway`: throw and strike in the world, every frame of them, to see how the picture moves; the camera's direction is at the end of each line.
+    static void Sway() { sway = true; Deeds(Tackle.Lure); sway = false; }
+    static bool sway;
     static void Deeds(Tackle way) => Run(() =>
     {
         (Wide, High, Columns) = (640, 360, 7);
@@ -727,18 +747,30 @@ public static partial class HandsCheck
             {
                 before?.Invoke(i);
                 Step(Dt);
+                if (sway) cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); // Walker does this in play
                 var (body, rod) = (player.transform, angler.Rod);
                 lines.Append($"{(i + 1) * Dt:0.0000},{Of<float>(angler, "winding"):0.000}" + At(body.InverseTransformPoint(cam.transform.position)) + At(body.InverseTransformPoint(rod.position)) + At(body.InverseTransformDirection(rod.forward)) + At(body.InverseTransformPoint(angler.Tip)));
                 foreach (var p in parts) lines.Append(At(body.InverseTransformPoint(p[0].position)) + At(body.InverseTransformPoint(p[1].position)) + At(body.InverseTransformPoint(p[2].position)) + At(body.InverseTransformDirection(p[2].up)) + At(rod.InverseTransformPoint(p[2].position)));
-                lines.Append(At(rod.InverseTransformVector((parts[0][3].position + parts[0][4].position) / 2 - angler.Knob.position))).Append('\n');
+                lines.Append(At(rod.InverseTransformVector((parts[0][3].position + parts[0][4].position) / 2 - angler.Knob.position)) + At(body.InverseTransformDirection(cam.transform.forward))).Append('\n');
                 if (i % each == each - 1) { if (alone) Alone(); Seen(Eyes); }
             }
             File.WriteAllText($"{folder}/move-{what}-{name}.csv", lines.ToString());
             Sheet($"move-{what}-{name}");
         }
         Take(way); Step(2);
+        if (sway)
+        {
+            Columns = 8;
+            player.GetComponent<Walker>().Pitch = 8;
+            angler.Hold = true; Step(0.8f);
+            Film("sway-cast", 0.8f, i => angler.Hold = i < 3, 1);
+            Step(5);
+            Film("sway-strike", 0.8f, i => { if (i == 3) Hooked(1.2f, 9); angler.Hold = i == 3; }, 1);
+            (Wide, High, Columns) = (800, 600, 4);
+            return;
+        }
         Film("cast", 3.5f, i => { angler.Hold = i < 54; angler.Reel = i > 170; });
-        if (way == Tackle.Lure) { angler.Reel = true; Step(1); Film("wind", 1.4f); angler.Reel = false; }
+        if (way == Tackle.Lure) { angler.Reel = true; Step(1); Film("wind", 3.8f); angler.Reel = false; }
         Hooked(1.2f, 9); Step(1.5f);
         if (way == Tackle.Float) { angler.Reel = true; Step(1); Film("wind", 1.7f); angler.Reel = false; }
         Call(angler, "NewRig"); Step(1);

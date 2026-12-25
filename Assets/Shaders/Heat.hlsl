@@ -471,7 +471,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // side below cooks, a third of the way up when the game says turn (by the side's own cooked, so it climbs steadily while one waits).
     // The edge seen from above is partly the side below itself, where it curves under: there its own cooking counts (it showed as a silver strip).
     float downSide = step(0, -(p.x - (_Low.x + _High.x) * 0.5) * upOS.x);
-    float band = 0.55 * saturate(max(under.y, flank.y * downSide) / 0.75); // of the half height from the edge: by the turn the lower third and more
+    float band = 0.4 * saturate(max(under.y, flank.y * downSide) / 0.75); // of the half height from the edge: by the turn the lower third and more
     float ready = onStone * whole * (1 - finny) * step(0.02, band) * smoothstep(1 - band - 0.05, 1 - band + 0.03, abs(rise) + (mottle - 0.5) * 0.06);
     // Seen from above the edge is where the flank turns away from the sky: by the turn the outer third of the seen width (its normal under 0.975 of
     // straight up), climbing with the side below. By the bounds' rise alone no band showed at noon (the fins make the bounds tall).
@@ -489,7 +489,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // only at the very edge, and that line climbs with the side below's own doneness (raw nothing, a quarter a fifth of the height, half two
     // fifths, at the turn the middle). Three zones without a cut, its front frayed by the skin's own scales, small drops of fat standing at it.
     float hotDone = saturate(under.y);
-    float reachUp = min(1, 0.22 + 2 * (hotDone < 0.5 ? hotDone * 0.8 : 0.4 + (hotDone - 0.5) * 0.4)); // a little sooner than in truth, so that two seconds' looking sees it has begun
+    float reachUp = min(1, 0.15 + 0.7 * hotDone); // from both edges a third of the height by the turn (measured: by half it took the turn's flank to 0.65 of raw, not 0.75)
     float lead = reachUp * 0.5 - min(fromLow, 2 - fromLow) + (own - 1) * 0.06 + (mottle - 0.5) * 0.04; // from both edges, the near one too (from the lowest alone it was out of sight)
     float climb = whole * (1 - onStone) * (1 - finny) * step(0.02, hotDone) * smoothstep(-0.04, 0.05, lead) * (1 - smoothstep(0.3, 0.7, flank.y)); // on the seen flank while it is not yet cooked itself (over a cooked one it laid milk on the scan's gold)
     colour = lerp(colour, lerp(lum.xxx, skin, 0.45) * 1.05 + 0.025, climb * (1 - smoothstep(0.08, 0.28, lead)) * 0.85); // milky and dull, the newest
@@ -577,6 +577,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Near burnt (either side, by the smoke and the words at 1.25) the darkest of the four on the picture: the seen flank dries and darkens with the
     // heat coming through, half as light as done (measured on the pictures, raw 1, turn 0.75, done 0.45, near burnt 0.22).
     float nearBurnt = whole * (1 - shroom) * smoothstep(1.05, 1.35, max(_Left.z, _Right.z));
+    colour *= lerp(1, 0.75, whole * (1 - onStone) * (1 - eye) * smoothstep(0.6, 0.9, flank.y)); // done on the stick a shade darker (measured 0.51 of raw, asked 0.45)
     colour *= lerp(1, 0.25, nearBurnt * (1 - eye));
     surfaceData.baseColor = lerp(colour, lerp(charred, float3(0.26, 0.25, 0.24), ash), black);
     surfaceData.baseColor *= lerp(1, lerp(0.45, 1, smoothstep(0, 0.25, lift)), wall);

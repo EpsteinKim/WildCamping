@@ -55,7 +55,7 @@ public class Rods : Chore
         // The first one taken leaves the old rod on the back; after that the one in the hand goes to the rest.
         if (take < 0 || !angler.Change((Tackle)take, spare < 0 ? null : resting[had].transform, resting[take].transform, () =>
         {
-            if (spare < 0) { spare = had; Hint.Once("rods", "Q  손에 든 낚싯대와 등에 멘 낚싯대를 바꿉니다"); }
+            if (spare < 0) { spare = had; Hint.Once("rods", "들고 있던 낚싯대는 등에 멨습니다. Q를 누르면 언제든 바꿔 듭니다"); }
             Lay(take);
         })) return;
     }

@@ -30,9 +30,9 @@ public partial class Guide
 
     static string Whole(Bout.Act act) => act switch
     {
-        Bout.Act.Break => "줄이 운다! 오른쪽 버튼에서 손을 떼세요",
+        Bout.Act.Break => "줄이 운다! 곧 끊어지니 오른쪽 버튼에서 손을 떼세요",
         Bout.Act.Let => "달아난다! 오른쪽 버튼에서 손을 떼세요",
-        Bout.Act.Stay => "달아난다. 멈출 때까지 그대로 두세요",
+        Bout.Act.Stay => "달아난다. 멈출 때까지 감지 말고 기다리세요",
         Bout.Act.Again => "멈췄다. 지금 오른쪽 버튼을 누르고 감으세요",
         Bout.Act.Slack => "줄이 늘어져 있다! 바늘이 빠지기 전에 오른쪽 버튼을 누르고 감으세요",
         Bout.Act.Lift => "다 왔다. 오른쪽 버튼을 누르고 발밑까지 감으세요",
@@ -71,7 +71,7 @@ public partial class Guide
             float danger = sim.Fish == FishState.Hooked ? Mathf.Max(slack / FishingSim.SlackLimit, sim.Worn) : Mathf.InverseLerp(SnagLoad, sim.BreakingLoad, sim.Tension);
             Ink.Stroke(stroke, high / 260, Fade(Color.Lerp(Ink.White, Alarm, Mathf.Clamp01(danger * 2)), sign * (loose ? 1 : 0.8f)), loose ? high / 60 : 0);
             // The eyes are up here in a run, not on the line of words below: the one thing to do stands beside it, while that explains it.
-            if ((act switch { Bout.Act.None => null, Bout.Act.Let or Bout.Act.Break => "손을 떼세요", Bout.Act.Stay => "그대로 두세요", _ => "감으세요" }) is { } word && stroke.Count > 0)
+            if ((act switch { Bout.Act.None => Angler.Catches.Count == 0 && angler.Reel && sim.Fish == FishState.Hooked ? "계속 감으세요" : null, Bout.Act.Let or Bout.Act.Break => "손을 떼세요", Bout.Act.Stay => "감지 말고 기다리세요", _ => "감으세요" }) is { } word && stroke.Count > 0)
             {
                 float tall = high / 32, w = Ink.Wide(word, tall);
                 // Over the line that runs down to the water, under one that rises to a leap: never on it.
@@ -99,16 +99,21 @@ public partial class Guide
         {
             stroke.Clear();
             for (int i = 0; i <= 32; i++) stroke.Add(lit + high / 24 * new Vector2(Mathf.Cos(i * Mathf.PI / 16), Mathf.Sin(i * Mathf.PI / 16)));
-            Ink.Stroke(stroke, high / 500, Fade(Ink.White, 0.7f * Mathf.Clamp01((2.5f - fresh) * 2)));
+            float seen = Mathf.Clamp01((2.5f - fresh) * 2), room = Ink.LineWide(Dry, text);
+            Ink.Stroke(stroke, high / 500, Fade(Ink.White, 0.7f * seen));
+            // Without a name it was taken for the place to throw at next.
+            var name = lit - new Vector2(high / 24 + text * 0.7f + room / 2, 0);
+            Ink.Back(name, room, text * 1.6f, Ink.Behind * seen);
+            Ink.Line(Dry, name, text, Fade(Ink.White, seen), 0.5f);
         }
         bool other = angler.Way != Tackle.Float, now;
         Vector3 bite;
         if (other)
         {
             // The dry fly is struck a breath after it is gone, or it is pulled out of the open mouth.
-            if (Own >= Learnt || angler.Pursuit is not { State: ChaseState.Taken } fish || angler.Way == Tackle.Fly && fish.Since < Chase.Breath) return;
+            if (Own >= Learnt || angler.Pursuit is not { State: ChaseState.Taken } fish || angler.Way == Tackle.Fly && !angler.SoftTake && fish.Since < Chase.Breath) return;
             now = true;
-            bite = angler.Loop is { } fly ? fly.Points[Mathf.Max(0, fly.Indicator)] : sim.Line[0];
+            bite = angler.Loop is { } fly && !angler.SoftTake ? fly.Points[Mathf.Max(0, fly.Indicator)] : sim.Line[0];
         }
         else
         {
@@ -130,5 +135,6 @@ public partial class Guide
         Ink.Line(words, beside, text, now ? Ink.Warm : Ink.White, 0.5f);
     }
 
+    const string Dry = "깃털 파리";
     static readonly Color Alarm = new(1, 0.32f, 0.2f);
 }

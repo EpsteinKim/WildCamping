@@ -373,7 +373,7 @@ public partial class Angler : MonoBehaviour
         return Species.Bites(noon) ? "물이 조용하다. 날이 밝으면 나오겠지" : "물살이 얕다. 물빛이 짙고 물이 느린 웅덩이를 찾아 던지세요";
     }
 
-    const string Shallow = "너무 얕습니다. 오른쪽 버튼으로 끝까지 감고, 왼쪽 버튼을 더 오래 눌렀다 놓아 멀리 던지세요";
+    const string Shallow = "너무 얕습니다. 오른쪽 버튼을 누르고 줄을 끝까지 감은 뒤, 왼쪽 버튼을 더 오래 눌렀다 놓아 멀리 던지세요";
 
     void On(FishingEvent e)
     {
@@ -392,14 +392,14 @@ public partial class Angler : MonoBehaviour
                 deep = Species.Bites(spot);
                 // Where a shoal stands the next one is not long in coming.
                 wait = Catches.Count > 0 && Species.Of(Catches[^1].kind) is { shoals: true } && Catches[^1].where == Where() && Save.Clock() - Catches[^1].hours < 1 ? Random.Range(1f, 4f) : Random.Range(5f, 16f);
-                if (deep) { if (Sim.Ledger) Teach("ledger", "봉돌이 바닥에 닿았다. 낚싯대 끝이 톡톡 떨 때는 기다리고, 쑥 끌려가면 왼쪽 버튼으로 챕니다"); else Teach("float", "찌가 톡톡 흔들릴 때는 기다리고, 쑥 잠기거나 솟아 누우면 왼쪽 버튼으로 챕니다(대를 휙 들기)"); TeachSpate(); TeachPressure(f); }
+                if (deep) { if (Sim.Ledger) Teach("ledger", "봉돌이 바닥에 닿았다. 낚싯대 끝이 톡톡 떨 때는 기다리고, 쑥 끌려가면 왼쪽 버튼으로 챕니다"); else Teach("float", "찌가 톡톡 흔들릴 때는 기다리고, 쑥 잠기거나 떠올라 옆으로 누우면 왼쪽 버튼으로 챕니다(낚싯대를 휙 당기기)"); TeachSpate(); TeachPressure(f); }
                 else if (spot.waters == Waters.Stream) Say(Quiet(spot));
                 else if (spot.waters == 0) Say("따뜻한 물이라 물고기가 없다. 줄을 감아 들이고 호수나 개울에 던지세요");
                 else { Say(Shallow); wait = 60; }
                 break;
             case FishingEvent.Hooked:
                 if (Way == Tackle.Float && Lamplight.Edge(Sim.FloatPosition) > 0.5f) Hint.Once("lie-Lamp", "등불 빛의 가장자리에서 물었다. 빛에 모인 작은 것을 큰 물고기가 노립니다");
-                (taken, hookedAt) = (Where(), Sim.FishPosition); Hint.Over(); Teach(Hint.Told("hooked") ? "hooked 2" : "hooked", "걸렸다! 오른쪽 버튼을 눌러 감고, 세게 달아날 때는 손을 떼세요", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "걸렸다!"); break;
+                (taken, hookedAt) = (Where(), Sim.FishPosition); Hint.Over(); Teach(Hint.Told("hooked") ? "hooked 2" : "hooked", "걸렸다! 오른쪽 버튼을 누르고 감으세요. 달아나 줄이 풀려 나가면 손을 떼세요", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "걸렸다!"); break;
             case FishingEvent.Landed:
                 Brought();
                 CaughtKg = kg;
@@ -519,7 +519,7 @@ public partial class Angler : MonoBehaviour
         {
             bool near = lift > 0.7f && Bank(out bank);
             bool spared = Who.spared;
-            Hint.Offer(spared ? near ? "오른쪽 버튼  놓아주기" : "물에 발을 담그고 서면 놓아줄 수 있습니다" : near ? "왼쪽 버튼  챙기기        오른쪽 버튼  놓아주기" : mayRelease ? "왼쪽 버튼  챙기기.  물에 발을 담그고 서면 놓아줄 수도 있습니다" : "왼쪽 버튼  챙기기");
+            if (lift > 0.5f) Hint.Offer(spared ? near ? "오른쪽 버튼  놓아주기" : "물에 발을 담그고 서면 놓아줄 수 있습니다" : near ? "왼쪽 버튼  챙기기        오른쪽 버튼  놓아주기" : mayRelease ? "왼쪽 버튼  챙기기.  물에 발을 담그고 서면 오른쪽 버튼으로 놓아줄 수도 있습니다" : "왼쪽 버튼  챙기기");
             if (near && (letGo || spared && pressed)) Kneel();
             if (spared) pressed = false;
             // Kept before the hands have it, it waits for them: taken at once it came by itself, out of the net through the mesh.
@@ -531,7 +531,7 @@ public partial class Angler : MonoBehaviour
         // Told to one who stands at the water with the rod and does not know what to do with it.
         idle = ready && load <= 0 && (transform.position - stood).magnitude < 0.2f * dt && GroundAt(transform.position + transform.forward * 4) < Still(transform.position + transform.forward * 4) - 0.02f ? idle + dt : 0;
         // "The longer, the further" not at a brook, where a lure went over the water and up the far bank right after it.
-        if (idle > 3 && Way != Tackle.Fly) Hint.Once(Way == Tackle.Lure ? "cast lure" : "cast", float.IsNaN(Brook.Level(transform.position + transform.forward * 4)) ? "왼쪽 버튼: 누르고 있다 놓으면 던집니다. 오래 누를수록 멀리" : "왼쪽 버튼: 짧게 눌렀다 놓으면 웅덩이 안에 던집니다"); // the fly rod has its own
+        if (idle > 3 && Way != Tackle.Fly && Hint.Clear) Hint.Once(Way == Tackle.Lure ? "cast lure" : "cast", float.IsNaN(Brook.Level(transform.position + transform.forward * 4)) ? "왼쪽 버튼: 누르고 있다 놓으면 던집니다. 오래 누를수록 멀리" : "왼쪽 버튼: 짧게 눌렀다 놓으면 웅덩이 안에 던집니다"); // the fly rod has its own
         if (pressed && Sim.Fish == FishState.Landed) { keptOff = Eel ? fish.Neck.position - eye.TransformPoint(Hung) : fish.transform.position - Armful().at; if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg, kind); Pressure.Add(hookedAt, Save.Clock(), true); Cut(); keeping = KeepSeconds; if (Catches.Count > 1) Hint.Once("notebook", Notebook.Told); NewRig(); ready = false; held = true; load = -1; }
         else if (pressed && !ready && over == 0 && !Changing && (Way == Tackle.Float || Struck())) { bool twitch = Way == Tackle.Lure && Sim.Fish == FishState.None; Sim.Strike(); if (twitch && Sim.Fish == FishState.None) (flick, flickFor, flickOver) = (-420, 0.08f, 0.08f); else { struckAt = clock; var hookAt = eye.InverseTransformPoint(Sim.HookPosition); strikeSide = hookAt.x < -0.25f * Mathf.Abs(hookAt.z) ? 1 : -1; } } // a twitch of the lure rod only a short flick of the tip, some 12 degrees
         if (ready && Hold && load >= 0) load = Mathf.Min(load + dt, FullLoad);

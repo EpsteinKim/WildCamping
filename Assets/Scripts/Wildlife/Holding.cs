@@ -328,7 +328,7 @@ public class Holding : Creature
             ways[n].w = 1.2f * strong * looksLit;
             sides[n] = t.right * (w.eye && Vector3.Dot(t.right, w.eye.transform.position - t.position) < 0 ? -1 : 1);
             // In the sun its dark back and the shadow tell it, and a whole flash lay under the fly like a scrap of white paper: only a glint is left of it there.
-            sides[n++].w = Mathf.Exp(-Mathf.Pow(((w.Now - looks) % 0.9f - 0.3f) / 0.17f, 2)) * (1 - 0.9f * looksLit * Mathf.Clamp01(strong * 2));
+            sides[n++].w = Mathf.Exp(-Mathf.Pow(((w.Now - looks) % 0.9f - 0.3f) / 0.17f, 2)) * (0.5f - 0.4f * looksLit * Mathf.Clamp01(strong * 2)); // whole, from 7 m off in the evening, it was a grey scrap of paper beside the fly
         }
         else looks = -1;
         foreach (var g in groups)
@@ -522,7 +522,7 @@ public class Holding : Creature
                         var over = new Vector3(top.x, g.level, top.z);
                         if (g.level - top.y < 0.3f) w.Get<Rings>().Drop(over, dusk ? 1 : 0.6f, dusk ? 1 : 0.4f);
                         if (f.Seen) Glow.Note("먹는 고기", f.at, 0.4f, 3);
-                        if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Lore("nymphing", "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그 위쪽으로 던져, 눈앞을 지나가게 해 보세요");
+                        if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Lore("nymphing", "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그보다 상류 쪽으로 던져, 눈앞을 지나가게 해 보세요");
                     }
                 }
                 f.at = Vector3.MoveTowards(f.at, p, (f.taking > 0 ? 1.6f : 0.25f) * dt);

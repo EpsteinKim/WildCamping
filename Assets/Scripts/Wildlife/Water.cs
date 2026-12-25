@@ -80,7 +80,7 @@ public class Rings : Creature
             if (r.z < 0) continue;
             any = true;
             r.z += dt;
-            if (r.z > 1.1f + r.w * 1.1f) { r.z = -1; continue; }
+            if (r.z > 1 + r.w * 0.6f) { r.z = -1; continue; }
             var drift = Brook.Drift(new Vector3(r.x, runningLevel[i], r.y));
             r.x += drift.x * dt; r.y += drift.z * dt;
         }
@@ -137,7 +137,7 @@ public class Rings : Creature
             e.velocity = round * Quaternion.Euler(Random.Range(0, 42f), 0, 0) * Vector3.up * (Random.Range(0.7f, 2.3f) * lift);
             spray.Emit(e, 1);
         }
-        if (drops < 4 || !foam) return; // a drip or a wading step
+        if (drops < 4 || heft < 0.5f || !foam) return; // a drip, a wading step or a sip: two blots of foam were all one saw of a trout's take
         var white = new ParticleSystem.EmitParams();
         for (int i = 0; i < 1 + drops / 4; i++)
         {

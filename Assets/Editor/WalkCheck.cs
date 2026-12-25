@@ -849,21 +849,24 @@ public static partial class WalkCheck
     static bool pads;
     public static void NewLure() => New(Tackle.Lure, 2);
     public static void NewLureBare() => New(Tackle.Lure, 0);
-    /// Without the guide, what the water itself shows of a take: the fish under the fly, then a tenth, four tenths and nine tenths of a second after it. Tools/unity.sh WalkCheck.FlyTake "WALKED"; FlyTakeEve at a quarter to seven.
+    /// Without the guide, what the water itself shows of a take: a rise before the first cast, the fish under the fly, then a tenth and eight tenths of a second after it. Tools/unity.sh WalkCheck.FlyTake "WALKED"; FlyTakeEve at a quarter to seven.
     public static void FlyTake() => Takes(9);
     public static void FlyTakeEve() => Takes(18.6f);
     static void Takes(float hour) => New(Tackle.Fly, 0, hour, () =>
     {
+        var rises = life.Get<BrookRises>(); int had = rises.Shown;
+        Must(Until(() => rises.Shown > had, 30), "a trout rises before the first cast"); Play(1.8f); Shot("k0-rises");
+        Debug.Log($"WALK rose {had} times in the first 9 s, now {(rises.Last - player.transform.position).magnitude:0.0} m off at {cam.WorldToViewportPoint(rises.Last)}; standing in the brook: {string.Join(", ", life.Get<Holding>().groups.ConvertAll(g => $"{g.who.name} {(g.home - player.transform.position).magnitude:0.0} m off"))}");
         for (int i = 0; i < 9; i++)
         {
             Stroked(); Soon(0);
             if (!Until(() => angler.Pursuit?.State == ChaseState.Near, 12)) continue;
             Play(0.3f);
             var body = (Fish)Of(angler, "fish"); Debug.Log($"WALK the fish {(body.gameObject.activeInHierarchy ? "drawn" : "NOT drawn")} at {cam.WorldToViewportPoint(body.transform.position)}, {angler.Loop.Water[0] - body.transform.position.y:0.00} m deep, {string.Join(", ", body.GetComponentsInChildren<Renderer>().Select(r => $"{r.name} {r.enabled} {r.bounds.size.magnitude:0.00} m {r.sharedMaterial.shader.name} queue {r.sharedMaterial.renderQueue}"))}");
-            if (!File.Exists($"{folder}/k1-looks.jpg")) Shot("k1-looks"); if (!Until(() => angler.Pursuit?.State == ChaseState.Taken, 3)) continue;
+            Debug.Log($"WALK sun on it {Of(life.Get<Holding>(), "looksLit"):0.00}"); if (!File.Exists($"{folder}/k1-looks.jpg")) Shot("k1-looks"); if (!Until(() => angler.Pursuit?.State == ChaseState.Taken, 3)) continue;
             var at = angler.Loop.Fly; Debug.Log($"WALK taken {(at - player.transform.position).magnitude:0.0} m off at {cam.WorldToViewportPoint(at)}, soft {angler.SoftTake}, {angler.Pursuit.At}");
             if (angler.SoftTake) { Play(3); continue; }
-            Play(0.1f); Shot("k2-tenth"); Play(0.3f); Shot("k3-four");
+            Play(0.1f); Shot("k2-tenth"); Play(0.7f); Shot("k3-eight");
             break;
         }
     });

@@ -717,7 +717,7 @@ public static partial class HandsCheck
     static void Alone()
     {
         const int Apart = 31;
-        foreach (var root in Of<Arm[]>(hands, "arms").Select(a => a.transform).Append(angler.Rod).Append(angler.Caught))
+        foreach (var root in Of<Arm[]>(hands, "arms").Select(a => a.transform).Append(angler.Rod).Append(angler.Caught).Append(Of<Transform>(angler, "rigHook")))
             if (root) foreach (var r in root.GetComponentsInChildren<Renderer>(true)) if (r is not LineRenderer) r.gameObject.layer = Apart;
         cam.cullingMask = 1 << Apart;
         var hd = cam.GetComponent<HDAdditionalCameraData>();

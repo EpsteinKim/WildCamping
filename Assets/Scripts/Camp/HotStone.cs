@@ -56,9 +56,7 @@ public class HotStone : Chore
         public float high;         // of the places over the stone, as long as it is raw
         public int told;
         public Vector4 eaten;
-        public Mesh sagged;        // a whole fish's own copy, bent while it is held by the tail
-        public Vector3[] straight, bent;
-        public Vector3 droop, curl;
+        public FishBend bend;
         public float flank;        // a whole fish's half thickness, without its fins
     }
 
@@ -242,7 +240,7 @@ public class HotStone : Chore
         bool click = press.hold && !was;
         was = press.hold;
         if (act == Act.None && click && camper.HandsFree && Laid && Looked(out var at) && Under(at) is { Herb: false } piece) Work(Act.Turn, piece);
-        if (Laid && On.pieces.Count > 0 && Looked(out var seen)) camper.fire.Show(seen, eye.position, false, 2800, 0.3f); // what lies on it shows by night, golden and not wine red
+        if (Laid && On.pieces.Count > 0 && Looked(out var seen)) camper.fire.Show(seen, eye.position, false, 2600, 0.15f, true); // what lies on it shows by night: the narrow cone from above, as the stick's (from the cook's side it lit the ring's stones, and the fish was one with the slab)
         switch (act)
         {
             case Act.Lay: Lay(dt); break;
@@ -624,42 +622,18 @@ public class HotStone : Chore
         return mesh;
     }
 
-    /// Held by the tail, a cooked fish is not a board: its head droops about 10 degrees, most of it in the last third, towards the ground however the hand turns it. Heat.hlsl takes
-    /// the bend out again (_Bend) so that all it draws stays where it was. shortcut: the bones shown in the bites stay straight, a centimetre off at the head; bend them too if it shows.
-    void Sag(Shown s, Renderer fish, bool held, CookingSim sim)
+    /// A whole fish's form as it cooks (FishBend): held by the tail its head droops about 10 degrees; on the stone the skin below shrinks and
+    /// bows it, the tail's end lifting 5 cm and turning away from the cook, the head a little, so that its outline itself says it is time to
+    /// turn, from the seat and by night (a little more than life); near burnt it curls further and draws in a tenth.
+    void Sag(Shown s, Renderer fish, bool held, Platter.Piece p)
     {
-        var size = s.look.shape.bounds.size.z;
-        var droop = held ? Vector3.ProjectOnPlane(fish.transform.InverseTransformDirection(Vector3.down), Vector3.forward) * (0.043f * size) : Vector3.zero; // about 10 degrees at the head (4 read as a board)
-        // On the stone the skin below shrinks as it cooks and the tail lifts off and curls, 2 to 3 cm at its end by the turn: by night, when colour
-        // cannot tell, that is how one sees from the seat that it is time (it stays up once cooked).
-        float shrunk = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.4f, 0.75f, Mathf.Max(sim.Left.Cooked, sim.Right.Cooked)));
-        var curl = held ? Vector3.zero : Vector3.ProjectOnPlane(fish.transform.InverseTransformDirection(Vector3.up), Vector3.forward).normalized * (0.025f * shrunk / Mathf.Max(fish.transform.lossyScale.x, 1e-3f));
-        if ((droop - s.droop).sqrMagnitude + (curl - s.curl).sqrMagnitude > size * size * 1e-6f)
-        {
-            if (!s.sagged)
-            {
-                var lying = fish.GetComponent<MeshFilter>().sharedMesh;
-                s.sagged = Instantiate(lying);
-                s.straight = lying.vertices;
-                s.bent = new Vector3[s.straight.Length];
-                fish.GetComponent<MeshFilter>().sharedMesh = s.sagged;
-            }
-            float low = s.look.shape.bounds.min.z;
-            for (int v = 0; v < s.bent.Length; v++)
-            {
-                float t = Mathf.Clamp01((s.straight[v].z - low) / size), e = Mathf.Clamp01((t - 0.6f) / 0.4f), f = Mathf.Clamp01((0.2f - t) / 0.2f);
-                s.bent[v] = s.straight[v] + droop * (0.3f * t * t + 0.7f * e * e) + curl * (f * f); // Heat.hlsl Droop and Lift
-            }
-            s.sagged.SetVertices(s.bent);
-            s.sagged.RecalculateBounds();
-            (s.droop, s.curl) = (droop, curl);
-        }
-        if (s.droop == Vector3.zero && s.curl == Vector3.zero) return;
-        block.SetVector(BendId, s.droop);
-        block.SetVector(CurlId, s.curl);
-        fish.SetPropertyBlock(block);
+        s.bend ??= new FishBend();
+        float shrunk = FishBend.Shrunk(p.Sim), burning = FishBend.Burning(p.Down);
+        var toCook = Vector3.ProjectOnPlane(eye.position - fish.bounds.center, Vector3.up);
+        float droop = held ? 0.043f * s.look.shape.bounds.size.z * fish.transform.lossyScale.x : 0;
+        s.bend.Apply(fish, s.look.shape, block, droop, held ? 0 : 0.05f * shrunk + 0.02f * burning, held ? Vector3.zero : -toCook.normalized, held ? 0 : 0.012f * shrunk, 0.09f * burning); // aside away from the cook: from the seat lifting and turning then both move it up the picture (towards the cook they cancelled)
     }
-    static readonly int BendId = Shader.PropertyToID("_Bend"), CurlId = Shader.PropertyToID("_Curl");
+
 
     static Transform Body(string name, Mesh mesh, Material skin, bool soft = false)
     {
@@ -686,7 +660,7 @@ public class HotStone : Chore
             var fish = s.bodies[0].GetComponent<Renderer>();
             var steaks = p.whole ? null : SteaksOf(p);
             Camper.Paint(block, fish, p.Sim, p.whole ? s.look.shape.bounds : steaks[p.slot % 2 * 3].bounds, p.whole ? s.look.spine : steaks == whiteSteaks ? WhiteCut : Cut, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null);
-            if (p.whole) Sag(s, fish, p.held, p.Sim);
+            if (p.whole) Sag(s, fish, p.held, p);
             return;
         }
         if (p.food == Food.Mushroom)

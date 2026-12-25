@@ -81,6 +81,7 @@ public class Camper : MonoBehaviour
 
     readonly Queue<(float kg, string kind)> bag = new();
     CookingSim rested; // the next fish of the bag, when it was put down half roasted: it goes on from there
+    FishBend bend = new(); // the fish on the stick's form as it cooks
     OnStick roast;
     Chore[] chores = Array.Empty<Chore>();
     Pouch pouch;
@@ -427,6 +428,7 @@ public class Camper : MonoBehaviour
         foreach (var c in stick.GetComponentsInChildren<Collider>()) c.enabled = false;
         fish = new GameObject("Fish on the stick", typeof(MeshFilter), typeof(MeshRenderer)).transform;
         fish.GetComponent<MeshFilter>().sharedMesh = roast.shape;
+        bend = new FishBend(); // its own copy to bend as it cooks
         fish.GetComponent<MeshRenderer>().sharedMaterial = roast.skin;
         bones = new GameObject("Bones", typeof(MeshFilter), typeof(MeshRenderer)).transform;
         bones.SetParent(fish, false);
@@ -558,6 +560,12 @@ public class Camper : MonoBehaviour
         var middle = aim;
 
         Paint(block, fish.GetComponent<MeshRenderer>(), Cooking, box, roast.spine, eaten, bones.GetComponent<MeshRenderer>());
+        // As it cooks the skin below shrinks: the tail, which points at the fire, lifts and curls to the cook's side, near burnt further (FishBend).
+        {
+            var fishR = fish.GetComponent<MeshRenderer>();
+            float shrunk = FishBend.Shrunk(Cooking), burning = FishBend.Burning(downLeft ? Cooking.Left : Cooking.Right);
+            bend.Apply(fishR, roast.shape, block, 0, 0.04f * shrunk + 0.02f * burning, Vector3.ProjectOnPlane(eye.position - fishR.bounds.center, Vector3.up).normalized, 0.01f * shrunk, 0.09f * burning);
+        }
         Shader.SetGlobalVector(HeldId, cooking ? new Vector4(middle.x, middle.y, middle.z, length * 0.75f) : Vector4.zero); // the flames part round it (Flame.shader)
         heldShown = true;
         // A soft outline round it while it roasts, golden when the side down is done (and when it all is): the eye knows when without reading.

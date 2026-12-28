@@ -679,6 +679,44 @@ public static partial class WalkCheck
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
+    /// Is the fly, or the lure under the water, found inside the white circle: thrown some 6, 10 and 14 m out on the lake, towards the sun if it is up. Three pictures each. Tools/unity.sh WalkCheck.SeenFly "WALKED"; SeenFlyLate, SeenLure.
+    public static void SeenFly() => Seen(8.5f, 1);
+    public static void SeenFlyLate() => Seen(19.5f, 1);
+    public static void SeenLure() => Seen(9, 2);
+    static void Seen(float hour, int rod)
+    {
+        (W, H) = (2560, 1440);
+        Begin(hour); Known(); Keep("rod", "slept", "bait"); TakeRod(rod); Shore();
+        var awake = Object.FindAnyObjectByType<Wildlife>(); var from = player.transform.position; var ahead = player.transform.forward;
+        if (awake.Sunward is var sun && sun != Vector3.zero) for (int a = 0; a <= 60; a += 10) foreach (int s in new[] { -a, a }) // as near to the sun's road as the water lets one throw
+        {
+            var way = Quaternion.Euler(0, s, 0) * ahead; float Off(Vector3 w) => Vector3.Angle(Vector3.ProjectOnPlane(sun, Vector3.up), w);
+            bool wet = true; for (int m = 5; m < 18; m++) wet &= WaterLevel.Still(from + way * m) - ground.SampleHeight(from + way * m) - ground.transform.position.y > 0.4f;
+            if (wet && Off(way) < Off(player.transform.forward)) player.transform.rotation = Quaternion.LookRotation(way);
+        }
+        var out_ = player.transform.forward;
+        foreach (float far in new[] { 6f, 10f, 14f })
+        {
+            angler.TakeUp(Tackle.Float, true); angler.TakeUp(rod == 1 ? Tackle.Fly : Tackle.Lure, true);
+            Stand(from, from + out_ * far); Play(2); Soon(99);
+            float Off(Vector3 p) => Vector3.ProjectOnPlane(p - from, Vector3.up).magnitude;
+            if (rod == 1) Look(from + out_ * far + Vector3.up * 0.6f); // turned afterwards, the short line is lifted off by the tip
+            angler.Hold = true;
+            if (rod == 1)
+            {
+                Play(far < 8 ? 1.05f : 2.1f); angler.Hold = false; Play(0.1f);
+                if (far > 12) { Until(() => Beat == Stroke.Act.Again, 4); Play(0.3f); angler.Hold = true; Play(0.5f); Until(() => Beat == Stroke.Act.Loose, 4); Play(0.3f); angler.Hold = false; Play(0.1f); }
+                Until(() => !angler.Loop.Casting, 8); Play(1.2f);
+            }
+            else { Until(() => angler.Lands is { } at && Off(at) > far, 6); angler.Hold = false; Play(0.1f); Until(() => angler.InWater, 5); angler.Reel = true; Play(0.8f); }
+            var it = rod == 1 ? angler.Loop.Fly : angler.Sim.FloatPosition; if (rod != 1) { Look(it + Vector3.up * 0.8f); Play(0.02f); }
+            Shot($"{far:00}"); var v = cam.WorldToViewportPoint(rod == 1 ? angler.Loop.Fly : angler.Sim.FloatPosition);
+            Debug.Log($"WALK seen {far:0}: {Off(it):0.0} m off, {WaterLevel.Still(it) - it.y:0.00} under, at {v.x:0.000} {1 - v.y:0.000}; wet {angler.Loop?.Wet}");
+            angler.Reel = false;
+        }
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
     /// Why no trout takes the lure at the brook: casts into the ring of the first pool, wound in different ways, with a fish that comes at once and with the game's own waiting. What became of each fish, where. No pictures. Tools/unity.sh WalkCheck.LureWhy "WALKED".
     public static void LureWhy()
     {

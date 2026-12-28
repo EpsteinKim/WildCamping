@@ -112,7 +112,7 @@ public partial class Guide
         // Where the fly came down: a dot of yarn at the end of the line, which the eye has not seen fall. And the lure under the water, which nobody saw at all.
         bool spoon = angler.Way == Tackle.Lure && sunk > 0;
         float age = spoon ? sunk : fresh;
-        Vector3? out_ = spoon ? sim.HookPosition : angler.Way == Tackle.Fly && !angler.Nymph && (fresh < 2.5f || Floats) ? angler.Loop?.Fly : null;
+        Vector3? out_ = spoon ? sim.FloatPosition : angler.Way == Tackle.Fly && !angler.Nymph && (fresh < 2.5f || Floats) ? angler.Loop?.Fly : null;
         if (out_ is { } end && Own < Learnt && sim.Fish == FishState.None && angler.Pursuit is not { State: ChaseState.Taken } && OnScreen(end, wide, high) is { } lit)
         {
             stroke.Clear();

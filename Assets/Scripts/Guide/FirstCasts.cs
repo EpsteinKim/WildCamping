@@ -51,6 +51,7 @@ public partial class Guide
         if (taken && !taking) explained = Hint.Explaining; // the first of its kind has words of its own
         // Missed or struck, what the take said is over; it came back after the news and spoke of a fish long gone.
         if (!taken && taking) { Hint.Drop("덜컥!"); Hint.Drop("파리를 삼켰다"); Hint.Drop("털뭉치가 멈칫"); Hint.Drop("약한 입질"); }
+        if (taken != taking) wait = 0; // the corner says it at once, not a quarter of a second later
         taking = taken;
         bool stuck = on && angler.Sim is { Stuck: true, LineBroken: false };
         if (!stuck && snagged) { Hint.Drop("무언가에 걸렸다"); Hint.Drop("물풀에 걸렸다"); Hint.Drop("바닥에 걸렸다"); }

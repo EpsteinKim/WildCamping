@@ -22,6 +22,7 @@ public static class Goals
         public int spares; // lures in the pocket
         public string match; // the box's fly like the insects over the water, while another is tied on
         public bool nymph; // the sinking fly on its line
+        public bool took; // a fish has the lure in its mouth: the button that twitched it strikes now
         public bool soft; // a fish has the fly and only plucks at it: no waiting then
         public bool aboard, rowing, over, moored; // one sits in the boat; with the oars in the hands; over water where fish bite; on its anchor
         public int lamp; // the lantern: 0 in the camp, 1 in the hand, 2 set down at the water
@@ -54,8 +55,9 @@ public static class Goals
         1 => s.soft ? "약한 입질: 바로 왼쪽 버튼을 눌러 채기" : s.nymph ? "저절로 흐르게 두다가, 물에 뜬 털뭉치가 멈칫하면 바로 왼쪽 버튼을 눌러 채기" : "저절로 흐르게 두다가, 물이 튀며 파리가 사라지면 '하나' 하고 왼쪽 버튼을 눌러 채기",
         2 when s.stuck && s.weed => "오른쪽 버튼을 누른 채 꾸준히 감아 물풀 뜯어내기",
         2 when s.stuck => "감지 말고, 왼쪽 버튼으로 톡톡 털어 빼기",
-        2 when s.brook => "오른쪽 버튼으로 감으면서 왼쪽 버튼을 톡톡 누르다가, 덜컥 당겨지면 바로 왼쪽 버튼을 눌러 채기", // the quick fish of running water strike at a darting thing; wound without it, not one took it (WalkCheck.LureWhy)
-        2 => "오른쪽 버튼을 누르고 감다가, 낚싯대가 덜컥 당겨지면 바로 왼쪽 버튼을 눌러 채기",
+        2 when s.took => "지금! 왼쪽 버튼을 눌러 채기", // said beforehand too, one button had two meanings in one line (the reader of 2026-12-28)
+        2 when s.brook => "오른쪽 버튼으로 감으면서 왼쪽 버튼을 톡톡 눌러 루어 튕기기", // the quick fish of running water strike at a darting thing; wound without it, not one took it (WalkCheck.LureWhy)
+        2 => "오른쪽 버튼을 누르고 감아 루어를 헤엄치게 하기",
         _ => "찌가 톡톡 흔들리면 기다리고, 쑥 잠기면 왼쪽 버튼으로 채기(낚싯대를 휙 당기기)",
     };
 

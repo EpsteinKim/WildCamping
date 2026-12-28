@@ -419,6 +419,18 @@ public partial class Angler
                 return new[] { copy };
             }
             (glints, flanks) = (Own("spoon", spoon), Own("minnow", minnowLure));
+            // White hair tied round the tail hook, as on many a real lure: the fish strike at it, and through brown water it is what the angler sees.
+            // Without it the brass in the guide's circle could not be told from the stones (notebook's reader, 2026-12-28).
+            hairLook = Paint(whiteSkin, HairColour, 0.25f);
+            hairLook.SetFloat("_EmissiveExposureWeight", 0);
+            hairs = new[] { spoon, minnowLure }.Select(l =>
+            {
+                var hair = Shape(PrimitiveType.Cylinder, hairLook, l, Vector3.zero, Vector3.one, -90); // its tips to the tail
+                hair.GetComponent<MeshFilter>().sharedMesh = tuft ??= Tuft();
+                hair.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                return hair;
+            }).ToArray();
+            Hair(1, 1);
             looks["cord"] = netCord = cordSkin ? Paint(cordSkin, NetCordDry, 0.15f) : Paint(whiteSkin, NetCordDry, 0.15f); // green-grey nylon, dark when wet
             looks["netrim"] = netRim = Paint(whiteSkin, new Color(0.62f, 0.63f, 0.62f), 0.55f, 0.9f); // bare aluminium; the rod's own skin is drawn after the water (MirrorBuilder), and what of the hoop is under it was gone
             net = Piece("net", new GameObject("Landing net").transform, looks).parent;
@@ -767,7 +779,7 @@ public partial class Angler
             bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 6;
             Did?.Invoke(TackleSound.Take, lure.position);
             if (jigging) Hint.Say("툭! 왼쪽 버튼으로 채세요"); // jigged, the take comes on the fall: a tick through the rod
-            else Teach("lure-take", "덜컥! 왼쪽 버튼으로 채세요"); // the cue itself: what to do was told while it sank, the window is only 1.3 s
+            else Teach("lure-take", "덜컥! 왼쪽 버튼으로 채세요"); // the cue itself: the same words stand at the rod's tip and in the corner, the window is only 1.3 s
             return;
         }
         var at = cast.Fly;
@@ -1366,14 +1378,14 @@ public partial class Angler
         fly.SetPositionAndRotation(taken ? chase.At + (Nymph ? Vector3.zero : Vector3.down * 0.08f) : cast.Fly + Vector3.up * 0.003f, Quaternion.Slerp(fly.rotation, rest, 14 * dt));
         // Up to ten times its size far out: at 14 m and seven times the dry fly was a dark speck that took looking for (Logs/tackle-edit/01-rods-baitseye).
         fly.localScale = Vector3.one * (taken && !Nymph ? 1 : Mathf.Clamp(far / 1.4f, 1, 10));
-        // On the water the post is never under some 7 by 8 pixels, larger than life far out as the rule allows: at 8.7 m by dusk it was a speck
+        // On the water the post is never under some 12 by 15 pixels, larger than life far out as the rule allows: at 8.7 m by dusk it was a speck
         // of four that could not be found in two seconds (notebook, 2026-12-25). Grown from its foot, which stays in the fly.
         if (posts != null)
             foreach (var post in posts)
             {
                 float s = post.parent.lossyScale.x, on = cast.Wet && !cast.Casting && !taken ? 1 : 0;
                 // By night a third larger still: at 14 m under the full moon it was a small orange speck, found only just (shore, NightCheck.FullFly).
-                float dark = Mathf.Lerp(1.35f, 1, day), wide = Mathf.Max(1, on * 7 * dark * pixel * far / (0.0028f * s)), tall = Mathf.Max(1, on * 8 * dark * pixel * far / (0.0066f * s));
+                float dark = Mathf.Lerp(1.35f, 1, day), wide = Mathf.Max(1, on * 12 * dark * pixel * far / (0.0028f * s)), tall = Mathf.Max(1, on * 15 * dark * pixel * far / (0.0066f * s));
                 post.localScale = new Vector3(0.0028f * wide, 0.0033f * tall, 0.0028f * wide);
                 post.localPosition = new Vector3(0, 0.0022f + 0.0033f * tall, 0.001f);
             }
@@ -1548,8 +1560,8 @@ public partial class Angler
         if (Wooden) { Teach("minnow", "나무 루어는 물에 뜹니다. 오른쪽 버튼으로 감으면 헤엄쳐 내려가고, 멈추면 떠오릅니다"); return; }
         // The second cast on: the ways of working it, once the first has taught the reel and the strike.
         if (++lureCasts > 1 && !Rower.Under) Hint.Once("retrieve ways", "오른쪽 버튼을 꾹 또는 끊어 누르며 감고, 감으며 왼쪽 버튼으로 톡톡 튕겨 보세요");
-        else if (waterAt - GroundAt(Sim.FloatPosition) < 1.5f) Teach("lure-shallow", InStream ? "가라앉기 전에 바로 오른쪽 버튼으로 감으면서, 왼쪽 버튼으로 톡톡 튕기세요. 덜컥하면 왼쪽 버튼으로 챕니다" : "물이 얕으니 가라앉기 전에 오른쪽 버튼으로 바로 감으세요. 덜컥하면 왼쪽 버튼으로 챕니다");
-        else Teach("lure-sink", "잠깐 가라앉힌 뒤 오른쪽 버튼으로 감으세요. 덜컥하면 왼쪽 버튼으로 챕니다");
+        else if (waterAt - GroundAt(Sim.FloatPosition) < 1.5f) Teach("lure-shallow", InStream ? "가라앉기 전에 바로 오른쪽 버튼으로 감으면서, 왼쪽 버튼으로 톡톡 튕기세요" : "물이 얕으니 가라앉기 전에 오른쪽 버튼으로 바로 감으세요");
+        else Teach("lure-sink", "잠깐 가라앉힌 뒤 오른쪽 버튼으로 감으세요");
     }
 
     void Work(Vector3 at, float dt)
@@ -1628,12 +1640,29 @@ public partial class Angler
         if (splashed && !held && GroundAt(at) < waterAt - 0.1f && at.y > waterAt - 0.035f * seen && at.y < waterAt + 0.05f) drawn.y = waterAt - 0.035f * seen;
         lure.SetPositionAndRotation(drawn - lureTurn * LureRing * seen, lureTurn);
         lure.localScale = Vector3.one * seen;
+        // As the fly's post: never under some 12 by 24 pixels where it swims, larger than life far out.
+        float dot = splashed && !held ? Pixel(Lens) * away / seen : 0;
+        Hair(Mathf.Max(1, dot * 12 / HairWide), Mathf.Max(1, dot * 24 / HairLong));
         Glint(drawn, dt, held);
         Wake(at, dt, held);
         if (!held && !Kneeling) ShowChase(dt);
     }
 
     Material[] glints = new Material[0], flanks = new Material[0];
+    const float HairWide = 0.009f, HairLong = 0.02f;
+    static readonly Color HairColour = new(0.95f, 0.93f, 0.87f);
+    Material hairLook;
+    Transform[] hairs; // on the tail hooks of the spoon and the minnow
+    /// Grown from its root, which stays at the hook.
+    void Hair(float wide, float tall)
+    {
+        if (hairs == null) return;
+        for (int i = 0; i < hairs.Length; i++)
+        {
+            hairs[i].localScale = new Vector3(HairWide * wide, HairLong / 2 * tall, HairWide * wide); // the mesh is 2 long and 1 wide
+            hairs[i].localPosition = new Vector3(0, 0, (i == 0 ? -0.032f : -0.038f) - HairLong / 2 * tall);
+        }
+    }
     Material wingLook; // the dry fly's pale wing, which gives back the sky's light by day (Glow)
     Material postLook; // the dry fly's post of bright yarn, standing up out of the film (Glow)
     static readonly Color PostColour = new(1, 0.62f, 0.42f); // hi-vis salmon, as real parachute posts are: white is lost in the glare of the water

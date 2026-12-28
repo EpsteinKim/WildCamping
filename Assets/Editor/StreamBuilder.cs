@@ -886,7 +886,14 @@ public static class StreamBuilder
             Clear(c, c + across);
             Clear(c, c + 1, c + across, c + across + 1);
         }
-        for (int c = 0; c < lift.Length; c++) s.points[c] += Vector3.up * lift[c];
+        for (int c = 0; c < lift.Length; c++)
+        {
+            var p = s.points[c] + Vector3.up * lift[c];
+            // Where it thins out it sinks into the turf: its last pebbles lay above the grass as white flakes.
+            float land = Y(new Vector2(p.x, p.z)) - 0.04f;
+            if (p.y > land && p.y < land + 0.45f) p.y = Mathf.Lerp(p.y, land, Ease(0.35f, 0.9f, s.colours[c].g));
+            s.points[c] = p;
+        }
         s.Weave(0, rows, across);
         return s;
 
@@ -1273,13 +1280,16 @@ public static class StreamBuilder
         var put = new List<(int kind, Matrix4x4 at, float level, Vector2 spot, float soaked, int coarser)>(); // soaked: metres above the water that are wet; coarser: 1 for what others hide the most of
         var feet = Object.FindAnyObjectByType<GroundCover>().trodden.Select(c => ((Vector2)c + Vector2.one / 2) / 2).ToArray();
         var bits = new System.Random(9);
+        var trees = root.Cast<Transform>().Where(c => c.name is "Bank alder" or "Young fir").ToArray();
+        var leaning = new List<(Vector2 at, Vector2 down, float reach, float level)>(); // large ones whose foot shows on the side the bank falls to
         // `above`: how far its top stands out of the water. It lies on the bed all the same, and is made large enough for that. `more`: further still, without the current knowing: the fish lie where they lay.
         void Stone(Vector2 p, float size, float level, float sunk = 0.5f, float above = 0, float most = 1.5f, float more = 0)
         {
             // On the shoulder above the fall a block would stand against the sky like a cone.
             if (Brook.Local(p).y < 2 && Brook.Local(p).y > -34) (size, sunk) = (Mathf.Min(size, 0.4f), 0.6f);
             bool bank = FromWater(p) > 0.9f;
-            bool land = !Brook.Bed(p, out float y) || bank;
+            bool ashore = bank || size > 0.6f && above == 0 && FromWater(p) > 0.2f, land = !Brook.Bed(p, out float y) || ashore; // a large one at the water's very edge hung over the bank too
+            var asked = p; // there the current knows it
             if (land) y = Y(p);
             int kind = rng.Next(13);
             if (size > 0.8f && pointed.Contains(kind)) kind = tables[size > 1.1f ? 0 : 1]; // they stand like pyramids
@@ -1300,13 +1310,39 @@ public static class StreamBuilder
                 // On a slope it lies as the slope does, on its broad side and a third or more in the ground: upright, a large one touched it at one point like an egg.
                 float reach = 0, low = float.MaxValue, high_ = float.MinValue;
                 foreach (var v in mesh.vertices) { var at = m.MultiplyPoint3x4(v); (low, high_, reach) = (Mathf.Min(low, at.y), Mathf.Max(high_, at.y), Mathf.Max(reach, 0.8f * drawn * new Vector2(at.x, at.z).magnitude)); }
-                var up = new Vector3(Y(p - Vector2.right * reach) - Y(p + Vector2.right * reach), 2 * reach, Y(p - Vector2.up * reach) - Y(p + Vector2.up * reach)).normalized;
-                foreach (var side in new[] { Vector2.right, Vector2.up }) y = Mathf.Min(y, (Y(p - side * reach) + Y(p + side * reach)) / 2); // on a ridge as deep as its ends need
+                Vector3 up;
+                float hangs;
+                for (int back = 0; ; back++)
+                {
+                    y = Y(p);
+                    up = new Vector3(Y(p - Vector2.right * reach) - Y(p + Vector2.right * reach), 2 * reach, Y(p - Vector2.up * reach) - Y(p + Vector2.up * reach)).normalized;
+                    foreach (var side in new[] { Vector2.right, Vector2.up }) y = Mathf.Min(y, (Y(p - side * reach) + Y(p + side * reach)) / 2); // on a ridge as deep as its ends need
+                    // Over the edge of a bank the ground falls away faster than that slope: there its underside hung in the air. A large one lies further back.
+                    var tilt = Quaternion.FromToRotation(Vector3.up, up);
+                    float deep = low + Mathf.Lerp(0.35f, 0.6f, sunk) * (high_ - low);
+                    hangs = size <= 0.6f ? 0 : mesh.vertices.Select(v => m.MultiplyPoint3x4(v)).Where(at => at.y < deep).Max(at => { var v = tilt * (at - Vector3.up * deep) * drawn; return y + v.y - Y(p + new Vector2(v.x, v.z)); }); // what should be under the ground
+                    var behind = p + (p - Beside(p).at).normalized * 0.15f;
+                    if (size <= 0.6f || !ashore || back == 8 || hangs < 0.12f * drawn * (high_ - low) || feet.Any(f => (f - behind).magnitude < size * 0.6f + 0.2f)) break;
+                    p = behind;
+                }
                 turn = Quaternion.FromToRotation(Vector3.up, up) * turn;
-                lies = new Vector3(p.x, y, p.y) - up * (drawn * (low + Mathf.Lerp(0.35f, 0.6f, sunk) * (high_ - low)));
+                lies = new Vector3(p.x, y, p.y) - up * (drawn * (low + Mathf.Lerp(0.35f, 0.6f, sunk) * (high_ - low)) + (size > 0.6f ? Mathf.Clamp(hangs, 0, 0.25f * drawn * (high_ - low)) : 0));
+                if (size > 0.6f && hangs > 0.08f) leaning.Add((p, new Vector2(up.x, up.z).normalized, reach, level));
+                // No tree stands in a boulder: it moves out behind it, away from the brook.
+                if (size > 0.6f)
+                    foreach (var tree in trees)
+                    {
+                        if (tree == null) continue;
+                        var stem = new Vector2(tree.position.x, tree.position.z);
+                        if ((stem - p).magnitude > reach + 0.2f) continue;
+                        var away = (stem - Beside(stem).at).normalized;
+                        while ((stem - p).magnitude <= reach + 0.2f) stem += away * 0.1f;
+                        if (feet.Any(f => (f - stem).magnitude < 0.8f)) Object.DestroyImmediate(tree.gameObject);
+                        else tree.position = new Vector3(stem.x, Y(stem) - 0.1f, stem.y);
+                    }
             }
             put.Add((kind, Matrix4x4.TRS(lies, turn, new Vector3(drawn, drawn * flat, drawn)), level, p, 0.28f, 0));
-            if (!bank) stones.Add((p, size * 0.75f, high));
+            if (!bank) stones.Add((asked, size * 0.75f, high));
             // What broke off it lies at its foot, half in the ground.
             else if (size > 0.6f) for (int i = 0; i < 3; i++) Stone(p + (Vector2)(Quaternion.Euler(0, 0, (float)bits.NextDouble() * 360) * Vector2.right) * size * (0.55f + 0.3f * (float)bits.NextDouble()), 0.1f + 0.16f * (float)bits.NextDouble(), level, 0.5f);
         }
@@ -1597,7 +1633,15 @@ public static class StreamBuilder
             });
             Debug.Log($"STREAM {crests.Count} rows with a way up beside them, {gone} boulders taken out of it");
         }
-        Debug.Log($"STREAM {cobbles} cobbles along the water");
+        // Small ones have come to rest against the foot of the large.
+        rng = new System.Random(71);
+        foreach (var (at, down, reach, level) in leaning)
+            for (int i = 0; i < 6; i++)
+            {
+                var p = at + (Vector2)(Quaternion.Euler(0, 0, R(-85, 85)) * down) * (reach * R(1, 1.3f));
+                if (FromWater(p) > 0.3f && !ways.Any(w => (w.at - p).magnitude < 0.9f)) Stone(p, R(0.12f, 0.42f), level, 0.5f);
+            }
+        Debug.Log($"STREAM {cobbles} cobbles along the water, {leaning.Count} boulders on the edge of a bank");
         Debug.Log($"STREAM {Brook.Down.Count(k => k.step > 0)} steps, {Brook.Down.Where(k => k.step > 0).Min(k => k.step):0.00} to {Brook.Down.Max(k => k.step):0.00} m, held by {put.Count - sills} stones, {put.Skip(sills).Sum(s => shapes[s.kind][Detail(s.at, 0)].mesh.triangles.Length / 3)} triangles near; a stone has {shapes.Average(s => s[1].mesh.triangles.Length / 3):0} or {shapes.Average(s => s[2].mesh.triangles.Length / 3):0}");
         rng = before;
         Debug.Log($"STREAM stones in the riffles {put.Count - riffles} ({put.Skip(riffles).Count(s => s.at.lossyScale.x >= Little && s.coarser == 0)} cast shadows far off, {put.Skip(riffles).Sum(s => shapes[s.kind][Detail(s.at, 0)].mesh.triangles.Length / 3)} triangles near), all {put.Count}; riffles at {string.Join(" ", Brook.Down.Where((k, i) => i > 20 && k.fan < 0.5f && Riffle(k) >= 0.3f && Riffle(Brook.Down[i - 1]) < 0.3f).Select(k => k.s.ToString("0")))} m");

@@ -31,6 +31,7 @@ public class GoalTests
         Assert.That(Goals.Next(s).keys, Does.Contain("기다리고"));
         s.shallow = true;
         Assert.That(Goals.Next(s).keys, Does.Contain("얕아"));
+        s.shallow = false;
         (s.fish, s.kinds, s.bag) = (1, 1, true);
         Assert.That(Next(s), Is.EqualTo("log"));
         s.bare = true;
@@ -208,7 +209,15 @@ public class GoalTests
     {
         string Keys(Goals.Now s) => Goals.Next(s).keys;
         Assert.That(Goals.Next(new Goals.Now { way = 2 }).words, Does.Contain("루어"));
-        Assert.That(Keys(new Goals.Now { cast = true, afloat = true, way = 2 }), Does.Contain("감다가"));
+        foreach (bool running in new[] { false, true })
+        {
+            var lure = new Goals.Now { cast = true, afloat = true, way = 2, brook = running };
+            Assert.That(Keys(lure), Does.Contain("감").And.Not.Contain("채기"), "one button, one meaning at a time");
+            lure.shallow = true;
+            Assert.That(Keys(lure), Does.Contain("얕아"), "as the line of words says");
+            lure.took = true;
+            Assert.That(Keys(lure), Does.Contain("채기").And.Not.Contain("톡톡"));
+        }
         Assert.That(Keys(new Goals.Now { fish = 1, ate = true, bait = true, rod = true, brook = true, afloat = true, way = 2, stuck = true }), Does.StartWith("감지 말고"), "as the line of words says");
         Assert.That(Keys(new Goals.Now { fish = 1, ate = true, bait = true, rod = true, afloat = true, way = 2, stuck = true, weed = true }), Does.StartWith("오른쪽 버튼"), "weed is torn out by winding");
         Assert.That(Keys(new Goals.Now { fish = 1, ate = true, bait = true, rod = true, brook = true, afloat = true, way = 2 }), Does.Contain("톡톡"), "the brook's trout take a darting lure only");

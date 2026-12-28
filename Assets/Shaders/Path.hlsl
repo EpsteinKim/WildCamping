@@ -29,7 +29,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         blades = smoothstep(0.2, 0.8, SAMPLE_TEXTURE2D_GRAD(_GrassM, STONE_SAMPLER, mul(turned, bent.xz) / 2.4, mul(turned, dx.xz) / 2.4, mul(turned, dy.xz) / 2.4).b);
     }
     float waves = ((Cloud(p.xz / 5.3).r - 0.5) * 0.7 + (Cloud(p.zx / 1.7).b - 0.5) * 0.8 * saturate(1.6 - input.color.r * 1.6)) * saturate(input.color.r * 4), trod = input.color.r + waves * (1 - 0.6 * meadow), tall = lerp(lerp(saturate(earth * 2.2), stones.mask.b, gravel), blades, meadow); // its wide bays and islands were torn paper in the short turf
-    float rim = trod * 1.5 - 0.35 - tall * 0.5; // towards the rim only the gaps between stones and tufts are left of it
+    float rim = trod * 1.5 - 0.35 - tall * lerp(0.5, 0.15, smoothstep(600, 800, p.y)); // by the tarn it has no gaps; towards the rim only the gaps between stones and tufts are left of it
     // Under firs feet push the needles aside: they lie heaped along both rims and thin out into the wood's own.
     float fir = input.color.a * (1 - gravel);
     Look needles = (Look)0;
@@ -62,7 +62,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float foot = input.color.a * (1 - gravel) * (smoothstep(0.38, 0.55, trod) * smoothstep(0.8, 0.6, trod) - 0.5 * smoothstep(0.5, 0.3, trod)); // the rim's inner foot lies in its own shade, its crest catches the sky: so the hollow is seen under cloud too
     fir *= 1 - middle;
     // Over gravel feet press the stones flat and bring up the fines, a paler, smoother, sandy strip; what is too large to tread in lies pushed aside along it, with shade between. As a darker strip it was hardly seen.
-    float fill = smoothstep(0.1, -0.1, stones.mask.b - (0.2 + lerp(0.7, 0.55, smoothstep(600, 800, p.y)) * trod));
+    float fill = smoothstep(0.1, -0.1, stones.mask.b - (0.2 + lerp(0.7, 1, smoothstep(600, 800, p.y)) * trod));
     Look grit = Flat(_PebbleD, _PebbleN, _PebbleM, 0.8, 0, p, sx, sy);
     grit.colour = lerp(grit.colour, Grey(grit.colour) * float3(0.52, 0.5, 0.47), scree) * 0.75;
     // High up feet have worn the lichen off and crushed what they press flat: there it is the paler line. Snow is trodden grey, with grit in it.
@@ -72,7 +72,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     worn = lerp(lerp(worn, fines, fill * (1 - height)), worn * 0.55, (1 - height) * (1 - fill) * smoothstep(0.62, 0.35, trod) * smoothstep(0.6, 0.25, stones.mask.b));
     // Up there it is grit and dust of the brown rock it lies on, with every splinter to be seen: blended into one grey it was cement.
     float3 dust = lerp(Grey(grit.colour), 0.1, 0.4) * (0.5 + 1.1 * grit.mask.b) * lerp(2.1, 2.7, Cloud(p.xz / 5.3).b) * lerp(1.5, 1, ByDay()) * float3(1.08, 0.98, 0.86); // paler by lamp, which shows no more of it than its brightness
-    worn = lerp(worn, lerp(stones.colour * float3(1, 0.93, 0.82), dust, smoothstep(0.1, -0.1, stones.mask.b - (0.1 + 0.4 * trod))), height);
+    worn = lerp(worn, lerp(stones.colour * float3(1, 0.93, 0.82), dust, smoothstep(0.1, -0.1, stones.mask.b - (0.1 + 0.95 * trod))), height); // only the largest stones look out of it: with all of them it was one more patch of rubble
+    worn *= lerp(1, float3(1.05, 0.96, 0.82) * lerp(1.6, 1.1, _LightNet * (1 - _Overcast)), height); // paler where no sun shows it; brown as the rubble: neutral, it was a brook of slate under cloud
     worn = lerp(worn, float3(0.4, 0.41, 0.43) * (0.6 + 0.6 * grit.mask.b), input.color.b * smoothstep(0.75, 0.45, stones.mask.b));
     float3 slope = lerp(stones.slope, grit.slope * 0.7, fill);
     surfaceData.baseColor = lerp(soil, worn, gravel);

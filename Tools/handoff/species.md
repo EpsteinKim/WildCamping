@@ -368,3 +368,11 @@ To know:
 - `settle` at .5 for all kinds halves the line of the char's mouth: only the crucian has it.
 - BodyBuilder.Keep now saves `_still` and `_bones`; before, a LandingCheck run changed them in memory only.
 - LandingCheck.Heads (list Logs/landing/art-head.txt): heads with the sun from three sides. LandingCheck runs FoamLane now.
+
+### 2026-12-28, second half: gloss, carp's mouth, whitish patch
+- White field on the back in the sun: the waves of the film (FishSkin.hlsl) bent only what the sky mirrors, not the sun. `_Ripple` .9 bends the skin's normal too; with `_NormalScale` 2.4, `_SmoothnessRemapMax` 1.06, `_Glints` .12 the sun breaks up by scales (BodyBuilder, all but eel and catfish). Under cloud and at dusk not duller.
+- The crucian's scan has no scales on the shoulder: drawn like tiles by `shingled` in make_fish.py, relief and a thin dark edge; `_NormalScale` 1.6 there.
+- Carp's mouth: the scan's lips are rolled in, cut as they were their edge ran in steps, and `fleshy` pushed the lining out over the lower lip and through the chin. Lips ironed before the cut (6 rounds, more takes their fullness), pushed straight outwards at the edge, lining left alone. Look at a mouth with the lining coloured by ring before guessing.
+- Trying values: LandingCheck.Gloss and GlossGrey, one picture a line of Logs/landing/gloss.txt (`name _Property=value ...`), kinds in art-gloss.txt.
+- The whitish patch at the water's edge was the foam strip not being run in LandingCheck: gone in the poses of 271 and 272 (306, 307). Closed.
+- `_still` and `_bones` are only written by a roast run (LandingCheck.RoastA or RoastB) or the world build: after baking run one, then commit.

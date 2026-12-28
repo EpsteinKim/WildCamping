@@ -42,8 +42,8 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8550559726411742009}
   serializedVersion: 3
-  m_LocalReferencePoint: {x: -0.0021170378, y: 0.010192335, z: -0.5042925}
-  m_Size: 1.6396005
+  m_LocalReferencePoint: {x: -0.0021170378, y: 0.010107249, z: -0.50537395}
+  m_Size: 1.6361144
   m_FadeMode: 0
   m_AnimateCrossFading: 0
   m_LastLODIsBillboard: 0
@@ -76,7 +76,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Fish
   lengthAtKg: 0.43
   kind: carp
-  lip: {x: 0.043027434, y: 0.008020924, z: -0.04933089}
+  lip: {x: 0.042289387, y: 0.007931887, z: -0.049114697}
   belly: {x: 0.070429556, y: -0.13200177, z: 0.09632233}
   tail: {x: 0.024291031, y: -0.049536567, z: 0.05776208}
   loin: {x: 0.037991043, y: -0.06943954, z: 0.06937782}
@@ -97,8 +97,8 @@ MonoBehaviour:
   - 0.045853086
   - 0.042500593
   - 0.04409703
-  - 0.04297175
-  - 0.043436226
+  - 0.042959474
+  - 0.042926528
   - 0.037963312
   - 0.039930433
   - 0.047651798
@@ -352,7 +352,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -3092529386530702818, guid: 453df87d58c8b4ec48530478bdd9626a, type: 3}
       propertyPath: m_AABB.m_Extent.y
-      value: 0.80053514
+      value: 0.79903173
       objectReference: {fileID: 0}
     - target: {fileID: -3092529386530702818, guid: 453df87d58c8b4ec48530478bdd9626a, type: 3}
       propertyPath: m_AABB.m_Extent.z
@@ -376,7 +376,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 403696918441502450, guid: 453df87d58c8b4ec48530478bdd9626a, type: 3}
       propertyPath: m_AABB.m_Extent.y
-      value: 0.80077803
+      value: 0.7987482
       objectReference: {fileID: 0}
     - target: {fileID: 403696918441502450, guid: 453df87d58c8b4ec48530478bdd9626a, type: 3}
       propertyPath: m_AABB.m_Extent.z
@@ -404,7 +404,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6097403452539026718, guid: 453df87d58c8b4ec48530478bdd9626a, type: 3}
       propertyPath: m_AABB.m_Extent.y
-      value: 0.7970365
+      value: 0.7953662
       objectReference: {fileID: 0}
     - target: {fileID: 6097403452539026718, guid: 453df87d58c8b4ec48530478bdd9626a, type: 3}
       propertyPath: m_AABB.m_Extent.z

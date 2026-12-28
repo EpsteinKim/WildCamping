@@ -230,6 +230,7 @@ Material:
     - _ReceivesSSR: 1
     - _ReceivesSSRTransparent: 0
     - _RefractionModel: 0
+    - _Ripple: 0
     - _Sheen: 0
     - _Shut: 1
     - _Smoothness: 0.5

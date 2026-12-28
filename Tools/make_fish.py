@@ -928,6 +928,15 @@ def grain(c, normal, p, shape, skin, gone, wide=40, back=.225):
         at = tuple(at.T); g[at] = mix(g[at], got, w); normal = normal.copy(); normal[at] = mix(normal[at], bent, w)
     return np.where(skin[..., None], g, 1), normal
 
+def shingled(p, shape, long=.025, round_=26):
+    """How high each point stands under scales that lie like tiles, the one before over the one behind: `long` apart along the body, `round_` rows round it. And how near it lies to the free edge of its scale."""
+    y, tall = p[..., 1] / long, np.array(p); tall[..., 0] *= 3; a = (about(p, shape) + about(tall, shape)) / (4 * np.pi) * round_  # by the bare angle the rows of a high body were squeezed together on the flank
+    h, edge, free = np.zeros(y.shape, np.float32), np.zeros(y.shape, np.float32), np.ones(y.shape, bool)
+    for k in (-2, -1, 0, 1):
+        i = np.floor(y) + k; u = y - i; b = a - .5 * (i % 2); w = b - np.round(b); d = np.hypot(u / 1.45, w / .62); here = free & (d < 1) & (u > -.9)
+        h[here] = (.0012 * u / 1.45 - .0007 * (w / .62) ** 2)[here]; edge[here] = ramp(d, .82, 1)[here]; free &= ~here
+    return h, edge
+
 def slope(h, p):
     """The normal, in the space of the picture, of a skin that stands up by h."""
     n = np.zeros(p.shape, np.float32); n[..., 2] = 1
@@ -984,10 +993,16 @@ def gape(lods, name, shape):
     def throat(p): q = p.copy(); q[:, 0] *= .5; q[:, 1] = corner + .022; q[:, 2] = line(q[:, 1]); return q
     def bulge(side, q, r):
         y = q[:, 1]; room = np.interp(y, cs, hi) - line(y) if side > 0 else line(y) - np.interp(y, cs, lo); out_ = np.zeros(q.shape)
-        out_[:, 2] = side * (.42 if side > 0 else .30) * np.maximum(room, .002) * np.sqrt(np.clip(1 - (q[:, 0] / np.interp(y, cs, wide)) ** 2, 0, 1)) * math.sin(math.pi * min(r * 1.25, 1)) * (1 if side > 0 else 1 - .85 * np.exp(-(q[:, 0] / np.interp(y, cs, wide) / .42) ** 2)); return out_  # the tongue fills the middle: without it one saw out at the other side
+        out_[:, 2] = side * (.42 if side > 0 else .30) * np.maximum(room, .002) * np.sqrt(np.clip(1 - (q[:, 0] / np.interp(y, cs, wide)) ** 2, 0, 1)) * math.sin(math.pi * min(r * 1.25, 1)) * (1 if side > 0 else 1 - .85 * np.exp(-(q[:, 0] / np.interp(y, cs, wide) / .42) ** 2)); out_[:, 0] = -q[:, 0] * .4 * min(r * 4, 1) * (name == 'carp'); return out_  # the tongue fills the middle: without it one saw out at the other side
     for k, o in enumerate(lods):
+        if name == 'carp':  # the scan's lips are rolled in on themselves: cut as they were, their edge ran up and down in steps and shone below the upper lip like teeth
+            bm = bmesh.new(); bm.from_mesh(o.data); was = np.array([v.co[:] for v in bm.verts]); how = (1 - ramp(np.abs(up(was)), .002, .010)) * (1 - ramp(was[:, 1], corner - .004, corner + .006)); near = how > 0; body = {v for f in bm.faces if not f.material_index for v in f.verts}
+            for _ in range(6): bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if near[v.index] and v in body and not v.is_boundary], factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+            for v in bm.verts: v.co = was[v.index] + (np.array(v.co) - was[v.index]) * how[v.index]
+            bm.to_mesh(o.data); bm.free(); o.data.update()
         got = slit(o, up, lambda p: p[:, 1] < corner, (0, 0, 1), throat, bulge, GULLET, ((.10, .25, .55), (.2,), ())[k]) if k < 2 and name != 'smelt' else None; v = coords(o); y = v[:, 1]
         h, side, deep = got if got is not None else (up(v), np.zeros(len(v)), np.zeros(len(v))); t = ramp(y, corner - .014, corner + .002); skin = np.where((h < 0) | (side < 0), 1 - t + t * ramp(-h, 0, .024), 0)  # the corner itself stays with the skull
+        LINED[o.name] = np.flatnonzero(deep > 0)
         SEWN[o.name] = set(np.flatnonzero((side != 0) | (deep > 0)).tolist())
         JAWED[o.name] = (1 - ramp(y, .075, .115)) * np.where(deep > 0, (side < 0) * (1 - deep ** 2), skin * (side <= 0))
 
@@ -997,7 +1012,7 @@ GAPE = {'smelt': (.044, ((0, .029), (.012, .025), (.022, .021), (.032, .016), (.
         'lenok': (.070, ((0, -.007), (.007, -.012), (.0195, -.0185), (.035, -.0245), (.049, -.0285), (.062, -.034), (.075, -.041))),
         'char': (.085, ((0, .0345), (.0025, .033), (.009, .0305), (.019, .0225), (.030, .016), (.040, .011), (.050, .0075), (.060, .001), (.070, -.0045), (.080, -.010), (.090, -.015))),
         'mandarin': (.100, ((0, -.002), (.007, -.004), (.010, -.0075), (.020, -.0115), (.030, -.0155), (.040, -.0195), (.050, -.0235), (.060, -.029), (.070, -.034), (.080, -.038), (.090, -.0425), (.100, -.047), (.110, -.051)))}
-JAWED, SEWN = {}, {}  # how far each point goes with the jaw; those on the lips and inside the mouth, which stay folded
+JAWED, SEWN, LINED = {}, {}, {}  # how far each point goes with the jaw; those on the lips and inside the mouth, which stay folded
 
 def rig(lods, name, p, whiskers={}):
     """Skull, jaw and a chain of BONES bones back to the tail."""
@@ -1054,7 +1069,9 @@ def fleshy(lods, name, shape):
     """A carp's blunt nose over thick lips; the scan's ran out into a cone over a slit."""
     for o in lods:
         v = coords(o); n = np.zeros(len(v) * 3, np.float32); o.data.vertices.foreach_get('normal', n); y = v[:, 1]; up = v[:, 2] - lipline(name, shape, y)
-        v = v + n.reshape(-1, 3) * (.0036 * np.exp(-((up - .001) / .0060) ** 2) * (1 - ramp(y, .034, .052)))[:, None]
+        way = v - (0, .040, 0); way[:, 2] = 0; way /= np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-6); near_ = np.exp(-(up / .004) ** 2)[:, None]; n = n.reshape(-1, 3) * (1 - near_) + way * near_  # at the edge straight outwards: along the skin's own slope the edge went up and down
+        n[LINED[o.name]] = 0  # the inside of the mouth looks the other way: thickened too, it stood out over the lower lip
+        v = v + n * (.0036 * np.exp(-((up - .001) / .0060) ** 2) * (1 - ramp(y, .034, .052)))[:, None]
         v[:, 2] += .0040 * np.exp(-((y - .026) / .024) ** 2) * ramp(up, .006, .030); v[:, 1] += .0050 * (1 - ramp(y, 0, .040)) * np.exp(-((up - .009) / .010) ** 2); put(o, v); settle(o)
 
 def shovel(lods, a, eyes):
@@ -1199,6 +1216,9 @@ for name in args[2:] or FISH:
     if name in ('masu', 'trout', 'taimen', 'lenok', 'smelt'): silver = silver * (.3 + .7 * ramp(v, .10, .36))  # a white belly: as metal it was grey as the stones below it
     film = skin * ramp(v, .52, .74) * ramp(at[..., 1], .14, .22) * (name not in ('eel', 'catfish', 'smelt')); flat_ = blur(normal, skin[..., None].astype(np.float32), 16)  # water stands over the scales of the back: a broad sheen, not one from every rim
     normal = mix(normal, flat_, film * .3)
+    if name == 'crucian':  # its scan has scales on the flank only, the shoulder was wet blotches: the sun stood on it as crumpled foil
+        w_ = skin * ramp(v, .28, .46) * ramp(at[..., 1], .218, .236) * (1 - ramp(at[..., 1], .60, .78)); h_, edge_ = shingled(at, shape); normal = normal.copy()
+        normal[..., :2] = .5 + (normal[..., :2] - .5) * (1 - .6 * w_)[..., None] + (slope(h_, at)[..., :2] * .5) * w_[..., None]; c = c * (1 - .15 * edge_ * w_)[..., None]
     if name == 'mandarin': normal = mix(normal, flat_, skin * (1 - ramp(v, .18, .42)) * .85)  # its belly was a crust
     low.data.materials.clear()
     for n in (name, name + '_fins'): low.data.materials.append(bpy.data.materials.get(n) or bpy.data.materials.new(n))  # light shines through the fins

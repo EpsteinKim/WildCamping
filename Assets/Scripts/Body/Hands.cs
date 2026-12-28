@@ -21,7 +21,7 @@ public class Hands : MonoBehaviour
     Job job;
     Tackle gripped;
     bool fromButt;
-    float crossed = 1, lowered, inAir, neckThick, turnedOver, slack, bow, raised, raisedSpeed, finger, idle, step, strain, fought, hauled;
+    float crossed = 1, lowered, inAir, neckThick, turnedOver, slack, bow, raised, raisedSpeed, finger, idle, step, strain, fought, hauled, asked, under = 16; // under: degrees the palm is turned under the grip
     readonly HandPose[] freed = { new(), new() }; // how each hand last held something, from the eye and turned with the body
     readonly float[] since = { 1, 1 };            // 0 to 1: it has let go and sinks to the hip
     readonly HandHold[] last = new HandHold[2];
@@ -144,6 +144,9 @@ public class Hands : MonoBehaviour
         // Both casts in the motion capture (CMU 79_35) agree: both hands stay on the rod while it swings through, stops and sinks, a second and more; then one goes to wind.
         if (want != job && (crossed >= 1 || job is Job.Rest or Job.Held)) { from.Set(now); fromButt = job == Job.Butt; crossed = want == Job.Fit && angler.FitUp && crossed >= 1 && job is Job.Free or Job.Rest ? 1 : 0; job = want; } // called back on its way down, it turns round at once; both below the view, it need not go over
 
+        // Slowly, as a grip settles: turned with every stroke, the skin slid 2 mm a frame on the cork.
+        bool fly = gripped == Tackle.Fly;
+        under = Mathf.MoveTowards(under, Mathf.Lerp(fly ? 45 : 32, fly ? 8 : 0, Mathf.InverseLerp(0.2f, 0.85f, rod.forward.y)), 35 * dt);
         Grip(rod, holding);
         // A heavier pull closes the fist.
         float squeeze = Mathf.Clamp01(angler.Sim.Tension / 12) * 3;
@@ -976,7 +979,8 @@ public class Hands : MonoBehaviour
         else if (camper && (camper.Held[0] != null || camper.Held[1] != null)) pose.Elbow = HandShape.Above(camper.ground.SampleHeight(pose.Elbow) + camper.ground.transform.position.y + 0.08f, shoulder, pose.Wrist, pose.Elbow); // picking things up: the sleeve was cut in two by the ground
         // However the arm had to come, no wrist bends further than this: the elbow gives, and the shoulder, which nobody sees, goes with it.
         Vector3 straight = pose.Rotation * Vector3.back, lower = pose.Elbow - pose.Wrist;
-        float bends = side > 0 && angler.Way == Tackle.Fly && (wrist || placed && angler.FlyRest > 0.5f) ? 34 : side > 0 && placed ? 47 : Mathf.Lerp(Bends, 45, brace) - 3 * load + 10 * Works(53); // the rod pointed down in the resting hand: nothing pulls at the wrist
+        float bends = side > 0 && (brace > 0 || angler.Way == Tackle.Fly && (wrist || placed && angler.FlyRest > 0.5f)) ? Mathf.Lerp(Bends, 32, angler.Way == Tackle.Fly ? 1 : brace) + 6 * Works(53) : side > 0 && placed ? 47 : Bends; // the rod pointed down in the resting hand: nothing pulls at the wrist
+        if (side > 0) asked = Vector3.Angle(straight, lower);
         if (Vector3.Angle(straight, lower) > bends)
         {
             var upper = pose.Shoulder - pose.Elbow;
@@ -993,13 +997,12 @@ public class Hands : MonoBehaviour
         rolled[i] = Quaternion.Inverse(ahead) * off.normalized;
     }
 
-    /// The rod hand on its rod. The round cork of a fly rod lets the palm turn over as the rod comes down level, the forearm then from the right, and back behind the rod
-    /// as it goes up for a stroke: with the palm always at the side, the wrist was bent 47 degrees and the elbow over the hand.
+    /// The rod hand on its rod. Round the cork the palm turns under as the rod comes down level, the forearm then from the right along the butt, and back behind the rod
+    /// as it goes up: with the palm always at the side a level rod wanted the elbow over the hand or the wrist bent 45 degrees.
     void Grip(Transform on, HandPose to)
     {
         Place(onRod, on, to);
-        if (gripped != Tackle.Fly) return;
-        var over = Quaternion.AngleAxis(-Mathf.Lerp(45, 8, Mathf.InverseLerp(0.2f, 0.85f, on.forward.y)), on.forward);
+        var over = Quaternion.AngleAxis(-under, on.forward);
         (to.Wrist, to.Rotation) = (on.position + over * (to.Wrist - on.position), over * to.Rotation);
     }
 

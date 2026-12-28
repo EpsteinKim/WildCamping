@@ -144,7 +144,7 @@ public static class StreamBuilder
                     continue;
                 }
                 // Its points are a metre apart: the last one above a lip lies as low as the pool below, or the ground came out in front of the fall. Not so on the bank: there it was a ditch behind the gravel, which stood before it as a roof with a sharp edge.
-                bool banks = beyond > 0.1f;
+                bool banks = beyond > 0.9f; // nearer it made the edge of the water shallower, and fewer places bit
                 float bed = Enumerable.Range(-1, Mathf.Abs(off) < k.half + 0.5f ? 4 : 3).Min(n => Gravel(Brook.Down, Mathf.Clamp(at + n * (banks ? 0.5f : 1.5f), 0, Brook.Down.Length - 1.001f), off, p)) - (banks ? 0.07f : 0.15f), ends = (bed - ground.transform.position.y) / data.size.y;
                 if (banks || h[z, x] > ends) (h[z, x], lowered) = (ends, lowered + 1);
             }

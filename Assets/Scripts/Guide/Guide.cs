@@ -330,7 +330,7 @@ public partial class Guide : MonoBehaviour
         bool cast = (angler.LineOut || angler.Way == Tackle.Fly && dry < 2.5f && !flying) && (angler.Way != Tackle.Fly || angler.Loop is { } loop && loop.Out > FlyLine.Least + 0.8f);
         return new Goals.Now
         {
-            fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, way = (int)angler.Way, lost = angler.Way == Tackle.Lure && angler.Bare, spares = angler.Spares, nymph = angler.Nymph, match = match, soft = angler.SoftTake, took = angler.Way == Tackle.Lure && angler.Pursuit is { State: ChaseState.Taken }, cast = kept.cast |= cast && (angler.Way == Tackle.Fly || angler.InWater), afloat = cast && !angler.Aground && home <= 1 && !spoilt, shallow = angler.TooShallow || cast && angler.Thin, marked = Throwing, stuck = angler.Sim is { Stuck: true, LineBroken: false }, weed = angler.SnagInWeed, casts = midcast, post = Learning && !there && !midcast, /* thrown from elsewhere: "walk to your place" stood over "let go now" */ away = away = !Rower.Under && !atBrook && Inland(), dry = angler.Aground, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
+            fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, way = (int)angler.Way, lost = angler.Way == Tackle.Lure && angler.Bare, spares = angler.Spares, nymph = angler.Nymph, match = match, soft = angler.SoftTake, took = angler.Way == Tackle.Lure && angler.Pursuit is { State: ChaseState.Taken } || angler.Sim?.Fish is FishState.Nibbling or FishState.Taking, cast = kept.cast |= cast && (angler.Way == Tackle.Fly || angler.InWater), afloat = cast && !angler.Aground && home <= 1 && !spoilt, shallow = angler.TooShallow || cast && angler.Thin, marked = Throwing, stuck = angler.Sim is { Stuck: true, LineBroken: false }, weed = angler.SnagInWeed, casts = midcast, post = Learning && !there && !midcast, /* thrown from elsewhere: "walk to your place" stood over "let go now" */ away = away = !Rower.Under && !atBrook && Inland(), dry = angler.Aground, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
             ate = kept.ate, bait = kept.bait |= thrown && !cast && (all.Count > caught || soaked > Patience) || angler.Way != Tackle.Float && cast, baited = Baited, empty = angler.Way == Tackle.Float && angler.Bait == Angler.None && (thrown || kept.bait), rain = Weather.Now.Rain > 0.1f, worm = pouch && (pouch.Has(Food.Worm) || pouch.Has(Food.Caddis) || pouch.Has(Food.Hopper) || pouch.Has(Food.Scrap)), slept = kept.slept,
             rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under && cast, aboard = Rower.Under, rowing = Rower.Under && Rower.Under.Stowed < 1, moored = Rower.Under && Rower.Under.Sim.Anchor != null, over = Rower.Under && Over(Rower.Under.Sim.At), lamp = lantern && lantern.Busy ? 1 : Lamplight.Set ? 2 : 0, night = Day.Hour is > 19.5f or < 4.5f, brook = far < 25 || post != null, riffle = far >= 25 && post == null && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6, camp = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 40 * 40, slung = rods && rods.Slung > 0, floats = rods && rods.Slung == 0,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
@@ -370,6 +370,7 @@ public partial class Guide : MonoBehaviour
         {
             if (Where(name) is { } at) New(as_ ?? name, at, goal, false);
         }
+        angler.Brookward = goal.key == "stream" && Goals.ToBrook(now);
         if (Level == 0) return;
         // On the bank the mark moves out to where to throw. On the first evening the sun and its glitter stood straight before whoever came from the tent, and there one looked for the float; fish are 34 degrees to the left.
         if (Learning && !there) New(Post, post.Value.stand, true, false);
@@ -377,7 +378,7 @@ public partial class Guide : MonoBehaviour
         else Add(goal.where, goal.where == Goals.Ground ? now.ground : null, true);
         if (kept.marked) New("표시", On(new Vector2(kept.x, kept.z)), false, true);
         // Sent to the brook with the line still out, one who had never been there saw no way to it: the marks rest while a line is in the water.
-        sent = now.afloat && now.shallow && now.way == 1 && !now.brook;
+        sent = now.afloat && (angler.Brookward || now.shallow && now.way == 1 && !now.brook);
         if (sent) Hear(Goals.Stream);
         if (called != null && calledAge < 25) Add(called);
         if (Level < 2) return;

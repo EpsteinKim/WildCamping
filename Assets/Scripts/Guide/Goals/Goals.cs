@@ -22,7 +22,7 @@ public static class Goals
         public int spares; // lures in the pocket
         public string match; // the box's fly like the insects over the water, while another is tied on
         public bool nymph; // the sinking fly on its line
-        public bool took; // a fish has the lure in its mouth: the button that twitched it strikes now
+        public bool took; // a fish has the lure in its mouth, or is at the float: the strike comes before all else
         public bool soft; // a fish has the fly and only plucks at it: no waiting then
         public bool aboard, rowing, over, moored; // one sits in the boat; with the oars in the hands; over water where fish bite; on its anchor
         public int lamp; // the lantern: 0 in the camp, 1 in the hand, 2 set down at the water
@@ -49,6 +49,8 @@ public static class Goals
         : "왼쪽 버튼을 누르고 있다가, 하늘색 고리가 먼 물에 닿으면 놓아 던지기";
     /// Before the cast: nobody throws from the tent. The key was named 18 m from the water, and whoever pressed it there had the float on the grass and was told to watch it.
     static string Out(Now s) => s.dry ? "물에 닿지 않았다. 오른쪽 버튼으로 끝까지 감고, " + (s.away ? "물가까지 걸어가 던지기" : "물을 보고 다시 던지기") : s.away ? "W  앞으로 걷기   물가에 닿으면 던지기" : null;
+    /// Away from the brook, on foot, whatever the rod: the fish of the task is not to be had here.
+    public static bool ToBrook(Now s) => !s.brook && !s.riffle && !s.aboard;
     static string Thin(Now s) => "여기는 얕아 물지 않는다. 오른쪽 버튼을 누르고 줄을 끝까지 감은 뒤, " + (s.way == 1 ? "개울의 깊은 웅덩이로 가기" : (s.marked ? "'던질 곳'까지 " : "") + "더 멀리 던지기"); // the fly line reaches no deep water from the lake's shore
     // The line of words said "too shallow" while the corner said to let it drift (the reader of 2026-12-28).
     static string Fish(Now s) => s.shallow && !s.brook && !s.took && !s.soft && !s.stuck ? Thin(s) : s.way switch
@@ -82,7 +84,7 @@ public static class Goals
         // Found, threaded, thrown here, and a fish on it or a good while without one, or a lure or a fly thrown instead (Guide): with the worm in the pouch it was ticked off, and one was sent to the brook before it had been on the hook.
         ("bait", Bait, _ => true, s => s.bait, s => s.baited ? s.afloat ? "미끼를 단 찌 지켜보기" : "미끼를 단 찌를 물에 던지기" : s.worm ? "주머니의 미끼를 바늘에 꿰기" : "돌이나 나무토막을 들춰 미끼 찾기", s => s.baited ? s.afloat ? Fish(s) : Throw(s) : s.worm ? s.way != 0 ? "찌낚싯대를 들고   Tab  주머니에서 미끼 고르기" : s.afloat ? "오른쪽 버튼  찌 감아 들이기   Tab  주머니에서 미끼 고르기" : "Tab  주머니에서 미끼 고르기" : "호숫가 길의 썩은 나무토막이나 개울의 납작한 돌을 보고 E"),
         ("rod", Rest, s => s.stream == 0, s => s.rod, _ => "받침에서 개울에 가져갈 새 낚싯대 들기", _ => "루어(가짜 물고기)나 플라이(깃털 파리) 낚싯대를 보고 E"),
-        ("stream", Stream, _ => true, s => s.stream > 0, _ => "개울에서 물고기 낚기", s => s.afloat ? Fish(s) : s.brook ? (s.post || s.marked || s.casts || s.way == 1 && s.match != null ? "" : "웅덩이의 하류 쪽 끝에 서서, 상류 쪽으로 ") + Throw(s) + (s.way == 2 && s.floats && !s.post ? "   Q  찌낚싯대로 바꾸기" : "") : s.riffle ? "물을 거슬러 깊은 웅덩이까지 올라가기" : "돌탑이 선 길을 따라 걷기   Shift  달리기"),
+        ("stream", Stream, _ => true, s => s.stream > 0, _ => "개울에서 물고기 낚기", s => s.afloat ? ToBrook(s) && !s.took && !s.soft && !s.stuck ? "여기는 호수다. 먼저 오른쪽 버튼을 누르고 줄을 끝까지 감은 뒤, 개울로 걸어가기" : Fish(s) : s.brook ? (s.post || s.marked || s.casts || s.way == 1 && s.match != null ? "" : "웅덩이의 하류 쪽 끝에 서서, 상류 쪽으로 ") + Throw(s) + (s.way == 2 && s.floats && !s.post ? "   Q  찌낚싯대로 바꾸기" : "") : s.riffle ? "물을 거슬러 깊은 웅덩이까지 올라가기" : "돌탑이 선 길을 따라 걷기   Shift  달리기"),
         ("boat", Boat, _ => true, s => s.boat, _ => "배를 타고 섬 쪽으로 나가기", _ => "배를 보고 E,  W S  노 젓기   A D  돌기"),
         ("kinds", Ground, _ => true, s => s.kinds >= Kinds, s => $"새 물고기 찾기  {s.kinds} / {Kinds}", s => $"오늘은 {s.ground}에 모인다   M  지도 보기"),
         ("ground", Ground, _ => true, _ => false, s => $"오늘 물고기는 {s.ground}에 모인다", _ => "M  지도 보기"),

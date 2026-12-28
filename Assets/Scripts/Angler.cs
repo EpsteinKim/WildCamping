@@ -373,7 +373,9 @@ public partial class Angler : MonoBehaviour
         return Species.Bites(noon) ? "물이 조용하다. 날이 밝으면 나오겠지" : "물살이 얕다. 물빛이 짙고 물이 느린 웅덩이를 찾아 던지세요";
     }
 
-    const string Shallow = "너무 얕습니다. 오른쪽 버튼을 누르고 줄을 끝까지 감은 뒤, 왼쪽 버튼을 더 오래 눌렀다 놓아 멀리 던지세요";
+    /// Set by the guide: the task is at the brook and one stands at the lake. Then nothing says to throw farther here.
+    public bool Brookward { get; set; }
+    string Shallow => Brookward ? ShallowFly : "너무 얕습니다. 오른쪽 버튼을 누르고 줄을 끝까지 감은 뒤, 왼쪽 버튼을 더 오래 눌렀다 놓아 멀리 던지세요";
 
     void On(FishingEvent e)
     {

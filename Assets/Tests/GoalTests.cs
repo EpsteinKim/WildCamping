@@ -79,6 +79,22 @@ public class GoalTests
     }
 
     [Test]
+    public void WithTheBrookToFishEveryRodAtTheLakeIsWoundInAndSentThere()
+    {
+        foreach (int way in new[] { 0, 1, 2 })
+            foreach (bool shallow in new[] { false, true })
+            {
+                var s = new Goals.Now { fish = 1, ate = true, bait = true, rod = true, afloat = true, shallow = shallow, way = way };
+                Assert.That(Next(s), Is.EqualTo("stream"));
+                Assert.That(Goals.Next(s).keys, Does.Contain("감은 뒤, 개울로").And.Not.Contain("던지기"));
+                s.took = true;
+                Assert.That(Goals.Next(s).keys, Does.Not.Contain("개울로"), "a fish at the hook is struck first");
+                (s.took, s.brook, s.shallow) = (false, true, false);
+                Assert.That(Goals.Next(s).keys, Does.Not.Contain("호수"));
+            }
+    }
+
+    [Test]
     public void TheNightGoesBeforeWhatIsStillNewAndIsOnlyAskedForOnce()
     {
         var s = new Goals.Now { fish = 1, night = true };

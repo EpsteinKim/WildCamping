@@ -992,17 +992,25 @@ public static partial class HandsCheck
         }
     });
     /// Four hands enlarged from the player's own eye, to lie beside photographs: the spinning grip, the hand at the crank, the fly grip, the hand on the line.
+    static void OwnGrey() { alone = true; OwnEye(); alone = false; } // the same on plain grey, with the fly line
     static void OwnEye()
     {
         (Wide, High, Columns) = (760, 428, 4);
         rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        void Hand(int side) { var at = Of<Arm[]>(hands, "arms")[side].GetComponentsInChildren<Transform>(true).First(t => t.name == "middle_1").position; Shot(cam.transform.position, at, 24); }
+        void Hand(int side) { var at = Of<Arm[]>(hands, "arms")[side].GetComponentsInChildren<Transform>(true).First(t => t.name == "middle_1").position; if (alone) { Alone(); foreach (var line in new[] { "loose", "looseOn" }) Of<LineRenderer>(angler, line).gameObject.layer = 31; } Shot(cam.transform.position, at, 24); }
         Run(() =>
         {
             Take(Tackle.Lure); Step(1.5f); angler.Hold = true; Step(0.8f); angler.Hold = false; Step(3);
             Hooked(1, 9, 0, 10); angler.Reel = true; Step(2);
-            for (int i = 0; i < 2; i++) { Hand(1); Hand(0); Step(0.35f); }
+            for (int i = 0; i < 2; i++) { Debug.Log("KNOB skin lure " + KnobGap()); Hand(1); Hand(0); Step(0.35f); }
             Sheet("own-eye-spin");
+        });
+        Run(() =>
+        {
+            Take(Tackle.Float); Step(1.5f); angler.Hold = true; Step(0.8f); angler.Hold = false; Step(3);
+            Hooked(1, 9, 0, 10); angler.Reel = true; Step(2);
+            for (int i = 0; i < 2; i++) { Debug.Log("KNOB skin float " + KnobGap()); Hand(1); Hand(0); Step(0.35f); }
+            Sheet("own-eye-float");
         });
         Run(() =>
         {
@@ -1019,6 +1027,7 @@ public static partial class HandsCheck
         var arms = Of<Arm[]>(hands, "arms").Select(a => new[] { "upper", "fore", "hand", "thumb_tip", "index_tip", "middle_1" }.Select(n => a.GetComponentsInChildren<Transform>(true).First(t => t.name == n)).ToArray()).ToArray();
         System.Collections.Generic.List<Texture2D> side = new(), line = new();
         Vector3 before = default; int at = 0;
+        Vector3 eyeUp() => Vector3.ProjectOnPlane(Vector3.up, angler.Rod.forward);
         void Move(System.Collections.Generic.List<Texture2D> to) { to.Add(panels[^1]); panels.RemoveAt(panels.Count - 1); }
         play((what, times) =>
         {
@@ -1030,7 +1039,7 @@ public static partial class HandsCheck
                 float Off(Vector3 p) => Enumerable.Range(1, strand.Length - 1).Min(k => { Vector3 a = strand[k - 1], b = strand[k] - a; return Vector3.Distance(p, a + b * Mathf.Clamp01(Vector3.Dot(p - a, b) / Mathf.Max(b.sqrMagnitude, 1e-8f))); }) * 1000;
                 float Wrist(Transform[] a) => Vector3.Angle(a[2].position - a[1].position, a[5].position - a[2].position);
                 if (i == times - 1 && angler.Reel && angler.Sim.Fish == FishState.Hooked) Debug.Log("KNOB skin fly " + KnobGap());
-                Debug.Log($"FLY {name} {at++} {what}: {Of<object>(hands, "job")} skin to line {Pads(p => Off(p) / 1000 - 0.00065f)} mm, wrists {Wrist(arms[0]):0} / {Wrist(arms[1]):0}, elbow {100 * (arms[1][2].position.y - arms[1][1].position.y):0} cm under, {fast:0} deg/s, hand in view {cam.WorldToViewportPoint(arms[0][2].position):0.00}");
+                Debug.Log($"FLY {name} {at++} {what}: {Of<object>(hands, "job")} skin to line {Pads(p => Off(p) / 1000 - 0.00065f)} mm, wrists {Wrist(arms[0]):0} / {Wrist(arms[1]):0}, thumb {Vector3.SignedAngle(eyeUp(), Vector3.ProjectOnPlane(arms[1][3].position - angler.Rod.position, angler.Rod.forward), angler.Rod.forward):0} off the top, elbow {100 * (arms[1][2].position.y - arms[1][1].position.y):0} cm under, {fast:0} deg/s, hand in view {cam.WorldToViewportPoint(arms[0][2].position):0.00}");
                 if (i == 1) { var h = arms[0][2]; string At(Vector3 p) => (h.InverseTransformPoint(p) * 1000).ToString("0"); Debug.Log("FLYJOINTS " + string.Join(" ", h.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("thumb") || t.name.StartsWith("index")).Select(t => t.name + At(t.position))) + " strand " + string.Join(" ", Enumerable.Range(3, 12).Select(k => At(strand[k]))) + " " + OnSkin()); }
                 Seen(Eyes);
                 Shot(cam.transform.TransformPoint(1.7f, -0.05f, 0.35f), cam.transform.TransformPoint(0, -0.1f, 0.35f), 40); Move(side);

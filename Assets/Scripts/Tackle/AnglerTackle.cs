@@ -268,7 +268,7 @@ public partial class Angler
     float Haul => hauled is > 0 and < 0.8f ? (hauled < 0.16f ? Mathf.SmoothStep(0, 1, hauled / 0.16f) : Mathf.SmoothStep(1, 0, (hauled - 0.16f) / 0.64f)) : 0;
     float hauled = -1;
     public float LineOpen => strip > 0.5f ? Mathf.Sin((strip - 0.5f) * 2 * Mathf.PI) : 0;
-    float Drawn => Mathf.SmoothStep(0, 1, strip < 0.5f ? strip * 2 : 2 - strip * 2);
+    public float Drawn => Mathf.SmoothStep(0, 1, strip < 0.5f ? strip * 2 : 2 - strip * 2);
     const float Lift = 0.5f; // seconds the rod comes up from the water before the back stroke
     float lifting; bool raising, takingSlack, tookSlack, landed, drifted; // the last two: this cast has come down on water, and it has been said that it drifted out
     /// How many pulls the left hand has made since the line was last cast: the loops that hang from it (Hands).
@@ -1423,7 +1423,7 @@ public partial class Angler
     float crooked = 1, spooled, gripping;
     float taut;
     /// Where the left hand holds the fly line while a fish is on: behind the rod hand's forefinger, which pins the line to the grip, some 10 cm
-    /// below it, 7 to the left, clear of the reel, and 5 back, going with the rod hand. The line runs from the first ring over that finger, through this hand, on to the reel.
+    /// to its left, clear of the reel, 5 below and 3 back, going with the rod hand: lower it was under the edge of the view. The line runs from the first ring over that finger, through this hand, on to the reel.
     /// Winding, the hand is on the crank: the point eases over 0.3 s onto the line's straight way from the finger to the reel (Gripping to 0).
     public Vector3 LineGrip { get; private set; }
     /// 0 to 1: how much the left hand holds the fly line at LineGrip: a fish on the fly rod and not winding.
@@ -1437,7 +1437,7 @@ public partial class Angler
         Vector3 ring = Made ? Made.guides[0].position : first ? first.TransformPoint(0, -0.012f, 0) : rod.TransformPoint(0, -0.012f, 0.62f), crook = Forefinger(),
             reel = Made ? Made.roller.position : flyReel.position + rod.forward * 0.03f;
         gripping = Mathf.MoveTowards(gripping, Reel ? 0 : 1, dt / 0.3f);
-        LineGrip = Vector3.Lerp(Vector3.Lerp(crook, reel, 0.4f), crook + eye.rotation * new Vector3(-0.07f, -0.1f, -0.05f), gripping);
+        LineGrip = Vector3.Lerp(Vector3.Lerp(crook, reel, 0.4f), crook + eye.rotation * new Vector3(-0.11f, -0.05f, -0.03f), gripping);
         var hand = Vector3.Lerp(LineHand, crook + Vector3.down * 0.03f, Mathf.SmoothStep(0, 1, fitted)); // the finger keeps it while the other hand is at the fly
         hand = Vector3.Lerp(hand, LineGrip, Mathf.SmoothStep(0, 1, spooled)); // and to where the left hand takes it as a fish comes on
         for (int i = 0; i < 6; i++) lay[i] = Vector3.Lerp(Vector3.Lerp(ring, hand, i / 5f), i < 4 ? Vector3.Lerp(ring, crook, i / 3f) : Vector3.Lerp(crook, hand, (i - 3) / 2f), crooked);

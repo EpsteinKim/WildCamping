@@ -7,7 +7,7 @@ Shader "Hidden/WildCamping/Glow"
     #include "Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipeline/RenderPass/CustomPass/CustomPassCommon.hlsl"
 
     float4 _GlowColour, _GlowRing; // the alpha is its strength; the ring's place and radius
-    float _GlowTall; // half the straight side of an upright ring, in metres; below 0 the ring lies flat on the water, below -1.1 filled, below -1.5 in pieces, raised towards the eye
+    float _GlowTall; // half the straight side of an upright ring, in metres; below 0 the ring lies flat on the water, below -1.1 filled, at -1.3 hardly, below -1.5 in pieces, raised towards the eye
     float _GlowThrough; // how strongly hidden parts show, 0 but while looking round
     TEXTURE2D(_GlowCut);
     TEXTURE2D(_GlowLand); // the heights of the terrain, how to find a place in them, and how to read them
@@ -151,7 +151,7 @@ Shader "Hidden/WildCamping/Glow"
                 // Told apart by their form as well: the place to throw at is filled, the place to stand has two feet, where the throw comes down has a dot.
                 bool feet = _GlowTall < -1.35 && _GlowTall > -1.5;
                 float r = length(float2(i.p.x, max(abs(i.p.y) - i.side, 0))), w = max(fwidth(r), 1e-4), off = abs(r - 1);
-                float edge = saturate(1.6 - off / w), dark = saturate(1 - off / (w * 5)) * (i.side > 0 ? 0.6 : 0.35), fill = r > 1 ? 0 : feet ? 0.05 : _GlowTall < -1.1 && _GlowTall > -1.5 ? 0.35 : (1 - r) * 0.12;
+                float edge = saturate(1.6 - off / w), dark = saturate(1 - off / (w * 5)) * (i.side > 0 ? 0.6 : 0.35), fill = r > 1 ? 0 : feet ? 0.05 : _GlowTall < -1.1 && _GlowTall > -1.5 ? (_GlowTall < -1.28 ? 0.04 : 0.35) : (1 - r) * 0.12;
                 float2 q = float2(abs(i.p.x) - 0.3, i.p.y);
                 float solid = feet ? min(length((q - float2(0, 0.14)) / float2(0.18, 0.34)), length((q + float2(0, 0.4)) / float2(0.14, 0.17))) : _GlowTall < 0 && _GlowTall > -1.1 ? r / 0.13 : 9;
                 edge = max(edge, saturate((1 - solid) / max(fwidth(solid), 1e-4) + 0.5));

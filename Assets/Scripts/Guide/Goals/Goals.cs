@@ -22,6 +22,7 @@ public static class Goals
         public int spares; // lures in the pocket
         public string match; // the box's fly like the insects over the water, while another is tied on
         public bool nymph; // the sinking fly on its line
+        public bool took; // a fish has the lure in its mouth: the button that twitched it strikes now
         public bool soft; // a fish has the fly and only plucks at it: no waiting then
         public bool aboard, rowing, over, moored; // one sits in the boat; with the oars in the hands; over water where fish bite; on its anchor
         public int lamp; // the lantern: 0 in the camp, 1 in the hand, 2 set down at the water
@@ -48,14 +49,17 @@ public static class Goals
         : "왼쪽 버튼을 누르고 있다가, 하늘색 고리가 먼 물에 닿으면 놓아 던지기";
     /// Before the cast: nobody throws from the tent. The key was named 18 m from the water, and whoever pressed it there had the float on the grass and was told to watch it.
     static string Out(Now s) => s.dry ? "물에 닿지 않았다. 오른쪽 버튼으로 끝까지 감고, " + (s.away ? "물가까지 걸어가 던지기" : "물을 보고 다시 던지기") : s.away ? "W  앞으로 걷기   물가에 닿으면 던지기" : null;
-    static string Fish(Now s) => s.way switch
+    static string Thin(Now s) => "여기는 얕아 물지 않는다. 오른쪽 버튼을 누르고 줄을 끝까지 감은 뒤, " + (s.way == 1 ? "개울의 깊은 웅덩이로 가기" : (s.marked ? "'던질 곳'까지 " : "") + "더 멀리 던지기"); // the fly line reaches no deep water from the lake's shore
+    // The line of words said "too shallow" while the corner said to let it drift (the reader of 2026-12-28).
+    static string Fish(Now s) => s.shallow && !s.brook && !s.took && !s.soft && !s.stuck ? Thin(s) : s.way switch
     {
         1 when s.match != null && !s.soft => $"물 위의 날벌레와 다른 파리라 물지 않는다. 오른쪽 버튼으로 줄을 끝까지 감고, 휠로 {s.match} 달기", // of forty drifts at dusk none was taken with the wrong one, 21 with the right one (WalkCheck.RodCount)
         1 => s.soft ? "약한 입질: 바로 왼쪽 버튼을 눌러 채기" : s.nymph ? "저절로 흐르게 두다가, 물에 뜬 털뭉치가 멈칫하면 바로 왼쪽 버튼을 눌러 채기" : "저절로 흐르게 두다가, 물이 튀며 파리가 사라지면 '하나' 하고 왼쪽 버튼을 눌러 채기",
         2 when s.stuck && s.weed => "오른쪽 버튼을 누른 채 꾸준히 감아 물풀 뜯어내기",
         2 when s.stuck => "감지 말고, 왼쪽 버튼으로 톡톡 털어 빼기",
-        2 when s.brook => "오른쪽 버튼으로 감으면서 왼쪽 버튼을 톡톡 누르다가, 덜컥 당겨지면 바로 왼쪽 버튼을 눌러 채기", // the quick fish of running water strike at a darting thing; wound without it, not one took it (WalkCheck.LureWhy)
-        2 => "오른쪽 버튼을 누르고 감다가, 낚싯대가 덜컥 당겨지면 바로 왼쪽 버튼을 눌러 채기",
+        2 when s.took => "물었다! 지금 왼쪽 버튼을 눌러 채기", // said beforehand too, one button had two meanings in one line (the reader of 2026-12-28)
+        2 when s.brook => "오른쪽 버튼으로 감으면서 왼쪽 버튼을 톡톡 눌러 루어 튕기기", // the quick fish of running water strike at a darting thing; wound without it, not one took it (WalkCheck.LureWhy)
+        2 => "오른쪽 버튼을 누르고 감아 루어를 헤엄치게 하기",
         _ => "찌가 톡톡 흔들리면 기다리고, 쑥 잠기면 왼쪽 버튼으로 채기(낚싯대를 휙 당기기)",
     };
 
@@ -68,7 +72,7 @@ public static class Goals
         ("boat out", "섬", s => s.aboard && !s.fight, s => s.boat, s => s.over ? "배를 세우고 낚시하기" : "섬 쪽으로 노 저어 나가기", s =>
             !s.over ? s.rowing ? "W  앞으로   A D  돌기   S  멈추기, 뒤로" : "W  노 잡고 젓기" : s.rowing ? "W에서 손을 떼고, 배가 느려지면 E  노 거두기" : s.moored ? Throw(s) : "앞을 보고 E  닻 내리기"),
         ("cast", Bank, _ => true, s => s.cast || s.fish > 0, s => $"물가에 서서 {(s.way == 1 ? "파리를" : s.way == 2 ? "루어를" : "찌를")} 던지기", s => Out(s) ?? Throw(s)),
-        ("first", Bank, _ => true, s => s.fish > 0, _ => "첫 물고기 낚기", s => s.shallow ? "여기는 얕아 물지 않는다. 오른쪽 버튼을 누르고 줄을 끝까지 감은 뒤, " + (s.marked ? "'던질 곳'까지 " : "") + "더 멀리 던지기" : s.afloat ? Fish(s) : Out(s) ?? Throw(s)),
+        ("first", Bank, _ => true, s => s.fish > 0, _ => "첫 물고기 낚기", s => s.shallow && !s.took ? Thin(s) : s.afloat ? Fish(s) : Out(s) ?? Throw(s)),
         ("chop", Block, s => s.bag && !s.ate && !s.lit && !s.log && s.bare, s => !s.bare, _ => "통나무를 쪼개 장작 만들기", _ => "도끼가 박힌 나무토막을 보고 E"),
         ("log", Pile, s => s.bag && !s.ate && !s.lit, s => s.log || s.lit, _ => "장작더미에서 장작 가져오기", s => s.hearth ? "장작더미를 보고 E" : "장작더미 앞까지 걸어가 E"),
         ("fire", Fire, s => s.bag && !s.ate, s => s.lit, _ => "모닥불에 불 피우기", s => (s.hearth ? "모닥불을 보고" : "모닥불 앞까지 걸어가") + (s.laid ? " E  불 붙이기" : " E로 장작을 넣고, 다시 E로 불 붙이기")),

@@ -679,6 +679,66 @@ public static partial class WalkCheck
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
+    /// Is the fly, or the lure under the water, found inside the white circle: thrown some 6, 10 and 14 m out on the lake, towards the sun if it is up. Three pictures each. Tools/unity.sh WalkCheck.SeenFly "WALKED"; SeenFlyLate, SeenLure.
+    public static void SeenFly() => Seen(8.5f, 1);
+    public static void SeenFlyLate() => Seen(19.5f, 1);
+    public static void SeenLure() => Seen(9, 2);
+    static void Seen(float hour, int rod)
+    {
+        (W, H) = (2560, 1440);
+        Begin(hour); Known(); Keep("rod", "slept", "bait"); TakeRod(rod); Shore();
+        var awake = Object.FindAnyObjectByType<Wildlife>(); var from = player.transform.position; var ahead = player.transform.forward;
+        if (awake.Sunward is var sun && sun != Vector3.zero) for (int a = 0; a <= 60; a += 10) foreach (int s in new[] { -a, a }) // as near to the sun's road as the water lets one throw
+        {
+            var way = Quaternion.Euler(0, s, 0) * ahead; float Off(Vector3 w) => Vector3.Angle(Vector3.ProjectOnPlane(sun, Vector3.up), w);
+            bool wet = true; for (int m = 5; m < 18; m++) wet &= WaterLevel.Still(from + way * m) - ground.SampleHeight(from + way * m) - ground.transform.position.y > 0.4f;
+            if (wet && Off(way) < Off(player.transform.forward)) player.transform.rotation = Quaternion.LookRotation(way);
+        }
+        var out_ = player.transform.forward;
+        foreach (float far in new[] { 6f, 10f, 14f })
+        {
+            angler.TakeUp(Tackle.Float, true); angler.TakeUp(rod == 1 ? Tackle.Fly : Tackle.Lure, true);
+            Stand(from, from + out_ * far); Play(2); Soon(99);
+            float Off(Vector3 p) => Vector3.ProjectOnPlane(p - from, Vector3.up).magnitude;
+            if (rod == 1) Look(from + out_ * far + Vector3.up * 0.6f); // turned afterwards, the short line is lifted off by the tip
+            angler.Hold = true;
+            if (rod == 1)
+            {
+                Play(far < 8 ? 1.05f : 2.1f); angler.Hold = false; Play(0.1f);
+                if (far > 12) { Until(() => Beat == Stroke.Act.Again, 4); Play(0.3f); angler.Hold = true; Play(0.5f); Until(() => Beat == Stroke.Act.Loose, 4); Play(0.3f); angler.Hold = false; Play(0.1f); }
+                Until(() => !angler.Loop.Casting, 8); Play(1.2f);
+            }
+            else { Until(() => angler.Lands is { } at && Off(at) > far, 6); angler.Hold = false; Play(0.1f); Until(() => angler.InWater, 5); angler.Reel = true; Play(0.8f); }
+            var it = rod == 1 ? angler.Loop.Fly : angler.Sim.FloatPosition; if (rod != 1) { Look(it + Vector3.up * 0.8f); Play(0.02f); }
+            Shot($"{far:00}"); var v = cam.WorldToViewportPoint(rod == 1 ? angler.Loop.Fly : angler.Sim.FloatPosition);
+            Debug.Log($"WALK seen {far:0}: {Off(it):0.0} m off, {WaterLevel.Still(it) - it.y:0.00} under, at {v.x:0.000} {1 - v.y:0.000}; wet {angler.Loop?.Wet}");
+            angler.Reel = false;
+        }
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// What is said with the lure at the brook while nothing has taken it, and the moment one has. Tools/unity.sh WalkCheck.LureWords "WALKED".
+    public static void LureWords()
+    {
+        (W, H) = (2560, 1440);
+        Begin(9); Known(); Keep("rod", "slept", "bait"); TakeRod(2);
+        var (stand, lands) = guide.Posts.OrderBy(p => (p.stand - player.transform.position).sqrMagnitude).First();
+        for (int i = 0; i < 12; i++)
+        {
+            angler.TakeUp(Tackle.Float, true); angler.TakeUp(Tackle.Lure, true); Stand(stand, lands); Play(1); Soon(i == 0 ? 99 : 0);
+            angler.Hold = true; Until(() => angler.Lands is { } at && new Vector2(at.x - lands.x, at.z - lands.z).magnitude < 0.8f, 2); angler.Hold = false; Until(() => angler.InWater, 4);
+            bool taken = false;
+            for (float t = 0; t < 8 && angler.Sim.LineLength > 1.5f && !taken; t += Dt)
+            {
+                angler.Reel = true; angler.Hold = t % 0.8f < 0.1f; Play(Dt * 0.5f); taken = angler.Pursuit is { State: ChaseState.Taken };
+                if (i == 0 && t is > 1.2f and < 1.2f + Dt) Shot("1-winds");
+            }
+            angler.Hold = false; if (!taken) continue;
+            Play(0.1f); Step("taken"); Shot("2-taken"); break;
+        }
+        Close();
+    }
+
     /// Why no trout takes the lure at the brook: casts into the ring of the first pool, wound in different ways, with a fish that comes at once and with the game's own waiting. What became of each fish, where. No pictures. Tools/unity.sh WalkCheck.LureWhy "WALKED".
     public static void LureWhy()
     {
@@ -822,12 +882,14 @@ public static partial class WalkCheck
     }
 
     /// The guide off at 20:42 with mayflies: what the world itself shows at the brook's three places and at the lake, and how high the skyline stands. Tools/unity.sh WalkCheck.SwarmBare "WALKED".
-    public static void SwarmBare()
+    public static void SwarmBare() => Bare(Insect.Mayfly);
+    public static void SwarmBareMidge() => Bare(Insect.Midge);
+    static void Bare(Insect which)
     {
         (W, H) = (2560, 1440);
         const float hour = 20.7f;
         Begin(hour); Known(); Keep("rod", "slept", "bait");
-        Save.Clock = () => Day.Clock; Wildlife.Hour = () => Day.Hour; life = Object.FindAnyObjectByType<Wildlife>(); life.Begin(); hours = 24 + hour; while (Hatches.Now(hours, Weather.At(hours).Rain) != Insect.Mayfly) hours += 24;
+        Save.Clock = () => Day.Clock; Wildlife.Hour = () => Day.Hour; life = Object.FindAnyObjectByType<Wildlife>(); life.Begin(); hours = 24 + hour; while (Hatches.Now(hours, Weather.At(hours).Rain) != which) hours += 24;
         TakeRod(1); Play(8);
         var places = guide.Posts.ToList(); int n = 0;
         void See(string what)
@@ -849,13 +911,33 @@ public static partial class WalkCheck
         Begin(hour); Known(); Keep("rod", "slept", "bait");
         Save.Clock = () => Day.Clock; Wildlife.Hour = () => Day.Hour; life = Object.FindAnyObjectByType<Wildlife>(); life.Begin(); hours = 24 + hour; while (Hatches.Now(hours, Weather.At(hours).Rain) != Insect.Mayfly) hours += 24;
         TakeRod(1); Play(8); var (stand, lands) = guide.Posts[0]; Stand(stand, lands); Play(5);
-        Look(((Vector3[])Of(life.Get<Midges>(), "middle"))[0] + Vector3.up * 0.6f); Settings.Now.guide = 0; Play(0.2f);
-        var strip = new Texture2D(8 * 300, 560, TextureFormat.RGB24, false);
+        var swarm = ((Vector3[])Of(life.Get<Midges>(), "middle"))[0]; var away = Vector3.ProjectOnPlane(stand - swarm, Vector3.up).normalized;
+        player.transform.position = swarm + away * 4.5f + Vector3.up * 0.1f; Look(swarm + Vector3.up * 1.1f); Settings.Now.guide = 0; angler.enabled = false;
+        foreach (var r in player.GetComponentsInChildren<Renderer>()) r.enabled = false;
+        var strip = new Texture2D(8 * 300, 560, TextureFormat.RGB24, false); var path = new System.Collections.Generic.List<Vector2>();
+        void Dot(int left, Vector2 p, int r) { for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x++) if (x * x + y * y <= r * r && p.x + x is >= 0 and < 298 && p.y + y is >= 0 and < 560) strip.SetPixel(left + (int)p.x + x, (int)p.y + y, Color.red); }
+        Shader.SetGlobalFloat("_SwarmMark", 0);
+        int marked = -1; Color[] last = null;
+        for (int m = 0; m < 12 && marked < 0; m++) // one near the middle of the picture
+        {
+            Shader.SetGlobalFloat("_SwarmMark", m + 1); if (Red() is { } p && p.x is > 90 and < 208 && p.y is > 180 and < 380) marked = m;
+        }
+        Vector2? Red()
+        {
+            Shot("s"); var one = new Texture2D(2, 2); one.LoadImage(File.ReadAllBytes($"{folder}/s.jpg")); var all = one.GetPixels((W - 298) / 2, 80, 298, 560); Object.DestroyImmediate(one);
+            var sum = Vector2.zero; int many = 0;
+            for (int i = 0; i < all.Length; i++) if (all[i].r > 0.35f && all[i].r > 2.2f * all[i].g && all[i].r > 2.2f * all[i].b) { sum += new Vector2(i % 298, i / 298); many++; }
+            last = all; return many > 0 ? sum / many : null;
+        }
         for (int i = 0; i < 8; i++)
         {
-            Shot("s"); var one = new Texture2D(2, 2); one.LoadImage(File.ReadAllBytes($"{folder}/s.jpg")); strip.SetPixels(i * 300, 0, 298, 560, one.GetPixels((W - 298) / 2, 80, 298, 560)); Object.DestroyImmediate(one);
-            Play(0.099f); life.Tick(lived); lived = 0;
+            var at = Red(); strip.SetPixels(i * 300, 0, 298, 560, last);
+            if (at is { } p) { path.Add(p); Debug.Log($"WALK insect {marked} at {i * 0.1f:0.0} s: {p.x:0}, {p.y:0}"); }
+            foreach (var was in path) Dot(i * 300, was, 1);
+            if (at is { } now) Dot(i * 300, now, 4);
+            life.Tick(0.1f);
         }
+        Shader.SetGlobalFloat("_SwarmMark", 0); foreach (var r in player.GetComponentsInChildren<Renderer>()) r.enabled = true;
         File.WriteAllBytes($"{folder}/strip.jpg", strip.EncodeToJPG(92)); Settings.Now.guide = 2;
         Close();
     }

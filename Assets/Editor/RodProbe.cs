@@ -263,12 +263,13 @@ public static partial class TackleCheck
         var shore = Shore();
         var log = new System.Text.StringBuilder();
         var beam = default(RodBeam);
-        foreach (var pose in sweep ?? new[] { (Angler.FightUp, Angler.FightAcross, Angler.FightOut, Angler.FightLow, Angler.FightFwd) })
+        foreach (var pose in sweep ?? new[] { (Angler.FloatUp, Angler.FloatAcross, Angler.FloatOut, Angler.FloatLow, Angler.FloatFwd) })
         foreach (var way in new[] { Tackle.Float, Tackle.Lure })
             foreach (float kg in sweep != null ? new[] { 1f } : new[] { 0.3f, 1, 3 })
                 foreach (float side in new[] { -5f, 0, 5 })
                 {
-                    (Angler.FightUp, Angler.FightAcross, Angler.FightOut, Angler.FightLow, Angler.FightFwd) = pose;
+                    if (sweep != null && way == Tackle.Lure && pose != sweep[0]) continue;
+                    (Angler.FloatUp, Angler.FloatAcross, Angler.FloatOut, Angler.FloatLow, Angler.FloatFwd) = pose;
                     if (way == Tackle.Float && side < 0) log.Append($"\n pose up {pose.Item1}, across {pose.Item2}, out {pose.Item3}, high {pose.Item4}, forward {pose.Item5}:");
                     UnityEngine.Random.InitState(5);
                     var at = shore + new Vector3(1.5f, 0, 0);
@@ -282,6 +283,7 @@ public static partial class TackleCheck
                     for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
                     for (int i = 0; i < 120; i++) Step();
                     beam = Of<RodBeam>(angler, "beam");
+                    float ends = 0, lateShare = 0;
                     int frames = 0, tipIn = 0, bendIn = 0, lineIn = 0; float pull = 0, lowX = 1, highX = 0, lowY = 1, highY = 0, upper = 0, seen = 0, cork = 0;
                     // The bend as the eye has it: the turn in the picture from the lowest tenth of the blank to the last tenth of it still inside.
                     Vector2 Flat(Vector3 w) { var v = cam.WorldToViewportPoint(w); return new Vector2(v.x * cam.aspect, v.y); }
@@ -294,6 +296,10 @@ public static partial class TackleCheck
                         // a quarter circle about 20. (The angle between its end pieces read 80 to 166 as the tip turned away into the picture.)
                         Vector2 a = Flat(q[first]), b = Flat(q[last]), chord = b - a; float most = 0;
                         for (int k = first + 1; k < last; k++) { var d = Flat(q[k]) - a; most = Mathf.Max(most, Mathf.Abs(d.x * chord.y - d.y * chord.x) / Mathf.Max(1e-5f, chord.magnitude)); }
+                        float turn = 0, late = 0; int lastFifth = last - (last - first) / 5;
+                        for (int k = first + 1; k < last; k++) { float t = Vector2.Angle(Flat(q[k]) - Flat(q[k - 1]), Flat(q[k + 1]) - Flat(q[k])); turn += t; if (k >= lastFifth) late += t; }
+                        ends += Vector2.Angle(Flat(q[first + 1]) - Flat(q[first]), Flat(q[last]) - Flat(q[last - 1]));
+                        lateShare += turn > 1 ? late / turn : 0;
                         return 100 * most / Mathf.Max(1e-5f, chord.magnitude);
                     }
                     bool In(Vector3 w) { var v = cam.WorldToViewportPoint(w); return v.z > 0 && v.x is > 0.05f and < 0.95f && v.y is > 0.05f and < 0.95f; }
@@ -319,7 +325,7 @@ public static partial class TackleCheck
                         if (f == 100 && kg == 1 && side == 0) { var dump = new System.Text.StringBuilder(" nodes:"); for (int k = 0; k < n; k++) { var vp = cam.WorldToViewportPoint(p[k]); dump.Append($" ({vp.x:0.00},{vp.y:0.00},{vp.z:0.0})"); } log.Append(dump.Append($" seen {Seen(p):0}")); }
                     }
                     angler.Hold = angler.Reel = false;
-                    log.Append($"\n  {way} {kg} kg {(side < 0 ? "left" : side > 0 ? "right" : "ahead")}: tip in {100f * tipIn / frames:0}%, bend {100f * bendIn / frames:0}%, line {100f * lineIn / frames:0}%; the tip at x {lowX:0.00} to {highX:0.00}, y {lowY:0.00} to {highY:0.00}; pull {pull / frames:0.0} N, the upper half turned {upper / frames:0} deg, bowed in the picture {seen / (frames - 42):0.0} %, the grip at y {cork / (frames - 42):0.00}, {angler.Sim.Fish}");
+                    log.Append($"\n  {way} {kg} kg {(side < 0 ? "left" : side > 0 ? "right" : "ahead")}: tip in {100f * tipIn / frames:0}%, bend {100f * bendIn / frames:0}%, line {100f * lineIn / frames:0}%; the tip at x {lowX:0.00} to {highX:0.00}, y {lowY:0.00} to {highY:0.00}; pull {pull / frames:0.0} N, the upper half turned {upper / frames:0} deg, bowed in the picture {seen / (frames - 42):0.0} %, ends {ends / (frames - 42):0} deg apart, {100 * lateShare / (frames - 42):0} % of the turn in the last fifth, the grip at y {cork / (frames - 42):0.00}, {angler.Sim.Fish}");
                     for (int i = 0; i < 60; i++) Step();
                 }
         Debug.Log("RODS strike view" + log);
@@ -328,7 +334,7 @@ public static partial class TackleCheck
     /// Numbers only: RodStrikeView's 1 kg fish, ahead, left and right, for some fight poses (Angler.FightUp, FightAcross, FightOut, FightLow).
     public static void RodBowSweep()
     {
-        sweep = new[] { (25f, 0.6f, 0.1f, -0.04f, 0f), (25, 0.6f, 0.1f, 0.06f, 0.1f), (25, 0.6f, 0.06f, 0.1f, 0.15f), (20, 0.6f, 0.06f, 0.08f, 0.2f), (15, 0.6f, 0.04f, 0.12f, 0.2f) };
+        sweep = new[] { (15f, 0.2f, 0.06f, 0.12f, 0.1f), (25, 0.2f, 0.06f, 0.1f, 0.1f), (20, 0.35f, 0.06f, 0.12f, 0.1f), (30, 0.35f, 0.08f, 0.08f, 0.1f), (15, 0.45f, 0.06f, 0.12f, 0.1f), (35, 0.1f, 0.1f, 0.06f, 0.1f) };
         RodStrikeView();
     }
     static (float up, float across, float outward, float low, float fwd)[] sweep;

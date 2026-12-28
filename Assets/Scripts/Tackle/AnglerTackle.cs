@@ -1019,6 +1019,8 @@ public partial class Angler
             if (waterAt - bait.y < 1) Swirl(new Vector3(chase.At.x, waterAt, chase.At.z), 2.6f);
             string other = "따라오다 돌아섰다. " + style switch
             {
+                Style.Twitch when InStream => "한두 걸음 옆에서, 다시 감으면서 톡톡 튕겨 보세요",
+                _ when InStream => "이번에는 감으면서 왼쪽 버튼으로 톡톡 튕겨 보세요", // the brook's fish like nothing else (Retrieve.Liked), and so low over the bed all else counts as a slow roll
                 Style.StopGo => "이번에는 감으면서 왼쪽 버튼으로 톡톡 튕겨 보세요",
                 Style.Twitch or Style.SlowRoll => "이번에는 오른쪽 버튼을 꾹 누르고 고르게 감아 보세요",
                 _ => "이번에는 오른쪽 버튼을 끊어 눌러, 감다가 멈추고 다시 감아 보세요",
@@ -1545,7 +1547,7 @@ public partial class Angler
         if (Wooden) { Teach("minnow", "나무 루어는 물에 뜹니다. 오른쪽 버튼으로 감으면 헤엄쳐 내려가고, 멈추면 떠오릅니다"); return; }
         // The second cast on: the ways of working it, once the first has taught the reel and the strike.
         if (++lureCasts > 1 && !Rower.Under) Hint.Once("retrieve ways", "오른쪽 버튼을 꾹 또는 끊어 누르며 감고, 감으며 왼쪽 버튼으로 톡톡 튕겨 보세요");
-        else if (waterAt - GroundAt(Sim.FloatPosition) < 1.5f) Teach("lure-shallow", "물이 얕으니 가라앉기 전에 오른쪽 버튼으로 바로 감으세요. 덜컥하면 왼쪽 버튼으로 챕니다");
+        else if (waterAt - GroundAt(Sim.FloatPosition) < 1.5f) Teach("lure-shallow", InStream ? "가라앉기 전에 바로 오른쪽 버튼으로 감으면서, 왼쪽 버튼으로 톡톡 튕기세요. 덜컥하면 왼쪽 버튼으로 챕니다" : "물이 얕으니 가라앉기 전에 오른쪽 버튼으로 바로 감으세요. 덜컥하면 왼쪽 버튼으로 챕니다");
         else Teach("lure-sink", "잠깐 가라앉힌 뒤 오른쪽 버튼으로 감으세요. 덜컥하면 왼쪽 버튼으로 챕니다");
     }
 

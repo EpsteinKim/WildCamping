@@ -679,6 +679,45 @@ public static partial class WalkCheck
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
+    /// Why no trout takes the lure at the brook: casts into the ring of the first pool, wound in different ways, with a fish that comes at once and with the game's own waiting. What became of each fish, where. No pictures. Tools/unity.sh WalkCheck.LureWhy "WALKED".
+    public static void LureWhy()
+    {
+        Begin(9); Known(); Keep("rod", "slept"); TakeRod(2);
+        var (stand, lands) = guide.Posts.OrderBy(p => (p.stand - player.transform.position).sqrMagnitude).First();
+        object Its(string field) => typeof(Chase).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(angler.Pursuit);
+        foreach (var (way, on, off, soon, many) in new[] { ("steady", 9f, 0f, true, 10), ("stops 0.4 s", 1f, 0.4f, true, 10), ("twitched", 9f, 0f, true, 10), ("twitched, own time at 9", 9f, 0f, false, 40), ("twitched, own time at 18:30", 9f, 0f, false, 40) })
+        {
+            if (way.EndsWith("18:30")) Object.FindAnyObjectByType<Day>().Show(18.5f);
+            angler.TakeUp(Tackle.Float, true); angler.TakeUp(Tackle.Lure, true);
+            int came = 0, near = 0, took = 0; float wound = 0;
+            var ends = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < many; i++)
+            {
+                if (soon || angler.Bare || angler.Sim.Stuck) { angler.TakeUp(Tackle.Float, true); angler.TakeUp(Tackle.Lure, true); } // its own time runs on from cast to cast
+                Stand(stand, lands); Play(1);
+                angler.Hold = true; Until(() => angler.Lands is { } at && new Vector2(at.x - lands.x, at.z - lands.z).magnitude < 0.8f, 2); angler.Hold = false;
+                Until(() => angler.InWater, 4); if (soon) Soon(0); Play(0.3f);
+                float t = 0; bool seen = false, beside = false, taken = false; string last = null;
+                for (; t < 25 && angler.Sim.LineLength > 1.5f && !taken; t += Dt)
+                {
+                    angler.Reel = t % (on + off) < on; angler.Hold = way.StartsWith("twitched") && t % 0.8f < 0.1f;
+                    if (angler.Pursuit is { } fish)
+                    {
+                        seen = true; beside |= fish.State == ChaseState.Near; taken = fish.State == ChaseState.Taken;
+                        var bait = angler.Sim.HookPosition;
+                        last = $"{fish.State} at {t:0.0} s, line {angler.Sim.LineLength:0.0} m, lure {bait.y - ground.SampleHeight(bait) - ground.transform.position.y:0.00} m over the bed, mood {(float)Its("mood"):0.0} of {(float)Its("keen"):0.0}, liking {fish.Liking:0.0}, still {(float)Its("still"):0.0}, beside {(float)Its("alongside"):0.0} s";
+                    }
+                    Play(Dt * 0.5f);
+                }
+                angler.Hold = false; if (!soon) { angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 8); } angler.Reel = false; wound += t; came += seen ? 1 : 0; near += beside ? 1 : 0; took += taken ? 1 : 0;
+                if (last != null) ends.Add($"cast {i + 1}, {last}");
+            }
+            Debug.Log($"WALK lure {way}: {many} casts of {wound / many:0.0} s, a fish came to {came}, was beside it in {near}, took it in {took}");
+            foreach (var e in ends) Debug.Log($"WALK lure    {way}: {e}");
+        }
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
     /// The same at a pool far down the brook and at one in the middle, with the pad. Tools/unity.sh WalkCheck.PostMore "WALKED"
     public static void PostMore()
     {

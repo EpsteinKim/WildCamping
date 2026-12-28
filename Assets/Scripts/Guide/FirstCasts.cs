@@ -87,7 +87,8 @@ public partial class Guide
     string Change() => empty switch
     {
         2 => "빈 루어로 돌아오는 때가 더 많습니다. 다음에는 한 걸음 옆에서, 부채꼴로 나누어 던지세요",
-        4 => "또 비었다. 이번에는 " + (atBrook || angler.Wooden ? "" : "루어를 더 가라앉힌 뒤, ") + "오른쪽 버튼을 끊어 누르며 천천히 감으세요",
+        4 when atBrook => "또 비었다. 이번에는 오른쪽 버튼으로 감는 내내 왼쪽 버튼으로 톡톡 튕기세요",
+        4 => "또 비었다. 이번에는 " + (angler.Wooden ? "" : "루어를 더 가라앉힌 뒤, ") + "오른쪽 버튼을 끊어 누르며 천천히 감으세요",
         _ => "여기서는 물지 않는다. " + (atBrook ? NextPool(Flat(transform.position)) is var (steps, fall) && steps > 0 ? $"물을 거슬러 {steps}걸음쯤 위, {(fall ? "폭포 밑" : "다음")} 웅덩이로 옮기세요" : $"물을 따라 {-steps}걸음쯤 아래, 다음 웅덩이로 옮기세요"
             : (Wildlife.Kind(transform.position) & (Waters.Lake | Waters.Bay)) != 0 && (Grounds.Where(Grounds.Now) - Flat(transform.position)).magnitude > 60 ? $"오늘은 {Grounds.Name(Grounds.Now)}에 물고기가 모인다. 그쪽으로 옮겨 던지세요"
             : "물가를 따라 서른 걸음쯤 옮겨 다시 던지세요"),

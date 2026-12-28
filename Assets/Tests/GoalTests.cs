@@ -205,6 +205,7 @@ public class GoalTests
         string Keys(Goals.Now s) => Goals.Next(s).keys;
         Assert.That(Goals.Next(new Goals.Now { way = 2 }).words, Does.Contain("루어"));
         Assert.That(Keys(new Goals.Now { cast = true, afloat = true, way = 2 }), Does.Contain("감다가"));
+        Assert.That(Keys(new Goals.Now { fish = 1, ate = true, bait = true, rod = true, brook = true, afloat = true, way = 2 }), Does.Contain("톡톡"), "the brook's trout take a darting lure only");
         Assert.That(Keys(new Goals.Now { cast = true, afloat = true, way = 1 }), Does.Contain("파리가 사라지면"));
         var brook = new Goals.Now { fish = 1, ate = true, bait = true, rod = true, brook = true, way = 1 };
         Assert.That(Keys(brook), Does.Contain("하나, 둘"));

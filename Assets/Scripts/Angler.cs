@@ -379,7 +379,7 @@ public partial class Angler : MonoBehaviour
     {
         Notebook.Fished(e, kg, Sim.LineLength);
         // The fight is over, landed or lost: what it said about reeling no longer applies, whatever is done with the fish now.
-        if (e is FishingEvent.Landed or FishingEvent.ThrewHook or FishingEvent.LineBroke or FishingEvent.Snagged or FishingEvent.Spooked or FishingEvent.SpatHook) Hint.Drop("걸렸다!", "hooked");
+        if (e is FishingEvent.Landed or FishingEvent.ThrewHook or FishingEvent.LineBroke or FishingEvent.Snagged or FishingEvent.Spooked or FishingEvent.SpatHook) Hint.Drop("물고기가 걸렸다!", "hooked");
         switch (e)
         {
             case FishingEvent.Splash:
@@ -399,7 +399,7 @@ public partial class Angler : MonoBehaviour
                 break;
             case FishingEvent.Hooked:
                 if (Way == Tackle.Float && Lamplight.Edge(Sim.FloatPosition) > 0.5f) Hint.Once("lie-Lamp", "등불 빛의 가장자리에서 물었다. 빛에 모인 작은 것을 큰 물고기가 노립니다");
-                (taken, hookedAt) = (Where(), Sim.FishPosition); Hint.Over(); Teach(Hint.Told("hooked") ? "hooked 2" : "hooked", "걸렸다! 오른쪽 버튼을 누르고 감으세요. 달아나 줄이 풀려 나가면 손을 떼세요", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "걸렸다!"); break;
+                (taken, hookedAt) = (Where(), Sim.FishPosition); Hint.Over(); Teach(Hint.Told("hooked") ? "hooked 2" : "hooked", "물고기가 걸렸다! 오른쪽 버튼을 누르고 감으세요. 달아나 줄이 풀려 나가면 손을 떼세요", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "물고기가 걸렸다!"); break;
             case FishingEvent.Landed:
                 Brought();
                 CaughtKg = kg;
@@ -702,7 +702,7 @@ public partial class Angler : MonoBehaviour
         // Moved far at once, by waking at camp: line and float come along. The body too, not the tip alone: spun round within one slow frame it goes three metres, and a hooked fish was gone without a word.
         if ((lastTip - straight).sqrMagnitude > 9 && (transform.position - stood).sqrMagnitude > 9) { fell ??= Fighting ? "넘어지며 물고기를 놓쳤다" : Holding && !Kneeling ? "넘어지며 들고 있던 물고기를 놓쳤다" : null; lastTip = tip = straight; NewRig(); beam.Reset(rod.position, rod.rotation); }
         // Said once the picture is back: the dark lies over the words too.
-        if (fell != null && !(TryGetComponent<Falls>(out var falls) && falls.Darkness > 0.3f)) { Hint.Drop("걸렸다!", "hooked"); Say(fell); fell = null; }
+        if (fell != null && !(TryGetComponent<Falls>(out var falls) && falls.Darkness > 0.3f)) { Hint.Drop("물고기가 걸렸다!", "hooked"); Say(fell); fell = null; }
         lastTip = straight;
         if (!flown) beam.Tick(dt);
         bend = beam.Tip - straight;

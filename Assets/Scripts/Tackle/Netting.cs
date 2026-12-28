@@ -58,7 +58,7 @@ public partial class Angler
             Nets = true;
             // Once, while it can be done: shown at once, not queued for later, when it may no longer apply.
             if (!netDown && Hint.First("net")) Hint.Explain(NetWords);
-            if (netDown) Hint.Drop("걸렸다!", "hooked"); // the reel is told by the offer under the net now
+            if (netDown) Hint.Drop("물고기가 걸렸다!", "hooked"); // the reel is told by the offer under the net now
             Hint.Offer(netDown ? "오른쪽 버튼  뜰채 위로 끌어오기        F  뜰채 거두기" : "지쳐서 가까이 왔다   F  뜰채 담그기");
             if (Controls.Pressed(Key.F)) { netDown = !netDown; Did?.Invoke(netDown ? TackleSound.NetIn : TackleSound.NetOut, hoop.Value); }
         }

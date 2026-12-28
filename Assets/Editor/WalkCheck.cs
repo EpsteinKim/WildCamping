@@ -1839,7 +1839,7 @@ public static partial class WalkCheck
     /// Until a fish has the fly or the lure in its mouth, thrown again as often as needed; the lure is wound with pauses, as the words say after the first has turned away.
     static bool Taken(float load = 1)
     {
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 24; i++) // at the brook a fish goes again as often as it comes (LureWhy)
         {
             if (angler.Bare) angler.TakeUp(Tackle.Lure, true);
             if (angler.Way == Tackle.Lure && angler.Sim.LineLength < 4)
@@ -1850,14 +1850,14 @@ public static partial class WalkCheck
             else if (angler.Way == Tackle.Fly) { Stroked(); Play(1); }
             for (float t = 0; t < 40 && !(angler.Way == Tackle.Lure && angler.Sim.LineLength < 3); t += Dt)
             {
-                if (angler.Pursuit?.State == ChaseState.Taken) { angler.Reel = false; return true; }
+                if (angler.Pursuit?.State == ChaseState.Taken) { angler.Reel = angler.Hold = false; return true; }
                 if (angler.Pursuit == null) Soon(0);
                 else if (film >= 0) typeof(Chase).GetField("picky", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler.Pursuit, 0f); // the story goes on to a fish
-                angler.Reel = angler.Way == Tackle.Lure && t % 2.1f < 1.4f && !angler.Sim.Stuck;
+                angler.Reel = angler.Way == Tackle.Lure && !angler.Sim.Stuck; angler.Hold = angler.Reel && t % 0.8f < 0.1f; // as told at the brook
                 if (angler.Sim.Stuck && t % 1 < Dt) Press();
                 Play(Dt * 0.5f);
             }
-            angler.Reel = false;
+            angler.Reel = angler.Hold = false;
         }
         Debug.Log("WALK nothing took it");
         return false;

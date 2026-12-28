@@ -369,7 +369,7 @@ public partial class Guide : MonoBehaviour
         if (Level == 0) return;
         // On the bank the mark moves out to where to throw. On the first evening the sun and its glitter stood straight before whoever came from the tent, and there one looked for the float; fish are 34 degrees to the left.
         if (Learning && !there) New(Post, post.Value.stand, true, false);
-        if (Throwing || Learning) New(Lands, Ring, true, false);
+        if (Throwing || Learning) New(Lands, Eyed, true, false);
         else Add(goal.where, goal.where == Goals.Ground ? now.ground : null, true);
         if (kept.marked) New("표시", On(new Vector2(kept.x, kept.z)), false, true);
         if (called != null && calledAge < 25) Add(called);
@@ -449,7 +449,7 @@ public partial class Guide : MonoBehaviour
     {
         met = Mathf.MoveTowards(met, 0, Time.deltaTime * 0.8f);
         if (Level == 0 || angler.Lands is not { } at) { aim = null; return; }
-        if (Throwing && Flat(at - Ring).magnitude < (Learning ? Spread : 1.5f)) Target(met = 1);
+        if (Throwing && Flat(at - Ring).magnitude < (!Learning ? 1.5f : angler.Way == Tackle.Fly ? Spread / 2 : Spread)) Target(met = 1);
         bool dry = WaterLevel.Still(at) - Height(at) < 0.05f;
         aim = Glow.At(at + Vector3.up * 0.1f, 0.5f + 0.03f * Flat(at - eye.position).magnitude, dry ? new Color(1, 0.3f, 0.16f) : new Color(0.8f, 0.97f, 1), 1.2f, dry ? -2 : -1, aim);
     }

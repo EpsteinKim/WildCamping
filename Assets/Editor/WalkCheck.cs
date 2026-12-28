@@ -656,6 +656,29 @@ public static partial class WalkCheck
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
+    /// Does the fly of one who does as told lie in the ring: three pools, thrown and thrown again, let go after "one, two", quick and slow, and a breath after the line lies straight. No pictures. Tools/unity.sh WalkCheck.FlyCount "WALKED".
+    public static void FlyCount()
+    {
+        Begin(9); Known(); Keep("rod", "slept"); TakeRod(1);
+        var all = guide.Posts;
+        foreach (int n in new[] { 0, all.Count / 2, all.Count - 1 })
+            foreach (float count in new[] { 0.3f, 1.7f, 2.1f })
+            {
+                var (stand, lands) = all[n];
+                angler.TakeUp(Tackle.Lure, true); angler.TakeUp(Tackle.Fly, true); Stand(stand, lands); Play(2); guide.Think(); Look(guide.Mark("던질 곳").Value); Soon(99);
+                for (int i = 0; i < 2; i++)
+                {
+                    angler.Hold = true; if (count < 1) Until(() => angler.Loop.Ripe, 4); Play(count); var said = angler.Lands ?? default;
+                    angler.Hold = false; Play(0.1f); Until(() => !angler.Loop.Casting, 8);
+                    var off = angler.Loop.Fly - lands; var to = Vector3.ProjectOnPlane(lands - stand, Vector3.up).normalized;
+                    float side = Vector3.Dot(off, Vector3.Cross(Vector3.up, to)), beyond = Vector3.Dot(off, to), missed = new Vector2(off.x, off.z).magnitude;
+                    Debug.Log($"WALK count pool {n}, {(count > 1 ? $"one, two in {count:0.0} s" : "as told")}, {(i > 0 ? "again" : "first")}: {beyond:+0.0;-0.0} on, {side:+0.0;-0.0} right, {missed:0.0} m from the middle (ring said {new Vector2(said.x - lands.x, said.z - lands.z).magnitude:0.0}) {(missed < Guide.Spread ? "IN" : "OUT")}, line {angler.Loop.Length:0.0}, wet {angler.Loop.Wet}, bites {Species.Bites(new Spot { waters = Waters.Stream, depth = Brook.Level(angler.Loop.Fly) + Brook.Dip(angler.Loop.Fly) - ground.SampleHeight(angler.Loop.Fly) - ground.transform.position.y, hour = Day.Hour, clock = Save.Clock() })}");
+                    Play(4);
+                }
+            }
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
     /// The same at a pool far down the brook and at one in the middle, with the pad. Tools/unity.sh WalkCheck.PostMore "WALKED"
     public static void PostMore()
     {
@@ -691,7 +714,7 @@ public static partial class WalkCheck
         Stand(stand, lands); if (hour > 20) Lamp(); Play(3); Shot("2-there");
         if (rod == 1)
         {
-            Soon(99); angler.Hold = true; Until(() => angler.Loop.Ripe, 4); Play(0.2f); Shot("3-behind"); angler.Hold = false; Down(); var fly = angler.Loop.Fly; Step($"the fly {new Vector2(fly.x - lands.x, fly.z - lands.z).magnitude:0.0} m from the middle of the ring"); Shot("4-down");
+            Soon(99); Look(guide.Mark("던질 곳").Value); angler.Hold = true; Until(() => Beat == Stroke.Act.Loose, 4); Play(0.3f); Shot("3-behind"); angler.Hold = false; Down(); var fly = angler.Loop.Fly; Step($"the fly {new Vector2(fly.x - lands.x, fly.z - lands.z).magnitude:0.0} m from the middle of the ring"); Shot("4-down");
             Debug.Log($"WALKED {Path.GetFullPath(folder)}"); return; }
         angler.Hold = true; Must(Until(() => { guide.Aim(); return angler.Lands is { } at && new Vector2(at.x - lands.x, at.z - lands.z).magnitude < 0.6f; }, 2), "the throw's ring comes into it"); Shot("3-now"); angler.Hold = false;
         Play(3); Shot("4-thrown"); Step($"lies {new Vector2(angler.Sim.FloatPosition.x - lands.x, angler.Sim.FloatPosition.z - lands.z).magnitude:0.0} m from the middle of the ring");

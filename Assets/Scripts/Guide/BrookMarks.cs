@@ -8,7 +8,7 @@ public partial class Guide
     /// Below these metres from the fall it goes down in steep steps from hollow to hollow. shortcut: their water lies lower than Brook.Level says, let them in when Stream has given it their heights.
     const float Cascades = 80;
     const float Near_ = 8, Far_ = 9.9f, First = 9.3f; // metres: a first fly cast, thrown when the line lies straight, goes that far (WalkCheck.FlyRing); the lure goes as far as one presses
-    public const float Spread = 1.2f;      // half the ring: a pool is 4 to 6 m wide
+    public const float Spread = 1.5f;      // half the ring: a pool is 4 to 6 m wide, and a beginner's fly comes down within that of the middle
 
     readonly List<(Vector3 stand, Vector3 lands)> posts = new();
     int searched; // the node of the brook up to which they have been looked for
@@ -19,6 +19,9 @@ public partial class Guide
     bool there;                          // one stands at it
     /// The brook's first fish is still to be caught, by one who is at a pool with a place to stand.
     bool Learning => post != null && (goal.where == Goals.Stream || goal.key == "bait" && Baited);
+
+    /// What one looks at to throw there: the fly comes down a little to the left of the look.
+    Vector3 Eyed => Learning && angler.Way == Tackle.Fly ? Ring + Vector3.Cross(Vector3.up, Ring - post.Value.stand).normalized * Angler.FlyAside : Ring;
 
     void Nearest()
     {
@@ -66,7 +69,7 @@ public partial class Guide
         float least = 9;
         for (int i = 0; i < 5; i++)
         {
-            var p = new Vector3(k.at.x, k.level, k.at.y) + (i == 4 ? Vector3.zero : Quaternion.Euler(0, i * 90, 0) * new Vector3(k.along.x, 0, k.along.y) * 0.8f);
+            var p = new Vector3(k.at.x, k.level, k.at.y) + (i == 4 ? Vector3.zero : Quaternion.Euler(0, i * 90, 0) * new Vector3(k.along.x, 0, k.along.y) * 1.2f);
             float deep = Brook.Level(p) + Brook.Dip(p) - Height(p);
             if (!Species.Bites(new global::Spot { waters = Waters.Stream, depth = deep, hour = Day.Hour, clock = Save.Clock() })) return 0; // NaN too
             least = Mathf.Min(least, deep);

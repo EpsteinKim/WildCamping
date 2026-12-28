@@ -1057,11 +1057,14 @@ public partial class Angler
 
     int flown;
 
+    /// Metres to the left of the look at which it comes down, at nine: the mean of 33 casts at four pools (WalkCheck.FlyRing, FlyCount). shortcut: a number, not the cast's own; measure again when the stroke is changed.
+    public const float FlyAside = 0.65f;
     /// Where the fly comes down if the line, now behind, is thrown forward; and where it is flying to, until it lies. Within half a metre from 1 s of the back cast on (WalkCheck.FlyRing); it draws no cast shorter.
     Vector3? FlyLands()
     {
         if (cast is not { Casting: true }) return null;
-        var p = transform.position + Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized * (cast.Reaching + 0.85f);
+        var ahead = Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
+        var p = transform.position + ahead * (cast.Reaching + 0.85f) + Vector3.Cross(ahead, Vector3.up) * FlyAside;
         p.y = Mathf.Max(GroundAt(p), Level(p) is var level && level > GroundAt(p) ? level : float.NegativeInfinity);
         return p;
     }

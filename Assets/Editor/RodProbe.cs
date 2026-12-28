@@ -403,6 +403,10 @@ public static partial class TackleCheck
     public static void RodBendFloatSwapBack() => BendStrip(Tackle.Float, false, 1, 5, 2, true);
     public static void RodBendFloatSwapBackOld() { Angler.LeadCrossing = false; BendStrip(Tackle.Float, false, 1, 5, 2, true); }
     /// The float rod with a 1 kg fish ahead that runs from the start, the rod let down while it runs by 12 and by 20 degrees.
+    /// The fly rod, cast 13 m, with a 1 kg fish that runs from the start, let down while it runs by 30, 12 and 0 degrees.
+    public static void RodBendFlyRun30() { Angler.FlyRunLower = 30; BendStrip(Tackle.Fly, false, 1, 0, 3, false, true); }
+    public static void RodBendFlyRun12() { Angler.FlyRunLower = 12; BendStrip(Tackle.Fly, false, 1, 0, 3, false, true); }
+    public static void RodBendFlyRun0() { Angler.FlyRunLower = 0; BendStrip(Tackle.Fly, false, 1, 0, 3, false, true); }
     public static void RodBendFloatRun12() { Angler.RunLower = 12; BendStrip(Tackle.Float, false, 1, 0, 0, false, true); }
     public static void RodBendFloatRun20() { Angler.RunLower = 20; BendStrip(Tackle.Float, false, 1, 0, 0, false, true); }
     public static void RodBendLureLeft() => BendStrip(Tackle.Lure, false, 1, -5);

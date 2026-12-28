@@ -116,11 +116,11 @@ void Thrown(FragInputs input, float3 V, PositionInputs posInput, inout SurfaceDa
         float left = fmod(_Brook.y, 64) - t, w = input.color.g;
         x += max(t, 0) * (0.04 * sin(left * 9 + x * 5 + id) + 0.02 * sin(left * 23 - x * 9 + id * 3));
         float4 water = SAMPLE_TEXTURE2D(_FallWater, sampler_StreamNoise, float2(x / 0.45 + id * 0.37, left * 0.75));
-        float thread = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 5.3 + id * 0.61, left * 1.3125)).z, lump = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 1.3 + id * 0.21, left * 0.9375)).z;
+        float thread = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 5.3 + id * 0.61, left * 1.3125)).z, lump = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 1.7 + id * 0.21, t * 0.5 + id * 0.7)).z; // stays: where it is thin the stone always shows, only the threads run (films). Carried along, the whole fall went white and empty twice a second
         float fine = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 13.7 + id * 0.43, left * 2.8125)).z;
         thread = 0.5 + (thread + fine - 1) * 0.9;
         float inside = smoothstep(0, 0.12, 1 - abs(e) - 0.55 * w * saturate(1.15 - water.z * 0.6 - thread * 0.7)); // its sides come apart into threads: whole, they were cut with a knife
-        float over = water.z * 0.55 + thread * 0.45 + (lump - 0.5) * 0.5 - 0.95 + lerp(0.2, 1.25, w * lerp(0.85, 1.1, saturate(_Brook.x - 0.5)));
+        float over = (water.z - 0.5) * 0.3 + thread * 0.6 + (lump - 0.5) * 0.7 - 0.65 + lerp(0.2, 1.25, w * lerp(0.85, 1.1, saturate(_Brook.x - 0.5)));
         full = smoothstep(0, 0.85, over) * inside;
         film = (1 - full) * inside * lerp(1, 0.35, w) * smoothstep(0, 0.5, input.color.a);
         a = saturate(full * smoothstep(0, 0.5, input.color.a) + film);

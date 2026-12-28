@@ -6,6 +6,7 @@ Shader "WildCamping/FishSkin"
         _Sheen("White mirror in the skin besides its silver", Range(0, 0.5)) = 0
         _Glints("White mirror where the film of water looks straight up", Range(0, 1)) = 0
         _Ripple("How much the waves of the film break the sun", Range(0, 2)) = 0
+        _Veil("How much of a grey sky its wet back mirrors", Range(0, 1)) = 0.2
         _Waves("How high the waves of the film are", Range(0, 2)) = 1
         _Shut("Share of what does not come from the open sky that is not mirrored", Range(0, 1)) = 1
         // Following set of parameters represent the parameters node inside the MaterialGraph.

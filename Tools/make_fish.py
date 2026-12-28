@@ -17,7 +17,7 @@ EYES = {'trout': ((.0716, .0251, .0082), (.0696, .0267, .0082)), 'char': ((.063,
         'masu': ((.0765, .0375, .012), (.070, .0375, .0105)), 'lenok': ((.0735, .015, .0125), (.076, .015, .0125)), 'mandarin': ((.103, .0275, .014), (.100, .0275, .013)), 'carp': ((.094, .036, .006), (.086, .036, .006)),
         'crucian': ((.0865, .015, .013), (.0975, .010, .014)), 'smelt': ((.089, .0225, .0125), (.0875, .0225, .0125)), 'taimen': ((.0716, .0251, .0082), (.0696, .0267, .0082)), 'eel': ((.0242, .0089, .0015), (.0242, .0089, .0015))}
 # The eye: how far the iris reaches, the pupil's share of it, and the bright and the dark colour of the iris where the scan's own is no use.
-IRIS = {'trout': (.0158, .42, None), 'minnow': (.0208, .56, None), 'char': (.0208, .50, ((.50, .42, .25), (.20, .15, .08))), 'catfish': (.0078, .46, ((.44, .37, .20), (.12, .10, .05))), 'masu': (.0220, .54, None), 'lenok': (.0185, .52, ((.46, .42, .29), (.20, .17, .11))),
+IRIS = {'trout': (.0145, .46, None), 'minnow': (.0208, .56, None), 'char': (.0155, .54, ((.50, .42, .25), (.20, .15, .08))), 'catfish': (.0078, .46, ((.44, .37, .20), (.12, .10, .05))), 'masu': (.0220, .54, None), 'lenok': (.0170, .55, ((.46, .42, .29), (.20, .17, .11))),
         'mandarin': (.0205, .50, ((.60, .40, .15), (.17, .075, .035))), 'carp': (.0116, .55, None), 'crucian': (.0222, .60, ((.48, .42, .25), (.22, .185, .11))), 'smelt': (.0230, .50, ((.80, .79, .72), (.44, .43, .38))), 'taimen': (.0108, .46, None), 'eel': (.0037, .42, ((.50, .42, .22), (.12, .10, .05)))}
 # Sheets thinner than this, between here and here, are fins (the fringe round an eel's tail grows out of its skin and stays).
 THIN = {'eel': (.006, .1, .3, .010)}
@@ -420,6 +420,7 @@ def sealed(o):
             l = e.link_loops[0]; b.faces.new((l.link_loop_next.vert, l.vert, c), l.face)
     print('SEALED', sorted(((len(r), [round(x, 2) for x in r[0].verts[0].co]) for r in rims), reverse=True)[:12]); b.to_mesh(o.data); b.free()
 
+SCANNED = {'trout': .0158, 'char': .0208, 'lenok': .0185}  # how far the scan's own eye reached where the new one is smaller: photographs have it 13 to 17 % of the head's length
 def eyeball(tree, side, y, z, r, rings=7, round_=28):
     """The living eye: a low dome set into the skin. Its picture has a place of its own, (0,0)-(1,1) here, the snout at the left."""
     from mathutils import Vector
@@ -566,7 +567,7 @@ def look(c, wet, normal, name, size):
             gold, dusk = (np.array(q, np.float32) for q in own); iris = mix(np.broadcast_to(gold, (w, w, 3)), dusk, np.clip(.45 + .5 * ramp(np.abs(v), .3, .95) + .3 * cloud + .12 * fibre, 0, 1))
             iris = mix(iris, np.minimum(gold * 1.35, .9), np.exp(-((hole - 1.08) / .06) ** 2) * (.5 + .3 * cloud)[..., None][..., 0]); e = mix(iris, e, ramp(r, .84, .98))
         else: grey = e.mean(-1, keepdims=True); e = np.clip(grey + (e - grey) * 1.25, 0, 1) * (1 + .07 * fibre * (r < .9))[..., None]  # dead, it had faded
-        e = e * (1 - .45 * np.exp(-((r - .90) / .06) ** 2))[..., None]; e = mix(e, np.array((.006, .007, .009), np.float32), 1 - ramp(hole, .97, 1.09))
+        e = e * (1 - (.22 if name in SCANNED else .45) * np.exp(-((r - .90) / (.11 if name in SCANNED else .06)) ** 2))[..., None]; e = mix(e, np.array((.006, .007, .009), np.float32), 1 - ramp(hole, .97, 1.09))
         c[s] = np.where((r < 1.02)[..., None], e, c[s]); disc = r < .97; wet[s] = np.maximum(wet[s], disc); normal[s] = np.where((r < .97)[..., None], np.array((.5, .5, 1), np.float32), normal[s])
     return c
 
@@ -929,7 +930,7 @@ def grain(c, normal, p, shape, skin, gone, wide=40, back=.225):
     return np.where(skin[..., None], g, 1), normal
 
 # Scales along the side line, rows on a side, how high they stand, how dark their roots are, how far the scan's own marks are smoothed away.
-TILED = {'crucian': (30, 15, .6, .20, 22), 'carp': (37, 15, 1, .42, 22), 'minnow': (44, 17, .35, .16, 16), 'smelt': (58, 22, .35, .16, 12)}
+TILED = {'crucian': (30, 15, .6, .20, 22), 'carp': (37, 15, 1, .42, 22), 'minnow': (44, 17, .35, .16, 16), 'smelt': (58, 22, .2, .06, 12)}
 def shingled(p, shape, line, rows):
     """Scales that lie like tiles, the one before over the one behind: `line` of them along the side line from gill cover to tail, smaller towards tail and back, 2 * `rows` rows round the body.
     How high each point stands, how far it is from the root of its scale (0, dark) to the free rim (1, pale), and a tone of its own for every scale."""
@@ -1230,6 +1231,11 @@ for name in args[2:] or FISH:
     if name == 'catfish': hemmed(low)
     lod = [low, copy(low, f'{name}_LOD1', 4500), copy(low, f'{name}_LOD2', 1100)]
     for o in lod: only(o); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.delete_loose(use_verts=True, use_edges=True, use_faces=False); bpy.ops.object.mode_set(mode='OBJECT')
+    if name in SCANNED:  # what is left of the scan's eye round the new one is skin
+        old, new = SCANNED[name], IRIS[name][0]
+        for side, (ey, ez, _) in zip((1, -1), eyes):
+            from_ = np.hypot(at[..., 1] - ey, at[..., 2] - ez); here = skin * (at[..., 0] * side > 0); ring = (here > .5) & (from_ > old * 1.25) & (from_ < old * 1.6); k = here * (from_ > new * .95) * (1 - ramp(from_, old * 1.05, old * 1.35))
+            c = mix(c, np.broadcast_to(np.median(c[ring], 0) * .92, c.shape), .85 * k); normal = mix(normal, np.array((.5, .5, 1), np.float32), .7 * k)
     c = look(c, wet, normal, name, size); inside, dim = gullet(c, wet, size); gills(c, wet, size); silver *= 1 - wet; guanine *= 1 - wet
     if name == 'minnow': save('minnow_dress_d', np.where((sheets | (wet > 0))[..., None], c, paint_minnow(c.copy(), at, used & ~sheets, shape)[0].clip(0, .95)), 'JPEG')  # a courting male, rare
     if name == 'eel': normal = slime(normal, at, used & ~sheets)

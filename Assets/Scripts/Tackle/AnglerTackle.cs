@@ -1383,7 +1383,7 @@ public partial class Angler
         if (posts != null)
             foreach (var post in posts)
             {
-                float s = post.parent.lossyScale.x, on = cast.Wet && !cast.Casting && !taken ? 1 : 0;
+                float s = post.parent.lossyScale.x, on = cast.Wet && !cast.Casting && !taken && cast.Out > FlyLine.Least + 0.8f ? 1 : 0; // not hanging from the tip into the shallows at the feet, where it stood as a small orange hand
                 // By night a third larger still: at 14 m under the full moon it was a small orange speck, found only just (shore, NightCheck.FullFly).
                 float dark = Mathf.Lerp(1.35f, 1, day), wide = Mathf.Max(1, on * 12 * dark * pixel * far / (0.0028f * s)), tall = Mathf.Max(1, on * 15 * dark * pixel * far / (0.0066f * s));
                 post.localScale = new Vector3(0.0028f * wide, 0.0033f * tall, 0.0028f * wide);

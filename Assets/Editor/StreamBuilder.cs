@@ -863,7 +863,7 @@ public static class StreamBuilder
                 float tone = Noise(p.x / 1.9f + 40, p.y / 1.9f);
                 // Silt settles where the current slackens: along the banks of a glide and behind the stones, where the trout lie.
                 float slack = Ease(0.42f, 0.14f, Brook.Pace(run, k, off, p)) * Ease(0.1f, 0.3f, wet);
-                if (run == Brook.Down && !coarse && StreamBuilder.rows.Any(j => places[a] >= j - 3 && places[a] < j + 1.4f && Mathf.Abs(off) < k.half + (places[a] < j ? 0.2f : -0.3f))) (tone, wet, sprays[a]) = (-0.9f, 0, 1); // what the falls come down over is black with wet, and the last metre before the lip: with silt on it, it was a pale slab in the air under the clear water
+                if (run == Brook.Down && !coarse && StreamBuilder.rows.Any(j => places[a] >= j - 2 && places[a] < j + 1.4f && Mathf.Abs(off) < k.half - (places[a] < j ? 0 : 0.3f))) (tone, wet, sprays[a]) = (-0.9f, 0, 1); // what the falls come down over is black with wet, and the last metre before the lip: with silt on it, it was a pale slab in the air under the clear water
                 s.colours.Add(new Color(Mathf.LerpUnclamped(0.36f, 0.62f, tone) * (run == Brook.Down ? 1 - 0.25f * Wooded(k.s) : 1), thin, Mathf.Max(0.5f * sprays[a], Damp(wet, 0.12f + 0.3f * Noise(p.x / 0.8f + 20, p.y / 0.8f))), wet > 0 ? slack : Ease(-0.02f, -0.25f, wet) * 0.9f)); // the shader breaks the moss up
             }
             rows++;
@@ -1487,7 +1487,8 @@ public static class StreamBuilder
                     }
                     if (fish) continue;
                     float low = cascade ? Mathf.Lerp(down, up, 0.15f) : down - 0.04f; // the water at its foot: by one half way up, the foot was brown with algae in the open air
-                    float laid = Block(p, own * 1.12f, up + (Mathf.Abs(off) > k.half * 0.8f ? R(0.05f, 0.15f) : own > 0.8f ? R(cascade ? 0.18f : 0.1f, cascade ? 0.42f : 0.36f) : R(cascade ? 0.12f : 0.04f, cascade ? 0.3f : 0.2f)), low, q.along, wedged: cascade, soaked: 0.1f + 2 * Mathf.Max(0, up - low)); // to a hand above where the water comes over; its back stays dry
+                    float laid = Block(p, own * (cascade ? 1.12f : 0.98f), // in the riffles they reached into the gap, and its water was a bent ribbon
+                         up + (Mathf.Abs(off) > k.half * 0.8f ? R(0.05f, 0.15f) : own > 0.8f ? R(cascade ? 0.18f : 0.1f, cascade ? 0.42f : 0.36f) : R(cascade ? 0.12f : 0.04f, cascade ? 0.3f : 0.2f)), low, q.along, wedged: cascade, soaked: 0.1f + 2 * Mathf.Max(0, up - low)); // to a hand above where the water comes over; its back stays dry
                     if (laid > 0) great.Add((p, laid));
                     if (cascade)
                         foreach (var (many, least, most) in new[] { (1, 0.4f, 0.6f), (2, 0.22f, 0.36f), (3, 0.11f, 0.2f) })

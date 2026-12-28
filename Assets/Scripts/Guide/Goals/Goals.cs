@@ -11,7 +11,7 @@ public static class Goals
         public bool camp, slung; // within 40 m of the fire; a lure or a fly rod is on the back
         public bool floats; // the float rod is on the back
         public bool away; // from any water one could cast into
-        public bool stuck; // the lure has caught on something
+        public bool stuck, weed; // the lure has caught on something; and that is weed, which wants the pull a stone does not
         public bool marked; // the ring to throw at lies on the water
         public bool post; // at the brook, a few steps from the ring on the ground one throws from
         public bool worm, baited, empty; // bait in the pouch; bait on the hook of the float in the hand; none on it, and one has learned what it is for
@@ -40,8 +40,8 @@ public static class Goals
 
     /// How the rod in the hand is cast, and what to do with its line in the water: the float is watched, the fly left to drift, the lure wound in.
     static string Throw(Now s) => s.post ? "땅의 '설 자리'로 걸어가 고리 안에 서기" : s.way == 1 ? (s.brook && s.marked ? "'던질 곳'을 보며 " : "") + "왼쪽 버튼을 누르고 하나, 둘 센 뒤 놓아 던지기"
-        : s.brook && s.marked ? "'던질 곳'을 보며 왼쪽 버튼을 누르고, 나타난 하늘색 고리가 거기 닿자마자 놓기"
-        : s.brook ? "왼쪽 버튼을 누르고, 나타난 하늘색 고리가 물 위에 있을 때 놓아 던지기" // it runs over the pool in a second
+        : s.brook && s.marked ? "'던질 곳'을 보며 왼쪽 버튼을 누르고 있다가, 하늘색 고리가 거기 들어가자마자 놓기"
+        : s.brook ? "왼쪽 버튼을 누르고 있다가, 하늘색 고리가 물 위에 있을 때 놓아 던지기" // it runs over the pool in a second
         : s.marked ? "'던질 곳'을 보며 왼쪽 버튼을 누르고 있다가, 하늘색 고리가 거기 닿으면 놓기" // two rings: which of them moves was not known before the button was down
         : "왼쪽 버튼을 누르고 있다가, 하늘색 고리가 먼 물에 닿으면 놓아 던지기";
     /// Before the cast: nobody throws from the tent. The key was named 18 m from the water, and whoever pressed it there had the float on the grass and was told to watch it.
@@ -49,6 +49,7 @@ public static class Goals
     static string Fish(Now s) => s.way switch
     {
         1 => s.soft ? "약한 입질: 바로 왼쪽 버튼을 눌러 채기" : s.nymph ? "저절로 흐르게 두다가, 물에 뜬 털뭉치가 멈칫하면 바로 왼쪽 버튼을 눌러 채기" : "저절로 흐르게 두다가, 물이 튀며 파리가 사라지면 '하나' 하고 왼쪽 버튼을 눌러 채기",
+        2 when s.stuck && s.weed => "오른쪽 버튼을 누른 채 꾸준히 감아 물풀 뜯어내기",
         2 when s.stuck => "감지 말고, 왼쪽 버튼으로 톡톡 털어 빼기",
         2 when s.brook => "오른쪽 버튼으로 감으면서 왼쪽 버튼을 톡톡 누르다가, 덜컥 당겨지면 바로 왼쪽 버튼을 눌러 채기", // the quick fish of running water strike at a darting thing; wound without it, not one took it (WalkCheck.LureWhy)
         2 => "오른쪽 버튼을 누르고 감다가, 낚싯대가 덜컥 당겨지면 바로 왼쪽 버튼을 눌러 채기",

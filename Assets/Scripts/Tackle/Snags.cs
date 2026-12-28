@@ -19,6 +19,7 @@ public partial class Angler
     static readonly Collider[] touched = new Collider[8];
     Grab hold;
     /// The lure hangs in sunken wood, not on stone or in weed.
+    public bool SnagInWeed => Sim is { Stuck: true } && hold == Grab.Weed;
     public bool SnagOnWood => Sim.Stuck && hold == Grab.Wood;
     Vector3 caughtWay;
     float chafe, strain, spared, singing; // singing: seconds the line has been hauled past the warning
@@ -73,7 +74,7 @@ public partial class Angler
         bendSpeed += (at - tip).normalized * 5;
         Did?.Invoke(TackleSound.Snag, at);
         if (hold == Grab.Weed) Teach("weed", "물풀에 걸렸다. 오른쪽 버튼으로 꾸준히 당기면 뜯겨 나옵니다", "물풀에 걸렸다. 오른쪽 버튼으로 꾸준히 당기세요");
-        else Teach("snag", "무언가에 걸렸다. 물고기가 아니니 그만 감고 왼쪽 버튼으로 톡톡 털거나, 반대쪽에서 당겨 보세요", "바닥에 걸렸다. 그만 감고 왼쪽 버튼으로 톡톡 터세요" + (waterAt - ground < 1.2f ? ". 얕은 데서는 닿자마자 쉬지 않고 감아야 덜 걸립니다" : ""));
+        else Teach("snag", "무언가에 걸렸다. 물고기가 아니니 그만 감고, 빠질 때까지 왼쪽 버튼을 톡톡 누르세요", "바닥에 걸렸다. 그만 감고 왼쪽 버튼으로 톡톡 터세요" + (waterAt - ground < 1.2f ? ". 얕은 데서는 닿자마자 쉬지 않고 감아야 덜 걸립니다" : ""));
     }
 
     static Vector3 Flat(Vector3 v) => new(v.x, 0, v.z);
@@ -132,7 +133,7 @@ public partial class Angler
         else if (++shakes == Vain)
         {
             warned = true; // hauling until it parts is what is told now
-            Say("좀처럼 빠지지 않는다. 옆으로 걸어가 당겨 보고, 그래도 안 되면 오른쪽 버튼을 누르고 버텨 줄을 끊으세요. " + NextLure);
+            Say("좀처럼 빠지지 않는다. 물가를 따라 옆으로 간 뒤 오른쪽 버튼으로 살짝 감아 보고, 그래도 안 되면 오른쪽 버튼을 누르고 버텨 줄을 끊으세요. " + NextLure);
         }
     }
 

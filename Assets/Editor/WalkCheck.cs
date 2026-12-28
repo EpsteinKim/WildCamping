@@ -840,7 +840,7 @@ public static partial class WalkCheck
     {
         (W, H) = (2560, 1440);
         Begin(hour);
-        Known(); Keep("rod", "slept");
+        Known(); Keep("rod", "slept"); TakeRod(rod); // the fly has places of its own
         var took = System.Diagnostics.Stopwatch.StartNew(); var all = guide.Posts; Debug.Log($"WALK {all.Count} posts found in {took.Elapsed.TotalMilliseconds:0.0} ms");
         foreach (var (s, l) in all)
         {
@@ -848,10 +848,9 @@ public static partial class WalkCheck
             Debug.Log($"WALK post {s.x:0.0} {s.z:0.0}, {Brook.Down.OrderBy(k => (k.at - new Vector2(l.x, l.z)).sqrMagnitude).First().s:0} m from the fall, throws {new Vector2(l.x - s.x, l.z - s.z).magnitude:0.0} m, {s.y - l.y:0.00} m over the water, {deep:0.00} m deep");
             Must(Species.Bites(new Spot { waters = Waters.Stream, depth = deep, hour = Day.Hour, clock = Save.Clock() }), "something bites in the ring");
         }
-        TakeRod(rod);
         var (stand, lands) = all.OrderBy(p => (p.stand - player.transform.position).sqrMagnitude).First(); // the one whoever comes from the camp is led to
         var back = Quaternion.Euler(0, 25, 0) * Vector3.ProjectOnPlane(stand - lands, Vector3.up).normalized;
-        Stand(stand + back * 6, lands); if (hour > 20) Lamp(); Play(3); if (rod != 1) Shot("1-coming");
+        Stand(stand + back * 6, lands); if (hour > 20) Lamp(); Play(3); if (rod != 1) Shot("1-coming"); else { angler.Hold = true; Play(1.6f); Shot("1-thrown-from-elsewhere"); angler.Hold = false; Play(6); }
         Stand(stand, lands); if (hour > 20) Lamp(); Play(3); Shot("2-there");
         if (rod == 1)
         {

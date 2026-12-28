@@ -24,8 +24,9 @@ public class Midges : Creature
     // Unlike one another: tall and thin, short and stout.
     static readonly float[] Tall = { 2.3f, 1.7f, 2.9f }, Wide = { 0.34f, 0.42f, 0.38f };
     readonly Vector4[] places = new Vector4[Clouds], looks = new Vector4[Clouds], leans = new Vector4[Clouds];
+    Vector4 land; // for each, 1: a hill or wood behind it, and no sun on it
     Material specks;
-    static readonly int Swarm = Shader.PropertyToID("_Swarm"), Look = Shader.PropertyToID("_SwarmLook"), Lean = Shader.PropertyToID("_SwarmLean"), Air = Shader.PropertyToID("_SwarmAir"), LampAt = Shader.PropertyToID("_SwarmLamp"), Candela = Shader.PropertyToID("_SwarmCandela");
+    static readonly int Swarm = Shader.PropertyToID("_Swarm"), Look = Shader.PropertyToID("_SwarmLook"), Lean = Shader.PropertyToID("_SwarmLean"), Air = Shader.PropertyToID("_SwarmAir"), Land = Shader.PropertyToID("_SwarmLand"), LampAt = Shader.PropertyToID("_SwarmLamp"), Candela = Shader.PropertyToID("_SwarmCandela");
     bool atLamp;
     static int renders, queued = -1;
     static bool counting;
@@ -71,11 +72,12 @@ public class Midges : Creature
             }
             shown[c] = Mathf.MoveTowards(shown[c], lost ? 0 : much, dt * 0.5f);
             // A hill or a wood between them and the sun puts them out: looked for once a second.
-            if (shown[c] > 0 && (sunny[c] -= dt) < 0) { sunny[c] = 1; drowned[c] = dim && !byLamp && !brook[c] && Hill(middle[c]); lit[c] = Physics.Raycast(middle[c] + Vector3.up, w.Sunward, 1500) ? 0 : 1; }
-            float tall = c == 0 && atLamp ? 1.5f : Tall[c] * grand[c], wide = Wide[c] * grand[c];
+            if (shown[c] > 0 && (sunny[c] -= dt) < 0) { sunny[c] = 1; bool hill = !byLamp && !brook[c] && Hill(middle[c]); drowned[c] = dim && hill; lit[c] = Physics.Raycast(middle[c] + Vector3.up, w.Sunward, 1500) ? 0 : 1;
+                land[c] = (brook[c] || hill) && (dim || lit[c] == 0) ? 1 : 0; } // over the brook the far mountains stand behind them, which no ray meets
+            float tall = c == 0 && atLamp ? 1.5f : Tall[c] * grand[c], wide = Wide[c] * grand[c] * (Mayfly ? 1.5f : 1); // each keeps about a metre from the next (Swarm.shader): close together they rose and fell like the drops of a fountain
             looks[c] = new Vector4(tall, wide, c * 2.4f, Mathf.MoveTowards(looks[c].w, lit[c], dt));
             var foot = middle[c] + Vector3.down * Low;
-            places[c] = new Vector4(foot.x, foot.y, foot.z, shown[c] * (Mayfly ? 0.55f : 1));
+            places[c] = new Vector4(foot.x, foot.y, foot.z, shown[c] * (Mayfly ? 0.42f : 1));
             if (shown[c] < 0.02f) continue;
             // It wanders about its place and leans with the wind, most at its top; its middle, and so the outline, goes with it.
             float t = w.Now, own = c * 2.4f, bend = 0.22f + 0.16f * Mathf.Sin(t * 0.6f + own);
@@ -201,6 +203,7 @@ public class Midges : Creature
         specks.SetVectorArray(Swarm, places);
         specks.SetVectorArray(Look, looks);
         specks.SetVectorArray(Lean, leans);
+        specks.SetVector(Land, land);
         specks.SetVector(Air, new Vector4(w.Now, Mayfly ? 1 : 0));
         var lantern = Lamplight.Lit;
         specks.SetVector(LampAt, lantern ? lantern.flame.transform.position : Vector3.zero);

@@ -34,7 +34,7 @@ public partial class Guide
     {
         beat = Stroke.Act.None;
         bool throws = angler && (angler.Casting || flying);
-        if (throws) { if (!midcast) Hint.Past(); Hint.Hold(); } // the eyes are on the throw
+        if (throws) { if (!midcast) { Hint.Past(); Hint.Stale("rods"); } Hint.Hold(); } // the eyes are on the throw
         midcast = throws;
         // Out of the water, it looks wound in, but a press throws only from the tip: nothing happened, and nothing said why.
         almost = angler && angler.isActiveAndEnabled && angler.Sim is { Fish: FishState.None, Stuck: false } && angler.Almost && !angler.Reel ? Then(almost, 1, dt) : 0;

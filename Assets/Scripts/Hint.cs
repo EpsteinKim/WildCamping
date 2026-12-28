@@ -91,8 +91,17 @@ public class Hint : MonoBehaviour
     {
         if (self && self.waited == key) { Over(); self.waited = null; }
         First(key);
+        Unqueue(key);
+    }
+
+    /// Word of something just done that still waits its turn is stale by now: it goes unsaid, and counts as not told.
+    public static void Stale(string key) { if (Unqueue(key)) told.Remove(key); }
+
+    static bool Unqueue(string key)
+    {
         int n = waiting.Count;
         for (int i = 0; i < n; i++) { var w = waiting.Dequeue(); if (w.key != key) waiting.Enqueue(w); }
+        return waiting.Count < n;
     }
 
     /// What the evening left waiting, or the hours slept through, is not told in the morning: it is kept for the next time. After waking "내일 새벽엔" stood over the dawn itself.

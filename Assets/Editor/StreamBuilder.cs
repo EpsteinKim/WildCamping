@@ -843,7 +843,7 @@ public static class StreamBuilder
                 y = Mathf.Lerp(y, hangs ? y - 0.9f : land + over, Ease(Mathf.Lerp(0.9f, 0.4f, wood), Mathf.Lerp(1.8f, 1, wood), out_));
                 if (!hangs && y < land + over) (y, wet) = (land + over, Mathf.Min(wet, level - land - over));
                 (highs[a], soaked[a], sprays[a]) = (y, wet, spray);
-                thins[a] = Mathf.Abs(t) > 0.999f ? 1 : Ease(Mathf.Lerp(0.7f, -0.2f, wood), Mathf.Lerp(Bank - 0.1f, 0.45f, wood), out_ + (Noise(p.x / 1.4f + 9, p.y / 1.4f) - 0.5f) * Mathf.Lerp(1.3f, 0.9f, wood));
+                thins[a] = Mathf.Abs(t) > 0.999f ? 1 : Ease(Mathf.Lerp(0.7f, -0.2f, wood), Mathf.Lerp(Bank - 0.1f, 0.45f, wood), out_ + (Noise(p.x / 1.4f + 9, p.y / 1.4f) - 0.5f) * Mathf.Lerp(1.3f, 0.9f, wood)) * Ease(0.4f, 0.15f, y - land); // with a ditch under it, its end stood in the air as the edge of a roof
                 // A brook leaves no gravel a metre above itself: there the bank is earth and turf.
                 thins[a] = Mathf.Max(thins[a], Ease(0.45f, 0.95f, y - shore + (Noise(p.x / 0.9f, p.y / 0.9f + 70) - 0.5f) * 0.4f) * Ease(0.5f, 0.2f, y - land)); // only with that earth close under it, or it was a hole with a black pit behind
             }

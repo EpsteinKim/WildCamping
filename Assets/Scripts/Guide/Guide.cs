@@ -476,8 +476,9 @@ public partial class Guide : MonoBehaviour
         if (Throwing && Floats && fresh < 1) Target(Flat(angler.Loop.Fly - Ring).magnitude < Spread ? 1 : 0);
         if (Busy) return;
         // What the task is about, from farther off: its mark fades as one comes near, and the thing itself takes over.
-        if (Throwing || Learning) Target(met);
-        if (Learning && !there) standing = Glow.At(post.Value.stand + Vector3.up * 0.1f, 0.6f, Glow.Bright, Lasts, -1.4f, standing);
+        // Thrown from elsewhere, neither shows: "now!" stood over a ring no throw from there reaches, and a place to walk to first.
+        if (Throwing || Learning && !midcast) Target(met);
+        if (Learning && !there && !midcast) standing = Glow.At(post.Value.stand + Vector3.up * 0.1f, 0.6f, Glow.Bright, Lasts, -1.4f, standing);
         if (Wanted is { } thing) Glow.Hum(thing, Glow.Warm, Lasts);
         // The wood it hides under too: at dusk it was one dark lump more.
         if (goal.where == Goals.Bait) foreach (var f in finds) if (f.lid && f.body && f.at == goalAt && (f.at - eye.position).sqrMagnitude < Wide * Wide) Glow.Hum(f.body, Glow.Warm, Lasts);
@@ -805,7 +806,7 @@ public partial class Guide : MonoBehaviour
             Words(p.x + side * text * 1.1f - (right ? w : 0), p.y);
             return;
         }
-        if (s.name == Lands && midcast) return; // its disc is enough while one aims: with a long line the name lay on the blue ring
+        if (s.name is Lands or Post && midcast) return; // the disc is enough while one aims: with a long line the name lay on the blue ring
         // The rod in the hand would lie under the words: both stand left of it, the mark as near as it can.
         var under = p + new Vector2(0, s.name == Post ? text * 1.9f : -text * 1.25f); // below its ring: above it the words stood between two rings
         float rod = RodAt(under, span / 2, text * 1.5f, wide, high, s.aside);

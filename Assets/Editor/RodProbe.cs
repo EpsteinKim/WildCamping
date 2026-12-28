@@ -344,7 +344,12 @@ public static partial class TackleCheck
     public static void RodBendFly() => BendStrip(Tackle.Fly);
     /// The fly rod with the fish hooked 2.5 m out at one's feet: does the rod fold (butt and line under 60 degrees)?
     public static void RodBendFlyNear() => BendStrip(Tackle.Fly, true);
-    static void BendStrip(Tackle way, bool near = false) => Run("rods-bendstrip", 12, () =>
+    /// The float and spinning rods with the fish 5 m to the right of where it took, and with a 3 kg fish ahead.
+    public static void RodBendFloatRight() => BendStrip(Tackle.Float, false, 1, 5);
+    public static void RodBendLureRight() => BendStrip(Tackle.Lure, false, 1, 5);
+    public static void RodBendFloat3() => BendStrip(Tackle.Float, false, 3);
+    public static void RodBendLure3() => BendStrip(Tackle.Lure, false, 3);
+    static void BendStrip(Tackle way, bool near = false, float kg = 1, float right = 0) => Run("rods-bendstrip", 12, () =>
     {
         var shore = Shore();
         Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
@@ -382,7 +387,8 @@ public static partial class TackleCheck
             frame++;
             angler.Hold = frame is >= 6 and < 12;
             var ahead = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
-            if (frame == 18) Hooked("무지개송어", 1, near ? cam.transform.position + ahead * 2.5f + Vector3.down * 2.2f : (way == Tackle.Fly ? Of<FlyLine>(angler, "cast").Fly : angler.Sim.FloatPosition) + Vector3.down * 0.6f);
+            var aside = Vector3.Cross(Vector3.up, ahead) * right;
+            if (frame == 18) Hooked("무지개송어", kg, aside + (near ? cam.transform.position + ahead * 2.5f + Vector3.down * 2.2f : (way == Tackle.Fly ? Of<FlyLine>(angler, "cast").Fly : angler.Sim.FloatPosition) + Vector3.down * 0.6f));
             Step();
             if (frame % 6 == 0)
             {

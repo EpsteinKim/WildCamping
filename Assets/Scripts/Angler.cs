@@ -609,7 +609,13 @@ public partial class Angler : MonoBehaviour
         // The float rod comes to its best pose, upright on the far side of the fish, as the fight goes on with the fish ahead as well: on the side
         // away from where the fish last went, out of a dead zone of 8 degrees so that it never swings to and fro over a fish in the middle.
         float azNow = fishAt.z > 0.5f ? Mathf.Atan2(fishAt.x, fishAt.z) * Mathf.Rad2Deg : 0;
-        if (Sim.Fish != FishState.Hooked) lastSide = -strikeSide; else if (Mathf.Abs(azNow) > 8) lastSide = Mathf.Sign(azNow);
+        // Where the fish is going across, not only where it is: leaning over only once it was beyond the middle, the rod still leaned the old way
+        // while the fish came across in front, its bend seen end on as a hairpin for 1.5 s (swap2-rl-eye). A fish that only stands there keeps the
+        // dead zone.
+        crossing = Mathf.Lerp(crossing, dt > 0 ? (fishAt.x - fishWasX) / dt : 0, 1 - Mathf.Exp(-3 * dt));
+        fishWasX = fishAt.x;
+        float azSoon = fishAt.z > 0.5f ? Mathf.Atan2(fishAt.x + crossing * 1.2f, fishAt.z) * Mathf.Rad2Deg : 0;
+        if (Sim.Fish != FishState.Hooked) lastSide = -strikeSide; else if (LeadCrossing && Mathf.Abs(crossing) > 0.6f && Mathf.Abs(azSoon) > 8) lastSide = Mathf.Sign(azSoon); else if (Mathf.Abs(azNow) > 8) lastSide = Mathf.Sign(azNow);
         bool settles = Way == Tackle.Float && Sim.Fish == FishState.Hooked && fought > 1.2f;
         if (settles) leanTo = -lastSide;
         leanSide = Mathf.MoveTowards(leanSide, Sim.Fish == FishState.Hooked ? leanTo : strikeSide, dt / (settles ? 1.5f : 0.8f));
@@ -1249,6 +1255,8 @@ public partial class Angler : MonoBehaviour
     /// With the fish ahead the bend lay in a plane through the eye and the rod read as a straight stick (22 and 10 % bowed in the picture,
     /// TackleCheck.RodBowSweep); the butt 25 degrees higher, less across and the hand out to the right and lower: 43 and 24 %, the float rod's
     /// tip off the left rim (x 0.06, was -0.02).
+    public static bool LeadCrossing = true; // probes compare without it
+    float crossing, fishWasX; // the fish's way across the view, m/s, smoothed, and where it was last frame
     float lastSide = 1; // -1 left, 1 right: where the fish last went out of the middle
     float sideRight, sideOn; // 0 to 1, smoothed: the float rod's fish off to the right, and off to either side
     float pulled; // 0 to 1, smoothed: the pull of the fish, from 1.5 to 5 N; the butt goes up with it, a light fish left the tip above the view

@@ -412,3 +412,9 @@ Why: of the three methods, the lure had the one choice without a consequence: th
 - A fish off to a side gets the whole 55 degrees across (acrossTo), ahead only FloatAcross / FightAcross of it.
 - Strips: Logs/method-1225/fold-float-*, right2-*-eye, heavy-*-eye (TackleCheck.RodBendFloat/Lure, ...Right, ...3).
 - Not done: the 0.8 s while the lean changes sides (leanSide MoveTowards dt / 0.8).
+
+## Fight poses settled (method, 2026-12-28)
+- Float and spinning rods: strike across (acrossTo), fight pose of its own per rod (FloatUp/FightUp etc.), the float rod upright on the far side of the fish with the arch opening to it (sideRight, sideOn), also with the fish ahead after 1.2 s (lastSide, dead zone 8 degrees), the change of side begun by the fish's way across (crossing, 1.2 s ahead), RunLower 12 while it runs, a fish within 6 m: the rod lowered and turned (closing).
+- Pull against 0d14ab70 (RodStrikeView, seeded, one run is enough): within 6 % at 25c3b614 for float and lure, 0.3 to 3 kg, left, ahead, right. With the side pose 12 degrees lower (74e4c67c) the float's left side went to -7.3 %; put back to 8.
+- Probes: TackleCheck.RodStrikeView (tip, bend, line in view, pull, bow), RodBowSweep (pose sweep), RodBendFloat/Lure/Fly, ...Right, ...3, ...Run12/20, ...FloatOver, ...FloatSwap/SwapBack (FishingSim.Shift carries the fish, probes only), RodBendFlyNear.
+- Open: the right wrist at 38 to 44 degrees (hands, Hands.cs limit); the left hand off the crank with the spinning rod turned for a fish on the right (hands); after the change right to left the arch is small for 2 s and the line a little slack (swap4-rl-eye); a fish at one's feet closes butt and line to 45 to 60 degrees; the float tip at x 0.05 at the left rim; float, bail, net; the fly line's edge (one try in); the smelt's hook.

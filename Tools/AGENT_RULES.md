@@ -47,3 +47,6 @@ Set `model` on every new Agent call by how hard the work is; without it the agen
 - `opus`: whatever needs judgement: shape, material, pose and motion, shaders, rules of the game, the cause of a bug, and the blind verdict on pictures.
 A cheaper agent's result is looked at before it is used; if it fails twice, do that piece with the next model up. Do not start an agent for a handful of commands.
 Agents that already run keep their model, because their knowledge would be lost.
+
+## Watching real footage (user, 2026-12-28)
+Not with Claude in Chrome: it opens tabs in the user's own browser. `node Tools/film.mjs -- <youtube id> <out.jpg> <start s> <seconds, at most 30> <every s> <left,top,width as shares>` plays the video in a hidden, muted Chrome of its own and writes one sheet of pictures with their times (0,0,1 is the whole picture; a smaller width enlarges a hand). About 20 s a run. Out goes to a folder outside the repo. Find videos with WebSearch. What was seen is written into Tools/handoff/reference-rods.md, as before.

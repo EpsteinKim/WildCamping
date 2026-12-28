@@ -14,6 +14,7 @@ public partial class Guide
     int empty, tip; // casts with the lure from one spot, wound in with nothing on it; after how many of them something was last said
     Vector2 spot;
     float lying, dragged, dry, almost, aground, bare; // bare: seconds the line has ended in nothing; almost: seconds the rig has hung just short of the tip; aground: it has lain on a stone or the bank
+    bool midcast; // it was in the air, or the button held for it, a moment ago
     bool taking, explained, wound, snagged, flying, over; // over: the fly has come down beyond the water, and the line is still too long
 
     /// Fish landed with the rod in the hand.
@@ -32,7 +33,9 @@ public partial class Guide
     void Casts(float dt)
     {
         beat = Stroke.Act.None;
-        if (angler && angler.Casting) Hint.Hold(); // the eyes are on the throw
+        bool throws = angler && (angler.Casting || flying);
+        if (throws) { if (!midcast) Hint.Past(); Hint.Hold(); } // the eyes are on the throw
+        midcast = throws;
         // Out of the water, it looks wound in, but a press throws only from the tip: nothing happened, and nothing said why.
         almost = angler && angler.isActiveAndEnabled && angler.Sim is { Fish: FishState.None, Stuck: false } && angler.Almost && !angler.Reel ? Then(almost, 1, dt) : 0;
         if (Due(almost, 1)) Hint.Offer("거의 다 감았다. 오른쪽 버튼을 눌러 끝까지 감아야 다시 던질 수 있습니다");

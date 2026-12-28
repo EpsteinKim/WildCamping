@@ -868,7 +868,7 @@ public static partial class WalkCheck
         var (stand, lands) = all.OrderBy(p => (p.stand - player.transform.position).sqrMagnitude).First(); // the one whoever comes from the camp is led to
         var back = Quaternion.Euler(0, 25, 0) * Vector3.ProjectOnPlane(stand - lands, Vector3.up).normalized;
         Stand(stand + back * 6, lands); if (hour > 20) Lamp(); Play(3); if (rod != 1) Shot("1-coming"); else { angler.Hold = true; Play(1.6f); Shot("1-thrown-from-elsewhere"); angler.Hold = false; Play(6); }
-        Stand(stand, lands); if (hour > 20) Lamp(); Play(3); Shot("2-there");
+        Stand(stand, lands); if (hour > 20) Lamp(); Play(3); if (rod == 1) Shot("2-there"); else { Hint.Say("시험: 앞의 말"); Play(1); angler.Hold = true; Until(() => { guide.Aim(); return angler.Lands != null; }, 2); Play(0.35f); guide.Aim(); Shot("2-pressed"); angler.Hold = false; Play(3); angler.TakeUp(Tackle.Float, true); angler.TakeUp((Tackle)rod, true); Play(2); }
         if (rod == 1)
         {
             Soon(99); Look(guide.Mark("던질 곳").Value); angler.Hold = true; Until(() => Beat == Stroke.Act.Loose, 4); Play(0.3f); Shot("3-behind"); angler.Hold = false; Down(); var fly = angler.Loop.Fly; Step($"the fly {new Vector2(fly.x - lands.x, fly.z - lands.z).magnitude:0.0} m from the middle of the ring"); Shot("4-down");

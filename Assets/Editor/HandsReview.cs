@@ -1275,6 +1275,12 @@ public static partial class HandsCheck
         var (v, w) = (skin.vertices, body.sharedMesh.boneWeights);
         float Least(string finger) => Enumerable.Range(0, v.Length).Where(i => body.bones[w[i].boneIndex0].name.StartsWith(finger)).Min(i => at(body.transform.TransformPoint(v[i]))) * 1000;
         string text = $"{Least("thumb"):0.0} {Least("index"):0.0}";
+        if (knobFaces != null && angler.Knob) // where the deepest one lies in the knob, in its own axes, and by how many skin points it is as deep as 2 mm
+            foreach (string finger in new[] { "thumb", "index" })
+            {
+                var deep = Enumerable.Range(0, v.Length).Where(i => body.bones[w[i].boneIndex0].name.StartsWith(finger)).Select(i => body.transform.TransformPoint(v[i])).Where(q => (q - angler.Knob.position).magnitude < 0.03f).Select(q => (q, d: ToKnob(q) * 1000)).Where(q => q.d < -2).OrderBy(q => q.d).ToArray();
+                if (deep.Length > 0) Debug.Log($"KNOB deep {finger}: {deep.Length} points, " + string.Join(" ", deep.Take(4).Select(q => $"{q.d:0.0} at {angler.Knob.InverseTransformPoint(q.q) * 1000:0.0}")));
+            }
         Object.DestroyImmediate(skin);
         return text;
     }
@@ -1282,21 +1288,25 @@ public static partial class HandsCheck
     /// From a point to the faces of the crank's knob, below 0 inside it.
     static float ToKnob(Vector3 p)
     {
-        float best = 1; int round = 0;
-        var ray = new Vector3(0.317f, 0.881f, 0.351f).normalized;
+        float best = 1; var round = new int[3];
+        var rays = new[] { new Vector3(0.317f, 0.881f, 0.351f).normalized, new Vector3(-0.713f, 0.214f, 0.668f).normalized, new Vector3(0.139f, -0.557f, -0.819f).normalized }; // one alone that grazes an edge calls a point outside inside
         foreach (var f in knobFaces)
         {
             var n = (Vector3.Cross(f.b - f.a, f.c - f.a) * 1e8f).normalized; // `normalized` gives zero for faces of a millimetre
             if (n == Vector3.zero) continue;
             bool Within(Vector3 q) => Vector3.Dot(Vector3.Cross(f.b - f.a, q - f.a), n) >= 0 && Vector3.Dot(Vector3.Cross(f.c - f.b, q - f.b), n) >= 0 && Vector3.Dot(Vector3.Cross(f.a - f.c, q - f.c), n) >= 0;
             var at = p - n * Vector3.Dot(p - f.a, n);
-            if (!Within(at)) at = new[] { f.a, f.b, f.c }.OrderBy(c => (c - p).sqrMagnitude).First();
+            Vector3 Edge(Vector3 u, Vector3 w) => u + (w - u) * Mathf.Clamp01(Vector3.Dot(p - u, w - u) / Mathf.Max((w - u).sqrMagnitude, 1e-12f));
+            if (!Within(at)) at = new[] { Edge(f.a, f.b), Edge(f.b, f.c), Edge(f.c, f.a) }.OrderBy(c => (c - p).sqrMagnitude).First();
             best = Mathf.Min(best, (at - p).magnitude);
             // Inside, a line outwards leaves the shells once more often than it enters them.
-            float slope = Vector3.Dot(ray, n), t = Vector3.Dot(f.a - p, n) / slope;
-            if (t > 0 && Within(p + ray * t)) round += slope > 0 ? 1 : -1;
+            for (int r = 0; r < 3; r++)
+            {
+                float slope = Vector3.Dot(rays[r], n), t = Vector3.Dot(f.a - p, n) / slope;
+                if (t > 0 && Within(p + rays[r] * t)) round[r] += slope > 0 ? 1 : -1;
+            }
         }
-        return round != 0 ? -best : best;
+        return round.Count(r => r != 0) > 1 ? -best : best;
     }
     static (Vector3 a, Vector3 b, Vector3 c)[] knobFaces;
     /// From the skin of thumb and index finger to the knob, with the knob's size.

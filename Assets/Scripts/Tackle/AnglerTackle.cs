@@ -261,8 +261,8 @@ public partial class Angler
     // The pull begins right behind the rod hand's forefinger, where the line runs over it (hands): fixed in the eye's space the left hand began
     // at the very bottom edge of the view, and the line could end in the air. Not while the rod hand is up in the cast: the left hand stays
     // low by the waist to haul, where it went up with the forefinger and filled the view.
-    // It pulls level across to the left: down to the hip it was out of the view after a tenth of a second, and one saw nobody draw the line.
-    public Vector3 LineHand => eye.TransformPoint(Vector3.Lerp(new(-0.12f, -0.38f, 0.34f), Vector3.Lerp(Vector3.Lerp(new(-0.075f, -0.26f, 0.47f), eye.InverseTransformPoint(Forefinger()) + new Vector3(-0.035f, 0.004f, -0.02f), atFinger), new(-0.21f, -0.225f, 0.45f), Drawn) + new Vector3(-0.03f, -0.17f, -0.08f) * Haul, Mathf.SmoothStep(0, 1, atLine)));
+    // It pulls back towards the angler, down and a little to the left, as in the film PRDEdGVEF9s (reference-rods.md): right down to the hip it was out of the view after a tenth of a second.
+    public Vector3 LineHand => eye.TransformPoint(Vector3.Lerp(new(-0.12f, -0.38f, 0.34f), Vector3.Lerp(new(-0.075f, -0.26f, 0.47f), eye.InverseTransformPoint(Forefinger()) + new Vector3(-0.035f, 0.004f, -0.02f), atFinger) + new Vector3(-0.11f, 0.01f, -0.07f) * Drawn + new Vector3(-0.03f, -0.17f, -0.08f) * Haul, Mathf.SmoothStep(0, 1, atLine)));
     float atLine, atFinger; // atFinger only while it strips: in a cast it would go along with the rod hand and lie over it
     /// The haul as it is seen, 0 to 1: with each stroke the line hand pulls down towards the hip and drifts back up to the rod as the loop goes out. Only the hand: the line's own speed is FlyLine's.
     float Haul => hauled is > 0 and < 0.8f ? (hauled < 0.16f ? Mathf.SmoothStep(0, 1, hauled / 0.16f) : Mathf.SmoothStep(1, 0, (hauled - 0.16f) / 0.64f)) : 0;
@@ -1490,8 +1490,8 @@ public partial class Angler
         var off = Vector3.zero;
         if (hold > 0)
         {
-            const float thick = 0.0093f; // the finger there and half the line
-            Vector3 axis = (next - joint).normalized, middle = Vector3.Lerp(joint, next, 0.6f) + palm * 0.001f, from = lay[3] - middle, to = lay[AtHand] + (lay[AtHand + 1] - lay[AtHand]) * 20 - middle;
+            const float thick = 0.0085f; // the finger there and half the line
+            Vector3 axis = (next - joint).normalized, middle = Vector3.Lerp(joint, next, 0.7f) + palm * 0.001f, from = lay[3] - middle, to = lay[AtHand] + (lay[AtHand + 1] - lay[AtHand]) * 20 - middle;
             // In the plane of its two ends, but never so far along the finger that it leaves this bone, the finger's outline is an ellipse; flattened along `v` by `slant` it is a circle.
             var n = Vector3.Cross(from, to).normalized;
             n = Vector3.RotateTowards(Vector3.Dot(n, axis) < 0 ? -axis : axis, n, 38 * Mathf.Deg2Rad, 0);
@@ -1529,6 +1529,7 @@ public partial class Angler
     const string ShallowFly = "너무 얕습니다. 왼쪽 버튼을 눌렀다 놓기를 두세 번 되풀이해 더 멀리 던지거나, 개울의 깊은 웅덩이로 가세요";
     bool Silent(Vector3 at)
     {
+        if (Way == Tackle.Fly && cast.Out < FlyLine.Least + 0.8f) return true; // hanging from the tip into the water at one's feet, not thrown: at the ring itself one was sent to look for a pool
         float depth = waterAt - GroundAt(at);
         var spot = Here(depth);
         // Not while a fish is at the fly or lure: "물살이 얕다" was said as one looked it over (notebook).

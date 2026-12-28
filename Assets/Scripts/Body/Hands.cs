@@ -219,7 +219,7 @@ public class Hands : MonoBehaviour
             var on = Vector3.Lerp(knob.position, knob.parent.position - rod.right * 0.075f, off);
             made.Wrist = on + rod.rotation * target.Wrist;
             for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 14 * off;
-            Turn(made, on, rod.right, -1, 150, angler.Way == Tackle.Fly ? null : Quaternion.Euler(0, eye.eulerAngles.y, 0) * winds); // the round knob rolls between the pads: the wrist stays in line with the forearm all the way round
+            Turn(made, on, rod.right, -1, 150, Quaternion.Euler(0, eye.eulerAngles.y, 0) * winds); // the round knob rolls between the pads: the wrist stays in line with the forearm all the way round
         }
         else if (job == Job.Butt) { Place(target, rod, made); Turn(made, rod.position, rod.forward, -1); }
         else if (job == Job.Held) other.Place(-1, made);
@@ -254,10 +254,14 @@ public class Hands : MonoBehaviour
         {
             // The line runs through thumb and fingers towards the reel; they only loosen on the way back up, or it is bent in the empty air beside them.
             made.Set(target);
-            var level = Quaternion.Euler(0, eye.eulerAngles.y - 22 * angler.Drawn, 0); // drawn out to the left it turns with the forearm
+            // A pull comes from the shoulder and the elbow: the hand goes along with the forearm, the wrist all but still.
+            var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
+            Vector3 point = Vector3.Lerp(angler.LineHand, angler.LineGrip, angler.Gripping), body = Shoulder(eye, -1), wrist = point + level * target.Wrist, back = level * target.Rotation * Vector3.back;
+            pulls = (HandShape.Middle(body, wrist, HandShape.UpperArm, HandShape.Forearm, Pole(body, wrist, -1)) - wrist).normalized;
+            level = Quaternion.FromToRotation(back, Vector3.RotateTowards(pulls, back, 5 * Mathf.Deg2Rad, 0)) * level;
             made.Rotation = level * target.Rotation;
-            for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 4 * angler.LineOpen + (f == 0 ? 2 : 7) * angler.LetRun * angler.Gripping; // and give as a fish draws the line through them, the thumb hardly
-            made.Wrist = Vector3.Lerp(angler.LineHand, angler.LineGrip, angler.Gripping) + level * target.Wrist; // a fish on, it holds the line below the rod hand's finger
+            for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 4 * angler.LineOpen + (f < 2 ? 0.5f : 2) * angler.LetRun * angler.Gripping; // and give as a fish draws the line through them, thumb and forefinger hardly
+            made.Wrist = point + level * target.Wrist; // a fish on, it holds the line below the rod hand's finger
         }
         // In the view's own space: turning the head must not drag the hand behind. Time, pace and bow of the way are those of people who reach (Tools/hands/mocap.py),
         // done quicker with a fish on, and to a lure that swings in to be held. The arm sets off first, the wrist turns after it, and the
@@ -302,15 +306,15 @@ public class Hands : MonoBehaviour
         (made.Wrist, made.Rotation) = (eye.TransformPoint(now.Wrist), eye.rotation * now.Rotation);
         bow = Mathf.MoveTowards(bow, Mathf.Max(job == Job.Net ? angler.Stoop * 0.75f : 0, angler.Bowed), dt * 2.2f);
         // Winding, the elbow stays out at the left side and the wrist gives for it. Under a fish it gives a little too: quite in line, the sleeve lay level across the view.
-        Reach(made, -1, true, bow, job == Job.Water ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * Vector3.Slerp(new(-0.4f, -0.75f, -0.53f), new(-0.96f, -0.15f, -0.2f), angler.InArms ? 0 : Mathf.Max(1 - lowered, angler.Turned / -120)), 0.4f) : job == Job.Crank ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * (angler.Way == Tackle.Fly ? new Vector3(-0.8f, -0.2f, -0.56f) : winds), 0.45f) : job == Job.Net ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.35f, 0.35f, -0.87f), angler.Topped) : null);
+        Reach(made, -1, true, bow, job == Job.Water ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * Vector3.Slerp(new(-0.4f, -0.75f, -0.53f), new(-0.96f, -0.15f, -0.2f), angler.InArms ? 0 : Mathf.Max(1 - lowered, angler.Turned / -120)), 0.4f) : job == Job.Crank ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * winds, 0.45f) : job == Job.Strip ? pulls : job == Job.Net ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.35f, 0.35f, -0.87f), angler.Topped) : null);
         arms[0].Pose(made);
         threads = Mathf.MoveTowards(threads, job == Job.Strip && crossed > 0.85f ? 1 : 0, dt / 0.15f);
         if (threads == 0) return;
         HandShape.Finger(made, -1, 1, joints, turns);
-        angler.Thread(joints[1], joints[2], turns[1] * Vector3.down, threads);
+        angler.Thread(joints[2], joints[3], turns[2] * Vector3.down, threads); // round its last bone, where the thumb lies against it
     }
     float threads, alive;
-    Vector3 swaySpeed;
+    Vector3 swaySpeed, pulls; // pulls: from the hand on the line to its elbow
 
     /// 0, and every few seconds, never evenly, up to 1 and back within half a second.
     /// `spot`: 0 to 1, another one after each.
@@ -948,8 +952,8 @@ public class Hands : MonoBehaviour
         var to = Quaternion.Inverse(ahead) * (easy - eye.position);
         // Going down on the knees the hand sinks fast, and the elbow, left behind over it, stood up in the view like a knee (Logs/hands/375).
         var at = Quaternion.Inverse(ahead) * (pose.Wrist - eye.position);
-        // In a strike too the forearm goes with the hand.
-        if (angler.Kneeling || side > 0 && angler.StruckUp > 0) elbows[i] += (at - wrists[i]) * 0.8f;
+        // In a strike too the forearm goes with the hand, and in a pull at the fly line.
+        if (angler.Kneeling || side > 0 && angler.StruckUp > 0 || side < 0 && job == Job.Strip) elbows[i] += (at - wrists[i]) * 0.8f;
         wrists[i] = at;
         if ((to - elbows[i]).sqrMagnitude > 0.16f) (elbows[i], elbowSpeeds[i], rolled[i]) = (to, default, default);
         for (float left = step; left > 0; left -= 1 / 60f)
@@ -1033,6 +1037,9 @@ public class Hands : MonoBehaviour
         if (!fly) onCrank.Wrist += Vector3.left * 0.007f; // on the outer half of the knob: the fingertips reach past the pads and came within 14 mm of the other hand at the top of the turn
         onLine.Set(Grips.Line, -1);
         (onLine.Rotation, onLine.Wrist) = HandHold.Pinched(-1, new Vector3(0.17f, 0.7f, 0.7f), new Vector3(-0.36f, 0.69f, -0.62f), Grips.Line); // as in the photograph it was taken from, turned with the forearm: thumb up, the line up to the rod
+        for (int f = 2; f < 5; f++) (onLine.Bend[f, 1], onLine.Bend[f, 2]) = (onLine.Bend[f, 1] + 22 - 3 * f, onLine.Bend[f, 2] + 14); // curled in under the forefinger, as in the film: half straight they looked limp
+        onLine.Bend[1, 1] += 5;
+        onLine.Thumb.x -= 0.036f; // its pad on the line: it lay 2 to 4 mm from it
         gripped = angler.Way;
         if (now.Wrist != default) return;
         now.Set(onCrank);

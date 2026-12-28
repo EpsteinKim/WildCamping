@@ -75,7 +75,7 @@ Shader "WildCamping/Swarm"
                 float forth = saturate(dot(view, _SunWay.xyz) * 0.5 + 0.5);
                 float glint = 1 + 0.6 * sin(t * (17 + 12 * Dice(n, 11)) + n);
                 float pale = lerp(0.3, 0.6, _SwarmAir.y);
-                float3 light = (EvaluateAmbientProbe(float3(0, 1, 0)) * 0.6 + EvaluateAmbientProbe(float3(0, -1, 0)) * 0.4) * pale * 0.5;
+                float3 light = (EvaluateAmbientProbe(float3(0, 1, 0)) * 0.6 + EvaluateAmbientProbe(float3(0, -1, 0)) * 0.4) * lerp(0.15, 1.2, _SwarmAir.y); // a mayfly is pale, here paler than in life: after sunset it was a dark dot on dark grass, and nobody found the one the words spoke of
                 // _SunLight fades too little near the horizon for a thing so thin: there the sky behind is the brighter, and they stand dark before it.
                 light += _SunLight.rgb * _SwarmLook[c].w * saturate(_SunWay.y * 3.5) * glint * (pale + 1.3 * pow(forth, 6));
                 // The sun gone, or behind the wood, a wing here and there still throws the glow of the sky behind it to the eye as it turns: by that one finds them. Less near by, where they looked like snow.
@@ -102,7 +102,7 @@ Shader "WildCamping/Swarm"
                 float2 half_ = _ScreenSize.xy * 0.5, a = now.xy / now.w * half_, b = was.xy / was.w * half_, way = a - b;
                 float streak = min(length(way), 5);
                 way = streak > 0.01 ? normalize(way) : float2(0, 1);
-                float real = lerp(0.003, 0.006, may) * abs(UNITY_MATRIX_P[1][1]) / now.w * half_.y, r = clamp(real, 0.5, 2);
+                float real = lerp(0.003, 0.008, may) * abs(UNITY_MATRIX_P[1][1]) / now.w * half_.y, r = clamp(real, 0.5, lerp(2, 2.6, may));
                 float2 at = Corners[id % 6] * float2(streak * 0.5 + r + 0.6, r + 0.6);
                 now.xy = ((a + b) * 0.5 + way * at.x + float2(-way.y, way.x) * at.y) / half_ * now.w;
                 o.at = now;

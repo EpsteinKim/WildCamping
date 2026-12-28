@@ -46,6 +46,15 @@ Reel under the rod, its foot BETWEEN the fingers (two before, two behind), thumb
 
 Not found: first person with a float rod and a spinning reel (searched again 2026-12-25; from the chest, OeqCGUsFxsI, a waggler rod lies on its rests while the angler waits, no hand on it).
 
+## Drawing in fly line by hand (watched 2026-12-28; no frames kept)
+First person, PRDEdGVEF9s, 43.4 to 47.8 s (three slow pulls) and 67.6 to 69.3 s (one long one):
+- The left hand takes the line right beside or below the rod hand's forefinger, which holds it to the cork between the pulls (the finger lifts off at 45.8 s). It draws back towards the angler, down and a little to the left, 10 to 15 cm in the slow pulls: in the picture it sinks to the lower edge and grows, half of it stays in sight. In the long pull it is gone below the edge after 1.2 s.
+- The wrist keeps its shape all through; hand and forearm go as one piece, the forearm from the lower left corner, the elbow never in view. The movement comes from elbow and shoulder.
+- The line lies between the pad of the thumb and the side of the forefinger's last joint; the other three stay half closed and still. The hand opens only on its way back up.
+From beside, lwLuXnpnkDg, 163 to 168 s: quick pulls of some 0.6 s each way, straight down past the hip with the arm nearly stretched at the end; the hand opens at the bottom and comes back up open, thumb first, to the rod hand's finger.
+## Winding a fly reel (watched 2026-12-28)
+qOgY5HEVS6Y, 41 to 45 and 162 to 171 s, from the side: the rod hand before the lower ribs, its elbow bent a good right angle and close to the body; the upper arms hang, neither elbow stands out. The winding hand is hidden by the body. First person with a spinning rod, xbeaWxipvXg, 131 to 141 s: thumb and forefinger alone hold the knob, the other fingers curled behind; the winding forearm comes from the left edge, rising a little towards the reel; the rod hand's thumb lies on top along the rod, reel foot between middle and ring finger, wrist nearly straight, the forearm from the lower right.
+
 ## First person, winding a spoon on a light spinning rod: youtube shorts TSUUmWgg2oA (head or chest camera, wide lens), 40 to 48 s
 - Winding (40, 44 s): the rod points forward and a little ACROSS the body, to the left of the line of sight (rod in the right hand), some 15 to 30 degrees; at 48 s, near the bank, further left and the tip down by the water. Assumed: other anglers hold it to the right; to one side is what counts.
 - Tip height: below the eye, about at or under the far shore in the picture; the blank near level, some 0 to 15 degrees up from the hand, lower than when the lure is cast or fished with a float.

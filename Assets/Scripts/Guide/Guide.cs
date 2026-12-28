@@ -470,7 +470,7 @@ public partial class Guide : MonoBehaviour
         if (Busy) return;
         // What the task is about, from farther off: its mark fades as one comes near, and the thing itself takes over.
         if (Throwing || Learning) Target(met);
-        if (Learning && !there) standing = Glow.At(post.Value.stand + Vector3.up * 0.1f, 0.45f, Glow.Warm, Lasts, -1.25f, standing);
+        if (Learning && !there) standing = Glow.At(post.Value.stand + Vector3.up * 0.1f, 0.6f, Glow.Bright, Lasts, -1.25f, standing);
         if (Wanted is { } thing) Glow.Hum(thing, Glow.Warm, Lasts);
         // The wood it hides under too: at dusk it was one dark lump more.
         if (goal.where == Goals.Bait) foreach (var f in finds) if (f.lid && f.body && f.at == goalAt && (f.at - eye.position).sqrMagnitude < Wide * Wide) Glow.Hum(f.body, Glow.Warm, Lasts);
@@ -799,9 +799,9 @@ public partial class Guide : MonoBehaviour
             return;
         }
         // The rod in the hand would lie under the words: both stand left of it, the mark as near as it can.
-        var under = p + new Vector2(0, -text * 1.25f);
+        var under = p + new Vector2(0, s.name == Post ? text * 1.9f : -text * 1.25f); // below its ring: above it the words stood between two rings
         float rod = RodAt(under, span / 2, text * 1.5f, wide, high, s.aside);
-        if (s.aside = rod < float.PositiveInfinity) (p.x, under.x) = (Mathf.Min(p.x, rod - text), Mathf.Min(under.x, rod - text * 0.9f - span / 2));
+        if (s.aside = rod < float.PositiveInfinity) (p.x, under.x) = (s.name is Lands or Post ? p.x : Mathf.Min(p.x, rod - text), Mathf.Min(under.x, rod - text * 0.9f - span / 2));
         if (!first) Ink.Back(p, 0, text * 0.7f, 0.5f * shade);
         Ink.Mark(s.own ? Ink.Icon.Cross : Ink.Icon.Diamond, p, text * (first ? 0.85f : 0.6f), Fade(colour, alpha));
         if (Room(under, span, text) is not { } room) return;

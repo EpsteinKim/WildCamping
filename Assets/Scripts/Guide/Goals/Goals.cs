@@ -37,8 +37,8 @@ public static class Goals
     static bool Stays(Now s) => (s.brook || s.riffle) && s.rod && s.stream == 0;
 
     /// How the rod in the hand is cast, and what to do with its line in the water: the float is watched, the fly left to drift, the lure wound in.
-    static string Throw(Now s) => s.post ? "땅의 노란 고리 '설 자리'로 걸어가 서기" : s.way == 1 ? (s.brook && s.marked ? "'던질 곳'을 보며 " : "") + "왼쪽 버튼을 누르고 하나, 둘 센 뒤 놓아 던지기"
-        : s.brook && s.marked ? "'던질 곳'을 보며 왼쪽 버튼을 짧게 눌러, 하늘색 고리가 거기 닿으면 놓기"
+    static string Throw(Now s) => s.post ? "땅의 '설 자리'로 걸어가 고리 안에 서기" : s.way == 1 ? (s.brook && s.marked ? "'던질 곳'을 보며 " : "") + "왼쪽 버튼을 누르고 하나, 둘 센 뒤 놓아 던지기"
+        : s.brook && s.marked ? "'던질 곳'을 보며 왼쪽 버튼을 누르고, 나타난 하늘색 고리가 거기 닿자마자 놓기"
         : s.brook ? "왼쪽 버튼을 누르고, 나타난 하늘색 고리가 물 위에 있을 때 놓아 던지기" // it runs over the pool in a second
         : s.marked ? "'던질 곳'을 보며 왼쪽 버튼을 누르고 있다가, 하늘색 고리가 거기 닿으면 놓기" // two rings: which of them moves was not known before the button was down
         : "왼쪽 버튼을 누르고 있다가, 하늘색 고리가 먼 물에 닿으면 놓아 던지기";

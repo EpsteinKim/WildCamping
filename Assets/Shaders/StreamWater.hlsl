@@ -108,9 +108,27 @@ void Thrown(FragInputs input, float3 V, PositionInputs posInput, inout SurfaceDa
     n *= dot(n, V) < 0 ? -1 : 1;
     surfaceData.metallic = 0;
     surfaceData.ambientOcclusion = 1;
-    float a, torn = 1, full;
+    float a, torn = 1, full, film = 0;
     float3 rough = 0;
-    UNITY_BRANCH if (input.color.b > 0.25 && springs < 1)
+    UNITY_BRANCH if (input.color.b > 0.05 && input.color.b < 0.25)
+    {
+        // The skin that slides over the stone under the lip (Drape): clear, with some white threads; they grow together to white as it leaves the stone, and grey hollows stay between them.
+        float left = fmod(_Brook.y, 64) - t, w = input.color.g;
+        x += max(t, 0) * (0.04 * sin(left * 9 + x * 5 + id) + 0.02 * sin(left * 23 - x * 9 + id * 3));
+        float4 water = SAMPLE_TEXTURE2D(_FallWater, sampler_StreamNoise, float2(x / 0.45 + id * 0.37, left * 0.75));
+        float thread = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 5.3 + id * 0.61, left * 1.3125)).z, lump = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 1.3 + id * 0.21, left * 0.9375)).z;
+        float fine = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 13.7 + id * 0.43, left * 2.8125)).z;
+        thread = 0.5 + (thread + fine - 1) * 0.9;
+        float inside = smoothstep(0, 0.12, 1 - abs(e) - 0.55 * w * saturate(1.15 - water.z * 0.6 - thread * 0.7)); // its sides come apart into threads: whole, they were cut with a knife
+        float over = water.z * 0.55 + thread * 0.45 + (lump - 0.5) * 0.5 - 0.95 + lerp(0.2, 1.25, w * lerp(0.85, 1.1, saturate(_Brook.x - 0.5)));
+        full = smoothstep(0, 0.85, over) * inside;
+        film = (1 - full) * inside * lerp(1, 0.35, w) * smoothstep(0, 0.5, input.color.a);
+        a = saturate(full * smoothstep(0, 0.5, input.color.a) + film);
+        full /= max(a, 0.01);
+        rough = (across * (0.5 - water.x + (0.5 - thread) * 0.6) + float3(0, 0.5 - water.y, 0)) * 1.6;
+        torn = full;
+    }
+    else if (input.color.b > 0.25 && springs < 1)
     {
         // The heap where it lands: froth that wells up in the middle and is torn at its edge.
         float time = fmod(_Brook.y, 64);
@@ -118,7 +136,9 @@ void Thrown(FragInputs input, float3 V, PositionInputs posInput, inout SurfaceDa
         float over = (one.z + two.z) * 0.5 - 1 + saturate(1.4 - 1.35 * input.color.r);
         float beads = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x, t) * 7.3 + float2(id * 0.21, -time * 0.875)).z;
         over += (beads - 0.5) * 0.9 - 0.15; // bubbles down to its edge: by the two large patterns alone it was a cap of snow
-        full = saturate(over * 1.1) * lerp(0.55, 1, beads); a = smoothstep(0, 0.45, over);
+        float lands = step(input.color.b, 0.45) * smoothstep(0.35, -0.35, t) * smoothstep(1, 0.6, input.color.r); // under a skin (Drape) white all through where it strikes, and torn only where it runs out
+        over += 0.7 * lands;
+        full = saturate(over * 1.1) * lerp(0.55, 1, beads); a = smoothstep(0, input.color.b < 0.45 ? 0.9 : 0.45, over);
         rough = float3(one.x + two.y - 1, 0, one.y + two.x - 1) * 1.3;
     }
     else
@@ -145,15 +165,19 @@ void Thrown(FragInputs input, float3 V, PositionInputs posInput, inout SurfaceDa
 #else
     clip(a - 0.01);
 #endif
-    surfaceData.normalWS = normalize(n + float3(0, 0.8, 0) + rough); // full of air, it takes the light of the whole sky
+    surfaceData.normalWS = normalize(n + float3(0, film > 0 ? 0.8 * full : 0.8, 0) + rough); // full of air, it takes the light of the whole sky
     // Strands with hollows between them: white all over, it was a sheet hung out in the sun.
     surfaceData.baseColor = lerp(float3(0.2, 0.22, 0.22), float3(0.68, 0.665, 0.64), torn * full);
     surfaceData.specularOcclusion = lerp(1, 0.25, torn);
     surfaceData.perceptualSmoothness = lerp(0.9, 0.4, torn);
+    UNITY_BRANCH if (film > 0) surfaceData.specularOcclusion *= 0.45; // under trees and rock it mirrors little sky: whole, it was navy glass
+    UNITY_BRANCH if (film > 0) surfaceData.baseColor = 0.68 * float3(1, 0.98, 0.94) * full * full; // where it is clear the wet stone behind it (below)
 #if SHADERPASS == SHADERPASS_FORWARD
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     builtinData.bakeDiffuseLighting *= OpenNight(0.8);
-    a *= smoothstep(0, 0.07, LinearEyeDepth(LoadCameraDepth(posInput.positionSS), _ZBufferParams) - posInput.linearDepth); // where a sheet runs into a boulder it ended in white triangles
+    UNITY_BRANCH if (film > 0) builtinData.emissiveColor = SampleCameraColor(posInput.positionNDC + mul((float3x3)UNITY_MATRIX_V, rough).xy * 0.012 / max(posInput.linearDepth, 1), 0) * float3(0.62, 0.66, 0.64) * (1 - full) * GetInverseCurrentExposureMultiplier();
+    a *= film > 0 ? smoothstep(0, lerp(0.012, 0.07, input.color.g), LinearEyeDepth(LoadCameraDepth(posInput.positionSS), _ZBufferParams) - posInput.linearDepth) :
+        smoothstep(0, 0.07, LinearEyeDepth(LoadCameraDepth(posInput.positionSS), _ZBufferParams) - posInput.linearDepth); // where a sheet runs into a boulder it ended in white triangles
 #endif
     builtinData.opacity = a;
 }

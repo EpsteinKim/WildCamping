@@ -469,6 +469,7 @@ public static class RockScan
             if (w[0] == "float") // metres right of the brook's middle, along it: the game's float where the game knows the water
             {
                 Vector3 rides = Along(new Vector3(N(w[1]), 0, N(w[2])));
+                Brook.Pools = Object.FindAnyObjectByType<Stream>().pools; // as its Awake does in the game
                 rides.y = Brook.Level(rides);
                 foreach (var (up, size, paint) in new[] { (-0.012f, new Vector3(0.05f, 0.075f, 0.05f), Color.white), (0.012f, new Vector3(0.049f, 0.06f, 0.049f), new Color(1, 0.25f, 0.02f)), (0.08f, new Vector3(0.012f, 0.09f, 0.012f), new Color(1, 0.25f, 0.02f)) })
                 {

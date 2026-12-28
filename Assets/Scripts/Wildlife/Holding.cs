@@ -89,10 +89,12 @@ public class Holding : Creature
         {
             var node = pools[turn - across * across];
             var key = new Vector2Int(int.MaxValue, turn);
-            var home = new Vector3(node.at.x, node.level - node.deep * 0.35f, node.at.y);
+            var home = new Vector3(node.at.x, node.level, node.at.y);
+            float top = Brook.Level(home); // as it is drawn: in the cascades a pool stands higher or lower than the slope
+            home.y = top - node.deep * 0.35f;
             if (!Free(key) || !Comes(home)) return;
             var dice = Dice(key);
-            if (dice.NextDouble() < 0.7f) Choose(key, dice, Waters.Stream, home, node.level, Mathf.Max(node.deep, 0.5f), -new Vector3(node.along.x, 0, node.along.y));
+            if (dice.NextDouble() < 0.7f) Choose(key, dice, Waters.Stream, home, top, Mathf.Max(node.deep, 0.5f), -new Vector3(node.along.x, 0, node.along.y));
         }
     }
 
@@ -467,7 +469,7 @@ public class Holding : Creature
     }
     static float Remembers(Group g) => Memory.Wariness(g.home, Save.Clock());
     float Taste(Group g) => g.who.Taste(angler.Offered);
-    float Eager(Group g) => Appetite.At(g.waters, g.level - w.GroundAt(g.home), Save.Clock());
+    float Eager(Group g) => Appetite.At(g.waters, g.level - w.GroundAt(g.home) + Brook.Dip(g.home), Save.Clock());
 
     /// Turns away and lets it lie for a good while.
     void Refuse(One f)

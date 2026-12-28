@@ -23,6 +23,7 @@ public static class LandingCheck
     static void Set(object on, string field, object to) => on.GetType().GetField(field, Own).SetValue(on, to);
     static T Of<T>(object on, string field) => (T)on.GetType().GetField(field, Own).GetValue(on);
 
+    static FoamLane lane;
     static void Open(double hour)
     {
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
@@ -56,12 +57,15 @@ public static class LandingCheck
         foreach (var w in Object.FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             foreach (var r in w.meshRenderers) if (r && r.TryGetComponent(out MeshFilter shape) && !shape.sharedMesh) { shape.sharedMesh = new Mesh(); Debug.Log("LANDING no mesh for " + w.name); } // made by the world build only; without one HDRP throws and every picture stays empty
         cam.transform.localRotation = Quaternion.Euler(6, 0, 0);
+        lane = Object.FindAnyObjectByType<FoamLane>(); // else it lies as saved, a whitish patch on the water before the feet
+        if (lane) typeof(FoamLane).GetMethod("OnEnable", Own).Invoke(lane, null);
         Step(1);
     }
 
     static void Step(float seconds) { for (float t = 0; t < seconds; t += 1 / 60f) 
         {
             angler.Tick(1 / 60f);
+            if (lane) lane.Tick(1 / 60f);
             if (angler.Kneeling) cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); // Walker does this in play
             hands.Draw(1 / 60f);
         }
@@ -155,6 +159,7 @@ public static class LandingCheck
     public static void WholeGrey() => ArtAt(Noon(w => w.Cloud > 0.8f && w.Wet == 0), true, "-grey");
     public static void WholeSun() => ArtAt(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), true, "-sun");
     /// Carp and masu (art-pair.txt), each once as it is and once with its colour black: what is left is what its wet film mirrors.
+    public static void Heads() => ArtAt(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), true, "-head");
     public static void Pair() => ArtAt(36, true, "-pair");
     /// One kind twice in FishSkin.shader: with 4 % of white mirror on the back and 18 % on the flank, and with 6 and 29; under cloud at noon, in full sun, and under a low sun.
     /// As chrome it mirrored a sky of 0.51 down to two thirds of its flank, 0.16 at the belly.
@@ -185,6 +190,13 @@ public static class LandingCheck
                     {
                         var skin = Of<Material[]>(fish, "skins")[0]; skin.shader = Shader.Find("WildCamping/FishSkin"); skin.SetFloat("_Shut", shut); skin.SetFloat("_Glints", glints); skin.SetFloat("_Sheen", sheen);
                         Shot($"{model}{list}-{step}", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60));
+                    }
+                if (list == "-head") // the sun from three sides, one of them straight on the cheek
+                    for (int side = 0; side < 3; side++)
+                    {
+                        cam.transform.rotation = was; player.transform.Rotate(0, 120, 0); Physics.SyncTransforms(); Step(0.3f); was = cam.transform.rotation;
+                        var head = fish.transform.TransformPoint(0, 0, -0.14f); cam.transform.LookAt(head);
+                        Shot($"{model}-head{side}", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.24f * 9 / 16 / Vector3.Distance(head, cam.transform.position)), 8, 60));
                     }
                 cam.transform.rotation = was;
                 continue;

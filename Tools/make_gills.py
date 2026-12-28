@@ -65,7 +65,7 @@ for name in args[1:] or EDGE:
             for side in (1, -1):
                 def throat(q): t = q.copy(); t[:, 0] *= .72; t[:, 1] = F + .012; return t
                 def bulge(way, q, r): t = np.zeros(q.shape); t[:, 0] = -side * (.013 if way > 0 else .005) * np.sin(np.pi * r); return t  # both under the skin, the comb deeper
-                old = len(cut); skin = bvhtree.BVHTree.FromPolygons([v.co.copy() for v in o.data.vertices], [q.vertices[:] for q in o.data.polygons]); got = slit(o, lambda q: q[:, 1] - line(q.T), lambda q: (q[:, 0] * side > wide * .3) & (np.abs((q[:, 2] - mid) / half + .08) < .74), (0, 1, 0), throat, bulge, (.938, .28, .06, .10), ((.12, .5), (.3,))[k])
+                old = len(cut); skin = bvhtree.BVHTree.FromPolygons([v.co.copy() for v in o.data.vertices], [q.vertices[:] for q in o.data.polygons]); got = slit(o, lambda q: q[:, 1] - line(q.T), lambda q: (q[:, 0] * side > wide * .3) & (np.abs((q[:, 2] - mid) / half + .08) < .74), (0, 1, 0), throat, bulge, (.938, .28, .06, .10), ((.12, .5), (.3,))[k], crease='NOCREASE' not in os.environ)
                 if got is None: cut, deep = (np.r_[q, np.zeros(len(o.data.vertices) - old)] for q in (cut, deep)); continue
                 print('TUCKED', name, o.name, tuck(o, skin, np.flatnonzero(got[2] > 0), (0, mid)), 'of', int((got[2] > 0).sum()))
                 keep = np.zeros((2, got.shape[1])); keep[:, :old] = cut, deep; keep[:, np.abs(got[1]) > 0] = got[1:, np.abs(got[1]) > 0]; keep[1, got[2] == 1] = 1; cut, deep = keep
@@ -76,6 +76,12 @@ for name in args[1:] or EDGE:
         groups = {gr.index: gr for gr in o.vertex_groups}
         gl, gr_ = o.vertex_groups.new(name='gill_l'), o.vertex_groups.new(name='gill_r')
         skull = o.vertex_groups['head']; [skull.add([int(i)], 1, 'REPLACE') for i in np.flatnonzero(deep > 0) if not len(o.data.vertices[i].groups)]  # the lining is new and hangs on nothing yet
+        bare = [q.index for q in o.data.vertices if not len(q.groups)]  # the lining's own points on the lip move as the skin there does
+        if bare:
+            worn = np.setdiff1d(np.arange(len(v)), bare)
+            for i in bare:
+                far = np.linalg.norm(v[worn] - v[i], axis=1); k_ = int(far.argmin()); assert far[k_] < 2e-4, (name, i, far[k_])
+                for el in list(o.data.vertices[int(worn[k_])].groups): groups[el.group].add([i], el.weight, 'REPLACE')
         for i in np.flatnonzero(g > .002):
             w = float(g[i])
             for el in o.data.vertices[i].groups: groups[el.group].add([int(i)], el.weight * (1 - w), 'REPLACE')
@@ -84,13 +90,13 @@ for name in args[1:] or EDGE:
             full = sum(el.weight for el in q.groups)
             if abs(full - 1) > .001: [groups_[el.group].add([q.index], el.weight / full, 'REPLACE') for groups_ in ({gr.index: gr for gr in o.vertex_groups},) for el in list(q.groups)]
         print('GILL', name, o.name, int((g > .5).sum()), 'of', len(v))
-        if parted:  # the cover ends in a soft hem that lies over the body: laid edge to edge the slit gaped at the side like a cut
+        if parted and 'NOHEM' not in os.environ:  # the cover ends in a soft hem that lies over the body: laid edge to edge the slit gaped at the side like a cut
             for side in (1, -1):
                 lip = (cut < 0) & (deep == 0) & (x * side > 0) & (np.abs(y - edge) < .003)
                 if lip.sum() < 3: continue
                 q = v[lip]; far = ((q[:, None] - q[None]) ** 2).sum(-1); a, b = np.unravel_index(far.argmax(), far.shape)
-                ends = np.minimum(np.linalg.norm(v - q[a], axis=1), np.linalg.norm(v - q[b], axis=1)); hem = (cut <= 0) & (deep == 0) & (x * side > 0) & (y <= edge + .0004) & (np.sqrt(((v[:, None] - q[None]) ** 2).sum(-1)).min(1) < .03)
-                w = np.where(hem, np.clip(1 - (edge - y) / .022, 0, 1), 0) * ramp(ends, 0, .022); v[:, 1] += w * .0085; v[:, 0] += side * w * .0012
+                ends = np.minimum(np.linalg.norm(v - q[a], axis=1), np.linalg.norm(v - q[b], axis=1)); away = np.sqrt(((v[:, None] - q[None]) ** 2).sum(-1)).min(1); hem = (cut <= 0) & (deep == 0) & (x * side > 0) & (y <= edge + .0004) & (away < .03)
+                w = np.where(hem, np.clip(1 - (edge - y) / .022, 0, 1), 0) * ramp(ends, 0, .022) * (1 - ramp(away - (edge - y), .002, .008)); v[:, 1] += w * .0085; v[:, 0] += side * w * .0012  # beyond the ends of the slit the skin goes on: pushed there as well, it folded over, a dark flake on the nape
                 for i in np.flatnonzero(w > .05):  # over the body as it bulges behind the head, never in and out of it
                     at = whole.ray_cast(Vector((side * .5, float(v[i, 1]), float(v[i, 2]))), Vector((-side, 0, 0)))[0]
                     if at and abs(at.x) < wide * 1.6: v[i, 0] = side * max(side * v[i, 0], side * at.x + .0014 * w[i])

@@ -360,3 +360,11 @@ Open, first things first:
 To know:
 - Baking a fish anew can move the places in its picture (the catfish's did): fbx, pictures, prefab, _still and _bones are committed together.
 - The film's waves do not flicker at 1440p: fading them by the size of a dot changed no count and only widened the white band. Do not try again.
+
+### 2026-12-28: gill cover, nape, tail root, lips
+- One cause for the white thread and jagged edge of the gill cover, the white and blue lips and part of the masu's tail rim: skin and lining (or the two faces of a sharp edge) shared points, so the shading turned inwards on the skin side. It was not the hem. They have points of their own now (`crease` in fish_slits.py, `edged` in make_fish.py). Skin that is folded inwards by code always needs this.
+- The dark flake on the crucian's nape was the hem of make_gills.py: it pushed the skin beyond the end of the slit too, and three triangles folded over.
+- Tail root: the end of the body follows the middle of the fin and lies .8 mm (on 1 m) over it; its shade and gloss reach the fin's by `SEAM`. Letting it dip into the fin instead gave splinters.
+- `settle` at .5 for all kinds halves the line of the char's mouth: only the crucian has it.
+- BodyBuilder.Keep now saves `_still` and `_bones`; before, a LandingCheck run changed them in memory only.
+- LandingCheck.Heads (list Logs/landing/art-head.txt): heads with the sun from three sides. LandingCheck runs FoamLane now.

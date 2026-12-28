@@ -928,6 +928,45 @@ public static partial class HandsCheck
             }
     });
 
+    /// `PullFloat`, `PullLure`: the fight with 1 kg ahead, to the left and to the right while the line is wound in: a row each of the eye, the side and the hands close by, at two moments.
+    /// `PullLoads`: the lure rod at 0.3, 1 and 3 kg. The log has over all frames how far the winding fingers go from the knob (steady: they hold it), elbow and wrist of each arm in degrees.
+    static void PullFloat() => Pull(Tackle.Float, (1, 0), (1, 5), (1, -5));
+    static void PullLure() => Pull(Tackle.Lure, (1, 0), (1, 5), (1, -5));
+    static void PullLoads() => Pull(Tackle.Lure, (0.3f, 0), (1, 0), (3, 0));
+    static void Pull(Tackle way, params (float kg, float side)[] fish) => Run(() =>
+    {
+        LongSize(640, 6);
+        Take(way); Step(1.5f);
+        var arms = Of<Arm[]>(hands, "arms").Select(a => new[] { "upper", "fore", "hand", "thumb_tip", "index_tip", "middle_1" }.Select(n => a.GetComponentsInChildren<Transform>(true).First(t => t.name == n)).ToArray()).ToArray();
+        foreach (var (kg, side) in fish)
+        {
+            Call(angler, "NewRig"); Step(1);
+            angler.Hold = true; Step(0.8f); angler.Hold = false; Step(3);
+            Hooked(kg, 9, side, 10 * kg); Set(angler.Sim, "running", true); // as strong as its weight
+            var least = new float[8]; var most = new float[8]; int seen = 0; float pull = 0; string trail = "";
+            for (int k = 0; k < 8; k++) (least[k], most[k]) = (1e3f, -1e3f);
+            for (int i = 0; i < 240; i++)
+            {
+                angler.Reel = i > 20 && angler.Sim.Tension < 7;
+                Step(Dt);
+                if (i % 10 == 0) trail += $" {Vector3.Distance(arms[0][3].position, angler.Knob.position) * 1000:0}{(Of<object>(hands, "job").ToString() == "Crank" ? "" : "-")}";
+                if (i < 120) continue;
+                float Bend(Transform[] a) => Vector3.Angle(a[0].position - a[1].position, a[2].position - a[1].position);
+                float Wrist(Transform[] a) => Vector3.Angle(a[2].position - a[1].position, a[5].position - a[2].position);
+                var now = new[] { Vector3.Distance(arms[0][3].position, angler.Knob.position) * 1000, Vector3.Distance(arms[0][4].position, angler.Knob.position) * 1000, Bend(arms[0]), Bend(arms[1]), Wrist(arms[0]), Wrist(arms[1]), angler.Sim.Tension, arms[1][1].position.y - arms[1][2].position.y };
+                for (int k = 0; k < 8; k++) (least[k], most[k]) = (Mathf.Min(least[k], now[k]), Mathf.Max(most[k], now[k]));
+                seen++; pull += now[6];
+                if (i is 150 or 210) { Seen(60); var mid = (arms[1][1].position + arms[0][1].position) / 2; Near(mid, new Vector3(1.1f, 0.1f, 0.25f), 50); Near(angler.Knob.position, Left, 45); }
+            }
+            Debug.Log($"KNOB thumb every sixth of a second, - not going to the crank:{trail}");
+            string At(int k, string form = "0") => $"{least[k].ToString(form)} to {most[k].ToString(form)}";
+            Debug.Log($"KNOB pull {way} {kg} kg side {side}: {seen} frames, thumb {At(0, "0.0")} index {At(1, "0.0")} mm from the knob's middle; elbow left {At(2)} right {At(3)}, wrist left {At(4)} right {At(5)}; {At(6, "0.0")} N, mean {pull / seen:0.0}; right elbow {At(7, "0.00")} m over the hand; shoulder to eye {cam.transform.InverseTransformPoint(arms[1][0].position):0.00} {cam.transform.InverseTransformPoint(arms[1][1].position):0.00} {cam.transform.InverseTransformPoint(arms[1][2].position):0.00}, left {cam.transform.InverseTransformPoint(arms[0][0].position):0.00} {cam.transform.InverseTransformPoint(arms[0][1].position):0.00} {cam.transform.InverseTransformPoint(arms[0][2].position):0.00}, knob {cam.transform.InverseTransformPoint(angler.Knob.position):0.00}");
+            angler.Reel = false; Step(1);
+        }
+        Sheet("pull-" + way.ToString().ToLower());
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+
     /// `Casts`: the end of the loading and the throw on each rod, every tenth of a second.
     static void Casts()
     {

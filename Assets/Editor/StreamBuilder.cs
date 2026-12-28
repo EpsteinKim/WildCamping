@@ -1481,7 +1481,7 @@ public static class StreamBuilder
                         while (pools.Any(n => (n.at - p).magnitude < own * 0.56f + 0.3f)) p += q.along * 0.1f;
                         var dice = rng;
                         rng = new System.Random(i); // or all below it came to lie elsewhere
-                        Debug.Log($"STREAM row at {k.s:0.0} m: a fish stands there, its boulder {own:0.0} wide lies {(p - q.at).magnitude:0.0} m off, {Block(p, own * 1.05f, up - 0.03f, Mathf.Lerp(down, up, 0.15f), q.along, wedged: true, soaked: 2):0.0} wide, the water there {up - k.level:0.00} above the brook's"); // level with the water: lower, the lip showed as straight as a ruler over the gravel; 15 cm higher, 16 lines of 184 lay on a stone, so 14
+                        Debug.Log($"STREAM row at {k.s:0.0} m: a fish stands there, its boulder {own:0.0} wide lies {(p - q.at).magnitude:0.0} m off, {Block(p, own * 1.05f, up - 0.08f, Mathf.Lerp(down, up, 0.15f), q.along, wedged: true, soaked: 2):0.0} wide, the water there {up - k.level:0.00} above the brook's"); // a hand under the water, for it is a broad one: lower, the lip showed as straight as a ruler over the gravel; 15 cm higher, 16 lines of 184 lay on a stone, so 14
                         rng = dice;
                     }
                     if (fish) continue;

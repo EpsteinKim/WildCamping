@@ -95,16 +95,20 @@ public partial class Guide
             return;
         }
         // Where the fly came down: a dot of yarn at the end of the line, which the eye has not seen fall.
-        if (fresh < 2.5f && Own < Learnt && angler.Way == Tackle.Fly && !angler.Nymph && angler.Pursuit is not { State: ChaseState.Taken } && angler.Loop is { } line && OnScreen(line.Fly, wide, high) is { } lit)
+        bool named = fresh < 2.5f;
+        if ((named || Floats) && Own < Learnt && angler.Way == Tackle.Fly && !angler.Nymph && angler.Pursuit is not { State: ChaseState.Taken } && angler.Loop is { } line && OnScreen(line.Fly, wide, high) is { } lit)
         {
             stroke.Clear();
             for (int i = 0; i <= 32; i++) stroke.Add(lit + high / 24 * new Vector2(Mathf.Cos(i * Mathf.PI / 16), Mathf.Sin(i * Mathf.PI / 16)));
             float seen = Mathf.Clamp01((2.5f - fresh) * 2), room = Ink.LineWide(Dry, text);
-            Ink.Stroke(stroke, high / 500, Fade(Ink.White, 0.7f * seen));
+            Ink.Stroke(stroke, high / 500, Fade(Ink.White, Mathf.Lerp(0.45f, 0.7f, seen))); // it stays, paler: once it had gone nobody found the fly again
             // Without a name it was taken for the place to throw at next.
-            var name = lit - new Vector2(high / 24 + text * 0.7f + room / 2, 0);
-            Ink.Back(name, room, text * 1.6f, Ink.Behind * seen);
-            Ink.Line(Dry, name, text, Fade(Ink.White, seen), 0.5f);
+            if (seen > 0)
+            {
+                var name = lit - new Vector2(high / 24 + text * 0.7f + room / 2, 0);
+                Ink.Back(name, room, text * 1.6f, Ink.Behind * seen);
+                Ink.Line(Dry, name, text, Fade(Ink.White, seen), 0.5f);
+            }
         }
         bool other = angler.Way != Tackle.Float, now;
         Vector3 bite;

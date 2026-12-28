@@ -84,14 +84,15 @@ public partial class Guide
         float up = -Vector2.Dot(way, pool.along);
         if (up < 0.7f) return 0; // up the current, along the pool and not across it
         var feet = On(stand);
-        float water = Brook.Level(feet + Vector3.up * (pool.level - feet.y)), over = feet.y - pool.level;
+        float top = Brook.Top(pool);
+        float water = Brook.Level(feet + Vector3.up * (top - feet.y)), over = feet.y - top;
         if (!float.IsNaN(water) && water - feet.y > 0.12f || over > 0.9f || over < -0.35f) return 0; // no deeper than the ankles, no high bank, and no step of the brook between
         float slope = 0;
         for (int i = 0; i < 4; i++) slope = Mathf.Max(slope, Mathf.Abs(On(stand + (Vector2)(Quaternion.Euler(0, 0, i * 90) * Vector2.right) * 0.5f).y - feet.y));
         if (slope > 0.3f) return 0;
         // Nothing but water, and no boulder out of it, for two metres before the ring and one behind it, and the pool seen over the ground between.
-        for (float m = far - 2; m < far + 1.1f; m += 0.5f) { var p = stand + way * m; if (float.IsNaN(Brook.Level(new Vector3(p.x, pool.level, p.y))) || Physics.CheckSphere(new Vector3(p.x, pool.level + 0.1f, p.y), 0.45f)) return 0; }
-        var eyes = feet + Vector3.up * 1.6f; var to = new Vector3(pool.at.x, pool.level, pool.at.y);
+        for (float m = far - 2; m < far + 1.1f; m += 0.5f) { var p = stand + way * m; if (float.IsNaN(Brook.Level(new Vector3(p.x, top, p.y))) || Physics.CheckSphere(new Vector3(p.x, top + 0.1f, p.y), 0.45f)) return 0; }
+        var eyes = feet + Vector3.up * 1.6f; var to = new Vector3(pool.at.x, top, pool.at.y);
         for (float t = 0.2f; t < 0.9f; t += 0.1f) if (Vector3.Lerp(eyes, to, t) is var p && Height(p) > p.y - 0.1f) return 0;
         if (Physics.CheckCapsule(feet + Vector3.up * 0.6f, feet + Vector3.up * 1.7f, 0.35f) || Physics.Linecast(eyes, to + Vector3.up * 0.15f) || Physics.Raycast(eyes, new Vector3(way.x, 0.3f, way.y), far)) return 0;
         return deep + up - slope;

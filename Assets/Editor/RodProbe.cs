@@ -582,6 +582,11 @@ public static partial class TackleCheck
                 for (int k = 2; k < q.Length - 1; k++) ring.Append($" {Vector3.Angle(q[k] - q[k - 1], q[k + 1] - q[k]):0}");
                 log.Append(ring);
             }
+            if (wholeFight && frame % 6 == 0)
+            {
+                var spoon = Of<Transform>(angler, "lure");
+                log.Append($"\n  {frame / 6}: {angler.Sim.Fish}, fish shown {angler.Caught.gameObject.activeSelf}, letting {Of<float>(angler, "letting"):0.00}, lure {Vector3.Distance(spoon.position, Of<Vector3>(angler, "lipAt")) * 100:0} cm from the lip, lure {Vector3.Distance(spoon.position, beam.Tip):0.00} m from the tip");
+            }
             if (swap && frame % 15 == 0)
                 log.Append($"\n  {frame / 60f:0.00} s: pull {angler.Sim.Tension:0.0} N, tip to fish {Vector3.Distance(beam.Tip, angler.Sim.HookPosition):0.0} m, line out {angler.Sim.LineLength:0.0} m, reel {angler.Reel}, lean {Of<float>(angler, "leanSide"):0.00}");
             if (frame % 6 == 0)

@@ -460,13 +460,14 @@ public partial class Angler : MonoBehaviour
         return (aim + Vector3.up * 0.65f).normalized * FishingSim.Pace(load, Way == Tackle.Lure);
     }
     /// Where the float or the lure would come down, on the water or the ground, if the button were let go now; null when nothing is being
-    /// loaded (and for the fly, whose cast is laid by the back and forward strokes). From the release point, the rig under the tip, the rod some 50 degrees up over
+    /// loaded (for the fly see FlyLands). From the release point, the rig under the tip, the rod some 50 degrees up over
     /// the aim, with the throw's speed and its drag in flight as FishingSim has it; within a metre or so of where it lands (TackleCheck.RodCastCurve).
     /// Asked every frame: no allocation.
     public Vector3? Lands
     {
         get
         {
+            if (Way == Tackle.Fly) return FlyLands();
             if (Sim == null || !rod || !(load > 0) || !CanThrow) return null;
             var v = ThrowSpeed(load);
             // The rig where it lets go: under the tip, some 50 degrees up ahead of the hand, on the line it hangs from. Reckoned at the tip 62

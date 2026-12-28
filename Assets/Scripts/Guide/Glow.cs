@@ -107,7 +107,7 @@ public static class Glow
     {
         if (Off) return null;
         var s = last != null && Shapes.Contains(last) ? last : null;
-        if (s == null) foreach (var o in Shapes) if (o.parts == 0 && (o.at - at).sqrMagnitude < Same * Same) { s = o; break; }
+        if (s == null) foreach (var o in Shapes) if (o.parts == 0 && o.tall == tall && (o.at - at).sqrMagnitude < Same * Same) { s = o; break; }
         if (s == null) Shapes.Add(s = new Shape());
         (s.at, s.radius, s.tall, s.colour, s.until) = (at, radius, tall, colour, Time.time + seconds);
         return s;

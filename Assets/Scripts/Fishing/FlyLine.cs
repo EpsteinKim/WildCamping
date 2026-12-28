@@ -220,21 +220,36 @@ public class FlyLine
         (Shoot, pending, running, Loaded, heading) = (0, 0, 0, 0, Vector3.zero);
     }
 
+    /// How well a stroke begun now would load the rod.
+    float Load(bool back)
+    {
+        if (!Casting) return 0.8f;
+        float loaded = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.4f, 0.8f, Straight));
+        // Loaded only by line that lies out on the far side of the stroke: straight out in front, it loads no forward cast (let go too early,
+        // 0.3 s into the back stroke, it shot all 13 m as from a line laid out behind: Logs/tackle-edit/02-rods-flyhurried).
+        if (Aim.sqrMagnitude > 0.5f)
+            loaded *= Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0, 0.6f * Length, Vector3.Dot(tip - at[0], new Vector3(Aim.x, 0, Aim.z).normalized) * (back ? -1 : 1)));
+        // Come down behind, the line loads the rod only by its rub on the ground: the forward cast drags it off and lays it out short.
+        int down = 0;
+        for (int i = 0; i < Count; i++) if (at[i].y < Ground[i] + 0.02f) down++;
+        return loaded * Mathf.Lerp(1, 0.1f, down / (float)Count);
+    }
+
+    /// Metres of line that will be out when the fly comes down: thrown forward now, or as it was thrown. For the ring that shows where (Angler.Lands).
+    public float Reaching
+    {
+        get
+        {
+            if (!Back) return Mathf.Min(Length + Shoot + pending, Mathf.Max(Length, Furthest));
+            float shot = 0.3f + 2.7f * Load(false);
+            return Mathf.Min(Length + (pickedUp ? Mathf.Min(shot, Mathf.Max(0, lastFished - Length)) : shot), Furthest);
+        }
+    }
+
     /// One stroke ends and the other begins. The straighter the line lies behind or before the rod, the better it loads.
     void Turn(bool back)
     {
-        Loaded = !Casting ? 0.8f : Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.4f, 0.8f, Straight));
-        // Loaded only by line that lies out on the far side of the stroke: straight out in front, it loads no forward cast (let go too early,
-        // 0.3 s into the back stroke, it shot all 13 m as from a line laid out behind: Logs/tackle-edit/02-rods-flyhurried).
-        if (Casting && Aim.sqrMagnitude > 0.5f)
-            Loaded *= Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0, 0.6f * Length, Vector3.Dot(tip - at[0], new Vector3(Aim.x, 0, Aim.z).normalized) * (back ? -1 : 1)));
-        // Come down behind, the line loads the rod only by its rub on the ground: the forward cast drags it off and lays it out short.
-        if (Casting)
-        {
-            int down = 0;
-            for (int i = 0; i < Count; i++) if (at[i].y < Ground[i] + 0.02f) down++;
-            Loaded *= Mathf.Lerp(1, 0.1f, down / (float)Count);
-        }
+        Loaded = Load(back);
         haul = !Casting ? Mathf.Max(0, Length - Lifted) : 0;
         feed = Fed;
         // Picked up off the water, the first forward cast goes out as far as the line was fished, no further: a beginner who did as told at a

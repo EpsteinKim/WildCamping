@@ -469,6 +469,8 @@ public partial class Guide : MonoBehaviour
             return;
         }
         foreach (var n in Glow.Noted) if (n.called > 0) Glow.At(n.at, n.radius, new Color(1, 0.72f, 0.25f, 0.8f * n.called), Lasts, n.tall);
+        // Come down, the fly is seen in the ring it was thrown at, a moment before that goes.
+        if (Throwing && Floats && fresh < 1) Target(Flat(angler.Loop.Fly - Ring).magnitude < Spread ? 1 : 0);
         if (Busy) return;
         // What the task is about, from farther off: its mark fades as one comes near, and the thing itself takes over.
         if (Throwing || Learning) Target(met);

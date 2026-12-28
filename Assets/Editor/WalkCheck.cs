@@ -635,6 +635,43 @@ public static partial class WalkCheck
     public static void PostDay() => Posted(9, 2);
     public static void PostFly() => Posted(9, 1);
     public static void PostLit() => Posted(21.5f, 2);
+    /// Where the fly's ring said it would come down and where it did, let go after so many seconds: thrown first, then picked up again. No pictures. Tools/unity.sh WalkCheck.FlyRing "WALKED".
+    public static void FlyRing()
+    {
+        Begin(9); Known(); Keep("rod", "slept"); TakeRod(1);
+        var (stand, lands) = guide.Posts.OrderBy(p => (p.stand - player.transform.position).sqrMagnitude).First();
+        foreach (float hold in new[] { 0.3f, 0.5f, 0.7f, 0.9f, 1.1f, 1.4f, 1.8f, 2.4f })
+        {
+            angler.TakeUp(Tackle.Lure, true); angler.TakeUp(Tackle.Fly, true); Stand(stand, lands); Play(2); Soon(99);
+            for (int i = 0; i < 2; i++)
+            {
+                angler.Hold = true; Play(hold + (i > 0 ? 0.5f : 0)); var said = angler.Lands; bool ripe = angler.Loop.Ripe; float straight = angler.Loop.Straight; angler.Hold = false; Play(0.1f); var after = angler.Lands;
+                float loaded = angler.Loop.Loaded; Until(() => !angler.Loop.Casting, 8);
+                var to = Vector3.ProjectOnPlane(lands - stand, Vector3.up).normalized; var fly = angler.Loop.Fly - stand; float side = Vector3.Dot(fly, Vector3.Cross(Vector3.up, to));
+                float Far(Vector3? p) => p is { } at ? Vector3.Dot(at - stand, to) : float.NaN;
+                Debug.Log($"WALK ring {(i > 0 ? "again" : "first")} held {hold + (i > 0 ? 0.5f : 0):0.0} s: said {Far(said):0.0}, let go {Far(after):0.0}, came down {Far(angler.Loop.Fly):0.0} m, {side:0.0} aside; line {angler.Loop.Length:0.0}, straight {straight:0.00}, loaded {loaded:0.00}, ripe {ripe}");
+                Play(4);
+            }
+        }
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// The same at a pool far down the brook and at one in the middle, with the pad. Tools/unity.sh WalkCheck.PostMore "WALKED"
+    public static void PostMore()
+    {
+        (W, H) = (2560, 1440);
+        Begin(9); ByPad(true); Known(); Keep("rod", "slept"); TakeRod(2);
+        float S((Vector3 stand, Vector3 lands) p) => Brook.Down.OrderBy(k => (k.at - new Vector2(p.lands.x, p.lands.z)).sqrMagnitude).First().s;
+        foreach (float s in new[] { 400f, 270f })
+        {
+            var (stand, lands) = guide.Posts.OrderBy(p => Mathf.Abs(S(p) - s)).First();
+            Stand(stand + Quaternion.Euler(0, 25, 0) * Vector3.ProjectOnPlane(stand - lands, Vector3.up).normalized * 6, lands); Play(3); Shot($"{s:0}-coming");
+            Stand(stand, lands); Play(3); Shot($"{s:0}-there");
+        }
+        ByPad(false);
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
     static void Posted(float hour, int rod)
     {
         (W, H) = (2560, 1440);
@@ -650,11 +687,11 @@ public static partial class WalkCheck
         TakeRod(rod);
         var (stand, lands) = all.OrderBy(p => (p.stand - player.transform.position).sqrMagnitude).First(); // the one whoever comes from the camp is led to
         var back = Quaternion.Euler(0, 25, 0) * Vector3.ProjectOnPlane(stand - lands, Vector3.up).normalized;
-        Stand(stand + back * 6, lands); if (hour > 20) Lamp(); Play(3); Shot("1-coming");
+        Stand(stand + back * 6, lands); if (hour > 20) Lamp(); Play(3); if (rod != 1) Shot("1-coming");
         Stand(stand, lands); if (hour > 20) Lamp(); Play(3); Shot("2-there");
         if (rod == 1)
         {
-            Soon(99); Stroked(); Down(); var fly = angler.Loop.Fly; Step($"the fly {new Vector2(fly.x - lands.x, fly.z - lands.z).magnitude:0.0} m from the middle of the ring"); Shot("3-down"); Play(3.5f); Shot("4-found-again");
+            Soon(99); angler.Hold = true; Until(() => angler.Loop.Ripe, 4); Play(0.2f); Shot("3-behind"); angler.Hold = false; Down(); var fly = angler.Loop.Fly; Step($"the fly {new Vector2(fly.x - lands.x, fly.z - lands.z).magnitude:0.0} m from the middle of the ring"); Shot("4-down");
             Debug.Log($"WALKED {Path.GetFullPath(folder)}"); return; }
         angler.Hold = true; Must(Until(() => { guide.Aim(); return angler.Lands is { } at && new Vector2(at.x - lands.x, at.z - lands.z).magnitude < 0.6f; }, 2), "the throw's ring comes into it"); Shot("3-now"); angler.Hold = false;
         Play(3); Shot("4-thrown"); Step($"lies {new Vector2(angler.Sim.FloatPosition.x - lands.x, angler.Sim.FloatPosition.z - lands.z).magnitude:0.0} m from the middle of the ring");

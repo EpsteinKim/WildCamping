@@ -21,7 +21,7 @@ public partial class Guide
         sign = Mathf.MoveTowards(sign, on || rod && sim.Stuck && sim.Tension > SnagLoad ? 1 : 0, dt * 3);
         act = kept.bout.Tick(dt, on, on && sim.Tension >= sim.Drag * 0.98f, angler.Reel, on && sim.Tension < 0.2f, on && sim.Stamina < 0.3f && sim.LineLength < 6, Angler.Catches.Count == 0, on ? sim.Worn : 0);
         // With the guide off too: these words are all there is then. The net has its own.
-        if (act != Bout.Act.None && !angler.Nets) { Hint.Drop("걸렸다!"); Hint.Offer(Whole(act)); }
+        if (act != Bout.Act.None && !angler.Nets) { Hint.Drop("물고기가 걸렸다!"); Hint.Offer(Whole(act)); }
         if (Level == 0 || !rod) return;
         // Pressed again and again by one who wants to throw anew: nothing at all came of it.
         if (sim.Fish == FishState.None && angler.Way == Tackle.Float && sim.LineLength > 3 && Cursor.lockState == CursorLockMode.Locked && Controls.LeftPressed)
@@ -94,20 +94,22 @@ public partial class Guide
             Ink.Line(beats, middle, text, loose ? Ink.Warm : Ink.White, 0.5f);
             return;
         }
-        // Where the fly came down: a dot of yarn at the end of the line, which the eye has not seen fall.
-        bool named = fresh < 2.5f;
-        if ((named || Floats) && Own < Learnt && angler.Way == Tackle.Fly && !angler.Nymph && angler.Pursuit is not { State: ChaseState.Taken } && angler.Loop is { } line && OnScreen(line.Fly, wide, high) is { } lit)
+        // Where the fly came down: a dot of yarn at the end of the line, which the eye has not seen fall. And the lure under the water, which nobody saw at all.
+        bool spoon = angler.Way == Tackle.Lure && sunk > 0;
+        float age = spoon ? sunk : fresh;
+        Vector3? out_ = spoon ? sim.HookPosition : angler.Way == Tackle.Fly && !angler.Nymph && (fresh < 2.5f || Floats) ? angler.Loop?.Fly : null;
+        if (out_ is { } end && Own < Learnt && sim.Fish == FishState.None && angler.Pursuit is not { State: ChaseState.Taken } && OnScreen(end, wide, high) is { } lit)
         {
             stroke.Clear();
             for (int i = 0; i <= 32; i++) stroke.Add(lit + high / 24 * new Vector2(Mathf.Cos(i * Mathf.PI / 16), Mathf.Sin(i * Mathf.PI / 16)));
-            float seen = Mathf.Clamp01((2.5f - fresh) * 2), room = Ink.LineWide(Dry, text);
+            float seen = Mathf.Clamp01((2.5f - age) * 2), room = Ink.LineWide(spoon ? "루어" : Dry, text);
             Ink.Stroke(stroke, high / 500, Fade(Ink.White, Mathf.Lerp(0.45f, 0.7f, seen))); // it stays, paler: once it had gone nobody found the fly again
             // Without a name it was taken for the place to throw at next.
             if (seen > 0)
             {
                 var name = lit - new Vector2(high / 24 + text * 0.7f + room / 2, 0);
                 Ink.Back(name, room, text * 1.6f, Ink.Behind * seen);
-                Ink.Line(Dry, name, text, Fade(Ink.White, seen), 0.5f);
+                Ink.Line(spoon ? "루어" : Dry, name, text, Fade(Ink.White, seen), 0.5f);
             }
         }
         bool other = angler.Way != Tackle.Float, now;

@@ -6,7 +6,7 @@ public enum Style { None, Steady, StopGo, Twitch, SlowRoll }
 
 public static class Retrieve
 {
-    public static readonly string[] Names = { "", "꾸준히 감기", "멈췄다 감기", "톡톡 채며 감기", "바닥 가까이 천천히 감기" };
+    public static readonly string[] Names = { "", "꾸준히 감기", "멈췄다 감기", "톡톡 튕기며 감기", "바닥 가까이 천천히 감기" };
 
     /// `reeled`: share of the last 3 s the reel turned; `starts`: times it began again after a stop; `twitches`: rod jerks; `aboveBed`: metres.
     public static Style Of(float reeled, int starts, int twitches, float aboveBed)

@@ -241,7 +241,7 @@ public static class NotebookCheck
         Is("봉돌로 바닥낚시.", C("ledger"));
         Is("손수 맨 흰 큰 파리를 흘려서 물었다 (2번).", C("tied:1:1.3"), C("tied:1:1.3"), C("fly:0"));
         Retrieve.Took("산천어", Style.Twitch); Retrieve.Took("산천어", Style.Twitch);
-        Is("스푼으로 톡톡 채며 감기에 물었다 (2번).", C("bait:6"), C(null));
+        Is("스푼으로 톡톡 튕기며 감기에 물었다 (2번).", C("bait:6"), C(null));
         Retrieve.Learnt.Clear();
         Is("개울에서", C(null), C(null)); // catches from old saves: no learnt line
         Retrieve.Learnt.AddRange(keep);

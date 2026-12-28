@@ -116,7 +116,9 @@ void Thrown(FragInputs input, float3 V, PositionInputs posInput, inout SurfaceDa
         float time = fmod(_Brook.y, 64);
         float4 one = SAMPLE_TEXTURE2D(_FallWater, sampler_StreamNoise, float2(x, t) * 1.7 + float2(id * 0.37, -time * 0.375)), two = SAMPLE_TEXTURE2D(_FallWater, sampler_StreamNoise, float2(t, x) * 2.6 + float2(time * 0.3125, id * 0.61));
         float over = (one.z + two.z) * 0.5 - 1 + saturate(1.4 - 1.35 * input.color.r);
-        full = saturate(over * 1.3); a = smoothstep(0, 0.3, over);
+        float beads = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x, t) * 7.3 + float2(id * 0.21, -time * 0.875)).z;
+        over += (beads - 0.5) * 0.9 - 0.15; // bubbles down to its edge: by the two large patterns alone it was a cap of snow
+        full = saturate(over * 1.1) * lerp(0.55, 1, beads); a = smoothstep(0, 0.45, over);
         rough = float3(one.x + two.y - 1, 0, one.y + two.x - 1) * 1.3;
     }
     else
@@ -326,7 +328,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float meets = pool ? 0.3 : lerp(0.1, 1, smoothstep(0.15, 0.6, -dot(lie, along)));
     // By the depth straight through, not along the bent look: every drop of rain bent it elsewhere, and the foam went on and off from pixel to pixel like a weave.
     float skin = through * ray * max(V.y, 0.05);
-    float white = broken + smoothstep(0.12, 0.03, skin) * saturate(speed * 1.6 - 0.4) * meets;
+    // Only where it leans back: down an upright side a hand's depth of it was one white shard, like torn paper. There `line_` below draws the froth.
+    float white = broken + smoothstep(0.12, 0.03, skin) * saturate(speed * 1.6 - 0.4) * meets * smoothstep(0.65, 0.9, lie.y);
 #endif
 #ifndef WARM
     white += _Brook.w * 0.4 * saturate(speed * 0.8 - 0.1) * saturate(1 - 2 * broken); // what breaks already is white enough: more made one cloth of it. A spate carries streaks of foam down its quick middle
@@ -390,7 +393,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
                 float clot = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 3.1 - runs * 1.1).z;
                 clot = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 3.1 - runs * 1.1 + float2(0, 0.3 * (clot - 0.5))).z;
                 float beads = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 8.3 - runs * 2.1 + 0.3 * clot).z, froth = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at.yx * 19 - runs.yx * 4.3).z;
-                clot = smoothstep(0.42, 0.6, clot + (beads - 0.5) * 0.8 + (froth - 0.5) * 0.4 + (rafts.z - 0.5) * 0.6 + (broken - 0.5) * 0.9); // the more it breaks the fewer holes
+                clot = smoothstep(0.42, 0.6, clot + (beads - 0.5) * 0.8 + (froth - 0.5) * 0.4 + (rafts.z - 0.5) * 0.7 + (broken - 0.6) * 0.45); // the more it breaks the fewer holes, but never none: dark rents run through the whitest water (photographs)
                 foam = lerp(foam, max(0.35 * foam, clot * smoothstep(0.2, 0.55, broken) * smoothstep(0.004, 0.03, skin) * lerp(0.6, 1, froth)), boil); thick = lerp(thick, clot * saturate(0.1 + 0.7 * beads + 0.8 * (froth - 0.3)), boil); // never white all through: full of bubbles, or it was torn paper
             }
         }
@@ -428,8 +431,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     if (!pool)
     {
         // Along the flank of a stone runs a thin broken line of froth, most on the side that faces the current: without it the water was cut off there as with a knife.
-        float line_ = smoothstep(0.75, 0.5, abs(lie.y)) * smoothstep(0.05, 0.02, skin) * smoothstep(0, 0.006, skin) * saturate(speed * 1.6 - 0.2) * smoothstep(0.42, 0.6, small.z * 0.6 + big.z * 0.4 + 0.12 * meets) * saturate((13 - away) / 7); // far off it was chips of paper
-        foam = max(foam, 0.9 * line_); thick = max(thick, 0.8 * line_);
+        float line_ = smoothstep(0.75, 0.5, abs(lie.y)) * smoothstep(0.022, 0.006, skin) * smoothstep(0, 0.004, skin) * saturate(speed * 1.6 - 0.2) * smoothstep(0.46, 0.64, small.z * 0.75 + big.z * 0.25 + 0.06 * meets) * saturate((13 - away) / 7); // far off it was chips of paper, and 5 cm deep a white shard on every upright side
+        foam = max(foam, 0.65 * line_); thick = max(thick, 0.6 * line_);
         // What little runs down between the stones beside a gap does so in threads: whole, it was a pane of grey glass leaning there.
         float leans = smoothstep(0.1, 0.3, 1 - n.y) * smoothstep(0.7, 0.4, broken);
         UNITY_BRANCH if (leans > 0)

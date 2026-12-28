@@ -10,6 +10,7 @@ public static class Goals
         public bool cast, afloat, shallow, fight, held, bag, roasting, log, laid, bare, lit, ate, bait, night, slept, rod, boat, brook, riffle, nearing, hearth; // brook: at a deep pool of it; riffle: beside it where it is shallow; afloat: a line is out; shallow: it lies where nothing bites; fight: a fish is on the line; held: one is in the hands or on its way there; bag: a fish to cook, also the one over the fire; log: in the hands or on the fire; laid: on the fire; bare: none left on the pile; rod: another than the float rod was taken; brook: one stands by it; nearing: half way there; hearth: one stands at the fire
         public bool camp, slung; // within 40 m of the fire; a lure or a fly rod is on the back
         public bool away; // from any water one could cast into
+        public bool stuck; // the lure has caught on something
         public bool marked; // the ring to throw at lies on the water
         public bool post; // at the brook, a few steps from the ring on the ground one throws from
         public bool worm, baited, empty; // bait in the pouch; bait on the hook of the float in the hand; none on it, and one has learned what it is for
@@ -47,6 +48,8 @@ public static class Goals
     static string Fish(Now s) => s.way switch
     {
         1 => s.soft ? "약한 입질: 바로 왼쪽 버튼을 눌러 채기" : s.nymph ? "저절로 흐르게 두다가, 물에 뜬 털뭉치가 멈칫하면 바로 왼쪽 버튼을 눌러 채기" : "저절로 흐르게 두다가, 물이 튀며 파리가 사라지면 '하나' 하고 왼쪽 버튼을 눌러 채기",
+        2 when s.stuck => "감지 말고, 왼쪽 버튼으로 톡톡 털어 빼기",
+        2 when s.brook => "오른쪽 버튼으로 감으면서 왼쪽 버튼을 톡톡 누르다가, 덜컥 당겨지면 바로 왼쪽 버튼을 눌러 채기", // the quick fish of running water strike at a darting thing; wound without it, not one took it (WalkCheck.LureWhy)
         2 => "오른쪽 버튼을 누르고 감다가, 낚싯대가 덜컥 당겨지면 바로 왼쪽 버튼을 눌러 채기",
         _ => "찌가 톡톡 흔들리면 기다리고, 쑥 잠기면 왼쪽 버튼으로 채기(낚싯대를 휙 당기기)",
     };

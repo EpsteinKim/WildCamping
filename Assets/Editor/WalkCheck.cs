@@ -627,8 +627,35 @@ public static partial class WalkCheck
         var side = new Vector2(-pool.along.y, pool.along.x);
         side *= Mathf.Sign(Vector2.Dot(side, new Vector2(1033, 60) - pool.at)) * (pool.half + 1.1f);
         Vector3 On(float up, float wide) => new(pool.at.x + side.x * wide - pool.along.x * up, pool.level, pool.at.y + side.y * wide - pool.along.y * up);
-        var tail = guide.Where(Goals.Stream).Value;
-        return new[] { ("lower end", new Vector3(tail.x, 0, tail.z) + new Vector3(side.x, 0, side.y) * 0.8f, On(3, 0)), ("beside the pool", On(-2, 1), On(5, 0)) };
+        var (stand, lands) = guide.Posts.OrderBy(p => (p.stand - guide.Where(Goals.Stream).Value).sqrMagnitude).First();
+        return new[] { ("where one is told to stand", stand, lands), ("beside the pool", On(-2, 1), On(5, 0)) };
+    }
+
+    /// Every pool's place to stand and ring to throw at, told; one of them as a beginner comes to it and stands there. Tools/unity.sh WalkCheck.PostDay "WALKED"; Lit: by the lantern.
+    public static void PostDay() => Posted(9, 2);
+    public static void PostFly() => Posted(9, 1);
+    public static void PostLit() => Posted(21.5f, 2);
+    static void Posted(float hour, int rod)
+    {
+        (W, H) = (2560, 1440);
+        Begin(hour);
+        Known(); Keep("rod", "slept");
+        var took = System.Diagnostics.Stopwatch.StartNew(); var all = guide.Posts; Debug.Log($"WALK {all.Count} posts found in {took.Elapsed.TotalMilliseconds:0.0} ms");
+        foreach (var (s, l) in all)
+        {
+            float deep = Brook.Level(l) + Brook.Dip(l) - ground.SampleHeight(l) - ground.transform.position.y;
+            Debug.Log($"WALK post {s.x:0.0} {s.z:0.0}, {Brook.Down.OrderBy(k => (k.at - new Vector2(l.x, l.z)).sqrMagnitude).First().s:0} m from the fall, throws {new Vector2(l.x - s.x, l.z - s.z).magnitude:0.0} m, {s.y - l.y:0.00} m over the water, {deep:0.00} m deep");
+            Must(Species.Bites(new Spot { waters = Waters.Stream, depth = deep, hour = Day.Hour, clock = Save.Clock() }), "something bites in the ring");
+        }
+        TakeRod(rod);
+        var (stand, lands) = all.OrderBy(p => (p.stand - player.transform.position).sqrMagnitude).First(); // the one whoever comes from the camp is led to
+        var back = Quaternion.Euler(0, 25, 0) * Vector3.ProjectOnPlane(stand - lands, Vector3.up).normalized;
+        Stand(stand + back * 6, lands); if (hour > 20) Lamp(); Play(3); Shot("1-coming");
+        Stand(stand, lands); if (hour > 20) Lamp(); Play(3); Shot("2-there");
+        if (rod == 1) { Debug.Log($"WALKED {Path.GetFullPath(folder)}"); return; }
+        angler.Hold = true; Must(Until(() => { guide.Aim(); return angler.Lands is { } at && new Vector2(at.x - lands.x, at.z - lands.z).magnitude < 0.6f; }, 2), "the throw's ring comes into it"); Shot("3-now"); angler.Hold = false;
+        Play(3); Shot("4-thrown"); Step($"lies {new Vector2(angler.Sim.FloatPosition.x - lands.x, angler.Sim.FloatPosition.z - lands.z).magnitude:0.0} m from the middle of the ring");
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
     /// A lure and a float dropped on boulders of the pool: do they lie, slide or sink in, and do they come in again. Then a lure that hangs: shaken, pulled from another side, hauled until the line parts. Tools/unity.sh WalkCheck.Hung "WALKED".

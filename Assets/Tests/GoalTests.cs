@@ -208,6 +208,11 @@ public class GoalTests
         Assert.That(Keys(new Goals.Now { cast = true, afloat = true, way = 1 }), Does.Contain("파리가 사라지면"));
         var brook = new Goals.Now { fish = 1, ate = true, bait = true, rod = true, brook = true, way = 1 };
         Assert.That(Keys(brook), Does.Contain("하나, 둘"));
+        brook.post = true;
+        Assert.That(Keys(brook), Does.Contain("설 자리").And.Not.Contain("왼쪽 버튼"), "first to where one stands");
+        (brook.post, brook.marked) = (false, true);
+        foreach (int way in new[] { 0, 1, 2 }) { brook.way = way; Assert.That(Keys(brook), Does.StartWith("'던질 곳'")); }
+        brook.way = 1;
         (brook.afloat, brook.nymph) = (true, true);
         Assert.That(Keys(brook), Does.Contain("털뭉치"));
     }

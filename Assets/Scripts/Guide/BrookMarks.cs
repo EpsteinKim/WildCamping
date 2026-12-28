@@ -1,0 +1,99 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// At the brook, until its first fish: where one stands and where one throws, as at the lake. Two readers of the pictures knew neither (2026-12-25).
+public partial class Guide
+{
+    const string Post = "설 자리";
+    /// Below these metres from the fall it goes down in steep steps from hollow to hollow. shortcut: their water lies lower than Brook.Level says, let them in when Stream has given it their heights.
+    const float Cascades = 80;
+    const float Near_ = 6.5f, Far_ = 8.5f; // as far as a first fly cast goes, and a short press with the lure
+    public const float Spread = 1.2f;      // half the ring: a pool is 4 to 6 m wide
+
+    readonly List<(Vector3 stand, Vector3 lands)> posts = new();
+    int searched; // the node of the brook up to which they have been looked for
+    /// One for each pool where there is one. Nothing of it changes, so each is looked for once, one pool with every thought: all at once took 150 ms.
+    public List<(Vector3 stand, Vector3 lands)> Posts { get { while (NextPost()) { } return posts; } }
+
+    (Vector3 stand, Vector3 lands)? post; // the nearest
+    bool there;                          // one stands at it
+    /// The brook's first fish is still to be caught, by one who is at a pool with a place to stand.
+    bool Learning => post != null && (goal.where == Goals.Stream || goal.key == "bait" && Baited);
+
+    void Nearest()
+    {
+        NextPost();
+        post = null;
+        float near = 25;
+        foreach (var p in posts) if (Flat(p.stand - transform.position).magnitude is var far && far < near && Mathf.Abs(p.stand.y - transform.position.y) < 6) (near, post) = (far, p);
+        there = post != null && near < (there ? 2.5f : 1.5f);
+    }
+
+    /// The stand nearest to where one is, near or far; null until all have been looked for.
+    Vector3? NearestPost()
+    {
+        if (searched < Brook.Down.Length) return null;
+        Vector3? best = null;
+        foreach (var p in posts) if (best is not { } b || Flat(p.stand - transform.position).sqrMagnitude < Flat(b - transform.position).sqrMagnitude) best = p.stand;
+        return best;
+    }
+
+    /// Looks through the next pool down the brook; false when there is none left.
+    bool NextPost()
+    {
+        var run = Brook.Down;
+        ref int i = ref searched;
+        while (i < run.Length && (run[i].deep < 0.42f || run[i].s < Cascades)) i++;
+        if (i >= run.Length) return false;
+        float best = 0;
+        (Vector3, Vector3) spot = default;
+        for (; i < run.Length && run[i].deep >= 0.42f; i++)
+            if (Depth(run[i]) is var deep && deep > 0)
+                for (int j = i + 1; j < run.Length && (run[j].at - run[i].at).magnitude < Far_ + 3; j++)
+                    for (int side = -1; side < 2; side += 2)
+                        for (float out_ = -0.4f; out_ < 1.3f; out_ += 0.4f)
+                        {
+                            var stand = run[j].at + new Vector2(-run[j].along.y, run[j].along.x) * (side * (run[j].half + out_));
+                            if (Worth(stand, run[i], deep) is var worth && worth > best) (best, spot) = (worth, (On(stand), new Vector3(run[i].at.x, Brook.Top(run[i]), run[i].at.y)));
+                        }
+        if (best > 0) posts.Add(spot);
+        return true;
+    }
+
+    /// The least depth within a throw's error of the middle, 0 where nothing bites at one side of it: by the depth the angler asks for, the drawn water and its Dip.
+    float Depth(in Brook.Node k)
+    {
+        float least = 9;
+        for (int i = 0; i < 5; i++)
+        {
+            var p = new Vector3(k.at.x, k.level, k.at.y) + (i == 4 ? Vector3.zero : Quaternion.Euler(0, i * 90, 0) * new Vector3(k.along.x, 0, k.along.y) * 0.8f);
+            float deep = Brook.Level(p) + Brook.Dip(p) - Height(p);
+            if (!Species.Bites(new global::Spot { waters = Waters.Stream, depth = deep, hour = Day.Hour, clock = Save.Clock() })) return 0; // NaN too
+            least = Mathf.Min(least, deep);
+        }
+        return least;
+    }
+
+    /// How good it is to stand there and throw to that pool; 0: not at all.
+    float Worth(Vector2 stand, in Brook.Node pool, float deep)
+    {
+        var way = pool.at - stand;
+        float far = way.magnitude;
+        if (far < Near_ || far > Far_) return 0;
+        way /= far;
+        float up = -Vector2.Dot(way, pool.along);
+        if (up < 0.7f) return 0; // up the current, along the pool and not across it
+        var feet = On(stand);
+        float water = Brook.Level(feet + Vector3.up * (pool.level - feet.y)), over = feet.y - pool.level;
+        if (!float.IsNaN(water) && water - feet.y > 0.12f || over > 0.9f || over < -0.35f) return 0; // no deeper than the ankles, no high bank, and no step of the brook between
+        float slope = 0;
+        for (int i = 0; i < 4; i++) slope = Mathf.Max(slope, Mathf.Abs(On(stand + (Vector2)(Quaternion.Euler(0, 0, i * 90) * Vector2.right) * 0.5f).y - feet.y));
+        if (slope > 0.3f) return 0;
+        // Nothing but water, and no boulder out of it, for two metres before the ring and one behind it, and the pool seen over the ground between.
+        for (float m = far - 2; m < far + 1.1f; m += 0.5f) { var p = stand + way * m; if (float.IsNaN(Brook.Level(new Vector3(p.x, pool.level, p.y))) || Physics.CheckSphere(new Vector3(p.x, pool.level + 0.1f, p.y), 0.45f)) return 0; }
+        var eyes = feet + Vector3.up * 1.6f; var to = new Vector3(pool.at.x, pool.level, pool.at.y);
+        for (float t = 0.2f; t < 0.9f; t += 0.1f) if (Vector3.Lerp(eyes, to, t) is var p && Height(p) > p.y - 0.1f) return 0;
+        if (Physics.CheckCapsule(feet + Vector3.up * 0.6f, feet + Vector3.up * 1.7f, 0.35f) || Physics.Linecast(eyes, to + Vector3.up * 0.15f) || Physics.Raycast(eyes, new Vector3(way.x, 0.3f, way.y), far)) return 0;
+        return deep + up - slope;
+    }
+}

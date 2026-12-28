@@ -683,6 +683,7 @@ public static partial class WalkCheck
     public static void SeenFly() => Seen(8.5f, 1);
     public static void SeenFlyLate() => Seen(19.5f, 1);
     public static void SeenLure() => Seen(9, 2);
+    public static void SeenLureNight() => Seen(21.5f, 2);
     static void Seen(float hour, int rod)
     {
         (W, H) = (2560, 1440);
@@ -695,6 +696,10 @@ public static partial class WalkCheck
             if (wet && Off(way) < Off(player.transform.forward)) player.transform.rotation = Quaternion.LookRotation(way);
         }
         var out_ = player.transform.forward;
+        if (rod == 1) // as in the hand, some 7 cm from the eye
+        {
+            var held = angler.FlyCopy(angler.Dressed, cam.transform); held.localPosition = new Vector3(0, -0.02f, 0.3f); held.localRotation = Quaternion.Euler(0, 60, 0); held.localScale *= 4; Shot("hand"); Object.DestroyImmediate(held.gameObject);
+        }
         foreach (float far in new[] { 6f, 10f, 14f })
         {
             angler.TakeUp(Tackle.Float, true); angler.TakeUp(rod == 1 ? Tackle.Fly : Tackle.Lure, true);

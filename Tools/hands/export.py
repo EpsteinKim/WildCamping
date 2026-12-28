@@ -42,6 +42,9 @@ def arm(side):
     skin=made('skin',v,flip(P),(u[:,::-1] if side<0 else u)); weigh(skin,W,names)
     skin.shape_key_add(name='Basis')
     for k,d in R.shapes.items(): s=skin.shape_key_add(name=k); s.data.foreach_set('co',(back(g+d[used])*m).astype(np.float32).ravel()); s.value=0
+    # flesh pressed flat by what this hand holds (press.py)
+    D=np.load(S+'/out/press.npz')
+    for k in (('rod','fly') if side>0 else ('crank','line')): s=skin.shape_key_add(name='press_'+k); s.data.foreach_set('co',(back(g+D[k][used])*m).astype(np.float32).ravel()); s.value=0
     # ---- the sleeve, from the grid of the simulated one: cloth.py puts what is lost into its picture
     d=np.load(S+'/out/sleeve.npz'); n,r=int(d['sides']),int(d['rings']); w=soft(eased(d['v'],r,n),r,n); rows=w.reshape(r,n,3); ax=rows.mean(1,keepdims=True)
     # the simulated arm was round, this one is not: the cloth goes outside of it, lining and all

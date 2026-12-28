@@ -12,6 +12,18 @@ public class HandPose
 
     public float Cup; // degrees that the bone of the little finger in the palm comes forward, half as much for the ring finger: a hollow hand
 
+    /// Flesh pressed flat by what the hand holds: a shape of the arm's model (Tools/hands/press.py), and how much of it. Set anew for every pose.
+    public (Press by, float much) Pressed;
+    public enum Press { None, Rod, Fly, Crank, Line }
+
+    /// 1 with the fingers as in the hold, 0 when they have come some ten degrees a joint away from it.
+    public float Holds(HandPose hold)
+    {
+        float off = 0;
+        for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) off += Mathf.Abs(Bend[f, j] - hold.Bend[f, j]);
+        return Mathf.Clamp01(1.5f - off / 100);
+    }
+
     public static Quaternion Own(Quaternion q, int side) => side > 0 ? q : new Quaternion(q.x, -q.y, -q.z, q.w);
 
     /// Where a hand lies on a thing, from another pose; side -1 mirrors it across x. The arm stays.
@@ -19,6 +31,7 @@ public class HandPose
     {
         (Wrist, Rotation) = (new Vector3(from.Wrist.x * side, from.Wrist.y, from.Wrist.z), Own(from.Rotation, side));
         Fingers(from, from, 0);
+        Pressed = default;
     }
 
     /// Thumb and fingers between those of two poses.

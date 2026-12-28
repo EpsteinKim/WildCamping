@@ -84,6 +84,9 @@ public class GoalTests
         var s = new Goals.Now { fish = 1, night = true };
         Assert.That(Next(s), Is.EqualTo("dark"));
         Assert.That(Goals.Next(s).where, Is.EqualTo(Goals.Lamp), "first where the lantern stands");
+        s.afloat = true;
+        Assert.That(Goals.Next(s).keys, Does.Not.Contain("등불"), "one thing at a time: the line is in the water");
+        s.afloat = false;
         s.lamp = 1;
         Assert.That(Goals.Next(s).where, Is.EqualTo(Goals.Bank));
         s.lamp = 2;

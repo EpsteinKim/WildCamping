@@ -51,6 +51,7 @@ public partial class Guide : MonoBehaviour
     readonly HashSet<string> kinds = new();
     Goals.Goal goal;
     string ticked, called;
+    bool sent; // the words send one to the brook, line out or not
     float tickAge = 99, calledAge = 99, calm, look, wait, search, listed, seen, played;
     Vector2 pen;
     bool mapped;
@@ -375,6 +376,9 @@ public partial class Guide : MonoBehaviour
         if (Throwing || Learning) New(Lands, Eyed, true, false);
         else Add(goal.where, goal.where == Goals.Ground ? now.ground : null, true);
         if (kept.marked) New("표시", On(new Vector2(kept.x, kept.z)), false, true);
+        // Sent to the brook with the line still out, one who had never been there saw no way to it: the marks rest while a line is in the water.
+        sent = now.afloat && now.shallow && now.way == 1 && !now.brook;
+        if (sent) Hear(Goals.Stream);
         if (called != null && calledAge < 25) Add(called);
         if (Level < 2) return;
         Add("야영지");
@@ -781,7 +785,7 @@ public partial class Guide : MonoBehaviour
         var p = new Vector2(wide / 2 + v.x / Mathf.Max(ahead, 0.01f) * scale, high / 2 - v.y / Mathf.Max(ahead, 0.01f) * scale);
         bool seen = ahead > 0.5f && p.x > rim && p.x < wide - rim && p.y > rim && p.y < high * 0.72f;
         // The camp and the boat are seen as soon as one is near them. A thing that is wanted has its outline then, but not behind one's back: two steps from the fire nothing said where the lantern stood.
-        float alpha = (s.goal ? !seen && InCamp(s.name) && Vector3.Angle(eye.forward, mark - eye.position) > 35 ? 1 : s.name == Post ? Mathf.InverseLerp(1, 2, far) : Mathf.InverseLerp(3, 5, far) : first ? Mathf.InverseLerp(Near, Near + 4, far) : Mathf.InverseLerp(25, 40, far)) * calm, shade = alpha;
+        float alpha = (s.goal ? !seen && InCamp(s.name) && Vector3.Angle(eye.forward, mark - eye.position) > 35 ? 1 : s.name == Post ? Mathf.InverseLerp(1, 2, far) : Mathf.InverseLerp(3, 5, far) : first ? Mathf.InverseLerp(Near, Near + 4, far) : Mathf.InverseLerp(25, 40, far)) * (sent && s.name == Goals.Stream ? 1 : calm), shade = alpha;
         // The others are faint until one looks at them; the shade behind them is not, or on grass at noon they could not be read.
         if (!first) alpha *= Mathf.Lerp(0.5f, 1, Mathf.Max(look, Mathf.InverseLerp(14, 10, Vector3.Angle(Vector3.back, v))));
         if (alpha <= 0 || !first && look > 0 && placed.Count >= 3) return; // room for two things that lie nearer

@@ -353,9 +353,12 @@ public static partial class TackleCheck
     /// The float rod going over: the fish 5 m to the left for 2 s of the fight, then moved by hand 5 m to the right; 16 cells of 0.2 s.
     public static void RodBendFloatSwap() => BendStrip(Tackle.Float, false, 1, -5, 2, true);
     public static void RodBendFloatSwapBack() => BendStrip(Tackle.Float, false, 1, 5, 2, true);
+    /// The float rod with a 1 kg fish ahead that runs from the start, the rod let down while it runs by 12 and by 20 degrees.
+    public static void RodBendFloatRun12() { Angler.RunLower = 12; BendStrip(Tackle.Float, false, 1, 0, 0, false, true); }
+    public static void RodBendFloatRun20() { Angler.RunLower = 20; BendStrip(Tackle.Float, false, 1, 0, 0, false, true); }
     public static void RodBendLureLeft() => BendStrip(Tackle.Lure, false, 1, -5);
     public static void RodBendLure3() => BendStrip(Tackle.Lure, false, 3);
-    static void BendStrip(Tackle way, bool near = false, float kg = 1, float right = 0, float later = 0, bool swap = false) => Run("rods-bendstrip", 12, () =>
+    static void BendStrip(Tackle way, bool near = false, float kg = 1, float right = 0, float later = 0, bool swap = false, bool runs = false) => Run("rods-bendstrip", 12, () =>
     {
         var shore = Shore();
         Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
@@ -396,8 +399,10 @@ public static partial class TackleCheck
             var ahead = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
             var aside = Vector3.Cross(Vector3.up, ahead) * right;
             if (frame == 18) Hooked("무지개송어", kg, aside + (near ? cam.transform.position + ahead * 2.5f + Vector3.down * 2.2f : (way == Tackle.Fly ? Of<FlyLine>(angler, "cast").Fly : angler.Sim.FloatPosition) + Vector3.down * 0.6f));
-            // Over to the other side by hand, at 3 m/s, so that the line stays tight (in one frame it lay slack and the rod rested).
-            if (swap && frame >= 25 && frame < 25 + 200) angler.Sim.Shift(-Vector3.Cross(Vector3.up, ahead) * Mathf.Sign(right) * (3 / 60f));
+            // Over to the other side by hand, at 3 m/s, so that the line stays tight (in one frame it lay slack and the rod rested), till it is
+            // 5 m over on the other side: swimming on its own the fish held its side against 10 m of carrying.
+            if (swap && frame >= 25 && frame < 25 + 400 && Vector3.Dot(angler.Sim.HookPosition - cam.transform.position, Vector3.Cross(Vector3.up, ahead)) * Mathf.Sign(right) > -5) angler.Sim.Shift(-Vector3.Cross(Vector3.up, ahead) * Mathf.Sign(right) * (3 / 60f));
+            if (runs && frame > 18) typeof(FishingSim).GetField("running", Inside).SetValue(angler.Sim, true);
             Step();
             if (frame % 6 == 0)
             {

@@ -326,7 +326,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float meets = pool ? 0.3 : lerp(0.1, 1, smoothstep(0.15, 0.6, -dot(lie, along)));
     // By the depth straight through, not along the bent look: every drop of rain bent it elsewhere, and the foam went on and off from pixel to pixel like a weave.
     float skin = through * ray * max(V.y, 0.05);
-    float white = broken + smoothstep(0.12, 0.03, skin) * saturate(speed * 1.6 - 0.4) * meets;
+    // Only where it leans back: down an upright side a hand's depth of it was one white shard, like torn paper. There `line_` below draws the froth.
+    float white = broken + smoothstep(0.12, 0.03, skin) * saturate(speed * 1.6 - 0.4) * meets * smoothstep(0.65, 0.9, lie.y);
 #endif
 #ifndef WARM
     white += _Brook.w * 0.4 * saturate(speed * 0.8 - 0.1) * saturate(1 - 2 * broken); // what breaks already is white enough: more made one cloth of it. A spate carries streaks of foam down its quick middle
@@ -428,8 +429,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     if (!pool)
     {
         // Along the flank of a stone runs a thin broken line of froth, most on the side that faces the current: without it the water was cut off there as with a knife.
-        float line_ = smoothstep(0.75, 0.5, abs(lie.y)) * smoothstep(0.05, 0.02, skin) * smoothstep(0, 0.006, skin) * saturate(speed * 1.6 - 0.2) * smoothstep(0.42, 0.6, small.z * 0.6 + big.z * 0.4 + 0.12 * meets) * saturate((13 - away) / 7); // far off it was chips of paper
-        foam = max(foam, 0.9 * line_); thick = max(thick, 0.8 * line_);
+        float line_ = smoothstep(0.75, 0.5, abs(lie.y)) * smoothstep(0.022, 0.006, skin) * smoothstep(0, 0.004, skin) * saturate(speed * 1.6 - 0.2) * smoothstep(0.46, 0.64, small.z * 0.75 + big.z * 0.25 + 0.06 * meets) * saturate((13 - away) / 7); // far off it was chips of paper, and 5 cm deep a white shard on every upright side
+        foam = max(foam, 0.65 * line_); thick = max(thick, 0.6 * line_);
         // What little runs down between the stones beside a gap does so in threads: whole, it was a pane of grey glass leaning there.
         float leans = smoothstep(0.1, 0.3, 1 - n.y) * smoothstep(0.7, 0.4, broken);
         UNITY_BRANCH if (leans > 0)

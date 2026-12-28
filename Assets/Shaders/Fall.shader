@@ -52,7 +52,7 @@ Shader "WildCamping/Fall"
             float3 Light(float high, float3 v, out float3 sky)
             {
                 float k = saturate(high / _FallFoot.w), sun = k > 0.5 ? lerp(_FallShade.y, _FallShade.x, k * 2 - 1) : lerp(_FallShade.z, _FallShade.y, k * 2);
-                sky = (EvaluateAmbientProbe(float3(0, 1, 0)) * lerp(0.42, 0.7, k) + EvaluateAmbientProbe(_FallFace.xyz) * 0.3) * GetCurrentExposureMultiplier() / SkyShare(); // raised by night with all that stands around it
+                sky = (EvaluateAmbientProbe(float3(0, 1, 0)) * lerp(0.42, 0.7, k) + EvaluateAmbientProbe(_FallFace.xyz) * 0.3) * GetCurrentExposureMultiplier() * pow(SkyShare(), -0.35); // by night no more raised than the wall behind it: whole, it shone
                 float ahead = dot(v, _FallWay.xyz);
                 return _FallSun.rgb * sun * (0.5 + 0.35 * pow(saturate(ahead * 0.5 + 0.5), 4)) * GetCurrentExposureMultiplier();
             }

@@ -1114,10 +1114,7 @@ public static class StreamBuilder
         return s;
     }
 
-    /// The falls whose water lies on the stone (Tongue, Drape). One for now, the left one before brook-28.
-    static bool Drapes(int j, float gap) => j == 53 && gap > 0;
-
-    /// What falls through a gap in a row of boulders: sheets one before the other, each on the way that water thrown so fast takes, and what springs up where they land. In the mesh of the water, after it, so that they are drawn over it.
+    /// What falls through a gap in a row of boulders: a skin of water that lies on the stone under the lip, the heap where it lands and what springs up there. In the mesh of the water, after it, so that they are drawn over it.
     /// Uv0: a hundred for each sheet and metres across, seconds since the lip. Red: place between its edges, green: how much of it is water, blue: 1 for what springs up, alpha: how it begins and ends (StreamWater.hlsl, Thrown).
     static void Tongue(Shape s, int water, Brook.Node[] run, int j, float gap, bool fine)
     {
@@ -1143,22 +1140,20 @@ public static class StreamBuilder
         if (room > 8) return;
         gap += room;
         float Any(float a, float b, float n) => Mathf.Lerp(a, b, Mathf.Repeat(seed * 13.7f + n * 0.618f, 1));
-        void Sheet(float off, float half, float quick, float up, float from, float high, float spread, float cover, bool springs)
+        void Springs(float off, float half, float quick, float up, float from, float spread, float cover)
         {
-            float foot = Top(At(off, from + 0.4f * quick)) - 0.04f, fall = Mathf.Max(0.05f, high - foot);
-            if (springs) (high, fall) = (foot, 0.02f);
-            float last = (up + Mathf.Sqrt(up * up + 19.6f * fall)) / 9.8f, first = springs ? 0 : -0.14f, aim = (seed - 0.5f) * 1.2f; // none falls straight down the slope
+            float high = Top(At(off, from + 0.4f * quick)) - 0.04f, last = (up + Mathf.Sqrt(up * up + 0.4f)) / 9.8f, aim = (seed - 0.5f) * 1.2f; // none falls straight down the slope
             int n = fine ? 7 : 4, m = fine ? 9 : 5, begin = s.points.Count, id = 1 + (int)(Noise(off * 9.1f, j + quick * 7) * 97);
             half *= share;
             for (int r = 0; r < m; r++)
                 for (int a = 0; a < n; a++)
                 {
-                    float t = Mathf.Lerp(first, last, r / (m - 1f)), on = Mathf.Max(0, t), e = a / (n - 1f) * 2 - 1, jag = Mathf.Sin(e * 5.3f + id) * 0.6f + Mathf.Sin(e * 11.7f + id * 2.1f) * 0.4f;
-                    var p = At(off + aim * on + e * half * (1 + spread * on), from + quick * t * (1 + (on > 0 ? 0.16f * jag : 0)) + (1 - e * e) * 0.07f * on / last);
-                    s.points.Add(new Vector3(p.x, high + up * on * (1 + (springs ? 0.6f : 0.3f) * jag) - 4.9f * on * on + (1 - e * e) * 0.03f, p.y));
+                    float on = last * r / (m - 1f), e = a / (n - 1f) * 2 - 1, jag = Mathf.Sin(e * 5.3f + id) * 0.6f + Mathf.Sin(e * 11.7f + id * 2.1f) * 0.4f;
+                    var p = At(off + aim * on + e * half * (1 + spread * on), from + quick * on * (1 + 0.16f * jag) + (1 - e * e) * 0.07f * on / last);
+                    s.points.Add(new Vector3(p.x, high + up * on * (1 + 0.6f * jag) - 4.9f * on * on + (1 - e * e) * 0.03f, p.y));
                     s.tangents.Add(new Vector4(k.along.x, 0, k.along.y, 1));
-                    s.uvs.Add(new Vector2(id * 100 + 50 + e * half, t));
-                    s.colours.Add(new Color(e * 0.5f + 0.5f, cover * Mathf.Min(1, 0.5f + 0.5f * share), springs ? 1 : 0, r == 0 || springs && r == m - 1 ? 0 : 1));
+                    s.uvs.Add(new Vector2(id * 100 + 50 + e * half, on));
+                    s.colours.Add(new Color(e * 0.5f + 0.5f, cover * Mathf.Min(1, 0.5f + 0.5f * share), 1, r == 0 || r == m - 1 ? 0 : 1));
                 }
             s.Weave(begin, m, n);
         }
@@ -1166,7 +1161,7 @@ public static class StreamBuilder
         // Each thread runs by itself: it falls, and where there is stone it slides along it. Green: how white it is, blue: an eighth.
         void Drape()
         {
-            int n = fine ? 17 : 7, m = fine ? 17 : 7, begin = s.points.Count, id = 1 + (int)(seed * 97);
+            int n = fine ? 11 : 6, m = fine ? 13 : 6, begin = s.points.Count, id = 1 + (int)(seed * 97);
             float half = Wide(run[j], j, gap) + 0.14f, aim = (seed - 0.5f) * 0.4f, lands = 0, reach = 0;
             Vector3 down = new(k.along.x, 0, k.along.y), side = new(Across(k).x, 0, Across(k).y);
             var threads = new List<(Vector3 at, float t, float white)>[n];
@@ -1191,7 +1186,7 @@ public static class StreamBuilder
                         v = (v - up * Mathf.Min(0, Vector3.Dot(v, up))) * 0.97f;
                         if (Vector3.Dot(v, down) < 0.4f) v += down * 0.1f; // more comes after it
                     }
-                    white = Mathf.Max(white, Mathf.Min(1, white + (lies ? 0.025f : 0.055f) * Ease(0.02f, 0.15f, lip - next.y)));
+                    white = Mathf.Max(white, Mathf.Min(1, white + (lies ? 0.04f : 0.055f) * Ease(0.02f, 0.15f, lip - next.y)));
                     way.Add((at = next, t + 0.02f, white));
                     if (at.y < Top(new Vector2(at.x, at.z)) - 0.04f) break;
                 }
@@ -1209,7 +1204,7 @@ public static class StreamBuilder
             {
                 var line = Enumerable.Range(0, n).Select(a => Of(a, r / (m - 1f))).ToArray();
                 // Water holds together: each by itself, they left a crease where two stones meet.
-                for (int even = fine ? 4 : 1; even > 0; even--)
+                for (int even = fine ? 2 : 1; even > 0; even--)
                     line = line.Select((x, a) => (l: line[Mathf.Max(0, a - 1)], x, w: line[Mathf.Min(n - 1, a + 1)])).Select(q => (q.x.at / 2 + (q.l.at + q.w.at) / 4, q.x.t / 2 + (q.l.t + q.w.t) / 4, q.x.white / 2 + (q.l.white + q.w.white) / 4)).ToArray();
                 for (int a = 0; a < n; a++)
                 {
@@ -1225,11 +1220,11 @@ public static class StreamBuilder
             }
             s.Weave(begin, m, n);
             Debug.Log($"STREAM drape at {run[j].s:0.0} m, {gap:0.00} aside: {2 * half:0.00} wide, lands {lands:0.00} m out within {reach:0.00}, {threads[n / 2].Count * 0.02f:0.00} s");
-            Heap(lands + 0.4f, half + 0.25f, 0.7f, 0.4f);
-            foreach (float off in new[] { -0.55f, 0.1f, 0.6f }) Sheet(off * half, 0.17f, 0.5f + 0.2f * off, 1.35f - 0.3f * off * off, lands - 0.02f, 0, 2.2f, 0.65f, true); // as wide as it lands
+            Heap(lands + 0.35f, half + 0.35f, 0.7f);
+            foreach (float off in new[] { -0.55f, 0.1f, 0.6f }) Springs(off * half, 0.17f, 0.5f + 0.2f * off, 2 - 0.4f * off * off, lands - 0.02f, 1.6f, 0.95f); // as wide as it lands
         }
         // Where it lands it heaps up and boils, whiter than anything around it. Blue: a half, red: 0 in the middle and 1 at its edge, uv0.y: metres along.
-        void Heap(float far, float wide, float along, float kind = 0.5f)
+        void Heap(float far, float wide, float along)
         {
             int n = fine ? 7 : 4, begin = s.points.Count, id = 1 + (int)(seed * 97);
             for (int r = 0; r < n; r++)
@@ -1240,18 +1235,11 @@ public static class StreamBuilder
                     s.points.Add(new Vector3(p.x, Top(p) + 0.02f + (0.02f + 0.09f * Noise(p.x * 4, p.y * 4)) * share * (1 - edge * edge), p.y));
                     s.tangents.Add(new Vector4(k.along.x, 0, k.along.y, 1));
                     s.uvs.Add(new Vector2(id * 100 + 50 + u * wide, v * along));
-                    s.colours.Add(new Color(edge, 1, kind, 1));
+                    s.colours.Add(new Color(edge, 1, 0.5f, 1));
                 }
             s.Weave(begin, n, n);
         }
-        if (Drapes(j, gap)) { Drape(); return; }
-        float quick_ = Any(1.2f, 1.7f, 1);
-        Heap(0.4f * quick_ + 0.2f, 0.3f + 0.3f * share, 0.35f + 0.35f * share);
-        Sheet(0, 0.32f, quick_, 0, -0.05f, lip, 0.4f, 0.85f, false);
-        Sheet(Any(-0.1f, 0.1f, 2), 0.2f, quick_ + 0.45f, 0.15f, -0.02f, lip + 0.01f, 0.9f, 0.45f, false);
-        foreach (int side in new[] { 1, -1 }) Sheet(Any(0.2f, 0.3f, 4 + side) * side * share, Any(0.07f, 0.12f, 5 + side), Any(0.8f, 1.2f, 6 + side), 0, 0.02f, lip - 0.02f, 0.5f, 0.6f, false); // threads beside it
-        Sheet(0, 0.24f, 0.75f, Any(1.4f, 2, 6), 0.4f * quick_, 0, 2.4f, 0.55f, true);
-        Sheet(Any(-0.1f, 0.1f, 8), 0.24f, 0.3f, Any(0.9f, 1.4f, 9), 0.4f * quick_ - 0.1f, 0, 1.8f, 0.6f, true);
+        Drape();
     }
 
     /// The round pool: water that streams outwards from where the fall lands, and its floor of stones.
@@ -1669,14 +1657,17 @@ public static class StreamBuilder
             float land = Y(p);
             return new Vector3(p.x, Mathf.Max(land, Draped(Gravel(Brook.Down, at, off, p), land, 0.03f, Wooded(k.s), Mathf.Abs(off) - k.half)), p.y);
         }
-        foreach (var (many, least, most, far) in new[] { (3, 0.45f, 0.8f, 1.6f), (9, 0.28f, 0.5f, 1.3f), (16, 0.15f, 0.28f, 1f) })
+        foreach (var (many, least, most, far) in new[] { (1, 0.42f, 0.45f, 0), (3, 0.45f, 0.8f, 1.6f), (9, 0.28f, 0.5f, 1.3f), (16, 0.15f, 0.28f, 1f) })
+        {
+            rng = far == 0 ? new System.Random(77) : many == 3 ? new System.Random(61) : rng;
             for (int i = 6; i < Brook.Down.Length - 6; i++)
             {
+                if (far == 0 && (i < 54 || i > 56)) continue; // three to tread on, up the bare gravel at brook-28
                 if (!Enumerable.Range(i - 3, 7).Any(j => Cascade(Brook.Down, j))) continue;
                 foreach (int side in new[] { 1, -1 })
-                    for (int m = 0; m < many; m++)
+                    for (int m = far == 0 && side != inside[53] ? 1 : 0; m < many; m++)
                     {
-                        float at = i + R(-0.5f, 0.5f), wide = R(least, most), out_ = R(-0.5f, far), stands_ = R(0.25f, 0.42f) * (wide > 0.5f ? 0.75f : 1);
+                        float at = i + R(-0.5f, 0.5f), wide = R(least, most), out_ = far == 0 ? 0.35f : R(-0.5f, far), stands_ = R(0.25f, 0.42f) * (wide > 0.5f ? 0.75f : 1);
                         int kind = tables[rng.Next(9)];
                         float turned = R(0, 360);
                         var k = Between(Brook.Down, at);
@@ -1699,10 +1690,13 @@ public static class StreamBuilder
                         float size = wide * 2 / (box.size.x + box.size.z);
                         packed.Add((p, wide / 2));
                         var lies = Matrix4x4.TRS(seen + up * ((way ? Mathf.Min(0.18f, wide * stands_) : wide * stands_) - box.max.y * size), turn, Vector3.one * size);
-                        bedded[lies] = new Plane(up, seen - up * (wide > 0.4f ? wide * 0.45f : 0.1f)); // the ground bends away under a large one
+                        var bed = new Plane(up, seen - up * (wide > 0.4f ? wide * 0.45f : 0.1f)); // the ground bends away under a large one
+                        if (!new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }.Any(o => !bed.GetSide(Seen(at + o.Item1 * wide, off + o.Item2 * wide / 2)))) bedded[lies] = bed; // on a crest it is seen from below: cut there, it had a flat face like concrete
+                        if (far == 0) Debug.Log($"STREAM a step at {k.s:0.0} m, {off:0.0} aside");
                         put.Add((kind, lies, level, p, out_ < 0.1f ? 0.9f : 0.2f, wide > 0.65f ? 0 : 1));
                     }
             }
+        }
         Debug.Log($"STREAM {packed.Count} stones on the banks of the cascades, {packed.Sum(s => Mathf.PI * s.half * s.half):0} m2");
         cobbles = put.Count - cobbles;
 

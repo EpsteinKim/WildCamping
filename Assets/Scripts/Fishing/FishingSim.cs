@@ -229,6 +229,14 @@ public class FishingSim
         return true;
     }
 
+    /// For probes only (TackleCheck.RodBendFloatSwap): carries the fish on the line, with its hook and float, by `by` metres at once. How a fish
+    /// swims, bites and pulls is not touched by it.
+    public void Shift(Vector3 by)
+    {
+        (fish.At, fish.Before, hook.At, hook.Before, bob.At, bob.Before) = (fish.At + by, fish.Before + by, hook.At + by, hook.Before + by, bob.At + by, bob.Before + by);
+        FishPosition += by;
+    }
+
     /// Puts a fish straight on the line: one that took a fly or a lure. The line runs tight from the tip to its mouth.
     public bool Hook(Vector3 at, float kilograms, float fishStrength, Nature kind = null)
     {

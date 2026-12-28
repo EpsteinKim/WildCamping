@@ -352,6 +352,7 @@ public static partial class TackleCheck
     public static void RodBendFloatOver() => BendStrip(Tackle.Float, false, 1, 0, 3.4f);
     /// The float rod going over: the fish 5 m to the left for 2 s of the fight, then moved by hand 5 m to the right; 16 cells of 0.2 s.
     public static void RodBendFloatSwap() => BendStrip(Tackle.Float, false, 1, -5, 2, true);
+    public static void RodBendFloatSwapBack() => BendStrip(Tackle.Float, false, 1, 5, 2, true);
     public static void RodBendLureLeft() => BendStrip(Tackle.Lure, false, 1, -5);
     public static void RodBendLure3() => BendStrip(Tackle.Lure, false, 3);
     static void BendStrip(Tackle way, bool near = false, float kg = 1, float right = 0, float later = 0, bool swap = false) => Run("rods-bendstrip", 12, () =>
@@ -387,7 +388,7 @@ public static partial class TackleCheck
         float Turn(int a, int b) { var p = beam.Points; return Vector3.Angle(p[a + 1] - p[a], p[b] - p[b - 1]); }
         var (sideAt, lookAt) = SideOf(0.6f);
         int frame = 0;
-        Pair($"bend-{way.ToString().ToLower()}", swap ? 0.2f : 0.1f, () =>
+        Pair($"bend-{way.ToString().ToLower()}", 0.1f, () =>
         {
             frame++;
             if (frame == 19 && later > 0) for (float t = 0; t < later; t += 1 / 60f) { angler.Reel = angler.Sim.Tension < 7; Step(); }
@@ -395,7 +396,7 @@ public static partial class TackleCheck
             var ahead = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
             var aside = Vector3.Cross(Vector3.up, ahead) * right;
             if (frame == 18) Hooked("무지개송어", kg, aside + (near ? cam.transform.position + ahead * 2.5f + Vector3.down * 2.2f : (way == Tackle.Fly ? Of<FlyLine>(angler, "cast").Fly : angler.Sim.FloatPosition) + Vector3.down * 0.6f));
-            if (swap && frame == 31) Hooked("무지개송어", kg, angler.Sim.HookPosition - 2 * Vector3.Cross(Vector3.up, ahead) * right); // over to the other side
+            if (swap && frame == 25) angler.Sim.Shift(-2 * Vector3.Cross(Vector3.up, ahead) * right); // over to the other side, by hand
             Step();
             if (frame % 6 == 0)
             {

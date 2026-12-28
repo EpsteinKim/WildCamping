@@ -552,7 +552,7 @@ public partial class Angler : MonoBehaviour
         jerked = Mathf.MoveTowards(jerked, jerks ? 1 : 0, dt / (jerks ? 0.14f : 0.4f));
         yields = Mathf.SmoothStep(0, 1, jerked) * (0.5f + Mathf.PerlinNoise(clock * 0.8f, 23));
         float rest = load > 0 ? (Way == Tackle.Lure ? -76 : -92) * Mathf.Sin(Mathf.Min(1, load / FullLoad) * Mathf.PI / 2)
-            : Mathf.Lerp(Sim.Fish == FishState.Hooked ? -6 : -34 * sunk, (Way == Tackle.Lure ? -25 : -2) + 6 * Mathf.InverseLerp(0.35f, 1.2f, clock - struckAt) + 7 * yields, Mathf.SmoothStep(0, 1, strikes));
+            : Mathf.Lerp(Sim.Fish == FishState.Hooked ? -6 : -34 * sunk, (Way == Tackle.Lure ? -17 : -2) + 6 * Mathf.InverseLerp(0.35f, 1.2f, clock - struckAt) + 7 * yields, Mathf.SmoothStep(0, 1, strikes));
         // The float rod, 3.6 m, struck 31 degrees up stood out of the top of the view with all its bend for the 1.2 s after (TackleCheck.RodStrikeView:
         // the tip in 24 to 55 % of the frames): as filmed (TSUUmWgg2oA 47.7 s) the strike takes the hand up and across, the rod lies across the
         // picture, hardly higher than it was. The spinning rod, 2.1 m, stays in view at 25.

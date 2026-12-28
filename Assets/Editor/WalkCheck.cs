@@ -652,7 +652,10 @@ public static partial class WalkCheck
         var back = Quaternion.Euler(0, 25, 0) * Vector3.ProjectOnPlane(stand - lands, Vector3.up).normalized;
         Stand(stand + back * 6, lands); if (hour > 20) Lamp(); Play(3); Shot("1-coming");
         Stand(stand, lands); if (hour > 20) Lamp(); Play(3); Shot("2-there");
-        if (rod == 1) { Debug.Log($"WALKED {Path.GetFullPath(folder)}"); return; }
+        if (rod == 1)
+        {
+            Soon(99); Stroked(); Down(); var fly = angler.Loop.Fly; Step($"the fly {new Vector2(fly.x - lands.x, fly.z - lands.z).magnitude:0.0} m from the middle of the ring"); Shot("3-down"); Play(3.5f); Shot("4-found-again");
+            Debug.Log($"WALKED {Path.GetFullPath(folder)}"); return; }
         angler.Hold = true; Must(Until(() => { guide.Aim(); return angler.Lands is { } at && new Vector2(at.x - lands.x, at.z - lands.z).magnitude < 0.6f; }, 2), "the throw's ring comes into it"); Shot("3-now"); angler.Hold = false;
         Play(3); Shot("4-thrown"); Step($"lies {new Vector2(angler.Sim.FloatPosition.x - lands.x, angler.Sim.FloatPosition.z - lands.z).magnitude:0.0} m from the middle of the ring");
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");

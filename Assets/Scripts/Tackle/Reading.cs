@@ -27,7 +27,7 @@ public partial class Angler
     {
         // Told at the lake too: one who fishes only by the camp would not know that the brook is worth going to now (the notebook writes it down).
         if (Stream.Muddy > 0.3f)
-            Hint.Once("spate", "비로 개울이 불고 흐려졌다. 물고기는 물살이 느린 가장자리와 바위 뒤에 모인다");
+            Hint.Once("spate", "비로 개울이 불고 흐려졌다. 물고기는 물살이 느린 가장자리와 바위 바로 아래, 물이 흘러 내려가는 쪽에 모인다");
     }
 
     Reading Read(Vector3 at)

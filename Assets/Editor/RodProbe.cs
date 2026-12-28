@@ -263,10 +263,13 @@ public static partial class TackleCheck
         var shore = Shore();
         var log = new System.Text.StringBuilder();
         var beam = default(RodBeam);
+        foreach (var pose in sweep ?? new[] { (Angler.FightUp, Angler.FightAcross, Angler.FightOut, Angler.FightLow) })
         foreach (var way in new[] { Tackle.Float, Tackle.Lure })
-            foreach (float kg in new[] { 0.3f, 1, 3 })
+            foreach (float kg in sweep != null ? new[] { 1f } : new[] { 0.3f, 1, 3 })
                 foreach (float side in new[] { -5f, 0, 5 })
                 {
+                    (Angler.FightUp, Angler.FightAcross, Angler.FightOut, Angler.FightLow) = pose;
+                    if (way == Tackle.Float && side < 0) log.Append($"\n pose up {pose.Item1}, across {pose.Item2}, out {pose.Item3}, low {pose.Item4}:");
                     UnityEngine.Random.InitState(5);
                     var at = shore + new Vector3(1.5f, 0, 0);
                     Stand(at, at + new Vector3(-12, -0.1f, 0));
@@ -287,7 +290,11 @@ public static partial class TackleCheck
                         int first = -1, last = -1;
                         for (int k = 1; k < RodBeam.Nodes; k++) { var v = cam.WorldToViewportPoint(q[k]); if (v.z > 0 && v.x is > 0 and < 1 && v.y is > 0 and < 1) { if (first < 0) first = k; last = k; } }
                         if (first < 0 || last - first < 6) return 0;
-                        return Vector2.Angle(Flat(q[first + 2]) - Flat(q[first]), Flat(q[last]) - Flat(q[last - 2]));
+                        // How far the drawn blank bows from the straight line between its ends in the picture, per cent of that line: a stick 0,
+                        // a quarter circle about 20. (The angle between its end pieces read 80 to 166 as the tip turned away into the picture.)
+                        Vector2 a = Flat(q[first]), b = Flat(q[last]), chord = b - a; float most = 0;
+                        for (int k = first + 1; k < last; k++) { var d = Flat(q[k]) - a; most = Mathf.Max(most, Mathf.Abs(d.x * chord.y - d.y * chord.x) / Mathf.Max(1e-5f, chord.magnitude)); }
+                        return 100 * most / Mathf.Max(1e-5f, chord.magnitude);
                     }
                     bool In(Vector3 w) { var v = cam.WorldToViewportPoint(w); return v.z > 0 && v.x is > 0.05f and < 0.95f && v.y is > 0.05f and < 0.95f; }
                     for (int f = 0; f < 200; f++)
@@ -312,11 +319,19 @@ public static partial class TackleCheck
                         if (f == 100 && kg == 1 && side == 0) { var dump = new System.Text.StringBuilder(" nodes:"); for (int k = 0; k < n; k++) { var vp = cam.WorldToViewportPoint(p[k]); dump.Append($" ({vp.x:0.00},{vp.y:0.00},{vp.z:0.0})"); } log.Append(dump.Append($" seen {Seen(p):0}")); }
                     }
                     angler.Hold = angler.Reel = false;
-                    log.Append($"\n  {way} {kg} kg {(side < 0 ? "left" : side > 0 ? "right" : "ahead")}: tip in {100f * tipIn / frames:0}%, bend {100f * bendIn / frames:0}%, line {100f * lineIn / frames:0}%; the tip at x {lowX:0.00} to {highX:0.00}, y {lowY:0.00} to {highY:0.00}; pull {pull / frames:0.0} N, the upper half turned {upper / frames:0} deg, in the picture {seen / (frames - 42):0} deg, the grip at y {cork / (frames - 42):0.00}, {angler.Sim.Fish}");
+                    log.Append($"\n  {way} {kg} kg {(side < 0 ? "left" : side > 0 ? "right" : "ahead")}: tip in {100f * tipIn / frames:0}%, bend {100f * bendIn / frames:0}%, line {100f * lineIn / frames:0}%; the tip at x {lowX:0.00} to {highX:0.00}, y {lowY:0.00} to {highY:0.00}; pull {pull / frames:0.0} N, the upper half turned {upper / frames:0} deg, bowed in the picture {seen / (frames - 42):0.0} %, the grip at y {cork / (frames - 42):0.00}, {angler.Sim.Fish}");
                     for (int i = 0; i < 60; i++) Step();
                 }
         Debug.Log("RODS strike view" + log);
     });
+
+    /// Numbers only: RodStrikeView's 1 kg fish, ahead, left and right, for some fight poses (Angler.FightUp, FightAcross, FightOut, FightLow).
+    public static void RodBowSweep()
+    {
+        sweep = new[] { (20f, 0.7f, 0.08f, -0.04f), (25, 0.6f, 0.1f, -0.04f), (30, 0.6f, 0.1f, -0.06f), (20, 0.8f, 0.1f, -0.04f) };
+        RodStrikeView();
+    }
+    static (float up, float across, float outward, float low)[] sweep;
 
     public static void RodBendFloat() => BendStrip(Tackle.Float);
     public static void RodBendLure() => BendStrip(Tackle.Lure);

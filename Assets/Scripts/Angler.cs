@@ -609,7 +609,8 @@ public partial class Angler : MonoBehaviour
         // The float and spinning rods are carried over to their side till the butt is some 55 degrees off the way to the fish, less under a light
         // pull, which does not bend the tip back into the view; never further over than the view holds.
         float fishAz = fishAt.z > 0.5f ? Mathf.Atan2(fishAt.x, fishAt.z) * Mathf.Rad2Deg : 0;
-        acrossTo = Mathf.MoveTowards(acrossTo, Mathf.Clamp(fishAz + leanSide * 55 * Mathf.Lerp(0.65f, 1, Mathf.Clamp01(Sim.Tension / 5)), Way == Tackle.Float ? -44 : -55, Way == Tackle.Float ? 34 : 40), 90 * dt); // the 3.6 m float rod's tip left the view beyond 44
+        pulled = Mathf.MoveTowards(pulled, Sim.Fish == FishState.Hooked ? Mathf.Clamp01((Sim.Tension - 1.5f) / 3.5f) : 0, dt / 0.6f);
+        acrossTo = Mathf.MoveTowards(acrossTo, Mathf.Clamp(fishAz + leanSide * 55 * FightAcross * Mathf.Lerp(0.65f, 1, Mathf.Clamp01(Sim.Tension / 5)), Way == Tackle.Float ? -44 : -55, Way == Tackle.Float ? 34 : 40), 90 * dt); // the 3.6 m float rod's tip left the view beyond 44
         // A fish close in under the rod: the angler lowers it to the side, so that butt and line never close to less than some 60 degrees, as
         // one does to save the rod. Held high over a fish at the feet, the fly rod folded into a hairpin (bend2-fly-eye).
         float opens = 180;
@@ -1072,6 +1073,7 @@ public partial class Angler : MonoBehaviour
         // It begins on the side the strike took it to (strikeSide). The spinning rod, short, lies further across to the left, 50 degrees (to the right, where the hand is already, 30), less when lowered for a run (its tip left the view): pointed after the
         // fish its bend was seen end on from 1 s on and it read as a straight stick again (bend2-lure-eye).
         float up = Mathf.SmoothStep(0, 1, fightHold), side = leanSide * up * (1 - struck), low = Mathf.SmoothStep(0, 1, lowered2) * up;
+        if (Way != Tackle.Fly) at += new Vector3(FightOut, FightLow, 0) * up;
         at += new Vector3((Way == Tackle.Fly ? 0.06f : -0.04f) * side, (Way == Tackle.Fly ? 0.11f : Way == Tackle.Lure ? -0.03f : 0) * up - 0.05f * low, Way == Tackle.Fly ? 0 : Way == Tackle.Lure ? -0.03f * up : -0.1f * up); // drawn in to the body, or the arms stand out stiff before the eyes; the fly reel at the very butt would sink out of view
         // Working a lure the rod is held near level, the tip under the eye and off across the body some 25 degrees (reference-rods.md,
         // TSUUmWgg2oA): the line then leaves it in a slant the eye follows to the lure, where held up in front it hung like a wire straight down
@@ -1089,7 +1091,7 @@ public partial class Angler : MonoBehaviour
         float Stray(float seed) => (Mathf.PerlinNoise(clock * 1.2f, seed) - 0.5f) * 0.028f * stirs;
         float gives = turns * (0.004f + 0.009f * Mathf.PerlinNoise(clock * 0.8f, 44)); // more at one turn than at the next
         at += new Vector3(Stray(41), Stray(42) - gives * cranked.z, 0.6f * Stray(43) + gives * cranked.y);
-        rod.SetLocalPositionAndRotation(at + drawnTo + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * (0.006f + 0.02f * struck), 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + 19 * aside + 10 * Slackened + angle - trails + 0.9f * walking * Mathf.Cos((stride - 0.3f) * 2 * Mathf.PI) - (Way == Tackle.Float ? 2 : Way == Tackle.Lure ? 2 : 10) * up + 30 * low + 50 * closing - LiftAngle + Drift(3) * 1.6f + shake * (1.5f + 5 * struck), -5 + (Way == Tackle.Fly ? 26 * side + 38 * leanSide * struck : acrossTo * Mathf.Max(up, struck)) * (1 - (Way == Tackle.Float ? 0.6f : 0.45f) * low) + 40 * leanSide * closing - 11 * across + Drift(4) * 1.6f + 0.8f * turns * cranked.y, -12 * side - 38 * across + 15 * leanSide * struck + 1.5f * turns * cranked.z));
+        rod.SetLocalPositionAndRotation(at + drawnTo + new Vector3(Drift(1) * 0.006f, Drift(2) * 0.008f + shake * (0.006f + 0.02f * struck), 0), (Way == Tackle.Fly ? FlyLine.Lean(angle) : Quaternion.identity) * Quaternion.Euler(-32 + 19 * aside + 10 * Slackened + angle - trails + 0.9f * walking * Mathf.Cos((stride - 0.3f) * 2 * Mathf.PI) - (Way == Tackle.Float ? 2 + FightUp * pulled : Way == Tackle.Lure ? 2 + FightUp * pulled : 10) * up + 30 * low + 50 * closing - LiftAngle + Drift(3) * 1.6f + shake * (1.5f + 5 * struck), -5 + (Way == Tackle.Fly ? 26 * side + 38 * leanSide * struck : acrossTo * Mathf.Max(up, struck)) * (1 - (Way == Tackle.Float ? 0.6f : 0.45f) * low) + 40 * leanSide * closing - 11 * across + Drift(4) * 1.6f + 0.8f * turns * cranked.y, -12 * side - 38 * across + 15 * leanSide * struck + 1.5f * turns * cranked.z));
         // A turn of the view faster than a person swings 3.7 m of rod: the rod comes after, its tip no faster than about 7 m/s from turning, and
         // catches up softly. About the hand, which goes with the body; aim and cast stay the view's.
         // At rest with the line on the water the fly rod points after the fly, a little under level, its tip some 90 cm over the water with the line hanging from it, as
@@ -1228,6 +1230,12 @@ public partial class Angler : MonoBehaviour
     float strikeSide = -1; // the strike goes across to the left (-1), or to the right with the fish off to the left: away from it, as side strain
     float leanSide = -1; // -1 left to 1 right: where the rod leans after the strike and in the fight
     float closing; // 0 to 1: how far the rod is lowered to the side for a fish close under it
+    /// The float and spinning rods' fight pose beyond the strike's: degrees more up, the share of the 55 degrees across, the hand out and down (m).
+    /// With the fish ahead the bend lay in a plane through the eye and the rod read as a straight stick (22 and 10 % bowed in the picture,
+    /// TackleCheck.RodBowSweep); the butt 25 degrees higher, less across and the hand out to the right and lower: 43 and 24 %, the float rod's
+    /// tip off the left rim (x 0.06, was -0.02).
+    float pulled; // 0 to 1, smoothed: the pull of the fish, from 1.5 to 5 N; the butt goes up with it, a light fish left the tip above the view
+    public static float FightUp = 25, FightAcross = 0.6f, FightOut = 0.1f, FightLow = -0.04f;
     float acrossTo = -38; // degrees in the view the float or spinning rod is turned to its side after the strike and in the fight
     Tackle beamFor;
     float beamLength;

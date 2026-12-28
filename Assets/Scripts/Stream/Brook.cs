@@ -13,6 +13,7 @@ public static class Brook
         public float s, speed, drop;    // metres from the start, m/s, fall per metre
         public float fan;               // 1 on the gravel it has built into the lake, where it has hardly any banks
         public float pace, laid;        // how fast the surface runs in the middle; how far along the pattern of its ripples is there
+        public float lift;              // how far the pools of the cascades (Pools) hold the water above `level` there, or below it
         public float step, hole, sills; // metres it falls over stones just below here; how much deeper the last step has dug the bed; 1 where such steps follow each other (Stairs)
     }
 
@@ -228,7 +229,39 @@ public static class Brook
     public static float Between(in Node a, in Node b, float t) => Mathf.Lerp(a.level, b.level, a.step > 0 ? Ease(0.3f, 0.85f, t) : t);
 
     /// Where the surface is seen: among the stones of a riffle it runs a little lower than the levels by which its bed and boulders are laid.
-    public static float Top(in Node k) => k.level - 0.05f * k.sills;
+    public static float Top(in Node k) => k.level + k.lift - 0.05f * k.sills;
+
+    /// How high the water of Down stands at each node (x) and just after it (y): they differ where a row of boulders holds back a pool. The builder lays them, and Stream hands them over as it does Rocks.
+    /// `level` stays what it was: by it the fish lie and bite (Dip).
+    public static Vector2[] Pools
+    {
+        set
+        {
+            pools = value is { } v && v.Length == Down.Length ? v : null;
+            for (int i = 0; i < Down.Length; i++) Down[i].lift = pools == null ? 0 : pools[i].x - Down[i].level;
+        }
+    }
+    static Vector2[] pools;
+    public const float Edge = 0.04f; // nodes from the end of a pool to where the next one is measured
+
+    /// Height of Down's water at a place between its nodes, pools and all.
+    public static float Stands(float at)
+    {
+        int a = Mathf.Clamp((int)at, 0, Down.Length - 2);
+        float t = at - a;
+        if (pools == null || pools[a].x == Down[a].level && pools[a].y == Down[a].level && pools[a + 1].x == Down[a + 1].level) return Between(Down[a], Down[a + 1], t);
+        return Mathf.Lerp(pools[a].x == pools[a].y ? pools[a].y : Mathf.Lerp(pools[a].x, pools[a].y, t / Edge), pools[a + 1].x, t);
+    }
+
+    /// The edge of a step is never a straight line across: the place along the run whose water stands beside place i, `off` metres to the right of the middle.
+    public static float Ragged(Node[] run, float i, float s, float sills, float off)
+    {
+        int node = Mathf.Min((int)i, run.Length - 2);
+        static float Noise(float x, float y) => Mathf.PerlinNoise(x + 213.7f, y + 91.3f);
+        float shift = (Noise(off * 0.55f + 3, s * 0.06f) - 0.5f) * 6 + (Noise(off * 1.7f, s * 0.2f + 9) - 0.5f) * 3;
+        float steep = Mathf.Clamp01((run[Mathf.Max(0, node - 6)].level - run[Mathf.Min(run.Length - 1, node + 6)].level) / 3);
+        return Mathf.Clamp(i + shift * Mathf.Lerp(Mathf.Lerp(1, 0.4f, steep), 0.25f, sills) * Mathf.Clamp01(s / 4) * Mathf.Clamp01((run[^1].s - s) / 4), 0, run.Length - 1.001f);
+    }
 
     // ---- how the surface runs: what is drawn, and what the float and the fly drift with
 
@@ -429,10 +462,13 @@ public static class Brook
     /// Height of the stream's water at a place, or NaN where there is none.
     public static float Level(Vector3 p) => Wet(p, out _) ? surface : float.NaN;
 
-    /// How far Top lies below the level its places were laid by. What bites where goes by that one: with the drawn water alone, riffles of 0.40 to 0.45 m had no fish any more.
+    /// How far the drawn water lies below the level its places were laid by; negative where a pool holds it higher. What bites where goes by that one: with the drawn water alone, riffles of 0.40 to 0.45 m had no fish any more.
     public static float Dip(Vector3 p) => Wet(p, out _) ? dip : 0;
 
     static float surface, dip;
+
+    /// Whether a pool of the cascades holds the water there.
+    static bool Lifted(float at) => (int)at is var a && (Down[a].lift != 0 || pools[a].y != Down[a].level || Down[a + 1].lift != 0);
 
     public static bool InPool(Vector3 p) => Mathf.Abs(p.y - Floor) < 4 && Out(Local(new Vector2(p.x, p.z))) < 0;
 
@@ -456,7 +492,14 @@ public static class Brook
         bool above = local.y < LipOut && p.y > Lip - 2;
         Closest(above ? Up : Down, at, out var k, out float away);
         if (away > k.half || Mathf.Abs(p.y - k.level) > 2.5f) return false;
-        (surface, dip) = (Top(k), k.level - Top(k));
+        surface = k.level - 0.05f * k.sills;
+        if (!above && pools != null && k.sills == 0)
+        {
+            var from = at - k.at;
+            float i = Mathf.Clamp(k.s / Step + Mathf.Clamp(Vector2.Dot(from, k.along) / Step, -1, 1), 0, Down.Length - 1.001f), place = Ragged(Down, i, i * Step, 0, from.x * k.along.y - from.y * k.along.x);
+            if (Lifted(place)) surface = Stands(place);
+        }
+        dip = k.level - surface;
         float share = 1 - away / k.half;
         current = new Vector3(k.along.x, 0, k.along.y) * (k.speed * Mathf.Sqrt(share));
         return true;

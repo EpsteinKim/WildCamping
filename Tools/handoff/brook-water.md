@@ -1,13 +1,13 @@
 # Handoff: the water and the banks of the lower brook
 
 ## 2026-12-25, where it stopped (branch brook-water-1224; what follows below this section is of 2026-12-17)
-Needs a world build. The boulder before the pool at 24.5 m stays (lead, 2026-12-25): with it 15 of 184 casts from below hang on a stone, without it 14.
+Needs a world build. The boulder before the pool at 24.5 m stays (lead, 2026-12-25).
 
 Done: shade over shallow water shows its bed (`hills` in StreamWater.hlsl), clots in white water, wet foot and broken foam line at boulders, gravel beside the steps let out along the brook, no pale leaves at brook-28's right bank, earth and shingle instead of the white cliff paint on the copse's slopes, the rain pool shows its bed at the edge. In real rain (clock 930.5) boulders have no milky gloss with shore's Sheen at 0.4.
 
 Open, in this order:
-1. First (lead, 2026-12-25), ours, Brook.cs too, map knows: at 24.5 m the drawn water stands 0.45 m above Brook.Level, so float and fish are that much under it. Measure it for every pool of the cascades in the builder's log. Then the builder hands its pool heights (`stands`, `after` in StreamBuilder.Lay) to Brook as Stream hands over Rocks, so that `Brook.Top(k)` gives what is drawn, and `Dip` (level minus Top, negative there) keeps where fish bite as it is. Wading gets deeper by it: `Tools/unity.sh WadeCheck.Up "WADE OVER"` again (now 492 m, no stop; from below 15 of 184 on a stone, beside 0 of 21, above 17 of 182).
-2. brook-28, row at 24.5 m: the straight lip of the water and some of the gravel wall are seen over that boulder, whose top lies under `Brook.Node.level`. With 1 done it may stand higher; count the casts.
+1. Done 2026-12-28: the builder hands its pool heights to Brook (`Stream.pools`, `Brook.Pools`, set in Stream.Awake; a tool that looks at the saved world without play sets it itself, as RockScan's `float`). `Brook.Top`, `Level` and `Stands` give what is drawn, `Node.level` is the slope as before, `Dip` may be negative. In 20 pools from 20.5 m on, drawn minus Brook: medians -40 to 38 cm before, 0 to 3 cm after (lines `STREAM pool` in the builder's log). Places that bite: 8428 of 10110 with and without (`WADE bites`). What drifts and lies still goes by the drawn depth.
+2. Done 2026-12-28: that boulder's top is level with the water (`up - 0.03`), and hides the lip and most of the gravel. WadeCheck: from below 14 of 184 on a stone (12 with the old low boulder, 16 with it 15 cm higher), beside 0 of 21, above 11 of 182, 492 m waded, no stop. A lure wound in 8 cm deep meets a stone from 10 of 11 stands there, as in the other cascade pools; before, from half of them or fewer. A strip of gravel is left beside its right gap.
 3. brook-5, front jet: a bent ribbon, for the boulders on both sides cut it. Two rounds in the shader did not help; move the stones.
 4. Moss drawn out into stripes on slopes over 45 degrees (brook-34 left, brook-46 lower left): the ground's picture is laid from above.
 5. brook-5: hard rim of the moss on boulders (Boulder.hlsl, shore's); a flat yellow disc at the right edge, a moss cushion as it seems (forest-art's).

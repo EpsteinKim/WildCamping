@@ -21,9 +21,36 @@ public static class WadeCheck
         body = GameObject.Find("Player").GetComponent<CharacterController>();
         StreamBuilder.Again(ground);
         Physics.SyncTransforms();
+        Bites(ground);
         Lines();
         Wade();
         Debug.Log("WADE OVER");
+    }
+
+    /// Where fish bite in the brook goes by the depth on its own slope: the pools that hold the drawn water higher or lower must not change one place.
+    static void Bites(Terrain ground)
+    {
+        var pools = Object.FindAnyObjectByType<Stream>().pools;
+        string Count()
+        {
+            int all = 0, bites = 0, fly = 0;
+            double sum = 0;
+            foreach (var k in Brook.Down)
+                for (float t = -0.9f; t < 1; t += 0.2f)
+                {
+                    var p = new Vector3(k.at.x, k.level, k.at.y) + new Vector3(k.along.y, 0, -k.along.x) * (t * k.half);
+                    if (Brook.InPool(p) || Brook.Level(p) is var water && float.IsNaN(water)) continue;
+                    float depth = water - ground.SampleHeight(p) - ground.transform.position.y + Brook.Dip(p);
+                    (all, sum) = (all + 1, sum + depth);
+                    if (Species.Bites(new Spot { waters = Waters.Stream, depth = depth, hour = 7, clock = 7 })) bites++;
+                    if (depth >= 0.3f) fly++;
+                }
+            return $"{all} places, {bites} where a float gets a bite, {fly} deep enough for a fly, depths summed {sum:0.000} m";
+        }
+        Brook.Pools = null;
+        string before = Count();
+        Brook.Pools = pools;
+        Debug.Log($"WADE bites without the pools: {before}; with them: {Count()}");
     }
 
     /// From one place to another as Walker goes. Null when something stops it, or the water is too deep for Walker.
@@ -108,7 +135,7 @@ public static class WadeCheck
                     float far = (feet - pool.at).magnitude;
                     if (far is < 4 or > 10 || !Physics.Raycast(new Vector3(feet.x, run[j].level + 3, feet.y), Vector3.down, out var stood, 6, ~0, QueryTriggerInteraction.Ignore)) continue;
                     var way = (pool.at - feet).normalized;
-                    Vector3 tip = new(feet.x + way.x * 1.6f, stood.point.y + 2.4f, feet.y + way.y * 1.6f), lure = new(pool.at.x, pool.level - 0.08f, pool.at.y);
+                    Vector3 tip = new(feet.x + way.x * 1.6f, stood.point.y + 2.4f, feet.y + way.y * 1.6f), lure = new(pool.at.x, Brook.Level(new Vector3(pool.at.x, pool.level, pool.at.y)) - 0.08f, pool.at.y);
                     bool Stone(RaycastHit hit) => hit.collider.name == "rock stones";
                     all++;
                     int from = Vector2.Dot(feet - pool.at, pool.along) is var below && below > 3 ? 0 : below < -3 ? 2 : 1;

@@ -10,6 +10,8 @@ public class Stream : MonoBehaviour
     public Material sheet, air;
     /// Stones in the water, for Brook.
     public Vector3[] rocks;
+    /// How high its pools stand, for Brook too.
+    public Vector2[] pools;
     public AudioClip roar, rumble, cave, trickle, rush;
 
     /// How much water runs: 0.85 in dry weather, up to 1.8 during and after steady rain.
@@ -41,7 +43,7 @@ public class Stream : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() { Flow = 0.85f; Muddy = 0; Damp = 0; life = null; }
 
-    void Awake() => Brook.Rocks = rocks;
+    void Awake() => (Brook.Rocks, Brook.Pools) = (rocks, pools);
 
     void Start()
     {

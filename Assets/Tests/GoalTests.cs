@@ -9,6 +9,10 @@ public class GoalTests
         return goal.key;
     }
 
+    /// Sunk, seconds: as measured of a trout, a crucian that lifts it and a catfish (WalkCheck.FloatNow).
+    [TestCase(false, 0f, 0.04f, 0.2f, false), TestCase(false, 0f, 0.06f, 0.28f, true), TestCase(false, 0.2f, 0f, 0.3f, false), TestCase(false, 0.5f, 0f, 0.7f, true), TestCase(false, 0f, 0.04f, 1.1f, true), TestCase(true, 0f, 0f, 0f, true)]
+    public void NowIsSaidOnceTheFloatHasGone(bool ledger, float raised, float sunk, float since, bool now) => Assert.That(Bout.Gone(ledger, raised, sunk, since), Is.EqualTo(now));
+
     [Test]
     public void ANewcomerIsLedFromTheFirstCastToTheFireAndTheBrook()
     {

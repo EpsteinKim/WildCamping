@@ -17,6 +17,7 @@ public class Rods : Chore
     public int Slung => spare;
     Knotting knotting;
     bool bare;
+    float calm; // seconds nothing has gone on, while the word of the rod on the back is still owed
     float asked; // seconds the wheel's wish for a spare still holds: right after the loss the rod is not ready yet
 
     void Awake()
@@ -69,6 +70,9 @@ public class Rods : Chore
             asked = 0;
             if (angler.Spares > 0) knotting.Begin(); else Hint.Say("주머니에 여벌이 없다. 새 루어는 야영지의 낚싯대 받침에 있다");
         }
+        // A throw came before the word of the rod on the back (Guide.Casts): the key is told once nothing else goes on.
+        calm = spare >= 0 && !Hint.Told("rods") && angler.Idle && !angler.LineOut && !angler.Casting && camper.HandsFree && Hint.Clear ? calm + dt : 0;
+        if (calm > 3) Hint.Once("rods", "낚싯대 하나를 등에 메고 있습니다. Q를 누르면 손에 든 것과 바꿔 듭니다");
         if (Controls.Pressed(Key.Q) && Cursor.lockState == CursorLockMode.Locked) Swap();
     }
 
@@ -79,6 +83,6 @@ public class Rods : Chore
         if (spare < 0) { Hint.Say("등에 멘 낚싯대가 없습니다. 다른 낚싯대는 야영지의 낚싯대 받침에 있습니다"); return; }
         if (!camper.HandsFree) { Hint.Say("먼저 손에 든 것을 E로 내려놓으세요"); return; }
         if (!angler.Idle) { Hint.Say("먼저 오른쪽 버튼으로 줄을 감아 들이세요"); return; }
-        angler.Change((Tackle)spare, swapped: () => spare = had);
+        angler.Change((Tackle)spare, swapped: () => { spare = had; Hint.Done("rods"); });
     }
 }

@@ -11,9 +11,12 @@ public partial class Guide
     float slack, limp, sign; // limp: seconds without a pull, whoever winds
     readonly List<Vector2> stroke = new();
 
+    float bitten, sat; // seconds since the bite, and how high the float stood before it
+
     void Read(float dt)
     {
         var sim = angler ? angler.Sim : null;
+        if (sim is { Fish: FishState.Taking }) bitten += dt; else (bitten, sat) = (0, sim?.FloatPosition.y ?? 0);
         bool rod = sim != null && angler.isActiveAndEnabled, on = rod && sim.Fish == FishState.Hooked;
         // As the hook counts it itself (FishingSim): winding, the slack is being taken in.
         slack = !on || sim.Tension >= 0.2f ? 0 : angler.Reel ? slack : slack + dt;
@@ -46,6 +49,15 @@ public partial class Guide
         return v.z > -0.05f ? null : new Vector2(wide / 2 - v.x / v.z * scale, high / 2 + v.y / v.z * scale);
     }
 
+    RodModel blank; // the rod in hand
+
+    bool OnRod(Rect box, float wide, float high)
+    {
+        if (!blank || !blank.isActiveAndEnabled) blank = angler.Rod.GetComponentInChildren<RodModel>();
+        if (blank) foreach (var bone in blank.bones) if (OnScreen(bone.position, wide, high) is { } p && box.Contains(p)) return true;
+        return false;
+    }
+
     void DrawLine(float wide, float high)
     {
         var sim = angler ? angler.Sim : null;
@@ -76,19 +88,22 @@ public partial class Guide
                 float tall = high / 32, w = Ink.Wide(word, tall);
                 // Over the line that runs down to the water, under one that rises to a leap: never on it.
                 float over = stroke[^1].y < stroke[0].y ? 1.2f : -1;
-                var by = new Vector2(Mathf.Max(stroke[0].x - tall * 1.3f, w + tall), Mathf.Clamp(stroke[0].y + tall * over, tall * 5, high * 0.7f));
-                Ink.Back(by - new Vector2(w / 2, 0), w, tall * 1.6f, Ink.Behind * sign);
-                Ink.Text(word, by, tall, Fade(Ink.White, sign), 1);
-                taken.Add(new Rect(by.x - w, by.y - tall, w, tall * 2));
+                var by = new Vector2(Mathf.Max(stroke[0].x - tall * 1.3f, w + tall) - w, Mathf.Clamp(stroke[0].y + tall * over, tall * 5, high * 0.7f)); // where the word begins
+                // With the fish off to the right the rod arches over from the left, and the word hid the bend one is to watch: then beyond the tip.
+                if (OnRod(new Rect(by.x - tall / 2, by.y - tall, w + tall, tall * 2), wide, high)) by.x = Mathf.Min(stroke[0].x + tall * 1.3f, wide - w - tall);
+                Ink.Back(by + new Vector2(w / 2, 0), w, tall * 1.6f, Ink.Behind * sign);
+                Ink.Text(word, by, tall, Fade(Ink.White, sign));
+                taken.Add(new Rect(by.x, by.y - tall, w, tall * 2));
             }
         }
         if (Level < 2 || !angler.isActiveAndEnabled) return;
         float text = high / 36;
         // The cast: the line behind cannot be seen, and the rod is up beside the head. Near the middle, where the eyes are on the water ahead, and left of the rod's way forward.
-        if (beat != Stroke.Act.None)
+        bool lands = angler.Way != Tackle.Fly && Throwing && angler.Hold && angler.Casting && met > 0.95f; // the float or lure let go now comes down in the ring: a change of its colour alone was not read as "now"
+        if (beat != Stroke.Act.None || lands)
         {
-            bool loose = beat is Stroke.Act.Loose or Stroke.Act.Again;
-            string beats = beat switch { Stroke.Act.Wait => "기다리기", Stroke.Act.Loose => Controls.Signs("지금! 왼쪽 버튼 놓기"), Stroke.Act.Limp => Controls.Signs("왼쪽 버튼 놓기"), Stroke.Act.Again => Controls.Signs("왼쪽 버튼 다시 누르기"), _ => "그대로 두기" };
+            bool loose = lands || beat is Stroke.Act.Loose or Stroke.Act.Again;
+            string beats = lands ? Controls.Signs("지금! 왼쪽 버튼 놓기") : beat switch { Stroke.Act.Wait => "기다리기", Stroke.Act.Loose => Controls.Signs("지금! 왼쪽 버튼 놓기"), Stroke.Act.Limp => Controls.Signs("왼쪽 버튼 놓기"), Stroke.Act.Again => Controls.Signs("왼쪽 버튼 다시 누르기"), _ => "그대로 두기" };
             var middle = new Vector2(wide * 0.46f, high * 0.6f);
             Ink.Back(middle, Ink.LineWide(beats, text), text * 1.6f, Ink.Behind);
             Ink.Line(beats, middle, text, loose ? Ink.Warm : Ink.White, 0.5f);
@@ -124,7 +139,7 @@ public partial class Guide
         else
         {
             if (Angler.Catches.Count >= Learnt || sim.Fish is not (FishState.Nibbling or FishState.Taking)) return;
-            now = sim.Fish == FishState.Taking;
+            now = sim.Fish == FishState.Taking && Bout.Gone(sim.Ledger, sim.Raised, sat - sim.FloatPosition.y, bitten);
             bite = sim.Ledger ? sim.Line[0] : sim.FloatPosition;
         }
         if (OnScreen(bite, wide, high) is not { } at) return;

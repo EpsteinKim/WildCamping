@@ -108,7 +108,7 @@ def settle(o):
         for f in bm.faces:
             if any(v.is_boundary or v.index in sewn for v in f.verts): continue
             round_ = sum((g.normal * g.calc_area() for g in {g for v in f.verts for g in v.link_faces} - {f}), f.normal * 0)
-            if round_.length and f.normal.dot(round_.normalized()) < .35: bad.update(f.verts)
+            if round_.length and f.normal.dot(round_.normalized()) < (.5 if o.name.startswith('crucian') else .35): bad.update(f.verts)  # the crucian kept one on its nape; as strict with the char, half the line of its mouth was lost
         first = len(bad) if first is None else first
         if not bad: break
         bmesh.ops.smooth_vert(bm, verts=list(bad), factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
@@ -736,9 +736,20 @@ def slime(normal, at, skin):
 def thinned(o):
     """The body ends as a thin plate between the halves of the tail fin, not as a round stump."""
     q = coords(o); skin = np.zeros(len(q), bool); skin[[v for f in o.data.polygons if f.material_index == 0 for v in f.vertices]] = True
-    off, _ = stump(q, skin); near = skin & (q[:, 1] > .7) & (off < .07); mid = np.median(q[near, 0]); t = .08 + .92 * ramp(off, 0, .07)  # flat where it meets the fin: rounded off in the last centimetre it caught the light as a step
-    q[near, 0] = mid + (q[near, 0] - mid) * t[near]
+    off, _ = stump(q, skin); near = skin & (q[:, 1] > .7) & (off < .07); least = 0; mid = np.median(q[near, 0]); t = ramp(off, .004, .07)  # flat where it meets the fin: rounded off in the last centimetre it caught the light as a step
+    fin = q[np.setdiff1d([v for f in o.data.polygons if f.material_index == 1 for v in f.vertices], np.flatnonzero(skin)).astype(int)]; fin = fin[fin[:, 1] > .8]
+    if len(fin) > 20:  # into the middle of the fin as it stands there: beside it, the edge of the body lay on the fin as a rounded rim
+        d = ((q[near][:, None, 1:] - fin[None, :, 1:]) ** 2).sum(-1); w = 1 / (d + 1e-5); w = np.where(d <= np.partition(d, 12, 1)[:, 12:13], w, 0); own = (w * fin[None, :, 0]).sum(1) / w.sum(1); least = ((w * np.abs(fin[None, :, 0] - own[:, None])).sum(1) / w.sum(1) + .0008) * (1 - ramp(off[near], .02, .05)); mid = mid + (own - mid) * (1 - ramp(off[near], .02, .07)); print('FIN MIDDLE', o.name, np.round(np.quantile(mid, (0, .5, 1)), 4), np.round(np.quantile(least, (0, .5, 1)), 4))
+    out = q[near, 0] - mid; q[near, 0] = mid + np.sign(out) * np.maximum(np.abs(out) * t[near], np.minimum(least, np.abs(out)))  # a hair over the fin all along: going in and out of it, it ended in splinters
     o.data.vertices.foreach_set('co', q.astype(np.float32).ravel()); o.data.update()
+
+def edged(o):
+    """The narrow edge of that plate gets a shading of its own: shared, it turned the skin beside it away from the eye, a dark line round the end of the body. So does the inside of the mouth: its lips mirrored the sky, white and blue."""
+    bm = bmesh.new(); bm.from_mesh(o.data); end = max(v.co.y for f in bm.faces if not f.material_index for v in f.verts)
+    sharp = [e for e in bm.edges if len(e.link_faces) == 2 and not any(f.material_index for f in e.link_faces) and min(v.co.y for v in e.verts) > end - .05 and e.calc_face_angle(0) > .9]
+    uv = bm.loops.layers.uv.active; within = lambda f: all(GULLET[0] - 1e-4 <= l[uv].uv.x <= GULLET[0] + GULLET[2] + 1e-4 and GULLET[1] - 1e-4 <= l[uv].uv.y <= GULLET[1] + GULLET[3] + 1e-4 for l in f.loops)
+    lined = {f for f in bm.faces if not f.material_index and within(f)}; sharp = list({*sharp, *(e for e in bm.edges if len(e.link_faces) == 2 and (e.link_faces[0] in lined) != (e.link_faces[1] in lined))})
+    bmesh.ops.split_edges(bm, edges=sharp); bm.to_mesh(o.data); bm.free(); o.data.update(); print('EDGED', o.name, len(sharp))
 
 def hemmed(o):
     """The catfish's skin ends open above its long fin: through the gap the inside of its other flank mirrored the sky, a white broken seam. Its edge goes on down into the fin, both sides towards the middle."""
@@ -903,6 +914,7 @@ def paint_minnow(c, p, used, shape):
     smooth = blur(c, used[..., None].astype(np.float32), 20); c = c + (smooth * np.clip(c / np.maximum(smooth, .01), .6, 1.5) - c) * own[..., None]; grey = c.mean(-1, keepdims=True)
     c = mix(c, grey * olive, own * ramp(v, .55, .85) * .85); c = mix(c, grey * blue * .86, flank * .60); c = mix(c, grey * pink, bars * own * .62); return c, np.zeros(used.shape, np.float32)
 
+SEAM = .018  # the body goes this far into the tail fin before it ends
 RAWFINS = {'carp', 'crucian', 'masu', 'lenok', 'char'}  # their fins keep the scan's own colour; the others keep only its rays
 def grain(c, normal, p, shape, skin, gone, wide=40, back=.225):
     """The fine part of the scan: how much lighter or darker each point is than the skin round it (`wide`: more than half a scale), with half of its shift in hue, and its relief. Where the breast fin lay on the side (`gone`) both are borrowed from as high on the same side, but further `back`."""
@@ -1182,7 +1194,8 @@ for name in args[2:] or FISH:
     v = (at[..., 2] - np.interp(at[..., 1], shape[0], shape[1])) / np.interp(at[..., 1], shape[0], shape[2] - shape[1]); body = ramp(v, -.04, .03) * (1 - ramp(v, .98, 1.05)) * (1 - ramp(at[..., 1], .86, .9))
     grey = c.mean(-1); silver = body * (ramp(grey, .12, .36) if name in ('smelt', 'minnow', 'taimen', 'masu') else ramp(grey, .22, .6)) * (1 - spots) * SILVER[name]
     guanine = body * skin * ramp(grey, .16, .42) * (1 - spots) * min(1, SILVER[name] / .4) * ramp(v, .02, .16) * (1 - ramp(v, .58, .86))  # the mirror under the scales of the flank, none on the back and the marks: FishSkin.hlsl reads it from the blue of the mask
-    if name != 'eel': fade = 1 - skin * (at[..., 1] > .7) * (1 - ramp(off, .004, .05)); silver, guanine = silver * fade, guanine * fade  # up to the tail, whose fin has neither: a bright stump stood before it
+    fade = 1
+    if name != 'eel': fade = 1 - skin * (at[..., 1] > .7) * (1 - ramp(off, SEAM, .055)); silver, guanine = silver * fade, guanine * fade  # up to the tail, whose fin has neither: a bright stump stood before it
     if name in ('masu', 'trout', 'taimen', 'lenok', 'smelt'): silver = silver * (.3 + .7 * ramp(v, .10, .36))  # a white belly: as metal it was grey as the stones below it
     film = skin * ramp(v, .52, .74) * ramp(at[..., 1], .14, .22) * (name not in ('eel', 'catfish', 'smelt')); flat_ = blur(normal, skin[..., None].astype(np.float32), 16)  # water stands over the scales of the back: a broad sheen, not one from every rim
     normal = mix(normal, flat_, film * .3)
@@ -1217,7 +1230,8 @@ for name in args[2:] or FISH:
     shade = np.repeat(np.repeat(1 - .85 * np.exp(-(near_ / (.008 if name == 'catfish' else .0055)) ** 2) * (1 - (ramp(own_[..., 1], .94, .98) if name == 'catfish' else ramp(own_[..., 1], .80, .86))), step, 0), step, 1).astype(np.float32); shade = np.where(sheets, np.maximum(np.interp(out_, (0, .16), (.35, 1)), ramp(at[..., 1], .80, .86)), blur(shade[..., None], np.ones_like(shade)[..., None], step)[..., 0])
     if name in GAPE or name in LIPS:  # the skin that turns in at the lips, and the thin end of the body between the rays of the tail, are seen edge on: they mirrored the whole sky, white
         shade = shade * (1 - (.5 if name == 'carp' else .85) * (used & ~sheets) * np.exp(-((at[..., 2] - lipline(name, shape, at[..., 1])) / (.0011 if name == 'smelt' else .0032)) ** 2) * (1 - ramp(at[..., 1], (GAPE if name in GAPE else LIPS)[name][0], (GAPE if name in GAPE else LIPS)[name][0] + .006)))
-    shade = shade * (1 - (.8 if name == 'catfish' else .3 if name in RAWFINS else .15) * ending)
+    if name == 'catfish': shade = shade * (1 - .8 * ending)
+    elif name != 'eel': shade = shade + (.8 - shade) * (1 - fade)  # as light as the root of the fin behind it: darker, the end of the body stood out as a rounded rim
     if name == 'catfish':  # where its flank ends over the long fin it is torn, and slivers of skin and fin mirrored the sky as a white seam: a dark groove instead. Measured on the skin itself, `shape` reaches down into the fin
         rest_ = at[used & ~sheets]; ys_ = [y for y in np.arange(.40, .97, .01) if (np.abs(rest_[:, 1] - y) < .008).sum() > 50]; low_ = np.interp(at[..., 1], ys_, [np.percentile(rest_[np.abs(rest_[:, 1] - y) < .008, 2], 1) for y in ys_]); groove = ramp(at[..., 1], .42, .50) * (1 - ramp(at[..., 1], .92, .96)) * np.where(sheets, (at[..., 2] < -.01) * ramp(at[..., 2] - low_, -.006, .001), 1 - ramp(at[..., 2] - low_, .003, .009))
         shade = shade * (1 - .85 * groove); c = c * (1 - .35 * groove)[..., None]  # deeper and wider, the belly behind the hand was black
@@ -1225,11 +1239,12 @@ for name in args[2:] or FISH:
     f_ = np.concatenate([np.where(grown(sheets, 10)[..., None], c, c[sheets].mean(0)), clear[..., None]], -1).astype(np.float32); save(f'{name}_f', sum(f_[i::size // 1024, k::size // 1024] for i in range(size // 1024) for k in range(size // 1024)) / (size // 1024) ** 2)
     save(f'{name}_d', c, 'JPEG'); save(f'{name}_n', normal, 'JPEG')
     silver = np.where(sheets, np.where(ray[..., 2] <= .5, 1 - runs, .55 * ramp(ray[..., 1], .25, .9)), silver)  # on fins: how much light passes; breast and belly fins lie on the body and stand off it only at the edge
-    save(f'{name}_m', np.stack([silver, shade, guanine, (.11 * ripple(at, 60, 71) + .06 * ripple(at, 240, 72)) * (name == 'catfish') * body + np.maximum(.66 + .14 * body - .10 * ramp(grey, .5, .05), .97 * wet) * np.where(sheets, 1, .35 + .65 * shade) + .10 * film + {'catfish': .12, 'eel': .06, 'smelt': -.16, 'minnow': -.10}.get(name, 0) - .22 * sheets * (1 - runs) * (name != 'eel')], -1))
+    save(f'{name}_m', np.stack([silver, shade, guanine, (.11 * ripple(at, 60, 71) + .06 * ripple(at, 240, 72)) * (name == 'catfish') * body + np.maximum(.66 + .14 * body * fade - .10 * ramp(grey, .5, .05), .97 * wet) * np.where(sheets, 1, .35 + .65 * shade) + .10 * film + {'catfish': .12, 'eel': .06, 'smelt': -.16, 'minnow': -.10}.get(name, 0) - .22 * sheets * (1 - runs) * (name != 'eel')], -1))
     if name in GAPE or name in LIPS: gape(lod, name, shape)
     if name == 'eel': line = (shape[0], (shape[1] + shape[2]) / 2, (shape[2] - shape[1]) / 2); [rounded(o, line) for o in lod]
     else: [thinned(o) for o in lod]
     a = rig(lod, name, p, whiskers); stretch(lod, a, name, eyes); shovel(lod, a, eyes) if name == 'catfish' else fleshy(lod, name, shape) if name == 'carp' else None; bpy.data.orphans_purge()
+    if name != 'eel': [edged(o) for o in lod]  # last: what comes before counts on the order of the points
     bpy.ops.object.select_all(action='DESELECT'); a.select_set(True)
     for o in lod: o.select_set(True)
     bpy.ops.export_scene.fbx(filepath=f'{out}/{name}.fbx', use_selection=True, object_types={'MESH', 'ARMATURE'}, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False, bake_anim=False, use_armature_deform_only=False)

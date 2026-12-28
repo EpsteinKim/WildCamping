@@ -29,6 +29,7 @@ Shader "WildCamping/Swarm"
             float4 _Swarm[3];     // xyz: the foot of a column, w: how much of it is there
             float4 _SwarmLook[3]; // how tall, how wide (radius), its own number, how much sun reaches it
             float4 _SwarmLean[3]; // xy: how far the whole of it has wandered over the ground, zw: and its top leans with the wind
+            float4 _SwarmLand;    // for each of the three, 1 with land behind it and no sun on it
             float4 _SwarmAir;     // x: seconds, y: 1 for mayflies, larger, paler and slower
             float4 _SwarmLamp, _SwarmCandela; // xyz: a lit lantern; how strong its flame is, and the wide light round it (Lantern.Spread)
             float4 _SunLight, _SunWay, _Hearth;  // Campfire
@@ -50,9 +51,10 @@ Shader "WildCamping/Swarm"
                 p += float3(sin(t * slow + turn), 0.6 * sin(t * slow * 0.8 + turn * 2), cos(t * slow * 1.23 + turn)) * float3(wide, 0.25, wide) * 0.45;
                 p.xz += float2(sin(t * (3.1 + 2 * slow) + turn), cos(t * (2.7 + 2.6 * slow) + turn * 3)) * 0.035;
                 // The dance: up quickly on the wings, then sinking back, now high, now low.
-                float beat = frac(t * lerp(0.75, 1.3, Dice(n, 8)) + Dice(n, 9));
-                float lift = beat < 0.38 ? smoothstep(0, 0.38, beat) : 1 - smoothstep(0.38, 1, beat);
-                p.y += lift * lerp(0.09, 0.26, Dice(n, 10)) * (0.7 + 0.3 * sin(t * 0.9 + turn));
+                // Mayflies as filmed in 3D (Fabian and others, J Exp Biol 2026, jeb251579): straight up on the wings at 1.07 m/s for 0.58 s, then down on spread wings at 1.06 m/s for 0.62 s. t runs at 0.55 for them.
+                float may = _SwarmAir.y, beat = frac(t * lerp(lerp(0.75, 1.3, Dice(n, 8)), lerp(1.2, 2, Dice(n, 8)), may) + Dice(n, 9));
+                float lift = may > 0.5 ? (beat < 0.48 ? beat / 0.48 : (1 - beat) / 0.52) : beat < 0.38 ? smoothstep(0, 0.38, beat) : 1 - smoothstep(0.38, 1, beat);
+                p.y += lift * lerp(lerp(0.09, 0.26, Dice(n, 10)), lerp(0.64, 1.1, Dice(n, 10)), may) * (0.7 + 0.3 * sin(t * 0.9 + turn)) - 0.3 * may;
                 // The whole of it breathes, wanders and leans with the wind, most at its top.
                 float high = p.y / tall;
                 p.y += 0.07 * sin(t * 1.7 + own);
@@ -75,7 +77,7 @@ Shader "WildCamping/Swarm"
                 float forth = saturate(dot(view, _SunWay.xyz) * 0.5 + 0.5);
                 float glint = 1 + 0.6 * sin(t * (17 + 12 * Dice(n, 11)) + n);
                 float pale = lerp(0.3, 0.6, _SwarmAir.y);
-                float3 light = (EvaluateAmbientProbe(float3(0, 1, 0)) * 0.6 + EvaluateAmbientProbe(float3(0, -1, 0)) * 0.4) * pale * 0.5;
+                float3 light = (EvaluateAmbientProbe(float3(0, 1, 0)) * 0.6 + EvaluateAmbientProbe(float3(0, -1, 0)) * 0.4) * lerp(lerp(0.15, 0.3, _SwarmAir.y), lerp(0.8, 1.2, _SwarmAir.y), _SwarmLand[c]); // as filmed: black before the sky, pale before a dark wood. After sunset they were dark on dark grass, and nobody found the ones the words spoke of
                 // _SunLight fades too little near the horizon for a thing so thin: there the sky behind is the brighter, and they stand dark before it.
                 light += _SunLight.rgb * _SwarmLook[c].w * saturate(_SunWay.y * 3.5) * glint * (pale + 1.3 * pow(forth, 6));
                 // The sun gone, or behind the wood, a wing here and there still throws the glow of the sky behind it to the eye as it turns: by that one finds them. Less near by, where they looked like snow.
@@ -95,14 +97,14 @@ Shader "WildCamping/Swarm"
                 if (share <= 0) return o; // nothing of it is drawn
                 float may = _SwarmAir.y, t = _SwarmAir.x * lerp(1, 0.55, may);
                 float3 p = Fly(n, c, t);
-                float4 now = TransformWorldToHClip(GetCameraRelativePositionWS(p)), was = TransformWorldToHClip(GetCameraRelativePositionWS(Fly(n, c, t - 0.012)));
+                float4 now = TransformWorldToHClip(GetCameraRelativePositionWS(p)), was = TransformWorldToHClip(GetCameraRelativePositionWS(Fly(n, c, t - lerp(0.012, 0.003, may))));
                 if (min(now.w, was.w) < 0.2) return o;
 
                 // In pixels of the scene's own size: as large as in life, but never less than one or two, and never more than a few. What had to be made larger is thinner for it.
                 float2 half_ = _ScreenSize.xy * 0.5, a = now.xy / now.w * half_, b = was.xy / was.w * half_, way = a - b;
                 float streak = min(length(way), 5);
                 way = streak > 0.01 ? normalize(way) : float2(0, 1);
-                float real = lerp(0.003, 0.006, may) * abs(UNITY_MATRIX_P[1][1]) / now.w * half_.y, r = clamp(real, 0.5, 2);
+                float real = lerp(0.003, 0.008, may) * abs(UNITY_MATRIX_P[1][1]) / now.w * half_.y, r = clamp(real, 0.5, lerp(2, 2.6, may));
                 float2 at = Corners[id % 6] * float2(streak * 0.5 + r + 0.6, r + 0.6);
                 now.xy = ((a + b) * 0.5 + way * at.x + float2(-way.y, way.x) * at.y) / half_ * now.w;
                 o.at = now;

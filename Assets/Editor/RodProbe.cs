@@ -391,18 +391,116 @@ public static partial class TackleCheck
     /// The fly rod with the fish hooked 2.5 m out at one's feet: does the rod fold (butt and line under 60 degrees)?
     public static void RodBendFlyNear() => BendStrip(Tackle.Fly, true);
     public static void RodBendFloatNear() => BendStrip(Tackle.Float, true);
+    /// A whole float fight of a 1 kg trout from the strike to the net, wound while the pull is under 7 N: 16 cells of 1.2 s.
+    public static void RodFightWhole() { wholeFight = true; BendStrip(Tackle.Float); wholeFight = false; }
+    static bool wholeFight;
     public static void RodBendLureNear() => BendStrip(Tackle.Lure, true);
     /// The float and spinning rods with the fish 5 m to the right of where it took, and with a 3 kg fish ahead.
     public static void RodBendFloatRight() => BendStrip(Tackle.Float, false, 1, 5);
     public static void RodBendLureRight() => BendStrip(Tackle.Lure, false, 1, 5);
     public static void RodBendFloat3() => BendStrip(Tackle.Float, false, 3);
     /// The float rod's lean going over from one side to the other with the fish ahead (about 4 s into the fight), from 3.7 s on.
+    public static void RodBendFloatOverRollA() { Angler.ReelRoll = 30; RodBendFloatOver(); }
+    public static void RodBendFloatOverRollB() { Angler.ReelRoll = -30; RodBendFloatOver(); }
     public static void RodBendFloatOver() => BendStrip(Tackle.Float, false, 1, 0, 3.4f);
     /// The float rod going over: the fish 5 m to the left for 2 s of the fight, then moved by hand 5 m to the right; 16 cells of 0.2 s.
     public static void RodBendFloatSwap() => BendStrip(Tackle.Float, false, 1, -5, 2, true);
     public static void RodBendFloatSwapBack() => BendStrip(Tackle.Float, false, 1, 5, 2, true);
     public static void RodBendFloatSwapBackOld() { Angler.LeadCrossing = false; BendStrip(Tackle.Float, false, 1, 5, 2, true); }
     /// The float rod with a 1 kg fish ahead that runs from the start, the rod let down while it runs by 12 and by 20 degrees.
+    /// The fly rod, cast 13 m, with a 1 kg fish that runs from the start, let down while it runs by 30, 12 and 0 degrees.
+    public static void RodBendFlyRun30() { Angler.FlyRunLower = 30; BendStrip(Tackle.Fly, false, 1, 0, 3, false, true); }
+    public static void RodBendFlyRun12() { Angler.FlyRunLower = 12; BendStrip(Tackle.Fly, false, 1, 0, 3, false, true); }
+    public static void RodBendFlyRun0() { Angler.FlyRunLower = 0; BendStrip(Tackle.Fly, false, 1, 0, 3, false, true); }
+    /// Numbers only: the fly rod, cast 13 m, a running fish (the Angler reads 1.2 m/s of line going off), 0.3 and 1 kg, left, ahead, right,
+    /// let down by 30 and by 12 degrees while it runs: the mean pull over 4 s, same seed for each.
+    public static void RodFlyRunPull() => Run("rods-flyrunpull", 12, () =>
+    {
+        var log = new System.Text.StringBuilder();
+        foreach (float lower in new[] { 30f, 12 })
+            foreach (float kg in new[] { 0.3f, 1 })
+                foreach (float side in new[] { -5f, 0, 5 })
+                {
+                    Angler.FlyRunLower = lower;
+                    UnityEngine.Random.InitState(7);
+                    var shore = Shore();
+                    Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+                    angler.TakeUp(Tackle.Fly, true);
+                    for (int i = 0; i < 150; i++) Step();
+                    var cast = Of<FlyLine>(angler, "cast");
+                    for (int stroke = 0; stroke < 4; stroke++)
+                    {
+                        angler.Hold = stroke % 2 == 0;
+                        float t = 0, from = 0;
+                        for (; t - from < 0.45f || angler.Lifting is > 0 and < 1 || t - from < 1.7f && cast.Straight < 0.8f; t += 1 / 60f) { Step(); if (angler.Lifting is > 0 and < 1) from = t; }
+                    }
+                    angler.Hold = false;
+                    for (int i = 0; i < 360 && !cast.Wet; i++) Step();
+                    for (int i = 0; i < 120; i++) Step();
+                    var ahead = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
+                    Hooked("무지개송어", kg, cast.Fly + Vector3.Cross(Vector3.up, ahead) * side + Vector3.down * 0.6f);
+                    float pull = 0; int n = 0;
+                    for (int i = 0; i < 300; i++)
+                    {
+                        typeof(FishingSim).GetField("running", Inside).SetValue(angler.Sim, true);
+                        typeof(Angler).GetField("running", Inside).SetValue(angler, 1.2f);
+                        angler.Reel = false;
+                        Step();
+                        if (i >= 60) { pull += angler.Sim.Tension; n++; }
+                    }
+                    log.Append($"\n  fly run lowered {lower}, {kg} kg {(side < 0 ? "left" : side > 0 ? "right" : "ahead")}: pull {pull / n:0.00} N, {angler.Sim.Fish}");
+                    for (int i = 0; i < 60; i++) Step();
+                }
+        Angler.FlyRunLower = 12;
+        Debug.Log("RODS fly run pull" + log);
+    });
+
+    /// Numbers only: 20 float-rod fights of a 1 kg trout from a fish 6 m out to the net, seeds 1 to 20, the rod over a fish within 6 m as
+    /// it was (50 down, 40 aside in 0.3 s) and as now (Angler.NearPitch, NearSide, NearTime): seconds to the net, slack, hooks thrown.
+    public static void RodNearCount() => Run("rods-nearcount", 12, () =>
+    {
+        var shore = Shore();
+        var log = new System.Text.StringBuilder();
+        var now = (Angler.NearPitch, Angler.NearSide, Angler.NearTime);
+        foreach (var pose in new[] { (50f, 40f, 0.3f), now })
+        {
+            (Angler.NearPitch, Angler.NearSide, Angler.NearTime) = pose;
+            float slackAll = 0, timeAll = 0; int thrown = 0, landed = 0;
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                UnityEngine.Random.InitState(seed);
+                var at = shore + new Vector3(1.5f, 0, 0);
+                Stand(at, at + new Vector3(-12, -0.1f, 0));
+                angler.TakeUp(Tackle.Float, true);
+                for (int i = 0; i < 150; i++) Step();
+                angler.Hold = true;
+                for (float t = 0; t < 0.6f; t += 1 / 60f) Step();
+                angler.Hold = false;
+                for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+                for (int i = 0; i < 60; i++) Step();
+                bool threw = false;
+                void On(FishingEvent e) { if (e == FishingEvent.ThrewHook) threw = true; }
+                angler.Sim.Happened += On;
+                var ahead = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
+                Hooked("무지개송어", 1, cam.transform.position + ahead * 6 + Vector3.down * 2);
+                float slack = 0, t2 = 0;
+                for (; t2 < 40 && angler.Sim.Fish == FishState.Hooked; t2 += 1 / 60f)
+                {
+                    angler.Reel = angler.Sim.Tension < 7;
+                    Step();
+                    if (angler.Sim.Tension < 0.3f) slack += 1 / 60f;
+                }
+                angler.Sim.Happened -= On;
+                angler.Reel = false;
+                slackAll += slack; timeAll += t2; if (threw) thrown++; if (angler.Sim.Fish == FishState.Landed) landed++;
+                for (int i = 0; i < 60; i++) Step();
+            }
+            log.Append($"\n  near {pose.Item1}/{pose.Item2}/{pose.Item3}: {timeAll / 20:0.0} s to the net, slack {slackAll / 20:0.00} s, {thrown} hooks thrown, {landed} landed");
+        }
+        (Angler.NearPitch, Angler.NearSide, Angler.NearTime) = now;
+        Debug.Log("RODS near count" + log);
+    });
+
     public static void RodBendFloatRun12() { Angler.RunLower = 12; BendStrip(Tackle.Float, false, 1, 0, 0, false, true); }
     public static void RodBendFloatRun20() { Angler.RunLower = 20; BendStrip(Tackle.Float, false, 1, 0, 0, false, true); }
     public static void RodBendLureLeft() => BendStrip(Tackle.Lure, false, 1, -5);
@@ -441,7 +539,7 @@ public static partial class TackleCheck
         float Turn(int a, int b) { var p = beam.Points; return Vector3.Angle(p[a + 1] - p[a], p[b] - p[b - 1]); }
         var (sideAt, lookAt) = SideOf(0.6f);
         int frame = 0;
-        Pair($"bend-{way.ToString().ToLower()}", swap ? 0.25f : 0.1f, () =>
+        Pair($"bend-{way.ToString().ToLower()}", wholeFight ? 1.2f : swap ? 0.25f : 0.1f, () =>
         {
             frame++;
             if (frame == 19 && later > 0) for (float t = 0; t < later; t += 1 / 60f) { angler.Reel = angler.Sim.Tension < 7; Step(); }
@@ -452,9 +550,28 @@ public static partial class TackleCheck
             // Over to the other side by hand, at 3 m/s, so that the line stays tight (in one frame it lay slack and the rod rested), till it is
             // 5 m over on the other side: swimming on its own the fish held its side against 10 m of carrying.
             if (swap && frame >= 25 && frame < 25 + 400 && Vector3.Dot(angler.Sim.HookPosition - cam.transform.position, Vector3.Cross(Vector3.up, ahead)) * Mathf.Sign(right) > -5) angler.Sim.Shift(-Vector3.Cross(Vector3.up, ahead) * Mathf.Sign(right) * (3 / 60f));
-            if (near && way != Tackle.Fly && frame > 18) angler.Reel = angler.Sim.Tension < 7; // the line cast out is wound in to the fish at the feet
-            if (runs && frame > 18) typeof(FishingSim).GetField("running", Inside).SetValue(angler.Sim, true);
+            if ((near || wholeFight) && way != Tackle.Fly && frame > 18) angler.Reel = angler.Sim.Tension < 7; // the line cast out is wound in to the fish at the feet
+            if (runs && frame > 18) { typeof(FishingSim).GetField("running", Inside).SetValue(angler.Sim, true); typeof(Angler).GetField("running", Inside).SetValue(angler, 1.2f); } // what the Angler reads for a run: line going off at 1.2 m/s
             Step();
+            if (frame == 90 && way == Tackle.Float)
+            {
+                // Each ring against the blank and against the line drawn through the rod: does the line touch every ring after the roll?
+                var made = typeof(Angler).GetProperty("Made", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(angler) as RodModel;
+                var inner = Of<LineRenderer>(angler, "inner");
+                var pts = new Vector3[inner.positionCount]; inner.GetPositions(pts);
+                var q = beam.Points; var ring = new System.Text.StringBuilder("\n  rings (cm from the blank / from the drawn line):");
+                foreach (var g in made.guides)
+                {
+                    float toBlank = 1e9f, toLine = 1e9f;
+                    for (int k = 1; k < q.Length; k++) toBlank = Mathf.Min(toBlank, Vector3.Distance(g.position, q[k]));
+                    foreach (var pnt in pts) toLine = Mathf.Min(toLine, Vector3.Distance(g.position, pnt));
+                    ring.Append($" {toBlank * 100:0.0}/{toLine * 100:0.0}");
+                }
+                // The turn of the blank piece by piece, degrees: where the bend sits.
+                ring.Append("\n  turn per piece:");
+                for (int k = 2; k < q.Length - 1; k++) ring.Append($" {Vector3.Angle(q[k] - q[k - 1], q[k + 1] - q[k]):0}");
+                log.Append(ring);
+            }
             if (swap && frame % 15 == 0)
                 log.Append($"\n  {frame / 60f:0.00} s: pull {angler.Sim.Tension:0.0} N, tip to fish {Vector3.Distance(beam.Tip, angler.Sim.HookPosition):0.0} m, line out {angler.Sim.LineLength:0.0} m, reel {angler.Reel}, lean {Of<float>(angler, "leanSide"):0.00}");
             if (frame % 6 == 0)

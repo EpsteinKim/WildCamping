@@ -15,6 +15,8 @@ public class Midges : Creature
     public static readonly List<Vector3> Over = new();
     /// One of them is before the eyes, near enough to be found at once (Guide).
     public static bool InSight { get; private set; }
+    /// The corner speaks of them, for the fly tied on is another: the outline stays until it is changed (Guide).
+    public static bool Sought;
     readonly bool[] brook = new bool[Clouds]; // over a pool of the brook
     readonly float[] shown = new float[Clouds], look = new float[Clouds], lit = new float[Clouds], sunny = new float[Clouds], called = new float[Clouds];
     readonly bool[] told = new bool[Clouds], drowned = new bool[Clouds]; // drowned: after sunset, and a dark hill behind it
@@ -22,8 +24,9 @@ public class Midges : Creature
     // Unlike one another: tall and thin, short and stout.
     static readonly float[] Tall = { 2.3f, 1.7f, 2.9f }, Wide = { 0.34f, 0.42f, 0.38f };
     readonly Vector4[] places = new Vector4[Clouds], looks = new Vector4[Clouds], leans = new Vector4[Clouds];
+    Vector4 land; // for each, 1: a hill or wood behind it, and no sun on it
     Material specks;
-    static readonly int Swarm = Shader.PropertyToID("_Swarm"), Look = Shader.PropertyToID("_SwarmLook"), Lean = Shader.PropertyToID("_SwarmLean"), Air = Shader.PropertyToID("_SwarmAir"), LampAt = Shader.PropertyToID("_SwarmLamp"), Candela = Shader.PropertyToID("_SwarmCandela");
+    static readonly int Swarm = Shader.PropertyToID("_Swarm"), Look = Shader.PropertyToID("_SwarmLook"), Lean = Shader.PropertyToID("_SwarmLean"), Air = Shader.PropertyToID("_SwarmAir"), Land = Shader.PropertyToID("_SwarmLand"), LampAt = Shader.PropertyToID("_SwarmLamp"), Candela = Shader.PropertyToID("_SwarmCandela");
     bool atLamp;
     static int renders, queued = -1;
     static bool counting;
@@ -38,6 +41,7 @@ public class Midges : Creature
     {
         float hour = Wildlife.Raining ? 0 : Mathf.Max(Wildlife.During(5.3f, 8.5f), Wildlife.During(16.8f, 20.5f), Appetite.Before(Save.Clock()));
         bool hatch = Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None;
+        if (hatch) hour = 1; // as long as the words speak of them (Rises.Hatch, to 21): at 20:45 they were too thin to be found
         Over.Clear(); InSight = false;
         bool any = false, dim = w.Sunward == Vector3.zero;
         // Once the sun is gone one gathers in the light of a lantern set down by the water.
@@ -68,11 +72,12 @@ public class Midges : Creature
             }
             shown[c] = Mathf.MoveTowards(shown[c], lost ? 0 : much, dt * 0.5f);
             // A hill or a wood between them and the sun puts them out: looked for once a second.
-            if (shown[c] > 0 && (sunny[c] -= dt) < 0) { sunny[c] = 1; drowned[c] = dim && !byLamp && !brook[c] && Hill(middle[c]); lit[c] = Physics.Raycast(middle[c] + Vector3.up, w.Sunward, 1500) ? 0 : 1; }
-            float tall = c == 0 && atLamp ? 1.5f : Tall[c] * grand[c], wide = Wide[c] * grand[c];
+            if (shown[c] > 0 && (sunny[c] -= dt) < 0) { sunny[c] = 1; bool hill = !byLamp && !brook[c] && Hill(middle[c]); drowned[c] = dim && hill; lit[c] = Physics.Raycast(middle[c] + Vector3.up, w.Sunward, 1500) ? 0 : 1;
+                land[c] = (brook[c] || hill) && (dim || lit[c] == 0) ? 1 : 0; } // over the brook the far mountains stand behind them, which no ray meets
+            float tall = c == 0 && atLamp ? 1.5f : Tall[c] * grand[c], wide = Wide[c] * grand[c] * (Mayfly ? 1.5f : 1); // each keeps about a metre from the next (Swarm.shader): close together they rose and fell like the drops of a fountain
             looks[c] = new Vector4(tall, wide, c * 2.4f, Mathf.MoveTowards(looks[c].w, lit[c], dt));
             var foot = middle[c] + Vector3.down * Low;
-            places[c] = new Vector4(foot.x, foot.y, foot.z, shown[c] * (Mayfly ? 0.35f : 1));
+            places[c] = new Vector4(foot.x, foot.y, foot.z, shown[c] * (Mayfly ? 0.42f : 1));
             if (shown[c] < 0.02f) continue;
             // It wanders about its place and leans with the wind, most at its top; its middle, and so the outline, goes with it.
             float t = w.Now, own = c * 2.4f, bend = 0.22f + 0.16f * Mathf.Sin(t * 0.6f + own);
@@ -89,7 +94,8 @@ public class Midges : Creature
             InSight |= shown[c] > 0.6f && away < 24 && !drowned[c] && w.InView(heart, 0.5f);
             if (brook[c])
             {
-                if (!told[c] && Hint.Told("hatch fly")) (told[c], called[c]) = (true, w.Now); // outlined while the guide says which fly is like them
+                if (!told[c] && (Sought || Hint.Told("hatch fly"))) (told[c], called[c]) = (true, w.Now); // outlined while the guide says which fly is like them: with the corner, for by night the line of words has the lantern and the weather to tell first
+                else if (told[c] && Sought) called[c] = Mathf.Max(called[c], w.Now - 5);
                 continue;
             }
             // Not before the first fish is kept: the journey begins in a hatch, and the float is learned first. The notebook writes the hatch down (Met).
@@ -197,6 +203,7 @@ public class Midges : Creature
         specks.SetVectorArray(Swarm, places);
         specks.SetVectorArray(Look, looks);
         specks.SetVectorArray(Lean, leans);
+        specks.SetVector(Land, land);
         specks.SetVector(Air, new Vector4(w.Now, Mayfly ? 1 : 0));
         var lantern = Lamplight.Lit;
         specks.SetVector(LampAt, lantern ? lantern.flame.transform.position : Vector3.zero);

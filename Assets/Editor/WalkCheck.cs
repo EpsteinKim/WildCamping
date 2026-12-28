@@ -793,6 +793,142 @@ public static partial class WalkCheck
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
+    /// Whether the swarm the corner speaks of is seen from where one is led with the fly: two seconds after coming there, and by night with the lantern. Tools/unity.sh WalkCheck.SwarmDusk "WALKED"; SwarmNight.
+    public static void SwarmDusk() => Swarms(18.5f);
+    public static void SwarmNight() => Swarms(20.7f, Insect.Mayfly);
+    public static void SwarmLate() => Swarms(20.7f);
+    static void Swarms(float hour, Insect which = Insect.Midge)
+    {
+        (W, H) = (2560, 1440);
+        Begin(hour); Known(); Keep("rod", "slept", "bait");
+        Save.Clock = () => Day.Clock; Wildlife.Hour = () => Day.Hour; life = Object.FindAnyObjectByType<Wildlife>(); life.Begin(); hours = 24 + hour;
+        while (Hatches.Now(hours, Weather.At(hours).Rain) != which) hours += 24;
+        typeof(Angler).GetField("life", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, life);
+        TakeRod(1); Play(8);
+        var midges = life.Get<Midges>();
+        void Where(string what)
+        {
+            var middle = (Vector3[])Of(midges, "middle"); var shown = (float[])Of(midges, "shown"); var drowned = (bool[])Of(midges, "drowned");
+            for (int i = 0; i < 3; i++) Debug.Log($"WALK swarm {what} {i}: {(shown[i] > 0 ? $"{Vector3.ProjectOnPlane(middle[i] - player.transform.position, Vector3.up).magnitude:0.0} m off at {cam.WorldToViewportPoint(middle[i] + Vector3.up * 0.8f)}, shown {shown[i]:0.00}, drowned {drowned[i]}" : "none")}; in sight {Midges.InSight}");
+        }
+        int n = 0;
+        foreach (var (stand, lands) in guide.Posts)
+        {
+            Stand(stand, lands); Soon(99); Play(2); Where($"post {n}, 2 s"); Play(3); Where($"post {n}, 5 s"); Step($"hatch {Hatches.Now(Save.Clock(), 0)} at {Day.Hour:0.0}, corner {told}");
+            if (n < 2) Shot($"{n}-there");
+            n++;
+        }
+        Close();
+    }
+
+    /// The guide off at 20:42 with mayflies: what the world itself shows at the brook's three places and at the lake, and how high the skyline stands. Tools/unity.sh WalkCheck.SwarmBare "WALKED".
+    public static void SwarmBare()
+    {
+        (W, H) = (2560, 1440);
+        const float hour = 20.7f;
+        Begin(hour); Known(); Keep("rod", "slept", "bait");
+        Save.Clock = () => Day.Clock; Wildlife.Hour = () => Day.Hour; life = Object.FindAnyObjectByType<Wildlife>(); life.Begin(); hours = 24 + hour; while (Hatches.Now(hours, Weather.At(hours).Rain) != Insect.Mayfly) hours += 24;
+        TakeRod(1); Play(8);
+        var places = guide.Posts.ToList(); int n = 0;
+        void See(string what)
+        {
+            Play(5); var midges = life.Get<Midges>(); var middle = (Vector3[])Of(midges, "middle"); var eye = cam.transform.position;
+            Debug.Log($"WALK bare {what}: " + string.Join("; ", middle.Select(m => $"{Vector3.ProjectOnPlane(m - eye, Vector3.up).magnitude:0.0} m off, {m.y - Wildlife.Still(m):0.0}/{m.y - eye.y:0.0} over water/eye at {cam.WorldToViewportPoint(m)}")));
+            string sky = ""; for (int a = -60; a <= 60; a += 10) { int up = 0; while (up < 70 && Physics.Raycast(eye, Quaternion.Euler(-up, cam.transform.eulerAngles.y + a, 0) * Vector3.forward, 6000)) up++; sky += $" {a}:{up}"; }
+            Debug.Log($"WALK skyline {what}, degrees aside:up {sky}");
+            Settings.Now.guide = 0; Shot($"{n}-{what}"); Settings.Now.guide = 2; n++;
+        }
+        foreach (var (stand, lands) in places) { Stand(stand, lands); Soon(99); See("brook"); }
+        Shore(); See("lake");
+        Close();
+    }
+    /// Eight moments of the mayflies 0.1 s apart from the brook's first place, cut out of small pictures side by side. Tools/unity.sh WalkCheck.SwarmStrip "WALKED".
+    public static void SwarmStrip()
+    {
+        (W, H) = (1280, 720); const float hour = 20.7f;
+        Begin(hour); Known(); Keep("rod", "slept", "bait");
+        Save.Clock = () => Day.Clock; Wildlife.Hour = () => Day.Hour; life = Object.FindAnyObjectByType<Wildlife>(); life.Begin(); hours = 24 + hour; while (Hatches.Now(hours, Weather.At(hours).Rain) != Insect.Mayfly) hours += 24;
+        TakeRod(1); Play(8); var (stand, lands) = guide.Posts[0]; Stand(stand, lands); Play(5);
+        Look(((Vector3[])Of(life.Get<Midges>(), "middle"))[0] + Vector3.up * 0.6f); Settings.Now.guide = 0; Play(0.2f);
+        var strip = new Texture2D(8 * 300, 560, TextureFormat.RGB24, false);
+        for (int i = 0; i < 8; i++)
+        {
+            Shot("s"); var one = new Texture2D(2, 2); one.LoadImage(File.ReadAllBytes($"{folder}/s.jpg")); strip.SetPixels(i * 300, 0, 298, 560, one.GetPixels((W - 298) / 2, 80, 298, 560)); Object.DestroyImmediate(one);
+            Play(0.099f); life.Tick(lived); lived = 0;
+        }
+        File.WriteAllBytes($"{folder}/strip.jpg", strip.EncodeToJPG(92)); Settings.Now.guide = 2;
+        Close();
+    }
+
+    /// The word of the new rod, still waiting when a throw begins: unsaid, and the Q in it told later, once. No pictures. Tools/unity.sh WalkCheck.RodWord "WALKED".
+    public static void RodWord()
+    {
+        Begin(9); foreach (var key in new[] { "cast", "cast lure", "float", "hooked", "release", "notebook", "walk", "bait", "woke", "fed", "look round", "run", "map" }) Hint.First(key); Keep("rod", "slept", "bait");
+        Hint.Explain("시험: 앞의 말이 오래 서 있어서 뒤의 말이 기다린다. 앞의 말이 오래 서 있어서 뒤의 말이 기다린다");
+        var rods = player.GetComponent<Rods>(); var rest = rods.resting[2]; Stand(rest.transform.position + Vector3.right * 1.3f, rest.transform.position); rods.Use(rest.GetComponent<CampSpot>());
+        Must(Until(() => Hint.Told("rods"), 5), "the word waits its turn"); Until(() => angler.Idle, 5);
+        var (stand, lands) = guide.Posts[0]; Stand(stand, lands); angler.Hold = true; Play(0.3f); Must(!Hint.Told("rods"), "a throw begins: unsaid and owed");
+        angler.Hold = false; Play(6); Must(!Hint.Told("rods"), "not while the line is out");
+        angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 60); angler.Reel = false; Must(Until(() => line.Contains("등에 메고"), 60), $"told at a quiet moment: \"{line}\"");
+        Play(20); Must(Hint.Told("rods") && !line.Contains("등에 메고"), "and only once"); Close();
+    }
+
+    /// The float every tenth of a second from the bite on, and when "지금!" comes; how it goes with other fish in numbers. Tools/unity.sh WalkCheck.FloatNow "WALKED".
+    public static void FloatNow()
+    {
+        (W, H) = (2560, 1440);
+        Begin(9); Known(); Keep("rod", "slept"); Shore();
+        foreach (var name in new[] { "무지개송어", "붕어", "메기", "잉어", "배스" })
+        {
+            if (Species.Of(name) is not { } who) continue;
+            angler.TakeUp(Tackle.Lure, true); angler.TakeUp(Tackle.Float, true); Play(1); Cast(); Play(3); Soon(99);
+            angler.Meet(who, 0.8f, 14, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+            float Off() => (angler.Sim.FloatPosition.y - Wildlife.Still(angler.Sim.FloatPosition)) * 100;
+            float before = Off();
+            if (!Until(() => { if (angler.Sim.Fish != FishState.Taking) before = Off(); return angler.Sim.Fish == FishState.Taking; }, 60)) continue;
+            var log = new System.Text.StringBuilder(); var from = angler.Sim.FloatPosition;
+            for (int i = 0; i < 14 && angler.Sim.Fish == FishState.Taking; i++)
+            {
+                log.Append($" {Off():0}/{Vector3.ProjectOnPlane(angler.Sim.FloatPosition - from, Vector3.up).magnitude * 100:0}/{angler.Sim.Raised:0.0}");
+                if (name == "무지개송어" && i is > 0 and < 5) Shot($"now-{i}");
+                Play(0.099f);
+            }
+            Debug.Log($"WALK float {name}: cm over the water / cm aside / raised, every 0.1 s from the bite, before it {before:0}:{log}");
+            Until(() => angler.Sim.Fish == FishState.None, 10);
+        }
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// The marks at the rod's tip in a fight, float and lure rod: the fish ahead, to the left and right of where one looks, and crossing. Tools/unity.sh WalkCheck.FightMarksFloat "WALKED"; Lure.
+    public static void FightMarksFloat() => FightMarks(Tackle.Float);
+    public static void FightMarksLure() => FightMarks(Tackle.Lure);
+    static void FightMarks(Tackle way)
+    {
+        (W, H) = (2560, 1440);
+        Begin(9); Known(); Keep("rod", "slept"); if (way == Tackle.Lure) TakeRod(2); Shore();
+        const BindingFlags inside = BindingFlags.NonPublic | BindingFlags.Instance;
+        void Put(string field, object value) => typeof(FishingSim).GetField(field, inside).SetValue(angler.Sim, value);
+        Cast(); Soon(99); Play(2);
+        var who = Species.Of("무지개송어"); var sim = angler.Sim;
+        Must(sim.SendFish(sim.HookPosition + new Vector3(0.3f, -0.3f, 0.3f), 1.2f, 16, who.nature), "a fish is there"); typeof(Angler).GetMethod("Be", inside).Invoke(angler, new object[] { who, 1.2f });
+        typeof(FishingSim).GetProperty("Fish").SetValue(sim, FishState.Taking); Put("timer", 3f); Play(0.4f); if (way == Tackle.Float) Press(); if (sim.Fish == FishState.Taking) sim.Strike();
+        void Run(string name, float aside, bool across)
+        {
+            var off = Vector3.ProjectOnPlane(sim.FishPosition - player.transform.position, Vector3.up).normalized;
+            Look(player.transform.position + Quaternion.Euler(0, -aside, 0) * off * 14); walker.Pitch = 4;
+            for (float t = 0; t < 1.6f && sim.Fish == FishState.Hooked; t += 0.1f)
+            {
+                off = Vector3.ProjectOnPlane(sim.FishPosition - player.transform.position, Vector3.up).normalized;
+                var to = across ? Vector3.Cross(Vector3.up, off) : off * 0.5f; Put("wanted", to.normalized); Put("heading", to.normalized); Put("running", across || t > 0.8f); Put("timer", 1f); Put("leaping", 0f);
+                angler.Reel = !across && t <= 0.8f; Play(0.099f);
+            }
+            var points = sim.Line; Debug.Log($"WALK fight {way} {name}: {sim.Fish}, tip at {cam.WorldToViewportPoint(points[0])}, fish at {cam.WorldToViewportPoint(sim.FishPosition)} {off.magnitude:0.0}, asks {Asked}, line {sim.LineLength:0.0} m, pull {sim.Tension:0.0}");
+            Shot(name);
+        }
+        Run("1-ahead", 0, false); Run("2-right", 35, false); Run("3-left", -35, false); Run("4-crosses", 0, true);
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
     /// How long the fly drifts at each pool before the line draws it. No pictures. Tools/unity.sh WalkCheck.FlyDrift "WALKED".
     public static void FlyDrift()
     {

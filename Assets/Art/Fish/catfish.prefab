@@ -191,7 +191,7 @@ MonoBehaviour:
   - 0.035478476
   - 0.042973507
   - 0.05696725
-  - 0.06086122
+  - 0.060861215
   - -0.038728
   - 0.059679475
   - 0.05359679
@@ -249,19 +249,19 @@ MonoBehaviour:
   - 0.013902769
   - 0.012991702
   - 0.013683793
-  - 0.016449744
+  - 0.016449736
   - 0.025394507
-  - 0.02133048
-  - -0.0051161647
-  - 0.022024168
-  - 0.013533867
-  - 0.007323327
-  - 0.005907072
-  - 0.0054968083
-  - 0.005455393
-  - 0.0060293837
-  - 0.009095861
-  - 0.02202424
+  - 0.021330476
+  - 0.0066010356
+  - 0.010359804
+  - 0.008506758
+  - 0.006468568
+  - 0.0054081674
+  - 0.0048903013
+  - 0.005175739
+  - 0.006811615
+  - 0.013541615
+  - 0.010359776
   - 0
   - 0
   - 0
@@ -348,15 +348,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8154062969700448246, guid: 02cad6aed427d43f4b92f5ee306d8d43, type: 3}
       propertyPath: m_AABB.m_Extent.x
-      value: 0.17620265
+      value: 0.18007727
       objectReference: {fileID: 0}
     - target: {fileID: -8154062969700448246, guid: 02cad6aed427d43f4b92f5ee306d8d43, type: 3}
       propertyPath: m_AABB.m_Extent.y
-      value: 0.7853983
+      value: 0.7853984
       objectReference: {fileID: 0}
     - target: {fileID: -8154062969700448246, guid: 02cad6aed427d43f4b92f5ee306d8d43, type: 3}
       propertyPath: m_AABB.m_Extent.z
-      value: 0.20279996
+      value: 0.20279995
       objectReference: {fileID: 0}
     - target: {fileID: -8154062969700448246, guid: 02cad6aed427d43f4b92f5ee306d8d43, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
@@ -380,7 +380,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -4714915477435544240, guid: 02cad6aed427d43f4b92f5ee306d8d43, type: 3}
       propertyPath: m_AABB.m_Extent.z
-      value: 0.20715368
+      value: 0.20715366
       objectReference: {fileID: 0}
     - target: {fileID: -4714915477435544240, guid: 02cad6aed427d43f4b92f5ee306d8d43, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'

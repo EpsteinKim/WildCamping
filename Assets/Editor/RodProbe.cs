@@ -388,7 +388,7 @@ public static partial class TackleCheck
         float Turn(int a, int b) { var p = beam.Points; return Vector3.Angle(p[a + 1] - p[a], p[b] - p[b - 1]); }
         var (sideAt, lookAt) = SideOf(0.6f);
         int frame = 0;
-        Pair($"bend-{way.ToString().ToLower()}", 0.1f, () =>
+        Pair($"bend-{way.ToString().ToLower()}", swap ? 0.25f : 0.1f, () =>
         {
             frame++;
             if (frame == 19 && later > 0) for (float t = 0; t < later; t += 1 / 60f) { angler.Reel = angler.Sim.Tension < 7; Step(); }
@@ -396,7 +396,8 @@ public static partial class TackleCheck
             var ahead = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
             var aside = Vector3.Cross(Vector3.up, ahead) * right;
             if (frame == 18) Hooked("무지개송어", kg, aside + (near ? cam.transform.position + ahead * 2.5f + Vector3.down * 2.2f : (way == Tackle.Fly ? Of<FlyLine>(angler, "cast").Fly : angler.Sim.FloatPosition) + Vector3.down * 0.6f));
-            if (swap && frame == 25) angler.Sim.Shift(-2 * Vector3.Cross(Vector3.up, ahead) * right); // over to the other side, by hand
+            // Over to the other side by hand, at 3 m/s, so that the line stays tight (in one frame it lay slack and the rod rested).
+            if (swap && frame >= 25 && frame < 25 + 200) angler.Sim.Shift(-Vector3.Cross(Vector3.up, ahead) * Mathf.Sign(right) * (3 / 60f));
             Step();
             if (frame % 6 == 0)
             {

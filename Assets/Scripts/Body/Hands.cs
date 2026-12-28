@@ -211,10 +211,11 @@ public class Hands : MonoBehaviour
         {
             var knob = angler.Knob;
             Place(target, rod, made);
-            // Off the handle of a fly reel that runs backwards, the fingers open beside it.
-            var on = Vector3.Lerp(knob.position, knob.parent.position - rod.right * 0.075f, angler.LetRun);
+            // Off the handle of a fly reel that runs backwards, the fingers open beside it. A spinning reel's stands still while the drag gives: the hand stays on it.
+            float off = angler.Way == Tackle.Fly ? angler.LetRun : 0;
+            var on = Vector3.Lerp(knob.position, knob.parent.position - rod.right * 0.075f, off);
             made.Wrist = on + rod.rotation * target.Wrist;
-            for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 14 * angler.LetRun;
+            for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 14 * off;
             Turn(made, on, rod.right, -1, 150, angler.Way == Tackle.Fly ? null : Quaternion.Euler(0, eye.eulerAngles.y, 0) * winds); // the round knob rolls between the pads: the wrist stays in line with the forearm all the way round
         }
         else if (job == Job.Butt) { Place(target, rod, made); Turn(made, rod.position, rod.forward, -1); }
@@ -974,11 +975,12 @@ public class Hands : MonoBehaviour
         else if (camper && (camper.Held[0] != null || camper.Held[1] != null)) pose.Elbow = HandShape.Above(camper.ground.SampleHeight(pose.Elbow) + camper.ground.transform.position.y + 0.08f, shoulder, pose.Wrist, pose.Elbow); // picking things up: the sleeve was cut in two by the ground
         // However the arm had to come, no wrist bends further than this: the elbow gives, and the shoulder, which nobody sees, goes with it.
         Vector3 straight = pose.Rotation * Vector3.back, lower = pose.Elbow - pose.Wrist;
-        float bends = side > 0 && placed ? 47 : Bends - 3 * load + 10 * Works(53); // the rod pointed down in the resting hand: nothing pulls at the wrist
+        float bends = side > 0 && placed ? 47 : Mathf.Lerp(Bends, 45, brace) - 3 * load + 10 * Works(53); // the rod pointed down in the resting hand: nothing pulls at the wrist
         if (Vector3.Angle(straight, lower) > bends)
         {
-            var upper = (pose.Shoulder - pose.Elbow).normalized * HandShape.UpperArm;
+            var upper = pose.Shoulder - pose.Elbow;
             pose.Elbow = pose.Wrist + Vector3.RotateTowards(straight, lower.normalized, bends * Mathf.Deg2Rad, 0) * HandShape.Forearm;
+            upper = Vector3.Slerp(upper.normalized, (body - pose.Elbow).normalized, brace) * HandShape.UpperArm; // in a fight the upper arm still hangs from the body: it went up with the elbow, the shoulder at the height of the eyes
             pose.Shoulder = pose.Elbow + upper;
         }
         // No elbow goes round faster than a person's: held off the lake bed it changed sides in one frame, 12 cm (Logs/hands/374).

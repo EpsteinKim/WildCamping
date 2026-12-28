@@ -10,10 +10,10 @@ LONG = {'taimen': ((0, .045, .0706, .088, .108, .14, .205, .40, 1), (0, .057, .0
         'carp': ((0, .07, .222, .42, 1), (0, .079, .251, .438, 1)),
         'lenok': ((0, .040, .0745, .20, .34, 1), (0, .047, .0865, .231, .352, 1))}
 
-def slit(o, height, inside, axis, throat, bulge, rect, rings, near=.0006):
+def slit(o, height, inside, axis, throat, bulge, rect, rings, near=.0006, crease=False):
     """height(points) is 0 on the line, above 0 on one side; its slope along axis is 1. inside(points): where the cut may run. Each lip goes in by rings (0 lip, 1 throat)
     towards throat(points), pushed apart by bulge(side, points, ring). rect: its place in the picture (u, v, width, height; v 0 at the lip).
-    Returns for every point: height, side (1, -1 on lips and lining, else 0), ring. None if the line does not cross the skin in one piece."""
+    crease: the lining begins with points of its own on the lip, so that the skin's shading does not turn inwards there. Returns for every point: height, side (1, -1 on lips and lining, else 0), ring. None if the line does not cross the skin in one piece."""
     bm = bmesh.new(); bm.from_mesh(o.data); uv = bm.loops.layers.uv.active; H, S, R = (bm.verts.layers.float.new(n) for n in ('slit_h', 'slit_s', 'slit_r'))
     left, main = set(bm.verts), []
     while left:  # the skin is the largest piece; eyes, fins and barbels are left alone
@@ -70,7 +70,8 @@ def slit(o, height, inside, axis, throat, bulge, rect, rings, near=.0006):
     for v in shared: v[R] = 1
     for s, lip in chain.items():
         for v in lip[1:-1]: v[S] = s
-        rows = [lip]
+        rows = [[bm.verts.new(v.co) for v in lip] if crease else lip]
+        if crease: [v.__setitem__(S, s) for v in rows[0][1:-1]]
         for r in rings: q = P * (1 - r) + T * r; q = q + bulge(s, q, r); row = [bm.verts.new(k) for k in q]; rows.append(row); [(v.__setitem__(S, s), v.__setitem__(R, r)) for v in row]
         rows.append(shared); level = (0, *rings, 1); e = bm.edges.get((lip[0], lip[1])); back = next(k for k in e.link_loops).vert == lip[0]  # the lining goes on from the skin, folded inwards
         for k in range(len(rows) - 1):

@@ -407,7 +407,7 @@ public static class BodyBuilder
         string path = FishArt + name + ".asset";
         mesh.name = name;
         var asset = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-        if (asset) { EditorUtility.CopySerialized(mesh, asset); asset.name = name; asset.UploadMeshData(false); return asset; } // without the upload the old triangles stay on the card for the rest of the run: a roasting catfish burst into sheets
+        if (asset) { EditorUtility.CopySerialized(mesh, asset); asset.name = name; asset.UploadMeshData(false); EditorUtility.SetDirty(asset); AssetDatabase.SaveAssetIfDirty(asset); return asset; } // without the upload the old triangles stay on the card for the rest of the run: a roasting catfish burst into sheets
         AssetDatabase.CreateAsset(mesh, path);
         return mesh;
     }

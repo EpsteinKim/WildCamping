@@ -82,7 +82,8 @@ float Film(float wet, float3 n, float3 eye, inout float smoothness)
         // Water mirrors half of what HDRP takes for granted (2 % against 4 %), and low over the ground stand woods and mountains, not the sky.
         float3 v = eye / away;
         float up = 2 * dot(n, v) * n.y - v.y;
-        share = lerp(1, lerp(0.25, 0.75, smoothstep(-0.05, 0.3, up)), wet);
+        // And far off every stone is turned another way and stands before the next: a scree gave back more sky than the mist before it, lilac, 2.6 times as bright as the meadow.
+        share = lerp(1, lerp(0.25, 0.75, smoothstep(-0.05, 0.3, up)) * lerp(1, 0.2, smoothstep(5, 28, away)), wet);
     }
     return share;
 }

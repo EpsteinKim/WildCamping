@@ -470,7 +470,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     groundGlow *= 1 + 0.35 * sward * _Overcast; // blades catch the light of a grey sky from all sides: beside them the trodden strip along a trail lay there as a flat dark green
     surface.ao = lerp(k.mask.g * lerp(0.45, 1, open), 1, 0.6 * turf) * // without the sun the ground between the tufts was a black hole: they shade it already on the screen
          lerp(1, FloorShare(), saturate(w[1])) * lerp(1, SkyShare(), max(far, crag)) / moonlit; // under the firs, where needles lie
-    surface.albedo *= 1 - 0.3 * rain * saturate(w[3]) * saturate((p.y - 6) / 20); // broken stone is rougher than pebbles and drinks more
+    surface.albedo *= 1 - rain * saturate(0.42 * w[3] + 0.4 * rock * (1 - cover)) * saturate((p.y - 6) / 20); // broken stone is rougher than pebbles and drinks more, and so do the slabs over it: they were the palest thing in the rain
     // By day stones lie in what the sunlit ground round them throws back (none in the rain), which HDRP does not reckon, and the gaps between them are dark in the colour already: a wall's shade was a black hole in its scree.
     float shaded = (1 - saturate(w[0] + w[1])) * (1 - under) * (1 - far) * ByDay(), stone = shaded * smoothstep(0.1, 0.3, _SunWay.y); // nor does a sun that has left the ground: in the evening shade scree stood white as at noon
     surface.ao = lerp(surface.ao, 1, 0.8 * shaded * lerp(saturate((p.y - 6) / 20), 0.65, rain)); groundGlow *= lerp(1, float3(1.6, 1.5, 1.4), stone * (1 - rain)); // with all their shade in the rain, pebbles had rims of ink

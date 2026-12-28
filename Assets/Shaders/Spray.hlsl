@@ -2,9 +2,10 @@
 #define WILDCAMPING_SPRAY
 
 // Rock and gravel that never dry: nearly black, with a skin of water on them.
+float Drenched(float wet, float low) { return saturate(wet * 1.6 - 0.35 + (low - 0.5) * 0.7 * (1 - abs(wet * 2 - 1))); }
 void Drench(float wet, float low, inout SurfaceData s)
 {
-    wet = saturate(wet * 1.6 - 0.35 + (low - 0.5) * 0.7 * (1 - abs(wet * 2 - 1)));
+    wet = Drenched(wet, low);
     s.baseColor *= lerp(1, 0.42, wet);
     s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.84, wet);
 }

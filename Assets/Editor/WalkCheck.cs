@@ -860,6 +860,19 @@ public static partial class WalkCheck
         Close();
     }
 
+    /// The word of the new rod, still waiting when a throw begins: unsaid, and the Q in it told later, once. No pictures. Tools/unity.sh WalkCheck.RodWord "WALKED".
+    public static void RodWord()
+    {
+        Begin(9); foreach (var key in new[] { "cast", "cast lure", "float", "hooked", "release", "notebook", "walk", "bait", "woke", "fed", "look round", "run", "map" }) Hint.First(key); Keep("rod", "slept", "bait");
+        Hint.Explain("시험: 앞의 말이 오래 서 있어서 뒤의 말이 기다린다. 앞의 말이 오래 서 있어서 뒤의 말이 기다린다");
+        var rods = player.GetComponent<Rods>(); var rest = rods.resting[2]; Stand(rest.transform.position + Vector3.right * 1.3f, rest.transform.position); rods.Use(rest.GetComponent<CampSpot>());
+        Must(Until(() => Hint.Told("rods"), 5), "the word waits its turn"); Until(() => angler.Idle, 5);
+        var (stand, lands) = guide.Posts[0]; Stand(stand, lands); angler.Hold = true; Play(0.3f); Must(!Hint.Told("rods"), "a throw begins: unsaid and owed");
+        angler.Hold = false; Play(6); Must(!Hint.Told("rods"), "not while the line is out");
+        angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 60); angler.Reel = false; Must(Until(() => line.Contains("등에 메고"), 60), $"told at a quiet moment: \"{line}\"");
+        Play(20); Must(Hint.Told("rods") && !line.Contains("등에 메고"), "and only once"); Close();
+    }
+
     /// The float every tenth of a second from the bite on, and when "지금!" comes; how it goes with other fish in numbers. Tools/unity.sh WalkCheck.FloatNow "WALKED".
     public static void FloatNow()
     {

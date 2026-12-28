@@ -17,7 +17,16 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float grain = surfaceData.baseColor.g;
     if (pole) surfaceData.baseColor *= float3(2.4, 2.7, 3.2); // sun and frost have silvered it: brown, it was lost by day before brown rock
     // Red and white rings from its top down, as on every marked way over bare rock, worn to the wood in places: grey on grey nobody found the next one. Blue: how far under the top, in units of two metres.
-    if (pole && input.color.b < 0.33) surfaceData.baseColor = lerp(surfaceData.baseColor, frac(input.color.b * 2 / 0.44) < 0.5 ? float3(0.36, 0.035, 0.022) : float3(0.52, 0.5, 0.46), 0.92 * smoothstep(0.02, 0.07, grain));
+    if (pole && input.color.b < 0.33 && input.color.g < 0.1) surfaceData.baseColor = lerp(surfaceData.baseColor, frac(input.color.b * 2 / 0.44) < 0.5 ? float3(0.36, 0.035, 0.022) : float3(0.52, 0.5, 0.46), 0.92 * smoothstep(0.02, 0.07, grain));
+    if (pole && abs(input.color.g - 0.3) < 0.1) // the rag, faded by years of sun
+    {
+        // The sun shines through it: the side turned away from it has most of its light too. And towards evening it is paler, or one looked for it.
+        float3 cloth = normalize(input.tangentToWorld[2]);
+        float toSun = dot(cloth, _SunWay.xyz);
+        surfaceData.normalWS = toSun < 0 ? -cloth : cloth;
+        surfaceData.baseColor = float3(0.36, 0.06, 0.042) * (0.75 + 2 * grain) * (toSun < 0 ? 0.75 : 1) * lerp(1, 1.9, smoothstep(0.4, 0.15, _SunWay.y));
+        surfaceData.perceptualSmoothness = 0.08;
+    }
     UNITY_BRANCH if (pole && input.color.g > 0.5)
     {
         float worn = smoothstep(0.03, 0.16, grain); // the wood's dark cracks are its scratches

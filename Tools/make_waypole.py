@@ -1,5 +1,5 @@
-"""Blender: the poles wedged into the cairns on the way to the tarn (Places/waypole_0..3.fbx), each with a band of old reflecting tape near its top. One material, the camp's weathered pole (Camp/pole_d, pole_n).
-Vertex colour: r how bright the wood is, g 1 on the band, b how far under the top in units of 2 m, for its painted rings (Wet.hlsl). The ground is at z 0; 0.4 m stand in it.
+"""Blender: the poles wedged into the cairns on the way to the tarn (Places/waypole_0..3.fbx), each with a band of old reflecting tape near its top and a rag of faded red cloth under it. One material, the camp's weathered pole (Camp/pole_d, pole_n).
+Vertex colour: r how bright the wood is, g 1 on the band, 0.3 on the rag, b how far under the top in units of 2 m, for its painted rings (Wet.hlsl). The ground is at z 0; 0.4 m stand in it.
 Tools/blender.sh --factory-startup -b -P Tools/make_waypole.py -- Assets/Art/Places [look <folder>]"""
 import sys, os, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'camp'))
@@ -17,7 +17,20 @@ def ring(rows, uv):
         for k in range(SIDES):
             j = (k + 1) % SIDES; F.append((i * SIDES + k, (i + 1) * SIDES + k, (i + 1) * SIDES + j, i * SIDES + j)); U += [(uv + a / SIDES * .4, uv + b * .03) for a, b in ((k, i), (k, i + 1), (k + 1, i + 1), (k + 1, i))]
     return mesh('band', V, F, U, ['pole'])
-for n, (high, thick, bow, tone) in enumerate(((1.72, .033, .04, .95), (1.6, .036, -.025, .85), (1.8, .031, .055, 1.05), (1.66, .034, -.05, .9))):
+def rag(n, high, at, across, down):
+    """Tied by one side, it hangs away along x in folds, its far edge torn. Both faces, for the material shows one."""
+    own = np.random.default_rng(90 + n); torn = own.uniform(.93, 1.03, 15); beat = own.uniform(0, TAU, 2); V, F, U = [], [], []
+    for j in range(down + 1):
+        for i in range(across + 1):
+            u, w = i / across, j / down; far = u * float(np.interp(w * 14, range(15), torn)); tied = 1 - .75 * math.exp(-far * 7)   # drawn together by the knot
+            V.append((at[0] + .025 + .46 * far, at[1] + tied * (.055 * math.sin(far * 9 + beat[0] + w * 1.5) + .02 * math.sin(far * 17 + beat[1] - w * 4)), at[2] - .1 - (w - .3) * .42 * tied - .3 * far ** 1.6))
+    k = len(V); V += [(x, y + .0015, z) for x, y, z in V]
+    for j in range(down):
+        for i in range(across):
+            q = [j * (across + 1) + i, j * (across + 1) + i + 1, (j + 1) * (across + 1) + i + 1, (j + 1) * (across + 1) + i]; t = [(a / across * .3, b / down * .3) for a, b in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
+            F += [q[::-1], [k + a for a in q]]; U += t[::-1] + t
+    return mesh('rag', V, F, U, ['pole'])
+for n, (high, thick, bow, tone) in enumerate(((2.2, .033, .04, .95), (2.08, .036, -.025, .85), (2.3, .031, .055, 1.05), (2.14, .034, -.05, .9))):
     rng = np.random.default_rng(60 + n)
     line = [(bow * math.sin((z + .4) / (high + .4) * math.pi) + rng.normal(0, .003), rng.normal(0, .004), z) for z in np.linspace(-.4, high, 9)]
     pole = branch(line, thick, thick * .8, 60 + n, SIDES, 0, end=None, tile=.75)[0]
@@ -34,8 +47,9 @@ for n, (high, thick, bow, tone) in enumerate(((1.72, .033, .04, .95), (1.6, .036
     band[:, :, 2] += .004 * np.sin(a + cut[1]); band = np.concatenate([(rows[i:i + 1] - mid[:1]) + mid[:1], band, (rows[i + 6:i + 7] - mid[-1:]) + mid[-1:]])   # wound on not quite level, between two knots; its edges lie on the wood
     print('BAND', n, round(float(np.ptp(band[:, :, 2].mean(1))) * 100, 1), 'cm', flush=True)
     lods = []
-    for count, some in ((900, range(9)), (260, (0, 1, 7, 8)), (70, (1, 7))):
-        lods.append(join('p', [toned(thinned(pole, 'p', count), tone, 0, high), toned(ring([band[k].tolist() for k in some], .3), 1, 1, high)]))
+    knot = rows[np.argmin(abs(rows[:, :, 2].mean(1) - high + .2))].mean(0)
+    for count, some, across, down in ((900, range(9), 14, 9), (260, (0, 1, 7, 8), 7, 4), (70, (1, 7), 3, 2)):
+        lods.append(join('p', [toned(thinned(pole, 'p', count), tone, 0, high), toned(ring([band[k].tolist() for k in some], .3), 1, 1, high), toned(rag(n, high, knot, across, down), 1, .3, high)]))
     bpy.data.objects.remove(pole); export(f'waypole_{n}', lods, colors_type='LINEAR')
 if 'look' in args:
     m = material('pole'); m.use_nodes = True; nt = m.node_tree; p = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED'); p.inputs['Roughness'].default_value = .85
@@ -46,5 +60,5 @@ if 'look' in args:
     sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); sun.data.energy = 3; sun.rotation_euler = (.9, .2, .6); scene.collection.objects.link(sun)
     for i, o in enumerate(shown): o.location.x = i * .32
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); scene.collection.objects.link(cam); scene.camera = cam; cam.data.lens = 50; scene.render.engine = 'CYCLES'; scene.cycles.samples = 24; scene.render.resolution_x, scene.render.resolution_y = 900, 900; scene.view_settings.view_transform = 'Standard'
-    for i, (at, to) in enumerate((((.48, -2.9, .9), (.48, 0, .62)), ((.4, -.9, 1.5), (.48, 0, 1.3)))):
+    for i, (at, to) in enumerate((((.6, -3.9, 1.3), (.6, 0, 1)), ((.4, -1.4, 2), (.6, 0, 1.8)))):
         cam.location = at; cam.rotation_euler = (Vector(to) - Vector(at)).to_track_quat('-Z', 'Y').to_euler(); scene.render.filepath = f'{args[args.index("look") + 1]}/w{i}.png'; bpy.ops.render.render(write_still=True)

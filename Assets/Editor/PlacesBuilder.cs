@@ -993,11 +993,13 @@ public static class PlacesBuilder
         skin.SetFloat("_Thickness", 0.05f); // Wet.hlsl knows it by this
         skin.shader = Shader.Find("WildCamping/Wet");
         skin.EnableKeyword("_TWIGS"); // the vertex colours
+        // Its rag hangs across the way: from the cairn before one sees it broadside.
+        float Across(int i) { var on = cairns[Mathf.Max(1, i)] - cairns[Mathf.Max(1, i) - 1]; return Mathf.Atan2(on.x, on.y) * Mathf.Rad2Deg + (i % 2 == 0 ? 15 : -20); }
         return cairns.Select((c, i) =>
         {
             var pole = Model($"waypole_{i % 4}", (_, _) => skin);
             float turn = R(0, 360);
-            pole.transform.SetPositionAndRotation(On(c + new Vector2(Mathf.Sin(turn * Mathf.Deg2Rad), Mathf.Cos(turn * Mathf.Deg2Rad)) * 0.2f, 0), Quaternion.Euler(0, turn, 0) * Quaternion.Euler(R(2, 9), 0, R(-4, 4)) * Quaternion.Euler(0, R(0, 360), 0));
+            pole.transform.SetPositionAndRotation(On(c + new Vector2(Mathf.Sin(turn * Mathf.Deg2Rad), Mathf.Cos(turn * Mathf.Deg2Rad)) * 0.2f, 0), Quaternion.Euler(0, turn, 0) * Quaternion.Euler(R(2, 9), 0, R(-4, 4)) * Quaternion.Euler(0, Across(i) - turn, 0));
             return pole;
         }).ToList();
     }
@@ -1462,7 +1464,7 @@ public static class PlacesBuilder
                     float half = 0.08f + 0.6f * Mathf.PerlinNoise(p.x / 4.7f + 11, p.y / 4.7f + 47); // twice as wide in one place as in another
                     // Widest where it leaves the fire: there one has to see it. And where people stand to fish.
                     if (name == "cut") half = 0.15f; else half = Mathf.Max(half, name.EndsWith("stand") ? Mathf.Lerp(1.1f, 0.3f, i / 5f) : Mathf.Lerp(0.6f, 0.2f, i / 25f));
-                    if (name == "tarn") half = Mathf.Max(half, 0.28f);
+                    if (name == "tarn") half = 0.24f + 0.1f * Mathf.PerlinNoise(p.x / 4.7f + 11, p.y / 4.7f + 47); // one even band: frayed and winding it was lost among the stones
                     else if (Stony(p) > 0.5f) half = Mathf.Max(half, 0.35f + 0.35f * Mathf.PerlinNoise(p.x / 3.1f + 5, p.y / 3.1f + 5)); // stones show it less than grass does
                     float here = Mathf.Clamp01((name.EndsWith("stand") && name != "lake stand" ? i : Mathf.Min(i, way.Count - 1 - i)) / 3f); // begins and ends in the grass, not with a cut; but from where one fishes it runs into the path, or a green patch lay between
                     for (int a = 0; a < across; a++)

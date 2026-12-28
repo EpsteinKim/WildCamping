@@ -25,6 +25,8 @@ public static class TarnBuilder
     static float Soft(float from, float to, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, x));
     static float Noise(Vector2 p, float wide, float seed) => Mathf.PerlinNoise((p.x - Land.North.x) / wide + seed + 100, (p.y - Land.North.y) / wide + seed + 100);
 
+    static Vector2[] line; // the path
+
     /// The path with its heights.
     public static Vector3[] Steps()
     {
@@ -49,6 +51,7 @@ public static class TarnBuilder
         ground = terrain;
         rng = new System.Random(41);
         var steps = Steps();
+        line = steps.Select(s => new Vector2(s.x, s.z)).ToArray();
         TarnRock.Peaks(ground.terrainData, steps);
         WallBuilder.ground = ground;
         var slabs = Cut(steps);
@@ -61,30 +64,8 @@ public static class TarnBuilder
         var water = Water(root);
         MirrorBuilder.Reflect(water, 140, ground);
         Stones(root, steps, slabs);
-        // A cairn where it leaves the climb, and one on the outer side of every turn: from one leg the next is out of sight.
         var flat = steps.Select(s => new Vector2(s.x, s.z)).ToList();
-        var turns = new List<Vector2> { flat[2] + Vector2.Perpendicular((flat[3] - flat[1]).normalized) * 1.25f };
-        foreach (int i in Enumerable.Range(4, flat.Count - 8).OrderByDescending(i => Vector2.Angle(flat[i] - flat[i - 4], flat[i + 4] - flat[i])).TakeWhile(i => Vector2.Angle(flat[i] - flat[i - 4], flat[i + 4] - flat[i]) > 45))
-            if (turns.All(t => (t - flat[i]).magnitude > 12)) turns.Add(flat[i] + (flat[i] - (flat[i - 4] + flat[i + 4]) / 2).normalized * 1.25f);
-        // By lamp alone nothing of the line is seen: from beside each cairn the next one shows, 20 m on at most. They stand where the ground lies level with the path and is free.
-        Physics.SyncTransforms();
-        int Along(Vector2 c) => Enumerable.Range(0, flat.Count).OrderBy(i => (flat[i] - c).sqrMagnitude).First();
-        float Bad(Vector2 c, Vector2 p) => Mathf.Abs(Y(c.x, c.y) - Y(p.x, p.y)) + (Physics.OverlapSphere(On(c, 0.5f), 0.4f).Any(h => h is not TerrainCollider) ? 9 : 0);
-        void Fill(Vector2 a, Vector2 b)
-        {
-            int i = Along(a), k = Along(b), m = (i + k) / 2;
-            float far = Enumerable.Range(i, k - i).Sum(n => (flat[n + 1] - flat[n]).magnitude);
-            if (far < 8 || far < 20 && !Physics.Linecast(On(flat[i], 1.65f), On(b, 0.9f))) return;
-            var off = Vector2.Perpendicular((flat[m + 1] - flat[m - 1]).normalized) * 1.25f;
-            var c = Bad(flat[m] + off, flat[m]) < Bad(flat[m] - off, flat[m]) ? flat[m] + off : flat[m] - off;
-            turns.Add(c);
-            Fill(a, c);
-            Fill(c, b);
-        }
-        turns = turns.OrderBy(Along).ToList();
-        foreach (var (a, b) in turns.Zip(turns.Skip(1).Append(flat[^5]), (a, b) => (a, b)).ToArray()) Fill(a, b);
-        turns = turns.OrderBy(Along).ToList();
-        Debug.Log($"TARN {turns.Count} cairns, {turns.Zip(turns.Skip(1), (a, b) => Physics.Linecast(On(flat[Along(a)], 1.65f), On(b, 0.9f)) ? 1 : 0).Sum()} not seen from the one before, widest gap {turns.Zip(turns.Skip(1), (a, b) => (a - b).magnitude).Max():0} m");
+        var turns = Marks(flat);
         PlacesBuilder.Track(ground, "tarn", flat, turns);
         Chips(root, flat);
         var leaves = (flat[3] - flat[1]).normalized;
@@ -553,6 +534,76 @@ public static class TarnBuilder
 
     // ---------------------------------------------------------------- what lies about
 
+    /// Where the cairns stand: each is seen from the one before it, and from as many of the steps between as can be, before the sky, the far valley or snow. Before gravel and rock of its own colour nobody found the next one.
+    static List<Vector2> Marks(List<Vector2> flat)
+    {
+        const float Each = 4; // what one more cairn costs, in metres walked without seeing the next
+        var shut = Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None).Where(c => !c.enabled).ToArray(); // solid only under a climber's hand, but seen by everyone
+        foreach (var c in shut) c.enabled = true;
+        Physics.SyncTransforms();
+        var data = ground.terrainData;
+        var paint = data.GetAlphamaps(0, 0, data.alphamapWidth, data.alphamapHeight);
+        var run = new float[flat.Count];
+        for (int i = 1; i < run.Length; i++) run[i] = run[i - 1] + (flat[i] - flat[i - 1]).magnitude;
+        // How well a thing shows before what lies behind it, 0 to 1.
+        float Behind(Vector3 eye, Vector3 top)
+        {
+            var way = (top - eye).normalized;
+            if (!Physics.Raycast(top + way * 0.8f, way, out var hit, 1500, ~0, QueryTriggerInteraction.Ignore)) return 1;
+            float far = 0.8f * Soft(60, 500, hit.distance);
+            if (hit.collider is not TerrainCollider) return far;
+            float share = paint[Mathf.Clamp((int)((hit.point.z / Landscape.Size + 0.5f) * paint.GetLength(0)), 0, paint.GetLength(0) - 1), Mathf.Clamp((int)((hit.point.x / Landscape.Size + 0.5f) * paint.GetLength(1)), 0, paint.GetLength(1) - 1), Snow];
+            return Mathf.Max(far, 0.9f * Soft(0.4f, 0.7f, share) * Soft(0.6f, 0.75f, hit.normal.y));
+        }
+        // From a step of the way: 0 hidden, 1 at its best.
+        float Shows(int from, Vector2 c)
+        {
+            var eye = On(flat[from], 1.65f);
+            if (Physics.Linecast(eye, On(c, 0.7f), ~0, QueryTriggerInteraction.Ignore)) return 0;
+            float aside = Vector2.Angle(flat[Mathf.Min(from + 5, flat.Count - 1)] - flat[from], c - flat[from]);
+            return (0.25f + 0.75f * (0.4f * Behind(eye, On(c, 1)) + 0.6f * Behind(eye, On(c, 1.9f)))) * Mathf.Lerp(1, 0.4f, Soft(20, 45, aside));
+        }
+        var spots = new List<(int at, Vector2 c)> { (2, flat[2] + Vector2.Perpendicular((flat[3] - flat[1]).normalized) * 1.5f) }; // where it leaves the climb
+        for (int i = 4; i < flat.Count - 4; i++)
+            foreach (float off in new[] { -3, -2.2f, -1.5f, 1.5f, 2.2f, 3 })
+            {
+                var c = flat[i] + Vector2.Perpendicular((flat[i + 1] - flat[i - 1]).normalized) * off;
+                if (Mathf.Abs(Y(c.x, c.y) - Y(flat[i].x, flat[i].y)) < 0.9f && Steep(c) < 38 && Tarn.Out(c) > 1 && (c - Camp).magnitude > 6 && flat.All(p => (p - c).magnitude > 1.45f)
+                    && !Physics.OverlapSphere(On(c, 0.8f), 0.7f).Any(h => h is not TerrainCollider)) spots.Add((i, c));
+            }
+        var (cost, before) = (new float[spots.Count], new int[spots.Count]);
+        for (int k = 1; k < spots.Count; k++)
+        {
+            cost[k] = float.MaxValue;
+            var seen = new Dictionary<int, float>();
+            for (int j = k - 1; j >= 0 && run[spots[k].at] - run[spots[j].at] < 40; j--)
+            {
+                float gap = run[spots[k].at] - run[spots[j].at];
+                if (gap < 7 || cost[j] == float.MaxValue) continue;
+                float sum = Each + 4 * Mathf.Max(0, gap - 17); // the rag is no larger than a hand from there, and by lamp one sees 20 m
+                for (int n = spots[j].at; n < spots[k].at && run[spots[k].at] - run[n] > 5; n++)
+                {
+                    if (!seen.TryGetValue(n, out float shows)) seen[n] = shows = Shows(n, spots[k].c);
+                    sum += (1 - shows) * (run[n + 1] - run[n]) + (n == spots[j].at ? 12 * (1 - shows) : 0); // one stops at a cairn and looks for the next
+                }
+                if (cost[j] + sum < cost[k]) (cost[k], before[k]) = (cost[j] + sum, j);
+            }
+        }
+        int last = Enumerable.Range(1, spots.Count - 1).Where(k => run[^1] - run[spots[k].at] < 22 && cost[k] < float.MaxValue).OrderBy(k => cost[k]).First();
+        var way_ = new List<int> { last };
+        while (way_[0] != 0) way_.Insert(0, before[way_[0]]);
+        var log = new System.Text.StringBuilder();
+        for (int n = 1; n < way_.Count; n++)
+        {
+            var (at, c) = (spots[way_[n - 1]].at, spots[way_[n]].c);
+            Vector3 to = On(c, 1) - On(flat[at], 1.65f);
+            log.Append(System.FormattableString.Invariant($"\nMARK {n} {flat[at].x:0.0} {flat[at].y:0.0} heading {Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg:0} pitch {-Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg:0} far {to.magnitude:0} shows {Shows(at, c):0.00} at {run[at]:0} m"));
+        }
+        Debug.Log($"TARN {way_.Count} cairns, {Enumerable.Range(1, way_.Count - 1).Count(n => Shows(spots[way_[n - 1]].at, spots[way_[n]].c) == 0)} not seen from the one before{log}");
+        foreach (var c in shut) c.enabled = false;
+        return way_.Select(k => spots[k].c).ToList();
+    }
+
     /// What feet and frost pushed off the path lies loose along both its sides, thickest at the rim: painted stones alone were a paved yard, and the way in it was not seen.
     static void Chips(Transform root, List<Vector2> way)
     {
@@ -572,7 +623,7 @@ public static class TarnBuilder
                 var p = way[i - 1] + along * Any(0, 1) + new Vector2(along.y, -along.x).normalized * (dice.Next(2) == 0 ? off : -off);
                 var up = data.GetInterpolatedNormal((p.x - ground.transform.position.x) / data.size.x, (p.y - ground.transform.position.z) / data.size.z);
                 var turn = Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(Any(-14, 14), Any(0, 360), Any(-14, 14));
-                if (Tarn.Out(p) < 1 || up.y < 0.72f || way.Any(w => (w - p).magnitude < 0.45f)) continue;
+                if (Tarn.Out(p) < 1 || up.y < 0.72f || way.Zip(way.Skip(1), (a, b) => (p - a - (b - a) * Mathf.Clamp01(Vector2.Dot(p - a, b - a) / Mathf.Max(0.01f, (b - a).sqrMagnitude))).magnitude).Min() < 0.45f) continue;
                 put.Add(((int)(gone / 24), dice.Next(4), Matrix4x4.TRS(On(p, 0.18f * size), turn, Vector3.one * size)));
             }
             gone += along.magnitude;
@@ -595,7 +646,8 @@ public static class TarnBuilder
 
     static GameObject Stone(Transform root, Vector2 at, float size, float sink, int kind = -1)
     {
-        size = Mathf.Min(size, 1.5f); // the scans are three metres long: four times as large they were lumps of clay
+        // The scans are three metres long: four times as large they were lumps of clay. And nothing large lies by the path: it hid the way on.
+        size = Mathf.Min(size, 1.5f, 0.12f + 0.12f * line.Min(p => (p - at).magnitude));
         var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"{World}rock_{(kind < 0 ? rng.Next(13) : kind)}_look.prefab"), root);
         var data = ground.terrainData;
         var up = data.GetInterpolatedNormal((at.x - ground.transform.position.x) / data.size.x, (at.y - ground.transform.position.z) / data.size.z);
@@ -705,7 +757,7 @@ public static class TarnBuilder
         var outcrops = WallBuilder.Outcrops(root, spots, q =>
         {
             var p = new Vector2(q.x, q.z);
-            return Tarn.Out(p) > 2 && Tongue(p) < 0.3f && !Fixed(steps, p) && steps.All(s => (new Vector2(s.x, s.z) - p).magnitude > Half + 1.2f || Mathf.Abs(s.y + 1 - q.y) > 5) && (p - Camp).magnitude > 8 && slabs.All(s => Off(q, s));
+            return Tarn.Out(p) > 2 && Tongue(p) < 0.3f && !Fixed(steps, p) && steps.All(s => (new Vector2(s.x, s.z) - p).magnitude > Half + 5 || Mathf.Abs(s.y + 1 - q.y) > 5) && (p - Camp).magnitude > 8 && slabs.All(s => Off(q, s));
         }).ToLookup(Astray);
         foreach (var o in outcrops[true]) Object.DestroyImmediate(o.GetComponentInParent<LODGroup>().gameObject);
         rocks.AddRange(outcrops[false]);
@@ -725,26 +777,6 @@ public static class TarnBuilder
             BoatBuilder.Lods(tree, 0.3f, 0.12f, 0.008f);
             trees++;
         }
-        // Small piles where the path turns, for the way back in mist, and a taller one where it leaves the climb.
-        void Pile(Vector2 at, int high, float size)
-        {
-            float up = 0;
-            for (int k = 0; k < high; k++)
-            {
-                float wide = size * (1 - 0.7f * k / high);
-                var s = Stone(root, at, wide, 0, 6 + rng.Next(7));
-                s.transform.SetPositionAndRotation(On(at, up), Quaternion.Euler(R(-5, 5), R(0, 360), R(-5, 5)));
-                up += wide * 0.62f;
-                foreach (var c in s.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
-            }
-        }
-        for (int i = 1; i < Tarn.Way.Length - 1; i++)
-        {
-            Vector2 a = (Tarn.Way[i] - Tarn.Way[i - 1]).normalized, b = (Tarn.Way[i + 1] - Tarn.Way[i]).normalized;
-            if (Vector2.Dot(a, b) < 0.75f || i % 5 == 0) Pile(Tarn.Way[i] + (a - b).normalized * (Half - 0.1f), 4, 0.27f);
-        }
-        var leaves = (Tarn.Way[1] - Tarn.Way[0]).normalized;
-        Pile(Tarn.Way[0] + leaves * 5 + new Vector2(-leaves.y, leaves.x) * 1.5f, 7, 0.42f);
         // What the frost broke out lies half sunk in the humps beside the path: bare, they were as smooth as dough.
         int strewn = 0;
         foreach (var s in steps)

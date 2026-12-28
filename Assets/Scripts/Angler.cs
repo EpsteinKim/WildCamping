@@ -606,18 +606,24 @@ public partial class Angler : MonoBehaviour
         var fishAt = eye.InverseTransformPoint(Sim.HookPosition);
         float ahead = strikeSide * Mathf.Sin((fought + 1) * Mathf.PI / 5), offTo = 0.25f * Mathf.Abs(fishAt.z);
         float leanTo = fishAt.x < -offTo ? 1 : fishAt.x > offTo ? -1 : ahead / Mathf.Sqrt(ahead * ahead + 0.08f) * Mathf.Sqrt(1.08f);
-        leanSide = Mathf.MoveTowards(leanSide, Sim.Fish == FishState.Hooked ? leanTo : strikeSide, dt / 0.8f);
+        // The float rod comes to its best pose, upright on the far side of the fish, as the fight goes on with the fish ahead as well: on the side
+        // away from where the fish last went, out of a dead zone of 8 degrees so that it never swings to and fro over a fish in the middle.
+        float azNow = fishAt.z > 0.5f ? Mathf.Atan2(fishAt.x, fishAt.z) * Mathf.Rad2Deg : 0;
+        if (Sim.Fish != FishState.Hooked) lastSide = -strikeSide; else if (Mathf.Abs(azNow) > 8) lastSide = Mathf.Sign(azNow);
+        bool settles = Way == Tackle.Float && Sim.Fish == FishState.Hooked && fought > 1.2f;
+        if (settles) leanTo = -lastSide;
+        leanSide = Mathf.MoveTowards(leanSide, Sim.Fish == FishState.Hooked ? leanTo : strikeSide, dt / (settles ? 1.5f : 0.8f));
         // The float and spinning rods are carried over to their side till the butt is some 55 degrees off the way to the fish, less under a light
         // pull, which does not bend the tip back into the view; never further over than the view holds.
         // A fish off to a side gets the whole 55 degrees: with less the rod stood upright in the middle of the view and the bend toward the
         // line, off to the side, was small (right-float-eye, right-lure-eye).
-        float fishAz = fishAt.z > 0.5f ? Mathf.Atan2(fishAt.x, fishAt.z) * Mathf.Rad2Deg : 0;
+        float fishAz = settles && Mathf.Abs(azNow) < 27 ? lastSide * 27 : azNow; // ahead, it stands as for a fish 27 degrees off, the side it chose
         pulled = Mathf.MoveTowards(pulled, Sim.Fish == FishState.Hooked ? Mathf.Clamp01((Sim.Tension - 1.5f) / 3.5f) : 0, dt / 0.6f);
         // The float rod with the fish to a side stands nearly upright on the far side of the fish, its arch over the sky opening towards it,
         // the best bow from the eye (over-float-eye-b, fish to the left, rod upright on the right). With the fish to the right the same pose
         // mirrored: the hand over to the left, so that the rod turned 28 degrees left stands upright there as it does on the right. Led across to the left instead, the rod lay along the view.
-        sideRight = Mathf.MoveTowards(sideRight, Way == Tackle.Float ? Mathf.Clamp01(fishAz / 30) : 0, dt / 0.8f);
-        sideOn = Mathf.MoveTowards(sideOn, Way == Tackle.Float ? Mathf.Clamp01(Mathf.Abs(fishAz) / 30) : 0, dt / 0.8f);
+        sideRight = Mathf.MoveTowards(sideRight, Way == Tackle.Float ? Mathf.Clamp01(fishAz / 30) : 0, dt / (settles ? 1.5f : 0.8f));
+        sideOn = Mathf.MoveTowards(sideOn, Way == Tackle.Float ? Mathf.Clamp01(Mathf.Abs(fishAz) / 30) : 0, dt / (settles ? 1.5f : 0.8f));
         acrossTo = Mathf.MoveTowards(acrossTo, Mathf.Lerp(Mathf.Clamp(fishAz + leanSide * 55 * Mathf.Lerp(Way == Tackle.Float ? FloatAcross : FightAcross, 1, Mathf.Abs(fishAz) / 30) * Mathf.Lerp(0.65f, 1, Mathf.Clamp01(Sim.Tension / 5)), Way == Tackle.Float ? -44 : -55, Way == Tackle.Float ? 34 : 40), 0, 0), 90 * dt);
         // A fish close in under the rod: the angler lowers it to the side, so that butt and line never close to less than some 60 degrees, as
         // one does to save the rod. Held high over a fish at the feet, the fly rod folded into a hairpin (bend2-fly-eye).
@@ -1243,6 +1249,7 @@ public partial class Angler : MonoBehaviour
     /// With the fish ahead the bend lay in a plane through the eye and the rod read as a straight stick (22 and 10 % bowed in the picture,
     /// TackleCheck.RodBowSweep); the butt 25 degrees higher, less across and the hand out to the right and lower: 43 and 24 %, the float rod's
     /// tip off the left rim (x 0.06, was -0.02).
+    float lastSide = 1; // -1 left, 1 right: where the fish last went out of the middle
     float sideRight, sideOn; // 0 to 1, smoothed: the float rod's fish off to the right, and off to either side
     float pulled; // 0 to 1, smoothed: the pull of the fish, from 1.5 to 5 N; the butt goes up with it, a light fish left the tip above the view
     public static float FightUp = 15, FightAcross = 0.6f, FightOut = 0.04f, FightLow = 0.12f, FightFwd = 0.2f;

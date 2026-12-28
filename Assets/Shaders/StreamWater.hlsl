@@ -119,16 +119,17 @@ void Thrown(FragInputs input, float3 V, PositionInputs posInput, inout SurfaceDa
         float thread = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 5.3 + id * 0.61, left * 1.3125)).z, lump = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 1.7 + id * 0.21, t * 0.5 + id * 0.7)).z; // stays: where it is thin the stone always shows, only the threads run (films). Carried along, the whole fall went white and empty twice a second
         float fine = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 13.7 + id * 0.43, left * 2.8125)).z;
         thread = 0.5 + (thread + fine - 1) * 0.9;
-        float inside = smoothstep(0, 0.12, 1 - abs(e) - 0.55 * w * saturate(1.15 - water.z * 0.6 - thread * 0.7)); // its sides come apart into threads: whole, they were cut with a knife
-        float over = (water.z - 0.5) * 0.3 + thread * 0.6 + (lump - 0.5) * 0.7 - 0.65 + lerp(0.2, 1.25, w * lerp(0.85, 1.1, saturate(_Brook.x - 0.5)));
+        float inside = smoothstep(0, 0.12, 1 - abs(e + 0.12 * w * sin(t * 13 + id * 2 + e)) - w * (0.6 * saturate(1.15 - water.z * 0.6 - thread * 0.7) + 1.4 * saturate(lump - 0.35))); // its sides come apart into threads: whole, they were cut with a knife
+        float over = (water.z - 0.5) * 0.3 + thread * 0.6 + (lump - 0.5) * 0.7 - 0.65 + lerp(0.3, 1.25, w * lerp(0.85, 1.1, saturate(_Brook.x - 0.5)));
         full = smoothstep(0, 0.85, over) * inside;
         film = (1 - full) * inside * lerp(1, 0.35, w) * smoothstep(0, 0.5, input.color.a);
         a = saturate(full * smoothstep(0, 0.5, input.color.a) + film);
         full /= max(a, 0.01);
         rough = (across * (0.5 - water.x + (0.5 - thread) * 0.6) + float3(0, 0.5 - water.y, 0)) * 1.6;
         torn = full;
+        full *= lerp(0.7, 1, smoothstep(0.3, 0.65, thread)); // grey hollows down to the foot
     }
-    else if (input.color.b > 0.25 && springs < 1)
+    else if (springs < 1)
     {
         // The heap where it lands: froth that wells up in the middle and is torn at its edge.
         float time = fmod(_Brook.y, 64);
@@ -136,29 +137,22 @@ void Thrown(FragInputs input, float3 V, PositionInputs posInput, inout SurfaceDa
         float over = (one.z + two.z) * 0.5 - 1 + saturate(1.4 - 1.35 * input.color.r);
         float beads = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x, t) * 7.3 + float2(id * 0.21, -time * 0.875)).z;
         over += (beads - 0.5) * 0.9 - 0.15; // bubbles down to its edge: by the two large patterns alone it was a cap of snow
-        float lands = step(input.color.b, 0.45) * smoothstep(0.35, -0.35, t) * smoothstep(1, 0.6, input.color.r); // under a skin (Drape) white all through where it strikes, and torn only where it runs out
+        float lands = smoothstep(0.35, -0.35, t) * smoothstep(1, 0.6, input.color.r); // under a skin (Drape) white all through where it strikes, and torn only where it runs out
         over += 0.7 * lands;
-        full = saturate(over * 1.1) * lerp(0.55, 1, beads); a = smoothstep(0, input.color.b < 0.45 ? 0.9 : 0.45, over);
+        full = saturate(over * 1.1) * lerp(0.55, 1, beads); a = smoothstep(0, 0.9, over);
         rough = float3(one.x + two.y - 1, 0, one.y + two.x - 1) * 1.3;
     }
     else
     {
-        float left = fmod(_Brook.y, 64) - t; // when this water went over the lip
-        torn = max(smoothstep(-0.02, 0.22, t), springs);
-        x += torn * t * (0.05 * sin(left * 9 + x * 5 + id) + 0.02 * sin(left * 23 - x * 9 + id * 3));
-        float4 water = SAMPLE_TEXTURE2D(_FallWater, sampler_StreamNoise, float2(x / 0.6 + id * 0.37, left * lerp(0.75, 2.5, springs))); // z: the share of it that holds less water, w: drops
-        float lump = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 1.9 + id * 0.61, left * 1.5)).z;
-        float edge = smoothstep(0, lerp(0.15, 0.75, torn), 1 - abs(e) + (lump - 0.5) * torn);
-        float ropes = lerp(1, smoothstep(0.28, 0.62, SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 0.8 + id * 0.23, t * 0.35 + id * 0.7)).z) * 1.15 + 0.1, smoothstep(0, 0.3, t)); // it draws together into ropes: evenly spread it was a curtain
-        float much = saturate(input.color.g * ropes * lerp(1, 0.5 + lump, torn)) * edge * lerp(0.85, 1.1, saturate(_Brook.x - 0.5)) * smoothstep(0, 0.6, input.color.a), over = water.z - 1 + much;
-        full = saturate(over / max(much, 0.05)); a = smoothstep(0, lerp(0.12, 0.45, torn), over);
-        float drops = smoothstep(0.45, 0.8, water.w) * torn * edge;
-        a = max(a, drops * saturate(much * 2)) * lerp(0.1, 1, torn);
-        a = max(a, 0.4 * smoothstep(0.35, 0.9, much) * torn * smoothstep(0.1, 0.9, edge)); // between the strands a thin veil: strands alone were a comb
         // What springs up is drops, and thick only at its foot: as a sheet it stood there like torn paper.
-        a = lerp(a, max(drops, a * 0.8 * smoothstep(0.1, 0, t)) * smoothstep(0.34, 0.12, t), springs);
-        full = saturate(0.1 + 0.75 * full + 0.5 * (lump - 0.5) + springs);
-        rough = (across * (0.5 - water.x) + float3(0, 0.5 - water.y, 0)) * 1.8 * torn;
+        float left = fmod(_Brook.y, 64) - t;
+        x += t * (0.05 * sin(left * 9 + x * 5 + id) + 0.02 * sin(left * 23 - x * 9 + id * 3));
+        float4 water = SAMPLE_TEXTURE2D(_FallWater, sampler_StreamNoise, float2(x / 0.6 + id * 0.37, left * 2.5)); // z: the share of it that holds less water, w: drops
+        float lump = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 1.9 + id * 0.61, left * 1.5)).z, edge = smoothstep(0, 0.75, 1 - abs(e) + lump - 0.5) * smoothstep(0, 0.6, input.color.a);
+        float much = saturate(input.color.g * (0.5 + lump)) * edge, drops = smoothstep(0.4, 0.7, water.w) * edge;
+        a = max(drops, smoothstep(0, 0.45, water.z - 1 + much) * 0.8 * smoothstep(0.14, 0, t));
+        full = 1;
+        rough = (across * (0.5 - water.x) + float3(0, 0.5 - water.y, 0)) * 1.8;
     }
 #if SHADERPASS == SHADERPASS_TRANSPARENT_DEPTH_PREPASS
     clip(a - 0.6); // through its holes the water behind it is seen
@@ -174,7 +168,7 @@ void Thrown(FragInputs input, float3 V, PositionInputs posInput, inout SurfaceDa
     UNITY_BRANCH if (film > 0) surfaceData.baseColor = 0.68 * float3(1, 0.98, 0.94) * full * full; // where it is clear the wet stone behind it (below)
 #if SHADERPASS == SHADERPASS_FORWARD
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
-    builtinData.bakeDiffuseLighting *= OpenNight(0.8);
+    builtinData.bakeDiffuseLighting *= Taken(1.6); // by moonlight the palest thing about, but dim: with a third of the raised sky (Day.cs) it shone blue as if lit from within
     UNITY_BRANCH if (film > 0) builtinData.emissiveColor = SampleCameraColor(posInput.positionNDC + mul((float3x3)UNITY_MATRIX_V, rough).xy * 0.012 / max(posInput.linearDepth, 1), 0) * float3(0.62, 0.66, 0.64) * (1 - full) * GetInverseCurrentExposureMultiplier();
     a *= film > 0 ? smoothstep(0, lerp(0.012, 0.07, input.color.g), LinearEyeDepth(LoadCameraDepth(posInput.positionSS), _ZBufferParams) - posInput.linearDepth) :
         smoothstep(0, 0.07, LinearEyeDepth(LoadCameraDepth(posInput.positionSS), _ZBufferParams) - posInput.linearDepth); // where a sheet runs into a boulder it ended in white triangles
@@ -491,7 +485,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.35, matt);
     surfaceData.normalWS = normalize(lerp(normal, lumps, foam) + float3(0, 0.8 * drops * foam, 0)); // what falls is lit through: by its slope alone half of it lay in flat grey shade, with edges
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
-    builtinData.bakeDiffuseLighting *= lerp(1, OpenNight(1.35), matt); // the share of the pebbles beside it: at new moon it shone there as if lit
+    builtinData.bakeDiffuseLighting *= lerp(1, Taken(1.6), matt); // as what falls: at new moon it shone there as if lit
     // The picture behind is already exposed.
     builtinData.emissiveColor = bed * clear * (1 - foam) * (1 - air) * (1 - fresnel) * GetInverseCurrentExposureMultiplier();
 #ifndef WARM

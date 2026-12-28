@@ -6,12 +6,16 @@ public partial class Guide
 {
     const string Post = "설 자리";
     const float Near_ = 8, Far_ = 9.9f, First = 9.3f; // metres: a first fly cast, thrown when the line lies straight, goes that far (WalkCheck.FlyRing); the lure goes as far as one presses
+    /// Metres a second: from below the lip of a pool the quick water takes the fly line, and the fly with it, out of the ring within a second; over slower water it drifts for seven and more (WalkCheck.FlyDrift). Lure and float do not mind.
+    const float Quick = 1;
     public const float Spread = 1.5f;      // half the ring: a pool is 4 to 6 m wide, and a beginner's fly comes down within that of the middle
 
-    readonly List<(Vector3 stand, Vector3 lands)> posts = new();
+    readonly List<(Vector3 stand, Vector3 lands, float quick)> posts = new(); // quick: the fastest water between the two
     int searched; // the node of the brook up to which they have been looked for
-    /// One for each pool where there is one. Nothing of it changes, so each is looked for once, one pool with every thought: all at once took 150 ms.
-    public List<(Vector3 stand, Vector3 lands)> Posts { get { while (NextPost()) { } return posts; } }
+    /// One for each pool where there is one for the rod in the hand. Nothing of it changes, so each is looked for once, one pool with every thought: all at once took 150 ms.
+    public List<(Vector3 stand, Vector3 lands)> Posts { get { while (NextPost()) { } return posts.FindAll(p => Suits(p.quick)).ConvertAll(p => (p.stand, p.lands)); } }
+
+    bool Suits(float quick) => quick < Quick || angler.Way != Tackle.Fly;
 
     (Vector3 stand, Vector3 lands)? post; // the nearest
     bool there;                          // one stands at it
@@ -26,7 +30,7 @@ public partial class Guide
         NextPost();
         post = null;
         float near = 25;
-        foreach (var p in posts) if (Flat(p.stand - transform.position).magnitude is var far && far < near && Mathf.Abs(p.stand.y - transform.position.y) < 6) (near, post) = (far, p);
+        foreach (var p in posts) if (Suits(p.quick) && Flat(p.stand - transform.position).magnitude is var far && far < near && Mathf.Abs(p.stand.y - transform.position.y) < 6) (near, post) = (far, (p.stand, p.lands));
         there = post != null && near < (there ? 2.5f : 1.5f);
     }
 
@@ -35,7 +39,7 @@ public partial class Guide
     {
         if (searched < Brook.Down.Length) return null;
         Vector3? best = null;
-        foreach (var p in posts) if (best is not { } b || Flat(p.stand - transform.position).sqrMagnitude < Flat(b - transform.position).sqrMagnitude) best = p.stand;
+        foreach (var p in posts) if (Suits(p.quick) && (best is not { } b || Flat(p.stand - transform.position).sqrMagnitude < Flat(b - transform.position).sqrMagnitude)) best = p.stand;
         return best;
     }
 
@@ -46,18 +50,24 @@ public partial class Guide
         ref int i = ref searched;
         while (i < run.Length && run[i].deep < 0.42f) i++;
         if (i >= run.Length) return false;
-        float best = 0;
-        (Vector3, Vector3) spot = default;
+        float best = float.MinValue;
+        (Vector3, Vector3, float) spot = default;
         for (; i < run.Length && run[i].deep >= 0.42f; i++)
             if (Depth(run[i]) is var deep && deep > 0)
+            {
+                float quick = run[i].speed;
                 for (int j = i + 1; j < run.Length && (run[j].at - run[i].at).magnitude < Far_ + 3; j++)
+                {
+                    quick = Mathf.Max(quick, run[j].speed);
                     for (int side = -1; side < 2; side += 2)
                         for (float out_ = -0.4f; out_ < 1.3f; out_ += 0.4f)
                         {
                             var stand = run[j].at + new Vector2(-run[j].along.y, run[j].along.x) * (side * (run[j].half + out_));
-                            if (Worth(stand, run[i], deep) is var worth && worth > best) (best, spot) = (worth, (On(stand), new Vector3(run[i].at.x, Brook.Top(run[i]), run[i].at.y)));
+                            if (Worth(stand, run[i], deep) is var worth && worth > 0 && worth - 3 * quick > best) (best, spot) = (worth - 3 * quick, (On(stand), new Vector3(run[i].at.x, Brook.Top(run[i]), run[i].at.y), quick));
                         }
-        if (best > 0) posts.Add(spot);
+                }
+            }
+        if (best > float.MinValue) posts.Add(spot);
         return true;
     }
 

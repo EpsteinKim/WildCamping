@@ -777,8 +777,8 @@ public static class StreamBuilder
                 if (rows.Contains(j))
                 {
                     // The rubble lies as it has rolled, down into the pool too: as a wall it was hung with a picture of pebbles.
-                    float past = (place - j) * 0.5f, heap = stands[j] + 0.04f + (past <= 0 ? 0.35f : -0.55f) * past - 0.95f * Mathf.Max(0, -0.1f - out_) + 0.16f * Mathf.Clamp(out_, 0, 1.3f) - 0.5f * Mathf.Max(0, out_ - 1.3f) + (Noise(p.x / 0.4f, p.y / 0.4f + 30) - 0.5f) * 0.12f;
-                    float falls = Gaps(run[j], j).Max(gap => Ease(Wide(run[j], j, gap) + 0.65f, Wide(run[j], j, gap) + 0.4f, Mathf.Abs(off - gap)));
+                    float past = (place - j) * 0.5f + 0.12f, heap = stands[j] + 0.04f + (past <= 0 ? 0.35f : -0.55f) * past - 0.95f * Mathf.Max(0, -0.1f - out_) + 0.16f * Mathf.Clamp(out_, 0, 1.3f) - 0.5f * Mathf.Max(0, out_ - 1.3f) + (Noise(p.x / 0.4f, p.y / 0.4f + 30) - 0.5f) * 0.12f;
+                    float falls = Gaps(run[j], j).Max(gap => Ease(Wide(run[j], j, gap) + 1.05f, Wide(run[j], j, gap) + 0.4f, Mathf.Abs(off - gap)));
                     heap -= 3 * falls * Ease(0.3f, 0, out_); // not where the water comes down (Tongue moves it up to 0.3 m aside): it ran into the rubble and ended there in rags. Only within the brook: into the bank beside it that tore a pit with walls of slabs
                     // Its head stands just out of the water but where that goes over: a hand under it, the pool ended there as a plate of glass in the air.
                     float open = Gaps(run[j], j).Max(gap => Ease(Wide(run[j], j, gap) + 0.5f, Wide(run[j], j, gap) + 0.3f, Mathf.Abs(off - gap))), rim = Mathf.Lerp(-0.04f + (Noise(p.x / 0.3f + 7, p.y / 0.3f) - 0.5f) * 0.12f, 0.17f, open);
@@ -826,12 +826,13 @@ public static class StreamBuilder
         {
             float over = every > 1 ? 0.1f : 0.03f; // coarser triangles need more, or the ground stands through them
             var k = Between(run, row);
-            var spots = new Vector2[across];
+            var spots = new Vector2[across]; var places = new float[across];
             var (offs, highs, soaked, thins, sprays) = (new float[across], new float[across], new float[across], new float[across], new float[across]);
             for (int a = 0; a < across; a++)
             {
                 float t = a / (across - 1f) * 2 - 1, off = offs[a] = Mathf.Sign(t) * Lay(Mathf.Abs(t), k.half);
                 float out_ = Mathf.Abs(off) - k.half, at = Mathf.Lerp(Along(run, row, off), row, Ease(0.5f, 1.5f, out_));
+                places[a] = at;
                 var on = Between(run, at);
                 var p = spots[a] = on.at + Across(on) * off;
                 float level = Ragged(run, at, off).level, y = Gravel(run, at, off, p, out float shore, out float spray), wet = Mathf.Min(level - y, 0.12f - 0.4f * (out_ - 0.25f)), land = Y(p); // behind its bank the ground may lie lower than the pool, but not under water
@@ -861,7 +862,7 @@ public static class StreamBuilder
                 float tone = Noise(p.x / 1.9f + 40, p.y / 1.9f);
                 // Silt settles where the current slackens: along the banks of a glide and behind the stones, where the trout lie.
                 float slack = Ease(0.42f, 0.14f, Brook.Pace(run, k, off, p)) * Ease(0.1f, 0.3f, wet);
-                if (run == Brook.Down && !coarse && Mathf.Abs(off) < k.half - 0.3f && StreamBuilder.rows.Any(j => row >= j && row < j + 0.8f)) (tone, wet, sprays[a]) = (-0.9f, 0, 1); // what the falls come down over is black with wet
+                if (run == Brook.Down && !coarse && Mathf.Abs(off) < k.half - 0.3f && StreamBuilder.rows.Any(j => places[a] >= j - 0.6f && places[a] < j + 1.4f)) (tone, wet, sprays[a]) = (-0.9f, 0, 1); // what the falls come down over is black with wet
                 s.colours.Add(new Color(Mathf.LerpUnclamped(0.36f, 0.62f, tone) * (run == Brook.Down ? 1 - 0.25f * Wooded(k.s) : 1), thin, Mathf.Max(0.5f * sprays[a], Damp(wet, 0.12f + 0.3f * Noise(p.x / 0.8f + 20, p.y / 0.8f))), wet > 0 ? slack : Ease(-0.02f, -0.25f, wet) * 0.9f)); // the shader breaks the moss up
             }
             rows++;
@@ -1505,17 +1506,17 @@ public static class StreamBuilder
                     Block(p, wide, Gravel(Brook.Down, at, off, p) + R(0.04f, 0.2f), after[i], q.along, wedged: true, soaked: 0.4f + 0.8f * Ease(i + 3, i + 1, at), coarser: 1);
                 }
         }
-        var falling = new System.Random(45);
         for (int i = 8; i < Brook.Down.Length - 2; i++)
         {
             var k = Brook.Down[i];
             if (k.step > 0) Row(i, 0.4f, k.level, Brook.Down[i + 1].level);
             if (!rows.Contains(i)) continue;
-            // With dice of their own, or every change at the falls moved the boulders of all the riffles below.
-            (rng, falling) = (falling, rng);
+            // Each with dice of its own, or every change at one fall moved the boulders of all below.
+            var others = rng;
+            rng = new System.Random(45 + i);
             Sides(i);
             Row(i, 0, stands[i], after[i], true);
-            (rng, falling) = (falling, rng);
+            rng = others;
         }
         foreach (var (at, wide, top, level) in lee) if (!great.Any(g => (g.at - at).magnitude < g.wide * 0.5f + 0.05f)) Block(at, wide, top, level); // not on the back of the next one
         var ways = new List<(Vector2 at, float top)>();
@@ -1618,8 +1619,8 @@ public static class StreamBuilder
                             var normal = m.inverse.transpose.MultiplyVector(normals[v]).normalized;
                             s.points.Add(p);
                             s.normals.Add(normal);
-                            // Spray and the last high water wet it to an uneven edge, half of `soaked` up; out on the bank it is dry. The water looks white only against stones that are nearly black there.
-                            float above = p.y - water, edge = (Noise((p.x + p.y) / 0.45f + 11, (p.z - p.y) / 0.45f) - 0.5f) * 0.3f;
+                            // Spray and the last high water wet it to an uneven edge, half of `soaked` up; out on the bank it is dry, below the height of the water too: there one had a brown film and no rain wet it. The water looks white only against stones that are nearly black there.
+                            float above = p.y < water && FromWater(new Vector2(p.x, p.z)) > 0.15f ? 0.4f : p.y - water, edge = (Noise((p.x + p.y) / 0.45f + 11, (p.z - p.y) / 0.45f) - 0.5f) * 0.3f;
                             float wet = Damp(above > 0 ? Mathf.Min(0, edge * Ease(0, 0.1f, above) - above) : -above, soaked * Mathf.Lerp(1, 0.15f, ashore));
                             s.colours.Add(new Color(tone, 0, wet, above > 0 ? Ease(0.5f, 0.2f, wet) * Mathf.Clamp01(normal.y + 0.35f) : 0));
                         }

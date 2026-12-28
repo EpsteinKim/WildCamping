@@ -26,6 +26,9 @@ public class Hint : MonoBehaviour
         self.lessonAge = self.lessonLife;
     }
 
+    /// A throw begins: news and explanations of what was before it go, or the word to press stood under the word to let go.
+    public static void Past() { Over(); if (self) self.noteAge = Mathf.Max(self.noteAge, Stays); }
+
     static readonly Queue<(string key, string text, float since)> waiting = new();
     static List<string> told = new(); // the first-time words this journey has had, by key
 

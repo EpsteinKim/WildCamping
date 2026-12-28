@@ -148,8 +148,14 @@ Shader "Hidden/WildCamping/Glow"
             }
             float4 RingFrag(Point i) : SV_Target
             {
+                // Told apart by their form as well: the place to throw at is filled, the place to stand has two feet, where the throw comes down has a dot.
+                bool feet = _GlowTall < -1.35 && _GlowTall > -1.5;
                 float r = length(float2(i.p.x, max(abs(i.p.y) - i.side, 0))), w = max(fwidth(r), 1e-4), off = abs(r - 1);
-                float edge = saturate(1.6 - off / w), dark = saturate(1 - off / (w * 5)) * (i.side > 0 ? 0.6 : 0.35), fill = r > 1 ? 0 : _GlowTall < -1.1 && _GlowTall > -1.5 ? 0.35 : (1 - r) * 0.12;
+                float edge = saturate(1.6 - off / w), dark = saturate(1 - off / (w * 5)) * (i.side > 0 ? 0.6 : 0.35), fill = r > 1 ? 0 : feet ? 0.05 : _GlowTall < -1.1 && _GlowTall > -1.5 ? 0.35 : (1 - r) * 0.12;
+                float2 q = float2(abs(i.p.x) - 0.3, i.p.y);
+                float solid = feet ? min(length((q - float2(0, 0.14)) / float2(0.18, 0.34)), length((q + float2(0, 0.4)) / float2(0.14, 0.17))) : _GlowTall < 0 && _GlowTall > -1.1 ? r / 0.13 : 9;
+                edge = max(edge, saturate((1 - solid) / max(fwidth(solid), 1e-4) + 0.5));
+                if (feet && r < 1.08) dark = max(dark, 0.65); // on sunlit pebbles
                 float k = _GlowColour.a * Clear(uint2(i.at.xy), i.at.w, 0.6, _GlowTall < -1.5 ? 0.7 : _GlowThrough);
                 if (_GlowTall < -1.5) k *= smoothstep(0.15, 0.2, abs(frac(atan2(i.p.y, i.p.x) * 1.2732) - 0.5)); // eight pieces
                 return float4(_GlowColour.rgb * (edge * 1.15 + fill), saturate(edge + dark * (1 - edge) + fill * 0.3)) * k;

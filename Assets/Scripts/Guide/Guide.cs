@@ -327,7 +327,7 @@ public partial class Guide : MonoBehaviour
         bool cast = (angler.LineOut || angler.Way == Tackle.Fly && dry < 2.5f && !flying) && (angler.Way != Tackle.Fly || angler.Loop is { } loop && loop.Out > FlyLine.Least + 0.8f);
         return new Goals.Now
         {
-            fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, way = (int)angler.Way, lost = angler.Way == Tackle.Lure && angler.Bare, spares = angler.Spares, nymph = angler.Nymph, match = angler.Pursuit is not { State: ChaseState.Taken } ? Match : null, soft = angler.SoftTake, cast = kept.cast |= cast && (angler.Way == Tackle.Fly || angler.InWater), afloat = cast && !angler.Aground && home <= 1 && !spoilt, shallow = angler.TooShallow, marked = Throwing, stuck = angler.Sim is { Stuck: true, LineBroken: false }, weed = angler.SnagInWeed, post = Learning && !there && !flying && !angler.Casting, /* thrown from elsewhere: "walk to your place" stood over "let go now" */ away = away = !Rower.Under && !atBrook && Inland(), dry = angler.Aground, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
+            fight = angler.Sim?.Fish == FishState.Hooked, held = angler.Holding, way = (int)angler.Way, lost = angler.Way == Tackle.Lure && angler.Bare, spares = angler.Spares, nymph = angler.Nymph, match = angler.Pursuit is not { State: ChaseState.Taken } ? Match : null, soft = angler.SoftTake, cast = kept.cast |= cast && (angler.Way == Tackle.Fly || angler.InWater), afloat = cast && !angler.Aground && home <= 1 && !spoilt, shallow = angler.TooShallow, marked = Throwing, stuck = angler.Sim is { Stuck: true, LineBroken: false }, weed = angler.SnagInWeed, casts = midcast, post = Learning && !there && !midcast, /* thrown from elsewhere: "walk to your place" stood over "let go now" */ away = away = !Rower.Under && !atBrook && Inland(), dry = angler.Aground, bag = camper.FishInBag > 0 || camper.Cooking != null, roasting = camper.Cooking != null, log = camper.HasLog || sim.Logs.Count > 0, laid = sim.Logs.Count > 0 && !camper.HasLog, bare = camper.Bare, lit = sim.Lit,
             ate = kept.ate, bait = kept.bait |= thrown && !cast && (all.Count > caught || soaked > Patience) || angler.Way != Tackle.Float && cast, baited = Baited, empty = angler.Way == Tackle.Float && angler.Bait == Angler.None && (thrown || kept.bait), rain = Weather.Now.Rain > 0.1f, worm = pouch && (pouch.Has(Food.Worm) || pouch.Has(Food.Caddis) || pouch.Has(Food.Hopper) || pouch.Has(Food.Scrap)), slept = kept.slept,
             rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under && cast, aboard = Rower.Under, rowing = Rower.Under && Rower.Under.Stowed < 1, moored = Rower.Under && Rower.Under.Sim.Anchor != null, over = Rower.Under && Over(Rower.Under.Sim.At), lamp = lantern && lantern.Busy ? 1 : Lamplight.Set ? 2 : 0, night = Day.Hour is > 19.5f or < 4.5f, brook = far < 25 || post != null, riffle = far >= 25 && post == null && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6, camp = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 40 * 40, slung = rods && rods.Slung > 0, floats = rods && rods.Slung == 0,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
@@ -452,7 +452,7 @@ public partial class Guide : MonoBehaviour
         if (Level == 0 || angler.Lands is not { } at) { aim = null; return; }
         if (Throwing && Flat(at - Ring).magnitude < (!Learning ? 1.5f : angler.Way == Tackle.Fly ? Spread / 2 : Spread)) Target(met = 1);
         bool dry = WaterLevel.Still(at) - Height(at) < 0.05f;
-        aim = Glow.At(at + Vector3.up * 0.1f, 0.5f + 0.03f * Flat(at - eye.position).magnitude, dry ? new Color(1, 0.3f, 0.16f) : new Color(0.8f, 0.97f, 1), 1.2f, dry ? -2 : -1, aim);
+        aim = Glow.At(at + Vector3.up * 0.1f, 0.5f + 0.03f * Flat(at - eye.position).magnitude, dry ? new Color(1, 0.3f, 0.16f) : new Color(0.4f, 0.8f, 1), 1.2f, dry ? -2 : -1, aim);
     }
 
     /// The ring one throws at, filled; it lights up while the throw would come down in it.
@@ -475,7 +475,7 @@ public partial class Guide : MonoBehaviour
         if (Busy) return;
         // What the task is about, from farther off: its mark fades as one comes near, and the thing itself takes over.
         if (Throwing || Learning) Target(met);
-        if (Learning && !there) standing = Glow.At(post.Value.stand + Vector3.up * 0.1f, 0.6f, Glow.Bright, Lasts, -1.25f, standing);
+        if (Learning && !there) standing = Glow.At(post.Value.stand + Vector3.up * 0.1f, 0.6f, Glow.Bright, Lasts, -1.4f, standing);
         if (Wanted is { } thing) Glow.Hum(thing, Glow.Warm, Lasts);
         // The wood it hides under too: at dusk it was one dark lump more.
         if (goal.where == Goals.Bait) foreach (var f in finds) if (f.lid && f.body && f.at == goalAt && (f.at - eye.position).sqrMagnitude < Wide * Wide) Glow.Hum(f.body, Glow.Warm, Lasts);

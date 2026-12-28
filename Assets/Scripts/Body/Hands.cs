@@ -466,7 +466,7 @@ public class Hands : MonoBehaviour
     }
 
     /// From the winding hand to its elbow, which hangs by the ribs: the higher the reel, the steeper the forearm. With one direction for all, the sleeve lay level across the view under a rod held high.
-    Vector3 Winds(HandPose hand) => (Shoulder(eye, -1) + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.04f, -0.3f, 0.06f) - hand.Wrist).normalized;
+    Vector3 Winds(HandPose hand) => (Shoulder(eye, -1) + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.14f, -0.28f, 0.06f) - hand.Wrist).normalized;
     static readonly float[] uneven = { 0, -9, 4, -5, 8 }, spread = { 0, -5, -7, -5, -12 }, eased = { 0, -8, 4, 16, 10 }; // degrees a joint; spread: sideways; the last in an open hand from which a fish has gone: no two fingers alike
     static readonly float[] onLineFinger = { 42, 50, 25 }, apart = { 0, 9, 2, -7, -17 }; // the fingers of an open hand
 

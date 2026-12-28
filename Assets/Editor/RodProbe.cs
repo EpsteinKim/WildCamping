@@ -391,6 +391,9 @@ public static partial class TackleCheck
     /// The fly rod with the fish hooked 2.5 m out at one's feet: does the rod fold (butt and line under 60 degrees)?
     public static void RodBendFlyNear() => BendStrip(Tackle.Fly, true);
     public static void RodBendFloatNear() => BendStrip(Tackle.Float, true);
+    /// A whole float fight of a 1 kg trout from the strike to the net, wound while the pull is under 7 N: 16 cells of 1.2 s.
+    public static void RodFightWhole() { wholeFight = true; BendStrip(Tackle.Float); wholeFight = false; }
+    static bool wholeFight;
     public static void RodBendLureNear() => BendStrip(Tackle.Lure, true);
     /// The float and spinning rods with the fish 5 m to the right of where it took, and with a 3 kg fish ahead.
     public static void RodBendFloatRight() => BendStrip(Tackle.Float, false, 1, 5);
@@ -536,7 +539,7 @@ public static partial class TackleCheck
         float Turn(int a, int b) { var p = beam.Points; return Vector3.Angle(p[a + 1] - p[a], p[b] - p[b - 1]); }
         var (sideAt, lookAt) = SideOf(0.6f);
         int frame = 0;
-        Pair($"bend-{way.ToString().ToLower()}", swap ? 0.25f : 0.1f, () =>
+        Pair($"bend-{way.ToString().ToLower()}", wholeFight ? 1.2f : swap ? 0.25f : 0.1f, () =>
         {
             frame++;
             if (frame == 19 && later > 0) for (float t = 0; t < later; t += 1 / 60f) { angler.Reel = angler.Sim.Tension < 7; Step(); }
@@ -547,7 +550,7 @@ public static partial class TackleCheck
             // Over to the other side by hand, at 3 m/s, so that the line stays tight (in one frame it lay slack and the rod rested), till it is
             // 5 m over on the other side: swimming on its own the fish held its side against 10 m of carrying.
             if (swap && frame >= 25 && frame < 25 + 400 && Vector3.Dot(angler.Sim.HookPosition - cam.transform.position, Vector3.Cross(Vector3.up, ahead)) * Mathf.Sign(right) > -5) angler.Sim.Shift(-Vector3.Cross(Vector3.up, ahead) * Mathf.Sign(right) * (3 / 60f));
-            if (near && way != Tackle.Fly && frame > 18) angler.Reel = angler.Sim.Tension < 7; // the line cast out is wound in to the fish at the feet
+            if ((near || wholeFight) && way != Tackle.Fly && frame > 18) angler.Reel = angler.Sim.Tension < 7; // the line cast out is wound in to the fish at the feet
             if (runs && frame > 18) { typeof(FishingSim).GetField("running", Inside).SetValue(angler.Sim, true); typeof(Angler).GetField("running", Inside).SetValue(angler, 1.2f); } // what the Angler reads for a run: line going off at 1.2 m/s
             Step();
             if (frame == 90 && way == Tackle.Float)

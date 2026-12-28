@@ -376,3 +376,11 @@ To know:
 - Trying values: LandingCheck.Gloss and GlossGrey, one picture a line of Logs/landing/gloss.txt (`name _Property=value ...`), kinds in art-gloss.txt.
 - The whitish patch at the water's edge was the foam strip not being run in LandingCheck: gone in the poses of 271 and 272 (306, 307). Closed.
 - `_still` and `_bones` are only written by a roast run (LandingCheck.RoastA or RoastB) or the world build: after baking run one, then commit.
+
+## 12-28 night: scales laid anew, hook in the mouth, second blind verdict
+- `TILED` in Tools/make_fish.py lays regular rows of scales (crucian 30 along the side line, carp 37, minnow 44, smelt 58) and smooths the scan's own marks away under them. Relief over .6 with `_NormalScale` 2.4 breaks into dark ticks under cloud on crucian and minnow; the carp bears 1.
+- `_Waves` in FishSkin: height of the film's waves. The catfish's "scales" were these waves, its chrome a too broad gleam: now smooth, `_Glints` 0.
+- `_Glints` .3 under cloud was foil: .12 stays.
+- Angler.ToMouth: in the hand the hook's bend sits inside the mouth, smaller for fish under 25 cm. The hook's origin is its eye, the bend 12 mm behind it.
+- Blind verdict: every kind is still told from a photograph. Open: gill cover's rear edge a drawn slit (mandarin, taimen, lenok), fins like fur (crucian, lenok, char), dull under cloud.
+- The fire scene needs about 12 GB: one fish a run.

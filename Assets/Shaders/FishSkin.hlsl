@@ -1,4 +1,4 @@
-float _Sheen, _Glints, _Shut, _Ripple;
+float _Sheen, _Glints, _Shut, _Ripple, _Waves;
 
 // HDRP gives a skin the sky on all sides: chrome, a carp in the hands mirrored a bright horizon down to two thirds of its flank. In truth only the back mirrors the sky;
 // the flank mirrors shore, wood and ground, and the angler's own dark coat.
@@ -27,7 +27,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // The film of water lies on the scales and has waves of its own: they break the edge of the sky, and what looks straight up glints. Without them the sky lay on the back as a painted band.
     float2 uv = input.texCoord0.xy;
     float3 broad = FilmHeight(uv * 210), fine = FilmHeight(uv.yx * 520 + 7);
-    float2 wave = broad.yz * 0.17 + fine.zy * 0.07;
+    float2 wave = (broad.yz * 0.17 + fine.zy * 0.07) * _Waves;
     float3 film = normalize(surfaceData.normalWS + input.tangentToWorld[0] * wave.x + input.tangentToWorld[1] * wave.y), r = reflect(-V, film);
     float silver = 0;
 #ifndef _MATERIAL_FEATURE_TRANSMISSION

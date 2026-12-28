@@ -76,9 +76,9 @@ public static class BodyBuilder
             // Water on the skin: a thin clear layer over the scales.
             skin.SetFloat("_CoatMask", 0.5f);
             if (name == "eel") skin.SetFloat("_CoatMask", 1); // all slime
-            // Slime is no mirror: with the sun behind it, it carries a broad rim of light, and the folds of a catfish's cheek do not flash like foil.
-            if (name is "eel" or "catfish") skin.SetFloat("_SmoothnessRemapMax", 0.72f);
-            if (name == "catfish") skin.SetFloat("_CoatMask", 0.25f);
+            // An eel's slime is no mirror: with the sun behind it, it carries a broad rim of light.
+            if (name == "eel") skin.SetFloat("_SmoothnessRemapMax", 0.72f);
+            if (name == "catfish") skin.SetFloat("_CoatMask", 0);
             if (name == "minnow") { skin.SetColor("_BaseColor", new Color(1.10f, 1.12f, 1.14f)); skin.SetFloat("_SmoothnessRemapMin", 0.40f); skin.SetFloat("_CoatMask", 1); }
             if (name == "smelt") { skin.SetColor("_BaseColor", new Color(1.12f, 1.15f, 1.18f)); skin.SetFloat("_SmoothnessRemapMin", 0.45f); skin.SetFloat("_CoatMask", 1); }
         }
@@ -117,9 +117,13 @@ public static class BodyBuilder
             if (skin == skins[0] && name is not ("eel" or "catfish")) // in the sun the back glints scale by scale: smooth, it was one white field behind the head
             {
                 skin.SetFloat("_Ripple", 0.9f); skin.SetFloat("_SmoothnessRemapMax", 1.06f);
-                skin.SetFloat("_NormalScale", name == "crucian" ? 1.6f : 2.4f); // its scales are drawn (make_fish.py, shingled), clearer than a scan has them
+                skin.SetFloat("_NormalScale", 2.4f);
             }
-            if (skin == skins[0]) { skin.SetFloat("_Sheen", 0.05f); skin.SetFloat("_Glints", name is "eel" or "catfish" ? 0.25f : 0.12f); skin.SetFloat("_Shut", name == "eel" ? 0.45f : 1); } // an eel hangs upright, all of it flank: shut, it was a dull strap
+            if (skin == skins[0]) { skin.SetFloat("_Waves", 1); skin.SetFloat("_Sheen", 0.05f); skin.SetFloat("_Glints", name == "eel" ? 0.25f : 0.12f); skin.SetFloat("_Shut", name == "eel" ? 0.45f : 1); } // an eel hangs upright, all of it flank: shut, it was a dull strap
+            if (skin == skins[0] && name == "catfish") // bare skin, dark and slimy, with a few small hard lights: a broad gleam was chrome, higher waves were scales
+            {
+                skin.SetFloat("_Waves", 0.5f); skin.SetFloat("_Ripple", 1); skin.SetFloat("_Sheen", 0.02f); skin.SetFloat("_Glints", 0); skin.SetFloat("_SmoothnessRemapMax", 1.1f);
+            }
         }
         var sunk = Lit(FishArt + name + "_sunk.mat");
         sunk.CopyPropertiesFromMaterial(skins[1]);

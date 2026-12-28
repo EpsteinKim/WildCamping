@@ -99,10 +99,11 @@ public partial class Guide
         if (Level < 2 || !angler.isActiveAndEnabled) return;
         float text = high / 36;
         // The cast: the line behind cannot be seen, and the rod is up beside the head. Near the middle, where the eyes are on the water ahead, and left of the rod's way forward.
-        if (beat != Stroke.Act.None)
+        bool lands = angler.Way != Tackle.Fly && Throwing && angler.Hold && angler.Casting && met > 0.95f; // the float or lure let go now comes down in the ring: a change of its colour alone was not read as "now"
+        if (beat != Stroke.Act.None || lands)
         {
-            bool loose = beat is Stroke.Act.Loose or Stroke.Act.Again;
-            string beats = beat switch { Stroke.Act.Wait => "기다리기", Stroke.Act.Loose => Controls.Signs("지금! 왼쪽 버튼 놓기"), Stroke.Act.Limp => Controls.Signs("왼쪽 버튼 놓기"), Stroke.Act.Again => Controls.Signs("왼쪽 버튼 다시 누르기"), _ => "그대로 두기" };
+            bool loose = lands || beat is Stroke.Act.Loose or Stroke.Act.Again;
+            string beats = lands ? Controls.Signs("지금! 왼쪽 버튼 놓기") : beat switch { Stroke.Act.Wait => "기다리기", Stroke.Act.Loose => Controls.Signs("지금! 왼쪽 버튼 놓기"), Stroke.Act.Limp => Controls.Signs("왼쪽 버튼 놓기"), Stroke.Act.Again => Controls.Signs("왼쪽 버튼 다시 누르기"), _ => "그대로 두기" };
             var middle = new Vector2(wide * 0.46f, high * 0.6f);
             Ink.Back(middle, Ink.LineWide(beats, text), text * 1.6f, Ink.Behind);
             Ink.Line(beats, middle, text, loose ? Ink.Warm : Ink.White, 0.5f);

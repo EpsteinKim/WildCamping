@@ -5,6 +5,47 @@ using UnityEngine;
 
 public class SpeciesTests
 {
+    /// The seconds left to strike once "now" has been said, for every fish at its smallest and largest.
+    [Test]
+    public void NowLeavesTimeToStrike()
+    {
+        foreach (var who in Species.All)
+            foreach (bool large in new[] { false, true })
+            {
+                float kg = large ? who.haunts.Max(h => h.large) : who.haunts.Min(h => h.small), latest = 0; bool said = false;
+                string log = "";
+                for (int seed = 1; seed <= 6; seed++)
+                {
+                    var sim = new FishingSim(new Vector3(0, 2.5f, 0), 0, seed);
+                    void Run(float seconds, System.Func<bool> until) { for (float t = 0; t < seconds && !until(); t += 1 / 60f) sim.Tick(1 / 60f, new Vector3(0, 2.5f, 0), 0, 0); }
+                    Run(1, () => false); sim.Cast(new Vector3(2, 8, 13)); Run(8, () => false);
+                    Assert.That(sim.SendFish(sim.HookPosition + new Vector3(2, -0.5f, 2), kg, who.might + who.pull * kg, who.nature));
+                    float sat = 0;
+                    Run(90, () => { if (sim.Fish != FishState.Taking) sat = sim.FloatPosition.y; return sim.Fish == FishState.Taking; });
+                    float since = 0, at = -1; string when = "";
+                    float[] marks = { 0.04f, 0.05f, 0.06f, 0.09f }; int next = 0;
+                    for (; since < 1.5f && sim.Fish == FishState.Taking; since += 1 / 60f)
+                    {
+                        while (next < 4 && sat - sim.FloatPosition.y > marks[next]) { when += $" {since:0.00}"; next++; }
+                        if (at < 0 && Bout.Gone(false, sim.Raised, sat - sim.FloatPosition.y, since)) at = since;
+                        sim.Tick(1 / 60f, new Vector3(0, 2.5f, 0), 0, 0);
+                    }
+                    if (seed == 1) // struck too soon by the words, a tenth of a second after the bite, it hooks all the same
+                    {
+                        var soon = new FishingSim(new Vector3(0, 2.5f, 0), 0, 1);
+                        void On(float seconds, System.Func<bool> until) { for (float t = 0; t < seconds && !until(); t += 1 / 60f) soon.Tick(1 / 60f, new Vector3(0, 2.5f, 0), 0, 0); }
+                        On(1, () => false); soon.Cast(new Vector3(2, 8, 13)); On(8, () => false); soon.SendFish(soon.HookPosition + new Vector3(2, -0.5f, 2), kg, who.might + who.pull * kg, who.nature);
+                        On(90, () => soon.Fish == FishState.Taking); float y = soon.FloatPosition.y; On(0.1f, () => false);
+                        said |= Bout.Gone(false, soon.Raised, y - soon.FloatPosition.y, 0.1f); soon.Strike(); Assert.That(soon.Fish, Is.EqualTo(FishState.Hooked), who.name);
+                    }
+                    latest = Mathf.Max(latest, at < 0 ? 99 : at);
+                    if (seed == 1) log = when;
+                }
+                Debug.Log($"NOW {who.name} {kg:0.00} kg: 4 5 6 9 cm at{log}; said after {latest:0.00} s, left {who.nature.keeps.x - latest:0.00} at least, {(who.nature.keeps.x + who.nature.keeps.y) / 2 - latest:0.00} usually; hooked by a strike after 0.1 s, {(said ? "said by then" : "not said yet")}");
+                Assert.That(latest, Is.LessThan(who.nature.keeps.x), who.name);
+            }
+    }
+
     /// The choice as it stood in Angler before there was a table, word for word but for where its facts come from.
     static (string, float kg, float strength) Before(bool pond, bool pool, bool bay, double now, float depth, bool gone, Func<float> value)
     {

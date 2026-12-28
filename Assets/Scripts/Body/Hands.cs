@@ -935,7 +935,8 @@ public class Hands : MonoBehaviour
             // In a throw and a quick turn, with nothing on the line, the wrist gives all it can and the elbow stays under the hand: level with it the sleeve lay across the view.
             float hang = angler.Loading ? 0 : Mathf.Max(angler.Casting ? 1 : 0, Mathf.InverseLerp(8, 40, Mathf.Abs(angler.Trailing)));
             var down = (easy - pose.Wrist) / HandShape.Forearm;
-            float drop = angler.Loading ? down.y : Mathf.Min(down.y, Mathf.Lerp(angler.Way == Tackle.Fly ? -0.35f : Mathf.Lerp(0.05f, -0.35f - 0.3f * load, brace), -0.6f, hang)); // at rest too: the fly rod lies so low that the sleeve lay level. With a reel an elbow under the hand only bends the wrist
+            float over = Mathf.InverseLerp(0.22f, 0.02f, (Quaternion.Inverse(ahead) * (pose.Wrist - eye.position)).x); // the hand led across to the left: the elbow comes in under it, or the sleeve lay over half the view
+            float drop = angler.Loading ? down.y : Mathf.Min(down.y, Mathf.Lerp(angler.Way == Tackle.Fly ? -0.35f : Mathf.Lerp(0.05f, Mathf.Lerp(-0.35f - 0.3f * load, -0.88f, over), brace), -0.6f, hang)); // at rest too: the fly rod lies so low that the sleeve lay level. With a reel an elbow under the hand only bends the wrist
             easy = pose.Wrist + (new Vector3(down.x, 0, down.z).normalized * Mathf.Sqrt(1 - drop * drop) + Vector3.up * drop) * HandShape.Forearm;
         }
         if (load > 0) easy = pose.Wrist + (easy - pose.Wrist + ahead * new Vector3(-0.05f * load + 0.09f * Works(51), 0.07f * Works(52), 0)).normalized * HandShape.Forearm;

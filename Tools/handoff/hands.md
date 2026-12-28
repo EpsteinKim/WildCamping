@@ -200,7 +200,12 @@ Mended since, by my own eyes beside the photographs only: R5, R6, R8, strip B 1 
 1. Eating from the stick (fish's wish): written, on the local branch `real-hands-stick`, not merged. The wrist rolls it over in two strokes (4.8 to 5.6 s): seen, right. The flick that throws the bones off (9.0 to 9.6 s, they fly from 9.3): mended after 456, where the turn piled up from frame to frame and the hand leapt up; not seen since. Look at `Ate` first, then merge.
 2. The hook: the forearm turns 40 to 60 degrees, the hand comes open and closes only at the hook, elbow lower.
 3. The cup: the thumb opposite the fingers at half height, not along the bottom edge.
-4. Arm and wrist in the fight at 0.3, 1 and 3 kg, float and lure, once method's new tapers and pose (a0597b5d on bend-1223: `acrossTo`, `leanSide`, `closing` in PoseRod) are merged.
+4. Arm and wrist in the fight: done 2026-12-28 in Hands.Reach, with a fish on and no fly rod (`fought`, 0.5 s). The arms follow the grip, no numbers per pose.
+   - The trunk goes after the hands (right arm 0.42 to 0.52 m from shoulder to wrist, left 0.5): the left hand ended short of the crank because it was out of reach.
+   - The left hand stays on the knob while the drag gives (it stands still on a spinning reel); only on the fly reel it still goes off (`LetRun`).
+   - The right elbow lies lower the harder the pull (`hauled`, 0.5 to 8 N) and the further the hand is led over to the left (`over`). The wrist may bend 45 degrees then, 37 otherwise: with the rod level a tighter cap lifts the elbow over the hand.
+   - The drag is 8 N, so 1 and 3 kg pull alike and the arms look alike; only a small fish looks lighter.
+   - Seen with HandsReview `PullFloat`, `PullLure`, `PullLoads` (KNOB pull lines), and TackleCheck.RodBendFloatRight.
 5. A second blind judge, the same five subjects.
 
 ## Motion from motion capture

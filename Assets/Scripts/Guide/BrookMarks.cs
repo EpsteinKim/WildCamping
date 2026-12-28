@@ -7,7 +7,7 @@ public partial class Guide
     const string Post = "설 자리";
     /// Below these metres from the fall it goes down in steep steps from hollow to hollow. shortcut: their water lies lower than Brook.Level says, let them in when Stream has given it their heights.
     const float Cascades = 80;
-    const float Near_ = 6.5f, Far_ = 8.5f; // as far as a first fly cast goes, and a short press with the lure
+    const float Near_ = 8, Far_ = 9.9f, First = 9.3f; // metres: a first fly cast, thrown when the line lies straight, goes that far (WalkCheck.FlyRing); the lure goes as far as one presses
     public const float Spread = 1.2f;      // half the ring: a pool is 4 to 6 m wide
 
     readonly List<(Vector3 stand, Vector3 lands)> posts = new();
@@ -95,6 +95,6 @@ public partial class Guide
         var eyes = feet + Vector3.up * 1.6f; var to = new Vector3(pool.at.x, top, pool.at.y);
         for (float t = 0.2f; t < 0.9f; t += 0.1f) if (Vector3.Lerp(eyes, to, t) is var p && Height(p) > p.y - 0.1f) return 0;
         if (Physics.CheckCapsule(feet + Vector3.up * 0.6f, feet + Vector3.up * 1.7f, 0.35f) || Physics.Linecast(eyes, to + Vector3.up * 0.15f) || Physics.Raycast(eyes, new Vector3(way.x, 0.3f, way.y), far)) return 0;
-        return deep + up - slope;
+        return deep + up - slope - Mathf.Abs(far - First);
     }
 }

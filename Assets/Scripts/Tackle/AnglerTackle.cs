@@ -1057,6 +1057,15 @@ public partial class Angler
 
     int flown;
 
+    /// Where the fly comes down if the line, now behind, is thrown forward; and where it is flying to, until it lies. Within half a metre from 1 s of the back cast on (WalkCheck.FlyRing); it draws no cast shorter.
+    Vector3? FlyLands()
+    {
+        if (cast is not { Casting: true }) return null;
+        var p = transform.position + Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized * (cast.Reaching + 0.85f);
+        p.y = Mathf.Max(GroundAt(p), Level(p) is var level && level > GroundAt(p) ? level : float.NegativeInfinity);
+        return p;
+    }
+
     float FlyTick(float dt)
     {
         // After a fish, or getting up from the water, the rod is somewhere else: the line hangs from it anew instead of being dragged there in one frame.

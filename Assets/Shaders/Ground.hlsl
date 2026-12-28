@@ -145,12 +145,15 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     Look looks[5];
     for (int z = 0; z < 5; z++) { looks[z].colour = 0; looks[z].slope = 0; looks[z].mask = float3(0, 1, 0); }
 
+    // On a slope of 45 degrees that rises one certain way Spread stands still, and there moss and tufts were drawn out into hair: such a bank takes them from the plan. All others keep it, GroundCover.Moss reckons with it.
+    float2 climb = -lay.xz / max(lay.y, 0.2); float tall = max(length(climb), 1e-3);
+    float2 at = length(climb / tall - tall * (p.y > 20 ? 1 : -1) * float2(0.6, -0.8)) < 0.65 ? bent.xz : q;
     UNITY_BRANCH if (w[0] > 0.01)
     {
         looks[0] = Flat(_Splat0, _Normal0, _Mask0, 2.4, min(soilLevel, 2), bent, dx, dy);
         // Level ground keeps the wet and stays green, a slope is last year's straw. Far off neither: the tints of the slopes are set there.
         // By the smoothed normal and frayed: the slope of the bare height map turns at every cell, and green met brown along straight lines.
-        float4 tuft = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, q / 6.1, dx.xz / 6.1, dy.xz / 6.1);
+        float4 tuft = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, at / 6.1, dx.xz / 6.1, dy.xz / 6.1);
         float high = looks[0].mask.b, close = 1 - smoothstep(25, 70, away);
         float damp = lerp(smoothstep(0.91, 1, n.y + (tuft.r + near.g - 1) * 0.07 + (high - 0.5) * 0.04), 0.5, smoothstep(60, 200, away));
         // Worn to the earth in places, and straw-coloured round them.
@@ -167,7 +170,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
             float mossy = smoothstep(0.2, 0.42, poor);
             UNITY_BRANCH if (mossy > 0)
             {
-                float4 bed = SAMPLE_TEXTURE2D_GRAD(_GroundMoss, STONE_SAMPLER, q / 1.2, dx.xz / 1.2, dy.xz / 1.2);
+                float4 bed = SAMPLE_TEXTURE2D_GRAD(_GroundMoss, STONE_SAMPLER, at / 1.2, dx.xz / 1.2, dy.xz / 1.2);
                 float3 cushion = lerp(float3(0.0135, 0.020, 0.004), lerp(float3(0.045, 0.064, 0.010), float3(0.094, 0.098, 0.011), saturate(tuft.g * 1.2 - 0.2)), bed.r) * lerp(0.3, 1.2, bed.g);
                 turf = lerp(turf, lerp(Grey(turf) * float3(0.62, 0.72, 0.15), cushion / 0.53, smoothstep(0.95, 0.45, high + (tuft.b - 0.5) * 0.8)) * lerp(1, 0.7, _Wetness), mossy);
             }
@@ -229,8 +232,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         float pale = saturate((near.g - 0.5) * 1.6 + (looks[1].mask.b - 0.45) * 1.8 + 0.5);
         looks[1].colour *= fallen * _DiffuseRemapScale1.rgb * lerp(float3(0.49, 0.48, 0.44), float3(0.67, 0.62, 0.57), lerp(0.5, pale, 0.3 + 0.7 * _LightNet));
         // Needles gather in drifts a hand or two wide, dry and pale on top, black and rotten between them.
-        float4 tuft = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, q / 9.7, dx.xz / 9.7, dy.xz / 9.7);
-        float4 drift = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, q.yx / 2.9, dx.zx / 2.9, dy.zx / 2.9);
+        float4 tuft = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, at / 9.7, dx.xz / 9.7, dy.xz / 9.7);
+        float4 drift = SAMPLE_TEXTURE2D_GRAD(_GroundNoise, s_trilinear_repeat_sampler, at.yx / 2.9, dx.zx / 2.9, dy.zx / 2.9);
         float dry = saturate((drift.g * 0.55 + tuft.a * 0.45 - 0.5) * 2.6 + 0.5 + (looks[1].mask.b - 0.45) * 1.6); // what lies on top is dry first: a soft edge looked like trodden earth
         dry = lerp(dry, 0.35, 0.8 * max(_Wetness, _Overcast)); // all wet it is of one tone; and without the sun the pale drifts looked like its spots
         looks[1].mask.b = saturate(0.45 + (looks[1].mask.b - 0.45) * grain);
@@ -244,8 +247,8 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         {
             // Carpets a stride wide that swell in the middle and end where their last cushions do, a finger above the needles.
             // Two sizes of cushion, so that neither shows its repeat. Tools/make_litter.py: tone, height, slope.
-            float4 bed = SAMPLE_TEXTURE2D_GRAD(_GroundMoss, STONE_SAMPLER, q / 1.2, dx.xz / 1.2, dy.xz / 1.2);
-            float4 large = SAMPLE_TEXTURE2D_GRAD(_GroundMoss, STONE_SAMPLER, q.yx / 5.3 + 0.37, dx.zx / 5.3, dy.zx / 5.3);
+            float4 bed = SAMPLE_TEXTURE2D_GRAD(_GroundMoss, STONE_SAMPLER, at / 1.2, dx.xz / 1.2, dy.xz / 1.2);
+            float4 large = SAMPLE_TEXTURE2D_GRAD(_GroundMoss, STONE_SAMPLER, at.yx / 5.3 + 0.37, dx.zx / 5.3, dy.zx / 5.3);
             float high = bed.g * 0.35 + large.g * 0.65;
             float strewn = smoothstep(0.52, 0.7, looks[1].mask.b) * saturate(drift.r * 3 - 0.5); // the topmost needles lie on the moss
             float edge = grown + (tuft.r * 0.6 + tuft.b * 0.4 - 0.5) * 0.9 + (drift.b - 0.5) * 0.3 + (high - 0.72) * 0.14 + (bed.g - 0.5) * 0.12 + (0.5 - looks[1].mask.b) * 0.1, moss = smoothstep(0, 0.03, edge) * (1 - 0.8 * strewn), deep = smoothstep(0, 0.16, edge);

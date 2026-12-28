@@ -623,7 +623,7 @@ public static class TarnBuilder
                 var p = way[i - 1] + along * Any(0, 1) + new Vector2(along.y, -along.x).normalized * (dice.Next(2) == 0 ? off : -off);
                 var up = data.GetInterpolatedNormal((p.x - ground.transform.position.x) / data.size.x, (p.y - ground.transform.position.z) / data.size.z);
                 var turn = Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(Any(-14, 14), Any(0, 360), Any(-14, 14));
-                if (Tarn.Out(p) < 1 || up.y < 0.72f || way.Zip(way.Skip(1), (a, b) => (p - a - (b - a) * Mathf.Clamp01(Vector2.Dot(p - a, b - a) / Mathf.Max(0.01f, (b - a).sqrMagnitude))).magnitude).Min() < 0.45f) continue;
+                if (Tarn.Out(p) < 1 || up.y < 0.72f || way.Any(w => (w - p).magnitude < 0.45f)) continue;
                 put.Add(((int)(gone / 24), dice.Next(4), Matrix4x4.TRS(On(p, 0.18f * size), turn, Vector3.one * size)));
             }
             gone += along.magnitude;

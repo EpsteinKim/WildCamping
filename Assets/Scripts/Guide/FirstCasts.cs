@@ -50,7 +50,7 @@ public partial class Guide
         if (!taken && taking) { Hint.Drop("덜컥!"); Hint.Drop("파리를 삼켰다"); Hint.Drop("털뭉치가 멈칫"); Hint.Drop("약한 입질"); }
         taking = taken;
         bool stuck = on && angler.Sim is { Stuck: true, LineBroken: false };
-        if (!stuck && snagged) { Hint.Drop("무언가에 걸렸다"); Hint.Drop("물풀에 걸렸다"); }
+        if (!stuck && snagged) { Hint.Drop("무언가에 걸렸다"); Hint.Drop("물풀에 걸렸다"); Hint.Drop("바닥에 걸렸다"); }
         snagged = stuck;
         if (!on) { lying = dragged = home = 0; empty = 0; wound = flying = false; return; }
         bool lure = angler.Way == Tackle.Lure, learning = Own < Learnt;
@@ -62,9 +62,11 @@ public partial class Guide
         if (lure) Lured(dt, learning); else if (angler.Loop is { } line) Flown(line, dt, learning);
     }
 
+    float sunk; // seconds the lure has been in the water
     void Lured(float dt, bool learning)
     {
         float far = angler.Sim.LineLength;
+        sunk = angler.InWater && far > 1.5f ? sunk + dt : 0;
         if (angler.Bare) wound = false;
         bare = angler.Bare && angler.Idle ? Then(bare, 1, dt) : 0;
         if (angler.Spares > 0 && Due(bare, 1)) Hint.Offer($"휠  주머니에서 새 루어 꺼내 달기   여벌 {angler.Spares}개");
@@ -86,8 +88,10 @@ public partial class Guide
     /// What to change after the second, the fourth and the sixth empty lure, in the order an angler does it: a little to the side, then how it is wound, then the place.
     string Change() => empty switch
     {
+        2 when Learning => "빈 루어로 돌아오는 때가 더 많습니다. 다음에는 고리 안의 왼쪽, 그다음은 오른쪽으로 조금씩 나누어 던지세요",
         2 => "빈 루어로 돌아오는 때가 더 많습니다. 다음에는 한 걸음 옆에서, 부채꼴로 나누어 던지세요",
-        4 => "또 비었다. 이번에는 " + (atBrook || angler.Wooden ? "" : "루어를 더 가라앉힌 뒤, ") + "오른쪽 버튼을 끊어 누르며 천천히 감으세요",
+        4 when atBrook => "또 비었다. 이번에는 오른쪽 버튼으로 감는 내내 왼쪽 버튼으로 톡톡 튕기세요",
+        4 => "또 비었다. 이번에는 " + (angler.Wooden ? "" : "루어를 더 가라앉힌 뒤, ") + "오른쪽 버튼을 끊어 누르며 천천히 감으세요",
         _ => "여기서는 물지 않는다. " + (atBrook ? NextPool(Flat(transform.position)) is var (steps, fall) && steps > 0 ? $"물을 거슬러 {steps}걸음쯤 위, {(fall ? "폭포 밑" : "다음")} 웅덩이로 옮기세요" : $"물을 따라 {-steps}걸음쯤 아래, 다음 웅덩이로 옮기세요"
             : (Wildlife.Kind(transform.position) & (Waters.Lake | Waters.Bay)) != 0 && (Grounds.Where(Grounds.Now) - Flat(transform.position)).magnitude > 60 ? $"오늘은 {Grounds.Name(Grounds.Now)}에 물고기가 모인다. 그쪽으로 옮겨 던지세요"
             : "물가를 따라 서른 걸음쯤 옮겨 다시 던지세요"),

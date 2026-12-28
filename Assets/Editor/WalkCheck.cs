@@ -656,6 +656,68 @@ public static partial class WalkCheck
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
+    /// Does the fly of one who does as told lie in the ring: three pools, thrown and thrown again, let go after "one, two", quick and slow, and a breath after the line lies straight. No pictures. Tools/unity.sh WalkCheck.FlyCount "WALKED".
+    public static void FlyCount()
+    {
+        Begin(9); Known(); Keep("rod", "slept"); TakeRod(1);
+        var all = guide.Posts;
+        foreach (int n in new[] { 0, all.Count / 2, all.Count - 1 })
+            foreach (float count in new[] { 0.3f, 1.7f, 2.1f })
+            {
+                var (stand, lands) = all[n];
+                angler.TakeUp(Tackle.Lure, true); angler.TakeUp(Tackle.Fly, true); Stand(stand, lands); Play(2); guide.Think(); Look(guide.Mark("던질 곳").Value); Soon(99);
+                for (int i = 0; i < 2; i++)
+                {
+                    angler.Hold = true; if (count < 1) Until(() => angler.Loop.Ripe, 4); Play(count); var said = angler.Lands ?? default;
+                    angler.Hold = false; Play(0.1f); Until(() => !angler.Loop.Casting, 8);
+                    var off = angler.Loop.Fly - lands; var to = Vector3.ProjectOnPlane(lands - stand, Vector3.up).normalized;
+                    float side = Vector3.Dot(off, Vector3.Cross(Vector3.up, to)), beyond = Vector3.Dot(off, to), missed = new Vector2(off.x, off.z).magnitude;
+                    Debug.Log($"WALK count pool {n}, {(count > 1 ? $"one, two in {count:0.0} s" : "as told")}, {(i > 0 ? "again" : "first")}: {beyond:+0.0;-0.0} on, {side:+0.0;-0.0} right, {missed:0.0} m from the middle (ring said {new Vector2(said.x - lands.x, said.z - lands.z).magnitude:0.0}) {(missed < Guide.Spread ? "IN" : "OUT")}, line {angler.Loop.Length:0.0}, wet {angler.Loop.Wet}, bites {Species.Bites(new Spot { waters = Waters.Stream, depth = Brook.Level(angler.Loop.Fly) + Brook.Dip(angler.Loop.Fly) - ground.SampleHeight(angler.Loop.Fly) - ground.transform.position.y, hour = Day.Hour, clock = Save.Clock() })}");
+                    Play(4);
+                }
+            }
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// Why no trout takes the lure at the brook: casts into the ring of the first pool, wound in different ways, with a fish that comes at once and with the game's own waiting. What became of each fish, where. No pictures. Tools/unity.sh WalkCheck.LureWhy "WALKED".
+    public static void LureWhy()
+    {
+        Begin(9); Known(); Keep("rod", "slept"); TakeRod(2);
+        var (stand, lands) = guide.Posts.OrderBy(p => (p.stand - player.transform.position).sqrMagnitude).First();
+        object Its(string field) => typeof(Chase).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(angler.Pursuit);
+        foreach (var (way, on, off, soon, many) in new[] { ("steady", 9f, 0f, true, 10), ("stops 0.4 s", 1f, 0.4f, true, 10), ("twitched", 9f, 0f, true, 10), ("twitched, own time at 9", 9f, 0f, false, 40), ("twitched, own time at 18:30", 9f, 0f, false, 40) })
+        {
+            if (way.EndsWith("18:30")) Object.FindAnyObjectByType<Day>().Show(18.5f);
+            angler.TakeUp(Tackle.Float, true); angler.TakeUp(Tackle.Lure, true);
+            int came = 0, near = 0, took = 0; float wound = 0;
+            var ends = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < many; i++)
+            {
+                if (soon || angler.Bare || angler.Sim.Stuck) { angler.TakeUp(Tackle.Float, true); angler.TakeUp(Tackle.Lure, true); } // its own time runs on from cast to cast
+                Stand(stand, lands); Play(1);
+                angler.Hold = true; Until(() => angler.Lands is { } at && new Vector2(at.x - lands.x, at.z - lands.z).magnitude < 0.8f, 2); angler.Hold = false;
+                Until(() => angler.InWater, 4); if (soon) Soon(0); Play(0.3f);
+                float t = 0; bool seen = false, beside = false, taken = false; string last = null;
+                for (; t < 25 && angler.Sim.LineLength > 1.5f && !taken; t += Dt)
+                {
+                    angler.Reel = t % (on + off) < on; angler.Hold = way.StartsWith("twitched") && t % 0.8f < 0.1f;
+                    if (angler.Pursuit is { } fish)
+                    {
+                        seen = true; beside |= fish.State == ChaseState.Near; taken = fish.State == ChaseState.Taken;
+                        var bait = angler.Sim.HookPosition;
+                        last = $"{fish.State} at {t:0.0} s, line {angler.Sim.LineLength:0.0} m, lure {bait.y - ground.SampleHeight(bait) - ground.transform.position.y:0.00} m over the bed, mood {(float)Its("mood"):0.0} of {(float)Its("keen"):0.0}, liking {fish.Liking:0.0}, still {(float)Its("still"):0.0}, beside {(float)Its("alongside"):0.0} s";
+                    }
+                    Play(Dt * 0.5f);
+                }
+                angler.Hold = false; if (!soon) { angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 8); } angler.Reel = false; wound += t; came += seen ? 1 : 0; near += beside ? 1 : 0; took += taken ? 1 : 0;
+                if (last != null) ends.Add($"cast {i + 1}, {last}");
+            }
+            Debug.Log($"WALK lure {way}: {many} casts of {wound / many:0.0} s, a fish came to {came}, was beside it in {near}, took it in {took}");
+            foreach (var e in ends) Debug.Log($"WALK lure    {way}: {e}");
+        }
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
     /// The same at a pool far down the brook and at one in the middle, with the pad. Tools/unity.sh WalkCheck.PostMore "WALKED"
     public static void PostMore()
     {
@@ -691,7 +753,7 @@ public static partial class WalkCheck
         Stand(stand, lands); if (hour > 20) Lamp(); Play(3); Shot("2-there");
         if (rod == 1)
         {
-            Soon(99); angler.Hold = true; Until(() => angler.Loop.Ripe, 4); Play(0.2f); Shot("3-behind"); angler.Hold = false; Down(); var fly = angler.Loop.Fly; Step($"the fly {new Vector2(fly.x - lands.x, fly.z - lands.z).magnitude:0.0} m from the middle of the ring"); Shot("4-down");
+            Soon(99); Look(guide.Mark("던질 곳").Value); angler.Hold = true; Until(() => Beat == Stroke.Act.Loose, 4); Play(0.3f); Shot("3-behind"); angler.Hold = false; Down(); var fly = angler.Loop.Fly; Step($"the fly {new Vector2(fly.x - lands.x, fly.z - lands.z).magnitude:0.0} m from the middle of the ring"); Shot("4-down");
             Debug.Log($"WALKED {Path.GetFullPath(folder)}"); return; }
         angler.Hold = true; Must(Until(() => { guide.Aim(); return angler.Lands is { } at && new Vector2(at.x - lands.x, at.z - lands.z).magnitude < 0.6f; }, 2), "the throw's ring comes into it"); Shot("3-now"); angler.Hold = false;
         Play(3); Shot("4-thrown"); Step($"lies {new Vector2(angler.Sim.FloatPosition.x - lands.x, angler.Sim.FloatPosition.z - lands.z).magnitude:0.0} m from the middle of the ring");
@@ -1777,7 +1839,7 @@ public static partial class WalkCheck
     /// Until a fish has the fly or the lure in its mouth, thrown again as often as needed; the lure is wound with pauses, as the words say after the first has turned away.
     static bool Taken(float load = 1)
     {
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 24; i++) // at the brook a fish goes again as often as it comes (LureWhy)
         {
             if (angler.Bare) angler.TakeUp(Tackle.Lure, true);
             if (angler.Way == Tackle.Lure && angler.Sim.LineLength < 4)
@@ -1788,14 +1850,14 @@ public static partial class WalkCheck
             else if (angler.Way == Tackle.Fly) { Stroked(); Play(1); }
             for (float t = 0; t < 40 && !(angler.Way == Tackle.Lure && angler.Sim.LineLength < 3); t += Dt)
             {
-                if (angler.Pursuit?.State == ChaseState.Taken) { angler.Reel = false; return true; }
+                if (angler.Pursuit?.State == ChaseState.Taken) { angler.Reel = angler.Hold = false; return true; }
                 if (angler.Pursuit == null) Soon(0);
                 else if (film >= 0) typeof(Chase).GetField("picky", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler.Pursuit, 0f); // the story goes on to a fish
-                angler.Reel = angler.Way == Tackle.Lure && t % 2.1f < 1.4f && !angler.Sim.Stuck;
+                angler.Reel = angler.Way == Tackle.Lure && !angler.Sim.Stuck; angler.Hold = angler.Reel && t % 0.8f < 0.1f; // as told at the brook
                 if (angler.Sim.Stuck && t % 1 < Dt) Press();
                 Play(Dt * 0.5f);
             }
-            angler.Reel = false;
+            angler.Reel = angler.Hold = false;
         }
         Debug.Log("WALK nothing took it");
         return false;

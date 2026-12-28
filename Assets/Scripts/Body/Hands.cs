@@ -466,7 +466,7 @@ public class Hands : MonoBehaviour
     }
 
     static readonly Vector3 winds = new(-0.72f, -0.35f, -0.6f), windsLow = new(-0.55f, -0.6f, -0.58f); // from the winding hand to its elbow; the fly reel lies low in the view, where a level sleeve was a bar along its edge
-    static readonly float[] uneven = { 0, -9, 4, -5, 8 }, spread = { 0, 2.5f, 0, 2, 5 }, eased = { 0, -8, 4, 16, 10 }; // degrees a joint; spread: sideways; the last in an open hand from which a fish has gone: no two fingers alike
+    static readonly float[] uneven = { 0, -9, 4, -5, 8 }, spread = { 0, 7, 0, -1, -6 }, eased = { 0, -8, 4, 16, 10 }; // degrees a joint; spread: sideways; the last in an open hand from which a fish has gone: no two fingers alike
     static readonly float[] onLineFinger = { 42, 50, 25 }, apart = { 0, 9, 2, -7, -17 }; // the fingers of an open hand
 
     /// From where the hand is, `t` of the way to the hook in the corner of the mouth, between thumb and index finger. It turns the hook back, then draws it.
@@ -1030,21 +1030,21 @@ public class Hands : MonoBehaviour
         if (!fly) { var round = Quaternion.Euler(0, 0, -15); (onRod.Wrist, onRod.Rotation) = (round * onRod.Wrist, round * onRod.Rotation); }
         // The scanned hand held a plain handle, every finger bent alike. Round a rod the forefinger lies looser and the little one closes tighter; what a knuckle opens the next joint takes up, so the pads stay on it.
         for (int f = 1; f < 5; f++) (onRod.Bend[f, 0], onRod.Bend[f, 1]) = (onRod.Bend[f, 0] + uneven[f], onRod.Bend[f, 1] - 1.2f * uneven[f]);
-        // Nor do they lie in an even stack: the forefinger leans on the middle one, the ring finger lies away from the reel's foot, the little one apart and looser.
-        for (int f = 1; f < 5; f++) onRod.Splay[f] += spread[f];
+        // Skin to skin, two before the reel's foot and two behind it: evenly parted they looked like a stack.
+        if (!fly) for (int f = 1; f < 5; f++) onRod.Splay[f] += spread[f];
         onRod.Bend[4, 1] -= 7;
         if (fly) (onRod.Bend[0, 1], onRod.Bend[0, 2]) = (onRod.Bend[0, 1] + 5, onRod.Bend[0, 2] - 16); // the thumb pressed flat along the top of the cork
         onButt.Set(Grips.Butt, -1);
         onButt.Wrist += new Vector3(0, 0, angler.Way == Tackle.Lure ? -0.08f : -0.12f);
         Round(onNet, Grips.Net, -1, Vector3.zero, Vector3.forward, new Vector3(-0.9f, -0.44f, 0));
         // The thumb behind the knob, towards the elbow, the fingers in front of it. The line lies so that the wrist is nearly straight with the elbow below the hand.
-        onCrank.Set(Grips.FlyKnob, -1);
-        (onCrank.Rotation, onCrank.Wrist) = HandHold.Pinched(-1, Vector3.right, new Vector3(0, 0.5f, -0.87f), Grips.FlyKnob);
-        if (!fly) onCrank.Bend[1, 0] -= 7; // the knob of a spinning reel is the thicker one
+        var knob = fly ? Grips.FlyKnob : Grips.Crank;
+        onCrank.Set(knob, -1);
+        (onCrank.Rotation, onCrank.Wrist) = HandHold.Pinched(-1, Vector3.right, new Vector3(0, 0.5f, -0.87f), knob);
         if (!fly) onCrank.Wrist += Vector3.left * 0.007f; // on the outer half of the knob: the fingertips reach past the pads and came within 14 mm of the other hand at the top of the turn
         onLine.Set(Grips.Line, -1);
         (onLine.Rotation, onLine.Wrist) = HandHold.Pinched(-1, new Vector3(0.17f, 0.7f, 0.7f), new Vector3(-0.36f, 0.69f, -0.62f), Grips.Line); // as in the photograph it was taken from, turned with the forearm: thumb up, the line up to the rod
-        for (int f = 2; f < 5; f++) (onLine.Bend[f, 1], onLine.Bend[f, 2]) = (onLine.Bend[f, 1] + 22 - 3 * f, onLine.Bend[f, 2] + 14); // curled in under the forefinger, as in the film: half straight they looked limp
+        for (int f = 2; f < 5; f++) (onLine.Bend[f, 1], onLine.Bend[f, 2]) = (96 - 4 * f, 50 - 3 * f); // shut in the palm under the forefinger, as in the film: half open the hand made an OK sign
         onLine.Bend[1, 1] += 5;
         onLine.Thumb.x -= 0.036f; // its pad on the line: it lay 2 to 4 mm from it
         gripped = angler.Way;

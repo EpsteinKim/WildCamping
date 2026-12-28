@@ -659,9 +659,11 @@ public static partial class HandsCheck
 
     /// The left hand on the crank of each new rod: at rest after winding, then in a fight at each quarter of a turn. A row each: the player's eye, from the left, from above, from the front.
     /// The log tells how far thumb, index and middle finger are from the knob, below 0 pressed in.
-    static void Reel()
+    static void Reel() { Reel(Tackle.Float); Reel(Tackle.Lure); } // all three in one run take 12 GB
+    static void ReelFly() => Reel(Tackle.Fly);
+    static void Reel(Tackle way)
     {
-        foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly }) Run(() =>
+        Run(() =>
         {
             Take(way);
             var skin = new Mesh();
@@ -695,7 +697,10 @@ public static partial class HandsCheck
                 var left = v.Where((_, i) => i % 3 == 0).Select(body.transform.TransformPoint).ToArray();
                 other.BakeMesh(skin, true);
                 var right = skin.vertices.Where((_, i) => i % 3 == 0).Select(other.transform.TransformPoint).ToArray();
-                text += $"; hands apart {Mathf.Sqrt(left.Min(a => right.Min(b => (a - b).sqrMagnitude))) * 1000:0}";
+                var (a, b) = (left[0], right[0]);
+                foreach (var l in left) foreach (var r in right) if ((l - r).sqrMagnitude < (a - b).sqrMagnitude) (a, b) = (l, r);
+                int near = System.Array.IndexOf(left, a) * 3, to = System.Array.IndexOf(right, b) * 3;
+                text += $"; hands apart {(a - b).magnitude * 1000:0} ({names[w[near].boneIndex0]} from {other.bones[other.sharedMesh.boneWeights[to].boneIndex0].name}, from the knob {angler.Rod.InverseTransformVector(a - at) * 1000:0} and {angler.Rod.InverseTransformVector(b - at) * 1000:0} mm)";
                 Debug.Log($"KNOB {way} {what} mm:{text}; elbow {elbow:0.00}, wrist {hand:0.00} in the view");
             }
             angler.Reel = true; Step(1.4f); angler.Reel = false; Step(0.5f);

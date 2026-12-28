@@ -114,7 +114,12 @@ public static class BodyBuilder
             int queue = skin.renderQueue;
             skin.shader = Shader.Find("WildCamping/FishSkin"); // what a wet skin mirrors, and where; Fish.Wet takes it back as it dries
             skin.renderQueue = queue;
-            if (skin == skins[0]) { skin.SetFloat("_Sheen", 0.05f); skin.SetFloat("_Glints", 0.25f); skin.SetFloat("_Shut", name == "eel" ? 0.45f : 1); } // an eel hangs upright, all of it flank: shut, it was a dull strap
+            if (skin == skins[0] && name is not ("eel" or "catfish")) // in the sun the back glints scale by scale: smooth, it was one white field behind the head
+            {
+                skin.SetFloat("_Ripple", 0.9f); skin.SetFloat("_SmoothnessRemapMax", 1.06f);
+                skin.SetFloat("_NormalScale", name == "crucian" ? 1.6f : 2.4f); // its scales are drawn (make_fish.py, shingled), clearer than a scan has them
+            }
+            if (skin == skins[0]) { skin.SetFloat("_Sheen", 0.05f); skin.SetFloat("_Glints", name is "eel" or "catfish" ? 0.25f : 0.12f); skin.SetFloat("_Shut", name == "eel" ? 0.45f : 1); } // an eel hangs upright, all of it flank: shut, it was a dull strap
         }
         var sunk = Lit(FishArt + name + "_sunk.mat");
         sunk.CopyPropertiesFromMaterial(skins[1]);

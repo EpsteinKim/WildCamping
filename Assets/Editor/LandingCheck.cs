@@ -160,6 +160,8 @@ public static class LandingCheck
     public static void WholeSun() => ArtAt(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), true, "-sun");
     /// Carp and masu (art-pair.txt), each once as it is and once with its colour black: what is left is what its wet film mirrors.
     public static void Heads() => ArtAt(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), true, "-head");
+    public static void Gloss() => ArtAt(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), true, "-gloss");
+    public static void GlossGrey() => ArtAt(Noon(w => w.Cloud > 0.8f && w.Wet == 0), true, "-gloss");
     public static void Pair() => ArtAt(36, true, "-pair");
     /// One kind twice in FishSkin.shader: with 4 % of white mirror on the back and 18 % on the flank, and with 6 and 29; under cloud at noon, in full sun, and under a low sun.
     /// As chrome it mirrored a sky of 0.51 down to two thirds of its flank, 0.16 at the belly.
@@ -198,6 +200,15 @@ public static class LandingCheck
                         var head = fish.transform.TransformPoint(0, 0, -0.14f); cam.transform.LookAt(head);
                         Shot($"{model}-head{side}", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.24f * 9 / 16 / Vector3.Distance(head, cam.transform.position)), 8, 60));
                     }
+                if (list == "-gloss") // the same shoulder in the sun with other values, one picture each
+                {
+                    var skin = Of<Material[]>(fish, "skins")[0]; var head = fish.transform.TransformPoint(0, 0, -0.22f); cam.transform.LookAt(head);
+                    foreach (var way in File.ReadAllLines("Logs/landing/gloss.txt").Where(l => l.Trim() != "")) // name property=value ...
+                    {
+                        foreach (var set in way.Split(' ').Skip(1)) skin.SetFloat(set.Split('=')[0], float.Parse(set.Split('=')[1], System.Globalization.CultureInfo.InvariantCulture));
+                        Shot($"{model}-gloss-{way.Split(' ')[0]}", 20, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.32f * 9 / 16 / Vector3.Distance(head, cam.transform.position)), 8, 60));
+                    }
+                }
                 cam.transform.rotation = was;
                 continue;
             }

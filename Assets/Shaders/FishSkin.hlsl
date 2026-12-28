@@ -1,4 +1,4 @@
-float _Sheen, _Glints, _Shut;
+float _Sheen, _Glints, _Shut, _Ripple;
 
 // HDRP gives a skin the sky on all sides: chrome, a carp in the hands mirrored a bright horizon down to two thirds of its flank. In truth only the back mirrors the sky;
 // the flank mirrors shore, wood and ground, and the angler's own dark coat.
@@ -35,6 +35,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
     surfaceData.specularOcclusion *= lerp(1, OpenSky(r, V, max(surfaceData.metallic, silver)), _Shut); // silver is nothing but what it mirrors: water and pale shingle, less dark than wood
 #ifndef _MATERIAL_FEATURE_TRANSMISSION
+    surfaceData.perceptualSmoothness = saturate(surfaceData.perceptualSmoothness);
+    surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, film, _Ripple)); // the sun as well: on the bare skin it lay as one white field over the whole shoulder
     // The silver under a clear skin is white, whatever the skin's colour: with HDRP's metal a dark back could mirror only darkly.
     bool eye = uv.x > 0.936 && uv.y < 0.142; // their place in the picture (make_fish.py): a veil over the pupil is a dead fish's
     float metal = surfaceData.metallic, thick = smoothstep(0.35, 0.8, broad.x), mirror = eye ? 0 : _Sheen * lerp(0.8, 3.6, silver); // _Sheen .05: 4 % on the back and the marks, 18 % on the flank

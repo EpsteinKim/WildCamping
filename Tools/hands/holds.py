@@ -21,6 +21,7 @@ FLY=dict(SPIN,at=[1.0,*LIES[1:3],0,10,LIES[5]],index=[-.1,55,80,42],middle=[0,62
 bar=lambda r,**k:Grip(lambda z:np.full_like(z,r),0,span=(-.3,.3),**k)
 KNOB={'index':[0.023,40.088,74.749,31.226],'middle':[0.087,48.418,71.775,34.278],'ring':[0.013,52.257,61.393,31.352],'little':[-0.014,53.669,55.537,26.977],'thumb':[0.515,-0.293,9.375,49.638,20.486]}  # as the spinning reel's: from the usual start the fingers come out straight
 IDLE=((40,58),(66,82),(74,84))  # the two fingers off the knob fold into the palm; half open they stand up like a claw
+FIST=((62,82),(72,86),(76,84))
 JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None,FLY),butt=(bar(.0128,slope=.8,roll=(-60,-35),along=.6,firm=True,close=150),None,dict(FLY,at=[*LIES[:3],0,-45,LIES[5]])),net=(bar(.0165,slope=.8,roll=(-35,-10),along=.8,firm=True,close=150),None,dict(FLY,at=[*LIES[:3],0,-22,LIES[5]])),
  # A roasting stick, held as a poker is: the thumb along it towards the fire.
  stick=(bar(.0085,slope=1.0,roll=(8,25),wrap=95,firm=True,along=1.1,top=-.25,close=150),None,dict(FLY,at=[1.0,LIES[1]-.004,LIES[2],0,10,LIES[5]],index=[-.1,60,90,50],middle=[0,68,95,50],ring=[0,74,95,48],little=[.05,78,85,44])),
@@ -29,9 +30,9 @@ JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None,FLY),butt=(bar(.0128,slope=.8,roll
  # The hook in a fish's mouth: as `pinch`, but the fingers less folded back under the hand, ring finger and little finger in the palm.
  take=(Pinch(.0012,.006,(-.15,-.72,.68),(-.12,-.66,-.74),.6,('index',),(-90,),idle=((50,66),(64,76),(70,74))),(-.026,-.066,.104)),
  knob=(Pinch(.0101,.0115,(-.25,-.87,.42),(-.12,-.42,-.9),.6,('index','middle'),(-72,-108),idle=IDLE),(-.022,-.062,.085),dict(KNOB,index=[0,34,58,26],middle=[0,42,58,28])),
- # The reel's handle: deep between thumb and the middle bone of the forefinger, as filmed (reference-rods.md, TSUUmWgg2oA). At the fingertips, as `knob`, the hand stood round it as an open ring.
- crank=(Pinch(.0101,.0115,(-.25,-.87,.42),(-.12,-.42,-.9),.6,('index','middle'),(-72,-108),idle=IDLE,bone=dict(index=1),reach=.012),(-.026,-.048,.075),dict(KNOB,index=[0,40,80,60],middle=[0,54,86,46])),
- flyknob=(Pinch(.0043,.008,(-.25,-.87,.42),(-.12,-.42,-.9),.6,('index','middle'),(-70,-110),idle=IDLE),(-.022,-.068,.08),KNOB))
+ # The reel's handle, as filmed from the eye (reference-rods.md, xbeaWxipvXg): between the pads of thumb and forefinger alone, the forefinger bent at the knuckle and only 60 to 70 degrees in the middle, or it stands over the thumb as a high hoop. The others in the palm.
+ crank=(Pinch(.0101,.0115,(-.2,-.55,.81),(-.12,-.83,-.54),.6,('index',),(-90,),idle=FIST,reach=.016,like=dict(index=(52,64,24))),(-.024,-.062,.085),dict(KNOB,index=[0,50,64,26],middle=[0,64,82,44],ring=[0,72,86,45],little=[0,76,84,44])),
+ flyknob=(Pinch(.0043,.008,(-.2,-.55,.81),(-.12,-.83,-.54),.6,('index',),(-90,),idle=FIST,like=dict(index=(52,64,24))),(-.024,-.066,.085),dict(KNOB,index=[0,50,64,26],middle=[0,64,82,44],ring=[0,72,86,45],little=[0,76,84,44])))
 # The winding hand sits 7 mm out along the knob of make_rods.py (Hands.cs), so the finger ends lie over its inner end: its true outline there, not a long bar.
 k=JOBS['crank'][0]; k.span=(-.006,.0208); k.radius=lambda z:np.interp(z-.007,(-.013,-.0112,-.0065,-.002,.002,.007,.011,.0138),(.004,.0078,.0099,.0105,.0103,.0092,.0077,.0054))
 CLOSED=dict(at=[.45,.055,0,0,90,0],index=[0,88,111,68],middle=[0,88,111,68],ring=[0,88,111,66],little=[0,88,110,62],thumb=[.5,-1.1,20,50,30,0])

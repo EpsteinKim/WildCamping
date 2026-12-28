@@ -1356,8 +1356,8 @@ public partial class Angler : MonoBehaviour
         float moon = 1 + 2 * Day.Moonlit;
         if (wingLook) { wingLook.SetColor("_EmissiveColor", new Color(0.9f, 0.9f, 0.88f) * Mathf.Lerp(0.02f * moon, 0.35f, day)); }
         // The yarn gives back what sky there is, a little more at dusk than the water does, so it is found there too.
-        if (postLook) postLook.SetColor("_EmissiveColor", PostColour * Mathf.Lerp(0.04f * moon, 0.3f, day));
-        if (hairLook) hairLook.SetColor("_EmissiveColor", HairColour * Mathf.Lerp(0.02f * moon, 0.3f, day)); // as the wing: the sky's light, which white hair gives back
+        if (postLook) postLook.SetColor("_EmissiveColor", PostColour * Mathf.Lerp(0.04f * moon, 0.2f, day));
+        if (hairLook) hairLook.SetColor("_EmissiveColor", HairColour * Mathf.Lerp(0.12f * moon, 0.3f, day)); // as the wing: the sky's light, which white hair gives back
         // With the sun, as the fly line: high, the sky's light along it; low, at 19:30, hardly any, or it stood out as a white glowing wire before
         // the pale pebbles (4986457a, 19:30).
         float sunUp = life && life.Sunward != Vector3.zero ? Mathf.Clamp01(life.Sunward.y / 0.4f) : 0;

@@ -404,7 +404,7 @@ public partial class Angler
             for (int i = 0; i < flyLooks.Length - 1; i++)
             {
                 var post = Shape(PrimitiveType.Cylinder, postLook, flyLooks[i], new Vector3(0, 0.0055f, 0.001f), new Vector3(0.0028f, 0.0033f, 0.0028f), 0);
-                post.GetComponent<MeshFilter>().sharedMesh = tuft ??= Tuft(); // a tuft, not a column: grown far out, a cylinder was a small brick at 9 m
+                post.GetComponent<MeshFilter>().sharedMesh = tuft ??= Tuft(11, -0.1f); // a tuft, not a column: grown far out, a cylinder was a small brick at 9 m
                 post.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 posts[i] = post.transform;
             }
@@ -423,11 +423,16 @@ public partial class Angler
             // Without it the brass in the guide's circle could not be told from the stones (notebook's reader, 2026-12-28).
             hairLook = Paint(whiteSkin, HairColour, 0.25f);
             hairLook.SetFloat("_EmissiveExposureWeight", 0);
+            var hairBack = Paint(whiteSkin, new Color(0.02f, 0.025f, 0.02f), 0.25f);
             hairs = new[] { spoon, minnowLure }.Select(l =>
             {
                 var hair = Shape(PrimitiveType.Cylinder, hairLook, l, Vector3.zero, Vector3.one, -90); // its tips to the tail
-                hair.GetComponent<MeshFilter>().sharedMesh = tuft ??= Tuft();
+                hair.GetComponent<MeshFilter>().sharedMesh = hairTuft ??= Tuft(24, 0.45f);
                 hair.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                // Dark over white, as many are tied: over pale gravel the dark back shows, over dark water the white (at 6 m the white alone was one pebble more).
+                var back = Shape(PrimitiveType.Cylinder, hairBack, hair, new Vector3(0, 0.05f, 0.3f), new Vector3(1, 1, 0.6f), 0);
+                back.GetComponent<MeshFilter>().sharedMesh = hairTuft;
+                back.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 return hair;
             }).ToArray();
             Hair(1, 1);
@@ -1538,7 +1543,7 @@ public partial class Angler
 
     /// What the float says where nothing will come, said for the fly and the lure too: they were silent, and a newcomer waited in vain.
     /// True when it said something: the teaching of that rod then waits for a cast into living water, so neither line hides the other.
-    const string ShallowFly = "너무 얕습니다. 왼쪽 버튼을 눌렀다 놓기를 두세 번 되풀이해 더 멀리 던지거나, 개울의 깊은 웅덩이로 가세요";
+    const string ShallowFly = "너무 얕습니다. 먼저 오른쪽 버튼을 누르고 줄을 끝까지 감은 뒤, 개울의 깊은 웅덩이로 걸어가세요";
     /// The fly or the lure last came down where it is too shallow for a fish: for the corner's words.
     public bool Thin { get; private set; }
     bool Silent(Vector3 at)
@@ -1548,7 +1553,7 @@ public partial class Angler
         var spot = Here(depth);
         // Not while a fish is at the fly or lure: "물살이 얕다" was said as one looked it over (notebook).
         string why = chase != null ? null : spot.waters == 0 ? "따뜻한 물이라 물고기가 없다. 줄을 감아 들이고 호수나 개울에 던지세요" : depth < 0.3f && spot.waters != Waters.Stream ? Way == Tackle.Fly ? ShallowFly : Shallow
-            : !Species.Bites(spot) ? spot.waters == Waters.Stream ? Quiet(spot) : spot.waters == Waters.Lake && Species.Bites(Here(depth + 3)) ? Way != Tackle.Fly ? Shallow : cast.Length > 10 ? "너무 얕습니다. 줄이 닿는 데까지 얕은 물가다. 개울의 깊은 웅덩이로 가세요" : ShallowFly : "물이 조용하다. 지금은 아무것도 먹지 않는 듯하다. 다른 물이나 해 질 녘이 낫다" : null;
+            : !Species.Bites(spot) ? spot.waters == Waters.Stream ? Quiet(spot) : spot.waters == Waters.Lake && Species.Bites(Here(depth + 3)) ? Way != Tackle.Fly ? Shallow : ShallowFly : "물이 조용하다. 지금은 아무것도 먹지 않는 듯하다. 다른 물이나 해 질 녘이 낫다" : null;
         if (why != null) Say(why);
         Thin = why != null && why.StartsWith("너무 얕");
         return why != null;
@@ -1670,40 +1675,41 @@ public partial class Angler
     Material postLook; // the dry fly's post of bright yarn, standing up out of the film (Glow)
     static readonly Color PostColour = new(1, 0.62f, 0.42f); // hi-vis salmon, as real parachute posts are: white is lost in the glare of the water
     Transform[] posts; // the posts of the dry flies, kept from going under a few pixels far out (ShowFly)
-    static Mesh tuft;
+    static Mesh tuft, hairTuft; // the fly's yarn, open; the lure's hair, close
 
     /// The post's yarn as tied: eight fibres from a narrow foot, spread and frayed at the top and leaning a little to one side, in the
     /// cylinder's room (radius 0.5, height -1 to 1) so that it takes its place and scale. Darker below: the normals there turn down, away from the sky.
-    static Mesh Tuft()
+    static Mesh Tuft(int Fibres, float low)
     {
-        const int Fibres = 8;
+        // Single hairs with gaps between, a fan wider at the top, drawn to points of uneven height: eight thick ones closed up into a block of wood (the reader of 2026-12-28).
         var random = new System.Random(7);
         float R(float a, float b) => a + (b - a) * (float)random.NextDouble();
-        var points = new Vector3[Fibres * 6];
-        var tris = new int[Fibres * 7 * 3];
+        var points = new Vector3[Fibres * 7];
+        var tris = new int[Fibres * 9 * 3];
         int t = 0;
         for (int f = 0; f < Fibres; f++)
         {
-            float a = f * Mathf.PI * 2 / Fibres + R(-0.3f, 0.3f), turn = a + R(-0.4f, 0.4f), spread = R(0.28f, 0.48f);
-            var foot = new Vector3(Mathf.Cos(a) * 0.1f, -1, Mathf.Sin(a) * 0.1f);
-            var top = new Vector3(Mathf.Cos(turn) * spread + 0.1f, R(0.6f, 1), Mathf.Sin(turn) * spread);
-            var axis = (top - foot).normalized;
-            var across = Vector3.Cross(axis, Vector3.up).sqrMagnitude > 1e-4f ? Vector3.Cross(axis, Vector3.up).normalized : Vector3.right;
+            float a = f * 2.4f + R(-0.3f, 0.3f), spread = 0.6f * Mathf.Sqrt((f + 0.5f) / Fibres), high = R(low, 1);
+            var out_ = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+            Vector3 foot = out_ * (spread * 0.1f) + Vector3.down, tip = out_ * spread + Vector3.up * high, belly = Vector3.Lerp(foot, tip, 0.8f);
+            var axis = (tip - foot).normalized;
+            var across = Vector3.Cross(axis, Vector3.forward).normalized;
             var other = Vector3.Cross(axis, across);
             for (int k = 0; k < 3; k++)
             {
                 float u = k * Mathf.PI * 2 / 3;
                 var round = across * Mathf.Cos(u) + other * Mathf.Sin(u);
-                points[f * 6 + k] = foot + round * 0.07f;
-                points[f * 6 + 3 + k] = top + round * R(0.1f, 0.16f); // frayed: each end its own width
+                points[f * 7 + k] = foot + round * 0.03f;
+                points[f * 7 + 3 + k] = belly + round * 0.07f;
             }
+            points[f * 7 + 6] = tip;
             for (int k = 0; k < 3; k++)
             {
-                int a0 = f * 6 + k, a1 = f * 6 + (k + 1) % 3, b0 = a0 + 3, b1 = a1 + 3;
+                int a0 = f * 7 + k, a1 = f * 7 + (k + 1) % 3, b0 = a0 + 3, b1 = a1 + 3;
                 (tris[t++], tris[t++], tris[t++]) = (a0, a1, b0); // outward, as Unity winds a front face
                 (tris[t++], tris[t++], tris[t++]) = (a1, b1, b0);
+                (tris[t++], tris[t++], tris[t++]) = (b0, b1, f * 7 + 6);
             }
-            (tris[t++], tris[t++], tris[t++]) = (f * 6 + 3, f * 6 + 4, f * 6 + 5);
         }
         var mesh = new Mesh { name = "Fly post tuft", vertices = points, triangles = tris };
         mesh.RecalculateNormals();

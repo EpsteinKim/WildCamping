@@ -683,6 +683,7 @@ public static partial class WalkCheck
     public static void SeenFly() => Seen(8.5f, 1);
     public static void SeenFlyLate() => Seen(19.5f, 1);
     public static void SeenLure() => Seen(9, 2);
+    public static void SeenLureNight() => Seen(21.5f, 2);
     static void Seen(float hour, int rod)
     {
         (W, H) = (2560, 1440);

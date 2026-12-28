@@ -15,6 +15,8 @@ public class Midges : Creature
     public static readonly List<Vector3> Over = new();
     /// One of them is before the eyes, near enough to be found at once (Guide).
     public static bool InSight { get; private set; }
+    /// The corner speaks of them, for the fly tied on is another: the outline stays until it is changed (Guide).
+    public static bool Sought;
     readonly bool[] brook = new bool[Clouds]; // over a pool of the brook
     readonly float[] shown = new float[Clouds], look = new float[Clouds], lit = new float[Clouds], sunny = new float[Clouds], called = new float[Clouds];
     readonly bool[] told = new bool[Clouds], drowned = new bool[Clouds]; // drowned: after sunset, and a dark hill behind it
@@ -38,6 +40,7 @@ public class Midges : Creature
     {
         float hour = Wildlife.Raining ? 0 : Mathf.Max(Wildlife.During(5.3f, 8.5f), Wildlife.During(16.8f, 20.5f), Appetite.Before(Save.Clock()));
         bool hatch = Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None;
+        if (hatch) hour = 1; // as long as the words speak of them (Rises.Hatch, to 21): at 20:45 they were too thin to be found
         Over.Clear(); InSight = false;
         bool any = false, dim = w.Sunward == Vector3.zero;
         // Once the sun is gone one gathers in the light of a lantern set down by the water.
@@ -72,7 +75,7 @@ public class Midges : Creature
             float tall = c == 0 && atLamp ? 1.5f : Tall[c] * grand[c], wide = Wide[c] * grand[c];
             looks[c] = new Vector4(tall, wide, c * 2.4f, Mathf.MoveTowards(looks[c].w, lit[c], dt));
             var foot = middle[c] + Vector3.down * Low;
-            places[c] = new Vector4(foot.x, foot.y, foot.z, shown[c] * (Mayfly ? 0.35f : 1));
+            places[c] = new Vector4(foot.x, foot.y, foot.z, shown[c] * (Mayfly ? 0.55f : 1));
             if (shown[c] < 0.02f) continue;
             // It wanders about its place and leans with the wind, most at its top; its middle, and so the outline, goes with it.
             float t = w.Now, own = c * 2.4f, bend = 0.22f + 0.16f * Mathf.Sin(t * 0.6f + own);
@@ -89,7 +92,8 @@ public class Midges : Creature
             InSight |= shown[c] > 0.6f && away < 24 && !drowned[c] && w.InView(heart, 0.5f);
             if (brook[c])
             {
-                if (!told[c] && Hint.Told("hatch fly")) (told[c], called[c]) = (true, w.Now); // outlined while the guide says which fly is like them
+                if (!told[c] && (Sought || Hint.Told("hatch fly"))) (told[c], called[c]) = (true, w.Now); // outlined while the guide says which fly is like them: with the corner, for by night the line of words has the lantern and the weather to tell first
+                else if (told[c] && Sought) called[c] = Mathf.Max(called[c], w.Now - 5);
                 continue;
             }
             // Not before the first fish is kept: the journey begins in a hatch, and the float is learned first. The notebook writes the hatch down (Met).

@@ -1529,6 +1529,7 @@ public partial class Angler
     const string ShallowFly = "너무 얕습니다. 왼쪽 버튼을 눌렀다 놓기를 두세 번 되풀이해 더 멀리 던지거나, 개울의 깊은 웅덩이로 가세요";
     bool Silent(Vector3 at)
     {
+        if (Way == Tackle.Fly && cast.Out < FlyLine.Least + 0.8f) return true; // hanging from the tip into the water at one's feet, not thrown: at the ring itself one was sent to look for a pool
         float depth = waterAt - GroundAt(at);
         var spot = Here(depth);
         // Not while a fish is at the fly or lure: "물살이 얕다" was said as one looked it over (notebook).

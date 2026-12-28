@@ -39,3 +39,11 @@
 - Unity that cannot read its assets (whole runs end with empty hands, `MDB_READERS_FULL` in the log): `Library/DataStore/uds.db-lock` of that worktree is full of dead readers. With no program open on that folder, move that one file to Logs/old; the next run makes a new one (hands, 2026-12-25).
 - Pictures without play: no frame ends, so what was moved just before counts as moving and the smoothing over time smears it (ash became woven cloth). `BodyCheck.Render` calls `BodyCheck.Still()`; a camera of your own calls it too, before rendering.
 - Blender bakes with `scene.cycles.device = "CPU"`: on the graphics card beside a running Unity it took the memory, and the watchers stopped both (2026-12-25, 01:32 to 02:22).
+
+## Which model for which work (user, 2026-12-28)
+Set `model` on every new Agent call by how hard the work is; without it the agent takes the model of the one that starts it (Opus).
+- `haiku`: listing, counting, finding files, moving old files, reading one value out of a log.
+- `sonnet`: work with a clear recipe: taking pictures and strips, measuring runs, tables of triangles and textures, small edits already described line by line, collecting photographs and measures.
+- `opus`: whatever needs judgement: shape, material, pose and motion, shaders, rules of the game, the cause of a bug, and the blind verdict on pictures.
+A cheaper agent's result is looked at before it is used; if it fails twice, do that piece with the next model up. Do not start an agent for a handful of commands.
+Agents that already run keep their model, because their knowledge would be lost.

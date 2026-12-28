@@ -696,6 +696,10 @@ public static partial class WalkCheck
             if (wet && Off(way) < Off(player.transform.forward)) player.transform.rotation = Quaternion.LookRotation(way);
         }
         var out_ = player.transform.forward;
+        if (rod == 1) // as in the hand, some 7 cm from the eye
+        {
+            var held = angler.FlyCopy(angler.Dressed, cam.transform); held.localPosition = new Vector3(0, -0.02f, 0.3f); held.localRotation = Quaternion.Euler(0, 60, 0); held.localScale *= 4; Shot("hand"); Object.DestroyImmediate(held.gameObject);
+        }
         foreach (float far in new[] { 6f, 10f, 14f })
         {
             angler.TakeUp(Tackle.Float, true); angler.TakeUp(rod == 1 ? Tackle.Fly : Tackle.Lure, true);

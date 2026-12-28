@@ -403,8 +403,8 @@ public partial class Angler
             posts = new Transform[flyLooks.Length - 1];
             for (int i = 0; i < flyLooks.Length - 1; i++)
             {
-                var post = Shape(PrimitiveType.Cylinder, postLook, flyLooks[i], new Vector3(0, 0.0055f, 0.001f), new Vector3(0.0028f, 0.0033f, 0.0028f), 0);
-                post.GetComponent<MeshFilter>().sharedMesh = tuft ??= Tuft(11, -0.1f); // a tuft, not a column: grown far out, a cylinder was a small brick at 9 m
+                var post = Shape(PrimitiveType.Cylinder, postLook, flyLooks[i], new Vector3(0, 0.0039f, -0.0022f), new Vector3(0.0028f, 0.0033f, 0.0028f), 0);
+                post.GetComponent<MeshFilter>().sharedMesh = tuft ??= Tuft(30, 0.1f, 0.032f); // a tuft, not a column: grown far out, a cylinder was a small brick at 9 m
                 post.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 posts[i] = post.transform;
             }
@@ -427,7 +427,7 @@ public partial class Angler
             hairs = new[] { spoon, minnowLure }.Select(l =>
             {
                 var hair = Shape(PrimitiveType.Cylinder, hairLook, l, Vector3.zero, Vector3.one, -90); // its tips to the tail
-                hair.GetComponent<MeshFilter>().sharedMesh = hairTuft ??= Tuft(24, 0.45f);
+                hair.GetComponent<MeshFilter>().sharedMesh = hairTuft ??= Tuft(24, 0.45f, 0.07f);
                 hair.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 // Dark over white, as many are tied: over pale gravel the dark back shows, over dark water the white (at 6 m the white alone was one pebble more).
                 var back = Shape(PrimitiveType.Cylinder, hairBack, hair, new Vector3(0, 0.05f, 0.3f), new Vector3(1, 1, 0.6f), 0);
@@ -1392,7 +1392,7 @@ public partial class Angler
                 // By night a third larger still: at 14 m under the full moon it was a small orange speck, found only just (shore, NightCheck.FullFly).
                 float dark = Mathf.Lerp(1.35f, 1, day), wide = Mathf.Max(1, on * 12 * dark * pixel * far / (0.0028f * s)), tall = Mathf.Max(1, on * 15 * dark * pixel * far / (0.0066f * s));
                 post.localScale = new Vector3(0.0028f * wide, 0.0033f * tall, 0.0028f * wide);
-                post.localPosition = new Vector3(0, 0.0022f + 0.0033f * tall, 0.001f);
+                post.localPosition = new Vector3(0, 0.0006f + 0.0033f * tall, -0.0022f); // on the shank, between wing and hackle: at the eye of the hook it hung in the air
             }
         bool marked = Nymph && cast.Indicator > 0;
         if (indicator.gameObject.activeSelf != marked) indicator.gameObject.SetActive(marked);
@@ -1679,7 +1679,7 @@ public partial class Angler
 
     /// The post's yarn as tied: eight fibres from a narrow foot, spread and frayed at the top and leaning a little to one side, in the
     /// cylinder's room (radius 0.5, height -1 to 1) so that it takes its place and scale. Darker below: the normals there turn down, away from the sky.
-    static Mesh Tuft(int Fibres, float low)
+    static Mesh Tuft(int Fibres, float low, float thick)
     {
         // Single hairs with gaps between, a fan wider at the top, drawn to points of uneven height: eight thick ones closed up into a block of wood (the reader of 2026-12-28).
         var random = new System.Random(7);
@@ -1699,8 +1699,8 @@ public partial class Angler
             {
                 float u = k * Mathf.PI * 2 / 3;
                 var round = across * Mathf.Cos(u) + other * Mathf.Sin(u);
-                points[f * 7 + k] = foot + round * 0.03f;
-                points[f * 7 + 3 + k] = belly + round * 0.07f;
+                points[f * 7 + k] = foot + round * thick * 0.5f;
+                points[f * 7 + 3 + k] = belly + round * thick;
             }
             points[f * 7 + 6] = tip;
             for (int k = 0; k < 3; k++)

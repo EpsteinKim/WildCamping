@@ -116,7 +116,9 @@ void Thrown(FragInputs input, float3 V, PositionInputs posInput, inout SurfaceDa
         float time = fmod(_Brook.y, 64);
         float4 one = SAMPLE_TEXTURE2D(_FallWater, sampler_StreamNoise, float2(x, t) * 1.7 + float2(id * 0.37, -time * 0.375)), two = SAMPLE_TEXTURE2D(_FallWater, sampler_StreamNoise, float2(t, x) * 2.6 + float2(time * 0.3125, id * 0.61));
         float over = (one.z + two.z) * 0.5 - 1 + saturate(1.4 - 1.35 * input.color.r);
-        full = saturate(over * 1.3); a = smoothstep(0, 0.3, over);
+        float beads = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x, t) * 7.3 + float2(id * 0.21, -time * 0.875)).z;
+        over += (beads - 0.5) * 0.9 - 0.15; // bubbles down to its edge: by the two large patterns alone it was a cap of snow
+        full = saturate(over * 1.1) * lerp(0.55, 1, beads); a = smoothstep(0, 0.45, over);
         rough = float3(one.x + two.y - 1, 0, one.y + two.x - 1) * 1.3;
     }
     else
@@ -391,7 +393,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
                 float clot = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 3.1 - runs * 1.1).z;
                 clot = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 3.1 - runs * 1.1 + float2(0, 0.3 * (clot - 0.5))).z;
                 float beads = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 8.3 - runs * 2.1 + 0.3 * clot).z, froth = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at.yx * 19 - runs.yx * 4.3).z;
-                clot = smoothstep(0.42, 0.6, clot + (beads - 0.5) * 0.8 + (froth - 0.5) * 0.4 + (rafts.z - 0.5) * 0.6 + (broken - 0.5) * 0.9); // the more it breaks the fewer holes
+                clot = smoothstep(0.42, 0.6, clot + (beads - 0.5) * 0.8 + (froth - 0.5) * 0.4 + (rafts.z - 0.5) * 0.7 + (broken - 0.6) * 0.45); // the more it breaks the fewer holes, but never none: dark rents run through the whitest water (photographs)
                 foam = lerp(foam, max(0.35 * foam, clot * smoothstep(0.2, 0.55, broken) * smoothstep(0.004, 0.03, skin) * lerp(0.6, 1, froth)), boil); thick = lerp(thick, clot * saturate(0.1 + 0.7 * beads + 0.8 * (froth - 0.3)), boil); // never white all through: full of bubbles, or it was torn paper
             }
         }

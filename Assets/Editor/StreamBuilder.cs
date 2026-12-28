@@ -960,9 +960,9 @@ public static class StreamBuilder
             // What comes through a gap of a riffle spreads below it to both sides, and behind the boulders only lees stay dark: as wide as the gap all the way it was a white ribbon on a still pond.
             float open = run[j].step > 0 ? 0.55f * Mathf.Max(0, far) : 0;
             float gate = Gaps(run[j], j).Max(gap => Ease(Wide(run[j], j, gap) + 0.12f + open, Wide(run[j], j, gap) - 0.06f + 0.4f * open, Mathf.Abs(off - gap)) * Share(run[j], j, gap)), reach = (0.4f + 0.9f * Noise(off * 2.1f + 13, j * 3.1f)) * Mathf.Lerp(0.3f, 1, gate);
-            wave = -0.3f * Mathf.Min(high, 0.25f) * gate * Mathf.Cos(far / 0.7f * 2 * Mathf.PI) * Mathf.Exp(-Mathf.Max(0, far) / 0.5f) * Ease(-0.12f, 0.05f, far);
+            wave = (run[j].step > 0 ? -0.3f : -0.1f) * Mathf.Min(high, 0.25f) * gate * Mathf.Cos(far / 0.7f * 2 * Mathf.PI) * Mathf.Exp(-Mathf.Max(0, far) / 0.5f) * Ease(-0.12f, 0.05f, far);
             reach *= 1.5f; // most of the white of a riffle lies below its steps, and thins out downstream
-            return Mathf.Clamp(high / 0.18f, 0.35f, 1.1f) * Mathf.Lerp(0.3f, 1, gate) * Ease(torn, torn + 0.12f, far) * Ease(reach, reach * 0.45f, far);
+            return Mathf.Clamp(high / 0.18f, 0.35f, 1.1f) * Mathf.Lerp(0.3f, 1, gate) * Ease(torn, torn + 0.12f, far) * Ease(reach, reach * (run[j].step > 0 ? 0.45f : 0.05f), far); // under a fall whitest where it strikes and thinner from there on: white to the end, it was a sheet of snow with a rim
         }
         return 0;
     }
@@ -1153,7 +1153,7 @@ public static class StreamBuilder
                 {
                     float u = a / (n - 1f) * 2 - 1, v = r / (n - 1f) * 2 - 1, edge = Mathf.Min(1, Mathf.Sqrt(u * u + v * v));
                     var p = At((seed - 0.5f) * 0.5f + u * wide, far + v * along);
-                    s.points.Add(new Vector3(p.x, Top(p) + 0.02f + (0.03f + 0.22f * Noise(p.x * 4, p.y * 4)) * share * (1 - edge * edge), p.y));
+                    s.points.Add(new Vector3(p.x, Top(p) + 0.02f + (0.02f + 0.09f * Noise(p.x * 4, p.y * 4)) * share * (1 - edge * edge), p.y));
                     s.tangents.Add(new Vector4(k.along.x, 0, k.along.y, 1));
                     s.uvs.Add(new Vector2(id * 100 + 50 + u * wide, v * along));
                     s.colours.Add(new Color(edge, 1, 0.5f, 1));

@@ -36,6 +36,7 @@ public class Arm : MonoBehaviour
     static readonly Vector3 lying = new Vector3(0.59f, -0.31f, 0.74f).normalized;
     readonly int[] closing = { -1, -1, -1, -1, -1 };
 
+    readonly int[] pressed = { -1, -1, -1, -1, -1 }; // by HandPose.Press
     readonly int[] wrists = { -1, -1, -1 };
     // The sleeve over an elbow bent 65 and 130 degrees (Tools/hands/bend.py).
     readonly int[] folds = { -1, -1 };
@@ -76,6 +77,7 @@ public class Arm : MonoBehaviour
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) shapes[f, j] = -1;
         for (int k = 0; k < skin.sharedMesh.blendShapeCount; k++)
         {
+            for (int p = 1; p < 5; p++) if (skin.sharedMesh.GetBlendShapeName(k).EndsWith("press_" + ((HandPose.Press)p).ToString().ToLower())) pressed[p] = k;
             for (int j = 0; j < 3; j++) if (skin.sharedMesh.GetBlendShapeName(k).EndsWith($"wrist_{j + 1}")) wrists[j] = k;
             for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) if (skin.sharedMesh.GetBlendShapeName(k).EndsWith($"{fingers[f]}_{j + 1}")) shapes[f, j] = k;
             for (int f = 0; f < 5; f++) if (skin.sharedMesh.GetBlendShapeName(k).EndsWith(fingers[f] + "_0")) closing[f] = k;
@@ -122,6 +124,7 @@ public class Arm : MonoBehaviour
         Shape(coat, folds[0], folded < 65 ? folded / 65 : 2 - folded / 65);
         Shape(coat, folds[1], folded / 65 - 1);
         for (int k = 0; k < 2; k++) palms[k].rotation = pose.Rotation * HandShape.Hollow(pose, side, 3 + k, out _) * palmRest[k];
+        for (int p = 1; p < 5; p++) Shape(skin, pressed[p], (int)pose.Pressed.by == p ? pose.Pressed.much : 0);
         float water = WaterLevel.Still(pose.Wrist), low = pose.Wrist.y;
         for (int f = 0; f < 5; f++)
         {

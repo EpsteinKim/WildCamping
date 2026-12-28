@@ -1035,6 +1035,40 @@ public static partial class HandsCheck
         });
         (Wide, High, Columns) = (800, 600, 4);
     }
+    /// `ShadeNoon`, `ShadeGrey`, `ShadeFire`: the four holds from the eye, each with and without the shade of the hold, the same moment.
+    static void ShadeNoon() => Shades("noon", 11);
+    static void ShadeGrey() => Shades("grey", Enumerable.Range(2, 400).Select(d => d * 24 + 12.0).First(c => Weather.At(c) is var w && w.Cloud > 0.8f && w.Wet == 0));
+    static void ShadeFire() => Shades("fire", 21.5);
+    static void Shades(string name, double hour) => Run(() =>
+    {
+        (Wide, High, Columns) = (760, 428, 4);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        if (name == "fire") Kindled();
+        Object.FindAnyObjectByType<Day>().Show(hour);
+        Settle(cam, player);
+        foreach (var way in new[] { Tackle.Lure, Tackle.Fly })
+        {
+            Take(way); Step(1.5f);
+            angler.Reel = way == Tackle.Lure; Step(2);
+            foreach (int side in new[] { 1, 0 })
+            {
+                var arm = Of<Arm[]>(hands, "arms")[side];
+                var skin = arm.GetComponentsInChildren<SkinnedMeshRenderer>().First(r => r.name == "skin").sharedMaterial;
+                var shells = arm.GetComponentsInChildren<MeshRenderer>().Where(r => r.name.StartsWith("shade_") && r.enabled).ToArray();
+                var much = skin.GetVector("_Held");
+                Debug.Log($"SHADE {name} {way} {side}: {much}, shells {string.Join(" ", shells.Select(r => r.GetComponent<MeshFilter>().sharedMesh is var m ? $"{r.name} {m.vertexCount} vertices of {m.GetVertexBufferStride(0)} bytes" : ""))}, colours {arm.GetComponentsInChildren<SkinnedMeshRenderer>().First(r => r.name == "skin").sharedMesh.colors32.Length}");
+                var at = arm.GetComponentsInChildren<Transform>(true).First(t => t.name == "middle_1").position;
+                foreach (bool on in new[] { true, false })
+                {
+                    HDCamera.GetOrCreate(cam).Reset();
+                    skin.SetVector("_Held", on ? much : Vector4.zero);
+                    foreach (var r in shells) r.enabled = on;
+                    Shot(cam.transform.position, at, 24);
+                }
+            }
+        }
+        Sheet("shade-" + name);
+    });
     static void FlyFilm(string name, bool close, System.Action<System.Action<string, int>> play) => Run(() =>
     {
         LongSize(640, 6);

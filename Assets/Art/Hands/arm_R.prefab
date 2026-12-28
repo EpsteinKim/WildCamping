@@ -102,6 +102,30 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: c8b572d6d46054011a4d402bb5a84f12, type: 2}
+    - target: {fileID: -4532246806256939478, guid: efff9eed20eb74c33b3e3d03e07b7cf1, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -4532246806256939478, guid: efff9eed20eb74c33b3e3d03e07b7cf1, type: 3}
+      propertyPath: m_ReceiveShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -4532246806256939478, guid: efff9eed20eb74c33b3e3d03e07b7cf1, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c4b144d9af20c417da5818234219c038, type: 2}
+    - target: {fileID: -3909676945536903992, guid: efff9eed20eb74c33b3e3d03e07b7cf1, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3909676945536903992, guid: efff9eed20eb74c33b3e3d03e07b7cf1, type: 3}
+      propertyPath: m_ReceiveShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3909676945536903992, guid: efff9eed20eb74c33b3e3d03e07b7cf1, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c4b144d9af20c417da5818234219c038, type: 2}
     - target: {fileID: 210058616060516488, guid: efff9eed20eb74c33b3e3d03e07b7cf1, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1

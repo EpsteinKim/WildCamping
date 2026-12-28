@@ -45,6 +45,11 @@ def arm(side):
     # flesh pressed flat by what this hand holds (press.py)
     D=np.load(S+'/out/press.npz')
     for k in (('rod','fly') if side>0 else ('crank','line')): s=skin.shape_key_add(name='press_'+k); s.data.foreach_set('co',(back(g+D[k][used])*m).astype(np.float32).ravel()); s.value=0
+    # what the hold hides from the light (shade.py): one channel for each, and the thing's own shade as shells, which Arm hangs on the hand
+    H=np.load(S+'/out/shade.npz'); held=('rod','fly') if side>0 else ('crank','line'); c=np.ones((len(used),4),np.float32); c[:,0],c[:,1]=H[held[0]][used],H[held[1]][used]; skin.data.color_attributes.new('held','BYTE_COLOR','POINT').data.foreach_set('color',c.ravel())
+    shells=[]
+    for k in held:
+        if k+'_v' in H: x=H[k+'_f']; o=made('shade_'+k,back(H[k+'_v'])*m,flip(x),np.zeros((len(x)*4,2))); c=np.ones((len(H[k+'_a']),4),np.float32); c[:,0]=H[k+'_a']; o.data.color_attributes.new('held','BYTE_COLOR','POINT').data.foreach_set('color',c.ravel()); shells.append(o)
     # ---- the sleeve, from the grid of the simulated one: cloth.py puts what is lost into its picture
     d=np.load(S+'/out/sleeve.npz'); n,r=int(d['sides']),int(d['rings']); w=soft(eased(d['v'],r,n),r,n); rows=w.reshape(r,n,3); ax=rows.mean(1,keepdims=True)
     # the simulated arm was round, this one is not: the cloth goes outside of it, lining and all
@@ -65,11 +70,12 @@ def arm(side):
     coat.shape_key_add(name='Basis'); base=(V.reshape(-1,3)*m).astype(np.float32)
     for k,x in bends.items(): s=coat.shape_key_add(name=k); s.data.foreach_set('co',(base+np.concatenate([np.zeros((len(inn),n,3)),x]).reshape(-1,3)*m).astype(np.float32).ravel()); s.value=0
     # In centimetres: Unity works out the normals of a shape from the numbers in the file. In metres, with triangles of half a millimetre, a third of a nail's came out flipped and stood on it as dark spots.
-    for o in (a,skin,coat): only(o); o.scale=(100,)*3; bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    for o in (a,skin,coat,*shells): only(o); o.scale=(100,)*3; bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
     sc.unit_settings.scale_length=.01
+    for o in shells: o.parent=a
     for o in (skin,coat): o.parent=a; o.modifiers.new('rig','ARMATURE').object=a
-    name='arm_R' if side>0 else 'arm_L'; only(a,skin,coat)
-    bpy.ops.export_scene.fbx(filepath=f'{OUT}/{name}.fbx',use_selection=True,object_types={'MESH','ARMATURE'},apply_scale_options='FBX_SCALE_UNITS',mesh_smooth_type='OFF',add_leaf_bones=False,bake_anim=False,use_armature_deform_only=False,use_mesh_modifiers=False); print('HANDS',name,len(skin.data.polygons)*2,len(coat.data.polygons)*2,len(R.shapes))
+    name='arm_R' if side>0 else 'arm_L'; only(a,skin,coat,*shells)
+    bpy.ops.export_scene.fbx(filepath=f'{OUT}/{name}.fbx',use_selection=True,object_types={'MESH','ARMATURE'},apply_scale_options='FBX_SCALE_UNITS',mesh_smooth_type='OFF',add_leaf_bones=False,colors_type='LINEAR',bake_anim=False,use_armature_deform_only=False,use_mesh_modifiers=False); print('HANDS',name,len(skin.data.polygons)*2,len(coat.data.polygons)*2,len(R.shapes))
     if side>0: bpy.ops.wm.save_as_mainfile(filepath=S+'/out/arm.blend',copy=True)
-    for o in (skin,coat,a): bpy.data.objects.remove(o)
+    for o in (skin,coat,a,*shells): bpy.data.objects.remove(o)
 arm(1); arm(-1)

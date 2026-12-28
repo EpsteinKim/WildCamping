@@ -1439,6 +1439,7 @@ public partial class Angler : MonoBehaviour
             shank = shank.sqrMagnitude > 1e-6f ? shank.normalized : Vector3.down;
             var across = Vector3.Cross(shank, (hookAt - eye.position).normalized);
             rigHook.SetPositionAndRotation(hookAt, Quaternion.LookRotation(-shank, across.sqrMagnitude > 1e-6f ? across : Vector3.forward));
+            rigHook.localScale = Vector3.one;
             rigHook.gameObject.SetActive(bobber.gameObject.activeSelf);
         }
         if (onHook) onHook.SetPositionAndRotation(hookAt, rigHook ? rigHook.rotation : Quaternion.LookRotation(Vector3.up));
@@ -1500,6 +1501,16 @@ public partial class Angler : MonoBehaviour
         {
             var turned = Wrung * Quaternion.LookRotation(Shank, Vector3.Cross(Shank, Mouth - eye.position));
             rigHook.SetPositionAndRotation(Vector3.Lerp(rigHook.position, Mouth, t), Quaternion.Slerp(rigHook.rotation, turned, t));
+            if (onHook) onHook.SetPositionAndRotation(rigHook.position, rigHook.rotation);
+        }
+        else if (rigHook)
+        {
+            // The bend sits inside the mouth and only the shank comes out between the lips: at the corner it lay on a smelt's cheek like a second eyelid. For so small a mouth it is a smaller hook.
+            float size = Mathf.Clamp(fish.Length / 0.25f, 0.4f, 1);
+            var shank = (fish.transform.forward + (tip - Mouth).normalized * 0.5f).normalized;
+            Mouth = Vector3.Lerp(Mouth, fish.transform.position, 0.4f) + shank * (0.010f * size); // its eye, where the line is tied; the bend is 12 mm behind it
+            rigHook.localScale = Vector3.one * Mathf.Lerp(1, size, t);
+            rigHook.SetPositionAndRotation(Vector3.Lerp(rigHook.position, Mouth, t), Quaternion.Slerp(rigHook.rotation, Quaternion.LookRotation(shank, fish.transform.right), t));
             if (onHook) onHook.SetPositionAndRotation(rigHook.position, rigHook.rotation);
         }
         // Given slack, it hangs between tip and mouth in a soft bow, a float down at its lowest.

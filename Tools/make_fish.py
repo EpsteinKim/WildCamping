@@ -17,7 +17,7 @@ EYES = {'trout': ((.0716, .0251, .0082), (.0696, .0267, .0082)), 'char': ((.063,
         'masu': ((.0765, .0375, .012), (.070, .0375, .0105)), 'lenok': ((.0735, .015, .0125), (.076, .015, .0125)), 'mandarin': ((.103, .0275, .014), (.100, .0275, .013)), 'carp': ((.094, .036, .006), (.086, .036, .006)),
         'crucian': ((.0865, .015, .013), (.0975, .010, .014)), 'smelt': ((.089, .0225, .0125), (.0875, .0225, .0125)), 'taimen': ((.0716, .0251, .0082), (.0696, .0267, .0082)), 'eel': ((.0242, .0089, .0015), (.0242, .0089, .0015))}
 # The eye: how far the iris reaches, the pupil's share of it, and the bright and the dark colour of the iris where the scan's own is no use.
-IRIS = {'trout': (.0158, .42, None), 'minnow': (.0208, .56, None), 'char': (.0208, .50, ((.50, .42, .25), (.20, .15, .08))), 'catfish': (.0078, .46, ((.44, .37, .20), (.12, .10, .05))), 'masu': (.0220, .54, None), 'lenok': (.0185, .52, ((.60, .50, .27), (.24, .18, .09))),
+IRIS = {'trout': (.0158, .42, None), 'minnow': (.0208, .56, None), 'char': (.0208, .50, ((.50, .42, .25), (.20, .15, .08))), 'catfish': (.0078, .46, ((.44, .37, .20), (.12, .10, .05))), 'masu': (.0220, .54, None), 'lenok': (.0185, .52, ((.46, .42, .29), (.20, .17, .11))),
         'mandarin': (.0205, .50, ((.60, .40, .15), (.17, .075, .035))), 'carp': (.0116, .55, None), 'crucian': (.0222, .60, ((.48, .42, .25), (.22, .185, .11))), 'smelt': (.0230, .50, ((.80, .79, .72), (.44, .43, .38))), 'taimen': (.0108, .46, None), 'eel': (.0037, .42, ((.50, .42, .22), (.12, .10, .05)))}
 # Sheets thinner than this, between here and here, are fins (the fringe round an eel's tail grows out of its skin and stays).
 THIN = {'eel': (.006, .1, .3, .010)}
@@ -706,8 +706,8 @@ def paint_lenok(c, p, used, shape):
     head = 1 - ramp(y, .16, .22); from_ = np.hypot(y - .0745, p[..., 2] - .015); ring = used & (from_ > .027) & (from_ < .033)
     if ring.any(): c = mix(c, np.broadcast_to(np.median(c[ring], 0) * .9, c.shape), used * (from_ > .0183) * (1 - ramp(from_, .0225, .0265)))  # its eye is smaller than the scanned one's, whose rim stood round it
     b = mix(b, mix(c, c.mean(-1, keepdims=True) * np.array((.98, 1.0, .90), np.float32), .82), head * .85)
-    s = dots(p, used, v, fine, 9, .36, lambda q, vq: ramp(vq, .36, .7) * (.3 if q[1] < .2 else 1) * (np.hypot(q[1] - .075, q[2] - .015) >= .03) * (vq < 1.5), lambda vq: .0145, lambda q, vq, u: u(.0022, .0053) * (.7 if q[1] < .2 else 1), edge=.12)
-    s = blur(s[..., None], np.ones_like(s)[..., None], 1)[..., 0] * np.clip(.88 + .14 * ripple(p, 90, 9) + .10 * fine, .5, 1); return mix(b, np.array((.060, .050, .034), np.float32) * detail[..., None], s), s  # they sit in the skin, none as dark as the next
+    s = dots(p, used, v, fine, 9, .36, lambda q, vq: ramp(vq, .36, .7) * (.3 if q[1] < .2 else 1) * (np.hypot(q[1] - .075, q[2] - .015) >= .03) * (vq < 1.5), lambda vq: .0145, lambda q, vq, u: u(.0016, .0053) * (.7 if q[1] < .2 else 1), edge=.30)
+    s = blur(s[..., None], np.ones_like(s)[..., None], 2)[..., 0] * np.clip(.88 + .14 * ripple(p, 90, 9) + .10 * fine, .5, 1); return mix(b, np.array((.060, .050, .034), np.float32) * detail[..., None], s), s  # they sit in the skin, none as dark as the next
 
 def paint_masu(c, p, used, shape):
     """The scanned fish had gone dull: its belly white and its flank silver again, with the breath of pink along the middle. Its marks are its own."""
@@ -773,7 +773,7 @@ def paint_smelt(c, p, used, shape):
     y = p[..., 1]; v = (p[..., 2] - np.interp(y, shape[0], shape[1])) / np.interp(y, shape[0], shape[2] - shape[1]); g = c.mean(-1, keepdims=True)
     v = v + .035 * ripple(p, 70, 81) + .02 * ripple(p, 300, 82); dots = ramp(ripple(p, 620, 83), .9, 1.5) * ramp(v, .46, .62) * (1 - ramp(v, .72, .8))
     c = g * np.array((.99, 1.0, 1.0), np.float32); c = mix(c, g * np.array((.90, .92, 1.10), np.float32), np.exp(-((v - .60) / .10) ** 2) * ramp(y, .2, .26) * .8)
-    dark = np.maximum(ramp(v, .66, .80), .75 * ramp(v, .48, .70) * (1 - ramp(y, .028, .055))); c = mix(c, (.55 * g + .10) * np.array((.36, .35, .27), np.float32), dark * .93)
+    dark = np.maximum(ramp(v, .60, .84), .75 * ramp(v, .48, .70) * (1 - ramp(y, .028, .055))); c = mix(c, (.55 * g + .10) * np.array((.36, .35, .27), np.float32), dark * .93)
     c = mix(c, np.array((.86, .87, .86), np.float32) * np.clip(g / np.maximum(blur(g, used[..., None].astype(np.float32), 20), .01), .85, 1.15), used * (1 - ramp(v, .10, .44)) * ramp(y, .06, .16) * .7)  # a white belly
     return c * (1 - .6 * dots[..., None]), np.zeros(v.shape, np.float32)
 
@@ -928,14 +928,17 @@ def grain(c, normal, p, shape, skin, gone, wide=40, back=.225):
         at = tuple(at.T); g[at] = mix(g[at], got, w); normal = normal.copy(); normal[at] = mix(normal[at], bent, w)
     return np.where(skin[..., None], g, 1), normal
 
-def shingled(p, shape, long=.025, round_=26):
-    """How high each point stands under scales that lie like tiles, the one before over the one behind: `long` apart along the body, `round_` rows round it. And how near it lies to the free edge of its scale."""
-    y, tall = p[..., 1] / long, np.array(p); tall[..., 0] *= 3; a = (about(p, shape) + about(tall, shape)) / (4 * np.pi) * round_  # by the bare angle the rows of a high body were squeezed together on the flank
-    h, edge, free = np.zeros(y.shape, np.float32), np.zeros(y.shape, np.float32), np.ones(y.shape, bool)
+# Scales along the side line, rows on a side, how high they stand, how dark their roots are, how far the scan's own marks are smoothed away.
+TILED = {'crucian': (30, 15, .6, .20, 22), 'carp': (37, 15, 1, .42, 22), 'minnow': (44, 17, .35, .16, 16), 'smelt': (58, 22, .35, .16, 12)}
+def shingled(p, shape, line, rows):
+    """Scales that lie like tiles, the one before over the one behind: `line` of them along the side line from gill cover to tail, smaller towards tail and back, 2 * `rows` rows round the body.
+    How high each point stands, how far it is from the root of its scale (0, dark) to the free rim (1, pale), and a tone of its own for every scale."""
+    t = (p[..., 1] - .22) / .58; y = 2 * line * (.8 * t + .2 * t * t); tall = np.array(p); tall[..., 0] *= 3; a = (about(p, shape) + about(tall, shape)) / 2; a = (a - .15 * np.sin(a)) / (2 * np.pi) * rows  # by the bare angle the rows of a high body were squeezed together on the flank
+    h, far, tone, free = *np.zeros((3, *y.shape), np.float32), np.ones(y.shape, bool); own = np.random.default_rng(9).uniform(-1, 1, (3, 97, 2 * rows))
     for k in (-2, -1, 0, 1):
-        i = np.floor(y) + k; u = y - i; b = a - .5 * (i % 2); w = b - np.round(b); d = np.hypot(u / 1.45, w / .62); here = free & (d < 1) & (u > -.9)
-        h[here] = (.0012 * u / 1.45 - .0007 * (w / .62) ** 2)[here]; edge[here] = ramp(d, .82, 1)[here]; free &= ~here
-    return h, edge
+        i = np.floor(y) + k; u = y - i; b = a - .5 * (i % 2); row = np.round(b); w = b - row; d = np.hypot(u / 2, w / .62); here = free & (d < 1) & (u > -.95); r = own[:, i.astype(int) % 97, row.astype(int) % rows + rows * (p[..., 0] > 0)]
+        high = (.0008 * u / 2 - .0005 * (w / .62) ** 2 + .0005 * (r[0] * u / 2 + r[1] * w)) * (1 - ramp(d, .72, 1)); h[here] = high[here]; far[here] = ramp(d, .5, .95)[here]; tone[here] = r[2][here]; free &= ~here
+    return h, far, tone
 
 def slope(h, p):
     """The normal, in the space of the picture, of a skin that stands up by h."""
@@ -1216,9 +1219,10 @@ for name in args[2:] or FISH:
     if name in ('masu', 'trout', 'taimen', 'lenok', 'smelt'): silver = silver * (.3 + .7 * ramp(v, .10, .36))  # a white belly: as metal it was grey as the stones below it
     film = skin * ramp(v, .52, .74) * ramp(at[..., 1], .14, .22) * (name not in ('eel', 'catfish', 'smelt')); flat_ = blur(normal, skin[..., None].astype(np.float32), 16)  # water stands over the scales of the back: a broad sheen, not one from every rim
     normal = mix(normal, flat_, film * .3)
-    if name == 'crucian':  # its scan has scales on the flank only, the shoulder was wet blotches: the sun stood on it as crumpled foil
-        w_ = skin * ramp(v, .28, .46) * ramp(at[..., 1], .218, .236) * (1 - ramp(at[..., 1], .60, .78)); h_, edge_ = shingled(at, shape); normal = normal.copy()
-        normal[..., :2] = .5 + (normal[..., :2] - .5) * (1 - .6 * w_)[..., None] + (slope(h_, at)[..., :2] * .5) * w_[..., None]; c = c * (1 - .15 * edge_ * w_)[..., None]
+    if name in TILED:  # scales laid anew: the crucian's scan has them on its flank only, the smelt's flank had shrunk into ribs
+        line, rows, deep_, dark_, soft_ = TILED[name]; w_ = skin * ramp(v, .10, .30) * ramp(at[..., 1], .218, .236) * (1 - ramp(at[..., 1], .84, .90)); h_, far_, tone_ = shingled(at, shape, line, rows); normal = normal.copy()
+        normal[..., :2] = .5 + (normal[..., :2] - .5) * (1 - .9 * w_)[..., None] + (slope(h_ * deep_, at)[..., :2] * .5) * w_[..., None]
+        c = mix(c, blur(c, skin[..., None].astype(np.float32), soft_), (.85 * w_)[..., None]) * (1 + w_ * (dark_ * (far_ - .6) + .035 * tone_))[..., None]  # its own marks lay across the drawn rows; the edge is a change of tone, not a line
     if name == 'mandarin': normal = mix(normal, flat_, skin * (1 - ramp(v, .18, .42)) * .85)  # its belly was a crust
     low.data.materials.clear()
     for n in (name, name + '_fins'): low.data.materials.append(bpy.data.materials.get(n) or bpy.data.materials.new(n))  # light shines through the fins

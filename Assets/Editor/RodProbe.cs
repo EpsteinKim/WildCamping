@@ -461,7 +461,10 @@ public static partial class TackleCheck
 
     /// Numbers only: 20 float-rod fights of a 1 kg trout from a fish 6 m out to the net, seeds 1 to 20, the rod over a fish within 6 m as
     /// it was (50 down, 40 aside in 0.3 s) and as now (Angler.NearPitch, NearSide, NearTime): seconds to the net, slack, hooks thrown.
-    public static void RodNearCount() => Run("rods-nearcount", 12, () =>
+    public static void RodNearCount() => NearCount(Tackle.Float, 1);
+    public static void RodNearCountLure() { NearCount(Tackle.Lure, 0.5f); NearCount(Tackle.Lure, 1); }
+    public static void RodNearCountFly() => NearCount(Tackle.Fly, 0.5f);
+    static void NearCount(Tackle way, float kg) => Run("rods-nearcount", 12, () =>
     {
         var shore = Shore();
         var log = new System.Text.StringBuilder();
@@ -475,18 +478,21 @@ public static partial class TackleCheck
                 UnityEngine.Random.InitState(seed);
                 var at = shore + new Vector3(1.5f, 0, 0);
                 Stand(at, at + new Vector3(-12, -0.1f, 0));
-                angler.TakeUp(Tackle.Float, true);
+                angler.TakeUp(way, true);
                 for (int i = 0; i < 150; i++) Step();
-                angler.Hold = true;
-                for (float t = 0; t < 0.6f; t += 1 / 60f) Step();
-                angler.Hold = false;
-                for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+                if (way != Tackle.Fly)
+                {
+                    angler.Hold = true;
+                    for (float t = 0; t < 0.6f; t += 1 / 60f) Step();
+                    angler.Hold = false;
+                    for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+                }
                 for (int i = 0; i < 60; i++) Step();
                 bool threw = false;
                 void On(FishingEvent e) { if (e == FishingEvent.ThrewHook) threw = true; }
                 angler.Sim.Happened += On;
                 var ahead = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
-                Hooked("무지개송어", 1, cam.transform.position + ahead * 6 + Vector3.down * 2);
+                Hooked("무지개송어", kg, cam.transform.position + ahead * 6 + Vector3.down * 2);
                 float slack = 0, t2 = 0;
                 for (; t2 < 40 && angler.Sim.Fish == FishState.Hooked; t2 += 1 / 60f)
                 {
@@ -499,7 +505,7 @@ public static partial class TackleCheck
                 slackAll += slack; timeAll += t2; if (threw) thrown++; if (angler.Sim.Fish == FishState.Landed) landed++;
                 for (int i = 0; i < 60; i++) Step();
             }
-            log.Append($"\n  near {pose.Item1}/{pose.Item2}/{pose.Item3}: {timeAll / 20:0.0} s to the net, slack {slackAll / 20:0.00} s, {thrown} hooks thrown, {landed} landed");
+            log.Append($"\n  {way} {kg} kg near {pose.Item1}/{pose.Item2}/{pose.Item3}: {timeAll / 20:0.0} s to the net, slack {slackAll / 20:0.00} s, {thrown} hooks thrown, {landed} landed");
         }
         (Angler.NearPitch, Angler.NearSide, Angler.NearTime) = now;
         Debug.Log("RODS near count" + log);

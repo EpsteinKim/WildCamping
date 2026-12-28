@@ -397,7 +397,46 @@ public static partial class TackleCheck
     public static void RodFightWholeLure05() { wholeFight = true; BendStrip(Tackle.Lure, false, 0.5f); wholeFight = false; }
     public static void RodFightWholeFly1() { wholeFight = true; BendStrip(Tackle.Fly, false, 1); wholeFight = false; }
     public static void RodFightWholeFly05() { wholeFight = true; BendStrip(Tackle.Fly, false, 0.5f); wholeFight = false; }
-    static bool wholeFight;
+    /// A 1.2 kg trout landed at once on the spinning rod (as HandsReview.Lift does), every 0.1 s: the tip under its weight as it is swung in.
+    public static void RodLiftTip() => Run("rods-lifttip", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Lure, true);
+        for (int i = 0; i < 120; i++) Step();
+        void Put(string f, object v) => typeof(Angler).GetField(f, Inside).SetValue(angler, v);
+        Call(angler, "NewRig");
+        var who = Species.Of("무지개송어");
+        Put("kind", "무지개송어"); Put("kg", 1.2f);
+        Of<Fish>(angler, "fish").gameObject.SetActive(false);
+        Put("fish", Of<Fish[]>(angler, "shoal")[System.Array.IndexOf(Species.Models, who.model)]);
+        Put("over", 1e9f);
+        Angler.Catches.Add(new Catch { kind = "무지개송어", kg = 1.2f, released = who.spared });
+        typeof(FishingSim).GetField("mass", Inside).SetValue(angler.Sim, 1.2f); typeof(FishingSim).GetField("strength", Inside).SetValue(angler.Sim, 12f);
+        typeof(FishingSim).GetField("fish", Inside).SetValue(angler.Sim, typeof(FishingSim).GetField("hook", Inside).GetValue(angler.Sim));
+        typeof(FishingSim).GetProperty("Fish").SetValue(angler.Sim, FishState.Landed);
+        Put("air", 0f);
+        Call(angler, "Brought");
+        var beam = Of<RodBeam>(angler, "beam");
+        var log = new System.Text.StringBuilder();
+        int frame = 0;
+        var (sideAt, lookAt) = SideOf(0.6f);
+        Pair("lifttip", 0.1f, () =>
+        {
+            Step();
+            if (++frame % 3 != 0) return;
+            var p = beam.Points; int n = RodBeam.Nodes;
+            var lip = Of<Vector3>(angler, "lipAt");
+            // The tip's last piece against the line to the lip and against the blank at the grip: past the line, it curls back.
+            log.Append($"\n  {frame / 60f:0.00} s: hanging {Of<float>(angler, "hanging"):0.00}, lift {Of<float>(angler, "lift"):0.00}, last piece {Vector3.Angle(p[n - 1] - p[n - 2], lip - p[n - 1]):0} deg off the line to the lip, {Vector3.Angle(p[n - 1] - p[n - 2], p[2] - p[1]):0} deg off the butt, lip {100 * (lip - p[n - 1]).magnitude:0} cm from the tip ({100 * (lip.y - p[n - 1].y):0} cm up), turn per piece");
+            for (int k = n - 8; k < n - 1; k++) log.Append($" {Vector3.Angle(p[k] - p[k - 1], p[k + 1] - p[k]):0}");
+        }, sideAt, lookAt);
+        Debug.Log($"RODS lift tip:{log}");
+    });
+    static bool wholeFight, release;
+    /// From the hook coming out to standing up again, every 0.25 s: the rod stays under the arm until the eyes are up (after the whole fight).
+    public static void RodReleaseLure() { (wholeFight, release) = (true, true); BendStrip(Tackle.Lure, false, 1); (wholeFight, release) = (false, false); }
+    public static void RodReleaseFly() { (wholeFight, release) = (true, true); BendStrip(Tackle.Fly, false, 1); (wholeFight, release) = (false, false); }
     public static void RodBendLureNear() => BendStrip(Tackle.Lure, true);
     /// The float and spinning rods with the fish 5 m to the right of where it took, and with a 3 kg fish ahead.
     public static void RodBendFloatRight() => BendStrip(Tackle.Float, false, 1, 5);
@@ -548,10 +587,15 @@ public static partial class TackleCheck
         var log = new System.Text.StringBuilder();
         float Turn(int a, int b) { var p = beam.Points; return Vector3.Angle(p[a + 1] - p[a], p[b] - p[b - 1]); }
         var (sideAt, lookAt) = SideOf(0.6f);
-        int frame = 0;
-        Pair($"bend-{way.ToString().ToLower()}", wholeFight ? 1.2f : swap ? 0.25f : 0.1f, () =>
+        int frame = 0; bool skipped = false;
+        Pair($"bend-{way.ToString().ToLower()}", release ? 0.25f : wholeFight ? 1.2f : swap ? 0.25f : 0.1f, () =>
         {
             frame++;
+            if (release && frame == 19)
+            {
+                for (int i = 0; i < 60 * 90 && angler.Unhooking < 0.01f; i++) { angler.Reel = angler.Sim.Tension < 7 && angler.Sim.Fish == FishState.Hooked; Step(); }
+                Debug.Log($"RODS release: unhooking from {Of<float>(angler, "letting"):0.00} s into kneeling, {angler.Caught.name}");
+            }
             if (frame == 19 && later > 0) for (float t = 0; t < later; t += 1 / 60f) { angler.Reel = angler.Sim.Tension < 7; Step(); }
             angler.Hold = frame is >= 6 and < 12;
             var ahead = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
@@ -563,6 +607,14 @@ public static partial class TackleCheck
             if ((near && way != Tackle.Fly || wholeFight) && frame > 18) angler.Reel = angler.Sim.Tension < 7; // the line cast out is wound in to the fish at the feet
             if (runs && frame > 18) { typeof(FishingSim).GetField("running", Inside).SetValue(angler.Sim, true); typeof(Angler).GetField("running", Inside).SetValue(angler, 1.2f); } // what the Angler reads for a run: line going off at 1.2 m/s
             Step();
+            // Unhooked, the fish rests in the hands for seconds while nothing happens to the rod: on to where the eyes begin to come up.
+            if (release && !skipped && frame > 40 && angler.Kneeling && Of<bool>(angler, "unhooked") && angler.Unhooking <= 0)
+            {
+                skipped = true; float from = Of<float>(angler, "letting");
+                for (int i = 0; i < 60 * 30 && angler.Kneeling && Of<float>(angler, "sunk") > 0.97f; i++) Step();
+                log.Append($"\n  (skipped from {from:0.00} to {Of<float>(angler, "letting"):0.00} s of kneeling, where the eyes start up)");
+            }
+            if (release) cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); // Walker does this in play: kneeling the eyes go down to the fish
             if (frame == 90 && way == Tackle.Float)
             {
                 // Each ring against the blank and against the line drawn through the rod: does the line touch every ring after the roll?
@@ -582,10 +634,17 @@ public static partial class TackleCheck
                 for (int k = 2; k < q.Length - 1; k++) ring.Append($" {Vector3.Angle(q[k] - q[k - 1], q[k + 1] - q[k]):0}");
                 log.Append(ring);
             }
-            if (wholeFight && frame % 6 == 0)
+            if (wholeFight && frame % (release ? 15 : 6) == 0)
             {
                 var spoon = Of<Transform>(angler, "lure");
-                log.Append($"\n  {frame / 6}: {angler.Sim.Fish}, fish shown {angler.Caught.gameObject.activeSelf}, letting {Of<float>(angler, "letting"):0.00}, lure {Vector3.Distance(spoon.position, Of<Vector3>(angler, "lipAt")) * 100:0} cm from the lip, lure {Vector3.Distance(spoon.position, beam.Tip):0.00} m from the tip");
+                if (angler.Kneeling)
+                {
+                    var right = Of<Arm[]>(hands, "arms")[1];
+                    Vector3 E(Vector3 w) => cam.transform.InverseTransformPoint(w);
+                    Transform Bone(string n) => right.GetComponentsInChildren<Transform>(true).First(t => t.name == n);
+                    log.Append($"\n  kneeling: grip {E(angler.Rod.position)}, butt {E(angler.Rod.TransformPoint(0, 0, -0.25f))}, right shoulder {E(Bone("upper").position)}, elbow {E(Bone("fore").position)}, hand {E(Bone("hand").position)}");
+                }
+                log.Append($"\n  {frame / 6}: {angler.Sim.Fish}, fish shown {angler.Caught.gameObject.activeSelf}, letting {Of<float>(angler, "letting"):0.00}, unhooking {angler.Unhooking:0.00}, kneeling {angler.Kneeling}, eye pitch {player.GetComponent<Walker>().Pitch:0}, rod at the eye {cam.transform.InverseTransformPoint(angler.Rod.position)}, lure {Vector3.Distance(spoon.position, Of<Vector3>(angler, "lipAt")) * 100:0} cm from the lip, lure {Vector3.Distance(spoon.position, beam.Tip):0.00} m from the tip");
             }
             if (swap && frame % 15 == 0)
                 log.Append($"\n  {frame / 60f:0.00} s: pull {angler.Sim.Tension:0.0} N, tip to fish {Vector3.Distance(beam.Tip, angler.Sim.HookPosition):0.0} m, line out {angler.Sim.LineLength:0.0} m, reel {angler.Reel}, lean {Of<float>(angler, "leanSide"):0.00}");
@@ -596,7 +655,7 @@ public static partial class TackleCheck
                 float opens = lineWay == Vector3.zero ? 180 : Vector3.Angle(p[1] - p[n - 1], lineWay);
                 log.Append($"\n  {frame / 60f:0.0} s: butt and line {opens:0} deg apart (lowered {Of<float>(angler, "closing"):0.00}, the rod {Vector3.Angle(angler.Rod.forward, Vector3.ProjectOnPlane(angler.Rod.forward, Vector3.up)):0} deg off level), turn butt {Turn(1, 1 + third):0} mid {Turn(1 + third, 1 + 2 * third):0} tip {Turn(1 + 2 * third, n - 1):0} deg, the tip {(lineWay == Vector3.zero ? "-" : Vector3.Angle(p[n - 1] - p[n - 2], lineWay).ToString("0"))} deg off the line, pull {angler.Sim.Tension:0.0} N, {angler.Sim.Fish}");
             }
-        }, sideAt, lookAt, null, 16);
+        }, sideAt, lookAt, null, release ? 32 : 16);
         angler.Hold = false;
         Debug.Log($"RODS bend strip {way}{(near ? " near" : "")}:{log}");
     });

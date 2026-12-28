@@ -183,6 +183,7 @@ public partial class Angler : MonoBehaviour
     Camera Lens => lens ? lens : lens = eye.GetComponent<Camera>();
     readonly Glimpse sight = new();
     bool wound, unhooked, wet;
+    float retake;
     float letting = -1, sunk, facing, pitching, speed, reviving, tired, shows;
     float air; // seconds the landed fish has been out of the water
     float dripIn;
@@ -646,6 +647,7 @@ public partial class Angler : MonoBehaviour
         // cork across it, and jerked over its tip flipped back in a kink (RodBendFloatNear).
         var nearBy = Sim.HookPosition - eye.position; nearBy.y = 0;
         closing = Mathf.MoveTowards(closing, nearBy.sqrMagnitude < 36 ? Mathf.Clamp01((85 - opens) / 25) : 0, dt / NearTime); // only for a fish within 6 m: further out the fly rod held up against a run closes to 60 as it should
+        retake = Mathf.MoveTowards(retake, 0, dt / 0.7f);
         hanging = Mathf.MoveTowards(hanging, Sim.Fish == FishState.Landed && lift > 0 && !InHand && !netted && !ashore && !fromNet ? 1 : 0, dt / (InHand ? 1.1f : 0.35f)); // the fish in the hand, the rod sinks at ease: in a third of a second it fell
         // The fly lying on the water, the rod comes down to a little under level, the tip half a metre over the water and a little to the right,
         // pointing after the fly: held up at 13 degrees the line from the tip still hung down to the water like a pole in front of the eye
@@ -713,7 +715,10 @@ public partial class Angler : MonoBehaviour
         // Swung in, it is the fish's own weight that hangs on the tip, down to its mouth: pulled by the sim's line towards where the fish was in
         // the water, the tip curled over into a hook and pointed straight down beside it (Logs/tackle-edit/25-rods-fights/lip-float-wing).
         // It kicks as it hangs, and the tip nods with every kick: a jerk of a half again its weight, two or three a second, none alike.
-        else if (Sim.Fish == FishState.Landed) beam.Line(Mathf.Lerp(newtons, kg * 9.81f * (1 + 0.5f * Mathf.Pow(Mathf.PerlinNoise(clock * 2.6f, 4.7f), 3) * 2.5f), hanging) * (1 - Slackened), hanging > 0 && (lipAt - tip).sqrMagnitude > 1e-4f ? Vector3.Slerp(toward.normalized, (lipAt - tip).normalized, hanging) : toward);
+        // The line holds only what of the weight goes along it (cos of its angle from plumb): drawn up to the tip's height and lying over at the
+        // hand it took the whole 12 N of a 1.2 kg trout sideways and curled the tip back on itself, last piece 150 deg off the butt (RodLiftTip).
+        // And never more than the drag: past it the spool gives line, as a real reel does under a fish heavier than its 8 N (with 27 N the tip went into a U).
+        else if (Sim.Fish == FishState.Landed) beam.Line(Mathf.Min(Sim.Drag, Mathf.Lerp(newtons, kg * 9.81f * (1 + 0.5f * Mathf.Pow(Mathf.PerlinNoise(clock * 2.6f, 4.7f), 3) * 2.5f) * ((lipAt - tip).sqrMagnitude > 1e-4f ? Mathf.Clamp01(-(lipAt - tip).normalized.y) : 1), hanging)) * (1 - Slackened), hanging > 0 && (lipAt - tip).sqrMagnitude > 1e-4f ? Vector3.Slerp(toward.normalized, (lipAt - tip).normalized, hanging) : toward);
         else if (Sim.Fish == FishState.None && !splashed) beam.Line(Mathf.Min(newtons, 0.6f), toward); // flying out: the line runs from the reel
         else if (Flying || Sim.Line.Length < 2 || Sim.Tension <= 0 && newtons <= 0) beam.Line(newtons, toward);
         else if (Way == Tackle.Lure && TakenHard) beam.Line(newtons, Vector3.Slerp(toward.normalized, takeWay, 0.7f)); // the fish turned away with it (Took)
@@ -1144,7 +1149,10 @@ public partial class Angler : MonoBehaviour
             var plane = Vector3.Cross(rod.right, Vector3.up); plane.y = 0;
             if (plane.sqrMagnitude > 0.01f) rod.RotateAround(rod.position, Vector3.up, Vector3.SignedAngle(plane, cast.Aim, Vector3.up) * Mathf.SmoothStep(0, 1, aimed));
         }
-        float tucked = Mathf.Max(Mathf.SmoothStep(0, 1, Carried / 0.5f), InArms ? 0 : Mathf.SmoothStep(0, 1, Unhooking / 0.5f));
+        // A fish held in both arms and let go kneeling: the rod under the arm as well, for the whole of it. Left out (InArms), it stayed where
+        // the fight had it, with no hand on it, before the body with its butt behind the shoulder (lure-release-large, 0.5 kg).
+        // Stood up again, the right hand takes the rod back from under the arm in 0.7 s (retake): at once, it leapt out in one frame.
+        float tucked = Mathf.Max(Mathf.SmoothStep(0, 1, Mathf.Max(Carried / 0.5f, retake)), InArms ? Kneeling ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, 0.8f, letting)) : 0 : Mathf.SmoothStep(0, 1, Unhooking / 0.5f));
         if (tucked > 0)
         {
             var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
@@ -1627,7 +1635,11 @@ public partial class Angler : MonoBehaviour
         {
             unhooked = true;
             Did?.Invoke(TackleSound.Unhook, fish.transform.position);
+            var outOfMouth = lipAt;
             NewRig();
+            // The lure, fly or hook leaves the mouth where it was and falls from there on the line: the new rig hung under the tip as it last
+            // was, and for a quarter second the line stood out level from the tip towards that old place (lure-release-large).
+            Sim.Carry(outOfMouth, tip, waterAt);
             if (old) { Say(taimen ? "두 손으로도 다 받치지 못한다. 아가미가 천천히 열렸다 닫힌다" : "많이 늙은 물고기다. 손바닥 위에서 천천히 숨을 쉰다"); if (Music.Now) Music.Now.Ask(Mood.Dawn); }
         }
         if (letting < free && Across > 0) going = Quaternion.Euler(0, Turned, 0) * headed;
@@ -1710,8 +1722,9 @@ public partial class Angler : MonoBehaviour
         walker.Seated = Rower.Under;
         if (swimsOff != fish) fish.gameObject.SetActive(false);
         Hint.Once("notebook", Notebook.Told);
+        if (InArms) retake = 1; // kneeling, the rod lay under the arm (PoseRod)
         (letting, sunk, Opened, gleam) = (-1, 0, 0, 0);
-        if (!unhooked) NewRig();
+        if (!unhooked) { var outOfMouth = lipAt; NewRig(); Sim.Carry(outOfMouth, tip, waterAt); } // from the mouth, as when unhooked kneeling
     }
 
     /// Where the line goes into the water: it tears off spray as the fish drags it through. A fish running just under the surface pushes up a bulge and a wake.

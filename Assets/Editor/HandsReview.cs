@@ -1031,7 +1031,7 @@ public static partial class HandsCheck
                 float Wrist(Transform[] a) => Vector3.Angle(a[2].position - a[1].position, a[5].position - a[2].position);
                 if (i == times - 1 && angler.Reel && angler.Sim.Fish == FishState.Hooked) Debug.Log("KNOB skin fly " + KnobGap());
                 Debug.Log($"FLY {name} {at++} {what}: {Of<object>(hands, "job")} skin to line {Pads(p => Off(p) / 1000 - 0.00065f)} mm, wrists {Wrist(arms[0]):0} / {Wrist(arms[1]):0}, elbow {100 * (arms[1][2].position.y - arms[1][1].position.y):0} cm under, {fast:0} deg/s, hand in view {cam.WorldToViewportPoint(arms[0][2].position):0.00}");
-                if (i == 0) { var h = arms[0][2]; string At(Vector3 p) => (h.InverseTransformPoint(p) * 1000).ToString("0"); Debug.Log("FLYJOINTS " + string.Join(" ", h.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("thumb") || t.name.StartsWith("index")).Select(t => t.name + At(t.position))) + " strand " + string.Join(" ", Enumerable.Range(3, 12).Select(k => At(strand[k]))) + " " + OnSkin()); }
+                if (i == 1) { var h = arms[0][2]; string At(Vector3 p) => (h.InverseTransformPoint(p) * 1000).ToString("0"); Debug.Log("FLYJOINTS " + string.Join(" ", h.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("thumb") || t.name.StartsWith("index")).Select(t => t.name + At(t.position))) + " strand " + string.Join(" ", Enumerable.Range(3, 12).Select(k => At(strand[k]))) + " " + OnSkin()); }
                 Seen(Eyes);
                 Shot(cam.transform.TransformPoint(1.7f, -0.05f, 0.35f), cam.transform.TransformPoint(0, -0.1f, 0.35f), 40); Move(side);
                 if (close) { Near(arms[0][4].position, Left, 45); Move(line); }
@@ -1258,18 +1258,21 @@ public static partial class HandsCheck
     /// From a point to the faces of the crank's knob, below 0 inside it.
     static float ToKnob(Vector3 p)
     {
-        var (best, off) = (1f, Vector3.zero); var way = Vector3.up;
+        float best = 1; int round = 0;
+        var ray = new Vector3(0.317f, 0.881f, 0.351f).normalized;
         foreach (var f in knobFaces)
         {
-            // Small faces: the nearest point of one is near enough its plane's, or its corner's.
             var n = (Vector3.Cross(f.b - f.a, f.c - f.a) * 1e8f).normalized; // `normalized` gives zero for faces of a millimetre
             if (n == Vector3.zero) continue;
-            var q = p - n * Vector3.Dot(p - f.a, n);
-            bool within = Vector3.Dot(Vector3.Cross(f.b - f.a, q - f.a), n) >= 0 && Vector3.Dot(Vector3.Cross(f.c - f.b, q - f.b), n) >= 0 && Vector3.Dot(Vector3.Cross(f.a - f.c, q - f.c), n) >= 0;
-            if (!within) q = new[] { f.a, f.b, f.c }.OrderBy(c => (c - p).sqrMagnitude).First();
-            if ((q - p).magnitude < best) (best, off, way) = ((q - p).magnitude, p - q, n);
+            bool Within(Vector3 q) => Vector3.Dot(Vector3.Cross(f.b - f.a, q - f.a), n) >= 0 && Vector3.Dot(Vector3.Cross(f.c - f.b, q - f.b), n) >= 0 && Vector3.Dot(Vector3.Cross(f.a - f.c, q - f.c), n) >= 0;
+            var at = p - n * Vector3.Dot(p - f.a, n);
+            if (!Within(at)) at = new[] { f.a, f.b, f.c }.OrderBy(c => (c - p).sqrMagnitude).First();
+            best = Mathf.Min(best, (at - p).magnitude);
+            // Inside, a line outwards leaves the shells once more often than it enters them.
+            float slope = Vector3.Dot(ray, n), t = Vector3.Dot(f.a - p, n) / slope;
+            if (t > 0 && Within(p + ray * t)) round += slope > 0 ? 1 : -1;
         }
-        return Vector3.Dot(off, way) < 0 ? -best : best;
+        return round != 0 ? -best : best;
     }
     static (Vector3 a, Vector3 b, Vector3 c)[] knobFaces;
     /// From the skin of thumb and index finger to the knob, with the knob's size.

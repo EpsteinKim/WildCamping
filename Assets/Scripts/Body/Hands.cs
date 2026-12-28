@@ -1037,7 +1037,7 @@ public class Hands : MonoBehaviour
         if (!fly) onCrank.Wrist += Vector3.left * 0.007f; // on the outer half of the knob: the fingertips reach past the pads and came within 14 mm of the other hand at the top of the turn
         onLine.Set(Grips.Line, -1);
         (onLine.Rotation, onLine.Wrist) = HandHold.Pinched(-1, new Vector3(0.17f, 0.7f, 0.7f), new Vector3(-0.36f, 0.69f, -0.62f), Grips.Line); // as in the photograph it was taken from, turned with the forearm: thumb up, the line up to the rod
-        onLine.Thumb.x -= 0.018f; // its pad on the line: it lay 2.7 mm from it
+        onLine.Thumb.x -= 0.036f; // its pad on the line: it lay 2 to 4 mm from it
         gripped = angler.Way;
         if (now.Wrist != default) return;
         now.Set(onCrank);

@@ -1491,7 +1491,7 @@ public partial class Angler
         if (hold > 0)
         {
             const float thick = 0.0085f; // the finger there and half the line
-            Vector3 axis = (next - joint).normalized, middle = Vector3.Lerp(joint, next, 0.45f) + palm * 0.001f, from = lay[3] - middle, to = lay[AtHand] + (lay[AtHand + 1] - lay[AtHand]) * 20 - middle;
+            Vector3 axis = (next - joint).normalized, middle = Vector3.Lerp(joint, next, 0.7f) + palm * 0.001f, from = lay[3] - middle, to = lay[AtHand] + (lay[AtHand + 1] - lay[AtHand]) * 20 - middle;
             // In the plane of its two ends, but never so far along the finger that it leaves this bone, the finger's outline is an ellipse; flattened along `v` by `slant` it is a circle.
             var n = Vector3.Cross(from, to).normalized;
             n = Vector3.RotateTowards(Vector3.Dot(n, axis) < 0 ? -axis : axis, n, 38 * Mathf.Deg2Rad, 0);

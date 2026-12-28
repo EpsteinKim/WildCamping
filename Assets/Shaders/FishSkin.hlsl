@@ -1,4 +1,5 @@
-float _Sheen, _Glints, _Shut, _Ripple, _Waves;
+float _Sheen, _Glints, _Shut, _Ripple, _Waves, _Veil;
+float _Overcast; // how closed the clouds are by day, set by Day.cs
 
 // HDRP gives a skin the sky on all sides: chrome, a carp in the hands mirrored a bright horizon down to two thirds of its flank. In truth only the back mirrors the sky;
 // the flank mirrors shore, wood and ground, and the angler's own dark coat.
@@ -42,8 +43,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float metal = surfaceData.metallic, thick = smoothstep(0.35, 0.8, broad.x), mirror = eye ? 0 : _Sheen * lerp(0.8, 3.6, silver); // _Sheen .05: 4 % on the back and the marks, 18 % on the flank
     // One soft gleam along the upper side, broken by the scales alone, with small hard points in drops and runs: hard-edged all over it was flakes of paint, everywhere at once crumpled foil.
     float sheen = eye ? 0 : saturate(mirror + _Glints * (0.4 * smoothstep(0.35, 0.95, r.y) + 0.6 * thick * smoothstep(0.93, 1.0, r.y)));
+    // Under a closed sky no sun glints: the sky itself lies along the back and the top of the gill cover as one soft band, broken by the scales, and the wet marks below it are deeper.
+    // In photographs the back is there as bright as the flank or up to three times brighter, ours was half as bright.
+    float grey = eye ? 0 : _Overcast * saturate(_Sheen * 50); // none in the water, less as it dries
+    sheen = saturate(sheen + grey * _Veil * smoothstep(0.75, 1.0, r.y));
     if (_Sheen + _Glints > 0)
     {
+        surfaceData.baseColor = lerp(surfaceData.baseColor, pow(saturate(surfaceData.baseColor), 1.2) * 1.3, grey);
 #ifdef _MATERIAL_FEATURE_SPECULAR_COLOR
         surfaceData.specularColor = lerp(surfaceData.specularColor, 1, sheen);
 #else

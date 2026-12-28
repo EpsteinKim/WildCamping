@@ -384,3 +384,9 @@ To know:
 - Angler.ToMouth: in the hand the hook's bend sits inside the mouth, smaller for fish under 25 cm. The hook's origin is its eye, the bend 12 mm behind it.
 - Blind verdict: every kind is still told from a photograph. Open: gill cover's rear edge a drawn slit (mandarin, taimen, lenok), fins like fur (crucian, lenok, char), dull under cloud.
 - The fire scene needs about 12 GB: one fish a run.
+
+## 12-29: a grey sky on wet skin, eyes
+- Measured on photographs under cloud: flank as dark and as saturated as ours; the back is .9 to 3 times as bright as the flank, ours was .3 to .7. So `_Veil` (.2, the shader's default, one value for all) puts a band of sky where the film looks straight up, times `_Overcast`: noon and night are untouched. .4 was snow; a band from r.y .55 covered the whole back.
+- `SCANNED`: the eyes of char (.0155), trout, lenok are smaller than the scan's, what was left of its ring is skin. Char's eye was 20 % of the head's length, photographs have 13 to 18.
+- The eel does not share the catfish's fault: with the catfish's values it got scales. It looks dry because it hangs upright and mirrors dark shore.
+- Remains, left on purpose: gill cover's rear edge a drawn slit; lips thin; fin rays like fur; the char's and trout's eyes sit too near the snout (24 % of the head, photographs 30 to 43): `LONG` could move them.

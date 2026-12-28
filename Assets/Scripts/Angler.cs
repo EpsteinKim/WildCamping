@@ -1142,7 +1142,9 @@ public partial class Angler : MonoBehaviour
             var plane = Vector3.Cross(rod.right, Vector3.up); plane.y = 0;
             if (plane.sqrMagnitude > 0.01f) rod.RotateAround(rod.position, Vector3.up, Vector3.SignedAngle(plane, cast.Aim, Vector3.up) * Mathf.SmoothStep(0, 1, aimed));
         }
-        float tucked = Mathf.Max(Mathf.SmoothStep(0, 1, Carried / 0.5f), InArms ? 0 : Mathf.SmoothStep(0, 1, Unhooking / 0.5f));
+        // A fish held in both arms and let go kneeling: the rod under the arm as well, for the whole of it. Left out (InArms), it stayed where
+        // the fight had it, with no hand on it, before the body with its butt behind the shoulder (lure-release-large, 0.5 kg).
+        float tucked = Mathf.Max(Mathf.SmoothStep(0, 1, Carried / 0.5f), InArms ? Kneeling ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, 0.8f, letting)) : 0 : Mathf.SmoothStep(0, 1, Unhooking / 0.5f));
         if (tucked > 0)
         {
             var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
@@ -1614,7 +1616,11 @@ public partial class Angler : MonoBehaviour
         {
             unhooked = true;
             Did?.Invoke(TackleSound.Unhook, fish.transform.position);
+            var outOfMouth = lipAt;
             NewRig();
+            // The lure, fly or hook leaves the mouth where it was and falls from there on the line: the new rig hung under the tip as it last
+            // was, and for a quarter second the line stood out level from the tip towards that old place (lure-release-large).
+            Sim.Carry(outOfMouth, tip, waterAt);
             if (old) { Say(taimen ? "두 손으로도 다 받치지 못한다. 아가미가 천천히 열렸다 닫힌다" : "많이 늙은 물고기다. 손바닥 위에서 천천히 숨을 쉰다"); if (Music.Now) Music.Now.Ask(Mood.Dawn); }
         }
         if (letting < free && Across > 0) going = Quaternion.Euler(0, Turned, 0) * headed;
@@ -1698,7 +1704,7 @@ public partial class Angler : MonoBehaviour
         if (swimsOff != fish) fish.gameObject.SetActive(false);
         Hint.Once("notebook", Notebook.Told);
         (letting, sunk, Opened, gleam) = (-1, 0, 0, 0);
-        if (!unhooked) NewRig();
+        if (!unhooked) { var outOfMouth = lipAt; NewRig(); Sim.Carry(outOfMouth, tip, waterAt); } // from the mouth, as when unhooked kneeling
     }
 
     /// Where the line goes into the water: it tears off spray as the fish drags it through. A fish running just under the surface pushes up a bulge and a wake.

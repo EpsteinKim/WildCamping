@@ -585,6 +585,13 @@ public static partial class TackleCheck
             if (wholeFight && frame % 6 == 0)
             {
                 var spoon = Of<Transform>(angler, "lure");
+                if (angler.Kneeling)
+                {
+                    var right = Of<Arm[]>(hands, "arms")[1];
+                    Vector3 E(Vector3 w) => cam.transform.InverseTransformPoint(w);
+                    Transform Bone(string n) => right.GetComponentsInChildren<Transform>(true).First(t => t.name == n);
+                    log.Append($"\n  kneeling: grip {E(angler.Rod.position)}, butt {E(angler.Rod.TransformPoint(0, 0, -0.25f))}, right shoulder {E(Bone("upper").position)}, elbow {E(Bone("fore").position)}, hand {E(Bone("hand").position)}");
+                }
                 log.Append($"\n  {frame / 6}: {angler.Sim.Fish}, fish shown {angler.Caught.gameObject.activeSelf}, letting {Of<float>(angler, "letting"):0.00}, lure {Vector3.Distance(spoon.position, Of<Vector3>(angler, "lipAt")) * 100:0} cm from the lip, lure {Vector3.Distance(spoon.position, beam.Tip):0.00} m from the tip");
             }
             if (swap && frame % 15 == 0)

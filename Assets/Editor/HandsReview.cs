@@ -838,6 +838,21 @@ public static partial class HandsCheck
         (Wide, High, Columns) = (800, 600, 4);
     });
 
+    /// `Lift`: a trout comes up on the line and into the hands, every 0.2 s: where the arm under it comes from.
+    static void Lift() => Run(() =>
+    {
+        (Wide, High, Columns) = (640, 360, 4);
+        Take(Tackle.Lure); Step(2); Land("무지개송어", 1.2f);
+        var arm = Of<Arm[]>(hands, "arms")[0].GetComponentsInChildren<Transform>(true); Transform At(string n) => arm.First(t => t.name == n);
+        for (int i = 0; i < 16; i++)
+        {
+            Step(0.2f); Seen(Eyes);
+            Vector3 lower = At("fore").position - At("hand").position;
+            Debug.Log($"LIFT {i} {Of<object>(hands, "job")} crossed {Of<float>(hands, "crossed"):0.00}, elbow {-100 * lower.y:0} cm under, {100 * cam.transform.InverseTransformVector(lower).x:0} cm to the side, wrist {Vector3.Angle(-At("hand").up, lower):0}");
+        }
+        Sheet("lift");
+    });
+
     /// `Freed`: a trout let go with both hands, every 0.15 s.
     static void Freed() => Freed("무지개송어", 1.2f, 0, 54, 0.15f, "go-rainbow");
     /// `FreedOne`, `FreedTiny`: a small one from one hand and one that lies on the palm, from the hand at the hook until it is gone.

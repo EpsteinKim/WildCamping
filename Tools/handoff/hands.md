@@ -203,7 +203,9 @@ Mended since, by my own eyes beside the photographs only: R5, R6, R8, strip B 1 
 4. Arm and wrist in the fight: done 2026-12-28 in Hands.Reach, with a fish on and no fly rod (`fought`, 0.5 s). The arms follow the grip, no numbers per pose.
    - The trunk goes after the hands (right arm 0.42 to 0.52 m from shoulder to wrist, left 0.5): the left hand ended short of the crank because it was out of reach.
    - The left hand stays on the knob while the drag gives (it stands still on a spinning reel); only on the fly reel it still goes off (`LetRun`).
-   - The right elbow lies lower the harder the pull (`hauled`, 0.5 to 8 N) and the further the hand is led over to the left (`over`). The wrist may bend 45 degrees then, 37 otherwise: with the rod level a tighter cap lifts the elbow over the hand.
+   - The right elbow lies lower the harder the pull (`hauled`, 0.5 to 8 N) and the further the hand is led over to the left (`over`), as far as the wrist lets it: 32 degrees with a fish on and always on the fly rod, 37 otherwise. The wrist sits at that limit (`asked`, the angle before it, is 33 to 84), so the lay of the rod does not change it.
+   - `Grip`: the palm turns round the cork as the rod comes down (`under`: spinning rods 0 to 32 degrees more than the 15 of `Lay`, fly 8 to 45), 35 degrees a second at most. That is what gives the elbow its place under the hand; the straight forearm stands 45 degrees above the rod's axis in the solved grips. The reel's foot stays between middle and ring finger.
+   - Fly: strips `FlyCasts`, `FlyPulls`, `FlyFights` (HandsReview, FLY lines in the log). With a fish on the line hand is held at LineGrip, 11 cm beside the finger, in the view. Odd still: winding, the left forearm lies level along the bottom edge; a quick pull goes to and fro in 0.42 s.
    - The drag is 8 N, so 1 and 3 kg pull alike and the arms look alike; only a small fish looks lighter.
    - Seen with HandsReview `PullFloat`, `PullLure`, `PullLoads` (KNOB pull lines), and TackleCheck.RodBendFloatRight.
 5. A second blind judge, the same five subjects.

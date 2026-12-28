@@ -933,9 +933,10 @@ public static partial class HandsCheck
     static void PullFloat() => Pull(Tackle.Float, (1, 0), (1, 5), (1, -5));
     static void PullLure() => Pull(Tackle.Lure, (1, 0), (1, 5), (1, -5));
     static void PullLoads() => Pull(Tackle.Lure, (0.3f, 0), (1, 0), (3, 0));
+    static float asked0, asked1;
     static void Pull(Tackle way, params (float kg, float side)[] fish) => Run(() =>
     {
-        LongSize(640, 6);
+        LongSize(640, 8);
         Take(way); Step(1.5f);
         var arms = Of<Arm[]>(hands, "arms").Select(a => new[] { "upper", "fore", "hand", "thumb_tip", "index_tip", "middle_1" }.Select(n => a.GetComponentsInChildren<Transform>(true).First(t => t.name == n)).ToArray()).ToArray();
         foreach (var (kg, side) in fish)
@@ -955,15 +956,67 @@ public static partial class HandsCheck
                 float Wrist(Transform[] a) => Vector3.Angle(a[2].position - a[1].position, a[5].position - a[2].position);
                 var now = new[] { Vector3.Distance(arms[0][3].position, angler.Knob.position) * 1000, Vector3.Distance(arms[0][4].position, angler.Knob.position) * 1000, Bend(arms[0]), Bend(arms[1]), Wrist(arms[0]), Wrist(arms[1]), angler.Sim.Tension, arms[1][1].position.y - arms[1][2].position.y };
                 for (int k = 0; k < 8; k++) (least[k], most[k]) = (Mathf.Min(least[k], now[k]), Mathf.Max(most[k], now[k]));
-                seen++; pull += now[6];
-                if (i is 150 or 210) { Seen(60); var mid = (arms[1][1].position + arms[0][1].position) / 2; Near(mid, new Vector3(1.1f, 0.1f, 0.25f), 50); Near(angler.Knob.position, Left, 45); }
+                seen++; pull += now[6]; float asks = Of<float>(hands, "asked"); (asked0, asked1) = seen == 1 ? (asks, asks) : (Mathf.Min(asked0, asks), Mathf.Max(asked1, asks));
+                if (i is 150 or 210) { Seen(60); var mid = (arms[1][1].position + arms[0][1].position) / 2; Near(mid, new Vector3(1.1f, 0.1f, 0.25f), 50); Near(angler.Knob.position, Left, 45); Near(arms[1][5].position, new Vector3(-0.3f, 0.12f, -0.1f), 26); }
             }
             Debug.Log($"KNOB thumb every sixth of a second, - not going to the crank:{trail}");
             string At(int k, string form = "0") => $"{least[k].ToString(form)} to {most[k].ToString(form)}";
-            Debug.Log($"KNOB pull {way} {kg} kg side {side}: {seen} frames, thumb {At(0, "0.0")} index {At(1, "0.0")} mm from the knob's middle; elbow left {At(2)} right {At(3)}, wrist left {At(4)} right {At(5)}; {At(6, "0.0")} N, mean {pull / seen:0.0}; right elbow {At(7, "0.00")} m over the hand; shoulder to eye {cam.transform.InverseTransformPoint(arms[1][0].position):0.00} {cam.transform.InverseTransformPoint(arms[1][1].position):0.00} {cam.transform.InverseTransformPoint(arms[1][2].position):0.00}, left {cam.transform.InverseTransformPoint(arms[0][0].position):0.00} {cam.transform.InverseTransformPoint(arms[0][1].position):0.00} {cam.transform.InverseTransformPoint(arms[0][2].position):0.00}, knob {cam.transform.InverseTransformPoint(angler.Knob.position):0.00}");
+            Debug.Log($"KNOB pull {way} {kg} kg side {side}: {seen} frames, thumb {At(0, "0.0")} index {At(1, "0.0")} mm from the knob's middle; elbow left {At(2)} right {At(3)}, wrist left {At(4)} right {At(5)}, asked right {asked0:0} to {asked1:0}; {At(6, "0.0")} N, mean {pull / seen:0.0}; right elbow {At(7, "0.00")} m over the hand; shoulder to eye {cam.transform.InverseTransformPoint(arms[1][0].position):0.00} {cam.transform.InverseTransformPoint(arms[1][1].position):0.00} {cam.transform.InverseTransformPoint(arms[1][2].position):0.00}, left {cam.transform.InverseTransformPoint(arms[0][0].position):0.00} {cam.transform.InverseTransformPoint(arms[0][1].position):0.00} {cam.transform.InverseTransformPoint(arms[0][2].position):0.00}, knob {cam.transform.InverseTransformPoint(angler.Knob.position):0.00}");
             angler.Reel = false; Step(1);
         }
         Sheet("pull-" + way.ToString().ToLower());
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+
+    /// `FlyCasts`: the fly rod's false casts and the laying down, `FlyPulls`: line drawn in by hand, `FlyFights`: 1 kg ahead, right and left, the last half of each winding. Every 0.1 s, a sheet from the eye,
+    /// one from the right side and, but for the casts, one of the line hand. The log has for each moment: left thumb and forefinger bone to the line in mm, wrists left / right, right elbow under the hand in cm,
+    /// and how fast the right forearm turns in the view, degrees a second.
+    static void FlyCasts() => FlyFilm("cast", false, film =>
+    {
+        for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; film(stroke % 2 == 0 ? "back" : "forward", 8); }
+        angler.Hold = false; film("down", 10);
+    });
+    static void FlyPulls() => FlyFilm("pull", true, film =>
+    {
+        angler.Hold = true; for (float t = 0; t < 3.5f && !Of<FlyLine>(angler, "cast").Ripe; t += Dt) Step(Dt);
+        angler.Hold = false; Step(5);
+        film("rest", 3); angler.Reel = true; film("strip", 21); angler.Reel = false;
+    });
+    static void FlyFights() => FlyFilm("fight", true, film =>
+    {
+        foreach (float side in new[] { 0f, 5, -5 })
+        {
+            Hooked(1, 9, side, 10); Set(angler.Sim, "running", true);
+            Step(2); film($"held, side {side}", 6); angler.Reel = true; Step(0.6f); film($"wound, side {side}", 6); angler.Reel = false;
+            Call(angler, "NewRig"); Step(2);
+        }
+    });
+    static void FlyFilm(string name, bool close, System.Action<System.Action<string, int>> play) => Run(() =>
+    {
+        LongSize(640, 6);
+        Take(Tackle.Fly); Step(1.5f);
+        var arms = Of<Arm[]>(hands, "arms").Select(a => new[] { "upper", "fore", "hand", "thumb_tip", "index_tip", "middle_1" }.Select(n => a.GetComponentsInChildren<Transform>(true).First(t => t.name == n)).ToArray()).ToArray();
+        System.Collections.Generic.List<Texture2D> side = new(), line = new();
+        Vector3 before = default; int at = 0;
+        void Move(System.Collections.Generic.List<Texture2D> to) { to.Add(panels[^1]); panels.RemoveAt(panels.Count - 1); }
+        play((what, times) =>
+        {
+            for (int i = 0; i < times; i++)
+            {
+                float fast = 0;
+                for (int k = 0; k < 6; k++) { Step(Dt); var fore = cam.transform.InverseTransformDirection(arms[1][2].position - arms[1][1].position); if (before != default) fast = Mathf.Max(fast, Vector3.Angle(before, fore) / Dt); before = fore; }
+                var strand = Of<Vector3[]>(angler, "strand");
+                float Off(Vector3 p) => Enumerable.Range(1, strand.Length - 1).Min(k => { Vector3 a = strand[k - 1], b = strand[k] - a; return Vector3.Distance(p, a + b * Mathf.Clamp01(Vector3.Dot(p - a, b) / Mathf.Max(b.sqrMagnitude, 1e-8f))); }) * 1000;
+                float Wrist(Transform[] a) => Vector3.Angle(a[2].position - a[1].position, a[5].position - a[2].position);
+                Debug.Log($"FLY {name} {at++} {what}: {Of<object>(hands, "job")} line {Off(arms[0][3].position):0} {Off(arms[0][4].position):0} mm, wrists {Wrist(arms[0]):0} / {Wrist(arms[1]):0}, elbow {100 * (arms[1][2].position.y - arms[1][1].position.y):0} cm under, {fast:0} deg/s, hand in view {cam.WorldToViewportPoint(arms[0][2].position):0.00}");
+                Seen(Eyes);
+                Shot(cam.transform.TransformPoint(1.7f, -0.05f, 0.35f), cam.transform.TransformPoint(0, -0.1f, 0.35f), 40); Move(side);
+                if (close) { Near(arms[0][4].position, Left, 45); Move(line); }
+            }
+        });
+        Sheet($"fly-{name}-eye");
+        panels.AddRange(side); Sheet($"fly-{name}-side");
+        if (close) { panels.AddRange(line); Sheet($"fly-{name}-hand"); }
         (Wide, High, Columns) = (800, 600, 4);
     });
 

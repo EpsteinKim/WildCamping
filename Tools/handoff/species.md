@@ -375,3 +375,4 @@ To know:
 - Carp's mouth: the scan's lips are rolled in, cut as they were their edge ran in steps, and `fleshy` pushed the lining out over the lower lip and through the chin. Lips ironed before the cut (6 rounds, more takes their fullness), pushed straight outwards at the edge, lining left alone. Look at a mouth with the lining coloured by ring before guessing.
 - Trying values: LandingCheck.Gloss and GlossGrey, one picture a line of Logs/landing/gloss.txt (`name _Property=value ...`), kinds in art-gloss.txt.
 - The whitish patch at the water's edge was the foam strip not being run in LandingCheck: gone in the poses of 271 and 272 (306, 307). Closed.
+- `_still` and `_bones` are only written by a roast run (LandingCheck.RoastA or RoastB) or the world build: after baking run one, then commit.

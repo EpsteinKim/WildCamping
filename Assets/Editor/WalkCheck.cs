@@ -718,6 +718,87 @@ public static partial class WalkCheck
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
+    /// How soon a fish takes each rod's bait at the brook, by day and at dusk: 40 casts each, one pool after the other, as the words say, with the game's own waiting. A drift ends where nothing bites any more or the fly drags. No pictures. Tools/unity.sh WalkCheck.RodCount "WALKED".
+    public static void RodCount()
+    {
+        Begin(9); Known(); Keep("rod", "slept", "bait");
+        var patience = typeof(Angler).GetField("patience", BindingFlags.NonPublic | BindingFlags.Instance);
+        foreach (float hour in new[] { 9f, 18.5f })
+            foreach (var (name, way, bait) in new[] { ("lure", Tackle.Lure, Angler.None), ("fly", Tackle.Fly, Angler.None), ("float, bare hook", Tackle.Float, Angler.None), ("float, worm", Tackle.Float, Food.Worm) })
+            {
+                Object.FindAnyObjectByType<Day>().Show(hour); angler.TakeUp(way, true); var all = guide.Posts;
+                int came = 0, took = 0, refused = 0, dragged = 0, hung = 0; float fished = 0, good = 0; string first = null; object left = null;
+                for (int i = 0; i < 40; i++)
+                {
+                    var (stand, lands) = all[i % all.Count];
+                    angler.TakeUp(way == Tackle.Float ? Tackle.Lure : Tackle.Float, true); angler.TakeUp(way, true); if (way == Tackle.Float) angler.PutOn(bait);
+                    if (way == Tackle.Fly && Hatches.Now(Save.Clock(), 0) is not Insect.None and var on) angler.Tie((int)on); // as the words by the swarm say
+                    if (left != null) patience.SetValue(angler, left); // its own time runs on from cast to cast
+                    Stand(stand, lands); Play(1);
+                    if (way == Tackle.Fly) { guide.Think(); Look(guide.Mark("던질 곳").Value); angler.Hold = true; Play(2.1f); angler.Hold = false; Play(0.1f); Until(() => !angler.Loop.Casting, 8); Until(() => angler.LineOut, 2); }
+                    else { angler.Hold = true; Until(() => angler.Lands is { } at && new Vector2(at.x - lands.x, at.z - lands.z).magnitude < 0.8f, 2); angler.Hold = false; Until(() => angler.InWater, 4); }
+                    float t = 0, off = 0; bool taken = false; Chase fish = null; bool seen = false;
+                    for (; t < 60 && !taken && !angler.Sim.Stuck && (off < 2 || angler.Pursuit != null) && (way != Tackle.Lure || angler.Sim.LineLength > 1.5f); t += Dt)
+                    {
+                        if (way == Tackle.Lure) { angler.Reel = true; angler.Hold = t % 0.8f < 0.1f; }
+                        var at = way == Tackle.Fly ? angler.Loop.Fly : angler.Sim.FloatPosition;
+                        bool fishes = way == Tackle.Lure || Species.Bites(new Spot { waters = Waters.Stream, depth = Brook.Level(at) + Brook.Dip(at) - ground.SampleHeight(at) - ground.transform.position.y, hour = Day.Hour, clock = Save.Clock() }) && (way != Tackle.Fly || angler.LineOut && angler.Dragging < 0.35f);
+                        off = fishes ? 0 : off + Dt; if (fishes) good += Dt;
+                        fish = angler.Pursuit ?? fish; seen |= fish != null || way == Tackle.Float && angler.Sim.Fish != FishState.None;
+                        taken = way == Tackle.Float ? angler.Sim.Fish == FishState.Taking : angler.Pursuit?.State == ChaseState.Taken;
+                        Play(Dt * 0.5f);
+                    }
+                    angler.Reel = angler.Hold = false; hung += angler.Sim.Stuck ? 1 : 0;
+                    fished += t; came += seen ? 1 : 0;
+                    if (taken) { took++; first ??= $"cast {i + 1}, after {fished:0} s"; } else if (fish != null) { refused += fish.Refused ? 1 : 0; dragged += !fish.Refused && fish.Dragged ? 1 : 0; }
+                    left = way == Tackle.Float || seen ? null : patience.GetValue(angler);
+                }
+                Debug.Log($"WALK rod {name} at {Day.Hour:0.0}: 40 casts over {all.Count} pools, {fished / 40:0.0} s each in the water, {good / 40:0.0} s of them where a fish can come; a fish came to {came}, looked and refused {refused}, put off by the drag {dragged}, took it in {took}; hung {hung}; the first {first ?? "never"}");
+            }
+        Debug.Log($"WALK hatch at 9: {Hatches.Now(9, 0)}, at 18.5: {Hatches.Now(18.5, 0)}");
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// Whoever stands at the pool with the lure by day, and changes to the float: what is said, and the bite. Then the fly's own place. Tools/unity.sh WalkCheck.DayLead "WALKED".
+    public static void DayLead()
+    {
+        (W, H) = (2560, 1440);
+        Begin(9); Known(); Keep("rod", "slept", "bait"); TakeRod(2);
+        (Vector3 stand, Vector3 lands) First() => guide.Posts.OrderBy(p => (p.stand - guide.Where(Goals.Stream).Value).sqrMagnitude).First();
+        var (stand, lands) = First();
+        Stand(stand, lands); Play(4); Step("with the lure"); Shot("1-lure");
+        var rods = player.GetComponent<Rods>(); Debug.Log($"WALK on the back {rods.Slung}");
+        typeof(Rods).GetField("spare", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(rods, 2); angler.TakeUp(Tackle.Float, true); Play(3);
+        angler.Hold = true; Until(() => angler.Lands is { } at && new Vector2(at.x - lands.x, at.z - lands.z).magnitude < 0.6f, 2); angler.Hold = false; Play(3); Step("thrown with the float");
+        Must(Until(() => angler.Sim.Fish == FishState.Taking, 60), "a fish takes the float"); Play(0.2f); Step("takes"); Shot("2-float");
+        angler.TakeUp(Tackle.Fly, true); (stand, lands) = First(); Stand(stand, lands); Play(4); Shot("3-fly");
+        guide.Think(); Look(guide.Mark("던질 곳").Value); angler.Hold = true; Play(2.1f); angler.Hold = false; Play(0.1f); Until(() => !angler.Loop.Casting, 8); Play(5); Shot("4-drifts");
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// How long the fly drifts at each pool before the line draws it. No pictures. Tools/unity.sh WalkCheck.FlyDrift "WALKED".
+    public static void FlyDrift()
+    {
+        Begin(9); Known(); Keep("rod", "slept", "bait"); TakeRod(1);
+        float all = 0;
+        Brook.Node At(Vector3 p) => Brook.Down.OrderBy(k => (k.at - new Vector2(p.x, p.z)).sqrMagnitude).First();
+        foreach (var (stand, lands) in guide.Posts)
+        {
+            float sum = 0;
+            for (int i = 0; i < 3; i++)
+            {
+                angler.TakeUp(Tackle.Lure, true); angler.TakeUp(Tackle.Fly, true); Stand(stand, lands); Play(1); guide.Think(); Look(guide.Mark("던질 곳").Value); Soon(99);
+                angler.Hold = true; Play(2.1f); angler.Hold = false; Play(0.1f); Until(() => !angler.Loop.Casting, 8); Play(0.3f);
+                for (float t = 0, off = 0; t < 30 && off < 1; t += Dt) { bool good = angler.LineOut && angler.Dragging < 0.35f; if (good) sum += Dt; off = good ? 0 : off + Dt; Play(Dt * 0.5f); }
+            }
+            all += sum / 3;
+            var (a, b) = (At(lands), At(stand));
+            Debug.Log($"WALK drift ring {a.s:0} m, feet {b.s:0} m from the fall, throw {new Vector2(lands.x - stand.x, lands.z - stand.z).magnitude:0.0} m: drifts {sum / 3:0.0} s; quickest under the line {Brook.Down.Where(k => k.s >= a.s && k.s <= b.s).Max(k => k.speed):0.00}, in the ring {a.speed:0.00}");
+        }
+        Debug.Log($"WALK drift all: {all / guide.Posts.Count:0.0} s over {guide.Posts.Count}");
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
     /// How often the first casts hang at each pool one is led to: four with the lure into the ring, wound in and twitched as told. No pictures. Tools/unity.sh WalkCheck.PostHang "WALKED".
     public static void PostHang()
     {

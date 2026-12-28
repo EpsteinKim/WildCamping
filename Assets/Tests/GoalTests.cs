@@ -253,11 +253,10 @@ public class GoalTests
         Assert.That((At(false).key, At(true).key), Is.EqualTo(((string)null, "brook rods")), "the corner says it");
         (s.rod, s.way) = (true, 2);
         Assert.That((At(false).key, At(true).key), Is.EqualTo(((string)null, "way to 개울")));
-        (s.way, s.slung) = (0, true);
-        Assert.That((At(false).key, At(false).words, Goals.Next(s).keys), Is.EqualTo(("other rod", At(true).words, Goals.Next(s).keys)));
-        Assert.That(At(false).words + Goals.Next(s).keys, Does.Contain("Q를").And.Contain("Q  "), "the float in the hand, the other on the back");
-        s.brook = true;
-        Assert.That(At(false).key, Is.EqualTo("other rod"), "and still at the pool");
+        (s.brook, s.camp, s.floats) = (true, false, true);
+        Assert.That(At(false).key + Goals.Next(s).keys, Does.StartWith("float 개울").And.Contain("Q  찌"), "the lure in the hand, the float on the back: that one is taken sooner");
+        (s.way, s.floats, s.slung) = (0, false, true);
+        Assert.That(At(false).key + Goals.Next(s).keys, Does.StartWith("at 개울").And.Not.Contain("Q  "), "with the float in the hand nobody is sent back to the lure");
     }
 
     [Test]

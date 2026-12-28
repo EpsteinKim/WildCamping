@@ -339,6 +339,52 @@ public static partial class TackleCheck
     }
     static (float up, float across, float outward, float low, float fwd)[] sweep;
 
+    /// Numbers only: 20 whole fights of a 1 kg trout on the float rod as the game plays them (hooked ahead at the float, wound while the pull is
+    /// under 7 N, up to 40 s), seeds 1 to 20, with the change of side led by the fish's way across (Angler.LeadCrossing) and without:
+    /// seconds of slack line (under 0.3 N) and hooks thrown. Nothing is carried by hand.
+    public static void RodFightCount() => Run("rods-fightcount", 12, () =>
+    {
+        var shore = Shore();
+        var log = new System.Text.StringBuilder();
+        foreach (bool lead in new[] { false, true })
+        {
+            Angler.LeadCrossing = lead;
+            float slackAll = 0; int thrown = 0, landed = 0;
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                UnityEngine.Random.InitState(seed);
+                var at = shore + new Vector3(1.5f, 0, 0);
+                Stand(at, at + new Vector3(-12, -0.1f, 0));
+                angler.TakeUp(Tackle.Float, true);
+                for (int i = 0; i < 150; i++) Step();
+                angler.Hold = true;
+                for (float t = 0; t < 0.6f; t += 1 / 60f) Step();
+                angler.Hold = false;
+                for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+                for (int i = 0; i < 60; i++) Step();
+                bool threw = false;
+                void On(FishingEvent e) { if (e == FishingEvent.ThrewHook) threw = true; }
+                angler.Sim.Happened += On;
+                Hooked("무지개송어", 1, angler.Sim.FloatPosition + Vector3.down * 0.6f);
+                float slack = 0, t2 = 0;
+                for (; t2 < 40 && angler.Sim.Fish == FishState.Hooked; t2 += 1 / 60f)
+                {
+                    angler.Reel = angler.Sim.Tension < 7;
+                    Step();
+                    if (angler.Sim.Tension < 0.3f) slack += 1 / 60f;
+                }
+                angler.Sim.Happened -= On;
+                angler.Reel = false;
+                slackAll += slack; if (threw) thrown++; if (angler.Sim.Fish == FishState.Landed) landed++;
+                log.Append($"\n  {(lead ? "new" : "old")} seed {seed}: {t2:0.0} s, slack {slack:0.0} s, {(threw ? "threw the hook" : angler.Sim.Fish.ToString())}");
+                for (int i = 0; i < 60; i++) Step();
+            }
+            log.Append($"\n {(lead ? "NEW" : "OLD")}: slack {slackAll / 20:0.00} s a fight, {thrown} hooks thrown, {landed} landed or at the net");
+        }
+        Angler.LeadCrossing = true;
+        Debug.Log("RODS fight count" + log);
+    });
+
     public static void RodBendFloat() => BendStrip(Tackle.Float);
     public static void RodBendLure() => BendStrip(Tackle.Lure);
     public static void RodBendFly() => BendStrip(Tackle.Fly);
@@ -353,6 +399,7 @@ public static partial class TackleCheck
     /// The float rod going over: the fish 5 m to the left for 2 s of the fight, then moved by hand 5 m to the right; 16 cells of 0.2 s.
     public static void RodBendFloatSwap() => BendStrip(Tackle.Float, false, 1, -5, 2, true);
     public static void RodBendFloatSwapBack() => BendStrip(Tackle.Float, false, 1, 5, 2, true);
+    public static void RodBendFloatSwapBackOld() { Angler.LeadCrossing = false; BendStrip(Tackle.Float, false, 1, 5, 2, true); }
     /// The float rod with a 1 kg fish ahead that runs from the start, the rod let down while it runs by 12 and by 20 degrees.
     public static void RodBendFloatRun12() { Angler.RunLower = 12; BendStrip(Tackle.Float, false, 1, 0, 0, false, true); }
     public static void RodBendFloatRun20() { Angler.RunLower = 20; BendStrip(Tackle.Float, false, 1, 0, 0, false, true); }
@@ -404,6 +451,8 @@ public static partial class TackleCheck
             if (swap && frame >= 25 && frame < 25 + 400 && Vector3.Dot(angler.Sim.HookPosition - cam.transform.position, Vector3.Cross(Vector3.up, ahead)) * Mathf.Sign(right) > -5) angler.Sim.Shift(-Vector3.Cross(Vector3.up, ahead) * Mathf.Sign(right) * (3 / 60f));
             if (runs && frame > 18) typeof(FishingSim).GetField("running", Inside).SetValue(angler.Sim, true);
             Step();
+            if (swap && frame % 15 == 0)
+                log.Append($"\n  {frame / 60f:0.00} s: pull {angler.Sim.Tension:0.0} N, tip to fish {Vector3.Distance(beam.Tip, angler.Sim.HookPosition):0.0} m, line out {angler.Sim.LineLength:0.0} m, reel {angler.Reel}, lean {Of<float>(angler, "leanSide"):0.00}");
             if (frame % 6 == 0)
             {
                 var p = beam.Points; int n = RodBeam.Nodes, third = (n - 2) / 3;

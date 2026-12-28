@@ -17,7 +17,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     {
         float2 at = GetAbsolutePositionWS(posInput.positionWS).xz;
         float stays = SAMPLE_TEXTURE2D(_HeightMap, sampler_StreamNoise, input.texCoord0.xy * _BaseColorMap_ST.xy + _BaseColorMap_ST.zw).r * 0.7 + SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 0.23).z * 0.4;
-        clip(stays - 1.08 * input.color.g);
+        clip(stays - lerp(1.08, 1.8, smoothstep(0.97, 0.9, input.tangentToWorld[2].y)) * input.color.g); // on a slope its last pebbles stood off the turf as slivers
     }
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     float3 p = GetAbsolutePositionWS(posInput.positionWS);
@@ -51,6 +51,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     UNITY_BRANCH if (gravel)
     {
         bare = smoothstep(0.9, 0.78, lean.y + (cushions - 0.5) * 0.3); // not by the triangles' own lean: that drew straight seams across the bank
+        // But a short steep face between two flat ones has their even normals, and there the pebbles were drawn out into splinters.
+        float3 face = normalize(cross(ddx(posInput.positionWS), ddy(posInput.positionWS)));
+        bare = max(bare, smoothstep(0.75, 0.6, abs(face.y) + (cushions - 0.5) * 0.3));
         float by = smoothstep(0.35, 0.65, abs(lean.x) / (abs(lean.x) + abs(lean.z) + 1e-4));
         float2 one = float2(p.x, p.y * 1.1) / 2.6 * _BaseColorMap_ST.xy, two = float2(p.z, p.y * 1.1) / 2.6 * _BaseColorMap_ST.xy + 0.37;
         float4 onX = ddx(float4(one, two)), onY = ddy(float4(one, two));

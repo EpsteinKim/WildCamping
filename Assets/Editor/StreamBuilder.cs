@@ -1331,7 +1331,7 @@ public static class StreamBuilder
                     p = behind;
                 }
                 turn = Quaternion.FromToRotation(Vector3.up, up) * turn;
-                lies = new Vector3(p.x, y, p.y) - up * (drawn * (low + Mathf.Lerp(0.35f, 0.6f, sunk) * (high_ - low)) + (size > 0.6f ? Mathf.Clamp(hangs, 0, 0.25f * drawn * (high_ - low)) : 0));
+                lies = new Vector3(p.x, y, p.y) - up * (drawn * (low + Mathf.Lerp(0.35f, 0.6f, sunk) * (high_ - low)) + (size > 0.6f ? Mathf.Clamp(hangs, 0, 0.4f * drawn * (high_ - low)) : 0));
                 if (size > 0.6f && hangs > 0.08f) leaning.Add((p, new Vector2(up.x, up.z).normalized, reach, level));
                 // No tree stands in a boulder: it moves out behind it, away from the brook.
                 if (size > 0.6f)
@@ -1599,7 +1599,7 @@ public static class StreamBuilder
             float land = Y(p);
             return new Vector3(p.x, Mathf.Max(land, Draped(Gravel(Brook.Down, at, off, p), land, 0.03f, Wooded(k.s), Mathf.Abs(off) - k.half)), p.y);
         }
-        foreach (var (many, least, most, far) in new[] { (2, 0.5f, 0.85f, 1.1f), (9, 0.28f, 0.5f, 1.3f), (16, 0.15f, 0.28f, 1f) })
+        foreach (var (many, least, most, far) in new[] { (3, 0.45f, 0.8f, 1.6f), (9, 0.28f, 0.5f, 1.3f), (16, 0.15f, 0.28f, 1f) })
             for (int i = 6; i < Brook.Down.Length - 6; i++)
             {
                 if (!Enumerable.Range(i - 3, 7).Any(j => Cascade(Brook.Down, j))) continue;
@@ -1628,7 +1628,7 @@ public static class StreamBuilder
                         var box = GeometryUtility.CalculateBounds(mesh.vertices, flat);
                         float size = wide * 2 / (box.size.x + box.size.z);
                         packed.Add((p, wide / 2));
-                        var lies = Matrix4x4.TRS(seen + up * ((way ? 0.1f : wide * stands_) - box.max.y * size), turn, Vector3.one * size);
+                        var lies = Matrix4x4.TRS(seen + up * ((way ? Mathf.Min(0.18f, wide * stands_) : wide * stands_) - box.max.y * size), turn, Vector3.one * size);
                         bedded[lies] = new Plane(up, seen - up * (wide > 0.4f ? wide * 0.45f : 0.1f)); // the ground bends away under a large one
                         put.Add((kind, lies, level, p, out_ < 0.1f ? 0.9f : 0.2f, wide > 0.65f ? 0 : 1));
                     }
@@ -1674,9 +1674,9 @@ public static class StreamBuilder
         // Small ones have come to rest against the foot of the large.
         rng = new System.Random(71);
         foreach (var (at, down, reach, level) in leaning)
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 8; i++)
             {
-                var p = at + (Vector2)(Quaternion.Euler(0, 0, R(-85, 85)) * down) * (reach * R(1, 1.3f));
+                var p = at + (Vector2)(Quaternion.Euler(0, 0, R(-100, 100)) * down) * (reach * R(0.85f, 1.2f));
                 if (FromWater(p) > 0.3f && !ways.Any(w => (w.at - p).magnitude < 0.9f)) Stone(p, R(0.12f, 0.42f), level, 0.5f);
             }
         Debug.Log($"STREAM {cobbles} cobbles along the water, {leaning.Count} boulders on the edge of a bank");
@@ -1724,7 +1724,8 @@ public static class StreamBuilder
                         var t = mesh.triangles;
                         // Nobody sees what lies in the ground: of a stone half sunk that is half its triangles.
                         bool on = bedded.TryGetValue(at, out var top);
-                        var sunk = Enumerable.Range(first, points.Length).Select(v => s.points[v]).Select(p => on && top.GetDistanceToPoint(p) < 0 || p.y < Y(new Vector2(p.x, p.z)) - 0.08f).ToArray();
+                        float bottom = !on && Steep(spot, at.lossyScale.x * 2.3f, out float floor_) ? floor_ - 0.15f : float.MinValue; // under the lowest of the gravel round it
+                        var sunk = Enumerable.Range(first, points.Length).Select(v => s.points[v]).Select(p => on && top.GetDistanceToPoint(p) < 0 || p.y < bottom || p.y < Y(new Vector2(p.x, p.z)) - 0.08f).ToArray();
                         for (int f = 0; f < t.Length; f += 3) if (!(sunk[t[f]] && sunk[t[f + 1]] && sunk[t[f + 2]])) { s.faces.Add(first + t[f]); s.faces.Add(first + t[f + (mirrored ? 2 : 1)]); s.faces.Add(first + t[f + (mirrored ? 1 : 2)]); }
                     }
                     if (s.points.Count == 0) continue;

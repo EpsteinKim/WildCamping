@@ -390,6 +390,8 @@ public static partial class TackleCheck
     public static void RodBendFly() => BendStrip(Tackle.Fly);
     /// The fly rod with the fish hooked 2.5 m out at one's feet: does the rod fold (butt and line under 60 degrees)?
     public static void RodBendFlyNear() => BendStrip(Tackle.Fly, true);
+    public static void RodBendFloatNear() => BendStrip(Tackle.Float, true);
+    public static void RodBendLureNear() => BendStrip(Tackle.Lure, true);
     /// The float and spinning rods with the fish 5 m to the right of where it took, and with a 3 kg fish ahead.
     public static void RodBendFloatRight() => BendStrip(Tackle.Float, false, 1, 5);
     public static void RodBendLureRight() => BendStrip(Tackle.Lure, false, 1, 5);
@@ -407,6 +409,7 @@ public static partial class TackleCheck
     public static void RodBendLure3() => BendStrip(Tackle.Lure, false, 3);
     static void BendStrip(Tackle way, bool near = false, float kg = 1, float right = 0, float later = 0, bool swap = false, bool runs = false) => Run("rods-bendstrip", 12, () =>
     {
+        UnityEngine.Random.InitState(7); // the same fish each run, so that two poses can be compared
         var shore = Shore();
         Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
         angler.TakeUp(way, true);
@@ -449,6 +452,7 @@ public static partial class TackleCheck
             // Over to the other side by hand, at 3 m/s, so that the line stays tight (in one frame it lay slack and the rod rested), till it is
             // 5 m over on the other side: swimming on its own the fish held its side against 10 m of carrying.
             if (swap && frame >= 25 && frame < 25 + 400 && Vector3.Dot(angler.Sim.HookPosition - cam.transform.position, Vector3.Cross(Vector3.up, ahead)) * Mathf.Sign(right) > -5) angler.Sim.Shift(-Vector3.Cross(Vector3.up, ahead) * Mathf.Sign(right) * (3 / 60f));
+            if (near && way != Tackle.Fly && frame > 18) angler.Reel = angler.Sim.Tension < 7; // the line cast out is wound in to the fish at the feet
             if (runs && frame > 18) typeof(FishingSim).GetField("running", Inside).SetValue(angler.Sim, true);
             Step();
             if (swap && frame % 15 == 0)

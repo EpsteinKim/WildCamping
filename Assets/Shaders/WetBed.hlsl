@@ -37,9 +37,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float rain = Wet(p);
     surfaceData.baseColor = max(0, lerp(dot(surfaceData.baseColor, 0.333).xxx, surfaceData.baseColor, 1 + 0.5 * rain * (1 - wet))) * lerp(1, Porous(surfaceData.baseColor), rain * (1 - wet));
     surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = Sheen(rain * (1 - under) * ByDay() * (gravel ? 1 : 0.4), surfaceData.normalWS, -posInput.positionWS, 0, _SunWay.xz);
-    Soak(rain, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness, 0.75);
+    // Stone is wet once: what the brook has soaked grows no darker in the rain (pebbles were black by it), and the palest pebble lies there pale, not white.
+    if (gravel) surfaceData.baseColor *= lerp(1, Porous(surfaceData.baseColor * 1.5), rain * (1 - wet));
+    float dark = gravel ? 1 - smoothstep(0.02, 0.12, dot(surfaceData.baseColor, 0.333)) : 0; // and what is dark already hardly darkens: such pebbles were lumps of pitch
+    Soak(rain, max(surfaceData.normalWS.y, 0.4), (1 - Drenched(wet, 1 - saturate(grey * 2))) * (1 - 0.8 * dark), surfaceData.baseColor, surfaceData.perceptualSmoothness, gravel ? 0.6 : 0.75);
     float film = Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
-    Drench(wet, 1 - saturate(grey * 2), surfaceData);
+    Drench(wet * (1 - 0.5 * rain * dark), 1 - saturate(grey * 2), surfaceData);
     surfaceData.specularOcclusion = lerp(1, 0.4, max(wet, rain)) * film * lay.g; // rain wets it as the brook does: with all of the sky in it the shingle along the grass was white as paper beside the dark bank
     surfaceData.ambientOcclusion *= lay.g; // pebbles shade each other from the sky: soaked gravel in the shade of the wall shone lilac
     // Pebbles do not lie on a bank steeper than they roll: there single stones stick in dark earth, laid on from the side. As gravel it was wallpaper, drawn out into streaks.

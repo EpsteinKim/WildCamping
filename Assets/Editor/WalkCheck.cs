@@ -718,6 +718,27 @@ public static partial class WalkCheck
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
+    /// How often the first casts hang at each pool one is led to: four with the lure into the ring, wound in and twitched as told. No pictures. Tools/unity.sh WalkCheck.PostHang "WALKED".
+    public static void PostHang()
+    {
+        Begin(9); Known(); Keep("rod", "slept"); TakeRod(2);
+        foreach (var (stand, lands) in guide.Posts)
+        {
+            int hung = 0, wet = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                angler.TakeUp(Tackle.Float, true); angler.TakeUp(Tackle.Lure, true); Stand(stand, lands); Play(1); Soon(99);
+                angler.Hold = true; Until(() => angler.Lands is { } at && new Vector2(at.x - lands.x, at.z - lands.z).magnitude < 0.8f, 2); angler.Hold = false;
+                if (Until(() => angler.InWater, 4)) wet++;
+                for (float t = 0; t < 25 && angler.Sim.LineLength > 1.5f && !angler.Sim.Stuck; t += Dt) { angler.Reel = true; angler.Hold = t % 0.8f < 0.1f; Play(Dt * 0.5f); }
+                if (angler.Sim.Stuck) hung++;
+                angler.Reel = angler.Hold = false;
+            }
+            Debug.Log($"WALK hang {Brook.Down.OrderBy(k => (k.at - new Vector2(lands.x, lands.z)).sqrMagnitude).First().s:0} m from the fall: {wet} of 4 in the water, {hung} hung");
+        }
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
     /// The same at a pool far down the brook and at one in the middle, with the pad. Tools/unity.sh WalkCheck.PostMore "WALKED"
     public static void PostMore()
     {

@@ -5,8 +5,6 @@ using UnityEngine;
 public partial class Guide
 {
     const string Post = "설 자리";
-    /// Below these metres from the fall it goes down in steep steps from hollow to hollow. shortcut: their water lies lower than Brook.Level says, let them in when Stream has given it their heights.
-    const float Cascades = 80;
     const float Near_ = 8, Far_ = 9.9f, First = 9.3f; // metres: a first fly cast, thrown when the line lies straight, goes that far (WalkCheck.FlyRing); the lure goes as far as one presses
     public const float Spread = 1.5f;      // half the ring: a pool is 4 to 6 m wide, and a beginner's fly comes down within that of the middle
 
@@ -46,7 +44,7 @@ public partial class Guide
     {
         var run = Brook.Down;
         ref int i = ref searched;
-        while (i < run.Length && (run[i].deep < 0.42f || run[i].s < Cascades)) i++;
+        while (i < run.Length && run[i].deep < 0.42f) i++;
         if (i >= run.Length) return false;
         float best = 0;
         (Vector3, Vector3) spot = default;
@@ -94,7 +92,7 @@ public partial class Guide
         for (int i = 0; i < 4; i++) slope = Mathf.Max(slope, Mathf.Abs(On(stand + (Vector2)(Quaternion.Euler(0, 0, i * 90) * Vector2.right) * 0.5f).y - feet.y));
         if (slope > 0.3f) return 0;
         // Nothing but water, and no boulder out of it, for two metres before the ring and one behind it, and the pool seen over the ground between.
-        for (float m = far - 2; m < far + 1.1f; m += 0.5f) { var p = stand + way * m; if (float.IsNaN(Brook.Level(new Vector3(p.x, top, p.y))) || Physics.CheckSphere(new Vector3(p.x, top + 0.1f, p.y), 0.45f)) return 0; }
+        for (float m = far - 2; m < far + 1.1f; m += 0.5f) { var p = stand + way * m; if (!(Mathf.Abs(Brook.Level(new Vector3(p.x, top, p.y)) - top) < 0.15f) || /* NaN too; and no step of a cascade in the ring */ Physics.CheckSphere(new Vector3(p.x, top + 0.1f, p.y), 0.45f)) return 0; }
         var eyes = feet + Vector3.up * 1.6f; var to = new Vector3(pool.at.x, top, pool.at.y);
         for (float t = 0.2f; t < 0.9f; t += 0.1f) if (Vector3.Lerp(eyes, to, t) is var p && Height(p) > p.y - 0.1f) return 0;
         if (Physics.CheckCapsule(feet + Vector3.up * 0.6f, feet + Vector3.up * 1.7f, 0.35f) || Physics.Linecast(eyes, to + Vector3.up * 0.15f) || Physics.Raycast(eyes, new Vector3(way.x, 0.3f, way.y), far)) return 0;

@@ -258,9 +258,9 @@ public class Hands : MonoBehaviour
             var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
             Vector3 point = Vector3.Lerp(angler.LineHand, angler.LineGrip, angler.Gripping), body = Shoulder(eye, -1), wrist = point + level * target.Wrist, back = level * target.Rotation * Vector3.back;
             pulls = (HandShape.Middle(body, wrist, HandShape.UpperArm, HandShape.Forearm, Pole(body, wrist, -1)) - wrist).normalized;
-            level = Quaternion.FromToRotation(back, Vector3.RotateTowards(pulls, back, 12 * Mathf.Deg2Rad, 0)) * level;
+            level = Quaternion.FromToRotation(back, Vector3.RotateTowards(pulls, back, 5 * Mathf.Deg2Rad, 0)) * level;
             made.Rotation = level * target.Rotation;
-            for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 4 * angler.LineOpen + (f < 2 ? 0.5f : 7) * angler.LetRun * angler.Gripping; // and give as a fish draws the line through them, thumb and forefinger hardly
+            for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 4 * angler.LineOpen + (f < 2 ? 0.5f : 2) * angler.LetRun * angler.Gripping; // and give as a fish draws the line through them, thumb and forefinger hardly
             made.Wrist = point + level * target.Wrist; // a fish on, it holds the line below the rod hand's finger
         }
         // In the view's own space: turning the head must not drag the hand behind. Time, pace and bow of the way are those of people who reach (Tools/hands/mocap.py),
@@ -1037,6 +1037,8 @@ public class Hands : MonoBehaviour
         if (!fly) onCrank.Wrist += Vector3.left * 0.007f; // on the outer half of the knob: the fingertips reach past the pads and came within 14 mm of the other hand at the top of the turn
         onLine.Set(Grips.Line, -1);
         (onLine.Rotation, onLine.Wrist) = HandHold.Pinched(-1, new Vector3(0.17f, 0.7f, 0.7f), new Vector3(-0.36f, 0.69f, -0.62f), Grips.Line); // as in the photograph it was taken from, turned with the forearm: thumb up, the line up to the rod
+        for (int f = 2; f < 5; f++) (onLine.Bend[f, 1], onLine.Bend[f, 2]) = (onLine.Bend[f, 1] + 22 - 3 * f, onLine.Bend[f, 2] + 14); // curled in under the forefinger, as in the film: half straight they looked limp
+        onLine.Bend[1, 1] += 5;
         onLine.Thumb.x -= 0.036f; // its pad on the line: it lay 2 to 4 mm from it
         gripped = angler.Way;
         if (now.Wrist != default) return;

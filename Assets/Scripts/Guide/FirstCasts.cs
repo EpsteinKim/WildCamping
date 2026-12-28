@@ -80,9 +80,9 @@ public partial class Guide
         if (learning && empty > tip && (empty is 2 or 4 || empty % 6 == 0) && !Hint.Teaching) { tip = empty; Hint.Explain(Change()); }
         wound |= angler.InWater && far > 2.5f; // a click lays it three metres off
         lying = far < 2 || angler.Reel || angler.Jigging || Rower.Under || angler.Hold ? 0 : Then(lying, Lies, dt);
-        if (angler.Fast && Due(lying, Lies)) Hint.Offer("아직 걸려 있다. 옆으로 걸어가 당겨도 빠지지 않으면, 오른쪽 버튼을 누르고 버텨 줄을 끊으세요. " + angler.NextLure);
+        if (angler.Fast && Due(lying, Lies)) Hint.Offer("아직 걸려 있다. 물가를 따라 옆으로 간 뒤 살짝 감아도 빠지지 않으면, 오른쪽 버튼을 누르고 버텨 줄을 끊으세요. " + angler.NextLure);
         if (!learning || angler.Aground || angler.Fast || !Due(lying, Lies)) return;
-        Hint.Offer(snagged ? "아직 걸려 있다. 왼쪽 버튼으로 톡톡 털거나, 옆으로 걸어가 반대쪽에서 당겨 보세요" : angler.Wooden ? "나무 루어는 감아야 헤엄친다. 오른쪽 버튼을 누르고 감으세요" : "루어는 움직여야 문다. 오른쪽 버튼을 누르고 감으세요");
+        Hint.Offer(snagged ? "아직 걸려 있다. 왼쪽 버튼을 더 톡톡 누르거나, 물가를 따라 대여섯 걸음 옆으로 간 뒤 오른쪽 버튼으로 살짝 감아 보세요" : angler.Wooden ? "나무 루어는 감아야 헤엄친다. 오른쪽 버튼을 누르고 감으세요" : "루어는 움직여야 문다. 오른쪽 버튼을 누르고 감으세요");
     }
 
     /// What to change after the second, the fourth and the sixth empty lure, in the order an angler does it: a little to the side, then how it is wound, then the place.

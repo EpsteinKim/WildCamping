@@ -805,6 +805,7 @@ public partial class Guide : MonoBehaviour
             Words(p.x + side * text * 1.1f - (right ? w : 0), p.y);
             return;
         }
+        if (s.name == Lands && midcast) return; // its disc is enough while one aims: with a long line the name lay on the blue ring
         // The rod in the hand would lie under the words: both stand left of it, the mark as near as it can.
         var under = p + new Vector2(0, s.name == Post ? text * 1.9f : -text * 1.25f); // below its ring: above it the words stood between two rings
         float rod = RodAt(under, span / 2, text * 1.5f, wide, high, s.aside);

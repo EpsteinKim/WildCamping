@@ -957,7 +957,7 @@ public static partial class HandsCheck
                 var now = new[] { Vector3.Distance(arms[0][3].position, angler.Knob.position) * 1000, Vector3.Distance(arms[0][4].position, angler.Knob.position) * 1000, Bend(arms[0]), Bend(arms[1]), Wrist(arms[0]), Wrist(arms[1]), angler.Sim.Tension, arms[1][1].position.y - arms[1][2].position.y };
                 for (int k = 0; k < 8; k++) (least[k], most[k]) = (Mathf.Min(least[k], now[k]), Mathf.Max(most[k], now[k]));
                 seen++; pull += now[6]; float asks = Of<float>(hands, "asked"); (asked0, asked1) = seen == 1 ? (asks, asks) : (Mathf.Min(asked0, asks), Mathf.Max(asked1, asks));
-                if (i is 150 or 210) { Seen(60); var mid = (arms[1][1].position + arms[0][1].position) / 2; Near(mid, new Vector3(1.1f, 0.1f, 0.25f), 50); Near(angler.Knob.position, Left, 45); Near(arms[1][5].position, new Vector3(-0.3f, 0.12f, -0.1f), 26); }
+                if (i is 150 or 210) { Seen(60); var mid = (arms[1][1].position + arms[0][1].position) / 2; Near(mid, new Vector3(1.1f, 0.1f, 0.25f), 50); Debug.Log("KNOB skin " + KnobGap()); Near(angler.Knob.position, Left, 45); Near(arms[1][5].position, new Vector3(-0.3f, 0.12f, -0.1f), 26); }
             }
             Debug.Log($"KNOB thumb every sixth of a second, - not going to the crank:{trail}");
             string At(int k, string form = "0") => $"{least[k].ToString(form)} to {most[k].ToString(form)}";
@@ -991,6 +991,27 @@ public static partial class HandsCheck
             Call(angler, "NewRig"); Step(2);
         }
     });
+    /// Four hands enlarged from the player's own eye, to lie beside photographs: the spinning grip, the hand at the crank, the fly grip, the hand on the line.
+    static void OwnEye()
+    {
+        (Wide, High, Columns) = (760, 428, 4);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        void Hand(int side) { var at = Of<Arm[]>(hands, "arms")[side].GetComponentsInChildren<Transform>(true).First(t => t.name == "middle_1").position; Shot(cam.transform.position, at, 24); }
+        Run(() =>
+        {
+            Take(Tackle.Lure); Step(1.5f); angler.Hold = true; Step(0.8f); angler.Hold = false; Step(3);
+            Hooked(1, 9, 0, 10); angler.Reel = true; Step(2);
+            for (int i = 0; i < 2; i++) { Hand(1); Hand(0); Step(0.35f); }
+            Sheet("own-eye-spin");
+        });
+        Run(() =>
+        {
+            Take(Tackle.Fly); Step(1.5f); Hooked(1, 9, 0, 10); Set(angler.Sim, "running", true); Step(2);
+            for (int i = 0; i < 2; i++) { Hand(1); Hand(0); Step(0.7f); }
+            Sheet("own-eye-fly");
+        });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
     static void FlyFilm(string name, bool close, System.Action<System.Action<string, int>> play) => Run(() =>
     {
         LongSize(640, 6);
@@ -1008,7 +1029,9 @@ public static partial class HandsCheck
                 var strand = Of<Vector3[]>(angler, "strand");
                 float Off(Vector3 p) => Enumerable.Range(1, strand.Length - 1).Min(k => { Vector3 a = strand[k - 1], b = strand[k] - a; return Vector3.Distance(p, a + b * Mathf.Clamp01(Vector3.Dot(p - a, b) / Mathf.Max(b.sqrMagnitude, 1e-8f))); }) * 1000;
                 float Wrist(Transform[] a) => Vector3.Angle(a[2].position - a[1].position, a[5].position - a[2].position);
-                Debug.Log($"FLY {name} {at++} {what}: {Of<object>(hands, "job")} line {Off(arms[0][3].position):0} {Off(arms[0][4].position):0} mm, wrists {Wrist(arms[0]):0} / {Wrist(arms[1]):0}, elbow {100 * (arms[1][2].position.y - arms[1][1].position.y):0} cm under, {fast:0} deg/s, hand in view {cam.WorldToViewportPoint(arms[0][2].position):0.00}");
+                if (i == times - 1 && angler.Reel && angler.Sim.Fish == FishState.Hooked) Debug.Log("KNOB skin fly " + KnobGap());
+                Debug.Log($"FLY {name} {at++} {what}: {Of<object>(hands, "job")} skin to line {Pads(p => Off(p) / 1000 - 0.00065f)} mm, wrists {Wrist(arms[0]):0} / {Wrist(arms[1]):0}, elbow {100 * (arms[1][2].position.y - arms[1][1].position.y):0} cm under, {fast:0} deg/s, hand in view {cam.WorldToViewportPoint(arms[0][2].position):0.00}");
+                if (i == 0) { var h = arms[0][2]; string At(Vector3 p) => (h.InverseTransformPoint(p) * 1000).ToString("0"); Debug.Log("FLYJOINTS " + string.Join(" ", h.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("thumb") || t.name.StartsWith("index")).Select(t => t.name + At(t.position))) + " strand " + string.Join(" ", Enumerable.Range(3, 12).Select(k => At(strand[k]))) + " " + OnSkin()); }
                 Seen(Eyes);
                 Shot(cam.transform.TransformPoint(1.7f, -0.05f, 0.35f), cam.transform.TransformPoint(0, -0.1f, 0.35f), 40); Move(side);
                 if (close) { Near(arms[0][4].position, Left, 45); Move(line); }
@@ -1218,6 +1241,44 @@ public static partial class HandsCheck
             angler.Reel = true; for (int i = 1; i <= 4; i++) Look($"크랭크로 {i * 0.2f:0.0}초", () => Step(0.2f));
             angler.Reel = false; for (int i = 1; i <= 4; i++) Look($"다시 줄로 {i * 0.2f:0.0}초", () => Step(0.2f));
         });
+    }
+
+    /// The least distance in millimetres from the skin of the left thumb and index finger to `at`, which gives how far a point is from the thing held.
+    static string Pads(System.Func<Vector3, float> at)
+    {
+        var body = Of<Arm[]>(hands, "arms")[0].GetComponentsInChildren<SkinnedMeshRenderer>().First(r => r.name == "skin");
+        var skin = new Mesh(); body.BakeMesh(skin, true);
+        var (v, w) = (skin.vertices, body.sharedMesh.boneWeights);
+        float Least(string finger) => Enumerable.Range(0, v.Length).Where(i => body.bones[w[i].boneIndex0].name.StartsWith(finger)).Min(i => at(body.transform.TransformPoint(v[i]))) * 1000;
+        string text = $"{Least("thumb"):0.0} {Least("index"):0.0}";
+        Object.DestroyImmediate(skin);
+        return text;
+    }
+
+    /// From a point to the faces of the crank's knob, below 0 inside it.
+    static float ToKnob(Vector3 p)
+    {
+        var (best, off) = (1f, Vector3.zero); var way = Vector3.up;
+        foreach (var f in knobFaces)
+        {
+            // Small faces: the nearest point of one is near enough its plane's, or its corner's.
+            var n = (Vector3.Cross(f.b - f.a, f.c - f.a) * 1e8f).normalized; // `normalized` gives zero for faces of a millimetre
+            if (n == Vector3.zero) continue;
+            var q = p - n * Vector3.Dot(p - f.a, n);
+            bool within = Vector3.Dot(Vector3.Cross(f.b - f.a, q - f.a), n) >= 0 && Vector3.Dot(Vector3.Cross(f.c - f.b, q - f.b), n) >= 0 && Vector3.Dot(Vector3.Cross(f.a - f.c, q - f.c), n) >= 0;
+            if (!within) q = new[] { f.a, f.b, f.c }.OrderBy(c => (c - p).sqrMagnitude).First();
+            if ((q - p).magnitude < best) (best, off, way) = ((q - p).magnitude, p - q, n);
+        }
+        return Vector3.Dot(off, way) < 0 ? -best : best;
+    }
+    static (Vector3 a, Vector3 b, Vector3 c)[] knobFaces;
+    /// From the skin of thumb and index finger to the knob, with the knob's size.
+    static string KnobGap()
+    {
+        var parts = angler.Knob.GetComponentsInChildren<MeshFilter>();
+        knobFaces = parts.SelectMany(m => { var (v, t) = (m.sharedMesh.vertices.Select(m.transform.TransformPoint).ToArray(), m.sharedMesh.triangles); return Enumerable.Range(0, t.Length / 3).Select(i => (v[t[3 * i]], v[t[3 * i + 1]], v[t[3 * i + 2]])); }).ToArray();
+        float reach = knobFaces.Max(f => (f.a - angler.Knob.position).magnitude) + 0.01f;
+        return $"{Pads(p => (p - angler.Knob.position).magnitude is var far && far > reach ? far : ToKnob(p))} mm; {parts.Length} parts, {knobFaces.Length} faces, out to {(reach - 0.01f) * 1000:0} mm";
     }
 
     /// How far the fly line runs from the skin of the left hand, in millimetres, below 0 in it: where it turns round the index finger, and the deepest of all the rest.

@@ -162,6 +162,7 @@ public static class BodyBuilder
         if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
 
         var skin = Lit(HandArt + "skin.mat");
+        skin.shader = Shader.Find("HDRP/Lit"); // Done knows no other
         skin.SetTexture("_BaseColorMap", Picture(HandArt + "skin_d.jpg", false, true));
         skin.SetTexture("_NormalMap", Picture(HandArt + "skin_n.jpg", true));
         skin.SetTexture("_MaskMap", Picture(HandArt + "skin_m.png", false));
@@ -175,6 +176,11 @@ public static class BodyBuilder
         skin.SetFloat("_Thickness", 0.6f); // of 8 mm, the least there is; Bounce.Facing goes by it and by `Through`
         HDMaterial.SetDiffusionProfile(skin, SkinLight());
         Done(skin);
+        skin.shader = Shader.Find("WildCamping/HandSkin"); // the shade of a hold
+        var shade = Lit(HandArt + "held_shade.mat");
+        shade.shader = Shader.Find("WildCamping/HeldShade");
+        shade.renderQueue = -1;
+        EditorUtility.SetDirty(shade);
         var coat = Lit(HandArt + "sleeve.mat");
         coat.SetTexture("_BaseColorMap", Picture(HandArt + "sleeve_d.jpg", false, true));
         coat.SetTexture("_NormalMap", Picture(HandArt + "sleeve_n.jpg", true));
@@ -200,6 +206,7 @@ public static class BodyBuilder
             r.sharedMaterial = r.name == "skin" ? skin : coat;
             r.updateWhenOffscreen = true; // the bones move far from where the model was made
         }
+        foreach (var r in model.GetComponentsInChildren<MeshRenderer>()) (r.sharedMaterial, r.shadowCastingMode, r.receiveShadows) = (shade, UnityEngine.Rendering.ShadowCastingMode.Off, false);
         root.AddComponent<Arm>().side = side;
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, HandArt + name + ".prefab").GetComponent<Arm>();
         Object.DestroyImmediate(root);

@@ -37,6 +37,10 @@ public class Arm : MonoBehaviour
     readonly int[] closing = { -1, -1, -1, -1, -1 };
 
     readonly int[] pressed = { -1, -1, -1, -1, -1 }; // by HandPose.Press
+    // The shade of a hold: on the skin in its vertex colours, on the thing as a shell that hangs on the hand (Tools/hands/shade.py). Channel by HandPose.Press.
+    static readonly int held = Shader.PropertyToID("_Held"), muchOf = Shader.PropertyToID("_Much");
+    readonly Renderer[] shades = new Renderer[5];
+    Vector4 heldShown = -Vector4.one;
     readonly int[] wrists = { -1, -1, -1 };
     // The sleeve over an elbow bent 65 and 130 degrees (Tools/hands/bend.py).
     readonly int[] folds = { -1, -1 };
@@ -82,6 +86,12 @@ public class Arm : MonoBehaviour
             for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) if (skin.sharedMesh.GetBlendShapeName(k).EndsWith($"{fingers[f]}_{j + 1}")) shapes[f, j] = k;
             for (int f = 0; f < 5; f++) if (skin.sharedMesh.GetBlendShapeName(k).EndsWith(fingers[f] + "_0")) closing[f] = k;
         }
+        for (int p = 1; p < 5; p++) if (Find("shade_" + ((HandPose.Press)p).ToString().ToLower()) is { } shell)
+        {
+            shell.SetParent(hand, true);
+            (shades[p] = shell.GetComponent<Renderer>()).sharedMaterial = new Material(shades[p].sharedMaterial);
+            shades[p].enabled = false;
+        }
         var back = Quaternion.Inverse(transform.rotation);
         (upperRest, foreRest, handRest) = (back * upper.rotation, back * fore.rotation, back * hand.rotation);
         for (int k = 0; k < 3; k++) twistRest[k] = back * (twists[k] = Find($"twist_{k + 1}")).rotation;
@@ -125,6 +135,7 @@ public class Arm : MonoBehaviour
         Shape(coat, folds[1], folded / 65 - 1);
         for (int k = 0; k < 2; k++) palms[k].rotation = pose.Rotation * HandShape.Hollow(pose, side, 3 + k, out _) * palmRest[k];
         for (int p = 1; p < 5; p++) Shape(skin, pressed[p], (int)pose.Pressed.by == p ? pose.Pressed.much : 0);
+        Shade(pose.Pressed.by, pose.Pressed.much);
         float water = WaterLevel.Still(pose.Wrist), low = pose.Wrist.y;
         for (int f = 0; f < 5; f++)
         {
@@ -152,6 +163,18 @@ public class Arm : MonoBehaviour
         if (pose.Wrist.y < water + 0.03f) cuffWetAt = Time.time;
         Dry(pose.Wrist.y < water - 0.02f);
         if (cuffShown > 0) Soak(pose, water); else soaked = 0;
+    }
+
+    void Shade(HandPose.Press by, float much)
+    {
+        var now = by == HandPose.Press.None ? default : (int)by % 2 == 1 ? new Vector4(much, 0) : new Vector4(0, much); // Rod and Crank are the first channel of their arm, Fly and Line the second
+        if ((now - heldShown).sqrMagnitude < 1e-4f && now != default == (heldShown != default)) return;
+        skinLook.SetVector(held, heldShown = now);
+        for (int p = 1; p < 5; p++) if (shades[p])
+        {
+            shades[p].enabled = (int)by == p && much > 0.01f;
+            if (shades[p].enabled) shades[p].sharedMaterial.SetFloat(muchOf, much);
+        }
     }
 
     /// A round thing with no collider.
@@ -213,6 +236,6 @@ public class Arm : MonoBehaviour
 
     void OnDestroy()
     {
-        if (Application.isPlaying) { Destroy(skinLook); Destroy(coatLook); } else { DestroyImmediate(skinLook); DestroyImmediate(coatLook); }
+        if (Application.isPlaying) { Destroy(skinLook); Destroy(coatLook); foreach (var s in shades) if (s) Destroy(s.sharedMaterial); } else { DestroyImmediate(skinLook); DestroyImmediate(coatLook); }
     }
 }

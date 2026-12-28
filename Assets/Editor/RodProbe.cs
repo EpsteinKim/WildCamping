@@ -348,8 +348,10 @@ public static partial class TackleCheck
     public static void RodBendFloatRight() => BendStrip(Tackle.Float, false, 1, 5);
     public static void RodBendLureRight() => BendStrip(Tackle.Lure, false, 1, 5);
     public static void RodBendFloat3() => BendStrip(Tackle.Float, false, 3);
+    /// The float rod's lean going over from one side to the other with the fish ahead (about 4 s into the fight), from 3.7 s on.
+    public static void RodBendFloatOver() => BendStrip(Tackle.Float, false, 1, 0, 3.4f);
     public static void RodBendLure3() => BendStrip(Tackle.Lure, false, 3);
-    static void BendStrip(Tackle way, bool near = false, float kg = 1, float right = 0) => Run("rods-bendstrip", 12, () =>
+    static void BendStrip(Tackle way, bool near = false, float kg = 1, float right = 0, float later = 0) => Run("rods-bendstrip", 12, () =>
     {
         var shore = Shore();
         Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
@@ -385,6 +387,7 @@ public static partial class TackleCheck
         Pair($"bend-{way.ToString().ToLower()}", 0.1f, () =>
         {
             frame++;
+            if (frame == 19 && later > 0) for (float t = 0; t < later; t += 1 / 60f) { angler.Reel = angler.Sim.Tension < 7; Step(); }
             angler.Hold = frame is >= 6 and < 12;
             var ahead = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
             var aside = Vector3.Cross(Vector3.up, ahead) * right;

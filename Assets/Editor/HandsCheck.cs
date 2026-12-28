@@ -602,11 +602,11 @@ public static partial class HandsCheck
     }
 
     /// A carp on the line so far out, not running.
-    static void Hooked(float kg, float far)
+    static void Hooked(float kg, float far, float right = 0)
     {
         Call(angler, "Be", Species.Of("잉어"), kg);
         foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
-        var at = player.transform.position + new Vector3(-far, 0, 0);
+        var at = player.transform.position + new Vector3(-far, 0, right);
         at.y = Of<float>(angler, "waterAt") - 0.5f;
         if (!angler.Sim.Hook(at, kg, 26)) Debug.LogError("Exception: not hooked");
         Set(angler.Sim, "running", false); Set(angler.Sim, "timer", 99f);

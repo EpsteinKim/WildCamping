@@ -1073,7 +1073,7 @@ public partial class Angler : MonoBehaviour
         // It begins on the side the strike took it to (strikeSide). The spinning rod, short, lies further across to the left, 50 degrees (to the right, where the hand is already, 30), less when lowered for a run (its tip left the view): pointed after the
         // fish its bend was seen end on from 1 s on and it read as a straight stick again (bend2-lure-eye).
         float up = Mathf.SmoothStep(0, 1, fightHold), side = leanSide * up * (1 - struck), low = Mathf.SmoothStep(0, 1, lowered2) * up;
-        if (Way != Tackle.Fly) at += new Vector3(FightOut, FightLow, 0) * up;
+        if (Way != Tackle.Fly) at += new Vector3(FightOut, FightLow, FightFwd) * up;
         at += new Vector3((Way == Tackle.Fly ? 0.06f : -0.04f) * side, (Way == Tackle.Fly ? 0.11f : Way == Tackle.Lure ? -0.03f : 0) * up - 0.05f * low, Way == Tackle.Fly ? 0 : Way == Tackle.Lure ? -0.03f * up : -0.1f * up); // drawn in to the body, or the arms stand out stiff before the eyes; the fly reel at the very butt would sink out of view
         // Working a lure the rod is held near level, the tip under the eye and off across the body some 25 degrees (reference-rods.md,
         // TSUUmWgg2oA): the line then leaves it in a slant the eye follows to the lure, where held up in front it hung like a wire straight down
@@ -1235,7 +1235,7 @@ public partial class Angler : MonoBehaviour
     /// TackleCheck.RodBowSweep); the butt 25 degrees higher, less across and the hand out to the right and lower: 43 and 24 %, the float rod's
     /// tip off the left rim (x 0.06, was -0.02).
     float pulled; // 0 to 1, smoothed: the pull of the fish, from 1.5 to 5 N; the butt goes up with it, a light fish left the tip above the view
-    public static float FightUp = 25, FightAcross = 0.6f, FightOut = 0.1f, FightLow = -0.04f;
+    public static float FightUp = 15, FightAcross = 0.6f, FightOut = 0.04f, FightLow = 0.12f, FightFwd = 0.2f; // hand and reel back in the frame (grip at y 0.19, was -0.39), RodBowSweep
     float acrossTo = -38; // degrees in the view the float or spinning rod is turned to its side after the strike and in the fight
     Tackle beamFor;
     float beamLength;

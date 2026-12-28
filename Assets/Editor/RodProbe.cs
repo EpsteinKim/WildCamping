@@ -263,13 +263,13 @@ public static partial class TackleCheck
         var shore = Shore();
         var log = new System.Text.StringBuilder();
         var beam = default(RodBeam);
-        foreach (var pose in sweep ?? new[] { (Angler.FightUp, Angler.FightAcross, Angler.FightOut, Angler.FightLow) })
+        foreach (var pose in sweep ?? new[] { (Angler.FightUp, Angler.FightAcross, Angler.FightOut, Angler.FightLow, Angler.FightFwd) })
         foreach (var way in new[] { Tackle.Float, Tackle.Lure })
             foreach (float kg in sweep != null ? new[] { 1f } : new[] { 0.3f, 1, 3 })
                 foreach (float side in new[] { -5f, 0, 5 })
                 {
-                    (Angler.FightUp, Angler.FightAcross, Angler.FightOut, Angler.FightLow) = pose;
-                    if (way == Tackle.Float && side < 0) log.Append($"\n pose up {pose.Item1}, across {pose.Item2}, out {pose.Item3}, low {pose.Item4}:");
+                    (Angler.FightUp, Angler.FightAcross, Angler.FightOut, Angler.FightLow, Angler.FightFwd) = pose;
+                    if (way == Tackle.Float && side < 0) log.Append($"\n pose up {pose.Item1}, across {pose.Item2}, out {pose.Item3}, high {pose.Item4}, forward {pose.Item5}:");
                     UnityEngine.Random.InitState(5);
                     var at = shore + new Vector3(1.5f, 0, 0);
                     Stand(at, at + new Vector3(-12, -0.1f, 0));
@@ -328,10 +328,10 @@ public static partial class TackleCheck
     /// Numbers only: RodStrikeView's 1 kg fish, ahead, left and right, for some fight poses (Angler.FightUp, FightAcross, FightOut, FightLow).
     public static void RodBowSweep()
     {
-        sweep = new[] { (20f, 0.7f, 0.08f, -0.04f), (25, 0.6f, 0.1f, -0.04f), (30, 0.6f, 0.1f, -0.06f), (20, 0.8f, 0.1f, -0.04f) };
+        sweep = new[] { (25f, 0.6f, 0.1f, -0.04f, 0f), (25, 0.6f, 0.1f, 0.06f, 0.1f), (25, 0.6f, 0.06f, 0.1f, 0.15f), (20, 0.6f, 0.06f, 0.08f, 0.2f), (15, 0.6f, 0.04f, 0.12f, 0.2f) };
         RodStrikeView();
     }
-    static (float up, float across, float outward, float low)[] sweep;
+    static (float up, float across, float outward, float low, float fwd)[] sweep;
 
     public static void RodBendFloat() => BendStrip(Tackle.Float);
     public static void RodBendLure() => BendStrip(Tackle.Lure);

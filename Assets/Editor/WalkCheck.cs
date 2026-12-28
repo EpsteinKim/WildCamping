@@ -766,13 +766,30 @@ public static partial class WalkCheck
         Begin(9); Known(); Keep("rod", "slept", "bait"); TakeRod(2);
         (Vector3 stand, Vector3 lands) First() => guide.Posts.OrderBy(p => (p.stand - guide.Where(Goals.Stream).Value).sqrMagnitude).First();
         var (stand, lands) = First();
-        Stand(stand, lands); Play(4); Step("with the lure"); Shot("1-lure");
+        Stand(stand, lands); Must(Until(() => Reads("개울에서는 루어보다"), 30), "the float is named"); Play(0.5f); Step("with the lure"); Shot("1-lure");
         var rods = player.GetComponent<Rods>(); Debug.Log($"WALK on the back {rods.Slung}");
         typeof(Rods).GetField("spare", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(rods, 2); angler.TakeUp(Tackle.Float, true); Play(3);
         angler.Hold = true; Until(() => angler.Lands is { } at && new Vector2(at.x - lands.x, at.z - lands.z).magnitude < 0.6f, 2); angler.Hold = false; Play(3); Step("thrown with the float");
         Must(Until(() => angler.Sim.Fish == FishState.Taking, 60), "a fish takes the float"); Play(0.2f); Step("takes"); Shot("2-float");
         angler.TakeUp(Tackle.Fly, true); (stand, lands) = First(); Stand(stand, lands); Play(4); Shot("3-fly");
         guide.Think(); Look(guide.Mark("던질 곳").Value); angler.Hold = true; Play(2.1f); angler.Hold = false; Play(0.1f); Until(() => !angler.Loop.Casting, 8); Play(5); Shot("4-drifts");
+        Debug.Log($"WALKED {Path.GetFullPath(folder)}");
+    }
+
+    /// At dusk with the brown fly in a hatch: what is said and when, over four drifts, and after the wheel. Tools/unity.sh WalkCheck.DuskFly "WALKED".
+    public static void DuskFly()
+    {
+        (W, H) = (2560, 1440);
+        Begin(18.5f); Known(); Keep("rod", "slept", "bait"); TakeRod(1); Play(8);
+        var (stand, lands) = guide.Posts.OrderBy(p => (p.stand - guide.Where(Goals.Stream).Value).sqrMagnitude).First();
+        string Corner() => ((Goals.Goal)Of(guide, "goal")).keys;
+        Debug.Log($"WALK dusk {guide.Posts.Count} places, hatch {Hatches.Now(Save.Clock(), 0)}, tied on {angler.FlyName}");
+        void Throw() { guide.Think(); Look(guide.Mark("던질 곳") ?? lands); angler.Hold = true; Play(2.1f); angler.Hold = false; Play(0.1f); Until(() => !angler.Loop.Casting, 8); }
+        Stand(stand, lands); Play(4); Step($"stands there; corner: {Corner()}"); Shot("1-there");
+        for (int i = 0; i < 4; i++) { Throw(); Play(6); Step($"drift {i + 1}; corner: {Corner()}"); if (i == 0) Shot("2-drifts"); }
+        angler.Reel = true; Until(() => angler.Loop.Out < FlyLine.Least + 0.1f, 20); angler.Reel = false; Play(1); Step($"wound in; corner: {Corner()}");
+        angler.Tie((int)Hatches.Now(Save.Clock(), 0)); // the wheel itself is tried by InputPlay's "hatch"
+        Play(1); Step($"corner: {Corner()}"); Shot("3-changed"); Throw(); Play(4); Step($"with the right fly; corner: {Corner()}");
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 

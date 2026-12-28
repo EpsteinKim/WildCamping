@@ -161,6 +161,8 @@ public static class TarnRock
         public float High => like.high * size;
         public float Wide => like.wide * size;
         public float Depth => High * like.Slope + 0.55f * size;
+        /// How far beside its middle a place lies. One that leans far has its top beside its foot; for the others the few metres were never reckoned.
+        public float Aside(Vector3 off) => Mathf.Abs(Vector3.Dot(off, Right) - (Mathf.Abs(dip) > 12 ? Mathf.Sin(dip * Mathf.Deg2Rad) * Mathf.Clamp(Vector3.Dot(off, into) / like.Slope, 0, High) : 0));
         /// How far behind it the ground falls away from its top. A small one on the edge of a ridge stood there with a cone of gravel at its back.
         public float Fall => High > 12 ? 6 : 2.5f;
     }
@@ -171,7 +173,7 @@ public static class TarnRock
         foreach (var s in slabs)
         {
             float n = Noise(s.foot.x / 9, s.foot.z / 9, 71) - 0.5f;
-            s.dip = Mathf.Sign(n) * Mathf.Lerp(4, 12, Mathf.Abs(n) * 3);
+            if (s.dip == 0) s.dip = Mathf.Sign(n) * Mathf.Lerp(4, 12, Mathf.Abs(n) * 3);
             s.foot.y -= Mathf.Tan(Mathf.Abs(s.dip) * Mathf.Deg2Rad) * s.Wide * 0.35f;
         }
     }
@@ -429,7 +431,8 @@ public static class TarnRock
         foreach (var s in slabs)
         {
             var off = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z);
-            float into = Vector3.Dot(off, s.into), right = Vector3.Dot(off, s.Right), side = Mathf.Abs(right), half = s.Wide / 2;
+            float into = Vector3.Dot(off, s.into), right = Vector3.Dot(off, s.Right), half = s.Wide / 2;
+            float side = s.Aside(off);
             if (side > half || into < -1 || into > s.Depth + s.Fall) continue;
             if (into > s.Depth + (s.buried ? -0.8f : 1.2f))
             {

@@ -728,12 +728,12 @@ public static class StreamBuilder
     }
 
     /// The lines across of a mesh: where a pool ends one at its lip and one just past it.
-    static List<float> Lines(Brook.Node[] run, int from, int to, Func<float, float> every)
+    static List<float> Lines(Brook.Node[] run, int from, int to, Func<float, float> every, float past = Edge)
     {
         var lines = new List<float>();
         for (float at = from; at < to; at += every(at)) lines.Add(at);
         lines.Add(to);
-        if (run == Brook.Down && !coarse) foreach (int j in rows) if (j >= from && j < to) { lines.RemoveAll(l => Mathf.Abs(l - j) < 0.2f && l != from && l != to); lines.AddRange(new[] { j, j + Edge }); }
+        if (run == Brook.Down && !coarse) foreach (int j in rows) if (j >= from && j < to) { lines.RemoveAll(l => Mathf.Abs(l - j) < 0.2f && l != from && l != to); lines.AddRange(new[] { j, j + past }); }
         return lines.Distinct().OrderBy(l => l).ToList();
     }
 
@@ -777,14 +777,15 @@ public static class StreamBuilder
                 if (rows.Contains(j))
                 {
                     // The rubble lies as it has rolled, down into the pool too: as a wall it was hung with a picture of pebbles.
-                    float past = (place - j) * 0.5f + 0.12f, heap = stands[j] + 0.04f + (past <= 0 ? 0.35f : -0.55f) * past - 0.95f * Mathf.Max(0, -0.1f - out_) + 0.16f * Mathf.Clamp(out_, 0, 1.3f) - 0.5f * Mathf.Max(0, out_ - 1.3f) + (Noise(p.x / 0.4f, p.y / 0.4f + 30) - 0.5f) * 0.12f;
+                    float past = (place - j) * 0.5f + 0.12f, ridge = Mathf.Lerp(Mathf.Abs(past), Mathf.Sqrt(past * past + 0.25f), Ease(0, 0.4f, out_)), // on the bank it is a rounded back that sinks to the meadow where the water ends, not a roof
+                        heap = stands[j] + 0.04f - (past <= 0 ? 0.35f : 0.55f) * ridge - 0.95f * Mathf.Max(0, -0.1f - out_) + 0.16f * Mathf.Clamp(out_, 0, 0.5f) - 0.6f * Mathf.Max(0, out_ - 0.55f) + (Noise(p.x / 0.4f, p.y / 0.4f + 30) - 0.5f) * 0.12f;
                     float falls = Gaps(run[j], j).Max(gap => Ease(Wide(run[j], j, gap) + 1.05f, Wide(run[j], j, gap) + 0.4f, Mathf.Abs(off - gap)));
                     heap -= 3 * falls * Ease(0.3f, 0, out_); // not where the water comes down (Tongue moves it up to 0.3 m aside): it ran into the rubble and ended there in rags. Only within the brook: into the bank beside it that tore a pit with walls of slabs
                     // Its head stands just out of the water but where that goes over: a hand under it, the pool ended there as a plate of glass in the air.
                     float open = Gaps(run[j], j).Max(gap => Ease(Wide(run[j], j, gap) + 0.5f, Wide(run[j], j, gap) + 0.3f, Mathf.Abs(off - gap))), rim = Mathf.Lerp(-0.04f + (Noise(p.x / 0.3f + 7, p.y / 0.3f) - 0.5f) * 0.12f, 0.17f, open);
                     y = Mathf.Max(y, Mathf.Max(heap, stands[j] - (past <= 0 ? Mathf.Lerp(rim, 0.18f, Ease(-0.1f, -0.4f, past)) - 0.35f * past : rim + Mathf.Lerp(0.9f, 2.2f, Mathf.Max(falls, Ease(0.75f, 0.5f, Mathf.Abs(off) / here.half))) * past))); // let out along the brook at its sides: there one saw a wall with a drawn-out picture of pebbles; in the middle fish and water need the room
                     shore = Mathf.Max(shore, Mathf.Min(stands[j], heap));
-                    spray = Mathf.Max(spray, Ease(-0.3f, 0, past) * Ease(1.5f, 0.6f, past) * Ease(0.5f, 0, out_));
+                    spray = Mathf.Max(spray, Ease(-0.3f, 0, past) * Ease(1.5f, 0.6f, past) * Ease(0.1f, -0.4f, out_));
                 }
         // A step of the riffles is stones packed between its boulders: where no gap is, the water only skins them. With the bed far below, a pane of clear water hung there with a dark hole under it.
         if (run == Brook.Down && !coarse && out_ < 0)
@@ -821,7 +822,7 @@ public static class StreamBuilder
         var s = new Shape();
         int rows = 0;
         var laid = new List<(float[] longer, Vector2 across)>();
-        var lines = Lines(run, from, to, _ => every);
+        var lines = Lines(run, from, to, _ => every, 0.35f); // rubble runs down from its head: with a wall as thin as the water's lip its pebbles were drawn out into a comb
         foreach (float row in lines)
         {
             float over = every > 1 ? 0.1f : 0.03f; // coarser triangles need more, or the ground stands through them
@@ -862,7 +863,7 @@ public static class StreamBuilder
                 float tone = Noise(p.x / 1.9f + 40, p.y / 1.9f);
                 // Silt settles where the current slackens: along the banks of a glide and behind the stones, where the trout lie.
                 float slack = Ease(0.42f, 0.14f, Brook.Pace(run, k, off, p)) * Ease(0.1f, 0.3f, wet);
-                if (run == Brook.Down && !coarse && Mathf.Abs(off) < k.half + 0.2f && StreamBuilder.rows.Any(j => places[a] >= j - 3 && places[a] < j + 1.4f)) (tone, wet, sprays[a]) = (-0.9f, 0, 1); // what the falls come down over is black with wet, and the last metre before the lip: with silt on it, it was a pale slab in the air under the clear water
+                if (run == Brook.Down && !coarse && StreamBuilder.rows.Any(j => places[a] >= j - 3 && places[a] < j + 1.4f && Mathf.Abs(off) < k.half + (places[a] < j ? 0.2f : -0.3f))) (tone, wet, sprays[a]) = (-0.9f, 0, 1); // what the falls come down over is black with wet, and the last metre before the lip: with silt on it, it was a pale slab in the air under the clear water
                 s.colours.Add(new Color(Mathf.LerpUnclamped(0.36f, 0.62f, tone) * (run == Brook.Down ? 1 - 0.25f * Wooded(k.s) : 1), thin, Mathf.Max(0.5f * sprays[a], Damp(wet, 0.12f + 0.3f * Noise(p.x / 0.8f + 20, p.y / 0.8f))), wet > 0 ? slack : Ease(-0.02f, -0.25f, wet) * 0.9f)); // the shader breaks the moss up
             }
             rows++;

@@ -153,7 +153,15 @@ public static class TarnBuilder
     };
     const float Lies = 0.62f; // 32 degrees
 
-    static IEnumerable<TarnRock.Slab> Wall(Vector3[] steps) => Flanks.SelectMany(f => f).Where(f => f.high > 0).Select(f =>
+    /// The tower the ridge ends in, first thing the eye meets from 212 m. Three faces, the middle one 15 m high, were a ruined house, square, with a lid; now one leans west as its joints do and the bare mountain rises to a point round it.
+    /// More of them did not hold: the ridge is too thin there, and what was heaped up behind them stayed as needles.
+    static TarnRock.Slab Tower()
+    {
+        var like = WallBuilder.Find("p11");
+        return new TarnRock.Slab { like = like, size = 12.5f / like.high, foot = new Vector3(232, 1032, 1437), into = Quaternion.Euler(0, -24, 0) * Vector3.forward, dip = -21 };
+    }
+
+    static IEnumerable<TarnRock.Slab> Wall(Vector3[] steps) => Flanks.Skip(1).SelectMany(f => f).Where(f => f.high > 0).Select(f =>
     {
         var into = Vector3.Cross(Vector3.up, Vector3.Scale(steps[f.step + 2] - steps[f.step - 2], new Vector3(1, 0, 1)).normalized);
         var like = WallBuilder.Pitches[f.like];
@@ -212,6 +220,7 @@ public static class TarnBuilder
         slabs.AddRange(TarnRock.Gully(Gully, Natural, steps));
         slabs.AddRange(Wall(steps));
         slabs.AddRange(Clad());
+        slabs.Add(Tower());
         TarnRock.Dip(slabs);
         // None may reach over the path with the curled back of its top. Known before the ground is raised behind it: that would be left standing like a blade.
         bool Reaches(TarnRock.Slab s)
@@ -375,7 +384,7 @@ public static class TarnBuilder
             blades = 0;
             var shorn = new bool[D, W];
             bool Stays(Vector2 p) => Kept(p) && !(Tarn.Out(p) > 0 && (p - Camp).magnitude is > 4.8f and < 16); // by the camp a dome of bare rock was left at the water's edge
-            bool Held(Vector2 p) => slabs.Concat(beside).Concat(patches).Any(s => { var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z); return Mathf.Abs(Vector3.Dot(d, s.Right)) < s.Wide / 2 + 1 && Vector3.Dot(d, s.into) > -1 && Vector3.Dot(d, s.into) < s.Depth + s.Fall; }); // as far as Behind lets the mountain fall away: shorn nearer, the rim was left as a comb
+            bool Held(Vector2 p) => slabs.Concat(beside).Concat(patches).Any(s => { var d = new Vector3(p.x - s.foot.x, 0, p.y - s.foot.z); return s.Aside(d) < s.Wide / 2 + 1 && Vector3.Dot(d, s.into) > -1 && Vector3.Dot(d, s.into) < s.Depth + s.Fall; }); // as far as Behind lets the mountain fall away: shorn nearer, the rim was left as a comb
             for (int pass = 0; pass < 3; pass++)
             {
                 var was = (float[,])h.Clone();

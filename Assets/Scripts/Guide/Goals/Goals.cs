@@ -19,6 +19,7 @@ public static class Goals
         public bool dry; // the rig has come down on land
         public bool lost; // the lure rod's line ends in nothing
         public int spares; // lures in the pocket
+        public string match; // the box's fly like the insects over the water, while another is tied on
         public bool nymph; // the sinking fly on its line
         public bool soft; // a fish has the fly and only plucks at it: no waiting then
         public bool aboard, rowing, over, moored; // one sits in the boat; with the oars in the hands; over water where fish bite; on its anchor
@@ -39,7 +40,7 @@ public static class Goals
     static bool Stays(Now s) => (s.brook || s.riffle) && s.rod && s.stream == 0;
 
     /// How the rod in the hand is cast, and what to do with its line in the water: the float is watched, the fly left to drift, the lure wound in.
-    static string Throw(Now s) => s.post ? "땅의 '설 자리'로 걸어가 고리 안에 서기" : s.way == 1 ? (s.brook && s.marked ? "'던질 곳'을 보며 " : "") + "왼쪽 버튼을 누르고 하나, 둘 센 뒤 놓아 던지기"
+    static string Throw(Now s) => s.post ? "땅의 '설 자리'로 걸어가 고리 안에 서기" : s.way == 1 && s.match != null && !s.post ? $"물 위의 날벌레와 다른 파리다. 휠  {s.match}로 바꿔 달기" : s.way == 1 ? (s.brook && s.marked ? "'던질 곳'을 보며 " : "") + "왼쪽 버튼을 누르고 하나, 둘 센 뒤 놓아 던지기"
         : s.brook && s.marked ? "'던질 곳'을 보며 왼쪽 버튼을 누르고 있다가, 하늘색 고리가 거기 들어가자마자 놓기"
         : s.brook ? "왼쪽 버튼을 누르고 있다가, 하늘색 고리가 물 위에 있을 때 놓아 던지기" // it runs over the pool in a second
         : s.marked ? "'던질 곳'을 보며 왼쪽 버튼을 누르고 있다가, 하늘색 고리가 거기 닿으면 놓기" // two rings: which of them moves was not known before the button was down
@@ -48,6 +49,7 @@ public static class Goals
     static string Out(Now s) => s.dry ? "물에 닿지 않았다. 오른쪽 버튼으로 끝까지 감고, " + (s.away ? "물가까지 걸어가 던지기" : "물을 보고 다시 던지기") : s.away ? "W  앞으로 걷기   물가에 닿으면 던지기" : null;
     static string Fish(Now s) => s.way switch
     {
+        1 when s.match != null && !s.soft => $"물 위의 날벌레와 다른 파리라 물지 않는다. 오른쪽 버튼으로 줄을 끝까지 감고, 휠로 {s.match} 달기", // of forty drifts at dusk none was taken with the wrong one, 21 with the right one (WalkCheck.RodCount)
         1 => s.soft ? "약한 입질: 바로 왼쪽 버튼을 눌러 채기" : s.nymph ? "저절로 흐르게 두다가, 물에 뜬 털뭉치가 멈칫하면 바로 왼쪽 버튼을 눌러 채기" : "저절로 흐르게 두다가, 물이 튀며 파리가 사라지면 '하나' 하고 왼쪽 버튼을 눌러 채기",
         2 when s.stuck && s.weed => "오른쪽 버튼을 누른 채 꾸준히 감아 물풀 뜯어내기",
         2 when s.stuck => "감지 말고, 왼쪽 버튼으로 톡톡 털어 빼기",
@@ -75,7 +77,7 @@ public static class Goals
         // Found, threaded, thrown here, and a fish on it or a good while without one, or a lure or a fly thrown instead (Guide): with the worm in the pouch it was ticked off, and one was sent to the brook before it had been on the hook.
         ("bait", Bait, _ => true, s => s.bait, s => s.baited ? s.afloat ? "미끼를 단 찌 지켜보기" : "미끼를 단 찌를 물에 던지기" : s.worm ? "주머니의 미끼를 바늘에 꿰기" : "돌이나 나무토막을 들춰 미끼 찾기", s => s.baited ? s.afloat ? Fish(s) : Throw(s) : s.worm ? s.way != 0 ? "찌낚싯대를 들고   Tab  주머니에서 미끼 고르기" : s.afloat ? "오른쪽 버튼  찌 감아 들이기   Tab  주머니에서 미끼 고르기" : "Tab  주머니에서 미끼 고르기" : "호숫가 길의 썩은 나무토막이나 개울의 납작한 돌을 보고 E"),
         ("rod", Rest, s => s.stream == 0, s => s.rod, _ => "받침에서 개울에 가져갈 새 낚싯대 들기", _ => "루어(가짜 물고기)나 플라이(깃털 파리) 낚싯대를 보고 E"),
-        ("stream", Stream, _ => true, s => s.stream > 0, _ => "개울에서 물고기 낚기", s => s.afloat ? Fish(s) : s.brook ? (s.post || s.marked ? "" : "웅덩이의 하류 쪽 끝에 서서, 상류 쪽으로 ") + Throw(s) + (s.way == 2 && s.floats && !s.post ? "   Q  찌낚싯대로 바꾸기" : "") : s.riffle ? "물을 거슬러 깊은 웅덩이까지 올라가기" : "돌탑이 선 길을 따라 걷기   Shift  달리기"),
+        ("stream", Stream, _ => true, s => s.stream > 0, _ => "개울에서 물고기 낚기", s => s.afloat ? Fish(s) : s.brook ? (s.post || s.marked || s.way == 1 && s.match != null ? "" : "웅덩이의 하류 쪽 끝에 서서, 상류 쪽으로 ") + Throw(s) + (s.way == 2 && s.floats && !s.post ? "   Q  찌낚싯대로 바꾸기" : "") : s.riffle ? "물을 거슬러 깊은 웅덩이까지 올라가기" : "돌탑이 선 길을 따라 걷기   Shift  달리기"),
         ("boat", Boat, _ => true, s => s.boat, _ => "배를 타고 섬 쪽으로 나가기", _ => "배를 보고 E,  W S  노 젓기   A D  돌기"),
         ("kinds", Ground, _ => true, s => s.kinds >= Kinds, s => $"새 물고기 찾기  {s.kinds} / {Kinds}", s => $"오늘은 {s.ground}에 모인다   M  지도 보기"),
         ("ground", Ground, _ => true, _ => false, s => $"오늘 물고기는 {s.ground}에 모인다", _ => "M  지도 보기"),

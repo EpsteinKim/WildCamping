@@ -8,6 +8,8 @@ public partial class Guide
     const float Near_ = 8, Far_ = 9.9f, First = 9.3f; // metres: a first fly cast, thrown when the line lies straight, goes that far (WalkCheck.FlyRing); the lure goes as far as one presses
     /// Metres a second: from below the lip of a pool the quick water takes the fly line, and the fly with it, out of the ring within a second; over slower water it drifts for seven and more (WalkCheck.FlyDrift). Lure and float do not mind.
     const float Quick = 1;
+    /// Rings, in metres from the fall, where the line draws the fly after a second for all that.
+    static readonly float[] Draws = { 175, 377 };
     public const float Spread = 1.5f;      // half the ring: a pool is 4 to 6 m wide, and a beginner's fly comes down within that of the middle
 
     readonly List<(Vector3 stand, Vector3 lands, float quick)> posts = new(); // quick: the fastest water between the two
@@ -55,7 +57,7 @@ public partial class Guide
         for (; i < run.Length && run[i].deep >= 0.42f; i++)
             if (Depth(run[i]) is var deep && deep > 0)
             {
-                float quick = run[i].speed;
+                float s = run[i].s, quick = System.Array.Exists(Draws, d => Mathf.Abs(d - s) < 5) ? Quick : run[i].speed;
                 for (int j = i + 1; j < run.Length && (run[j].at - run[i].at).magnitude < Far_ + 3; j++)
                 {
                     quick = Mathf.Max(quick, run[j].speed);

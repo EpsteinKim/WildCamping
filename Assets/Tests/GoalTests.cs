@@ -209,6 +209,8 @@ public class GoalTests
         Assert.That(Keys(new Goals.Now { fish = 1, ate = true, bait = true, rod = true, afloat = true, way = 2, stuck = true, weed = true }), Does.StartWith("오른쪽 버튼"), "weed is torn out by winding");
         Assert.That(Keys(new Goals.Now { fish = 1, ate = true, bait = true, rod = true, brook = true, afloat = true, way = 2 }), Does.Contain("톡톡"), "the brook's trout take a darting lure only");
         Assert.That(Keys(new Goals.Now { cast = true, afloat = true, way = 1 }), Does.Contain("파리가 사라지면"));
+        Assert.That(Keys(new Goals.Now { fish = 1, ate = true, bait = true, rod = true, brook = true, way = 1, match = "검은 깔따구 파리" }), Does.Contain("휠  검은 깔따구").And.Not.Contain("던지기"), "nothing takes another in a hatch");
+        Assert.That(Keys(new Goals.Now { fish = 1, ate = true, bait = true, rod = true, brook = true, afloat = true, way = 1, match = "검은 깔따구 파리" }), Does.Contain("오른쪽 버튼").And.Contain("휠로 검은 깔따구"));
         var brook = new Goals.Now { fish = 1, ate = true, bait = true, rod = true, brook = true, way = 1 };
         Assert.That(Keys(brook), Does.Contain("하나, 둘"));
         brook.post = true;

@@ -821,6 +821,45 @@ public static partial class WalkCheck
         Close();
     }
 
+    /// The guide off at 20:42 with mayflies: what the world itself shows at the brook's three places and at the lake, and how high the skyline stands. Tools/unity.sh WalkCheck.SwarmBare "WALKED".
+    public static void SwarmBare()
+    {
+        (W, H) = (2560, 1440);
+        const float hour = 20.7f;
+        Begin(hour); Known(); Keep("rod", "slept", "bait");
+        Save.Clock = () => Day.Clock; Wildlife.Hour = () => Day.Hour; life = Object.FindAnyObjectByType<Wildlife>(); life.Begin(); hours = 24 + hour; while (Hatches.Now(hours, Weather.At(hours).Rain) != Insect.Mayfly) hours += 24;
+        TakeRod(1); Play(8);
+        var places = guide.Posts.ToList(); int n = 0;
+        void See(string what)
+        {
+            Play(5); var midges = life.Get<Midges>(); var middle = (Vector3[])Of(midges, "middle"); var eye = cam.transform.position;
+            Debug.Log($"WALK bare {what}: " + string.Join("; ", middle.Select(m => $"{Vector3.ProjectOnPlane(m - eye, Vector3.up).magnitude:0.0} m off, {m.y - Wildlife.Still(m):0.0}/{m.y - eye.y:0.0} over water/eye at {cam.WorldToViewportPoint(m)}")));
+            string sky = ""; for (int a = -60; a <= 60; a += 10) { int up = 0; while (up < 70 && Physics.Raycast(eye, Quaternion.Euler(-up, cam.transform.eulerAngles.y + a, 0) * Vector3.forward, 6000)) up++; sky += $" {a}:{up}"; }
+            Debug.Log($"WALK skyline {what}, degrees aside:up {sky}");
+            Settings.Now.guide = 0; Shot($"{n}-{what}"); Settings.Now.guide = 2; n++;
+        }
+        foreach (var (stand, lands) in places) { Stand(stand, lands); Soon(99); See("brook"); }
+        Shore(); See("lake");
+        Close();
+    }
+    /// Eight moments of the mayflies 0.1 s apart from the brook's first place, cut out of small pictures side by side. Tools/unity.sh WalkCheck.SwarmStrip "WALKED".
+    public static void SwarmStrip()
+    {
+        (W, H) = (1280, 720); const float hour = 20.7f;
+        Begin(hour); Known(); Keep("rod", "slept", "bait");
+        Save.Clock = () => Day.Clock; Wildlife.Hour = () => Day.Hour; life = Object.FindAnyObjectByType<Wildlife>(); life.Begin(); hours = 24 + hour; while (Hatches.Now(hours, Weather.At(hours).Rain) != Insect.Mayfly) hours += 24;
+        TakeRod(1); Play(8); var (stand, lands) = guide.Posts[0]; Stand(stand, lands); Play(5);
+        Look(((Vector3[])Of(life.Get<Midges>(), "middle"))[0] + Vector3.up * 0.6f); Settings.Now.guide = 0; Play(0.2f);
+        var strip = new Texture2D(8 * 300, 560, TextureFormat.RGB24, false);
+        for (int i = 0; i < 8; i++)
+        {
+            Shot("s"); var one = new Texture2D(2, 2); one.LoadImage(File.ReadAllBytes($"{folder}/s.jpg")); strip.SetPixels(i * 300, 0, 298, 560, one.GetPixels((W - 298) / 2, 80, 298, 560)); Object.DestroyImmediate(one);
+            Play(0.099f); life.Tick(lived); lived = 0;
+        }
+        File.WriteAllBytes($"{folder}/strip.jpg", strip.EncodeToJPG(92)); Settings.Now.guide = 2;
+        Close();
+    }
+
     /// The float every tenth of a second from the bite on, and when "지금!" comes; how it goes with other fish in numbers. Tools/unity.sh WalkCheck.FloatNow "WALKED".
     public static void FloatNow()
     {

@@ -6,7 +6,7 @@ public class Bout
 {
     /// What the words tell to wait for is there to be seen: the float drawn under, or lifted and lying down; on the lead the bell. "Now!" came a third of a second before it (2026-12-28) and taught to strike at a float that stood.
     /// One that only slides off counts after a second: the fish that do so hold the bait for two or more.
-    public static bool Gone(bool ledger, float raised, float sunk, float since) => ledger || raised > 0.4f || sunk > 0.09f || since > 1;
+    public static bool Gone(bool ledger, float raised, float sunk, float since) => ledger || raised > 0.4f || sunk > 0.05f || since > 1;
 
     public enum Act { None, Let, Stay, Wind, Again, Slack, Lift, Break } // Stay: the hand is off already; Again: it has stopped after a run; Break: wound on against a run until the line is near to parting
 

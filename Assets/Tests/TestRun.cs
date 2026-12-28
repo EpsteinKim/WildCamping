@@ -18,6 +18,8 @@ public static class TestRun
     public static void Rods() => Run("^(RodBeamTests|ChaseTests|PadTests)\\.");
     /// The float's and lure's throw by the load: Tools/unity.sh TestRun.Throw "TESTS PASSED".
     public static void Throw() => Run("^SpeciesTests\\.(TheThrowGrowsWithTheLoad|AFlickLandsAFewMetresOff)");
+    /// The time left once "now" is said, a line for each fish: Tools/unity.sh TestRun.Now "TESTS PASSED".
+    public static void Now() => Run("^SpeciesTests\\.NowLeaves");
     /// The fly line's casts: Tools/unity.sh TestRun.Fly "TESTS PASSED".
     public static void Fly() => Run("^TackleTests\\.(GoodTimingCarriesTheFlyFarAndBadTimingShort|TheCastIsTheSameFarFromTheMiddleOfTheMap|ALoopTravelsAlongTheLine|TheDryFlyPath|AnAimedFlyLandsWhereOneLooks)");
 

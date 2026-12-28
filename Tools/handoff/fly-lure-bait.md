@@ -403,3 +403,12 @@ Why: of the three methods, the lure had the one choice without a consequence: th
 - Large strips of the new tapers, 640 px a cell, 0.4 to 1.1 s: Logs/method-1225/taper-large-{float,lure}-{eye,side}.jpg (logs are not in git: rerun TackleCheck.RodBendFloat/RodBendLure).
 - hands (2026-12-25): the wrist stops at 37 degrees, then the elbow follows the hand; the nearer rod and forearm lie in one line, the more it bends to the little finger (16 degrees between them: 34, over 25: about 20). The grip turns 15 degrees about the rod since 5a19a98a. hands looks at the fight's wrist once a0597b5d is in integrate.
 - Waiting (fish-art): the float rig's hook in the mouth of a fish under 100 g (smelt) is drawn as large as its eye; half size there (make_tackle.py line 369, Tube.Hook, size 8).
+
+## Fight poses that keep the bow seen from the eye (method, 2026-12-28), for hands
+- The grip (Angler.PoseRod `at`, eye-local metres) must stay where it is; bend the elbow (shoulder, pole) to reach it, do not move the grip:
+  float rod (FloatUp 15, FloatAcross 0.2, FloatOut 0.06, FloatLow 0.12, FloatFwd 0.1): after the strike's (0.09..0.16, -0.2, 0.34) plus (0.06, 0.12, 0.1) times `up`;
+  spinning rod (FightUp 15, FightAcross 0.6, FightOut 0.04, FightLow 0.12, FightFwd 0.2): plus (0.04, 0.12, 0.2) times `up`.
+  Moved back toward the body the grip leaves the frame (it was at y -0.39 of the picture), moved forward the right arm stands straight (it does now: hands' to mend).
+- A fish off to a side gets the whole 55 degrees across (acrossTo), ahead only FloatAcross / FightAcross of it.
+- Strips: Logs/method-1225/fold-float-*, right2-*-eye, heavy-*-eye (TackleCheck.RodBendFloat/Lure, ...Right, ...3).
+- Not done: the 0.8 s while the lean changes sides (leanSide MoveTowards dt / 0.8).

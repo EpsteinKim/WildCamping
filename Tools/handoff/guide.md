@@ -95,6 +95,12 @@ WorldBuilder.Build에 한 줄: `GuideBuilder.Add(player, ground);` (ShoreBuilder
 - 줄을 선 설명이 뜨자마자 다른 설명에 덮이면(V 설명이 1.7초) 읽지 못한 채 다시 나오지 않았다. 이제 `Explain`도 `Over`처럼 도로 돌려놓는다.
 - 20시가 되면 막 개울에 닿은 사람을 180 m 뒤의 등불로 불러들였다. 루어 낚싯대를 들고 개울에 선 동안은 첫 물고기까지 그대로 둔다(`Goals.Stays`).
 
+## 흰 원 안의 것, 한 단추 두 뜻 (2026-12-28)
+- 파리의 기둥은 물 위에서 12x15 화소, 루어의 꼬리 바늘에 흰 털(`AnglerTackle.Hair`, 12x24 화소). 줄이 나가 있을 때만 커진다. 원은 루어가 그려지는 자리(`FloatPosition`)에 있다: 전에는 `HookPosition`이라 비껴 있었다. 사진: `WalkCheck.SeenFly`, `SeenFlyLate`, `SeenLure`(6, 10, 14 m 어림).
+- 루어: 물기 전에는 감기와 톡톡만, 문 순간 원이 그 자리에서 금빛이 되고 왼쪽 위도 "물었다! 지금 왼쪽 버튼을 눌러 채기"(`Goals.Now.took`). 사진: `WalkCheck.LureWords`. 무는 순간보다 한 프레임이라도 먼저 누른 톡톡은 채기가 아니다(`Angler.Struck`, 바꾸지 않았다).
+- 얕은 데 떨어진 루어와 파리는 왼쪽 위도 얕다고 말한다(`Angler.Thin`).
+- 날벌레 한 마리의 길: `WalkCheck.SwarmStrip`(셰이더의 `_SwarmMark`). 깔따구의 밤, 안내 끔: `SwarmBareMidge`. 멈춘 사진에서는 여전히 눈이나 새로 읽힌다.
+
 ## 루어와 플라이의 첫 5분 (2026-12-24)
 
 찌로 한 마리 낚아 본 사람이 처음으로 그 대를 든다. "전"은 고치기 전에 화면에 있던 것, "지금"은 고친 뒤. 말은 `Guide/FirstCasts.cs`(그 대로 두 마리를 낚을 때까지)와 `AnglerTackle.cs`, 왼쪽 위는 `Goals.Throw`와 `Goals.Fish`가 손에 든 대를 보고 고른다.

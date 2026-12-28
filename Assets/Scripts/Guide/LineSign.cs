@@ -134,7 +134,7 @@ public partial class Guide
             // The dry fly is struck a breath after it is gone, or it is pulled out of the open mouth.
             if (Own >= Learnt || angler.Pursuit is not { State: ChaseState.Taken } fish || angler.Way == Tackle.Fly && !angler.SoftTake && fish.Since < Chase.Breath) return;
             now = true;
-            bite = angler.Loop is { } fly && !angler.SoftTake ? fly.Points[Mathf.Max(0, fly.Indicator)] : sim.Line[0];
+            bite = angler.Loop is { } fly && !angler.SoftTake ? fly.Points[Mathf.Max(0, fly.Indicator)] : angler.Way == Tackle.Lure ? sim.FloatPosition : sim.Line[0]; // where its white circle was: at the rod's tip nobody saw what had happened
         }
         else
         {
@@ -156,6 +156,6 @@ public partial class Guide
         Ink.Line(words, beside, text, now ? Ink.Warm : Ink.White, 0.5f);
     }
 
-    const string Dry = "깃털 파리";
+    const string Dry = "가짜 파리"; // "feather fly" was taken for a live one
     static readonly Color Alarm = new(1, 0.32f, 0.2f);
 }

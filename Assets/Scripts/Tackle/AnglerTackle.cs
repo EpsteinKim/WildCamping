@@ -1539,6 +1539,8 @@ public partial class Angler
     /// What the float says where nothing will come, said for the fly and the lure too: they were silent, and a newcomer waited in vain.
     /// True when it said something: the teaching of that rod then waits for a cast into living water, so neither line hides the other.
     const string ShallowFly = "너무 얕습니다. 왼쪽 버튼을 눌렀다 놓기를 두세 번 되풀이해 더 멀리 던지거나, 개울의 깊은 웅덩이로 가세요";
+    /// The fly or the lure last came down where it is too shallow for a fish: for the corner's words.
+    public bool Thin { get; private set; }
     bool Silent(Vector3 at)
     {
         if (Way == Tackle.Fly && cast.Out < FlyLine.Least + 0.8f) return true; // hanging from the tip into the water at one's feet, not thrown: at the ring itself one was sent to look for a pool
@@ -1548,6 +1550,7 @@ public partial class Angler
         string why = chase != null ? null : spot.waters == 0 ? "따뜻한 물이라 물고기가 없다. 줄을 감아 들이고 호수나 개울에 던지세요" : depth < 0.3f && spot.waters != Waters.Stream ? Way == Tackle.Fly ? ShallowFly : Shallow
             : !Species.Bites(spot) ? spot.waters == Waters.Stream ? Quiet(spot) : spot.waters == Waters.Lake && Species.Bites(Here(depth + 3)) ? Way != Tackle.Fly ? Shallow : cast.Length > 10 ? "너무 얕습니다. 줄이 닿는 데까지 얕은 물가다. 개울의 깊은 웅덩이로 가세요" : ShallowFly : "물이 조용하다. 지금은 아무것도 먹지 않는 듯하다. 다른 물이나 해 질 녘이 낫다" : null;
         if (why != null) Say(why);
+        Thin = why != null && why.StartsWith("너무 얕");
         return why != null;
     }
 

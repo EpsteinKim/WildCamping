@@ -146,11 +146,11 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     for (int z = 0; z < 5; z++) { looks[z].colour = 0; looks[z].slope = 0; looks[z].mask = float3(0, 1, 0); }
 
     // On a slope of 45 degrees that rises one certain way Spread stands still, and there moss and tufts were drawn out into hair: such a bank takes them from the plan. All others keep it, GroundCover.Moss reckons with it.
-    float2 climb = -lay.xz / max(lay.y, 0.2); float tall = max(length(climb), 1e-3);
-    float2 at = length(climb / tall - tall * (p.y > 20 ? 1 : -1) * float2(0.6, -0.8)) * lay.y < 0.6 ? bent.xz : q;
+    float2 climb = -lay.xz / max(lay.y, 0.2); float tall = max(length(climb), 1e-3), fray = (Spots(p.xz, 0.35, pixel) - 0.5) * 0.1;
+    float2 at = length(climb / tall - tall * (p.y > 20 ? 1 : -1) * float2(0.6, -0.8)) * lay.y + fray < 0.6 ? bent.xz : q;
     // And what is steeper than some 45 degrees wears them from its side, turf, needles and all, by the same reads; the edge between the two frays.
     float3 sod = bent, tx = dx, ty = dy;
-    bool bank = p.y < 800 && min(lay.y, lie.y) + (Spots(p.xz, 0.35, pixel) - 0.5) * 0.1 < 0.73, eastward = abs(lie.x) > abs(lie.z);
+    bool bank = p.y < 800 && min(lay.y, lie.y) + fray < 0.73, eastward = abs(lie.x) > abs(lie.z);
     if (bank) { sod = eastward ? bent.yxz : bent.xzy; tx = eastward ? dx.yxz : dx.xzy; ty = eastward ? dy.yxz : dy.xzy; at = sod.xz; }
     UNITY_BRANCH if (w[0] > 0.01)
     {

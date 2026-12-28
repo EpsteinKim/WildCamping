@@ -780,7 +780,9 @@ public static class StreamBuilder
                     float past = (place - j) * 0.5f, heap = stands[j] + 0.04f + (past <= 0 ? 0.35f : -0.55f) * past - 0.95f * Mathf.Max(0, -0.1f - out_) + 0.16f * Mathf.Clamp(out_, 0, 1.3f) - 0.5f * Mathf.Max(0, out_ - 1.3f) + (Noise(p.x / 0.4f, p.y / 0.4f + 30) - 0.5f) * 0.12f;
                     float falls = Gaps(run[j], j).Max(gap => Ease(Wide(run[j], j, gap) + 0.65f, Wide(run[j], j, gap) + 0.4f, Mathf.Abs(off - gap)));
                     heap -= 3 * falls * Ease(0.3f, 0, out_); // not where the water comes down (Tongue moves it up to 0.3 m aside): it ran into the rubble and ended there in rags. Only within the brook: into the bank beside it that tore a pit with walls of slabs
-                    y = Mathf.Max(y, Mathf.Max(heap, stands[j] - (past <= 0 ? 0.18f - 0.35f * past : 0.16f + Mathf.Lerp(0.9f, 2.2f, Mathf.Max(falls, Ease(0.75f, 0.5f, Mathf.Abs(off) / here.half))) * past))); // let out along the brook at its sides: there one saw a wall with a drawn-out picture of pebbles; in the middle fish and water need the room
+                    // Its head stands just out of the water but where that goes over: a hand under it, the pool ended there as a plate of glass in the air.
+                    float open = Gaps(run[j], j).Max(gap => Ease(Wide(run[j], j, gap) + 0.5f, Wide(run[j], j, gap) + 0.3f, Mathf.Abs(off - gap))), rim = Mathf.Lerp(-0.04f + (Noise(p.x / 0.3f + 7, p.y / 0.3f) - 0.5f) * 0.12f, 0.17f, open);
+                    y = Mathf.Max(y, Mathf.Max(heap, stands[j] - (past <= 0 ? Mathf.Lerp(rim, 0.18f, Ease(-0.1f, -0.4f, past)) - 0.35f * past : rim + Mathf.Lerp(0.9f, 2.2f, Mathf.Max(falls, Ease(0.75f, 0.5f, Mathf.Abs(off) / here.half))) * past))); // let out along the brook at its sides: there one saw a wall with a drawn-out picture of pebbles; in the middle fish and water need the room
                     shore = Mathf.Max(shore, Mathf.Min(stands[j], heap));
                     spray = Mathf.Max(spray, Ease(-0.3f, 0, past) * Ease(1.5f, 0.6f, past) * Ease(0.5f, 0, out_));
                 }

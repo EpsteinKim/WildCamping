@@ -397,6 +397,8 @@ public static partial class TackleCheck
     public static void RodBendLureRight() => BendStrip(Tackle.Lure, false, 1, 5);
     public static void RodBendFloat3() => BendStrip(Tackle.Float, false, 3);
     /// The float rod's lean going over from one side to the other with the fish ahead (about 4 s into the fight), from 3.7 s on.
+    public static void RodBendFloatOverRollA() { Angler.ReelRoll = 30; RodBendFloatOver(); }
+    public static void RodBendFloatOverRollB() { Angler.ReelRoll = -30; RodBendFloatOver(); }
     public static void RodBendFloatOver() => BendStrip(Tackle.Float, false, 1, 0, 3.4f);
     /// The float rod going over: the fish 5 m to the left for 2 s of the fight, then moved by hand 5 m to the right; 16 cells of 0.2 s.
     public static void RodBendFloatSwap() => BendStrip(Tackle.Float, false, 1, -5, 2, true);

@@ -119,7 +119,7 @@ void Thrown(FragInputs input, float3 V, PositionInputs posInput, inout SurfaceDa
         float thread = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 5.3 + id * 0.61, left * 1.3125)).z, lump = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 1.7 + id * 0.21, t * 0.5 + id * 0.7)).z; // stays: where it is thin the stone always shows, only the threads run (films). Carried along, the whole fall went white and empty twice a second
         float fine = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(x * 13.7 + id * 0.43, left * 2.8125)).z;
         thread = 0.5 + (thread + fine - 1) * 0.9;
-        float inside = smoothstep(0, 0.12, 1 - abs(e + 0.12 * w * sin(t * 13 + id * 2 + e)) - w * (0.6 * saturate(1.15 - water.z * 0.6 - thread * 0.7) + 1.4 * saturate(lump - 0.35))); // its sides come apart into threads: whole, they were cut with a knife
+        float inside = smoothstep(0, 0.12, 1 - abs(e + 0.06 * w * sin(t * 13 + id * 2 + e)) - w * (0.5 * saturate(1.15 - water.z * 0.6 - thread * 0.7) + 0.3 * saturate(lump - 0.35))); // its sides come apart into threads: whole, they were cut with a knife
         float over = (water.z - 0.5) * 0.3 + thread * 0.6 + (lump - 0.5) * 0.7 - 0.65 + lerp(0.3, 1.25, w * lerp(0.85, 1.1, saturate(_Brook.x - 0.5)));
         full = smoothstep(0, 0.85, over) * inside;
         film = (1 - full) * inside * lerp(1, 0.35, w) * smoothstep(0, 0.5, input.color.a);
@@ -165,7 +165,7 @@ void Thrown(FragInputs input, float3 V, PositionInputs posInput, inout SurfaceDa
     surfaceData.specularOcclusion = lerp(1, 0.25, torn);
     surfaceData.perceptualSmoothness = lerp(0.9, 0.4, torn);
     UNITY_BRANCH if (film > 0) surfaceData.specularOcclusion *= 0.45; // under trees and rock it mirrors little sky: whole, it was navy glass
-    UNITY_BRANCH if (film > 0) surfaceData.baseColor = 0.68 * float3(1, 0.98, 0.94) * full * full; // where it is clear the wet stone behind it (below)
+    UNITY_BRANCH if (film > 0) surfaceData.baseColor = 0.58 * float3(1, 0.98, 0.94) * full * full; // where it is clear the wet stone behind it (below)
 #if SHADERPASS == SHADERPASS_FORWARD
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
     builtinData.bakeDiffuseLighting *= Taken(1.6); // by moonlight the palest thing about, but dim: with a third of the raised sky (Day.cs) it shone blue as if lit from within

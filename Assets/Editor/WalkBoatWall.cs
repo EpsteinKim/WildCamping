@@ -122,7 +122,9 @@ public static partial class WalkCheck
         if (!player.GetComponent<Drying>())
         {
             (CampBuilder.camp, CampBuilder.land) = (GameObject.Find("Camp").transform, camper.ground); CampBuilder.hearth = CampBuilder.camp.position;
-            RackBuilder.Add(player.gameObject, camper.ground); pouch.shapes = pouch.shapes.Take((int)Food.Dried).Append(RackBuilder.Dried(angler)).ToArray();
+            // As in a new world: first the rack, then the rods where there is room.
+            var rest = CampBuilder.camp.Find("Rod rest"); rest.gameObject.SetActive(false); RackBuilder.Add(player.gameObject, camper.ground); TackleBuilder.PlaceRest(rest, CampBuilder.camp, camper.ground); rest.gameObject.SetActive(true);
+            Debug.Log($"WALK rods {rest.position - CampBuilder.camp.position} from the fire"); pouch.shapes = pouch.shapes.Take((int)Food.Dried).Append(RackBuilder.Dried(angler)).ToArray();
         }
         if (pouch.wide) return;
         Transform Of(string name) { var t = ((GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(CampBuilder.Model(name, false))).transform; t.gameObject.SetActive(false); return t; }
@@ -262,7 +264,7 @@ public static partial class WalkCheck
         {
             Before((i == 0 ? 0 : i == 1 ? -1 : 1) * Drying.Apart * 0.6f); Debug.Log($"WALK offers: {Offers()}; {camper.FishInBag} in the bag");
             dry.Use(rack.GetComponent<CampSpot>());
-            for (float t = 0; t < 6.4f; t += 0.1f) { Play(0.1f); if (i == 0 && Mathf.RoundToInt(t * 10) is 27) if (i == 0) Shot($"hang-{Mathf.RoundToInt(t * 10):00}"); }
+            for (float t = 0; t < 6.4f; t += 0.1f) { Play(0.1f); if (i == 0 && Mathf.RoundToInt(t * 10) is 27 or 50) Shot($"hang-{Mathf.RoundToInt(t * 10):00}"); }
             Debug.Log($"WALK hung {dry.Hanging.Count()}: {line}");
         }
         (W, H) = (2560, 1440);
@@ -276,9 +278,9 @@ public static partial class WalkCheck
         string was = Told(); bool wrote = Save.Write(); dry.Restore(null); bool none = !dry.Hanging.Any(), read = Save.Continue(); Save.Close();
         Debug.Log($"WALK saved {wrote}, emptied {none}, read {read}: {(was == Told() ? "the same" : "NOT THE SAME " + was + " / " + Told())}");
         now = 48 + 10 + 40; Play(1.5f); Debug.Log($"WALK two days on: {Offers()} / {line}");
-        Before(0); Shot("dried");
-        var by = rack.TransformPoint(0, 0, 0.62f); cam.transform.position += (rack.TransformPoint(0, 1.15f, 0) - cam.transform.position) * 0.35f; int guided = Settings.Now.guide; Settings.Now.guide = 0; Shot("close"); Settings.Now.guide = guided;
-        var seat = GameObject.Find("camp_seat").transform; Stand(seat.position + (fire - seat.position).normalized * 0.4f, rack.position); Look(rack.position + Vector3.up * 1.3f); Play(0.5f); cam.transform.position += Vector3.down * 0.75f; Shot("seat");
+        Before(0); var stood = cam.transform.localPosition;
+        var by = rack.TransformPoint(0, 0, 0.62f); cam.transform.position += (rack.TransformPoint(0, 1.15f, 0) - cam.transform.position) * 0.35f; int guided = Settings.Now.guide; Settings.Now.guide = 0; Shot("close"); cam.transform.position = rack.TransformPoint(-0.42f, 1.32f, 0.3f); cam.transform.LookAt(rack.TransformPoint(0.02f, 1.27f, 0.02f)); Shot("side"); Settings.Now.guide = guided;
+        var seat = GameObject.Find("camp_seat").transform; Stand(seat.position + (fire - seat.position).normalized * 0.4f, rack.position); Look((rack.position + fire) / 2 + Vector3.up * 1.3f); Play(0.5f); cam.transform.position += Vector3.down * 0.75f; Shot("seat"); Look(rack.position + Vector3.up * 1.3f); Play(0.5f); Shot("turned"); cam.transform.localPosition = stood;
         Before(0); dry.Use(rack.GetComponent<CampSpot>()); Play(2.6f); Debug.Log($"WALK taken: {line}; {pouch.Count(Food.Dried)} in the pouch, {dry.Hanging.Count()} hang");
         Shore(); typeof(Pouch).GetField("open", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(pouch, false);
         pouch.Tick(0.02f, new Chore.Press { pouch = true }); Play(1.2f); Shot("pouch"); Debug.Log($"WALK in the pouch: {line}");

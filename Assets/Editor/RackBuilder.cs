@@ -15,7 +15,7 @@ public static class RackBuilder
         Physics.SyncTransforms();
         // Where the smoke goes (Wind.Heading), across the fire from the lake, so that the way to the water stays free; its broad side to the fire.
         Quaternion Faces(Vector3 p) => Quaternion.LookRotation(Vector3.ProjectOnPlane(camp.position - p, Vector3.up));
-        var at = (from off in new[] { -12, -17, -7, -22, -2, 3, 70, 80, -75, -90, 95 } from away in new[] { 3f, 2.8f, 3.2f, 3.5f, 2.5f } let turn = Wind.Heading + off select camp.position + Quaternion.Euler(0, -turn, 0) * Vector3.right * away)
+        var at = (from off in new[] { -17, -12, -22, -7, -2, 3, 70, 80, -75, -90, 95 } from away in new[] { 3f, 2.8f, 3.2f, 3.5f, 2.5f } let turn = Wind.Heading + off select camp.position + Quaternion.Euler(0, -turn, 0) * Vector3.right * away)
             .First(p => !Physics.CheckBox(new Vector3(p.x, Ground(p) + 1.05f, p.z), new Vector3(1, 0.75f, 0.45f), Faces(p)));
         at.y = Ground(at);
         var rack = ((GameObject)PrefabUtility.InstantiatePrefab(CampBuilder.Model("fishrack", false))).transform;

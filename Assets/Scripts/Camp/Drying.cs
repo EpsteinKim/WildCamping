@@ -19,7 +19,7 @@ public class Drying : Chore
     /// The pole's middle over the ground and half its thickness (make_fishrack.py), and how far apart the fish hang.
     public const float Bar = 1.36f, Thick = 0.015f, Apart = 0.36f;
     public const int Slots = 3;
-    const int Round = 18, Loops = 4;
+    const int Round = 18, Loops = 5;
     const float Rises = 1.1f, Wound = Rises + 4.4f, Tied = Wound + 0.5f, Loose = 1.2f, Away = 2.1f;
 
     class Body
@@ -129,7 +129,7 @@ public class Drying : Chore
         }
         else return;
         float side = rack.InverseTransformPoint(transform.position).z < 0 ? -1 : 1;
-        stride = rack.TransformPoint(doing.at.x + 0.1f, 0, 0.56f * side) - transform.position;
+        stride = rack.TransformPoint(doing.at.x + 0.1f * side, 0, 0.64f * side) - transform.position;
         stride.y = 0;
         (t, steps) = (0, 0.5f + 0.5f * stride.magnitude);
         if (!fingers) { fingers = new GameObject("End of the cord").transform; onCord = HandHold.Pinch(fingers, Vector3.zero, HandHold.Ahead(-1), HandHold.ThumbSide(-1)); }
@@ -148,7 +148,10 @@ public class Drying : Chore
         if (press.pouch || !doing.all) { End(); return; }
         if (before < steps) feet.Move(stride * (Mathf.Min(dt, steps - before) / steps));
         var knot = rack.TransformPoint(doing.at);
-        walker.Toward(knot + Vector3.down * 0.12f - eye.position, 1 - Mathf.Exp(-4 * dt));
+        // Both elbows out to their sides, else the sleeves lie across the work.
+        var (right, away) = (eye.right, Vector3.Cross(eye.right, Vector3.up));
+        (onFish.Elbow, onCord.Elbow) = (right * 0.6f - away * 0.5f + Vector3.down * 0.6f, -right * 0.7f - away * 0.5f + Vector3.down * 0.5f);
+        walker.Toward(knot + Vector3.up * 0.06f - eye.position, 1 - Mathf.Exp(-4 * dt));
         if (taking) Take(knot); else Hang(knot);
     }
 
@@ -220,6 +223,8 @@ public class Drying : Chore
             b.all.rotation = rack.rotation * Quaternion.Euler((b.hung.back ? -1 : 1) * -9 * blows * Mathf.Max(0, push), 14 * blows * turn, 5 * blows * turn) * b.lies; // away from the pole it lies against, never into it
             if (Math.Abs(clock - b.looked) > 0.2) (b.looked, b.dry) = (clock, DryFish.At(b.hung.from, clock));
             float dry = clock >= b.done ? 1 : b.dry;
+            // Half dry it gets other pictures: that waits until nobody looks.
+            if (b.shown <= 0.5f && dry is > 0.5f and < 1 && away < 12 * 12 && Vector3.Dot(eye.forward, (rack.position + Vector3.up - eye.position).normalized) > 0.5f) dry = Mathf.Min(dry, 0.5f);
             if (!shaped && (Mathf.Abs(dry - b.shown) > 0.08f || b.shown < 1 && dry >= 1)) { Shape(b, dry); shaped = true; }
             if (dry >= 1 && !b.told && away < 6 * 6 && !Busy) { b.told = true; Hint.Done("dried"); Hint.Say("말린 생선이 다 됐다. 장대를 보고 E로 걷으세요"); }
         }
@@ -293,12 +298,14 @@ public class Drying : Chore
 
     static float Deep(Fish f, int cut) => f.round[cut * 10 + 1] + f.round[cut * 10 + 9];
 
-    /// The cord runs over the pole, down across the tail and back under both, first aslant one way, then the other; it begins and ends behind the pole.
+    /// The cord goes twice round the tail close under the pole, then three times round tail and pole together, turn beside turn; it begins and ends behind.
     static Vector3 Turn(Body b, float round, float off)
     {
-        float a = round * 2 * Mathf.PI - Mathf.PI / 2, side = Mathf.Sign(b.at.z), aslant = Mathf.Lerp(1, -1, Ease(1.85f, 2.15f, round));
-        float wide = b.stem.y * 0.92f + 0.002f + 0.0015f * (round % 2) + off, high = Thick + 0.005f + 0.001f * (round % 2) + off, deep = Thick + b.stem.x + 0.004f + off;
-        return new Vector3(b.at.x + aslant * wide * Mathf.Cos(a), b.at.y + high * Mathf.Cos(a), side * (b.stem.x + deep * Mathf.Sin(a)));
+        float a = round * 2 * Mathf.PI - Mathf.PI / 2, side = Mathf.Sign(b.at.z), over = Ease(1.85f, 2.15f, round);
+        var tail = new Vector3((b.stem.y * 1.05f + 0.002f + off) * Mathf.Cos(a), -Thick - 0.013f + 0.0045f * round, b.stem.x + Thick + (b.stem.x * 1.1f + 0.003f + off) * Mathf.Sin(a));
+        var both = new Vector3((b.stem.y * 0.92f + 0.002f + off) * Mathf.Cos(a) + 0.004f * (round - 3.5f), (Thick + 0.004f + off) * Mathf.Cos(a), b.stem.x + (Thick + b.stem.x + 0.004f + off) * Mathf.Sin(a));
+        var p = Vector3.Lerp(tail, both, over);
+        return new Vector3(b.at.x + p.x, b.at.y + p.y, side * p.z);
     }
 
     static readonly Vector3[] path = new Vector3[Loops * Round];

@@ -16,9 +16,9 @@ rng = np.random.default_rng(12); m = lambda *r: noise(rng, (N, N), *r)
 long = m(26, 2.2) + .6 * m(40, 1.2) + .5 * m(9, 3); patch = m(30, 22) + .5 * m(9, 7)
 def leather(c, fin):
     """Shades drawn together, colours towards amber: what was white is parchment, what was dark stays dark."""
-    L = (c @ np.array((.3, .55, .15))); t = np.clip(L, 0, 1) ** 1.15
+    L = (c @ np.array((.3, .55, .15))); t = np.clip(L, 0, 1) ** 1.15; t = .2 + .75 * t if fin else t
     amber = np.stack([np.interp(t, (0, .25, .6, 1), k) for k in ((.07, .25, .54, .70), (.062, .22, .48, .63), (.052, .165, .37, .50))], -1)
-    c = mix(amber * ((1.5, 1.3, .75) if fin else (1., 1, 1)), c * .82, np.full(L.shape, .3 if fin else .45))
+    c = mix(amber * ((1.3, 1.2, .8) if fin else (1., 1, 1)), c * .82, np.full(L.shape, .3 if fin else .45))
     if not fin: c = c * (1 + .08 * patch)[..., None] * np.stack([1 + .03 * patch, 1 - .0 * patch, 1 - .07 * patch], -1); c = mix(c, c * .3 + .03, eyes)
     return np.clip(c, 0, 1)
 def body(name):

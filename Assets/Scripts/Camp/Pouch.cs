@@ -184,10 +184,7 @@ public class Pouch : Chore
         if (!open) return;
         if (tossing < 0 && !handing.Busy && Controls.Pressed(UnityEngine.InputSystem.Key.F) && Makes is { } make)
         {
-            foreach (var f in make.needs) things.Remove(f);
-            Lay();
-            Fold();
-            making.Begin(make);
+            Make(make);
             return;
         }
         // A bait thrown by the handful (밑밥) where one looks on the water: F, a face button on a pad (it lays a rod down only with the cloth shut).
@@ -371,6 +368,14 @@ public class Pouch : Chore
     }
 
     Shoal shoal;
+
+    void Make(Gear.Step step)
+    {
+        foreach (var f in step.needs) things.Remove(f);
+        Lay();
+        Fold();
+        making.Begin(step);
+    }
 
     void Fold()
     {

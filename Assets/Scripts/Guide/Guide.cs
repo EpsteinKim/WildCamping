@@ -330,7 +330,7 @@ public partial class Guide : MonoBehaviour
         foreach (var c in all)
         {
             kinds.Add(c.kind);
-            if (c.where is "개울" or "폭포 밑" or "폭포 아래") stream++;
+            if (c.where == "개울" || Beats.Of(c) is Beats.Pool or Beats.Run or Beats.Bend) stream++; // by its place in the notebook: one from above the fall was not counted, and an old journey sent there again
             if (c.hours % 24 is > 19.5 or < 5) dark++;
         }
         // The fly at the rod's tip touches the water where one stands by it, and floats there as if thrown: at the pool the corner changed every two seconds between "throw" and "let it drift".
@@ -420,7 +420,7 @@ public partial class Guide : MonoBehaviour
     bool Floats => angler.Way == Tackle.Fly && !flying && angler.Loop is { } line && line.Wet && line.Out > FlyLine.Least + 0.8f;
     /// Something is going on that wants the eyes: a line in the water, a fish, food over the fire.
     // Not with the float in thin water: told to throw farther, one looked for the place to throw at, and its mark was gone.
-    bool Busy => angler && angler.isActiveAndEnabled && (angler.Engaged || Floats || angler.Sim is { LineLength: > 3 }) && !(Throwing && angler.TooShallow) || camper.Cooking != null;
+    bool Busy => angler && angler.isActiveAndEnabled && (angler.Engaged || Floats || angler.Sim is { LineLength: > 3 }) && !(Throwing && angler.TooShallow) || camper.Cooking != null || camper.AtWork;
 
     /// What a frame thinks, without keys or outlines: the checks call it themselves.
     public void Step(float dt)

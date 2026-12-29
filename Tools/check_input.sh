@@ -5,7 +5,7 @@ cd "${0:a:h}/.."
 APP=${APP:-$PWD/Builds/WildCamping.app}
 n=1; while [[ -e Logs/input/play-${(l:2::0:)n} ]]; do (( n++ )); done
 D=$PWD/Logs/input/play-${(l:2::0:)n}; source Tools/outside.sh
-plays=(${@:-ledger ledger-pad lure fly net net-pad saving old-save first first-pad chum chum-pad tarn first-30 first-120 hatch spate shallow mend unplug aboard})
+plays=(${@:-ledger ledger-pad lure fly net net-pad saving old-save first first-pad chum chum-pad tarn first-30 first-120 hatch spate shallow mend grease grease-pad unplug aboard})
 for play in ${(z)${plays[*]}/saving/tying threading kept}; do
   echo "=== $play"
   while cmp -s /tmp/wildcamping-unity-1/pid /tmp/wildcamping-unity-2/pid; do sleep 2; done

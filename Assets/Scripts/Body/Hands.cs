@@ -942,7 +942,8 @@ public class Hands : MonoBehaviour
         pose.Wrist += low;
         int i = side < 0 ? 0 : 1;
         var body = eye.position + ahead * chest.Shoulder(Quaternion.Inverse(ahead) * (Shoulder(eye, side) - eye.position), side) + low + Vector3.down * bow;
-        works[i] = true;
+        bool camps = camper && (camper.Held[0] != null || camper.Held[1] != null);
+        works[i] = !camps; // bent over an axe or a log the eye itself goes down and ahead (Chopper): the chest leaning out besides brought the cut end of the sleeve into the view
         float brace = Mathf.SmoothStep(0, 1, fought);
         // The heavier the pull, the lower and closer the elbow; it gives and is set again, never twice the same.
         float load = side > 0 ? brace * hauled : 0;
@@ -1004,7 +1005,7 @@ public class Hands : MonoBehaviour
         pose.Shoulder = shoulder;
         pose.Elbow = reached ? easy : HandShape.Middle(shoulder, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, easy - shoulder);
         if (angler.Kneeling) pose.Elbow = HandShape.Above(angler.SeenBed(pose.Elbow) + 0.09f, shoulder, pose.Wrist, pose.Elbow); // low over a bank of stones: not in them
-        else if (camper && (camper.Held[0] != null || camper.Held[1] != null)) pose.Elbow = HandShape.Above(camper.ground.SampleHeight(pose.Elbow) + camper.ground.transform.position.y + 0.08f, shoulder, pose.Wrist, pose.Elbow); // picking things up: the sleeve was cut in two by the ground
+        else if (camps) pose.Elbow = HandShape.Above(camper.ground.SampleHeight(pose.Elbow) + camper.ground.transform.position.y + 0.08f, shoulder, pose.Wrist, pose.Elbow); // picking things up: the sleeve was cut in two by the ground
         // However the arm had to come, no wrist bends further than this: the elbow gives, and the shoulder, which nobody sees, goes with it.
         Vector3 straight = pose.Rotation * Vector3.back, lower = pose.Elbow - pose.Wrist;
         float bends = side > 0 && (brace > 0 || angler.Way == Tackle.Fly && (wrist || placed && angler.FlyRest > 0.5f)) ? (angler.Way == Tackle.Fly ? 34 : Mathf.Lerp(Bends, 32, brace)) + 6 * Works(53) : side > 0 && placed ? 47 : Bends; // the rod pointed down in the resting hand: nothing pulls at the wrist
@@ -1019,7 +1020,7 @@ public class Hands : MonoBehaviour
         // Where the elbow had no other way the shoulder went with it: softly, for it is flesh. In one frame, it leapt 6 cm as a hand reached for a fish.
         var gives = Quaternion.Inverse(ahead) * (pose.Shoulder - body);
         if (wasFar[i]) (drawnOut[i], drawnSpeed[i], wasFar[i]) = (gives, default, false);
-        Trunk.Spring(ref drawnOut[i], ref drawnSpeed[i], Vector3.ClampMagnitude(gives, 0.04f), 18, Mathf.Max(step, 1e-4f));
+        Trunk.Spring(ref drawnOut[i], ref drawnSpeed[i], Vector3.ClampMagnitude(gives, camps ? 0.3f : 0.04f), 18, Mathf.Max(step, 1e-4f));
         var hint = pose.Elbow - pose.Shoulder;
         pose.Shoulder = body + ahead * drawnOut[i];
         var reach = pose.Wrist - pose.Shoulder;

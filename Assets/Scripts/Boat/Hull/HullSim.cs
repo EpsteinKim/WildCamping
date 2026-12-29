@@ -18,6 +18,8 @@ public class HullSim
     public enum Beat { Rest, Return, Catch, Drive, Lift }
 
     public const float Draft = 0.185f, LockX = 0.661f, LockZ = 0.4f, Blade = 1.75f; // Blade: from the rowlock to the middle of the blade
+    /// How firmly the hands hold the oars, times the slip of the blades.
+    public float Firm = 1;
     const float Step = 1 / 120f, Mass = 190, Inertia = 260, Reach = 0.46f, Slip = 1.2f, BladeDrag = 58;
 
     /// What carries the hull at the bow, amidships, the stern, the left and the right side: the water, and the ground that would touch the planks there.
@@ -288,7 +290,7 @@ public class HullSim
                     var o = Oars[i];
                     if (o.Command == 0) continue;
                     float x = (i == 0 ? -1 : 1) * (LockX + Blade), passing = (Speed - spin * x) * Mathf.Sign(o.Command);
-                    pace += Mathf.Max(0.5f, passing + Slip) * Mathf.Abs(o.Command); hands += o.Command * o.Command;
+                    pace += Mathf.Max(0.5f, passing + Slip * Firm) * Mathf.Abs(o.Command); hands += o.Command * o.Command;
                 }
                 float ease = Mathf.Min(1, 0.25f + phase * 6) * Mathf.Min(1, 0.35f + (1 - phase) * 5);
                 phase += h * Mathf.Min(hands > 0 ? pace / hands : 1, 3) * ease / (2 * Reach * Blade);

@@ -781,6 +781,7 @@ public static class CampBuilder
             "berry" => Skin(name, null, new Color(0.03f, 0.042f, 0.12f), 0.3f),
             "cut" => Skin(name, "garlic", new Color(0.8f, 0.74f, 0.6f), 0.4f, cloth: true),
             "linen" => Skin(name, "cloth", new Color(0.62f, 0.55f, 0.43f), 0.1f, cloth: true),
+            "linen_old" => Skin(name, "cloth", new Color(0.34f, 0.33f, 0.29f), 0.1f, cloth: true), // the strip sewn to the pouch's cloth
             "broth" => Skin(name, null, white, 0.9f, heat: "_BROTH"),
             "bilberry" => Plant(name, "bilberry_d.png", "bilberry_n.jpg", new Color(0.5f, 0.52f, 0.36f)),
             "garlic" => Plant(name, "garlic_d.jpg", "garlic_n.jpg", new Color(0.72f, 0.72f, 0.55f)),

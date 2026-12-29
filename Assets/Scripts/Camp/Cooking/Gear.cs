@@ -5,7 +5,7 @@ using System.Linq;
 /// The traveller's own gear made better by hand at the fire, a step at a time, from what fishing and the land give. A step once made stays; none makes a fish weaker, bite sooner or easier to strike.
 public static class Gear
 {
-    public enum Thing { Line, Reel, Lantern, Float }
+    public enum Thing { Line, Reel, Lantern, Float, Oar, Cloth }
 
     public readonly struct Step
     {
@@ -28,13 +28,15 @@ public static class Gear
         new(Thing.Lantern, "등불 유리를 재로 닦기", "그을음이 닦였다. 등불이 더 밝다", "밤낚시를 해 보면 등불이 아쉬울 것이다", all => all.Exists(c => Openings.Night(c.hours)), Food.Twigs, Food.Twigs),
         new(Thing.Lantern, "등불 유리를 털로 윤내기", "유리가 없는 듯 맑다. 등불이 훨씬 밝다", "밤에 몇 번 더 낚아 보면 안다", all => all.Count(c => Openings.Night(c.hours)) >= 3, Food.Twigs, Food.Twigs, Food.Hair),
         new(Thing.Float, "깃대로 찌 만들기", "깃대로 찌를 만들었다. 가늘고 가벼운 찌다", "입이 작은 물고기를 만나 보면 안다", all => all.Exists(c => c.kind is "피라미" or "빙어" or "붕어"), Food.Feather, Food.Feather, Food.Hair),
+        new(Thing.Oar, "노에 감을 가죽끈에 기름 먹이기", "가죽끈이 부드러워졌다. 노 손잡이에 감아 두면 손이 미끄러지지 않아 배가 더 빨리 나간다", "배를 저어 호수 한가운데서 낚아 보면 손잡이가 아쉬울 것이다", all => all.Exists(c => c.where == "호수 한가운데"), Food.Hair, Food.Scrap),
+        new(Thing.Cloth, "주머니에 천 한 폭 잇기", "털실로 천을 이어 붙였다. 주머니에 네 개를 더 담는다", "열 마리쯤 낚고 나면 주머니가 좁을 것이다", all => all.Count >= 10, Food.Hair, Food.Hair, Food.Feather),
     };
 
-    static int[] levels = new int[4];
+    static int[] levels = new int[Enum.GetValues(typeof(Thing)).Length];
     public static event Action Changed;
 
     [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Forget() => (levels, Changed) = (new int[4], null);
+    static void Forget() => (levels, Changed) = (new int[levels.Length], null);
 
     public static List<int> Kept() => levels.ToList();
     public static void Restore(List<int> list)
@@ -67,6 +69,11 @@ public static class Gear
     /// Times the lantern's strength. The nearby ground stays as bright and the ring of light grows with the cube root, 14 and 26 in a hundred wider (Lantern.Slope):
     /// merely brighter, the eye took it back at once and nothing was seen of it.
     public static float Light => 1 + 0.5f * Level(Thing.Lantern);
+
+    /// Times the slip of the blades in a stroke (HullSim.Firm): hands that do not slide pull harder, and the boat goes about 6 in a hundred faster.
+    public static float Row => 1 + 0.07f * Level(Thing.Oar);
+    /// How many things the pouch's cloth holds.
+    public static int Room => 12 + 4 * Level(Thing.Cloth);
 
     static string Where(Food food) => food switch { Food.Scrap => "챙긴 물고기에서 생선 조각", Food.Feather => "물가에서 새 깃털", Food.Hair => "숲의 낮은 가지에서 사슴 털", _ => "숲에서 마른 잔가지" };
 

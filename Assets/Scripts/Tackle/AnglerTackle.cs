@@ -23,7 +23,8 @@ public partial class Angler
     {
         if (!rest) return;
         bool on = Way == Tackle.Float && Sim.Ledger && rod.gameObject.activeSelf;
-        rest.gameObject.SetActive(on && layBlend > 0);
+        rest.gameObject.SetActive(on && layBlend > 0 && !own);
+        on |= layBlend > 0;
         // After dark the float rod's tip wears the bead too, as night anglers dab theirs with luminous paint: laid on dark stones its pale tip
         // was lost at 22:30 when the float was out of view.
         on |= Way == Tackle.Float && rod.gameObject.activeSelf && Mathf.InverseLerp(4.3f, 6.5f, Day.Hour) * Mathf.InverseLerp(20.8f, 18.8f, Day.Hour) < 0.3f;
@@ -38,6 +39,9 @@ public partial class Angler
     }
 
     bool laid;
+    Rests rests;
+    Transform own; // the rest of the angler's own making that the rod lies in
+    float offered; // seconds it has been offered with the float: longer, the words would lie under it for as long as one fishes; the key still does it
     float layBlend, wander;
     Vector3 layButt, layFork;
     Quaternion layTurn;
@@ -49,17 +53,24 @@ public partial class Angler
     public float Lowered => layBlend;
     /// 0 to 1: the hand on its way down to the rod on the rest, to take it up; 0 at all other times.
     public float Picking => laid || !Laid ? 0 : Mathf.InverseLerp(1, 0.5f, layBlend);
-    bool CanLay => Way == Tackle.Float && Sim.Ledger && splashed && deep && !Sim.LineBroken && Sim.Fish is FishState.None or FishState.Approaching or FishState.Nibbling
+    bool CanLay => Way == Tackle.Float && splashed && deep && !Sim.LineBroken && Sim.Fish is FishState.None or FishState.Approaching or FishState.Nibbling
         && !Kneeling && !Changing && rod.gameObject.activeSelf && !Rower.Under;
 
-    /// F (a face button on a pad) lays the waiting ledger rod down; the strike, reeling, F beside it or coming back to it takes it up again.
+    /// F (a face button on a pad) lays the waiting rod down, the ledger's in any stick, the float's in a rest of one's own; the strike, reeling, F beside it or coming back to it takes it up again.
     void Laying(float dt, bool pressed)
     {
         if (!pouch) pouch = GetComponent<Pouch>();
+        if (!rests) rests = GetComponent<Rests>();
+        if (!splashed) offered = 0;
+        if (!laid && layBlend == 0 && own) rests.Used = own = null;
         if (!laid && CanLay)
         {
-            Hint.Offer("F  낚싯대 내려놓기");
-            if (Controls.Pressed(Key.F) && !(pouch && pouch.Open)) Lay(); // with the cloth open F throws a handful (Pouch)
+            bool far = false, stands = rests && rests.Near(transform.position, LayWay(), out far), carried = rests && rests.Carried > 0, can = Sim.Ledger || stands || carried;
+            bool looked = rests && rests.Looked;
+            if (looked) rests.Looked = false;
+            if ((can || far) && (Sim.Ledger || looked || (offered += dt) < 10))
+                Hint.Offer(looked ? stands ? "F  받침에 낚싯대 걸치기        E  받침 뽑기" : "E  받침 뽑기" : stands ? "F  받침에 낚싯대 걸치기" : carried ? "F  받침 꽂고 낚싯대 걸치기" : can ? "F  낚싯대 내려놓기" : "꽂아 둔 받침 곁으로 가면 낚싯대를 걸칠 수 있습니다");
+            if (can && Controls.Pressed(Key.F) && !(pouch && pouch.Open)) Lay(); // with the cloth open F throws a handful (Pouch)
         }
         else if (laid)
         {
@@ -73,24 +84,40 @@ public partial class Angler
         layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 1.4f : Laid ? 0.3f : 0.6f)); // up: 0.15 s for the hand to reach it, 0.3 s to lift it
     }
 
+    /// Laid a little across, to the right hand side and pointing out: from where the angler stands it is seen along its length, not end on.
+    Vector3 LayWay()
+    {
+        var way = Flat(Sim.FloatPosition - transform.position);
+        return Quaternion.Euler(0, -25, 0) * (way.sqrMagnitude > 0.01f ? way.normalized : Flat(transform.forward).normalized);
+    }
+
     void Lay()
     {
-        var feet = transform.position;
-        var way = Flat(Sim.FloatPosition - feet);
-        way = way.sqrMagnitude > 0.01f ? way.normalized : Flat(transform.forward).normalized;
-        // Laid a little across, to the right hand side and pointing out: from where the angler stands it is seen along its length, not end on.
-        var aside = Quaternion.Euler(0, 90, 0) * way;
-        way = Quaternion.Euler(0, -25, 0) * way;
-        feet += aside * 0.35f;
+        var way = LayWay();
+        var feet = transform.position + Quaternion.Euler(0, 115, 0) * way * 0.35f;
         // The butt on the bank a step before the angler, where the hand that sets it down is seen, the rest at the water's edge. Over a steep bank all of it stays beside the feet.
         float ahead = GroundAt(feet) - GroundAt(feet + way * 1.55f) > 0.9f ? -0.35f : 0.65f;
         layButt = feet + way * ahead;
         layButt.y = GroundAt(layButt) + 0.15f; // the hand's place on it: reel and butt lie on the stones
         layFork = feet + way * (ahead + 0.9f);
         layFork.y = Mathf.Max(GroundAt(layFork), layButt.y - 0.1f) + 0.45f; // a short rest, knee high
+        own = rests ? rests.Near(transform.position, way, out _) : null;
+        if (own)
+        {
+            layFork = own.position + Vector3.up * 0.008f;
+            layButt = layFork - way * Rests.Behind;
+            layButt.y = GroundAt(layButt) + 0.15f;
+        }
+        else if (rests && rests.Carried > 0)
+        {
+            layFork.y = Mathf.Min(layFork.y, GroundAt(layFork) + Rests.Tall);
+            own = rests.Plant(layFork + Vector3.down * 0.008f, Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg);
+        }
+        if (own) rests.Used = own;
         layTurn = Quaternion.LookRotation(layFork - layButt, Vector3.up);
         (laid, wander) = (true, 0);
-        Hint.Once("laid", "한 걸음 앞에 낚싯대를 걸쳐 두었다. 멀리 가지 말고, 대 끝의 방울이 세게 울리면 왼쪽 버튼으로 챕니다");
+        if (!Sim.Ledger) Hint.Once("laid float", "받침에 낚싯대를 걸쳐 두었다. 이제 두 손이 비었습니다. 찌가 쑥 잠기고 대 끝의 방울이 울리면 왼쪽 버튼으로 챕니다");
+        else Hint.Once("laid", "한 걸음 앞에 낚싯대를 걸쳐 두었다. 멀리 가지 말고, 대 끝의 방울이 세게 울리면 왼쪽 버튼으로 챕니다");
         Did?.Invoke(TackleSound.Change, tip);
     }
     /// How much sooner a ledgered bait is found: by night the bottom feeders go round the bed, by day less comes along it.

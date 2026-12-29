@@ -43,8 +43,10 @@ public class Making : Chore
         var look = new GameObject("Look").transform;
         look.SetParent(thing, false);
         hung = what.thing == Gear.Thing.Lantern;
+        bool twig = what.thing == Gear.Thing.Rest;
+        if (twig) Twig(look);
         if (hung) lantern.Aside(true);
-        var size = Copy(what.thing switch
+        var size = twig ? new Bounds(new Vector3(0, -Held, 0), new Vector3(0.022f, 0.022f, 0.022f)) : Copy(what.thing switch
         {
             Gear.Thing.Lantern => lantern.lantern, Gear.Thing.Float => angler.FloatLook, Gear.Thing.Oar => pouch.strap, Gear.Thing.Cloth => pouch.folded, _ => angler.SpoolLook,
         }, look);
@@ -66,6 +68,7 @@ public class Making : Chore
         onThing = HandHold.Pinch(thing, Vector3.zero, Vector3.forward, Inside * HandHold.ThumbSide(-1));
         fingers = new GameObject("Stuff in the fingers").transform;
         if (hung) Rag();
+        else if (twig) { strip.SetParent(fingers, false); strip.localRotation = Inside * Quaternion.Euler(0, 125, 0); } // its flat side to the eye, its far end to the stem
         else
         {
             var stuff = Instantiate(pouch.shapes[(int)step.needs[^1]], fingers).transform;
@@ -111,6 +114,46 @@ public class Making : Chore
     }
     Material ashen;
 
+    // --- the rod rest: a forked twig peeled from its tips down
+    const float Tips = 0.09f, Low = -0.15f, Held = 0.26f, Tall = 0.056f; // m from its crotch: where the peeling begins and ends, and how far below it the left hand has it; m from the fingers to where the strip still hangs on
+    Transform strip;
+    GameObject bark;
+    Mesh peeled;
+    Vector3[] barkAt;
+    int[] barkSides;
+    readonly List<int> left = new();
+    float cut;
+
+    /// The bark still on is what lies below here, its edge torn.
+    void Peel(float from)
+    {
+        if (Mathf.Abs(from - cut) < 0.002f) return;
+        cut = from;
+        left.Clear();
+        for (int i = 0; i < barkSides.Length; i += 3)
+        {
+            var v = barkAt[barkSides[i]];
+            float round = Mathf.Atan2(v.z, v.x);
+            if (v.y < cut + 0.011f * Mathf.Sin(round * 2 + 90 * cut) + 0.005f * Mathf.Sin(round * 5)) for (int k = 0; k < 3; k++) left.Add(barkSides[i + k]);
+        }
+        peeled.SetTriangles(left, 0);
+    }
+
+    void Twig(Transform look)
+    {
+        var rests = GetComponent<Rests>();
+        Copy(rests.fork.transform, look);
+        bark = Instantiate(rests.bark, look);
+        var skin = bark.GetComponentInChildren<MeshFilter>();
+        var upright = look.worldToLocalMatrix * skin.transform.localToWorldMatrix;
+        (barkAt, barkSides, cut) = (System.Array.ConvertAll(skin.sharedMesh.vertices, v => upright.MultiplyPoint3x4(v)), skin.sharedMesh.triangles, 1);
+        skin.sharedMesh = peeled = Instantiate(skin.sharedMesh);
+        peeled.subMeshCount = 1;
+        strip = new GameObject("Strip of bark").transform;
+        Instantiate(rests.strip, strip);
+        peeled.SetTriangles(barkSides, 0);
+    }
+
     /// Only what is seen of it, in its own size and upright; returns how large it is.
     Bounds Copy(Transform of, Transform into)
     {
@@ -153,8 +196,8 @@ public class Making : Chore
         t += dt;
         if (press.pouch) { End(); return; }
         // Turned a little after each stroke, so that it is rubbed all round.
-        grip.Hold(dt, hung ? new Vector3(-0.06f, 0.15f, 0.48f) : new Vector3(-0.05f, -0.035f, 0.36f), hung ? grip.Plumb() * Upright : Upright);
-        if (t >= Long && !done) { done = true; Gear.Made(step.thing); foreach (var (from, to) in copies) (to.GetComponent<MeshFilter>().sharedMesh, to.sharedMaterials) = (from.GetComponent<MeshFilter>().sharedMesh, from.sharedMaterials); Hint.Say(step.done); Ended?.Invoke(); }
+        grip.Hold(dt, hung ? new Vector3(-0.06f, 0.15f, 0.48f) : strip ? new Vector3(-0.05f, -0.19f, 0.48f) : new Vector3(-0.05f, -0.035f, 0.36f), hung ? grip.Plumb() * Upright : Upright);
+        if (t >= Long && !done) { done = true; Gear.Made(step.thing); foreach (var (from, to) in copies) (to.GetComponent<MeshFilter>().sharedMesh, to.sharedMaterials) = (from.GetComponent<MeshFilter>().sharedMesh, from.sharedMaterials); Hint.Say(step.done); Ended?.Invoke(); if (bark) bark.SetActive(false); }
         int n = (int)(Mathf.Min(t, Long - 0.01f) / Stroke);
         if (!done && n != strokes) { strokes = n; Stroked?.Invoke(hung); }
         float f = Mathf.Min(t, Long - 0.01f) / Stroke - n, down = Ease(0.1f, 0.6f, f), off = Mathf.Sin(Mathf.PI * Ease(0.6f, 1, f)); // down along it, then back up clear of it
@@ -164,6 +207,14 @@ public class Making : Chore
         float along = Mathf.Lerp(1, -1, f < 0.6f ? down : 1 - Ease(0.6f, 1, f)) * Mathf.Max(0.008f, hung ? 0.02f : Mathf.Min(high * 0.6f, 0.035f));
         // Over the front of the glass, clear of the side tubes; or along the near side of the spool, clear of the waves of a cloth.
         fingers.SetPositionAndRotation(middle + view * (hung ? new Vector3(0.04f + 0.02f * side, along + 0.025f, -0.06f - 0.02f * off) : new Vector3(reach + 0.008f + 0.02f * off, along, (step.thing == Gear.Thing.Cloth ? -0.75f : -0.3f) * reach + side * 0.01f)), thing.rotation);
+        if (strip)
+        {
+            // Drawn down and a little away, a strip at a time, each beginning where the last one tore off.
+            float at = Mathf.Lerp(Tips, Low, (n + down) / 9), much = f < 0.6f ? Mathf.Lerp(0.35f, 1, down) : 1;
+            if (!done) Peel(at);
+            strip.localScale = new Vector3(1, much, 1);
+            fingers.SetPositionAndRotation(middle + view * new Vector3(0.016f + 0.03f * off, at + Held - Tall * much - 0.02f * off, -0.012f - 0.02f * off), thing.rotation);
+        }
         camper.Held[0] = onThing;
         fingers.gameObject.SetActive(!done);
         if (!done) camper.Held[1] = onStuff;
@@ -176,6 +227,7 @@ public class Making : Chore
         if (hung) GetComponent<Lantern>().Aside(false);
         Pot.Discard(thing.gameObject);
         Pot.Discard(fingers.gameObject);
+        if (peeled) Pot.Discard(peeled);
         if (!done) foreach (var f in step.needs) pouch.Put(f);
     }
 }

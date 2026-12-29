@@ -199,7 +199,7 @@ public class Notebook : MonoBehaviour
         var paper = GetComponent<LastPage>();
         var pouch = GetComponent<Pouch>();
         int Have(Food f) => pouch ? pouch.Count(f) : 0;
-        var names = new[] { "줄", "릴", "등불", "찌", "노", "주머니" };
+        var names = new[] { "줄", "릴", "등불", "찌", "노", "주머니", "낚싯대 받침" };
         for (int i = 0; i < names.Length; i++) Entry(paper, sheets, i, names[i], Gear.Line((Gear.Thing)i, Have, Angler.Catches));
     }
 

@@ -98,6 +98,7 @@ public class Fish : MonoBehaviour
             spine[k] = t;
             rest[k] = t.localRotation;
             (upright[k], across[k]) = (t.parent.InverseTransformDirection(transform.up), t.parent.InverseTransformDirection(transform.right));
+            if (k == (scales < 0.02f ? 7 : 8)) { var up = t.InverseTransformDirection(transform.up); fanned = new(Mathf.Abs(up.x), Mathf.Abs(up.y), Mathf.Abs(up.z)); }
         }
         gills = GetComponentsInChildren<Transform>().Where(t => t.name is "gill_l" or "gill_r").ToArray();
         gillRest = gills.Select(g => g.localRotation).ToArray();
@@ -267,7 +268,7 @@ public class Fish : MonoBehaviour
             for (int i = 0; i < skins.Length; i++) if (!thin[i]) skins[i].SetTexture("_BaseColorMap", bright ? dress : plain[i]);
         }
         (Life, hanging, moved, Tired, leaveLeft, Current, Rounded) = (1, false, false, 0, 0, Vector3.zero, 0);
-        (applied, spinning, rolled, bank, turn, taking) = (0, 0, 0, 0, 0, 0); // the body may have been another fish a moment ago
+        (applied, spinning, rolled, bank, turn, taking, sweep) = (0, 0, 0, 0, 0, 0, default); // the body may have been another fish a moment ago
         transform.rotation = Quaternion.LookRotation(transform.forward); // and lost in the middle of a roll
         Wet(1);
     }
@@ -561,6 +562,7 @@ public class Fish : MonoBehaviour
         // The paired fins stand out and row while it holds in the water, fold when it darts, and lie against the body in the air.
         (cup, Cupped) = (Mathf.MoveTowards(cup, Cupped, 5 * dt), 0);
         (sag, Sag) = (Mathf.MoveTowards(sag, Sag, 25 * dt), 0);
+        (sweep, Swept) = (Vector3.Lerp(sweep, Swept, 1 - Mathf.Exp(-8 * dt)), default);
         (comb, Combed) = (Mathf.MoveTowards(comb, Combed, 5 * dt), 0);
         if (crest) crest.localPosition = crestRest + crestLaid * comb;
         for (int i = 0; i < paddles.Length; i++)
@@ -578,7 +580,10 @@ public class Fish : MonoBehaviour
     public float Sag { get; set; }
     /// Set each frame, 0 to 1, by the hand that closes over its back: the dorsal fin lies down under it, or the fingers stood through it.
     public float Combed { get; set; }
+    /// Set each frame by the hand round its tail: the soft tail fin gives way to the wrist over it, degrees to the right of the fish and down, and how far its rays fold together, 0 to 1.
+    public Vector3 Swept { get; set; }
     float cup, sag, comb;
+    Vector3 sweep, fanned; // fanned: the way its fan opens, in the last bone's own space
 
     /// 0 to 1 as it turns fast and throws its flank to the light: what one sees of a fighting fish in glare.
     public float Flash => Mathf.Clamp01(Mathf.Max((Mathf.Abs(turn) - 60) / 180, Mathf.Abs(Mathf.Sin((spinning + rolled) * Mathf.Deg2Rad)) * 0.8f));
@@ -586,8 +591,14 @@ public class Fish : MonoBehaviour
     readonly Matrix4x4[] straight = new Matrix4x4[Bones], into = new Matrix4x4[Bones]; // from each bone's space, and now from the world, into the body as it was modelled
     readonly float[] from = new float[Bones + 1]; // where along it each bone begins
 
-    /// Before the hands ask Off: as it lies and bends now.
-    public void Felt() { Bind(); for (int k = 0; k < Bones; k++) into[k] = straight[k] * spine[k].worldToLocalMatrix; }
+    /// Before the hands ask Off: as it lies and bends now, but for the tail fin, which gives way to the hand and not the hand to it.
+    public void Felt()
+    {
+        Bind();
+        for (int k = 0; k < 7; k++) into[k] = straight[k] * spine[k].worldToLocalMatrix;
+        var last = spine[6].localToWorldMatrix;
+        for (int k = 7; k < Bones; k++) into[k] = straight[k] * (last *= Matrix4x4.TRS(spine[k].localPosition, Bent(k), Vector3.one)).inverse;
+    }
 
     /// The root of its tail fin in its own space, metres: whether it has bent.
     public Vector3 Tip { get { Bind(); return Quaternion.Inverse(transform.rotation) * (spine[Bones - 1].position - transform.position); } }
@@ -661,7 +672,8 @@ public class Fish : MonoBehaviour
             gape += gapeSpeed * h;
         }
         (look, lookTo) = (Mathf.MoveTowards(look, lookTo, 25 * dt), 0);
-        for (int k = 0; k < Bones; k++) spine[k].localRotation = Quaternion.AngleAxis(k is > 2 and < 8 ? -sag / 5 : 0, across[k]) * Quaternion.AngleAxis(Mathf.Clamp(bend[k], -24, 24) - (k == 0 ? look : 0), upright[k]) * rest[k];
+        for (int k = 0; k < Bones; k++) spine[k].localRotation = k < 7 ? Bent(k) : Quaternion.AngleAxis(-Gives(k) * sweep.y, across[k]) * Quaternion.AngleAxis(Gives(k) * sweep.x, upright[k]) * Bent(k);
+        spine[scales < 0.02f ? 7 : 8].localScale = Vector3.one - fanned * sweep.z;
         head.localPosition = headAt;
         head.localRotation = Quaternion.AngleAxis(nod, headUp) * headRest;
         if (look != 0) // the spine hangs from the skull: the body stays in the hands, only the head turns
@@ -673,6 +685,11 @@ public class Fish : MonoBehaviour
         jaw.localRotation = Quaternion.AngleAxis(Mathf.Max(0, gape), jawSide) * jawRest;
         foreach (var b in barbels) Sway(b, Mathf.Min(dt, 0.1f));
     }
+
+    Quaternion Bent(int k) => Quaternion.AngleAxis(k is > 2 and < 8 ? -sag / 5 : 0, across[k]) * Quaternion.AngleAxis(Mathf.Clamp(bend[k], -24, 24) - (k == 0 ? look : 0), upright[k]) * rest[k];
+
+    /// The last two bones, by which of them the fin's root lies at: a crucian's scales end a bone sooner than a trout's.
+    float Gives(int k) => k == 7 == scales < 0.02f ? 1 : 0.3f;
 
     void Sway(Barbel b, float dt)
     {

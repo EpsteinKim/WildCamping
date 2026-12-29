@@ -588,6 +588,53 @@ public static partial class HandsCheck
         });
     }
 
+    /// `TailFin`: the hand round the tail from the eye, close and from across, and how much of the tail fin runs through hand and forearm (FIN: points of the fin inside, of how many, deepest mm). `TailFinMore`: five more kinds.
+    static void TailFin() => TailFins("one", ("무지개송어", 1.2f), ("곤들매기", 1), ("붕어", 0.9f));
+    static void TailFinMore() => TailFins("two", ("쏘가리", 1.5f), ("열목어", 2), ("산천어", 0.6f), (Species.Catfish, 2), ("잉어", 2.8f));
+    static void TailFins(string name, params (string kind, float kg)[] fishes)
+    {
+        (Wide, High, Columns) = (640, 480, 3);
+        Run(() =>
+        {
+            Step(2);
+            foreach (var (kind, kg) in fishes)
+            {
+                Land(kind, kg); Step(3.4f);
+                string all = "";
+                for (int i = 0; i < 16; i++) { Step(0.4f); all += $" {Pierced()};"; }
+                Debug.Log($"FIN {kind}, every 0.4 s:{all}");
+                Seen(Eyes); Near(angler.Stem.position, null, 24); Near(angler.Stem.position, new Vector3(0.3f, 0.1f, 0.25f));
+            }
+            Sheet($"tail-fin-{name}");
+        });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
+    static string Pierced()
+    {
+        var fish = angler.Caught.GetComponent<Fish>();
+        var root = fish.GetComponentsInChildren<Transform>().First(t => t.name == "tail_2");
+        var skin = Of<Arm[]>(hands, "arms")[1].GetComponentsInChildren<SkinnedMeshRenderer>().First(r => r.name == "skin");
+        var hand = new Mesh(); skin.BakeMesh(hand, true);
+        var (v, n) = (hand.vertices.Select(skin.transform.TransformPoint).ToArray(), hand.normals.Select(d => skin.transform.TransformDirection(d).normalized).ToArray());
+        var near = fish.GetComponentsInChildren<SkinnedMeshRenderer>().OrderBy(r => r.name).First();
+        var body = new Mesh(); near.BakeMesh(body, true);
+        int bone = Array.IndexOf(near.bones, root), all = 0, inside = 0; float deepest = 0;
+        var (at, by) = (body.vertices, near.sharedMesh.boneWeights);
+        for (int i = 0; i < at.Length; i++)
+        {
+            if (by[i].boneIndex0 != bone || by[i].weight0 < 0.8f) continue;
+            all++;
+            var p = near.transform.TransformPoint(at[i]);
+            float least = 0.0016f; int k = -1; // 4 cm
+            for (int j = 0; j < v.Length; j++) if ((v[j] - p).sqrMagnitude is var off && off < least) (least, k) = (off, j);
+            if (k < 0 || Vector3.Dot(p - v[k], n[k]) > -0.001f) continue;
+            inside++; deepest = Mathf.Max(deepest, Mathf.Sqrt(least));
+        }
+        Object.DestroyImmediate(hand); Object.DestroyImmediate(body);
+        return $"{inside}/{all} {deepest * 1000:0.0}";
+    }
+
     static string Touching()
     {
         var fish = angler.Caught.GetComponent<Fish>();

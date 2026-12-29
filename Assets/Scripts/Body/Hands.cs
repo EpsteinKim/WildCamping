@@ -410,6 +410,8 @@ public class Hands : MonoBehaviour
             float edge = new Vector2(Vector3.Dot(reaches, up) * (size.z - size.y) / 2, Vector3.Dot(reaches, stem.rotation * Vector3.right) * size.x).magnitude;
             fist.Wrist += reaches * ((Vector3.Dot(stem.position + up * ((size.z + size.y) / 2) - fist.Wrist, reaches) + edge - Fold) * angler.OutOfNet);
             LayOn(tailHold, fist, side, fish);
+            // The wrist lies over the root of the tail fin, which gives way under it, to the near side and down, its rays together: stiff, a third of it came out through the back of the hand (`TailFin`). No further ahead can the hand go for it: 15 mm changed nothing.
+            fish.Swept = new Vector3(50, 50, 0.45f) * (t * angler.OutOfNet * (1 - angler.Opened));
             // Where the anal fin hangs the fingers stay behind it: closed all the way they came through it.
             // Where it runs on past the hand, a catfish's, the body above it is a thin wedge, and a tip came out of its near side: there they stay on the far one.
             float low = fish.Skirted(stem.position - along * 0.06f) ? 0 : size.y;

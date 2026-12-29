@@ -119,6 +119,13 @@ public static partial class WalkCheck
         if (UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(plume).GetComponentsInChildren<MeshFilter>() is not { Length: 1 } made || !made[0].sharedMesh) { TackleBuilder.Feather(); UnityEditor.AssetDatabase.SaveAssets(); UnityEditor.AssetDatabase.ImportAsset(plume, UnityEditor.ImportAssetOptions.ForceUpdate); }
         pouch.shapes = pouch.shapes.Select((shape, i) => i == (int)Food.Feather ? UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(plume) : shape).ToArray();
         if (!player.GetComponent<Rests>()) CampLifeBuilder.Forks(player.gameObject);
+        if (!player.GetComponent<Drying>())
+        {
+            (CampBuilder.camp, CampBuilder.land) = (GameObject.Find("Camp").transform, camper.ground); CampBuilder.hearth = CampBuilder.camp.position;
+            // As in a new world: first the rack, then the rods where there is room.
+            var rest = CampBuilder.camp.Find("Rod rest"); rest.gameObject.SetActive(false); RackBuilder.Add(player.gameObject, camper.ground); TackleBuilder.PlaceRest(rest, CampBuilder.camp, camper.ground); rest.gameObject.SetActive(true);
+            Debug.Log($"WALK rods {rest.position - CampBuilder.camp.position} from the fire"); pouch.shapes = pouch.shapes.Take((int)Food.Dried).Append(RackBuilder.Dried(angler)).ToArray();
+        }
         if (pouch.wide) return;
         Transform Of(string name) { var t = ((GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(CampBuilder.Model(name, false))).transform; t.gameObject.SetActive(false); return t; }
         (pouch.wide, pouch.folded, pouch.strap) = (Of("cloth_wide"), Of("cloth_folded"), BoatBuilder.Strap(null));
@@ -233,6 +240,51 @@ public static partial class WalkCheck
         if (Until(() => angler.Sim.Fish == FishState.Nibbling, 60)) { float low = 0; for (int i = 0; i < 60 && angler.Sim.Fish == FishState.Nibbling; i++) { Play(Dt * 0.5f); low = Mathf.Min(low, angler.Sim.Line[0].y - tip.y); } Debug.Log($"WALK knocks draw the tip {low * 100:0.0} cm"); }
         Until(() => angler.Sim.Fish != FishState.Nibbling, 60);
         for (int i = 0; i < 9; i++) { Debug.Log($"WALK take {i / 10f:0.0} s: tip {(angler.Sim.Line[0].y - tip.y) * 100:0.0} cm, {angler.Sim.Fish}"); Shot($"take-{i}"); Play(0.1f); }
+        Close();
+    }
+
+    /// Small fish tied to the pole by the fire: the hands at it as a strip, fresh and a day old from close by, seen from the seat, saved and taken up again, taken down and eaten in the boat's place by the lake. Tools/unity.sh WalkCheck.Dry "WALKED"
+    public static void Dry()
+    {
+        Ready(10, 2);
+        var (pouch, dry) = (player.GetComponent<Pouch>(), player.GetComponent<Drying>());
+        Call(pouch, "Awake"); var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake"); dry.Begin(camper);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        double now = 48 + 10; Save.Clock = () => now; Flavour.Tasted.Add("무지개송어"); // the third day
+        string Offers() => camper.GetType().GetMethod("Looked", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(camper, null) is CampSpot at ? $"[{at.kind}] {dry.Offer(at)}" : "looks at nothing";
+        var (rack, fire) = (dry.rack, camper.fire.transform.position);
+        Debug.Log($"WALK rack {rack.position - fire} from the fire; near it: {string.Join(", ", Physics.OverlapBox(rack.position + Vector3.up, new Vector3(1.1f, 0.75f, 0.6f), rack.rotation).Select(c => c.name).Distinct())}");
+        var kinds = new[] { ("무지개송어", 0.35f), ("붕어", 0.5f), ("산천어", 0.2f) };
+        void Before(float x) { var at = rack.TransformPoint(x, 0, 0.75f); Stand(at, rack.position); Look(rack.TransformPoint(x, 1.2f, 0)); Play(0.6f); }
+        Before(0); Debug.Log($"WALK empty: {Offers()}");
+        camper.GiveFish(3, "무지개송어"); Play(0.3f); Debug.Log($"WALK only a big one: {Offers()}"); camper.TakeFish();
+        foreach (var (kind, kg) in kinds) camper.GiveFish(kg, kind);
+        (W, H) = (1280, 960);
+        for (int i = 0; i < 3; i++)
+        {
+            Before((i == 0 ? 0 : i == 1 ? -1 : 1) * Drying.Apart * 0.6f); Debug.Log($"WALK offers: {Offers()}; {camper.FishInBag} in the bag");
+            dry.Use(rack.GetComponent<CampSpot>());
+            for (float t = 0; t < 6.4f; t += 0.1f) { Play(0.1f); if (i == 0 && Mathf.RoundToInt(t * 10) is 27 or 50) Shot($"hang-{Mathf.RoundToInt(t * 10):00}"); }
+            Debug.Log($"WALK hung {dry.Hanging.Count()}: {line}");
+        }
+        (W, H) = (2560, 1440);
+        Before(0); Shot("fresh");
+        var rain = Weather.Now; Weather.Now.Rain = 0.8f; Play(0.2f); Debug.Log($"WALK in rain: {Offers()}"); Weather.Now = rain;
+        now += 12; Play(0.6f); Debug.Log($"WALK after 12 h: {Offers()}");
+        // Saved with three on it, and taken up again half a day later.
+        Save.Folder = Path.GetFullPath(folder) + "/save"; Directory.CreateDirectory(Save.Folder);
+        string Told() => string.Join(", ", dry.Hanging.OrderBy(h => h.slot).Select(h => $"{h.kind} {h.kg} at {h.slot} {h.back} {h.from:0.00}"));
+        Call(dry, "Start"); Save.Restart(); dry.Restore(new() { new() { kind = "무지개송어", kg = 0.35f, slot = 1, from = 58 }, new() { kind = "붕어", kg = 0.5f, slot = 0, from = 58 }, new() { kind = "산천어", kg = 0.2f, slot = 2, from = 58 } });
+        string was = Told(); bool wrote = Save.Write(); dry.Restore(null); bool none = !dry.Hanging.Any(), read = Save.Continue(); Save.Close();
+        Debug.Log($"WALK saved {wrote}, emptied {none}, read {read}: {(was == Told() ? "the same" : "NOT THE SAME " + was + " / " + Told())}");
+        now = 48 + 10 + 40; Play(1.5f); Debug.Log($"WALK two days on: {Offers()} / {line}");
+        Before(0); var stood = cam.transform.localPosition;
+        var by = rack.TransformPoint(0, 0, 0.62f); cam.transform.position += (rack.TransformPoint(0, 1.15f, 0) - cam.transform.position) * 0.35f; int guided = Settings.Now.guide; Settings.Now.guide = 0; Shot("close"); cam.transform.position = rack.TransformPoint(-0.42f, 1.32f, 0.3f); cam.transform.LookAt(rack.TransformPoint(0.02f, 1.27f, 0.02f)); Shot("side"); Settings.Now.guide = guided;
+        var seat = GameObject.Find("camp_seat").transform; Stand(seat.position + (fire - seat.position).normalized * 0.4f, rack.position); Look((rack.position + fire) / 2 + Vector3.up * 1.3f); Play(0.5f); cam.transform.position += Vector3.down * 0.75f; Shot("seat"); Look(rack.position + Vector3.up * 1.3f); Play(0.5f); Shot("turned"); cam.transform.localPosition = stood;
+        Before(0); dry.Use(rack.GetComponent<CampSpot>()); Play(2.6f); Debug.Log($"WALK taken: {line}; {pouch.Count(Food.Dried)} in the pouch, {dry.Hanging.Count()} hang");
+        Shore(); typeof(Pouch).GetField("open", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(pouch, false);
+        pouch.Tick(0.02f, new Chore.Press { pouch = true }); Play(1.2f); Shot("pouch"); Debug.Log($"WALK in the pouch: {line}");
+        pouch.Use(null); Play(2.5f); Debug.Log($"WALK eaten: {line}; {pouch.Count(Food.Dried)} left");
         Close();
     }
 

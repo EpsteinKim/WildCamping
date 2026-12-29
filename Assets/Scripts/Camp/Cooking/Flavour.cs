@@ -36,4 +36,14 @@ public static class Flavour
     public static readonly HashSet<string> Tasted = new();
 
     public static void Ate(string kind) { if (For(kind).line != null) Tasted.Add(kind); }
+
+    /// How it eats when it has hung in wind and smoke for a day: like the fish it was, only more so.
+    public static string Dried(string kind)
+    {
+        var of = For(kind);
+        string who = string.IsNullOrEmpty(kind) ? "물고기" : kind;
+        return of.muddy > 0.5f ? $"말린 {who}는 흙내가 빠지고 쫀득하다. 오래 씹을수록 달다"
+            : of.oily >= 0.6f ? $"말린 {who}는 기름이 배어 꾸덕하고 진하다. 연기 냄새가 난다"
+            : $"말린 {who}는 결대로 찢어진다. 담백하고 고소하다";
+    }
 }

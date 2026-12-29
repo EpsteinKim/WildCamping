@@ -24,7 +24,7 @@ public static class TackleBuilder
         (player.GetComponent<Angler>().lureSkin, player.GetComponent<Angler>().lipSkin) = (Lure(false), Lure(true));
         player.GetComponent<Angler>().flySkin = Fly();
         var pouch = player.GetComponent<Pouch>();
-        pouch.shapes = pouch.shapes.Take(4).Concat(new[] { null, Caddis(), Bait("worm", true), Bait("hopper", false), Scrap(), Feather(), Hair() }).ToArray();
+        pouch.shapes = pouch.shapes.Take(4).Concat(new[] { null, Caddis(), Bait("worm", true), Bait("hopper", false), Scrap(), Feather(), Hair(), RackBuilder.Dried(player.GetComponent<Angler>()) }).ToArray();
         var forage = player.GetComponent<Forage>();
         forage.stone = Scaled("Assets/World/rock_3_look.prefab", "stone", 0.3f);
         // The stones of the stream itself, wet and grey; the forest's are yellow with lichen.
@@ -365,13 +365,10 @@ public static class TackleBuilder
 
     // --- the rods at the camp
 
-    static void Rest(GameObject player, Terrain ground)
+    /// Within sight of the fire, where nothing else stands.
+    internal static void PlaceRest(Transform rest, Transform camp, Terrain ground)
     {
-        var camp = GameObject.Find("Camp").transform;
-        if (camp.Find("Rod rest") is { } old) Object.DestroyImmediate(old.gameObject);
-        var rest = New("Rod rest");
         float Ground(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
-        // Within sight of the fire, where nothing else stands.
         Physics.SyncTransforms();
         var places = from away in new[] { 3.4f, 3.9f, 4.4f, 2.9f } from turn in Enumerable.Range(0, 24) select camp.position + Quaternion.Euler(0, turn * 15, 0) * Vector3.right * away;
         var at = places.First(p => Ground(p) > 0.7f && !Physics.CheckBox(new Vector3(p.x, Ground(p) + 1, p.z), new Vector3(1, 0.85f, 1)));
@@ -379,6 +376,15 @@ public static class TackleBuilder
         var look = at - camp.position;
         look.y = 0;
         rest.SetPositionAndRotation(at, Quaternion.LookRotation(look));
+    }
+
+    static void Rest(GameObject player, Terrain ground)
+    {
+        var camp = GameObject.Find("Camp").transform;
+        if (camp.Find("Rod rest") is { } old) Object.DestroyImmediate(old.gameObject);
+        var rest = New("Rod rest");
+        float Ground(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
+        PlaceRest(rest, camp, ground);
         rest.SetParent(camp, true);
 
         var rods = player.AddComponent<Rods>();
@@ -455,7 +461,7 @@ public static class TackleBuilder
         for (int i = 0; i < made.Count; i++) if (i == 0) AssetDatabase.CreateAsset(made[i], meshes); else AssetDatabase.AddObjectToAsset(made[i], meshes);
         made.Clear();
         rods.resting[0].SetActive(false); // in the hand
-        Debug.Log($"ROD REST {at} from the fire {at - camp.position}");
+        Debug.Log($"ROD REST {rest.position} from the fire {rest.position - camp.position}");
     }
     const float Bar = 1.02f;
 

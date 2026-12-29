@@ -286,6 +286,7 @@ public static class CampLifeBuilder
         sounds.cloths = SoundBuilder.Takes("Camp/sit");
         sounds.clicks = SoundBuilder.Takes("Camp/turn");
         Debug.Log($"CAMP LIFE ADDED pillow {sleeper.pillow} crane mirrored {mirrored}, its foot on ground {CampBuilder.OnGround(hearth + way * 1.87f).y - hearth.y:0.000} over the hearth");
+        RackBuilder.Add(player, ground); // last, where nothing else stands
     }
 
     /// Models that lie in a hand, a pot or on another thing and stop nobody.

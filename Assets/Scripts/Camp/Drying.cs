@@ -1,0 +1,332 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+/// The pole by the fire: small fish are tied to it by the tail, a day in wind and smoke dries them, and dried they go into the pouch, to be eaten anywhere without a fire.
+public class Drying : Chore
+{
+    public Transform rack;
+    /// The cord round the tails.
+    public Material cord;
+    /// For each of Species.Models the second and third model of the fish without bones, one long (RackBuilder).
+    public Mesh[] near, far;
+    /// Three pictures for each: skin, fins, relief.
+    public Texture2D[] dried;
+
+    [Serializable] public struct Hung { public float kg; public string kind; public double from; public int slot; public bool back; }
+
+    /// The pole's middle over the ground and half its thickness (make_fishrack.py), and how far apart the fish hang.
+    public const float Bar = 1.36f, Thick = 0.015f, Apart = 0.36f;
+    public const int Slots = 3;
+    const int Round = 18, Loops = 5;
+    const float Rises = 1.1f, Wound = Rises + 4.4f, Tied = Wound + 0.5f, Loose = 1.2f, Away = 2.1f;
+
+    class Body
+    {
+        public Hung hung;
+        public Transform all, grip; // turns about where it is tied; where the hand has it
+        public readonly Mesh[] shapes = new Mesh[2];
+        public readonly (Vector3[] at, Vector3[] normals, Vector2[] uv)[] made = new (Vector3[], Vector3[], Vector2[])[2];
+        public Material[] skins, fresh;
+        public LineRenderer line;
+        public Fish of;
+        public Color tint;
+        public Texture[] dried;
+        public float shown = -1, seed;
+        public bool told;
+        public float dry;
+        public double looked = -9;
+        public Vector3 at; // where it is tied, in the rack's space
+        public Quaternion lies;
+        public Vector2 stem; // half its thickness and half its height there, metres
+        public double done;
+    }
+
+    readonly List<Body> bodies = new();
+    List<string> eaten = new(); // the kinds of the dried ones in the pouch, the next to be eaten first
+    Angler angler;
+    Pouch pouch;
+    CharacterController feet;
+    Body doing;
+    bool taking;
+    float t = -1, steps;
+    Vector3 stride, from;
+    Transform fingers;
+    HandHold onFish, onCord;
+
+    public override bool Busy => t >= 0;
+    public IEnumerable<Hung> Hanging { get { foreach (var b in bodies) if (b != doing || taking) yield return b.hung; } }
+
+    void Awake() => Find();
+    void Find()
+    {
+        (angler, pouch, feet) = (GetComponent<Angler>(), GetComponent<Pouch>(), GetComponent<CharacterController>());
+        Physics.IgnoreCollision(feet, rack.GetComponent<BoxCollider>()); // the room under the pole is there for the eye alone
+    }
+    public override void Begin(Camper owner) { base.Begin(owner); Find(); }
+
+    void Start()
+    {
+        Save.Part("drying fish", () => new List<Hung>(Hanging), Restore);
+        Save.Part("dried kinds", () => eaten, list => eaten = list ?? new());
+    }
+
+    public void Restore(List<Hung> list)
+    {
+        End();
+        foreach (var b in bodies) Drop(b);
+        bodies.Clear();
+        if (list != null) foreach (var h in list) if (h.slot is >= 0 and < Slots && h.kg > 0 && !bodies.Exists(b => b.hung.slot == h.slot)) bodies.Add(Make(h));
+    }
+
+    /// The word on the one that is eaten now.
+    public string Eat()
+    {
+        string kind = eaten.Count > 0 ? eaten[0] : "";
+        if (eaten.Count > 0) eaten.RemoveAt(0);
+        return Flavour.Dried(kind);
+    }
+
+    int Free { get { for (int s = 0; s < Slots; s++) { int i = s == 0 ? 1 : s == 1 ? 0 : 2; if (!bodies.Exists(b => b.hung.slot == i)) return i; } return -1; } } // the middle first
+    Body Ready { get { foreach (var b in bodies) if (Save.Clock() >= b.done) return b; return null; } }
+
+    public override string Offer(CampSpot spot)
+    {
+        if (Busy) return taking ? "" : t < Wound ? "꼬리를 끈으로 묶는 중" : "";
+        if (!Is(spot, CampSpot.Kind.Dry) || camper.Seated) return "";
+        if (Ready != null) return pouch.Full ? "말린 생선이 다 됐습니다. 주머니가 가득 차 걷을 수 없습니다" : "E  다 마른 생선 걷기";
+        bool fish = camper.RawFish(DryFish.Most) != null;
+        string hang = fish && Free >= 0 ? bodies.Count == 0 ? "E  물고기 걸어 말리기" : "   E  한 마리 더 걸기" : "";
+        if (bodies.Count > 0) return (Wildlife.Raining ? "비가 그쳐야 마릅니다" : When(Next)) + hang;
+        return hang != "" ? hang : camper.FishInBag > 0 ? "큰 물고기는 하루에 마르지 않습니다. 작은 물고기를 챙겨 오면 말릴 수 있습니다" : "작은 물고기를 챙겨 오면 여기에 걸어 말릴 수 있습니다";
+    }
+
+    double Next { get { double least = double.MaxValue; foreach (var b in bodies) least = Math.Min(least, b.done); return least; } }
+
+    static string When(double done)
+    {
+        double now = Save.Clock();
+        int days = (int)(done / 24) - (int)(now / 24);
+        return done - now < 1 ? "거의 다 말랐습니다" : done - now is > 20 and < 26 ? "내일 이맘때면 다 마릅니다" : $"{(days > 1 ? "모레" : days > 0 ? "내일" : "오늘")} {Diary.PartOf(done)}이면 다 마릅니다";
+    }
+
+    public override void Use(CampSpot spot)
+    {
+        if (Busy || camper.Seated || !Is(spot, CampSpot.Kind.Dry)) return;
+        if (Ready is { } done)
+        {
+            if (pouch.Full) return;
+            (doing, taking) = (done, true);
+        }
+        else if (Free is >= 0 and var slot && camper.RawFish(DryFish.Most) is { } fish)
+        {
+            // It leaves the bag only when it is tied: given up before, nothing has happened.
+            doing = Make(new Hung { kg = fish.kg, kind = fish.kind, from = Save.Clock(), slot = slot, back = rack.InverseTransformPoint(transform.position).z < 0 });
+            doing.line.positionCount = 0;
+            bodies.Add(doing);
+            taking = false;
+        }
+        else return;
+        float side = rack.InverseTransformPoint(transform.position).z < 0 ? -1 : 1;
+        stride = rack.TransformPoint(doing.at.x + 0.1f * side, 0, 0.64f * side) - transform.position;
+        stride.y = 0;
+        (t, steps) = (0, 0.5f + 0.5f * stride.magnitude);
+        if (!fingers) { fingers = new GameObject("End of the cord").transform; onCord = HandHold.Pinch(fingers, Vector3.zero, HandHold.Ahead(-1), HandHold.ThumbSide(-1)); }
+        // A fist round it below the cord, the thumb up, the back of the hand to the eye.
+        onFish = new HandHold(doing.grip, Vector3.zero, Vector3.back, doing.grip.InverseTransformDirection(rack.forward * side), Mathf.Clamp((doing.stem.x + doing.stem.y) / 2 * 1.3f, 0.012f, 0.03f)) { Closed = taking ? 0 : 1 };
+        from = eye.TransformPoint(0.16f, -0.75f, 0.3f);
+        if (!taking) doing.all.position = from;
+    }
+
+    public override void Tick(float dt, Press press)
+    {
+        Air();
+        if (t < 0) return;
+        float before = t;
+        t += dt;
+        if (press.pouch || !doing.all) { End(); return; }
+        if (before < steps) feet.Move(stride * (Mathf.Min(dt, steps - before) / steps));
+        var knot = rack.TransformPoint(doing.at);
+        // Both elbows out to their sides, else the sleeves lie across the work.
+        var (right, away) = (eye.right, Vector3.Cross(eye.right, Vector3.up));
+        (onFish.Elbow, onCord.Elbow) = (right * 0.6f - away * 0.5f + Vector3.down * 0.6f, -right * 0.7f - away * 0.5f + Vector3.down * 0.5f);
+        walker.Toward(knot + Vector3.up * 0.06f - eye.position, 1 - Mathf.Exp(-4 * dt));
+        if (taking) Take(knot); else Hang(knot);
+    }
+
+    void Hang(Vector3 knot)
+    {
+        float up = Ease(0, Rises, t);
+        doing.all.position = Vector3.Lerp(from, knot, up) + Vector3.up * (0.05f * Mathf.Sin(Mathf.PI * up));
+        onFish.Closed = 1 - Ease(Wound + 0.1f, Tied, t);
+        camper.Held[1] = onFish;
+        // The other hand leads the cord round tail and pole, draws it tight and lets go.
+        float round = Mathf.Lerp(0, Loops, Mathf.InverseLerp(Rises, Wound, t)), tight = Ease(Wound - 0.1f, Wound + 0.2f, t);
+        doing.line.positionCount = (int)(round * Round) + (t >= Rises ? 1 : 0);
+        var end = rack.TransformPoint(Turn(doing, round, 0.03f + 0.03f * tight));
+        fingers.SetPositionAndRotation(Vector3.Lerp(eye.TransformPoint(-0.2f, -0.5f, 0.3f), end, Ease(Rises - 0.5f, Rises, t)), eye.rotation);
+        onCord.Closed = Ease(Rises - 0.6f, Rises, t) * (1 - Ease(Wound + 0.2f, Tied, t));
+        if (t > Rises - 0.6f) camper.Held[0] = onCord;
+        if (t < Tied) return;
+        camper.RawFish(DryFish.Most, true);
+        doing.hung.from = Save.Clock();
+        doing.done = DryFish.Done(doing.hung.from);
+        doing = null;
+        t = -1;
+        Hint.Say("바람과 연기에 말린다. 내일 이맘때면 다 마른다. 비가 오면 더 걸린다");
+    }
+
+    void Take(Vector3 knot)
+    {
+        onFish.Closed = Ease(0.1f, 0.5f, t);
+        camper.Held[1] = onFish;
+        float round = Mathf.Lerp(Loops, 0, Mathf.InverseLerp(0.5f, Loose, t));
+        doing.line.positionCount = (int)(round * Round);
+        fingers.SetPositionAndRotation(rack.TransformPoint(Turn(doing, round, 0.03f)), eye.rotation);
+        onCord.Closed = Ease(0.1f, 0.5f, t) * (1 - Ease(Loose, Loose + 0.3f, t));
+        if (t < Loose + 0.3f) camper.Held[0] = onCord;
+        doing.all.position = Vector3.Lerp(knot, eye.TransformPoint(0.12f, -0.75f, 0.3f), Ease(Loose, Away, t));
+        if (t < Away) return;
+        pouch.Put(Food.Dried);
+        eaten.Add(doing.hung.kind ?? "");
+        bodies.Remove(doing);
+        Drop(doing);
+        doing = null;
+        t = -1;
+        Hint.Say("말린 생선을 주머니에 넣었다. 불이 없어도 어디서든 먹을 수 있다");
+    }
+
+    void End()
+    {
+        if (t < 0) return;
+        t = -1;
+        if (!taking) { bodies.Remove(doing); Drop(doing); }
+        else (doing.all.position, doing.line.positionCount) = (rack.TransformPoint(doing.at), Loops * Round);
+        doing = null;
+    }
+
+    /// Wind, drying, and the word that one is done, for whoever is near.
+    void Air()
+    {
+        if (bodies.Count == 0 && (!camper || Hint.Told("drying") || camper.FishInBag == 0)) return;
+        float away = (rack.position - eye.position).sqrMagnitude;
+        if (away > 30 * 30) return;
+        if (away < 5 * 5 && Flavour.Tasted.Count > 0 && camper.HandsFree && camper.RawFish(DryFish.Most) != null) Hint.While("drying", "모닥불 옆 장대에 작은 물고기를 걸어 하루 말리면, 불이 없는 배나 절벽에서도 먹을 수 있습니다");
+        var wind = Shader.GetGlobalVector("_Wind");
+        float blows = Mathf.Clamp01(wind.z / 3), now = Time.time;
+        double clock = Save.Clock();
+        bool shaped = false;
+        foreach (var b in bodies)
+        {
+            float push = Mathf.PerlinNoise(now * 0.7f, b.seed) - 0.35f, turn = Mathf.PerlinNoise(now * 0.4f, b.seed + 7) - 0.5f;
+            b.all.rotation = rack.rotation * Quaternion.Euler((b.hung.back ? -1 : 1) * -9 * blows * Mathf.Max(0, push), 14 * blows * turn, 5 * blows * turn) * b.lies; // away from the pole it lies against, never into it
+            if (Math.Abs(clock - b.looked) > 0.2) (b.looked, b.dry) = (clock, DryFish.At(b.hung.from, clock));
+            float dry = clock >= b.done ? 1 : b.dry;
+            // Half dry it gets other pictures: that waits until nobody looks.
+            if (b.shown <= 0.5f && dry is > 0.5f and < 1 && away < 12 * 12 && Vector3.Dot(eye.forward, (rack.position + Vector3.up - eye.position).normalized) > 0.5f) dry = Mathf.Min(dry, 0.5f);
+            if (!shaped && (Mathf.Abs(dry - b.shown) > 0.08f || b.shown < 1 && dry >= 1)) { Shape(b, dry); shaped = true; }
+            if (dry >= 1 && !b.told && away < 6 * 6 && !Busy) { b.told = true; Hint.Done("dried"); Hint.Say("말린 생선이 다 됐다. 장대를 보고 E로 걷으세요"); }
+        }
+    }
+
+    // --- the body
+
+    Body Make(Hung h)
+    {
+        var who = Species.Of(h.kind) ?? Species.All[0];
+        int model = Array.IndexOf(Species.Models, who.model);
+        var b = new Body { hung = h, of = angler.fishes[model], tint = who.tint, dried = dried[(model * 3)..(model * 3 + 3)], seed = Mathf.Repeat(h.kg * 977.7f, 50) + h.slot * 9, done = DryFish.Done(h.from) };
+        float size = b.of.lengthAtKg * Mathf.Pow(h.kg, 1 / 3f), side = h.back ? -1 : 1;
+        // Tied where it is thinnest before the tail fin, a little ahead of the fin's root.
+        int thin = 14;
+        for (int k = 14; k <= 17; k++) if (Deep(b.of, k) < Deep(b.of, thin)) thin = k;
+        b.stem = new Vector2(b.of.round[thin * 10 + 5], Deep(b.of, thin) / 2) * size;
+        b.at = new Vector3((h.slot - 1) * Apart, Bar, side * (Thick + b.stem.x));
+        b.all = new GameObject("Drying fish").transform;
+        b.all.SetParent(rack, false);
+        b.all.localPosition = b.at;
+        // Head down, a flank to whoever hung it, each a little otherwise.
+        float turned = 18 * (Mathf.Repeat(b.seed * 3.7f, 1) - 0.5f);
+        b.lies = Quaternion.Euler(0, turned, 6 * (Mathf.Repeat(b.seed * 1.9f, 1) - 0.5f)) * Quaternion.LookRotation(Vector3.down, h.slot == 1 ? Vector3.left : Vector3.right);
+        b.all.localRotation = b.lies;
+        var body = new GameObject("Body").transform;
+        body.SetParent(b.all, false);
+        body.localScale = Vector3.one * size;
+        body.localPosition = new Vector3(0, -(b.of.round[thin * 10] + (b.of.round[thin * 10 + 1] - b.of.round[thin * 10 + 9]) / 2), thin / 20f) * size;
+        b.grip = new GameObject("Grip").transform;
+        b.grip.SetParent(b.all, false);
+        b.grip.localPosition = new Vector3(0, 0, 0.085f);
+        var from = Looks(b.of);
+        var group = body.gameObject.AddComponent<LODGroup>();
+        var lods = new LOD[2];
+        for (int i = 0; i < 2; i++)
+        {
+            var mesh = b.shapes[i] = Instantiate(i == 0 ? near[model] : far[model]);
+            b.made[i] = (mesh.vertices, mesh.normals, mesh.uv);
+            var go = new GameObject(i == 0 ? "Near" : "Far", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(body, false);
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var look = go.GetComponent<MeshRenderer>();
+            if (i == 0) (b.fresh, b.skins) = (from[1].sharedMaterials, Array.ConvertAll(from[1].sharedMaterials, m => new Material(m)));
+            look.sharedMaterials = Array.ConvertAll(from[1 + i].sharedMaterials, m => b.skins[Array.IndexOf(b.fresh, m)]);
+            lods[i] = new LOD(i == 0 ? 0.06f : 0.012f, new Renderer[] { look });
+        }
+        group.SetLODs(lods);
+        group.RecalculateBounds();
+        // For the eye that looks at it; one walks past it.
+        var touch = b.all.gameObject.AddComponent<BoxCollider>();
+        (touch.center, touch.size) = (new Vector3(0, 0, size * 0.35f), new Vector3(0.05f, size * 0.25f, size * 0.7f));
+        if (feet) Physics.IgnoreCollision(feet, touch);
+        Bounce.On(body);
+        b.line = new GameObject("Cord").AddComponent<LineRenderer>();
+        b.line.transform.SetParent(rack, false);
+        (b.line.useWorldSpace, b.line.widthMultiplier, b.line.sharedMaterial, b.line.shadowCastingMode, b.line.numCapVertices) = (false, 0.005f, cord, ShadowCastingMode.Off, 2);
+        b.line.positionCount = Loops * Round;
+        Lash(b);
+        Shape(b, DryFish.At(h.from, Save.Clock()));
+        return b;
+    }
+
+    /// The fish's own renderers, the nearest first.
+    public static SkinnedMeshRenderer[] Looks(Fish fish)
+    {
+        var all = fish.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        Array.Sort(all, (a, b) => string.CompareOrdinal(a.name, b.name));
+        return all;
+    }
+
+    static float Deep(Fish f, int cut) => f.round[cut * 10 + 1] + f.round[cut * 10 + 9];
+
+    /// The cord goes twice round the tail close under the pole, then three times round tail and pole together, turn beside turn; it begins and ends behind.
+    static Vector3 Turn(Body b, float round, float off)
+    {
+        float a = round * 2 * Mathf.PI - Mathf.PI / 2, side = Mathf.Sign(b.at.z), over = Ease(1.85f, 2.15f, round);
+        var tail = new Vector3((b.stem.y * 1.05f + 0.002f + off) * Mathf.Cos(a), -Thick - 0.013f + 0.0045f * round, b.stem.x + Thick + (b.stem.x * 1.1f + 0.003f + off) * Mathf.Sin(a));
+        var both = new Vector3((b.stem.y * 0.92f + 0.002f + off) * Mathf.Cos(a) + 0.004f * (round - 3.5f), (Thick + 0.004f + off) * Mathf.Cos(a), b.stem.x + (Thick + b.stem.x + 0.004f + off) * Mathf.Sin(a));
+        var p = Vector3.Lerp(tail, both, over);
+        return new Vector3(b.at.x + p.x, b.at.y + p.y, side * p.z);
+    }
+
+    static readonly Vector3[] path = new Vector3[Loops * Round];
+    void Lash(Body b)
+    {
+        for (int i = 0; i < path.Length; i++) path[i] = Turn(b, i / (float)Round, 0);
+        b.line.SetPositions(path);
+    }
+
+    void Shape(Body b, float dry)
+    {
+        b.shown = dry;
+        for (int i = 0; i < 2; i++) DryFish.Shape(b.shapes[i], b.made[i].at, b.made[i].normals, b.made[i].uv, b.of.round, dry);
+        for (int i = 0; i < b.skins.Length; i++) DryFish.Skin(b.skins[i], b.fresh[i], b.tint, dry, b.dried);
+    }
+
+    void Drop(Body b)
+    {
+        foreach (var m in b.shapes) Pot.Discard(m);
+        foreach (var m in b.skins) Pot.Discard(m);
+        Pot.Discard(b.line.gameObject);
+        Pot.Discard(b.all.gameObject);
+    }
+}

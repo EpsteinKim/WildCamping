@@ -1237,7 +1237,7 @@ public partial class Angler : MonoBehaviour
             float near = Sim.Fish == FishState.Hooked && !netted ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(4, 1.5f, Flat(Sim.FishPosition - lastHoop).magnitude)) : 1;
             float t = netLift = Mathf.SmoothStep(0, 1, netBlend) * near;
             // The hand up before the shoulder, in the picture with a piece of the blank (at 0.32 down, 0.32 ahead it lay below it and the rod came out of nothing).
-            var butt = eye.position + level * Vector3.Lerp(new(0.2f, -0.16f, 0.38f), new(0.34f, -0.24f, 0.26f), Mathf.SmoothStep(0, 1, netLead));
+            var butt = eye.position + level * Vector3.Lerp(new(0.2f, -0.16f, 0.38f), new(NetHandOut, NetHandLow, 0.26f), Mathf.SmoothStep(0, 1, netLead));
             var reach = Flat(lastHoop - butt);
             var over = reach + Vector3.up * Mathf.Sqrt(Mathf.Max(0.25f, RodLength * RodLength - reach.sqrMagnitude)); // the tip right over the hoop: the fish comes in under it
             var high = over.sqrMagnitude > 0.01f ? Quaternion.LookRotation(over, level * Vector3.up) : level * Quaternion.Euler(-58, -8, 0);
@@ -1358,6 +1358,7 @@ public partial class Angler : MonoBehaviour
     /// lowered 50 and turned 40 lay flat across the bottom of the picture (whole-lure-05-eye).
     public static float NearPitch = -10, NearSide = 8, NearTime = 0.8f; // up and back, as filmed at the net (efl1nLhFZ-0, 51 to 55 s: the rod from 30 degrees to nearly upright, the fish slides in); lowered 26 it lay flat across the water at the left rim (near2-float-eye)
     public static float FlyRunLower = 12; // a running fish: the fly rod held up, the drag working (was 30, flat and short to the eye: hands, fly-fight-eye-after)
+    public static float NetHandOut = 0.44f, NetHandLow = -0.34f; // the rod hand leading a fish over the net: out to the right and low, out of the way the fish comes in (was 0.34, -0.24: float and fish 1.5 s behind it, last-net)
     public static float LureOver = -0.4f, FlyOver = -0.3f; // to the left with the fish to the right, metres (fly at 30 cm: seen 120 deg against 160, RodOverSweep)
     public static bool FloatAheadRight = true; // probes only: false for the side rule before 2026-12-30
     public static float YawTest = float.NaN; // probes only: where the rod is turned in the fight, degrees

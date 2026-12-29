@@ -1900,6 +1900,8 @@ public static partial class TackleCheck
 
     /// The landing net: a tired trout of 1.6 kg at the bank, the net sunk before the angler, the rod held up to lead the fish over it, the fish in.
     public static void Net() => Net(false);
+    /// The same with the rod hand where it led the fish before 2026-12-30 (Angler.NetHandOut, NetHandLow).
+    public static void NetOldHand() { var was = (Angler.NetHandOut, Angler.NetHandLow); (Angler.NetHandOut, Angler.NetHandLow) = (0.34f, -0.24f); Net(false); (Angler.NetHandOut, Angler.NetHandLow) = was; }
     /// The same from a bank about half a metre over the water: the angler bends to put the net in.
     public static void NetBank() => Net(true);
     /// Only the net waiting under the ripples: six frames 0.1 s apart, cut out at full size, to see whether its mesh flickers; below, the same without the water's straight look (_NetAt).
@@ -1907,6 +1909,7 @@ public static partial class TackleCheck
     static bool flicker;
     static void Net(bool bank) => Run(bank ? "net-bank" : flicker ? "net-flicker" : "net", 11, () =>
     {
+        UnityEngine.Random.InitState(1);
         var shore = Shore();
         Stand(shore + new Vector3(bank ? 0.3f : -0.2f, 0, 0), shore + new Vector3(-10, -0.8f, 0));
         // On a boulder half a metre high at the edge, as in the build (the terrain does not know the rock): the feet raised.
@@ -1945,15 +1948,21 @@ public static partial class TackleCheck
             File.WriteAllBytes($"{folder}/net-flicker.jpg", sheet.EncodeToJPG(92));
             return;
         }
+        int hidden = 0, looked = 0;
         Strip("net", 8, 0.4f, () =>
         {
             k++;
+            // Float or fish within a hand's breadth of the rod hand in the picture: behind it, to the eye.
+            Vector2 V(Vector3 w) => cam.WorldToViewportPoint(w);
+            var hand = V(angler.Rod.position);
+            looked++; if ((V(sim.FloatPosition) - hand).magnitude < 0.09f || (V(sim.FishPosition) - hand).magnitude < 0.09f) hidden++;
             tired.SetValue(sim, 0.05f);
             cam.transform.localRotation = Quaternion.Euler(Mathf.MoveTowards(cam.transform.localEulerAngles.x > 180 ? cam.transform.localEulerAngles.x - 360 : cam.transform.localEulerAngles.x, 38, 0.3f), 0, 0); // looking down at the net
             if (k > 60) angler.Reel = true;
             Step();
             if (k % 24 == 0) Debug.Log($"NET {k}: fish {sim.Fish}, from net {(sim.Net is { } n ? Flat(sim.FishPosition - n) : -1):0.00}, tip {Flat(angler.Rod.TransformPoint(0, 0, 2.7f) - player.transform.position):0.0}, hand on it {angler.OnNet}, hoop {Of<Transform>(angler, "net").position - player.transform.position} seen {cam.WorldToViewportPoint(Of<Transform>(angler, "net").position)}, fish {sim.FishPosition - player.transform.position}, line {sim.LineLength:0.00}, tension {sim.Tension:0.0}, bottom {sim.Bottom:0.00}");
         });
+        Debug.Log($"NET hidden: float or fish behind the rod hand in {hidden} of {looked} frames ({hidden / 60f:0.0} s)");
         for (int i = 0; i < 60 * 20 && sim.Fish == FishState.Hooked && (sim.Net is not { } m || Flat(sim.FishPosition - m) > 0.6f); i++) { tired.SetValue(sim, 0.05f); angler.Reel = true; Step(); }
         // From the side, low over the water: the hoop at the top of the water, the bag under it and the fish coming in.
         var side = new GameObject("Side camera").AddComponent<Camera>();

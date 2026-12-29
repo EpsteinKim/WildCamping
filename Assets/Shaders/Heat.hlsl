@@ -363,6 +363,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // A whole fish: the flank turned to the coals browns first, and its colour creeps round the lower edge on to the flank that is seen,
     // the higher the further it has gone, so a glance tells how the side below is doing.
     float3 under = sx > 0 ? _Left.xyz : _Right.xyz;
+    float fireSide = saturate(-normalize(input.tangentToWorld[2]).y * 1.5 + 0.2); // towards the coals below (or the stone)
     float3 midW = TransformObjectToWorld((_Low.xyz + _High.xyz) * 0.5);
     float3 tallW = TransformObjectToWorldDir(float3(0, (_High.y - _Low.y) * 0.5, 0), false);
     float rise = dot(posInput.positionWS - midW, tallW) / max(dot(tallW, tallW), 1e-10); // -1 at the belly, 1 at the back
@@ -461,7 +462,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     colour *= lerp(1, 0.5, whole * finny * smoothstep(0.4, 0.9, flank.y)); // the fins dry and brown first: early on the stick, something has begun // cooked fins dry thin and dark brown, as on the skewered fish of the photographs (at half, one still stood pale below a fish by night)
     // Blisters: small dark raised spots in the browning skin.
     float blister = whole * smoothstep(0.78, 0.86, Grain(p * _Low.w * 9 + 2)) * smoothstep(0.5, 0.9, brown);
-    colour *= 1 - 0.45 * blister;
+    colour *= 1 - 0.45 * blister * fireSide; // dark blisters only on the side the fire reached
     // A mushroom browns by darkening what it is, so that its gills and skin still show: chestnut, then nearly black.
     float3 fried = lerp(skin, done, saturate(flank.y * 1.5)) * lerp(1, float3(0.58, 0.44, 0.32), smoothstep(0.1, 0.9, brown));
     fried *= lerp(1, 0.35, smoothstep(0.9, 1.6, brown + (speck - 0.5) * 0.4));
@@ -496,7 +497,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Its blotches small and along the scales and folds, not round clouds over the whole fish (camouflage, the judge): the scan's own light
     // and dark at large scale taken half out, the kind's own marks (own) and the fine grain kept, so the kinds stay apart when done too.
     float3 scanEven = lerp(scanned, scanWide * dot(scanned, 0.333) / max(dot(scanWide, 0.333), 0.02), 0.5);
-    scanned = lerp(scanned, scanEven * clamp(pow(own, 1.6), 0.5, 1.6) * (0.85 + 0.3 * smoothstep(0.55, 0.75, Grain(p * _Low.w * 40 + 3))), golden);
+    scanned = lerp(scanned, scanEven * clamp(pow(own, 0.5), 0.75, 1.25) * (1 - 0.3 * fireSide * smoothstep(0.55, 0.75, Grain(p * _Low.w * 40 + 3))), golden); // the raw marks faint once done (at a power of 1.6 every trout spot was sharpened into an even speckle), dark grain only towards the fire
     // Amber to chestnut, a clear step deeper and richer than the pale turn (by firelight both were one gold): darker, more saturated.
     scanned = lerp(scanned, scanned * float3(1.25, 0.98, 0.6) + float3(0.02, 0.008, 0.0), golden);
     scanned = lerp(scanned, skin * float3(0.75, 0.72, 0.66) * dot(scanSoft, 0.333) * 2.4, 0.35 * smoothstep(0.0, -0.6, high) * (1 - smoothstep(0.9, 1.3, brown))); // silver showing through low on the flank

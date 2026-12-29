@@ -244,14 +244,18 @@ public class Pot : MonoBehaviour
         {
             var mats = r.sharedMaterials;
             if (!cooked || mats.Length < 2) { r.SetPropertyBlock(pale); continue; }
-            // A boiled chunk (Cooked shapes): its cut faces the cooked flake picture, its strip of skin dull grey, no silver left.
+            // A boiled chunk (Cooked shapes): its cut faces the cooked flake picture, its strip of skin grey brown. The live fish's skin shader
+            // (FishSkin) drew it black in the bowl whatever the block said, so the strip takes the flesh's own material, tinted.
+            var flesh = System.Array.Find(mats, x => x && x.name.Contains("steak"));
             for (int m = 0; m < mats.Length; m++)
             {
                 var one = new MaterialPropertyBlock();
-                if (mats[m] && mats[m].name.Contains("steak")) one.SetTexture("_BaseColorMap", face);
-                else { one.SetColor("_BaseColor", new Color(0.74f, 0.72f, 0.68f)); one.SetFloat("_SmoothnessRemapMax", 0.3f); one.SetFloat("_MetallicRemapMax", 0.05f); one.SetFloat("_Metallic", 0); }
+                one.SetTexture("_BaseColorMap", face);
+                bool skin = !(mats[m] && mats[m].name.Contains("steak"));
+                if (skin && flesh) { mats[m] = flesh; one.SetColor("_BaseColor", new Color(0.52f, 0.45f, 0.36f)); }
                 r.SetPropertyBlock(one, m);
             }
+            if (flesh) r.sharedMaterials = mats;
         }
     }
 

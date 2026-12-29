@@ -340,8 +340,8 @@ public class Kettle : Chore
                 bit.localPosition = new Vector3(Mathf.Cos(a) * (spread ? 0 : 0.02f), 0.044f + 0.002f * n - (food == Food.Fish ? 0.008f : 0), Mathf.Sin(a) * (spread ? 0 : 0.02f));
                 bool chunk = food == Food.Fish && pot.Served(food, n) != pot.bits[(int)food];
                 bit.localRotation = chunk ? Quaternion.Euler(0, n * 77, 0) * Quaternion.Euler(180, 0, 0) * pot.Served(food, n).transform.localRotation : Quaternion.Euler(food == Food.Fish ? 84 : 5, n * 77, 0); // a chunk as it floats in the pot, its cut faces up
-                bit.localScale = Vector3.one * (chunk ? 0.6f : spread ? 0.45f : 0.8f);
-                if (chunk) bit.localPosition += Vector3.up * 0.012f; // its flakes above the cloudy broth, the strip of skin below
+                bit.localScale = Vector3.one * (chunk ? 0.32f : spread ? 0.45f : 0.8f); // half the size: flakes broken off, not whole pieces
+                if (chunk) bit.localPosition += Vector3.up * 0.002f; // half sunk in the cloudy broth, the broth seen round it
                 pot.Tint(bit, food, cooked);
                 served.Add(bit.gameObject);
             }

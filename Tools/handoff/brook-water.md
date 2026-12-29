@@ -72,3 +72,10 @@ StreamWater.hlsl multiplied the metres from the spring (up to 467) by a share th
 - `PlacesBuilder.Casts` is worked out when asked for: `StreamBuilder.Again`, WadeCheck and `stream` pictures threw on the small land.
 - WadeCheck there: 2890 places, 2427 bite, 2828 fly, the same with and without `pools` (there are none: drawn water is Brook.Level); 131 m waded, no stop, no narrow place.
 - Judge 18 (opus, small stills): all four renders told. Whole / water: noon fall 5/5, foot 5.5/5.5, steps 4/3, run 5.5/4. Its two remarks on the upper jet and the ledge's mist were mended afterwards and not judged again. Open: the foot meets the pool in a line, without a churning mound; mist is smoke, not droplets; rock beside the fall looks dry; in the steps the water is a film on the rock without a body of its own, foam does not follow the stones.
+
+## 14. Steps and quick water (2026-12-29, 723de38a)
+- The small land has no `rows`: Tongue, Drape, Heap, Springs and `level` never run there. Its 21 steps (0.10 to 0.22 m) are drawn by the mesh of Water() alone.
+- Collars() in Water(): by the true outline of the stones (Crest at every point) a raised white collar upstream, a thinner one along the flanks, a smooth dark tongue behind. After `drawn`, so Agree and Brook.Pools do not hear of it.
+- Over a step the drawn water falls in a bow (`past_`); Brook.Between, which fish and feet go by, is as it was. White begins 6 cm before it lands.
+- The two triangles in the pool at 15 m were no water: the sill of the step stood between two gaps as a tent of gravel, for the bed's points lie 0.55 m apart and the gap fell 2 m within 0.25 m. Now 0.6 m within 0.8 m. This is the bed's collider too; WadeCheck was not run after it.
+- Judge 19 (opus, same four places, whole / water, before in brackets): noon fall 6/5 (5/5), foot 6/6 (5.5/5.5), steps 4/3 (4/3), run 5/4 (5.5/4). All four told. The steps did not gain: the slabs there lie just under the surface, so water has no body and no level surface between the steps. That is the shape of bed and stones, not the shader.

@@ -215,7 +215,7 @@ Shader "WildCamping/Fall"
                     light *= lerp(1, 0.4, glass);
                     float high = i.p.y - _FallFoot.y;
                     float dust = smoothstep(3, 0.2, high + 2.5 * (clump - 0.5));
-                    a = lerp(a, (0.35 + 0.9 * clump) * smoothstep(0, 0.6, rim + 0.8 * (clump - 0.5)), 0.7 * dust) * smoothstep(-0.1, 0.2, high); // over the last metres it is dust, but white down to the pool: it goes under as a white foot, not into grey
+                    a = lerp(a, (0.35 + 0.9 * clump) * smoothstep(0, 0.6, rim + 0.8 * (clump - 0.5)), 0.7 * dust) * smoothstep(-0.1, 0.2, high - 0.7 * saturate(clump - 0.35)); // over the last metres it is dust, but white down to the pool: it goes under as a white foot, not into grey
                     light *= 1 + 0.35 * dust;
                     a *= smoothstep(0.1, 0.65, facing); // where a sheet turns its edge it stood as an upright line
                     // Over the lake the eye takes the white of it whole: one thread with the foam that comes down to its lip.

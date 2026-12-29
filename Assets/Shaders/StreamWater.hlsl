@@ -420,15 +420,15 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
                 float clot = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 3.1 - runs * 1.1).z;
                 clot = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 3.1 - runs * 1.1 + float2(0, 0.3 * (clot - 0.5))).z;
                 float beads = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 8.3 - runs * 2.1 + 0.3 * clot).z, froth = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * float2(23, 7) - runs * 2.6).z; // drawn out along the run: round, they were a carpet of white dots
-                clot = smoothstep(0.36, 0.8, clot + (beads - 0.5) * 0.8 + (froth - 0.5) * 0.7 + (rafts.z - 0.5) * 0.7 + (broken - 0.6) * 0.45); // the more it breaks the fewer holes, but never none: dark rents run through the whitest water (photographs)
-                foam = lerp(foam, max(0.35 * foam, clot * smoothstep(0.2, 0.55, broken) * smoothstep(0.004, 0.03, skin) * lerp(0.6, 1, froth)), boil); thick = lerp(thick, clot * lerp(clot, 1, 0.4) * saturate(0.25 + 0.6 * beads + 0.5 * (froth - 0.3)), boil); // milky first and white only in its heart, with grainy edges: with sharp ones, all of one white, the clots were scraps of paper
+                clot = smoothstep(0.36, 0.8, clot + (beads - 0.5) * 0.8 + (froth - 0.5) * 0.7 + (rafts.z - 0.5) * 0.7 + (broken - 0.6) * 0.9); // the more it breaks the fewer holes, but never none: dark rents run through the whitest water (photographs)
+                foam = lerp(foam, max(0.35 * foam, clot * lerp(clot, 1, 0.4) * smoothstep(0.2, 0.55, broken) * smoothstep(0.004, 0.03, skin) * lerp(0.6, 1, froth)), boil); thick = lerp(thick, clot * lerp(clot, 1, 0.4) * saturate(0.25 + 0.6 * beads + 0.5 * (froth - 0.3)), boil); // milky first and white only in its heart, with grainy edges: with sharp ones, all of one white, the clots were scraps of paper
             }
         }
         else
         {
             // Where it lands the pool boils white all through: lace alone let the green show at the very foot of the fall.
             float core = smoothstep(3.6, 1.6, input.texCoord0.y + 3 * (0.5 - rafts.z));
-            foam = max(foam, 0.9 * core); thick = max(thick, core * lerp(0.55, 1, bubbles.w));
+            foam = max(foam, 0.9 * core); thick = max(thick, core * lerp(0.3, 1, smoothstep(0.3, 0.65, lerp(rafts.z, bubbles.w, 0.6)))); // heads and hollows: of one white it was a mound of ice
         }
 #endif
         float2 heap = (rafts.xy - 0.5) * 1.5 + (bubbles.yx - 0.5) * (pool ? 1.3 : 2) * calm;

@@ -280,4 +280,21 @@ public class DiaryTests
         }
         Assert.That(words.Count, Is.GreaterThan(15), "not the same every day");
     }
+
+    [Test]
+    public void AFishShowsWhatToTie()
+    {
+        Catch On(string kind, double hour, string reach, bool released = false, string by = "float") => new() { kind = kind, kg = 0.3f, hours = 24 + hour, reach = reach, released = released, by = by, where = "개울" };
+        string Opened(Catch c) => string.Join(" ", Openings.All.Where(o => Openings.Open(o.key, new() { c })).Select(o => o.key));
+        Assert.That(Opened(On("산천어", 9, Beats.Run)), Is.EqualTo("larva"));
+        Assert.That(Opened(On("산천어", 9, Beats.Run, true)), Is.EqualTo(""), "let go, nobody saw its stomach");
+        Assert.That(Opened(On("무지개송어", 14, Beats.Shore)), Is.EqualTo("hopper"));
+        Assert.That(Opened(On("메기", 22, Beats.Shore, true)), Is.EqualTo("dark"));
+        Assert.That(Opened(On("피라미", 9, Beats.Shore, true)), Is.EqualTo("silver"));
+        var all = new List<Catch> { On("피라미", 9, Beats.Shore, true), On("피라미", 33, Beats.Shore, true) };
+        Assert.That((Openings.On(1, all).Count(), Openings.On(2, all).Count()), Is.EqualTo((1, 0)), "learnt once");
+        Assert.That(Hatches.Matches(new Dressing(Hatches.Hopper, 1.3f), Insect.Mayfly), Is.False);
+        Assert.That(Hatches.Name(new Dressing(Hatches.Larva, 1)), Is.EqualTo("손수 맨 날도래 님프"));
+        Assert.That((Retrieve.LureLiking("메기", false, 23, 0, true), Retrieve.LureLiking("무지개송어", false, 13, 0, true), Retrieve.LureLiking("무지개송어", true, 13, 0, true)), Is.EqualTo((1.3f, 0.85f, 1.3f)));
+    }
 }

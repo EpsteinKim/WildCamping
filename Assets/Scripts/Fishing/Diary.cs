@@ -125,6 +125,7 @@ public static class Diary
         else if (rest.Count > 0 && late) text.Add((rest.TrueForAll(c => c.where == rest[0].where) && rest[0].where is { Length: > 0 } ? $"{Where(rest[0])} " : "") + Count(rest) + ".");
         else if (met.Count == 0 && day < Day(clock) && seen.FindIndex(s => s.what == "cast") is var i and >= 0) text.Insert(0, Weather.At(seen[i].hours).Rain > 0.1f ? "비만 맞고 돌아왔다." : day % 2 == 0 ? "빈손으로 돌아왔다." : "한 마리도 낚지 못했다.");
         if (text.Count == 0 && met.Count == 0) text.AddRange(seen.Where(s => s.what.StartsWith("omen ")).Select(s => Sight(s, all)).Where(t => t != null).Take(1)); // the evening sky, when the day had nothing else
+        foreach (var learnt in Openings.On(day, all)) text.Add(learnt + ".");
         // What one had set out to do and did; of the rest nothing is said.
         var done = Wishes.Of(day, all).Where(w => w.done).Select(w => w.wish.Words).ToList();
         if (done.Count > 0) text.Add($"해 보려던 대로 {string.Join(", ", done)}.");

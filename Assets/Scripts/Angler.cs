@@ -555,7 +555,7 @@ public partial class Angler : MonoBehaviour
         idle = ready && load <= 0 && (transform.position - stood).magnitude < 0.2f * dt && GroundAt(transform.position + transform.forward * 4) < Still(transform.position + transform.forward * 4) - 0.02f ? idle + dt : 0;
         // "The longer, the further" not at a brook, where a lure went over the water and up the far bank right after it.
         if (idle > 3 && Way != Tackle.Fly && Hint.Clear) Hint.Once(Way == Tackle.Lure ? "cast lure" : "cast", float.IsNaN(Brook.Level(transform.position + transform.forward * 4)) ? "왼쪽 버튼: 누르고 있다 놓으면 던집니다. 오래 누를수록 멀리" : "왼쪽 버튼: 짧게 눌렀다 놓으면 웅덩이 안에 던집니다"); // the fly rod has its own
-        if (pressed && Sim.Fish == FishState.Landed) { keptOff = Eel ? fish.Neck.position - eye.TransformPoint(Hung) : fish.transform.position - Armful().at; if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg, kind); Pressure.Add(hookedAt, Save.Clock(), true); Cut(); keeping = KeepSeconds; if (Catches.Count > 1) Hint.Once("notebook", Notebook.Told); NewRig(); ready = false; held = true; load = -1; }
+        if (pressed && Sim.Fish == FishState.Landed) { keptOff = Eel ? fish.Neck.position - eye.TransformPoint(Hung) : fish.transform.position - Armful().at; if (TryGetComponent<Camper>(out var camper)) camper.GiveFish(kg, kind); Showed(); Pressure.Add(hookedAt, Save.Clock(), true); Cut(); keeping = KeepSeconds; if (Catches.Count > 1) Hint.Once("notebook", Notebook.Told); NewRig(); ready = false; held = true; load = -1; }
         else if (pressed && !ready && over == 0 && !Changing && (Way == Tackle.Float || Struck())) { bool twitch = Way == Tackle.Lure && Sim.Fish == FishState.None; Sim.Strike(); if (twitch && Sim.Fish == FishState.None) (flick, flickFor, flickOver) = (-420, 0.08f, 0.08f); else { struckAt = clock; var hookAt = eye.InverseTransformPoint(Sim.HookPosition); strikeSide = hookAt.x < -0.25f * Mathf.Abs(hookAt.z) ? 1 : -1; } } // a twitch of the lure rod only a short flick of the tip, some 12 degrees
         if (ready && Hold && load >= 0) load = Mathf.Min(load + dt, FullLoad);
         if (over > 0 && over < 1e8f && (over -= dt) <= 0) { over = 0; NewRig(); }
@@ -1587,12 +1587,16 @@ public partial class Angler : MonoBehaviour
         return found;
     }
 
+    /// What the fish has shown, once: also what came to nothing before because other words stood there.
+    static void Showed() { foreach (var o in Openings.All) if (Openings.Open(o.key, Catches)) Hint.Once("open " + o.key, o.told); }
+
     void Kneel()
     {
         var c = Catches[^1];
         c.released = true;
         Memory.Add(hookedAt, Save.Clock(), 1); // the fish in sight there remember it
         Catches[^1] = c;
+        Showed();
         (letting, sunk, Opened, unhooked, wet, watching) = (0, 0, 0, false, false, true);
         lainFrom = fish.transform.rotation;
         // Every second out of the water it has to be given back in the water before it can go.

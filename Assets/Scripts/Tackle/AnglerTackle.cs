@@ -310,6 +310,7 @@ public partial class Angler
         Save.Part("tied flies", () => Tied, list => { Tied.Clear(); if (list != null) Tied.AddRange(list); }); // before the fly on the line, which may be one of them
         Save.Part("fly", () => Pattern, p => Tie(p));
         Save.Part("nymph", () => Nymph, on => { Nymph = on; if (on) LookNymph(); });
+        Save.Part("other lures", () => others, n => { others = n; PaintLures(); });
         Save.Part("ledger", () => Ledger, on => { Ledger = on; if (Sim != null && Way == Tackle.Float && Sim.Ledger != on) NewRig(); });
         Save.Part("pressure", () => Pressure.All, list => { Pressure.All.Clear(); if (list != null) Pressure.All.AddRange(list); }, list => list?.ConvertAll(t => { t.at = Land.At(t.at, out _); return t; }));
         Save.Part("retrieves", () => Retrieve.Learnt, list => { Retrieve.Learnt.Clear(); if (list != null) Retrieve.Learnt.AddRange(list); });
@@ -419,6 +420,7 @@ public partial class Angler
                 return new[] { copy };
             }
             (glints, flanks) = (Own("spoon", spoon), Own("minnow", minnowLure));
+            PaintLures(); // a journey taken up may have set them before
             // White hair tied round the tail hook, as on many a real lure: the fish strike at it, and through brown water it is what the angler sees.
             // Without it the brass in the guide's circle could not be told from the stones (notebook's reader, 2026-12-28).
             hairLook = Paint(whiteSkin, HairColour, 0.25f);
@@ -743,7 +745,7 @@ public partial class Angler
         wrongFly = Way == Tackle.Fly && !Nymph && !Hatches.Matches(Dressed, Hatching); // a nymph is fished below what hatches
         soft = comer != null && Random.value < SoftTakes.Chance(comer.shy, comer.nature.hugs, Save.Clock(), Kinds(), Way == Tackle.Fly ? drag : moving);
         // The wary kinds look a fly over and often leave it; in a hatch all of them leave one unlike what is on the water.
-        chase = new Chase(from, bait, Way == Tackle.Fly, Random.Range(1, int.MaxValue), bold, (comer != null ? 0.35f * comer.shy : 0) + (wrongFly ? 0.8f : 0), jigging && Way == Tackle.Lure);
+        chase = new Chase(from, bait, Way == Tackle.Fly, Random.Range(1, int.MaxValue), bold, (comer != null ? (AsEaten ? 0.15f : 0.35f) * comer.shy : 0) + (wrongFly ? 0.8f : 0), jigging && Way == Tackle.Lure);
         chase.Bumped += () => { bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 2.2f; Did?.Invoke(TackleSound.Bump, lure.position); };
         chase.Took += Took;
         fish.Weigh(kg);
@@ -811,21 +813,25 @@ public partial class Angler
     /// How the fly on the line is dressed.
     public Dressing Dressed => Pattern < Hatches.Patterns.Length ? Hatches.Patterns[Pattern] : new Dressing(Tied[Pattern - 3].x, Tied[Pattern - 3].y);
     /// Its name, for hints and the notebook.
-    public string FlyName => Nymph ? "님프" : Pattern < Hatches.Flies.Length ? Hatches.Flies[Pattern] : Hatches.Name(Dressed);
+    public string FlyName => Nymph && !Larva ? "님프" : Pattern < Hatches.Flies.Length ? Hatches.Flies[Pattern] : Hatches.Name(Dressed);
     /// The nymph's look on the line, and the tuft of yarn above it.
     void LookNymph()
     {
         if (!flyFeather) return;
-        flyFeather.SetColor("_BaseColor", new Color(0.3f, 0.25f, 0.13f)); // hare's ear
-        fly.localScale = Vector3.one;
+        flyFeather.SetColor("_BaseColor", Larva ? Shade(Hatches.Larva) : new Color(0.3f, 0.25f, 0.13f)); // hare's ear
+        fly.localScale = Vector3.one * (Larva ? Dressed.size : 1);
         if (flyLooks != null) for (int i = 0; i < flyLooks.Length; i++) flyLooks[i].gameObject.SetActive(i == flyLooks.Length - 1);
     }
     Transform indicator;
 
     /// The box's fourth fly: a nymph under a tuft of yarn, fished deep in the stream by day. The other flies are kept as they were.
     public bool Nymph { get; private set; }
+    /// The caddis larva tied at camp: one of the tied flies, but fished as the nymph is.
+    bool Larva => Nymph && Pattern >= 3 && Dressed.shade == Hatches.Larva;
+    /// A fly like what the fish have in them there: the larva in running water, the hopper from late morning on while it is dry. The wary look it over less.
+    bool AsEaten => Larva ? InStream || Brook.InPool(cast.Fly) : Way == Tackle.Fly && !Nymph && Dressed.shade == Hatches.Hopper && Hatching == Insect.None && Save.Clock() % 24 is > 10 and < 18 && Weather.Now.Rain < 0.12f;
     /// The nymph's place on the wheel: after the box's three dry flies, before those tied at camp.
-    int Slot => Nymph ? 3 : Pattern < 3 ? Pattern : Pattern + 1;
+    int Slot => Nymph && !Larva ? 3 : Pattern < 3 ? Pattern : Pattern + 1;
     /// How much sooner a nymph is found: by day in the stream, where the fish keep low, more than a dry fly; elsewhere less.
     /// In the stream 0.8 of what it was before the fish could reach a nymph riding the bed (Chase.Beside), when nearly half as many again were taken of those that came (Newcomer, 2026-12-23).
     float Nymphing => InStream || Brook.InPool(cast.Fly) ? (Save.Clock() % 24 is > 8.5 and < 17 ? 1.35f : 0.88f) : 0.8f;
@@ -833,7 +839,7 @@ public partial class Angler
     public Transform FlyLook => fly;
     Transform[] flyLooks; // the box's dry fly, and the small and large ones tied at camp (Tools/make_tackle.py)
     /// Which of the looks a dressing wears: the box's flies their own, a tied one by its size.
-    static int LookOf(Dressing d, bool boxed) => boxed ? 0 : d.size < 0.85f ? 1 : d.size > 1.15f ? 2 : 0;
+    static int LookOf(Dressing d, bool boxed) => boxed ? 0 : d.shade == Hatches.Larva ? 3 : d.size < 0.85f ? 1 : d.size > 1.15f ? 2 : 0;
 
     /// A fly as dressed, for the vice and the pouch: a copy of the one on the line with its own paint, its size and look.
     public Transform FlyCopy(Dressing d, Transform parent)
@@ -856,7 +862,7 @@ public partial class Angler
     /// A new fly from the camp's vice: kept with the others and tied on.
     public void Keep(Dressing d) { Tied.Add(new Vector2(d.shade, d.size)); Tie(3 + Tied.Count - 1); }
     /// The feather's colour for a shade, the box's three exactly as before.
-    public static Color Shade(float shade) => shade <= 0.35f ? Color.Lerp(new Color(0.06f, 0.06f, 0.07f), new Color(0.33f, 0.2f, 0.1f), shade / 0.35f) : Color.Lerp(new Color(0.33f, 0.2f, 0.1f), new Color(0.86f, 0.82f, 0.62f), (shade - 0.35f) / 0.65f);
+    public static Color Shade(float shade) => shade == Hatches.Larva ? new(0.42f, 0.4f, 0.2f) : shade == Hatches.Hopper ? new(0.5f, 0.4f, 0.13f) : shade <= 0.35f ? Color.Lerp(new Color(0.06f, 0.06f, 0.07f), new Color(0.33f, 0.2f, 0.1f), shade / 0.35f) : Color.Lerp(new Color(0.33f, 0.2f, 0.1f), new Color(0.86f, 0.82f, 0.62f), (shade - 0.35f) / 0.65f);
     Material flyFeather;
     readonly System.Collections.Generic.Dictionary<float, Material> feathers = new();
     Pouch pouch;
@@ -873,7 +879,7 @@ public partial class Angler
     {
         int all = Hatches.Flies.Length + Tied.Count;
         Pattern = (pattern % all + all) % all;
-        Nymph = false; // a fly tied on takes the nymph's place
+        Nymph = Pattern >= 3 && Dressed.shade == Hatches.Larva; // else a fly tied on takes the nymph's place
         if (!flyFeather) return;
         flyFeather.SetColor("_BaseColor", Pattern switch { 1 => new Color(0.06f, 0.06f, 0.07f), 2 => new Color(0.86f, 0.82f, 0.62f), 0 => new Color(0.33f, 0.2f, 0.1f), _ => Shade(Dressed.shade) });
         fly.localScale = Vector3.one * (Pattern switch { 1 => 0.7f, 2 => 1.3f, 0 => 1, _ => Dressed.size });
@@ -914,11 +920,39 @@ public partial class Angler
         if (cast.Out > FlyLine.Least + 0.8f) { Mend(); return; } // cast out, the same wheel mends the line, also while the fly rides on a stone or skips; hanging at the feet it still changes the fly
         int all = 4 + Tied.Count, to = ((Slot + (wheel > 0 ? 1 : -1)) % all + all) % all;
         (fitting, fitted) = (FitSwap, 1);
-        Nymph = to == 3;
-        if (!Nymph) Tie(to < 3 ? to : to - 1);
-        else { LookNymph(); Hint.Once("nymph rig", "님프는 물벌레를 닮아 가라앉는 파리입니다. 물에 뜬 털뭉치가 멈칫하면 물고기가 문 것입니다"); }
+        if (to != 3) Tie(to < 3 ? to : to - 1);
+        else { if (Larva) Pattern = 0; Nymph = true; LookNymph(); Hint.Once("nymph rig", "님프는 물벌레를 닮아 가라앉는 파리입니다. 물에 뜬 털뭉치가 멈칫하면 물고기가 문 것입니다"); }
         Did?.Invoke(TackleSound.Change, tip);
         Say(FlyName + "를 달았다");
+    }
+
+    int others; // bit 0: the spoon on the line is the blackened one; bit 1: the minnow the silvered one
+    bool Other => (others & (Wooden ? 2 : 1)) != 0;
+
+    /// With the lure at the hand, the wheel changes between it and the same one in its other colours, once a catch has shown them (Openings).
+    void ChooseLure()
+    {
+        if (Way != Tackle.Lure || !Idle || Bare || thrown || !Openings.Open(Wooden ? Openings.Silver : Openings.Dark, Catches)) return;
+        if (!pouch) pouch = GetComponent<Pouch>();
+        if (pouch && pouch.Open) return;
+        if (idle > 1) Hint.Once(Wooden ? "silver lure" : "dark lure", Wooden ? "휠로 은빛 잔고기 빛깔의 루어로 바꿔 달 수 있습니다" : "휠로 그을린 검은 스푼으로 바꿔 달 수 있습니다. 밤에 좋습니다");
+        float wheel = Controls.Step;
+        if (wheel == 0) return;
+        bool gliding = Time.time < rigTurned + 0.5f; // as in ChooseRig
+        rigTurned = Time.time;
+        if (gliding) return;
+        others ^= Wooden ? 2 : 1;
+        (fitting, fitted) = (FitSwap, 1);
+        PaintLures();
+        Did?.Invoke(TackleSound.Change, tip);
+        Say((Wooden ? Other ? "은빛 나무 루어" : "나무 루어" : Other ? "검은 스푼" : "놋쇠 스푼") + (Wooden ? "를" : "을") + " 달았다");
+    }
+
+    /// Soot over the brass; silver over the painted flanks, the dark back stays.
+    void PaintLures()
+    {
+        foreach (var m in glints) m.SetColor("_BaseColor", (others & 1) != 0 ? new Color(0.05f, 0.05f, 0.055f) : Color.white);
+        foreach (var m in flanks) m.SetColor("_BaseColor", (others & 2) != 0 ? new Color(1.1f, 1.25f, 1.9f) : Color.white);
     }
 
     float mended, rolling; // 1 to 0 while the mended line is seen on its way over
@@ -980,7 +1014,7 @@ public partial class Angler
         // The first time each way of working it is kept up for a while, it is named: the four ways are learnt by doing them, not from a list.
         (styleHeld, lastStyle) = (style == lastStyle ? styleHeld + dt : 0, style);
         if (style != Style.None && splashed && !jigging && styleHeld > 1.5f && !Hint.Teaching && Hint.First("style " + (int)style)) Hint.Say("지금 이렇게 감고 있습니다: " + Retrieve.Names[(int)style]);
-        if (chase != null && !jigging && comer != null) chase.Liking = Retrieve.Liking(comer.name, Cold, style) * Retrieve.LureLiking(comer.name, Wooden, Save.Clock(), Weather.Now.Cloud);
+        if (chase != null && !jigging && comer != null) chase.Liking = Retrieve.Liking(comer.name, Cold, style) * Retrieve.LureLiking(comer.name, Wooden, Save.Clock(), Weather.Now.Cloud, Other);
         // The spoon reaching the bed after the count: the line goes slack, the tip springs back, a tick through the hands.
         if (!Wooden && splashed && !bedded && at.y <= Mathf.Max(Sim.Floor, under) + 0.03f)
         {
@@ -997,6 +1031,7 @@ public partial class Angler
     void TackleTick(float dt, bool pressed)
     {
         ChooseFly();
+        ChooseLure();
         float pace = (transform.position - lastStood).magnitude / dt;
         lastStood = transform.position;
         if (Sim.Fish != FishState.None || over != 0 || Kneeling) return;

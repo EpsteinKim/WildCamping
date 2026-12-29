@@ -31,7 +31,7 @@ public static class Gear
         new(Thing.Oar, "노에 감을 가죽끈에 기름 먹이기", "가죽끈이 부드러워졌다. 노 손잡이에 감아 두면 손이 미끄러지지 않아 배가 더 빨리 나간다", "배를 저어 호수 한가운데서 낚아 보면 손잡이가 아쉬울 것이다", all => all.Exists(c => c.where == "호수 한가운데"), Food.Hair, Food.Scrap),
         new(Thing.Cloth, "주머니에 천 한 폭 잇기", "털실로 천을 이어 붙였다. 주머니에 네 개를 더 담는다", "열 마리쯤 낚고 나면 주머니가 좁을 것이다", all => all.Count >= 10, Food.Hair, Food.Hair, Food.Feather),
         // Three alike: as many as are made can stand at three waters (Rests).
-        new(Thing.Rest, "갈래 가지로 낚싯대 받침 만들기", "낚싯대 받침을 만들었다. 물가에서 줄을 던져 놓고 F를 누르면 받침을 꽂고 낚싯대를 걸쳐 둡니다", "한 마리 낚아 보면 낚싯대를 걸쳐 둘 데가 아쉬울 것이다", all => all.Count >= 1, Food.Twigs, Food.Twigs),
+        new(Thing.Rest, "찌낚싯대도 내려놓을 받침 만들기", "낚싯대 받침을 만들었다. 물가에서 줄을 던져 놓고 F를 누르면 받침을 꽂고 낚싯대를 걸쳐 둡니다", "한 마리 낚아 보면 찌낚싯대도 내려놓고 싶을 것이다", all => all.Count >= 1, Food.Twigs, Food.Twigs),
         new(Thing.Rest, "두 번째 낚싯대 받침 만들기", "받침이 하나 더 생겼다. 다른 물가에도 꽂아 둘 수 있다", "", all => all.Count >= 1, Food.Twigs, Food.Twigs),
         new(Thing.Rest, "세 번째 낚싯대 받침 만들기", "받침이 셋이 되었다. 이만하면 넉넉하다", "", all => all.Count >= 1, Food.Twigs, Food.Twigs),
     };

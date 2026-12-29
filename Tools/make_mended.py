@@ -96,14 +96,14 @@ kit.out = camp; kit.export('cloth_wide', [cloth, kit.thinned(cloth, 'far', 1800)
 def droop(x, y, z, k=1):
     """Held by its left edge, the rest hangs and curls, each layer (k) its own way: waves run out to the free corners."""
     q = x / .086 + .5; free = q * q; low_ = .5 - y / .07
-    return unity((x - .006 * free * low_, y - (.012 + .003 * k) * free - .003 * math.sin(4.1 * q + k) * low_, z + .005 * math.sin(2.6 * q) + free * (.0052 * math.sin(y * 88 + k * .3) + .0045 * low_ + .003 * (k - 1)) + .0016 * math.sin(q * 11 + y * 60 + k * .4)))
+    return unity((x - .006 * free * low_, y - (.017 + .003 * k) * free - .010 * q ** 5 * low_ - .003 * math.sin(4.1 * q + k) * low_, z + .005 * math.sin(2.6 * q) + free * (.0052 * math.sin(y * 88 + k * .3) + .0105 * low_ * low_ + .003 * (k - 1)) + .0016 * math.sin(q * 11 + y * 60 + k * .4)))
 def leaf(w, h, deep, back, seed, front):
     """One fold: soft edges all round, bulging a little. x to the right, y up, z away from the eye (Unity)."""
     a, b = 26, 20; V, F, U, I = [], [], [], []
     for face in (0, 1):
         for j in range(b + 1):
             for i in range(a + 1):
-                u, v = i / a * 2 - 1, j / b * 2 - 1; rim = max(abs(u) ** 14, abs(v) ** 14); f = math.sqrt(max(0, 1 - rim)); x, y = u * w / 2, v * h / 2
+                u, v = i / a * 2 - 1, j / b * 2 - 1; rim = max(abs(u) ** 8, abs(v) ** 8); f = math.sqrt(max(0, 1 - rim)); x, y = u * w / 2 * (1 - .07 * v ** 6), v * h / 2 * (1 - .08 * u ** 6)
                 bulge = deep / 2 * f + f * (.0022 * noise.noise((x * 45, y * 45, seed)) + .0012 * noise.noise((x * 130 + y * 60, y * 40, seed + 5))); sag = .0025 * math.sin(x * 38 + seed) * (1 - v) / 2
                 V.append(droop(x, y + .0015 * noise.noise((x * 40, seed, 0)), back + sag + (bulge if face else -bulge), seed))
         base = face * (a + 1) * (b + 1)

@@ -116,7 +116,13 @@ public class Tying : Chore
         thread.SetPosition(1, bobbin.position);
         if (t is > Fetched and < Hackled && dressed != null)
         {
-            if (!plume) plume = angler.Piece("hackle", new GameObject("Hackle feather").transform, new() { ["feather"] = dressed.Feather, ["quill"] = angler.whiteSkin }).parent;
+            if (!plume)
+            {
+                plume = new GameObject("Hackle feather").transform;
+                var vane = Instantiate(pouch.shapes[(int)Food.Feather], plume).transform; // the one out of the pouch, the end of its quill at the hook
+                vane.localScale = Vector3.one * (Plume / 0.07f);
+                vane.SetLocalPositionAndRotation(Vector3.forward * (Plume * 0.034f / 0.07f), Quaternion.Euler(0, 0, 90)); // its flat side to the eye
+            }
             // The tip between the fingers, the quill towards the hook; what has been wound on is gone from it.
             var way = root - fingers.position;
             float left = Mathf.Min(Plume, way.magnitude);

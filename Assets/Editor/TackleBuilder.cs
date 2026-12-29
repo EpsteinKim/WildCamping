@@ -108,9 +108,15 @@ public static class TackleBuilder
         (importer.mipMapsPreserveCoverage, importer.alphaTestReferenceValue, importer.wrapModeU, importer.wrapModeV, importer.anisoLevel) = (true, 0.4f, TextureWrapMode.Repeat, TextureWrapMode.Clamp, 8);
         if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
         var m = Skin("net_cord", new Color(0.42f, 0.42f, 0.32f), 0.15f);
+        m.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Tackle/net_d.png"));
+        return Cut(m);
+    }
+
+    /// Cut out by the alpha of its picture and seen from both sides.
+    static Material Cut(Material m)
+    {
         m.shader = Shader.Find("HDRP/Lit");
         m.DisableKeyword("_TWIGS");
-        m.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Tackle/net_d.png"));
         m.SetFloat("_AlphaCutoffEnable", 1);
         m.SetFloat("_AlphaCutoff", 0.4f);
         m.SetFloat("_DoubleSidedEnable", 1);
@@ -272,14 +278,19 @@ public static class TackleBuilder
         return Keep(root);
     }
 
-    /// A grey-brown body feather from a duck, the barbs a little apart at the tip; lying flat.
-    static GameObject Feather()
+    /// A duck's, cut out of the photograph of a real one (Tools/make_feather.py); the end of its quill lies at -z.
+    internal static GameObject Feather()
     {
+        var picture = Picture("feather_d", TextureImporterType.Default, true);
+        var importer = (TextureImporter)AssetImporter.GetAtPath("Assets/Art/Tackle/feather_d.png");
+        (importer.mipMapsPreserveCoverage, importer.alphaTestReferenceValue) = (true, 0.4f);
+        if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+        var skin = Skin("feather_vane", new Color(0.62f, 0.6f, 0.54f), 0.2f);
+        skin.SetTexture("_BaseColorMap", picture);
+        skin.SetTexture("_NormalMap", Picture("feather_n", TextureImporterType.NormalMap, false));
+        Cut(skin);
         var root = New("feather");
-        Put(root, "quill", Tube.Along(Path(12, t => new Vector3(0, 0.002f + 0.0015f * t * t, -0.03f + t * 0.06f)), t => 0.0007f * (1.1f - t), 5), Skin("quill", new Color(0.78f, 0.74f, 0.66f), 0.4f));
-        foreach (int side in new[] { -1, 1 })
-            Put(root, "vane", Tube.Along(Path(14, t => new Vector3(side * 0.006f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t * 1.05f)), 0.0018f + 0.0015f * t * t, -0.026f + t * 0.055f)), t => 0.0062f * Mathf.Sin(Mathf.PI * (0.08f + t * 0.88f)), 6, 0.12f),
-                Skin("feather_vane", new Color(0.42f, 0.37f, 0.31f), 0.25f));
+        Put(root, "vane", Object.Instantiate(Read("feather").GetComponentInChildren<MeshFilter>().sharedMesh), skin);
         return Keep(root);
     }
 

@@ -6,7 +6,6 @@ using UnityEngine.Rendering;
 public class Dressed
 {
     public const float Bend = -0.0104f, Wing = -0.0034f;
-    public readonly Material Feather;
     readonly Mesh mesh;
     readonly Matrix4x4 back;
     readonly Vector3[] rest, now;
@@ -28,7 +27,6 @@ public class Dressed
         for (int sub = 0; sub < mesh.subMeshCount; sub++)
         {
             string name = names[sub].name;
-            if (name == "feather") Feather = filter.GetComponent<MeshRenderer>().sharedMaterials[sub];
             foreach (int i in mesh.GetIndices(sub))
                 part[i] = name switch { "steel" => 0, "wing" => 2, "feather" when rest[i].z > -0.0045f && Around(rest[i]) > 0.0011f => 3, _ => 1 };
         }

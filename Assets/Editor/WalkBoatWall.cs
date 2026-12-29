@@ -49,10 +49,32 @@ public static partial class WalkCheck
         Close();
     }
 
+    /// The feather wherever it is seen: at the reel, at the cloth, in the pouch and wound into a fly. Tools/unity.sh WalkCheck.Plumage "WALKED"
+    public static void Plumage()
+    {
+        Ready(10, 2);
+        var pouch = player.GetComponent<Pouch>(); Call(pouch, "Awake");
+        var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake");
+        var tying = player.GetComponent<Tying>(); Call(tying, "Awake"); tying.Begin(camper);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var fire = camper.fire.transform.position;
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+        foreach (var t in new[] { Gear.Thing.Reel, Gear.Thing.Cloth }) { making.Begin(Gear.Next(t).Value); Play(3.8f); Shot(t.ToString()); Call(making, "End"); while (pouch.Spend(Food.Scrap) || pouch.Spend(Food.Hair) || pouch.Spend(Food.Feather)) { } }
+        foreach (var f in new[] { Food.Feather, Food.Hair, Food.Feather, Food.Twigs, Food.Feather, Food.Mushroom }) pouch.Put(f);
+        camper.Tick(Dt, false, false, 0, false, true); Play(1.2f); Shot("spread"); camper.Tick(Dt, false, false, 0, false, true); Play(1);
+        foreach (var r in pouch.shapes[(int)Food.Feather].GetComponentsInChildren<MeshFilter>()) Debug.Log($"WALK feather {r.name}: {(r.sharedMesh ? r.sharedMesh.vertexCount : -1)} points");
+        tying.Begin(); Play(1.85f); Shot("fly");
+        Close();
+    }
+
     /// What a world built before 2026-12-29 has not.
     static void Fit()
     {
         var (boat, pouch) = (Object.FindAnyObjectByType<Boat>(), player.GetComponent<Pouch>());
+        // Made anew only while it is the old one: a prefab whose mesh is replaced in the same run loses it.
+        string plume = UnityEditor.AssetDatabase.GetAssetPath(pouch.shapes[(int)Food.Feather]);
+        if (UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(plume).GetComponentsInChildren<MeshFilter>() is not { Length: 1 } made || !made[0].sharedMesh) { TackleBuilder.Feather(); UnityEditor.AssetDatabase.SaveAssets(); UnityEditor.AssetDatabase.ImportAsset(plume, UnityEditor.ImportAssetOptions.ForceUpdate); }
+        pouch.shapes = pouch.shapes.Select((shape, i) => i == (int)Food.Feather ? UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(plume) : shape).ToArray();
         if (pouch.wide) return;
         Transform Of(string name) { var t = ((GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(CampBuilder.Model(name, false))).transform; t.gameObject.SetActive(false); return t; }
         (pouch.wide, pouch.folded, pouch.strap) = (Of("cloth_wide"), Of("cloth_folded"), BoatBuilder.Strap(null));

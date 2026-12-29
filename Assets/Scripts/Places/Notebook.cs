@@ -211,12 +211,15 @@ public class Notebook : MonoBehaviour
         Food[] needs = { Food.Feather, Food.Hair };
         for (int i = 0; i < FlyBox.All.Length; i++)
         {
-            var (fly, page) = (FlyBox.All[i], sheets[i / 2]);
+            // Two on the left page; three on the right, smaller, the name beside the drawing.
+            bool small = i > 1;
+            var (fly, page) = (FlyBox.All[i], sheets[small ? 1 : 0]);
             bool known = Openings.Open(fly.key, Angler.Catches);
-            float y = 60 + i % 2 * 690;
-            if (flies != null && i < flies.Length) LastPage.Box(page, i % 2 == 0 ? 130 : 270, y, 680, 340).style.backgroundImage = known ? flies[i] : fliesOutlined[i];
-            y += 350;
-            if (known) { paper.Write(page, Side, y, Broad, fly.name, 68); y += 86; }
+            float y = small ? 40 + (i - 2) * 465 : 60 + i * 690;
+            if (flies != null && i < flies.Length) (small ? LastPage.Box(page, Side, y, 400, 200) : LastPage.Box(page, i % 2 == 0 ? 130 : 270, y, 680, 340)).style.backgroundImage = known ? flies[i] : fliesOutlined[i];
+            if (small && known) paper.Write(page, Side + 440, y + 60, Broad - 440, fly.name, 68);
+            y += small ? 210 : 350;
+            if (known && !small) { paper.Write(page, Side, y, Broad, fly.name, 68); y += 86; }
             string words = known ? Gear.Says(fly.does, needs, f => pouch ? pouch.Count(f) : 0) : fly.flies + ".";
             foreach (var line in LastPage.Lines(Widow(words), 56, Broad)) { paper.Write(page, Side, y, Broad, line, 56); y += 60; }
         }

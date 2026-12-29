@@ -357,7 +357,7 @@ public partial class Angler
         flyKnob.localPosition = new Vector3(0.026f, -0.025f, 0);
         fly = new GameObject("Fly").transform;
         // A dry fly: a brown body, a hackle that stands on the water, and a white wing that shows it to the angler.
-        var feather = flyFeather = Paint(whiteSkin, new Color(0.33f, 0.2f, 0.1f), 0.2f);
+        var feather = flyFeather = Paint(flySkin ? flySkin : whiteSkin, new Color(0.33f, 0.2f, 0.1f), 0.2f);
         lure = new GameObject("Lure").transform;
         (spoon, minnowLure) = (new GameObject("Spoon").transform, new GameObject("Minnow").transform);
         foreach (var one in new[] { spoon, minnowLure }) one.SetParent(lure, false);
@@ -366,10 +366,15 @@ public partial class Angler
             var looks = new Dictionary<string, Material>
             {
                 ["steel"] = steel, ["lure"] = lureSkin ? lureSkin : brass, ["lip"] = lipSkin ? lipSkin : rodSkin,
-                ["feather"] = feather, ["rib"] = Paint(whiteSkin, new Color(0.1f, 0.08f, 0.05f), 0.35f), ["wing"] = wingLook = Paint(whiteSkin, new Color(0.9f, 0.9f, 0.88f), 0.25f),
+                ["feather"] = feather, ["rib"] = Paint(whiteSkin, new Color(0.1f, 0.08f, 0.05f), 0.35f), ["wing"] = wingLook = Paint(flySkin ? flySkin : whiteSkin, new Color(0.97f, 0.97f, 0.95f), 0.25f),
                 ["frame"] = Paint(rodSkin, new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), ["line"] = flyLineWound, ["grip"] = Paint(whiteSkin, new Color(0.32f, 0.2f, 0.11f), 0.5f),
             };
             wingLook.SetFloat("_EmissiveExposureWeight", 0);
+            looks["hair"] = Paint(flySkin ? flySkin : whiteSkin, new Color(0.8f, 0.71f, 0.56f), 0.3f);
+            foreach (var m in new[] { feather, looks["hair"] }) m.SetFloat("_TransmissionMask", 0); // only a wing is thin enough for light to pass: with it the hair went green and the body orange
+            looks["varnish"] = Paint(whiteSkin, new Color(0.015f, 0.013f, 0.012f), 0.85f);
+            looks["plate"] = Paint(whiteSkin, new Color(0.075f, 0.034f, 0.012f), 0.7f);
+            looks["amber"] = Paint(whiteSkin, new Color(0.36f, 0.19f, 0.06f), 0.55f);
             Piece("flyreel", flyReel, looks);
             Piece("flyspool", flySpool, looks);
             looks["hazel"] = Paint(whiteSkin, new Color(0.3f, 0.23f, 0.15f), 0.3f);
@@ -397,7 +402,7 @@ public partial class Angler
             foreach (var k in new[] { "steel", "bead" }) looks[k] = Paint(whiteSkin, looks[k].GetColor("_BaseColor"), Mathf.Min(0.72f, looks[k].GetFloat("_Smoothness")), looks[k].GetFloat("_Metallic")); // a little dulled, as a used spoon is: the sun's highlight spreads into the flash a fish sees
             // Fly hooks are bronzed: in the bright steel of the lures' they took the blue of the sky like painted plastic.
             var dressed = new Dictionary<string, Material>(looks) { ["steel"] = Paint(whiteSkin, new Color(0.17f, 0.12f, 0.075f), 0.55f, 1) };
-            flyLooks = new[] { Piece("fly", fly, dressed), Piece("fly_small", fly, dressed), Piece("fly_large", fly, dressed), Piece("fly_moth", fly, dressed), Piece("larva", fly, dressed), Piece("nymph", fly, dressed) };
+            flyLooks = new[] { Piece("fly", fly, dressed), Piece("fly_small", fly, dressed), Piece("fly_large", fly, dressed), Piece("fly_moth", fly, dressed), Piece("fly_caddis", fly, dressed), Piece("larva", fly, dressed), Piece("nymph", fly, dressed) };
             for (int i = 1; i < flyLooks.Length; i++) flyLooks[i].gameObject.SetActive(false);
             // A post of bright yarn stands up out of the dry flies, as on a parachute pattern: what an angler ties in to see his fly at all. Without
             // it the fly at 6 m was two pale strokes of 6 pixels that the words told the player to watch (notebook's first five minutes, 2026-12-25).
@@ -407,7 +412,7 @@ public partial class Angler
             for (int i = 0; i < Sunk; i++)
             {
                 var post = Shape(PrimitiveType.Cylinder, postLook, flyLooks[i], new Vector3(0, 0.0039f, -0.0022f), new Vector3(0.0028f, 0.0033f, 0.0028f), 0);
-                post.GetComponent<MeshFilter>().sharedMesh = tuft ??= Tuft(30, 0.1f, 0.032f); // a tuft, not a column: grown far out, a cylinder was a small brick at 9 m
+                post.GetComponent<MeshFilter>().sharedMesh = tuft ??= Tuft(54, 0.25f, 0.02f); // a tuft, not a column: grown far out, a cylinder was a small brick at 9 m
                 post.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 posts[i] = post.transform;
             }
@@ -839,10 +844,10 @@ public partial class Angler
     float Nymphing => InStream || Brook.InPool(cast.Fly) ? (Save.Clock() % 24 is > 8.5 and < 17 ? 1.35f : 0.88f) : 0.8f;
     /// The look of the fly on the line, for the tying at camp to copy.
     public Transform FlyLook => fly;
-    Transform[] flyLooks; // the box's dry fly, the midge, the mayfly and the moth tied at camp, then those that sink: the caddis larva and the box's nymph (Tools/make_tackle.py)
-    const int Sunk = 4; // the first of these
+    Transform[] flyLooks; // the box's dry fly, the midge, the mayfly, the moth and the caddis tied at camp, then those that sink: the caddis larva and the box's nymph (Tools/make_tackle.py)
+    const int Sunk = 5; // the first of these
     /// Which of the looks a dressing wears: the box's flies their own, a tied one by its size.
-    static int LookOf(Dressing d, bool boxed) => boxed ? 0 : d.shade == Hatches.Larva ? Sunk : d.shade == Hatches.Moth ? 3 : d.size < 0.85f ? 1 : d.size > 1.15f ? 2 : 0;
+    static int LookOf(Dressing d, bool boxed) => boxed ? 0 : d.shade == Hatches.Larva ? Sunk : d.shade == Hatches.Moth ? 3 : d.shade == Hatches.Caddis ? 4 : d.size < 0.85f ? 1 : d.size > 1.15f ? 2 : 0;
 
     /// A fly as dressed, for the vice and the pouch: a copy of the one on the line with its own paint, its size and look.
     public Transform FlyCopy(Dressing d, Transform parent)
@@ -857,7 +862,7 @@ public partial class Angler
             paint.SetColor("_BaseColor", Shade(d.shade));
         }
         // White enough to be found on the water, before the eyes the wing was a cut of paper: there a duller feather, whose fibres are seen.
-        if (!wingNear && wingLook) { wingNear = new Material(wingLook); wingNear.SetColor("_BaseColor", new Color(0.68f, 0.67f, 0.61f)); wingNear.SetColor("_EmissiveColor", Color.black); }
+        if (!wingNear && wingLook) { wingNear = new Material(wingLook); wingNear.SetColor("_BaseColor", new Color(0.86f, 0.86f, 0.84f)); wingNear.SetColor("_EmissiveColor", Color.black); }
         foreach (var r in copy.GetComponentsInChildren<Renderer>(true)) r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m => m == flyFeather ? paint : m == wingLook ? wingNear : m);
         if (flyLooks != null) for (int i = 0; i < flyLooks.Length; i++) copy.GetChild(i).gameObject.SetActive(i == LookOf(d, false));
         copy.localScale = Vector3.one * d.size;
@@ -868,7 +873,7 @@ public partial class Angler
     /// A new fly from the camp's vice: kept with the others and tied on.
     public void Keep(Dressing d) { Tied.Add(new Vector2(d.shade, d.size)); Tie(3 + Tied.Count - 1); }
     /// The feather's colour for a shade, the box's three exactly as before.
-    public static Color Shade(float shade) => shade == Hatches.Larva ? new(0.29f, 0.285f, 0.2f) : shade == Hatches.Moth ? new(0.84f, 0.79f, 0.64f) : shade == Hatches.Hopper ? new(0.5f, 0.4f, 0.13f) : shade <= 0.35f ? Color.Lerp(new Color(0.06f, 0.06f, 0.07f), new Color(0.33f, 0.2f, 0.1f), shade / 0.35f) : Color.Lerp(new Color(0.33f, 0.2f, 0.1f), new Color(0.86f, 0.82f, 0.62f), (shade - 0.35f) / 0.65f);
+    public static Color Shade(float shade) => shade == Hatches.Larva ? new(0.42f, 0.4f, 0.26f) : shade == Hatches.Caddis ? new(0.25f, 0.16f, 0.09f) : shade == Hatches.Moth ? new(0.87f, 0.85f, 0.78f) : shade == Hatches.Hopper ? new(0.5f, 0.4f, 0.13f) : shade <= 0.35f ? Color.Lerp(new Color(0.06f, 0.06f, 0.07f), new Color(0.33f, 0.2f, 0.1f), shade / 0.35f) : Color.Lerp(new Color(0.33f, 0.2f, 0.1f), new Color(0.86f, 0.82f, 0.62f), (shade - 0.35f) / 0.65f);
     Material flyFeather;
     readonly System.Collections.Generic.Dictionary<float, Material> feathers = new();
     Pouch pouch;

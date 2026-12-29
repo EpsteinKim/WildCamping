@@ -11,7 +11,7 @@ PAPER = np.array([.86, .82, .73])
 DRAWINGS = [('minnow', 'minnow', .75, (1, 1, 1), 0), ('trout', 'trout', .8, (1, 1, 1), 0), ('char', 'char', .8, (1, 1, 1), 0), ('old_char', 'char', 1, (.82, .8, .84), 5), ('catfish', 'catfish', .9, (1, 1, 1), 0),
             ('masu', 'masu', .8, (1, 1, 1), 0), ('lenok', 'lenok', .85, (1, 1, 1), 0), ('mandarin', 'mandarin', .9, (1, 1, 1), 0), ('carp', 'carp', .85, (1, 1, 1), 0), ('crucian', 'crucian', .85, (1, 1, 1), 0), ('smelt', 'smelt', .7, (1, 1, 1), 0), ('taimen', 'taimen', .9, (1, 1, 1), 0),
             ('eel', 'eel', .9, (1, 1, 1), 0),
-            ('fly_small', 'fly:.06,.06,.07', .8, (1, 1, 1), 0), ('fly_large', 'fly:.86,.82,.62', .7, (1, 1, 1), 0), ('larva', 'fly:.36,.345,.21', .8, (1, 1, 1), 0), ('fly_moth', 'fly:.84,.79,.64', .55, (1, 1, 1), 0)]
+            ('fly_small', 'fly:.06,.06,.07', .8, (1, 1, 1), 0), ('fly_large', 'fly:.86,.82,.62', .7, (1, 1, 1), 0), ('larva', 'fly:.42,.40,.26', .8, (1, 1, 1), 0), ('fly_caddis', 'fly:.3,.17,.08', .8, (1, 1, 1), 0), ('fly_moth', 'fly:.84,.79,.64', .55, (1, 1, 1), 0)]
 only = sys.argv[sys.argv.index('--') + 2:]
 scene = bpy.context.scene
 
@@ -26,7 +26,7 @@ def soft(rng, r):
 def moved(a, dx, dy):
     y, x = np.mgrid[0:H, 0:W]; return a[np.clip(y + dy, 0, H - 1).astype(int), np.clip(x + dx, 0, W - 1).astype(int)]
 
-FLY = {'steel': (.2, .17, .12), 'rib': (.1, .08, .05), 'wing': (.9, .9, .88)}
+FLY = {'steel': (.2, .17, .12), 'rib': (.1, .08, .05), 'wing': (.97, .97, .95), 'hair': (.8, .66, .44), 'varnish': (.015, .013, .012), 'plate': (.075, .034, .012), 'amber': (.36, .19, .06)}
 
 def render(model, name):
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
@@ -42,6 +42,9 @@ def render(model, name):
         for slot in fish.material_slots:
             kind = slot.material.name.split('.')[0]; m = bpy.data.materials.new(kind); m.use_nodes = True; b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); b.inputs['Roughness'].default_value = .9
             b.inputs['Base Color'].default_value = (*(FLY[kind] if kind in FLY else map(float, model[4:].split(','))), 1); slot.material = m
+            if kind in ('feather', 'wing', 'hair'):  # tinted from the one picture of all flies, and cut out by it (make_flyskin.py)
+                t = m.node_tree; i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(f'{art}/../Tackle/fly_d.png', check_existing=True); x = t.nodes.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1
+                x.inputs[7].default_value = b.inputs['Base Color'].default_value; t.links.new(i.outputs[0], x.inputs[6]); t.links.new(x.outputs[2], b.inputs['Base Color']); g = t.nodes.new('ShaderNodeMath'); g.operation = 'GREATER_THAN'; g.inputs[1].default_value = .4; t.links.new(i.outputs[1], g.inputs[0]); t.links.new(g.outputs[0], b.inputs['Alpha'])
     else:
         m = bpy.data.materials.new('look'); m.use_nodes = True; t = m.node_tree
         i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(f'{art}/{model}_d.jpg')

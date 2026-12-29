@@ -4,7 +4,7 @@ Shader "WildCamping/Swarm"
 {
     SubShader
     {
-        Tags { "RenderPipeline" = "HDRenderPipeline" "Queue" = "Transparent" "RenderType" = "HDUnlitShader" }
+        Tags { "RenderPipeline" = "HDRenderPipeline" "Queue" = "Transparent+5" "RenderType" = "HDUnlitShader" } // after the brook's water, which is a transparent mesh and painted over all that flew above it
         Pass
         {
             Name "ForwardOnly"
@@ -30,7 +30,7 @@ Shader "WildCamping/Swarm"
             float4 _SwarmLook[3]; // how tall, how wide (radius), its own number, how much sun reaches it
             float4 _SwarmLean[3]; // xy: how far the whole of it has wandered over the ground, zw: and its top leans with the wind
             float4 _SwarmLand;    // for each of the three, 1 with land behind it and no sun on it
-            float4 _SwarmAir;     // x: seconds, y: 1 for mayflies, larger, paler and slower
+            float4 _SwarmAir;     // x: seconds, y: 1 for mayflies, larger, paler and slower, z: 1 for caddis, a few brown ones fluttering about low over the brook
             float _SwarmMark;     // for the checks: one more than the number of the insect drawn red, 0 none
             float4 _SwarmLamp, _SwarmCandela; // xyz: a lit lantern; how strong its flame is, and the wide light round it (Lantern.Spread)
             float4 _SunLight, _SunWay, _Hearth;  // Campfire
@@ -42,6 +42,14 @@ Shader "WildCamping/Swarm"
             float3 Fly(uint n, uint c, float t)
             {
                 float tall = _SwarmLook[c].x, own = _SwarmLook[c].z;
+                if (_SwarmAir.z > 0.5)
+                {
+                    // To and fro over the water without a plan, a hand to a forearm above it, each wing beat felt as a tremble.
+                    float pace = 0.45 + 0.5 * Dice(n, 6), from = Dice(n, 7) * TWO_PI, span = _SwarmLook[c].y * (0.5 + 0.6 * Dice(n, 3));
+                    float2 way = float2(sin(t * pace + from) + 0.35 * sin(t * pace * 2.7 + from * 2), cos(t * pace * 0.77 + from * 3) + 0.35 * sin(t * pace * 3.1 + from)) * span;
+                    way += float2(sin(t * (7 + 4 * pace) + from), cos(t * (6 + 5 * pace) + from * 2)) * 0.05;
+                    return _Swarm[c].xyz + float3(way.x, tall * (0.2 + 0.8 * Dice(n, 1)) + 0.09 * sin(t * pace * 3.7 + from) + 0.03 * sin(t * (9 + 5 * pace) + from), way.y);
+                }
                 float h = (Dice(n, 1) + Dice(n, 2)) * 0.5; // thickest in the middle, thin at both ends
                 float round = Dice(n, 3) * TWO_PI, out_ = sqrt(-0.35 * log(max(Dice(n, 4), 0.01)));
                 // A few come and go farther out.
@@ -84,6 +92,8 @@ Shader "WildCamping/Swarm"
                 // The sun gone, or behind the wood, a wing here and there still throws the glow of the sky behind it to the eye as it turns: by that one finds them. Less near by, where they looked like snow.
                 light += EvaluateAmbientProbe(float3(view.x, 0.1, view.z)) * (1 - _SwarmLook[c].w * saturate(_SunWay.y * 3.5)) * step(0.6, Dice(n, 12)) * lerp(lerp(4.5, 2.5, _SwarmAir.y), 7, saturate((length(GetCameraRelativePositionWS(p)) - 4) / 12)) * pow(saturate(sin(t * (2.5 + 4 * Dice(n, 13)) + n)), 6);
                 light += (Lamp(p, _SwarmLamp.xyz, _SwarmCandela.x, _SwarmCandela.y) + Lamp(p, _Hearth.xyz, _Hearth.w, 0)) * glint * pale;
+                // Caddis are found by their pale brown wings, near and far alike; the throws of light that show a midge made fireflies of them.
+                if (_SwarmAir.z > 0.5) light = float3(1, 0.88, 0.7) * ((EvaluateAmbientProbe(float3(0, 1, 0)) * 3 * (0.8 + 0.2 * sin(t * 23 + n))) + (Lamp(p, _SwarmLamp.xyz, _SwarmCandela.x, _SwarmCandela.y) + Lamp(p, _Hearth.xyz, _Hearth.w, 0)) * 0.6);
                 return light;
             }
 
@@ -105,7 +115,7 @@ Shader "WildCamping/Swarm"
                 float2 half_ = _ScreenSize.xy * 0.5, a = now.xy / now.w * half_, b = was.xy / was.w * half_, way = a - b;
                 float streak = min(length(way), 5);
                 way = streak > 0.01 ? normalize(way) : float2(0, 1);
-                float real = lerp(0.003, 0.008, may) * abs(UNITY_MATRIX_P[1][1]) / now.w * half_.y, r = clamp(real, lerp(0.5, 0.95, _SwarmLand[c]), lerp(2, 2.6, may)); // pale before a dark wood a midge 5 m off was a grey pixel nobody found
+                float moth = _SwarmAir.z, real = lerp(lerp(0.003, 0.008, may), 0.010, moth) * abs(UNITY_MATRIX_P[1][1]) / now.w * half_.y, r = clamp(real, lerp(lerp(0.5, 0.95, _SwarmLand[c]), 1.3, moth), lerp(lerp(2, 2.6, may), 3.4, moth)); // pale before a dark wood a midge 5 m off was a grey pixel nobody found
                 float2 at = Corners[id % 6] * float2(streak * 0.5 + r + 0.6, r + 0.6);
                 now.xy = ((a + b) * 0.5 + way * at.x + float2(-way.y, way.x) * at.y) / half_ * now.w;
                 o.at = now;

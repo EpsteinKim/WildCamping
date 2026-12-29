@@ -10,7 +10,7 @@ public class Dressed
     readonly Matrix4x4 back;
     readonly Vector3[] rest, now;
     readonly byte[] part; // 0 hook, 1 body, 2 wing, 3 hackle
-    /// The moth's wing lies back and is tied in last, over a hackle wound along the whole body; the larva is humped and has no hackle but the down under its belly.
+    /// The wing of the moth and of the caddis lies back and is tied in last, over a hackle wound along the whole body; the larva is humped and has no hackle but the down under its belly.
     readonly bool laid, humped;
 
     public Dressed(Transform look, GameObject models, float shade)
@@ -31,11 +31,11 @@ public class Dressed
         {
             string name = names[sub].name;
             foreach (int i in mesh.GetIndices(sub))
-                part[i] = name switch { "steel" => 0, "wing" => 2, "feather" when (laid ? Around(rest[i]) > 0.0018f : humped ? rest[i].y < Middle(rest[i].z) - 0.0014f : rest[i].z > -0.0045f && Around(rest[i]) > 0.0011f) => 3, _ => 1 };
+                part[i] = name switch { "steel" => 0, "wing" or "hair" => 2, "feather" when (laid ? Around(rest[i]) > 0.0018f : humped ? rest[i].y < Middle(rest[i].z) - 0.0014f : rest[i].z > -0.0045f && Around(rest[i]) > 0.0011f) => 3, _ => 1 };
         }
     }
 
-    public static bool Laid(float shade) => shade == Hatches.Moth;
+    public static bool Laid(float shade) => shade is Hatches.Moth or Hatches.Caddis;
     /// How high the shank runs, so far from the eye (make_tackle.py).
     public float Middle(float z) => humped ? 0.0019f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(-z / 0.011f)) : 0;
     static float Around(Vector3 v) => new Vector2(v.x, v.y - 0.0004f).magnitude;

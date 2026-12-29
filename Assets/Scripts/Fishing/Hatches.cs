@@ -30,8 +30,8 @@ public static class Hatches
     public static readonly Dressing[] Patterns = { new(0.35f, 1), new(0, 0.7f), new(1, 1.3f) };
     /// What was chosen from when tying one's own, before each fly had its insect (FlyBox): three shades and three sizes. Flies tied then are kept.
     public static readonly float[] Shades = { 0, 0.35f, 1 }, Sizes = { 0.7f, 1, 1.3f };
-    /// Shades beyond pale: not a colour but another creature, tied once a catch has shown it (Openings): the hopper of the banks, and the caddis larva, fished deep as a nymph.
-    public const float Hopper = 2, Larva = 3, Moth = 4;
+    /// Shades beyond pale: not a colour but another creature, tied once a catch has shown it (Openings): the hopper of the banks, the caddis larva, fished deep as a nymph, the moth and the grown caddis. On the water the last two count as the brown fly does, by their size.
+    public const float Hopper = 2, Larva = 3, Moth = 4, Caddis = 5;
     public static readonly string[] ShadeWords = { "검은", "갈색", "흰" }, SizeWords = { "작은", "보통", "큰" };
 
     /// Whether a fly passes for what is on the water: dark and small in a midge hatch, pale and large in a mayfly hatch. Out of a hatch any will do.

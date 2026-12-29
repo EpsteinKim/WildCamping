@@ -479,7 +479,7 @@ public partial class Angler : MonoBehaviour
         var aim = Quaternion.AngleAxis(Mathf.Clamp(eye.eulerAngles.x > 180 ? eye.eulerAngles.x - 360 : eye.eulerAngles.x, -30, 20), eye.right)
             * Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
         // The float rod's tip lets go 2 m further out and a metre higher: for the same short throws it is given less, or a click went 5.3 m.
-        return (aim + Vector3.up * 0.65f).normalized * (FishingSim.Pace(load, Way == Tackle.Lure) * Gear.Throw);
+        return (aim + Vector3.up * 0.65f).normalized * (FishingSim.Pace(load, Way == Tackle.Lure) * Gear.Throw(load));
     }
     /// Where the float or the lure would come down, on the water or the ground, if the button were let go now; null when nothing is being
     /// loaded (for the fly see FlyLands). From the release point, the rig under the tip, the rod some 50 degrees up over
@@ -920,7 +920,7 @@ public partial class Angler : MonoBehaviour
         // that lowered the rod to the fish for a second, straight on a taut line (Logs/tackle-edit/04-rods-flytake).
         if (fighting && !turnedHooked) paid = 0;
         turnedHooked = fighting;
-        winding = Mathf.Lerp(winding, turned ? Mathf.Clamp(-paid / dt, fighting ? Winding * 0.45f : 0, reelPace) / 0.7f : 0, quick);
+        winding = Mathf.Lerp(winding, turned ? Gear.Turns(Mathf.Clamp(-paid / dt, fighting ? Winding * 0.45f : 0, reelPace)) : 0, quick);
         running = Mathf.Lerp(running, fighting ? Mathf.Max(0, paid / dt) : 0, quick);
         LetRun = Mathf.MoveTowards(LetRun, !turned && running > 0.15f ? 1 : 0, dt / 0.2f); // off the handle as the drag gives, on any reel
         if (Way == Tackle.Fly)

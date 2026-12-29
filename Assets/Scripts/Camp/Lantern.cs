@@ -48,11 +48,27 @@ public class Lantern : Chore
     {
         base.Begin(owner);
         ashore = lantern.parent;
-        (standing, inHand) = (Spread(), Spread(carried: true));
         top = lantern.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.max.y;
         star = Star(flame.gameObject);
+        foreach (var r in lantern.GetComponentsInChildren<Renderer>(true))
+            r.sharedMaterials = Array.ConvertAll(r.sharedMaterials, m => m && m.name == "glass" ? glass ??= new Material(m) { name = "lantern glass" } : m);
+        Gear.Changed += Rubbed;
+        Rubbed();
         onHandle = new HandHold(lantern, new Vector3(0, top - 0.004f, 0), Vector3.right, new Vector3(0, 1, -0.3f), 0.004f);
     }
+
+    Material glass;
+    void OnDestroy() => Gear.Changed -= Rubbed;
+    /// Smoked by many evenings, until it is rubbed clean.
+    void Rubbed()
+    {
+        if (!this) { Gear.Changed -= Rubbed; return; } // of a world left behind, as in Angler.ShowGear
+        if (glass) glass.SetColor("_BaseColor", Color.Lerp(new Color(0.03f, 0.018f, 0.008f, 0.42f), new Color(0.03f, 0.03f, 0.03f, 0.06f), 0.5f * Gear.Level(Gear.Thing.Lantern)));
+        if (standing) { Pot.Discard(standing); Pot.Discard(inHand); }
+        (standing, inHand) = (Spread(Slope), Spread(Slope, carried: true));
+        Light(flame.enabled);
+    }
+    static float Slope => 0.2466f / Mathf.Pow(Gear.Light, 1 / 3f);
 
     /// By night a small flame is seen from far across the water, because the eye spreads it: drawn at its true size it was less than a pixel from the boat, and nobody could find back by it.
     static LensFlareComponentSRP Star(GameObject at)
@@ -162,7 +178,7 @@ public class Lantern : Chore
     {
         if (carried || !flame.enabled) return 0;
         Vector3 low = at - flame.transform.position, high = at - beam.transform.position;
-        return flame.intensity / Mathf.Max(0.02f, low.sqrMagnitude) + beam.intensity * Share(high.normalized.y) / Mathf.Max(0.02f, high.sqrMagnitude);
+        return flame.intensity / Mathf.Max(0.02f, low.sqrMagnitude) + beam.intensity * Share(high.normalized.y, Slope) / Mathf.Max(0.02f, high.sqrMagnitude);
     }
 
     void Board(Boat to)

@@ -47,7 +47,6 @@ public class Tying : Chore
     {
         t = 0;
         shades.RemoveRange(3, shades.Count - 3);
-        if (Openings.Open(Openings.Hopper, Angler.Catches)) shades.Add(Hatches.Hopper);
         if (Openings.Open(Openings.Larva, Angler.Catches)) shades.Add(Hatches.Larva);
         shade = Mathf.Min(shade, shades.Count - 1);
         hook = new GameObject("Fly in the vice").transform;

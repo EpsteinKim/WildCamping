@@ -21,7 +21,7 @@ public static class Gear
     /// Those of one thing stand in the order they are made in.
     public static readonly Step[] Steps =
     {
-        new(Thing.Line, "줄에 생선 기름 먹이기", "줄이 매끄러워졌다. 찌와 루어가 조금 더 멀리 날아간다", "몇 마리 더 낚으면 줄 다루는 법이 보일 것이다", all => all.Count >= 3, Food.Scrap),
+        new(Thing.Line, "줄에 생선 기름 먹이기", "줄이 매끄러워졌다. 찌와 루어가 조금 더 멀리 날아간다", "한 마리 낚아 보면 줄 다루는 법이 보일 것이다", all => all.Count >= 1, Food.Scrap),
         new(Thing.Line, "줄에 기름 한 번 더 먹이기", "줄이 손가락에서 미끄러진다. 찌와 루어가 더 멀리 날아간다", "여러 물고기를 만나 보면 줄을 더 잘 알게 될 것이다", all => all.Select(c => c.kind).Distinct().Count() >= 5, Food.Scrap, Food.Scrap),
         new(Thing.Reel, "깃털로 릴에 기름칠하기", "릴이 가볍게 돈다. 빈 찌를 더 빨리 거둔다", "묵직한 물고기가 릴을 울려 보아야 안다", all => all.Exists(c => c.kg >= 0.5f), Food.Scrap, Food.Feather),
         new(Thing.Reel, "릴 속까지 기름칠하기", "릴이 소리 없이 돈다. 빈 찌를 훨씬 빨리 거둔다", "더 큰 물고기가 릴 속까지 울려 보아야 안다", all => all.Exists(c => c.kg >= 1.5f), Food.Scrap, Food.Scrap, Food.Feather),
@@ -58,11 +58,15 @@ public static class Gear
     public static List<(Food food, int many)> Missing(Food[] needs, Func<Food, int> have) =>
         needs.GroupBy(f => f).Select(g => (g.Key, g.Count() - have(g.Key))).Where(m => m.Item2 > 0).ToList();
 
-    /// Speed of a throw: its reach grows with the square, 6 and 12 in a hundred further.
-    public static float Throw => 1 + 0.03f * Level(Thing.Line);
+    /// Speed of the longest throw, for a reach 6 and 12 in a hundred further. Up to a load of 1.5 s nothing changes, so that the hand need not learn the near throws anew.
+    public static float Throw(float load) => 1 + 0.045f * Level(Thing.Line) * Math.Clamp((load - 1.5f) / 0.1f, 0, 1);
     /// Metres a second an empty float is wound home at.
     public static float Home => 2.8f + 0.5f * Level(Thing.Reel);
-    public static float Light => 1 + 0.2f * Level(Thing.Lantern);
+    /// Turns of the crank a second for a line coming in so fast: 70 cm a turn, more of it once the hand cannot go round quicker.
+    public static float Turns(float speed) => Math.Min(speed / 0.7f, 4.3f);
+    /// Times the lantern's strength. The nearby ground stays as bright and the ring of light grows with the cube root, 14 and 26 in a hundred wider (Lantern.Slope):
+    /// merely brighter, the eye took it back at once and nothing was seen of it.
+    public static float Light => 1 + 0.5f * Level(Thing.Lantern);
 
     static string Where(Food food) => food switch { Food.Scrap => "챙긴 물고기에서 생선 조각", Food.Feather => "물가에서 새 깃털", Food.Hair => "숲의 낮은 가지에서 사슴 털", _ => "숲에서 마른 잔가지" };
 

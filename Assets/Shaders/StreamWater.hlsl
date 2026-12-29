@@ -419,9 +419,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
                 float2 at = float2(uv.x, uv.y * 1.7), runs = float2(0, time);
                 float clot = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 3.1 - runs * 1.1).z;
                 clot = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 3.1 - runs * 1.1 + float2(0, 0.3 * (clot - 0.5))).z;
-                float beads = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 8.3 - runs * 2.1 + 0.3 * clot).z, froth = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at.yx * 19 - runs.yx * 4.3).z;
-                clot = smoothstep(0.42, 0.6, clot + (beads - 0.5) * 0.8 + (froth - 0.5) * 0.4 + (rafts.z - 0.5) * 0.7 + (broken - 0.6) * 0.45); // the more it breaks the fewer holes, but never none: dark rents run through the whitest water (photographs)
-                foam = lerp(foam, max(0.35 * foam, clot * smoothstep(0.2, 0.55, broken) * smoothstep(0.004, 0.03, skin) * lerp(0.6, 1, froth)), boil); thick = lerp(thick, clot * saturate(0.1 + 0.7 * beads + 0.8 * (froth - 0.3)), boil); // never white all through: full of bubbles, or it was torn paper
+                float beads = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 8.3 - runs * 2.1 + 0.3 * clot).z, froth = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * float2(23, 7) - runs * 2.6).z; // drawn out along the run: round, they were a carpet of white dots
+                clot = smoothstep(0.36, 0.8, clot + (beads - 0.5) * 0.8 + (froth - 0.5) * 0.7 + (rafts.z - 0.5) * 0.7 + (broken - 0.6) * 0.45); // the more it breaks the fewer holes, but never none: dark rents run through the whitest water (photographs)
+                foam = lerp(foam, max(0.35 * foam, clot * smoothstep(0.2, 0.55, broken) * smoothstep(0.004, 0.03, skin) * lerp(0.6, 1, froth)), boil); thick = lerp(thick, clot * lerp(clot, 1, 0.4) * saturate(0.25 + 0.6 * beads + 0.5 * (froth - 0.3)), boil); // milky first and white only in its heart, with grainy edges: with sharp ones, all of one white, the clots were scraps of paper
             }
         }
         else
@@ -472,7 +472,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
     float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(normal, V)), 5);
     // Thin foam lets the water's colour through, only heaped foam is white.
-    surfaceData.baseColor = lerp(depths * (1 - clear) + air * bubbly, lerp(bubbly * 0.6, float3(0.67, 0.65, 0.61) * lerp(1, float3(0.9, 0.82, 0.7), saturate(_Brook.w)), thick), max(foam, rim)); // the silt of a spate dyes its foam too; // a little warm: pure white, under the blue sky of the shade it was blue beside the brown stones
+    surfaceData.baseColor = lerp(depths * (1 - clear) + air * bubbly, lerp(bubbly * 0.6, float3(0.67, 0.65, 0.61) * (pool ? 1 : 0.82) * lerp(1, float3(0.9, 0.82, 0.7), saturate(_Brook.w)), thick), max(foam, rim)); // the silt of a spate dyes its foam too; // a little warm: pure white, under the blue sky of the shade it was blue beside the brown stones
 #ifdef WARM
     float upper = 0;
 #else

@@ -1835,11 +1835,23 @@ public static class StreamBuilder
                     points = points.Select(v => over.MultiplyPoint3x4(v)).ToArray();
                     turned++;
                 }
-                float high = Wide(up), third = points.Min(v => Vector3.Dot(v, up)) + high / 3;
-                float down = points.Where(v => Vector3.Dot(v, up) < third).Max(v => v.y - Land(v.x, v.z)) + 0.02f;
+                float high = Wide(up);
+                // How deep it must go: its lowest third, and whatever of it faces the ground, but for the odd dent.
+                float Need(Matrix4x4 as_)
+                {
+                    var m = as_ * inner;
+                    var faces = mesh.normals.Select(n => m.inverse.transpose.MultiplyVector(n).normalized).ToArray();
+                    var at_ = mesh.vertices.Select(v => m.MultiplyPoint3x4(v)).ToArray();
+                    float third = at_.Min(v => Vector3.Dot(v, up)) + high / 3;
+                    var over = at_.Where((v, n) => Vector3.Dot(v, up) < third || Vector3.Dot(faces[n], up) < -0.2f).Select(v => v.y - Land(v.x, v.z)).OrderBy(h => h).ToArray();
+                    return over[(int)(over.Length * 0.93f)] + 0.02f;
+                }
+                float down = Need(at);
+                var other = Matrix4x4.Translate(middle) * Matrix4x4.Rotate(Quaternion.AngleAxis(180, thin)) * Matrix4x4.Translate(-middle) * at;
+                if (down > 0.15f * high && Need(other) is var less && less < down - 0.05f * high) { (at, down) = (other, less); points = mesh.vertices.Select(v => (other * inner).MultiplyPoint3x4(v)).ToArray(); turned++; } // its broad side lay on top
                 if (down <= 0 && at == one.at) continue;
                 down = Mathf.Max(0, down);
-                if (down > 0.55f * high || points.Max(v => v.y - Land(v.x, v.z)) - down < 0.06f) { put.RemoveAt(i); gone++; continue; }
+                if (down > 0.65f * high || points.Max(v => v.y - Land(v.x, v.z)) - down < 0.06f) { put.RemoveAt(i); gone++; continue; }
                 if (down > 0.03f) sunk++;
                 bedded.Remove(one.at);
                 one.at = Matrix4x4.Translate(Vector3.down * down) * at;

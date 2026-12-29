@@ -101,7 +101,7 @@ public class Stream : MonoBehaviour
         Graphics.RenderMesh(new RenderParams(sheet) { worldBounds = bounds, shadowCastingMode = ShadowCastingMode.Off }, mesh, 0, Matrix4x4.identity);
         void Fly(int kind, int count) =>
             Graphics.RenderPrimitives(new RenderParams(kinds[kind]) { worldBounds = bounds, shadowCastingMode = ShadowCastingMode.Off }, MeshTopology.Triangles, 6, count);
-        if (away < Close) { Fly(1, 1500); Fly(3, 600); }
+        if (away < Close) { Fly(1, 1500); Fly(3, 1200); }
         if (away < Mid) Fly(2, away < Close ? 48 : 16);
     }
 
@@ -109,6 +109,7 @@ public class Stream : MonoBehaviour
     void Light(bool all)
     {
         var sun = Shader.GetGlobalVector(SunLight);
+        sun.w = 1; // the sun, not the moon: Fall.shader dims by night only
         Vector3 way = -day.sun.transform.forward;
         var moon = day.moon;
         float shine = moon.isActiveAndEnabled ? moon.intensity * Weather.Now.Sun * Mathf.Clamp01(-moon.transform.forward.y * 8) / Mathf.PI : 0;
@@ -116,7 +117,7 @@ public class Stream : MonoBehaviour
         Shader.SetGlobalVector(SunId, sun);
         Shader.SetGlobalVector(WayId, way);
         for (int i = all ? 0 : 2; i < 3; i++, turn = (turn + 1) % 3) shade[turn] = way.y > 0 && Physics.Raycast(lit[turn], way, 400, ~0, QueryTriggerInteraction.Ignore) ? 0 : 1;
-        if (all) shadeNow = shade;
+        if (all) Shader.SetGlobalVector(ShadeId, shadeNow = shade); // for pictures without Update too
     }
 
     // ---- sound

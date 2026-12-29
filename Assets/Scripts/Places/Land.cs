@@ -68,9 +68,12 @@ public static class Land
         new() { over = true, move = Stream, lift = FallLift, reach = 44, soft = 45, line = Line(1026, -828, 1034, -849) }, // the rock of the fall and the slope behind it
     };
 
-    /// Whether a place of the larger land lies there on the small one too: the camp and its shore, down to where the brook runs now.
-    static bool Kept(Vector2 p) => Laid[1].Off(p) <= 0 && p.y > -12;
+    /// Whether a place of the larger land lies there on the small one too: the camp and its shore, but not where the brook runs now or the hill of the fall begins.
+    static bool Kept(Vector2 p) => Laid[1].Off(p) <= 0 && p.y > -12 && (p - new Vector2(1092, -68)).magnitude > 112;
     static readonly Vector2 Camp = new(1036, 52);
+
+    /// The slope behind the fall on the small land, height in metres: a hill and no mountain, or it stood 170 m high over the camp; and before it no hole in the shore.
+    public static float Lowered(float y) => Mathf.Max(3.5f, y < 45 ? y : 45 + (y - 45) * 0.3f);
 
     static Vector2[] Line(params float[] n)
     {
@@ -180,7 +183,7 @@ public static class Land
                     if (k.over)
                     {
                         float others = (1 - w) * all / (1 + all);
-                        goal[z, x] = ((all > 0 ? goal[z, x] / all * others : 0) + w * (first[z0, x0] + k.lift / Landscape.Height)) / (others + w);
+                        goal[z, x] = ((all > 0 ? goal[z, x] / all * others : 0) + w * (Lowered(first[z0, x0] * Landscape.Height + Landscape.Bottom + k.lift) - Landscape.Bottom) / Landscape.Height) / (others + w);
                         all = 1;
                         continue;
                     }

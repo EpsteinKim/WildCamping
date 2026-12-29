@@ -65,8 +65,8 @@ public static class Brook
 
     static Vector3[] Above()
     {
-        var run = new[] { (3f, -66f, 151f), (-1, -58, 140), (-4, -50, 129.5f), (-3, -42, 119.5f), (1, -34, 110), (3, -27, 101.5f), (2, -20, 93.5f), (0, -14, 88), (-0.6f, -9, 84.8f), (-0.2f, -4, 84.25f), (0, 0.4f, Lip + 0.08f), (0, LipOut, Lip) };
-        return System.Array.ConvertAll(run, r => { var p = Place(r.Item1, r.Item2); return new Vector3(p.x, r.Item3, p.y); });
+        var run = new[] { (3f, -66f, Lip + 67), (-1, -58, Lip + 56), (-4, -50, Lip + 45.5f), (-3, -42, Lip + 35.5f), (1, -34, Lip + 26), (3, -27, Lip + 17.5f), (2, -20, Lip + 9.5f), (0, -14, Lip + 4), (-0.6f, -9, Lip + 0.8f), (-0.2f, -4, Lip + 0.25f), (0, 0.4f, Lip + 0.08f), (0, LipOut, Lip) };
+        return System.Array.ConvertAll(run, r => { var p = Place(r.Item1, r.Item2); return new Vector3(p.x, Land.Small ? Land.Lowered(r.Item3) : r.Item3, p.y); });
     }
 
     static float Ease(float from, float to, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, x));

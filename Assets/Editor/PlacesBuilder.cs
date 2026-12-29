@@ -181,7 +181,7 @@ public static class PlacesBuilder
             stand++;
         }
         // Trunks that came down: in the shallows, and one washed ashore.
-        foreach (var (x, z, yaw, roll, up) in Land.Small ? new[] { (1005f, 134f, 25f, 4f, 0.35f), (1016f, 158f, -50f, -6f, 0.3f), (1027f, 178f, 80f, 8f, 0.3f), (1014f, 143f, 70f, 0f, 0.3f) } : new[] { (1004f, 378f, 25f, 4f, 0.35f), (966f, 381f, -50f, -6f, 0.3f), (1019f, 352f, 80f, 8f, 0.3f), (1001f, 388.5f, 70f, 0f, 0.3f) })
+        foreach (var (x, z, yaw, roll, up) in Land.Small ? new[] { (1005f, 134f, 25f, 0f, 0.08f), (1016f, 158f, -50f, 0f, 0.05f), (1027f, 178f, 80f, 0f, 0.05f), (1014f, 143f, 70f, 0f, 0.1f) } : new[] { (1004f, 378f, 25f, 4f, 0.35f), (966f, 381f, -50f, -6f, 0.3f), (1019f, 352f, 80f, 8f, 0.3f), (1001f, 388.5f, 70f, 0f, 0.3f) })
         {
             var snag = Model("snag", (n, _) => Skin("snag", "snag_d.jpg", "snag_n.jpg", 0.25f));
             snag.transform.SetPositionAndRotation(new Vector3(x, Mathf.Max(-0.25f, Y(x, z)) + up, z), Quaternion.Euler(0, yaw, roll));
@@ -736,15 +736,18 @@ public static class PlacesBuilder
     internal static (string name, Vector2 at, Color colour)[] Goals(Vector2 camp) => Land.Small ? new[]
     {
         ("boat", camp + new Vector2(-1, -6.5f), new Color(0.7f, 1, 0.7f)), ("bay", new Vector2(1020, 143), new Color(0.3f, 0.9f, 1)),
-        ("brook", Bank(Brook.Down[^32], camp), new Color(0.2f, 0.5f, 1)), ("falls", Brook.Place(18, 17), Color.white), ("cliff", Flat(ClimbBuilder.Before(ground, camp)), new Color(0.9f, 0.9f, 0.4f)),
+        ("brook", Bank(Brook.Down[Low], camp), new Color(0.2f, 0.5f, 1)), ("falls", Brook.Place(18, 17), Color.white), ("cliff", Flat(ClimbBuilder.Before(ground, camp)), new Color(0.9f, 0.9f, 0.4f)),
     } : new[]
     {
         ("boat", camp + new Vector2(-1, -6.5f), new Color(0.7f, 1, 0.7f)), ("bay", new Vector2(1008, 396), new Color(0.3f, 0.9f, 1)),
-        ("brook", Bank(Brook.Down[^32], camp), new Color(0.2f, 0.5f, 1)), ("falls", Brook.Place(18, 17), Color.white),
+        ("brook", Bank(Brook.Down[Low], camp), new Color(0.2f, 0.5f, 1)), ("falls", Brook.Place(18, 17), Color.white),
         ("spring", Basins.Centre + new Vector2(-9, 3), new Color(1, 0.6f, 0.6f)), ("pass", Sites.Pass + new Vector2(3.5f, -2), new Color(1, 0.85f, 0.2f)),
         ("hut", Sites.Hut + (camp - Sites.Hut).normalized * 5.5f, new Color(1, 0.5f, 0.15f)), ("pond", Sites.Pond + new Vector2(-19, -13), new Color(0.5f, 0.6f, 1)),
         ("foot of the wall", Sites.Foot, new Color(1, 0.3f, 0.8f)), ("cliff", Flat(ClimbBuilder.Before(ground, camp)), new Color(0.9f, 0.9f, 0.4f)),
     };
+
+    /// The node of the brook that the path leads to: near its mouth, on the small land its last deep pool, for the mouth lies more than a minute off.
+    static int Low => Land.Small ? System.Array.FindLastIndex(Brook.Down, k => k.deep > 0.7f) : Brook.Down.Length - 32;
 
     internal static Vector2 Log, Slab;
     internal static float LogTurn;
@@ -818,7 +821,7 @@ public static class PlacesBuilder
             // From the camp one walks to the brook first and then up along its bank: there the fall's path leaves the shortest way.
             if (name == "falls")
             {
-                int side = 0, from = Brook.Down.Length - 32, to = from;
+                int side = 0, from = Low, to = from;
                 float least = float.MaxValue;
                 for (int i = from; i > 0; i -= 2) { float d = line.Min(p => (p - Brook.Down[i].at).sqrMagnitude); if (d < least) (to, least) = (i, d); }
                 var bank = Trace(before, goals.First(g => g.name == "brook").at, n).Take(7).Reverse().ToList(); // runs on from the brook's path without a gap
@@ -958,7 +961,7 @@ public static class PlacesBuilder
         }
         var (up, down) = (ways["falls"], ways["brook"]);
         var bank_ = (up[7] - up[5]).normalized;
-        Sign(up[6] + new Vector2(bank_.y, -bank_.x) * (Vector2.Dot(new Vector2(bank_.y, -bank_.x), Brook.Down[^32].at - up[6]) > 0 ? -1.5f : 1.5f), down[^8], ("폭포", up[18]), ("야영지", down[^14]));
+        Sign(up[6] + new Vector2(bank_.y, -bank_.x) * (Vector2.Dot(new Vector2(bank_.y, -bank_.x), Brook.Down[Low].at - up[6]) > 0 ? -1.5f : 1.5f), down[^8], ("폭포", up[18]), ("야영지", down[^14]));
         // Those who read it have trodden the grass away round its foot.
         foreach (var post in root.Cast<Transform>().Where(t => t.name.StartsWith("Signpost ")).ToArray())
         {
@@ -1206,10 +1209,13 @@ public static class PlacesBuilder
             EditorUtility.SetDirty(mesh);
         }
         // The pond's overflow was laid on the ground as it was before Refine.
-        var spill = GameObject.Find("Spill").GetComponent<MeshFilter>().sharedMesh;
-        spill.vertices = spill.vertices.Select((v, i) => i < 7 * 5 ? v : On(Flat(v), 0.02f + 0.01f * (2 - Mathf.Abs(i % 5 - 2)))).ToArray();
-        spill.RecalculateNormals();
-        EditorUtility.SetDirty(spill);
+        if (GameObject.Find("Spill") is { } over)
+        {
+            var spill = over.GetComponent<MeshFilter>().sharedMesh;
+            spill.vertices = spill.vertices.Select((v, i) => i < 7 * 5 ? v : On(Flat(v), 0.02f + 0.01f * (2 - Mathf.Abs(i % 5 - 2)))).ToArray();
+            spill.RecalculateNormals();
+            EditorUtility.SetDirty(spill);
+        }
         Physics.SyncTransforms();
         var gone = new HashSet<GameObject>();
         for (int i = 1; i < line.Count; i++)
@@ -1258,7 +1264,7 @@ public static class PlacesBuilder
             return sum;
         }
         // Where the pond runs over there is no path, or its strip and the water cut each other into shreds. On bare rock feet leave little: only some grit, with gaps.
-        var spill = GameObject.Find("Spill").GetComponent<MeshFilter>().sharedMesh.vertices.Where((_, i) => i % 5 == 2).Select(Flat).ToArray();
+        var spill = Land.Small ? new[] { Vector2.one * 1e6f } : GameObject.Find("Spill").GetComponent<MeshFilter>().sharedMesh.vertices.Where((_, i) => i % 5 == 2).Select(Flat).ToArray();
         float Trod(Vector3 p) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.7f, 1.5f, spill.Min(s => (s - Flat(p)).magnitude))) * (1 - 0.4f * Share(p, 2, 5)) * OffFire(Flat(p));
         var firs = data.treeInstances.Where(t => t.prototypeIndex < 3).Select(t => (at: Flat(At(t)), reach: GroundCover.Needles(t))).ToArray();
         foreach (var path in Object.FindObjectsByType<MeshFilter>().Where(f => f.name is "path" or "far path" && f.transform.parent.name.StartsWith("Path " + only)))

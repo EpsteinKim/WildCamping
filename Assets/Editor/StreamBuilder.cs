@@ -207,7 +207,7 @@ public static class StreamBuilder
             (13.6f, 3.5f, 0.42f), (16.2f, 5, 0.62f), (18.4f, 3.2f, 0.5f), (21.5f, 5.5f, 0.75f), (25, 4, 0.58f), (-14.8f, 5.5f, 0.55f), (-17.3f, 3.6f, 0.44f), (-19.8f, 5.8f, 0.7f), (-23.4f, 4.2f, 0.6f), (-27, 6, 0.8f) })
         {
             var p = Brook.Place(right, Brook.WallAt(right) - back);
-            if (!Physics.Raycast(new Vector3(p.x, 130, p.y), Vector3.down, out var rock, 70) || rock.normal.y < 0.5f) continue;
+            if (!Physics.Raycast(new Vector3(p.x, Brook.Lip + 46, p.y), Vector3.down, out var rock, 70) || rock.normal.y < 0.5f) continue;
             var fir = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/fir_{"abc"[i++ % 3]}_look.prefab"), root);
             fir.name = "Young fir";
             fir.transform.SetPositionAndRotation(rock.point + Vector3.down * 0.15f, Quaternion.Euler(0, right * 57, 0));

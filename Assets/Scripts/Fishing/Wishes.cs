@@ -1,0 +1,92 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+/// Two or three things the traveller would like to do that day, chosen once each morning: an easy one, one with a way of fishing long not used, and one that the weather or a
+/// fish not met yet brings. They stand among what the diary has seen, so nothing else is kept; what came of them is read off the day's catches. One left undone is never spoken of again.
+public static class Wishes
+{
+    const string Mark = "wish ";
+    public const float Morning = 4;
+
+    /// `place` is one of Beats.All, `kind` a fish and `way` one of Beats.Way, `part` of the day one of Diary.PartNames; null for any.
+    public readonly struct Wish
+    {
+        public readonly string place, kind, way, part;
+        public Wish(string place, string kind, string way, string part = null) => (this.place, this.kind, this.way, this.part) = (place, kind == "" ? null : kind, way == "" ? null : way, part == "" ? null : part);
+        internal string Key => $"{Mark}{place}|{kind}|{way}|{part}";
+        internal static Wish Of(string key) { var p = (key[Mark.Length..] + "|||").Split('|'); return new(p[0], p[1], p[2], p[3]); }
+
+        public string Words => $"{(part == null ? "" : part + "에 ")}{(place == Beats.Drop ? "배를 타고 깊은 물에서" : place + "에서")} {(way == null ? "" : Beats.With(way) + " ")}{kind ?? ""}{(kind == null ? "" : " ")}한 마리";
+        public bool Fits(Catch c) { var (p, k, w, h) = (place, kind, way, part); return Beats.Of(c) == p && (h == null || Diary.PartOf(c.hours) == h) && (k == null || c.kind == k) && (w == null || Beats.Way(c.by) == w); }
+    }
+
+    static int Day(double clock) => (int)(clock / 24);
+    static bool Is(Diary.Sighting s) => s.what.StartsWith(Mark, StringComparison.Ordinal);
+
+    /// Those of a day, each with whether it came true: by a fish landed that day after it was wished for.
+    public static List<(Wish wish, bool done)> Of(int day, List<Catch> all) =>
+        Diary.Seen.Where(s => Is(s) && Day(s.hours) == day).Select(s => (w: Wish.Of(s.what), s.hours)).Select(s => (s.w, all.Exists(c => Day(c.hours) == day && c.hours >= s.hours && s.w.Fits(c)))).ToList();
+
+    /// Chooses the day's, once, after the first fish and not before the morning. True when it has just been done.
+    public static bool Choose(List<Catch> all, double clock)
+    {
+        if (all.Count == 0 || clock % 24 < Morning) return false;
+        int day = Day(clock);
+        for (int i = Diary.Seen.Count - 1; i >= 0 && Day(Diary.Seen[i].hours) == day; i--) if (Is(Diary.Seen[i])) return false;
+        var some = Pick(all, clock);
+        foreach (var w in some) Diary.Saw(w.Key, clock);
+        return some.Count > 0;
+    }
+
+    /// Whether it can be had before the day is out: an ordinary fish of the place, in its hours, that takes what hangs on such a line.
+    public static bool Able(Wish w, double clock)
+    {
+        var r = Array.Find(Beats.All, b => b.name == w.place);
+        if (w.way != null && Array.IndexOf(r.ways, w.way) < 0) return false;
+        var by = w.way switch { "fly" or "nymph" => Offer.Fly, "lure" => Offer.Lure, _ => Offer.Worm };
+        for (float hour = (float)(clock % 24) + 0.5f; hour < 24; hour += 0.5f)
+            foreach (var who in w.part != null && Diary.PartOf(hour) != w.part ? Array.Empty<Species>() : Species.All)
+                if (!who.single && !who.spared && (w.kind == null || who.name == w.kind) && (w.way == null || who.Taste(by) >= 0.5f) && Beats.Lives(who, r, hour, Spate.At(Day(clock) * 24 + hour), w.way is null or "ledger")) return true;
+        return false;
+    }
+
+    static List<Wish> Pick(List<Catch> all, double clock)
+    {
+        int day = Day(clock);
+        var dice = new Random(day * 7919 + 17);
+        var before = Diary.Seen.Where(s => Is(s) && Day(s.hours) >= day - 2).Select(s => Wish.Of(s.what)).ToList();
+        var chosen = new List<Wish>();
+        // The first that can be done, at a place not yet chosen today; those of the last two days only when nothing else is left.
+        void First(IEnumerable<Wish> some)
+        {
+            var able = some.Where(w => !chosen.Exists(c => c.place == w.place) && Able(w, clock)).ToList();
+            if (able.Count == 0) return;
+            int fresh = able.FindIndex(w => !before.Exists(b => b.Key == w.Key));
+            chosen.Add(able[Math.Max(fresh, 0)]);
+        }
+        IEnumerable<T> Mixed<T>(IEnumerable<T> some) => some.ToList().OrderBy(_ => dice.Next()).ToList();
+
+        // Easy: any fish at a place that has given some, or from the bank by the camp.
+        var known = Beats.All.Select(b => b.name).Where(n => n is Beats.Shore or Beats.Bend || all.Exists(c => Beats.Of(c) == n)).ToList();
+        First(Mixed(known).Select(n => new Wish(n, null, null)));
+
+        // The way of fishing not used for the longest, never used first.
+        double Last(string way) => all.Where(c => Beats.Way(c.by) == way).Select(c => c.hours).DefaultIfEmpty(-1).Max();
+        First(Mixed(Beats.All.SelectMany(b => b.ways.Select(way => new Wish(b.name, null, way)))).OrderBy(w => Last(w.way)));
+
+        // What the day itself brings; on two days of three also without that, a place never fished or a fish known to live there.
+        var today = new List<Wish>();
+        bool Rain(double from, double to) { for (double t = from; t < to; t += 0.5) if (Weather.At(t).Wet > 0.5f) return true; return false; }
+        if (Spate.At(day * 24 + 21.5) > 0.3f) today.Add(new(Beats.Bend, null, "ledger", "밤"));
+        if (Rain(clock, clock + 6)) today.Add(new(Beats.Mouth, null, null));
+        if (today.Count > 0 || dice.Next(3) > 0)
+        {
+            today.AddRange(Mixed(Beats.All.Where(b => !all.Exists(c => Beats.Of(c) == b.name)).Select(b => new Wish(b.name, null, null))));
+            // A fish one knows, where or when one has not met it.
+            today.AddRange(Mixed(Beats.All.SelectMany(b => all.Select(c => c.kind).Distinct().SelectMany(k => Diary.PartNames.Where(p => p != "한밤").Select(p => new Wish(b.name, k, null, p))))).OrderBy(w => all.Exists(w.Fits)));
+            First(today);
+        }
+        return chosen;
+    }
+}

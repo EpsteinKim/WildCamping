@@ -13,7 +13,7 @@ public static class Beats
         public readonly string name, riddle;
         public readonly Waters waters;
         public readonly float shallow, deep; // metres, where a line usually lies there
-        public readonly string[] ways;       // that reach its fish, see Way
+        public readonly string[] ways;       // that reach its fish, see Way; not the lure in the brook, where next to none is taken yet (WalkCheck.RodCount, 2026-12-29)
         public Reach(string name, Waters waters, float shallow, float deep, string ways, string riddle) => (this.name, this.waters, this.shallow, this.deep, this.ways, this.riddle) = (name, waters, shallow, deep, ways.Split(' '), riddle);
     }
 
@@ -21,8 +21,8 @@ public static class Beats
     {
         new(Shore, Waters.Lake | Waters.Rocks, 1.2f, 4, "float lure ledger", "낮에는 잔물결만 인다. 해가 낮을 때는 어떨까."),
         new(Wood, Waters.Lake | Waters.Bay, 1.2f, 3, "float ledger lure", "물에 선 줄기 사이로 밤이면 무언가 느리게 움직인다."),
-        new(Pool, Waters.Fall, 1.5f, 2.7f, "float nymph lure fly ledger", "흰 거품 밑은 깊고 차다. 무엇이 물살을 거슬러 서 있을까."),
-        new(Run, Waters.Stream, 0.45f, 0.7f, "fly lure nymph", "빠른 물속에도 물 위를 올려다보는 눈이 있다."),
+        new(Pool, Waters.Fall, 1.5f, 2.7f, "float nymph fly ledger", "흰 거품 밑은 깊고 차다. 무엇이 물살을 거슬러 서 있을까."),
+        new(Run, Waters.Stream, 0.45f, 0.7f, "fly nymph", "빠른 물속에도 물 위를 올려다보는 눈이 있다."),
         new(Bend, Waters.Stream, 0.45f, 0.9f, "float fly nymph ledger", "물이 쉬어 가는 곳. 비 온 뒤의 밤에는 바닥이 달라진다."),
         new(Mouth, Waters.Lake | Waters.Mouth, 1.7f, 3, "float lure", "비가 오면 개울이 먹을 것을 싣고 온다. 누가 기다리고 있을까."),
         new(Drop, Waters.Lake | Waters.Middle, 5, 9, "lure float", "배 밑이 갑자기 검어진다. 줄은 어디까지 내려갈까."),
@@ -43,11 +43,11 @@ public static class Beats
     public static string With(string way) => way switch { "ledger" => "봉돌로", "fly" => "파리로", "nymph" => "님프로", "lure" => "루어로", _ => "찌로" };
 
     /// Whether `who` can be had there at that hour, dry weather or wet, on a line of the kind that takes it best.
-    public static bool Lives(Species who, in Reach r, float hour, float spate = 1)
+    public static bool Lives(Species who, in Reach r, float hour, float spate = 1, bool ledger = true)
     {
         foreach (float depth in new[] { r.shallow, (r.shallow + r.deep) / 2, r.deep })
         {
-            var spot = new Spot { waters = r.waters, depth = depth, hour = hour, weeds = 1, timber = 1, ledger = Array.IndexOf(r.ways, "ledger") >= 0, spate = spate };
+            var spot = new Spot { waters = r.waters, depth = depth, hour = hour, weeds = 1, timber = 1, ledger = ledger && Array.IndexOf(r.ways, "ledger") >= 0, spate = spate };
             if (Array.Exists(who.haunts, h => h.Fits(spot))) return true;
         }
         return false;

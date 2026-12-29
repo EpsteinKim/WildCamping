@@ -164,8 +164,11 @@ public class Notebook : MonoBehaviour
         var ahead = Ahead(Angler.Catches, now, Hint.Told);
         if (ahead.Count < 3 && Idea(Angler.Catches, now, Hint.Told, Pools.Where(w => TryGetComponent<SketchMap>(out var map) && map.Chart.Visited(w))) is { } idea) ahead.Add(idea);
         var old = OldTrout.Trails(Angler.Catches).ToList();
-        while (old.Count > 0 && 70 + Section(ahead) + Section(old) - between > foot) old.RemoveAt(old.Count - 1);
-        y = Write(right, 70, OfTomorrow(now) ? "내일" : "오늘", ahead);
+        // What one would like to do today stands above all; done, it says so.
+        var wishes = Wishes.Of((int)(now / 24), Angler.Catches).Select(w => w.wish.Words + (w.done ? ". 했다." : ".")).ToList();
+        while (old.Count > 0 && 70 + Section(wishes) + Section(ahead) + Section(old) - between > foot) old.RemoveAt(old.Count - 1);
+        y = Write(right, 70, "오늘 해 볼 것", wishes);
+        y = Write(right, y, OfTomorrow(now) ? "내일" : "오늘", ahead);
         Write(right, y, "큰 놈", old);
     }
 

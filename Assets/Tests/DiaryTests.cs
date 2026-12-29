@@ -254,4 +254,30 @@ public class DiaryTests
         Assert.That(Beats.Line(Beats.All.First(r => r.name == Beats.Wood), all), Does.StartWith("붕어 새벽에 찌로."), "a catch from before is found by its place on the map");
         Assert.That(Beats.Line(Beats.All.First(r => r.name == Beats.Run), all), Does.StartWith("빠른 물속"), "of an old one in the brook nobody knows where");
     }
+
+    /// Forty days of somebody who does the first wish of each day: two or three every morning, at places apart, all to be had that day, and what was done stands in the diary.
+    [Test]
+    public void EachMorningBringsSomethingToTry()
+    {
+        Assert.That(Wishes.Choose(None, 30), Is.False, "first a fish");
+        var all = new List<Catch> { C("무지개송어", 0.4f, 0, 18.5, "동쪽 물가") };
+        var words = new HashSet<string>();
+        for (int day = 1; day < 40; day++)
+        {
+            Assert.That(Wishes.Choose(all, day * 24 + 2), Is.False);
+            Assert.That(Wishes.Choose(all, day * 24 + 5), Is.True);
+            Assert.That(Wishes.Choose(all, day * 24 + 9), Is.False, "once a day");
+            var today = Wishes.Of(day, all);
+            Assert.That(today.Count, Is.InRange(2, 3));
+            Assert.That(today.Select(w => w.wish.place).Distinct().Count(), Is.EqualTo(today.Count));
+            foreach (var (w, done) in today) { Assert.That(Wishes.Able(w, day * 24 + 5), w.Words); Assert.That(done, Is.False); words.Add(w.Words); }
+            if (System.Environment.GetEnvironmentVariable("SAY") != null) System.Console.WriteLine($"{day + 1}: {string.Join(" / ", today.Select(w => w.wish.Words))}");
+            var first = today[day % today.Count].wish;
+            string by = first.way switch { "fly" => "fly:0", "ledger" => "ledger:6", null => "bait:6", var way => way };
+            all.Add(new Catch { kind = first.kind ?? "산천어", kg = 0.2f, hours = day * 24 + (first.part switch { "새벽" => 6, "아침" => 9, "저녁" => 19, "밤" => 22, _ => 12 }), where = "개울", reach = first.place, by = by });
+            Assert.That(Wishes.Of(day, all)[day % today.Count].done, first.Words);
+            Assert.That(Diary.Days(all, day * 24 + 23, 1)[0], Does.Contain("해 보려던 대로 ").And.Contain(first.Words));
+        }
+        Assert.That(words.Count, Is.GreaterThan(15), "not the same every day");
+    }
 }

@@ -121,6 +121,13 @@ public static class Land
         return same ? first : new Vector3(Camp.x, first.y, Camp.y);
     }
 
+    /// A place the small land has not: what the fish there remember is left behind, or it would all gather at the camp's shore and make its fish wary.
+    public static bool Gone(Vector3 first)
+    {
+        At(first, out bool same);
+        return Small && !same;
+    }
+
     static Vector3 Larger(Vector3 first, out bool same)
     {
         var p = new Vector2(first.x, first.z);

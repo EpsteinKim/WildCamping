@@ -672,6 +672,7 @@ public partial class Angler : MonoBehaviour
         var nearBy = Sim.HookPosition - eye.position; nearBy.y = 0;
         closing = Mathf.MoveTowards(closing, nearBy.sqrMagnitude < 36 ? Mathf.Clamp01((85 - opens) / 25) : 0, dt / NearTime); // only for a fish within 6 m: further out the fly rod held up against a run closes to 60 as it should
         retake = Mathf.MoveTowards(retake, 0, dt / 1.3f);
+        Sim.Calm = Kneeling ? 1 : retake;
         hanging = Mathf.MoveTowards(hanging, Sim.Fish == FishState.Landed && lift > 0 && !InHand && !netted && !ashore && !fromNet ? 1 : 0, dt / (InHand ? 1.1f : 0.35f)); // the fish in the hand, the rod sinks at ease: in a third of a second it fell
         // The fly lying on the water, the rod comes down to a little under level, the tip half a metre over the water and a little to the right,
         // pointing after the fly: held up at 13 degrees the line from the tip still hung down to the water like a pole in front of the eye
@@ -760,7 +761,10 @@ public partial class Angler : MonoBehaviour
             // Swung up level with the tip in a fifth of a second, the load went at once and the tip sprang back over (RodLiftTip, 0.2 to 0.3 s):
             // the hand follows with the rod, and the blank is unloaded over a quarter second.
             landedPull = Mathf.MoveTowards(landedPull, holds, dt * (holds < landedPull ? 30 : 400));
-            beam.Line(landedPull, way);
+            // What is left of it as it dies away pulls down, not along a line now lying over level to a mouth swung up beside the tip: so it curled
+            // the tip over into a hook (RodLiftTip 0.2 to 0.3 s).
+            float plumb = way.sqrMagnitude > 1e-8f ? Mathf.Clamp01(-way.normalized.y) : 1;
+            beam.Line(landedPull, Vector3.Slerp(Vector3.down, way.sqrMagnitude > 1e-8f ? way.normalized : Vector3.down, plumb));
         }
         // The float's rod in its rest nods with its bell. Straight down, which only slackens the line: along the slack line it whipped the tip up and the bait out of the water.
         else if (Laid && Way == Tackle.Float && !Sim.Ledger && (Sim.Fish is FishState.Nibbling or FishState.Taking)) beam.Line(RodBeam.Nod(Sim.Fish == FishState.Taking, clock), Vector3.down);

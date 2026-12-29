@@ -862,7 +862,7 @@ public static partial class TackleCheck
         var log = new System.Text.StringBuilder();
         float Turn(int a, int b) { var p = beam.Points; return Vector3.Angle(p[a + 1] - p[a], p[b] - p[b - 1]); }
         var (sideAt, lookAt) = SideOf(0.6f);
-        int frame = 0; bool skipped = false;
+        int frame = 0; bool skipped = false; Vector3 lastTipAt = default;
         Pair($"bend-{way.ToString().ToLower()}", release ? 0.25f : wholeFight ? 1.2f : swap ? 0.25f : 0.1f, () =>
         {
             frame++;
@@ -919,7 +919,8 @@ public static partial class TackleCheck
                     Transform Bone(string n) => right.GetComponentsInChildren<Transform>(true).First(t => t.name == n);
                     log.Append($"\n  kneeling: grip {E(angler.Rod.position)}, butt {E(angler.Rod.TransformPoint(0, 0, -0.25f))}, right shoulder {E(Bone("upper").position)}, elbow {E(Bone("fore").position)}, hand {E(Bone("hand").position)}");
                 }
-                log.Append($"\n  {frame / 6}: {angler.Sim.Fish}, fish shown {angler.Caught.gameObject.activeSelf}, letting {Of<float>(angler, "letting"):0.00}, unhooking {angler.Unhooking:0.00}, kneeling {angler.Kneeling}, eye pitch {player.GetComponent<Walker>().Pitch:0}, rod at the eye {cam.transform.InverseTransformPoint(angler.Rod.position)}, lure {Vector3.Distance(spoon.position, Of<Vector3>(angler, "lipAt")) * 100:0} cm from the lip, lure {Vector3.Distance(spoon.position, beam.Tip):0.00} m from the tip");
+                log.Append($"\n  {frame / 6}: {angler.Sim.Fish}, fish shown {angler.Caught.gameObject.activeSelf}, letting {Of<float>(angler, "letting"):0.00}, unhooking {angler.Unhooking:0.00}, kneeling {angler.Kneeling}, yaw {player.transform.eulerAngles.y:0}, tip {(beam.Tip - lastTipAt).magnitude * 60 / 15:0.00} m/s over the cell, lure {Vector3.Angle(Of<Transform>(angler, "lure").position - beam.Tip, Vector3.down):0} deg off plumb, eye pitch {player.GetComponent<Walker>().Pitch:0}, rod at the eye {cam.transform.InverseTransformPoint(angler.Rod.position)}, lure {Vector3.Distance(spoon.position, Of<Vector3>(angler, "lipAt")) * 100:0} cm from the lip, lure {Vector3.Distance(spoon.position, beam.Tip):0.00} m from the tip");
+                lastTipAt = beam.Tip;
             }
             if (swap && frame % 15 == 0)
                 log.Append($"\n  {frame / 60f:0.00} s: pull {angler.Sim.Tension:0.0} N, tip to fish {Vector3.Distance(beam.Tip, angler.Sim.HookPosition):0.0} m, line out {angler.Sim.LineLength:0.0} m, reel {angler.Reel}, lean {Of<float>(angler, "leanSide"):0.00}");

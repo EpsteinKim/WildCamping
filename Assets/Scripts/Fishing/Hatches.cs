@@ -38,6 +38,9 @@ public static class Hatches
     public static bool Matches(Dressing fly, Insect on) => on switch { Insect.Midge => fly.shade < 0.2f && fly.size < 0.85f, Insect.Mayfly => fly.shade is > 0.8f and < Hopper && fly.size > 1.15f, _ => true };
     public static bool Matches(int fly, Insect on) => fly >= 0 && fly < Patterns.Length ? Matches(Patterns[fly], on) : on == Insect.None;
 
+    /// How much a tied fly is seen in water this muddy: by its size, a little by its shade. The moth and the caddis count as the brown fly of their size.
+    public static float Seen(Dressing fly, float muddy) => 1 + (fly.size - 1) * 1.6f * muddy - (1 - System.Math.Min(fly.shade >= Moth ? Patterns[0].shade : fly.shade, 1)) * 0.1f * muddy;
+
     /// The name of a fly tied at camp, as the hint and the notebook say it.
     public static string Name(Dressing d) => $"손수 맨 " + Choice(d);
     static string Mixed(Dressing d) => $"{(d.shade >= Hopper ? "" : ShadeWords[Nearest(Shades, d.shade)] + " ")}{(Nearest(Sizes, d.size) == 1 ? "" : SizeWords[Nearest(Sizes, d.size)] + " ")}{Sort(d.shade)}";

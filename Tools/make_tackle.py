@@ -557,7 +557,7 @@ def hackled(s, back, front, turns, n, low, high, r, loose=.45):
         at = np.array((math.cos(a) * r(z), .0004 + math.sin(a) * r(z), z)); s.tube([at, at + d * long * .55, at + d * long + (0, 0, -.00025)], lambda t: .00006 / Q ** .6 * (1 - .75 * t), 'feather', 3, caps=False, lay=barb(crng))
 def collar(s, back, front, n, long):
     """The hackle of a dry fly: several turns close together before and behind the wing, the barbs standing out all round."""
-    s.tube([(0, .0004, back), (0, .0004, (back + front) / 2), (0, .0004, front)], .00052, 'rib', 8)
+    s.tube([(0, .0004, back), (0, .0004, (back + front) / 2), (0, .0004, front)], .00052, 'feather', 8)
     for i in range(few(n)):
         a = crng.uniform(0, TAU); z = crng.uniform(back, front); l = long * crng.uniform(.82, 1.08); d = np.array((math.cos(a), math.sin(a), crng.normal(-.04, .13))); at = np.array((0, .0004, z)) + (d[0] * .0004, d[1] * .0004, 0)
         s.tube([at, at + d * l * .55, at + d * l + (0, 0, -.0003 * crng.uniform(0, 2))], lambda t: .000075 / Q ** .6 * (1 - .8 * t), 'feather', 3, caps=False, lay=barb(crng))
@@ -567,8 +567,8 @@ def dry(name, tails, tail_long, spread, body_r, hackle_n, hackle_r, wing_tall):
         q = (i - (tails - 1) / 2) * spread; s.tube([(0, .0004, -H + .0008), (math.sin(q) * tail_long * .5, .0011, -H - tail_long * .5), (math.sin(q) * tail_long, .0013 + .0003 * (i % 2), -H - tail_long * math.cos(q))], lambda t: .00010 * (1 - .8 * t), 'feather', 4)
     r = taper(body_r, -.0112, -.0040); dressed(s, r, -.0112, -.0040, 13, .13); fuzz(s, 160, r, -.0110, -.0052, .0006); stem(s, -.0106, -.0044, 5, r, 'rib', .00007)
     if wing_tall:
-        for side in (-1, 1): slip(s, (side * .0002, .0007, -.0031), (side * .0030, wing_tall, -.0040), wing_tall * .42, side, .0007, -.0005, BARRED)  # a bunch of barred barbs, split in two
-    collar(s, -.0046, -.0012, hackle_n, hackle_r); thread(s, -.0013, -.0003, .00055, .00030); return s.done(name, 60)
+        for side in (-1, 1): slip(s, (side * .0002, .0007, -.0031), (side * .0030, wing_tall * (1 + .03 * side), -.0036 - side * .0016), wing_tall * .34, side, .0007, -.0005, BARRED)  # a bunch of barred barbs, split in two
+    collar(s, -.0048, -.0009, hackle_n, hackle_r); thread(s, -.0010, -.0003, .00055, .00030); return s.done(name, 60)
 def caddis(name):
     s = Solid(); bent(s); r = taper(.00092, -.0112, -.0019); dressed(s, r, -.0112, -.0019, 15, .16); fuzz(s, 260, r, -.0111, -.0021, .0008); stem(s, -.0104, -.0026, 7, r); hackled(s, -.0104, -.0022, 7, 190, .0047, .0024, r)
     for i in range(few(230)):  # the wing: hairs from one tie, spread like a tent, their tips past the bend
@@ -582,7 +582,7 @@ def caddis(name):
 def moth(name):
     s = Solid(); bent(s); r = taper(.00086, -.0113, -.0018); dressed(s, r, -.0113, -.0018, 17, .09); fuzz(s, 380, r, -.0112, -.0020, .0008, about=(-math.pi / 2, .75))  # none on the back: in the wing's shade each was a black dash on white
     stem(s, -.0104, -.0022, 8, r); hackled(s, -.0104, -.0022, 8, 200, .0056, .0007, r)
-    for side in (-1, 1): slip(s, (side * .0002, .0009, -.0018), (side * .0021, .0048, -.0134), .0036, side, .0006, -.0009, WHITE, .10, 7, 12 if Q == 1 else 6)  # two slips of a white quill back to back, tied in at a point
+    for side in (-1, 1): slip(s, (side * .0002, .0009, -.0018), (side * .0021, .0046, -.0124), .0034, side, .0006, -.0009, WHITE, .10, 7, 12 if Q == 1 else 6)  # two slips of a white quill back to back, tied in at a point
     thread(s, -.0023, -.0002, .00060, .00030, 'varnish', .0005); return s.done(name, 60)
 def larva(name):
     s = Solid(); H = .011; hump = lambda z: .0019 * math.sin(math.pi * min(1, -z / H)); w = .00026
@@ -614,7 +614,7 @@ def larva(name):
     return s.done(name, 50)
 for Q, far in ((1, ''), (.27, '_far')):
     crng = np.random.default_rng(57); brng = np.random.default_rng(61)
-    made += [dry('fly' + far, 7, .009, .10, .00074, 150, .0058, .0098), dry('fly_small' + far, 0, 0, 0, .00066, 46, .0042, 0), dry('fly_large' + far, 3, .014, .16, .00078, 170, .0066, .0120), caddis('fly_caddis' + far), moth('fly_moth' + far), larva('larva' + far)]
+    made += [dry('fly' + far, 7, .009, .10, .00074, 210, .0058, .0098), dry('fly_small' + far, 0, 0, 0, .00066, 80, .0042, 0), dry('fly_large' + far, 3, .014, .16, .00078, 220, .0066, .0120), caddis('fly_caddis' + far), moth('fly_moth' + far), larva('larva' + far)]
 Q = 1
 
 export(made)

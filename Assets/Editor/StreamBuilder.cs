@@ -881,7 +881,7 @@ public static class StreamBuilder
                 float slack = Ease(0.42f, 0.14f, Brook.Pace(run, k, off, p)) * Ease(0.1f, 0.3f, wet), cut = run == Brook.Down ? Mathf.Max(0, Brook.Undercut(k, p)) : 0;
                 slack = Mathf.Max(slack, 0.75f * cut * Ease(0.3f, 0.8f, wet)); // in the deep of the bend mud and old leaves lie
                 if (run == Brook.Down && !coarse && StreamBuilder.rows.Any(j => places[a] >= j - 2 && places[a] < j + 1.4f && Mathf.Abs(off) < k.half - (places[a] < j ? 0 : 0.3f))) (tone, wet, sprays[a]) = (-0.9f, 0, 1); // what the falls come down over is black with wet, and the last metre before the lip: with silt on it, it was a pale slab in the air under the clear water
-                s.colours.Add(new Color(Mathf.LerpUnclamped(0.36f, 0.62f, tone) * (run == Brook.Down ? 1 - Mathf.Max(0.25f * Wooded(k.s), Mathf.Lerp(0.5f, 0.78f, Ease(1.2f, 0.6f, k.half - Mathf.Abs(off))) * cut) : 1), thin, Mathf.Max(0.5f * sprays[a], Damp(wet, 0.12f + 0.3f * Noise(p.x / 0.8f + 20, p.y / 0.8f))), wet > 0 ? slack : Ease(-0.02f, -0.25f, wet) * 0.9f)); // the shader breaks the moss up
+                s.colours.Add(new Color(Mathf.LerpUnclamped(0.36f, 0.62f, tone) * (run == Brook.Down ? 1 - Mathf.Max(0.25f * Wooded(k.s), Mathf.Lerp(0.4f, 0.55f, Ease(2.2f, 0.4f, k.half - Mathf.Abs(off))) * cut) : 1), thin, Mathf.Max(0.5f * sprays[a], Damp(wet, 0.12f + 0.3f * Noise(p.x / 0.8f + 20, p.y / 0.8f))), wet > 0 ? slack : Ease(-0.02f, -0.25f, wet) * 0.9f)); // the shader breaks the moss up
             }
             rows++;
         }

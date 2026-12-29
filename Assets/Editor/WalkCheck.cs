@@ -750,6 +750,25 @@ public static partial class WalkCheck
         Close();
     }
 
+    /// The work on the gear by the fire, each in the middle of a stroke. Tools/unity.sh WalkCheck.Mends "WALKED"
+    public static void Mends()
+    {
+        Begin(9); Known(); Keep("rod", "slept", "bait");
+        var pouch = player.GetComponent<Pouch>(); Call(pouch, "Awake");
+        var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var fire = camper.fire.transform.position;
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+        foreach (Gear.Thing t in System.Enum.GetValues(typeof(Gear.Thing)))
+        {
+            making.Begin(Gear.Next(t).Value); Play(2.6f); if (t is Gear.Thing.Lantern or Gear.Thing.Float) Shot(t.ToString()); Play(8.2f); if (t == Gear.Thing.Line) Shot("done");
+            Debug.Log($"WALK made {t}: level {Gear.Level(t)}, busy {making.Busy}");
+        }
+        Gear.Restore(null);
+        Diary.Restore(null); Hint.First("woke"); Stand(fire + new Vector3(4, 0, 0), fire + new Vector3(12, 0, 0)); Play(3); Call(guide, "Risen"); Play(2.5f); Shot("morning"); Debug.Log("WALK wishes " + string.Join(" / ", Wishes.Of((int)(Save.Clock() / 24), Angler.Catches).Select(w => w.wish.Words + w.done)));
+        Close();
+    }
+
     /// What is said with the lure at the brook while nothing has taken it, and the moment one has. Tools/unity.sh WalkCheck.LureWords "WALKED".
     public static void LureWords()
     {

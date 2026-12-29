@@ -140,7 +140,7 @@ public partial class Angler : MonoBehaviour
     public const float Winding = 0.95f;
     /// The float rod with nothing on or coming, the handle held: wound in to cast again, four turns a second as an angler does (user, 2026-12-29:
     /// it took too long, 26 s from 25 m; now some 10). The first moment stays slow, to draw the bait a little, and so does the last metre.
-    public static float Home(float held, float line) => Mathf.Min(Mathf.Lerp(Winding, 2.8f, (held - 0.6f) / 0.8f), Mathf.Max(Winding, (line - 1) * 1.2f));
+    public static float Home(float held, float line) => Mathf.Min(Mathf.Lerp(Winding, Gear.Home, (held - 0.6f) / 0.8f), Mathf.Max(Winding, (line - 1) * 1.2f));
     float homing, reelPace = Winding; // seconds wound in so, and the speed now
 
     const float FullLoad = 1.6f; // seconds to a full throw (FishingSim.Pace): at 1.1 the curve climbed 6 m a tenth from 0.8 s on
@@ -479,7 +479,7 @@ public partial class Angler : MonoBehaviour
         var aim = Quaternion.AngleAxis(Mathf.Clamp(eye.eulerAngles.x > 180 ? eye.eulerAngles.x - 360 : eye.eulerAngles.x, -30, 20), eye.right)
             * Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
         // The float rod's tip lets go 2 m further out and a metre higher: for the same short throws it is given less, or a click went 5.3 m.
-        return (aim + Vector3.up * 0.65f).normalized * FishingSim.Pace(load, Way == Tackle.Lure);
+        return (aim + Vector3.up * 0.65f).normalized * (FishingSim.Pace(load, Way == Tackle.Lure) * Gear.Throw);
     }
     /// Where the float or the lure would come down, on the water or the ground, if the button were let go now; null when nothing is being
     /// loaded (for the fly see FlyLands). From the release point, the rig under the tip, the rod some 50 degrees up over
@@ -1426,7 +1426,7 @@ public partial class Angler : MonoBehaviour
         bool floating = Mathf.Abs(f.y - waterAt) < 0.3f;
         // From three and a half metres on it stays as large in the eye as there, and so do its dips, or a bite far out could not be seen.
         float far = Mathf.Max(1, Vector3.Distance(eye.position, f) / 3.5f);
-        bobber.localScale = Vector3.one * far;
+        bobber.localScale = FloatShape * far;
         // Not the plunge of the landing: the rig going under 30 cm and coming up was drawn 2.6 m deep at 30 m, and the float was gone for the second
         // a beginner looks for where it fell (Logs/tackle-edit/05-rods-flight). Drawn as deep as it is, its top stays out, as a real one bobs up.
         landing = Mathf.Max(0, landing - dt);
@@ -1588,7 +1588,11 @@ public partial class Angler : MonoBehaviour
     }
 
     /// What the fish has shown, once: also what came to nothing before because other words stood there.
-    static void Showed() { foreach (var o in Openings.All) if (Openings.Open(o.key, Catches)) Hint.Once("open " + o.key, o.told); }
+    static void Showed()
+    {
+        foreach (var o in Openings.All) if (Openings.Open(o.key, Catches)) Hint.Once("open " + o.key, o.told);
+        if (Gear.Steps[0].Learnt(Catches)) Hint.Once("gear", "이제 줄과 릴을 손볼 줄 안다. N  수첩에 무엇이 드는지 적혀 있습니다");
+    }
 
     void Kneel()
     {

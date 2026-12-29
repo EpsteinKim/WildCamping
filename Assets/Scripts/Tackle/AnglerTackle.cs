@@ -485,6 +485,8 @@ public partial class Angler
         {
             models = rods.Select(r => { var m = Instantiate(r, rod); m.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity); m.gameObject.SetActive(false); return m; }).ToArray();
             foreach (var m in models) Bounce.On(m); // lit as the hand that holds them
+            Gear.Changed += ShowGear;
+            ShowGear();
         }
         if (Nymph) LookNymph(); else Tie(Pattern); // a journey taken up tied it above, before there was a fly to look at
         Dress();
@@ -718,6 +720,13 @@ public partial class Angler
         else
         {
             (comer, oldOne) = (Choose(waterAt - GroundAt(bait), out might), null);
+            // One that comes anyway: whether it is the kind that eats what the fly stands for is asked twice.
+            if (AsEaten && comer != null)
+            {
+                var (who, weight, pull) = (comer, kg, might);
+                if (Choose(waterAt - GroundAt(bait), out might) is { } other && other.Taste(Offer.Caddis) > who.Taste(Offer.Caddis)) comer = other;
+                else { Be(who, weight); might = pull; }
+            }
             foreach (var o in OldTrout.All) o.Tried(bait); // at its lie but not at its hour: a clue for the notebook
         }
         patience = 4;
@@ -828,6 +837,8 @@ public partial class Angler
     public bool Nymph { get; private set; }
     /// The caddis larva tied at camp: one of the tied flies, but fished as the nymph is.
     bool Larva => Nymph && Pattern >= 3 && Dressed.shade == Hatches.Larva;
+    /// A fly like what the fish have in them there: the larva in running water, the hopper from late morning on while it is dry. Taken as readily as the nymph and the brown fly, but sooner by those that live on insects.
+    bool AsEaten => Larva ? InStream || Brook.InPool(cast.Fly) : Way == Tackle.Fly && !Nymph && Dressed.shade == Hatches.Hopper && Hatching == Insect.None && Save.Clock() % 24 is > 10 and < 18 && Weather.Now.Rain < 0.12f;
     /// The nymph's place on the wheel: after the box's three dry flies, before those tied at camp.
     int Slot => Nymph && !Larva ? 3 : Pattern < 3 ? Pattern : Pattern + 1;
     /// How much sooner a nymph is found: by day in the stream, where the fish keep low, more than a dry fly; elsewhere less.
@@ -923,6 +934,31 @@ public partial class Angler
         Did?.Invoke(TackleSound.Change, tip);
         Say(FlyName + "를 달았다");
     }
+
+    /// The float, and the spool of the rod in the hand, for the work at the camp (Making).
+    public Transform FloatLook => bobber;
+    public Transform SpoolLook => Made ? Made.spool : flySpool;
+    /// A float cut from a quill is slimmer and longer than the bought one.
+    public static readonly Vector3 Quill = new(0.6f, 1.25f, 0.6f);
+    static Vector3 FloatShape => Gear.Level(Gear.Thing.Float) > 0 ? Quill : Vector3.one;
+    readonly Dictionary<Material, Material> polished = new();
+
+    /// What was done to the gear is seen on it: the line greased to a dull amber, the reels bright with oil.
+    void ShowGear()
+    {
+        if (!this) { Gear.Changed -= ShowGear; return; } // of a world left behind
+        lineSkin.SetColor("_BaseColor", Color.Lerp(lineBare ??= lineSkin.GetColor("_BaseColor"), new Color(0.72f, 0.56f, 0.26f), 0.35f * Gear.Level(Gear.Thing.Line)));
+        int oiled = Gear.Level(Gear.Thing.Reel);
+        foreach (var r in models.SelectMany(m => m.GetComponentsInChildren<Renderer>(true)))
+            r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m =>
+            {
+                if (!m || !m.name.StartsWith("reel_")) return m;
+                if (!polished.ContainsValue(m)) { if (!polished.TryGetValue(m, out var own)) polished[m] = own = new Material(m); m = own; }
+                m.SetFloat("_SmoothnessRemapMin", 0.22f * oiled);
+                return m;
+            });
+    }
+    Color? lineBare;
 
     int others; // bit 0: the spoon on the line is the blackened one; bit 1: the minnow the silvered one
     bool Other => (others & (Wooden ? 2 : 1)) != 0;

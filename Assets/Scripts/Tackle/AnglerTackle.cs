@@ -62,14 +62,16 @@ public partial class Angler
         if (!pouch) pouch = GetComponent<Pouch>();
         if (!rests) rests = GetComponent<Rests>();
         if (!splashed) offered = 0;
+        if (rests) rests.Free = false;
+        if (splashed && Way == Tackle.Float && Rower.Under && rests && rests.Carried > 0) Hint.Once("rest aboard", "배에는 받침을 꽂을 데가 없습니다. 뭍에 내려 던지면 찌낚싯대를 걸쳐 둘 수 있습니다");
         if (!laid && layBlend == 0 && own) rests.Used = own = null;
         if (!laid && CanLay)
         {
-            bool far = false, stands = rests && rests.Near(transform.position, LayWay(), out far), carried = rests && rests.Carried > 0, can = Sim.Ledger || stands || carried;
+            bool far = false, stands = rests && rests.Near(transform.position, LayWay(), out far), has = rests && rests.Carried > 0, carried = has && Refused(LayWay()) == null, can = Sim.Ledger || stands || carried;
             bool looked = rests && rests.Looked;
-            if (looked) rests.Looked = false;
-            if ((can || far) && (Sim.Ledger || looked || (offered += dt) < 10))
-                Hint.Offer(looked ? stands ? "F  받침에 낚싯대 걸치기        E  받침 뽑기" : "E  받침 뽑기" : stands ? "F  받침에 낚싯대 걸치기" : carried ? "F  받침 꽂고 낚싯대 걸치기" : can ? "F  낚싯대 내려놓기" : "꽂아 둔 받침 곁으로 가면 낚싯대를 걸칠 수 있습니다");
+            if (rests) (rests.Looked, rests.Free) = (false, stands); // looked at, the stick names both keys itself
+            if ((can || far || has) && !looked && (Sim.Ledger || (offered += dt) < 10))
+                Hint.Offer(stands ? "F  받침에 낚싯대 걸치기" : carried ? "F  받침 꽂고 낚싯대 걸치기" : can ? "F  낚싯대 내려놓기" : has ? refused : "꽂아 둔 받침 곁으로 가면 낚싯대를 걸칠 수 있습니다");
             if (can && Controls.Pressed(Key.F) && !(pouch && pouch.Open)) Lay(); // with the cloth open F throws a handful (Pouch)
         }
         else if (laid)
@@ -77,11 +79,45 @@ public partial class Angler
             float from = Flat(transform.position - layButt).magnitude;
             wander = Mathf.Max(wander, from);
             if (from < 1.5f && !Elsewhere) Hint.Offer("왼쪽 버튼  들어 채기        F  그냥 들기");
+            // Read as well as heard, and from which side, already while it only mouths the bait, for the take itself lasts a second or two: once a bite, over whatever the hands are at (Camper offers its own words after this).
+            bool rings = Sim.Fish is FishState.Nibbling or FishState.Taking;
+            if (rings && !rang && (Far || Elsewhere || from > 1.5f)) Hint.Say(Quarters[Mathf.RoundToInt(Vector3.SignedAngle(Flat(transform.forward), Flat(layButt - transform.position), Vector3.up) / 90) & 3] + "에서 방울이 톡톡 울린다. 낚싯대로 돌아가, 세게 울리면 왼쪽 버튼으로 챕니다");
+            rang = rings;
             bool back = wander > 1.6f && from < 0.8f && !Elsewhere;
             if (pressed || Reel || back || Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
             if (Rower.Under) { layBlend = 0; lastTip = tip = PoseRod(swing); NewRig(); } // taken along into the boat, its line wound in: with the hands on the oars it would stand still, a fish at the bait with it
         }
         layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 1.4f : Laid ? 0.3f : 0.6f)); // up: 0.15 s for the hand to reach it, 0.3 s to lift it
+    }
+
+    bool rang;
+    static readonly string[] Quarters = { "앞", "오른쪽", "뒤", "왼쪽" };
+
+    string refused;
+    Vector3 triedAt = Vector3.one * 1e6f, triedWay;
+    /// Why no stick can be pushed into the bank here, null when one can.
+    string Refused(Vector3 way)
+    {
+        if ((transform.position - triedAt).sqrMagnitude < 0.01f && Vector3.Dot(way, triedWay) > 0.999f) return refused;
+        (triedAt, triedWay) = (transform.position, way);
+        var (butt, fork) = Places(way);
+        float low = GroundAt(butt), at = GroundAt(fork);
+        if (low < Sim.FloatPosition.y - 0.03f) return refused = "여기는 물속이라 낚싯대를 걸칠 수 없습니다. 물가로 한 걸음 물러서세요";
+        if (Mathf.Abs(low - at) > 0.5f) return refused = "여기는 가팔라 받침을 꽂을 수 없습니다. 더 평평한 물가에서 걸치세요";
+        var data = ground.terrainData;
+        var uv = fork - ground.transform.position;
+        int res = data.alphamapResolution;
+        var paint = data.GetAlphamaps(Mathf.Clamp((int)(uv.x / data.size.x * res), 0, res - 1), Mathf.Clamp((int)(uv.z / data.size.z * res), 0, res - 1), 1, 1); // layers: grass, forest, rock, pebble, snow, cliff
+        bool rock = paint[0, 0, 2] + paint[0, 0, 5] > 0.6f || Physics.Raycast(new Vector3(fork.x, at + 1.2f, fork.z), Vector3.down, out var hit, 1.15f, ~0, QueryTriggerInteraction.Ignore) && hit.transform != transform;
+        return refused = rock ? "여기는 바위라 받침이 들어가지 않습니다. 흙이나 자갈이 있는 물가에서 걸치세요" : null;
+    }
+
+    /// Where the hand's place on the rod and the fork come, on the ground: the butt on the bank a step before the angler, where the hand that sets it down is seen, the rest at the water's edge. Over a steep bank all of it stays beside the feet.
+    (Vector3 butt, Vector3 fork) Places(Vector3 way)
+    {
+        var feet = transform.position + Quaternion.Euler(0, 115, 0) * way * 0.35f;
+        float ahead = GroundAt(feet) - GroundAt(feet + way * 1.55f) > 0.9f ? -0.35f : 0.65f;
+        return (feet + way * ahead, feet + way * (ahead + 0.9f));
     }
 
     /// Laid a little across, to the right hand side and pointing out: from where the angler stands it is seen along its length, not end on.
@@ -94,29 +130,31 @@ public partial class Angler
     void Lay()
     {
         var way = LayWay();
-        var feet = transform.position + Quaternion.Euler(0, 115, 0) * way * 0.35f;
-        // The butt on the bank a step before the angler, where the hand that sets it down is seen, the rest at the water's edge. Over a steep bank all of it stays beside the feet.
-        float ahead = GroundAt(feet) - GroundAt(feet + way * 1.55f) > 0.9f ? -0.35f : 0.65f;
-        layButt = feet + way * ahead;
+        (layButt, layFork) = Places(way);
         layButt.y = GroundAt(layButt) + 0.15f; // the hand's place on it: reel and butt lie on the stones
-        layFork = feet + way * (ahead + 0.9f);
         layFork.y = Mathf.Max(GroundAt(layFork), layButt.y - 0.1f) + 0.45f; // a short rest, knee high
         own = rests ? rests.Near(transform.position, way, out _) : null;
         if (own)
         {
             layFork = own.position + Vector3.up * 0.008f;
-            layButt = layFork - way * Rests.Behind;
-            layButt.y = GroundAt(layButt) + 0.15f;
         }
-        else if (rests && rests.Carried > 0)
+        else if (rests && rests.Carried > 0 && Refused(way) == null)
         {
             layFork.y = Mathf.Min(layFork.y, GroundAt(layFork) + Rests.Tall);
             own = rests.Plant(layFork + Vector3.down * 0.008f, Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg);
         }
-        if (own) rests.Used = own;
+        if (own)
+        {
+            // As a real one lies: its butt's end on the ground, the blank in the crotch, the reel hanging under it just clear of the stones.
+            rests.Used = own;
+            float behind = Made ? -rod.InverseTransformPoint(Made.tail.position).z : 0.3f;
+            var end = layFork - way * (Rests.Behind + behind);
+            layButt = layFork - way * Rests.Behind;
+            layButt.y = Mathf.Max(Mathf.Lerp(GroundAt(end) + 0.015f, layFork.y, behind / (Rests.Behind + behind)), GroundAt(layButt) + 0.1f);
+        }
         layTurn = Quaternion.LookRotation(layFork - layButt, Vector3.up);
         (laid, wander) = (true, 0);
-        if (!Sim.Ledger) Hint.Once("laid float", "받침에 낚싯대를 걸쳐 두었다. 이제 두 손이 비었습니다. 찌가 쑥 잠기고 대 끝의 방울이 울리면 왼쪽 버튼으로 챕니다");
+        if (!Sim.Ledger) Hint.Once("laid float", "받침에 낚싯대를 걸쳐 두었다. 두 손이 비었습니다. 방울이 톡톡 울리면 낚싯대로 돌아오고, 찌가 쑥 잠기며 세게 울리면 왼쪽 버튼으로 챕니다");
         else Hint.Once("laid", "한 걸음 앞에 낚싯대를 걸쳐 두었다. 멀리 가지 말고, 대 끝의 방울이 세게 울리면 왼쪽 버튼으로 챕니다");
         Did?.Invoke(TackleSound.Change, tip);
     }

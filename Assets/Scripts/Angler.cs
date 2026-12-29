@@ -715,8 +715,8 @@ public partial class Angler : MonoBehaviour
         // A spoon or minnow drawn through the water beats against the line, and the tip trembles with each beat: the angler's sign that it works.
         if (Way == Tackle.Lure && Sim.Fish == FishState.None && splashed && !Sim.Stuck) newtons *= 1 + 0.4f * Mathf.Clamp01(moving * 2) * Mathf.Sin(wobble * (Wooden ? 1.4f : 1));
         // On the ledger a fish mouthing the bait is seen as sharp knocks at the tip, before it takes and pulls it round.
-        float knock = Sim.Ledger && Sim.Fish == FishState.Nibbling ? Mathf.Pow(Mathf.Max(0, Mathf.Sin(clock * 11)), 6) : 0;
-        newtons += 3 * knock;
+        float knock = (Sim.Ledger || Laid && Way == Tackle.Float) && Sim.Fish == FishState.Nibbling ? Mathf.Pow(Mathf.Max(0, Mathf.Sin(clock * 11)), 6) : 0;
+        if (Sim.Ledger) newtons += 3 * knock;
         if (Sim.Ledger && Sim.Fish == FishState.Taking && Sim.Line.Length > 1) newtons += 7; // and drawn round as it moves off
         // A soft take is a fish mouthing the lure or fly without turning away: small sharp taps down the line, two or three a second, for as long as it holds it.
         if (SoftTake && Sim.Line.Length > 1) newtons += 3.5f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(clock * 16)), 8);
@@ -741,6 +741,8 @@ public partial class Angler : MonoBehaviour
         // hand it took the whole 12 N of a 1.2 kg trout sideways and curled the tip back on itself, last piece 150 deg off the butt (RodLiftTip).
         // And never more than the drag: past it the spool gives line, as a real reel does under a fish heavier than its 8 N (with 27 N the tip went into a U).
         else if (Sim.Fish == FishState.Landed) beam.Line(Mathf.Min(Sim.Drag, Mathf.Lerp(newtons, kg * 9.81f * (1 + 0.5f * Mathf.Pow(Mathf.PerlinNoise(clock * 2.6f, 4.7f), 3) * 2.5f) * ((lipAt - tip).sqrMagnitude > 1e-4f ? Mathf.Clamp01(-(lipAt - tip).normalized.y) : 1), hanging)) * (1 - Slackened), hanging > 0 && (lipAt - tip).sqrMagnitude > 1e-4f ? Vector3.Slerp(toward.normalized, (lipAt - tip).normalized, hanging) : toward);
+        // The float's rod in its rest nods with its bell. Straight down, which only slackens the line: along the slack line it whipped the tip up and the bait out of the water.
+        else if (Laid && Way == Tackle.Float && !Sim.Ledger && (Sim.Fish is FishState.Nibbling or FishState.Taking)) beam.Line(RodBeam.Nod(Sim.Fish == FishState.Taking, clock), Vector3.down);
         else if (Sim.Fish == FishState.None && !splashed) beam.Line(Mathf.Min(newtons, 0.6f), toward); // flying out: the line runs from the reel
         else if (Flying || Sim.Line.Length < 2 || Sim.Tension <= 0 && newtons <= 0) beam.Line(newtons, toward);
         else if (Way == Tackle.Lure && TakenHard) beam.Line(newtons, Vector3.Slerp(toward.normalized, takeWay, 0.7f)); // the fish turned away with it (Took)

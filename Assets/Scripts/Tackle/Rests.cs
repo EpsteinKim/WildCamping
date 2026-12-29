@@ -58,9 +58,10 @@ public class Rests : Chore
         return p;
     }
 
-    /// An empty one was looked at: the rod's own words then name both keys (Angler.Laying, which clears it).
+    /// An empty one was looked at, and the waiting rod could lie in it (Angler.Laying sets the one and clears the other).
     public bool Looked { get; set; }
-    public override string Offer(CampSpot spot) => (Looked = Is(spot, CampSpot.Kind.Rest) && spot.transform != Used) ? "E  받침 뽑기" : "";
+    public bool Free { get; set; }
+    public override string Offer(CampSpot spot) => (Looked = Is(spot, CampSpot.Kind.Rest) && spot.transform != Used) ? (Free ? "F  받침에 낚싯대 걸치기        " : "") + "E  받침 뽑기" : "";
 
     public override void Use(CampSpot spot)
     {

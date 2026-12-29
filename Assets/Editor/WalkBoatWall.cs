@@ -150,34 +150,37 @@ public static partial class WalkCheck
         Gear.Restore(null); Close();
     }
 
-    /// The rod rest peeled at the fire, planted under the waiting float rod, a fish at it, the rod taken up and the stick pulled out. Tools/unity.sh WalkCheck.Rest "WALKED" (RestNight: the same by night)
-    public static void Rest() => Rest(10);
-    public static void RestNight() => Rest(22);
-    static void Rest(float hour)
+    /// The rod rest peeled at the fire, planted under the waiting float rod: from the side, a fish at it while one is at the fire, missed; then where no stick goes in. Tools/unity.sh WalkCheck.Rest "WALKED"
+    public static void Rest()
     {
-        Ready(hour, 2);
+        Ready(10, 2);
         var (pouch, rests) = (player.GetComponent<Pouch>(), player.GetComponent<Rests>());
         Call(pouch, "Awake"); var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake");
         typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
         var fire = camper.fire.transform.position;
-        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
-        making.Begin(Gear.Next(Gear.Thing.Rest).Value); Play(3.8f); if (hour < 20) Shot("peel-early"); Play(4); Play(5);
-        Debug.Log($"WALK made, busy {making.Busy}, carried {rests.Carried}");
-        Shore(); if (hour > 20) Lamp();
-        Cast(); Play(3);  Debug.Log($"WALK offered: {line}");
+        Gear.Made(Gear.Thing.Rest);
+        Shore(); var bank = player.transform.position; var ahead = player.transform.forward;
+        Cast(); Play(3); Debug.Log($"WALK offered: {line}");
         Call(angler, "Lay"); Play(2.5f);
-        Look(rests.Used.position); Play(0.5f); Shot("laid"); Debug.Log($"WALK laid {angler.Laid}, carried {rests.Carried}, {line}; crotch {rests.Used.position.y - (ground.SampleHeight(rests.Used.position) + ground.transform.position.y):0.00} m over the ground");
-        if (hour < 20)
-        {
-            typeof(Angler).GetField("laid", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, false); Play(1.5f); // F
-            Transform Stands() => rests.Near(player.transform.position, player.transform.forward, out _);
-            Look(Stands().position); Play(0.8f); Shot("up"); Debug.Log($"WALK taken up: {line}");
-            Play(Dt, true); Play(0.3f); Shot("pulled"); Debug.Log($"WALK pulled: carried {rests.Carried}, {line}");
-            Gear.Restore(null); Close(); return;
-        }
+        var fork = rests.Used.position; var way = Vector3.ProjectOnPlane(angler.Sim.FloatPosition - bank, Vector3.up).normalized;
+        float Up(Vector3 p) => p.y - ground.SampleHeight(p) - ground.transform.position.y;
+        var made = angler.GetComponentInChildren<RodModel>();
+        Debug.Log($"WALK laid {angler.Laid}: butt {Up(made.tail.position):0.000} m over the ground, reel {Up(made.spool.position):0.000} m, crotch {Up(fork):0.00} m, tip {angler.Sim.Line[0].y - angler.Sim.FloatPosition.y:0.00} m over the water, {Vector3.Distance(fork, fire):0.0} m from the fire");
+        // From the side, crouched.
+        var (stood, turned) = (cam.transform.position, cam.transform.rotation); var held = new Pose(made.transform.position, made.transform.rotation); // the rod hangs on the eye
+        cam.transform.position = fork - way * 0.5f + Quaternion.Euler(0, 90, 0) * way * 1.7f + Vector3.up * 0.1f; cam.transform.LookAt(fork - way * 0.45f + Vector3.down * 0.15f); made.transform.SetPositionAndRotation(held.position, held.rotation); Shot("side"); (cam.transform.position, cam.transform.rotation) = (stood, turned);
         angler.Meet(Species.Of("무지개송어"), 1, 22, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
-        if (Until(() => angler.Sim.Fish == FishState.Taking, 60)) { Look(angler.Sim.FloatPosition); Play(0.2f); if (hour > 20) Shot("taking"); }
-        Press(); Play(1.5f); if (hour > 20) { Look(rests.Near(player.transform.position, player.transform.forward, out _) is { } p ? p.position : fire); Play(0.5f); Shot("after"); } Debug.Log($"WALK struck: {angler.Sim.Fish}, laid {angler.Laid}, used {(rests.Used ? "still" : "free")}, near {(bool)rests.Near(player.transform.position, player.transform.forward, out _)}");
+        Until(() => angler.Sim.Fish == FishState.Nibbling, 60); float since0 = clock;
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); // far too quick for a walk, but the steps would frighten it
+        if (Until(() => angler.Sim.Fish == FishState.Taking, 60)) { Shot("at-fire"); Debug.Log($"WALK mouthed the bait for {clock - since0:0.0} s"); Play(0.6f); Debug.Log($"WALK rings: {line}, {angler.Sim.Fish}"); }
+        Until(() => angler.Sim.Fish != FishState.Taking, 20); Play(0.8f); Debug.Log($"WALK missed: {line}");
+        Stand(bank, bank + ahead * 20); Play(1); Call(angler, "Lay"); Play(2.5f); Look(angler.Sim.Line[0]); Play(0.3f); Debug.Log($"WALK laid again {angler.Laid}, carried {rests.Carried}");
+        angler.Meet(Species.Of("무지개송어"), 1, 22, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+        if (Until(() => angler.Sim.Fish == FishState.Taking, 60)) { var tip = angler.Sim.Line[0]; float least = 9, most = -9; for (int i = 0; i < 40 && angler.Sim.Fish == FishState.Taking; i++) { Play(Dt * 0.5f); least = Mathf.Min(least, angler.Sim.Line[0].y - tip.y); most = Mathf.Max(most, angler.Sim.Line[0].y - tip.y); if (i == 20) Shot("nods"); } Debug.Log($"WALK tip nods between {least:0.000} and {most:0.000} m"); }
+        var refused = typeof(Angler).GetMethod("Refused", BindingFlags.NonPublic | BindingFlags.Instance);
+        int bad = 0; var why = new System.Collections.Generic.Dictionary<string, int>();
+        for (int i = 0; i < 72; i++) { player.transform.position = bank + Quaternion.Euler(0, i * 5, 0) * Vector3.forward * (2 + i % 9 * 3); var p = player.transform.position; p.y = ground.SampleHeight(p) + ground.transform.position.y; player.transform.position = p; Physics.SyncTransforms(); var s = (string)refused.Invoke(angler, new object[] { way }) ?? "ok"; why[s] = (why.TryGetValue(s, out int n0) ? n0 : 0) + 1; bad++; }
+        foreach (var (s, n) in why) Debug.Log($"WALK {n} of {bad}: {s}");
         Gear.Restore(null); Close();
     }
 

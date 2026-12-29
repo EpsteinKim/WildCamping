@@ -236,4 +236,22 @@ public class DiaryTests
         }
         finally { Save.Close(); Save.Folder = null; Directory.Delete(folder, true); }
     }
+
+    /// Every place has fish of the table, a line that only wonders before the first one, and names nobody who was not landed there.
+    [Test]
+    public void APlaceTellsOnlyWhatWasFoundOut()
+    {
+        foreach (var r in Beats.All)
+        {
+            string blank = Beats.Line(r, None);
+            foreach (var kind in Species.All) Assert.That(blank, Does.Not.Contain(kind.name), r.name);
+            Assert.That(Species.All.Count(k => Enumerable.Range(0, 24).Any(h => Beats.Lives(k, r, h + 0.5f))), Is.GreaterThan(0), r.name + " has fish");
+        }
+        var bend = Beats.All.First(r => r.name == Beats.Bend);
+        var one = C("산천어", 0.2f, 1, 18.5, by: "fly:0"); one.reach = Beats.Bend;
+        var all = new List<Catch> { one, C("붕어", 0.3f, 1, 7, "잠긴 나무", "bait:6"), C("산천어", 0.2f, 1, 9) };
+        Assert.That(Beats.Line(bend, all), Is.EqualTo("산천어 저녁에 파리로. 하나는 아직 못 만났다."), "the eel is not named");
+        Assert.That(Beats.Line(Beats.All.First(r => r.name == Beats.Wood), all), Does.StartWith("붕어 새벽에 찌로."), "a catch from before is found by its place on the map");
+        Assert.That(Beats.Line(Beats.All.First(r => r.name == Beats.Run), all), Does.StartWith("빠른 물속"), "of an old one in the brook nobody knows where");
+    }
 }

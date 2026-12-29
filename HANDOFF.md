@@ -26,7 +26,7 @@
 - hands real-hands 3cc9d5c0: 엄지 밑 좁은 그늘(한낮만 봄), 감지 않는 왼손(코드만), 다음 불가의 손 색, 물속 찢긴 소매(바닥이나 바위 면이 가리는 듯).
 - method bend-1223 398e0632: 펌핑(자세만, 0.5/1 kg 20번씩 세기)과 대를 되잡을 때 튀는 줄(TackleCheck.RodReleaseLure를 돌리던 중), 다음 들기 첫 0.2~0.3초, 무거운 물고기 45~60도, 플라이 줄 왼손 당기기(자세만).
 - notebook first-1223b d7c40c4c: 누른 채인 톡톡은 채기(누른 지 0.4초쯤 안), 개울 루어 기다림을 플라이쯤으로(WalkCheck.RodCount 전후를 세던 중).
-- review brook-water-1224 148dd49b(그 앞 ae4ce49d는 12-29 12:25 5faa50c2로 합침): 다음 발치 물방울, brook-34의 흰빛, WadeCheck. 휴지통의 Logs/old/review-probe에서 쓸 것이 있는지 물어봄: 답이 오기 전에는 사용자에게 휴지통을 비우라고 하지 않는다.
+- review brook-water-1224 148dd49b(그 앞 ae4ce49d는 12-29 12:25 5faa50c2로 합침): 다음 발치 물방울, brook-34의 흰빛, WadeCheck. 휴지통의 Logs/old/review-probe는 필요 없다고 답함(12-29 19시): 휴지통은 비워도 됨.
 - fish-art fish-art-1223 19d10a97: _Veil .15와 무늬 살리기, 붕어 어깨(LandingCheck.Gloss를 돌리던 중), 다음 아가미 테, 눈 자리, 지느러미 살.
 **12-29 09:35쯤 사용자가 맥을 재시동함.** 담당 다섯(method, notebook, review, hands, fish-art)은 그 직전에 하던 것을 커밋하고(WIP일 수 있음, integrate에 안 합침) 쉰다. 다시 켜면: 1. `Tools/hide.sh`, `Tools/memory.sh`, `Tools/usage.sh -wait 26`(12-30 13:00까지의 몫)을 뒤에서 켠다. 전역 메모리 지킴이는 로그인하면 저절로 켜진다. 2. 멈춘 유니티(26564, 26884)가 사라졌으면 다른 것이 돌지 않을 때 빌드 폴더(agent-a8283e8bbbf937f20)에서 프레임을 잰다: `APP=Builds/Before.app,Builds/WildCamping.app ROUNDS=3 ./bench.sh -s -views shore,wood,meadow,camp,fall,bay`. 3. 담당을 번호로 깨워 각자의 인계 글에서 이어 하게 한다.
 다시 시작할 때(12-28 13:00 뒤, 또는 사용자의 말): 담당을 번호로 깨우고, 아래 표의 "다음 주"를 그대로 맡긴다. 모두 integrate를 먼저 합치고 세계를 새로 짓게 한다(제 가지에서 이어 하지 않는다). 먼저 할 것은 눈에 띄는 차례로: 산정 길, 폭포 못의 물 높이, 싸울 때 눈에서 본 대의 휨, 개울의 설 자리와 던질 곳.

@@ -120,7 +120,7 @@ public class Notebook : MonoBehaviour
     static bool on; // a fish is hooked: a line that parts on a snag loses nobody
 
     /// The waters among the drawings of the map.
-    static readonly string[] Pools = { "섬", "폭포", "거울 못", "잠긴 나무", "산정 호수" };
+    static readonly string[] Pools = Land.Small ? new[] { "섬", "폭포", "잠긴 나무" } : new[] { "섬", "폭포", "거울 못", "잠긴 나무", "산정 호수" };
 
     static void Saw(string what) { if (Save.Open) Diary.Saw(what, Save.Clock()); }
 

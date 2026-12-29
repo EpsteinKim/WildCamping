@@ -30,7 +30,7 @@ public static class PlacesBuilder
         rng = new System.Random(17);
         root = new GameObject("Places").transform;
         var data = ground.terrainData;
-        if (Y(Sites.Pond.x, Sites.Pond.y) > Sites.PondLevel - 2) throw new System.Exception("Sites.Shape was not applied to the heights");
+        if (!Land.Small && Y(Sites.Pond.x, Sites.Pond.y) > Sites.PondLevel - 2) throw new System.Exception("Sites.Shape was not applied to the heights");
         paint = data.GetAlphamaps(0, 0, data.alphamapWidth, data.alphamapHeight);
         trees = data.treeInstances.ToList();
 
@@ -58,11 +58,15 @@ public static class PlacesBuilder
         var log = Trails(camp);
         Camp(camp, Page);
         Bay(Page);
-        Pass(Page);
-        var lamp = Hut(Page, camp);
-        Pond(Page);
-        Foot(Page);
-        Summit(Page);
+        if (Land.Small) foreach (var page in sheets.Skip(2)) page.gameObject.SetActive(false);
+        else
+        {
+            Pass(Page);
+            Hut(Page, camp);
+            Pond(Page);
+            Foot(Page);
+            Summit(Page);
+        }
 
         data.SetAlphamaps(0, 0, paint);
         var before = data.treeInstances;
@@ -71,7 +75,7 @@ public static class PlacesBuilder
 
         var places = root.gameObject.AddComponent<Places>();
         places.player = player.transform;
-        places.pond = player.GetComponent<Angler>().pond = GameObject.Find("Mirror pond").GetComponent<UnityEngine.Rendering.HighDefinition.WaterSurface>();
+        if (!Land.Small) places.pond = player.GetComponent<Angler>().pond = GameObject.Find("Mirror pond").GetComponent<UnityEngine.Rendering.HighDefinition.WaterSurface>();
         var hutWake = On(Sites.Hut + (camp - Sites.Hut).normalized * 3.4f, 0.1f);
         Places.Spot Spot(Place p, Vector3 at, float reach, bool rest = false, Vector3 wake = default) => new()
         {
@@ -83,6 +87,7 @@ public static class PlacesBuilder
             Spot(Place.Pass, On(Sites.Pass), 34, true, On(Sites.Pass + new Vector2(0.6f, -0.8f), 0.1f)), Spot(Place.Pond, On(Sites.Pond, 3), 32),
             Spot(Place.Shelter, On(Sites.Hut), 16, true, hutWake), Spot(Place.Wall, On(Sites.Foot), 24), Spot(Place.Summit, On(Sites.Summit), 14),
         };
+        if (Land.Small) places.spots = places.spots[..2];
         var journal = player.AddComponent<Journal>();
         journal.pages = sheets;
         var last = player.AddComponent<LastPage>();
@@ -162,7 +167,7 @@ public static class PlacesBuilder
         var put = new List<Vector2>();
         while (stand < 17)
         {
-            var p = Sites.Bay + new Vector2(R(-44, 40), R(-44, 14));
+            var p = Sites.Bay + (Land.Small ? new Vector2(R(-40, 34), R(-34, 44)) : new Vector2(R(-44, 40), R(-44, 14)));
             float y = Y(p.x, p.y);
             if (y > -0.9f || y < -5 || put.Any(q => (q - p).magnitude < 5.5f)) continue;
             put.Add(p);
@@ -176,7 +181,7 @@ public static class PlacesBuilder
             stand++;
         }
         // Trunks that came down: in the shallows, and one washed ashore.
-        foreach (var (x, z, yaw, roll, up) in new[] { (1004f, 378f, 25f, 4f, 0.35f), (966f, 381f, -50f, -6f, 0.3f), (1019f, 352f, 80f, 8f, 0.3f), (1001f, 388.5f, 70f, 0f, 0.3f) })
+        foreach (var (x, z, yaw, roll, up) in Land.Small ? new[] { (1005f, 134f, 25f, 4f, 0.35f), (1016f, 158f, -50f, -6f, 0.3f), (1027f, 178f, 80f, 8f, 0.3f), (1014f, 143f, 70f, 0f, 0.3f) } : new[] { (1004f, 378f, 25f, 4f, 0.35f), (966f, 381f, -50f, -6f, 0.3f), (1019f, 352f, 80f, 8f, 0.3f), (1001f, 388.5f, 70f, 0f, 0.3f) })
         {
             var snag = Model("snag", (n, _) => Skin("snag", "snag_d.jpg", "snag_n.jpg", 0.25f));
             snag.transform.SetPositionAndRotation(new Vector3(x, Mathf.Max(-0.25f, Y(x, z)) + up, z), Quaternion.Euler(0, yaw, roll));
@@ -184,7 +189,7 @@ public static class PlacesBuilder
             Lods(snag, 0.4f, 0.12f, 0.008f);
             snag.AddComponent<MeshCollider>().sharedMesh = Part(snag, "LOD1");
         }
-        var at = new Vector2(1010, 392);
+        var at = Land.Small ? new Vector2(1021, 138) : new Vector2(1010, 392);
         var seat = Stone("rock_2", at, 20, 0.5f);
         page(Place.Bay, Top(seat, at), 200, Vector3.up);
         Weight(Top(seat, at), 0.045f);
@@ -728,7 +733,11 @@ public static class PlacesBuilder
     }
 
     /// Where paths lead from the camp.
-    internal static (string name, Vector2 at, Color colour)[] Goals(Vector2 camp) => new[]
+    internal static (string name, Vector2 at, Color colour)[] Goals(Vector2 camp) => Land.Small ? new[]
+    {
+        ("boat", camp + new Vector2(-1, -6.5f), new Color(0.7f, 1, 0.7f)), ("bay", new Vector2(1020, 143), new Color(0.3f, 0.9f, 1)),
+        ("brook", Bank(Brook.Down[^32], camp), new Color(0.2f, 0.5f, 1)), ("falls", Brook.Place(18, 17), Color.white), ("cliff", Flat(ClimbBuilder.Before(ground, camp)), new Color(0.9f, 0.9f, 0.4f)),
+    } : new[]
     {
         ("boat", camp + new Vector2(-1, -6.5f), new Color(0.7f, 1, 0.7f)), ("bay", new Vector2(1008, 396), new Color(0.3f, 0.9f, 1)),
         ("brook", Bank(Brook.Down[^32], camp), new Color(0.2f, 0.5f, 1)), ("falls", Brook.Place(18, 17), Color.white),
@@ -832,8 +841,8 @@ public static class PlacesBuilder
             if ((way[0] - camp).magnitude < 8) for (var first = way[0]; (way[0] - camp).magnitude > 1;) way.Insert(0, way[0] + (camp - first).normalized);
             // Behind a hump of the bank, and of the gravel before the brook, the path is lost from sight, so one more cairn stands on top.
             void Top(float x, float z) => cairns.Add(way.OrderBy(p => (p - new Vector2(x, z)).sqrMagnitude).First() + new Vector2(-1.2f, -0.9f));
-            if (name == "falls") Top(932, -182);
-            if (name == "brook") Top(950, -70);
+            if (name == "falls" && !Land.Small) Top(932, -182);
+            if (name == "brook" && !Land.Small) Top(950, -70);
             if (name == "cliff") way.RemoveAll(p => (p - camp).magnitude < 11); // or it runs through the fire's crane and under the tarp
             ways[name] = way;
             if (name != "boat") Lay(name, way, dirt, laid, bare, cairns);
@@ -853,11 +862,14 @@ public static class PlacesBuilder
         var bends = ways["falls"];
         float Off(int i) { var (a, b) = (bends[i - 7], bends[i + 7]); return Mathf.Abs(Vector2.Dot(bends[i] - a, Vector2.Perpendicular((b - a).normalized))); }
         bool Meadow(Vector2 p) { int res = paint.GetLength(0); return paint[(int)((p.y / Landscape.Size + 0.5f) * res), (int)((p.x / Landscape.Size + 0.5f) * res), 0] > 0.5f; } // over gravel nothing would be seen of it
+        if (!Land.Small)
+        {
         int bend = Enumerable.Range(10, bends.Count - 20).Where(i => Off(i) < 3 && Meadow((bends[i - 7] + bends[i + 7]) / 2)).OrderByDescending(Off).First();
         var chord = (from: bends[bend - 7], to: bends[bend + 7]);
         int strides = Mathf.CeilToInt((chord.to - chord.from).magnitude);
         Lay("cut", Enumerable.Range(0, strides + 1).Select(i => Vector2.Lerp(chord.from, chord.to, i / (float)strides)).ToList(), dirt, new(), bare, null);
         log.Write($"| cut {bends[bend]} by {Off(bend):0.0} m ");
+        }
         foreach (var (name, at, water, from) in Stands(camp))
         {
             var joins = ways[from].OrderBy(p => (p - at).sqrMagnitude).First();
@@ -934,12 +946,16 @@ public static class PlacesBuilder
         Vector2 Out(string name, float metres) => ways[name].First(p => (p - camp).magnitude >= metres);
         Vector2 By(string name, float metres, float aside) { Vector2 p = Out(name, metres), on = (Out(name, metres + 3) - p).normalized; return p + new Vector2(on.y, -on.x) * aside; }
         Sign(By("brook", 7.5f, -1.5f), camp, ("개울", Out("brook", 24)), ("폭포", Out("brook", 24)));
+        if (Land.Small) Sign(By("bay", 7.5f, 1.5f), camp, ("잠긴 나무", Out("bay", 24)));
+        else
+        {
         Sign(By("bay", 7.5f, 1.5f), camp, ("잠긴 나무", Out("bay", 24)), ("산속 온천", Out("spring", 24)));
         log.Write(Fork(ways["pass"], "바람 고개", ways["bay"], "잠긴 나무"));
         // The way to the pond leaves that to the wall seven metres after the one to the hut does: one post for the three.
         var (pond, hut) = (ways["pond"], ways["hut"]);
         int parts = Enumerable.Range(0, pond.Count).Last(i => ways["foot of the wall"].Exists(p => (p - pond[i]).magnitude < 1.5f));
         log.Write(Fork(hut, "대피소", ways["foot of the wall"], "북벽", ("거울 못", pond[Mathf.Min(pond.Count - 1, parts + 10)])));
+        }
         var (up, down) = (ways["falls"], ways["brook"]);
         var bank_ = (up[7] - up[5]).normalized;
         Sign(up[6] + new Vector2(bank_.y, -bank_.x) * (Vector2.Dot(new Vector2(bank_.y, -bank_.x), Brook.Down[^32].at - up[6]) > 0 ? -1.5f : 1.5f), down[^8], ("폭포", up[18]), ("야영지", down[^14]));

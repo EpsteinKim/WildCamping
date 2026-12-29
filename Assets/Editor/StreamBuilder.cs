@@ -182,7 +182,7 @@ public static class StreamBuilder
             if (p.x > West - 10 && p.x < West + 410 && p.y > South - 10 && p.y < South + 530)
             {
                 // Over its last two hundred metres it runs through a lane in the wood, and its fan is bare: this is what the camp sees of it.
-                if (FromWater(p) < (fir ? Mathf.Lerp(2.6f, 38, Ease(-230, -70, p.y - Brook.Mouth.y)) : 1.4f)) return false;
+                if (FromWater(p) < (fir ? Land.Small ? Mathf.Lerp(4, 22, Ease(15, 45, Brook.Local(p).y)) : Mathf.Lerp(2.6f, 38, Ease(-230, -70, p.y - Brook.Mouth.y)) : 1.4f)) return false;
                 var local = Brook.Local(p);
                 if (Mathf.Abs(local.x) < 27 && local.y > -9 && local.y < 30) return false;
             }
@@ -252,7 +252,7 @@ public static class StreamBuilder
             return true;
         }
         // Bushes of all ages with uneven gaps, most of them where it is wet by the lake: one old alder, one or two half grown behind it, and the young round its foot down to the water. All of one size and one distance they were an orchard.
-        for (float up = end - Brook.Down[^26].s; up < 330 && grown.Count < 74; up += up < 110 ? Any(12, 20) : Any(16, 35))
+        for (float up = end - Brook.Down[^26].s; up < Mathf.Min(330, end - 30) && grown.Count < 74; up += up < 110 ? Any(12, 20) : Any(16, 35))
         {
             bool behind = up < 100 || own.Next(3) > 0, begun = false;
             float size = Any(1.15f, 1.45f);
@@ -288,7 +288,7 @@ public static class StreamBuilder
     }
 
     /// 1 where the brook comes down its steep part.
-    static float Wooded(float s) => Ease(13, 20, s) * Ease(80, 68, s);
+    static float Wooded(float s) => Ease(13, 20, s) * (Land.Small ? Ease(36, 28, s) : Ease(80, 68, s));
     static Brook.Node Beside(Vector2 p)
     {
         var best = Brook.Down[0];
@@ -1475,7 +1475,7 @@ public static class StreamBuilder
         // Down in the meadow a block stands in the deeper water every dozen metres: behind it the water is slack, with a seam on either side, and there the trout hold.
         var own = new System.Random(5);
         Blocks.Clear();
-        for (int i = 330; i < Brook.Down.Length - 50; i++)
+        for (int i = Land.Small ? 60 : 330; i < Brook.Down.Length - 50; i++)
         {
             var k = Brook.Down[i];
             if (k.deep < 0.4f || k.drop > 0.05f) continue;

@@ -12,8 +12,10 @@ using UnityEngine;
 public static class Save
 {
     public const int Version = 1;
-    /// The land that places in a part belong to: 0 the first one, 1 the small one since 2026-12-23. It is kept with each part, for a part nobody asks for is written back as it was read.
-    public const int Land = 1;
+    /// The land that places in a part belong to: 0 the first one, 1 the one since 2026-12-23, 2 the smallest. It is kept with each part, for a part nobody asks for is written back as it was read.
+    public static int Land = 1; // Land.cs sets it
+    /// The land of the part that is being taken up just now.
+    public static int From { get; private set; }
 
     /// In-game hours since the first midnight, for noting when something happened. The day clock replaces this.
     public static Func<double> Clock = () => 17.7;
@@ -47,7 +49,7 @@ public static class Save
     static Task writing = Task.CompletedTask; // WriteAside's; whoever touches the file next waits for it
 
     /// copy: what is handed over is changed by nobody afterwards, so WriteAside may leave its JSON to the other thread. For a list that grows with the journey.
-    /// `moved`: what becomes of the places in it when it was written on the first land.
+    /// `moved`: what becomes of the places in it when it was written on another land.
     public static void Part<T>(string name, Func<T> give, Action<T> take, Func<T, T> moved = null, bool copy = false)
     {
         owners[name] = (() =>
@@ -175,7 +177,7 @@ public static class Save
     {
         Task.WaitAny(writing); // it fills kept
         if (kept.TryGetValue(name, out var part))
-            try { owners[name].take(part.data, part.land < Land); return; }
+            try { From = part.land; owners[name].take(part.data, part.land != Land); return; }
             catch (Exception e) { Debug.LogException(e); SetAside(Slot); }
         owners[name].take(fresh[name], false);
     }

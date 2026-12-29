@@ -36,7 +36,7 @@ public static class MirrorBuilder
         AfterWater(angler.rodSkin);
         foreach (var r in angler.handle.GetComponentsInChildren<Renderer>()) foreach (var m in r.sharedMaterials) AfterWater(m);
         foreach (var old in Object.FindObjectsByType<Mirror>(FindObjectsInactive.Include)) Object.DestroyImmediate(old.gameObject); // BuildCheck opens a scene that has them
-        foreach (var (water, reach) in new[] { (angler.water, 12000f), (angler.pond, 80f) }) Reflect(water, reach, ground);
+        foreach (var (water, reach) in new[] { (angler.water, 12000f), (angler.pond, 80f) }) if (water) Reflect(water, reach, ground);
     }
 
     internal static void Reflect(WaterSurface water, float reach, Terrain ground)

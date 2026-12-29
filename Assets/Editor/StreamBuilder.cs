@@ -238,7 +238,7 @@ public static class StreamBuilder
             bool stony = Brook.Gravel(p) > 0.6f; // floods let no bush grow old there, only a few young ones by themselves
             if (stony && (size > 0.6f || alone >= 6)) return false;
             if (FromWater(p) < 1.6f || grown.Exists(g => (g.at - p).magnitude < (g.crown + crown) * (g.bush == bush && !stony ? 0.25f : 0.6f))) return false;
-            if (Land.Small && PlacesBuilder.Casts.Any(q => (q - p).magnitude < 8 + reach[kind].crown * size)) return false; // room for the rod behind whoever stands there
+            if (Shuts(p, crown)) return false;
             if (path.Any(q => (q - p).magnitude < reach[kind].low * size + 0.4f)) return false;
             if (pools.Any(q => (q.at - p).magnitude < q.half + (behind ? crown * 0.7f : 9))) return false;
             if (stony) alone++;
@@ -288,6 +288,17 @@ public static class StreamBuilder
         return (Out(points), Out(points.Where(v => v.y < 2.4f)));
     }
 
+    /// Whether a tree would stand in the way of whoever fishes the brook of the small land: round the feet, behind for the line, before eight metres of water up and down, or, near by, before the fall.
+    static bool Shuts(Vector2 p, float crown) => Land.Small && PlacesBuilder.Casts.Any(q =>
+    {
+        float To(Vector2 end) { var way = end - q; return (q + way * Mathf.Clamp01(Vector2.Dot(p - q, way) / way.sqrMagnitude) - p).magnitude; }
+        if ((q - p).magnitude < 4 + crown) return true;
+        int by = Enumerable.Range(0, Brook.Down.Length).OrderBy(i => (Brook.Down[i].at - q).sqrMagnitude).First();
+        var back = (q - Brook.Down[by].at).normalized;
+        if (To(q + back * 12) < crown + 1.5f || To(q + (Brook.Foot - q).normalized * 18) < crown * 0.8f) return true;
+        return Enumerable.Range(-4, 9).Any(i => To(Brook.Down[Mathf.Clamp(by + i * 4, 0, Brook.Down.Length - 1)].at) < crown * 0.8f);
+    });
+
     /// 1 where the brook comes down its steep part.
     static float Wooded(float s) => Ease(13, 20, s) * (Land.Small ? Ease(36, 28, s) : Ease(80, 68, s));
     static Brook.Node Beside(Vector2 p)
@@ -319,7 +330,7 @@ public static class StreamBuilder
             int kind = own.Next(3);
             var model = (fir ? firs : size < 0.6f ? bushes : alders)[kind];
             var (crown, low) = Reaches(model, size);
-            if (FromWater(p) < low * 0.8f || way.Any(w => (w - p).magnitude < low + 0.3f) || path.Any(w => (w - p).magnitude < low + 0.4f) || grown.Any(g => (g.at - p).magnitude < (g.crown + crown) * 0.42f)) continue;
+            if (FromWater(p) < low * 0.8f || way.Any(w => (w - p).magnitude < low + 0.3f) || path.Any(w => (w - p).magnitude < low + 0.4f) || grown.Any(g => (g.at - p).magnitude < (g.crown + crown) * 0.42f) || Shuts(p, crown)) continue;
             grown.Add((p, crown));
             if (fir) spruces++;
             var tree = (GameObject)PrefabUtility.InstantiatePrefab(model, root);

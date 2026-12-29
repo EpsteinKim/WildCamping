@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -125,6 +126,32 @@ public class AppetiteTests
                 Assert.That(kg, Is.InRange(0.1f, 2.7f));
             }
         Assert.That(System.Array.FindAll(Species.Of(Species.Silver).haunts, h => h.waters != Waters.Tarn), Is.Empty);
+    }
+
+    [Test]
+    public void OnTheSmallLandTheCharsLiveUnderTheFall()
+    {
+        Species common = Species.Of("곤들매기"), silver = Species.Of(Species.Silver);
+        var before = (common.haunts, silver.haunts, silver.remark);
+        try
+        {
+            Species.CharsUnderTheFall();
+            Species.CharsUnderTheFall(); // twice changes nothing more
+            Assert.That(common.haunts.Length + silver.haunts.Length, Is.EqualTo(before.Item1.Length + before.Item2.Length + 3));
+            HashSet<string> Met(float hour)
+            {
+                var met = new HashSet<string>();
+                for (int seed = 0; seed < 300; seed++)
+                {
+                    var dice = new System.Random(seed);
+                    met.Add(Species.Choose(new Spot { waters = Waters.Fall, depth = 2.5f, hour = hour }, () => (float)dice.NextDouble(), _ => false, out _, out _)?.name);
+                }
+                return met;
+            }
+            Assert.That(Met(6), Is.SupersetOf(new[] { common.name, silver.name, "무지개송어", "열목어" }));
+            Assert.That(Met(13), Does.Contain(common.name).And.Contain("무지개송어").And.Not.Contain(silver.name));
+        }
+        finally { (common.haunts, silver.haunts, silver.remark) = before; }
     }
 
     [Test]

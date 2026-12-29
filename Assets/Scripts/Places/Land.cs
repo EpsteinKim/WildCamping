@@ -40,6 +40,7 @@ public static class Land
     {
         if (!Small) return;
         (Save.Land, Save.Name) = (2, "save-small");
+        Species.CharsUnderTheFall();
         Goals.Onward["폭포"] = ("폭포에 닿았다. 물이 깊고 차다. 흰 거품 가장자리에 던져 보세요", null);
         Goals.Onward["잠긴 나무"] = ("잠긴 나무에 닿았다. 물에 선 줄기 둘레에 던져 보세요", null);
     }

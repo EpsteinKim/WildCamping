@@ -269,6 +269,18 @@ public sealed class Species
     /// Whether anything at all bites there now.
     public static bool Bites(Spot spot) => Any(h => h.Fits(spot));
 
+    /// On the small land, which has no tarn and no pond (Land.Tell): both chars live in the cold pool under the fall, by the hours, depth, size and strength they have up there.
+    /// Only the common one comes in a third of the cases instead of always, for it shares this water with the trout.
+    public static void CharsUnderTheFall()
+    {
+        foreach (var s in new[] { Of("곤들매기"), Of(Silver) })
+        {
+            if (Array.Exists(s.haunts, h => h.waters == Waters.Fall)) continue;
+            s.haunts = s.haunts.Concat(s.haunts.Where(h => h.waters == Waters.Tarn && h.deeper < 2).Select(h => { h.waters = Waters.Fall; h.chance = Mathf.Min(h.chance, s.name == Silver ? 1 : 0.35f); return h; })).ToArray();
+        }
+        Of(Silver).remark = "폭포 밑 찬물에 산다. 해가 낮을 때 돌 곁으로 온다.";
+    }
+
     public static Species Of(string name) => Array.Find(All, s => s.name == name);
 
     /// Who comes to a bait there, its weight, and its hardest pull in newtons. `roll` gives numbers from 0 to 1; `gone` tells of a single fish that it cannot come now. Null: nobody.

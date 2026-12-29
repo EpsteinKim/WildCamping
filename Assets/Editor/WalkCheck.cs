@@ -811,7 +811,7 @@ public static partial class WalkCheck
         Gear.Restore(null); Close();
     }
 
-    /// Opened, chosen and begun from the pouch: the line, then the lantern. Tools/unity.sh WalkCheck.FromPouch "WALKED".
+    /// Opened, chosen and begun from the pouch: the reel, then the lantern. Tools/unity.sh WalkCheck.FromPouch "WALKED".
     public static void FromPouch()
     {
         Begin(9); Known(); Keep("rod", "slept", "bait");
@@ -823,9 +823,9 @@ public static partial class WalkCheck
         Angler.Catches.Add(new Catch { kind = "무지개송어", kg = 0.6f, hours = 1, where = "동쪽 물가", reach = Beats.Shore, by = "bait:6" });
         var fire = camper.fire.transform.position;
         Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(1);
-        foreach (var (name, thing) in new[] { ("line", Gear.Thing.Line), ("lantern", Gear.Thing.Lantern) })
+        foreach (var (name, thing) in new[] { ("reel", Gear.Thing.Reel), ("lantern", Gear.Thing.Lantern) })
         {
-            foreach (var f in Gear.Next(thing).Value.needs) pouch.Put(f);
+            foreach (var f in Gear.Next(thing).Value.needs.Reverse()) pouch.Put(f); // the last is the one picked out: the feather for the reel, a scrap alone would go on the line
             camper.Tick(Dt, false, false, 0, false, true); Play(1); // Tab, handed on as LateUpdate does
             Debug.Log($"WALK {name}: open {pouch.Open}, offer {pouch.Offer(null)}");
             // The press itself is only seen in play mode (InputPlay, grease and grease-pad): here what F does is called.

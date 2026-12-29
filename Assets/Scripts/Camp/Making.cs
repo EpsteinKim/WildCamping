@@ -65,7 +65,8 @@ public class Making : Chore
         else
         {
             var stuff = Instantiate(pouch.shapes[(int)step.needs[^1]], fingers).transform;
-            stuff.SetLocalPositionAndRotation(Vector3.zero, Inside * Quaternion.Euler(0, -90, 0));
+            // Its flat side to the eye, held by the near end: edge-on a feather was a needle.
+            stuff.SetLocalPositionAndRotation(Inside * new Vector3(-0.018f, 0, 0), Inside * Quaternion.LookRotation(Vector3.left, new Vector3(0, 0.4f, -1)));
             stuff.localScale *= 0.8f;
         }
         onStuff = HandHold.Pinch(fingers, Vector3.zero, Inside * HandHold.Ahead(1), Inside * HandHold.ThumbSide(1));

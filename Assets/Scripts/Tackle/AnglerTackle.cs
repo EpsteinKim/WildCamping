@@ -720,13 +720,6 @@ public partial class Angler
         else
         {
             (comer, oldOne) = (Choose(waterAt - GroundAt(bait), out might), null);
-            // One that comes anyway: whether it is the kind that eats what the fly stands for is asked twice.
-            if (AsEaten && comer != null)
-            {
-                var (who, weight, pull) = (comer, kg, might);
-                if (Choose(waterAt - GroundAt(bait), out might) is { } other && other.Taste(Offer.Caddis) > who.Taste(Offer.Caddis)) comer = other;
-                else { Be(who, weight); might = pull; }
-            }
             foreach (var o in OldTrout.All) o.Tried(bait); // at its lie but not at its hour: a clue for the notebook
         }
         patience = 4;
@@ -837,8 +830,6 @@ public partial class Angler
     public bool Nymph { get; private set; }
     /// The caddis larva tied at camp: one of the tied flies, but fished as the nymph is.
     bool Larva => Nymph && Pattern >= 3 && Dressed.shade == Hatches.Larva;
-    /// A fly like what the fish have in them there: the larva in running water, the hopper from late morning on while it is dry. Taken as readily as the nymph and the brown fly, but sooner by those that live on insects.
-    bool AsEaten => Larva ? InStream || Brook.InPool(cast.Fly) : Way == Tackle.Fly && !Nymph && Dressed.shade == Hatches.Hopper && Hatching == Insect.None && Save.Clock() % 24 is > 10 and < 18 && Weather.Now.Rain < 0.12f;
     /// The nymph's place on the wheel: after the box's three dry flies, before those tied at camp.
     int Slot => Nymph && !Larva ? 3 : Pattern < 3 ? Pattern : Pattern + 1;
     /// How much sooner a nymph is found: by day in the stream, where the fish keep low, more than a dry fly; elsewhere less.

@@ -97,9 +97,9 @@ Shader "WildCamping/Fall"
                     float3 p = _FallFoot.xyz + float3(0, _FallFoot.w - Pull * low * low - 4.5 * on - Pull * on * on, 0) + _FallRight.xyz * (side + spread)
                         + _FallFace.xyz * (1.95 + (struck ? 0.55 : 0.95) * low + (f.y - 0.45) * 0.4 * low + flown * (0.9 + 1.7 * d.y));
                     float3 to = p - eye, fall = float3(0, 1, 0), across = normalize(cross(fall, to));
-                    float size = lerp(0.006, 0.02, b.x * b.x * b.x) * (1 + t * 0.3), tall = size * 1.5 + 2 * Pull * (on > 0 ? on : t) / 60; // as far as it falls while one looks
+                    float size = lerp(0.003, 0.009, b.x * b.x * b.x) * (1 + t * 0.3), tall = size * 1.5 + (on > 0 ? 4.5 + 2 * Pull * on : 2 * Pull * t) / 45; // as far as it falls while one looks
                     float far = length(to);
-                    float wide = max(size, far * 0.0011);
+                    float wide = max(size, far * 0.0007);
                     p += across * (c.x - 0.5) * 2 * wide + fall * (c.y - 0.3) * tall;
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
                     o.p = p; o.uv = float4(c, 1, 0.28 * size / wide * smoothstep(0.35, 0.9, t) * saturate(far - 1)); o.more = float4(a, 0, 0);
@@ -114,7 +114,7 @@ Shader "WildCamping/Fall"
                     float round_ = e.x * 6.2832;
                     bool high = id % 5 == 4, burst = id % 5 < 2, ledge = id % 5 == 1; // shreds that come off on the way down; what bursts out of the pool where it lands, and from the step above
                     if (burst) { life = lerp(0.9, 1.7, a.x); turn = time / life + a.y; t = frac(turn); e = RainHash(id * 13 + (uint)turn * 7919); round_ = e.x * 6.2832; }
-                    float out_ = burst ? 0.2 + 1.1 * b.y + 2.6 * t * (0.3 + e.y) : high ? 0.6 + t * 2.5 : 0.8 + 8.5 * t * (0.4 + e.y);
+                    float out_ = burst ? 0.2 + 0.9 * b.y + 2.2 * t * (0.3 + e.y) : high ? 0.6 + t * 2.5 : 0.8 + 8.5 * t * (0.4 + e.y);
                     float3 p = _FallFoot.xyz + _FallFace.xyz * (_FallFace.w + sin(round_) * out_ + 1.5 * t) + _FallRight.xyz * (burst ? 1 + cos(round_) * out_ * 1.5 : cos(round_) * out_); // the fan comes down to one side (StreamBuilder.Sheets)
                     p.y += burst ? 0.3 + (2.2 + 2.4 * e.y) * t - 1.4 * t * t : high ? _FallFoot.w * (0.2 + 0.55 * e.y) - 7 * t : 0.5 + (1 + 7 * e.y) * t * t + 1.2 * t;
                     if (ledge) p += float3(0, _FallFoot.w - _FallRight.w - 1.2 - 2.5 * t * t, 0) - _FallFace.xyz * (_FallFace.w - 3.2) - _FallRight.xyz * 1.25;
@@ -128,7 +128,7 @@ Shader "WildCamping/Fall"
                     float2 r = float2(q.x * cos(spin) - q.y * sin(spin), q.x * sin(spin) + q.y * cos(spin));
                     p += (across * r.x + up * r.y) * size;
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
-                    o.p = p; o.uv = float4(c, 2, (ledge ? 0.4 : burst ? 0.55 : high ? 0.13 : 0.24) * smoothstep(0, 0.12, t) * pow(1 - t, 1.6) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5) * (ledge ? 1 - smoothstep(60, 160, far) : 1)); // from afar a bluish bar across the white thread
+                    o.p = p; o.uv = float4(c, 2, (ledge ? 0.4 : burst ? 0.7 : high ? 0.13 : 0.24) * smoothstep(0, 0.12, t) * pow(1 - t, 1.6) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5) * (ledge ? 1 - smoothstep(60, 160, far) : 1)); // from afar a bluish bar across the white thread
                     o.more = float4(a.y * 7, size, burst ? 0.5 : 1.4, 0);
                     // Droplets send most of the light on the way it goes: against the sun the mist glows.
                     o.light = Light(p.y - _FallFoot.y, view, o.sky) * (0.8 + 3 * pow(saturate(dot(view, _FallWay.xyz)), 5));
@@ -145,7 +145,7 @@ Shader "WildCamping/Fall"
                     bool ledge = id % 3 == 0; // from the step in the wall
                     if (ledge) p += float3(0, _FallFoot.w - _FallRight.w, 0) - _FallFace.xyz * (_FallFace.w - 3.1) - _FallRight.xyz * 1.2;
                     float3 to = p - eye;
-                    float far = length(to), size = max(0.008 + 0.045 * b.x * b.x * b.x, far * 0.001);
+                    float far = length(to), size = max(0.004 + 0.018 * b.x * b.x * b.x, far * 0.0007); // no drop is as large as a fist
                     float3 view = to / far, across = normalize(cross(float3(0, 1, 0), view));
                     p += across * (c.x - 0.5) * 2 * size + float3(0, 1, 0) * (c.y - 0.5) * 2.6 * size;
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
@@ -182,7 +182,7 @@ Shader "WildCamping/Fall"
                     x += torn * min(t, 2) * (0.063 * sin(left * 9 + x * 1.9 + seed * 17) + 0.021 * sin(left * 23 - x * 2.7 + seed * 41)); // every lump keeps its own way aside: strings cross and part, where they hung side by side like combed hair
                     float surge = Noise(float2(x * 0.7 + seed, left * 0.21875 + seed)).z; // strings of it, never the same amount for long
                     // Clumps on their way down: narrow and long where it leaves the lip, half a metre wide and no more than twice as long once it is torn. Narrow ones all the way were a string curtain.
-                    float clump = lerp(Noise(float2(x * 1.3 + seed * 7, left * 0.546875 + seed)).z, Noise(float2(x * 0.45 + seed * 7, left * 1.09375 + seed)).z, 0.7 * saturate(t - 0.8));
+                    float clump = lerp(Noise(float2(x * 1.3 + seed * 7, left * 0.546875 + seed)).z, Noise(float2(x * 0.45 + seed * 7 + left * (frac(seed * 2.7) < 0.5 ? 1.5 : -1.5), left * 2.1875 + seed)).z, 0.8 * saturate(t - 0.8)); // on a slant, the other way in the next sheet: on footage the dark rents run aslant through the white, and hanging straight they were a bar code
                     float4 c = Torn(x, left, 0.7 * i.more.w * t + 0.4, seed, i.more.z * 0.5); // drawn out along the fall three times: at its true speed it hung in short flakes
                     float afar = saturate((far - 7) / 25); // there what is too fine to see closes the gaps
                     // How much of the place is water: all of it at the lip, less and less below, and nothing at the edge, which no two moments have in the same place.
@@ -194,8 +194,8 @@ Shader "WildCamping/Fall"
                     float drops = saturate(0.2 + 0.7 * torn) * thick * smoothstep(0, 0.35, rim);
                     a = max(a, smoothstep(1 - drops, 1.2 - drops, c.w) * 0.75 * torn);
                     // The veil of what is too fine to see singly. Where a sheet turns its edge to the eye it would stand there as a pane of glass.
-                    float facing = abs(dot(normalize(cross(ddx(i.p), ddy(i.p))), v));
-                    a = 1 - (1 - a) * (1 - (0.3 + 0.15 * afar) * torn * saturate(cover * 1.3) * edge * smoothstep(0.1, 0.7, facing) * (0.5 + c.z));
+                    float facing = abs(dot(normalize(cross(ddx(i.p), ddy(i.p))), v)), body = saturate(t - 1) * smoothstep(0.15, 0.6, rim); // so full of air that its middle is white from edge to edge, brighter and duller by clumps, not lines with the rock between them
+                    a = 1 - (1 - a) * (1 - lerp(0.3 + 0.15 * afar, 0.6, body) * torn * saturate(cover * 1.3) * edge * smoothstep(0.1, 0.7, facing) * lerp(0.5 + c.z, 0.35 + 1.1 * clump, body));
                     // Where it strikes the slab it is broken for a moment: white, and torn at its sides. Without that it bent there like a pipe.
                     float under = _FallFoot.w - i.uv.w - (i.p.y - _FallFoot.y), burst = smoothstep(-1.4, 0.1, under + 1.2 * (c.z - 0.5)) * smoothstep(3.2, 0.4, under);
                     a = lerp(a, smoothstep(0.25, 0.8, rim + 1.6 * (clump - 0.5) + 0.9 * (c.z - 0.5)) * (0.45 + 0.55 * c.z) * saturate(thick), burst * 0.9); // with the sheet's own edge left it hung there like cloth over a peg
@@ -213,7 +213,10 @@ Shader "WildCamping/Fall"
                     a *= lerp(1, 0.55, glass);
                     light *= lerp(1, 0.4, glass);
                     float high = i.p.y - _FallFoot.y;
-                    a = lerp(a, (0.35 + 0.4 * clump) * smoothstep(0, 0.5, rim), 0.8 * smoothstep(4, 0.3, high + 2 * (clump - 0.5))) * smoothstep(-0.1, 0.5, high); // over the last metres it is dust, and its foot is lost in what it throws up
+                    float dust = smoothstep(3, 0.2, high + 2.5 * (clump - 0.5));
+                    a = lerp(a, (0.55 + 0.45 * clump) * smoothstep(0, 0.6, rim), 0.8 * dust) * smoothstep(-0.1, 0.2, high); // over the last metres it is dust, but white down to the pool: it goes under as a white foot, not into grey
+                    light *= 1 + 0.35 * dust;
+                    a *= smoothstep(0.03, 0.3, facing); // where a sheet turns its edge it stood as an upright line
                     // Over the lake the eye takes the white of it whole: one thread with the foam that comes down to its lip.
                     float distant = smoothstep(90, 260, far);
                     UNITY_BRANCH if (distant > 0)

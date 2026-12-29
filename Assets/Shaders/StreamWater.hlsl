@@ -459,7 +459,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     {
         // Along the flank of a stone runs a thin broken line of froth, most on the side that faces the current: without it the water was cut off there as with a knife.
         float line_ = smoothstep(0.75, 0.5, abs(lie.y)) * smoothstep(0.022, 0.006, skin) * smoothstep(0, 0.004, skin) * saturate(speed * 1.6 - 0.2) * smoothstep(0.46, 0.64, small.z * 0.75 + big.z * 0.25 + 0.06 * meets) * saturate((13 - away) / 7); // far off it was chips of paper, and 5 cm deep a white shard on every upright side
-        foam = max(foam, 0.65 * line_); thick = max(thick, 0.6 * line_);
+        UNITY_BRANCH if (line_ > 0) line_ *= smoothstep(0.42, 0.62, SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, float2(uv.x, uv.y) * 4.7 - float2(0, time * 0.6)).z) * smoothstep(0.25, 0.6, speed); // in beads that come and go: unbroken it was a white string round the stone
+        foam = max(foam, 0.5 * line_); thick = max(thick, 0.45 * line_);
         // What little runs down between the stones beside a gap does so in threads: whole, it was a pane of grey glass leaning there.
         float leans = smoothstep(0.1, 0.3, 1 - n.y) * smoothstep(0.7, 0.4, broken);
         UNITY_BRANCH if (leans > 0)

@@ -1588,6 +1588,25 @@ public static class StreamBuilder
                 if (small > 0.6f) for (int l = 0; l < 2; l++) lee.Add((put[^1].spot + k.along * L(0.45f, 0.9f) + Across(k) * L(-0.35f, 0.35f), L(0.18f, 0.34f), k.level + L(0.02f, 0.09f), k.level));
             }
         }
+        // Made large enough to reach from the bed to the surface, stones meant to be two hands wide had become slabs of two and three metres just under it, and the steps had neither pools nor ledges. Only what is drawn: `stones`, and with it the current, the seams and the fish, stays.
+        int slabs = 0;
+        for (int q = 0; Land.Small && q < put.Count; q++)
+        {
+            var one = put[q];
+            int near = Enumerable.Range(0, Brook.Down.Length).OrderBy(i => (Brook.Down[i].at - one.spot).sqrMagnitude).First();
+            var k = Brook.Down[near];
+            if (k.s is < 8 or > 28 || (k.at - one.spot).magnitude > k.half) continue;
+            var (form, lain) = shapes[one.kind][1];
+            var box = GeometryUtility.CalculateBounds(form.vertices, one.at * Matrix4x4.TRS(Vector3.zero, lain.rotation, lain.lossyScale));
+            float wide = Mathf.Max(box.size.x, box.size.z), less = Mathf.Lerp(0.4f, 0.75f, Noise(one.spot.x * 1.7f, one.spot.y * 1.7f)) / wide;
+            if (wide < 0.8f) continue;
+            var top = new Vector3(box.center.x, box.max.y, box.center.z);
+            float hangs = box.max.y - box.size.y * less - (k.level - k.deep - 0.05f);
+            one.at = Matrix4x4.Translate(top + Vector3.down * Mathf.Max(0, hangs)) * Matrix4x4.Scale(Vector3.one * less) * Matrix4x4.Translate(-top) * one.at;
+            put[q] = one;
+            slabs++;
+        }
+        Debug.Log($"STREAM {slabs} slabs in the steps made as small as they were meant");
         // The boulders that hold the steps, shoulder to shoulder and dry, with the gaps between them that the water falls through. They part no water in Brook.Pace: the riffles drift as before, and with them the seams the fish know.
         rng = new System.Random(43);
         foreach (var (at, wide, top, level) in lee) Block(at, wide, top, level);

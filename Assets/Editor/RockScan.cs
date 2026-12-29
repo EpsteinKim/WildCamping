@@ -465,6 +465,7 @@ public static class RockScan
                 Debug.Log($"SKY {clock}: rain {sky.Rain:0.00}, puddles {sky.Puddles:0.00}, muddy {muddy:0.00}, flow {flow:0.00}");
                 continue;
             }
+            if (w[0] == "wade") { WadeCheck.All(ground); continue; }
             if (w[0] == "set") { Shader.SetGlobalFloat(w[1], N(w[2])); continue; }
             if (w[0] == "float") // metres right of the brook's middle, along it: the game's float where the game knows the water
             {

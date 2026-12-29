@@ -18,13 +18,41 @@ public static class WadeCheck
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         var ground = GameObject.Find("Ground").GetComponent<Terrain>();
         WaterLevel.Tell();
-        body = GameObject.Find("Player").GetComponent<CharacterController>();
         StreamBuilder.Again(ground);
+        All(ground);
+        Debug.Log("WADE OVER");
+    }
+
+    /// Also for the line `wade` of RockScan's views, on the brook as it was laid for them.
+    internal static void All(Terrain ground)
+    {
+        body = GameObject.Find("Player").GetComponent<CharacterController>();
         Physics.SyncTransforms();
+        Spots(ground);
         Bites(ground);
         Lines();
         Wade();
-        Debug.Log("WADE OVER");
+    }
+
+    /// Every place by itself, to lay beside the list from before a change (Logs/wade-spots.txt): where fish hold (as Holding.Begin has it), where a float and a fly get a bite and how strong the seam is, and where a hook near the bottom or just under the surface touches a stone.
+    static void Spots(Terrain ground)
+    {
+        var list = new List<string>();
+        var lies = new List<Brook.Node>();
+        Vector3 On(in Brook.Node k) => new(k.at.x, k.level, k.at.y);
+        foreach (var n in Brook.Down)
+            if (n.deep > 0.5f && n.half > 1.5f && n.speed < 1.2f && (lies.Count == 0 || n.s - lies[^1].s > 6)) { lies.Add(n); list.Add($"hold {n.s:0.0} {n.at.x:0.000} {n.at.y:0.000} level {Brook.Level(On(n)):0.000} deep {n.deep:0.000}"); }
+        foreach (var k in Brook.Down)
+            for (int a = -4; a <= 4; a++)
+            {
+                var p = On(k) + new Vector3(k.along.y, 0, -k.along.x) * (a * 0.22f * k.half);
+                if (Brook.InPool(p) || Brook.Level(p) is var water && float.IsNaN(water)) continue;
+                float bottom = ground.SampleHeight(p) + ground.transform.position.y, depth = water - bottom + Brook.Dip(p);
+                bool Touches(float y) => Physics.OverlapSphere(new Vector3(p.x, y, p.z), 0.09f, ~0, QueryTriggerInteraction.Ignore).Any(c => c.name == "rock stones");
+                list.Add($"spot {k.s:0.0} {a} deep {depth:0.000} float {(Species.Bites(new Spot { waters = Waters.Stream, depth = depth, hour = 7, clock = 7 }) ? 1 : 0)} fly {(depth >= 0.3f ? 1 : 0)} seam {Lies.Seam(q => Brook.Drift(q) is var d && d == Vector3.zero ? float.NaN : d.magnitude, new Vector3(p.x, water, p.z)):0.00} low {(Touches(water - depth + 0.1f) ? 1 : 0)} high {(Touches(water - 0.1f) ? 1 : 0)}");
+            }
+        System.IO.File.WriteAllLines("Logs/wade-spots.txt", list);
+        Debug.Log($"WADE spots {list.Count}, holding places {lies.Count}");
     }
 
     /// Where fish bite in the brook goes by the depth on its own slope: the pools that hold the drawn water higher or lower must not change one place.

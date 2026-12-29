@@ -483,6 +483,25 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.specularOcclusion *= 1 - 0.85 * hills;
     surfaceData.specularOcclusion *= lerp(1, lerp(0.06, 0.7, smoothstep(0.3, 0.9, sky)), beaten); // a flood under cloud is a dull brown, darker than the shingle: with more of the sky on it it was milk tea (that share alone, taken away, showed it). What tilts to the sky keeps it: the rings of the drops
 #endif
+#ifndef WARM
+    // Past the edges of the screen the pool mirrored the open sky, pale blue with an upright edge, where the fall's rock stands. The rock lies round it as a bowl 22 m wide and open in front:
+    // where the look goes there and the screen does not know what it finds, it finds dark rock.
+    float stone = 0;
+    UNITY_BRANCH if (pool && _FallFoot.w > 1)
+    {
+        const float round_ = 22;
+        float3 back = reflect(-V, normalize(lerp(n, normal, 0.5))), o = p - _FallFoot.xyz;
+        float2 at = float2(dot(o, _FallRight.xyz), dot(o, _FallFace.xyz) - round_), go = float2(dot(back, _FallRight.xyz), dot(back, _FallFace.xyz));
+        float a = max(dot(go, go), 1e-4), b = dot(at, go), t = (-b + sqrt(max(b * b - a * (dot(at, at) - round_ * round_), 0))) / a, out_ = at.y + go.y * t + round_;
+        float high = _FallFoot.w * lerp(1.05, 0.35, saturate(out_ / 24));
+        stone = smoothstep(high, high * 0.85, o.y + back.y * t) * smoothstep(27, 21, out_);
+        float4 clip_ = mul(UNITY_MATRIX_VP, float4(posInput.positionWS + back * t, 1));
+        float2 inside = saturate((1 - abs(clip_.xy / max(clip_.w, 1e-3))) / 0.25); // as MirrorBuilder's screenFadeDistance
+        inside = inside * inside * (3 - 2 * inside);
+        stone *= 1 - smoothstep(0.85, 1, inside.x * inside.y) * step(0.1, clip_.w); // early, or a pale streak stood where the one fades and the other has not begun
+        surfaceData.specularOcclusion *= 1 - 0.92 * stone;
+    }
+#endif
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.35, matt);
     surfaceData.normalWS = normalize(lerp(normal, lumps, foam) + float3(0, 0.8 * drops * foam, 0)); // what falls is lit through: by its slope alone half of it lay in flat grey shade, with edges
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
@@ -491,6 +510,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     builtinData.emissiveColor = bed * clear * (1 - foam) * (1 - air) * (1 - fresnel) * GetInverseCurrentExposureMultiplier();
 #ifndef WARM
     builtinData.emissiveColor += (_SunLight.rgb * 0.02 + EvaluateAmbientProbe(float3(0, 1, 0)) * 0.05) * float3(0.95, 1, 0.8) * hills * fresnel * (1 - matt); // their own light
+    builtinData.emissiveColor += (_SunLight.rgb * 0.02 + EvaluateAmbientProbe(float3(0, 1, 0)) * 0.05) * float3(1, 0.93, 0.84) * stone * fresnel * (1 - matt);
 #endif
 #ifndef WARM
     // The falling water is drawn without depth, so no mirror finds it: here the look is followed to where it stands. On photographs it lies as a bright streak in the pool.

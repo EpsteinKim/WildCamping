@@ -197,11 +197,11 @@ public class Notebook : MonoBehaviour
         var paper = GetComponent<LastPage>();
         var pouch = GetComponent<Pouch>();
         int Have(Food f) => pouch ? pouch.Count(f) : 0;
-        var names = new[] { "줄", "릴", "등불", "찌" };
+        var names = new[] { "줄", "릴", "등불", "찌", "노", "주머니" };
         for (int i = 0; i < names.Length; i++) Entry(paper, sheets, i, names[i], Gear.Line((Gear.Thing)i, Have, Angler.Catches));
         Food[] fly = { Food.Feather, Food.Hair };
-        Entry(paper, sheets, 4, "플라이", Gear.Says("날벌레를 닮게 매기", fly, Have));
-        Entry(paper, sheets, 5, "날도래 님프", Openings.Open(Openings.Larva, Angler.Catches) ? Gear.Says("돌 밑의 애벌레를 닮게 매기", fly, Have) : "개울 물고기는 무엇을 먹고 살까. 챙겨 보면 안다.");
+        Entry(paper, sheets, 6, "플라이", Gear.Says("날벌레를 닮게 매기", fly, Have));
+        Entry(paper, sheets, 7, "날도래 님프", Openings.Open(Openings.Larva, Angler.Catches) ? Gear.Says("돌 밑의 애벌레를 닮게 매기", fly, Have) : "개울 물고기는 무엇을 먹고 살까. 챙겨 보면 안다.");
     }
 
     void Draw(UnityEngine.UIElements.VisualElement root, int at)

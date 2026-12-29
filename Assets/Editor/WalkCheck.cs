@@ -50,6 +50,7 @@ public static partial class WalkCheck
         typeof(Walker).GetField("eye", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(walker, cam.transform);
         camper.fire.Begin();
         Object.FindAnyObjectByType<Pot>().Begin();
+        Fit();
         Call(Object.FindAnyObjectByType<Boat>(), "Awake"); // the rower holds its oars
         Call(player.GetComponent<Rods>(), "Awake");
         angler.bot = true;

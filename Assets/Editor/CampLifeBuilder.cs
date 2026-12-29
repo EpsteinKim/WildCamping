@@ -203,7 +203,8 @@ public static class CampLifeBuilder
         Matchbox(player, camp);
 
         pouch.cloth = Of(camp, Bare("cloth"));
-        pouch.cloth.gameObject.SetActive(false);
+        (pouch.wide, pouch.folded, pouch.strap) = (Of(camp, Bare("cloth_wide")), Of(camp, Bare("cloth_folded")), BoatBuilder.Strap(camp));
+        foreach (var t in new[] { pouch.cloth, pouch.wide, pouch.folded }) t.gameObject.SetActive(false);
         pouch.shapes = new[] { Bare("porcini_1"), Bare("berries"), Bare("garlic_bunch"), Bare("bundle") };
 
         // The bed.

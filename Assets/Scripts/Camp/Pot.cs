@@ -236,7 +236,7 @@ public class Pot : MonoBehaviour
     {
         if (food != Food.Fish) return;
         // Served cooked, the piece in the bowl has the cooked face the pieces in the pot have (Cook): raw salmon pink in the bowl, before the eye.
-        var face = cooked ? White ? cookedWhiteSteak : cookedSteak : White && Raw is not { Length: > 0 } ? whiteSteak : null;
+        var face = cooked ? cookedWhiteSteak ? cookedWhiteSteak : cookedSteak : White && Raw is not { Length: > 0 } ? whiteSteak : null; // boiled, even a trout's flesh goes pale: its own cooked face read salmon pink in the bowl
         if (!face) return;
         var pale = new MaterialPropertyBlock();
         pale.SetTexture("_BaseColorMap", face); // a colour over the trout's picture would tint its skin rim teal too

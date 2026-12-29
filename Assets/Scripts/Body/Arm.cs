@@ -43,7 +43,8 @@ public class Arm : MonoBehaviour
     Vector4 heldShown = -Vector4.one;
     readonly int[] wrists = { -1, -1, -1 };
     // The sleeve over an elbow bent 65 and 130 degrees (Tools/hands/bend.py).
-    readonly int[] folds = { -1, -1 };
+    readonly int[] folds = { -1, -1, -1 };
+    static readonly float[] stops = { 0, 30, 70, 110 }; // degrees at which the cloth of the elbow was worked out (Tools/hands/bend.py)
     static readonly int shadeLeast = Shader.PropertyToID("_AORemapMin"), shadeMost = Shader.PropertyToID("_AORemapMax"), relief = Shader.PropertyToID("_NormalScale");
     float closedShown = -1;
     SkinnedMeshRenderer coat;
@@ -71,7 +72,7 @@ public class Arm : MonoBehaviour
         foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (r.name != "skin") coat = r;
         shoulder.GetComponent<MeshRenderer>().sharedMaterial = coat.sharedMaterial; // stays dry
         coat.sharedMaterial = coatLook = new Material(coat.sharedMaterial); // each arm gets wet by itself; Bounce already gives them a property block
-        for (int k = 0; k < coat.sharedMesh.blendShapeCount; k++) folds[coat.sharedMesh.GetBlendShapeName(k).EndsWith("bend_65") ? 0 : 1] = k;
+        for (int k = 0; k < coat.sharedMesh.blendShapeCount; k++) for (int b = 0; b < 3; b++) if (coat.sharedMesh.GetBlendShapeName(k).EndsWith("bend_" + stops[b + 1])) folds[b] = k;
         shoulder.name = "Shoulder";
         (ball = shoulder.transform).SetParent(upper, false);
         shoulder.transform.position = upper.position;
@@ -131,8 +132,7 @@ public class Arm : MonoBehaviour
         Shape(skin, wrists[0], bow / 80);
         Shape(skin, wrists[1], bow / -70);
         Shape(skin, wrists[2], Mathf.Min(1, bow / -43));
-        Shape(coat, folds[0], folded < 65 ? folded / 65 : 2 - folded / 65);
-        Shape(coat, folds[1], folded / 65 - 1);
+        for (int b = 0; b < 3; b++) Shape(coat, folds[b], Mathf.Min(Mathf.InverseLerp(stops[b], stops[b + 1], folded), b < 2 ? Mathf.InverseLerp(stops[b + 2], stops[b + 1], folded) : 1));
         for (int k = 0; k < 2; k++) palms[k].rotation = pose.Rotation * HandShape.Hollow(pose, side, 3 + k, out _) * palmRest[k];
         for (int p = 1; p < 5; p++) Shape(skin, pressed[p], (int)pose.Pressed.by == p ? pose.Pressed.much : 0);
         Shade(pose.Pressed.by, pose.Pressed.much);

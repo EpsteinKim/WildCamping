@@ -838,6 +838,70 @@ public static partial class HandsCheck
         (Wide, High, Columns) = (800, 600, 4);
     });
 
+    /// `Arms`: rest, walk, cast, winding, strike and fight, a fish lifted, with the lure rod: every 0.1 s from the eye. `ArmsOut`: the arms alone on grey, from before the player, a little to the right.
+    /// arms-*.csv: the shoulder, elbow and wrist of the left and the right arm each frame, in the eye's own axes (Tools/hands/arms.py).
+    static void Arms() => ArmsFilm(false);
+    static void ArmsOut() { alone = true; ArmsFilm(true); alone = false; }
+    static void ArmsFilm(bool outside) => Run(() =>
+    {
+        (Wide, High, Columns) = (480, 270, 8);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable");
+        var parts = Of<Arm[]>(hands, "arms").Select(a => new[] { "upper", "fore", "hand" }.Select(n => a.GetComponentsInChildren<Transform>(true).First(t => t.name == n)).ToArray()).ToArray();
+        void Film(string what, float seconds, Action<int> before = null)
+        {
+            var lines = new System.Text.StringBuilder();
+            for (int i = 0; i < Mathf.RoundToInt(seconds / Dt); i++)
+            {
+                before?.Invoke(i);
+                Step(Dt);
+                lines.Append($"{(i + 1) * Dt:0.0000}");
+                foreach (var p in parts) foreach (var bone in p) { var v = cam.transform.InverseTransformPoint(bone.position); lines.Append($",{v.x:0.0000},{v.y:0.0000},{v.z:0.0000}"); }
+                lines.Append('\n');
+                if (i % 6 != 5) continue;
+                if (alone) Alone();
+                if (outside) Shot(cam.transform.TransformPoint(0.75f, 0.1f, 1.45f), cam.transform.TransformPoint(0, -0.3f, 0.1f), 45); else Seen(Eyes);
+            }
+            File.WriteAllText($"{folder}/arms-{what}.csv", lines.ToString());
+            Sheet($"arms-{what}{(outside ? "-out" : "")}");
+        }
+        Take(Tackle.Lure); Step(2);
+        Film("rest", 0.8f);
+        var feet = player.GetComponent<Footsteps>();
+        float gone = 0;
+        var stood = player.transform.position;
+        void Walks(float pace)
+        {
+            gone += pace * Dt / 1.2f;
+            player.transform.position += player.transform.right * (pace * Dt);
+            Set(feet, "walked", gone % 1); Set(feet, "foot", (int)gone % 2 == 0 ? 1 : -1);
+            typeof(Footsteps).GetProperty("Pace").SetValue(feet, pace);
+        }
+        Film("walk", 1.6f, _ => Walks(2.4f));
+        Walks(0); player.transform.position = stood; Step(1.5f);
+        Film("cast", 3.2f, i => { angler.Hold = i < 54; angler.Reel = i > 150; });
+        angler.Reel = true; Step(1); Film("wind", 0.8f); angler.Reel = false;
+        Call(angler, "NewRig"); Step(1); angler.Hold = true; Step(0.8f); angler.Hold = false; Step(4);
+        Film("strike", 2.4f, i => { if (i == 18) Hooked(1.2f, 9); angler.Hold = i == 18; angler.Reel = i > 100; });
+        angler.Reel = false; Land("무지개송어", 1.2f);
+        Film("lift", 3.2f);
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+
+    /// `ArmsBig`: the sleeves large, from the eye: at rest, winding, with a fish on, a trout in both arms; then the same looking 30 degrees down.
+    static void ArmsBig() => Run(() =>
+    {
+        (Wide, High, Columns) = (1280, 720, 2);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        void Both() { Seen(Eyes); var was = cam.transform.localRotation; cam.transform.localRotation = Quaternion.Euler(30, 0, 0); Step(0.8f); Seen(Eyes); cam.transform.localRotation = was; Step(0.8f); }
+        Take(Tackle.Lure); Step(2); angler.Hold = true; Step(0.8f); angler.Hold = false; Step(3);
+        angler.Reel = true; Step(1.2f); Both(); angler.Reel = false;
+        Hooked(1.2f, 9); angler.Reel = true; Step(2); Both(); angler.Reel = false;
+        Land("무지개송어", 1.2f); Step(3); Both();
+        Sheet("arms-big");
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+
     /// `Lift`: a trout comes up on the line and into the hands, every 0.2 s: where the arm under it comes from.
     static void Lift() => Run(() =>
     {
@@ -1035,6 +1099,42 @@ public static partial class HandsCheck
         });
         (Wide, High, Columns) = (800, 600, 4);
     }
+    /// `Eases`: a fish on the lure rod, wound, only held, the rod raised, wound again; the left hand every 0.2 s from the eye.
+    static void Eases() => Run(() =>
+    {
+        (Wide, High, Columns) = (640, 360, 6);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Take(Tackle.Lure); Step(1.5f); angler.Hold = true; Step(0.8f); angler.Hold = false; Step(3);
+        Hooked(1, 9, 0, 10); angler.Reel = true; Step(2);
+        var held = cam.transform.localRotation;
+        for (int i = 0; i < 30; i++)
+        {
+            angler.Reel = i is < 3 or > 23;
+            for (int k = 0; k < 6; k++) { if (i is >= 15 and < 20) cam.transform.localRotation = held *= Quaternion.Euler(-0.6f, 0, 0); Step(1 / 30f); }
+            Seen(Eyes);
+            Debug.Log($"EASES {i} {Of<object>(hands, "job")} reel {angler.Reel} parted {Of<float>(hands, "parted"):0.00} rises {Of<float>(hands, "rises"):0.00}, {KnobGap()}");
+        }
+        Sheet("eases");
+    });
+    /// `Unhooked`: the hook taken out on the float rod, close, a trout and one of 20 cm.
+    static void Unhooked()
+    {
+        (Wide, High, Columns) = (640, 480, 6);
+        Run(() =>
+        {
+            rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            Step(1);
+            foreach (var (kind, kg) in new[] { ("무지개송어", 1.2f), ("산천어", 0.1f) })
+            {
+                Land(kind, kg); Step(3.3f); Seen(Eyes);
+                angler.Reel = true; Step(Dt); angler.Reel = false;
+                for (int i = 0; i < 200 && angler.Unhooking < 0.6f; i++) Step(Dt);
+                for (int i = 0; i < 11; i++) { Near(Of<Transform>(angler, "rigHook").position, null, 16); Step(0.15f); }
+            }
+            Sheet("unhooked");
+        });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
     /// `ShadeNoon`, `ShadeGrey`, `ShadeFire`: the four holds from the eye, each with and without the shade of the hold, the same moment.
     static void ShadeNoon() => Shades("noon", 11);
     static void ShadeGrey() => Shades("grey", Enumerable.Range(2, 400).Select(d => d * 24 + 12.0).First(c => Weather.At(c) is var w && w.Cloud > 0.8f && w.Wet == 0));
@@ -1046,10 +1146,10 @@ public static partial class HandsCheck
         if (name == "fire") Kindled();
         Object.FindAnyObjectByType<Day>().Show(hour);
         Settle(cam, player);
-        foreach (var way in new[] { Tackle.Lure, Tackle.Fly })
+        foreach (var way in new[] { Tackle.Lure, Tackle.Fly, Tackle.Float })
         {
             Take(way); Step(1.5f);
-            angler.Reel = way == Tackle.Lure; Step(2);
+            angler.Reel = way != Tackle.Fly; Step(2);
             foreach (int side in new[] { 1, 0 })
             {
                 var arm = Of<Arm[]>(hands, "arms")[side];

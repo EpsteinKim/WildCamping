@@ -54,7 +54,7 @@ public static partial class WalkCheck
         Call(Object.FindAnyObjectByType<Boat>(), "Awake"); // the rower holds its oars
         Call(player.GetComponent<Rods>(), "Awake");
         angler.bot = true;
-        (angler.lureSkin, angler.lipSkin) = (TackleBuilder.Lure(false), TackleBuilder.Lure(true)); // a world built before 2026-12-24 has none
+        (angler.lureSkin, angler.lipSkin) = (TackleBuilder.Lure(false), TackleBuilder.Lure(true)); angler.flySkin = TackleBuilder.Fly(); // a world built before 2026-12-24 has none
         Call(angler, "Start");
         typeof(Angler).GetField("life", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, null); // the animals are not awake here
         inHand = true;

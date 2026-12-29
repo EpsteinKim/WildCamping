@@ -68,12 +68,16 @@ public static class NightCheck
     public static void FullFloat() => ByMoon(Tackle.Float);
     public static void FullLure() => ByMoon(Tackle.Lure);
     public static void FullFly() => ByMoon(Tackle.Fly);
+    /// The same with the white moth, which has no bright post: whether its wing alone is found. Tools/unity.sh NightCheck.FullMoth
+    public static void FullMoth() { moth = true; ByMoon(Tackle.Fly); }
+    static bool moth;
 
     static void ByMoon(Tackle way)
     {
         Open($"full-{way}", 21, m => m > 0.93f, fires: false);
         var day = Object.FindAnyObjectByType<Day>();
         angler.TakeUp(way, true);
+        if (moth) angler.Keep(new Dressing(Hatches.Moth, 1.3f));
         var line = (FlyLine)typeof(Angler).GetField("cast", Own).GetValue(angler);
         void Wait(float seconds) { for (float t = 0; t < seconds; t += Dt) { angler.Tick(Dt); hands.Draw(Dt); } }
         Wait(2.5f); // the rod taken up, or the first fly falls at one's feet

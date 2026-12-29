@@ -1099,7 +1099,7 @@ public static partial class HandsCheck
         foreach (int size in new[] { 0, 2 })
         {
             tying.Begin();
-            Set(tying, "size", size); Set(tying, "shade", size);
+            Set(tying, "choice", size);
             float t = 0;
             foreach (float at in new[] { 0.7f, 1.5f, 2, 2.9f }) { Chore(tying, at - t); t = at; Near(GameObject.Find("Fly in the vice").transform.position, null, 14); }
             Call(tying, "End", false);

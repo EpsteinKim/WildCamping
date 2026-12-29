@@ -27,7 +27,9 @@ public class Midges : Creature
     Vector4 land; // for each, 1: a hill or wood behind it, and no sun on it
     Material specks;
     static readonly int Swarm = Shader.PropertyToID("_Swarm"), Look = Shader.PropertyToID("_SwarmLook"), Lean = Shader.PropertyToID("_SwarmLean"), Air = Shader.PropertyToID("_SwarmAir"), Land = Shader.PropertyToID("_SwarmLand"), LampAt = Shader.PropertyToID("_SwarmLamp"), Candela = Shader.PropertyToID("_SwarmCandela");
-    bool atLamp;
+    bool atLamp, caddis; // caddis: few and brown, fluttering low over the brook when the evening's swarms are gone
+    float asked;
+    bool wanted;
     static int renders, queued = -1;
     static bool counting;
 
@@ -42,10 +44,15 @@ public class Midges : Creature
         float hour = Wildlife.Raining ? 0 : Mathf.Max(Wildlife.During(5.3f, 8.5f), Wildlife.During(16.8f, 20.5f), Appetite.Before(Save.Clock()));
         bool hatch = Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None;
         if (hatch) hour = 1; // as long as the words speak of them (Rises.Hatch, to 21): at 20:45 they were too thin to be found
+        // One kind at a time: the others go before these come.
+        if ((asked -= dt) < 0) (asked, wanted) = (0.5f, !hatch && !Wildlife.Raining && BaitHours.CaddisFlight(Save.Clock()) && ByBrook());
+        bool leaving = wanted != caddis;
+        if (leaving && System.Array.TrueForAll(shown, s => s <= 0)) (caddis, leaving) = (wanted, false);
+        if (caddis) hour = 1;
         Over.Clear(); InSight = false;
         bool any = false, dim = w.Sunward == Vector3.zero;
         // Once the sun is gone one gathers in the light of a lantern set down by the water.
-        Vector3? lamp = dim && !Wildlife.Raining && Lamplight.Set && Lamplight.Lit is { } l && Flat(l.lantern.position, w.Feet) < 25 ? l.lantern.position : null;
+        Vector3? lamp = !caddis && dim && !Wildlife.Raining && Lamplight.Set && Lamplight.Lit is { } l && Flat(l.lantern.position, w.Feet) < 25 ? l.lantern.position : null;
         var wind = Vector3.ClampMagnitude(w.Breeze, 2);
         var box = new Bounds();
         for (int c = 0; c < Clouds; c++)
@@ -55,10 +62,10 @@ public class Midges : Creature
             // Without the sun on them they are seen only before the sky, as one finds them in life: one that has a hill behind it is let go, and another dances where none is.
             // The first keeps near enough to be found without searching.
             stays[c] -= dt;
-            bool lost = away > (c == 0 && !hatch ? 26 : reach[c]) || middle[c].y - w.eye.transform.position.y > 0.6f * away || // over the head of who has come near: one dances low before them instead
+            bool lost = leaving || away > (c == 0 && !hatch ? 26 : reach[c]) || middle[c].y - w.eye.transform.position.y > 0.6f * away || // over the head of who has come near: one dances low before them instead
                 drowned[c] && !byLamp && stays[c] < 0 || c == 0 && (byLamp != atLamp || byLamp && Flat(middle[c], lamp.Value) > 4);
             if (hatch && c > 0 && shown[c] > 0.5f) Over.Add(middle[c]); // not the first: too shallow under it
-            if (lost && shown[c] <= 0 && much > 0 && (look[c] -= dt) < 0) 
+            if (lost && !leaving && shown[c] <= 0 && much > 0 && (look[c] -= dt) < 0) 
             {
                 look[c] = 0.5f; // twice a second: away from water in a hatch none is found
                 if ((byLamp ? lamp + Lamplight.Toward * 2 : Find(c)) is { } place)
@@ -74,10 +81,10 @@ public class Midges : Creature
             // A hill or a wood between them and the sun puts them out: looked for once a second.
             if (shown[c] > 0 && (sunny[c] -= dt) < 0) { sunny[c] = 1; bool hill = !byLamp && !brook[c] && Hill(middle[c]); drowned[c] = dim && hill; lit[c] = Physics.Raycast(middle[c] + Vector3.up, w.Sunward, 1500) ? 0 : 1;
                 land[c] = (brook[c] || hill) && (dim || lit[c] == 0) ? 1 : 0; } // over the brook the far mountains stand behind them, which no ray meets
-            float tall = c == 0 && atLamp ? 1.5f : Tall[c] * grand[c], wide = Wide[c] * grand[c] * (Mayfly ? 1.5f : 1); // each keeps about a metre from the next (Swarm.shader): close together they rose and fell like the drops of a fountain
+            float tall = c == 0 && atLamp ? 1.5f : Tall[c] * grand[c], wide = Wide[c] * grand[c] * (Mayfly ? 1.5f : 1); if (caddis) (tall, wide) = (0.5f, 1.2f); // each keeps about a metre from the next (Swarm.shader): close together they rose and fell like the drops of a fountain
             looks[c] = new Vector4(tall, wide, c * 2.4f, Mathf.MoveTowards(looks[c].w, lit[c], dt));
-            var foot = middle[c] + Vector3.down * Low;
-            places[c] = new Vector4(foot.x, foot.y, foot.z, shown[c] * (Mayfly ? 0.42f : 1));
+            var foot = middle[c] + Vector3.down * (caddis ? Low + 0.6f : Low);
+            places[c] = new Vector4(foot.x, foot.y, foot.z, shown[c] * (caddis ? 0.035f : Mayfly ? 0.42f : 1)); // of caddis fourteen
             if (shown[c] < 0.02f) continue;
             // It wanders about its place and leans with the wind, most at its top; its middle, and so the outline, goes with it.
             float t = w.Now, own = c * 2.4f, bend = 0.22f + 0.16f * Mathf.Sin(t * 0.6f + own);
@@ -89,9 +96,16 @@ public class Midges : Creature
             any = true;
             if (shown[c] < 0.3f) continue;
             // Named for the guide (V), and outlined with its name for a while once the hint has spoken of it, and again whenever a new one is first seen.
-            float round = wide + 0.1f + 0.3f * bend * wind.magnitude;
-            Glow.Note(drowned[c] ? null : "날벌레 떼", heart, round, 0.5f, Mathf.Max(0, tall * 0.48f - round), Mathf.Clamp01(Mathf.Min(w.Now - called[c], called[c] + 10 - w.Now)));
+            float round = (caddis ? 0.6f : wide) + 0.1f + 0.3f * bend * wind.magnitude;
+            Glow.Note(drowned[c] ? null : caddis ? "날도래" : "날벌레 떼", heart, round, 0.5f, Mathf.Max(0, tall * 0.48f - round), Mathf.Clamp01(Mathf.Min(w.Now - called[c], called[c] + 10 - w.Now)));
             InSight |= shown[c] > 0.6f && away < 24 && !drowned[c] && w.InView(heart, 0.5f);
+            if (caddis)
+            {
+                if (told[c] || shown[c] < 0.6f || !Hint.Told("notebook") || Hint.Told("caddis") || !w.InView(heart, 0.5f)) continue;
+                (told[c], called[c]) = (true, w.Now);
+                Hint.Once("caddis", "밤이 되면 날도래가 개울 위를 낮게 난다. 갈색 파리를 그 밑으로 흘려 보세요");
+                continue;
+            }
             if (brook[c])
             {
                 if (!told[c] && (Sought || Hint.Told("hatch fly"))) (told[c], called[c]) = (true, w.Now); // outlined while the guide says which fly is like them: with the corner, for by night the line of words has the lantern and the weather to tell first
@@ -114,6 +128,7 @@ public class Midges : Creature
         float ahead = w.eye.transform.eulerAngles.y;
         var pool = Pooled(c, ahead);
         if (brook[c] = pool != null) { (told[c], reach[c], grand[c]) = (false, 26, 1); return pool; }
+        if (caddis) return null;
         if (Hatches.Now(Save.Clock(), Weather.Now.Rain) != Insect.None) return Hatched(c, ahead);
         (reach[c], grand[c]) = (26, 1);
         for (int i = 0; i < 16; i++)
@@ -129,6 +144,12 @@ public class Midges : Creature
         return null;
     }
 
+    bool ByBrook()
+    {
+        for (int i = 0; i < Brook.Down.Length; i += 2) if (Flat(new Vector3(Brook.Down[i].at.x, 0, Brook.Down[i].at.y), w.Feet) < 12) return true;
+        return false;
+    }
+
     /// By the brook they dance low over its pools, where the trout stand and look up: the nearest ahead, then the next ones. The lake lay hundreds of metres off, and a hatch was spoken of with not a fly in the air.
     Vector3? Pooled(int c, float ahead)
     {
@@ -137,10 +158,10 @@ public class Midges : Creature
         for (int i = 0; i < Brook.Down.Length; i += 2)
         {
             var k = Brook.Down[i];
-            var p = new Vector3(k.at.x, k.level + Low + 0.7f, k.at.y);
+            var p = new Vector3(k.at.x, (caddis ? Mathf.Max(Brook.Top(k), 0) + 0.1f : k.level) + Low + 0.7f, k.at.y); // caddis fly so low that the water's own height counts
             float far = Flat(p, w.Feet);
             beside |= far < 12;
-            if (k.deep < 0.55f || far is < 4.5f or > 25) continue;
+            if (caddis ? far is < 3.5f or > 16 : k.deep < 0.55f || far is < 4.5f or > 25) continue; // caddis over any of its water, close by
             bool apart = true;
             for (int o = 0; o < Clouds; o++) if (o != c && Flat(p, middle[o]) < 4) apart = false;
             var way = p - w.Feet;
@@ -204,7 +225,7 @@ public class Midges : Creature
         specks.SetVectorArray(Look, looks);
         specks.SetVectorArray(Lean, leans);
         specks.SetVector(Land, land);
-        specks.SetVector(Air, new Vector4(w.Now, Mayfly ? 1 : 0));
+        specks.SetVector(Air, new Vector4(w.Now, Mayfly ? 1 : 0, caddis ? 1 : 0));
         var lantern = Lamplight.Lit;
         specks.SetVector(LampAt, lantern ? lantern.flame.transform.position : Vector3.zero);
         specks.SetVector(Candela, lantern ? new Vector4(lantern.flame.intensity, lantern.beam ? lantern.beam.intensity : 0) : Vector4.zero);

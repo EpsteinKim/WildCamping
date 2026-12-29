@@ -133,6 +133,7 @@ public static class PlacesBuilder
         var names = Notebook.Kinds.Select(k => k == Species.Old ? "old_char" : Species.Of(k).model).ToArray();
         book.drawings = names.Select(Drawing).ToArray();
         book.outlines = names.Select(n => Drawing(n + "_outline")).ToArray();
+        (book.flies, book.fliesOutlined) = (FlyBox.All.Select(f => Drawing(f.drawing)).ToArray(), FlyBox.All.Select(f => Drawing(f.drawing + "_outline")).ToArray());
         (book.inkTop, book.inkBottom) = Ink(names);
     }
 

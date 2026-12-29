@@ -22,6 +22,7 @@ public static class TackleBuilder
         player.GetComponent<Angler>().rods = RodBuilder.Ways.Select(w => AssetDatabase.LoadAssetAtPath<RodModel>($"Assets/Art/Rods/rod_{w}.prefab")).ToArray();
         player.GetComponent<Angler>().cordSkin = Cord();
         (player.GetComponent<Angler>().lureSkin, player.GetComponent<Angler>().lipSkin) = (Lure(false), Lure(true));
+        player.GetComponent<Angler>().flySkin = Fly();
         var pouch = player.GetComponent<Pouch>();
         pouch.shapes = pouch.shapes.Take(4).Concat(new[] { null, Caddis(), Bait("worm", true), Bait("hopper", false), Scrap(), Feather(), Hair() }).ToArray();
         var forage = player.GetComponent<Forage>();
@@ -279,6 +280,21 @@ public static class TackleBuilder
     }
 
     /// A duck's, cut out of the photograph of a real one (Tools/make_feather.py); the end of its quill lies at -z.
+    /// What every fly is painted from (Tools/make_flyskin.py): wings, barbs and hairs of real feathers, tinted by Angler. Light shines through a wing.
+    public static Material Fly()
+    {
+        var picture = Picture("fly_d", TextureImporterType.Default, true);
+        var importer = (TextureImporter)AssetImporter.GetAtPath("Assets/Art/Tackle/fly_d.png");
+        (importer.mipMapsPreserveCoverage, importer.alphaTestReferenceValue) = (true, 0.4f);
+        if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+        var m = Skin("fly", Color.white, 0.25f);
+        m.SetTexture("_BaseColorMap", picture);
+        m.SetFloat("_MaterialID", 5);
+        m.SetFloat("_Thickness", 0.2f);
+        HDMaterial.SetDiffusionProfile(m, Forest.Leaves);
+        return Cut(m);
+    }
+
     internal static GameObject Feather()
     {
         var picture = Picture("feather_d", TextureImporterType.Default, true);

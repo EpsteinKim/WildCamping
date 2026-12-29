@@ -91,7 +91,7 @@ public class DiaryTests
         double now = 11 * 24 + 8;
         var days = Diary.Days(met, now, 8);
         Assert.That(days.Count, Is.EqualTo(5), string.Join(" / ", days));
-        Assert.That(days[0], Does.StartWith("4일째. ").And.Contain("곤들매기를 처음 만났다.").And.EndWith("거울 못에서. 산천어도 만났다."));
+        Assert.That(days[0], Does.StartWith("4일째. ").And.Contain("곤들매기를 처음 만났다.").And.EndWith("산천어도 만났다. 하루살이 떼 밑에서 한 마리 낚고 닮은 파리 매는 법을 알았다."));
         Assert.That(days[1], Does.EndWith("발밑까지 끌어왔다가 놓쳤다."));
         Assert.That(days[2], Does.Contain("이제껏 가장 큰 산천어를 낚았다."));
         Assert.That(days[3], Is.EqualTo("10일째. 비만 맞고 돌아왔다. 갈대밭에서 붕어들이 첨벙거렸다."));

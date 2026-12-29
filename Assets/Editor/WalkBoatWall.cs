@@ -67,6 +67,49 @@ public static partial class WalkCheck
         Close();
     }
 
+    /// The moth and the larva tied by the fire, by a journey that knows both. Tools/unity.sh WalkCheck.FlyBoxed "WALKED"
+    public static void FlyBoxed()
+    {
+        Ready(10, 2);
+        Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.3f, hours = 22, reach = Beats.Run, by = "fly:0" });
+        Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.3f, hours = 45.5, reach = Beats.Run, by = "fly:0" });
+        var tying = player.GetComponent<Tying>(); Call(tying, "Awake"); tying.Begin(camper); Call(player.GetComponent<Pouch>(), "Awake");
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var fire = camper.fire.transform.position;
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+        var known = FlyBox.Known(Angler.Catches);
+        foreach (float shade in new[] { Hatches.Caddis, Hatches.Moth, Hatches.Larva, 0.35f })
+        {
+            tying.Begin();
+            typeof(Tying).GetField("choice", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(tying, known.FindIndex(d => d.shade == shade));
+            float t = 0;
+            foreach (float at in shade == Hatches.Caddis ? new[] { 2.88f, 3.7f } : new[] { 3.7f }) { Play(at - t); t = at; Shot($"{shade}-{at:0.0}"); }
+            Debug.Log($"WALK offer {tying.Offer(null)}");
+            tying.Use(null); Play(0.5f); Debug.Log($"WALK tied {player.GetComponent<Angler>().FlyName}");
+        }
+        Close();
+    }
+
+    /// Caddis over the brook at half past nine, from its first two places, and once with a lantern lit. Tools/unity.sh WalkCheck.CaddisNight "WALKED"
+    public static void CaddisNight()
+    {
+        (W, H) = (2560, 1440);
+        const float hour = 21.5f;
+        Begin(hour); Known(); Keep("rod", "slept", "bait");
+        Save.Clock = () => Day.Clock; Wildlife.Hour = () => Day.Hour; life = Object.FindAnyObjectByType<Wildlife>(); life.Begin(); hours = 24 + hour; while (Weather.At(hours).Rain > 0) hours += 24;
+        TakeRod(1); Play(8);
+        int n = 0;
+        foreach (var (stand, lands) in guide.Posts.Take(2))
+        {
+            Stand(stand, lands); Play(6);
+            var midges = life.Get<Midges>(); var middle = (Vector3[])Of(midges, "middle"); var shown = (float[])Of(midges, "shown");
+            Debug.Log($"WALK caddis {Of(midges, "caddis")} at {Day.Hour:0.0}: " + string.Join("; ", middle.Select((m, i) => $"{shown[i]:0.0} {Vector3.ProjectOnPlane(m - cam.transform.position, Vector3.up).magnitude:0.0} m off, {m.y - 1 - Brook.Level(m):0.00} over the water, at {cam.WorldToViewportPoint(m)}")));
+            Shot($"{n}-caddis"); n++;
+            if (shown[0] > 0 && n == 1) { Look(middle[0] + Vector3.down * 0.5f); Settings.Now.guide = 0; Shot("near"); Settings.Now.guide = 2; }
+        }
+        Close();
+    }
+
     /// What a world built before 2026-12-29 has not.
     static void Fit()
     {

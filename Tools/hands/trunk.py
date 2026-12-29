@@ -1,6 +1,6 @@
 # The trunk's part in what arms do, from the CMU motion capture (clips and source as in mocap.py, walks 07_01 08_01 35_01):
 #   <python with numpy> -I trunk.py <folder of clips>
-# prints how the shoulder joint moves on the chest with the hand (Trunk.Collar), the chest's turn in the cast of 79_35 beside the hand, and in walking.
+# prints how the shoulder joint moves on the chest with the hand (all but zero: these clips hold the collar bone rigid), the chest's turn in the cast of 79_35 beside the hand, and in walking.
 import sys,glob,re,numpy as np
 src=open(__file__.replace('trunk.py','mocap.py')).read(); exec(src[src.index('def load'):src.index('def arms')])
 np.set_printoptions(precision=3,suppress=True,linewidth=170)

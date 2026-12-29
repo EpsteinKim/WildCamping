@@ -63,3 +63,12 @@ StreamWater.hlsl multiplied the metres from the spring (up to 467) by a share th
 
 ## Open
 - TacklePlay's fly stage can hang for ever in `while (chase.Since < 0.35f)`: turning the long lens by more than about 65 degrees in one frame moves the rod tip over 3 m, Angler hangs up a new line, and the fish is gone. Only the test does that. Add `&& Of("chase") == chase`. Left alone, the file is another agent's now.
+
+## 13. The great fall and the riffle on the small land (2026-12-29)
+- Reference: film 2BxzuvIKsOA at 43 s (a fall into a pool; its size was not found out). Its body is white from edge to edge, the dark rents run aslant and move down with the clumps, no single drops are seen from the pool, the foot is white down to the water.
+- Fall.shader: clumps shorter and aslant, the other way in each sheet; `body` fills the middle; the sides bulge with every clump (vertex); `facing` takes away a sheet that turns its edge; drops at most 2 cm; `dust` keeps the foot white. Above the step `cover` is 0.72 of what it was, or the sunlit jet was a cream ribbon.
+- `_FallShade` was set in `Stream.Update` only, so every picture of the fall before this day (RockScan) showed it without sun. `Light(true)` sets it now. `_FallSun.w` is 1 for the sun, 0 for the moon: only the moon's light is dimmed by SkyShare.
+- Riffle (StreamWater.hlsl, `boil`): soft threshold, grain drawn out along the run, foam 0.82 as white as in the pool. With grain that is not drawn out it is a carpet of white dots.
+- `PlacesBuilder.Casts` is worked out when asked for: `StreamBuilder.Again`, WadeCheck and `stream` pictures threw on the small land.
+- WadeCheck there: 2890 places, 2427 bite, 2828 fly, the same with and without `pools` (there are none: drawn water is Brook.Level); 131 m waded, no stop, no narrow place.
+- Judge 18 (opus, small stills): all four renders told. Whole / water: noon fall 5/5, foot 5.5/5.5, steps 4/3, run 5.5/4. Its two remarks on the upper jet and the ledge's mist were mended afterwards and not judged again. Open: the foot meets the pool in a line, without a churning mound; mist is smoke, not droplets; rock beside the fall looks dry; in the steps the water is a film on the rock without a body of its own, foam does not follow the stones.

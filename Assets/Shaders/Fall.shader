@@ -129,7 +129,7 @@ Shader "WildCamping/Fall"
                     float2 r = float2(q.x * cos(spin) - q.y * sin(spin), q.x * sin(spin) + q.y * cos(spin));
                     p += (across * r.x + up * r.y) * size;
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
-                    o.p = p; o.uv = float4(c, 2, (ledge ? 0.4 : burst ? 0.7 : high ? 0.13 : 0.24) * smoothstep(0, 0.12, t) * pow(1 - t, 1.6) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5) * (ledge ? 1 - smoothstep(60, 160, far) : 1)); // from afar a bluish bar across the white thread
+                    o.p = p; o.uv = float4(c, 2, (ledge ? 0.16 : burst ? 0.7 : high ? 0.13 : 0.24) * smoothstep(0, 0.12, t) * pow(1 - t, 1.6) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5) * (ledge ? 1 - smoothstep(60, 160, far) : 1)); // from afar a bluish bar across the white thread
                     o.more = float4(a.y * 7, size, burst ? 0.5 : 1.4, 0);
                     // Droplets send most of the light on the way it goes: against the sun the mist glows.
                     o.light = Light(p.y - _FallFoot.y, view, o.sky) * (0.8 + 3 * pow(saturate(dot(view, _FallWay.xyz)), 5));
@@ -189,7 +189,7 @@ Shader "WildCamping/Fall"
                     // How much of the place is water: all of it at the lip, less and less below, and nothing at the edge, which no two moments have in the same place.
                     float edge = smoothstep(0, lerp(0.12, 0.8, torn), rim + (clump - 0.5) * 1.2 * torn * saturate(rim * 3));
                     float cover = lerp(0.99, thick * (0.25 + 1.1 * surge) * (0.15 + 1.35 * smoothstep(0.3, 0.7, clump)) * lerp(1, 0.45 + 0.65 * smoothstep(0, 0.7, rim), saturate(t - 1.5)), torn) * lerp(0.8, 1.15, saturate(flow - 0.5));
-                    cover = saturate(cover * (1 + 0.25 * afar) * edge);
+                    cover = saturate(cover * (1 + 0.25 * afar) * edge * lerp(1, 0.72, torn * saturate(1.9 - t))); // above the step it has ropes and rents already: whole, it was a ribbon
                     float over = c.z - 1 + cover, deep = saturate(over / max(cover, 0.05));
                     a = smoothstep(0, lerp(0.1, 0.85, torn), over);
                     float drops = saturate(0.2 + 0.7 * torn) * thick * smoothstep(0, 0.35, rim);
@@ -206,7 +206,7 @@ Shader "WildCamping/Fall"
                     float3 across = normalize(cross(float3(0, 1, 0), v));
                     float side = saturate(0.8 + 1.5 * (slope.x * dot(_FallWay.xyz, across) + slope.y * _FallWay.y));
                     float thin = 1 + 1.4 * (1 - deep) * pow(saturate(dot(v, _FallWay.xyz)), 6), full = saturate(deep * 1.4);
-                    light = i.light * side * lerp(0.6, 1.25, full) * thin + i.sky * lerp(0.8, 2.5, full) * (1 + 0.8 * slope.y);
+                    light = i.light * side * lerp(0.4, 1, full) * lerp(0.65, 1.1, clump) * thin + i.sky * lerp(0.8, 2.5, full) * (1 + 0.8 * slope.y);
                     light *= lerp(pow(SkyShare(), 0.65), 1, _FallSun.w * saturate(Luminance(i.light) / max(Luminance(i.sky), 1e-6))); // by night it stood there as if lit from within: 76 times the rock behind it, by day 28 times
                     light *= lerp(1, 3, saturate(1.4 * (1 - SkyShare())) * saturate((far - 25) / 40) * step(_FallFoot.y, 20)); // the small land's landmark: by night the eye finds white water long before the rock round it, and from the camp it was lost there. Close by it stays as it is
                     // Glassy and dark where it bends over the lip, white once air is in it.

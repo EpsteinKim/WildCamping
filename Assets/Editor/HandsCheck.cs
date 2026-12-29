@@ -1144,7 +1144,7 @@ public static partial class HandsCheck
         Set(angler, "kg", kg);
         Of<Fish>(angler, "fish").gameObject.SetActive(false);
         Set(angler, "fish", Of<Fish[]>(angler, "shoal")[Array.IndexOf(Species.Models, who.model)]);
-        Set(angler, "over", 1e9f);
+        Set(angler, "over", 1e9f); Set(angler, "letting", -1f); // still kneeling over the last one, the new fish was never weighed (Show returns before it)
         Angler.Catches.Add(new Catch { kind = kind, kg = kg, released = who.spared });
         Set(angler.Sim, "mass", kg); Set(angler.Sim, "strength", 10 * kg);
         Set(angler.Sim, "fish", Of<object>(angler.Sim, "hook")); // it hangs there, or the line would break

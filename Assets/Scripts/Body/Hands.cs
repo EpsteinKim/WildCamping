@@ -161,7 +161,7 @@ public class Hands : MonoBehaviour
         bool fly = gripped == Tackle.Fly;
         // What the rod itself is turned about its axis (Angler.PoseRod, so that the reel shows) the palm need not turn on it.
         float lies = Vector3.SignedAngle(rod.up, Vector3.ProjectOnPlane(Vector3.up, rod.forward), rod.forward);
-        under = Mathf.MoveTowards(under, Mathf.Max(0, Mathf.Lerp(fly ? 18 : 32, 0, Mathf.InverseLerp(0.2f, 0.85f, rod.forward.y)) - Mathf.Max(0, lies)), 35 * dt);
+        under = Mathf.MoveTowards(under, Mathf.Max(0, Mathf.Lerp(fly ? 18 : 32, 0, Mathf.InverseLerp(0.2f, 0.85f, rod.forward.y)) - Mathf.Max(0, lies)), (angler.Casting || angler.Sim.Fish == FishState.Hooked || angler.Sim.Tension > 1 ? 4 : 35) * dt); // under load a hand does not turn on the cork: at 35 it went round by 26 degrees in a strike
         Grip(rod, holding);
         // A heavier pull closes the fist.
         float squeeze = Mathf.Clamp01(angler.Sim.Tension / 12) * 3;
@@ -187,7 +187,7 @@ public class Hands : MonoBehaviour
         if (angler.Carried > 0)
         {
             // The rod waits under the arm until the hand is there (Angler.PoseRod).
-            float held = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 1, angler.Carried));
+            float held = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.5f, 1, angler.Carried));
             if (turnedOver < 1) Tail(holding, 1, held);
             if (turnedOver > 0)
             {
@@ -235,7 +235,7 @@ public class Hands : MonoBehaviour
             var on = Vector3.Lerp(knob.position, knob.parent.position - rod.right * 0.075f, off);
             made.Wrist = on + rod.rotation * target.Wrist;
             for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 14 * off;
-            Turn(made, on, rod.right, -1, 150, Winds(made)); // the round knob rolls between the pads: the wrist stays in line with the forearm all the way round
+            Turn(made, on, rod.right, -1, angler.Way == Tackle.Fly ? 150 : 45, Winds(made)); // the round knob rolls between the pads: the wrist stays in line with the forearm all the way round. A spinning reel's hand lies along the pin and hardly needs it
             // Off along its axis, half open a hand's breadth beside it (Library/Caches/WildCampingWork/method/real-lure.jpg); the fingers open first and close last.
             float opens = Mathf.SmoothStep(0, 1, parted * 2), goes = Mathf.SmoothStep(0, 1, parted * 1.3f - 0.3f);
             made.Wrist += rod.right * (-0.1f * goes) + Vector3.down * (0.03f * goes * goes);
@@ -1065,7 +1065,7 @@ public class Hands : MonoBehaviour
         // The thumb behind the knob, towards the elbow, the fingers in front of it. The line lies so that the wrist is nearly straight with the elbow below the hand.
         var knob = fly ? Grips.FlyKnob : Grips.Crank;
         onCrank.Set(knob, -1);
-        (onCrank.Rotation, onCrank.Wrist) = HandHold.Pinched(-1, new Vector3(1, fly ? -0.15f : 0, fly ? 0.26f : 0), new Vector3(0, 0.5f, -0.87f), knob); // on the fly reel tilted 17 degrees: the forefinger's arch ran into the little finger of the other hand
+        (onCrank.Rotation, onCrank.Wrist) = HandHold.Pinched(-1, new Vector3(1, fly ? -0.15f : 0, fly ? 0.26f : 0), fly ? new Vector3(0, 0.5f, -0.87f) : new Vector3(0, -0.3f, -0.95f), knob); // spinning: the thumb under the knob, the forefinger over it, as filmed; on the fly reel tilted 17 degrees: the forefinger's arch ran into the little finger of the other hand
         if (fly) onCrank.Bend[1, 0] += 2;
         onCrank.Wrist += Vector3.left * (fly ? 0.004f : 0.007f); // on the outer half of the knob: the fingertips reach past the pads and came within 14 mm of the other hand at the top of the turn
         onLine.Set(Grips.Line, -1);

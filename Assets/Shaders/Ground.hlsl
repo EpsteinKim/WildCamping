@@ -378,7 +378,9 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     UNITY_BRANCH if (under > 0)
     {
         float2 lie = p.xz / 9.7;
-        float drift = Cloud(lie).g * 0.6 + near.r * 0.4, rest = smoothstep(0.35, 2.6, deep + (drift - 0.5) * 3.2);
+        float2 turned = float2(p.x * 0.8 + p.z * 0.6, p.z * 0.8 - p.x * 0.6) / 37;
+        float drift = Cloud(lie).g * 0.22 + Cloud(turned).g * 0.43 + near.r * 0.35, // the small pattern alone came back every 9.7 m: a checkerboard of weed seen from the boat
+             rest = smoothstep(0.35, 2.6, deep + (drift - 0.5) * 3.2);
         float silt = smoothstep(0.1, 0.42, rest * 1.15 - k.mask.b * 0.75) * (1 - rock * 0.6);
         // A brown film on the stones where light reaches them and the waves do not scour.
         k.colour *= lerp(1, float3(0.86, 0.84, 0.58), smoothstep(0.15, 0.7, deep) * 0.8);

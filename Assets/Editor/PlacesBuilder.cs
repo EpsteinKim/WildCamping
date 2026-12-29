@@ -186,6 +186,16 @@ public static class PlacesBuilder
             var snag = Model("snag", (n, _) => Skin("snag", "snag_d.jpg", "snag_n.jpg", 0.25f));
             snag.transform.SetPositionAndRotation(new Vector3(x, Mathf.Max(-0.25f, Y(x, z)) + up, z), Quaternion.Euler(0, yaw, roll));
             snag.transform.localScale = Vector3.one * R(1.1f, 1.6f);
+            if (Land.Small)
+            {
+                // Along the slope it lies on, or half awash where the water is deeper: level, its outer end hung over the lake.
+                var box = snag.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.size;
+                var way = Quaternion.Euler(0, yaw, 0) * Vector3.right * (0.4f * snag.transform.localScale.x * Mathf.Max(box.x, box.y, box.z));
+                float High(float side) => Mathf.Max(-0.25f, Y(x + way.x * side, z + way.z * side)) + up;
+                way.y = (High(1) - High(-1)) / 2;
+                var front = Vector3.Cross(way, Vector3.up);
+                snag.transform.SetPositionAndRotation(new Vector3(x, (High(1) + High(-1)) / 2, z), Quaternion.LookRotation(front, Vector3.Cross(front, way)));
+            }
             Lods(snag, 0.4f, 0.12f, 0.008f);
             snag.AddComponent<MeshCollider>().sharedMesh = Part(snag, "LOD1");
         }
@@ -895,6 +905,7 @@ public static class PlacesBuilder
             var fork = joins + (at - joins).normalized * 1.6f + aside.normalized * 1.2f;
             if (name != "lake stand" && !cairns.Exists(c => (c - fork).sqrMagnitude < 36)) cairns.Add(fork);
             foreach (var p in way) { Tint(p, 1.5f, Litter, 0.3f); Clear(p, 2.5f); }
+            if (Land.Small && name != "lake stand") Clear(at + (at - water).normalized * 8, 8); // room for the line behind
             // Here bait lies for certain (Forage), beside the way where one sees it while walking: whoever has the marks turned off would otherwise find none.
             if (name == "brook stand") Slab = at;
             if (name == "lake stand")

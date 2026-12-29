@@ -353,7 +353,7 @@ public partial class Guide : MonoBehaviour
     {
         if (forage) forage.Gather(finds);
         double clock = Save.Clock();
-        Wishes.Choose(Angler.Catches, clock);
+        Wishes.Choose(Angler.Catches, clock, Rower.Under || Thing(CampSpot.Kind.Boat));
         (wish, wishAt) = (null, null);
         foreach (var (w, done) in Wishes.Of((int)(clock / 24), Angler.Catches)) if (!done) { (wish, wishAt) = (w.Words, w.place); break; }
         var now = Look();

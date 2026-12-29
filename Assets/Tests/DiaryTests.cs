@@ -255,21 +255,26 @@ public class DiaryTests
         Assert.That(Beats.Line(Beats.All.First(r => r.name == Beats.Run), all), Does.StartWith("빠른 물속"), "of an old one in the brook nobody knows where");
     }
 
-    /// Forty days of somebody who does the first wish of each day: two or three every morning, at places apart, all to be had that day, and what was done stands in the diary.
+    /// Two hundred days, with the boat and without, of somebody who does the first wish of each day: two or three every morning, at places apart, all to be had that day, and what was done stands in the diary.
     [Test]
     public void EachMorningBringsSomethingToTry()
     {
         Assert.That(Wishes.Choose(None, 30), Is.False, "first a fish");
         var all = new List<Catch> { C("무지개송어", 0.4f, 0, 18.5, "동쪽 물가") };
         var words = new HashSet<string>();
-        for (int day = 1; day < 40; day++)
+        var yesterday = new List<string>();
+        for (int day = 1; day < 200; day++)
         {
             Assert.That(Wishes.Choose(all, day * 24 + 2), Is.False);
-            Assert.That(Wishes.Choose(all, day * 24 + 5), Is.True);
+            Assert.That(Wishes.Choose(all, day * 24 + 5, day % 3 != 0), Is.True, $"day {day}");
             Assert.That(Wishes.Choose(all, day * 24 + 9), Is.False, "once a day");
             var today = Wishes.Of(day, all);
             Assert.That(today.Count, Is.InRange(2, 3));
             Assert.That(today.Select(w => w.wish.place).Distinct().Count(), Is.EqualTo(today.Count));
+            Assert.That(today.Select(w => w.wish.Words).Intersect(yesterday), Is.Empty, "not two days running");
+            yesterday = today.Select(w => w.wish.Words).ToList();
+            Assert.That(today.Count(w => Wishes.Late(w.wish, day * 24 + 5)), Is.LessThan(2), "one for the night at most");
+            if (day % 3 == 0) Assert.That(today.Exists(w => w.wish.place is Beats.Drop or Beats.Isle), Is.False, "no boat");
             foreach (var (w, done) in today) { Assert.That(Wishes.Able(w, day * 24 + 5), w.Words); Assert.That(done, Is.False); words.Add(w.Words); }
             if (System.Environment.GetEnvironmentVariable("SAY") != null) System.Console.WriteLine($"{day + 1}: {string.Join(" / ", today.Select(w => w.wish.Words))}");
             var first = today[day % today.Count].wish;

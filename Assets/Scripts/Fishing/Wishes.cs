@@ -28,42 +28,45 @@ public static class Wishes
     public static List<(Wish wish, bool done)> Of(int day, List<Catch> all) =>
         Diary.Seen.Where(s => Is(s) && Day(s.hours) == day).Select(s => (w: Wish.Of(s.what), s.hours)).Select(s => (s.w, all.Exists(c => Day(c.hours) == day && c.hours >= s.hours && s.w.Fits(c)))).ToList();
 
-    /// Chooses the day's, once, after the first fish and not before the morning. True when it has just been done.
-    public static bool Choose(List<Catch> all, double clock)
+    /// Chooses the day's, once, after the first fish and not before the morning. True when it has just been done. `boat`: there is one to row.
+    public static bool Choose(List<Catch> all, double clock, bool boat = true)
     {
         if (all.Count == 0 || clock % 24 < Morning) return false;
         int day = Day(clock);
         for (int i = Diary.Seen.Count - 1; i >= 0 && Day(Diary.Seen[i].hours) == day; i--) if (Is(Diary.Seen[i])) return false;
-        var some = Pick(all, clock);
+        var some = Pick(all, clock, boat);
+        // What came to nothing days ago makes room for what was seen: the diary keeps only so much.
+        Diary.Seen.RemoveAll(s => Is(s) && Day(s.hours) < day - 3 && !all.Exists(c => Day(c.hours) == Day(s.hours) && c.hours >= s.hours && Wish.Of(s.what).Fits(c)));
         foreach (var w in some) Diary.Saw(w.Key, clock);
         return some.Count > 0;
     }
 
     /// Whether it can be had before the day is out: an ordinary fish of the place, in its hours, that takes what hangs on such a line.
-    public static bool Able(Wish w, double clock)
+    public static bool Able(Wish w, double clock, float until = 24)
     {
         var r = Array.Find(Beats.All, b => b.name == w.place);
         if (w.way != null && Array.IndexOf(r.ways, w.way) < 0) return false;
         var by = w.way switch { "fly" or "nymph" => Offer.Fly, "lure" => Offer.Lure, _ => Offer.Worm };
-        for (float hour = (float)(clock % 24) + 0.5f; hour < 24; hour += 0.5f)
+        for (float hour = (float)(clock % 24) + 0.5f; hour < until; hour += 0.5f)
             foreach (var who in w.part != null && Diary.PartOf(hour) != w.part ? Array.Empty<Species>() : Species.All)
                 if (!who.single && !who.spared && (w.kind == null || who.name == w.kind) && (w.way == null || who.Taste(by) >= 0.5f) && Beats.Lives(who, r, hour, Spate.At(Day(clock) * 24 + hour), w.way is null or "ledger")) return true;
         return false;
     }
 
-    static List<Wish> Pick(List<Catch> all, double clock)
+    /// Only to be had once it is dark.
+    public static bool Late(Wish w, double clock) => !Able(w, clock, 21);
+
+    static List<Wish> Pick(List<Catch> all, double clock, bool boat)
     {
         int day = Day(clock);
         var dice = new Random(day * 7919 + 17);
-        var before = Diary.Seen.Where(s => Is(s) && Day(s.hours) >= day - 2).Select(s => Wish.Of(s.what)).ToList();
+        var before = Diary.Seen.Where(s => Is(s) && Day(s.hours) >= day - 1).Select(s => Wish.Of(s.what)).ToList();
         var chosen = new List<Wish>();
-        // The first that can be done, at a place not yet chosen today; those of the last two days only when nothing else is left.
+        // The first that can be done, at a place not yet chosen today; none of yesterday's, and one at most for the night.
         void First(IEnumerable<Wish> some)
         {
-            var able = some.Where(w => !chosen.Exists(c => c.place == w.place) && Able(w, clock)).ToList();
-            if (able.Count == 0) return;
-            int fresh = able.FindIndex(w => !before.Exists(b => b.Key == w.Key));
-            chosen.Add(able[Math.Max(fresh, 0)]);
+            var able = some.Where(w => !chosen.Exists(c => c.place == w.place) && !before.Exists(b => b.Key == w.Key) && (boat || w.place is not (Beats.Drop or Beats.Isle)) && Able(w, clock) && !(Late(w, clock) && chosen.Exists(c => Late(c, clock)))).ToList();
+            if (able.Count > 0) chosen.Add(able[0]);
         }
         IEnumerable<T> Mixed<T>(IEnumerable<T> some) => some.ToList().OrderBy(_ => dice.Next()).ToList();
 

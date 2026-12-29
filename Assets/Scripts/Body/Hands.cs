@@ -21,6 +21,7 @@ public class Hands : MonoBehaviour
     Job job;
     Tackle gripped;
     bool fromButt;
+    Quaternion onKnob; // how the winding hand lies on it, in the rod's space
     float crossed = 1, lowered, inAir, neckThick, turnedOver, slack, bow, raised, raisedSpeed, finger, idle, step, fought, hauled, asked, unwound, parted, pitch, rises, under = 16; // under: degrees the palm is turned under the grip
     readonly HandPose[] freed = { new(), new() }; // how each hand last held something, from the eye and turned with the body
     readonly float[] since = { 1, 1 };            // 0 to 1: it has let go and sinks to the hip
@@ -243,9 +244,14 @@ public class Hands : MonoBehaviour
                 var roll = Quaternion.FromToRotation(back, Vector3.RotateTowards(back, to, Mathf.Clamp(Vector3.Angle(back, to) - 30, 0, 22) * Mathf.Deg2Rad, 0));
                 (made.Wrist, made.Rotation) = (on + roll * (made.Wrist - on), roll * made.Rotation);
             }
+            // No wrist whips round: as the rod comes over, the side the forearm lies on changes at once, and the hand turned 1232 degrees a second.
+            var asKnob = Quaternion.Inverse(rod.rotation) * made.Rotation;
+            onKnob = crossed < 1 ? asKnob : Quaternion.RotateTowards(onKnob, asKnob, 250 * dt);
+            var lags = rod.rotation * onKnob * Quaternion.Inverse(made.Rotation);
+            (made.Wrist, made.Rotation) = (on + lags * (made.Wrist - on), lags * made.Rotation);
             // Off along its axis, half open a hand's breadth beside it (Library/Caches/WildCampingWork/method/real-lure.jpg); the fingers open first and close last.
             float opens = Mathf.SmoothStep(0, 1, parted * 2), goes = Mathf.SmoothStep(0, 1, parted * 1.3f - 0.3f);
-            made.Wrist += rod.right * (-0.1f * goes) + Vector3.down * (0.03f * goes * goes);
+            made.Wrist += rod.right * (-0.1f * goes) + Vector3.down * ((0.03f + 0.06f * fought) * goes * goes);
             for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) made.Bend[f, j] = Mathf.Lerp(made.Bend[f, j], HandShape.Loose(f, j, 0), opens);
         }
         else if (job == Job.Butt) { Place(target, rod, made); Turn(made, rod.position, rod.forward, -1); }
@@ -323,13 +329,23 @@ public class Hands : MonoBehaviour
         swaySpeed += ((give - angler.Swayed) * 70 - swaySpeed * 9) * Mathf.Min(dt, 0.033f);
         angler.Swayed += swaySpeed * Mathf.Min(dt, 0.033f);
         now.Rotation = Quaternion.Slerp(from.Rotation, Quaternion.Inverse(eye.rotation) * made.Rotation, late);
+        float heavy = Mathf.InverseLerp(0.3f, 1.2f, angler.CaughtKg); // cradled from below; a small one, which hangs higher, is taken from the side
+        if (toLine)
+        {
+            // On the way the hand lies in line with a low forearm, the palm turned up and in to the belly, and only at the fish stands up to it: turned at once, it stood there like one that waves.
+            float along = heavy * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.6f, 0.95f, crossed)));
+            Vector3 wrist = eye.TransformPoint(now.Wrist), body = Shoulder(eye, -1), back = eye.rotation * now.Rotation * Vector3.back;
+            var toElbow = (HandShape.Middle(body, wrist, HandShape.UpperArm, HandShape.Forearm, Pole(body, wrist, -1)) - wrist).normalized;
+            var level = Quaternion.AngleAxis(45 * along * late, -toElbow) * Quaternion.FromToRotation(back, Vector3.RotateTowards(toElbow, back, 12 * Mathf.Deg2Rad, 0));
+            now.Rotation = Quaternion.Inverse(eye.rotation) * Quaternion.Slerp(Quaternion.identity, level, along * Mathf.Min(1, crossed * 4)) * eye.rotation * now.Rotation;
+        }
         now.Fingers(from, made, toKnob ? t : late);
         if (toKnob) for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) now.Bend[f, j] = Mathf.Lerp(now.Bend[f, j], HandShape.Loose(f, j, 0.8f), open * 0.7f); // half shut all the way
         else if (toLine || job == Job.Crank && crossed < 1) // to the knob too: shut from the start, the hand came up into the view after a strike as a finished pinch
             for (int f = 0; f < 5; f++)
             {
                 float shut = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.7f + 0.05f * f, 0.8f + 0.05f * f, f == 0 ? crossed - 0.2f : crossed)); // the forefinger first, the thumb last
-                for (int j = 0; j < 3; j++) now.Bend[f, j] = Mathf.Lerp(Mathf.Lerp(from.Bend[f, j], HandShape.Loose(f, j, 0.25f), crossed * 4), made.Bend[f, j], shut);
+                for (int j = 0; j < 3; j++) now.Bend[f, j] = Mathf.Lerp(Mathf.Lerp(from.Bend[f, j], HandShape.Loose(f, j, toLine ? Mathf.Lerp(0.25f, Mathf.Lerp(0.8f, 0.3f, Mathf.InverseLerp(0.55f, 0.75f, crossed)), heavy) : 0.25f), crossed * 4), made.Bend[f, j], shut);
             }
         else Open(now, open);
         if (past) for (int f = 1; f < 5; f++) now.Splay[f] = Mathf.Lerp(now.Splay[f], apart[f], open);

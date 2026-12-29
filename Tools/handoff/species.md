@@ -400,3 +400,10 @@ To know:
 - Photographs of every kind agree: pupil .42 to .52 of the iris, a thin bright ring close round it, iris bright metal below and dusky above, a dark outer rim. The scans' own were dead, ours were dark and matt with a pupil of .6: a toy. `IRIS` holds now each kind's own two colours; `look` paints them, `gleam` makes the iris half a mirror and the painted light point small.
 - Crucian: eye .0222 to .0195, the rest of the scan's ring is skin (`SCANNED`); belly and lower flank lighter and more silver (`TONE`, the hue by height).
 - Only the crucian was baked anew (its UVs moved, so fbx, pictures, _still, _bones, prefab and make_dryfish.py go together). The other eleven had only the eye's place in _d, _n, _m painted by the same functions; a new bake gives the same.
+
+## 12-29, late: gill cover, back fin and head of carp and crucian
+- `covered`: head and cover smoothed (the scans had dried spots and pits), a little silver and more gloss; behind the cover a pale thin rim, its shadow, a strip of rosy skin; `behind` gives the line make_gills.py cuts along. Scales now begin right behind the cover, on the nape too, instead of at a fixed length.
+- The teeth on the scales' rims were steps of the picture: `finer` takes `shingled` at four spots a point.
+- Back fin of both: rays drawn (`dense` 1.25), not the scan's scratches; pale grey olive skin that lets light through.
+- Every kind with an eye above .01: a dark soft fold painted round the ball. Dusk of masu's and mandarin's iris lighter.
+- Baked anew: carp, crucian, masu, mandarin, trout, lenok, char, taimen; the last bakes of masu, lenok, char, taimen moved points and UVs a little, so all their files and make_dryfish.py go together.

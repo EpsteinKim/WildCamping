@@ -18,7 +18,7 @@ public class Pouch : Chore
     public event Action<bool> Opened;
     public event Action<Food> Ate;
 
-    static readonly string[] Names = { "그물버섯", "빌베리 한 줌", "산마늘 잎", "마른 잔가지", "생선살", "날도래 애벌레", "지렁이", "메뚜기", "생선 조각", "새 깃털", "사슴 털" };
+    static readonly string[] Names = { "그물버섯", "빌베리 한 줌", "산마늘 잎", "마른 잔가지", "생선살", "날도래 애벌레", "지렁이", "메뚜기", "생선 조각", "새 깃털", "사슴 털", "말린 생선" };
 
     readonly List<Food> things = new();
     readonly List<Transform> lying = new();
@@ -107,7 +107,7 @@ public class Pouch : Chore
         if (CanBurn(spot)) return $"{name}   E  장작 밑에 넣기";
         if (Tyes(things[chosen])) return name + (CanTie ? "   E  플라이 매기" : "   모닥불 곁에서 깃털과 사슴 털로 플라이를 맵니다") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         if (Baiting.Is(things[chosen])) return name + (baiting.Ready ? "   E  바늘에 꿰기" : baiting.Why is { } why ? "   " + why : "") + (ChumAt() != null ? "   F  한 줌 던지기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
-        return name + (things[chosen] == Food.Berries ? "   E  먹기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
+        return name + (things[chosen] is Food.Berries or Food.Dried ? "   E  먹기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
     }
 
     public override void Use(CampSpot spot)
@@ -155,6 +155,7 @@ public class Pouch : Chore
         }
         else if (CanBurn(spot)) Hand(food, camper.fire.transform.position + Vector3.up * 0.1f, camper.fire.Sim.Lay);
         else if (food == Food.Berries) Hand(food, null, () => { Hint.Say("새콤하고 떫다. 손끝이 보랏빛으로 물들었다"); Ate?.Invoke(food); });
+        else if (food == Food.Dried) Hand(food, null, () => { Hint.Say(GetComponent<Drying>().Eat()); Ate?.Invoke(food); });
     }
 
     readonly Handing handing = new();

@@ -24,7 +24,7 @@ public static class TackleBuilder
         (player.GetComponent<Angler>().lureSkin, player.GetComponent<Angler>().lipSkin) = (Lure(false), Lure(true));
         player.GetComponent<Angler>().flySkin = Fly();
         var pouch = player.GetComponent<Pouch>();
-        pouch.shapes = pouch.shapes.Take(4).Concat(new[] { null, Caddis(), Bait("worm", true), Bait("hopper", false), Scrap(), Feather(), Hair() }).ToArray();
+        pouch.shapes = pouch.shapes.Take(4).Concat(new[] { null, Caddis(), Bait("worm", true), Bait("hopper", false), Scrap(), Feather(), Hair(), RackBuilder.Dried(player.GetComponent<Angler>()) }).ToArray();
         var forage = player.GetComponent<Forage>();
         forage.stone = Scaled("Assets/World/rock_3_look.prefab", "stone", 0.3f);
         // The stones of the stream itself, wet and grey; the forest's are yellow with lichen.

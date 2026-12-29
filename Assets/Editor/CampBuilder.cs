@@ -350,7 +350,7 @@ public static class CampBuilder
         float R(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
         var kinds = Enumerable.Range(0, 4).Select(i => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/Shore/cobble_{i}.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name).ToArray()).ToArray();
         // What stands there, with the points by which it touches the ground.
-        string[] open = { "tarp", "stool", "airer", "ring_", "rest", "tent_stones", "crane" }; // hollow: stones may lie between their feet
+        string[] open = { "tarp", "stool", "airer", "ring_", "rest", "tent_stones", "crane", "Fish rack" }; // hollow: stones may lie between their feet
         var things = camp.GetComponentsInChildren<MeshRenderer>().Where(r => r.enabled && (r.bounds.center - hearth).magnitude < 7 && !r.name.Contains("LOD2") && !r.name.Contains("LOD3")).Select(r =>
         {
             var mesh = r.GetComponent<MeshFilter>().sharedMesh;

@@ -6,9 +6,11 @@ using UnityEngine;
 /// What was found, carried in a linen cloth. Tab opens it in the hand and everything lies there to be seen; the wheel picks one out.
 public class Pouch : Chore
 {
-    public const int Most = 12;
+    public const int Most = 16; // with the strip sewn on (Gear.Room)
 
-    public Transform cloth;
+    public Transform cloth, wide; // as it was, and with the strip
+    /// What is held up while the strap is greased and the strip sewn on (Making).
+    public Transform strap, folded;
     /// How each Food lies on the cloth.
     public GameObject[] shapes;
 
@@ -42,7 +44,7 @@ public class Pouch : Chore
     bool CanTie => tying && tying.Here && Has(Food.Feather) && Has(Food.Hair);
 
     public override bool Busy => open || closing > 0 || handing.Busy;
-    public bool Full => things.Count >= Most;
+    public bool Full => things.Count >= Gear.Room;
     public bool Has(Food food) => things.Contains(food);
     public int Count(Food food) => things.FindAll(f => f == food).Count;
     public static string Name(Food food) => Names[(int)food];
@@ -54,8 +56,12 @@ public class Pouch : Chore
         tying = GetComponent<Tying>();
         angler = GetComponent<Angler>();
         cloth.gameObject.SetActive(false);
-        onCloth = new HandHold(cloth, new Vector3(-0.095f, -0.034f, -0.01f), new Vector3(0.82f, 0, 0.57f), true); // under the left edge, so that one sees who holds it
+        wide.gameObject.SetActive(false);
+        Lie();
     }
+
+    bool sewn; // cloth and wide have changed places
+    void Lie() => onCloth = new HandHold(cloth, new Vector3(-0.095f, -0.034f, -0.01f), new Vector3(0.82f, 0, 0.57f), true); // under the left edge, so that one sees who holds it
 
     void Awake() { if (!TryGetComponent(out making)) making = gameObject.AddComponent<Making>(); }
 
@@ -164,6 +170,7 @@ public class Pouch : Chore
             {
                 open = true;
                 Opened?.Invoke(true);
+                if (sewn != Gear.Level(Gear.Thing.Cloth) > 0) { sewn = !sewn; (cloth, wide) = (wide, cloth); Lie(); }
                 cloth.gameObject.SetActive(true);
                 cloth.position = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.35f, -0.75f, 0.25f);
                 held = new Grip(cloth, eye, 0.6f);

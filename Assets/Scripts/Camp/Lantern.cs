@@ -113,7 +113,7 @@ public class Lantern : Chore
     {
         // Saved while carried, it stands where the player stood.
         var at = carried ? new Vector3(transform.position.x, camper.ground.SampleHeight(transform.position) + camper.ground.transform.position.y, transform.position.z) : lantern.position;
-        return new State { aboard = carried ? Rower.Under : boat, at = at, turn = carried ? Quaternion.Euler(0, transform.eulerAngles.y, 0) : lantern.rotation, lit = flame.enabled, low = Low };
+        return new State { aboard = carried ? Rower.Under : boat, at = at, turn = carried ? Quaternion.Euler(0, transform.eulerAngles.y, 0) : lantern.rotation, lit = aside?.lit ?? flame.enabled, low = aside?.low ?? Low };
     }
 
     void Light(bool on)
@@ -129,6 +129,18 @@ public class Lantern : Chore
         beam.cookie = carried ? inHand : standing;
         beam.transform.SetPositionAndRotation(flame.transform.position + Vector3.up * (carried ? 0 : Over), Level);
         Tell();
+    }
+
+    (bool lit, bool low)? aside;
+    /// Taken up to have its glass wiped (Making shows it in the hand): out, and gone from where it stood; then back as it was.
+    public void Aside(bool taken)
+    {
+        if (taken == aside.HasValue) return;
+        foreach (var r in lantern.GetComponentsInChildren<Renderer>(true)) r.forceRenderingOff = taken;
+        if (taken) { aside = (flame.enabled, Low); Light(false); return; }
+        var was = aside.Value;
+        (aside, Low) = (null, was.low);
+        Light(was.lit);
     }
 
     static readonly int LanternId = Shader.PropertyToID("_Lantern"), FlameId = Shader.PropertyToID("_LanternFlame");
@@ -282,7 +294,7 @@ public class Lantern : Chore
             swing = Mathf.Clamp(swing + swingSpeed * h, -35, 35);
             roll = Mathf.Clamp(roll + rollSpeed * h, -35, 35);
         }
-        var hang = Quaternion.Euler(swing, 20, roll);
+        var hang = grip.Plumb(0.8f) * Quaternion.Euler(swing, 20, roll);
         // Held out so far that one sees it hang from the hand, its flame at the lower edge of the view.
         if (reach >= 1) grip.Hold(dt, new Vector3(-0.35f, -0.1f, 0.52f) + hang * Vector3.down * top, hang, 0.8f);
         beam.transform.SetPositionAndRotation(flame.transform.position, Level); // it swings along, its light stays level

@@ -133,12 +133,25 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     float alone = w[2] * saturate(w[4] * 2) * (1 - smoothstep(30, 150, away)), lift = 1 + 0.75 * alone / max(w[2] + w[4], 0.01);
     w[2] -= alone; w[4] += alone;
     // The wall's scan has its grain along the beds: lying, as round the tarn, that was lichen drawn out to streaks. What one walks on up there wears the other, which has none.
-    float lain = max(n.y, lie.y - 0.05), lies = smoothstep(780, 850, p.y) * smoothstep(0.45, 0.65, lain) * (1 - smoothstep(60, 200, away)), trodden = w[4] * lies;
+    // So it is on the small land's hill round the fall, which leans back over the brook: there it was hatching in coarse stripes.
+    float hill = _FallFoot.w > 1 ? step(_FallFoot.y, 20) * smoothstep(170, 120, distance(p.xz, _FallFoot.xz)) : 0, high_ = max(smoothstep(780, 850, p.y), hill);
+    bool held = p.y > 800 || hill > 0;
+    float lain = max(n.y, lie.y - 0.05), lies = high_ * smoothstep(0.45, 0.65, lain) * (1 - smoothstep(60, 200, away)), trodden = w[4] * lies;
     w[4] -= trodden; w[2] += trodden;
     UNITY_BRANCH if (lies > 0.01) // and where it is not too steep the frost's rubble covers it, thinning out on the steeper humps: bare, they were wet clay
     {
         float rubble = lies * smoothstep(0, 0.12, lain - 0.7 + (Spots(p.xz, 2.6, pixel) * 0.6 + Spots(p.zx, 0.7, pixel) * 0.4 - 0.5) * 0.7);
         w[3] += w[2] * rubble; w[2] *= 1 - rubble;
+    }
+
+    // The bedding of both scans runs level, and up a hillside seen from its foot that was fur combed one way. Such a hill keeps soil: needles and moss hold on it, up to the edge of the fall's rock, and only the steepest of it is bare in patches.
+    float soil = 0;
+    UNITY_BRANCH if (hill > 0.01 && w[2] + w[3] + w[4] > 0.01)
+    {
+        float patchy = Spots(p.xz + p.y, 5.5, pixel) * 0.6 + Spots(p.zx - p.y, 1.7, pixel) * 0.4 - 0.5;
+        soil = hill * smoothstep(-0.06, 0.06, n.y - 0.33 + patchy * 0.6) * smoothstep(-0.4, 0.4, p.y - 1.7 + patchy * 3);
+        w[1] += (w[2] + w[3] + w[4]) * soil;
+        w[2] *= 1 - soil; w[3] *= 1 - soil; w[4] *= 1 - soil;
     }
 
     float rockLevel = RockLevel(away), soilLevel = max(0, 0.5 * log2(max(away, 1) / 14));
@@ -246,7 +259,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         looks[1].mask.g = 0.55 + 0.5 * looks[1].mask.g; // the gaps are dark in the colour already: twice, and litter in the shade was black
         looks[1].colour = Lifted(looks[1].colour, looks[1].mask.b);
         // Moss creeps over them. GroundCover.Moss is the same sum: its heaps of needles lie beside the carpets.
-        float grown = near.b * 0.35 + wide.g * 0.15 - 0.275; // two fifths of the floor, as in a real spruce wood, and somewhere in every view: by the wide clouds alone whole slopes had none
+        float grown = near.b * 0.35 + wide.g * 0.15 - 0.275 + 0.14 * soil; // two fifths of the floor, as in a real spruce wood, and somewhere in every view: by the wide clouds alone whole slopes had none
         UNITY_BRANCH if (grown > -0.6)
         {
             // Carpets a stride wide that swell in the middle and end where their last cushions do, a finger above the needles.
@@ -266,10 +279,10 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         looks[1].colour = lerp(looks[1].colour, float3(0.034, 0.04, 0.017), 0.6 * saturate((away - 30) / 200));
     }
     if (bank) for (int s = 0; s < 2; s++) looks[s].slope = eastward ? looks[s].slope.yxz : looks[s].slope.xzy;
-    float lying = lerp(Lying, 0.95, smoothstep(780, 850, p.y)); // round the tarn one walks on slopes of 30 to 40 degrees: from the side its lichen was drawn out to streaks
+    float lying = lerp(Lying, 0.95, high_); // round the tarn one walks on slopes of 30 to 40 degrees: from the side its lichen was drawn out to streaks
     UNITY_BRANCH if (w[2] > 0.01 && away < 150)
     {
-        UNITY_BRANCH if (p.y > 800) looks[2] = Hold(_Splat2, _Normal2, _Mask2, 4, bent, sx, sy, lay, rockLevel); // the bare flanks by the tarn's path face between the axes: laid on one of them the rock was drawn out like bark
+        UNITY_BRANCH if (held) looks[2] = Hold(_Splat2, _Normal2, _Mask2, 4, bent, sx, sy, lay, rockLevel); // the bare flanks by the tarn's path face between the axes: laid on one of them the rock was drawn out like bark
         else looks[2] = Wall(_Splat2, _Normal2, _Mask2, 4, rockLevel, bent, sx, sy, lay, false, lying);
         looks[2].colour *= _DiffuseRemapScale2.rgb;
         looks[2].slope *= lerp(1, 2.2, lies);
@@ -332,7 +345,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     }
     UNITY_BRANCH if (w[4] > 0.01 && away < 150)
     {
-        UNITY_BRANCH if (p.y > 800) looks[4] = Hold(_Splat5, _Normal5, _Mask5, 5, bent, sx, sy, lay, rockLevel);
+        UNITY_BRANCH if (held) looks[4] = Hold(_Splat5, _Normal5, _Mask5, 5, bent, sx, sy, lay, rockLevel);
         else looks[4] = Wall(_Splat5, _Normal5, _Mask5, 5, rockLevel, bent, sx, sy, lay, false, lying);
         looks[4].colour *= _DiffuseRemapScale5.rgb * lift;
     }
@@ -347,6 +360,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         crag.colour = lerp(crag.colour, 1, 0.4 * slab); crag.slope *= 1 - 0.3 * slab;
         crag.colour *= lerp(1, lerp(float3(0.6, 0.63, 0.57), 0.82, _LightNet) * lerp(1, 0.72, slab), smoothstep(550, 250, p.y) * smoothstep(80, 160, away)); // nor do the valley's walls shine down on the meadows
         crag.colour = lerp(crag.colour, 1, 0.4 * lies); crag.mask.g = lerp(crag.mask.g, 1, 0.4 * lies); // its upright cracks ran down the humps like fur
+        crag.colour = lerp(crag.colour, 1, 0.65 * hill); crag.slope *= 1 - 0.5 * hill; crag.mask.g = lerp(crag.mask.g, 1, 0.5 * hill); // the hill is no wall: a mountain's cracks, a stride apart, were its stripes
         looks[2] = Afar(looks[2], crag, SAMPLE_TEXTURE2D_LOD(_Splat2, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale2.rgb, away, 3);
         looks[4] = Afar(looks[4], crag, SAMPLE_TEXTURE2D_LOD(_Splat5, STONE_SAMPLER, 0.5, 12).rgb * _DiffuseRemapScale5.rgb * lift, away, 3);
     }

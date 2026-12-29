@@ -34,6 +34,56 @@ public static partial class WalkCheck
         Debug.Log($"WALK step {clock,6:0.0} s: {what}; boat {(sim.At - rower.boat.home.position).magnitude:0} m from home, {deep:0.0} m deep, {sim.Velocity.magnitude:0.0} m/s, anchor {sim.Anchor != null}, line {angler.Sim.LineLength:0.0} m {angler.Sim.Fish}{(angler.Sim.Stuck ? " STUCK" : "")} [{Goal} / {((Goals.Goal)Of(guide, "goal")).keys}]");
     }
 
+    /// The lantern hangs plumb from the hand however far down one looks: carried by night, and wiped. Tools/unity.sh WalkCheck.Plumb "WALKED"
+    public static void Plumb()
+    {
+        Begin(22); Known(); Keep("rod", "slept", "bait");
+        var (lamp, pouch) = (player.GetComponent<Lantern>(), player.GetComponent<Pouch>()); Call(pouch, "Awake");
+        var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var fire = camper.fire.transform.position; Stand(fire + new Vector3(2, 0, 0), fire); Play(0.5f);
+        lamp.Use(lamp.lantern.GetComponentInChildren<CampSpot>()); Play(3);
+        foreach (int pitch in new[] { 0, 30, 60 }) { walker.Pitch = pitch; Play(1.5f); if (pitch != 30) Shot("carried-" + pitch); Debug.Log($"WALK lantern at pitch {pitch}: {Vector3.Angle(lamp.lantern.up, Vector3.up):0.0} degrees off plumb"); }
+        typeof(Lantern).GetMethod("Drop", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(lamp, new object[] { new Pose(fire + new Vector3(0, 0, 1.4f), Quaternion.identity) });
+        foreach (int pitch in new[] { 20, 50 }) { making.Begin(Gear.Next(Gear.Thing.Lantern).Value); walker.Pitch = pitch; Play(3.8f); Shot("wiped-" + pitch); Call(making, "End"); }
+        Close();
+    }
+
+    /// What a world built before 2026-12-29 has not.
+    static void Fit()
+    {
+        var (boat, pouch) = (Object.FindAnyObjectByType<Boat>(), player.GetComponent<Pouch>());
+        if (pouch.wide) return;
+        Transform Of(string name) { var t = ((GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(CampBuilder.Model(name, false))).transform; t.gameObject.SetActive(false); return t; }
+        (pouch.wide, pouch.folded, pouch.strap) = (Of("cloth_wide"), Of("cloth_folded"), BoatBuilder.Strap(null));
+        boat.wraps = boat.oars.Select(o => BoatBuilder.Wrap(o)).ToArray();
+    }
+
+    /// The strap greased and the pouch's strip sewn by the fire, sixteen things on the wider cloth, and the wound oars in the hands. Tools/unity.sh WalkCheck.Wound "WALKED"
+    public static void Wound()
+    {
+        Ready(10, 2);
+        rower = player.GetComponent<Rower>();
+        var (boat, pouch) = (rower.boat, player.GetComponent<Pouch>());
+        Call(pouch, "Awake"); var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake");
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var fire = camper.fire.transform.position;
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+        foreach (var t in new[] { Gear.Thing.Oar, Gear.Thing.Cloth })
+        {
+            making.Begin(Gear.Next(t).Value); Play(3.8f); Shot(t.ToString()); Play(9); Debug.Log($"WALK made {t}: level {Gear.Level(t)}, busy {making.Busy}");
+        }
+        for (int i = 0; i < 18; i++) pouch.Put(new[] { Food.Feather, Food.Hair, Food.Twigs, Food.Mushroom, Food.Berries, Food.Scrap, Food.Garlic }[i % 7]);
+        camper.Tick(Dt, false, false, 0, false, true); Play(1.2f); Shot("spread"); Debug.Log($"WALK full {pouch.Full}, twigs {pouch.Count(Food.Twigs)}"); camper.Tick(Dt, false, false, 0, false, true); Play(1);
+        Call(boat, "Bind"); boat.Crewed = true;
+        float[] far = new[] { 1, Gear.Row }.Select(firm => { var s = new HullSim { Crew = true, Firm = firm }; s.Put(Vector3.zero, 0); s.Row(1, 1); for (int i = 0; i < 1200; i++) s.Tick(1 / 60f); return s.At.z; }).ToArray();
+        Debug.Log($"WALK rowed 20 s: {far[0]:0.0} m, wound {far[1]:0.0} m, {far[1] / far[0]:0.000}");
+        var at = boat.transform.position;
+        Walk(at, 2.4f); Look(at + Vector3.up * 0.2f); Until(() => line.Contains("타기"), 10); Play(0.1f, true); Until(() => rower.Aboard, 16);
+        drive = 1; Play(6.4f); foreach (int i in new[] { 0, 1 }) { Look(boat.wraps[i].transform.TransformPoint(0, 0, -0.5f)); Play(0.9f); Look(boat.wraps[i].transform.TransformPoint(0, 0, -0.5f)); Play(0.05f); Shot("oar-" + i); } drive = 0;
+        Gear.Restore(null); Close();
+    }
+
     /// Turns the bow to a place and rows there, until something is so.
     static bool Row(Vector3 to, Func<bool> so, float longest)
     {

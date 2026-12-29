@@ -43,7 +43,11 @@ public class Making : Chore
         var look = new GameObject("Look").transform;
         look.SetParent(thing, false);
         hung = what.thing == Gear.Thing.Lantern;
-        var size = Copy(hung ? lantern.lantern : what.thing == Gear.Thing.Float ? angler.FloatLook : angler.SpoolLook, look);
+        if (hung) lantern.Aside(true);
+        var size = Copy(what.thing switch
+        {
+            Gear.Thing.Lantern => lantern.lantern, Gear.Thing.Float => angler.FloatLook, Gear.Thing.Oar => pouch.strap, Gear.Thing.Cloth => pouch.folded, _ => angler.SpoolLook,
+        }, look);
         // The spool is turned to show its front and the line wound on it; the float is seen as it will be.
         bool spool = what.thing is Gear.Thing.Line or Gear.Thing.Reel;
         var turn = Quaternion.Euler(0, spool ? 125 : 0, 0);
@@ -65,7 +69,8 @@ public class Making : Chore
         else
         {
             var stuff = Instantiate(pouch.shapes[(int)step.needs[^1]], fingers).transform;
-            stuff.SetLocalPositionAndRotation(Vector3.zero, Inside * Quaternion.Euler(0, -90, 0));
+            // Its flat side to the eye, held by the near end: edge-on a feather was a needle.
+            stuff.SetLocalPositionAndRotation(Inside * new Vector3(-0.018f, 0, 0), Inside * Quaternion.LookRotation(Vector3.left, new Vector3(0, 0.4f, -1)));
             stuff.localScale *= 0.8f;
         }
         onStuff = HandHold.Pinch(fingers, Vector3.zero, Inside * HandHold.Ahead(1), Inside * HandHold.ThumbSide(1));
@@ -117,9 +122,9 @@ public class Making : Chore
         if (!group) group = of.GetComponentInChildren<LODGroup>(true);
         var far = new HashSet<Renderer>();
         if (group) { var lods = group.GetLODs(); for (int i = 1; i < lods.Length; i++) far.UnionWith(lods[i].renderers); }
-        foreach (var r in of.GetComponentsInChildren<MeshRenderer>())
+        foreach (var r in of.GetComponentsInChildren<MeshRenderer>(!of.gameObject.activeInHierarchy))
         {
-            if (!r.enabled || far.Contains(r) || r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly || !r.TryGetComponent<MeshFilter>(out var from) || !from.sharedMesh || r.TryGetComponent<LODGroup>(out _)) continue;
+            if (!r.enabled || far.Contains(r) || r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly || !r.TryGetComponent<MeshFilter>(out var from) || !from.sharedMesh || r.transform != of && r.TryGetComponent<LODGroup>(out _)) continue;
             var go = new GameObject(r.name);
             go.transform.SetParent(into, false);
             var at = back * r.transform.localToWorldMatrix;
@@ -147,17 +152,17 @@ public class Making : Chore
         t += dt;
         if (press.pouch) { End(); return; }
         // Turned a little after each stroke, so that it is rubbed all round.
-        grip.Hold(dt, hung ? new Vector3(-0.06f, 0.15f, 0.48f) : new Vector3(-0.05f, -0.035f, 0.36f), Upright);
+        grip.Hold(dt, hung ? new Vector3(-0.06f, 0.15f, 0.48f) : new Vector3(-0.05f, -0.035f, 0.36f), hung ? grip.Plumb() * Upright : Upright);
         if (t >= Long && !done) { done = true; Gear.Made(step.thing); foreach (var (from, to) in copies) (to.GetComponent<MeshFilter>().sharedMesh, to.sharedMaterials) = (from.GetComponent<MeshFilter>().sharedMesh, from.sharedMaterials); Hint.Say(step.done); Ended?.Invoke(); }
         int n = (int)(Mathf.Min(t, Long - 0.01f) / Stroke);
         if (!done && n != strokes) { strokes = n; Stroked?.Invoke(hung); }
         float f = Mathf.Min(t, Long - 0.01f) / Stroke - n, down = Ease(0.1f, 0.6f, f), off = Mathf.Sin(Mathf.PI * Ease(0.6f, 1, f)); // down along it, then back up clear of it
-        var view = thing.rotation * Inside; // it is held square to the eye, however far down one looks
+        var view = thing.rotation * Inside; // square to the eye however far down one looks, but what hangs is plumb
         var middle = thing.position + (hung ? view * Vector3.down * glass : eye.right * wide);
         float side = 0.35f * Mathf.Sin(n * 2.4f), reach = Mathf.Max(0.004f, wide);
         float along = Mathf.Lerp(1, -1, f < 0.6f ? down : 1 - Ease(0.6f, 1, f)) * Mathf.Max(0.008f, hung ? 0.02f : Mathf.Min(high * 0.6f, 0.035f));
-        // Over the front of the glass, clear of the side tubes; or along the near side of the spool.
-        fingers.SetPositionAndRotation(middle + view * (hung ? new Vector3(0.04f + 0.02f * side, along + 0.025f, -0.06f - 0.02f * off) : new Vector3(reach + 0.008f + 0.02f * off, along, -0.3f * reach + side * 0.01f)), thing.rotation);
+        // Over the front of the glass, clear of the side tubes; or along the near side of the spool, clear of the waves of a cloth.
+        fingers.SetPositionAndRotation(middle + view * (hung ? new Vector3(0.04f + 0.02f * side, along + 0.025f, -0.06f - 0.02f * off) : new Vector3(reach + 0.008f + 0.02f * off, along, (step.thing == Gear.Thing.Cloth ? -0.75f : -0.3f) * reach + side * 0.01f)), thing.rotation);
         camper.Held[0] = onThing;
         fingers.gameObject.SetActive(!done);
         if (!done) camper.Held[1] = onStuff;
@@ -167,6 +172,7 @@ public class Making : Chore
     void End()
     {
         t = -1;
+        if (hung) GetComponent<Lantern>().Aside(false);
         Pot.Discard(thing.gameObject);
         Pot.Discard(fingers.gameObject);
         if (!done) foreach (var f in step.needs) pouch.Put(f);

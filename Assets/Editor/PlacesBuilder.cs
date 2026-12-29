@@ -785,7 +785,8 @@ public static class PlacesBuilder
 
     internal static Vector2 Log, Slab;
     /// Where one stands to fish the brook on the small land.
-    internal static Vector2[] Casts;
+    internal static Vector2[] Casts => casts ??= ByTheBrook(Flat(GameObject.Find("Player").transform.position)).Select(s => s.at).ToArray(); // asked for too when the brook alone is laid anew (StreamBuilder.Again)
+    static Vector2[] casts;
     internal static float LogTurn;
 
     /// Dry ground beside the brook, on the camp's side.
@@ -816,12 +817,17 @@ public static class PlacesBuilder
         var still = Brook.Down.Last(k => k.deep > 0.7f);
         if (Land.Small)
         {
-            (string, Vector2, Vector2, string) By(string name, int node, float off = 1.1f) => (name, Bank(Brook.Down[node], camp, off), Brook.Down[node].at, "falls");
-            var all = new[] { ("lake stand", shore.at, shore.at + shore.over * 5, "brook"), By("brook stand", Brook.Last), By("run stand", Brook.Quick, 1.9f), By("bend stand", Brook.Bend), ("pool stand", Brook.Place(6.5f, 17.8f), Brook.Place(0, 9), "falls") };
-            Casts = all.Skip(1).Select(s => s.Item2).ToArray();
-            return all;
+            var brook = ByTheBrook(camp);
+            casts = brook.Select(s => s.at).ToArray();
+            return brook.Prepend(("lake stand", shore.at, shore.at + shore.over * 5, "brook")).ToArray();
         }
         return new[] { ("lake stand", shore.at, shore.at + shore.over * 5, "brook"), ("brook stand", Bank(still, camp, 1.1f), still.at, "falls"), ("pool stand", Brook.Place(6.5f, 17.8f), Brook.Place(0, 9), "falls") };
+    }
+
+    static (string name, Vector2 at, Vector2 water, string from)[] ByTheBrook(Vector2 camp)
+    {
+        (string, Vector2, Vector2, string) By(string name, int node, float off = 1.1f) => (name, Bank(Brook.Down[node], camp, off), Brook.Down[node].at, "falls");
+        return new[] { By("brook stand", Brook.Last), By("run stand", Brook.Quick, 1.9f), By("bend stand", Brook.Bend), ("pool stand", Brook.Place(6.5f, 17.8f), Brook.Place(0, 9), "falls") };
     }
 
     /// Paths along the cheapest ways on foot, and a map of them in Logs/places-map.png.

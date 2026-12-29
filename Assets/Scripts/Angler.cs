@@ -1139,7 +1139,7 @@ public partial class Angler : MonoBehaviour
         // TSUUmWgg2oA): the line then leaves it in a slant the eye follows to the lure, where held up in front it hung like a wire straight down
         // over the lure; and the reel and the winding hand come into view at the lower middle.
         float aside = Mathf.SmoothStep(0, 1, retrieving), across = aside * (1 - Mathf.SmoothStep(0, 1, sinking));
-        at += new Vector3(-0.03f, -0.01f, 0.01f) * aside; // the reel leans over to the winding hand: with it upright the elbow has to stand out and the forearm lies across the view
+        at += new Vector3(-0.03f, 0.035f, 0.03f) * aside; // both hands before the chest as filmed (xbeaWxipvXg), not at the belt, where the winding hand hung from a bent wrist; the reel leans over to the winding hand: with it upright the elbow has to stand out and the forearm lies across the view
         at += new Vector3(0, -0.02f, 0.04f) * Slackened; // the fish in the hand: the rod given forward and down a little, slack to the mouth
         // The take jerks the rod in the hand, 1.5 cm towards the fish at once, and it is held there a little till the strike.
         if (Way == Tackle.Lure && TakenHard) { float since = clock - tookAt; at += eye.InverseTransformDirection(takeWay) * (0.015f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(since / 0.1f) * 0.5f) * Mathf.Lerp(1, 0.3f, Mathf.Clamp01((since - 0.1f) / 0.2f))); }

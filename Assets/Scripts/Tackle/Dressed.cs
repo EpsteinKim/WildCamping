@@ -31,7 +31,7 @@ public class Dressed
         {
             string name = names[sub].name;
             foreach (int i in mesh.GetIndices(sub))
-                part[i] = name switch { "steel" => 0, "wing" => 2, "feather" when (laid ? Around(rest[i]) > 0.0018f : humped ? rest[i].y < Middle(rest[i].z) - 0.0016f : rest[i].z > -0.0045f && Around(rest[i]) > 0.0011f) => 3, _ => 1 };
+                part[i] = name switch { "steel" => 0, "wing" => 2, "feather" when (laid ? Around(rest[i]) > 0.0018f : humped ? rest[i].y < Middle(rest[i].z) - 0.0014f : rest[i].z > -0.0045f && Around(rest[i]) > 0.0011f) => 3, _ => 1 };
         }
     }
 

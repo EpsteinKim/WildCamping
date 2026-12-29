@@ -11,7 +11,7 @@ PAPER = np.array([.86, .82, .73])
 DRAWINGS = [('minnow', 'minnow', .75, (1, 1, 1), 0), ('trout', 'trout', .8, (1, 1, 1), 0), ('char', 'char', .8, (1, 1, 1), 0), ('old_char', 'char', 1, (.82, .8, .84), 5), ('catfish', 'catfish', .9, (1, 1, 1), 0),
             ('masu', 'masu', .8, (1, 1, 1), 0), ('lenok', 'lenok', .85, (1, 1, 1), 0), ('mandarin', 'mandarin', .9, (1, 1, 1), 0), ('carp', 'carp', .85, (1, 1, 1), 0), ('crucian', 'crucian', .85, (1, 1, 1), 0), ('smelt', 'smelt', .7, (1, 1, 1), 0), ('taimen', 'taimen', .9, (1, 1, 1), 0),
             ('eel', 'eel', .9, (1, 1, 1), 0),
-            ('fly_small', 'fly:.06,.06,.07', .8, (1, 1, 1), 0), ('fly_large', 'fly:.86,.82,.62', .7, (1, 1, 1), 0), ('larva', 'fly:.42,.4,.2', .8, (1, 1, 1), 0), ('fly_moth', 'fly:.84,.79,.64', .55, (1, 1, 1), 0)]
+            ('fly_small', 'fly:.06,.06,.07', .8, (1, 1, 1), 0), ('fly_large', 'fly:.86,.82,.62', .7, (1, 1, 1), 0), ('larva', 'fly:.36,.345,.21', .8, (1, 1, 1), 0), ('fly_moth', 'fly:.84,.79,.64', .55, (1, 1, 1), 0)]
 only = sys.argv[sys.argv.index('--') + 2:]
 scene = bpy.context.scene
 

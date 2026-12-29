@@ -395,7 +395,9 @@ public partial class Angler
             // What swims is drawn opaque: through the water HDRP shows only what was drawn before the transparents, and on rodSkin's material the
             // spoon's blade, the hooks and the bead were gone under the surface, only the red bead left (Logs/tackle-edit/02-rods-lureseen).
             foreach (var k in new[] { "steel", "bead" }) looks[k] = Paint(whiteSkin, looks[k].GetColor("_BaseColor"), Mathf.Min(0.72f, looks[k].GetFloat("_Smoothness")), looks[k].GetFloat("_Metallic")); // a little dulled, as a used spoon is: the sun's highlight spreads into the flash a fish sees
-            flyLooks = new[] { Piece("fly", fly, looks), Piece("fly_small", fly, looks), Piece("fly_large", fly, looks), Piece("fly_moth", fly, looks), Piece("larva", fly, looks), Piece("nymph", fly, looks) };
+            // Fly hooks are bronzed: in the bright steel of the lures' they took the blue of the sky like painted plastic.
+            var dressed = new Dictionary<string, Material>(looks) { ["steel"] = Paint(whiteSkin, new Color(0.17f, 0.12f, 0.075f), 0.55f, 1) };
+            flyLooks = new[] { Piece("fly", fly, dressed), Piece("fly_small", fly, dressed), Piece("fly_large", fly, dressed), Piece("fly_moth", fly, dressed), Piece("larva", fly, dressed), Piece("nymph", fly, dressed) };
             for (int i = 1; i < flyLooks.Length; i++) flyLooks[i].gameObject.SetActive(false);
             // A post of bright yarn stands up out of the dry flies, as on a parachute pattern: what an angler ties in to see his fly at all. Without
             // it the fly at 6 m was two pale strokes of 6 pixels that the words told the player to watch (notebook's first five minutes, 2026-12-25).
@@ -854,16 +856,19 @@ public partial class Angler
             feathers[d.shade] = paint = new Material(flyFeather);
             paint.SetColor("_BaseColor", Shade(d.shade));
         }
-        foreach (var r in copy.GetComponentsInChildren<Renderer>(true)) r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m => m == flyFeather ? paint : m);
+        // White enough to be found on the water, before the eyes the wing was a cut of paper: there a duller feather, whose fibres are seen.
+        if (!wingNear && wingLook) { wingNear = new Material(wingLook); wingNear.SetColor("_BaseColor", new Color(0.68f, 0.67f, 0.61f)); wingNear.SetColor("_EmissiveColor", Color.black); }
+        foreach (var r in copy.GetComponentsInChildren<Renderer>(true)) r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m => m == flyFeather ? paint : m == wingLook ? wingNear : m);
         if (flyLooks != null) for (int i = 0; i < flyLooks.Length; i++) copy.GetChild(i).gameObject.SetActive(i == LookOf(d, false));
         copy.localScale = Vector3.one * d.size;
         return copy;
     }
+    Material wingNear;
     public Material FlyFeather => flyFeather;
     /// A new fly from the camp's vice: kept with the others and tied on.
     public void Keep(Dressing d) { Tied.Add(new Vector2(d.shade, d.size)); Tie(3 + Tied.Count - 1); }
     /// The feather's colour for a shade, the box's three exactly as before.
-    public static Color Shade(float shade) => shade == Hatches.Larva ? new(0.36f, 0.345f, 0.21f) : shade == Hatches.Moth ? new(0.84f, 0.79f, 0.64f) : shade == Hatches.Hopper ? new(0.5f, 0.4f, 0.13f) : shade <= 0.35f ? Color.Lerp(new Color(0.06f, 0.06f, 0.07f), new Color(0.33f, 0.2f, 0.1f), shade / 0.35f) : Color.Lerp(new Color(0.33f, 0.2f, 0.1f), new Color(0.86f, 0.82f, 0.62f), (shade - 0.35f) / 0.65f);
+    public static Color Shade(float shade) => shade == Hatches.Larva ? new(0.29f, 0.285f, 0.2f) : shade == Hatches.Moth ? new(0.84f, 0.79f, 0.64f) : shade == Hatches.Hopper ? new(0.5f, 0.4f, 0.13f) : shade <= 0.35f ? Color.Lerp(new Color(0.06f, 0.06f, 0.07f), new Color(0.33f, 0.2f, 0.1f), shade / 0.35f) : Color.Lerp(new Color(0.33f, 0.2f, 0.1f), new Color(0.86f, 0.82f, 0.62f), (shade - 0.35f) / 0.65f);
     Material flyFeather;
     readonly System.Collections.Generic.Dictionary<float, Material> feathers = new();
     Pouch pouch;

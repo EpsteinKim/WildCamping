@@ -402,23 +402,16 @@ public static partial class TackleCheck
     /// A 1.2 kg trout landed at once on the spinning rod (as HandsReview.Lift does), every 0.1 s: the tip under its weight as it is swung in.
     public static void RodLiftTip() => Run("rods-lifttip", 12, () =>
     {
+        // A 1.2 kg trout fought in to the feet on the spinning rod and lifted out as it lands, every 0.1 s from the landing.
         var shore = Shore();
+        UnityEngine.Random.InitState(2);
         Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
         angler.TakeUp(Tackle.Lure, true);
         for (int i = 0; i < 120; i++) Step();
-        void Put(string f, object v) => typeof(Angler).GetField(f, Inside).SetValue(angler, v);
-        Call(angler, "NewRig");
-        var who = Species.Of("무지개송어");
-        Put("kind", "무지개송어"); Put("kg", 1.2f);
-        Of<Fish>(angler, "fish").gameObject.SetActive(false);
-        Put("fish", Of<Fish[]>(angler, "shoal")[System.Array.IndexOf(Species.Models, who.model)]);
-        Put("over", 1e9f);
-        Angler.Catches.Add(new Catch { kind = "무지개송어", kg = 1.2f, released = who.spared });
-        typeof(FishingSim).GetField("mass", Inside).SetValue(angler.Sim, 1.2f); typeof(FishingSim).GetField("strength", Inside).SetValue(angler.Sim, 12f);
-        typeof(FishingSim).GetField("fish", Inside).SetValue(angler.Sim, typeof(FishingSim).GetField("hook", Inside).GetValue(angler.Sim));
-        typeof(FishingSim).GetProperty("Fish").SetValue(angler.Sim, FishState.Landed);
-        Put("air", 0f);
-        Call(angler, "Brought");
+        Hooked("무지개송어", 1.2f, player.transform.position + new Vector3(-6, -1.5f, 0.5f));
+        for (int i = 0; i < 60 * 60 && angler.Sim.Fish == FishState.Hooked; i++) { typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, 0.05f); angler.Reel = angler.Sim.Tension < 7; Step(); }
+        angler.Reel = false;
+        Debug.Log($"RODS lift tip: {angler.Sim.Fish}, lift {Of<float>(angler, "lift"):0.00}");
         var beam = Of<RodBeam>(angler, "beam");
         var log = new System.Text.StringBuilder();
         int frame = 0;
@@ -573,6 +566,11 @@ public static partial class TackleCheck
         var log = new System.Text.StringBuilder(); int frame = 0;
         var (sideAt, lookAt) = SideOf(0.6f);
         Pair("pump", 0.25f, () => { Play(); if (++frame % 15 == 0) log.Append($" {t2:0.0} s: pump {Of<float>(angler, "pump"):0}, {angler.Sim.Tension:0.0} N, {(angler.Reel ? "winding" : "off")}, running {Of<float>(angler, "running"):0.00}, low {Of<float>(angler, "lowered2"):0.00}, pulled {Of<float>(angler, "pulled"):0.00}, winding {Of<float>(angler, "winding"):0.00}, {Vector3.Distance(angler.Sim.HookPosition, cam.transform.position):0.0} m, {angler.Sim.Fish};"); }, sideAt, lookAt, null, 16);
+        // One frame at full size, the fish still on: do tip and line still break up into one dotted thread there (judge, 2026-12-29)?
+        { var big = new RenderTexture(2560, 1440, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); cam.targetTexture = big; cam.fieldOfView = 65;
+          for (int i = 0; i < 8; i++) { Play(); BodyCheck.Render(cam, 1); }
+          BodyCheck.Render(cam, 8); RenderTexture.active = big; var full = new Texture2D(2560, 1440, TextureFormat.RGB24, false); full.ReadPixels(new Rect(0, 0, 2560, 1440), 0, 0);
+          System.IO.File.WriteAllBytes($"{folder}/fight-full.jpg", full.EncodeToJPG(92)); RenderTexture.active = null; cam.targetTexture = rt; Object.DestroyImmediate(big); }
         angler.Reel = false;
         Debug.Log("RODS pump strip:" + log);
     });

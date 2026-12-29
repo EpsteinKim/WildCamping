@@ -38,7 +38,8 @@ public partial class Angler
         var body = fish.transform;
         // Measured on the fish as it is bent now, from its snout.
         var hold = TailFirst ? fish.Stem.position : body.TransformPoint(0, 0, Eel ? 0 : Belly);
-        if (lift < Taken) lift = netted ? netUp : Mathf.Min(Taken, lift + dt / (Big ? 1.9f : 1.1f));
+        // Up on the line within reach in 0.8 s (a big one 1.1 s), the rod lifting it: in 0.66 s the mouth came up 1.3 m in a quarter of a second (RodLiftTip).
+        if (lift < Taken) lift = netted ? netUp : Mathf.Min(Taken, lift + dt / (Big ? 1.9f : 1.33f));
         else if (!InHand)
         {
             InHand = TailFirst ? Carried >= 1 : Grasped || reaching > 1.2f;
@@ -84,7 +85,10 @@ public partial class Angler
         else
         {
             float up = Mathf.SmoothStep(0, 1, lift / Taken);
-            fish.Hang(Vector3.Lerp(Sim.FishPosition, eye.TransformPoint(Hung), up) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(up * Mathf.PI)), eye.position, dt, Who.nature.wriggle, Eel, OneHand, LeftToFish); // in the boat over the rail; still when the hand is on its way
+            var swung = Vector3.Lerp(Sim.FishPosition, eye.TransformPoint(Hung), up) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(up * Mathf.PI));
+            // It hangs from the tip on the line: never up beside it or over it, where the line ran up from the tip to the mouth (RodLiftTip 0.55 s).
+            if (!Rower.Under) swung.y = Mathf.Min(swung.y, tip.y - 0.25f - 0.5f * fish.Length);
+            fish.Hang(swung, eye.position, dt, Who.nature.wriggle, Eel, OneHand, LeftToFish); // in the boat over the rail; still when the hand is on its way
         }
         (Cradle, Stem) = (body.TransformPoint(0, 0, Belly), fish.Stem);
         Bowed = Mathf.MoveTowards(Bowed, TailFirst && lift >= Taken * 0.7f ? Mathf.Clamp(eye.position.y - 0.72f - Stem.position.y, 0, 0.9f) : 0, dt * 2.2f);

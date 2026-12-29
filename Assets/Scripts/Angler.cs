@@ -1253,7 +1253,9 @@ public partial class Angler : MonoBehaviour
         if (hanging > 0)
         {
             var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
-            float t = Mathf.SmoothStep(0, 1, hanging) * Mathf.SmoothStep(0, 1, Mathf.Min(1, lift / Taken));
+            // Half way up at once as it comes out, the rest as it is lifted: with the fight's pose gone as the fish landed and this one only coming
+            // with the lift, the rod sank to 21 degrees in between and its tip came down to the rising mouth (RodLiftTip, 0.45 s).
+            float t = Mathf.SmoothStep(0, 1, hanging) * (0.5f + 0.5f * Mathf.SmoothStep(0, 1, Mathf.Min(1, lift / Taken)));
             var butt = eye.position + level * new Vector3(0.2f, -0.16f, 0.38f);
             // The tip a little beyond the mouth, the rod some 70 degrees up: right over it the rod stood upright, the weight down its length,
             // and it stayed straight as a stick under a 400 g trout (Logs/tackle-edit/27-rods-fights/lip-float-wing).
@@ -1263,7 +1265,11 @@ public partial class Angler : MonoBehaviour
             // it, the whole rod turned over into a J (RodLiftTip). A light one still on the rod some 70 up.
             float steepest = Mathf.Lerp(70, 55, Mathf.InverseLerp(0.3f, 1.2f, kg)) * Mathf.Deg2Rad;
             var ahead = reach.sqrMagnitude > 0.01f ? reach.normalized : level * Vector3.forward;
-            if (Mathf.Atan2(over.y, reach.magnitude) > steepest) over = ahead * Mathf.Cos(steepest) + Vector3.up * Mathf.Sin(steepest);
+            // and never under 40 degrees: with the mouth still 3.5 m out, "the tip over it" laid the rod down to 16 degrees and the tip came down
+            // to meet the fish lifted to it (RodLiftTip): it is the rod that lifts it.
+            float lowest = 40 * Mathf.Deg2Rad, rises = Mathf.Atan2(over.y, reach.magnitude);
+            if (rises > steepest) over = ahead * Mathf.Cos(steepest) + Vector3.up * Mathf.Sin(steepest);
+            else if (rises < lowest) over = ahead * Mathf.Cos(lowest) + Vector3.up * Mathf.Sin(lowest);
             rod.SetPositionAndRotation(Vector3.Lerp(rod.position, butt, t), Quaternion.Slerp(rod.rotation, Quaternion.LookRotation(over, level * Vector3.up), t));
         }
         if (!arms) arms = GetComponent<Hands>();
@@ -1517,6 +1523,9 @@ public partial class Angler : MonoBehaviour
         {
             var p = Sim.Line[i];
             p += toMouth * Mathf.Clamp01(1 - Vector3.Distance(p, from) / 1.5f);
+            // Swung in on it, the line holds the fish's weight and runs straight from the tip to the mouth: the sim's, to where the fish was in
+            // the water, hung in a slack curl beside a tip bent hard (lifttip-eye from 0.6 s).
+            if (hanging > 0 && Sim.Fish == FishState.Landed && n > 0) p = Vector3.Lerp(p, Vector3.Lerp(Sim.Line[0], lipAt, i / (float)n), Mathf.SmoothStep(0, 1, hanging) * Mathf.Clamp01(landedPull / 2));
             p.y = Mathf.Max(p.y, GroundAt(p) + 0.005f);
             if (i > 0 && Rower.Under) p = Rower.Under.Round(p);
             line.SetPosition(i, p);

@@ -1,7 +1,9 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 /// The forked sticks peeled at the fire (Gear.Thing.Rest), up to three: carried until F pushes one into the bank under a waiting rod (Angler.Lay), then it stands there for good. E at an empty one pulls it out to be used elsewhere.
+/// The sticks that others left at the trodden places (PlacesBuilder, "Forked stick") take a rod just as well; they are not counted and stay.
 public class Rests : Chore
 {
     /// The peeled stick, the bark round it before it is peeled, and a strip of that in the fingers (Tools/make_rodfork.py). The stick's origin is its crotch.
@@ -12,19 +14,25 @@ public class Rests : Chore
     public const float Behind = 0.9f, Tall = 0.66f;
 
     readonly List<Transform> planted = new();
+    Transform[] others;
+    Transform[] Others => others ??= FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => r.name == "Forked stick").Select(r => r.transform).ToArray();
     float sinks = 1;
     Vector3 stands;
     /// The one a rod lies in.
     public Transform Used { get; set; }
     public int Carried => Mathf.Max(0, Gear.Level(Gear.Thing.Rest) - planted.Count);
 
-    void Start() => Save.Part("rod rests", () => planted.ConvertAll(p => { var at = p == Sinking ? stands : p.position; return new Vector4(at.x, at.y, at.z, p.eulerAngles.y); }), list =>
+    void Start()
     {
-        foreach (var p in planted) Pot.Discard(p.gameObject);
-        planted.Clear();
-        if (list != null) foreach (var v in list) if (planted.Count < 3 && float.IsFinite(v.x + v.y + v.z + v.w)) Plant(v, v.w);
-        sinks = 1;
-    });
+        _ = Others; // looked for once, while the world comes up
+        Save.Part("rod rests", () => planted.ConvertAll(p => { var at = p == Sinking ? stands : p.position; return new Vector4(at.x, at.y, at.z, p.eulerAngles.y); }), list =>
+        {
+            foreach (var p in planted) Pot.Discard(p.gameObject);
+            planted.Clear();
+            if (list != null) foreach (var v in list) if (planted.Count < 3 && float.IsFinite(v.x + v.y + v.z + v.w)) Plant(v, v.w);
+            sinks = 1;
+        }, _ => new()); // on another land they are back in the hand
+    }
 
     Transform Sinking => sinks < 1 && planted.Count > 0 ? planted[^1] : null;
 
@@ -34,8 +42,9 @@ public class Rests : Chore
         Transform best = null;
         float least = Reach;
         far = false;
-        foreach (var p in planted)
+        for (int i = planted.Count + Others.Length - 1; i >= 0; i--)
         {
+            var p = i < planted.Count ? planted[i] : others[i - planted.Count];
             var off = p.position - way * Behind - feet;
             off.y = 0;
             far |= off.sqrMagnitude < Seen * Seen;

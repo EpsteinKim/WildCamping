@@ -76,7 +76,8 @@ Shader "WildCamping/Fall"
                 {
                     // What went over the lip together stays together, so a rope that swings there falls as a wave.
                     float t = uv.y, left = time - t, seed = more.x;
-                    float3 p = positionOS + (_FallRight.xyz * (sin(left * 2.1 + seed * 9 + uv.x * 0.8) * 0.07 + sin(left * 5.3 + seed * 23 + uv.x * 2) * 0.035) * (1.7 - more.y) + _FallFace.xyz * sin(left * 1.7 + seed * 31) * 0.08) * t;
+                    float3 p = positionOS + (_FallRight.xyz * (sin(left * 2.1 + seed * 9 + uv.x * 0.8) * 0.07 + sin(left * 5.3 + seed * 23 + uv.x * 2) * 0.035) * (1.7 - more.y) + _FallFace.xyz * sin(left * 1.7 + seed * 31) * 0.08) * t
+                        + _FallRight.xyz * uv.z * saturate(t - 0.6) * (sin(left * 13 + seed * 19 + uv.z * 2) * 0.16 + sin(left * 7.3 + seed * 5) * 0.14); // its sides bulge and draw in with every clump: they hung like a ruled line
                     more.z = 1.5 * exp2(clamp(floor(log2(distance(eye, _FallFoot.xyz + float3(0, 4, 0)) / 14)), 0, 5)); // metres across the picture: from afar only the great clumps are seen
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
                     o.p = p; o.uv = uv; o.more = more;
@@ -214,9 +215,9 @@ Shader "WildCamping/Fall"
                     light *= lerp(1, 0.4, glass);
                     float high = i.p.y - _FallFoot.y;
                     float dust = smoothstep(3, 0.2, high + 2.5 * (clump - 0.5));
-                    a = lerp(a, (0.55 + 0.45 * clump) * smoothstep(0, 0.6, rim), 0.8 * dust) * smoothstep(-0.1, 0.2, high); // over the last metres it is dust, but white down to the pool: it goes under as a white foot, not into grey
+                    a = lerp(a, (0.35 + 0.9 * clump) * smoothstep(0, 0.6, rim + 0.8 * (clump - 0.5)), 0.7 * dust) * smoothstep(-0.1, 0.2, high); // over the last metres it is dust, but white down to the pool: it goes under as a white foot, not into grey
                     light *= 1 + 0.35 * dust;
-                    a *= smoothstep(0.03, 0.3, facing); // where a sheet turns its edge it stood as an upright line
+                    a *= smoothstep(0.1, 0.65, facing); // where a sheet turns its edge it stood as an upright line
                     // Over the lake the eye takes the white of it whole: one thread with the foam that comes down to its lip.
                     float distant = smoothstep(90, 260, far);
                     UNITY_BRANCH if (distant > 0)

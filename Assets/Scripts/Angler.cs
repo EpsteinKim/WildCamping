@@ -723,7 +723,7 @@ public partial class Angler : MonoBehaviour
         // A lure taken hard: the tip pulled down at once and held so till the strike, with a knock or two in the first half second as the fish
         // turns on it. The one jolt of the take alone had the rod straight again 0.35 s after "덜컥!" (notebook, 2026-12-25).
         if (Way == Tackle.Lure && TakenHard && Sim.Line.Length > 1) newtons += 3 + 5 * Mathf.Pow(Mathf.Max(0, Mathf.Sin((clock - tookAt) * 11)), 6) * Mathf.Clamp01(1 - (clock - tookAt) / 0.6f);
-        if (Sim.Ledger) Bell?.Invoke(knock, Sim.Fish == FishState.Taking ? 1 : Sim.Fish == FishState.Hooked ? Mathf.Clamp01(Sim.Tension / 10) : 0); // for the bell on the tip
+        if (Way == Tackle.Float) Bell?.Invoke(knock, !Sim.Ledger && !Laid ? 0 : Sim.Fish == FishState.Taking ? 1 : Sim.Fish == FishState.Hooked ? Mathf.Clamp01(Sim.Tension / 10) : 0); // for the bell on the tip; the float's rod wears it only while it lies on its rest
         // The fly line's pull is smoothed by the line itself; the other line stretches, and the beam follows that within the frame (RodBeam.Line).
         if (flown) { }
         // Only a line held at its far end (a fish, the float or lead lying out) is a spring the tip pulls against within the frame: a rig hanging

@@ -5,7 +5,7 @@ using System.Linq;
 /// The traveller's own gear made better by hand at the fire, a step at a time, from what fishing and the land give. A step once made stays; none makes a fish weaker, bite sooner or easier to strike.
 public static class Gear
 {
-    public enum Thing { Line, Reel, Lantern, Float, Oar, Cloth }
+    public enum Thing { Line, Reel, Lantern, Float, Oar, Cloth, Rest }
 
     public readonly struct Step
     {
@@ -30,6 +30,10 @@ public static class Gear
         new(Thing.Float, "깃대로 찌 만들기", "깃대로 찌를 만들었다. 가늘고 가벼운 찌다", "입이 작은 물고기를 만나 보면 안다", all => all.Exists(c => c.kind is "피라미" or "빙어" or "붕어"), Food.Feather, Food.Feather, Food.Hair),
         new(Thing.Oar, "노에 감을 가죽끈에 기름 먹이기", "가죽끈이 부드러워졌다. 노 손잡이에 감아 두면 손이 미끄러지지 않아 배가 더 빨리 나간다", "배를 저어 호수 한가운데서 낚아 보면 손잡이가 아쉬울 것이다", all => all.Exists(c => c.where == "호수 한가운데"), Food.Hair, Food.Scrap),
         new(Thing.Cloth, "주머니에 천 한 폭 잇기", "털실로 천을 이어 붙였다. 주머니에 네 개를 더 담는다", "열 마리쯤 낚고 나면 주머니가 좁을 것이다", all => all.Count >= 10, Food.Hair, Food.Hair, Food.Feather),
+        // Three alike: as many as are made can stand at three waters (Rests).
+        new(Thing.Rest, "갈래 가지로 낚싯대 받침 만들기", "낚싯대 받침을 만들었다. 물가에서 줄을 던져 놓고 F를 누르면 받침을 꽂고 낚싯대를 걸쳐 둡니다", "한 마리 낚아 보면 낚싯대를 걸쳐 둘 데가 아쉬울 것이다", all => all.Count >= 1, Food.Twigs, Food.Twigs),
+        new(Thing.Rest, "두 번째 낚싯대 받침 만들기", "받침이 하나 더 생겼다. 다른 물가에도 꽂아 둘 수 있다", "", all => all.Count >= 1, Food.Twigs, Food.Twigs),
+        new(Thing.Rest, "세 번째 낚싯대 받침 만들기", "받침이 셋이 되었다. 이만하면 넉넉하다", "", all => all.Count >= 1, Food.Twigs, Food.Twigs),
     };
 
     static int[] levels = new int[Enum.GetValues(typeof(Thing)).Length];

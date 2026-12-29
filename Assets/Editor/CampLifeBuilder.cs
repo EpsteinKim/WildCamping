@@ -110,6 +110,7 @@ public static class CampLifeBuilder
         void Spot(Transform what, CampSpot.Kind kind) => what.gameObject.AddComponent<CampSpot>().kind = kind;
         // Set up before the parts wake, because the Campers of a running scene look for their Chores.
         var pouch = player.AddComponent<Pouch>();
+        Forks(player);
 
         // The pot on its crane.
         var crane = Of(camp, Bare("crane"));
@@ -299,5 +300,14 @@ public static class CampLifeBuilder
         var made = PrefabUtility.SaveAsPrefabAsset(copy, "Assets/World/camp_twig_" + name[^1] + ".prefab");
         Object.DestroyImmediate(copy);
         return made;
+    }
+
+    /// The rests for a waiting rod: what one is peeled from at the fire, and what stands in the bank.
+    internal static void Forks(GameObject player)
+    {
+        var bark = (ModelImporter)AssetImporter.GetAtPath("Assets/Art/Camp/rodfork_bark.fbx");
+        if (!bark.isReadable) { bark.isReadable = true; bark.SaveAndReimport(); } // Making takes it off a strip at a time
+        var rests = player.AddComponent<Rests>();
+        (rests.fork, rests.bark, rests.strip) = (CampBuilder.Model("rodfork", false), CampBuilder.Model("rodfork_bark", false), CampBuilder.Model("barkstrip", false));
     }
 }

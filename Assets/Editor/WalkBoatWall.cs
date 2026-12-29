@@ -118,6 +118,7 @@ public static partial class WalkCheck
         string plume = UnityEditor.AssetDatabase.GetAssetPath(pouch.shapes[(int)Food.Feather]);
         if (UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(plume).GetComponentsInChildren<MeshFilter>() is not { Length: 1 } made || !made[0].sharedMesh) { TackleBuilder.Feather(); UnityEditor.AssetDatabase.SaveAssets(); UnityEditor.AssetDatabase.ImportAsset(plume, UnityEditor.ImportAssetOptions.ForceUpdate); }
         pouch.shapes = pouch.shapes.Select((shape, i) => i == (int)Food.Feather ? UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(plume) : shape).ToArray();
+        if (!player.GetComponent<Rests>()) CampLifeBuilder.Forks(player.gameObject);
         if (pouch.wide) return;
         Transform Of(string name) { var t = ((GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(CampBuilder.Model(name, false))).transform; t.gameObject.SetActive(false); return t; }
         (pouch.wide, pouch.folded, pouch.strap) = (Of("cloth_wide"), Of("cloth_folded"), BoatBuilder.Strap(null));
@@ -146,6 +147,37 @@ public static partial class WalkCheck
         var at = boat.transform.position;
         Walk(at, 2.4f); Look(at + Vector3.up * 0.2f); Until(() => line.Contains("타기"), 10); Play(0.1f, true); Until(() => rower.Aboard, 16);
         drive = 1; Play(6.4f); foreach (int i in new[] { 0, 1 }) { Look(boat.wraps[i].transform.TransformPoint(0, 0, -0.5f)); Play(0.9f); Look(boat.wraps[i].transform.TransformPoint(0, 0, -0.5f)); Play(0.05f); Shot("oar-" + i); } drive = 0;
+        Gear.Restore(null); Close();
+    }
+
+    /// The rod rest peeled at the fire, planted under the waiting float rod, a fish at it, the rod taken up and the stick pulled out. Tools/unity.sh WalkCheck.Rest "WALKED" (RestNight: the same by night)
+    public static void Rest() => Rest(10);
+    public static void RestNight() => Rest(22);
+    static void Rest(float hour)
+    {
+        Ready(hour, 2);
+        var (pouch, rests) = (player.GetComponent<Pouch>(), player.GetComponent<Rests>());
+        Call(pouch, "Awake"); var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake");
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var fire = camper.fire.transform.position;
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+        making.Begin(Gear.Next(Gear.Thing.Rest).Value); Play(3.8f); if (hour < 20) Shot("peel-early"); Play(4); Play(5);
+        Debug.Log($"WALK made, busy {making.Busy}, carried {rests.Carried}");
+        Shore(); if (hour > 20) Lamp();
+        Cast(); Play(3);  Debug.Log($"WALK offered: {line}");
+        Call(angler, "Lay"); Play(2.5f);
+        Look(rests.Used.position); Play(0.5f); Shot("laid"); Debug.Log($"WALK laid {angler.Laid}, carried {rests.Carried}, {line}; crotch {rests.Used.position.y - (ground.SampleHeight(rests.Used.position) + ground.transform.position.y):0.00} m over the ground");
+        if (hour < 20)
+        {
+            typeof(Angler).GetField("laid", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, false); Play(1.5f); // F
+            Transform Stands() => rests.Near(player.transform.position, player.transform.forward, out _);
+            Look(Stands().position); Play(0.8f); Shot("up"); Debug.Log($"WALK taken up: {line}");
+            Play(Dt, true); Play(0.3f); Shot("pulled"); Debug.Log($"WALK pulled: carried {rests.Carried}, {line}");
+            Gear.Restore(null); Close(); return;
+        }
+        angler.Meet(Species.Of("무지개송어"), 1, 22, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+        if (Until(() => angler.Sim.Fish == FishState.Taking, 60)) { Look(angler.Sim.FloatPosition); Play(0.2f); if (hour > 20) Shot("taking"); }
+        Press(); Play(1.5f); if (hour > 20) { Look(rests.Near(player.transform.position, player.transform.forward, out _) is { } p ? p.position : fire); Play(0.5f); Shot("after"); } Debug.Log($"WALK struck: {angler.Sim.Fish}, laid {angler.Laid}, used {(rests.Used ? "still" : "free")}, near {(bool)rests.Near(player.transform.position, player.transform.forward, out _)}");
         Gear.Restore(null); Close();
     }
 

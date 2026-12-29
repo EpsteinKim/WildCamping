@@ -428,7 +428,7 @@ public static partial class TackleCheck
             var p = beam.Points; int n = RodBeam.Nodes;
             var lip = Of<Vector3>(angler, "lipAt");
             // The tip's last piece against the line to the lip and against the blank at the grip: past the line, it curls back.
-            log.Append($"\n  {frame / 60f:0.00} s: hanging {Of<float>(angler, "hanging"):0.00}, lift {Of<float>(angler, "lift"):0.00}, last piece {Vector3.Angle(p[n - 1] - p[n - 2], lip - p[n - 1]):0} deg off the line to the lip, {Vector3.Angle(p[n - 1] - p[n - 2], p[2] - p[1]):0} deg off the butt, lip {100 * (lip - p[n - 1]).magnitude:0} cm from the tip ({100 * (lip.y - p[n - 1].y):0} cm up), turn per piece");
+            log.Append($"\n  {frame / 60f:0.00} s: hanging {Of<float>(angler, "hanging"):0.00}, lift {Of<float>(angler, "lift"):0.00}, last piece {Vector3.Angle(p[n - 1] - p[n - 2], lip - p[n - 1]):0} deg off the line to the lip, {Vector3.Angle(p[n - 1] - p[n - 2], p[2] - p[1]):0} deg off the butt, lip {100 * (lip - p[n - 1]).magnitude:0} cm from the tip ({100 * (lip.y - p[n - 1].y):0} cm up), the rod {Vector3.Angle(angler.Rod.forward, Vector3.ProjectOnPlane(angler.Rod.forward, Vector3.up)):0} deg up, turn per piece");
             for (int k = n - 8; k < n - 1; k++) log.Append($" {Vector3.Angle(p[k] - p[k - 1], p[k + 1] - p[k]):0}");
         }, sideAt, lookAt);
         Debug.Log($"RODS lift tip:{log}");
@@ -503,6 +503,77 @@ public static partial class TackleCheck
     public static void RodNearCount() => NearCount(Tackle.Float, 1);
     public static void RodNearCountLure() { NearCount(Tackle.Lure, 0.5f); NearCount(Tackle.Lure, 1); }
     public static void RodNearCountFly() => NearCount(Tackle.Fly, 0.5f);
+    /// Pumping the spinning rod (Angler.PumpUp) against none: 0.5 and 1 kg trout hooked where the lure lies after a cast, 20 seeds each,
+    /// wound while the pull is under 7 N. Seconds to the net, slack, hooks thrown, lines broken, and how far the rod was pumped.
+    public static void RodPumpCount() => Run("rods-pumpcount", 12, () =>
+    {
+        var shore = Shore();
+        var log = new System.Text.StringBuilder();
+        float was = Angler.PumpUp;
+        foreach (bool pauses in new[] { false, true }) // wound whenever the pull allows, or 2 s winding and 1.5 s off the handle, as one pumps
+        foreach (float kg in new[] { 0.5f, 1f })
+            foreach (float pumpUp in new[] { 0f, was })
+            {
+                Angler.PumpUp = pumpUp;
+                float slackAll = 0, timeAll = 0, pumped = 0, most = 0; int thrown = 0, broke = 0, landed = 0, frames = 0;
+                for (int seed = 1; seed <= 20; seed++)
+                {
+                    UnityEngine.Random.InitState(seed);
+                    var at = shore + new Vector3(1.5f, 0, 0);
+                    Stand(at, at + new Vector3(-12, -0.1f, 0));
+                    angler.TakeUp(Tackle.Lure, true);
+                    for (int i = 0; i < 150; i++) Step();
+                    angler.Hold = true;
+                    for (float t = 0; t < 0.6f; t += 1 / 60f) Step();
+                    angler.Hold = false;
+                    for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+                    for (int i = 0; i < 60; i++) Step();
+                    bool threw = false, snapped = false;
+                    void On(FishingEvent e) { if (e == FishingEvent.ThrewHook) threw = true; if (e == FishingEvent.LineBroke) snapped = true; }
+                    angler.Sim.Happened += On;
+                    Hooked("무지개송어", kg, angler.Sim.HookPosition + Vector3.down * 0.6f);
+                    float slack = 0, t2 = 0;
+                    for (; t2 < 60 && angler.Sim.Fish == FishState.Hooked; t2 += 1 / 60f)
+                    {
+                        angler.Reel = angler.Sim.Tension < 7 && (!pauses || t2 % 3.5f < 2);
+                        Step();
+                        if (angler.Sim.Tension < 0.3f) slack += 1 / 60f;
+                        float p = Of<float>(angler, "pump"); pumped += p; most = Mathf.Max(most, p); frames++;
+                    }
+                    angler.Sim.Happened -= On;
+                    angler.Reel = false;
+                    slackAll += slack; timeAll += t2; if (threw) thrown++; if (snapped) broke++; if (angler.Sim.Fish == FishState.Landed) landed++;
+                    for (int i = 0; i < 60; i++) Step();
+                }
+                log.Append($"\n  lure {kg} kg, {(pauses ? "pausing" : "steady")}, pump {pumpUp}: {timeAll / 20:0.0} s to the net, slack {slackAll / 20:0.00} s, {thrown} hooks thrown, {broke} lines broken, {landed} landed, the rod pumped {pumped / Mathf.Max(1, frames):0.0} deg on average, {most:0} at most");
+            }
+        Angler.PumpUp = was;
+        Debug.Log("RODS pump count" + log);
+    });
+    /// One pump from the eye and the side: a 1 kg trout 4 s into the fight, 2 s winding and 1.5 s off the handle, every 0.25 s.
+    public static void RodPumpStrip() => Run("rods-pumpstrip", 12, () =>
+    {
+        var shore = Shore();
+        UnityEngine.Random.InitState(3);
+        var at = shore + new Vector3(1.5f, 0, 0);
+        Stand(at, at + new Vector3(-12, -0.1f, 0));
+        angler.TakeUp(Tackle.Lure, true);
+        for (int i = 0; i < 150; i++) Step();
+        angler.Hold = true;
+        for (float t = 0; t < 0.6f; t += 1 / 60f) Step();
+        angler.Hold = false;
+        for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+        for (int i = 0; i < 60; i++) Step();
+        Hooked("무지개송어", 1, angler.Sim.HookPosition + Vector3.down * 0.6f);
+        float t2 = 0;
+        void Play() { angler.Reel = angler.Sim.Tension < 7 && t2 % 3.5f < 2; Step(); t2 += 1 / 60f; }
+        while (t2 < 3.9f) Play();
+        var log = new System.Text.StringBuilder(); int frame = 0;
+        var (sideAt, lookAt) = SideOf(0.6f);
+        Pair("pump", 0.25f, () => { Play(); if (++frame % 15 == 0) log.Append($" {t2:0.0} s: pump {Of<float>(angler, "pump"):0}, {angler.Sim.Tension:0.0} N, {(angler.Reel ? "winding" : "off")}, {angler.Sim.Fish};"); }, sideAt, lookAt, null, 16);
+        angler.Reel = false;
+        Debug.Log("RODS pump strip:" + log);
+    });
     static void NearCount(Tackle way, float kg) => Run("rods-nearcount", 12, () =>
     {
         var shore = Shore();

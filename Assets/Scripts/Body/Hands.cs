@@ -1019,7 +1019,7 @@ public class Hands : MonoBehaviour
         // Where the elbow had no other way the shoulder went with it: softly, for it is flesh. In one frame, it leapt 6 cm as a hand reached for a fish.
         var gives = Quaternion.Inverse(ahead) * (pose.Shoulder - body);
         if (wasFar[i]) (drawnOut[i], drawnSpeed[i], wasFar[i]) = (gives, default, false);
-        Trunk.Spring(ref drawnOut[i], ref drawnSpeed[i], Vector3.ClampMagnitude(gives, placed ? 0.3f : 0.15f), 18, Mathf.Max(step, 1e-4f));
+        Trunk.Spring(ref drawnOut[i], ref drawnSpeed[i], Vector3.ClampMagnitude(gives, 0.04f), 18, Mathf.Max(step, 1e-4f));
         var hint = pose.Elbow - pose.Shoulder;
         pose.Shoulder = body + ahead * drawnOut[i];
         var reach = pose.Wrist - pose.Shoulder;

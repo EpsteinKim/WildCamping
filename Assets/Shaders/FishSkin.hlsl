@@ -1,4 +1,4 @@
-float _Sheen, _Glints, _Shut, _Ripple, _Waves, _Veil;
+float _Sheen, _Glints, _Shut, _Ripple, _Waves, _WaveSize, _Veil;
 float _Overcast; // how closed the clouds are by day, set by Day.cs
 
 // HDRP gives a skin the sky on all sides: chrome, a carp in the hands mirrored a bright horizon down to two thirds of its flank. In truth only the back mirrors the sky;
@@ -27,7 +27,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     // The film of water lies on the scales and has waves of its own: they break the edge of the sky, and what looks straight up glints. Without them the sky lay on the back as a painted band.
     float2 uv = input.texCoord0.xy;
-    float3 broad = FilmHeight(uv * 210), fine = FilmHeight(uv.yx * 520 + 7);
+    float3 broad = FilmHeight(uv * 210 / _WaveSize), fine = FilmHeight(uv.yx * 520 / _WaveSize + 7);
     float2 wave = (broad.yz * 0.17 + fine.zy * 0.07) * _Waves;
     float3 film = normalize(surfaceData.normalWS + input.tangentToWorld[0] * wave.x + input.tangentToWorld[1] * wave.y), r = reflect(-V, film);
     float silver = 0;
@@ -46,14 +46,18 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Under a closed sky no sun glints: the sky itself lies along the back and the top of the gill cover as one soft band, broken by the scales, and the wet marks below it are deeper.
     // In photographs the back is there as bright as the flank or up to three times brighter, ours was half as bright.
     float grey = eye ? 0 : _Overcast * saturate(_Sheen * 50); // none in the water, less as it dries
-    sheen = saturate(sheen + grey * _Veil * smoothstep(0.75, 1.0, r.y));
+    float band = grey * _Veil * smoothstep(0.75, 1.0, r.y), light = Luminance(surfaceData.baseColor);
+    band *= lerp(0.6, 1.15, smoothstep(0.01, 0.12, light)); // it lies over the marks of the skin and in its colour: white and even it washed a char's brown back and its spots away
+    float3 sky = lerp(1, lerp(1, surfaceData.baseColor / max(light, 0.01), 0.35), band / max(sheen + band, 1e-4));
+    sheen = saturate(sheen * (1 - 0.75 * grey * (1 - silver)) + band); // what the whole back mirrors evenly is the flat grey: only the band is left of it, and below it the skin is dark
+    surfaceData.coatMask *= 1 - 0.8 * grey;
     if (_Sheen + _Glints > 0)
     {
         surfaceData.baseColor = lerp(surfaceData.baseColor, pow(saturate(surfaceData.baseColor), 1.2) * 1.3, grey);
 #ifdef _MATERIAL_FEATURE_SPECULAR_COLOR
-        surfaceData.specularColor = lerp(surfaceData.specularColor, 1, sheen);
+        surfaceData.specularColor = lerp(surfaceData.specularColor, sky, sheen);
 #else
-        surfaceData.specularColor = lerp(lerp(0.04, surfaceData.baseColor, metal), 1, sheen);
+        surfaceData.specularColor = lerp(lerp(0.04 * (1 - 0.6 * grey), surfaceData.baseColor, metal), sky, sheen);
         surfaceData.baseColor *= 1 - 0.45 * metal; // and what they throw about at random is as good as pale paint: a pure mirror under a shut out sky made a silver flank the darkest part of the fish
         surfaceData.metallic = 0;
 #endif

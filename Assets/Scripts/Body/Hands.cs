@@ -236,6 +236,13 @@ public class Hands : MonoBehaviour
             made.Wrist = on + rod.rotation * target.Wrist;
             for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 14 * off;
             Turn(made, on, rod.right, -1, 150, Winds(made)); // the round knob rolls between the pads: the wrist stays in line with the forearm all the way round
+            // The fly reel's pin stands well off the forearm, and no turn about it helps: the pads roll over the round knob towards the forearm, or the wrist bent 57 degrees.
+            if (angler.Way == Tackle.Fly)
+            {
+                Vector3 back = made.Rotation * Vector3.back, to = Winds(made);
+                var roll = Quaternion.FromToRotation(back, Vector3.RotateTowards(back, to, Mathf.Clamp(Vector3.Angle(back, to) - 30, 0, 22) * Mathf.Deg2Rad, 0));
+                (made.Wrist, made.Rotation) = (on + roll * (made.Wrist - on), roll * made.Rotation);
+            }
             // Off along its axis, half open a hand's breadth beside it (Library/Caches/WildCampingWork/method/real-lure.jpg); the fingers open first and close last.
             float opens = Mathf.SmoothStep(0, 1, parted * 2), goes = Mathf.SmoothStep(0, 1, parted * 1.3f - 0.3f);
             made.Wrist += rod.right * (-0.1f * goes) + Vector3.down * (0.03f * goes * goes);
@@ -288,10 +295,10 @@ public class Hands : MonoBehaviour
         // In the view's own space: turning the head must not drag the hand behind. Time, pace and bow of the way are those of people who reach (Tools/hands/mocap.py),
         // done quicker with a fish on, and to a lure that swings in to be held. The arm sets off first, the wrist turns after it, and the
         // fingers open on the way and close last.
-        var goal = eye.InverseTransformPoint(made.Wrist);
-        float way = Vector3.Distance(from.Wrist, goal);
         bool toLine = angler.LeftToFish && !angler.InHand; // to a fish that hangs there: unhurried, and slow at the end
-        crossed = Mathf.Min(1, crossed + dt / Mathf.Max(angler.Kneeling ? 3.5f * way : 0, (0.39f + 0.81f * way) * (toLine ? 1.1f : angler.LeftToFish && angler.TailFirst ? 0.42f : angler.Sim.Fish == FishState.Hooked && !angler.Reel && job == Job.Crank ? 0.8f : angler.Sim.Fish == FishState.Hooked || angler.Casting || angler.LeftToFish || job is Job.Fit or Job.Net or Job.Held ? 0.6f : 1))); // water brakes a hand: a third of a second to its own width
+        var goal = eye.InverseTransformPoint(made.Wrist + (toLine ? angler.StillToCome : Vector3.zero));
+        float way = Vector3.Distance(from.Wrist, goal);
+        crossed = Mathf.Min(1, crossed + dt / Mathf.Max(angler.Kneeling ? 3.5f * way : 0, (0.39f + 0.81f * way) * (toLine ? 1.3f : angler.LeftToFish && angler.TailFirst ? 0.42f : angler.Sim.Fish == FishState.Hooked && !angler.Reel && job == Job.Crank ? 0.8f : angler.Sim.Fish == FishState.Hooked || angler.Casting || angler.LeftToFish || job is Job.Fit or Job.Net or Job.Held ? 0.6f : 1))); // water brakes a hand: a third of a second to its own width
         angler.Grasped = job is Job.Water or Job.Neck && crossed >= 1;
         angler.Poled = job == Job.Net && crossed > 0.8f;
         float t = Mathf.SmoothStep(0, 1, Mathf.Pow(crossed, toLine ? 0.7f : 0.924f)), late = Mathf.SmoothStep(0, 1, crossed * 1.25f - 0.25f), open = Mathf.Sin(Mathf.PI * Mathf.Pow(crossed, 1.6f));
@@ -305,8 +312,10 @@ public class Hands : MonoBehaviour
         if (toLine)
         {
             // From the left, level with the fish, thumb before and fingers behind it: from below or from nearer they went through its tail.
-            var beside = goal + new Vector3(-0.17f, -0.03f, 0.02f);
-            now.Wrist = Vector3.Lerp(Vector3.Lerp(from.Wrist, beside, t), Vector3.Lerp(beside, goal, t), t);
+            // Down off the knob and over to the left first, while the fish is still out over the water: straight across, the hand lay over it as it came in.
+            Vector3 below = from.Wrist + new Vector3(-0.12f, -0.14f, 0), beside = goal + new Vector3(-0.24f, -0.08f, 0.02f);
+            Vector3 a = Vector3.Lerp(from.Wrist, below, t), b = Vector3.Lerp(below, beside, t), c = Vector3.Lerp(beside, goal, t);
+            now.Wrist = Vector3.Lerp(Vector3.Lerp(a, b, t), Vector3.Lerp(b, c, t), t);
             late = Mathf.SmoothStep(0, 1, crossed * 1.7f);
         }
         // An arm that goes out takes the other shoulder back a little, and the weight of a fish on the line hangs on the hand until the other one has it. Springy, as flesh is.

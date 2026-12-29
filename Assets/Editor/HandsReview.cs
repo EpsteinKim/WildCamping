@@ -1275,7 +1275,14 @@ public static partial class HandsCheck
             var q = Of<RodBeam>(angler, "beam").Points; int n = RodBeam.Nodes, mid = (n + 1) / 2; Vector2 S(Vector3 v) { var c = cam.WorldToViewportPoint(v); return new(c.x * 16, c.y * 9); }
             return Vector2.Angle(S(q[mid]) - S(q[1]), S(q[n - 1]) - S(q[mid]));
         }
-        float swims = 0;
+        float? held = null; float leads = 0; // where the fish is kept, degrees right of the view, and where that goes, 15 degrees a second
+        void Lead()
+        {
+            if (held == null) return;
+            held = Mathf.MoveTowards(held.Value, leads, 15 * Dt);
+            var way2 = angler.Sim.HookPosition - cam.transform.position; way2.y = 0; var ahead = cam.transform.forward; ahead.y = 0;
+            player.transform.Rotate(0, Mathf.Clamp(Vector3.SignedAngle(ahead, way2, Vector3.up) - held.Value, -25 * Dt, 25 * Dt), 0);
+        }
         void Count(string what, int frames, int every, float gap = 0.1f)
         {
             float near = 9, wl = 0, wr = 0, el = 180, er = 180, bend = 0, bent = 0; var tail = ""; var share = new float[3]; var most = new float[3]; var bait = new int[3]; var gone = new int[3]; var reel = new int[3]; var ends = new int[3]; var tips = new int[3];
@@ -1285,7 +1292,7 @@ public static partial class HandsCheck
                 for (float t = 0; t < gap - 1e-4f; t += Dt)
                 {
                     var was = arms.Select((_, i) => (cam.transform.InverseTransformPoint(At(i, "hand").position), Quaternion.Inverse(At(i, "fore").rotation) * At(i, "hand").rotation, cam.transform.InverseTransformPoint(At(i, "fore").position))).ToArray();
-                    if (swims != 0) Push(swims); Step(Dt);
+                    Lead(); Step(Dt);
                     for (int i = 0; i < 2; i++)
                     {
                         if (i == 1) fast = Mathf.Max(fast, (cam.transform.InverseTransformPoint(At(i, "hand").position) - was[i].Item1).magnitude / Dt); // the left goes round with the crank
@@ -1314,25 +1321,53 @@ public static partial class HandsCheck
             string All(int[] of) => string.Join("/", of); var fish = cam.transform.InverseTransformPoint(angler.Sim.HookPosition);
             Debug.Log($"SIDES {way} {what}: {angler.Sim.Fish} at {Mathf.Atan2(fish.x, fish.z) * Mathf.Rad2Deg:0} deg; left hand {near * 100:0} cm nearest, mean {string.Join("/", share.Select(x => $"{x * 100:0.0}"))} most {string.Join("/", most.Select(x => $"{x * 100:0.0}"))} %; of {frames}: bait hidden {All(bait)}, outside {All(gone)}, reel hidden {All(reel)}, cut end {All(ends)}, tip in {All(tips)}; wrists at most {wl:0} ({over45} over 45) {wr:0}, elbows least {el:0} {er:0}; seen bend {bend:0} most {bent:0}; rod hand {fast * 100:0} cm/s, elbow {elbows * 100:0} cm/s, wrist turns {turned:0} deg/s");
         }
-        void New(int seed, float side) { angler.Reel = false; UnityEngine.Random.InitState(seed); Call(angler, "NewRig"); Step(1); Thrown(way); Hooked(1.2f, 9, side); Step(1.5f); }
-        foreach (float side in new[] { -5f, 0, 5 })
+        void New(int seed, float side) { (angler.Reel, held) = (false, null); UnityEngine.Random.InitState(seed); Call(angler, "NewRig"); Step(1); Thrown(way); Hooked(1.2f, 9, side); }
+        foreach (float side in new[] { -5f, 0, 2, 7 })
             for (int seed = 1; seed <= 2; seed++)
             {
-                New(seed, side); angler.Reel = true; Step(0.6f); Count($"side {side} seed {seed} wound", 25, seed == 1 ? 9 : 0, 0.2f); angler.Reel = false;
-                if (seed == 1) { Set(angler.Sim, "running", true); Step(0.6f); Count($"side {side} runs", 12, 6); }
+                New(seed, side); Count($"side {side} seed {seed} struck", 9, seed == 1 && side is 0 or 7 ? 2 : 0); Step(0.6f);
+                angler.Reel = true; Step(0.6f); Count($"side {side} seed {seed} wound", 25, seed == 1 ? 12 : 0, 0.2f); angler.Reel = false;
+                if (seed == 1) { Set(angler.Sim, "running", true); Step(0.6f); Count($"side {side} runs", 12, 11); }
             }
-        // Across the view and back, at 2.5 m/s, wound all the while.
-        New(1, -4); angler.Reel = true; Step(0.6f);
-        foreach (int to in new[] { 1, -1 })
-            for (int part = 0; part < 6; part++) { swims = part < 5 ? to * 2.5f : 0; Count($"crossing {(to > 0 ? "right" : "left")} {part}", 6, 2); }
-        void Push(float speed)
+        // The view turned under the fish (led about itself, it came off the hook): ahead, 16 degrees right, back to 2, out to 40.
+        var faced = player.transform.rotation;
+        New(1, 0); Step(1.5f); held = 0; for (int i = 0; i < 90; i++) { Lead(); Step(Dt); }
+        foreach (var (to, name) in new[] { (16f, "over at 16"), (2, "back at 2"), (40, "far at 40") })
         {
-            var field = typeof(FishingSim).GetField("fish", Own); object body = field.GetValue(angler.Sim); var v = body.GetType().GetField("Velocity");
-            var go = (Vector3)v.GetValue(body); go.z = speed; v.SetValue(body, go);
-            foreach (var n in new[] { "At", "Before" }) { var at = body.GetType().GetField(n); at.SetValue(body, (Vector3)at.GetValue(body) + Vector3.forward * (speed * Dt)); } // the line alone held it back at 5 degrees a second
-            field.SetValue(angler.Sim, body);
+            (leads, angler.Reel) = (to, true); Count(name, 24, 2); angler.Reel = false; Count(name + " stays", 12, 0);
         }
+        player.transform.rotation = faced;
+        if (way == Tackle.Fly) { New(1, 7); Step(1.5f); angler.Reel = true; for (int i = 0; i < 5; i++) { Near(angler.Knob.position, null, 16); Step(0.15f); } } // the pads on the knob where the wrist is bent most
         Sheet($"sides-{way}".ToLower());
+    });
+    /// `LiftsLure`: a trout swung in on the line to the left hand, every 0.1 s; how much of it that hand covers before it closes, and when it does.
+    static void LiftsLure() => Run(() =>
+    {
+        FilmSize();
+        foreach (float kg in new[] { 1.2f, 0.3f })
+        {
+            UnityEngine.Random.InitState(2); Call(angler, "NewRig"); Step(1); Thrown(Tackle.Lure);
+            Call(angler, "Be", Species.Of("무지개송어"), kg); foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
+            var at = player.transform.position + new Vector3(-6, 0, 0.5f); at.y = Of<float>(angler, "waterAt") - 0.5f; angler.Sim.Hook(at, kg, 10 * kg);
+            var tired = typeof(FishingSim).GetProperty("Stamina");
+            for (int i = 0; i < 60 * 40 && angler.Sim.Fish == FishState.Hooked; i++) { tired.SetValue(angler.Sim, 0.05f); angler.Reel = angler.Sim.Tension < 7; Step(Dt); }
+            angler.Reel = false; Debug.Log($"LIFT {kg} kg: {angler.Sim.Fish}");
+            var skin = Of<Arm[]>(hands, "arms")[0].GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "skin"); var mesh = new Mesh();
+            float closed = -1; string cover = "";
+            for (int f = 0; f < 20; f++)
+            {
+                for (int k = 0; k < 6; k++) { Step(Dt); if (closed < 0 && angler.InHand) closed = f * 0.1f + (k + 1) * Dt; }
+                cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); cam.fieldOfView = 65; cam.aspect = 16 / 9f;
+                skin.BakeMesh(mesh, true); var cells = new HashSet<(int, int)>();
+                foreach (var v in mesh.vertices) { var q = cam.WorldToViewportPoint(skin.transform.TransformPoint(v)); if (q.z > 0) cells.Add(((int)(q.x * 96), (int)(q.y * 54))); }
+                var body = Of<Fish>(angler, "fish"); int over = 0;
+                for (int i = 0; i <= 10; i++) { var q = cam.WorldToViewportPoint(body.transform.TransformPoint(0, 0, -i / 10f)); if (cells.Contains(((int)(q.x * 96), (int)(q.y * 54)))) over++; }
+                cover += $" {over}{(angler.InHand ? "h" : "")}";
+                if (f < 15) Seen(65);
+            }
+            Debug.Log($"LIFT {kg} kg: in hand at {closed:0.00} s; of 11 points of the fish behind the left hand, every 0.1 s:{cover}");
+        }
+        Sheet("lifts-lure");
     });
     static void AnglesFloat() => Angles(Tackle.Float);
     static void AnglesLure() => Angles(Tackle.Lure);

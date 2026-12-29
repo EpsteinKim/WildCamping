@@ -951,7 +951,7 @@ public partial class Angler
     /// Soot over the brass; silver over the painted flanks, the dark back stays.
     void PaintLures()
     {
-        foreach (var m in glints) m.SetColor("_BaseColor", (others & 1) != 0 ? new Color(0.05f, 0.05f, 0.055f) : Color.white);
+        foreach (var m in glints) m.SetColor("_BaseColor", (others & 1) != 0 ? new Color(0.09f, 0.09f, 0.095f) : Color.white);
         foreach (var m in flanks) m.SetColor("_BaseColor", (others & 2) != 0 ? new Color(1.1f, 1.25f, 1.9f) : Color.white);
     }
 

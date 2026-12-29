@@ -462,7 +462,7 @@ public partial class Angler : MonoBehaviour
         return (at - Island.Centre).magnitude < Island.Reach + 25 ? Beats.Isle : AtMouth(f) ? Beats.Mouth : (at - Sites.Bay).magnitude < 90 ? Beats.Wood : Rower.Under && waterAt - GroundAt(f) > 5 ? Beats.Drop : Beats.Shore;
     }
     /// The brook takes its time there on a day of ordinary water.
-    public static bool Slow(Vector3 p) => Brook.Drift(p).magnitude < 0.45f * Stream.Flow;
+    public static bool Slow(Vector3 p) => Brook.Drift(p).magnitude < 0.42f * Stream.Flow;
 
     // At the hot spring the terrain lies under the model of the rock, which is what float, line and hook have to rest on.
     /// The ground as one sees it: the stones in and along a brook lie up to 0.3 m over the ground under them.

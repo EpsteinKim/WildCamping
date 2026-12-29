@@ -1346,7 +1346,7 @@ public partial class Angler : MonoBehaviour
     float lastSide = 1; // -1 left, 1 right: where the fish last went out of the middle
     float sideRight, sideOn; // 0 to 1, smoothed: the float rod's fish off to the right, and off to either side
     float pulled; // 0 to 1, smoothed: the pull of the fish, from 1.5 to 5 N; the butt goes up with it, a light fish left the tip above the view
-    public static float PumpUp = 18; // degrees the spinning rod comes up and down again in pumping, at full pull (1.5 to 5 N)
+    public static float PumpUp = 10; // degrees the spinning rod comes up and down again in pumping, at full pull (1.5 to 5 N); at 18 the tip stood out of the top of the view (pump-eye)
     float pump;
     public static float FightUp = 15, FightAcross = 0.6f, FightOut = 0.04f, FightLow = 0.12f, FightFwd = 0.2f;
     /// The same for the float rod, its own: 3.6 m long, the spinning rod's pose folded it on the screen (hands-float-eye).

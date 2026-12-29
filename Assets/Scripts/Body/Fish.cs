@@ -37,7 +37,7 @@ public class Fish : MonoBehaviour
             "catfish" => new() { waves = 6.3f, front = 2.5f, back = 12, grows = 1.4f, beat = 0.75f, glide = 0.3f, rolls = 75, gape = 1.3f, flare = 0.8f },  // long, slow, broad swings of a soft body
             "carp" or "crucian" => new() { waves = 4, front = 1.2f, back = 9, grows = 2, beat = 0.85f, glide = 0.5f, rolls = 35, gape = 0.6f, flare = 0.9f }, // deep bodies: short beats and long glides
             "minnow" or "smelt" => new() { waves = 4.4f, front = 1.5f, back = 10, grows = 2, beat = 1.35f, glide = 0.4f, gape = 0.7f, flare = 1 }, // quick little beats, then a dart and a glide
-            "mandarin" => new() { waves = 3.8f, front = 1, back = 12, grows = 2.5f, beat = 0.9f, glide = 0.65f, gape = 1.5f, flare = 1.7f },    // a lurker: stiff body, the tail alone, and long stillness
+            "mandarin" => new() { waves = 3.8f, front = 1, back = 12, grows = 2.5f, beat = 0.9f, glide = 0.65f, gape = 1.5f, flare = 1.2f },    // a lurker: stiff body, the tail alone, and long stillness
             "taimen" => new() { waves = 4.6f, front = 1.8f, back = 11, grows = 1.8f, beat = 0.8f, glide = 0.25f, gape = 1.2f, flare = 1 },   // big and unhurried
             _ => Trout,
         };

@@ -407,3 +407,10 @@ To know:
 - Back fin of both: rays drawn (`dense` 1.25), not the scan's scratches; pale grey olive skin that lets light through.
 - Every kind with an eye above .01: a dark soft fold painted round the ball. Dusk of masu's and mandarin's iris lighter.
 - Baked anew: carp, crucian, masu, mandarin, trout, lenok, char, taimen; the last bakes of masu, lenok, char, taimen moved points and UVs a little, so all their files and make_dryfish.py go together.
+
+## 12-29, last round: flashing scales, plates, barbels, the mandarin's gap
+- Carp and crucian: relief 2.5 and 2.8 (was 3.2), uneven by scale, flatter to belly and tail; each scale's own `tone` makes a few of the flank mirrors (R and B of the mask), the quiet ones lose gloss; `_Glints` .07.
+- `covered`: cheek, front cover and gill cover as three plates with a fine line, brass and faint rays on the last. `rimmed` gives the pale rim and shadow, also to mandarin, trout, lenok.
+- Carp's barbels were there, thin, skin coloured and flat on the cheek: now longer, thicker, orange, without silver. Belly, hind and lower tail fin towards orange.
+- Mandarin: the cover parts from the body no higher than `TOP` (make_gills.py) and flares 1.2 instead of 1.7 (Fish.cs); up on the shoulder the gap was a black cut. `FLAP` moved to fish_slits.py.
+- White sheets in the shore tree come back whenever Assets/World is restored to what git holds: build the world after a restore.

@@ -164,4 +164,16 @@ public class AppetiteTests
         Assert.That(Appetite.Near(Vector3.left * 5, 12), Is.EqualTo(1));
         Assert.That(Appetite.Near(Vector3.zero, 60), Is.EqualTo(1));
     }
+
+    [Test]
+    public void InTheBrookALureWaitsNoLongerThanAFlyAndInTheLakeAsBefore()
+    {
+        for (float hour = 0.25f; hour < 24; hour += 0.5f)
+            for (float depth = 0; depth < 4; depth += 0.1f)
+            {
+                float before = hour > 8 && hour < 17 ? Mathf.Lerp(0.25f, 1.3f, Mathf.InverseLerp(0.5f, 2.2f, depth)) : Mathf.Lerp(0.9f, 1.2f, depth);
+                Assert.That(Appetite.ForLure(hour, depth, false), Is.EqualTo(before));
+                Assert.That(Appetite.ForLure(hour, depth, true), Is.EqualTo(Mathf.Max(before, Appetite.ForFly(hour))));
+            }
+    }
 }

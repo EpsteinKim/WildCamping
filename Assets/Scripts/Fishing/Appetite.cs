@@ -39,6 +39,17 @@ public static class Appetite
         return a * (1 + 0.9f * Before(clock) + 0.8f * After(clock) + Mathf.Min(1, Weather.At(clock).Rain * 2));
     }
 
+    /// How fast the wait for a fish to look at a fly runs by the hour: evening and early morning are the hours of the hatch, when fish look up, on top of their being hungrier then.
+    public static float ForFly(double hour) => hour is > 16.5 and < 21 or > 4.3 and < 8.5 ? 1.4f : hour is > 21 or < 4.3 ? 0.6f : 1;
+
+    /// The same for a lure `depth` metres down. By day they keep below, where it is cool and dim; in the evening they hunt near the top too.
+    /// In the brook, where all water is thin, a lure waits no longer than a fly does (user, 2026-12-29).
+    public static float ForLure(double hour, float depth, bool brook)
+    {
+        float good = hour is > 8 and < 17 ? Mathf.Lerp(0.25f, 1.3f, Mathf.InverseLerp(0.5f, 2.2f, depth)) : Mathf.Lerp(0.9f, 1.2f, depth);
+        return brook ? Mathf.Max(good, ForFly(hour)) : good;
+    }
+
     /// How many feeding fish show themselves within sight in a minute: hardly one at bright noon, one every four seconds before rain.
     public static float PerMinute(float appetite) => 0.3f * appetite + 10.5f * Mathf.Pow(Mathf.Max(0, appetite - 0.55f), 1.15f);
 

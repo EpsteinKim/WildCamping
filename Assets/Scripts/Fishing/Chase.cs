@@ -173,6 +173,11 @@ public class Chase
         return on;
     }
 
+    /// Seconds before the take within which a twitch still held strikes: about one twitch and its answer. Longer, holding the button would catch by itself.
+    public const float Tap = 0.4f;
+    /// Whether a twitch begun `ago` seconds ago, and still held, has met the take.
+    public bool Tapped(float ago) => State == ChaseState.Taken && ago - Since <= Tap;
+
     public void Leave() => State = ChaseState.Gone;
 
     float Range(float min, float max) => min + (max - min) * (float)random.NextDouble();

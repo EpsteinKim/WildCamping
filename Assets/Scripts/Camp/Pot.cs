@@ -240,8 +240,23 @@ public class Pot : MonoBehaviour
         if (!face) return;
         var pale = new MaterialPropertyBlock();
         pale.SetTexture("_BaseColorMap", face); // a colour over the trout's picture would tint its skin rim teal too
-        foreach (var r in bit.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(pale);
+        foreach (var r in bit.GetComponentsInChildren<Renderer>())
+        {
+            var mats = r.sharedMaterials;
+            if (!cooked || mats.Length < 2) { r.SetPropertyBlock(pale); continue; }
+            // A boiled chunk (Cooked shapes): its cut faces the cooked flake picture, its strip of skin dull grey, no silver left.
+            for (int m = 0; m < mats.Length; m++)
+            {
+                var one = new MaterialPropertyBlock();
+                if (mats[m] && mats[m].name.Contains("steak")) one.SetTexture("_BaseColorMap", face);
+                else { one.SetColor("_BaseColor", new Color(0.74f, 0.72f, 0.68f)); one.SetFloat("_SmoothnessRemapMax", 0.3f); one.SetFloat("_MetallicRemapMax", 0.05f); one.SetFloat("_Metallic", 0); }
+                r.SetPropertyBlock(one, m);
+            }
+        }
     }
+
+    /// What is served of the fish: a boiled chunk with its flakes, skin and broken edge (Cooked shapes), or the old piece where there are none.
+    public GameObject Served(Food food, int n) => food == Food.Fish && Cooked is { Length: > 0 } c ? c[n % c.Length] : bits[(int)food];
 
     /// The broth as it looks by how far what is in it has cooked (StewSim and its times untouched): clear water at first, cloudy and pale by a
     /// third, golden when it is done, so the eye tells when it is ready. The colour of the simulation (fish, mushroom, berries) is the golden end.

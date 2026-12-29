@@ -92,6 +92,9 @@ public class CookingSim
         s.Wet = Mathf.Max(0, s.Wet - drying * Step);
         s.Cooked = Mathf.Min(1.5f, s.Cooked + Mathf.Clamp01((s.Temperature - 60) / 50) * Step / (48 * size));
         float browning = Mathf.Max(0, s.Temperature - 125) / 90;
+        // While the flesh is not done its juice still comes out and keeps the skin from charring: over a fierce fire the skin ran ahead, and the
+        // game said done on a fish about to burn. From done on as before, so one left lying still burns.
+        if (s.Cooked < 0.75f) browning *= 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.85f, 1.05f, s.Brown));
         s.Brown = Mathf.Min(2.5f, s.Brown + browning * Step / 50);
         steam += drying * 26 + Mathf.Clamp01((s.Temperature - 90) / 60) * 0.25f * (2.5f - s.Brown) / 2.5f;
         smoke += browning * Mathf.SmoothStep(0, 1, (s.Brown - 0.8f) / 0.8f) * 0.5f;

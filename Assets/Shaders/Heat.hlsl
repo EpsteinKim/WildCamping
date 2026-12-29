@@ -429,7 +429,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // On the stick the heat comes through from below: the skin seen goes dull, its pink and its wet shine fading, from a third of the side below on
     // (by day the side seen stayed raw silver until the turn, and the cook could not see it coming).
     float through = whole * (1 - onStoneEarly) * smoothstep(0.08, 0.5, under.y) * (1 - saturate(flank.y * 1.5));
-    colour = lerp(colour, lerp(colour, dot(colour, 0.333).xxx, 0.45) * float3(0.86, 0.82, 0.7), through); // dull and a little yellow
+    colour = lerp(colour, lerp(colour, dot(colour, 0.333).xxx, 0.3) * float3(0.94, 0.93, 0.9), through); // dull, still silver grey with its marks: yellowed, the turn was the same gold as done by firelight
     // Gold first, then deep brown where it is thin or has lain longest, then black.
     // A whole fish goes golden brown, not salmon: the gold laid over the skin's own light and dark, so spots and scales still show.
     float lum = dot(skin, 0.333);
@@ -493,7 +493,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Done to a turn it is golden brown, an amber crust, not mud: the scan's browns lifted and warmed while it is not yet near burnt (at noon on
     // the stick it read as charcoal, the user: one cannot tell when it is done). Dark stays for the edges, fins and near burnt (below).
     float golden = (1 - smoothstep(0.9, 1.25, brown)) * smoothstep(0.3, 0.8, flank.y);
-    scanned = lerp(scanned, scanned * float3(1.45, 1.2, 0.8) + float3(0.04, 0.025, 0.0), golden);
+    // Its blotches small and along the scales and folds, not round clouds over the whole fish (camouflage, the judge): the scan's own light
+    // and dark at large scale taken half out, the kind's own marks (own) and the fine grain kept, so the kinds stay apart when done too.
+    float3 scanEven = lerp(scanned, scanWide * dot(scanned, 0.333) / max(dot(scanWide, 0.333), 0.02), 0.5);
+    scanned = lerp(scanned, scanEven * clamp(pow(own, 1.6), 0.5, 1.6) * (0.85 + 0.3 * smoothstep(0.55, 0.75, Grain(p * _Low.w * 40 + 3))), golden);
+    // Amber to chestnut, a clear step deeper and richer than the pale turn (by firelight both were one gold): darker, more saturated.
+    scanned = lerp(scanned, scanned * float3(1.25, 0.98, 0.6) + float3(0.02, 0.008, 0.0), golden);
     scanned = lerp(scanned, skin * float3(0.75, 0.72, 0.66) * dot(scanSoft, 0.333) * 2.4, 0.35 * smoothstep(0.0, -0.6, high) * (1 - smoothstep(0.9, 1.3, brown))); // silver showing through low on the flank
     colour = lerp(colour, scanned, useScan * smoothstep(0.3, 0.8, flank.y));
     // Fried flat on the stone (photographs of whole trout fried on stone or in a pan): ONE even brown field where the flank lay flat, over the

@@ -45,6 +45,27 @@ public class CookingTests
         return fish;
     }
 
+    [Test]
+    public void TheSkinWaitsForTheFleshButStillBurns()
+    {
+        foreach (float up in new[] { 0.12f, 0.35f })
+            foreach (float kg in new[] { 0.3f, 0.5f, 1.5f })
+            {
+                var fire = Fire();
+                var fish = new CookingSim(kg);
+                float done = -1;
+                for (int i = 0; i < 1200 * 30 && fish.Left.Brown < 1.7f; i++)
+                {
+                    var at = new Vector3(0.1f, up, 0);
+                    fish.Tick(1f / 30, fire.HeatAt(at, Vector3.down), fire.HeatAt(at, Vector3.up));
+                    if (done < 0 && fish.Left.Cooked >= 0.75f) { done = fish.Left.Brown; Assert.That(done, Is.LessThanOrEqualTo(1.05f), $"{up} m, {kg} kg: brown {done:0.00} when done"); }
+                    if (i % 300 == 0) fire.Add(); // kept burning
+                }
+                Assert.That(done, Is.GreaterThanOrEqualTo(0), $"{up} m, {kg} kg: never done");
+                Assert.That(fish.Left.Brown, Is.GreaterThanOrEqualTo(1.7f), $"{up} m, {kg} kg: left lying it does not burn");
+            }
+    }
+
     [Test] public void PatientTurningCooksItRight() => Assert.That(Cook(0.45f, 130, 33).Is, Is.EqualTo(Doneness.Right));
     [Test] public void TooCloseBurns() => Assert.That(Cook(0.12f, 90, 45).Is, Is.EqualTo(Doneness.Burnt));
     [Test] public void TooFarStaysRaw() => Assert.That(Cook(1.2f, 130, 33).Is, Is.EqualTo(Doneness.Raw));

@@ -101,7 +101,7 @@ public class Wildlife : MonoBehaviour
     public static float Still(Vector3 p) => Tarn.Holds(p) ? Tarn.Level : OnPond(p, 1.1f) ? Sites.PondLevel : 0;
     /// The same for somebody who stands on the shore.
     public static float Around(Vector3 p) => Mathf.Abs(p.y - Tarn.Level) < 25 && Tarn.Out(new Vector2(p.x, p.z)) < 45 ? Tarn.Level : OnPond(p, 2.5f) ? Sites.PondLevel : 0;
-    static bool OnPond(Vector3 p, float wide) => Mathf.Abs(p.y - Sites.PondLevel) < 15 && new Vector2((p.x - Sites.Pond.x) / Sites.PondLong, (p.z - Sites.Pond.y) / Sites.PondWide).sqrMagnitude < wide * wide;
+    static bool OnPond(Vector3 p, float wide) => !Land.Small && Mathf.Abs(p.y - Sites.PondLevel) < 15 && new Vector2((p.x - Sites.Pond.x) / Sites.PondLong, (p.z - Sites.Pond.y) / Sites.PondWide).sqrMagnitude < wide * wide;
     public float Depth(Vector3 p) => Still(p) - GroundAt(p);
     public static Waters Kind(Vector3 p) => Tarn.Holds(p) ? Waters.Tarn : OnPond(p, 1.1f) ? Waters.Pond : (new Vector2(p.x, p.z) - Sites.Bay).magnitude < 75 ? Waters.Lake | Waters.Bay : Waters.Lake;
 

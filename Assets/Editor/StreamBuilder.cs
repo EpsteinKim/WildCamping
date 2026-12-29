@@ -182,7 +182,7 @@ public static class StreamBuilder
             if (p.x > West - 10 && p.x < West + 410 && p.y > South - 10 && p.y < South + 530)
             {
                 // Over its last two hundred metres it runs through a lane in the wood, and its fan is bare: this is what the camp sees of it.
-                if (FromWater(p) < (fir ? Mathf.Lerp(2.6f, 38, Ease(-230, -70, p.y - Brook.Mouth.y)) : 1.4f)) return false;
+                if (FromWater(p) < (fir ? Land.Small ? Mathf.Lerp(4, 22, Ease(15, 45, Brook.Local(p).y)) : Mathf.Lerp(2.6f, 38, Ease(-230, -70, p.y - Brook.Mouth.y)) : 1.4f)) return false;
                 var local = Brook.Local(p);
                 if (Mathf.Abs(local.x) < 27 && local.y > -9 && local.y < 30) return false;
             }
@@ -207,7 +207,7 @@ public static class StreamBuilder
             (13.6f, 3.5f, 0.42f), (16.2f, 5, 0.62f), (18.4f, 3.2f, 0.5f), (21.5f, 5.5f, 0.75f), (25, 4, 0.58f), (-14.8f, 5.5f, 0.55f), (-17.3f, 3.6f, 0.44f), (-19.8f, 5.8f, 0.7f), (-23.4f, 4.2f, 0.6f), (-27, 6, 0.8f) })
         {
             var p = Brook.Place(right, Brook.WallAt(right) - back);
-            if (!Physics.Raycast(new Vector3(p.x, 130, p.y), Vector3.down, out var rock, 70) || rock.normal.y < 0.5f) continue;
+            if (!Physics.Raycast(new Vector3(p.x, Brook.Lip + 46, p.y), Vector3.down, out var rock, 70) || rock.normal.y < 0.5f) continue;
             var fir = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/fir_{"abc"[i++ % 3]}_look.prefab"), root);
             fir.name = "Young fir";
             fir.transform.SetPositionAndRotation(rock.point + Vector3.down * 0.15f, Quaternion.Euler(0, right * 57, 0));
@@ -238,6 +238,7 @@ public static class StreamBuilder
             bool stony = Brook.Gravel(p) > 0.6f; // floods let no bush grow old there, only a few young ones by themselves
             if (stony && (size > 0.6f || alone >= 6)) return false;
             if (FromWater(p) < 1.6f || grown.Exists(g => (g.at - p).magnitude < (g.crown + crown) * (g.bush == bush && !stony ? 0.25f : 0.6f))) return false;
+            if (Land.Small && PlacesBuilder.Casts.Any(q => (q - p).magnitude < 8 + reach[kind].crown * size)) return false; // room for the rod behind whoever stands there
             if (path.Any(q => (q - p).magnitude < reach[kind].low * size + 0.4f)) return false;
             if (pools.Any(q => (q.at - p).magnitude < q.half + (behind ? crown * 0.7f : 9))) return false;
             if (stony) alone++;
@@ -252,7 +253,7 @@ public static class StreamBuilder
             return true;
         }
         // Bushes of all ages with uneven gaps, most of them where it is wet by the lake: one old alder, one or two half grown behind it, and the young round its foot down to the water. All of one size and one distance they were an orchard.
-        for (float up = end - Brook.Down[^26].s; up < 330 && grown.Count < 74; up += up < 110 ? Any(12, 20) : Any(16, 35))
+        for (float up = end - Brook.Down[^26].s; up < Mathf.Min(330, end - 30) && grown.Count < 74; up += up < 110 ? Any(12, 20) : Any(16, 35))
         {
             bool behind = up < 100 || own.Next(3) > 0, begun = false;
             float size = Any(1.15f, 1.45f);
@@ -260,7 +261,7 @@ public static class StreamBuilder
             {
                 var k = Brook.Down.First(d => d.s >= end - up - Any(0, 6));
                 var out_ = Across(k);
-                var away = out_ * Mathf.Sign(Vector2.Dot(out_, Brook.Mouth - new Vector2(1036, 52))) * (behind ? 1 : -1); // from the camp
+                var away = out_ * Mathf.Sign(Vector2.Dot(out_, (Land.Small ? k.at : Brook.Mouth) - new Vector2(1036, 52))) * (behind ? 1 : -1); // from the camp
                 var heart = k.at + away * (k.half + Any(3, 7));
                 if (!(begun = Grow(heart, size, behind))) continue;
                 float wide = grown[^1].crown;
@@ -288,7 +289,7 @@ public static class StreamBuilder
     }
 
     /// 1 where the brook comes down its steep part.
-    static float Wooded(float s) => Ease(13, 20, s) * Ease(80, 68, s);
+    static float Wooded(float s) => Ease(13, 20, s) * (Land.Small ? Ease(36, 28, s) : Ease(80, 68, s));
     static Brook.Node Beside(Vector2 p)
     {
         var best = Brook.Down[0];
@@ -1475,7 +1476,7 @@ public static class StreamBuilder
         // Down in the meadow a block stands in the deeper water every dozen metres: behind it the water is slack, with a seam on either side, and there the trout hold.
         var own = new System.Random(5);
         Blocks.Clear();
-        for (int i = 330; i < Brook.Down.Length - 50; i++)
+        for (int i = Land.Small ? 60 : 330; i < Brook.Down.Length - 50; i++)
         {
             var k = Brook.Down[i];
             if (k.deep < 0.4f || k.drop > 0.05f) continue;
@@ -1909,6 +1910,9 @@ public static class StreamBuilder
         List<(Vector2, float)> Under() => line.Select((l, i) => i < 7 ? l : (new Vector2(l.Item1.x, Mathf.Lerp(l.Item1.y, Mathf.Min(l.Item1.y, foot - 0.6f), low)), l.Item2)).ToList();
     }
 
+    /// The small land's hill ends to the left of the fall: from there the rock goes down into the ground, or its last faces would stand across the brook's bend.
+    static float Sunk(float right) => Land.Small ? 11 * Ease(-22, -31, right) : 0;
+
     static void Wall()
     {
         var part = new GameObject("Fall's rock").transform;
@@ -1946,6 +1950,7 @@ public static class StreamBuilder
                     point += new Vector3(Brook.Right.x, 0, Brook.Right.y) * ((Noise(at.y / 2.3f, right / 2.7f + 30) - 0.5f) * 0.22f * rough);
                     // The ledge and its rim are broken rock too, though never too rough to walk.
                     if (c >= 14) point.y += ((Noise(right / 0.8f + 5, at.x / 0.8f) - 0.5f) * 0.2f + (Noise(right / 2.3f, at.x / 1.1f + 60) - 0.5f) * 0.24f) * Ease(0, 0.6f, line[^1].at.x - at.x);
+                    point.y -= Sunk(right);
                     s.points.Add(point);
                     s.uvs.Add(new Vector2(right, way) / 5);
                     s.colours.Add(default);
@@ -2021,6 +2026,7 @@ public static class StreamBuilder
         foreach (var v in part.sharedMesh.vertices)
         {
             var l = turn.MultiplyPoint3x4(v);
+            l.y -= Sunk(l.x);
             var p = Brook.Place(l.x, l.z);
             s.points.Add(new Vector3(p.x, Brook.Floor + l.y, p.y));
             s.uvs.Add(new Vector2(l.x, l.y) / 5);

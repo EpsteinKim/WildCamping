@@ -66,7 +66,7 @@ public class Holding : Creature
     protected override void Begin()
     {
         angler = w.walker.GetComponent<Angler>();
-        Save.Part("fishMemory", () => Memory.All, list => Memory.All = list ?? new(), list => list?.ConvertAll(f => { f.at = Land.At(f.at, out _); return f; }));
+        Save.Part("fishMemory", () => Memory.All, list => Memory.All = list ?? new(), list => list?.FindAll(f => !Land.Gone(f.at)).ConvertAll(f => { f.at = Land.At(f.at, out _); return f; }));
         foreach (var n in Brook.Down) if (n.deep > 0.5f && n.half > 1.5f && n.speed < 1.2f && (pools.Count == 0 || n.s - pools[^1].s > 6)) pools.Add(n);
     }
 

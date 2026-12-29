@@ -100,7 +100,7 @@ public class SketchMap : MonoBehaviour
     {
         faint = null;
         Begin();
-        var places = landmarks.Select(l => new Vector2(l.at.x, l.at.z)).Append(Tarn.Centre).Append(Basins.Main.At).Append(Brook.Mouth).ToList(); // the tarn and the springs tell of themselves only in play
+        var places = landmarks.Select(l => new Vector2(l.at.x, l.at.z)).Concat(global::Land.Small ? new Vector2[0] : new[] { Tarn.Centre, Basins.Main.At }).Append(Brook.Mouth).ToList(); // the tarn and the springs tell of themselves only in play
         (dot, corner) = Spread.Of(places, LastPage.Wide, H, Landscape.Size / 2);
         Begin();
         for (int cell = 0; cell < Chart.Side * Chart.Side; cell++) Draw(cell);

@@ -45,7 +45,7 @@ public class Tarn : MonoBehaviour
     /// Its surface while it is drawn, else null.
     public static WaterSurface Water { get; private set; }
     /// Whether a place belongs to its water and the shore right beside it.
-    public static bool Holds(Vector3 p) => Mathf.Abs(p.y - Level) < 25 && Out(new Vector2(p.x, p.z)) < 3;
+    public static bool Holds(Vector3 p) => !Land.Small && Mathf.Abs(p.y - Level) < 25 && Out(new Vector2(p.x, p.z)) < 3;
 
     /// About how many metres a place on the map lies outside its waterline; negative on the water.
     public static float Out(Vector2 p)

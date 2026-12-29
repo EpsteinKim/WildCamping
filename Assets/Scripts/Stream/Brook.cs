@@ -19,11 +19,11 @@ public static class Brook
 
     /// The rock wall's foot in the middle of the fall, and which way it looks.
     public static readonly Vector2 Foot = new Vector2(1018, -811) + Land.Stream, Face = new(Mathf.Sin(335 * Mathf.Deg2Rad), Mathf.Cos(335 * Mathf.Deg2Rad)), Right = new(Face.y, -Face.x);
-    public const float Floor = 50, Lip = 84, LipOut = 2.2f, Landing = 4.8f;
+    public const float Floor = Land.Small ? 50 + Land.FallLift : 50, Lip = Floor + 34, LipOut = 2.2f, Landing = 4.8f;
     public const float PoolWide = 10.5f, PoolLong = 8.6f, PoolOut = 9.6f, PoolDeep = 2.7f;
     const float Water = 0.8f, Step = 0.5f; // cubic metres a second; metres between nodes
 
-    static readonly Vector3[] Course = Table(
+    static readonly Vector3[] Course = Land.Small ? Short() : Table(
         1010.1f, -794.4f, 50, 1009, -792, 49.98f, 1003.5f, -783.7f, 49.7f, 997.2f, -776, 47.2f, 990.2f, -768.9f, 42.2f, 983.3f, -761.6f, 37.5f, 976.6f, -754.2f, 33.6f, 970, -746.7f, 30.2f,
         963.3f, -739.3f, 27.5f, 956.3f, -732.1f, 25.3f, 949.1f, -725.2f, 23.2f, 941.9f, -718.2f, 21.35f, 935, -711, 19.8f, 929, -703, 18.5f, 923.5f, -694.6f, 17.4f, 917.7f, -686.5f, 16.4f,
         910.4f, -679.7f, 15.6f, 901.6f, -674.9f, 14.9f, 892.2f, -671.5f, 14.4f, 883, -667.7f, 13.85f, 874.9f, -662, 13.1f, 868.8f, -654.1f, 12.25f, 864.3f, -645.2f, 11.3f, 859.8f, -636.2f, 10.5f,
@@ -32,6 +32,22 @@ public static class Brook
         765.6f, -511.3f, 3.9f, 758.8f, -504, 3.5f,
         // Over the fan of its own gravel, on the side that faces the camp.
         752.5f, -496, 3.1f, 749, -486, 2.75f, 749.5f, -475.5f, 2.35f, 753.5f, -465.5f, 1.95f, 755.5f, -455, 1.55f, 753, -444.5f, 1.15f, 752.5f, -434, 0.72f, 756, -424.5f, 0.35f, 759.5f, -416, 0.08f, 762, -407, -0.06f);
+
+    /// On the smallest land: out of the pool over a few steps, then in bends past the camp's cove, and over a small fan into the lake. x, z and level on the map itself.
+    static Vector3[] Short() => System.Array.ConvertAll(new[]
+    {
+        (1076.1f, -34.4f, Floor), (1075, -32.1f, 4.98f), (1069.5f, -27, 4.75f), (1062, -25.5f, 3.9f), (1053, -28, 3), (1046, -34, 2.5f), (1043.5f, -42.5f, 2.2f), (1036, -50, 2), (1024.5f, -52, 1.8f),
+        (1015, -49, 1.6f), (1006.5f, -43.5f, 1.4f), (998, -40.5f, 1.2f), (988, -42, 1), (979.5f, -46, 0.75f), (971, -47.5f, 0.5f), (963, -44.5f, 0.25f), (958.5f, -41, 0.06f), (955, -38, -0.06f),
+    }, p => new Vector3(p.Item1, p.Item3, p.Item2));
+
+    /// The kinds of water below its steps, so that each place wants another way of fishing: a pocket, the slow deep bend, a quick even run, a pool at the wood's edge, a riffle.
+    /// Metres from the start, half the width and the depth in the middle and where it is narrow, metres it falls at its lower end; `even`: below 1 it keeps its depth over most of its length.
+    static readonly (float from, float to, float half, float deep, float narrow, float run, float even)[] Kinds = !Land.Small ? null : new (float, float, float, float, float, float, float)[]
+    {
+        (26, 36, 2.2f, 0.7f, 1.6f, 2.5f, 1), (36, 56, 3.4f, 1.15f, 1.9f, 3, 0.5f), (56, 74, 1.6f, 0.55f, 1.5f, 3, 0.35f), (74, 90, 2.8f, 0.85f, 1.6f, 3, 0.7f), (90, 102, 2.2f, 0.4f, 1.6f, 6, 1f),
+    };
+    /// The nodes in the middle of the deep bend, the run and the last pool of the small land.
+    public const int Bend = 92, Quick = 130, Last = 164;
 
     static Vector3[] Table(params float[] n)
     {
@@ -44,8 +60,8 @@ public static class Brook
     public static bool Near(Vector2 at) => (at -= Land.Stream) is { x: > 700 and < 1070, y: > -890 and < -395 };
 
     /// Metres before its end from which the stream runs wide and thin over the fan it has built.
-    const float FanLong = 92;
-    static readonly Vector2 FanTop = new Vector2(752, -497) + Land.Stream, FanWay = new Vector2(10, 90).normalized;
+    const float FanLong = Land.Small ? 40 : 92, FanHigh = Land.Small ? 1.05f : 3.05f, FanFalls = Land.Small ? 0.028f : 0.0345f;
+    static readonly Vector2 FanTop = Land.Small ? new(988, -42) : new Vector2(752, -497) + Land.Stream, FanWay = (Land.Small ? new Vector2(-33, 4) : new Vector2(10, 90)).normalized;
 
     /// Below the pool, and above the fall.
     public static readonly Node[] Down = Run(Course, 11), Up = Run(Above(), 5);
@@ -58,8 +74,8 @@ public static class Brook
 
     static Vector3[] Above()
     {
-        var run = new[] { (3f, -66f, 151f), (-1, -58, 140), (-4, -50, 129.5f), (-3, -42, 119.5f), (1, -34, 110), (3, -27, 101.5f), (2, -20, 93.5f), (0, -14, 88), (-0.6f, -9, 84.8f), (-0.2f, -4, 84.25f), (0, 0.4f, Lip + 0.08f), (0, LipOut, Lip) };
-        return System.Array.ConvertAll(run, r => { var p = Place(r.Item1, r.Item2); return new Vector3(p.x, r.Item3, p.y); });
+        var run = new[] { (3f, -66f, Lip + 67), (-1, -58, Lip + 56), (-4, -50, Lip + 45.5f), (-3, -42, Lip + 35.5f), (1, -34, Lip + 26), (3, -27, Lip + 17.5f), (2, -20, Lip + 9.5f), (0, -14, Lip + 4), (-0.6f, -9, Lip + 0.8f), (-0.2f, -4, Lip + 0.25f), (0, 0.4f, Lip + 0.08f), (0, LipOut, Lip) };
+        return System.Array.ConvertAll(run, r => { var p = Place(r.Item1, r.Item2); return new Vector3(p.x, Land.Small ? Land.Lowered(r.Item3) : r.Item3, p.y); });
     }
 
     static float Ease(float from, float to, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, x));
@@ -99,8 +115,8 @@ public static class Brook
             gone += way;
         }
         int n = nodes.Count;
-        // Below the hollow it swings from side to side: straight down the slope one looked up it as up a chute. Only the places move: with a longer course every pool below, and the fish in it, would lie elsewhere.
-        if (seed == 11)
+        // Below the hollow it swings from side to side (the short one has its bends in the table): straight down the slope one looked up it as up a chute. Only the places move: with a longer course every pool below, and the fish in it, would lie elsewhere.
+        if (seed == 11 && !Land.Small)
         {
             var straight = nodes.ToArray();
             for (int i = 1; i < n - 1; i++)
@@ -121,16 +137,21 @@ public static class Brook
         {
             float grade = (Plain(start) - Plain(start + 16)) / (16 * Step), steep = Mathf.Clamp01(grade / 0.2f);
             float tread = grade > 0.07f ? Mathf.Clamp(R(0.55f, 1.35f) / grade, 2, 9) : R(11, 19), run = Mathf.Min(Mathf.Lerp(7, 0.9f, Mathf.Sqrt(steep)), tread * 0.6f);
+            var kind = down && Land.Small ? System.Array.Find(Kinds, k => start * Step >= k.from && start * Step < k.to - 1) : default;
+            if (kind.to > 0) (tread, run) = (kind.to - start * Step, kind.run);
+            else if (down && Land.Small && start * Step < Kinds[0].from) tread = Mathf.Min(tread, Kinds[0].from - start * Step);
             int end = Mathf.Min(n, start + Mathf.Max(4, Mathf.RoundToInt(tread / Step))), rapid = Mathf.Max(start + 1, end - Mathf.Max(2, Mathf.RoundToInt(run / Step)));
             float top = Mathf.Lerp(Plain(start), Plain((start + end) / 2), start == 0 ? 0 : 0.5f), bottom = end >= n ? Plain(n - 1) : Mathf.Lerp(Plain(end), Plain(end + (end - start) / 2), 0.5f);
             if (start > 0) top = Mathf.Min(top, level[start - 1]);
             bottom = Mathf.Min(bottom, top - 0.01f);
             float wide = R(2.1f, 3) * Mathf.Lerp(1, 0.8f, steep), pool = R(0.5f, 0.85f), narrow = R(1.35f, 1.9f);
+            if (kind.to > 0) (wide, pool, narrow) = (kind.half, kind.deep, kind.narrow);
             for (int i = start; i < end; i++)
             {
                 float t = (i - start) / (float)(end - start), fall = i < rapid ? 0.08f * (i - start) / (rapid - start) : Mathf.Lerp(0.08f, 1, Ease(rapid, end - 0.5f, i));
                 level[i] = Mathf.Lerp(top, bottom, fall);
                 float quiet = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t * (end - start) / (rapid - start + 1f)));
+                if (kind.to > 0) quiet = Mathf.Pow(Mathf.Max(0, quiet), kind.even);
                 half[i] = Mathf.Lerp(narrow, wide, quiet);
                 deep[i] = Mathf.Lerp(0.2f, pool, quiet);
             }
@@ -437,12 +458,12 @@ public static class Brook
         float ahead = Vector2.Dot(from, FanWay), aside = Vector2.Dot(from, new Vector2(FanWay.y, -FanWay.x)), run = Mathf.Max(0, ahead); // aside: positive towards the camp
         if (ahead < -20 || y < 0.3f) return y;
         float wide = aside > 0 ? 28 + 0.6f * run : 12 + 0.2f * run, part = Ease(wide + 26, wide, Mathf.Abs(aside)) * Ease(-20, 0, ahead);
-        float cone = 3.05f - 0.0345f * run - 0.012f * Mathf.Max(0, Mathf.Abs(aside) - 6) + (Rough(at, 9) - 0.5f) * 0.16f;
+        float cone = FanHigh - FanFalls * run - 0.012f * Mathf.Max(0, Mathf.Abs(aside) - 6) + (Rough(at, 9) - 0.5f) * 0.16f;
         return Mathf.Min(y, Mathf.Lerp(y, Mathf.Max(Mathf.Lerp(0.35f, 0.8f, Ease(8, 30, Mathf.Abs(aside))), cone), part));
     }
 
     /// How far down the fan a place lies: 0 at its top and above, 1 at the lake. The bare gravel spreads with it.
-    public static float Gravel(Vector2 at) => Ease(0, 75, Vector2.Dot(at - FanTop, FanWay));
+    public static float Gravel(Vector2 at) => Ease(0, FanLong - 17, Vector2.Dot(at - FanTop, FanWay));
 
     /// Gravel that the stream has carried into the lake.
     static float Fan(Vector2 at, float y)

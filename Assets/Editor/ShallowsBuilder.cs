@@ -25,9 +25,9 @@ public static class ShallowsBuilder
         // On the way to the bay, a ledge with weed in clear water.
         new() { at = new(1040, 215), lip = 21, reach = 19, shelf = 0.6f, grows = Grows.Pondweed | Grows.Weed | Grows.Sedge },
         // Among the drowned firs: the quiet north shore, and weed on the floor between the trunks.
-        new() { at = new(957, 382), reach = 25, grows = Grows.Reeds | Grows.Lilies | Grows.Pondweed },
-        new() { at = new(1026, 350), reach = 14, grows = Grows.Sedge | Grows.Pondweed },
-        new() { at = new(985, 350), reach = 34, grows = Grows.Weed },
+        new() { at = Land.Small ? new(1038, 192) : new(957, 382), reach = Land.Small ? 14 : 25, grows = Grows.Reeds | Grows.Lilies | Grows.Pondweed },
+        new() { at = Land.Small ? new(1024, 166) : new(1026, 350), reach = 14, grows = Grows.Sedge | Grows.Pondweed },
+        new() { at = Land.Small ? new(984, 160) : new(985, 350), reach = 34, grows = Grows.Weed },
         // South along the shore.
         new() { at = new(938, -76), reach = 17, grows = Grows.Reeds | Grows.Sedge },
         // Bays that only a walk or the boat leads to.
@@ -38,7 +38,7 @@ public static class ShallowsBuilder
     /// Sunken trees: about where the butt lies on the shore, degrees off the straight way into the lake, and size.
     static readonly (Vector2 at, float skew, float size)[] Trunks =
     {
-        (new(985, -42), 25, 1.1f), (new(1046, 172), -20, 1), (new(944, 390), 15, 0.9f), (new(1028, 322), -30, 1.1f), (new(893, -74), 10, 1.2f), (new(782, -212), 20, 1), (new(-115, 85), 0, 1.2f),
+        (Land.Small ? new(925, -64) : new(985, -42), 25, 1.1f), (new(1046, 172), -20, 1), (new(944, 390), 15, 0.9f), (new(1028, 322), -30, 1.1f), (new(893, -74), 10, 1.2f), (new(782, -212), 20, 1), (new(-115, 85), 0, 1.2f),
     };
     /// Hollow rocks: about where, on the shore. The bed is dug out before them.
     static readonly Vector2[] Hollows = { new(995, 103), new(900, 368), new(851, -171) };

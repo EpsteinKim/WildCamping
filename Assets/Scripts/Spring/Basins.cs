@@ -198,7 +198,7 @@ public static class Basins
     public static float Level(Vector3 p)
     {
         var at = new Vector2(p.x, p.z);
-        if ((at - Centre).sqrMagnitude > 12 * 12) return float.NaN;
+        if (Land.Small || (at - Centre).sqrMagnitude > 12 * 12) return float.NaN;
         foreach (var k in All) if (Mathf.Abs(p.y - k.Level) < 2 && Out(k, at) < 0) return k.Level;
         return float.NaN;
     }

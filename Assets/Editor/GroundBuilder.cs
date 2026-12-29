@@ -273,7 +273,7 @@ public static class GroundBuilder
         var stands = new List<TreeInstance>(System.Array.FindAll(data.treeInstances, t => t.prototypeIndex > 2 || fallen[Mathf.RoundToInt(t.position.z * (n - 1)) * n + Mathf.RoundToInt(t.position.x * (n - 1))] < 0.7f));
         // The largest blocks roll furthest: they lie thick along the foot of the fans, a few beyond it in the turf, single ones on them. Without them the stones were a layer painted on the slope.
         // Only where one comes near: within 380 m of the lines from the camp to where the ways lead.
-        var goals = new[] { Sites.Bay, Sites.Pass, Sites.Pond, Sites.Hut, new Vector2(1495, -311), new Vector2(1137, -417) };
+        var goals = Land.Small ? new[] { Sites.Bay, Brook.Foot } : new[] { Sites.Bay, Sites.Pass, Sites.Pond, Sites.Hut, new Vector2(1495, -311), new Vector2(1137, -417) };
         bool Seen(Vector2 p) { var camp = new Vector2(1036, 52); return System.Array.Exists(goals, g => { var way = g - camp; return (camp + way * Mathf.Clamp01(Vector2.Dot(p - camp, way) / way.sqrMagnitude) - p).sqrMagnitude < 380 * 380; }); }
         var dice = new System.Random(43);
         float Any(float a, float b) => a + (b - a) * (float)dice.NextDouble();

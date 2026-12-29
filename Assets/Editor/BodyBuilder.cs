@@ -117,9 +117,9 @@ public static class BodyBuilder
             if (skin == skins[0] && name is not ("eel" or "catfish")) // in the sun the back glints scale by scale: smooth, it was one white field behind the head
             {
                 skin.SetFloat("_Ripple", 0.9f); skin.SetFloat("_SmoothnessRemapMax", 1.06f);
-                skin.SetFloat("_NormalScale", 2.4f);
+                skin.SetFloat("_NormalScale", name is "crucian" or "carp" ? 3.2f : 2.4f); // the light has to follow the edges of large scales; waves of the film wider than a scale made lumps of it
             }
-            if (skin == skins[0]) { skin.SetFloat("_Waves", 1); skin.SetFloat("_Sheen", 0.05f); skin.SetFloat("_Glints", name == "eel" ? 0.25f : 0.12f); skin.SetFloat("_Shut", name == "eel" ? 0.45f : 1); } // an eel hangs upright, all of it flank: shut, it was a dull strap
+            if (skin == skins[0]) { bool scaled = name is not ("eel" or "catfish"); skin.SetFloat("_Waves", scaled ? 0.6f : 1); skin.SetFloat("_WaveSize", scaled ? 0.5f : 1); skin.SetFloat("_Sheen", 0.05f); skin.SetFloat("_Glints", name == "eel" ? 0.25f : 0.12f); skin.SetFloat("_Shut", name == "eel" ? 0.45f : 1); } // an eel hangs upright, all of it flank: shut, it was a dull strap
             if (skin == skins[0] && name == "catfish") // bare skin, dark and slimy, with a few small hard lights: a broad gleam was chrome, higher waves were scales
             {
                 skin.SetFloat("_Waves", 0.5f); skin.SetFloat("_Ripple", 1); skin.SetFloat("_Sheen", 0.02f); skin.SetFloat("_Glints", 0); skin.SetFloat("_SmoothnessRemapMax", 1.1f);

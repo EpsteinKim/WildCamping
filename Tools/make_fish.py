@@ -16,9 +16,10 @@ BONES = 9
 EYES = {'trout': ((.0716, .0251, .0082), (.0696, .0267, .0082)), 'char': ((.063, .0438, .0118), (.066, .0396, .0118)), 'minnow': ((.078, .0211, .0108), (.078, .0222, .0108)), 'catfish': ((.085, .048, .0058), (.0796, .050, .0058)),
         'masu': ((.0765, .0375, .012), (.070, .0375, .0105)), 'lenok': ((.0735, .015, .0125), (.076, .015, .0125)), 'mandarin': ((.103, .0275, .014), (.100, .0275, .013)), 'carp': ((.094, .036, .006), (.086, .036, .006)),
         'crucian': ((.0865, .015, .013), (.0975, .010, .014)), 'smelt': ((.089, .0225, .0125), (.0875, .0225, .0125)), 'taimen': ((.0716, .0251, .0082), (.0696, .0267, .0082)), 'eel': ((.0242, .0089, .0015), (.0242, .0089, .0015))}
-# The eye: how far the iris reaches, the pupil's share of it, and the bright and the dark colour of the iris where the scan's own is no use.
-IRIS = {'trout': (.0145, .46, None), 'minnow': (.0208, .56, None), 'char': (.0155, .54, ((.50, .42, .25), (.20, .15, .08))), 'catfish': (.0078, .46, ((.44, .37, .20), (.12, .10, .05))), 'masu': (.0220, .54, None), 'lenok': (.0170, .55, ((.46, .42, .29), (.20, .17, .11))),
-        'mandarin': (.0205, .50, ((.60, .40, .15), (.17, .075, .035))), 'carp': (.0116, .55, None), 'crucian': (.0222, .60, ((.48, .42, .25), (.22, .185, .11))), 'smelt': (.0230, .50, ((.80, .79, .72), (.44, .43, .38))), 'taimen': (.0108, .46, None), 'eel': (.0037, .42, ((.50, .42, .22), (.12, .10, .05)))}
+# The eye: how far the iris reaches, the pupil's share of it, and the bright and the dark colour of the iris (photographs: bright metal below, dusky above, a thin bright ring close round a pupil of half the width; the scans' own were dead).
+IRIS = {'trout': (.0145, .50, ((.68, .61, .37), (.13, .11, .07))), 'minnow': (.0208, .47, ((.66, .58, .34), (.21, .09, .045))), 'char': (.0155, .52, ((.62, .55, .38), (.12, .11, .08))), 'catfish': (.0078, .46, ((.50, .43, .24), (.12, .10, .05))),
+        'masu': (.0220, .47, ((.78, .64, .42), (.15, .11, .07))), 'lenok': (.0170, .50, ((.70, .63, .39), (.14, .12, .08))), 'mandarin': (.0205, .50, ((.47, .35, .20), (.13, .08, .05))), 'carp': (.0116, .50, ((.68, .57, .35), (.17, .12, .07))),
+        'crucian': (.0195, .46, ((.74, .68, .50), (.15, .12, .075))), 'smelt': (.0230, .48, ((.82, .81, .76), (.30, .29, .26))), 'taimen': (.0108, .50, ((.56, .52, .42), (.11, .10, .08))), 'eel': (.0037, .56, ((.52, .33, .16), (.13, .08, .045)))}
 # Sheets thinner than this, between here and here, are fins (the fringe round an eel's tail grows out of its skin and stays).
 THIN = {'eel': (.006, .1, .3, .010)}
 # Fins without colour, which the scan's backdrop made black.
@@ -420,7 +421,7 @@ def sealed(o):
             l = e.link_loops[0]; b.faces.new((l.link_loop_next.vert, l.vert, c), l.face)
     print('SEALED', sorted(((len(r), [round(x, 2) for x in r[0].verts[0].co]) for r in rims), reverse=True)[:12]); b.to_mesh(o.data); b.free()
 
-SCANNED = {'trout': .0158, 'char': .0208, 'lenok': .0185}  # how far the scan's own eye reached where the new one is smaller: photographs have it 13 to 17 % of the head's length
+SCANNED = {'trout': .0158, 'char': .0208, 'lenok': .0185, 'crucian': .0222}  # how far the scan's own eye reached where the new one is smaller: photographs have it 13 to 17 % of the head's length
 def eyeball(tree, side, y, z, r, rings=7, round_=28):
     """The living eye: a low dome set into the skin. Its picture has a place of its own, (0,0)-(1,1) here, the snout at the left."""
     from mathutils import Vector
@@ -555,21 +556,26 @@ def lay(low, balls, first):
     kinds = np.array([f.material_index == 1 for f in low.data.polygons], np.int32); return kinds
 
 def look(c, wet, normal, name, size):
-    """Brings the two eyes to life in their places: the iris is the photographed one, the pupil black again."""
+    """Brings the two eyes to life in their places: a bright iris, the pupil black again."""
     _, share, own = IRIS[name]; w = int(PATCH * size)
     v, u = np.mgrid[0:w, 0:w] / (w - 1) * 2 - 1; r = np.hypot(u, v); a = np.arctan2(v, u); g = np.random.default_rng(3)
     fibre = sum(np.sin(a * k + g.uniform(0, 6)) * g.uniform(.4, 1) for k in (17, 23, 31, 41, 57, 73)) / 3.2; cloud = sum(np.sin(u * g.normal(0, 5) + v * g.normal(0, 5) + g.uniform(0, 6)) for _ in range(6)) / 3
     # A fish's pupil is not quite round: it is drawn out a little towards the snout.
-    hole = np.hypot(np.where(u < 0, u * (1 - .15 * np.exp(-(v / .25) ** 2)), u), v) / share
+    hole = np.hypot(np.where(u < 0, u * (1 - .09 * np.exp(-(v / .45) ** 2)), u), v) / share
     for k in range(2):
         y, x = int((.01 + k * (PATCH + .01)) * size), int((ROOM + .003) * size); s = np.s_[y:y + w, x:x + w]; e = c[s].copy()
-        if own:
-            gold, dusk = (np.array(q, np.float32) for q in own); iris = mix(np.broadcast_to(gold, (w, w, 3)), dusk, np.clip(.45 + .5 * ramp(np.abs(v), .3, .95) + .3 * cloud + .12 * fibre, 0, 1))
-            iris = mix(iris, np.minimum(gold * 1.35, .9), np.exp(-((hole - 1.08) / .06) ** 2) * (.5 + .3 * cloud)[..., None][..., 0]); e = mix(iris, e, ramp(r, .84, .98))
-        else: grey = e.mean(-1, keepdims=True); e = np.clip(grey + (e - grey) * 1.25, 0, 1) * (1 + .07 * fibre * (r < .9))[..., None]  # dead, it had faded
-        e = e * (1 - (.22 if name in SCANNED else .45) * np.exp(-((r - .90) / (.11 if name in SCANNED else .06)) ** 2))[..., None]; e = mix(e, np.array((.006, .007, .009), np.float32), 1 - ramp(hole, .97, 1.09))
+        gold, dusk = (np.array(q, np.float32) for q in own); iris = mix(np.broadcast_to(gold, (w, w, 3)), dusk, np.clip(.92 * ramp(v + .12 * u + .16 * cloud, -.05, .62) + .22 * np.exp(-((hole - 1.45) / .16) ** 2) + .04 * fibre + .16 * cloud, 0, 1))
+        iris = mix(iris, np.minimum(gold * 1.3 + .06, .93), .92 * np.exp(-((hole - 1.11) / .05) ** 2)); e = mix(iris, e, ramp(r, .90, .99))
+        e = e * (1 - .6 * np.exp(-((r - .95) / .07) ** 2))[..., None]; e = mix(e, np.array((.006, .007, .009), np.float32), 1 - ramp(hole, .97, 1.07))
         c[s] = np.where((r < 1.02)[..., None], e, c[s]); disc = r < .97; wet[s] = np.maximum(wet[s], disc); normal[s] = np.where((r < .97)[..., None], np.array((.5, .5, 1), np.float32), normal[s])
     return c
+
+def gleam(c, silver, normal, size):
+    """The iris is half a mirror. And in each eye, above the pupil towards the snout, one small point: a mirror too, so by day it is the sky and by night the fire."""
+    w = int(PATCH * size); vv, uu = np.mgrid[0:w, 0:w] / (w - 1) * 2 - 1; spot = 1 - ramp(np.hypot((uu + .20) / 1.3, vv - .36), .045, .115); disc = np.hypot(uu, vv) < .93
+    for k in range(2):
+        y, x = int((.01 + k * (PATCH + .01)) * size), int((ROOM + .003) * size); q = np.s_[y:y + w, x:x + w]; iris = disc * np.clip(c[q].mean(-1) - .15, 0, .5) * .9
+        c[q] = mix(c[q], np.array((.95, .95, .95), np.float32), spot); silver[q] = np.maximum(silver[q], np.maximum(spot, iris)); normal[q] = mix(normal[q], np.array((.5, .80, .90), np.float32), spot)
 
 def image(name, size, colour=False):
     i = bpy.data.images.new(name, size, size, float_buffer=True, alpha=True); i.colorspace_settings.name = 'sRGB' if colour else 'Non-Color'; return i
@@ -971,7 +977,7 @@ PAINT = {'carp': paint_carp, 'crucian': paint_carp, 'eel': paint_eel, 'masu': pa
 TINT = {'carp': (.97, .94, .84), 'crucian': (.90, .92, .90), 'smelt': (.86, .88, .86), 'masu': (.93, .94, .93)}
 FADED = {'carp': .40, 'crucian': .5, 'smelt': .85}  # share of its colour a living one keeps of the scan's: dead ones brown
 # How light a living one is from belly to back, and its fins, read off photographs in shade: the scans are of dead, browned fish under a lamp.
-TONE = {'minnow': ((.88, .84, .66, .32), .40), 'carp': ((.88, .76, .54, .23), .29), 'crucian': ((.88, .74, .50, .20), .28), 'trout': (None, .30), 'taimen': (None, .29), 'smelt': ((.80, .74, .56, .15), .40), 'masu': ((.90, .84, .66, .36), .31), 'mandarin': (None, .29), 'lenok': (None, .28), 'char': (None, .29), 'catfish': (None, .27)}
+TONE = {'minnow': ((.88, .84, .66, .32), .40), 'carp': ((.88, .76, .54, .23), .29), 'crucian': ((.90, .82, .54, .20), .28), 'trout': (None, .30), 'taimen': (None, .29), 'smelt': ((.80, .74, .56, .15), .40), 'masu': ((.90, .84, .66, .36), .31), 'mandarin': (None, .29), 'lenok': (None, .28), 'char': (None, .29), 'catfish': (None, .27)}
 SPECKLED = {'trout': ((.40, .39, .35), (.46, .41, .35)), 'taimen': ((.37, .34, .29), (.43, .41, .37)), 'masu': ((.46, .45, .42), (.60, .53, .43)), 'smelt': ((.66, .66, .61), (.69, .69, .65)), 'mandarin': ((.42, .37, .25), (.47, .39, .25)), 'lenok': ((.40, .37, .32), (.52, .38, .27)), 'char': ((.34, .31, .26), (.52, .43, .32)), 'catfish': ((.21, .20, .16), (.27, .245, .235))}  # the colour of the fins above and of those below; painted with spots, on the fins as well: nothing may smooth them away
 SILVER = {'trout': .62, 'minnow': .78, 'char': .26, 'catfish': 0, 'masu': .62, 'lenok': .38, 'mandarin': .06, 'carp': .44, 'crucian': .42, 'smelt': .72, 'taimen': .34, 'eel': 0}
 
@@ -1176,8 +1182,8 @@ for name in args[2:] or FISH:
     if name in FADED: grey = c.mean(-1, keepdims=True); c = grey + (c - grey) * FADED[name]
     if name in LIPS: c = lips(c, normal, at, name, shape, used & ~sheets)
     if name in LIPS: c = even(c, at, used & ~sheets, (at[..., 2] - np.interp(at[..., 1], shape[0], shape[1])) / np.interp(at[..., 1], shape[0], shape[2] - shape[1]))
-    if name == 'crucian':  # a wild one is dull brass on the flank and olive bronze on the back: golden to the top it was a goldfish; pale all over it was white paper in the sun
-        up = (at[..., 2] - np.interp(at[..., 1], shape[0], shape[1])) / np.interp(at[..., 1], shape[0], shape[2] - shape[1]); hue = np.stack([np.interp(up, (.05, .3, .65, .95), k) for k in ((1.04, 1.10, 1.09, 1.04), (1.0, 1.0, 1.0, 1.0), (.88, .74, .64, .60))], -1).astype(np.float32); c = mix(c, c.mean(-1, keepdims=True) * hue, np.where(sheets, .6, .85 * ramp(at[..., 1], .02, .07)))
+    if name == 'crucian':  # a wild one is dull brass on the flank and olive bronze on the back: golden to the top it was a goldfish; pale all over it was white paper in the sun; only the belly and the lower flank are silver
+        up = (at[..., 2] - np.interp(at[..., 1], shape[0], shape[1])) / np.interp(at[..., 1], shape[0], shape[2] - shape[1]); hue = np.stack([np.interp(up, (.05, .3, .65, .95), k) for k in ((1.01, 1.03, 1.08, 1.04), (1.0, 1.0, 1.0, 1.0), (.96, .90, .68, .60))], -1).astype(np.float32); c = mix(c, c.mean(-1, keepdims=True) * hue, np.where(sheets, .6, .85 * ramp(at[..., 1], .02, .07)))
     if name in TINT: c = np.minimum(c, .95) * np.array(TINT[name], np.float32)
     skin = used & ~sheets
     if name == 'carp': c = np.where((ray[..., 2] < -.005)[..., None], np.array((.66, .47, .28), np.float32) * (1 + .1 * ripple(at, 150, 28))[..., None], c)  # its barbels, of the skin of the lips
@@ -1239,8 +1245,7 @@ for name in args[2:] or FISH:
     c = look(c, wet, normal, name, size); inside, dim = gullet(c, wet, size); gills(c, wet, size); silver *= 1 - wet; guanine *= 1 - wet
     if name == 'minnow': save('minnow_dress_d', np.where((sheets | (wet > 0))[..., None], c, paint_minnow(c.copy(), at, used & ~sheets, shape)[0].clip(0, .95)), 'JPEG')  # a courting male, rare
     if name == 'eel': normal = slime(normal, at, used & ~sheets)
-    w = int(PATCH * size); vv, uu = np.mgrid[0:w, 0:w] / (w - 1) * 2 - 1; spot = 1 - ramp(np.hypot((uu + .16) / 1.15, vv - .34), .085, .15)  # and in each eye, above the pupil towards the snout, one point: a mirror too, so by day it is the sky and by night the fire
-    for k in range(2): q = np.s_[int((.01 + k * (PATCH + .01)) * size):, int((ROOM + .003) * size):]; q = np.s_[q[0].start:q[0].start + w, q[1].start:q[1].start + w]; c[q] = mix(c[q], np.array((.95, .95, .95), np.float32), spot); silver[q] = np.maximum(silver[q], spot); normal[q] = mix(normal[q], np.array((.5, .80, .90), np.float32), spot)
+    gleam(c, silver, normal, size)
     if name == 'smelt':  # its thin scales come off in the hand: here they show, there the skin is bare
         there = np.clip(.8 + .5 * ripple(at, 55, 61) + .35 * ripple(at, 170, 62), .08, 1)[..., None]; skin3 = (used & ~sheets)[..., None].astype(np.float32); normal = mix(normal, blur(normal, skin3, 9), (1 - there) * skin3); c = mix(c, blur(c, skin3, 9), (1 - there) * skin3); silver = silver * (.7 + .3 * there[..., 0])
     if not RELIEF.get(name, 1):  # bare wet skin: the picture was so even that JPEG kept only flat squares of 8, and the gleam on the back broke into steps

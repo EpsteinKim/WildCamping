@@ -838,6 +838,56 @@ public static partial class HandsCheck
         (Wide, High, Columns) = (800, 600, 4);
     });
 
+    /// `Arms`: rest, walk, cast, winding, strike and fight, a fish lifted, with the lure rod: every 0.1 s from the eye. `ArmsOut`: the arms alone on grey, from before the player, a little to the right.
+    /// arms-*.csv: the shoulder, elbow and wrist of the left and the right arm each frame, in the eye's own axes (Tools/hands/arms.py).
+    static void Arms() => ArmsFilm(false);
+    static void ArmsOut() { alone = true; ArmsFilm(true); alone = false; }
+    static void ArmsFilm(bool outside) => Run(() =>
+    {
+        (Wide, High, Columns) = (480, 270, 8);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable");
+        var parts = Of<Arm[]>(hands, "arms").Select(a => new[] { "upper", "fore", "hand" }.Select(n => a.GetComponentsInChildren<Transform>(true).First(t => t.name == n)).ToArray()).ToArray();
+        void Film(string what, float seconds, Action<int> before = null)
+        {
+            var lines = new System.Text.StringBuilder();
+            for (int i = 0; i < Mathf.RoundToInt(seconds / Dt); i++)
+            {
+                before?.Invoke(i);
+                Step(Dt);
+                lines.Append($"{(i + 1) * Dt:0.0000}");
+                foreach (var p in parts) foreach (var bone in p) { var v = cam.transform.InverseTransformPoint(bone.position); lines.Append($",{v.x:0.0000},{v.y:0.0000},{v.z:0.0000}"); }
+                lines.Append('\n');
+                if (i % 6 != 5) continue;
+                if (alone) Alone();
+                if (outside) Shot(cam.transform.TransformPoint(0.75f, 0.1f, 1.45f), cam.transform.TransformPoint(0, -0.3f, 0.1f), 45); else Seen(Eyes);
+            }
+            File.WriteAllText($"{folder}/arms-{what}.csv", lines.ToString());
+            Sheet($"arms-{what}{(outside ? "-out" : "")}");
+        }
+        Take(Tackle.Lure); Step(2);
+        Film("rest", 0.8f);
+        var feet = player.GetComponent<Footsteps>();
+        float gone = 0;
+        var stood = player.transform.position;
+        void Walks(float pace)
+        {
+            gone += pace * Dt / 1.2f;
+            player.transform.position += player.transform.right * (pace * Dt);
+            Set(feet, "walked", gone % 1); Set(feet, "foot", (int)gone % 2 == 0 ? 1 : -1);
+            typeof(Footsteps).GetProperty("Pace").SetValue(feet, pace);
+        }
+        Film("walk", 1.6f, _ => Walks(2.4f));
+        Walks(0); player.transform.position = stood; Step(1.5f);
+        Film("cast", 3.2f, i => { angler.Hold = i < 54; angler.Reel = i > 150; });
+        angler.Reel = true; Step(1); Film("wind", 0.8f); angler.Reel = false;
+        Call(angler, "NewRig"); Step(1); angler.Hold = true; Step(0.8f); angler.Hold = false; Step(4);
+        Film("strike", 2.4f, i => { if (i == 18) Hooked(1.2f, 9); angler.Hold = i == 18; angler.Reel = i > 100; });
+        angler.Reel = false; Land("무지개송어", 1.2f);
+        Film("lift", 3.2f);
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+
     /// `Lift`: a trout comes up on the line and into the hands, every 0.2 s: where the arm under it comes from.
     static void Lift() => Run(() =>
     {

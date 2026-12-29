@@ -16,6 +16,13 @@ public class Making : Chore
     Gear.Step step;
     float t = -1, wide, high; // the thing's half sizes
     bool hung, done;
+    int strokes;
+    float glass; // how far below the handle the middle of the lantern's glass is, m
+    Mesh rag;
+    readonly List<(Renderer from, Renderer to)> copies = new();
+    /// For sound: a stroke, on glass or not; and it is made.
+    public event System.Action<bool> Stroked;
+    public event System.Action Ended;
 
     public override bool Busy => t >= 0;
     public override bool Fine => t >= 0;
@@ -29,7 +36,7 @@ public class Making : Chore
     public void Begin(Gear.Step what)
     {
         if (!pouch) Awake();
-        (step, t, done) = (what, 0, false);
+        (step, t, done, strokes) = (what, 0, false, -1);
         var lantern = GetComponent<Lantern>();
         thing = new GameObject("Gear in the hand").transform;
         thing.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
@@ -48,20 +55,60 @@ public class Making : Chore
         if (what.thing == Gear.Thing.Float) { look.localScale = Angler.Quill; size = new Bounds(Vector3.Scale(size.center, Angler.Quill), Vector3.Scale(size.size, Angler.Quill)); }
         (wide, high) = (size.extents.x, size.extents.y);
         // By its near edge between the fingertips, or hanging from them by its handle.
+        glass = size.max.y - glass;
         look.localRotation = Inside * turn;
         look.localPosition = Inside * (hung ? new Vector3(0, -size.max.y, 0) : -size.center + new Vector3(size.extents.x, 0, 0));
         grip = new Grip(thing, eye, 0.7f);
         onThing = HandHold.Pinch(thing, Vector3.zero, Vector3.forward, Inside * HandHold.ThumbSide(-1));
         fingers = new GameObject("Stuff in the fingers").transform;
-        var stuff = Instantiate(pouch.shapes[(int)step.needs[^1]], fingers).transform;
-        stuff.SetLocalPositionAndRotation(Vector3.zero, Inside * Quaternion.Euler(0, -90, 0));
-        stuff.localScale *= step.needs[^1] == Food.Twigs ? 0.35f : 0.8f;
+        if (hung) Rag();
+        else
+        {
+            var stuff = Instantiate(pouch.shapes[(int)step.needs[^1]], fingers).transform;
+            stuff.SetLocalPositionAndRotation(Vector3.zero, Inside * Quaternion.Euler(0, -90, 0));
+            stuff.localScale *= 0.8f;
+        }
         onStuff = HandHold.Pinch(fingers, Vector3.zero, Inside * HandHold.Ahead(1), Inside * HandHold.ThumbSide(1));
     }
 
-    /// Only what is seen of it, in its own size and upright; returns how large it is.
-    static Bounds Copy(Transform of, Transform into)
+    /// A corner of the pouch's own cloth dark with ash, pinched in the middle: its folds hang from the fingertips towards the glass.
+    void Rag()
     {
+        const int n = 26;
+        const float half = 0.05f;
+        if (!rag)
+        {
+            var (at, uv, sides) = (new Vector3[2 * n * n], new Vector2[2 * n * n], new List<int>());
+            for (int i = 0; i < n * n; i++)
+            {
+                Vector2 p = new Vector2(i % n, i / n) * 2 / (n - 1) - Vector2.one;
+                float r = p.magnitude * half, a = Mathf.Atan2(p.y, p.x), far = Mathf.SmoothStep(0, 1, r / half);
+                // As far along the cloth as it was flat: what goes out in a fold does not hang down.
+                float wide = Mathf.Clamp(0.42f + far * (0.2f * Mathf.Sin(5 * a + 0.7f) + 0.1f * Mathf.Sin(9 * a + 2 + 30 * r)), 0.05f, 0.95f), turn = a + 0.25f * far * Mathf.Sin(3 * a + 1);
+                at[i] = at[i + n * n] = new Vector3(Mathf.Cos(turn) * wide * r, -Mathf.Sqrt(1 - wide * wide) * r, Mathf.Sin(turn) * wide * r);
+                uv[i] = uv[i + n * n] = p * 0.12f;
+                if (i % n == n - 1 || i / n == n - 1) continue;
+                foreach (int k in new[] { 0, n, 1, 1, n, n + 1 }) sides.Add(i + k);
+                foreach (int k in new[] { 0, 1, n, 1, n + 1, n }) sides.Add(i + k + n * n);
+            }
+            rag = new Mesh { name = "Ashen cloth", vertices = at, uv = uv };
+            rag.SetTriangles(sides, 0);
+            rag.RecalculateNormals();
+            rag.RecalculateTangents();
+        }
+        var look = new GameObject("Rag").transform;
+        look.SetParent(fingers, false);
+        look.localRotation = Inside * Quaternion.FromToRotation(Vector3.down, new Vector3(-0.75f, -0.6f, 0.3f));
+        look.gameObject.AddComponent<MeshFilter>().sharedMesh = rag;
+        if (!ashen) { ashen = new Material(pouch.cloth.GetComponentInChildren<Renderer>(true).sharedMaterial); ashen.SetColor("_BaseColor", new Color(0.33f, 0.31f, 0.3f)); }
+        look.gameObject.AddComponent<MeshRenderer>().sharedMaterial = ashen;
+    }
+    Material ashen;
+
+    /// Only what is seen of it, in its own size and upright; returns how large it is.
+    Bounds Copy(Transform of, Transform into)
+    {
+        copies.Clear();
         var all = new Bounds();
         bool any = false;
         var back = Matrix4x4.TRS(of.position, of.rotation, Vector3.one).inverse;
@@ -80,7 +127,11 @@ public class Making : Chore
             go.transform.localRotation = at.rotation;
             go.transform.localScale = at.lossyScale;
             go.AddComponent<MeshFilter>().sharedMesh = from.sharedMesh;
-            go.AddComponent<MeshRenderer>().sharedMaterials = r.sharedMaterials;
+            var drawn = go.AddComponent<MeshRenderer>();
+            drawn.sharedMaterials = r.sharedMaterials;
+            copies.Add((r, drawn));
+            for (int i = 0; i < from.sharedMesh.subMeshCount && i < r.sharedMaterials.Length; i++)
+                if (r.sharedMaterials[i] && r.sharedMaterials[i].name == "lantern glass") glass = at.MultiplyPoint3x4(from.sharedMesh.GetSubMesh(i).bounds.center).y;
             foreach (var corner in new[] { from.sharedMesh.bounds.min, from.sharedMesh.bounds.max })
             {
                 var p = at.MultiplyPoint3x4(corner);
@@ -97,14 +148,16 @@ public class Making : Chore
         if (press.pouch) { End(); return; }
         // Turned a little after each stroke, so that it is rubbed all round.
         grip.Hold(dt, hung ? new Vector3(-0.06f, 0.15f, 0.48f) : new Vector3(-0.05f, -0.035f, 0.36f), Upright);
-        if (t >= Long && !done) { done = true; Gear.Made(step.thing); Hint.Say(step.done); }
+        if (t >= Long && !done) { done = true; Gear.Made(step.thing); foreach (var (from, to) in copies) (to.GetComponent<MeshFilter>().sharedMesh, to.sharedMaterials) = (from.GetComponent<MeshFilter>().sharedMesh, from.sharedMaterials); Hint.Say(step.done); Ended?.Invoke(); }
         int n = (int)(Mathf.Min(t, Long - 0.01f) / Stroke);
+        if (!done && n != strokes) { strokes = n; Stroked?.Invoke(hung); }
         float f = Mathf.Min(t, Long - 0.01f) / Stroke - n, down = Ease(0.1f, 0.6f, f), off = Mathf.Sin(Mathf.PI * Ease(0.6f, 1, f)); // down along it, then back up clear of it
-        var view = Quaternion.Euler(0, eye.eulerAngles.y, 0);
-        var middle = thing.position + (hung ? Vector3.down * (1.35f * high) : eye.right * wide);
-        float side = 0.35f * Mathf.Sin(n * 2.4f), reach = Mathf.Max(0.004f, wide * (hung ? 0.8f : 1));
-        float along = Mathf.Lerp(1, -1, f < 0.6f ? down : 1 - Ease(0.6f, 1, f)) * Mathf.Max(0.008f, Mathf.Min(high * 0.6f, 0.035f));
-        fingers.SetPositionAndRotation(middle + view * new Vector3(reach + 0.008f + 0.02f * off, along, -0.3f * reach + side * 0.01f), thing.rotation);
+        var view = thing.rotation * Inside; // it is held square to the eye, however far down one looks
+        var middle = thing.position + (hung ? view * Vector3.down * glass : eye.right * wide);
+        float side = 0.35f * Mathf.Sin(n * 2.4f), reach = Mathf.Max(0.004f, wide);
+        float along = Mathf.Lerp(1, -1, f < 0.6f ? down : 1 - Ease(0.6f, 1, f)) * Mathf.Max(0.008f, hung ? 0.02f : Mathf.Min(high * 0.6f, 0.035f));
+        // Over the front of the glass, clear of the side tubes; or along the near side of the spool.
+        fingers.SetPositionAndRotation(middle + view * (hung ? new Vector3(0.04f + 0.02f * side, along + 0.025f, -0.06f - 0.02f * off) : new Vector3(reach + 0.008f + 0.02f * off, along, -0.3f * reach + side * 0.01f)), thing.rotation);
         camper.Held[0] = onThing;
         fingers.gameObject.SetActive(!done);
         if (!done) camper.Held[1] = onStuff;

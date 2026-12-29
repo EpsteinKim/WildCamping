@@ -811,6 +811,32 @@ public static partial class WalkCheck
         Gear.Restore(null); Close();
     }
 
+    /// Opened, chosen and begun from the pouch: the line, then the lantern. Tools/unity.sh WalkCheck.FromPouch "WALKED".
+    public static void FromPouch()
+    {
+        Begin(9); Known(); Keep("rod", "slept", "bait");
+        var pouch = player.GetComponent<Pouch>(); Call(pouch, "Awake");
+        var making = player.GetComponent<Making>(); Call(making, "Awake");
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        making.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake");
+        int rubs = 0; making.Stroked += _ => rubs++;
+        Angler.Catches.Add(new Catch { kind = "무지개송어", kg = 0.6f, hours = 1, where = "동쪽 물가", reach = Beats.Shore, by = "bait:6" });
+        var fire = camper.fire.transform.position;
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(1);
+        foreach (var (name, thing) in new[] { ("line", Gear.Thing.Line), ("lantern", Gear.Thing.Lantern) })
+        {
+            foreach (var f in Gear.Next(thing).Value.needs) pouch.Put(f);
+            camper.Tick(Dt, false, false, 0, false, true); Play(1); // Tab, handed on as LateUpdate does
+            Debug.Log($"WALK {name}: open {pouch.Open}, offer {pouch.Offer(null)}");
+            // The press itself is only seen in play mode (InputPlay, grease and grease-pad): here what F does is called.
+            typeof(Pouch).GetMethod("Make", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(pouch, new object[] { typeof(Pouch).GetProperty("Makes", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(pouch) });
+            Debug.Log($"WALK {name}: making {making.Busy}, left in the pouch {pouch.Count(Food.Scrap) + pouch.Count(Food.Twigs)}");
+            Play(3.8f); Shot(name + "-rubbing"); Play(7.2f); Shot(name + "-done"); Play(2);
+            Debug.Log($"WALK {name}: level {Gear.Level(thing)}, busy {making.Busy}, strokes {rubs}");
+        }
+        Gear.Restore(null); Close();
+    }
+
     /// What is said with the lure at the brook while nothing has taken it, and the moment one has. Tools/unity.sh WalkCheck.LureWords "WALKED".
     public static void LureWords()
     {

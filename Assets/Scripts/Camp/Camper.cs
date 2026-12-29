@@ -159,6 +159,9 @@ public class Camper : MonoBehaviour
 
     Chore Busy { get { foreach (var c in chores) if (c.Busy) return c; return null; } }
 
+    /// Fine work before the eyes: nothing behind it is to be pointed out.
+    public bool AtWork { get { foreach (var c in chores) if (c.Fine) return true; return false; } }
+
     void LateUpdate()
     {
         if (Time.timeScale == 0) return;

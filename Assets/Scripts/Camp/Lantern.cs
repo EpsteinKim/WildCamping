@@ -51,7 +51,7 @@ public class Lantern : Chore
         top = lantern.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.max.y;
         star = Star(flame.gameObject);
         foreach (var r in lantern.GetComponentsInChildren<Renderer>(true))
-            r.sharedMaterials = Array.ConvertAll(r.sharedMaterials, m => m && m.name == "glass" ? glass ??= new Material(m) { name = "lantern glass" } : m);
+            r.sharedMaterials = Array.ConvertAll(r.sharedMaterials, m => m && m.name.EndsWith("glass") ? glass ??= new Material(m) { name = "lantern glass" } : m);
         Gear.Changed += Rubbed;
         Rubbed();
         onHandle = new HandHold(lantern, new Vector3(0, top - 0.004f, 0), Vector3.right, new Vector3(0, 1, -0.3f), 0.004f);

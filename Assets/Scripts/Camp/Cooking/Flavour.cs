@@ -24,7 +24,7 @@ public static class Flavour
         ["빙어"] = new("빙어는 통째로 먹는다. 오이 냄새가 나고 고소하다", oily: 0.3f),
         ["쏘가리"] = new("쏘가리는 살이 희고 달다. 결대로 쫀득하게 떨어진다"),
         ["산천어"] = new("산천어는 살이 곱고 담백하다. 계곡물 맛이 난다", oily: 0.4f),
-        ["은곤들매기"] = new("은곤들매기는 기름이 맑고 살이 곱다. 찬 호수 맛이다", oily: 0.6f),
+        ["은곤들매기"] = new("은곤들매기는 기름이 맑고 살이 곱다. 깊고 찬 물 맛이다", oily: 0.6f),
     };
 
     public static Of For(string kind) => kind != null && table.TryGetValue(kind, out var f) ? f : default;

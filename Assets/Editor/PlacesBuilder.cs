@@ -890,7 +890,7 @@ public static class PlacesBuilder
             if (name == "brook" && !Land.Small) Top(950, -70);
             if (name == "cliff") way.RemoveAll(p => (p - camp).magnitude < 11); // or it runs through the fire's crane and under the tarp
             ways[name] = way;
-            if (Land.Small && name == "brook") Bench(way, new Vector2(1040, -14), new Vector2(985, -45));
+            if (Land.Small && name == "brook") Bench(way, new Vector2(1038, -2.5f), new Vector2(1002, 24)); // along the path, not across it, with the cairn four metres off
             if (Land.Small && name == "bay") Bench(way, new Vector2(1034, 100), new Vector2(975, 150));
             if (name != "boat") Lay(name, way, dirt, laid, bare, cairns);
             for (int i = 0; i < line.Count; i++)

@@ -10,7 +10,10 @@ First-person calm fishing game, Unity 6 HDRP, macOS. Read in this order: HANDOFF
 - Judge by pictures and strips from the player's eye, not by passed tests: all tests were green when the user found the rod, the hands and the night wrong. Say plainly what still looks odd.
 - Decide by yourself, tell the user in a line, go on. No choice dialogs, no lists of questions.
 - Everything the user reads is Korean. Never write U+00B7.
-- Never type `rm` or `find -delete`: move old things to Builds/old or Logs/old, or write to a new folder.
+- Never type `rm` or `find -delete`. What is no longer needed goes to the Trash with `/usr/bin/trash <full path>`, on your own and without asking (user, 2026-12-29): the project had grown to 280 GB.
+  - Goes as soon as it is replaced: test builds (`*.app`, `*_BackUpThisFolder*`), copies of `Library` or `Assets`, benchmark runs, raw frames and bmp once the strip or sheet is made.
+  - Stays: Builds/Play, the one older play build in Builds/old, WildCamping.app and Before.app in the build folder, Builds/old/user-save-backup-1221, everything in the player's save folder, sources, anything not committed that no script makes again, originals a handoff file names, the pictures of the last report.
+  - Look inside first; only what this project made; unsure means it stays. The main session looks at the sizes once a day (`du -sh` of Builds, Logs and the worktrees) and says in a line what went. The user empties the Trash.
 - Windows open hidden in the background; Unity only through Tools/unity.sh, Blender only in background mode via Tools/make_*.py.
 - Until the user says otherwise (2026-12-23): time goes into new code, better assets and realism, not into testing. Unity runs are for making a thing and seeing it; compile.py and a short test of your own new logic are enough. No TestRun.All, no repeated checks, no measuring series, no test tools for their own sake. The merged build and its tests wait for the user's word. Check usage with Tools/usage.sh before new work.
 - Realism must fit the frame (user, 2026-12-23): average 60 fps at 1440p on this Mac (M5 Pro), and the GPU is nearly full in the forest. Think of the cost while making, not afterwards:

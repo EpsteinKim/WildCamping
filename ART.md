@@ -385,3 +385,5 @@ What did not:
 ## Dried fish: what makes it read as dried (2026-12-29)
 - A warm tint alone reads as a colour filter (judge: fail). In the Blender preview these did more: folds along the body, the red gone, amber in patches with some silver left, the walls of the belly fallen in.
 - The fish lie at different angles in their pictures: lay folds by the place on the body (make_dryfish.py, folds), never by the picture's own axes.
+- What the twine must be: turns sized to the stem as it is by now (DryFish.Shrunk gives it), tied under the pole and not across the fin. Hard-edged patches of colour read as camouflage: keep them weak.
+- Points added to a LineRenderer by a larger positionCount are empty until set again.

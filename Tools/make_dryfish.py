@@ -13,13 +13,13 @@ def small(name):
 v, u = (np.mgrid[0:N, 0:N] + .5) / N
 eyes = ease(.925, .94, u) * ease(.165, .15, v)
 rng = np.random.default_rng(12); m = lambda *r: noise(rng, (N, N), *r)
-long = m(26, 2.2) + .6 * m(40, 1.2) + .5 * m(9, 3); patch = m(30, 22) + .5 * m(9, 7)
+long = 2.4 * m(34, 4.5) + m(26, 2.2) + .4 * m(9, 3); patch = ease(-.6, 2.2, m(11, 5) + .5 * m(4, 2) + .3 * m(1, 1))
 def leather(c, fin):
     """Shades drawn together, colours towards amber: what was white is parchment, what was dark stays dark."""
     L = (c @ np.array((.3, .55, .15))); t = np.clip(L, 0, 1) ** 1.15; t = .2 + .75 * t if fin else t
-    amber = np.stack([np.interp(t, (0, .25, .6, 1), k) for k in ((.07, .25, .54, .70), (.062, .22, .48, .63), (.052, .165, .37, .50))], -1)
-    c = mix(amber * ((1.3, 1.2, .8) if fin else (1., 1, 1)), c * .82, np.full(L.shape, .3 if fin else .45))
-    if not fin: c = c * (1 + .08 * patch)[..., None] * np.stack([1 + .03 * patch, 1 - .0 * patch, 1 - .07 * patch], -1); c = mix(c, c * .3 + .03, eyes)
+    amber = np.stack([np.interp(t, (0, .25, .6, 1), k) for k in ((.06, .24, .50, .62), (.053, .215, .455, .56), (.046, .17, .355, .44))], -1)
+    c = mix(amber * ((1.3, 1.2, .8) if fin else (1., 1, 1)), c * ((.82, .82, .82) if fin else (.84, .79, .68)), np.full(L.shape, .3 if fin else .45))
+    if not fin: c = mix(c, c * (.72, .6, .46), patch * .75); c = mix(c, c * .3 + .03, eyes)
     return np.clip(c, 0, 1)
 def body(name):
     """The second model, one long: places (across, up, along from the snout), and its triangles with their places in the picture."""
@@ -38,7 +38,7 @@ def folds(at, triangles):
         on = (g >= -.01) & (h >= -.01) & (g + h <= 1.01); place[Y[on], X[on]] = (1 - g - h)[on][:, None] * at[k[0]] + g[on][:, None] * at[k[1]] + h[on][:, None] * at[k[2]]; there[Y[on], X[on]] = True
     x, y, s = place[..., 0], place[..., 1], place[..., 2]; r, c = s * N, y * N * 1.1 + np.where(x > 0, 190, 0); i, j = np.floor(r).astype(int), np.floor(c).astype(int); r, c = r - i, c - j; L = lambda a, b: long[a % N, b % N]
     h = (L(i, j) * (1 - r) + L(i + 1, j) * r) * (1 - c) + (L(i, j + 1) * (1 - r) + L(i + 1, j + 1) * r) * c
-    h = h * ease(.08, .22, s) * ease(.99, .85, s) * np.where(y < 0, 1.15, .8) * .13; inside = there.copy()
+    h = h * ease(.08, .22, s) * ease(.99, .85, s) * np.where(y < 0, 1.15, .8) * .17; inside = there.copy()
     for ax in (0, 1):
         for d in (1, -1): inside &= np.roll(there, d, ax)
     return mix(np.broadcast_to((.5, .5, 1), (N, N, 3)), bumps(h, (.5, .5)), inside * 1.)
@@ -55,9 +55,9 @@ if 'look' in args:
     def shrunk(p, R, dry=1):   # DryFish.Shrunk
         x, y0, s = p[:, 0].copy(), p[:, 1].copy(), np.clip(p[:, 2], 0, 1); cut = np.minimum(s * 20, 19.99); k = cut.astype(int); q = cut - k; of = lambda w: R[k, w] * (1 - q) + R[k + 1, w] * q
         y = y0 - of(0); below = -y / np.maximum(of(9), .01); above = y / np.maximum(of(1), .01)
-        belly = E(.09, .24, s) * (1 - E(.6, .78, s)); body = E(.05, .2, s) * (1 - E(.86, .98, s)); knot = np.exp(-(s - .8) ** 2 / .0016)
-        x *= 1 - dry * (.36 * belly * E(.05, .65, below) + .2 * body * E(0, .45, above) * (1 - E(.6, 1, above)) + .22 * body + .18 * knot)
-        y0 -= y * (np.where(y < 0, .27 * belly + .10 * body, .09 * body) + .13 * knot) * dry
+        belly = E(.09, .24, s) * (1 - E(.6, .78, s)); body = E(.05, .2, s) * (1 - E(.86, .98, s)); throat = E(.02, .08, s) * (1 - E(.16, .3, s)); stem = 14 + np.argmin(R[14:18, 1] + R[14:18, 9]); knot = np.exp(-((s - stem / 20) / .03) ** 2)
+        x *= 1 - dry * (np.maximum(.42 * belly, .35 * throat) * E(0, .75, below) + .16 * body * E(0, .45, above) * (1 - E(.6, 1, above)) + .34 * body + .18 * knot)
+        y0 -= y * (np.where(y < 0, np.maximum(.42 * belly, .34 * throat) + .08 * body, .09 * body) + .16 * knot) * dry
         x += np.maximum(np.maximum(E(1.1, 1.7, below), E(1.1, 1.7, above)), E(.93, 1, s)) * dry * .009 * np.sin(s * 41 + y * 30); return x, y0
     for n, name in enumerate(('masu', 'trout', 'crucian', 'char')):
         if name not in NAMES: print('no', name); continue
@@ -74,4 +74,4 @@ if 'look' in args:
                 elif d:
                     t = T.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(f'{art}/dry_{name}_n.jpg'); t.image.colorspace_settings.name = 'Non-Color'; w = T.nodes.new('ShaderNodeNormalMap'); T.links.new(t.outputs[0], w.inputs['Color']); T.links.new(w.outputs[0], b.inputs['Normal'])
         for o in new: bpy.data.objects.remove(o)
-    shoot(f'{folder}/dry_0.jpg', (-.02, -2.2, .85), (-.02, 0, .75), 30); shoot(f'{folder}/dry_1.jpg', (1.3, -2.2, .85), (1.3, 0, .75), 30); shoot(f'{folder}/dry_2.jpg', (-.9, -1.4, .8), (-.1, 0, .75), 32)
+    shoot(f'{folder}/dry_0.jpg', (-.02, -2.2, .85), (-.02, 0, .75), 30); shoot(f'{folder}/dry_1.jpg', (1.3, -2.2, .85), (1.3, 0, .75), 30); shoot(f'{folder}/dry_2.jpg', (-.75, -1.2, .8), (-.03, 0, .75), 26)

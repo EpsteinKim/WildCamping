@@ -1175,6 +1175,38 @@ public static partial class HandsCheck
         }
         Sheet("round");
     });
+    /// `RodsFloat`, `RodsLure`, `RodsFly`: waiting, winding (stripping) with nothing on, winding a fish, the eye every 0.1 s, a row each. LOW lines: how high in the view knob and knuckles are at their lowest, 0 the lower edge, 1 the upper.
+    static void RodsFloat() => RodsFilm(Tackle.Float);
+    static void RodsLure() => RodsFilm(Tackle.Lure);
+    static void RodsFly() => RodsFilm(Tackle.Fly);
+    static void RodsFilm(Tackle way) => Run(() =>
+    {
+        (Wide, High, Columns) = (512, 288, 10);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable");
+        var arm = Of<Arm[]>(hands, "arms")[0].GetComponentsInChildren<Transform>(true); Transform At(string n) => arm.First(t => t.name == n);
+        void Film(string what, int frames = 10)
+        {
+            float knob = 9, back = 9, wrist = 0;
+            for (int i = 0; i < frames * 3; i++)
+            {
+                Step(0.1f / 3);
+                cam.fieldOfView = Eyes;
+                knob = Mathf.Min(knob, cam.WorldToViewportPoint(angler.Knob.position).y); back = Mathf.Min(back, cam.WorldToViewportPoint(At("index_1").position).y);
+                wrist = Mathf.Max(wrist, Vector3.Angle(At("hand").position - At("fore").position, cam.transform.rotation * Of<HandPose>(hands, "now").Rotation * Vector3.forward));
+                if (i % 3 == 2) Seen(Eyes);
+            }
+            Debug.Log($"LOW {way} {what}: knob {knob:0.00}, knuckle {back:0.00}, wrist at most {wrist:0}");
+        }
+        Take(way); Step(2);
+        if (way == Tackle.Fly) { angler.Hold = true; for (float t = 0; t < 3.5f && !Of<FlyLine>(angler, "cast").Ripe; t += Dt) Step(Dt); angler.Hold = false; Step(5); }
+        else { angler.Hold = true; Step(0.8f); angler.Hold = false; Step(4); }
+        Film("waiting");
+        angler.Reel = true; Film("begins"); Film("winding"); angler.Reel = false; Step(1);
+        Hooked(1.2f, 9); Step(1); Film("held");
+        angler.Reel = true; Step(0.6f); Film("fish"); angler.Reel = false;
+        Sheet($"rods-{way}".ToLower());
+    });
     /// `Eases`: a fish on the lure rod, wound, only held, the rod raised, wound again; the left hand every 0.2 s from the eye.
     static void Eases() => Run(() =>
     {

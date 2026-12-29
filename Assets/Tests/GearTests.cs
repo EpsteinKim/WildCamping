@@ -3,6 +3,25 @@ using NUnit.Framework;
 
 public class GearTests
 {
+    /// Nothing caught, only the brown fly; a fish in a hatch shows that insect and no other, a night fish on a fly the moth. What a hatch asks for is as it was: neither new fly passes for one.
+    [Test]
+    public void AFishShowsWhichFlyToTie()
+    {
+        Assert.That(FlyBox.Known(new()), Is.EqualTo(new[] { Hatches.Patterns[0] }));
+        foreach (var (on, name) in new[] { (Insect.Midge, "깔따구 파리"), (Insect.Mayfly, "하루살이 파리") })
+        {
+            double clock = 19;
+            while (Hatches.Now(clock, Weather.At(clock).Rain) != on) clock += 24;
+            var known = FlyBox.Known(new() { new Catch { kind = "붕어", hours = clock, released = true, by = "float" } });
+            Assert.That(known.ConvertAll(d => FlyBox.Name(d)), Is.EqualTo(new[] { null, name }));
+            Assert.That(Hatches.Matches(known[1], on), Is.True, name);
+        }
+        var moth = FlyBox.Known(new() { new Catch { kind = "붕어", hours = 22.5, by = "fly:0" } })[1];
+        Assert.That(Hatches.Name(moth), Is.EqualTo("손수 맨 나방 파리"));
+        Assert.That(Hatches.Matches(moth, Insect.None) && !Hatches.Matches(moth, Insect.Midge) && !Hatches.Matches(moth, Insect.Mayfly), Is.True, "as the brown fly");
+        Assert.That(Hatches.Name(new Dressing(0, 1.3f)), Is.EqualTo("손수 맨 검은 큰 파리"), "an old one keeps its name");
+    }
+
     [TearDown] public void Clean() => Gear.Restore(null);
 
     /// The first fish and a strip of it: the line can be greased, once; the next step asks for more. All steps made, nothing is left, and a kept journey finds them again.

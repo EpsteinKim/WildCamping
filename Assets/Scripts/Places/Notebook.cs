@@ -13,10 +13,12 @@ public class Notebook : MonoBehaviour
     static readonly float[] Long = { 560, 800, 600, 740, 520, 800, 480, 660, 600, 740, 640, 820, 800, 860 }; // of the drawings; small fish are drawn small
     /// How many stand on each page. The two that are the only ones of their kind have a page each.
     static readonly int[] Share = { 2, 2, 2, 2, 2, 2, 1, 1 };
-    public const int Spreads = 8, MapAt = 1, PlacesAt = 2, GearAt = 3; // the days, the map, the places, what can be made, the fish
+    public const int Spreads = 9, MapAt = 1, PlacesAt = 2, GearAt = 3, FliesAt = 4; // the days, the map, the places, what can be made, the box of flies, the fish
 
     /// In the order of Kinds.
     public Texture2D[] drawings, outlines;
+    /// The same of the flies, in the order of FlyBox.All.
+    public Texture2D[] flies, fliesOutlined;
     public Material leaf, cover;
 
     const float Tall = 0.262f, Page = Tall * LastPage.Wide / LastPage.High, Edge = 0.006f;
@@ -191,7 +193,7 @@ public class Notebook : MonoBehaviour
         foreach (var line in LastPage.Lines(Widow(text), 56, Broad)) { paper.Write(sheets[i / 4], Side, y, Broad, line, 56); y += 60; }
     }
 
-    /// What the hands can make at the fire: on the left the gear, on the right the flies.
+    /// What the hands can make at the fire.
     void DrawGear(UnityEngine.UIElements.VisualElement[] sheets)
     {
         var paper = GetComponent<LastPage>();
@@ -199,9 +201,25 @@ public class Notebook : MonoBehaviour
         int Have(Food f) => pouch ? pouch.Count(f) : 0;
         var names = new[] { "줄", "릴", "등불", "찌", "노", "주머니" };
         for (int i = 0; i < names.Length; i++) Entry(paper, sheets, i, names[i], Gear.Line((Gear.Thing)i, Have, Angler.Catches));
-        Food[] fly = { Food.Feather, Food.Hair };
-        Entry(paper, sheets, 6, "플라이", Gear.Says("날벌레를 닮게 매기", fly, Have));
-        Entry(paper, sheets, 7, "날도래 님프", Openings.Open(Openings.Larva, Angler.Catches) ? Gear.Says("돌 밑의 애벌레를 닮게 매기", fly, Have) : "개울 물고기는 무엇을 먹고 살까. 챙겨 보면 안다.");
+    }
+
+    /// The box of flies, two to a page: each insect with where and when it is about, and under it the fly that is like it, once a fish has shown it; until then an empty outline.
+    void DrawFlies(UnityEngine.UIElements.VisualElement[] sheets)
+    {
+        var paper = GetComponent<LastPage>();
+        var pouch = GetComponent<Pouch>();
+        Food[] needs = { Food.Feather, Food.Hair };
+        for (int i = 0; i < FlyBox.All.Length; i++)
+        {
+            var (fly, page) = (FlyBox.All[i], sheets[i / 2]);
+            bool known = Openings.Open(fly.key, Angler.Catches);
+            float y = 60 + i % 2 * 690;
+            if (flies != null && i < flies.Length) LastPage.Box(page, i % 2 == 0 ? 130 : 270, y, 680, 340).style.backgroundImage = known ? flies[i] : fliesOutlined[i];
+            y += 350;
+            if (known) { paper.Write(page, Side, y, Broad, fly.name, 68); y += 86; }
+            string words = known ? Gear.Says(fly.does, needs, f => pouch ? pouch.Count(f) : 0) : fly.flies + ".";
+            foreach (var line in LastPage.Lines(Widow(words), 56, Broad)) { paper.Write(page, Side, y, Broad, line, 56); y += 60; }
+        }
     }
 
     void Draw(UnityEngine.UIElements.VisualElement root, int at)
@@ -211,7 +229,8 @@ public class Notebook : MonoBehaviour
         if (at == 0) { DrawDays(sheets[0], sheets[1]); return; }
         if (at == PlacesAt) { DrawPlaces(sheets); return; }
         if (at == GearAt) { DrawGear(sheets); return; }
-        at -= GearAt + 1;
+        if (at == FliesAt) { DrawFlies(sheets); return; }
+        at -= FliesAt + 1;
         for (int side = 0; side < 2; side++)
         {
             int many = Share[at * 2 + side], first = Share.Take(at * 2 + side).Sum();

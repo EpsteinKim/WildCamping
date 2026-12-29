@@ -1,7 +1,8 @@
-"""Blender: pencil and wash drawings of the game's fish for the notebook, and an empty outline of each.
+"""Blender: pencil and wash drawings of the game's fish, and of the flies tied for them (Assets/Art/Tackle/tackle.fbx), for the notebook, and an empty outline of each.
 blender --factory-startup -b -P Tools/make_notebook.py -- Assets/Art/Fish [name ...]"""
 import bpy, sys, os, math
 import numpy as np
+from mathutils import Matrix, Vector
 
 art = os.path.abspath(sys.argv[sys.argv.index('--') + 1])
 W, H = 1280, 640
@@ -9,7 +10,8 @@ PAPER = np.array([.86, .82, .73])
 # file, model, strength of the wash, tint, scars
 DRAWINGS = [('minnow', 'minnow', .75, (1, 1, 1), 0), ('trout', 'trout', .8, (1, 1, 1), 0), ('char', 'char', .8, (1, 1, 1), 0), ('old_char', 'char', 1, (.82, .8, .84), 5), ('catfish', 'catfish', .9, (1, 1, 1), 0),
             ('masu', 'masu', .8, (1, 1, 1), 0), ('lenok', 'lenok', .85, (1, 1, 1), 0), ('mandarin', 'mandarin', .9, (1, 1, 1), 0), ('carp', 'carp', .85, (1, 1, 1), 0), ('crucian', 'crucian', .85, (1, 1, 1), 0), ('smelt', 'smelt', .7, (1, 1, 1), 0), ('taimen', 'taimen', .9, (1, 1, 1), 0),
-            ('eel', 'eel', .9, (1, 1, 1), 0)]
+            ('eel', 'eel', .9, (1, 1, 1), 0),
+            ('fly_small', 'fly:.06,.06,.07', .8, (1, 1, 1), 0), ('fly_large', 'fly:.86,.82,.62', .7, (1, 1, 1), 0), ('larva', 'fly:.42,.4,.2', .8, (1, 1, 1), 0), ('fly_moth', 'fly:.84,.79,.64', .55, (1, 1, 1), 0)]
 only = sys.argv[sys.argv.index('--') + 2:]
 scene = bpy.context.scene
 
@@ -24,25 +26,35 @@ def soft(rng, r):
 def moved(a, dx, dy):
     y, x = np.mgrid[0:H, 0:W]; return a[np.clip(y + dy, 0, H - 1).astype(int), np.clip(x + dx, 0, W - 1).astype(int)]
 
-def render(model):
+FLY = {'steel': (.2, .17, .12), 'rib': (.1, .08, .05), 'wing': (.9, .9, .88)}
+
+def render(model, name):
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
-    bpy.ops.import_scene.fbx(filepath=f'{art}/{model}.fbx')
+    fly = model.startswith('fly:')
+    bpy.ops.import_scene.fbx(filepath=f'{art}/../Tackle/tackle.fbx' if fly else f'{art}/{model}.fbx')
     parts = [o for o in bpy.data.objects if o.type == 'MESH']
-    fish = next(o for o in parts if o.name.endswith('LOD0'))
+    fish = next(o for o in parts if o.name == name or not fly and o.name.endswith('LOD0'))
     for o in parts: o.hide_render = o != fish
     if model == 'eel':  # straight it is only a line: drawn winding, as it goes
         ys = [v.co.y for v in fish.data.vertices]; low_y, long = min(ys), max(ys) - min(ys)
         for v in fish.data.vertices: u = (v.co.y - low_y) / long; v.co.z = v.co.z * math.sqrt(max(0, 1 - max(0, (u - .88) / .12) ** 2)) + long * .055 * math.sin(u * 2 * math.pi * 1.25) * min(1, u * 3)
-    m = bpy.data.materials.new('look'); m.use_nodes = True; t = m.node_tree
-    i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(f'{art}/{model}_d.jpg')
-    b = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED'); t.links.new(i.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .9
-    fish.data.materials.clear(); fish.data.materials.append(m)
-    for p in fish.data.polygons: p.material_index = 0
+    if fly:
+        for slot in fish.material_slots:
+            kind = slot.material.name.split('.')[0]; m = bpy.data.materials.new(kind); m.use_nodes = True; b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); b.inputs['Roughness'].default_value = .9
+            b.inputs['Base Color'].default_value = (*(FLY[kind] if kind in FLY else map(float, model[4:].split(','))), 1); slot.material = m
+    else:
+        m = bpy.data.materials.new('look'); m.use_nodes = True; t = m.node_tree
+        i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(f'{art}/{model}_d.jpg')
+        b = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED'); t.links.new(i.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .9
+        fish.data.materials.clear(); fish.data.materials.append(m)
+        for p in fish.data.polygons: p.material_index = 0
     box = [fish.matrix_world @ v.co for v in fish.data.vertices]
     low, high = [[f(p[k] for p in box) for k in range(3)] for f in (min, max)]
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); scene.collection.objects.link(cam); scene.camera = cam
-    cam.data.type = 'ORTHO'; cam.data.ortho_scale = (high[1] - low[1]) * 1.1
+    cam.data.type = 'ORTHO'; cam.data.ortho_scale = max((high[1] - low[1]) * 1.1, (high[2] - low[2]) * 2.2)
     cam.location = (high[0] + 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2); cam.rotation_euler = (math.pi / 2, 0, math.pi / 2)
+    if fly:  # turned a little towards the eye, or the hackle is a line seen from its edge
+        way = Matrix.Rotation(math.radians(-28), 4, 'Z') @ Vector((1, 0, .18)).normalized(); cam.location = Vector([(low[k] + high[k]) / 2 for k in range(3)]) + way * 2; cam.rotation_euler = way.to_track_quat('Z', 'Y').to_euler()
     sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); scene.collection.objects.link(sun); sun.data.energy = 2.2; sun.rotation_euler = (.5, .9, 0)
     scene.world = bpy.data.worlds.new('w'); scene.world.use_nodes = True; scene.world.node_tree.nodes['Background'].inputs[0].default_value = (1, 1, 1, 1); scene.world.node_tree.nodes['Background'].inputs[1].default_value = .7
     r = scene.render; r.engine = 'CYCLES'; scene.cycles.samples = 48; r.film_transparent = True; (r.resolution_x, r.resolution_y) = (W, H); r.resolution_percentage = 100
@@ -66,7 +78,7 @@ def line(mask, rng, gaps):
 for k, (name, model, wash, tint, scars) in enumerate(DRAWINGS):
     if only and name not in only: continue
     rng = np.random.default_rng(40 + k)
-    colour, mask = render(model); colour = colour / np.maximum(mask, 1e-3)[..., None] * (mask > .02)[..., None]
+    colour, mask = render(model, name); colour = colour / np.maximum(mask, 1e-3)[..., None] * (mask > .02)[..., None]
     grain = np.clip(.75 + .28 * rng.normal(0, 1, (H, W)), 0, 1)
     inside = blur(mask, 2) * np.clip(1.05 + .1 * soft(rng, 12), 0, 1)
     grey = colour.mean(-1); level = grey[mask > .9]; low, high = np.percentile(level, (3, 93)); tone = np.clip((grey - low) / (high - low), 0, 1)

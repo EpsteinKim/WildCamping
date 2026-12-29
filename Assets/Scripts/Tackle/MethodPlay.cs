@@ -195,7 +195,7 @@ public static partial class TacklePlay
             yield return Shot("ledger-06-on");
         }
 
-        /// By the fire with a feather and deer hair in the pouch: the pouch opened, the tying begun, shade and size chosen, finished, then the fly found in the pouch.
+        /// By the fire with a feather and deer hair in the pouch: the pouch opened, the tying begun, the moth chosen, finished, then the fly found in the pouch.
         IEnumerator TyingStage()
         {
             FindAnyObjectByType<Day>().Show(15);
@@ -204,6 +204,7 @@ public static partial class TacklePlay
             yield return Go(fire + new Vector3(1.6f, 0, 0.4f), fire + Vector3.up * 0.3f);
             var pouch = player.GetComponent<Pouch>();
             pouch.Put(Food.Feather); pouch.Put(Food.Hair);
+            Angler.Catches.Add(new Catch { kind = "무지개송어", kg = 0.4f, hours = 22, by = "fly:0" }); // which shows the moth
             yield return Press(Key.Tab); yield return Wait(1);
             yield return Shot("tying-00-pouch");
             yield return Press(Key.E); yield return Wait(1);
@@ -211,10 +212,10 @@ public static partial class TacklePlay
             Expect(tying.Busy, "tying begun from the pouch");
             yield return Shot("tying-01-begun");
             yield return Notch(1); yield return Wait(0.5f);
-            yield return LeftClick(); yield return Wait(2.5f);
+            yield return Wait(3);
             yield return Shot("tying-02-chosen");
             yield return Press(Key.E); yield return Wait(1.5f);
-            Expect(angler.Tied.Count == 1 && angler.Dressed.shade == Hatches.Shades[2] && angler.Dressed.size == Hatches.Sizes[2], "tied as chosen, large and white: " + angler.FlyName);
+            Expect(angler.Tied.Count == 1 && angler.Dressed.shade == Hatches.Moth, "tied as chosen, the moth: " + angler.FlyName);
             yield return Shot("tying-03-done");
             yield return Press(Key.Tab); yield return Wait(1);
             for (int i = 0; i < 3; i++) yield return Notch(1);

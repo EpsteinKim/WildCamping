@@ -67,6 +67,28 @@ public static partial class WalkCheck
         Close();
     }
 
+    /// The moth and the larva tied by the fire, by a journey that knows both. Tools/unity.sh WalkCheck.FlyBoxed "WALKED"
+    public static void FlyBoxed()
+    {
+        Ready(10, 2);
+        Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.3f, hours = 22, reach = Beats.Run, by = "fly:0" });
+        var tying = player.GetComponent<Tying>(); Call(tying, "Awake"); tying.Begin(camper); Call(player.GetComponent<Pouch>(), "Awake");
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var fire = camper.fire.transform.position;
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+        var known = FlyBox.Known(Angler.Catches);
+        foreach (float shade in new[] { Hatches.Moth, Hatches.Larva })
+        {
+            tying.Begin();
+            typeof(Tying).GetField("choice", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(tying, known.FindIndex(d => d.shade == shade));
+            float t = 0;
+            foreach (float at in shade == Hatches.Moth ? new[] { 2, 2.88f, 3.7f } : new[] { 3f }) { Play(at - t); t = at; Shot($"{shade}-{at:0.0}"); }
+            Debug.Log($"WALK offer {tying.Offer(null)}");
+            tying.Use(null); Play(0.5f); Debug.Log($"WALK tied {player.GetComponent<Angler>().FlyName}");
+        }
+        Close();
+    }
+
     /// What a world built before 2026-12-29 has not.
     static void Fit()
     {

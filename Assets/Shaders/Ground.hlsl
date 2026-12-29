@@ -144,6 +144,16 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         w[3] += w[2] * rubble; w[2] *= 1 - rubble;
     }
 
+    // The bedding of both scans runs level, and up a hillside seen from its foot that was fur combed one way. Such a hill keeps soil: needles and moss hold on it, up to the edge of the fall's rock, and only the steepest of it is bare in patches.
+    float soil = 0;
+    UNITY_BRANCH if (hill > 0.01 && w[2] + w[3] + w[4] > 0.01)
+    {
+        float patchy = Spots(p.xz + p.y, 5.5, pixel) * 0.6 + Spots(p.zx - p.y, 1.7, pixel) * 0.4 - 0.5;
+        soil = hill * smoothstep(-0.06, 0.06, n.y - 0.33 + patchy * 0.6) * smoothstep(-0.4, 0.4, p.y - 1.7 + patchy * 3);
+        w[1] += (w[2] + w[3] + w[4]) * soil;
+        w[2] *= 1 - soil; w[3] *= 1 - soil; w[4] *= 1 - soil;
+    }
+
     float rockLevel = RockLevel(away), soilLevel = max(0, 0.5 * log2(max(away, 1) / 14));
     Look looks[5];
     for (int z = 0; z < 5; z++) { looks[z].colour = 0; looks[z].slope = 0; looks[z].mask = float3(0, 1, 0); }
@@ -249,7 +259,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         looks[1].mask.g = 0.55 + 0.5 * looks[1].mask.g; // the gaps are dark in the colour already: twice, and litter in the shade was black
         looks[1].colour = Lifted(looks[1].colour, looks[1].mask.b);
         // Moss creeps over them. GroundCover.Moss is the same sum: its heaps of needles lie beside the carpets.
-        float grown = near.b * 0.35 + wide.g * 0.15 - 0.275; // two fifths of the floor, as in a real spruce wood, and somewhere in every view: by the wide clouds alone whole slopes had none
+        float grown = near.b * 0.35 + wide.g * 0.15 - 0.275 + 0.14 * soil; // two fifths of the floor, as in a real spruce wood, and somewhere in every view: by the wide clouds alone whole slopes had none
         UNITY_BRANCH if (grown > -0.6)
         {
             // Carpets a stride wide that swell in the middle and end where their last cushions do, a finger above the needles.

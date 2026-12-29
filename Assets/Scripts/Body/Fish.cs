@@ -632,7 +632,7 @@ public class Fish : MonoBehaviour
     public float Kick { get; private set; }
 
     /// How far ahead of the root of the tail a hand closes, in its own lengths: so that its little finger still lies on scales. A hand is as broad on a small fish.
-    float Ahead => Mathf.Clamp(0.05f / Length - scales, 0, 0.08f);
+    float Ahead => Mathf.Clamp(0.05f / Length - scales, 0, 0.1f); // as far as `loin` was measured
 
     /// The thin part before the tail fin where a hand closes, and the way from there to the head.
     public Pose Stem
@@ -688,8 +688,8 @@ public class Fish : MonoBehaviour
 
     Quaternion Bent(int k) => Quaternion.AngleAxis(k is > 2 and < 8 ? -sag / 5 : 0, across[k]) * Quaternion.AngleAxis(Mathf.Clamp(bend[k], -24, 24) - (k == 0 ? look : 0), upright[k]) * rest[k];
 
-    /// The last two bones, by which of them the fin's root lies at: a crucian's scales end a bone sooner than a trout's.
-    float Gives(int k) => k == 7 == scales < 0.02f ? 1 : 0.3f;
+    /// How the droop is shared by the last two bones, a curve and no kink: most at the one where the fin's root lies. A crucian's scales end a bone sooner than a trout's.
+    float Gives(int k) => k == 7 == scales < 0.02f ? 0.7f : 0.3f;
 
     void Sway(Barbel b, float dt)
     {

@@ -147,6 +147,14 @@ public class Walker : MonoBehaviour
         bool tooDeep = p.y < WaterLevel.Still(p) + Wade && p.y < before.y;
         bool outside = Mathf.Abs(p.x) > Edge || Mathf.Abs(p.z) > Edge;
         if (!tooDeep && !outside) return;
+        if (tooDeep && !stood && !outside && !float.IsNaN(water) && !Brook.InPool(p))
+        {
+            // Jumped into the deep bend of the brook: one floats, and gets out where one likes.
+            (body.enabled, fall) = (false, 0);
+            transform.position = new Vector3(p.x, Mathf.Max(before.y, water + Wade + 0.05f), p.z);
+            body.enabled = true;
+            return;
+        }
         body.enabled = false;
         // Whoever fell into the plunge pool is washed to its outflow, a little higher than Wade: with the feet set down right at that limit, every step out was taken back.
         float afloat = Mathf.Max(before.y, water + Wade + 0.05f);

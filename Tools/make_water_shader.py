@@ -114,6 +114,15 @@ bumps = '''float Bumps(float2 p)
     return lerp(lerp(GenerateHashedRandomFloat(k), GenerateHashedRandomFloat(k + uint2(1, 0)), f.x), lerp(GenerateHashedRandomFloat(k + uint2(0, 1)), GenerateHashedRandomFloat(k + 1), f.x), f.y);
 }
 
+// The picture behind the water, blurred, about a pixel. Not by SampleCameraColor: at this point of the frame its scale is not yet this picture's. Once a larger one had been drawn (a mirror) it read past the edge,
+// black from two thirds of the screen on, and the lake's edge had an upright step there.
+float3 Around(uint2 at)
+{
+    uint wide, high, eyes;
+    _ColorPyramidTexture.GetDimensions(wide, high, eyes);
+    return SAMPLE_TEXTURE2D_X_LOD(_ColorPyramidTexture, s_trilinear_clamp_sampler, (at + 0.5) / float2(wide, high), 5).rgb;
+}
+
 '''
 at = src.index('#if defined (USE_INDIRECT)', src.rindex('}', 0, src.index(line)))
 src = src[:at] + bumps + src[at:]
@@ -126,7 +135,7 @@ src = src.replace(line, '''    float over = posInput.positionWS.y - ComputeWorld
     {
         float2 p = GetAbsolutePositionWS(posInput.positionWS).xz;
         float3 bed = LoadCameraColor(currentCoord);
-        float stands = saturate(0.5 * Luminance(bed) / max(Luminance(SampleCameraColor(posInput.positionNDC, 5)), 1e-5));
+        float stands = saturate(0.5 * Luminance(bed) / max(Luminance(Around(currentCoord)), 1e-5));
         finalColor = lerp(bed, finalColor, smoothstep(0, 0.006, over - 0.018 * stands - 0.022 * Bumps(p * 2.3) - 0.012 * Bumps(p * 7.1)));
     }
     // Round what one holds in the water at arm's length: the film that climbs it, a line of sky 2 to 3 mm high, broken as the water moves, and the shade under its bend. A sleeve goes in away from the eye, its dry part lies below or
@@ -156,7 +165,7 @@ src = src.replace(line, '''    float over = posInput.positionWS.y - ComputeWorld
         float3 off = abs(float3(LinearEyeDepth(rim, _ZBufferParams), LinearEyeDepth(LoadCameraDepth(above + aside), _ZBufferParams), LinearEyeDepth(LoadCameraDepth(above - int2(aside.x, up)), _ZBufferParams)) - posInput.linearDepth);
         if (max(off.x, max(off.y, off.z)) < 0.12 && (GetStencilValue(LOAD_TEXTURE2D_X(_StencilTexture, above)) & 64) == 0
             && ComputeWorldSpacePosition((above + 0.5) * _ScreenSize.zw, rim, UNITY_MATRIX_I_VP).y > posInput.positionWS.y)
-            finalColor += (0.22 * EvaluateAmbientProbe(float3(0, 1, 0)) * GetCurrentExposureMultiplier() + 0.8 * SampleCameraColor(posInput.positionNDC, 5)) * smoothstep(1, 1.6, posInput.linearDepth); // not on a sleeve at arm's length: there it was a white cut four pixels wide
+            finalColor += (0.22 * EvaluateAmbientProbe(float3(0, 1, 0)) * GetCurrentExposureMultiplier() + 0.8 * Around(currentCoord)) * smoothstep(1, 1.6, posInput.linearDepth); // not on a sleeve at arm's length: there it was a white cut four pixels wide
     }
 
 ''' + line)

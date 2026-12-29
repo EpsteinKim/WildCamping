@@ -139,7 +139,7 @@ public class Hint : MonoBehaviour
         // Read already, it is not repeated when the offer or the explanation goes.
         if ((Offers || Reading) && noteAge > Brief && noteAge < Stays) noteAge = Stays;
         Ease(ref news, News && noteAge < Stays - 0.5f);
-        Ease(ref key, Key);
+        Ease(ref key, Key && !News); // also one that stood there already: by the fire "E" hid what the work had come to
         Ease(ref taught, Lesson && lessonAge < lessonLife - 0.5f);
         void Ease(ref float shown, bool on) => shown = Mathf.MoveTowards(shown, on && Mathf.Max(news, key, taught) is var most && (most == 0 || most == shown) ? 1 : 0, dt * 5);
         // Waiting ones answer nothing just done: they keep apart from the news and from the explanation before, and wait while the hands are full.

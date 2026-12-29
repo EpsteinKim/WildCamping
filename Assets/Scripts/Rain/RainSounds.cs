@@ -37,7 +37,7 @@ public class RainSounds : MonoBehaviour
         running.pitch = 1.45f; // thinner water than the brook's
         running.spread = 140;
         cloth.transform.position = tent.position + Vector3.up * 1.2f;
-        boards.transform.position = hut.position + Vector3.up * 2.6f;
+        if (hut) boards.transform.position = hut.position + Vector3.up * 2.6f;
         foreach (var s in new[] { cloth, boards }) s.spread = 120;
     }
 

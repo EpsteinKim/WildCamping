@@ -81,6 +81,9 @@ public class Grip
 
     public bool There => t >= 1;
 
+    /// Undoes what is left of the view's pitch in Hold at this `upright`: what hangs is plumb however far down one looks.
+    public Quaternion Plumb(float upright = 0) => Quaternion.Euler(-Mathf.DeltaAngle(0, eye.eulerAngles.x) * (1 - upright), 0, 0);
+
     /// `upright` 0 turns with the view, 1 stays level as a full cup does.
     public void Hold(float dt, Vector3 at, Quaternion turn, float upright = 0)
     {

@@ -20,7 +20,7 @@ public static class RainBuilder
         HighCloud();
         Soakable();
         foreach (var name in new[] { "Lake", "Mirror pond" })
-            GameObject.Find(name).GetComponent<WaterSurface>().customMaterial = Skin("lake", AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/RainLake.shadergraph"));
+            if (GameObject.Find(name) is { } water) water.GetComponent<WaterSurface>().customMaterial = Skin("lake", AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/RainLake.shadergraph"));
 
         var root = new GameObject("Rain");
         var rain = root.AddComponent<Rain>();
@@ -39,7 +39,7 @@ public static class RainBuilder
         sounds.plinks = SoundBuilder.Takes("Rain/plink");
         sounds.thunder = Enumerable.Range(0, 5).Select(i => Clip("thunder_" + i)).ToArray();
         sounds.tent = GameObject.Find("camp_tarp").transform;
-        sounds.hut = GameObject.Find("Hut").transform;
+        if (GameObject.Find("Hut") is { } hut) sounds.hut = hut.transform;
         Debug.Log("RAIN ADDED");
     }
 

@@ -16,9 +16,9 @@ public class Journal : MonoBehaviour
     public static event Action<Place> Taken;
     public static bool Has(Place page) => kept.Contains((int)page);
     /// All seven found: the empty last page can be shown and filled.
-    public static bool Complete => kept.Count == Last;
+    public static bool Complete => kept.Count(p => p < Laid) == Laid;
 
-    const int Last = 7, Book = 8;
+    const int Last = 7, Book = 8, Laid = Land.Small ? 2 : Last; // so many of them lie about; the others belong to places that are not built
     const float Reach = 2.2f, Lift = 0.55f;
     static readonly SortedSet<int> kept = new();
     static readonly int Glow = Shader.PropertyToID("_EmissiveColor");
@@ -73,10 +73,10 @@ public class Journal : MonoBehaviour
         else if (Controls.Pressed(Key.J))
         {
             if (sheet) { next.Clear(); Turn(); }
-            else if (kept.Count == 0) Hint.Say("모은 일지가 없습니다. 곳곳에 남은 종이를 보고 E로 읽으면 모입니다");
+            else if (!kept.Any(p => p < Laid)) Hint.Say("모은 일지가 없습니다. 곳곳에 남은 종이를 보고 E로 읽으면 모입니다");
             else if (Free())
             {
-                foreach (int page in kept) next.Enqueue(page);
+                foreach (int page in kept.Where(p => p < Laid)) next.Enqueue(page);
                 if (Complete) next.Enqueue(Last);
                 Turn();
             }

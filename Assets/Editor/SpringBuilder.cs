@@ -25,6 +25,7 @@ public static class SpringBuilder
 
     public static void Add(GameObject player, Terrain terrain)
     {
+        if (Land.Small) return;
         ground = terrain;
         rng = new System.Random(41);
         root = new GameObject("Hot spring").transform;

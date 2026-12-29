@@ -34,6 +34,260 @@ public static partial class WalkCheck
         Debug.Log($"WALK step {clock,6:0.0} s: {what}; boat {(sim.At - rower.boat.home.position).magnitude:0} m from home, {deep:0.0} m deep, {sim.Velocity.magnitude:0.0} m/s, anchor {sim.Anchor != null}, line {angler.Sim.LineLength:0.0} m {angler.Sim.Fish}{(angler.Sim.Stuck ? " STUCK" : "")} [{Goal} / {((Goals.Goal)Of(guide, "goal")).keys}]");
     }
 
+    /// The lantern hangs plumb from the hand however far down one looks: carried by night, and wiped. Tools/unity.sh WalkCheck.Plumb "WALKED"
+    public static void Plumb()
+    {
+        Begin(22); Known(); Keep("rod", "slept", "bait");
+        var (lamp, pouch) = (player.GetComponent<Lantern>(), player.GetComponent<Pouch>()); Call(pouch, "Awake");
+        var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var fire = camper.fire.transform.position; Stand(fire + new Vector3(2, 0, 0), fire); Play(0.5f);
+        lamp.Use(lamp.lantern.GetComponentInChildren<CampSpot>()); Play(3);
+        foreach (int pitch in new[] { 0, 30, 60 }) { walker.Pitch = pitch; Play(1.5f); if (pitch != 30) Shot("carried-" + pitch); Debug.Log($"WALK lantern at pitch {pitch}: {Vector3.Angle(lamp.lantern.up, Vector3.up):0.0} degrees off plumb"); }
+        typeof(Lantern).GetMethod("Drop", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(lamp, new object[] { new Pose(fire + new Vector3(0, 0, 1.4f), Quaternion.identity) });
+        foreach (int pitch in new[] { 20, 50 }) { making.Begin(Gear.Next(Gear.Thing.Lantern).Value); walker.Pitch = pitch; Play(3.8f); Shot("wiped-" + pitch); Call(making, "End"); }
+        Close();
+    }
+
+    /// The feather wherever it is seen: at the reel, at the cloth, in the pouch and wound into a fly. Tools/unity.sh WalkCheck.Plumage "WALKED"
+    public static void Plumage()
+    {
+        Ready(10, 2);
+        var pouch = player.GetComponent<Pouch>(); Call(pouch, "Awake");
+        var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake");
+        var tying = player.GetComponent<Tying>(); Call(tying, "Awake"); tying.Begin(camper);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var fire = camper.fire.transform.position;
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+        foreach (var t in new[] { Gear.Thing.Reel, Gear.Thing.Cloth }) { making.Begin(Gear.Next(t).Value); Play(3.8f); Shot(t.ToString()); Call(making, "End"); while (pouch.Spend(Food.Scrap) || pouch.Spend(Food.Hair) || pouch.Spend(Food.Feather)) { } }
+        foreach (var f in new[] { Food.Feather, Food.Hair, Food.Feather, Food.Twigs, Food.Feather, Food.Mushroom }) pouch.Put(f);
+        camper.Tick(Dt, false, false, 0, false, true); Play(1.2f); Shot("spread"); camper.Tick(Dt, false, false, 0, false, true); Play(1);
+        foreach (var r in pouch.shapes[(int)Food.Feather].GetComponentsInChildren<MeshFilter>()) Debug.Log($"WALK feather {r.name}: {(r.sharedMesh ? r.sharedMesh.vertexCount : -1)} points");
+        tying.Begin(); Play(1.85f); Shot("fly");
+        Close();
+    }
+
+    /// The moth and the larva tied by the fire, by a journey that knows both. Tools/unity.sh WalkCheck.FlyBoxed "WALKED"
+    public static void FlyBoxed()
+    {
+        Ready(10, 2);
+        Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.3f, hours = 22, reach = Beats.Run, by = "fly:0" });
+        Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.3f, hours = 45.5, reach = Beats.Run, by = "fly:0" });
+        var tying = player.GetComponent<Tying>(); Call(tying, "Awake"); tying.Begin(camper); Call(player.GetComponent<Pouch>(), "Awake");
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var fire = camper.fire.transform.position;
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+        var known = FlyBox.Known(Angler.Catches);
+        foreach (float shade in new[] { Hatches.Caddis, Hatches.Moth, Hatches.Larva, 0.35f })
+        {
+            tying.Begin();
+            typeof(Tying).GetField("choice", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(tying, known.FindIndex(d => d.shade == shade));
+            float t = 0;
+            foreach (float at in shade == Hatches.Caddis ? new[] { 2.88f, 3.7f } : new[] { 3.7f }) { Play(at - t); t = at; Shot($"{shade}-{at:0.0}"); }
+            Debug.Log($"WALK offer {tying.Offer(null)}");
+            tying.Use(null); Play(0.5f); Debug.Log($"WALK tied {player.GetComponent<Angler>().FlyName}");
+        }
+        Close();
+    }
+
+    /// Caddis over the brook at half past nine, from its first two places, and once with a lantern lit. Tools/unity.sh WalkCheck.CaddisNight "WALKED"
+    public static void CaddisNight()
+    {
+        (W, H) = (2560, 1440);
+        const float hour = 21.5f;
+        Begin(hour); Known(); Keep("rod", "slept", "bait");
+        Save.Clock = () => Day.Clock; Wildlife.Hour = () => Day.Hour; life = Object.FindAnyObjectByType<Wildlife>(); life.Begin(); hours = 24 + hour; while (Weather.At(hours).Rain > 0) hours += 24;
+        TakeRod(1); Play(8);
+        int n = 0;
+        foreach (var (stand, lands) in guide.Posts.Take(2))
+        {
+            Stand(stand, lands); Play(6);
+            var midges = life.Get<Midges>(); var middle = (Vector3[])Of(midges, "middle"); var shown = (float[])Of(midges, "shown");
+            Debug.Log($"WALK caddis {Of(midges, "caddis")} at {Day.Hour:0.0}: " + string.Join("; ", middle.Select((m, i) => $"{shown[i]:0.0} {Vector3.ProjectOnPlane(m - cam.transform.position, Vector3.up).magnitude:0.0} m off, {m.y - 1 - Brook.Level(m):0.00} over the water, at {cam.WorldToViewportPoint(m)}")));
+            Shot($"{n}-caddis"); n++;
+            if (shown[0] > 0 && n == 1) { Look(middle[0] + Vector3.down * 0.5f); Settings.Now.guide = 0; Shot("near"); Settings.Now.guide = 2; }
+        }
+        Close();
+    }
+
+    /// What a world built before 2026-12-29 has not.
+    static void Fit()
+    {
+        var (boat, pouch) = (Object.FindAnyObjectByType<Boat>(), player.GetComponent<Pouch>());
+        // Made anew only while it is the old one: a prefab whose mesh is replaced in the same run loses it.
+        string plume = UnityEditor.AssetDatabase.GetAssetPath(pouch.shapes[(int)Food.Feather]);
+        if (UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(plume).GetComponentsInChildren<MeshFilter>() is not { Length: 1 } made || !made[0].sharedMesh) { TackleBuilder.Feather(); UnityEditor.AssetDatabase.SaveAssets(); UnityEditor.AssetDatabase.ImportAsset(plume, UnityEditor.ImportAssetOptions.ForceUpdate); }
+        pouch.shapes = pouch.shapes.Select((shape, i) => i == (int)Food.Feather ? UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(plume) : shape).ToArray();
+        if (!player.GetComponent<Rests>()) CampLifeBuilder.Forks(player.gameObject);
+        if (!player.GetComponent<Drying>())
+        {
+            (CampBuilder.camp, CampBuilder.land) = (GameObject.Find("Camp").transform, camper.ground); CampBuilder.hearth = CampBuilder.camp.position;
+            // As in a new world: first the rack, then the rods where there is room.
+            var rest = CampBuilder.camp.Find("Rod rest"); rest.gameObject.SetActive(false); RackBuilder.Add(player.gameObject, camper.ground); TackleBuilder.PlaceRest(rest, CampBuilder.camp, camper.ground); rest.gameObject.SetActive(true);
+            Debug.Log($"WALK rods {rest.position - CampBuilder.camp.position} from the fire"); pouch.shapes = pouch.shapes.Take((int)Food.Dried).Append(RackBuilder.Dried(angler)).ToArray();
+        }
+        if (pouch.wide) return;
+        Transform Of(string name) { var t = ((GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(CampBuilder.Model(name, false))).transform; t.gameObject.SetActive(false); return t; }
+        (pouch.wide, pouch.folded, pouch.strap) = (Of("cloth_wide"), Of("cloth_folded"), BoatBuilder.Strap(null));
+        boat.wraps = boat.oars.Select(o => BoatBuilder.Wrap(o)).ToArray();
+    }
+
+    /// The strap greased and the pouch's strip sewn by the fire, sixteen things on the wider cloth, and the wound oars in the hands. Tools/unity.sh WalkCheck.Wound "WALKED"
+    public static void Wound()
+    {
+        Ready(10, 2);
+        rower = player.GetComponent<Rower>();
+        var (boat, pouch) = (rower.boat, player.GetComponent<Pouch>());
+        Call(pouch, "Awake"); var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake");
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var fire = camper.fire.transform.position;
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+        foreach (var t in new[] { Gear.Thing.Oar, Gear.Thing.Cloth })
+        {
+            making.Begin(Gear.Next(t).Value); Play(3.8f); Shot(t.ToString()); Play(9); Debug.Log($"WALK made {t}: level {Gear.Level(t)}, busy {making.Busy}");
+        }
+        for (int i = 0; i < 18; i++) pouch.Put(new[] { Food.Feather, Food.Hair, Food.Twigs, Food.Mushroom, Food.Berries, Food.Scrap, Food.Garlic }[i % 7]);
+        camper.Tick(Dt, false, false, 0, false, true); Play(1.2f); Shot("spread"); Debug.Log($"WALK full {pouch.Full}, twigs {pouch.Count(Food.Twigs)}"); camper.Tick(Dt, false, false, 0, false, true); Play(1);
+        Call(boat, "Bind"); boat.Crewed = true;
+        float[] far = new[] { 1, Gear.Row }.Select(firm => { var s = new HullSim { Crew = true, Firm = firm }; s.Put(Vector3.zero, 0); s.Row(1, 1); for (int i = 0; i < 1200; i++) s.Tick(1 / 60f); return s.At.z; }).ToArray();
+        Debug.Log($"WALK rowed 20 s: {far[0]:0.0} m, wound {far[1]:0.0} m, {far[1] / far[0]:0.000}");
+        var at = boat.transform.position;
+        Walk(at, 2.4f); Look(at + Vector3.up * 0.2f); Until(() => line.Contains("타기"), 10); Play(0.1f, true); Until(() => rower.Aboard, 16);
+        drive = 1; Play(6.4f); foreach (int i in new[] { 0, 1 }) { Look(boat.wraps[i].transform.TransformPoint(0, 0, -0.5f)); Play(0.9f); Look(boat.wraps[i].transform.TransformPoint(0, 0, -0.5f)); Play(0.05f); Shot("oar-" + i); } drive = 0;
+        Gear.Restore(null); Close();
+    }
+
+    /// The float rod in a rest: in the stick that others left, in one's own from the eye and from the side, saved and taken up again, a take as a strip every 0.1 s, and what becomes of a bite with the angler 5, 15 and 30 m off, who runs back. Tools/unity.sh WalkCheck.Rest "WALKED"
+    public static void Rest()
+    {
+        Ready(10, 2);
+        var (pouch, rests) = (player.GetComponent<Pouch>(), player.GetComponent<Rests>());
+        Call(pouch, "Awake"); var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake");
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        Gear.Made(Gear.Thing.Rest);
+        var made = angler.GetComponentInChildren<RodModel>();
+        // The rod and the hands hang on the eye: the rod is put back where it lies.
+        void Aside(string name, Vector3 from, Vector3 at, int w, int h)
+        {
+            var (stood, turned, lies) = (cam.transform.position, cam.transform.rotation, new Pose(made.transform.position, made.transform.rotation));
+            int guided = Settings.Now.guide;
+            (W, H) = (w, h); Settings.Now.guide = 0;
+            cam.transform.position = from; cam.transform.LookAt(at); made.transform.SetPositionAndRotation(lies.position, lies.rotation); Shot(name);
+            (cam.transform.position, cam.transform.rotation) = (stood, turned); made.transform.SetPositionAndRotation(lies.position, lies.rotation);
+            (W, H) = (2560, 1440); Settings.Now.guide = guided;
+        }
+        Shore(); var bank = player.transform.position; var ahead = player.transform.forward;
+        // The stick that stands there.
+        var left = GameObject.Find("Forked stick").transform;
+        foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)) if (t.name == "Forked stick" && (t.position - bank).sqrMagnitude < (left.position - bank).sqrMagnitude) left = t;
+        Stand(left.position - Quaternion.Euler(0, -25, 0) * ahead * 0.95f, left.position - Quaternion.Euler(0, -25, 0) * ahead * 0.95f + ahead * 20); Play(1);
+        Cast(); Play(3); Debug.Log($"WALK by the stick left there: {line}");
+        Call(angler, "Lay"); Play(2.5f); Look(left.position); Play(0.4f); Shot("lent");
+        Debug.Log($"WALK lent {rests.Used == left}, laid {angler.Laid}, own still carried {rests.Carried}, looked at: {line}");
+        typeof(Angler).GetField("laid", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, false); Play(1.5f);
+        angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 60); Play(0.3f); angler.Reel = false; Play(1);
+        // One's own, ten steps along the shore.
+        for (int k = 0; k < 24 && rests.Used == null; k++)
+        {
+            var p = bank + Quaternion.Euler(0, 90, 0) * ahead * (k % 2 == 0 ? 6 + k / 2 : -6 - k / 2);
+            if (Physics.CheckSphere(new Vector3(p.x, ground.SampleHeight(p) + ground.transform.position.y + 1.2f, p.z), 0.5f, ~0, QueryTriggerInteraction.Ignore)) continue;
+            Stand(p, p + ahead * 20); Play(0.5f); Cast(); Play(3);
+            if (line.Contains("꽂고")) { bank = p; Call(angler, "Lay"); Play(2.5f); } else { Debug.Log($"WALK not here: {line}"); angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 60); Play(0.3f); angler.Reel = false; Play(1); }
+        }
+        var fork = rests.Used; var way = Vector3.ProjectOnPlane(made.transform.forward, Vector3.up).normalized; var side = Quaternion.Euler(0, 90, 0) * way;
+        Look(fork.position); Play(0.4f); Shot("eye");
+        Aside("side", fork.position - way * 0.3f + side * 1.9f + Vector3.up * 0.15f, fork.position - way * 0.25f + Vector3.down * 0.12f, 2560, 1440);
+        // Saved, pulled out, and taken up again. In a folder of its own.
+        Save.Folder = Path.GetFullPath(folder) + "/save"; Directory.CreateDirectory(Save.Folder);
+        Vector3 at = fork.position; float yaw = fork.eulerAngles.y;
+        Call(rests, "Start"); Save.Restart(); bool wrote = Save.Write();
+        rests.Use(rests.Near(player.transform.position, way, out _).GetComponent<CampSpot>()); int pulled = rests.Carried; bool read = Save.Continue(); Save.Close();
+        var again = fork = rests.Near(player.transform.position, way, out _);
+        Debug.Log($"WALK saved {wrote}, pulled out {pulled}, read {read}: carried {rests.Carried}, {(again ? Vector3.Distance(again.position, at) * 1000 : -1):0.0} mm and {(again ? Mathf.DeltaAngle(again.eulerAngles.y, yaw) : 999):0.0} degrees off");
+        typeof(Angler).GetField("laid", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, false); Play(1.5f); Call(angler, "Lay"); Play(2.5f);
+        void Fish() => angler.Meet(Species.Of("무지개송어"), 1, 22, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+        foreach (float far in new[] { 5f, 15f, 30f })
+        {
+            Until(() => angler.Sim.Fish == FishState.None, 30);
+            Stand(bank, bank + ahead * 20); Play(1); if (!angler.Laid) { if (angler.Sim.LineLength < 3) { Cast(); Play(3); } Call(angler, "Lay"); Play(2.5f); }
+            var off = bank - ahead * far; Stand(off, off - ahead); Play(2); Fish();
+            if (!Until(() => angler.Sim.Fish is FishState.Nibbling or FishState.Taking, 60)) { Debug.Log($"WALK {far} m: no bite"); continue; }
+            float t0 = clock, took = -1, gone = -1; Play(0.5f); string told = line;
+            for (float t = 0; t < 30 && angler.Sim.Fish is FishState.Nibbling or FishState.Taking; t += Dt * 0.5f)
+            {
+                var to = Vector3.ProjectOnPlane(bank - player.transform.position, Vector3.up);
+                if (t > 0.5f && to.magnitude > 0.9f) Stand(player.transform.position + to.normalized * 6.2f * Dt, bank + ahead * 20);
+                if (angler.Sim.Fish == FishState.Taking) { if (took < 0) { took = clock; gone = to.magnitude; } if (clock - took > 0.35f) { Press(); break; } }
+                Play(Dt * 0.5f);
+            }
+            Play(0.6f); Debug.Log($"WALK {far} m off: \"{told}\"; {took - t0:0.0} s of knocks, then {gone:0.0} m short of the rod; struck 0.35 s later: {angler.Sim.Fish}, \"{line}\"");
+            if (angler.Sim.Fish == FishState.Hooked) { angler.Sim.Break(); Play(4); Call(angler, "NewRig"); Play(1); }
+        }
+        Gear.Restore(null); Close();
+    }
+
+    /// The tip of the float rod in the stick left at the shore, from the angler's eye: before a bite, at the knocks and every 0.1 s of the take. Tools/unity.sh WalkCheck.RestTip "WALKED"
+    public static void RestTip()
+    {
+        Ready(10, 0);
+        Shore(); var bank = player.transform.position; var ahead = player.transform.forward;
+        var left = GameObject.Find("Forked stick").transform;
+        foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)) if (t.name == "Forked stick" && (t.position - bank).sqrMagnitude < (left.position - bank).sqrMagnitude) left = t;
+        var by = left.position - Quaternion.Euler(0, -25, 0) * ahead * 0.95f; Stand(by, by + ahead * 20); Play(1);
+        Cast(); Play(3); Call(angler, "Lay"); Play(3);
+        var tip = angler.Sim.Line[0]; Look(tip + Vector3.down * 0.25f); Play(1); tip = angler.Sim.Line[0]; (W, H) = (1280, 960); Shot("still");
+        angler.Meet(Species.Of("무지개송어"), 1, 22, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+        if (Until(() => angler.Sim.Fish == FishState.Nibbling, 60)) { float low = 0; for (int i = 0; i < 60 && angler.Sim.Fish == FishState.Nibbling; i++) { Play(Dt * 0.5f); low = Mathf.Min(low, angler.Sim.Line[0].y - tip.y); } Debug.Log($"WALK knocks draw the tip {low * 100:0.0} cm"); }
+        Until(() => angler.Sim.Fish != FishState.Nibbling, 60);
+        for (int i = 0; i < 9; i++) { Debug.Log($"WALK take {i / 10f:0.0} s: tip {(angler.Sim.Line[0].y - tip.y) * 100:0.0} cm, {angler.Sim.Fish}"); Shot($"take-{i}"); Play(0.1f); }
+        Close();
+    }
+
+    /// Small fish tied to the pole by the fire: the hands at it as a strip, fresh and a day old from close by, seen from the seat, saved and taken up again, taken down and eaten in the boat's place by the lake. Tools/unity.sh WalkCheck.Dry "WALKED"
+    public static void Dry()
+    {
+        Ready(10, 2);
+        var (pouch, dry) = (player.GetComponent<Pouch>(), player.GetComponent<Drying>());
+        Call(pouch, "Awake"); var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake"); dry.Begin(camper);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        double now = 48 + 10; Save.Clock = () => now; Flavour.Tasted.Add("무지개송어"); // the third day
+        string Offers() => camper.GetType().GetMethod("Looked", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(camper, null) is CampSpot at ? $"[{at.kind}] {dry.Offer(at)}" : "looks at nothing";
+        var (rack, fire) = (dry.rack, camper.fire.transform.position);
+        Debug.Log($"WALK rack {rack.position - fire} from the fire; near it: {string.Join(", ", Physics.OverlapBox(rack.position + Vector3.up, new Vector3(1.1f, 0.75f, 0.6f), rack.rotation).Select(c => c.name).Distinct())}");
+        var kinds = new[] { ("무지개송어", 0.35f), ("붕어", 0.5f), ("산천어", 0.2f) };
+        void Before(float x) { var at = rack.TransformPoint(x, 0, 0.75f); Stand(at, rack.position); Look(rack.TransformPoint(x, 1.2f, 0)); Play(0.6f); }
+        Before(0); Debug.Log($"WALK empty: {Offers()}");
+        camper.GiveFish(3, "무지개송어"); Play(0.3f); Debug.Log($"WALK only a big one: {Offers()}"); camper.TakeFish();
+        foreach (var (kind, kg) in kinds) camper.GiveFish(kg, kind);
+        (W, H) = (1280, 960);
+        for (int i = 0; i < 3; i++)
+        {
+            Before((i == 0 ? 0 : i == 1 ? -1 : 1) * Drying.Apart * 0.6f); Debug.Log($"WALK offers: {Offers()}; {camper.FishInBag} in the bag");
+            dry.Use(rack.GetComponent<CampSpot>());
+            for (float t = 0; t < 6.4f; t += 0.1f) { Play(0.1f); if (i == 0 && Mathf.RoundToInt(t * 10) is 27 or 50) Shot($"hang-{Mathf.RoundToInt(t * 10):00}"); }
+            Debug.Log($"WALK hung {dry.Hanging.Count()}: {line}");
+        }
+        (W, H) = (2560, 1440);
+        Before(0); Shot("fresh");
+        var rain = Weather.Now; Weather.Now.Rain = 0.8f; Play(0.2f); Debug.Log($"WALK in rain: {Offers()}"); Weather.Now = rain;
+        now += 12; Play(0.6f); Debug.Log($"WALK after 12 h: {Offers()}");
+        // Saved with three on it, and taken up again half a day later.
+        Save.Folder = Path.GetFullPath(folder) + "/save"; Directory.CreateDirectory(Save.Folder);
+        string Told() => string.Join(", ", dry.Hanging.OrderBy(h => h.slot).Select(h => $"{h.kind} {h.kg} at {h.slot} {h.back} {h.from:0.00}"));
+        Call(dry, "Start"); Save.Restart(); dry.Restore(new() { new() { kind = "무지개송어", kg = 0.35f, slot = 1, from = 58 }, new() { kind = "붕어", kg = 0.5f, slot = 0, from = 58 }, new() { kind = "산천어", kg = 0.2f, slot = 2, from = 58 } });
+        string was = Told(); bool wrote = Save.Write(); dry.Restore(null); bool none = !dry.Hanging.Any(), read = Save.Continue(); Save.Close();
+        Debug.Log($"WALK saved {wrote}, emptied {none}, read {read}: {(was == Told() ? "the same" : "NOT THE SAME " + was + " / " + Told())}");
+        now = 48 + 10 + 40; Play(1.5f); Debug.Log($"WALK two days on: {Offers()} / {line}");
+        Before(0); var stood = cam.transform.localPosition;
+        var by = rack.TransformPoint(0, 0, 0.62f); cam.transform.position += (rack.TransformPoint(0, 1.15f, 0) - cam.transform.position) * 0.35f; int guided = Settings.Now.guide; Settings.Now.guide = 0; Shot("close"); cam.transform.position = rack.TransformPoint(-0.75f, 1.3f, 0.55f); cam.transform.LookAt(rack.TransformPoint(-0.05f, 1.22f, 0)); Shot("side"); Settings.Now.guide = guided;
+        var seat = GameObject.Find("camp_seat").transform; Stand(seat.position + (fire - seat.position).normalized * 0.4f, rack.position); Look((rack.position + fire) / 2 + Vector3.up * 1.3f); Play(0.5f); cam.transform.position += Vector3.down * 0.75f; Shot("seat"); Look(rack.position + Vector3.up * 1.3f); Play(0.5f); Shot("turned"); var rods = GameObject.Find("Rod rest").transform; Look(rods.position + Vector3.up); Play(0.4f); Shot("rods"); cam.transform.localPosition = stood;
+        Before(0); dry.Use(rack.GetComponent<CampSpot>()); Play(2.6f); Debug.Log($"WALK taken: {line}; {pouch.Count(Food.Dried)} in the pouch, {dry.Hanging.Count()} hang");
+        Shore(); typeof(Pouch).GetField("open", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(pouch, false);
+        pouch.Tick(0.02f, new Chore.Press { pouch = true }); Play(1.2f); Shot("pouch"); Debug.Log($"WALK in the pouch: {line}");
+        pouch.Use(null); Play(2.5f); Debug.Log($"WALK eaten: {line}; {pouch.Count(Food.Dried)} left");
+        Close();
+    }
+
     /// Turns the bow to a place and rows there, until something is so.
     static bool Row(Vector3 to, Func<bool> so, float longest)
     {

@@ -243,13 +243,14 @@ public static class BoatBuilder
         Lods(body, 0.25f, 0.06f, 0.003f);
         go.AddComponent<CampSpot>().kind = CampSpot.Kind.Boat;
 
-        boat.oars = new Transform[2];
+        (boat.oars, boat.wraps) = (new Transform[2], new GameObject[2]);
         for (int i = 0; i < 2; i++)
         {
             var oar = Model(Art + "oar.fbx", go.transform, Look);
             oar.name = i == 0 ? "Left oar" : "Right oar";
             Lods(oar, 0.12f, 0.004f);
             boat.oars[i] = oar.transform;
+            boat.wraps[i] = Wrap(oar.transform);
         }
 
         var wake = new GameObject("Wake").AddComponent<WaterDecal>();
@@ -392,6 +393,19 @@ public static class BoatBuilder
         EditorUtility.SetDirty(m);
         return m;
     }
+
+    /// The leather the traveller winds on an oar's handle (Tools/make_mended.py), off until it is made. It is drawn with the oar's own material.
+    internal static GameObject Wrap(Transform oar)
+    {
+        var wrap = Model(Art + "oar_wrap.fbx", oar, Skins());
+        Lods(wrap, 0.1f, 0.012f);
+        foreach (var r in wrap.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = ShadowCastingMode.Off; // the oar's shadow is as wide
+        wrap.SetActive(false);
+        return wrap;
+    }
+
+    /// The strap in a roll, held up while it is greased.
+    internal static Transform Strap(Transform parent) { var strap = Model(Art + "strap.fbx", parent, Skins()).transform; strap.gameObject.SetActive(false); return strap; }
 
     internal static GameObject Model(string file, Transform root, System.Func<string, string> look)
     {

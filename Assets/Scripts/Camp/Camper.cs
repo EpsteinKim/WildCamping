@@ -63,6 +63,16 @@ public class Camper : MonoBehaviour
         was = null; // the one half roasted is the first, and stays first
         return fish;
     }
+    /// The next raw fish that is light enough, or null; never the one half roasted. `take`: out of the bag, the rest kept in their order.
+    public (float kg, string kind)? RawFish(float most, bool take = false)
+    {
+        int i = 0, at = -1;
+        (float kg, string kind) fish = default;
+        foreach (var f in bag) { if (at < 0 && f.kg <= most && (i > 0 || rested == null)) (at, fish) = (i, f); i++; }
+        if (at < 0) return null;
+        if (take) { var all = bag.ToList(); all.RemoveAt(at); bag.Clear(); foreach (var f in all) bag.Enqueue(f); }
+        return fish;
+    }
     public Kettle kettle { get; private set; }
     public HotStone stone { get; private set; }
     /// How the left and the right hand hold things right now; null for an empty hand.
@@ -158,6 +168,9 @@ public class Camper : MonoBehaviour
     }
 
     Chore Busy { get { foreach (var c in chores) if (c.Busy) return c; return null; } }
+
+    /// Fine work before the eyes: nothing behind it is to be pointed out.
+    public bool AtWork { get { foreach (var c in chores) if (c.Fine) return true; return false; } }
 
     void LateUpdate()
     {

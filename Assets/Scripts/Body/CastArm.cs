@@ -13,11 +13,21 @@ public class CastArm
     static readonly Vector3[] over = { new(0.03f, 0.12f, 0.07f), new(0.06f, 0.17f, 0.04f), new(0.09f, 0.23f, -0.02f), new(0.1f, 0.26f, -0.07f), new(0.1f, 0.25f, -0.1f) };
     /// Seconds from the throw until the hand is down again.
     const float Settles = 1.1f, Blend = 0.16f;
-    float since = 9;
+    float since = 9, waits;
+    Vector3 shown, speed;
 
     public void Throw() => since = 0;
 
-    public void Step(float dt) => since += dt;
+    public void Step(float dt) { since += dt; waits += dt; }
+
+    /// The hand has weight and hangs on a chest that turns first (Trunk): in a throw it comes some 0.06 s after what is asked of it, else at once.
+    public Vector3 Heavy(Vector3 to)
+    {
+        if ((to - shown).sqrMagnitude > 0.16f) (shown, speed) = (to, default);
+        if (waits > 0) Trunk.Spring(ref shown, ref speed, to, Mathf.Lerp(20, 90, Mathf.InverseLerp(0.3f, 0.7f, since)), waits);
+        waits = 0;
+        return shown;
+    }
 
     /// `drawn`: 0 at rest, 1 with the rod all the way back.
     public Vector3 At(float drawn)

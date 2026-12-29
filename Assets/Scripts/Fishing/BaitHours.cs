@@ -8,6 +8,8 @@ public static class BaitHours
     /// Grasshoppers are about from mid afternoon to the end of the evening.
     public static bool HopperHour(float hour) => hour is >= 14 and < 20.5f;
     /// Caddis come off the brook at dusk.
+    /// When the grown ones flutter low over the brook: after dark falls and the evening's swarms are gone (Midges).
+    public static bool CaddisFlight(double clock) => clock % 24 is >= 21 and < 23;
     public static bool CaddisHour(float hour) => hour is >= 18 and < 22;
     static bool Running(Waters w) => (w & (Waters.Stream | Waters.Fall)) != 0;
 

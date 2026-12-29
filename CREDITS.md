@@ -33,6 +33,7 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 배: 나무배는 Tools/make_boat.py로, 노는 Tools/make_oar.py로 직접 만들었다. 닻돌은 Poly Haven rock_moss_set_02의 스캔 돌(CC0)을 물에 닳은 듯 둥글게 다듬은 것이다(Tools/make_tackle.py). 나뭇결은 Poly Haven hinoki_planks, CC0. 물때와 닳은 자국은 직접 만들었다. 섬의 쪽지는 Tools/make_pages.py가 쓴다.
 
 낚시 도구와 미끼: 파리, 스푼 루어, 바늘, 플라이 릴, 날도래 애벌레, 낚싯대 받침은 코드(Tube.cs, TackleBuilder.cs)로 직접 만들었다. 지렁이는 사진을 보고 Tools/make_baits.py로 직접 만들고 칠했다.
+- "Anas platyrhynchos (AM LB13331-4)" by Auckland Museum, https://commons.wikimedia.org/wiki/File:Anas_platyrhynchos_(AM_LB13331-4).jpg, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: three feathers cut out, recoloured, one with barbs drawn in, laid on models. (오리 깃털과 파리의 날개, Tools/make_feather.py, Tools/make_flyskin.py, 반드시 표시)
 - 메뚜기: "CC0 ハネナガイナゴ ♀ Long-winged Rice Grasshopper" by ffish.asia / floraZia.com, https://sketchfab.com/3d-models/11056cd43a844f8abc67831314dfc762, CC0, 표시 의무 없음. Objaverse에서 로그인 없이 받아 Tools/make_baits.py로 면을 줄이고, 마르면서 바랜 풀빛을 되살리고, 더듬이를 다시 이었다. (Tackle/hopper)
  들추는 돌과 나무토막은 위의 바위와 장작이다.
 

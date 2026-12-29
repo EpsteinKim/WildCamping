@@ -74,7 +74,7 @@ public static class ClimbBuilder
             for (float z = camp.z - 220; z < camp.z + 220; z += 4)
             {
                 float y = Height(x, z), up = Height(x + 12, z) - Height(x - 2, z), side = Mathf.Abs(Height(x, z + 10) - Height(x, z - 10)), away = Vector2.Distance(new Vector2(x, z), new Vector2(camp.x, camp.z));
-                if (y < camp.y + 2) continue;
+                if (y < camp.y + 2 || Land.Small && (new Vector2(x, z) - Brook.Foot).magnitude < 85) continue; // not beside the fall
                 float score = -Mathf.Abs(up - 6.5f) - side * 0.7f - away * 0.025f - Mathf.Abs(Height(x - 8, z) - y + 2) * 0.4f;
                 if (score > top) { top = score; best = new Vector3(x, y, z); }
             }

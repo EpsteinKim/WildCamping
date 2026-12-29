@@ -73,7 +73,7 @@ public static class ShoreBuilder
         var landing = new Vector2(boat.x, boat.z);
         var tarnCamp = TarnBuilder.Camp;
         var lake = Along(camp, 0, 110);
-        var tarn = Along(tarnCamp + (Tarn.Centre - tarnCamp).normalized * 4, Tarn.Level, 130);
+        var tarn = Land.Small ? new() : Along(tarnCamp + (Tarn.Centre - tarnCamp).normalized * 4, Tarn.Level, 130);
 
         // Walls and snow come down to the tarn elsewhere; things wash up where the shore is flat.
         bool Flat(Step s) => Mathf.Abs(Y(s.at - s.water * 2.5f) - s.level) < 1.1f;
@@ -91,14 +91,14 @@ public static class ShoreBuilder
         Debug.Log($"SHORE stones {laid}, corners {heaps.Values.Sum(h => h.stones[0].points.Count)}");
         // The tarn lies on shelves so nearly level that its waterline runs in long straight cuts, and round spits: strewn by area there, thickest at the line.
         var rill = GameObject.Find("Rill") is { } r ? new Vector2(r.transform.position.x, r.transform.position.z) : Vector2.one * 1e6f;
-        Strew(Tarn.Centre, 90, Tarn.Level, 0.9f, p => Mathf.Abs(Tarn.Out(p)) < 12 && (p - rill).magnitude > 4);
+        if (!Land.Small) Strew(Tarn.Centre, 90, Tarn.Level, 0.9f, p => Mathf.Abs(Tarn.Out(p)) < 12 && (p - rill).magnitude > 4);
         int wood = 0;
         for (int i = 6; i < lake.Count - 6; i += rng.Next(9, 19))
             if (Flat(lake[i]) && (lake[i].at - landing).magnitude > 6 && (lake[i].at - camp).magnitude > 7 && Drift(root, lake[i], new[] { 0, 1, 1, 2, 2, 3 }[rng.Next(6)], 0.5f)) wood++;
 
         // The brook below the wood, either side, and the round pool under the fall.
         foreach (int side in new[] { -1, 1 })
-            for (int i = 300; i < Brook.Down.Length - 12; i += 2)
+            for (int i = Land.Small ? 70 : 300; i < Brook.Down.Length - 12; i += 2)
             {
                 var k = Brook.Down[i];
                 var out_ = new Vector2(k.along.y, -k.along.x) * side;

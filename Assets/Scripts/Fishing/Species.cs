@@ -5,7 +5,7 @@ using UnityEngine;
 
 /// Kinds of water, as the angler's surroundings are told to the table. A place can be several at once: the bay is part of the lake.
 [Flags]
-public enum Waters { Lake = 1, Bay = 2, Pond = 4, Fall = 8, Stream = 16, Island = 32, Middle = 64, Rocks = 128, Tarn = 256 }
+public enum Waters { Lake = 1, Bay = 2, Pond = 4, Fall = 8, Stream = 16, Island = 32, Middle = 64, Rocks = 128, Tarn = 256, Mouth = 512 }
 
 /// One landed fish as the notebook keeps it. The field names are in every save.
 [Serializable]
@@ -17,6 +17,7 @@ public struct Catch
     public string where;
     public bool released;
     public bool weak; // let go after too long out of the water: it wobbled off
+    public string reach; // one of Beats.All, null in saves from before and on waters without a line there
     public string by; // "fly:N" the pattern, "bait:N" the Food, "lure" or "float"; null in saves from before
 
     /// For the save. The last fish may still be in the hands, neither kept nor let go: it is written as let go, for it never came into the bag, and an old fish written as kept would never be met again.
@@ -210,6 +211,9 @@ public sealed class Species
                 // After dark the bigger ones leave cover to feed in the tails of the pools.
                 new() { waters = Waters.Stream, from = 20.5f, to = 4.5f, deeper = 0.4f, chance = 0.45f, small = 0.12f, large = 0.45f, rare = 1.4f },
                 new() { waters = Waters.Fall, from = 4.5f, to = 20.5f, chance = 0.3f, small = 0.08f, large = 0.45f, rare = 1.6f },
+                // With a low sun some come down to where the brook runs out into the lake. Only where a trout would bite too: another fish, no sooner.
+                new() { waters = Waters.Mouth, from = 4.3f, to = 8, deeper = 1.6f, chance = 0.35f, small = 0.1f, large = 0.45f, rare = 1.6f },
+                new() { waters = Waters.Mouth, from = 17, to = 20.2f, deeper = 1.6f, chance = 0.35f, small = 0.1f, large = 0.45f, rare = 1.6f },
             },
         },
         new()
@@ -264,6 +268,18 @@ public sealed class Species
     static bool Any(Func<Haunt, bool> so) => Array.Exists(All, s => Array.Exists(s.haunts, h => so(h)));
     /// Whether anything at all bites there now.
     public static bool Bites(Spot spot) => Any(h => h.Fits(spot));
+
+    /// On the small land, which has no tarn and no pond (Land.Tell): both chars live in the cold pool under the fall, by the hours, depth, size and strength they have up there.
+    /// Only the common one comes in a third of the cases instead of always, for it shares this water with the trout.
+    public static void CharsUnderTheFall()
+    {
+        foreach (var s in new[] { Of("곤들매기"), Of(Silver) })
+        {
+            if (Array.Exists(s.haunts, h => h.waters == Waters.Fall)) continue;
+            s.haunts = s.haunts.Concat(s.haunts.Where(h => h.waters == Waters.Tarn && h.deeper < 2).Select(h => { h.waters = Waters.Fall; h.chance = Mathf.Min(h.chance, s.name == Silver ? 1 : 0.35f); return h; })).ToArray();
+        }
+        Of(Silver).remark = "폭포 밑 찬물에 산다. 해가 낮을 때 돌 곁으로 온다.";
+    }
 
     public static Species Of(string name) => Array.Find(All, s => s.name == name);
 

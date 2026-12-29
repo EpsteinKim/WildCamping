@@ -29,6 +29,14 @@ public static class DryFish
 
     static float Ease(float a, float b, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, x));
 
+    /// The cut before the tail fin where the body is thinnest: there it is tied.
+    public static int Stem(float[] round)
+    {
+        int thin = 14;
+        for (int k = 15; k <= 17; k++) if (round[k * 10 + 1] + round[k * 10 + 9] < round[thin * 10 + 1] + round[thin * 10 + 9]) thin = k;
+        return thin;
+    }
+
     /// Where a point of the body, one long with the snout at the origin and the tail at -z, has gone when it is `dry`. `round` is Fish.round.
     /// Everything is drawn towards the backbone by a share that nowhere reaches it, so no part can pass through another.
     public static Vector3 Shrunk(Vector3 v, float[] round, float dry)
@@ -37,10 +45,11 @@ public static class DryFish
         int k = (int)cut;
         float Of(int what) => Mathf.Lerp(round[k * 10 + what], round[k * 10 + 10 + what], cut - k);
         float y = v.y - Of(0), below = -y / Mathf.Max(Of(9), 0.01f), above = y / Mathf.Max(Of(1), 0.01f);
-        float belly = Ease(0.09f, 0.24f, s) * (1 - Ease(0.6f, 0.78f, s)), body = Ease(0.05f, 0.2f, s) * (1 - Ease(0.86f, 0.98f, s)), knot = Mathf.Exp(-(s - 0.8f) * (s - 0.8f) / 0.0016f);
-        float hollow = 0.36f * belly * Ease(0.05f, 0.65f, below) + 0.2f * body * Ease(0, 0.45f, above) * (1 - Ease(0.6f, 1, above)) + 0.22f * body + 0.18f * knot; // the walls of the empty belly fall in; the flesh beside the back sinks between spine and skin; the cord bites
+        float belly = Ease(0.09f, 0.24f, s) * (1 - Ease(0.6f, 0.78f, s)), body = Ease(0.05f, 0.2f, s) * (1 - Ease(0.86f, 0.98f, s)), throat = Ease(0.02f, 0.08f, s) * (1 - Ease(0.16f, 0.3f, s));
+        float tie = (s - Stem(round) / 20f) / 0.03f, knot = Mathf.Exp(-tie * tie);
+        float hollow = Mathf.Max(0.42f * belly, 0.35f * throat) * Ease(0, 0.75f, below) + 0.16f * body * Ease(0, 0.45f, above) * (1 - Ease(0.6f, 1, above)) + 0.34f * body + 0.18f * knot; // the walls of the empty belly fall in until it is an edge; the flesh beside the back sinks between spine and skin; the cord bites
         v.x *= 1 - hollow * dry;
-        v.y -= y * ((y < 0 ? 0.27f * belly + 0.1f * body : 0.09f * body) + 0.13f * knot) * dry; // seen from the side its belly line runs up from the throat on, the whole fish is leaner
+        v.y -= y * ((y < 0 ? Mathf.Max(0.42f * belly, 0.34f * throat) + 0.08f * body : 0.09f * body) + 0.16f * knot) * dry; // seen from the side its belly line runs up from the throat on, the whole fish is leaner
         // The fins above and below the body are paper by now and curl.
         float fin = Mathf.Max(Ease(1.1f, 1.7f, below), Ease(1.1f, 1.7f, above), Ease(0.93f, 1, s));
         v.x += fin * dry * 0.009f * Mathf.Sin(s * 41 + y * 30);

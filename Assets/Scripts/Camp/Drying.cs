@@ -20,6 +20,8 @@ public class Drying : Chore
     public const float Bar = 1.36f, Thick = 0.015f, Apart = 0.36f;
     public const int Slots = 3;
     const int Round = 18, Loops = 5;
+    /// Turns after which the cord goes round the tail, and round the pole; how far under the pole's middle the tail is tied.
+    const float Tail = 0.5f, Pole = 3, Below = Thick + 0.008f;
     const float Rises = 1.1f, Wound = Rises + 4.4f, Tied = Wound + 0.5f, Loose = 1.2f, Away = 2.1f;
 
     class Body
@@ -40,6 +42,7 @@ public class Drying : Chore
         public Vector3 at; // where it is tied, in the rack's space
         public Quaternion lies;
         public Vector2 stem; // half its thickness and half its height there, metres
+        public Vector3 tie; // the stem as it is by now: half its thickness, its middle, half its height
         public double done;
     }
 
@@ -164,7 +167,8 @@ public class Drying : Chore
         // The other hand leads the cord round tail and pole, draws it tight and lets go.
         float round = Mathf.Lerp(0, Loops, Mathf.InverseLerp(Rises, Wound, t)), tight = Ease(Wound - 0.1f, Wound + 0.2f, t);
         doing.line.positionCount = (int)(round * Round) + (t >= Rises ? 1 : 0);
-        var end = rack.TransformPoint(Turn(doing, round, 0.03f + 0.03f * tight));
+        Lash(doing); // points added are empty until set
+        var end = doing.all.TransformPoint(Turn(doing, round, 0.03f + 0.03f * tight));
         fingers.SetPositionAndRotation(Vector3.Lerp(eye.TransformPoint(-0.2f, -0.5f, 0.3f), end, Ease(Rises - 0.5f, Rises, t)), eye.rotation);
         onCord.Closed = Ease(Rises - 0.6f, Rises, t) * (1 - Ease(Wound + 0.2f, Tied, t));
         if (t > Rises - 0.6f) camper.Held[0] = onCord;
@@ -183,7 +187,7 @@ public class Drying : Chore
         camper.Held[1] = onFish;
         float round = Mathf.Lerp(Loops, 0, Mathf.InverseLerp(0.5f, Loose, t));
         doing.line.positionCount = (int)(round * Round);
-        fingers.SetPositionAndRotation(rack.TransformPoint(Turn(doing, round, 0.03f)), eye.rotation);
+        fingers.SetPositionAndRotation(doing.all.TransformPoint(Turn(doing, round, 0.03f)), eye.rotation);
         onCord.Closed = Ease(0.1f, 0.5f, t) * (1 - Ease(Loose, Loose + 0.3f, t));
         if (t < Loose + 0.3f) camper.Held[0] = onCord;
         doing.all.position = Vector3.Lerp(knot, eye.TransformPoint(0.12f, -0.75f, 0.3f), Ease(Loose, Away, t));
@@ -202,7 +206,7 @@ public class Drying : Chore
         if (t < 0) return;
         t = -1;
         if (!taking) { bodies.Remove(doing); Drop(doing); }
-        else (doing.all.position, doing.line.positionCount) = (rack.TransformPoint(doing.at), Loops * Round);
+        else { (doing.all.position, doing.line.positionCount) = (rack.TransformPoint(doing.at), Loops * Round); Lash(doing); }
         doing = null;
     }
 
@@ -238,9 +242,7 @@ public class Drying : Chore
         int model = Array.IndexOf(Species.Models, who.model);
         var b = new Body { hung = h, of = angler.fishes[model], tint = who.tint, dried = dried[(model * 3)..(model * 3 + 3)], seed = Mathf.Repeat(h.kg * 977.7f, 50) + h.slot * 9, done = DryFish.Done(h.from) };
         float size = b.of.lengthAtKg * Mathf.Pow(h.kg, 1 / 3f), side = h.back ? -1 : 1;
-        // Tied where it is thinnest before the tail fin, a little ahead of the fin's root.
-        int thin = 14;
-        for (int k = 14; k <= 17; k++) if (Deep(b.of, k) < Deep(b.of, thin)) thin = k;
+        int thin = DryFish.Stem(b.of.round);
         b.stem = new Vector2(b.of.round[thin * 10 + 5], Deep(b.of, thin) / 2) * size;
         b.at = new Vector3((h.slot - 1) * Apart, Bar, side * (Thick + b.stem.x));
         b.all = new GameObject("Drying fish").transform;
@@ -253,10 +255,10 @@ public class Drying : Chore
         var body = new GameObject("Body").transform;
         body.SetParent(b.all, false);
         body.localScale = Vector3.one * size;
-        body.localPosition = new Vector3(0, -(b.of.round[thin * 10] + (b.of.round[thin * 10 + 1] - b.of.round[thin * 10 + 9]) / 2), thin / 20f) * size;
+        body.localPosition = new Vector3(0, -(b.of.round[thin * 10] + (b.of.round[thin * 10 + 1] - b.of.round[thin * 10 + 9]) / 2), thin / 20f) * size + Vector3.forward * Below;
         b.grip = new GameObject("Grip").transform;
         b.grip.SetParent(b.all, false);
-        b.grip.localPosition = new Vector3(0, 0, 0.085f);
+        b.grip.localPosition = new Vector3(0, 0, 0.1f);
         var from = Looks(b.of);
         var group = body.gameObject.AddComponent<LODGroup>();
         var lods = new LOD[2];
@@ -280,10 +282,9 @@ public class Drying : Chore
         if (feet) Physics.IgnoreCollision(feet, touch);
         Bounce.On(body);
         b.line = new GameObject("Cord").AddComponent<LineRenderer>();
-        b.line.transform.SetParent(rack, false);
-        (b.line.useWorldSpace, b.line.widthMultiplier, b.line.sharedMaterial, b.line.shadowCastingMode, b.line.numCapVertices) = (false, 0.005f, cord, ShadowCastingMode.Off, 2);
+        b.line.transform.SetParent(b.all, false);
+        (b.line.useWorldSpace, b.line.widthMultiplier, b.line.sharedMaterial, b.line.shadowCastingMode, b.line.numCapVertices) = (false, 0.003f, cord, ShadowCastingMode.Off, 2);
         b.line.positionCount = Loops * Round;
-        Lash(b);
         Shape(b, DryFish.At(h.from, Save.Clock()));
         return b;
     }
@@ -298,14 +299,16 @@ public class Drying : Chore
 
     static float Deep(Fish f, int cut) => f.round[cut * 10 + 1] + f.round[cut * 10 + 9];
 
-    /// The cord goes twice round the tail close under the pole, then three times round tail and pole together, turn beside turn; it begins and ends behind.
+    /// The cord in the fish's own space: a short end hangs before the flank, two turns and a half close round the stem of the tail, then two round the pole beside it. Sized to the flesh as it is by now.
     static Vector3 Turn(Body b, float round, float off)
     {
-        float a = round * 2 * Mathf.PI - Mathf.PI / 2, side = Mathf.Sign(b.at.z), over = Ease(1.85f, 2.15f, round);
-        var tail = new Vector3((b.stem.y * 1.05f + 0.002f + off) * Mathf.Cos(a), -Thick - 0.013f + 0.0045f * round, b.stem.x + Thick + (b.stem.x * 1.1f + 0.003f + off) * Mathf.Sin(a));
-        var both = new Vector3((b.stem.y * 0.92f + 0.002f + off) * Mathf.Cos(a) + 0.004f * (round - 3.5f), (Thick + 0.004f + off) * Mathf.Cos(a), b.stem.x + (Thick + b.stem.x + 0.004f + off) * Mathf.Sin(a));
-        var p = Vector3.Lerp(tail, both, over);
-        return new Vector3(b.at.x + p.x, b.at.y + p.y, side * p.z);
+        float t = (Mathf.Clamp(round, Tail, Pole) - Tail) * 2 * Mathf.PI, front = Mathf.Sign((b.lies * Vector3.right).z * b.at.z);
+        var tail = new Vector3(front * Mathf.Cos(t) * (b.tie.x + 0.002f + off), b.tie.y + Mathf.Sin(t) * (b.tie.z + 0.002f + off), Below - 0.0028f * (t / 2 / Mathf.PI - 1.25f));
+        if (round < Tail) return tail + new Vector3(front * 0.003f, 0.003f, 0.03f) * (1 - round / Tail);
+        if (round <= Pole) return tail;
+        float a = (round - Pole) * 2 * Mathf.PI, far = Thick + 0.002f + off;
+        var pole = new Vector3(b.stem.y * 1.4f + 0.003f + 0.0035f * (round - Pole), -far * Mathf.Cos(a), -Mathf.Sign(b.at.z) * far * Mathf.Sin(a));
+        return Vector3.Lerp(tail, Quaternion.Inverse(b.lies) * (pole - new Vector3(0, 0, b.at.z)), Ease(Pole, Pole + 0.35f, round));
     }
 
     static readonly Vector3[] path = new Vector3[Loops * Round];
@@ -320,6 +323,13 @@ public class Drying : Chore
         b.shown = dry;
         for (int i = 0; i < 2; i++) DryFish.Shape(b.shapes[i], b.made[i].at, b.made[i].normals, b.made[i].uv, b.of.round, dry);
         for (int i = 0; i < b.skins.Length; i++) DryFish.Skin(b.skins[i], b.fresh[i], b.tint, dry, b.dried);
+        var r = b.of.round;
+        int k = DryFish.Stem(r);
+        var body = b.all.Find("Body");
+        Vector3 At(float x, float y) => body.localPosition + body.localScale.x * DryFish.Shrunk(new Vector3(x, r[k * 10] + y, -k / 20f), r, dry);
+        float up = At(0, r[k * 10 + 1]).y, down = At(0, -r[k * 10 + 9]).y;
+        b.tie = new Vector3(At(r[k * 10 + 5], 0).x, (up + down) / 2, (up - down) / 2);
+        Lash(b);
     }
 
     void Drop(Body b)

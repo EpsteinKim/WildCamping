@@ -47,7 +47,7 @@ public static class RackBuilder
         var from = AssetDatabase.LoadAssetAtPath<Material>(World + "camp_cord.mat");
         var m = AssetDatabase.LoadAssetAtPath<Material>(World + "twine.mat");
         if (m) m.CopyPropertiesFromMaterial(from); else AssetDatabase.CreateAsset(m = new Material(from), World + "twine.mat");
-        m.SetColor("_BaseColor", from.GetColor("_BaseColor") * new Color(1.4f, 1.32f, 1.15f));
+        m.SetColor("_BaseColor", from.GetColor("_BaseColor") * new Color(1.15f, 1.07f, 0.92f));
         EditorUtility.SetDirty(m);
         return m;
     }

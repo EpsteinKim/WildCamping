@@ -97,7 +97,7 @@ WorldBuilder.Build에 한 줄: `GuideBuilder.Add(player, ground);` (ShoreBuilder
 
 ## 흰 원 안의 것, 한 단추 두 뜻 (2026-12-28)
 - 파리의 기둥은 물 위에서 12x15 화소, 루어의 꼬리 바늘에 흰 털(`AnglerTackle.Hair`, 12x24 화소). 줄이 나가 있을 때만 커진다. 원은 루어가 그려지는 자리(`FloatPosition`)에 있다: 전에는 `HookPosition`이라 비껴 있었다. 사진: `WalkCheck.SeenFly`, `SeenFlyLate`, `SeenLure`(6, 10, 14 m 어림).
-- 루어: 물기 전에는 감기와 톡톡만, 문 순간 원이 그 자리에서 금빛이 되고 왼쪽 위도 "물었다! 지금 왼쪽 버튼을 눌러 채기"(`Goals.Now.took`). 사진: `WalkCheck.LureWords`. 무는 순간보다 한 프레임이라도 먼저 누른 톡톡은 채기가 아니다(`Angler.Struck`, 바꾸지 않았다).
+- 루어: 물기 전에는 감기와 톡톡만, 문 순간 원이 그 자리에서 금빛이 되고 왼쪽 위도 "물었다! 지금 왼쪽 버튼을 눌러 채기"(`Goals.Now.took`). 사진: `WalkCheck.LureWords`. 물기 전 0.4초 안에 눌러 누른 채인 톡톡은 채기다(`Chase.Tapped`, `Angler.TapStrikes`. 루어만. 2026-12-29에 정함). 먼저 놓았거나 더 오래 누르고 있던 것은 아니다.
 - 얕은 데 떨어진 루어와 파리는 왼쪽 위도 얕다고 말한다(`Angler.Thin`).
 - 호수에서 플라이로 얕은 데 던지면 "먼저 감은 뒤 개울로" 하고, 줄이 나가 있어도 '개울' 화살표가 뜬다(`Guide.sent`). 할 일이 "개울에서 물고기 낚기"면 호수에서는 어느 낚싯대든 그렇다(`Goals.ToBrook`, `Angler.Brookward`); 다른 할 일에서 루어와 찌는 그대로 "더 멀리 던지기". 파리 기둥은 성긴 털 다발, 루어 털은 검은 등에 흰 배(`AnglerTackle.Tuft`). 밤 14 m의 루어는 등불 없이 거의 안 보인다(`WalkCheck.SeenLureNight`). 밤에 줄이 물에 있으면 구석은 등불 대신 낚시를 말한다.
 - 날벌레 한 마리의 길: `WalkCheck.SwarmStrip`(셰이더의 `_SwarmMark`). 깔따구의 밤, 안내 끔: `SwarmBareMidge`. 멈춘 사진에서는 여전히 눈이나 새로 읽힌다.

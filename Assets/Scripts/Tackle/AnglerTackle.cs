@@ -694,6 +694,9 @@ public partial class Angler
     }
 
     /// The left button while something is out. True when the rod strikes or twitches.
+    bool TapStrikes => Way == Tackle.Lure && Hold && chase != null && chase.Tapped(clock - tappedAt);
+    float tappedAt = -9; // clock of the last twitch of the lure
+
     bool Struck()
     {
         if (Sim.Fish != FishState.None) return true;
@@ -843,7 +846,7 @@ public partial class Angler
         Did?.Invoke(TackleSound.Bump, at);
         if (life && Way == Tackle.Fly) life.Get<Rings>().Drop(new Vector3(at.x, waterAt, at.z), 0.35f, 0.15f); // on running water too: Rings carries it down the current
         // The first one says what it looks like, the rest only that it came: the window is the same as any take's.
-        Teach("soft", "약한 입질! 물고기가 살짝 물었다. 기다리지 말고 바로 왼쪽 버튼으로 챕니다", "약한 입질! 바로 왼쪽 버튼으로 챕니다");
+        if (!TapStrikes) Teach("soft", "약한 입질! 물고기가 살짝 물었다. 기다리지 말고 바로 왼쪽 버튼으로 챕니다", "약한 입질! 바로 왼쪽 버튼으로 챕니다");
     }
 
     void Took()
@@ -861,7 +864,7 @@ public partial class Angler
             bendSpeed += (Sim.Line[1] - Sim.Line[0]).normalized * 6;
             Did?.Invoke(TackleSound.Take, lure.position);
             if (jigging) Hint.Say("툭! 왼쪽 버튼으로 채세요"); // jigged, the take comes on the fall: a tick through the rod
-            else Teach("lure-take", "덜컥! 왼쪽 버튼으로 채세요"); // the cue itself: the same words stand at the rod's tip and in the corner, the window is only 1.3 s
+            else if (!TapStrikes) Teach("lure-take", "덜컥! 왼쪽 버튼으로 채세요"); // the cue itself: the same words stand at the rod's tip and in the corner, the window is only 1.3 s
             return;
         }
         var at = cast.Fly;
@@ -1434,9 +1437,7 @@ public partial class Angler
         if (down && thin < 9) thin = chase == null && Brook.Level(at) > 0.3f && !Species.Bites(Here(waterAt - GroundAt(at))) ? thin + dt : 9;
         if (thin is >= 2 and < 9) { thin = 9; Silent(at); }
         if (!down || chase != null || drag > 0.35f || cast.Out < FlyLine.Least + 0.8f || waterAt - GroundAt(at) + Brook.Dip(at) < 0.3f) return;
-        // Evening and early morning are the hours of the hatch, when fish look up, on top of their being hungrier then.
-        double hour = Save.Clock() % 24;
-        float looking = hour is > 16.5 and < 21 or > 4.3 and < 8.5 ? 1.4f : hour is > 21 or < 4.3 ? 0.6f : 1;
+        float looking = Appetite.ForFly(Save.Clock() % 24);
         if (Nymph) looking *= Nymphing;
         else if (Hatching != Insect.None && Hatches.Matches(Dressed, Hatching)) looking *= 1.8f; // the fly they are looking for
         looking *= SeenFly;
@@ -1764,9 +1765,7 @@ public partial class Angler
         jigging = !Wooden && Rower.Under && Rower.Under.Sim.Velocity.magnitude < 0.4f && deepHere > 3 && at.y - ground < 1.5f && Lies.Under(tip, at);
         if (jigging) Hint.Once("jig", "바닥에 닿았다. 오른쪽 버튼으로 줄을 거두고, 왼쪽 버튼으로 툭 들었다 놓으세요");
         if (chase != null || Sim.Stuck || moving < 0.15f) return;
-        // By day they keep below, where it is cool and dim; in the evening they hunt near the top too.
-        double hour = Save.Clock() % 24;
-        float depth = waterAt - at.y, good = hour is > 8 and < 17 ? Mathf.Lerp(0.25f, 1.3f, Mathf.InverseLerp(0.5f, 2.2f, depth)) : Mathf.Lerp(0.9f, 1.2f, depth);
+        float good = Appetite.ForLure(Save.Clock() % 24, waterAt - at.y, InStream);
         if (jigging) good *= 2; // worked where the deep fish are, all the time it is in the water
         if ((patience -= dt * good * Hunger(at) * Read(at).Bites * (1 + 0.8f * Grounds.In(at)) * Chum.Factor(at, Save.Clock())) < 0 && Sim.LineLength > (jigging ? 2.5f : 5)) Come(at);
     }

@@ -1207,6 +1207,36 @@ public static partial class HandsCheck
         angler.Reel = true; Step(0.6f); Film("fish"); angler.Reel = false;
         Sheet($"rods-{way}".ToLower());
     });
+    /// `Cuffs`: the sleeve large, winding the float rod and with a trout in the hands: view, both cuffs, both elbows from the side.
+    static void Cuffs() => Run(() =>
+    {
+        (Wide, High, Columns) = (640, 480, 5);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var arms = Of<Arm[]>(hands, "arms");
+        Transform At(int side, string n) => arms[side].GetComponentsInChildren<Transform>(true).First(t => t.name == n);
+        void Look()
+        {
+            Seen(Eyes);
+            for (int i = 0; i < 2; i++) Near(Vector3.Lerp(At(i, "hand").position, At(i, "fore").position, 0.25f), null, 22);
+            for (int i = 0; i < 2; i++) Near(At(i, "fore").position, new Vector3(i == 0 ? -0.45f : 0.45f, 0.15f, 0.25f));
+            // The cuff's drop, mm, and how much of it is straight down.
+            for (int i = 0; i < 2; i++)
+            {
+                var coat = arms[i].GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "sleeve"); var (with, bare) = (new Mesh(), new Mesh());
+                int x = coat.sharedMesh.GetBlendShapeIndex(Enumerable.Range(0, coat.sharedMesh.blendShapeCount).Select(coat.sharedMesh.GetBlendShapeName).First(n => n.EndsWith("hang_x")));
+                var was = (coat.GetBlendShapeWeight(x), coat.GetBlendShapeWeight(x + 1)); coat.BakeMesh(with, true); coat.SetBlendShapeWeight(x, 0); coat.SetBlendShapeWeight(x + 1, 0); coat.BakeMesh(bare, true);
+                coat.SetBlendShapeWeight(x, was.Item1); coat.SetBlendShapeWeight(x + 1, was.Item2);
+                var most = with.vertices.Zip(bare.vertices, (p, q) => coat.transform.TransformVector(p - q)).OrderByDescending(d => d.sqrMagnitude).First();
+                Debug.Log($"HANG {i}: {most.magnitude * 1000:0.0} mm, down {-most.y * 1000:0.0}, forearm slope {(At(i, "fore").position - At(i, "hand").position).normalized.y:0.00}");
+            }
+            Debug.Log($"ELBOWS {Vector3.Angle(At(0, "fore").position - At(0, "hand").position, At(0, "upper").position - At(0, "fore").position):0} {Vector3.Angle(At(1, "fore").position - At(1, "hand").position, At(1, "upper").position - At(1, "fore").position):0}");
+        }
+        Take(Tackle.Float); Step(2); angler.Hold = true; Step(0.8f); angler.Hold = false; Step(4);
+        angler.Reel = true; Step(2); Look(); Step(0.35f); Look(); angler.Reel = false;
+        Land("무지개송어", 1.2f); Step(3); Look();
+        Sheet("cuffs");
+        (Wide, High, Columns) = (800, 600, 4);
+    });
     /// `Eases`: a fish on the lure rod, wound, only held, the rod raised, wound again; the left hand every 0.2 s from the eye.
     static void Eases() => Run(() =>
     {

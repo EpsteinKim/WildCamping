@@ -17,6 +17,8 @@ plain = lambda i, k, n, c: (.953 + .02 * k / c, .84 + .04 * i / n)
 def barb(rnd): u = rnd.uniform(.02, .46); return lambda i, k, n, c: (u + .004 * k / c, .79 + .17 * i / (n - 1))
 def strand(rnd): u = rnd.uniform(.912, .992); return lambda i, k, n, c: (u, .01 + .73 * i / (n - 1))
 PLAIN = {'feather': plain, 'wing': plain, 'hair': plain}
+Q = 1  # how much of a fly is made: 1 in the hand, less for the rod and the water (flies)
+few = lambda n: max(2, round(n * Q))
 class Solid:
     def __init__(s): s.v, s.f, s.m, s.mats, s.uv = [], [], [], [], []
     def slot(s, name):
@@ -43,6 +45,7 @@ class Solid:
             for i in (0, n - 1): put(tuple(i * c + k for k in range(c)), True)
     def tube(s, points, radii, mat, sides=8, paint=None, caps=True, lay=None):
         pts = [np.array(p, float) for p in points]; rings = []; side = None
+        if Q < 1: sides = max(3, round(sides * .6)); pts = pts[::2] + pts[-1:] * (len(pts) % 2 == 0) if len(pts) > 5 else pts
         for i, p in enumerate(pts):
             d = pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]; d /= np.linalg.norm(d)
             if side is None: side = np.cross(d, (0, 1, 0) if abs(d[1]) < .9 else (1, 0, 0))
@@ -108,7 +111,7 @@ def plume(s, root, tip, wide, bow, n, bare=.12, quill=.00016, barb='wing', stem=
             s.tube(pts, (lambda q: (broad(q), quill * .22)) if abs(way[2]) > .7 else (lambda q: (quill * .22, broad(q))), barb, 4)
 
 brng = np.random.default_rng(61)
-def slip(s, root, tip, wide, aside, bow, cup, tile, narrow=.22, nx=5, nz=9, face=(1, 0, 0)):
+def slip(s, root, tip, wide, aside, bow, cup, tile, narrow=.10, nx=5, nz=9, face=(1, 0, 0)):
     """A wing: the end of a real feather, gathered at the thread and opening. `aside` is the side it leans and bows to, `cup` how far its edges curl that way."""
     root, tip = np.array(root, float), np.array(tip, float); way = tip - root; way /= np.linalg.norm(way); face = np.array(face, float) * aside; face -= way * face.dot(way); face /= np.linalg.norm(face); across = np.cross(way, face)
     rows = []
@@ -120,9 +123,9 @@ BARRED, WHITE = (.004, .496, .02, .746), (.505, .87, .02, .746)
 
 def fuzz(s, n, r, back, front, long, mat='feather', about=None, mid=lambda z: .0004):
     """Dubbing teased out: short fibres that lie back along the body, all round or `about` one side."""
-    for i in range(n):
+    for i in range(few(n)):
         z = brng.uniform(back, front); a = brng.uniform(0, TAU) if about is None else brng.normal(*about); d = np.array((math.cos(a), math.sin(a), 0)); at = np.array((0, mid(z), z)) + d * r(z) * .85; l = long * brng.uniform(.5, 1.2); e = brng.uniform(.25, 1.0)
-        s.tube([at, at + (d * math.sin(e) - np.array((0, 0, math.cos(e)))) * l], lambda t: .000045 * (1 - .6 * t), mat, 3, caps=False)
+        s.tube([at, at + (d * math.sin(e) - np.array((0, 0, math.cos(e)))) * l], lambda t: .000045 / Q ** .5 * (1 - .6 * t), mat, 3, caps=False)
 def coils(r, back, front, turns, thick):
     """The yarn or dubbed thread, turn beside turn: what makes the body, round and closed at its end."""
     return lambda z: r(z) * (1 - thick + thick * abs(math.sin(math.pi * turns * (z - back) / (front - back))) ** .6)
@@ -142,7 +145,6 @@ def export(objs):
     bpy.ops.export_scene.fbx(filepath=f'{out}/tackle.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False)
 
 made = []
-def seat(s, y=.0006): s.tube([(0, y, -.0022), (0, y + .0006, -.0022), (0, y + .0011, -.0022)], lambda t: .00055 * (1 - .35 * t), 'rib', 8)  # thread round the foot of the bright post, which the game stands there
 
 # ---------------------------------------------------------------- the two lures, after photographs of a 7 cm balsa minnow and hammered spoons. They share one picture, lures_d/n/m.png, 512 x 512 at some 70 px/cm:
 # the minnow's body unrolled in the upper half (nose left, belly at both edges), the spoon's two faces below it, the lip and a patch of bare wood to their right.
@@ -314,18 +316,7 @@ haze = noise((128, 112), (12, 14), 42) * .5 + noise((128, 112), (2, 9), 43) * .5
 d[box] = (.93, .90, .80, 0); d[box][..., 3] = .10 + .05 * haze + .17 * (1 - step(.05, .4, edge)); n[box][..., :3] = (.5, .5, 1); m[box][..., 0] = 0; m[box][..., 1] = 1; m[box][..., 3] = .92 - .1 * np.clip(haze, 0, 1)
 png('lures_d', d); png('lures_n', n); png('lures_m', m); png('lures_b', np.ones((8, 8, 4)) * (.5, .5, 1, 1))
 
-# ---------------------------------------------------------------- the dry fly on a size 14 hook: tail, ribbed body, wings standing up, a full hackle
-s = Solid(); H = .011
-hook(s, H, (0, 0, 0), up=-1, wire=.00028)
-for i in range(7):  # tail fibres
-    q = (i - 3) * .09; s.tube([(0, .0001, -H + .0008), (math.sin(q) * .009, .0013 + .0002 * (i % 2), -H - .0085 * math.cos(q))], lambda t: .00011 * (1 - .8 * t), 'feather', 4)
-r = taper(.00078, -.0112, -.0028); dressed(s, r, -.0112, -.0028, 14, .13); fuzz(s, 160, r, -.0110, -.0032, .0007); stem(s, -.0106, -.0034, 5, r, 'rib', .00007)
-s.tube([(0, .0004, -.0030 + .0026 * t) for t in np.linspace(0, 1, 9)], lambda t: .00062 * math.sqrt(max(.05, 1 - max(0, t * 1.5 - .5) ** 2)), 'rib', 10)  # the thread head
-for side in (-1, 1): slip(s, (side * .0004, .0009, -.0032), (side * .0036, .0106, -.0044), .0062, side, .0007, -.0006, BARRED)  # wings: two slips of a white feather, split
-for i in range(44):  # hackle: fibres all round, a little back and staggered
-    a = i * TAU / 44 + rng.normal(0, .05); r = .0058 + rng.normal(0, .0006); z0 = -.0024 + (i % 3) * .00045
-    d = np.array((math.cos(a), math.sin(a), -.12)); s.tube([(0, .0004, z0), np.add((0, .0004, z0), d * r)], lambda t: .00009 * (1 - .85 * t), 'feather', 3, lay=barb(brng))
-seat(s); made.append(s.done('fly', 60))
+rng.normal(size=88)  # the numbers the dry fly took here before it moved down to the others: what follows keeps its own
 
 # ---------------------------------------------------------------- the float: a pear of balsa on a keel, a black waist ring, fluorescent top, banded antenna and a luminous tip
 s = Solid()
@@ -467,26 +458,6 @@ s.lathe([(-.005, 0), (-.0045, .0022), (0, .0032), (.0045, .0022), (.005, 0)], 'g
 s.ring((0, 0, -.006), (0, 0, 1), .0022, .0004, 'steel', steps=12)
 made.append(s.done('bead', 50))
 
-# ---------------------------------------------------------------- flies tied at camp, by size (Angler picks by the size chosen, and paints the feather the shade chosen):
-# a small one dressed like a midge, slim with a sparse hackle and no wings; a large one like a mayfly, with long tails and tall wings. Their own numbers.
-frng = np.random.default_rng(31)
-def tied(name, tails, tail_long, body_r, hackle_n, hackle_r, wing_tall):
-    s = Solid(); H = .011
-    hook(s, H, (0, 0, 0), up=-1, wire=.00028)
-    for i in range(tails):
-        q = (i - (tails - 1) / 2) * (.16 if tails < 4 else .09)
-        s.tube([(0, .0001, -H + .0008), (math.sin(q) * tail_long, .0013, -H - tail_long * math.cos(q))], lambda t: .00011 * (1 - .8 * t), 'feather', 4)
-    r = taper(body_r * .9, -.0112, -.0028); dressed(s, r, -.0112, -.0028, 14, .13); fuzz(s, 160, r, -.0110, -.0032, .0006); stem(s, -.0106, -.0034, 5, r, 'rib', .00007)
-    s.tube([(0, .0004, -.0030 + .0026 * t) for t in np.linspace(0, 1, 9)], lambda t: .00062 * math.sqrt(max(.05, 1 - max(0, t * 1.5 - .5) ** 2)), 'rib', 10)
-    if wing_tall > 0:
-        for side in (-1, 1): slip(s, (side * .0004, .0009, -.0032), (side * .0030, wing_tall, -.0050), .0078, side, .0006, -.0007, BARRED)
-    for i in range(hackle_n):
-        a = i * TAU / hackle_n + frng.normal(0, .05); r = hackle_r + frng.normal(0, .0005); z0 = -.0024 + (i % 3) * .00045
-        d = np.array((math.cos(a), math.sin(a), -.12)); s.tube([(0, .0004, z0), np.add((0, .0004, z0), d * r)], lambda t: .00009 * (1 - .85 * t), 'feather', 3, lay=barb(brng))
-    seat(s); made.append(s.done(name, 60))
-tied('fly_small', 0, 0, .00075, 22, .0042, 0)
-tied('fly_large', 3, .014, .00085, 48, .0066, .0125)
-
 # ---------------------------------------------------------------- the feather that is wound into the hackle, 55 mm: the bare quill at the origin, the tip towards +z
 s = Solid(); plume(s, (0, 0, 0), (0, 0, .055), .0075, 0, 44, .16, .0005, 'feather', 'quill'); made.append(s.done('hackle', 60))
 
@@ -568,60 +539,82 @@ s.tube(side(0) + [bag(a, 1) for a in np.linspace(.35, math.pi - .35, 9)] + side(
 s.uv[sewn:] = [[(u, .98 + .015 * (v * 9 % 1)) for u, v in f] for f in s.uv[sewn:]]
 made.append(s.done('netbag', 100))
 
-# ---------------------------------------------------------------- three more flies, each after its insect and after photographs of the pattern: the caddis with a wing of deer hair laid back over a body
-# wound with hackle from end to end, its butts clipped before the eye; the white moth, thick and pale, wound the same, with a soft wing swept back; the caddis larva, humped, in rings, brown plates behind a brown head, no tail
-crng = np.random.default_rng(57)
+# ---------------------------------------------------------------- the flies, all made here twice: whole for the hand (`fly`), and with a third or less of it for the rod and the water (`fly_far`).
+# The dry fly of the box; the midge, slim, sparse, without wings; the mayfly with long tails and tall wings; the caddis with a wing of deer hair laid back over a body wound with hackle from end to end, its butts clipped
+# over the eye; the white moth, wound the same, with two slips of a white quill swept back; the caddis larva, humped, in rings, brown plates behind a small head, no tail. After photographs of the insect and of the pattern.
 def bent(s):
     """The hook, its small eye bent down."""
-    hook(s, .011, (0, 0, 0), up=-1, wire=.00025, eye=False, bend=14, sides=8); s.ring((0, -.00022, .00042), (1, 0, 0), .00048, .00017, 'steel', sides=6, steps=18, turns=1.02)
-def hackled(s, back, front, turns, n, low, high, r):
+    hook(s, .011, (0, 0, 0), up=-1, wire=.00025, eye=False, bend=14, sides=8); s.ring((0, -.00022, .00042), (1, 0, 0), .00048, .00017, 'steel', sides=6, steps=18 if Q == 1 else 9, turns=1.02)
+def thread(s, back, front, big, small, mat='rib', y=.0004):
+    """A head of wound thread: turn beside turn, running down to the eye."""
+    s.tube([(0, y - .0002 * t, back + (front - back) * t) for t in np.linspace(0, 1, 21)], lambda t: (small + (big - small) * math.sin(math.pi / 2 * min(1, (1 - t) * 1.25)) * min(1, .55 + t * 5)) * (1 + .05 * math.sin(t * TAU * 5)), mat, 10)
+def hackled(s, back, front, turns, n, low, high, r, loose=.45):
+    n = few(n)
     for i in range(n):
-        t = i / (n - 1); a = t * turns * TAU; z = back + (front - back) * t; up = max(0, math.sin(a)); long = (low + (high - low) * up) * (.72 + .28 * t) * crng.uniform(.82, 1.08); b = a + crng.normal(0, .10); d = np.array((math.cos(b), math.sin(b), -.10 + crng.normal(0, .10)))
-        at = np.array((math.cos(a) * r(z), .0004 + math.sin(a) * r(z), z)); s.tube([at, at + d * long * .55, at + d * long + (0, 0, -.00025)], lambda t: .00006 * (1 - .75 * t), 'feather', 3, caps=False, lay=barb(crng))
-
-s = Solid(); bent(s); r = taper(.00092, -.0112, -.0022); dressed(s, r, -.0112, -.0022, 15, .16); fuzz(s, 380, r, -.0111, -.0024, .0008); stem(s, -.0104, -.0028, 7, r); hackled(s, -.0104, -.0028, 7, 190, .0047, .0024, r)
-for i in range(230):  # the wing: hairs from one tie, spread like a tent, their tips past the bend
-    a = float(np.clip(crng.normal(0, .27), -.6, .6)); e = math.radians(crng.uniform(3, 32)) - .25 * abs(a); long = crng.normal(.0125, .0008) - .0015 * abs(a)
-    root = np.array((crng.normal(0, .0004), .0007 + crng.uniform(0, .0009), -.0018)); d = np.array((math.sin(a), math.sin(e), -math.cos(a) * math.cos(e)))
-    s.tube([root, root + d * long * .5 + (0, .0004, 0), root + d * long], lambda t: .000088 * (1 - .8 * t ** 2), 'hair', 3, caps=False, lay=strand(crng))
-for i in range(150):  # their butts, cut short before the tie: the same bundle, flaring out over the eye and hiding the neck
-    a = crng.normal(0, .55); e = crng.uniform(-.12, .95); d = np.array((math.sin(a) * math.cos(e), math.sin(e), math.cos(a) * math.cos(e))); root = np.array((d[0] * .0006, .0007 + .0007 * math.sin(max(0, e)), -.0016))
-    s.tube([root, root + d * crng.uniform(.0021, .0027) * (1 - .25 * abs(a))], .00011, 'hair', 3, lay=strand(crng))
-s.tube([(0, .0006, -.0020), (0, .0006, -.0017), (0, .0006, -.0014)], lambda t: .00088 + .00008 * math.sin(math.pi * t), 'varnish', 12); s.tube([(0, .0003 - .0001 * t, -.0014 + .0011 * t) for t in np.linspace(0, 1, 6)], lambda t: .00056 - .00018 * t, 'varnish', 10)
-made.append(s.done('fly_caddis', 60))
-
-s = Solid(); bent(s); r = taper(.00086, -.0113, -.0016); dressed(s, r, -.0113, -.0016, 17, .14); fuzz(s, 420, r, -.0112, -.0018, .0006); stem(s, -.0104, -.0020, 8, r); hackled(s, -.0104, -.0020, 8, 220, .0056, .0014, r)
-for side in (-1, 1): slip(s, (side * .0004, .0011, -.0018), (side * .0022, .0066, -.0142), .0066, side, .0007, -.0011, WHITE, .3, 7, 10)  # two ends of white feathers back to back, closed over the body
-s.tube([(0, .0005 - .0001 * t, -.0020 + .0014 * t) for t in np.linspace(0, 1, 10)], lambda t: .00076 * math.sqrt(max(.04, 1 - (t * 1.75 - .78) ** 2)), 'varnish', 14); s.tube([(0, .0009, -.0030), (0, .0009, -.0016)], .00062, 'varnish', 10)
-made.append(s.done('fly_moth', 60))
-
-s = Solid(); H = .011; hump = lambda z: .0019 * math.sin(math.pi * min(1, -z / H)); w = .00026
-s.tube([(0, hump(z), z) for z in np.linspace(0, -H, 14)] + [(0, -.00198 * (1 - math.cos(a)), -H - .0023 * math.sin(a)) for a in np.linspace(.3, math.pi, 14)] + [(0, -.00396 * (1 - .06 * t), -H + .0046 * t) for t in np.linspace(.1, 1, 5)], lambda t: w * (1 if t < .84 else max(.08, ((1 - t) / .16) ** .7)), 'steel', 8)
-s.ring((0, -.00022, .00042), (1, 0, 0), .00048, .00017, 'steel', sides=6, steps=18, turns=1.02)
-BACK, LONG = -.0122, .0082
-girth = lambda z: min(.00116, .00016 + .00108 * math.sin(math.pi * min(1, max(0, (z - BACK) / LONG) * .62)) ** .7) * (1 - .26 * max(0, (z + .0042) / .0030) ** 1.2)  # the thorax narrows to the head
-rings = lambda z: girth(z) * (.86 + .14 * abs(math.sin(math.pi * 9.5 * min(1, (z - BACK) / LONG) ** .92)) ** .5)
-def round_(center, z, radius, a, tall=1): return (math.sin(a) * radius, center + math.cos(a) * radius * tall, z)
-zs = np.linspace(-.0121, -.0014, 92); K = 16
-s.loft([[round_(hump(z) - .0001, z, rings(z), TAU * k / K + math.pi) for k in range(K)] for z in zs], 'feather', lay=lambda i, k, n, c: (.505 + .365 * k / c, .785 + .18 * min(1, (zs[i] - BACK) / LONG)) if zs[i] < -.0042 else (.505, .80))
-fuzz(s, 500, rings, -.0118, -.0044, .00022, mid=hump); fuzz(s, 420, rings, -.0118, -.0044, .00022, 'rib', (math.pi / 2, .55), hump)
-def shield(z0, z1, over, round_to, dark='plate'):
-    """A plate that lies on the back and down the sides, its edges let into the skin."""
-    rows = []
-    for t in np.linspace(0, 1, 8):
-        z = z0 + (z1 - z0) * t; rim = min(1, t / .14, (1 - t) / .14)
-        rows.append([round_(hump(z) - .0001, z, girth(z) * (.93 + (over + .05 * math.sin(math.pi * t)) * min(1, rim) ** .5 * min(1, (1 - abs(q)) / .12) ** .5), q * round_to) for q in np.linspace(-1, 1, 15)])
-    s.card(rows, dark, lambda a, b: (a, b)); s.tube([p for p in rows[0]], .000045, 'rib', 5)  # its hind edge is dark
-shield(-.0043, -.0035, .11, 1.35); shield(-.0033, -.0026, .12, 1.5); shield(-.0024, -.0016, .13, 1.7)
-s.tube([(0, hump(z) - .0001 - .0002 * t, z) for t, z in zip(np.linspace(0, 1, 12), np.linspace(-.00150, -.00010, 12))], lambda t: .00066 * math.sqrt(max(.03, 1 - (t * 1.7 - .72) ** 2)), 'plate', 14)
-for z, big in ((-.0038, 1.12), (-.0028, 1.05), (-.0019, .88)):  # legs, stout at the root and drawn in to a claw, bent as at rest
-    for side in (-1, 1):
-        y = hump(z); o, f = crng.uniform(.9, 1.15), crng.normal(.1, .25); knots = np.array([(side * .0005, y - .0008, z), (side * .0012 * o, y - .0014, z + .0005 + .0003 * f), (side * .0016 * o, y - .0021, z + .0004 + .0003 * f), (side * .0014 * o, y - .0028, z - .0002 + .0003 * f)]) ; root = np.array((0, y, z)); knots = root + (knots - root) * big
-        curve = [(1 - t) ** 3 * knots[0] + 3 * t * (1 - t) ** 2 * knots[1] + 3 * t * t * (1 - t) * knots[2] + t ** 3 * knots[3] for t in np.linspace(0, 1, 11)]
-        s.tube(curve, lambda t: .00021 * (1 - .82 * t) * (1 - .28 * (math.exp(-((t - .36) / .06) ** 2) + math.exp(-((t - .68) / .06) ** 2))), 'amber', 7)
-for k in range(8):  # the gills: a soft tuft of pale down under each ring
-    z0 = -.0113 + k * .00086
-    for i in range(26): a = -math.pi / 2 + crng.normal(0, .5); z = z0 + crng.normal(0, .00012); y = hump(z); d = np.array((math.cos(a), math.sin(a), crng.normal(-.35, .3))); at = np.array((0, y, z)) + d * rings(z) * .8; l = crng.uniform(.0005, .0011); s.tube([at, at + d * l], lambda t: .00004 * (1 - .5 * t), 'feather', 3, caps=False)
-made.append(s.done('larva', 50))
+        t = (i + crng.uniform(-3, 3) * loose * n / 170) / (n - 1); t = min(1, max(0, t)); a = t * turns * TAU; z = back + (front - back) * t; up = max(0, math.sin(a))
+        long = (low + (high - low) * up) * (.72 + .28 * t) * crng.uniform(.75, 1.1); b = a + crng.normal(0, loose); d = np.array((math.cos(b), math.sin(b), -.10 + crng.normal(0, .16)))
+        if max(up, d[1]) > .12: continue  # clipped on top, where the wing lies: in its shade they were black twigs
+        at = np.array((math.cos(a) * r(z), .0004 + math.sin(a) * r(z), z)); s.tube([at, at + d * long * .55, at + d * long + (0, 0, -.00025)], lambda t: .00006 / Q ** .6 * (1 - .75 * t), 'feather', 3, caps=False, lay=barb(crng))
+def collar(s, back, front, n, long):
+    """The hackle of a dry fly: several turns close together before and behind the wing, the barbs standing out all round."""
+    s.tube([(0, .0004, back), (0, .0004, (back + front) / 2), (0, .0004, front)], .00052, 'rib', 8)
+    for i in range(few(n)):
+        a = crng.uniform(0, TAU); z = crng.uniform(back, front); l = long * crng.uniform(.82, 1.08); d = np.array((math.cos(a), math.sin(a), crng.normal(-.04, .13))); at = np.array((0, .0004, z)) + (d[0] * .0004, d[1] * .0004, 0)
+        s.tube([at, at + d * l * .55, at + d * l + (0, 0, -.0003 * crng.uniform(0, 2))], lambda t: .000075 / Q ** .6 * (1 - .8 * t), 'feather', 3, caps=False, lay=barb(crng))
+def dry(name, tails, tail_long, spread, body_r, hackle_n, hackle_r, wing_tall):
+    s = Solid(); bent(s); H = .011
+    for i in range(tails):
+        q = (i - (tails - 1) / 2) * spread; s.tube([(0, .0004, -H + .0008), (math.sin(q) * tail_long * .5, .0011, -H - tail_long * .5), (math.sin(q) * tail_long, .0013 + .0003 * (i % 2), -H - tail_long * math.cos(q))], lambda t: .00010 * (1 - .8 * t), 'feather', 4)
+    r = taper(body_r, -.0112, -.0040); dressed(s, r, -.0112, -.0040, 13, .13); fuzz(s, 160, r, -.0110, -.0052, .0006); stem(s, -.0106, -.0044, 5, r, 'rib', .00007)
+    if wing_tall:
+        for side in (-1, 1): slip(s, (side * .0002, .0007, -.0031), (side * .0030, wing_tall, -.0040), wing_tall * .42, side, .0007, -.0005, BARRED)  # a bunch of barred barbs, split in two
+    collar(s, -.0046, -.0012, hackle_n, hackle_r); thread(s, -.0013, -.0003, .00055, .00030); return s.done(name, 60)
+def caddis(name):
+    s = Solid(); bent(s); r = taper(.00092, -.0112, -.0019); dressed(s, r, -.0112, -.0019, 15, .16); fuzz(s, 260, r, -.0111, -.0021, .0008); stem(s, -.0104, -.0026, 7, r); hackled(s, -.0104, -.0022, 7, 190, .0047, .0024, r)
+    for i in range(few(230)):  # the wing: hairs from one tie, spread like a tent, their tips past the bend
+        a = float(np.clip(crng.normal(0, .27), -.6, .6)); e = math.radians(crng.uniform(3, 32)) - .25 * abs(a); long = crng.normal(.0125, .0008) - .0015 * abs(a)
+        root = np.array((crng.normal(0, .0004), .0007 + crng.uniform(0, .0009), -.0018)); d = np.array((math.sin(a), math.sin(e), -math.cos(a) * math.cos(e)))
+        s.tube([root, root + d * long * .5 + (0, .0004, 0), root + d * long], lambda t: .000088 / Q ** .6 * (1 - .8 * t ** 2), 'hair', 3, caps=False, lay=strand(crng))
+    for i in range(few(150)):  # their butts, cut short before the tie: the same bundle, flaring out over the eye and hiding the neck
+        a = crng.normal(0, .55); e = crng.uniform(-.12, .95); d = np.array((math.sin(a) * math.cos(e), math.sin(e), math.cos(a) * math.cos(e))); root = np.array((d[0] * .0006, .0007 + .0007 * math.sin(max(0, e)), -.0016))
+        s.tube([root, root + d * crng.uniform(.0021, .0027) * (1 - .25 * abs(a))], .00011 / Q ** .5, 'hair', 3, lay=strand(crng))
+    s.tube([(0, .0006, -.0021), (0, .0006, -.0017), (0, .0006, -.0014)], lambda t: .00090 + .00006 * math.sin(math.pi * t), 'rib', 12); thread(s, -.0015, -.0001, .00058, .00034); return s.done(name, 60)
+def moth(name):
+    s = Solid(); bent(s); r = taper(.00086, -.0113, -.0018); dressed(s, r, -.0113, -.0018, 17, .09); fuzz(s, 380, r, -.0112, -.0020, .0008, about=(-math.pi / 2, .75))  # none on the back: in the wing's shade each was a black dash on white
+    stem(s, -.0104, -.0022, 8, r); hackled(s, -.0104, -.0022, 8, 200, .0056, .0007, r)
+    for side in (-1, 1): slip(s, (side * .0002, .0009, -.0018), (side * .0021, .0048, -.0134), .0036, side, .0006, -.0009, WHITE, .10, 7, 12 if Q == 1 else 6)  # two slips of a white quill back to back, tied in at a point
+    thread(s, -.0023, -.0002, .00060, .00030, 'varnish', .0005); return s.done(name, 60)
+def larva(name):
+    s = Solid(); H = .011; hump = lambda z: .0019 * math.sin(math.pi * min(1, -z / H)); w = .00026
+    s.tube([(0, hump(z), z) for z in np.linspace(0, -H, 14)] + [(0, -.00198 * (1 - math.cos(a)), -H - .0023 * math.sin(a)) for a in np.linspace(.3, math.pi, 14)] + [(0, -.00396 * (1 - .06 * t), -H + .0046 * t) for t in np.linspace(.1, 1, 5)], lambda t: w * (1 if t < .84 else max(.08, ((1 - t) / .16) ** .7)), 'steel', 8)
+    s.ring((0, -.00022, .00042), (1, 0, 0), .00048, .00017, 'steel', sides=6, steps=18 if Q == 1 else 9, turns=1.02)
+    BACK, LONG = -.0122, .0082
+    girth = lambda z: min(.00116, .00016 + .00108 * math.sin(math.pi * min(1, max(0, (z - BACK) / LONG) * .62)) ** .7) * (1 - .26 * max(0, (z + .0042) / .0030) ** 1.2)  # the thorax narrows to the head
+    rings = lambda z: girth(z) * (.86 + .14 * abs(math.sin(math.pi * 9.5 * min(1, (z - BACK) / LONG) ** .92)) ** .5)
+    round_ = lambda center, z, radius, a: (math.sin(a) * radius, center + math.cos(a) * radius, z)
+    zs = np.linspace(-.0121, -.0012, 92 if Q == 1 else 40); K = 16 if Q == 1 else 9
+    s.loft([[round_(hump(z) - .0001, z, rings(z), TAU * k / K + math.pi) for k in range(K)] for z in zs], 'feather', lay=lambda i, k, n, c: (.505 + .365 * k / c, .785 + .18 * min(.98, (zs[i] - BACK) / LONG)) if zs[i] < -.0042 else (.505, .80))
+    fuzz(s, 150, rings, -.0118, -.0044, .00022, about=(-math.pi / 2, .8), mid=hump); fuzz(s, 260, girth, -.0043, -.0014, .00045, about=(-math.pi / 2, .9), mid=hump)  # the thorax of teased dubbing
+    def shield(z0, z1, wrap, rise):
+        """A plate let into the back and wrapped down the sides, its corners round."""
+        rows = []
+        for t in np.linspace(0, 1, 7 if Q == 1 else 3):
+            z = z0 + (z1 - z0) * t; reach = wrap * (1 - .16 * abs(2 * t - 1) ** 3)
+            rows.append([round_(hump(z) - .0001, z, girth(z) * (.95 + rise * min(1, t / .2, (1 - t) / .2) ** .5 * min(1, (1 - abs(q)) / .2) ** .5 + (.05 if 0 < t < 1 else 0)), q * reach) for q in np.linspace(-1, 1, 13 if Q == 1 else 7)])
+        s.card(rows, 'plate', lambda a, b: (a, b))
+    shield(-.0044, -.0036, 1.75, .045); shield(-.0035, -.0026, 1.95, .055); shield(-.0025, -.0015, 2.15, .06)
+    zh = np.linspace(-.00150, -.00005, 15); s.tube([(0, hump(z) - .0001 - .0002 * t, z) for t, z in zip(np.linspace(0, 1, 15), zh)], lambda t: .00064 * math.sqrt(max(.10, 1 - (t * 1.6 - .66) ** 2)) * (1 + .035 * math.sin(t * TAU * 6)), 'plate', 14)
+    for z, big in ((-.0039, 1.15), (-.0029, 1.0), (-.0020, .82)):  # legs: soft fibres, no two alike, hanging back
+        for side in (-1, 1):
+            y = hump(z); o, f, l = crng.uniform(.8, 1.35), crng.normal(-.3, .5), big * crng.uniform(.85, 1.15); root = np.array((0, y, z)); knots = root + (np.array([(side * .0006, y - .0007, z), (side * .0013 * o, y - .0011, z + .0003 * f), (side * .0017 * o, y - .0020, z + .0007 * f), (side * .0016 * o, y - .0028, z - .0005 + .0011 * f)]) - root) * l
+            s.tube([(1 - t) ** 3 * knots[0] + 3 * t * (1 - t) ** 2 * knots[1] + 3 * t * t * (1 - t) * knots[2] + t ** 3 * knots[3] for t in np.linspace(0, 1, 9)], lambda t: .00013 * (1 - .75 * t), 'amber', 5, caps=False)
+    for k in range(8):  # the gills: a soft tuft of pale down under each ring
+        z0 = -.0113 + k * .00086
+        for i in range(few(20)): a = -math.pi / 2 + crng.normal(0, .5); z = z0 + crng.normal(0, .00012); y = hump(z); d = np.array((math.cos(a), math.sin(a), crng.normal(-.35, .3))); at = np.array((0, y, z)) + d * rings(z) * .8; l = crng.uniform(.0005, .0011); s.tube([at, at + d * l], lambda t: .00004 / Q ** .5 * (1 - .5 * t), 'feather', 3, caps=False)
+    return s.done(name, 50)
+for Q, far in ((1, ''), (.27, '_far')):
+    crng = np.random.default_rng(57); brng = np.random.default_rng(61)
+    made += [dry('fly' + far, 7, .009, .10, .00074, 150, .0058, .0098), dry('fly_small' + far, 0, 0, 0, .00066, 46, .0042, 0), dry('fly_large' + far, 3, .014, .16, .00078, 170, .0066, .0120), caddis('fly_caddis' + far), moth('fly_moth' + far), larva('larva' + far)]
+Q = 1
 
 export(made)

@@ -48,6 +48,7 @@ public class Tying : Chore
     public void Begin()
     {
         t = 0;
+        Hint.Past(); // of the fly tied before
         var last = Now;
         known = FlyBox.Known(Angler.Catches);
         // The one tied last; else what is over the water now, when that is known.

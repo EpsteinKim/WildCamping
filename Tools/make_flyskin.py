@@ -35,25 +35,30 @@ alpha = inside(X, Y, edge) * np.maximum(ease(.10, .2, dark), ease(.22, .42, soli
 c = np.clip(p / paper, 0, 1).mean(-1, keepdims=True) * np.array((1, .975, .93)); c = np.clip((c - .12) / .80, .03, 1)
 full[:384, :256] = np.concatenate([spread(c, alpha), alpha[..., None]], -1)
 bars = c.mean(-1)
-# --- the white covert, from (0, 150): its photograph is blown out, so the barbs themselves are drawn in, as they lie, forward and out from the stem
-p, X, Y, u, v = lay(192, 384, (510 / 3, 150 + 690 / 3), (572 / 3, 150 + 1174 / 3), 46)
-edge = [(a / 3, 150 + b / 3) for a, b in ((398, 680), (408, 800), (434, 930), (474, 1050), (524, 1140), (575, 1170), (620, 1138), (648, 1020), (655, 900), (637, 790), (606, 680))]
-barb = (v * 384 - 150 * np.abs(u) ** 1.35 + 5 * noise(rng, (384, 192), 34)); n = noise(rng, (1024,), 1.3); lines = np.interp(barb * 1.0 + 300, np.arange(1024), n); wide = np.interp(barb + 300, np.arange(1024), noise(rng, (1024,), 7))
-alpha = ease(.42, .58, blur(inside(X, Y, edge), 9, 9))
-for at, deep in ((40, .55), (118, .42), (171, .62), (236, .5)):  # a few places where the barbs have come apart
-    s = -1 if at % 2 else 1; gap = np.abs(barb - at) < 2.6 * ease(deep, 1, np.abs(u)) + .1; alpha = np.where(gap & (u * s > deep), 0, alpha)
-lum = np.clip(p / paper, 0, 1).mean(-1); stem = np.exp(-(u / .02) ** 2)
-c = np.clip((.90 + .020 * lines + .016 * wide - .5 * np.clip(.86 - lum, 0, 1) - .10 * stem * (1 - .7 * v)), 0, 1)[..., None] * np.array((1, .985, .945))
+def fray(alpha, u, v, slits, tip):
+    """A bunch of barbs, not a leaf: slits that open towards the tip, and every barb of its own length. `slits`: (across, from how far up, how wide at the tip)."""
+    for at, low, wide in slits: alpha = np.where(np.abs(u - at - .05 * (v - low) * np.sign(at)) < wide * np.maximum(0, (v - low) / (1 - low)) ** .8, 0, alpha)
+    return np.where(v > tip(u), 0, alpha)
+each = noise(rng, (64,), .7)
+own = full[:384, :256, 3]; y, x = np.mgrid[0:384, 0:256]; V, U = (y + .5) / 384, (x + .5) / 128 - 1
+full[:384, :256, 3] = fray(own, U, V, ((-.62, .55, .05), (-.36, .70, .05), (-.12, .48, .06), (.10, .74, .045), (.33, .58, .06), (.58, .66, .05)), lambda u: .955 - .10 * u ** 2 + .022 * each[((u + 1) * 31).astype(int)])
+# --- a slip of white quill: barbs side by side from end to end, the whiteness and the shade between them from the white covert, from (0, 150). Its photograph is blown out, so the barbs themselves are drawn in
+p = np.clip(raw[150 + 330:150 + 380, 175:200] / paper, 0, 1).mean((0, 1)); y, x = np.mgrid[0:384, 0:192]; v, u = (y + .5) / 384, (x + .5) / 96 - 1
+place = (u * .5 + .5 + .03 * np.sin(v * 3) + .006 * noise(rng, (384, 192), 30)) * 46; k = np.clip(place.astype(int), 0, 63); within = np.abs(place - k - .5) * 2
+tone = .90 + .07 * each[k].clip(-1.4, 1.4) - .42 * within ** 3 - .05 * noise(rng, (384, 192), 2) * .4
+alpha = fray(np.ones((384, 192)), u, v, ((-.80, .35, .07), (-.62, .66, .07), (-.42, .50, .08), (-.20, .74, .08), (.02, .56, .09), (.20, .70, .07), (.40, .42, .09), (.60, .62, .08), (.80, .34, .07), (-.88, .15, .02), (-.70, .22, .025), (-.50, .12, .02), (-.31, .25, .025), (-.11, .10, .02), (.11, .20, .025), (.31, .14, .02), (.51, .24, .025), (.71, .16, .02)), lambda u: .975 - .20 * ((u + .25) / 1.25) ** 2 + .035 * each[((u + 1) * 23).astype(int) % 64])
+alpha = np.where((np.abs(u) > .93 + .02 * noise(rng, (384, 1), 6)), 0, alpha)
+c = np.clip(tone, 0, 1)[..., None] * np.clip(p * (1, .995, .97), .9, 1)
 full[:384, 256:448] = np.concatenate([spread(c, alpha), alpha[..., None]], -1)
 # --- barbs for the hackle: the bars of the same feather, faint
 part = bars[150:246]; full[400:496, :256, :3] = np.clip(.86 + .55 * (blur(part, .6, .6) - part.mean()), .45, 1)[..., None]
 # --- the larva: dark over the back, broken by pale seams between the rings, paler and flecked down the sides
 y, x = np.mgrid[0:96, 0:192]; a = np.abs((x + .5) / 96 - 1); v = (y + .5) / 96; f = noise(rng, (96, 192), 1.8); g = noise(rng, (96, 192), 5)
 back = 1 - ease(.30, .62, a + .05 * g); ring = np.abs(np.sin(math.pi * 9.5 * v ** .92)); seam = 1 - ease(.12, .4, ring)
-tone = 1 - back * (.62 - .34 * seam + .05 * f); tone -= ease(1.2, 2.4, f) * .22 * ease(.75, .5, a)
-full[400:496, 256:448, :3] = np.clip(tone, .16, 1)[..., None] * (1 - back[..., None] * np.array((0, .06, .16)))
-# --- deer hair: no two of one shade, pale, a darker band before the tip
-y, x = np.mgrid[0:384, 0:48]; v = (y + .5) / 384; tone = .84 + .13 * noise(rng, (48,), .5)[x[0]][None].clip(-1.6, 1.2) - .16 * np.exp(-((v - .86) / .07) ** 2)
-full[:384, 464:, :3] = np.clip(tone, .4, 1)[..., None] * np.array((1, .98, .94))
+tone = 1 - back * (.56 - .30 * seam + .05 * f); tone -= ease(1.2, 2.4, f) * .22 * ease(.75, .5, a)
+full[400:496, 256:448, :3] = np.clip(tone, .16, 1)[..., None] * (1 - back[..., None] * np.array((0, .12, .34)))
+# --- deer hair: pale at the butt, tan to ginger further out, darker before the tip; no two of one shade
+y, x = np.mgrid[0:384, 0:48]; v = (y + .5) / 384; own = noise(rng, (48,), .5).clip(-1.6, 1.6)[x[0]][None]; warm = (ease(.05, .75, v) * (.62 + .28 * own)).clip(0, 1)[..., None]
+full[:384, 464:, :3] = (np.array((.97, .90, .77)) * (1 - warm) + np.array((.80, .60, .38)) * warm) * (1 + .13 * own - .30 * np.exp(-((v - .88) / .08) ** 2))[..., None].clip(0, 1.03)
 for x0, x1 in ((0, 256), (256, 448)): full[380:388, x0:x1, 3] = 0; full[:384, [x0, x0 + 1, x1 - 1], 3] = 0   # nothing of the neighbours at the edges
 save('fly_d.png', full); print('FLYSKIN DONE')

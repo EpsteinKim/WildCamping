@@ -345,6 +345,7 @@ public static class CampLifeCheck
         fire = Object.FindAnyObjectByType<Campfire>();
         pot = Object.FindAnyObjectByType<Pot>();
         if (pot && !pot.cookedSteak) pot.cookedSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_cooked_d.jpg"); // the scene is older than CampLifeBuilder, as in GrillCheck
+        if (pot && pot.cookedChunks is not { Length: > 0 }) (pot.chunks, pot.cookedChunks, pot.whiteChunks, pot.cookedWhiteChunks) = CampLifeBuilder.Chunks();
         if (pot && !pot.cookedWhiteSteak) pot.cookedWhiteSteak = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Camp/steak_white_cooked_d.jpg");
         foreach (var c in player.GetComponents<Chore>()) if (c is Rower or Baiting or Tying or Rods or Anchoring) Object.DestroyImmediate(c); // they want the rod or the boat
         Object.DestroyImmediate(player.GetComponent<Angler>());

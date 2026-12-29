@@ -334,12 +334,13 @@ public class Kettle : Chore
         foreach (var food in sim.Ladle())
             for (int i = 0; i < Pot.Count[(int)food] && n < 6; i++, n++)
             {
-                var bit = Instantiate(pot.bits[(int)food], bowl).transform;
+                var bit = Instantiate(pot.Served(food, n), bowl).transform; // a boiled chunk, not a smooth white disc (marshmallows, the judge)
                 bool spread = Pot.Count[(int)food] == 1;
                 float a = n * 2.4f;
                 bit.localPosition = new Vector3(Mathf.Cos(a) * (spread ? 0 : 0.02f), 0.044f + 0.002f * n - (food == Food.Fish ? 0.008f : 0), Mathf.Sin(a) * (spread ? 0 : 0.02f));
-                bit.localRotation = Quaternion.Euler(food == Food.Fish ? 84 : 5, n * 77, 0);
-                bit.localScale = Vector3.one * (spread ? 0.45f : 0.8f);
+                bool chunk = food == Food.Fish && pot.Served(food, n) != pot.bits[(int)food];
+                bit.localRotation = Quaternion.Euler(food == Food.Fish && !chunk ? 84 : 5, n * 77, 0);
+                bit.localScale = Vector3.one * (chunk ? 0.75f : spread ? 0.45f : 0.8f);
                 pot.Tint(bit, food, cooked);
                 served.Add(bit.gameObject);
             }

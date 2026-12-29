@@ -89,3 +89,8 @@ Float cast from the side, P7Fx8Bba_U0, 289.8 to 292 s: from the hand at the ches
 - Strike: the body turns some 25 degrees in 0.35 s. Lifting a fish: forearms at 15 to 30 degrees from both sides.
 - A long sleeve covers 15 to 22 % of the picture an arm, a bare arm 5 to 13 %. The elbow is seen only when lifting.
 - Motion capture (CMU 79_35, Tools/hands/trunk.py): the chest turns 40 degrees to the casting side, the hips 20, and is fastest 0.07 s before the hand. Walking: chest 2 to 5 degrees against the forward foot, roll 2 to 4. The clips hold the collar bone rigid.
+
+## The bend in a fight from the eye (watched 2026-12-30: TSUUmWgg2oA 48 to 53.5 s, every 0.5 s)
+- The right hand holds the rod out low and forward, the blank running from the lower right up to the left across the picture at some 40 to 50 degrees; the fish is out ahead and to the right.
+- The bend is one long curve over the upper half, the tip turned over toward the fish and the water; the lower half nearly straight. No part of it lies along the line of sight.
+- The left hand stays near the crank, off it for a second at a time while the rod only holds.

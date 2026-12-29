@@ -83,7 +83,7 @@ public static class RackBuilder
     internal static GameObject Dried(Angler angler)
     {
         var of = angler.fishes[System.Array.IndexOf(Species.Models, Species.All[0].model)];
-        var mesh = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Mesh>($"{World}dry_{of.name}_1.asset"));
+        var mesh = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Mesh>($"{World}dry_{of.name}_1.asset") ?? Boneless(of, 1)); // the checks put the tackle into a world older than the rack
         DryFish.Shape(mesh, mesh.vertices, mesh.normals, mesh.uv, of.round, 1);
         var turn = Matrix4x4.TRS(new Vector3(0, 0.006f, 0.08f), Quaternion.Euler(0, 0, 90), Vector3.one * 0.16f);
         mesh.vertices = mesh.vertices.Select(turn.MultiplyPoint3x4).ToArray();

@@ -6,12 +6,18 @@ using UnityEngine;
 /// in their own size and laid close together on smaller, new ground; whatever is built on them moves along unchanged.
 public static class Land
 {
+    /// The one switch (2026-12-29, "a very small map first"): every place that stays lies within a minute's walk of the camp, and the hut, the pond, the tarn, the summit,
+    /// the climb, the hot spring and the bent tree are not built. False brings the larger land back as it was, and with it its own journey: the small land has a save file of its own.
+    public const bool Small = true;
+    public const float FallLift = -45; // how far the fall came down with it; here, so that the kept land (WorldBuilder.Worn) knows of it
+
     public class Piece
     {
         public Vector2 move;       // from the first land to this one
         public float lift;
         public float reach, soft;  // metres to each side of its line that stay as they were, and how far beyond them it melts into the new ground
         public bool shore;         // it brings its own waterline
+        public bool over;          // it lies upon the pieces before it, instead of sharing the ground with them
         public Vector2[] line;     // on the first land
 
         /// Metres outside it, for a place on the first land; negative inside.
@@ -28,20 +34,47 @@ public static class Land
         }
     }
 
+    /// What cannot see this file is told of the switch before anything asks.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void Tell()
+    {
+        if (!Small) return;
+        (Save.Land, Save.Name) = (2, "save-small");
+        Species.CharsUnderTheFall();
+        Goals.Onward["폭포"] = ("폭포에 닿았다. 물이 깊고 차다. 흰 거품 가장자리에 던져 보세요", null);
+        Goals.Onward["잠긴 나무"] = ("잠긴 나무에 닿았다. 물에 선 줄기 둘레에 던져 보세요", null);
+    }
+
     /// How far each went, in whole steps of the height grid (2 m), so that its ground is the same to the millimetre. The camp, its shore and the bay lie where they lay.
-    public static readonly Vector2 Stream = new(154, 332), Gap = new(34, -316), North = new(440, -440), Warm = new(480, 830);
+    public static readonly Vector2 Stream = Small ? new(66, 760) : new(154, 332), Gap = new(34, -316), North = new(440, -440), Warm = new(480, 830);
     public const float WarmLift = -312;
 
     static readonly Piece[] Pieces =
     {
         new() { reach = 60, soft = 50, line = Line(640, -110) },                                         // the island's part of the lake
         new() { shore = true, reach = 95, soft = 60, line = Line(1010, -40, 1030, 50, 1040, 150, 1030, 250, 990, 370, 975, 440) },
-        new() { shore = true, move = Stream, reach = 52, soft = 50, line = Line(709, -462, 770, -520, 820, -590, 870, -660, 950, -725, 1010, -794, 1018, -811, 1045, -875) },
+        new() { shore = true, move = new(154, 332), reach = 52, soft = 50, line = Line(709, -462, 770, -520, 820, -590, 870, -660, 950, -725, 1010, -794, 1018, -811, 1045, -875) },
         new() { move = Gap, reach = 48, soft = 100, line = Line(985, 1092, 1000, 1058) },
         new() { move = North, reach = 215, soft = 60, line = Line(-340, 1760, 130, 1760) },               // the north wall, the summit and the tarn behind it
         new() { move = North, reach = 95, soft = 60, line = Line(40, 1478, 180, 1254, 505, 1474) },      // the foot of the wall, the hut, the pond
         new() { move = Warm, lift = WarmLift, reach = 26, soft = 34, line = Line(1020, -1166) },
     };
+
+    /// What the ground is joined from. The shoreline is that of the pieces above in either land, so the lake is the same one.
+    static readonly Piece[] Laid = !Small ? Pieces : new Piece[]
+    {
+        Pieces[0],
+        new() { reach = 60, soft = 45, line = Pieces[1].line },
+        Pieces[4], Pieces[5],                                                                            // the mountain in the north, to look at
+        new() { over = true, move = Stream, lift = FallLift, reach = 44, soft = 45, line = Line(1026, -828, 1034, -849) }, // the rock of the fall and the slope behind it
+    };
+
+    /// Whether a place of the larger land lies there on the small one too: the camp and its shore, but not where the brook runs now or the hill of the fall begins.
+    static bool Kept(Vector2 p) => Laid[1].Off(p) <= 0 && p.y > -12 && (p - new Vector2(1092, -68)).magnitude > 112;
+    static readonly Vector2 Camp = new(1036, 52);
+
+    /// The slope behind the fall on the small land, height in metres: a hill and no mountain, or it stood 170 m high over the camp; and before it no hole in the shore.
+    public static float Lowered(float y) => Mathf.Max(3.5f, y < 45 ? y : 45 + (y - 45) * 0.3f);
 
     static Vector2[] Line(params float[] n)
     {
@@ -81,6 +114,22 @@ public static class Land
     /// Where a place on the first land has gone, for journeys saved there. On a piece it is the very same spot, and `same` is true;
     /// elsewhere it goes along with the nearest pieces and the lake, and its height means nothing any more.
     public static Vector3 At(Vector3 first, out bool same)
+    {
+        same = true;
+        if (Save.From == 0) first = Larger(first, out same);
+        if (!Small) return first;
+        same &= Kept(new Vector2(first.x, first.z));
+        return same ? first : new Vector3(Camp.x, first.y, Camp.y);
+    }
+
+    /// A place the small land has not: what the fish there remember is left behind, or it would all gather at the camp's shore and make its fish wary.
+    public static bool Gone(Vector3 first)
+    {
+        At(first, out bool same);
+        return Small && !same;
+    }
+
+    static Vector3 Larger(Vector3 first, out bool same)
     {
         var p = new Vector2(first.x, first.z);
         var sum = Lake + p * Share;
@@ -129,7 +178,7 @@ public static class Land
             for (int x = 0; x < n; x++)
             {
                 float all = 0;
-                foreach (var k in Pieces)
+                foreach (var k in Laid)
                 {
                     int x0 = x - Mathf.RoundToInt(k.move.x / cell), z0 = z - Mathf.RoundToInt(k.move.y / cell);
                     if (x0 < 0 || z0 < 0 || x0 >= n || z0 >= n) continue;
@@ -139,6 +188,13 @@ public static class Land
                     float w = Ease(k.soft * (0.5f + Mathf.Clamp01(Mathf.PerlinNoise(x0 * cell / 37 + 90, z0 * cell / 37 + 90))), 0, off);
                     if (w <= 0) continue;
                     share[z, x] = Mathf.Max(share[z, x], w);
+                    if (k.over)
+                    {
+                        float others = (1 - w) * all / (1 + all);
+                        goal[z, x] = ((all > 0 ? goal[z, x] / all * others : 0) + w * (Lowered(first[z0, x0] * Landscape.Height + Landscape.Bottom + k.lift) - Landscape.Bottom) / Landscape.Height) / (others + w);
+                        all = 1;
+                        continue;
+                    }
                     w /= 1.0001f - w;
                     goal[z, x] += w * (first[z0, x0] + k.lift / Landscape.Height);
                     all += w;

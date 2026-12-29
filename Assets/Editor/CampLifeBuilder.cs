@@ -110,6 +110,7 @@ public static class CampLifeBuilder
         void Spot(Transform what, CampSpot.Kind kind) => what.gameObject.AddComponent<CampSpot>().kind = kind;
         // Set up before the parts wake, because the Campers of a running scene look for their Chores.
         var pouch = player.AddComponent<Pouch>();
+        Forks(player);
 
         // The pot on its crane.
         var crane = Of(camp, Bare("crane"));
@@ -203,7 +204,8 @@ public static class CampLifeBuilder
         Matchbox(player, camp);
 
         pouch.cloth = Of(camp, Bare("cloth"));
-        pouch.cloth.gameObject.SetActive(false);
+        (pouch.wide, pouch.folded, pouch.strap) = (Of(camp, Bare("cloth_wide")), Of(camp, Bare("cloth_folded")), BoatBuilder.Strap(camp));
+        foreach (var t in new[] { pouch.cloth, pouch.wide, pouch.folded }) t.gameObject.SetActive(false);
         pouch.shapes = new[] { Bare("porcini_1"), Bare("berries"), Bare("garlic_bunch"), Bare("bundle") };
 
         // The bed.
@@ -284,6 +286,7 @@ public static class CampLifeBuilder
         sounds.cloths = SoundBuilder.Takes("Camp/sit");
         sounds.clicks = SoundBuilder.Takes("Camp/turn");
         Debug.Log($"CAMP LIFE ADDED pillow {sleeper.pillow} crane mirrored {mirrored}, its foot on ground {CampBuilder.OnGround(hearth + way * 1.87f).y - hearth.y:0.000} over the hearth");
+        RackBuilder.Add(player, ground); // last, where nothing else stands
     }
 
     /// Models that lie in a hand, a pot or on another thing and stop nobody.
@@ -298,5 +301,14 @@ public static class CampLifeBuilder
         var made = PrefabUtility.SaveAsPrefabAsset(copy, "Assets/World/camp_twig_" + name[^1] + ".prefab");
         Object.DestroyImmediate(copy);
         return made;
+    }
+
+    /// The rests for a waiting rod: what one is peeled from at the fire, and what stands in the bank.
+    internal static void Forks(GameObject player)
+    {
+        var bark = (ModelImporter)AssetImporter.GetAtPath("Assets/Art/Camp/rodfork_bark.fbx");
+        if (!bark.isReadable) { bark.isReadable = true; bark.SaveAndReimport(); } // Making takes it off a strip at a time
+        var rests = player.AddComponent<Rests>();
+        (rests.fork, rests.bark, rests.strip) = (CampBuilder.Model("rodfork", false), CampBuilder.Model("rodfork_bark", false), CampBuilder.Model("barkstrip", false));
     }
 }

@@ -14,7 +14,7 @@ def weigh(o,W,names):
     for k,n in enumerate(names):
         g=o.vertex_groups.new(name=n)
         for i in np.flatnonzero(W[:,k]>0): g.add([int(i)],float(W[i,k]),'REPLACE')
-TW=(.19,.11,.03); CMC=dict(ring=(.012,-.004,.018),little=(.020,-.006,.016))   # the forearm turns by thirds; HandShape.Heel in the game
+CUFF=.040; TW=(.19,.11,.03); CMC=dict(ring=(.012,-.004,.018),little=(.020,-.006,.016))   # the forearm turns by thirds; HandShape.Heel in the game
 def turned(y,most):
     """How the turn of the hand is shared out along the forearm: weights for fore, twist_1..3."""
     s=np.interp(y,(.02,.11,.19,.25),(1,2/3,1/3,0))*most*3; return np.maximum(0,1-np.abs(s[:,None]-np.arange(4)))
@@ -58,7 +58,19 @@ def arm(side):
         if rows[i,:,1].mean()>.2: break
         c=ax[i,0]; q=skin_v[np.abs(skin_v[:,1]-rows[i,:,1].mean())<.006]-c; at=np.round(np.arctan2(q[:,2],q[:,0])/(2*math.pi)*72).astype(int)%72; far=np.zeros(72); np.maximum.at(far,at,np.hypot(q[:,0],q[:,2])); far=np.maximum(far,np.maximum(np.roll(far,1),np.roll(far,-1))); far=(np.roll(far,1)+2*far+np.roll(far,-1))/4
         d_=rows[i]-c; rr=np.hypot(d_[:,0],d_[:,2]); need=np.interp((np.arctan2(d_[:,2],d_[:,0])/(2*math.pi)*72)%72,np.arange(73),np.append(far,far[0]))+(.0035 if i<8 else .0045); rows[i,:,::2]+=d_[:,::2]*(np.maximum(1,need/rr)-1)[:,None]
-    pick=np.array(PICK); rows=rows[pick][:,::HALF]; ax=ax[pick]; N0=n//HALF; bends={k:x.reshape(r,n,3)[pick][:,::HALF] for k,x in np.load(S+'/out/bend.npz').items()}; n=N0
+        # The hem lies on the wrist's own oval, six tenths of the way in from the round ring it was pinned in, and is no even line: worn cloth waves as its folds run out.
+        rr=np.maximum(need,rr); an=np.arctan2(d_[:,2],d_[:,0]); on=math.exp(-((rows[i,:,1].mean()-CUFF)/.03)**2); wave=.0011*np.cos(4*an+1.3)+.0009*np.cos(7*an+.4)+.0020
+        rows[i,:,::2]+=d_[:,::2]*(on*(np.maximum(.4*(rr-need)+wave,0)-(rr-need))/np.hypot(d_[:,0],d_[:,2]))[:,None]; rows[i,:,1]+=on*(.0030*np.sin(2*an+2.2)+.0016*np.sin(5*an+1))
+    # The elbow bends: the sleeve is drawn up the forearm, up to 8 mm, and what lies between gathers, its folds up to 1.7 times as deep (at 110 degrees).
+    yy=rows[...,1]; rad=np.hypot(*(rows-ax)[...,::2].transpose(2,0,1)); even=rad.copy()
+    for k in range(60): q=np.pad(even,((1,1),(0,0)),'edge'); even=.25*q[:-2]+.5*even+.25*q[2:]
+    fold=rad-even
+    for k in range(3): q=np.pad(fold,((1,1),(0,0)),'edge'); fold=.25*q[:-2]+.5*fold+.25*q[2:]; fold=.5*fold+.25*np.roll(fold,1,1)+.25*np.roll(fold,-1,1)   # broad ones only: the fine ones came out as corners in the outline
+    fold=fold*ramp(yy,.05,.09)*(1-ramp(yy,.24,.31)); outward=(rows-ax)*np.array((1,0,1))/rad[...,None]; draw=1-ramp(yy,.06,.27)
+    print('FOLD mm deepest',round(1000*float(np.abs(fold).max()),1),'mean',round(1000*float(np.abs(fold).mean()),2))
+    gather={f'bend_{a}':outward*(fold*g)[...,None]+(draw*u)[...,None]*np.array((0,1,0)) for a,g,u in ((30,.1,.001),(70,.4,.0045),(110,.7,.008))}
+    hang=np.exp(-(np.maximum(yy-CUFF,0)/.045)**2)*.0028   # by how far the cuff drops: slack below, touching above. Arm.cs turns it to where down is
+    pick=np.array(PICK); rows=rows[pick][:,::HALF]; ax=ax[pick]; N0=n//HALF; hang=hang[pick][:,::HALF]; bends={k:(x.reshape(r,n,3)+gather[k])[pick][:,::HALF] for k,x in np.load(S+'/out/bend.npz').items()}; n=N0
     lining=[(0,-.0012,.03),(0,0,.085),(2,0,.085),(4,0,.085)]; inn=[rows[k]+(ax[k]-rows[k])*np.array((1,0,1))*t+np.array((0,y,0)) for k,y,t in lining]; V=np.concatenate([np.stack(inn[::-1]),rows]); N=len(V)
     # hem: two pressed edges, a doubled strip between them
     f=[(i*n+j,(i+1)*n+j,(i+1)*n+(j+1)%n,i*n+(j+1)%n) for i in range(N-1) for j in range(n)]; U=[]
@@ -68,7 +80,9 @@ def arm(side):
     U=np.array(U).reshape(-1,4,2); coat=made('sleeve',V.reshape(-1,3)*m,flip(f),(U[:,::-1] if side<0 else U)); only(coat); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
     y=np.array([x.co.y for x in coat.data.vertices]); t=ramp(y,FORE-.055,FORE+.055); W=np.concatenate([t[:,None],(1-t)[:,None]*turned(y,.85)],1); weigh(coat,W,['upper','fore','twist_1','twist_2','twist_3'])
     coat.shape_key_add(name='Basis'); base=(V.reshape(-1,3)*m).astype(np.float32)
-    for k,x in bends.items(): s=coat.shape_key_add(name=k); s.data.foreach_set('co',(base+np.concatenate([np.zeros((len(inn),n,3)),x]).reshape(-1,3)*m).astype(np.float32).ravel()); s.value=0
+    for k,x in bends.items(): s=coat.shape_key_add(name=k); s.data.foreach_set('co',(base+np.concatenate([x[[k for k,_,_ in lining[::-1]]],x]).reshape(-1,3)*m).astype(np.float32).ravel()); s.value=0
+    drop=np.concatenate([hang[[k for k,_,_ in lining[::-1]]],hang]).reshape(-1,1)
+    for k,way in (('hang_x',(1,0,0)),('hang_z',(0,0,1))): s=coat.shape_key_add(name=k); s.data.foreach_set('co',(base+drop*np.array(way)).astype(np.float32).ravel()); s.value=0
     # In centimetres: Unity works out the normals of a shape from the numbers in the file. In metres, with triangles of half a millimetre, a third of a nail's came out flipped and stood on it as dark spots.
     for o in (a,skin,coat,*shells): only(o); o.scale=(100,)*3; bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
     sc.unit_settings.scale_length=.01

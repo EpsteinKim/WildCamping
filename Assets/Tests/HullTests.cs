@@ -20,6 +20,16 @@ public class HullTests
     }
 
     [Test]
+    public void HandsThatDoNotSlideRowFaster()
+    {
+        var (bare, wound) = (Afloat(), Afloat());
+        wound.Firm = 1.07f;
+        bare.Row(1, 1); wound.Row(1, 1);
+        Run(bare, 20, 60); Run(wound, 20, 60);
+        Assert.That(wound.At.z / bare.At.z, Is.InRange(1.04f, 1.08f));
+    }
+
+    [Test]
     public void TurnsTheWayTheOarsSay()
     {
         var s = Afloat();

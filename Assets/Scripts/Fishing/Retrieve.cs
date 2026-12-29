@@ -36,12 +36,14 @@ public static class Retrieve
 
     /// The lure itself: a floating wooden minnow that swims just under the top is for low light, when the hunters of the upper water feed;
     /// the sinking spoon flashes down deep in bright light, and is what the fish of the bed and the deep go for. 1.3 for the right one, 0.85 for the other.
-    public static float LureLiking(string kind, bool wooden, double clock, float cloud)
+    /// `other`: the spoon blackened, a shadow against the night sky and little by day; or the minnow silvered as the fry are, which the hunters of the upper water chase in any light but the night.
+    public static float LureLiking(string kind, bool wooden, double clock, float cloud, bool other = false)
     {
         float hour = (float)(clock % 24);
         bool dim = hour is < 8.5f or > 17.5f || cloud > 0.6f;
         bool upper = kind is "무지개송어" or "산천어" or "열목어" or Species.Taimen;
         bool wantsMinnow = upper && dim;
+        if (other) return (wooden ? upper && !Openings.Night(clock) : Openings.Night(clock)) ? 1.3f : 0.85f;
         return wooden == wantsMinnow ? 1.3f : 0.85f;
     }
 

@@ -14,6 +14,8 @@ public static class TestRun
 
     public static void All() => Run(null);
     public static void Saves() => Run("^SaveTests\\.");
+    /// Who lives where: Tools/unity.sh TestRun.Appetite "TESTS PASSED".
+    public static void Appetite() => Run("^AppetiteTests\\.");
     /// Only the rod's: Tools/unity.sh TestRun.Rods "TESTS PASSED", while the rest stand as they did.
     public static void Rods() => Run("^(RodBeamTests|ChaseTests|PadTests)\\.");
     /// The float's and lure's throw by the load: Tools/unity.sh TestRun.Throw "TESTS PASSED".

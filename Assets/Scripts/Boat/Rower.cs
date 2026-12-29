@@ -216,6 +216,7 @@ public class Rower : Chore
     {
         if (walker.HandsFull || boat.Stowed > 0) drive = turn = 0;
         // Turning on the spot: one oar ahead, the other astern. Under way the inner oar rests.
+        boat.Sim.Firm = Gear.Row;
         if (drive == 0) boat.Sim.Row(0.8f * turn, -0.8f * turn);
         else boat.Sim.Row(Mathf.Clamp(drive + turn, -1, 1), Mathf.Clamp(drive - turn, -1, 1));
         rowed |= drive != 0;

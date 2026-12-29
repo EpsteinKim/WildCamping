@@ -50,7 +50,7 @@ public partial class Guide : MonoBehaviour
     (string whole, string brief) today;
     readonly HashSet<string> kinds = new();
     Goals.Goal goal;
-    string ticked, called;
+    string ticked, called, wish, wishAt;
     bool sent; // the words send one to the brook, line out or not
     float tickAge = 99, calledAge = 99, calm, look, wait, search, listed, seen, played;
     Vector2 pen;
@@ -94,8 +94,13 @@ public partial class Guide : MonoBehaviour
     void Risen()
     {
         Hint.Forgo();
-        if (Hint.Told("woke") || Day.Hour is < 4 or > 9) return;
         Think();
+        if (Hint.Told("woke") || Day.Hour is < 4 or > 9)
+        {
+            var today = Wishes.Of((int)(Save.Clock() / 24), Angler.Catches).Where(w => !w.done).ToList();
+            if (today.Count > 0) Hint.Explain($"오늘 해 볼 것: {today[0].wish.Words}" + (today.Count > 1 ? $".   N  수첩에 {(today.Count == 2 ? "하나" : "둘")} 더" : ""));
+            return;
+        }
         Hint.Once("woke", $"날이 밝아 온다. 새벽에는 물고기가 얕은 데로 나와 잘 문다. 다음은 {goal.words}{(Level == 0 ? "   " + goal.keys : "")}");
     }
 
@@ -221,6 +226,11 @@ public partial class Guide : MonoBehaviour
         Goals.Bait => Lid(),
         Goals.Reeds => Reeds(),
         Goals.Ground => On(Grounds.Where(Grounds.Now)),
+        Beats.Shore => bank ??= Bank(),
+        Beats.Pool => SketchMap.Where("폭포"),
+        Beats.Run or Beats.Bend => NearestPost(name == Beats.Bend) ?? Where(Goals.Stream),
+        Beats.Mouth => On(Grounds.Where(Feeding.Ground.Mouth)),
+        Beats.Drop or Beats.Isle => Rower.Under ? name == Beats.Isle ? SketchMap.Where("섬") : null : Where(Goals.Boat),
         _ => SketchMap.Where(name) ?? Lair(name),
     };
 
@@ -320,7 +330,7 @@ public partial class Guide : MonoBehaviour
         foreach (var c in all)
         {
             kinds.Add(c.kind);
-            if (c.where is "개울" or "폭포 밑" or "폭포 아래") stream++;
+            if (c.where == "개울" || Beats.Of(c) is Beats.Pool or Beats.Run or Beats.Bend) stream++; // by its place in the notebook: one from above the fall was not counted, and an old journey sent there again
             if (c.hours % 24 is > 19.5 or < 5) dark++;
         }
         // The fly at the rod's tip touches the water where one stands by it, and floats there as if thrown: at the pool the corner changed every two seconds between "throw" and "let it drift".
@@ -334,7 +344,7 @@ public partial class Guide : MonoBehaviour
             ate = kept.ate, bait = kept.bait |= thrown && !cast && (all.Count > caught || soaked > Patience) || angler.Way != Tackle.Float && cast, baited = Baited, empty = angler.Way == Tackle.Float && angler.Bait == Angler.None && (thrown || kept.bait), rain = Weather.Now.Rain > 0.1f, worm = pouch && (pouch.Has(Food.Worm) || pouch.Has(Food.Caddis) || pouch.Has(Food.Hopper) || pouch.Has(Food.Scrap)), slept = kept.slept,
             rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under && cast, aboard = Rower.Under, rowing = Rower.Under && Rower.Under.Stowed < 1, moored = Rower.Under && Rower.Under.Sim.Anchor != null, over = Rower.Under && Over(Rower.Under.Sim.At), lamp = lantern && lantern.Busy ? 1 : Lamplight.Set ? 2 : 0, night = Day.Hour is > 19.5f or < 4.5f, brook = far < 25 || post != null, riffle = far >= 25 && post == null && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6, camp = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 40 * 40, slung = rods && rods.Slung > 0, floats = rods && rods.Slung == 0,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
-            ground = Brief(Grounds.Name(Grounds.Now)),
+            ground = Brief(Grounds.Name(Grounds.Now)), wish = wish, wishAt = wishAt,
         };
     }
 
@@ -342,9 +352,13 @@ public partial class Guide : MonoBehaviour
     public void Think()
     {
         if (forage) forage.Gather(finds);
+        double clock = Save.Clock();
+        Wishes.Choose(Angler.Catches, clock, Rower.Under || Thing(CampSpot.Kind.Boat));
+        (wish, wishAt) = (null, null);
+        foreach (var (w, done) in Wishes.Of((int)(clock / 24), Angler.Catches)) if (!done) { (wish, wishAt) = (w.Words, w.place); break; }
         var now = Look();
         var next = Goals.Next(now);
-        if (goal.key != null && next.key != goal.key && Goals.Done(goal.key, now)) (ticked, tickAge) = (goal.words, 0);
+        if (goal.key != null && (next.key != goal.key && Goals.Done(goal.key, now) || goal.key == "wish" && next.words != goal.words && clock % 24 > Wishes.Morning + 0.1f)) (ticked, tickAge) = (goal.words, 0);
         goal = next;
         if (goal.where == Goals.Bank && (bank == null || (search -= 0.25f) < 0)) { search = 3; if (bank is not { } b || (b - transform.position).magnitude > 60) bank = Bank(); }
         goalAt = Where(goal.where);
@@ -406,7 +420,7 @@ public partial class Guide : MonoBehaviour
     bool Floats => angler.Way == Tackle.Fly && !flying && angler.Loop is { } line && line.Wet && line.Out > FlyLine.Least + 0.8f;
     /// Something is going on that wants the eyes: a line in the water, a fish, food over the fire.
     // Not with the float in thin water: told to throw farther, one looked for the place to throw at, and its mark was gone.
-    bool Busy => angler && angler.isActiveAndEnabled && (angler.Engaged || Floats || angler.Sim is { LineLength: > 3 }) && !(Throwing && angler.TooShallow) || camper.Cooking != null;
+    bool Busy => angler && angler.isActiveAndEnabled && (angler.Engaged || Floats || angler.Sim is { LineLength: > 3 }) && !(Throwing && angler.TooShallow) || camper.Cooking != null || camper.AtWork;
 
     /// What a frame thinks, without keys or outlines: the checks call it themselves.
     public void Step(float dt)
@@ -506,13 +520,16 @@ public partial class Guide : MonoBehaviour
         }
     }
 
+    /// There to be used, and not in the hand already: the carried lantern had a golden line round it all the way.
+    bool Stands(CampSpot t) => t && t.isActiveAndEnabled && !(t.kind == CampSpot.Kind.Lantern && lantern && lantern.Busy);
+
     /// The thing the task is about, when it stands in sight of here.
     CampSpot Wanted
     {
         get
         {
             if (goalAt is not { } at || (at - eye.position).sqrMagnitude > Wide * Wide) return null;
-            foreach (var t in things) if (t && t.isActiveAndEnabled && (t.transform.position - at).sqrMagnitude < 0.5f) return t;
+            foreach (var t in things) if (Stands(t) && (t.transform.position - at).sqrMagnitude < 0.5f) return t;
             return null;
         }
     }
@@ -544,7 +561,7 @@ public partial class Guide : MonoBehaviour
     void Useful(float within, bool round = false)
     {
         useful.Clear();
-        foreach (var t in things) if (t && t.isActiveAndEnabled) Add(t, null, Name(t), t.transform.position, Loose(t) || t.kind is CampSpot.Kind.Lantern or CampSpot.Kind.Pot or CampSpot.Kind.Block or CampSpot.Kind.Flask or CampSpot.Kind.Cup or CampSpot.Kind.Rod or CampSpot.Kind.Lure ? 5 : Wide);
+        foreach (var t in things) if (Stands(t)) Add(t, null, Name(t), t.transform.position, Loose(t) || t.kind is CampSpot.Kind.Lantern or CampSpot.Kind.Pot or CampSpot.Kind.Block or CampSpot.Kind.Flask or CampSpot.Kind.Cup or CampSpot.Kind.Rod or CampSpot.Kind.Lure or CampSpot.Kind.Rest or CampSpot.Kind.Dry ? 5 : Wide);
         foreach (var f in finds) if (f.food >= 0 && f.body) Add(f.body, f.lid || f.gone.Length == 0 ? null : f.gone, Name(f.food), f.at, Wide);
         void Add(Component body, Transform[] parts, string name, Vector3 at, float named)
         {
@@ -566,7 +583,7 @@ public partial class Guide : MonoBehaviour
     static string Name(CampSpot t) => t.kind switch
     {
         CampSpot.Kind.Fire => "모닥불", CampSpot.Kind.Wood => Loose(t) ? "장작" : "장작더미", CampSpot.Kind.Seat => "앉을 자리", CampSpot.Kind.Lantern => "등불", CampSpot.Kind.Pot => "냄비", CampSpot.Kind.Bed => "침낭",
-        CampSpot.Kind.Block => "도끼", CampSpot.Kind.Flask => "보온병", CampSpot.Kind.Cup => "잔", CampSpot.Kind.Boat => "배", CampSpot.Kind.Bath => "온천", CampSpot.Kind.Rod => "낚싯대", CampSpot.Kind.Lure => "루어", _ => "",
+        CampSpot.Kind.Block => "도끼", CampSpot.Kind.Flask => "보온병", CampSpot.Kind.Cup => "잔", CampSpot.Kind.Boat => "배", CampSpot.Kind.Bath => "온천", CampSpot.Kind.Rod => "낚싯대", CampSpot.Kind.Lure => "루어", CampSpot.Kind.Rest => "받침", CampSpot.Kind.Dry => "생선 말리는 장대", _ => "",
     };
 
     static string Name(Food f) => f switch { Food.Caddis => "돌 밑 물벌레", Food.Worm => "나무 밑 지렁이", _ => Pouch.Name(f) };

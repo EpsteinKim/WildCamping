@@ -1,0 +1,233 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// Some ten seconds of work by the camp fire on a piece of gear (Gear; Pouch begins it): held up in the left hand and rubbed with what is in the right, a stroke at a time.
+/// The hands are those of tying a fly. Tab puts it down and the stuff back in the pouch.
+public class Making : Chore
+{
+    const float Stroke = 1.1f, Long = 9 * Stroke, Seen = 2; // then it is held up a moment as it is now
+    static readonly Quaternion Upright = Quaternion.LookRotation(HandHold.Ahead(-1), Vector3.up), Inside = Quaternion.Inverse(Upright);
+
+    Angler angler;
+    Pouch pouch;
+    Transform thing, fingers;
+    Grip grip;
+    HandHold onThing, onStuff;
+    Gear.Step step;
+    float t = -1, wide, high; // the thing's half sizes
+    bool hung, done;
+    int strokes;
+    float glass; // how far below the handle the middle of the lantern's glass is, m
+    Mesh rag;
+    readonly List<(Renderer from, Renderer to)> copies = new();
+    /// For sound: a stroke, on glass or not; and it is made.
+    public event System.Action<bool> Stroked;
+    public event System.Action Ended;
+
+    public override bool Busy => t >= 0;
+    public override bool Fine => t >= 0;
+    /// Out of the pouch until it is done; a save writes them back into it.
+    public Food[] Holds => Busy && !done ? step.needs : new Food[0];
+    void Awake() => (angler, pouch) = (GetComponent<Angler>(), GetComponent<Pouch>());
+
+    public override string Offer(CampSpot spot) => t < 0 ? "" : done ? "" : step.does + "   Tab  그만두기";
+    public override void Use(CampSpot spot) { }
+
+    public void Begin(Gear.Step what)
+    {
+        if (!pouch) Awake();
+        (step, t, done, strokes) = (what, 0, false, -1);
+        var lantern = GetComponent<Lantern>();
+        thing = new GameObject("Gear in the hand").transform;
+        thing.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
+        var look = new GameObject("Look").transform;
+        look.SetParent(thing, false);
+        hung = what.thing == Gear.Thing.Lantern;
+        bool twig = what.thing == Gear.Thing.Rest;
+        if (twig) Twig(look);
+        if (hung) lantern.Aside(true);
+        var size = twig ? new Bounds(new Vector3(0, -Held, 0), new Vector3(0.022f, 0.022f, 0.022f)) : Copy(what.thing switch
+        {
+            Gear.Thing.Lantern => lantern.lantern, Gear.Thing.Float => angler.FloatLook, Gear.Thing.Oar => pouch.strap, Gear.Thing.Cloth => pouch.folded, _ => angler.SpoolLook,
+        }, look);
+        // The spool is turned to show its front and the line wound on it; the float is seen as it will be.
+        bool spool = what.thing is Gear.Thing.Line or Gear.Thing.Reel;
+        var turn = Quaternion.Euler(0, spool ? 125 : 0, 0);
+        if (spool)
+        {
+            Vector3 x = turn * Vector3.right, z = turn * Vector3.forward, e = size.extents;
+            size = new Bounds(turn * size.center, 2 * new Vector3(Mathf.Abs(x.x) * e.x + Mathf.Abs(z.x) * e.z, e.y, Mathf.Abs(x.z) * e.x + Mathf.Abs(z.z) * e.z));
+        }
+        if (what.thing == Gear.Thing.Float) { look.localScale = Angler.Quill; size = new Bounds(Vector3.Scale(size.center, Angler.Quill), Vector3.Scale(size.size, Angler.Quill)); }
+        (wide, high) = (size.extents.x, size.extents.y);
+        // By its near edge between the fingertips, or hanging from them by its handle.
+        glass = size.max.y - glass;
+        look.localRotation = Inside * turn;
+        look.localPosition = Inside * (hung ? new Vector3(0, -size.max.y, 0) : -size.center + new Vector3(size.extents.x, 0, 0));
+        grip = new Grip(thing, eye, 0.7f);
+        onThing = HandHold.Pinch(thing, Vector3.zero, Vector3.forward, Inside * HandHold.ThumbSide(-1));
+        fingers = new GameObject("Stuff in the fingers").transform;
+        if (hung) Rag();
+        else if (twig) { strip.SetParent(fingers, false); strip.localRotation = Inside * Quaternion.Euler(0, 125, 0); } // its flat side to the eye, its far end to the stem
+        else
+        {
+            var stuff = Instantiate(pouch.shapes[(int)step.needs[^1]], fingers).transform;
+            // Its flat side to the eye: edge-on a feather was a needle. A feather is held at its lower third, 9 mm off its middle: it sews with the point of its quill and greases with its tip.
+            bool plume = step.needs[^1] == Food.Feather, sews = plume && what.thing == Gear.Thing.Cloth;
+            stuff.SetLocalPositionAndRotation(Inside * new Vector3(sews ? 0.009f : plume ? -0.009f : -0.018f, 0, 0), Inside * Quaternion.LookRotation(sews ? Vector3.right : Vector3.left, new Vector3(0, 0.4f, -1)));
+            stuff.localScale *= 0.8f;
+        }
+        onStuff = HandHold.Pinch(fingers, Vector3.zero, Inside * HandHold.Ahead(1), Inside * HandHold.ThumbSide(1));
+    }
+
+    /// A corner of the pouch's own cloth dark with ash, pinched in the middle: its folds hang from the fingertips towards the glass.
+    void Rag()
+    {
+        const int n = 26;
+        const float half = 0.05f;
+        if (!rag)
+        {
+            var (at, uv, sides) = (new Vector3[2 * n * n], new Vector2[2 * n * n], new List<int>());
+            for (int i = 0; i < n * n; i++)
+            {
+                Vector2 p = new Vector2(i % n, i / n) * 2 / (n - 1) - Vector2.one;
+                float r = p.magnitude * half, a = Mathf.Atan2(p.y, p.x), far = Mathf.SmoothStep(0, 1, r / half);
+                // As far along the cloth as it was flat: what goes out in a fold does not hang down.
+                float wide = Mathf.Clamp(0.42f + far * (0.2f * Mathf.Sin(5 * a + 0.7f) + 0.1f * Mathf.Sin(9 * a + 2 + 30 * r)), 0.05f, 0.95f), turn = a + 0.25f * far * Mathf.Sin(3 * a + 1);
+                at[i] = at[i + n * n] = new Vector3(Mathf.Cos(turn) * wide * r, -Mathf.Sqrt(1 - wide * wide) * r, Mathf.Sin(turn) * wide * r);
+                uv[i] = uv[i + n * n] = p * 0.12f;
+                if (i % n == n - 1 || i / n == n - 1) continue;
+                foreach (int k in new[] { 0, n, 1, 1, n, n + 1 }) sides.Add(i + k);
+                foreach (int k in new[] { 0, 1, n, 1, n + 1, n }) sides.Add(i + k + n * n);
+            }
+            rag = new Mesh { name = "Ashen cloth", vertices = at, uv = uv };
+            rag.SetTriangles(sides, 0);
+            rag.RecalculateNormals();
+            rag.RecalculateTangents();
+        }
+        var look = new GameObject("Rag").transform;
+        look.SetParent(fingers, false);
+        look.localRotation = Inside * Quaternion.FromToRotation(Vector3.down, new Vector3(-0.75f, -0.6f, 0.3f));
+        look.gameObject.AddComponent<MeshFilter>().sharedMesh = rag;
+        if (!ashen) { ashen = new Material(pouch.cloth.GetComponentInChildren<Renderer>(true).sharedMaterial); ashen.SetColor("_BaseColor", new Color(0.33f, 0.31f, 0.3f)); }
+        look.gameObject.AddComponent<MeshRenderer>().sharedMaterial = ashen;
+    }
+    Material ashen;
+
+    // --- the rod rest: a forked twig peeled from its tips down
+    const float Tips = 0.09f, Low = -0.15f, Held = 0.26f, Tall = 0.056f; // m from its crotch: where the peeling begins and ends, and how far below it the left hand has it; m from the fingers to where the strip still hangs on
+    Transform strip;
+    GameObject bark;
+    Mesh peeled;
+    Vector3[] barkAt;
+    int[] barkSides;
+    readonly List<int> left = new();
+    float cut;
+
+    /// The bark still on is what lies below here, its edge torn.
+    void Peel(float from)
+    {
+        if (Mathf.Abs(from - cut) < 0.002f) return;
+        cut = from;
+        left.Clear();
+        for (int i = 0; i < barkSides.Length; i += 3)
+        {
+            var v = barkAt[barkSides[i]];
+            float round = Mathf.Atan2(v.z, v.x);
+            if (v.y < cut + 0.011f * Mathf.Sin(round * 2 + 90 * cut) + 0.005f * Mathf.Sin(round * 5)) for (int k = 0; k < 3; k++) left.Add(barkSides[i + k]);
+        }
+        peeled.SetTriangles(left, 0);
+    }
+
+    void Twig(Transform look)
+    {
+        var rests = GetComponent<Rests>();
+        Copy(rests.fork.transform, look);
+        bark = Instantiate(rests.bark, look);
+        var skin = bark.GetComponentInChildren<MeshFilter>();
+        var upright = look.worldToLocalMatrix * skin.transform.localToWorldMatrix;
+        (barkAt, barkSides, cut) = (System.Array.ConvertAll(skin.sharedMesh.vertices, v => upright.MultiplyPoint3x4(v)), skin.sharedMesh.triangles, 1);
+        skin.sharedMesh = peeled = Instantiate(skin.sharedMesh);
+        peeled.subMeshCount = 1;
+        strip = new GameObject("Strip of bark").transform;
+        Instantiate(rests.strip, strip);
+        peeled.SetTriangles(barkSides, 0);
+    }
+
+    /// Only what is seen of it, in its own size and upright; returns how large it is.
+    Bounds Copy(Transform of, Transform into)
+    {
+        copies.Clear();
+        var all = new Bounds();
+        bool any = false;
+        var back = Matrix4x4.TRS(of.position, of.rotation, Vector3.one).inverse;
+        // The light copies for far off lie in the same place and would flicker through.
+        var group = of.GetComponentInParent<LODGroup>(true);
+        if (!group) group = of.GetComponentInChildren<LODGroup>(true);
+        var far = new HashSet<Renderer>();
+        if (group) { var lods = group.GetLODs(); for (int i = 1; i < lods.Length; i++) far.UnionWith(lods[i].renderers); }
+        foreach (var r in of.GetComponentsInChildren<MeshRenderer>(!of.gameObject.activeInHierarchy))
+        {
+            if (!r.enabled || far.Contains(r) || r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly || !r.TryGetComponent<MeshFilter>(out var from) || !from.sharedMesh || r.transform != of && r.TryGetComponent<LODGroup>(out _)) continue;
+            var go = new GameObject(r.name);
+            go.transform.SetParent(into, false);
+            var at = back * r.transform.localToWorldMatrix;
+            go.transform.localPosition = at.GetColumn(3);
+            go.transform.localRotation = at.rotation;
+            go.transform.localScale = at.lossyScale;
+            go.AddComponent<MeshFilter>().sharedMesh = from.sharedMesh;
+            var drawn = go.AddComponent<MeshRenderer>();
+            drawn.sharedMaterials = r.sharedMaterials;
+            copies.Add((r, drawn));
+            for (int i = 0; i < from.sharedMesh.subMeshCount && i < r.sharedMaterials.Length; i++)
+                if (r.sharedMaterials[i] && r.sharedMaterials[i].name == "lantern glass") glass = at.MultiplyPoint3x4(from.sharedMesh.GetSubMesh(i).bounds.center).y;
+            foreach (var corner in new[] { from.sharedMesh.bounds.min, from.sharedMesh.bounds.max })
+            {
+                var p = at.MultiplyPoint3x4(corner);
+                if (!any) (all, any) = (new Bounds(p, Vector3.zero), true); else all.Encapsulate(p);
+            }
+        }
+        return all;
+    }
+
+    public override void Tick(float dt, Press press)
+    {
+        if (t < 0) return;
+        t += dt;
+        if (press.pouch) { End(); return; }
+        // Turned a little after each stroke, so that it is rubbed all round.
+        grip.Hold(dt, hung ? new Vector3(-0.06f, 0.15f, 0.48f) : strip ? new Vector3(-0.05f, -0.19f, 0.48f) : new Vector3(-0.05f, -0.035f, 0.36f), hung ? grip.Plumb() * Upright : Upright);
+        if (t >= Long && !done) { done = true; Gear.Made(step.thing); foreach (var (from, to) in copies) (to.GetComponent<MeshFilter>().sharedMesh, to.sharedMaterials) = (from.GetComponent<MeshFilter>().sharedMesh, from.sharedMaterials); Hint.Say(step.done); Ended?.Invoke(); if (bark) bark.SetActive(false); }
+        int n = (int)(Mathf.Min(t, Long - 0.01f) / Stroke);
+        if (!done && n != strokes) { strokes = n; Stroked?.Invoke(hung); }
+        float f = Mathf.Min(t, Long - 0.01f) / Stroke - n, down = Ease(0.1f, 0.6f, f), off = Mathf.Sin(Mathf.PI * Ease(0.6f, 1, f)); // down along it, then back up clear of it
+        var view = thing.rotation * Inside; // square to the eye however far down one looks, but what hangs is plumb
+        var middle = thing.position + (hung ? view * Vector3.down * glass : eye.right * wide);
+        float side = 0.35f * Mathf.Sin(n * 2.4f), reach = Mathf.Max(0.004f, wide);
+        float along = Mathf.Lerp(1, -1, f < 0.6f ? down : 1 - Ease(0.6f, 1, f)) * Mathf.Max(0.008f, hung ? 0.02f : Mathf.Min(high * 0.6f, 0.035f));
+        // Over the front of the glass, clear of the side tubes; or along the near side of the spool, clear of the waves of a cloth.
+        fingers.SetPositionAndRotation(middle + view * (hung ? new Vector3(0.04f + 0.02f * side, along + 0.025f, -0.06f - 0.02f * off) : new Vector3(reach + 0.008f + 0.02f * off, along, (step.thing == Gear.Thing.Cloth ? -0.75f : -0.3f) * reach + side * 0.01f)), thing.rotation);
+        if (strip)
+        {
+            // Drawn down and a little away, a strip at a time, each beginning where the last one tore off.
+            float at = Mathf.Lerp(Tips, Low, (n + down) / 9), much = f < 0.6f ? Mathf.Lerp(0.35f, 1, down) : 1;
+            if (!done) Peel(at);
+            strip.localScale = new Vector3(1, much, 1);
+            fingers.SetPositionAndRotation(middle + view * new Vector3(0.016f + 0.03f * off, at + Held - Tall * much - 0.02f * off, -0.012f - 0.02f * off), thing.rotation);
+        }
+        camper.Held[0] = onThing;
+        fingers.gameObject.SetActive(!done);
+        if (!done) camper.Held[1] = onStuff;
+        if (t > Long + Seen) End();
+    }
+
+    void End()
+    {
+        t = -1;
+        if (hung) GetComponent<Lantern>().Aside(false);
+        Pot.Discard(thing.gameObject);
+        Pot.Discard(fingers.gameObject);
+        if (peeled) Pot.Discard(peeled);
+        if (!done) foreach (var f in step.needs) pouch.Put(f);
+    }
+}

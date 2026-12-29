@@ -101,11 +101,11 @@ public static class WallBuilder
         crags.faces = Pitches.Select(p => Shell(p.name, root, p.foot, Quaternion.LookRotation(-p.into), 1)).Concat(Outcrops(root)).ToArray(); // the models look along their own +z
         Rubble(root);
         Blocks(root);
-        Waymarks(root);
+        if (!Land.Small) Waymarks(root); // on the small land the mountain is only looked at
         var beds = root.gameObject.AddComponent<Bivouacs>();
         beds.sleeper = player.GetComponent<Sleeper>();
-        beds.bags = Camps.Select(c => Bivouac(root, c.at, c.yaw)).Append(beds.sleeper.bag).ToArray();
-        Summit(root, player);
+        beds.bags = (Land.Small ? Camps[..0] : Camps).Select(c => Bivouac(root, c.at, c.yaw)).Append(beds.sleeper.bag).ToArray();
+        if (!Land.Small) Summit(root, player);
         Air(player, root);
         Debug.Log("WALL ADDED"); // whoever builds the world saves it; saving here would keep the cuts of a mere trial
     }

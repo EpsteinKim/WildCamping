@@ -4,7 +4,7 @@ using UnityEngine;
 /// Where the places to find lie on the map, and the small changes the ground needs to hold them.
 public static class Sites
 {
-    public static readonly Vector2 Bay = new(985, 362), Pass = new(1019, 776), BentTree = new(1034, 742), Pond = new(945, 1034),
+    public static readonly Vector2 Bay = Land.Small ? new(984, 166) : new(985, 362), Pass = new(1019, 776), BentTree = new(1034, 742), Pond = new(945, 1034),
         Hut = new(620, 814), Foot = new(480, 1038), Summit = new(328, 1368);
     public const float PondLevel = 380, PondLong = 24, PondWide = 11, PondReach = 95;
     /// Where the pond runs over, and which way: down the open south-west slope, in sight of the hut's meadow.
@@ -19,6 +19,7 @@ public static class Sites
             float shelf = -3 + Mathf.PerlinNoise(dx / 14 + 60, dz / 14 + 60) * 1.6f;
             return y > shelf ? y : Mathf.Lerp(shelf, y, Mathf.SmoothStep(0, 1, (new Vector2(dx, dz).magnitude - 45) / 38));
         });
+        if (Land.Small) { Brook.Shape(h, Vector2.one * (-Landscape.Size / 2), Landscape.Size / (h.GetLength(0) - 1)); return; }
         // A knoll of its own lifts the lone tree above the rise people come up behind.
         Each(h, BentTree, 27, (dx, dz, y) => { float k = 1 - (dx * dx + dz * dz) / (27 * 27f); return y + 6.5f * k * k; });
         Flatten(h, Pass, 4, 7);

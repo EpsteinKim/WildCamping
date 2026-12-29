@@ -147,6 +147,9 @@ public class RodBeam
         reach = Vector3.Distance(anchor, at[Nodes - 1]);
     }
 
+    /// Newtons at the tip of a float rod in its rest: knocks while the bait is mouthed, and drawn down as well once it is taken.
+    public static float Nod(bool taken, float clock) => (taken ? 0.25f : 0) + 0.3f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(clock * 11)), 6);
+
     /// A knock given to the blank: `velocity` at the tip, less down towards the grip.
     public void Kick(Vector3 velocity)
     {

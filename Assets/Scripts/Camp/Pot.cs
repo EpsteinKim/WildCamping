@@ -369,5 +369,5 @@ public class Pot : MonoBehaviour
 
     static string Name(Food food) => food switch { Food.Mushroom => "버섯", Food.Garlic => "산마늘", Food.Berries => "베리", _ => "생선" };
 
-    public static void Discard(GameObject what) { if (Application.isPlaying) Destroy(what); else DestroyImmediate(what); }
+    public static void Discard(UnityEngine.Object what) { if (Application.isPlaying) Destroy(what); else DestroyImmediate(what); }
 }

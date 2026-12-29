@@ -24,7 +24,7 @@ public static class Flavour
         ["빙어"] = new("빙어는 통째로 먹는다. 오이 냄새가 나고 고소하다", oily: 0.3f),
         ["쏘가리"] = new("쏘가리는 살이 희고 달다. 결대로 쫀득하게 떨어진다"),
         ["산천어"] = new("산천어는 살이 곱고 담백하다. 계곡물 맛이 난다", oily: 0.4f),
-        ["은곤들매기"] = new("은곤들매기는 기름이 맑고 살이 곱다. 찬 호수 맛이다", oily: 0.6f),
+        ["은곤들매기"] = new("은곤들매기는 기름이 맑고 살이 곱다. 깊고 찬 물 맛이다", oily: 0.6f),
     };
 
     public static Of For(string kind) => kind != null && table.TryGetValue(kind, out var f) ? f : default;
@@ -36,4 +36,14 @@ public static class Flavour
     public static readonly HashSet<string> Tasted = new();
 
     public static void Ate(string kind) { if (For(kind).line != null) Tasted.Add(kind); }
+
+    /// How it eats when it has hung in wind and smoke for a day: like the fish it was, only more so.
+    public static string Dried(string kind)
+    {
+        var of = For(kind);
+        string who = string.IsNullOrEmpty(kind) ? "물고기" : kind;
+        return of.muddy > 0.5f ? $"말린 {who}는 흙내가 빠지고 쫀득하다. 오래 씹을수록 달다"
+            : of.oily >= 0.6f ? $"말린 {who}는 기름이 배어 꾸덕하고 진하다. 연기 냄새가 난다"
+            : $"말린 {who}는 결대로 찢어진다. 담백하고 고소하다";
+    }
 }

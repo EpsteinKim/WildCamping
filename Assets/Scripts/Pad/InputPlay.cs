@@ -176,7 +176,7 @@ public static class InputPlay
             while (!(Save.Open && Cursor.lockState == CursorLockMode.Locked) && Time.realtimeSinceStartup - pressed < 20) yield return null;
             Expect(Save.Open && Cursor.lockState == CursorLockMode.Locked, $"the journey began {Time.realtimeSinceStartup - pressed:0.0} s after Enter");
             yield return Wait(4);
-            yield return stage switch { "ledger" or "ledger-pad" => Ledger(), "lure" => Lure(), "fly" => Fly(), "tying" => Tying(), "threading" => Threading(), "kept" => Kept(), "net" or "net-pad" => Net(), "old-save" => OldSave(), "first" or "first-pad" or "first-30" or "first-120" => First(), "hatch" => Hatch(), "spate" => Spated(), "shallow" => Thin(), "mend" => Mended(), "unplug" => Unplug(), "aboard" => Aboard(), "chum" or "chum-pad" => Groundbait(), _ => throw new ArgumentException(stage) };
+            yield return stage switch { "ledger" or "ledger-pad" => Ledger(), "lure" => Lure(), "fly" => Fly(), "tying" => Tying(), "threading" => Threading(), "kept" => Kept(), "net" or "net-pad" => Net(), "grease" or "grease-pad" => Grease(), "old-save" => OldSave(), "first" or "first-pad" or "first-30" or "first-120" => First(), "hatch" => Hatch(), "spate" => Spated(), "shallow" => Thin(), "mend" => Mended(), "unplug" => Unplug(), "aboard" => Aboard(), "chum" or "chum-pad" => Groundbait(), _ => throw new ArgumentException(stage) };
             Log("done");
             Application.Quit();
         }
@@ -727,6 +727,26 @@ public static class InputPlay
             Expect(there > 1.05f && away == 1, $"fish come sooner over it: {there:0.00} (the float lies {Vector3.Distance(angler.Sim.FloatPosition, water):0.0} m from it), {away:0.00} forty metres aside");
             Expect(Hint.Told("chum"), "told once what it does");
             yield return Shot("2-cloud");
+        }
+
+        // --- the line greased by the fire, begun from the pouch
+
+        IEnumerator Grease()
+        {
+            var fire = FindAnyObjectByType<Campfire>().transform.position;
+            yield return Go(fire + new Vector3(1.6f, 0, 0), fire + Vector3.up * 0.3f);
+            Angler.Catches.Add(new Catch { kind = "무지개송어", kg = 0.4f, hours = Save.Clock(), where = "동쪽 물가", reach = Beats.Shore, by = "float" });
+            pouch.Put(Food.Scrap);
+            var making = player.GetComponent<Making>();
+            yield return Press(Key.Tab);
+            var things = (List<Food>)typeof(Pouch).GetField("things", Hidden).GetValue(pouch);
+            for (int i = 0; i < 12 && things[(int)typeof(Pouch).GetField("chosen", Hidden).GetValue(pouch)] != Food.Scrap; i++) yield return Notch(1);
+            yield return Press(Key.F);
+            Expect(making.Busy && !pouch.Open, "F begins it and folds the cloth");
+            yield return Wait(3); yield return Shot("1-rubbing");
+            yield return Wait(8); yield return Shot("2-done");
+            yield return Wait(2);
+            Expect(!making.Busy && Gear.Level(Gear.Thing.Line) == 1, "the line is greased");
         }
 
         // --- asleep and aboard, the rod left on its rest

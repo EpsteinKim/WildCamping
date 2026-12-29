@@ -533,7 +533,7 @@ public static partial class TackleCheck
                     bool threw = false, snapped = false;
                     void On(FishingEvent e) { if (e == FishingEvent.ThrewHook) threw = true; if (e == FishingEvent.LineBroke) snapped = true; }
                     angler.Sim.Happened += On;
-                    Hooked("무지개송어", kg, angler.Sim.HookPosition + Vector3.down * 0.6f);
+                    Hooked("무지개송어", kg, player.transform.position + new Vector3(-16, -1.5f, 0)); // far enough to pump: the lure lands some 8 m out here
                     float slack = 0, t2 = 0;
                     for (; t2 < 60 && angler.Sim.Fish == FishState.Hooked; t2 += 1 / 60f)
                     {
@@ -566,13 +566,13 @@ public static partial class TackleCheck
         angler.Hold = false;
         for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
         for (int i = 0; i < 60; i++) Step();
-        Hooked("무지개송어", 1, angler.Sim.HookPosition + Vector3.down * 0.6f);
+        Hooked("무지개송어", 1, player.transform.position + new Vector3(-16, -1.5f, 0));
         float t2 = 0;
         void Play() { angler.Reel = angler.Sim.Tension < 7 && t2 % 3.5f < 2; Step(); t2 += 1 / 60f; }
-        while (t2 < 3.9f) Play();
+        while (t2 < 1.9f) Play();
         var log = new System.Text.StringBuilder(); int frame = 0;
         var (sideAt, lookAt) = SideOf(0.6f);
-        Pair("pump", 0.25f, () => { Play(); if (++frame % 15 == 0) log.Append($" {t2:0.0} s: pump {Of<float>(angler, "pump"):0}, {angler.Sim.Tension:0.0} N, {(angler.Reel ? "winding" : "off")}, {angler.Sim.Fish};"); }, sideAt, lookAt, null, 16);
+        Pair("pump", 0.25f, () => { Play(); if (++frame % 15 == 0) log.Append($" {t2:0.0} s: pump {Of<float>(angler, "pump"):0}, {angler.Sim.Tension:0.0} N, {(angler.Reel ? "winding" : "off")}, running {Of<float>(angler, "running"):0.00}, low {Of<float>(angler, "lowered2"):0.00}, pulled {Of<float>(angler, "pulled"):0.00}, winding {Of<float>(angler, "winding"):0.00}, {Vector3.Distance(angler.Sim.HookPosition, cam.transform.position):0.0} m, {angler.Sim.Fish};"); }, sideAt, lookAt, null, 16);
         angler.Reel = false;
         Debug.Log("RODS pump strip:" + log);
     });

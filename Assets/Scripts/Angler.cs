@@ -1135,7 +1135,7 @@ public partial class Angler : MonoBehaviour
         // fish its bend was seen end on from 1 s on and it read as a straight stick again (bend2-lure-eye).
         float up = Mathf.SmoothStep(0, 1, fightHold), side = leanSide * up * (1 - struck), low = Mathf.SmoothStep(0, 1, lowered2) * up;
         if (Way == Tackle.Lure) at += new Vector3(FightOut, FightLow, FightFwd) * up;
-        if (Way == Tackle.Float) at += (new Vector3(FloatOut, FloatLow, FloatFwd) + new Vector3(-0.26f, 0, 0) * sideRight) * up;
+        if (Way == Tackle.Float) at += (new Vector3(FloatOut, FloatLow, FloatFwd) + new Vector3(FloatOver, 0, 0) * sideRight) * up;
         at += new Vector3((Way == Tackle.Fly ? 0.06f : -0.04f) * side, (Way == Tackle.Fly ? 0.11f : Way == Tackle.Lure ? -0.03f : 0) * up - 0.05f * low, Way == Tackle.Fly ? 0 : Way == Tackle.Lure ? -0.03f * up : -0.1f * up); // drawn in to the body, or the arms stand out stiff before the eyes; the fly reel at the very butt would sink out of view
         // Working a lure the rod is held near level, the tip under the eye and off across the body some 25 degrees (reference-rods.md,
         // TSUUmWgg2oA): the line then leaves it in a slant the eye follows to the lure, where held up in front it hung like a wire straight down
@@ -1315,12 +1315,12 @@ public partial class Angler : MonoBehaviour
     /// How far the float and spinning rods go down while the fish runs: an angler holds the rod up and lets the drag work; at 30 the float
     /// rod lay low and straight with the reel and the left hand out of the picture (hands' pull-float.jpg).
     public static float RunLower = 12; // run12-float-eye: up, bent, reel in the picture (20 much the same, a little straighter)
-    public static float ReelRoll = -30; // (-30: the reel left of the hand as in xbeaWxipvXg; at 0 and +30 it hid behind grip and hand) degrees the float rod is turned about its own axis in the fight, so that the reel shows beside the hand
+    public static float ReelRoll = -15; // (-15: as at -30, which brought the winding hand nearer the eye. -30: the reel left of the hand as in xbeaWxipvXg; at 0 and +30 it hid behind grip and hand) degrees the float rod is turned about its own axis in the fight, so that the reel shows beside the hand
     /// All three rods (the fly rod as well: lowered 50 it sank to the bottom of the picture, whole-fly-05-eye) over a fish within 6 m: degrees down (minus: up), turned aside, seconds to get there. The spinning rod
     /// lowered 50 and turned 40 lay flat across the bottom of the picture (whole-lure-05-eye).
     public static float NearPitch = -10, NearSide = 8, NearTime = 0.8f; // up and back, as filmed at the net (efl1nLhFZ-0, 51 to 55 s: the rod from 30 degrees to nearly upright, the fish slides in); lowered 26 it lay flat across the water at the left rim (near2-float-eye)
     public static float FlyRunLower = 12; // a running fish: the fly rod held up, the drag working (was 30, flat and short to the eye: hands, fly-fight-eye-after)
-    public static float FloatUp = 15, FloatAcross = 0.2f, FloatOut = 0.06f, FloatLow = 0.12f, FloatFwd = 0.1f; // hand and reel back in the frame (grip at y 0.19, was -0.39), RodBowSweep
+    public static float FloatUp = 15, FloatAcross = 0.2f, FloatOut = 0.06f, FloatLow = 0.04f, FloatFwd = 0.2f, FloatOver = -0.14f; // FloatOver: to the left with the fish to the right. Higher, nearer and 26 cm over, the knob's side of the turned rod faced the eye, and the winding hand came to 29 cm from it and hid reel and float (FightsFloat); // hand and reel back in the frame (grip at y 0.19, was -0.39), RodBowSweep
     float acrossTo = -38; // degrees in the view the float or spinning rod is turned to its side after the strike and in the fight
     Tackle beamFor;
     float beamLength;

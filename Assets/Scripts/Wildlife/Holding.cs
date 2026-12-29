@@ -662,7 +662,7 @@ public class Holding : Creature
         // A flank turned to the light shows for a moment through any glare: rushing into the lamplight, turning hard as a follower or a feeder does, or rolling as it flees.
         // In the brook the water itself draws that flank (Shown). No brighter than its paint: half as bright again, a crucian in the sun was white paper without scales.
         float side = g.habit == Habit.Current ? 0 : Mathf.Abs(f.leans) / 55, flash = Mathf.Max(f.dashing ? 1.3f * w.LampLit(new Vector3(at.x, g.level, at.z)) : 0, f.body.Flash, side);
-        f.body.Veil(f.sight.Hidden(w, at, g.level, (g.habit == Habit.Current ? 0.35f : 0) + (Shallows.Shaded(at) ? -1 : 0), dt, flash), Coloured(g), g.level - w.GroundAt(at));
+        f.body.Veil(f.sight.Hidden(w, at, g.level, (g.habit == Habit.Current ? 0.35f : 0) + (Shallows.Shaded(at) ? -1 : 0), dt, flash), Coloured(g), g.level - w.GroundAt(at), g.habit == Habit.Current ? -0.6f : 0); // from the bank a trout is its dark back: in the paint of its flank it was as light as the bed of the deep bend and not to be found
     }
 
     // ---------------------------------------------------------------- fright

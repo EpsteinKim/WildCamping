@@ -1241,6 +1241,99 @@ public static partial class HandsCheck
             }
         Sheet("net-float");
     });
+    /// `SidesFloat/Lure/Fly`: the fight counted at 50, 65 and 85 degrees from the same frames: fish left, ahead, right, running, then swimming across and back;
+    /// seen bend as in RodEyeBends (125 or less reads as a bow, 180 is folded on itself, a stick). SIDES lines; pictures at 65, the crossing every 0.3 s.
+    static void SidesFloat() => Sides(Tackle.Float);
+    static void SidesLure() => Sides(Tackle.Lure);
+    static void SidesFly() => Sides(Tackle.Fly);
+    static void Sides(Tackle way) => Run(() =>
+    {
+        FilmSize();
+        const int W = 96, H = 54; var views = new[] { 50f, 65, 85 };
+        var arms = Of<Arm[]>(hands, "arms"); Transform At(int i, string n) => arms[i].GetComponentsInChildren<Transform>(true).First(t => t.name == n);
+        var skins = arms.Select(a => a.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "skin")).ToArray();
+        var coats = arms.Select(a => a.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "sleeve")).ToArray();
+        // The sleeve's cut end: its open edge furthest from the hand.
+        var cut = coats.Select((r, i) =>
+        {
+            var mesh = r.sharedMesh; var v = mesh.vertices; var tri = mesh.triangles; var ids = new Dictionary<Vector3Int, int>();
+            var weld = v.Select(q => { var k = Vector3Int.RoundToInt(q * (1e5f / Mathf.Max(1, mesh.bounds.size.magnitude))); if (!ids.TryGetValue(k, out int id)) ids[k] = id = ids.Count; return id; }).ToArray();
+            var edges = new Dictionary<(int, int), (int, int)>(); // welded edge: times used, a vertex
+            for (int t = 0; t < tri.Length; t += 3) for (int e = 0; e < 3; e++) { int a = tri[t + e], b = tri[t + (e + 1) % 3]; var k = (Mathf.Min(weld[a], weld[b]), Mathf.Max(weld[a], weld[b])); edges[k] = (edges.TryGetValue(k, out var was) ? was.Item1 + 1 : 1, a); }
+            var baked = new Mesh(); r.BakeMesh(baked, true); var now = baked.vertices; var hand = At(i, "hand").position; Object.DestroyImmediate(baked);
+            var open = edges.Values.Where(e => e.Item1 == 1).Select(e => e.Item2).Distinct().ToArray();
+            float Far(int q) => Vector3.Distance(r.transform.TransformPoint(now[q]), hand);
+            float most = open.Length > 0 ? open.Max(Far) : 0; Debug.Log($"SIDES cut end of arm {i}: {open.Length} open edge points, furthest {most:0.00} m");
+            return open.Where(q => Far(q) > most - 0.12f).ToArray();
+        }).ToArray();
+        var mesh2 = new Mesh();
+        Vector3[] Points(SkinnedMeshRenderer r) { r.BakeMesh(mesh2, true); var v = mesh2.vertices; for (int i = 0; i < v.Length; i++) v[i] = r.transform.TransformPoint(v[i]); return v; }
+        float Wrist(int i) => Vector3.Angle(At(i, "hand").position - At(i, "fore").position, At(i, "middle_1").position - At(i, "hand").position);
+        float Elbow(int i) => Vector3.Angle(At(i, "upper").position - At(i, "fore").position, At(i, "hand").position - At(i, "fore").position);
+        float Bend()
+        {
+            var q = Of<RodBeam>(angler, "beam").Points; int n = RodBeam.Nodes, mid = (n + 1) / 2; Vector2 S(Vector3 v) { var c = cam.WorldToViewportPoint(v); return new(c.x * 16, c.y * 9); }
+            return Vector2.Angle(S(q[mid]) - S(q[1]), S(q[n - 1]) - S(q[mid]));
+        }
+        float swims = 0;
+        void Count(string what, int frames, int every, float gap = 0.1f)
+        {
+            float near = 9, wl = 0, wr = 0, el = 180, er = 180, bend = 0, bent = 0; var tail = ""; var share = new float[3]; var most = new float[3]; var bait = new int[3]; var gone = new int[3]; var reel = new int[3]; var ends = new int[3]; var tips = new int[3];
+            float fast = 0, turned = 0, elbows = 0; int over45 = 0;
+            for (int f = 0; f < frames; f++)
+            {
+                for (float t = 0; t < gap - 1e-4f; t += Dt)
+                {
+                    var was = arms.Select((_, i) => (cam.transform.InverseTransformPoint(At(i, "hand").position), Quaternion.Inverse(At(i, "fore").rotation) * At(i, "hand").rotation, cam.transform.InverseTransformPoint(At(i, "fore").position))).ToArray();
+                    if (swims != 0) Push(swims); Step(Dt);
+                    for (int i = 0; i < 2; i++)
+                    {
+                        if (i == 1) fast = Mathf.Max(fast, (cam.transform.InverseTransformPoint(At(i, "hand").position) - was[i].Item1).magnitude / Dt); // the left goes round with the crank
+                        elbows = Mathf.Max(elbows, (cam.transform.InverseTransformPoint(At(i, "fore").position) - was[i].Item3).magnitude / Dt);
+                        turned = Mathf.Max(turned, Quaternion.Angle(was[i].Item2, Quaternion.Inverse(At(i, "fore").rotation) * At(i, "hand").rotation) / Dt);
+                    }
+                }
+                near = Mathf.Min(near, Vector3.Distance(cam.transform.position, At(0, "middle_1").position)); wl = Mathf.Max(wl, Wrist(0)); wr = Mathf.Max(wr, Wrist(1)); el = Mathf.Min(el, Elbow(0)); er = Mathf.Min(er, Elbow(1)); if (Wrist(0) > 45) over45++;
+                var pts = new[] { Points(skins[0]), Points(coats[0]), Points(skins[1]), Points(coats[1]) };
+                var sought = way == Tackle.Float ? angler.FloatLook.position : way == Tackle.Fly ? angler.FlyLook.position : angler.Sim.HookPosition;
+                for (int k = 0; k < 3; k++)
+                {
+                    cam.fieldOfView = views[k]; cam.aspect = 16 / 9f;
+                    bool In(Vector3 v, out int cell) { var q = cam.WorldToViewportPoint(v); cell = (int)(q.y * H) * W + (int)(q.x * W); return q.z > 0.02f && q.x is >= 0 and < 1 && q.y is >= 0 and < 1; }
+                    var left = new HashSet<int>(); var all = new HashSet<int>(); foreach (var v in pts[0]) if (In(v, out int c)) left.Add(c);
+                    all.UnionWith(left); for (int a = 1; a < 4; a++) foreach (var v in pts[a]) if (In(v, out int c)) all.Add(c);
+                    share[k] += left.Count / (float)(W * H) / frames; most[k] = Mathf.Max(most[k], left.Count / (float)(W * H));
+                    if (!In(sought, out int s0)) gone[k]++; else if (all.Contains(s0)) bait[k]++;
+                    if (In(angler.Knob.parent.position, out int r0) && left.Contains(r0)) reel[k]++;
+                    if (In(angler.Tip, out _)) tips[k]++;
+                    if (cut[0].Any(q => In(pts[1][q], out _)) || cut[1].Any(q => In(pts[3][q], out _))) ends[k]++;
+                    if (k == 1) { float b = Bend(); bend += b / frames; bent = Mathf.Max(bent, b); }
+                }
+                if (every > 0 && f % every == 0) Seen(65);
+            }
+            string All(int[] of) => string.Join("/", of); var fish = cam.transform.InverseTransformPoint(angler.Sim.HookPosition);
+            Debug.Log($"SIDES {way} {what}: {angler.Sim.Fish} at {Mathf.Atan2(fish.x, fish.z) * Mathf.Rad2Deg:0} deg; left hand {near * 100:0} cm nearest, mean {string.Join("/", share.Select(x => $"{x * 100:0.0}"))} most {string.Join("/", most.Select(x => $"{x * 100:0.0}"))} %; of {frames}: bait hidden {All(bait)}, outside {All(gone)}, reel hidden {All(reel)}, cut end {All(ends)}, tip in {All(tips)}; wrists at most {wl:0} ({over45} over 45) {wr:0}, elbows least {el:0} {er:0}; seen bend {bend:0} most {bent:0}; rod hand {fast * 100:0} cm/s, elbow {elbows * 100:0} cm/s, wrist turns {turned:0} deg/s");
+        }
+        void New(int seed, float side) { angler.Reel = false; UnityEngine.Random.InitState(seed); Call(angler, "NewRig"); Step(1); Thrown(way); Hooked(1.2f, 9, side); Step(1.5f); }
+        foreach (float side in new[] { -5f, 0, 5 })
+            for (int seed = 1; seed <= 2; seed++)
+            {
+                New(seed, side); angler.Reel = true; Step(0.6f); Count($"side {side} seed {seed} wound", 25, seed == 1 ? 9 : 0, 0.2f); angler.Reel = false;
+                if (seed == 1) { Set(angler.Sim, "running", true); Step(0.6f); Count($"side {side} runs", 12, 6); }
+            }
+        // Across the view and back, at 2.5 m/s, wound all the while.
+        New(1, -4); angler.Reel = true; Step(0.6f);
+        foreach (int to in new[] { 1, -1 })
+            for (int part = 0; part < 6; part++) { swims = part < 5 ? to * 2.5f : 0; Count($"crossing {(to > 0 ? "right" : "left")} {part}", 6, 2); }
+        void Push(float speed)
+        {
+            var field = typeof(FishingSim).GetField("fish", Own); object body = field.GetValue(angler.Sim); var v = body.GetType().GetField("Velocity");
+            var go = (Vector3)v.GetValue(body); go.z = speed; v.SetValue(body, go);
+            foreach (var n in new[] { "At", "Before" }) { var at = body.GetType().GetField(n); at.SetValue(body, (Vector3)at.GetValue(body) + Vector3.forward * (speed * Dt)); } // the line alone held it back at 5 degrees a second
+            field.SetValue(angler.Sim, body);
+        }
+        Sheet($"sides-{way}".ToLower());
+    });
     static void AnglesFloat() => Angles(Tackle.Float);
     static void AnglesLure() => Angles(Tackle.Lure);
     static void AnglesFly() => Angles(Tackle.Fly);

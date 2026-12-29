@@ -36,9 +36,18 @@ public static class Brook
     /// On the smallest land: out of the pool over a few steps, then in bends past the camp's cove, and over a small fan into the lake. x, z and level on the map itself.
     static Vector3[] Short() => System.Array.ConvertAll(new[]
     {
-        (1076.1f, -34.4f, Floor), (1075, -32.1f, 4.98f), (1069.5f, -27, 4.75f), (1062, -25.5f, 3.9f), (1053, -28, 3), (1046, -34, 2.5f), (1041, -42, 2.2f), (1034, -49.5f, 2), (1024.5f, -52, 1.8f),
+        (1076.1f, -34.4f, Floor), (1075, -32.1f, 4.98f), (1069.5f, -27, 4.75f), (1062, -25.5f, 3.9f), (1053, -28, 3), (1046, -34, 2.5f), (1043.5f, -42.5f, 2.2f), (1036, -50, 2), (1024.5f, -52, 1.8f),
         (1015, -49, 1.6f), (1006.5f, -43.5f, 1.4f), (998, -40.5f, 1.2f), (988, -42, 1), (979.5f, -46, 0.75f), (971, -47.5f, 0.5f), (963, -44.5f, 0.25f), (958.5f, -41, 0.06f), (955, -38, -0.06f),
     }, p => new Vector3(p.Item1, p.Item3, p.Item2));
+
+    /// The kinds of water below its steps, so that each place wants another way of fishing: a pocket, the slow deep bend, a quick even run, a pool at the wood's edge, a riffle.
+    /// Metres from the start, half the width and the depth in the middle and where it is narrow, metres it falls at its lower end; `even`: below 1 it keeps its depth over most of its length.
+    static readonly (float from, float to, float half, float deep, float narrow, float run, float even)[] Kinds = !Land.Small ? null : new (float, float, float, float, float, float, float)[]
+    {
+        (26, 36, 2.2f, 0.7f, 1.6f, 2.5f, 1), (36, 56, 3.4f, 1.15f, 1.9f, 3, 0.5f), (56, 74, 1.6f, 0.55f, 1.5f, 3, 0.35f), (74, 90, 2.8f, 0.85f, 1.6f, 3, 0.7f), (90, 102, 2.2f, 0.4f, 1.6f, 6, 1f),
+    };
+    /// The nodes in the middle of the deep bend, the run and the last pool of the small land.
+    public const int Bend = 92, Quick = 130, Last = 164;
 
     static Vector3[] Table(params float[] n)
     {
@@ -128,16 +137,21 @@ public static class Brook
         {
             float grade = (Plain(start) - Plain(start + 16)) / (16 * Step), steep = Mathf.Clamp01(grade / 0.2f);
             float tread = grade > 0.07f ? Mathf.Clamp(R(0.55f, 1.35f) / grade, 2, 9) : R(11, 19), run = Mathf.Min(Mathf.Lerp(7, 0.9f, Mathf.Sqrt(steep)), tread * 0.6f);
+            var kind = down && Land.Small ? System.Array.Find(Kinds, k => start * Step >= k.from && start * Step < k.to - 1) : default;
+            if (kind.to > 0) (tread, run) = (kind.to - start * Step, kind.run);
+            else if (down && Land.Small && start * Step < Kinds[0].from) tread = Mathf.Min(tread, Kinds[0].from - start * Step);
             int end = Mathf.Min(n, start + Mathf.Max(4, Mathf.RoundToInt(tread / Step))), rapid = Mathf.Max(start + 1, end - Mathf.Max(2, Mathf.RoundToInt(run / Step)));
             float top = Mathf.Lerp(Plain(start), Plain((start + end) / 2), start == 0 ? 0 : 0.5f), bottom = end >= n ? Plain(n - 1) : Mathf.Lerp(Plain(end), Plain(end + (end - start) / 2), 0.5f);
             if (start > 0) top = Mathf.Min(top, level[start - 1]);
             bottom = Mathf.Min(bottom, top - 0.01f);
             float wide = R(2.1f, 3) * Mathf.Lerp(1, 0.8f, steep), pool = R(0.5f, 0.85f), narrow = R(1.35f, 1.9f);
+            if (kind.to > 0) (wide, pool, narrow) = (kind.half, kind.deep, kind.narrow);
             for (int i = start; i < end; i++)
             {
                 float t = (i - start) / (float)(end - start), fall = i < rapid ? 0.08f * (i - start) / (rapid - start) : Mathf.Lerp(0.08f, 1, Ease(rapid, end - 0.5f, i));
                 level[i] = Mathf.Lerp(top, bottom, fall);
                 float quiet = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t * (end - start) / (rapid - start + 1f)));
+                if (kind.to > 0) quiet = Mathf.Pow(Mathf.Max(0, quiet), kind.even);
                 half[i] = Mathf.Lerp(narrow, wide, quiet);
                 deep[i] = Mathf.Lerp(0.2f, pool, quiet);
             }

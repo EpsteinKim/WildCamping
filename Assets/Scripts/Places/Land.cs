@@ -7,7 +7,7 @@ using UnityEngine;
 public static class Land
 {
     /// The one switch (2026-12-29, "a very small map first"): every place that stays lies within a minute's walk of the camp, and the hut, the pond, the tarn, the summit,
-    /// the climb, the hot spring and the bent tree are not built. False brings the larger land back as it was; journeys go either way (Kept).
+    /// the climb, the hot spring and the bent tree are not built. False brings the larger land back as it was, and with it its own journey: the small land has a save file of its own.
     public const bool Small = true;
     public const float FallLift = -45; // how far the fall came down with it; here, so that the kept land (WorldBuilder.Worn) knows of it
 
@@ -38,8 +38,8 @@ public static class Land
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Tell()
     {
-        Save.Land = Small ? 2 : 1;
         if (!Small) return;
+        (Save.Land, Save.Name) = (2, "save-small");
         Goals.Onward["폭포"] = ("폭포에 닿았다. 물이 깊고 차다. 흰 거품 가장자리에 던져 보세요", null);
         Goals.Onward["잠긴 나무"] = ("잠긴 나무에 닿았다. 물에 선 줄기 둘레에 던져 보세요", null);
     }
@@ -116,7 +116,7 @@ public static class Land
     {
         same = true;
         if (Save.From == 0) first = Larger(first, out same);
-        if (!Small && Save.From < 2) return first;
+        if (!Small) return first;
         same &= Kept(new Vector2(first.x, first.z));
         return same ? first : new Vector3(Camp.x, first.y, Camp.y);
     }

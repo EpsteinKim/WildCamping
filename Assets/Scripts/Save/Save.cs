@@ -30,13 +30,18 @@ public static class Save
 
     /// True from the moment a journey was begun or continued. Before that nothing is written, so leaving the title keeps the old save.
     public static bool Open { get; private set; }
-    public static bool Exists => File.Exists(Slot) || File.Exists(Slot + ".bak");
+    public static bool Exists => Own || File.Exists(Old) || File.Exists(Old + ".bak");
+    static bool Own => File.Exists(Slot) || File.Exists(Slot + ".bak");
 
     /// Something of the journey taken up could not be read: an older copy, or a part of it begun anew, stands in its place.
     public static bool Harmed { get; private set; }
 
     static string folder;
-    static string Slot => Path.Combine(Folder, "save.json");
+    /// The file of this land's journey, without its ending. A land with a file of its own reads the journey of `Before` once, while it has none, and never writes there.
+    public static string Name = Before;
+    const string Before = "save";
+    static string Slot => Path.Combine(Folder, Name + ".json");
+    static string Old => Path.Combine(Folder, Before + ".json");
 
     [Serializable] class Box<T> { public T value; }
     [Serializable] class Entry { public string name, data; public int land; }
@@ -72,7 +77,8 @@ public static class Save
     {
         Task.WaitAny(writing);
         Harmed = false;
-        var book = Read(Slot) ?? Read(Slot + ".bak");
+        string from = Own ? Slot : Old;
+        var book = Read(from) ?? Read(from + ".bak");
         if (book == null) return false;
         known = File.GetLastWriteTimeUtc(Slot);
         kept = new();
@@ -82,12 +88,12 @@ public static class Save
         return true;
     }
 
-    /// Begins anew. The old save is put aside as save-previous.json, not deleted.
+    /// Begins anew. The old save is put aside (save-previous.json), not deleted.
     public static void Restart()
     {
         Task.WaitAny(writing);
         // The one before, when the last cannot be read: that is the journey worth keeping.
-        string old = File.Exists(Slot) && (Read(Slot) != null || !File.Exists(Slot + ".bak")) ? Slot : Slot + ".bak", previous = Path.Combine(Folder, "save-previous.json");
+        string old = File.Exists(Slot) && (Read(Slot) != null || !File.Exists(Slot + ".bak")) ? Slot : Slot + ".bak", previous = Path.Combine(Folder, Name + "-previous.json");
         try
         {
             if (File.Exists(old))
@@ -199,7 +205,7 @@ public static class Save
     static void SetAside(string path, string why = "damaged")
     {
         Harmed |= why == "damaged";
-        try { if (File.Exists(path)) File.Copy(path, Path.Combine(Folder, $"save-{why}-{File.GetLastWriteTimeUtc(path):yyyyMMdd-HHmmss}.json"), true); }
+        try { if (File.Exists(path)) File.Copy(path, Path.Combine(Folder, $"{Name}-{why}-{File.GetLastWriteTimeUtc(path):yyyyMMdd-HHmmss}.json"), true); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Debug.LogException(e); }
     }
 }

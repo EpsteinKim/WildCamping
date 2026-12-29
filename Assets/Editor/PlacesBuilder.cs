@@ -746,10 +746,12 @@ public static class PlacesBuilder
         ("foot of the wall", Sites.Foot, new Color(1, 0.3f, 0.8f)), ("cliff", Flat(ClimbBuilder.Before(ground, camp)), new Color(0.9f, 0.9f, 0.4f)),
     };
 
-    /// The node of the brook that the path leads to: near its mouth, on the small land its last deep pool, for the mouth lies more than a minute off.
-    static int Low => Land.Small ? System.Array.FindLastIndex(Brook.Down, k => k.deep > 0.7f) : Brook.Down.Length - 32;
+    /// The node of the brook that the path leads to: near its mouth, on the small land its last pool, for the mouth lies more than a minute off.
+    static int Low => Land.Small ? Brook.Last : Brook.Down.Length - 32;
 
     internal static Vector2 Log, Slab;
+    /// Where one stands to fish the brook on the small land.
+    internal static Vector2[] Casts;
     internal static float LogTurn;
 
     /// Dry ground beside the brook, on the camp's side.
@@ -778,6 +780,13 @@ public static class PlacesBuilder
         static Vector2 Way(float turn) => new(Mathf.Sin(turn * Mathf.Deg2Rad), Mathf.Cos(turn * Mathf.Deg2Rad));
         if (lake is not { } shore) throw new System.Exception("no shore to fish from near the tent");
         var still = Brook.Down.Last(k => k.deep > 0.7f);
+        if (Land.Small)
+        {
+            (string, Vector2, Vector2, string) By(string name, int node, float off = 1.1f) => (name, Bank(Brook.Down[node], camp, off), Brook.Down[node].at, "falls");
+            var all = new[] { ("lake stand", shore.at, shore.at + shore.over * 5, "brook"), By("brook stand", Brook.Last), By("run stand", Brook.Quick, 1.9f), By("bend stand", Brook.Bend), ("pool stand", Brook.Place(6.5f, 17.8f), Brook.Place(0, 9), "falls") };
+            Casts = all.Skip(1).Select(s => s.Item2).ToArray();
+            return all;
+        }
         return new[] { ("lake stand", shore.at, shore.at + shore.over * 5, "brook"), ("brook stand", Bank(still, camp, 1.1f), still.at, "falls"), ("pool stand", Brook.Place(6.5f, 17.8f), Brook.Place(0, 9), "falls") };
     }
 

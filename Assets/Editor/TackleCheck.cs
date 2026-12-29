@@ -1900,8 +1900,8 @@ public static partial class TackleCheck
 
     /// The landing net: a tired trout of 1.6 kg at the bank, the net sunk before the angler, the rod held up to lead the fish over it, the fish in.
     public static void Net() => Net(false);
-    /// The same with the rod hand where it led the fish before 2026-12-30 (Angler.NetHandOut, NetHandLow).
-    public static void NetOldHand() { var was = (Angler.NetHandOut, Angler.NetHandLow); (Angler.NetHandOut, Angler.NetHandLow) = (0.34f, -0.24f); Net(false); (Angler.NetHandOut, Angler.NetHandLow) = was; }
+    /// The same with the rod hand out to the right and low, as tried on 2026-12-29 (Angler.NetHandOut, NetHandLow).
+    public static void NetOldHand() { var was = (Angler.NetHandOut, Angler.NetHandLow); (Angler.NetHandOut, Angler.NetHandLow) = (0.44f, -0.34f); Net(false); (Angler.NetHandOut, Angler.NetHandLow) = was; }
     /// The same from a bank about half a metre over the water: the angler bends to put the net in.
     public static void NetBank() => Net(true);
     /// Only the net waiting under the ripples: six frames 0.1 s apart, cut out at full size, to see whether its mesh flickers; below, the same without the water's straight look (_NetAt).

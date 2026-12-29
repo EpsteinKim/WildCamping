@@ -349,7 +349,7 @@ public static partial class TackleCheck
         float over = Angler.FloatOver;
         foreach (bool lead in new[] { false, true })
         {
-            (Angler.FloatAheadRight, Angler.FloatOver) = lead ? (true, over) : (false, -0.14f); // before and after the float rod's side rule of 2026-12-30
+            (Angler.FloatAheadRight, Angler.FloatOver) = lead ? (true, over) : (false, -0.14f); // before and after the float rod's side rule of 2026-12-29
             float slackAll = 0, timeAll = 0, pullAll = 0; int thrown = 0, landed = 0, frames = 0;
             for (int seed = 1; seed <= 20; seed++)
             {

@@ -116,11 +116,11 @@ def best(g,n,seeds=3,start=None,sd=1.):
     return min((search(g,n,s,start,sd) for s in range(1,seeds+1)),key=lambda t:t[0])
 
 class Pinch(Grip):
-    """A short thing between the pads. at: its middle in hand space and how its axis lies: ahead (z of the thing, out of the fingers), thumb side (y). line: at most so many degrees between the hand and the thing. mid: where along it the pads lie."""
-    def __init__(s,radius,half,ahead,thumb,free=0.,fingers=('index','middle'),spread=(-90,-90),away=.004,idle=((40,58),(50,58),(56,58)),bone={},reach=9,like={},line=180,mid=0.): s.bone,s.reach,s.like,s.line,s.mid=bone,reach,like,line,mid; s.idle=dict(zip(F[2:],idle)); Grip.__init__(s,lambda z:np.full_like(z,radius),0,span=(-half,half)); s.order=0; s.ahead,s.thumbdir,s.free,s.fingers,s.spread,s.away=unit(ahead),unit(thumb),free,fingers,dict(zip(fingers,spread)),away
+    """A short thing between the pads. at: its middle in hand space and how its axis lies: ahead (z of the thing, out of the fingers), thumb side (y)."""
+    def __init__(s,radius,half,ahead,thumb,free=0.,fingers=('index','middle'),spread=(-90,-90),away=.004,idle=((40,58),(50,58),(56,58)),bone={},reach=9,like={}): s.bone,s.reach,s.like=bone,reach,like; s.idle=dict(zip(F[2:],idle)); Grip.__init__(s,lambda z:np.full_like(z,radius),0,span=(-half,half)); s.order=0; s.ahead,s.thumbdir,s.free,s.fingers,s.spread,s.away=unit(ahead),unit(thumb),free,fingers,dict(zip(fingers,spread)),away
     def turn(s,x): a=x[3:6]*s.free; return axis((1,0,0),a[0])@axis((0,1,0),a[1])@axis((0,0,1),a[2])@look(s.ahead,s.thumbdir)
     def place(s,x): Q=s.turn(x); return Q.T,-Q.T@x[:3]
-    def body(s,x): T,W=s.place(x); d=s.d(PALM@T.T+W); return 600*np.clip(.002-d.min(),0,1)+.05*np.sum((x[3:6]/25)**2)+(np.clip(math.degrees(math.acos(min(1,T[2,2])))-s.line,0,180)/3)**2+12*max(0,T[2,2]-.82)*bool(s.bone)  # with short finger ends the hand still comes from the side, or the wrist would bend
+    def body(s,x): T,W=s.place(x); d=s.d(PALM@T.T+W); return 600*np.clip(.002-d.min(),0,1)+.05*np.sum((x[3:6]/25)**2)+12*max(0,T[2,2]-.82)*bool(s.bone)  # with short finger ends the hand still comes from the side, or the wrist would bend
     def part(s,n,y,TW,full=False):
         T,W=TW; o=parts[n]
         if n=='thumb': aim=thumbaim(y[0],y[1]); b=y[2:5]
@@ -128,7 +128,7 @@ class Pinch(Grip):
         q,pts=finger(n,aim,b); p=q@T.T+W; J=pts@T.T+W; d=s.d(p); c=900*np.clip(-d-.0010,0,1).max()
         if n=='thumb' or n in s.fingers:
             e=s.bone.get(n,2); m=o.pad&(o.seg==e); i=np.argsort(d[m])[:10]; k=d[m][i].mean(); q3=p[m][i].mean(0); r=np.hypot(q3[0],q3[1]); a=math.degrees(math.atan2(q3[1],q3[0])); want=90 if n=='thumb' else s.spread[n]; off=(a-want+180)%360-180
-            tipd=np.linalg.norm(J[3]-q3) if e==2 else .01; c+=110*abs(k+.0004)+(np.clip(abs(off)-6,0,180)/22)**2*.35+30*abs(q3[2]-s.mid)*(1 if n!='middle' else .6)+60*np.clip(tipd-.0125,0,1)+25*np.clip(.008-tipd,0,1)+90*max(0,J[3][2]-s.reach)
+            tipd=np.linalg.norm(J[3]-q3) if e==2 else .01; c+=110*abs(k+.0004)+(np.clip(abs(off)-6,0,180)/22)**2*.35+30*abs(q3[2])*(1 if n!='middle' else .6)+60*np.clip(tipd-.0125,0,1)+25*np.clip(.008-tipd,0,1)+90*max(0,J[3][2]-s.reach)
         else: c+=60*np.clip(s.away-d,0,1).max()+.10*(((b[0]-s.idle[n][0])/12)**2+((b[1]-s.idle[n][1])/14)**2)
         if n=='thumb': c+=.05*((b[0]/22)**2+((b[1]-12)/16)**2+((b[2]-12)/18)**2)+.12*(np.clip(y[0]-1,0,3)/.2)**2+.12*(np.clip(-y[0]-.15,0,3)/.2)**2+.12*(np.clip(-y[1]-1.15,0,3)/.2)**2
         else:

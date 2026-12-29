@@ -84,8 +84,8 @@ def draw(name,h,o,tag):
     tips=np.concatenate([p[PADS[n][2]] for n in HOLDS[name][2]]).mean(0); eye=dict(rod=(-.75,.75,-.5),fly=(-.6,.9,-.5),crank=(-.1,1,-.2),line=(0,0,0))[name]
     eye=np.array(eye,float) if name!='line' else h['T']@np.array((-1,.3,-.1)); view.shot(f'press_{name}_{tag}',back(tips),back(eye),.10,sun=(.4,.3,.8))
 if __name__=='__main__':
-    only=os.environ.get('ONLY','').split(',') if os.environ.get('ONLY') else HOLDS; made=dict(np.load(S+'/out/press.npz')) if only is not HOLDS else {}  # ONLY=crank: the others stay as they are
-    for name in only:
+    made={}
+    for name in HOLDS:
         h=HOLDS[name][0](); squeeze(name,h); CS=written(CS,CALLED[name],h)
         if name not in SHOWN: continue
         made[name]=shape(name,h)

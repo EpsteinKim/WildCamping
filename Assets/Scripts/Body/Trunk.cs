@@ -9,7 +9,7 @@ public class Trunk
 {
     /// So near to its shoulder a hand is at ease, the elbow well bent; further out the shoulder comes along.
     public const float Ease = 0.47f;
-    const float Collar = 0.05f, Wound = 20, MostTurn = 26, MostLean = 0.09f, Behind = 13;
+    const float Collar = 0.05f, Wound = 28, MostTurn = 26, MostLean = 0.09f, Behind = 13;
     static readonly Vector3 pivot = new(0, 0, -0.1f); // the spine, behind the middle between the shoulders
 
     float turn, turnSpeed, lean, leanSpeed, tilt, tiltSpeed, faced = float.NaN, late, clock;
@@ -66,7 +66,7 @@ public class Trunk
         }
         round = Mathf.Clamp(round + turns / 0.42f * Mathf.Rad2Deg, -MostTurn, MostTurn);
         ahead = Mathf.Clamp(ahead + leans, -MostLean, MostLean);
-        float quick = Mathf.Lerp(9, 24, Mathf.Clamp01(Mathf.Abs(round - turn) / 25)); // a small shift is slow, the unwinding of a cast is not
+        float quick = Mathf.Lerp(9, 28, Mathf.Clamp01(Mathf.Abs(round - turn) / 16)); // a small shift is slow, the unwinding of a cast is not
         Spring(ref turn, ref turnSpeed, round + late, quick, dt);
         Spring(ref lean, ref leanSpeed, ahead, 10, dt);
         Spring(ref tilt, ref tiltSpeed, dips, 9, dt);

@@ -1099,6 +1099,35 @@ public static partial class HandsCheck
         });
         (Wide, High, Columns) = (800, 600, 4);
     }
+    /// `Round`: the winding hand at 8 places of a turn, lure in the water and then a fish on, from the eye and close from the left. The log has the wrist's bend (hand against forearm), the forearm against the knob's pin,
+    /// and how far the pads are from the knob, mm.
+    static void Round() => Run(() =>
+    {
+        (Wide, High, Columns) = (640, 480, 8);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Take(Tackle.Lure); Step(1.5f); angler.Hold = true; Step(0.8f); angler.Hold = false; Step(3);
+        foreach (bool fish in new[] { false, true })
+        {
+            if (fish) Hooked(1.2f, 9);
+            angler.Reel = true; Step(1.5f);
+            var hub = angler.Knob.parent; var fore = Of<Transform>(Of<Arm[]>(hands, "arms")[0], "fore"); var hand = Of<Transform>(Of<Arm[]>(hands, "arms")[0], "hand");
+            var close = new List<Action>();
+            for (int place = 0; place < 8; place++)
+            {
+                for (int i = 0; i < 240; i++)
+                {
+                    var round = angler.Rod.InverseTransformVector(angler.Knob.position - hub.position);
+                    if (Mathf.Abs(Mathf.DeltaAngle(Mathf.Atan2(round.z, round.y) * Mathf.Rad2Deg, place * 45)) < 10) break;
+                    if (fish) Set(angler.Sim, "running", false); Step(Dt);
+                }
+                Vector3 way = hand.position - fore.position, ahead = cam.transform.rotation * Of<HandPose>(hands, "now").Rotation * Vector3.forward;
+                Debug.Log($"ROUND {(fish ? "fish" : "lure")} {place * 45}: wrist {Vector3.Angle(way, ahead):0}, forearm to pin {Vector3.Angle(way, angler.Rod.right):0}, hand to pin {Vector3.Angle(ahead, angler.Rod.right):0}, pads {KnobGap()}");
+                Seen(Eyes);
+            }
+            for (int i = 0; i < 8; i++) { Near(Vector3.Lerp(hand.position, angler.Knob.position, 0.4f), i < 4 ? null : Above, 40); Step(0.1f); }
+        }
+        Sheet("round");
+    });
     /// `Eases`: a fish on the lure rod, wound, only held, the rod raised, wound again; the left hand every 0.2 s from the eye.
     static void Eases() => Run(() =>
     {

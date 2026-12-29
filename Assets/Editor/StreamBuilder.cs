@@ -773,7 +773,7 @@ public static class StreamBuilder
         shore = here.level;
         float out_ = Mathf.Abs(off) - here.half, y = Brook.Cross(here, Mathf.Abs(off), p);
         float beach = here.level + 0.03f + 0.16f * out_ + (Noise(p.x / 1.2f + 60, p.y / 1.2f) - 0.5f) * 0.14f + (Noise(p.x / 3.7f + 20, p.y / 3.7f) - 0.5f) * 0.12f;
-        y = Mathf.Lerp(y, beach, Ease(-0.6f, -0.12f, out_) * Ease(1.2f, 0.6f, out_) * Ease(0.35f, 0.15f, here.drop));
+        y = Mathf.Lerp(y, beach, Ease(-0.6f, -0.12f, out_) * Ease(1.2f, 0.6f, out_) * Ease(0.35f, 0.15f, here.drop) * (1 - Mathf.Max(0, Brook.Undercut(here, p)) * Ease(0.15f, -0.05f, out_)));
         y += (Noise(p.x / 0.55f, p.y / 0.55f) - 0.5f) * 0.14f * (1 - Ease(0.9f, 1.8f, out_));
         // Beside a step the bank runs down evenly: gravel does not stand on the side of a wall.
         float even = 0, stairs = 0;
@@ -808,7 +808,7 @@ public static class StreamBuilder
                     spray = Mathf.Max(spray, Ease(1.2f, 0.4f, by)); // black with wet: pale, it was a wall of dry pebbles in the middle of the brook
                     y = Mathf.Max(y, here.level - 0.1f - 0.35f * by + (Noise(p.x / 0.3f, p.y / 0.3f + 50) - 0.5f) * 0.1f - 2 * Gaps(run[j], j).Max(gap => Ease(Gap + 0.25f, Gap, Mathf.Abs(off - gap))));
                 }
-        return out_ > 0.75f ? y : Mathf.Max(y, here.level + Mathf.Lerp(-0.6f, 0.03f, Ease(0.05f, 0.42f, out_))); // the water's own mesh ends half a metre out
+        return out_ is < 0 or > 0.75f ? y : Mathf.Max(y, here.level + Mathf.Lerp(-0.6f, 0.03f, Ease(0.05f, 0.42f, out_))); // the water's own mesh ends half a metre out
     }
 
     /// In a cascade: the lowest of the ground that is seen under a stone so wide. Brook.Bed knows nothing of its ragged steps and lies up to half a metre above it.
@@ -1764,7 +1764,34 @@ public static class StreamBuilder
         rng = before;
         Debug.Log($"STREAM stones in the riffles {put.Count - riffles} ({put.Skip(riffles).Count(s => s.at.lossyScale.x >= Little && s.coarser == 0)} cast shadows far off, {put.Skip(riffles).Sum(s => shapes[s.kind][Detail(s.at, 0)].mesh.triangles.Length / 3)} triangles near), all {put.Count}; riffles at {string.Join(" ", Brook.Down.Where((k, i) => i > 20 && k.fan < 0.5f && Riffle(k) >= 0.3f && Riffle(Brook.Down[i - 1]) < 0.3f).Select(k => k.s.ToString("0")))} m");
 
+        // Blocks have come down the hill to the outer bank of bend and run, the large ones nearer the slope.
+        static float Outer(in Brook.Node k) => -Mathf.Sign(Vector2.Dot(Across(k), new Vector2(1036, 52) - k.at));
+        before = rng;
+        rng = new System.Random(83);
+        if (Land.Small)
+            for (int i = 70; i < 158; i += rng.Next(3, 7))
+            {
+                var k = Brook.Down[i];
+                float far = R(0, 1);
+                Stone(k.at + Across(k) * (Outer(k) * (k.half + 2.4f + 7 * far)), Mathf.Lerp(0.5f, 1.5f, far * R(0.6f, 1)), k.level);
+            }
+
         Settle();
+        // The bend has washed its outer bank out from under flat rock: slabs lie on the edge and reach two feet over deep water, with the dark under them where the fish stand.
+        if (Land.Small)
+            foreach (var (from, wide) in new[] { (-10, 2.3f), (-4, 3.2f), (1, 1.5f), (6, 2.8f), (11, 1.8f) }) // of one size and one distance they were stepping stones
+            {
+                var k = Brook.Down[Brook.Bend + from];
+                int kind = tables[rng.Next(4)];
+                var (mesh, laid) = shapes[kind][1];
+                var turn = Quaternion.Euler(R(-7, 7), R(0, 360), R(-7, 7));
+                var m = Matrix4x4.TRS(Vector3.zero, turn, Vector3.one) * Matrix4x4.TRS(Vector3.zero, laid.rotation, laid.lossyScale);
+                var box = GeometryUtility.CalculateBounds(mesh.vertices, m);
+                float size = wide * 2 / (box.size.x + box.size.z), thick = wide * R(0.2f, 0.32f), flat = thick / (box.size.y * size);
+                var p = k.at + Across(k) * (Outer(k) * (k.half + wide / 2 - wide * R(0.25f, 0.38f)));
+                put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, k.level - 0.04f - box.min.y * size * flat, p.y), turn, new Vector3(size, size * flat, size)), k.level, p, 0.15f, 0));
+            }
+        rng = before;
         // A stone on a bank lies on its broad side, a third of it in the ground all round, or the downhill side of it hung in the air or it stood on its tip. What cannot lie there is left out.
         void Settle()
         {

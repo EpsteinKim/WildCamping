@@ -159,6 +159,29 @@ public static class PlacesBuilder
         Weight(Top(seat, at), 0.05f);
     }
 
+    /// An old trunk beside a path, half way, to sit on with the lake before one.
+    static void Bench(List<Vector2> way, Vector2 near, Vector2 view)
+    {
+        var by = way.OrderBy(p => (p - near).sqrMagnitude).First();
+        Vector2 look = (view - by).normalized, at = by - look * 1.7f;
+        Clear(at, 3.5f);
+        Clear(at + look * 14, 12); // the view
+        var log = Stone("dead_tree_trunk", at, 0, 1.65f); // as thick as a stool is high
+        var box = log.GetComponentInChildren<MeshFilter>().sharedMesh.bounds;
+        float turn = Mathf.Atan2(look.x, look.y) * Mathf.Rad2Deg;
+        // Along the slope, a tenth of it in the turf.
+        var data = ground.terrainData;
+        var up = data.GetInterpolatedNormal((at.x - ground.transform.position.x) / data.size.x, (at.y - ground.transform.position.z) / data.size.z);
+        log.transform.rotation = Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, box.size.x > box.size.z ? turn : turn + 90, 0);
+        log.transform.position += On(at, 0.4f * box.size.y * log.transform.localScale.y) - log.transform.TransformPoint(box.center);
+        var seat = log.AddComponent<CampSpot>();
+        seat.kind = CampSpot.Kind.Seat;
+        seat.top = log.transform.InverseTransformPoint(Top(log, at));
+        seat.facing = new GameObject("View from the trunk").transform;
+        seat.facing.SetParent(root, false);
+        seat.facing.position = new Vector3(view.x, 0.5f, view.y);
+    }
+
     static void Bay(PutPage page)
     {
         Clear(Sites.Bay, 60, y => y < 3);
@@ -867,6 +890,8 @@ public static class PlacesBuilder
             if (name == "brook" && !Land.Small) Top(950, -70);
             if (name == "cliff") way.RemoveAll(p => (p - camp).magnitude < 11); // or it runs through the fire's crane and under the tarp
             ways[name] = way;
+            if (Land.Small && name == "brook") Bench(way, new Vector2(1040, -14), new Vector2(985, -45));
+            if (Land.Small && name == "bay") Bench(way, new Vector2(1034, 100), new Vector2(975, 150));
             if (name != "boat") Lay(name, way, dirt, laid, bare, cairns);
             for (int i = 0; i < line.Count; i++)
             {

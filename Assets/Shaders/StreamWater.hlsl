@@ -330,7 +330,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Down with the light and up again to the eye, which water bends steeply: along the straight look a hand's depth was dyed like two metres.
     // From photographs of granite brooks: red goes first, and what leaves give to the water takes the blue, so it is clear to the knee and bottle green in the plunge pool, never turquoise.
     float dyed = deep * (1 + 1 / sqrt(1 - (1 - V.y * V.y) / 1.77));
-    float3 clear = exp(-dyed * (float3(0.33, 0.15, 0.21) + silt * smoothstep(0, 0.14, deep) * float3(2.3, 2.9, 4))), depths = lerp(float3(0.013, 0.02, 0.013), float3(0.062, 0.052, 0.027), saturate(_Brook.w * 1.4));
+    // Below the knee it closes quickly, red first: with the bed plain to see at a man's waist nobody took a pool for deep. From 0.8 m down it is lost.
+    float murk = pool ? 0 : 9 * max(0, deep - 0.5);
+    float3 clear = exp(-murk * float3(1.15, 0.92, 1.05) - dyed * (float3(0.33, 0.15, 0.21) + silt * smoothstep(0, 0.14, deep) * float3(2.3, 2.9, 4))), depths = lerp(lerp(float3(0.013, 0.02, 0.013), float3(0.0035, 0.0068, 0.0042), saturate(murk)), float3(0.062, 0.052, 0.027), saturate(_Brook.w * 1.4));
 #endif
 
     // Foam: strings and patches torn from what breaks, and a thin seam where quick water meets a stone.

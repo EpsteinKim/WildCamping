@@ -295,6 +295,12 @@ public class Songbirds : Creature
 
     Vector3? Perch(Vector3 around, float from, float to, Vector3 shy, bool hidden, float clear = 7)
     {
+        // Every other time in the open, on a cairn by the path.
+        for (int k = Random.value < 0.5f ? 0 : 8; k < 8 && w.posts.Length > 0; k++)
+        {
+            var p = w.posts[Random.Range(0, w.posts.Length)];
+            if (Flat(p, around) >= from && Flat(p, around) <= to && Flat(p, shy) >= clear && !(hidden && w.InView(p, 0.3f)) && !flock.Exists(o => (o.to - p).sqrMagnitude < 1)) return p;
+        }
         w.Woods.Near(around, to, near);
         for (int k = 0; k < 14 && near.Count > 0; k++)
         {

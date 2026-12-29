@@ -593,7 +593,7 @@ public partial class Angler : MonoBehaviour
             swing += swingSpeed * h;
         }
         // The hand leads and the rod comes 30 to 45 ms after it, its tip last. Begun in the same frame, the rod seemed to move the arm.
-        trails = Way == Tackle.Fly ? 0 : (trails + swing - swung) * Mathf.Exp(-dt / 0.045f);
+        trails = Way == Tackle.Fly ? 0 : (trails + swing - swung) * Mathf.Exp(-dt / 0.06f);
         swung = swing;
 
         if (released && load > 0 && ready)
@@ -1074,6 +1074,12 @@ public partial class Angler : MonoBehaviour
     /// How the body gives with the other arm and with the fish that hangs on the line, metres in the view.
     public Vector3 Swayed { get; set; }
 
+    /// For the trunk (Hands): how far the arm is drawn back for a cast, 0 the moment it is let go; and the walk.
+    public float DrawnBack => load > 0 ? Way == Tackle.Fly ? 0.5f : Mathf.Clamp01(-swing / 70) : 0;
+    public float Walking => walking;
+    public float Strode => stride;
+    Hands arms;
+
     /// Puts the grip in the hand and returns where an unbent tip would be.
     Vector3 PoseRod(float angle)
     {
@@ -1088,6 +1094,7 @@ public partial class Angler : MonoBehaviour
         var at = new Vector3(0.18f, -0.27f, 0.4f) + (Way == Tackle.Fly || sunk > 0 ? new Vector3(0.02f, 0.02f, -0.02f) * back : castArm.At(back)) + new Vector3(-0.02f, 0.03f, 0.1f) * out_;
         // After the throw both arms stay stretched out after the lure at the height of the chest, the elbow low, and sink a little; they came down in 0.15 s.
         at = Vector3.Lerp(at, new Vector3(0.15f, -0.21f - 0.03f * Mathf.InverseLerp(0.3f, 1.25f, Followed), 0.5f), Mathf.SmoothStep(0, 1, reached));
+        if (Way != Tackle.Fly) at = castArm.Heavy(at);
         // The hand low, to the other side of the lean, and the rod carried well over to its side: the butt some 55 degrees off the line to the fish,
         // so that the last third turns back across the picture to it, the arc of the films. Led across at 38 degrees with the hand high and
         // over to the side of the lean, the rod bent away along the view and read as a stick with a hook at its end (strike3-float-eye).
@@ -1132,7 +1139,7 @@ public partial class Angler : MonoBehaviour
         // TSUUmWgg2oA): the line then leaves it in a slant the eye follows to the lure, where held up in front it hung like a wire straight down
         // over the lure; and the reel and the winding hand come into view at the lower middle.
         float aside = Mathf.SmoothStep(0, 1, retrieving), across = aside * (1 - Mathf.SmoothStep(0, 1, sinking));
-        at += new Vector3(-0.03f, -0.01f, 0.01f) * aside; // the reel leans over to the winding hand: with it upright the elbow has to stand out and the forearm lies across the view
+        at += new Vector3(-0.03f, 0.035f, 0.03f) * aside; // both hands before the chest as filmed (xbeaWxipvXg), not at the belt, where the winding hand hung from a bent wrist; the reel leans over to the winding hand: with it upright the elbow has to stand out and the forearm lies across the view
         at += new Vector3(0, -0.02f, 0.04f) * Slackened; // the fish in the hand: the rod given forward and down a little, slack to the mouth
         // The take jerks the rod in the hand, 1.5 cm towards the fish at once, and it is held there a little till the strike.
         if (Way == Tackle.Lure && TakenHard) { float since = clock - tookAt; at += eye.InverseTransformDirection(takeWay) * (0.015f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(since / 0.1f) * 0.5f) * Mathf.Lerp(1, 0.3f, Mathf.Clamp01((since - 0.1f) / 0.2f))); }
@@ -1214,6 +1221,8 @@ public partial class Angler : MonoBehaviour
             var over = reach + Vector3.up * Mathf.Sqrt(Mathf.Max(0.25f, RodLength * RodLength - reach.sqrMagnitude));
             rod.SetPositionAndRotation(Vector3.Lerp(rod.position, butt, t), Quaternion.Slerp(rod.rotation, Quaternion.LookRotation(over, level * Vector3.up), t));
         }
+        if (!arms) arms = GetComponent<Hands>();
+        if (arms) rod.position = Vector3.Lerp(rod.position, arms.Within(rod.position, rod.rotation), 1 - tucked);
         // Nobody holds a rod dead still: the breath lifts the shoulder, the arm sways, and what the other arm does comes through the body (Hands.Fish).
         float breath = Mathf.Sin(clock * 1.4f + 5 * Mathf.PerlinNoise(clock * 0.11f, 3));
         rod.SetPositionAndRotation(rod.position + eye.rotation * (Swayed + new Vector3(Drift(5) * 0.005f, breath * 0.0009f + Drift(6) * 0.003f, 0)),

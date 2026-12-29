@@ -30,6 +30,8 @@ public class Wildlife : MonoBehaviour
     [Serializable] public class Perches { public Vector3[] at; }
     /// For each kind of tree or rock on the terrain, places on it where a small bird can sit.
     public Perches[] perches;
+    /// The tops of the cairns, where a bird sits in the open and flies on to the next as one comes.
+    public Vector3[] posts = {};
 
     [NonSerialized] public Transform walker;
     [NonSerialized] public Camera eye;

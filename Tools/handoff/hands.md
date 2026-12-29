@@ -2,6 +2,17 @@
 
 Branch `real-hands`. Code: Assets/Scripts/Body/Hands.cs (jobs of each hand, shoulder and elbow), HandHold.cs (holds of camp things), Grips.cs (solved holds, written by a tool), Climb/HandPose.cs (measures of the hand), Arm.cs (model). Angler.cs and Tackle/AnglerTackle.cs tell the hands what to do; `method` owns them.
 
+## The trunk both arms hang on (branch `arms-1229`, 2026-12-29)
+The player: "아직 팔들은 좀 어색해". Cause: the wrists were held 0.56 to 0.73 m from fixed shoulders, the arm is 0.57 long, so elbows hardly bent and the shoulder was dragged up to 29 cm.
+- `Body/Trunk.cs`: chest turn, lean and tilt, one collar bone a side. Moved by breath, step, the wind-up (off first when the button is let go; `leads.py`: chest 0.1 s before the wrist, motion capture 0.07), a pull, a turning head; then by what the hands lack: collar bone, chest, only then the elbow. `Hands.Reach` takes its shoulders from it, what is left goes over a spring, 4 cm at most (`girdle.py`: the right shoulder 11 cm from its rest in the strike, was 35; the left at most 0.6 m/s in the lift, was 3.8). The view is never turned by it. `Hands.Shoulder` is still the shoulder at rest (Camper, Handing, Matches use it).
+- `Hands.Within`, called in Angler.PoseRod: a rod too far for the arm is drawn in along the line of sight, so it stays where it is in the picture. `CastArm.Heavy`: the hand follows what is asked some 0.06 s late in a throw.
+- Winding: both hands 4.5 cm higher (`aside` in PoseRod), the left elbow out to the side (`Winds`): left forearm 25 to 32 degrees in the picture (was 57, film 5 to 20).
+- Sleeve: `bend.py` rests the cloth at 30, 70 and 110 degrees, with weight and the point of the elbow; shapes `bend_30/70/110`, Arm.cs mixes two at a time. Triangles, materials, pictures as before. `make_hands.sh bend export`, 4 minutes; the old shapes are bend-two-shapes.npz in the work folder.
+- See it: `Arms ArmsOut ArmsBig` in what.txt, then `arms.py`, `leads.py` and `moves.py` with the run's folder, `beside.py` for two runs under each other. Before: run 550, after: 560. More than some six items in one run go over 12 GB.
+- Blind judge (550 against 554, before the hands went up): new better in winding, strike (medium), lift (medium to high), cast (low); walk the same.
+- Still odd: the right hand turns from the rod to the fish within 0.1 s; the cast stays in view and small beside the film, where the hand is gone for a second; the left wrist still droops over the crank with the knob at the top; the left hand on the butt in a cast shows no forearm; folds of the right sleeve evenly spaced.
+- `Unhooked` stops with a null reference in Fish.Bend (Angler.LetGo > Fish.Rest), alone as well; `Freed` goes through. Whether the game itself can meet it is not known.
+
 ## The new hand (2026-12-23)
 - Model: hand of Blender Studio's Human Base Meshes (CC0) with the creases, veins and nails of the old scan (CC BY). `Tools/make_hands.sh shape weights sleeve bend cloth bakes skin grips code export` makes all of it. What lies between the stages is in ~/Library/Caches/WildCampingWork/hands (HANDS_WORK; not in the repo, not in /tmp: a crash emptied that). `look` draws it on the rods.
 - `bakes` lays out the UVs anew in every run: after it always run `skin` and `export` too, or nails and shades sit in the wrong places. `skin` alone, `weights skin code export` and `grips code` are safe. Skin pictures land in the work folder's tex/ and are copied to Assets/Art/Hands by hand (skin_d, skin_n, skin_m, skin_w).

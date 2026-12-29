@@ -118,6 +118,9 @@ public class FishingSim
     public const float NetReach = 0.3f, NetLead = 0.4f; // m, m/s
     /// From float to hook. Shorter where the water is shallow.
     public float Hang { get; set; } = Leader;
+    /// 0 to 1: the rod is carried under the arm or taken back by the hand, the line held against it, so a rig at the tip swings out less
+    /// (Angler; standing up from a release it was flung out level from a tip going 2 m/s).
+    public float Calm { get; set; }
     /// 0 to 1 while a fish holds up the weight under the float.
     public float Raised { get; private set; }
     public float Drag { get => line.Drag; set => line.Drag = Mathf.Max(0, value); } // above BreakingLoad the line can break
@@ -356,7 +359,7 @@ public class FishingSim
         // or three swings, where it went on swinging and circling for seconds. Against the tip only, so walking does not hold it back.
         var tipSpeed = (tip - lastTip) / h;
         lastTip = tip;
-        if (!casting && !biting && under <= 0 && line.Length < 2 && Finite(tipSpeed) && tipSpeed.sqrMagnitude < 3600) bob.Velocity -= (bob.Velocity - tipSpeed) * (1 - Mathf.Exp(-1.4f * h));
+        if (!casting && !biting && under <= 0 && line.Length < 2 && Finite(tipSpeed) && tipSpeed.sqrMagnitude < 3600) bob.Velocity -= (bob.Velocity - tipSpeed) * (1 - Mathf.Exp(-(1.4f + 6 * Calm) * h));
         bob.Velocity += carried;
         if ((jerking -= h) > 0) bob.Velocity.y = Mathf.Max(bob.Velocity.y, jerk);
         if ((darting -= h) > 0 && new Vector2(tip.x - bob.At.x, tip.z - bob.At.z) is var home && home.magnitude > 1)

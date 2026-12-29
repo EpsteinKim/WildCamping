@@ -948,17 +948,42 @@ public partial class Angler
     {
         if (!this) { Gear.Changed -= ShowGear; return; } // of a world left behind
         lineSkin.SetColor("_BaseColor", Color.Lerp(lineBare ??= lineSkin.GetColor("_BaseColor"), new Color(0.72f, 0.56f, 0.26f), 0.35f * Gear.Level(Gear.Thing.Line)));
-        int oiled = Gear.Level(Gear.Thing.Reel);
+        int oiled = Gear.Level(Gear.Thing.Reel), greased = Gear.Level(Gear.Thing.Line);
+        for (int i = 0; i < 2; i++) if (greased > 0 && !spooledLine[i] && models[i].spool.TryGetComponent<MeshFilter>(out var drawn)) { spooledLine[i] = Apart(drawn); polished[spooledLine[i]] = spooledLine[i]; }
         foreach (var r in models.SelectMany(m => m.GetComponentsInChildren<Renderer>(true)))
             r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m =>
             {
                 if (!m || !m.name.StartsWith("reel_")) return m;
                 if (!polished.ContainsValue(m)) { if (!polished.TryGetValue(m, out var own)) polished[m] = own = new Material(m); m = own; }
-                m.SetFloat("_SmoothnessRemapMin", 0.22f * oiled);
+                bool line = System.Array.IndexOf(spooledLine, m) >= 0;
+                m.SetFloat("_SmoothnessRemapMin", line ? 0.35f * greased : 0.12f * oiled);
+                // Old grease and dust take the shine off the reel until it is wiped and oiled.
+                if (!line) m.SetFloat("_SmoothnessRemapMax", 0.68f + 0.16f * oiled);
+                m.SetColor("_BaseColor", line ? Color.Lerp(Color.white, new Color(0.8f, 0.52f, 0.2f), 0.5f * greased) : Color.Lerp(new Color(0.66f, 0.66f, 0.66f), Color.white, 0.5f * oiled));
                 return m;
             });
     }
     Color? lineBare;
+    readonly Material[] spooledLine = new Material[2]; // the line on the spools of the float and the spinning rod, once it is greased
+
+    /// The line on a spool as a part of its own: what lies round the axle between the skirt and the lip (Tools/make_rods.py, `turns`).
+    static Material Apart(MeshFilter spool)
+    {
+        var mesh = Instantiate(spool.sharedMesh);
+        var at = mesh.vertices;
+        bool On(int i) => at[i].z is > 0.0002f and < 0.0174f && new Vector2(at[i].x, at[i].y).magnitude is > 0.0145f and < 0.0216f;
+        List<int> rest = new(), line = new();
+        var all = mesh.GetTriangles(0);
+        for (int i = 0; i < all.Length; i += 3) (On(all[i]) && On(all[i + 1]) && On(all[i + 2]) ? line : rest).AddRange(new[] { all[i], all[i + 1], all[i + 2] });
+        mesh.subMeshCount = 2;
+        mesh.SetTriangles(rest, 0);
+        mesh.SetTriangles(line, 1);
+        spool.sharedMesh = mesh;
+        var r = spool.GetComponent<Renderer>();
+        var skin = new Material(r.sharedMaterial);
+        r.sharedMaterials = new[] { r.sharedMaterial, skin };
+        return skin;
+    }
 
     int others; // bit 0: the spoon on the line is the blackened one; bit 1: the minnow the silvered one
     bool Other => (others & (Wooden ? 2 : 1)) != 0;

@@ -61,7 +61,7 @@ public static class Beats
         if (met.Count == 0) return r.riddle;
         static T Most<T>(IEnumerable<T> some) => some.GroupBy(s => s).OrderByDescending(g => g.Count()).First().Key;
         var kinds = met.GroupBy(c => c.kind).OrderByDescending(g => g.Count()).ToList();
-        string known = string.Join(", ", kinds.Take(3).Select(g => $"{g.Key} {Most(g.Select(c => Diary.PartOf(c.hours)))}에 {With(Most(g.Select(c => Way(c.by))))}"));
+        string known = string.Join(", ", kinds.Take(3).Select(g => $"{g.Key} {Most(g.Select(c => Diary.PartOf(c.hours)))}에{(g.Where(c => c.by != null).Select(c => Way(c.by)).ToList() is { Count: > 0 } ways ? " " + With(Most(ways)) : "")}")); // from before it was written down how: not said
         int more = Species.All.Count(s => Resident(s, r) && kinds.TrueForAll(k => k.Key != s.name));
         return known + (kinds.Count > 3 ? $", 그 밖에 {kinds.Count - 3}가지." : ".") + (more > 1 ? " 아직 못 만난 것들이 있다." : more == 1 ? " 하나는 아직 못 만났다." : " 여기 사는 것은 다 만났다.");
     }

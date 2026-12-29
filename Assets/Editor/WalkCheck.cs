@@ -769,6 +769,48 @@ public static partial class WalkCheck
         Close();
     }
 
+    /// The spool as it is held up when it is made, and the camp by the lantern at night: before, after step one, after step two; and how far the throws go. Tools/unity.sh WalkCheck.StepsHeld "WALKED", WalkCheck.StepsLit.
+    public static void StepsHeld() => StepsSeen(9);
+    public static void StepsLit() => StepsSeen(22);
+    static void StepsSeen(float hour)
+    {
+        Begin(hour); Known(); Keep("rod", "slept", "bait");
+        var pouch = player.GetComponent<Pouch>(); Call(pouch, "Awake");
+        var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper);
+        var lamp = player.GetComponent<Lantern>();
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var fire = camper.fire.transform.position;
+        for (int level = 0; level < 3; level++)
+        {
+            Gear.Restore(new() { level, level, level, 0 });
+            if (hour < 12)
+            {
+                Shore();
+                foreach (var way in new[] { Tackle.Float, Tackle.Lure })
+                {
+                    angler.TakeUp(way == Tackle.Float ? Tackle.Lure : Tackle.Float, true); angler.TakeUp(way, true); Play(1.5f);
+                    foreach (float load in new[] { 0.3f, 0.9f, 1.5f, 1.6f })
+                    {
+                        typeof(Angler).GetField("load", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, load);
+                        if (angler.Lands is { } at) Debug.Log($"WALK {way} step {level}, load {load}: {new Vector2(at.x - player.transform.position.x, at.z - player.transform.position.z).magnitude:0.0} m");
+                    }
+                    typeof(Angler).GetField("load", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, -1f);
+                }
+                Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+                making.Begin(Gear.Steps[2]); Play(1.2f);
+                Shot("held-" + level);
+                typeof(Making).GetMethod("End", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(making, null);
+            }
+            else
+            {
+                if (level == 0) typeof(Lantern).GetMethod("Light", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(lamp, new object[] { true });
+                var at = lamp.lantern.position; var off = Vector3.ProjectOnPlane(at - fire, Vector3.up).normalized;
+                Stand(at + off * 2.6f, at + Vector3.up); Play(0.6f); Shot("lit-" + level);
+            }
+        }
+        Gear.Restore(null); Close();
+    }
+
     /// What is said with the lure at the brook while nothing has taken it, and the moment one has. Tools/unity.sh WalkCheck.LureWords "WALKED".
     public static void LureWords()
     {

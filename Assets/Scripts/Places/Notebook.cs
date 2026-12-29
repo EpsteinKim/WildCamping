@@ -202,7 +202,6 @@ public class Notebook : MonoBehaviour
         Food[] fly = { Food.Feather, Food.Hair };
         Entry(paper, sheets, 4, "플라이", Gear.Says("날벌레를 닮게 매기", fly, Have));
         Entry(paper, sheets, 5, "날도래 님프", Openings.Open(Openings.Larva, Angler.Catches) ? Gear.Says("돌 밑의 애벌레를 닮게 매기", fly, Have) : "개울 물고기는 무엇을 먹고 살까. 챙겨 보면 안다.");
-        Entry(paper, sheets, 6, "메뚜기 파리", Openings.Open(Openings.Hopper, Angler.Catches) ? Gear.Says("풀밭의 메뚜기를 닮게 매기", fly, Have) : "한낮의 물고기는 무엇을 먹었을까. 챙겨 보면 안다.");
     }
 
     void Draw(UnityEngine.UIElements.VisualElement root, int at)

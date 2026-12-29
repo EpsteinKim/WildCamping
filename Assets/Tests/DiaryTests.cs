@@ -293,7 +293,6 @@ public class DiaryTests
         string Opened(Catch c) => string.Join(" ", Openings.All.Where(o => Openings.Open(o.key, new() { c })).Select(o => o.key));
         Assert.That(Opened(On("산천어", 9, Beats.Run)), Is.EqualTo("larva"));
         Assert.That(Opened(On("산천어", 9, Beats.Run, true)), Is.EqualTo(""), "let go, nobody saw its stomach");
-        Assert.That(Opened(On("무지개송어", 14, Beats.Shore)), Is.EqualTo("hopper"));
         Assert.That(Opened(On("메기", 22, Beats.Shore, true)), Is.EqualTo("dark"));
         Assert.That(Opened(On("피라미", 9, Beats.Shore, true)), Is.EqualTo("silver"));
         var all = new List<Catch> { On("피라미", 9, Beats.Shore, true), On("피라미", 33, Beats.Shore, true) };

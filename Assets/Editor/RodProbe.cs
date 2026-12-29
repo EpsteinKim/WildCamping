@@ -743,11 +743,14 @@ public static partial class TackleCheck
     {
         var shore = Shore();
         var log = new System.Text.StringBuilder();
-        var now = (Angler.LureOver, Angler.FlyOver);
-        foreach (var way in new[] { Tackle.Lure, Tackle.Fly })
+        var now = (Angler.LureOver, Angler.FlyOver, Angler.FloatOver);
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure, Tackle.Fly })
+        foreach (float kg in new[] { 0.5f, 1f })
             foreach (bool after in new[] { false, true })
             {
-                (Angler.LureOver, Angler.FlyOver) = after ? now : (0, 0);
+                // Before: the poses of 2026-12-28 (no side rule, hands not over to the left); after: as now.
+                (Angler.LureOver, Angler.FlyOver, Angler.FloatOver) = after ? now : (0, 0, -0.14f);
+                Angler.FloatAheadRight = after;
                 float slackAll = 0, timeAll = 0, pullAll = 0; int thrown = 0, broke = 0, landed = 0, frames = 0;
                 for (int seed = 1; seed <= 20; seed++)
                 {
@@ -759,7 +762,7 @@ public static partial class TackleCheck
                     bool threw = false, snapped = false;
                     void On(FishingEvent e) { if (e == FishingEvent.ThrewHook) threw = true; if (e == FishingEvent.LineBroke) snapped = true; }
                     angler.Sim.Happened += On;
-                    Hooked("무지개송어", 1, player.transform.position + new Vector3(-9, -1.5f, seed % 2 == 1 ? 5 : 0));
+                    Hooked("무지개송어", kg, player.transform.position + new Vector3(-9, -1.5f, seed % 2 == 1 ? 0.95f : 0)); // ahead, or 6 degrees right
                     float slack = 0, t2 = 0;
                     for (; t2 < 60 && angler.Sim.Fish == FishState.Hooked; t2 += 1 / 60f)
                     {
@@ -773,10 +776,59 @@ public static partial class TackleCheck
                     slackAll += slack; timeAll += t2; if (threw) thrown++; if (snapped) broke++; if (angler.Sim.Fish == FishState.Landed) landed++;
                     for (int i = 0; i < 60; i++) Step();
                 }
-                log.Append($"\n  {way} {(after ? "after" : "before")}: {timeAll / 20:0.0} s a fight, pull {pullAll / Mathf.Max(1, frames):0.00} N on average, slack {slackAll / 20:0.00} s, {thrown} hooks thrown, {broke} lines broken, {landed} landed");
+                log.Append($"\n  {way} {kg} kg {(after ? "after" : "before")}: {timeAll / 20:0.0} s a fight, pull {pullAll / Mathf.Max(1, frames):0.00} N on average, slack {slackAll / 20:0.00} s, {thrown} hooks thrown, {broke} lines broken, {landed} landed");
             }
-        (Angler.LureOver, Angler.FlyOver) = now;
+        (Angler.LureOver, Angler.FlyOver, Angler.FloatOver) = now; Angler.FloatAheadRight = true;
         Debug.Log("RODS side count" + log);
+    });
+    /// Two poses for a fish ahead and 6 degrees right, 1.5 s after the strike (the last 0.5 s wound): A upright on the right (the side rule),
+    /// B the film's (Angler.PoseB). Rows float, lure, fly; columns A at 5, 10, 16 m, then B at 5, 10, 16 m. One picture.
+    public static void RodPoseAB() => Run("rods-poseab", 12, () =>
+    {
+        var shore = Shore();
+        const int w = 640, h = 360;
+        var sheet = new Texture2D(w * 6, h * 3, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var ways = new[] { Tackle.Float, Tackle.Lure, Tackle.Fly };
+        var log = new System.Text.StringBuilder();
+        for (int row = 0; row < 3; row++)
+            for (int col = 0; col < 6; col++)
+            {
+                Angler.PoseB = false;
+                float far = new[] { 5f, 10, 16 }[col % 3];
+                UnityEngine.Random.InitState(1);
+                var at = shore + new Vector3(1.5f, 0, 0);
+                Stand(at, at + new Vector3(-12, -0.1f, 0));
+                angler.TakeUp(ways[row], true);
+                for (int i = 0; i < 150; i++) Step();
+                typeof(Angler).GetMethod("Be", Inside).Invoke(angler, new object[] { Species.Of("잉어"), 1.2f });
+                foreach (var f in new[] { "thrown", "splashed", "deep" }) typeof(Angler).GetField(f, Inside).SetValue(angler, true);
+                var fishAt = player.transform.position + new Vector3(-far, 0, far * 0.105f); fishAt.y = Of<float>(angler, "waterAt") - 0.5f;
+                angler.Sim.Hook(fishAt, 1.2f, 26);
+                typeof(FishingSim).GetField("running", Inside).SetValue(angler.Sim, false); typeof(FishingSim).GetField("timer", Inside).SetValue(angler.Sim, 99f);
+                for (int i = 0; i < (col >= 3 ? 30 : 60); i++) Step();
+                angler.Reel = true;
+                for (int i = 0; i < 30; i++) Step();
+                cam.targetTexture = small; cam.fieldOfView = 60;
+                BodyCheck.Render(cam, 8);
+                RenderTexture.active = small;
+                sheet.ReadPixels(new Rect(0, 0, w, h), col * w, (2 - row) * h);
+                cam.targetTexture = null;
+                var q = Of<RodBeam>(angler, "beam").Points; int n = RodBeam.Nodes, mid = (n + 1) / 2;
+                Vector2 S(Vector3 v) { var c = cam.WorldToViewportPoint(v); return new Vector2(c.x * 16, c.y * 9); }
+                var toFish = angler.Sim.HookPosition - cam.transform.position;
+                float az = Vector3.SignedAngle(Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up), Vector3.ProjectOnPlane(toFish, Vector3.up), Vector3.up);
+                var left = Of<Arm[]>(hands, "arms")[0].GetComponentsInChildren<Transform>(true).First(t => t.name == "hand");
+                var tipOn = cam.WorldToViewportPoint(q[n - 1]);
+                log.Append($"\n  {ways[row]} {(col >= 3 ? "1.0 s" : "1.5 s")} {far} m: fish {az:0} deg, {angler.Sim.Tension:0.0} N, bend {Vector3.Angle(q[mid] - q[1], q[n - 1] - q[mid]):0} deg, seen {Vector2.Angle(S(q[mid]) - S(q[1]), S(q[n - 1]) - S(q[mid])):0} deg, tip at {tipOn.x:0.00},{tipOn.y:0.00}, left hand {100 * Vector3.Distance(left.position, cam.transform.position):0} cm from the eye, lean {Of<float>(angler, "leanSide"):0.00}, last {Of<float>(angler, "lastSide"):0}, across {Of<float>(angler, "acrossTo"):0}, struck side {Of<float>(angler, "strikeSide"):0}");
+                angler.Reel = false;
+            }
+        Angler.PoseB = false;
+        RenderTexture.active = null;
+        System.IO.File.WriteAllBytes($"{folder}/poseab.jpg", sheet.EncodeToJPG(88));
+        cam.targetTexture = rt;
+        cam.fieldOfView = 65;
+        Debug.Log("RODS pose ab" + log);
     });
     static void NearCount(Tackle way, float kg) => Run("rods-nearcount", 12, () =>
     {

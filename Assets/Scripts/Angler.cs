@@ -138,6 +138,10 @@ public partial class Angler : MonoBehaviour
     public event System.Action<float> Threw;
     /// Line speed of the turning reel in m/s.
     public const float Winding = 0.95f;
+    /// The float rod with nothing on or coming, the handle held: wound in to cast again, four turns a second as an angler does (user, 2026-12-29:
+    /// it took too long, 26 s from 25 m; now some 10). The first moment stays slow, to draw the bait a little, and so does the last metre.
+    public static float Home(float held, float line) => Mathf.Min(Mathf.Lerp(Winding, 2.8f, (held - 0.6f) / 0.8f), Mathf.Max(Winding, (line - 1) * 1.2f));
+    float homing, reeled = Winding; // seconds wound in so, and the speed now
 
     const float FullLoad = 1.6f; // seconds to a full throw (FishingSim.Pace): at 1.1 the curve climbed 6 m a tenth from 0.8 s on
     const float Down = 1.4f, Up = 1.3f; // seconds to kneel and to stand up
@@ -742,7 +746,10 @@ public partial class Angler : MonoBehaviour
         // Asked only while it lay on the ground, a lure drawn off a stone at the brook hung in the air on 2.6 m of line, beyond winding and throwing
         // (notebook, WalkCheck.FirstFly; the float the same).
         if (thrown && !splashed && Mathf.Max(GroundAt(Sim.FloatPosition), Sim.Floor) > Sim.FloatPosition.y - 0.1f) cameDown = true; // Floor: a brook's bed lies over the ground
-        float reel = !thrown && over == 0 ? 4 : Reel && (CameDown || Sim.Fish != FishState.None) ? Winding : 0;
+        bool winds = (thrown || over != 0) && Reel && (CameDown || Sim.Fish != FishState.None);
+        homing = winds && Way == Tackle.Float && Sim.Fish == FishState.None && !Sim.Stuck ? homing + dt : 0;
+        reeled = homing > 0 ? Home(homing, Sim.LineLength) : Winding;
+        float reel = !thrown && over == 0 ? 4 : winds ? reeled : 0;
         Sim.Bottom = waterAt - GroundAt(Sim.FishPosition);
         // A stream takes the float along as it does someone wading to the hip, and lets it lie where it gets shallow.
         Sim.Current = Brook.Drift(new Vector3(Sim.FloatPosition.x, waterAt, Sim.FloatPosition.z)) * Mathf.Clamp01((waterAt - GroundAt(Sim.FloatPosition) - 0.35f) / 0.3f);
@@ -750,7 +757,7 @@ public partial class Angler : MonoBehaviour
         Hull(dt);
         Netting(dt);
         if (Flying) Sim.Carry(cast.Fly, tip, waterAt); else { Sim.Tick(dt, tip, waterAt, reel); Bump(dt); }
-        Turn(reel == Winding && !Leads, dt);
+        Turn(winds && !Leads, dt);
         // Char hear steps on the rock, and so do the trout of a brook: these waters have to be fished standing still.
         if (Sim.Fish is FishState.None or FishState.Approaching)
         {
@@ -898,7 +905,7 @@ public partial class Angler : MonoBehaviour
         // that lowered the rod to the fish for a second, straight on a taut line (Logs/tackle-edit/04-rods-flytake).
         if (fighting && !turnedHooked) paid = 0;
         turnedHooked = fighting;
-        winding = Mathf.Lerp(winding, turned ? Mathf.Clamp(-paid / dt, fighting ? Winding * 0.45f : 0, Winding) / 0.7f : 0, quick);
+        winding = Mathf.Lerp(winding, turned ? Mathf.Clamp(-paid / dt, fighting ? Winding * 0.45f : 0, reeled) / 0.7f : 0, quick);
         running = Mathf.Lerp(running, fighting ? Mathf.Max(0, paid / dt) : 0, quick);
         LetRun = Mathf.MoveTowards(LetRun, !turned && running > 0.15f ? 1 : 0, dt / 0.2f); // off the handle as the drag gives, on any reel
         if (Way == Tackle.Fly)

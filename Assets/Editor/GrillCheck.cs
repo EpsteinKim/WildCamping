@@ -32,6 +32,10 @@ public static class GrillCheck
     public static void SeenNoon() => Grill(12, false, 2);
     /// About to burn by night, what lights it taken away part by part: no colour, no mirror, no light from round about, no coat.
     public static void ProbeNight() => Grill(21.5, false, 3);
+    static string[] kinds = { };
+    public static void KindsA() { kinds = new[] { "산천어", "무지개송어" }; Grill(12, false, 5); }
+    public static void KindsB() { kinds = new[] { "붕어", "잉어" }; Grill(12, false, 5); }
+    public static void KindsC() { kinds = new[] { "곤들매기" }; Grill(12, false, 5); }
     /// Eaten from the stick: the first bites, half, the last, and after: bites, bones, the empty stick.
     public static void EatNoon() => Grill(12, false, 4);
     public static void EatNight() => Grill(21.5, false, 4);
@@ -389,7 +393,7 @@ public static class GrillCheck
                 Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
                 return;
             }
-            camper.GiveFish(0.6f);
+            camper.GiveFish(0.6f, kinds.Length > 0 ? kinds[0] : "");
             Look(coals); Play(0.1f);
             Play(1.2f, true); Play(0.5f);
             var held = (Transform)typeof(Camper).GetField("fish", Own).GetValue(camper);
@@ -403,6 +407,19 @@ public static class GrillCheck
             {
                 void S(string name, int part) { if (part == story) Shot(name, 24); else Debug.Log($"GRILL {hour} {name}: (not drawn) told \"{Told()}\""); }
                 void Watch() { if (camper.Cooking != null && typeof(Camper).GetField("fish", Own).GetValue(camper) is Transform f && f) Look(f.GetComponent<Renderer>().bounds.center + Vector3.up * 0.1f); }
+                if (story == 5)
+                {
+                    // The new skins, raw and done, at noon: two kinds a run (kinds), one after the other on the stick.
+                    for (int k = 0; k < kinds.Length; k++)
+                    {
+                        if (k > 0) { camper.GiveFish(0.6f, kinds[k]); Look(coals); Play(0.1f); Play(1.2f, true); Play(1); }
+                        Watch(); Shot($"{k}-raw", 24);
+                        Until(() => Down().Is == Doneness.Right, 150); Turn(); Until(() => camper.Cooking.Is == Doneness.Right, 200); Watch(); Shot($"{k}-done", 24);
+                        Play(0.1f, true); for (float t = 0; t < 20 && camper.Cooking != null; t += 0.5f) Play(0.5f); // eaten, to take the next
+                    }
+                    Debug.Log("GRILL SEEN " + Path.GetFullPath(folder));
+                    return;
+                }
                 if (story == 2)
                 {
                     // The side the cook sees while the one below cooks, by day: raw, a third, two thirds, done below (the turn).

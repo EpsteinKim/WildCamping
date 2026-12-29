@@ -71,7 +71,7 @@ public partial class Angler
             bool looked = rests && rests.Looked;
             if (rests) (rests.Looked, rests.Free) = (false, stands); // looked at, the stick names both keys itself
             if ((can || far || has) && !looked && (Sim.Ledger || (offered += dt) < 10))
-                Hint.Offer(stands ? "F  받침에 낚싯대 걸치기" : carried ? "F  받침 꽂고 낚싯대 걸치기" : can ? "F  낚싯대 내려놓기" : has ? refused : "꽂아 둔 받침 곁으로 가면 낚싯대를 걸칠 수 있습니다");
+                Hint.Offer(stands ? "F  받침에 낚싯대 걸치기" : carried ? "F  받침 꽂고 낚싯대 걸치기" : can ? "F  낚싯대 내려놓기" : has ? refused : "받침 곁으로 가면 낚싯대를 걸칠 수 있습니다");
             if (can && Controls.Pressed(Key.F) && !(pouch && pouch.Open)) Lay(); // with the cloth open F throws a handful (Pouch)
         }
         else if (laid)

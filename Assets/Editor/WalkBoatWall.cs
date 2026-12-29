@@ -150,38 +150,90 @@ public static partial class WalkCheck
         Gear.Restore(null); Close();
     }
 
-    /// The rod rest peeled at the fire, planted under the waiting float rod: from the side, a fish at it while one is at the fire, missed; then where no stick goes in. Tools/unity.sh WalkCheck.Rest "WALKED"
+    /// The float rod in a rest: in the stick that others left, in one's own from the eye and from the side, saved and taken up again, a take as a strip every 0.1 s, and what becomes of a bite with the angler 5, 15 and 30 m off, who runs back. Tools/unity.sh WalkCheck.Rest "WALKED"
     public static void Rest()
     {
         Ready(10, 2);
         var (pouch, rests) = (player.GetComponent<Pouch>(), player.GetComponent<Rests>());
         Call(pouch, "Awake"); var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake");
         typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
-        var fire = camper.fire.transform.position;
         Gear.Made(Gear.Thing.Rest);
-        Shore(); var bank = player.transform.position; var ahead = player.transform.forward;
-        Cast(); Play(3); Debug.Log($"WALK offered: {line}");
-        Call(angler, "Lay"); Play(2.5f);
-        var fork = rests.Used.position; var way = Vector3.ProjectOnPlane(angler.Sim.FloatPosition - bank, Vector3.up).normalized;
-        float Up(Vector3 p) => p.y - ground.SampleHeight(p) - ground.transform.position.y;
         var made = angler.GetComponentInChildren<RodModel>();
-        Debug.Log($"WALK laid {angler.Laid}: butt {Up(made.tail.position):0.000} m over the ground, reel {Up(made.spool.position):0.000} m, crotch {Up(fork):0.00} m, tip {angler.Sim.Line[0].y - angler.Sim.FloatPosition.y:0.00} m over the water, {Vector3.Distance(fork, fire):0.0} m from the fire");
-        // From the side, crouched.
-        var (stood, turned) = (cam.transform.position, cam.transform.rotation); var held = new Pose(made.transform.position, made.transform.rotation); // the rod hangs on the eye
-        cam.transform.position = fork - way * 0.5f + Quaternion.Euler(0, 90, 0) * way * 1.7f + Vector3.up * 0.1f; cam.transform.LookAt(fork - way * 0.45f + Vector3.down * 0.15f); made.transform.SetPositionAndRotation(held.position, held.rotation); Shot("side"); (cam.transform.position, cam.transform.rotation) = (stood, turned);
-        angler.Meet(Species.Of("무지개송어"), 1, 22, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
-        Until(() => angler.Sim.Fish == FishState.Nibbling, 60); float since0 = clock;
-        Stand(fire + new Vector3(1.6f, 0, 0), fire); // far too quick for a walk, but the steps would frighten it
-        if (Until(() => angler.Sim.Fish == FishState.Taking, 60)) { Shot("at-fire"); Debug.Log($"WALK mouthed the bait for {clock - since0:0.0} s"); Play(0.6f); Debug.Log($"WALK rings: {line}, {angler.Sim.Fish}"); }
-        Until(() => angler.Sim.Fish != FishState.Taking, 20); Play(0.8f); Debug.Log($"WALK missed: {line}");
-        Stand(bank, bank + ahead * 20); Play(1); Call(angler, "Lay"); Play(2.5f); Look(angler.Sim.Line[0]); Play(0.3f); Debug.Log($"WALK laid again {angler.Laid}, carried {rests.Carried}");
-        angler.Meet(Species.Of("무지개송어"), 1, 22, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
-        if (Until(() => angler.Sim.Fish == FishState.Taking, 60)) { var tip = angler.Sim.Line[0]; float least = 9, most = -9; for (int i = 0; i < 40 && angler.Sim.Fish == FishState.Taking; i++) { Play(Dt * 0.5f); least = Mathf.Min(least, angler.Sim.Line[0].y - tip.y); most = Mathf.Max(most, angler.Sim.Line[0].y - tip.y); if (i == 20) Shot("nods"); } Debug.Log($"WALK tip nods between {least:0.000} and {most:0.000} m"); }
-        var refused = typeof(Angler).GetMethod("Refused", BindingFlags.NonPublic | BindingFlags.Instance);
-        int bad = 0; var why = new System.Collections.Generic.Dictionary<string, int>();
-        for (int i = 0; i < 72; i++) { player.transform.position = bank + Quaternion.Euler(0, i * 5, 0) * Vector3.forward * (2 + i % 9 * 3); var p = player.transform.position; p.y = ground.SampleHeight(p) + ground.transform.position.y; player.transform.position = p; Physics.SyncTransforms(); var s = (string)refused.Invoke(angler, new object[] { way }) ?? "ok"; why[s] = (why.TryGetValue(s, out int n0) ? n0 : 0) + 1; bad++; }
-        foreach (var (s, n) in why) Debug.Log($"WALK {n} of {bad}: {s}");
+        // The rod and the hands hang on the eye: the rod is put back where it lies.
+        void Aside(string name, Vector3 from, Vector3 at, int w, int h)
+        {
+            var (stood, turned, lies) = (cam.transform.position, cam.transform.rotation, new Pose(made.transform.position, made.transform.rotation));
+            int guided = Settings.Now.guide;
+            (W, H) = (w, h); Settings.Now.guide = 0;
+            cam.transform.position = from; cam.transform.LookAt(at); made.transform.SetPositionAndRotation(lies.position, lies.rotation); Shot(name);
+            (cam.transform.position, cam.transform.rotation) = (stood, turned); made.transform.SetPositionAndRotation(lies.position, lies.rotation);
+            (W, H) = (2560, 1440); Settings.Now.guide = guided;
+        }
+        Shore(); var bank = player.transform.position; var ahead = player.transform.forward;
+        // The stick that stands there.
+        var left = GameObject.Find("Forked stick").transform;
+        foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)) if (t.name == "Forked stick" && (t.position - bank).sqrMagnitude < (left.position - bank).sqrMagnitude) left = t;
+        Stand(left.position - Quaternion.Euler(0, -25, 0) * ahead * 0.95f, left.position - Quaternion.Euler(0, -25, 0) * ahead * 0.95f + ahead * 20); Play(1);
+        Cast(); Play(3); Debug.Log($"WALK by the stick left there: {line}");
+        Call(angler, "Lay"); Play(2.5f); Look(left.position); Play(0.4f); Shot("lent");
+        Debug.Log($"WALK lent {rests.Used == left}, laid {angler.Laid}, own still carried {rests.Carried}, looked at: {line}");
+        typeof(Angler).GetField("laid", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, false); Play(1.5f);
+        angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 60); Play(0.3f); angler.Reel = false; Play(1);
+        // One's own, ten steps along the shore.
+        for (int k = 0; k < 24 && rests.Used == null; k++)
+        {
+            var p = bank + Quaternion.Euler(0, 90, 0) * ahead * (k % 2 == 0 ? 6 + k / 2 : -6 - k / 2);
+            if (Physics.CheckSphere(new Vector3(p.x, ground.SampleHeight(p) + ground.transform.position.y + 1.2f, p.z), 0.5f, ~0, QueryTriggerInteraction.Ignore)) continue;
+            Stand(p, p + ahead * 20); Play(0.5f); Cast(); Play(3);
+            if (line.Contains("꽂고")) { bank = p; Call(angler, "Lay"); Play(2.5f); } else { Debug.Log($"WALK not here: {line}"); angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 60); Play(0.3f); angler.Reel = false; Play(1); }
+        }
+        var fork = rests.Used; var way = Vector3.ProjectOnPlane(made.transform.forward, Vector3.up).normalized; var side = Quaternion.Euler(0, 90, 0) * way;
+        Look(fork.position); Play(0.4f); Shot("eye");
+        Aside("side", fork.position - way * 0.3f + side * 1.9f + Vector3.up * 0.15f, fork.position - way * 0.25f + Vector3.down * 0.12f, 2560, 1440);
+        // Saved, pulled out, and taken up again. In a folder of its own.
+        Save.Folder = Path.GetFullPath(folder) + "/save"; Directory.CreateDirectory(Save.Folder);
+        Vector3 at = fork.position; float yaw = fork.eulerAngles.y;
+        Call(rests, "Start"); Save.Restart(); bool wrote = Save.Write();
+        rests.Use(rests.Near(player.transform.position, way, out _).GetComponent<CampSpot>()); int pulled = rests.Carried; bool read = Save.Continue(); Save.Close();
+        var again = fork = rests.Near(player.transform.position, way, out _);
+        Debug.Log($"WALK saved {wrote}, pulled out {pulled}, read {read}: carried {rests.Carried}, {(again ? Vector3.Distance(again.position, at) * 1000 : -1):0.0} mm and {(again ? Mathf.DeltaAngle(again.eulerAngles.y, yaw) : 999):0.0} degrees off");
+        typeof(Angler).GetField("laid", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, false); Play(1.5f); Call(angler, "Lay"); Play(2.5f);
+        void Fish() => angler.Meet(Species.Of("무지개송어"), 1, 22, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+        foreach (float far in new[] { 5f, 15f, 30f })
+        {
+            Until(() => angler.Sim.Fish == FishState.None, 30);
+            Stand(bank, bank + ahead * 20); Play(1); if (!angler.Laid) { if (angler.Sim.LineLength < 3) { Cast(); Play(3); } Call(angler, "Lay"); Play(2.5f); }
+            var off = bank - ahead * far; Stand(off, off - ahead); Play(2); Fish();
+            if (!Until(() => angler.Sim.Fish is FishState.Nibbling or FishState.Taking, 60)) { Debug.Log($"WALK {far} m: no bite"); continue; }
+            float t0 = clock, took = -1, gone = -1; Play(0.5f); string told = line;
+            for (float t = 0; t < 30 && angler.Sim.Fish is FishState.Nibbling or FishState.Taking; t += Dt * 0.5f)
+            {
+                var to = Vector3.ProjectOnPlane(bank - player.transform.position, Vector3.up);
+                if (t > 0.5f && to.magnitude > 0.9f) Stand(player.transform.position + to.normalized * 6.2f * Dt, bank + ahead * 20);
+                if (angler.Sim.Fish == FishState.Taking) { if (took < 0) { took = clock; gone = to.magnitude; } if (clock - took > 0.35f) { Press(); break; } }
+                Play(Dt * 0.5f);
+            }
+            Play(0.6f); Debug.Log($"WALK {far} m off: \"{told}\"; {took - t0:0.0} s of knocks, then {gone:0.0} m short of the rod; struck 0.35 s later: {angler.Sim.Fish}, \"{line}\"");
+            if (angler.Sim.Fish == FishState.Hooked) { angler.Sim.Break(); Play(4); Call(angler, "NewRig"); Play(1); }
+        }
         Gear.Restore(null); Close();
+    }
+
+    /// The tip of the float rod in the stick left at the shore, from the angler's eye: before a bite, at the knocks and every 0.1 s of the take. Tools/unity.sh WalkCheck.RestTip "WALKED"
+    public static void RestTip()
+    {
+        Ready(10, 0);
+        Shore(); var bank = player.transform.position; var ahead = player.transform.forward;
+        var left = GameObject.Find("Forked stick").transform;
+        foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)) if (t.name == "Forked stick" && (t.position - bank).sqrMagnitude < (left.position - bank).sqrMagnitude) left = t;
+        var by = left.position - Quaternion.Euler(0, -25, 0) * ahead * 0.95f; Stand(by, by + ahead * 20); Play(1);
+        Cast(); Play(3); Call(angler, "Lay"); Play(3);
+        var tip = angler.Sim.Line[0]; Look(tip + Vector3.down * 0.25f); Play(1); tip = angler.Sim.Line[0]; (W, H) = (1280, 960); Shot("still");
+        angler.Meet(Species.Of("무지개송어"), 1, 22, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+        if (Until(() => angler.Sim.Fish == FishState.Nibbling, 60)) { float low = 0; for (int i = 0; i < 60 && angler.Sim.Fish == FishState.Nibbling; i++) { Play(Dt * 0.5f); low = Mathf.Min(low, angler.Sim.Line[0].y - tip.y); } Debug.Log($"WALK knocks draw the tip {low * 100:0.0} cm"); }
+        Until(() => angler.Sim.Fish != FishState.Nibbling, 60);
+        for (int i = 0; i < 9; i++) { Debug.Log($"WALK take {i / 10f:0.0} s: tip {(angler.Sim.Line[0].y - tip.y) * 100:0.0} cm, {angler.Sim.Fish}"); Shot($"take-{i}"); Play(0.1f); }
+        Close();
     }
 
     /// Turns the bow to a place and rows there, until something is so.

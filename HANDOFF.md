@@ -25,7 +25,7 @@
 **12-29 재시동 때 멈춘 자리** (모두 integrate에 안 합침; hands 밖의 넷은 유니티를 기다리다 멈춰 주 세션이 대신 WIP로 커밋, 컴파일 확인 안 함):
 - hands real-hands 3cc9d5c0: 엄지 밑 좁은 그늘(한낮만 봄), 감지 않는 왼손(코드만), 다음 불가의 손 색, 물속 찢긴 소매(바닥이나 바위 면이 가리는 듯).
 - method bend-1223 398e0632: 펌핑(자세만, 0.5/1 kg 20번씩 세기)과 대를 되잡을 때 튀는 줄(TackleCheck.RodReleaseLure를 돌리던 중), 다음 들기 첫 0.2~0.3초, 무거운 물고기 45~60도, 플라이 줄 왼손 당기기(자세만).
-- 누른 채인 톡톡은 채기(루어만), 개울 루어의 기다림은 플라이보다 길지 않게(`Appetite.ForLure`): content-1229에 들어감(2026-12-29). 게임에서 걸어 보지는 않음. first-1223b d7c40c4c는 RodCount의 세는 법만 바꾼 것이라 가져오지 않음.
+- 누른 채인 톡톡은 채기(루어만), 개울 루어의 기다림은 플라이보다 길지 않게(`Appetite.ForLure`): content-1229에 들어감(2026-12-29). 게임에서 걸어 보지는 않음. 다음 빌드에서 볼 것: 좁은 개울에서 루어로 실제 얼마나 기다리는지(물고기가 5 m 밖에서 다가와야 해서 나올 자리가 없을 수 있음), Chase/Appetite/Goal/Tackle 시험을 유니티 안에서(밖에서는 TestContext가 없어 실패). first-1223b d7c40c4c는 RodCount의 세는 법만 바꾼 것이라 가져오지 않음.
 - review brook-water-1224 148dd49b(그 앞 ae4ce49d는 12-29 12:25 5faa50c2로 합침): 다음 발치 물방울, brook-34의 흰빛, WadeCheck. 휴지통의 Logs/old/review-probe는 필요 없다고 답함(12-29 19시): 휴지통은 비워도 됨.
 - fish-art fish-art-1223 19d10a97: _Veil .15와 무늬 살리기, 붕어 어깨(LandingCheck.Gloss를 돌리던 중), 다음 아가미 테, 눈 자리, 지느러미 살.
 **12-29 09:35쯤 사용자가 맥을 재시동함.** 담당 다섯(method, notebook, review, hands, fish-art)은 그 직전에 하던 것을 커밋하고(WIP일 수 있음, integrate에 안 합침) 쉰다. 다시 켜면: 1. `Tools/hide.sh`, `Tools/memory.sh`, `Tools/usage.sh -wait 26`(12-30 13:00까지의 몫)을 뒤에서 켠다. 전역 메모리 지킴이는 로그인하면 저절로 켜진다. 2. 멈춘 유니티(26564, 26884)가 사라졌으면 다른 것이 돌지 않을 때 빌드 폴더(agent-a8283e8bbbf937f20)에서 프레임을 잰다: `APP=Builds/Before.app,Builds/WildCamping.app ROUNDS=3 ./bench.sh -s -views shore,wood,meadow,camp,fall,bay`. 3. 담당을 번호로 깨워 각자의 인계 글에서 이어 하게 한다.

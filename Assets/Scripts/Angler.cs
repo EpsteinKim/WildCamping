@@ -685,6 +685,8 @@ public partial class Angler : MonoBehaviour
         bool struck = Sim.Fish == FishState.Hooked || struckAt >= clock - 0.05f; // the strike lifts it out of the low pose quickly
         HeldYaw(dt);
         retrieving = Mathf.MoveTowards(retrieving, working ? 1 : 0, dt / (working ? 0.6f : struck ? 0.25f : 0.6f));
+        bool busy = Reel && (splashed || resting) && Sim.Fish != FishState.Landed;
+        handsUp = Mathf.MoveTowards(handsUp, busy ? 1 : 0, dt / (busy ? 0.5f : 0.9f));
         // While the spoon sinks on an open bail the rod points at it, tip low, the eye on the line: held off across the body as for winding,
         // the slack fell from the tip and ran back out to the spoon across the blank in a V (Logs/tackle-edit/04-rods-rest).
         sinking = Mathf.MoveTowards(sinking, working && Sim.Spooling ? 1 : 0, dt / 0.4f);
@@ -1140,6 +1142,9 @@ public partial class Angler : MonoBehaviour
         // over the lure; and the reel and the winding hand come into view at the lower middle.
         float aside = Mathf.SmoothStep(0, 1, retrieving), across = aside * (1 - Mathf.SmoothStep(0, 1, sinking));
         at += new Vector3(-0.03f, 0.055f, 0.03f) * aside; // both hands before the chest as filmed (xbeaWxipvXg), not at the belt, where the winding hand hung from a bent wrist; the reel leans over to the winding hand a little (12 degrees below): at 38 the pin of its knob pointed steeply down and the hand hung from the wrist
+        // Winding or stripping, both hands come up to where the eye has them: the crank's lower half went out under the edge of the view, and the arm seemed to end
+        // (HandsReview.RodsFilm, LOW). With a fish on the spinning rods are up already.
+        at += Vector3.up * (Mathf.SmoothStep(0, 1, handsUp) * (Way == Tackle.Fly ? Mathf.Lerp(0.09f, 0.06f, up) : (Way == Tackle.Float ? 0.08f : 0.065f) * (1 - up)));
         at += new Vector3(0, -0.02f, 0.04f) * Slackened; // the fish in the hand: the rod given forward and down a little, slack to the mouth
         // The take jerks the rod in the hand, 1.5 cm towards the fish at once, and it is held there a little till the strike.
         if (Way == Tackle.Lure && TakenHard) { float since = clock - tookAt; at += eye.InverseTransformDirection(takeWay) * (0.015f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(since / 0.1f) * 0.5f) * Mathf.Lerp(1, 0.3f, Mathf.Clamp01((since - 0.1f) / 0.2f))); }
@@ -1263,6 +1268,7 @@ public partial class Angler : MonoBehaviour
     float fought;    // seconds of this fight
     float lowered2;  // 0 to 1: the rod down and level while a fish runs
     float retrieving; // 0 to 1: the lure rod low and to the side while a lure is worked
+    float handsUp;    // 0 to 1: both hands up in the view while the left one winds or strips
     float sinking;    // 0 to 1: the lure rod pointed at the sinking spoon, not across the body
     float trails, swung; // degrees the rod is behind the arm, and the arm's angle a frame ago
     float reached;    // 0 to 1: the arms stretched out after the throw

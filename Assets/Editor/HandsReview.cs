@@ -588,6 +588,53 @@ public static partial class HandsCheck
         });
     }
 
+    /// `TailFin`: the hand round the tail from the eye, close and from across, and how much of the tail fin runs through hand and forearm (FIN: points of the fin inside, of how many, deepest mm). `TailFinMore`: five more kinds.
+    static void TailFin() => TailFins("one", ("무지개송어", 1.2f), ("곤들매기", 1), ("붕어", 0.9f));
+    static void TailFinMore() => TailFins("two", ("쏘가리", 1.5f), ("열목어", 2), ("산천어", 0.6f), (Species.Catfish, 2), ("잉어", 2.8f));
+    static void TailFins(string name, params (string kind, float kg)[] fishes)
+    {
+        (Wide, High, Columns) = (640, 480, 3);
+        Run(() =>
+        {
+            Step(2);
+            foreach (var (kind, kg) in fishes)
+            {
+                Land(kind, kg); Step(3.4f);
+                string all = "";
+                for (int i = 0; i < 16; i++) { Step(0.4f); all += $" {Pierced()};"; }
+                Debug.Log($"FIN {kind}, every 0.4 s:{all}");
+                Seen(Eyes); Near(angler.Stem.position, null, 24); Near(angler.Stem.position, new Vector3(0.3f, 0.1f, 0.25f));
+            }
+            Sheet($"tail-fin-{name}");
+        });
+        (Wide, High, Columns) = (800, 600, 4);
+    }
+
+    static string Pierced()
+    {
+        var fish = angler.Caught.GetComponent<Fish>();
+        var root = fish.GetComponentsInChildren<Transform>().First(t => t.name == "tail_2");
+        var skin = Of<Arm[]>(hands, "arms")[1].GetComponentsInChildren<SkinnedMeshRenderer>().First(r => r.name == "skin");
+        var hand = new Mesh(); skin.BakeMesh(hand, true);
+        var (v, n) = (hand.vertices.Select(skin.transform.TransformPoint).ToArray(), hand.normals.Select(d => skin.transform.TransformDirection(d).normalized).ToArray());
+        var near = fish.GetComponentsInChildren<SkinnedMeshRenderer>().OrderBy(r => r.name).First();
+        var body = new Mesh(); near.BakeMesh(body, true);
+        int bone = Array.IndexOf(near.bones, root), all = 0, inside = 0; float deepest = 0;
+        var (at, by) = (body.vertices, near.sharedMesh.boneWeights);
+        for (int i = 0; i < at.Length; i++)
+        {
+            if (by[i].boneIndex0 != bone || by[i].weight0 < 0.8f) continue;
+            all++;
+            var p = near.transform.TransformPoint(at[i]);
+            float least = 0.0016f; int k = -1; // 4 cm
+            for (int j = 0; j < v.Length; j++) if ((v[j] - p).sqrMagnitude is var off && off < least) (least, k) = (off, j);
+            if (k < 0 || Vector3.Dot(p - v[k], n[k]) > -0.001f) continue;
+            inside++; deepest = Mathf.Max(deepest, Mathf.Sqrt(least));
+        }
+        Object.DestroyImmediate(hand); Object.DestroyImmediate(body);
+        return $"{inside}/{all} {deepest * 1000:0.0}";
+    }
+
     static string Touching()
     {
         var fish = angler.Caught.GetComponent<Fish>();
@@ -1127,6 +1174,68 @@ public static partial class HandsCheck
             for (int i = 0; i < 8; i++) { Near(Vector3.Lerp(hand.position, angler.Knob.position, 0.4f), i < 4 ? null : Above, 40); Step(0.1f); }
         }
         Sheet("round");
+    });
+    /// `RodsFloat`, `RodsLure`, `RodsFly`: waiting, winding (stripping) with nothing on, winding a fish, the eye every 0.1 s, a row each. LOW lines: how high in the view knob and knuckles are at their lowest, 0 the lower edge, 1 the upper.
+    static void RodsFloat() => RodsFilm(Tackle.Float);
+    static void RodsLure() => RodsFilm(Tackle.Lure);
+    static void RodsFly() => RodsFilm(Tackle.Fly);
+    static void RodsFilm(Tackle way) => Run(() =>
+    {
+        (Wide, High, Columns) = (512, 288, 10);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        Call(lane = Object.FindAnyObjectByType<FoamLane>(), "OnEnable");
+        var arm = Of<Arm[]>(hands, "arms")[0].GetComponentsInChildren<Transform>(true); Transform At(string n) => arm.First(t => t.name == n);
+        void Film(string what, int frames = 10)
+        {
+            float knob = 9, back = 9, wrist = 0;
+            for (int i = 0; i < frames * 3; i++)
+            {
+                Step(0.1f / 3);
+                cam.fieldOfView = Eyes;
+                knob = Mathf.Min(knob, cam.WorldToViewportPoint(angler.Knob.position).y); back = Mathf.Min(back, cam.WorldToViewportPoint(At("index_1").position).y);
+                wrist = Mathf.Max(wrist, Vector3.Angle(At("hand").position - At("fore").position, cam.transform.rotation * Of<HandPose>(hands, "now").Rotation * Vector3.forward));
+                if (i % 3 == 2) Seen(Eyes);
+            }
+            Debug.Log($"LOW {way} {what}: knob {knob:0.00}, knuckle {back:0.00}, wrist at most {wrist:0}");
+        }
+        Take(way); Step(2);
+        if (way == Tackle.Fly) { angler.Hold = true; for (float t = 0; t < 3.5f && !Of<FlyLine>(angler, "cast").Ripe; t += Dt) Step(Dt); angler.Hold = false; Step(5); }
+        else { angler.Hold = true; Step(0.8f); angler.Hold = false; Step(4); }
+        Film("waiting");
+        angler.Reel = true; Film("begins"); Film("winding"); angler.Reel = false; Step(1);
+        Hooked(1.2f, 9); Step(1); Film("held");
+        angler.Reel = true; Step(0.6f); Film("fish"); angler.Reel = false;
+        Sheet($"rods-{way}".ToLower());
+    });
+    /// `Cuffs`: the sleeve large, winding the float rod and with a trout in the hands: view, both cuffs, both elbows from the side.
+    static void Cuffs() => Run(() =>
+    {
+        (Wide, High, Columns) = (640, 480, 5);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var arms = Of<Arm[]>(hands, "arms");
+        Transform At(int side, string n) => arms[side].GetComponentsInChildren<Transform>(true).First(t => t.name == n);
+        void Look()
+        {
+            Seen(Eyes);
+            for (int i = 0; i < 2; i++) Near(Vector3.Lerp(At(i, "hand").position, At(i, "fore").position, 0.25f), null, 22);
+            for (int i = 0; i < 2; i++) Near(At(i, "fore").position, new Vector3(i == 0 ? -0.45f : 0.45f, 0.15f, 0.25f));
+            // The cuff's drop, mm, and how much of it is straight down.
+            for (int i = 0; i < 2; i++)
+            {
+                var coat = arms[i].GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "sleeve"); var (with, bare) = (new Mesh(), new Mesh());
+                int x = coat.sharedMesh.GetBlendShapeIndex(Enumerable.Range(0, coat.sharedMesh.blendShapeCount).Select(coat.sharedMesh.GetBlendShapeName).First(n => n.EndsWith("hang_x")));
+                var was = (coat.GetBlendShapeWeight(x), coat.GetBlendShapeWeight(x + 1)); coat.BakeMesh(with, true); coat.SetBlendShapeWeight(x, 0); coat.SetBlendShapeWeight(x + 1, 0); coat.BakeMesh(bare, true);
+                coat.SetBlendShapeWeight(x, was.Item1); coat.SetBlendShapeWeight(x + 1, was.Item2);
+                var most = with.vertices.Zip(bare.vertices, (p, q) => coat.transform.TransformVector(p - q)).OrderByDescending(d => d.sqrMagnitude).First();
+                Debug.Log($"HANG {i}: {most.magnitude * 1000:0.0} mm, down {-most.y * 1000:0.0}, forearm slope {(At(i, "fore").position - At(i, "hand").position).normalized.y:0.00}");
+            }
+            Debug.Log($"ELBOWS {Vector3.Angle(At(0, "fore").position - At(0, "hand").position, At(0, "upper").position - At(0, "fore").position):0} {Vector3.Angle(At(1, "fore").position - At(1, "hand").position, At(1, "upper").position - At(1, "fore").position):0}");
+        }
+        Take(Tackle.Float); Step(2); angler.Hold = true; Step(0.8f); angler.Hold = false; Step(4);
+        angler.Reel = true; Step(2); Look(); Step(0.35f); Look(); angler.Reel = false;
+        Land("무지개송어", 1.2f); Step(3); Look();
+        Sheet("cuffs");
+        (Wide, High, Columns) = (800, 600, 4);
     });
     /// `Eases`: a fish on the lure rod, wound, only held, the rod raised, wound again; the left hand every 0.2 s from the eye.
     static void Eases() => Run(() =>

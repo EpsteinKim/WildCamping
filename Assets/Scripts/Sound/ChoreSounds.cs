@@ -72,6 +72,12 @@ public class ChoreSounds : MonoBehaviour
         {
             winding = Voices.Source("Thread on the hook", eye, thread, 0.4f);
             winding.transform.localPosition = new Vector3(-0.07f, -0.05f, 0.35f);
+            // Gear mended by the fire: cloth over the glass, a feather or the fingers over the spool.
+            if (player.TryGetComponent<Making>(out var making))
+            {
+                making.Stroked += glass => Near(cloths, glass ? 0.3f : 0.2f, glass ? 1.25f : 1.8f);
+                making.Ended += () => Near(clicks, 0.3f, 1.6f);
+            }
             tying.Ended += made => Near(clicks, made ? 0.35f : 0.25f, made ? 2.2f : 1.4f);
         }
     }

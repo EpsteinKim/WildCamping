@@ -39,10 +39,17 @@ public static class NotebookCheck
         Caught("산천어", 0.18f, 6 * day + 8.2, "폭포 턱 밑", true, by: "fly:0");
         Caught(Species.Taimen, 9.5f, 6 * day + 20.3, "호수 한가운데", true);
         Caught(Species.Eel, 0.6f, 2 * day + 0.5, "개울", by: "ledger:6");
+        for (int i = 0; i < Angler.Catches.Count; i++)
+        {
+            var c = Angler.Catches[i];
+            c.reach = c.where switch { "잠긴 나무" => Beats.Wood, "섬" => Beats.Isle, "호수 한가운데" => Beats.Drop, "폭포 밑" or "폭포 턱 밑" => Beats.Pool, "개울" => i % 2 == 0 ? Beats.Bend : null, _ => Beats.Shore };
+            Angler.Catches[i] = c;
+        }
         // What was seen: signs, hatches, the old fish.
         Diary.Restore(null);
         foreach (var (what, d, h) in new[] { ("spate", 1, 18.0), ("hatch", 2, 18.2), ("old 무지개송어", 2, 18.6), ("ground Mouth", 4, 21.5), ("old 무지개송어", 4, 6.3), ("old 산천어", 5, 7.2), ("old 무지개송어", 5, 18.4), ("old 무지개송어 on", 5, 18.5), ("omen rain", 7, 20.0), ("omen spawn", 8, 18.0), ("crucian spawn", 9, 6.0), ("crucian hungry", 9, 13.0), ("omen rain", 9, 20.0), ("pressure", 6, 9.5) })
             Diary.Saw(what, d * day + h);
+        Wishes.Choose(Angler.Catches, 9 * day + 5);
         Retrieve.Learnt.Clear();
         foreach (var l in new[] { "무지개송어|3|1", "무지개송어|3|1", "무지개송어|1|0", "쏘가리|4|0", "곤들매기|2|0", "곤들매기|2|0", Species.Taimen + "|2|1" }) Retrieve.Learnt.Add(l);
         OldTrout.All.Clear();
@@ -57,6 +64,8 @@ public static class NotebookCheck
         OldTrout.Seen.Clear();
         foreach (var o in OldTrout.All) OldTrout.Seen.Add(o.kind);
         Learnt();
+        try { foreach (var (stand, lands) in Object.FindAnyObjectByType<Guide>().Posts) Debug.Log($"POST {stand} lands {lands} drift {Brook.Drift(lands).magnitude:0.00} slow {Angler.Slow(lands)}"); }
+        catch (System.Exception e) { Debug.Log("POST none: " + e.Message); }
         Debug.Log("NOTEBOOK old ones " + string.Join(", ", OldTrout.All.ConvertAll(o => $"{o.kind} {o.kg}kg {o.place}")));
         Save.Clock = () => 7 * day;
         // Fish held up to the camera: pictures from earlier checks stand in for the player's.
@@ -239,7 +248,7 @@ public static class NotebookCheck
         Is("생선 조각으로 찌낚시.", C("bait:8"));
         Is("지렁이로 바닥낚시 (2번).", C("ledger:6"), C("ledger:6"), C("bait:6"));
         Is("봉돌로 바닥낚시.", C("ledger"));
-        Is("손수 맨 흰 큰 파리를 흘려서 물었다 (2번).", C("tied:1:1.3"), C("tied:1:1.3"), C("fly:0"));
+        Is("손수 맨 하루살이 파리를 흘려서 물었다 (2번).", C("tied:1:1.3"), C("tied:1:1.3"), C("fly:0"));
         Retrieve.Took("산천어", Style.Twitch); Retrieve.Took("산천어", Style.Twitch);
         Is("스푼으로 톡톡 튕기며 감기에 물었다 (2번).", C("bait:6"), C(null));
         Retrieve.Learnt.Clear();

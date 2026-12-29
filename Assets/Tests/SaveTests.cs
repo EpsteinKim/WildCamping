@@ -294,4 +294,39 @@ public class SaveTests
         Save.Part("test-late", () => left, p => left = p, p => p + Vector3.right * 100);
         Assert.That(left, Is.EqualTo(new Vector3(101, 2, 3)), "a part nobody had asked for is still from the first land");
     }
+
+    /// The small land takes up the journey of the larger one once, into a file of its own; the old files stay byte for byte as they were.
+    [Test]
+    public void TheSmallLandNeverWritesTheOldJourney()
+    {
+        Save.Part("test-place", () => at, p => at = p, p => p + Vector3.one * 100);
+        Play(1.5f);
+        Assert.That(Save.Write());
+        var old = Array.ConvertAll(new[] { Slot, Slot + ".bak" }, File.ReadAllBytes);
+        string small = Path.Combine(folder, "save-small.json");
+        try
+        {
+            Forget();
+            (Save.Land, Save.Name) = (2, "save-small");
+            Assert.That(Save.Exists && Save.Continue());
+            Assert.That(caught[0].kg == 1.5f && at == new Vector3(101, 102, 103), "moved once");
+            Assert.That(File.Exists(small), Is.False, "nothing is written by reading");
+            Assert.That(Save.Write() && File.Exists(small));
+            Forget();
+            Assert.That(Save.Continue() && at == new Vector3(101, 102, 103), "and not again");
+            Save.Restart();
+            caught.Add(new Fish { kg = 9 });
+            Assert.That(Save.Write() && Save.Write());
+            Assert.That(File.Exists(Path.Combine(folder, "save-small-previous.json")) && !File.Exists(Path.Combine(folder, "save-previous.json")));
+            // Begun anew before anything was taken over.
+            foreach (var file in Directory.GetFiles(folder, "save-small*")) File.Delete(file);
+            Save.Close();
+            Save.Restart();
+            Assert.That(Save.Write());
+        }
+        finally { Forget(); (Save.Land, Save.Name) = (1, "save"); }
+        Assert.That(File.ReadAllBytes(Slot), Is.EqualTo(old[0]));
+        Assert.That(File.ReadAllBytes(Slot + ".bak"), Is.EqualTo(old[1]));
+        Assert.That(Save.Continue() && caught[0].kg == 1.5f && at == new Vector3(1, 2, 3), "the larger land goes on where it was");
+    }
 }

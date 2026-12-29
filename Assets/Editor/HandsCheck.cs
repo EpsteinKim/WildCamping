@@ -1099,7 +1099,7 @@ public static partial class HandsCheck
         foreach (int size in new[] { 0, 2 })
         {
             tying.Begin();
-            Set(tying, "size", size); Set(tying, "shade", size);
+            Set(tying, "choice", size);
             float t = 0;
             foreach (float at in new[] { 0.7f, 1.5f, 2, 2.9f }) { Chore(tying, at - t); t = at; Near(GameObject.Find("Fly in the vice").transform.position, null, 14); }
             Call(tying, "End", false);
@@ -1144,7 +1144,7 @@ public static partial class HandsCheck
         Set(angler, "kg", kg);
         Of<Fish>(angler, "fish").gameObject.SetActive(false);
         Set(angler, "fish", Of<Fish[]>(angler, "shoal")[Array.IndexOf(Species.Models, who.model)]);
-        Set(angler, "over", 1e9f);
+        Set(angler, "over", 1e9f); Set(angler, "letting", -1f); // still kneeling over the last one, the new fish was never weighed (Show returns before it)
         Angler.Catches.Add(new Catch { kind = kind, kg = kg, released = who.spared });
         Set(angler.Sim, "mass", kg); Set(angler.Sim, "strength", 10 * kg);
         Set(angler.Sim, "fish", Of<object>(angler.Sim, "hook")); // it hangs there, or the line would break

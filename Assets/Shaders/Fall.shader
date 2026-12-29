@@ -207,6 +207,7 @@ Shader "WildCamping/Fall"
                     float thin = 1 + 1.4 * (1 - deep) * pow(saturate(dot(v, _FallWay.xyz)), 6), full = saturate(deep * 1.4);
                     light = i.light * side * lerp(0.6, 1.25, full) * thin + i.sky * lerp(0.8, 2.5, full) * (1 + 0.8 * slope.y);
                     light *= pow(SkyShare(), 0.65); // by night it stood there as if lit from within: 76 times the rock behind it, by day 28 times
+                    light *= lerp(1, 3, saturate(1.4 * (1 - SkyShare())) * saturate((far - 25) / 40) * step(_FallFoot.y, 20)); // the small land's landmark: by night the eye finds white water long before the rock round it, and from the camp it was lost there. Close by it stays as it is
                     // Glassy and dark where it bends over the lip, white once air is in it.
                     float glass = 1 - smoothstep(0.08, 0.6, t + 0.35 * (c.z - 0.5));
                     a *= lerp(1, 0.55, glass);

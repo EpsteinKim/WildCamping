@@ -13,10 +13,12 @@ public class Notebook : MonoBehaviour
     static readonly float[] Long = { 560, 800, 600, 740, 520, 800, 480, 660, 600, 740, 640, 820, 800, 860 }; // of the drawings; small fish are drawn small
     /// How many stand on each page. The two that are the only ones of their kind have a page each.
     static readonly int[] Share = { 2, 2, 2, 2, 2, 2, 1, 1 };
-    public const int Spreads = 6, MapAt = 1; // the days, the map, the fish
+    public const int Spreads = 9, MapAt = 1, PlacesAt = 2, GearAt = 3, FliesAt = 4; // the days, the map, the places, what can be made, the box of flies, the fish
 
     /// In the order of Kinds.
     public Texture2D[] drawings, outlines;
+    /// The same of the flies, in the order of FlyBox.All.
+    public Texture2D[] flies, fliesOutlined;
     public Material leaf, cover;
 
     const float Tall = 0.262f, Page = Tall * LastPage.Wide / LastPage.High, Edge = 0.006f;
@@ -120,7 +122,7 @@ public class Notebook : MonoBehaviour
     static bool on; // a fish is hooked: a line that parts on a snag loses nobody
 
     /// The waters among the drawings of the map.
-    static readonly string[] Pools = { "섬", "폭포", "거울 못", "잠긴 나무", "산정 호수" };
+    static readonly string[] Pools = Land.Small ? new[] { "섬", "폭포", "잠긴 나무" } : new[] { "섬", "폭포", "거울 못", "잠긴 나무", "산정 호수" };
 
     static void Saw(string what) { if (Save.Open) Diary.Saw(what, Save.Clock()); }
 
@@ -164,9 +166,63 @@ public class Notebook : MonoBehaviour
         var ahead = Ahead(Angler.Catches, now, Hint.Told);
         if (ahead.Count < 3 && Idea(Angler.Catches, now, Hint.Told, Pools.Where(w => TryGetComponent<SketchMap>(out var map) && map.Chart.Visited(w))) is { } idea) ahead.Add(idea);
         var old = OldTrout.Trails(Angler.Catches).ToList();
-        while (old.Count > 0 && 70 + Section(ahead) + Section(old) - between > foot) old.RemoveAt(old.Count - 1);
-        y = Write(right, 70, OfTomorrow(now) ? "내일" : "오늘", ahead);
+        // What one would like to do today stands above all; done, it says so.
+        var wishes = Wishes.Of((int)(now / 24), Angler.Catches).Select(w => w.wish.Words + (w.done ? ". 했다." : ".")).ToList();
+        while (old.Count > 0 && 70 + Section(wishes) + Section(ahead) + Section(old) - between > foot) old.RemoveAt(old.Count - 1);
+        y = Write(right, 70, "오늘 해 볼 것", wishes);
+        y = Write(right, y, OfTomorrow(now) ? "내일" : "오늘", ahead);
         Write(right, y, "큰 놈", old);
+    }
+
+    /// A line for each place one fishes at, four to a page.
+    void DrawPlaces(UnityEngine.UIElements.VisualElement[] sheets)
+    {
+        var paper = GetComponent<LastPage>();
+        for (int i = 0; i < Beats.All.Length; i++)
+        {
+            Entry(paper, sheets, i, Beats.All[i].name, Beats.Line(Beats.All[i], Angler.Catches));
+        }
+    }
+
+    /// The i-th of eight on the two pages: a name and its line under it.
+    static void Entry(LastPage paper, UnityEngine.UIElements.VisualElement[] sheets, int i, string name, string text)
+    {
+        float y = 90 + i % 4 * 330;
+        paper.Write(sheets[i / 4], Side, y, Broad, name, 76);
+        y += 104;
+        foreach (var line in LastPage.Lines(Widow(text), 56, Broad)) { paper.Write(sheets[i / 4], Side, y, Broad, line, 56); y += 60; }
+    }
+
+    /// What the hands can make at the fire.
+    void DrawGear(UnityEngine.UIElements.VisualElement[] sheets)
+    {
+        var paper = GetComponent<LastPage>();
+        var pouch = GetComponent<Pouch>();
+        int Have(Food f) => pouch ? pouch.Count(f) : 0;
+        var names = new[] { "줄", "릴", "등불", "찌", "노", "주머니", "낚싯대 받침" };
+        for (int i = 0; i < names.Length; i++) Entry(paper, sheets, i, names[i], Gear.Line((Gear.Thing)i, Have, Angler.Catches));
+    }
+
+    /// The box of flies, two to a page: each insect with where and when it is about, and under it the fly that is like it, once a fish has shown it; until then an empty outline.
+    void DrawFlies(UnityEngine.UIElements.VisualElement[] sheets)
+    {
+        var paper = GetComponent<LastPage>();
+        var pouch = GetComponent<Pouch>();
+        Food[] needs = { Food.Feather, Food.Hair };
+        for (int i = 0; i < FlyBox.All.Length; i++)
+        {
+            // Two on the left page; three on the right, smaller, the name beside the drawing.
+            bool small = i > 1;
+            var (fly, page) = (FlyBox.All[i], sheets[small ? 1 : 0]);
+            bool known = Openings.Open(fly.key, Angler.Catches);
+            float y = small ? 40 + (i - 2) * 465 : 60 + i * 690;
+            if (flies != null && i < flies.Length) (small ? LastPage.Box(page, Side, y, 400, 200) : LastPage.Box(page, i % 2 == 0 ? 130 : 270, y, 680, 340)).style.backgroundImage = known ? flies[i] : fliesOutlined[i];
+            if (small && known) paper.Write(page, Side + 440, y + 60, Broad - 440, fly.name, 68);
+            y += small ? 210 : 350;
+            if (known && !small) { paper.Write(page, Side, y, Broad, fly.name, 68); y += 86; }
+            string words = known ? Gear.Says(fly.does, needs, f => pouch ? pouch.Count(f) : 0) : fly.flies + ".";
+            foreach (var line in LastPage.Lines(Widow(words), 56, Broad)) { paper.Write(page, Side, y, Broad, line, 56); y += 60; }
+        }
     }
 
     void Draw(UnityEngine.UIElements.VisualElement root, int at)
@@ -174,7 +230,10 @@ public class Notebook : MonoBehaviour
         var paper = GetComponent<LastPage>();
         var sheets = new[] { paper.Sheet(root, 0, true), paper.Sheet(root, LastPage.Wide, false) };
         if (at == 0) { DrawDays(sheets[0], sheets[1]); return; }
-        at -= MapAt + 1;
+        if (at == PlacesAt) { DrawPlaces(sheets); return; }
+        if (at == GearAt) { DrawGear(sheets); return; }
+        if (at == FliesAt) { DrawFlies(sheets); return; }
+        at -= FliesAt + 1;
         for (int side = 0; side < 2; side++)
         {
             int many = Share[at * 2 + side], first = Share.Take(at * 2 + side).Sum();

@@ -41,7 +41,7 @@ public class Places : MonoBehaviour
     void Update()
     {
         // A second water surface doubles what water costs, wherever one looks.
-        pond.enabled = (player.position - pond.transform.position).sqrMagnitude < 450 * 450;
+        if (pond) pond.enabled = (player.position - pond.transform.position).sqrMagnitude < 450 * 450;
         foreach (var s in spots)
         {
             if ((player.position - s.at).sqrMagnitude > s.reach * s.reach) continue;

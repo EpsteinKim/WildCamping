@@ -37,11 +37,11 @@ public partial class Guide
     }
 
     /// The stand nearest to where one is, near or far; null until all have been looked for.
-    Vector3? NearestPost()
+    Vector3? NearestPost(bool? slow = null)
     {
         if (searched < Brook.Down.Length) return null;
         Vector3? best = null;
-        foreach (var p in posts) if (Suits(p.quick) && (best is not { } b || Flat(p.stand - transform.position).sqrMagnitude < Flat(b - transform.position).sqrMagnitude)) best = p.stand;
+        foreach (var p in posts) if (Suits(p.quick) && (slow is not { } so || Angler.Slow(p.lands) == so) && (best is not { } b || Flat(p.stand - transform.position).sqrMagnitude < Flat(b - transform.position).sqrMagnitude)) best = p.stand;
         return best;
     }
 

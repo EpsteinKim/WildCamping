@@ -381,3 +381,9 @@ What did not:
 
 ## Roast fish: finding what lights a thing (2026-12-25)
 - When a colour change does not move what is seen, take the light away part by part in one run of four pictures (GrillCheck.ProbeNight, Heat.hlsl Borne: no colour; no mirror either; no light from round about either; no coat, transmission or glow either): what is left at each step names the part. By night two thirds of a near-burnt fish on the stick was the flames' mirror, which no roughness turns down; a mirror colour of its own (F0 0.004) did.
+
+## Dried fish: what makes it read as dried (2026-12-29)
+- A warm tint alone reads as a colour filter (judge: fail). In the Blender preview these did more: folds along the body, the red gone, amber in patches with some silver left, the walls of the belly fallen in.
+- The fish lie at different angles in their pictures: lay folds by the place on the body (make_dryfish.py, folds), never by the picture's own axes.
+- What the twine must be: turns sized to the stem as it is by now (DryFish.Shrunk gives it), tied under the pole and not across the fin. Hard-edged patches of colour read as camouflage: keep them weak.
+- Points added to a LineRenderer by a larger positionCount are empty until set again.

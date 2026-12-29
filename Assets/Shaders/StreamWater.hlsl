@@ -17,16 +17,19 @@ float4 _FishLie[4], _FishWay[4], _FishSide[4], _FishSun; // _FishSun: xy how far
 
 // Its shadow on the bed: in clear water that is seen before the fish, and the sun's own shadow map is far too coarse for a hand's length of fish.
 // And the flash of one that takes food: a band of scales along the flank, small mirrors, while back, belly and fins keep their paint.
-void Fishes(inout float3 bed, float dim, float2 seen)
+void Fishes(inout float3 bed, float dim, float lit, float2 seen)
 {
     float3 at = GetAbsolutePositionWS(ComputeWorldSpacePosition(seen, LoadCameraDepth(saturate(seen) * _ScreenSize.xy), UNITY_MATRIX_I_VP));
     float shade = 0, silver = 0, bright = 0;
+    bool by = false;
+    float dusk = saturate((_FishSun.z - 1.8) / 2.7); // 0 while the sun is on the water
     [unroll] for (int i = 0; i < 4; i++)
     {
         float reach = _FishLie[i].w;
         float3 d = at - _FishLie[i].xyz, way = _FishWay[i].xyz, side = _FishSide[i].xyz;
         UNITY_BRANCH if (reach > 0 && dot(d, d) < 4)
         {
+            by = true;
             float up = -d.y;
             float2 q = d.xz + _FishSun.xy * up, flat = normalize(way.xz);
             float a = dot(q, flat) / reach, b = abs(q.x * flat.y - q.y * flat.x) / reach;
@@ -34,14 +37,16 @@ void Fishes(inout float3 bed, float dim, float2 seen)
             float soft = 0.05 + 0.25 * max(up, 0);
             shade = max(shade, _FishWay[i].w * smoothstep(soft, -soft, b - wide) * smoothstep(1 + soft, 1 - soft, abs(a)) * saturate((up - 0.06) * 25));
             float along = dot(d, way) / reach, high = dot(d, cross(way, side)) / reach;
-            // Near by a line along the scales, no brighter than a pebble. From 8 m on the whole flank and a true mirror's flash: at a pebble's brightness the dark fish only vanished for that moment. Never less than three pixels of 1440 high.
-            float off = distance(_FishLie[i].xyz, _WorldSpaceCameraPos), far = smoothstep(4, 8, off), tall = max(lerp(0.08, 0.24, far), 3.0 / 1440 * off / (abs(UNITY_MATRIX_P._m11) * reach));
+            // Near by a line along the scales, no brighter than a pebble. From 8 m on most of the flank and, with the sun off the water, a true mirror's flash (in the sun it was a fish cut out of white paper): at a pebble's brightness the dark fish only vanished for that moment. Never less than three pixels of 1440 high.
+            float off = distance(_FishLie[i].xyz, _WorldSpaceCameraPos), far = smoothstep(4, 8, off), tall = max(lerp(0.08, 0.17, far), 3.0 / 1440 * off / (abs(UNITY_MATRIX_P._m11) * reach));
             float s = _FishSide[i].w * step(abs(dot(d, side)), 0.3 * reach) * smoothstep(tall + 0.03, tall - 0.03, abs(high)) * smoothstep(-0.7, -0.45, along) * smoothstep(0.68, 0.5, along);
-            if (s > silver) { silver = s; bright = lerp(_FishSun.z, 5.5, far); }
+            if (s > silver) { silver = s; bright = lerp(_FishSun.z, lerp(2, 5.5, dusk), far); }
         }
     }
+    // The colour of the very pixel whose depth was read (Behind): blended with its neighbours, the sunlit bed got into the rim of back and fins without the water over it, and every brook fish wore white glints.
+    UNITY_BRANCH if (by) bed = SampleCameraColor((floor(saturate(seen) * (_ScreenSize.xy - 1)) + 0.5) * _ScreenSize.zw, 0) * lit;
     bed *= 1 - shade;
-    UNITY_BRANCH if (silver > 0.01) bed = lerp(bed, SampleCameraColor(seen, 5) * dim * bright, silver);
+    UNITY_BRANCH if (silver > 0.01) bed = lerp(bed, SampleCameraColor(seen, 5) * dim * bright, silver * lerp(0.6, 1, dusk));
 }
 #endif
 
@@ -306,8 +311,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 bed = SampleCameraColor(bent, 0);
 #ifndef WARM
     float dim = lerp(lerp(1, 0.55, _LightNet), 0.45, max(quick, shallow)); // light coming out of water spreads by the square of 1.33: by day the bed is darker than the dry gravel beside it, and the facets of quick water throw a good part of the light back before it reaches the stones: as bright as in a glide, the bed drowned the sky in them
-    bed *= dim * (1 + 1.8 * clamp(lens, -0.4, 0.6) * _LightNet);
-    UNITY_BRANCH if (_FishLie[0].w > 0 && away < 30) Fishes(bed, dim, bent);
+    float lit = dim * (1 + 1.8 * clamp(lens, -0.4, 0.6) * _LightNet);
+    bed *= lit;
+    UNITY_BRANCH if (_FishLie[0].w > 0 && away < 30) Fishes(bed, dim, lit, bent);
 #endif
 
     // Light drawn together by the ripples dances on a shallow bed, as in the lake (LightNet.hlsl), but in running water only its brightest lines, thin and faint, and a hand deep: whole, it lay on the stones as cream bands.
@@ -330,7 +336,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Down with the light and up again to the eye, which water bends steeply: along the straight look a hand's depth was dyed like two metres.
     // From photographs of granite brooks: red goes first, and what leaves give to the water takes the blue, so it is clear to the knee and bottle green in the plunge pool, never turquoise.
     float dyed = deep * (1 + 1 / sqrt(1 - (1 - V.y * V.y) / 1.77));
-    float3 clear = exp(-dyed * (float3(0.33, 0.15, 0.21) + silt * smoothstep(0, 0.14, deep) * float3(2.3, 2.9, 4))), depths = lerp(float3(0.013, 0.02, 0.013), float3(0.062, 0.052, 0.027), saturate(_Brook.w * 1.4));
+    // Below the knee it closes, red first: with the bed plain to see at a man's waist nobody took a pool for deep. It sets in softly, or it was paint with a rim: at 0.9 m the bed is just made out, at 1.1 m its stones are dim shapes and a fish a shadow.
+    float knee = deep - 0.45, murk = pool ? 0 : 1.1 * (knee + sqrt(knee * knee + 0.03));
+    float3 clear = exp(-murk * float3(1.15, 0.92, 1.05) - dyed * (float3(0.33, 0.15, 0.21) + silt * smoothstep(0, 0.14, deep) * float3(2.3, 2.9, 4))), depths = lerp(lerp(float3(0.013, 0.02, 0.013), float3(0.0035, 0.0068, 0.0042), saturate(murk * 0.6)), float3(0.062, 0.052, 0.027), saturate(_Brook.w * 1.4));
 #endif
 
     // Foam: strings and patches torn from what breaks, and a thin seam where quick water meets a stone.
@@ -483,6 +491,25 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.specularOcclusion *= 1 - 0.85 * hills;
     surfaceData.specularOcclusion *= lerp(1, lerp(0.06, 0.7, smoothstep(0.3, 0.9, sky)), beaten); // a flood under cloud is a dull brown, darker than the shingle: with more of the sky on it it was milk tea (that share alone, taken away, showed it). What tilts to the sky keeps it: the rings of the drops
 #endif
+#ifndef WARM
+    // Past the edges of the screen the pool mirrored the open sky, pale blue with an upright edge, where the fall's rock stands. The rock lies round it as a bowl 22 m wide and open in front:
+    // where the look goes there and the screen does not know what it finds, it finds dark rock.
+    float stone = 0;
+    UNITY_BRANCH if (pool && _FallFoot.w > 1)
+    {
+        const float round_ = 22;
+        float3 back = reflect(-V, normalize(lerp(n, normal, 0.5))), o = p - _FallFoot.xyz;
+        float2 at = float2(dot(o, _FallRight.xyz), dot(o, _FallFace.xyz) - round_), go = float2(dot(back, _FallRight.xyz), dot(back, _FallFace.xyz));
+        float a = max(dot(go, go), 1e-4), b = dot(at, go), t = (-b + sqrt(max(b * b - a * (dot(at, at) - round_ * round_), 0))) / a, out_ = at.y + go.y * t + round_;
+        float high = _FallFoot.w * lerp(1.05, 0.35, saturate(out_ / 24));
+        stone = smoothstep(high, high * 0.85, o.y + back.y * t) * smoothstep(27, 21, out_);
+        float4 clip_ = mul(UNITY_MATRIX_VP, float4(posInput.positionWS + back * t, 1));
+        float2 inside = saturate((1 - abs(clip_.xy / max(clip_.w, 1e-3))) / 0.25); // as MirrorBuilder's screenFadeDistance
+        inside = inside * inside * (3 - 2 * inside);
+        stone *= 1 - smoothstep(0.85, 1, inside.x * inside.y) * step(0.1, clip_.w); // early, or a pale streak stood where the one fades and the other has not begun
+        surfaceData.specularOcclusion *= 1 - 0.92 * stone;
+    }
+#endif
     surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.35, matt);
     surfaceData.normalWS = normalize(lerp(normal, lumps, foam) + float3(0, 0.8 * drops * foam, 0)); // what falls is lit through: by its slope alone half of it lay in flat grey shade, with edges
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);
@@ -491,6 +518,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     builtinData.emissiveColor = bed * clear * (1 - foam) * (1 - air) * (1 - fresnel) * GetInverseCurrentExposureMultiplier();
 #ifndef WARM
     builtinData.emissiveColor += (_SunLight.rgb * 0.02 + EvaluateAmbientProbe(float3(0, 1, 0)) * 0.05) * float3(0.95, 1, 0.8) * hills * fresnel * (1 - matt); // their own light
+    builtinData.emissiveColor += (_SunLight.rgb * 0.02 + EvaluateAmbientProbe(float3(0, 1, 0)) * 0.05) * float3(1, 0.93, 0.84) * stone * fresnel * (1 - matt);
 #endif
 #ifndef WARM
     // The falling water is drawn without depth, so no mirror finds it: here the look is followed to where it stands. On photographs it lies as a bright streak in the pool.

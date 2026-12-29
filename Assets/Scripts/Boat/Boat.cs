@@ -12,6 +12,7 @@ public class Boat : MonoBehaviour
     public Terrain ground;
     public WaterSurface water;
     public Transform player;
+    public GameObject[] wraps;        // the leather wound on their handles (Gear)
     public Transform[] oars;          // left, right; they turn in the rowlock at their origin
     public Collider hull;
     public WaterDecal wake;
@@ -65,8 +66,17 @@ public class Boat : MonoBehaviour
         Show();
     }
 
+    void OnDestroy() => Gear.Changed -= Bind;
+    void Bind()
+    {
+        if (!this) { Gear.Changed -= Bind; return; } // of a world left behind
+        foreach (var w in wraps) w.SetActive(Gear.Level(Gear.Thing.Oar) > 0);
+    }
+
     void Start()
     {
+        Gear.Changed += Bind;
+        Bind();
         life = FindAnyObjectByType<Wildlife>();
         Save.Part("boat", () => new Berth { at = Sim.At, yaw = Sim.Yaw, crewed = Crewed } is { Sound: true } here ? here : Home, b =>
         {

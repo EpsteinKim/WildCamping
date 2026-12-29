@@ -14,6 +14,8 @@
 
 "Blueberry" by rufusrockwell, https://sketchfab.com/3d-models/2d6ec794ac5c45939a7f23cb9d219e10, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: reduced, joined into a low bush; its sprigs laid into pictures of undergrowth.
 
+"Anas platyrhynchos (AM LB13331-4)" by Auckland Museum, https://commons.wikimedia.org/wiki/File:Anas_platyrhynchos_(AM_LB13331-4).jpg, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: three feathers cut out, recoloured, one with barbs drawn in, laid on models.
+
 수첩의 물고기 그림도 이 물고기 스캔으로 그렸습니다.
 ---
 # 동물

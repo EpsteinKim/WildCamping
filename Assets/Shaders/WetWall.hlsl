@@ -7,7 +7,7 @@
 
 TEXTURE2D(_Speck);
 
-float4 _FallSun, _FallShade; // see Fall.shader
+float4 _FallFoot, _FallSun, _FallShade; // see Fall.shader
 
 // The mountain's rock where the fall keeps it wet. Vertex colour as in Rock.hlsl, and blue: how wet, alpha: how much moss grows.
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
@@ -45,12 +45,14 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     Drench(wet, streak, surfaceData);
     // From the camp it is one with the mountain: as bright, and with the shape of its great pieces, not a smooth dark sign cut out of it.
     float moonlit = lerp(1, lerp(0.3, 1, SkyShare()), far); // by night as Ground.hlsl does with the mountain, or the wall stood pale in the dark
+    // The small land's fall stands in its own dark hill, not in the pale mountain: brought up to that, it was a white fan.
+    float grey = lerp(0.5, 1, smoothstep(10, 40, _FallFoot.y));
     // Close by the moss kept a full yellow green by moonlight, which no eye sees, and where the moon shone on it the wall stood white as plaster, three stops over the grass.
     // Most of that was the raised light of the sky on dry pale rock: it is brought down towards the wet rock beside the fall, which stays.
     float moonlight = pow(SkyShare(), 0.85);
     float3 dim = ByNight(surfaceData.baseColor);
     float3 dull = dim * pow(min(1, 0.045 / max(dot(dim, float3(0.21, 0.72, 0.07)), 0.001)), 1.2 * (1 - SkyShare()));
-    surfaceData.baseColor = lerp(lerp(dull, ByNight(dull), moss) * moonlight, dim * lerp(1, float3(0.78, 1, 1.16), 1 - SkyShare()) * lerp(1.4, 2, ByDay()), far) * moonlit;
+    surfaceData.baseColor = lerp(lerp(dull, ByNight(dull), moss) * moonlight, dim * lerp(1, float3(0.78, 1, 1.16), 1 - SkyShare()) * lerp(1.4, 2, ByDay()) * grey, far) * moonlit;
     surfaceData.normalWS = normalize(surfaceData.normalWS + 0.6 * far * n);
     // What stands or hangs over mirrors the valley and dark water, not the sky HDRP takes it for.
     surfaceData.perceptualSmoothness *= lerp(1, 0.35, smoothstep(0.1, -0.35, n.y));

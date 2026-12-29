@@ -68,10 +68,12 @@ public class FishingSounds : MonoBehaviour
     {
         if (!ringing) return; // a journey continued with the ledger on rings before Start
         var at = sim != null ? sim.Line[0] : transform.position;
-        if (knock > 0.5f && knocked <= 0.5f) Voices.Play(tings, at, Mathf.Lerp(0.55f, 0.9f, Random.value), 6, 1, 0.04f); // over the crickets and the lantern by night: +3 to +7 dB in its own band
+        float near = angler.Laid ? 16 : 6; // left on its rest it has to be heard at the camp fire: 6 dB under the crackle in its own band there, 13 at 6 m
+        if (knock > 0.5f && knocked <= 0.5f) Voices.Play(tings, at, Mathf.Lerp(0.55f, 0.9f, Random.value), near, 1, 0.04f); // over the crickets and the lantern by night: +3 to +7 dB in its own band
         knocked = knock;
         jangling = Mathf.Lerp(jangling, pull, 1 - Mathf.Exp(-8 * Time.deltaTime));
         ringing.transform.position = at;
+        ringing.minDistance = near;
         Voices.Run(ringing, jangling < 0.03f ? 0 : SoundLevels.Effects * Mathf.Lerp(0.3f, 0.8f, jangling));
     }
 

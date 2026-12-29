@@ -390,3 +390,27 @@ To know:
 - `SCANNED`: the eyes of char (.0155), trout, lenok are smaller than the scan's, what was left of its ring is skin. Char's eye was 20 % of the head's length, photographs have 13 to 18.
 - The eel does not share the catfish's fault: with the catfish's values it got scales. It looks dry because it hangs upright and mirrors dark shore.
 - Remains, left on purpose: gill cover's rear edge a drawn slit; lips thin; fin rays like fur; the char's and trout's eyes sit too near the snout (24 % of the head, photographs 30 to 43): `LONG` could move them.
+
+## 12-29, evening: waves of the film no wider than a scale
+- The lumps on the crucian's shoulder were the waves of the film, 5.7 mm of a fish one metre long and as high as the scales' own relief. `_WaveSize` .5 and `_Waves` .6 for all but eel and catfish, `_NormalScale` 3.2 for crucian and carp: the light now runs along the scales' edges, by sun, cloud and evening.
+- Under cloud (`_Overcast`) the even mirror and the coat are taken back, and the band of sky (`_Veil` .15) takes the colour and the marks of the skin. Terms are times grey: noon and night untouched.
+- `RackBuilder.Dried` threw in every LandingCheck run in a world older than the fish rack; it now makes the mesh it misses.
+
+## 12-29, night: the eyes
+- Photographs of every kind agree: pupil .42 to .52 of the iris, a thin bright ring close round it, iris bright metal below and dusky above, a dark outer rim. The scans' own were dead, ours were dark and matt with a pupil of .6: a toy. `IRIS` holds now each kind's own two colours; `look` paints them, `gleam` makes the iris half a mirror and the painted light point small.
+- Crucian: eye .0222 to .0195, the rest of the scan's ring is skin (`SCANNED`); belly and lower flank lighter and more silver (`TONE`, the hue by height).
+- Only the crucian was baked anew (its UVs moved, so fbx, pictures, _still, _bones, prefab and make_dryfish.py go together). The other eleven had only the eye's place in _d, _n, _m painted by the same functions; a new bake gives the same.
+
+## 12-29, late: gill cover, back fin and head of carp and crucian
+- `covered`: head and cover smoothed (the scans had dried spots and pits), a little silver and more gloss; behind the cover a pale thin rim, its shadow, a strip of rosy skin; `behind` gives the line make_gills.py cuts along. Scales now begin right behind the cover, on the nape too, instead of at a fixed length.
+- The teeth on the scales' rims were steps of the picture: `finer` takes `shingled` at four spots a point.
+- Back fin of both: rays drawn (`dense` 1.25), not the scan's scratches; pale grey olive skin that lets light through.
+- Every kind with an eye above .01: a dark soft fold painted round the ball. Dusk of masu's and mandarin's iris lighter.
+- Baked anew: carp, crucian, masu, mandarin, trout, lenok, char, taimen; the last bakes of masu, lenok, char, taimen moved points and UVs a little, so all their files and make_dryfish.py go together.
+
+## 12-29, last round: flashing scales, plates, barbels, the mandarin's gap
+- Carp and crucian: relief 2.5 and 2.8 (was 3.2), uneven by scale, flatter to belly and tail; each scale's own `tone` makes a few of the flank mirrors (R and B of the mask), the quiet ones lose gloss; `_Glints` .07.
+- `covered`: cheek, front cover and gill cover as three plates with a fine line, brass and faint rays on the last. `rimmed` gives the pale rim and shadow, also to mandarin, trout, lenok.
+- Carp's barbels were there, thin, skin coloured and flat on the cheek: now longer, thicker, orange, without silver. Belly, hind and lower tail fin towards orange.
+- Mandarin: the cover parts from the body no higher than `TOP` (make_gills.py) and flares 1.2 instead of 1.7 (Fish.cs); up on the shoulder the gap was a black cut. `FLAP` moved to fish_slits.py.
+- White sheets in the shore tree come back whenever Assets/World is restored to what git holds: build the world after a restore.

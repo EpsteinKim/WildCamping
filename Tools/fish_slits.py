@@ -5,6 +5,9 @@ import numpy as np
 # Where the drawn gill cover ends (make_fish.py, throat); make_gills.py opens it there.
 THROAT = {'masu': (.110, .130, .165, .190, .205, .215), 'lenok': (.095, .110, .140, .160, .175, .190), 'trout': (.105, .125, .153, .170, .184, .193), 'taimen': (.105, .125, .153, .170, .184, .193), 'smelt': (.105, .120, .145, .165, .180, .190), 'minnow': (.115, .128, .150, .166, .178, .187),
           'carp': (.122, .130, .150, .175, .195, .210), 'crucian': (.135, .145, .170, .190, .205, .215)}  # how far back the gill cover ends at the belly and 15, 30, 45, 60, 90 degrees up
+# The edge as it is drawn on the finished head where a bow does not follow it: height and distance from the snout, from below to above.
+FLAP = {'mandarin': ((-.074, -.0586, -.047, -.038, -.0225, -.0068, .0045, .018, .035, .055, .070), (.196, .230, .239, .2594, .265, .2775, .293, .308, .312, .303, .290)),
+        'char': ((-.027, -.019, -.0045, .0135, .029, .047, .0676), (.160, .183, .1964, .2013, .1975, .185, .1626))}
 # Heads longer than the scanned relative's: from where to where each length moves, after everything is painted (make_fish.py, stretch).
 LONG = {'taimen': ((0, .045, .0706, .088, .108, .14, .205, .40, 1), (0, .057, .089, .114, .140, .183, .276, .445, 1)),
         'carp': ((0, .07, .222, .42, 1), (0, .079, .251, .438, 1)),

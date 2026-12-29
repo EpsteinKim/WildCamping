@@ -45,6 +45,23 @@ public class RodBeamTests
     }
 
     [Test]
+    public void AFloatRodInItsRestNodsDownAndNeverUp()
+    {
+        var taper = RodBeam.Taper.Float(3.7f);
+        var lies = new Quaternion(-0.2164f, 0, 0, 0.9763f); // 25 degrees up
+        foreach (bool taken in new[] { false, true })
+        {
+            var b = new RodBeam(taper, Guides(taper, 8));
+            b.Reset(Vector3.zero, lies);
+            for (int i = 0; i < 300; i++) { b.Hold(Vector3.zero, lies); b.Tick(1 / 60f); }
+            float still = b.Tip.y, low = 9, high = -9;
+            for (int i = 0; i < 300; i++) { b.Line(RodBeam.Nod(taken, i / 60f), Vector3.down); b.Hold(Vector3.zero, lies); b.Tick(1 / 60f); low = Mathf.Min(low, b.Tip.y - still); high = Mathf.Max(high, b.Tip.y - still); }
+            Assert.That(low, Is.InRange(-0.4f, -0.02f), $"seen, taken {taken}");
+            Assert.That(high, Is.LessThan(0.03f), $"the line is never drawn tight, taken {taken}");
+        }
+    }
+
+    [Test]
     public void ItKeepsItsLengthUnderAHeavyPull()
     {
         foreach (var (name, taper) in Rods)

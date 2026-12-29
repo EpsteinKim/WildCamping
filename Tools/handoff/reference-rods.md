@@ -82,3 +82,15 @@ First person, light spinning rod, right hand at the reel, TSUUmWgg2oA:
 - Strike, 47.7 to 48.1 s: the right hand goes up some 30 cm and across to the left in 0.3 s, the forearm lying across the view, slowly in the first tenth; the rod follows and bends. The left hand stays at the crank and comes up with the reel. The rod is then HELD up and bent, hand at chest height, for more than 4 s.
 Hook out, HXFCV0S2PVQ (chest camera, small trout), 43.4 to 50.3 s: both hands come together at the mouth, held 30 cm before the chest; the left fingertips work at the hook for some 5 s with small turns of the wrist, both forearms nearly still; then the left hand draws away sideways with the hook, 20 cm in 0.4 s, and the right hand opens under the fish.
 Float cast from the side, P7Fx8Bba_U0, 289.8 to 292 s: from the hand at the chest one soft sweep forward in 0.8 s (290.0 to 290.8), the arm ends stretched out level with the shoulder and stays so for 0.6 s; then the elbow comes back to the side in 0.7 s. The trunk leans after the arm by a few centimetres.
+
+## Where the arms are in the picture (watched 2026-12-29: xbeaWxipvXg, HXFCV0S2PVQ, TSUUmWgg2oA; chest camera, wide lens)
+- Winding: left forearm in from the left edge at 5 to 20 degrees, right from the right edge at 25 to 35, wrists nearly straight.
+- Cast: the hand is out of the picture on the right for 1.1 s; the picture turns some 20 degrees left, starting 0.15 to 0.2 s before the hand comes.
+- Strike: the body turns some 25 degrees in 0.35 s. Lifting a fish: forearms at 15 to 30 degrees from both sides.
+- A long sleeve covers 15 to 22 % of the picture an arm, a bare arm 5 to 13 %. The elbow is seen only when lifting.
+- Motion capture (CMU 79_35, Tools/hands/trunk.py): the chest turns 40 degrees to the casting side, the hips 20, and is fastest 0.07 s before the hand. Walking: chest 2 to 5 degrees against the forward foot, roll 2 to 4. The clips hold the collar bone rigid.
+
+## The bend in a fight from the eye (watched 2026-12-30: TSUUmWgg2oA 48 to 53.5 s, every 0.5 s)
+- The right hand holds the rod out low and forward, the blank running from the lower right up to the left across the picture at some 40 to 50 degrees; the fish is out ahead and to the right.
+- The bend is one long curve over the upper half, the tip turned over toward the fish and the water; the lower half nearly straight. No part of it lies along the line of sight.
+- The left hand stays near the crank, off it for a second at a time while the rod only holds.

@@ -6,14 +6,16 @@ using UnityEngine.Rendering;
 public class Dressed
 {
     public const float Bend = -0.0104f, Wing = -0.0034f;
-    public readonly Material Feather;
     readonly Mesh mesh;
     readonly Matrix4x4 back;
     readonly Vector3[] rest, now;
     readonly byte[] part; // 0 hook, 1 body, 2 wing, 3 hackle
+    /// The wing of the moth and of the caddis lies back and is tied in last, over a hackle wound along the whole body; the larva is humped and has no hackle but the down under its belly.
+    readonly bool laid, humped;
 
-    public Dressed(Transform look, GameObject models)
+    public Dressed(Transform look, GameObject models, float shade)
     {
+        (laid, humped) = (Laid(shade), shade == Hatches.Larva);
         var filter = look.GetComponentInChildren<MeshFilter>();
         mesh = Object.Instantiate(filter.sharedMesh);
         mesh.MarkDynamic();
@@ -28,28 +30,30 @@ public class Dressed
         for (int sub = 0; sub < mesh.subMeshCount; sub++)
         {
             string name = names[sub].name;
-            if (name == "feather") Feather = filter.GetComponent<MeshRenderer>().sharedMaterials[sub];
             foreach (int i in mesh.GetIndices(sub))
-                part[i] = name switch { "steel" => 0, "wing" => 2, "feather" when rest[i].z > -0.0045f && Around(rest[i]) > 0.0011f => 3, _ => 1 };
+                part[i] = name switch { "steel" => 0, "wing" or "hair" => 2, "feather" when (laid ? Around(rest[i]) > 0.0018f : humped ? rest[i].y < Middle(rest[i].z) - 0.0014f : rest[i].z > -0.006f && Around(rest[i]) > 0.0015f) => 3, _ => 1 };
         }
     }
 
+    public static bool Laid(float shade) => shade is Hatches.Moth or Hatches.Caddis;
+    /// How high the shank runs, so far from the eye (make_tackle.py).
+    public float Middle(float z) => humped ? 0.0019f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(-z / 0.011f)) : 0;
     static float Around(Vector3 v) => new Vector2(v.x, v.y - 0.0004f).magnitude;
 
     /// `wound`: how far along the shank the thread has come (z). `wing` and `hackle` 0 to 1.
     public void Show(float wound, float wing, float hackle)
     {
         var root = new Vector3(0, 0.001f, Wing);
-        var lying = Quaternion.Euler(-80 * (1 - wing), 0, 0); // tied in along the shank, then stood up
+        var lying = Quaternion.Euler(laid ? 0 : -80 * (1 - wing), 0, 0); // tied in along the shank, then stood up
         for (int i = 0; i < rest.Length; i++)
         {
             var v = rest[i];
-            if (part[i] == 1 && v.z > wound) v = new Vector3(0, 0, wound); // inside the wire
+            if (part[i] == 1 && v.z > wound) v = new Vector3(0, Middle(wound), wound); // inside the wire
             else if (part[i] == 2) v = wing > 0 ? root + lying * (v - root) : new Vector3(0, 0, Wing);
             else if (part[i] == 3)
             {
-                float order = 0.5f + 0.5f * Mathf.Sin(Mathf.Atan2(v.y - 0.0004f, v.x) * 3);
-                v = Vector3.Lerp(new Vector3(0, 0, Wing), v, Mathf.Clamp01(hackle * 2 - order));
+                float order = laid || humped ? Mathf.InverseLerp(Bend, Wing, v.z) : 0.5f + 0.5f * Mathf.Sin(Mathf.Atan2(v.y - 0.0004f, v.x) * 3);
+                v = Vector3.Lerp(new Vector3(0, Middle(v.z), laid || humped ? v.z : Wing), v, Mathf.Clamp01(hackle * 2 - order));
             }
             now[i] = back.MultiplyPoint3x4(v);
         }

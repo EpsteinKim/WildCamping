@@ -68,6 +68,42 @@ public static class NightCheck
     public static void FullFloat() => ByMoon(Tackle.Float);
     public static void FullLure() => ByMoon(Tackle.Lure);
     public static void FullFly() => ByMoon(Tackle.Fly);
+    /// Two flies as they lie on the lake, at noon and at ten at night under half a moon. Tools/unity.sh NightCheck.OnWater1 (2: moth and caddis, 3: midge and mayfly)
+    public static void OnWater1() => OnWater(new(0.35f, 1), new(Hatches.Larva, 1));
+    public static void OnWater2() => OnWater(new(Hatches.Moth, 1.3f), new(Hatches.Caddis, 1));
+    public static void OnWater3() => OnWater(new(0, 0.7f), new(1, 1.3f));
+    static void OnWater(params Dressing[] flies)
+    {
+        Open($"water-{flies[0].shade}", 22, m => m is > 0.4f and < 0.75f, fires: false);
+        var line = (FlyLine)typeof(Angler).GetField("cast", Own).GetValue(angler);
+        void Wait(float seconds) { for (float t = 0; t < seconds; t += Dt) { angler.Tick(Dt); hands.Draw(Dt); } }
+        foreach (int hour in new[] { 12, 22 })
+            foreach (var fly in flies)
+            {
+                moment = $"water-{fly.shade}-{hour}";
+                double clock = When(hour, m => hour == 12 || m is > 0.4f and < 0.75f, false);
+                Save.Clock = () => clock;
+                Object.FindAnyObjectByType<Day>().Show(clock);
+                angler.TakeUp(Tackle.Fly, true);
+                angler.Keep(fly);
+                Wait(2.5f);
+                Call(angler, "NewRig");
+                var p = shore; p.y = Ground(p);
+                Stand(p, -90, 10);
+                for (int go = 0; go < 4 && (go == 0 || Vector3.Distance(line.Fly, cam.transform.position) < 10); go++) Cast(line, Wait); // a first cast often falls at one's feet
+                var at = cam.WorldToViewportPoint(line.Fly);
+                Debug.Log($"NIGHT {moment}: {Vector3.Distance(line.Fly, cam.transform.position):0.0} m off at {at.x * Wide:0} {(1 - at.y) * High:0}");
+                HandsCheck.Settle(cam, player);
+                Shot("shore");
+            }
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+    /// Four strokes of the fly rod, and the line laid down.
+    static void Cast(FlyLine line, System.Action<float> wait)
+    {
+        for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; float t = 0; for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += Dt) wait(Dt / 2); }
+        angler.Hold = false; wait(3);
+    }
 
     static void ByMoon(Tackle way)
     {
@@ -89,11 +125,7 @@ public static class NightCheck
                 Call(angler, "NewRig");
                 var p = shore; p.y = Ground(p);
                 Stand(p, yaw, 10);
-                if (way == Tackle.Fly)
-                {
-                    for (int stroke = 0; stroke < 4; stroke++) { angler.Hold = stroke % 2 == 0; float t = 0; for (; t < 0.45f || t < 1.7f && line.Straight < 0.8f; t += Dt) Wait(Dt / 2); }
-                    angler.Hold = false; Wait(3);
-                }
+                if (way == Tackle.Fly) Cast(line, Wait);
                 else Cast(12, yaw);
                 if (way == Tackle.Lure) { angler.Reel = true; Wait(1.5f); angler.Reel = false; }
                 var bait = way == Tackle.Fly ? line.Fly : angler.Sim.FloatPosition;

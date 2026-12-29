@@ -118,9 +118,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Moss sits in cushions on the shaded side and in the damp near the ground, never where waves scour.
     float damp = 0.32 + 0.3 * n.z + 0.35 * (wide.g - 0.5) + 0.25 * smoothstep(0.7, 0.1, foot) + among * (0.45 * smoothstep(0.35, 0.9, n.y) + 0.25 * smoothstep(0.7, 0.1, foot));
     float moss = stream ? input.color.a * (1 - under) : dry * saturate(damp) * smoothstep(-0.2, 0.6, n.y + 0.3) * saturate((700 - p.y) / 300);
-    // Two clouds that lie across each other, or it hangs down the sides in stripes.
+    // Two clouds that lie across each other, or it hangs down the sides in stripes. Green 0.02: the shelves of the bend's bank, mostly grown over (StreamBuilder.Boulders).
     float tuft = small.g * 0.3 + tussock * 0.35 + near.r * 0.15 + (height - 0.5) * 0.7 + scan * 0.3;
-    float grown = Overgrow(moss * smoothstep(0.36, 0.62, tuft), 0.1 + 0.8 * height, small.b, surfaceData);
+    float grown = Overgrow(moss * smoothstep(0.36, 0.62, tuft + (input.color.g > 0.01 && input.color.g < 0.03 ? 0.17 : 0)), 0.1 + 0.8 * height, small.b, surfaceData);
     surfaceData.baseColor *= lerp(1, 0.45 + 1.0 * height, grown);
 
     float rain = Wet(p) * (1 - under);

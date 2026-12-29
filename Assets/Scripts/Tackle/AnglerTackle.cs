@@ -23,7 +23,8 @@ public partial class Angler
     {
         if (!rest) return;
         bool on = Way == Tackle.Float && Sim.Ledger && rod.gameObject.activeSelf;
-        rest.gameObject.SetActive(on && layBlend > 0);
+        rest.gameObject.SetActive(on && layBlend > 0 && !own);
+        on |= layBlend > 0;
         // After dark the float rod's tip wears the bead too, as night anglers dab theirs with luminous paint: laid on dark stones its pale tip
         // was lost at 22:30 when the float was out of view.
         on |= Way == Tackle.Float && rod.gameObject.activeSelf && Mathf.InverseLerp(4.3f, 6.5f, Day.Hour) * Mathf.InverseLerp(20.8f, 18.8f, Day.Hour) < 0.3f;
@@ -38,6 +39,9 @@ public partial class Angler
     }
 
     bool laid;
+    Rests rests;
+    Transform own; // the rest of the angler's own making that the rod lies in
+    float offered; // seconds it has been offered with the float: longer, the words would lie under it for as long as one fishes; the key still does it
     float layBlend, wander;
     Vector3 layButt, layFork;
     Quaternion layTurn;
@@ -49,23 +53,36 @@ public partial class Angler
     public float Lowered => layBlend;
     /// 0 to 1: the hand on its way down to the rod on the rest, to take it up; 0 at all other times.
     public float Picking => laid || !Laid ? 0 : Mathf.InverseLerp(1, 0.5f, layBlend);
-    bool CanLay => Way == Tackle.Float && Sim.Ledger && splashed && deep && !Sim.LineBroken && Sim.Fish is FishState.None or FishState.Approaching or FishState.Nibbling
+    bool CanLay => Way == Tackle.Float && splashed && deep && !Sim.LineBroken && Sim.Fish is FishState.None or FishState.Approaching or FishState.Nibbling
         && !Kneeling && !Changing && rod.gameObject.activeSelf && !Rower.Under;
 
-    /// F (a face button on a pad) lays the waiting ledger rod down; the strike, reeling, F beside it or coming back to it takes it up again.
+    /// F (a face button on a pad) lays the waiting rod down, the ledger's in any stick, the float's in a rest of one's own; the strike, reeling, F beside it or coming back to it takes it up again.
     void Laying(float dt, bool pressed)
     {
         if (!pouch) pouch = GetComponent<Pouch>();
+        if (!rests) rests = GetComponent<Rests>();
+        if (!splashed) offered = 0;
+        if (rests) rests.Free = false;
+        if (splashed && Way == Tackle.Float && Rower.Under && rests && rests.Carried > 0) Hint.Once("rest aboard", "배에는 받침을 꽂을 데가 없습니다. 뭍에 내려 던지면 찌낚싯대를 걸쳐 둘 수 있습니다");
+        if (!laid && layBlend == 0 && own) rests.Used = own = null;
         if (!laid && CanLay)
         {
-            Hint.Offer("F  낚싯대 내려놓기");
-            if (Controls.Pressed(Key.F) && !(pouch && pouch.Open)) Lay(); // with the cloth open F throws a handful (Pouch)
+            bool far = false, stands = rests && rests.Near(transform.position, LayWay(), out far), has = rests && rests.Carried > 0, carried = has && Refused(LayWay()) == null, can = Sim.Ledger || stands || carried;
+            bool looked = rests && rests.Looked;
+            if (rests) (rests.Looked, rests.Free) = (false, stands); // looked at, the stick names both keys itself
+            if ((can || far || has) && !looked && (Sim.Ledger || (offered += dt) < 10))
+                Hint.Offer(stands ? "F  받침에 낚싯대 걸치기" : carried ? "F  받침 꽂고 낚싯대 걸치기" : can ? "F  낚싯대 내려놓기" : has ? refused : "받침 곁으로 가면 낚싯대를 걸칠 수 있습니다");
+            if (can && Controls.Pressed(Key.F) && !(pouch && pouch.Open)) Lay(); // with the cloth open F throws a handful (Pouch)
         }
         else if (laid)
         {
             float from = Flat(transform.position - layButt).magnitude;
             wander = Mathf.Max(wander, from);
             if (from < 1.5f && !Elsewhere) Hint.Offer("왼쪽 버튼  들어 채기        F  그냥 들기");
+            // Read as well as heard, and from which side, already while it only mouths the bait, for the take itself lasts a second or two: once a bite, over whatever the hands are at (Camper offers its own words after this).
+            bool rings = Sim.Fish is FishState.Nibbling or FishState.Taking;
+            if (rings && !rang && (Far || Elsewhere || from > 1.5f)) Hint.Say(Quarters[Mathf.RoundToInt(Vector3.SignedAngle(Flat(transform.forward), Flat(layButt - transform.position), Vector3.up) / 90) & 3] + "에서 방울이 톡톡 울린다. 낚싯대로 돌아가, 세게 울리면 왼쪽 버튼으로 챕니다");
+            rang = rings;
             bool back = wander > 1.6f && from < 0.8f && !Elsewhere;
             if (pressed || Reel || back || Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
             if (Rower.Under) { layBlend = 0; lastTip = tip = PoseRod(swing); NewRig(); } // taken along into the boat, its line wound in: with the hands on the oars it would stand still, a fish at the bait with it
@@ -73,24 +90,72 @@ public partial class Angler
         layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 1.4f : Laid ? 0.3f : 0.6f)); // up: 0.15 s for the hand to reach it, 0.3 s to lift it
     }
 
+    bool rang;
+    static readonly string[] Quarters = { "앞", "오른쪽", "뒤", "왼쪽" };
+
+    string refused;
+    Vector3 triedAt = Vector3.one * 1e6f, triedWay;
+    /// Why no stick can be pushed into the bank here, null when one can.
+    string Refused(Vector3 way)
+    {
+        if ((transform.position - triedAt).sqrMagnitude < 0.01f && Vector3.Dot(way, triedWay) > 0.999f) return refused;
+        (triedAt, triedWay) = (transform.position, way);
+        var (butt, fork) = Places(way);
+        float low = GroundAt(butt), at = GroundAt(fork);
+        if (low < Sim.FloatPosition.y - 0.03f) return refused = "여기는 물속이라 낚싯대를 걸칠 수 없습니다. 물가로 한 걸음 물러서세요";
+        if (Mathf.Abs(low - at) > 0.5f) return refused = "여기는 가팔라 받침을 꽂을 수 없습니다. 더 평평한 물가에서 걸치세요";
+        var data = ground.terrainData;
+        var uv = fork - ground.transform.position;
+        int res = data.alphamapResolution;
+        var paint = data.GetAlphamaps(Mathf.Clamp((int)(uv.x / data.size.x * res), 0, res - 1), Mathf.Clamp((int)(uv.z / data.size.z * res), 0, res - 1), 1, 1); // layers: grass, forest, rock, pebble, snow, cliff
+        bool rock = paint[0, 0, 2] + paint[0, 0, 5] > 0.6f || Physics.Raycast(new Vector3(fork.x, at + 1.2f, fork.z), Vector3.down, out var hit, 1.15f, ~0, QueryTriggerInteraction.Ignore) && hit.transform != transform;
+        return refused = rock ? "여기는 바위라 받침이 들어가지 않습니다. 흙이나 자갈이 있는 물가에서 걸치세요" : null;
+    }
+
+    /// Where the hand's place on the rod and the fork come, on the ground: the butt on the bank a step before the angler, where the hand that sets it down is seen, the rest at the water's edge. Over a steep bank all of it stays beside the feet.
+    (Vector3 butt, Vector3 fork) Places(Vector3 way)
+    {
+        var feet = transform.position + Quaternion.Euler(0, 115, 0) * way * 0.35f;
+        float ahead = GroundAt(feet) - GroundAt(feet + way * 1.55f) > 0.9f ? -0.35f : 0.65f;
+        return (feet + way * ahead, feet + way * (ahead + 0.9f));
+    }
+
+    /// Laid a little across, to the right hand side and pointing out: from where the angler stands it is seen along its length, not end on.
+    Vector3 LayWay()
+    {
+        var way = Flat(Sim.FloatPosition - transform.position);
+        return Quaternion.Euler(0, -25, 0) * (way.sqrMagnitude > 0.01f ? way.normalized : Flat(transform.forward).normalized);
+    }
+
     void Lay()
     {
-        var feet = transform.position;
-        var way = Flat(Sim.FloatPosition - feet);
-        way = way.sqrMagnitude > 0.01f ? way.normalized : Flat(transform.forward).normalized;
-        // Laid a little across, to the right hand side and pointing out: from where the angler stands it is seen along its length, not end on.
-        var aside = Quaternion.Euler(0, 90, 0) * way;
-        way = Quaternion.Euler(0, -25, 0) * way;
-        feet += aside * 0.35f;
-        // The butt on the bank a step before the angler, where the hand that sets it down is seen, the rest at the water's edge. Over a steep bank all of it stays beside the feet.
-        float ahead = GroundAt(feet) - GroundAt(feet + way * 1.55f) > 0.9f ? -0.35f : 0.65f;
-        layButt = feet + way * ahead;
+        var way = LayWay();
+        (layButt, layFork) = Places(way);
         layButt.y = GroundAt(layButt) + 0.15f; // the hand's place on it: reel and butt lie on the stones
-        layFork = feet + way * (ahead + 0.9f);
         layFork.y = Mathf.Max(GroundAt(layFork), layButt.y - 0.1f) + 0.45f; // a short rest, knee high
+        own = rests ? rests.Near(transform.position, way, out _) : null;
+        if (own)
+        {
+            layFork = own.position + Vector3.up * 0.008f;
+        }
+        else if (rests && rests.Carried > 0 && Refused(way) == null)
+        {
+            layFork.y = Mathf.Min(layFork.y, GroundAt(layFork) + Rests.Tall);
+            own = rests.Plant(layFork + Vector3.down * 0.008f, Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg);
+        }
+        if (own)
+        {
+            // As a real one lies: its butt's end on the ground, the blank in the crotch, the reel hanging under it just clear of the stones.
+            rests.Used = own;
+            float behind = Made ? -rod.InverseTransformPoint(Made.tail.position).z : 0.3f;
+            var end = layFork - way * (Rests.Behind + behind);
+            layButt = layFork - way * Rests.Behind;
+            layButt.y = Mathf.Max(Mathf.Lerp(GroundAt(end) + 0.015f, layFork.y, behind / (Rests.Behind + behind)), GroundAt(layButt) + 0.1f);
+        }
         layTurn = Quaternion.LookRotation(layFork - layButt, Vector3.up);
         (laid, wander) = (true, 0);
-        Hint.Once("laid", "한 걸음 앞에 낚싯대를 걸쳐 두었다. 멀리 가지 말고, 대 끝의 방울이 세게 울리면 왼쪽 버튼으로 챕니다");
+        if (!Sim.Ledger) Hint.Once("laid float", "받침에 낚싯대를 걸쳐 두었다. 두 손이 비었습니다. 방울이 톡톡 울리면 낚싯대로 돌아오고, 찌가 쑥 잠기며 세게 울리면 왼쪽 버튼으로 챕니다");
+        else Hint.Once("laid", "한 걸음 앞에 낚싯대를 걸쳐 두었다. 멀리 가지 말고, 대 끝의 방울이 세게 울리면 왼쪽 버튼으로 챕니다");
         Did?.Invoke(TackleSound.Change, tip);
     }
     /// How much sooner a ledgered bait is found: by night the bottom feeders go round the bed, by day less comes along it.
@@ -310,8 +375,9 @@ public partial class Angler
         Save.Part("tied flies", () => Tied, list => { Tied.Clear(); if (list != null) Tied.AddRange(list); }); // before the fly on the line, which may be one of them
         Save.Part("fly", () => Pattern, p => Tie(p));
         Save.Part("nymph", () => Nymph, on => { Nymph = on; if (on) LookNymph(); });
+        Save.Part("other lures", () => others, n => { others = n; PaintLures(); });
         Save.Part("ledger", () => Ledger, on => { Ledger = on; if (Sim != null && Way == Tackle.Float && Sim.Ledger != on) NewRig(); });
-        Save.Part("pressure", () => Pressure.All, list => { Pressure.All.Clear(); if (list != null) Pressure.All.AddRange(list); }, list => list?.ConvertAll(t => { t.at = Land.At(t.at, out _); return t; }));
+        Save.Part("pressure", () => Pressure.All, list => { Pressure.All.Clear(); if (list != null) Pressure.All.AddRange(list); }, list => list?.FindAll(t => !Land.Gone(t.at)).ConvertAll(t => { t.at = Land.At(t.at, out _); return t; }));
         Save.Part("retrieves", () => Retrieve.Learnt, list => { Retrieve.Learnt.Clear(); if (list != null) Retrieve.Learnt.AddRange(list); });
         self = GetComponent<CharacterController>();
         cast = new FlyLine(eye.position + Vector3.up);
@@ -356,7 +422,7 @@ public partial class Angler
         flyKnob.localPosition = new Vector3(0.026f, -0.025f, 0);
         fly = new GameObject("Fly").transform;
         // A dry fly: a brown body, a hackle that stands on the water, and a white wing that shows it to the angler.
-        var feather = flyFeather = Paint(whiteSkin, new Color(0.33f, 0.2f, 0.1f), 0.2f);
+        var feather = flyFeather = Paint(flySkin ? flySkin : whiteSkin, new Color(0.33f, 0.2f, 0.1f), 0.2f);
         lure = new GameObject("Lure").transform;
         (spoon, minnowLure) = (new GameObject("Spoon").transform, new GameObject("Minnow").transform);
         foreach (var one in new[] { spoon, minnowLure }) one.SetParent(lure, false);
@@ -365,10 +431,15 @@ public partial class Angler
             var looks = new Dictionary<string, Material>
             {
                 ["steel"] = steel, ["lure"] = lureSkin ? lureSkin : brass, ["lip"] = lipSkin ? lipSkin : rodSkin,
-                ["feather"] = feather, ["rib"] = Paint(whiteSkin, new Color(0.1f, 0.08f, 0.05f), 0.35f), ["wing"] = wingLook = Paint(whiteSkin, new Color(0.9f, 0.9f, 0.88f), 0.25f),
+                ["feather"] = feather, ["rib"] = Paint(whiteSkin, new Color(0.1f, 0.08f, 0.05f), 0.35f), ["wing"] = wingLook = Paint(flySkin ? flySkin : whiteSkin, new Color(0.97f, 0.97f, 0.95f), 0.25f),
                 ["frame"] = Paint(rodSkin, new Color(0.17f, 0.17f, 0.18f), 0.6f, 0.8f), ["line"] = flyLineWound, ["grip"] = Paint(whiteSkin, new Color(0.32f, 0.2f, 0.11f), 0.5f),
             };
             wingLook.SetFloat("_EmissiveExposureWeight", 0);
+            looks["hair"] = Paint(flySkin ? flySkin : whiteSkin, new Color(0.92f, 0.88f, 0.8f), 0.3f);
+            foreach (var m in new[] { feather, looks["hair"] }) m.SetFloat("_TransmissionMask", 0); // only a wing is thin enough for light to pass: with it the hair went green and the body orange
+            looks["varnish"] = Paint(whiteSkin, new Color(0.015f, 0.013f, 0.012f), 0.85f);
+            looks["plate"] = Paint(whiteSkin, new Color(0.15f, 0.08f, 0.035f), 0.55f);
+            looks["amber"] = Paint(whiteSkin, new Color(0.34f, 0.22f, 0.1f), 0.45f);
             Piece("flyreel", flyReel, looks);
             Piece("flyspool", flySpool, looks);
             looks["hazel"] = Paint(whiteSkin, new Color(0.3f, 0.23f, 0.15f), 0.3f);
@@ -394,17 +465,20 @@ public partial class Angler
             // What swims is drawn opaque: through the water HDRP shows only what was drawn before the transparents, and on rodSkin's material the
             // spoon's blade, the hooks and the bead were gone under the surface, only the red bead left (Logs/tackle-edit/02-rods-lureseen).
             foreach (var k in new[] { "steel", "bead" }) looks[k] = Paint(whiteSkin, looks[k].GetColor("_BaseColor"), Mathf.Min(0.72f, looks[k].GetFloat("_Smoothness")), looks[k].GetFloat("_Metallic")); // a little dulled, as a used spoon is: the sun's highlight spreads into the flash a fish sees
-            flyLooks = new[] { Piece("fly", fly, looks), Piece("fly_small", fly, looks), Piece("fly_large", fly, looks), Piece("nymph", fly, looks) };
+            // Fly hooks are bronzed: in the bright steel of the lures' they took the blue of the sky like painted plastic.
+            var dressed = new Dictionary<string, Material>(looks) { ["steel"] = Paint(whiteSkin, new Color(0.17f, 0.12f, 0.075f), 0.55f, 1) };
+            flyLooks = new[] { Piece("fly" + Light, fly, dressed), Piece("fly_small" + Light, fly, dressed), Piece("fly_large" + Light, fly, dressed), Piece("fly_moth" + Light, fly, dressed), Piece("fly_caddis" + Light, fly, dressed), Piece("larva" + Light, fly, dressed), Piece("nymph", fly, dressed) };
             for (int i = 1; i < flyLooks.Length; i++) flyLooks[i].gameObject.SetActive(false);
             // A post of bright yarn stands up out of the dry flies, as on a parachute pattern: what an angler ties in to see his fly at all. Without
             // it the fly at 6 m was two pale strokes of 6 pixels that the words told the player to watch (notebook's first five minutes, 2026-12-25).
             postLook = Paint(whiteSkin, PostColour, 0.3f);
             postLook.SetFloat("_EmissiveExposureWeight", 0);
-            posts = new Transform[flyLooks.Length - 1];
-            for (int i = 0; i < flyLooks.Length - 1; i++)
+            posts = new Transform[Sunk];
+            for (int i = 0; i < Sunk; i++)
             {
+                if (i == LookOf(new Dressing(Hatches.Moth, 1), false) || i == LookOf(new Dressing(Hatches.Caddis, 1), false)) continue; // these have none: their own wings are seen
                 var post = Shape(PrimitiveType.Cylinder, postLook, flyLooks[i], new Vector3(0, 0.0039f, -0.0022f), new Vector3(0.0028f, 0.0033f, 0.0028f), 0);
-                post.GetComponent<MeshFilter>().sharedMesh = tuft ??= Tuft(30, 0.1f, 0.032f); // a tuft, not a column: grown far out, a cylinder was a small brick at 9 m
+                post.GetComponent<MeshFilter>().sharedMesh = tuft ??= Tuft(54, 0.25f, 0.02f); // a tuft, not a column: grown far out, a cylinder was a small brick at 9 m
                 post.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 posts[i] = post.transform;
             }
@@ -419,6 +493,7 @@ public partial class Angler
                 return new[] { copy };
             }
             (glints, flanks) = (Own("spoon", spoon), Own("minnow", minnowLure));
+            PaintLures(); // a journey taken up may have set them before
             // White hair tied round the tail hook, as on many a real lure: the fish strike at it, and through brown water it is what the angler sees.
             // Without it the brass in the guide's circle could not be told from the stones (notebook's reader, 2026-12-28).
             hairLook = Paint(whiteSkin, HairColour, 0.25f);
@@ -483,6 +558,8 @@ public partial class Angler
         {
             models = rods.Select(r => { var m = Instantiate(r, rod); m.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity); m.gameObject.SetActive(false); return m; }).ToArray();
             foreach (var m in models) Bounce.On(m); // lit as the hand that holds them
+            Gear.Changed += ShowGear;
+            ShowGear();
         }
         if (Nymph) LookNymph(); else Tie(Pattern); // a journey taken up tied it above, before there was a fly to look at
         Dress();
@@ -811,29 +888,33 @@ public partial class Angler
     /// How the fly on the line is dressed.
     public Dressing Dressed => Pattern < Hatches.Patterns.Length ? Hatches.Patterns[Pattern] : new Dressing(Tied[Pattern - 3].x, Tied[Pattern - 3].y);
     /// Its name, for hints and the notebook.
-    public string FlyName => Nymph ? "님프" : Pattern < Hatches.Flies.Length ? Hatches.Flies[Pattern] : Hatches.Name(Dressed);
+    public string FlyName => Nymph && !Larva ? "님프" : Pattern < Hatches.Flies.Length ? Hatches.Flies[Pattern] : Hatches.Name(Dressed);
     /// The nymph's look on the line, and the tuft of yarn above it.
     void LookNymph()
     {
         if (!flyFeather) return;
-        flyFeather.SetColor("_BaseColor", new Color(0.3f, 0.25f, 0.13f)); // hare's ear
-        fly.localScale = Vector3.one;
-        if (flyLooks != null) for (int i = 0; i < flyLooks.Length; i++) flyLooks[i].gameObject.SetActive(i == flyLooks.Length - 1);
+        flyFeather.SetColor("_BaseColor", Larva ? Shade(Hatches.Larva) : new Color(0.3f, 0.25f, 0.13f)); // hare's ear
+        fly.localScale = Vector3.one * (Larva ? Dressed.size : 1);
+        if (flyLooks != null) for (int i = 0; i < flyLooks.Length; i++) flyLooks[i].gameObject.SetActive(i == (Larva ? Sunk : Sunk + 1));
     }
     Transform indicator;
 
     /// The box's fourth fly: a nymph under a tuft of yarn, fished deep in the stream by day. The other flies are kept as they were.
     public bool Nymph { get; private set; }
+    /// The caddis larva tied at camp: one of the tied flies, but fished as the nymph is.
+    bool Larva => Nymph && Pattern >= 3 && Dressed.shade == Hatches.Larva;
     /// The nymph's place on the wheel: after the box's three dry flies, before those tied at camp.
-    int Slot => Nymph ? 3 : Pattern < 3 ? Pattern : Pattern + 1;
+    int Slot => Nymph && !Larva ? 3 : Pattern < 3 ? Pattern : Pattern + 1;
     /// How much sooner a nymph is found: by day in the stream, where the fish keep low, more than a dry fly; elsewhere less.
     /// In the stream 0.8 of what it was before the fish could reach a nymph riding the bed (Chase.Beside), when nearly half as many again were taken of those that came (Newcomer, 2026-12-23).
     float Nymphing => InStream || Brook.InPool(cast.Fly) ? (Save.Clock() % 24 is > 8.5 and < 17 ? 1.35f : 0.88f) : 0.8f;
     /// The look of the fly on the line, for the tying at camp to copy.
     public Transform FlyLook => fly;
-    Transform[] flyLooks; // the box's dry fly, and the small and large ones tied at camp (Tools/make_tackle.py)
+    Transform[] flyLooks; // the box's dry fly, the midge, the mayfly, the moth and the caddis tied at camp, then those that sink: the caddis larva and the box's nymph (Tools/make_tackle.py)
+    const int Sunk = 5; // the first of these
+    const string Light = "_far"; // a quarter of the barbs, for the rod and the water; in the hand the whole of it (FlyCopy)
     /// Which of the looks a dressing wears: the box's flies their own, a tied one by its size.
-    static int LookOf(Dressing d, bool boxed) => boxed ? 0 : d.size < 0.85f ? 1 : d.size > 1.15f ? 2 : 0;
+    static int LookOf(Dressing d, bool boxed) => boxed ? 0 : d.shade == Hatches.Larva ? Sunk : d.shade == Hatches.Moth ? 3 : d.shade == Hatches.Caddis ? 4 : d.size < 0.85f ? 1 : d.size > 1.15f ? 2 : 0;
 
     /// A fly as dressed, for the vice and the pouch: a copy of the one on the line with its own paint, its size and look.
     public Transform FlyCopy(Dressing d, Transform parent)
@@ -847,16 +928,25 @@ public partial class Angler
             feathers[d.shade] = paint = new Material(flyFeather);
             paint.SetColor("_BaseColor", Shade(d.shade));
         }
-        foreach (var r in copy.GetComponentsInChildren<Renderer>(true)) r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m => m == flyFeather ? paint : m);
-        if (flyLooks != null) for (int i = 0; i < flyLooks.Length; i++) copy.GetChild(i).gameObject.SetActive(i == LookOf(d, false));
+        // White enough to be found on the water, before the eyes the wing was a cut of paper: there a duller feather, whose fibres are seen.
+        if (!wingNear && wingLook) { wingNear = new Material(wingLook); wingNear.SetColor("_BaseColor", new Color(0.84f, 0.83f, 0.81f)); wingNear.SetColor("_EmissiveColor", Color.black); }
+        foreach (var r in copy.GetComponentsInChildren<Renderer>(true)) r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m => m == flyFeather ? paint : m == wingLook ? wingNear : m);
+        if (flyLooks != null) for (int i = 0; i < flyLooks.Length; i++) 
+            {
+                var one = copy.GetChild(i);
+                one.gameObject.SetActive(i == LookOf(d, false));
+                foreach (Transform post in one) post.gameObject.SetActive(false); // the bright post is an aid for the eye on the water: in the hand it glowed beside the head
+                if (one.gameObject.activeSelf && tackle.transform.Find(one.name.Split('(')[0].Replace(Light, "")) is { } whole) one.GetComponent<MeshFilter>().sharedMesh = whole.GetComponent<MeshFilter>().sharedMesh;
+            }
         copy.localScale = Vector3.one * d.size;
         return copy;
     }
+    Material wingNear;
     public Material FlyFeather => flyFeather;
     /// A new fly from the camp's vice: kept with the others and tied on.
     public void Keep(Dressing d) { Tied.Add(new Vector2(d.shade, d.size)); Tie(3 + Tied.Count - 1); }
     /// The feather's colour for a shade, the box's three exactly as before.
-    public static Color Shade(float shade) => shade <= 0.35f ? Color.Lerp(new Color(0.06f, 0.06f, 0.07f), new Color(0.33f, 0.2f, 0.1f), shade / 0.35f) : Color.Lerp(new Color(0.33f, 0.2f, 0.1f), new Color(0.86f, 0.82f, 0.62f), (shade - 0.35f) / 0.65f);
+    public static Color Shade(float shade) => shade == Hatches.Larva ? new(0.4f, 0.37f, 0.29f) : shade == Hatches.Caddis ? new(0.25f, 0.16f, 0.09f) : shade == Hatches.Moth ? new(0.78f, 0.76f, 0.71f) : shade == Hatches.Hopper ? new(0.5f, 0.4f, 0.13f) : shade <= 0.35f ? Color.Lerp(new Color(0.06f, 0.06f, 0.07f), new Color(0.33f, 0.2f, 0.1f), shade / 0.35f) : Color.Lerp(new Color(0.33f, 0.2f, 0.1f), new Color(0.86f, 0.82f, 0.62f), (shade - 0.35f) / 0.65f);
     Material flyFeather;
     readonly System.Collections.Generic.Dictionary<float, Material> feathers = new();
     Pouch pouch;
@@ -873,7 +963,7 @@ public partial class Angler
     {
         int all = Hatches.Flies.Length + Tied.Count;
         Pattern = (pattern % all + all) % all;
-        Nymph = false; // a fly tied on takes the nymph's place
+        Nymph = Pattern >= 3 && Dressed.shade == Hatches.Larva; // else a fly tied on takes the nymph's place
         if (!flyFeather) return;
         flyFeather.SetColor("_BaseColor", Pattern switch { 1 => new Color(0.06f, 0.06f, 0.07f), 2 => new Color(0.86f, 0.82f, 0.62f), 0 => new Color(0.33f, 0.2f, 0.1f), _ => Shade(Dressed.shade) });
         fly.localScale = Vector3.one * (Pattern switch { 1 => 0.7f, 2 => 1.3f, 0 => 1, _ => Dressed.size });
@@ -914,11 +1004,89 @@ public partial class Angler
         if (cast.Out > FlyLine.Least + 0.8f) { Mend(); return; } // cast out, the same wheel mends the line, also while the fly rides on a stone or skips; hanging at the feet it still changes the fly
         int all = 4 + Tied.Count, to = ((Slot + (wheel > 0 ? 1 : -1)) % all + all) % all;
         (fitting, fitted) = (FitSwap, 1);
-        Nymph = to == 3;
-        if (!Nymph) Tie(to < 3 ? to : to - 1);
-        else { LookNymph(); Hint.Once("nymph rig", "님프는 물벌레를 닮아 가라앉는 파리입니다. 물에 뜬 털뭉치가 멈칫하면 물고기가 문 것입니다"); }
+        if (to != 3) Tie(to < 3 ? to : to - 1);
+        else { if (Larva) Pattern = 0; Nymph = true; LookNymph(); Hint.Once("nymph rig", "님프는 물벌레를 닮아 가라앉는 파리입니다. 물에 뜬 털뭉치가 멈칫하면 물고기가 문 것입니다"); }
         Did?.Invoke(TackleSound.Change, tip);
         Say(FlyName + "를 달았다");
+    }
+
+    /// The float, and the spool of the rod in the hand, for the work at the camp (Making).
+    public Transform FloatLook => bobber;
+    public Transform SpoolLook => Made ? Made.spool : flySpool;
+    /// A float cut from a quill is slimmer and longer than the bought one.
+    public static readonly Vector3 Quill = new(0.6f, 1.25f, 0.6f);
+    static Vector3 FloatShape => Gear.Level(Gear.Thing.Float) > 0 ? Quill : Vector3.one;
+    readonly Dictionary<Material, Material> polished = new();
+
+    /// What was done to the gear is seen on it: the line greased to a dull amber, the reels bright with oil.
+    void ShowGear()
+    {
+        if (!this) { Gear.Changed -= ShowGear; return; } // of a world left behind
+        lineSkin.SetColor("_BaseColor", Color.Lerp(lineBare ??= lineSkin.GetColor("_BaseColor"), new Color(0.72f, 0.56f, 0.26f), 0.35f * Gear.Level(Gear.Thing.Line)));
+        int oiled = Gear.Level(Gear.Thing.Reel), greased = Gear.Level(Gear.Thing.Line);
+        for (int i = 0; i < 2; i++) if (greased > 0 && !spooledLine[i] && models[i].spool.TryGetComponent<MeshFilter>(out var drawn)) { spooledLine[i] = Apart(drawn); polished[spooledLine[i]] = spooledLine[i]; }
+        foreach (var r in models.SelectMany(m => m.GetComponentsInChildren<Renderer>(true)))
+            r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m =>
+            {
+                if (!m || !m.name.StartsWith("reel_")) return m;
+                if (!polished.ContainsValue(m)) { if (!polished.TryGetValue(m, out var own)) polished[m] = own = new Material(m); m = own; }
+                bool line = System.Array.IndexOf(spooledLine, m) >= 0;
+                m.SetFloat("_SmoothnessRemapMin", line ? 0.35f * greased : 0.12f * oiled);
+                // Old grease and dust take the shine off the reel until it is wiped and oiled.
+                if (!line) m.SetFloat("_SmoothnessRemapMax", 0.68f + 0.16f * oiled);
+                m.SetColor("_BaseColor", line ? Color.Lerp(Color.white, new Color(0.8f, 0.52f, 0.2f), 0.5f * greased) : Color.Lerp(new Color(0.66f, 0.66f, 0.66f), Color.white, 0.5f * oiled));
+                return m;
+            });
+    }
+    Color? lineBare;
+    readonly Material[] spooledLine = new Material[2]; // the line on the spools of the float and the spinning rod, once it is greased
+
+    /// The line on a spool as a part of its own: what lies round the axle between the skirt and the lip (Tools/make_rods.py, `turns`).
+    static Material Apart(MeshFilter spool)
+    {
+        var mesh = Instantiate(spool.sharedMesh);
+        var at = mesh.vertices;
+        bool On(int i) => at[i].z is > 0.0002f and < 0.0174f && new Vector2(at[i].x, at[i].y).magnitude is > 0.0145f and < 0.0216f;
+        List<int> rest = new(), line = new();
+        var all = mesh.GetTriangles(0);
+        for (int i = 0; i < all.Length; i += 3) (On(all[i]) && On(all[i + 1]) && On(all[i + 2]) ? line : rest).AddRange(new[] { all[i], all[i + 1], all[i + 2] });
+        mesh.subMeshCount = 2;
+        mesh.SetTriangles(rest, 0);
+        mesh.SetTriangles(line, 1);
+        spool.sharedMesh = mesh;
+        var r = spool.GetComponent<Renderer>();
+        var skin = new Material(r.sharedMaterial);
+        r.sharedMaterials = new[] { r.sharedMaterial, skin };
+        return skin;
+    }
+
+    int others; // bit 0: the spoon on the line is the blackened one; bit 1: the minnow the silvered one
+    bool Other => (others & (Wooden ? 2 : 1)) != 0;
+
+    /// With the lure at the hand, the wheel changes between it and the same one in its other colours, once a catch has shown them (Openings).
+    void ChooseLure()
+    {
+        if (Way != Tackle.Lure || !Idle || Bare || thrown || !Openings.Open(Wooden ? Openings.Silver : Openings.Dark, Catches)) return;
+        if (!pouch) pouch = GetComponent<Pouch>();
+        if (pouch && pouch.Open) return;
+        if (idle > 1) Hint.Once(Wooden ? "silver lure" : "dark lure", Wooden ? "휠로 은빛 잔고기 빛깔의 루어로 바꿔 달 수 있습니다" : "휠로 그을린 검은 스푼으로 바꿔 달 수 있습니다. 밤에 좋습니다");
+        float wheel = Controls.Step;
+        if (wheel == 0) return;
+        bool gliding = Time.time < rigTurned + 0.5f; // as in ChooseRig
+        rigTurned = Time.time;
+        if (gliding) return;
+        others ^= Wooden ? 2 : 1;
+        (fitting, fitted) = (FitSwap, 1);
+        PaintLures();
+        Did?.Invoke(TackleSound.Change, tip);
+        Say((Wooden ? Other ? "은빛 나무 루어" : "나무 루어" : Other ? "검은 스푼" : "놋쇠 스푼") + (Wooden ? "를" : "을") + " 달았다");
+    }
+
+    /// Soot over the brass; silver over the painted flanks, the dark back stays.
+    void PaintLures()
+    {
+        foreach (var m in glints) m.SetColor("_BaseColor", (others & 1) != 0 ? new Color(0.09f, 0.09f, 0.095f) : Color.white);
+        foreach (var m in flanks) m.SetColor("_BaseColor", (others & 2) != 0 ? new Color(1.1f, 1.25f, 1.9f) : Color.white);
     }
 
     float mended, rolling; // 1 to 0 while the mended line is seen on its way over
@@ -980,7 +1148,7 @@ public partial class Angler
         // The first time each way of working it is kept up for a while, it is named: the four ways are learnt by doing them, not from a list.
         (styleHeld, lastStyle) = (style == lastStyle ? styleHeld + dt : 0, style);
         if (style != Style.None && splashed && !jigging && styleHeld > 1.5f && !Hint.Teaching && Hint.First("style " + (int)style)) Hint.Say("지금 이렇게 감고 있습니다: " + Retrieve.Names[(int)style]);
-        if (chase != null && !jigging && comer != null) chase.Liking = Retrieve.Liking(comer.name, Cold, style) * Retrieve.LureLiking(comer.name, Wooden, Save.Clock(), Weather.Now.Cloud);
+        if (chase != null && !jigging && comer != null) chase.Liking = Retrieve.Liking(comer.name, Cold, style) * Retrieve.LureLiking(comer.name, Wooden, Save.Clock(), Weather.Now.Cloud, Other);
         // The spoon reaching the bed after the count: the line goes slack, the tip springs back, a tick through the hands.
         if (!Wooden && splashed && !bedded && at.y <= Mathf.Max(Sim.Floor, under) + 0.03f)
         {
@@ -997,6 +1165,7 @@ public partial class Angler
     void TackleTick(float dt, bool pressed)
     {
         ChooseFly();
+        ChooseLure();
         float pace = (transform.position - lastStood).magnitude / dt;
         lastStood = transform.position;
         if (Sim.Fish != FishState.None || over != 0 || Kneeling) return;
@@ -1382,15 +1551,16 @@ public partial class Angler
         // Taken, the dry fly is sucked under with the fish's mouth: gone from the top, as one sees it go (drawn on at its large size it sat on the ring).
         fly.SetPositionAndRotation(taken ? chase.At + (Nymph ? Vector3.zero : Vector3.down * 0.08f) : cast.Fly + Vector3.up * 0.003f, Quaternion.Slerp(fly.rotation, rest, 14 * dt));
         // Up to ten times its size far out: at 14 m and seven times the dry fly was a dark speck that took looking for (Logs/tackle-edit/01-rods-baitseye).
-        fly.localScale = Vector3.one * (taken && !Nymph ? 1 : Mathf.Clamp(far / 1.4f, 1, 10));
-        // On the water the post is never under some 12 by 15 pixels, larger than life far out as the rule allows: at 8.7 m by dusk it was a speck
+        fly.localScale = Vector3.one * (taken && !Nymph ? 1 : Dressed.shade >= Hatches.Moth ? Mathf.Clamp(far / 0.95f, 1, 15) : Mathf.Clamp(far / 1.4f, 1, 10)); // moth and caddis have no bright post: the wing has to be found alone
+        // On the water the post is never under some 10 by 12 pixels, larger than life far out as the rule allows: at 8.7 m by dusk it was a speck
         // of four that could not be found in two seconds (notebook, 2026-12-25). Grown from its foot, which stays in the fly.
         if (posts != null)
             foreach (var post in posts)
             {
+                if (!post) continue;
                 float s = post.parent.lossyScale.x, on = cast.Wet && !cast.Casting && !taken && Sim.Fish == FishState.None && cast.Out > FlyLine.Least + 0.8f ? 1 : 0; // true size in a fish's mouth (whole3-fly-05-eye: a salmon brick at the release); // not hanging from the tip into the shallows at the feet, where it stood as a small orange hand
                 // By night a third larger still: at 14 m under the full moon it was a small orange speck, found only just (shore, NightCheck.FullFly).
-                float dark = Mathf.Lerp(1.35f, 1, day), wide = Mathf.Max(1, on * 12 * dark * pixel * far / (0.0028f * s)), tall = Mathf.Max(1, on * 15 * dark * pixel * far / (0.0066f * s));
+                float dark = Mathf.Lerp(1.35f, 1, day), wide = Mathf.Max(1, on * 10 * dark * pixel * far / (0.0028f * s)), tall = Mathf.Max(1, on * 12 * dark * pixel * far / (0.0066f * s));
                 post.localScale = new Vector3(0.0028f * wide, 0.0033f * tall, 0.0028f * wide);
                 post.localPosition = new Vector3(0, 0.0006f + 0.0033f * tall, -0.0022f); // on the shank, between wing and hackle: at the eye of the hook it hung in the air
             }
@@ -1673,7 +1843,7 @@ public partial class Angler
     }
     Material wingLook; // the dry fly's pale wing, which gives back the sky's light by day (Glow)
     Material postLook; // the dry fly's post of bright yarn, standing up out of the film (Glow)
-    static readonly Color PostColour = new(1, 0.62f, 0.42f); // hi-vis salmon, as real parachute posts are: white is lost in the glare of the water
+    static readonly Color PostColour = new(0.96f, 0.64f, 0.47f); // hi-vis salmon, as real parachute posts are: white is lost in the glare of the water
     Transform[] posts; // the posts of the dry flies, kept from going under a few pixels far out (ShowFly)
     static Mesh tuft, hairTuft; // the fly's yarn, open; the lure's hair, close
 

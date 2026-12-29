@@ -66,7 +66,7 @@ public class Holding : Creature
     protected override void Begin()
     {
         angler = w.walker.GetComponent<Angler>();
-        Save.Part("fishMemory", () => Memory.All, list => Memory.All = list ?? new(), list => list?.ConvertAll(f => { f.at = Land.At(f.at, out _); return f; }));
+        Save.Part("fishMemory", () => Memory.All, list => Memory.All = list ?? new(), list => list?.FindAll(f => !Land.Gone(f.at)).ConvertAll(f => { f.at = Land.At(f.at, out _); return f; }));
         foreach (var n in Brook.Down) if (n.deep > 0.5f && n.half > 1.5f && n.speed < 1.2f && (pools.Count == 0 || n.s - pools[^1].s > 6)) pools.Add(n);
     }
 
@@ -265,6 +265,12 @@ public class Holding : Creature
         return g.home;
     }
 
+    const float Strays = 0.95f; // metres a brook fish goes from its lie by itself
+    /// `p`, or the lie itself where that is too shallow to swim.
+    Vector3 Wet(Group g, Vector3 lie, Vector3 p) => g.level - Floor(g, p) > 0.25f ? p : lie;
+    /// Where it stands for bait, line and lure: how far it slides about its lie is for the eye alone and changes nothing about when it bites.
+    Vector3 Stands(Group g, One f) => g.habit == Habit.Current && f.doing == Doing.Idle && Edge(g) is var lie && Flat(f.at, lie) < Strays ? lie : f.at;
+
     Vector3 Station(Group g, One f, bool first)
     {
         if (g.habit is Habit.Still or Habit.Current) return g.home;
@@ -341,9 +347,9 @@ public class Holding : Creature
                         var t = f.body.transform;
                         if (w.Now > f.shadeNext) (f.shadeNext, f.lit) = (w.Now + 4, strong > 0 ? Sunlit(f.at, sun) : 0);
                         lies[n] = t.position - t.forward * (f.body.Length / 2);
-                        lies[n].w = f.body.Length / 2;
+                        lies[n].w = f.body.Length / 2 * 1.3f; // a little larger than life, as under the fly
                         ways[n] = t.forward;
-                        ways[n].w = strong * f.lit;
+                        ways[n].w = 1.3f * strong * f.lit;
                         sides[n] = t.right * Mathf.Sign(f.leans);
                         // The mirrors stand right for the eye for a fifth of a second of the roll; far off, where that is missed, for nearly half a second.
                         float off = w.eye ? Mathf.SmoothStep(0.15f, 0.3f, Mathf.InverseLerp(4, 8, Vector3.Distance(w.eye.transform.position, t.position))) : 0.15f;
@@ -501,19 +507,21 @@ public class Holding : Creature
             case Habit.Current:
                 // In brown water after rain a trout leaves the heavy flow of the middle and lies in the slack at the edge.
                 var lie = g.habit == Habit.Current ? Edge(g) : g.home;
-                if (Flat(f.at, lie) > 0.5f) { Swim(g, f, lie, 0.5f, dt, false); break; }
+                if (Flat(f.at, lie) > Strays) { Swim(g, f, lie, 0.5f, dt, false); break; }
                 // A trout is never quite at rest in the current; a mandarin moves nothing but its fins.
                 float sway = g.habit == Habit.Current ? 0.16f : 0.015f;
                 var p = lie + new Vector3(Wave(f.seed, w.Now * 0.3f), Wave(f.seed + 5, w.Now * 0.2f) * 0.3f, Wave(f.seed + 7, w.Now * 0.3f)) * sway;
+                // It slides aside over its place and back, a body's length and more within two seconds: that movement is what betrays it from the bank, a smudge of thirty pixels does not.
+                var across = Vector3.Cross(Vector3.up, g.face).normalized;
+                if (g.habit == Habit.Current) p = Wet(g, lie, p + across * (0.6f * Wave(f.seed + 9, w.Now * 0.5f)));
                 // A trout in the current takes what the water brings it: a quick move aside or up, the flank flashing as it turns, and back to its lie.
                 if (g.habit == Habit.Current)
                 {
-                    if (f.taking > 0) { f.taking -= dt; p = lie + f.take; }
+                    if (f.taking > 0) { f.taking -= dt; p = Wet(g, lie, lie + f.take); }
                     else if ((f.feed -= dt * Eager(g) * (Hatching ? 1.6f : 1)) <= 0 && f.alarm < Wary.Uneasy)
                     {
-                        var side = Vector3.Cross(Vector3.up, g.face).normalized;
                         (f.feed, f.taking, f.roll) = (Random.Range(3f, 8f), 0.45f, 1);
-                        f.take = side * Random.Range(-0.45f, 0.45f) + Vector3.up * Random.Range(0.05f, 0.2f) + g.face * Random.Range(0.1f, 0.35f);
+                        f.take = across * (Random.Range(0.35f, 0.7f) * (Random.value < 0.5f ? -1 : 1)) + Vector3.up * Random.Range(0.05f, 0.2f) + g.face * Random.Range(0.1f, 0.35f);
                         // With the sun off the water trout feed at the top, and under the glitter of quick water nothing else of them is to be seen: the ring shows where.
                         bool dusk = w.Sunward.y < 0.25f;
                         if (dusk) f.take.y = 0.9f;
@@ -527,9 +535,12 @@ public class Holding : Creature
                         if (f.Seen && Flat(f.at, w.Feet) < 14) Hint.Lore("nymphing", "물속에서 번쩍이는 물고기는 흘러오는 먹이를 받아먹고 있다. 그보다 상류 쪽으로 던져, 눈앞을 지나가게 해 보세요");
                     }
                 }
-                f.at = Vector3.MoveTowards(f.at, p, (f.taking > 0 ? 1.6f : 0.25f) * dt);
+                if (g.habit == Habit.Current && f.roll == 0 && Random.value < dt / 9) f.roll = 1; // now and then it turns on its side over the stones, and the flank flashes
+                var was = f.at;
+                f.at = Vector3.MoveTowards(f.at, p, (f.taking > 0 ? 1.6f : g.habit == Habit.Current ? 0.4f : 0.25f) * dt);
+                float slides = g.habit == Habit.Current && dt > 0 ? Vector3.Dot(f.at - was, across) / dt : 0;
                 // Taking, its nose goes to what it takes, up or aside; then back to facing the current.
-                Pose(g, f, f.at, g.habit == Habit.Current && f.taking > 0 ? (g.face + f.take * 2.5f).normalized : g.face, dt);
+                Pose(g, f, f.at, g.habit == Habit.Current && f.taking > 0 ? (g.face + f.take * 2.5f).normalized : (g.face + across * slides).normalized, dt);
                 break;
             case Habit.Nose:
                 if (Flat(f.at, f.goal) > 0.12f) { Swim(g, f, f.goal, 0.16f, dt); break; }
@@ -662,7 +673,7 @@ public class Holding : Creature
         // A flank turned to the light shows for a moment through any glare: rushing into the lamplight, turning hard as a follower or a feeder does, or rolling as it flees.
         // In the brook the water itself draws that flank (Shown). No brighter than its paint: half as bright again, a crucian in the sun was white paper without scales.
         float side = g.habit == Habit.Current ? 0 : Mathf.Abs(f.leans) / 55, flash = Mathf.Max(f.dashing ? 1.3f * w.LampLit(new Vector3(at.x, g.level, at.z)) : 0, f.body.Flash, side);
-        f.body.Veil(f.sight.Hidden(w, at, g.level, (g.habit == Habit.Current ? 0.35f : 0) + (Shallows.Shaded(at) ? -1 : 0), dt, flash), Coloured(g), g.level - w.GroundAt(at));
+        f.body.Veil(f.sight.Hidden(w, at, g.level, (g.habit == Habit.Current ? 0.35f : 0) + (Shallows.Shaded(at) ? -1 : 0), dt, flash), Coloured(g), g.level - w.GroundAt(at), g.habit == Habit.Current ? Mathf.Lerp(-0.6f, Mathf.Lerp(-0.66f, -0.8f, Mathf.InverseLerp(0.15f, 0.4f, g.level - at.y)), w.Sunward.y * 5) : 0); // from the bank a trout is its dark back: in the paint of its flank it was as light as the bed of the deep bend and not to be found
     }
 
     // ---------------------------------------------------------------- fright
@@ -754,7 +765,7 @@ public class Holding : Creature
         foreach (var g in groups)
             foreach (var f in g.fish)
             {
-                float away = Vector3.Distance(f.at, bait);
+                float away = Vector3.Distance(Stands(g, f), bait);
                 if (f.doing != Doing.Idle || w.Now < f.turned || f.alarm > Wary.Uneasy || away > near) continue;
                 (near, keen) = (away, f);
             }
@@ -768,7 +779,7 @@ public class Holding : Creature
         for (int i = groups.Count - 1; i >= 0; i--)
             foreach (var f in groups[i].fish)
                 for (int k = 0; f.doing == Doing.Idle && angler.LineAt(k, out var p); k += 2)
-                    f.alarm = Mathf.Max(f.alarm, Wary.Line(Flat(p, f.at), Mathf.Max(0.2f, groups[i].who.shy)));
+                    f.alarm = Mathf.Max(f.alarm, Wary.Line(Flat(p, Stands(groups[i], f)), Mathf.Max(0.2f, groups[i].who.shy)));
         var shown = angler.Worked;
         drawn = shown != null ? drawn + dt : 0;
         if (hooked != null || shown is not { } at || drawn < 0.6f) return; // just come down, it still moves
@@ -776,13 +787,13 @@ public class Holding : Creature
             foreach (var f in g.fish)
             {
                 if (f.doing != Doing.Idle) continue;
-                float away = Vector3.Distance(at, f.at);
+                float away = Vector3.Distance(at, Stands(g, f));
                 var does = angler.Way == Tackle.Lure ? Wary.ToLure(g.habit, Taste(g), away) : Lured.Follows;
                 if (does == Lured.Flees) { f.alarm = Mathf.Clamp01(f.alarm + 1.5f * dt); continue; }
                 if (does == Lured.Ignores || f.alarm > Wary.Uneasy) continue;
                 if (angler.Way == Tackle.Fly)
                 {
-                    if (w.Now < f.turned || !(g.habit == Habit.Current ? Wary.InLane(at - f.at, g.face) : Flat(at, f.at) < 2.5f)) continue;
+                    if (w.Now < f.turned || !(g.habit == Habit.Current ? Wary.InLane(at - Stands(g, f), g.face) : Flat(at, f.at) < 2.5f)) continue;
                     // One that is dragged across is no insect.
                     if (angler.Dragging > 0.35f) { f.turned = w.Now + Random.Range(6f, 12f); f.alarm += 0.15f; continue; }
                 }

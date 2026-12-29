@@ -47,7 +47,7 @@ public static class TarnBuilder
     public static void Add(GameObject player, Terrain terrain)
     {
         PlacesBuilder.Walkable(terrain);
-        if (without) return;
+        if (without || Land.Small) return;
         ground = terrain;
         rng = new System.Random(41);
         var steps = Steps();

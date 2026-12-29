@@ -419,11 +419,12 @@ public static partial class TackleCheck
         Pair("lifttip", 0.1f, () =>
         {
             Step();
+            cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); // Walker does this in play: the eyes go after the fish lifted out
             if (++frame % 3 != 0) return;
             var p = beam.Points; int n = RodBeam.Nodes;
             var lip = Of<Vector3>(angler, "lipAt");
             // The tip's last piece against the line to the lip and against the blank at the grip: past the line, it curls back.
-            log.Append($"\n  {frame / 60f:0.00} s: hanging {Of<float>(angler, "hanging"):0.00}, lift {Of<float>(angler, "lift"):0.00}, last piece {Vector3.Angle(p[n - 1] - p[n - 2], lip - p[n - 1]):0} deg off the line to the lip, {Vector3.Angle(p[n - 1] - p[n - 2], p[2] - p[1]):0} deg off the butt, lip {100 * (lip - p[n - 1]).magnitude:0} cm from the tip ({100 * (lip.y - p[n - 1].y):0} cm up), the rod {Vector3.Angle(angler.Rod.forward, Vector3.ProjectOnPlane(angler.Rod.forward, Vector3.up)):0} deg up, turn per piece");
+            log.Append($"\n  {frame / 60f:0.00} s: hanging {Of<float>(angler, "hanging"):0.00}, lift {Of<float>(angler, "lift"):0.00}, last piece {Vector3.Angle(p[n - 1] - p[n - 2], lip - p[n - 1]):0} deg off the line to the lip, {Vector3.Angle(p[n - 1] - p[n - 2], p[2] - p[1]):0} deg off the butt, lip {100 * (lip - p[n - 1]).magnitude:0} cm from the tip ({100 * (lip.y - p[n - 1].y):0} cm up), the rod {Vector3.Angle(angler.Rod.forward, Vector3.ProjectOnPlane(angler.Rod.forward, Vector3.up)):0} deg up, fish at {(Vector2)cam.WorldToViewportPoint(angler.Caught.transform.position)} of the view {Vector3.Distance(angler.Caught.transform.position, cam.transform.position):0.00} m off, eye pitch {player.GetComponent<Walker>().Pitch:0}, turn per piece");
             for (int k = n - 8; k < n - 1; k++) log.Append($" {Vector3.Angle(p[k] - p[k - 1], p[k + 1] - p[k]):0}");
         }, sideAt, lookAt);
         Debug.Log($"RODS lift tip:{log}");
@@ -793,7 +794,7 @@ public static partial class TackleCheck
             for (int col = 0; col < 6; col++)
             {
                 Angler.PoseB = false;
-                float far = new[] { 5f, 10, 16 }[col % 3];
+                float far = 10, deg = new[] { 6f, 12, 16, 19, 22, 28 }[col];
                 UnityEngine.Random.InitState(1);
                 var at = shore + new Vector3(1.5f, 0, 0);
                 Stand(at, at + new Vector3(-12, -0.1f, 0));
@@ -801,10 +802,10 @@ public static partial class TackleCheck
                 for (int i = 0; i < 150; i++) Step();
                 typeof(Angler).GetMethod("Be", Inside).Invoke(angler, new object[] { Species.Of("잉어"), 1.2f });
                 foreach (var f in new[] { "thrown", "splashed", "deep" }) typeof(Angler).GetField(f, Inside).SetValue(angler, true);
-                var fishAt = player.transform.position + new Vector3(-far, 0, far * 0.105f); fishAt.y = Of<float>(angler, "waterAt") - 0.5f;
+                var fishAt = player.transform.position + new Vector3(-far, 0, far * Mathf.Tan(deg * Mathf.Deg2Rad)); fishAt.y = Of<float>(angler, "waterAt") - 0.5f;
                 angler.Sim.Hook(fishAt, 1.2f, 26);
                 typeof(FishingSim).GetField("running", Inside).SetValue(angler.Sim, false); typeof(FishingSim).GetField("timer", Inside).SetValue(angler.Sim, 99f);
-                for (int i = 0; i < (col >= 3 ? 30 : 60); i++) Step();
+                for (int i = 0; i < 120; i++) Step();
                 angler.Reel = true;
                 for (int i = 0; i < 30; i++) Step();
                 cam.targetTexture = small; cam.fieldOfView = 60;
@@ -818,7 +819,7 @@ public static partial class TackleCheck
                 float az = Vector3.SignedAngle(Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up), Vector3.ProjectOnPlane(toFish, Vector3.up), Vector3.up);
                 var left = Of<Arm[]>(hands, "arms")[0].GetComponentsInChildren<Transform>(true).First(t => t.name == "hand");
                 var tipOn = cam.WorldToViewportPoint(q[n - 1]);
-                log.Append($"\n  {ways[row]} {(col >= 3 ? "1.0 s" : "1.5 s")} {far} m: fish {az:0} deg, {angler.Sim.Tension:0.0} N, bend {Vector3.Angle(q[mid] - q[1], q[n - 1] - q[mid]):0} deg, seen {Vector2.Angle(S(q[mid]) - S(q[1]), S(q[n - 1]) - S(q[mid])):0} deg, tip at {tipOn.x:0.00},{tipOn.y:0.00}, left hand {100 * Vector3.Distance(left.position, cam.transform.position):0} cm from the eye, lean {Of<float>(angler, "leanSide"):0.00}, last {Of<float>(angler, "lastSide"):0}, across {Of<float>(angler, "acrossTo"):0}, struck side {Of<float>(angler, "strikeSide"):0}");
+                log.Append($"\n  {ways[row]} set {deg} deg right, 2.5 s: fish {az:0} deg, {angler.Sim.Tension:0.0} N, bend {Vector3.Angle(q[mid] - q[1], q[n - 1] - q[mid]):0} deg, seen {Vector2.Angle(S(q[mid]) - S(q[1]), S(q[n - 1]) - S(q[mid])):0} deg, tip at {tipOn.x:0.00},{tipOn.y:0.00}, left hand {100 * Vector3.Distance(left.position, cam.transform.position):0} cm from the eye, lean {Of<float>(angler, "leanSide"):0.00}, last {Of<float>(angler, "lastSide"):0}, across {Of<float>(angler, "acrossTo"):0}, struck side {Of<float>(angler, "strikeSide"):0}");
                 angler.Reel = false;
             }
         Angler.PoseB = false;

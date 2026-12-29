@@ -881,7 +881,7 @@ public static class StreamBuilder
                 float slack = Ease(0.42f, 0.14f, Brook.Pace(run, k, off, p)) * Ease(0.1f, 0.3f, wet), cut = run == Brook.Down ? Mathf.Max(0, Brook.Undercut(k, p)) : 0;
                 slack = Mathf.Max(slack, 0.75f * cut * Ease(0.3f, 0.8f, wet)); // in the deep of the bend mud and old leaves lie
                 if (run == Brook.Down && !coarse && StreamBuilder.rows.Any(j => places[a] >= j - 2 && places[a] < j + 1.4f && Mathf.Abs(off) < k.half - (places[a] < j ? 0 : 0.3f))) (tone, wet, sprays[a]) = (-0.9f, 0, 1); // what the falls come down over is black with wet, and the last metre before the lip: with silt on it, it was a pale slab in the air under the clear water
-                s.colours.Add(new Color(Mathf.LerpUnclamped(0.36f, 0.62f, tone) * (run == Brook.Down ? 1 - Mathf.Max(0.25f * Wooded(k.s), 0.5f * cut) : 1), thin, Mathf.Max(0.5f * sprays[a], Damp(wet, 0.12f + 0.3f * Noise(p.x / 0.8f + 20, p.y / 0.8f))), wet > 0 ? slack : Ease(-0.02f, -0.25f, wet) * 0.9f)); // the shader breaks the moss up
+                s.colours.Add(new Color(Mathf.LerpUnclamped(0.36f, 0.62f, tone) * (run == Brook.Down ? 1 - Mathf.Max(0.25f * Wooded(k.s), Mathf.Lerp(0.5f, 0.78f, Ease(1.2f, 0.6f, k.half - Mathf.Abs(off))) * cut) : 1), thin, Mathf.Max(0.5f * sprays[a], Damp(wet, 0.12f + 0.3f * Noise(p.x / 0.8f + 20, p.y / 0.8f))), wet > 0 ? slack : Ease(-0.02f, -0.25f, wet) * 0.9f)); // the shader breaks the moss up
             }
             rows++;
         }
@@ -1787,6 +1787,7 @@ public static class StreamBuilder
             }
 
         Settle();
+        var shelves = new HashSet<Vector2>(); // grown over like the bank they are part of, and black with wet at the foot: as pale as the loose blocks they looked laid there
         // The bend has washed its outer bank out from under flat rock: slabs lie on the edge and reach two feet over deep water, with the dark under them where the fish stand.
         if (Land.Small)
             foreach (var (from, wide) in new[] { (-10, 2.3f), (-4, 3.2f), (1, 1.5f), (6, 2.8f), (11, 1.8f) }) // of one size and one distance they were stepping stones
@@ -1799,7 +1800,8 @@ public static class StreamBuilder
                 var box = GeometryUtility.CalculateBounds(mesh.vertices, m);
                 float size = wide * 2 / (box.size.x + box.size.z), thick = wide * R(0.2f, 0.32f), flat = thick / (box.size.y * size);
                 var p = k.at + Across(k) * (Outer(k) * (k.half + wide / 2 - wide * R(0.25f, 0.38f)));
-                put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, k.level - 0.04f - box.min.y * size * flat, p.y), turn, new Vector3(size, size * flat, size)), k.level, p, 0.15f, 0));
+                put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, k.level - 0.04f - box.min.y * size * flat, p.y), turn, new Vector3(size, size * flat, size)), k.level, p, 0.5f, 0));
+                shelves.Add(p);
             }
         rng = before;
         // A stone on a bank lies on its broad side, a third of it in the ground all round, or the downhill side of it hung in the air or it stood on its tip. What cannot lie there is left out.
@@ -1870,6 +1872,8 @@ public static class StreamBuilder
                         var normals = mesh.normals;
                         var points = mesh.vertices;
                         float tone = R(0.42f, 0.64f), ashore = Ease(0.1f, 0.9f, FromWater(spot));
+                        bool shelf = shelves.Contains(spot);
+                        if (shelf) (tone, ashore) = (tone * 0.6f, 0);
                         for (int v = 0; v < points.Length; v++)
                         {
                             var p = m.MultiplyPoint3x4(points[v]);
@@ -1879,7 +1883,7 @@ public static class StreamBuilder
                             // Spray and the last high water wet it to an uneven edge, half of `soaked` up; out on the bank it is dry, below the height of the water too: there one had a brown film and no rain wet it. The water looks white only against stones that are nearly black there.
                             float above = p.y < water && FromWater(new Vector2(p.x, p.z)) > 0.15f ? 0.4f : p.y - water, edge = (Noise((p.x + p.y) / 0.45f + 11, (p.z - p.y) / 0.45f) - 0.5f) * 0.3f;
                             float wet = Damp(above > 0 ? Mathf.Min(0, edge * Ease(0, 0.1f, above) - above) : -above, soaked * Mathf.Lerp(1, 0.15f, ashore));
-                            s.colours.Add(new Color(tone, 0, wet, above > 0 ? Ease(0.5f, 0.2f, wet) * Mathf.Clamp01(normal.y + 0.35f) : 0));
+                            s.colours.Add(new Color(tone, shelf ? 0.02f : 0, wet, above > 0 ? Ease(0.5f, 0.2f, wet) * Mathf.Clamp01(normal.y * (shelf ? 2 : 1) + (shelf ? 0.6f : 0.35f)) : 0));
                         }
                         s.uvs.AddRange(mesh.uv);
                         bool mirrored = m.determinant < 0;

@@ -806,7 +806,7 @@ public static class StreamBuilder
                 {
                     float by = Mathf.Max(0, Mathf.Max(j - 0.2f - place, place - j - 0.9f));
                     spray = Mathf.Max(spray, Ease(1.2f, 0.4f, by)); // black with wet: pale, it was a wall of dry pebbles in the middle of the brook
-                    y = Mathf.Max(y, here.level - 0.1f - 0.35f * by + (Noise(p.x / 0.3f, p.y / 0.3f + 50) - 0.5f) * 0.1f - 2 * Gaps(run[j], j).Max(gap => Ease(Gap + 0.25f, Gap, Mathf.Abs(off - gap))));
+                    y = Mathf.Max(y, here.level - 0.1f - 0.35f * by + (Noise(p.x / 0.3f, p.y / 0.3f + 50) - 0.5f) * 0.1f - 0.6f * Gaps(run[j], j).Max(gap => Ease(Gap + 0.8f, Gap, Mathf.Abs(off - gap)))); // no steeper than the bed's own points can follow, half a metre apart: between two gaps it stood in the pool as a tent of gravel
                 }
         return out_ is < 0 or > 0.75f ? y : Mathf.Max(y, here.level + Mathf.Lerp(-0.6f, 0.03f, Ease(0.05f, 0.42f, out_))); // the water's own mesh ends half a metre out
     }
@@ -983,7 +983,7 @@ public static class StreamBuilder
         for (int j = Mathf.Min((int)at, run.Length - 1), last = Mathf.Max(0, j - 4); j >= last; j--)
         {
             float far = (at - j - 0.75f) * 0.5f, high = run[j].step > 0 ? run[j].step : run == Brook.Down && rows.Contains(j) ? stands[j] - after[j] : 0; // metres below where it strikes
-            float torn = Mathf.Lerp(-0.12f, -0.35f, Mathf.InverseLerp(0.12f, 0.3f, high)); // what falls further is white before it lands
+            float torn = run[j].step > 0 ? -0.06f : Mathf.Lerp(-0.12f, -0.35f, Mathf.InverseLerp(0.12f, 0.3f, high)); // what falls further is white before it lands
             if (high <= 0 || far < torn) continue;
             // What comes through a gap of a riffle spreads below it to both sides, and behind the boulders only lees stay dark: as wide as the gap all the way it was a white ribbon on a still pond.
             float open = run[j].step > 0 ? 0.55f * Mathf.Max(0, far) : 0;
@@ -1008,6 +1008,7 @@ public static class StreamBuilder
         var near = stones.FindAll(stone => { for (int i = from; i <= to; i += 4) if ((run[i].at - stone.at).sqrMagnitude < 64) return true; return false; });
         Physics.SyncTransforms();
         var tops = new List<float>(); // how high the stones stand at each point, where the water goes round them
+        var crests = new List<float>(); // the same everywhere
         for (int j = 0; j < rows; j++)
         {
             float row = lines[j];
@@ -1059,6 +1060,8 @@ public static class StreamBuilder
                 }
                 if (every < 1) hump += Mathf.Clamp(waves, -0.11f, 0.17f) * calm; // a coarser mesh would make lumps of them
                 float y;
+                float rock = lower && every <= 1 ? Crest(p, here.level) : float.MinValue;
+                crests.Add(rock);
                 if (parts) tops.Add(Crest(p, y = Brook.Top(here) + Mathf.Clamp(hump, -0.05f, 0.07f) * mid + 0.012f)); // lower than the shoulders of its stones, and no hump higher than they are
                 else
                 {
@@ -1070,8 +1073,10 @@ public static class StreamBuilder
                         Vector2 down = k.along * 0.3f, side = Across(k) * 0.3f;
                         y += Mathf.Clamp(Mathf.Max(Y(p), Y(p + down), Y(p - down), Y(p + side), Y(p - side)) + 0.1f - y, 0, 0.35f) * falls * Ease(0.8f, 0.45f, Mathf.Abs(t)); // not at the sides, where the ground is the bank: there it stood up as a spike
                     }
-                    if (lower && every <= 1 && Crest(p, y) is var rock) y = Mathf.Lerp(y, Mathf.Min(y, rock - 0.08f), Ease(y - 0.2f, y - 0.02f, rock)); // a hand of water over a boulder's back was a hood of glass on it: it goes round
+                    if (lower && every <= 1) y = Mathf.Lerp(y, Mathf.Min(y, rock - 0.08f), Ease(y - 0.2f, y - 0.02f, rock)); // a hand of water over a boulder's back was a hood of glass on it: it goes round
                 }
+                // Over the edge of a step it falls free in a bow, not down a ramp. Only as it is drawn: Brook.Between is what fish and feet go by.
+                if (every < 1 && lower && run[(int)place].step > 0 && Mathf.InverseLerp(0.3f, 0.85f, place % 1) is var past_) y += run[(int)place].step * (Mathf.SmoothStep(0, 1, past_) - past_ * past_);
                 s.points.Add(new Vector3(p.x, y, p.y));
                 s.tangents.Add(new Vector4(along.x, along.y, along.z, 1));
                 s.uvs.Add(new Vector2(off, k.laid));
@@ -1120,11 +1125,44 @@ public static class StreamBuilder
             for (int r = 0; r < rows; r++)
                 for (int a = across / 5; a < across - across / 5; a++)
                     if (Pools(lines[r]) && StreamBuilder.rows.Count(j => j < lines[r]) is > 0 and var pool) drawn.Add((pool, s.points[r * across + a]));
+        if (lower && every <= 1) Collars();
         // From one pool to the next only what falls through the gaps (Tongue): the mesh ends at the lip.
         for (int r = 0, first = 0; r < rows; r++)
             if (r == rows - 1 || lower && !coarse && StreamBuilder.rows.Contains((int)lines[r]) && lines[r] == (int)lines[r]) { s.Weave(first * across, r + 1 - first, across); first = r + 1; }
         if (lower && every <= 1) foreach (int j in StreamBuilder.rows) if (j >= from && j < to) foreach (float gap in Gaps(run[j], j)) Tongue(s, rows * across, run, j, gap, every < 1);
         return s;
+
+        // Round what stands out of the water, by its true outline: before a stone the current piles up in a lip and breaks in a white collar, along its flanks that runs off thinner, and behind it lies a smooth dark tongue.
+        // After `drawn`: where fish bite does not hear of it.
+        void Collars()
+        {
+            float wide = every < 1 ? 0.13f : 0.3f;
+            var (y, white) = (s.points.Select(p => p.y).ToArray(), s.colours.Select(c => c.g).ToArray());
+            for (int r = 0; r < rows; r++)
+                for (int a = 0; a < across; a++)
+                {
+                    int i = r * across + a;
+                    if (crests[i] > y[i]) continue;
+                    var p = s.points[i];
+                    float near = 0.6f; Vector3 to = default;
+                    for (int j = Mathf.Max(0, r - 5); j <= Mathf.Min(rows - 1, r + 5); j++)
+                        for (int b = Mathf.Max(0, a - 5); b <= Mathf.Min(across - 1, a + 5); b++)
+                        {
+                            int o = j * across + b;
+                            if (crests[o] < y[o] + 0.03f) continue;
+                            var way = s.points[o] - p; way.y = 0;
+                            if (way.magnitude < near) (near, to) = (way.magnitude, way);
+                        }
+                    if (near >= 0.6f || near < 0.001f) continue;
+                    near = Mathf.Max(0, near - 0.06f);
+                    float quick = Mathf.Clamp01(s.colours[i].r * 5 * 1.4f - 0.15f), ahead = Vector2.Dot(new Vector2(to.x, to.z).normalized, Between(run, lines[r]).along), close = Mathf.Exp(-near * near / (wide * wide)) * quick;
+                    float collar = close * Ease(0, 0.6f, ahead), flank = close * Ease(-0.7f, -0.1f, ahead) * Ease(0.6f, 0, ahead), lee = Ease(-0.45f, -0.85f, ahead) * Ease(0.55f, 0.2f, near) * quick;
+                    s.points[i] += Vector3.up * (0.06f * collar + 0.015f * flank - 0.02f * lee);
+                    var c = s.colours[i];
+                    c.g = Mathf.Max(white[i] * (1 - 0.85f * lee), 0.95f * collar, 0.6f * flank);
+                    s.colours[i] = c;
+                }
+        }
     }
 
     /// What falls through a gap in a row of boulders: a skin of water that lies on the stone under the lip, the heap where it lands and what springs up there. In the mesh of the water, after it, so that they are drawn over it.
@@ -1290,7 +1328,7 @@ public static class StreamBuilder
                     var away = (p - Brook.Place(0, Brook.Landing)).normalized;
                     if (r == 0) away = Brook.Face;
                     // The water under the fall heaves.
-                    float boil = Ease(4.5f, 1, from), lift = boil * 0.26f + (Noise(p.x * 1.3f, p.y * 1.3f) - 0.5f) * 0.22f * Ease(6, 1.5f, from);
+                    float boil = Ease(4.5f, 1, from), lift = boil * 0.26f + (Noise(p.x * 1.3f, p.y * 1.3f) - 0.5f) * 0.22f * Ease(6, 1.5f, from) + Ease(2.9f, 1.4f, from) * (0.05f + 0.25f * Mathf.Pow(Noise(p.x * 2.3f + 5, p.y * 2.3f), 2)); // in heads, or the fall ended on it in a straight line
                     s.points.Add(new Vector3(p.x, Brook.Floor + lift, p.y));
                     s.normals.Add(Vector3.up);
                     s.tangents.Add(new Vector4(away.x, 0, away.y, 1));

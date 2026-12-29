@@ -50,3 +50,5 @@ Agents that already run keep their model, because their knowledge would be lost.
 
 ## Watching real footage (user, 2026-12-28)
 Not with Claude in Chrome: it opens tabs in the user's own browser. `node Tools/film.mjs -- <youtube id> <out.jpg> <start s> <seconds, at most 30> <every s> <left,top,width as shares>` plays the video in a hidden, muted Chrome of its own and writes one sheet of pictures with their times (0,0,1 is the whole picture; a smaller width enlarges a hand). About 20 s a run. Out goes to a folder outside the repo. Find videos with WebSearch. What was seen is written into Tools/handoff/reference-rods.md, as before.
+
+After a fresh checkout or `git restore` of Assets/World, build the world once before taking pictures: the fir_* files in git are from 2026-12-21, and the trees by the shore show big white sheets until the build remakes them (2026-12-29).

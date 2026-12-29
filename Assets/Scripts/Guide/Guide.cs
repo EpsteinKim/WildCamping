@@ -520,13 +520,16 @@ public partial class Guide : MonoBehaviour
         }
     }
 
+    /// There to be used, and not in the hand already: the carried lantern had a golden line round it all the way.
+    bool Stands(CampSpot t) => t && t.isActiveAndEnabled && !(t.kind == CampSpot.Kind.Lantern && lantern && lantern.Busy);
+
     /// The thing the task is about, when it stands in sight of here.
     CampSpot Wanted
     {
         get
         {
             if (goalAt is not { } at || (at - eye.position).sqrMagnitude > Wide * Wide) return null;
-            foreach (var t in things) if (t && t.isActiveAndEnabled && (t.transform.position - at).sqrMagnitude < 0.5f) return t;
+            foreach (var t in things) if (Stands(t) && (t.transform.position - at).sqrMagnitude < 0.5f) return t;
             return null;
         }
     }
@@ -558,7 +561,7 @@ public partial class Guide : MonoBehaviour
     void Useful(float within, bool round = false)
     {
         useful.Clear();
-        foreach (var t in things) if (t && t.isActiveAndEnabled) Add(t, null, Name(t), t.transform.position, Loose(t) || t.kind is CampSpot.Kind.Lantern or CampSpot.Kind.Pot or CampSpot.Kind.Block or CampSpot.Kind.Flask or CampSpot.Kind.Cup or CampSpot.Kind.Rod or CampSpot.Kind.Lure ? 5 : Wide);
+        foreach (var t in things) if (Stands(t)) Add(t, null, Name(t), t.transform.position, Loose(t) || t.kind is CampSpot.Kind.Lantern or CampSpot.Kind.Pot or CampSpot.Kind.Block or CampSpot.Kind.Flask or CampSpot.Kind.Cup or CampSpot.Kind.Rod or CampSpot.Kind.Lure ? 5 : Wide);
         foreach (var f in finds) if (f.food >= 0 && f.body) Add(f.body, f.lid || f.gone.Length == 0 ? null : f.gone, Name(f.food), f.at, Wide);
         void Add(Component body, Transform[] parts, string name, Vector3 at, float named)
         {

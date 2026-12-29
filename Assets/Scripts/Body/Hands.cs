@@ -277,7 +277,9 @@ public class Hands : MonoBehaviour
             // A pull comes from the shoulder and the elbow: the hand goes along with the forearm, the wrist all but still.
             var level = Quaternion.Euler(0, eye.eulerAngles.y, 0);
             Vector3 point = Vector3.Lerp(angler.LineHand, angler.LineGrip, angler.Gripping), body = Shoulder(eye, -1), wrist = point + level * target.Wrist, back = level * target.Rotation * Vector3.back;
-            pulls = (HandShape.Middle(body, wrist, HandShape.UpperArm, HandShape.Forearm, Pole(body, wrist, -1)) - wrist).normalized;
+            made.Wrist = wrist;
+            // The elbow out to the side, as in winding: hung under the hand, the forearm rose steep and bare from the lower edge.
+            pulls = Vector3.Slerp((HandShape.Middle(body, wrist, HandShape.UpperArm, HandShape.Forearm, Pole(body, wrist, -1)) - wrist).normalized, Winds(made), 0.7f);
             level = Quaternion.FromToRotation(back, Vector3.RotateTowards(pulls, back, 5 * Mathf.Deg2Rad, 0)) * level;
             made.Rotation = level * target.Rotation;
             for (int f = 0; f < 5; f++) for (int j = 0; j < 2; j++) made.Bend[f, j] -= 4 * angler.LineOpen + (f < 2 ? 0.5f : 2) * angler.LetRun * angler.Gripping; // and give as a fish draws the line through them, thumb and forefinger hardly
@@ -326,7 +328,7 @@ public class Hands : MonoBehaviour
         (made.Wrist, made.Rotation) = (eye.TransformPoint(now.Wrist), eye.rotation * now.Rotation);
         bow = Mathf.MoveTowards(bow, Mathf.Max(job == Job.Net ? angler.Stoop * 0.75f : 0, angler.Bowed), dt * 2.2f);
         // Winding, the elbow hangs by the ribs and the wrist gives for it. Under a fish it gives a little too: quite in line, the sleeve lay level across the view.
-        Reach(made, -1, true, bow, job == Job.Water ? Vector3.RotateTowards(Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * Vector3.Slerp(new(-0.4f, -0.75f, -0.53f), new(-0.96f, -0.15f, -0.2f), angler.InArms ? 0 : angler.Turned / -120), 0.4f * (1 - inAir)), Winds(made), inAir * 35 * Mathf.Deg2Rad, 0) : job == Job.Crank ? Vector3.RotateTowards(made.Rotation * Vector3.back, Winds(made), 28 * Mathf.Deg2Rad, 0) : job == Job.Strip ? pulls : job == Job.Net ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.35f, 0.35f, -0.87f), angler.Topped) : null);
+        Reach(made, -1, true, bow, job == Job.Water ? Vector3.RotateTowards(Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * Vector3.Slerp(new(-0.4f, -0.75f, -0.53f), new(-0.96f, -0.15f, -0.2f), angler.InArms ? 0 : angler.Turned / -120), 0.4f * (1 - inAir)), Winds(made), inAir * 35 * Mathf.Deg2Rad, 0) : job == Job.Crank ? Vector3.RotateTowards(made.Rotation * Vector3.back, Winds(made), (angler.Way == Tackle.Fly ? 45 : 28) * Mathf.Deg2Rad, 0) : job == Job.Strip ? pulls : job == Job.Net ? Vector3.Slerp(made.Rotation * Vector3.back, Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.35f, 0.35f, -0.87f), angler.Topped) : null);
         if (job == Job.Strip) made.Pressed = (HandPose.Press.Line, made.Holds(onLine));
         else if (job == Job.Crank && angler.Way != Tackle.Fly) made.Pressed = (HandPose.Press.Crank, made.Holds(onCrank));
         arms[0].Pose(made);
@@ -410,6 +412,8 @@ public class Hands : MonoBehaviour
             float edge = new Vector2(Vector3.Dot(reaches, up) * (size.z - size.y) / 2, Vector3.Dot(reaches, stem.rotation * Vector3.right) * size.x).magnitude;
             fist.Wrist += reaches * ((Vector3.Dot(stem.position + up * ((size.z + size.y) / 2) - fist.Wrist, reaches) + edge - Fold) * angler.OutOfNet);
             LayOn(tailHold, fist, side, fish);
+            // The wrist lies over the root of the tail fin, which gives way under it, to the near side and down, its rays together: stiff, a third of it came out through the back of the hand (`TailFin`). Some 50 degrees in all: at 50 and 50 with a kink at its root the tail looked broken.
+            fish.Swept = new Vector3(40, 35, 0.6f) * (t * angler.OutOfNet * (1 - angler.Opened));
             // Where the anal fin hangs the fingers stay behind it: closed all the way they came through it.
             // Where it runs on past the hand, a catfish's, the body above it is a thin wedge, and a tip came out of its near side: there they stay on the far one.
             float low = fish.Skirted(stem.position - along * 0.06f) ? 0 : size.y;

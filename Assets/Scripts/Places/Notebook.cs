@@ -13,7 +13,7 @@ public class Notebook : MonoBehaviour
     static readonly float[] Long = { 560, 800, 600, 740, 520, 800, 480, 660, 600, 740, 640, 820, 800, 860 }; // of the drawings; small fish are drawn small
     /// How many stand on each page. The two that are the only ones of their kind have a page each.
     static readonly int[] Share = { 2, 2, 2, 2, 2, 2, 1, 1 };
-    public const int Spreads = 6, MapAt = 1; // the days, the map, the fish
+    public const int Spreads = 8, MapAt = 1, PlacesAt = 2, GearAt = 3; // the days, the map, the places, what can be made, the fish
 
     /// In the order of Kinds.
     public Texture2D[] drawings, outlines;
@@ -164,9 +164,44 @@ public class Notebook : MonoBehaviour
         var ahead = Ahead(Angler.Catches, now, Hint.Told);
         if (ahead.Count < 3 && Idea(Angler.Catches, now, Hint.Told, Pools.Where(w => TryGetComponent<SketchMap>(out var map) && map.Chart.Visited(w))) is { } idea) ahead.Add(idea);
         var old = OldTrout.Trails(Angler.Catches).ToList();
-        while (old.Count > 0 && 70 + Section(ahead) + Section(old) - between > foot) old.RemoveAt(old.Count - 1);
-        y = Write(right, 70, OfTomorrow(now) ? "내일" : "오늘", ahead);
+        // What one would like to do today stands above all; done, it says so.
+        var wishes = Wishes.Of((int)(now / 24), Angler.Catches).Select(w => w.wish.Words + (w.done ? ". 했다." : ".")).ToList();
+        while (old.Count > 0 && 70 + Section(wishes) + Section(ahead) + Section(old) - between > foot) old.RemoveAt(old.Count - 1);
+        y = Write(right, 70, "오늘 해 볼 것", wishes);
+        y = Write(right, y, OfTomorrow(now) ? "내일" : "오늘", ahead);
         Write(right, y, "큰 놈", old);
+    }
+
+    /// A line for each place one fishes at, four to a page.
+    void DrawPlaces(UnityEngine.UIElements.VisualElement[] sheets)
+    {
+        var paper = GetComponent<LastPage>();
+        for (int i = 0; i < Beats.All.Length; i++)
+        {
+            Entry(paper, sheets, i, Beats.All[i].name, Beats.Line(Beats.All[i], Angler.Catches));
+        }
+    }
+
+    /// The i-th of eight on the two pages: a name and its line under it.
+    static void Entry(LastPage paper, UnityEngine.UIElements.VisualElement[] sheets, int i, string name, string text)
+    {
+        float y = 90 + i % 4 * 330;
+        paper.Write(sheets[i / 4], Side, y, Broad, name, 76);
+        y += 104;
+        foreach (var line in LastPage.Lines(Widow(text), 56, Broad)) { paper.Write(sheets[i / 4], Side, y, Broad, line, 56); y += 60; }
+    }
+
+    /// What the hands can make at the fire: on the left the gear, on the right the flies.
+    void DrawGear(UnityEngine.UIElements.VisualElement[] sheets)
+    {
+        var paper = GetComponent<LastPage>();
+        var pouch = GetComponent<Pouch>();
+        int Have(Food f) => pouch ? pouch.Count(f) : 0;
+        var names = new[] { "줄", "릴", "등불", "찌" };
+        for (int i = 0; i < names.Length; i++) Entry(paper, sheets, i, names[i], Gear.Line((Gear.Thing)i, Have, Angler.Catches));
+        Food[] fly = { Food.Feather, Food.Hair };
+        Entry(paper, sheets, 4, "플라이", Gear.Says("날벌레를 닮게 매기", fly, Have));
+        Entry(paper, sheets, 5, "날도래 님프", Openings.Open(Openings.Larva, Angler.Catches) ? Gear.Says("돌 밑의 애벌레를 닮게 매기", fly, Have) : "개울 물고기는 무엇을 먹고 살까. 챙겨 보면 안다.");
     }
 
     void Draw(UnityEngine.UIElements.VisualElement root, int at)
@@ -174,7 +209,9 @@ public class Notebook : MonoBehaviour
         var paper = GetComponent<LastPage>();
         var sheets = new[] { paper.Sheet(root, 0, true), paper.Sheet(root, LastPage.Wide, false) };
         if (at == 0) { DrawDays(sheets[0], sheets[1]); return; }
-        at -= MapAt + 1;
+        if (at == PlacesAt) { DrawPlaces(sheets); return; }
+        if (at == GearAt) { DrawGear(sheets); return; }
+        at -= GearAt + 1;
         for (int side = 0; side < 2; side++)
         {
             int many = Share[at * 2 + side], first = Share.Take(at * 2 + side).Sum();

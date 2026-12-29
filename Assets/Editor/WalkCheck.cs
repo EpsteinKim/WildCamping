@@ -722,6 +722,95 @@ public static partial class WalkCheck
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
+    /// The lures in their other colours, and the flies a catch has shown, held to the eye; the corner's line with a wish; how fast the water is at the places to stand. Tools/unity.sh WalkCheck.Shown "WALKED"
+    public static void Shown()
+    {
+        Begin(9); Known(); Keep("rod", "slept", "bait");
+        foreach (var (stand, lands) in guide.Posts) Debug.Log($"POST {lands} drift {Brook.Drift(lands).magnitude:0.00} flow {Stream.Flow:0.00} slow {Angler.Slow(lands)}");
+        TakeRod(2); Shore();
+        var others = typeof(Angler).GetField("others", BindingFlags.NonPublic | BindingFlags.Instance); var paint = typeof(Angler).GetMethod("PaintLures", BindingFlags.NonPublic | BindingFlags.Instance);
+        var row = new System.Collections.Generic.List<GameObject>();
+        void Put(Transform t, float x, float y, float large) { t.SetParent(cam.transform, false); t.localPosition = new Vector3(x, y, 0.3f); t.localRotation = Quaternion.Euler(0, 75, 0); t.localScale *= large; row.Add(t.gameObject); }
+        foreach (int other in new[] { 0, 3 })
+        {
+            others.SetValue(angler, other); paint.Invoke(angler, null);
+            foreach (bool wooden in new[] { false, true })
+            {
+                angler.TakeUp(Tackle.Float, true); angler.TakeUp(Tackle.Lure, true, wooden); Play(0.2f);
+                var copy = angler.LureCopy(cam.transform);
+                foreach (var r in copy.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(m => new Material(m)).ToArray();
+                Put(copy, wooden ? 0.06f : -0.06f, other == 0 ? 0.06f : 0.02f, 1);
+            }
+        }
+        foreach (var (shade, x) in new[] { (0.35f, -0.08f), (Hatches.Hopper, 0f), (Hatches.Larva, 0.08f) }) Put(angler.FlyCopy(new Dressing(shade, 1), cam.transform), x, -0.03f, 2.5f);
+        Shot("colours"); row.ForEach(Object.DestroyImmediate);
+        Angler.Catches.Add(new Catch { kind = "무지개송어", kg = 0.4f, hours = Save.Clock() - 1, where = "동쪽 물가", reach = Beats.Shore, by = "bait:6" });
+        guide.Think(); foreach (var (w, done) in Wishes.Of((int)(Save.Clock() / 24), Angler.Catches)) Debug.Log($"WALK wish {w.Words} {done} at {guide.Where(w.place)}");
+        Play(1); Shot("corner");
+        Close();
+    }
+
+    /// The work on the gear by the fire, each in the middle of a stroke. Tools/unity.sh WalkCheck.Mends "WALKED"
+    public static void Mends()
+    {
+        Begin(9); Known(); Keep("rod", "slept", "bait");
+        var pouch = player.GetComponent<Pouch>(); Call(pouch, "Awake");
+        var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var fire = camper.fire.transform.position;
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+        foreach (Gear.Thing t in System.Enum.GetValues(typeof(Gear.Thing)))
+        {
+            making.Begin(Gear.Next(t).Value); Play(2.6f); if (t is Gear.Thing.Lantern or Gear.Thing.Float) Shot(t.ToString()); Play(8.2f); if (t == Gear.Thing.Line) Shot("done");
+            Debug.Log($"WALK made {t}: level {Gear.Level(t)}, busy {making.Busy}");
+        }
+        Gear.Restore(null);
+        Diary.Restore(null); Hint.First("woke"); Stand(fire + new Vector3(4, 0, 0), fire + new Vector3(12, 0, 0)); Play(3); Call(guide, "Risen"); Play(2.5f); Shot("morning"); Debug.Log("WALK wishes " + string.Join(" / ", Wishes.Of((int)(Save.Clock() / 24), Angler.Catches).Select(w => w.wish.Words + w.done)));
+        Close();
+    }
+
+    /// The spool as it is held up when it is made, and the camp by the lantern at night: before, after step one, after step two; and how far the throws go. Tools/unity.sh WalkCheck.StepsHeld "WALKED", WalkCheck.StepsLit.
+    public static void StepsHeld() => StepsSeen(9);
+    public static void StepsLit() => StepsSeen(22);
+    static void StepsSeen(float hour)
+    {
+        Begin(hour); Known(); Keep("rod", "slept", "bait");
+        var pouch = player.GetComponent<Pouch>(); Call(pouch, "Awake");
+        var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper);
+        var lamp = player.GetComponent<Lantern>();
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var fire = camper.fire.transform.position;
+        for (int level = 0; level < 3; level++)
+        {
+            Gear.Restore(new() { level, level, level, 0 });
+            if (hour < 12)
+            {
+                Shore();
+                foreach (var way in new[] { Tackle.Float, Tackle.Lure })
+                {
+                    angler.TakeUp(way == Tackle.Float ? Tackle.Lure : Tackle.Float, true); angler.TakeUp(way, true); Play(1.5f);
+                    foreach (float load in new[] { 0.3f, 0.9f, 1.5f, 1.6f })
+                    {
+                        typeof(Angler).GetField("load", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, load);
+                        if (angler.Lands is { } at) Debug.Log($"WALK {way} step {level}, load {load}: {new Vector2(at.x - player.transform.position.x, at.z - player.transform.position.z).magnitude:0.0} m");
+                    }
+                    typeof(Angler).GetField("load", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, -1f);
+                }
+                Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+                making.Begin(Gear.Steps[2]); Play(1.2f);
+                Shot("held-" + level);
+                typeof(Making).GetMethod("End", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(making, null);
+            }
+            else
+            {
+                if (level == 0) typeof(Lantern).GetMethod("Light", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(lamp, new object[] { true });
+                var at = lamp.lantern.position; var off = Vector3.ProjectOnPlane(at - fire, Vector3.up).normalized;
+                Stand(at + off * 2.6f, at + Vector3.up); Play(0.6f); Shot("lit-" + level);
+            }
+        }
+        Gear.Restore(null); Close();
+    }
+
     /// What is said with the lure at the brook while nothing has taken it, and the moment one has. Tools/unity.sh WalkCheck.LureWords "WALKED".
     public static void LureWords()
     {

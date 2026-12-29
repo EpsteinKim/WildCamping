@@ -1,3 +1,4 @@
 {
-    "name": "WildCamping.Cooking"
+    "name": "WildCamping.Cooking",
+    "references": ["WildCamping.Fishing"]
 }

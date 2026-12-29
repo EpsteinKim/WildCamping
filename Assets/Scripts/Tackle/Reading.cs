@@ -15,7 +15,7 @@ public partial class Angler
     float Washed => InStream || Brook.InPool(Sim.FloatPosition) ? 1 + 1.5f * Stream.Muddy : 1;
 
     /// In coloured water a large fly is seen and a small one lost.
-    float SeenFly => !(InStream || Brook.InPool(cast.Fly)) ? 1 : Pattern switch { 2 => 1 + Stream.Muddy, 1 => 1 - 0.6f * Stream.Muddy, 0 => 1 - 0.2f * Stream.Muddy, _ => 1 + (Dressed.size - 1) * 1.6f * Stream.Muddy - (1 - Dressed.shade) * 0.1f * Stream.Muddy }; // tied flies: by size, a little by shade
+    float SeenFly => !(InStream || Brook.InPool(cast.Fly)) ? 1 : Pattern switch { 2 => 1 + Stream.Muddy, 1 => 1 - 0.6f * Stream.Muddy, 0 => 1 - 0.2f * Stream.Muddy, _ => 1 + (Dressed.size - 1) * 1.6f * Stream.Muddy - (1 - Mathf.Min(Dressed.shade, 1)) * 0.1f * Stream.Muddy }; // tied flies: by size, a little by shade
 
     /// Once, when a place has been fished hard.
     void TeachPressure(Vector3 at)

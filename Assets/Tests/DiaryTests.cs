@@ -236,4 +236,69 @@ public class DiaryTests
         }
         finally { Save.Close(); Save.Folder = null; Directory.Delete(folder, true); }
     }
+
+    /// Every place has fish of the table, a line that only wonders before the first one, and names nobody who was not landed there.
+    [Test]
+    public void APlaceTellsOnlyWhatWasFoundOut()
+    {
+        foreach (var r in Beats.All)
+        {
+            string blank = Beats.Line(r, None);
+            foreach (var kind in Species.All) Assert.That(blank, Does.Not.Contain(kind.name), r.name);
+            Assert.That(Species.All.Count(k => Enumerable.Range(0, 24).Any(h => Beats.Lives(k, r, h + 0.5f))), Is.GreaterThan(0), r.name + " has fish");
+        }
+        var bend = Beats.All.First(r => r.name == Beats.Bend);
+        var one = C("산천어", 0.2f, 1, 18.5, by: "fly:0"); one.reach = Beats.Bend;
+        var all = new List<Catch> { one, C("붕어", 0.3f, 1, 7, "잠긴 나무", "bait:6"), C("산천어", 0.2f, 1, 9) };
+        Assert.That(Beats.Line(bend, all), Is.EqualTo("산천어 저녁에 파리로. 하나는 아직 못 만났다."), "the eel is not named");
+        Assert.That(Beats.Line(Beats.All.First(r => r.name == Beats.Wood), all), Does.StartWith("붕어 새벽에 찌로."), "a catch from before is found by its place on the map");
+        Assert.That(Beats.Line(Beats.All.First(r => r.name == Beats.Run), all), Does.StartWith("빠른 물속"), "of an old one in the brook nobody knows where");
+    }
+
+    /// Two hundred days, with the boat and without, of somebody who does the first wish of each day: two or three every morning, at places apart, all to be had that day, and what was done stands in the diary.
+    [Test]
+    public void EachMorningBringsSomethingToTry()
+    {
+        Assert.That(Wishes.Choose(None, 30), Is.False, "first a fish");
+        var all = new List<Catch> { C("무지개송어", 0.4f, 0, 18.5, "동쪽 물가") };
+        var words = new HashSet<string>();
+        var yesterday = new List<string>();
+        for (int day = 1; day < 200; day++)
+        {
+            Assert.That(Wishes.Choose(all, day * 24 + 2), Is.False);
+            Assert.That(Wishes.Choose(all, day * 24 + 5, day % 3 != 0), Is.True, $"day {day}");
+            Assert.That(Wishes.Choose(all, day * 24 + 9), Is.False, "once a day");
+            var today = Wishes.Of(day, all);
+            Assert.That(today.Count, Is.InRange(2, 3));
+            Assert.That(today.Select(w => w.wish.place).Distinct().Count(), Is.EqualTo(today.Count));
+            Assert.That(today.Select(w => w.wish.Words).Intersect(yesterday), Is.Empty, "not two days running");
+            yesterday = today.Select(w => w.wish.Words).ToList();
+            Assert.That(today.Count(w => Wishes.Late(w.wish, day * 24 + 5)), Is.LessThan(2), "one for the night at most");
+            if (day % 3 == 0) Assert.That(today.Exists(w => w.wish.place is Beats.Drop or Beats.Isle), Is.False, "no boat");
+            foreach (var (w, done) in today) { Assert.That(Wishes.Able(w, day * 24 + 5), w.Words); Assert.That(done, Is.False); words.Add(w.Words); }
+            if (System.Environment.GetEnvironmentVariable("SAY") != null) System.Console.WriteLine($"{day + 1}: {string.Join(" / ", today.Select(w => w.wish.Words))}");
+            var first = today[day % today.Count].wish;
+            string by = first.way switch { "fly" => "fly:0", "ledger" => "ledger:6", null => "bait:6", var way => way };
+            all.Add(new Catch { kind = first.kind ?? "산천어", kg = 0.2f, hours = day * 24 + (first.part switch { "새벽" => 6, "아침" => 9, "저녁" => 19, "밤" => 22, _ => 12 }), where = "개울", reach = first.place, by = by });
+            Assert.That(Wishes.Of(day, all)[day % today.Count].done, first.Words);
+            Assert.That(Diary.Days(all, day * 24 + 23, 1)[0], Does.Contain("해 보려던 대로 ").And.Contain(first.Words));
+        }
+        Assert.That(words.Count, Is.GreaterThan(15), "not the same every day");
+    }
+
+    [Test]
+    public void AFishShowsWhatToTie()
+    {
+        Catch On(string kind, double hour, string reach, bool released = false, string by = "float") => new() { kind = kind, kg = 0.3f, hours = 24 + hour, reach = reach, released = released, by = by, where = "개울" };
+        string Opened(Catch c) => string.Join(" ", Openings.All.Where(o => Openings.Open(o.key, new() { c })).Select(o => o.key));
+        Assert.That(Opened(On("산천어", 9, Beats.Run)), Is.EqualTo("larva"));
+        Assert.That(Opened(On("산천어", 9, Beats.Run, true)), Is.EqualTo(""), "let go, nobody saw its stomach");
+        Assert.That(Opened(On("메기", 22, Beats.Shore, true)), Is.EqualTo("dark"));
+        Assert.That(Opened(On("피라미", 9, Beats.Shore, true)), Is.EqualTo("silver"));
+        var all = new List<Catch> { On("피라미", 9, Beats.Shore, true), On("피라미", 33, Beats.Shore, true) };
+        Assert.That((Openings.On(1, all).Count(), Openings.On(2, all).Count()), Is.EqualTo((1, 0)), "learnt once");
+        Assert.That(Hatches.Matches(new Dressing(Hatches.Hopper, 1.3f), Insect.Mayfly), Is.False);
+        Assert.That(Hatches.Name(new Dressing(Hatches.Larva, 1)), Is.EqualTo("손수 맨 날도래 님프"));
+        Assert.That((Retrieve.LureLiking("메기", false, 23, 0, true), Retrieve.LureLiking("무지개송어", false, 13, 0, true), Retrieve.LureLiking("무지개송어", true, 13, 0, true)), Is.EqualTo((1.3f, 0.85f, 1.3f)));
+    }
 }

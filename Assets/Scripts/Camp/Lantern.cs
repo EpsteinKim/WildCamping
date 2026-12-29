@@ -16,7 +16,9 @@ public class Lantern : Chore
 
     /// A wick burns at 2000 K, but an eye that has sat by it takes half of that for white: at 2000 a grey card on the ground came out brick red.
     public const float Kelvin = 2700;
-    const float Standing = 2.3f, Carried = 0.06f, Beam = 62, InBoat = 7; // candela of white: with this colour the same lux as 3, 0.08, 80 and 9 gave at 2000 K
+    const float Standing = 2.3f, Carried = 0.06f, Burns = 62, InBoat = 7; // candela of white: with this colour the same lux as 3, 0.08, 80 and 9 gave at 2000 K
+    /// The wick's light through a glass as clean as it is (Gear).
+    static float Beam => Burns * Gear.Light;
     /// How far over the flame the beam is while the lantern stands: from the flame itself every pebble would shade the ground behind it.
     const float Over = 0.6f;
     /// On the thwart behind the rower, in the boat's own space: it lights hands, hull and water and does not stand before the float.
@@ -46,11 +48,27 @@ public class Lantern : Chore
     {
         base.Begin(owner);
         ashore = lantern.parent;
-        (standing, inHand) = (Spread(), Spread(carried: true));
         top = lantern.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.max.y;
         star = Star(flame.gameObject);
+        foreach (var r in lantern.GetComponentsInChildren<Renderer>(true))
+            r.sharedMaterials = Array.ConvertAll(r.sharedMaterials, m => m && m.name == "glass" ? glass ??= new Material(m) { name = "lantern glass" } : m);
+        Gear.Changed += Rubbed;
+        Rubbed();
         onHandle = new HandHold(lantern, new Vector3(0, top - 0.004f, 0), Vector3.right, new Vector3(0, 1, -0.3f), 0.004f);
     }
+
+    Material glass;
+    void OnDestroy() => Gear.Changed -= Rubbed;
+    /// Smoked by many evenings, until it is rubbed clean.
+    void Rubbed()
+    {
+        if (!this) { Gear.Changed -= Rubbed; return; } // of a world left behind, as in Angler.ShowGear
+        if (glass) glass.SetColor("_BaseColor", Color.Lerp(new Color(0.03f, 0.018f, 0.008f, 0.42f), new Color(0.03f, 0.03f, 0.03f, 0.06f), 0.5f * Gear.Level(Gear.Thing.Lantern)));
+        if (standing) { Pot.Discard(standing); Pot.Discard(inHand); }
+        (standing, inHand) = (Spread(Slope), Spread(Slope, carried: true));
+        Light(flame.enabled);
+    }
+    static float Slope => 0.2466f / Mathf.Pow(Gear.Light, 1 / 3f);
 
     /// By night a small flame is seen from far across the water, because the eye spreads it: drawn at its true size it was less than a pixel from the boat, and nobody could find back by it.
     static LensFlareComponentSRP Star(GameObject at)
@@ -160,7 +178,7 @@ public class Lantern : Chore
     {
         if (carried || !flame.enabled) return 0;
         Vector3 low = at - flame.transform.position, high = at - beam.transform.position;
-        return flame.intensity / Mathf.Max(0.02f, low.sqrMagnitude) + beam.intensity * Share(high.normalized.y) / Mathf.Max(0.02f, high.sqrMagnitude);
+        return flame.intensity / Mathf.Max(0.02f, low.sqrMagnitude) + beam.intensity * Share(high.normalized.y, Slope) / Mathf.Max(0.02f, high.sqrMagnitude);
     }
 
     void Board(Boat to)

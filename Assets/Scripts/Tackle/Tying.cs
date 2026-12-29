@@ -19,6 +19,7 @@ public class Tying : Chore
     Grip grip;
     HandHold onHook, onBobbin;
     Material feather, wood;
+    readonly System.Collections.Generic.List<float> shades = new(Hatches.Shades); // and the creatures that a catch has shown (Openings)
     int shade = 1, size = 1;
     Dressing shown;
     float t = -1;
@@ -30,11 +31,11 @@ public class Tying : Chore
     public Food[] Holds => Busy ? new[] { Food.Feather, Food.Hair } : new Food[0];
     /// By the fire, where there is light and somewhere to sit.
     public bool Here => camper && camper.fire && (camper.fire.transform.position - transform.position).sqrMagnitude < 16;
-    Dressing Now => new(Hatches.Shades[shade], Hatches.Sizes[size]);
+    Dressing Now => new(shades[shade], Hatches.Sizes[size]);
 
     void Awake() => (angler, pouch) = (GetComponent<Angler>(), GetComponent<Pouch>());
 
-    public override string Offer(CampSpot spot) => t < 0 ? "" : $"{Hatches.ShadeWords[shade]} {Hatches.SizeWords[size]} 파리   휠  색   왼쪽 버튼  크기" + (t > Wound ? "   E  다 매기" : "") + "   Tab  그만두기";
+    public override string Offer(CampSpot spot) => t < 0 ? "" : $"{Hatches.Choice(Now)}   휠  {(shades.Count > 3 ? "종류" : "색")}   왼쪽 버튼  크기" + (t > Wound ? "   E  다 매기" : "") + "   Tab  그만두기";
 
     public override void Use(CampSpot spot) { if (t > Wound) End(true); }
 
@@ -45,6 +46,9 @@ public class Tying : Chore
     public void Begin()
     {
         t = 0;
+        shades.RemoveRange(3, shades.Count - 3);
+        if (Openings.Open(Openings.Larva, Angler.Catches)) shades.Add(Hatches.Larva);
+        shade = Mathf.Min(shade, shades.Count - 1);
         hook = new GameObject("Fly in the vice").transform;
         hook.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
         grip = new Grip(hook, eye, 0.7f);
@@ -79,7 +83,7 @@ public class Tying : Chore
         if (t < 0) return;
         t += dt;
         if (press.pouch) { End(false); return; }
-        if (Mathf.Abs(press.push) > 0.5f) shade = (shade + (press.push > 0 ? 1 : 2)) % 3;
+        if (Mathf.Abs(press.push) > 0.5f) shade = (shade + (press.push > 0 ? 1 : shades.Count - 1)) % shades.Count;
         if (press.hold && !held) size = (size + 1) % 3;
         held = press.hold;
 

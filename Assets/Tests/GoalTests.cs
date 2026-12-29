@@ -339,4 +339,16 @@ public class GoalTests
         Assert.That(Goals.Named(Goals.Onward["북벽"].words), Is.EqualTo("연습 절벽"));
         Assert.That(Goals.Named("어섬푸레한 물"), Is.Null);
     }
+
+    /// Once the journey's own steps are done the corner speaks of the day's wish, also in the boat, and of the fish kinds when none is left.
+    [Test]
+    public void TheDaysWishStandsBeforeTheKinds()
+    {
+        var s = new Goals.Now { cast = true, fish = 3, kinds = 2, ate = true, bait = true, rod = true, stream = 1, boat = true, slept = true, ground = "섬 둘레", wish = "섬 둘레에서 한 마리", wishAt = "섬 둘레" };
+        Assert.That(Next(s), Is.EqualTo("wish"));
+        s.aboard = true;
+        Assert.That((Goals.Next(s).key, Goals.Next(s).words, Goals.Next(s).where), Is.EqualTo(("wish", "섬 둘레에서 한 마리", "섬 둘레")));
+        s.aboard = false; s.wish = null;
+        Assert.That(Next(s), Is.EqualTo("kinds"));
+    }
 }

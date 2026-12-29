@@ -43,6 +43,7 @@ public class Making : Chore
         var look = new GameObject("Look").transform;
         look.SetParent(thing, false);
         hung = what.thing == Gear.Thing.Lantern;
+        if (hung) lantern.Aside(true);
         var size = Copy(what.thing switch
         {
             Gear.Thing.Lantern => lantern.lantern, Gear.Thing.Float => angler.FloatLook, Gear.Thing.Oar => pouch.strap, Gear.Thing.Cloth => pouch.folded, _ => angler.SpoolLook,
@@ -151,12 +152,12 @@ public class Making : Chore
         t += dt;
         if (press.pouch) { End(); return; }
         // Turned a little after each stroke, so that it is rubbed all round.
-        grip.Hold(dt, hung ? new Vector3(-0.06f, 0.15f, 0.48f) : new Vector3(-0.05f, -0.035f, 0.36f), Upright);
+        grip.Hold(dt, hung ? new Vector3(-0.06f, 0.15f, 0.48f) : new Vector3(-0.05f, -0.035f, 0.36f), hung ? grip.Plumb() * Upright : Upright);
         if (t >= Long && !done) { done = true; Gear.Made(step.thing); foreach (var (from, to) in copies) (to.GetComponent<MeshFilter>().sharedMesh, to.sharedMaterials) = (from.GetComponent<MeshFilter>().sharedMesh, from.sharedMaterials); Hint.Say(step.done); Ended?.Invoke(); }
         int n = (int)(Mathf.Min(t, Long - 0.01f) / Stroke);
         if (!done && n != strokes) { strokes = n; Stroked?.Invoke(hung); }
         float f = Mathf.Min(t, Long - 0.01f) / Stroke - n, down = Ease(0.1f, 0.6f, f), off = Mathf.Sin(Mathf.PI * Ease(0.6f, 1, f)); // down along it, then back up clear of it
-        var view = thing.rotation * Inside; // it is held square to the eye, however far down one looks
+        var view = thing.rotation * Inside; // square to the eye however far down one looks, but what hangs is plumb
         var middle = thing.position + (hung ? view * Vector3.down * glass : eye.right * wide);
         float side = 0.35f * Mathf.Sin(n * 2.4f), reach = Mathf.Max(0.004f, wide);
         float along = Mathf.Lerp(1, -1, f < 0.6f ? down : 1 - Ease(0.6f, 1, f)) * Mathf.Max(0.008f, hung ? 0.02f : Mathf.Min(high * 0.6f, 0.035f));
@@ -171,6 +172,7 @@ public class Making : Chore
     void End()
     {
         t = -1;
+        if (hung) GetComponent<Lantern>().Aside(false);
         Pot.Discard(thing.gameObject);
         Pot.Discard(fingers.gameObject);
         if (!done) foreach (var f in step.needs) pouch.Put(f);

@@ -1178,6 +1178,10 @@ public static class StreamBuilder
                     float rock = Crest(new Vector2(next.x, next.z), next.y) + 0.015f;
                     if (rock > next.y + 0.15f) { (next.x, next.z) = (at.x, at.z); v -= side * Vector3.Dot(v, side); rock = Crest(new Vector2(at.x, at.z), next.y) + 0.015f; } // the side of a boulder
                     bool lies = rock > next.y && rock < next.y + 0.15f;
+                    // Under the bulge of a neighbour it runs down its face: inside the stone the fall was cut off along a slanting line and ended in a narrow foot.
+                    var face = Physics.RaycastAll(next + down * 0.45f, -down, 0.45f, ~0, QueryTriggerInteraction.Ignore).Where(h => h.collider.name == "rock stones").OrderBy(h => h.distance).FirstOrDefault();
+                    if (!lies && face.collider) { next = face.point + down * 0.02f; v -= face.normal * Mathf.Min(0, Vector3.Dot(v, face.normal)); lies = true; }
+                    else
                     if (lies)
                     {
                         next.y = rock;
@@ -1186,7 +1190,7 @@ public static class StreamBuilder
                         v = (v - up * Mathf.Min(0, Vector3.Dot(v, up))) * 0.97f;
                         if (Vector3.Dot(v, down) < 0.4f) v += down * 0.1f; // more comes after it
                     }
-                    white = Mathf.Max(white, Mathf.Min(1, white + (lies ? 0.04f : 0.055f) * Ease(0.02f, 0.15f, lip - next.y)));
+                    white = Mathf.Max(white, Mathf.Min(1, white + (lies ? 0.03f + 0.04f * Ease(0.7f, 1.6f, -v.y) : 0.055f) * Ease(0.02f, 0.15f, lip - next.y)));
                     way.Add((at = next, t + 0.02f, white));
                     if (at.y < Top(new Vector2(at.x, at.z)) - 0.04f) break;
                 }
@@ -1747,6 +1751,51 @@ public static class StreamBuilder
         Debug.Log($"STREAM {Brook.Down.Count(k => k.step > 0)} steps, {Brook.Down.Where(k => k.step > 0).Min(k => k.step):0.00} to {Brook.Down.Max(k => k.step):0.00} m, held by {put.Count - sills} stones, {put.Skip(sills).Sum(s => shapes[s.kind][Detail(s.at, 0)].mesh.triangles.Length / 3)} triangles near; a stone has {shapes.Average(s => s[1].mesh.triangles.Length / 3):0} or {shapes.Average(s => s[2].mesh.triangles.Length / 3):0}");
         rng = before;
         Debug.Log($"STREAM stones in the riffles {put.Count - riffles} ({put.Skip(riffles).Count(s => s.at.lossyScale.x >= Little && s.coarser == 0)} cast shadows far off, {put.Skip(riffles).Sum(s => shapes[s.kind][Detail(s.at, 0)].mesh.triangles.Length / 3)} triangles near), all {put.Count}; riffles at {string.Join(" ", Brook.Down.Where((k, i) => i > 20 && k.fan < 0.5f && Riffle(k) >= 0.3f && Riffle(Brook.Down[i - 1]) < 0.3f).Select(k => k.s.ToString("0")))} m");
+
+        Settle();
+        // A stone on a bank lies on its broad side, a third of it in the ground all round, or the downhill side of it hung in the air or it stood on its tip. What cannot lie there is left out.
+        void Settle()
+        {
+            int turned = 0, sunk = 0, gone = 0;
+            for (int i = put.Count - 1; i >= 0; i--)
+            {
+                var one = put[i];
+                if (FromWater(one.spot) < 0.15f || great.Any(g => g.at == one.spot)) continue;
+                var (mesh, own) = shapes[one.kind][3];
+                var inner = Matrix4x4.TRS(Vector3.zero, own.rotation, own.lossyScale);
+                var points = mesh.vertices.Select(v => (one.at * inner).MultiplyPoint3x4(v)).ToArray();
+                var middle = points.Aggregate(Vector3.zero, (a, b) => a + b) / points.Length;
+                float reach = points.Average(v => new Vector2(v.x - middle.x, v.z - middle.z).magnitude);
+                if (reach < 0.14f) continue;
+                int near = 0;
+                for (int n = 1; n < Brook.Down.Length; n++) if ((Brook.Down[n].at - one.spot).sqrMagnitude < (Brook.Down[near].at - one.spot).sqrMagnitude) near = n;
+                var by = Brook.Down[near];
+                bool gravel = near > 6 && near < Brook.Down.Length - 6 && (by.at - one.spot).magnitude < by.half + 4;
+                float Land(float x, float z) { var q = new Vector2(x, z) - by.at; return gravel ? Seen(near + Vector2.Dot(q, by.along) * 2, Vector2.Dot(q, Across(by))).y : Y(new Vector2(x, z)); }
+                var up = new Vector3(Land(middle.x - reach, middle.z) - Land(middle.x + reach, middle.z), 2 * reach, Land(middle.x, middle.z - reach) - Land(middle.x, middle.z + reach)).normalized;
+                float Wide(Vector3 way) => points.Max(v => Vector3.Dot(v, way)) - points.Min(v => Vector3.Dot(v, way));
+                var level = Vector3.Cross(up, Mathf.Abs(up.x) < 0.7f ? Vector3.right : Vector3.forward).normalized;
+                var thin = Enumerable.Range(0, 12).Select(n => Quaternion.AngleAxis(n * 15, up) * level).OrderBy(Wide).First();
+                var at = one.at;
+                if (Wide(up) > 1.1f * Wide(thin))
+                {
+                    var over = Matrix4x4.Translate(middle) * Matrix4x4.Rotate(Quaternion.AngleAxis(90, Vector3.Cross(up, thin))) * Matrix4x4.Translate(-middle);
+                    at = over * at;
+                    points = points.Select(v => over.MultiplyPoint3x4(v)).ToArray();
+                    turned++;
+                }
+                float high = Wide(up), third = points.Min(v => Vector3.Dot(v, up)) + high / 3;
+                float down = points.Where(v => Vector3.Dot(v, up) < third).Max(v => v.y - Land(v.x, v.z)) + 0.02f;
+                if (down <= 0 && at == one.at) continue;
+                down = Mathf.Max(0, down);
+                if (down > 0.55f * high || points.Max(v => v.y - Land(v.x, v.z)) - down < 0.06f) { put.RemoveAt(i); gone++; continue; }
+                if (down > 0.03f) sunk++;
+                bedded.Remove(one.at);
+                one.at = Matrix4x4.Translate(Vector3.down * down) * at;
+                put[i] = one;
+            }
+            Debug.Log($"STREAM settled the stones on the banks: {turned} laid on their broad side, {sunk} sunk deeper, {gone} left out");
+        }
 
         // Pieces of 15 metres, each one mesh for each picture: of larger ones too much lay behind the eye or too far off for its finer stones.
         int n = 0;

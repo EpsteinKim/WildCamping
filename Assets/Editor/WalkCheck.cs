@@ -722,6 +722,34 @@ public static partial class WalkCheck
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
 
+    /// The lures in their other colours, and the flies a catch has shown, held to the eye; the corner's line with a wish; how fast the water is at the places to stand. Tools/unity.sh WalkCheck.Shown "WALKED"
+    public static void Shown()
+    {
+        Begin(9); Known(); Keep("rod", "slept", "bait");
+        foreach (var (stand, lands) in guide.Posts) Debug.Log($"POST {lands} drift {Brook.Drift(lands).magnitude:0.00} flow {Stream.Flow:0.00} slow {Angler.Slow(lands)}");
+        TakeRod(2); Shore();
+        var others = typeof(Angler).GetField("others", BindingFlags.NonPublic | BindingFlags.Instance); var paint = typeof(Angler).GetMethod("PaintLures", BindingFlags.NonPublic | BindingFlags.Instance);
+        var row = new System.Collections.Generic.List<GameObject>();
+        void Put(Transform t, float x, float y, float large) { t.SetParent(cam.transform, false); t.localPosition = new Vector3(x, y, 0.3f); t.localRotation = Quaternion.Euler(0, 75, 0); t.localScale *= large; row.Add(t.gameObject); }
+        foreach (int other in new[] { 0, 3 })
+        {
+            others.SetValue(angler, other); paint.Invoke(angler, null);
+            foreach (bool wooden in new[] { false, true })
+            {
+                angler.TakeUp(Tackle.Float, true); angler.TakeUp(Tackle.Lure, true, wooden); Play(0.2f);
+                var copy = angler.LureCopy(cam.transform);
+                foreach (var r in copy.GetComponentsInChildren<Renderer>()) r.sharedMaterials = r.sharedMaterials.Select(m => new Material(m)).ToArray();
+                Put(copy, wooden ? 0.06f : -0.06f, other == 0 ? 0.06f : 0.02f, 1);
+            }
+        }
+        foreach (var (shade, x) in new[] { (0.35f, -0.08f), (Hatches.Hopper, 0f), (Hatches.Larva, 0.08f) }) Put(angler.FlyCopy(new Dressing(shade, 1), cam.transform), x, -0.03f, 2.5f);
+        Shot("colours"); row.ForEach(Object.DestroyImmediate);
+        Angler.Catches.Add(new Catch { kind = "무지개송어", kg = 0.4f, hours = Save.Clock() - 1, where = "동쪽 물가", reach = Beats.Shore, by = "bait:6" });
+        guide.Think(); foreach (var (w, done) in Wishes.Of((int)(Save.Clock() / 24), Angler.Catches)) Debug.Log($"WALK wish {w.Words} {done} at {guide.Where(w.place)}");
+        Play(1); Shot("corner");
+        Close();
+    }
+
     /// What is said with the lure at the brook while nothing has taken it, and the moment one has. Tools/unity.sh WalkCheck.LureWords "WALKED".
     public static void LureWords()
     {

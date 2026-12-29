@@ -34,6 +34,21 @@ public static partial class WalkCheck
         Debug.Log($"WALK step {clock,6:0.0} s: {what}; boat {(sim.At - rower.boat.home.position).magnitude:0} m from home, {deep:0.0} m deep, {sim.Velocity.magnitude:0.0} m/s, anchor {sim.Anchor != null}, line {angler.Sim.LineLength:0.0} m {angler.Sim.Fish}{(angler.Sim.Stuck ? " STUCK" : "")} [{Goal} / {((Goals.Goal)Of(guide, "goal")).keys}]");
     }
 
+    /// The lantern hangs plumb from the hand however far down one looks: carried by night, and wiped. Tools/unity.sh WalkCheck.Plumb "WALKED"
+    public static void Plumb()
+    {
+        Begin(22); Known(); Keep("rod", "slept", "bait");
+        var (lamp, pouch) = (player.GetComponent<Lantern>(), player.GetComponent<Pouch>()); Call(pouch, "Awake");
+        var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var fire = camper.fire.transform.position; Stand(fire + new Vector3(2, 0, 0), fire); Play(0.5f);
+        lamp.Use(lamp.lantern.GetComponentInChildren<CampSpot>()); Play(3);
+        foreach (int pitch in new[] { 0, 30, 60 }) { walker.Pitch = pitch; Play(1.5f); if (pitch != 30) Shot("carried-" + pitch); Debug.Log($"WALK lantern at pitch {pitch}: {Vector3.Angle(lamp.lantern.up, Vector3.up):0.0} degrees off plumb"); }
+        typeof(Lantern).GetMethod("Drop", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(lamp, new object[] { new Pose(fire + new Vector3(0, 0, 1.4f), Quaternion.identity) });
+        foreach (int pitch in new[] { 20, 50 }) { making.Begin(Gear.Next(Gear.Thing.Lantern).Value); walker.Pitch = pitch; Play(3.8f); Shot("wiped-" + pitch); Call(making, "End"); }
+        Close();
+    }
+
     /// What a world built before 2026-12-29 has not.
     static void Fit()
     {

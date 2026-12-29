@@ -29,6 +29,7 @@ public class Pouch : Chore
     HandHold onCloth;
     Baiting baiting;
     Tying tying;
+    Making making;
     Angler angler;
     /// The flies tied at camp lie on the cloth too, after the rest; they stay in the pouch when one is tied on.
     int Flies => angler ? angler.Tied.Count : 0;
@@ -36,6 +37,8 @@ public class Pouch : Chore
     bool OnFly => chosen >= things.Count;
     Dressing FlyAt(int i) => new(angler.Tied[i].x, angler.Tied[i].y);
     bool Tyes(Food food) => food is Food.Feather or Food.Hair;
+    /// By the fire, what the thing picked out goes into (Gear).
+    Gear.Step? Makes => making && tying && tying.Here && !OnFly && All > 0 ? Gear.With(things[chosen], Count, Angler.Catches) : null;
     bool CanTie => tying && tying.Here && Has(Food.Feather) && Has(Food.Hair);
 
     public override bool Busy => open || closing > 0 || handing.Busy;
@@ -54,10 +57,13 @@ public class Pouch : Chore
         onCloth = new HandHold(cloth, new Vector3(-0.095f, -0.034f, -0.01f), new Vector3(0.82f, 0, 0.57f), true); // under the left edge, so that one sees who holds it
     }
 
+    void Awake() { if (!TryGetComponent(out making)) making = gameObject.AddComponent<Making>(); }
+
     void Start()
     {
+        Save.Part("gear", Gear.Kept, Gear.Restore);
         Chum.Register();
-        Save.Part("pouch", () => things.Concat(tying ? tying.Holds : new Food[0]).Concat(baiting ? baiting.Holds : new Food[0]).Select(f => (int)f).ToList(), list =>
+        Save.Part("pouch", () => things.Concat(tying ? tying.Holds : new Food[0]).Concat(making ? making.Holds : new Food[0]).Concat(baiting ? baiting.Holds : new Food[0]).Select(f => (int)f).ToList(), list =>
         {
             things.Clear();
             foreach (int f in list) if (f >= 0 && f < shapes.Length && shapes[f] && things.Count < Most) things.Add((Food)f);
@@ -81,7 +87,9 @@ public class Pouch : Chore
     bool CanFry(CampSpot spot) => camper.stone && !Is(spot, CampSpot.Kind.Pot) && camper.stone.Takes(things[chosen]);
     bool CanBurn(CampSpot spot) => Is(spot, CampSpot.Kind.Fire) && things[chosen] == Food.Twigs;
 
-    public override string Offer(CampSpot spot)
+    public override string Offer(CampSpot spot) => open && !handing.Busy && Makes is { } s ? Offers(spot).Replace("   Tab  접기", $"   F  {s.does}   Tab  접기") : Offers(spot);
+
+    string Offers(CampSpot spot)
     {
         if (!open) return "";
         if (handing.Busy) return handing.Away ? "넣는 중" : "";
@@ -174,6 +182,14 @@ public class Pouch : Chore
         Fly(dt);
         Drift(dt);
         if (!open) return;
+        if (tossing < 0 && !handing.Busy && Controls.Pressed(UnityEngine.InputSystem.Key.F) && Makes is { } make)
+        {
+            foreach (var f in make.needs) things.Remove(f);
+            Lay();
+            Fold();
+            making.Begin(make);
+            return;
+        }
         // A bait thrown by the handful (밑밥) where one looks on the water: F, a face button on a pad (it lays a rod down only with the cloth shut).
         // A second F while the hand is out is let go by.
         if (tossing < 0 && !handing.Busy && !OnFly && All > 0 && Baiting.Is(things[chosen]) && Controls.Pressed(UnityEngine.InputSystem.Key.F) && ChumAt() is { } to)

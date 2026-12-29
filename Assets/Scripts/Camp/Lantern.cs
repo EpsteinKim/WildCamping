@@ -16,7 +16,9 @@ public class Lantern : Chore
 
     /// A wick burns at 2000 K, but an eye that has sat by it takes half of that for white: at 2000 a grey card on the ground came out brick red.
     public const float Kelvin = 2700;
-    const float Standing = 2.3f, Carried = 0.06f, Beam = 62, InBoat = 7; // candela of white: with this colour the same lux as 3, 0.08, 80 and 9 gave at 2000 K
+    const float Standing = 2.3f, Carried = 0.06f, Burns = 62, InBoat = 7; // candela of white: with this colour the same lux as 3, 0.08, 80 and 9 gave at 2000 K
+    /// The wick's light through a glass as clean as it is (Gear).
+    static float Beam => Burns * Gear.Light;
     /// How far over the flame the beam is while the lantern stands: from the flame itself every pebble would shade the ground behind it.
     const float Over = 0.6f;
     /// On the thwart behind the rower, in the boat's own space: it lights hands, hull and water and does not stand before the float.

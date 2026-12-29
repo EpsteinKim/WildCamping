@@ -19,6 +19,8 @@ public class GearTests
         var moth = FlyBox.Known(new() { new Catch { kind = "붕어", hours = 22.5, by = "fly:0" } })[1];
         Assert.That(Hatches.Name(moth), Is.EqualTo("손수 맨 나방 파리"));
         Assert.That(Hatches.Matches(moth, Insect.None) && !Hatches.Matches(moth, Insect.Midge) && !Hatches.Matches(moth, Insect.Mayfly), Is.True, "as the brown fly");
+        foreach (float size in Hatches.Sizes) foreach (float shade in new[] { Hatches.Moth, Hatches.Caddis })
+            Assert.That(Hatches.Seen(new Dressing(shade, size), 1), Is.EqualTo(Hatches.Seen(new Dressing(0.35f, size), 1)), "in dull water as the brown fly of its size");
         Assert.That(Hatches.Name(new Dressing(0, 1.3f)), Is.EqualTo("손수 맨 검은 큰 파리"), "an old one keeps its name");
     }
 

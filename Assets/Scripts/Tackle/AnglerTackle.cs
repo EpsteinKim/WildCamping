@@ -411,7 +411,7 @@ public partial class Angler
             posts = new Transform[Sunk];
             for (int i = 0; i < Sunk; i++)
             {
-                if (i == LookOf(new Dressing(Hatches.Moth, 1), false)) continue; // the white moth has none: its own wing is seen
+                if (i == LookOf(new Dressing(Hatches.Moth, 1), false) || i == LookOf(new Dressing(Hatches.Caddis, 1), false)) continue; // these have none: their own wings are seen
                 var post = Shape(PrimitiveType.Cylinder, postLook, flyLooks[i], new Vector3(0, 0.0039f, -0.0022f), new Vector3(0.0028f, 0.0033f, 0.0028f), 0);
                 post.GetComponent<MeshFilter>().sharedMesh = tuft ??= Tuft(54, 0.25f, 0.02f); // a tuft, not a column: grown far out, a cylinder was a small brick at 9 m
                 post.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -1486,8 +1486,8 @@ public partial class Angler
         // Taken, the dry fly is sucked under with the fish's mouth: gone from the top, as one sees it go (drawn on at its large size it sat on the ring).
         fly.SetPositionAndRotation(taken ? chase.At + (Nymph ? Vector3.zero : Vector3.down * 0.08f) : cast.Fly + Vector3.up * 0.003f, Quaternion.Slerp(fly.rotation, rest, 14 * dt));
         // Up to ten times its size far out: at 14 m and seven times the dry fly was a dark speck that took looking for (Logs/tackle-edit/01-rods-baitseye).
-        fly.localScale = Vector3.one * (taken && !Nymph ? 1 : Dressed.shade == Hatches.Moth ? Mathf.Clamp(far / 0.95f, 1, 15) : Mathf.Clamp(far / 1.4f, 1, 10)); // the moth has no bright post: its wing has to be found alone
-        // On the water the post is never under some 12 by 15 pixels, larger than life far out as the rule allows: at 8.7 m by dusk it was a speck
+        fly.localScale = Vector3.one * (taken && !Nymph ? 1 : Dressed.shade >= Hatches.Moth ? Mathf.Clamp(far / 0.95f, 1, 15) : Mathf.Clamp(far / 1.4f, 1, 10)); // moth and caddis have no bright post: the wing has to be found alone
+        // On the water the post is never under some 10 by 12 pixels, larger than life far out as the rule allows: at 8.7 m by dusk it was a speck
         // of four that could not be found in two seconds (notebook, 2026-12-25). Grown from its foot, which stays in the fly.
         if (posts != null)
             foreach (var post in posts)
@@ -1495,7 +1495,7 @@ public partial class Angler
                 if (!post) continue;
                 float s = post.parent.lossyScale.x, on = cast.Wet && !cast.Casting && !taken && Sim.Fish == FishState.None && cast.Out > FlyLine.Least + 0.8f ? 1 : 0; // true size in a fish's mouth (whole3-fly-05-eye: a salmon brick at the release); // not hanging from the tip into the shallows at the feet, where it stood as a small orange hand
                 // By night a third larger still: at 14 m under the full moon it was a small orange speck, found only just (shore, NightCheck.FullFly).
-                float dark = Mathf.Lerp(1.35f, 1, day), wide = Mathf.Max(1, on * 12 * dark * pixel * far / (0.0028f * s)), tall = Mathf.Max(1, on * 15 * dark * pixel * far / (0.0066f * s));
+                float dark = Mathf.Lerp(1.35f, 1, day), wide = Mathf.Max(1, on * 10 * dark * pixel * far / (0.0028f * s)), tall = Mathf.Max(1, on * 12 * dark * pixel * far / (0.0066f * s));
                 post.localScale = new Vector3(0.0028f * wide, 0.0033f * tall, 0.0028f * wide);
                 post.localPosition = new Vector3(0, 0.0006f + 0.0033f * tall, -0.0022f); // on the shank, between wing and hackle: at the eye of the hook it hung in the air
             }
@@ -1778,7 +1778,7 @@ public partial class Angler
     }
     Material wingLook; // the dry fly's pale wing, which gives back the sky's light by day (Glow)
     Material postLook; // the dry fly's post of bright yarn, standing up out of the film (Glow)
-    static readonly Color PostColour = new(1, 0.62f, 0.42f); // hi-vis salmon, as real parachute posts are: white is lost in the glare of the water
+    static readonly Color PostColour = new(0.96f, 0.64f, 0.47f); // hi-vis salmon, as real parachute posts are: white is lost in the glare of the water
     Transform[] posts; // the posts of the dry flies, kept from going under a few pixels far out (ShowFly)
     static Mesh tuft, hairTuft; // the fly's yarn, open; the lure's hair, close
 

@@ -39,7 +39,7 @@ Shader "WildCamping/Fall"
             #endif
             float4 _Brook;                          // x: how much water comes down, y: seconds
             float4 _FallFoot, _FallRight, _FallFace; // the wall's foot on the pool's level (w: height of the fall); right (w: how far below the lip most of it strikes a step); out from the wall (w: how far out the water lands)
-            float4 _FallSun, _FallWay, _FallShade;  // light of sun or moon on white; the way to it; how much of it reaches lip, middle and foot
+            float4 _FallSun, _FallWay, _FallShade;  // light of sun or moon on white (w: 1 the sun, 0 the moon); the way to it; how much of it reaches lip, middle and foot
             float4 _FallWind;                       // xz: metres the air has moved at the foot
 
             struct Mid { float4 at : SV_POSITION; float3 p : TEXCOORD0; float4 uv : TEXCOORD1; float4 more : TEXCOORD2; float3 light : COLOR; float3 sky : COLOR1; };
@@ -179,7 +179,7 @@ Shader "WildCamping/Fall"
                 {
                     float x = i.uv.x, t = i.uv.y, seed = i.more.x, thick = i.more.y;
                     float left = fmod(_Brook.y, 64) - t; // when this water went over the lip; the picture repeats within 64 seconds at every scale
-                    float torn = smoothstep(0.25, 1.1, t), rim = 1 - abs(i.uv.z);
+                    float torn = smoothstep(0.15, 0.85, t), rim = 1 - abs(i.uv.z);
                     x += torn * min(t, 2) * (0.063 * sin(left * 9 + x * 1.9 + seed * 17) + 0.021 * sin(left * 23 - x * 2.7 + seed * 41)); // every lump keeps its own way aside: strings cross and part, where they hung side by side like combed hair
                     float surge = Noise(float2(x * 0.7 + seed, left * 0.21875 + seed)).z; // strings of it, never the same amount for long
                     // Clumps on their way down: narrow and long where it leaves the lip, half a metre wide and no more than twice as long once it is torn. Narrow ones all the way were a string curtain.
@@ -207,7 +207,7 @@ Shader "WildCamping/Fall"
                     float side = saturate(0.8 + 1.5 * (slope.x * dot(_FallWay.xyz, across) + slope.y * _FallWay.y));
                     float thin = 1 + 1.4 * (1 - deep) * pow(saturate(dot(v, _FallWay.xyz)), 6), full = saturate(deep * 1.4);
                     light = i.light * side * lerp(0.6, 1.25, full) * thin + i.sky * lerp(0.8, 2.5, full) * (1 + 0.8 * slope.y);
-                    light *= pow(SkyShare(), 0.65); // by night it stood there as if lit from within: 76 times the rock behind it, by day 28 times
+                    light *= lerp(pow(SkyShare(), 0.65), 1, _FallSun.w * saturate(Luminance(i.light) / max(Luminance(i.sky), 1e-6))); // by night it stood there as if lit from within: 76 times the rock behind it, by day 28 times
                     light *= lerp(1, 3, saturate(1.4 * (1 - SkyShare())) * saturate((far - 25) / 40) * step(_FallFoot.y, 20)); // the small land's landmark: by night the eye finds white water long before the rock round it, and from the camp it was lost there. Close by it stays as it is
                     // Glassy and dark where it bends over the lip, white once air is in it.
                     float glass = 1 - smoothstep(0.08, 0.6, t + 0.35 * (c.z - 0.5));

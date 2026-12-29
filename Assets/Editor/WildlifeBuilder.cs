@@ -57,6 +57,8 @@ public static class WildlifeBuilder
         var cliff = GameObject.Find("Practice cliff");
         if (cliff) w.cliff = cliff.transform;
         w.perches = Array.ConvertAll(ground.terrainData.treePrototypes, p => Perches(p.prefab.name));
+        w.posts = UnityEngine.Object.FindObjectsByType<Transform>().Where(t => t.name == "cairn" && t.GetComponentInChildren<MeshFilter>()).Select(t => t.GetComponentsInChildren<MeshFilter>().SelectMany(f => f.sharedMesh.vertices.Select(f.transform.TransformPoint)).OrderByDescending(v => v.y).First()).ToArray();
+        Debug.Log($"WILDLIFE posts {w.posts.Length}");
         Debug.Log("WILDLIFE ADDED perches " + string.Join(" ", w.perches.Select(p => p.at.Length)) + " lamps " + w.lamps.Length);
     }
 

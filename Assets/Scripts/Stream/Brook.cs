@@ -365,11 +365,16 @@ public static class Brook
         return y + (Noise(local.x / 2.1f, local.y / 2.1f) - 0.5f) * 0.3f;
     }
 
+    /// In the slow bend of the small land the current has cut the outer bank steep, waist-deep at its very foot, and laid a flat bar against the inner one. 1 at the outer bank, -1 at the inner, 0 elsewhere.
+    public static float Undercut(in Node k, Vector2 at) =>
+        !Land.Small ? 0 : Ease(37, 41, k.s) * Ease(55, 51, k.s) * Mathf.Sign(Vector2.Dot(at - k.at, new Vector2(-k.along.y, k.along.x)));
+
     /// The gravelly bed across one place of the stream, `off` metres from its middle.
     public static float Cross(in Node k, float off, Vector2 at)
     {
         float t = off / k.half, bars = (Rough(at, 1.7f) - 0.5f) * (k.s > Down[^1].s - 30 ? 0.3f : 0.12f);
-        return (t < 1 ? k.level - (k.deep + k.hole) * Mathf.Pow(1 - t * t, 0.8f) : k.level + 0.06f + (off - k.half) * Mathf.Lerp(0.24f, 0.05f, k.fan)) + bars * Mathf.Min(1, k.deep * 4);
+        float bend = Undercut(k, at), round = Mathf.Lerp(0.8f, bend > 0 ? 0.3f : 1.25f, Mathf.Abs(bend));
+        return (t < 1 ? k.level - (k.deep + k.hole) * Mathf.Pow(1 - t * t, round) : k.level + 0.06f + (off - k.half) * Mathf.Lerp(0.24f, 0.05f, k.fan)) + bars * Mathf.Min(1, k.deep * 4);
     }
 
     /// The bed as it is seen, near the water. Returns false away from it.

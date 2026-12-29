@@ -1074,6 +1074,12 @@ public partial class Angler : MonoBehaviour
     /// How the body gives with the other arm and with the fish that hangs on the line, metres in the view.
     public Vector3 Swayed { get; set; }
 
+    /// For the trunk (Hands): how far the arm is drawn back for a cast, 0 the moment it is let go; and the walk.
+    public float DrawnBack => load > 0 ? Way == Tackle.Fly ? 0.5f : Mathf.Clamp01(-swing / 70) : 0;
+    public float Walking => walking;
+    public float Strode => stride;
+    Hands arms;
+
     /// Puts the grip in the hand and returns where an unbent tip would be.
     Vector3 PoseRod(float angle)
     {
@@ -1214,6 +1220,8 @@ public partial class Angler : MonoBehaviour
             var over = reach + Vector3.up * Mathf.Sqrt(Mathf.Max(0.25f, RodLength * RodLength - reach.sqrMagnitude));
             rod.SetPositionAndRotation(Vector3.Lerp(rod.position, butt, t), Quaternion.Slerp(rod.rotation, Quaternion.LookRotation(over, level * Vector3.up), t));
         }
+        if (!arms) arms = GetComponent<Hands>();
+        if (arms) rod.position = Vector3.Lerp(rod.position, arms.Within(rod.position, rod.rotation), 1 - tucked);
         // Nobody holds a rod dead still: the breath lifts the shoulder, the arm sways, and what the other arm does comes through the body (Hands.Fish).
         float breath = Mathf.Sin(clock * 1.4f + 5 * Mathf.PerlinNoise(clock * 0.11f, 3));
         rod.SetPositionAndRotation(rod.position + eye.rotation * (Swayed + new Vector3(Drift(5) * 0.005f, breath * 0.0009f + Drift(6) * 0.003f, 0)),

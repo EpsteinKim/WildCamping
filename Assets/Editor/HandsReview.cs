@@ -888,6 +888,20 @@ public static partial class HandsCheck
         (Wide, High, Columns) = (800, 600, 4);
     });
 
+    /// `ArmsBig`: the sleeves large, from the eye: at rest, winding, with a fish on, a trout in both arms; then the same looking 30 degrees down.
+    static void ArmsBig() => Run(() =>
+    {
+        (Wide, High, Columns) = (1280, 720, 2);
+        rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        void Both() { Seen(Eyes); var was = cam.transform.localRotation; cam.transform.localRotation = Quaternion.Euler(30, 0, 0); Step(0.8f); Seen(Eyes); cam.transform.localRotation = was; Step(0.8f); }
+        Take(Tackle.Lure); Step(2); angler.Hold = true; Step(0.8f); angler.Hold = false; Step(3);
+        angler.Reel = true; Step(1.2f); Both(); angler.Reel = false;
+        Hooked(1.2f, 9); angler.Reel = true; Step(2); Both(); angler.Reel = false;
+        Land("무지개송어", 1.2f); Step(3); Both();
+        Sheet("arms-big");
+        (Wide, High, Columns) = (800, 600, 4);
+    });
+
     /// `Lift`: a trout comes up on the line and into the hands, every 0.2 s: where the arm under it comes from.
     static void Lift() => Run(() =>
     {

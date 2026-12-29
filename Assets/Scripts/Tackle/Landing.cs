@@ -85,9 +85,16 @@ public partial class Angler
         else
         {
             float up = Mathf.SmoothStep(0, 1, lift / Taken);
-            var swung = Vector3.Lerp(Sim.FishPosition, eye.TransformPoint(Hung), up) + Vector3.up * ((Rower.Under ? 0.6f : 0.35f) * Mathf.Sin(up * Mathf.PI));
+            // Swung up in an arc out before the angler, in sight all the way: lifted straight from the feet to the hand it sank below the view for
+            // 0.3 s as the hop over it died away (RodLiftTip, second row).
+            // Up first, then in: lifted out it rises to the height of the hands while still out over the water, and comes in at that height. Drawn
+            // in and up together it was 0.9 m under the eye 1.4 m off, below the view for 0.3 s (RodLiftTip, second row).
+            Vector3 from = Sim.FishPosition, to = eye.TransformPoint(Hung);
+            var swung = Vector3.Lerp(from, to, up);
+            if (!Rower.Under) swung.y = Mathf.Lerp(from.y, to.y, 1 - Mathf.Pow(1 - up, 3));
+            else swung += Vector3.up * (0.6f * Mathf.Sin(up * Mathf.PI));
             // It hangs from the tip on the line: never up beside it or over it, where the line ran up from the tip to the mouth (RodLiftTip 0.55 s).
-            if (!Rower.Under) swung.y = Mathf.Min(swung.y, tip.y - 0.25f - 0.5f * fish.Length);
+            if (!Rower.Under) swung.y = Mathf.Min(swung.y, tip.y - 0.12f - 0.5f * fish.Length);
             fish.Hang(swung, eye.position, dt, Who.nature.wriggle, Eel, OneHand, LeftToFish); // in the boat over the rail; still when the hand is on its way
         }
         (Cradle, Stem) = (body.TransformPoint(0, 0, Belly), fish.Stem);

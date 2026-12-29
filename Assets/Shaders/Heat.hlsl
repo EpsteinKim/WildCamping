@@ -489,7 +489,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float3 scanSoft = lerp(scanBase, scanCook, 0.5);
     scanSoft = lerp(dot(scanSoft, float3(0.3, 0.59, 0.11)).xxx, scanSoft, 0.67);
     float3 scanned = lerp(max(scanBase * 1.1, scanSoft), scanSoft, smoothstep(0.2, 1.0, brown)) * clamp(own, 0.5, 1.5);
-    scanned *= lerp(1, 0.72, smoothstep(0.2, 0.7, high)); // brown along the back
+    scanned *= lerp(1, 0.82, smoothstep(0.3, 0.8, high)); // brown along the back
+    // Done to a turn it is golden brown, an amber crust, not mud: the scan's browns lifted and warmed while it is not yet near burnt (at noon on
+    // the stick it read as charcoal, the user: one cannot tell when it is done). Dark stays for the edges, fins and near burnt (below).
+    float golden = (1 - smoothstep(0.9, 1.25, brown)) * smoothstep(0.3, 0.8, flank.y);
+    scanned = lerp(scanned, scanned * float3(1.45, 1.2, 0.8) + float3(0.04, 0.025, 0.0), golden);
     scanned = lerp(scanned, skin * float3(0.75, 0.72, 0.66) * dot(scanSoft, 0.333) * 2.4, 0.35 * smoothstep(0.0, -0.6, high) * (1 - smoothstep(0.9, 1.3, brown))); // silver showing through low on the flank
     colour = lerp(colour, scanned, useScan * smoothstep(0.3, 0.8, flank.y));
     // Fried flat on the stone (photographs of whole trout fried on stone or in a pan): ONE even brown field where the flank lay flat, over the
@@ -637,7 +641,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Near burnt (either side, by the smoke and the words at 1.25) the darkest of the four on the picture: the seen flank dries and darkens with the
     // heat coming through, half as light as done (measured on the pictures, raw 1, turn 0.75, done 0.45, near burnt 0.22).
     float nearBurnt = whole * (1 - shroom) * smoothstep(1.05, 1.35, max(_Left.z, _Right.z));
-    colour *= lerp(1, 0.56, whole * (1 - onStone) * (1 - eye) * smoothstep(0.6, 0.9, flank.y) * step(dot(_Eaten.xyz + _EatenFar.xyz, 1), 0.001)); // over the fire only: eaten by day, against the sky, it was nearly black // done on the stick a shade darker (measured 0.52 of raw at 0.75, asked 0.45)
+    colour *= lerp(1, 0.9, whole * (1 - onStone) * (1 - eye) * smoothstep(0.6, 0.9, flank.y) * step(dot(_Eaten.xyz + _EatenFar.xyz, 1), 0.001)); // over the fire only: eaten by day, against the sky, it was nearly black // done on the stick a shade darker (measured 0.52 of raw at 0.75, asked 0.45)
     colour *= lerp(1, lerp(0.17, 0.25, onStone), nearBurnt * (1 - eye)); // at 0.25 it was 0.33 of raw by night on the stick, 0.24 by day on the stone; with its mirror at 0.008, at 0.15 still 0.26
     surfaceData.baseColor = lerp(colour, lerp(charred, float3(0.26, 0.25, 0.24), ash), black);
     surfaceData.baseColor *= lerp(1, lerp(0.45, 1, smoothstep(0, 0.25, lift)), wall);

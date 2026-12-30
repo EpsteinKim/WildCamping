@@ -887,7 +887,7 @@ public partial class Angler : MonoBehaviour
             // A WF5 line is a millimetre thick: so near by, and further off never under a pixel and a half of the screen, the leader a pixel, so that
             // it stays seen and does not fall into dashes on the 67 % picture. At three pixels at the least it was a yellow rope with knots before
             // the eye (Logs/tackle-edit/05-rods-brooktake).
-            float width = fly ? Mathf.Max(0.0018f, away * pixel * 2.25f) / Mathf.Max(0.2f, line.widthMultiplier) : Mathf.Max(0.00025f, away * pixel * 1.25f); // the fly line half again as wide for its soft edges
+            float width = fly ? Mathf.Max(0.0018f, away * pixel * 2.25f) / Mathf.Max(0.2f, line.widthMultiplier) : Mathf.Max(0.00025f, away * pixel * MonoPixels); // the fly line half again as wide for its soft edges
             // A weight-forward line thins over its last 2.5 m to the leader (the front taper): drawn even to its end it was a rope.
             if (fly && leaderLine && leaderLine.enabled) width *= Mathf.Lerp(1, 0.6f, Mathf.InverseLerp(all - 2.5f, all, along));
             lineKeys[k++] = new Keyframe(t, width, 0, 0);
@@ -899,6 +899,7 @@ public partial class Angler : MonoBehaviour
         line.widthCurve = lineCurve;
         line.widthMultiplier = fly ? line.widthMultiplier : 1;
     }
+    public static float MonoPixels = 1.6f, MonoDay = 0.12f; // the mono line at least so many pixels wide; its own light by day (was 1.25 and 0.25: hardly seen from tip to water in any cell, rods-round)
     LineRenderer leaderLine;
     Vector3[] linePoints = new Vector3[64];
     readonly Keyframe[] lineKeys = new Keyframe[32];
@@ -1479,7 +1480,8 @@ public partial class Angler : MonoBehaviour
         // the pale pebbles (4986457a, 19:30).
         float sunUp = life && life.Sunward != Vector3.zero ? Mathf.Clamp01(life.Sunward.y / 0.4f) : 0;
         // A little of its own at dusk and by night, so that a thin grey thread can be followed from the tip to the water when looked for.
-        if (lineSkin) lineSkin.SetColor("_EmissiveColor", new Color(0.8f, 0.83f, 0.8f) * Mathf.Lerp(0.035f, 0.25f, day * sunUp * sunUp * Weather.Now.Sun));
+        // By day less than the sky behind it gives: at 0.25 the pale thread was lost against the sky over the tip (rods-round, judge 2026-12-30).
+        if (lineSkin) lineSkin.SetColor("_EmissiveColor", new Color(0.8f, 0.83f, 0.8f) * Mathf.Lerp(0.035f, MonoDay, day * sunUp * sunUp * Weather.Now.Sun));
         // And dimmer and duller itself as the light goes: clear and smooth, it gave back the bright west sky over dark water and stones. Only its
         // colour: the material is see-through and its alpha is the line's own (scaled with it, it was gone by 19:30 and all night).
         if (lineSkin && Mathf.Abs(sunUp - lineLit) > 0.01f)
@@ -1557,7 +1559,8 @@ public partial class Angler : MonoBehaviour
             shank = shank.sqrMagnitude > 1e-6f ? shank.normalized : Vector3.down;
             var across = Vector3.Cross(shank, (hookAt - eye.position).normalized);
             rigHook.SetPositionAndRotation(hookAt, Quaternion.LookRotation(-shank, across.sqrMagnitude > 1e-6f ? across : Vector3.forward));
-            rigHook.localScale = Vector3.one;
+            // On a fish the size of its mouth, as in the hand (ToMouth): on a smelt under 100 g it was drawn as large as its eye (fish-art).
+            rigHook.localScale = Vector3.one * (onFish ? Mathf.Clamp(fish.Length / 0.25f, 0.5f, 1) : 1);
             rigHook.gameObject.SetActive(bobber.gameObject.activeSelf);
         }
         if (onHook) onHook.SetPositionAndRotation(hookAt, rigHook ? rigHook.rotation : Quaternion.LookRotation(Vector3.up));

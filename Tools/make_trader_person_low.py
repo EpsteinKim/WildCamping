@@ -60,7 +60,7 @@ tree = BVHTree.FromPolygons([v.co[:] for v in me.vertices], [q.vertices[:] for q
 for h in np.arange(nu - .066, nu - .036, .0005): hit = tree.ray_cast(jaw + A3 * float(h) + F3 * .3, -F3)[3]; probe.append((-(.3 - hit) if hit else -9, float(h)))
 lips = min(probe)[1]; gap = [h for q, h in probe if q < np.median([q for q, _ in probe]) - .006]; wide = max(gap) - min(gap) if gap else 0; print('LOW nose', round(float(nu), 3), 'lips', round(lips, 3), 'open by', round(wide, 4)); lips = max(gap) if gap else lips
 front = ramp(f, nf - .075, nf - .045); rise = front * ramp(u, lips - .05, lips - wide - .001) * (u < lips - wide * .4); c = c + axis * (rise * wide)[:, None]; u = (c - np.array(jaw)) @ axis # the body's mouth stands open: the chin is lifted till it shuts
-side = ramp(f, nf - .125, nf - .095); low_ = nu - .010 + .035 * (1 - ramp(f, nf - .10, nf - .06)); beard = side * (1 - ramp(u, low_ - .010, low_)); mouth = np.exp(-((u - lips) / .0045) ** 2) * (abs(c[:, 0] - jaw.x) < .024) * front; beard *= 1 - .55 * mouth
+side = ramp(f, nf - .125, nf - .095); ragged = np.array([noise.noise(Vector((v[0] * 55, v[1] * 55, 3))) * .007 + noise.noise(Vector((v[0] * 190, v[1] * 190, 7))) * .004 for v in c.tolist()]); low_ = nu - .012 + ragged - .010 * ramp(abs(c[:, 0] - jaw.x), .010, .040) * ramp(f, nf - .07, nf - .03) + .035 * (1 - ramp(f, nf - .10, nf - .06)); beard = side * (1 - ramp(u, low_ - .016, low_ + .002)); mouth = np.exp(-((u - lips) / .0045) ** 2) * (abs(c[:, 0] - jaw.x) < .024) * front; beard *= 1 - .55 * mouth
 only(high['eyes']); k = high['eyes'].modifiers.new('s', 'SUBSURF'); k.levels = 1; bpy.ops.object.modifier_apply(modifier='s'); e = coords(high['eyes']); look = np.zeros(len(e))
 for half in (e[:, 0] < jaw.x, e[:, 0] >= jaw.x): ball = (e[half].max(0) + e[half].min(0)) / 2; d = e[half] - ball; look[half] = np.degrees(np.arccos(np.clip(d @ fore / np.linalg.norm(d, axis=1), -1, 1)))
 material(high['eyes'], None, .2, (30, .01), 0, painted(high['eyes'], mix(mix((.012, .010, .010), (.085, .055, .032), ramp(look, 9, 12)), (.40, .36, .32), ramp(look, 25, 29)))) # pupil, iris, white
@@ -78,7 +78,7 @@ for n, tris in names.items():
     if many > tris: d = o.modifiers.new('d', 'DECIMATE'); d.ratio = tris / many; bpy.ops.object.modifier_apply(modifier='d')
     for layer in list(o.data.uv_layers): o.data.uv_layers.remove(layer)
     for a in list(o.data.color_attributes): o.data.color_attributes.remove(a)
-    o.vertex_groups.clear(); z = coords(o); chest = ramp(z[:, 2], .42, .72) if n in ('poncho', 'coat', 'scarf') else np.zeros(len(z)); head = ramp(z[:, 2], neck.z + .02, neck.z + .09) if n == 'face' else np.full(len(z), float(n in ('hat', 'eyes')))
+    o.vertex_groups.clear(); z = coords(o); chest = ramp(z[:, 2], .42, .72) if n in ('poncho', 'coat', 'scarf') else np.zeros(len(z)); head = np.maximum(ramp(z[:, 2], neck.z + .02, neck.z + .09), ramp(jaw.y - z[:, 1], .035, .06)) if n == 'face' else np.full(len(z), float(n in ('hat', 'eyes')))
     if n == 'face': chest = 1 - head
     for name, w in (('root', 1 - chest - head), ('chest', chest), ('head', head)):
         g = o.vertex_groups.new(name=name)
@@ -166,7 +166,10 @@ if len(args) > 2:
     before = set(O)
     for f in ('Boat/boat.fbx', 'Places/trader_cargo.fbx'): bpy.ops.import_scene.fbx(filepath=f'{art}/{f}')
     for o in set(O) - before: o.hide_render = not (o.name.endswith('LOD0') or o.name == 'trader_flag') or o.type != 'MESH'
-    pic = {'trader': 'Places/trader_d.jpg', 'tarp': 'Camp/tarp_d.jpg', 'blanket': 'Camp/blanket_d.jpg'}
+    for s in (-1, 1): # the oars shipped, as TraderBuilder lays them
+        was = set(O); bpy.ops.import_scene.fbx(filepath=f'{art}/Boat/oar.fbx'); w_ = Matrix.Translation((s * .46, 1.0, .24)) @ Matrix.Rotation(-s * .06, 4, 'Z') @ Matrix.Rotation(-.015, 4, 'X') @ Matrix.Rotation(1.5, 4, 'Y')
+        for o in set(O) - was: o.hide_render = not o.name.startswith('oar_LOD0'); o.matrix_world = w_ @ o.matrix_world if not o.parent else o.matrix_world
+    pic = {'oar': 'Boat/oar_d.jpg', 'trader': 'Places/trader_d.jpg', 'tarp': 'Camp/tarp_d.jpg', 'blanket': 'Camp/blanket_d.jpg'}
     for k in {s.material for o in set(O) - before if o.type == 'MESH' for s in o.material_slots if s.material}:
         k.use_nodes = True; q = next(x for x in k.node_tree.nodes if x.type == 'BSDF_PRINCIPLED'); i = k.node_tree.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(f"{art}/{pic.get(k.name.split('.')[0], 'Places/planks_grey_d.jpg')}"); k.node_tree.links.new(i.outputs[0], q.inputs['Base Color']); q.inputs['Roughness'].default_value = .8
     w = scene.world or bpy.data.worlds.new('w'); scene.world = w; w.use_nodes = True; bg = next(x for x in w.node_tree.nodes if x.type == 'BACKGROUND')
@@ -178,4 +181,8 @@ if len(args) > 2:
     for name, way, far, light in (('front', (.15, -1, .3), 3, 0), ('side', (1, -.05, .2), 3, 0), ('near', (-.35, -1, .55), 1.7, 1), ('back', (-.35, 1, .3), 3, 2), ('shore', (.45, -1, .17), 9, 0)):
         power, tone, turn, sky = day[light]; sun.data.energy = power; sun.data.color = tone; sun.rotation_euler = turn; bg.inputs[0].default_value = (.62, .72, .85, 1); bg.inputs[1].default_value = sky
         cam.data.lens = 60; cam.location = mid + Vector(way).normalized() * far; cam.rotation_euler = (mid - cam.location).to_track_quat('-Z', 'Y').to_euler(); scene.render.filepath = f'{work}/grey_{name}.png'; bpy.ops.render.render(write_still=True)
+    head = bones.pose.bones['head']; rest_ = head.matrix.copy()
+    for name, nod, yaw, way in (('nod', 11, 0, (.2, -1, .5)), ('nodside', 11, 0, (1, -.2, .1)), ('turn', -3, 52, (.8, -1, .4)), ('turnback', -3, -52, (.8, -1, .4))): # the farthest that Trader.Look bends the neck
+        at = rest_.translation; head.matrix = Matrix.Translation(at) @ Matrix.Rotation(np.radians(yaw), 4, 'Z') @ Matrix.Rotation(np.radians(nod), 4, 'X') @ Matrix.Translation(-at) @ rest_; bpy.context.view_layer.update()
+        mid = Vector((0, 1.38, .88)); cam.data.lens = 60; cam.location = mid + Vector(way).normalized() * 1.3; cam.rotation_euler = (mid - cam.location).to_track_quat('-Z', 'Y').to_euler(); scene.render.filepath = f'{work}/pose_{name}.png'; bpy.ops.render.render(write_still=True)
 print('MAN DONE')

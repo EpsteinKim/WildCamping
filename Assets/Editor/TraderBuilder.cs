@@ -28,6 +28,13 @@ public static class TraderBuilder
         var cargo = BoatBuilder.Model(Art + "trader_cargo.fbx", boat.transform, n => World + n switch { "tarp" => "camp_tarp.mat", "blanket" => "camp_blanket.mat", _ => "trader.mat" });
         BoatBuilder.Lods(cargo, 0.35f, 0.1f, 0.012f);
         foreach (var r in cargo.GetComponentsInChildren<MeshRenderer>().Where(r => !r.name.EndsWith("LOD0"))) r.shadowCastingMode = ShadowCastingMode.Off; // farther off the hull's shadow is all one sees
+        // Its oars, shipped along the thwarts with the blades to the bow: the traveller's own once more.
+        foreach (int side in new[] { -1, 1 })
+        {
+            var oar = Object.Instantiate(own.Find("Left oar").gameObject, boat.transform);
+            oar.name = "oar";
+            oar.transform.SetLocalPositionAndRotation(new Vector3(side * 0.46f, 0.24f, -1), Quaternion.LookRotation(new Vector3(-side * 0.06f, 0.015f, 1)) * Quaternion.Euler(0, 0, 86));
+        }
         // By itself, not in the cargo's levels: it swings about the pole.
         var flag = cargo.GetComponentsInChildren<MeshRenderer>().First(r => r.name == "trader_flag");
         flag.transform.SetParent(boat.transform, true);

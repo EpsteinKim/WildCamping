@@ -37,9 +37,10 @@
 ## 장면
 - `Assets/Editor/TraderBuilder.cs`: 물가에서 불에 가장 가까운 자리(저장된 세계에서 불까지 20 m, 내 배까지 5.7 m). 배는 내 배의 선체를 그대로 복제. BoatBuilder, LiesBuilder, BoulderBuilder 뒤, GuideBuilder 앞에서 부른다.
 - 짐: `Tools/make_trader_pictures.py`(그림 한 장에 모음), `Tools/make_trader.py`(Blender). 상자 둘, 방수포, 바구니, 주전자, 담요, 손저울, 장부판, 고물의 종과 천.
-- 사람: `trader_man` (LOD 셋, 뼈 셋 root/chest/head). 움직임은 Trader.Look 한 곳, 클립 없음.
+- 사람: `trader_man` (LOD 셋, 뼈 셋 root/chest/head). 움직임은 Trader.Look 한 곳, 클립 없음. 노 두 자루는 내 배의 노를 복제해 가로판에 얹음.
+- 놀이로 보기: `Tools/check_polish.sh <이름> trade` (빌드한 게임에서 키로 생선을 넘기고 찻잎을 받고, 배가 오고 감을 봄). 아직 한 번도 돌리지 않음.
 
 ## 사람을 만드는 법
 1. `Tools/make_trader_person.py`: 몸(Human Base Meshes, CC0)을 앉히고, 바지와 저고리와 부채꼴로 마름질한 양모 망토를 천으로 떨어뜨리고, 목도리를 두르고, 손은 게임의 손(Art/Hands/arm_L, arm_R)을 굽혀 얹고, 장화는 발의 껍질에서. 모자는 Poly Haven fishermans_hat(CC0). `<작업 폴더>/person.blend`와 회색 그림이 나온다.
-2. `Tools/make_trader_person_low.py`: 15,072 / 4,999 / 1,199 삼각형, 재질 하나, 2048 한 벌(색, 노멀, 마스크). 그림 자리가 겹치는 면은 따로 떼어 편다(겹치면 망토에 검은 구멍처럼 보였다).
+2. `Tools/make_trader_person_low.py`: 15,130 / 4,999 / 1,192 삼각형, 재질 하나, 2048 한 벌(색, 노멀, 마스크). 그림 자리가 겹치는 면은 따로 떼어 편다(겹치면 망토에 검은 구멍처럼 보였다).
 - 사람 사진은 저장소에 넣지 않는다(공개 저장소).

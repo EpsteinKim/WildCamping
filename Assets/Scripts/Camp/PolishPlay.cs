@@ -18,7 +18,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "trade" => Barter(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -39,6 +39,40 @@ public static partial class CampLifePlay
         }
 
         void Turn(float yaw, float pitch) { player.transform.rotation = Quaternion.Euler(0, yaw, 0); On<Walker>().Pitch = pitch; }
+
+        /// The trader comes, one fish is handed over and tea taken with the keys, the trader nods and is gone at four.
+        IEnumerator Barter()
+        {
+            // The world stands still while the list lies open, so by the real clock.
+            IEnumerator Tap(Key key) { down.Add(key); Send(); yield return new WaitForSecondsRealtime(0.1f); down.Remove(key); Send(); yield return new WaitForSecondsRealtime(0.3f); }
+            var (day, trader, camper) = (FindAnyObjectByType<Day>(), On<Trader>(), On<Camper>());
+            Vector3 lies = trader.boat.position, land = trader.boat.forward;
+            Look(player.transform.position * 2 - lies); // nobody sees the boat come
+            day.Show(33); yield return Wait(1);
+            Expect(trader.boat.gameObject.activeSelf, "the boat is there at nine on the second day");
+            for (int i = 0; i < 2; i++) camper.GiveFish(1.2f, "산천어");
+            yield return Go(lies + land * 2.9f, lies + Vector3.up * 0.4f); yield return Wait(1.5f);
+            yield return Shot("trade-come");
+            yield return Press(Key.E); yield return new WaitForSecondsRealtime(1.2f);
+            Expect(Frame.Laid, "E opens the list");
+            var (tally, fish) = (Trade.Tally, camper.FishInBag);
+            yield return Shot("trade-before");
+            yield return Tap(Key.Enter);
+            Expect(Trade.Tally > tally && camper.FishInBag == fish - 1, $"a fish for {Trade.Tally - tally}, {camper.FishInBag} of {fish} left in the bag");
+            for (int i = 0; i < 6; i++) { yield return Shot($"trade-nod{i}"); yield return new WaitForSecondsRealtime(0.15f); }
+            yield return Tap(Key.Enter);
+            yield return Tap(Key.Escape); yield return Wait(0.3f);
+            Expect(!Frame.Laid && Time.timeScale == 1, "Esc folds it and the world goes on");
+            trader.Open(false); yield return new WaitForSecondsRealtime(0.4f);
+            (tally, fish) = (Trade.Tally, Trade.Have(Ware.Tea));
+            yield return Tap(Key.Enter); // the first line: tea
+            Expect(Trade.Have(Ware.Tea) > fish && Trade.Tally < tally, $"tea {Trade.Have(Ware.Tea)}, tally {tally} to {Trade.Tally}");
+            yield return Shot("trade-after");
+            yield return Tap(Key.Escape);
+            Look(player.transform.position * 2 - lies);
+            day.Show(40); yield return Wait(1);
+            Expect(!trader.boat.gameObject.activeSelf, "the boat is gone at four");
+        }
 
         IEnumerator Steam()
         {

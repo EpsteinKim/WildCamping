@@ -144,7 +144,7 @@ nx, ny, SHUT, FULL = 90, 28, 3, .80; at = (neck.x, neck.y - .025); z0 = neck.z +
 for j in range(ny + 1):
     for i in range(nx + 1):
         a = (i / nx - .5) * (2 * math.pi - .05); front = (1 + math.cos(math.pi - a)) / 2 # a = 0 behind, the opening at both ends
-        long = .66 - .22 * front ** 1.5; d = j / ny * long; vs.append((at[0] + math.sin(a) * (.104 + d * FULL), at[1] + math.cos(a) * (.120 + d * FULL), z0 - .030 * front - d * math.sqrt(1 - FULL * FULL)))
+        long = .66 - .29 * front ** 1.5; d = j / ny * long; vs.append((at[0] + math.sin(a) * (.104 + d * FULL), at[1] + math.cos(a) * (.120 + d * FULL), z0 - .030 * front - d * math.sqrt(1 - FULL * FULL)))
         uv.append((a * .4, min(long - d, (min(i, nx - i) / nx * 2 * math.pi * (.12 + d * FULL)) if j > SHUT else 9)))
 row = nx + 1; same = lambda k: k - nx if k % row == nx and k // row <= SHUT else k # shut above the toggle
 fs = [(j * row + i, (j + 1) * row + i, (j + 1) * row + i + 1, j * row + i + 1) for j in range(ny) for i in range(nx)]

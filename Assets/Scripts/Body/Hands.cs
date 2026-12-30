@@ -25,6 +25,7 @@ public class Hands : MonoBehaviour
     Quaternion onKnob; // how the winding hand lies on it, in the rod's space
     float crossed = 1, lowered, inAir, neckThick, turnedOver, slack, bow, raised, raisedSpeed, finger, idle, step, fought, hauled, asked, unwound, parted, pitch, rises, under = 16; // under: degrees the palm is turned under the grip
     readonly HandPose[] freed = { new(), new() }; // how each hand last held something, from the eye and turned with the body
+    static readonly Vector3 idleThumb = new HandPose().Thumb;
     readonly float[] since = { 1, 1 };            // 0 to 1: it has let go and sinks to the hip
     readonly HandHold[] last = new HandHold[2];
     readonly HandPose[] leaving = { new(), new() }; // how it was when it set out for the next, level with the eye
@@ -121,11 +122,15 @@ public class Hands : MonoBehaviour
                 }
                 else if (since[i] < 1)
                 {
-                    // Let go, a hand goes limp: the wrist sinks, the fingers fall one after the other, and the left is a little behind the right.
+                    // Let go, a hand goes limp (one that lay palm up under something slips out to the side, and the forearm turns it thumb up on the way): the wrist sinks, the fingers fall one after the other, and the left is a little behind the right.
                     since[i] = Mathf.Min(1, since[i] + dt / (side < 0 ? 0.46f : 0.38f));
                     float away = Mathf.SmoothStep(0, 1, since[i]);
                     holding.Set(freed[i]);
-                    (holding.Wrist, holding.Rotation) = (eye.position + ahead * Vector3.Lerp(freed[i].Wrist, hip, away), ahead * freed[i].Rotation * Quaternion.Euler((side < 0 ? 26 : 18) * away * Vector3.Dot(freed[i].Rotation * Vector3.up, Vector3.up), 0, side * -10 * away)); // down, whichever way the palm looks
+                    float palmUp = Mathf.Clamp01(-(freed[i].Rotation * Vector3.up).y), turns = Mathf.Min(1, since[i] * 2), slips = palmUp * Mathf.Sin(Mathf.PI * away);
+                    holding.Thumb = Vector3.Slerp(freed[i].Thumb, idleThumb, turns);
+                    var rolled = freed[i].Rotation * Quaternion.Euler(0, 0, side * (Mathf.Asin(palmUp) * Mathf.Rad2Deg * (1 - (1 - turns) * (1 - turns)) - 10 * away * (1 - palmUp)));
+                    (holding.Wrist, holding.Rotation) = (eye.position + ahead * (Vector3.Lerp(freed[i].Wrist, hip, away) + new Vector3(side * 0.05f, 0, 0) * slips), ahead * rolled * Quaternion.Euler((side < 0 ? 26 : 18) * away * (rolled * Vector3.up).y, 0, 0)); // down, whichever way the palm looks
+                    if (camper.ground) holding.Wrist.y = Mathf.Max(holding.Wrist.y, Mathf.Min(eye.position.y + freed[i].Wrist.y, camper.ground.SampleHeight(holding.Wrist) + camper.ground.transform.position.y + 0.08f)); // the bank rises towards the hip
                     for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) holding.Bend[f, j] = Mathf.Lerp(freed[i].Bend[f, j], HandShape.Loose(f, j, side < 0 ? 0.15f : 0.35f) + 5 * Mathf.Sin(f * 2.3f + i), since[i] * 3.5f - 0.12f * (side < 0 ? f : 4 - f));
                     Reach(holding, side, tucked: last[i] is { Tucked: true });
                 }
@@ -1009,7 +1014,7 @@ public class Hands : MonoBehaviour
         pose.Wrist += low;
         int i = side < 0 ? 0 : 1;
         var body = eye.position + ahead * chest.Shoulder(Quaternion.Inverse(ahead) * (Shoulder(eye, side) - eye.position), side) + low + Vector3.down * bow;
-        bool camps = camper && (camper.Held[0] != null || camper.Held[1] != null);
+        bool camps = camper && (camper.Held[0] != null || camper.Held[1] != null || since[i] is > 0 and < 1); // and while it lets go: the forearm sank into the bank, and the hand was cut off again
         works[i] = !camps; // bent over an axe or a log the eye itself goes down and ahead (Chopper): the chest leaning out besides brought the cut end of the sleeve into the view
         float brace = Mathf.SmoothStep(0, 1, fought);
         // The heavier the pull, the lower and closer the elbow; it gives and is set again, never twice the same.

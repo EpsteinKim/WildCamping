@@ -353,7 +353,13 @@ public class Trap : Chore
     }
 
     /// The left hand's and the right one's place under it as it lies in the arms.
-    void Arms() { onIt[1].Closed = 1; (camper.Held[0], camper.Held[1]) = tailLeft ? (underTail, underMouth) : (onIt[0], onIt[1]); }
+    void Arms(float rolled = 0)
+    {
+        onIt[1].Closed = 1;
+        var (left, right) = tailLeft ? (underTail, underMouth) : (onIt[0], onIt[1]);
+        left.Rolled = right.Rolled = rolled;
+        (camper.Held[0], camper.Held[1]) = (left, right);
+    }
 
     void Lay(float dt)
     {
@@ -374,9 +380,11 @@ public class Trap : Chore
         var at = Vector3.Lerp(Vector3.Lerp(inAir, deep, Ease(In - 0.1f, Lowered, t)), s.at, Mathf.Pow(Mathf.InverseLerp(Lowered, Sunk, t), 1.5f));
         look.SetPositionAndRotation(at, turned);
         if (!sprayed && at.y < s.at.y + Deep(s.at)) { sprayed = true; Wet(true); Splash(at + middle, 3); }
-        if (t < Lowered) Arms();
+        // Before it is down the hands begin to turn on edge, palms towards each other; Hands turns them on as they slip out.
+        if (t < Lowered) Arms(45 * Mathf.Pow(Mathf.InverseLerp(Lowered - 0.24f, Lowered, t), 2));
         if (t > In) { cord.gameObject.SetActive(true); peg.gameObject.SetActive(true); Stake(); Cord(0); }
         if (t < Back) return;
+        onIt[0].Rolled = onIt[1].Rolled = 0; // the lifting takes them up again
         walker.Seated = false;
         (s.where, act) = (2, Act.None);
         Show();

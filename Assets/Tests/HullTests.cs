@@ -13,10 +13,33 @@ public class HullTests
         a.Row(1, 1); b.Row(1, 1);
         Run(a, 20, 30); Run(b, 20, 120);
         Assert.That(a.At.z, Is.EqualTo(b.At.z).Within(0.05f));
-        Assert.That(a.Speed, Is.InRange(0.8f, 2.2f), "a rower's pace");
+        Assert.That(a.Speed, Is.InRange(3, 4.5f), "a quick pace");
         a.Row(0, 0);
         Run(a, 15, 30);
         Assert.That(a.Speed, Is.InRange(0.05f, 0.8f), "it glides and loses way");
+    }
+
+    /// What the player waits for (2026-12-30): the nearest deep water within half a minute, the island within 75 s, and a boat that stops where one wants it.
+    [Test]
+    public void NoWayOnTheLakeIsLong()
+    {
+        float Way(float metres, bool hurry)
+        {
+            var s = Afloat();
+            s.Row(1, 1);
+            float t = 0;
+            for (; s.At.z < metres && t < 200; t += 1 / 60f) { s.Pace(1, 0, hurry, 1 / 60f); s.Tick(1 / 60f); }
+            if (metres < 300) return t;
+            float from = s.At.z;
+            s.Row(-1, -1);
+            for (float u = 0; u < 5 && s.Speed > 0.1f; u += 1 / 60f) { s.Pace(-1, 0, false, 1 / 60f); s.Tick(1 / 60f); }
+            Assert.That(s.Speed, Is.LessThan(0.2f), "the oars against it stop it");
+            Assert.That(s.At.z - from, Is.LessThan(16));
+            return t;
+        }
+        Assert.That(Way(82, false), Is.LessThan(30));
+        Assert.That(Way(387, false), Is.LessThan(75));
+        Assert.That(Way(387, true), Is.LessThan(Way(387, false) - 4));
     }
 
     [Test]
@@ -26,7 +49,7 @@ public class HullTests
         wound.Firm = 1.07f;
         bare.Row(1, 1); wound.Row(1, 1);
         Run(bare, 20, 60); Run(wound, 20, 60);
-        Assert.That(wound.At.z / bare.At.z, Is.InRange(1.04f, 1.08f));
+        Assert.That(wound.At.z / bare.At.z, Is.InRange(1.04f, 1.1f));
     }
 
     [Test]
@@ -113,7 +136,7 @@ public class HullTests
         s.Tick(2);
         Assert.That((s.At - last).magnitude, Is.LessThan(0.5f));
         Run(s, 5, 60);
-        Assert.That(s.Speed, Is.InRange(0.5f, 2.2f));
+        Assert.That(s.Speed, Is.InRange(1, 4.5f));
     }
 
     /// A stone on the bed holds the bow: across the wind at first, the boat swings stern downwind and lies there; without it the wind takes it off.

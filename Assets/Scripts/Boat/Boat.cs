@@ -159,7 +159,7 @@ public class Boat : MonoBehaviour
             if (way.sqrMagnitude < 0.05f) way = Vector3.ProjectOnPlane(at - c.bounds.center, Vector3.up);
             if (way.sqrMagnitude < 1e-4f) way = turn * Vector3.right;
             way.Normalize();
-            float hit = -Vector3.Dot(Sim.Velocity, way);
+            float hit = Mathf.Min(1.5f, -Vector3.Dot(Sim.Velocity, way)); // harder than that it never knocks, however fast it came
             Sim.Shove(way * Mathf.Min(deep, 0.05f), 0.25f);
             at = Sim.At;
             if (hit < 0.12f || struck > 0) continue;

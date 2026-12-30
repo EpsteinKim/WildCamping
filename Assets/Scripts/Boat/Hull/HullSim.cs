@@ -20,7 +20,15 @@ public class HullSim
     public const float Draft = 0.185f, LockX = 0.661f, LockZ = 0.4f, Blade = 1.75f; // Blade: from the rowlock to the middle of the blade
     /// How firmly the hands hold the oars, times the slip of the blades.
     public float Firm = 1;
-    const float Step = 1 / 120f, Mass = 190, Inertia = 260, Reach = 0.46f, Slip = 1.2f, BladeDrag = 58;
+    const float Step = 1 / 120f, Mass = 190, Inertia = 260, Reach = 0.46f, BladeDrag = 58;
+    /// Newtons a hand holds against the water that comes at its blade: dropped in at speed they stop the boat in a few metres, without a jerk.
+    const float Holds = 400;
+    /// How hard the back goes with it, 0 an easy stroke, 1 a brisk one, 1.3 in a hurry (Pace). Quicker than a man rows: the island lies 390 m off, and at the true 1.2 m/s the way there took more than five minutes.
+    public float Haste { get; private set; }
+    float Slip => Mathf.LerpUnclamped(1.3f, 1.95f, Haste) * Firm;
+    /// The arms follow only this much of the water that already runs past: at five metres a second a true stroke would be over in a fifth of a second, a twitch.
+    const float Follow = 0.6f;
+    float shove; // what the blades give, as it reaches the hull: through arms and back, not as a blow
 
     /// What carries the hull at the bow, amidships, the stern, the left and the right side: the water, and the ground that would touch the planks there.
     public static readonly Vector3[] Points = { new(0, -0.06f, 1.6f), new(0, -Draft, 0), new(0, -Draft, -1.65f), new(-0.5f, -0.02f, 0), new(0.5f, -0.02f, 0) };
@@ -60,7 +68,7 @@ public class HullSim
 
     public void Put(Vector3 at, float heading)
     {
-        (yaw, velocity, spin, rise, pitching, rolling, ahead, blend) = (heading, Vector3.zero, 0, 0, 0, 0, 0, 1);
+        (yaw, velocity, spin, rise, pitching, rolling, ahead, blend, shove, Haste) = (heading, Vector3.zero, 0, 0, 0, 0, 0, 1, 0, 0);
         now.at = at;
         Support(out height, out pitch, out roll);
         before = now = (new Vector3(at.x, height, at.z), Attitude);
@@ -79,6 +87,10 @@ public class HullSim
 
     /// What each oar shall do from its next stroke on.
     public void Row(float left, float right) => (wanted0, wanted1) = (left, right);
+
+    /// Kept straight on, the stroke grows brisk by itself within a few seconds; `hurry` has it so at once, and harder. A short turn of the oars costs little of it.
+    public void Pace(float drive, float turn, bool hurry, float dt) =>
+        Haste = Mathf.MoveTowards(Haste, drive > 0 && turn == 0 ? hurry ? 1.3f : 1 : 0, dt / (drive <= 0 ? 0.6f : turn != 0 ? 5 : hurry ? 1.2f : 7));
 
     public void Tick(float dt)
     {
@@ -105,7 +117,7 @@ public class HullSim
         told = true;
         var view = last.turn.eulerAngles;
         (yaw, pitch, roll, height) = (view.y, -Mathf.DeltaAngle(0, view.x), -Mathf.DeltaAngle(0, view.z), last.at.y);
-        (velocity, spin, rise, pitching, rolling, phase, Aground, Now) = (Vector3.zero, 0, 0, 0, 0, 0, 0, Beat.Rest);
+        (velocity, spin, rise, pitching, rolling, phase, Aground, Now, shove, Haste) = (Vector3.zero, 0, 0, 0, 0, 0, 0, Beat.Rest, 0, 0);
         foreach (var o in Oars) (o.Sweep, o.stroke, o.from, o.Dip, o.Load, o.Command) = (0, 0, 0, 0, 0, 0);
         before = now = last;
     }
@@ -129,11 +141,19 @@ public class HullSim
             driven += oar.Load;
             torque -= x * oar.Load;
         }
+        shove += (driven - shove) * h / 0.22f;
+        bool pulled = Pull.x != 0 || Pull.z != 0;
         // Long and narrow: easy to move ahead, hard to move aside, and the skeg aft keeps it on its way.
-        float drag = 7 * along * Mathf.Abs(along) + 5 * along, leeway = 150 * aside * Mathf.Abs(aside) + 60 * aside;
+        float fast = Mathf.Abs(along), drag = (1.4f * fast + 1.7f) * along;
+        // Nobody rows: the blades trail flat on the water and take the way off, so one comes to lie where one wants to fish. Drawn by a fish it goes as heavily as ever.
+        bool let = wanted0 == 0 && wanted1 == 0;
+        if (let) drag = (7 * fast + 5) * along + (pulled ? 0 : 70 * Mathf.Max(0, fast - 0.6f) * Mathf.Sign(along));
+        // Over the shallows the water has no way out from under the hull: it slows before it touches.
+        if (Tow == null) drag += 70 * Mathf.Clamp01(1 + Aground / 0.6f) * Mathf.Max(0, fast - 1.2f) * along;
+        float leeway = 150 * aside * Mathf.Abs(aside) + 60 * aside;
         torque += 0.25f * leeway - (700 * spin * Mathf.Abs(spin) + 260 * spin);
         float blow = Vector3.Dot(Wind, ahead_), across = Vector3.Dot(Wind, right);
-        var force = ahead_ * (driven - drag + 0.04f * blow * Mathf.Abs(blow)) + right * (0.3f * across * Mathf.Abs(across) - leeway);
+        var force = ahead_ * (shove - drag + 0.04f * blow * Mathf.Abs(blow)) + right * (0.3f * across * Mathf.Abs(across) - leeway);
         var pull = new Vector3(Pull.x, 0, Pull.z);
         force += pull;
         torque += 0.5f * Vector3.Dot(pull, right);
@@ -189,7 +209,7 @@ public class HullSim
         Support(out float highWant, out float pitchWant, out float rollWant);
         float still = Mathf.Clamp01(Aground / 0.05f);
         rollWant += Lean * (1 - still);
-        pitchWant -= driven * 0.012f * (1 - still);
+        pitchWant -= shove * 0.006f * (1 - still);
         void Spring(ref float value, ref float speed, float want, float quick, float damp)
         {
             damp = Mathf.Lerp(damp, 1, still);
@@ -264,11 +284,13 @@ public class HullSim
         switch (Now)
         {
             case Beat.Rest:
-                foreach (var o in Oars) { o.Sweep = Mathf.MoveTowards(o.Sweep, 0, 0.7f * h); o.Dip = Mathf.MoveTowards(o.Dip, 0, 4 * h); o.Feather = Mathf.MoveTowards(o.Feather, 1, 3 * h); }
+                foreach (var o in Oars) { o.Sweep = Mathf.MoveTowards(o.Sweep, 0, 0.7f * h); o.Dip = Mathf.MoveTowards(o.Dip, any || Mathf.Abs(Speed) < 0.7f ? 0 : 0.8f, 4 * h); o.Feather = Mathf.MoveTowards(o.Feather, 1, 3 * h); }
                 if (any && Oars[0].Dip == 0) Go(Beat.Return);
                 break;
             case Beat.Return:
-                phase += h / 0.95f;
+                phase += h / Mathf.Lerp(0.85f, 0.72f, Haste);
+                // To stop or turn nobody first ends the reach for another stroke.
+                if (wanted0 * Oars[0].Command < 0 || wanted1 * Oars[1].Command < 0) { Go(Beat.Return); break; }
                 foreach (var o in Oars)
                 {
                     o.Sweep = Mathf.Lerp(o.from, Reach * o.Command, Mathf.SmoothStep(0, 1, phase));
@@ -278,7 +300,7 @@ public class HullSim
                 else if (phase >= 1) Go(Beat.Catch);
                 break;
             case Beat.Catch:
-                phase += h / 0.24f;
+                phase += h / 0.18f;
                 foreach (var o in Oars) if (o.Command != 0) { o.Dip = Mathf.SmoothStep(0, 1, phase); o.Feather = 0; }
                 if (phase >= 1) Go(Beat.Drive);
                 break;
@@ -290,27 +312,32 @@ public class HullSim
                     var o = Oars[i];
                     if (o.Command == 0) continue;
                     float x = (i == 0 ? -1 : 1) * (LockX + Blade), passing = (Speed - spin * x) * Mathf.Sign(o.Command);
-                    pace += Mathf.Max(0.5f, passing + Slip * Firm) * Mathf.Abs(o.Command); hands += o.Command * o.Command;
+                    pace += Mathf.Max(0.5f, (passing > 0 ? Follow : 1) * passing + Slip) * Mathf.Abs(o.Command); hands += o.Command * o.Command;
                 }
                 float ease = Mathf.Min(1, 0.25f + phase * 6) * Mathf.Min(1, 0.35f + (1 - phase) * 5);
-                phase += h * Mathf.Min(hands > 0 ? pace / hands : 1, 3) * ease / (2 * Reach * Blade);
+                phase += h * Mathf.Min(hands > 0 ? pace / hands : 1, 9) * ease / (2 * Reach * Blade);
                 foreach (var o in Oars) o.Sweep = Mathf.Lerp(o.from, -o.from, phase);
                 if (phase >= 1) Go(Beat.Lift);
                 break;
             case Beat.Lift:
-                phase += h / 0.26f;
-                foreach (var o in Oars) { o.Dip = Mathf.Min(o.Dip, 1 - Mathf.SmoothStep(0, 1, phase)); if (phase > 0.4f) o.Feather = Mathf.MoveTowards(o.Feather, 1, 4 * h); }
+                phase += h / 0.22f;
+                foreach (var o in Oars) { if (o.Command != 0) o.Dip = Mathf.Min(o.Dip, 1 - Mathf.SmoothStep(0, 1, phase)); if (phase > 0.4f) o.Feather = Mathf.MoveTowards(o.Feather, 1, 4 * h); }
                 if (phase >= 1) Go(any ? Beat.Return : Beat.Rest);
                 break;
         }
+
+        // Turning under way the inner blade trails flat on the water, and the boat goes round it.
+        if (Now != Beat.Rest) foreach (var o in Oars) if (o.Command == 0) { o.Dip = Mathf.MoveTowards(o.Dip, 0.8f, 3 * h); o.Feather = 1; }
 
         for (int i = 0; i < 2; i++)
         {
             var o = Oars[i];
             float swing = (o.Sweep - o.stroke) / h * Blade * Mathf.Cos(o.Sweep);
             o.stroke = o.Sweep;
-            float x = (i == 0 ? -1 : 1) * (LockX + Blade), through = Speed - spin * x + swing;
-            o.Load = o.Dip < 0.3f ? 0 : -BladeDrag * through * Mathf.Abs(through) * o.Dip * (1 - 0.9f * o.Feather);
+            float x = (i == 0 ? -1 : 1) * (LockX + Blade), past = Speed - spin * x, through = (past * o.Command > 0 && Now == Beat.Drive ? Follow : 1) * past + swing;
+            o.Load = o.Dip < 0.3f || Now == Beat.Rest ? 0 : -BladeDrag * through * Mathf.Abs(through) * o.Dip * (1 - 0.9f * o.Feather);
+            if (past * o.Command > 0) { if (o.Load * o.Command < 0) o.Load = 0; } // good hands go in and out with the water, and lose nothing by it
+            else o.Load = Mathf.Clamp(o.Load, -Holds, Holds); // held against its way
         }
     }
 }

@@ -482,7 +482,7 @@ public class Holding : Creature
         if (f.doing == Doing.Bolt) { Bolt(g, f, dt); return; }
 
         // Fish that remember being troubled here notice a walker sooner; a rippled surface or brown water hides him.
-        float shy = Mathf.Max(0.2f, g.who.shy), rate = Wary.Steps(Vector3.Distance(f.at, w.Feet), w.pace * (Rower.Under ? 1.4f : 1), shy) * Wary.BigShy(f.big, HighSun) * (1 + 1.2f * Remembers(g));
+        float shy = Mathf.Max(0.2f, g.who.shy), rate = Wary.Steps(Vector3.Distance(f.at, w.Feet), Rower.Under ? Mathf.Min(w.pace, 1.25f) * 1.4f : w.pace, shy) * Wary.BigShy(f.big, HighSun) * (1 + 1.2f * Remembers(g));
         float steps = rate, shade = 0;
         // Against a low sun a shadow reaches as far as the bank is high, but out there it is too soft to be a man.
         if (Flat(f.at, w.Feet) < 14 && angler.Shaded(f.at)) shade = Wary.Shade(w.pace, shy);

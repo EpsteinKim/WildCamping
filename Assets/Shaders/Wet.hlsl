@@ -162,6 +162,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     if (abs(_Thickness - 0.38) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(input.texCoord0.y > 0.36 ? 0.7 : 1); // the trail signs, as white as the tent after sunset: the post like all old wood, the boards (the picture's upper rows) a little paler, for one must read them
     if (abs(_Thickness - 0.35) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(0.5); // the tent: mint white by all the raised sky. A little less than the rest, for one must find it
 #endif
+    // The bleached dead firs stood chalk white in the lake by night, brighter than the sky: by all its raised light under cloud, by the moon itself on clear nights. A quarter of the moon leaves them just under the moonlit rock; taken only from afar, they lit up as one came near.
+#ifdef _TWIGS
+    if (abs(_Thickness - 1) < 0.01) { builtinData.bakeDiffuseLighting *= Taken(1 + 0.5 * night); surfaceData.baseColor *= pow(0.25, night); }
+#else
+    if (abs(_Thickness - 0.42) < 0.01) builtinData.bakeDiffuseLighting *= Taken(1 + 0.5 * night); // the trunks that came down (PlacesBuilder.Bay), brown enough for all of the moon
+#endif
     if (_Thickness < 0.1) builtinData.bakeDiffuseLighting *= _Thickness < -0.5 ? SkyShare() : pow(SkyShare(), lerp(1, abs(_Thickness) < 0.02 ? 0 : 0.5, night)); // the cairns keep all of it: seen against the moon they were blacker than the path they mark
     UNITY_BRANCH if (abs(_Thickness) < 0.02 && night < 1) builtinData.bakeDiffuseLighting *= lerp(1, Crowded(), Among(GetAbsolutePositionWS(posInput.positionWS).xz, 1).y * (1 - night)); // under firs no more of the sky than the trunks get
     // -1 marks the chalk on the practice cliff (ChalkBuilder): it takes the light of the rock it lies on, by day what the sunlit ground throws back as well (Rock.hlsl), or it was a blue-grey stain in the shade.

@@ -375,3 +375,11 @@ Look: Eyes 738.5 (closed evening, still dry; rain in the evening is 930.5, day 3
 - `exposure.limitMax` in Day.cs falls with Wet * Cloud: 9.95 to 9.31 at 17:00, 10.17 to 9.22 at 18:30; noon, 19:15, 20:00 and clear 12:00 and 17:00 have the old numbers. Boat's boards (of 255) 17 to 24 and 11 to 19, no clipped pixel before or after, 18:30 still blue and dim.
 - `NightCheck.Storm` draws it: boat and shore, then a clear 17:00. The pitch black boat was CampLook's fixed 11 EV, see camp.md.
 - In the clear 17:00 picture rain still falls in streaks and clouds stand, though Rain and Cloud are 0: probably left over from the hours before in the check, not followed up.
+
+## 2026-12-30, the drowned firs chalk white by night
+- No guide mark. `deadwood` has _Thickness 1, which no line of Wet.hlsl knew, so it kept all of the sky's raised light (Raise 18.5 at 20:00 in rain, 9.1 at a clear 21:00) while boat and gravel give it back. On clear nights the moon's direct light on the pale wood does most of it.
+- Rendered (Logs/ev/firs-night.jpg, green of 255, trunk / behind it / sky): rain 20:00 195 to 43 / 50 / 83 with `Taken(2)`, too dark; clear 21:00 201 to 175 / 55 / 56.
+- `Taken(1.5)` was rendered (Logs/ev/firs-last.jpg): rain 20:00 trunk 65, behind 51, sky 82. Good, kept.
+- The moon, clear 21:00: with 0.08 of it beyond 60 m the trunks were 69 from the boat (75 to 146 m) before 55, all but gone; at 12 m, with nearly all of it, 193 beside moonlit rock of 126. Now a quarter of it at any distance, reckoned between the two: 100 to 115 from the boat, 115 to 130 at 12 m. NOT rendered. A lantern beside them gets a quarter back too.
+- The fallen firs (lies_wood_*, copies of `deadwood`) go with it, not looked at. The `snag` trunks have a mark of their own (_Thickness 0.42, PlacesBuilder.Bay): the world must be built anew for it. Seen at 21:00 from 9 m with the mark set by hand: 23 to 65, pebbles beside them 69; not in rain, and no picture without the mark.
+- The hand by night on open water keeps the whole raised sky: `share` in Bounce.cs takes it back in the wood and at dusk only. Not on purpose as far as code and history tell; hands' file, not changed.

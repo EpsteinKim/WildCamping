@@ -5,7 +5,7 @@ using System.Linq;
 /// The traveller's own gear made better by hand at the fire, a step at a time, from what fishing and the land give. A step once made stays; none makes a fish weaker, bite sooner or easier to strike.
 public static class Gear
 {
-    public enum Thing { Line, Reel, Lantern, Float, Oar, Cloth, Rest, Seat, Crook }
+    public enum Thing { Line, Reel, Lantern, Float, Oar, Cloth, Rest, Seat, Crook, Trap } // saves keep the levels by index: new ones only at the end
 
     public readonly struct Step
     {
@@ -36,6 +36,7 @@ public static class Gear
         new(Thing.Rest, "세 번째 낚싯대 받침 만들기", "받침이 셋이 되었다. 이만하면 넉넉하다", "", all => all.Count >= 1, Food.Twigs, Food.Twigs),
         // Both belong to the seat one carries to the water (Stool).
         new(Thing.Seat, "통나무 자리에 깔 털 방석 만들기", "털 방석을 만들었다. 물가의 통나무에 깔고 앉으면 밤에도 몸이 천천히 식는다", "밤 물가에서 낚아 보면 통나무가 차고 딱딱할 것이다", all => all.Exists(c => Openings.Night(c.hours)), Food.Hair, Food.Hair, Food.Hair),
+        new(Thing.Trap, "잔가지와 털로 통발 엮기", "버들 통발을 엮었다. 모닥불 곁에 두었으니 F로 들고 개울 굽이나 마지막 웅덩이에 저녁에 담그고 아침에 걷으세요", "이틀을 지내거나 개울에서 한 마리 낚아 보면 통발 생각이 날 것이다", all => all.Exists(c => c.hours >= 48 || c.where is "개울 여울" or "개울 굽이" or "개울 어귀"), Food.Twigs, Food.Twigs, Food.Twigs, Food.Hair),
         new(Thing.Crook, "통나무 자리 곁에 세울 등불 걸이 만들기", "등불 걸이를 만들었다. 물가 자리 곁에 서 있으니, 등불을 들고 다가가 E로 거세요", "밤 물가에서 낚아 보면 낚싯대 끝이 어두울 것이다", all => all.Exists(c => Openings.Night(c.hours)), Food.Twigs, Food.Twigs, Food.Hair),
     };
 

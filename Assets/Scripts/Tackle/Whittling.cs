@@ -39,6 +39,7 @@ public class Whittling : Chore
     int strokes, peeled;
     float roll, hold, rock; // hold: where along the wood the left hand is; rock: how far the push has moved the wood, 0 to 1
     (Cut, int) painted;
+    Vector3 held; // the left wrist on the lure
     Vector3 lay; // the left wrist on the wood before it is moved along it
     /// For sound: a stroke, of the knife or of the fingers with the paint; and it is made (true) or put down.
     public event System.Action<bool> Stroked;
@@ -90,6 +91,7 @@ public class Whittling : Chore
         onStick = HandHold.Pinch(wood, new Vector3(0, 0, Tail - Reach), Vector3.forward, Quaternion.Inverse(Away) * new Vector3(0, 0.3f, -1), Grips.Wood);
         (hold, rock, lay) = (Nose - Reach, 0, onStick.Pose(-1).Wrist);
         onLure = HandHold.Pinch(wood, new Vector3(0, 0, -0.008f), Vector3.forward, Inside * HandHold.ThumbSide(-1));
+        held = onLure.Pose(-1).Wrist;
         fingers = new GameObject("Stuff in the fingers").transform;
         onStuff = HandHold.Pinch(fingers, Vector3.zero, Inside * HandHold.Ahead(1), Inside * HandHold.ThumbSide(1));
         pebble = angler.CarvedPart("pebble", fingers, skin);
@@ -191,6 +193,8 @@ public class Whittling : Chore
         var there = new Vector3(0.005f, -0.02f, 0.49f) + Away * Vector3.forward * (0.0025f * rock - 0.5f * (hold + Reach));
         grip.Hold(dt, Vector3.Lerp(there, new Vector3(0.015f, -0.045f, step is Step.Seen or Step.Mark ? 0.3f : 0.36f), up), Quaternion.Slerp(Away * Quaternion.Euler(1.5f * rock, 0, 0), Upright, up));
 
+        // What was drawn is looked at whole: the hand goes back to the tail, or the thumb lay over a third of it.
+        if (marking) onLure.Pose(-1).Wrist = Vector3.Lerp(onLure.Pose(-1).Wrist, held - Vector3.forward * (step == Step.Seen ? 0.022f : 0), 1 - Mathf.Exp(-9 * dt));
         onLure.Regrip = default;
         onStick.Regrip = (onLure, Ease(0.5f, 0.95f, dressed)); // only when the knife has gone: the thumb lay over its edge
         camper.Held[0] = dressed < 0.95f ? onStick : onLure;

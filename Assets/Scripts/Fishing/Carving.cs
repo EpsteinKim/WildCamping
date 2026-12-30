@@ -55,7 +55,7 @@ public static class Carving
     public static Color32[] Painted(Color32[] wood, Color32[] layers, int wide, Cut cut, int fish, float done = 1, bool resin = true)
     {
         var made = new Color32[wood.Length];
-        Color32 paint = cut.Has(Cut.Dark) ? new(56, 52, 49, 255) : new(212, 208, 199, 255), gum = new(111, 78, 41, 255);
+        Color32 paint = cut.Has(Cut.Dark) ? new(56, 52, 49, 255) : new(195, 188, 172, 255), gum = new(111, 78, 41, 255);
         int bare = 255 - Math.Min(fish, 15) * 16 + 8; // a layer's blue at and over this is scratched
         float skin = 0.78f * wide, from = skin * (1 - done);
         bool marked = cut.Has(Cut.Net), scratched = Scratched(cut);

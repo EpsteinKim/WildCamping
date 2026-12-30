@@ -43,9 +43,9 @@ public partial class Angler
         {
             signs = new GameObject("Cut into the cork");
             signs.transform.SetParent(rod.transform, false);
-            // A small one before the cord, always seen, in broader cuts, or from the eye it was a few specks; a large one behind it, seen while the reel is wound (make_rods.py, the corks).
+            // A small one before the cord, always seen, only its outline and in broad cuts, or from the eye it was a few specks; a large one behind it, seen while the reel is wound (make_rods.py, the corks).
             var lines = new List<CombineInstance>();
-            Fish(0.306f, 1.1f, z => z < 0.318f ? Mathf.Lerp(0.0109f, 0.0092f, Mathf.InverseLerp(0.29f, 0.318f, z)) : Mathf.Lerp(0.0092f, 0.008f, Mathf.InverseLerp(0.318f, 0.328f, z)), lines, 1.6f);
+            Fish(0.306f, 1.1f, z => z < 0.318f ? Mathf.Lerp(0.0109f, 0.0092f, Mathf.InverseLerp(0.29f, 0.318f, z)) : Mathf.Lerp(0.0092f, 0.008f, Mathf.InverseLerp(0.318f, 0.328f, z)), lines, 3);
             Fish(SignAt, 1.6f, z => z < -0.02f ? Mathf.Lerp(0.0125f, 0.0123f, Mathf.InverseLerp(-0.12f, -0.02f, z)) : Mathf.Lerp(0.0123f, 0.0127f, Mathf.InverseLerp(-0.02f, 0.04f, z)), lines);
             var group = signs.AddComponent<LODGroup>();
             group.SetLODs(new[] { new LOD(0.08f, new[] { Lines(lines, Coal, signs.transform) }) }); // gone from some four metres on
@@ -79,7 +79,7 @@ public partial class Angler
     /// Lines cut into a round grip, on its upper side; `thick` its radius along it, m.
     void Fish(float at, float size, Func<float, float> thick, List<CombineInstance> into, float broad = 1)
     {
-        foreach (var stroke in Strokes)
+        foreach (var stroke in broad > 1 ? Strokes[..3] : Strokes)
         {
             var path = new List<Vector3>();
             for (int i = 0; i < stroke.Length - 1; i++)
@@ -88,7 +88,7 @@ public partial class Angler
                     Vector2 a = stroke[Mathf.Max(0, i - 1)], b = stroke[i], c = stroke[i + 1], d = stroke[Mathf.Min(stroke.Length - 1, i + 2)];
                     float u = k / 3f;
                     var p = 0.0005f * size * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * (u * u) + (3 * b - a - 3 * c + d) * (u * u * u)); // Catmull-Rom
-                    float r = thick(at + p.x), round = p.y / r;
+                    float r = thick(at + p.x) - 0.0003f * (broad - 1), round = p.y / r;
                     path.Add(new Vector3(-Mathf.Sin(round) * r, Mathf.Cos(round) * r, at + p.x));
                 }
             into.Add(new CombineInstance { mesh = Tube.Along(path, k => 0.0003f * broad * Mathf.Sqrt(size) * (0.55f + 0.45f * Mathf.Sin(Mathf.PI * k)), LineSides) });

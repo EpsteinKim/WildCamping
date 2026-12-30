@@ -45,7 +45,7 @@ public class IslandNote : Chore
         if (Save.Open && Island.On(lies.position) && TryGetComponent<LastPage>(out var hand)) StartCoroutine(Add(hand, Quarry.Read(Angler.Catches, Save.Clock())));
         // Paper in the hand never falls fully dark, as with the journal.
         var block = new MaterialPropertyBlock();
-        block.SetColor(Glow, Color.white * (Day.IsNight ? 0.2f : 0.85f));
+        block.SetVector(Glow, Color.white * (Day.IsNight ? 0.2f : 0.69f)); // linear: SetColor would darken it
         sheet.SetPropertyBlock(block);
     }
 

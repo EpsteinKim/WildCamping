@@ -18,7 +18,8 @@ public class Making : Chore
     int many = 9; // strokes: fewer for what the hands have made before
     float Long => many * Stroke;
     float t = -1, wide, high; // the thing's half sizes
-    bool hung, done;
+    bool hung, done, rubbed;
+    Vector3 spot;
     int strokes;
     Handwork work; // its own things and motions, for what is melted, twisted or cut into the cork
     bool over; // its last look is done
@@ -69,30 +70,33 @@ public class Making : Chore
         if (hung) lantern.Aside(true);
         var size = twig ? new Bounds(new Vector3(0, -Held, 0), new Vector3(0.022f, 0.022f, 0.022f)) : what.gives == Food.Leather ? Copy(pouch.strap, look) : burnt ? Coal(look) : what.gives == Food.Cord ? Cord(look) : Copy(vessel ? GetComponent<Flask>().cup : what.thing switch
         {
-            Gear.Thing.Lantern => lantern.lantern, Gear.Thing.Float => angler.FloatLook, Gear.Thing.Oar => pouch.strap, Gear.Thing.Cloth or Gear.Thing.Seat or Gear.Thing.Loops or Gear.Thing.Hull => pouch.folded, Gear.Thing.Rack => pouch.strap, Gear.Thing.Sign => angler.CorkLook, Gear.Thing.Spoon => GetComponent<Kettle>().spoon, _ => angler.SpoolLook,
+            Gear.Thing.Lantern => lantern.lantern, Gear.Thing.Float => angler.FloatLook, Gear.Thing.Oar => pouch.strap, Gear.Thing.Cloth or Gear.Thing.Seat or Gear.Thing.Loops or Gear.Thing.Hull => pouch.folded, Gear.Thing.Rack => pouch.strap, Gear.Thing.Sign => angler.CorkLook, Gear.Thing.Spoon => GetComponent<Kettle>().spoon, Gear.Thing.Woodfish => GetComponent<Workbench>().Woodfish, _ => angler.SpoolLook,
         }, look);
         if (what.gives != null) copies.Clear(); // it does not become another look of itself
         // The spool is turned to show its front and the line wound on it; the float is seen as it will be.
         bool spool = what.gives == null && what.thing is Gear.Thing.Line or Gear.Thing.Reel or Gear.Thing.Grip;
-        bool spoon = what.gives == null && what.thing == Gear.Thing.Spoon; // by the middle of its handle, the hollow to the eye: held by its end the bowl and the other hand were out of the view
-        var turn = spoon ? Quaternion.Euler(-55, 0, 0) * Quaternion.Euler(0, 90, 0) : Quaternion.Euler(0, spool ? 125 : 0, 0);
-        if (spool || spoon)
+        bool spoon = what.gives == null && what.thing == Gear.Thing.Spoon, fish = what.gives == null && what.thing == Gear.Thing.Woodfish; // the spoon by the middle of its handle, the hollow to the eye: held by its end the bowl and the other hand were out of the view; the fish by its tail
+        rubbed = spoon || fish || what.gives == null && what.thing == Gear.Thing.Sign;
+        var turn = fish ? Quaternion.Euler(-12, 0, 0) * Quaternion.Euler(0, 90, 0) : spoon ? Quaternion.Euler(-55, 0, 0) * Quaternion.Euler(0, 90, 0) : Quaternion.Euler(0, spool ? 125 : 0, 0);
+        if (spool || spoon || fish)
         {
             Vector3 x = turn * Vector3.right, y = turn * Vector3.up, z = turn * Vector3.forward, e = size.extents;
             size = new Bounds(turn * size.center, 2 * new Vector3(Mathf.Abs(x.x) * e.x + Mathf.Abs(y.x) * e.y + Mathf.Abs(z.x) * e.z, Mathf.Abs(x.y) * e.x + Mathf.Abs(y.y) * e.y + Mathf.Abs(z.y) * e.z, Mathf.Abs(x.z) * e.x + Mathf.Abs(y.z) * e.y + Mathf.Abs(z.z) * e.z));
         }
         if (what.thing == Gear.Thing.Float) { look.localScale = Angler.Quill; size = new Bounds(Vector3.Scale(size.center, Angler.Quill), Vector3.Scale(size.size, Angler.Quill)); }
-        const float Along = 0.12f;
-        (wide, high) = (size.extents.x - (spoon ? Along / 2 : 0), size.extents.y);
+        float along = spoon ? 0.12f : fish ? 0.02f : 0;
+        (wide, high) = (size.extents.x - along / 2, size.extents.y);
+        // Where the rag goes: over the bowl of the spoon, over the lines in the cork, over the flank of the fish; from the middle, m.
+        spot = new Vector3(spoon ? wide - 0.035f : 0.012f, fish ? 0.006f : 0, -(fish ? 0.012f : size.extents.z));
         // By its near edge between the fingertips, or hanging from them by its handle.
         glass = size.max.y - glass;
         look.localRotation = Inside * turn;
-        look.localPosition = Inside * (hung ? new Vector3(0, -size.max.y, 0) : -size.center + new Vector3(size.extents.x - (spoon ? Along : 0), 0, 0));
+        look.localPosition = Inside * (hung ? new Vector3(0, -size.max.y, 0) : -size.center + new Vector3(size.extents.x - along, 0, 0));
         grip = new Grip(thing, eye, 0.7f);
         onThing = HandHold.Pinch(thing, Vector3.zero, Vector3.forward, Inside * HandHold.ThumbSide(-1));
         fingers = new GameObject("Stuff in the fingers").transform;
         var rubs = step.needs.Where(f => !Stuff.Is(f)).DefaultIfEmpty(Food.Cord).Last();
-        if (hung || burnt || spoon || what.gives == Food.Leather || Stuff.Is(rubs)) Rag(); // what comes out of the box has no shape of its own: it is on the cloth
+        if (hung || burnt || rubbed || what.gives == Food.Leather || Stuff.Is(rubs)) Rag(); // what comes out of the box has no shape of its own: it is on the cloth
         else if (twig) { strip.SetParent(fingers, false); strip.localRotation = Inside * Quaternion.Euler(0, 125, 0); } // its flat side to the eye, its far end to the stem
         else
         {
@@ -298,6 +302,8 @@ public class Making : Chore
         float along = Mathf.Lerp(1, -1, f < 0.6f ? down : 1 - Ease(0.6f, 1, f)) * Mathf.Max(0.008f, hung ? 0.02f : Mathf.Min(high * 0.6f, 0.035f));
         // Over the front of the glass, clear of the side tubes; or along the near side of the spool, clear of the waves of a cloth.
         fingers.SetPositionAndRotation(middle + view * (hung ? new Vector3(0.04f + 0.02f * side, along + 0.025f, -0.06f - 0.02f * off) : new Vector3(reach + 0.008f + 0.02f * off, along, (step.thing is Gear.Thing.Cloth or Gear.Thing.Seat or Gear.Thing.Loops or Gear.Thing.Hull ? -0.75f : -0.3f) * reach + side * 0.01f)), thing.rotation);
+        if (rubbed) // along it and back, the cloth hanging from the fingertips down onto the place; lifted between two strokes, so that one sees what comes of it
+            fingers.SetPositionAndRotation(middle + view * (spot + new Vector3(0.024f + 0.018f * (f < 0.6f ? 2 * down - 1 : 1 - 2 * Ease(0.6f, 1, f)), 0.02f + 0.012f * off + 0.004f * side, -0.01f - 0.02f * off)), thing.rotation);
         if (strip)
         {
             // Drawn down and a little away, a strip at a time, each beginning where the last one tore off.

@@ -42,6 +42,7 @@ public static class Crafts
         (Gear.Thing.Wall, _ => true, "불 뒤에 통나무 벽을 세우면 몸이 더 빨리 녹습니다"),
         (Gear.Thing.Bell, s => s.told("laid float"), "받침에 방울을 달면 더 멀리서도 들립니다"),
         (Gear.Thing.Spoon, s => s.told("soup"), "국을 떠먹을 숟가락을 새로 깎을 수 있습니다"),
+        (Gear.Thing.Woodfish, _ => true, "작업대에 세울 나무 물고기를 깎을 수 있습니다"),
         (Gear.Thing.Sign, _ => true, "손잡이에 숯으로 물고기를 새겨 둘 수 있습니다"),
         (Gear.Thing.Hull, _ => true, "배 바닥에 송진을 먹이면 배가 훨씬 빨리 나갑니다"),
         (Gear.Thing.Cradle, _ => true, "뱃전에 걸이를 묶으면 배에서도 낚싯대를 걸쳐 둡니다"),

@@ -671,7 +671,7 @@ public partial class Guide : MonoBehaviour
     static string Name(CampSpot t) => t.kind switch
     {
         CampSpot.Kind.Fire => "모닥불", CampSpot.Kind.Wood => Loose(t) ? "장작" : "장작더미", CampSpot.Kind.Seat => "앉을 자리", CampSpot.Kind.Lantern => "등불", CampSpot.Kind.Pot => "냄비", CampSpot.Kind.Bed => "침낭",
-        CampSpot.Kind.Block => "도끼", CampSpot.Kind.Flask => "보온병", CampSpot.Kind.Cup => "잔", CampSpot.Kind.Boat => "배", CampSpot.Kind.Bath => "온천", CampSpot.Kind.Rod => "낚싯대", CampSpot.Kind.Lure => "루어", CampSpot.Kind.Rest => "받침", CampSpot.Kind.Dry => "생선 말리는 장대", _ => "",
+        CampSpot.Kind.Block => "도끼", CampSpot.Kind.Flask => "보온병", CampSpot.Kind.Cup => "잔", CampSpot.Kind.Boat => "배", CampSpot.Kind.Trade => "상인의 배", CampSpot.Kind.Bath => "온천", CampSpot.Kind.Rod => "낚싯대", CampSpot.Kind.Lure => "루어", CampSpot.Kind.Rest => "받침", CampSpot.Kind.Dry => "생선 말리는 장대", _ => "",
     };
 
     static string Name(Food f) => f switch { Food.Caddis => "돌 밑 물벌레", Food.Worm => "나무 밑 지렁이", _ => Pouch.Name(f) };

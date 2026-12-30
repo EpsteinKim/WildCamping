@@ -144,3 +144,12 @@ StreamWater.hlsl multiplied the metres from the spring (up to 467) by a share th
 - Seen in n155 (17:30): the thorns are gone, moss runs on where the panes stood. The way walked in the same run. It had the step at the bend in it too, which begins 21 m left, past the 20 m where this one ends.
 - Colliders of the 61 boulders: the mesh of level 1, in groups of their own. The way holds: 1.25 / 1.25 m right, 1.75 / 1.50 m left.
 - WadeCheck in a world built new, shore's 16 stones in it: the two lines at 40.5 and 41.0 m are gone; one depth differs by a millimetre (133.0 m, 4: 0.363, now 0.364). No place, no bite lost. WadeCheck takes rocks and pools from Stream now, so it needs no `stream` before it.
+
+## 22. The rock's left end over the bend (2026-12-30)
+- It was one pale flat face, 15 m high, with three shelves, a saw-toothed edge and a white scrap over the grass: the end of StreamBuilder's own wall. The face looks along -right (normal about -0.96, -0.14, up 0.25 in right, out, height), so nothing laid along the wall hides it.
+- Six of the brook's scanned stones (kinds 3, 12, 3, 12, 7, 10), 5 to 7.2 m wide, stand half in it one upon the other (`buttress` in StreamBuilder.Boulders), in the merged stones with their materials, a group of their own so that the small ones near by keep their distances, collider at level 1. Four young firs on the slope before it (`young` in Ferns).
+- Not in `shelves`: with that thick moss the whole was one yellow-green lump at 17:30 (run n156).
+- The saw and the scrap: the wall's top came up through the grass at a flat slant. In Wall() what stands less than 0.6 m over the ground there, left of 16 m, goes 0.5 m under it.
+- Placing them: Logs/fall/lay.py draws the stones over a picture of the game from its own camera (field of view 65); it agreed with the game each time and saved runs.
+- WadeCheck, brook laid anew: only `high` at 40.5 and 41.0 m (-4) differ, the two lines that came and went before (sections 20, 21).
+- Still odd: a dark hole of a hand's breadth between the two upper stones, stone 12 smooth for its size, the stones paler than the scanned wall at noon.

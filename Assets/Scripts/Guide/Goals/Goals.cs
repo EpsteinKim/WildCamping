@@ -30,6 +30,7 @@ public static class Goals
         public int fish, kinds, stream, dark; // caught: all, of how many kinds, in running water, by night
         public string ground; // where the fish gather today
         public string wish, wishAt, rig; // the first of the day's wishes (Wishes) still open, and where; null when there is none; what to go back with
+        public string ready, readyKeys, readyAt; // what to have ready for the fish one is after (Quarry), before its hour; null when nothing
         public bool back, wormless; // that wish is to go back for a fish that got away, and it is the hour for it now; it was on a worm and there is none
     }
 
@@ -87,6 +88,7 @@ public static class Goals
         ("bait", Bait, _ => true, s => s.bait, s => s.baited ? s.afloat ? "미끼를 단 찌 지켜보기" : "미끼를 단 찌를 물에 던지기" : s.worm ? "주머니의 미끼를 바늘에 꿰기" : "돌이나 나무토막을 들춰 미끼 찾기", s => s.baited ? s.afloat ? Fish(s) : Throw(s) : s.worm ? s.way != 0 ? "찌낚싯대를 들고   Tab  주머니에서 미끼 고르기" : s.afloat ? "오른쪽 버튼  찌 감아 들이기   Tab  주머니에서 미끼 고르기" : "Tab  주머니에서 미끼 고르기" : "호숫가 길의 썩은 나무토막이나 개울의 납작한 돌을 보고 E"),
         // Its hour is short, so it goes before what can be done at any time.
         ("back", "", s => s.back, _ => false, s => s.wish, s => s.afloat ? Fish(s) : s.wormless ? "먼저 돌이나 나무토막을 들춰 지렁이 찾기" : $"{s.rig}   N  수첩 보기   M  지도 보기"),
+        ("ready", "", s => s.ready != null && !s.afloat, _ => false, s => s.ready, s => s.readyKeys),
         ("rod", Rest, s => s.stream == 0, s => s.rod, _ => "받침에서 개울에 가져갈 새 낚싯대 들기", _ => "루어(가짜 물고기)나 플라이(깃털 파리) 낚싯대를 보고 E"),
         ("stream", Stream, _ => true, s => s.stream > 0, _ => "개울에서 물고기 낚기", s => s.afloat ? ToBrook(s) && !s.took && !s.soft && !s.stuck ? "여기는 호수다. 먼저 오른쪽 버튼을 누르고 줄을 끝까지 감은 뒤, 개울로 걸어가기" : Fish(s) : s.brook ? (s.post || s.marked || s.casts || s.way == 1 && s.match != null ? "" : "웅덩이의 하류 쪽 끝에 서서, 상류 쪽으로 ") + Throw(s) + (s.way == 2 && s.floats && !s.post ? "   Q  찌낚싯대로 바꾸기" : "") : s.riffle ? "물을 거슬러 깊은 웅덩이까지 올라가기" : "돌탑이 선 길을 따라 걷기   Shift  달리기"),
         ("boat", Boat, _ => true, s => s.boat, _ => "배를 타고 섬 쪽으로 나가기", _ => "배를 보고 E,  W S  노 젓기   A D  돌기"),
@@ -100,7 +102,7 @@ public static class Goals
         foreach (var (key, where, fits, done, words, keys) in all)
         {
             if (!fits(s) || done(s)) continue;
-            string there = key is "wish" or "back" ? s.wishAt : key == "dark" && s.lamp == 0 ? Lamp : key == "bait" && s.baited ? s.brook ? "" : Bank : key == "bait" && s.worm ? "" : key == "boat out" && s.over || s.aboard && where == Bank ? "" : where;
+            string there = key is "wish" or "back" ? s.wishAt : key == "ready" ? s.readyAt : key == "dark" && s.lamp == 0 ? Lamp : key == "bait" && s.baited ? s.brook ? "" : Bank : key == "bait" && s.worm ? "" : key == "boat out" && s.over || s.aboard && where == Bank ? "" : where;
             // What is to be done ashore begins with the way back.
             bool ashore = s.aboard && there != "" && there != Ground && key is not ("boat out" or "wish" or "back");
             return new Goal { key = key, where = there, words = words(s), keys = ashore ? Back(s) : keys(s) };

@@ -51,7 +51,8 @@ public partial class Guide : MonoBehaviour
     (string whole, string brief) today;
     readonly HashSet<string> kinds = new();
     Goals.Goal goal;
-    string ticked, called, wish, wishAt, rig;
+    string ticked, called, wish, wishAt, rig, hunted;
+    (string words, string keys, bool feed)? ready;
     bool back, wormless; // see Goals.Now
     bool sent; // the words send one to the brook, line out or not
     float tickAge = 99, calledAge = 99, calm, look, wait, search, listed, seen, played;
@@ -261,12 +262,16 @@ public partial class Guide : MonoBehaviour
         Goals.Reeds => Reeds(),
         Goals.Ground => On(Grounds.Where(Grounds.Now)),
         Beats.Shore => bank ??= Bank(),
+        Quarry.Spot => hunted != null && Quarry.Where(hunted, out float x, out float z) ? On(new Vector2(x, z)) : null,
         Beats.Pool => SketchMap.Where("폭포"),
         Beats.Run or Beats.Bend => NearestPost(name == Beats.Bend) ?? Where(Goals.Stream),
         Beats.Mouth => On(Grounds.Where(Feeding.Ground.Mouth)),
         Beats.Drop or Beats.Isle => Rower.Under ? name == Beats.Isle ? SketchMap.Where("섬") : null : Where(Goals.Boat),
         _ => SketchMap.Where(name) ?? Lair(name),
     };
+
+    /// The very stones beside which it showed itself, on foot; the other waters have a name and a path of their own.
+    static string Goes(string kind) => kind is "쏘가리" or Species.Catfish ? Quarry.Where(kind, out _, out _) ? Quarry.Spot : Beats.Shore : Quarry.Place(kind);
 
     static Vector2 Flat(Vector3 p) => new(p.x, p.z);
 
@@ -379,6 +384,7 @@ public partial class Guide : MonoBehaviour
             rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under && cast, aboard = Rower.Under, rowing = Rower.Under && Rower.Under.Stowed < 1, moored = Rower.Under && Rower.Under.Sim.Anchor != null, over = Rower.Under && Over(Rower.Under.Sim.At), lamp = lantern && lantern.Busy ? 1 : Lamplight.Set ? 2 : 0, night = Day.Hour is > 19.5f or < 4.5f, brook = far < 25 || post != null, riffle = far >= 25 && post == null && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6, camp = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 40 * 40, slung = rods && rods.Slung > 0, floats = rods && rods.Slung == 0,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
             ground = Brief(Grounds.Name(Grounds.Now)), wish = wish, wishAt = wishAt, rig = rig, back = back, wormless = wormless,
+            ready = ready?.words, readyKeys = ready?.keys, readyAt = ready is { feed: true } ? Goes(hunted) : Goals.Bait,
         };
     }
 
@@ -390,7 +396,9 @@ public partial class Guide : MonoBehaviour
         Wishes.Choose(Angler.Catches, clock, Rower.Under || Thing(CampSpot.Kind.Boat));
         (wish, wishAt, rig, back, wormless) = (null, null, null, false, false);
         var today = Wishes.Of((int)(clock / 24), Angler.Catches);
-        if (Wishes.Next(today, clock) is { } w) (wish, wishAt, rig, back, wormless) = (w.Corner(clock), w.place, w.Rig, w.back != null && w.part == Diary.PartOf(clock), w.back?.StartsWith(Pouch.Name(Food.Worm)) == true && pouch && !pouch.Has(Food.Worm) && !Baited);
+        if (Wishes.Next(today, clock) is { } w) (wish, wishAt, rig, back, wormless) = (w.Corner(clock), w.Hunt ? Goes(w.kind) : w.place, w.Rig, w.back != null && w.kind != null && w.part == Diary.PartOf(clock), w.back?.StartsWith(Pouch.Name(Food.Worm)) == true && pouch && !pouch.Has(Food.Worm) && !Baited);
+        hunted = today.Find(t => !t.done && t.wish.Hunt).wish.kind;
+        ready = hunted == null || Rower.Under ? null : Quarry.Ready(today, clock, (pouch ? pouch.Count(Food.Worm) : 0) + (Baited ? 1 : 0), Chum.Count > 0);
         var now = Look();
         var next = Goals.Next(now);
         if (goal.key != null && (next.key != goal.key && Goals.Done(goal.key, now) || goal.key is "wish" or "back" && next.words != goal.words && today.Exists(t => t.done && t.wish.Corner(clock) == goal.words))) (ticked, tickAge) = (goal.words, 0);

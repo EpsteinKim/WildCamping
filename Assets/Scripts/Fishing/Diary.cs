@@ -9,7 +9,7 @@ using UnityEngine;
 public static class Diary
 {
     /// `what` is the key of the hint that goes with the sight, whether or not the hint was still to be said.
-    [Serializable] public struct Sighting { public string what; public double hours; }
+    [Serializable] public struct Sighting { public string what; public double hours; public float x, z; /* where, of a glimpse; 0 when it is not known */ }
 
     public static List<Sighting> Seen { get; private set; } = new();
     const int Kept = 400;
@@ -20,11 +20,11 @@ public static class Diary
     public static void Restore(List<Sighting> list) => (Seen = list ?? new()).RemoveAll(s => s.what == null);
 
     /// Asked every frame while a sight lasts: once a day is written down.
-    public static void Saw(string what, double clock)
+    public static void Saw(string what, double clock, float x = 0, float z = 0)
     {
         if (!Array.Exists(Worth, w => what.StartsWith(w, StringComparison.Ordinal))) return;
         for (int i = Seen.Count - 1; i >= 0 && Day(Seen[i].hours) == Day(clock); i--) if (Seen[i].what == what) return;
-        Seen.Add(new Sighting { what = what, hours = clock });
+        Seen.Add(new Sighting { what = what, hours = clock, x = x, z = z });
         if (Seen.Count > Kept) Seen.RemoveAt(0);
     }
 
@@ -35,6 +35,8 @@ public static class Diary
     static readonly (string name, int from, int to)[] Parts = { ("새벽", 4, 8), ("아침", 8, 11), ("낮", 11, 17), ("저녁", 17, 21), ("밤", 21, 24), ("한밤", 0, 4) };
     public static IEnumerable<string> PartNames => Parts.Select(p => p.name);
     public static string PartOf(double hours) => Parts.First(p => hours % 24 >= p.from && hours % 24 < p.to).name;
+
+    internal static int From(string part) => Array.Find(Parts, p => p.name == part).from;
 
     public static string Many(int n) => n < 5 ? new[] { "", "한", "두", "세", "네" }[n] + " 마리" : $"{n}마리";
 
@@ -128,7 +130,7 @@ public static class Diary
         if (text.Count == 0 && met.Count == 0) text.AddRange(seen.Where(s => s.what.StartsWith("omen ")).Select(s => Sight(s, all)).Where(t => t != null).Take(1)); // the evening sky, when the day had nothing else
         foreach (var learnt in Openings.On(day, all)) text.Add(learnt + ".");
         // What one had set out to do and did; of the rest nothing is said.
-        var done = Wishes.Of(day, all).Where(w => w.done && w.wish.back == null).Select(w => w.wish.Words).ToList();
+        var done = Wishes.Of(day, all).Where(w => w.done && (w.wish.back == null || w.wish.kind == null)).Select(w => w.wish.Words).ToList();
         text.AddRange(again.Select(a => a.text));
         if (done.Count > 0) text.Add($"해 보려던 대로 {string.Join(", ", done)}.");
         return text.Count == 0 ? null : $"{day + 1}일째. {string.Join(" ", text)}";
@@ -151,8 +153,10 @@ public static class Diary
     }
 
     /// What a kind not met yet has shown of itself. It never says the name.
-    static string Unknown(string kind) => kind switch
+    internal static string Unknown(string kind) => kind switch
     {
+        Species.Catfish => "밤에 얕은 물에서 무언가 묵직하게 꿀럭였다.",
+        Species.Silver => "폭포 밑 찬물에 푸른 등이 가만히 서 있었다.",
         "열목어" => "폭포를 거슬러 큰 물고기가 뛰어올랐다.",
         "잉어" => "죽은 나무 사이에서 넓은 등이 물을 밀고 지나갔다.",
         "쏘가리" => "물속 바위 곁에서 잔고기들이 갑자기 흩어졌다.",
@@ -281,6 +285,8 @@ public static class Diary
 
     static string Riddle(string kind) => kind switch
     {
+        Species.Catfish => "밤에 꿀럭이던 놈",
+        Species.Silver => "폭포 밑에 서 있던 푸른 등",
         "열목어" => "폭포를 뛰어오르던 놈",
         "잉어" => "죽은 나무 사이로 지나가던 넓은 등",
         "쏘가리" => "바위 곁에서 잔고기를 흩던 놈",
@@ -318,8 +324,9 @@ public static class Diary
         int day = Day(clock) + (OfTomorrow(clock) ? 1 : 0);
         var ideas = new List<(string key, string text)>();
         foreach (var (reach, kind, _, text) in Best(all).Take(2)) ideas.Add(($"best {kind}|{reach}", text));
-        // What showed itself and was never met.
-        foreach (var s in Seen.Where(s => s.what.StartsWith("glimpse ")).GroupBy(s => s.what).Select(g => g.Last()))
+        // What showed itself and was never met, once it stands no more among those to go after.
+        var hunted = Quarry.Open(all, clock);
+        foreach (var s in Seen.Where(s => s.what.StartsWith("glimpse ") && !hunted.Exists(h => h.Kind == s.what[8..])).GroupBy(s => s.what).Select(g => g.Last()))
             if (Riddle(s.what[8..]) is { } riddle && !all.Exists(c => c.kind == s.what[8..])) ideas.Add((s.what, $"{riddle}, 무엇이었을까. {PartOf(s.hours)}에 보았으니 그때 다시 가 볼 것."));
         foreach (var place in been)
             if (At(place, all) == null) ideas.Add((place, $"{place}에서는 아직 낚은 것이 없다. 하루 잡고 가 볼 것."));

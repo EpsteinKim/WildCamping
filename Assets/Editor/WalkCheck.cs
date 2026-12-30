@@ -1804,6 +1804,54 @@ public static partial class WalkCheck
     /// Words and marks name the pad's buttons, as after a touch of it.
     static void ByPad(bool on) { _ = Controls.PadLast; typeof(Controls).GetField("padLast", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, on); }
 
+    /// An afternoon with somebody who has only a trout behind them: a sign at the drowned wood, what the notebook makes of it, what to have ready, and its hour (Quarry).
+    public static void Hunt()
+    {
+        Evening(13.4f, 2);
+        Save.Folder = folder + "/save"; Save.Restart();
+        var day = Object.FindAnyObjectByType<Day>();
+        void At(double hour) { day.Show(24 + hour); hours = (float)hour; Play(3); }
+        Angler.Catches.Add(new Catch { kind = "무지개송어", kg = 0.6f, where = "동쪽 물가", reach = Beats.Shore, hours = 18, by = "worm" });
+        Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.2f, where = "개울", reach = Beats.Bend, hours = 24 + 9, by = "fly:0" });
+        Keep("cast", "bait", "rod", "slept", "boat", "ate");
+        foreach (var key in new[] { "cast", "float", "hooked", "release", "notebook", "walk", "fed", "woke" }) Hint.First(key);
+        var pouch = player.GetComponent<Pouch>();
+        void Says(string when) { var g = (Goals.Goal)Of(guide, "goal"); Debug.Log($"WALK {when}: {g.words} | {g.keys} | {g.where} {guide.Where(g.where)} | {line}"); }
+        At(13.4); Says("before");
+        // The mark lies out in the water: on the edge nearest to it, looking back at it.
+        var mark = guide.Where("잠긴 나무").Value;
+        float High(Vector3 p) => camper.ground.SampleHeight(p) + camper.ground.transform.position.y;
+        Vector3 bay = mark, stand = mark;
+        for (float r = 16, found = 0; r < 70 && found == 0; r += 2)
+            for (int i = 0; i < 24 && found == 0; i++)
+            {
+                var way = Quaternion.Euler(0, i * 15, 0) * Vector3.forward;
+                if (High(mark + way * r) is > 0.05f and < 0.6f && High(mark + way * (r - 14)) < -1) (stand, bay, found) = (mark + way * r, mark + way * (r - 14), 1);
+            }
+        bay.y = 0;
+        Debug.Log($"WALK stands {(stand - mark).magnitude:0} m from the mark");
+        Stand(stand, bay); Look(bay); Play(2);
+        bool seen = Until(() => Diary.Seen.Exists(s => s.what == "glimpse 잉어"), 240);
+        Debug.Log($"WALK the back showed itself: {seen}, where known: {Quarry.Where("잉어", out float x, out float z)} {x:0} {z:0}");
+        if (!seen) Notebook.Glimpsed("잉어", bay);
+        Until(() => line.Contains("넓은 등"), 20); Says("sign"); Shot("h1-sign");
+        Play(12); Says("worms"); Shot("h2-worms");
+        NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(player.GetComponent<Notebook>(), new object[] { root, 0 }), folder + "/h3-page.png");
+        pouch.Put(Food.Worm); pouch.Put(Food.Worm);
+        At(15.8); Says("feed"); Shot("h4-feed");
+        Chum.Throw(bay, Save.Clock()); Play(1); Says("fed");
+        At(17.3); Says("its hour"); Shot("h5-hour");
+        Debug.Log($"WALK landed: {Returns.Met("잉어", Beats.Wood, 2, Angler.Catches, Save.Clock())}");
+        // The other kind of place: the very stones it showed itself by, from the bank before the camp.
+        Angler.Catches.Add(new Catch { kind = "잉어", kg = 2, reach = Beats.Wood, hours = Save.Clock(), by = "bait:6" });
+        Shore(); At(17.8);
+        if (!Until(() => Diary.Seen.Exists(s => s.what == "glimpse 쏘가리"), 120)) { Debug.Log("WALK no small fish burst apart here"); Notebook.Glimpsed("쏘가리", player.transform.position + player.transform.forward * 14); }
+        Play(6); Says("second sign"); Shot("h6-stones");
+        At(21.5); Until(() => Diary.Seen.Exists(s => s.what == "glimpse 메기"), 120); Play(2); Says("night"); Shot("h7-night");
+        Save.Close();
+        Close();
+    }
+
     static void Close() { ByPad(false); Step("the end"); hours = 0; Settings.Now.guide = 2; Debug.Log($"WALKED {Path.GetFullPath(folder)}"); }
 
     static void Dusk(int part, int guided)

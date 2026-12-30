@@ -69,7 +69,7 @@ public static class Returns
     {
         foreach (var a in Open(all, clock))
             if (a.kind == kind && a.reach == reach) return a.known ? kg > 1.15f * a.kg ? ". 놓친 놈보다 크다" : kg < 0.85f * a.kg ? ". 놓친 놈은 더 컸다" : ". 놓친 놈만 하다" : ". 놓친 놈도 이 물고기였나 보다";
-        return "";
+        return Quarry.Named(kind, all);
     }
 
     /// For the note of a day: the best that went, and those met again.

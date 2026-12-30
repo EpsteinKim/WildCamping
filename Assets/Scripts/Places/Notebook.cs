@@ -112,7 +112,11 @@ public class Notebook : MonoBehaviour
     }
 
     /// A sign of a kind on the water, as seen by somebody who may not know yet what made it.
-    public static void Glimpsed(string kind) => Saw("glimpse " + kind);
+    public static void Glimpsed(string kind, Vector3 at)
+    {
+        if (Save.Open) Diary.Saw("glimpse " + kind, Save.Clock(), at.x, at.z);
+        if (!Hint.Told("sign " + kind) && Quarry.Told(kind, Angler.Catches) is { } words) Hint.Lore("sign " + kind, words);
+    }
 
     /// For the day's note: whether a line was cast, and a big fish lost. The angler tells every turn of the fishing.
     /// `kind`, `reach`, `way` and `bait` are the fish that is on, where it was hooked and on what (Returns).
@@ -176,7 +180,7 @@ public class Notebook : MonoBehaviour
         var wishes = Wishes.Of((int)(now / 24), Angler.Catches).Select(w => w.wish.Words + (w.done ? ". 했다." : ".")).ToList();
         // The first of each, then more of them while the page holds it.
         var signs = ahead; ahead = new();
-        List<string> away = new(), old = new(), lost = Returns.Open(Angler.Catches, now).Select(a => a.Line).ToList(), trails = OldTrout.Trails(Angler.Catches).ToList();
+        List<string> away = new(), old = new(), lost = Returns.Open(Angler.Catches, now).Select(a => a.Line).Concat(Quarry.Open(Angler.Catches, now).Take(2).Select(q => q.Line)).ToList(), trails = OldTrout.Trails(Angler.Catches).ToList();
         void Add(List<string> to, IEnumerable<string> some)
         {
             foreach (var line in some)

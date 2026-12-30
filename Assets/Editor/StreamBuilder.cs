@@ -2153,8 +2153,9 @@ public static class StreamBuilder
                     // The ledge and its rim are broken rock too, though never too rough to walk.
                     if (c >= 14) point.y += ((Noise(right / 0.8f + 5, at.x / 0.8f) - 0.5f) * 0.2f + (Noise(right / 2.3f, at.x / 1.1f + 60) - 0.5f) * 0.24f) * Ease(0, 0.6f, line[^1].at.x - at.x);
                     point.y -= Sunk(right);
-                    // Beside the hollow its top came up through the grass at so flat a slant that its edge was a saw, with scraps before it: what stands less than two feet out stays under. Not between 16 and 6 m left: there it left blades standing.
+                    // Beside the hollow its top came up through the grass at so flat a slant that its edge was a saw, with scraps before it: what stands less than two feet out stays under. Between 16 and 6 m left it goes down by a foot and a half at most, without a jump.
                     if (Land.Small && c < 6 && (right < -16 || right > 6) && point.y - Y(new Vector2(point.x, point.z)) is > -0.5f and < 0.6f and var stands) point.y -= stands + 0.5f;
+                    if (Land.Small && c < 6 && right is >= -16 and < -5) { float above = point.y - Y(new Vector2(point.x, point.z)); point.y -= 0.45f * Ease(-5, -7, right) * Ease(-0.5f, 0, above) * Ease(1.1f, 0.3f, above); }
                     s.points.Add(point);
                     s.uvs.Add(new Vector2(right, way) / 5);
                     s.colours.Add(default);
@@ -2245,7 +2246,7 @@ public static class StreamBuilder
             }
             float more = Brook.Floor + l.y - high;
             // Not where the water goes over.
-            return more <= 0 ? l.y : l.y - Ease(4, 6, Mathf.Abs(l.x)) * Mathf.Lerp(more * 0.8f, more + 0.3f, Ease(brow, brow - 1.5f, l.z));
+            return l.y - Ease(4, 6, Mathf.Abs(l.x)) * Mathf.Lerp(Mathf.Max(0, more) * 0.8f, Mathf.Max(0, more + 1), Ease(brow, brow - 1.5f, l.z)); // a metre: the wall's own top goes down by a foot and a half there (Wall), and a hand's breadth of this stood out of it as blades
         }
         foreach (var v in part.sharedMesh.vertices)
         {
@@ -2442,6 +2443,7 @@ public static class StreamBuilder
                 tree.transform.localScale = Vector3.one * size;
                 if (tree.TryGetComponent(out CapsuleCollider stem)) (stem.height, stem.center) = (4, Vector3.up * 2);
             }
+            for (int i = 0; i < 5; i++) { float right = -7.5f - 1.8f * i; Clump(Brook.Place(right, Brook.Brink(right) - R(1, 4))); } // over the seam where the brow's rock goes under the grass
             rng = before;
         }
         Debug.Log($"STREAM ferns {count}, {stony} left out on stones");

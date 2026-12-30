@@ -5,7 +5,7 @@ using System.Linq;
 /// The traveller's own gear made better by hand at the fire, a step at a time, from what fishing and the land give. A step once made stays; none makes a fish weaker, bite sooner or easier to strike.
 public static class Gear
 {
-    public enum Thing { Line, Reel, Lantern, Float, Oar, Cloth, Rest, Seat, Crook, Trap, Grip, Loops, Rack, Hull, Cradle, Bowlamp, Smoker, Bell, Sign } // saves keep the levels by index: new ones only at the end; one without a step does not show yet
+    public enum Thing { Line, Reel, Lantern, Float, Oar, Cloth, Rest, Seat, Crook, Trap, Grip, Loops, Rack, Hull, Cradle, Bowlamp, Smoker, Bell, Sign, Spoon } // saves keep the levels by index: new ones only at the end; one without a step does not show yet
 
     public readonly struct Step
     {
@@ -66,6 +66,7 @@ public static class Gear
         new(Thing.Bell, "받침에 달 방울 걸이 만들기", "받침마다 방울을 달았다. 걸쳐 둔 낚싯대가 더 멀리서도 들린다", "받침을 쓰며 세 마리쯤 낚아 보면 방울이 멀게 느껴질 것이다", all => all.Count >= 3, Food.Twigs, Food.Cord),
         // Cut into the cork with the point of the knife, then charcoal rubbed into the lines (Mended.Fish). Only to be looked at.
         new(Thing.Sign, "찌낚싯대 손잡이에 물고기 새기기", "코르크에 물고기를 새기고 숯가루를 문질러 넣었다. 이제 누가 보아도 내 낚싯대다", "다섯 마리쯤 낚고 나면 낚싯대에 제 표시를 하나 남기고 싶을 것이다", all => all.Count >= 5, Food.Coal),
+        new(Thing.Spoon, "나무 숟가락 새로 깎아 기름 먹이기", "밝은 새 숟가락을 깎아 기름을 먹였다. 이제 국은 이것으로 젓고 떠먹는다", "세 마리쯤 낚아 국을 끓여 보면 낡은 숟가락이 눈에 들어올 것이다", all => all.Count >= 3, Food.Twigs, Food.Twigs, Food.Oil),
     };
     /// What is made for the box: two or three at a time, so that one goes on to the thing itself at once.
     public static readonly Step[] Stuffs =
@@ -181,7 +182,7 @@ public static class Gear
     public static string Name(Thing thing) => thing switch
     {
         Thing.Line => "줄", Thing.Reel => "릴", Thing.Lantern => "등불", Thing.Float => "찌", Thing.Oar => "배: 노", Thing.Cloth => "주머니 천", Thing.Rest => "낚싯대 받침", Thing.Seat => "털 방석", Thing.Crook => "등불 걸이",
-        Thing.Trap => "통발", Thing.Grip => "낚싯대 손잡이", Thing.Loops => "주머니 고리", Thing.Rack => "생선 장대", Thing.Hull => "배: 바닥", Thing.Cradle => "배: 낚싯대 걸이", Thing.Bowlamp => "배: 뱃머리 등불", Thing.Smoker => "훈연대", Thing.Bell => "방울 걸이", Thing.Sign => "손잡이 새김", _ => thing.ToString(),
+        Thing.Trap => "통발", Thing.Grip => "낚싯대 손잡이", Thing.Loops => "주머니 고리", Thing.Rack => "생선 장대", Thing.Hull => "배: 바닥", Thing.Cradle => "배: 낚싯대 걸이", Thing.Bowlamp => "배: 뱃머리 등불", Thing.Smoker => "훈연대", Thing.Bell => "방울 걸이", Thing.Sign => "손잡이 새김", Thing.Spoon => "나무 숟가락", _ => thing.ToString(),
     };
     /// Where it stands on the bench's sheet.
     public static Recipes.Group In(Thing thing) => thing switch
@@ -220,6 +221,7 @@ public static class Gear
             Thing.Rack => "말리는 생선 3마리에서 6마리",
             Thing.Smoker => $"생선 익히기 말리면 하루, 훈제는 {Smoke.Hours:0}시간",
             Thing.Bell => $"방울이 또렷이 들리는 거리 {Rings(0):0} m에서 {Rings(1):0} m",
+            Thing.Spoon => "맛은 그대로다. 손에 익은 내 숟가락이 생긴다",
             Thing.Sign => "보기 좋을 뿐이다. 낚싯대를 들 때마다 보인다",
             _ => "",
         };
@@ -245,6 +247,7 @@ public static class Gear
             Thing.Rack => "생선 여섯 마리를 말림, 처음보다 셋 더",
             Thing.Smoker => $"작은 물고기 셋이 {Smoke.Hours:0}시간이면 익음",
             Thing.Bell => $"방울이 {Rings(1):0} m까지 또렷이 들림, 처음보다 {Rings(1) - Rings(0):0} m 멀리",
+            Thing.Spoon => "손수 깎은 숟가락으로 국을 먹음",
             Thing.Sign => "손수 새긴 물고기 두 마리, 하나는 앞쪽에 하나는 뒤쪽에",
             Thing.Oar or Thing.Hull => $"섬까지 {Trip(oar, hull).island}초, 처음보다 {Trip(0, 0).island - Trip(oar, hull).island}초 빠름",
             Thing.Trap => "불가에서 F로 들고, 개울에 저녁에 담갔다 아침에 걷음",

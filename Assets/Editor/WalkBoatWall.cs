@@ -295,6 +295,7 @@ public static partial class WalkCheck
         var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper);
         Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
         Gear.Restore(null); making.Begin(Gear.Next(Gear.Thing.Sign).Value); Play(3); Shot("sign-0-cut"); Until(() => Gear.Level(Gear.Thing.Sign) > 0, 15); Play(0.6f); Shot("sign-1-done"); Play(4);
+        making.Begin(Gear.Next(Gear.Thing.Spoon).Value); Play(3); Shot("spoon-0"); Until(() => Gear.Level(Gear.Thing.Spoon) > 0, 15); Play(0.6f); Shot("spoon-1-done"); Play(4);
         angler.TakeUp(Tackle.Float, true);
         foreach (string when in new[] { "bare", "cord" })
         {

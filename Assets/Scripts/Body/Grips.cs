@@ -28,6 +28,8 @@ public static class Grips
     /// Whittling: the wood in the left hand, the thumb along it towards the cut; the knife's handle, the thumb along the back of the blade.
     public static readonly HandPose Wood = Made(new(0.028f, 0.0405f, -0.058f), new(0.0633f, -0.7072f, 0.7042f), new(0.9979f, 0.0331f, -0.0565f), new(0.48f, 0.001f, 0.877f), -17.1f, 17.7f, 19.5f, 20.1f, 15.8f, 4.5f, 11.7f, 28.9f, 72.8f, 100.6f, 49.1f, 90.5f, 92.1f, 43.5f, 94.3f, 77.3f, 22.6f, 96.8f, 61.3f, 20f);
     public static readonly HandPose Knife = Made(new(0.0301f, 0.0387f, -0.0518f), new(0.0316f, -0.7102f, 0.7032f), new(0.9981f, -0.0152f, -0.0602f), new(0.524f, -0.182f, 0.832f), 14.4f, 17.9f, 19.8f, 20.2f, 16.5f, -5f, 9.8f, 28.6f, 71f, 96f, 51.7f, 89.4f, 88.6f, 41.5f, 94.2f, 74.4f, 22.4f, 96.2f, 59.1f, 17.4f);
+    /// The same knife as a pencil, for lines cut into cork (Engraving): +y the thumb's side, the origin between the pads, the rest of the handle over the web of the thumb.
+    public static readonly HandPose Pencil = Made(new(-0.0978f, 0.0317f, -0.073f), new(0.6996f, -0.7036f, 0.1246f), new(-0.2157f, -0.3742f, -0.9019f), new(0.353f, -0.311f, 0.883f), 0f, 4.6f, -2f, -1.4f, 0.1f, 20.8f, 15.4f, -12.1f, 34.3f, 57f, 29.5f, 39.7f, 68.2f, 34.7f, 55.8f, 74.4f, 38.1f, 61.5f, 68.1f, 33.5f);
     public static readonly HandPose Net = Made(new(-0.0435f, 0.0291f, -0.0603f), new(0.7796f, 0.0473f, 0.6245f), new(0f, 0.9971f, -0.0755f), new(0.684f, -0.318f, 0.657f), 46.6f, 9.3f, 7.3f, 6.9f, 2.5f, -0.2f, 11f, 28.6f, 65.5f, 88f, 48f, 83f, 77.5f, 43.4f, 91.5f, 68.2f, 31f, 96.7f, 56.7f, 24.5f);
     static readonly float[] radii = { 0.004f, 0.01f, 0.018f, 0.03f, 0.045f, 0.06f };
     static readonly HandPose[] fists =

@@ -49,3 +49,5 @@
    - To look: `Tools/unity.sh TrapCheck.Short "TRAP SEEN"`, 1.36, 1.48 and 1.58 s.
    - In that run the left hand was cut off at the wrist again at 1.58 s, this time by the bank: `Reach` kept the elbow over the ground only while something was held. It does now while a hand lets go too, and the wrist stays 8 cm over the ground. Seen in the tenth run: both arms whole at 1.58 s; at 1.48 s the left sleeve still ends a finger's breadth before the picture's edge.
    - Every hand that let go of anything leapt down by up to 45 cm in that one frame, since 2026-12-24: `Reach` lets a hand come up from below (`raised`), and a hand letting go was reckoned as one coming. Found on the hank, which was out of sight after 0.1 s. Mended (`rising: false`); a palm-up hand now starts at once and 5 cm down, or the trap would sink through its fingers. NOT seen.
+
+- Run 11: the letting go of 41d37973c seen (let-go-run11.jpg at 0.03, 0.10, 0.25 s; trap-hands-run11.jpg): no leap down any more with hank, wood, kettle or trap.

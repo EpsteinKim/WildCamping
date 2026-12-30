@@ -30,6 +30,7 @@ public class Forage : Chore
         public Transform body;  // what shakes
         public Transform[] gone; // what is missing after picking
         public int jumps;        // of a grasshopper, since it was first disturbed
+        public ResinPicking.Place bark; // of resin on a trunk
         public bool lid;         // the body is tipped up, and what is picked lies under it
     }
 
@@ -186,6 +187,7 @@ public class Forage : Chore
         }
         Bait(key, finds, paint, wide, root.transform);
         Dressing(key, finds, paint, wide, root.transform);
+        Resin(key, finds, root.transform);
         return (root, finds);
     }
 
@@ -275,6 +277,36 @@ public class Forage : Chore
             finds.Add(Left(find));
         }
     }
+
+    /// Dry resin on a spruce, on the side from which one comes from the camp: one tree in every other stretch of wood, near the camp in each.
+    void Resin(Vector2Int key, List<Find> finds, Transform root)
+    {
+        if (!TryGetComponent<Angler>(out var angler) || !(woods ? woods : woods = FindAnyObjectByType<Trees>())) return;
+        var rng = new System.Random(key.x * 32452843 ^ key.y * 67867967 ^ 23);
+        var middle = new Vector3((key.x + 0.5f) * Cell, 0, (key.y + 0.5f) * Cell);
+        var fire = camper.fire.transform.position;
+        if (rng.Next(2) == 0 && Flat(middle, fire) > 60) return;
+        trees.Near(middle, Cell * 0.7f, near);
+        var firs = near.FindAll(k => trees[k].prototypeIndex < 2 && trees[k].heightScale > 0.7f && Flat(trees.At(k), fire) > 6 && Mathf.Abs(trees.At(k).x - middle.x) < Cell / 2 && Mathf.Abs(trees.At(k).z - middle.z) < Cell / 2);
+        for (int tries = 0; tries < 8 && firs.Count > 0; tries++)
+        {
+            int k = firs[rng.Next(firs.Count)], seed = rng.Next(1000);
+            float turn = rng.Next(-35, 36);
+            var way = Quaternion.Euler(0, turn, 0) * Vector3.ProjectOnPlane(fire - trees.At(k), Vector3.up).normalized;
+            var stand = trees.At(k) + way * 0.72f; // where the feet will be, on level ground and with nothing beside them
+            stand.y = Height(stand);
+            if (stand.y < 1 || Mathf.Abs(stand.y - trees.At(k).y) > 0.3f) continue;
+            trees.Near(stand, 1.6f, near);
+            if (near.Exists(o => o != k)) continue;
+            var t = trees[k];
+            var run = ResinPicking.Run(woods.looks[t.prototypeIndex], Trees.Stand(ground.terrainData, ground.transform.position, t), new Vector3(t.widthScale, t.heightScale, t.widthScale), way, stand.y + 1.27f, seed, angler, root, out var place, out var lumps);
+            if (!run) continue;
+            finds.Add(Left(new Find { food = Food.Resin, key = ((long)(key.x + Side) << 24) | ((long)(key.y + Side) << 8) | 74L, at = place.at, wide = 0.2f, body = run, gone = lumps, bark = place }));
+            return;
+        }
+    }
+    Trees woods;
+    ResinPicking resin;
 
     Find Lid(Food food, long key, Vector3 at, Vector3 up, GameObject cover, float turn, float size, Transform root)
     {
@@ -368,6 +400,7 @@ public class Forage : Chore
                 var to = f.at - eye.position;
                 float along = Vector3.Dot(to, eye.forward);
                 if (along < 0.2f || to.sqrMagnitude > Arm * Arm) continue;
+                if (f.food == Food.Resin && (to.sqrMagnitude > 1.9f * 1.9f || Vector3.Dot(to.normalized, f.bark.outward) > -0.4f)) continue; // from before it
                 float off = (to - eye.forward * along).magnitude / f.wide;
                 if (off < least) (least, best) = (off, f);
             }
@@ -379,16 +412,18 @@ public class Forage : Chore
         if (picking != null) return "";
         looked = spot || camper.Seated || !walker.enabled ? null : Look();
         if (looked == null) return "";
+        if (looked.food == Food.Resin) return "E  송진 떼기";
         if (pouch.Full) return "주머니가 가득 찼습니다   Tab  펴 보기";
         return looked.food switch { Food.Mushroom => "E  그물버섯 따기", Food.Berries => "E  빌베리 따기", Food.Garlic => "E  산마늘 뜯기", Food.Caddis => "E  돌 들춰 보기", Food.Worm => "E  나무토막 들춰 보기", Food.Hopper => "E  메뚜기 잡기", _ => "E  마른 가지 줍기" };
     }
 
     public override void Use(CampSpot spot)
     {
-        if (looked == null || pouch.Full) return;
+        if (looked == null || pouch.Full && looked.food != Food.Resin) return;
         picking = looked;
         looked = null;
         (t, loose, put) = (0, false, false);
+        if (picking.food == Food.Resin) { resin = new ResinPicking(this, camper, picking.bark, picking.gone); return; }
         // From the player's side, whichever way it grows.
         var back = picking.body.InverseTransformDirection(Quaternion.Euler(0, Mathf.Atan2(picking.at.x - eye.position.x, picking.at.z - eye.position.z) * Mathf.Rad2Deg, 0) * new Vector3(1, 0.3f, 0));
         onFind = new HandHold(picking.body, picking.food == Food.Mushroom ? new Vector3(0, 0.042f, 0) : picking.body.InverseTransformPoint(picking.at), Vector3.up, back, picking.food == Food.Mushroom ? 0.018f * picking.body.lossyScale.x : 0.014f, 0.03f) { Closed = 0 };
@@ -423,9 +458,36 @@ public class Forage : Chore
         pitchTo = Mathf.Atan2(-to.y - crouch, Mathf.Max(flat - ahead, 0.1f)) * Mathf.Rad2Deg;
     }
 
+    void Resin(float dt)
+    {
+        if (!loose) { loose = resin.Comes(dt); return; }
+        t += dt;
+        if (t < ResinPicking.Long)
+        {
+            int off = resin.Off;
+            resin.Show(dt, t, ResinPicking.Long);
+            if (resin.Off > off) Touched?.Invoke(Food.Resin, picking.at);
+            return;
+        }
+        if (!put)
+        {
+            put = true;
+            Stuff.Put(Food.Resin);
+            Picked?.Invoke(Food.Resin, picking.at);
+            Hint.Say("송진을 한 번 쓸 만큼 떼었다. 작업대에서 씁니다");
+        }
+        if (resin.After(dt, t - ResinPicking.Long)) return;
+        resin.Clear();
+        resin = null;
+        taken[picking.key] = Save.Clock() + 96; // it runs slowly
+        picking.food = (Food)(-1);
+        picking = null;
+    }
+
     public override void Tick(float dt, Press press)
     {
         if (picking == null) return;
+        if (resin != null) { Resin(dt); return; }
         float before = t;
         t += dt;
         float down = Ease(0, 0.65f, t) * (1 - Ease(Long - 0.95f, Long, t)), turn = Ease(0, 0.6f, t), last = Ease(0, 0.6f, before);

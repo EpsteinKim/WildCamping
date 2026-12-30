@@ -20,7 +20,7 @@ public class Making : Chore
     float t = -1, wide, high; // the thing's half sizes
     bool hung, done;
     int strokes;
-    Handwork work; // its own things and motions, for what is melted or twisted
+    Handwork work; // its own things and motions, for what is melted, twisted or cut into the cork
     bool over; // its last look is done
     float glass; // how far below the handle the middle of the lantern's glass is, m
     Mesh rag;
@@ -55,7 +55,7 @@ public class Making : Chore
         if (!pouch) Awake();
         while (work != null && t < 0 && work.Leaves(1)) { } // still getting up from the last
         (step, t, done, strokes, over) = (what, 0, false, -1, false);
-        work = what.gives is Food.Oil or Food.Resin && Melting.Can(this, camper) ? new Melting(this, camper, what.gives == Food.Resin) : what.gives == Food.Cord ? new Twisting(this, camper) : null;
+        work = what.gives is Food.Oil or Food.Resin && Melting.Can(this, camper) ? new Melting(this, camper, what.gives == Food.Resin) : what.gives == Food.Cord ? new Twisting(this, camper) : what.gives == null && what.thing == Gear.Thing.Sign && Engraving.Can(this) ? new Engraving(this, camper) : null;
         var lantern = GetComponent<Lantern>();
         thing = new GameObject("Gear in the hand").transform;
         thing.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
@@ -280,7 +280,7 @@ public class Making : Chore
             if (work.After(dt, t - Long)) return;
             over = true;
             work.Clear();
-            if (work is Melting) { End(); return; }
+            if (work is Melting or Engraving) { End(); return; } // seen already
             thing.gameObject.SetActive(true);
             thing.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f); // the hank comes up in the left hand
             grip.Again();

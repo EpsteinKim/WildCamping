@@ -106,7 +106,7 @@ public class Stool : Chore
     {
         if (stuffed) return stuffed;
         const int n = 21;
-        const float half = 0.118f, seam = 0.02f;
+        const float half = 0.118f, seam = 0.024f; // the ragged bark of the rim came through at 0.02
         var (at, uv, sides) = (new Vector3[2 * n * n], new Vector2[2 * n * n], new System.Collections.Generic.List<int>());
         for (int i = 0; i < n * n; i++)
         {

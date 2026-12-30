@@ -1978,6 +1978,7 @@ public static partial class WalkCheck
         Walk(aside, 0.1f); Look(stool.At + Vector3.up * 0.4f + out_ * 0.5f); Play(0.5f); 
         // Set somewhere else at once, as a journey opened anew sets one: the first frame drawn after it.
         Stand(aside + Vector3.Cross(Vector3.up, out_) * 6, stool.At); Play(1); Stand(aside, stool.At + Vector3.up * 0.4f + out_ * 0.5f); Play(Dt * 0.5f); Stand(stool.At - out_ * 0.55f, stool.At + Vector3.up * 0.3f); Play(0.5f); Shot("s4-pad");
+        var held = cam.transform.localPosition; cam.transform.position = stool.At + Vector3.Cross(Vector3.up, out_) * 0.7f + Vector3.up * 0.5f; cam.transform.LookAt(stool.At + Vector3.up * 0.38f); Shot("s4-pad-side"); cam.transform.localPosition = held;
 
         // Down on it, then cast and lay the rod from there.
         Stand(stool.At - out_ * 0.7f, stool.At); Play(0.4f, true); Play(2.2f); Debug.Log($"WALK sits {stool.Sat}, padded {Warmth.Padded}");
@@ -1986,7 +1987,7 @@ public static partial class WalkCheck
         angler.Hold = true; Until(() => angler.Lands is { } at && Vector3.ProjectOnPlane(at - lands, Vector3.up).magnitude < 1.5f, 4); angler.Hold = false; Until(() => angler.InWater, 6); Play(4);
         bool may = Until(() => (bool)typeof(Angler).GetProperty("CanLay", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(angler), 5);
         Says($"thrown from the seat, can be laid {may}");
-        if (may) { Run(angler, "Lay"); Play(3); Look(angler.Tip + Vector3.down * 0.5f); Play(0.5f); Says("laid"); Shot("s5-waits"); }
+        if (may) { Run(angler, "Lay"); Play(3); Look(angler.Tip + Vector3.down * 0.5f); Play(0.5f); Says("laid"); Shot("s5-waits"); int marks = Settings.Now.guide; Settings.Now.guide = 0; Shot("s5-bare"); Settings.Now.guide = marks; }
         // The night's meal: the dried fish torn off bite by bite, and soup out of the thermos.
         pouch.Put(Food.Dried); Set(player.GetComponent<Drying>(), "eaten", new System.Collections.Generic.List<string> { "붕어" }); Play(1); Says("a dried fish in the pouch");
         var meal = player.GetComponent<Nibbling>(); float warm = Warmth.Level;
@@ -1998,9 +1999,12 @@ public static partial class WalkCheck
         Set(flask, "own", own); Play(6); Says("soup at hand");
         Run(flask, "Open", new object[] { null }); Play(4); Shot("s8-soup"); for (int i = 0; i < 3; i++) { Play(0.05f, turn: true); Play(1.8f); } Play(1); Debug.Log($"WALK drunk: {flask.Left} left: {line}");
         Until(() => angler.Sim.Fish is FishState.None or FishState.Taking, 60);
+        // Struck straight out of eating: a bite is being chewed when the bell rings hard, and one press puts the fish away and strikes.
+        pouch.Put(Food.Dried); meal.Take(); Play(1);
         angler.Sim.SendFish(angler.Sim.FloatPosition + Vector3.left, 0.9f, 10);
+        Until(() => angler.Sim.Fish is FishState.Nibbling or FishState.Taking, 40); if (angler.Sim.Fish == FishState.Nibbling) Play(0.05f, turn: true);
         Debug.Log($"WALK it draws: {Until(() => angler.Sim.Fish == FishState.Taking, 40)}, sits {stool.Sat}");
-        Play(0.2f); Says("bell"); angler.Hold = true; Play(0.1f); angler.Hold = false; Until(() => angler.Sim.Fish == FishState.Hooked, 3); Play(0.5f); Shot("s6-rising"); Play(1.3f);
+        Play(0.2f); Says("bell"); Debug.Log($"WALK rings: {Of(meal, "act")}, bitten {Of(meal, "bitten")}, rung {angler.Rung}"); Shot("s8-rings"); float pressed = clock; Play(0.1f, turn: true); Until(() => angler.Sim.Fish == FishState.Hooked, 3); Debug.Log($"WALK {clock - pressed:0.0} s after one press: {angler.Sim.Fish}, rod laid {angler.Laid}, eating {meal.Busy}, {pouch.Count(Food.Dried)} dried left"); Play(0.5f); Shot("s6-rising"); Play(1.3f);
         Debug.Log($"WALK after one press: {angler.Sim.Fish}, seated {camper.Seated}"); Says("struck");
         var book = player.GetComponent<Notebook>();
         NotebookCheck.Picture(player.GetComponent<LastPage>(), root => Run(book, "Draw", root, Notebook.SeatAt), $"{folder}/s7-page.jpg");

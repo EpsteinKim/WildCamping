@@ -131,5 +131,7 @@ Weakest first: (1) nothing looks ahead; (2) what was seen is lost with the hint;
 - `Warmth.Fed`(저장 "warmthFed"): 먹은 뒤 15분 동안 몸이 절반 빠르기로 식는다. 말린 생선 하나 1, 국 한 잔 0.4. 찬 몸은 손과 입김에만 보인다. 입질, 챔, 힘은 그대로.
 - `StewSim.Pours`: 뜨겁고, 물이 있고, 익었으면 보온병에 담긴다. `Flask.Soup`.
 - 말하는 때: 장대에서 거둘 때, 국을 담을 때, 저녁 불가(Crafts vigil, 이제 물가 자리가 있어도), 앉아 기다릴 때(Goals.Waits), 수첩의 자리 쪽(말린 생선, 보온병). 일기는 `supper `와 `made `를 하루 글로 쓴다(Diary.Supper, Diary.Made).
-- 등불 앞 노란 조각은 둘이었다: 나방(Moths, 폭 40 mm에 흰빛)과 날벌레(반지름 3 mm짜리 원판). 나방은 14~25 mm, 두 마리, 어두운 빛(WildlifeBuilder.MothTint, 세계를 다시 지어야 든다). 날벌레는 등불 둘레로 옮기고 줄였다. **마지막 줄임(Swarm.shader의 ByLamp)은 아직 찍어 보지 않았다.**
+- 등불 앞 노란 조각은 둘이었다: 나방(Moths, 폭 40 mm에 흰빛)과 날벌레(반지름 3 mm짜리 원판). 나방은 14~25 mm, 두 마리, 어두운 빛(WildlifeBuilder.MothTint, 세계를 다시 지어야 든다). 날벌레는 등불 둘레로 옮기고 줄였다. 마지막 줄임(Swarm.shader의 ByLamp)까지 찍어 확인함(Logs/walk/480).
 - Swarm.shader에서 `real`을 변수 이름으로 쓰지 말 것: HDRP에서 float로 바뀌어, 그 뒤에 float를 선언하면 셰이더가 통째로 깨진다.
+- 남은 것: 말린 생선의 뜯긴 끝. 그림이 아니라 모양 문제다. 뜯긴 자리를 덮는 면이 없고, 껍질의 끝점들만 들쭉날쭉 모인다(Nibbling.Tear). 짧은 결이 선 살 단면을 따로 만들어야 한다.
+- 검사 사진에서 "날벌레 떼" 표시가 떼 없는 자리에 남는 것은 검사에서만 그렇다: 편집기에서는 Time.time이 가지 않아 Glow.Note가 0.5초 뒤에 지워지지 않는다.

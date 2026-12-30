@@ -103,7 +103,7 @@ public static class WadeCheck
 
     /// The way behind the falling water, right and out from the wall (WAY in Tools/make_fall_wall.py), the same on both sides: in to the middle and out again, as one walks who may step a metre aside.
     /// The wall's rock once lay across it, and no list of places in the brook could show that.
-    static readonly Vector2[] Path = { new(17, 11), new(14, 5.8f), new(11, 3.6f), new(8, 0.6f), new(4, -1), new(0, -1.2f) };
+    internal static readonly Vector2[] Path = { new(17, 11), new(14, 5.8f), new(11, 3.6f), new(8, 0.6f), new(4, -1), new(0, -1.2f) };
 
     static void Behind()
     {

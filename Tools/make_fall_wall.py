@@ -1,4 +1,4 @@
-"""Blender: the rock at the fall, nine pieces of two scanned faces (rock_face_01 and _02, Poly Haven, CC0) as large as houses give the form; one skin laid over them is broken along joints into blocks (see "One skin"); and the fallen blocks at their foot.
+"""Blender: the rock at the fall, nine pieces of two scanned faces (rock_face_01 and _02, Poly Haven, CC0) as large as houses give the form; one skin laid over them is broken along joints into blocks (see "One skin"). The boulders at its foot are the brook's own (StreamBuilder.Foot).
 Tools/blender.sh --factory-startup -b -P Tools/make_fall_wall.py -- <cliff.fbx as make_cliff.py wrote it> <rock.npy> Assets/Art/Climb/fall_wall.fbx [folder for grey pictures]
 rock.npy: the points of StreamBuilder's own wall as built (200 columns, 110 rows: right of the fall, out from the wall, over the pool). It stays behind all this and closes the gaps.
 How to get both again: Tools/handoff/brook-water.md, section 18.
@@ -235,44 +235,9 @@ for o in pieces: bpy.data.objects.remove(o)
 skin = bpy.data.objects.new('skin', m); SCENE.collection.objects.link(skin); pieces = [skin]; print('SKIN', len(m.polygons), 'faces out', m.polygons[len(m.polygons) // 2].normal[:])
 v = np.zeros((len(m.loops), 2), np.float32); e = np.empty(len(m.loops), int); m.loops.foreach_get('vertex_index', e); v[:, 0] = (e // b) / (a - 1); v[:, 1] = np.clip((e % b - 2) / (rows - 1), 0, 1); m.uv_layers.new(name='UVMap').data.foreach_set('uv', v.ravel())
 
-# Blocks: kind of rock, right, out, height of its top, size, turn. Along the rim of the ledge their tops lie level with it; three stand where the water comes down and part it.
-rng = np.random.default_rng(4); blocks = []
-def block(kind, x, o, top, size, yaw, flat=1.0, lean=6):
-    if kind not in scans:
-        old = set(SCENE.objects); bpy.ops.import_scene.fbx(filepath=os.path.abspath(f'Assets/Art/Cover/rock_{kind}.fbx'))
-        for a in set(SCENE.objects) - old:
-            if a.type == 'MESH' and a.name.split('.')[0].endswith('LOD1'): a.data.transform(a.matrix_world); scans[kind] = a.data
-        for a in set(SCENE.objects) - old: bpy.data.objects.remove(a)
-    m = scans[kind].copy(); m.materials.clear(); m.transform(R(yaw, 'Z') @ R(rng.uniform(-lean, lean), 'X') @ R(rng.uniform(-lean, lean), 'Y') @ Matrix.Diagonal((size, size, size * flat, 1)))
-    c = points(m); c += (x, -o, top - np.percentile(c[:, 2], 97)); put(m, c); b = bpy.data.objects.new('block', m); SCENE.collection.objects.link(b); blocks.append(b)
-for side in (-1, 1):
-    x = 2.6 + (side > 0) * .5
-    while x < 15:
-        size = rng.uniform(1.0, 1.7); kind = int(rng.choice([2, 6, 9, 12])); a = 1 - float(smooth(8, 13.5, x))
-        block(kind, side * x, x * x / 42 + 2.4 - 1.5 * a + rng.uniform(-.25, .35), float(ledge(x)) + rng.uniform(-.05, .12), size, rng.uniform(-25, 25) - side * x * 2.4 + 180 * rng.integers(2), 1.25, 4)
-        if rng.random() < .8: block(int(rng.choice([1, 4, 10, 12])), side * (x + rng.uniform(-.6, .6)), x * x / 42 + 4.0 - 1.5 * a + rng.uniform(0, .8), rng.uniform(.25, 1.0), rng.uniform(.6, 1.35), rng.uniform(0, 360), 1.1, 14)
-        x += size * 1.7
-for kind, x, o, top, size, yaw in ((12, -1.5, 4.9, .75, 1.15, 20), (2, 1.1, 5.4, .4, 1.0, 100), (10, 2.6, 4.3, 1.1, 1.2, 200)): block(kind, x, o, top, size, yaw, 1.3)
-# On the shoulders, and where the ends of the wall meet the ground, clear of the way.
-for kind, x, o, top, size, yaw in ((1, -20.5, 14.5, 2.6, 1.5, 30), (12, 21, 15.5, 2.2, 1.6, 200), (6, 21.5, 13.2, 3.0, 1.2, 60), (4, -24.5, 19.5, 2.6, 1.3, 80), (6, 25.5, 21, 2.0, 1.4, 10)): block(kind, x, o, top, size, yaw, 1.2)
-
-leaning = len(blocks)
-# Along the foot of the wall, behind the way, blocks lean half out of it, none further than one can pass.
-for side in (-1, 1):
-    x = 9.5
-    while x < 25:
-        size = rng.uniform(.7, 1.5); low = float(ledge(x)); near = wall[(np.abs(wall[:, 0] - side * x) < .9) & (wall[:, 2] > low + .5) & (wall[:, 2] < low + 2)]
-        if len(near):
-            block(int(rng.choice([0, 2, 6, 9, 12])), side * x, 0, low + rng.uniform(.5, 2.3), size, rng.uniform(0, 360), 1.3, 12); b = blocks[-1].data; c = points(b)
-            c[:, 1] += near[:, 1].min() - rng.uniform(.25, .65) - np.percentile(c[:, 1], 3)
-            body = c[(c[:, 2] > low + .25) & (c[:, 2] < low + 2.4)]
-            while len(body) and way(body).min() < .95: c[:, 1] += .1; body[:, 1] += .1
-            put(b, c)
-        x += size * rng.uniform(1.1, 2.2)
-
 # What nobody sees goes: tried from the ground before the fall, from the ledge and from the air.
 V, F, own = [wall], [np.array(wallfaces)], []; n = len(wall)
-for o in pieces + blocks:
+for o in pieces:
     c = points(o.data); t = np.empty(len(o.data.polygons) * 3, int); o.data.polygons.foreach_get('vertices', t); own.append((o, sum(map(len, F)), len(t) // 3)); V.append(c); F.append(t.reshape(-1, 3) + n); n += len(c)
 V = np.concatenate(V); F = np.concatenate(F); tree = BVHTree.FromPolygons(V.tolist(), F.tolist())
 eyes = [(x, -o, z) for x, o, z in [(-22, 18, 2.5), (-9, 26, 2.2), (0, 32, 2), (6, 30, 2.5), (14, 24, 2.5), (22, 18, 3), (-14, 7, 2.6), (14, 7, 2.6), (-8, 1, 4.1), (8, 1, 4.1), (-3, -1, 4.2), (3, -1, 4.2), (-9, -1.6, 3.9), (9, -1.6, 3.9), (0, 60, 30), (-40, 50, 25), (40, 50, 25), (0, 90, 8)]]
@@ -284,7 +249,6 @@ for o, first, many in own:
         for i in np.flatnonzero(~seen):
             to = Vector(mids[i]) - e; far = to.length; hit = tree.ray_cast(e, to / far, far + .1)
             if hit[2] is not None and (hit[2] == first + i or hit[3] > far - .12): seen[i] = True
-    if any(o == b for b in blocks[leaning:]) and seen.mean() < .66: blocks.remove(o); bpy.data.objects.remove(o); print('SUNK', many); continue # only its tips came through the skin, like shards stuck on the wall
     t = F[first:first + many] - F[first:first + many].min()
     for _ in range(5): v = np.zeros(t.max() + 1, bool); v[t[seen].ravel()] = True; seen |= v[t].any(1)
     bm = bmesh.new(); bm.from_mesh(o.data); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.flatnonzero(~seen)], context='FACES'); crumbs(bm); bm.to_mesh(o.data); bm.free(); print('SEEN', o.name, many, int(seen.sum()))
@@ -306,16 +270,12 @@ def marks(o):
     k = mean(((co - m) * no).sum(1)); k /= np.std(k) * 4; c = np.ones((n, 4), np.float32); c[:, 0] = 0; c[:, 1] = np.clip(.6 + k, 0, 1); c[:, 2:] = 0
     for old in list(me.color_attributes): me.color_attributes.remove(old)
     me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', c.ravel())
-rock, heap = join(pieces, 'rock'), join(blocks, 'heap'); done = []
-while heap.data.uv_layers: heap.data.uv_layers.remove(heap.data.uv_layers[0])
-heap.data.uv_layers.new(name='UVMap').data.foreach_set('uv', np.full(len(heap.data.loops) * 2, -1, np.float32)) # the picture is not theirs
-for level, (a, b) in enumerate(((43000, 14000), (21500, 7000), (10500, 3000))):
-    r, h = less(rock, 'a', a), less(heap, 'b', b); print('FOLDS', level, unfold(h.data)); marks(h); marks(r)
-    e = h.modifiers.new('e', 'EDGE_SPLIT'); e.split_angle = math.radians(45); bpy.context.view_layer.objects.active = h; bpy.ops.object.modifier_apply(modifier='e')
-    o = join([r, h], f'fall_wall_LOD{level}'); print('VERTICES', level, len(o.data.vertices))
+rock = join(pieces, 'rock'); done = []
+for level, many in enumerate((43000, 21500, 10500)):
+    o = less(rock, f'fall_wall_LOD{level}', many); o.data.name = o.name; marks(o); print('VERTICES', level, len(o.data.vertices))
     for p in o.data.polygons: p.use_smooth = True
     done.append(o)
-for o in (rock, heap): bpy.data.objects.remove(o)
+bpy.data.objects.remove(rock)
 print('FALL WALL', [len(o.data.polygons) for o in done])
 bpy.ops.object.select_all(action='DESELECT')
 for o in done: o.select_set(True)

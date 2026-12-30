@@ -1571,7 +1571,7 @@ public static class StreamBuilder
             Stone(Brook.Place(local.x, local.y), far < 1.15f ? R(0.2f, 0.75f) : R(0.3f, 1.6f), Brook.Floor);
         }
 
-        // Three blocks of the wall's own stand where the water comes down and part it (Tools/make_fall_wall.py).
+        // Three boulders stand where the water comes down and part it.
         foreach (var (right, out_, size) in new[] { (1.5f, 4.9f, 0.9f), (-1.1f, 5.4f, 0.8f), (-2.6f, 4.3f, 0.9f) }) stones.Add((Brook.Place(right, out_), size, 0.5f));
         foreach (var (_, right, front, top, wide, _) in Perched) if (top > 30) stones.Add((Brook.Place(right, front - wide / 2), wide / 2, 0.5f));
 
@@ -1889,6 +1889,28 @@ public static class StreamBuilder
                 shelves.Add(p);
             }
         Debug.Log($"STREAM stones pressed into the slope over the bend {put.Count - pressed}, {put.Skip(pressed).Sum(s => shapes[s.kind][Detail(s.at, 0)].mesh.triangles.Length / 3)} triangles near, {put.Skip(pressed).Count(s => s.at.lossyScale.x >= Little)} cast shadows far off");
+        // Along the broken rim of the ledge and at the foot of the wall lie boulders like all others of the brook, a third in the ground, clear of the way up. The current does not know them.
+        rng = new System.Random(4);
+        var foot = new HashSet<Vector2>(); // wet with spray
+        void Lie(float right, float out_, float wide, float top = float.NaN, int coarser = 0)
+        {
+            float Off(Vector2 a, Vector2 b) { var l = new Vector2(Mathf.Abs(right), out_); return (l - Vector2.Lerp(a, b, Vector2.Dot(l - a, b - a) / (b - a).sqrMagnitude)).magnitude; }
+            while (WadeCheck.Path.Zip(WadeCheck.Path.Skip(1), Off).Min() < wide * 0.6f + 0.9f) out_ += 0.1f;
+            var p = Brook.Place(right, out_);
+            if (float.IsNaN(top)) top = Mathf.Max(Y(p), Brook.Bed(p, out float bed) ? bed : float.MinValue) + wide * R(0.28f, 0.38f);
+            if (Block(p, wide, top, Brook.Floor, Brook.Right, wedged: true, soaked: Mathf.Lerp(1.2f, 6, Ease(11, 4, Mathf.Abs(right))), coarser: coarser) > 0) foot.Add(p);
+        }
+        foreach (int side in new[] { 1, -1 })
+            for (float x = side > 0 ? 2.8f : 3; x < 15;)
+            {
+                float wide = R(1.5f, 2.6f), rim = x * x / 42 + 0.9f + 1.5f * Ease(8, 13.5f, x);
+                Lie(side * x, rim + R(0, 0.5f), wide, Brook.Ledge(x) - R(0.1f, 0.6f), 1); // the row before it hides most of these
+                if (R(0, 1) < 0.8f) Lie(side * (x + R(-0.6f, 0.6f)), rim + R(1.7f, 2.6f), R(0.9f, 2));
+                for (int i = 0; i < 2; i++) Lie(side * (x + R(-1, 1)), rim + R(1.6f, 3.2f), R(0.3f, 0.65f), coarser: 1);
+                x += wide * R(0.7f, 0.95f);
+            }
+        foreach (var (right, out_, wide) in new[] { (-2.6f, 4.3f, 1.7f), (20.5f, 14.5f, 2.4f), (-21, 15.5f, 2.5f), (-21.5f, 13.2f, 1.9f), (24.5f, 19.5f, 2.1f), (-25.5f, 21, 2.2f) }) Lie(right, out_, wide);
+        Debug.Log($"STREAM {foot.Count} boulders at the foot of the wall");
         rng = before;
         // A stone on a bank lies on its broad side, a third of it in the ground all round, or the downhill side of it hung in the air or it stood on its tip. What cannot lie there is left out.
         void Settle()
@@ -1972,6 +1994,7 @@ public static class StreamBuilder
                         float tone = R(0.42f, 0.64f), ashore = Ease(0.1f, 0.9f, FromWater(spot));
                         bool shelf = shelves.Contains(spot);
                         if (shelf) (tone, ashore) = (tone * 0.6f, 0);
+                        if (foot.Contains(spot)) (tone, ashore) = (tone * 0.75f, 0);
                         for (int v = 0; v < points.Length; v++)
                         {
                             var p = m.MultiplyPoint3x4(points[v]);
@@ -2162,7 +2185,7 @@ public static class StreamBuilder
         (12, -0.9f, 3.5f, 20.7f, 3.6f, 20), (4, -2.6f, 3, 20.4f, 2.2f, 200),
     };
 
-    /// Nine faces of rock as large as houses and the blocks below them (Tools/make_fall_wall.py), in the place they were made for: x right of the fall, y over the pool, z out from the wall.
+    /// Nine faces of rock as large as houses (Tools/make_fall_wall.py), in the place they were made for: x right of the fall, y over the pool, z out from the wall.
     static Mesh Scans(int level)
     {
         const string path = "Assets/Art/Climb/fall_wall.fbx";
@@ -2172,7 +2195,7 @@ public static class StreamBuilder
         var part = AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponentsInChildren<MeshFilter>().First(f => f.name.EndsWith("_LOD" + level));
         var turn = part.transform.localToWorldMatrix;
         var marks = part.sharedMesh.colors;
-        var laid = part.sharedMesh.uv; // where its own picture lies on the skin; the loose blocks have -1
+        var laid = part.sharedMesh.uv; // where its own picture lies on the skin
         int own = laid.Length;
         Debug.Assert(own == part.sharedMesh.vertexCount, "fall_wall.fbx has no uv");
         var s = new Shape();
@@ -2182,15 +2205,10 @@ public static class StreamBuilder
             l.y -= Sunk(l.x);
             var p = Brook.Place(l.x, l.z);
             s.points.Add(new Vector3(p.x, Brook.Floor + l.y, p.y));
-            s.uvs.Add(laid[s.uvs.Count].x > -0.5f ? laid[s.uvs.Count] : new Vector2(l.x, l.y) / 5);
+            s.uvs.Add(laid[s.uvs.Count]);
             s.colours.Add(default);
         }
-        // Without the block that stood right under the fall: a box with a flat lid. A round one lies there now (Boulders).
-        var local = part.sharedMesh.vertices.Select(v => turn.MultiplyPoint3x4(v)).ToArray();
-        bool Box(int v) => local[v].x is > 0.2f and < 2.9f && local[v].z is > 3.9f and < 6.6f && local[v].y < 1.4f;
-        var all = part.sharedMesh.triangles;
-        var t = Enumerable.Range(0, all.Length / 3).Where(f => !(Box(all[f * 3]) && Box(all[f * 3 + 1]) && Box(all[f * 3 + 2]))).SelectMany(f => new[] { all[f * 3], all[f * 3 + 1], all[f * 3 + 2] }).ToArray();
-        Debug.Log($"STREAM left out {(all.Length - t.Length) / 3} triangles of the box under the fall");
+        var t = part.sharedMesh.triangles;
         float outward = 0;
         for (int i = 0; i < t.Length; i += 3) outward += Vector3.Dot(new Vector3(Brook.Face.x, 0, Brook.Face.y), Vector3.Cross(s.points[t[i + 1]] - s.points[t[i]], s.points[t[i + 2]] - s.points[t[i]]));
         s.faces.AddRange(outward < 0 ? t.Reverse() : t);
@@ -2217,7 +2235,7 @@ public static class StreamBuilder
         }
         var mesh = s.Save("fall_scans_" + level);
         var normals = mesh.normals;
-        mesh.colors = s.points.Select((p, i) => { var c = Damp(p, normals[i], edges[i]); if (i < own && laid[i].x > -0.5f) c.r = 0.005f; return c; }).ToArray(); // a trace of red: WetWall.hlsl lays the picture on it. From 0.01 on Rock.hlsl takes it for the practice cliff
+        mesh.colors = s.points.Select((p, i) => { var c = Damp(p, normals[i], edges[i]); if (i < own) c.r = 0.005f; return c; }).ToArray(); // a trace of red: WetWall.hlsl lays the picture on it. From 0.01 on Rock.hlsl takes it for the practice cliff
         mesh.Optimize();
         var box = mesh.bounds;
         Debug.Log($"STREAM scanned rock at the fall, level {level}: {t.Length / 3} triangles, {box.size}, middle {Brook.Local(new Vector2(box.center.x, box.center.z))}");

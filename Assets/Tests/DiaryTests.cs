@@ -323,6 +323,37 @@ public class DiaryTests
         Assert.That(Returns.Open(met, night + 241), Is.Empty);
     }
 
+    /// The sixth of those that showed themselves met, the notebook goes on: larger ones that do come there, or a way not tried with that kind; only a heavier fish makes the first come true.
+    [Test]
+    public void AfterTheSixthComeLargerOnesAndOtherWays()
+    {
+        var met = new List<Catch>();
+        foreach (var kind in new[] { "쏘가리", "잉어", "열목어", Species.Catfish, "빙어" }) met.Add(C(kind, 0.5f, 1, 9));
+        Assert.That(Quarry.AllMet(met), Is.False);
+        Assert.That(Quarry.AllMet(met, Species.Silver), Is.True);
+        met.Add(C(Species.Silver, 0.3f, 2, 6));
+        int larger = 0, other = 0;
+        for (int day = 5; day < 25; day++)
+        {
+            Assert.That(Wishes.Choose(met, day * 24 + 5), Is.True);
+            foreach (var (w, done) in Wishes.Of(day, met))
+            {
+                Assert.That(done, Is.False);
+                if (w.kind != null && w.way != null) other++;
+                if (w.Over == 0) continue;
+                larger++;
+                float best = met.Where(c => c.kind == w.kind).Max(c => c.kg);
+                Assert.That(w.Words, Does.Contain(" kg 넘는 " + w.kind).And.Length.LessThan(40));
+                Assert.That(w.Over, Is.GreaterThan(best));
+                Assert.That(w.Corner(day * 24 + 1), Does.Contain(w.Words[^8..]));
+                Catch Now(float kg) => new() { kind = w.kind, kg = kg, hours = day * 24 + 20, reach = w.place, by = "float" };
+                Assert.That((w.Fits(Now(w.Over)), w.Fits(Now(w.Over + 0.05f)), w.Hunt), Is.EqualTo((false, true, false)));
+            }
+        }
+        Assert.That(larger, Is.GreaterThan(5));
+        Assert.That(other, Is.GreaterThan(5));
+    }
+
     /// A broad back seen in the evening: from the next morning it is the thing to go after, with worms to dig and bait to throw before its hour, day after day until the first carp gives it a name.
     [Test]
     public void WhatShowedItselfIsGoneAfter()

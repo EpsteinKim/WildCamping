@@ -13,7 +13,7 @@ public class Notebook : MonoBehaviour
     static readonly float[] Long = { 560, 800, 600, 740, 520, 800, 480, 660, 600, 740, 640, 820, 800, 860 }; // of the drawings; small fish are drawn small
     /// How many stand on each page. The two that are the only ones of their kind have a page each.
     static readonly int[] Share = { 2, 2, 2, 2, 2, 2, 1, 1 };
-    public const int Spreads = 9, MapAt = 1, PlacesAt = 2, GearAt = 3, FliesAt = 4; // the days, the map, the places, what can be made, the box of flies, the fish
+    public const int Spreads = 10, MapAt = 1, PlacesAt = 2, GearAt = 3, SeatAt = 4, FliesAt = 5; // the days, the map, the places, what can be made on two, the box of flies, the fish
 
     /// In the order of Kinds.
     public Texture2D[] drawings, outlines;
@@ -227,12 +227,24 @@ public class Notebook : MonoBehaviour
         var paper = GetComponent<LastPage>();
         var pouch = GetComponent<Pouch>();
         int Have(Food f) => pouch ? pouch.Count(f) : 0;
-        var names = new[] { "줄", "릴", "등불", "찌", "노", "주머니", "낚싯대 받침" };
+        var names = new[] { "줄", "릴", "등불", "찌", "노", "주머니" };
         for (int i = 0; i < names.Length; i++) Entry(paper, sheets, i, names[i], Gear.Line((Gear.Thing)i, Have, Angler.Catches));
+    }
+
+    /// The rest of it: what one waits with at the water, on a page of its own, and the carved lure.
+    void DrawSeat(UnityEngine.UIElements.VisualElement[] sheets)
+    {
+        var paper = GetComponent<LastPage>();
+        var pouch = GetComponent<Pouch>();
+        int Have(Food f) => pouch ? pouch.Count(f) : 0;
+        Entry(paper, sheets, 0, "낚싯대 받침", Gear.Line(Gear.Thing.Rest, Have, Angler.Catches));
+        Entry(paper, sheets, 1, "물가 자리", TryGetComponent<Stool>(out var stool) && stool.There ? "통나무를 세워 두었다. 앉아서 방울을 기다린다. 통나무를 보고 F를 누르면 들고 옮긴다." : "도끼 곁의 통나무를 보고 F로 하나 들어, 물가에 세우면 앉아서 방울을 기다릴 수 있다.");
+        Entry(paper, sheets, 2, "털 방석", Gear.Level(Gear.Thing.Seat) > 0 ? "만들어서 통나무 자리에 깔아 두었다. 앉으면 몸이 천천히 식는다." : Gear.Line(Gear.Thing.Seat, Have, Angler.Catches));
+        Entry(paper, sheets, 3, "등불 걸이", Gear.Level(Gear.Thing.Crook) > 0 ? "만들어서 통나무 자리 곁에 세워 두었다. 등불을 높이 걸면 낚싯대 끝이 보인다." : Gear.Line(Gear.Thing.Crook, Have, Angler.Catches));
         // The one on the line, or else the last that was made; before the first, what it takes.
         var angler = GetComponent<Angler>();
         int one = angler && angler.Carved >= 0 ? angler.Carved : Carving.All.Count - 1;
-        Entry(paper, sheets, names.Length, "깎은 루어", one >= 0 ? Carving.Line(one, Angler.Catches)
+        Entry(paper, sheets, 4, "깎은 루어", one >= 0 ? Carving.Line(one, Angler.Catches)
             : angler && !Carving.Enough(angler.Spares) ? "바늘은 여벌 루어를 헐어 쓰는데, 마지막 하나는 남겨 둔다. 낚싯대 받침에서 루어를 바꿔 달며 여벌을 채울 것." : Gear.Says("나무 루어 깎기", new[] { Food.Twigs, Have(Food.Hair) > 0 ? Food.Hair : Food.Feather }, Have));
     }
 
@@ -265,6 +277,7 @@ public class Notebook : MonoBehaviour
         if (at == 0) { DrawDays(sheets[0], sheets[1]); return; }
         if (at == PlacesAt) { DrawPlaces(sheets); return; }
         if (at == GearAt) { DrawGear(sheets); return; }
+        if (at == SeatAt) { DrawSeat(sheets); return; }
         if (at == FliesAt) { DrawFlies(sheets); return; }
         at -= FliesAt + 1;
         for (int side = 0; side < 2; side++)

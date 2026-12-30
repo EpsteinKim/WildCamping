@@ -62,6 +62,10 @@ public class ChoreSounds : MonoBehaviour
         c.Split += () => { Near(knocks, 1, 1.05f); Near(snaps, 0.7f, 0.6f); };
         c.Stacked += () => Voices.Play(knocks, c.woodpile.position, 0.5f, 2, 1, 0.1f);
 
+        if (!player.TryGetComponent<Stool>(out var stool)) stool = player.gameObject.AddComponent<Stool>(); // as Camper has it, whichever comes first
+        stool.Took += () => Near(knocks, 0.3f, 1.2f);
+        stool.SetDown += () => Near(knocks, 0.45f, 0.8f);
+
         var l = player.GetComponent<Lantern>();
         l.Took += () => Near(clicks, 0.4f, 1.2f);
         l.SetDown += () => Near(clicks, 0.45f, 0.9f);

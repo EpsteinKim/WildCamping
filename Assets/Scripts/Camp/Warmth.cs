@@ -16,6 +16,8 @@ public class Warmth : MonoBehaviour
     public static float Deep { get; private set; }
     /// 0 to 1, how wet the clothes are after it: breath and body steam in the cold until they have dried.
     public static float Wet;
+    /// One sits on a pad of deer hair (Stool): what warms lasts as long as after a bath.
+    public static bool Padded;
 
     const float DeepLasts = 900, Dries = 100;
 
@@ -37,7 +39,7 @@ public class Warmth : MonoBehaviour
     /// A burning fire near by (FireSim.Warms).
     public static void Glow(float seconds) => Level = FireSim.Warms(Level, seconds);
 
-    void Awake() => Level = Deep = Wet = 0;
+    void Awake() => (Level, Deep, Wet, Padded) = (0, 0, 0, false);
 
     void Start()
     {
@@ -58,7 +60,7 @@ public class Warmth : MonoBehaviour
     {
         float dt = Time.deltaTime;
         if (dt <= 0) return;
-        Level = Mathf.Max(0, Level - dt / Lasts * (Deep > 0 ? 0.33f : 1));
+        Level = Mathf.Max(0, Level - dt / Lasts * (Deep > 0 || Padded ? 0.33f : 1));
         Deep = Mathf.Max(0, Deep - dt / DeepLasts);
         Wet = Mathf.Max(0, Wet - dt / Dries);
         cold = ColdAt(eye.position.y);

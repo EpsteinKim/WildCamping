@@ -172,10 +172,10 @@ public class Journal : MonoBehaviour
     {
         bool night = Day.IsNight;
         read = Time.frameCount;
-        var glow = night ? Shine(fire, sheet.transform.position) : Color.white * Glows;
+        var glow = night ? Shine(fire, sheet.transform.position) * Night : Color.white * Glows;
         if (sheet == lit && night == dark && Mathf.Abs(glow.r - shone.r) < 0.01f) return;
         (lit, dark, shone) = (sheet, night, glow);
-        block.SetColor(Glow, glow);
+        block.SetVector(Glow, glow); // as it is: SetColor takes it for a colour of the screen, and 0.27 became 0.06
         block.SetFloat(Weight, 0);
         block.SetColor(Paper, Color.white * (night ? Dim : Shade));
         block.SetFloat(Gloss, 0); // no sky mirrored over the ink
@@ -194,8 +194,11 @@ public class Journal : MonoBehaviour
         if (Lamplight.Lit is { } lamp) lux = Mathf.Max(lux, lamp.Busy ? InHand : lamp.Lux(at) * 5);
         return Color.Lerp(Moon, Warm, lux / (lux + 15)); // nearly all beside the fire, two thirds of it 6 m off
     }
-    const float Glows = 0.1f, Shade = 0.7f, Dim = 0.05f, InHand = 40; // by day: the ink a third of the paper at noon (WalkCheck.Papers); by night white paper took so much of the sky's light that it burnt under the moon
-    static readonly Color Moon = Color.white * 0.09f, Warm = new(0.275f, 0.17f, 0.088f); // about 55 and 90 of 255 (WalkCheck.NightPaper 508)
+    const float Glows = 0.01f, Shade = 0.7f, Dim = 0.05f, InHand = 40; // by day: the ink a third of the paper at noon (WalkCheck.Papers); by night white paper took so much of the sky's light that it burnt under the moon
+    // Shares of white before the film curve (ACES): about 60 and 100 of 255 on the paper. Reckoned to fit the pictures of WalkCheck.NightPaper (508) and of a build.
+    static readonly Color Moon = Color.white * 0.17f, Warm = new(0.5f, 0.31f, 0.16f);
+    /// Times that light, for finding the right one in a build (Bench, -paper).
+    public static float Night = 1;
     static readonly int Weight = Shader.PropertyToID("_EmissiveExposureWeight");
     static readonly int Gloss = Shader.PropertyToID("_Smoothness");
     static readonly int Paper = Shader.PropertyToID("_BaseColor");

@@ -78,6 +78,8 @@ public static class Bench
             if (Has("-page"))
             {
                 // By the lit fire: the view without a page, the bench's page 0.5, 3 and 8 s after it is taken up, and the view 3 s after it is put away; then the same with the notebook. Only a running game holds the eye still over a page.
+                // Then the bench's page with 1, 2, 4 and 8 times its night light (times `-paper k`, which holds for all of them), and with the fire out, by the moon alone, the view before and the page after 3 s.
+                float paper = Journal.Night = After("-paper") is { } times ? float.Parse(times, System.Globalization.CultureInfo.InvariantCulture) : 1;
                 global::Save.Folder = folder;
                 const System.Reflection.BindingFlags own = (System.Reflection.BindingFlags)36;
                 var (camper, bench, journal) = (GetComponentInParent<Camper>(), GetComponentInParent<Workbench>(), GetComponentInParent<Journal>());
@@ -107,6 +109,26 @@ public static class Bench
                 var next = (System.Collections.Generic.Queue<int>)typeof(Journal).GetField("next", own).GetValue(journal);
                 void Turn() => typeof(Journal).GetMethod("Turn", own).Invoke(journal, null);
                 yield return Pages("notebook", () => { next.Enqueue(8); Turn(); }, () => { next.Clear(); Turn(); });
+                yield return new WaitForSeconds(2);
+                bench.Use(table);
+                foreach (float f in new[] { 1, 2, 4, 8 })
+                {
+                    Journal.Night = paper * f;
+                    yield return new WaitForSeconds(1);
+                    Save(rt, System.FormattableString.Invariant($"paper-x{paper * f}"));
+                }
+                Journal.Night = paper;
+                bench.Shut();
+                var ashes = camper.fire.Sim.Keep();
+                (ashes.lit, ashes.flame, ashes.coals) = (false, 0, 0);
+                camper.fire.Sim.Restore(ashes);
+                yield return new WaitForSeconds(12); // the eye opens
+                Save(rt, "moon-0-before");
+                bench.Use(table);
+                yield return new WaitForSeconds(3);
+                Save(rt, "moon-3s");
+                report.WriteLine($"moon: reading {Journal.Reading}, fire {camper.fire.Lit:0.0} cd, lamp {(Lamplight.Lit is { } lantern ? lantern.Lux(transform.position) : 0):0.0} lux");
+                bench.Shut();
                 File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString());
                 Application.Quit();
                 yield break;

@@ -91,7 +91,7 @@ public class Signs : Creature
     }
 
     /// For the notebook: the walker saw it, though it tells nobody what it was.
-    void Noted(string kind, Vector3 p) { if (Flat(p, w.Feet) < 30 && w.InView(p, 1)) Notebook.Glimpsed(kind); }
+    void Noted(string kind, Vector3 p) { if (Flat(p, w.Feet) < 30 && w.InView(p, 1)) Notebook.Glimpsed(kind, p); }
 
     void Later(float after, Vector3 where, float reach, float force) => soon.Add((w.Now + after, where, reach, force));
 
@@ -124,12 +124,16 @@ public class Signs : Creature
         }
     }
 
+    static bool New(string kind) => !Diary.Seen.Exists(s => s.what == "glimpse " + kind) && !Angler.Catches.Exists(c => c.kind == kind);
+
     void Lake()
     {
-        // They too lie still when nothing feeds.
-        if (w.Feet.y > 12 || Random.value * 9 > Appetite.PerMinute(Appetite.At(Wildlife.Kind(w.Feet), 2.5f, Save.Clock()))) return;
+        if (w.Feet.y > 12) return;
+        // They too lie still when nothing feeds, but one never seen nor met shows itself all the same: whoever is sent to look for it (Quarry) must not stand there for minutes.
+        bool still = Random.value * 9 > Appetite.PerMinute(Appetite.At(Wildlife.Kind(w.Feet), 2.5f, Save.Clock()));
+        bool Shows(string kind) => !still || New(kind);
         var here = new Vector2(w.Feet.x, w.Feet.z);
-        if (Rower.Under && Landscape.ShoreDistance(here.x, here.y) < -60)
+        if (!still && Rower.Under && Landscape.ShoreDistance(here.x, here.y) < -60)
         {
             // Nobody who hears this takes it for a trout.
             if (Out(Species.Taimen, Waters.Middle, 12) && Random.value < 0.12f && Before(12, 26, 6, 99) is Vector3 far)
@@ -141,7 +145,7 @@ public class Signs : Creature
             }
             return;
         }
-        if (Out("쏘가리", Waters.Rocks, 2) && Random.value < 0.6f)
+        if (Shows("쏘가리") && Out("쏘가리", Waters.Rocks, 2) && Random.value < 0.6f)
         {
             w.Woods.Near(w.Feet, 24, stones);
             foreach (int i in stones)
@@ -159,7 +163,7 @@ public class Signs : Creature
                 return;
             }
         }
-        if ((here - Sites.Bay).magnitude < 90 && Out("잉어", Waters.Bay, 2) && Before(6, 24, 1, 4) is Vector3 swirl)
+        if ((here - Sites.Bay).magnitude < 90 && Shows("잉어") && Out("잉어", Waters.Bay, 2) && Before(6, 24, 1, 4) is Vector3 swirl)
         {
             // A broad back turns under the surface and does not break it.
             Noted("잉어", swirl);
@@ -167,19 +171,21 @@ public class Signs : Creature
             Wildlife.Say(WildSound.FishRise, swirl, 0.25f);
             return;
         }
-        if (Out("붕어", Waters.Lake, 1.2f) && Spawn.Now(Save.Clock()) != Spawn.Phase.Spawning && Before(4, 20, 0.9f, 1.7f) is Vector3 feeding) // spawning, they do not feed
+        if (!still && Out("붕어", Waters.Lake, 1.2f) && Spawn.Now(Save.Clock()) != Spawn.Phase.Spawning && Before(4, 20, 0.9f, 1.7f) is Vector3 feeding) // spawning, they do not feed
         {
             for (int k = 0; k < 8; k++) Later(k * 0.35f + Random.value * 0.2f, feeding + new Vector3(Random.Range(-0.3f, 0.3f), 0, k * 0.06f), 0.28f, 0.22f);
             return;
         }
         // Only when nothing else showed, so the others come as often as before: on a dark night a catfish hunting in the shallows
         // gulps something at the top, a heavy boil without spray, and the sound carries. The darker the night, the oftener (Moonlit).
-        if (Out(Species.Catfish, Waters.Lake, 1.2f) && Random.value < 0.35f * Moonlit.Bite(Moon.Lit(Save.Clock())) && Before(5, 22, 0.6f, 1.6f) is Vector3 gulp)
+        if (Shows(Species.Catfish) && Out(Species.Catfish, Waters.Lake, 1.2f) && Random.value < (New(Species.Catfish) ? 2 : 0.35f) * Moonlit.Bite(Moon.Lit(Save.Clock())) && Before(5, 22, 0.6f, 1.6f) is Vector3 gulp)
         {
             Later(0, gulp, 1.5f, 0.7f); Later(0.35f, gulp + Random.insideUnitSphere.normalized * 0.2f, 0.9f, 0.4f);
             FishWater.Say(FishWater.Mark.Slurp, gulp, 2.5f, 0.8f, true, 1.6f, "catfish"); // a heavy gulp at the top, low, carrying in the still night; not the burst a rise of this loudness would give
-            Glow.Note("메기", gulp, 0.8f, 8); // heard rather than seen: the guide (V) shows where
-            if (Flat(gulp, w.Feet) < 20) Hint.Lore("catfish gulp", "밤에 묵직하게 꿀럭이는 소리는 사냥하는 메기다. 그쪽 바닥에 미끼를 놓아 보세요");
+            bool known = Angler.Catches.Exists(c => c.kind == Species.Catfish);
+            Glow.Note(known ? "메기" : "무언가", gulp, 0.8f, 8); // heard rather than seen: the guide (V) shows where
+            if (!known && Flat(gulp, w.Feet) < 20) Notebook.Glimpsed(Species.Catfish, gulp);
+            else if (Flat(gulp, w.Feet) < 20) Hint.Lore("catfish gulp", "밤에 묵직하게 꿀럭이는 소리는 사냥하는 메기다. 그쪽 바닥에 미끼를 놓아 보세요");
         }
     }
 
@@ -249,6 +255,6 @@ public class Smelt : Shoal
         at.y = 0;
         w.Get<Rings>().Drop(at, Random.Range(0.2f, 0.4f), 0.2f);
         Wildlife.Say(WildSound.FishDimple, at, 0.4f);
-        if (Flat(at, w.Feet) < 30 && w.InView(at, 1)) Notebook.Glimpsed("빙어");
+        if (Flat(at, w.Feet) < 30 && w.InView(at, 1)) Notebook.Glimpsed("빙어", at);
     }
 }

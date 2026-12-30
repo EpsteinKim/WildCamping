@@ -88,13 +88,13 @@ public static class PadMap
         ("왼쪽 버튼", "{RightTrigger}"), ("오른쪽 버튼", "{LeftTrigger}"),
         ("왼쪽 찍기", "{RightTrigger} 찍기"), ("오른쪽 초점", "{LeftTrigger} 초점"),
         ("휠을 굴려", "{LeftShoulder}, {RightShoulder} 단추로"), ("휠", "{LeftShoulder} {RightShoulder}"),
-        ("Space", "{East}"), ("Esc", "{Start}"), ("Tab", "{North}"),
+        ("Space", "{East}"), ("Enter", "{South}"), ("Esc", "{Start}"), ("Tab", "{North}"),
         ("E", "{South}"), ("F", "{West}"), ("Q", "{DpadLeft}"), ("C", "{DpadUp}"), ("T", "{DpadDown}"), ("P", "{DpadRight}"), ("N", "{Select}"), ("J", "{RightStickPress}"),
         ("H", "{RightStickPress} 꾹 + {Select}"), ("V 누르고 있기", "{RightStickPress} 꾹"), ("V", "{RightStickPress} 꾹"), ("M", "{Select} 꾹"),
         ("W", "{StickUp}"), ("S", "{StickDown}"),
     };
 
-    static readonly Regex Pattern = new("(?:" + string.Join("|", System.Array.ConvertAll(Rules, r => r.from.Length == 1 || r.from is "Space" or "Esc" or "Tab" or "Shift"
+    static readonly Regex Pattern = new("(?:" + string.Join("|", System.Array.ConvertAll(Rules, r => r.from.Length == 1 || r.from is "Space" or "Enter" or "Esc" or "Tab" or "Shift"
         ? $"(?<![A-Za-z0-9°]){Regex.Escape(r.from)}(?![A-Za-z0-9])" : Regex.Escape(r.from))) + ")(?:(?<p>으로|로|을|를|이|가|은|는)(?![가-힣]))?"); // a particle ends a word: 이나, 로프 are left alone
     static readonly Dictionary<string, string> Lookup = new();
     static readonly Regex Slot = new(@"\{(\w+)\}");

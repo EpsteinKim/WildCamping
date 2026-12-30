@@ -198,3 +198,8 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - Paper in the hand: `Journal.Lit` for journal, notebook and bench (it was white at noon); all writing has a thicker pen (LastPage.Write). While the bench's sheet is open `Hint.Page` holds every line back; the keys stand on the sheet.
 - The bench stands as far from the chopping block as the ring of the fire allows (4.2 m). WalkCheck.Benched, Logs/walk/501 and 502.
 - Not seen: the last look of the charcoal, the smaller key line. The box itself is not there to be seen yet (camp-art). Oil is rubbed out of the fish over a cup, not melted at the fire. Never heard: the bell at 26 m.
+
+## Paper in the hand, trap on the page (2026-12-30)
+- `WalkCheck.Papers` photographs the held sheet with several glows and whites at noon, in the evening, by the lantern and by the fire (Logs/walk/503). Chosen (Journal.Lit): day glow 0.1, white 0.7, no gloss: paper 189, ink 57 of 255 at noon. Night glow 0.3: by the lantern paper 47, ink 7; by the fire 44 and 7. The lights stand behind the sheet, so its face stays dark: still to mend.
+- Pen strokes 7, letters' outline 1.1, mip bias -0.6 of LastPage.Blank.
+- Trap: drawing, row under Bait, goal "trap" (Goals.Now.trap 1 to lay, 2 in the arms, 3 to lift; until the first "trap n" is in the diary), sentence in Diary.Trapped.

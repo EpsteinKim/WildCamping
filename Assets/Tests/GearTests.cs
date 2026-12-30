@@ -51,12 +51,12 @@ public class GearTests
         Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }), "a save from before the later things");
     }
 
-    /// After a night's fish: three hairs make the pad, two twigs and a hair the stick for the lantern, though the rests would take the same twigs.
+    /// After a night's fish: two hairs and a feather make the pad, two twigs and a hair the stick for the lantern, though the rests would take the same twigs.
     [Test]
     public void TheSeatIsNotKeptWaitingByWhatIsSimpler()
     {
         Gear.Restore(null);
-        var bag = new List<Food> { Food.Hair, Food.Hair, Food.Hair, Food.Twigs, Food.Twigs };
+        var bag = new List<Food> { Food.Hair, Food.Hair, Food.Feather, Food.Twigs, Food.Twigs };
         int Have(Food f) => bag.FindAll(x => x == f).Count;
         var all = new List<Catch> { new() { kind = "붕어", kg = 0.3f, hours = 12 } };
         Assert.That(Gear.With(Food.Hair, Have, all), Is.Null);

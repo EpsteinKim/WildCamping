@@ -45,7 +45,7 @@ public static class Gear
         new(Thing.Rest, "두 번째 낚싯대 받침 만들기", "받침이 하나 더 생겼다. 다른 물가에도 꽂아 둘 수 있다", "", all => all.Count >= 1, Food.Twigs, Food.Twigs),
         new(Thing.Rest, "세 번째 낚싯대 받침 만들기", "받침이 셋이 되었다. 이만하면 넉넉하다", "", all => all.Count >= 1, Food.Twigs, Food.Twigs),
         // Both belong to the seat one carries to the water (Stool).
-        new(Thing.Seat, "통나무 자리에 깔 털 방석 만들기", "털 방석을 만들었다. 물가의 통나무에 깔고 앉으면 밤에도 몸이 천천히 식는다", "밤 물가에서 낚아 보면 통나무가 차고 딱딱할 것이다", all => all.Exists(c => Openings.Night(c.hours)), Food.Hair, Food.Hair, Food.Hair),
+        new(Thing.Seat, "통나무 자리에 깔 털 방석 만들기", "털 방석을 만들었다. 물가의 통나무에 깔고 앉으면 밤에도 몸이 천천히 식는다", "밤 물가에서 낚아 보면 통나무가 차고 딱딱할 것이다", all => all.Exists(c => Openings.Night(c.hours)), Food.Feather, Food.Hair, Food.Hair),
         new(Thing.Seat, "털 방석에 깃털 더 채우기", "방석이 두툼해졌다. 밤 물가에서 몸이 더 천천히 식는다", "밤 물가에서 몇 번 더 낚아 보면 안다", all => all.Count(c => Openings.Night(c.hours)) >= 3, Food.Hair, Food.Hair, Food.Feather, Food.Feather),
         new(Thing.Trap, "잔가지와 털로 통발 엮기", "버들 통발을 엮었다. 모닥불 곁에 두었으니 F로 들고 개울 굽이나 마지막 웅덩이에 저녁에 담그고 아침에 걷으세요", "이틀을 지내거나 개울에서 한 마리 낚아 보면 통발 생각이 날 것이다", all => all.Exists(c => c.hours >= 48 || c.where is "개울 여울" or "개울 굽이" or "개울 어귀"), Food.Twigs, Food.Twigs, Food.Twigs, Food.Hair),
         // (나) 뒤에 Cord와 Coal: notebook's table; until then twigs and hair.
@@ -65,14 +65,14 @@ public static class Gear
         // On every rest of one's own (Rests.Belled).
         new(Thing.Bell, "받침에 달 방울 걸이 만들기", "받침마다 방울을 달았다. 걸쳐 둔 낚싯대가 더 멀리서도 들린다", "받침을 쓰며 세 마리쯤 낚아 보면 방울이 멀게 느껴질 것이다", all => all.Count >= 3, Food.Twigs, Food.Cord),
     };
-    /// What is made for the box: two at a time, so that one goes on to the thing itself at once.
+    /// What is made for the box: two or three at a time, so that one goes on to the thing itself at once.
     public static readonly Step[] Stuffs =
     {
-        new(Food.Cord, 2, "사슴 털로 노끈 꼬기", "노끈 두 가닥을 꼬았다. 작업대에 두었습니다", Food.Hair, Food.Hair),
+        new(Food.Cord, 3, "사슴 털로 노끈 꼬기", "노끈 세 가닥을 꼬았다. 작업대에 두었습니다", Food.Hair, Food.Hair),
         new(Food.Oil, 2, "생선 조각 녹여 기름 내기", "생선 기름을 두 번 쓸 만큼 받았다. 작업대에 두었습니다", Food.Scrap, Food.Scrap),
         new(Food.Coal, 2, "식은 재에서 숯 고르기", "단단한 숯 두 토막을 골랐다. 작업대에 두었습니다"),
         new(Food.Resin, 2, "관솔에서 송진 녹여 받기", "송진을 두 번 쓸 만큼 받았다. 작업대에 두었습니다", Food.Twigs, Food.Twigs),
-        new(Food.Leather, 1, "생선 껍질에 기름 먹여 무두질하기", "생선 껍질이 부드러운 가죽이 되었다. 작업대에 두었습니다", "1 kg이 넘는 물고기를 낚으면 가죽을 뜰 만한 껍질이 나온다", all => all.Exists(c => c.kg >= 1), Food.Scrap, Food.Scrap, Food.Oil),
+        new(Food.Leather, 2, "생선 껍질에 기름 먹여 무두질하기", "생선 껍질이 부드러운 가죽 두 장이 되었다. 작업대에 두었습니다", "1 kg이 넘는 물고기를 낚으면 가죽을 뜰 만한 껍질이 나온다", all => all.Exists(c => c.kg >= 1), Food.Scrap, Food.Scrap, Food.Oil),
     };
     static bool Afloat(Catch c) => c.where is "호수 한가운데" or "섬";
 

@@ -60,11 +60,11 @@ public class RecipesTests
         Assert.That((board.Picked.key, board.Picked.can), Is.EqualTo(("Cord", true)));
         Assert.That(board.rows.Find(r => r.key == "Coal").can, Is.False, "no ashes yet");
         Stuff.Made(Food.Cord, board.Picked.step.many);
-        Assert.That((Stuff.Have(Food.Cord), Stuff.Times(Food.Cord), Stuff.Spend(Food.Oil)), Is.EqualTo((2, 1, false)));
+        Assert.That((Stuff.Have(Food.Cord), Stuff.Times(Food.Cord), Stuff.Spend(Food.Oil)), Is.EqualTo((3, 1, false)));
         Assert.That(Recipes.Of(Recipes.Group.Tackle, now).Find(r => r.key == "Bell").can, Is.True);
         Stuff.Spend(Food.Cord);
         Stuff.Restore(Stuff.Kept(new[] { Food.Cord, Food.Twigs }));
-        Assert.That(Stuff.Have(Food.Cord), Is.EqualTo(2));
+        Assert.That(Stuff.Have(Food.Cord), Is.EqualTo(3));
         Stuff.Restore(null);
         board.Show(Food.Leather, now);
         Assert.That((board.Picked.learnt, board.Picked.hint), Is.EqualTo((false, "1 kg이 넘는 물고기를 낚으면 가죽을 뜰 만한 껍질이 나온다")));

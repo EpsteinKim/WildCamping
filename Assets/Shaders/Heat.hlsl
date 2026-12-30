@@ -647,6 +647,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Near burnt (either side, by the smoke and the words at 1.25) the darkest of the four on the picture: the seen flank dries and darkens with the
     // heat coming through, half as light as done (measured on the pictures, raw 1, turn 0.75, done 0.45, near burnt 0.22).
     float nearBurnt = whole * (1 - shroom) * smoothstep(1.05, 1.35, max(_Left.z, _Right.z));
+    // Near burnt the back, the fins and the tail go black and dull, by firelight too, where all else is red brown.
+    colour = lerp(colour, float3(0.022, 0.018, 0.015), nearBurnt * saturate(smoothstep(0.15, 0.6, high) + finny + smoothstep(0.18, 0.05, at.z)) * 0.85);
     colour *= lerp(1, 0.9, whole * (1 - onStone) * (1 - eye) * smoothstep(0.6, 0.9, flank.y) * step(dot(_Eaten.xyz + _EatenFar.xyz, 1), 0.001)); // over the fire only: eaten by day, against the sky, it was nearly black // done on the stick a shade darker (measured 0.52 of raw at 0.75, asked 0.45)
     colour *= lerp(1, lerp(0.17, 0.25, onStone), nearBurnt * (1 - eye)); // at 0.25 it was 0.33 of raw by night on the stick, 0.24 by day on the stone; with its mirror at 0.008, at 0.15 still 0.26
     surfaceData.baseColor = lerp(colour, lerp(charred, float3(0.26, 0.25, 0.24), ash), black);
@@ -717,7 +719,6 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // done a greasy sheen over the amber, near burnt matt black with embers glowing only along the fin edges and the tail.
     float sheen = whole * (1 - onStone * 0) * smoothstep(0.6, 0.9, flank.y) * (1 - nearBurnt) * (1 - black);
     surfaceData.perceptualSmoothness = max(surfaceData.perceptualSmoothness, 0.58 * sheen);
-    builtinData.emissiveColor += float3(1, 0.28, 0.04) * crispRim * nearBurnt * smoothstep(0.62, 0.85, Grain(p * _Low.w * 30 + float3(0, _FireTime * 0.4, 0))) * 2.5 / GetCurrentExposureMultiplier();
     // A crust about to burn is dry and porous: it mirrors the flames less than any smooth skin (F0 0.04 at least in the metallic way). By night
     // two thirds of what one saw of it was that mirror, however dull (GrillCheck.ProbeNight), so its mirror is given as a colour of its own.
     if (nearBurnt > 0.001)

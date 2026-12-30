@@ -45,7 +45,9 @@ public class Pouch : Chore
     bool CanTie => tying && tying.Here && Has(Food.Feather) && Has(Food.Hair);
 
     /// All that a lure of one's own takes (Whittling): the wood, a tail, and an old lure for its hooks.
-    public bool CanWhittle => whittling && angler.carvedModels && Has(Food.Twigs) && (Has(Food.Feather) || Has(Food.Hair)) && angler.Spares > 0;
+    bool WoodAndTail => whittling && angler.carvedModels && Has(Food.Twigs) && (Has(Food.Feather) || Has(Food.Hair));
+    /// Its hooks come from a spare lure, never from the last.
+    public bool CanWhittle => WoodAndTail && angler.Spares > 1;
     /// Near the fire the twigs are for the knife, but one that is out or dying gets them when it is looked at.
     bool Whittles(CampSpot spot) => CanWhittle && tying && tying.Here && !(Is(spot, CampSpot.Kind.Fire) && camper.fire.Sim.Flame < 0.3f);
 
@@ -111,7 +113,8 @@ public class Pouch : Chore
         if (CanBoil(spot)) return camper.kettle.pot.Sim.water < 0.1f ? "냄비에 물이 없습니다. 냄비를 들고 호숫가에서 E로 뜨세요" : $"{name}   E  냄비에 넣기";
         if (CanFry(spot)) return $"{name}   E  돌판에 올리기";
         if (CanBurn(spot)) return $"{name}   E  장작 밑에 넣기";
-        if (things[chosen] == Food.Twigs && Whittles(spot)) return name + "   E  루어 깎기" + (All > 1 ? "   휠  고르기" : "") + "   Tab  접기";
+        if (things[chosen] == Food.Twigs && Whittles(spot)) return name + "   E  루어 깎기 (여벌 루어 하나를 헐어 바늘을 씁니다)" + (All > 1 ? "   휠  고르기" : "") + "   Tab  접기";
+        if (things[chosen] == Food.Twigs && WoodAndTail && tying && tying.Here) return name + "   루어를 깎으려면 여벌 루어가 둘 있어야 합니다. 낚싯대 받침에서 루어를 새로 달면 채워집니다   Tab  접기";
         if (Tyes(things[chosen])) return name + (CanTie ? "   E  플라이 매기" : "   모닥불 곁에서 깃털과 사슴 털로 플라이를 맵니다") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         if (Baiting.Is(things[chosen])) return name + (baiting.Ready ? "   E  바늘에 꿰기" : baiting.Why is { } why ? "   " + why : "") + (ChumAt() != null ? "   F  한 줌 던지기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         return name + (things[chosen] is Food.Berries or Food.Dried ? "   E  먹기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";

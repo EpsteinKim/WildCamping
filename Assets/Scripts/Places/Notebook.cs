@@ -224,7 +224,7 @@ public class Notebook : MonoBehaviour
         var angler = GetComponent<Angler>();
         int one = angler && angler.Carved >= 0 ? angler.Carved : Carving.All.Count - 1;
         Entry(paper, sheets, names.Length, "깎은 루어", one >= 0 ? Carving.Line(one, Angler.Catches)
-            : angler && angler.Spares == 0 ? "바늘을 떼어 쓸 여벌 루어가 없다. 낚싯대 받침에서 루어를 바꿔 달며 여벌을 채울 것." : Gear.Says("나무 루어 깎기", new[] { Food.Twigs, Have(Food.Hair) > 0 ? Food.Hair : Food.Feather }, Have));
+            : angler && angler.Spares < 2 ? "바늘은 여벌 루어를 헐어 쓰는데, 마지막 하나는 남겨 둔다. 낚싯대 받침에서 루어를 바꿔 달며 여벌을 채울 것." : Gear.Says("나무 루어 깎기", new[] { Food.Twigs, Have(Food.Hair) > 0 ? Food.Hair : Food.Feather }, Have));
     }
 
     /// The box of flies, two to a page: each insect with where and when it is about, and under it the fly that is like it, once a fish has shown it; until then an empty outline.

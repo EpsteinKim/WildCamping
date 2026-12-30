@@ -174,7 +174,7 @@ public class Drying : Chore
             return pouch.Full ? "훈제 생선이 다 됐습니다. 주머니가 가득 차 걷을 수 없습니다" : "E  훈제 생선 걷기   " + Smoke.Words(1, Smoke.Past(f, now), true);
         }
         bool fish = camper.RawFish(DryFish.Most) != null, unlit = double.IsNaN(lit);
-        if (fish && Free >= 0) return bodies.Count == 0 ? "E  물고기 걸어 훈제하기" : "E  한 마리 더 걸기" + (unlit ? "   다 걸면 E로 불씨를 깝니다" : "");
+        if (fish && Free >= 0) return bodies.Count == 0 ? "E  물고기 걸어 훈제하기" : "E  한 마리 더 걸기" + (unlit ? "   E 길게  불씨와 생오리나무 깔기" : "");
         if (bodies.Count > 0 && unlit) return "E  불씨와 생오리나무 깔고 천 여미기";
         if (bodies.Count > 0) { var h = bodies[0].hung; double f = Smoke.From(h.from, lit); return Smoke.Words(Smoke.At(f, now), Smoke.Past(f, now), true); }
         return camper.FishInBag > 0 ? "큰 물고기는 훈연대에 들지 않습니다. 작은 물고기를 챙겨 오면 저녁나절에 훈제할 수 있습니다" : "작은 물고기를 챙겨 오면 여기에 걸어 저녁나절에 훈제할 수 있습니다";
@@ -197,9 +197,16 @@ public class Drying : Chore
         return done - now < 1 ? "거의 다 말랐습니다" : done - now is > 20 and < 26 ? "내일 이맘때면 다 마릅니다" : $"{(days > 1 ? "모레" : days > 0 ? "내일" : "오늘")} {Diary.PartOf(done)}이면 다 마릅니다";
     }
 
+    /// The smoker with fish on it and no fire yet: E is held for the fire, let go for the next fish. -1 when not waiting.
+    float holding = -1;
+    CampSpot pressedOn;
+    const float Long = 0.5f;
+
     public override void Use(CampSpot spot)
     {
         if (Busy || camper.Seated || !Is(spot, Spot)) return;
+        if (smoke && holding < 0 && Ready == null && bodies.Count > 0 && double.IsNaN(lit)) { (holding, pressedOn) = (0, spot); return; }
+        holding = -1;
         if (Ready is { } done)
         {
             if (pouch.Full) return;
@@ -229,6 +236,13 @@ public class Drying : Chore
     public override void Tick(float dt, Press press)
     {
         Air();
+        if (holding >= 0)
+        {
+            bool fish = camper.RawFish(DryFish.Most) != null && Free >= 0;
+            if (Controls.Held(UnityEngine.InputSystem.Key.E) && fish) { holding += dt; if (holding >= Long) { holding = -1; Light(); } }
+            else if (fish) { holding = 0.01f; Use(pressedOn); } // let go soon: the next fish (Use clears the wait); 0.01 only to pass the first test
+            else { holding = -1; Light(); } // nothing left to hang: a press is enough
+        }
         if (t < 0) return;
         float before = t;
         t += dt;
@@ -263,7 +277,7 @@ public class Drying : Chore
         doing.done = DoneOf(doing.hung);
         doing = null;
         t = -1;
-        if (smoke) { Hint.Say(double.IsNaN(lit) ? "걸었다. 다 걸면 E로 불씨와 생오리나무를 깔고 천을 여미세요" : "연기 속에 걸었다. 저녁나절이면 금빛으로 익는다"); return; }
+        if (smoke) { Hint.Say(double.IsNaN(lit) ? "걸었다. 더 걸려면 E, 불씨와 생오리나무를 깔려면 E를 길게 누르세요" : "연기 속에 걸었다. 저녁나절이면 금빛으로 익는다"); return; }
         Hint.Say(salt ? "소금을 문질러 걸었다. 반나절이면 다 마른다. 비가 오면 더 걸린다" : "바람과 연기에 말린다. 내일 이맘때면 다 마른다. 비가 오면 더 걸린다");
     }
 

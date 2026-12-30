@@ -27,6 +27,8 @@ public class Hands : MonoBehaviour
     readonly HandPose[] freed = { new(), new() }; // how each hand last held something, from the eye and turned with the body
     readonly float[] since = { 1, 1 };            // 0 to 1: it has let go and sinks to the hip
     readonly HandHold[] last = new HandHold[2];
+    readonly HandPose[] leaving = { new(), new() }; // how it was when it set out for the next, level with the eye
+    readonly float[] lasts = new float[2];
     readonly float[] passing = new float[2];      // seconds left on the way from an empty hold to the next
     readonly Vector3[] elbows = new Vector3[2], elbowSpeeds = new Vector3[2], // from the eye, turned with the body
         rolled = new Vector3[2], // which way each elbow stands off the line from shoulder to hand
@@ -88,18 +90,28 @@ public class Hands : MonoBehaviour
                 if (camper.Held[i] is { } held && held.on)
                 {
                     raised = 1; // the thing itself comes up from below, and the hand with it
-                    if (held != last[i]) passing[i] = since[i] == 0 && last[i] is { Empty: true } ? 0.3f : 0;
+                    bool passes = held != last[i] && since[i] == 0 && last[i] is { Empty: true };
+                    if (held != last[i]) passing[i] = 0;
                     last[i] = held;
                     held.Place(side, holding);
                     if (held.Turns > 0) Turn(holding, held.Middle, held.Along, side, held.Turns);
                     // A hand that reaches for something comes from beside the hip, as fast as people do (Tools/hands/mocap.py), and closes as it arrives.
                     if (held.Closed < 1) holding.Wrist = Vector3.Lerp(eye.position + ahead * hip, holding.Wrist, Mathf.SmoothStep(0, 1, Mathf.Pow(held.Closed / 0.75f, 0.924f)));
+                    if (passes)
+                    {
+                        leaving[i].Set(freed[i]);
+                        passing[i] = lasts[i] = Mathf.Clamp(0.2f + 0.7f * Vector3.Distance(eye.position + ahead * freed[i].Wrist, holding.Wrist), 0.3f, 0.55f);
+                    }
                     if (passing[i] > dt)
                     {
-                        float k = dt / passing[i];
+                        // It lets go, goes low round to the next with loose fingers, and closes there.
                         passing[i] -= dt;
-                        (holding.Wrist, holding.Rotation) = (Vector3.Lerp(eye.position + ahead * freed[i].Wrist, holding.Wrist, k), Quaternion.Slerp(ahead * freed[i].Rotation, holding.Rotation, k));
-                        holding.Fingers(freed[i], holding, k);
+                        float u = 1 - passing[i] / lasts[i], k = Mathf.SmoothStep(0, 1, u);
+                        var set = eye.position + ahead * leaving[i].Wrist;
+                        float loose = Mathf.Sin(Mathf.PI * u) * Mathf.InverseLerp(0.04f, 0.15f, Vector3.Distance(set, holding.Wrist));
+                        (holding.Wrist, holding.Rotation) = (Vector3.Lerp(set, holding.Wrist, k) + ahead * new Vector3(0, -0.04f, -0.03f) * loose, Quaternion.Slerp(ahead * leaving[i].Rotation, holding.Rotation, k));
+                        holding.Fingers(leaving[i], holding, k);
+                        for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) holding.Bend[f, j] = Mathf.Lerp(holding.Bend[f, j], HandShape.Loose(f, j, 0.6f), 0.8f * loose);
                     }
                     // Round a stick or a cup held for minutes a finger eases now and then and closes again; thumb and forefinger, which may pinch, stay.
                     if (held.Closed >= 1) for (int f = 2; f < 5; f++) { float eases = Stir(f, out _, 5.3f * i); holding.Bend[f, 0] -= 6 * eases; holding.Bend[f, 1] -= 5 * eases; }
@@ -109,10 +121,12 @@ public class Hands : MonoBehaviour
                 }
                 else if (since[i] < 1)
                 {
-                    since[i] = Mathf.Min(1, since[i] + dt / 0.35f);
+                    // Let go, a hand goes limp: the wrist sinks, the fingers fall one after the other, and the left is a little behind the right.
+                    since[i] = Mathf.Min(1, since[i] + dt / (side < 0 ? 0.46f : 0.38f));
+                    float away = Mathf.SmoothStep(0, 1, since[i]);
                     holding.Set(freed[i]);
-                    (holding.Wrist, holding.Rotation) = (eye.position + ahead * Vector3.Lerp(freed[i].Wrist, hip, Mathf.SmoothStep(0, 1, since[i])), ahead * freed[i].Rotation);
-                    for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) holding.Bend[f, j] = Mathf.Lerp(freed[i].Bend[f, j], HandShape.Loose(f, j, 0.6f), since[i] * 3);
+                    (holding.Wrist, holding.Rotation) = (eye.position + ahead * Vector3.Lerp(freed[i].Wrist, hip, away), ahead * freed[i].Rotation * Quaternion.Euler((side < 0 ? 26 : 18) * away * Vector3.Dot(freed[i].Rotation * Vector3.up, Vector3.up), 0, side * -10 * away)); // down, whichever way the palm looks
+                    for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) holding.Bend[f, j] = Mathf.Lerp(freed[i].Bend[f, j], HandShape.Loose(f, j, side < 0 ? 0.15f : 0.35f) + 5 * Mathf.Sin(f * 2.3f + i), since[i] * 3.5f - 0.12f * (side < 0 ? f : 4 - f));
                     Reach(holding, side, tucked: last[i] is { Tucked: true });
                 }
                 else continue;

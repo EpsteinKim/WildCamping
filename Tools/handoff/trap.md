@@ -31,3 +31,9 @@
    - Seen: sleeve's end in 0 of 936 frames, nearest 1.6 cm outside. Setting in and hauling: no hand more than 2 cm off its hold (sampled every 8th frame).
    - Still off: the right hand in three short moments of the lift: 7.6 cm as the tail tips away from it (5.5 s), 2.7 as it takes the minnows to the hip (9.1 s), up to 14.9 as it comes back under the trap (9.8 s).
    - Still odd: the open hands after letting go are stiff and alike; the gathering hand is a closed fist from which the minnows stick out; the stake is hard to see at dusk, one finds the pale cord first.
+
+12. The three left over (sixth run, 2026-12-30). Sleeve's end 0 of 957 frames; a hand at most 2.4 cm off its hold (0.8 s, as it closes on the cord; it was 14.9).
+   - Right hand: opens under the tail as the tipping begins and goes to the hip by its own `Closed`; back under the trap in an arc while the left still has the rim. The leap came from one frame without any hold at the end of `Gather`: never leave one between two holds, or `Hands` forgets where the hand was.
+   - For every chore: `Hands` goes from an `Empty` hold to the next in a low arc with loose fingers, 0.3 to 0.55 s by how far it is; a hand let go of all goes limp finger by finger, left and right differently.
+   - `HandHold.Gather(on)` with `Grips.Gathering` and `Gaping`: palm down over small slim things. Reckoned by Tools/hands/gather.py. Fit for fish, twigs and pebbles; only the trap uses it so far.
+   - Changed after the run, NOT seen: a hand let go with its palm up sinks instead of rising at the wrist.

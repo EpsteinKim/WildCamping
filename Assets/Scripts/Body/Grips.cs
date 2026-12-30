@@ -87,6 +87,11 @@ public static class Grips
         Made(new(-0.0682f, 0.0799f, -0.0451f), new(0.8265f, 0.0692f, 0.5586f), new(0.1318f, 0.941f, -0.3117f), new(0.238f, -0.633f, 0.737f), 58.1f, 13.4f, 9.2f, 1.3f, -6.2f, 10.5f, -12.5f, -25.2f, 41.8f, 10.5f, 7f, 51.4f, 17.6f, 11.6f, 54.8f, 18.7f, 11.4f, 55.6f, 20.7f, 11.9f)
     };
 
+    /// Palm down over small slim things, the fingers laid along them and the thumb brought under; and the same hand before it closes. In the space of what lies under forefinger and middle finger, +z along it
+    /// to the fingertips, +y to the back of the hand. Reckoned by Tools/hands/gather.py.
+    public static readonly HandPose Gathering = Made(new(0.0114f, -0.0455f, -0.1165f), new(0, 0.669f, 0.743f), new(0, 0.743f, -0.669f), new(0.22f, -0.28f, 0.94f), 28, 0, 0, 0, 0, 7, 26, 10, 27, 15, 8, 31, 17, 9, 33, 18, 10, 32, 19, 12),
+        Gaping = Made(default, Vector3.forward, Vector3.up, new(0.4f, -0.3f, 0.87f), 15, -3, 0, 2, 5, 0, 10, 8, 12, 16, 9, 14, 19, 10, 17, 21, 12, 20, 23, 14);
+
     public static void Fist(HandPose to, int side, float radius) => Between(to, side, radii, fists, radius, 1);
     /// Bends to add to a fist of about 2 cm, finger by finger from the index: closed all alike, the hand read as a mitten.
     static readonly float[] ease = { -13, -6, -7, -4, -6, -3, 1, 6, 1, 4, 26, 10 };

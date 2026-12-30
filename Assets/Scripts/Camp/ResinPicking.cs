@@ -38,8 +38,8 @@ public class ResinPicking : Handwork
 
     static readonly Dictionary<GameObject, Vector3[]> boughs = new(); // every fourth corner of the needles low enough to hang before the eyes
 
-    /// No needles of this tree hang between the bark at `at` and the eyes of one who stands before it or comes from there; `outward` level.
-    public static bool Open(GameObject look, Pose stand, Vector3 scale, Vector3 at, Vector3 outward)
+    /// No needles of this tree hang between the bark at `at` and the eyes of one who stands before it or comes from there, `far` metres; `outward` level.
+    public static bool Open(GameObject look, Pose stand, Vector3 scale, Vector3 at, Vector3 outward, float far)
     {
         if (!boughs.TryGetValue(look, out var low))
         {
@@ -60,7 +60,7 @@ public class ResinPicking : Handwork
         foreach (var p in low)
         {
             var d = to.MultiplyPoint3x4(p) - at;
-            if (d.y is > -0.6f and < 0.75f && Mathf.Abs(Vector3.Dot(d, right)) < 0.45f && Vector3.Dot(d, outward) is > -0.05f and < 1.7f && ++within > 3) return false;
+            if (d.y is > -0.6f and < 0.75f && Mathf.Abs(Vector3.Dot(d, right)) < 0.45f && Vector3.Dot(d, outward) is > -0.05f and var deep && deep < far && ++within > 3) return false;
         }
         return true;
     }
@@ -100,13 +100,13 @@ public class ResinPicking : Handwork
             if (hit && round == 0) round = 1 - far;
             return hit && Mathf.Abs(1 - far - round) < 0.035f;
         }
-        if (!On(high, 0, out place.at, out place.outward) || round < 0.08f || !On(high + 0.05f, 42 * 0.2f / Mathf.Max(0.12f, round), out place.brace, out place.braceOut)) return null;
+        if (!On(high, 0, out place.at, out place.outward) || round < 0.08f || !On(high + 0.05f, 30 * 0.2f / Mathf.Max(0.12f, round), out place.brace, out place.braceOut)) return null;
         const float tall = 0.25f;
         var points = new Vector3[Rows * Across];
         var spots = new Vector3[3];
         for (int r = 0; r < Rows; r++)
         {
-            float k = r / (Rows - 1f), wide = 0.005f + 0.012f * Mathf.Sin(Mathf.PI * Mathf.Pow(k, 0.7f)), aside = 0.009f * Mathf.Sin(k * 5 + seed);
+            float k = r / (Rows - 1f), wide = (0.005f + 0.012f * Mathf.Sin(Mathf.PI * Mathf.Pow(k, 0.7f))) * (0.75f + 0.25f * Mathf.Sin(r * 2.3f + seed) + 0.15f * Mathf.Sin(r * 4.1f)), aside = 0.009f * Mathf.Sin(k * 5 + seed);
             for (int c = 0; c < Across; c++)
             {
                 float x = c * 2 / (Across - 1f) - 1;
@@ -130,7 +130,7 @@ public class ResinPicking : Handwork
         mesh.RecalculateNormals();
         if (Vector3.Dot(mesh.normals[Across * Rows / 2 + Across / 2], place.outward) < 0) { sides.Reverse(); mesh.SetTriangles(sides, 0); mesh.RecalculateNormals(); }
         mesh.RecalculateBounds();
-        if (!dull) (dull, clear) = (angler.Stained(new Color(0.76f, 0.63f, 0.38f), 0.3f), angler.Stained(new Color(0.74f, 0.53f, 0.23f), 0.5f));
+        if (!dull) (dull, clear) = (angler.Stained(new Color(0.5f, 0.33f, 0.15f), 0.3f), angler.Stained(new Color(0.5f, 0.26f, 0.07f), 0.5f)); // near the resin in the box (make_stuffbox.py): paler, it stood on the bark like a white blade
         Transform Lay(string name, Mesh m, Material skin) { var part = Angler.Part(name, m, skin, run); part.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; part.gameObject.AddComponent<Shed>().mesh = m; return part.transform; }
         Lay("Run", mesh, dull);
         lumps = new Transform[3];

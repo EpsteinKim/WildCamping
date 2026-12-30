@@ -462,6 +462,11 @@ public partial class Guide : MonoBehaviour
         // Near by a place has no mark: what was just spoken of is ringed and named there.
         if (Level > 0 && calledAge < 15 && called is Goals.Fork or Goals.Rack or Goals.Pot or Goals.Bench or Goals.Twigs or Goals.Feather or Goals.Hair && Where(called) is { } said && (said - eye.position).sqrMagnitude < 12 * 12)
             Glow.Note(called, said + Vector3.up * (called == Goals.Rack ? 1.1f : 0), called == Goals.Rack ? 0.5f : 0.25f, 0.6f, 0, Mathf.Clamp01(15 - calledAge));
+        // Nobody looks for resin on a trunk by himself: from the path it is ringed and named, close by the bark's own outline is enough.
+        if (Level > 0 && forage && !forage.Busy)
+            foreach (var f in finds)
+                if (f.food == Food.Resin && (f.at - eye.position).magnitude is > 2.2f and < 10 and var off && Vector3.Dot(eye.position - f.at, f.bark.outward) > 0.3f * off)
+                    Glow.Note(Name(f.food), f.at, 0.17f, 0.6f, 0.08f, Mathf.InverseLerp(10, 8.5f, off));
         Slack();
 
         foreach (var s in spots) spare.Push(s);
@@ -671,7 +676,7 @@ public partial class Guide : MonoBehaviour
     {
         useful.Clear();
         foreach (var t in things) if (Stands(t)) Add(t, null, Name(t), t.transform.position, Loose(t) || t.kind is CampSpot.Kind.Lantern or CampSpot.Kind.Pot or CampSpot.Kind.Block or CampSpot.Kind.Flask or CampSpot.Kind.Cup or CampSpot.Kind.Rod or CampSpot.Kind.Lure or CampSpot.Kind.Rest or CampSpot.Kind.Dry or CampSpot.Kind.Bench or CampSpot.Kind.Smoke ? 5 : Wide);
-        foreach (var f in finds) if (f.food >= 0 && f.body) Add(f.body, f.lid || f.gone.Length == 0 ? null : f.gone, Name(f.food), f.at, Wide);
+        foreach (var f in finds) if (f.food >= 0 && f.body) Add(f.body, f.lid || f.gone.Length == 0 || f.food == Food.Resin ? null : f.gone, Name(f.food), f.at, Wide);
         void Add(Component body, Transform[] parts, string name, Vector3 at, float named)
         {
             float far = (at - eye.position).magnitude, rank = round ? Rank(at) : far;

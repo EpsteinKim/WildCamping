@@ -31,6 +31,7 @@ JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None,FLY),butt=(bar(.0128,slope=.8,roll
  stick=(bar(.0085,slope=1.0,roll=(8,25),wrap=95,firm=True,along=1.1,top=-.25,close=150),None,dict(FLY,at=[1.0,LIES[1]-.004,LIES[2],0,10,LIES[5]],index=[-.1,60,90,50],middle=[0,68,95,50],ring=[0,74,95,48],little=[.05,78,85,44])),
  # Whittling (Whittling.cs): the wood in the left hand, its thumb along it towards the cut, and the knife's handle, the thumb along the blade's back.
  wood=(bar(.0102,slope=1.0,roll=(8,25),wrap=95,firm=True,along=1.1,top=-.25,close=150),None,dict(FLY,at=[1.0,LIES[1]-.002,LIES[2],0,10,LIES[5]],index=[-.1,58,86,46],middle=[0,66,90,46],ring=[0,72,88,44],little=[.05,76,78,40])),
+ cork=(bar(.0125,slope=1.0,roll=(8,25),wrap=95,firm=True,along=1.1,top=-.25,close=150),None,dict(FLY,at=[1.0,LIES[1]-.004,LIES[2],0,10,LIES[5]],index=[-.1,58,86,46],middle=[0,66,90,46],ring=[0,72,88,44],little=[.05,76,78,40])), # the rod held for the knife (Engraving.cs)
  knife=(bar(.0116,slope=1.0,roll=(8,25),wrap=95,firm=True,along=1.1,top=-.25,close=150),None,dict(FLY,at=[1.0,LIES[1]-.001,LIES[2],0,10,LIES[5]],index=[-.1,56,83,44],middle=[0,64,87,43],ring=[0,70,83,41],little=[.05,74,73,37])),
  pinch=(Pinch(.0012,.006,(.22,-.914,-.342),(.074,.365,-.928),.6,('index',),(-90,)),(-.0278,-.075,.085)),
  # The knife as a pencil, for lines cut into cork (Engraving.cs): the front of its handle between thumb, forefinger and middle finger, the rest of it over the web of the thumb. Origin: 6 mm behind the handle's front.

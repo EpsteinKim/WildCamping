@@ -1,14 +1,14 @@
 using UnityEngine;
 
-/// A fish cut into the cork of the float rod (Gear.Thing.Sign): its butt in the left hand, the knife as a pencil in the right, a line at a time in short pulls towards the right thumb; then that thumb rubs charcoal in.
-/// No film was watched for it: the holds and the pulls are as told (Tools/handoff/making-hands.md 5).
+/// A fish cut into the cork of the float rod (Gear.Thing.Sign): its butt in the left hand from beneath, the thumb on top behind the cut; the knife as a pencil in the right, each line one slow pull, the blade off the cork only between two; then the right thumb rubs charcoal in.
+/// From a film of lines cut into a spoon's handle (Tools/handoff/making-hands.md 5).
 public class Engraving : Handwork
 {
-    const float Left = -0.105f; // m along the rod from the fish to the left hand
-    const float Cuts = 0.7f, Pull = 0.011f, Rolls = -30; // share of the work with the knife; m a pull; degrees the rod is rolled towards the lap, where the thumb can lie on the mark
+    const float Left = -0.1f; // m along the rod from the fish to the left hand, whose thumb ends 3 cm behind the tail
+    const float Cuts = 0.7f, Pull = 0.02f, Slow = 2.5f, Rolls = -30; // share of the work with the knife; m a pull, and how much longer it takes than the way to the next line; degrees the rod is rolled towards the lap, where the thumb can lie on the mark
     const int Sides = Angler.LineSides;
-    static readonly Vector3 Before = new(-0.005f, -0.03f, 0.33f), Point = new(0, 0.005f, 0.132f), Fingers = new(0, 0, 0.045f); // the mark from the eye; on the knife (make_carved.py)
-    static readonly Quaternion Across = Quaternion.LookRotation(new Vector3(0.95f, 0.08f, 0.28f), new Vector3(0, 0.35f, -0.94f)); // in the view's own axes: the rod to the right and a little away, the mark to the eye
+    static readonly Vector3 Before = new(-0.06f, 0.02f, 0.33f), Point = new(0, 0.005f, 0.132f), Fingers = new(0, 0, 0.045f); // the mark from the eye, so far to the left that the fingers end where the words below begin; on the knife (make_carved.py)
+    static readonly Quaternion Across = Quaternion.LookRotation(new Vector3(0.77f, 0.64f, 0), new Vector3(0, 0.35f, -0.94f)); // in the view's own axes: the rod up to the right, or the left wrist cannot come from beneath; the mark to the eye
 
     class Line { public Mesh mesh; public Vector3[] at; public bool back; public float from, to; public int pulls, faces; }
 
@@ -49,7 +49,7 @@ public class Engraving : Handwork
             line.back = line.at[^1].z < line.at[0].z; // always pulled towards the right hand
             line.pulls = Mathf.Max(1, Mathf.RoundToInt(far / Pull));
             line.from = all;
-            line.to = all += 1 + line.pulls; // the way to where it begins takes as long as one pull
+            line.to = all += 1 + line.pulls * Slow;
             Show(line, 0);
         }
         foreach (var line in lines) (line.from, line.to) = (line.from / all, line.to / all);
@@ -62,11 +62,11 @@ public class Engraving : Handwork
         rub.SetParent(frame, false);
         grip = new Grip(frame, eye, 0.7f);
         Vector3 Local(Vector3 view) => Quaternion.Inverse(Across) * view;
-        onRod = new HandHold(frame, new Vector3(0, 0, Left), Vector3.forward, Local(new Vector3(0.28f, -0.2f, -0.93f)), 0.0129f); // the wrist bent by some 10 degrees; turned towards the elbow (Turns) it leapt from one side of the rod to the other
+        onRod = HandHold.Pinch(frame, new Vector3(0, 0, Left), Vector3.forward, new Vector3(-0.87f, 0.5f, 0), Grips.Cork); // the wrist bent by 45 degrees, 51 with the rod rolled
         // From where the wrist hardly bends (Tools/hands/twig_hold.py with Grips.Pencil): 9 to 21 degrees.
         onKnife = HandHold.Pinch(knife, Fingers, Vector3.forward, Quaternion.Inverse(Held) * Local(new Vector3(-0.09f, -0.76f, -0.64f)), Grips.Pencil);
         onCork = HandHold.Pinch(rub, Vector3.zero, Vector3.forward, Vector3.up, Grips.Pencil); // the cork between thumb and two fingers as the knife was, the thumb on the mark
-        (onRod.Elbow, onKnife.Elbow, onCork.Elbow) = (Turned(-0.5f, -0.7f, -0.5f), Turned(0.55f, -0.6f, -0.6f), Turned(0.55f, -0.65f, -0.55f));
+        (onRod.Elbow, onKnife.Elbow, onCork.Elbow) = (Turned(-0.8f, -0.5f, -0.3f), Turned(0.55f, -0.6f, -0.6f), Turned(0.55f, -0.65f, -0.55f));
     }
 
     Vector3 Turned(float x, float y, float z) => Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(x, y, z);
@@ -99,10 +99,11 @@ public class Engraving : Handwork
         int n = 0;
         while (n < lines.Length - 1 && k >= lines[n].to) n++;
         var line = lines[n];
-        float pulled = Mathf.InverseLerp(line.from, line.to, k) * (1 + line.pulls) - 1, share = 0, clear = 0;
+        float pulled = Mathf.InverseLerp(line.from, line.to, k) * (1 + line.pulls * Slow) - 1, share = 0, clear = 0;
         if (pulled > 0)
         {
             // Each pull starts slowly, slips on and stops; the point stays in the cork between two.
+            pulled /= Slow;
             float whole = Mathf.Min(Mathf.Floor(pulled), line.pulls - 1);
             share = (whole + Ease(0.12f, 0.85f, pulled - whole)) / line.pulls;
         }
@@ -133,7 +134,7 @@ public class Engraving : Handwork
     public override bool After(float dt, float t)
     {
         const float seen = 1.9f, end = 2.4f;
-        grip.Hold(dt, Before + new Vector3(0, 0.01f, -0.05f) * Ease(0, 0.6f, t) + new Vector3(-0.1f, -0.5f, 0) * Ease(seen, end, t), Rolled(1 - Ease(0, 0.6f, t) + 0.25f * Mathf.Sin(t * 2.2f)));
+        grip.Hold(dt, Before + new Vector3(0.03f, 0.035f, -0.05f) * Ease(0, 0.6f, t) + new Vector3(-0.1f, -0.5f, 0) * Ease(seen, end, t), Rolled(1 - Ease(0, 0.6f, t) + 0.25f * Mathf.Sin(t * 2.2f)));
         camper.Held[0] = onRod;
         return t < end;
     }

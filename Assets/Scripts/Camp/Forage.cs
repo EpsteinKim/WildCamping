@@ -187,7 +187,7 @@ public class Forage : Chore
         }
         Bait(key, finds, paint, wide, root.transform);
         Dressing(key, finds, paint, wide, root.transform);
-        // Resin(key, finds, root.transform); // until its hands have been seen (Tools/handoff/making-hands.md 6)
+        Resin(key, finds, root.transform);
         return (root, finds);
     }
 
@@ -278,39 +278,68 @@ public class Forage : Chore
         }
     }
 
-    /// Dry resin on a spruce, on the side from which one comes from the camp: one tree in every other stretch of wood, near the camp in each.
+    /// Dry resin on a spruce: a few trees beside the paths, the nearest to the camp, each on the side that looks at the path. Once the bench asks for it, it is not looked for deep in the wood.
     void Resin(Vector2Int key, List<Find> finds, Transform root)
     {
-        if (!TryGetComponent<Angler>(out var angler) || !(woods ? woods : woods = FindAnyObjectByType<Trees>())) return;
-        var rng = new System.Random(key.x * 32452843 ^ key.y * 67867967 ^ 23);
-        var middle = new Vector3((key.x + 0.5f) * Cell, 0, (key.y + 0.5f) * Cell);
-        var fire = camper.fire.transform.position;
-        if (rng.Next(2) == 0 && Flat(middle, fire) > 60) return;
-        trees.Near(middle, Cell * 0.7f, near);
-        var firs = near.FindAll(k => trees[k].prototypeIndex < 2 && trees[k].heightScale > 0.7f && Flat(trees.At(k), fire) > 6 && Mathf.Abs(trees.At(k).x - middle.x) < Cell / 2 && Mathf.Abs(trees.At(k).z - middle.z) < Cell / 2);
-        for (int tries = 0; tries < 24 && firs.Count > 0; tries++)
+        if (!TryGetComponent<Angler>(out var angler)) return;
+        weeping ??= Weeping(angler);
+        for (int i = 0; i < weeping.Count; i++)
         {
-            int k = firs[rng.Next(firs.Count)], seed = rng.Next(1000);
-            float turn = rng.Next(-35, 36);
-            var way = Quaternion.Euler(0, turn, 0) * Vector3.ProjectOnPlane(fire - trees.At(k), Vector3.up).normalized;
-            var stand = trees.At(k) + way * 0.72f; // where the feet will be, on level ground and with nothing beside them
-            stand.y = Height(stand);
-            if (stand.y < 1 || Mathf.Abs(stand.y - trees.At(k).y) > 0.3f) continue;
-            trees.Near(stand, 1.6f, near);
-            if (near.Exists(o => o != k)) continue;
-            // Its own boughs or a neighbour's before the bark hid the hands and the resin (run 12).
-            Vector3 Wide(int o) => new(trees[o].widthScale, trees[o].heightScale, trees[o].widthScale);
-            Pose Stood(int o) => Trees.Stand(ground.terrainData, ground.transform.position, trees[o]);
-            var bark = trees.At(k) + way * 0.2f; bark.y = stand.y + 1.27f;
-            trees.Near(stand, 5, near);
-            if (near.Exists(o => trees.IsTree(o) && !ResinPicking.Open(woods.looks[trees[o].prototypeIndex], Stood(o), Wide(o), bark, way))) continue;
-            var t = trees[k];
-            var run = ResinPicking.Run(woods.looks[t.prototypeIndex], Stood(k), Wide(k), way, stand.y + 1.27f, seed, angler, root, out var place, out var lumps);
-            if (!run) continue;
-            finds.Add(Left(new Find { food = Food.Resin, key = ((long)(key.x + Side) << 24) | ((long)(key.y + Side) << 8) | 74L, at = place.at, wide = 0.2f, body = run, gone = lumps, bark = place }));
-            return;
+            var (k, way, high) = weeping[i];
+            var at = trees.At(k);
+            if (Mathf.FloorToInt(at.x / Cell) != key.x || Mathf.FloorToInt(at.z / Cell) != key.y || Run(angler, k, way, high, root, out var place, out var lumps) is not { } run) continue;
+            finds.Add(Left(new Find { food = Food.Resin, key = ((long)(key.x + Side) << 24) | ((long)(key.y + Side) << 8) | (74L + i), at = place.at, wide = 0.2f, body = run, gone = lumps, bark = place }));
         }
     }
+
+    Transform Run(Angler angler, int k, Vector3 way, float high, Transform root, out ResinPicking.Place place, out Transform[] lumps) =>
+        ResinPicking.Run(woods.looks[trees[k].prototypeIndex], Stood(k), Wide(k), way, high, k % 1000, angler, root, out place, out lumps) is var run && run ? run : null;
+    Vector3 Wide(int k) => new(trees[k].widthScale, trees[k].heightScale, trees[k].widthScale);
+    Pose Stood(int k) => Trees.Stand(ground.terrainData, ground.transform.position, trees[k]);
+
+    const int Weep = 4;
+    /// Which trunks, where they look and how high it lies; reckoned once.
+    List<(int tree, Vector3 way, float high)> Weeping(Angler angler)
+    {
+        var all = new List<(int tree, Vector3 way, float high)>();
+        if (!(woods = FindAnyObjectByType<Trees>()) || !TryGetComponent<Guide>(out var guide)) return all;
+        var fire = camper.fire.transform.position;
+        var path = guide.trails.SelectMany(t => t.at).Select(p => new Vector3(p.x, 0, p.y)).Where(p => Flat(p, fire) is > 10 and < 220).OrderBy(p => Flat(p, fire)).ToList();
+        var tried = new HashSet<int>();
+        foreach (var p in path)
+        {
+            if (all.Count == Weep) break;
+            if (all.Exists(o => Flat(trees.At(o.tree), p) < 18)) continue;
+            trees.Near(p, 9, near);
+            foreach (int k in near.Where(k => trees[k].prototypeIndex < 2 && trees[k].heightScale > 0.7f).OrderBy(k => Flat(trees.At(k), p)).ToArray())
+            {
+                float far = Flat(trees.At(k), p);
+                if (far < 1.2f || !tried.Add(k)) continue;
+                // The side that looks at the path, or a little beside it where a bough hangs there.
+                foreach (int turn in new[] { 0, 25, -25, 45, -45 })
+                    if (Weeps(angler, k, Quaternion.Euler(0, turn, 0) * Vector3.ProjectOnPlane(p - trees.At(k), Vector3.up).normalized, far) is { } found) { all.Add(found); break; }
+                if (all.Count > 0 && all[^1].tree == k) break;
+            }
+        }
+        return all;
+    }
+
+    /// With level ground for the feet, nothing beside them, and no boughs before the bark, its own or a neighbour's, all the way to the path: they hid the hands and the resin (run 12).
+    (int, Vector3, float)? Weeps(Angler angler, int k, Vector3 way, float far)
+    {
+        var stand = trees.At(k) + way * 0.72f;
+        stand.y = Height(stand);
+        if (stand.y < 1 || Mathf.Abs(stand.y - trees.At(k).y) > 0.3f) return null;
+        trees.Near(stand, 1.6f, near);
+        if (near.Exists(o => o != k)) return null;
+        var bark = trees.At(k) + way * 0.2f; bark.y = stand.y + 1.27f;
+        trees.Near(stand, far + 4, near);
+        if (near.Exists(o => trees.IsTree(o) && !ResinPicking.Open(woods.looks[trees[o].prototypeIndex], Stood(o), Wide(o), bark, way, Mathf.Max(1.7f, far)))) return null;
+        if (Run(angler, k, way, bark.y, null, out _, out _) is not { } run) return null;
+        Pot.Discard(run.gameObject);
+        return (k, way, bark.y);
+    }
+    List<(int tree, Vector3 way, float high)> weeping;
     Trees woods;
     ResinPicking resin;
 

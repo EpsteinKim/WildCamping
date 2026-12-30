@@ -64,3 +64,12 @@ Proposed: iron lying in the coals, its tip dull red; taken up (0.6 s), carried o
 
 ## Bounce's share is linear
 - `Bounce.cs`: `bears` is a linear share multiplied into an sRGB colour that Unity converts again, so 0.5 comes out near 0.22. It was judged by eye as it is: leave it, but do not reckon with the number.
+
+## 8. A fish printed on cloth (Printing.cs, PrintLine) - 6MtT5dCCEg8, 144 to 151 s (rubbed), and written accounts of the dabbed kind
+- The film (the direct kind: the fish itself is inked): one hand lies flat on the paper beside the fish and keeps it still, the other goes over it with thumb and fingertips, little by little; the paper follows the body; the print is pale at the belly and black at back and fins.
+- The other kind (kansetsu) lays the cloth on the clean fish and dabs the ink on top with a ball of cotton in silk, so the picture comes out under the hand. Ours is that one: one sees it come, and the fish can still be eaten. No film of it was found, only text.
+- Ours: 0.65 s laid by both hands from its far corners, eight dabs of the rag from the head to the tail in 2.4 s, taken up by the same corners; kneeling as in Melting (0.7 s down, 0.6 s up). Tab breaks off and gives the stuff back.
+- The fish lies under it only if it is in the bag; one let go is there faintly from the first and is worked over on the bare cloth.
+- The print is drawn into a 1024 x 360 picture with Ink.shader, one patch a dab; the hung sheets have their own picture (PrintLine.Paint).
+- Run 512 (kept2.jpg, rest2.jpg): cloth over the fish, dabber, lifted print good. Mended after it, not seen: black specks where back and snout came through while the cloth moved; the peg still in the cloth (it now walks up to 1.4 m to emptier ground); the first dab fell on the left hand.
+- Run 511 (12 pictures, strip gyotaku/kept1.jpg and rest1.jpg in the notebook cache): hands and dabbing good. Mended after it, not seen: fish and fins stood through the cloth (its height is now taken from the triangles), a peg and a stone came up through it (the emptiest ground is chosen), the rag was two black shards (now a tied ball), the lifted print was seen on its edge.

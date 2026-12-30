@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 
 public class CraftsTests
@@ -148,5 +149,15 @@ public class CraftsTests
             }
             Assert.That(n, Is.GreaterThan(4).And.LessThan(30));
         }
+    }
+
+    /// A full pouch says what goes out of it and how: never feathers while there is anything else.
+    [Test]
+    public void AFullPouchSaysWhatToDo()
+    {
+        var full = Enumerable.Repeat(Food.Feather, 7).Concat(Enumerable.Repeat(Food.Twigs, 5)).ToList();
+        Assert.That(Crafts.Full(full), Does.Contain("잔가지는 모닥불에"));
+        Assert.That(Crafts.Full(full.Take(7).ToList()), Does.Contain("작업대"));
+        foreach (Food f in System.Enum.GetValues(typeof(Food))) Assert.That(Crafts.Full(new[] { f }).Length, Is.LessThan(62));
     }
 }

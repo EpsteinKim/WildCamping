@@ -5,7 +5,7 @@ using System.Linq;
 /// The traveller's own gear made better by hand at the fire, a step at a time, from what fishing and the land give. A step once made stays; none makes a fish weaker, bite sooner or easier to strike.
 public static class Gear
 {
-    public enum Thing { Line, Reel, Lantern, Float, Oar, Cloth, Rest, Seat, Crook, Trap, Grip, Loops, Rack } // saves keep the levels by index: new ones only at the end; one without a step does not show yet
+    public enum Thing { Line, Reel, Lantern, Float, Oar, Cloth, Rest, Seat, Crook, Trap, Grip, Loops, Rack, Hull, Cradle, Bowlamp } // saves keep the levels by index: new ones only at the end; one without a step does not show yet
 
     public readonly struct Step
     {
@@ -30,6 +30,7 @@ public static class Gear
         new(Thing.Lantern, "등불 유리를 털로 윤내기", "유리가 없는 듯 맑다. 등불이 훨씬 밝다", "밤에 몇 번 더 낚아 보면 안다", all => all.Count(c => Openings.Night(c.hours)) >= 3, Food.Twigs, Food.Twigs, Food.Hair),
         new(Thing.Float, "깃대로 찌 만들기", "깃대로 찌를 만들었다. 가늘고 가벼운 찌다", "입이 작은 물고기를 만나 보면 안다", all => all.Exists(c => c.kind is "피라미" or "빙어" or "붕어"), Food.Feather, Food.Feather, Food.Hair),
         new(Thing.Oar, "노에 감을 가죽끈에 기름 먹이기", "가죽끈이 부드러워졌다. 노 손잡이에 감아 두면 손이 미끄러지지 않아 배가 더 빨리 나간다", "배를 저어 호수 한가운데서 낚아 보면 손잡이가 아쉬울 것이다", all => all.Exists(c => c.where == "호수 한가운데"), Food.Hair, Food.Scrap),
+        new(Thing.Oar, "노를 길게 잇고 노받이 자리에 가죽 감기", "노가 길어졌다. 노받이에 닿는 자리에도 가죽을 감아, 한 번 저을 때마다 배가 더 멀리 나간다", "배에서 두 마리쯤 낚고 나면 노가 짧게 느껴질 것이다", all => all.Count(Afloat) >= 2, Food.Twigs, Food.Twigs, Food.Hair, Food.Scrap),
         new(Thing.Cloth, "주머니에 천 한 폭 잇기", "털실로 천을 이어 붙였다. 주머니에 네 개를 더 담는다", "열 마리쯤 낚고 나면 주머니가 좁을 것이다", all => all.Count >= 10, Food.Hair, Food.Hair, Food.Feather),
         // Three alike: as many as are made can stand at three waters (Rests).
         new(Thing.Rest, "다른 물가에서도 찌낚싯대를 걸쳐 둘 받침 만들기", "낚싯대 받침을 만들었다. 물가에서 줄을 던져 놓고 F를 누르면 받침을 꽂고 낚싯대를 걸쳐 둡니다", "한 마리 낚아 보면 다른 물가에서도 찌낚싯대를 걸쳐 두고 싶을 것이다", all => all.Count >= 1, Food.Twigs, Food.Twigs),
@@ -44,7 +45,12 @@ public static class Gear
         new(Thing.Loops, "주머니에 바늘 고리 달기", "주머니에 고리 셋을 달았다. 미끼와 바늘이 바로 손에 잡힌다", "여러 물고기를 만나거나 이틀 지내 보면 미끼를 더 빨리 갈고 싶을 것이다", all => all.Select(c => c.kind).Distinct().Count() >= 3 || all.Exists(c => c.hours >= 48), Food.Hair, Food.Hair),
         new(Thing.Loops, "주머니에 고리 둘 더 달기", "고리가 다섯이 되었다. 보지 않고도 바늘이 잡힌다", "며칠 더 지내 보면 고리가 모자랄 것이다", all => all.Select(c => c.kind).Distinct().Count() >= 6 || all.Exists(c => c.hours >= 96), Food.Feather, Food.Hair, Food.Hair),
         new(Thing.Rack, "생선 장대에 가로대 하나 더 묶기", "낮은 가로대를 하나 더 묶었다. 생선을 여섯 마리까지 말린다", "하룻밤 자고 나면 생선을 더 말리고 싶을 것이다", all => all.Exists(c => c.hours >= 24), Food.Twigs, Food.Twigs, Food.Twigs, Food.Hair),
+        // On the boat, and seen there (Boat.Dress).
+        new(Thing.Hull, "배 바닥 긁고 송진과 기름 먹이기", "배 바닥을 긁어 내고 송진과 기름을 먹였다. 물이 덜 붙어 배가 훨씬 빨리 나간다", "배에서 낚아 보면 바닥에 낀 물때가 배를 붙드는 것을 알게 된다", all => all.Exists(Afloat), Food.Twigs, Food.Twigs, Food.Twigs, Food.Scrap),
+        new(Thing.Cradle, "뱃전에 묶을 낚싯대 걸이 만들기", "낚싯대 걸이를 만들어 뱃머리 오른쪽에 묶었다. 배에서 찌를 던져 놓고 F를 누르면 낚싯대를 걸쳐 둡니다", "배에서 낚아 보면 낚싯대를 내려놓을 데가 아쉬울 것이다", all => all.Exists(Afloat), Food.Twigs, Food.Twigs),
+        new(Thing.Bowlamp, "뱃머리에 세울 등불 장대 만들기", "등불 장대를 만들어 뱃머리에 세웠다. 등불을 들고 배에 타면 장대에 걸립니다", "배에서 낚아 보고 밤 물가에도 서 보면 뱃머리가 어두울 것이다", all => all.Exists(Afloat) && all.Exists(c => Openings.Night(c.hours)), Food.Twigs, Food.Twigs, Food.Hair),
     };
+    static bool Afloat(Catch c) => c.where is "호수 한가운데" or "섬";
 
     static int[] levels = new int[Enum.GetValues(typeof(Thing)).Length];
     public static event Action Changed;
@@ -120,8 +126,10 @@ public static class Gear
     /// merely brighter, the eye took it back at once and nothing was seen of it.
     public static float Light => 1 + 0.5f * Level(Thing.Lantern);
 
-    /// Times the slip of the blades in a stroke (HullSim.Firm): hands that do not slide pull harder, and the boat goes about 6 in a hundred faster.
-    public static float Row => 1 + 0.07f * Level(Thing.Oar);
+    /// Times the slip of the blades in a stroke (HullSim.Firm): hands that do not slide pull harder, and the boat goes some 5 in a hundred faster; on oars a hand longer 12.
+    public static float Row => Level(Thing.Oar) switch { 0 => 1, 1 => 1.07f, _ => 1.17f };
+    /// The share of the water's drag left on the hull (HullSim.Rough): scraped and tarred it goes 15 in a hundred faster.
+    public static float Drag => Level(Thing.Hull) > 0 ? 0.7f : 1;
     /// Times as quick a rod is taken up for another, with cord on the grip; a bait or a lure put on, with loops on the pouch.
     public static float Handy => Quick(Level(Thing.Grip));
     public static float Loose => Quick(Level(Thing.Loops));

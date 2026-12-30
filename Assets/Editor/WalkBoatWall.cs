@@ -351,6 +351,46 @@ public static partial class WalkCheck
         (W, H) = (2560, 1440); Close();
     }
 
+    /// What is made for the boat (Boat.Dress): bare and with all of it from the shore, from the thwart with the rod in its cradle, rowing with it there, and by the lantern at the bow. Tools/unity.sh WalkCheck.BoatKit "WALKED"
+    public static void BoatKit()
+    {
+        Ready(10, 2);
+        rower = player.GetComponent<Rower>();
+        var (boat, lamp) = (rower.boat, player.GetComponent<Lantern>()); var at = boat.transform.position; var rod = (Transform)Of(angler, "rod");
+        (W, H) = (1920, 1080);
+        // From where nobody's eye is; the rod in the hand stays out of it.
+        void Aside(string name, Vector3 from, Vector3 to)
+        {
+            var (stood, turned, lies) = (cam.transform.position, cam.transform.rotation, new Pose(rod.position, rod.rotation));
+            int guided = Settings.Now.guide; Settings.Now.guide = 0;
+            cam.transform.position = boat.transform.TransformPoint(from); cam.transform.LookAt(boat.transform.TransformPoint(to)); rod.SetPositionAndRotation(lies.position, lies.rotation); Shot(name);
+            (cam.transform.position, cam.transform.rotation) = (stood, turned); rod.SetPositionAndRotation(lies.position, lies.rotation); Settings.Now.guide = guided;
+        }
+        Aside("shore-bare", new(2.6f, 1.5f, -1.6f), new(0, 0.1f, 0.2f));
+        foreach (var t in new[] { Gear.Thing.Oar, Gear.Thing.Oar, Gear.Thing.Hull, Gear.Thing.Cradle, Gear.Thing.Bowlamp }) Gear.Made(t);
+        Call(boat, "Bind");
+        Aside("shore-kit", new(2.6f, 1.5f, -1.6f), new(0, 0.1f, 0.2f));
+        Debug.Log($"WALK kit: pull {Gear.Row}, drag {Gear.Drag}; " + string.Join(", ", new[] { boat.Cradle, (Transform)Of(boat, "pole") }.Select(s => $"{s.name} {s.GetComponentsInChildren<MeshFilter>().Where(f => !f.name.Contains("LOD1") && !f.name.Contains("LOD2")).Sum(f => f.sharedMesh.triangles.Length / 3)} triangles")));
+        Walk(at, 2.4f); Look(at + Vector3.up * 0.2f); Until(() => line.Contains("타기"), 10); Play(0.1f, true); Until(() => rower.Aboard, 16); Play(2.5f);
+        var out_ = boat.transform.forward; Look(boat.transform.position + out_ * 30 + Vector3.down * 6);
+        drive = 1; Play(6); Shot("row"); Debug.Log($"WALK rowing: laid {angler.Laid}, rod {boat.transform.InverseTransformPoint(rod.position)}, {boat.Sim.Speed:0.0} m/s");
+        Look(boat.oars[1].position); Play(0.5f); Shot("lock"); Look(boat.transform.TransformPoint(0.15f, 0.1f, 1.1f)); Play(0.3f); Shot("butt");
+        Look(boat.transform.position + out_ * 30 + Vector3.down * 6); Play(9); drive = -1; Play(3); drive = 0; Play(3);
+        rower.Use(null); Play(3); Debug.Log($"WALK oars in: laid {angler.Laid}, aboard {rower.Aboard}, idle {!rower.Busy}: {line}"); Shot("rod-up");
+        Cast(); Play(3); Debug.Log($"WALK cast: thrown {angler.Thrown}, line {angler.Sim.LineLength:0.0} m: {line}"); Call(angler, "Lay"); Play(2.5f); Shot("laid"); Debug.Log($"WALK laid {angler.Laid}: {line}");
+        Aside("side", new(2.3f, 1.1f, 2.6f), new(0, 0.35f, 1.1f)); Aside("high", new(0.1f, 2.6f, -0.4f), new(0, 0.1f, 1.2f));
+        Object.FindAnyObjectByType<Day>().Show(22); Hint.Over();
+        typeof(Lamplight).GetField("checkedAt", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, -9f);
+        typeof(Lantern).GetMethod("Board", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(lamp, new object[] { boat }); typeof(Lantern).GetMethod("Light", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(lamp, new object[] { true });
+        Play(1.5f); Shot("night-laid"); Aside("night-side", new(2.3f, 1.1f, 2.6f), new(0, 0.35f, 1.1f));
+        Debug.Log($"WALK lantern {boat.transform.InverseTransformPoint(lamp.lantern.position)}, {lamp.beam.intensity:0} cd, plumb to {Vector3.Angle(lamp.lantern.up, Vector3.up):0.0}");
+        Look(boat.transform.TransformPoint(-0.4f, 0.9f, 1.7f)); Play(0.3f); Shot("night-lamp");
+        angler.Reel = true; Until(() => angler.Sim.LineLength < 1.15f, 60); Play(0.3f); angler.Reel = false; Play(1); drive = 1; Play(5); Look(boat.transform.position + boat.transform.forward * 30 + Vector3.down * 6); Play(0.2f); Shot("night-row"); drive = 0;
+        Debug.Log($"WALK rowing by night: laid {angler.Laid}, {boat.Sim.Speed:0.0} m/s");
+        boat.Crewed = false; Play(0.2f); Debug.Log($"WALK left: lantern {boat.transform.InverseTransformPoint(lamp.lantern.position)}");
+        (W, H) = (2560, 1440); Gear.Restore(null); Close();
+    }
+
     /// The float rod in a rest: in the stick that others left, in one's own from the eye and from the side, saved and taken up again, a take as a strip every 0.1 s, and what becomes of a bite with the angler 5, 15 and 30 m off, who runs back. Tools/unity.sh WalkCheck.Rest "WALKED"
     public static void Rest()
     {

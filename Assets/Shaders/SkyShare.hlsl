@@ -16,7 +16,9 @@ float3 ByNight(float3 colour) { return lerp(colour, dot(colour, float3(0.21, 0.7
 float Taken(float part) { return pow(SkyShare(), part); }
 // For what lies bare under the open sky, gravel and loose stones: with all the raised light they shone pinkish white, four stops over the grass and brighter than all but the sky.
 // Multiplies the sky's light alone, so that fire and lantern colour them as before. After sunset that light is blue; HDRP's twilight is brown.
-float3 OpenNight(float part) { return Taken(part) * lerp(float3(0.86, 1, 1.09), 1, SkyShare()); }
+// Round sunset HDRP's sky has red and blue with too little green between, and all grey wood and stone was lilac: Day.cs says how much of each is taken.
+float4 _DuskTaken;
+float3 OpenNight(float part) { return Taken(part) * lerp(float3(0.86, 1, 1.09), 1, SkyShare()) * (1 - _DuskTaken.rgb); }
 // For crowns and trunks. What sunlit gravel throws back into the shade at noon (Day.cs, groundTint and Raise) does not reach into a wood: needles and trunks stood there half a stop too bright.
 float Crowded() { return pow(SkyShare(), 0.9) * lerp(1, 0.6, _LightNet); }
 // What bare paths and loose stones keep of the light in the blue hour: a third less between sunset and night, when they glowed beside the grass; by day and in full night nothing is taken.

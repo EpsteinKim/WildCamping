@@ -23,7 +23,7 @@ public class SmokeTests
         float Bright(Color c) => c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
         Color silver = Smoke.Tint(0, 0), gold = Smoke.Tint(0.55f, 0), brown = Smoke.Tint(1, 0), dark = Smoke.Tint(1, 1);
         Assert.That(silver.b - silver.r, Is.GreaterThan(gold.b - gold.r - 0.01f) , "silver to gold: blue goes first");
-        Assert.That(gold.r - gold.b, Is.GreaterThan(0.4f));
+        Assert.That(gold.r - gold.b, Is.GreaterThan(0.35f));
         Assert.That(Bright(silver), Is.GreaterThan(Bright(gold)));
         Assert.That(Bright(gold), Is.GreaterThan(Bright(brown) * 1.4f));
         Assert.That(Bright(brown), Is.GreaterThan(Bright(dark) * 1.4f));

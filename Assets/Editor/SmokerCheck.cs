@@ -99,6 +99,7 @@ public static class SmokerCheck
             clock = 24 + 20.6; day.Show(clock); Hang(clock - 1.5, clock - 1.5);
             var shore = built.position + flap * 22;
             Stand(shore, middle + Vector3.up * 0.6f); Shot("8-dusk-from-22m");
+            Stand(built.position + flap * 2.6f + Vector3.Cross(flap, Vector3.up) * 0.5f, middle + Vector3.down * 0.2f); Shot("8b-dusk-walking-up");
         });
         Step("night", () =>
         {

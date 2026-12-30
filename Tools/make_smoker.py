@@ -74,15 +74,14 @@ for s in range(4):
     p0 = Vector((math.cos(ang) * 0.2, math.sin(ang) * 0.2 + 0.04, 0.04)); p1 = Vector((math.cos(ang + 2.5) * 0.17, math.sin(ang + 2.5) * 0.17 + 0.04, 0.05))
     twigs.append((p0, p1))
     parts += branch([p0, p0.lerp(p1, 0.5) + Vector((0, 0, 0.02)), p1], 0.007, 0.004, 60 + s, 6, 1, mat='pole', end='pole')
-# Leaves: small cards of the bilberry's picture, flat on the twigs, few of them.
+# Leafy sprigs of green alder on the embers: three cards of the bilberry's picture (its sprigs at the left), lying across them, a little raised at one end.
+SPRIGS = [((0.03, 0.5), (0.42, 0.98)), ((0.01, 0.02), (0.27, 0.45)), ((0.28, 0.33), (0.48, 0.58))]
 lv, lf, lu = [], [], []
-for (p0, p1) in twigs:
-    for k in range(5):
-        c = p0.lerp(p1, 0.15 + 0.17 * k) + Vector((rng.uniform(-0.03, 0.03), rng.uniform(-0.03, 0.03), 0.012))
-        ang = rng.uniform(0, TAU); s = rng.uniform(0.035, 0.05); tilt = rng.uniform(-0.4, 0.4)
-        ax, ay = Vector((math.cos(ang), math.sin(ang), tilt * 0.3)) * s, Vector((-math.sin(ang), math.cos(ang), tilt * 0.3)) * s * 0.7
-        base = len(lv); lv += [tuple(c - ax - ay), tuple(c + ax - ay), tuple(c + ax + ay), tuple(c - ax + ay)]; lf.append((base, base + 1, base + 2, base + 3))
-        u0 = rng.uniform(0, 0.5); lu += [(u0, 0.2), (u0 + 0.5, 0.2), (u0 + 0.5, 0.7), (u0, 0.7)]
+for k, (ang, (uv0, uv1)) in enumerate(zip((0.5, 2.6, 4.4), SPRIGS)):
+    c = Vector((math.cos(ang) * 0.06, math.sin(ang) * 0.06 + 0.04, 0.05))
+    along = Vector((math.cos(ang + 1.9), math.sin(ang + 1.9), 0.18)) * 0.13; across = Vector((-math.sin(ang + 1.9), math.cos(ang + 1.9), 0.05)) * 0.09
+    base = len(lv); lv += [tuple(c - along - across), tuple(c - along + across), tuple(c + along + across), tuple(c + along - across)]; lf.append((base, base + 1, base + 2, base + 3))
+    lu += [(uv0[0], uv0[1]), (uv1[0], uv0[1]), (uv1[0], uv1[1]), (uv0[0], uv1[1])]
 parts.append(mesh('leaves', lv, lf, lu, ['bilberry']))
 
 # ------------------------------------------------ the cloth: hung and let fall
@@ -102,7 +101,7 @@ cv = [p for row in rows for p in row]
 W = around + 1
 cf = [(r * W + c, r * W + c + 1, (r + 1) * W + c + 1, (r + 1) * W + c) for r in range(up_n) for c in range(around)]
 cu = [q for (i0, i1, i2, i3) in cf for q in ((i % W / around * 2.4, i // W / up_n * 0.75) for i in (i0, i1, i2, i3))]
-cloth = mesh('cloth', cv, cf, cu, ['tarp', 'pole'])
+cloth = mesh('cloth', cv, cf, cu, ['tarp', 'soot'])
 pin = cloth.vertex_groups.new(name='pin')
 def column(ang): return round((((ang - a0) % TAU) / (a1 - a0)) * around)
 held = set()
@@ -120,9 +119,9 @@ m.point_cache.frame_start, m.point_cache.frame_end = 1, 60
 scene.frame_start, scene.frame_end = 1, 60
 for fr in range(1, 61): scene.frame_set(fr)
 only(cloth); bpy.ops.object.modifier_apply(modifier='cloth')
-# Smoke-stained at the top edge: the two upper rows on the pole's darker, sooty wood.
+# Smoke-stained at the top edge, where the smoke goes out: the same cloth, darkened in the game (Drying.Smoker).
 for p in cloth.data.polygons:
-    if min(cloth.data.vertices[k].co.z for k in p.vertices) > 1.0: p.material_index = 1
+    if min(cloth.data.vertices[k].co.z for k in p.vertices) > 0.93: p.material_index = 1
 parts.append(cloth)
 
 whole = join('smoker', parts)

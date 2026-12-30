@@ -21,8 +21,8 @@ public static class Smoke
     public static Color Tint(float at, float past)
     {
         var silver = Color.white;
-        var gold = new Color(1.0f, 0.78f, 0.45f);
-        var brown = new Color(0.62f, 0.38f, 0.19f);
+        var gold = new Color(0.97f, 0.8f, 0.52f);
+        var brown = new Color(0.56f, 0.39f, 0.24f); // the fish's own amber as it dries adds the red
         var dark = new Color(0.32f, 0.19f, 0.1f);
         var c = at < 0.55f ? Color.Lerp(silver, gold, at / 0.55f) : Color.Lerp(gold, brown, (at - 0.55f) / 0.45f);
         return Color.Lerp(c, dark, past);

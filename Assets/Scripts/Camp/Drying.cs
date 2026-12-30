@@ -467,6 +467,12 @@ public class Drying : Chore
         foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
             foreach (var m in r.sharedMaterials)
                 if (m && m.name.StartsWith("camp_") && m.name.Split(' ')[0] is var n && !own.ContainsKey(n[5..])) own[n[5..]] = m;
+        // The cloth of this smoker greyed by its smoke, and black at the top where the smoke goes out: its own two, made once.
+        if (own.TryGetValue("tarp", out var tarp))
+        {
+            Material Stained(float k, string n) { var m = new Material(tarp) { name = n }; m.SetColor("_BaseColor", tarp.GetColor("_BaseColor") * new Color(k, k * 0.97f, k * 0.92f, 1)); return m; }
+            (own["tarp"], own["soot"]) = (Stained(0.72f, "smoker cloth"), Stained(0.22f, "smoker cloth, sooty"));
+        }
         foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
         {
             var mats = r.sharedMaterials;
@@ -494,7 +500,7 @@ public class Drying : Chore
         {
             var glow = Instantiate(flame.gameObject, embers.position + Vector3.up * 0.15f, Quaternion.identity, root).GetComponent<Light>();
             foreach (var c in glow.GetComponents<MonoBehaviour>()) if (c.GetType().Namespace == null) Destroy(c); // none of the fire's own scripts
-            (glow.intensity, glow.range, glow.shadows, glow.enabled) = (flame.intensity * 0.06f, 1.6f, LightShadows.None, false);
+            (glow.intensity, glow.range, glow.shadows, glow.enabled, glow.useColorTemperature, glow.color) = (flame.intensity * 0.012f, 1.3f, LightShadows.None, false, false, new Color(1, 0.42f, 0.14f)); // embers under green wood: a low red glow, no flame
             glowMade = glow;
         }
         var box = root.gameObject.AddComponent<BoxCollider>();
@@ -519,10 +525,10 @@ public class Drying : Chore
             smoker.fume = Instantiate(camper.fire.smoke, root);
             smoker.fume.transform.SetPositionAndRotation((Mark("embers") ? Mark("embers").position : at) + Vector3.up * 0.9f, Quaternion.identity);
             var rate = smoker.fume.emission;
-            rate.rateOverTime = 3;
+            rate.rateOverTime = 4;
             rate.enabled = false;
             var main = smoker.fume.main;
-            main.startSize = new ParticleSystem.MinMaxCurve(0.25f, 0.5f);
+            (main.startSize, main.startLifetime, main.startSpeed) = (new ParticleSystem.MinMaxCurve(0.45f, 0.9f), new ParticleSystem.MinMaxCurve(5, 8), new ParticleSystem.MinMaxCurve(0.25f, 0.45f)); // thin and slow out of the top, seen from the shore
         }
         root.gameObject.SetActive(Gear.Level(Gear.Thing.Smoker) > 0);
         return smoker;

@@ -105,6 +105,7 @@ public static class Trade
         (book.asks, book.next) = (book.next, new Wish { sort = Barter.Dried, many = 2 });
         // A fish only of a kind that was caught in the last days, and lighter than that one: such a one can be had again by then.
         var may = new List<Wish> { book.next };
+        if (Gear.Level(Gear.Thing.Smoker) > 0) may.Add(new Wish { sort = Barter.Smoked, many = 2 });
         if (ties) may.Add(new Wish { sort = Barter.Fly, many = 2 });
         foreach (var k in (caught ?? new()).Where(c => c.hours > (day - 4) * 24 && c.kg >= 0.13f).GroupBy(c => c.kind))
             may.Add(new Wish { sort = Barter.Fish, kind = k.Key, kg = MathF.Floor(k.Max(c => c.kg) * 8) / 10, many = 1 });

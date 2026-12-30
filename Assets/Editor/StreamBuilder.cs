@@ -2118,9 +2118,9 @@ public static class StreamBuilder
     static Color Damp(Vector3 p, Vector3 normal, float edge)
     {
         var local = Brook.Local(new Vector2(p.x, p.z));
-        float up = p.y - Brook.Floor, side = Mathf.Abs(local.x + (Noise(up / 4, 3) - 0.5f) * 3);
-        // Spray keeps the foot and the hollow dripping; higher up only a band beside the water.
-        float wet = Mathf.Max(Ease(Mathf.Lerp(17, 6, Mathf.Clamp01(up / 26)), Mathf.Lerp(9, 2.5f, Mathf.Clamp01(up / 26)), side), Ease(2.5f, 0.6f, up));
+        float up = p.y - Brook.Floor, side = Mathf.Abs(local.x + (Noise(up / 4, 3) - 0.5f) * 3), drift = side + (Noise(local.x / 2.6f + 30, up / 9) - 0.5f) * 7;
+        // Spray keeps the foot and the hollow dripping, and drifts far along the rock: black beside the water, then in streaks, then only darker. Higher up it is a narrower band.
+        float wet = Mathf.Max(Ease(Mathf.Lerp(23, 10, Mathf.Clamp01(up / 30)), Mathf.Lerp(8, 3.5f, Mathf.Clamp01(up / 30)), drift), Ease(2.5f, 0.6f, up));
         // Moss is thick where the spray reaches and none stands in the stream itself; that it lies on what looks up, the shader sees to.
         float moss = Mathf.Lerp(0.35f, 1, Ease(26, 12, Mathf.Abs(local.x))) * Ease(1.6f, 3.6f, side) * Mathf.Lerp(1, 0.75f, up / 34);
         return new Color(0, edge, wet, moss);

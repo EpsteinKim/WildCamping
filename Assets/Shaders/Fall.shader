@@ -249,22 +249,16 @@ Shader "WildCamping/Fall"
                     float behind = LinearEyeDepth(LoadCameraDepth(i.at.xy), _ZBufferParams) - i.at.w;
                     // The pool is not in that depth: without the second part the mist would end on it in a line.
                     a *= saturate(behind / (i.more.y * 0.6)) * smoothstep(0, i.more.z, i.p.y - _FallFoot.y) * saturate((i.at.w - 0.3) / 2);
-                    // The bow stands in the mist around the point opposite the sun.
+                    // The bow stands in the mist around the point opposite the sun: pale, a breath of colour with the rock seen through it, and lost at the pool and where the mist thins out above.
                     float off = acos(clamp(dot(v, -_FallWay.xyz), -1, 1)) * 57.2958;
-                    UNITY_BRANCH if (off > 36 && off < 56 && _FallSun.g > 1)
+                    UNITY_BRANCH if (off > 38 && off < 45 && _FallSun.g > 1)
                     {
-                        float3 one = (off - float3(42.2, 41.2, 40.2)) / 0.75, two = (off - float3(50.4, 51.8, 53.3)) / 1.1;
-                        float3 bow = exp(-one * one) + exp(-two * two) * 0.2;
-                        light += _FallSun.rgb * GetCurrentExposureMultiplier() * _FallShade.z * bow * 1.4;
+                        float3 one = (off - float3(42.1, 41.4, 40.7)) / 0.6;
+                        float high = i.p.y - _FallFoot.y;
+                        light += _FallSun.rgb * GetCurrentExposureMultiplier() * _FallShade.z * exp(-one * one) * 0.3 * smoothstep(0.3, 2, high) * smoothstep(7, 3, high);
                     }
-                }
-                if (_Kind > 1.5 && _Kind < 2.5)
-                {
-                    // Dozens of faint layers lose the rock behind them step by step: the picture has too few shades for each. A few firmer specks, chosen by chance, add up to the same
-                    // and blend less often; history makes one veil of them.
-                    const float least = 0.02;
-                    if (a < least && a < least * frac(InterleavedGradientNoise(i.at.xy, _FrameCount % 64) + i.more.x * 7.13)) discard; // spread evenly: by plain chance history left it grainy
-                    a = max(a, least);
+                    // The faintest layers are left out softly. Thinned by a pattern of dots instead, that changed with every frame, they showed it as a grid in the game: where the water falls history is kept off.
+                    a *= smoothstep(0.004, 0.022, a);
                 }
                 if (a < 0.004) discard;
                 float3 colour = light * a;

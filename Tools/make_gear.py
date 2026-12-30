@@ -49,6 +49,32 @@ def sewn(name, wide, long, step, seams, blow, shape, spare, frames, floor_, at, 
     for x in (o, ground): bpy.data.objects.remove(x)
     g = bmesh.new(); g.from_mesh(b); [g.edges.remove(e) for e in list(g.edges) if not e.link_faces]; [g.verts.remove(v) for v in list(g.verts) if not v.link_faces]; g.to_mesh(b); g.free(); b.polygons.foreach_set('use_smooth', [True] * len(b.polygons)); print('SEWN', name, P.min(0).round(3), P.max(0).round(3), flush=True); return r, P[:size].reshape(ny + 1, W, 3), rows
 
+WOOL, WIDTH = (.92, .09, .70, .80), (1.45, 1.55)   # where the blanket lies in the picture (the bag's underside, which is cut away), and its true size
+def thrown(bag):
+    """A wool blanket thrown over the foot of the bag. By simulation it crimped like paper (three tries); so it is laid over the measured heights of what lies below, pushed together into thick round folds that run aslant, fork and die away."""
+    from mathutils.bvhtree import BVHTree
+    nx, ny = 100, 110; below = BVHTree.FromPolygons([v.co.copy() for v in bag.data.vertices], [tuple(q.vertices) for q in bag.data.polygons]); step = .015; gx, gy = np.arange(-.8, .8, step), np.arange(-1.4, .4, step); H = np.full((len(gy), len(gx)), .004)
+    for j, y in enumerate(gy):
+        for i, x in enumerate(gx): hit = below.ray_cast(Vector((x, y, 1)), Vector((0, 0, -1)))[0]; H[j, i] = max(hit.z if hit else .004, .034 if abs(x) < .35 and y > -1.03 else .004)
+    k = np.exp(-(np.arange(-9, 10) / 2.6) ** 2 / 2); k /= k.sum(); wide = np.max([np.roll(H, (a, b), (0, 1)) for a in (-2, -1, 0, 1, 2) for b in (-2, -1, 0, 1, 2)], 0)   # stiff as it is it bridges every hollow
+    for ax in (0, 1): wide = np.apply_along_axis(lambda q: np.convolve(np.pad(q, 9, mode='edge'), k, 'valid'), ax, wide)
+    def ground(x, y): a, b = np.clip((x - gx[0]) / step, 0, len(gx) - 1.001), np.clip((y - gy[0]) / step, 0, len(gy) - 1.001); i, j = int(a), int(b); a, b = a - i, b - j; return (wide[j, i] * (1 - a) + wide[j, i + 1] * a) * (1 - b) + (wide[j + 1, i] * (1 - a) + wide[j + 1, i + 1] * a) * b
+    P, F, U = np.zeros((ny + 1, nx + 1, 3)), [], []; pn = lambda *q: perlin.noise(Vector(q))
+    for j in range(ny + 1):
+        for i in range(nx + 1):
+            u, v = i / nx - .5, j / ny - .5; x, y = u * 1.10 * (1 - .10 * v) + .045 * pn(v * 3, 1.3, 2) + .02 * pn(v * 9, 4.3, 2), v * 1.16 + .09 * pn(u * 2.6, 7.1, 4) + .02 * pn(u * 8, 2.1, 4); a = .13; x, y = x * math.cos(a) - y * math.sin(a) - .03, x * math.sin(a) + y * math.cos(a) - .50
+            fold = 0
+            for turn, much, seed, tight in ((.62, .064, 3, 3.0), (1.25, .046, 11, 3.8), (.15, .034, 23, 4.6), (.9, .030, 31, 5.2)):
+                t = turn + .5 * pn(x * 1.3, y * 1.3, seed); q, l = math.sin(turn) * x + math.cos(turn) * y + .08 * (t - turn), math.cos(turn) * x - math.sin(turn) * y; n = pn(q * tight, l * .8, seed + .5); some = min(1, max(0, .75 + 1.7 * pn(x * 1.7, y * 1.7, seed + 40))); fold = max(fold, much * some * math.exp(-(n / .085) ** 2)) + .25 * min(fold, much * some * math.exp(-(n / .085) ** 2))
+            fold += .012 * pn(x * 5, y * 5, 9) + .004 * pn(x * 13, y * 13, 9); hem = min(.5 - abs(u), .5 - abs(v)) * 1.1; fold *= .45 + .55 * float(ease(0, .10, hem))
+            fold += .018 * float(ease(.355, .385, v + .012 * pn(u * 4, 3, 3))) * float(ease(.505, .47, v)) # turned over once at the top
+            P[j, i] = x, y, max(ground(x, y) + .009 + fold, .014)
+            if i < nx and j < ny: F.append((j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i)); U += [((WOOL[0] + WOOL[2] * p / nx) / LAYOUT, (WOOL[1] + WOOL[3] * r / ny) / LAYOUT) for p, r in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
+    w = mesh('wool', P.reshape(-1, 3), F, U, ['bag'], sharp=180); print('WOOL', P.min((0, 1)).round(3), P.max((0, 1)).round(3), flush=True)
+    # The rim is as thick as the cloth: a cord of its own wool round it.
+    loop = np.concatenate([P[::2, 0], P[-1, ::2], P[::-2, -1], P[0, ::-2]]); loop = np.array([p for i, p in enumerate(loop) if i == 0 or np.linalg.norm(p - loop[i - 1]) > .004]); rim = tube(loop, .0055, 6, 'bag', caps=False); [setattr(q, 'uv', ((WOOL[0] + .3 + .02 * (q.uv[0] % 1)) / LAYOUT, (WOOL[1] + .4 + .02 * (q.uv[1] % 1)) / LAYOUT)) for q in rim.data.uv_layers[0].data]
+    return w, rim
+
 if 'bag' in args:
     clean(); scene.frame_set(1); n = 9; seams = [i / n for i in range(1, n)]; stir = lambda x, y, k: perlin.noise(Vector((x * 2.4, y * 1.9, k)))   # nobody lays it out straight: the seams wander
     narrow = lambda x, y: (x * (1 - .26 * max(0, -y / (LONG / 2)) ** 1.6 - .06 * max(0, y / (LONG / 2) - .7)) + .020 * stir(0, y, 3.), y + .022 * math.sin(x * 4) * max(0, y) + .055 * stir(x, y, 7.) * (1 - (2 * abs(y) / LONG) ** 6))
@@ -101,7 +127,13 @@ if 'bag' in args:
     slide = tube([at - t_ * .010, at - t_ * .006, at + t_ * .004, at + t_ * .009], [.0045, .0075, .0065, .004], 8, 'bag', flat=(1, .5)); hang = tube(curve([at + t_ * .004 + np.array((0, 0, .003)), at + out_[0] * .014 + np.array((0, 0, .002)), at + out_[0] * .036 - t_ * .008 + np.array((0, 0, -.004)), at + out_[0] * .052 + t_ * .006 + np.array((0, 0, -.009))], 3), .0021, 5, 'bag')
     for o_, to in ((slide, lug), (hang, lambda q: ((1.76 + .02 * (q[0] % 1)) / LAYOUT, (1.92 + .02 * (q[1] % 1)) / LAYOUT))): [setattr(q, 'uv', to(q.uv)) for q in o_.data.uv_layers[0].data]
     band = join('band', [band, tape, slide, hang])
-    high = join('high', [copy(bag, 'h1'), copy(pillow, 'h2'), copy(flap, 'h3')]); bag = join('bag', [bag, flap]); lows = [thinned(bag, 'bag', 5600), thinned(pillow, 'p', 1000)]; low = join('low', [copy(q) for q in lows]); N = 2048; made = bake(low, high, 'bag', N, .006); [bpy.data.objects.remove(x) for x in (high, low)]
+    wool, woolrim = thrown(bag); band = join('band', [band, woolrim])
+    # What lies under it nobody sees: its triangles are the blanket's now.
+    over_all = BVHTree.FromPolygons([v.co.copy() for v in wool.data.vertices], [tuple(q.vertices) for q in wool.data.polygons]); hid = lambda q: all(over_all.ray_cast(Vector((q.x + a, q.y + b, -1)), Vector((0, 0, 1)))[0] is not None for a in (-.05, .05) for b in (-.05, .05))
+    for o_ in (bag, band):
+        b = bmesh.new(); b.from_mesh(o_.data); uv = b.loops.layers.uv.active; own = lambda f: o_ is band and WOOL[0] <= f.loops[0][uv].uv.x * LAYOUT <= WOOL[0] + WOOL[2] and WOOL[1] <= f.loops[0][uv].uv.y * LAYOUT <= WOOL[1] + WOOL[3]
+        bmesh.ops.delete(b, geom=[f for f in b.faces if not own(f) and hid(f.calc_center_median())], context='FACES'); b.to_mesh(o_.data); b.free()
+    high = join('high', [copy(bag, 'h1'), copy(pillow, 'h2'), copy(flap, 'h3'), copy(wool, 'h4')]); bag = join('bag', [bag, flap]); lows = [join('bag', [thinned(bag, 'bag', 2700), thinned(wool, 'w', 2900)]), thinned(pillow, 'p', 1000)]; low = join('low', [copy(q) for q in lows]); N = 2048; made = bake(low, high, 'bag', N, .006); [bpy.data.objects.remove(x) for x in (high, low)]
     # Colours: rust nylon with a soft sheen, darker where hands and mud reach, pale on the puffs; the pillow in undyed flannel.
     rng = np.random.default_rng(5); j, i = (np.mgrid[0:N, 0:N] + .5) / N * LAYOUT; m = lambda *r: noise(rng, (N, N), *r); on = i > 1.71; band_ = on & (j > 1.85); y = (j - .03) / LONG; mm = (LAYOUT * 1000 / N,) * 2
     c = np.where(on[..., None], linear(np.array((166, 156, 134)) / 255), linear(np.array((112, 74, 52)) / 255)) * np.ones((N, N, 1)); line = np.zeros((N, N)); 
@@ -120,15 +152,19 @@ if 'bag' in args:
     # Tape and teeth of brass, 5 mm apart, one side's between the other's.
     zu, zv = i - ZIP[0], j - ZIP[1]; zone = (zu > -.01) & (zu < .036) & (zv > -.02) & (zv < .46); spot = (np.abs(zu - .05) < .013) & (np.abs(zv - .02) < .03); row_ = np.abs(((zv + .0025 * (zu > .012)) / .005) % 1 - .5) < .30; teeth = zone & (np.abs(zu - .012) < .0042) & row_; brass = teeth | spot
     c = np.where(zone[..., None], np.array((.030, .025, .021)) * (1 + .2 * m(.8, 2))[..., None], c); c = np.where(brass[..., None], np.array((.44, .31, .14)) * (1 + .18 * m(2, 2))[..., None], c); ao = np.where(zone | spot, np.where(teeth | ~(np.abs(zu - .012) < .0046), 1, .35), ao); height = np.where(zone | spot, 1.2 * teeth, height)
-    save('bag_d.jpg', srgb(c)); save('bag_n.jpg', over(made['NORMAL'], bumps(height, mm))); k = mask(ao, np.where(brass, .5, np.clip(.29 + .04 * m(20, 20) - .15 * (on | lining), .05, .5))); k[..., 0] = brass; k[..., 2] = 1; save('bag_m.png', k)
+    # The blanket: grey fulled wool of undyed yarns, two dark bands at each end, whipped round with dark yarn, napped and pilled; no shine.
+    wu, wv = (i - WOOL[0]) / WOOL[2], (j - WOOL[1]) / WOOL[3]; woolen = (wu > -.012) & (wu < 1.012) & (wv > -.012) & (wv < 1.012); g = linear(np.array((122, 113, 98)) / 255) * (1 + .06 * m(1, 1) + .03 * m(2.5, 2.5) + .05 * m(.6, 9) + .05 * m(9, .6) + .07 * m(50, 50))[..., None]; end = np.minimum(wv, 1 - wv) * WIDTH[1] + .0012 * m(30, 30)
+    stripe = ease(.119, .121, end) * ease(.191, .189, end) + ease(.214, .216, end) * ease(.241, .239, end); g = mix(g, linear(np.array((70, 34, 30)) / 255) * (1 + .12 * m(1, 1))[..., None], np.clip(stripe, 0, 1) * .9); g = mix(g, g * np.array((.72, .66, .58)), np.clip(.15 + .25 * m(70, 70), 0, .5)); g = mix(g, g * 1.5, ease(1.9, 2.8, m(1.2, 1.2)) * .5)
+    c = np.where(woolen[..., None], g * (.55 + .45 * ao)[..., None], c); height = np.where(woolen, .22 * m(1, 1) + .16 * m(2.2, 2.2) + .3 * m(9, 9), height)
+    save('bag_d.jpg', srgb(c)); save('bag_n.jpg', over(made['NORMAL'], bumps(height, mm))); k = mask(ao, np.where(brass, .5, np.clip(.29 + .04 * m(20, 20) - .15 * (on | lining) - .24 * woolen, .05, .5))); k[..., 0] = brass; k[..., 2] = 1; save('bag_m.png', k)
     # A mat of closed foam, worn round at its corners, curling a little at the foot.
     bpy.ops.mesh.primitive_grid_add(x_subdivisions=8, y_subdivisions=24, size=2); mat = bpy.context.object; mat.data.materials.append(material('mat')); move(mat, Matrix.Diagonal((.34, 1.02, 1, 1))); b = bmesh.new(); b.from_mesh(mat.data); bmesh.ops.bevel(b, geom=[v for v in b.verts if len(v.link_faces) == 1], offset=.07, segments=6, profile=.5, affect='VERTICES'); b.to_mesh(mat.data); b.free(); apply(mat, 'SOLIDIFY', thickness=.014, offset=-1)
     apply(mat, 'BEVEL', width=.004, segments=2, limit_method='ANGLE')
-    for v in mat.data.vertices: v.co.z += .0125 + .020 * max(0, (-v.co.y - .9) / .12) ** 2 + .005 * perlin.noise(v.co * 5)
+    for v in mat.data.vertices: v.co.z += .0125 + .020 * max(0, (v.co.y - .9) / .12) ** 2 + .005 * perlin.noise(v.co * 5)
     for p in mat.data.polygons:
         for l in p.loop_indices: v = mat.data.vertices[mat.data.loops[l].vertex_index].co; mat.data.uv_layers[0].data[l].uv = (v.x + v.z, v.y + v.z)
-    mat.data.polygons.foreach_set('use_smooth', [True] * len(mat.data.polygons)); thin = lambda a, b, d, e: join('bag', [thinned(bag, 'bag', a) if a != 5600 else copy(lows[0], 'bag'), thinned(pillow, 'p', b) if b != 1000 else copy(lows[1], 'p'), thinned(band, 'b', d), thinned(mat, 'm', e)])
-    lods = [thin(5600, 1000, 1750, 450), thin(2600, 420, 500, 200), thin(480, 110, 60, 40)]; lods[2].data.set_sharp_from_angle(angle=math.radians(70)); [bpy.data.objects.remove(x) for x in (bag, pillow, band, mat, *lows)]; export('bag', lods)
+    mat.data.polygons.foreach_set('use_smooth', [True] * len(mat.data.polygons)); thin = lambda a, b, d, e: join('bag', [join('bag', [thinned(bag, 'bag', a * .45), thinned(wool, 'w', a * .55)]) if a != 5600 else copy(lows[0], 'bag'), thinned(pillow, 'p', b) if b != 1000 else copy(lows[1], 'p'), thinned(band, 'b', d), thinned(mat, 'm', e)])
+    lods = [thin(5600, 1000, 1750, 450), thin(2600, 420, 500, 200), thin(480, 110, 60, 40)]; lods[2].data.set_sharp_from_angle(angle=math.radians(70)); [bpy.data.objects.remove(x) for x in (bag, wool, pillow, band, mat, *lows)]; export('bag', lods)
 
 if 'cup' in args:
     # The flask's cup: steel outside, cream enamel within and over its rolled rim, by which one knows it for a cup from where one stands.
@@ -144,5 +180,5 @@ if 'look' in args:
         for o in set(bpy.data.objects) - was:
             o.hide_render = not o.name.endswith('LOD0')
             if o.name.endswith('LOD0'): w = o.matrix_world.copy(); o.parent = None; o.matrix_world = Matrix.Translation(at) @ Matrix.Scale(1.35 if n == 'hatchet' else 1, 4) @ w
-    dress({'pillow': ('bag', (1, 1, 1), 1), 'mat': (None, (.07, .1, .12), .3)}); shoot(folder + '/bag.jpg', (1.5, -1.6, 1.5), (0, 0, .05), 46); shoot(folder + '/bag-near.jpg', (.75, .35, .75), (.05, .72, .1), 46); shoot(folder + '/hatchet.jpg', (1.12, -.78, .4), (.62, -.5, .16), 36)
+    dress({'pillow': ('bag', (1, 1, 1), 1), 'mat': (None, (.07, .1, .12), .3)}); shoot(folder + '/bag.jpg', (1.2, -2.3, 1.3), (0, -.3, .05), 50); shoot(folder + '/bag-near.jpg', (.75, .35, .75), (.05, .72, .1), 46); shoot(folder + '/hatchet.jpg', (1.12, -.78, .4), (.62, -.5, .16), 36)
 print('GEAR DONE')

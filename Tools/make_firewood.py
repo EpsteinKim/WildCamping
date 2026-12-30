@@ -16,9 +16,11 @@ def source(asset, kind): d = f'{src}/{asset}/{kind}'; return picture(d + ('.jpg'
 def bark():
     d, n, a, r = (source('pine_bark', k)[..., :3] for k in ('Diffuse', 'nor_gl', 'AO', 'Rough')); c = linear(d); rng = np.random.default_rng(3); shape = c.shape[:2]
     # The scan was taken of an old red pine: less orange, greyer where rain runs, a little green low in the cracks.
-    g = c.mean(-1, keepdims=True); c = g + (c - g) * .55; c = mix(c, g * np.array((.96, .92, .84)) * 1.15, np.clip(.35 + .3 * noise(rng, shape, 60, 25), 0, .8)); h = source('pine_bark', 'Displacement')[..., 0]
-    low = ease(.5, .25, (h - h.min()) / np.ptp(h)); c = mix(c, np.array((.055, .06, .03)), low * np.clip(.25 + .3 * noise(rng, shape, 50, 50), 0, .5)); c *= (.55 + .45 * a)
-    save('log_d.jpg', srgb(c * 1.12)); save('log_n.jpg', n); save('log_m.png', mask(a[..., 0], np.clip((1 - r[..., 0]) * .55, .03, .3), (h - h.min()) / np.ptp(h)))   # blue: height, which Heat.hlsl may char by
+    g = c.mean(-1, keepdims=True); c = g + (c - g) * .8; c = mix(c, g * np.array((.96, .92, .84)) * 1.15, np.clip(.35 + .3 * noise(rng, shape, 60, 25), 0, .8)); h = source('pine_bark', 'Displacement')[..., 0]
+    low = ease(.5, .25, (h - h.min()) / np.ptp(h)); c = mix(c, np.array((.055, .06, .03)), low * np.clip(.25 + .3 * noise(rng, shape, 50, 50), 0, .5)); c *= .55 + .45 * a
+    # Low sun washed it out to cream: the furrows keep dirt and are nearly black, the plates are a warm grey brown, as dark as pine is.
+    q = h[..., None] if h.ndim == 2 else h; lo, hi = np.percentile(q, (4, 70)); c *= .28 + .72 * ease(lo, hi, q)
+    save('log_d.jpg', srgb(c * .92)); save('log_n.jpg', n); save('log_m.png', mask(a[..., 0], np.clip((1 - r[..., 0]) * .55, .03, .3), (h - h.min()) / np.ptp(h)))   # blue: height, which Heat.hlsl may char by
 
 def sawn():
     """Four ends of 1024: growth rings, heart, checks from drying, the marks of the saw, and the bark's own ring at the rim."""
@@ -106,6 +108,7 @@ def poles():
     save('pole_d.jpg', srgb(c * 1.05)); save('pole_n.jpg', n); save('pole_m.png', mask(a[..., 0], np.clip((1 - r[..., 0]) * .6, .04, .4)))
 
 if 'charred' in args: charred()
+if 'bark' in args: bark()
 if 'pictures' in args: bark(); charred(); sawn(); scarred(); poles(); print('WOOD PICTURES', flush=True)
 H = torn()
 
@@ -195,7 +198,7 @@ def worn(name, s, wood, moss):
     # The picture of the wood is half a metre long: two places of it, changed for each other along cracks, or its knots come round three times.
     pu, pv = a / TAU * 3, t * s.long / .5 + .3; other = ease(-.08, .08, m(230, 60) + .15 * m(3, 40)); wooden = lambda k: mix(take(P, k, pu, pv), take(P, k, pu + 1.37, pv * .93 + .47), other)
     gone = ease(-.05, .05, wood(a, t) + .22 * m(60, 45) + .05 * m(14, 11) - .5 * (h - .5))   # it breaks off plate by plate, along the cracks between them
-    c = linear(take(B, 'd', u, v)); c = mix(c, c.mean(-1, keepdims=True) * np.array((1.1, 1.0, .88)), .5); w = linear(wooden('d')); w = mix(w, w.mean(-1, keepdims=True) * np.array((1.14, 1.0, .85)), .45) * 1.25; w = mix(w, w * .62, np.clip(.2 + .25 * m(70, 120), 0, .6))
+    c = linear(take(B, 'd', u, v)); c = mix(c, c.mean(-1, keepdims=True) * np.array((1.1, 1.0, .88)), .15); w = linear(wooden('d')); w = mix(w, w.mean(-1, keepdims=True) * np.array((1.14, 1.0, .85)), .45) * .8; w = mix(w, w * .62, np.clip(.2 + .25 * m(70, 120), 0, .6))
     c = mix(c, w, gone); lip = np.clip((blur(gone, 5, 5) - gone) * 2.2, 0, 1); c = mix(c, c * .4, np.clip((gone - blur(gone, 7, 7)) * 2.4, 0, 1)); c = mix(c, np.array((.13, .07, .04)), lip * .6)
     # Moss: the shoots of the forest's picture (make_litter.py: tone, height) at .7 of their size. Where little grows only the tallest stand, first in the cracks of the bark, and round them the bark is green with a film: no edge anywhere.
     M = picture(f'{kit.out}/../Ground/moss.png'); shoots = sample(M, a * s.R / .84, t * s.long / .84); tone, tall = shoots[..., 0] * 2, shoots[..., 1]
@@ -216,8 +219,8 @@ class Worn(Stem):
 if 'models' in args:
     # The log to sit on, its middle at the origin: bark gone where people sit, moss only low on the side away from the fire: people sit here and it is dry.
     s = Worn(3, .19, 1.6, .06, .035, 2); up = lambda a: np.cos(a - math.pi / 2)
-    s.own = worn('seat', s, lambda a, t: (up(a) - .62) * 1.5 - 1.5 * np.maximum(0, np.abs(t + .03) - .3) + .75 * np.exp(-((a - 5.6) / .5) ** 2 - ((t + .32) / .09) ** 2), lambda a, t: -.42 + .62 * np.exp(-((a - 3.75) / .62) ** 2) * (.75 + .5 * np.sin(t * 7 + 1)) + .5 * np.exp(-((a - 2.9) / .35) ** 2 - ((t - .36) / .1) ** 2))
-    distances('seat', whole('seat', s, 190, 240, (0, 0), 'seat', .03, lambda a, e: .007 + .004 * np.sin(3 * a + e) * np.sin(7 * a + 2)), (9000, 2200, 260))
+    s.own = worn('seat', s, lambda a, t: (up(a) - .84) * 2.2 - 1.5 * np.maximum(0, np.abs(t + .03) - .3) + .75 * np.exp(-((a - 5.6) / .5) ** 2 - ((t + .32) / .09) ** 2), lambda a, t: -.42 + .62 * np.exp(-((a - 3.75) / .62) ** 2) * (.75 + .5 * np.sin(t * 7 + 1)) + .5 * np.exp(-((a - 2.9) / .35) ** 2 - ((t - .36) / .1) ** 2))
+    distances('seat', whole('seat', s, 190, 240, (1, 3), 'seat', .03, lambda a, e: .007 + .004 * np.sin(3 * a + e) * np.sin(7 * a + 2)), (9000, 2200, 260))
     # The block, standing on the ground, 0.38 m of it above.
     # Missed blows have broken its upper rim away in places.
     chips = ((.5, .10, .022), (1.35, .05, .012), (2.3, .16, .028), (3.6, .07, .016), (4.4, .12, .010), (5.5, .09, .024)); s = Stem(12, .195, .52, -.07, .045, 1); o = whole('block', s, 170, 110, (0, 0), wear=lambda a, e: e * (.004 + sum(d * np.exp(-((a - at) / w) ** 4) for at, w, d in chips))); m = o.data; m.materials.append(material('block')); top = [p for p in m.polygons if p.material_index == 1 and p.center.y > 0]; uv = m.uv_layers[0].data

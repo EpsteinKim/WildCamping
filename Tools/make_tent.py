@@ -46,17 +46,17 @@ def canvas():
     for q in (-1, 1):
         for e in (-1, 1): pull += fan(0, q * (HALF - .01), -q * math.pi / 2, .62, .017, 80 + q) * ((x * e) > 0)
     slack = 1.7 * m(130, 26) * ease(.1, .5, down) * ease(1.05, .7, down) + 1.1 * m(60, 60)   # and between them it hangs in long shallow waves from the ridge down
-    height = h + pull + slack + .8 * fold - .8 * crumple + pucker + .1 * m(1, 1)
+    height = h + 1.5 * pull + slack + .8 * fold - .8 * crumple + pucker + .1 * m(1, 1)
     # Olive drab, bleached along the ridge and on the sunny side, dark and stained at the foot.
-    base = linear(np.array((96, 95, 76)) / 255); pale = linear(np.array((140, 136, 114)) / 255); sun = np.clip(.62 - .55 * down + .18 * (x > 0) + .12 * m(150, 150) + .05 * m(30, 30), 0, 1); c = mix(np.broadcast_to(base, (N, N, 3)), pale, sun)
+    base = linear(np.array((86, 81, 63)) / 255); pale = linear(np.array((121, 114, 92)) / 255); sun = np.clip(.62 - .55 * down + .18 * (x > 0) + .12 * m(150, 150) + .05 * m(30, 30), 0, 1); c = mix(np.broadcast_to(base, (N, N, 3)), pale, sun)
     c = c * (1 + .03 * m(.6, 24) + .03 * m(24, .6) + .055 * m(.7, .7) + .02 * m(2, 2))[..., None]; c = mix(c, pale * 1.12, np.clip(np.abs(fold) * .16, 0, .4))   # yarns lighter and darker than their neighbours: salt and pepper three steps off
     # Rain runs down it and leaves tide marks; mud splashes up from the ground; mildew where it stayed damp.
-    runs = noise(rng, (N, N), 5, 170); c = mix(c, c * .72, np.clip(runs * .28 - .1, 0, .5) * ease(.1, .6, down)); tide = m(75, 75) + .12 * m(9, 9); c = mix(c, c * np.array((.72, .64, .5)), (np.exp(-((tide - .9) / .16) ** 2) * .08 * np.clip(.5 + .5 * m(30, 30), 0, 1) + ease(.9, 1.3, tide) * .12))
+    runs = noise(rng, (N, N), 5, 170); c = mix(c, c * .8, np.clip(runs * .28 - .3, 0, .5) * ease(.3, .8, down)); tide = m(75, 75) + .12 * m(9, 9); c = mix(c, c * np.array((.72, .64, .5)), (np.exp(-((tide - .9) / .16) ** 2) * .08 * np.clip(.5 + .5 * m(30, 30), 0, 1) + ease(.9, 1.3, tide) * .12))
     low = ease(.80, 1.02, down + .035 * m(26, 26) + .02 * m(7, 7)); mud = linear(np.array((92, 78, 58)) / 255); c = mix(c, mud, low * .62); spots = ease(2.1, 3.0, m(1.1, 1.1) + .5 * m(12, 12) + 1.2 * ease(.72, 1, down)); c = mix(c, mud * .8, spots * .5 * ease(.62, .8, down)); mould = ease(2.1, 2.7, m(1.5, 1.5)) * ease(.4, 1.4, m(60, 60) + .5 * down); c = mix(c, np.array((.02, .022, .016)), mould * .55)
     c = mix(c, c * .62, np.clip(near * .32 * (1 - thick * .5), 0, 1)); c = mix(c, linear(np.array((168, 156, 122)) / 255), stitch * .35); c = mix(c, np.array((.16, .055, .018)), (rust * .5 * (1 - ring) * np.clip(.7 + .4 * m(6, 6), 0, 1)))
     brass = np.array((.42, .27, .10)) * (1 + .25 * m(3, 3))[..., None]; c = mix(c, brass, ring); c = mix(c, np.array((.004, .004, .003)), hole)
     save('tarp_d.jpg', srgb(c)); save('tarp_n.jpg', bumps(height, MM)); k = mask(np.clip(1 - .35 * near * (1 - thick) - .5 * hole, 0, 1), np.clip(.16 - .05 * low + .02 * m(20, 20), .05, .3) * (1 - ring) + .5 * ring); k[..., 0] = ring * .9 * (1 - hole); k[..., 2] = 1 - ring; save('tarp_m.png', k)
-    save('tarp_t.png', np.clip(.35 + .5 * thick + .25 * low + ring, 0, 1)[::2, ::2])   # how much light the cloth keeps back
+    save('tarp_t.png', np.clip(.5 + .5 * thick + .25 * low + ring, 0, 1)[::2, ::2])   # how much light the cloth keeps back
 def weave():
     """Plain canvas seen close, 64 threads to the picture (48 mm), in the way HDRP wants a detail map: R grey, G normal up, B smoothness, A normal across."""
     N = 1024; n = 32; rng = np.random.default_rng(3); j, i = (np.mgrid[0:N, 0:N] + .5) / N; u, v = i * n * 2, j * n * 2; tu, tv = 1 + .16 * np.interp(np.floor(u), np.arange(64), rng.standard_normal(64)), 1 + .16 * np.interp(np.floor(v), np.arange(64), rng.standard_normal(64)); over_ = (np.floor(u) + np.floor(v)) % 2
@@ -84,7 +84,7 @@ def hung():
     pins = [j * (NX + 1) + NX // 2 for j in range(NY + 1)] + [j * (NX + 1) + i for i in (0, 1, NX - 1, NX) for q in (0, NY // 3, 2 * NY // 3, NY) for j in (max(0, q - 1), q, min(NY, q + 1))]
     g = o.vertex_groups.new(name='pin'); g.add(pins, 1, 'REPLACE'); bpy.ops.mesh.primitive_plane_add(size=8); floor = bpy.context.object; floor.modifiers.new('c', 'COLLISION'); floor.collision.thickness_outer = .004
     # The cloth is cut a little larger than the rope and the stakes hold it: it falls in soft folds and sags between the stakes.
-    m = o.modifiers.new('cloth', 'CLOTH'); s = m.settings; s.quality = 10; s.mass = .25; s.tension_stiffness = s.compression_stiffness = 45; s.shear_stiffness = 18; s.bending_stiffness = .5; s.vertex_group_mass = 'pin'; s.air_damping = 3; s.shrink_min = -.017; m.collision_settings.distance_min = .004; m.point_cache.frame_end = 120
+    m = o.modifiers.new('cloth', 'CLOTH'); s = m.settings; s.quality = 10; s.mass = .6; s.tension_stiffness = s.compression_stiffness = 45; s.shear_stiffness = 18; s.bending_stiffness = .5; s.vertex_group_mass = 'pin'; s.air_damping = 3; s.shrink_min = -.032; m.collision_settings.distance_min = .004; m.point_cache.frame_end = 120
     for i in range(1, 121): scene.frame_set(i)
     e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); b = bpy.data.meshes.new_from_object(e); w = bpy.data.objects.new('cloth', b); scene.collection.objects.link(w); bpy.data.objects.remove(o); bpy.data.objects.remove(floor); scene.frame_set(1); b.polygons.foreach_set('use_smooth', [True] * len(b.polygons)); return w
 

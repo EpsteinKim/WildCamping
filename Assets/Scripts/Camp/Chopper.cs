@@ -37,6 +37,7 @@ public class Chopper : Chore
 
     bool Cutting => act is Act.Ready or Act.Strike or Act.Bite;
     public override bool Busy => Cutting || act == Act.Stack;
+    public override string Down => act == Act.Ready ? "E로" : null;
     public override bool Wants(CampSpot spot) => Busy;
 
     public override void Begin(Camper owner)

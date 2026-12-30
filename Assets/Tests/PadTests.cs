@@ -56,6 +56,19 @@ public class PadTests
         Assert.That(PadMap.Words("물이 20°C, 1.5kg, RT", PadFamily.Xbox), Is.EqualTo("물이 20°C, 1.5kg, RT"), "only keys change");
     }
 
+    /// With the hands full: the key that really frees them, on each pad its button, and at the bell before all else.
+    [Test]
+    public void WhatFreesTheHandsIsNamedByItsOwnKey()
+    {
+        Assert.That(Crafts.First("E로"), Is.EqualTo("먼저 손에 든 것을 E로 내려놓으세요"));
+        Assert.That(Crafts.First("Tab으로"), Is.EqualTo("먼저 손에 든 것을 Tab으로 내려놓으세요"));
+        Assert.That(Crafts.First(null), Does.Not.Match("[A-Z]"), "no key where none helps");
+        Assert.That(Crafts.Bells("왼쪽", "Tab으로"), Does.StartWith("Tab으로 내려놓고 왼쪽의 낚싯대로"));
+        Assert.That(Crafts.Bells("뒤", null), Does.StartWith("뒤에서 방울이"));
+        Assert.That(PadMap.Words(Crafts.First("Tab으로"), PadFamily.Xbox), Is.EqualTo("먼저 손에 든 것을 Y로 내려놓으세요"));
+        Assert.That(PadMap.Words(Crafts.Bells("앞", "Tab으로"), PadFamily.PlayStation), Is.EqualTo("△로 내려놓고 앞의 낚싯대로! 방울이 세게 울리면 R2로 챕니다"));
+    }
+
     /// Every sentence of the game's own code, as each pad shows it: no key or mouse button is left, and no particle hangs on a name that says how it is pressed (R스틱 누르기, 꾹).
     [Test]
     public void NoSentenceKeepsAKeyOnAPad([Values] PadFamily pad)

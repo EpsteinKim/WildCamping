@@ -104,6 +104,37 @@ public class GearTests
         Assert.That(work.Step, Is.EqualTo(Carving.Step.Done));
     }
 
+    /// Left alone, whatever happens meanwhile, it waits; until the hooks are on it all goes back into the pouch, and says so.
+    [Test]
+    public void WhittlingBrokenOffGivesBackWhatItTook()
+    {
+        foreach (int until in new[] { 0, 1, 2, 3, 4, 5, 6 })
+        {
+            var work = new Carving.Work(0);
+            work.Next(); // stout or slim: carves
+            for (int i = 0; (int)work.Step < until && i < 1000; i++) { if (work.Step == Carving.Step.Weight && !work.Cut.HasFlag(Carving.Cut.Weighted)) work.Turn(); work.Next(); work.Tick(0.1f); }
+            if (until > 0) Assert.That((int)work.Step, Is.EqualTo(until));
+            Assert.That(work.Made, Is.False);
+            Assert.That(work.Says, Does.Contain("Tab  그만두기"));
+            var step = work.Step; work.Turn(); if (!work.Choosing) work.Next();
+            Assert.That(work.Step, Is.EqualTo(step), "a stray key does not hurry the hands");
+            Assert.That(PadMap.Words(work.Says, PadFamily.Xbox), Does.Not.Match("Tab|휠|E  "), "every key has its pad button");
+            if (work.Choosing) { work.Tick(3600); Assert.That(work.Step, Is.EqualTo(step), "it waits for one who walked off"); }
+        }
+        var done = new Carving.Work(0);
+        for (int i = 0; i < 1000 && !done.Made; i++) { done.Next(); done.Tick(0.1f); }
+        Assert.That(done.Says, Does.Not.Contain("Tab"), "a lure cannot be put back as twigs");
+        Assert.That((Carving.Enough(0), Carving.Enough(1), Carving.Enough(2)), Is.EqualTo((false, false, true)), "the last spare stays");
+    }
+
+    [Test]
+    public void TheTailIsNeverLargerThanTheLure()
+    {
+        Assert.That(Carving.Tail(false, 0.038f, 0.077f), Is.EqualTo((0.0112f, 0.042f)));
+        Assert.That(Carving.Tail(true, 0.038f, 0.077f), Is.EqualTo((0.0176f, 0.037f)));
+        Assert.That(Carving.Tail(true, 0.009f, 0.02f), Is.EqualTo((0.009f, 0.02f)), "near it is as tied");
+    }
+
     [Test]
     public void TheNotebookKeepsWhatACarvedLureCaught()
     {

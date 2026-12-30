@@ -15,6 +15,7 @@ public class IslandNote : Chore
     bool up;
 
     public override bool Busy => up || lift > 0;
+    public override string Down => up ? "E로" : null;
 
     public override void Begin(Camper owner)
     {

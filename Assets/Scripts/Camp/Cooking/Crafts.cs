@@ -67,4 +67,11 @@ public static class Crafts
     }
 
     static string Called(Food food) => food switch { Food.Scrap => "생선 조각을", Food.Feather => "새 깃털을", Food.Hair => "사슴 털을", _ => "마른 잔가지를" };
+
+    /// Why something cannot be taken up yet, and which key helps.
+    public static string First(string down) => down == null ? "먼저 하던 일을 마치세요" : $"먼저 손에 든 것을 {down} 내려놓으세요";
+
+    /// The bell of the rod on its rest: first what frees the hands, for the take lasts a second or two.
+    public static string Bells(string side, string down) => down == null ? side + "에서 방울이 톡톡 울린다. 낚싯대로 돌아가, 세게 울리면 왼쪽 버튼으로 챕니다"
+        : $"{down} 내려놓고 {side}의 낚싯대로! 방울이 세게 울리면 왼쪽 버튼으로 챕니다";
 }

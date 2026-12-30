@@ -90,7 +90,7 @@ public partial class Angler
             if (from < 1.5f && !Elsewhere) Hint.Offer("왼쪽 버튼  들어 채기        F  그냥 들기");
             // Read as well as heard, and from which side, already while it only mouths the bait, for the take itself lasts a second or two: once a bite, over whatever the hands are at (Camper offers its own words after this).
             bool rings = Sim.Fish is FishState.Nibbling or FishState.Taking;
-            if (rings && !rang && (Far || Elsewhere || from > 1.5f)) Hint.Say(Quarters[Mathf.RoundToInt(Vector3.SignedAngle(Flat(transform.forward), Flat(layButt - transform.position), Vector3.up) / 90) & 3] + "에서 방울이 톡톡 울린다. 낚싯대로 돌아가, 세게 울리면 왼쪽 버튼으로 챕니다");
+            if (rings && !rang && (Far || Elsewhere || from > 1.5f)) Hint.Say(Crafts.Bells(Quarters[Mathf.RoundToInt(Vector3.SignedAngle(Flat(transform.forward), Flat(layButt - transform.position), Vector3.up) / 90) & 3], TryGetComponent<Camper>(out var camper) ? camper.Down : null));
             rang = rings;
             bool back = wander > 1.6f && from < 0.8f && !Elsewhere;
             if (pressed || Reel || back || Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
@@ -1880,8 +1880,13 @@ public partial class Angler
     {
         if (hairs == null) return;
         bool feather = Carved >= 0 && carved && !Carving.All[Carved].Has(Carving.Cut.Hair);
-        // The feathers grow as many pixels as the hair does: under them the black and white fan of hair was all one saw.
-        if (feather) (carvedSlim.gameObject.activeSelf ? slimVanes : stoutVanes).localScale = new Vector3(Mathf.Max(1, HairWide * wide / 0.0106f), Mathf.Max(1, HairWide * wide / 0.0106f), Mathf.Max(1, HairLong * tall / 0.034f));
+        if (Carved >= 0 && carved)
+        {
+            // At four metres the twelve by twenty-four pixels were a fan larger than the lure: what one whittled is known by its body.
+            var tail = Carving.Tail(Stout, HairWide * wide, HairLong * tall);
+            (wide, tall) = (tail.wide / HairWide, tail.tall / HairLong);
+            if (feather) (Stout ? stoutVanes : slimVanes).localScale = new Vector3(Mathf.Max(1, tail.wide / 0.0106f), Mathf.Max(1, tail.wide / 0.0106f), Mathf.Max(1, tail.tall / 0.034f));
+        }
         for (int i = 0; i < hairs.Length; i++)
         {
             if (i == 2 && hairs[i].gameObject.activeSelf == feather) hairs[i].gameObject.SetActive(!feather);

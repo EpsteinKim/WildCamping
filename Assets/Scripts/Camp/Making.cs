@@ -25,6 +25,7 @@ public class Making : Chore
     public event System.Action Ended;
 
     public override bool Busy => t >= 0;
+    public override string Down => "Tab으로";
     public override bool Fine => t >= 0;
     /// Out of the pouch until it is done; a save writes them back into it.
     public Food[] Holds => Busy && !done ? step.needs : new Food[0];

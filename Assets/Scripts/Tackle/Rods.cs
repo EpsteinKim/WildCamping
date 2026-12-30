@@ -81,7 +81,7 @@ public class Rods : Chore
         int had = (int)angler.Way;
         // Before any rod was taken from the rest there is nothing on the back: say where the others are, not nothing.
         if (spare < 0) { Hint.Say("등에 멘 낚싯대가 없습니다. 다른 낚싯대는 야영지의 낚싯대 받침에 있습니다"); return; }
-        if (!camper.HandsFree) { Hint.Say("먼저 손에 든 것을 E로 내려놓으세요"); return; }
+        if (!camper.HandsFree) { Hint.Say(Crafts.First(camper.Down)); return; }
         if (!angler.Idle) { Hint.Say("먼저 오른쪽 버튼으로 줄을 감아 들이세요"); return; }
         angler.Change((Tackle)spare, swapped: () => { spare = had; Hint.Done("rods"); });
     }

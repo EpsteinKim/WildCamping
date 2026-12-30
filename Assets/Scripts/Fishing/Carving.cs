@@ -61,6 +61,12 @@ public static class Carving
         return made;
     }
 
+    /// How large its tail may be drawn far off, m: no wider than the body is high and six tenths of its length.
+    public static (float wide, float tall) Tail(bool stout, float wide, float tall) => stout ? (Math.Min(wide, 0.0176f), Math.Min(tall, 0.037f)) : (Math.Min(wide, 0.0112f), Math.Min(tall, 0.042f));
+
+    /// Its hooks come from a spare lure, never from the last.
+    public static bool Enough(int spares) => spares > 1;
+
     // ---- the work: a choice, then the hands do it, then the next
 
     public enum Step { Shape, Carve, Weight, Load, Colour, Paint, Dress, Seen, Done }

@@ -46,12 +46,12 @@ public class Pouch : Chore
 
     /// All that a lure of one's own takes (Whittling): the wood, a tail, and an old lure for its hooks.
     bool WoodAndTail => whittling && angler.carvedModels && Has(Food.Twigs) && (Has(Food.Feather) || Has(Food.Hair));
-    /// Its hooks come from a spare lure, never from the last.
-    public bool CanWhittle => WoodAndTail && angler.Spares > 1;
+    public bool CanWhittle => WoodAndTail && Carving.Enough(angler.Spares);
     /// Near the fire the twigs are for the knife, but one that is out or dying gets them when it is looked at.
     bool Whittles(CampSpot spot) => CanWhittle && tying && tying.Here && !(Is(spot, CampSpot.Kind.Fire) && camper.fire.Sim.Flame < 0.3f);
 
     public override bool Busy => open || closing > 0 || handing.Busy;
+    public override string Down => open ? "Tab으로" : null;
     public bool Full => things.Count >= Gear.Room;
     public bool Has(Food food) => things.Contains(food);
     public int Count(Food food) => things.FindAll(f => f == food).Count;

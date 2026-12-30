@@ -33,6 +33,7 @@ public class Kettle : Chore
 
     readonly Handing handing = new();
     public override bool Busy => act != Act.None || handing.Busy;
+    public override string Down => act == Act.Carry ? "E로" : null;
     public override bool Wants(CampSpot spot) => Busy || Is(spot, CampSpot.Kind.Pot) && pot.Sim.water > 0.05f;
 
     public override void Begin(Camper owner)

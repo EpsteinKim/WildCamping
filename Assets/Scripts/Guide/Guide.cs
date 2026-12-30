@@ -43,6 +43,7 @@ public partial class Guide : MonoBehaviour
     Lantern lantern;
     Pouch pouch;
     Rods rods;
+    Rests rests;
     CampSpot[] things = Array.Empty<CampSpot>();
     Vector3 camp;
     Vector3? bank, goalAt;
@@ -110,7 +111,7 @@ public partial class Guide : MonoBehaviour
         Glow.Ground = ground;
         cam = GetComponentInChildren<Camera>();
         eye = cam.transform;
-        (lantern, climber, rods, pouch) = (GetComponent<Lantern>(), GetComponent<Climber>(), GetComponent<Rods>(), GetComponent<Pouch>());
+        (lantern, climber, rods, pouch, rests) = (GetComponent<Lantern>(), GetComponent<Climber>(), GetComponent<Rods>(), GetComponent<Pouch>(), GetComponent<Rests>());
         (walker, angler, camper, forage, journal, notebook) = (GetComponent<Walker>(), GetComponent<Angler>(), GetComponent<Camper>(), GetComponent<Forage>(), GetComponent<Journal>(), GetComponent<Notebook>());
         things = FindObjectsByType<CampSpot>(FindObjectsInactive.Include);
         camp = FindAnyObjectByType<Places>().spots.First(s => s.place == Place.Camp).at;
@@ -158,13 +159,33 @@ public partial class Guide : MonoBehaviour
     void Listen(string words)
     {
         if (Goals.Named(words) is { } name) Hear(name);
+        if (words.Contains("큰 돌 바로 아래") || words.Contains("바위 바로 아래")) slackAge = 0;
+        if (words.Contains("N  수첩에 드는 것")) notebook.Mention();
     }
+
+    float crafted = 99;
+    /// What one can make is told of when it would help, with the line in and the hands free, three minutes apart.
+    void Crafting(bool away)
+    {
+        if ((crafted += 0.25f) < 180 || Busy || !pouch || pouch.Open || !camper.HandsFree || Rower.Under || !Hint.Clear || walker.Gazing) return;
+        var (key, words) = Crafts.Next(new()
+        {
+            all = Angler.Catches, have = have ??= pouch.Count, told = toldOf ??= Hint.Told, late = angler.Late, floats = angler.Way == Tackle.Float,
+            fork = angler.Late > 2 && Where(Goals.Fork) != null, rests = rests ? rests.Carried : 0, ate = kept.ate, shore = !away,
+            rack = Where(Goals.Rack) != null, bag = camper.FishInBag, small = camper.FishInBag > 1 && camper.RawFish(DryFish.Most) != null, full = pouch.Full,
+        });
+        if (key == null) return;
+        crafted = 0;
+        Hint.Once(key, words);
+    }
+    Func<Food, int> have;
+    Func<string, bool> toldOf;
 
     /// Told of a place: marked for a while, and known from now on.
     public void Hear(string name)
     {
         (called, calledAge) = (name, 0);
-        if (name != Goals.Reeds && !kept.heard.Contains(name)) kept.heard.Add(name); // reeds stand everywhere: the nearest are shown for the moment only
+        if (name is not (Goals.Reeds or Goals.Fork) && !kept.heard.Contains(name)) kept.heard.Add(name); // reeds stand everywhere: the nearest are shown for the moment only
     }
 
     // --- places
@@ -224,6 +245,9 @@ public partial class Guide : MonoBehaviour
         Goals.Bank => bank,
         Goals.Lamp => lantern ? lantern.lantern.position : null,
         Goals.Bait => Lid(),
+        Goals.Fork => rests ? rests.Left(transform.position, Far) : null,
+        Goals.Rack => Thing(CampSpot.Kind.Dry)?.transform.position,
+        Goals.Pot => Thing(CampSpot.Kind.Pot)?.transform.position,
         Goals.Reeds => Reeds(),
         Goals.Ground => On(Grounds.Where(Grounds.Now)),
         Beats.Shore => bank ??= Bank(),
@@ -369,6 +393,11 @@ public partial class Guide : MonoBehaviour
         if (!walker.Gazing && Goals.Beside(now, goal.key, Level == 0) is { key: { } key } here) Hint.While(key, here.words);
         if (Goals.Hook(now) is { key: { } bare } hook && !Hint.Told(bare) && Hint.Clear && Hint.First(bare)) Hint.Explain(hook.words);
         if (Goals.Wet(now) is { key: { } falls } wet) Hint.While(falls, wet.words);
+        Crafting(now.away);
+        // Near by a place has no mark: what was just spoken of is ringed and named there.
+        if (Level > 0 && calledAge < 15 && called is Goals.Fork or Goals.Rack or Goals.Pot && Where(called) is { } said && (said - eye.position).sqrMagnitude < 12 * 12)
+            Glow.Note(called, said + Vector3.up * (called == Goals.Rack ? 1.1f : 0), called == Goals.Rack ? 0.5f : 0.25f, 0.6f, 0, Mathf.Clamp01(15 - calledAge));
+        Slack();
 
         foreach (var s in spots) spare.Push(s);
         spots.Clear();
@@ -411,7 +440,7 @@ public partial class Guide : MonoBehaviour
     Vector3 Ring => Learning ? post.Value.lands : lands;
 
     /// Things that stand in the camp have no place among the far marks: the camp has.
-    static bool InCamp(string name) => name is Goals.Fire or Goals.Pile or Goals.Block or Goals.Bed or Goals.Rest or Goals.Lamp;
+    static bool InCamp(string name) => name is Goals.Fire or Goals.Pile or Goals.Block or Goals.Bed or Goals.Rest or Goals.Lamp or Goals.Rack or Goals.Pot;
 
     // --- every frame
 

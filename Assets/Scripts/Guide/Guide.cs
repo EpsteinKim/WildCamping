@@ -51,7 +51,7 @@ public partial class Guide : MonoBehaviour
     (string whole, string brief) today;
     readonly HashSet<string> kinds = new();
     Goals.Goal goal;
-    string ticked, called, wish, wishAt;
+    string ticked, called, wish, wishAt, rig;
     bool back, wormless; // see Goals.Now
     bool sent; // the words send one to the brook, line out or not
     float tickAge = 99, calledAge = 99, calm, look, wait, search, listed, seen, played;
@@ -377,7 +377,7 @@ public partial class Guide : MonoBehaviour
             ate = kept.ate, bait = kept.bait |= thrown && !cast && (all.Count > caught || soaked > Patience) || angler.Way != Tackle.Float && cast, baited = Baited, empty = angler.Way == Tackle.Float && angler.Bait == Angler.None && (thrown || kept.bait), rain = Weather.Now.Rain > 0.1f, worm = pouch && (pouch.Has(Food.Worm) || pouch.Has(Food.Caddis) || pouch.Has(Food.Hopper) || pouch.Has(Food.Scrap)), slept = kept.slept,
             rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under && cast, aboard = Rower.Under, rowing = Rower.Under && Rower.Under.Stowed < 1, moored = Rower.Under && Rower.Under.Sim.Anchor != null, over = Rower.Under && Over(Rower.Under.Sim.At), lamp = lantern && lantern.Busy ? 1 : Lamplight.Set ? 2 : 0, night = Day.Hour is > 19.5f or < 4.5f, brook = far < 25 || post != null, riffle = far >= 25 && post == null && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6, camp = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 40 * 40, slung = rods && rods.Slung > 0, floats = rods && rods.Slung == 0,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
-            ground = Brief(Grounds.Name(Grounds.Now)), wish = wish, wishAt = wishAt, back = back, wormless = wormless,
+            ground = Brief(Grounds.Name(Grounds.Now)), wish = wish, wishAt = wishAt, rig = rig, back = back, wormless = wormless,
         };
     }
 
@@ -387,12 +387,12 @@ public partial class Guide : MonoBehaviour
         if (forage) forage.Gather(finds);
         double clock = Save.Clock();
         Wishes.Choose(Angler.Catches, clock, Rower.Under || Thing(CampSpot.Kind.Boat));
-        (wish, wishAt, back, wormless) = (null, null, false, false);
+        (wish, wishAt, rig, back, wormless) = (null, null, null, false, false);
         var today = Wishes.Of((int)(clock / 24), Angler.Catches);
-        if (Wishes.Next(today, clock) is { } w) (wish, wishAt, back, wormless) = (w.part == Diary.PartOf(clock) ? w.Now : w.Words, w.place, w.back != null && w.part == Diary.PartOf(clock), w.back?.StartsWith(Pouch.Name(Food.Worm)) == true && pouch && !pouch.Has(Food.Worm) && !Baited);
+        if (Wishes.Next(today, clock) is { } w) (wish, wishAt, rig, back, wormless) = (w.Corner(clock), w.place, w.Rig, w.back != null && w.part == Diary.PartOf(clock), w.back?.StartsWith(Pouch.Name(Food.Worm)) == true && pouch && !pouch.Has(Food.Worm) && !Baited);
         var now = Look();
         var next = Goals.Next(now);
-        if (goal.key != null && (next.key != goal.key && Goals.Done(goal.key, now) || goal.key is "wish" or "back" && next.words != goal.words && today.Exists(t => t.done && t.wish.Words.EndsWith(goal.words, StringComparison.Ordinal)))) (ticked, tickAge) = (goal.words, 0);
+        if (goal.key != null && (next.key != goal.key && Goals.Done(goal.key, now) || goal.key is "wish" or "back" && next.words != goal.words && today.Exists(t => t.done && t.wish.Corner(clock) == goal.words))) (ticked, tickAge) = (goal.words, 0);
         goal = next;
         if (goal.where == Goals.Bank && (bank == null || (search -= 0.25f) < 0)) { search = 3; if (bank is not { } b || (b - transform.position).magnitude > 60) bank = Bank(); }
         goalAt = Where(goal.where);

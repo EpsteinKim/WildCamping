@@ -172,15 +172,21 @@ public class Notebook : MonoBehaviour
 
         var ahead = Ahead(Angler.Catches, now, Hint.Told);
         if (ahead.Count < 3 && Idea(Angler.Catches, now, Hint.Told, Pools.Where(w => TryGetComponent<SketchMap>(out var map) && map.Chart.Visited(w))) is { } idea) ahead.Add(idea);
-        var old = OldTrout.Trails(Angler.Catches).ToList();
         // What one would like to do today stands above all; done, it says so.
         var wishes = Wishes.Of((int)(now / 24), Angler.Catches).Select(w => w.wish.Words + (w.done ? ". 했다." : ".")).ToList();
-        var away = Returns.Open(Angler.Catches, now).Select(a => a.Line).ToList();
-        while (70 + Section(wishes) + Section(ahead) + Section(away) + Section(old) - between > foot)
-            if (old.Count > 0) old.RemoveAt(old.Count - 1);
-            else if (away.Count > 1) away.RemoveAt(away.Count - 1);
-            else if (ahead.Count > 1) ahead.RemoveAt(ahead.Count - 1);
-            else break;
+        // The first of each, then more of them while the page holds it.
+        var signs = ahead; ahead = new();
+        List<string> away = new(), old = new(), lost = Returns.Open(Angler.Catches, now).Select(a => a.Line).ToList(), trails = OldTrout.Trails(Angler.Catches).ToList();
+        void Add(List<string> to, IEnumerable<string> some)
+        {
+            foreach (var line in some)
+            {
+                to.Add(line);
+                if (70 + Section(wishes) + Section(ahead) + Section(away) + Section(old) - between > foot) to.RemoveAt(to.Count - 1);
+            }
+        }
+        Add(ahead, signs.Take(1)); Add(away, lost.Take(1)); Add(old, trails.Take(1));
+        Add(ahead, signs.Skip(1)); Add(away, lost.Skip(1)); if (old.Count > 0) Add(old, trails.Skip(1));
         y = Write(right, 70, "오늘 해 볼 것", wishes);
         y = Write(right, y, OfTomorrow(now) ? "내일" : "오늘", ahead);
         y = Write(right, y, "다시 만날 놈", away);

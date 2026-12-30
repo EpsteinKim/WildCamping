@@ -17,7 +17,7 @@ public static class Diary
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() => Seen = new();
-    public static void Restore(List<Sighting> list) => Seen = list ?? new();
+    public static void Restore(List<Sighting> list) => (Seen = list ?? new()).RemoveAll(s => s.what == null);
 
     /// Asked every frame while a sight lasts: once a day is written down.
     public static void Saw(string what, double clock)
@@ -288,6 +288,27 @@ public static class Diary
         _ => null,
     };
 
+    /// What one's own catches say of a kind at a place, the most caught first: that a part of the day gave bigger ones there, or else the biggest so far. Of four or more over two days, and only
+    /// where bigger ones than the best can still come at that hour (Beats.Largest): chance is not written down as a rule. `part` is when to go again.
+    public static List<(string reach, string kind, string part, string text)> Best(List<Catch> all)
+    {
+        var best = new List<(string, string, string, string)>();
+        static string Heavy(float kg) => kg < 0.3f ? $"{kg * 1000:0}g" : $"{kg:0.0}kg";
+        foreach (var g in all.Where(c => Species.Of(c.kind) is { single: false, spared: false }).GroupBy(c => (reach: Beats.Of(c), c.kind)).Where(g => g.Key.reach != null && g.Count() >= 4 && g.Select(c => Day(c.hours)).Distinct().Count() >= 2).OrderByDescending(g => g.Count()))
+        {
+            var top = g.OrderByDescending(c => c.kg).First();
+            float Largest(Catch c) => Beats.Largest(Species.Of(c.kind), g.Key.reach, (float)(c.hours % 24));
+            if (top.kg < 0.2f || Largest(top) < top.kg * 1.15f) continue;
+            string part = PartOf(top.hours), at = Wishes.At(g.Key.reach);
+            var (then, else_) = (g.Where(c => PartOf(c.hours) == part).ToList(), g.Where(c => PartOf(c.hours) != part).ToList());
+            bool bigger = then.Count >= 2 && else_.Count >= 2 && then.Average(c => c.kg) > 1.25f * else_.Average(c => c.kg) && else_.TrueForAll(c => Largest(c) < Largest(top));
+            best.Add((g.Key.reach, g.Key.kind, part == "한밤" ? "밤" : part, bigger
+                ? $"{at} 낚은 {g.Key.kind}는 {part}에 온 것이 더 컸다. {Heavy(top.kg)}까지 보았으니 그때 다시 가 볼 것."
+                : $"{at} 낚은 {g.Key.kind} {Many(g.Count())} 가운데 {Day(top.hours) + 1}일째 {part}의 {Heavy(top.kg)}짜리가 가장 컸다. 같은 때 더 큰 놈을 노려 볼 것."));
+        }
+        return best;
+    }
+
     /// One thing still open, for an evening that has no sign to tell: another each day, from this angler's own days. `been` are the waters on their map.
     /// What was written is remembered, so the one longest unwritten comes next; null while there is nothing to go by, or only what was written in the last three days.
     public static string Idea(List<Catch> all, double clock, Predicate<string> told, IEnumerable<string> been)
@@ -295,6 +316,7 @@ public static class Diary
         if (all.Count == 0) return null;
         int day = Day(clock) + (OfTomorrow(clock) ? 1 : 0);
         var ideas = new List<(string key, string text)>();
+        foreach (var (reach, kind, _, text) in Best(all).Take(2)) ideas.Add(($"best {kind}|{reach}", text));
         // What showed itself and was never met.
         foreach (var s in Seen.Where(s => s.what.StartsWith("glimpse ")).GroupBy(s => s.what).Select(g => g.Last()))
             if (Riddle(s.what[8..]) is { } riddle && !all.Exists(c => c.kind == s.what[8..])) ideas.Add((s.what, $"{riddle}, 무엇이었을까. {PartOf(s.hours)}에 보았으니 그때 다시 가 볼 것."));

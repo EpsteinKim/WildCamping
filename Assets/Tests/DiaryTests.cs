@@ -301,7 +301,7 @@ public class DiaryTests
         Assert.That(Wishes.Choose(met, 4 * 24 + 6), Is.True);
         var today = Wishes.Of(4, met);
         Assert.That(today[0].wish.Words, Is.EqualTo("저녁에 잠긴 나무에서 지렁이 찌로 놓친 잉어 다시"));
-        Assert.That(today[0].wish.Now, Is.EqualTo("잠긴 나무에서 지렁이 찌로 놓친 잉어 다시"));
+        Assert.That((today[0].wish.Corner(4 * 24 + 18), today[0].wish.Corner(4 * 24 + 9), today[0].wish.Rig, today[1].wish.Rig), Is.EqualTo(("잠긴 나무에서 놓친 잉어 다시", "저녁에 잠긴 나무에서 놓친 잉어 다시", "지렁이 찌로", "")));
         Assert.That(today.Count, Is.InRange(2, 3));
         Assert.That(Wishes.Next(today, 4 * 24 + 9)?.Words, Is.Not.EqualTo(today[0].wish.Words), "not while its hour is far");
         Assert.That(Wishes.Next(today, 4 * 24 + 18)?.Words, Is.EqualTo(today[0].wish.Words));
@@ -321,6 +321,37 @@ public class DiaryTests
             foreach (var (w, _) in Wishes.Of(d, met)) if (w.back != null) { Assert.That(Spate.At(d * 24 + 22.5), Is.GreaterThan(0.25f), "only when the brook is up"); Assert.That(w.Words, Does.Not.Contain(Species.Eel)); }
         }
         Assert.That(Returns.Open(met, night + 241), Is.Empty);
+    }
+
+    /// Lines no version wrote, or of a place or a kind that is gone, are passed over; the good one among them stays.
+    [Test]
+    public void ABrokenLineDoesNotStopTheNotebook()
+    {
+        var hours = 3 * 24 + 18.5;
+        Diary.Restore(new[] { null, "away ", "away 잉어", "away 잉어|잠긴 나무|float|지렁이|x|1|1", "away 잉어|잠긴 나무|float|지렁이|3.4|?|1", "away 잉어|산정 호수|float||3.4|1|1", "away 용|잠긴 나무|float||3.4|1|1", "away 잉어|잠긴 나무|||3.4|9|0", "wish ", "wish 없는 곳|용|lure|밤|뭔가" }
+            .Select(w => new Diary.Sighting { what = w, hours = hours }).ToList());
+        var met = new List<Catch> { C("산천어", 0.2f, 1, 9) };
+        Assert.That(Returns.Open(met, hours + 1).Single().Line, Does.Contain("이름 모를 놈"), "a way or an end not known is told as the plainest one");
+        Diary.Days(met, hours + 1, 8); Diary.Ahead(met, hours + 1, Nothing); Diary.Learnt(met, Nothing); Wishes.Of(3, met); Returns.Met("잉어", Beats.Wood, 1, met, hours + 1);
+        Assert.That(Wishes.Choose(met, 4 * 24 + 6), Is.True);
+    }
+
+    /// One who loses nothing is led on by the own catches, and never by chance alone.
+    [Test]
+    public void OnesOwnBestLeadsOn()
+    {
+        Catch Trout(float kg, int day, double hour) => new() { kind = "무지개송어", kg = kg, hours = day * 24 + hour, reach = Beats.Shore, by = "bait:6" };
+        var all = new List<Catch> { Trout(0.5f, 1, 12), Trout(0.6f, 2, 13), Trout(1.1f, 2, 18) };
+        Assert.That(Diary.Best(all), Is.Empty, "three are too few");
+        all.Add(Trout(1.4f, 3, 18.5));
+        Assert.That(Diary.Best(all).Single().text, Is.EqualTo("호숫가에서 낚은 무지개송어는 저녁에 온 것이 더 컸다. 1.4kg까지 보았으니 그때 다시 가 볼 것."));
+        Assert.That(Diary.Idea(all, 4 * 24 + 8, Nothing, new[] { "섬" }), Is.EqualTo(Diary.Best(all).Single().text));
+        all[0] = Trout(0.5f, 1, 18);
+        Assert.That(Diary.Best(all).Single().text, Is.EqualTo("호숫가에서 낚은 무지개송어 네 마리 가운데 4일째 저녁의 1.4kg짜리가 가장 컸다. 같은 때 더 큰 놈을 노려 볼 것."));
+        all.Add(Trout(2.3f, 3, 19));
+        Assert.That(Diary.Best(all), Is.Empty, "none much bigger comes there");
+        // By day as big ones come as at noon: that the morning's were bigger is luck and not told as a rule.
+        Assert.That(Diary.Best(new() { Trout(0.4f, 1, 12), Trout(0.4f, 2, 13), Trout(0.9f, 1, 9), Trout(1, 2, 10) }).Single().text, Does.Contain("가장 컸다"));
     }
 
     [Test]

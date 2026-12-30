@@ -18,9 +18,11 @@ public static class Wishes
         internal string Key => $"{Mark}{place}|{kind}|{way}|{part}" + (back == null ? "" : "|" + back);
         internal static Wish Of(string key) { var p = (key[Mark.Length..] + "||||").Split('|'); return new(p[0], p[1], p[2], p[3], p[4]); }
 
-        public string Words => $"{(part == null ? "" : part + "에 ")}{At(place)} {back ?? $"{(way == null ? "" : Beats.With(way) + " ")}{kind ?? ""}{(kind == null ? "" : " ")}한 마리"}";
-        /// In its own hour the part of the day need not be said: the corner of the screen is narrow.
-        public string Now => part == null ? Words : Words[(part.Length + 2)..];
+        public string Words => $"{(part == null ? "" : part + "에 ")}{At(place)} {back ?? Tail}";
+        /// For the corner of the screen, which is narrow: in its own hour the part of the day need not be said, and what to go back with (Rig) stands in the line under it.
+        public string Corner(double clock) => $"{(part == null || part == Diary.PartOf(clock) ? "" : part + "에 ")}{At(place)} {(back == null ? Tail : back[Rig.Length..].TrimStart())}";
+        public string Rig => back == null || back.IndexOf("놓친", StringComparison.Ordinal) is not (> 0 and var at) ? "" : back[..at].TrimEnd();
+        string Tail => $"{(way == null ? "" : Beats.With(way) + " ")}{kind ?? ""}{(kind == null ? "" : " ")}한 마리";
         public bool Fits(Catch c) { var (p, k, w, h) = (place, kind, way, part); return Beats.Of(c) == p && back != null ? c.kind == k : Beats.Of(c) == p && (h == null || Diary.PartOf(c.hours) == h) && (k == null || c.kind == k) && (w == null || Beats.Way(c.by) == w); }
     }
 
@@ -109,6 +111,8 @@ public static class Wishes
         if (chosen.Count < 3 && (today.Count > 0 || dice.Next(3) > 0))
         {
             today.AddRange(Mixed(Beats.All.Where(b => !all.Exists(c => Beats.Of(c) == b.name)).Select(b => new Wish(b.name, null, null))));
+            // Where and when one's own best came.
+            today.AddRange(Diary.Best(all).Take(2).Select(b => new Wish(b.reach, b.kind, null, b.part)));
             // A fish one knows, where or when one has not met it.
             today.AddRange(Mixed(Beats.All.SelectMany(b => all.Select(c => c.kind).Distinct().SelectMany(k => Diary.PartNames.Where(p => p != "한밤").Select(p => new Wish(b.name, k, null, p))))).OrderBy(w => all.Exists(w.Fits)));
             First(today);

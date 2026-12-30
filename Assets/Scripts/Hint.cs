@@ -78,7 +78,10 @@ public class Hint : MonoBehaviour
     public static bool Told(string key) => told.Contains(key);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Forget() => Met = Shown = null;
+    static void Forget() { Met = Shown = null; Page = false; }
+
+    /// A sheet that is read is open and says itself what the keys do: no line lies over it, and the time of those waiting stands still.
+    public static bool Page;
 
     /// Explains something once in the life of a save, as soon as no other words are on screen. When that takes too long the moment is gone, and it is kept for the next time.
     /// One that can as well be learned later (Pace) is left for its next moment when something else has just been explained.
@@ -133,6 +136,7 @@ public class Hint : MonoBehaviour
     /// Also called by the checks, which have no frames.
     public void Tick(float dt)
     {
+        if (Page) return;
         now += dt;
         bool busy = now < busyUntil;
         noteAge += dt;
@@ -170,6 +174,7 @@ public class Hint : MonoBehaviour
     /// Between Ink.Begin and Ink.End.
     public void Draw(float wide, float high)
     {
+        if (Page) return;
         Say_(note, news);
         Say_(offer, key);
         Say_(lesson, taught);

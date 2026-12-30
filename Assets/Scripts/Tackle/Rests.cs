@@ -8,6 +8,8 @@ public class Rests : Chore
 {
     /// The peeled stick, the bark round it before it is peeled, and a strip of that in the fingers (Tools/make_rodfork.py). The stick's origin is its crotch.
     public GameObject fork, bark, strip;
+    /// Weathered wood, for the stake of the trap's cord (Trap).
+    public Material grey;
 
     const float Sinks = 0.35f, Reach = 1.8f, Seen = 8; // s to push it in; m from the feet to where the rod's butt would lie; m within which one is told to go there
     /// The rod's butt lies so far behind the crotch, and the crotch at most so high above the ground: the stick is 78 cm long.
@@ -89,8 +91,44 @@ public class Rests : Chore
         Hint.Say("받침을 뽑았다. 줄을 던져 놓고 F를 누르면 그 자리에 다시 꽂습니다");
     }
 
+    /// Set by the angler: 0 still, 1 at the first knocks, 2 while a fish has the bait. The bell swings with it.
+    public float Rings { get; set; }
+    readonly List<(Transform rest, Transform bell)> bells = new();
+    float swing, since;
+    Material brass, wood, cord;
+
+    /// On each rest of one's own a short twig bound across below the crotch, with a small brass bell under its end.
+    void Hang(float dt)
+    {
+        if (Gear.Level(Gear.Thing.Bell) == 0) return;
+        bells.RemoveAll(b => !b.bell);
+        foreach (var p in planted)
+        {
+            if (bells.Exists(b => b.rest == p)) continue;
+            var arm = new GameObject("Bell twig").transform;
+            arm.SetParent(p, false);
+            arm.localPosition = new Vector3(0, -0.1f, 0);
+            var angler = GetComponent<Angler>();
+            if (!brass) { (brass, wood, cord) = (angler.Stained(new Color(0.78f, 0.57f, 0.24f), 0.72f), angler.Stained(new Color(0.36f, 0.26f, 0.17f), 0.15f), angler.Stained(new Color(0.55f, 0.46f, 0.33f), 0.1f)); brass.SetFloat("_Metallic", 1); }
+            Angler.Small("Twig", Tube.Along(new[] { new Vector3(0.012f, -0.012f, 0), new Vector3(0.04f, 0.008f, 0.004f), new Vector3(0.085f, 0.022f, 0) }, _ => 0.0042f, 7), wood, arm);
+            Angler.Small("Cord", Tube.Along(new[] { new Vector3(0, -0.012f, 0), new Vector3(0, -0.002f, 0), new Vector3(0, 0.008f, 0) }, k => k is > 0.4f and < 0.6f ? 0.0145f : 0.0135f, 10), cord, arm);
+            var bell = new GameObject("Bell").transform;
+            bell.SetParent(arm, false);
+            bell.localPosition = new Vector3(0.082f, 0.018f, 0);
+            Angler.Small("Loop", Tube.Along(new[] { Vector3.zero, new Vector3(0, -0.012f, 0) }, _ => 0.0008f, 5), brass, bell);
+            float[] at = { 0, 0.05f, 0.25f, 0.55f, 0.8f, 1 }, wide = { 0.003f, 0.0065f, 0.0082f, 0.009f, 0.0108f, 0.0135f }; // the outline of a small cast bell, from its crown down
+            Angler.Small("Brass", Tube.Along(System.Array.ConvertAll(at, a => new Vector3(0, -0.012f - 0.022f * a, 0)), k => { int i = Mathf.Min((int)(k * 5), 4); return Mathf.Lerp(wide[i], wide[i + 1], k * 5 - i); }, 14), brass, bell);
+            Angler.Small("Clapper", Tube.Along(new[] { new Vector3(0, -0.033f, 0), new Vector3(0, -0.039f, 0) }, _ => 0.003f, 7), brass, bell);
+            bells.Add((p, bell));
+        }
+        swing = Mathf.MoveTowards(swing, Rings > 1 ? 32 : Rings > 0 ? 12 : 0, dt * 40);
+        since += dt;
+        foreach (var (rest, bell) in bells) bell.rotation = Quaternion.Euler(0, rest.eulerAngles.y, rest == Used ? swing * Mathf.Sin(since * 17) : 0); // it hangs plumb from a stick that leans
+    }
+
     public override void Tick(float dt, Press press)
     {
+        Hang(dt);
         if (Sinking is not { } p) return;
         sinks = Mathf.Min(1, sinks + dt / Sinks);
         p.position = stands + Vector3.up * (0.22f * (1 - sinks) * (1 - sinks));

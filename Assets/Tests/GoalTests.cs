@@ -13,6 +13,19 @@ public class GoalTests
     [TestCase(false, 0f, 0.04f, 0.2f, false), TestCase(false, 0f, 0.06f, 0.28f, true), TestCase(false, 0.2f, 0f, 0.3f, false), TestCase(false, 0.5f, 0f, 0.7f, true), TestCase(false, 0f, 0.04f, 1.1f, true), TestCase(true, 0f, 0f, 0f, true)]
     public void NowIsSaidOnceTheFloatHasGone(bool ledger, float raised, float sunk, float since, bool now) => Assert.That(Bout.Gone(ledger, raised, sunk, since), Is.EqualTo(now));
 
+    /// The first time with the willow trap: laid in the evening, carried on into the dusk, lifted by day; never while a line is out.
+    [Test]
+    public void TheTrapIsLaidInTheEveningAndLiftedByDay()
+    {
+        var s = new Goals.Now { fish = 1, ate = true, bait = true, trap = 1 };
+        Assert.That((Next(s), Goals.Next(s).where, Goals.Next(s).keys), Is.EqualTo(("trap", Goals.Trap, "모닥불 곁의 통발을 보고 F  들기")));
+        s.afloat = true; Assert.That(Next(s), Is.Not.EqualTo("trap"));
+        (s.afloat, s.night) = (false, true); Assert.That(Next(s), Is.EqualTo("dark"));
+        s.trap = 2; Assert.That(Next(s), Is.EqualTo("trap"), "it is in the arms");
+        s.trap = 3; Assert.That(Next(s), Is.EqualTo("dark"));
+        s.night = false; Assert.That(Goals.Next(s).words, Does.Contain("걷기"));
+    }
+
     [Test]
     public void ANewcomerIsLedFromTheFirstCastToTheFireAndTheBrook()
     {

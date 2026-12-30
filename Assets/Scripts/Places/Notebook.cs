@@ -189,6 +189,7 @@ public class Notebook : MonoBehaviour
 
         var ahead = Ahead(Angler.Catches, now, Hint.Told);
         if (Visits.Ahead(now, OfTomorrow(now)) is { } visit) ahead.Insert(0, visit); // first: fish should be ready for it
+        if (!Visits.Here(now) && Trade.Next is { } wish) ahead.Insert(System.Math.Min(1, ahead.Count), $"상인이 다음에 올 때 {wish}이면 값을 더 쳐 준다.");
         if (ahead.Count < 3 && Idea(Angler.Catches, now, Hint.Told, Pools.Where(w => TryGetComponent<SketchMap>(out var map) && map.Chart.Visited(w))) is { } idea) ahead.Add(idea);
         // What one would like to do today stands above all; done, it says so.
         var wishes = Wishes.Of((int)(now / 24), Angler.Catches).Select(w => w.wish.Words + (w.done ? ". 했다." : ".")).ToList();
@@ -232,7 +233,7 @@ public class Notebook : MonoBehaviour
 
     static readonly Gear.Thing[] InOrder = { Gear.Thing.Reel, Gear.Thing.Grip, Gear.Thing.Line, Gear.Thing.Float, Gear.Thing.Rest, Gear.Thing.Loops, Gear.Thing.Cloth, Gear.Thing.Lantern, Gear.Thing.Seat, Gear.Thing.Crook, Gear.Thing.Rack, Gear.Thing.Oar, Gear.Thing.Hull, Gear.Thing.Cradle, Gear.Thing.Bowlamp };
 
-    /// All the gear at a look, eight to a page: how far each has come, what the next step brings in figures, what it takes and what of that is in the pouch.
+    /// All the gear at a look, from the left page on to the right: how far each has come, what the next step brings in figures, what it takes and what of that is in the pouch.
     void DrawGear(UnityEngine.UIElements.VisualElement[] sheets)
     {
         var paper = GetComponent<LastPage>();
@@ -240,15 +241,26 @@ public class Notebook : MonoBehaviour
         int Have(Food f) => pouch ? pouch.Count(f) : 0;
         paper.Write(sheets[0], Side, 50, Broad, "장비", 76);
         paper.Write(sheets[1], Side, 70, Broad, Controls.Words("불가의 작업대를 보고 E로 만든다."), 42);
-        var all = InOrder.Concat(((Gear.Thing[])System.Enum.GetValues(typeof(Gear.Thing))).Except(InOrder)).Where(t => Gear.Most(t) > 0).ToArray(); // shortcut: sixteen fit; more need a second spread
+        var all = InOrder.Concat(((Gear.Thing[])System.Enum.GetValues(typeof(Gear.Thing))).Except(InOrder)).Where(t => Gear.Most(t) > 0).ToArray();
+        bool brief = all.Length > 16; // then what each takes stands only with what can be made now: the bench tells the rest
+        bool Open(Gear.Thing t) => Gear.Next(t) is { } next && next.Learnt(Angler.Catches);
+        bool Can(Gear.Thing t) => Open(t) && Gear.Missing(Gear.Next(t).Value.needs, Have).Count == 0;
+        float High(Gear.Thing t) => Open(t) && (!brief || Can(t)) ? 160 : 118;
+        float y = 160, total = all.Sum(High);
+        int side = 0;
         for (int i = 0; i < all.Length; i++)
         {
-            var (thing, page) = (all[i], sheets[Mathf.Min(1, i / 8)]);
-            float y = 160 + i % 8 * 160;
-            paper.Write(page, Side, y, 400, Gear.Name(thing), 54);
+            var thing = all[i];
+            bool can = Can(thing);
+            float high = High(thing);
+            if (side == 0 && y - 160 + high / 2 > total / 2) (side, y) = (1, 160); // as much on the one page as on the other
+            var page = sheets[side];
+            float top = y;
+            y += high;
+            paper.Write(page, Side, top, 400, Gear.Name(thing), 54);
             for (int k = 0, most = Gear.Most(thing); k < most; k++)
             {
-                var mark = LastPage.Box(page, Side + 345 + k * 40, y + 22, 26, 26);
+                var mark = LastPage.Box(page, Side + 345 + k * 40, top + 22, 26, 26);
                 (mark.style.borderLeftWidth, mark.style.borderRightWidth, mark.style.borderTopWidth, mark.style.borderBottomWidth) = (3, 3, 3, 3);
                 (mark.style.borderLeftColor, mark.style.borderRightColor, mark.style.borderTopColor, mark.style.borderBottomColor) = (Ink, Ink, Ink, Ink);
                 if (k < Gear.Level(thing)) mark.style.backgroundColor = Ink;
@@ -259,11 +271,11 @@ public class Notebook : MonoBehaviour
                 while (size > 32 && LastPage.Lines(words, size, wide).Count > 1) size -= 2;
                 foreach (var line in LastPage.Lines(words, size, wide)) { paper.Write(page, Side, down, wide, line, size); down += size + 4; }
             }
-            if (Gear.Next(thing) is not { } step) { Note(y + 68, Gear.Now(thing) is { Length: > 0 } now ? now + "." : "더 손볼 데가 없다."); continue; }
-            if (!step.Learnt(Angler.Catches)) { Note(y + 68, step.wonder != "" ? step.wonder + "." : step.does + "."); continue; }
-            if (Gear.Missing(step.needs, Have).Count == 0) paper.Write(page, Side + 505, y + 12, Broad - 505, "불가에서 지금 만들 수 있음", 42);
-            Note(y + 66, "다음: " + Gear.Gain(thing));
-            Note(y + 112, Gear.Takes(step.needs, Have));
+            if (Gear.Next(thing) is not { } step) { Note(top + 68, Gear.Now(thing) is { Length: > 0 } now ? now + "." : "더 손볼 데가 없다."); continue; }
+            if (!step.Learnt(Angler.Catches)) { Note(top + 68, step.wonder != "" ? step.wonder + "." : step.does + "."); continue; }
+            if (can) paper.Write(page, Side + 505, top + 12, Broad - 505, "작업대에서 지금", 42);
+            Note(top + 66, "다음: " + Gear.Gain(thing));
+            if (!brief || can) Note(top + 112, Gear.Takes(step.needs, Have));
         }
     }
 

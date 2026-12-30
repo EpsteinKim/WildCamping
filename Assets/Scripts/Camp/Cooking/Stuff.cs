@@ -1,0 +1,41 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+/// What is made only to make other things of it (Food.Cord and on): it lies at the bench by the fire, not in the pouch, and there is always room for it.
+public static class Stuff
+{
+    [Serializable] public class Box { public List<int> have = new(), made = new(); public bool ash; }
+    static Box box = new();
+
+    [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void Forget() => box = new();
+
+    public static bool Is(Food food) => food >= Food.Cord;
+    static int At(List<int> of, Food food) => (int)(food - Food.Cord) is var i && i < of.Count ? of[i] : 0;
+    static void Add(List<int> of, Food food, int many) { int i = food - Food.Cord; while (of.Count <= i) of.Add(0); of[i] += many; }
+
+    public static int Have(Food food) => At(box.have, food);
+    public static void Put(Food food, int many = 1) => Add(box.have, food, many);
+    public static bool Spend(Food food) { if (Have(food) == 0) return false; Add(box.have, food, -1); return true; }
+    /// How often it has been made: the hands know it better each time.
+    public static int Times(Food food) => At(box.made, food);
+    public static void Made(Food food, int many) { Put(food, many); Add(box.made, food, 1); if (food == Food.Coal) Ash = false; }
+
+    /// A fire has burnt since the ashes were last searched: once it is out there is charcoal in them.
+    public static bool Ash { get => box.ash; set => box.ash = value; }
+
+    /// `held`: what is in the hands just now goes back into the box.
+    public static Box Kept(IEnumerable<Food> held)
+    {
+        var kept = new Box { have = new(box.have), made = new(box.made), ash = box.ash };
+        foreach (var f in held.Where(Is)) Add(kept.have, f, 1);
+        return kept;
+    }
+    /// Also a save from before the box (null).
+    public static void Restore(Box kept)
+    {
+        static List<int> Sound(List<int> of) => (of ?? new()).Take(20).Select(n => Math.Clamp(n, 0, 99)).ToList();
+        box = new() { have = Sound(kept?.have), made = Sound(kept?.made), ash = kept != null && kept.ash };
+    }
+}

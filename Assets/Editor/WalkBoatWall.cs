@@ -161,7 +161,7 @@ public static partial class WalkCheck
         day.Show(21.5f); Play(0.5f); if (late) Shot("roast-night");
         Close();
     }
-    /// What else the hands do at the fire at seven in the evening: a log laid on, the roast begun (before, with it, and with the fire's evening light left on), a fish laid on the slab, the pot stirred. Tools/unity.sh WalkCheck.EveningCook "WALKED"
+    /// What else the hands do at the fire at seven in the evening: a log laid on, the roast begun (before, with it, and after), a fish laid on the slab, the pot stirred. Tools/unity.sh WalkCheck.EveningCook "WALKED"
     public static void EveningCook()
     {
         Ready(19, 0);
@@ -180,9 +180,7 @@ public static partial class WalkCheck
         camper.GiveFish(0.4f); Go(0.3f); Shot("roast-before");
         Go(Dt * 0.5f, true); Go(3); Shot("roast");
         Debug.Log($"WALK roasting {camper.Cooking != null}");
-        var until = typeof(Campfire).GetField("grillUntil", BindingFlags.NonPublic | BindingFlags.Instance);
-        var was = until.GetValue(camper.fire); until.SetValue(camper.fire, -1f); camper.fire.Tick(0.001f); Shot("roast-lit"); until.SetValue(camper.fire, was);
-        typeof(Camper).GetMethod("PutUp", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(camper, null); Go(1);
+        typeof(Camper).GetMethod("PutUp", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(camper, null); Go(3); Shot("roast-after");
         var slab = stone.slab;
         Stand(slab.position + Vector3.ProjectOnPlane(slab.position - fire, Vector3.up).normalized * 0.7f, slab.position); Go(0.3f); Go(Dt * 0.5f, true); Go(5);
         Look(stone.laid.position); Go(0.2f); Go(Dt * 0.5f, true);

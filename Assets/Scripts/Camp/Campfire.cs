@@ -169,6 +169,7 @@ public class Campfire : MonoBehaviour
 
     void Show(FireSim.Log log, Transform held)
     {
+        if (held) Bounce.Off(held); // from here on Paint gives it its block
         var body = held ? held : Instantiate(logShapes[placed % logShapes.Length]).transform;
         body.SetParent(transform, true);
         // In the fire only looks count: the fire has its own collider.

@@ -60,7 +60,7 @@ public class Making : Chore
         if (hung) lantern.Aside(true);
         var size = twig ? new Bounds(new Vector3(0, -Held, 0), new Vector3(0.022f, 0.022f, 0.022f)) : Copy(what.thing switch
         {
-            Gear.Thing.Lantern => lantern.lantern, Gear.Thing.Float => angler.FloatLook, Gear.Thing.Oar => pouch.strap, Gear.Thing.Cloth or Gear.Thing.Seat or Gear.Thing.Loops or Gear.Thing.Net => pouch.folded, Gear.Thing.Rack => pouch.strap, _ => angler.SpoolLook,
+            Gear.Thing.Lantern => lantern.lantern, Gear.Thing.Float => angler.FloatLook, Gear.Thing.Oar => pouch.strap, Gear.Thing.Cloth or Gear.Thing.Seat or Gear.Thing.Loops => pouch.folded, Gear.Thing.Rack => pouch.strap, _ => angler.SpoolLook,
         }, look);
         // The spool is turned to show its front and the line wound on it; the float is seen as it will be.
         bool spool = what.thing is Gear.Thing.Line or Gear.Thing.Reel or Gear.Thing.Grip;
@@ -218,7 +218,7 @@ public class Making : Chore
         float side = 0.35f * Mathf.Sin(n * 2.4f), reach = Mathf.Max(0.004f, wide);
         float along = Mathf.Lerp(1, -1, f < 0.6f ? down : 1 - Ease(0.6f, 1, f)) * Mathf.Max(0.008f, hung ? 0.02f : Mathf.Min(high * 0.6f, 0.035f));
         // Over the front of the glass, clear of the side tubes; or along the near side of the spool, clear of the waves of a cloth.
-        fingers.SetPositionAndRotation(middle + view * (hung ? new Vector3(0.04f + 0.02f * side, along + 0.025f, -0.06f - 0.02f * off) : new Vector3(reach + 0.008f + 0.02f * off, along, (step.thing is Gear.Thing.Cloth or Gear.Thing.Seat or Gear.Thing.Loops or Gear.Thing.Net ? -0.75f : -0.3f) * reach + side * 0.01f)), thing.rotation);
+        fingers.SetPositionAndRotation(middle + view * (hung ? new Vector3(0.04f + 0.02f * side, along + 0.025f, -0.06f - 0.02f * off) : new Vector3(reach + 0.008f + 0.02f * off, along, (step.thing is Gear.Thing.Cloth or Gear.Thing.Seat or Gear.Thing.Loops ? -0.75f : -0.3f) * reach + side * 0.01f)), thing.rotation);
         if (strip)
         {
             // Drawn down and a little away, a strip at a time, each beginning where the last one tore off.

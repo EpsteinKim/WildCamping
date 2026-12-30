@@ -221,9 +221,9 @@ public class Notebook : MonoBehaviour
         foreach (var line in LastPage.Lines(Widow(text), 56, Broad)) { paper.Write(sheets[i / 4], Side, y, Broad, line, 56); y += 60; }
     }
 
-    static readonly Gear.Thing[] InOrder = { Gear.Thing.Reel, Gear.Thing.Grip, Gear.Thing.Line, Gear.Thing.Float, Gear.Thing.Rest, Gear.Thing.Net, Gear.Thing.Loops, Gear.Thing.Cloth, Gear.Thing.Lantern, Gear.Thing.Seat, Gear.Thing.Crook, Gear.Thing.Rack, Gear.Thing.Oar };
+    static readonly Gear.Thing[] InOrder = { Gear.Thing.Reel, Gear.Thing.Grip, Gear.Thing.Line, Gear.Thing.Float, Gear.Thing.Rest, Gear.Thing.Loops, Gear.Thing.Cloth, Gear.Thing.Lantern, Gear.Thing.Seat, Gear.Thing.Crook, Gear.Thing.Rack, Gear.Thing.Oar };
 
-    /// All the gear at a look, seven to a page: how far each has come, what the next step brings in figures, what it takes and what of that is in the pouch.
+    /// All the gear at a look, eight to a page: how far each has come, what the next step brings in figures, what it takes and what of that is in the pouch.
     void DrawGear(UnityEngine.UIElements.VisualElement[] sheets)
     {
         var paper = GetComponent<LastPage>();
@@ -231,11 +231,11 @@ public class Notebook : MonoBehaviour
         int Have(Food f) => pouch ? pouch.Count(f) : 0;
         paper.Write(sheets[0], Side, 50, Broad, "장비", 76);
         paper.Write(sheets[1], Side, 70, Broad, Controls.Words("모닥불 곁에서 Tab으로 재료를 골라 F로 만든다."), 42);
-        var all = InOrder.Concat(((Gear.Thing[])System.Enum.GetValues(typeof(Gear.Thing))).Except(InOrder)).ToArray();
+        var all = InOrder.Concat(((Gear.Thing[])System.Enum.GetValues(typeof(Gear.Thing))).Except(InOrder)).Where(t => Gear.Most(t) > 0).ToArray(); // shortcut: sixteen fit; more need a second spread
         for (int i = 0; i < all.Length; i++)
         {
-            var (thing, page) = (all[i], sheets[Mathf.Min(1, i / 7)]);
-            float y = 165 + i % 7 * 178;
+            var (thing, page) = (all[i], sheets[Mathf.Min(1, i / 8)]);
+            float y = 160 + i % 8 * 160;
             paper.Write(page, Side, y, 400, Gear.Name(thing), 54);
             for (int k = 0, most = Gear.Most(thing); k < most; k++)
             {

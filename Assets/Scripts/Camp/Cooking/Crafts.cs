@@ -37,7 +37,6 @@ public static class Crafts
         (Gear.Thing.Seat, s => s.told("seat set"), "통나무 자리에 깔 털 방석을 만들 수 있습니다"),
         (Gear.Thing.Crook, s => s.told("seat set"), "자리 곁에 등불을 높이 걸면 낚싯대 끝이 보입니다"),
         (Gear.Thing.Grip, _ => true, "손잡이에 끈을 감으면 낚싯대를 빨리 다룹니다"),
-        (Gear.Thing.Net, _ => true, "뜰채를 기우면 물에 더 빨리 담급니다"),
         (Gear.Thing.Loops, _ => true, "주머니에 고리를 달면 미끼를 빨리 꿥니다"),
         (Gear.Thing.Rack, s => s.told("drying"), "가로대를 묶으면 생선을 여섯 마리 말립니다"),
     };

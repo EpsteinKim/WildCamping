@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-/// What is made for the tackle at the fire (Gear), as it is seen on it: the float rod's grip wound with cord, the long wooden handle on its reel, the mended net.
+/// What is made for the tackle at the fire (Gear), as it is seen on it: the float rod's grip wound with cord, the long wooden handle on its reel.
 public partial class Angler
 {
     const float Longer = 0.018f; // m by which the new arm of the crank is longer
@@ -33,7 +33,6 @@ public partial class Angler
         }
         if (cordFore) { cordFore.SetActive(wound > 0); cordRear.SetActive(wound > 1); }
         if (Gear.Level(Gear.Thing.Reel) > 2 && !carvedHandle) Handle(rod);
-        netWet = -1; // coloured anew when it is next in the hand
     }
 
     /// A close winding of cord round the rod from one place to another. `from` and `to` in metres along it, with the radius under the cord at both.
@@ -75,14 +74,5 @@ public partial class Angler
         var path = new List<Vector3>();
         for (int i = 0; i <= 14; i++) path.Add(Vector3.right * Mathf.Lerp(0.015f, -0.019f, i / 14f));
         Small("Whittled knob", Tube.Along(path, u => 0.006f + 0.0036f * Mathf.Sin(Mathf.PI * Mathf.Pow(u, 1.3f)), 11), Stained(new Color(0.4f, 0.3f, 0.2f), 0.35f), rod.knob);
-    }
-
-    /// The mended net: its rim wound with cord, new pale meshes knotted in.
-    void Mesh(Color cord)
-    {
-        bool mended = Gear.Level(Gear.Thing.Net) > 0;
-        netCord.SetColor("_BaseColor", mended ? cord * new Color(1.3f, 1.12f, 0.8f) : cord);
-        netRim.SetColor("_BaseColor", mended ? new Color(0.42f, 0.29f, 0.16f) : new Color(0.62f, 0.63f, 0.62f));
-        netRim.SetFloat("_Metallic", mended ? 0 : 0.9f);
     }
 }

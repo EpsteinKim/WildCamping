@@ -45,7 +45,7 @@ public class GearTests
         bag.Add(Food.Scrap);
         Assert.That(Gear.With(Food.Scrap, Have, all), Is.Null, "five kinds for the second");
         for (int i = 0; i < 9; i++) foreach (Gear.Thing t in System.Enum.GetValues(typeof(Gear.Thing))) Gear.Made(t);
-        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 3, 2, 1, 2, 1, 3, 2, 1, 2, 1, 2, 1 }));
+        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 3, 2, 1, 1, 1, 3, 2, 1, 0, 2, 2, 1 }));
         Assert.That(Gear.Room, Is.EqualTo(16));
         Gear.Restore(new List<int> { 9, 1 });
         Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }), "a save from before the later things");
@@ -81,9 +81,10 @@ public class GearTests
         {
             string gain = Gear.Gain(Gear.Thing.Reel);
             Gear.Made(Gear.Thing.Reel);
-            float line = 25, t = 0;
+            float line = Gear.Usual, t = 0;
             for (; line > 1.2f; t += 0.01f) line -= Gear.Winds(t, line) * 0.01f;
-            Assert.That(gain, Does.EndWith(t.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "초"));
+            Assert.That(gain, Is.EqualTo("빈 찌 거두기 10초에서 9초"));
+            Assert.That(t, Is.EqualTo(9).Within(0.25f), "as the reel then does");
             Assert.That(Gear.Used(Gear.Thing.Grip), Is.False);
             Assert.That((Gear.Used(Gear.Thing.Reel), Gear.Used(Gear.Thing.Reel)), Is.EqualTo((true, false)));
             Assert.That(told, Is.EqualTo(new[] { "손본 보람이 있다. " + gain }));

@@ -821,6 +821,7 @@ public partial class Angler : MonoBehaviour
         bool winds = (thrown || over != 0) && Reel && (CameDown || Sim.Fish != FishState.None);
         homing = winds && Way == Tackle.Float && Sim.Fish == FishState.None && !Sim.Stuck ? homing + dt : 0;
         if (homing == 0) proved = false; // one of the two is spoken of each time it is wound in
+        else if (homing == dt) Gear.Far(Sim.LineLength);
         else if (!proved && homing > 3 && Sim.LineLength < 2) proved = Gear.Used(Gear.Thing.Reel) || Gear.Used(Gear.Thing.Grip);
         reelPace = homing > 0 ? Home(homing, Sim.LineLength) : Winding;
         float reel = !thrown && over == 0 ? 4 : winds ? reelPace : 0;

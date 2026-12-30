@@ -418,7 +418,7 @@ public class Holding : Creature
         Shader.SetGlobalVectorArray(WayId, ways);
         Shader.SetGlobalVectorArray(SideId, sides);
         flat /= Mathf.Sqrt(1 - flat.sqrMagnitude);
-        Shader.SetGlobalVector(SunId, new Vector4(flat.x, flat.y, Mathf.Lerp(4.5f, 1.8f, strong / 0.7f))); // in the sun no brighter than the brightest pebble; at dusk and by night it is all there is to see
+        Shader.SetGlobalVector(SunId, new Vector4(flat.x, flat.y, Mathf.Lerp(4.5f, 2.6f, strong / 0.7f))); // in the sun twice the bed: at 1.8, a pebble's, the dark fish only went out for that moment (walk/492); at dusk and by night it is all there is to see
     }
 
     float looks = -1, looksLit; // since when the one under the fly has been looking at it, and how much of the sun reaches it there
@@ -585,9 +585,9 @@ public class Holding : Creature
                 if (g.habit == Habit.Current)
                 {
                     if (f.taking > 0) { f.taking -= dt; p = Wet(g, lie, lie + f.take); }
-                    else if ((f.feed -= dt * Eager(g) * (Hatching ? 1.6f : 1)) <= 0 && f.alarm < Wary.Uneasy)
+                    else if ((f.feed -= dt * (g.noon ? 1 : Eager(g) * (Hatching ? 1.6f : 1))) <= 0 && f.alarm < Wary.Uneasy)
                     {
-                        (f.feed, f.taking, f.roll) = (g.noon ? Random.Range(2f, 4f) : Random.Range(3f, 8f), 0.45f, 1); // for the eye alone
+                        (f.feed, f.taking, f.roll) = (g.noon ? Random.Range(2f, 4f) : Random.Range(3f, 8f), 0.45f, 1); // for the eye alone; not slowed by noon's small appetite: in three seconds of pictures no flank flashed, and a speck of 30 pixels is not found without (walk/491)
                         f.take = across * (Random.Range(0.35f, 0.7f) * (Random.value < 0.5f ? -1 : 1)) + Vector3.up * Random.Range(0.05f, 0.2f) + g.face * Random.Range(0.1f, 0.35f);
                         // With the sun off the water trout feed at the top, and under the glitter of quick water nothing else of them is to be seen: the ring shows where.
                         bool dusk = w.Sunward.y < 0.25f;

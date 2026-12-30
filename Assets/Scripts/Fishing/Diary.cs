@@ -266,7 +266,7 @@ public static class Diary
         If(Matched(all, Insect.Mayfly), "하루살이가 날 때는 크고 흰 파리를 물었다.");
         If(Known("spate"), "비 온 뒤 하루쯤은 개울이 불어 흐리다. 물고기는 물살이 느린 가장자리에 있다.");
         If(Known("pressure"), "한자리에서 여러 마리를 낚으면 뜸해진다. 이튿날이면 나아진다.");
-        If(told("dried"), "불가 장대에 작은 물고기를 하루 걸어 두면 마른다. 배에서도 절벽에서도 불 없이 먹는다.");
+        If(told("dried"), "불가 장대에 작은 물고기를 하루 걸어 두면 마른다. 밤 물가에서 기다리며 먹기 좋다.");
         return lines;
     }
 

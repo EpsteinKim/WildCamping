@@ -57,7 +57,8 @@ public class Campfire : MonoBehaviour
     Material burning;
     readonly Dictionary<Renderer, Vector4> painted = new();
     Light sun;
-    Cubemap spread;
+    readonly Cubemap[] spreads = new Cubemap[13]; // by `spill`: 0 by night to 1 under a light sky
+    float spill;
     Vector3 twig, touched, middle; // where the match touched it, and the flames' place when the fire is grown
     Vector2 puff, lasts;
     int placed;
@@ -101,7 +102,7 @@ public class Campfire : MonoBehaviour
         // A wide light: the logs right under it would burn out white under a small one (older scenes have 0.12).
         if (glow && glow.TryGetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalLightData>(out var wide)) (wide.shapeRadius, wide.volumetricDimmer) = (Mathf.Max(wide.shapeRadius, 0.25f), 0.15f); // the haze it lit was a ball of light beside and above the flames, as if a second lamp hung there; the air round a real fire is black
         // Little of it straight down, or logs, ash and the ring of stones burn out white, and little straight up at the pot's pole; all of it to the sides, for the tent, faces and trees.
-        if (glow) { glow.cookie = spread ? spread : spread = Lantern.Spread(0.19f, 1.6f, 0.45f); glow.transform.rotation = Quaternion.identity; }
+        if (glow) glow.transform.rotation = Quaternion.identity;
         Points(sparks);
         Shader.SetGlobalTexture(GrainId, grain);
         Shader.SetGlobalTexture(CharId, charred);
@@ -168,6 +169,7 @@ public class Campfire : MonoBehaviour
 
     void Show(FireSim.Log log, Transform held)
     {
+        if (held) Bounce.Off(held); // from here on Paint gives it its block
         var body = held ? held : Instantiate(logShapes[placed % logShapes.Length]).transform;
         body.SetParent(transform, true);
         // In the fire only looks count: the fire has its own collider.
@@ -424,8 +426,15 @@ public class Campfire : MonoBehaviour
         glow.enabled = candela > 2;
         glow.intensity = candela * Dazzle(dt);
         bool grilling = clock < grillUntil;
-        // Embers and flame; while grilling the coals give the light. Real ones have 1500 to 2000 K, but an eye by the fire takes about half of that for white: at 2200 K all stones were one orange.
-        glow.colorTemperature = Mathf.MoveTowards(glow.colorTemperature, grilling ? 1850 : Mathf.Lerp(2200, 2900, flames), 1500 * dt);
+        // Little of it goes down by night (Lantern.Share), or logs, ash and ring burn white. Under the evening's sky, for which the eye is set some thirteen times darker, that tenth was lost and they lay blue grey beside high flames:
+        // there forty times as much goes down, and out level the same. While something roasts too, or the hearth goes blue grey as one begins to cook; the raw fish over it keeps its spots and one small wet gleam.
+        float evening = Mathf.InverseLerp(8, 3.5f, Day.Raise);
+        spill = Application.isPlaying ? Mathf.MoveTowards(spill, evening, dt / 2) : evening;
+        int step = Mathf.RoundToInt(12 * spill);
+        glow.cookie = spreads[step] ? spreads[step] : spreads[step] = Lantern.Spread(0.19f * Mathf.Pow(4, step / 12f), 1.6f, 0.45f, down: Mathf.Pow(4, step / 12f));
+        // Embers and flame; while grilling by night the coals give the light. Real ones have 1500 to 2000 K, but an eye by the fire takes about half of that for white: at 2200 K all stones were one orange.
+        float flaming = Mathf.Lerp(2200, 2900, flames);
+        glow.colorTemperature = Mathf.MoveTowards(glow.colorTemperature, Mathf.Lerp(grilling ? 1850 : flaming, flaming, spill), 1500 * dt);
         Lit = candela;
         // Under a hung pot the flames' light stays under its bottom, or it would light the water inside from within (Pot sets _HungPot).
         var pot = Shader.GetGlobalVector(HungPotId);

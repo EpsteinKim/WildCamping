@@ -17,13 +17,23 @@ float3 ByTheLamp(float3 colour, float3 at)
 }
 
 // The same by the campfire, for what stands or hangs round it (`hearth`: Campfire's _Hearth): all of its light goes out level (Campfire.Begin), and by night the drying rack three metres off was as white as its fish.
-// The share is the place's, not the colour's: grey wood under 0.3, what is darker keeps as much darker.
-float ByTheFire(float3 at, float4 hearth)
+// What has the brightness `pale` is drawn under 0.3, what is darker keeps as much darker.
+float ByTheFire(float3 at, float4 hearth, float pale)
 {
     if (hearth.w <= 0) return 1;
     float3 to = at - hearth.xyz;
     float far2 = max(dot(to, to), 0.05), rise = to.y / sqrt(far2);
     float lux = hearth.w / far2 * min(1, pow((rise < 0 ? 0.19 : 0.45) / max(abs(rise), 0.01), 1.6)); // Lantern.Share
-    return 1 / (1 + max(0, 0.2 * lux * INV_PI * GetCurrentExposureMultiplier() - 0.15) / 0.3);
+    return 1 / (1 + max(0, pale * lux * INV_PI * GetCurrentExposureMultiplier() - 0.15) / 0.3);
+}
+
+// Leaves x of the skin and y of what it mirrors: with the 4 % of any rough thing left, black soot was white over the flames; with none of it, poles three metres off were black.
+void Hold(inout SurfaceData s, float2 held)
+{
+    if (min(held.x, held.y) >= 1) return;
+    s.specularColor = lerp(0.04, s.baseColor, s.metallic) * held.y;
+    s.baseColor *= (1 - s.metallic) * held.x; // Lit no longer reads the metal itself
+    s.coatMask *= held.y;
+    s.materialFeatures = (s.materialFeatures & ~(MATERIALFEATUREFLAGS_LIT_IRIDESCENCE | MATERIALFEATUREFLAGS_LIT_TRANSMISSION)) | MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR;
 }
 #endif

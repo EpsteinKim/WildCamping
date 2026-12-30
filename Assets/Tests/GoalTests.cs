@@ -111,8 +111,56 @@ public class GoalTests
         Assert.That(Next(s), Is.EqualTo("sleep"));
         Assert.That(Goals.Next(s).keys, Does.StartWith("등불을 들고"), "the way back is dark without it");
         s.slept = true;
+        Assert.That(Next(s), Is.EqualTo("late"), "worms are looked for by day");
+        s.night = false;
         Assert.That(Next(s), Is.EqualTo("bait"));
         Assert.That(Goals.Done("dark", s) && Goals.Done("sleep", s) && !Goals.Done("bait", s) && !Goals.Done(null, s));
+    }
+
+    /// Whoever sits by the lake at night with the rod on its rest is not told to walk to the brook.
+    [Test]
+    public void TheCornerGoesWithWhatOneDoes()
+    {
+        var s = new Goals.Now { fish = 2, dark = 1, ate = true, slept = true, bait = true, rod = true, night = true, lamp = 2, afloat = true, waits = true, beside = true };
+        Assert.That(Next(s), Is.EqualTo("wait"));
+        Assert.That(Goals.Next(s).words + Goals.Next(s).keys, Does.Contain("방울").And.Not.Contain("개울"));
+        s.beside = false;
+        Assert.That(Next(s), Is.EqualTo("late"));
+        s.waits = s.afloat = false;
+        Assert.That(Goals.Next(s).keys, Does.Contain("던지기"));
+        (s.lamp, s.camp) = (0, true);
+        Assert.That((Goals.Next(s).where, Goals.Next(s).keys.Contains("침낭")), Is.EqualTo((Goals.Lamp, true)));
+        (s.away, s.camp) = (true, false);
+        Assert.That(Next(s), Is.EqualTo("stream"), "on the way there already");
+        (s.away, s.night) = (false, false);
+        Assert.That(Next(s), Is.EqualTo("stream"), "by day the brook is what is new");
+        s.night = s.back = true; s.wish = "본 자리에서 꿀럭이던 놈 노리기";
+        Assert.That(Next(s), Is.EqualTo("back"));
+        (s.slept, s.dark, s.back, s.afloat) = (false, 1, false, true);
+        Assert.That(Goals.Next(s).key + Goals.Next(s).keys, Does.StartWith("sleep").And.Not.Contain("침낭"), "first the line that is out");
+    }
+
+    /// A plan names its rod in words of its own; the corner says which one that is and where it hangs.
+    [Test]
+    public void ThePlanSaysWhichRodToTake()
+    {
+        var s = new Goals.Now { cast = true, fish = 3, ate = true, bait = true, rod = true, stream = 1, boat = true, slept = true, wish = "개울 굽이에서 님프로 한 마리" };
+        Assert.That(Goals.Next(s).keys, Does.Contain("야영지 받침에서 플라이"));
+        s.way = 1;
+        Assert.That(Goals.Next(s).keys, Does.Contain("휠  님프(가라앉는"));
+        s.nymph = true;
+        Assert.That(Goals.Next(s).keys, Does.StartWith("N  오늘"));
+        (s.wish, s.floats) = ("호숫가에서 찌로 한 마리", true);
+        Assert.That(Goals.Next(s).keys, Does.StartWith("Q  찌낚싯대"));
+        s.wish = "호숫가에서 한 마리";
+        Assert.That(Goals.Next(s).keys, Does.StartWith("N  오늘"));
+    }
+
+    [Test]
+    public void OneNewThingAtATime()
+    {
+        Assert.That(Pace.May("notebook", 20, false) || Pace.May("craft Rest", 119, false) || Pace.May("lie-Rock", 300, true), Is.False);
+        Assert.That(Pace.May("notebook", 120, false) && Pace.May("fed", 0, true) && Pace.May("float", 0, false) && Pace.May("sign 메기", 0, true) && Pace.May("open dark", 0, true), Is.True, "what the moment asks for does not wait");
     }
 
     [Test]

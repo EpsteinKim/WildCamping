@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// What the knife takes off (Whittling): with each stroke a thin ribbon of pale wood that climbs over the blade from the edge and rolls up, and a dark flake of bark. They drop between the hands and lie by the fire
-/// until the next lure is whittled or one has walked off. A dozen at most, made once; a chore only so that the camp's clock moves it, it never has the hands.
+/// until more have fallen than there is room for or one has walked off. What has come down is one mesh, three curls for each that was seen to fall; all made once; a chore only so that the camp's clock moves it, it never has the hands.
 public class Shavings : Chore
 {
     const int Most = 12;
@@ -11,6 +11,13 @@ public class Shavings : Chore
     readonly Quaternion[] lies = new Quaternion[Most];
     readonly float[] floor = new float[Most];
     readonly bool[] falls = new bool[Most];
+    const int Heap = 24; // curls on the ground
+    const float Unrolls = 1.35f; // they open a little as they fall
+    readonly Vector3[] lain = new Vector3[Heap * Rows * 4];
+    readonly System.Collections.Generic.List<Vector3> rolled = new(Rows * 4);
+    Mesh heap;
+    GameObject litter;
+    int laid;
     int next, grows = -1; // the curl on the edge, or -1
     float last;
     bool cut;
@@ -68,23 +75,26 @@ public class Shavings : Chore
     {
         if (!cut) Drop(); // the knife was put down in the middle of a stroke
         cut = false;
+        if (litter && litter.activeSelf && (litter.transform.position - transform.position).sqrMagnitude > Leave * Leave) { litter.SetActive(false); System.Array.Clear(lain, 0, lain.Length); }
         for (int i = 0; i < Most; i++)
         {
             var bit = bits[i];
             if (!bit || !bit.gameObject.activeSelf || i == grows) continue;
             if (!falls[i]) { if ((bit.position - transform.position).sqrMagnitude > Leave * Leave) bit.gameObject.SetActive(false); continue; }
-            speed[i] += (Physics.gravity - speed[i] * Drag) * dt;
+            speed[i].y -= (9.81f + speed[i].y * Drag) * dt;
+            if (i % 2 == 0) bit.localScale = Vector3.one * Mathf.MoveTowards(bit.localScale.x, Unrolls, dt);
             var at = bit.position + speed[i] * dt;
             falls[i] = at.y > floor[i];
             if (!falls[i]) at.y = floor[i];
             bit.SetPositionAndRotation(at, falls[i] ? Quaternion.AngleAxis(400 * dt, lies[i] * Vector3.right) * bit.rotation : lies[i]);
+            if (!falls[i] && i % 2 == 0) Strew(i);
         }
     }
 
     void Drop()
     {
         if (grows < 0) return;
-        Let(grows, Vector3.up * 0.2f - Vector3.ProjectOnPlane(bits[grows].forward, Vector3.up).normalized * 1.1f); // away from the body, as the knife goes: straight down they lay in one heap under the edge of the stool, out of sight
+        Let(grows, Vector3.down * 0.9f - Vector3.ProjectOnPlane(bits[grows].forward, Vector3.up).normalized * 0.4f); // off the blade, down and a little outward, before the knees
         grows = -1;
     }
 
@@ -99,11 +109,39 @@ public class Shavings : Chore
     void Let(int i, Vector3 way)
     {
         falls[i] = true;
-        speed[i] = way + new Vector3(Mathf.Sin(i * 5.1f), 0, Mathf.Cos(i * 3.7f)) * (i % 2 == 0 ? 0.9f : 0.5f);
+        speed[i] = way + new Vector3(Mathf.Sin(i * 5.1f), 0, Mathf.Cos(i * 3.7f)) * 0.3f;
         var from = bits[i].position;
-        bool hit = Physics.Raycast(from + new Vector3(speed[i].x, 0, speed[i].z) / Drag, Vector3.down, out var ground, 3, ~0, QueryTriggerInteraction.Ignore);
+        // Where it comes down: it sinks at g / Drag, and drifts all the while.
+        float high = Physics.Raycast(from, Vector3.down, out var ground, 3, ~0, QueryTriggerInteraction.Ignore) ? ground.distance : 1.2f;
+        bool hit = Physics.Raycast(from + new Vector3(speed[i].x, 0, speed[i].z) * (high * Drag / 9.81f), Vector3.down, out ground, 3, ~0, QueryTriggerInteraction.Ignore);
         floor[i] = hit ? ground.point.y + 0.001f : from.y - 1.2f;
         lies[i] = Quaternion.FromToRotation(Vector3.up, hit ? ground.normal : Vector3.up) * Quaternion.Euler(0, i * 137, i % 2 == 0 ? i * 13 % 50 - 25 : i % 4 == 1 ? 180 : 0);
+    }
+
+    /// The curl that has come down goes into the heap, with two more like it: one beside it, one nearer, where the seat's front edge is.
+    void Strew(int i)
+    {
+        var at = bits[i].position;
+        var home = Vector3.ProjectOnPlane(transform.position - at, Vector3.up);
+        bits[i].gameObject.SetActive(false);
+        ribbons[i].GetVertices(rolled);
+        if ((at - litter.transform.position).sqrMagnitude > 4) { System.Array.Clear(lain, 0, lain.Length); litter.transform.position = at; } // another place: what lay at the last one is gone
+        litter.SetActive(true);
+        for (int k = 0; k < 3; k++, laid = (laid + 1) % Heap)
+        {
+            float a = laid * 2.4f, far = 0.08f + 0.05f * (laid * 7 % 5);
+            var to = at;
+            if (k == 1) to += new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * far;
+            if (k == 2) to += home - home.normalized * (0.24f + 0.03f * (laid * 5 % 6)) + Vector3.Cross(home.normalized, Vector3.up) * (0.16f * Mathf.Sin(a));
+            var up = Vector3.up;
+            if (k > 0 && Physics.Raycast(to + Vector3.up * 0.7f, Vector3.down, out var on, 2, ~0, QueryTriggerInteraction.Ignore)) (to, up) = (on.point + on.normal * 0.001f, on.normal);
+            var turn = k == 0 ? bits[i].rotation : Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, laid * 137, laid % 3 == 0 ? 80 : laid * 13 % 50 - 25);
+            to -= litter.transform.position;
+            for (int v = 0; v < rolled.Count; v++) lain[laid * Rows * 4 + v] = to + turn * rolled[v] * Unrolls;
+        }
+        heap.SetVertices(lain);
+        heap.RecalculateNormals();
+        heap.RecalculateBounds();
     }
 
     /// No two flakes alike; the ribbons differ by themselves.
@@ -118,29 +156,35 @@ public class Shavings : Chore
             var part = angler.CarvedPart(i % 2 == 0 ? "curl" : "flake", bits[i], angler.carvedSkin);
             part.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             bits[i].gameObject.SetActive(false);
-            if (i % 2 == 0) part.GetComponent<MeshFilter>().sharedMesh = ribbons[i] = Ribbon();
+            if (i % 2 == 0) part.GetComponent<MeshFilter>().sharedMesh = ribbons[i] = Ribbon(1);
             Bounce.On(bits[i]); // the same light as the wood it comes off: under the bare sky of dusk it was grey beside it
         }
+        litter = new GameObject("Shavings on the ground");
+        litter.AddComponent<MeshFilter>().sharedMesh = heap = Ribbon(Heap);
+        var drawn = litter.AddComponent<MeshRenderer>();
+        (drawn.sharedMaterial, drawn.shadowCastingMode) = (angler.carvedSkin, UnityEngine.Rendering.ShadowCastingMode.Off);
+        litter.SetActive(false);
+        Bounce.On(drawn);
     }
 
     /// Its under side, which slid over the steel, its upper side and the two rims, in the ribbon's place of the lure's picture (make_carved.py).
-    static Mesh Ribbon()
+    static Mesh Ribbon(int many)
     {
-        var uv = new Vector2[Rows * 4];
-        var faces = new int[(Rows - 1) * 24];
-        for (int k = 0; k < Rows; k++) for (int c = 0; c < 4; c++) uv[k * 4 + c] = new Vector2(0.885f + 0.075f * (c == 0 ? 0.02f : c == 1 ? 0.47f : c == 2 ? 0.53f : 0.97f), 0.51f + 0.48f * k / (Rows - 1));
-        for (int k = 0, f = 0; k < Rows - 1; k++) for (int c = 0; c < 4; c++)
+        var uv = new Vector2[many * Rows * 4];
+        var faces = new int[many * (Rows - 1) * 24];
+        for (int k = 0; k < many * Rows; k++) for (int c = 0; c < 4; c++) uv[k * 4 + c] = new Vector2(0.885f + 0.075f * (c == 0 ? 0.02f : c == 1 ? 0.47f : c == 2 ? 0.53f : 0.97f), 0.51f + 0.48f * (k % Rows) / (Rows - 1));
+        for (int k = 0, f = 0; k < many * Rows; k++) if (k % Rows < Rows - 1) for (int c = 0; c < 4; c++)
         {
             int a = k * 4 + c, b = k * 4 + (c + 1) % 4;
             foreach (int v in new[] { a, b, a + 4, b, b + 4, a + 4 }) faces[f++] = v;
         }
-        var tangents = new Vector4[Rows * 4];
+        var tangents = new Vector4[uv.Length];
         System.Array.Fill(tangents, new Vector4(1, 0, 0, 1));
         var mesh = new Mesh { name = "Ribbon of wood" };
         mesh.MarkDynamic();
-        (mesh.vertices, mesh.uv, mesh.triangles, mesh.tangents, mesh.bounds) = (new Vector3[Rows * 4], uv, faces, tangents, new Bounds(Vector3.zero, Vector3.one * 0.09f));
+        (mesh.vertices, mesh.uv, mesh.triangles, mesh.tangents, mesh.bounds) = (new Vector3[uv.Length], uv, faces, tangents, new Bounds(Vector3.zero, Vector3.one * 0.09f));
         return mesh;
     }
 
-    void OnDestroy() { foreach (var ribbon in ribbons) if (ribbon) Pot.Discard(ribbon); foreach (var bit in bits) if (bit) Pot.Discard(bit.gameObject); }
+    void OnDestroy() { foreach (var ribbon in ribbons) if (ribbon) Pot.Discard(ribbon); if (heap) { Pot.Discard(heap); Pot.Discard(litter); } foreach (var bit in bits) if (bit) Pot.Discard(bit.gameObject); }
 }

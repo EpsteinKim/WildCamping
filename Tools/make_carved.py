@@ -44,7 +44,7 @@ def fill(q, colour, m, s, more=0, high=0):
 q = part(0, .25, .5, .5); h, w = 128, 256; hold = ease(.0, .35, np.linspace(0, 1, w))[None] * ease(1, .7, np.linspace(0, 1, w))[None]
 fill(q, (.50, .33, .175), 0, .46 + .10 * hold + .02 * n_(h, w, 3, 9), .10 * grain[q] - .22 * hold * np.clip(.7 + .3 * n_(h, w, 9, 16), 0, 1) - .05 * np.clip(n_(h, w, 1, 7), 1, 3), .008 * grain[q])   # curly birch, dark where the hand has it
 q = part(.5, .25, 1, .5); lent = np.clip(n_(h, w, 1.6, 1.2) - 1.7, 0, 1); fill(q, (.150, .105, .070), 0, .22, .20 * n_(h, w, 3, 14) + .12 * n_(h, w, 1, 2) + 1.3 * lent, .05 * n_(h, w, 3, 9) + .10 * lent)   # alder bark with its pores
-q = part(0, .125, .5, .25); h = 64; y = np.linspace(0, 1, h)[:, None]; bevel = ease(.42, .38, y); hone = n_(h, w, 9, .5)
+q = part(0, .125, .5, .25); h = 64; y = np.linspace(0, 1, h)[:, None]; bevel = ease(.2, .17, y); hone = n_(h, w, 9, .5)
 rs = np.random.default_rng(31); fine = noise(rs, (h, w), 14, .5); coarse = noise(rs, (h, w), 10, 1.1); stain = np.clip(noise(rs, (h, w), 5, 9) - .5, 0, 1.2) * (1 - bevel); spine = ease(.86, .90, y)
 fill(q, (.36, .325, .28), 1 - (spine > .5) * np.ones((h, w)), np.clip(.36 + .16 * bevel + .018 * fine + .02 * np.clip(coarse, -1, 2) * (1 - bevel) - .12 * stain - .14 * spine, .12, .8), .70 * bevel + .02 * fine - .30 * stain - .50 * spine, .006 * fine * (1 - spine))   # carbon steel: the flat dull from the stone, scratched across and stained by sap, warm enough that a blue sky leaves it grey; the ground bevel brighter; the back never polished, under its dark skin
 q = part(.5, .125, .625, .25); w = 64; yy, xx = np.mgrid[0:h, 0:w]; d = np.hypot(xx - 30, yy - 33); fill(q, WOOD * 1.12, 0, .22, .10 * np.sin(d * 1.5) + .05 * n_(h, w, 1, 1), .02 * n_(h, w, 1.5, 1.5))   # end grain
@@ -145,10 +145,10 @@ f = Form(); zs = np.concatenate([[-.0530, -.0525, -.0505], np.linspace(-.045, .0
 def grip_(z, k): u = (z + .053) / .105; q = -math.pi / 2 + TAU * k / C; h, w = .0128 + .0016 * math.cos(u * TAU) - .0012 * u, .0098 + .0010 * math.cos(u * TAU * 1.0); e = min(1, .55 + 90 * min(z + .0532, .0521 - z)); s_ = lambda x: math.copysign(abs(x) ** .85, x); return (s_(math.cos(q)) * w * e, s_(math.sin(q)) * h * e - .0010 * math.sin(u * math.pi), z)
 f.loft([[grip_(z, k) for k in range(C)] for z in zs], lambda i, k: (.004 + .492 * (zs[i] + .053) / .105, .254 + .242 * k / C), lambda p: (.25 + p[0] * 4, .375 + p[1] * 4))
 rings = []
-for u in np.linspace(0, 1, 16):   # the back straight, the edge sweeping up to the point; two flat bevels
-    z = .050 + .082 * u; top = .0082 - .0045 * ease(.72, 1, u); low = -.0100 + (top + .0100) * max(0, (u - .52) / .48) ** 2.3; low = min(low, top - .0012); tall = top - low; th = .00125 * (1 - .5 * ease(.5, 1, u)); mid = low + tall * .42
+for u in np.linspace(0, 1, 16):   # the back straight, the edge sweeping up to the point; flat sides and one narrow bevel ground at the edge: with it halfway up the blade was a little dagger
+    z = .050 + .082 * u; top = .0082 - .0022 * ease(.8, 1, u); low = -.0100 + (top + .0100) * max(0, (u - .52) / .48) ** 2.3; low = min(low, top - .0012); tall = top - low; th = .00125 * (1 - .5 * ease(.5, 1, u)); mid = low + tall * .2
     rings.append([(-th, top, z), (th, top, z), (th, mid, z), (.00012, low, z), (-.00012, low, z), (-th, mid, z)])
-RU = [.93, .93, .42, .02, 0, .42]; f.loft(rings, lambda i, k: (.004 + .49 * i / 15, .129 + .117 * RU[k % 6]), lambda p: (.25 + p[0] * 5, .2 + p[1])); made.append(f.done('knife', 28))
+RU = [.93, .93, .2, .02, 0, .2]; f.loft(rings, lambda i, k: (.004 + .49 * i / 15, .129 + .117 * RU[k % 6]), lambda p: (.25 + p[0] * 5, .2 + p[1])); made.append(f.done('knife', 28))
 # A pebble as large as a pea half, and two narrow barred feathers for the tail, their butts at 0, lying back along -z.
 f = Form(); f.loft([[(math.cos(a) * .0030 * math.sin(e) * 1.0, math.sin(a) * .0022 * math.sin(e), .0038 * math.cos(e)) for a in np.arange(10) * TAU / 10] for e in np.linspace(.12, math.pi - .12, 8)], lambda i, k: (.885 + .1 * i / 8, .135 + .1 * k / 10), place(.88, .13, .11, .11, 80)); made.append(f.done('pebble'))
 f = Form()

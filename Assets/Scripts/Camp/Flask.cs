@@ -84,6 +84,7 @@ public class Flask : Chore
     public override void Tick(float dt, Press press)
     {
         t += dt;
+        if (act != Act.None) Hint.Hold();
         bool click = press.hold && !was;
         was = press.hold;
         if (act == Act.None)

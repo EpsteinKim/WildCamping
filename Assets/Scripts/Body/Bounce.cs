@@ -20,7 +20,7 @@ public class Bounce : MonoBehaviour
     const float Pace = 0.25f; // seconds between updates; the sun moves slowly
 
     static readonly List<Renderer> held = new();
-    static readonly HashSet<Renderer> cloth = new(), gear = new();
+    static readonly HashSet<Renderer> cloth = new(), gear = new(), dusky = new();
     static readonly Dictionary<Renderer, Fish> fishes = new();
     static bool fresh;
 
@@ -47,19 +47,31 @@ public class Bounce : MonoBehaviour
     Transform caught;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Forget() { held.Clear(); cloth.Clear(); gear.Clear(); fishes.Clear(); lamp = default; opened = AtHearth = 0; Arm.Open = 1; }
+    static void Forget() { held.Clear(); cloth.Clear(); gear.Clear(); dusky.Clear(); fishes.Clear(); lamp = default; opened = AtHearth = 0; Arm.Open = 1; }
 
-    /// For everything made while playing that is held before the eye.
-    public static void On(Component thing)
+    /// For everything made while playing that is held before the eye. `dusk`: only by a fire at dusk, as `hearthside` goes; else it stays under the scene's own light.
+    public static void On(Component thing, bool dusk = false)
     {
+        dusky.RemoveWhere(r => !r);
         foreach (var r in thing.GetComponentsInChildren<Renderer>(true)) if (r is MeshRenderer or SkinnedMeshRenderer)
         {
             held.Add(r);
+            if (dusk) dusky.Add(r);
             if (r.name is "sleeve" or "Shoulder" or "Yoke" or "jacket") cloth.Add(r);
             if (r.GetComponentInParent<RodModel>(true)) gear.Add(r);
             if (r.GetComponentInParent<Fish>(true) is { } fish) fishes[r] = fish;
         }
         fresh = true;
+    }
+
+    /// What is let go but stays in the world has the scene's light again, and its property block is free for its new owner.
+    public static void Off(Component thing)
+    {
+        foreach (var r in thing.GetComponentsInChildren<Renderer>(true)) if (held.Remove(r))
+        {
+            r.SetPropertyBlock(null);
+            r.lightProbeUsage = LightProbeUsage.BlendProbes;
+        }
     }
 
     void OnDisable() { foreach (var r in All()) r.lightProbeUsage = LightProbeUsage.BlendProbes; fresh = true; }
@@ -151,19 +163,19 @@ public class Bounce : MonoBehaviour
         // By a fire at dusk the raised sky, even without its violet, made plaster of the hands: beside the flames one sees that sky dimmer, and what it lights warm. Not by day, nor in deep night, when little of the sky is left.
         float hearthside = (reds + beside) * Mathf.InverseLerp(1, 8, heat) * Mathf.InverseLerp(-0.26f, -0.16f, Day.ToSun(Day.Clock).y);
         hearthsided = hearthside;
-        // Turned from the flames it stays as cool as the ash and stones there, and darker; redder light wraps round towards them. One warm light from all round was wax.
-        var skinned = Tinted(dusk, White, 0.8f * hearthside) * Mathf.Lerp(1, 0.29f, hearthside);
-        // Kept apart from the rest: `Facing` takes the red off the side turned away for what comes through the hand, and where it is thick that never came: a blue bruise along the inner wrist.
+        // One lamp for all that is held: the sky dimmer and with less of its hue, and from the fire's side a warm light. On the skin alone it was an orange hand round a grey stick.
+        lets *= 1 - 0.7f * hearthside; // what comes through made one wax of the hand's two sides, and where it is thick (`Facing`) a blue bruise
         SphericalHarmonicsL2 firelit = default;
+        var middle = Hands();
         if (hearthside > 0)
         {
-            var red = new Color(1.55f, 0.75f, 0.38f) * (dusk[1, 0] * 0.95f * hearthside); // at 1.4 the side turned away was salmon too
+            var red = new Color(1.4f, 0.82f, 0.5f) * (dusk[1, 0] * 0.7f * hearthside);
             firelit.AddAmbientLight(red * 0.05f);
-            firelit.AddDirectionalLight((fire.glow.transform.position - Hands()).normalized, red, 1);
+            firelit.AddDirectionalLight((fire.glow.transform.position - middle).normalized, red, 1);
         }
         foreach (var r in held)
         {
-            var own = (cloth.Contains(r) ? sleeve : r.name == "skin" ? skinned : dusk) + near;
+            var own = cloth.Contains(r) ? sleeve : dusk;
             // An arm's own colour is turned down and the light from all round up by as much: only what comes straight from the sun is less.
             // So with the rod in it: the cork burnt white beside a hand that did not.
             bool arm = Arms(r) || gear.Contains(r);
@@ -171,12 +183,14 @@ public class Bounce : MonoBehaviour
             if (fishes.TryGetValue(r, out var fish))
             {
                 here = fish.transform == caught ? taken : 0;
-                own = Paler(light, 1) * Mathf.Lerp(plain, share, here) + near;
+                own = Paler(light, 1) * Mathf.Lerp(plain, share, here);
                 fish.Firelit = (beside + reds) * here;
                 fish.Bears = keeps = Mathf.Lerp(1, bears / mooned, here); // it paints itself; dark as it is, it may have all of the moon
             }
-            own = (own + warm * (arm ? Mathf.Lerp(1, 0.8f, beside) * (r.name == "skin" ? half : 1) : here)) * (1 / keeps); // on hands beside the fire as much again as the flames gave made one flat orange of them
-            Give(r, r.name == "skin" ? Facing(own * (1 / Arm.Open), 0.42f * lets) + Facing(firelit * (1 / (keeps * Arm.Open)), 0.15f * lets) : own, arm ? keeps : 0, lets);
+            if (arm || (r.bounds.center - middle).sqrMagnitude < 1.5f) own = Tinted(own, White, 0.8f * hearthside * here) * Mathf.Lerp(1, 0.42f, hearthside * here) + firelit * here; // not the fish and flies far off
+            own = (own + near + warm * (arm ? Mathf.Lerp(1, 0.8f, beside) * (r.name == "skin" ? half : 1) : here)) * (1 / keeps); // on hands beside the fire as much again as the flames gave made one flat orange of them
+            if (dusky.Contains(r)) own = RenderSettings.ambientProbe * (1 - hearthside) + own * hearthside;
+            Give(r, r.name == "skin" ? Facing(own * (1 / Arm.Open), 0.42f * lets) : own, arm ? keeps : 0, lets);
         }
         foreach (var r in props) if (r) Give(r, light);
     }
@@ -266,7 +280,7 @@ public class Bounce : MonoBehaviour
                 if (r.name == "skin")
                 {
                     // Beside the fire skin is cream and not orange on a photograph (more blue than this, and its dark side was mauve), and shows its nails and creases by their gleam.
-                    block.SetColor(BaseColour, new Color(own.r * bears * red, own.g * bears * (1 + (0.08f - 0.09f * hearthsided) * beside + 0.12f * reds), own.b * bears * blue * (1 + (0.15f - 0.22f * hearthsided) * beside + 0.25f * reds), own.a)); // at dusk the hand with the roast, lit from the side, was pale cream before violet stones, and at twice this golden
+                    block.SetColor(BaseColour, new Color(own.r * bears * red, own.g * bears * (1 + 0.08f * beside + 0.12f * reds), own.b * bears * blue * (1 + 0.15f * beside + 0.25f * reds), own.a));
                     block.SetFloat(Smoothest, looks[i].GetFloat(Smoothest) * Mathf.Max(gleams, 0.5f * beside));
                     block.SetFloat(Lets, lets);
                     block.SetFloat(Coat, reds * (1 - hearthsided)); // none at dusk, when nothing is turned down yet and it drew a thin bright line round wrist and thumb. Else: under a coat HDRP reckons next to no mirror for the skin itself: the colour is turned down before the hearth, its mirror was not, and burnt every edge cream. Lit from the front the coat is lacquer

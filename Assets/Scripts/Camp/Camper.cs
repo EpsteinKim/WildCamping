@@ -386,6 +386,7 @@ public class Camper : MonoBehaviour
         foreach (var c in log.GetComponentsInChildren<Collider>()) c.enabled = false;
         from.gameObject.SetActive(false);
         log.SetParent(eye, true);
+        Bounce.On(log); // until the fire takes it (Campfire.Show)
         // Taken from above by the right hand, near its end; the left one comes under the other. However a wedge lies on the pile, the hands go by its own top and right end.
         float end = Mathf.Sign(Vector3.Dot(log.forward, eye.right + 0.5f * eye.forward)); // lying away from the player it is taken from the right too
         var lies = Quaternion.LookRotation(Vector3.forward * end, log.InverseTransformDirection(Vector3.up));
@@ -475,6 +476,7 @@ public class Camper : MonoBehaviour
         bones.GetComponent<MeshFilter>().sharedMesh = roast.bones;
         bones.GetComponent<MeshRenderer>().sharedMaterial = roast.skin;
         bones.gameObject.SetActive(false);
+        Bounce.On(stick, true); Bounce.On(fish, true); // under the bare sky of dusk the trout was lilac beside a warm hand
         hand = eye.rotation * Quaternion.Euler(50, 0, 0);
         // Start with the fish over the fire when it is looked at.
         float near = Vector3.Distance(eye.position, fire.transform.position + Vector3.up * (fire.Top + 0.35f));
@@ -541,6 +543,7 @@ public class Camper : MonoBehaviour
             // towards the tail, the belly), turned over, two off the other; the spine comes out, head and tail stay on the stick; a look at what
             // is left, the bones go into the fire, the stick is laid down.
             meal += dt;
+            Hint.Hold();
             if ((transform.position - mealFrom).sqrMagnitude > 0.16f) meal = Mathf.Max(meal, MealSeconds);
             float t = meal - 0.6f, firstEnd = 3 * BiteSeconds, secondFrom = firstEnd + TurnSeconds;
             float low = Mathf.SmoothStep(0, 1, meal / 0.6f);
@@ -742,7 +745,7 @@ public class Camper : MonoBehaviour
     /// Shows how far a fish is and what was bitten off. `box` is the whole mesh; the bones appear with the first bite.
     public static void Paint(MaterialPropertyBlock block, Renderer fish, CookingSim sim, Bounds box, Vector3 spine, Vector4 eaten, Renderer bones, float dim = 0, Vector4 eatenFar = default, float side = 0)
     {
-        block.Clear();
+        if (fish.lightProbeUsage == UnityEngine.Rendering.LightProbeUsage.CustomProvided) fish.GetPropertyBlock(block); else block.Clear(); // the light Bounce gave it stays: without it it is black
         block.SetFloat(DimId, dim); // held before the eye it keeps what the hand keeps of the fire (Bounce.Held): by night, eaten, it was a white board beside a hand that was not
         block.SetVector("_Left", new Vector4(sim.Left.Wet, sim.Left.Cooked, sim.Left.Brown));
         block.SetVector("_Right", new Vector4(sim.Right.Wet, sim.Right.Cooked, sim.Right.Brown));

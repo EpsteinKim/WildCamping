@@ -678,7 +678,7 @@ public partial class Angler
     /// Shows the rod that is in the hand and hides the others.
     void Dress()
     {
-        if (!fly || !loose || !lure || !flyReel || !rod || !spoon || !minnowLure || !bobber || !blankLook || !line) return; // also while the game closes, its parts going in any order
+        if (!fly || !loose || !lure || !flyReel || !rod || !spoon || !minnowLure || !bobber || !blankLook || !line || !sinker || !eye || models != null && models.Any(m => !m)) return; // also while the game closes, its parts going in any order
         bool inHand = rod.gameObject.activeSelf;
         foreach (var r in spinning) r.enabled = Way != Tackle.Fly;
         flyReel.gameObject.SetActive(Way == Tackle.Fly);

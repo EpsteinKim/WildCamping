@@ -187,7 +187,7 @@ public class Forage : Chore
         }
         Bait(key, finds, paint, wide, root.transform);
         Dressing(key, finds, paint, wide, root.transform);
-        Resin(key, finds, root.transform);
+        // Resin(key, finds, root.transform); // until its hands have been seen (Tools/handoff/making-hands.md 6)
         return (root, finds);
     }
 

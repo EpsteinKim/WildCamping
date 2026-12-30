@@ -72,6 +72,22 @@ public class RecipesTests
         bag.AddRange(new[] { Food.Scrap, Food.Scrap }); Stuff.Put(Food.Oil);
         board.Show(Food.Leather, now);
         Assert.That((board.Picked.can, board.Picked.name), Is.EqualTo((true, "생선 가죽")));
+        bag.AddRange(new[] { Food.Twigs, Food.Twigs });
+        foreach (bool lit in new[] { false, true })
+        {
+            now.fire = lit;
+            var resin = Recipes.Of(Recipes.Group.Stuff, now).Find(r => r.key == "Resin");
+            Assert.That((resin.can, resin.hint != ""), Is.EqualTo((lit, !lit)), "melted by a burning fire, and says so");
+        }
+        // Marks only when there is a whittled lure, and on the one that is tied on.
+        Assert.That(Recipes.Of(Recipes.Group.Bait, now).Exists(r => r.key == "Marks"), Is.False);
+        (now.lures, now.line) = (1, null); Stuff.Put(Food.Coal);
+        var marks = Recipes.Of(Recipes.Group.Bait, now).Find(r => r.key == "Marks");
+        Assert.That((marks.can, marks.hint != ""), Is.EqualTo((false, true)));
+        now.line = Carving.Cut.Slim;
+        Assert.That(Recipes.Of(Recipes.Group.Bait, now).Find(r => r.key == "Marks").can, Is.True);
+        now.line = Carving.Cut.Dark;
+        Assert.That(Recipes.Of(Recipes.Group.Bait, now).Find(r => r.key == "Marks").lacks, Is.EqualTo((Food?)Food.Resin));
         Stuff.Restore(null);
         foreach (var s in Gear.Stuffs) Assert.That(Gear.Steps.Count(g => g.needs.Contains(s.gives.Value)), Is.GreaterThanOrEqualTo(2), s.does);
     }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 
 public class GearTests
@@ -45,10 +46,10 @@ public class GearTests
         bag.Add(Food.Scrap);
         Assert.That(Gear.With(Food.Scrap, Have, all), Is.Null, "five kinds for the second");
         for (int i = 0; i < 9; i++) foreach (Gear.Thing t in System.Enum.GetValues(typeof(Gear.Thing))) Gear.Made(t);
-        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 4, 3, 1, 2, 2, 3, 2, 1, 1, 2, 2, 1, 2, 1, 2, 1, 1 }));
+        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 4, 3, 1, 2, 2, 3, 2, 1, 1, 2, 2, 1, 2, 1, 2, 1, 1, 1, 1 }));
         Assert.That(Gear.Room, Is.EqualTo(20));
         Gear.Restore(new List<int> { 9, 1 });
-        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }), "a save from before the later things");
+        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }), "a save from before the later things");
     }
 
     /// After a night's fish: two hairs and a feather make the pad, two twigs and a hair the stick for the lantern, though the rests would take the same twigs.
@@ -123,6 +124,7 @@ public class GearTests
         {
             var cut = (Carving.Cut)c;
             var (wooden, other) = Carving.Rule(cut);
+            foreach (var marks in new[] { Carving.Cut.Bars, Carving.Cut.Spots, Carving.Cut.Net }) Assert.That(Carving.Rule(cut | marks), Is.EqualTo((wooden, other)), "nor are its marks");
             seen.Add((wooden, other));
             Assert.That(wooden, Is.Not.EqualTo(cut.Has(Carving.Cut.Weighted)));
             Assert.That(Carving.Rule(cut ^ Carving.Cut.Stout), Is.EqualTo((wooden, other)), "its form is nothing to a fish");
@@ -165,6 +167,36 @@ public class GearTests
         Assert.That((work.Made, work.Cut), Is.EqualTo((true, Carving.Cut.Stout | Carving.Cut.Dark | Carving.Cut.Hair)));
         for (int i = 0; i < 100; i++) work.Tick(0.05f);
         Assert.That(work.Step, Is.EqualTo(Carving.Step.Done));
+    }
+
+    /// Marks go on one that is made: nothing else of it changes, a save keeps them, and they are drawn from the tail on over a paint that stays.
+    [Test]
+    public void MarksAreOnlyForTheEye()
+    {
+        const Carving.Cut Pale = Carving.Cut.Stout | Carving.Cut.Hair;
+        var work = Carving.Work.On(Pale);
+        var met = new List<Carving.Cut>();
+        for (int i = 0; i < 4; i++) { met.Add(work.Cut); Assert.That(work.Made, Is.False); Assert.That(PadMap.Words(work.Says, PadFamily.Xbox), Does.Not.Match("Tab|휠|E  ")); work.Tick(60); work.Turn(); }
+        Assert.That(met, Is.EqualTo(new[] { Pale | Carving.Cut.Bars, Pale | Carving.Cut.Spots, Pale | Carving.Cut.Net, Pale | Carving.Cut.Bars }));
+        work.Next();
+        Assert.That(work.Step, Is.EqualTo(Carving.Step.Draw));
+        for (int i = 0; i < 1000 && !work.Made; i++) work.Tick(0.05f);
+        Assert.That((work.Step, work.Cut), Is.EqualTo((Carving.Step.Seen, Pale | Carving.Cut.Spots)));
+        Carving.Restore(new() { (int)work.Cut });
+        Assert.That(Carving.Name(Carving.All[0]), Is.EqualTo("희고 통통한 뜨는 점무늬 루어"));
+        Carving.All.Clear();
+
+        const int Wide = 128;
+        var wood = new UnityEngine.Color32[Wide * Wide]; var layers = new UnityEngine.Color32[Wide * Wide];
+        for (int i = 0; i < wood.Length; i++) (wood[i], layers[i]) = (new(200, 170, 130, 255), new(255, 255, 0, 0));
+        foreach (var marks in new[] { Carving.Cut.Bars, Carving.Cut.Spots, Carving.Cut.Net })
+            foreach (var dark in new[] { Carving.Cut.Slim, Carving.Cut.Dark })
+            {
+                var plain = Carving.Painted(wood, layers, Wide, dark, 0); var made = Carving.Painted(wood, layers, Wide, dark | marks, 0);
+                var on = Enumerable.Range(0, made.Length).Where(i => System.Math.Abs(made[i].g - plain[i].g) > 40).ToList();
+                Assert.That(on.Count / (0.78f * Wide * Wide / 2), Is.InRange(0.04f, 0.4f), $"{dark} {marks}");
+                Assert.That(on.All(i => i / Wide >= Wide / 2 && i % Wide is > 18 and < 100), Is.True, "on the skin, the head left free");
+            }
     }
 
     /// Left alone, whatever happens meanwhile, it waits; until the hooks are on it all goes back into the pouch, and says so.

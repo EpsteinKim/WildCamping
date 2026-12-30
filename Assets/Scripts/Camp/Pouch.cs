@@ -123,7 +123,7 @@ public class Pouch : Chore
     void Start()
     {
         Save.Part("gear", Gear.Kept, Gear.Restore);
-        Save.Part("stuff", () => Stuff.Kept(making ? making.Holds : new Food[0]), Stuff.Restore);
+        Save.Part("stuff", () => Stuff.Kept((making ? making.Holds : new Food[0]).Concat(whittling ? whittling.Holds : new Food[0])), Stuff.Restore);
         Chum.Register();
         Save.Part("pouch", () => things.Concat(tying ? tying.Holds : new Food[0]).Concat(making ? making.Holds : new Food[0]).Concat(whittling ? whittling.Holds : new Food[0]).Concat(baiting ? baiting.Holds : new Food[0]).Select(f => (int)f).ToList(), list =>
         {
@@ -461,6 +461,7 @@ public class Pouch : Chore
         foreach (var f in r.needs) Spend(f);
         if (r.way is Recipes.Way.Gear or Recipes.Way.Stuff) making.Begin(r.step);
         else if (r.way == Recipes.Way.Fly) tying.Begin();
+        else if (r.way == Recipes.Way.Marks) whittling.Mark(r.needs[0]);
         else whittling.Begin(r.needs[^1]);
     }
 

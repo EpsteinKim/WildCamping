@@ -48,7 +48,7 @@ public class CraftsTests
     public void TheSeatAndTheNextStepAreTold()
     {
         for (int i = 0; i < 5; i++) all.Add(new Catch { kind = "붕어" + i, kg = 0.3f, hours = 12 });
-        foreach (var k in new[] { "gear", "craft Grip", "craft Loops" }) told.Add(k);
+        foreach (var k in new[] { "gear", "craft Grip", "craft Loops", "craft Sign", "craft Spoon" }) told.Add(k);
         var s = Now();
         s.stool = true;
         Assert.That(Crafts.Next(s).words, Does.Contain("통나무를 보고 F"));
@@ -111,7 +111,7 @@ public class CraftsTests
     public void SoupAndChumAreToldOnce()
     {
         for (int i = 0; i < 3; i++) all.Add(new Catch { kind = "쏘가리", kg = 0.3f, hours = 12 });
-        told.Add("gear"); told.Add("craft Grip");
+        told.Add("gear"); told.Add("craft Grip"); told.Add("craft Spoon");
         var s = Now();
         bag.Add(Food.Mushroom);
         Assert.That(Crafts.Next(s).words, Does.Contain("냄비에 물을 떠"), "the words the guide marks the pot by");

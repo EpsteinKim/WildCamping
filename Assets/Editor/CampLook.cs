@@ -30,7 +30,6 @@ public static class CampLook
         CampBuilder.hearth = CampBuilder.camp.position;
         foreach (var old in new[] { "Chopping block", "camp_hatchet", "camp_chips" }) Object.DestroyImmediate(GameObject.Find(old));
         CampBuilder.Chopping();
-        CampBuilder.Bed(GameObject.Find("camp_tarp").transform, GameObject.Find("camp_bag").transform);
         if (GameObject.Find("Rounds") is { } rounds) CampLifeBuilder.Lay(rounds.transform);
         if (!GameObject.Find("camp_airer")) CampBuilder.Airer();
         // So may it hold the rods' rest of plain tubes.

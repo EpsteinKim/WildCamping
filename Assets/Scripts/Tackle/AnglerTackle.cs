@@ -93,9 +93,10 @@ public partial class Angler
             wander = Mathf.Max(wander, from);
             if (from < 1.5f && !Elsewhere) Hint.Offer("왼쪽 버튼  들어 채기        F  그냥 들기");
             // Read as well as heard, and from which side, already while it only mouths the bait, for the take itself lasts a second or two: once a bite, over whatever the hands are at (Camper offers its own words after this).
-            bool rings = Sim.Fish is FishState.Nibbling or FishState.Taking;
-            if (rings && !rang && (Far || Elsewhere || from > 1.5f)) Hint.Say(Crafts.Bells(Quarters[Mathf.RoundToInt(Vector3.SignedAngle(Flat(transform.forward), Flat(layButt - transform.position), Vector3.up) / 90) & 3], TryGetComponent<Camper>(out var camper) ? camper.Down : null, Sim.Fish == FishState.Taking, !Far));
-            rang = rings;
+            // And once more when the mouthing turns into the take: the first words stood there still and spoke of a ring to come (Logs/walk/484).
+            int rings = Sim.Fish == FishState.Taking ? 2 : Sim.Fish == FishState.Nibbling ? 1 : 0;
+            if (rings > rang && (Far || Elsewhere || from > 1.5f)) Hint.Say(Crafts.Bells(Quarters[Mathf.RoundToInt(Vector3.SignedAngle(Flat(transform.forward), Flat(layButt - transform.position), Vector3.up) / 90) & 3], TryGetComponent<Camper>(out var camper) ? camper.Down : null, Sim.Fish == FishState.Taking, !Far));
+            rang = rings == 0 ? 0 : Mathf.Max(rang, rings);
             bool back = wander > 1.6f && from < 0.8f && !Elsewhere;
             if (pressed || Reel || back || Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
             if (Rower.Under) { layBlend = 0; lastTip = tip = PoseRod(swing); NewRig(); } // taken along into the boat, its line wound in: with the hands on the oars it would stand still, a fish at the bait with it
@@ -103,7 +104,7 @@ public partial class Angler
         layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 1.4f : Laid ? 0.3f : 0.6f)); // up: 0.15 s for the hand to reach it, 0.3 s to lift it
     }
 
-    bool rang;
+    int rang; // 1: said that it mouths the bait, 2: that it has it
     static readonly string[] Quarters = { "앞", "오른쪽", "뒤", "왼쪽" };
 
     string refused;

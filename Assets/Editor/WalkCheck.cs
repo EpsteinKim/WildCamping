@@ -1870,6 +1870,7 @@ public static partial class WalkCheck
     public static void Vigil()
     {
         Evening(21.4f, 2);
+        (W, H) = (1920, 1080); // at 2560 x 1440 the 12 GB did not last to the strike
         Save.Folder = folder + "/save"; Save.Restart();
         var day = Object.FindAnyObjectByType<Day>();
         void At(double hour) { day.Show(24 + hour); hours = (float)hour; Play(3); }
@@ -1883,23 +1884,43 @@ public static partial class WalkCheck
         void Run(object on, string what, params object[] with) => on.GetType().GetMethod(what, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(on, with);
         Diary.Saw("glimpse 메기", 22, (player.transform.position + player.transform.forward * 14).x, (player.transform.position + player.transform.forward * 14).z);
         At(21.6); Says("night, no lantern");
-        Lamp(); Play(1); Says("night, lantern stands");
+        Shore(); Lamp(); Play(1); Says("night, lantern stands"); // the bank for the night may be another one
         typeof(Angler).GetProperty("Ledger").SetValue(angler, true); Run(angler, "NewRig"); Play(1); Says("night, lead on");
         angler.PutOn(Food.Worm); Play(1); Says("night, worm on");
-        angler.Hold = true; Play(1.7f); angler.Hold = false; Until(() => angler.InWater, 6); Play(3); Says("night, thrown");
+        var lands = (Vector3)Of(guide, "lands");
+        Look(lands + Vector3.up); Play(1);
+        angler.Hold = true; Debug.Log($"WALK let go over the ring: {Until(() => angler.Lands is { } at && Vector3.ProjectOnPlane(at - lands, Vector3.up).magnitude < 1.2f, 4)}, {Vector3.Distance(lands, player.transform.position):0.0} m out"); angler.Hold = false;
+        Until(() => angler.InWater, 6); Play(5); Says("night, thrown");
+        // Laid only as the game itself allows it.
+        bool may = Until(() => (bool)typeof(Angler).GetProperty("CanLay", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(angler), 5);
+        Debug.Log($"WALK can be laid: {may}, line {angler.Sim.LineLength:0.0} m, fish {angler.Sim.Fish}");
+        if (!may) { Shot("h8-not-laid"); Save.Close(); Close(); return; }
         Run(angler, "Lay"); Play(3); Says("night, laid");
+        // Where everything lies, and what of the rod is drawn.
+        Vector3 fork = (Vector3)Of(angler, "layFork"), butt = (Vector3)Of(angler, "layButt");
+        string From(Vector3 p) { var d = Vector3.ProjectOnPlane(p - player.transform.position, Vector3.up); return $"{d.magnitude:0.0} m off, {Vector3.SignedAngle(player.transform.forward, d, Vector3.up):0} degrees aside, {p.y - ground.SampleHeight(p) - ground.transform.position.y:0.00} m over the ground"; }
+        Debug.Log($"WALK rod: hand's place {From(butt)}; fork {From(fork)}; tip {From(angler.Tip)}; rest of its own {(Of(angler, "rest") as Transform).gameObject.activeInHierarchy} {From((Of(angler, "rest") as Transform).position)}");
+        foreach (var o in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(o => o.name == "Forked stick" && (o.transform.position - fork).magnitude < 25)) Debug.Log($"WALK a stick others left: {From(o.transform.position)}, water {WaterLevel.Still(o.transform.position) - o.transform.position.y:0.00} m over its crotch");
+        var model = angler.Rod.GetComponentInChildren<RodModel>();
+        if (model) Debug.Log($"WALK rod drawn by {string.Join(", ", model.GetComponentsInChildren<SkinnedMeshRenderer>().Select(k => $"{k.name} {(k.enabled && !k.forceRenderingOff ? "on" : "off")}"))}; its end {From(model.tail.position)}");
+        Vector3 stood = player.transform.position, way = Vector3.ProjectOnPlane(fork - butt, Vector3.up).normalized;
+        var beside = fork + Vector3.Cross(Vector3.up, way) * 0.5f; beside.y = ground.SampleHeight(beside) + ground.transform.position.y;
+        player.GetComponent<Lantern>().lantern.position = beside; // set down by the fork, as one does who will watch the tip
+        Look(Vector3.Lerp(fork, angler.Tip, 0.4f)); Play(1); Shot("h8-laid");
+        Stand(butt - way * 0.6f + Vector3.Cross(Vector3.up, way) * -2.2f, Vector3.Lerp(fork, angler.Tip, 0.25f)); Shot("h8-laid-side"); // no time passes: one who walks off and comes back has the rod in the hand again
+        Stand(stood, angler.Tip + Vector3.down * 0.5f); Play(1);
         var flask = player.GetComponent<Flask>();
         var own = flask.GetType().GetField("own", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(flask);
         foreach (var (name, to) in new (string, object)[] { ("mine", true), ("cups", 3), ("colour", new Color(0.5f, 0.3f, 0.1f, 0.8f)), ("taste", "뜨거운 물 한 모금이 목을 타고 내려간다"), ("since", Save.Clock()) }) own.GetType().GetField(name).SetValue(own, to);
-        Set(flask, "own", own); Play(1); Says("night, tea at hand"); Shot("h7-laid");
-        Run(flask, "Open", new object[] { null }); Play(4.5f); Says("night, cup in hand"); Shot("h7-cup");
+        Set(flask, "own", own); Play(1); Says("night, tea at hand");
+        Run(flask, "Open", new object[] { null }); Play(4.5f); Says("night, cup in hand"); Shot("h8-cup");
         // A catfish draws at it: one press puts the cup away and strikes.
         var cat = Species.Of(Species.Catfish);
-        Until(() => angler.Sim.Fish == FishState.None, 30);
+        Until(() => angler.Sim.Fish is FishState.None or FishState.Taking, 60); // the lake may send one first
         Debug.Log($"WALK catfish sent: {angler.Sim.SendFish(angler.Sim.FloatPosition + Vector3.left, 1.2f, 13, cat.nature)}, rod laid {angler.Laid}");
-        Debug.Log($"WALK it draws: {Until(() => angler.Sim.Fish == FishState.Taking, 40)}"); Play(0.4f); Says("night, bell"); Shot("h7-bell");
+        Debug.Log($"WALK it draws: {Until(() => angler.Sim.Fish == FishState.Taking, 40)}"); Play(0.4f); Says("night, bell"); Shot("h8-bell");
         Play(0.1f, false, true); float pressed = clock; Until(() => angler.Sim.Fish == FishState.Hooked, 4);
-        Debug.Log($"WALK {clock - pressed:0.0} s after one press: {angler.Sim.Fish}, rod laid {angler.Laid}, cup {flask.Busy}"); Play(0.5f); Shot("h7-struck");
+        Debug.Log($"WALK {clock - pressed:0.0} s after one press: {angler.Sim.Fish}, rod laid {angler.Laid}, cup {flask.Busy}"); Play(0.5f); Shot("h8-struck");
         Save.Close();
         Close();
     }

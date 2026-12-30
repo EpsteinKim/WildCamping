@@ -172,11 +172,11 @@ public class Trap : Chore
         }
         // Lifted: up out of the water, streaming, held before the eyes a moment so one sees in.
         int n = TrapDice.Caught(s.seed, s.laid, Save.Clock(), s.lured);
-        for (int i = 0; i < minnows.Length; i++) minnows[i].gameObject.SetActive(i < n);
+        if (minnows != null) for (int i = 0; i < minnows.Length; i++) if (minnows[i]) minnows[i].gameObject.SetActive(i < n);
         (grip ??= new Grip(look, eye, Hold)).Hold(dt, new Vector3(0, -0.35f, 0.55f), Quaternion.Euler(-15, 90, 0), 0.6f);
         if (t < Hold + 1.2f) return;
         for (int i = 0; i < n; i++) camper.GiveFish(0.02f + 0.01f * ((s.seed + i) % 3), Minnow);
-        foreach (var m in minnows) m.gameObject.SetActive(false);
+        if (minnows != null) foreach (var m in minnows) if (m) m.gameObject.SetActive(false);
         Hint.Say(n == 0 ? "통발이 비었다. 다음에는 생선 조각을 넣어 보자" : n == 1 ? "통발에 피라미 한 마리가 들었다. 모닥불에서 구울 수 있다" : $"통발에 피라미 {n}마리가 들었다. 모닥불에서 굽거나 냄비에 넣을 수 있다");
         if (Save.Open) Diary.Saw("trap " + n, Save.Clock());
         (s.where, s.lured, act, grip) = (1, false, Act.None, null);

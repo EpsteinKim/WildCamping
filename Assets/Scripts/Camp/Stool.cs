@@ -96,7 +96,7 @@ public class Stool : Chore
         crook = Instantiate(rests.fork).transform;
         crook.name = "Forked stick for the lantern";
         crook.localScale = Vector3.Scale(crook.localScale, new Vector3(1.1f, Long, 1.1f)); // longer, not as thick as a post
-        HandHold Side(Vector3 out_) => new(seat, out_ * (Wide - 0.06f) + Vector3.up * (Tall / 2 + 0.08f), Vector3.up, out_, 0.06f) { Closed = 0.66f };
+        HandHold Side(Vector3 out_) => new(seat, out_ * (Wide - 0.06f) + Vector3.up * (Tall / 2 + 0.08f), Vector3.up, out_, 0.06f) { Closed = 0.66f, Tucked = true }; // looking down on it one saw both sleeves end in round stumps
         onLog = new[] { Side(Vector3.left), Side(Vector3.right) };
         Dress();
     }
@@ -209,9 +209,9 @@ public class Stool : Chore
     /// Down to wood that stands or is to stand at `foot`: the eyes over it, so near that the arms hang down to it bent. Stretched out from higher up, both were seen to the shoulder, where the sleeves end.
     void Stoop(Vector3 foot)
     {
-        var over = transform.InverseTransformPoint(foot + Vector3.up * (Tall / 2 + 0.08f + 0.56f));
-        low = Vector3.ClampMagnitude(new Vector3(over.x, 0, Mathf.Max(0, over.z - 0.36f)), 1.4f) + Vector3.up * (Mathf.Clamp(over.y, 0.65f, Camper.Standing) - Camper.Standing);
-        (gaze, bent) = ((54 - walker.Pitch) * Settings.HeadMovement, 0);
+        var over = transform.InverseTransformPoint(foot + Vector3.up * (Tall / 2 + 0.08f + 0.47f));
+        low = Vector3.ClampMagnitude(new Vector3(over.x, 0, Mathf.Max(0, over.z - 0.28f)), 1.4f) + Vector3.up * (Mathf.Clamp(over.y, 0.65f, Camper.Standing) - Camper.Standing);
+        (gaze, bent) = ((57 - walker.Pitch) * Settings.HeadMovement, 0);
         walker.Seated = true; // the feet stay
     }
 
@@ -247,13 +247,16 @@ public class Stool : Chore
             (camper.Held[0], camper.Held[1]) = (onLog[0], onLog[1]);
             if (act == Act.Lift)
             {
+                var eyes = eye.position;
                 Bend(Ease(0, Grabs, t) * (1 - Ease(Tips, Tips + Lifts, t)));
+                grip?.Along(eye.position - eyes); // it stayed behind the rising body, and the hands came off it by 25 cm
                 float up = Ease(Grabs - 0.1f, Tips, t);
                 if (t < Tips) seat.SetPositionAndRotation(from.position + Vector3.up * (0.12f * up), Quaternion.Slerp(from.rotation, to.rotation, up));
                 if (t < Tips) return;
                 if (t > Tips + Lifts) { Rise(); act = Act.Carry; }
             }
-            (grip ??= new Grip(seat, eye, Lifts)).Hold(dt, new Vector3(0, -0.4f - Tall / 2, 0.5f), Quaternion.identity, 0.7f);
+            // The steeper one looks down on it, the closer to the body, or the arms would not reach it from shoulders out of the view.
+            (grip ??= new Grip(seat, eye, Lifts)).Hold(dt, new Vector3(0, -0.4f - Tall / 2, Mathf.Lerp(0.46f, 0.38f, Mathf.InverseLerp(15, 50, walker.Pitch))), Quaternion.identity, 0.7f);
             return;
         }
         Bend(Ease(0, Lowers, t) * (1 - Ease(Lowers + 0.15f, Lowers + Rises, t)));

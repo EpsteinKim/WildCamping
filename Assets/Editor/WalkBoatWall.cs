@@ -399,6 +399,61 @@ public static partial class WalkCheck
         Gear.Restore(null); Stuff.Restore(null); FishPrint.Read(null); Angler.Catches.Clear(); Close();
     }
 
+    /// The seat of one's own lifted, carried and set down, looking down on it ever steeper: whether a sleeve's end is in view, and how far the hands are off the wood. Tools/unity.sh WalkCheck.StoolSleeves "WALKED"
+    public static void StoolSleeves()
+    {
+        Ready(12, 0);
+        (W, H) = (1280, 720);
+        Call(player.GetComponent<Pouch>(), "Awake");
+        var stool = player.GetComponent<Stool>();
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var arms = (Arm[])Of(hands, "arms"); var wanted = new HandPose();
+        void Watch(string name, float seconds, float down, params float[] when)
+        {
+            int n = 0, seen = 0, off = 0, frames = 0; float worst = 0; string where = "", ends = "";
+            for (float t = 0; t < seconds;)
+            {
+                Play(Dt * 0.5f); t += Dt; frames++;
+                if (down > 0) walker.Pitch = Mathf.MoveTowards(walker.Pitch, down, 90 * Dt); // the player looks down on top of what the stooping does
+                for (int h = 0; h < 2; h++)
+                {
+                    if (!arms[h].gameObject.activeInHierarchy) continue;
+                    var ball = ((Transform)Of(arms[h], "ball")).position; var v = cam.WorldToViewportPoint(ball); float r = 0.059f / Mathf.Max(0.05f, v.z) / (2 * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2));
+                    if (v.z > 0 && v.y > -r && v.y < 1 + r && v.x > -r * H / W && v.x < 1 + r * H / W) { seen++; if (ends.Length < 120) ends += $" {(h == 0 ? "left" : "right")} {t:0.00}"; }
+                    if (stool.Busy && camper.Held[h] is { Closed: >= 0.65f } hold && ((float[])Of(hands, "passing"))[h] <= Dt)
+                    {
+                        hold.Place(h * 2 - 1, wanted);
+                        float gap = Vector3.Distance(wanted.Wrist, ((Transform)Of(arms[h], "hand")).position);
+                        if (gap > 0.015f) off++;
+                        if (gap > worst) (worst, where) = (gap, $"{(h == 0 ? "left" : "right")} at {t:0.00}, pitch {walker.Pitch:0}");
+                    }
+                }
+                if (n < when.Length && t >= when[n]) Shot($"{name}-{n++}-{t:0.00}");
+            }
+            Debug.Log($"WALK stool {name}: of {frames} frames an end in view in {seen}:{ends}; over 1.5 cm off in {off}, at most {worst * 100:0.0} cm, {where}; pitch {walker.Pitch:0}");
+        }
+        var fire = camper.fire.transform.position;
+        var pile = player.GetComponent<Chopper>().rounds.position;
+        void Clear() { Stand(fire + new Vector3(3.2f, 0, -1.5f), fire + new Vector3(5, 0, -3)); }
+        foreach (float down in new[] { 0, 78f })
+        {
+            string how = down > 0 ? "steep" : "plain";
+            if (!stool.There) { Stand(pile + (fire - pile).normalized * 1.3f, pile); Look(pile + Vector3.up * 0.1f); }
+            else { Look(stool.At); }
+            Play(1);
+            Call(stool, "Take");
+            Watch("lift-" + how, 2.3f, down, down > 0 ? new[] { 0.95f } : new[] { 0.6f, 1.05f });
+            if (down == 0) { Clear(); Play(1); }
+            Watch("carry-" + how, 1.5f, down > 0 ? 80 : 25, 1.3f);
+            if (down > 0) { walker.Pitch = 40; Play(0.6f); }
+            Look(player.transform.position + player.transform.forward * 1.1f); Play(0.3f);
+            stool.Use(null); Debug.Log($"WALK stool setting down: {stool.Busy}, {line}");
+            Watch("set-" + how, 2.2f, down, down > 0 ? new[] { 0.8f } : new[] { 0.6f, 1.1f });
+            Debug.Log($"WALK stool there {stool.There}, busy {stool.Busy}, seated {walker.Seated}");
+        }
+        Close();
+    }
+
     /// Why the cloth of a print was black in places while it moved: dark points on it at five heights, lying still and moving as fast as in the game, as it is or with a plain white picture (motion, shadows, depth test, normals and light through it made no difference: run 513); and what every step of the preparation costs. Tools/unity.sh WalkCheck.Cloth "WALKED"
     public static void Cloth()
     {

@@ -1597,7 +1597,9 @@ public partial class Angler : MonoBehaviour
         line.SetPosition(n, Sim.LineBroken || Sim.Lure && Bare ? Sim.Line[^1] : Sim.Lure && Sim.Fish is not (FishState.Hooked or FishState.Landed) ? Sim.FloatPosition : lipAt);
         ringDrawn = line.GetPosition(0); // the tip the sim had, where the line begins
         Drown(n);
-        if (splashed || Sim.Lure) Afloat(n);
+        // Not on the taut line of a laid rod: its straight chord passes the still level in a few points, and laid on the waves read under them
+        // they made a corner of 12 to 70 degrees that came and went every 0.3 s (TackleCheck.RodLaidBell).
+        if ((splashed || Sim.Lure) && layBlend < 0.5f) Afloat(n);
         // On a drawn fish the float rod's hook and its bait sit where the line ends, in the corner of the mouth, not on the nose where the sim has it.
         var hookAt = onFish ? lipAt : Sim.HookPosition;
         if (rigHook)

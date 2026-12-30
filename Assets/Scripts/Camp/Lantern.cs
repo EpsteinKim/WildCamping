@@ -46,6 +46,7 @@ public class Lantern : Chore
     Vector3 before, pace;
 
     public override bool Busy => carried;
+    public override string Down => "E로";
 
     public override void Begin(Camper owner)
     {

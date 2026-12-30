@@ -27,6 +27,7 @@ public class Tying : Chore
     float t = -1;
 
     public override bool Busy => t >= 0;
+    public override string Down => "Tab으로";
     public override bool Fine => t >= 0;
     /// Out of the pouch until the fly is done; a save writes them back into it.
     public Food[] Holds => Busy ? new[] { Food.Feather, Food.Hair } : new Food[0];

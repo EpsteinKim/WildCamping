@@ -35,6 +35,7 @@ public class Whittling : Chore
     public event System.Action<bool> Ended;
 
     public override bool Busy => work != null;
+    public override string Down => work is { Made: false } ? "Tab으로" : null;
     public override bool Fine => work != null;
     /// Out of the pouch until it is made; a save writes them back into it.
     public Food[] Holds => work is { Made: false } ? new[] { Food.Twigs, tail } : new Food[0];

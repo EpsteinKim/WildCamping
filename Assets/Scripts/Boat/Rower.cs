@@ -31,6 +31,7 @@ public class Rower : Chore
 
     // Pushing, climbing and rowing fill the hands; with the oars in they are free.
     public override bool Busy => act is not (Act.None or Act.Idle);
+    public override string Down => act == Act.Row ? "E로" : null;
 
     public override void Begin(Camper owner)
     {

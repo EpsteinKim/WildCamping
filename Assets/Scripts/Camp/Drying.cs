@@ -59,6 +59,7 @@ public class Drying : Chore
     HandHold onFish, onCord;
 
     public override bool Busy => t >= 0;
+    public override string Down => "Tab으로";
     public IEnumerable<Hung> Hanging { get { foreach (var b in bodies) if (b != doing || taking) yield return b.hung; } }
 
     void Awake() => Find();

@@ -33,6 +33,7 @@ public class Flask : Chore
     HandHold onFlask, onCup;
 
     public override bool Busy => act != Act.None;
+    public override string Down => act == Act.Drink ? "T로" : null;
 
     public override void Begin(Camper owner)
     {

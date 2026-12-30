@@ -51,6 +51,7 @@ public class Pouch : Chore
     bool Whittles(CampSpot spot) => CanWhittle && tying && tying.Here && !(Is(spot, CampSpot.Kind.Fire) && camper.fire.Sim.Flame < 0.3f);
 
     public override bool Busy => open || closing > 0 || handing.Busy;
+    public override string Down => open ? "Tab으로" : null;
     public bool Full => things.Count >= Gear.Room;
     public bool Has(Food food) => things.Contains(food);
     public int Count(Food food) => things.FindAll(f => f == food).Count;

@@ -76,7 +76,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
                 surfaceData.baseColor *= lerp(1, 0.8, film);
                 surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.88, film);
                 surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR;
-                surfaceData.specularColor = lerp(0.04, 0.025, film);
+                surfaceData.specularColor = lerp(0.04, 0.025, film) * (1 - surfaceData.metallic); // soot, marked as metal above, mirrors nothing when damp either: with the 4 % back the pot's hanger had white rings over the fire
                 surfaceData.specularOcclusion = lerp(surfaceData.specularOcclusion, 0.9, film);
                 // A few drops along the lower edge of the thwarts, 16.6 cm over the waterline: not between their boards nor on the transom. Many of one size were a row of rivets.
                 float3 aboard = TransformWorldToObject(posInput.positionWS); // the boat's own height: it rolls

@@ -1287,6 +1287,47 @@ public static class LandingCheck
         Debug.Log($"LANDING keeps {Of<float>(Of<Fish>(angler, "fish"), "bears"):0.000} of the light");
     }
 
+    /// Other light than clear noon, at 1440p, four pictures a run. A: masu and carp under cloud and at 19:00. B: four kinds side by side at noon, and by the fire the masu twice, 0.1 s apart, and the carp.
+    public static void LightsA() => Lights(false);
+    public static void LightsB() => Lights(true);
+    static void Lights(bool second)
+    {
+        double clear = Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), evening = clear + 7;
+        Open(clear); rt = new RenderTexture(2560, 1440, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        void At(double hour) { Object.FindAnyObjectByType<Day>().Show(hour); Step(0.5f); }
+        void Whole(string name, int frames = 24)
+        {
+            var fish = Of<Fish>(angler, "fish"); var half = fish.transform.TransformPoint(0, 0, -0.5f); var was = cam.transform.rotation; cam.transform.LookAt(half);
+            Shot(name, frames, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60)); cam.transform.rotation = was;
+        }
+        if (!second)
+        {
+            At(Noon(w => w.Cloud > 0.8f && w.Wet == 0));
+            Land("산천어", 0.35f, 3); Whole("cloud-masu"); Land("잉어", 3.5f, 3); Whole("cloud-carp");
+            At(evening); Land("산천어", 0.35f, 3); Whole("19-masu"); Land("잉어", 3.5f, 3); Whole("19-carp");
+        }
+        else
+        {
+            Land("산천어", 0.35f, 1); Of<Fish>(angler, "fish").gameObject.SetActive(false); angler.Rod.gameObject.SetActive(false);
+            var arms = Of<Arm[]>(hands, "arms"); foreach (var arm in arms) arm.gameObject.SetActive(false);
+            var row = new[] { ("catfish", 2.5f, -1, 1), ("taimen", 4f, 1, 1), ("lenok", 1f, -1, -1), ("minnow", 0.06f, 1, -1) }.Select(q =>
+            {
+                var fish = Object.Instantiate(Of<Fish[]>(angler, "shoal")[System.Array.IndexOf(Species.Models, q.Item1)]); fish.gameObject.SetActive(true); fish.Weigh(q.Item2);
+                float far = fish.Length * 1.08f; var t = cam.transform; fish.transform.rotation = Quaternion.LookRotation(-t.right, t.up); // Carry turns it only bit by bit
+                fish.Carry(t.position + t.forward * far + t.right * (q.Item3 * 0.51f * far - fish.Length / 2) + t.up * (q.Item4 * 0.27f * far), Quaternion.LookRotation(-t.right, t.up), 0.1f);
+                return fish.gameObject;
+            }).ToArray();
+            Shot("noon-four");
+            foreach (var fish in row) Object.DestroyImmediate(fish);
+            angler.Rod.gameObject.SetActive(true); foreach (var arm in arms) arm.gameObject.SetActive(true);
+            EditorUtility.UnloadUnusedAssetsImmediate(); // the fire takes some 12 GB
+            var fire = player.GetComponent<Camper>().fire; if (!fire.cook) fire.cook = CampBuilder.CookLight(fire.transform);
+            At(45.5); Hearth(fire); Land("산천어", 0.35f, 3); Adapt(); Whole("fire-masu-0"); for (int i = 0; i < 6; i++) { Step(1 / 60f); fire.Tick(1 / 60f); } Whole("fire-masu-1", 6);
+            Land("잉어", 3.5f, 3); Adapt(); Whole("fire-carp");
+        }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
     /// Carp and masu by the fire at 21:30, and the carp at 19:30 just above and just below the share of light where Fish.Wet changes its way of drawing: the two must look the same.
     public static void FirePair() => FireAt(45.5);
     public static void FireEdge() => FireAt(43.5);

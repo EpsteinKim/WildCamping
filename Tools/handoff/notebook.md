@@ -152,3 +152,6 @@ On a clear day from 11 to 15:30 (`Noon.Open`: no rain, cloud under 0.5, brook cl
 - The plan: `Wishes.Pick`, at the first clear noon until it has come true once, then every third day. `Wishes.Next` now names the nearest hour still to come first.
 - `WalkCheck.Midday` walks it all. Seen in it (Logs/walk/489): made out, thrown to, taken on the fourth cast, landed, written down; run, steps and splash answered with their reason. Not seen: wading, shadow and line over it (only the rule is tested), the ring with "물고기" and the four seconds, which came after the last run.
 - Still weak: in a still picture the fish is a dark speck of 30 pixels at 1080p; it is its sliding and darting that gives it away, and no film of that was looked at.
+
+## Marks while a fish has the bait (2026-12-30)
+`Guide.Bitten`: from a nibble in the hand, or the take on any rod within 5 m, until landed or lost, `others` fades rings, names, places and outlines within 0.2 to 0.4 s and back in 0.7 s; LineSign (strike, fight), the corner and the hint line stay, and V held still shows all. Seen in Logs/walk/488 s8-rings and s6-rising (stills: the fade itself was not seen).

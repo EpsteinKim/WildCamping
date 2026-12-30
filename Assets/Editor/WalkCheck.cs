@@ -876,6 +876,63 @@ public static partial class WalkCheck
         Gear.Restore(null); Stuff.Restore(null); Close();
     }
 
+    /// The paper in the hands with several strengths of its own glow and of its white, at noon, in the evening, at night by the lantern and by the fire; the trap's row, the boat's and the full page of gear. Tools/unity.sh WalkCheck.Papers "WALKED"
+    public static void Papers()
+    {
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        void Part(string what, System.Action run) { try { run(); } catch (System.Exception e) { Debug.Log($"WALK {what} failed: {e.InnerException ?? e}"); } }
+        Begin(12); Known(); Keep("rod", "slept", "bait", "ate");
+        Vector3 fire = camper.fire.transform.position, pile = camper.woodpile.position;
+        if (camper.fire.Sim.Logs.Count == 0) Part("wood", () =>
+        {
+            Walk(pile, 1.3f); Look(pile + Vector3.up * 0.2f); Await("장작 들기", 20); Play(0.1f, true); Play(1.5f);
+            Walk(fire, 1.5f); Look(fire + Vector3.up * 0.2f); Await("장작 넣기", 20); Play(0.1f, true); Play(3);
+        });
+        Debug.Log($"WALK logs in the fire: {camper.fire.Sim.Logs.Count}");
+        var pouch = player.GetComponent<Pouch>(); Call(pouch, "Awake"); pouch.Begin(camper);
+        Gear.Restore(null); Stuff.Restore(null);
+        var bench = player.AddComponent<global::Workbench>(); bench.Begin(camper);
+        Transform at = GameObject.Find("Bench").transform; var spot = at.GetComponent<CampSpot>();
+        var (paper, book) = (player.GetComponent<LastPage>(), player.GetComponent<Notebook>());
+        for (int i = 0; i < 3; i++) Angler.Catches.Add(new Catch { kind = "붕어", kg = 1.2f, hours = 22 + 24 * i, where = "호수 한가운데", by = "float" });
+        void Pick(string key) { for (int g = 0; g < 6; g++) { for (int k = 0; k < bench.Board.rows.Count; k++) { if (bench.Board.Picked.key == key) return; bench.Read(-1, false, false, false); } bench.Read(0, true, false, false); } Debug.Log("WALK no row " + key); }
+        void Page(string name) => NotebookCheck.Picture(paper, root => WorkbenchPage.Draw(paper, root, bench.Board, pouch.Count), $"{folder}/{name}.jpg");
+        void Into(string name) { var print = new Texture2D(2, 2); print.LoadImage(File.ReadAllBytes($"{folder}/{name}.jpg")); Graphics.Blit(print, book.Spread); Object.DestroyImmediate(print); }
+        Part("pages", () =>
+        {
+            Stand(at.position + (at.position - fire).normalized * 1.1f, fire); bench.Use(spot); Page("sheet"); Pick("Trap"); Page("row-Trap"); Pick("Hull"); Page("row-Hull"); bench.Shut();
+            foreach (Gear.Thing t in System.Enum.GetValues(typeof(Gear.Thing))) for (int i = 0; i < 3; i++) Gear.Made(t);
+            NotebookCheck.Picture(paper, root => typeof(Notebook).GetMethod("Draw", any).Invoke(book, new object[] { root, Notebook.GearAt }), $"{folder}/page-full.jpg");
+            Gear.Restore(null);
+            Debug.Log($"WALK things on the full page: {System.Enum.GetValues(typeof(Gear.Thing)).Length}");
+        });
+        void Held(string when, params (float glow, float white, float gloss)[] ways)
+        {
+            Look(at.position + Vector3.up * 0.33f); Play(1); bench.Use(spot);
+            for (float t = 0; t < 1; t += 0.1f) typeof(global::Workbench).GetMethod("Hold", any).Invoke(bench, new object[] { 0.1f });
+            Into("sheet"); Play(0.6f); Shot("held-" + when + "-now");
+            foreach (var (glow, white, gloss) in ways)
+            {
+                var block = new MaterialPropertyBlock();
+                block.SetColor("_EmissiveColor", Color.white * glow); block.SetColor("_BaseColor", Color.white * white); block.SetFloat("_Smoothness", gloss);
+                book.Bare.SetPropertyBlock(block); Play(0.1f); Shot(System.FormattableString.Invariant($"held-{when}-{glow}-{white}-{gloss}"));
+            }
+            bench.Shut();
+        }
+        void Beside(float off) => Stand(at.position + (at.position - fire).normalized * off, fire);
+        Part("noon", () => { Beside(1.1f); Held("noon", (0, 1, 0.12f), (0, 0.8f, 0.12f), (0, 0.8f, 0), (0.1f, 0.7f, 0), (0.2f, 0.7f, 0)); });
+        var day = Object.FindAnyObjectByType<Day>();
+        Part("evening", () => { day.Show(19.2f); Beside(1.1f); Held("evening", (0, 1, 0), (0.2f, 1, 0), (0.35f, 1, 0)); });
+        Part("night by the lantern", () => { day.Show(22.5f); Beside(1.1f); Lamp(); Play(2); Held("lantern", (0, 1, 0), (0.1f, 1, 0), (0.3f, 1, 0)); });
+        Part("night by the fire", () =>
+        {
+            typeof(Lantern).GetMethod("Light", any).Invoke(player.GetComponent<Lantern>(), new object[] { false });
+            foreach (var log in camper.fire.Sim.Logs) (log.Burnt, log.Caught) = (0.5f, 1);
+            camper.fire.Sim.Light(); Beside(1.1f); Play(6); Held("fire", (0, 1, 0), (0.1f, 1, 0), (0.3f, 1, 0));
+        });
+        Gear.Restore(null); Stuff.Restore(null); Close();
+    }
+
     /// What Upgrades left unseen: six fish on the two poles, the pad once and twice stuffed, the wooden knob, by day and in the evening, and the words at the first use. Tools/unity.sh WalkCheck.Upgraded "WALKED"
     public static void Upgraded()
     {

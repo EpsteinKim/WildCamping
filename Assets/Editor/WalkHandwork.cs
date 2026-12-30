@@ -56,7 +56,7 @@ public static partial class WalkCheck
         }
         void Picked(Forage.Find find, string name, float[] when)
         {
-            Stand(find.at + find.bark.outward * 1.5f, find.at); Look(find.at); Play(1); Shot(name + "-before");
+            Stand(find.at + find.bark.outward * 1.5f, find.at); Look(find.at); Play(1); if (name == "resin-day") Shot(name + "-before");
             Debug.Log($"WALK {name} offered: {line}; box {Stuff.Have(Food.Resin)}");
             Play(Dt * 0.5f, true);
             int n = 0; float t = 0, worst = 0; string where = ""; var wanted = new HandPose();
@@ -84,13 +84,14 @@ public static partial class WalkCheck
             all = forage.Around.Where(f => f.food == Food.Resin).OrderBy(f => (f.at - fire).sqrMagnitude).ToArray();
             Debug.Log($"WALK resin on {((System.Collections.ICollection)Of(forage, "weeping"))?.Count} trunks in all, {all.Length} within reach, from the fire: {string.Join(", ", all.Select(f => $"{(f.at - fire).magnitude:0} m"))}");
             for (int i = 0; i < 1; i++) Seen(all[i], $"resin-seen-{i}");
-            Picked(all[0], "resin-day", new[] { 0.6f, 0.9f, 1.4f });
+            Stand(fire + (all[0].at - fire).normalized * 3, all[0].at); Look(all[0].at + Vector3.right * 2); Play(1); Shot("resin-from-the-fire");
+            Picked(all[0], "resin-day", new[] { 0.9f, 1.4f });
             
         });
         Part("resin by night", () =>
         {
             Object.FindAnyObjectByType<Day>().Show(22.5f); typeof(Lamplight).GetField("checkedAt", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, -9f);
-            var find = all[1]; typeof(Forage).GetField("here", any).SetValue(forage, new Vector2Int(int.MinValue, 0)); Seen(find, "resin-night-seen");
+            var find = all[1]; typeof(Forage).GetField("here", any).SetValue(forage, new Vector2Int(int.MinValue, 0));
             Stand(find.at + find.bark.outward * 2.2f, find.at); Lamp();
             Picked(find, "resin-night", new[] { 1.08f });
         });

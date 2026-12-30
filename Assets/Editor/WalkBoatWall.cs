@@ -306,6 +306,45 @@ public static partial class WalkCheck
         Gear.Restore(null); Stuff.Restore(null); Carving.All.Clear(); Close();
     }
 
+    /// A print made at noon of a kept fish, moment by moment, and one of a fish let go by the evening fire; the wooden fish on the shelf. Twelve pictures. Tools/unity.sh WalkCheck.Printed "WALKED"
+    public static void Printed()
+    {
+        Ready(19, 2);
+        (W, H) = (1600, 900);
+        var (pouch, _, _) = Workbench();
+        Ink.Paint = Shader.Find("Hidden/WildCamping/Ink") ?? Ink.Paint;
+        Gear.Restore(null); Stuff.Restore(null); FishPrint.Read(null); Angler.Catches.Clear();
+        var bench = player.AddComponent<global::Workbench>(); bench.Begin(camper);
+        if (!player.GetComponent<PrintLine>()) player.AddComponent<PrintLine>(); Call(player.GetComponent<PrintLine>(), "Start");
+        var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var fire = camper.fire.transform.position;
+        void Part(string what, System.Action run) { try { run(); } catch (System.Exception e) { Debug.Log($"WALK {what} failed: {e.InnerException ?? e}"); } }
+        void At(float hour) { Object.FindAnyObjectByType<Day>().Show(hour); UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset(); Play(1); }
+        void Print(string name, Catch fish, params float[] when)
+        {
+            Angler.Catches.Add(fish); Stuff.Put(Food.Coal);
+            Stand(fire + new Vector3(2.4f, 0, 0.6f), fire); Play(0.5f);
+            pouch.Craft(new Recipes.Recipe { way = Recipes.Way.Print, needs = new[] { Food.Coal } });
+            float now = 0;
+            foreach (float t in when) { Play(t - now); now = t; Shot($"{name}-{t:0.0}"); }
+            Play(3);
+            Debug.Log($"WALK {name}: hung {FishPrint.Hung.Count}, charcoal {Stuff.Have(Food.Coal)}, seated {player.GetComponent<Walker>().Seated}");
+        }
+        Kindle(); At(12);
+        Part("kept", () => { camper.GiveFish(0.9f, "산천어"); Print("kept", new Catch { kind = "산천어", kg = 0.9f, hours = 30 }, 0.7f, 1f, 1.3f, 1.9f, 2.7f, 3.8f, 4.5f, 4.8f); });
+        Part("shelf", () =>
+        {
+            foreach (var t in new[] { Gear.Thing.Rest, Gear.Thing.Seat, Gear.Thing.Woodfish }) Gear.Made(t);
+            var stand = player.GetComponent<Shelf>(); if (!stand) { stand = player.AddComponent<Shelf>(); stand.Begin(camper); }
+            Call(stand, "Update"); Physics.SyncTransforms();
+            var fish = ((GameObject)Of(stand, "fish")).transform.position;
+            Stand(fish + Vector3.ProjectOnPlane(fire - fish, Vector3.up).normalized * 1.1f, fish); Play(0.5f); Look(fish); Shot("shelf");
+        });
+        Part("let go", () => { At(19.5f); Print("letgo", new Catch { kind = "잉어", kg = 5, hours = 31 }, 1.2f, 2.4f, 4.6f); });
+        Gear.Restore(null); Stuff.Restore(null); FishPrint.Read(null); Angler.Catches.Clear(); Close();
+    }
+
     /// Caddis over the brook at half past nine, from its first two places, and once with a lantern lit. Tools/unity.sh WalkCheck.CaddisNight "WALKED"
     public static void CaddisNight()
     {

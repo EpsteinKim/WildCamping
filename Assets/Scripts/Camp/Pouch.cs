@@ -55,6 +55,8 @@ public class Pouch : Chore
     public override string Down => open ? "Tab으로" : null;
     public bool Full => things.Count >= Gear.Room;
     public int Free => Gear.Room - things.Count;
+    /// Said where something cannot be taken along; asked anew only for another thing.
+    public string Stuffed => Crafts.Full(things);
     public bool Has(Food food) => Count(food) > 0;
     public int Count(Food food) => Stuff.Is(food) ? Stuff.Have(food) : things.FindAll(f => f == food).Count;
     public static string Name(Food food) => Stuff.Name(food) ?? Names[(int)food];
@@ -460,13 +462,12 @@ public class Pouch : Chore
     {
         if (r.way == Recipes.Way.Print)
         {
-            bool first = FishPrint.Hung.Count == 0;
-            var fish = FishPrint.Next(Angler.Catches, Recipes.Prints);
-            if (!GetComponent<PrintLine>().Make(Recipes.Prints)) return; // nothing spent for nothing
-            if (first && Save.Open) Diary.Saw("print " + fish.Value.kind, Save.Clock());
+            if (FishPrint.Next(Angler.Catches, Recipes.Prints) is not { } fish) return;
+            foreach (var f in r.needs) Spend(f); // back in the box if it is broken off
+            if (!making.Print(fish, r.needs)) GetComponent<PrintLine>().Make(Recipes.Prints);
+            return;
         }
         foreach (var f in r.needs) Spend(f);
-        if (r.way == Recipes.Way.Print) return;
         if (r.way is Recipes.Way.Gear or Recipes.Way.Stuff) making.Begin(r.step);
         else if (r.way == Recipes.Way.Fly) tying.Begin();
         else if (r.way == Recipes.Way.Marks) whittling.Mark(r.needs[0]);

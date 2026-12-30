@@ -11,9 +11,11 @@ public class Shelf : MonoBehaviour
     Camper camper;
     Stool stool;
     Rests rests;
-    GameObject shelf, pad, crook;
+    GameObject shelf, pad, crook, fish;
     readonly List<GameObject> forks = new();
     int shown = -1;
+
+    public bool Stands => shelf && shelf.activeSelf;
 
     public void Begin(Camper owner) => (camper, stool, rests) = (owner, GetComponent<Stool>(), GetComponent<Rests>());
 
@@ -23,7 +25,7 @@ public class Shelf : MonoBehaviour
         if (!rests || !stool || !camper.fire || !camper.ground) return;
         int made = 0;
         for (int i = 0; i < Things; i++) made += Gear.Level((Gear.Thing)i);
-        int now = made < From ? 0 : 1 + (Mathf.Min(rests.Carried, 3) + (stool.There ? 0 : 4)) * 2 + 16 * (Gear.Level(Gear.Thing.Seat) * 2 + Gear.Level(Gear.Thing.Crook));
+        int now = made < From ? 0 : 1 + (Mathf.Min(rests.Carried, 3) + (stool.There ? 0 : 4)) * 2 + 16 * (Gear.Level(Gear.Thing.Seat) * 2 + Gear.Level(Gear.Thing.Crook) + 8 * Gear.Level(Gear.Thing.Woodfish));
         if (now == shown) return;
         shown = now;
         if (now > 0 && !shelf) PutUp();
@@ -33,6 +35,11 @@ public class Shelf : MonoBehaviour
         int soft = Gear.Level(Gear.Thing.Seat);
         pad.SetActive(soft > 0 && !stool.There);
         pad.transform.localScale = new(1, soft > 1 ? 1.6f : 1, 1);
+        // From the bench one saw only its back: up here its flank.
+        if (Gear.Level(Gear.Thing.Woodfish) > 0 && !fish && TryGetComponent<Workbench>(out var bench)) fish = Add(Instantiate(bench.Woodfish.gameObject), new(0.2f, High - 0.003f, 0.04f), Quaternion.Euler(0, -84, 0));
+        if (fish && Gear.Level(Gear.Thing.Woodfish) > 0) foreach (var r in fish.GetComponentsInChildren<Renderer>(true)) if (r.name.Contains("LOD0")) r.shadowCastingMode = ShadowCastingMode.On;
+        if (fish) fish.SetActive(Gear.Level(Gear.Thing.Woodfish) > 0);
+        if (TryGetComponent<Workbench>(out var by)) by.Carved();
         if (crook) crook.SetActive(Gear.Level(Gear.Thing.Crook) > 0 && !stool.There);
     }
     static readonly int Things = System.Enum.GetValues(typeof(Gear.Thing)).Length;
@@ -43,14 +50,6 @@ public class Shelf : MonoBehaviour
         shelf = StuffBox.Lay("shelf", null, StuffBox.Camp(), 0.2f, 0.05f, 0.012f);
         shelf.name = "Shelf";
         foreach (var r in shelf.GetComponentsInChildren<MeshRenderer>()) if (!r.name.EndsWith("LOD2")) r.shadowCastingMode = ShadowCastingMode.On;
-        GameObject Add(GameObject thing, Vector3 at, Quaternion turn)
-        {
-            thing.transform.SetParent(shelf.transform, false);
-            thing.transform.SetLocalPositionAndRotation(at, turn);
-            foreach (var c in thing.GetComponentsInChildren<Collider>()) c.enabled = false;
-            foreach (var r in thing.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
-            return thing;
-        }
         // The rests on the lower row, crotch and point by turns; a fork's origin is its crotch, its point some 45 cm below that.
         for (int i = 0; rests.fork && i < 3; i++)
             forks.Add(Add(Instantiate(rests.fork), new(i % 2 == 0 ? 0.2f : -0.2f, Low + 0.016f, 0.075f - 0.075f * i), Quaternion.Euler(0, 6 - 5 * i, i % 2 == 0 ? -90 : 90)));
@@ -65,6 +64,15 @@ public class Shelf : MonoBehaviour
         Place();
         var solid = shelf.AddComponent<BoxCollider>();
         (solid.center, solid.size) = (new(0, 0.28f, 0), new(0.72f, 0.56f, 0.34f));
+    }
+
+    GameObject Add(GameObject thing, Vector3 at, Quaternion turn)
+    {
+        thing.transform.SetParent(shelf.transform, false);
+        thing.transform.SetLocalPositionAndRotation(at, turn);
+        foreach (var c in thing.GetComponentsInChildren<Collider>()) c.enabled = false;
+        foreach (var r in thing.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+        return thing;
     }
 
     /// Beside the way from the fire to the bed, two steps off it, its front to the fire.

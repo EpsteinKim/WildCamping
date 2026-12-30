@@ -67,10 +67,11 @@ public class Workbench : Chore
     }
     Transform woodfish;
 
-    /// Behind the cloth, its flank to whoever stands at the bench with the fire before them.
-    void Carved()
+    /// Behind the cloth until the shelf stands (Shelf shows a copy of it from then on).
+    public void Carved()
     {
         if (!bench || Gear.Level(Gear.Thing.Woodfish) == 0) return;
+        if (TryGetComponent<Shelf>(out var shelf) && shelf.Stands) { Woodfish.gameObject.SetActive(false); return; }
         Woodfish.SetLocalPositionAndRotation(new Vector3(0, Tall - 0.02f, 0.078f), Quaternion.Euler(0, 82, 0));
         Woodfish.gameObject.SetActive(true);
     }

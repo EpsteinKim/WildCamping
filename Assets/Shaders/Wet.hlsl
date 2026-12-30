@@ -48,8 +48,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #ifdef _SOOT
     // Measured on pictures: what is drawn is some five times less than ByTheFire reckons, and held by their full colour bare poles were black. So a fifth of it is told; of soot half, for its notches must not shine.
     float bare = smoothstep(0.45, 0.8, input.color.r);
-    held = ByTheFire(GetAbsolutePositionWS(posInput.positionWS), _Hearth, lerp(0.1, 0.04, bare));
-    held.y = lerp(held.x, ByTheFire(GetAbsolutePositionWS(posInput.positionWS), _Hearth, 0.008), bare); // sooty wood mirrors nothing, bare wood its 4 %
+    held = ByTheFire(GetAbsolutePositionWS(posInput.positionWS), _Hearth, lerp(0.1, 0.06, bare));
+    held.y = lerp(held.x, ByTheFire(GetAbsolutePositionWS(posInput.positionWS), _Hearth, 0.012), bare); // sooty wood mirrors nothing, bare wood its 4 %
 #elif !defined(_MATERIAL_FEATURE_SPECULAR_COLOR) && !defined(_MATERIAL_FEATURE_TRANSMISSION)
     UNITY_BRANCH if (_Hearth.w > 0 && abs(_Thickness - 2.5) > 0.6)
     {
@@ -189,10 +189,6 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // -1 marks the chalk on the practice cliff (ChalkBuilder): it takes the light of the rock it lies on, by day what the sunlit ground throws back as well (Rock.hlsl), or it was a blue-grey stain in the shade.
     if (_Thickness < -0.5) builtinData.bakeDiffuseLighting += surfaceData.baseColor * _SunLight.rgb * (0.14 * saturate(_SunWay.y * 4));
     builtinData.bakeDiffuseLighting += surfaceData.baseColor * licked;
-#ifndef _MATERIAL_FEATURE_SPECULAR_COLOR
-    UNITY_BRANCH if (abs(_Thickness - 2) < 0.1) // the ash; and the log one sits on
-#endif
-    Embers(builtinData, surfaceData, GetAbsolutePositionWS(posInput.positionWS), _Hearth, 0.1);
     // The lantern itself (3: CampBuilder.Skin). The light that has to reach over the ground stands in its middle, a thumb's length from the tubes: they and the cage burnt white. What looks at the flame takes no light but this:
     // orange-brown on the inner side, as on photographs, the outer side dark.
     UNITY_BRANCH if (abs(_Thickness - 3) < 0.1 && _LanternFlame.w > 0)

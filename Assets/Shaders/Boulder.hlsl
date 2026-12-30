@@ -6,9 +6,8 @@ SAMPLER(sampler_RockN);
 #include "Assets/Shaders/Among.hlsl"
 #include "Assets/Shaders/Spray.hlsl"
 #include "Assets/Shaders/LightNet.hlsl"
-#include "Assets/Shaders/Lamp.hlsl"
 
-float4 _SunLight, _SunWay, _Hearth; // set by Campfire.cs
+float4 _SunLight, _SunWay; // set by Campfire.cs
 
 // A loose stone of the valley. The scan gives its form, two pictures the ground has loaded anyway its grain, and where it lies gives the rest: soil at the foot, a dark band and
 // a brown film at the water, moss on the shaded side, lichen where it is dry.
@@ -164,6 +163,5 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     UNITY_BRANCH if (SkyShare() * _LightNet < 1) builtinData.bakeDiffuseLighting *= pow(min(1, Luminance(EvaluateAmbientProbe(float3(0, 1, 0))) / max(Luminance(EvaluateAmbientProbe(surfaceData.normalWS)), 1e-6)), 1 - SkyShare() * _LightNet);
     // Sunlit ground throws light back at what looks along it or down (as in Rock.hlsl): the shaded side of a stone was a black hole in a noon meadow.
     builtinData.bakeDiffuseLighting += surfaceData.baseColor * _SunLight.rgb * 0.1 * smoothstep(0.1, 0.3, _SunWay.y) * saturate(1 - surfaceData.normalWS.y); // a sun this low is behind the mountains for the ground
-    Embers(builtinData, surfaceData, p, _Hearth, 0.13); // the ring's inner faces at dusk
 #endif
 }

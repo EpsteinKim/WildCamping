@@ -442,4 +442,5 @@ To know:
 - Catfish: flank (.33,.31,.23), finer and softer marbling; in the noon sun it now shows over the whole side.
 - The masu's eye has no point of light by the fire because its own body stands between: the fire of `Hearth` reached 0 of 193 points of the eye, and the nearest place on it leaned 18 degrees off; on the carp 167 of 167, and 3 degrees. A rounder cornea in the normal map changed nothing and was taken out. Nothing was added: a point there would be false.
 - The dry fish of masu and lenok were made before their last bake in the second round; made anew.
-- `LandingCheck.DropsFire` and `DropsDay` took the place of `LightsA` and `LightsB`.
+- `LandingCheck.Drops` took the place of `LightsA` and `LightsB`.
+- Fourth round: the last Spray.shader went through Unity without error or warning, and spray 3.5 m off is there (70 drops, 15 of foam). The drops before the eye were in none of three pictures (nor in 05/fire-drops.jpg with the shader before it), so their bounded point and paler rim are still NOT seen. Each time they were thrown right after `spray.Clear()` and carried on by `Step`; where they showed (05/fire-masu, 06/noon-masu) older drops were still in the air. Cause not found: `Drops` now logs how many are in the picture before each shot.

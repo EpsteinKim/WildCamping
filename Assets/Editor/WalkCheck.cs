@@ -824,6 +824,58 @@ public static partial class WalkCheck
         Gear.Restore(null); Close();
     }
 
+    /// What Upgrades left unseen: six fish on the two poles, the pad once and twice stuffed, the wooden knob, by day and in the evening, and the words at the first use. Tools/unity.sh WalkCheck.Upgraded "WALKED"
+    public static void Upgraded()
+    {
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        void Part(string what, System.Action run) { try { run(); } catch (System.Exception e) { Debug.Log($"WALK {what} failed: {e.InnerException ?? e}"); } }
+        Begin(12); Known(); Keep("rod", "slept", "bait");
+        var (pouch, stool, dry) = (player.GetComponent<Pouch>(), player.GetComponent<Stool>(), player.GetComponent<Drying>());
+        Call(pouch, "Awake"); var making = player.GetComponent<Making>(); Call(making, "Awake"); // the pouch brings it making.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake"); dry.Begin(camper); stool.Begin(camper);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        void Seen(string name, Vector3 at, Vector3 from) { var (stood, turned) = (cam.transform.position, cam.transform.rotation); cam.transform.position = from; cam.transform.LookAt(at); Shot(name); (cam.transform.position, cam.transform.rotation) = (stood, turned); }
+        foreach (float firm in new[] { 1, 1.07f })
+        {
+            var s = new HullSim { Crew = true, Firm = firm }; s.Put(Vector3.zero, 0); s.Row(1, 1); float t = 0;
+            for (; s.At.z < 387 && t < 200; t += 1 / 60f) { s.Pace(1, 0, false, 1 / 60f); s.Tick(1 / 60f); }
+            Debug.Log($"WALK the island with the hands at {firm}: {t:0.0} s");
+        }
+        Gear.Restore(null);
+        for (int i = 0; i < 4; i++) Gear.Made(i < 3 ? Gear.Thing.Reel : Gear.Thing.Rack);
+        for (int i = 0; i < 3; i++) Gear.Made(i < 2 ? Gear.Thing.Grip : Gear.Thing.Seat);
+        var kinds = new[] { ("무지개송어", 1.4f), ("붕어", 0.5f), ("산천어", 0.2f), ("무지개송어", 0.4f), ("붕어", 0.3f), ("산천어", 0.3f) };
+        Part("fish", () => dry.Restore(kinds.Select((k, i) => new Drying.Hung { kind = k.Item1, kg = k.Item2, slot = i, from = Save.Clock() - i }).ToList()));
+        var rack = dry.rack;
+        Shore(); Vector3 bank = player.transform.position, out_ = player.transform.forward;
+        Part("seat", () => { Call(stool, "Build"); typeof(Stool).GetMethod("Set", any).Invoke(stool, new object[] { bank + out_ * 0.4f, player.transform.eulerAngles.y }); Call(stool, "Dress"); });
+        for (int turn = 0; turn < 2; turn++)
+        {
+            string when = turn == 0 ? "noon" : "evening";
+            if (turn == 1) { Object.FindAnyObjectByType<Day>().Show(19.2f); Play(1); }
+            Part("rack", () => { Stand(rack.TransformPoint(0.2f, 0, 1.7f), rack.position); Look(rack.TransformPoint(0, 1, 0)); Play(0.6f); Shot("rack-" + when); });
+            if (turn == 0) Part("rack side", () => Seen("rack-side", rack.TransformPoint(0.2f, 0.95f, 0), rack.TransformPoint(1.3f, 1.1f, 0.7f)));
+            Part("seat", () =>
+            {
+                Stand(bank - out_ * 0.9f, stool.At); Play(0.5f); if (turn == 0) Shot("pad-1"); if (Gear.Level(Gear.Thing.Seat) == 1) Gear.Made(Gear.Thing.Seat); Play(0.5f); Shot("pad-2-" + when);
+                Seen("pad-side-" + when, stool.At + Vector3.up * 0.3f, stool.At + Vector3.Cross(Vector3.up, out_) * 0.7f + Vector3.up * 0.5f);
+            });
+            Part("rod", () =>
+            {
+                Stand(bank - out_ * 0.3f + Vector3.Cross(Vector3.up, out_) * 1.5f, bank + out_ * 20); Play(1); Shot("rod-" + when);
+                for (int haul = 0; haul < (turn == 0 ? 2 : 1); haul++)
+                {
+                    Cast(); Play(2); angler.Reel = true; Play(1.6f); if (haul == 0) Shot("wind-" + when);
+                    float far = angler.Sim.LineLength, t0 = clock; string said = null;
+                    Until(() => { if (line.Contains("보람")) said = line; return angler.Sim.LineLength < 1.2f; }, 40); Debug.Log($"WALK haul {haul} {when}: the last {far:0.0} m in {clock - t0:0.0} s, said: {said}");
+                    if (said != null) Shot("words"); angler.Reel = false; Play(1.5f);
+                }
+            });
+        }
+        foreach (Gear.Thing t in System.Enum.GetValues(typeof(Gear.Thing))) while (Gear.Next(t) != null) Gear.Made(t);
+        Part("page", () => NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", any).Invoke(player.GetComponent<Notebook>(), new object[] { root, Notebook.GearAt }), $"{folder}/page-full.jpg"));
+        Gear.Restore(null); Close();
+    }
+
     /// The spool as it is held up when it is made, and the camp by the lantern at night: before, after step one, after step two; and how far the throws go. Tools/unity.sh WalkCheck.StepsHeld "WALKED", WalkCheck.StepsLit.
     public static void StepsHeld() => StepsSeen(9);
     public static void StepsLit() => StepsSeen(22);

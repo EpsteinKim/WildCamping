@@ -92,6 +92,8 @@ public class GearTests
         finally { Gear.Proved -= Hear; }
         foreach (Gear.Thing thing in System.Enum.GetValues(typeof(Gear.Thing)))
             for (; Gear.Next(thing) != null; Gear.Made(thing)) Assert.That((Gear.Gain(thing) != "", Gear.Name(thing) != thing.ToString()), Is.EqualTo((true, true)), thing.ToString());
+        Assert.That(Gear.Now(Gear.Thing.Reel), Does.Match("^빈 찌 거두기 5.5초, 처음보다 [23].*초 빠름$"));
+        foreach (Gear.Thing thing in System.Enum.GetValues(typeof(Gear.Thing))) if (Gear.Most(thing) > 0) Assert.That(Gear.Now(thing), Is.Not.Empty, thing.ToString());
     }
 
     /// Two or three plain fish a day by day: something new to be made opens on each of the first five days.

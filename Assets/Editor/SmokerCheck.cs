@@ -106,6 +106,33 @@ public static class SmokerCheck
             clock = 24 + 22.5; day.Show(clock); Hang(clock - 3, clock - 3);
             Stand(built.position + flap * 2.4f, middle); Shot("9-night-by-the-fire");
         });
+        // Where it stands, from the fire, from the drying pole and from the tent's way.
+        Step("place", () =>
+        {
+            clock = noon + 1; day.Show(clock); Hang(noon, noon);
+            var fire = camper.fire.transform.position;
+            Stand(fire + (fire - built.position).normalized * 1.2f, middle); Shot("10-from-the-fire");
+            var pole = Drying.Of(player, false).rack.position;
+            Stand(pole + (pole - built.position).normalized * 2.5f, middle); Shot("11-from-the-pole");
+            CampSpot bed = null; foreach (var c in Object.FindObjectsByType<CampSpot>(FindObjectsSortMode.None)) if (c.kind == CampSpot.Kind.Bed && (!bed || (c.transform.position - fire).sqrMagnitude < (bed.transform.position - fire).sqrMagnitude)) bed = c;
+            if (bed) { Stand(bed.transform.position + (bed.transform.position - fire).normalized * 2.5f + Vector3.up * 0, (fire + built.position) / 2 + Vector3.up * 0.6f); Shot("12-from-the-tent-way"); }
+            Debug.Log($"SMOKER from the tent {(bed ? Vector3.Distance(bed.transform.position, built.position) : -1):0.0} m, the fire {Vector3.Distance(fire, built.position):0.0} m");
+        });
+        // Saved with fish in the smoke, and opened again: the same fish, the same fire.
+        Step("save", () =>
+        {
+            Save.Folder = Path.Combine(Path.GetTempPath(), "wildcamping-smokercheck");
+            Directory.CreateDirectory(Save.Folder);
+            clock = noon + 2.2; day.Show(noon); Hang(noon, noon);
+            typeof(Drying).GetMethod("Start", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(smoker, null);
+            Save.Restart();
+            Hang(noon, noon);
+            Debug.Log($"SMOKER written {Save.Write()}: {System.Linq.Enumerable.Count(smoker.Hanging)} hang, fire at {lit.GetValue(smoker)}");
+            smoker.Restore(null); lit.SetValue(smoker, double.NaN);
+            Debug.Log($"SMOKER read {Save.Continue()}: {System.Linq.Enumerable.Count(smoker.Hanging)} hang, fire at {lit.GetValue(smoker)}");
+            Stand(built.position + flap * 0.9f, smoker.rack.position + Vector3.down * 0.15f, 0.55f); Shot("13-opened-again-gold");
+            Save.Close();
+        });
         Debug.Log("SMOKER SEEN " + Path.GetFullPath(folder));
     }
 }

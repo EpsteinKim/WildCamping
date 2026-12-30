@@ -1300,6 +1300,41 @@ public static partial class TackleCheck
         Shot("laidstrike-fight", 65, () => { angler.Reel = angler.Sim.Tension < 7; Step(); }, 8);
         Debug.Log("RODS laid strike" + log);
     });
+    /// 2026-12-30: the bell rung hard on the laid ledger rod at 21:30 (a fish drawing the bait off, Taking), every 0.1 s: the line tight from the
+    /// tip ring to the water, the tip nodding.
+    public static void RodLaidBell() => Run("rods-laidbell", 21.5, () =>
+    {
+        var shore = Shore();
+        var at = shore + new Vector3(1.5f, 0, 0);
+        Stand(at, at + new Vector3(-12, -0.1f, 0));
+        angler.TakeUp(Tackle.Float, true);
+        typeof(Angler).GetProperty("Ledger").SetValue(angler, true);
+        Call(angler, "NewRig");
+        angler.PutOn(Food.Worm); // a bare hook is not taken
+        for (int i = 0; i < 150; i++) Step();
+        angler.Hold = true; for (float t = 0; t < 0.6f; t += 1 / 60f) Step(); angler.Hold = false;
+        for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+        for (int i = 0; i < 120; i++) Step();
+        Call(angler, "Lay");
+        for (int i = 0; i < 150; i++) Step();
+        angler.Meet(Species.Of("잉어"), 1.5f, 8 + 5 * 1.5f, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+        int k = 0; for (; k < 60 * 90 && angler.Sim.Fish != FishState.Taking; k++) Step();
+        Debug.Log($"RODS laid bell: {angler.Sim.Fish} after {k / 60f:0.0} s, laid {angler.Laid}");
+        var line = Of<LineRenderer>(angler, "line");
+        var log = new System.Text.StringBuilder(); int frame = 0;
+        var (sideAt, lookAt) = SideOf(0.6f);
+        Pair("laidbell", 0.1f, () =>
+        {
+            Step();
+            if (++frame % 6 == 0)
+            {
+                var pts = new Vector3[line.positionCount]; line.GetPositions(pts);
+                float worst = 0; for (int i = 1; i < pts.Length - 1; i++) worst = Mathf.Max(worst, Vector3.Angle(pts[i] - pts[i - 1], pts[i + 1] - pts[i]));
+                log.Append($" {frame / 60f:0.0} s: {angler.Sim.Fish}, laid {angler.Laid}, sharpest corner {worst:0} deg;");
+            }
+        }, sideAt, lookAt);
+        Debug.Log("RODS laid bell strip:" + log);
+    });
     static void NearCount(Tackle way, float kg) => Run("rods-nearcount", 12, () =>
     {
         var shore = Shore();

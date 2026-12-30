@@ -58,19 +58,34 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         if (drinks)
         {
             // Old grey wood and rope soak it up: dark all over, upright boards too, matt but for a sheen aslant, and the wood shows its red again. (The dark end of the picture makes half of these two thirds.) By Soak and Film the boards hardly darkened, under a grey veil of mirrored sky.
-            surfaceData.baseColor *= lerp(1, _Thickness > 5.5 ? 0.73 : boards ? float3(0.42, 0.35, 0.29) : float3(0.62, 0.53, 0.45), wet);
+            surfaceData.baseColor *= lerp(1, _Thickness > 5.5 ? 0.73 : boards ? float3(0.3, 0.25, 0.205) : float3(0.62, 0.53, 0.45), wet);
             surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, min(surfaceData.perceptualSmoothness, 0.45), wet);
             surfaceData.specularOcclusion *= lerp(1, lerp(0.1, 0.5, aslant), wet);
             UNITY_BRANCH if (_Thickness < 5.5)
             {
-                // On what lies level the rain stands: a film in patches that fills the grain and mirrors the sky. Without it the soaked thwarts, matt all over, looked dry. All over it was a grey veil; stronger and with an edge it was white paint.
-                float3 level = normalize(input.tangentToWorld[2]), own = TransformWorldToObject(posInput.positionWS);
-                float film = wet * smoothstep(0.75, 0.97, level.y) * 0.7 * smoothstep(0.30, 0.80, Grain(own * float3(2.6, 2.6, 1.3)) * 0.7 + Grain(own * 9) * 0.3);
-                surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, level, film * 0.85));
-                surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.8, film);
+                // On what lies level the rain stands: a film, long along the grain (v runs along it, 2.2 m to the picture). Its brightness is the angle's alone: from above dark wood shows through it, low towards the end of the boat it is the sky. One brightness from everywhere was mould.
+                float3 level = normalize(input.tangentToWorld[2]);
+                float2 lie = input.texCoord0.xy * 2.2;
+                float film = wet * smoothstep(0.75, 0.97, level.y) * smoothstep(0.36, 0.66, Grain(float3(lie.x * 4, lie.y * 0.7, 0.3)) * 0.8 + Grain(float3(lie.x * 22, lie.y * 3, 0.7)) * 0.2);
+                surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, level, film * 0.9));
+                surfaceData.baseColor *= lerp(1, 0.8, film);
+                surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.88, film);
                 surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR;
-                surfaceData.specularColor = Sheen(0.5 * film * ByDay(), surfaceData.normalWS, -posInput.positionWS, 0, _SunWay.xz);
-                surfaceData.specularOcclusion = lerp(surfaceData.specularOcclusion, 0.45, film);
+                surfaceData.specularColor = lerp(0.04, 0.025, film);
+                surfaceData.specularOcclusion = lerp(surfaceData.specularOcclusion, 0.9, film);
+                // Drops along the lower edge of the thwarts, which lies 16.6 cm over the waterline.
+                float edge = (TransformWorldToObject(posInput.positionWS).y - 0.1705) / 0.004; // the boat's own height: it rolls
+                UNITY_BRANCH if (boards && abs(edge) < 1 && abs(dot(level, TransformObjectToWorldDir(float3(0, 0, 1)))) > 0.8)
+                {
+                    float cell = lie.y / 0.028, own = frac(sin(floor(cell) * 12.99) * 43758.5);
+                    float2 at = float2((frac(cell) - 0.3 - 0.4 * own) * 7, edge);
+                    float drop = wet * step(0.4, own) * smoothstep(1, 0.8, length(at));
+                    surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, level + float3(0, at.y * 1.6 + 0.3, 0), drop));
+                    surfaceData.baseColor *= lerp(1, 0.6, drop);
+                    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.93, drop);
+                    surfaceData.specularColor = lerp(surfaceData.specularColor, 0.12, drop);
+                    surfaceData.specularOcclusion = lerp(surfaceData.specularOcclusion, 1, drop);
+                }
             }
         }
         else Soak(wet, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);

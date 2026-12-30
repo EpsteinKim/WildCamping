@@ -80,8 +80,8 @@ public static partial class WalkCheck
             camper.Tick(Dt, use, turn, wheel, false); wheel = 0;
             if (life) life.transform.Find("Spray").GetComponent<ParticleSystem>().Simulate(Dt, true, false); // the splash of a take: without it the words spoke of water that never moved
             if (camper.Cooking != null) camper.steam.Simulate(Dt, true, false); // what the words of the roast speak of
+            if (angler.enabled != inHand) Call(angler, (inHand = angler.enabled) ? "OnEnable" : "OnDisable"); // Unity does not outside play mode, where it comes at once: a rod shown a step too late fell out of the boat's cradle
             if (angler.enabled) angler.Tick(Dt);
-            if (angler.enabled != inHand) Call(angler, (inHand = angler.enabled) ? "OnEnable" : "OnDisable"); // Unity does not outside play mode
             hands.Draw(Dt);
             guide.Step(Dt);
             if (Words && Words.enabled) Words.Tick(Dt);

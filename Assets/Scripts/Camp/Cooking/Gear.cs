@@ -126,10 +126,15 @@ public static class Gear
     /// merely brighter, the eye took it back at once and nothing was seen of it.
     public static float Light => 1 + 0.5f * Level(Thing.Lantern);
 
-    /// Times the slip of the blades in a stroke (HullSim.Firm): hands that do not slide pull harder, and the boat goes some 5 in a hundred faster; on oars a hand longer 12.
-    public static float Row => Level(Thing.Oar) switch { 0 => 1, 1 => 1.07f, _ => 1.17f };
-    /// The share of the water's drag left on the hull (HullSim.Rough): scraped and tarred it goes 15 in a hundred faster.
-    public static float Drag => Level(Thing.Hull) > 0 ? 0.7f : 1;
+    /// Times the slip of the blades in a stroke (HullSim.Firm): hands that do not slide pull harder, and oars a hand longer reach further.
+    public static float Row => Firm(Level(Thing.Oar));
+    /// The share of the water's drag left on the hull (HullSim.Rough), less once it is scraped and tarred.
+    public static float Drag => Rough(Level(Thing.Hull));
+    public static float Firm(int oar) => oar switch { 0 => 1, 1 => 1.07f, _ => 1.17f };
+    public static float Rough(int hull) => hull > 0 ? 0.7f : 1;
+    /// Seconds from the home shore to the island (387 m) and to deep water (82 m), by the steps of the hull and the oars; measured with HullSim, and HullTests holds them to it.
+    static readonly (int island, int deep)[,] Trips = { { (96, 27), (91, 26), (85, 25) }, { (86, 26), (81, 25), (76, 23) } };
+    public static (int island, int deep) Trip(int oar, int hull) => Trips[Math.Min(hull, 1), Math.Min(oar, 2)];
     /// Times as quick a rod is taken up for another, with cord on the grip; a bait or a lure put on, with loops on the pouch.
     public static float Handy => Quick(Level(Thing.Grip));
     public static float Loose => Quick(Level(Thing.Loops));
@@ -161,17 +166,18 @@ public static class Gear
     /// What the next step of a thing brings, before and after, in figures; the rest of the gear as it is now.
     public static string Gain(Thing thing)
     {
-        int n = Level(thing), reel = Level(Thing.Reel), grip = Level(Thing.Grip);
+        int n = Level(thing), reel = Level(Thing.Reel), grip = Level(Thing.Grip), oar = Level(Thing.Oar), hull = Level(Thing.Hull);
+        static string Sooner((int island, int deep) was, (int island, int deep) now) => $"섬까지 {was.island}초에서 {now.island}초, 깊은 물까지 {was.deep}초에서 {now.deep}초";
         return thing switch
         {
             Thing.Line => $"가장 먼 던지기 {31 + 2 * n} m에서 {33 + 2 * n} m",
             Thing.Reel => "빈 찌 거두기 " + From(Empty(reel, grip), Empty(reel + 1, grip)),
             Thing.Lantern => n == 0 ? "불빛이 닿는 둘레 5 m에서 5.7 m" : "불빛이 닿는 둘레 5.7 m에서 6.3 m",
             Thing.Float => "찌 굵기는 절반 남짓, 길이는 4분의 1 더 길게",
-            Thing.Oar => n == 0 ? "배가 5% 빠르게" : "배가 처음보다 5%에서 12% 빠르게",
-            Thing.Hull => "배가 15% 빠르게",
-            Thing.Cradle => "배에서도 낚싯대를 걸쳐 두고 두 손을 비움",
-            Thing.Bowlamp => "배의 등불을 높이 걸어 앞 물을 비춤",
+            Thing.Oar => Sooner(Trip(oar, hull), Trip(oar + 1, hull)),
+            Thing.Hull => Sooner(Trip(oar, hull), Trip(oar, hull + 1)),
+            Thing.Cradle => "노를 저을 때 낚싯대를 뱃전에 걸어 둔다",
+            Thing.Bowlamp => "뱃머리에 등불을 걸어 밤에도 앞이 보인다",
             Thing.Cloth => "담는 것 12개에서 16개",
             Thing.Rest => $"들고 다니는 받침 {n}개에서 {n + 1}개",
             Thing.Seat => n == 0 ? "앉아서 몸이 식기까지 10분에서 30분" : "앉아서 몸이 식기까지 30분에서 45분",
@@ -186,7 +192,7 @@ public static class Gear
     /// What a thing nothing more is made for does now, and how far that is from the first day; "" when there is nothing to say.
     public static string Now(Thing thing)
     {
-        int reel = Level(Thing.Reel), grip = Level(Thing.Grip);
+        int reel = Level(Thing.Reel), grip = Level(Thing.Grip), oar = Level(Thing.Oar), hull = Level(Thing.Hull);
         static string Quicker(float now, float first) => $"{S(Half(now))}, 처음보다 {S(Math.Max(0.5f, Half(first - now)))} 빠름";
         return thing switch
         {
@@ -201,10 +207,9 @@ public static class Gear
             Thing.Grip => "빈 찌 거두기 " + Quicker(Empty(reel, grip), Empty(reel, 0)),
             Thing.Loops => "미끼 꿰기 " + Quicker(3.1f / Loose, 3.1f),
             Thing.Rack => "생선 여섯 마리를 말림, 처음보다 셋 더",
-            Thing.Oar => "배가 처음보다 12% 빠름",
-            Thing.Hull => "배가 처음보다 15% 빠름",
-            Thing.Cradle => "배에서 찌를 던지고 F로 걸쳐 둠",
-            Thing.Bowlamp => "등불을 들고 타면 뱃머리에 높이 걸림",
+            Thing.Oar or Thing.Hull => $"섬까지 {Trip(oar, hull).island}초, 처음보다 {Trip(0, 0).island - Trip(oar, hull).island}초 빠름",
+            Thing.Cradle => "노를 젓는 동안 낚싯대가 뱃전에 걸려 있음",
+            Thing.Bowlamp => "뱃머리 장대에 등불을 걸 수 있음",
             _ => "",
         };
     }

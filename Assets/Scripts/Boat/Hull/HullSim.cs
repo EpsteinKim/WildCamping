@@ -27,7 +27,7 @@ public class HullSim
     const float Holds = 400;
     /// How hard the back goes with it, 0 an easy stroke, 1 a brisk one, 1.3 in a hurry (Pace). Quicker than a man rows: the island lies 390 m off, and at the true 1.2 m/s the way there took more than five minutes.
     public float Haste { get; private set; }
-    float Slip => Mathf.LerpUnclamped(1.3f, 1.95f, Haste) * Firm;
+    float Slip => Mathf.LerpUnclamped(1.2f, 1.6f, Haste) * Firm;
     /// The arms follow only this much of the water that already runs past: at five metres a second a true stroke would be over in a fifth of a second, a twitch.
     const float Follow = 0.6f;
     float shove; // what the blades give, as it reaches the hull: through arms and back, not as a blow
@@ -83,6 +83,16 @@ public class HullSim
         var way = by.normalized;
         float into = Vector3.Dot(velocity, way);
         if (into < 0) velocity -= way * (into * (1 + bounce));
+    }
+
+    /// Against something hard that lies `deep` metres in the hull, out of it by `way`: pushed clear a little at a step, and what way it had into it is gone. It gives back a quarter, but never more than a
+    /// slow step: at six metres a second the boat stops there and is not thrown. Returns how hard it hit, m/s; 0 for a touch.
+    public float Strike(Vector3 way, float deep)
+    {
+        float hit = -Vector3.Dot(velocity, way);
+        Shove(way * Mathf.Min(deep, 0.05f), hit > 0 ? Mathf.Min(0.25f, 0.3f / hit) : 0);
+        if (hit > 1.5f) Haste = shove = 0; // the oars lose their time
+        return hit;
     }
 
     public void Kick(float rolled, float pitched) { rolling += rolled; pitching += pitched; }
@@ -146,7 +156,7 @@ public class HullSim
         shove += (driven - shove) * h / 0.22f;
         bool pulled = Pull.x != 0 || Pull.z != 0;
         // Long and narrow: easy to move ahead, hard to move aside, and the skeg aft keeps it on its way.
-        float fast = Mathf.Abs(along), drag = Rough * (1.4f * fast + 1.7f) * along;
+        float fast = Mathf.Abs(along), drag = Rough * (2.1f * fast + 1.7f) * along;
         // Nobody rows: the blades trail flat on the water and take the way off, so one comes to lie where one wants to fish. Drawn by a fish it goes as heavily as ever.
         bool let = wanted0 == 0 && wanted1 == 0;
         if (let) drag = (7 * fast + 5) * along + (pulled ? 0 : 70 * Mathf.Max(0, fast - 0.6f) * Mathf.Sign(along));

@@ -255,7 +255,7 @@ public static class BoatBuilder
 
         var wake = new GameObject("Wake").AddComponent<WaterDecal>();
         wake.transform.SetParent(go.transform, false);
-        (wake.material, wake.resolution, wake.regionSize, wake.amplitude) = (Wake(), new Vector2Int(256, 512), new Vector2(8, 16), 0);
+        (wake.material, wake.resolution, wake.regionSize, wake.amplitude) = (Wake(), new Vector2Int(256, 512), new Vector2(10, 20), 0);
         wake.gameObject.SetActive(false);
         boat.wake = wake;
 
@@ -350,15 +350,16 @@ public static class BoatBuilder
         return AssetDatabase.LoadAssetAtPath<Texture2D>(Art + file);
     }
 
-    /// The waves that stand behind a hull at a rower's pace, by Kelvin's sum: the bow presses waves in every direction, those stay that are as fast as the boat, and the stern draws the opposite ones.
+    /// The waves that stand behind a hull under way, by Kelvin's sum: the bow presses waves in every direction, those stay that are as fast as the boat, and the stern draws the opposite ones.
     /// (Drawn by hand they were a row of equal loops beside the gunwale.)
     internal static Material Wake()
     {
         const int w = 256, h = 512;
-        const float wide = 8, length = 16, bow = 2.3f - 1.9f; // metres; where the stem is, from the front edge
+        const float wide = 10, length = 20, bow = 2.3f - 1.9f; // metres; where the stem is, from the front edge
         var t = AssetDatabase.LoadAssetAtPath<Texture2D>(World + "boat_wake.asset");
         if (!t) AssetDatabase.CreateAsset(t = new Texture2D(w, h, TextureFormat.RHalf, false, true) { wrapMode = TextureWrapMode.Clamp }, World + "boat_wake.asset");
-        const float pace = 1.15f, press = 0.13f, stern = 3.9f; // metres a second; how wide the bow presses; metres from the stem
+        const float pace = 2.4f, press = 0.22f, // well under the cruise: at that the arms lie so close to the hull that the rail hides them from the thwart
+             stern = 3.9f; // metres a second; how wide the bow presses; metres from the stem
         float X(int i) => Mathf.Abs((i + 0.5f) / w - 0.5f) * wide;
         float S(int j) => (1 - (j + 0.5f) / h) * length - bow;
         var z = new float[w / 2 * h];
@@ -371,7 +372,7 @@ public static class BoatBuilder
             for (int j = 0; j < h; j++)
             {
                 float s = S(j);
-                back[j] = much * Mathf.Exp(-Mathf.Max(0, s) / 6) * (Mathf.Cos(k * cos * s) * Mathf.Clamp01((s + 0.3f) / 0.5f) - 0.7f * Mathf.Cos(k * cos * (s - stern)) * Mathf.Clamp01((s - stern + 0.2f) / 0.5f));
+                back[j] = much * Mathf.Exp(-Mathf.Max(0, s) / 9) * (Mathf.Cos(k * cos * s) * Mathf.Clamp01((s + 0.3f) / 0.5f) - 0.7f * Mathf.Cos(k * cos * (s - stern)) * Mathf.Clamp01((s - stern + 0.2f) / 0.5f));
             }
             for (int i = 0; i < w / 2; i++) out_[i] = Mathf.Cos(k * Mathf.Sin(turn) * X(i));
             for (int j = 0; j < h; j++) for (int i = 0; i < w / 2; i++) z[j * w / 2 + i] += back[j] * out_[i];

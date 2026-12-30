@@ -854,7 +854,7 @@ public static partial class WalkCheck
             {
                 By(1.1f); bench.Use(spot); Page("sheet-" + when); Raise();
                 Into("sheet-" + when); Play(0.6f); Shot("held-" + when);
-                Journal.Lit(book.Bare, new MaterialPropertyBlock()); Into("page-first"); Play(0.1f); Shot("notebook-" + when);
+                Journal.Lit(book.Bare, new MaterialPropertyBlock(), camper.fire); Into("page-first"); Play(0.1f); Shot("notebook-" + when);
                 bench.Shut();
             });
             if (when == "evening") break;
@@ -1004,6 +1004,51 @@ public static partial class WalkCheck
             typeof(Lantern).GetMethod("Light", any).Invoke(player.GetComponent<Lantern>(), new object[] { false });
             foreach (var log in camper.fire.Sim.Logs) (log.Burnt, log.Caught) = (0.5f, 1);
             camper.fire.Sim.Light(); Beside(1.1f); Play(6); Held("fire", (0, 1, 0), (0.1f, 1, 0), (0.3f, 1, 0));
+        });
+        Gear.Restore(null); Stuff.Restore(null); Close();
+    }
+
+    /// The sheet of the bench in the hands as the game lights it: at dusk, by the moon, by a lamp, by the fire (and at other strengths) and 5 m from it. Tools/unity.sh WalkCheck.NightPaper "WALKED"
+    public static void NightPaper()
+    {
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        void Part(string what, System.Action run) { try { run(); } catch (System.Exception e) { Debug.Log($"WALK {what} failed: {e.InnerException ?? e}"); } }
+        Begin(12); Known(); Keep("rod", "slept", "bait", "ate");
+        Vector3 fire = camper.fire.transform.position, pile = camper.woodpile.position;
+        if (camper.fire.Sim.Logs.Count == 0) Part("wood", () =>
+        {
+            Walk(pile, 1.3f); Look(pile + Vector3.up * 0.2f); Await("장작 들기", 20); Play(0.1f, true); Play(1.5f);
+            Walk(fire, 1.5f); Look(fire + Vector3.up * 0.2f); Await("장작 넣기", 20); Play(0.1f, true); Play(3);
+        });
+        var pouch = player.GetComponent<Pouch>(); Call(pouch, "Awake"); pouch.Begin(camper);
+        Gear.Restore(null); Stuff.Restore(null);
+        var bench = player.AddComponent<global::Workbench>(); bench.Begin(camper);
+        Transform at = GameObject.Find("Bench").transform; var spot = at.GetComponent<CampSpot>();
+        var (paper, book, day) = (player.GetComponent<LastPage>(), player.GetComponent<Notebook>(), Object.FindAnyObjectByType<Day>());
+        void Held(string when, float off, params float[] glows)
+        {
+            Stand(fire + (at.position - fire).normalized * off, fire); Look(fire + Vector3.up * 0.3f); Play(1); bench.Use(spot);
+            NotebookCheck.Picture(paper, root => WorkbenchPage.Draw(paper, root, bench.Board, pouch.Count), $"{folder}/sheet.jpg");
+            var print = new Texture2D(2, 2); print.LoadImage(File.ReadAllBytes($"{folder}/sheet.jpg")); Graphics.Blit(print, book.Spread); Object.DestroyImmediate(print);
+            var hold = typeof(global::Workbench).GetMethod("Hold", any);
+            for (float t = 0; t < 2; t += 0.1f) { hold.Invoke(bench, new object[] { 0.1f }); Play(0.1f); }
+            var block = new MaterialPropertyBlock(); book.Bare.GetPropertyBlock(block);
+            Debug.Log($"WALK {when}: fire {camper.fire.Lit:0} cd at {(book.Bare.transform.position - fire).magnitude:0.0} m, glow {block.GetColor("_EmissiveColor")}, night {Day.IsNight}");
+            Shot("held-" + when);
+            foreach (float k in glows)
+            {
+                block.SetColor("_EmissiveColor", new Color(1, 0.62f, 0.32f) * k); book.Bare.SetPropertyBlock(block); Play(1); Shot(System.FormattableString.Invariant($"held-{when}-{k}"));
+            }
+            bench.Shut();
+        }
+        Part("dusk", () => { day.Show(19.2f); Held("dusk", 2); });
+        Part("moon", () => { day.Show(22.5f); Held("moon", 2); });
+        Part("lamp", () => { Stand(fire + (at.position - fire).normalized * 2, fire); Lamp(); Play(1); Held("lamp", 2); });
+        Part("fire", () =>
+        {
+            typeof(Lantern).GetMethod("Light", any).Invoke(player.GetComponent<Lantern>(), new object[] { false });
+            foreach (var log in camper.fire.Sim.Logs) (log.Burnt, log.Caught) = (0.5f, 1);
+            camper.fire.Sim.Light(); Play(6); Held("fire", 2, 0.75f); Held("far", 6);
         });
         Gear.Restore(null); Stuff.Restore(null); Close();
     }

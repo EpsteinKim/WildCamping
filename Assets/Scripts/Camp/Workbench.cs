@@ -101,7 +101,6 @@ public class Workbench : Chore
         sheet.gameObject.SetActive(true);
         var size = sheet.GetComponent<MeshFilter>().sharedMesh.bounds;
         for (int i = 0; i < 2; i++) camper.Reading[i] = HandHold.Leaf(sheet.transform, i * 2 - 1, size.extents.x, size.max.z);
-        Journal.Lit(sheet, new MaterialPropertyBlock());
         Rustle();
         Print();
         Hold(0);
@@ -127,10 +126,12 @@ public class Workbench : Chore
         Read(Controls.Step, Controls.LeftPressed, Controls.Pressed(Key.E), Controls.Pressed(Key.Tab));
     }
 
+    MaterialPropertyBlock block;
     void LateUpdate() { if (Open) Hold(Time.deltaTime); }
 
     void Hold(float dt)
     {
+        Journal.Lit(sheet, block ??= new(), camper.fire);
         lift = Mathf.Min(1, lift + dt / 0.55f);
         float k = Mathf.SmoothStep(0, 1, lift);
         sheet.transform.SetLocalPositionAndRotation(Vector3.Lerp(Before + new Vector3(0.03f, -0.26f, -0.02f), Before, k), Quaternion.Slerp(Quaternion.Euler(50, 0, 6), Quaternion.Euler(4, 0, -1.5f), k) * Upright);

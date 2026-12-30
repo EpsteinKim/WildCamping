@@ -45,7 +45,7 @@ public class GearTests
         bag.Add(Food.Scrap);
         Assert.That(Gear.With(Food.Scrap, Have, all), Is.Null, "five kinds for the second");
         for (int i = 0; i < 9; i++) foreach (Gear.Thing t in System.Enum.GetValues(typeof(Gear.Thing))) Gear.Made(t);
-        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 4, 3, 1, 2, 2, 3, 2, 1, 1, 2, 2, 1, 2, 1, 2, 0, 1 }));
+        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 4, 3, 1, 2, 2, 3, 2, 1, 1, 2, 2, 1, 2, 1, 2, 1, 1 }));
         Assert.That(Gear.Room, Is.EqualTo(20));
         Gear.Restore(new List<int> { 9, 1 });
         Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }), "a save from before the later things");

@@ -29,6 +29,26 @@ public class CraftsTests
         Assert.That(Next(s), Is.Null);
     }
 
+    /// A seat for the water once one has waited beside a rod; the next step of a thing made, as soon as its stuff is there, once.
+    [Test]
+    public void TheSeatAndTheNextStepAreTold()
+    {
+        for (int i = 0; i < 5; i++) all.Add(new Catch { kind = "붕어" + i, kg = 0.3f, hours = 12 });
+        told.Add("gear");
+        var s = Now();
+        s.stool = true;
+        Assert.That(Crafts.Next(s).words, Does.Contain("통나무를 보고 F"));
+        told.Add(Next(s));
+        Assert.That(Next(s), Is.Null);
+        Gear.Made(Gear.Thing.Line);
+        bag.Add(Food.Scrap);
+        Assert.That(Next(s), Is.Null);
+        bag.Add(Food.Scrap);
+        Assert.That(Crafts.Next(s).words, Does.StartWith("줄에 기름 한 번 더 먹이기도 할 수 있습니다").And.Length.LessThan(62));
+        told.Add(Next(s));
+        Assert.That(Next(s), Is.Null);
+    }
+
     /// Before the first meal nothing distracts; then each once: what it takes, and with that in the pouch the keys. One made is not spoken of again.
     [Test]
     public void EachIsToldOnceWhenItHelps()

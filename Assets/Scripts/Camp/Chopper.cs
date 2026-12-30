@@ -75,6 +75,16 @@ public class Chopper : Chore
         return null;
     }
 
+    /// A round to sit on can be spared (Stool): nothing is being split.
+    public bool Spare => act == Act.None && Next(rounds, true);
+    /// Takes one off the pile; where it lay.
+    public Pose Give()
+    {
+        var round = Next(rounds, true);
+        round.gameObject.SetActive(false);
+        return new(round.position, round.rotation);
+    }
+
     public override string Offer(CampSpot spot)
     {
         if (act == Act.Ready) return raise > 0 ? "통나무 한가운데를 보며 놓으세요" : "왼쪽 버튼을 누르고 있으면 도끼를 들고, 놓으면 내리칩니다   E  그만두기";

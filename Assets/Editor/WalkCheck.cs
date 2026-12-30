@@ -1930,6 +1930,74 @@ public static partial class WalkCheck
         Close();
     }
 
+    /// A seat of one's own: a round taken off the pile, carried to the water and set down; the pad and the stick for the lantern made; the rod laid, sat down before it, a cup, the bell and the strike from the seat. Tools/unity.sh WalkCheck.Seat "WALKED"
+    public static void Seat()
+    {
+        Evening(20.6f, 2);
+        (W, H) = (1920, 1080);
+        Save.Folder = folder + "/save"; Save.Restart();
+        Keep("cast", "bait", "rod", "slept", "boat", "ate");
+        foreach (var key in new[] { "cast", "float", "hooked", "release", "notebook", "walk", "fed", "woke", "laid" }) Hint.First(key);
+        Angler.Catches.Add(new Catch { kind = "붕어", kg = 0.3f, where = "동쪽 물가", reach = Beats.Shore, hours = 22, by = "ledger" });
+        object Run(object on, string what, params object[] with) => on.GetType().GetMethod(what, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(on, with);
+        void Says(string when) { var g = (Goals.Goal)Of(guide, "goal"); Debug.Log($"WALK {when}: {g.words} | {g.keys} | {line}"); }
+        var (stool, chopper, lantern) = (player.GetComponent<Stool>(), player.GetComponent<Chopper>(), player.GetComponent<Lantern>());
+        var pouch = player.GetComponent<Pouch>(); Call(pouch, "Awake"); // nothing wakes by itself here
+        var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        Shore(); Vector3 bank = player.transform.position, lands = (Vector3)Of(guide, "lands"), out_ = Vector3.ProjectOnPlane(lands - bank, Vector3.up).normalized;
+
+        // From the pile. F itself is not pressed here.
+        var pile = chopper.rounds.position;
+        Stand(pile + (bank - pile).normalized * 1.5f, pile); Look(pile + Vector3.up * 0.1f); Play(6); Says("before the pile");
+        Run(stool, "Take"); Play(0.75f); Shot("s0-taken"); Play(0.35f); Shot("s0-tipped"); Play(1.2f);
+        // On foot with it: the body itself moves, as in Walker, against what stands in the way.
+        var feet = player.GetComponent<CharacterController>();
+        void Steps(Vector3 to, float metres)
+        {
+            Look(new Vector3(to.x, player.transform.position.y + 0.9f, to.z));
+            for (float gone = 0; gone < metres; gone += 2.2f * Dt) { feet.Move((Vector3.ProjectOnPlane(to - player.transform.position, Vector3.up).normalized * 2.2f + Vector3.down * 2) * Dt); Play(Dt * 0.5f); }
+        }
+        var set = player.transform.position; Steps(bank, 1.6f); Shot("s1-carried"); Steps(bank, 1.6f);
+        Debug.Log($"WALK with the log in the arms {Vector3.Distance(set, player.transform.position):0.0} m of 3.2 on foot, feet held {walker.Seated}"); Says("in the arms");
+        Stand(bank, bank + out_ * 2); Play(0.5f); Look(bank + out_ * 0.95f); Play(0.5f);
+        stool.Use(null); Play(0.7f); Play(0.42f); Shot("s2-lowered"); Play(0.45f); Play(1); Says("set down");
+        Debug.Log($"WALK the seat {stool.There}, {Vector3.Distance(stool.At, bank):0.0} m off, {stool.At.y - ground.SampleHeight(stool.At) - ground.transform.position.y:0.00} m over the ground, eye {cam.transform.localPosition.y:0.00}, feet held {walker.Seated}");
+
+        // Both things for it, in the hands and in their place.
+        foreach (var thing in new[] { Gear.Thing.Seat, Gear.Thing.Crook }) { Stand(camper.fire.transform.position + Vector3.right * 1.6f, camper.fire.transform.position); making.Begin(Gear.Next(thing).Value); Play(13); Debug.Log($"WALK made {thing} {Gear.Level(thing)}: {line}"); }
+
+        // The lantern, taken up and hung on the stick.
+        Stand(stool.At - out_ * 0.9f, stool.At + out_ * 3); 
+        lantern.Use(lantern.lantern.GetComponent<CampSpot>()); Play(1.5f); Says("lantern in hand");
+        lantern.Use(null); Play(1);
+        Debug.Log($"WALK lantern hangs {Of2(lantern, "Hung")}, {lantern.lantern.position.y - ground.SampleHeight(lantern.lantern.position) - ground.transform.position.y:0.00} m over the ground");
+        var aside = stool.At - out_ * 2.2f + Vector3.Cross(Vector3.up, out_) * 1.2f;
+        Walk(aside, 0.1f); Look(stool.At + Vector3.up * 0.4f + out_ * 0.5f); Play(0.5f); Shot("s4-walked");
+        // Set somewhere else at once, as a journey opened anew sets one: the first frame drawn after it.
+        Stand(aside + Vector3.Cross(Vector3.up, out_) * 6, stool.At); Play(1); Stand(aside, stool.At + Vector3.up * 0.4f + out_ * 0.5f); Play(Dt * 0.5f); Shot("s4-first-frame"); Stand(stool.At - out_ * 0.55f, stool.At + Vector3.up * 0.3f); Play(0.5f); Shot("s4-pad");
+
+        // Down on it, then cast and lay the rod from there.
+        Stand(stool.At - out_ * 0.7f, stool.At); Play(0.4f, true); Play(2.2f); Debug.Log($"WALK sits {stool.Sat}, padded {Warmth.Padded}");
+        typeof(Angler).GetProperty("Ledger").SetValue(angler, true); Run(angler, "NewRig"); angler.PutOn(Food.Worm); Play(1);
+        Look(lands + Vector3.up); Play(0.5f);
+        angler.Hold = true; Until(() => angler.Lands is { } at && Vector3.ProjectOnPlane(at - lands, Vector3.up).magnitude < 1.5f, 4); angler.Hold = false; Until(() => angler.InWater, 6); Play(4);
+        bool may = Until(() => (bool)typeof(Angler).GetProperty("CanLay", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(angler), 5);
+        Says($"thrown from the seat, can be laid {may}");
+        if (may) { Run(angler, "Lay"); Play(3); Look(angler.Tip + Vector3.down * 0.5f); Play(0.5f); Says("laid"); Shot("s5-waits"); }
+        Until(() => angler.Sim.Fish is FishState.None or FishState.Taking, 60);
+        angler.Sim.SendFish(angler.Sim.FloatPosition + Vector3.left, 0.9f, 10);
+        Debug.Log($"WALK it draws: {Until(() => angler.Sim.Fish == FishState.Taking, 40)}, sits {stool.Sat}");
+        Play(0.2f); Says("bell"); angler.Hold = true; Play(0.1f); angler.Hold = false; Until(() => angler.Sim.Fish == FishState.Hooked, 3); Play(0.5f); Shot("s6-rising"); Play(1.3f);
+        Debug.Log($"WALK after one press: {angler.Sim.Fish}, seated {camper.Seated}"); Says("struck");
+        var book = player.GetComponent<Notebook>();
+        NotebookCheck.Picture(player.GetComponent<LastPage>(), root => Run(book, "Draw", root, Notebook.SeatAt), $"{folder}/s7-page.jpg");
+        Save.Close();
+        Close();
+    }
+    static void Set(object on, string field, object to) => on.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(on, to);
+    static object Of2(object on, string property) => on.GetType().GetProperty(property, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(on);
+
     static void Close() { ByPad(false); Step("the end"); hours = 0; Settings.Now.guide = 2; Debug.Log($"WALKED {Path.GetFullPath(folder)}"); }
 
     static void Dusk(int part, int guided)

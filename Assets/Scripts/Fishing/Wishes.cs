@@ -24,8 +24,10 @@ public static class Wishes
         public string Rig => back == null || back.IndexOf(Hunt ? "로 " : "놓친", StringComparison.Ordinal) is not (> 0 and var at) ? "" : back[..(Hunt ? at + 1 : at)].TrimEnd();
         /// After one that was only seen: wherever it is met.
         public bool Hunt => kind != null && back?.EndsWith("노리기") == true;
+        /// One heavier than so much: the words begin with it, for nothing else is kept. 0 for any.
+        public float Over => back != null && back.IndexOf(Heavier, StringComparison.Ordinal) is > 0 and var at && float.TryParse(back[..at], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float kg) ? kg : 0;
         string Tail => $"{(way == null ? "" : Beats.With(way) + " ")}{kind ?? ""}{(kind == null ? "" : " ")}한 마리";
-        public bool Fits(Catch c) { var (p, k, w, h) = (place, kind, way, part); return Hunt ? c.kind == k : Beats.Of(c) == p && back != null && k != null ? c.kind == k : Beats.Of(c) == p && (h == null || Diary.PartOf(c.hours) == h) && (k == null || c.kind == k) && (w == null || Beats.Way(c.by) == w); }
+        public bool Fits(Catch c) { var (p, k, w, h) = (place, kind, way, part); return Hunt ? c.kind == k : Beats.Of(c) == p && back != null && k != null ? c.kind == k && c.kg > Over : Beats.Of(c) == p && (h == null || Diary.PartOf(c.hours) == h) && (k == null || c.kind == k) && (w == null || Beats.Way(c.by) == w); }
     }
 
     public static string At(string place) => place == Beats.Drop ? "배를 타고 깊은 물에서" : place + "에서";
@@ -95,6 +97,23 @@ public static class Wishes
     /// Only to be had once it is dark.
     public static bool Late(Wish w, double clock) => !Able(w, clock, 21);
 
+    const string Heavier = " kg 넘는 ";
+    /// When every one that showed itself has been met: one day a larger one of a kind one knows, where and when such come, the next a kind in a way it was never caught in.
+    static IEnumerable<Wish> Further(List<Catch> all, int day, Func<IEnumerable<Wish>, IEnumerable<Wish>> mixed)
+    {
+        var known = all.GroupBy(c => c.kind).Where(g => Species.Of(g.Key) is { single: false, spared: false }).ToList();
+        IEnumerable<Wish> larger = known.SelectMany(g =>
+        {
+            var (who, best) = (Species.Of(g.Key), g.Max(c => c.kg));
+            float over = (float)Math.Ceiling(best * 11) / 10; // a tenth more than the best, in the tenths the notebook writes; within what comes there now and then
+            return Beats.All.SelectMany(b => Hours.Where(h => over < 0.8f * Beats.Largest(who, b.name, h.hour) && best >= 0.2f)
+                .Select(h => new Wish(b.name, g.Key, null, h.part, FormattableString.Invariant($"{over:0.0}{Heavier}") + $"{g.Key} 낚기")));
+        });
+        IEnumerable<Wish> other = known.SelectMany(g => Beats.All.SelectMany(b => b.ways.Where(way => !g.Any(c => Beats.Way(c.by) == way)).Select(way => new Wish(b.name, g.Key, way))));
+        return day % 2 == 0 ? mixed(larger).Concat(mixed(other)) : mixed(other).Concat(mixed(larger));
+    }
+    static readonly (string part, float hour)[] Hours = { ("새벽", 5.5f), ("아침", 8.5f), ("낮", 13), ("저녁", 18), ("밤", 22) };
+
     static List<Wish> Pick(List<Catch> all, double clock, bool boat)
     {
         int day = Day(clock);
@@ -115,7 +134,7 @@ public static class Wishes
         // One that has shown itself, day after day until it is met; while none is known, where and when the next may be seen.
         var hunted = Quarry.Open(all, clock);
         First(hunted.Where(h => !chosen.Exists(c => c.kind == h.Kind)).Select(h => h.Wish));
-        if (hunted.Count == 0) First(Quarry.Leads(all, day));
+        if (hunted.Count == 0) First(Quarry.AllMet(all) ? Further(all, day, Mixed) : Quarry.Leads(all, day));
 
         // What only this day's weather brings, before the easy one while there is something to go after anyway.
         var today = new List<Wish>();

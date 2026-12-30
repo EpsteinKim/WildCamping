@@ -111,6 +111,9 @@ public static class Quarry
         return Told().TakeLast(2).Select(k => Of(k).rumour).ToList();
     }
 
+    /// None is left to look for: the days go on with larger ones and other ways (Wishes.Further). `now`: one just landed, not among `all` yet.
+    public static bool AllMet(List<Catch> all, string now = null) => Array.TrueForAll(signs, s => s.kind == now || Met(s.kind, all));
+
     static bool Met(string kind, List<Catch> all) => all.Exists(c => c.kind == kind);
 
     /// Those one could go after now, the one longest known first: it stays the same from day to day.
@@ -142,7 +145,7 @@ public static class Quarry
 
     /// With the first of its kind just landed, before it stands among `all`: that this was the one, else nothing.
     public static string Named(string kind, List<Catch> all) =>
-        Of(kind).name is { } name && !Met(kind, all) && Diary.Seen.Exists(s => Kinds(s) == kind) ? $". {With(name, "이", "가")} 이것이었다" : "";
+        Of(kind).name is { } name && !Met(kind, all) && Diary.Seen.Exists(s => Kinds(s) == kind) ? $". {With(name, "이", "가")} 이것이었다{(AllMet(all, kind) ? ". 이제 더 큰 놈을 노릴 차례다" : "")}" : "";
 
     /// What to have ready for today's one before its hour comes: worms from four hours before, bait on the water from an hour and a half before. `fed`: some lies there. Null when there is nothing to do.
     public static (string words, string keys, bool feed)? Ready(List<(Wishes.Wish wish, bool done)> today, double clock, int worms, bool fed)

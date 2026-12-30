@@ -18,6 +18,7 @@ public static class Crafts
         public bool small;    // one of them dries in a day
         public bool full;     // the pouch
         public bool vigil;    // this night one is to sit at the water for a fish, and one is still in the camp with an empty thermos
+        public bool stool;    // by the block with a round to spare, a rod has been laid down before, and there is no seat of one's own yet
         public bool whittle;  // the lure rod is carried, no lure carved yet, and all it takes is there
     }
 
@@ -30,6 +31,8 @@ public static class Crafts
         (Gear.Thing.Oar, _ => true, "노에 가죽끈을 감으면 배가 더 빨리 나갑니다"),
         (Gear.Thing.Cloth, s => s.full, "주머니에 천을 이으면 네 개를 더 담습니다"),
         (Gear.Thing.Rest, s => s.told("laid float"), "받침을 깎으면 다른 물가에서도 낚싯대를 걸칩니다"),
+        (Gear.Thing.Seat, s => s.told("seat set"), "통나무 자리에 깔 털 방석을 만들 수 있습니다"),
+        (Gear.Thing.Crook, s => s.told("seat set"), "자리 곁에 등불을 높이 걸면 낚싯대 끝이 보입니다"),
     };
 
     /// Under which it is kept that a thing has been spoken of. The line has the key it always had.
@@ -48,6 +51,8 @@ public static class Crafts
         }
         if (s.vigil && !s.told("vigil"))
             return ("vigil", "밤 물가는 쌀쌀합니다. 냄비에 물을 끓여 T로 보온병에 담아 가면 기다리며 마십니다");
+        if (s.stool && !s.told("stool"))
+            return ("stool", "물가에 앉아서 방울을 기다릴 수 있습니다. 도끼 곁의 통나무를 보고 F로 드세요");
         if (s.rack && s.ate && s.bag > 1 && s.small && !s.told("drying"))
             return ("drying", "작은 물고기는 말리면 불 없이도 먹습니다. 모닥불 옆 장대를 보고 E로 거세요");
         // Not before the first meal, or a few fish let go: until then the corner leads from one thing to the next.
@@ -59,6 +64,12 @@ public static class Crafts
                 foreach (var food in step.needs) // the first that leads to this one and not to another it is good for
                     if (Gear.With(food, s.have, s.all) is { } made && made.thing == thing)
                         return (Ready(thing), words + $". 모닥불 곁에서 Tab으로 {Called(food)} 골라 F를 누르세요");
+        // The next step of what is made already, once its stuff is there too. The second and third rest say nothing new.
+        foreach (var (thing, _, _) in things)
+            if (thing != Gear.Thing.Rest && Gear.Level(thing) > 0 && Gear.Next(thing) is { } more && !s.told(Ready(thing) + Gear.Level(thing)))
+                foreach (var food in more.needs)
+                    if (Gear.With(food, s.have, s.all) is { } made && made.thing == thing)
+                        return (Ready(thing) + Gear.Level(thing), more.does + $"도 할 수 있습니다. 모닥불 곁에서 Tab으로 {Called(food)} 골라 F를 누르세요");
         foreach (var (thing, when, words) in things)
             if (Gear.Next(thing) is { } step && Gear.Level(thing) == 0 && step.Learnt(s.all) && !s.told(Key(thing)) && !s.told(Ready(thing)) && when(s))
                 return (Key(thing), words + ". 드는 것은 N을 눌러 수첩에서 보세요");

@@ -34,6 +34,7 @@ public static class Goals
         public bool ledger, waits, rings; // the lead is on instead of the float; the rod lies on its rest; there a fish draws at it, and one stands near
         public bool lead, onWorm, there; // of the fish that is gone back for: it wants the lead and the float is on; it wants a worm; one stands by its water
         public int tea; // cups in the thermos
+        public int seat; // of one's own at the water: 1 a few steps off, 2 one sits on it
         public bool back, wormless; // that wish is to go back for a fish that got away, and it is the hour for it now; it was on a worm and there is none
     }
 
@@ -56,7 +57,7 @@ public static class Goals
     /// Before the cast: nobody throws from the tent. The key was named 18 m from the water, and whoever pressed it there had the float on the grass and was told to watch it.
     static string Out(Now s) => s.dry ? "물에 닿지 않았다. 오른쪽 버튼으로 끝까지 감고, " + (s.away ? "물가까지 걸어가 던지기" : "물을 보고 다시 던지기") : s.away ? "W  앞으로 걷기   물가에 닿으면 던지기" : null;
     /// Away from the brook, on foot, whatever the rod: the fish of the task is not to be had here.
-    public static bool ToBrook(Now s) => !s.brook && !s.riffle && !s.aboard;
+    public static bool ToBrook(Now s) => !s.brook && !s.riffle && !s.aboard && !s.waits; // one who has laid the rod down waits here
     static string Thin(Now s) => "여기는 얕아 물지 않는다. 오른쪽 버튼을 누르고 줄을 끝까지 감은 뒤, " + (s.way == 1 ? "개울의 깊은 웅덩이로 가기" : (s.marked ? "'던질 곳'까지 " : "") + "더 멀리 던지기"); // the fly line reaches no deep water from the lake's shore
     // The line of words said "too shallow" while the corner said to let it drift (the reader of 2026-12-28).
     static string Fish(Now s) => s.shallow && !s.brook && !s.took && !s.soft && !s.stuck ? Thin(s) : s.way switch
@@ -74,13 +75,14 @@ public static class Goals
     };
 
     /// With the rod on its rest both hands are free: what is good to do beside it, and what ends the wait.
-    static string Waits(Now s) => (s.lamp == 1 ? "E  곁에 등불 내려놓기" : s.tea > 0 ? "T  보온병의 차 마시기" : "N  수첩 펴기") + "   방울이 세게 울리면 왼쪽 버튼으로 채기";
+    static string Waits(Now s) => (s.lamp == 1 ? "E  곁에 등불 내려놓기" : s.seat == 1 ? "통나무를 보고 E  앉기" : s.tea > 0 ? "T  보온병의 차 마시기" : "N  수첩 펴기") + "   방울이 세게 울리면 왼쪽 버튼으로 채기";
 
     /// Setting out for the bank by night one takes the lantern along: from there it is a walk back in the dark.
     static bool Lampless(Now s) => s.back && s.night && s.lamp == 0 && s.camp && !s.afloat && !s.aboard && !s.wormless;
 
     /// Towards the fish that is gone back for, one step at a time: the notebook has the plan, but which key comes now it does not say.
     static string Towards(Now s) => s.afloat ? Fish(s) : s.wormless ? "먼저 돌이나 나무토막을 들춰 지렁이 찾기" : Lampless(s) ? "먼저 등불을 보고 E로 들기"
+        : s.rig == "" && s.lamp != 1 ? s.there ? Throw(s) : "N  수첩 보기   M  지도 보기" // a larger one of a kind one knows: with whatever one likes
         : s.there && s.onWorm && s.floats && s.lamp != 1 ? "Q  찌낚싯대로 바꾸기"
         : s.night && s.lamp == 1 && !s.aboard ? "물가로 가서, 바닥을 보고 E로 내려놓기" : !s.there || s.way != 0 ? $"{s.rig}   N  수첩 보기   M  지도 보기"
         : s.lead ? "휠  찌 대신 봉돌(납 추) 달기" : s.onWorm && !s.baited ? "Tab  주머니에서 지렁이 고르기" : s.onWorm ? Throw(s) : $"{s.rig}   N  수첩 보기   M  지도 보기";

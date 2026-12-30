@@ -145,6 +145,7 @@ public static class Bench
             // -smoker: the smoker built, three fish hung and its fire laid, as SmokerCheck does it; nothing saved where the player's journey is.
             // After 6 s of settling, from 4 m before its opening and from 22 m with the firs behind it. -hour sets the hour as for the other views.
             if (Has("-smoker")) { yield return Smoker(rt, report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
+            if (Has("-trader")) { yield return Trading(rt, report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
             if (Has("-dispatch")) { yield return Dispatch(report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
             if (Has("-who")) { yield return Who(report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
 
@@ -662,6 +663,61 @@ public static class Bench
             for (int f = 0; f < 30; f++) yield return null;
             Count($"22 m, {most} firs behind"); Save(rt, "smoker-22m");
             report.WriteLine($"smoker at {built.position}, fire {Vector3.Distance(built.position, fire):0.0} m, seen from {far}");
+        }
+
+        /// -trader: the second day at the trader's berth. The shore an hour before and with the boat there; the trader from 3 m, the eye going round and then a nod, a quarter of a second apart;
+        /// a fish handed over and a thing taken by the lines of the list, as Enter does it, with bag and tally before and after, written, forgotten and read back; and the shore as the boat has gone.
+        /// The boat has no motion of coming or going: it is there or not, and changes only while nobody looks. All of it is saved in the folder of the bench.
+        IEnumerator Trading(RenderTexture rt, StringWriter report)
+        {
+            global::Save.Folder = folder;
+            global::Save.Restart();
+            var (day, trader, camper) = (FindAnyObjectByType<Day>(), GetComponentInParent<Trader>(), GetComponentInParent<Camper>());
+            if (!trader || !trader.boat) { report.WriteLine("no trader"); yield break; }
+            var boat = trader.boat;
+            Vector3 lies = boat.position, land = boat.forward, side = boat.right;
+            float Y(Vector3 p) => Mathf.Max(0, camper.ground.SampleHeight(p) + camper.ground.transform.position.y);
+            void From(Vector3 feet, Vector3 at) { feet.y = Y(feet) + 1.65f; transform.SetPositionAndRotation(feet, Quaternion.LookRotation(at - feet)); }
+            var far = lies + land * 11 + side * 3;
+            IEnumerator Hour(double clock, string name) // the eye is turned away while the boat comes or goes
+            {
+                From(far, far + land * 9); day.Show(clock);
+                yield return new WaitForSeconds(3);
+                From(far, lies + Vector3.up * 0.4f);
+                yield return new WaitForSeconds(2);
+                report.WriteLine($"{name}: hour {Day.Clock:0.0}, boat {(boat.gameObject.activeSelf ? "there" : "not there")}"); Save(rt, name);
+            }
+            yield return Hour(31, "trader-0-before");
+            yield return Hour(33, "trader-1-there");
+            From(lies + land * 5, lies + Vector3.up * 0.4f); yield return new WaitForSeconds(2); Save(rt, "trader-2-nearer");
+
+            var face = trader.head.position;
+            Vector3 left = face + Quaternion.Euler(0, -35, 0) * land * 3, right = face + Quaternion.Euler(0, 25, 0) * land * 3;
+            From(left, face); yield return new WaitForSeconds(3);
+            From(right, face);
+            for (int i = 0; i < 4; i++) { Save(rt, $"trader-turn{i}"); yield return new WaitForSeconds(0.25f); }
+            yield return new WaitForSeconds(2);
+
+            for (int i = 0; i < 2; i++) camper.GiveFish(1.2f, "산천어");
+            string Held() => $"{camper.FishInBag} fish, tally {Trade.Tally}, tea {Trade.Have(Ware.Tea)}";
+            const System.Reflection.BindingFlags own = (System.Reflection.BindingFlags)36;
+            void Enter(bool giving, string what)
+            {
+                var page = trader.Draw(new UnityEngine.UIElements.VisualElement(), giving);
+                var lines = (System.Collections.Generic.List<Page.Line>)typeof(Page).GetField("lines", own).GetValue(page);
+                var line = lines.First(l => !l.off && l.name.Contains(what));
+                report.WriteLine($"{line.name}: {line.value()}"); report.WriteLine("  before: " + Held());
+                line.choose(); Frame.Lift();
+                report.WriteLine("  after:  " + Held());
+            }
+            Enter(true, "산천어");
+            for (int i = 0; i < 4; i++) { Save(rt, $"trader-nod{i}"); yield return new WaitForSeconds(0.25f); }
+            Enter(false, Trade.Goods.First(g => g.ware == Ware.Tea).Name);
+            string held = Held(); bool wrote = global::Save.Write();
+            Trade.Restore(null); string bare = Held(); bool read = global::Save.Continue();
+            report.WriteLine($"written {wrote}, without it: {bare}; read back {read}: {Held()}; {(Held() == held ? "the same" : "NOT THE SAME")}");
+            yield return Hour(38.9, "trader-3-last");
+            yield return Hour(39.5, "trader-4-gone");
         }
 
         void Save(RenderTexture rt, string name)

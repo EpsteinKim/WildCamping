@@ -59,6 +59,7 @@ public class Boat : MonoBehaviour
     {
         Sim.Ground = p => ground.SampleHeight(p) + ground.transform.position.y;
         Sim.Began += On;
+        FoamLane.Keep(transform);
         Grips = new[] { new GameObject("Left grip").transform, new GameObject("Right grip").transform };
         foreach (var g in Grips) g.SetParent(transform, false);
         foreach (var o in oars)

@@ -20,6 +20,10 @@ public class FoamLane : MonoBehaviour
     float[] gone;
     bool parted;
 
+    /// The boats that may lie in it: it is drawn on the water's level, over the lake that MaterialWaterExclusion keeps out, and lay on their floors.
+    static readonly System.Collections.Generic.List<Transform> hulls = new();
+    public static void Keep(Transform hull) { hulls.RemoveAll(h => !h); if (!hulls.Contains(hull)) hulls.Add(hull); }
+
     void OnEnable()
     {
         here = this;
@@ -77,17 +81,23 @@ public class FoamLane : MonoBehaviour
         var fish = angler.Sim != null ? angler.Sim.FishPosition : default;
         bool inIt = angler.Kneeling || body.y < 0, // the lake's level; a boat's floor lies 6 cm under it
              led = angler.Sim != null && angler.Sim.Fish == FishState.Hooked && fish.y > -0.6f;
-        if (!inIt && !led && !parted) return;
+        bool moored = false;
+        foreach (var hull in hulls) moored |= hull && hull.gameObject.activeInHierarchy;
+        if (!inIt && !led && !parted && !moored) return;
         parted = false;
+        bool moved = false;
         for (int i = 0; i < at.Length; i++)
         {
             float near = Mathf.Min(inIt ? Flat(at[i] - body) : Whole, led ? Flat(at[i] - fish) : Whole);
+            if (moored) foreach (var hull in hulls) if (hull && hull.gameObject.activeInHierarchy) near = Mathf.Min(near, HullSim.Beside(at[i], hull.position, hull.forward));
             float want = Mathf.SmoothStep(1, 0, Mathf.InverseLerp(Clear, Whole, near));
             gone[i] = want > gone[i] ? Mathf.Min(want, gone[i] + dt * 2) : Mathf.Max(want, gone[i] - dt * 0.06f);
             parted |= gone[i] > 0;
-            slid[i].y = uv[i].y - gone[i];
+            float y = uv[i].y - gone[i];
+            moved |= y != slid[i].y;
+            slid[i].y = y;
         }
-        mesh.SetUVs(0, slid);
+        if (moved) mesh.SetUVs(0, slid);
     }
 
     static float Flat(Vector3 v) => Mathf.Sqrt(v.x * v.x + v.z * v.z);

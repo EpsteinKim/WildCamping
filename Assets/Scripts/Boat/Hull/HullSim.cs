@@ -5,6 +5,13 @@ using UnityEngine;
 /// Fixed steps, so 30 and 120 frames a second give the same boat.
 public class HullSim
 {
+    /// How far a point lies from a boat's middle line, which ends 1.4 m before and behind its middle.
+    public static float Beside(Vector3 p, Vector3 middle, Vector3 ahead)
+    {
+        var (off, way) = (new Vector2(p.x - middle.x, p.z - middle.z), new Vector2(ahead.x, ahead.z).normalized);
+        return (off - way * Mathf.Clamp(Vector2.Dot(off, way), -1.4f, 1.4f)).magnitude;
+    }
+
     public class Oar
     {
         public float Command;  // -1 backs, 1 drives ahead

@@ -64,7 +64,7 @@ public static class TornFish
             tris.Add(a); tris.Add(turned ? c : b); tris.Add(turned ? b : c);
         }
         // A dark line under the skin's edge, then a plug that reaches back into the skin, so that no gap of the rim looks into an empty fish.
-        var rings = new (float share, float z, bool dark)[] { (0.96f, -0.0035f, true), (0.88f, -0.0035f, true), (0.7f, -0.007f, false), (0.94f, -0.0008f, false), (0.7f, 0, false), (0.38f, 0, false) };
+        var rings = new (float share, float z, bool dark)[] { (0.88f, -0.0035f, true), (0.8f, -0.0035f, true), (0.7f, -0.007f, false), (0.94f, -0.0008f, false), (0.7f, 0, false), (0.38f, 0, false) };
         foreach (var (share, z, dark) in rings)
             for (int k = 0; k < Rays; k++)
             {

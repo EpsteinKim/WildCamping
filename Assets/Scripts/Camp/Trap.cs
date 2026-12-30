@@ -61,15 +61,15 @@ public class Trap : Chore
             var wood = camper.stickShape ? camper.stickShape.GetComponentInChildren<Renderer>(true).sharedMaterial : null; // the willow of the peeled stick: no material of its own
             foreach (var r in look.GetComponentsInChildren<Renderer>()) { if (wood) r.sharedMaterial = wood; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
             foreach (var c in look.GetComponentsInChildren<Collider>()) c.enabled = false;
-            var lods = look.gameObject.AddComponent<LODGroup>();
+            var lods = look.GetComponent<LODGroup>(); // the import makes one of the _LOD names
             var parts = look.GetComponentsInChildren<Renderer>();
             Renderer Part(string n) => Array.Find(parts, r => r.name.Contains(n));
-            if (Part("LOD0") && Part("LOD1") && Part("LOD2"))
-                lods.SetLODs(new[] { new LOD(0.12f, new[] { Part("LOD0") }), new LOD(0.04f, new[] { Part("LOD1") }), new LOD(0.008f, new[] { Part("LOD2") }) });
+            if (!lods && Part("LOD0") && Part("LOD1") && Part("LOD2")) (lods = look.gameObject.AddComponent<LODGroup>()).
+                SetLODs(new[] { new LOD(0.12f, new[] { Part("LOD0") }), new LOD(0.04f, new[] { Part("LOD1") }), new LOD(0.008f, new[] { Part("LOD2") }) });
             HandHold Side(Vector3 out_) => new(look, out_ * 0.11f + new Vector3(0, 0.11f, 0.3f), Vector3.up, out_, 0.05f) { Closed = 0.6f };
             onIt = new[] { Side(Vector3.left), Side(Vector3.right) };
             minnows = new Transform[5];
-            var small = Camper.RoastFor(camper.roasts, Minnow);
+            var small = camper.roasts is { Length: > 0 } ? Camper.RoastFor(camper.roasts, Minnow) : default;
             for (int i = 0; i < minnows.Length; i++)
             {
                 var m = new GameObject("Minnow in the trap", typeof(MeshFilter), typeof(MeshRenderer)).transform;

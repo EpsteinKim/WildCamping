@@ -48,7 +48,7 @@ public class CraftsTests
     public void TheSeatAndTheNextStepAreTold()
     {
         for (int i = 0; i < 5; i++) all.Add(new Catch { kind = "붕어" + i, kg = 0.3f, hours = 12 });
-        told.Add("gear");
+        foreach (var k in new[] { "gear", "craft Grip", "craft Loops" }) told.Add(k);
         var s = Now();
         s.stool = true;
         Assert.That(Crafts.Next(s).words, Does.Contain("통나무를 보고 F"));
@@ -89,12 +89,29 @@ public class CraftsTests
         Assert.That(Next(s), Is.EqualTo("drying"));
     }
 
+    /// What can be made now is told of once a day at most, on later days too for as long as it waits.
+    [Test]
+    public void WhatCanBeMadeIsToldOnceADay()
+    {
+        for (int i = 0; i < 2; i++) all.Add(new Catch { kind = "쏘가리", kg = 0.3f, hours = 12 });
+        foreach (var k in new[] { "gear", "craft Grip", "craft Rest", Crafts.Ready(Gear.Thing.Line) }) told.Add(k);
+        bag.Add(Food.Scrap);
+        var s = Now();
+        Assert.That(Next(s), Is.Null, "told today already");
+        s.day = 1;
+        Assert.That(Crafts.Next(s).words, Does.Contain("줄").And.Contain("장비 쪽").And.Length.LessThan(62));
+        told.Add(Next(s));
+        Assert.That(Next(s), Is.Null);
+        s.day = 2;
+        Assert.That(Next(s), Is.EqualTo(Crafts.Today(2)));
+    }
+
     /// Mushrooms lead to the pot, three baits by the water to a handful thrown: each once, not without what it takes.
     [Test]
     public void SoupAndChumAreToldOnce()
     {
         for (int i = 0; i < 3; i++) all.Add(new Catch { kind = "쏘가리", kg = 0.3f, hours = 12 });
-        told.Add("gear");
+        told.Add("gear"); told.Add("craft Grip");
         var s = Now();
         bag.Add(Food.Mushroom);
         Assert.That(Crafts.Next(s).words, Does.Contain("냄비에 물을 떠"), "the words the guide marks the pot by");

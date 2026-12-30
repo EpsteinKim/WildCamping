@@ -135,8 +135,10 @@ public class Stool : Chore
         if (!seat) return;
         bool soft = Gear.Level(Gear.Thing.Seat) > 0;
         pad.gameObject.SetActive(soft);
+        float plump = Gear.Level(Gear.Thing.Seat) > 1 ? 1.6f : 1; // its underside stays on the wood
+        (pad.localScale, pad.localPosition) = (new Vector3(1, plump, 1), Vector3.up * Tall);
         crook.gameObject.SetActive(act == Act.None && Gear.Level(Gear.Thing.Crook) > 0);
-        spot.top = Vector3.up * (Tall + (soft ? 0.035f : 0));
+        spot.top = Vector3.up * (Tall + (soft ? 0.035f * plump : 0));
     }
 
     /// Stood on end, a finger deep in the gravel; the stick to the left of who looks out over the water, leaning out ahead of him.
@@ -230,6 +232,7 @@ public class Stool : Chore
     {
         t += dt;
         Warmth.Padded = Sat && Gear.Level(Gear.Thing.Seat) > 0;
+        if (Warmth.Padded) Gear.Used(Gear.Thing.Seat);
         if (act == Act.None)
         {
             if (seat) Look();

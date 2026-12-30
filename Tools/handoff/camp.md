@@ -25,6 +25,13 @@
 - 남은 것, 이 차례로: (1) 천막 그늘의 담요가 정오에 푸른 회색이다. 하늘빛만 받고 천막 천을 지난 빛은 받지 않는 듯하다(재지 않음). 가까운 단은 내려앉았으나 오른쪽 귀가 아직 모났다. (2) 장작이 곧은 쐐기로 서로 비슷하다: 터진 결, 휜 것
 - `CampBuilder.Bed`를 CampLook에서 부르지 않는다: 이름이 camp_bag인 침낭이 셋이라 다른 침낭을 천막에 하나 더 놓았다.
 
+## 배: 빠르기와 업그레이드 (2026-12-30)
+- 빠르기는 `HullSim`의 네 값이다: `Slip`(당김, Haste로 1.3에서 1.95), `Follow`(팔이 물을 따라가는 몫), 저항 `1.4 v + 1.7`, `Holds`(물을 막는 손의 힘). 맨 배: 순항 6 m/s, 깊은 물 82 m 23초, 섬 387 m 74.5초. 사람의 참된 빠르기는 1.3 m/s이고, 사용자의 편함을 따라 넘겼다. `Pace`가 곧게 저으면 7초에 힘찬 노질로 올리고 Shift는 더 세게. 줄에 끌릴 때(Pull)와 노를 놓았을 때의 저항은 옛 값이다.
+- 유니티 밖에서 재기: `zsh ~/Library/Caches/WildCampingWork/camp-art/hull/go.sh Assets/Scripts/Boat/Hull/HullSim.cs NEW 1 1.17` (당김마다 초, 기울기, 서는 거리. `ROUGH=0.7`은 긁은 바닥), HullTests는 같은 폴더의 `test.sh`. 저장소 밖의 도구라 없으면 Unity의 dotnet과 UnityEngine 흉내 파일로 다시 만든다.
+- 업그레이드: `Gear.Thing`의 Oar 둘째 단계, Hull, Cradle, Bowlamp. 가졌는지는 `Gear.Level`로만 묻는다(상인은 `Gear.Made`를 부르면 된다). 보이는 것은 모두 `Boat.Dress`가 달리는 중에 만든다: 송진은 널 재질 셋의 사본에 색, 긴 노는 1.08배와 노받이의 가죽(`oar_wrap`), 걸이와 장대는 `Rests.fork`에 끈 감은 것. 세계를 다시 짓지 않아도 된다.
+- 걸이의 낚싯대: `Angler.InCradle`이 받침의 자세(layFork, layButt)를 배와 함께 옮긴다. 노를 잡으면 `ToCradle`, 노를 거두면 `FromCradle`. 등불: 사람이 탄 동안만 장대에 걸리고(`Lantern.Pole`), 내리면 뒤 앉는 널로 돌아온다. 뱃머리는 물 위라 손이 닿지 않는다.
+- 그림: `WalkCheck.Cruise`(10초 띠), `WalkCheck.BoatKit`(낮과 밤). 남은 것: 전속력에서 물살 자국이 거의 안 보인다. BoatKit의 밤 그림에서 먼 흰 바위가 하얗게 탄다(시각을 건너뛴 편집기 탓인지 모름).
+
 ## 새 세계를 지으면 처음으로 게임에 들어가는 것
 - 등불 2700 K(Lantern.Kelvin). 야영지 등불의 빛 둘과 물 위의 빛은 장면에 저장된 값이라 WorldBuilder.Build 뒤에야 바뀐다. 그때까지는 낮춘 칸델라에 옛 색(2000 K)이라 조금 어둡다.
 - 바닥 장작 세 조각을 집기(CampSpot은 장면에 있다), 천막 안으로 들인 침낭, 법랑 테두리의 잔, 비스듬히 젖힌 덮개.

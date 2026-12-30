@@ -13,7 +13,7 @@ public static class Lead
     /// Metres from the fly back to the line that frightens (Angler.LineAt), as the leader lies in the moment it comes down, which decides: that it lies straight 1.4 s later, 2.69 m, changed nothing in NoonTests (method, RodProbe).
     public const float Reach = 1.96f;
     /// Metres to where a first cast lies, thrown when the line is straight behind (the same measure).
-    public const float Cast = 9.4f;
+    public const float Cast = 9.9f; // 9.4 until the leader turned over and the stroke went along its plane (RodFlyAim, 22-rods-flyaim)
     const float Falls = 10, Settles = 0.8f; // m/s at which float and lure come down; seconds before what has come down is looked at
     const float Step = 0.25f, Even = 0.15f; // Even: a rise in half a metre that nobody minds standing on
 
@@ -40,7 +40,7 @@ public static class Lead
         return passes;
     }
 
-    /// Where to stand and where to throw, `least` to `most` metres off and best at `best`. A first fly cast goes `best` metres and no less, so there one stands up to a metre and a half farther back than `stand`, until the
+    /// Where to stand and where to throw, `least` to `most` metres off and best at `best`. A first fly cast goes `best` metres and no less, so there one stands up to two metres farther back than `stand` (a metre and a half while it went 9.4), until the
     /// ring is that far off: from nearer the line itself came down over the fish (walk/494). Reckoned a ring at a time, for all at once takes some 10 ms: the last one given is the answer, null where nothing passes.
     /// `open`: 0 where the water is not deep and free enough to throw at, up to 1 where nothing stands in the ring at all. `stands`: whether one can stand there and throw to that ring.
     /// `steep`: how far the ground rises or falls there in half a metre. From a slope one steps aside too, when it is flatter there and passes as well.
@@ -51,7 +51,7 @@ public static class Lead
         Vector3 away = Level(stand - fish).normalized, across = Vector3.Cross(Vector3.up, face).normalized;
         var beside = Vector3.Cross(Vector3.up, away);
         for (int row = 0; row < 3; row++)
-        for (float back = 0; back < (rig == Rig.Fly ? 1.6f : 0.1f); back += Step)
+        for (float back = 0; back < (rig == Rig.Fly ? 2.1f : 0.1f); back += Step)
         {
             float left = row == 0 ? 0 : row == 1 ? -0.75f : 0.75f;
             var at = stand + away * back + beside * left;

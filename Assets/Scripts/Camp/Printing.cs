@@ -17,7 +17,7 @@ public class Printing : Handwork
     readonly Transform self;
     readonly Catch kept;
     readonly IEnumerator<int> ready; // the search for the place and all that lies there, a little in every frame
-    Transform frame, rag, left, right, flat;
+    Transform frame, cloth, rag, left, right, flat;
     HandHold onLeft, onRight, onRag, onCloth;
     RenderTexture shown;
     Material skin, brush;
@@ -135,7 +135,7 @@ public class Printing : Handwork
         if (bump.Max() == 0) Dab(new Vector2(0.5f, 0.5f), 9, 0.2f); // as it was measured
         sheet = Grid(Nx, Ny, (u, v) => new Vector3((u - 0.5f) * length, 0, (v - 0.5f) * wide));
         sheet.MarkDynamic();
-        Lies("Cloth", sheet, skin);
+        cloth = Lies("Cloth", sheet, skin);
         Lay(1);
         yield return 0;
 
@@ -156,18 +156,20 @@ public class Printing : Handwork
         onRag = HandHold.Pinch(rag, Vector3.zero, Vector3.forward, new Vector3(0.5f, -0.87f, 0));
         onCloth = new HandHold(flat, Vector3.zero, Vector3.forward); // an open palm; turned over it lies on the cloth
         (onLeft.Elbow, onRight.Elbow, onRag.Elbow, onCloth.Elbow) = (Beside(-1), Beside(1), Beside(1), Beside(-1));
+        foreach (var h in new[] { onLeft, onRight, onRag, onCloth }) h.Tucked = true; // on the way down and up one looks straight down on the shoulders
         found = true;
     }
 
     Vector3 Beside(int hand) => side * (hand * 0.5f) - inward * 0.8f;
     /// As Melting holds its twig: over what it takes, the wrist hardly bent.
     Quaternion Down(int hand) => Quaternion.LookRotation(Vector3.down * 0.87f - inward * 0.43f - side * (hand * 0.25f), inward);
-    Vector3 Home(int hand) => eye.position + side * (hand * 0.27f) + Vector3.down * 0.42f - inward * 0.05f;
+    Vector3 Home(int hand) => eye.position + side * (hand * 0.27f) + Vector3.down * 0.42f - inward * 0.25f; // behind the lower edge of the view, standing too
 
-    void Lies(string name, Mesh mesh, Material of)
+    Transform Lies(string name, Mesh mesh, Material of)
     {
         var part = Part(name, mesh, of);
         part.SetParent(frame, false);
+        return part;
     }
 
     /// The kept fish itself on its side, and how high the cloth will lie over it.
@@ -329,7 +331,8 @@ public class Printing : Handwork
         gone += dt;
         self.position = walks > 0 ? Vector3.Lerp(from, to, Mathf.SmoothStep(0, 1, gone / walks)) : to;
         Kneel(Ease(walks, walks + 0.7f, gone), 0, dt);
-        Hands(Ease(walks, walks + 0.3f, gone));
+        // The cloth comes with the hands, from the body and with the knees: at once at their full reach, the shoulders were drawn into the view.
+        cloth.position = frame.position + Hands(Ease(walks + 0.1f, walks + 0.65f, gone));
         return gone > walks + 0.7f;
     }
 
@@ -341,15 +344,19 @@ public class Printing : Handwork
         eye.localPosition = Vector3.Lerp(stands, self.InverseTransformPoint(kneels + side * to), how);
     }
 
-    /// Both hands at the far corners.
-    void Hands(float there)
+    /// Both hands at the far corners, or on their way there from the body; gives how far they still are from them.
+    Vector3 Hands(float there)
     {
+        var off = Vector3.zero;
         foreach (int hand in new[] { -1, 1 })
         {
             int i = Mathf.RoundToInt((hand * apart / length + 0.5f) * Nx);
-            (hand < 0 ? left : right).SetPositionAndRotation(Vector3.Lerp(Home(hand), frame.TransformPoint(at[Ny * (Nx + 1) + i] + new Vector3(0, -0.006f, 0)), there), Down(hand));
+            Vector3 corner = frame.TransformPoint(at[Ny * (Nx + 1) + i] + new Vector3(0, -0.006f, 0)), now = Vector3.Lerp(Home(hand), corner, there);
+            (hand < 0 ? left : right).SetPositionAndRotation(now, Down(hand));
+            off += (now - corner) / 2;
         }
         (camper.Held[0], camper.Held[1]) = (onLeft, onRight);
+        return off;
     }
 
     public override void Show(float dt, float t, float length)

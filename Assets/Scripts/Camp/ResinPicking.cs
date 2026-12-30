@@ -36,6 +36,35 @@ public class ResinPicking : Handwork
         return barks[look] = corners.ToArray();
     }
 
+    static readonly Dictionary<GameObject, Vector3[]> boughs = new(); // every fourth corner of the needles low enough to hang before the eyes
+
+    /// No needles of this tree hang between the bark at `at` and the eyes of one who stands before it or comes from there; `outward` level.
+    public static bool Open(GameObject look, Pose stand, Vector3 scale, Vector3 at, Vector3 outward)
+    {
+        if (!boughs.TryGetValue(look, out var low))
+        {
+            var near = look.GetComponent<LODGroup>().GetLODs()[0].renderers[0];
+            var (mesh, own) = (near.GetComponent<MeshFilter>().sharedMesh, look.transform.worldToLocalMatrix * near.transform.localToWorldMatrix);
+            var (all, found) = (mesh.vertices, new List<Vector3>());
+            for (int part = 0; part < mesh.subMeshCount; part++)
+            {
+                if (near.sharedMaterials[part].name.EndsWith("_bark")) continue;
+                var faces = mesh.GetTriangles(part);
+                for (int i = 0; i < faces.Length; i += 4) if (own.MultiplyPoint3x4(all[faces[i]]) is { y: < 4 } p) found.Add(p);
+            }
+            boughs[look] = low = found.ToArray();
+        }
+        var right = Vector3.Cross(Vector3.up, outward);
+        var to = Matrix4x4.TRS(stand.position, stand.rotation, scale);
+        int within = 0;
+        foreach (var p in low)
+        {
+            var d = to.MultiplyPoint3x4(p) - at;
+            if (d.y is > -0.6f and < 0.75f && Mathf.Abs(Vector3.Dot(d, right)) < 0.45f && Vector3.Dot(d, outward) is > -0.05f and < 1.7f && ++within > 3) return false;
+        }
+        return true;
+    }
+
     static bool Hit(Vector3[] faces, Vector3 from, Vector3 way, out float far)
     {
         far = float.MaxValue;

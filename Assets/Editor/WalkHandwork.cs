@@ -47,13 +47,13 @@ public static partial class WalkCheck
             Play(1.2f);
             Debug.Log($"WALK {name} after: seated {walker.Seated}, eye {cam.transform.localPosition}, body {player.GetComponent<CharacterController>().enabled}");
         }
-        // A hand that has let go, a tenth and a quarter of a second after.
+        // A hand that has let go, 0.2 and 0.35 s after (0.03, 0.1 and 0.25 s: run 11).
         void LetGo(string name)
         {
             float t = 0;
             while ((camper.Held[0] != null || camper.Held[1] != null) && t < 4) { Play(Dt * 0.5f); t += Dt; }
             Debug.Log($"WALK {name} let go after {t:0.00} s");
-            Play(0.03f - Dt * 0.5f); Shot($"{name}-let-go-0.03s"); Play(0.07f - Dt * 0.5f); Shot($"{name}-let-go-0.10s"); Play(0.15f - Dt * 0.5f); Shot($"{name}-let-go-0.25s");
+            Play(0.2f - Dt * 0.5f); Shot($"{name}-let-go-0.20s"); Play(0.15f - Dt * 0.5f); Shot($"{name}-let-go-0.35s");
         }
         Part("resin", () =>
         {
@@ -70,6 +70,7 @@ public static partial class WalkCheck
             while ((bool)forage.Busy && t < 12)
             {
                 Play(Dt * 0.5f); t += Dt;
+                if (!(bool)forage.Busy) break; // its things are gone
                 float into = (float)Of(forage, "t");
                 for (int h = 0; h < 2; h++) if (into > 0.7f && camper.Held[h] is { Closed: >= 1 } hold && ((float[])Of(hands, "passing"))[h] <= Dt)
                 {

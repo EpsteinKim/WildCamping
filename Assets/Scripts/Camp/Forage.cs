@@ -288,7 +288,7 @@ public class Forage : Chore
         if (rng.Next(2) == 0 && Flat(middle, fire) > 60) return;
         trees.Near(middle, Cell * 0.7f, near);
         var firs = near.FindAll(k => trees[k].prototypeIndex < 2 && trees[k].heightScale > 0.7f && Flat(trees.At(k), fire) > 6 && Mathf.Abs(trees.At(k).x - middle.x) < Cell / 2 && Mathf.Abs(trees.At(k).z - middle.z) < Cell / 2);
-        for (int tries = 0; tries < 8 && firs.Count > 0; tries++)
+        for (int tries = 0; tries < 24 && firs.Count > 0; tries++)
         {
             int k = firs[rng.Next(firs.Count)], seed = rng.Next(1000);
             float turn = rng.Next(-35, 36);
@@ -298,8 +298,14 @@ public class Forage : Chore
             if (stand.y < 1 || Mathf.Abs(stand.y - trees.At(k).y) > 0.3f) continue;
             trees.Near(stand, 1.6f, near);
             if (near.Exists(o => o != k)) continue;
+            // Its own boughs or a neighbour's before the bark hid the hands and the resin (run 12).
+            Vector3 Wide(int o) => new(trees[o].widthScale, trees[o].heightScale, trees[o].widthScale);
+            Pose Stood(int o) => Trees.Stand(ground.terrainData, ground.transform.position, trees[o]);
+            var bark = trees.At(k) + way * 0.2f; bark.y = stand.y + 1.27f;
+            trees.Near(stand, 5, near);
+            if (near.Exists(o => trees.IsTree(o) && !ResinPicking.Open(woods.looks[trees[o].prototypeIndex], Stood(o), Wide(o), bark, way))) continue;
             var t = trees[k];
-            var run = ResinPicking.Run(woods.looks[t.prototypeIndex], Trees.Stand(ground.terrainData, ground.transform.position, t), new Vector3(t.widthScale, t.heightScale, t.widthScale), way, stand.y + 1.27f, seed, angler, root, out var place, out var lumps);
+            var run = ResinPicking.Run(woods.looks[t.prototypeIndex], Stood(k), Wide(k), way, stand.y + 1.27f, seed, angler, root, out var place, out var lumps);
             if (!run) continue;
             finds.Add(Left(new Find { food = Food.Resin, key = ((long)(key.x + Side) << 24) | ((long)(key.y + Side) << 8) | 74L, at = place.at, wide = 0.2f, body = run, gone = lumps, bark = place }));
             return;

@@ -52,38 +52,8 @@ public partial class Angler
             bead.SetPositionAndRotation(q[RodBeam.Nodes - 1], way.sqrMagnitude > 1e-8f ? Quaternion.LookRotation(way, rod.up) : rod.rotation);
             bead.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(eye.position, tip) / 0.7f, 1, 4);
         }
-        // The float rod's last 55 cm pale and matt, as night and bottom rods are made: it takes the lantern's light and the moon's, a modest
-        // pale tip by day, no light of its own.
-        PaleTip(Way == Tackle.Float && rod.gameObject.activeSelf && Made);
-    }
-
-    LineRenderer paleTip;
-    readonly Vector3[] palePoints = new Vector3[8];
-    void PaleTip(bool on)
-    {
-        if (!paleTip)
-        {
-            if (!on) return;
-            paleTip = new GameObject("Pale tip").AddComponent<LineRenderer>();
-            var pale = new Material(whiteSkin);
-            pale.SetColor("_BaseColor", new Color(0.78f, 0.77f, 0.72f));
-            pale.SetColor("_EmissiveColor", Color.black);
-            pale.SetFloat("_Smoothness", 0.25f);
-            (paleTip.sharedMaterial, paleTip.shadowCastingMode, paleTip.motionVectorGenerationMode, paleTip.numCapVertices, paleTip.useWorldSpace) = (pale, UnityEngine.Rendering.ShadowCastingMode.Off, MotionVectorGenerationMode.ForceNoMotion, 0, true);
-        }
-        paleTip.enabled = on;
-        if (!on) return;
-        // Over the blank's own nodes in the world, from 55 cm below the tip to the tip.
-        var beam = Beam(); var q = beam.Points; float end = beam.Arc[^1]; int from = RodBeam.Nodes - 1, k = 0;
-        while (from > 1 && beam.Arc[from - 1] > end - 0.55f) from--;
-        var cut = Vector3.Lerp(q[from - 1], q[from], Mathf.InverseLerp(beam.Arc[from - 1], beam.Arc[from], end - 0.55f));
-        palePoints[k++] = cut;
-        for (int i = from; i < RodBeam.Nodes && k < palePoints.Length; i++) palePoints[k++] = q[i];
-        paleTip.positionCount = k;
-        paleTip.SetPositions(palePoints);
-        // As thick as the blank there, 2.5 to 1.5 mm, and two pixels at the least so that it stays whole far off.
-        float px = Pixel(Lens) * 2 * Vector3.Distance(eye.position, palePoints[k / 2]);
-        paleTip.startWidth = Mathf.Max(0.0025f, px); paleTip.endWidth = Mathf.Max(0.0015f, px);
+        // The float rod's last 55 cm are pale and matt on the blank itself (RodBuilder, "tip"): drawn over it as a ribbon in its own axis, the
+        // tube and its wraps came through by turns, a black and white striped post (Logs/ev/forks-pile-fire).
     }
 
     bool laid;

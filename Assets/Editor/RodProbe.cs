@@ -1227,6 +1227,39 @@ public static partial class TackleCheck
         typeof(Angler).GetField("beam", Inside).SetValue(angler, null);
         Debug.Log("RODS float blank" + log);
     });
+    /// 2026-12-30: the float rod laid in its rest with its blank's own pale matt tip (RodBuilder "tip", 55 cm): by day at 13:00, and at 21:30 with
+    /// the lantern set down beside the rest. From where one stands and from beside the rest. Four pictures.
+    public static void RodLaidLook() => Run("rods-laid", 13, () =>
+    {
+        var shore = Shore();
+        var at = shore + new Vector3(1.5f, 0, 0);
+        Stand(at, at + new Vector3(-12, -0.1f, 0));
+        angler.TakeUp(Tackle.Float, true);
+        typeof(Angler).GetProperty("Ledger").SetValue(angler, true);
+        Call(angler, "NewRig");
+        for (int i = 0; i < 150; i++) Step();
+        angler.Hold = true; for (float t = 0; t < 0.6f; t += 1 / 60f) Step(); angler.Hold = false;
+        for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+        for (int i = 0; i < 120; i++) Step();
+        Call(angler, "Lay");
+        for (int i = 0; i < 150; i++) Step();
+        var tipAt = angler.Tip; var butt = Of<Vector3>(angler, "layButt");
+        Debug.Log($"RODS laid look: laid {angler.Laid}, tip {tipAt}, butt {butt}");
+        void Look() { cam.transform.rotation = Quaternion.LookRotation(Vector3.Lerp(butt, tipAt, 0.6f) - cam.transform.position); }
+        void Beside() { var side = Vector3.Cross(Vector3.up, (tipAt - butt).normalized); cam.transform.position = Vector3.Lerp(butt, tipAt, 0.5f) + side * 1.6f + Vector3.up * 1.2f; cam.transform.rotation = Quaternion.LookRotation(Vector3.Lerp(butt, tipAt, 0.6f) - cam.transform.position); }
+        var stood = (cam.transform.position, cam.transform.rotation);
+        Look(); Shot("laid-day", 65, () => { Step(); Look(); }, 8);
+        Beside(); Shot("laid-day-side", 65, () => { Step(); Beside(); }, 8);
+        Object.FindAnyObjectByType<Day>().Show(21.5f);
+        var lamp = player.GetComponent<Lantern>();
+        var lampAt = butt + (tipAt - butt).normalized * 0.8f + Vector3.Cross(Vector3.up, (tipAt - butt).normalized) * 0.5f; lampAt.y = Ground(lampAt);
+        if (lamp) { typeof(Lantern).GetMethod("Drop", Inside).Invoke(lamp, new object[] { new Pose(lampAt, Quaternion.identity) }); typeof(Lantern).GetMethod("Light", Inside).Invoke(lamp, new object[] { true }); }
+        for (int i = 0; i < 60; i++) Step();
+        (cam.transform.position, cam.transform.rotation) = stood;
+        Look(); Shot("laid-lantern", 65, () => { Step(); Look(); }, 8);
+        Beside(); Shot("laid-lantern-side", 65, () => { Step(); Beside(); }, 8);
+        Debug.Log("RODS laid look done");
+    });
     static void NearCount(Tackle way, float kg) => Run("rods-nearcount", 12, () =>
     {
         var shore = Shore();

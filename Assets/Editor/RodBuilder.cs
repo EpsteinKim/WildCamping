@@ -69,7 +69,7 @@ public static class RodBuilder
                     // The float and the spinning rod with a pale tip, as many real ones have it, to find the rod in its rest on dark stones and see it nod,
                     // and to follow the bend to its end before dark water; the fly rod's line does that for it.
                     int painted = way != "fly" && p.name == "blank" && !shadow ? System.Array.FindIndex(dressed, m => m.name.StartsWith("blank")) : -1;
-                    skin.sharedMesh = Skinned(source.GetComponent<MeshFilter>().sharedMesh, plan, $"{Art}rod_{way}_{source.name}.asset", rod.places, painted, plan.length - (way == "float" ? 0.3f : 0.25f));
+                    skin.sharedMesh = Skinned(source.GetComponent<MeshFilter>().sharedMesh, plan, $"{Art}rod_{way}_{source.name}.asset", rod.places, painted, plan.length - (way == "float" ? 0.55f : 0.25f)); // the float rod's 55 cm, as night and bottom rods have it (was 30)
                     if (painted >= 0) dressed = dressed.Append(looks["tip"]).ToArray();
                     (skin.bones, skin.rootBone, skin.sharedMaterials) = (p.name == "blank" ? rod.fat : rod.bones, root.transform, dressed);
                     skin.localBounds = new Bounds(new Vector3(0, 0, plan.length / 2), Vector3.one * plan.length * 1.6f);
@@ -165,7 +165,8 @@ public static class RodBuilder
             // Under clear lacquer: the dark tube keeps one thin line of sky along its whole length, which is what shows it to its tip (at 0.62 it was lost over dark stones).
             ["blank"] = Lit("blank_" + way, blank, 0, 0.82f, 1, "carbon_d", "carbon_n"),
             // Off-white on the float rod, pale orange on the spinning rod, under the same lacquer; no texture, no light of its own.
-            ["tip"] = Lit("tip_" + way, way == "float" ? new Color(0.8f, 0.78f, 0.72f) : new Color(0.9f, 0.5f, 0.22f), 0, 0.82f, 1), ["thread"] = Lit("thread_" + way, thread, 0, 0.55f, 1, "thread_d", "thread_n", null, 0.5f), ["trim"] = Lit("trim_" + way, trim, 1, 0.8f, 1),
+            // The float rod's matt, to take the lantern's light from all sides rather than give back one streak of it (2026-12-30).
+            ["tip"] = Lit("tip_" + way, way == "float" ? new Color(0.8f, 0.78f, 0.72f) : new Color(0.9f, 0.5f, 0.22f), 0, way == "float" ? 0.3f : 0.82f, way == "float" ? 0 : 1), ["thread"] = Lit("thread_" + way, thread, 0, 0.55f, 1, "thread_d", "thread_n", null, 0.5f), ["trim"] = Lit("trim_" + way, trim, 1, 0.8f, 1),
             // Polished stainless: the guides glint.
             ["frame"] = Lit("frame", new Color(0.56f, 0.56f, 0.58f), 1, 0.9f), ["insert"] = Lit("insert", new Color(0.18f, 0.18f, 0.2f), 0, 0.94f),
         };

@@ -258,14 +258,19 @@ public partial class Angler
             to = Vector3.ClampMagnitude(transform.InverseTransformPoint(hand + Flat(transform.position - hand).normalized * 0.4f + Vector3.up * 0.55f) - Vector3.up * Camper.Standing, 0.95f) * Settled;
         }
         // To a fish at the feet the head goes down with the shoulders (Bowed): left up there, it saw both sleeves end in the water like stumps.
-        else if (ashore && Sim.Fish == FishState.Landed && lift < 1)
-            to = new Vector3(0, -0.75f, 0.1f) * (Settings.HeadMovement * Mathf.SmoothStep(0, 1, lift <= Taken ? Mathf.InverseLerp(0.1f, Taken, lift) : Mathf.InverseLerp(1, Taken, lift)));
+        else if (ashore && Sim.Fish == FishState.Landed && lift < Taken + 0.1f)
+            to = new Vector3(0, -0.88f, 0.1f) * (Settings.HeadMovement * Mathf.SmoothStep(0, 1, lift / Taken));
         bool leant = Leaning(Mathf.Min(dt, 0.033f));
         if (to == Vector3.zero && bent == Vector3.zero && !leant) return;
-        bent = to == Vector3.zero ? Vector3.MoveTowards(bent, to, dt * 1.3f) : Vector3.MoveTowards(bent, to, dt * 2.5f);
+        if (ashore && to == Vector3.zero && Sim.Fish == FishState.Landed) // up again after the fish, not before it: the arm stretched down to it and the end of the shoulder came into view
+        {
+            bent = Vector3.SmoothDamp(bent, to, ref rising, 0.28f, 1.4f, dt);
+            if (bent.sqrMagnitude < 1e-6f) bent = rising = Vector3.zero;
+        }
+        else bent = to == Vector3.zero ? Vector3.MoveTowards(bent, to, dt * 1.3f) : Vector3.MoveTowards(bent, to, dt * 2.5f);
         if (!Elsewhere && !Kneeling && !Rower.Under) eye.localPosition = Vector3.up * Camper.Standing + bent + leans;
     }
-    Vector3 bent, leans, leanSpeed;
+    Vector3 bent, rising, leans, leanSpeed;
     float nodded;
 
     /// The body's weight behind the arm: back with the rod, forward with the throw, back again at a strike, and over within the second. Never to the side, and none with the

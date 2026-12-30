@@ -80,7 +80,7 @@ public partial class Angler
         else if (ashore)
         {
             var (_, lie) = Armful();
-            var feet = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0, 0, 0.5f) + lie * Vector3.forward * (fish.Length * 0.48f);
+            var feet = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0, 0, 0.42f) + lie * Vector3.forward * (fish.Length * 0.48f);
             Vector3 Lies(Vector3 p) => new(p.x, Mathf.Max(waterAt - 0.03f, GroundAt(p) - BellySize.y), p.z);
             var at = Lies(Vector3.Lerp(Sim.FishPosition, feet, Mathf.SmoothStep(0, 1, lift / Taken)));
             fish.Carry(at, lie, dt);

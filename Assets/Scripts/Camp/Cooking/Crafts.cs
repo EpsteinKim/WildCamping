@@ -18,6 +18,8 @@ public static class Crafts
         public bool small;    // one of them dries in a day
         public bool full;     // the pouch
         public bool vigil;    // this night one is to sit at the water for a fish, and one is still in the camp with an empty thermos
+        public bool evening;  // of a later day, and no rod was ever laid down: the seat, the pad and the night's meal all begin with that
+        public bool nap;      // noon, by the bed
         public bool stool;    // by the block with a round to spare, a rod has been laid down before, and there is no seat of one's own yet
         public bool whittle;  // the lure rod is carried, no lure carved yet, and all it takes is there
     }
@@ -49,6 +51,10 @@ public static class Crafts
             if (s.rests > 0) return ("bell", Why + "찌를 던지고 F를 누르면 받침에 걸칩니다");
             if (s.all.Count > 0) return ("bell", Why + "마른 잔가지 두 개로 모닥불 곁에서 받침을 깎으세요");
         }
+        if (s.evening && s.floats && s.fork && !s.told("bell"))
+            return ("bell", "저녁에는 방울에 맡기고 쉬어도 됩니다. 찌를 던지고, 물가에 꽂힌 받침 곁에서 F를 누르세요");
+        if (s.nap && !s.told("nap"))
+            return ("nap", "한낮에는 입질이 뜸합니다. 침낭을 보고 E를 누르면 저녁까지 쉴 수 있습니다");
         if (s.vigil && !s.told("vigil"))
             return ("vigil", "밤 물가는 쌀쌀합니다. 국이나 차를 끓여 T로 보온병에 담아 가면 기다리며 마십니다");
         if (s.stool && !s.told("stool"))
@@ -72,7 +78,7 @@ public static class Crafts
                         return (Ready(thing) + Gear.Level(thing), more.does + $"도 할 수 있습니다. 모닥불 곁에서 Tab으로 {Called(food)} 골라 F를 누르세요");
         foreach (var (thing, when, words) in things)
             if (Gear.Next(thing) is { } step && Gear.Level(thing) == 0 && step.Learnt(s.all) && !s.told(Key(thing)) && !s.told(Ready(thing)) && when(s))
-                return (Key(thing), words + ". 드는 것은 N을 눌러 수첩에서 보세요");
+                return (Key(thing), words + ". 필요한 것은 N을 눌러 수첩에서 보세요");
         if (!s.told("soup") && s.have(Food.Mushroom) + s.have(Food.Garlic) > 0)
             return ("soup", "버섯과 산마늘은 국거리입니다. 냄비에 물을 떠 불에 걸고, Tab으로 골라 E로 넣으세요");
         if (s.shore && s.floats && !s.told("chum") && !s.told("chum how") && s.have(Food.Worm) + s.have(Food.Caddis) + s.have(Food.Hopper) + s.have(Food.Scrap) >= 3)

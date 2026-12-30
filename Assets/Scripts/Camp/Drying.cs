@@ -220,7 +220,7 @@ public class Drying : Chore
         if (bodies.Count == 0 && (!camper || Hint.Told("drying") || camper.FishInBag == 0)) return;
         float away = (rack.position - eye.position).sqrMagnitude;
         if (away > 30 * 30) return;
-        if (away < 5 * 5 && Flavour.Tasted.Count > 0 && camper.HandsFree && camper.RawFish(DryFish.Most) != null) Hint.While("drying", "모닥불 옆 장대에 작은 물고기를 걸어 하루 말리면, 불이 없는 배나 절벽에서도 먹을 수 있습니다");
+        if (away < 5 * 5 && Flavour.Tasted.Count > 0 && camper.HandsFree && camper.RawFish(DryFish.Most) != null) Hint.While("drying", "작은 물고기를 말리면 밤 물가에서 먹기 좋습니다. 모닥불 옆 장대를 보고 E로 거세요");
         var wind = Shader.GetGlobalVector("_Wind");
         float blows = Mathf.Clamp01(wind.z / 3), now = Time.time;
         double clock = Save.Clock();

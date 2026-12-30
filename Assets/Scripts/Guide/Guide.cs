@@ -90,7 +90,6 @@ public partial class Guide : MonoBehaviour
         Think();
         if (goal.key == "dark") Hint.Done("night"); // the same said again
         Hint.Once("fed", $"배를 채웠다. 다음은 {goal.words}{(Level == 0 ? "   " + goal.keys : "")}");
-        Hint.Once("notebook", Notebook.Told); // not when the first fish is kept: there the fire is next
     }
 
     /// The first morning: what the hour is good for, and what now.
@@ -162,7 +161,7 @@ public partial class Guide : MonoBehaviour
     {
         if (Goals.Named(words) is { } name) Hear(name);
         if (words.Contains("큰 돌 바로 아래") || words.Contains("바위 바로 아래")) slackAge = 0;
-        if (words.Contains("드는 것은 N")) notebook.Mention();
+        if (words.Contains("필요한 것은 N")) notebook.Mention();
     }
 
     /// The first good fish that got away: that it can be gone back for, and where that stands.
@@ -178,13 +177,15 @@ public partial class Guide : MonoBehaviour
     /// What one can make is told of when it would help, with the line in and the hands free, three minutes apart.
     void Crafting(bool away)
     {
-        if ((crafted += 0.25f) < 180 || Busy || !pouch || pouch.Open || !camper.HandsFree || Rower.Under || !Hint.Clear || walker.Gazing) return;
+        if ((crafted += 0.25f) < 180 || !Hint.Rested || Busy || !pouch || pouch.Open || !camper.HandsFree || Rower.Under || !Hint.Clear || walker.Gazing) return;
+        bool evening = kept.slept && Day.Hour is > 17 and < 23 && !Hint.Told("laid float") && !Hint.Told("laid");
         var (key, words) = Crafts.Next(new()
         {
             all = Angler.Catches, have = have ??= pouch.Count, told = toldOf ??= Hint.Told, late = angler.Late, floats = angler.Way == Tackle.Float,
-            fork = angler.Late > 2 && Where(Goals.Fork) != null, rests = rests ? rests.Carried : 0, ate = kept.ate, shore = !away,
+            fork = (angler.Late > 2 || evening) && Where(Goals.Fork) != null, rests = rests ? rests.Carried : 0, ate = kept.ate, shore = !away,
             rack = Where(Goals.Rack) != null, bag = camper.FishInBag, small = camper.FishInBag > 1 && camper.RawFish(DryFish.Most) != null, full = pouch.Full,
-            vigil = flask && flask.Left == 0 && (hunted is { } kind && Quarry.Nightly(kind) || stool && stool.There) && Day.Hour is > 17.5f and < 21 && Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 12 * 12,
+            evening = evening, nap = kept.slept && Day.Hour is > 11.1f and < 15.5f && Weather.Now.Rain < 0.1f && Thing(CampSpot.Kind.Bed) is { } bed && Flat(bed.transform.position - transform.position).sqrMagnitude < 15 * 15,
+            vigil = kept.slept && flask && flask.Left == 0 && (hunted is { } kind && Quarry.Nightly(kind) || stool && stool.There) && Day.Hour is > 17.5f and < 21 && Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 12 * 12,
             stool = Hint.Told("laid") || Hint.Told("laid float") ? camper.TryGetComponent<Stool>(out var own) && !own.There && TryGetComponent<Chopper>(out var chopper) && chopper.Spare && Thing(CampSpot.Kind.Block) is { } by && Flat(by.transform.position - transform.position).sqrMagnitude < 12 * 12 : false,
             whittle = Carving.All.Count == 0 && pouch.CanWhittle && (angler.Way == Tackle.Lure || rods && rods.Slung == (int)Tackle.Lure),
         });
@@ -388,7 +389,7 @@ public partial class Guide : MonoBehaviour
             rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under && cast, aboard = Rower.Under, rowing = Rower.Under && Rower.Under.Stowed < 1, moored = Rower.Under && Rower.Under.Sim.Anchor != null, over = Rower.Under && Over(Rower.Under.Sim.At), lamp = lantern && lantern.Busy ? 1 : Lamplight.Set ? 2 : 0, night = Day.Hour is > 19.5f or < 4.5f, brook = far < 25 || post != null, riffle = far >= 25 && post == null && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6, camp = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 40 * 40, slung = rods && rods.Slung > 0, floats = rods && rods.Slung == 0,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
             ground = Brief(Grounds.Name(Grounds.Now)), wish = wish, wishAt = wishAt, rig = rig, back = back, wormless = wormless,
-            ledger = angler.Way == Tackle.Float && angler.Ledger, waits = angler.Laid, rings = angler.Rung, tea = flask ? flask.Left : 0, soup = flask && flask.Soup, dried = pouch && Warmth.Fed < 0.3f && pouch.Has(Food.Dried) && Warmth.ColdAt(eye.position.y) > 0.1f, seat = (stool || TryGetComponent(out stool)) && (stool.Sat || stool.Near(5)) ? stool.Sat ? 2 : 1 : 0,
+            ledger = angler.Way == Tackle.Float && angler.Ledger, waits = angler.Laid, beside = angler.Laid && !angler.Far, rings = angler.Rung, tea = flask ? flask.Left : 0, soup = flask && flask.Soup, dried = pouch && Warmth.Fed < 0.3f && pouch.Has(Food.Dried) && Warmth.ColdAt(eye.position.y) > 0.1f, seat = (stool || TryGetComponent(out stool)) && (stool.Sat || stool.Near(5)) ? stool.Sat ? 2 : 1 : 0,
             lead = rig?.Contains("봉돌") == true && !angler.Ledger, onWorm = rig?.StartsWith(Pouch.Name(Food.Worm)) == true, there = !away && Where(wishAt) is { } water && Flat(water - transform.position).magnitude < 35,
             ready = ready?.words, readyKeys = ready?.keys, readyAt = ready is { feed: true } ? Goes(hunted) : Goals.Bait,
         };
@@ -417,7 +418,7 @@ public partial class Guide : MonoBehaviour
         Wishes.Choose(Angler.Catches, clock, Rower.Under || Thing(CampSpot.Kind.Boat));
         (wish, wishAt, rig, back, wormless) = (null, null, null, false, false);
         var today = Wishes.Of((int)(clock / 24), Angler.Catches);
-        if (Wishes.Next(today, clock) is { } w) (wish, wishAt, rig, back, wormless) = (w.Corner(clock), w.Hunt ? Goes(w.kind) : w.place, w.Rig, w.back != null && w.kind != null && w.part == Diary.PartOf(clock), w.back?.StartsWith(Pouch.Name(Food.Worm)) == true && pouch && !pouch.Has(Food.Worm) && !Baited);
+        if (Wishes.Next(today, clock) is { } w) (wish, wishAt, rig, back, wormless) = (w.Corner(clock), w.Hunt ? Goes(w.kind) : w.place, w.Rig, kept.slept && w.back != null && w.kind != null && w.part == Diary.PartOf(clock), w.back?.StartsWith(Pouch.Name(Food.Worm)) == true && pouch && !pouch.Has(Food.Worm) && !Baited);
         var hunt = today.Find(t => !t.done && t.wish.Hunt).wish;
         hunted = hunt.kind;
         if (hunted != null && hunt.part == Diary.PartOf(clock)) Vain(clock);
@@ -435,6 +436,7 @@ public partial class Guide : MonoBehaviour
         if (!walker.Gazing && Goals.Beside(now, goal.key, Level == 0) is { key: { } key } here) Hint.While(key, here.words);
         if (Goals.Hook(now) is { key: { } bare } hook && !Hint.Told(bare) && Hint.Clear && Hint.First(bare)) Hint.Explain(hook.words);
         if (Goals.Wet(now) is { key: { } falls } wet) Hint.While(falls, wet.words);
+        if ((kept.ate || now.fish > 1) && camper.HandsFree && !Busy && !walker.Gazing) Hint.While("notebook", Notebook.Told); // not when the first fish is kept: there the fire is next
         Crafting(now.away);
         Lost();
         // Near by a place has no mark: what was just spoken of is ringed and named there.
@@ -498,6 +500,7 @@ public partial class Guide : MonoBehaviour
     public void Step(float dt)
     {
         (tickAge, calledAge) = (tickAge + dt, calledAge + dt);
+        Hint.Pass(dt);
         if (thrown && angler.LineOut) soaked += dt;
         if ((wait -= dt) < 0) { wait = 0.25f; Think(); }
         foreach (var led in ways.Values) led.now = Vector3.Lerp(led.now, led.to, 1 - Mathf.Exp(-3 * dt));

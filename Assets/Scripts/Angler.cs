@@ -1719,7 +1719,7 @@ public partial class Angler : MonoBehaviour
     /// What the fish has shown, once: also what came to nothing before because other words stood there.
     static void Showed()
     {
-        foreach (var o in Openings.All) if (Openings.Open(o.key, Catches)) Hint.Once("open " + o.key, o.told);
+        foreach (var o in Openings.All) if (!Hint.Told("open " + o.key) && Openings.Open(o.key, Catches)) { Hint.Once("open " + o.key, o.told); break; } // one a fish: the first by night showed two
     }
 
     void Kneel()

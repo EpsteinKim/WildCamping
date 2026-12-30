@@ -51,7 +51,7 @@ def sewn(name, wide, long, step, seams, blow, shape, spare, frames, floor_, at, 
 
 WOOL, WIDTH = (.92, .09, .70, .80), (1.45, 1.55)   # where the blanket lies in the picture (the bag's underside, which is cut away), and its true size
 def thrown(bag):
-    """A wool blanket thrown over the foot of the bag. By simulation it crimped like paper (three tries); so it is laid over the measured heights of what lies below, pushed together into thick round folds that run aslant, fork and die away."""
+    """A wool blanket thrown over the foot of the bag. By simulation it crimped like paper (two tries); so it is laid over the measured heights of what lies below, pushed together into thick round folds that run aslant, fork and die away."""
     from mathutils.bvhtree import BVHTree
     nx, ny = 100, 110; below = BVHTree.FromPolygons([v.co.copy() for v in bag.data.vertices], [tuple(q.vertices) for q in bag.data.polygons]); step = .015; gx, gy = np.arange(-.8, .8, step), np.arange(-1.4, .4, step); H = np.full((len(gy), len(gx)), .004)
     for j, y in enumerate(gy):

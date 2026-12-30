@@ -421,6 +421,7 @@ public partial class Angler : MonoBehaviour
                 over = 1e9f;
                 mayRelease = Hint.First("release"); // told with the first fish, while it hangs there
                 Say(kind == Old ? $"{Old}, {Weight(kg)}. 옆구리에 오래된 흉터가 있다" : $"{kind} {Weight(kg)}" + (Who.spared ? ". 지켜야 하는 물고기다" : "") + again);
+                if (ashore) Hint.Later(1.4f); // till then it comes up from the feet right behind the words (WalkCheck.Landed)
                 break;
             case FishingEvent.Spooked: Say(scared ?? Missed(true)); wait = Random.Range(8f, 20f); break;
             case FishingEvent.SpatHook: Say(Missed(false)); PutOn(None); wait = Random.Range(6f, 16f); break;

@@ -266,7 +266,7 @@ public class Bounce : MonoBehaviour
                 if (r.name == "skin")
                 {
                     // Beside the fire skin is cream and not orange on a photograph (more blue than this, and its dark side was mauve), and shows its nails and creases by their gleam.
-                    block.SetColor(BaseColour, new Color(own.r * bears * red, own.g * bears * (1 + 0.08f * beside + 0.12f * reds), own.b * bears * blue * (1 + 0.15f * beside + 0.25f * reds), own.a));
+                    block.SetColor(BaseColour, new Color(own.r * bears * red, own.g * bears * (1 + (0.08f - 0.09f * hearthsided) * beside + 0.12f * reds), own.b * bears * blue * (1 + (0.15f - 0.22f * hearthsided) * beside + 0.25f * reds), own.a)); // at dusk the hand with the roast, lit from the side, was pale cream before violet stones, and at twice this golden
                     block.SetFloat(Smoothest, looks[i].GetFloat(Smoothest) * Mathf.Max(gleams, 0.5f * beside));
                     block.SetFloat(Lets, lets);
                     block.SetFloat(Coat, reds * (1 - hearthsided)); // none at dusk, when nothing is turned down yet and it drew a thin bright line round wrist and thumb. Else: under a coat HDRP reckons next to no mirror for the skin itself: the colour is turned down before the hearth, its mirror was not, and burnt every edge cream. Lit from the front the coat is lacquer

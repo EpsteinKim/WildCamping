@@ -109,7 +109,7 @@ public static class NotebookCheck
     }
 
     /// A spread drawn as the game draws it, and written to a file.
-    static void Picture(LastPage paper, System.Action<UnityEngine.UIElements.VisualElement> fill, string file)
+    internal static void Picture(LastPage paper, System.Action<UnityEngine.UIElements.VisualElement> fill, string file)
     {
         var runtime = System.Type.GetType("UnityEngine.UIElements.UIElementsRuntimeUtility, UnityEngine.UIElementsModule");
         var spread = LastPage.Blank(LastPage.Wide * 2);

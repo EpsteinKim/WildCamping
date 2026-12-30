@@ -87,7 +87,7 @@ public static class StreamBuilder
         Pool();
         Ferns();
         var stream = root.GetComponent<Stream>();
-        stream.pools = pools;
+        (stream.rocks, stream.pools) = (stones.Where(s => s.size > 0.15f).Select(s => new Vector3(s.at.x, s.size, s.at.y)).ToArray(), pools);
         (stream.sheets, stream.farSheets) = (Sheets("sheets", 17, 70), Sheets("sheets_far", 5, 24));
     }
 
@@ -1970,7 +1970,7 @@ public static class StreamBuilder
 
         // Pieces of 15 metres, each one mesh for each picture: of larger ones too much lay behind the eye or too far off for its finer stones.
         int n = 0;
-        foreach (var piece in put.GroupBy(s => (Mathf.FloorToInt(s.spot.x / 15), Mathf.FloorToInt(s.spot.y / 15))))
+        foreach (var piece in put.GroupBy(s => (Mathf.FloorToInt(s.spot.x / 15), Mathf.FloorToInt(s.spot.y / 15), under: foot.Contains(s.spot))))
         {
             var part = new GameObject("Stones " + n).transform;
             part.SetParent(root, false);
@@ -2018,7 +2018,7 @@ public static class StreamBuilder
                     if (s.points.Count == 0) continue;
                     var made = s.Save($"stones_{n}_{level}{look}");
                     var r = Put(part, "rock stones", made, skins[skin], look < 2);
-                    if (level == 0) r.gameObject.AddComponent<MeshCollider>().sharedMesh = made;
+                    if (level == (piece.Key.under ? 1 : 0)) r.gameObject.AddComponent<MeshCollider>().sharedMesh = made; // nobody casts between those at the foot of the wall: the coarser mesh will do
                     found.Add(r);
                 }
                 looks[level] = found.ToArray();
@@ -2112,14 +2112,15 @@ public static class StreamBuilder
                     float rough = Mathf.Lerp(line[c].rough, line[c + 1].rough, t);
                     float low = Brook.Ledge(right), high = line.Max(l => l.at.y);
                     var p = Brook.Place(right, at.x - 2.6f * Ease(low + 2.4f, low + 4, at.y) * Ease(high - 1, high - 4, at.y));
-                    var point = new Vector3(p.x, at.y, p.y);
                     var face = (line[c + 1].at - line[c].at).normalized;
                     Vector2 turned = new(-face.y, face.x); // out of the rock, in the plane of the column
                     float out_ = Relief(right, at) * rough;
                     // Above a man's height the scanned rock stands before this, which then only closes what is behind it (make_fall_wall.py knows it so).
                     float behind = c is >= 6 and <= 12 ? Ease(1.8f, 3.2f, at.y - Brook.Ledge(right)) : 0;
                     out_ = Mathf.Lerp(out_, out_ * 0.3f - 0.6f, behind);
-                    point += new Vector3(Brook.Face.x * turned.x, turned.y * 0.2f, Brook.Face.y * turned.x) * out_;
+                    // Below it too: the skin lies on this same face, but no triangle on another, and this one came through it in thorns and flat panes. rock.npy knows it without this step back.
+                    if (c is >= 6 and <= 14) p -= Brook.Face * (0.6f * (1 - behind) * Ease(0.1f, 0.4f, at.y - low) * Ease(20, 18, Mathf.Abs(right)));
+                    var point = new Vector3(p.x, at.y, p.y) + new Vector3(Brook.Face.x * turned.x, turned.y * 0.2f, Brook.Face.y * turned.x) * out_;
                     point += new Vector3(Brook.Right.x, 0, Brook.Right.y) * ((Noise(at.y / 2.3f, right / 2.7f + 30) - 0.5f) * 0.22f * rough);
                     // The ledge and its rim are broken rock too, though never too rough to walk.
                     if (c >= 14) point.y += ((Noise(right / 0.8f + 5, at.x / 0.8f) - 0.5f) * 0.2f + (Noise(right / 2.3f, at.x / 1.1f + 60) - 0.5f) * 0.24f) * Ease(0, 0.6f, line[^1].at.x - at.x);

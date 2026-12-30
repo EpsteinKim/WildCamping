@@ -29,6 +29,7 @@ public class Trap : Chore
     /// Why the last look at the water would not do, for the checks.
     public string Why { get; private set; }
     public TrapDice.State State => s;
+    string Words = ""; // what the player reads when the water looked at will not do
     HandHold[] onIt;
     Grip grip;
     Pouch pouch;
@@ -181,13 +182,14 @@ public class Trap : Chore
             float d = (new Vector2(p.x, p.z) - k.at).sqrMagnitude;
             if (d < best) (best, near, along) = (d, k.at, k.along);
         }
-        Why = "";
-        if (best > 6 * 6) { Why = $"{Mathf.Sqrt(best):0.0} m from the bend or the last pool"; return false; }
-        if ((new Vector2(p.x, p.z) - new Vector2(1013.94f, -49.29f)).sqrMagnitude < 3 * 3) { Why = "the noon fish's sand"; return false; } // the noon fish's sand (StreamBuilder.Lie)
-        float level = Brook.Level(p + Vector3.up * 0.05f); // just over the bed: Level is NaN for a point above the water, and half a metre up was above it in shallow water
-        if (float.IsNaN(level)) { Why = "no water there"; return false; }
-        float bed = Brook.Bed(new Vector2(p.x, p.z), out float y) ? y : Ground(p).y; // the bed as the pebbles lie on it
-        if (level - bed is < 0.3f or > 1.0f) { Why = $"{level - bed:0.00} m of water"; return false; } // laid on the bed in some half a metre of water, not where it would stand dry or out of reach
+        (Why, Words) = ("", "");
+        if (best > 6 * 6) { Why = $"{Mathf.Sqrt(best):0.0} m from the bend or the last pool"; Words = ""; return false; }
+        if ((new Vector2(p.x, p.z) - new Vector2(1013.94f, -49.29f)).sqrMagnitude < 3 * 3) { Why = "the noon fish's sand"; Words = "여기는 한낮 고기가 머무는 모래다. 옆으로 비켜 굽이의 느린 물을 보세요"; return false; } // the noon fish's sand (StreamBuilder.Lie)
+        // The ray may stop on the water's skin: the bed below it first, then the water just over the bed (Level is NaN for a point above the water).
+        float bed = Brook.Bed(new Vector2(p.x, p.z), out float y) ? y : Ground(p).y;
+        float level = Brook.Level(new Vector3(p.x, bed + 0.05f, p.z));
+        if (float.IsNaN(level)) { Why = "no water there"; Words = "물이 아니다. 개울 굽이나 마지막 웅덩이의 물속 바닥을 보고 E로 담그세요"; return false; }
+        if (level - bed is < 0.3f or > 1.0f) { Why = $"{level - bed:0.00} m of water"; Words = level - bed < 0.3f ? "여기는 너무 얕다. 물가에서 두세 걸음 앞, 물빛이 짙어지는 곳을 보고 E로 담그세요" : "여기는 너무 깊다. 기슭 쪽으로 조금 가까이, 바닥 돌이 보이는 곳을 보고 E로 담그세요"; return false; } // laid on the bed in some half a metre of water, not where it would stand dry or out of reach
         at = new Vector3(p.x, bed, p.z);
         yaw = Mathf.Atan2(-along.x, -along.y) * Mathf.Rad2Deg; // its mouth downstream: the small fish come up into it from below
         return true;
@@ -210,8 +212,8 @@ public class Trap : Chore
     public override string Offer(CampSpot looked)
     {
         if (act != Act.None) return "";
-        if (s.where == 1) return Water(out _, out _) ? (pouch && pouch.Count(Food.Scrap) > 0 ? "E  통발 담그기(생선 조각을 미끼로)" : "E  통발 담그기") : "개울 굽이나 마지막 웅덩이의 느린 물을 보고 E로 담그세요";
-        if (s.where == 2 && Free && Looked(2.5f)) return Ready ? "E  통발 걷기" : "통발이 물에 잠겨 있다. 하룻밤 지나 걷으면 고기가 들어 있다";
+        if (s.where == 1) return Water(out _, out _) ? (pouch && pouch.Count(Food.Scrap) > 0 ? "E  통발 담그기(생선 조각을 미끼로)" : "E  통발 담그기") : Words != "" ? Words : "개울 굽이나 마지막 웅덩이의 느린 물을 보고 E로 담그세요";
+        if (s.where == 2 && Free && Looked(3.5f)) return Ready ? "E  통발 걷기" : "통발이 물에 잠겨 있다. 하룻밤 지나 걷으면 고기가 들어 있다";
         return "";
     }
 
@@ -224,7 +226,7 @@ public class Trap : Chore
             (s.at, s.yaw, s.laid, s.bank, act, t) = (at, yaw, Save.Clock(), Ground(transform.position + transform.forward * 0.6f), Act.Lay, 0);
             return;
         }
-        if (s.where == 2 && Ready && Free && Looked(2.5f)) Lift();
+        if (s.where == 2 && Ready && Free && Looked(3.5f)) Lift();
     }
 
     public override void Tick(float dt, Press press)

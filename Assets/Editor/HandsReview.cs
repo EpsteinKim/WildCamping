@@ -1365,8 +1365,9 @@ public static partial class HandsCheck
     /// `LiftsLure`: a trout swung in on the line to the left hand, 0.4 to 2.1 s, a row a lift; where elbow and wrist are, how the fish hangs and the thumb of the hold.
     static void LiftsLure() => Run(() =>
     {
-        FilmSize(); Columns = 18;
-        foreach (var (what, kg) in new[] { ("first", 1.2f), ("second", 1.2f), ("kept", 1.2f), ("fourth", 1.2f), ("small", 0.3f) }) // how the fish hangs turned differs from lift to lift: 15 degrees off the grip in the first and third of run 616, 1 in the others
+        FilmSize(); Columns = 6;
+        // `turned`: how far the fish hangs turned from the hold's own roll, degrees; it decides how the hand takes it (run 616), and by itself it is chance.
+        foreach (var (what, kg, turned) in new (string, float, float?)[] { ("turned-1", 1.2f, 1), ("turned-16", 1.2f, 16), ("kept", 1.2f, null), ("turned-back-16", 1.2f, -16), ("small", 0.3f, null) })
         {
             if (what == "kept") { angler.Hold = true; Step(0.1f); angler.Hold = false; Step(4); }
             UnityEngine.Random.InitState(2); Call(angler, "NewRig"); Step(1); Thrown(Tackle.Lure);
@@ -1376,19 +1377,23 @@ public static partial class HandsCheck
             var tired = typeof(FishingSim).GetProperty("Stamina");
             for (int i = 0; i < 60 * 40 && angler.Sim.Fish == FishState.Hooked; i++) { tired.SetValue(angler.Sim, 0.05f); angler.Reel = angler.Sim.Tension < 7; Step(Dt); }
             angler.Reel = false; Debug.Log($"LIFT {what} {kg} kg: {angler.Sim.Fish}");
-            float closed = -1;
+            float closed = -1; float Off() => Vector3.SignedAngle(angler.FishGrip * Vector3.up, fish.transform.up, fish.transform.forward);
             for (int f = 0; f < 21; f++)
             {
-                for (int k = 0; k < 6; k++) { Step(Dt); if (closed < 0 && angler.InHand) closed = f * 0.1f + (k + 1) * Dt; }
+                for (int k = 0; k < 6; k++)
+                {
+                    if (turned is { } want && f >= 4 && !angler.InHand) { Set(fish, "twist", Of<float>(fish, "twist") + Mathf.Clamp(want - Off(), -8, 8)); Set(fish, "twistSpeed", 0f); }
+                    Step(Dt); if (closed < 0 && angler.InHand) closed = f * 0.1f + (k + 1) * Dt;
+                }
                 cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); cam.fieldOfView = 65; cam.aspect = 16 / 9f;
                 if (f < 3) continue;
                 Vector3 elbow = Of<Vector3[]>(hands, "elbows")[0], wrist = Of<Vector3[]>(hands, "wrists")[0], head = Quaternion.Inverse(cam.transform.rotation) * fish.transform.forward;
-                Debug.Log($"LIFT {what} {(f + 1) * 0.1f:0.0} s: elbow {elbow:F2} wrist {wrist:F2} head {head:F2} roll off the grip {Quaternion.Angle(angler.FishGrip, fish.transform.rotation):0} thumb {Of<HandPose>(hands, "photo").Thumb:F2} bends {string.Join(" ", Enumerable.Range(0, 3).Select(n => Of<HandPose>(hands, "photo").Bend[0, n].ToString("0")))} in hand {angler.InHand} carried {angler.Carried:F2}");
+                Debug.Log($"LIFT {what} {(f + 1) * 0.1f:0.0} s: elbow {elbow:F2} wrist {wrist:F2} head {head:F2} roll off the grip {Off():0} thumb {Of<HandPose>(hands, "photo").Thumb:F2} bends {string.Join(" ", Enumerable.Range(0, 3).Select(n => Of<HandPose>(hands, "photo").Bend[0, n].ToString("0")))} in hand {angler.InHand} carried {angler.Carried:F2}");
                 Seen(65);
             }
             Debug.Log($"LIFT {what} {kg} kg: in hand at {closed:0.00} s");
+            Sheet($"lifts-lure-{what}"); // each at once: an error in a later lift cost all of run 616
         }
-        Sheet("lifts-lure");
     });
     static void AnglesFloat() => Angles(Tackle.Float);
     static void AnglesLure() => Angles(Tackle.Lure);

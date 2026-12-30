@@ -45,13 +45,13 @@ public class GearTests
         bag.Add(Food.Scrap);
         Assert.That(Gear.With(Food.Scrap, Have, all), Is.Null, "five kinds for the second");
         for (int i = 0; i < 9; i++) foreach (Gear.Thing t in System.Enum.GetValues(typeof(Gear.Thing))) Gear.Made(t);
-        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 3, 2, 1, 2, 1, 3, 2, 1, 0, 2, 2, 1, 1, 1, 1 }));
+        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 3, 2, 1, 2, 1, 3, 2, 1, 0, 2, 2, 1, 1, 1, 1, 0, 1 }));
         Assert.That(Gear.Room, Is.EqualTo(16));
         Gear.Restore(new List<int> { 9, 1 });
-        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }), "a save from before the later things");
+        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }), "a save from before the later things");
     }
 
-    /// After a night's fish: three hairs make the pad, two twigs and a hair the stick for the lantern, though the glass and the rests would take the same twigs.
+    /// After a night's fish: three hairs make the pad, two twigs and a hair the stick for the lantern, though the rests would take the same twigs.
     [Test]
     public void TheSeatIsNotKeptWaitingByWhatIsSimpler()
     {
@@ -64,7 +64,9 @@ public class GearTests
         Assert.That(Gear.With(Food.Hair, Have, all)?.thing, Is.EqualTo(Gear.Thing.Seat));
         Assert.That(Gear.With(Food.Twigs, Have, all)?.thing, Is.EqualTo(Gear.Thing.Crook));
         bag.RemoveAll(f => f == Food.Hair);
-        Assert.That(Gear.With(Food.Twigs, Have, all)?.thing, Is.EqualTo(Gear.Thing.Lantern));
+        Assert.That(Gear.With(Food.Twigs, Have, all)?.thing, Is.EqualTo(Gear.Thing.Rest));
+        bag.Add(Food.Coal);
+        Assert.That(Gear.With(Food.Coal, Have, all)?.thing, Is.EqualTo(Gear.Thing.Lantern), "the glass is for charcoal");
     }
 
     /// What the notebook promises is what the reel then does, each step quicker than the last; and it is told once, at the first use.

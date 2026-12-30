@@ -197,7 +197,7 @@ public static partial class WalkCheck
         BodyCheck.Render(cam, 10, each); // the midges and the rain draw themselves anew for every frame
         RenderTexture.active = rt;
         Ink.Begin(W, H);
-        if (Settings.Now.guide > 0) guide.Draw(W, H);
+        if (Settings.Now.guide > 0 && !walker.HandsFull) guide.Draw(W, H); // as Guide.Quiet has it
         if (Words && Words.enabled) Words.Draw(W, H);
         Ink.End();
         var image = new Texture2D(W, H, TextureFormat.RGB24, false);
@@ -824,7 +824,59 @@ public static partial class WalkCheck
         Gear.Restore(null); Close();
     }
 
-    /// The bench by the fire and its sheet; then what Upgrades left unseen: six fish on the two poles, the pad once and twice stuffed, the wooden knob, by day and in the evening, and the words at the first use. Tools/unity.sh WalkCheck.Upgraded "WALKED"
+    /// The bench by the fire: where it stands, its sheet in the hands by noon and evening beside the notebook, its pages; cord, oil and charcoal made, the bell for the rod rests made of them, and that bell at the water. Tools/unity.sh WalkCheck.Benched "WALKED"
+    public static void Benched()
+    {
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        void Part(string what, System.Action run) { try { run(); } catch (System.Exception e) { Debug.Log($"WALK {what} failed: {e.InnerException ?? e}"); } }
+        Begin(12); Known(); Keep("rod", "slept", "bait", "ate");
+        var (pouch, rests) = (player.GetComponent<Pouch>(), player.GetComponent<Rests>());
+        Call(pouch, "Awake"); var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake");
+        Gear.Restore(null); Stuff.Restore(null);
+        var bench = player.AddComponent<global::Workbench>(); bench.Begin(camper);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        Transform at = GameObject.Find("Bench").transform, block = GameObject.Find("Chopping block").transform; var spot = at.GetComponent<CampSpot>();
+        var fire = camper.fire.transform.position; var (paper, book) = (player.GetComponent<LastPage>(), player.GetComponent<Notebook>());
+        Debug.Log($"WALK bench {Vector3.Distance(at.position, fire):0.00} m from the fire, {Vector3.Distance(at.position, block.position):0.00} m from the block");
+        void Page(string name) => NotebookCheck.Picture(paper, root => WorkbenchPage.Draw(paper, root, bench.Board, pouch.Count), $"{folder}/{name}.jpg");
+        void Into(string name) { var print = new Texture2D(2, 2); print.LoadImage(File.ReadAllBytes($"{folder}/{name}.jpg")); Graphics.Blit(print, book.Spread); Object.DestroyImmediate(print); }
+        void Raise() { for (float t = 0; t < 1; t += 0.1f) typeof(global::Workbench).GetMethod("Hold", any).Invoke(bench, new object[] { 0.1f }); }
+        void By(float off) { Stand(at.position + (at.position - fire).normalized * off, fire); Look(at.position + Vector3.up * 0.33f); Play(1); }
+        void Do(string what) { Debug.Log($"WALK {what}: {bench.Board.Picked.key}, E {(global::Workbench.Does(bench.Board.Picked))}"); bench.Read(0, false, true, false); }
+        void Pick(string key) { for (int g = 0; g < 6; g++) { for (int k = 0; k < bench.Board.rows.Count; k++) { if (bench.Board.Picked.key == key) return; bench.Read(-1, false, false, false); } bench.Read(0, true, false, false); } Debug.Log("WALK no row " + key); }
+        void Make(string key) { bench.Use(spot); Pick(key); Page("row-" + key); Do("making " + key); bench.Shut(); Play(2.7f); Shot("making-" + key); Play(9.3f); Shot("made-" + key); Debug.Log($"WALK made {key}, busy {making.Busy}: {line}"); Play(2); }
+        NotebookCheck.Picture(paper, root => typeof(Notebook).GetMethod("Draw", any).Invoke(book, new object[] { root, Notebook.GearAt }), $"{folder}/page-first.jpg");
+        foreach (string when in new[] { "noon", "evening" })
+        {
+            if (when == "evening") { Object.FindAnyObjectByType<Day>().Show(19.2f); Play(1); }
+            Part("bench " + when, () => { Stand(fire + (fire - at.position).normalized * 2.6f, at.position); Look(at.position); Play(1); Shot("camp-" + when); By(1.3f); Shot("bench-" + when); });
+            Part("sheet " + when, () =>
+            {
+                By(1.1f); bench.Use(spot); Page("sheet-" + when); Raise();
+                Into("sheet-" + when); Play(0.6f); Shot("held-" + when);
+                Journal.Lit(book.Bare, new MaterialPropertyBlock()); Into("page-first"); Play(0.1f); Shot("notebook-" + when);
+                bench.Shut();
+            });
+            if (when == "evening") break;
+            for (int i = 0; i < 3; i++) Angler.Catches.Add(new Catch { kind = "붕어", kg = 1.2f, hours = 22 + 24 * i, where = "호수 한가운데", by = "float" });
+            for (int i = 0; i < 2; i++) foreach (var f in new[] { Food.Hair, Food.Scrap, Food.Twigs }) pouch.Put(f);
+            Part("the bell without cord", () => { bench.Use(spot); Pick("Bell"); Page("row-Bell-lacks"); Do("what it is made of"); Page("sheet-Stuff"); bench.Shut(); });
+            Stuff.Ash = true;
+            By(1.1f);
+            foreach (var key in new[] { "Cord", "Oil", "Coal", "Bell" }) Part(key, () => Make(key));
+            NotebookCheck.Picture(paper, root => typeof(Notebook).GetMethod("Draw", any).Invoke(book, new object[] { root, Notebook.GearAt }), $"{folder}/page-open.jpg");
+            Part("the bell at the water", () =>
+            {
+                Shore(); Vector3 way = player.transform.forward, p = player.transform.position + way * 0.9f + player.transform.right * 0.35f; p.y = camper.ground.SampleHeight(p) + camper.ground.transform.position.y + 0.45f;
+                var rest = rests.Plant(p, player.transform.eulerAngles.y); rests.Used = rest; rests.Rings = 2; for (int i = 0; i < 40; i++) rests.Tick(1 / 60f, default);
+                Look(p); Play(0.5f); Shot("rest-bell");
+                var (stood, turned) = (cam.transform.position, cam.transform.rotation); cam.transform.position = p - way * 0.42f + Vector3.up * 0.12f; cam.transform.LookAt(p - Vector3.up * 0.08f); Shot("rest-bell-close"); (cam.transform.position, cam.transform.rotation) = (stood, turned);
+            });
+        }
+        Gear.Restore(null); Stuff.Restore(null); Close();
+    }
+
+    /// What Upgrades left unseen: six fish on the two poles, the pad once and twice stuffed, the wooden knob, by day and in the evening, and the words at the first use. Tools/unity.sh WalkCheck.Upgraded "WALKED"
     public static void Upgraded()
     {
         const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
@@ -842,29 +894,6 @@ public static partial class WalkCheck
         }
         Gear.Restore(null);
         var fire = camper.fire.transform.position;
-        Part("bench", () =>
-        {
-            var bench = player.AddComponent<Workbench>(); bench.Begin(camper);
-            typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
-            var at = GameObject.Find("Bench").transform; Debug.Log($"WALK bench {Vector3.Distance(at.position, fire):0.00} m from the fire, {at.position - fire}");
-            var (paper, book) = (player.GetComponent<LastPage>(), player.GetComponent<Notebook>());
-            var from = at.position + (at.position - fire).normalized * 1.1f + Vector3.Cross(Vector3.up, at.forward) * 0.5f;
-            Stand(from, at.position); Look(at.position + Vector3.up * 0.35f); Play(1); Shot("bench-noon"); Debug.Log($"WALK at the bench: {line}");
-            Seen("bench-close", at.position + Vector3.up * 0.33f, at.position + (from - at.position).normalized * 0.55f + Vector3.up * 0.8f);
-            bench.Use(at.GetComponent<CampSpot>());
-            void Page(string name) => NotebookCheck.Picture(paper, root => WorkbenchPage.Draw(paper, root, bench.Board, pouch.Count), $"{folder}/{name}.jpg");
-            Page("sheet-first"); Debug.Log($"WALK the first time: {bench.Board.Picked.key}, {bench.Says}");
-            for (float t = 0; t < 1; t += 0.1f) typeof(Workbench).GetMethod("Hold", any).Invoke(bench, new object[] { 0.1f });
-            var print = new Texture2D(2, 2); print.LoadImage(File.ReadAllBytes($"{folder}/sheet-first.jpg")); Graphics.Blit(print, book.Spread); Play(1.5f); Shot("sheet-held");
-            bench.Read(0, false, true, false); bench.Shut(); Debug.Log($"WALK E at the bench: busy {making.Busy}, twigs {pouch.Count(Food.Twigs)}"); Play(13); Debug.Log($"WALK then the rest is {Gear.Level(Gear.Thing.Rest)}: {line}");
-            for (int i = 0; i < 3; i++) Angler.Catches.Add(new Catch { kind = "붕어", kg = 1.2f, hours = 22 + 24 * i, where = "호수 한가운데", by = "float" });
-            NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", any).Invoke(player.GetComponent<Notebook>(), new object[] { root, Notebook.GearAt }), $"{folder}/page-open.jpg");
-            Gear.Made(Gear.Thing.Reel); pouch.Put(Food.Scrap); pouch.Put(Food.Feather); pouch.Put(Food.Hair);
-            bench.Use(at.GetComponent<CampSpot>());
-            for (int g = 0; g < 5; g++) { Page("sheet-" + bench.Board.group); for (int k = 1; k < bench.Board.rows.Count; k++) { bench.Read(-1, false, false, false); Page($"row-{bench.Board.Picked.key}"); } bench.Read(-1, false, false, false); if (g < 1) { bench.Read(-2, false, false, false); Page("sheet-lacks"); Debug.Log($"WALK lacks: {bench.Board.Picked.key}, {bench.Says}"); } bench.Read(0, true, false, false); }
-            foreach (Recipes.Group g in System.Enum.GetValues(typeof(Recipes.Group))) foreach (var r in Recipes.Of(g, new() { have = pouch.Count, all = Angler.Catches })) if (!WorkbenchPage.Drawn(r.key)) Debug.Log("WALK no drawing of " + r.key);
-            bench.Read(0, false, false, true); bench.Shut();
-        });
         Angler.Catches.Clear(); Gear.Restore(null);
         for (int i = 0; i < 4; i++) Gear.Made(i < 3 ? Gear.Thing.Reel : Gear.Thing.Rack);
         for (int i = 0; i < 3; i++) Gear.Made(i < 2 ? Gear.Thing.Grip : Gear.Thing.Seat);
@@ -877,7 +906,6 @@ public static partial class WalkCheck
         {
             string when = turn == 0 ? "noon" : "evening";
             if (turn == 1) { Object.FindAnyObjectByType<Day>().Show(19.2f); Play(1); }
-            if (turn == 1) Part("bench by evening", () => { var at = GameObject.Find("Bench").transform; Stand(at.position + (at.position - fire).normalized * 1.3f, fire); Look(at.position + Vector3.up * 0.35f); Play(1); Shot("bench-evening"); });
             Part("rack", () => { Stand(rack.TransformPoint(0.2f, 0, 1.7f), rack.position); Look(rack.TransformPoint(0, 1, 0)); Play(0.6f); Shot("rack-" + when); });
             if (turn == 0) Part("rack side", () => Seen("rack-side", rack.TransformPoint(0.2f, 0.95f, 0), rack.TransformPoint(1.3f, 1.1f, 0.7f)));
             Part("seat", () =>

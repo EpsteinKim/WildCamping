@@ -25,6 +25,9 @@ public static class Grips
     /// Round a bar along z, the back of the hand at +y. The pole of the net with the thumb along it; whole fists for bars of the radii below.
     /// A roasting stick along z, the thumb on top of it towards the fire (+z).
     public static readonly HandPose Stick = Made(new(0.0271f, 0.041f, -0.0584f), new(0.0822f, -0.7043f, 0.7052f), new(0.9966f, 0.0556f, -0.0607f), new(0.412f, -0.031f, 0.91f), -29.9f, 16.7f, 18.8f, 19.5f, 16.5f, 1.9f, 12.1f, 29.7f, 76.5f, 103.1f, 51.8f, 91.3f, 94.1f, 47.7f, 94.7f, 78.9f, 26.3f, 97.1f, 59.4f, 17.6f);
+    /// Whittling: the wood in the left hand, the thumb along it towards the cut; the knife's handle, the thumb along the back of the blade.
+    public static readonly HandPose Wood = Made(new(0.028f, 0.0405f, -0.058f), new(0.0633f, -0.7072f, 0.7042f), new(0.9979f, 0.0331f, -0.0565f), new(0.48f, 0.001f, 0.877f), -17.1f, 17.7f, 19.5f, 20.1f, 15.8f, 4.5f, 11.7f, 28.9f, 72.8f, 100.6f, 49.1f, 90.5f, 92.1f, 43.5f, 94.3f, 77.3f, 22.6f, 96.8f, 61.3f, 20f);
+    public static readonly HandPose Knife = Made(new(0.0301f, 0.0387f, -0.0518f), new(0.0316f, -0.7102f, 0.7032f), new(0.9981f, -0.0152f, -0.0602f), new(0.524f, -0.182f, 0.832f), 14.4f, 17.9f, 19.8f, 20.2f, 16.5f, -5f, 9.8f, 28.6f, 71f, 96f, 51.7f, 89.4f, 88.6f, 41.5f, 94.2f, 74.4f, 22.4f, 96.2f, 59.1f, 17.4f);
     public static readonly HandPose Net = Made(new(-0.0435f, 0.0291f, -0.0603f), new(0.7796f, 0.0473f, 0.6245f), new(0f, 0.9971f, -0.0755f), new(0.684f, -0.318f, 0.657f), 46.6f, 9.3f, 7.3f, 6.9f, 2.5f, -0.2f, 11f, 28.6f, 65.5f, 88f, 48f, 83f, 77.5f, 43.4f, 91.5f, 68.2f, 31f, 96.7f, 56.7f, 24.5f);
     static readonly float[] radii = { 0.004f, 0.01f, 0.018f, 0.03f, 0.045f, 0.06f };
     static readonly HandPose[] fists =

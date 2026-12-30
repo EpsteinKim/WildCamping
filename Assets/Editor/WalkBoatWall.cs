@@ -355,7 +355,7 @@ public static partial class WalkCheck
 
     /// A carp hooked at the drowned wood in the evening and wound in till the line parts, the line about it, the notebook next morning, the goal at its hour, another landed there; then the fullest page. Tools/unity.sh WalkCheck.Returning "WALKED"
     public static void Returning() => Returning(false);
-    /// The same till the second carp lies in the hands, small pictures of its landing every 0.1 s and no others, for Unity is stopped at 12 GB, after some forty: strip-NN, the four before it b0 to b3 in turn. Tools/unity.sh WalkCheck.Landed "WALKED"
+    /// The same till the second carp lies in the hands, small pictures of its landing: before, then strip-000 to strip-320, named by hundredths of a second, and met when the words are said. Tools/unity.sh WalkCheck.Landed "WALKED"
     public static void Landed() => Returning(true);
     static void Returning(bool strip)
     {
@@ -374,21 +374,32 @@ public static partial class WalkCheck
             from t in Enumerable.Range(0, 16) let w = Quaternion.Euler(0, t * 22.5f, 0) * Vector3.forward where (p + w * 27 - bay).magnitude < 80 && (bool)fishable.Invoke(guide, new object[] { p, w }) select (p, w)).First();
         Debug.Log($"WALK stands at {stand}, {(stand - bay).magnitude:0} m from the middle of the bay");
         angler.only = "잉어"; // the wood has other fish too, and one of them came first
+        // One target and one picture for all of them, each written at once: Unity is stopped at 12 GB, after some forty of Shot's.
+        RenderTexture small = null; Texture2D page = null; bool words = false;
+        void Bend(string at)
+        {
+            var beam = (RodBeam)typeof(Angler).GetMethod("Beam", Any).Invoke(angler, null); var rod = (Transform)Of(angler, "rod"); float l = beam.Arc[^1]; Vector3 On(float t) => beam.Local(t * l, rod.position, rod.rotation);
+            Debug.Log($"WALK bend {at} at {clock:0.00}: last fifth {Vector3.Angle(On(1) - On(0.8f), On(0.2f) - On(0.02f)):0} degrees to the grip, the four below it {Vector3.Angle(On(0.8f) - On(0.6f), On(0.2f) - On(0)):0}; {angler.Sim.Fish}, line {angler.Sim.LineLength:0.0} m, pull {angler.Sim.Tension:0.0} N, lifted {angler.Lifted:0.00}, says '{line}'");
+        }
         void Small(string name)
         {
-            (W, H) = (1280, 720); Shot(name); (W, H) = (2560, 1440);
-            Debug.Log($"WALK strip {name} at {clock:0.00}: {angler.Sim.Fish}, line {angler.Sim.LineLength:0.0} m, pull {angler.Sim.Tension:0.0} N, lifted {angler.Lifted:0.00}, says '{line}'");
+            if (!small) { UnityEditor.EditorUtility.UnloadUnusedAssetsImmediate(); small = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); page = new Texture2D(960, 540, TextureFormat.RGB24, false); }
+            (W, H) = (960, 540); guide.Settle(false); guide.Think();
+            cam.targetTexture = small; guide.Aim(); MirrorBuilder.Take(cam); BodyCheck.Render(cam, 10);
+            RenderTexture.active = small; Ink.Begin(W, H); guide.Draw(W, H); if (Words && Words.enabled) Words.Draw(W, H); Ink.End();
+            page.ReadPixels(new Rect(0, 0, W, H), 0, 0); File.WriteAllBytes($"{folder}/{name}.jpg", page.EncodeToJPG(90));
+            RenderTexture.active = null; cam.targetTexture = null; Glow.Clear(); (W, H) = (2560, 1440); Bend(name);
         }
         void Strip()
         {
-            bool words = false; int held = 0;
-            for (int i = 0; i < 32 && held < 4; i++)
+            // The bend is told every 0.05 s, a picture stands for every fourth.
+            for (int i = 0; i <= 64; i++)
             {
-                Small($"strip-{i:00}"); if (angler.Lifted > 0.98f) held++;
+                if (i % 4 == 0) Small($"strip-{i * 5:000}"); else Bend("-");
                 if (!words && line.Contains("놓친 놈")) { words = true; Shot("met"); }
-                Play(0.1f);
+                Play(0.05f);
             }
-            Shot("held"); Debug.Log($"WALK day: {Diary.Days(Angler.Catches, Save.Clock(), 1)[0]}"); open.SetValue(null, false); Close();
+            Debug.Log($"WALK day: {Diary.Days(Angler.Catches, Save.Clock(), 1)[0]}"); open.SetValue(null, false); Close();
         }
         bool Hook(float kg)
         {
@@ -415,7 +426,7 @@ public static partial class WalkCheck
         Stand(stand, stand + over * 30); Play(3);
         Debug.Log($"WALK hooked again {Hook(3.6f)}");
         // Let go when it pulls; after a minute it is tired, for the fight is not what is looked at here.
-        int before = 0; float fought = clock, taken = clock; Until(() => { if (strip && angler.Sim.LineLength < 2.95f && clock - taken > 0.095f) { taken = clock; Small($"b{before++ % 4}"); } angler.Reel = angler.Sim.Tension < 7; if (clock - fought > 60) typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, 0.05f); return angler.Sim.Fish != FishState.Hooked; }, 200); angler.Reel = false;
+        float fought = clock; Until(() => { if (strip && !small && angler.Sim.LineLength < 2.8f) Small("before"); angler.Reel = angler.Sim.Tension < 7; if (clock - fought > 60) typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, 0.05f); return angler.Sim.Fish != FishState.Hooked; }, 200); angler.Reel = false;
         if (strip) { Strip(); return; }
         said = Until(() => line.Contains("놓친 놈"), 15); Play(0.5f); Shot("met"); Debug.Log($"WALK met: {angler.Sim.Fish}, said {said}: {line}; still open {Returns.Open(Angler.Catches, Save.Clock()).Count}; {string.Join(" / ", Wishes.Of(day, Angler.Catches).Select(w => w.wish.Words + " " + w.done))}");
         Play(6); Debug.Log($"WALK day: {Diary.Days(Angler.Catches, Save.Clock(), 1)[0]}");

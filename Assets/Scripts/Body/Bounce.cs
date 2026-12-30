@@ -126,7 +126,7 @@ public class Bounce : MonoBehaviour
         var glow = Mathf.CorrelatedColorTemperatureToRGB(kelvin) * heat;
         // Once the dusk is gone nothing on the open water keeps the raise (Wet.hlsl takes it from boat and shingle): with it hand, sleeve and cork were cut out white before them.
         // Not beside a fire or a lantern, which are measured against it. In eighths, for the flames flicker.
-        float deep = Mathf.InverseLerp(-0.14f, -0.19f, Day.ToSun(Day.Clock).y) * (lamp == Color.black ? 1 - Mathf.Round((hearth ? Mathf.InverseLerp(5, 18, heat) : Mathf.InverseLerp(0.3f, 1, heat)) * 8) / 8 : 0); // the sun 8 to 11 degrees down
+        float deep = Mathf.InverseLerp(-0.14f, -0.19f, Day.ToSun(Day.Clock).y) * (lamp == Color.black ? 1 - Mathf.Round((hearth ? Mathf.InverseLerp(5, 18, heat) : Mathf.InverseLerp(1, 4, heat)) * 8) / 8 : 0); // the sun 8 to 11 degrees down
         float share = Mathf.Lerp(Mathf.Lerp(open, Mathf.Min(open, 2.2f / Day.Raise), deep), under, wood);
         float day = toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Shine).g : 0;
         float evening = Mathf.InverseLerp(-0.26f, -0.16f, Day.ToSun(Day.Clock).y);
@@ -172,6 +172,14 @@ public class Bounce : MonoBehaviour
         var bright = lamp / Day.Raise; // Day raises all light from round about by night, for the sky's sake: a lamp needs none of it, and burnt the hand to a yellow flat
         near.AddAmbientLight(bright * 0.5f);
         near.AddDirectionalLight(Vector3.down, bright, 0.5f);
+        // The moonlit bank and water throw some back as they do by day (`back`): without it the sleeve's side away from the moon was a black hole. The raise is not for it.
+        SphericalHarmonicsL2 moonback = default;
+        if (moonlight > 0)
+        {
+            var moon = Returned(-hours.moon.transform.forward, hours.moon.intensity * moonMore.lightDimmer, Nearness()) * (2.2f * deep * (1 - wood) / Day.Raise);
+            for (int c = 0; c < 3; c++) for (int i = 0; i < 9; i++) moonback[c, i] = moon[1, i] * hours.moon.color.linear[c]; // grey ground: by its earth brown the sleeve was olive under a blue moon
+        }
+        float wan = Mathf.Pow(mooned, Mathf.Lerp(1.6f, 0.8f, Mathf.InverseLerp(0.3f, 1, heat))); // skin alone is so pale; less off beside a lantern, whose pebbles are bright
         // Lit pebbles and the player's own face and coat: before the flames a hand was black. Half from all round, or the far side is given less than nothing, and what stood there turned blue.
         var thrown = glow / (Mathf.PI * Day.Raise);
         if (hearth) thrown *= Mathf.Lerp(2, 3.4f, reds); // the stones of the hearth itself, close under the hands: without it what is held beside the fire, and the backs of hands held out to it, were black shapes
@@ -210,6 +218,8 @@ public class Bounce : MonoBehaviour
                 fish.Firelit = (beside + reds) * here;
                 fish.Bears = keeps = Mathf.Lerp(1, bears / mooned, here); // it paints itself; dark as it is, it may have all of the moon
             }
+            own += moonback * (here * (r.name == "skin" ? 0.5f : 1));
+            if (r.name == "skin") { keeps *= wan; own *= wan; }
             if (arm || (r.bounds.center - middle).sqrMagnitude < 1.5f) own = Hearthlit(own, hearthside * here) + firelit * here; // not the fish and flies far off
             own = (own + near + warm * (arm ? Mathf.Lerp(1, 0.8f, beside) * (r.name == "skin" ? half : 1) : here)) * (1 / keeps); // on hands beside the fire as much again as the flames gave made one flat orange of them
             if (dusky.Contains(r)) own = RenderSettings.ambientProbe * (1 - hearthside) + own * hearthside;

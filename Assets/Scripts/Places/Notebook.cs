@@ -250,7 +250,7 @@ public class Notebook : MonoBehaviour
                 while (size > 32 && LastPage.Lines(words, size, wide).Count > 1) size -= 2;
                 foreach (var line in LastPage.Lines(words, size, wide)) { paper.Write(page, Side, down, wide, line, size); down += size + 4; }
             }
-            if (Gear.Next(thing) is not { } step) { Note(y + 68, "더 손볼 데가 없다."); continue; }
+            if (Gear.Next(thing) is not { } step) { Note(y + 68, Gear.Now(thing) is { Length: > 0 } now ? now + "." : "더 손볼 데가 없다."); continue; }
             if (!step.Learnt(Angler.Catches)) { Note(y + 68, step.wonder != "" ? step.wonder + "." : step.does + "."); continue; }
             if (Gear.Missing(step.needs, Have).Count == 0) paper.Write(page, Side + 505, y + 12, Broad - 505, "불가에서 지금 만들 수 있음", 42);
             Note(y + 66, "다음: " + Gear.Gain(thing));

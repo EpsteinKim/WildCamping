@@ -182,3 +182,5 @@ Gear.Thing in this order: ..., Crook, Trap (fish's, no step here yet, so not on 
 - Looks are made in code: Tackle/Mended.cs (cord on the float rod, long crank and wooden knob), Pouch.Loops, Drying.Build (second pole), Stool pad.
 - `WalkCheck.Upgrades`: Logs/walk/498, before and after. 25 m of empty line: 10.9 s, with all of Reel and Grip 7.0 s (line farther out than the 25 m of the figures). In it the things made pile up in the hand: it begins the next while the last is still being put away, which the game does not allow.
 - Changed after that run, not seen since: the knob darker and slimmer, one first-use line per haul (the reel's was overwritten by the grip's), the low pole at 0.84 m. NOT seen at all: the second pole, the thicker pad.
+- A thing nothing more is made for says what it does now (`Gear.Now`). The oar's "섬까지 74초에서 70초" is reckoned from camp-art's 74 s and 6 % more speed, not measured; `WalkCheck.Upgraded` logs it from HullSim.
+- `WalkCheck.Upgraded` (six fish, pads, knob, first-use words, noon and evening) has not run through yet: its one run stopped in its own setup before the first picture (mended since).

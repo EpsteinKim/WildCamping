@@ -143,18 +143,15 @@ public static class Gear
 
     public static string Name(Thing thing) => thing switch
     {
-        Thing.Line => "줄", Thing.Reel => "릴", Thing.Lantern => "등불", Thing.Float => "찌", Thing.Oar => "노", Thing.Cloth => "주머니 천", Thing.Rest => "낚싯대 받침", Thing.Seat => "털 방석", Thing.Crook => "등불 걸이",
-        Thing.Trap => "통발", Thing.Grip => "낚싯대 손잡이", Thing.Loops => "주머니 고리", Thing.Rack => "생선 장대", _ => thing.ToString(),
+        Thing.Line => "줄", Thing.Reel => "릴", Thing.Lantern => "등불", Thing.Float => "찌", Thing.Oar => "배: 노", Thing.Cloth => "주머니 천", Thing.Rest => "낚싯대 받침", Thing.Seat => "털 방석", Thing.Crook => "등불 걸이",
+        Thing.Trap => "통발", Thing.Grip => "낚싯대 손잡이", Thing.Loops => "주머니 고리", Thing.Rack => "생선 장대", Thing.Hull => "배: 바닥", Thing.Cradle => "배: 낚싯대 걸이", Thing.Bowlamp => "배: 뱃머리 등불", _ => thing.ToString(),
     };
     public static int Most(Thing thing) => Steps.Count(s => s.thing == thing);
 
     /// To half a second, as one feels it; finer only where both would read the same.
-    static string From(float before, float after)
-    {
-        static float Half(float s) => (float)Math.Round(s * 2) / 2;
-        static string S(float s) => s.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "초";
-        return Half(before) == Half(after) ? $"{S(before)}에서 {S(after)}" : $"{S(Half(before))}에서 {S(Half(after))}";
-    }
+    static float Half(float s) => (float)Math.Round(s * 2) / 2;
+    static string S(float s) => s.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "초";
+    static string From(float before, float after) => Half(before) == Half(after) ? $"{S(before)}에서 {S(after)}" : $"{S(Half(before))}에서 {S(Half(after))}";
     /// What the next step of a thing brings, before and after, in figures; the rest of the gear as it is now.
     public static string Gain(Thing thing)
     {
@@ -165,7 +162,10 @@ public static class Gear
             Thing.Reel => "빈 찌 거두기 " + From(Empty(reel, grip), Empty(reel + 1, grip)),
             Thing.Lantern => n == 0 ? "불빛이 닿는 둘레 5 m에서 5.7 m" : "불빛이 닿는 둘레 5.7 m에서 6.3 m",
             Thing.Float => "찌 굵기는 절반 남짓, 길이는 4분의 1 더 길게",
-            Thing.Oar => "배 빠르기 6% 더",
+            Thing.Oar => n == 0 ? "배가 5% 빠르게" : "배가 처음보다 5%에서 12% 빠르게",
+            Thing.Hull => "배가 15% 빠르게",
+            Thing.Cradle => "배에서도 낚싯대를 걸쳐 두고 두 손을 비움",
+            Thing.Bowlamp => "배의 등불을 높이 걸어 앞 물을 비춤",
             Thing.Cloth => "담는 것 12개에서 16개",
             Thing.Rest => $"들고 다니는 받침 {n}개에서 {n + 1}개",
             Thing.Seat => n == 0 ? "앉아서 몸이 식기까지 10분에서 30분" : "앉아서 몸이 식기까지 30분에서 45분",
@@ -173,6 +173,32 @@ public static class Gear
             Thing.Grip => $"빈 찌 거두기 {From(Empty(reel, n), Empty(reel, n + 1))}, 낚싯대도 더 빨리 바꿔 든다",
             Thing.Loops => $"미끼 꿰기 {From(3.1f / Quick(n), 3.1f / Quick(n + 1))}, 루어도 더 빨리 간다",
             Thing.Rack => "말리는 생선 3마리에서 6마리",
+            _ => "",
+        };
+    }
+
+    /// What a thing nothing more is made for does now, and how far that is from the first day; "" when there is nothing to say.
+    public static string Now(Thing thing)
+    {
+        int reel = Level(Thing.Reel), grip = Level(Thing.Grip);
+        static string Quicker(float now, float first) => $"{S(Half(now))}, 처음보다 {S(Math.Max(0.5f, Half(first - now)))} 빠름";
+        return thing switch
+        {
+            Thing.Line => "가장 먼 던지기 35 m, 처음보다 4 m 멀리",
+            Thing.Reel => "빈 찌 거두기 " + Quicker(Empty(reel, grip), Empty(0, grip)),
+            Thing.Lantern => "불빛이 닿는 둘레 6.3 m, 처음보다 1.3 m 넓게",
+            Thing.Float => "손수 만든 깃대 찌, 처음 것의 절반 굵기",
+            Thing.Cloth => "16개를 담음, 처음보다 4개 더",
+            Thing.Rest => "받침 셋을 들고 다님",
+            Thing.Seat => "앉으면 45분을 버팀, 맨 통나무에서는 10분",
+            Thing.Crook => "물가 등불이 1 m 높이에 걸림",
+            Thing.Grip => "빈 찌 거두기 " + Quicker(Empty(reel, grip), Empty(reel, 0)),
+            Thing.Loops => "미끼 꿰기 " + Quicker(3.1f / Loose, 3.1f),
+            Thing.Rack => "생선 여섯 마리를 말림, 처음보다 셋 더",
+            Thing.Oar => "배가 처음보다 12% 빠름",
+            Thing.Hull => "배가 처음보다 15% 빠름",
+            Thing.Cradle => "배에서 찌를 던지고 F로 걸쳐 둠",
+            Thing.Bowlamp => "등불을 들고 타면 뱃머리에 높이 걸림",
             _ => "",
         };
     }

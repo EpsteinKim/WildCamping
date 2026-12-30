@@ -4,8 +4,11 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// The pole by the fire: small fish are tied to it by the tail, a day in wind and smoke dries them, and dried they go into the pouch, to be eaten anywhere without a fire.
+/// A second one on the player is the smoker (`smoke`, Gear.Thing.Smoker): up to three tied the same way to the crossbar inside a tipi of green poles, the cloth round it, over embers
+/// and green alder: gold-brown in an evening (Smoke), and dark if forgotten, never lost.
 public class Drying : Chore
 {
+    public bool smoke;
     public Transform rack;
     /// The cord round the tails.
     public Material cord;
@@ -14,13 +17,17 @@ public class Drying : Chore
     /// Three pictures for each: skin, fins, relief.
     public Texture2D[] dried;
 
-    [Serializable] public struct Hung { public float kg; public string kind; public double from; public int slot; public bool back, salted; public float Hours => salted ? DryFish.Salted : DryFish.Hours; }
+    [Serializable] public struct Hung { public float kg; public string kind; public double from; public int slot; public bool back, salted, smoked; public float Hours => salted ? DryFish.Salted : DryFish.Hours; }
 
     /// The pole's middle over the ground and half its thickness (make_fishrack.py), and how far apart the fish hang.
     public const float Bar = 1.36f, Thick = 0.015f, Apart = 0.36f;
     /// The second pole, tied lower between the stakes (Gear.Thing.Rack), for as many again.
     public const float Low = 0.84f; // under the longest fish on the first
-    static int Slots => Gear.Hangs;
+    int Slots => smoke ? 3 : Gear.Hangs;
+    /// The smoker's fire: when the embers and green alder were laid under it, NaN while none is.
+    double lit = double.NaN;
+    ParticleSystem fume;
+    GameObject built; // the smoker itself, shown once it is made
     const int Round = 18, Loops = 5;
     /// Turns after which the cord goes round the tail, and round the pole; how far under the pole's middle the tail is tied.
     const float Tail = 0.5f, Pole = 3, Below = Thick + 0.008f;
@@ -68,7 +75,9 @@ public class Drying : Chore
     void Find()
     {
         (angler, pouch, feet) = (GetComponent<Angler>(), GetComponent<Pouch>(), GetComponent<CharacterController>());
-        Physics.IgnoreCollision(feet, rack.GetComponent<BoxCollider>()); // the room under the pole is there for the eye alone
+        if (!rack) return; // the smoker, added at run time: its rack comes after
+        var box = smoke ? rack.GetComponentInParent<BoxCollider>() : rack.GetComponent<BoxCollider>();
+        if (box && feet) Physics.IgnoreCollision(feet, box); // the room under the pole is there for the eye alone
     }
     public override void Begin(Camper owner) { base.Begin(owner); Find(); Gear.Changed += Build; Build(); }
     void OnDestroy() => Gear.Changed -= Build;
@@ -77,6 +86,7 @@ public class Drying : Chore
     void Build()
     {
         if (!this) { Gear.Changed -= Build; return; } // of a world left behind
+        if (smoke) { if (built) built.SetActive(Gear.Level(Gear.Thing.Smoker) > 0); return; }
         bool there = Gear.Level(Gear.Thing.Rack) > 0;
         if (there && !second)
         {
@@ -104,8 +114,9 @@ public class Drying : Chore
 
     void Start()
     {
-        Save.Part("drying fish", () => new List<Hung>(Hanging), Restore);
-        Save.Part("dried kinds", () => eaten, list => eaten = list ?? new());
+        Save.Part(smoke ? "smoking fish" : "drying fish", () => new List<Hung>(Hanging), Restore);
+        Save.Part(smoke ? "smoked kinds" : "dried kinds", () => eaten, list => eaten = list ?? new());
+        if (smoke) Save.Part("smoker fire", () => double.IsNaN(lit) ? -1.0 : lit, v => { lit = v < 0 ? double.NaN : v; foreach (var b in bodies) b.done = DoneOf(b.hung); });
     }
 
     public void Restore(List<Hung> list)
@@ -125,7 +136,7 @@ public class Drying : Chore
     {
         string kind = eaten.Count > 0 ? eaten[0] : "";
         if (eaten.Count > 0) eaten.RemoveAt(0);
-        return Flavour.Dried(kind);
+        return smoke ? Flavour.Smoked(kind) : Flavour.Dried(kind);
     }
 
     int Free { get { for (int s = 0; s < Slots; s++) { int i = s / 3 * 3 + (s % 3 == 0 ? 1 : s % 3 == 1 ? 0 : 2); if (!bodies.Exists(b => b.hung.slot == i)) return i; } return -1; } } // the middle first
@@ -134,12 +145,46 @@ public class Drying : Chore
     public override string Offer(CampSpot spot)
     {
         if (Busy) return taking ? "" : t < Wound ? "꼬리를 끈으로 묶는 중" : "";
-        if (!Is(spot, CampSpot.Kind.Dry) || camper.Seated) return "";
+        if (!Is(spot, Spot) || camper.Seated) return "";
+        if (smoke) return Smoking();
         if (Ready != null) return pouch.Full ? "말린 생선이 다 됐습니다. 주머니가 가득 차 걷을 수 없습니다" : "E  다 마른 생선 걷기";
         bool fish = camper.RawFish(DryFish.Most) != null;
         string hang = fish && Free >= 0 ? bodies.Count == 0 ? "E  물고기 걸어 말리기" : "   E  한 마리 더 걸기" : "";
         if (bodies.Count > 0) return (Wildlife.Raining ? "비가 그쳐야 마릅니다" : When(Next)) + hang;
         return hang != "" ? hang : camper.FishInBag > 0 ? "큰 물고기는 하루에 마르지 않습니다. 작은 물고기를 챙겨 오면 말릴 수 있습니다" : "작은 물고기를 챙겨 오면 여기에 걸어 말릴 수 있습니다";
+    }
+
+    CampSpot.Kind Spot => smoke ? CampSpot.Kind.Smoke : CampSpot.Kind.Dry;
+
+    /// When it will be done, and how far it is: the dried by the weather, the smoked by its fire.
+    double DoneOf(in Hung h) => h.smoked ? Smoke.From(h.from, lit) + Smoke.Hours : DryFish.Done(h.from, h.Hours);
+    float AtOf(in Hung h, double now) => h.smoked ? 0.45f * Smoke.At(Smoke.From(h.from, lit), now) + 0.55f * Smoke.Past(Smoke.From(h.from, lit), now) : DryFish.At(h.from, now, h.Hours); // smoked fish shrink less: half way of the drying at done, the rest only if forgotten
+    Color TintOf(in Hung h) { if (!h.smoked) return Color.white; double f = Smoke.From(h.from, lit), now = Save.Clock(); return Smoke.Tint(Smoke.At(f, now), Smoke.Past(f, now)); }
+
+    /// The other one of the two on this player: the pole (false) or the smoker (true).
+    public static Drying Of(GameObject player, bool smoked) => Array.Find(player.GetComponents<Drying>(), d => d.smoke == smoked);
+
+    string Smoking()
+    {
+        double now = Save.Clock();
+        if (Ready is { } done)
+        {
+            double f = Smoke.From(done.hung.from, lit);
+            return pouch.Full ? "훈제 생선이 다 됐습니다. 주머니가 가득 차 걷을 수 없습니다" : "E  훈제 생선 걷기   " + Smoke.Words(1, Smoke.Past(f, now), true);
+        }
+        bool fish = camper.RawFish(DryFish.Most) != null, unlit = double.IsNaN(lit);
+        if (fish && Free >= 0) return bodies.Count == 0 ? "E  물고기 걸어 훈제하기" : "E  한 마리 더 걸기" + (unlit ? "   다 걸면 E로 불씨를 깝니다" : "");
+        if (bodies.Count > 0 && unlit) return "E  불씨와 생오리나무 깔고 천 여미기";
+        if (bodies.Count > 0) { var h = bodies[0].hung; double f = Smoke.From(h.from, lit); return Smoke.Words(Smoke.At(f, now), Smoke.Past(f, now), true); }
+        return camper.FishInBag > 0 ? "큰 물고기는 훈제대에 들지 않습니다. 작은 물고기를 챙겨 오면 저녁나절에 훈제할 수 있습니다" : "작은 물고기를 챙겨 오면 여기에 걸어 저녁나절에 훈제할 수 있습니다";
+    }
+
+    /// Embers from the fire and green alder over them, the cloth drawn to: from now it smokes.
+    void Light()
+    {
+        lit = Save.Clock();
+        foreach (var b in bodies) b.done = DoneOf(b.hung);
+        Hint.Say("불씨 위에 생오리나무를 얹고 천을 여몄다. 연기가 오른다. 너댓 시간이면 금빛을 지나 갈색으로 익는다");
     }
 
     double Next { get { double least = double.MaxValue; foreach (var b in bodies) least = Math.Min(least, b.done); return least; } }
@@ -153,7 +198,7 @@ public class Drying : Chore
 
     public override void Use(CampSpot spot)
     {
-        if (Busy || camper.Seated || !Is(spot, CampSpot.Kind.Dry)) return;
+        if (Busy || camper.Seated || !Is(spot, Spot)) return;
         if (Ready is { } done)
         {
             if (pouch.Full) return;
@@ -162,11 +207,12 @@ public class Drying : Chore
         else if (Free is >= 0 and var slot && camper.RawFish(DryFish.Most) is { } fish)
         {
             // It leaves the bag only when it is tied: given up before, nothing has happened.
-            doing = Make(new Hung { kg = fish.kg, kind = fish.kind, from = Save.Clock(), slot = slot, back = rack.InverseTransformPoint(transform.position).z < 0 });
+            doing = Make(new Hung { kg = fish.kg, kind = fish.kind, from = Save.Clock(), slot = slot, back = rack.InverseTransformPoint(transform.position).z < 0, smoked = smoke });
             doing.line.positionCount = 0;
             bodies.Add(doing);
             taking = false;
         }
+        else if (smoke && bodies.Count > 0 && double.IsNaN(lit)) { Light(); return; }
         else return;
         float side = rack.InverseTransformPoint(transform.position).z < 0 ? -1 : 1;
         stride = rack.TransformPoint(doing.at.x + 0.1f * side, 0, 0.64f * side) - transform.position;
@@ -212,10 +258,11 @@ public class Drying : Chore
         if (t < Tied) return;
         camper.RawFish(DryFish.Most, true);
         doing.hung.from = Save.Clock();
-        bool salt = doing.hung.salted = Trade.Spend(Ware.Salt);
-        doing.done = DryFish.Done(doing.hung.from, doing.hung.Hours);
+        bool salt = doing.hung.salted = !smoke && Trade.Spend(Ware.Salt);
+        doing.done = DoneOf(doing.hung);
         doing = null;
         t = -1;
+        if (smoke) { Hint.Say(double.IsNaN(lit) ? "걸었다. 다 걸면 E로 불씨와 생오리나무를 깔고 천을 여미세요" : "연기 속에 걸었다. 저녁나절이면 금빛으로 익는다"); return; }
         Hint.Say(salt ? "소금을 문질러 걸었다. 반나절이면 다 마른다. 비가 오면 더 걸린다" : "바람과 연기에 말린다. 내일 이맘때면 다 마른다. 비가 오면 더 걸린다");
     }
 
@@ -230,12 +277,19 @@ public class Drying : Chore
         if (t < Loose + 0.3f) camper.Held[0] = onCord;
         doing.all.position = Vector3.Lerp(knot, eye.TransformPoint(0.12f, -0.75f, 0.3f), Ease(Loose, Away, t));
         if (t < Away) return;
-        pouch.Put(Food.Dried);
+        pouch.Put(smoke ? Food.Smoked : Food.Dried);
         eaten.Add(doing.hung.kind ?? "");
         bodies.Remove(doing);
         Drop(doing);
+        if (smoke && Save.Open) Diary.Saw("smoked " + (doing.hung.kind ?? ""), Save.Clock());
         doing = null;
         t = -1;
+        if (smoke)
+        {
+            if (bodies.Count == 0) lit = double.NaN; // the embers are let go out
+            Hint.Say("훈제 생선을 주머니에 넣었다. 오래 두어도 상하지 않고, 상인이 말린 것보다 값을 더 쳐 준다");
+            return;
+        }
         Hint.Say("말린 생선을 주머니에 넣었다. 밤 물가에서 기다리며 뜯어 먹으면 몸이 천천히 식는다");
     }
 
@@ -251,10 +305,11 @@ public class Drying : Chore
     /// Wind, drying, and the word that one is done, for whoever is near.
     void Air()
     {
-        if (bodies.Count == 0 && (!camper || Hint.Told("drying") || camper.FishInBag == 0)) return;
+        if (smoke && fume) { var rate = fume.emission; rate.enabled = !double.IsNaN(lit) && bodies.Count > 0; }
+        if (bodies.Count == 0 && (smoke || !camper || Hint.Told("drying") || camper.FishInBag == 0)) return;
         float away = (rack.position - eye.position).sqrMagnitude;
         if (away > 30 * 30) return;
-        if (away < 5 * 5 && Flavour.Tasted.Count > 0 && camper.HandsFree && camper.RawFish(DryFish.Most) != null) Hint.While("drying", "작은 물고기를 말리면 밤 물가에서 먹기 좋습니다. 모닥불 옆 장대를 보고 E로 거세요");
+        if (!smoke && away < 5 * 5 && Flavour.Tasted.Count > 0 && camper.HandsFree && camper.RawFish(DryFish.Most) != null) Hint.While("drying", "작은 물고기를 말리면 밤 물가에서 먹기 좋습니다. 모닥불 옆 장대를 보고 E로 거세요");
         var wind = Shader.GetGlobalVector("_Wind");
         float blows = Mathf.Clamp01(wind.z / 3), now = Time.time;
         double clock = Save.Clock();
@@ -263,12 +318,12 @@ public class Drying : Chore
         {
             float push = Mathf.PerlinNoise(now * 0.7f, b.seed) - 0.35f, turn = Mathf.PerlinNoise(now * 0.4f, b.seed + 7) - 0.5f;
             b.all.rotation = rack.rotation * Quaternion.Euler((b.hung.back ? -1 : 1) * -9 * blows * Mathf.Max(0, push), 14 * blows * turn, 5 * blows * turn) * b.lies; // away from the pole it lies against, never into it
-            if (Math.Abs(clock - b.looked) > 0.2) (b.looked, b.dry) = (clock, DryFish.At(b.hung.from, clock, b.hung.Hours));
-            float dry = clock >= b.done ? 1 : b.dry;
+            if (Math.Abs(clock - b.looked) > 0.2) (b.looked, b.dry) = (clock, AtOf(b.hung, clock));
+            float dry = clock >= b.done && !smoke ? 1 : b.dry;
             // Half dry it gets other pictures: that waits until nobody looks.
             if (b.shown <= 0.5f && dry is > 0.5f and < 1 && away < 12 * 12 && Vector3.Dot(eye.forward, (rack.position + Vector3.up - eye.position).normalized) > 0.5f) dry = Mathf.Min(dry, 0.5f);
             if (!shaped && (Mathf.Abs(dry - b.shown) > 0.08f || b.shown < 1 && dry >= 1)) { Shape(b, dry); shaped = true; }
-            if (dry >= 1 && !b.told && away < 6 * 6 && !Busy) { b.told = true; Hint.Done("dried"); Hint.Say("말린 생선이 다 됐다. 장대를 보고 E로 걷으세요"); }
+            if ((smoke ? clock >= b.done : dry >= 1) && !b.told && away < 6 * 6 && !Busy) { b.told = true; if (smoke) Hint.Say("훈제 생선이 다 됐다. 훈제대를 보고 E로 걷으세요"); else { Hint.Done("dried"); Hint.Say("말린 생선이 다 됐다. 장대를 보고 E로 걷으세요"); } }
         }
     }
 
@@ -278,11 +333,12 @@ public class Drying : Chore
     {
         var who = Species.Of(h.kind) ?? Species.All[0];
         int model = Array.IndexOf(Species.Models, who.model);
-        var b = new Body { hung = h, of = angler.fishes[model], tint = who.tint, dried = dried[(model * 3)..(model * 3 + 3)], seed = Mathf.Repeat(h.kg * 977.7f, 50) + h.slot * 9, done = DryFish.Done(h.from, h.Hours) };
+        var b = new Body { hung = h, of = angler.fishes[model], tint = who.tint, dried = dried[(model * 3)..(model * 3 + 3)], seed = Mathf.Repeat(h.kg * 977.7f, 50) + h.slot * 9 };
+        b.done = DoneOf(h);
         float size = b.of.lengthAtKg * Mathf.Pow(h.kg, 1 / 3f), side = h.back ? -1 : 1;
         int thin = DryFish.Stem(b.of.round);
         b.stem = new Vector2(b.of.round[thin * 10 + 5], Deep(b.of, thin) / 2) * size;
-        b.at = new Vector3((h.slot % 3 - 1) * Apart, h.slot < 3 ? Bar : Low, side * (Thick + b.stem.x));
+        b.at = new Vector3((h.slot % 3 - 1) * (smoke ? 0.13f : Apart), smoke ? 0 : h.slot < 3 ? Bar : Low, side * (Thick + b.stem.x)); // the smoker's rack is its crossbar itself
         b.all = new GameObject("Drying fish").transform;
         b.all.SetParent(rack, false);
         b.all.localPosition = b.at;
@@ -324,7 +380,7 @@ public class Drying : Chore
         (b.line.useWorldSpace, b.line.widthMultiplier, b.line.sharedMaterial, b.line.shadowCastingMode, b.line.numCapVertices) = (false, 0.003f, cord, ShadowCastingMode.Off, 2);
         b.line.generateLightingData = true; // without normals it was black by the fire
         b.line.positionCount = Loops * Round;
-        Shape(b, DryFish.At(h.from, Save.Clock(), h.Hours));
+        Shape(b, AtOf(h, Save.Clock()));
         return b;
     }
 
@@ -361,7 +417,8 @@ public class Drying : Chore
     {
         b.shown = dry;
         for (int i = 0; i < 2; i++) DryFish.Shape(b.shapes[i], b.made[i].at, b.made[i].normals, b.made[i].uv, b.of.round, dry);
-        for (int i = 0; i < b.skins.Length; i++) DryFish.Skin(b.skins[i], b.fresh[i], b.tint, dry, b.dried);
+        var tint = b.tint * TintOf(b.hung);
+        for (int i = 0; i < b.skins.Length; i++) DryFish.Skin(b.skins[i], b.fresh[i], tint, dry, b.dried);
         var r = b.of.round;
         int k = DryFish.Stem(r);
         var body = b.all.Find("Body");
@@ -377,5 +434,70 @@ public class Drying : Chore
         foreach (var m in b.skins) Pot.Discard(m);
         Pot.Discard(b.line.gameObject);
         Pot.Discard(b.all.gameObject);
+    }
+
+    // --- the smoker
+
+    /// Sets up the smoker beside the drying pole, its flap to the fire, as a second Drying in smoke mode: the same tying, saving and shapes. Null in a world without the pole or the model.
+    public static Drying Smoker(Camper camper)
+    {
+        var pole = Of(camper.gameObject, false);
+        if (Of(camper.gameObject, true) is { } had) return had;
+        var shape = Resources.Load<GameObject>("smoker");
+        if (!pole || !pole.rack || !shape || !camper.fire || !camper.ground) return null;
+        var root = Instantiate(shape).transform;
+        root.name = "Smoker";
+        Transform Mark(string n) { foreach (var c in root.GetComponentsInChildren<Transform>(true)) if (c.name == n) return c; return null; }
+        // Two metres along the pole from its far end, the flap to the fire.
+        var fire = camper.fire.transform.position;
+        var at = pole.rack.position + pole.rack.right * 2.1f * Mathf.Sign(Vector3.Dot(pole.rack.position - fire, pole.rack.right) + 1e-3f);
+        at.y = camper.ground.SampleHeight(at) + camper.ground.transform.position.y;
+        root.position = at;
+        if (Mark("front") is { } front)
+        {
+            var was = Vector3.ProjectOnPlane(front.position - root.position, Vector3.up);
+            var want = Vector3.ProjectOnPlane(fire - at, Vector3.up);
+            if (was.sqrMagnitude > 1e-4f && want.sqrMagnitude > 1e-4f) root.rotation = Quaternion.FromToRotation(was.normalized, want.normalized) * root.rotation;
+        }
+        // The camp's own: the pole's bark for the wood, the tarp for the cloth.
+        var bark = pole.rack.GetComponentInChildren<MeshRenderer>().sharedMaterial;
+        Material cloth = null;
+        foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)) if (r.sharedMaterial && r.sharedMaterial.name.StartsWith("camp_tarp")) { cloth = r.sharedMaterial; break; }
+        foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
+        {
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++) mats[i] = mats[i] && mats[i].name.StartsWith("tarp") ? cloth ? cloth : mats[i] : bark;
+            r.sharedMaterials = mats;
+            r.shadowCastingMode = r.name.Contains("LOD0") ? ShadowCastingMode.On : ShadowCastingMode.Off; // only the near one casts
+        }
+        var box = root.gameObject.AddComponent<BoxCollider>();
+        (box.center, box.size) = (new Vector3(0, 0.75f, 0), new Vector3(1.1f, 1.5f, 1.1f));
+        root.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Smoke;
+        // The crossbar as the rack: x along it, at its height.
+        var rack = new GameObject("Smoker crossbar").transform;
+        rack.SetParent(root, false);
+        var (a, b) = (Mark("bar_a"), Mark("bar_b"));
+        if (a && b)
+        {
+            var along = (b.position - a.position).normalized;
+            rack.SetPositionAndRotation((a.position + b.position) / 2, Quaternion.LookRotation(Vector3.Cross(along, Vector3.up), Vector3.up));
+        }
+        else rack.localPosition = new Vector3(0, 0.95f, 0);
+        var smoker = camper.gameObject.AddComponent<Drying>();
+        (smoker.smoke, smoker.rack, smoker.cord, smoker.near, smoker.far, smoker.dried, smoker.built) = (true, rack, pole.cord, pole.near, pole.far, pole.dried, root.gameObject);
+        smoker.Find();
+        // A thin smoke out of the top, little of it: the camp's own, slower.
+        if (camper.fire.smoke)
+        {
+            smoker.fume = Instantiate(camper.fire.smoke, root);
+            smoker.fume.transform.SetPositionAndRotation((Mark("embers") ? Mark("embers").position : at) + Vector3.up * 0.9f, Quaternion.identity);
+            var rate = smoker.fume.emission;
+            rate.rateOverTime = 3;
+            rate.enabled = false;
+            var main = smoker.fume.main;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.25f, 0.5f);
+        }
+        root.gameObject.SetActive(Gear.Level(Gear.Thing.Smoker) > 0);
+        return smoker;
     }
 }

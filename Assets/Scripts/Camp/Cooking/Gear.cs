@@ -5,7 +5,7 @@ using System.Linq;
 /// The traveller's own gear made better by hand at the fire, a step at a time, from what fishing and the land give. A step once made stays; none makes a fish weaker, bite sooner or easier to strike.
 public static class Gear
 {
-    public enum Thing { Line, Reel, Lantern, Float, Oar, Cloth, Rest, Seat, Crook, Trap, Grip, Loops, Rack, Hull, Cradle, Bowlamp } // saves keep the levels by index: new ones only at the end; one without a step does not show yet
+    public enum Thing { Line, Reel, Lantern, Float, Oar, Cloth, Rest, Seat, Crook, Trap, Grip, Loops, Rack, Hull, Cradle, Bowlamp, Smoker } // saves keep the levels by index: new ones only at the end; one without a step does not show yet
 
     public readonly struct Step
     {
@@ -38,6 +38,8 @@ public static class Gear
         new(Thing.Rest, "세 번째 낚싯대 받침 만들기", "받침이 셋이 되었다. 이만하면 넉넉하다", "", all => all.Count >= 1, Food.Twigs, Food.Twigs),
         // Both belong to the seat one carries to the water (Stool).
         new(Thing.Seat, "통나무 자리에 깔 털 방석 만들기", "털 방석을 만들었다. 물가의 통나무에 깔고 앉으면 밤에도 몸이 천천히 식는다", "밤 물가에서 낚아 보면 통나무가 차고 딱딱할 것이다", all => all.Exists(c => Openings.Night(c.hours)), Food.Hair, Food.Hair, Food.Hair),
+        // shortcut: what goes in and when it is thought of is notebook's to set in its table; until then twigs, hair and a scrap.
+        new(Thing.Smoker, "생나무 장대와 천으로 훈제대 세우기", "훈제대를 세웠다. 말리는 장대 곁에 있으니 작은 물고기를 걸고 불씨를 깔면 저녁나절에 훈제가 된다", "생선을 한 번 말려 보면 더 빨리 익히는 길을 찾게 될 것이다", all => all.Count >= 6 || all.Exists(c => c.hours >= 72), Food.Twigs, Food.Twigs, Food.Twigs, Food.Hair, Food.Scrap),
         new(Thing.Trap, "잔가지와 털로 통발 엮기", "버들 통발을 엮었다. 모닥불 곁에 두었으니 F로 들고 개울 굽이나 마지막 웅덩이에 저녁에 담그고 아침에 걷으세요", "이틀을 지내거나 개울에서 한 마리 낚아 보면 통발 생각이 날 것이다", all => all.Exists(c => c.hours >= 48 || c.where is "개울 여울" or "개울 굽이" or "개울 어귀"), Food.Twigs, Food.Twigs, Food.Twigs, Food.Hair),
         new(Thing.Seat, "털 방석에 깃털 더 채우기", "방석이 두툼해졌다. 밤 물가에서 몸이 더 천천히 식는다", "밤 물가에서 몇 번 더 낚아 보면 안다", all => all.Count(c => Openings.Night(c.hours)) >= 3, Food.Hair, Food.Hair, Food.Feather, Food.Feather),
         new(Thing.Crook, "통나무 자리 곁에 세울 등불 걸이 만들기", "등불 걸이를 만들었다. 물가 자리 곁에 서 있으니, 등불을 들고 다가가 E로 거세요", "밤 물가에서 낚아 보면 낚싯대 끝이 어두울 것이다", all => all.Exists(c => Openings.Night(c.hours)), Food.Twigs, Food.Twigs, Food.Hair),
@@ -145,7 +147,7 @@ public static class Gear
     public static string Name(Thing thing) => thing switch
     {
         Thing.Line => "줄", Thing.Reel => "릴", Thing.Lantern => "등불", Thing.Float => "찌", Thing.Oar => "배: 노", Thing.Cloth => "주머니 천", Thing.Rest => "낚싯대 받침", Thing.Seat => "털 방석", Thing.Crook => "등불 걸이",
-        Thing.Trap => "통발", Thing.Grip => "낚싯대 손잡이", Thing.Loops => "주머니 고리", Thing.Rack => "생선 장대", Thing.Hull => "배: 바닥", Thing.Cradle => "배: 낚싯대 걸이", Thing.Bowlamp => "배: 뱃머리 등불", _ => thing.ToString(),
+        Thing.Trap => "통발", Thing.Grip => "낚싯대 손잡이", Thing.Loops => "주머니 고리", Thing.Rack => "생선 장대", Thing.Hull => "배: 바닥", Thing.Cradle => "배: 낚싯대 걸이", Thing.Bowlamp => "배: 뱃머리 등불", Thing.Smoker => "훈제대", _ => thing.ToString(),
     };
     public static int Most(Thing thing) => Steps.Count(s => s.thing == thing);
 

@@ -169,7 +169,11 @@ def build(name, detail):
     return ob
 
 objs = [build("smoker_LOD0", 0), build("smoker_LOD1", 1), build("smoker_LOD2", 2)]
-for o in objs: o.select_set(True)
+# Marks for the game (Drying in its smoke mode): the crossbar's ends, where the fish hang between; the flap, which faces the fire; the embers, where the smoke rises.
+marks = []
+for tag, at in (("bar_a", pole_at(0, BAR)), ("bar_b", pole_at(1, BAR)), ("front", Vector((0, -0.9, 0.5))), ("embers", Vector((0, 0, 0.06)))):
+    e = bpy.data.objects.new(tag, None); e.location = at; bpy.context.collection.objects.link(e); marks.append(e)
+for o in objs + marks: o.select_set(True)
 bpy.ops.export_scene.fbx(filepath=out, use_selection=True, apply_unit_scale=True, axis_forward='-Z', axis_up='Y', mesh_smooth_type='FACE', add_leaf_bones=False)
 print("SMOKER WRITTEN", out)
 

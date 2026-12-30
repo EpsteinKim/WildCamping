@@ -92,7 +92,8 @@ Shader "WildCamping/Swarm"
                 float sunlit = _SwarmLook[c].w * saturate(_SunWay.y * 3.5);
                 light += _SunLight.rgb * sunlit * glint * (0.15 * pale + 0.5 * pow(forth, 40));
                 // The sun gone, or behind the wood, a wing here and there still throws the glow of the sky behind it to the eye as it turns: by that one finds them. Less near by, where they looked like snow.
-                light += EvaluateAmbientProbe(float3(view.x, 0.1, view.z)) * pow(1 - sunlit, 3) * step(0.6, Dice(n, 12)) * lerp(lerp(4.5, 2.5, _SwarmAir.y), 7, saturate((length(GetCameraRelativePositionWS(p)) - 4) / 12)) * pow(saturate(sin(t * (2.5 + 4 * Dice(n, 13)) + n)), 6);
+                // Day.cs raises the sky's light up to sixteenfold by night: with all of it they were bright wire. What undoes that is as in SkyShare.hlsl.
+                light += EvaluateAmbientProbe(float3(view.x, 0.1, view.z)) * clamp(2.2 / max(_IndirectDiffuseLightingMultiplier, 0.01), 0.24, 1) * pow(1 - sunlit, 3) * step(0.6, Dice(n, 12)) * lerp(lerp(4.5, 2.5, _SwarmAir.y), 7, saturate((length(GetCameraRelativePositionWS(p)) - 4) / 12)) * pow(saturate(sin(t * (2.5 + 4 * Dice(n, 13)) + n)), 6);
                 light += (Lamp(p, _SwarmLamp.xyz, _SwarmCandela.x, _SwarmCandela.y) + Lamp(p, _Hearth.xyz, _Hearth.w, 0)) * glint * pale;
                 // Caddis are found by their pale brown wings, near and far alike; the throws of light that show a midge made fireflies of them.
                 if (_SwarmAir.z > 0.5) light = float3(1, 0.88, 0.7) * ((EvaluateAmbientProbe(float3(0, 1, 0)) * 3 * (0.8 + 0.2 * sin(t * 23 + n))) + (Lamp(p, _SwarmLamp.xyz, _SwarmCandela.x, _SwarmCandela.y) + Lamp(p, _Hearth.xyz, _Hearth.w, 0)) * 0.6);

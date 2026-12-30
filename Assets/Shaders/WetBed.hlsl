@@ -38,7 +38,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.baseColor = max(0, lerp(dot(surfaceData.baseColor, 0.333).xxx, surfaceData.baseColor, 1 + 0.5 * rain * (1 - wet))) * lerp(1, Porous(surfaceData.baseColor), rain * (1 - wet));
     surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = Sheen(rain * (1 - under) * ByDay() * (gravel ? 1 : 0.4), surfaceData.normalWS, -posInput.positionWS, 0, _SunWay.xz);
     // Stone is wet once: what the brook has soaked grows no darker in the rain (pebbles were black by it), and the palest pebble lies there pale, not white.
-    if (gravel) surfaceData.baseColor *= lerp(1, Porous(surfaceData.baseColor * 1.5), rain * (1 - wet));
+    surfaceData.baseColor *= lerp(1, gravel ? Porous(surfaceData.baseColor * 1.5) : 0.45, rain * (1 - wet)); // loose stones in the camp and on the shore were the palest thing in the rain
     float dark = gravel ? 1 - smoothstep(0.02, 0.12, dot(surfaceData.baseColor, 0.333)) : 0; // and what is dark already hardly darkens: such pebbles were lumps of pitch
     Soak(rain, max(surfaceData.normalWS.y, 0.4), (1 - Drenched(wet, 1 - saturate(grey * 2))) * (1 - 0.8 * dark), surfaceData.baseColor, surfaceData.perceptualSmoothness, gravel ? 0.6 : 0.75);
     float film = Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);

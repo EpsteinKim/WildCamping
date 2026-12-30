@@ -333,3 +333,11 @@ Look: Eyes 738.5 (closed evening, still dry; rain in the evening is 930.5, day 3
 - Full moon, far shore: the wave-wet pebbles, each smaller than a pixel, mirrored moon and sky. `glassy` in Ground.hlsl takes their smoothness and film away from 15 to 60 m by night.
 - Hearth in the rain (Boulder.hlsl): sheen 0.8 like the brook's stones, darker when porous, a softer and higher earth foot.
 - Four hours in one Eyes run, rain last, fitted into 12 GB on the small land.
+
+### Second round, the same day
+- 19:15 as committed was seen. Red to green on grass, path and stone: 18:45 0.81 to 0.99, 19:15 0.82 to 0.89, 19:30 0.72 to 0.78, 20:00 0.62 to 0.69. Only the sky at 19:15 is a touch violet (0.94, before and after it 0.79).
+- The "tangle of wire" by the full moon was the picture tool's: a swarm set up for one picture was drawn 26 times over into the next. The game's own (Midges ticked, mayflies, 20:42 by a full moon) are dark dots before the sky. Their throws of light now go by what undoes the night's raised sky (Swarm.shader). Midges by night, and any swarm before a dark hill by night, were not seen.
+- Which stone is which: the strewn stones of the camp and the shore's cobbles are WetBed.hlsl (not `gravel`), not Boulder.hlsl. The camp's big boulder is Boulder.hlsl but carries colours from `CampBuilder.Soot`, so it takes the `stream` branch. Changes to the other branch do nothing there.
+- Rain: strewn stones 0.31 and 0.25 to 0.18 and 0.16 (WetBed, 0.45 for loose stones). The big boulder's top stayed at 0.19; the stream branch went from 0.48 to 0.3 after the last picture, NOT seen, reckoned 0.13 to 0.14. The brook's boulders take the same value: look at them in the rain.
+- Beach: pebbles without the warm light of their picture, each with 1.5 of its own colour, the palest held back, 0.72 instead of 0.88, dry gloss 0.35 instead of 0.75 (Ground.hlsl).
+- Judged by an agent beside photographs, all three failed: beach still too pale towards the sun with a broad sheen, and too flat; rain for the pale boulder (before the last change) and too few sharp glints; 19:15 with too little colour in grass and ground, pale stones and paths too bright.

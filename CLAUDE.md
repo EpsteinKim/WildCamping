@@ -15,7 +15,7 @@ First-person calm fishing game, Unity 6 HDRP, macOS. Read in this order: HANDOFF
   - Stays: Builds/Play, the one older play build in Builds/old, WildCamping.app and Before.app in the build folder, Builds/old/user-save-backup-1221, everything in the player's save folder, sources, anything not committed that no script makes again, originals a handoff file names, the pictures of the last report.
   - Look inside first; only what this project made; unsure means it stays. The main session looks at the sizes once a day (`du -sh` of Builds, Logs and the worktrees) and says in a line what went. The user empties the Trash.
 - Windows open hidden in the background; Unity only through Tools/unity.sh, Blender only in background mode via Tools/make_*.py.
-- Until the user says otherwise (2026-12-23): time goes into new code, better assets and realism, not into testing. Unity runs are for making a thing and seeing it; compile.py and a short test of your own new logic are enough. No TestRun.All, no repeated checks, no measuring series, no test tools for their own sake. The merged build and its tests wait for the user's word. Check usage with Tools/usage.sh before new work.
+- Until the user says otherwise (2026-12-23): time goes into new code, better assets and realism, not into testing. Unity runs are for making a thing and seeing it; compile.py and a short test of your own new logic are enough. No TestRun.All, no repeated checks, no measuring series, no test tools for their own sake. The full tests wait for the user's word; builds do not (see Push below). Check usage with Tools/usage.sh before new work.
 - Realism must fit the frame (user, 2026-12-23): average 60 fps at 1440p on this Mac (M5 Pro), and the GPU is nearly full in the forest. Think of the cost while making, not afterwards:
   - LODs and culling from the start; far things merged; what repeats is instanced and shares material and mesh.
   - Few materials per thing, packed masks, textures no larger than the px/cm asked for, compressed, with mipmaps.
@@ -25,7 +25,7 @@ First-person calm fishing game, Unity 6 HDRP, macOS. Read in this order: HANDOFF
 - The game must stay playable with keyboard and mouse and with a gamepad; new controls get both, and pad hints.
 - Assets: only free for commercial use without login; record them in CREDITS.md (and credits.txt for CC BY).
 - Personal repo: commit and push as EpsteinKim (see ../CLAUDE.md).
-- Push (integrate and main) only after the merged build has passed; until then commit and merge locally.
+- Build and push along the way, without being asked (user, 2026-12-30): once a few finished things are merged, build, see that it starts and look at its pictures, put it into Builds/Play when the user is not playing, then push integrate and main. Never push what has not been built and started; no long tests for it.
 
 ## Art: models, materials, rigs, motion (user, 2026-12-23)
 Goal: not out of place beside a reference photograph. The user's full text is Tools/ART_BRIEF.md: read it before making or changing any asset. In short:

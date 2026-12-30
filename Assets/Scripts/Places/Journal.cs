@@ -190,7 +190,7 @@ public class Journal : MonoBehaviour
 
     static Color Shine(Campfire fire, Vector3 at)
     {
-        float lux = fire ? fire.Lit / Mathf.Max(1, (fire.transform.position - at).sqrMagnitude) : 0;
+        float lux = fire ? fire.Lux(at) : 0;
         if (Lamplight.Lit is { } lamp) lux = Mathf.Max(lux, lamp.Busy ? InHand : lamp.Lux(at) * 5);
         return Color.Lerp(Moon, Warm, lux / (lux + 15)); // nearly all beside the fire, two thirds of it 6 m off
     }

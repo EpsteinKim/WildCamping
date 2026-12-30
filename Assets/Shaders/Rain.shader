@@ -22,6 +22,7 @@ Shader "WildCamping/Rain"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/EntityLighting.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/AmbientProbe.hlsl"
+            #include "Assets/Shaders/Hearth.hlsl"
             #include "Assets/Shaders/Rain.hlsl"
             #include "Assets/Shaders/Land.hlsl"
 
@@ -41,7 +42,7 @@ Shader "WildCamping/Rain"
                 sky = lerp(Luminance(sky), sky, 0.3); // the ambient probe is brown under low cloud, a drop is clear
                 float3 off = p - _Hearth.xyz;
                 // Drops between the eye and the light catch it most.
-                return (sky * clear + _SunLight.rgb * (0.05 + 0.8 * pow(saturate(dot(v, _SunWay.xyz)), 6)) + float3(1, 0.4, 0.1) * _Hearth.w / (dot(off, off) + 0.5) * 0.05) * GetCurrentExposureMultiplier();
+                return (sky * clear + _SunLight.rgb * (0.05 + 0.8 * pow(saturate(dot(v, _SunWay.xyz)), 6)) + float3(1, 0.4, 0.1) * _Hearth.w * HearthLeft(normalize(off).y) / (dot(off, off) + 0.5) * 0.05) * GetCurrentExposureMultiplier();
             }
 
             // Where rain meets the boat's wood, in the boat's own metres (the lines of Tools/make_boat.py: beam, sheer, section, thwarts), or -9 beside it. The bow before its thwart is steep and gets none.

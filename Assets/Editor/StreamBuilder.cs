@@ -842,6 +842,17 @@ public static class StreamBuilder
 
     static float Draped(float y, float land, float over, float wood, float out_) => Mathf.Lerp(y, land < y - 1.5f ? y - 0.9f : land + over, Ease(Mathf.Lerp(0.9f, 0.4f, wood), Mathf.Lerp(1.8f, 1, wood), out_));
 
+    /// Where the fish of the noon lies (Noon.Lie, found by BrookMarks) and which way the water runs there. shortcut: written down, since it is found only in play; to be read anew from WalkCheck.Midday's log when the bend or the stands beside it change.
+    static readonly (Vector2 at, Vector2 along) Lie = (new(1013.94f, -49.29f), new(-0.908f, 0.419f));
+
+    /// How much pale sand and fine gravel lie on the bed: a tongue some 2 by 4 m under that fish and downstream of it. The noon sun throws its shadow north, towards the stand, and from there the body is seen against the bed half a metre south of it: the sand holds both. Over the mixed cobble it was a speck.
+    static float Sand(Vector2 p)
+    {
+        var from = p - Lie.at - Lie.along * 0.8f + Vector2.up * 0.45f;
+        float down = Vector2.Dot(from, Lie.along) / 2.3f, over = (from.x * Lie.along.y - from.y * Lie.along.x) / 1.3f;
+        return Ease(1.3f, 0.6f, Mathf.Sqrt(down * down + over * over) + (Noise(p.x / 0.9f + 11, p.y / 0.9f) - 0.5f) * 0.9f);
+    }
+
     static Shape Bed(Brook.Node[] run, int from, int to, int every, int across)
     {
         var s = new Shape();
@@ -892,7 +903,10 @@ public static class StreamBuilder
                 float slack = Ease(0.42f, 0.14f, Brook.Pace(run, k, off, p)) * Ease(0.1f, 0.3f, wet), cut = run == Brook.Down ? Mathf.Max(0, Brook.Undercut(k, p)) : 0;
                 slack = Mathf.Max(slack, 0.75f * cut * Ease(0.3f, 0.8f, wet)); // in the deep of the bend mud and old leaves lie
                 if (run == Brook.Down && !coarse && StreamBuilder.rows.Any(j => places[a] >= j - 2 && places[a] < j + 1.4f && Mathf.Abs(off) < k.half - (places[a] < j ? 0 : 0.3f))) (tone, wet, sprays[a]) = (-0.9f, 0, 1); // what the falls come down over is black with wet, and the last metre before the lip: with silt on it, it was a pale slab in the air under the clear water
-                s.colours.Add(new Color(Mathf.LerpUnclamped(0.36f, 0.62f, tone) * (run == Brook.Down ? 1 - Mathf.Max(0.25f * Wooded(k.s), Mathf.Lerp(0.4f, 0.55f, Ease(2.2f, 0.4f, k.half - Mathf.Abs(off))) * cut) : 1), thin, Mathf.Max(0.5f * sprays[a], Damp(wet, 0.12f + 0.3f * Noise(p.x / 0.8f + 20, p.y / 0.8f))), wet > 0 ? slack : Ease(-0.02f, -0.25f, wet) * 0.9f)); // the shader breaks the moss up
+                float sand = run == Brook.Down ? Sand(p) * Ease(0.15f, 0.35f, wet) : 0;
+                var colour = new Color(Mathf.LerpUnclamped(0.36f, 0.62f, tone) * (run == Brook.Down ? 1 - Mathf.Max(0.25f * Wooded(k.s), Mathf.Lerp(0.4f, 0.55f, Ease(2.2f, 0.4f, k.half - Mathf.Abs(off))) * cut) : 1), thin, Mathf.Max(0.5f * sprays[a], Damp(wet, 0.12f + 0.3f * Noise(p.x / 0.8f + 20, p.y / 0.8f))), wet > 0 ? slack : Ease(-0.02f, -0.25f, wet) * 0.9f); // the shader breaks the moss up
+                (colour.r, colour.a) = (Mathf.Lerp(colour.r, 1, sand), Mathf.Max(colour.a, sand)); // brighter than any stone: what settles there is sand (WetBed.hlsl)
+                s.colours.Add(colour);
             }
             rows++;
         }

@@ -83,8 +83,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.1, saturate(under * 6));
         // It rises between the pebbles and their tops stay out the longest: laid on stones and gaps alike it ended in the brook like a sheet of paper, along a line of the mesh.
         float drift = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, lie.yx * 0.37 + 0.4).z - 0.5 + (cushions - 0.5) * 0.8;
-        float silt = smoothstep(-0.1, 0.16, input.color.a * 1.15 - 0.3 + drift * 1.5 - lay.b) * under * (1 - 0.6 * bare); // little settles on a steep side
-        surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.17, 0.145, 0.1) * (0.6 + 0.8 * cushions), silt * 0.85);
+        // Where red is brighter than any stone it is pale sand and fine gravel (StreamBuilder.Sand): the same pebbles, a quarter as large.
+        float sand = gravel ? smoothstep(0.64, 0.92, input.color.r) * input.color.a : 0;
+        float silt = smoothstep(-0.1, 0.16, input.color.a * 1.15 - 0.3 + 0.35 * sand + drift * 1.5 - lay.b) * under * (1 - 0.6 * bare); // little settles on a steep side
+        float3 settled = float3(0.17, 0.145, 0.1) * (0.6 + 0.8 * cushions);
+        float2 fine = input.texCoord0.xy * _BaseColorMap_ST.xy * 4, fineX = ddx(fine), fineY = ddy(fine);
+        UNITY_BRANCH if (sand > 0) settled = lerp(settled, float3(0.42, 0.335, 0.21) * (0.45 + 1.5 * dot(SAMPLE_TEXTURE2D_GRAD(_BaseColorMap, sampler_BaseColorMap, fine, fineX, fineY).rgb, 0.333) + 0.2 * cushions), sand);
+        surfaceData.baseColor = lerp(surfaceData.baseColor, settled, silt * lerp(0.85, 0.95, sand));
         surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, normalize(input.tangentToWorld[2]), silt * 0.8));
     }
     GetBuiltinData(input, V, posInput, surfaceData, 1, surfaceData.normalWS, 0, builtinData);

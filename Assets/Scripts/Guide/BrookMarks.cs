@@ -27,8 +27,8 @@ public partial class Guide
     /// Half the ring one throws at: before the fish of the noon no larger than the error it was reckoned for.
     float Round => noon > 1 ? Lead.Error : Spread;
 
-    /// What one looks at to throw there: the fly comes down a little to the left of the look.
-    Vector3 Eyed => Learning && angler.Way == Tackle.Fly ? Ring + Vector3.Cross(Vector3.up, Ring - post.Value.stand).normalized * Angler.FlyAside : Ring;
+    /// What one looks at to throw there: the ring itself, for the fly comes down where one looks (FlyLine.Turn).
+    Vector3 Eyed => Ring;
 
     void Nearest()
     {

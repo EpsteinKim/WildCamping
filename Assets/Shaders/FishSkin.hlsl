@@ -29,9 +29,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     if (_Glints < 0) // it hangs on the drying rack (DryFish.Skin)
     {
-        float held = ByTheFire(GetAbsolutePositionWS(posInput.positionWS), _Hearth, max(surfaceData.baseColor.r, 0.2)); // the fins are paler than the skin
+        float held = ByTheFire(GetAbsolutePositionWS(posInput.positionWS), _Hearth, max(surfaceData.baseColor.r, 0.2));
 #ifdef _MATERIAL_FEATURE_TRANSMISSION
-        surfaceData.baseColor *= held;
+        surfaceData.baseColor *= held * lerp(0.5, 1, held); // the fins keep their mirror, and were still the brightest on the rack
 #else
         Hold(surfaceData, held);
 #endif

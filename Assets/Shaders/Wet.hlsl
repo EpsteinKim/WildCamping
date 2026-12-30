@@ -44,14 +44,15 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.metallic = saturate(1 - 2 * input.color.r); // no metal: this alone takes away the 4 % that anything else mirrors, by which a black hook a hand above the flames shone white
 #endif
     // By night what stands round the fire is amber, dimmer than the flames (Lamp.hlsl): poles by the place, pot, axe, stool and ropes by their own colour. Not the log one sits on and the block (specular colour), cloth, ash and lantern, nor what hangs over the flames.
-    float held = 1;
+    float2 held = 1; // of its colour, of what it mirrors
 #ifdef _SOOT
     held = ByTheFire(GetAbsolutePositionWS(posInput.positionWS), _Hearth, 0.2);
+    held.y = lerp(held.x, ByTheFire(GetAbsolutePositionWS(posInput.positionWS), _Hearth, 0.04), smoothstep(0.45, 0.8, input.color.r)); // sooty wood mirrors nothing, bare wood its 4 %
 #elif !defined(_MATERIAL_FEATURE_SPECULAR_COLOR) && !defined(_MATERIAL_FEATURE_TRANSMISSION)
     UNITY_BRANCH if (_Hearth.w > 0 && abs(_Thickness - 2.5) > 0.6)
     {
         float3 place = GetAbsolutePositionWS(posInput.positionWS);
-        held = lerp(1, ByTheFire(place, _Hearth, surfaceData.baseColor.r), smoothstep(0.4, 0.6, length(place.xz - _Hearth.xz)));
+        held = lerp(1, float2(ByTheFire(place, _Hearth, surfaceData.baseColor.r), ByTheFire(place, _Hearth, 0.04)), smoothstep(0.4, 0.6, length(place.xz - _Hearth.xz)));
     }
 #endif
     Hold(surfaceData, held);
@@ -86,7 +87,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
                 surfaceData.baseColor *= lerp(1, 0.8, film);
                 surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.88, film);
                 surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR;
-                surfaceData.specularColor = lerp(0.04, 0.025, film) * (1 - surfaceData.metallic) * held; // soot, marked as metal above, mirrors nothing when damp either: with the 4 % back the pot's hanger had white rings over the fire
+                surfaceData.specularColor = lerp(0.04, 0.025, film) * (1 - surfaceData.metallic) * held.y; // soot, marked as metal above, mirrors nothing when damp either: with the 4 % back the pot's hanger had white rings over the fire
                 surfaceData.specularOcclusion = lerp(surfaceData.specularOcclusion, 0.9, film);
                 // A few drops along the lower edge of the thwarts, 16.6 cm over the waterline: not between their boards nor on the transom. Many of one size were a row of rivets.
                 float3 aboard = TransformWorldToObject(posInput.positionWS); // the boat's own height: it rolls

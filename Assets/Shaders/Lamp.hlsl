@@ -27,13 +27,13 @@ float ByTheFire(float3 at, float4 hearth, float pale)
     return 1 / (1 + max(0, pale * lux * INV_PI * GetCurrentExposureMultiplier() - 0.15) / 0.3);
 }
 
-// Takes that share of the skin and of what it mirrors: with the 4 % of any rough thing left, black soot was white over the flames.
-void Hold(inout SurfaceData s, float held)
+// Leaves x of the skin and y of what it mirrors: with the 4 % of any rough thing left, black soot was white over the flames; with none of it, poles three metres off were black.
+void Hold(inout SurfaceData s, float2 held)
 {
-    if (held >= 1) return;
-    s.specularColor = lerp(0.04, s.baseColor, s.metallic) * held;
-    s.baseColor *= (1 - s.metallic) * held; // Lit no longer reads the metal itself
-    s.coatMask *= held;
+    if (min(held.x, held.y) >= 1) return;
+    s.specularColor = lerp(0.04, s.baseColor, s.metallic) * held.y;
+    s.baseColor *= (1 - s.metallic) * held.x; // Lit no longer reads the metal itself
+    s.coatMask *= held.y;
     s.materialFeatures = (s.materialFeatures & ~MATERIALFEATUREFLAGS_LIT_IRIDESCENCE) | MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR;
 }
 #endif

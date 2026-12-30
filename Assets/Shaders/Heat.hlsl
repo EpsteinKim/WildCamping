@@ -85,6 +85,7 @@ void Borne(inout SurfaceData surfaceData, inout BuiltinData builtinData)
     surfaceData.baseColor *= 1 - _Dim;
     builtinData.bakeDiffuseLighting *= 1 - _Dim; // the light from round about too: what it is lit with by Bounce (its probe) carried the fire as well, and the eaten flesh stayed white
     surfaceData.perceptualSmoothness *= saturate((0.85 - _Dim) / 0.85);
+    if (_HeatProbe > 4.5) { surfaceData.baseColor = float3(1, 0, 1); return; } // checks: is this shader what draws it
     if (_HeatProbe > 0.5) surfaceData.baseColor = 0;
     if (_HeatProbe > 1.5) { surfaceData.metallic = 1; surfaceData.specularColor = 0; } // no colour and all metal: no mirror at all
     if (_HeatProbe > 2.5) builtinData.bakeDiffuseLighting = 0;

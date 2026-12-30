@@ -39,6 +39,8 @@ public static class GrillCheck
     /// Eaten from the stick: the first bites, half, the last, and after: bites, bones, the empty stick.
     public static void EatNoon() => Grill(12, false, 4);
     public static void EatNight() => Grill(21.5, false, 4);
+    /// Eaten by night, the first bites drawn five times: as it is, magenta (is Heat drawing it), and without the mirror, the light round about, coat and glow.
+    public static void ProbeEat() => Grill(21.5, false, 6);
     /// The stew over the fire at four moments, from over the rim as the cook looks in: just filled, simmering, boiling, done.
     public static void StewNoon() => Stew(12);
     public static void StewNight() => Stew(21.5);
@@ -458,6 +460,7 @@ public static class GrillCheck
                 void UntilMeal(float m) { for (float k = 0; k < 15 && camper.Cooking != null && (float)mealAt.GetValue(camper) < m; k += 0.1f) Play(0.1f); }
                 Play(0.1f, true); Play(2.4f); S("7-eating", 1); // the first bites
                 UntilMeal(2.3f); S("e1-first-bites", 4); // two bites off the flank towards the eye
+                if (story == 6) { foreach (var k in new[] { 0, 5, 2, 3, 4 }) { Shader.SetGlobalFloat("_HeatProbe", k); Shot($"probe-{k}", 24); } Shader.SetGlobalFloat("_HeatProbe", 0); Debug.Log("GRILL SEEN " + Path.GetFullPath(folder)); return; }
                 UntilMeal(5.3f); S("e2-turned-over", 4); // that flank eaten, turned over
                 UntilMeal(8.7f); S("e3-bones", 4); // both flanks: the spine, head and tail on the stick
                 UntilMeal(9.9f); S("e4-into-the-fire", 4); // the bones off into the fire

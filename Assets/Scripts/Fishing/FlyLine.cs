@@ -121,7 +121,9 @@ public class FlyLine
             tip = rodTip(Swing, Mathf.Clamp01((float)(ahead / dt))) - origin;
             if (since > 0.17f && pending > 0) (Shoot, pending) = (pending, 0);
             Advance(Step, pull);
-            if (Casting && !Back && since > 0.6f && (Wet || since > 4)) (Casting, lastFished) = (false, Length);
+            // Down once the fly lies on the water before the caster. Ticked on the water behind by a late back cast, the forward stroke still
+            // draws it out; ended there, the cast lay behind a wading angler (7 of 32 casts outside Unity).
+            if (Casting && !Back && since > 0.6f && (Wet && (heading == Vector3.zero || Vector3.Dot(at[0] - tip, heading) > 0) || since > 4)) (Casting, lastFished) = (false, Length);
         }
         ahead -= dt;
         tip = rodTip(Swing, 1) - origin;
@@ -173,7 +175,7 @@ public class FlyLine
     /// be stretched and the next pass of Hold would take that back from the fly. Tried at `metres`, then smaller; too taut for 0.3 m: refused.
     bool Plan(Vector3 way, float metres, out int first, out int end)
     {
-        (first, end) = (LeaderPieces, LeaderPieces);
+        (first, end) = (LeaderPieces + 2, LeaderPieces + 2); // half a metre of fly line past the leader stays: laid over from the leader's end, the now straight leader drew the fly 0.37 m (TackleTests.AMendDoesNotSnatchTheFly, 30 degrees)
         way.y = 0;
         MendRefused = 2;
         if (Casting || way.sqrMagnitude < 1e-4f || Count < 6) return false;
@@ -272,7 +274,9 @@ public class FlyLine
         // plane). Thrown instead from where the fly lay to where it was to come down, a line lying off the aim went back mirrored, came forward
         // mirrored again, and the fly fell 0.4 to 2 m to either side of the mark depending on how the line had lain (walk/496).
         // Turning each piece of the running leg to the aim instead drew the loop's front out of the rod's plane, across leg and tip.
-        if (heading != Vector3.zero && Aim.sqrMagnitude > 0.5f)
+        // Also with the fly hanging by the tip (a back cast fallen in on the rod): left without a heading, nothing drove it and a wet fly by the
+        // feet ended the cast there.
+        if (Aim.sqrMagnitude > 0.5f)
         {
             heading = new Vector3(Aim.x, 0, Aim.z).normalized * (back ? -1 : 1);
             // And what still flies back from the short back stroke stalls in the air: the rod coming forward takes the life out of it, and it

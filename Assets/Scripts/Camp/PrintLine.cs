@@ -18,7 +18,9 @@ public class PrintLine : MonoBehaviour
     Camper camper;
     Transform line;
     readonly Transform[] sheets = new Transform[FishPrint.Most];
-    RenderTexture picture;
+    Material cloth;
+    Texture2D picture;
+    const int Rows = LastPage.High + 3 & ~3; // compressing takes whole blocks of four
     bool stale, drawing;
 
     void Start()
@@ -27,7 +29,7 @@ public class PrintLine : MonoBehaviour
         Save.Part("prints", () => FishPrint.Hung.ToList(), list => { FishPrint.Read(list); Show(); }, copy: true);
         Show();
     }
-    void OnDestroy() { if (picture) picture.Release(); }
+    void OnDestroy() => Pot.Discard(picture);
 
     /// The bench has made the next one: false when there was nothing to print.
     public bool Make(int most = FishPrint.Most)
@@ -69,16 +71,14 @@ public class PrintLine : MonoBehaviour
         line.name = "Fish prints";
         // The camp's own materials by the names of the model's slots; the sheets are the tent's canvas with a picture of their own.
         var camp = StuffBox.Camp();
-        picture = new(512 * FishPrint.Most, LastPage.High, 0, RenderTextureFormat.RGB565, RenderTextureReadWrite.sRGB) { name = "Fish prints", useMipMap = true, autoGenerateMips = true, anisoLevel = 8 };
-        Material cloth = null;
         if (camp.TryGetValue("tarp", out var tarp))
         {
             cloth = new(tarp) { name = "fish prints" };
-            cloth.SetTexture("_BaseColorMap", picture);
-            cloth.SetColor("_BaseColor", Color.white);
+            cloth.SetTexture("_BaseColorMap", null);
+            cloth.SetColor("_BaseColor", Cotton); // until it is drawn
             cloth.SetTexture("_NormalMap", camp.TryGetValue("linen", out var linen) ? linen.GetTexture("_NormalMap") : null); // the tent's has its seams
             cloth.SetTextureScale("_DetailMap", new Vector2(50, 28));
-            cloth.SetFloat("_Thickness", 0.25f); // for Wet.hlsl: takes back all of the raised evening sky, or it glows at dusk
+            cloth.SetFloat("_Thickness", 0.25f); // for Wet.hlsl: takes back all of the raised evening sky, or it glows at dusk; and the ink's paler back
         }
         var parts = line.GetComponentsInChildren<MeshRenderer>();
         foreach (var r in parts)
@@ -136,17 +136,40 @@ public class PrintLine : MonoBehaviour
         while (page && stale)
         {
             stale = false;
-            yield return page.Print(picture, root => Paint(page, root));
+            var drawn = new RenderTexture(512 * FishPrint.Most, Rows, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            yield return page.Print(drawn, root => Paint(page, root));
             Resources.UnloadAsset(ink);
+            var read = AsyncGPUReadback.Request(drawn, 0, TextureFormat.RGBA32);
+            while (!read.done) yield return null;
+            if (read.hasError) Debug.LogWarning("the fish prints could not be read back");
+            else Hold(read.GetData<Color32>().ToArray());
+            drawn.Release();
+            Destroy(drawn);
         }
         drawing = false;
     }
 
+    /// What was drawn, kept in an eighth of its size.
+    /// shortcut: Compress takes the main thread for one frame, only when a print is hung; compress a sheet a frame if that is felt.
+    void Hold(Color32[] drawn)
+    {
+        var old = picture;
+        picture = new(512 * FishPrint.Most, Rows, TextureFormat.RGB24, true) { name = "Fish prints", wrapMode = TextureWrapMode.Clamp, anisoLevel = 8 };
+        picture.SetPixels32(drawn);
+        picture.Apply(true);
+        picture.Compress(true);
+        picture.Apply(false, true);
+        if (cloth) { cloth.SetTexture("_BaseColorMap", picture); cloth.SetColor("_BaseColor", Color.white); }
+        Pot.Discard(old);
+    }
+
+    static readonly Color Cotton = new(0.62f, 0.57f, 0.47f); // unbleached; paler it shone at dusk, brighter than the tent
     Texture2D ink;
     void Paint(LastPage page, VisualElement root)
     {
         ink = Resources.Load<Texture2D>("fishprints");
-        root.style.backgroundColor = new Color(0.62f, 0.57f, 0.47f); // unbleached cotton; paler it shone at dusk, brighter than the tent
+        root.style.height = Rows;
+        root.style.backgroundColor = Cotton;
         for (int i = 0; i < FishPrint.Hung.Count; i++) Draw(page, LastPage.Box(root, i * 512, 0, 512, LastPage.High), FishPrint.Hung[i], ink);
     }
 

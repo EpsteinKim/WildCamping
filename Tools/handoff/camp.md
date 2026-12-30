@@ -45,8 +45,8 @@
 - 규칙은 `FishPrint`(종류마다 가장 큰 것, 놓아준 것도, 25 cm부터, 더 큰 것이 옛것을 대신), 줄은 `PrintLine`(Camper가 붙이고 첫 탁본 때 세운다, 세계를 새로 짓지 않아도 된다). 작업대가 부를 것: 찍을 것이 있는지 `FishPrint.Next(잡은 것들, 3)`, 만들 때 `PrintLine.Make(3)`.
 - 그림: `Tools/make_fishprint.py`가 물고기 모델과 노멀맵에서 먹이 닿은 곳을 셈한다(비늘 사이, 지느러미 살, 배 쪽은 마른 먹, 못 찍힌 자리, 비워 두었다 그린 눈). `fishprints.png` 한 장에 열두 종, 먹은 알파에. 자리의 폭과 차례는 `PrintLine.Kinds`, `Wider`와 같아야 한다.
 - 모델: `Tools/make_fishline.py`. 줄의 반 길이, 높이, 처짐은 `PrintLine`의 상수와 같아야 한다.
-- 천은 천막 재질의 사본에 런타임 그림 한 장(2560x1453 RGB565). `_Thickness` 0.25는 Wet.hlsl이 저녁 하늘빛을 더 걷게 하는 표시다.
-- 보기: `WalkCheck.FishPrints`. 심사 한 번(그림 Logs/walk/12): 낮 밝기, 글씨, 자리는 합격. 저녁에 빛남, 판화 같은 고른 먹, 뻣뻣한 천은 불합격이라 고쳤고, 고친 먹과 천은 Logs/walk/14에서 낮, 18.9시, 불 켠 밤에 보았다: 빛나지 않는다. 뒷면의 먹이 앞면만큼 짙은 것은 그대로다.
+- 천은 천막 재질의 사본에 그림 한 장(2560x1456). 걸 때 한 번 그려 비동기로 읽고 압축한다(`PrintLine.Hold`, DXT1이면 약 2.5 MB). 압축하는 한 프레임의 길이는 `WalkCheck.OwnCamp`가 기록에 적는다. `_Thickness` 0.25는 Wet.hlsl이 저녁 하늘빛을 더 걷게 하는 표시다.
+- 보기: `WalkCheck.FishPrints`. 심사 한 번(그림 Logs/walk/12): 낮 밝기, 글씨, 자리는 합격. 저녁에 빛남, 판화 같은 고른 먹, 뻣뻣한 천은 불합격이라 고쳤고, 고친 먹과 천은 Logs/walk/14에서 낮, 18.9시, 불 켠 밤에 보았다: 빛나지 않는다. 뒷면의 먹은 Wet.hlsl이 앞면의 6할로 옅게 한다(아직 그림으로 못 봄).
 
 ## 불 뒤의 벽과 낮은 선반 (2026-12-30)
 - 모델: `Tools/make_firewood.py -- <fetch.py 폴더> Assets/Art/Camp wall shelf [look <폴더> reflector 또는 shelf]` -> Resources/reflector.fbx, shelf.fbx. 새 그림은 없고, 새 재질은 그을린 껍질 하나(통나무 재질의 사본).

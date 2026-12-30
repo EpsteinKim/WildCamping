@@ -1103,10 +1103,9 @@ public static partial class WalkCheck
         foreach (var (kind, kg, day, away) in new[] { ("잉어", 6.2f, 5, false), ("쏘가리", 2.1f, 4, true), (Species.Taimen, 7.4f, 8, true), ("무지개송어", 2.2f, 4, false), ("붕어", 0.9f, 6, true), ("피라미", 0.05f, 1, true) })
             Angler.Catches.Add(new Catch { kind = kind, kg = kg, hours = day * 24 + 7, where = "호수", released = away });
         FishPrint.Read(null);
-        var prints = player.AddComponent<PrintLine>(); Call(prints, "Start");
+        var prints = player.GetComponent<PrintLine>(); Call(prints, "Start");
         int made = 0; while (prints.Make()) made++;
-        var line = (Transform)Of(prints, "line"); var page = player.GetComponent<LastPage>();
-        NotebookCheck.Picture(page, root => typeof(PrintLine).GetMethod("Paint", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(prints, new object[] { page, root }), $"{folder}/sheet.jpg", (RenderTexture)Of(prints, "picture"));
+        var line = (Transform)Of(prints, "line"); Draw(prints);
         var (at, face, fire) = (line.position, line.forward, camper.fire.transform.position); var mid = at + Vector3.up * 1.25f;
         Debug.Log($"WALK prints: {made} made, the line at {at - fire} from the fire, facing {face}; near it " + string.Join(", ", Physics.OverlapBox(mid, new Vector3(1.6f, 0.9f, 0.5f), line.rotation).Select(c => c.name)));
         foreach (float hour in new[] { 12.5f, 18.9f })
@@ -1122,6 +1121,17 @@ public static partial class WalkCheck
         FishPrint.Read(null); Close();
     }
 
+    /// As PrintLine.Drawing, whose waiting nothing drives here.
+    static void Draw(PrintLine prints)
+    {
+        void Do(string what, params object[] with) => typeof(PrintLine).GetMethod(what, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(prints, with);
+        var page = player.GetComponent<LastPage>(); var onto = new RenderTexture(512 * FishPrint.Most, LastPage.High + 3 & ~3, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        NotebookCheck.Picture(page, root => Do("Paint", page, root), $"{folder}/sheet.jpg", onto);
+        RenderTexture.active = onto; var read = new Texture2D(onto.width, onto.height, TextureFormat.RGBA32, false); read.ReadPixels(new Rect(0, 0, onto.width, onto.height), 0, 0); RenderTexture.active = null;
+        var drawn = read.GetPixels32(); var watch = System.Diagnostics.Stopwatch.StartNew(); Do("Hold", drawn);
+        var made = (Texture2D)Of(prints, "picture"); Debug.Log($"WALK prints held in {watch.ElapsedMilliseconds} ms: {made.format} {made.width} x {made.height}, {made.mipmapCount} mips, {UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(made) / 1e6f:0.0} MB");
+    }
+
     /// What the camp gains by the traveller's own work: the box by the bench, the wall behind the fire, the shelf, the prints; by day, at dusk and by the fire at night. Tools/unity.sh WalkCheck.OwnCamp "WALKED"
     public static void OwnCamp()
     {
@@ -1129,7 +1139,7 @@ public static partial class WalkCheck
         foreach (var (kind, kg) in new[] { ("잉어", 6.2f), ("쏘가리", 2.1f), (Species.Taimen, 7.4f) }) Angler.Catches.Add(new Catch { kind = kind, kg = kg, hours = 103, where = "호수" });
         FishPrint.Read(null); Gear.Restore(null); Stuff.Restore(null);
         var prints = player.GetComponent<PrintLine>(); Call(prints, "Start"); while (prints.Make()) { }
-        var page = player.GetComponent<LastPage>(); NotebookCheck.Picture(page, root => typeof(PrintLine).GetMethod("Paint", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(prints, new object[] { page, root }), $"{folder}/sheet.jpg", (RenderTexture)Of(prints, "picture"));
+        Draw(prints);
         foreach (var f in new[] { Food.Cord, Food.Resin, Food.Coal, Food.Oil, Food.Leather }) Stuff.Put(f, 2);
         foreach (var t in new[] { Gear.Thing.Rest, Gear.Thing.Rest, Gear.Thing.Seat, Gear.Thing.Crook, Gear.Thing.Wall }) Gear.Made(t);
         var stand = player.GetComponent<Shelf>(); Call(stand, "Update"); Physics.SyncTransforms();
@@ -1148,6 +1158,7 @@ public static partial class WalkCheck
         Stand(shelf.position + shelf.forward * 1.3f + shelf.right * 0.3f, shelf.position + Vector3.up * 0.3f); Play(0.3f); Shot("shelf-noon");
         Stand(fire + new Vector3(2.6f, 0, -2.6f), fire + new Vector3(0, 0.4f, 1)); Play(0.3f); Shot("camp-noon");
         Stand(fire + new Vector3(-2.2f, 0, -0.5f), wall.position + Vector3.up * 0.35f); Play(0.3f); Shot("wall-noon");
+        Stand(line.position - line.forward * 1.8f - line.right * 0.8f, line.position + Vector3.up * 1.25f); Play(0.3f); Shot("prints-back");
         Object.FindAnyObjectByType<Day>().Show(18.9f); Kindle();
         Stand(line.position + line.forward * 1.5f + line.right * 0.35f, line.position + Vector3.up * 1.25f); Play(0.3f); Shot("prints-late");
         Object.FindAnyObjectByType<Day>().Show(21.7f); foreach (var f in new[] { Food.Resin, Food.Leather }) while (Stuff.Spend(f)) { }

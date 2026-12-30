@@ -111,6 +111,14 @@ public static class CampLook
             // As the game smooths its edges, over time: "game" in the name. The rest of the pictures do without, see above.
             bool played = w[0].Contains("game");
             (plain.antialiasing, plain.allowDynamicResolution) = (played ? HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing : HDAdditionalCameraData.AntialiasingMode.SubpixelMorphologicalAntiAliasing, played);
+            if (w[0].Contains("drying")) // three on the pole: a crucian half dried, one done, a trout done
+            {
+                Save.Clock = () => 400;
+                double Since(float dry) { double h = 400; while (DryFish.At(h, 400) < dry) h -= 0.25; return h; }
+                var drying = Object.FindAnyObjectByType<Drying>();
+                typeof(Drying).GetMethod("Find", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(drying, null);
+                drying.Restore(new() { new() { kg = 0.25f, kind = "붕어", slot = 0, from = Since(0.5f) }, new() { kg = 0.25f, kind = "붕어", slot = 1, from = Since(1) }, new() { kg = 0.25f, kind = "무지개송어", slot = 2, from = Since(1) } });
+            }
             if (w[0].Contains("stick")) ((GameObject)PrefabUtility.InstantiatePrefab(CampBuilder.Model("stick"))).transform.SetPositionAndRotation(to + Vector3.forward * 0.77f, Quaternion.identity); // in the air, the end of its bark where one looks
             if (w[0].Contains("slab") && Object.FindAnyObjectByType<HotStone>() is { } stone) stone.slab.SetPositionAndRotation(stone.laid.position, stone.laid.rotation);
             if (w[0].StartsWith("burn"))

@@ -285,6 +285,7 @@ public class Drying : Chore
         b.line = new GameObject("Cord").AddComponent<LineRenderer>();
         b.line.transform.SetParent(b.all, false);
         (b.line.useWorldSpace, b.line.widthMultiplier, b.line.sharedMaterial, b.line.shadowCastingMode, b.line.numCapVertices) = (false, 0.003f, cord, ShadowCastingMode.Off, 2);
+        b.line.generateLightingData = true; // without normals it was black by the fire
         b.line.positionCount = Loops * Round;
         Shape(b, DryFish.At(h.from, Save.Clock()));
         return b;

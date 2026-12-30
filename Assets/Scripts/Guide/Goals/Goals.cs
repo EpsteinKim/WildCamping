@@ -108,7 +108,7 @@ public static class Goals
         ("spare", "", s => s.lost && s.spares > 0, _ => false, _ => "새 루어 달기", s => $"휠  주머니에서 꺼내 달기   여벌 {s.spares}개"),
         ("lure", Rest, s => s.lost, _ => false, _ => "새 루어 달기", _ => "낚싯대 받침에 걸린 루어를 보고 E"),
         ("boat out", "섬", s => s.aboard && !s.fight, s => s.boat, s => s.over ? "배를 세우고 낚시하기" : "섬 쪽으로 노 저어 나가기", s =>
-            !s.over ? s.rowing ? "W  앞으로   A D  돌기   S  멈추기, 뒤로" : "W  노 잡고 젓기" : s.rowing ? "W에서 손을 떼고, 배가 느려지면 E  노 거두기" : s.moored ? Throw(s) : "앞을 보고 E  닻 내리기"),
+            !s.over ? s.rowing ? "W  앞으로   Shift  힘껏   A D  돌기   S  멈추기, 뒤로" : "W  노 잡고 젓기" : s.rowing ? "W에서 손을 떼고, 배가 느려지면 E  노 거두기" : s.moored ? Throw(s) : "앞을 보고 E  닻 내리기"),
         ("cast", Bank, _ => true, s => s.cast || s.fish > 0, s => $"물가에 서서 {(s.way == 1 ? "파리를" : s.way == 2 ? "루어를" : "찌를")} 던지기", s => Out(s) ?? Throw(s)),
         ("first", Bank, _ => true, s => s.fish > 0, _ => "첫 물고기 낚기", s => s.shallow && !s.took ? Thin(s) : s.afloat ? Fish(s) : Out(s) ?? Throw(s)),
         ("chop", Block, s => s.bag && !s.ate && !s.lit && !s.log && s.bare, s => !s.bare, _ => "통나무를 쪼개 장작 만들기", _ => "도끼가 박힌 나무토막을 보고 E"),

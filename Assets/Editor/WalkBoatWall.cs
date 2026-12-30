@@ -329,6 +329,28 @@ public static partial class WalkCheck
         Gear.Restore(null); Close();
     }
 
+    /// Getting in and rowing off: ten seconds from standing still, seen from the thwart every half second. Tools/unity.sh WalkCheck.Cruise "WALKED"
+    public static void Cruise()
+    {
+        Ready(10, 2);
+        rower = player.GetComponent<Rower>();
+        var boat = rower.boat; var at = boat.transform.position;
+        Walk(at, 2.4f); Look(at + Vector3.up * 0.2f); Until(() => line.Contains("타기"), 10); Play(0.1f, true); Until(() => rower.Aboard, 16); Play(2);
+        (W, H) = (960, 540);
+        var out_ = boat.transform.forward; float high = -9, low = 9;
+        Look(boat.transform.position + out_ * 30 + Vector3.down * 5);
+        drive = 1;
+        for (int i = 0; i <= 20; i++)
+        {
+            Shot($"cruise-{i * 5:000}"); Debug.Log($"WALK {i * 0.5f:0.0} s: {boat.Sim.Speed:0.00} m/s, {(boat.Sim.At - at).magnitude:0.0} m, {boat.Sim.Now}");
+            for (int k = 0; k < 5; k++) { Play(0.1f); float nose = Mathf.Asin(boat.transform.forward.y) * Mathf.Rad2Deg; high = Mathf.Max(high, nose); low = Mathf.Min(low, nose); }
+        }
+        Play(12); Shot("full-ahead"); Look(boat.transform.position - out_ * 20); Play(0.1f); Shot("full-astern"); Look(boat.Grips[1].position); Play(0.1f); Shot("full-hands");
+        Debug.Log($"WALK pitch {low:0.0} to {high:0.0}; at {boat.Sim.Speed:0.00} m/s, {(boat.Sim.At - at).magnitude:0.0} m off");
+        drive = -1; Play(3); drive = 0; Debug.Log($"WALK after 3 s of S {boat.Sim.Speed:0.00} m/s");
+        (W, H) = (2560, 1440); Close();
+    }
+
     /// The float rod in a rest: in the stick that others left, in one's own from the eye and from the side, saved and taken up again, a take as a strip every 0.1 s, and what becomes of a bite with the angler 5, 15 and 30 m off, who runs back. Tools/unity.sh WalkCheck.Rest "WALKED"
     public static void Rest()
     {

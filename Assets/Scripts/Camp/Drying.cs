@@ -27,6 +27,7 @@ public class Drying : Chore
     /// The smoker's fire: when the embers and green alder were laid under it, NaN while none is.
     double lit = double.NaN;
     ParticleSystem fume;
+    Light smokerGlow;
     GameObject built; // the smoker itself, shown once it is made
     const int Round = 18, Loops = 5;
     /// Turns after which the cord goes round the tail, and round the pole; how far under the pole's middle the tail is tied.
@@ -305,7 +306,7 @@ public class Drying : Chore
     /// Wind, drying, and the word that one is done, for whoever is near.
     void Air()
     {
-        if (smoke && fume) { var rate = fume.emission; rate.enabled = !double.IsNaN(lit) && bodies.Count > 0; }
+        if (smoke) { bool on = !double.IsNaN(lit) && bodies.Count > 0; if (fume) { var rate = fume.emission; rate.enabled = on; } if (smokerGlow && smokerGlow.enabled != on) smokerGlow.enabled = on; }
         if (bodies.Count == 0 && (smoke || !camper || Hint.Told("drying") || camper.FishInBag == 0)) return;
         float away = (rack.position - eye.position).sqrMagnitude;
         if (away > 30 * 30) return;
@@ -448,9 +449,11 @@ public class Drying : Chore
         var root = Instantiate(shape).transform;
         root.name = "Smoker";
         Transform Mark(string n) { foreach (var c in root.GetComponentsInChildren<Transform>(true)) if (c.name == n) return c; return null; }
-        // Two metres along the pole from its far end, the flap to the fire.
+        // Beside the drying pole at the end away from the tent, so that nobody takes it for a second tent; the opening to the fire.
         var fire = camper.fire.transform.position;
-        var at = pole.rack.position + pole.rack.right * 2.1f * Mathf.Sign(Vector3.Dot(pole.rack.position - fire, pole.rack.right) + 1e-3f);
+        var bed = Array.Find(FindObjectsByType<CampSpot>(FindObjectsSortMode.None), c => c.kind == CampSpot.Kind.Bed);
+        float away = bed && Vector3.Dot(bed.transform.position - pole.rack.position, pole.rack.right) > 0 ? -1 : 1;
+        var at = pole.rack.position + pole.rack.right * 2.1f * away;
         at.y = camper.ground.SampleHeight(at) + camper.ground.transform.position.y;
         root.position = at;
         if (Mark("front") is { } front)
@@ -459,16 +462,40 @@ public class Drying : Chore
             var want = Vector3.ProjectOnPlane(fire - at, Vector3.up);
             if (was.sqrMagnitude > 1e-4f && want.sqrMagnitude > 1e-4f) root.rotation = Quaternion.FromToRotation(was.normalized, want.normalized) * root.rotation;
         }
-        // The camp's own: the pole's bark for the wood, the tarp for the cloth.
-        var bark = pole.rack.GetComponentInChildren<MeshRenderer>().sharedMaterial;
-        Material cloth = null;
-        foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)) if (r.sharedMaterial && r.sharedMaterial.name.StartsWith("camp_tarp")) { cloth = r.sharedMaterial; break; }
+        // The camp's own materials, by the names the model gives its slots (Tools/make_smoker.py): one instance of each in the whole camp.
+        var own = new Dictionary<string, Material> { ["pole"] = pole.rack.GetComponentInChildren<MeshRenderer>().sharedMaterial, ["cord"] = pole.cord };
+        foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            foreach (var m in r.sharedMaterials)
+                if (m && m.name.StartsWith("camp_") && m.name.Split(' ')[0] is var n && !own.ContainsKey(n[5..])) own[n[5..]] = m;
         foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
         {
             var mats = r.sharedMaterials;
-            for (int i = 0; i < mats.Length; i++) mats[i] = mats[i] && mats[i].name.StartsWith("tarp") ? cloth ? cloth : mats[i] : bark;
+            for (int i = 0; i < mats.Length; i++) if (mats[i] && own.TryGetValue(mats[i].name.Split(' ', '.')[0], out var m)) mats[i] = m;
             r.sharedMaterials = mats;
             r.shadowCastingMode = r.name.Contains("LOD0") ? ShadowCastingMode.On : ShadowCastingMode.Off; // only the near one casts
+        }
+        // The fire's own stones round the embers, seven of one mesh.
+        var stone = Array.Find(camper.fire.GetComponentsInChildren<MeshFilter>(true), f => f.name.ToLower().Contains("stone") && f.sharedMesh);
+        var embers = Mark("embers");
+        if (stone && embers)
+            for (int i = 0; i < 7; i++)
+            {
+                var st = Instantiate(stone.gameObject, root).transform;
+                foreach (var c in st.GetComponentsInChildren<Collider>()) Destroy(c);
+                float turn = i * Mathf.PI * 2 / 7 + 0.3f;
+                st.position = embers.position + new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn)) * 0.25f + Vector3.down * 0.03f;
+                st.rotation = Quaternion.Euler(0, i * 57, 0);
+                st.localScale = Vector3.one * (0.13f + 0.02f * Mathf.Sin(i * 2.1f)) / Mathf.Max(0.05f, stone.sharedMesh.bounds.size.magnitude);
+                if (st.TryGetComponent<MeshRenderer>(out var sr)) sr.shadowCastingMode = ShadowCastingMode.Off;
+            }
+        Light glowMade = null;
+        // The embers' glow from below, no shadow: what lights the fish at dusk.
+        if (camper.fire.GetComponentInChildren<Light>(true) is { } flame && embers)
+        {
+            var glow = Instantiate(flame.gameObject, embers.position + Vector3.up * 0.15f, Quaternion.identity, root).GetComponent<Light>();
+            foreach (var c in glow.GetComponents<MonoBehaviour>()) if (c.GetType().Namespace == null) Destroy(c); // none of the fire's own scripts
+            (glow.intensity, glow.range, glow.shadows, glow.enabled) = (flame.intensity * 0.06f, 1.6f, LightShadows.None, false);
+            glowMade = glow;
         }
         var box = root.gameObject.AddComponent<BoxCollider>();
         (box.center, box.size) = (new Vector3(0, 0.75f, 0), new Vector3(1.1f, 1.5f, 1.1f));
@@ -484,7 +511,7 @@ public class Drying : Chore
         }
         else rack.localPosition = new Vector3(0, 0.95f, 0);
         var smoker = camper.gameObject.AddComponent<Drying>();
-        (smoker.smoke, smoker.rack, smoker.cord, smoker.near, smoker.far, smoker.dried, smoker.built) = (true, rack, pole.cord, pole.near, pole.far, pole.dried, root.gameObject);
+        (smoker.smoke, smoker.rack, smoker.cord, smoker.near, smoker.far, smoker.dried, smoker.built, smoker.smokerGlow) = (true, rack, pole.cord, pole.near, pole.far, pole.dried, root.gameObject, glowMade);
         smoker.Find();
         // A thin smoke out of the top, little of it: the camp's own, slower.
         if (camper.fire.smoke)

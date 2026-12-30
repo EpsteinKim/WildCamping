@@ -29,11 +29,7 @@ public static class CampBuilder
         Seat(Prop("seat", 1.75f, -105, 8, -0.15f), new Vector3(0, 0.2f, 0));
         var tent = Prop("tarp", 4.1f, 40, 62, 0, 0);
         Shade(tent);
-        var bag = Prop("bag", 0, 0, 0, 0, 0.5f);
-        // All of it under the cloth, 2.5 m long, the feet a hand's breadth from the open end: nobody leaves a sleeping bag in the rain, and out between the poles one still sees lake and sky.
-        var bed = OnGround(tent.position + Quaternion.Euler(0, tent.eulerAngles.y + 180, 0) * Vector3.forward * 0.12f);
-        bag.SetPositionAndRotation(bed, Quaternion.Euler(0, tent.eulerAngles.y + 180, 0));
-        Lay(bag);
+        Bed(tent, Prop("bag", 0, 0, 0, 0, 0.5f));
         Prop("thermos", 1.75f, 30, 200);
         Prop("pot", 0.98f, 62, 30);
         Lantern(Prop("lantern", 1.3f, 14, 70)); // free of the fire, the crane, the stool and the tent, seen from the seat, the tent and the path to the bank
@@ -81,15 +77,23 @@ public static class CampBuilder
         return shade.AddComponent<ClothShade>();
     }
 
+    internal static void Bed(Transform tent, Transform bag)
+    {
+        // All of it under the cloth, 2.5 m long, the feet a hand's breadth from the open end: nobody leaves a sleeping bag in the rain, and out between the poles one still sees lake and sky.
+        var bed = OnGround(tent.position + Quaternion.Euler(0, tent.eulerAngles.y + 180, 0) * Vector3.forward * 0.12f);
+        bag.SetPositionAndRotation(bed, Quaternion.Euler(0, tent.eulerAngles.y + 180, 0));
+        Lay(bag, tent); // its cloth sags inwards over the bed: taken for ground, it held the bed up in the air
+    }
+
     /// Turns a bed to the ground under all of it and lifts it until nothing comes through its mat.
-    internal static void Lay(Transform bag)
+    internal static void Lay(Transform bag, Transform tent = null)
     {
         Physics.SyncTransforms();
         var on = new List<Vector3>();
         for (int i = -1; i <= 1; i++)
             for (int j = -4; j <= 4; j++)
                 foreach (var hit in Physics.RaycastAll(bag.position + bag.rotation * new Vector3(i * 0.4f, 0, j * 0.25f) + Vector3.up * 0.5f, Vector3.down, 1.5f).OrderBy(h => h.distance))
-                    if (!hit.collider.transform.IsChildOf(bag)) { on.Add(Quaternion.Inverse(bag.rotation) * (hit.point - bag.position)); break; }
+                    if (!hit.collider.transform.IsChildOf(bag) && !(tent && hit.collider.transform.IsChildOf(tent))) { on.Add(Quaternion.Inverse(bag.rotation) * (hit.point - bag.position)); break; }
         if (on.Count < 27) Debug.LogWarning($"ground under only {on.Count} of 27 points of a bed at {bag.position}");
         if (on.Count == 0) return;
         // The best plane through what was found; level when that is too little to tell a slope.

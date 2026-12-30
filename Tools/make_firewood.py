@@ -20,7 +20,7 @@ def bark():
     low = ease(.5, .25, (h - h.min()) / np.ptp(h)); c = mix(c, np.array((.055, .06, .03)), low * np.clip(.25 + .3 * noise(rng, shape, 50, 50), 0, .5)); c *= .55 + .45 * a
     # Low sun washed it out to cream: the furrows keep dirt and are nearly black, the plates are a warm grey brown, as dark as pine is.
     q = h[..., None] if h.ndim == 2 else h; lo, hi = np.percentile(q, (4, 70)); c *= .28 + .72 * ease(lo, hi, q)
-    save('log_d.jpg', srgb(c * .92)); save('log_n.jpg', n); save('log_m.png', mask(a[..., 0], np.clip((1 - r[..., 0]) * .55, .03, .3), (h - h.min()) / np.ptp(h)))   # blue: height, which Heat.hlsl may char by
+    save('log_d.jpg', srgb(c * .56)); save('log_n.jpg', n); save('log_m.png', mask(a[..., 0], np.clip((1 - r[..., 0]) * .55, .03, .3), (h - h.min()) / np.ptp(h)))   # blue: height, which Heat.hlsl may char by
 
 def sawn():
     """Four ends of 1024: growth rings, heart, checks from drying, the marks of the saw, and the bark's own ring at the rim."""
@@ -198,14 +198,14 @@ def worn(name, s, wood, moss):
     # The picture of the wood is half a metre long: two places of it, changed for each other along cracks, or its knots come round three times.
     pu, pv = a / TAU * 3, t * s.long / .5 + .3; other = ease(-.08, .08, m(230, 60) + .15 * m(3, 40)); wooden = lambda k: mix(take(P, k, pu, pv), take(P, k, pu + 1.37, pv * .93 + .47), other)
     gone = ease(-.05, .05, wood(a, t) + .22 * m(60, 45) + .05 * m(14, 11) - .5 * (h - .5))   # it breaks off plate by plate, along the cracks between them
-    c = linear(take(B, 'd', u, v)); c = mix(c, c.mean(-1, keepdims=True) * np.array((1.1, 1.0, .88)), .15); w = linear(wooden('d')); w = mix(w, w.mean(-1, keepdims=True) * np.array((1.14, 1.0, .85)), .45) * .8; w = mix(w, w * .62, np.clip(.2 + .25 * m(70, 120), 0, .6))
+    c = linear(take(B, 'd', u, v)); c = mix(c, c.mean(-1, keepdims=True) * np.array((1.1, 1.0, .88)), .15); w = linear(wooden('d')); w = mix(w, w.mean(-1, keepdims=True) * np.array((1.14, 1.0, .85)), .45) * .52; w = mix(w, w * .62, np.clip(.2 + .25 * m(70, 120), 0, .6))
     c = mix(c, w, gone); lip = np.clip((blur(gone, 5, 5) - gone) * 2.2, 0, 1); c = mix(c, c * .4, np.clip((gone - blur(gone, 7, 7)) * 2.4, 0, 1)); c = mix(c, np.array((.13, .07, .04)), lip * .6)
     # Moss: the shoots of the forest's picture (make_litter.py: tone, height) at .7 of their size. Where little grows only the tallest stand, first in the cracks of the bark, and round them the bark is green with a film: no edge anywhere.
     M = picture(f'{kit.out}/../Ground/moss.png'); shoots = sample(M, a * s.R / .84, t * s.long / .84); tone, tall = shoots[..., 0] * 2, shoots[..., 1]
     grow = moss(a, t) + .16 * m(70, 55) + .09 * m(20, 16) + .05 * m(5, 5) + .22 * (.5 - h) * (1 - gone); thick = ease(0, .5, grow); g = ease(0, .10, grow - .55 * (1 - tall) + .12)
     film = ease(-.38, .12, grow) * (1 - g); c = mix(c, c * np.array((.72, .86, .42)), film * .75)
     leaf = mix(np.broadcast_to(np.array((.066, .080, .017)), c.shape), np.array((.120, .126, .026)), ease(-1, 1.2, m(45, 38) + .5 * m(8, 8))); leaf = mix(leaf, np.array((.105, .074, .030)), ease(.7, 1.9, m(28, 24) - .8 * thick))   # and some of it is dry
-    c = mix(c, leaf * np.clip(tone ** 1.35, .22, 2)[..., None], g)
+    c = mix(c, leaf * np.clip(tone ** 1.35, .22, 2)[..., None] * .7, g)
     n = mix(take(B, 'n', u, v), wooden('n'), gone); n = over(n, bumps(-3.5 * blur(gone, 4, 4) + g * (1.5 + 4 * tall), MM)); k = mix(take(B, 'm', u, v), wooden('m'), gone); polish = np.exp(-((a - math.pi / 2) / .5) ** 2) * gone
     save(name + '_d.jpg', srgb(c)); save(name + '_n.jpg', n); save(name + '_m.png', mask(np.clip((k[..., 1] - .4 * lip) * (1 - g * .6 * (1 - tall)), 0, 1), .6 * np.clip(k[..., 3] * (.55 + .45 * gone) + .2 * polish - .1 * g, .05, .5))); return blur(gone, 11, 9), blur(g * tall, 6, 6) * 1.6   # the edge of the bark is drawn by the normals: the grid of the log made petals of it
 

@@ -115,12 +115,12 @@ Shader "WildCamping/Fall"
                     float round_ = e.x * 6.2832;
                     bool high = id % 5 == 4, burst = id % 5 < 2, ledge = id % 5 == 1; // shreds that come off on the way down; what bursts out of the pool where it lands, and from the step above
                     if (burst) { life = lerp(0.9, 1.7, a.x); turn = time / life + a.y; t = frac(turn); e = RainHash(id * 13 + (uint)turn * 7919); round_ = e.x * 6.2832; }
-                    float out_ = burst ? 0.2 + 0.9 * b.y + 2.2 * t * (0.3 + e.y) : high ? 0.6 + t * 2.5 : 0.8 + 8.5 * t * (0.4 + e.y);
-                    float3 p = _FallFoot.xyz + _FallFace.xyz * (_FallFace.w + sin(round_) * out_ + 1.5 * t) + _FallRight.xyz * (burst ? 1 + cos(round_) * out_ * 1.5 : cos(round_) * out_); // the fan comes down to one side (StreamBuilder.Sheets)
-                    p.y += burst ? 0.3 + (2.2 + 2.4 * e.y) * t - 1.4 * t * t : high ? _FallFoot.w * (0.2 + 0.55 * e.y) - 7 * t : 0.5 + (1 + 7 * e.y) * t * t + 1.2 * t;
+                    float out_ = burst ? 0.3 + 1.6 * b.y + 3.4 * t * (0.3 + e.y) : high ? 0.6 + t * 2.5 : 1.5 + 11 * t * (0.4 + e.y);
+                    float3 p = _FallFoot.xyz + _FallFace.xyz * (_FallFace.w + sin(round_) * out_ + 1.5 * t) + _FallRight.xyz * (burst ? 0.5 + cos(round_) * out_ * 2.4 : cos(round_) * out_); // the fan comes down to one side (StreamBuilder.Sheets)
+                    p.y += burst ? 0.2 + (1.6 + 3 * e.y * e.y) * t - 1.2 * t * t : high ? _FallFoot.w * (0.2 + 0.55 * e.y) - 7 * t : 0.5 + (1 + 7 * e.y) * t * t + 1.2 * t;
                     if (ledge) p += float3(0, _FallFoot.w - _FallRight.w - 1.2 - 2.5 * t * t, 0) - _FallFace.xyz * (_FallFace.w - 3.2) - _FallRight.xyz * 1.25;
                     p.xz += _FallWind.xy * life * t * (high ? 0.5 : 0.25 + 0.5 * t);
-                    float size = burst ? (0.9 + 2.3 * t) * (ledge ? 0.8 : 1) : (high ? 1.3 : 1.7) + (high ? 2.4 : 4.6) * t * (0.6 + 0.6 * b.x);
+                    float size = burst ? (1.3 + 3 * t) * (ledge ? 0.6 : 1) : (high ? 1.6 : 2.3) + (high ? 3 : 5.6) * t * (0.6 + 0.6 * b.x);
                     float3 to = p - eye;
                     float far = length(to);
                     float3 view = to / far, across = normalize(cross(float3(0, 1, 0), view)), up = cross(view, across);
@@ -129,11 +129,11 @@ Shader "WildCamping/Fall"
                     float2 r = float2(q.x * cos(spin) - q.y * sin(spin), q.x * sin(spin) + q.y * cos(spin));
                     p += (across * r.x + up * r.y) * size;
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
-                    o.p = p; o.uv = float4(c, 2, (ledge ? 0.16 : burst ? 0.7 : high ? 0.13 : 0.24) * smoothstep(0, 0.12, t) * pow(1 - t, 1.6) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5) * (ledge ? 1 - smoothstep(60, 160, far) : 1)); // from afar a bluish bar across the white thread
+                    o.p = p; o.uv = float4(c, 2, (ledge ? 0.13 : burst ? 0.11 : high ? 0.09 : 0.16) * smoothstep(0, 0.12, t) * pow(1 - t, 1.6) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5) * (ledge ? 1 - smoothstep(60, 160, far) : 1)); // from afar a bluish bar across the white thread
                     o.more = float4(a.y * 7, size, burst ? 0.5 : 1.4, 0);
                     // Droplets send most of the light on the way it goes: against the sun the mist glows.
                     o.light = Light(p.y - _FallFoot.y, view, o.sky) * (0.9 + 2.9 * pow(saturate(dot(view, _FallWay.xyz)), 3));
-                    if (burst && !ledge) o.sky *= 1 + 1.4 * (1 - t); // still water more than air, and as white as what falls
+                    if (burst && !ledge) o.sky *= 1 + 0.8 * (1 - t); // still water more than air, and as white as what falls
                     return o;
                 }
                 {

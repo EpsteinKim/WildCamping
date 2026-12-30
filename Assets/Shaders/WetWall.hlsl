@@ -19,8 +19,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // White water in front of it throws light back into the hollow.
     // Of the valley's grey stone: with all of the mountain's red it looked purple under the sky.
     surfaceData.baseColor = lerp(Grey(surfaceData.baseColor) * float3(1.03, 1, 0.95), surfaceData.baseColor, lerp(0.25, 0.8, far)) * 1.25;
+    float g0 = saturate(Grey(surfaceData.baseColor) / 0.24); // the grain breaks up the rim of the shade
     // Pale crust and dark bed, each as large as a hand, made it flicker like snow on earth.
-    surfaceData.baseColor = lerp(float3(0.118, 0.112, 0.104), surfaceData.baseColor, lerp(0.42, 1, far)); // from afar these are the cracks and ledges of the mountain (Crag)
+    surfaceData.baseColor = lerp(float3(0.118, 0.112, 0.104), surfaceData.baseColor, lerp(0.42, 1, far)) // from afar these are the cracks and ledges of the mountain (Crag)
+        * lerp(lerp(0.3, 1.4, smoothstep(0.1, 0.9, input.color.g + (g0 - 0.5) * 0.35)), 1, far); // the joints between the blocks stay dark, or in the shade the wall is one smooth face
     surfaceData.ambientOcclusion = lerp(surfaceData.ambientOcclusion, 1, 0.5);
     // Water runs down in streaks, and moss keeps beside them.
     float3 n = normalize(input.tangentToWorld[2]);
@@ -41,9 +43,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.normalWS = normalize(surfaceData.normalWS - (slope - surfaceData.normalWS * dot(surfaceData.normalWS, slope)));
     surfaceData.baseColor *= lerp(lerp(1, g.w, 0.5), g.w * g.w * 0.8, moss);
     // Under a film of water the pale grains of the stone go dark with the rest.
-    surfaceData.baseColor = lerp(surfaceData.baseColor, surfaceData.baseColor * 0.3 + float3(0.05, 0.046, 0.042), wet * 0.65);
+    surfaceData.baseColor = lerp(surfaceData.baseColor, surfaceData.baseColor * 0.3 + float3(0.05, 0.046, 0.042), wet * 0.85);
     Drench(wet, streak, surfaceData);
-    surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, n, 0.55 * Drenched(wet, streak))); // the film fills the grain of the stone and shines in broad calm patches: with all its relief the wet rock in the low sun was crumpled foil; smoothed whole it was polished bronze
+    surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, n, lerp(0.12 * (1 - moss) * (1 - far), 0.55, Drenched(wet, streak)))); // the film fills the grain of the stone and shines in broad calm patches: with all its relief the wet rock in the low sun was crumpled foil; smoothed whole it was polished bronze
     surfaceData.perceptualSmoothness = min(surfaceData.perceptualSmoothness, 0.76);
     // From the camp it is one with the mountain: as bright, and with the shape of its great pieces, not a smooth dark sign cut out of it.
     float moonlit = lerp(1, lerp(0.3, 1, SkyShare()), far); // by night as Ground.hlsl does with the mountain, or the wall stood pale in the dark

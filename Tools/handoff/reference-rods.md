@@ -95,3 +95,8 @@ Float cast from the side, P7Fx8Bba_U0, 289.8 to 292 s: from the hand at the ches
 - The bend is one long curve over the upper half, the tip turned over toward the fish and the water; the lower half nearly straight. No part of it lies along the line of sight.
 - The left hand stays near the crank, off it for a second at a time while the rod only holds.
 - The free hand on its way to a fish, from the angler's own eye (EJbkemb_vYg at 135.3 and 143.8 s, xbeaWxipvXg at 78.6 to 79.1 and 216.3 s): half curled like a C, fingers together, thumb apart, its back or the thumb's edge to the eye, never the palm; it opens only at the fish.
+
+## A near fish: the rod laid over to the side (tried 2026-12-30, dropped)
+- Tried (3523f00b, reverted): with the fish from 6 to 3 m the float and spinning rods laid 32 degrees about the line of sight, hand 7 cm out and 3 cm down, over in 1 s. Laid away from the fish the rod stood upright and straight (rods-nearlay 01); laid towards it, across the view as in TSUUmWgg2oA 59 to 63 s, it read as straighter still (seen 140 to 146 against 137 to 140 deg), with only 2 to 3 N on the line within 3 m.
+- The reel hand went down to the lower edge of the view, and a 1 kg float fight took 18.0 s against 17.5 (+2.9 %, mean pull 6.05 against 6.26 N); 3 kg the same.
+- Dropped: what makes the near arch read weakly is the low pull within 3 m, not the plane of the rod. Probe and code are in 3523f00b for whoever wants to look.

@@ -2013,7 +2013,10 @@ public static partial class WalkCheck
         Close();
     }
     /// A clear noon at the brook (Noon): the way there at a walk, how soon the fish is found from the stand, a cast as told, and what each way of frightening it is answered with. Tools/unity.sh WalkCheck.Midday "WALKED"
-    public static void Midday()
+    public static void Midday() => Noonday(false);
+    /// The same with each way of frightening it, a day later. Tools/unity.sh WalkCheck.MiddayFrights "WALKED"
+    public static void MiddayFrights() => Noonday(true);
+    static void Noonday(bool frights)
     {
         Evening(12, 2);
         (W, H) = (1920, 1080);
@@ -2037,13 +2040,26 @@ public static partial class WalkCheck
         Debug.Log($"WALK pool {node.s:0} m below the fall, {node.deep:0.00} deep, {node.speed:0.00} m/s; {Flat2(stand - camper.fire.transform.position):0} m from the fire; fish {Flat2(lie - stand):0.0} m from the stand, ring {Flat2(lands - stand):0.0}; sunlit {lit:0.00}; sun {life.Sunward}");
         Holding.Group Its() => holding.groups.Find(g => g.noon);
         string Fish() => Its() is { } g && g.fish.Count > 0 ? $"{g.who.name} {g.fish[0].kg:0.00} kg, {g.fish[0].body.Length * 100:0} cm, {g.fish[0].doing}, alarm {g.fish[0].alarm:0.00}, seen {g.fish[0].sight.seen:0.00}, lit {g.fish[0].lit:0.00}, eyed {g.fish[0].eyed:0.0} s, {Vector3.Distance(g.fish[0].at, cam.transform.position):0.0} m off, on the screen {cam.WorldToViewportPoint(g.fish[0].at)}" : "none";
+        // How long the ring is reckoned (Guide.Reckon), frame by frame, from as far off as that begins; and whether one can stand where it says.
+        player.transform.position = stand + Vector3.ProjectOnPlane(stand - lie, Vector3.up).normalized * 28;
+        var reckon = typeof(Guide).GetMethod("Reckon", BindingFlags.NonPublic | BindingFlags.Instance);
+        var took = new System.Collections.Generic.List<double>(); var watch = new System.Diagnostics.Stopwatch();
+        while (Of2(guide, "Leads") == null && took.Count < 2000) { watch.Restart(); reckon.Invoke(guide, null); took.Add(watch.Elapsed.TotalMilliseconds); }
+        Debug.Log($"WALK reckoned in {took.Count} frames, {took.Count / 60f:0.00} s at 60; first {took[0]:0.00} ms, the longest after it {took.Skip(1).DefaultIfEmpty().Max():0.00}, mean {took.Average():0.00}, all {took.Sum():0.0}; Noon.Lie {lie:F2}, runs {-Noon.Face:F3}");
+        if (Of2(guide, "Leads") is not ValueTuple<Vector3, Vector3> post) { Debug.Log("WALK WRONG: no ring"); Close(); return; }
+        float High(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
+        float slope = Enumerable.Range(0, 8).Max(i => Mathf.Abs(High(post.Item1 + Quaternion.Euler(0, i * 45, 0) * Vector3.forward * 0.5f) - High(post.Item1))), over = Brook.Level(post.Item1) - High(post.Item1);
+        Debug.Log($"WALK stand {Flat2(post.Item1 - stand):0.00} m behind the old one, {post.Item1:F2}: slope {slope:0.00} in half a metre, water over it {over:0.00}, over the pool {High(post.Item1) - lie.y:0.00}, something in the way {string.Join(", ", Physics.OverlapCapsule(post.Item1 + Vector3.up * 0.6f, post.Item1 + Vector3.up * 1.7f, 0.35f).Select(c => c.name))}; fish {Flat2(lie - post.Item1):0.0} m off, ring {Flat2(post.Item2 - post.Item1):0.0}");
+        (stand, lands) = post;
         var camp = Vector3.ProjectOnPlane(camper.fire.transform.position - stand, Vector3.up).normalized;
         var away = Vector3.ProjectOnPlane(stand - lands, Vector3.up).normalized;
         Stand(stand + (camp + away).normalized * 32, stand); Play(1); Debug.Log($"WALK from 32 m: {Fish()}");
         Walk(stand, 0.3f); Says("walked to the stand"); Debug.Log($"WALK there: {Fish()}");
         Look(lands + away * 1.5f); float came = clock;
         Until(() => Noon.Spotted, 12); Debug.Log($"WALK made out after {clock - came:0.0} s: {Fish()}");
-        Shot("d1-stands"); Settings.Now.guide = 0;
+        Stand(stand + away * 4, lands); Play(0.5f); Shot("d0-stand"); Stand(stand, lands); Look(lands + away * 1.5f); Play(1);
+        for (int i = 0; i < 10; i++) { Play(0.3f); Shot($"d1-marks{i}"); }
+        Settings.Now.guide = 0;
         for (int i = 0; i < 10; i++) { Play(0.3f); Shot($"d2-bare{i}"); Debug.Log($"WALK bare{i}: {Fish()}"); }
         Settings.Now.guide = 2; Play(8); Says("watched");
         void Throw(Vector3 to)
@@ -2060,9 +2076,11 @@ public static partial class WalkCheck
             if (its == null || its.fish.Count == 0) { Debug.Log("WALK WRONG: no fish to throw to"); break; }
             var ring = Ring(); (its.fish[0].alarm, its.fish[0].turned) = (0, 0);
             Throw(guide.Mark("던질 곳") ?? ring);
-            var fell = angler.Loop.Fly; float nearest = 99, dragged = 0; bool passed = false, taken = false;
+            var fell = angler.Loop.Fly; float nearest = 99, dragged = 0, line = 99; var fear = its.fish[0].fright.Worst; bool passed = false, taken = false;
             Until(() =>
             {
+                for (int k = 0; angler.LineAt(k, out var q); k++) line = Mathf.Min(line, Flat2(q - lie));
+                if (its.fish.Count > 0 && its.fish[0].fright.Worst is not Fear.None and var why) fear = why;
                 if (angler.Pursuit != null) return taken = passed = true;
                 if (angler.Worked is not { } at) return false;
                 nearest = Mathf.Min(nearest, Flat2(at - lie)); dragged = Mathf.Max(dragged, angler.Dragging);
@@ -2070,7 +2088,7 @@ public static partial class WalkCheck
                 return false;
             }, 9);
             if (passed) through++;
-            Debug.Log($"WALK cast {i}: ring {Flat2(ring - lie):0.0} m from the fish and {Flat2(ring - stand):0.0} from the stand, fell {Flat2(fell - ring):0.0} m from the ring; came within {nearest:0.0} m, passed {passed}, fish came {taken}, drag {dragged:0.00}; {Fish()}");
+            Debug.Log($"WALK cast {i}: ring {Flat2(ring - lie):0.0} m from the fish and {Flat2(ring - stand):0.0} from the stand, fell {Flat2(fell - ring):0.0} m from the ring; came within {nearest:0.0} m, passed {passed}, fish came {taken}, drag {dragged:0.00}; fell {Vector3.Dot(fell - lie, Noon.Face):0.0} above it and {Vector3.Cross(Noon.Face, fell - lie).y:0.0} aside, line within {line:0.00}, frightened most by {fear}, fled {Noon.Fled}; {Fish()}");
             if (i == 0) Shot("d3-cast");
             if (taken) { Until(() => angler.Pursuit == null, 12); Play(1); }
         }
@@ -2079,6 +2097,7 @@ public static partial class WalkCheck
         angler.TakeUp(Tackle.Fly, true); Play(2);
         Debug.Log($"WALK landed: {string.Join(", ", Angler.Catches.Select(c => $"{c.kind} {c.kg:0.000}"))}; told: {Noon.Told(n, Angler.Catches)}");
         NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(player.GetComponent<Notebook>(), new object[] { root, 0 }), folder + "/d5-page.jpg");
+        if (!frights) { Close(); return; }
         // Frightened: another day's fish, each way once.
         do n++; while (!Noon.Fine(n));
         Stand(stand + away * 45, stand); At(7); At(12); Stand(stand + away * 14, stand); Play(1); Debug.Log($"WALK another day at once: {Fish()}"); Until(() => Its() is { } c && c.fish.Count > 0 && c.fish[0].doing == Holding.Doing.Idle, 40); Debug.Log($"WALK another day: {Fish()}"); Says("another day");

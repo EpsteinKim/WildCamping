@@ -1573,10 +1573,12 @@ public partial class Angler : MonoBehaviour
             p += toMouth * Mathf.Clamp01(1 - Vector3.Distance(p, from) / 1.5f);
             // Laid in its rest the line is wound tight, the tip bowed a little: one shallow curve from the tip to the float, not the sim's slack
             // chain with corners (walk/484 h8-laid). Only how it is drawn; the bites and their signs are the sim's.
-            if (layBlend > 0 && Sim.Fish is FishState.None or FishState.Approaching or FishState.Nibbling && n > 1)
+            // And while a fish has it and draws the bell hard (Taking): tight and straight from the tip ring to the water, not sprung up over the
+            // tip in a corner and on in waves (walk/480 s8-rings).
+            if (layBlend > 0 && Sim.Fish is FishState.None or FishState.Approaching or FishState.Nibbling or FishState.Taking && n > 1)
             {
                 float u = i / (float)(n - 1), span = Vector3.Distance(Sim.Line[0], Sim.Line[n - 1]);
-                var taut = Vector3.Lerp(Sim.Line[0], Sim.Line[n - 1], u) + Vector3.down * (0.015f * span * 4 * u * (1 - u));
+                var taut = Vector3.Lerp(Sim.Line[0], Sim.Line[n - 1], u) + Vector3.down * ((Sim.Fish == FishState.Taking ? 0.002f : 0.015f) * span * 4 * u * (1 - u));
                 p = Vector3.Lerp(p, taut, Mathf.SmoothStep(0, 1, layBlend));
             }
             // Swung in on it, the line holds the fish's weight and runs straight from the tip to the mouth: the sim's, to where the fish was in

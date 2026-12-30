@@ -1,9 +1,9 @@
 #include "Assets/Shaders/Rain.hlsl"
 #include "Assets/Shaders/Among.hlsl"
 #include "Assets/Shaders/Fire.hlsl"
+#include "Assets/Shaders/Lamp.hlsl"
 float4 _SunLight, _SunWay; // set by Campfire.cs
 float4 _HungPot, _Hearth, _HearthTint; // a pot hung over the fire: xyz 6 cm over its bottom, w 0 for none (Pot); the fire's light: xyz where, w candela (Campfire)
-float4 _Lantern, _LanternFlame; // set by Lantern.cs: where its beam is, and its candela, 0 while it is out; its flame, w 1, less while it burns low
 
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
 {
@@ -43,6 +43,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.perceptualSmoothness *= input.color.r;
     surfaceData.metallic = saturate(1 - 2 * input.color.r); // no metal: this alone takes away the 4 % that anything else mirrors, by which a black hook a hand above the flames shone white
 #endif
+    if (abs(_Thickness - 0.55) < 0.01) surfaceData.baseColor = ByTheLamp(surfaceData.baseColor, GetAbsolutePositionWS(posInput.positionWS)); // the forked sticks others left on the shore (PlacesBuilder)
     // The pale stone on top of a cairn is for the night. By day it is grey quartz, and greyer where the sun is away: white, it shone like a bulb in every shade.
     float night = smoothstep(0.45, 0.28, SkyShare());
     if (abs(_Thickness) < 0.02) surfaceData.baseColor *= lerp(1, lerp(0.36, 0.6, _LightNet), smoothstep(0.2, 0.5, surfaceData.baseColor.g) * (1 - night));

@@ -396,3 +396,10 @@ Look: Eyes 738.5 (closed evening, still dry; rain in the evening is 930.5, day 3
 - Midges had no light of the moon at all: only the sky's, less than the mist behind them. Now 0.35 of it with a flashing wing here and there; by night the least speck is 0.65 of the old radius and soft-edged. Same number, less overdraw.
 - Seen: night, 17:30 and beside the lantern (Logs/ev/night-shore.jpg). There the moon had turned the gold midges blue-white; it gives way to a flame since, by reckoning, NOT rendered nor compiled by Unity.
 - Not seen: moonless and clouded nights, dusk between 6 and 12 degrees, mayflies, the brook's stones and the wall of the fall by night. The soft patch on the largest cobble is broad and a little chalky seen close: 0.65 would be smaller and brighter.
+
+## Forks beside the lantern (2026-12-30)
+- Two different forks burnt white. The one in night-shore.jpg is a "Forked stick" others left (PlacesBuilder, `hazel`, shader Wet); the one in notebook's h8-laid is the player's own (Rests.Plant, camp_rodfork, `camp_split`, shader Heat).
+- Cause: the lantern's beam stands 0.6 m over the flame and goes out level at its full 62 candela, to light the ground far off. What stands at that height half a metre away gets far more than the ground (measured at the player's fork: 27 lux, ground under it 11.5; the stick's top reaches higher). Neither exposure nor, for the hazel, the colour.
+- Mended in Lamp.hlsl `ByTheLamp`: what would be drawn above 0.15 is held under 0.3, hue kept. Used by split wood (Heat, _CHARRED) and by hazel (`_Thickness` 0.55, needs the world built anew). Not for 7 and 9 candela (boat, under a roof).
+- Seen only in an earlier form (no threshold, split wood only): Logs/ev/fork-lamp.jpg, the left fork. The committed form, and hazel altogether, have been neither compiled by Unity nor rendered.
+- Midges by the lantern are gold (Logs/walk/07/lamp-1000000.jpg). Moonless clear and overcast at 21:36: no swarm in the picture, unknown whether none flew or none could be seen (Logs/ev/night-moonless.jpg).

@@ -58,17 +58,28 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         if (drinks)
         {
             // Old grey wood and rope soak it up: dark all over, upright boards too, matt but for a sheen aslant, and the wood shows its red again. (The dark end of the picture makes half of these two thirds.) By Soak and Film the boards hardly darkened, under a grey veil of mirrored sky.
-            surfaceData.baseColor *= lerp(1, _Thickness > 5.5 ? 0.73 : float3(0.75, 0.655, 0.57), wet);
+            surfaceData.baseColor *= lerp(1, _Thickness > 5.5 ? 0.73 : boards ? float3(0.42, 0.35, 0.29) : float3(0.62, 0.53, 0.45), wet);
             surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, min(surfaceData.perceptualSmoothness, 0.45), wet);
             surfaceData.specularOcclusion *= lerp(1, lerp(0.1, 0.5, aslant), wet);
+            UNITY_BRANCH if (_Thickness < 5.5)
+            {
+                // On what lies level the rain stands: a film in patches that fills the grain and mirrors the sky. Without it the soaked thwarts, matt all over, looked dry. All over it was a grey veil; stronger and with an edge it was white paint.
+                float3 level = normalize(input.tangentToWorld[2]), own = TransformWorldToObject(posInput.positionWS);
+                float film = wet * smoothstep(0.75, 0.97, level.y) * 0.7 * smoothstep(0.30, 0.80, Grain(own * float3(2.6, 2.6, 1.3)) * 0.7 + Grain(own * 9) * 0.3);
+                surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, level, film * 0.85));
+                surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.8, film);
+                surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR;
+                surfaceData.specularColor = Sheen(0.5 * film * ByDay(), surfaceData.normalWS, -posInput.positionWS, 0, _SunWay.xz);
+                surfaceData.specularOcclusion = lerp(surfaceData.specularOcclusion, 0.45, film);
+            }
         }
         else Soak(wet, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
         // Rain gathers in the bottom of the boat, level however it rolls: at the most a finger's breadth over the floor boards, which lie 6.5 cm under its waterline.
         UNITY_BRANCH if (boards && _Rain.y > 0)
         {
-            float deep = lerp(-0.12, -0.055, _Rain.y) - (posInput.positionWS.y - GetObjectToWorldMatrix()._m13), pool = saturate(deep / 0.004) * step(0, surfaceData.normalWS.y);
+            float deep = lerp(-0.12, -0.05, _Rain.y) - (posInput.positionWS.y - GetObjectToWorldMatrix()._m13), pool = saturate(deep / 0.004) * step(0, surfaceData.normalWS.y);
             surfaceData.baseColor *= lerp(1, float3(0.5, 0.45, 0.38), pool); // brown with the dirt of the boards
-            surfaceData.specularOcclusion = lerp(surfaceData.specularOcclusion, lerp(0.25, 1, aslant), pool); // the boat's own sides stand round it: with the whole sky in it, it was milk, and cut off in teeth where it mirrors the thwart
+            surfaceData.specularOcclusion = lerp(surfaceData.specularOcclusion, lerp(0.5, 1, aslant), pool); // the boat's own sides stand round it: with the whole sky in it, it was milk, and cut off in teeth where it mirrors the thwart
             float2 rings = 0;
             UNITY_BRANCH if (pool > 0 && _Rain.x > 0.01)
             {
@@ -78,6 +89,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
             }
             surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, float3(0, 1, 0) + TransformObjectToWorldDir(float3(rings.x, 0, rings.y), false), pool * 0.96));
             surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.94, pool);
+            surfaceData.specularColor = lerp(surfaceData.specularColor, Sheen(0.6 * ByDay(), surfaceData.normalWS, -posInput.positionWS, 0, _SunWay.xz), pool);
         }
         if (!drinks) surfaceData.specularOcclusion *= Film(wet, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     }

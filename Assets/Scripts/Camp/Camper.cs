@@ -178,6 +178,7 @@ public class Camper : MonoBehaviour
         if (!TryGetComponent(out stool)) stool = gameObject.AddComponent<Stool>(); // in no world built before 2026-12-30
         if (!TryGetComponent(out trap)) trap = gameObject.AddComponent<Trap>(); // as the stool: no world needs building for it
         if (!GetComponent<Workbench>()) gameObject.AddComponent<Workbench>(); // nor this
+        Drying.Smoker(this); // as the trap
         anchor = GetComponent<Anchoring>();
         chores = GetComponents<Chore>();
         foreach (var c in chores) c.Begin(this);
@@ -803,6 +804,18 @@ public class Camper : MonoBehaviour
         bag.Enqueue((Cooking.Kg, roasting));
         foreach (var f in rest) bag.Enqueue(f);
         Lower();
+    }
+
+    /// A thin thread off something small and hot beside the fire (Melting), `much` 0 to 1; not while something roasts on the stick.
+    public void Wisp(Vector3 at, float much)
+    {
+        if (Cooking != null) return;
+        if (!wisps) { FishBend.Wisps(steam); wisps = true; }
+        FishBend.Along(steam, at, Quaternion.identity, 0.03f);
+        var rate = steam.emission;
+        rate.rateOverTime = 6 * much;
+        var look = steam.main;
+        look.startColor = new Color(0.85f, 0.85f, 0.85f, much * (Day.IsNight ? 0.3f : 0.16f));
     }
 
     void Lower()

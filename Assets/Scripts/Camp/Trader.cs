@@ -127,7 +127,8 @@ public class Trader : Chore
         var wanted = camper.Bag.Where(f => Trade.More(Barter.Fish, f.kg, f.kind) > 0).Take(1).ToList();
         foreach (var f in wanted) Add(Barter.Fish, Fish(f), 1, () => camper.TakeFish(f), f.kg, f.kind);
         if (camper.FishInBag > 0 && !wanted.Contains(camper.NextFish)) Add(Barter.Fish, Fish(camper.NextFish), camper.FishInBag, () => camper.TakeFish(), camper.NextFish.kg, camper.NextFish.kind);
-        Add(Barter.Dried, Trade.Name(Barter.Dried), pouch.Count(Food.Dried), () => { pouch.Spend(Food.Dried); if (TryGetComponent<Drying>(out var rack)) rack.Eat(); }); // its kind goes with it
+        Add(Barter.Dried, Trade.Name(Barter.Dried), pouch.Count(Food.Dried), () => { pouch.Spend(Food.Dried); if (Drying.Of(gameObject, false) is { } rack) rack.Eat(); }); // its kind goes with it; the pole, not the smoker
+        Add(Barter.Smoked, Trade.Name(Barter.Smoked), pouch.Count(Food.Smoked), () => { pouch.Spend(Food.Smoked); if (Drying.Of(gameObject, true) is { } smoker) smoker.Eat(); });
         int lure = Enumerable.Range(0, Carving.All.Count).Where(i => Carving.There(i) && i != angler.Carved).DefaultIfEmpty(-1).Last();
         Add(Barter.Lure, Trade.Name(Barter.Lure), Enumerable.Range(0, Carving.All.Count).Count(i => Carving.There(i) && i != angler.Carved), () => Carving.Sell(lure));
         // Not the one on the line: those behind it move up by one.

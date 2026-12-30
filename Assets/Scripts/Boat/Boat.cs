@@ -21,7 +21,7 @@ public class Boat : MonoBehaviour
 
     [Serializable] public struct Berth
     {
-        public Vector3 at; public float yaw; public bool crewed;
+        public Vector3 at; public float yaw; public bool crewed, rod;
         public readonly bool Sound => float.IsFinite(at.x + at.y + at.z + yaw) && Mathf.Max(Mathf.Abs(at.x), Mathf.Abs(at.z)) < Landscape.Size / 2;
     }
 
@@ -34,6 +34,8 @@ public class Boat : MonoBehaviour
     [NonSerialized] public float Stowed = 1;
     /// Somebody sits in it.
     [NonSerialized] public bool Crewed;
+    /// The save had the rod in the cradle: laid back there by the one who takes the seat (Rower).
+    [NonSerialized] public bool RodLies;
 
     /// Hands pull it free, whatever it is wedged between.
     [NonSerialized] public bool ThroughStones;
@@ -78,7 +80,7 @@ public class Boat : MonoBehaviour
 
     /// In the boat's own space: where the rod lies in its fork over the starboard bow, its butt down on the boards, and the crotch of the pole over the other bow that the lantern hangs in.
     static readonly Vector3 Lies = new(0.335f, 0.49f, 1.5f), Top = new(-0.52f, 1.12f, 1.72f);
-    Transform cradle, pole;
+    Transform cradle, pole, shade;
     readonly List<(Material own, Color bare)> planks = new();
     bool Long => Gear.Level(Gear.Thing.Oar) > 1;
     float Reach => Long ? 1.08f : 1;
@@ -101,7 +103,8 @@ public class Boat : MonoBehaviour
                     return tar;
                 });
         }
-        foreach (var (own, bare) in planks) own.SetColor("_BaseColor", tarred ? bare * new Color(0.26f, 0.235f, 0.215f) : bare); // pine tar: brown, nearly black in the grain; redder and lighter it was a varnished toy in the sun
+        // resin and oil: brown, nearly black in the grain; redder and lighter it was a varnished toy in the sun; tar over it: nearly black
+        foreach (var (own, bare) in planks) own.SetColor("_BaseColor", !tarred ? bare : bare * (Gear.Level(Gear.Thing.Hull) > 1 ? new Color(0.15f, 0.137f, 0.127f) : new Color(0.26f, 0.235f, 0.215f)));
         for (int i = 0; i < 2; i++)
         {
             oars[i].localScale = new Vector3(1, 1, Reach);
@@ -117,6 +120,43 @@ public class Boat : MonoBehaviour
         for (int i = 0; i < 2; i++) if (oars[i].Find("Leather") is { } worn) worn.gameObject.SetActive(Long);
         Stick(ref cradle, Gear.Thing.Cradle, "Rod cradle", Lies, new Vector3(0.24f, 0.05f, 1.44f), new Vector3(0.39f, 0, 0.92f), new Vector3(1, 0.52f, 1), 0.418f);
         Stick(ref pole, Gear.Thing.Bowlamp, "Lantern pole", Top, new Vector3(-0.2f, -0.03f, 1.22f), new Vector3(-0.84f, 0, -0.54f), new Vector3(1.15f, 1.65f, 1.15f), 0.415f);
+        if (pole && Gear.Shade > 1 && !shade && player.TryGetComponent<Angler>(out var angler))
+        {
+            // A shallow brass dish on the pole behind the flame, its hollow to the bow.
+            var brass = angler.Stained(new Color(0.5f, 0.34f, 0.15f), 0.5f);
+            brass.SetFloat("_Metallic", 1);
+            shade = Angler.Small("Brass shade", Dish(0.065f, 0.026f), brass, pole).transform;
+            // Its middle at the height of the flame, the way the pole hangs the lantern (Hook); a bent wire holds it to the pole, a rolled rim keeps it stiff.
+            var up = transform.up;
+            shade.SetPositionAndRotation(pole.position - up * 0.2f - transform.forward * 0.085f, transform.rotation);
+            var stem = pole.position - pole.up * (0.2f / Vector3.Dot(pole.up, up));
+            Angler.Small("Wire", Tube.Along(new[] { Vector3.zero, new Vector3(0, 0, -0.012f), shade.InverseTransformPoint(stem) }, _ => 0.0022f, 6), brass, shade);
+            var rim = new Vector3[33];
+            for (int i = 0; i < rim.Length; i++) rim[i] = new Vector3(Mathf.Cos(i * Mathf.PI / 16) * 0.065f, Mathf.Sin(i * Mathf.PI / 16) * 0.065f, 0.026f);
+            Angler.Small("Rim", Tube.Along(rim, _ => 0.0018f, 6), brass, shade);
+        }
+        if (shade) shade.gameObject.SetActive(Gear.Shade > 1);
+    }
+
+    /// Hollow towards +z, `wide` its half width and `deep` its hollow; seen from both sides.
+    static Mesh Dish(float wide, float deep)
+    {
+        const int rings = 6, round = 28;
+        var (at, sides) = (new List<Vector3>(), new List<int>());
+        for (int side = 0; side < 2; side++)
+            for (int i = 0; i <= rings; i++)
+                for (int k = 0; k < round; k++)
+                {
+                    float r = i / (float)rings, a = k * 2 * Mathf.PI / round;
+                    at.Add(new Vector3(Mathf.Cos(a) * r * wide, Mathf.Sin(a) * r * wide, deep * r * r - side * 0.0012f));
+                    if (i == rings) continue;
+                    int n = (side * (rings + 1) + i) * round, p = n + k, q = n + (k + 1) % round;
+                    sides.AddRange(side == 0 ? new[] { p, p + round, q, q, p + round, q + round } : new[] { p, q, p + round, q, q + round, p + round });
+                }
+        var mesh = new Mesh { name = "Dish", vertices = at.ToArray(), triangles = sides.ToArray() };
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        return mesh;
     }
 
     /// The forked stick of the rod rests, its foot on the boards and corded to the rail at `rail`. `through`: the way what lies in the crotch points.
@@ -175,16 +215,16 @@ public class Boat : MonoBehaviour
         Gear.Changed += Bind;
         Bind();
         life = FindAnyObjectByType<Wildlife>();
-        Save.Part("boat", () => new Berth { at = Sim.At, yaw = Sim.Yaw, crewed = Crewed } is { Sound: true } here ? here : Home, b =>
+        Save.Part("boat", () => new Berth { at = Sim.At, yaw = Sim.Yaw, crewed = Crewed, rod = Crewed && player.TryGetComponent<Angler>(out var angler) && angler.LiesInBoat } is { Sound: true } here ? here : Home, b =>
         {
             if (!b.Sound) b = Home; // a file anyone can edit
-            Crewed = b.crewed;
+            (Crewed, RodLies) = (b.crewed, b.crewed && b.rod);
             Lay(new Pose(b.at, Quaternion.Euler(0, b.yaw, 0)));
         }, b =>
         {
             if (!b.Sound) return b;
             var (at, yaw) = (Land.At(b.at, out bool same), b.yaw);
-            return same || Sim.Ground(at) < -0.8f ? new Berth { at = at, yaw = yaw, crewed = b.crewed } : Home; // it would lie on dry land
+            return same || Sim.Ground(at) < -0.8f ? new Berth { at = at, yaw = yaw, crewed = b.crewed, rod = b.rod } : Home; // it would lie on dry land
         });
     }
 

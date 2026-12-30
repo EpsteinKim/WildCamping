@@ -17,11 +17,13 @@ public class HandHold
     readonly Vector3 at, index, back;
     readonly float radius, half;
     readonly bool palm, pinch, over;
-    bool across, leaf;
+    bool across, leaf, gathers;
     /// A fist on something small and light: each finger curled for itself, the index finger a little off the rest.
     public bool Easy;
     /// The shoulder stays behind the lower edge of the view, whatever the elbow would like: bent low over water one saw into the sleeve's open end.
     public bool Tucked;
+    /// Degrees an open palm under something has turned over towards the thumb up, to slip out from under it. The forearm turns with it (Arm.Pose).
+    public float Rolled;
     /// Nothing is in the hand: what it takes up next it goes over to from here.
     public bool Empty;
     HandPose pose, grip, mixed;
@@ -43,9 +45,10 @@ public class HandHold
         }
         float k = Mathf.SmoothStep(0, 1, Closed);
         to.Set(held);
-        to.Rotation = on.rotation * held.Rotation;
+        to.Rotation = on.rotation * held.Rotation * Quaternion.Euler(0, 0, side * Rolled);
         // It comes from the heel of the hand and a little above, so that the open fingers pass the thing on both sides.
-        to.Wrist = on.TransformPoint(at) + on.rotation * (held.Wrist - at) + to.Rotation * new Vector3(0, 0.03f, -0.16f) * (1 - Mathf.Clamp01(Closed * 1.6f));
+        to.Wrist = on.TransformPoint(at) + on.rotation * (held.Wrist - at) + to.Rotation * new Vector3(0, 0.03f, -0.16f) * (1 - Mathf.Clamp01(Closed * 1.6f)) + Vector3.down * (0.04f * Mathf.Sin(Rolled * Mathf.Deg2Rad)); // the thumb's edge stays under what it carried
+        if (gathers) { to.Wrist += on.rotation * new Vector3(0, 0.05f, 0.05f) * (1 - Mathf.Clamp01(Closed * 1.6f)); to.Fingers(Grips.Gaping, held, Mathf.Clamp01(k * 2 - 1)); return; } // from above, half open, and closing as it meets them
         // Fingertips part by an inch and no more; opened as a fist is, the index finger alone shot up straight.
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(pinch ? held.Bend[f, j] - (f is 1 or 2 ? 14 - 3 * j : 3) : HandShape.Loose(f, j, 1), held.Bend[f, j], Mathf.Clamp01(k * 2 - 1));
     }
@@ -62,6 +65,10 @@ public class HandHold
 
     /// A flat thing `high` half its height, lying along its own z across the fingers as a small fish does: their tips come up its near side, its upper edge stays free.
     public static HandHold Across(Transform on, Vector3 at, float high) => new(on, at, Vector3.forward, Vector3.up, high) { across = true };
+
+    /// Small slim things picked up off the ground, palm down: fish, twigs, pebbles. `on` lies where the thing under forefinger and middle finger is to be, its z along the fingers; tip it some 40 degrees down over
+    /// level ground, 4 cm above it, for the fingertips. Closed from 0.75 to 1 is the closing.
+    public static HandHold Gather(Transform on) => new(on, Vector3.zero, Vector3.forward, Vector3.up, 0) { gathers = true };
 
     /// The lower corner of a sheet or an open book `half` its width, lying face up in its own space with its top towards -z: it goes between the thumb, which comes up
     /// over the lower edge onto the page, and the fingers behind it.
@@ -90,6 +97,7 @@ public class HandHold
             pose.Wrist += at;
             return pose;
         }
+        if (gathers) { pose.Set(Grips.Gathering, side); return pose; }
         if (leaf)
         {
             // The hand is rolled so that the thumb's side is before the page and the little finger's behind it. `face`: where the page looks, in the hand's axes.
@@ -120,7 +128,7 @@ public class HandHold
         pose.Wrist = at - pose.Rotation * new Vector3(0, -0.026f, 0.07f);
         for (int f = 1; f < 5; f++) (pose.Bend[f, 0], pose.Bend[f, 1], pose.Bend[f, 2]) = (4, 9, 6); // flat, but not a board
         (pose.Bend[0, 0], pose.Bend[0, 1], pose.Bend[0, 2]) = (-6, 6, 4);
-        if (over) (pose.Thumb, pose.Bend[0, 0], pose.Bend[0, 1], pose.Bend[0, 2]) = (new Vector3(0.55f * -side, -0.75f, 0.5f), 12, 34, 26);
+        if (over) (pose.Thumb, pose.Bend[0, 0], pose.Bend[0, 1], pose.Bend[0, 2]) = (new Vector3(0.55f, -0.75f, 0.5f), 12, 34, 26);
         return pose;
     }
 }

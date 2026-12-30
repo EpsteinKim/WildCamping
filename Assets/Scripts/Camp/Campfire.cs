@@ -589,6 +589,9 @@ public class Campfire : MonoBehaviour
         Paint(rakedLooks, 1, Mathf.Clamp01(Sim.HeatAt(new Vector3(0, 0.45f, 0), Vector3.down) / 110), 0.5f, 1);
     }
 
+    /// A few coals more of the same kind, red while it burns.
+    public void Ember(Renderer[] looks) => Paint(looks, 1, Sim.Lit ? 1 : 0, 0.5f, 1);
+
     void Paint(Renderer[] looks, float burnt, float glowing, float seed, float loose = 0)
     {
         var look = new Vector4(burnt, glowing, seed, loose);

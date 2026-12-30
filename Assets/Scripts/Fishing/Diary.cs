@@ -13,7 +13,7 @@ public static class Diary
 
     public static List<Sighting> Seen { get; private set; } = new();
     const int Kept = 400;
-    static readonly string[] Worth = { "omen ", "crucian ", "ground ", "old ", "hatch", "spate", "pressure", "glimpse ", "cast", "lost ", "away ", "idea ", "wish ", "rumour ", "tried ", "supper ", "made ", "sight ", "shy ", "trap " };
+    static readonly string[] Worth = { "omen ", "crucian ", "ground ", "old ", "hatch", "spate", "pressure", "glimpse ", "cast", "lost ", "away ", "idea ", "wish ", "rumour ", "tried ", "supper ", "made ", "sight ", "shy ", "trap ", "smoked " };
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() => Seen = new();
@@ -132,6 +132,7 @@ public static class Diary
         if (Noon.Told(day, all) is { } noon) text.Add(noon);
         if (Made(seen) is { } made) text.Add(made);
         if (Trapped(seen) is { } trapped) text.Add(trapped);
+        if (Off(seen) is { } off) text.Add(off);
         if (Supper(seen) is { } supper) text.Add(supper);
         // What one had set out to do and did; of the rest nothing is said.
         var done = Wishes.Of(day, all).Where(w => w.done && w.wish.back != Noon.Plan && (w.wish.back == null || w.wish.kind == null)).Select(w => w.wish.Words).ToList();
@@ -151,6 +152,15 @@ public static class Diary
         return made.Count == 0 ? null : $"불가에서 {string.Join(", ", made)}{(Closed(made[^1]) ? "을" : "를")} {(things.TrueForAll(t => t is "Rest" or "Seat" or "Crook" or "Cradle" or "Bowlamp" or "Bell") ? "만들었다" : "손보았다")}.";
     }
 
+    /// The fish taken off the smoker ("smoked " and the kind).
+    static string Off(List<Sighting> seen)
+    {
+        var kinds = seen.Where(s => s.what.StartsWith("smoked ")).Select(s => s.what[7..]).ToList();
+        if (kinds.Count == 0) return null;
+        string kind = kinds[^1] == "" ? "작은 물고기" : kinds[^1];
+        return kinds.Count == 1 ? $"훈연대에서 {kind}{(Closed(kind) ? "을" : "를")} 내렸다." : $"훈연대에서 물고기 {(kinds.Count == 2 ? "두 마리를" : kinds.Count == 3 ? "세 마리를" : "여러 마리를")} 내렸다.";
+    }
+
     /// The willow trap lifted out of the brook ("trap " and how many were in it).
     static string Trapped(List<Sighting> seen)
     {
@@ -165,9 +175,10 @@ public static class Diary
     {
         var had = seen.Where(s => s.what.StartsWith("supper ")).ToList();
         if (had.Count == 0) return null;
-        var fish = had.Where(s => s.what.StartsWith("supper dried ")).Select(s => s.what[13..]).Select(k => k == "" ? "생선" : k).ToList();
+        static string Of(string what, string sort, string word) => what.StartsWith(sort) ? word + " " + (what.Length == sort.Length ? "생선" : what[sort.Length..]) : null;
+        var fish = had.Select(s => Of(s.what, "supper dried ", "말린") ?? Of(s.what, "supper smoked ", "훈제")).Where(s => s != null).ToList();
         string drunk = had.Exists(s => s.what == "supper soup") ? "뜨거운 국" : had.Exists(s => s.what == "supper tea") ? "뜨거운 차" : null;
-        string eaten = fish.Count == 0 ? null : $"말린 {string.Join(", ", fish.Take(2))}{(Closed(fish[Math.Min(fish.Count, 2) - 1]) ? "을" : "를")}";
+        string eaten = fish.Count == 0 ? null : $"{string.Join(", ", fish.Take(2))}{(Closed(fish[Math.Min(fish.Count, 2) - 1]) ? "을" : "를")}";
         string sip = drunk == null ? null : drunk + (Closed(drunk) ? "을" : "를");
         string part = PartOf(had[^1].hours) is "밤" or "한밤" ? "밤 물가에서" : "물가에서";
         return $"{part} 방울을 기다리며 " + (eaten == null ? $"{sip} 마셨다." : sip == null ? $"{eaten} 뜯어 먹었다." : $"{eaten} 뜯고 {sip} 마셨다.");

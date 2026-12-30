@@ -203,3 +203,22 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - `WalkCheck.Papers` photographs the held sheet with several glows and whites at noon, in the evening, by the lantern and by the fire (Logs/walk/503). Chosen (Journal.Lit): day glow 0.1, white 0.7, no gloss: paper 189, ink 57 of 255 at noon. Night glow 0.3: by the lantern paper 47, ink 7; by the fire 44 and 7. The lights stand behind the sheet, so its face stays dark: still to mend.
 - Pen strokes 7, letters' outline 1.1, mip bias -0.6 of LastPage.Blank.
 - Trap: drawing, row under Bait, goal "trap" (Goals.Now.trap 1 to lay, 2 in the arms, 3 to lift; until the first "trap n" is in the diary), sentence in Diary.Trapped.
+
+## Resin, leather, the trader's parts (2026-12-30)
+- Food.Resin (two twigs), Food.Leather (skin and oil, after a fish of 1 kg) are Stuffs; Tar to Glass are Foods too (Stuff.Bought), lie in the same box and come from Trade.Take by Stuff.Of(ware). Trade.Unused is gone: a part is offered while a step still to come takes more of it than lies in the box (Gear.Wants).
+- New last steps: Reel 4 (brass, oil), Lantern 3 (wick, glass), Cloth 2 (sheet, thread: 20 things), Hull 2 (tar, nails: Rough 0.5), Bowlamp 2 (brass, nails: Gear.Shade 1.5, a dish on the pole in Boat.Dress). Seconds in Gear.Trips measured by WalkCheck.Parts, which photographs all of it (Logs/walk/504, 505; near 12 GB: split it before adding to it).
+- The bench's sheet writes as large as fits (WorkbenchPage.Draw), keys as caps (Keys, from Controls.Signs).
+- Still to do: oil and resin melted in a small pot at the fire's edge, by the notes on real footage from arms; the paper's front by the fire stays dim.
+
+## 밤 종이 (12-30)
+- 밤에 종이를 드는 동안 Day가 눈의 적응 속도를 0.001로 두어 노출을 멈춘다(`Journal.Reading`). 멈추지 않으면 눈이 종이에 맞춰 끝없이 닫히고 야영지가 까맣다.
+- 편집기는 플레이 중이 아니면 적응 속도를 무시한다. WalkCheck.NightPaper는 앞 사진의 노출값을 읽어 고정해 찍는다. 진짜 판정은 빌드의 `-bench <폴더> -page -hour 22.5`.
+- 508에서: 불가의 땅 39/22가 종이를 들어도 36/20 (노출 고정).
+- 종이 빛은 니트가 아니라 눈이 흰색으로 여기는 밝기의 몫이다. 불을 보느냐 등지느냐에 따라 눈이 네 단 가까이 달라(2.24와 -1.64), 니트로 하면 종이가 타거나 까맣다. 달빛 0.09, 불가 0.275(빨강)는 508의 값에서 셈한 것이고 그 값으로 찍은 그림은 없다.
+- 밤에는 종이의 흰색을 0.05로 낮춘다: 하늘빛만으로 달밤에 216까지 탔다.
+- 훈연대: 재료 잔가지 3, 노끈, 숯. 쪽지 줄 "훈제 생선", 그림 둘, 일기 "smoked "와 "supper smoked ".
+
+## 손질 사다리 (12-30)
+- Assets/Tests/LadderTests.cs: 하루 네 마리, 11푼, 잔가지 4 털 2 깃털 2 조각 3을 줍는 여행자(줍는 양은 어림, 세계에서 센 것이 아님). 첫 엿새에 빈 저녁이 없고, 하나를 처음부터 모으는 데 사흘을 넘지 않는지 단정한다. 반만 줍는 여행자의 표도 찍는다.
+- 고친 값: 털 둘에서 노끈 셋(둘이었음), 가죽 한 번에 둘(하나였음), 방석은 털 둘과 깃털 하나(털 셋이었음). 모자라던 것은 털이다.
+- 뱃머리 놋쇠 갓: 등불 빛 모양(cookie)을 뒤로 0.12만 가게(`Lantern.dished`), 새 조명 없음. 아직 그림으로 보지 않음.

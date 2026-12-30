@@ -100,7 +100,7 @@ public partial class Guide
         foreach (var n in Brook.Down) if ((n.at - Flat(lie)).sqrMagnitude < (pool.at - Flat(lie)).sqrMagnitude) pool = n;
         bool Stands(Vector3 stand, Vector3 lands) { var ring = pool; ring.at = Flat(lands); return Worth(Flat(stand), ring, 1) > 0; }
         bool fly = way == (int)Tackle.Fly;
-        return Lead.From((Lead.Rig)way, timid, sun.stand, Top(lie), Noon.Face, fly ? Near_ : 5, fly ? Far_ : 14, fly ? First : Flat(sun.lands - sun.stand).magnitude, p => Brook.Drift(Top(p)), Open, p => Slope(Flat(p)), Stands).GetEnumerator();
+        return Lead.From((Lead.Rig)way, timid, sun.stand, Top(lie), Noon.Face, fly ? Near_ : 5, fly ? Far_ : 14, fly ? Lead.Cast : Flat(sun.lands - sun.stand).magnitude, p => Brook.Drift(Top(p)), Open, p => Slope(Flat(p)), Stands).GetEnumerator();
     }
 
     /// Where the fish of the noon lies: below the ring, so that what comes down there drifts past its nose, and as far to the side as that allows, for the line lies between the ring and the stand (Wary.Line, Wary.InLane).

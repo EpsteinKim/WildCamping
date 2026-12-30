@@ -2078,10 +2078,12 @@ public static partial class WalkCheck
             if (its == null || its.fish.Count == 0) { Debug.Log("WALK WRONG: no fish to throw to"); break; }
             var ring = Ring(); (its.fish[0].alarm, its.fish[0].turned) = (0, 0);
             Throw(guide.Mark("던질 곳") ?? ring);
-            var fell = angler.Loop.Fly; float nearest = 99, dragged = 0, line = 99; var fear = its.fish[0].fright.Worst; bool passed = false, taken = false;
+            var fell = angler.Loop.Fly; float nearest = 99, dragged = 0, line = 99, first = 99; int strip = 0; var fear = its.fish[0].fright.Worst; bool passed = false, taken = false;
             Until(() =>
             {
                 for (int k = 0; angler.LineAt(k, out var q); k++) line = Mathf.Min(line, Flat2(q - lie));
+                if (first == 99) first = line; // as it comes down, and not only afterwards
+                if (i == 0 && strip++ % 30 == 0 && strip < 300) Shot($"d3-cast{strip / 30}");
                 if (its.fish.Count > 0 && its.fish[0].fright.Worst is not Fear.None and var why) fear = why;
                 if (angler.Pursuit != null) return taken = passed = true;
                 if (angler.Worked is not { } at) return false;
@@ -2090,8 +2092,7 @@ public static partial class WalkCheck
                 return false;
             }, 9);
             if (passed) through++;
-            Debug.Log($"WALK cast {i}: ring {Flat2(ring - lie):0.0} m from the fish and {Flat2(ring - stand):0.0} from the stand, fell {Flat2(fell - ring):0.0} m from the ring; came within {nearest:0.0} m, passed {passed}, fish came {taken}, drag {dragged:0.00}; fell {Vector3.Dot(fell - lie, Noon.Face):0.0} above it and {Vector3.Cross(Noon.Face, fell - lie).y:0.0} aside, line within {line:0.00}, frightened most by {fear}, fled {Noon.Fled}; {Fish()}");
-            if (i == 0) Shot("d3-cast");
+            Debug.Log($"WALK cast {i}: ring {Flat2(ring - lie):0.0} m from the fish and {Flat2(ring - stand):0.0} from the stand, fell {Flat2(fell - ring):0.0} m from the ring; came within {nearest:0.0} m, passed {passed}, fish came {taken}, drag {dragged:0.00}; fell {Vector3.Dot(fell - lie, Noon.Face):0.0} above it and {Vector3.Cross(Noon.Face, fell - lie).y:0.0} aside, line within {first:0.00} as it came down and {line:0.00} at the least, frightened most by {fear}, fled {Noon.Fled}; {Fish()}");
             if (taken) { Until(() => angler.Pursuit == null, 12); Play(1); }
         }
         Debug.Log($"WALK {through} of 6 through the window");

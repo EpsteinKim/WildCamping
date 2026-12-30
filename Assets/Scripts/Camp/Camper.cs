@@ -386,7 +386,7 @@ public class Camper : MonoBehaviour
         foreach (var c in log.GetComponentsInChildren<Collider>()) c.enabled = false;
         from.gameObject.SetActive(false);
         log.SetParent(eye, true);
-        Bounce.On(log); // until the fire takes it (Campfire.Show)
+        Bounce.On(log); // until the fire takes it (Campfire.Tick)
         // Taken from above by the right hand, near its end; the left one comes under the other. However a wedge lies on the pile, the hands go by its own top and right end.
         float end = Mathf.Sign(Vector3.Dot(log.forward, eye.right + 0.5f * eye.forward)); // lying away from the player it is taken from the right too
         var lies = Quaternion.LookRotation(Vector3.forward * end, log.InverseTransformDirection(Vector3.up));

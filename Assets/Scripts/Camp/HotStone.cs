@@ -262,7 +262,7 @@ public class HotStone : Chore
     {
         if (!kneeling) return;
         if (camper.Seated) { (kneeling, kneel) = (false, 0); return; }
-        bool stay = act != Act.None || !leave && kneelTo && (camper.HandsFree || GetComponent<Pouch>().Busy);
+        bool stay = act != Act.None || !leave && kneelTo && !camper.kettle.Stirs && (camper.HandsFree || GetComponent<Pouch>().Busy);
         kneelTo = stay;
         kneel = Mathf.MoveTowards(kneel, stay ? 1 : 0, dt / 0.75f);
         var to = slab.position;
@@ -275,7 +275,9 @@ public class HotStone : Chore
         var down = to - front * Mathf.Min(way.magnitude, Mathf.Lerp(0.5f, 0.42f, near)) + Vector3.up * Mathf.Lerp(0.58f, 0.48f, near);
         // Upright first when rising, and not further than one can lean.
         var there = Vector3.ClampMagnitude(transform.InverseTransformPoint(down) - Vector3.up * Camper.Standing, 1.5f);
-        eye.localPosition = Vector3.up * Camper.Standing + there * Mathf.SmoothStep(0, 1, kneel);
+        var stands = Vector3.up * Camper.Standing;
+        eye.localPosition = Vector3.Lerp(camper.kettle.Stirs ? eye.localPosition : stands, stands + there, Mathf.SmoothStep(0, 1, kneel)); // from down here the hand did not reach the spoon in the hanging pot: one rises into Kettle's lean
+        if (camper.kettle.Stirs) walker.Toward(camper.kettle.pot.transform.position + Vector3.up * 0.1f - eye.position, 1 - Mathf.Exp(-12 * dt)); // and looks at the pot all the while, or it sinks from view and the stirring ends
         if (kneel > 0) return;
         kneeling = walker.Seated = false;
     }
@@ -667,6 +669,7 @@ public class HotStone : Chore
         s.rest = Quaternion.Euler(0, 40 * piece.slot, 0);
         (s.round, s.far) = (0.026f, 0.02f);
         s.bodies = new[] { Instantiate(camper.kettle.pot.bits[(int)piece.food]).transform };
+        Bounce.By(s.bodies[0]);
         s.bodies[0].localScale = Vector3.one * s.size;
         s.places = new[] { place + Vector3.up * 0.004f };
         return s;
@@ -711,11 +714,13 @@ public class HotStone : Chore
         {
             var r = new GameObject(name).AddComponent<SkinnedMeshRenderer>();
             (r.sharedMesh, r.sharedMaterial, r.localBounds) = (mesh, skin, new Bounds(mesh.bounds.center, mesh.bounds.size * 1.4f));
+            Bounce.By(r);
             return r.transform;
         }
         var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
         go.GetComponent<MeshFilter>().sharedMesh = mesh;
         go.GetComponent<MeshRenderer>().sharedMaterial = skin;
+        Bounce.By(go.transform);
         return go.transform;
     }
 
@@ -747,7 +752,7 @@ public class HotStone : Chore
             foreach (var r in body.GetComponentsInChildren<Renderer>())
                 for (int m = 0; m < r.sharedMaterials.Length; m++)
                 {
-                    block.Clear();
+                    r.GetPropertyBlock(block); // the light Bounce gave the whole: a material's own block hides it
                     block.SetColor(Colour, r.sharedMaterials[m].GetColor(Colour) * tint);
                     r.SetPropertyBlock(block, m);
                 }

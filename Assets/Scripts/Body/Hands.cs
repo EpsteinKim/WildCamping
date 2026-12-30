@@ -697,7 +697,8 @@ public class Hands : MonoBehaviour
                 for (int f = 1; f < 5; f++) photo.Splay[f] += 0.5f * apart[f] * angler.Load; // the weight spreads them
             }
             // Still turning into the grip it is not yet where the hold takes it to be.
-            LayOn(bellyHold, photo, side, held, angler.Near ? 1 : Mathf.InverseLerp(15, 3, Quaternion.Angle(angler.FishGrip, fish.rotation)), flat: true);
+            // Nor on one for both arms that still hangs from the line: laid on it then, if it happened to hang turned into the grip, the thumb stood up along its belly and the elbow came 10 cm in, the sleeve before the view (run 616).
+            LayOn(bellyHold, photo, side, held, angler.Near ? 1 : Mathf.InverseLerp(15, 3, Quaternion.Angle(angler.FishGrip, fish.rotation)) * (angler.InArms && !angler.TailFirst ? on : 1), flat: true);
             Mix(to, photo, inAir);
             if (angler.Near)
             {

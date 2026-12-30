@@ -131,20 +131,6 @@ public class Campfire : MonoBehaviour
         return Mathf.Pow(0.05f, open);
     }
 
-    /// Of its light so much goes out level by night, and all of it only to the ground from two metres off. With all of it a grey card as dark as bark, 1.25 m off at the light's height, was drawn as pale wood, and the wall of logs, the boulder and the seat burnt with it.
-    /// The ground keeps its light: with less of that too the eye opened (Day) and burnt the ring and the ash instead.
-    const float Most = 0.3f;
-    Vector4 goes = new(0.19f, 0.45f, 1, Most); // the slopes (sines) down and up from which its share falls, times as much straight down, the most that goes out level
-    static readonly int ShareId = Shader.PropertyToID("_HearthShare");
-
-    /// Lux at `at` as hands, props and pages were fitted to it: all of it every way, but for what the cut takes. Smoke, steam and what the flames lick take the flames themselves (_Hearth), and so does the eye that looks into them (Day).
-    public float Lux(Vector3 at)
-    {
-        if (!glow.enabled) return 0;
-        var to = at - glow.transform.position;
-        return glow.intensity / Mathf.Max(0.1f, to.sqrMagnitude) * FireLight.Left(to.normalized.y, goes);
-    }
-
     /// Candela the fire gives just now, flicker and all.
     public float Lit { get; private set; }
 
@@ -439,15 +425,12 @@ public class Campfire : MonoBehaviour
         glow.enabled = candela > 2;
         glow.intensity = candela * Dazzle(dt);
         bool grilling = clock < grillUntil;
-        // Little of it goes down by night (FireLight.Share), or logs, ash and ring burn white. Under the evening's sky, for which the eye is set some thirteen times darker, that tenth was lost and they lay blue grey beside high flames:
+        // Little of it goes down by night (Lantern.Share), or logs, ash and ring burn white. Under the evening's sky, for which the eye is set some thirteen times darker, that tenth was lost and they lay blue grey beside high flames:
         // there forty times as much goes down, and out level the same. While something roasts too, or the hearth goes blue grey as one begins to cook; the raw fish over it keeps its spots and one small wet gleam.
         float evening = Mathf.InverseLerp(8, 3.5f, Day.Raise);
         spill = Application.isPlaying ? Mathf.MoveTowards(spill, evening, dt / 2) : evening;
         int step = Mathf.RoundToInt(12 * spill);
-        float more = Mathf.Pow(4, step / 12f);
-        goes = new(0.19f * more, 0.45f, more, Mathf.Lerp(Most, 1, step / 12f));
-        Shader.SetGlobalVector(ShareId, goes);
-        glow.cookie = spreads[step] ? spreads[step] : spreads[step] = Lantern.Spread(own: rise => FireLight.Share(rise, goes));
+        glow.cookie = spreads[step] ? spreads[step] : spreads[step] = Lantern.Spread(0.19f * Mathf.Pow(4, step / 12f), 1.6f, 0.45f, down: Mathf.Pow(4, step / 12f));
         // Embers and flame; while grilling by night the coals give the light. Real ones have 1500 to 2000 K, but an eye by the fire takes about half of that for white: at 2200 K all stones were one orange.
         float flaming = Mathf.Lerp(2200, 2900, flames);
         glow.colorTemperature = Mathf.MoveTowards(glow.colorTemperature, Mathf.Lerp(grilling ? 1850 : flaming, flaming, spill), 1500 * dt);

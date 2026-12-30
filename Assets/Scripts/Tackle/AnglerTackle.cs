@@ -1307,14 +1307,12 @@ public partial class Angler
 
     int flown;
 
-    /// Metres to the left of the look at which it comes down, at nine: the mean of 33 casts at four pools (WalkCheck.FlyRing, FlyCount). shortcut: a number, not the cast's own; measure again when the stroke is changed.
-    public const float FlyAside = 0.65f;
     /// Where the fly comes down if the line, now behind, is thrown forward; and where it is flying to, until it lies. Within half a metre from 1 s of the back cast on (WalkCheck.FlyRing); it draws no cast shorter.
     Vector3? FlyLands()
     {
         if (cast is not { Casting: true }) return null;
         var ahead = Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
-        var p = transform.position + ahead * (cast.Reaching + 0.85f) + Vector3.Cross(ahead, Vector3.up) * FlyAside;
+        var p = transform.position + ahead * (cast.Reaching + 0.85f);
         p.y = Mathf.Max(GroundAt(p), Level(p) is var level && level > GroundAt(p) ? level : float.NegativeInfinity);
         return p;
     }
@@ -1387,15 +1385,12 @@ public partial class Angler
         (cast.Body, cast.BodyTop) = (transform.position, eye.position.y + 0.12f);
         Matrix4x4 was = lastEye, now = eye.localToWorldMatrix;
         lastEye = now;
-        // Towards where the eye looks some 13 m out, from the tip: the rod is held to the right, so a line parallel to the look would land a metre right.
+        // From the tip to where the eye looks, as far out as the fly will come down: the rod is held to the right, so a line parallel to the look
+        // would land a metre right. Aimed 13 m out, a cast of 9 came down 0.3 m right of the look. The stroke's plane is turned to it, and the
+        // line goes along that plane (FlyLine.Turn). No turning by the line's length any more: that made up for the leaned back cast throwing
+        // the fly aside, which FlyLine now takes out where it starts, and on a pickup of 10 m it threw the fly 2 m right.
         var look = Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
-        cast.Aim = Vector3.ProjectOnPlane(eye.position + look * 13 - tip, Vector3.up).normalized;
-        // The leaned stroke lays a long line across behind the angler, and the fly comes down to the left of the aim: none at 9 m, some 5
-        // degrees at 13 (Logs/tackle-edit/01-rods-flylandings), always that side. The whole cast is turned by as much the other way, as a caster
-        // learns to aim. shortcut: measured on one bank at noon, by line length only; mend it at its cause (the lean of the back stroke) if casts
-        // from other banks or in a wind come down off the aim.
-        // Measured again with the hands of 10f6eb14: 1 degree right at 8.7 m, 1.1 more left at 13 (13-rods-flylandings).
-        cast.Aim = Quaternion.AngleAxis(Mathf.Lerp(-1, 7.6f, Mathf.InverseLerp(9, 11, cast.Length)), Vector3.up) * cast.Aim;
+        cast.Aim = Vector3.ProjectOnPlane(eye.position + look * (cast.Reaching + 0.85f) - tip, Vector3.up).normalized;
         cast.Sinks = Nymph ? 0.6f : 0;
         // The fish has the fly: the nymph's indicator stops, dips or is drawn off; a dry fly is gone from the top, and the leader twitches after the mouth.
         cast.Mouth = chase?.State == ChaseState.Taken ? chase.At + (Nymph ? Vector3.zero : Vector3.down * 0.06f) : null;

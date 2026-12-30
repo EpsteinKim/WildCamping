@@ -53,7 +53,7 @@ Shader "WildCamping/Swarm"
                 float h = (Dice(n, 1) + Dice(n, 2)) * 0.5; // thickest in the middle, thin at both ends
                 float round = Dice(n, 3) * TWO_PI, out_ = sqrt(-0.35 * log(max(Dice(n, 4), 0.01)));
                 // A few come and go farther out.
-                float wide = _SwarmLook[c].y * (0.55 + 0.45 * sin(PI * (0.1 + 0.8 * h))) * (Dice(n, 5) > 0.8 ? 2.6 : 1.25);
+                float wide = _SwarmLook[c].y * (0.55 + 0.45 * sin(PI * (0.1 + 0.8 * h))) * (Dice(n, 5) > 0.88 ? 2.4 : 1.05);
                 float3 p = float3(cos(round) * out_ * wide, h * tall, sin(round) * out_ * wide);
                 // It keeps to its place loosely.
                 float slow = 0.35 + 0.6 * Dice(n, 6), turn = Dice(n, 7) * TWO_PI;
@@ -86,14 +86,14 @@ Shader "WildCamping/Swarm"
                 float forth = saturate(dot(view, _SunWay.xyz));
                 float glint = 1 + 0.6 * sin(t * (17 + 12 * Dice(n, 11)) + n);
                 float pale = lerp(0.3, 0.6, _SwarmAir.y);
-                float3 light = (EvaluateAmbientProbe(float3(0, 1, 0)) * 0.6 + EvaluateAmbientProbe(float3(0, -1, 0)) * 0.4) * lerp(lerp(0.15, 0.3, _SwarmAir.y), lerp(1.0, 1.2, _SwarmAir.y), _SwarmLand[c]); // as filmed: black before the sky, pale before a dark wood. After sunset they were dark on dark grass, and nobody found the ones the words spoke of
+                float unraised = clamp(2.2 / max(_IndirectDiffuseLightingMultiplier, 0.01), 0.24, 1); // Day.cs raises the sky's light up to sixteenfold by night: with all of it they were bright wire, and grey before a dark sky. As in SkyShare.hlsl
+                float3 light = lerp(unraised, 1, _SwarmLand[c]) * (EvaluateAmbientProbe(float3(0, 1, 0)) * 0.6 + EvaluateAmbientProbe(float3(0, -1, 0)) * 0.4) * lerp(lerp(0.15, 0.3, _SwarmAir.y), lerp(1.0, 1.2, _SwarmAir.y), _SwarmLand[c]); // as filmed: black before the sky, pale before a dark wood. After sunset they were dark on dark grass, and nobody found the ones the words spoke of
                 // _SunLight fades too little near the horizon for a thing so thin: there the sky behind is the brighter, and they stand dark before it.
                 // Bright only close to the sun, where the light comes through the wings: 15 degrees off and more they were clouds of white sparks.
                 float sunlit = _SwarmLook[c].w * saturate(_SunWay.y * 3.5);
                 light += _SunLight.rgb * sunlit * glint * (0.15 * pale + 0.5 * pow(forth, 40));
                 // The sun gone, or behind the wood, a wing here and there still throws the glow of the sky behind it to the eye as it turns: by that one finds them. Less near by, where they looked like snow.
-                // Day.cs raises the sky's light up to sixteenfold by night: with all of it they were bright wire. What undoes that is as in SkyShare.hlsl.
-                light += EvaluateAmbientProbe(float3(view.x, 0.1, view.z)) * clamp(2.2 / max(_IndirectDiffuseLightingMultiplier, 0.01), 0.24, 1) * pow(1 - sunlit, 3) * step(0.6, Dice(n, 12)) * lerp(lerp(4.5, 2.5, _SwarmAir.y), 7, saturate((length(GetCameraRelativePositionWS(p)) - 4) / 12)) * pow(saturate(sin(t * (2.5 + 4 * Dice(n, 13)) + n)), 6);
+                light += EvaluateAmbientProbe(float3(view.x, 0.1, view.z)) * unraised * pow(1 - sunlit, 3) * step(0.6, Dice(n, 12)) * lerp(lerp(4.5, 2.5, _SwarmAir.y), 7, saturate((length(GetCameraRelativePositionWS(p)) - 4) / 12)) * pow(saturate(sin(t * (2.5 + 4 * Dice(n, 13)) + n)), 6);
                 light += (Lamp(p, _SwarmLamp.xyz, _SwarmCandela.x, _SwarmCandela.y) + Lamp(p, _Hearth.xyz, _Hearth.w, 0)) * glint * pale;
                 // Caddis are found by their pale brown wings, near and far alike; the throws of light that show a midge made fireflies of them.
                 if (_SwarmAir.z > 0.5) light = float3(1, 0.88, 0.7) * ((EvaluateAmbientProbe(float3(0, 1, 0)) * 3 * (0.8 + 0.2 * sin(t * 23 + n))) + (Lamp(p, _SwarmLamp.xyz, _SwarmCandela.x, _SwarmCandela.y) + Lamp(p, _Hearth.xyz, _Hearth.w, 0)) * 0.6);
@@ -106,8 +106,8 @@ Shader "WildCamping/Swarm"
                 Mid o;
                 ZERO_INITIALIZE(Mid, o);
                 uint n = id / 6, c = n / EACH, k = n % EACH;
-                // Far off no speck can be drawn as small as it is: fewer of them, or the column would close up into one pale blot.
-                float share = _Swarm[c].w * EACH * lerp(1, 0.4, saturate((length(GetCameraRelativePositionWS(_Swarm[c].xyz)) - 10) / 18)) - k;
+                // Far off no speck can be drawn as small as it is: somewhat fewer of them. With less than half the column fell apart into dots nobody found at 25 m.
+                float share = _Swarm[c].w * EACH * lerp(1, 0.85, saturate((length(GetCameraRelativePositionWS(_Swarm[c].xyz)) - 10) / 18)) - k;
                 if (share <= 0) return o; // nothing of it is drawn
                 float may = _SwarmAir.y, t = _SwarmAir.x * lerp(1, 0.55, may);
                 float3 p = Fly(n, c, t);
@@ -118,7 +118,7 @@ Shader "WildCamping/Swarm"
                 float2 half_ = _ScreenSize.xy * 0.5, a = now.xy / now.w * half_, b = was.xy / was.w * half_, way = a - b;
                 float streak = min(length(way), 5);
                 way = streak > 0.01 ? normalize(way) : float2(0, 1);
-                float moth = _SwarmAir.z, real = lerp(lerp(0.003, 0.008, may), 0.010, moth) * abs(UNITY_MATRIX_P[1][1]) / now.w * half_.y, r = clamp(real, lerp(lerp(0.5, 0.95, _SwarmLand[c]), 1.3, moth), lerp(lerp(2, 2.6, may), 3.4, moth)); // pale before a dark wood a midge 5 m off was a grey pixel nobody found
+                float moth = _SwarmAir.z, real = lerp(lerp(0.003, 0.008, may), 0.010, moth) * abs(UNITY_MATRIX_P[1][1]) / now.w * half_.y, r = clamp(real, lerp(max(0.95, _ScreenSize.y / 1300), 1.3, moth), lerp(lerp(2, 2.6, may), 3.4, moth)); // pale before a dark wood a midge 5 m off was a grey pixel nobody found
                 float2 at = Corners[id % 6] * float2(streak * 0.5 + r + 0.6, r + 0.6);
                 now.xy = ((a + b) * 0.5 + way * at.x + float2(-way.y, way.x) * at.y) / half_ * now.w;
                 o.at = now;

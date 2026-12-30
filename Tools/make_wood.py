@@ -193,7 +193,7 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
     def around(q):
         a = np.array([math.atan2(*(p - at(p[2]))[1::-1]) / math.tau for p in q]); return np.stack([np.where(a - a[0] > .5, a - 1, np.where(a - a[0] < -.5, a + 1, a)) + TWIST * q[:, 2], q[:, 2] / 1.5], 1)
     high_ = min(.85, max(.3, 3.6 * thick(.9))); body = [f for f in faces if max(points[i][2] for i in f) > .92 * high_]  # below, the scan ends in a skirt of ground
-    for m, want, (sides, rows) in zip(lods, (1020, 340, 55, 65) if young else (720, 340, 55, 65), ((28, 9), (14, 5), (8, 2), (6, 1))): fewer(m, points, body, want, around); spread(m, points, faces, at, high_, sides, rows, np.random.default_rng(seed + 60))
+    for m, want, (sides, rows) in zip(lods, (620, 260, 55, 65) if young else (720, 340, 55, 65), ((28, 9), (14, 5), (8, 2), (6, 1))): fewer(m, points, body, want, around); spread(m, points, faces, at, high_, sides, rows, np.random.default_rng(seed + 60))
     if not young: stubs(lods, at, bare - .3 if bare > 2 else 2.6, np.random.default_rng(seed + 40))
     h = bare; turn = U(0, 6); count = 0; boughs = []
     top_ = high - .55 - .10 * young; jump = .14 - .10 * young  # a young one stands in open tiers, one a year, under a bare leader: of even boughs all the way up it was a cut-out cone
@@ -204,7 +204,7 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
             l = broad * ((1 - t) ** .74 * (.62 + .38 * min(1, (t + .06) / .16)) + .05) * U(.72, 1.14)
             if rng.random() < .06 + thin_ * (1 - t): l *= .45  # broken by snow, or shaded out
             if not any(abs(h - z) < .30 and abs((a - w + math.pi) % math.tau - math.pi) < .6 for z, w, _, _ in real): boughs.append((h + U(-jump, jump), a, l, t, None))  # where the model has no branch of its own
-        turn += 2.4; h += (.42 - .16 * t) * (1 + (.45 - .55 * t) * young) * U(.85, 1.15)
+        turn += 2.4; h += (.42 - .16 * t) * (1 + (.20 - .30 * t) * young) * U(.85, 1.15)
     boughs += [(z, w, max(l * 1.15, .35), (z - bare) / (high - bare), curve) for z, w, l, curve in real if not young or z < top_]; boughs = [(z, w, l * (1 + .28 * young * math.cos(w - seed)), t, c) for z, w, l, t, c in boughs]; boughs.sort(key=lambda x: x[0]); print('FIR', model, 'branches', len(boughs), 'of the model', len(real), 'dead', len(dry))
     def ratio(tile): long, wide = s.size(tile); return wide / long
     gone = []
@@ -228,18 +228,21 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
         crown = lambda p, h=h: V(p[0] - at(h)[0], p[1] - at(h)[1], .35 * broad)
         tile = 'bough2' if t < .12 and rng.random() < .5 else ('bough0', 'bough1')[i % 2] if l > .9 else ('spray0', 'spray1')[i % 2]
         fold = U(.30, .55) * (1 - .4 * t); dice = [rng.random() for _ in range(4)]
-        for level, (keep, grow_, rows) in enumerate(((1, 1, 4 if l > 1.2 else 3), (.76, 1.12, 2), (.50 if len(boughs) < 200 else .46, 1.3, 2 if l > .7 else 1), (.42, 1.95 if shaded else 2.4, 1))):  # the shadow's few boughs are so much wider that they stop as much of the sun as the tree does: with 1.45 a quarter too little, and the wood's floor lay in the sun
+        for level, (keep, grow_, rows) in enumerate(((1, 1, 4 if l > 1.2 else 3), (.76, 1.12, 2), (.60 if young else .50 if len(boughs) < 200 else .46, 1.3, 2 if l > .7 else 1), (.42, 1.95 if shaded else 2.4, 1))):  # the shadow's few boughs are so much wider that they stop as much of the sun as the tree does: with 1.45 a quarter too little, and the wood's floor lay in the sun
             m = lods[level]
             under = level == 3 and roof > 1 and h < bare + 1.1
             if (i * .618034 + seed * .1) % 1 >= (1 if under else keep - .04 if level == 3 and roof > 1 else keep): continue
             hung = level < 3 and l > .7 and t < .93
-            m.card(s, tile, (lambda q: foot + (path(q) - foot) * V(roof, roof, 1)) if under else path, side * math.cos(roll) + UP * math.sin(roll), l * ratio(tile) * grow_ * 1.12, rows, fold, crown, flat=level == 2)  # the third level, 20 to 100 m off, bends too: one stiff card a bough was a shelf
+            m.card(s, tile, (lambda q: foot + (path(q) - foot) * V(roof, roof, 1)) if under else path, side * math.cos(roll) + UP * math.sin(roll), l * ratio(tile) * grow_ * (1.12 + (.13 * young if level < 2 else 0)), min(rows, 3) if young else rows, fold, crown, flat=level == 2)  # the third level, 20 to 100 m off, bends too: one stiff card a bough was a shelf
+            if young and level < 3 and l > .4:  # twigs within, on the other slant and hanging: one layer of flat boards, and the stem stood there like a pole
+                lean = roll + (1.05 if i % 2 else -1.05); short = .62
+                m.card(s, ('spray0', 'spray1')[(i + 1) % 2], lambda q: path(q * short) - UP * .16 * l * q, side * math.cos(lean) + UP * math.sin(lean), l * short * ratio('spray0') * 1.6 * grow_, 2 if level == 0 else 1, fold, crown, flat=level == 2)
             if hung:  # twigs that hang from it: along it, seen from the side, and across it, seen from without
                 c = ('curtain0', 'curtain1')[i % 2]; deep = min(.66, .18 + .24 * l) * (1, 1.12, 1.35)[level]; f = 1 if dice[3] < .5 else -1
                 hang(m, s, c, path(.14 if level < 2 else .03), path(.90), path(.55), deep, 0, lambda p, side=side, f=f: side * f + out_ * .2, dice[3], 2 if level < 2 or l > 1.2 else 1)
                 if level < 2 or i % 3 == 0:
                     q = U(.45, .62); p = path(q); w = l * ratio(tile) * (.72 if level < 2 else 1.1); hang(m, s, c, p - side * w / 2, p + side * w / 2, p, deep * .9, fold, crown, dice[1], 2)
-        if l > 1.3 and h < 5: lods[0].tube([path(q) - UP * .012 for q in (0, .10, .22, .36)], [.009 + .006 * l, .007 + .004 * l, .005 + .002 * l, .003], 4, .85)  # thicker or longer ones stood under the needles like an umbrella's ribs
+        if l > 1.3 and h < 5: lods[0].tube([path(q) - UP * .012 for q in ((0, .14, .36) if young else (0, .10, .22, .36))], [.009 + .006 * l, .007 + .004 * l, .005 + .002 * l, .003][:3 if young else 4], 3 if young else 4, .85)  # thicker or longer ones stood under the needles like an umbrella's ribs
     # Dead wood under the crown, where it stands on the model: thinned, the model's own branches were flat straps without a twig.
     def rod(m, pts, radii, sides):
         k = len(m.uv); m.tube(pts, radii, sides, .85); u0 = U(0, 1)

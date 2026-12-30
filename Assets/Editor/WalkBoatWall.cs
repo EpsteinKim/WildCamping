@@ -262,6 +262,45 @@ public static partial class WalkCheck
         Close();
     }
 
+    /// Marks put on whittled lures at the bench: charcoal on a pale slim one, scratched and resined on a dark stout one, by the evening fire and at noon; then at the rod's tip. Tools/unity.sh WalkCheck.Marked "WALKED"
+    public static void Marked()
+    {
+        Ready(19, 2);
+        (W, H) = (1920, 1080);
+        var (pouch, whittling, _) = Workbench();
+        Carving.All.Clear(); Keep("rod", "slept");
+        angler.TakeUp(Tackle.Lure, true);
+        var fire = camper.fire.transform.position;
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+        Kindle();
+        void Turn() { wheel = 1; Play(Dt * 1.5f); }
+        void One(string name, Carving.Cut cut, Food with, int turns, bool strip)
+        {
+            angler.Spares = 3; angler.Keep(cut); Stuff.Put(with); Stuff.Spend(with);
+            whittling.Mark(with); Play(1.5f);
+            for (int i = 0; i < turns; i++) Turn();
+            Play(0.7f); Debug.Log($"WALK {name}: {whittling.Offer(null)}"); Shot(name + "-0-sketch");
+            Play(Dt * 1.5f, true);
+            for (int i = 0; i < (strip ? 5 : 1); i++) { Play(0.45f); Shot($"{name}-1-draw{i}"); }
+            Until(() => whittling.Now is not { Made: false }, 9); Play(0.8f); Shot(name + "-2-seen"); Play(2.5f);
+            Debug.Log($"WALK {name}: {Carving.Name(Carving.All[angler.Carved])}, busy {whittling.Busy}");
+        }
+        One("pale", Carving.Cut.Slim, Food.Coal, 0, false);
+        One("dark", Carving.Cut.Stout | Carving.Cut.Dark | Carving.Cut.Hair, Food.Resin, 1, false);
+        Object.FindAnyObjectByType<Day>().Show(12); UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset(); Play(1);
+        One("noon-pale", Carving.Cut.Slim, Food.Coal, 0, true);
+        One("noon-spots", Carving.Cut.Stout, Food.Coal, 1, false);
+        One("noon-net", Carving.Cut.Slim | Carving.Cut.Dark, Food.Resin, 2, true);
+        Shore(); Play(6);
+        float wide = cam.fieldOfView;
+        foreach (int i in new[] { 2, 4 })
+        {
+            typeof(Angler).GetMethod("Wear", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(angler, new object[] { i }); Play(1); Shot($"tip-{i}");
+            Look(angler.Sim.FloatPosition); Play(0.1f); Look(angler.Sim.FloatPosition); cam.fieldOfView = 7; Shot($"tip-{i}-near"); cam.fieldOfView = wide;
+        }
+        Close();
+    }
+
     /// Caddis over the brook at half past nine, from its first two places, and once with a lantern lit. Tools/unity.sh WalkCheck.CaddisNight "WALKED"
     public static void CaddisNight()
     {

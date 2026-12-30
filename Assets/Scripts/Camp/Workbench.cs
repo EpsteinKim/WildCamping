@@ -41,6 +41,7 @@ public class Workbench : Chore
     void Whittled()
     {
         if (!this) { Gear.Changed -= Whittled; return; } // of a world left behind
+        Carved();
         if (Gear.Level(Gear.Thing.Spoon) == 0 || newSpoon || !TryGetComponent<Kettle>(out var kettle) || !kettle.spoon) return;
         var old = kettle.spoon.GetComponentInChildren<Renderer>(true);
         newSpoon = new Material(old.sharedMaterial) { name = "New wood" };
@@ -48,6 +49,31 @@ public class Workbench : Chore
         old.sharedMaterial = newSpoon;
     }
     Material newSpoon;
+
+    /// The fish whittled for the bench, for the hands (Making) and to stand there. Its wood is the spoon's shader with its own pictures (Tools/make_woodfish.py).
+    public Transform Woodfish
+    {
+        get
+        {
+            if (woodfish) return woodfish;
+            woodfish = Instantiate(Resources.Load<GameObject>("woodfish"), bench ? bench : transform).transform;
+            var skin = new Material(GetComponent<Kettle>().spoon.GetComponentInChildren<Renderer>(true).sharedMaterial) { name = "Whittled fish" };
+            skin.SetColor("_BaseColor", Color.white);
+            foreach (var (map, end) in new[] { ("_BaseColorMap", "d"), ("_NormalMap", "n"), ("_MaskMap", "m") }) skin.SetTexture(map, Resources.Load<Texture2D>("woodfish_" + end));
+            foreach (var r in woodfish.GetComponentsInChildren<Renderer>(true)) (r.sharedMaterial, r.shadowCastingMode) = (skin, r.name.Contains("LOD0") ? ShadowCastingMode.On : ShadowCastingMode.Off); // on its peg it hung in the air without
+            woodfish.gameObject.SetActive(false);
+            return woodfish;
+        }
+    }
+    Transform woodfish;
+
+    /// Behind the cloth, its flank to whoever stands at the bench with the fire before them.
+    void Carved()
+    {
+        if (!bench || Gear.Level(Gear.Thing.Woodfish) == 0) return;
+        Woodfish.SetLocalPositionAndRotation(new Vector3(0, Tall - 0.02f, 0.078f), Quaternion.Euler(0, 82, 0));
+        Woodfish.gameObject.SetActive(true);
+    }
 
     /// Round the fire where nothing stands, and there as far as can be from the block with the hatchet and the rest of the camp: two rounds of wood side by side were taken one for the other.
     Vector3? Free()
@@ -74,8 +100,8 @@ public class Workbench : Chore
         var way = Vector3.ProjectOnPlane(camper.fire.transform.position - at, Vector3.up);
         bench.SetPositionAndRotation(at, Quaternion.LookRotation(way));
         float top = Tall - 0.02f;
-        if (pouch.folded) top = Lay(Instantiate(pouch.folded.gameObject, bench).transform, new Vector3(-0.02f, top, 0.01f), Quaternion.Euler(90, 20, 0));
-        if (angler.carvedModels) Lay(angler.CarvedPart("knife", bench, angler.carvedSkin), new Vector3(0.015f, top, -0.02f), Quaternion.Euler(0, 65, 90));
+        if (pouch.folded) top = Lay(Instantiate(pouch.folded.gameObject, bench).transform, new Vector3(-0.02f, top, -0.018f), Quaternion.Euler(90, 20, 0));
+        if (angler.carvedModels) Lay(angler.CarvedPart("knife", bench, angler.carvedSkin), new Vector3(0.015f, top, -0.04f), Quaternion.Euler(0, 65, 90));
         bench.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Bench;
     }
 

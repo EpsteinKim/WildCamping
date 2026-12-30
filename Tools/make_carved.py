@@ -26,7 +26,7 @@ eye = .5 - np.arccos(np.clip(.28, -1, 1)) / TAU; far = np.minimum(np.hypot((t - 
 dot, ring_ = ease(1.35, 1.1, far), ease(2.3, 2.05, far)
 gill = np.abs(np.hypot((t - .10) * 70, (np.abs(a - .5) - .20) * 30) - 6.2); cut = ease(.42, .22, gill) * ease(.155, .175, t) * ease(.42, .36, np.abs(a - .5)) * ease(.10, .13, np.abs(a - .5))   # a gill scratched with the point
 pale = pale * (1 - ring_) * (1 - .8 * cut); dark = dark * (1 - ring_) * (1 - .9 * cut); c = col[body]; c = mix(c, (.030, .022, .017), dot); col[body] = c
-rise[body] += -.10 * cut - .16 * dot; smooth[body] = .34 + .04 * patch
+rise[body] += -.10 * cut - .16 * dot; smooth[body] = np.clip(.33 + .06 * patch + .045 * rough + .05 * brushed, .14, .56)
 paint[body][..., 0] = 0
 teeth = np.zeros((H, W)); r2 = np.random.default_rng(17); yy, xx = np.mgrid[0:H, 0:W]
 for k in range(14):   # each fish: two short rows of scratches across the flanks where its jaws closed, a few of them long where it shook

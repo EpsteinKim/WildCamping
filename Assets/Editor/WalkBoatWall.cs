@@ -262,7 +262,7 @@ public static partial class WalkCheck
         Close();
     }
 
-    /// Marks put on whittled lures: charcoal on a pale slim one at noon, scratched and resined on a dark stout one by the evening fire; the fish cut into the cork, on the rod carried and reeled; the new spoon made and in the pot. Fourteen pictures. Tools/unity.sh WalkCheck.Marked "WALKED"
+    /// What is made only to be looked at, at noon: marks on a pale lure, the fish cut into the cork and on the rod, the new spoon, the wooden fish made and on the bench, there by the evening fire too. Ten pictures. Tools/unity.sh WalkCheck.Marked "WALKED"
     public static void Marked()
     {
         Ready(19, 2);
@@ -275,46 +275,33 @@ public static partial class WalkCheck
         typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
         var fire = camper.fire.transform.position;
         void Part(string what, System.Action run) { try { run(); } catch (System.Exception e) { Debug.Log($"WALK {what} failed: {e.InnerException ?? e}"); } }
-        void Beside() { Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f); }
-        void Noon() { Object.FindAnyObjectByType<Day>().Show(12); UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset(); Play(1); }
-        Beside(); Kindle();
-        void One(string name, Carving.Cut cut, Food with, int turns)
+        void At(float hour) { Object.FindAnyObjectByType<Day>().Show(hour); UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset(); Play(1); }
+        void Make(Gear.Thing thing, string name, float until, bool shown)
         {
-            angler.Spares = 3; angler.Keep(cut);
-            whittling.Mark(with); Play(1.5f);
-            for (int i = 0; i < turns; i++) { wheel = 1; Play(Dt * 1.5f); }
-            Play(0.7f); Debug.Log($"WALK {name}: {whittling.Offer(null)}"); Shot(name + "-0-sketch");
-            Play(Dt * 1.5f, true); Play(1.5f); Shot(name + "-1-draw");
-            Until(() => whittling.Now is not { Made: false }, 9); Play(0.8f); Shot(name + "-2-seen"); Play(2.5f);
-            Debug.Log($"WALK {name}: {Carving.Name(Carving.All[angler.Carved])}, busy {whittling.Busy}");
+            making.Begin(Gear.Next(thing).Value); Play(until); Shot(name + "-rub"); Until(() => Gear.Level(thing) > 0, 15); Call(bench, "Whittled"); Play(0.6f); if (shown) Shot(name + "-done"); Play(4);
         }
-        Part("dark", () => One("dark", Carving.Cut.Stout | Carving.Cut.Dark | Carving.Cut.Hair, Food.Resin, 1));
-        Noon();
-        Part("pale", () => One("pale", Carving.Cut.Slim, Food.Coal, 0));
-        Part("sign", () =>
+        void Bench(string name)
         {
-            making.Begin(Gear.Next(Gear.Thing.Sign).Value); Play(2.6f); Shot("sign-0-cut"); Play(3.3f); Shot("sign-1-rub");
-            Until(() => Gear.Level(Gear.Thing.Sign) > 0, 15); Play(0.6f); Shot("sign-2-done"); Play(4);
-        });
-        Part("spoon", () =>
+            var top = (Transform)Of(bench, "bench"); var out_ = Vector3.ProjectOnPlane(top.position - fire, Vector3.up).normalized;
+            Stand(top.position + out_ * 0.55f, top.position + Vector3.up * 0.4f); Play(0.5f); Look(top.position + Vector3.up * 0.38f); Shot(name);
+        }
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f); Kindle(); At(12);
+        Part("pale", () =>
         {
-            making.Begin(Gear.Next(Gear.Thing.Spoon).Value); Play(3); Shot("spoon-0-rub"); Until(() => Gear.Level(Gear.Thing.Spoon) > 0, 15); Call(bench, "Whittled"); Play(0.6f); Shot("spoon-1-done"); Play(4);
-            var kettle = player.GetComponent<Kettle>(); var pot = kettle.pot;
-            void Go(float seconds, bool hold = false) { for (float t = 0; t < seconds; t += Dt) { Play(Dt * 0.5f, false, hold); pot.Tick(Dt); } }
-            pot.Sim.Fill(); pot.Sim.temperature = 95; pot.Hang(); Go(2);
-            var over = pot.transform.position + Vector3.up * 0.1f;
-            Stand(fire + new Vector3(-0.62f, 0, -0.66f), over); Go(0.5f);
-            for (int i = 0; i < 5; i++) { var d = over - cam.transform.position; player.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0); walker.Pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg; Go(Dt * 0.5f); }
-            Go(1.2f, true); Shot("spoon-2-pot"); Debug.Log($"WALK stirring {kettle.Stirs}"); Go(1);
+            angler.Spares = 3; angler.Keep(Carving.Cut.Slim);
+            whittling.Mark(Food.Coal); Play(2.2f); Play(Dt * 1.5f, true);
+            Until(() => whittling.Now is not { Made: false }, 12); Play(0.8f); Shot("pale-seen"); Play(2.5f);
         });
+        Part("sign", () => Make(Gear.Thing.Sign, "sign", 5.9f, false));
+        Part("spoon", () => Make(Gear.Thing.Spoon, "spoon", 3, true));
+        Part("fish", () => { Make(Gear.Thing.Woodfish, "fish", 3, true); Bench("bench-noon"); });
         Part("rod", () =>
         {
             Gear.Made(Gear.Thing.Grip); Gear.Made(Gear.Thing.Grip); angler.TakeUp(Tackle.Float, true); Call(angler, "ShowGear");
-            var lines = angler.transform.GetComponentsInChildren<MeshFilter>(true).Where(f => f.name == "Cut lines").Select(f => f.sharedMesh.triangles.Length / 3);
-            Debug.Log($"WALK cut lines, triangles {string.Join(", ", lines)}");
             Shore(); Play(6); Shot("rod-held");
-            Cast(); Play(2); angler.Reel = true; Play(1.6f); Shot("rod-reel"); angler.Reel = false;
+            Cast(); Play(2); angler.Reel = true; Play(1.6f); Shot("rod-reel"); Until(() => angler.Sim.LineLength < 1.2f, 40); angler.Reel = false; Play(1);
         });
+        Part("evening", () => { At(19.5f); Bench("bench-fire"); });
         Gear.Restore(null); Stuff.Restore(null); Carving.All.Clear(); Close();
     }
 

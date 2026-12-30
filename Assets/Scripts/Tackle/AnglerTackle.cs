@@ -42,9 +42,48 @@ public partial class Angler
             rest.SetPositionAndRotation(layFork + Vector3.down * 0.008f, Quaternion.LookRotation(Flat(layTurn * Vector3.forward).normalized, Vector3.up));
             rest.localScale = new Vector3(1, layFork.y - GroundAt(layFork) + 0.1f, 1); // pushed in a hand's breadth
         }
-        bead.gameObject.SetActive(on);
-        if (on) bead.SetPositionAndRotation(tip, rod.rotation);
-        if (on) bead.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(eye.position, tip) / 0.7f, 1, 4);
+        // By night only, as a chemical light clipped to the tip: lying along the bent tip's last piece, not the straight rod's, as large in
+        // the eye at three metres as near by: on dark water the point at twice its size was hardly found. By day the tip is shown by its pale paint alone (PaleTip).
+        bool dark = Mathf.InverseLerp(4.3f, 6.5f, Day.Hour) * Mathf.InverseLerp(20.8f, 18.8f, Day.Hour) < 0.3f;
+        bead.gameObject.SetActive(on && dark);
+        if (on && dark)
+        {
+            var q = Beam().Points; var way = q[RodBeam.Nodes - 1] - q[RodBeam.Nodes - 2];
+            bead.SetPositionAndRotation(q[RodBeam.Nodes - 1], way.sqrMagnitude > 1e-8f ? Quaternion.LookRotation(way, rod.up) : rod.rotation);
+            bead.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(eye.position, tip) / 0.7f, 1, 4);
+        }
+        // The float rod's last 55 cm pale and matt, as night and bottom rods are made: it takes the lantern's light and the moon's, a modest
+        // pale tip by day, no light of its own.
+        PaleTip(Way == Tackle.Float && rod.gameObject.activeSelf && Made);
+    }
+
+    LineRenderer paleTip;
+    readonly Vector3[] palePoints = new Vector3[8];
+    void PaleTip(bool on)
+    {
+        if (!paleTip)
+        {
+            if (!on) return;
+            paleTip = new GameObject("Pale tip").AddComponent<LineRenderer>();
+            var pale = new Material(whiteSkin);
+            pale.SetColor("_BaseColor", new Color(0.78f, 0.77f, 0.72f));
+            pale.SetColor("_EmissiveColor", Color.black);
+            pale.SetFloat("_Smoothness", 0.25f);
+            (paleTip.sharedMaterial, paleTip.shadowCastingMode, paleTip.motionVectorGenerationMode, paleTip.numCapVertices, paleTip.useWorldSpace) = (pale, UnityEngine.Rendering.ShadowCastingMode.Off, MotionVectorGenerationMode.ForceNoMotion, 0, true);
+        }
+        paleTip.enabled = on;
+        if (!on) return;
+        // Over the blank's own nodes in the world, from 55 cm below the tip to the tip.
+        var beam = Beam(); var q = beam.Points; float end = beam.Arc[^1]; int from = RodBeam.Nodes - 1, k = 0;
+        while (from > 1 && beam.Arc[from - 1] > end - 0.55f) from--;
+        var cut = Vector3.Lerp(q[from - 1], q[from], Mathf.InverseLerp(beam.Arc[from - 1], beam.Arc[from], end - 0.55f));
+        palePoints[k++] = cut;
+        for (int i = from; i < RodBeam.Nodes && k < palePoints.Length; i++) palePoints[k++] = q[i];
+        paleTip.positionCount = k;
+        paleTip.SetPositions(palePoints);
+        // As thick as the blank there, 2.5 to 1.5 mm, and two pixels at the least so that it stays whole far off.
+        float px = Pixel(Lens) * 2 * Vector3.Distance(eye.position, palePoints[k / 2]);
+        paleTip.startWidth = Mathf.Max(0.0025f, px); paleTip.endWidth = Mathf.Max(0.0015f, px);
     }
 
     bool laid;
@@ -97,8 +136,8 @@ public partial class Angler
             int rings = Sim.Fish == FishState.Taking ? 2 : Sim.Fish == FishState.Nibbling ? 1 : 0;
             if (rings > rang && (Far || Elsewhere || from > 1.5f)) Hint.Say(Crafts.Bells(Quarters[Mathf.RoundToInt(Vector3.SignedAngle(Flat(transform.forward), Flat(layButt - transform.position), Vector3.up) / 90) & 3], TryGetComponent<Camper>(out var camper) ? camper.Down : null, Sim.Fish == FishState.Taking, !Far));
             rang = rings == 0 ? 0 : Mathf.Max(rang, rings);
-            bool back = wander > 1.6f && from < 0.8f && !Elsewhere;
-            if (pressed || Reel || back || Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
+            // Taken up by the strike (left button), F or winding in, on a pad the same; coming back near it sprang it into the hand by itself, so not that.
+            if (pressed || Reel || Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
             if (Rower.Under) { layBlend = 0; lastTip = tip = PoseRod(swing); NewRig(); } // taken along into the boat, its line wound in: with the hands on the oars it would stand still, a fish at the bait with it
         }
         layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 1.4f : Laid ? 0.3f : 0.6f)); // up: 0.15 s for the hand to reach it, 0.3 s to lift it

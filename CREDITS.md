@@ -27,6 +27,8 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 성냥과 성냥갑(matchbox, match, matches_*)과 성냥 불꽃(matchflame_d): Tools/make_matches.py로 직접 만들었다.
 
 상인의 배에 실린 짐(Places/trader_*): Poly Haven wooden_crate_02(James Ray Cock, Jurita Burger), wicker_basket_02(Kuutti Siitonen), jug_01(Kuutti Siitonen), CC0. 저울, 장부판, 종, 담요, 방수포는 Tools/make_trader.py로 직접 만들었다.
+
+상인(Places/trader_man*): 몸은 Blender Studio "Human Base Meshes" 1.4.1(아래 손과 같은 원본), 모자는 Poly Haven fishermans_hat(PierreB3D), 모두 CC0. 손은 이 게임의 손(Art/Hands). 옷과 장화는 Tools/make_trader_person.py, 줄이고 굽기는 Tools/make_trader_person_low.py로 직접 만들었다.
 절벽: Poly Haven rock_face_01, rock_face_02, mountainside, CC0. Tools/make_cliff.py로 조립했다. 그 옆과 뒤는 Tools/make_cliff_back.py가 이어 붙인다. 손가락 폭 틈은 Tools/make_cliff_plate.py가 막는다. 벽을 오르는 몸의 바지와 재킷(Tools/make_trousers.py), 암벽화(Tools/make_shoe.py)는 직접 만들었다. 폭포 둘레의 큰 바위(fall_wall.fbx)는 rock_face_01, rock_face_02와 Cover의 돌로 Tools/make_fall_wall.py가 짠다. 폭포 바위의 요철(fall_relief.png)은 북벽의 같은 스캔에서 Tools/make_fall_relief.py로 떴다. 피톤과 카라비너는 같은 스크립트가 만든다. 북벽의 벽 열네 장(Climb/Wall)도 같은 스캔으로 Tools/make_wall.py가 만든다. 북벽에서 손 닿는 바위의 살결(Climb/hold_d, hold_n, hold_m)은 ambientCG Rock043L, CC0. Tools/make_hold.py로 밝기를 고르고 높이와 거칠기를 한 장에 담았다.
 
 물가(떠밀려 온 나무와 나뭇결, 조약돌): Tools/make_shore.py로 직접 만들었다. 조약돌의 겉은 바닥 재질의 rock(rock_boulder_dry)이다.

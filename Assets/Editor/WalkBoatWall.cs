@@ -354,7 +354,10 @@ public static partial class WalkCheck
     }
 
     /// A carp hooked at the drowned wood in the evening and wound in till the line parts, the line about it, the notebook next morning, the goal at its hour, another landed there; then the fullest page. Tools/unity.sh WalkCheck.Returning "WALKED"
-    public static void Returning()
+    public static void Returning() => Returning(false);
+    /// The same till the second carp lies in the hands, small pictures of its landing every 0.1 s and no others, for Unity is stopped at 12 GB, after some forty: strip-NN, the four before it b0 to b3 in turn. Tools/unity.sh WalkCheck.Landed "WALKED"
+    public static void Landed() => Returning(true);
+    static void Returning(bool strip)
     {
         Ready(18, 2);
         const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
@@ -371,6 +374,22 @@ public static partial class WalkCheck
             from t in Enumerable.Range(0, 16) let w = Quaternion.Euler(0, t * 22.5f, 0) * Vector3.forward where (p + w * 27 - bay).magnitude < 80 && (bool)fishable.Invoke(guide, new object[] { p, w }) select (p, w)).First();
         Debug.Log($"WALK stands at {stand}, {(stand - bay).magnitude:0} m from the middle of the bay");
         angler.only = "잉어"; // the wood has other fish too, and one of them came first
+        void Small(string name)
+        {
+            (W, H) = (1280, 720); Shot(name); (W, H) = (2560, 1440);
+            Debug.Log($"WALK strip {name} at {clock:0.00}: {angler.Sim.Fish}, line {angler.Sim.LineLength:0.0} m, pull {angler.Sim.Tension:0.0} N, lifted {angler.Lifted:0.00}, says '{line}'");
+        }
+        void Strip()
+        {
+            bool words = false; int held = 0;
+            for (int i = 0; i < 32 && held < 4; i++)
+            {
+                Small($"strip-{i:00}"); if (angler.Lifted > 0.98f) held++;
+                if (!words && line.Contains("놓친 놈")) { words = true; Shot("met"); }
+                Play(0.1f);
+            }
+            Shot("held"); Debug.Log($"WALK day: {Diary.Days(Angler.Catches, Save.Clock(), 1)[0]}"); open.SetValue(null, false); Close();
+        }
         bool Hook(float kg)
         {
             for (int go = 0; go < 4; go++)
@@ -386,17 +405,18 @@ public static partial class WalkCheck
         Debug.Log($"WALK hooked {Hook(3)} at {angler.Reach()}, bait {angler.Bait}");
         angler.Reel = true; Until(() => angler.Sim.LineBroken || angler.Sim.Fish != FishState.Hooked, 90); angler.Reel = false; Play(0.5f);
         Debug.Log($"WALK parted {angler.Sim.LineBroken}; says '{line}'; written: {string.Join(" / ", Diary.Seen.Select(s => s.what))}");
-        bool said = Until(() => Hint.Told("got away") && line.Contains("다시 노릴"), 60); Play(0.8f); Shot("lost"); Debug.Log($"WALK got away: said {said}: {line}"); Hint.Done("got away");
+        bool said = Until(() => Hint.Told("got away") && line.Contains("다시 노릴"), 60); Play(0.8f); if (!strip) Shot("lost"); Debug.Log($"WALK got away: said {said}: {line}"); Hint.Done("got away");
         var book = player.GetComponent<Notebook>();
         void Page(string file) => NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", Any).Invoke(book, new object[] { root, 0 }), $"{folder}/{file}.jpg");
-        day = 3; Object.FindAnyObjectByType<Day>().Show(6.5f); Hint.Over(); Play(3); guide.Think(); Page("morning-page");
+        day = 3; Object.FindAnyObjectByType<Day>().Show(6.5f); Hint.Over(); Play(3); guide.Think(); if (!strip) Page("morning-page");
         Object.FindAnyObjectByType<Day>().Show(18); Hint.Over(); Shore(); Play(8);
         if (guide.Where(Beats.Wood) is { } wood) Look(wood + Vector3.up);
-        Play(1.5f); Shot("dusk"); angler.PutOn(Food.Worm); Play(1); Shot("dusk-worm");
+        Play(1.5f); if (!strip) { Shot("dusk"); angler.PutOn(Food.Worm); Play(1); Shot("dusk-worm"); }
         Stand(stand, stand + over * 30); Play(3);
         Debug.Log($"WALK hooked again {Hook(3.6f)}");
         // Let go when it pulls; after a minute it is tired, for the fight is not what is looked at here.
-        float fought = clock; Until(() => { angler.Reel = angler.Sim.Tension < 7; if (clock - fought > 60) typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, 0.05f); return angler.Sim.Fish != FishState.Hooked; }, 200); angler.Reel = false;
+        int before = 0; float fought = clock, taken = clock; Until(() => { if (strip && angler.Sim.LineLength < 2.95f && clock - taken > 0.095f) { taken = clock; Small($"b{before++ % 4}"); } angler.Reel = angler.Sim.Tension < 7; if (clock - fought > 60) typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, 0.05f); return angler.Sim.Fish != FishState.Hooked; }, 200); angler.Reel = false;
+        if (strip) { Strip(); return; }
         said = Until(() => line.Contains("놓친 놈"), 15); Play(0.5f); Shot("met"); Debug.Log($"WALK met: {angler.Sim.Fish}, said {said}: {line}; still open {Returns.Open(Angler.Catches, Save.Clock()).Count}; {string.Join(" / ", Wishes.Of(day, Angler.Catches).Select(w => w.wish.Words + " " + w.done))}");
         Play(6); Debug.Log($"WALK day: {Diary.Days(Angler.Catches, Save.Clock(), 1)[0]}");
         // The fullest right page: two that got away, three wishes, the evening with the most signs, both old fish with all their clues.

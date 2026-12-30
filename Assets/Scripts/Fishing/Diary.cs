@@ -120,7 +120,8 @@ public static class Diary
             .OrderBy(s => s.what.StartsWith("glimpse ") ? 0 : 1).Select(s => Sight(s, all)).Where(t => t != null).Distinct().ToList();
         bool late = day >= Day(clock) - 1, plain = text.Count == 0;
         text.AddRange(signs.Take(plain ? 2 : 1));
-        var rest = met.Except(told).ToList();
+        var again = Returns.Again(day, all, told);
+        var rest = met.Except(told).Except(again.Select(a => a.met)).ToList();
         if (!plain) { if (rest.Count >= 3) text.Add($"그 밖에 {Many(rest.Count)}."); }
         else if (rest.Count > 0 && late) text.Add((rest.TrueForAll(c => c.where == rest[0].where) && rest[0].where is { Length: > 0 } ? $"{Where(rest[0])} " : "") + Count(rest) + ".");
         else if (met.Count == 0 && day < Day(clock) && seen.FindIndex(s => s.what == "cast") is var i and >= 0) text.Insert(0, Weather.At(seen[i].hours).Rain > 0.1f ? "비만 맞고 돌아왔다." : day % 2 == 0 ? "빈손으로 돌아왔다." : "한 마리도 낚지 못했다.");
@@ -128,7 +129,7 @@ public static class Diary
         foreach (var learnt in Openings.On(day, all)) text.Add(learnt + ".");
         // What one had set out to do and did; of the rest nothing is said.
         var done = Wishes.Of(day, all).Where(w => w.done && w.wish.back == null).Select(w => w.wish.Words).ToList();
-        text.AddRange(Returns.Again(day, all));
+        text.AddRange(again.Select(a => a.text));
         if (done.Count > 0) text.Add($"해 보려던 대로 {string.Join(", ", done)}.");
         return text.Count == 0 ? null : $"{day + 1}일째. {string.Join(" ", text)}";
     }

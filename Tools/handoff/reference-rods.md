@@ -105,3 +105,7 @@ Float cast from the side, P7Fx8Bba_U0, 289.8 to 292 s: from the hand at the ches
 Films, looked at with film.mjs: J6YRnmuFtE0 (small clear brook, high sun, 150 to 178 s), XxZO5yy6W8c (wider river, 205 to 228 s). In neither sheet (380 px a picture) is a fish itself to be made out: only the ground they are looked for on.
 - The angler stands at the lower end of the pool, in or beside the shallow side, and looks up it; the sun is high, the bed on the shallow side pale and every stone on it plain, the deep side dark and mirroring the bank. The rod is kept low between the casts; one false cast, then the line lies up the pool.
 - Written (midcurrent.com "How to approach a trout stream", flyfisherman.com "10 tips spotting trout", troutresource.com "How to sight fish"): the shadow on the bed and a movement that does not go with the current come before the fish; then the white of a mouth, a tail. Best from about 11 to 13 h. From below, slowly, a few minutes of watching first. It flees heavy steps, quick movement, a shadow of man, rod or line, the wave of a wader. How far off and how soon it is back is not stated there; the game's distances are its own (Wary).
+
+## Fly leader turning over (2026-12-30)
+- A trout leader is 9 ft (2.74 m) as bought, 7.5 ft for small water and wind; 9 to 10 ft and more tippet for shy fish (Orvis, MidCurrent). Ours is 11 pieces, 2.75 m.
+- hxMSwFg1cn0 16.2 to 19.0 s again: the forward loop unrolls to its very end and the line lies straight in the air before it falls; the leader itself is too thin to read at that size.

@@ -226,6 +226,32 @@ public static partial class TackleCheck
         Debug.Log($"RODS fly: line {line.Length:0.0} m, fly {Vector3.Distance(line.Fly, cam.transform.position):0.0} m from the eye, wet {line.Wet}");
     });
 
+    /// The leader turning over: a first cast from the line just tied on, forward 0.1 s after the tug, its last 1.2 s every 0.1 s from the eye
+    /// and the side (fly-turn), then the line lying on the water every 0.5 s (fly-lies). Logged: when it came down, how far, and how far the
+    /// leader reached past the fly line's end.
+    public static void RodFlyTurn() => Run("rods-flyturn", 12, () =>
+    {
+        var shore = Shore();
+        Stand(shore + new Vector3(1.5f, 0, 0), shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Fly, true);
+        for (int i = 0; i < 150; i++) Step();
+        var line = Of<FlyLine>(angler, "cast");
+        var feet = angler.transform.position;
+        angler.Hold = true;
+        float held = 0, ripe = -1, gone = 0, down = -1;
+        for (; held < 2.5f && !(ripe >= 0 && held > ripe + 0.1f); held += 1 / 60f) { if (line.Ripe && ripe < 0) ripe = held; Step(); }
+        angler.Hold = false;
+        float Reach() { var to = line.Fly - line.Points[line.Count - 1]; to.y = 0; return Vector3.Dot(line.Fly - line.Points[FlyLine.LeaderPieces], to.normalized); }
+        void Watch() { gone += 1 / 60f; if (down < 0 && !line.Casting) { down = gone; Debug.Log($"RODS flyturn: down {gone:0.00} s after the release, line {line.Length:0.0} m, fly {Flat(line.Fly - feet):0.0} m from the feet, leader past the line's end {Reach():0.00} of {FlyLine.LeaderPieces * FlyLine.Piece:0.00} m"); } Step(); }
+        for (; gone < 1.2f; ) Watch();
+        var (sideAt, lookAt) = SideOf(0.2f);
+        var out_ = sideAt - lookAt; out_.y = 0;
+        (sideAt, lookAt) = (sideAt + out_.normalized * 6 + Vector3.up * 1.2f, lookAt + Vector3.up * 1.6f);
+        Pair("fly-turn", 0.1f, Watch, sideAt, lookAt);
+        Pair("fly-lies", 0.5f, Watch, sideAt, lookAt, null, 4);
+        Debug.Log($"RODS flyturn: ripe at {ripe:0.00} s, after 3.6 s leader past the line's end {Reach():0.00} m, wet {line.Wet}");
+    });
+
     /// The strike on the float rod, every 0.1 s: the float out and settled, the tap at the third cell, a 1 kg trout on at the fifth.
     public static void RodStrike() => Run("rods-strike", 12, () =>
     {

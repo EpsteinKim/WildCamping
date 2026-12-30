@@ -21,7 +21,7 @@ public class Nibbling : Chore
     Transform fingers, fish;
     HandHold hold;
     Grip grip;
-    Mesh whole, left;
+    Mesh whole, left, raw;
     Pouch pouch;
     Angler angler;
 
@@ -48,6 +48,9 @@ public class Nibbling : Chore
             var look = fish.GetComponentInChildren<MeshFilter>();
             whole = look.sharedMesh;
             look.sharedMesh = left = Instantiate(whole);
+            var flesh = fish.Find("flesh");
+            flesh.gameObject.SetActive(true);
+            flesh.GetComponent<MeshFilter>().sharedMesh = raw = new Mesh();
             Bounce.On(fish);
             hold = HandHold.Pinch(fingers, Vector3.zero, HandHold.Ahead(1), HandHold.ThumbSide(1));
         }
@@ -58,19 +61,7 @@ public class Nibbling : Chore
         (act, t, was) = (Act.Hold, 0, true);
     }
 
-    /// What is bitten off is drawn in to a ragged end.
-    void Tear()
-    {
-        var at = whole.vertices;
-        float cut = Cuts[bitten];
-        for (int i = 0; i < at.Length; i++)
-        {
-            float end = cut + 0.0035f * Mathf.Sin(at[i].x * 700) + 0.002f * Mathf.Sin(at[i].x * 1900 + at[i].y * 900);
-            if (at[i].z > end) at[i] = new Vector3(at[i].x * 0.8f, 0.006f + (at[i].y - 0.006f) * 0.6f, end);
-        }
-        left.vertices = at;
-        if (bitten == 0) left.normals = whole.normals; else left.RecalculateNormals();
-    }
+    void Tear() => TornFish.Tear(whole, left, raw, Cuts[bitten]);
 
     public override void Tick(float dt, Press press)
     {
@@ -122,5 +113,5 @@ public class Nibbling : Chore
     /// Eaten or drunk beside a rod that waits, or on one's own seat: that is what the notebook tells of the night.
     public static bool Waits(Angler angler, Component who) => angler && angler.Laid || who.TryGetComponent<Stool>(out var stool) && stool.Sat;
 
-    void OnDestroy() { if (left) Destroy(left); }
+    void OnDestroy() { if (left) { Destroy(left); Destroy(raw); } }
 }

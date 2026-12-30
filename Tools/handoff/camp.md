@@ -41,6 +41,13 @@
 - `Tools/make_stuffbox.py`: stuffbox, stuff_cord, stuff_resin, stuff_coal, stuff_oil, stuff_leather (Assets/Art/Camp). 기준점이 모두 상자 바닥 한가운데라 상자의 자식으로 0에 놓고 켜고 끈다. 앞은 +z. 재질 이름은 `CampBuilder.Dress`에 있고 `CampBuilder.Model(이름, false)`로 부른다. 새 그림은 없다. Unity에서는 아직 보지 않았다. 삼각형: 상자 1000, 노끈 580, 송진 370(두꺼운 껍질 위로 흘러 굳은 호박색), 숯 330, 기름병 260, 가죽 450, 모두 2990(처음에는 2만 2천).
 - 앞에 선 사람에게는 앞 널이 바닥 10 cm를 가린다. 그래서 물건은 뒤쪽에 있고 가죽은 서 있다.
 
+## 물고기 탁본 (2026-12-30)
+- 규칙은 `FishPrint`(종류마다 가장 큰 것, 놓아준 것도, 25 cm부터, 더 큰 것이 옛것을 대신), 줄은 `PrintLine`(Camper가 붙이고 첫 탁본 때 세운다, 세계를 새로 짓지 않아도 된다). 작업대가 부를 것: 찍을 것이 있는지 `FishPrint.Next(잡은 것들, 3)`, 만들 때 `PrintLine.Make(3)`.
+- 그림: `Tools/make_fishprint.py`가 물고기 모델과 노멀맵에서 먹이 닿은 곳을 셈한다(비늘 사이, 지느러미 살, 배 쪽은 마른 먹, 못 찍힌 자리, 비워 두었다 그린 눈). `fishprints.png` 한 장에 열두 종, 먹은 알파에. 자리의 폭과 차례는 `PrintLine.Kinds`, `Wider`와 같아야 한다.
+- 모델: `Tools/make_fishline.py`. 줄의 반 길이, 높이, 처짐은 `PrintLine`의 상수와 같아야 한다.
+- 천은 천막 재질의 사본에 런타임 그림 한 장(2560x1453 RGB565). `_Thickness` 0.25는 Wet.hlsl이 저녁 하늘빛을 더 걷게 하는 표시다.
+- 보기: `WalkCheck.FishPrints`. 심사 한 번(그림 Logs/walk/12): 낮 밝기, 글씨, 자리는 합격. 저녁에 빛남, 판화 같은 고른 먹, 뻣뻣한 천은 불합격이라 고쳤고, 고친 먹과 천은 Blender로만, 저녁 밝기는 아직 보지 않았다. 뒷면의 먹이 앞면만큼 짙은 것은 그대로다.
+
 ## 새 세계를 지으면 처음으로 게임에 들어가는 것
 - 등불 2700 K(Lantern.Kelvin). 야영지 등불의 빛 둘과 물 위의 빛은 장면에 저장된 값이라 WorldBuilder.Build 뒤에야 바뀐다. 그때까지는 낮춘 칸델라에 옛 색(2000 K)이라 조금 어둡다.
 - 바닥 장작 세 조각을 집기(CampSpot은 장면에 있다), 천막 안으로 들인 침낭, 법랑 테두리의 잔, 비스듬히 젖힌 덮개.

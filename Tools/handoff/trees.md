@@ -215,3 +215,11 @@ Beyond some 100 m a fir is three crossed cards (LOD3), beyond 330 m the same car
 - Open, worst first: no bushes at the edge (there is no model but bilberry and alder); grown young firs are darker and denser than the tall ones beside them, like cut-out cones; meadow and brown floor meet in a hard line.
 - Brown patches without a tree by the brook, as at (1003, -37): no fir within 14 m. The needles must come from the `Put(Litter, ...)` lines in StreamBuilder.cs (369 or 392), which is not ours. A wider Regrow in FloorBuilder did not help and was taken back.
 - Moss cushions: large ones with a sharp rim, a small yellow one on bare earth (1084, 98). Not mended.
+
+## 2026-12-30, second round at the wood's edge
+- Belt: `FloorBuilder.Melt` lets needles reach out in tongues and grass come in between the outer firs, everywhere; not between two firs that stand close, not round a lone one. A little more bilberry there (GroundCover `edge`). Seen from 15 m it is good, from the camp the brow of the meadow still cuts it off in a straight line.
+- fir_c anew (`make_wood.py`, `young`): open tiers, longer on one side, a leader, upright. 4688/1580/460/shadow 249 (was 5632/1976/582/309). Upright matters: a small one is a card from some 20 m on, and with the tip off the middle of the picture three crossed cards showed three leaders.
+- Wind.hlsl: tips of small firs paler, the inside darker; a card (`_Thickness` .61) gets 1.7 times the sky at dusk, or small firs stood black before the great ones, which let the sky through.
+- `Forest.Fray`: trees at the edge go into the wood behind it instead of being felled; as many are felled 110 to 190 m off. `Forest.Bushes`: 18 alders at 0.26 to 0.5 of their size, as objects, no collider.
+- Blind judge: from the camp 5 and now 5.5; near 5 and now 6; new views 6.5 (side) and 4.5 (belt).
+- Open, worst first: (1) **a small fir near by (a mesh, not a card) is black on its shaded side** in the open meadow, 0.0105 where the card behind it has 0.026. Its shadow mesh is widened 2.4 times and swallows it. To try: in Wind.hlsl, in the block for small firs, not for cards, `builtinData.bakeDiffuseLighting *= lerp(1, 2.2, smoothstep(0.62, 0.5, tall) * ByDay())`. Not tried. (2) the alders are few to the eye: most stand between the trunks; (3) the big firs of the front row are much alike in height and thickness.

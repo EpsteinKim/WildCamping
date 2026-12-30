@@ -26,6 +26,7 @@ Shader "WildCamping/Rain"
             #include "Assets/Shaders/Land.hlsl"
 
             float _Kind;
+            float4x4 _RainBoat; // the boat's place, all 0 without one
             float4 _Eaves[64]; // xyz: where it falls from, w: height it falls to
             float4 _SunLight, _SunWay, _Hearth; // set by Campfire.cs
 
@@ -41,6 +42,21 @@ Shader "WildCamping/Rain"
                 float3 off = p - _Hearth.xyz;
                 // Drops between the eye and the light catch it most.
                 return (sky * clear + _SunLight.rgb * (0.05 + 0.8 * pow(saturate(dot(v, _SunWay.xyz)), 6)) + float3(1, 0.4, 0.1) * _Hearth.w / (dot(off, off) + 0.5) * 0.05) * GetCurrentExposureMultiplier();
+            }
+
+            // Where rain meets the boat's wood, in the boat's own metres (the lines of Tools/make_boat.py: beam, sheer, section, thwarts), or -9 beside it. The bow before its thwart is steep and gets none.
+            float Wood(float2 p)
+            {
+                float x = abs(p.x), z = p.y;
+                float beam = 0.68 * (z > -0.1 ? 1 - pow(abs(z + 0.1) / 2.05, 2.4) : 1 - 0.27 * Sq((-0.1 - z) / 1.8));
+                if (z < -1.87 || z > 1.9 || x > beam + 0.03) return -9;
+                float sheer = 0.32 + 0.17 * Sq(max(0, z / 1.95)) + 0.07 * Sq(max(0, -z / 1.9));
+                if (x > beam - 0.03) return sheer + 0.02;
+                if (abs(z + 1.5) < 0.2 || abs(z + 0.15) < 0.13) return 0.194;
+                if (abs(z - 1.1) < 0.13) return 0.214;
+                if (z > 1.2) return -1;
+                float keel = -0.14 + 0.05 * Sq(max(0, -z / 1.9)), lean = pow(x / beam, 1.18);
+                return max(-0.053, keel + (sheer - keel) * pow(1 - sqrt(saturate(1 - lean * lean)), 0.92) + 0.02);
             }
 
             // A thin line from `head` back along `tail`.
@@ -91,10 +107,15 @@ Shader "WildCamping/Rain"
                     float r = 0.6 + 11 * d.x, turn = d.y * 6.2832;
                     float3 p = float3(eye.x + cos(turn) * r, 0, eye.z + sin(turn) * r);
                     float4 m = RainMeets(p.xz);
+                    float3 aboard = mul(transpose((float3x3)_RainBoat), float3(p.x, _RainBoat._m13, p.z) - _RainBoat._m03_m13_m23);
+                    float wood = _RainBoat._m33 > 0 ? Wood(aboard.xz) : -9;
+                    if (wood == -1 || wood > -9 && frac(t) > 0.45) return None();
                     if (e.x < m.y || m.x < -900 || m.z == 2 && (_RainFall.w > 0 || eye.y < m.x)) return None();
                     float land = Land(p.xz);
                     p.y = abs(land - m.x) < 0.5 && m.z < 2 ? land : m.x;
-                    float size = (m.z == 1 ? 0.045 : m.z == 2 ? 0.035 : m.z == 3 ? 0.045 : 0.025) * (0.6 + 0.8 * e.y);
+                    if (wood > -9) p = mul(_RainBoat, float4(aboard.x, wood, aboard.z, 1)).xyz;
+                    // On soaked wood little is thrown up, and it is gone at once.
+                    float size = wood > -9 ? 0.012 + 0.022 * e.y * e.y : (m.z == 1 ? 0.045 : m.z == 2 ? 0.035 : m.z == 3 ? 0.045 : 0.025) * (0.6 + 0.8 * e.y);
                     float3 to = p - _WorldSpaceCameraPos;
                     float2 q = float2(corner == 1 || corner == 2 || corner == 4, corner == 2 || corner == 4 || corner == 5);
                     float3 side = normalize(cross(float3(0, 1, 0), to));
@@ -102,8 +123,8 @@ Shader "WildCamping/Rain"
                     float3 at = p + side * (q.x - 0.5) * size * 1.6 + float3(0, q.y * size, 0);
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(at));
                     o.light = Light(p, normalize(to), 1.2) * 0.55; // clear water shows what lies round it: white it was chalk on the lake
-                    o.uv = float4(q, frac(t), 0.75 * (1 - smoothstep(7, 11.5, r)));
-                    o.own = float3(d.x, abs(2 * length(to) / (UNITY_MATRIX_P._m11 * _ScreenSize.y)) / size, m.z == 3);
+                    o.uv = float4(q, wood > -9 ? frac(t) / 0.45 : frac(t), (wood > -9 ? 0.4 : 0.75) * (1 - smoothstep(7, 11.5, r)));
+                    o.own = float3(d.x, abs(2 * length(to) / (UNITY_MATRIX_P._m11 * _ScreenSize.y)) / size, wood > -9 ? 2 : m.z == 3);
                     return o;
                 }
 
@@ -148,19 +169,20 @@ Shader "WildCamping/Rain"
                     float t = i.uv.z, pixel = i.own.y;
                     float2 at = float2((i.uv.x - 0.5) * 1.6, i.uv.y); // in heights of the splash
                     a = 0;
-                    for (int k = 0; k < (i.own.z ? 3 : 6); k++)
+                    for (int k = 0; k < (i.own.z == 1 ? 3 : i.own.z == 2 ? 4 : 6); k++)
                     {
                         float3 h = frac(i.own.x * float3(191.7, 317.3, 523.9) + k * float3(0.618, 0.382, 0.271));
+                        h = frac(h * (h.yzx * 41.3 + 17.7)); // evenly stepped alone, the beads of a splash stood in a straight row
                         float up = 0.35 + 0.6 * h.y, r = 0.02 + 0.035 * h.z * h.z, wide = max(r, 0.7 * pixel);
                         float2 bead = float2((h.x - 0.5) * 1.3 * t, 4 * t * (up - t));
                         a += bead.y > 0 ? smoothstep(1.2, 0.5, length(at - bead) / wide) * min(1, r * r / (wide * wide)) : 0;
                     }
-                    if (i.own.z)
+                    if (i.own.z == 1)
                     {
                         float high = 3.2 * t * (1 - t) * (0.35 + 0.65 * frac(i.own.x * 77.7)), thin = 0.07 - 0.045 * at.y / max(high, 0.01), wide = max(thin, 0.7 * pixel);
                         a += 0.8 * smoothstep(1.1, 0.4, abs(at.x) / wide) * min(1, thin / wide) * smoothstep(high + 0.03, high - 0.03, at.y);
                     }
-                    a += 0.3 * smoothstep(0.14, 0.03, at.y) * smoothstep(0.16 + 0.5 * t, 0.06 + 0.4 * t, abs(at.x)) * (1 - t) * (1 - t);
+                    a += (i.own.z == 2 ? 0 : 0.3) * smoothstep(0.14, 0.03, at.y) * smoothstep(0.16 + 0.5 * t, 0.06 + 0.4 * t, abs(at.x)) * (1 - t) * (1 - t);
                     a = saturate(a) * (1 - t * t);
                 }
                 a *= i.uv.w;

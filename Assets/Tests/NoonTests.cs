@@ -75,7 +75,7 @@ public class NoonTests
         s.noon = 0; Assert.That(Goals.Next(s).key, Is.Not.EqualTo("noon"));
     }
 
-    /// From the ring one is told to throw at, by the brook's own current: whatever the rod, it comes before the fish, and four of five throws that go astray do too. The brook is reached by its name: the tests do not see the game's own assembly.
+    /// From the ring one is told to throw at, by the brook's own current: whatever the rod, it comes before the fish, and three of four throws that go astray do too: with the fly no more, for the leader is not yet straight as it comes down (Lead.Reach). The brook is reached by its name: the tests do not see the game's own assembly.
     [Test]
     public void WhatIsThrownAtTheMarkDriftsPastTheFish([Values] Lead.Rig rig)
     {
@@ -102,19 +102,19 @@ public class NoonTests
                     all++;
                     calls = 0;
                     (UnityEngine.Vector3 stand, UnityEngine.Vector3 lands)? last = null;
-                    foreach (var so in Lead.From(rig, 1, stand, fish, face, fly ? 8 : 5, fly ? 9.9f : 14, 9.3f, Flow, p => Flow(p) != default ? 1 : 0, _ => 0, (_, _) => true)) last = so;
+                    foreach (var so in Lead.From(rig, 1, stand, fish, face, fly ? 8 : 5, fly ? 9.9f : 14, Lead.Cast, Flow, p => Flow(p) != default ? 1 : 0, _ => 0, (_, _) => true)) last = so;
                     most = System.Math.Max(most, calls);
                     if (last is not { } post) { none++; continue; }
                     var mark = post.lands; stand = post.stand;
                     Assert.That(Lead.Passes(rig, 1, mark, stand, fish, face, Flow, out float nearest), $"{i} {aside} {bank}");
                     Assert.That(nearest, Is.LessThan(fly ? 0.9f : rig == Lead.Rig.Lure ? 3 : 4), $"{i} {aside} {bank}");
-                    if (fly) mark = stand + (mark - stand).normalized * 9.3f; // it goes as far as a first cast goes, not as far as the ring is
+                    if (fly) mark = stand + (mark - stand).normalized * Lead.Cast; // it goes as far as a first cast goes, not as far as the ring is
                     for (int k = 0; k < 8; k++) { astray++; if (Lead.Passes(rig, 1, mark + new UnityEngine.Vector3(UnityEngine.Mathf.Cos(k * UnityEngine.Mathf.PI / 4), 0, UnityEngine.Mathf.Sin(k * UnityEngine.Mathf.PI / 4)) * 0.5f, stand, fish, face, Flow, out _)) past++; }
                 }
         System.Console.WriteLine($"{rig}: {all} places, {none} without a mark, {past} of {astray} astray by half a metre pass; {most} calls at most");
         Assert.That(most, Is.LessThan(12000), "looks at the current so often: some 1 ms here, several in the game, given out over frames (Guide.Reckon)");
         Assert.That(none, Is.LessThan(all / 5), $"{none} of {all} without a mark");
-        Assert.That(past, Is.GreaterThan(astray * 0.8f), $"{past} of {astray}");
+        Assert.That(past, Is.GreaterThan(astray * 0.75f), $"{past} of {astray}");
     }
 
     /// Over a straight, even current: from a slope one is sent to flat ground beside it, but not where nobody can stand; and a ring clear of stones comes before one that touches them.
@@ -127,7 +127,7 @@ public class NoonTests
             var beside = UnityEngine.Vector3.Cross(UnityEngine.Vector3.up, stand.normalized);
             float Steep(UnityEngine.Vector3 p) => UnityEngine.Vector3.Dot(p - stand, beside) > 0.5f ? 0.05f : 0.29f;
             (UnityEngine.Vector3, UnityEngine.Vector3)? last = null;
-            foreach (var so in Lead.From(Lead.Rig.Fly, 1, stand, fish, face, 8, 9.9f, 9.3f, _ => new(0, 0, -0.5f), open, Steep, (at, _) => !held || Steep(at) > 0.1f)) last = so;
+            foreach (var so in Lead.From(Lead.Rig.Fly, 1, stand, fish, face, 8, 9.9f, Lead.Cast, _ => new(0, 0, -0.5f), open, Steep, (at, _) => !held || Steep(at) > 0.1f)) last = so;
             return (last, last is { } l ? Steep(l.Item1) : 9);
         }
         Assert.That(Best(_ => 1, false).level, Is.LessThan(0.1f));

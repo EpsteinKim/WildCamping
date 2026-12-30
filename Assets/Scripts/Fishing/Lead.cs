@@ -10,8 +10,10 @@ public static class Lead
     public enum Rig { Float, Fly, Lure }
 
     public const float Error = 0.7f;                // metres a throw at the ring goes astray
-    /// Metres from the fly back to the line that frightens (Angler.LineAt), as the leader really lies when it has come down: a measured figure goes here.
-    public const float Reach = FlyLine.LeaderPieces * FlyLine.Piece;
+    /// Metres from the fly back to the line that frightens (Angler.LineAt), as the leader lies in the moment it comes down, which decides: that it lies straight 1.4 s later, 2.69 m, changed nothing in NoonTests (method, RodProbe).
+    public const float Reach = 1.96f;
+    /// Metres to where a first cast lies, thrown when the line is straight behind (the same measure).
+    public const float Cast = 9.4f;
     const float Falls = 10, Settles = 0.8f; // m/s at which float and lure come down; seconds before what has come down is looked at
     const float Step = 0.25f, Even = 0.15f; // Even: a rise in half a metre that nobody minds standing on
 

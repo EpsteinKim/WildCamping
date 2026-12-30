@@ -779,7 +779,9 @@ public partial class Angler : MonoBehaviour
                 * Mathf.Lerp(1, way.sqrMagnitude > 1e-8f ? Mathf.Clamp01(-way.normalized.y) : 1, hanging);
             // Swung up level with the tip in a fifth of a second, the load went at once and the tip sprang back over (RodLiftTip, 0.2 to 0.3 s):
             // the hand follows with the rod, and the blank is unloaded over a quarter second.
-            landedPull = Mathf.MoveTowards(landedPull, holds, dt * (holds < landedPull ? 30 : 400));
+            // Not hanging on the line, it goes as fast as the line goes slack: at 30 N/s the pull left after the landing drew the tip down for 0.2 s,
+            // the bend from 65 to 78 degrees in the 0.1 s after a 3.6 kg carp was landed (WalkCheck.Landed, 2026-12-30).
+            landedPull = Mathf.MoveTowards(landedPull, holds, dt * (holds < landedPull ? Mathf.Lerp(120, 30, Mathf.SmoothStep(0, 1, hanging)) : 400));
             // What is left of it as it dies away pulls down, not along a line now lying over level to a mouth swung up beside the tip: so it curled
             // the tip over into a hook (RodLiftTip 0.2 to 0.3 s).
             float plumb = way.sqrMagnitude > 1e-8f ? Mathf.Clamp01(-way.normalized.y) : 1;

@@ -41,9 +41,9 @@ Proposed: iron lying in the coals, its tip dull red; taken up (0.6 s), carried o
 - Set `Empty` on a hold whose hand goes on to another thing, and leave no frame without a hold between them (trap.md 12).
 
 ## Built (2026-12-30)
-`Making` keeps time, stuff and words; a `Handwork` shows things and hands (`Comes`, `Show`, `After`, `Leaves`, `Clear`). Look: `UNITY_LIMIT=300 Tools/unity.sh WalkCheck.Handworks "WALKED"` (cord, fat, resin, then the trap; with the trap first the next scene hung at its first picture, cause not found).
+`Making` keeps time, stuff and words; a `Handwork` shows things and hands (`Comes`, `Show`, `After`, `Leaves`, `Clear`). Look: `UNITY_LIMIT=300 Tools/unity.sh WalkCheck.Handworks "WALKED"` (cord, fat, resin). Not in one run after TrapCheck: the second scene hung at its first picture, cause not found.
 - `Melting` (2 and 3): walks to the fire, kneels, cup of the flask at the edge of the coals, stick in the left, three pieces, twig in the right; then the cup is taken with a cloth and tilted. Without a burning fire, or without the flask's cup, the old rubbing is shown. Seen: hands 0.0 cm off their holds, arms and words good.
-  - The bed of raked coals is 36 cm across: raked to 0.28 m its lumps stood up inside the cup (0.31 m). Reckoned for 36 directions, at 0.12 none is under it. NOT seen since.
+  - The bed of raked coals is 36 cm across: raked to 0.28 m its lumps stood up inside the cup (0.31 m). Reckoned for 36 directions, at 0.12 none is under it, and none is seen in it. Still odd: the cup now stands on the ash a few cm from the grey coals and further from the red ones.
   - Shortcuts: the cup already stands there when one arrives; nothing is poured into another vessel; no step bob on the way.
-- `Twisting` (1): 1.6 s a wrap. In the first run the hands were under the lower edge (24 degrees down, and the view narrows to 0.64 while making). Raised to 8 degrees; NOT seen: neither fingers nor strands have been judged yet.
+- `Twisting` (1): 1.6 s a wrap. In the first run the hands were under the lower edge (24 degrees down, and the view narrows to 0.64 while making). Raised to 8 degrees: both hands, both strands and the growing cord are in view, hands 0.0 cm off their holds. Still odd: the loose strand kinks sharply at the middle finger; the finished hank is much thicker cord than the one twisted.
 - Not begun: scraping with a knife, burning a mark.

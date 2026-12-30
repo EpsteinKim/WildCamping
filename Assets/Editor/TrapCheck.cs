@@ -11,7 +11,8 @@ public static class TrapCheck
     const int Wide = 1600, High = 900;
     const float Dt = 1 / 60f;
     /// Only the hands let go under water, the sleeve with several shares of the wet's dark, and one picture of the morning.
-    public static bool Brief;
+    static bool Brief;
+    public static void Short() { Brief = true; Look(); }
 
     public static void Look()
     {

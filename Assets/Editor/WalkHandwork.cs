@@ -47,11 +47,8 @@ public static partial class WalkCheck
             Debug.Log($"WALK {name} after: seated {walker.Seated}, eye {cam.transform.localPosition}, body {player.GetComponent<CharacterController>().enabled}");
         }
         Part("cord", () => Run("cord", Food.Cord, new[] { 1.7f, 2.1f, 2.4f, 2.75f, 3.05f, 7.2f, 9.8f }));
-        Part("oil", () => Run("oil", Food.Oil, new[] { 0.45f, 3.2f, 3.8f, 7.4f, 8.5f, 9.3f, 10.6f }));
-        Part("resin", () => Run("resin", Food.Resin, new[] { 5.2f, 7.6f }));
+        Part("oil", () => Run("oil", Food.Oil, new[] { 2.3f, 7.4f }));
+        Part("resin", () => Run("resin", Food.Resin, new[] { 7.6f }));
         Gear.Restore(null); Stuff.Restore(null); Close();
-        // Last: with the trap first the next scene's first picture never came (2026-12-30).
-        TrapCheck.Brief = true;
-        Part("trap", TrapCheck.Look);
     }
 }

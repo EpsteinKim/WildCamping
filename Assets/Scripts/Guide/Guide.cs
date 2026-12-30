@@ -508,7 +508,7 @@ public partial class Guide : MonoBehaviour
         Hint.Pass(dt);
         if (thrown && angler.LineOut) soaked += dt;
         Reckon();
-        if ((wait -= dt) < 0) { wait = 0.25f; Think(); }
+        if ((wait -= dt) < 0) { wait = 0.25f; Think(); Noon.Marked = noon == 3 && there; }
         foreach (var led in ways.Values) led.now = Vector3.Lerp(led.now, led.to, 1 - Mathf.Exp(-3 * dt));
         Read(dt);
         Casts(dt);
@@ -553,13 +553,13 @@ public partial class Guide : MonoBehaviour
     {
         met = Mathf.MoveTowards(met, 0, Time.deltaTime * 0.8f);
         if (Level == 0 || angler.Lands is not { } at) { aim = null; return; }
-        if (Throwing && Flat(at - Ring).magnitude < (!Learning ? 1.5f : angler.Way == Tackle.Fly ? Spread / 2 : Spread)) Target(met = 1);
+        if (Throwing && Flat(at - Ring).magnitude < (!Learning ? 1.5f : angler.Way == Tackle.Fly ? Mathf.Min(Round, Spread / 2) : Round)) Target(met = 1);
         bool dry = WaterLevel.Still(at) - Height(at) < 0.05f;
         aim = Glow.At(at + Vector3.up * 0.1f, 0.5f + 0.03f * Flat(at - eye.position).magnitude, dry ? new Color(1, 0.3f, 0.16f) : new Color(0.4f, 0.8f, 1), 1.2f, dry ? -2 : -1, aim);
     }
 
     /// The ring one throws at, filled; it lights up while the throw would come down in it.
-    void Target(float bright, float form = -1.25f) => target = Glow.At(Ring + Vector3.up * 0.1f, Learning ? Spread : 2, Color.Lerp(Glow.Warm, new Color(1, 0.9f, 0.6f, 1), bright), Lasts, form, target);
+    void Target(float bright, float form = -1.25f) => target = Glow.At(Ring + Vector3.up * 0.1f, Learning ? Round : 2, Color.Lerp(Glow.Warm, new Color(1, 0.9f, 0.6f, 1), bright), Lasts, form, target);
 
     /// What can be used, near by; everything useful while looking round.
     public void Outline(bool all)
@@ -575,11 +575,12 @@ public partial class Guide : MonoBehaviour
         if (Bitten) return;
         foreach (var n in Glow.Noted) if (n.called > 0) Glow.At(n.at, n.radius, new Color(1, 0.72f, 0.25f, 0.8f * n.called * others), Lasts, n.tall);
         // Come down, the fly is seen in the ring it was thrown at, a moment before that goes.
-        if (Throwing && Floats && fresh < 1) Target(Flat(angler.Loop.Fly - Ring).magnitude < Spread ? 1 : 0, -1.3f); // its edge only: the fill lay over the fly and paled it
+        if (Throwing && Floats && fresh < 1) Target(Flat(angler.Loop.Fly - Ring).magnitude < Round ? 1 : 0, -1.3f); // its edge only: the fill lay over the fly and paled it
         if (Busy || stool && stool.Busy) return; // both arms round the log: nothing here can be used
         // What the task is about, from farther off: its mark fades as one comes near, and the thing itself takes over.
         // Thrown from elsewhere, neither shows: "now!" stood over a ring no throw from there reaches, and a place to walk to first.
-        if (Throwing || Learning && !midcast) Target(met);
+        // At noon one thing at a time: first where to stand.
+        if (Throwing || Learning && !midcast && noon < 2) Target(met);
         if (Learning && !there && !midcast) standing = Glow.At(post.Value.stand + Vector3.up * 0.1f, 0.6f, Glow.Bright, Lasts, -1.4f, standing);
         if (Wanted is { } thing) Glow.Hum(thing, Glow.Warm, Lasts);
         // The wood it hides under too: at dusk it was one dark lump more.
@@ -914,6 +915,8 @@ public partial class Guide : MonoBehaviour
         if (s.name is Lands or Post && midcast) return; // the disc is enough while one aims: with a long line the name lay on the blue ring
         // The rod in the hand would lie under the words: both stand left of it, the mark as near as it can.
         var under = p + new Vector2(0, s.name == Post ? text * 1.9f : -text * 1.25f); // below its ring: above it the words stood between two rings
+        // Before the fish of the noon, on the side away from it.
+        if (s.name == Lands && noon == 3 && Noon.Lie is { } lie && OnScreen(lie, wide, high) is { } fish) under = p + new Vector2(p.x < fish.x ? -span / 2 : span / 2, p.y > fish.y ? text * 1.25f : -text * 1.25f);
         float rod = RodAt(under, span / 2, text * 1.5f, wide, high, s.aside);
         if (s.aside = rod < float.PositiveInfinity) (p.x, under.x) = (s.name is Lands or Post ? p.x : Mathf.Min(p.x, rod - text), Mathf.Min(under.x, rod - text * 0.9f - span / 2));
         if (!first) Ink.Back(p, 0, text * 0.7f, 0.5f * shade);

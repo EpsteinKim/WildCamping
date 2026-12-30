@@ -23,6 +23,8 @@ public abstract class Chore : MonoBehaviour
 
     /// Something is in the hands.
     public virtual bool Busy => false;
+    /// The key that puts down what is in the hands, as words name it: "E로", "Tab으로"; null while the work ends by itself or in its own way.
+    public virtual string Down => null;
     /// Work so small that the head bends closer to it (Camper.Bend).
     public virtual bool Fine => false;
     /// The left button means something here, so the rod must be away.

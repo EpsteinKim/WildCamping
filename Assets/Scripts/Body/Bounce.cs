@@ -147,9 +147,12 @@ public class Bounce : MonoBehaviour
         // The picture keeps a thing's own colour in 8 bits. Turned down to 0.04 skin had so few steps left that it came out in yellow patches: before the hearth it keeps 0.15, and lets as much less of the fire through.
         // What of the fire falls on the backs from above is more by as much, and what comes back from the player half.
         float kept = Mathf.Max(bears, 0.15f * reds), lets = reds * bears / kept, half = 1 - 0.7f * (1 - bears / kept);
+        // By a fire at dusk the raised sky, even without its violet, made plaster of the hands: beside the flames one sees that sky dimmer, and what it lights warm. Not by day, nor in deep night, when little of the sky is left.
+        float hearthside = (reds + beside) * Mathf.InverseLerp(1, 8, heat) * Mathf.InverseLerp(-0.26f, -0.16f, Day.ToSun(Day.Clock).y);
+        var skinned = Tinted(dusk, Fireside, 0.7f * hearthside) * Mathf.Lerp(1, 0.6f, hearthside);
         foreach (var r in held)
         {
-            var own = (cloth.Contains(r) ? sleeve : dusk) + near;
+            var own = (cloth.Contains(r) ? sleeve : r.name == "skin" ? skinned : dusk) + near;
             // An arm's own colour is turned down and the light from all round up by as much: only what comes straight from the sun is less.
             // So with the rod in it: the cork burnt white beside a hand that did not.
             bool arm = Arms(r) || gear.Contains(r);
@@ -268,6 +271,7 @@ public class Bounce : MonoBehaviour
         return Tinted(sky, white, pale);
     }
 
+    static readonly Vector3 Fireside = new(1.28f, 0.97f, 0.68f);
     static readonly Vector3 UnderCrowns = new(1.12f, 1, 0.68f);
     /// As bright, `share` of its hue traded for `white`.
     static SphericalHarmonicsL2 Tinted(SphericalHarmonicsL2 light, Vector3 white, float share)

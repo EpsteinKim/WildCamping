@@ -12,7 +12,16 @@ public partial class Angler
 {
     public Tackle Way { get; private set; }
     /// Which lure is tied on: the wooden minnow, or else the spoon.
-    public bool Wooden { get; private set; }
+    public bool Wooden => Carved >= 0 ? Carving.Rule(Carving.All[Carved]).wooden : Plain;
+    /// The same of the bought one, which waits in the pocket while a carved one is on.
+    public bool Plain { get; private set; }
+    /// Which of the lures whittled by the fire is on the line (Carving.All), -1 for none.
+    public int Carved { get; private set; } = -1;
+    bool Stout => Carved >= 0 && Carving.All[Carved].Has(Carving.Cut.Stout);
+    /// It has the minnow's form and swims as it does, whether it floats or not.
+    bool Minnowy => Wooden || Carved >= 0;
+    /// How fast it beats as it is drawn, against the spoon: a slim body trembles, a stout one swings.
+    public float Flutter => Carved >= 0 ? Stout ? 0.95f : 1.9f : Wooden ? 1.35f : 1;
     /// The float rod rigged with a lead on the bottom instead of the float.
     public bool Ledger { get; private set; }
     Transform sinker, rest, bead;
@@ -81,7 +90,7 @@ public partial class Angler
             if (from < 1.5f && !Elsewhere) Hint.Offer("왼쪽 버튼  들어 채기        F  그냥 들기");
             // Read as well as heard, and from which side, already while it only mouths the bait, for the take itself lasts a second or two: once a bite, over whatever the hands are at (Camper offers its own words after this).
             bool rings = Sim.Fish is FishState.Nibbling or FishState.Taking;
-            if (rings && !rang && (Far || Elsewhere || from > 1.5f)) Hint.Say(Quarters[Mathf.RoundToInt(Vector3.SignedAngle(Flat(transform.forward), Flat(layButt - transform.position), Vector3.up) / 90) & 3] + "에서 방울이 톡톡 울린다. 낚싯대로 돌아가, 세게 울리면 왼쪽 버튼으로 챕니다");
+            if (rings && !rang && (Far || Elsewhere || from > 1.5f)) Hint.Say(Crafts.Bells(Quarters[Mathf.RoundToInt(Vector3.SignedAngle(Flat(transform.forward), Flat(layButt - transform.position), Vector3.up) / 90) & 3], TryGetComponent<Camper>(out var camper) ? camper.Down : null));
             rang = rings;
             bool back = wander > 1.6f && from < 0.8f && !Elsewhere;
             if (pressed || Reel || back || Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
@@ -384,6 +393,8 @@ public partial class Angler
         Save.Part("fly", () => Pattern, p => Tie(p));
         Save.Part("nymph", () => Nymph, on => { Nymph = on; if (on) LookNymph(); });
         Save.Part("other lures", () => others, n => { others = n; PaintLures(); });
+        Save.Part("carved lures", Carving.Kept, Carving.Restore); // before the one on the line
+        Save.Part("carved on the line", () => Carved, i => Wear(Carving.There(i) ? i : -1));
         Save.Part("ledger", () => Ledger, on => { Ledger = on; if (Sim != null && Way == Tackle.Float && Sim.Ledger != on) NewRig(); });
         Save.Part("pressure", () => Pressure.All, list => { Pressure.All.Clear(); if (list != null) Pressure.All.AddRange(list); }, list => list?.FindAll(t => !Land.Gone(t.at)).ConvertAll(t => { t.at = Land.At(t.at, out _); return t; }));
         Save.Part("retrieves", () => Retrieve.Learnt, list => { Retrieve.Learnt.Clear(); if (list != null) Retrieve.Learnt.AddRange(list); });
@@ -507,7 +518,8 @@ public partial class Angler
             hairLook = Paint(whiteSkin, HairColour, 0.25f);
             hairLook.SetFloat("_EmissiveExposureWeight", 0);
             var hairBack = Paint(whiteSkin, new Color(0.02f, 0.025f, 0.02f), 0.25f);
-            hairs = new[] { spoon, minnowLure }.Select(l =>
+            MakeCarved();
+            hairs = new[] { spoon, minnowLure, carved }.Where(l => l).Select(l =>
             {
                 var hair = Shape(PrimitiveType.Cylinder, hairLook, l, Vector3.zero, Vector3.one, -90); // its tips to the tail
                 hair.GetComponent<MeshFilter>().sharedMesh = hairTuft ??= Tuft(24, 0.45f, 0.07f);
@@ -629,8 +641,9 @@ public partial class Angler
         fly.gameObject.SetActive(inHand && Way == Tackle.Fly);
         loose.gameObject.SetActive(inHand && Way == Tackle.Fly);
         lure.gameObject.SetActive(inHand && Way == Tackle.Lure && !Bare);
-        spoon.gameObject.SetActive(!Wooden);
-        minnowLure.gameObject.SetActive(Wooden);
+        spoon.gameObject.SetActive(!Minnowy);
+        minnowLure.gameObject.SetActive(Minnowy && !(Carved >= 0 && carved));
+        LookCarved();
         if (Way != Tackle.Float) { bobber.gameObject.SetActive(false); sinker.gameObject.SetActive(false); if (rest) { rest.gameObject.SetActive(false); bead.gameObject.SetActive(false); } }
         if (onHook) onHook.gameObject.SetActive(inHand && Way == Tackle.Float);
         if (rest && !inHand) { rest.gameObject.SetActive(false); bead.gameObject.SetActive(false); }
@@ -656,7 +669,7 @@ public partial class Angler
         if (Changing || Kneeling || over != 0 || Sim.Fish != FishState.None || Way == to) return false;
         if (thrown || Fighting) { Hint.Say("먼저 오른쪽 버튼으로 줄을 감아 들이세요"); return false; } // a fly is never `thrown`, and a fish may have it in its mouth
         if (chase != null) Lose();
-        (next, nextWooden, change, trading) = (to, Wooden, 0, true);
+        (next, nextWooden, change, trading) = (to, Plain, 0, true);
         (this.into, this.outOf, this.swapped) = (into, outOf, swapped);
         Did?.Invoke(TackleSound.Change, rod.position);
         return true;
@@ -669,7 +682,7 @@ public partial class Angler
     public bool Tie(bool wooden)
     {
         Ready();
-        if (Way != Tackle.Lure || Wooden == wooden && !Bare || Changing || Kneeling || over != 0 || Sim.Fish != FishState.None || thrown) return false;
+        if (Way != Tackle.Lure || Plain == wooden && Carved < 0 && !Bare || Changing || Kneeling || over != 0 || Sim.Fish != FishState.None || thrown) return false;
         (next, nextWooden, tying, trading, change, fitting) = (Way, wooden, true, false, 0, 0);
         Did?.Invoke(TackleSound.Change, rod.position);
         return true;
@@ -678,13 +691,13 @@ public partial class Angler
     /// The lure on the line, or the one that was, to be held in the hand.
     public Transform LureCopy(Transform parent)
     {
-        var copy = Instantiate(Wooden ? minnowLure : spoon, parent, false);
+        var copy = Instantiate(Carved >= 0 && carved ? carved : Minnowy ? minnowLure : spoon, parent, false);
         copy.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
         copy.gameObject.SetActive(true);
         return copy;
     }
     /// The ring at its nose that the line goes through (Tools/make_tackle.py).
-    public Vector3 LureRing => Wooden ? new(0, 0.0005f, 0.0376f) : new(0, 0.0002f, 0.0303f);
+    public Vector3 LureRing => Minnowy ? new(0, 0.0005f, 0.0376f) : new(0, 0.0002f, 0.0303f);
 
     /// Carved from a hand's breadth of wood: a dark back, a pale belly, an eye, and the lip that makes it dive.
     static void Minnow(Transform root, System.Func<Color, Material> paint, Material steel)
@@ -738,7 +751,7 @@ public partial class Angler
             if (oldOne) oldOne.Hooked();
             if (Way == Tackle.Lure && !jigging && style != Style.None)
             {
-                Retrieve.Took(comer.name, style, Wooden);
+                Retrieve.Took(comer.name, style, Wooden, Carved >= 0);
                 Hint.Once("retrieve", $"{Retrieve.Names[(int)style]}에 물었다. 좋아하는 감는 법은 물고기마다 달라 수첩에 적어 둡니다   N  수첩");
             }
             return;
@@ -1072,25 +1085,49 @@ public partial class Angler
     }
 
     int others; // bit 0: the spoon on the line is the blackened one; bit 1: the minnow the silvered one
-    bool Other => (others & (Wooden ? 2 : 1)) != 0;
+    bool Other => Carved >= 0 ? Carving.Rule(Carving.All[Carved]).other : (others & (Plain ? 2 : 1)) != 0;
 
-    /// With the lure at the hand, the wheel changes between it and the same one in its other colours, once a catch has shown them (Openings).
+    /// With the lure at the hand, the wheel changes between it, the same one in its other colours, once a catch has shown them (Openings), and those whittled by the fire.
     void ChooseLure()
     {
-        if (Way != Tackle.Lure || !Idle || Bare || thrown || !Openings.Open(Wooden ? Openings.Silver : Openings.Dark, Catches)) return;
+        if (Way != Tackle.Lure || !Idle || Bare || thrown) return;
+        bool opened = Openings.Open(Plain ? Openings.Silver : Openings.Dark, Catches);
+        if (!opened && !Carving.All.Exists(c => !c.Has(Carving.Cut.Lost))) return;
         if (!pouch) pouch = GetComponent<Pouch>();
         if (pouch && pouch.Open) return;
-        if (idle > 1) Hint.Once(Wooden ? "silver lure" : "dark lure", Wooden ? "휠로 은빛 잔고기 빛깔의 루어로 바꿔 달 수 있습니다" : "휠로 그을린 검은 스푼으로 바꿔 달 수 있습니다. 밤에 좋습니다");
+        if (idle > 1 && opened && Carved < 0) Hint.Once(Plain ? "silver lure" : "dark lure", Plain ? "휠로 은빛 잔고기 빛깔의 루어로 바꿔 달 수 있습니다" : "휠로 그을린 검은 스푼으로 바꿔 달 수 있습니다. 밤에 좋습니다");
         float wheel = Controls.Step;
         if (wheel == 0) return;
         bool gliding = Time.time < rigTurned + 0.5f; // as in ChooseRig
         rigTurned = Time.time;
         if (gliding) return;
-        others ^= Wooden ? 2 : 1;
+        // The plain one, its other colour, then the carved ones in the order they were made.
+        int bit = Plain ? 2 : 1, first = opened ? 2 : 1, all = first + Carving.All.Count, to = Carved >= 0 ? first + Carved : (others & bit) != 0 && opened ? 1 : 0;
+        do to = (to + (wheel > 0 ? 1 : all - 1)) % all; while (to >= first && !Carving.There(to - first));
+        if (to < first) others = to == 1 ? others | bit : others & ~bit;
         (fitting, fitted) = (FitSwap, 1);
         PaintLures();
+        Wear(to - first);
         Did?.Invoke(TackleSound.Change, tip);
-        Say((Wooden ? Other ? "은빛 나무 루어" : "나무 루어" : Other ? "검은 스푼" : "놋쇠 스푼") + (Wooden ? "를" : "을") + " 달았다");
+        Say(Carved >= 0 ? Carving.Name(Carving.All[Carved]) + "를 달았다" : (Wooden ? Other ? "은빛 나무 루어" : "나무 루어" : Other ? "검은 스푼" : "놋쇠 스푼") + (Wooden ? "를" : "을") + " 달았다");
+    }
+
+    /// Puts a carved lure on the line, or with -1 the bought one again.
+    void Wear(int i)
+    {
+        Carved = Mathf.Max(-1, i);
+        if (Sim != null && Way == Tackle.Lure) NewRig(); // it floats or sinks as it was made
+        Dress();
+    }
+
+    /// A new one from the knife: into the box, and on the line unless that is out.
+    public void Keep(Carving.Cut cut)
+    {
+        Carving.All.Add(cut);
+        Spares--; // its hooks
+        if (Way == Tackle.Lure && (thrown || over > 0 || Sim is { Fish: not FishState.None })) return; // not Idle: at the fire the rod is out of the hands
+        Bare = false;
+        Wear(Carving.All.Count - 1);
     }
 
     /// Soot over the brass; silver over the painted flanks, the dark back stays.
@@ -1241,9 +1278,9 @@ public partial class Angler
     public void TakeUp(Tackle to, bool quiet = false, bool wooden = false, bool bare = false)
     {
         Bare = quiet ? bare : Bare && !tying;
-        if (tying) Spares = Pocket; // tied on at the camp's rest, where there are more
+        if (tying) (Spares, Carved) = (Pocket, -1); // tied on at the camp's rest, where there are more
         tying = false;
-        (Way, Wooden, change) = (to, quiet ? wooden : nextWooden, quiet ? 1 : change);
+        (Way, Plain, change) = (to, quiet ? wooden : nextWooden, quiet ? 1 : change);
         NewRig();
         Dress();
         if (quiet) return;
@@ -1761,7 +1798,7 @@ public partial class Angler
         if (!splashed || at.y > waterAt + (Wooden ? 0.05f : 0)) return;
         Snag(at, ground, dt);
         // The blade beats as it is drawn through the water, down to the hand.
-        if ((Reel || Rower.Under) && !Sim.Stuck) bendSpeed += Vector3.up * (Mathf.Sin(clock * 55) * 9 * Mathf.Min(moving, 1) * dt);
+        if ((Reel || Rower.Under) && !Sim.Stuck) bendSpeed += Vector3.up * (Mathf.Sin(clock * 55 * (Carved >= 0 ? Flutter / 1.35f : 1)) * (Stout ? 13 : 9) * Mathf.Min(moving, 1) * dt);
         if (chase?.State == ChaseState.Taken)
         {
             Sim.Carry(chase.At, tip, waterAt);
@@ -1796,7 +1833,7 @@ public partial class Angler
         var along = (Sim.Line[^2] - Sim.Line[^1]).normalized;
         if (along.sqrMagnitude < 0.5f) along = Vector3.up;
         // Seen from the eye: never shorter than some 14 px of a 1440 picture out to 12 m and beyond, growing smoothly, its true size within 4 m.
-        float away = Vector3.Distance(eye.position, at), seen = Mathf.Clamp(14f / 1440 * 2 * Mathf.Tan(Lens.fieldOfView * 0.5f * Mathf.Deg2Rad) * away / (Wooden ? 0.07f : 0.055f), 1, 4);
+        float away = Vector3.Distance(eye.position, at), seen = Mathf.Clamp(14f / 1440 * 2 * Mathf.Tan(Lens.fieldOfView * 0.5f * Mathf.Deg2Rad) * away / (Minnowy ? 0.07f : 0.055f), 1, 4);
         // On the bed it lies along it: drawn along the line it stood with its tail in the stones, and only the hook showed.
         float room = held ? 1 : Mathf.Clamp01((at.y - Mathf.Max(Sim.Floor - 0.02f, under)) / (0.055f * seen));
         if (along.y > room)
@@ -1808,8 +1845,8 @@ public partial class Angler
         wobble += dt * (Sim.Stuck ? 0 : 4 + 22 * Mathf.Min(moving, 1.2f));
         float beat = splashed && !Sim.Stuck ? Mathf.Clamp01(moving * 2) : 0;
         // The spoon rocks from side to side; the minnow wags its tail, nose down.
-        if (Wooden && splashed && beat < 0.2f) along = Vector3.ProjectOnPlane(along, Vector3.up).normalized;
-        var want = Quaternion.LookRotation(along) * (Wooden ? Quaternion.Euler(16 * beat, Mathf.Sin(wobble * 1.4f) * 17 * beat, Mathf.Sin(wobble * 1.4f + 0.8f) * 13 * beat)
+        if (Minnowy && splashed && beat < 0.2f && room >= 1) along = Vector3.ProjectOnPlane(along, Vector3.up).normalized;
+        var want = Quaternion.LookRotation(along) * (Minnowy ? Quaternion.Euler(16 * beat, Mathf.Sin(wobble * Flutter) * (Carved < 0 ? 17 : Stout ? 27 : 9) * beat, Mathf.Sin(wobble * Flutter + 0.8f) * (Carved < 0 ? 13 : Stout ? 9 : 24) * beat)
             : Quaternion.Euler((30 + 16 * Mathf.Sin(wobble * 0.5f)) * beat, Mathf.Cos(wobble) * 20 * beat, Mathf.Sin(wobble) * 55 * beat));
         // Drawn nose down against the pull, as a wound spoon swims: its broad side then turns towards the bank at each beat, where lying level it
         // showed the eye only its edge.
@@ -1817,7 +1854,7 @@ public partial class Angler
         // rocking slowly as a leaf falls, and a minnow rise nose up.
         darted = Mathf.Max(0, darted - dt);
         float sinking = splashed && !Wooden && !Sim.Stuck && !held && !Reel && darted <= 0 ? Mathf.Clamp01((at.y - Mathf.Max(GroundAt(at), under) - 0.05f) / 0.1f) * Mathf.Clamp01(waterAt - at.y) : 0;
-        if (sinking > 0) { wobble += dt * 6 * sinking; want *= Quaternion.Euler(0, 0, Mathf.Sin(wobble * 0.9f) * 50 * sinking); }
+        if (sinking > 0) { wobble += dt * 6 * sinking; want *= Quaternion.Euler(0, 0, Mathf.Sin(wobble * 0.9f) * (Minnowy ? 14 : 50) * sinking); }
         if (darted > 0) want *= Quaternion.Euler(0, 38 * Mathf.Sin(darted / 0.35f * Mathf.PI) * (Mathf.Repeat(wobble, 2) < 1 ? 1 : -1), 70 * darted / 0.35f);
         lureTurn = Quaternion.Slerp(lureTurn, want, 1 - Mathf.Exp(-25 * dt));
         // Skimming at the top it was cut by the water's surface and not drawn through it: held a little under, as deep as its drawn size needs.
@@ -1842,10 +1879,19 @@ public partial class Angler
     void Hair(float wide, float tall)
     {
         if (hairs == null) return;
+        bool feather = Carved >= 0 && carved && !Carving.All[Carved].Has(Carving.Cut.Hair);
+        if (Carved >= 0 && carved)
+        {
+            // At four metres the twelve by twenty-four pixels were a fan larger than the lure: what one whittled is known by its body.
+            var tail = Carving.Tail(Stout, HairWide * wide, HairLong * tall);
+            (wide, tall) = (tail.wide / HairWide, tail.tall / HairLong);
+            if (feather) (Stout ? stoutVanes : slimVanes).localScale = new Vector3(Mathf.Max(1, tail.wide / 0.0106f), Mathf.Max(1, tail.wide / 0.0106f), Mathf.Max(1, tail.tall / 0.034f));
+        }
         for (int i = 0; i < hairs.Length; i++)
         {
+            if (i == 2 && hairs[i].gameObject.activeSelf == feather) hairs[i].gameObject.SetActive(!feather);
             hairs[i].localScale = new Vector3(HairWide * wide, HairLong / 2 * tall, HairWide * wide); // the mesh is 2 long and 1 wide
-            hairs[i].localPosition = new Vector3(0, 0, (i == 0 ? -0.032f : -0.038f) - HairLong / 2 * tall);
+            hairs[i].localPosition = new Vector3(0, 0, (i == 0 ? -0.032f : i == 2 && Stout ? -0.030f : -0.038f) - HairLong / 2 * tall);
         }
     }
     Material wingLook; // the dry fly's pale wing, which gives back the sky's light by day (Glow)
@@ -1914,7 +1960,7 @@ public partial class Angler
             {
                 var half = (sunward + (eye.position - at).normalized).normalized;
                 // A curved blade gives back over some 30 degrees; both faces are bright metal.
-                float face = Mathf.Abs(Vector3.Dot(half, lureTurn * (Wooden ? Vector3.right : Vector3.up)));
+                float face = Mathf.Abs(Vector3.Dot(half, lureTurn * (Minnowy ? Vector3.right : Vector3.up)));
                 flash = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.86f, 0.97f, face)) * light * Mathf.Lerp(1, 0.35f, Mathf.Clamp01(deep / 1.5f)) * (Wooden ? 0.5f : 1);
             }
         }
@@ -1922,7 +1968,7 @@ public partial class Angler
         glinted = Mathf.Max(flash, glinted - dt / 0.06f);
         // Brighter with the distance, a little over life, so that the glare of it carries through the water's top as a real one's does to the eye.
         float far = Mathf.Max(1, Vector3.Distance(eye.position, at) / 4);
-        foreach (var m in Wooden ? flanks : glints) m.SetColor("_EmissiveColor", new Color(1, 0.97f, 0.9f) * (9 * far * glinted));
+        foreach (var m in Minnowy ? flanks : glints) m.SetColor("_EmissiveColor", new Color(1, 0.97f, 0.9f) * (9 * far * glinted));
     }
     Day day => dayFound ? dayFound : dayFound = FindAnyObjectByType<Day>();
     Day dayFound;

@@ -394,3 +394,8 @@ What did not:
 - The fish lie at different angles in their pictures: lay folds by the place on the body (make_dryfish.py, folds), never by the picture's own axes.
 - What the twine must be: turns sized to the stem as it is by now (DryFish.Shrunk gives it), tied under the pole and not across the fin. Hard-edged patches of colour read as camouflage: keep them weak.
 - Points added to a LineRenderer by a larger positionCount are empty until set again.
+
+## Things whittled by hand (2026-12-30)
+- A knife's work is read by flat facets and the taper to a blunt cut tail, not by grain; thin paint must stay in the grain and go where hooks and teeth reach. make_carved.py lays wear in one channel as an order (which fish leaves which scratch), so one picture serves every age.
+- Knife work before the eye: across the view the fist with the knife hides the wood. The stick points away and a little up, the blade crosses it from the lower right, the fist lies below: wood, cut and edge are all seen (Whittling.Away, Blade).
+- Closed fists seen from behind are large plain shapes; keep them low and let the thing between them take the middle.

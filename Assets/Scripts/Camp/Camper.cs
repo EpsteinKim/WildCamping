@@ -171,6 +171,9 @@ public class Camper : MonoBehaviour
 
     Chore Busy { get { foreach (var c in chores) if (c.Busy) return c; return null; } }
 
+    /// The key that frees the hands now (Chore.Down); null when they are free, or only the work's end frees them, as at the roast.
+    public string Down => Cooking != null ? null : log ? "E로" : Busy is { } chore ? chore.Down : null;
+
     /// Fine work before the eyes: nothing behind it is to be pointed out.
     public bool AtWork { get { foreach (var c in chores) if (c.Fine) return true; return false; } }
 

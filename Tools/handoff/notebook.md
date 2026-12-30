@@ -48,3 +48,20 @@ Weakest first: (1) nothing looks ahead; (2) what was seen is lost with the hint;
 - Asked `method` to change the hint "notebook" to "N  낚은 것과 본 것을 적는 수첩".
 - The book is finished: it should stay thin enough to read in a minute by the fire. Do not add to it.
 - Days 21 to 40, read as text: no evening is empty. Mended: the new moon is told on its first and last night, not on all five; a kind long not met has two shapes; both old fish away are one sentence; an old fish lost is not told as seen the same day too.
+
+## A lure whittled by the fire (plan, 2026-12-30)
+1. Nothing like it exists: the box has the bought spoon and minnow and their second colours; Gear only makes numbers better. So: `Carving` (Fishing) keeps the box of carved lures, `Whittling` (Tackle) is the chore, begun by Pouch as Tying is.
+2. It takes dry twigs, a feather or deer hair, and one spare lure out of the pocket for its hooks (there are no loose hooks). Ash and soot come from the fire, the pebble from its ring.
+3. Three choices with the wheel, E goes on, Tab puts all back: slim or stout, light or with a pebble, ash pale or soot dark.
+4. Bites: no number of its own. Light = the wooden minnow's rules and sinking, with a pebble = the spoon's; colour = the plain or the other colour that each of those has now (`Carving.Rule`). Slim or stout is only seen, heard and felt in the rod tip.
+5. At the water the wheel goes through the plain lure, its other colour and the carved ones. A carved one that breaks off is gone, the notebook keeps it.
+6. `Catch.by` = "lure:<n>"; tooth marks and the notebook's lines are counted from the catches, nothing else is saved. New save parts: "carved lures", "carved on the line".
+7. Crafts tells of it once, when all it takes is in the pouch and the lure rod is carried. The notebook's eighth entry on the page of what can be made.
+8. Model: `Tools/make_carved.py`: slim and stout body, knife, blank with bark; one material, 512 px; paint and tooth marks are laid into the picture when they change.
+9. Seen in three Unity runs: whittling by the fire, in the hand and under the tip, swimming in clear water.
+10. Left out: names given by the player, berries as a third colour, finding a lost lure again.
+
+## 깎은 루어, 끝난 자리 (12-30)
+- 모형 Tools/make_carved.py (carved.fbx, carved_d/n/m/p.png), 게임 쪽 CarvedLure.cs(칠과 이빨 자국을 한 장으로), Whittling.cs(손과 칼), TackleBuilder.Carved(재질, 필드). 새 씬 빌드가 있어야 게임에 나온다: 없으면 깎기는 아예 권해지지 않는다(Pouch.CanWhittle).
+- 보는 법: Tools/unity.sh WalkCheck.Whittled "WALKED". 본 것은 Logs/walk/479, 그 뒤 고친 것(칼 방향, 손 거리 0.46 m, 깃털 꼬리의 털 부채 없앰, 칠과 칼날 그림)은 유니티에서 아직 못 보았다.
+- 심판(사진과 그림만 본 다른 에이전트): 모형 5, 손에 든 것 6, 깎는 장면 3. 주먹은 arms가 고친다. 나무 밥(Shavings.cs, 12개), 깃털 감은 실, 둥근 몸, 물속 꼬리 크기(Carving.Tail)는 넣었고 유니티에서는 아직 못 보았다.

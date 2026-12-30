@@ -17,6 +17,7 @@ public static class Crafts
         public int bag;       // fish kept
         public bool small;    // one of them dries in a day
         public bool full;     // the pouch
+        public bool whittle;  // the lure rod is carried, no lure carved yet, and all it takes is there
     }
 
     static readonly (Gear.Thing thing, Func<Now, bool> when, string words)[] things =
@@ -48,6 +49,7 @@ public static class Crafts
             return ("drying", "작은 물고기는 말리면 불 없이도 먹습니다. 모닥불 옆 장대를 보고 E로 거세요");
         // Not before the first meal, or a few fish let go: until then the corner leads from one thing to the next.
         if (!s.ate && s.all.Count < 3) return default;
+        if (s.whittle && !s.told("whittle")) return ("whittle", "잔가지로 루어를 깎을 수 있습니다. 모닥불 곁에서 Tab으로 마른 잔가지를 골라 E를 누르세요");
         // All it takes is in the pouch: which key.
         foreach (var (thing, _, words) in things)
             if (Gear.Next(thing) is { } step && Gear.Level(thing) == 0 && !s.told(Ready(thing)))
@@ -65,4 +67,11 @@ public static class Crafts
     }
 
     static string Called(Food food) => food switch { Food.Scrap => "생선 조각을", Food.Feather => "새 깃털을", Food.Hair => "사슴 털을", _ => "마른 잔가지를" };
+
+    /// Why something cannot be taken up yet, and which key helps.
+    public static string First(string down) => down == null ? "먼저 하던 일을 마치세요" : $"먼저 손에 든 것을 {down} 내려놓으세요";
+
+    /// The bell of the rod on its rest: first what frees the hands, for the take lasts a second or two.
+    public static string Bells(string side, string down) => down == null ? side + "에서 방울이 톡톡 울린다. 낚싯대로 돌아가, 세게 울리면 왼쪽 버튼으로 챕니다"
+        : $"{down} 내려놓고 {side}의 낚싯대로! 방울이 세게 울리면 왼쪽 버튼으로 챕니다";
 }

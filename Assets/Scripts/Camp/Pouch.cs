@@ -31,6 +31,7 @@ public class Pouch : Chore
     HandHold onCloth;
     Baiting baiting;
     Tying tying;
+    Whittling whittling;
     Making making;
     Angler angler;
     /// The flies tied at camp lie on the cloth too, after the rest; they stay in the pouch when one is tied on.
@@ -43,7 +44,14 @@ public class Pouch : Chore
     Gear.Step? Makes => making && tying && tying.Here && !OnFly && All > 0 ? Gear.With(things[chosen], Count, Angler.Catches) : null;
     bool CanTie => tying && tying.Here && Has(Food.Feather) && Has(Food.Hair);
 
+    /// All that a lure of one's own takes (Whittling): the wood, a tail, and an old lure for its hooks.
+    bool WoodAndTail => whittling && angler.carvedModels && Has(Food.Twigs) && (Has(Food.Feather) || Has(Food.Hair));
+    public bool CanWhittle => WoodAndTail && Carving.Enough(angler.Spares);
+    /// Near the fire the twigs are for the knife, but one that is out or dying gets them when it is looked at.
+    bool Whittles(CampSpot spot) => CanWhittle && tying && tying.Here && !(Is(spot, CampSpot.Kind.Fire) && camper.fire.Sim.Flame < 0.3f);
+
     public override bool Busy => open || closing > 0 || handing.Busy;
+    public override string Down => open ? "Tab으로" : null;
     public bool Full => things.Count >= Gear.Room;
     public bool Has(Food food) => things.Contains(food);
     public int Count(Food food) => things.FindAll(f => f == food).Count;
@@ -63,13 +71,13 @@ public class Pouch : Chore
     bool sewn; // cloth and wide have changed places
     void Lie() => onCloth = new HandHold(cloth, new Vector3(-0.095f, -0.034f, -0.01f), new Vector3(0.82f, 0, 0.57f), true); // under the left edge, so that one sees who holds it
 
-    void Awake() { if (!TryGetComponent(out making)) making = gameObject.AddComponent<Making>(); }
+    void Awake() { if (!TryGetComponent(out making)) making = gameObject.AddComponent<Making>(); if (!TryGetComponent(out whittling)) whittling = gameObject.AddComponent<Whittling>(); }
 
     void Start()
     {
         Save.Part("gear", Gear.Kept, Gear.Restore);
         Chum.Register();
-        Save.Part("pouch", () => things.Concat(tying ? tying.Holds : new Food[0]).Concat(making ? making.Holds : new Food[0]).Concat(baiting ? baiting.Holds : new Food[0]).Select(f => (int)f).ToList(), list =>
+        Save.Part("pouch", () => things.Concat(tying ? tying.Holds : new Food[0]).Concat(making ? making.Holds : new Food[0]).Concat(whittling ? whittling.Holds : new Food[0]).Concat(baiting ? baiting.Holds : new Food[0]).Select(f => (int)f).ToList(), list =>
         {
             things.Clear();
             foreach (int f in list) if (f >= 0 && f < shapes.Length && shapes[f] && things.Count < Most) things.Add((Food)f);
@@ -91,7 +99,7 @@ public class Pouch : Chore
 
     bool CanBoil(CampSpot spot) => Is(spot, CampSpot.Kind.Pot) && things[chosen] < Food.Twigs;
     bool CanFry(CampSpot spot) => camper.stone && !Is(spot, CampSpot.Kind.Pot) && camper.stone.Takes(things[chosen]);
-    bool CanBurn(CampSpot spot) => Is(spot, CampSpot.Kind.Fire) && things[chosen] == Food.Twigs;
+    bool CanBurn(CampSpot spot) => Is(spot, CampSpot.Kind.Fire) && things[chosen] == Food.Twigs && !Whittles(spot);
 
     public override string Offer(CampSpot spot) => open && !handing.Busy && Makes is { } s ? Offers(spot).Replace("   Tab  접기", $"   F  {s.does}   Tab  접기") : Offers(spot);
 
@@ -105,6 +113,8 @@ public class Pouch : Chore
         if (CanBoil(spot)) return camper.kettle.pot.Sim.water < 0.1f ? "냄비에 물이 없습니다. 냄비를 들고 호숫가에서 E로 뜨세요" : $"{name}   E  냄비에 넣기";
         if (CanFry(spot)) return $"{name}   E  돌판에 올리기";
         if (CanBurn(spot)) return $"{name}   E  장작 밑에 넣기";
+        if (things[chosen] == Food.Twigs && Whittles(spot)) return name + "   E  루어 깎기 (여벌 루어 하나를 헐어 바늘을 씁니다)" + (All > 1 ? "   휠  고르기" : "") + "   Tab  접기";
+        if (things[chosen] == Food.Twigs && WoodAndTail && tying && tying.Here) return name + "   루어를 깎으려면 여벌 루어가 둘 있어야 합니다. 낚싯대 받침에서 루어를 새로 달면 채워집니다   Tab  접기";
         if (Tyes(things[chosen])) return name + (CanTie ? "   E  플라이 매기" : "   모닥불 곁에서 깃털과 사슴 털로 플라이를 맵니다") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         if (Baiting.Is(things[chosen])) return name + (baiting.Ready ? "   E  바늘에 꿰기" : baiting.Why is { } why ? "   " + why : "") + (ChumAt() != null ? "   F  한 줌 던지기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         return name + (things[chosen] is Food.Berries or Food.Dried ? "   E  먹기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
@@ -128,6 +138,16 @@ public class Pouch : Chore
             Lay();
             Fold();
             tying.Begin();
+            return;
+        }
+        if (food == Food.Twigs && Whittles(spot))
+        {
+            var tail = Has(Food.Feather) ? Food.Feather : Food.Hair;
+            things.Remove(Food.Twigs);
+            things.Remove(tail);
+            Lay();
+            Fold();
+            whittling.Begin(tail);
             return;
         }
         if (Baiting.Is(food))

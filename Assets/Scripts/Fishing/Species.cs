@@ -18,7 +18,7 @@ public struct Catch
     public bool released;
     public bool weak; // let go after too long out of the water: it wobbled off
     public string reach; // one of Beats.All, null in saves from before and on waters without a line there
-    public string by; // "fly:N" the pattern, "bait:N" the Food, "lure" or "float"; null in saves from before
+    public string by; // "fly:N" the pattern, "bait:N" the Food, "lure", "lure:N" the one carved (Carving), or "float"; null in saves from before
 
     /// For the save. The last fish may still be in the hands, neither kept nor let go: it is written as let go, for it never came into the bag, and an old fish written as kept would never be met again.
     public static List<Catch> Saved(List<Catch> all, bool inHands)

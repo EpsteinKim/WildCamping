@@ -182,6 +182,7 @@ public partial class Guide : MonoBehaviour
             all = Angler.Catches, have = have ??= pouch.Count, told = toldOf ??= Hint.Told, late = angler.Late, floats = angler.Way == Tackle.Float,
             fork = angler.Late > 2 && Where(Goals.Fork) != null, rests = rests ? rests.Carried : 0, ate = kept.ate, shore = !away,
             rack = Where(Goals.Rack) != null, bag = camper.FishInBag, small = camper.FishInBag > 1 && camper.RawFish(DryFish.Most) != null, full = pouch.Full,
+            whittle = Carving.All.Count == 0 && pouch.CanWhittle && (angler.Way == Tackle.Lure || rods && rods.Slung == (int)Tackle.Lure),
         });
         if (key == null) return;
         crafted = 0;

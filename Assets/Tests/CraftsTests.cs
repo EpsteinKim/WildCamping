@@ -37,8 +37,12 @@ public class CraftsTests
         var s = Now();
         s.ate = false;
         Assert.That(Next(s), Is.Null);
-        s.ate = true;
+        s.ate = s.whittle = true;
+        Assert.That(Next(s), Is.EqualTo("whittle"));
+        Assert.That(Crafts.Next(s).words.Length, Is.LessThan(62));
+        told.Add("whittle");
         Assert.That(Next(s), Is.EqualTo("gear"));
+        s.whittle = false;
         told.Add("gear");
         Assert.That(Next(s), Is.Null, "nothing else learnt");
         bag.Add(Food.Scrap);

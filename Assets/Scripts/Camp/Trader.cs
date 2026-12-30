@@ -189,6 +189,7 @@ public class Trader : Chore
 
     public Page Draw(VisualElement root, bool giving, string news = null, int at = 0)
     {
+        Hint.First("trader"); // the corner sends nobody here again (Goals)
         Page page = null;
         var lines = new List<Page.Line>();
         void Turn() => Open(!giving);
@@ -204,19 +205,24 @@ public class Trader : Chore
                 } });
             }
         else
-            foreach (var good in Trade.Goods.Where(g => Trade.Aboard(g) && Useful(g)))
+        {
+            int last = 0;
+            foreach (var (one, rank) in Trade.Goods.Where(g => Trade.Aboard(g) && Useful(g)).Select(g => (g, Trade.Rank(g, Bars(g) == null, Angler.Catches))).OrderBy(g => g.Item2))
             {
-                var one = good;
-                string bars = Bars(one);
-                lines.Add(new() { name = one.Name, off = bars != null, value = () => $"{one.price}푼{(bars == null ? "" : $" ({bars})")}, {(one.ware == Ware.Flies ? NewFly?.name : one.Does)}", choose = () => Open(false, Take(one), page.At) });
+                string bars = Bars(one), what = rank == 1 || rank == 0 && Trade.Wanted(one, Angler.Catches) ? "작업대에서 찾는 것" : one.ware == Ware.Flies ? NewFly?.name : one.Does;
+                // What is out of reach and not looked for is a name and a price: ten lines of what each is good for were too much to read.
+                string shown = rank == 2 && one.price > Trade.Tally ? $"{one.price}푼" : $"{one.price}푼{(bars == null ? "" : $" ({bars})")}, {what}";
+                lines.Add(new() { name = one.Name, off = bars != null, gap = rank > last && lines.Count > 0, value = () => shown, choose = () => Open(false, Take(one), page.At) });
+                last = rank;
             }
+        }
         bool none = lines.Count == 0;
         lines.Add(new() { name = giving ? "물건 보기" : "가져온 것 넘기기", gap = true, choose = Turn });
         lines.Add(new() { name = "장부 덮기", choose = Frame.Lift });
         string how = none ? giving ? "지금은 넘길 것이 없습니다. 물고기를 낚아 챙겨 오면 푼으로 적어 줍니다" : "오늘은 더 바꿀 물건이 없습니다"
-            : giving ? "가져온 것을 넘기면 푼이 오릅니다. 그 푼으로 배의 물건을 가져갑니다" : "푼으로 가져갑니다. 모자라면 물고기를 넘겨 푼을 올리세요";
+            : giving ? "가져온 것을 넘기면 푼이 오릅니다. 그 푼으로 배의 물건을 가져갑니다" : $"푼으로 가져갑니다. {Trade.Usual * 1000:0} g쯤 되는 물고기 한 마리가 {Trade.Worth(Barter.Fish, Trade.Usual)}푼이고, 클수록 더 받습니다";
         if (giving && Trade.Asks is { } asks) how = $"오늘은 {asks}{(Closed(asks) ? "을" : "를")} 찾습니다. 그것은 값을 두 배로 적습니다";
         else if (!giving && Trade.Next is { } next) how += $"\n다음에 올 때는 {next}{(Closed(next) ? "을" : "를")} 찾는다고, 값을 두 배로 쳐 준다고 적혀 있습니다";
-        return page = new Page(root, $"장부   {Trade.Tally}푼", lines, Frame.Lift, "trade", (news ?? how) + "\n" + Controls.Words("W S 고르기, Enter 넘기거나 가져가기, Esc 덮기"), null, at);
+        return page = new Page(root, $"장부   {Trade.Tally}푼", lines, Frame.Lift, "trade", Controls.Words((news ?? how) + "\nW S 고르기, Enter 넘기거나 가져가기, Esc 덮기"), null, at);
     }
 }

@@ -55,8 +55,10 @@ public class Pouch : Chore
     public override string Down => open ? "Tab으로" : null;
     public bool Full => things.Count >= Gear.Room;
     public int Free => Gear.Room - things.Count;
+    /// Said where something cannot be taken along; asked anew only for another thing.
+    public string Stuffed => Crafts.Full(things);
     public bool Has(Food food) => Count(food) > 0;
-    public int Count(Food food) => Stuff.Is(food) ? Stuff.Have(food) : things.FindAll(f => f == food).Count;
+    public int Count(Food food) => Stuff.Have(food) + (Stuff.Is(food) ? 0 : things.FindAll(f => f == food).Count);
     public static string Name(Food food) => Stuff.Name(food) ?? Names[(int)food];
 
     public override void Begin(Camper owner)
@@ -132,20 +134,22 @@ public class Pouch : Chore
         });
     }
 
-    public void Put(Food food) { if (Stuff.Is(food)) Stuff.Put(food); else if (!Full) things.Add(food); }
+    public void Put(Food food) { if (Stuff.Is(food)) Stuff.Put(food); else if (!Full) things.Add(food); else if (Stuff.Takes(food)) Stuff.Put(food); }
 
     /// Takes one of these out. False when there is none.
     public bool Spend(Food food)
     {
         if (Stuff.Is(food)) return Stuff.Spend(food);
         int i = things.LastIndexOf(food);
-        if (i < 0) return false;
+        if (i < 0) return Stuff.Takes(food) && Stuff.Spend(food);
         things.RemoveAt(i);
         if (i < chosen) chosen--; // the one picked out moved up by one
         if (open) Lay();
         return true;
     }
 
+    /// All of the kind goes in at once, and is counted at the bench as if it were in the pouch.
+    bool Boxes(CampSpot spot) => Is(spot, CampSpot.Kind.Bench) && Stuff.Takes(things[chosen]);
     bool CanBoil(CampSpot spot) => Is(spot, CampSpot.Kind.Pot) && things[chosen] < Food.Twigs;
     bool CanFry(CampSpot spot) => camper.stone && !Is(spot, CampSpot.Kind.Pot) && camper.stone.Takes(things[chosen]);
     bool CanBurn(CampSpot spot) => Is(spot, CampSpot.Kind.Fire) && things[chosen] == Food.Twigs && !Whittles(spot);
@@ -164,6 +168,7 @@ public class Pouch : Chore
         if (CanBurn(spot)) return $"{name}   E  장작 밑에 넣기";
         if (things[chosen] == Food.Twigs && Whittles(spot)) return name + "   E  루어 깎기 (여벌 루어 하나를 헐어 바늘을 씁니다)" + (All > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         if (things[chosen] == Food.Twigs && WoodAndTail && tying && tying.Here) return name + "   루어를 깎으려면 여벌 루어가 둘 있어야 합니다. 낚싯대 받침에서 루어를 새로 달면 채워집니다   Tab  접기";
+        if (Boxes(spot)) return name + "   E  상자에 넣어 두기" + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         if (Tyes(things[chosen])) return name + (CanTie ? "   E  플라이 매기" : "   모닥불 곁에서 깃털과 사슴 털로 플라이를 맵니다") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         if (Baiting.Is(things[chosen])) return name + (baiting.Ready ? "   E  바늘에 꿰기" : baiting.Why is { } why ? "   " + why : "") + (ChumAt() != null ? "   F  한 줌 던지기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         return name + (things[chosen] is Food.Berries or Food.Dried or Food.Smoked ? "   E  먹기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
@@ -179,11 +184,18 @@ public class Pouch : Chore
             return;
         }
         var food = things[chosen];
+        if (Boxes(spot))
+        {
+            Stuff.Put(food, things.RemoveAll(f => f == food));
+            Hint.Say(Name(food) + "을 상자에 넣어 두었습니다. 만들 때 상자에서 꺼내 씁니다");
+            Lay();
+            return;
+        }
         if (Tyes(food))
         {
             if (!CanTie) return;
-            things.Remove(Food.Feather);
-            things.Remove(Food.Hair);
+            Spend(Food.Feather);
+            Spend(Food.Hair);
             Lay();
             Fold();
             tying.Begin();
@@ -193,7 +205,7 @@ public class Pouch : Chore
         {
             var tail = Has(Food.Feather) ? Food.Feather : Food.Hair;
             things.Remove(Food.Twigs);
-            things.Remove(tail);
+            Spend(tail);
             Lay();
             Fold();
             whittling.Begin(tail);
@@ -460,13 +472,12 @@ public class Pouch : Chore
     {
         if (r.way == Recipes.Way.Print)
         {
-            bool first = FishPrint.Hung.Count == 0;
-            var fish = FishPrint.Next(Angler.Catches, Recipes.Prints);
-            if (!GetComponent<PrintLine>().Make(Recipes.Prints)) return; // nothing spent for nothing
-            if (first && Save.Open) Diary.Saw("print " + fish.Value.kind, Save.Clock());
+            if (FishPrint.Next(Angler.Catches, Recipes.Prints) is not { } fish) return;
+            foreach (var f in r.needs) Spend(f); // back in the box if it is broken off
+            if (!making.Print(fish, r.needs)) GetComponent<PrintLine>().Make(Recipes.Prints);
+            return;
         }
         foreach (var f in r.needs) Spend(f);
-        if (r.way == Recipes.Way.Print) return;
         if (r.way is Recipes.Way.Gear or Recipes.Way.Stuff) making.Begin(r.step);
         else if (r.way == Recipes.Way.Fly) tying.Begin();
         else if (r.way == Recipes.Way.Marks) whittling.Mark(r.needs[0]);

@@ -44,7 +44,8 @@ public class Forage : Chore
     readonly List<int> near = new();
     readonly List<Vector2Int> old = new();
     Thicket trees;
-    Find looked, picking;
+    Find looked, picking, refused;
+    string full;
     Transform inHand;
     Grip grip;
     HandHold onFind;
@@ -490,7 +491,12 @@ public class Forage : Chore
         looked = spot || camper.Seated || !walker.enabled ? null : Look();
         if (looked == null) return "";
         if (looked.food == Food.Resin) return "E  송진 떼기";
-        if (pouch.Full) return "주머니가 가득 찼습니다   Tab  펴 보기";
+        if (pouch.Full)
+        {
+            if (refused != looked) (refused, full) = (looked, pouch.Stuffed + "   Tab  펴 보기");
+            return full;
+        }
+        refused = null;
         return looked.food switch { Food.Mushroom => "E  그물버섯 따기", Food.Berries => "E  빌베리 따기", Food.Garlic => "E  산마늘 뜯기", Food.Caddis => "E  돌 들춰 보기", Food.Worm => "E  나무토막 들춰 보기", Food.Hopper => "E  메뚜기 잡기", _ => "E  마른 가지 줍기" };
     }
 

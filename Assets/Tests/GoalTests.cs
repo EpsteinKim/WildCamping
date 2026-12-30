@@ -26,6 +26,18 @@ public class GoalTests
         s.night = false; Assert.That(Goals.Next(s).words, Does.Contain("걷기"));
     }
 
+    /// On its first morning the trader's boat goes before the errands, not before a line that is out or the brook's first fish; from the boat one is led back.
+    [Test]
+    public void TheTradersFirstVisitStandsInTheCorner()
+    {
+        var s = new Goals.Now { fish = 1, ate = true, trader = true };
+        Assert.That((Next(s), Goals.Next(s).where), Is.EqualTo(("trader", Goals.Trader)));
+        s.afloat = true; Assert.That(Next(s), Is.Not.EqualTo("trader"));
+        (s.afloat, s.brook, s.rod) = (false, true, true); Assert.That(Next(s), Is.Not.EqualTo("trader"));
+        (s.brook, s.aboard, s.boat) = (false, true, true); Assert.That(Goals.Next(s).keys, Does.Contain("내리기"));
+        Assert.That(Goals.Named("호수에서 종소리가 난다. 상인의 배가 야영지 물가에 닿았다"), Is.EqualTo(Goals.Trader));
+    }
+
     [Test]
     public void ANewcomerIsLedFromTheFirstCastToTheFireAndTheBrook()
     {

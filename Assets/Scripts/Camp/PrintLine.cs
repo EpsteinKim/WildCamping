@@ -14,7 +14,8 @@ public class PrintLine : MonoBehaviour
     static readonly string[] Kinds = { "trout", "minnow", "char", "catfish", "crucian", "carp", "smelt", "mandarin", "masu", "lenok", "taimen", "eel" };
     static readonly float[] Wider = { 1.006f, 1.040f, 1.026f, 1.016f, 1.362f, 1.027f, 1.011f, 1.027f, 1.159f, 1.031f, 1.018f, 1.028f };
     // As Tools/make_fishline.py builds it: half the line, its height and sag, a sheet's width for one of height.
-    const float Half = 1.4f, High = 1.76f, Sag = 0.1f, Wide = 512f / LastPage.High;
+    const float Half = 1.4f, High = 1.76f, Sag = 0.1f, Words = 285, Top = 45; // points of the page: what the words take at its foot, and the rim over the snout
+    internal const float Wide = 512f / LastPage.High;
     const float Share = 0.8f, Shortest = 0.62f; // of the sheet's height the longest fish takes; the least sheet, whose words can still be read
 
     Camper camper;
@@ -65,6 +66,29 @@ public class PrintLine : MonoBehaviour
         if (hung.Count > 0 && !drawing && isActiveAndEnabled && Application.isPlaying) StartCoroutine(Drawing());
     }
 
+    /// The cloth they are printed on, a material of one's own; null where no tent stands.
+    internal static Material Sailcloth()
+    {
+        var camp = StuffBox.Camp();
+        if (!camp.TryGetValue("tarp", out var tarp)) return null;
+        var cloth = new Material(tarp) { name = "fish prints" };
+        cloth.SetTexture("_BaseColorMap", null);
+        cloth.SetColor("_BaseColor", Cotton); // until it is drawn
+        cloth.SetTexture("_NormalMap", camp.TryGetValue("linen", out var linen) ? linen.GetTexture("_NormalMap") : null); // the tent's has its seams
+        cloth.SetTextureScale("_DetailMap", new Vector2(50, 28));
+        cloth.SetFloat("_Thickness", 0.25f); // for Wet.hlsl: takes back all of the raised evening sky, or it glows at dusk; and the ink's paler back
+        return cloth;
+    }
+
+    /// Its sheet lying with the snout to the left (Printing): how long it is, m; where its fish is on the prints; and where on the sheet, 0 to 1. As Draw has it.
+    internal static (float length, Rect place, Rect fish) On(Catch c)
+    {
+        int k = Mathf.Max(0, System.Array.IndexOf(Kinds, Species.Of(c.kind).model));
+        float along = FishPrint.Long(c) * Wider[k] / Tall(c), across = along / 3 / Wide;
+        return (Tall(c), Place(k), new Rect((Top + (LastPage.High - Words - Top) / 2) / LastPage.High - along / 2, 0.5f - across / 2, along, across));
+    }
+    static Rect Place(int k) => new(k % 2 * 0.5f, 1 - (k / 2 + 1) * 341 / 2048f, 0.5f, 341 / 2048f);
+
     void PutUp()
     {
         var shape = Resources.Load<GameObject>("fishline");
@@ -73,15 +97,7 @@ public class PrintLine : MonoBehaviour
         line.name = "Fish prints";
         // The camp's own materials by the names of the model's slots; the sheets are the tent's canvas with a picture of their own.
         var camp = StuffBox.Camp();
-        if (camp.TryGetValue("tarp", out var tarp))
-        {
-            cloth = new(tarp) { name = "fish prints" };
-            cloth.SetTexture("_BaseColorMap", null);
-            cloth.SetColor("_BaseColor", Cotton); // until it is drawn
-            cloth.SetTexture("_NormalMap", camp.TryGetValue("linen", out var linen) ? linen.GetTexture("_NormalMap") : null); // the tent's has its seams
-            cloth.SetTextureScale("_DetailMap", new Vector2(50, 28));
-            cloth.SetFloat("_Thickness", 0.25f); // for Wet.hlsl: takes back all of the raised evening sky, or it glows at dusk; and the ink's paler back
-        }
+        cloth = Sailcloth();
         var parts = line.GetComponentsInChildren<MeshRenderer>();
         foreach (var r in parts)
         {
@@ -185,17 +201,16 @@ public class PrintLine : MonoBehaviour
 
     static void Draw(LastPage page, VisualElement sheet, Catch c, Texture2D ink)
     {
-        const float words = 285, top = 45;
         int k = System.Array.IndexOf(Kinds, Species.Of(c.kind).model);
         if (k >= 0 && ink)
         {
             // Upright, the snout at the top: the picture lies on its side.
-            float room = LastPage.High - words - top, scale = LastPage.High / Tall(c), wide = FishPrint.Long(c) * Wider[k] * scale, high = wide / 3;
-            var fish = new Image { image = ink, uv = new Rect(k % 2 * 0.5f, 1 - (k / 2 + 1) * 341 / 2048f, 0.5f, 341 / 2048f), tintColor = Color.white, scaleMode = ScaleMode.StretchToFill };
-            LastPage.Box(sheet, 256 - wide / 2, top + (room - high) / 2, wide, high).Add(fish);
+            float room = LastPage.High - Words - Top, scale = LastPage.High / Tall(c), wide = FishPrint.Long(c) * Wider[k] * scale, high = wide / 3;
+            var fish = new Image { image = ink, uv = Place(k), tintColor = Color.white, scaleMode = ScaleMode.StretchToFill };
+            LastPage.Box(sheet, 256 - wide / 2, Top + (room - high) / 2, wide, high).Add(fish);
             (fish.style.width, fish.style.height, fish.style.rotate) = (wide, high, new Rotate(90));
         }
-        float y = LastPage.High - words;
+        float y = LastPage.High - Words;
         foreach (var (text, size) in new[] { (c.kind, 104), ($"{FishPrint.Long(c) * 100:0} cm  {c.kg:0.0} kg", 74), ($"{(int)(c.hours / 24) + 1}일째", 74) })
         {
             float wide = LastPage.Long(text, size);

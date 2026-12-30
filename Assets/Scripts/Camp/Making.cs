@@ -32,7 +32,7 @@ public class Making : Chore
 
     public override bool Busy => t >= 0;
     public override string Down => "Tab으로";
-    public override bool Fine => t >= 0 && work is not Melting; // that one kneels by itself
+    public override bool Fine => t >= 0 && work is not (Melting or Printing); // those kneel by themselves
     /// Out of the pouch until it is done; a save writes them back into it.
     public Food[] Holds => Busy && !done ? step.needs : new Food[0];
     void Awake()
@@ -51,12 +51,24 @@ public class Making : Chore
     public override string Offer(CampSpot spot) => t < 0 ? "" : done ? "" : step.does + "   Tab  그만두기";
     public override void Use(CampSpot spot) { }
 
+    /// The print of this fish: false where there is no cloth to be had, and it only hangs then.
+    public bool Print(Catch fish, Food[] needs)
+    {
+        if (!pouch) Awake();
+        if (!Printing.Can(this, camper)) return false;
+        printed = fish;
+        Begin(Gear.Printing(camper.Bag.Any(f => f.kind == fish.kind && Mathf.Abs(f.kg - fish.kg) < 1e-3f) ? "숯으로 두드려 탁본 뜨기" : "놓아준 물고기를 잰 대로 그려 탁본 뜨기", needs));
+        many = 3;
+        return true;
+    }
+    Catch? printed;
+
     public void Begin(Gear.Step what)
     {
         if (!pouch) Awake();
         while (work != null && t < 0 && work.Leaves(1)) { } // still getting up from the last
         (step, t, done, strokes, over) = (what, 0, false, -1, false);
-        work = what.gives is Food.Oil or Food.Resin && Melting.Can(this, camper) ? new Melting(this, camper, what.gives == Food.Resin) : what.gives == Food.Cord ? new Twisting(this, camper) : what.gives == null && what.thing == Gear.Thing.Sign && Engraving.Can(this) ? new Engraving(this, camper) : null;
+        work = printed is { } fishy ? new Printing(this, camper, fishy) : what.gives is Food.Oil or Food.Resin && Melting.Can(this, camper) ? new Melting(this, camper, what.gives == Food.Resin) : what.gives == Food.Cord ? new Twisting(this, camper) : what.gives == null && what.thing == Gear.Thing.Sign && Engraving.Can(this) ? new Engraving(this, camper) : null;
         var lantern = GetComponent<Lantern>();
         thing = new GameObject("Gear in the hand").transform;
         thing.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
@@ -285,7 +297,7 @@ public class Making : Chore
             if (work.After(dt, t - Long)) return;
             over = true;
             work.Clear();
-            if (work is Melting or Engraving) { End(); return; } // seen already
+            if (work is Melting or Engraving or Printing) { End(); return; } // seen already
             thing.gameObject.SetActive(true);
             thing.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f); // the hank comes up in the left hand
             grip.Again();
@@ -321,7 +333,12 @@ public class Making : Chore
     void Finish()
     {
         done = true;
-        if (step.gives is { } gives) { Stuff.Made(gives, step.many); Hint.Say(step.done); }
+        if (printed is { } fish)
+        {
+            if (FishPrint.Hung.Count == 0 && Save.Open) Diary.Saw("print " + fish.kind, Save.Clock());
+            GetComponent<PrintLine>().Make(Recipes.Prints);
+        }
+        else if (step.gives is { } gives) { Stuff.Made(gives, step.many); Hint.Say(step.done); }
         else
         {
             string gain = Gear.Gain(step.thing);
@@ -337,6 +354,7 @@ public class Making : Chore
     void End()
     {
         t = -1;
+        printed = null;
         work?.Clear();
         if (hung) GetComponent<Lantern>().Aside(false);
         Pot.Discard(thing.gameObject);

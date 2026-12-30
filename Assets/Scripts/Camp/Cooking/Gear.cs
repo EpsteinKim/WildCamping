@@ -23,6 +23,9 @@ public static class Gear
         public bool Learnt(List<Catch> all) => learnt(all);
     }
 
+    /// The print of a fish (Making.Print): stuff and time as for a step, but nothing of the gear.
+    public static Step Printing(string does, Food[] needs) => new(default, does, "", "", _ => true, needs);
+
     /// Those of one thing stand in the order they are made in.
     public static readonly Step[] Steps =
     {

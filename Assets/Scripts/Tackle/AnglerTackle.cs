@@ -32,7 +32,7 @@ public partial class Angler
     {
         if (!rest) return;
         bool on = Way == Tackle.Float && Sim.Ledger && rod.gameObject.activeSelf;
-        rest.gameObject.SetActive(on && layBlend > 0 && !own);
+        rest.gameObject.SetActive(on && layBlend > 0 && !own && !cradled);
         on |= layBlend > 0;
         // After dark the float rod's tip wears the bead too, as night anglers dab theirs with luminous paint: laid on dark stones its pale tip
         // was lost at 22:30 when the float was out of view.
@@ -76,7 +76,8 @@ public partial class Angler
     /// 0 to 1: the hand on its way down to the rod on the rest, to take it up; 0 at all other times.
     public float Picking => laid || !Laid ? 0 : Mathf.InverseLerp(1, 0.5f, layBlend);
     bool CanLay => Way == Tackle.Float && splashed && deep && !Sim.LineBroken && Sim.Fish is FishState.None or FishState.Approaching or FishState.Nibbling
-        && !Kneeling && !Changing && rod.gameObject.activeSelf && !Rower.Under;
+        && !Kneeling && !Changing && rod.gameObject.activeSelf && (!Rower.Under || Rower.Under.Cradle);
+    bool cradled; // it lies in the boat's fork (Boat.Cradle), and goes where the boat goes
 
     /// F (a face button on a pad) lays the waiting rod down, the ledger's in any stick, the float's in a rest of one's own; the strike, reeling, F beside it or coming back to it takes it up again.
     void Laying(float dt, bool pressed)
@@ -85,15 +86,15 @@ public partial class Angler
         if (!rests) rests = GetComponent<Rests>();
         if (!splashed) offered = 0;
         if (rests) rests.Free = false;
-        if (splashed && Way == Tackle.Float && Rower.Under && rests && rests.Carried > 0) Hint.Once("rest aboard", "배에는 받침을 꽂을 데가 없습니다. 뭍에 내려 던지면 찌낚싯대를 걸쳐 둘 수 있습니다");
+        if (splashed && Way == Tackle.Float && Rower.Under && !Rower.Under.Cradle && rests && rests.Carried > 0) Hint.Once("rest aboard", "배에는 받침을 꽂을 데가 없습니다. 뭍에 내려 던지거나, 모닥불 곁에서 뱃전 걸이를 만드세요");
         if (!laid && layBlend == 0 && own) rests.Used = own = null;
         if (!laid && CanLay)
         {
-            bool far = false, stands = rests && rests.Near(transform.position, LayWay(), out far), has = rests && rests.Carried > 0, carried = has && Refused(LayWay()) == null, can = Sim.Ledger || stands || carried;
+            bool aboard = Rower.Under, far = false, stands = aboard || rests && rests.Near(transform.position, LayWay(), out far), has = !aboard && rests && rests.Carried > 0, carried = has && Refused(LayWay()) == null, can = Sim.Ledger || stands || carried;
             bool looked = rests && rests.Looked;
             if (rests) (rests.Looked, rests.Free) = (false, stands); // looked at, the stick names both keys itself
             if ((can || far || has) && !looked && (Sim.Ledger || (offered += dt) < 10))
-                Hint.Offer(stands ? "F  받침에 낚싯대 걸치기" : carried ? "F  받침 꽂고 낚싯대 걸치기" : can ? "F  낚싯대 내려놓기" : has ? refused : "받침 곁으로 가면 낚싯대를 걸칠 수 있습니다");
+                Hint.Offer(aboard ? "F  뱃전 걸이에 낚싯대 걸치기" : stands ? "F  받침에 낚싯대 걸치기" : carried ? "F  받침 꽂고 낚싯대 걸치기" : can ? "F  낚싯대 내려놓기" : has ? refused : "받침 곁으로 가면 낚싯대를 걸칠 수 있습니다");
             if (can && Controls.Pressed(Key.F) && !(pouch && pouch.Open)) Lay(); // with the cloth open F throws a handful (Pouch)
         }
         else if (laid)
@@ -107,11 +108,44 @@ public partial class Angler
             if (rings > rang && (Far || Elsewhere || from > 1.5f)) Hint.Say(Crafts.Bells(Quarters[Mathf.RoundToInt(Vector3.SignedAngle(Flat(transform.forward), Flat(layButt - transform.position), Vector3.up) / 90) & 3], TryGetComponent<Camper>(out var camper) ? camper.Down : null, Sim.Fish == FishState.Taking, !Far));
             rang = rings == 0 ? 0 : Mathf.Max(rang, rings);
             // Taken up by the strike (left button), F or winding in, on a pad the same; coming back near it sprang it into the hand by itself, so not that.
-            if (pressed || Reel || Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
-            if (Rower.Under) { layBlend = 0; lastTip = tip = PoseRod(swing); NewRig(); } // taken along into the boat, its line wound in: with the hands on the oars it would stand still, a fish at the bait with it
+            if (pressed || Reel || cradled != (bool)Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
+            if (cradled != (bool)Rower.Under) { layBlend = 0; lastTip = tip = PoseRod(swing); NewRig(); } // taken along into the boat, its line wound in: with the hands on the oars it would stand still, a fish at the bait with it
         }
+        if (cradled && layBlend == 0 && !laid) cradled = false;
+        if (cradled && Rower.Under) InCradle();
         layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 1.4f : Laid ? 0.3f : 0.6f)); // up: 0.15 s for the hand to reach it, 0.3 s to lift it
     }
+
+    float across; // degrees the rod is turned in the fork, towards its float
+    /// The blank in the fork at the bow, the butt down on the boards between the thwarts, wherever the boat goes.
+    void InCradle()
+    {
+        var hull = Rower.Under.transform;
+        var way = Quaternion.Euler(-24, 22 + across, 0) * Vector3.forward;
+        var fork = hull.InverseTransformPoint(Rower.Under.Cradle.position) + Vector3.up * 0.008f;
+        (layFork, layButt) = (hull.TransformPoint(fork), hull.TransformPoint(fork - way * Rests.Behind));
+        layTurn = Quaternion.LookRotation(layFork - layButt, hull.up);
+    }
+
+    void Cradled()
+    {
+        var to = Rower.Under.transform.InverseTransformPoint(Sim.FloatPosition) - new Vector3(0.33f, 0, 1.5f);
+        across = thrown ? Mathf.Clamp(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg - 22, -14, 14) : 0;
+        (own, laid, cradled, wander) = (null, true, true, 0);
+        InCradle();
+        Did?.Invoke(TackleSound.Change, tip);
+    }
+
+    /// Before the oars are taken the float rod goes into the boat's fork, if there is one; true once the hands are free of it.
+    public bool ToCradle()
+    {
+        if (Way != Tackle.Float || !Rower.Under || !Rower.Under.Cradle || Sim.Stuck || Sim.LineBroken) return true;
+        if (!rod.gameObject.activeSelf) { if (!thrown && !laid) { Cradled(); layBlend = 1; } return true; } // put there while one climbed in
+        if (!laid) { if (Changing || Kneeling) return true; Cradled(); }
+        return Laid;
+    }
+    /// The oars are in, and nothing is out: it is taken up again.
+    public void FromCradle() { if (cradled && !thrown) laid = false; }
 
     int rang; // 1: said that it mouths the bait, 2: that it has it
     static readonly string[] Quarters = { "앞", "오른쪽", "뒤", "왼쪽" };
@@ -152,6 +186,12 @@ public partial class Angler
 
     void Lay()
     {
+        if (Rower.Under)
+        {
+            Cradled();
+            Hint.Once("laid aboard", "뱃전 걸이에 낚싯대를 걸쳐 두었다. 두 손이 비었습니다. 방울이 톡톡 울리다가 찌가 쑥 잠기며 세게 울리면 왼쪽 버튼으로 챕니다");
+            return;
+        }
         var way = LayWay();
         (layButt, layFork) = Places(way);
         layButt.y = GroundAt(layButt) + 0.15f; // the hand's place on it: reel and butt lie on the stones
@@ -397,7 +437,9 @@ public partial class Angler
     Vector3 lastLure, lastStood;
     Quaternion lureTurn = Quaternion.identity;
     float change = 1, strip, pullOf, patience, drag, parting, moving, wobble;
-    bool lies, tugged;
+    bool lies, tugged, fronted;
+    /// The fly line lies out straight ahead in the air (the lighter tug in front).
+    public bool Ahead { get; private set; }
     float thin; // seconds the fly has lain in water of the brook too thin for any fish since it was thrown; 9 once it was said, or it has met better water
     CharacterController self;
 
@@ -1425,6 +1467,11 @@ public partial class Angler
         bool ripe = cast.Ripe;
         if (ripe && !tugged) { bendSpeed += (cast.Points[cast.Count - 1] - tip).normalized * 5; Did?.Invoke(TackleSound.Strip, tip); }
         tugged = cast.Back && (tugged || ripe);
+        // Thrown forward in the air, the line lies out straight ahead: felt as a lighter tug, the moment to go back again if it is not to come
+        // down. Waited on with twelve metres out, it lay on the water and the back cast had to lift it all (TackleCheck.RodFlyFar).
+        Ahead = !cast.Back && cast.Casting && cast.Since > 0.4f && cast.Straight > 0.85f && !cast.Wet && Vector3.Dot(cast.Fly - tip, cast.Aim) > 0;
+        if (Ahead && !fronted) { bendSpeed += (cast.Points[cast.Count - 1] - tip).normalized * 3; Did?.Invoke(TackleSound.Strip, tip); }
+        fronted = cast.Casting && !cast.Back && (fronted || Ahead);
         return cast.Swing;
     }
 

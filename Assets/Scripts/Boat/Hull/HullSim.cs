@@ -20,6 +20,8 @@ public class HullSim
     public const float Draft = 0.185f, LockX = 0.661f, LockZ = 0.4f, Blade = 1.75f; // Blade: from the rowlock to the middle of the blade
     /// How firmly the hands hold the oars, times the slip of the blades.
     public float Firm = 1;
+    /// The share of the water's drag that is left on planks scraped and tarred.
+    public float Rough = 1;
     const float Step = 1 / 120f, Mass = 190, Inertia = 260, Reach = 0.46f, BladeDrag = 58;
     /// Newtons a hand holds against the water that comes at its blade: dropped in at speed they stop the boat in a few metres, without a jerk.
     const float Holds = 400;
@@ -144,7 +146,7 @@ public class HullSim
         shove += (driven - shove) * h / 0.22f;
         bool pulled = Pull.x != 0 || Pull.z != 0;
         // Long and narrow: easy to move ahead, hard to move aside, and the skeg aft keeps it on its way.
-        float fast = Mathf.Abs(along), drag = (1.4f * fast + 1.7f) * along;
+        float fast = Mathf.Abs(along), drag = Rough * (1.4f * fast + 1.7f) * along;
         // Nobody rows: the blades trail flat on the water and take the way off, so one comes to lie where one wants to fish. Drawn by a fish it goes as heavily as ever.
         bool let = wanted0 == 0 && wanted1 == 0;
         if (let) drag = (7 * fast + 5) * along + (pulled ? 0 : 70 * Mathf.Max(0, fast - 0.6f) * Mathf.Sign(along));

@@ -54,6 +54,7 @@ public class Pouch : Chore
     public override bool Busy => open || closing > 0 || handing.Busy;
     public override string Down => open ? "Tab으로" : null;
     public bool Full => things.Count >= Gear.Room;
+    public int Free => Gear.Room - things.Count;
     public bool Has(Food food) => things.Contains(food);
     public int Count(Food food) => things.FindAll(f => f == food).Count;
     public static string Name(Food food) => Names[(int)food];

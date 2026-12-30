@@ -16,7 +16,7 @@ public class Lantern : Chore
 
     /// A wick burns at 2000 K, but an eye that has sat by it takes half of that for white: at 2000 a grey card on the ground came out brick red.
     public const float Kelvin = 2700;
-    const float Standing = 2.3f, Carried = 0.06f, Burns = 62, InBoat = 7, Indoors = 9; // candela of white: with this colour the same lux as 3, 0.08, 80 and 9 gave at 2000 K
+    const float Standing = 2.3f, Carried = 0.06f, Burns = 62, InBoat = 7, OnPole = 24, Indoors = 9; // candela of white: with this colour the same lux as 3, 0.08, 80 and 9 gave at 2000 K
     /// The wick's light through a glass as clean as it is (Gear).
     static float Beam => Burns * Gear.Light;
     /// How far over the flame the beam is while the lantern stands: from the flame itself every pebble would shade the ground behind it.
@@ -41,6 +41,9 @@ public class Lantern : Chore
     /// On the stick beside one's own seat.
     bool Hung => !carried && !boat && stool && stool.Holds(lantern.position, top);
     Pose? Hook => (stool || TryGetComponent(out stool)) ? stool.Hook(top) : null;
+    /// On the pole at the bow, as long as somebody sits in the boat: left at the shore it stands on the thwart, where it can be reached.
+    Pose? Pole => boat && boat.Crewed ? boat.Hook(top) : null;
+    bool poled;
     Transform ashore; // what it belongs to while it is not in the boat
     Boat boat;
     Cubemap standing, inHand, roofed;
@@ -134,11 +137,11 @@ public class Lantern : Chore
         flame.intensity = (carried ? Carried : Standing) * (Low ? Turned : 1);
         flame.range = carried ? 1.5f : 7;
         beam.enabled = on;
-        bool under = Roofed, hung = Hung; // hung up it lights the rod to its tip: from the ground none of it goes up
+        bool under = Roofed, hung = Hung || (poled = Pole != null); // hung up it lights the rod to its tip: from the ground none of it goes up
         Bounce.Lamp = on && carried ? Mathf.CorrelatedColorTemperatureToRGB(beam.colorTemperature) * 0.17f : Color.black; // by eye: at 0.31 the hand lost its shape
-        beam.intensity = boat ? InBoat : (under ? Indoors : Beam) * (Low ? Turned : 1); // there the hands are close before it
+        beam.intensity = poled ? OnPole * Gear.Light : boat ? InBoat : (under ? Indoors : Beam) * (Low ? Turned : 1); // there the hands are close before it
         beam.cookie = carried ? inHand : under || hung ? roofed : standing;
-        beam.transform.SetPositionAndRotation(flame.transform.position + Vector3.up * (carried ? 0 : under ? OverIndoors : Over), Level);
+        beam.transform.SetPositionAndRotation(flame.transform.position + Vector3.up * (carried || poled ? 0 : under ? OverIndoors : Over), Level);
         Tell();
     }
 
@@ -220,8 +223,12 @@ public class Lantern : Chore
         Drop(new Pose(to.transform.TransformPoint(Aboard), to.transform.rotation));
         lantern.SetParent(to.transform, true);
         boat = to;
+        Hang();
         Light(flame.enabled);
     }
+
+    /// Plumb, whatever the boat does.
+    void Hang() { if (Pole is { } hook) { lantern.SetPositionAndRotation(hook.position, hook.rotation); Tell(); } }
 
     void Drop(Pose at)
     {
@@ -260,7 +267,7 @@ public class Lantern : Chore
         if (!carried) return Is(spot, CampSpot.Kind.Lantern) ? "E  등불 들기" : "";
         // Said for the first moments only; after that it would be in the way of the night.
         bool hook = !Into(spot) && Hook != null;
-        return held > 5 && !Into(spot) && !hook ? "" : (Into(spot) ? "E  배에 등불 놓기" : hook ? "E  갈래 막대에 등불 걸기" : "E  등불 내려놓기") + "   왼쪽 버튼  " + (flame.enabled ? "끄기" : "켜기");
+        return held > 5 && !Into(spot) && !hook ? "" : (Into(spot) ? (Into(spot).Hook(top) != null ? "E  뱃머리 장대에 등불 걸기" : "E  배에 등불 놓기") : hook ? "E  갈래 막대에 등불 걸기" : "E  등불 내려놓기") + "   왼쪽 버튼  " + (flame.enabled ? "끄기" : "켜기");
     }
 
     /// The boat one sits in or looks at.
@@ -294,7 +301,13 @@ public class Lantern : Chore
         bool click = press.hold && !was;
         was = press.hold;
         Shine();
-        if (!carried) { Leave(); return; }
+        if (!carried)
+        {
+            if (boat && Pole != null != poled) Board(boat);
+            Hang();
+            Leave();
+            return;
+        }
         held += dt;
         reach = Mathf.Min(1, reach + dt / 0.6f);
         onHandle.Closed = reach;

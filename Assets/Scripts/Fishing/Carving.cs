@@ -7,7 +7,7 @@ using UnityEngine;
 /// and its colour stands for the plain or the other colour of those (Retrieve.LureLiking). Slim or stout is only seen, heard and felt.
 public static class Carving
 {
-    [Flags] public enum Cut { Slim = 0, Stout = 1, Weighted = 2, Dark = 4, Hair = 8, Lost = 16 } // saves hold the numbers
+    [Flags] public enum Cut { Slim = 0, Stout = 1, Weighted = 2, Dark = 4, Hair = 8, Lost = 16, Sold = 32 } // saves hold the numbers
 
     /// In the order they were made. One that was lost stays, so that the others keep their numbers and the notebook knows it.
     public static readonly List<Cut> All = new();
@@ -19,13 +19,16 @@ public static class Carving
     public static void Restore(List<int> list)
     {
         All.Clear();
-        if (list != null) All.AddRange(list.Select(c => (Cut)(c & 31)));
+        if (list != null) All.AddRange(list.Select(c => (Cut)(c & 63)));
     }
 
     public static bool Has(this Cut cut, Cut what) => (cut & what) != 0;
     /// Whether it can be tied on.
     public static bool There(int i) => i >= 0 && i < All.Count && !All[i].Has(Cut.Lost);
     public static void Lose(int i) { if (There(i)) All[i] |= Cut.Lost; }
+
+    /// To the trader: gone as a lost one is, but the notebook says where to.
+    public static void Sell(int i) { if (There(i)) All[i] |= Cut.Lost | Cut.Sold; }
 
     /// Which of the standing lures it goes by: the minnow or the spoon, and whether in that one's other colour. Pale wood is the silvered minnow's day, dark wood the plain one's dusk; with a pebble, dark is the blackened spoon.
     public static (bool wooden, bool other) Rule(Cut cut) => (!cut.Has(Cut.Weighted), cut.Has(Cut.Weighted) == cut.Has(Cut.Dark));
@@ -41,7 +44,7 @@ public static class Carving
     {
         var got = Of(i, all);
         string kinds = string.Join(", ", got.GroupBy(c => c.kind).OrderByDescending(g => g.Count()).Take(3).Select(g => $"{g.Key} {g.Count()}마리"));
-        return Name(All[i]) + (All[i].Has(Cut.Lost) ? ", 물에 잃었다. " : ". ") + (got.Count == 0 ? "아직 문 물고기가 없다." : FormattableString.Invariant($"{kinds}. 가장 큰 놈은 {got.Max(c => c.kg):0.0} kg."));
+        return Name(All[i]) + (All[i].Has(Cut.Sold) ? ", 상인에게 넘겼다. " : All[i].Has(Cut.Lost) ? ", 물에 잃었다. " : ". ") + (got.Count == 0 ? "아직 문 물고기가 없다." : FormattableString.Invariant($"{kinds}. 가장 큰 놈은 {got.Max(c => c.kg):0.0} kg."));
     }
 
     /// The picture of one: bare wood under ash or soot, resin over the pebble, and the scratches of so many fish through it all. `layers` as Tools/make_carved.py lays them, rows of `wide`; painted up to `done` from the tail.

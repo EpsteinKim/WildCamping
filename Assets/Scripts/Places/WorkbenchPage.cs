@@ -22,7 +22,7 @@ public static class WorkbenchPage
             bool here = g == (int)board.group;
             float wide = name.Sum(c => c == ' ' ? 0.3f : 0.72f) * 42;
             var tab = LastPage.Box(left, x, 168, wide + 20, 60);
-            if (!here) tab.style.opacity = 0.65f;
+            if (!here) tab.style.opacity = 0.75f;
             paper.Write(tab, 0, 0, wide + 60, name, 42);
             if (here) LastPage.Box(left, x, 222, wide, 5).style.backgroundColor = Ink;
             x += wide + 42;
@@ -31,14 +31,14 @@ public static class WorkbenchPage
         {
             var (r, y) = (board.rows[i], 280 + i * 108f);
             var row = LastPage.Box(left, 0, y, LastPage.Wide, 90);
-            if (!r.learnt || r.Finished) row.style.opacity = r.learnt ? 0.8f : 0.6f;
+            if (!r.learnt || r.Finished) row.style.opacity = r.learnt ? 0.85f : 0.7f;
             if (i == board.at) LastPage.Box(left, Side - 34, y + 14, 9, 52).style.backgroundColor = Ink;
             paper.Write(row, Side, 0, 480, r.name, 54);
             Steps(row, 610, 22, r);
             if (r.can) paper.Write(row, 790, 8, 200, "지금", 44);
         }
         if (board.Picked is not { } it) return;
-        LastPage.Box(right, 292, 60, 440, 400).generateVisualContent += c => Sketch(c.painter2D, it.key, 440, 400, it.learnt ? 1 : 0.6f);
+        LastPage.Box(right, 292, 60, 440, 400).generateVisualContent += c => Sketch(c.painter2D, it.key, 440, 400, it.learnt ? 1 : 0.7f);
         paper.Write(right, Side, 490, 560, it.name, 66);
         Steps(right, 700, 520, it);
         float down = 600;
@@ -87,6 +87,9 @@ public static class WorkbenchPage
         ["Crook"] = "l 26 98 40 26;l 30 98 43 27;s 40 26 34 14 26 8;s 43 27 54 14 66 10;s 60 14 60 24 54 30;s 72 30 60 20 50 30;l 52 34 72 34 74 40 50 40 52 34;s 52 40 48 52 53 62;s 72 40 76 52 71 62;l 50 62 74 62 76 72 48 72 50 62;s 62 58 58 52 62 45 66 52 62 58;s 6 98 26 95 48 98",
         ["Rack"] = "l 14 96 18 8;l 86 96 82 8;l 6 18 94 16;l 8 56 92 54;s 34 17 27 28 30 42 34 48 38 42 41 28 34 17;s 62 17 55 28 58 42 62 48 66 42 69 28 62 17;s 34 56 28 66 30 78 34 84 38 78 40 66 34 56;s 62 55 56 65 58 77 62 83 66 77 68 65 62 55;l 30 52 34 47 38 52;l 58 52 62 47 66 52",
         ["Oar"] = "l 6 10 60 62;l 10 6 64 58;s 60 62 66 78 86 94 94 94 94 84 78 66 64 58;l 64 62 90 90;h 7 10 14 28 32 14 10 32 28;s 4 88 14 85 24 88 34 85;s 14 96 24 93 34 96 44 93",
+        ["Hull"] = "s 4 44 24 60 50 65 76 60 96 40;s 4 44 14 72 34 84 62 84 84 70 96 40;s 9 58 30 72 60 74 90 56;s 4 44 26 38 52 38 76 36 96 40;l 30 41 32 61;l 60 40 62 64;l 66 96 78 76;l 71 98 83 78;l 60 92 76 100;s 26 12 34 20 32 28 24 30 18 24 20 16 26 12;s 24 30 24 36 27 40",
+        ["Cradle"] = "s 2 70 30 76 66 76 98 68;s 2 80 30 86 66 86 98 78;l 48 84 46 40;l 53 84 51 40;s 46 40 38 32 34 18;s 51 40 60 32 64 18;s 48 36 44 28 41 17;s 50 36 54 28 57 17;l 4 40 98 18;l 4 44 98 20;h 3 44 74 55 72 44 80 55 78;h 2 45 52 53 50 45 56 53 54",
+        ["Bowlamp"] = "s 2 72 30 80 62 78 96 58;s 8 86 34 94 62 92 82 82 96 58;l 74 72 66 6;l 78 70 70 6;l 68 10 40 14;l 40 14 40 24;s 32 34 34 24 46 24 48 34;l 30 34 50 34 52 38 28 38 30 34;s 30 38 26 48 30 58;s 50 38 54 48 50 58;l 28 58 52 58 54 66 26 66 28 58;s 40 56 36 50 40 43 44 50 40 56;s 20 44 12 42;s 20 52 12 54;h 3 70 62 78 60 71 68 79 66",
         ["Fly"] = "l 24 52 74 52;s 74 52 92 54 90 74 74 74 66 70;l 66 70 70 64;h 12 30 49 60 49 30 55 60 55;s 36 49 40 22 60 12 58 34 46 49;s 42 49 54 26 72 22 66 38 52 49;h 7 28 46 38 40 22 66 36 70;s 62 52 78 40 90 40;s 62 50 78 34 88 32;o 21 52 3 3",
         ["Lure"] = "s 14 48 30 34 54 34 80 46;s 14 48 30 60 54 60 80 46;o 26 46 3 3;s 36 36 32 47 36 58;l 14 50 6 66 12 68 20 54;s 80 46 88 38 98 34;s 80 46 90 48 99 46;s 80 46 88 54 96 58;s 48 60 48 72 40 78 34 70;s 48 72 56 78 60 70;h 5 46 40 66 42 46 54 66 52",
         ["Roast"] = "l 2 40 98 24;s 24 36 36 18 60 16 78 27 60 42 38 44 24 36;l 24 36 12 28 13 46 24 36;o 70 27 2 2;h 4 38 27 60 24 40 36 62 32;s 34 94 26 76 40 62 42 72 50 52 60 70 66 64 72 80 64 94;s 44 94 42 82 50 74 56 84 54 94;l 18 96 82 90;l 18 88 82 97",

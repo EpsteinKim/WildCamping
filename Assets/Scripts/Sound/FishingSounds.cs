@@ -130,7 +130,7 @@ public class FishingSounds : MonoBehaviour
             case TackleSound.Bump: RainSounds.Duck(); Felt(knocks, 0.5f, 1.15f); break;
             case TackleSound.Take: RainSounds.Duck(); Felt(knocks, 0.9f, Mathf.Lerp(0.85f, 1.1f, FishWater.Tone(angler.Kilograms) - 0.5f)); break;
             case TackleSound.Strip:
-                if (angler.FlyCast.Casting && angler.FlyCast.Back) Felt(tugs, 0.7f, 1, 0.03f);
+                if (angler.FlyCast.Casting && (angler.FlyCast.Back || angler.Ahead)) Felt(tugs, angler.FlyCast.Back ? 0.7f : 0.45f, 1, 0.03f);
                 else Voices.Play(strips, at, 0.7f, 1.2f, 1, 0.1f);
                 break;
             // The belly peels off the water and is laid down again upstream, a little further off than the hand.

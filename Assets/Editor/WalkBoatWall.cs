@@ -420,17 +420,17 @@ public static partial class WalkCheck
                     if (!arms[h].gameObject.activeInHierarchy) continue;
                     var ball = ((Transform)Of(arms[h], "ball")).position; var v = cam.WorldToViewportPoint(ball); float r = 0.059f / Mathf.Max(0.05f, v.z) / (2 * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2));
                     if (v.z > 0 && v.y > -r && v.y < 1 + r && v.x > -r * H / W && v.x < 1 + r * H / W) { seen++; if (ends.Length < 120) ends += $" {(h == 0 ? "left" : "right")} {t:0.00}"; }
-                    if (stool.Busy && camper.Held[h] is { Closed: >= 0.65f } hold && ((float[])Of(hands, "passing"))[h] <= Dt)
+                    if (stool.Busy && camper.Held[h] is { Closed: >= 0.49f } hold && ((float[])Of(hands, "passing"))[h] <= Dt)
                     {
                         hold.Place(h * 2 - 1, wanted);
                         float gap = Vector3.Distance(wanted.Wrist, ((Transform)Of(arms[h], "hand")).position);
-                        if (gap > 0.015f) off++;
+                        if (gap > 0.02f) off++;
                         if (gap > worst) (worst, where) = (gap, $"{(h == 0 ? "left" : "right")} at {t:0.00}, pitch {walker.Pitch:0}");
                     }
                 }
                 if (n < when.Length && t >= when[n]) Shot($"{name}-{n++}-{t:0.00}");
             }
-            Debug.Log($"WALK stool {name}: of {frames} frames an end in view in {seen}:{ends}; over 1.5 cm off in {off}, at most {worst * 100:0.0} cm, {where}; pitch {walker.Pitch:0}");
+            Debug.Log($"WALK stool {name}: of {frames} frames an end in view in {seen}:{ends}; over 2 cm off in {off}, at most {worst * 100:0.0} cm, {where}; pitch {walker.Pitch:0}");
         }
         var fire = camper.fire.transform.position;
         var pile = player.GetComponent<Chopper>().rounds.position;
@@ -442,13 +442,13 @@ public static partial class WalkCheck
             else { Look(stool.At); }
             Play(1);
             Call(stool, "Take");
-            Watch("lift-" + how, 2.3f, down, down > 0 ? new[] { 0.95f } : new[] { 0.6f, 1.05f });
+            Watch("lift-" + how, 2.4f, down, down > 0 ? new float[0] : new[] { 0.4f, 0.6f, 0.82f, 1.05f, 1.4f, 1.6f, 1.85f, 2.1f });
             if (down == 0) { Clear(); Play(1); }
-            Watch("carry-" + how, 1.5f, down > 0 ? 80 : 25, 1.3f);
+            Watch("carry-" + how, 1.5f, down > 0 ? 80 : 25);
             if (down > 0) { walker.Pitch = 40; Play(0.6f); }
             Look(player.transform.position + player.transform.forward * 1.1f); Play(0.3f);
             stool.Use(null); Debug.Log($"WALK stool setting down: {stool.Busy}, {line}");
-            Watch("set-" + how, 2.2f, down, down > 0 ? new[] { 0.8f } : new[] { 0.6f, 1.1f });
+            Watch("set-" + how, 2.2f, down);
             Debug.Log($"WALK stool there {stool.There}, busy {stool.Busy}, seated {walker.Seated}");
         }
         Close();

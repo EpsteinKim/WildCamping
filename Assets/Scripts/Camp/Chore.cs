@@ -81,6 +81,9 @@ public class Grip
     /// Starts the way over from where it is now.
     public void Again() => (from, turned, t) = (thing.position, thing.rotation, 0);
 
+    /// The body has moved by so much, and what it takes up with it.
+    public void Along(Vector3 by) => from += by;
+
     public bool There => t >= 1;
 
     /// Undoes what is left of the view's pitch in Hold at this `upright`: what hangs is plumb however far down one looks.

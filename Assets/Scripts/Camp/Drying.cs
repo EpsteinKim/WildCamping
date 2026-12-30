@@ -589,19 +589,29 @@ public class Drying : Chore
         if (camper.fire.smoke)
         {
             var fume = smoker.fume = Instantiate(camper.fire.smoke, root);
-            fume.transform.SetPositionAndRotation((embers ? embers.position : at) + Vector3.up * 1.05f, Quaternion.identity);
+            fume.transform.SetPositionAndRotation((embers ? embers.position : at) + Vector3.up * 1.1f, Quaternion.identity); // the top edge of the cloth
             var look = fume.GetComponent<ParticleSystemRenderer>();
             var steady = new Material(look.sharedMaterial) { name = "smoker smoke" };
             steady.SetFloat("_Steady", 1);
             (look.sharedMaterial, look.shadowCastingMode, look.receiveShadows) = (steady, ShadowCastingMode.Off, false);
+            // 0.25 m at the cloth's edge growing to 1.2 m over five seconds, 0.4 m/s up, alpha 0.45 at a tenth of its life falling evenly to nothing, 25 to 30 alive,
+            // born on the ring of the top edge. On paper (2026-12-30): seven of them overlap a ray half a metre over the top, each 0.375 x 1/3 (round squared) x 0.5 (noise) = 0.06, together 0.36 to 0.44.
             var main = fume.main;
-            (main.maxParticles, main.startSize, main.startLifetime, main.startColor) = (28, new ParticleSystem.MinMaxCurve(2.75f, 4f), new ParticleSystem.MinMaxCurve(5, 7), new ParticleSystem.MinMaxGradient(new Color(0.6f, 0.64f, 0.7f, 1))); // the strongest of the three tried (SmokerCheck 04), the two thinner were not seen at all; blue-grey; red under 0.7 so the shader does not take it for steam
+            (main.maxParticles, main.startSize, main.startLifetime, main.startSpeed, main.startColor) = (30, 1, new ParticleSystem.MinMaxCurve(4.6f, 5.4f), 0, new ParticleSystem.MinMaxGradient(new Color(0.75f, 0.8f, 0.86f, 1)));
             var rate = fume.emission;
-            (rate.rateOverTime, rate.enabled) = (4.5f, false);
+            (rate.rateOverTime, rate.enabled) = (5.6f, false);
             var mouth = fume.shape;
-            (mouth.shapeType, mouth.radius) = (ParticleSystemShapeType.Sphere, 0.16f);
+            (mouth.shapeType, mouth.radius, mouth.radiusThickness, mouth.rotation) = (ParticleSystemShapeType.Circle, 0.17f, 0, new Vector3(90, 0, 0));
+            var grow = fume.sizeOverLifetime;
+            (grow.enabled, grow.size) = (true, new ParticleSystem.MinMaxCurve(1.2f, new AnimationCurve(new Keyframe(0, 0.25f / 1.2f), new Keyframe(1, 1))));
             var push = fume.forceOverLifetime;
-            push.y = new ParticleSystem.MinMaxCurve(0.5f, new AnimationCurve(new Keyframe(0, 1), new Keyframe(0.3f, 0.25f), new Keyframe(1, 0))); // green wood smoulders: it seeps, it does not rush
+            push.enabled = false;
+            var up = fume.velocityOverLifetime;
+            (up.enabled, up.space, up.y) = (true, ParticleSystemSimulationSpace.World, new ParticleSystem.MinMaxCurve(0.4f));
+            var fade = fume.colorOverLifetime;
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(0.45f, 0.1f), new GradientAlphaKey(0, 1) });
+            (fade.enabled, fade.color) = (true, g);
         }
         root.gameObject.SetActive(Gear.Level(Gear.Thing.Smoker) > 0);
         return smoker;

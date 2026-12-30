@@ -6,11 +6,11 @@ public class IslandNote : Chore
     public Renderer sheet;
 
     static readonly Quaternion Upright = Quaternion.Euler(-90, 0, 0) * Quaternion.Euler(0, 180, 0);
-    static readonly int Glow = Shader.PropertyToID("_EmissiveColor");
 
     Pose lies;
     Transform paper;
     HandHold[] holds;
+    MaterialPropertyBlock block;
     float lift;
     bool up;
 
@@ -20,6 +20,7 @@ public class IslandNote : Chore
     public override void Begin(Camper owner)
     {
         base.Begin(owner);
+        block = new();
         paper = sheet.transform;
         lies = new Pose(paper.position, paper.rotation);
         var size = sheet.GetComponent<MeshFilter>().sharedMesh.bounds;
@@ -43,10 +44,7 @@ public class IslandNote : Chore
         up = !up;
         if (!up) { if (told) Hint.Once("rumour", "쪽지에 적힌 놈도 노릴 수 있습니다. 언제 무엇으로 갈지 N을 눌러 수첩에서 보세요"); return; }
         if (Save.Open && Island.On(lies.position) && TryGetComponent<LastPage>(out var hand)) StartCoroutine(Add(hand, Quarry.Read(Angler.Catches, Save.Clock())));
-        // Paper in the hand never falls fully dark, as with the journal.
-        var block = new MaterialPropertyBlock();
-        block.SetVector(Glow, Color.white * (Day.IsNight ? 0.2f : 0.69f)); // linear: SetColor would darken it
-        sheet.SetPropertyBlock(block);
+        sheet.SetPropertyBlock(block); // Journal.Lit touches it only when the light has changed since the last reading
     }
 
     Texture old;
@@ -91,5 +89,6 @@ public class IslandNote : Chore
         paper.SetPositionAndRotation(Vector3.Lerp(lies.position, at, k), Quaternion.Slerp(lies.rotation, eye.rotation * Quaternion.Euler(4, 0, -1.5f) * Upright, k));
         for (int i = 0; i < 2; i++) { holds[i].Closed = lift; camper.Held[i] = holds[i]; }
         if (lift == 0) sheet.SetPropertyBlock(null);
+        else Journal.Lit(sheet, block, camper.fire); // read by the light of the journal, and the eye stands still for it by night
     }
 }

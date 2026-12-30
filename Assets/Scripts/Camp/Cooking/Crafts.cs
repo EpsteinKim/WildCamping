@@ -104,6 +104,8 @@ public static class Crafts
             return ("soup", "버섯과 산마늘은 국거리입니다. 냄비에 물을 떠 불에 걸고, Tab으로 골라 E로 넣으세요");
         if (s.shore && s.floats && !s.told("chum") && !s.told("chum how") && s.have(Food.Worm) + s.have(Food.Caddis) + s.have(Food.Hopper) + s.have(Food.Scrap) >= 3)
             return ("chum how", "미끼를 뿌리면 물고기가 모입니다. 물을 보며 Tab으로 미끼를 골라 F를 누르세요");
+        if (!s.told("print") && s.have(Food.Coal) > 0 && FishPrint.Hung.Count == 0 && FishPrint.Next(s.all) != null)
+            return ("print", "큰 물고기는 숯으로 천에 찍어 걸어 둘 수 있습니다. 불가의 작업대를 보고 E를 누르세요");
         return default;
     }
 

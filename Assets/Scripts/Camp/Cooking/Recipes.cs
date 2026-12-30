@@ -8,7 +8,7 @@ public static class Recipes
     public enum Group { Tackle, Bait, Camp, Boat, Food, Stuff }
     public static readonly string[] Groups = { "낚시 도구", "미끼와 루어", "야영지", "배", "음식", "재료" };
     /// How it is begun: a step of the gear, a fly, a lure; or it is done elsewhere in the camp, at `where`.
-    public enum Way { Gear, Fly, Lure, Marks, Elsewhere, Stuff }
+    public enum Way { Gear, Fly, Lure, Marks, Elsewhere, Stuff, Print }
 
     public class Recipe
     {
@@ -60,6 +60,13 @@ public static class Recipes
             yield return new() { group = Group.Bait, way = Way.Marks, key = "Marks", name = "루어 무늬", needs = marks, can = Has(marks) && now.line != null, hint = now.line != null ? "" : "무늬를 넣을 깎은 루어를 먼저 낚싯대에 달아야 한다. 물가에서 휠로 바꿔 단다",
                 gain = (scratched ? "검은 칠을 긁어 무늬를 내고 송진을 바른다" : "낚싯대에 단 깎은 루어에 숯으로 무늬를 그린다") + ". 보기 좋을 뿐 입질은 그대로다" };
         }
+        // The first on what the tent's patching left over, the later ones on the trader's cloth.
+        var fish = FishPrint.Next(now.all, Prints);
+        bool hangs = FishPrint.Hung.Count > 0;
+        var ink = fish == null ? Array.Empty<Food>() : hangs ? new[] { Food.Coal, Food.Sheet } : new[] { Food.Coal };
+        yield return new() { group = Group.Camp, way = Way.Print, key = "Print", name = "물고기 탁본", needs = ink, can = fish != null && Has(ink),
+            gain = fish is { } c ? $"{c.kind} {FishPrint.Long(c) * 100:0} cm를 {(hangs ? "" : "천막 깁고 남은 ")}천에 숯먹으로 찍어 천막 곁에 건다" : "낚은 물고기를 천에 숯먹으로 찍어 천막 곁에 건다",
+            hint = fish != null ? "" : hangs ? "걸린 것보다 큰 물고기를 낚으면 다시 찍을 수 있다" : "25 cm가 넘는 물고기를 낚으면 찍을 수 있다. 놓아준 물고기도 된다" };
         foreach (var s in Gear.Stuffs)
         {
             var food = s.gives.Value;
@@ -72,6 +79,9 @@ public static class Recipes
         yield return new() { group = Group.Food, way = Way.Elsewhere, key = "Dried", name = "말린 생선", gain = "밤 물가에서 먹으면 몸이 천천히 식는다", hint = "장대를 보고 E로 작은 물고기를 걸고, 하루 뒤에 걷기", where = "말리는 장대" };
         if (Gear.Level(Gear.Thing.Smoker) > 0) yield return new() { group = Group.Food, way = Way.Elsewhere, key = "Smoked", name = "훈제 생선", gain = "말린 생선보다 몸이 더 따뜻해지고, 상인도 더 쳐준다", hint = "훈연대를 보고 E로 작은 물고기를 걸고, E를 길게 눌러 불을 깔기", where = "훈연대" };
     }
+
+    /// How many prints hang on the line.
+    public const int Prints = 3;
 
     /// What a stuff goes into, of the things that still have a step to come.
     static string Uses(Food food) => string.Join(", ", Gear.Steps.Where(s => Array.IndexOf(s.needs, food) >= 0).Select(s => Gear.Name(s.thing).Replace("배: ", "")).Distinct().Take(4));

@@ -22,6 +22,24 @@ public class RecipesTests
         Assert.That(board.at, Is.EqualTo(board.rows.Count - 1), "round and round");
     }
 
+    /// The first print asks for charcoal alone, the next for cloth too; without a fish of 25 cm it says so and asks for nothing.
+    [Test]
+    public void ThePrintSaysWhatIsMissing()
+    {
+        FishPrint.Read(null);
+        Recipes.Recipe Row() => Recipes.Of(Recipes.Group.Camp, Now()).Find(r => r.key == "Print");
+        Assert.That((Row().can, Row().lacks, Row().hint != ""), Is.EqualTo((false, (Food?)null, true)));
+        all.Add(new Catch { kind = "잉어", kg = 5, hours = 30 });
+        Assert.That((Row().can, Row().lacks), Is.EqualTo((false, (Food?)Food.Coal)));
+        bag.Add(Food.Coal);
+        Assert.That(Row().can, Is.True);
+        FishPrint.Hang(all[0], Recipes.Prints);
+        Assert.That((Row().can, Row().hint != ""), Is.EqualTo((false, true)), "the same fish is not printed twice");
+        all.Add(new Catch { kind = "잉어", kg = 6, hours = 31 });
+        Assert.That(Row().lacks, Is.EqualTo((Food?)Food.Sheet));
+        FishPrint.Read(null);
+    }
+
     /// Every thing with a step stands on exactly one page, and no page is longer than the paper.
     [Test]
     public void EveryThingStandsOnce()

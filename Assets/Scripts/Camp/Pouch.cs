@@ -458,7 +458,15 @@ public class Pouch : Chore
     /// The same begun at the bench, the pouch shut.
     public void Craft(Recipes.Recipe r)
     {
+        if (r.way == Recipes.Way.Print)
+        {
+            bool first = FishPrint.Hung.Count == 0;
+            var fish = FishPrint.Next(Angler.Catches, Recipes.Prints);
+            if (!GetComponent<PrintLine>().Make(Recipes.Prints)) return; // nothing spent for nothing
+            if (first && Save.Open) Diary.Saw("print " + fish.Value.kind, Save.Clock());
+        }
         foreach (var f in r.needs) Spend(f);
+        if (r.way == Recipes.Way.Print) return;
         if (r.way is Recipes.Way.Gear or Recipes.Way.Stuff) making.Begin(r.step);
         else if (r.way == Recipes.Way.Fly) tying.Begin();
         else if (r.way == Recipes.Way.Marks) whittling.Mark(r.needs[0]);

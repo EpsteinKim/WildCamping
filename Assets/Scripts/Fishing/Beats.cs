@@ -52,6 +52,19 @@ public static class Beats
         }
         return false;
     }
+    /// The heaviest of a kind that can come there at that hour, 0 when none does.
+    public static float Largest(Species who, string reach, float hour)
+    {
+        var r = Array.Find(All, b => b.name == reach);
+        float most = 0;
+        foreach (float depth in new[] { r.shallow, (r.shallow + r.deep) / 2, r.deep })
+        {
+            var spot = new Spot { waters = r.waters, depth = depth, hour = hour, weeds = 1, timber = 1, ledger = true, spate = 1 };
+            int i = Array.FindIndex(who.haunts, h => h.Fits(spot));
+            if (i >= 0) most = Math.Max(most, who.haunts[i].large);
+        }
+        return most;
+    }
     static bool Resident(Species who, Reach r) => !who.single && Enumerable.Range(0, 24).Any(h => Lives(who, r, h + 0.5f));
 
     /// Its line in the notebook: whom one has met there, when and how; that there are more, when there are; or only what it looks like from the bank.

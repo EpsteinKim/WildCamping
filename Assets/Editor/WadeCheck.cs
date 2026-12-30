@@ -27,6 +27,7 @@ public static class WadeCheck
     internal static void All(Terrain ground)
     {
         body = GameObject.Find("Player").GetComponent<CharacterController>();
+        if (Object.FindAnyObjectByType<Stream>() is { } stream) (Brook.Rocks, Brook.Pools) = (stream.rocks, stream.pools); // as its Awake does in the game: without them every seam is another
         Physics.SyncTransforms();
         Spots(ground);
         Bites(ground);

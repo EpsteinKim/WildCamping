@@ -94,3 +94,4 @@ Float cast from the side, P7Fx8Bba_U0, 289.8 to 292 s: from the hand at the ches
 - The right hand holds the rod out low and forward, the blank running from the lower right up to the left across the picture at some 40 to 50 degrees; the fish is out ahead and to the right.
 - The bend is one long curve over the upper half, the tip turned over toward the fish and the water; the lower half nearly straight. No part of it lies along the line of sight.
 - The left hand stays near the crank, off it for a second at a time while the rod only holds.
+- The free hand on its way to a fish, from the angler's own eye (EJbkemb_vYg at 135.3 and 143.8 s, xbeaWxipvXg at 78.6 to 79.1 and 216.3 s): half curled like a C, fingers together, thumb apart, its back or the thumb's edge to the eye, never the palm; it opens only at the fish.

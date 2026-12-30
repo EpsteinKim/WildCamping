@@ -115,12 +115,14 @@ public class Notebook : MonoBehaviour
     public static void Glimpsed(string kind) => Saw("glimpse " + kind);
 
     /// For the day's note: whether a line was cast, and a big fish lost. The angler tells every turn of the fishing.
-    public static void Fished(FishingEvent e, float kg, float line)
+    /// `kind`, `reach`, `way` and `bait` are the fish that is on, where it was hooked and on what (Returns).
+    public static void Fished(FishingEvent e, float kg, float line, string kind, string reach, string way, string bait)
     {
         if (e == FishingEvent.Splash) Saw("cast");
-        bool lost = on && e is (FishingEvent.LineBroke or FishingEvent.ThrewHook);
+        bool was = on, lost = on && e is (FishingEvent.LineBroke or FishingEvent.ThrewHook);
         if (e == FishingEvent.Hooked) on = true;
         else if (e is not (FishingEvent.Leapt or FishingEvent.FellBack)) on = false;
+        if (Save.Open && (lost || was && e == FishingEvent.Snagged)) Returns.Lost(kind, reach, way, bait, kg, e == FishingEvent.Snagged ? Returns.How.Rocks : line < 5 ? Returns.How.Near : e == FishingEvent.LineBroke ? Returns.How.Broke : Returns.How.Threw, Angler.Catches, Save.Clock());
         if (lost && kg >= 1) Saw(line < 5 ? "lost near" : e == FishingEvent.LineBroke ? "lost broke" : "lost threw");
     }
 
@@ -170,12 +172,24 @@ public class Notebook : MonoBehaviour
 
         var ahead = Ahead(Angler.Catches, now, Hint.Told);
         if (ahead.Count < 3 && Idea(Angler.Catches, now, Hint.Told, Pools.Where(w => TryGetComponent<SketchMap>(out var map) && map.Chart.Visited(w))) is { } idea) ahead.Add(idea);
-        var old = OldTrout.Trails(Angler.Catches).ToList();
         // What one would like to do today stands above all; done, it says so.
         var wishes = Wishes.Of((int)(now / 24), Angler.Catches).Select(w => w.wish.Words + (w.done ? ". 했다." : ".")).ToList();
-        while (old.Count > 0 && 70 + Section(wishes) + Section(ahead) + Section(old) - between > foot) old.RemoveAt(old.Count - 1);
+        // The first of each, then more of them while the page holds it.
+        var signs = ahead; ahead = new();
+        List<string> away = new(), old = new(), lost = Returns.Open(Angler.Catches, now).Select(a => a.Line).ToList(), trails = OldTrout.Trails(Angler.Catches).ToList();
+        void Add(List<string> to, IEnumerable<string> some)
+        {
+            foreach (var line in some)
+            {
+                to.Add(line);
+                if (70 + Section(wishes) + Section(ahead) + Section(away) + Section(old) - between > foot) to.RemoveAt(to.Count - 1);
+            }
+        }
+        Add(ahead, signs.Take(1)); Add(away, lost.Take(1)); Add(old, trails.Take(1));
+        Add(ahead, signs.Skip(1)); Add(away, lost.Skip(1)); if (old.Count > 0) Add(old, trails.Skip(1));
         y = Write(right, 70, "오늘 해 볼 것", wishes);
         y = Write(right, y, OfTomorrow(now) ? "내일" : "오늘", ahead);
+        y = Write(right, y, "다시 만날 놈", away);
         Write(right, y, "큰 놈", old);
     }
 

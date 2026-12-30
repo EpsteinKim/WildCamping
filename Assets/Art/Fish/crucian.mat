@@ -250,7 +250,7 @@ Material:
     - _UseShadowThreshold: 0
     - _Veil: 0.2
     - _WaveSize: 0.5
-    - _Waves: 0.6
+    - _Waves: 0.3
     - _ZTestDepthEqualForOpaque: 3
     - _ZTestGBuffer: 4
     - _ZTestTransparent: 4

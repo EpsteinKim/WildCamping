@@ -172,6 +172,7 @@ public static class LandingCheck
     static void ArtAt(double hour, bool whole = false, string list = "")
     {
         Open(hour);
+        if (list == "-gloss") { var camper = player.GetComponent<Camper>(); camper.roasts = CampBuilder.Roasts(); BodyBuilder.Roasts(camper, angler); } // writes _still and _bones of newly baked fish in the same run
         foreach (var line in File.ReadAllLines($"Logs/landing/art{list}.txt").Where(l => l.Trim() != ""))
         {
             var (kind, kg) = (line.Split(' ')[0], float.Parse(line.Split(' ')[1], System.Globalization.CultureInfo.InvariantCulture));

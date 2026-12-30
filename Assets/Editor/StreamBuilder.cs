@@ -87,7 +87,7 @@ public static class StreamBuilder
         Pool();
         Ferns();
         var stream = root.GetComponent<Stream>();
-        stream.pools = pools;
+        (stream.rocks, stream.pools) = (stones.Where(s => s.size > 0.15f).Select(s => new Vector3(s.at.x, s.size, s.at.y)).ToArray(), pools);
         (stream.sheets, stream.farSheets) = (Sheets("sheets", 17, 70), Sheets("sheets_far", 5, 24));
     }
 
@@ -1406,7 +1406,7 @@ public static class StreamBuilder
         var feet = Object.FindAnyObjectByType<GroundCover>().trodden.Select(c => ((Vector2)c + Vector2.one / 2) / 2).ToArray();
         var bits = new System.Random(9);
         var bedded = new Dictionary<Matrix4x4, Plane>(); // stones half sunk in the gravel, and its surface there
-        var trees = root.Cast<Transform>().Where(c => c.name is "Bank alder" or "Young fir").ToArray();
+        var trees = root.Cast<Transform>().Where(c => c.name is "Bank alder" or "Young fir").OrderByDescending(t => t.localScale.y).ToArray(); // the larger first: of two that a boulder moves to one place the smaller goes
         var leaning = new List<(Vector2 at, Vector2 down, float reach, float level)>(); // large ones whose foot shows on the side the bank falls to
         // `above`: how far its top stands out of the water. It lies on the bed all the same, and is made large enough for that. `more`: further still, without the current knowing: the fish lie where they lay.
         void Stone(Vector2 p, float size, float level, float sunk = 0.5f, float above = 0, float most = 1.5f, float more = 0)
@@ -1463,7 +1463,7 @@ public static class StreamBuilder
                         if ((stem - p).magnitude > reach + 0.2f) continue;
                         var away = (stem - Beside(stem).at).normalized;
                         while ((stem - p).magnitude <= reach + 0.2f) stem += away * 0.1f;
-                        if (feet.Any(f => (f - stem).magnitude < 0.8f)) Object.DestroyImmediate(tree.gameObject);
+                        if (feet.Any(f => (f - stem).magnitude < 0.8f) || trees.Any(t => t && t != tree && new Vector2(t.position.x - stem.x, t.position.z - stem.y).magnitude < 0.5f)) Object.DestroyImmediate(tree.gameObject);
                         else tree.position = new Vector3(stem.x, Y(stem) - 0.1f, stem.y);
                     }
             }
@@ -1911,6 +1911,27 @@ public static class StreamBuilder
             }
         foreach (var (right, out_, wide) in new[] { (-2.6f, 4.3f, 1.7f), (20.5f, 14.5f, 2.4f), (-21, 15.5f, 2.5f), (-21.5f, 13.2f, 1.9f), (24.5f, 19.5f, 2.1f), (-25.5f, 21, 2.2f) }) Lie(right, out_, wide);
         Debug.Log($"STREAM {foot.Count} boulders at the foot of the wall");
+        // The wall's left end, where it goes into the hill, is one flat face, seen from the bend: great blocks half in it, one upon the other, are a broken buttress before it.
+        var buttress = new HashSet<Vector2>();
+        if (Land.Small)
+        {
+            // Kind, right of the fall, out from the wall, the middle's height over the pool, width, how much taller than its scan, turn.
+            foreach (var (kind, right, out_, up, wide, tall, turned) in new[]
+            {
+                (3, -26.2f, 15.9f, 2.1f, 7.2f, 1.2f, new Vector3(6, 75, -4)), (12, -25.5f, 14.6f, 5.4f, 5.8f, 1.5f, new Vector3(-12, 115, 10)), (3, -22.9f, 12.4f, 8.4f, 6.8f, 1.2f, new Vector3(8, 200, -32)),
+                (12, -24.1f, 11.4f, 11.4f, 6.4f, 1.3f, new Vector3(8, 85, -6)), (7, -21.8f, 8.4f, 15.2f, 5.6f, 1.3f, new Vector3(-8, 60, 16)), (10, -21.4f, 5.2f, 16.6f, 5, 0.9f, new Vector3(0, 30, 10)),
+            })
+            {
+                var (mesh, laid) = shapes[kind][1];
+                var turn = Quaternion.Euler(turned);
+                var one = GeometryUtility.CalculateBounds(mesh.vertices, Matrix4x4.TRS(Vector3.zero, turn, new Vector3(1, tall, 1)) * Matrix4x4.TRS(Vector3.zero, laid.rotation, laid.lossyScale));
+                float size = wide * 2 / (one.size.x + one.size.z);
+                var p = Brook.Place(right, out_);
+                var lies = new Vector3(p.x, Brook.Floor + up, p.y) - one.center * size;
+                put.Add((kind, Matrix4x4.TRS(lies, turn, new Vector3(size, size * tall, size)), Brook.Floor, p, 0.3f, 0));
+                buttress.Add(p); // not in `shelves`: with their thick moss it was one yellow-green lump in the evening
+            }
+        }
         rng = before;
         // A stone on a bank lies on its broad side, a third of it in the ground all round, or the downhill side of it hung in the air or it stood on its tip. What cannot lie there is left out.
         void Settle()
@@ -1970,7 +1991,7 @@ public static class StreamBuilder
 
         // Pieces of 15 metres, each one mesh for each picture: of larger ones too much lay behind the eye or too far off for its finer stones.
         int n = 0;
-        foreach (var piece in put.GroupBy(s => (Mathf.FloorToInt(s.spot.x / 15), Mathf.FloorToInt(s.spot.y / 15))))
+        foreach (var piece in put.GroupBy(s => (Mathf.FloorToInt(s.spot.x / 15), Mathf.FloorToInt(s.spot.y / 15), under: foot.Contains(s.spot) || buttress.Contains(s.spot), buttress.Contains(s.spot))))
         {
             var part = new GameObject("Stones " + n).transform;
             part.SetParent(root, false);
@@ -1995,6 +2016,8 @@ public static class StreamBuilder
                         bool shelf = shelves.Contains(spot);
                         if (shelf) (tone, ashore) = (tone * 0.6f, 0);
                         if (foot.Contains(spot)) (tone, ashore) = (tone * 0.75f, 0);
+                        bool wall = buttress.Contains(spot);
+                        if (wall) tone = 0.3f; // as dark as the scanned wall beside it: like the brook's stones it was the brightest thing at the bend
                         for (int v = 0; v < points.Length; v++)
                         {
                             var p = m.MultiplyPoint3x4(points[v]);
@@ -2004,6 +2027,7 @@ public static class StreamBuilder
                             // Spray and the last high water wet it to an uneven edge, half of `soaked` up; out on the bank it is dry, below the height of the water too: there one had a brown film and no rain wet it. The water looks white only against stones that are nearly black there.
                             float above = p.y < water && FromWater(new Vector2(p.x, p.z)) > 0.15f ? 0.4f : p.y - water, edge = (Noise((p.x + p.y) / 0.45f + 11, (p.z - p.y) / 0.45f) - 0.5f) * 0.3f;
                             float wet = Damp(above > 0 ? Mathf.Min(0, edge * Ease(0, 0.1f, above) - above) : -above, soaked * Mathf.Lerp(1, 0.15f, ashore));
+                            if (wall) wet = Mathf.Max(wet, 0.2f * Ease(0.5f, 0.68f, Noise((p.x - p.z) / 0.9f, p.y / 7))); // dark streaks from above
                             s.colours.Add(new Color(tone, shelf ? 0.02f : 0, wet, above > 0 ? Ease(0.5f, 0.2f, wet) * Mathf.Clamp01(normal.y * (shelf ? 2 : 1) + (shelf ? 0.6f : 0.35f)) : 0));
                         }
                         s.uvs.AddRange(mesh.uv);
@@ -2018,7 +2042,7 @@ public static class StreamBuilder
                     if (s.points.Count == 0) continue;
                     var made = s.Save($"stones_{n}_{level}{look}");
                     var r = Put(part, "rock stones", made, skins[skin], look < 2);
-                    if (level == 0) r.gameObject.AddComponent<MeshCollider>().sharedMesh = made;
+                    if (level == (piece.Key.under ? 1 : 0)) r.gameObject.AddComponent<MeshCollider>().sharedMesh = made; // nobody casts between those at the foot of the wall: the coarser mesh will do
                     found.Add(r);
                 }
                 looks[level] = found.ToArray();
@@ -2112,18 +2136,21 @@ public static class StreamBuilder
                     float rough = Mathf.Lerp(line[c].rough, line[c + 1].rough, t);
                     float low = Brook.Ledge(right), high = line.Max(l => l.at.y);
                     var p = Brook.Place(right, at.x - 2.6f * Ease(low + 2.4f, low + 4, at.y) * Ease(high - 1, high - 4, at.y));
-                    var point = new Vector3(p.x, at.y, p.y);
                     var face = (line[c + 1].at - line[c].at).normalized;
                     Vector2 turned = new(-face.y, face.x); // out of the rock, in the plane of the column
                     float out_ = Relief(right, at) * rough;
                     // Above a man's height the scanned rock stands before this, which then only closes what is behind it (make_fall_wall.py knows it so).
                     float behind = c is >= 6 and <= 12 ? Ease(1.8f, 3.2f, at.y - Brook.Ledge(right)) : 0;
                     out_ = Mathf.Lerp(out_, out_ * 0.3f - 0.6f, behind);
-                    point += new Vector3(Brook.Face.x * turned.x, turned.y * 0.2f, Brook.Face.y * turned.x) * out_;
+                    // Below it too: the skin lies on this same face, but no triangle on another, and this one came through it in thorns and flat panes. rock.npy knows it without this step back.
+                    if (c is >= 6 and <= 14) p -= Brook.Face * (0.6f * (1 - behind) * Ease(0.1f, 0.4f, at.y - low) * Ease(20, 18, Mathf.Abs(right)));
+                    var point = new Vector3(p.x, at.y, p.y) + new Vector3(Brook.Face.x * turned.x, turned.y * 0.2f, Brook.Face.y * turned.x) * out_;
                     point += new Vector3(Brook.Right.x, 0, Brook.Right.y) * ((Noise(at.y / 2.3f, right / 2.7f + 30) - 0.5f) * 0.22f * rough);
                     // The ledge and its rim are broken rock too, though never too rough to walk.
                     if (c >= 14) point.y += ((Noise(right / 0.8f + 5, at.x / 0.8f) - 0.5f) * 0.2f + (Noise(right / 2.3f, at.x / 1.1f + 60) - 0.5f) * 0.24f) * Ease(0, 0.6f, line[^1].at.x - at.x);
                     point.y -= Sunk(right);
+                    // Beside the hollow its top came up through the grass at so flat a slant that its edge was a saw, with scraps before it: what stands less than two feet out stays under.
+                    if (Land.Small && c < 6 && right < -16 && point.y - Y(new Vector2(point.x, point.z)) is > -0.5f and < 0.6f and var stands) point.y -= stands + 0.5f;
                     s.points.Add(point);
                     s.uvs.Add(new Vector2(right, way) / 5);
                     s.colours.Add(default);
@@ -2380,12 +2407,14 @@ public static class StreamBuilder
             for (int i = 0; i < 10; i++) { float right = R(-21, -35); Clump(Brook.Place(right, Brook.WallAt(right) + R(0, 3))); }
             for (int i = 0; i < 16; i++) { float far = R(0, 1); var k = Brook.Down[rng.Next(76, 158)]; Clump(k.at - Across(k) * (Mathf.Sign(Vector2.Dot(Across(k), new Vector2(1036, 52) - k.at)) * (k.half + 2.5f + 8 * far * far))); }
             var models = new[] { "fir_a", "alder_b", "fir_c", "alder_a", "fir_b" }.Select(n => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/World/{n}_look.prefab")).ToArray();
-            for (int i = 0; i < 9; i++)
+            var young = new[] { new Vector2(-28.6f, 13.6f), new(-27.4f, 10.2f), new(-26.2f, 7.4f), new(-29.8f, 15.4f) }; // young firs on the slope before the buttress (Boulders)
+            for (int i = 0; i < 9 + young.Length; i++)
             {
                 float right = -21.5f - 1.9f * i + R(-0.6f, 0.6f), size = i % 5 is 1 or 3 ? R(0.35f, 0.55f) : R(0.13f, 0.2f); // larger, a fir from the wood stands on a bare stem
                 var p = Brook.Place(right, Brook.WallAt(right) + R(0.6f, 2.6f));
-                if (Shuts(p, Reaches(models[i % 5], size).crown)) continue;
-                var tree = (GameObject)PrefabUtility.InstantiatePrefab(models[i % 5], root);
+                if (i >= 9) (p, size) = (Brook.Place(young[i - 9].x, young[i - 9].y), R(0.15f, 0.22f));
+                if (Shuts(p, Reaches(models[i < 9 ? i % 5 : i % 3 * 2], size).crown)) continue;
+                var tree = (GameObject)PrefabUtility.InstantiatePrefab(models[i < 9 ? i % 5 : i % 3 * 2], root);
                 tree.name = "Hill tree"; // not "Alder": in the shade of those fish lie (Holding)
                 tree.transform.SetPositionAndRotation(new Vector3(p.x, Y(p) - 0.1f, p.y), Quaternion.Euler(0, R(0, 360), 0));
                 tree.transform.localScale = Vector3.one * size;

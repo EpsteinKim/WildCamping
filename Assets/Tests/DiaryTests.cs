@@ -286,6 +286,43 @@ public class DiaryTests
         Assert.That(words.Count, Is.GreaterThan(15), "not the same every day");
     }
 
+    /// A carp breaks the line at the drowned wood in the evening: the notebook says when and with what to go back, a morning later it is the first wish, and the next carp there ends it.
+    [Test]
+    public void WhatGotAwayIsGoneBackFor()
+    {
+        void Lose(string kind, string reach, float kg, double clock, string way = "float", string bait = "지렁이", Returns.How how = Returns.How.Broke, List<Catch> all = null) => Returns.Lost(kind, reach, way, bait, kg, how, all ?? None, clock);
+        var met = new List<Catch> { C("산천어", 0.2f, 1, 9), C("잉어", 1.5f, 1, 18, "잠긴 나무") };
+        Lose("산천어", Beats.Bend, 0.1f, 3 * 24 + 10, all: met); Lose("열목어", Beats.Pool, 2, 3 * 24 + 18); Lose(Species.Taimen, Beats.Drop, 7, 3 * 24 + 20); Lose("잉어", null, 4, 3 * 24 + 18);
+        Assert.That(Returns.Open(met, 3 * 24 + 21), Is.Empty, "a small one, a protected one, the only one, no place");
+        Lose("잉어", Beats.Wood, 3.4f, 3 * 24 + 18.5, all: met);
+        Diary.Restore(Diary.Seen.ToList()); // as a save gives it back
+        Assert.That(Returns.Open(met, 3 * 24 + 19).Single().Line, Does.StartWith("4일째 ").And.Contain("저녁, 잠긴 나무에서 잉어가 줄을 끊고 갔다. 같은 때 지렁이 찌로 다시 갈 것."));
+        Assert.That(Diary.Days(met, 3 * 24 + 23, 1)[0], Does.Contain("잠긴 나무에서 잉어가 줄을 끊고 갔다."));
+        Assert.That(Wishes.Choose(met, 4 * 24 + 6), Is.True);
+        var today = Wishes.Of(4, met);
+        Assert.That(today[0].wish.Words, Is.EqualTo("저녁에 잠긴 나무에서 지렁이 찌로 놓친 잉어 다시"));
+        Assert.That(today[0].wish.Now, Is.EqualTo("잠긴 나무에서 지렁이 찌로 놓친 잉어 다시"));
+        Assert.That(today.Count, Is.InRange(2, 3));
+        Assert.That(Wishes.Next(today, 4 * 24 + 9)?.Words, Is.Not.EqualTo(today[0].wish.Words), "not while its hour is far");
+        Assert.That(Wishes.Next(today, 4 * 24 + 18)?.Words, Is.EqualTo(today[0].wish.Words));
+        Assert.That(Returns.Met("잉어", Beats.Wood, 4.6f, met, 4 * 24 + 18), Is.EqualTo(". 놓친 놈보다 크다"));
+        met.Add(new Catch { kind = "잉어", kg = 4.6f, hours = 4 * 24 + 18, where = "잠긴 나무", reach = Beats.Wood, by = "bait:6" });
+        Assert.That(Returns.Open(met, 4 * 24 + 19), Is.Empty);
+        Assert.That(Wishes.Of(4, met)[0].done, Is.True);
+        Assert.That(Diary.Days(met, 4 * 24 + 23, 1)[0], Does.Contain("놓쳤던 잉어를 다시 만나 낚았다."));
+
+        // One never met keeps its name to itself, waits for the water it came with, and is let be after ten days.
+        double night = Enumerable.Range(5, 60).Select(d => d * 24 + 22.0).First(t => Spate.At(t) > 0.35f);
+        Lose(Species.Eel, Beats.Bend, 0.8f, night, "ledger", how: Returns.How.Threw, all: met);
+        Assert.That(Returns.Open(met, night + 1).Single().Line, Does.Contain("이름 모를 놈이 바늘을 털고 갔다. 비에 개울이 불은 밤에 지렁이 봉돌로").And.Not.Contain(Species.Eel));
+        for (int d = (int)(night / 24) + 1; d < night / 24 + 10; d++)
+        {
+            Wishes.Choose(met, d * 24 + 6);
+            foreach (var (w, _) in Wishes.Of(d, met)) if (w.back != null) { Assert.That(Spate.At(d * 24 + 22.5), Is.GreaterThan(0.25f), "only when the brook is up"); Assert.That(w.Words, Does.Not.Contain(Species.Eel)); }
+        }
+        Assert.That(Returns.Open(met, night + 241), Is.Empty);
+    }
+
     [Test]
     public void AFishShowsWhatToTie()
     {

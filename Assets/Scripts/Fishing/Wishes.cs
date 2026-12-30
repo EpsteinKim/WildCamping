@@ -10,16 +10,36 @@ public static class Wishes
     public const float Morning = 4;
 
     /// `place` is one of Beats.All, `kind` a fish and `way` one of Beats.Way, `part` of the day one of Diary.PartNames; null for any.
+        /// `back`: what is said instead of way and kind when it is to go back for one that got away (Returns).
     public readonly struct Wish
     {
-        public readonly string place, kind, way, part;
-        public Wish(string place, string kind, string way, string part = null) => (this.place, this.kind, this.way, this.part) = (place, kind == "" ? null : kind, way == "" ? null : way, part == "" ? null : part);
-        internal string Key => $"{Mark}{place}|{kind}|{way}|{part}";
-        internal static Wish Of(string key) { var p = (key[Mark.Length..] + "|||").Split('|'); return new(p[0], p[1], p[2], p[3]); }
+        public readonly string place, kind, way, part, back;
+        public Wish(string place, string kind, string way, string part = null, string back = null) => (this.place, this.kind, this.way, this.part, this.back) = (place, kind == "" ? null : kind, way == "" ? null : way, part == "" ? null : part, back == "" ? null : back);
+        internal string Key => $"{Mark}{place}|{kind}|{way}|{part}" + (back == null ? "" : "|" + back);
+        internal static Wish Of(string key) { var p = (key[Mark.Length..] + "||||").Split('|'); return new(p[0], p[1], p[2], p[3], p[4]); }
 
-        public string Words => $"{(part == null ? "" : part + "에 ")}{(place == Beats.Drop ? "배를 타고 깊은 물에서" : place + "에서")} {(way == null ? "" : Beats.With(way) + " ")}{kind ?? ""}{(kind == null ? "" : " ")}한 마리";
-        public bool Fits(Catch c) { var (p, k, w, h) = (place, kind, way, part); return Beats.Of(c) == p && (h == null || Diary.PartOf(c.hours) == h) && (k == null || c.kind == k) && (w == null || Beats.Way(c.by) == w); }
+        public string Words => $"{(part == null ? "" : part + "에 ")}{At(place)} {back ?? $"{(way == null ? "" : Beats.With(way) + " ")}{kind ?? ""}{(kind == null ? "" : " ")}한 마리"}";
+        /// In its own hour the part of the day need not be said: the corner of the screen is narrow.
+        public string Now => part == null ? Words : Words[(part.Length + 2)..];
+        public bool Fits(Catch c) { var (p, k, w, h) = (place, kind, way, part); return Beats.Of(c) == p && back != null ? c.kind == k : Beats.Of(c) == p && (h == null || Diary.PartOf(c.hours) == h) && (k == null || c.kind == k) && (w == null || Beats.Way(c.by) == w); }
     }
+
+    public static string At(string place) => place == Beats.Drop ? "배를 타고 깊은 물에서" : place + "에서";
+
+    /// The one to speak of at this hour among those still open: first what is had only now, then what is had at any hour, then what the day still brings.
+    public static Wish? Next(List<(Wish wish, bool done)> some, double clock)
+    {
+        Wish? best = null;
+        int least = int.MaxValue, now = Order(Diary.PartOf(clock));
+        foreach (var (w, done) in some)
+        {
+            if (done) continue;
+            int rank = w.part == null ? 1 : Order(w.part) is var at && at == now ? 0 : at > now ? 2 : 3;
+            if (rank < least) (best, least) = (w, rank);
+        }
+        return best;
+    }
+    static int Order(string part) => part switch { "새벽" => 0, "아침" => 1, "낮" => 2, "저녁" => 3, "밤" => 4, _ => -1 };
 
     static int Day(double clock) => (int)(clock / 24);
     static bool Is(Diary.Sighting s) => s.what.StartsWith(Mark, StringComparison.Ordinal);
@@ -49,7 +69,7 @@ public static class Wishes
         var by = w.way switch { "fly" or "nymph" => Offer.Fly, "lure" => Offer.Lure, _ => Offer.Worm };
         for (float hour = (float)(clock % 24) + 0.5f; hour < until; hour += 0.5f)
             foreach (var who in w.part != null && Diary.PartOf(hour) != w.part ? Array.Empty<Species>() : Species.All)
-                if (!who.single && !who.spared && (w.kind == null || who.name == w.kind) && (w.way == null || who.Taste(by) >= 0.5f) && Beats.Lives(who, r, hour, Spate.At(Day(clock) * 24 + hour), w.way is null or "ledger")) return true;
+                if (!who.single && !who.spared && (w.kind == null || who.name == w.kind) && (w.way == null || w.back != null || who.Taste(by) >= 0.5f) && Beats.Lives(who, r, hour, Spate.At(Day(clock) * 24 + hour), w.way is null or "ledger")) return true;
         return false;
     }
 
@@ -70,6 +90,9 @@ public static class Wishes
         }
         IEnumerable<T> Mixed<T>(IEnumerable<T> some) => some.ToList().OrderBy(_ => dice.Next()).ToList();
 
+        // One that got away, where and when it was hooked: the day waits for the weather that brings its kind.
+        First(Returns.Open(all, clock).Select(a => a.Wish));
+
         // Easy: any fish at a place that has given some, or from the bank by the camp.
         var known = Beats.All.Select(b => b.name).Where(n => n is Beats.Shore or Beats.Bend || all.Exists(c => Beats.Of(c) == n)).ToList();
         First(Mixed(known).Select(n => new Wish(n, null, null)));
@@ -83,7 +106,7 @@ public static class Wishes
         bool Rain(double from, double to) { for (double t = from; t < to; t += 0.5) if (Weather.At(t).Wet > 0.5f) return true; return false; }
         if (Spate.At(day * 24 + 21.5) > 0.3f) today.Add(new(Beats.Bend, null, "ledger", "밤"));
         if (Rain(clock, clock + 6)) today.Add(new(Beats.Mouth, null, null));
-        if (today.Count > 0 || dice.Next(3) > 0)
+        if (chosen.Count < 3 && (today.Count > 0 || dice.Next(3) > 0))
         {
             today.AddRange(Mixed(Beats.All.Where(b => !all.Exists(c => Beats.Of(c) == b.name)).Select(b => new Wish(b.name, null, null))));
             // A fish one knows, where or when one has not met it.

@@ -83,6 +83,7 @@ float _HeatProbe; // checks only (GrillCheck.Probe): 1 no colour, 2 no mirror ei
 void Borne(inout SurfaceData surfaceData, inout BuiltinData builtinData)
 {
     surfaceData.baseColor *= 1 - _Dim;
+    builtinData.bakeDiffuseLighting *= 1 - _Dim; // the light from round about too: what it is lit with by Bounce (its probe) carried the fire as well, and the eaten flesh stayed white
     surfaceData.perceptualSmoothness *= saturate((0.85 - _Dim) / 0.85);
     if (_HeatProbe > 0.5) surfaceData.baseColor = 0;
     if (_HeatProbe > 1.5) { surfaceData.metallic = 1; surfaceData.specularColor = 0; } // no colour and all metal: no mirror at all

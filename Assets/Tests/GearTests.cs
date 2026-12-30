@@ -50,4 +50,75 @@ public class GearTests
         Gear.Restore(new List<int> { 9, 1 });
         Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 1, 0, 0, 0, 0, 0 }), "a save from before the later things");
     }
+
+    /// Every carved lure is one of the standing four to a fish: the same depth step for step as the bought one it goes by, and the same liking for every kind at every hour.
+    [Test]
+    public void ACarvedLureIsBittenAsTheBoughtOne()
+    {
+        var seen = new HashSet<(bool, bool)>();
+        for (int c = 0; c < 8; c++)
+        {
+            var cut = (Carving.Cut)c;
+            var (wooden, other) = Carving.Rule(cut);
+            seen.Add((wooden, other));
+            Assert.That(wooden, Is.Not.EqualTo(cut.Has(Carving.Cut.Weighted)));
+            Assert.That(Carving.Rule(cut ^ Carving.Cut.Stout), Is.EqualTo((wooden, other)), "its form is nothing to a fish");
+        }
+        Assert.That(seen.Count, Is.EqualTo(4));
+        // The four that stand: the minnow plain and silvered, the spoon plain and blackened.
+        foreach (var (cut, wooden, other) in new[] { (Carving.Cut.Dark, true, false), (Carving.Cut.Slim, true, true), (Carving.Cut.Weighted, false, false), (Carving.Cut.Weighted | Carving.Cut.Dark, false, true) })
+        {
+            var rule = Carving.Rule(cut);
+            UnityEngine.Vector3 tip = new(0, 2, 0);
+            FishingSim own = new(tip, 0, 3, true, rule.wooden) { Floor = -4 }, bought = new(tip, 0, 3, true, wooden) { Floor = -4 };
+            foreach (var sim in new[] { own, bought }) sim.Cast(new UnityEngine.Vector3(0, 6, 9));
+            for (int i = 0; i < 900; i++)
+            {
+                float reel = i < 300 || i % 200 < 60 ? 0 : 0.8f;
+                own.Tick(1 / 60f, tip, 0, reel); bought.Tick(1 / 60f, tip, 0, reel);
+                Assert.That(own.FloatPosition, Is.EqualTo(bought.FloatPosition));
+                float deep = -own.FloatPosition.y;
+                Assert.That(Appetite.ForLure(19, deep, false), Is.EqualTo(Appetite.ForLure(19, -bought.FloatPosition.y, false)));
+            }
+            foreach (var kind in new[] { "무지개송어", "산천어", "열목어", Species.Taimen, "쏘가리", "곤들매기" })
+                for (int hour = 0; hour < 24; hour++)
+                    foreach (float cloud in new[] { 0, 0.9f })
+                        Assert.That(Retrieve.LureLiking(kind, rule.wooden, hour, cloud, rule.other), Is.EqualTo(Retrieve.LureLiking(kind, wooden, hour, cloud, other)));
+        }
+    }
+
+    [Test]
+    public void ALureIsWhittledChoiceByChoice()
+    {
+        var work = new Carving.Work(Carving.Cut.Hair);
+        void Do() { for (int i = 0; i < 1000 && !work.Choosing && !work.Made; i++) work.Tick(0.05f); }
+        work.Tick(60);
+        Assert.That(work.Step, Is.EqualTo(Carving.Step.Shape), "it waits to be told");
+        work.Turn(); work.Turn(); work.Turn(); work.Next(); work.Turn(); Do();
+        Assert.That(work.Step, Is.EqualTo(Carving.Step.Weight));
+        work.Next();
+        Assert.That(work.Step, Is.EqualTo(Carving.Step.Colour), "left light there is nothing to put in");
+        work.Turn(); work.Next(); Do();
+        Assert.That((work.Made, work.Cut), Is.EqualTo((true, Carving.Cut.Stout | Carving.Cut.Dark | Carving.Cut.Hair)));
+        for (int i = 0; i < 100; i++) work.Tick(0.05f);
+        Assert.That(work.Step, Is.EqualTo(Carving.Step.Done));
+    }
+
+    [Test]
+    public void TheNotebookKeepsWhatACarvedLureCaught()
+    {
+        Carving.Restore(null); // a save from before
+        Assert.That(Carving.All, Is.Empty);
+        Carving.Restore(new() { 0, 7 });
+        List<Catch> all = new() { new() { kind = "산천어", kg = 0.4f, by = "lure:1" }, new() { kind = "열목어", kg = 1.24f, by = "lure:1" }, new() { kind = "산천어", kg = 0.3f, by = "lure:1" }, new() { kind = "쏘가리", kg = 2, by = "lure" }, new() { kind = "붕어", by = null } };
+        Assert.That(Beats.Way(all[0].by), Is.EqualTo("lure"));
+        Assert.That(Carving.Of(1, all).Count, Is.EqualTo(3));
+        Assert.That(Carving.Line(0, all), Is.EqualTo("희고 날씬한 뜨는 루어. 아직 문 물고기가 없다."));
+        Assert.That(Carving.Line(1, all), Is.EqualTo("검고 통통한 가라앉는 루어. 산천어 2마리, 열목어 1마리. 가장 큰 놈은 1.2 kg."));
+        Carving.Lose(1);
+        Assert.That((Carving.There(0), Carving.There(1), Carving.There(2)), Is.EqualTo((true, false, false)));
+        Assert.That(Carving.Kept(), Is.EqualTo(new[] { 0, 23 }));
+        Assert.That(Carving.Line(1, all), Does.Contain("물에 잃었다"));
+        Carving.All.Clear();
+    }
 }

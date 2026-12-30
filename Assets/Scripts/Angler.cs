@@ -412,7 +412,7 @@ public partial class Angler : MonoBehaviour
                 Brought();
                 CaughtKg = kg;
                 air = 0;
-                string by = Way == Tackle.Fly ? (Nymph ? "nymph" : Pattern < 3 ? "fly:" + Pattern : System.FormattableString.Invariant($"tied:{Dressed.shade:0.##}:{Dressed.size:0.##}")) : Way == Tackle.Lure ? "lure" : Sim.Ledger ? (Bait != None ? "ledger:" + (int)Bait : "ledger") : Bait != None ? "bait:" + (int)Bait : "float"; // before the bait is taken off
+                string by = Way == Tackle.Fly ? (Nymph ? "nymph" : Pattern < 3 ? "fly:" + Pattern : System.FormattableString.Invariant($"tied:{Dressed.shade:0.##}:{Dressed.size:0.##}")) : Way == Tackle.Lure ? Carved >= 0 ? Carving.By(Carved) : "lure" : Sim.Ledger ? (Bait != None ? "ledger:" + (int)Bait : "ledger") : Bait != None ? "bait:" + (int)Bait : "float"; // before the bait is taken off
                 PutOn(None);
                 string again = Returns.Met(kind, takenAt, kg, Catches, Save.Clock());
                 Catches.Add(new Catch { kind = kind, kg = kg, hours = Save.Clock(), where = taken ?? Where(), reach = takenAt, released = Who.spared, by = by });

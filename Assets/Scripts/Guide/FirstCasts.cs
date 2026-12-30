@@ -25,7 +25,7 @@ public partial class Guide
             var all = Angler.Catches;
             if (ownList == all && ownOf == all.Count && ownWay == angler.Way) return own;
             (own, ownOf, ownWay, ownList) = (0, all.Count, angler.Way, all);
-            foreach (var c in all) if (c.by != null && (ownWay == Tackle.Lure ? c.by == "lure" : ownWay == Tackle.Fly && (c.by == "nymph" || c.by.StartsWith("fly") || c.by.StartsWith("tied")))) own++;
+            foreach (var c in all) if (c.by != null && (ownWay == Tackle.Lure ? Beats.Way(c.by) == "lure" : ownWay == Tackle.Fly && (c.by == "nymph" || c.by.StartsWith("fly") || c.by.StartsWith("tied")))) own++;
             return own;
         }
     }

@@ -168,7 +168,7 @@ public class FishingSounds : MonoBehaviour
         float kg = angler.Kilograms;
         switch (e)
         {
-            case FishingEvent.Splash: RainSounds.Duck(); splashed = true; Voices.Play(!sim.Lure ? plops : sim.Wooden ? minnows : spoons, bob, 1, 10 * Carry); break;
+            case FishingEvent.Splash: RainSounds.Duck(); splashed = true; Voices.Play(!sim.Lure ? plops : sim.Wooden || angler.Carved >= 0 ? minnows : spoons, bob, 1, 10 * Carry); break;
             // A catfish on the bottom sucks the bait in: the float hardly stirs, the rod feels a slow gulp.
             case FishingEvent.Nibble when angler.Model == "catfish": RainSounds.Duck(); Felt(sucks, 0.45f, 1, 0.08f); Voices.Play(nibbles, bob, 0.35f, 14 * Carry, 0.8f, 0.12f); break;
             case FishingEvent.Take when angler.Model == "catfish": RainSounds.Duck(); Felt(sucks, 0.7f, 0.85f, 0.06f); Voices.Play(takes, bob, 0.5f, 12 * Carry, FishWater.Tone(kg)); break;
@@ -289,8 +289,8 @@ public class FishingSounds : MonoBehaviour
         lure = sim.FloatPosition;
         bool works = inHand && sim.Lure && splashed && angler.Reel && !sim.Stuck && sim.Fish == FishState.None && sim.LineLength > 1.5f;
         beat = Mathf.Lerp(beat, works ? Mathf.InverseLerp(0.12f, 1, pace) : 0, 1 - Mathf.Exp(-9 * dt));
-        beating.pitch = (sim.Wooden ? 1.35f : 1) * Mathf.Lerp(0.8f, 1.1f, beat);
-        Voices.Run(beating, beat < 0.01f ? 0 : level * (sim.Wooden ? 0.35f : 0.5f) * beat);
+        beating.pitch = angler.Flutter * Mathf.Lerp(0.8f, 1.1f, beat);
+        Voices.Run(beating, beat < 0.01f ? 0 : level * (sim.Wooden || angler.Carved >= 0 ? 0.35f : 0.5f) * beat);
     }
 
     /// A large fish led in close beats the water with its tail, less and less as it tires.

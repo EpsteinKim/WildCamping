@@ -39,6 +39,8 @@ public static class GrillCheck
     /// Eaten from the stick: the first bites, half, the last, and after: bites, bones, the empty stick.
     public static void EatNoon() => Grill(12, false, 4);
     public static void EatNight() => Grill(21.5, false, 4);
+    /// Eaten by night, the first bites drawn five times: as it is, magenta (is Heat drawing it), and without the mirror, the light round about, coat and glow.
+    public static void ProbeEat() => Grill(21.5, false, 6);
     /// The stew over the fire at four moments, from over the rim as the cook looks in: just filled, simmering, boiling, done.
     public static void StewNoon() => Stew(12);
     public static void StewNight() => Stew(21.5);
@@ -321,7 +323,7 @@ public static class GrillCheck
                 File.WriteAllBytes($"{folder}/{(int)hour:00}{(int)(hour % 1 * 60):00}-{name}.jpg", image.EncodeToJPG(90));
                 CampLifeCheck.Flank($"{(int)hour:00}-{name}", image, cam);
                 foreach (var shownFish in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
-                    if (shownFish.name == "Fish on the stick" && shownFish.enabled) { var b = new MaterialPropertyBlock(); shownFish.GetPropertyBlock(b); Debug.Log($"GRILL BLOCK {name}: left {b.GetVector("_Left")}, right {b.GetVector("_Right")}, eaten {b.GetVector("_Eaten")}, shader {shownFish.sharedMaterial.shader.name}, keywords {string.Join(" ", shownFish.sharedMaterial.shaderKeywords)}"); }
+                    if (shownFish.name == "Fish on the stick" && shownFish.enabled) { var b = new MaterialPropertyBlock(); shownFish.GetPropertyBlock(b); Debug.Log($"GRILL BLOCK {name}: dim {b.GetFloat("_Dim"):0.00}, left {b.GetVector("_Left")}, right {b.GetVector("_Right")}, eaten {b.GetVector("_Eaten")}, shader {shownFish.sharedMaterial.shader.name}, keywords {string.Join(" ", shownFish.sharedMaterial.shaderKeywords)}"); }
                 { var bo = player.GetComponent<Bounce>(); var hl = typeof(Bounce).GetField("held", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(bo) as System.Collections.Generic.List<Renderer>; Debug.Log($"GRILL HELD {name}: {(hl == null ? "none" : string.Join(", ", hl.ConvertAll(r => r ? $"{r.name}:{r.enabled && r.gameObject.activeInHierarchy}" : "null")))}"); }
                 Debug.Log($"GRILL BOUNCE {name}: held {Bounce.Held:0.00}, at hearth {Bounce.AtHearth:0.00}, beside {Bounce.FireBeside:0.00}, opened {typeof(Bounce).GetField("opened", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null)}");
                 if (fire.cook) Debug.Log($"GRILL CONE {name}: on {fire.cook.enabled}, {fire.cook.intensity:0.0} cd, {fire.cook.type}, {fire.cook.transform.position - eye.position} from the eye");
@@ -458,6 +460,7 @@ public static class GrillCheck
                 void UntilMeal(float m) { for (float k = 0; k < 15 && camper.Cooking != null && (float)mealAt.GetValue(camper) < m; k += 0.1f) Play(0.1f); }
                 Play(0.1f, true); Play(2.4f); S("7-eating", 1); // the first bites
                 UntilMeal(2.3f); S("e1-first-bites", 4); // two bites off the flank towards the eye
+                if (story == 6) { foreach (var k in new[] { 0, 5, 2, 3, 4 }) { Shader.SetGlobalFloat("_HeatProbe", k); Shot($"probe-{k}", 24); } Shader.SetGlobalFloat("_HeatProbe", 0); Debug.Log("GRILL SEEN " + Path.GetFullPath(folder)); return; }
                 UntilMeal(5.3f); S("e2-turned-over", 4); // that flank eaten, turned over
                 UntilMeal(8.7f); S("e3-bones", 4); // both flanks: the spine, head and tail on the stick
                 UntilMeal(9.9f); S("e4-into-the-fire", 4); // the bones off into the fire

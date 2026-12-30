@@ -57,8 +57,11 @@ def thrown(bag):
     for j, y in enumerate(gy):
         for i, x in enumerate(gx): hit = below.ray_cast(Vector((x, y, 1)), Vector((0, 0, -1)))[0]; H[j, i] = max(hit.z if hit else .004, .034 if abs(x) < .35 and y > -1.03 else .004)
     k = np.exp(-(np.arange(-9, 10) / 2.6) ** 2 / 2); k /= k.sum(); wide = np.max([np.roll(H, (a, b), (0, 1)) for a in (-2, -1, 0, 1, 2) for b in (-2, -1, 0, 1, 2)], 0)   # stiff as it is it bridges every hollow
+    near = H.copy()   # where it ends over the bag it hangs into the seams: stiff there too, its hem stood in the air
+    for ax in (0, 1): near = np.apply_along_axis(lambda q: np.convolve(np.pad(q, 9, mode='edge'), k, 'valid'), ax, near)
     for ax in (0, 1): wide = np.apply_along_axis(lambda q: np.convolve(np.pad(q, 9, mode='edge'), k, 'valid'), ax, wide)
     flat = np.clip((-.02 - gy) / .16, 0, 1)[:, None]; wide = wide - flat * np.maximum(0, wide - .045) * .6   # and weighs the filling down; as high as the bag puffs up it looked like somebody lying there
+    top = np.clip((gy + .10) / .16, 0, 1)[:, None]; wide = wide * (1 - top) + near * top
     def ground(x, y): a, b = np.clip((x - gx[0]) / step, 0, len(gx) - 1.001), np.clip((y - gy[0]) / step, 0, len(gy) - 1.001); i, j = int(a), int(b); a, b = a - i, b - j; return (wide[j, i] * (1 - a) + wide[j, i + 1] * a) * (1 - b) + (wide[j + 1, i] * (1 - a) + wide[j + 1, i + 1] * a) * b
     P, F, U = np.zeros((ny + 1, nx + 1, 3)), [], []; pn = lambda *q: perlin.noise(Vector(q))
     for j in range(ny + 1):
@@ -69,7 +72,7 @@ def thrown(bag):
                 t = turn + .5 * pn(x * 1.3, y * 1.3, seed); q, l = math.sin(turn) * x + math.cos(turn) * y + .08 * (t - turn), math.cos(turn) * x - math.sin(turn) * y; n = pn(q * tight, l * .8, seed + .5); some = min(1, max(0, .75 + 1.7 * pn(x * 1.7, y * 1.7, seed + 40))); fold = max(fold, much * some * math.exp(-(n / .085) ** 2)) + .25 * min(fold, much * some * math.exp(-(n / .085) ** 2))
             fold += .012 * pn(x * 5, y * 5, 9) + .004 * pn(x * 13, y * 13, 9); hem = min(.5 - abs(u), .5 - abs(v)) * 1.1; fold *= .12 + .88 * float(ease(0, .13, hem))
             fold += .018 * float(ease(.355, .385, v + .012 * pn(u * 4, 3, 3))) * float(ease(.505, .47, v)) # turned over once at the top
-            P[j, i] = x, y, max(ground(x, y) + .009 + fold, .013)
+            P[j, i] = x, y, max(ground(x, y) + .009 - .006 * float(ease(.40, .49, v)) + fold, .013)
             if i < nx and j < ny: F.append((j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i)); U += [((WOOL[0] + WOOL[2] * p / nx) / LAYOUT, (WOOL[1] + WOOL[3] * r / ny) / LAYOUT) for p, r in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
     w = mesh('wool', P.reshape(-1, 3), F, U, ['bag'], sharp=180); print('WOOL', P.min((0, 1)).round(3), P.max((0, 1)).round(3), flush=True)
     # The rim is hemmed, the cloth folded over in itself: 2 cm thick and round.
@@ -137,7 +140,7 @@ if 'bag' in args:
     for o_ in (bag, band):
         b = bmesh.new(); b.from_mesh(o_.data); uv = b.loops.layers.uv.active; own = lambda f: o_ is band and WOOL[0] <= f.loops[0][uv].uv.x * LAYOUT <= WOOL[0] + WOOL[2] and WOOL[1] <= f.loops[0][uv].uv.y * LAYOUT <= WOOL[1] + WOOL[3]
         bmesh.ops.delete(b, geom=[f for f in b.faces if not own(f) and hid(f.calc_center_median())], context='FACES'); b.to_mesh(o_.data); b.free()
-    high = join('high', [copy(bag, 'h1'), copy(pillow, 'h2'), copy(flap, 'h3'), copy(wool, 'h4')]); bag = join('bag', [bag, flap]); lows = [join('bag', [thinned(bag, 'bag', 2700), thinned(wool, 'w', 2900)]), thinned(pillow, 'p', 1000)]; low = join('low', [copy(q) for q in lows]); N = 2048; made = bake(low, high, 'bag', N, .006); [bpy.data.objects.remove(x) for x in (high, low)]
+    high = join('high', [copy(bag, 'h1'), copy(pillow, 'h2'), copy(flap, 'h3'), copy(wool, 'h4')]); bag = join('bag', [bag, flap]); lows = [join('bag', [thinned(bag, 'bag', 2400), thinned(wool, 'w', 2800)]), thinned(pillow, 'p', 1000)]; low = join('low', [copy(q) for q in lows]); N = 2048; made = bake(low, high, 'bag', N, .006); [bpy.data.objects.remove(x) for x in (high, low)]
     # Colours: rust nylon with a soft sheen, darker where hands and mud reach, pale on the puffs; the pillow in undyed flannel.
     rng = np.random.default_rng(5); j, i = (np.mgrid[0:N, 0:N] + .5) / N * LAYOUT; m = lambda *r: noise(rng, (N, N), *r); on = i > 1.71; band_ = on & (j > 1.85); y = (j - .03) / LONG; mm = (LAYOUT * 1000 / N,) * 2
     c = np.where(on[..., None], linear(np.array((166, 156, 134)) / 255), linear(np.array((112, 74, 52)) / 255)) * np.ones((N, N, 1)); line = np.zeros((N, N)); 
@@ -168,7 +171,7 @@ if 'bag' in args:
     for p in mat.data.polygons:
         for l in p.loop_indices: v = mat.data.vertices[mat.data.loops[l].vertex_index].co; mat.data.uv_layers[0].data[l].uv = (v.x + v.z, v.y + v.z)
     mat.data.polygons.foreach_set('use_smooth', [True] * len(mat.data.polygons)); thin = lambda a, b, d, e: join('bag', [join('bag', [thinned(bag, 'bag', a * .45), thinned(wool, 'w', a * .55)]) if a != 5600 else copy(lows[0], 'bag'), thinned(pillow, 'p', b) if b != 1000 else copy(lows[1], 'p'), thinned(band, 'b', d), thinned(mat, 'm', e)])
-    lods = [thin(5600, 1000, 1750, 450), thin(2600, 420, 500, 200), thin(480, 110, 60, 40)]; lods[2].data.set_sharp_from_angle(angle=math.radians(70)); [bpy.data.objects.remove(x) for x in (bag, wool, pillow, band, mat, *lows)]; export('bag', lods)
+    lods = [thin(5600, 1000, 2150, 450), thin(2600, 420, 500, 200), thin(480, 110, 60, 40)]; lods[2].data.set_sharp_from_angle(angle=math.radians(70)); [bpy.data.objects.remove(x) for x in (bag, wool, pillow, band, mat, *lows)]; export('bag', lods)
 
 if 'cup' in args:
     # The flask's cup: steel outside, cream enamel within and over its rolled rim, by which one knows it for a cup from where one stands.

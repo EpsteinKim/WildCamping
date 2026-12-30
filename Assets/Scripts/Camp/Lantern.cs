@@ -16,11 +16,14 @@ public class Lantern : Chore
 
     /// A wick burns at 2000 K, but an eye that has sat by it takes half of that for white: at 2000 a grey card on the ground came out brick red.
     public const float Kelvin = 2700;
-    const float Standing = 2.3f, Carried = 0.06f, Burns = 62, InBoat = 7; // candela of white: with this colour the same lux as 3, 0.08, 80 and 9 gave at 2000 K
+    const float Standing = 2.3f, Carried = 0.06f, Burns = 62, InBoat = 7, Indoors = 9; // candela of white: with this colour the same lux as 3, 0.08, 80 and 9 gave at 2000 K
     /// The wick's light through a glass as clean as it is (Gear).
     static float Beam => Burns * Gear.Light;
     /// How far over the flame the beam is while the lantern stands: from the flame itself every pebble would shade the ground behind it.
-    const float Over = 0.6f;
+    const float Over = 0.6f, OverIndoors = 0.3f;
+    /// Under a roof the light goes up as well, and from lower: from where it lights the open ground it stood close before the tent's cloth, a white blot with a straight edge over it. From the flame itself it grazed the blanket, which looked like foil.
+    public const float Up = 0.55f;
+    public bool Roofed => !carried && !boat && Rain.Cover(lantern.position + Vector3.up * 0.3f) > 0;
     /// On the thwart behind the rower, in the boat's own space: it lights hands, hull and water and does not stand before the float.
     public static readonly Vector3 Aboard = new(0, 0.21f, -1.5f);
 
@@ -34,7 +37,7 @@ public class Lantern : Chore
     bool carried, was;
     Transform ashore; // what it belongs to while it is not in the boat
     Boat boat;
-    Cubemap standing, inHand;
+    Cubemap standing, inHand, roofed;
     Grip grip;
     HandHold onHandle;
     float reach; // the hand on its way to the handle, 0 to 1; only then it is lifted
@@ -64,8 +67,8 @@ public class Lantern : Chore
     {
         if (!this) { Gear.Changed -= Rubbed; return; } // of a world left behind, as in Angler.ShowGear
         if (glass) glass.SetColor("_BaseColor", Color.Lerp(new Color(0.03f, 0.018f, 0.008f, 0.42f), new Color(0.03f, 0.03f, 0.03f, 0.06f), 0.5f * Gear.Level(Gear.Thing.Lantern)));
-        if (standing) { Pot.Discard(standing); Pot.Discard(inHand); }
-        (standing, inHand) = (Spread(Slope), Spread(Slope, carried: true));
+        if (standing) { Pot.Discard(standing); Pot.Discard(inHand); Pot.Discard(roofed); }
+        (standing, inHand, roofed) = (Spread(Slope), Spread(Slope, carried: true), Spread(Slope, up: Up));
         Light(flame.enabled);
     }
     static float Slope => 0.2466f / Mathf.Pow(Gear.Light, 1 / 3f);
@@ -124,10 +127,11 @@ public class Lantern : Chore
         flame.intensity = (carried ? Carried : Standing) * (Low ? Turned : 1);
         flame.range = carried ? 1.5f : 7;
         beam.enabled = on;
+        bool under = Roofed;
         Bounce.Lamp = on && carried ? Mathf.CorrelatedColorTemperatureToRGB(beam.colorTemperature) * 0.17f : Color.black; // by eye: at 0.31 the hand lost its shape
-        beam.intensity = boat ? InBoat : Low ? Beam * Turned : Beam; // there the hands are close before it
-        beam.cookie = carried ? inHand : standing;
-        beam.transform.SetPositionAndRotation(flame.transform.position + Vector3.up * (carried ? 0 : Over), Level);
+        beam.intensity = boat ? InBoat : (under ? Indoors : Beam) * (Low ? Turned : 1); // there the hands are close before it
+        beam.cookie = carried ? inHand : under ? roofed : standing;
+        beam.transform.SetPositionAndRotation(flame.transform.position + Vector3.up * (carried ? 0 : under ? OverIndoors : Over), Level);
         Tell();
     }
 
@@ -190,7 +194,7 @@ public class Lantern : Chore
     {
         if (carried || !flame.enabled) return 0;
         Vector3 low = at - flame.transform.position, high = at - beam.transform.position;
-        return flame.intensity / Mathf.Max(0.02f, low.sqrMagnitude) + beam.intensity * Share(high.normalized.y, Slope) / Mathf.Max(0.02f, high.sqrMagnitude);
+        return flame.intensity / Mathf.Max(0.02f, low.sqrMagnitude) + beam.intensity * Share(high.normalized.y, Slope, up: beam.cookie == roofed ? Up : 0) / Mathf.Max(0.02f, high.sqrMagnitude);
     }
 
     void Board(Boat to)

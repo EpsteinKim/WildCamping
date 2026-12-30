@@ -1868,6 +1868,27 @@ public static class StreamBuilder
                 put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, k.level - 0.04f - box.min.y * size * flat, p.y), turn, new Vector3(size, size * flat, size)), k.level, p, 0.5f, 0));
                 shelves.Add(p);
             }
+        // The slope over the bend: single stones that came down it long ago, pressed in to a half or more, their broad side along the ground, moss on top. Without one it was a carpet over a hump.
+        rng = new System.Random(101);
+        int pressed = put.Count;
+        if (Land.Small)
+            for (int i = 0; i < 26; i++)
+            {
+                var k = Brook.Down[Brook.Bend + rng.Next(-22, 24)];
+                float far = R(0, 1), small = R(0, 1), wide = Mathf.Lerp(0.22f, 0.95f, small * small);
+                var p = k.at + Across(k) * (Outer(k) * (k.half + 2.2f + 7 * far));
+                var up = new Vector3(Y(p - Vector2.right * 0.5f) - Y(p + Vector2.right * 0.5f), 1, Y(p - Vector2.up * 0.5f) - Y(p + Vector2.up * 0.5f)).normalized;
+                if (FromWater(p) < 1.8f || up.y < 0.5f || put.Any(s => (s.spot - p).magnitude < 0.9f)) continue;
+                int kind = tables[rng.Next(6)];
+                var (mesh, laid) = shapes[kind][1];
+                var spun = Quaternion.Euler(R(-12, 12), R(0, 360), R(-12, 12));
+                var lies = Matrix4x4.Rotate(spun) * Matrix4x4.TRS(Vector3.zero, laid.rotation, laid.lossyScale);
+                var box = GeometryUtility.CalculateBounds(mesh.vertices, lies); // as it lies on the slope: y out of the ground
+                float size = wide * 2 / (box.size.x + box.size.z);
+                put.Add((kind, Matrix4x4.TRS(new Vector3(p.x, Y(p), p.y) - up * ((box.min.y + box.size.y * R(0.5f, 0.68f)) * size), Quaternion.FromToRotation(Vector3.up, up) * spun, Vector3.one * size), k.level, p, 0.3f, 0));
+                shelves.Add(p);
+            }
+        Debug.Log($"STREAM stones pressed into the slope over the bend {put.Count - pressed}, {put.Skip(pressed).Sum(s => shapes[s.kind][Detail(s.at, 0)].mesh.triangles.Length / 3)} triangles near, {put.Skip(pressed).Count(s => s.at.lossyScale.x >= Little)} cast shadows far off");
         // Along the broken rim of the ledge and at the foot of the wall lie boulders like all others of the brook, a third in the ground, clear of the way up. The current does not know them.
         rng = new System.Random(4);
         var foot = new HashSet<Vector2>(); // wet with spray

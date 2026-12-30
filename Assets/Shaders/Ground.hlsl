@@ -161,10 +161,12 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
     // On a slope of 45 degrees that rises one certain way Spread stands still, and there moss and tufts were drawn out into hair: such a bank takes them from the plan. All others keep it, GroundCover.Moss reckons with it.
     float2 climb = -lay.xz / max(lay.y, 0.2); float tall = max(length(climb), 1e-3), fray = (Spots(p.xz, 0.35, pixel) - 0.5) * 0.1;
     float2 at = length(climb / tall - tall * (p.y > 20 ? 1 : -1) * float2(0.6, -0.8)) * lay.y + fray < 0.6 ? bent.xz : q;
-    // And what is steeper than some 45 degrees wears them from its side, turf, needles and all, by the same reads; the edge between the two frays.
+    // And what is steeper than some 45 degrees wears them as it lies, across the slope and down it (`down`, an eighth of the round), turf, needles and all, by the same reads; the edge between the two frays.
+    // From the side, along x or z, a bank that faces between the two was combed slantwise, and by the bare height map's slope one way met the other in an upright line.
     float3 sod = bent, tx = dx, ty = dy;
-    bool bank = p.y < 800 && min(lay.y, lie.y) + fray < 0.73, eastward = abs(lie.x) > abs(lie.z);
-    if (bank) { sod = eastward ? bent.yxz : bent.xzy; tx = eastward ? dx.yxz : dx.xzy; ty = eastward ? dy.yxz : dy.xzy; at = sod.xz; }
+    bool bank = p.y < 800 && lay.y + fray * 1.5 < 0.73;
+    float3 across = float3(-down.y, 0, down.x), along = 0.7071 * float3(down.x, -1, down.y);
+    if (bank) { sod = float3(dot(bent, across), 0, dot(bent, along)); tx = float3(dot(dx, across), 0, dot(dx, along)); ty = float3(dot(dy, across), 0, dot(dy, along)); at = sod.xz; }
     UNITY_BRANCH if (w[0] > 0.01)
     {
         looks[0] = Flat(_Splat0, _Normal0, _Mask0, 2.4, min(soilLevel, 2), sod, tx, ty);
@@ -278,7 +280,7 @@ void TerrainLitShade(float2 uv, inout TerrainLitSurfaceData surface)
         // From afar, litter in the open is half overgrown.
         looks[1].colour = lerp(looks[1].colour, float3(0.034, 0.04, 0.017), 0.6 * saturate((away - 30) / 200));
     }
-    if (bank) for (int s = 0; s < 2; s++) looks[s].slope = eastward ? looks[s].slope.yxz : looks[s].slope.xzy;
+    if (bank) for (int s = 0; s < 2; s++) looks[s].slope = looks[s].slope.x * across + looks[s].slope.z * along;
     float lying = lerp(Lying, 0.95, high_); // round the tarn one walks on slopes of 30 to 40 degrees: from the side its lichen was drawn out to streaks
     UNITY_BRANCH if (w[2] > 0.01 && away < 150)
     {

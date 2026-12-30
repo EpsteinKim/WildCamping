@@ -83,7 +83,9 @@ float _HeatProbe; // checks only (GrillCheck.Probe): 1 no colour, 2 no mirror ei
 void Borne(inout SurfaceData surfaceData, inout BuiltinData builtinData)
 {
     surfaceData.baseColor *= 1 - _Dim;
+    builtinData.bakeDiffuseLighting *= 1 - _Dim; // the light from round about too: what it is lit with by Bounce (its probe) carried the fire as well, and the eaten flesh stayed white
     surfaceData.perceptualSmoothness *= saturate((0.85 - _Dim) / 0.85);
+    if (_HeatProbe > 4.5) { surfaceData.baseColor = float3(1, 0, 1); return; } // checks: is this shader what draws it
     if (_HeatProbe > 0.5) surfaceData.baseColor = 0;
     if (_HeatProbe > 1.5) { surfaceData.metallic = 1; surfaceData.specularColor = 0; } // no colour and all metal: no mirror at all
     if (_HeatProbe > 2.5) builtinData.bakeDiffuseLighting = 0;
@@ -325,7 +327,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         return;
     }
     #ifdef _DOUBLESIDED_ON
-    if (!input.isFrontFace && dot(_Eaten.xyz + _EatenFar.xyz, 1) > 0 && (p.z - _Low.z) * _Low.w > 0.12) // the bites begin at 0.14 (Bites): the tail's other side, seen from behind, drew as pale flesh. Not by the way to the bite: the far skin lies further behind it, and showed as dark holes
+    if (!input.isFrontFace && dot(_Eaten.xyz + _EatenFar.xyz, 1) > 0 && (p.z - _Low.z) * _Low.w > 0.12 && !((1 - smoothstep(0.08, 0.2, abs((p.x - _Low.x) / (_High.x - _Low.x) * 2 - 1))) * smoothstep(0.5, 0.8, abs(side.x)) > 0.5)) // not the fins: thin sheets in the middle plane, seen from behind they drew as white triangles of flesh // the bites begin at 0.14 (Bites): the tail's other side, seen from behind, drew as pale flesh. Not by the way to the bite: the far skin lies further behind it, and showed as dark holes
     {
         // Looking past a bite at the inside of the far skin: show the bitten face of the flesh that lies in between.
         float3 ray = TransformWorldToObjectDir(V), cut = p;
@@ -337,8 +339,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float3 slope = float3(Flesh(cut + float3(g, 0, 0)), Flesh(cut + float3(0, g, 0)), Flesh(cut + float3(0, 0, g))) - f;
         float3 q = (cut - _Low.xyz) * _Low.w;
         float up = q.y - lerp(_Spine.x, _Spine.y, q.z), flake = abs(frac((q.z + abs(up) * 0.8 + 0.02 * Grain(cut * _Low.w * 7)) * 42) - 0.5) * 2;
-        float3 meat = lerp(float3(0.72, 0.56, 0.45), float3(0.76, 0.70, 0.60), _Spine.z); // moist off-white, not paper: shaded by its flakes
-        meat *= lerp(0.72, 1, smoothstep(0.05, 0.45, flake)) * (0.85 + 0.3 * Grain(cut * _Low.w * 11));
+        float3 meat = lerp(float3(0.40, 0.31, 0.22), float3(0.42, 0.36, 0.27), _Spine.z); // a warm cream, darker than a page: held close the camera opens for the fish (GrillCheck.ProbeEat: the exposure went from 0.43 to 1.09 as its colour was taken away), so only its colour against the skin's tells, and at 0.56 it burnt out white beside the brown skin
+        meat *= lerp(0.55, 1, smoothstep(0.05, 0.45, flake)) * (0.8 + 0.4 * Grain(cut * _Low.w * 11)); // flakes that shade one another
         float3 was = max(surfaceData.baseColor, 0.03);
         surfaceData.baseColor = open ? meat : meat * 0.75; // a ray that missed the bitten face: flesh in shadow, not black (it drew black and white teeth)
         builtinData.bakeDiffuseLighting *= min(surfaceData.baseColor / was, 3); // lit with the sky before its colour was changed; at most three times: over the dark inside of the skin it was twenty, a white bar before the eye by night
@@ -647,6 +649,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Near burnt (either side, by the smoke and the words at 1.25) the darkest of the four on the picture: the seen flank dries and darkens with the
     // heat coming through, half as light as done (measured on the pictures, raw 1, turn 0.75, done 0.45, near burnt 0.22).
     float nearBurnt = whole * (1 - shroom) * smoothstep(1.05, 1.35, max(_Left.z, _Right.z));
+    // Before it burns the edges and fins go dark brown to black first (not the whole fish red brown): from brown 0.95 on, at the rims, fins and tail.
+    colour = lerp(colour, float3(0.045, 0.03, 0.02), whole * (1 - shroom) * smoothstep(0.95, 1.3, max(_Left.z, _Right.z)) * saturate(finny + smoothstep(0.6, 0.88, abs(high)) + smoothstep(0.16, 0.04, at.z)) * 0.9);
     // Near burnt the back, the fins and the tail go black and dull, by firelight too, where all else is red brown.
     colour = lerp(colour, float3(0.022, 0.018, 0.015), nearBurnt * saturate(smoothstep(0.15, 0.6, high) + finny + smoothstep(0.18, 0.05, at.z)) * 0.85);
     colour *= lerp(1, 0.9, whole * (1 - onStone) * (1 - eye) * smoothstep(0.6, 0.9, flank.y) * step(dot(_Eaten.xyz + _EatenFar.xyz, 1), 0.001)); // over the fire only: eaten by day, against the sky, it was nearly black // done on the stick a shade darker (measured 0.52 of raw at 0.75, asked 0.45)

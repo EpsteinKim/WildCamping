@@ -1,5 +1,7 @@
 using System.Collections;
 using System.Linq;
+using System.Threading.Tasks;
+using Unity.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UIElements;
@@ -139,25 +141,33 @@ public class PrintLine : MonoBehaviour
             var drawn = new RenderTexture(512 * FishPrint.Most, Rows, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             yield return page.Print(drawn, root => Paint(page, root));
             Resources.UnloadAsset(ink);
-            var read = AsyncGPUReadback.Request(drawn, 0, TextureFormat.RGBA32);
+            // shortcut: left behind if the scene is unloaded within these few frames; free it in OnDestroy once worlds are reloaded in play.
+            var shown = new NativeArray<Color32>(drawn.width * drawn.height, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+            var read = AsyncGPUReadback.RequestIntoNativeArray(ref shown, drawn, 0, TextureFormat.RGBA32);
             while (!read.done) yield return null;
-            if (read.hasError) Debug.LogWarning("the fish prints could not be read back");
-            else Hold(read.GetData<Color32>().ToArray());
             drawn.Release();
             Destroy(drawn);
+            if (read.hasError) { shown.Dispose(); Debug.LogWarning("the fish prints could not be read back"); continue; }
+            var texels = new Color32[shown.Length];
+            for (int at = 0, part = texels.Length / 8; at < texels.Length; at += part) // an eighth a frame: all 15 MB at once held it up 8 ms
+            {
+                NativeArray<Color32>.Copy(shown, at, texels, at, part);
+                yield return null;
+            }
+            shown.Dispose();
+            var packing = Task.Run(() => Packed.Dxt1(texels, 512 * FishPrint.Most, Rows));
+            while (!packing.IsCompleted) yield return null;
+            Hold(packing.Result);
         }
         drawing = false;
     }
 
     /// What was drawn, kept in an eighth of its size.
-    /// shortcut: Compress takes the main thread for one frame, only when a print is hung; compress a sheet a frame if that is felt.
-    void Hold(Color32[] drawn)
+    void Hold(byte[] packed)
     {
         var old = picture;
-        picture = new(512 * FishPrint.Most, Rows, TextureFormat.RGB24, true) { name = "Fish prints", wrapMode = TextureWrapMode.Clamp, anisoLevel = 8 };
-        picture.SetPixels32(drawn);
-        picture.Apply(true);
-        picture.Compress(true);
+        picture = new(512 * FishPrint.Most, Rows, TextureFormat.DXT1, true) { name = "Fish prints", wrapMode = TextureWrapMode.Clamp, anisoLevel = 8 };
+        picture.LoadRawTextureData(packed);
         picture.Apply(false, true);
         if (cloth) { cloth.SetTexture("_BaseColorMap", picture); cloth.SetColor("_BaseColor", Color.white); }
         Pot.Discard(old);

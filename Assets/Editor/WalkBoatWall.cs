@@ -1,3 +1,4 @@
+using UnityEngine.Rendering;
 using System;
 using System.IO;
 using System.Linq;
@@ -1128,8 +1129,12 @@ public static partial class WalkCheck
         var page = player.GetComponent<LastPage>(); var onto = new RenderTexture(512 * FishPrint.Most, LastPage.High + 3 & ~3, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         NotebookCheck.Picture(page, root => Do("Paint", page, root), $"{folder}/sheet.jpg", onto);
         RenderTexture.active = onto; var read = new Texture2D(onto.width, onto.height, TextureFormat.RGBA32, false); read.ReadPixels(new Rect(0, 0, onto.width, onto.height), 0, 0); RenderTexture.active = null;
-        var drawn = read.GetPixels32(); var watch = System.Diagnostics.Stopwatch.StartNew(); Do("Hold", drawn);
-        var made = (Texture2D)Of(prints, "picture"); Debug.Log($"WALK prints held in {watch.ElapsedMilliseconds} ms: {made.format} {made.width} x {made.height}, {made.mipmapCount} mips, {UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(made) / 1e6f:0.0} MB");
+        var drawn = read.GetPixels32(); var watch = System.Diagnostics.Stopwatch.StartNew(); double Took() { double t = watch.Elapsed.TotalMilliseconds; watch.Restart(); return t; }
+        var asked = AsyncGPUReadback.Request(onto, 0, TextureFormat.RGBA32); asked.WaitForCompletion(); Took(); var texels = asked.GetData<Color32>().ToArray(); double copied = Took();
+        var packed = Packed.Dxt1(texels, onto.width, onto.height); double beside = Took(); Do("Hold", packed); double held = Took(); GL.Flush();
+        var made = (Texture2D)Of(prints, "picture"); int off = 0; for (int i = 0; i < drawn.Length; i += 97) if (System.Math.Abs(drawn[i].g - texels[i].g) > 2) off++;
+        var again = new Texture2D(onto.width, onto.height, TextureFormat.RGB24, true); again.SetPixels32(drawn); again.Apply(true); Took(); again.Compress(true); double fine = Took(); Object.DestroyImmediate(again);
+        Debug.Log($"WALK prints: copied {copied:0.0} ms in one go (the game takes eight frames for it), packed beside {beside:0} ms, held {held:0.0} ms; Texture2D.Compress would take {fine:0} ms; {made.format} {made.width} x {made.height}, {made.mipmapCount} mips, {packed.Length / 1e6f:0.00} MB; {off} texels read back otherwise than by ReadPixels");
     }
 
     /// What the camp gains by the traveller's own work: the box by the bench, the wall behind the fire, the shelf, the prints; by day, at dusk and by the fire at night. Tools/unity.sh WalkCheck.OwnCamp "WALKED"
@@ -1158,6 +1163,9 @@ public static partial class WalkCheck
         Stand(shelf.position + shelf.forward * 1.3f + shelf.right * 0.3f, shelf.position + Vector3.up * 0.3f); Play(0.3f); Shot("shelf-noon");
         Stand(fire + new Vector3(2.6f, 0, -2.6f), fire + new Vector3(0, 0.4f, 1)); Play(0.3f); Shot("camp-noon");
         Stand(fire + new Vector3(-2.2f, 0, -0.5f), wall.position + Vector3.up * 0.35f); Play(0.3f); Shot("wall-noon");
+        // From behind with the sun behind the cloth: the hour when it shines most through it towards the back.
+        var day = Object.FindAnyObjectByType<Day>(); float best = 12.5f, through = 9; for (float h = 6; h < 19; h += 0.5f) { day.Show(h); var f = day.sun.transform.forward; if (f.y < -0.2f && Vector3.Dot(f, line.forward) < through) (best, through) = (h, Vector3.Dot(f, line.forward)); }
+        day.Show(best); Debug.Log($"WALK the back at {best:0.0} h, the sun {through:0.00} through the cloth");
         Stand(line.position - line.forward * 1.8f - line.right * 0.8f, line.position + Vector3.up * 1.25f); Play(0.3f); Shot("prints-back");
         Object.FindAnyObjectByType<Day>().Show(18.9f); Kindle();
         Stand(line.position + line.forward * 1.5f + line.right * 0.35f, line.position + Vector3.up * 1.25f); Play(0.3f); Shot("prints-late");

@@ -16,7 +16,7 @@ def stake(s, near):
 def line(near):
     parts = [stake(-1, near), stake(1, near), tube([(x, 0, cord_at(x)) for x in np.linspace(-HALF, HALF, 15 if near else 7)], .0022, 5 if near else 3, 'cord', None, .02, 1)]
     if near:
-        for s in (-1, 1): parts.append(tube([(s * HALF + .0185 * math.cos(a), .0185 * math.sin(a), HIGH - .008 + .0045 * a / TAU) for a in np.linspace(0, 3.5 * TAU, 36)], .0024, 4, 'cord', None, .02, 1))
+        for s in (-1, 1): parts.append(tube([(s * HALF + .0185 * math.cos(a), .0185 * math.sin(a), HIGH - .008 + .0045 * a / TAU) for a in np.linspace(0, 3.5 * TAU, 25)], .0024, 3, 'cord', None, .02, 1))
     return join('line', parts)
 
 def twig(x, z, turn, near):
@@ -24,7 +24,7 @@ def twig(x, z, turn, near):
     if not near: return []
     return [tube([(x + turn * q, d - .001, z + q) for q in (-.040, -.012, .014, .030)], [.0032, .0042, .0046, .0040], 5, 'split', 'split', rough=.12, seed=x * 40 + d * 900) for d in (-.0065, .0065)]
 def sheet(k, near):
-    nx, ny = (12, 20) if near else (4, 6); rng = np.random.default_rng(5 + k); a, b, c = rng.uniform(0, TAU, 3); V, F, U = [], [], []; pin = .40
+    nx, ny = (10, 16) if near else (4, 6); rng = np.random.default_rng(5 + k); a, b, c = rng.uniform(0, TAU, 3); V, F, U = [], [], []; pin = .40
     for j in range(ny + 1):
         t = j / ny
         for i in range(nx + 1):

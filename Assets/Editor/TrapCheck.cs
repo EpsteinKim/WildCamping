@@ -116,7 +116,7 @@ public static class TrapCheck
             trap.Use(null);
             if (trap.State.where == 1 && !trap.Busy) Debug.LogError($"TRAP refused at {aim}: {trap.Why}");
             float now = 0;
-            foreach (float at in new[] { 0.85f, 1.3f, 1.75f, 3.4f }) { Play(at - now); now = at; if (at > 3) LookAt(aim3 = Vector3.Lerp(trap.State.at, trap.State.bank, 0.6f)); Shot($"1-lay-1900-{at:0.00}s"); }
+            foreach (float at in new[] { 1.3f, 1.48f, 1.58f, 1.7f, 3.4f }) { Play(at - now); now = at; if (at > 3) LookAt(aim3 = Vector3.Lerp(trap.State.at, trap.State.bank, 0.6f)); Shot($"1-lay-1900-{at:0.00}s"); }
         });
         if (!trap.Set) Step("laid by hand", () => trap.Place(new Vector3(aim.x, Brook.Bed(aim, out float by) ? by : Bed(aim), aim.y), Mathf.Atan2(-k.along.x, -k.along.y) * Mathf.Rad2Deg, clock, true, 4711, stand + new Vector3(over.x, 0, over.y) * 0.6f));
         var laid = trap.State;
@@ -133,7 +133,7 @@ public static class TrapCheck
         if (trap.Busy) Debug.Log("TRAP lifted by E");
         int drawn = (int)typeof(Trap).GetField("strokes", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(trap); float up = 0.8f + 0.6f * drawn;
         Debug.Log($"TRAP {drawn} strokes");
-        float[] at = { 1.6f, up + 0.3f, up + 0.6f, up + 0.85f, up + 1.35f, up + 2.35f, up + 2.8f, up + 4.0f, up + 5.2f, up + 5.55f, up + 6.2f };
+        float[] at = { up + 0.8f, up + 1.35f, up + 1.5f, up + 1.65f, up + 4.2f, up + 4.95f, up + 5.12f, up + 5.35f, up + 5.65f, up + 6.0f, up + 6.2f, up + 6.55f };
         float now = 0;
         for (int i = 0; i < at.Length; i++)
         {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -28,6 +29,7 @@ public class Drying : Chore
     double lit = double.NaN;
     ParticleSystem fume;
     Light smokerGlow;
+    float leaned = -9;
     GameObject built; // the smoker itself, shown once it is made
     const int Round = 18, Loops = 5;
     /// Turns after which the cord goes round the tail, and round the pole; how far under the pole's middle the tail is tied.
@@ -115,9 +117,10 @@ public class Drying : Chore
 
     void Start()
     {
+        // The fire first, so that the fish come back with the colour it has given them; again after them in case the order is another.
+        if (smoke) Save.Part("smoker fire", () => double.IsNaN(lit) ? -1.0 : lit, v => { lit = v < 0 ? double.NaN : v; if (bodies.Count > 0) Restore(new List<Hung>(Hanging)); });
         Save.Part(smoke ? "smoking fish" : "drying fish", () => new List<Hung>(Hanging), Restore);
         Save.Part(smoke ? "smoked kinds" : "dried kinds", () => eaten, list => eaten = list ?? new());
-        if (smoke) Save.Part("smoker fire", () => double.IsNaN(lit) ? -1.0 : lit, v => { lit = v < 0 ? double.NaN : v; foreach (var b in bodies) b.done = DoneOf(b.hung); });
     }
 
     public void Restore(List<Hung> list)
@@ -320,7 +323,22 @@ public class Drying : Chore
     /// Wind, drying, and the word that one is done, for whoever is near.
     void Air()
     {
-        if (smoke) { bool on = !double.IsNaN(lit) && bodies.Count > 0; if (fume) { var rate = fume.emission; rate.enabled = on; } if (smokerGlow && smokerGlow.enabled != on) smokerGlow.enabled = on; }
+        if (smoke)
+        {
+            bool on = !double.IsNaN(lit) && bodies.Count > 0;
+            if (fume)
+            {
+                var rate = fume.emission; rate.enabled = on;
+                if (on && Time.time > leaned + 1)
+                {
+                    leaned = Time.time;
+                    var w = Shader.GetGlobalVector("_Wind"); // xy where it blows, z how hard (Wind.cs)
+                    var drift = fume.velocityOverLifetime;
+                    (drift.x, drift.z) = (new ParticleSystem.MinMaxCurve(w.x * 0.25f * Mathf.Min(w.z, 3)), new ParticleSystem.MinMaxCurve(w.y * 0.25f * Mathf.Min(w.z, 3)));
+                }
+            }
+            if (smokerGlow && smokerGlow.enabled != on) smokerGlow.enabled = on;
+        }
         if (bodies.Count == 0 && (smoke || !camper || Hint.Told("drying") || camper.FishInBag == 0)) return;
         float away = (rack.position - eye.position).sqrMagnitude;
         if (away > 30 * 30) return;
@@ -453,6 +471,50 @@ public class Drying : Chore
 
     // --- the smoker
 
+    /// Where the smoker may stand round the drying pole, the best first: where nothing stands; not in the way from the fire to the tent, the bench or the block;
+    /// 4 m and more from the tent, 1.5 m and more from the bench, the block and the pole; then as far from the tent as can be, and some 4 m from the fire.
+    /// (At the pole's end it stood against the tent in the camp of 2026-12-30; the first bed found was the boat's, 400 m off.)
+    public static IEnumerable<Vector3> Places(Camper camper, Transform poleRack)
+    {
+        var fire = camper.fire.transform.position;
+        var spots = Array.FindAll(FindObjectsByType<CampSpot>(FindObjectsSortMode.None), c => (c.transform.position - fire).sqrMagnitude < 15 * 15);
+        var beds = Array.FindAll(spots, c => c.kind == CampSpot.Kind.Bed);
+        var things = Array.FindAll(spots, c => c.kind is CampSpot.Kind.Bench or CampSpot.Kind.Block);
+        var ways = Array.FindAll(spots, c => c.kind is CampSpot.Kind.Bed or CampSpot.Kind.Bench or CampSpot.Kind.Block);
+        Vector3 On(Vector3 p) { p.y = camper.ground.SampleHeight(p) + camper.ground.transform.position.y; return p; }
+        static float Flat(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
+        bool InTheWay(Vector3 p) => Array.Exists(ways, w =>
+        {
+            Vector2 a = new(fire.x, fire.z), b = new(w.transform.position.x, w.transform.position.z), q = new(p.x, p.z);
+            float t = Mathf.Clamp01(Vector2.Dot(q - a, b - a) / Mathf.Max(1e-4f, (b - a).sqrMagnitude));
+            return (a + (b - a) * t - q).sqrMagnitude < 1.3f * 1.3f;
+        });
+        float FromPole(Vector3 p) { var d = poleRack.InverseTransformPoint(p); d.x = Mathf.Max(0, Mathf.Abs(d.x) - 0.87f); d.y = 0; return d.magnitude; } // to the pole itself, 1.74 m long
+        var found = new List<(float score, Vector3 at)>();
+        foreach (float r in new[] { 2.2f, 2.8f, 3.4f })
+            for (int k = 0; k < 16; k++)
+            {
+                var p = On(poleRack.position + Quaternion.Euler(0, k * 22.5f, 0) * poleRack.right * r);
+                if (Physics.CheckBox(p + Vector3.up * 0.9f, new Vector3(0.65f, 0.6f, 0.65f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore) || InTheWay(p) || FromPole(p) < 1.5f) continue;
+                float tent = float.MaxValue; foreach (var b in beds) tent = Mathf.Min(tent, Flat(p, b.transform.position));
+                if (tent < 4 || Array.Exists(things, t => Flat(p, t.transform.position) < 1.5f)) continue;
+                found.Add(((beds.Length > 0 ? Mathf.Min(tent, 9) : 0) - 0.5f * Mathf.Abs(Flat(p, fire) - 4), p));
+            }
+        found.Sort((a, b) => b.score.CompareTo(a.score));
+        foreach (var f in found) yield return f.at;
+    }
+
+    /// Stands the smoker there with its opening to the fire.
+    public static void Face(Transform root, Vector3 at, Vector3 fire)
+    {
+        root.position = at;
+        Transform front = null; foreach (var c in root.GetComponentsInChildren<Transform>(true)) if (c.name == "front") front = c;
+        if (!front) return;
+        var was = Vector3.ProjectOnPlane(front.position - root.position, Vector3.up);
+        var want = Vector3.ProjectOnPlane(fire - at, Vector3.up);
+        if (was.sqrMagnitude > 1e-4f && want.sqrMagnitude > 1e-4f) root.rotation = Quaternion.FromToRotation(was.normalized, want.normalized) * root.rotation;
+    }
+
     /// Sets up the smoker beside the drying pole, its flap to the fire, as a second Drying in smoke mode: the same tying, saving and shapes. Null in a world without the pole or the model.
     public static Drying Smoker(Camper camper)
     {
@@ -463,27 +525,9 @@ public class Drying : Chore
         var root = Instantiate(shape).transform;
         root.name = "Smoker";
         Transform Mark(string n) { foreach (var c in root.GetComponentsInChildren<Transform>(true)) if (c.name == n) return c; return null; }
-        // Beside the drying pole, where nothing stands, as far from the tent as that allows, so that nobody takes it for a second tent; the opening to the fire.
-        // (Placed at the pole's end it stood against the tent in the camp of 2026-12-30.)
         var fire = camper.fire.transform.position;
-        var bed = Array.Find(FindObjectsByType<CampSpot>(FindObjectsSortMode.None), c => c.kind == CampSpot.Kind.Bed);
-        Vector3 On(Vector3 p) { p.y = camper.ground.SampleHeight(p) + camper.ground.transform.position.y; return p; }
-        var at = On(pole.rack.position + pole.rack.right * 2.1f);
-        float best = float.MinValue;
-        foreach (var (side, ahead) in new[] { (2.1f, 0f), (-2.1f, 0f), (1.6f, -1.4f), (-1.6f, -1.4f), (0f, -1.8f), (2.4f, 1.2f), (-2.4f, 1.2f) })
-        {
-            var p = On(pole.rack.position + pole.rack.right * side + pole.rack.forward * ahead);
-            if (Physics.CheckBox(p + Vector3.up * 0.9f, new Vector3(0.65f, 0.6f, 0.65f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore)) continue; // the tent, the woodpile, the block
-            float score = (bed ? Vector3.Distance(p, bed.transform.position) : 0) - 0.5f * Mathf.Abs(Vector3.Distance(p, fire) - 4);
-            if (score > best) (best, at) = (score, p);
-        }
-        root.position = at;
-        if (Mark("front") is { } front)
-        {
-            var was = Vector3.ProjectOnPlane(front.position - root.position, Vector3.up);
-            var want = Vector3.ProjectOnPlane(fire - at, Vector3.up);
-            if (was.sqrMagnitude > 1e-4f && want.sqrMagnitude > 1e-4f) root.rotation = Quaternion.FromToRotation(was.normalized, want.normalized) * root.rotation;
-        }
+        var at = Places(camper, pole.rack).DefaultIfEmpty(pole.rack.position + pole.rack.right * 2.1f).First();
+        Face(root, at, fire);
         // The camp's own materials, by the names the model gives its slots (Tools/make_smoker.py): one instance of each in the whole camp.
         var own = new Dictionary<string, Material> { ["pole"] = pole.rack.GetComponentInChildren<MeshRenderer>().sharedMaterial, ["cord"] = pole.cord };
         foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
@@ -520,9 +564,9 @@ public class Drying : Chore
         // The embers' glow from below, no shadow: what lights the fish at dusk.
         if (camper.fire.GetComponentInChildren<Light>(true) is { } flame && embers)
         {
-            var glow = Instantiate(flame.gameObject, embers.position + Vector3.up * 0.15f, Quaternion.identity, root).GetComponent<Light>();
+            var glow = Instantiate(flame.gameObject, embers.position + Vector3.up * 0.06f, Quaternion.identity, root).GetComponent<Light>(); // low among the leaves
             foreach (var c in glow.GetComponents<MonoBehaviour>()) if (c.GetType().Namespace == null) Destroy(c); // none of the fire's own scripts
-            (glow.intensity, glow.range, glow.shadows, glow.enabled, glow.useColorTemperature, glow.color) = (flame.intensity * 0.012f, 1.3f, LightShadows.None, false, false, new Color(1, 0.42f, 0.14f)); // embers under green wood: a low red glow, no flame
+            (glow.intensity, glow.range, glow.shadows, glow.enabled, glow.useColorTemperature, glow.color) = (flame.intensity * 0.0035f, 1.1f, LightShadows.None, false, false, new Color(1, 0.3f, 0.08f)); // embers under green wood: a low red glow, no flame
             glowMade = glow;
         }
         var box = root.gameObject.AddComponent<BoxCollider>();
@@ -541,17 +585,23 @@ public class Drying : Chore
         var smoker = camper.gameObject.AddComponent<Drying>();
         (smoker.smoke, smoker.rack, smoker.cord, smoker.near, smoker.far, smoker.dried, smoker.built, smoker.smokerGlow) = (true, rack, pole.cord, pole.near, pole.far, pole.dried, root.gameObject, glowMade);
         smoker.Find();
-        // A thin smoke out of the top, little of it: the camp's own, slower.
+        // A thin blue-grey smoke seeping from the top edge and a little through the opening, leaning with the wind: the camp fire's system, made steady (Smoke.shader _Steady), 25 or so.
         if (camper.fire.smoke)
         {
-            smoker.fume = Instantiate(camper.fire.smoke, root);
-            smoker.fume.transform.SetPositionAndRotation((Mark("embers") ? Mark("embers").position : at) + Vector3.up * 0.9f, Quaternion.identity);
-            var rate = smoker.fume.emission;
-            rate.rateOverTime = 4;
-            rate.enabled = false;
-            smoker.fume.gameObject.SetActive(false); // shortcut: the fire's smoke copied here drew round white dots (SmokerCheck 02); off until it is made its own
-            var main = smoker.fume.main;
-            (main.startSize, main.startLifetime, main.startSpeed) = (new ParticleSystem.MinMaxCurve(0.45f, 0.9f), new ParticleSystem.MinMaxCurve(5, 8), new ParticleSystem.MinMaxCurve(0.25f, 0.45f)); // thin and slow out of the top, seen from the shore
+            var fume = smoker.fume = Instantiate(camper.fire.smoke, root);
+            fume.transform.SetPositionAndRotation((embers ? embers.position : at) + Vector3.up * 1.05f, Quaternion.identity);
+            var look = fume.GetComponent<ParticleSystemRenderer>();
+            var steady = new Material(look.sharedMaterial) { name = "smoker smoke" };
+            steady.SetFloat("_Steady", 1);
+            (look.sharedMaterial, look.shadowCastingMode, look.receiveShadows) = (steady, ShadowCastingMode.Off, false);
+            var main = fume.main;
+            (main.maxParticles, main.startSize, main.startLifetime, main.startColor) = (28, new ParticleSystem.MinMaxCurve(2.75f, 4f), new ParticleSystem.MinMaxCurve(5, 7), new ParticleSystem.MinMaxGradient(new Color(0.6f, 0.64f, 0.7f, 1))); // the strongest of the three tried (SmokerCheck 04), the two thinner were not seen at all; blue-grey; red under 0.7 so the shader does not take it for steam
+            var rate = fume.emission;
+            (rate.rateOverTime, rate.enabled) = (4.5f, false);
+            var mouth = fume.shape;
+            (mouth.shapeType, mouth.radius) = (ParticleSystemShapeType.Sphere, 0.16f);
+            var push = fume.forceOverLifetime;
+            push.y = new ParticleSystem.MinMaxCurve(0.5f, new AnimationCurve(new Keyframe(0, 1), new Keyframe(0.3f, 0.25f), new Keyframe(1, 0))); // green wood smoulders: it seeps, it does not rush
         }
         root.gameObject.SetActive(Gear.Level(Gear.Thing.Smoker) > 0);
         return smoker;

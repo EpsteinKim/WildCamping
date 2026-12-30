@@ -1,7 +1,7 @@
 // Soft particles: smoke and steam lit by the sky, the sun and the fire below, or sparks (_Spark = 1).
 Shader "WildCamping/Smoke"
 {
-    Properties { _Spark("Spark", Float) = 0 _Wisp("Wisp", Float) = 0 }
+    Properties { _Spark("Spark", Float) = 0 _Wisp("Wisp", Float) = 0 _Steady("Steady", Float) = 0 }
     SubShader
     {
         Tags { "RenderPipeline" = "HDRenderPipeline" "Queue" = "Transparent" "RenderType" = "HDUnlitShader" }
@@ -24,6 +24,7 @@ Shader "WildCamping/Smoke"
             #include "Assets/Shaders/Fire.hlsl"
 
             float _Spark;
+            float _Steady;    // 1: smoke of its own that the camp fire's state does not reach (the smoker, Drying.Smoker): never the young fire's thread
             float _Wisp;      // 1: the steam and smoke off a roasting fish (FishBend.Wisps): torn threads, never a disc
             float4 _SunLight; // radiance of white smoke in the sun
             float4 _SunWay;   // towards the sun
@@ -58,7 +59,7 @@ Shader "WildCamping/Smoke"
                 float overPot = _HungPot.w > 0 ? smoothstep(_HungPot.w + 0.15, _HungPot.w + 0.05, length(pot.xz)) * smoothstep(0.03, 0.08, pot.y) : 0;
                 float3 q = p * 0.55 - float3(0, _FireTime * 0.22, 0);
                 float puff = Grain(q) * 0.6 + Grain(q * 2.7) * 0.4;
-                float young = saturate((1 - _Small) * 1.5);
+                float young = _Steady > 0 ? 0.3 * _Steady : saturate((1 - _Small) * 1.5); // a copy of the fire's smoke elsewhere read the fire's _Small and drew solid round discs while it was 0; with none at all (SmokerCheck 04) the puffs were too thin to be seen: a little of it fills them
                 float a = round * round * saturate((puff - 0.42 + round * 0.25) * 3 + young);
                 // Steam is one torn veil, not balls: the noise, stretched upward into wisps, eats the edge of each disc, and it is gone half a metre up.
                 // (The noise is looked up at its own scale, never at one that changes from place to place: that drew fine combs and a straight edge.)

@@ -22,7 +22,7 @@ public partial class Guide
     (Vector3 stand, Vector3 lands)? post; // the nearest
     bool there;                          // one stands at it
     /// The brook's first fish is still to be caught, by one who is at a pool with a place to stand.
-    bool Learning => post != null && (goal.where == Goals.Stream || goal.key == "bait" && Baited);
+    bool Learning => post != null && (noon > 1 ? noon == 3 || !there : goal.where == Goals.Stream || goal.key == "bait" && Baited);
 
     /// What one looks at to throw there: the fly comes down a little to the left of the look.
     Vector3 Eyed => Learning && angler.Way == Tackle.Fly ? Ring + Vector3.Cross(Vector3.up, Ring - post.Value.stand).normalized * Angler.FlyAside : Ring;
@@ -33,7 +33,61 @@ public partial class Guide
         post = null;
         float near = 25;
         foreach (var p in posts) if (Suits(p.quick) && Flat(p.stand - transform.position).magnitude is var far && far < near && Mathf.Abs(p.stand.y - transform.position.y) < 6) (near, post) = (far, (p.stand, p.lands));
+        if (noon > 0 && Sunny is { } sun && Flat(sun.stand - transform.position).magnitude is var off && off < 25) (near, post) = (off, sun);
         there = post != null && near < (there ? 2.5f : 1.5f);
+    }
+
+    int noon; // as Goals.Now.noon
+    (Vector3 stand, Vector3 lands)? sunny;
+    bool sought;
+    /// The pool of the clear noon (Noon): not so deep that its bed goes dark and slow enough to see into, with a place to throw from; null until all have been looked for.
+    (Vector3 stand, Vector3 lands)? Sunny
+    {
+        get
+        {
+            if (sought || searched < Brook.Down.Length) return sunny;
+            sought = true;
+            float best = 9;
+            foreach (var p in posts)
+            {
+                var k = Brook.Down[0];
+                foreach (var n in Brook.Down) if ((n.at - Flat(p.lands)).sqrMagnitude < (k.at - Flat(p.lands)).sqrMagnitude) k = n;
+                if (Depth(k) is var deep && (deep < 0.5f || deep > 1.2f) || p.quick > 0.7f || LieBelow(p.stand, p.lands, k) is not { } lie || Mathf.Abs(deep - 0.7f) + p.quick >= best) continue;
+                (best, sunny) = (Mathf.Abs(deep - 0.7f) + p.quick, (p.stand, p.lands));
+                (Noon.Lie, Noon.Face) = (lie, -new Vector3(k.along.x, 0, k.along.y));
+            }
+            return sunny;
+        }
+    }
+
+    /// Where the fish of the noon lies: below the ring, so that what comes down there drifts past its nose, and as far to the side as that allows, for the line lies between the ring and the stand (Wary.Line, Wary.InLane).
+    Vector3? LieBelow(Vector3 stand, Vector3 lands, in Brook.Node k)
+    {
+        Vector2 from = Flat(stand), to = Flat(lands), side = new(-k.along.y, k.along.x);
+        Vector3? best = null;
+        float most = -9; // nearer to the line than 0.6 m it would take fright of a good cast
+        for (float down = 1.2f; down < 2.6f; down += 0.3f)
+            for (float over = -0.7f; over < 0.75f; over += 0.1f)
+            {
+                var p = to + k.along * down + side * over;
+                var way = to - from;
+                float off = (p - from - way * Mathf.Clamp01(Vector2.Dot(p - from, way) / way.sqrMagnitude)).magnitude;
+                var at = new Vector3(p.x, k.level, p.y);
+                float top = Brook.Level(at), deep = top - Mathf.Max(Height(at), Brook.Bed(p, out float bed) ? bed + 0.08f : -99);
+                float worth = off - 0.1f * down - 1.2f * Mathf.Max(0, deep - 0.5f); // over the paler bed towards the side its back and its shadow stand out
+                if (off < 0.6f || worth <= most || !(deep > 0.45f) || !Holding.Clear(at)) continue;
+                (most, best) = (worth, new Vector3(p.x, top - deep * 0.35f, p.y));
+            }
+        return best;
+    }
+
+    /// How far one has come with the plan for the noon, 0 when there is none or it is not the hour.
+    int Sighting(bool planned, double clock)
+    {
+        if (!planned || !kept.slept || !Noon.Open(clock) || Rower.Under || Sunny is not { } sun) return 0;
+        if (Flat(sun.stand - transform.position).magnitude > 20) return 1;
+        Hint.While("noon pool", "한낮의 맑은 웅덩이입니다. 뛰지 말고 다가가, 멈춰 서서 바닥의 그림자를 찾으세요");
+        return Noon.Here && Noon.Fled ? 4 : Noon.Spotted ? 3 : 2;
     }
 
     /// The stand nearest to where one is, near or far; null until all have been looked for.

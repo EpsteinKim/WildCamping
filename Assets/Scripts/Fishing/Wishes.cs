@@ -27,7 +27,7 @@ public static class Wishes
         /// One heavier than so much: the words begin with it, for nothing else is kept. 0 for any.
         public float Over => back != null && back.IndexOf(Heavier, StringComparison.Ordinal) is > 0 and var at && float.TryParse(back[..at], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float kg) ? kg : 0;
         string Tail => $"{(way == null ? "" : Beats.With(way) + " ")}{kind ?? ""}{(kind == null ? "" : " ")}한 마리";
-        public bool Fits(Catch c) { var (p, k, w, h) = (place, kind, way, part); return Hunt ? c.kind == k : Beats.Of(c) == p && back != null && k != null ? c.kind == k && c.kg > Over : Beats.Of(c) == p && (h == null || Diary.PartOf(c.hours) == h) && (k == null || c.kind == k) && (w == null || Beats.Way(c.by) == w); }
+        public bool Fits(Catch c) { var (p, k, w, h) = (place, kind, way, part); if (back == Noon.Plan) return Noon.Is(c); return Hunt ? c.kind == k : Beats.Of(c) == p && back != null && k != null ? c.kind == k && c.kg > Over : Beats.Of(c) == p && (h == null || Diary.PartOf(c.hours) == h) && (k == null || c.kind == k) && (w == null || Beats.Way(c.by) == w); }
     }
 
     public static string At(string place) => place == Beats.Drop ? "배를 타고 깊은 물에서" : place + "에서";
@@ -40,7 +40,7 @@ public static class Wishes
         foreach (var (w, done) in some)
         {
             if (done) continue;
-            int rank = w.part == null ? 1 : Order(w.part) is var at && at == now ? w.Hunt ? -1 : 0 : at > now ? 2 : 3;
+            int rank = w.part == null ? 1 : Order(w.part) is var at && at == now ? w.Hunt ? -1 : 0 : at > now ? 1 + at - now : 9;
             if (rank < least) (best, least) = (w, rank);
         }
         return best;
@@ -75,7 +75,7 @@ public static class Wishes
         foreach (var one in open)
             if ((boat || one.Wish.place != Beats.Isle) && Able(one.Wish, clock))
             {
-                Diary.Seen.RemoveAll(s => Is(s) && Day(s.hours) == Day(clock) && Wish.Of(s.what) is { kind: null, back: not null }); // to look out for one has come true
+                Diary.Seen.RemoveAll(s => Is(s) && Day(s.hours) == Day(clock) && Wish.Of(s.what) is { kind: null, back: not null and not Noon.Plan }); // to look out for one has come true
                 Diary.Saw(one.Wish.Key, clock);
                 return true;
             }
@@ -136,6 +136,9 @@ public static class Wishes
         First(hunted.Where(h => !chosen.Exists(c => c.kind == h.Kind)).Select(h => h.Wish));
         if (hunted.Count == 0) First(Quarry.AllMet(all) ? Further(all, day, Mixed) : Quarry.Leads(all, day));
 
+        // A clear noon at the brook: at the first chance until it has come true once, then every third day.
+        if (Noon.Fine(day) && (day % 3 == 0 || !all.Exists(Noon.Is))) First(new[] { new Wish(Beats.Bend, null, null, "낮", Noon.Plan) });
+
         // What only this day's weather brings, before the easy one while there is something to go after anyway.
         var today = new List<Wish>();
         bool Rain(double from, double to) { for (double t = from; t < to; t += 0.5) if (Weather.At(t).Wet > 0.5f) return true; return false; }
@@ -145,7 +148,7 @@ public static class Wishes
 
         // Easy: any fish at a place that has given some, or from the bank by the camp.
         var known = Beats.All.Select(b => b.name).Where(n => n is Beats.Shore or Beats.Bend || all.Exists(c => Beats.Of(c) == n)).ToList();
-        First(Mixed(known).Select(n => new Wish(n, null, null)));
+        if (chosen.Count < 3) First(Mixed(known).Select(n => new Wish(n, null, null)));
 
         // The way of fishing not used for the longest, never used first.
         double Last(string way) => all.Where(c => Beats.Way(c.by) == way).Select(c => c.hours).DefaultIfEmpty(-1).Max();

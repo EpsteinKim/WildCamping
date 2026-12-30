@@ -7,7 +7,7 @@ public static class Pace
 
     static readonly string[] later =
     {
-        "look round", "run", "map", "notebook", "catch photo", "tying stuff", "ledger rig", "silver lure", "dark lure", "retrieve", "got away", "saw ", "lie-", "ground ",
+        "look round", "run", "map", "hatch", "notebook", "catch photo", "tying stuff", "ledger rig", "silver lure", "dark lure", "retrieve", "got away", "saw ", "lie-", "ground ",
         "bell", "vigil", "stool", "drying", "whittle", "soup", "chum how", "nap", "gear", "craft ", "ready ",
     };
 

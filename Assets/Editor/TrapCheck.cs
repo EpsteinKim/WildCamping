@@ -4,9 +4,13 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-/// The willow trap at the deep bend from the player's eye: laid at 19:00, lifted at 06:30 the next morning with what is in it. "TRAP SEEN" -> Logs/trap/<n>.
+/// The willow trap at the deep bend as a player sets and lifts it: from the bend's stand (PlacesBuilder.Stands), laid with the same Use that E calls at 19:00,
+/// seen standing and crouched; lifted at 06:30 by its cord, held, and tipped out, as a strip. "TRAP SEEN" -> Logs/trap/<n>.
 public static class TrapCheck
 {
+    const int Wide = 1600, High = 900;
+    const float Dt = 1 / 60f;
+
     public static void Look()
     {
         int n = 1; string folder;
@@ -14,6 +18,7 @@ public static class TrapCheck
         Directory.CreateDirectory(folder);
         EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
         Settings.Now.guide = 0;
+        Settings.Apply();
         var player = GameObject.Find("Player");
         var ground = GameObject.Find("Ground").GetComponent<Terrain>();
         Object.FindAnyObjectByType<Trees>().Spawn();
@@ -21,75 +26,91 @@ public static class TrapCheck
         var cam = Camera.main; var eye = cam.transform;
         var camper = player.GetComponent<Camper>();
         var walker = player.GetComponent<Walker>();
+        var hands = player.GetComponent<Hands>();
         typeof(Walker).GetField("eye", BindingFlags.NonPublic | BindingFlags.Instance)?.SetValue(walker, eye);
-        var trap = player.GetComponent<Trap>() ?? player.AddComponent<Trap>();
-        trap.Begin(camper);
+        hands.Setup();
+        foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Trap or Stool)) Object.DestroyImmediate(other); // as HandsCheck: the boat's Rower and the like cannot begin outside play
+        camper.Begin();
+        var trap = player.GetComponent<Trap>();
+        double clock = 24 + 18.9;
+        Save.Clock = () => clock;
         var levels = Gear.Kept(); levels[(int)Gear.Thing.Trap] = 1; Gear.Restore(levels);
-        var k = Brook.Down[Brook.Bend];
-        var side = new Vector2(k.along.y, -k.along.x);
         float Bed(Vector2 f) => ground.SampleHeight(new Vector3(f.x, 0, f.y)) + ground.transform.position.y;
-        // In the pool where the water is 0.5 to 0.8 m over the bed, seen from a place on the bank with no boulder between.
-        Physics.SyncTransforms();
-        Vector2 flat = k.at, standFlat = k.at; float best = 99;
-        for (int i = -10; i <= 10; i++) for (int j = -6; j <= 6; j++)
-        {
-            var f = k.at + side * (k.half * i / 10f) + k.along * (j * 0.5f);
-            float deep = k.level - Bed(f);
-            if (deep is < 0.5f or > 0.8f) continue;
-            float sg = i >= 0 ? 1 : -1;
-            for (int a = -4; a <= 4; a++) for (float off = 1.2f; off <= 3.2f; off += 0.5f)
-            {
-                var sf = k.at + side * sg * (k.half + off) + k.along * (j * 0.5f + a * 0.6f);
-                var e = new Vector3(sf.x, Bed(sf) + 1.65f, sf.y); var tp = new Vector3(f.x, Bed(f) + 0.12f, f.y);
-                if (Bed(sf) < k.level + 0.05f || Physics.CheckSphere(e - Vector3.up * 0.8f, 0.3f) || Physics.Linecast(e, tp)) continue;
-                float score = Mathf.Abs(deep - 0.65f) * 4 + Mathf.Abs((e - tp).magnitude - 3.2f);
-                if (score < best) (best, flat, standFlat) = (score, f, sf);
-            }
-        }
-        float sign = Vector2.Dot(standFlat - k.at, side) >= 0 ? 1 : -1;
-        var at = new Vector3(flat.x, Bed(flat), flat.y);
-        var bankFlat = k.at + side * sign * (k.half + 0.5f) + k.along * Vector2.Dot(flat - k.at, k.along);
-        var peg = new Vector3(bankFlat.x, Bed(bankFlat), bankFlat.y);
-        float yaw = Mathf.Atan2(-k.along.x, -k.along.y) * Mathf.Rad2Deg;
-        trap.Place(at, yaw, 24 + 19, true, 4711, peg);
+
+        // The bend's stand, as PlacesBuilder.Bank finds it: 1.1 m beyond the water's edge on the camp's side.
+        var k = Brook.Down[Brook.Bend];
+        var side = new Vector2(-k.along.y, k.along.x);
+        var camp = new Vector2(camper.fire.transform.position.x, camper.fire.transform.position.z);
+        var standFlat = k.at + side * ((k.half + 1.1f) * Mathf.Sign(Vector2.Dot(side, camp - k.at)));
+        var over = (k.at - standFlat).normalized;
         var stand = new Vector3(standFlat.x, Bed(standFlat), standFlat.y);
-        player.transform.position = stand;
-        Debug.Log($"TRAP laid in {k.level - at.y:0.00} m of water at {at}, peg {peg}, seen from {stand} (score {best:0.00})");
+        player.transform.SetPositionAndRotation(stand, Quaternion.LookRotation(new Vector3(over.x, 0, over.y)));
+        Physics.SyncTransforms();
+        // From Brook's own bed (run 2026-12-30): 1.5 m before the feet 0.16 m of water, 1.9 m 0.37, 2.5 m 0.65, 3 m 0.84.
+        float far = 2.6f;
+        float Deep(float d) { var f = standFlat + over * d; return k.level - (Brook.Bed(f, out float y) ? y : Bed(f)); }
+        Debug.Log($"TRAP stand {standFlat}, water {k.level:0.00}, half {k.half:0.00}; depth 1.5 m before it {Deep(1.5f):0.00}, 1.9 m {Deep(1.9f):0.00}, 2.5 m {Deep(2.5f):0.00}, 3 m {Deep(3):0.00}");
+        void Eye(string what) { if (eye.position.y < Bed(new Vector2(eye.position.x, eye.position.z)) + 0.3f || eye.position.y < k.level + 0.2f) throw new System.Exception($"TRAP the eye is in the ground or the water {what}: {eye.position}"); }
         void LookAt(Vector3 p) { var d = p - eye.position; player.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0); walker.Pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg; eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); }
-        var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+        void Play(float seconds) { for (float t = 0; t < seconds - 1e-4f; t += Dt) { camper.Held[0] = camper.Held[1] = null; trap.Tick(Dt, default); hands.Draw(Dt); } }
+        var rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var image = new Texture2D(Wide, High, TextureFormat.RGB24, false);
         void Shot(string name)
         {
+            Eye(name);
             cam.targetTexture = rt; BodyCheck.Render(cam, 24); RenderTexture.active = rt;
-            image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+            image.ReadPixels(new Rect(0, 0, Wide, High), 0, 0);
             File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(90));
             RenderTexture.active = null; cam.targetTexture = null;
             Debug.Log($"TRAP SHOT {name}");
         }
-        day.Show(24 + 19); Physics.SyncTransforms(); LookAt(at + Vector3.up * 0.1f);
-        Shot("1-laid-1900-bank");
-        var near = Vector3.Lerp(stand, peg, 0.6f); near.y = Bed(new Vector2(near.x, near.z));
-        player.transform.position = near; Physics.SyncTransforms(); LookAt(at + Vector3.up * 0.1f);
-        Shot("2-laid-1900-near");
-        day.Show(24 + 30.5); Shot("3-in-the-water-0630");
-        void Lift(string name, int seed)
+
+        // 19:00: carried there from the fire, the water looked at, E.
+        day.Show(clock);
+        trap.TakeUp();
+        Play(0.7f);
+        var aim = standFlat + over * far;
+        LookAt(new Vector3(aim.x, Brook.Bed(aim, out float ay) ? ay : Bed(aim), aim.y));
+        Eye("before laying");
+        Play(0.1f);
+        trap.Use(null);
+        if (!trap.Set && trap.State.where == 1) throw new System.Exception($"TRAP refused at {aim}: {trap.Why}");
+        Play(1.2f);
+        var laid = trap.State;
+        Debug.Log($"TRAP laid in {k.level - laid.at.y:0.00} m of water at {laid.at}, peg {laid.bank}, mouth to {laid.yaw:0}");
+        clock = 24 + 19; day.Show(clock);
+        LookAt(laid.at + Vector3.up * 0.15f + (laid.bank - laid.at) * 0.2f);
+        Shot("1-laid-1900-standing");
+        var rest = eye.localPosition;
+        var near = Vector3.Lerp(stand, laid.bank, 0.7f); near.y = Bed(new Vector2(near.x, near.z));
+        player.transform.position = near; eye.localPosition = rest - Vector3.up * 0.8f; Physics.SyncTransforms();
+        LookAt(laid.at + Vector3.up * 0.1f + (laid.bank - laid.at) * 0.3f);
+        Shot("2-laid-1900-crouched");
+        eye.localPosition = rest;
+
+        // 06:30: three fish in it. Lifted by the cord, from the stand.
+        int seed = 1; while (TrapDice.Caught(seed, laid.laid, 24 + 30.5, true) != 3) seed++;
+        trap.Place(laid.at, laid.yaw, laid.laid, true, seed, laid.bank);
+        clock = 24 + 30.5; day.Show(clock);
+        player.transform.position = stand; Physics.SyncTransforms();
+        LookAt(laid.at + Vector3.up * 0.1f);
+        trap.Use(null);
+        if (!trap.Busy) { Debug.Log("TRAP Use did not lift it (not looked at within 2.5 m?): lifted directly"); trap.LiftNow(); }
+        float[] at = { 0.3f, 0.8f, 1.15f, 1.8f, 2.6f, 3.2f, 3.8f, 4.5f };
+        float now = 0;
+        for (int i = 0; i < at.Length; i++)
         {
-            trap.Place(at, yaw, 24 + 19, true, seed, peg);
-            player.transform.position = near; LookAt(at);
-            trap.LiftNow();
-            for (float t = 0; t < 0.35f; t += 0.05f) trap.Tick(0.05f, default);
-            LookAt(at + Vector3.up * 0.3f); Shot(name + "-coming-up");
-            for (float t = 0; t < 1.0f; t += 0.05f) { trap.Tick(0.05f, default); eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); }
-            walker.Pitch = 28; eye.localRotation = Quaternion.Euler(28, 0, 0);
-            for (float t = 0; t < 0.6f; t += 0.05f) trap.Tick(0.05f, default);
-            Shot(name + "-looking-in");
-            Debug.Log($"TRAP {name} caught {TrapDice.Caught(seed, 24 + 19, 24 + 30.5, true)}");
-            for (float t = 0; t < 3f; t += 0.05f) trap.Tick(0.05f, default);
+            for (; now < at[i] - 1e-4f; now += Dt)
+            {
+                camper.Held[0] = camper.Held[1] = null; trap.Tick(Dt, default);
+                if (now < 1.2f) LookAt(Vector3.Lerp(laid.at, stand + Vector3.up * 0.6f, Mathf.Clamp01(now / 1.2f)) + Vector3.up * 0.1f);
+                else { walker.Pitch = Mathf.MoveTowards(walker.Pitch, 38, 60 * Dt); eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); }
+                hands.Draw(Dt);
+            }
+            Shot($"3-lift-0630-{i + 1}-{at[i]:0.00}s");
         }
-        int empty = 1; while (TrapDice.Caught(empty, 24 + 19, 24 + 30.5, true) != 0) empty++;
-        Lift("4-lift-0630", 4711);
-        Lift("5-empty-0630", empty);
-        Debug.Log($"TRAP caught {TrapDice.Caught(4711, 24 + 19, 24 + 30.5, true)} at the bend, {k.at}, water {k.level:0.00}");
+        Play(1.2f);
+        Debug.Log($"TRAP lifted {TrapDice.Caught(seed, laid.laid, 24 + 30.5, true)} fish, in the arms again: {trap.State.where == 1}");
         Debug.Log("TRAP SEEN " + Path.GetFullPath(folder));
     }
 }

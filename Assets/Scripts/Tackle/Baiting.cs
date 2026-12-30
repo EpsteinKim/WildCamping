@@ -69,7 +69,7 @@ public class Baiting : Chore
     public override void Tick(float dt, Press press)
     {
         if (t < 0) return;
-        t += dt;
+        t += dt * Gear.Loose;
         float gone = Ease(Long - 0.45f, Long, t), on = Ease(Arrive, Through, t);
         grip.Hold(dt, new Vector3(-0.03f, -0.045f - 0.4f * gone, 0.36f), Upright);
         float length = bait.Long, step = length / (BaitLine.Points - 1), limp = food == Food.Worm ? 1 : 0.3f, come = Ease(0.05f, Arrive, t);
@@ -86,6 +86,7 @@ public class Baiting : Chore
         bait.Clear();
         foreach (var thing in new[] { hook.gameObject, leader.gameObject, fingers.gameObject }) Pot.Discard(thing);
         angler.PutOn(food);
+        Gear.Used(Gear.Thing.Loops);
     }
 
     void Thread(float come, float on, float length, float step, float limp)

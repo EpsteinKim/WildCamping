@@ -461,7 +461,7 @@ public class Frame : MonoBehaviour
             Key("걷기 / 달리기", "W A S D / Shift"),
             Key("뛰기", "Space"),
             Key("보고 있는 것 쓰기 (앉기, 불, 요리, 바위, 배)", "E"),
-            Key("노 젓기 / 돌기 / 노 거두기, 닻", "W S / A D / E"),
+            Key("노 젓기 / 힘껏 / 돌기 / 노 거두기, 닻", "W S / Shift / A D / E"),
             Key("던지기 (눌렀다 놓기) / 채기 (물면 낚싯대를 휙 당기기)", "왼쪽 버튼", true),
             Key("줄 감기 (세게 달아날 때는 놓기)", "오른쪽 버튼"),
             Key("낚싯대 바꿔 들기", "Q"),

@@ -116,7 +116,7 @@ public class Trader : Chore
             case Ware.Blanket: return "털 담요를 챙겼다. 앉으면 무릎에 덮는다";
             case Ware.Flies when NewFly is { } fly: angler.Tied.Add(new Vector2(fly.dress.shade, fly.dress.size)); return $"{fly.name}를 상자에 넣었다. {fly.does.Split(". ")[0]}";
             case Ware.Rumour: return Quarry.Read(Angler.Catches, Save.Clock()).LastOrDefault() + " 수첩(N)에 옮겨 적었다";
-            default: return good.name + (good.step != null ? $"{(Closed(good.name) ? "을" : "를")} 바로 달았다. {good.does}" : "");
+            default: return good.name + (good.step != null ? $"{(Closed(good.name) ? "을" : "를")} {(good.ware == Ware.Tar ? "배 바닥에 먹였다" : "바로 달았다")}. {good.does}" : "");
         }
     }
 

@@ -71,6 +71,103 @@ public class Boat : MonoBehaviour
     {
         if (!this) { Gear.Changed -= Bind; return; } // of a world left behind
         foreach (var w in wraps) w.SetActive(Gear.Level(Gear.Thing.Oar) > 0);
+        Dress();
+    }
+
+    // ---- what is made for it at the fire
+
+    /// In the boat's own space: where the rod lies in its fork over the starboard bow, its butt down on the boards, and the crotch of the pole over the other bow that the lantern hangs in.
+    static readonly Vector3 Lies = new(0.335f, 0.49f, 1.5f), Top = new(-0.52f, 1.12f, 1.72f);
+    Transform cradle, pole;
+    readonly List<(Material own, Color bare)> planks = new();
+    bool Long => Gear.Level(Gear.Thing.Oar) > 1;
+    float Reach => Long ? 1.08f : 1;
+    /// Null while there is none.
+    public Transform Cradle => cradle && cradle.gameObject.activeSelf ? cradle : null;
+    /// How the lantern hangs there, upright however the boat rolls: `high` is its handle's height over its foot.
+    public Pose? Hook(float high) => pole && pole.gameObject.activeSelf ? new Pose(pole.position + Vector3.down * (high - 0.012f), Quaternion.LookRotation(Vector3.Cross(Vector3.ProjectOnPlane(pole.forward, Vector3.up).normalized, Vector3.up))) : null;
+
+    void Dress()
+    {
+        bool tarred = Gear.Level(Gear.Thing.Hull) > 0;
+        if (tarred && planks.Count == 0)
+        {
+            var own = new Dictionary<Material, Material>();
+            foreach (var r in GetComponentsInChildren<MeshRenderer>(true))
+                r.sharedMaterials = Array.ConvertAll(r.sharedMaterials, m =>
+                {
+                    if (!m || m.name is not ("boat_plank" or "boat_wood" or "boat_floor")) return m;
+                    if (!own.TryGetValue(m, out var tar)) { own[m] = tar = new Material(m); planks.Add((tar, m.GetColor("_BaseColor"))); }
+                    return tar;
+                });
+        }
+        foreach (var (own, bare) in planks) own.SetColor("_BaseColor", tarred ? bare * new Color(0.52f, 0.4f, 0.29f) : bare); // pine tar and oil: a dark honey brown, the grain through it
+        for (int i = 0; i < 2; i++)
+        {
+            oars[i].localScale = new Vector3(1, 1, Reach);
+            if (!Long || oars[i].Find("Leather")) continue;
+            // The same leather once more, where the oar lies in its lock.
+            var leather = Instantiate(wraps[i], oars[i]).transform;
+            leather.name = "Leather";
+            var box = leather.GetComponentInChildren<MeshFilter>(true);
+            var middle = oars[i].InverseTransformPoint(box.transform.TransformPoint(box.sharedMesh.bounds.center));
+            leather.localPosition += Vector3.back * middle.z;
+            leather.localScale = Vector3.Scale(leather.localScale, new Vector3(1.12f, 1.12f, 1));
+        }
+        for (int i = 0; i < 2; i++) if (oars[i].Find("Leather") is { } worn) worn.gameObject.SetActive(Long);
+        Stick(ref cradle, Gear.Thing.Cradle, "Rod cradle", Lies, new Vector3(0.24f, 0.05f, 1.44f), new Vector3(0.39f, 0, 0.92f), new Vector3(1, 0.52f, 1), 0.418f);
+        Stick(ref pole, Gear.Thing.Bowlamp, "Lantern pole", Top, new Vector3(-0.2f, -0.03f, 1.22f), new Vector3(-0.84f, 0, -0.54f), new Vector3(1.15f, 1.65f, 1.15f), 0.415f);
+    }
+
+    /// The forked stick of the rod rests, its foot on the boards and corded to the rail at `rail`. `through`: the way what lies in the crotch points.
+    void Stick(ref Transform stick, Gear.Thing thing, string name, Vector3 crotch, Vector3 foot, Vector3 through, Vector3 size, float rail)
+    {
+        bool has = Gear.Level(thing) > 0;
+        if (has && !stick && player && player.TryGetComponent<Rests>(out var rests))
+        {
+            stick = new GameObject(name).transform;
+            stick.SetParent(transform, false);
+            var up = (crotch - foot).normalized;
+            stick.SetLocalPositionAndRotation(crotch, Quaternion.LookRotation(Vector3.ProjectOnPlane(through, up), up));
+            var wood = Instantiate(rests.fork, stick).transform;
+            wood.localScale = Vector3.Scale(wood.localScale, size);
+            var cord = Array.Find(GetComponentsInChildren<MeshRenderer>(true), r => Array.Exists(r.sharedMaterials, m => m && m.name.EndsWith("cord")));
+            var lash = new GameObject("Cord");
+            lash.transform.SetParent(stick, false);
+            lash.transform.localPosition = Vector3.down * ((crotch.y - rail) / up.y);
+            lash.AddComponent<MeshFilter>().sharedMesh = Lash(0.016f * size.x, 0.05f);
+            var drawn = lash.AddComponent<MeshRenderer>();
+            (drawn.sharedMaterial, drawn.shadowCastingMode) = (Array.Find(cord.sharedMaterials, m => m && m.name.EndsWith("cord")), UnityEngine.Rendering.ShadowCastingMode.Off);
+        }
+        if (stick) stick.gameObject.SetActive(has);
+    }
+
+    /// Six turns of cord round a stick and the rail beside it, `wide` the stick's half and `beside` as far out as the rail's far edge.
+    static Mesh Lash(float wide, float beside)
+    {
+        const int along = 72, round = 5;
+        const float thick = 0.0032f;
+        var (at, uv, sides) = (new Vector3[(along + 1) * (round + 1)], new Vector2[(along + 1) * (round + 1)], new List<int>());
+        Vector3 On(float t) => new((beside - wide) / 2 + Mathf.Cos(t * 12 * Mathf.PI) * (beside + wide) / 2, (t - 0.5f) * 0.04f + 0.003f * Mathf.Sin(t * 41), Mathf.Sin(t * 12 * Mathf.PI) * (wide + thick));
+        for (int i = 0; i <= along; i++)
+        {
+            float t = (float)i / along;
+            var way = (On(t + 0.002f) - On(t - 0.002f)).normalized;
+            var turn = Quaternion.LookRotation(way, Vector3.up);
+            for (int k = 0; k <= round; k++)
+            {
+                float a = k * 2 * Mathf.PI / round;
+                int n = i * (round + 1) + k;
+                (at[n], uv[n]) = (On(t) + turn * new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0) * thick, new Vector2((float)k / round, t * 40));
+                if (i == along || k == round) continue;
+                foreach (int c in new[] { 0, 1, round + 1, 1, round + 2, round + 1 }) sides.Add(n + c);
+            }
+        }
+        var mesh = new Mesh { name = "Lashing", vertices = at, uv = uv, uv2 = uv };
+        mesh.SetTriangles(sides, 0);
+        mesh.RecalculateNormals();
+        mesh.RecalculateTangents();
+        return mesh;
     }
 
     void Start()
@@ -159,7 +256,7 @@ public class Boat : MonoBehaviour
             if (way.sqrMagnitude < 0.05f) way = Vector3.ProjectOnPlane(at - c.bounds.center, Vector3.up);
             if (way.sqrMagnitude < 1e-4f) way = turn * Vector3.right;
             way.Normalize();
-            float hit = -Vector3.Dot(Sim.Velocity, way);
+            float hit = Mathf.Min(1.5f, -Vector3.Dot(Sim.Velocity, way)); // harder than that it never knocks, however fast it came
             Sim.Shove(way * Mathf.Min(deep, 0.05f), 0.25f);
             at = Sim.At;
             if (hit < 0.12f || struck > 0) continue;
@@ -180,10 +277,11 @@ public class Boat : MonoBehaviour
             var level = Quaternion.Euler(0, Sim.Yaw, 0);
             var out_ = level * new Vector3(side * Mathf.Cos(oar.Sweep), 0, Mathf.Sin(oar.Sweep));
             // The rower feels for the water: the blade is as deep under the surface there as the stroke wants it, however the boat rocks.
-            var over = pin + out_ * HullSim.Blade;
+            float blade = HullSim.Blade * Reach;
+            var over = pin + out_ * blade;
             float surface = Stowed < 1 ? WaterAt(5 + i, over) : 0, floor = Sim.Ground(over);
             float high = Mathf.Max(surface + Mathf.Lerp(0.26f, -0.11f, oar.Dip), floor + 0.1f);
-            float fall = Mathf.Asin(Mathf.Clamp((pin.y - high) / HullSim.Blade, -0.12f, 0.42f));
+            float fall = Mathf.Asin(Mathf.Clamp((pin.y - high) / blade, -0.12f, 0.42f));
             var turn = Quaternion.LookRotation(out_ * Mathf.Cos(fall) + Vector3.down * Mathf.Sin(fall));
             var grip = turn;
             // The blade lies back flat on its way through the air; the wrist takes part of it.
@@ -199,8 +297,8 @@ public class Boat : MonoBehaviour
                 at = Vector3.Lerp(pin, transform.TransformPoint(side * 0.4f, 0.225f, 0.22f), lay) + transform.up * (0.16f * Mathf.Sin(lay * Mathf.PI) + 0.1f * Mathf.Sin(swing * Mathf.PI));
             }
             oars[i].SetPositionAndRotation(at, turn);
-            Grips[i].SetPositionAndRotation(at - grip * Vector3.forward * Grip, grip * Quaternion.Euler(0, 0, side * 14 * oar.Feather * (1 - Stowed)));
-            blades[i] = at + turn * Vector3.forward * HullSim.Blade;
+            Grips[i].SetPositionAndRotation(at - grip * Vector3.forward * Grip * Reach, grip * Quaternion.Euler(0, 0, side * 14 * oar.Feather * (1 - Stowed)));
+            blades[i] = at + turn * Vector3.forward * HullSim.Blade * Reach;
         }
     }
 

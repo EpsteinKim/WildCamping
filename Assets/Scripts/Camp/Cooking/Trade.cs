@@ -28,10 +28,10 @@ public static class Trade
         new(Ware.Flies, "플라이", 8, 1, "상자에 아직 없는 것 하나"),
         new(Ware.Yarn, "털실", 10, 1, "사슴 털 두 줌을 대신한다"),
         new(Ware.Rumour, "소문 쪽지", 10, 1, "못 만난 물고기 하나의 때와 자리"),
-        new(Ware.Tar, "타르 한 통", 12, 1, "배 밑을 메운다", 1),
         new(Ware.Cloth, "덧댈 천", 14, 1, "주머니에 네 개를 더 담는다", step: Gear.Thing.Cloth),
         new(Ware.Floats, "깃대 찌", 20, 1, "가늘고 가벼운 찌", step: Gear.Thing.Float),
         new(Ware.Leather, "노에 감을 가죽", 22, 1, "배가 더 빨리 나간다", step: Gear.Thing.Oar),
+        new(Ware.Tar, "송진 한 통", 24, 1, "배 바닥에 먹인다. 배가 훨씬 빨라진다", step: Gear.Thing.Hull),
         new(Ware.Blanket, "털 담요", 24, 1, "앉아 있으면 몸이 천천히 식는다", 1),
         new(Ware.Mantle, "맑은 등불 유리", 26, 1, "등불이 더 밝다", step: Gear.Thing.Lantern),
         new(Ware.Handle, "릴 손잡이", 28, 1, "빈 찌를 더 빨리 거둔다", step: Gear.Thing.Reel),
@@ -71,10 +71,8 @@ public static class Trade
     /// True once in a visit: for the word that it has come, and the one that it goes.
     public static bool Tell(bool going) { bool was = going ? book.warned : book.told; if (going) book.warned = true; book.told = true; return !was; }
 
-    /// Stuff nothing can be made of yet; whoever adds a use for it takes it out of here.
-    public static readonly HashSet<Ware> Useless = new() { Ware.Tar };
     /// Whether it is aboard at all: not what one has already or could not use.
-    public static bool Aboard(in Good good) => !Useless.Contains(good.ware) && book.sold[(int)good.ware] < good.most
+    public static bool Aboard(in Good good) => book.sold[(int)good.ware] < good.most
         && (good.step is not { } thing || Gear.Next(thing) != null) && (good.ware != Ware.Blanket || Have(Ware.Blanket) == 0);
 
     /// Written off and handed over; what is given at once is the caller's to give, but for a step of the gear.

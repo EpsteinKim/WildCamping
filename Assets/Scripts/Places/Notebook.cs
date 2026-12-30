@@ -26,7 +26,7 @@ public class Notebook : MonoBehaviour
     float asked = -1;
     /// Words on screen sent one to the page of what can be made: opened within the next minute it opens there.
     public void Mention() => asked = Time.time + 60;
-    public int From { get { bool there = Time.time < asked; asked = -1; return there ? GearAt : 0; } }
+    public int From { get { bool there = Time.time < asked; asked = -1; return there || TryGetComponent<Tying>(out var tying) && tying.Here && TryGetComponent<Pouch>(out var pouch) && Gear.Can(pouch.Count, Angler.Catches).Count > 0 ? GearAt : 0; } }
 
     Renderer book;
     RenderTexture spread;
@@ -222,14 +222,41 @@ public class Notebook : MonoBehaviour
         foreach (var line in LastPage.Lines(Widow(text), 56, Broad)) { paper.Write(sheets[i / 4], Side, y, Broad, line, 56); y += 60; }
     }
 
-    /// What the hands can make at the fire.
+    static readonly Gear.Thing[] InOrder = { Gear.Thing.Reel, Gear.Thing.Grip, Gear.Thing.Line, Gear.Thing.Float, Gear.Thing.Rest, Gear.Thing.Loops, Gear.Thing.Cloth, Gear.Thing.Lantern, Gear.Thing.Seat, Gear.Thing.Crook, Gear.Thing.Rack, Gear.Thing.Oar };
+
+    /// All the gear at a look, eight to a page: how far each has come, what the next step brings in figures, what it takes and what of that is in the pouch.
     void DrawGear(UnityEngine.UIElements.VisualElement[] sheets)
     {
         var paper = GetComponent<LastPage>();
         var pouch = GetComponent<Pouch>();
         int Have(Food f) => pouch ? pouch.Count(f) : 0;
-        var names = new[] { "줄", "릴", "등불", "찌", "노", "주머니" };
-        for (int i = 0; i < names.Length; i++) Entry(paper, sheets, i, names[i], Gear.Line((Gear.Thing)i, Have, Angler.Catches));
+        paper.Write(sheets[0], Side, 50, Broad, "장비", 76);
+        paper.Write(sheets[1], Side, 70, Broad, Controls.Words("모닥불 곁에서 Tab으로 재료를 골라 F로 만든다."), 42);
+        var all = InOrder.Concat(((Gear.Thing[])System.Enum.GetValues(typeof(Gear.Thing))).Except(InOrder)).Where(t => Gear.Most(t) > 0).ToArray(); // shortcut: sixteen fit; more need a second spread
+        for (int i = 0; i < all.Length; i++)
+        {
+            var (thing, page) = (all[i], sheets[Mathf.Min(1, i / 8)]);
+            float y = 160 + i % 8 * 160;
+            paper.Write(page, Side, y, 400, Gear.Name(thing), 54);
+            for (int k = 0, most = Gear.Most(thing); k < most; k++)
+            {
+                var mark = LastPage.Box(page, Side + 345 + k * 40, y + 22, 26, 26);
+                (mark.style.borderLeftWidth, mark.style.borderRightWidth, mark.style.borderTopWidth, mark.style.borderBottomWidth) = (3, 3, 3, 3);
+                (mark.style.borderLeftColor, mark.style.borderRightColor, mark.style.borderTopColor, mark.style.borderBottomColor) = (Ink, Ink, Ink, Ink);
+                if (k < Gear.Level(thing)) mark.style.backgroundColor = Ink;
+            }
+            void Note(float down, string words, float wide = Broad)
+            {
+                int size = 42;
+                while (size > 32 && LastPage.Lines(words, size, wide).Count > 1) size -= 2;
+                foreach (var line in LastPage.Lines(words, size, wide)) { paper.Write(page, Side, down, wide, line, size); down += size + 4; }
+            }
+            if (Gear.Next(thing) is not { } step) { Note(y + 68, Gear.Now(thing) is { Length: > 0 } now ? now + "." : "더 손볼 데가 없다."); continue; }
+            if (!step.Learnt(Angler.Catches)) { Note(y + 68, step.wonder != "" ? step.wonder + "." : step.does + "."); continue; }
+            if (Gear.Missing(step.needs, Have).Count == 0) paper.Write(page, Side + 505, y + 12, Broad - 505, "불가에서 지금 만들 수 있음", 42);
+            Note(y + 66, "다음: " + Gear.Gain(thing));
+            Note(y + 112, Gear.Takes(step.needs, Have));
+        }
     }
 
     /// The rest of it: what one waits with at the water, on a page of its own, and the carved lure.
@@ -238,18 +265,15 @@ public class Notebook : MonoBehaviour
         var paper = GetComponent<LastPage>();
         var pouch = GetComponent<Pouch>();
         int Have(Food f) => pouch ? pouch.Count(f) : 0;
-        Entry(paper, sheets, 0, "낚싯대 받침", Gear.Line(Gear.Thing.Rest, Have, Angler.Catches));
-        Entry(paper, sheets, 1, "물가 자리", TryGetComponent<Stool>(out var stool) && stool.There ? "통나무를 세워 두었다. 앉아서 방울을 기다린다. 통나무를 보고 F를 누르면 들고 옮긴다." : "도끼 곁의 통나무를 보고 F로 하나 들어, 물가에 세우면 앉아서 방울을 기다릴 수 있다.");
-        Entry(paper, sheets, 2, "털 방석", Gear.Level(Gear.Thing.Seat) > 0 ? "만들어서 통나무 자리에 깔아 두었다. 앉으면 몸이 천천히 식는다." : Gear.Line(Gear.Thing.Seat, Have, Angler.Catches));
-        Entry(paper, sheets, 3, "등불 걸이", Gear.Level(Gear.Thing.Crook) > 0 ? "만들어서 통나무 자리 곁에 세워 두었다. 등불을 높이 걸면 낚싯대 끝이 보인다." : Gear.Line(Gear.Thing.Crook, Have, Angler.Catches));
+        Entry(paper, sheets, 0, "물가 자리", TryGetComponent<Stool>(out var stool) && stool.There ? "통나무를 세워 두었다. 앉아서 방울을 기다린다. 통나무를 보고 F를 누르면 들고 옮긴다." : "도끼 곁의 통나무를 보고 F로 하나 들어, 물가에 세우면 앉아서 방울을 기다릴 수 있다.");
         // What one takes along to it.
         int fish = Have(Food.Dried), cups = TryGetComponent<Flask>(out var flask) ? flask.Left : 0;
-        Entry(paper, sheets, 5, "말린 생선", fish > 0 ? $"{Many(fish)} 있다. 밤 물가에서 Tab으로 꺼내 뜯어 먹으면 몸이 천천히 식는다." : "작은 물고기를 불가 장대에 하루 걸어 둘 것. 밤 물가에서 먹으면 몸이 천천히 식는다.");
-        Entry(paper, sheets, 6, "보온병", cups > 0 ? $"{(flask.Soup ? "국" : "차")} {(cups == 1 ? "한" : cups == 2 ? "두" : "세")} 잔이 들어 있다. 물가에서 기다리며 T로 마신다." : "국이나 차를 끓여 T로 담아 갈 것. 국을 마시면 속이 오래 든든하다.");
+        Entry(paper, sheets, 4, "말린 생선", fish > 0 ? $"{Many(fish)} 있다. 밤 물가에서 Tab으로 꺼내 뜯어 먹으면 몸이 천천히 식는다." : "작은 물고기를 불가 장대에 하루 걸어 둘 것. 밤 물가에서 먹으면 몸이 천천히 식는다.");
+        Entry(paper, sheets, 5, "보온병", cups > 0 ? $"{(flask.Soup ? "국" : "차")} {(cups == 1 ? "한" : cups == 2 ? "두" : "세")} 잔이 들어 있다. 물가에서 기다리며 T로 마신다." : "국이나 차를 끓여 T로 담아 갈 것. 국을 마시면 속이 오래 든든하다.");
         // The one on the line, or else the last that was made; before the first, what it takes.
         var angler = GetComponent<Angler>();
         int one = angler && angler.Carved >= 0 ? angler.Carved : Carving.All.Count - 1;
-        Entry(paper, sheets, 4, "깎은 루어", one >= 0 ? Carving.Line(one, Angler.Catches)
+        Entry(paper, sheets, 1, "깎은 루어", one >= 0 ? Carving.Line(one, Angler.Catches)
             : angler && !Carving.Enough(angler.Spares) ? "바늘은 여벌 루어를 헐어 쓰는데, 마지막 하나는 남겨 둔다. 낚싯대 받침에서 루어를 바꿔 달며 여벌을 채울 것." : Gear.Says("나무 루어 깎기", new[] { Food.Twigs, Have(Food.Hair) > 0 ? Food.Hair : Food.Feather }, Have));
     }
 

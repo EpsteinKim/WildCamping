@@ -70,7 +70,9 @@ public class TradeTests
         Assert.That(Trade.Take(Of(Ware.Blanket)), Is.True);
         Trade.Moor(99);
         Assert.That(Trade.Aboard(Of(Ware.Blanket)), Is.False, "one is enough");
-        Assert.That(Trade.Aboard(Of(Ware.Tar)), Is.False);
+        Assert.That((Trade.Take(Of(Ware.Tar)), Gear.Level(Gear.Thing.Hull)), Is.EqualTo((true, 1)));
+        Trade.Moor(101);
+        Assert.That(Trade.Aboard(Of(Ware.Tar)), Is.False, "the hull is done");
     }
 
     [Test] public void TallyAndStockSurviveTheSaveAndOldSaves()

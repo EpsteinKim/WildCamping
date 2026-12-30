@@ -339,7 +339,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float3 slope = float3(Flesh(cut + float3(g, 0, 0)), Flesh(cut + float3(0, g, 0)), Flesh(cut + float3(0, 0, g))) - f;
         float3 q = (cut - _Low.xyz) * _Low.w;
         float up = q.y - lerp(_Spine.x, _Spine.y, q.z), flake = abs(frac((q.z + abs(up) * 0.8 + 0.02 * Grain(cut * _Low.w * 7)) * 42) - 0.5) * 2;
-        float3 meat = lerp(float3(0.56, 0.43, 0.32), float3(0.58, 0.50, 0.38), _Spine.z); // a warm cream, darker than a page (by firelight it was white paper)
+        float3 meat = lerp(float3(0.40, 0.31, 0.22), float3(0.42, 0.36, 0.27), _Spine.z); // a warm cream, darker than a page: held close the camera opens for the fish (GrillCheck.ProbeEat: the exposure went from 0.43 to 1.09 as its colour was taken away), so only its colour against the skin's tells, and at 0.56 it burnt out white beside the brown skin
         meat *= lerp(0.55, 1, smoothstep(0.05, 0.45, flake)) * (0.8 + 0.4 * Grain(cut * _Low.w * 11)); // flakes that shade one another
         float3 was = max(surfaceData.baseColor, 0.03);
         surfaceData.baseColor = open ? meat : meat * 0.75; // a ray that missed the bitten face: flesh in shadow, not black (it drew black and white teeth)

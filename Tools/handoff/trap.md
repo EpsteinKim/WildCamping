@@ -42,3 +42,8 @@
    - The sleeve was there all the time. Wet cloth under water, with the water's own light over it, came out as bright as the bed (0.057 to 0.061 against 0.084; skin 0.33), so one saw hands without arms. Making the wet LESS dark brings it to the very colour of the bed (0.45 as dark: 0.082 to 0.089); it must be darker: `Arm.Sunk = 1.6`, coming on in half a second in play. "0 frames of the sleeve's end" counts only the end at the elbow: look at the picture.
    - The skin was the check's fault, not the game's: TrapCheck never called `Bounce.Refresh`, which the game does 4 times a second, and left the exposure to itself. With both, as in WalkCheck.Shot, the hands keep 0.27 to 0.29 of the light at 6:30 and are skin coloured. Any check with its own Shot needs the same.
    - NOT seen: the half second in which the sleeve darkens (outside play mode it is there at once).
+
+14. Letting go with the palms up (2026-12-30, after the eighth run; NOT seen yet).
+   - The hand kept the palm-up turn it carried with, only the wrist bent by 26 degrees, and the thumb stayed bent back as it lay round the trap's edge. Now `HandHold.Rolled` turns both hands 45 degrees in the last 0.24 s before the trap is down, and `Hands` turns any hand let go palm up on to thumb up in 0.2 s, 5 cm out and 4 cm down on the way. The whole turn is in the pose, so Arm shares it over the twist bones.
+   - The right hand's thumb lay across the palm: `HandHold` mirrored its direction for the side and `HandShape.Finger` did so again. Only the trap uses that hold with the right hand.
+   - To look: `Tools/unity.sh TrapCheck.Short "TRAP SEEN"`, 1.36, 1.48 and 1.58 s.

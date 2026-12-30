@@ -22,6 +22,8 @@ public class HandHold
     public bool Easy;
     /// The shoulder stays behind the lower edge of the view, whatever the elbow would like: bent low over water one saw into the sleeve's open end.
     public bool Tucked;
+    /// Degrees an open palm under something has turned over towards the thumb up, to slip out from under it. The forearm turns with it (Arm.Pose).
+    public float Rolled;
     /// Nothing is in the hand: what it takes up next it goes over to from here.
     public bool Empty;
     HandPose pose, grip, mixed;
@@ -43,9 +45,9 @@ public class HandHold
         }
         float k = Mathf.SmoothStep(0, 1, Closed);
         to.Set(held);
-        to.Rotation = on.rotation * held.Rotation;
+        to.Rotation = on.rotation * held.Rotation * Quaternion.Euler(0, 0, side * Rolled);
         // It comes from the heel of the hand and a little above, so that the open fingers pass the thing on both sides.
-        to.Wrist = on.TransformPoint(at) + on.rotation * (held.Wrist - at) + to.Rotation * new Vector3(0, 0.03f, -0.16f) * (1 - Mathf.Clamp01(Closed * 1.6f));
+        to.Wrist = on.TransformPoint(at) + on.rotation * (held.Wrist - at) + to.Rotation * new Vector3(0, 0.03f, -0.16f) * (1 - Mathf.Clamp01(Closed * 1.6f)) + Vector3.down * (0.04f * Mathf.Sin(Rolled * Mathf.Deg2Rad)); // the thumb's edge stays under what it carried
         if (gathers) { to.Wrist += on.rotation * new Vector3(0, 0.05f, 0.05f) * (1 - Mathf.Clamp01(Closed * 1.6f)); to.Fingers(Grips.Gaping, held, Mathf.Clamp01(k * 2 - 1)); return; } // from above, half open, and closing as it meets them
         // Fingertips part by an inch and no more; opened as a fist is, the index finger alone shot up straight.
         for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) to.Bend[f, j] = Mathf.Lerp(pinch ? held.Bend[f, j] - (f is 1 or 2 ? 14 - 3 * j : 3) : HandShape.Loose(f, j, 1), held.Bend[f, j], Mathf.Clamp01(k * 2 - 1));
@@ -126,7 +128,7 @@ public class HandHold
         pose.Wrist = at - pose.Rotation * new Vector3(0, -0.026f, 0.07f);
         for (int f = 1; f < 5; f++) (pose.Bend[f, 0], pose.Bend[f, 1], pose.Bend[f, 2]) = (4, 9, 6); // flat, but not a board
         (pose.Bend[0, 0], pose.Bend[0, 1], pose.Bend[0, 2]) = (-6, 6, 4);
-        if (over) (pose.Thumb, pose.Bend[0, 0], pose.Bend[0, 1], pose.Bend[0, 2]) = (new Vector3(0.55f * -side, -0.75f, 0.5f), 12, 34, 26);
+        if (over) (pose.Thumb, pose.Bend[0, 0], pose.Bend[0, 1], pose.Bend[0, 2]) = (new Vector3(0.55f, -0.75f, 0.5f), 12, 34, 26);
         return pose;
     }
 }

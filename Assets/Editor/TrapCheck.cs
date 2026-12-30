@@ -10,7 +10,7 @@ public static class TrapCheck
 {
     const int Wide = 1600, High = 900;
     const float Dt = 1 / 60f;
-    /// Only the hands let go under water, the sleeve with several shares of the wet's dark, and one picture of the morning.
+    /// Only the hands letting go under water, and one picture of the morning.
     static bool Brief;
     public static void Short() { Brief = true; Look(); }
 
@@ -125,7 +125,7 @@ public static class TrapCheck
             trap.Use(null);
             if (trap.State.where == 1 && !trap.Busy) Debug.LogError($"TRAP refused at {aim}: {trap.Why}");
             float now = 0;
-            foreach (float at in Brief ? new[] { 1.48f, 1.7f, 3.4f } : new[] { 1.3f, 1.48f, 1.58f, 1.7f, 3.4f }) { Play(at - now); now = at; if (Brief && at > 3) break; if (Brief && at < 1.5f) { float was = Arm.Sunk; foreach (float sunk in new[] { 1.3f }) { Arm.Sunk = sunk; foreach (var arm in Object.FindObjectsByType<Arm>(FindObjectsSortMode.None)) typeof(Arm).GetField("cuffShown", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(arm, -1f); hands.Draw(0); Shot($"1-lay-sunk-{sunk:0.0}"); } Arm.Sunk = was; foreach (var arm in Object.FindObjectsByType<Arm>(FindObjectsSortMode.None)) typeof(Arm).GetField("cuffShown", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(arm, -1f); hands.Draw(0); } if (at > 3) LookAt(aim3 = Vector3.Lerp(trap.State.at, trap.State.bank, 0.6f)); Shot($"1-lay-1900-{at:0.00}s"); }
+            foreach (float at in Brief ? new[] { 1.36f, 1.48f, 1.58f, 3.4f } : new[] { 1.3f, 1.48f, 1.58f, 1.7f, 3.4f }) { Play(at - now); now = at; if (Brief && at > 3) break; if (at > 3) LookAt(aim3 = Vector3.Lerp(trap.State.at, trap.State.bank, 0.6f)); Shot($"1-lay-1900-{at:0.00}s"); }
         });
         if (!trap.Set) Step("laid by hand", () => trap.Place(new Vector3(aim.x, Brook.Bed(aim, out float by) ? by : Bed(aim), aim.y), Mathf.Atan2(-k.along.x, -k.along.y) * Mathf.Rad2Deg, clock, true, 4711, stand + new Vector3(over.x, 0, over.y) * 0.6f));
         var laid = trap.State;

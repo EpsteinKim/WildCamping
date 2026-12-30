@@ -41,11 +41,44 @@ public class IslandNote : Chore
     {
         if (!up && !Near) return;
         up = !up;
-        if (!up) return;
+        if (!up) { if (told) Hint.Once("rumour", "쪽지에 적힌 놈도 노릴 수 있습니다. 언제 무엇으로 갈지 N을 눌러 수첩에서 보세요"); return; }
+        if (Save.Open && Island.On(lies.position) && TryGetComponent<LastPage>(out var hand)) StartCoroutine(Add(hand, Quarry.Read(Angler.Catches, Save.Clock())));
         // Paper in the hand never falls fully dark, as with the journal.
         var block = new MaterialPropertyBlock();
         block.SetColor(Glow, Color.white * (Day.IsNight ? 0.2f : 0.85f));
         sheet.SetPropertyBlock(block);
+    }
+
+    Texture old;
+    RenderTexture whole;
+    string written;
+    bool told;
+
+    /// The later lines under the old ones. The sheet is changed only once it is drawn: until then the old one is in the hand.
+    System.Collections.IEnumerator Add(LastPage hand, System.Collections.Generic.List<string> lines)
+    {
+        told = lines.Count > 0;
+        string now = string.Join("|", lines);
+        if (!told || written == now) yield break;
+        written = now;
+        old ??= sheet.sharedMaterial.GetTexture("_BaseColorMap");
+        whole ??= LastPage.Blank(LastPage.Wide);
+        yield return hand.Print(whole, root => Draw(hand, root, old, lines));
+        sheet.material.SetTexture("_BaseColorMap", whole);
+        sheet.material.SetTexture("_EmissiveColorMap", whole);
+    }
+
+    /// From the ruled line after the last of the old ones, in the same hand and size.
+    public static void Draw(LastPage hand, UnityEngine.UIElements.VisualElement root, Texture old, System.Collections.Generic.List<string> lines)
+    {
+        var page = LastPage.Box(root, 0, 0, LastPage.Wide, LastPage.High);
+        page.style.backgroundImage = UnityEngine.UIElements.Background.FromTexture2D((Texture2D)old);
+        page.style.unityBackgroundScaleMode = ScaleMode.StretchToFill;
+        page = LastPage.Box(page, 0, 0, LastPage.Wide, LastPage.High);
+        page.style.opacity = 0.85f; // pencil, as the old ones
+        float y = 1086;
+        foreach (var entry in lines)
+            foreach (var line in LastPage.Lines(entry, 62, 860)) { hand.Write(page, 112, y, 880, line, 62); y += 76; }
     }
 
     public override void Tick(float dt, Press press)

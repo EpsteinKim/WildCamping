@@ -21,10 +21,9 @@ public static class Wishes
         public string Words => $"{(part == null ? "" : part + "에 ")}{At(place)} {back ?? Tail}";
         /// For the corner of the screen, which is narrow: in its own hour the part of the day need not be said, and what to go back with (Rig) stands in the line under it.
         public string Corner(double clock) => $"{(part == null || part == Diary.PartOf(clock) ? "" : part + "에 ")}{At(place)} {(back == null ? Tail : back[Rig.Length..].TrimStart())}";
-        public string Rig => back == null || back.IndexOf(Hunt ? Sought : "놓친", StringComparison.Ordinal) is not (> 0 and var at) ? "" : back[..at].TrimEnd();
-        const string Sought = " 그 ";
+        public string Rig => back == null || back.IndexOf(Hunt ? "로 " : "놓친", StringComparison.Ordinal) is not (> 0 and var at) ? "" : back[..(Hunt ? at + 1 : at)].TrimEnd();
         /// After one that was only seen: wherever it is met.
-        public bool Hunt => kind != null && back?.Contains(Sought) == true;
+        public bool Hunt => kind != null && back?.EndsWith("노리기") == true;
         string Tail => $"{(way == null ? "" : Beats.With(way) + " ")}{kind ?? ""}{(kind == null ? "" : " ")}한 마리";
         public bool Fits(Catch c) { var (p, k, w, h) = (place, kind, way, part); return Hunt ? c.kind == k : Beats.Of(c) == p && back != null && k != null ? c.kind == k : Beats.Of(c) == p && (h == null || Diary.PartOf(c.hours) == h) && (k == null || c.kind == k) && (w == null || Beats.Way(c.by) == w); }
     }

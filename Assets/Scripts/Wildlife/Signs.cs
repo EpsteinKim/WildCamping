@@ -8,7 +8,8 @@ public class Signs : Creature
     readonly List<(float at, Vector3 where, float reach, float force)> soon = new();
     readonly List<int> stones = new();
     Angler angler;
-    Fish jumper;
+    Fish jumper, broad;
+    (float at, Vector3 where) turns; // where the broad back goes down
     float wait = 4, leap = 12, flown = -1;
     Vector3 from, push;
 
@@ -21,11 +22,11 @@ public class Signs : Creature
         System.Array.Exists(Species.Of(kind).haunts, h => h.Fits(new Spot { waters = waters, depth = depth, hour = (float)(Save.Clock() % 24) }));
 
     /// A place on the lake before the walker whose ground lies between two depths.
-    Vector3? Before(float near, float far, float shallow, float deep)
+    Vector3? Before(float near, float far, float shallow, float deep, float aside = 55)
     {
         for (int i = 0; i < 10; i++)
         {
-            var p = w.Feet + Quaternion.Euler(0, w.eye.transform.eulerAngles.y + Random.Range(-55f, 55f), 0) * Vector3.forward * Random.Range(near, far);
+            var p = w.Feet + Quaternion.Euler(0, w.eye.transform.eulerAngles.y + Random.Range(-aside, aside), 0) * Vector3.forward * Random.Range(near, far);
             float depth = -w.GroundAt(p);
             if (depth < shallow || depth > deep) continue;
             p.y = 0;
@@ -45,6 +46,7 @@ public class Signs : Creature
             rings.Drop(s.where, s.reach, s.force);
             if (s.force < 0.3f) Wildlife.Say(WildSound.FishDimple, s.where, 0.5f);
         }
+        if (turns.at > 0 && w.Now >= turns.at) { rings.Spray(turns.where, 6); Wildlife.Say(WildSound.Splash, turns.where, 0.4f); turns.at = 0; }
         if ((wait -= dt) < 0) { wait = Random.Range(7f, 18f); Lake(); }
         Fall(dt);
         Spawning(dt);
@@ -84,7 +86,7 @@ public class Signs : Creature
             var (b, left, at, go) = breaking[i];
             left -= dt;
             at += go * dt;
-            if (left <= 0 || Flat(at, w.Feet) > 40) { b.gameObject.SetActive(false); backs.Push(b); breaking.RemoveAt(i); continue; }
+            if (left <= 0 || Flat(at, w.Feet) > 40) { b.gameObject.SetActive(false); if (b != broad) backs.Push(b); breaking.RemoveAt(i); continue; }
             b.Swim(at, 0.9f, dt);
             breaking[i] = (b, left, at, go);
         }
@@ -163,12 +165,28 @@ public class Signs : Creature
                 return;
             }
         }
-        if ((here - Sites.Bay).magnitude < 90 && Shows("잉어") && Out("잉어", Waters.Bay, 2) && Before(6, 24, 1, 4) is Vector3 swirl)
+        if ((here - Sites.Bay).magnitude < 90 && Shows("잉어") && Out("잉어", Waters.Bay, 2) && Before(7, 17, 1, 4, 22) is Vector3 swirl) // where the eyes are: 44 degrees aside and 19 m off nobody saw it (WalkCheck.Hunt)
         {
-            // A broad back turns under the surface and does not break it.
+            w.Woods.Near(swirl, 3, stones);
+            if (stones.Exists(i => w.Woods.IsRock(i))) return; // before a rock of its own colour nobody finds it
+            // A broad back goes by just awash, pushing the water before it, and turns down in a swirl and a splash.
             Noted("잉어", swirl);
-            Later(0, swirl, 2.6f, 0.45f); Later(0.7f, swirl + Vector3.forward * 0.5f, 2, 0.3f);
-            Wildlife.Say(WildSound.FishRise, swirl, 0.25f);
+            var way = Vector3.Cross(Vector3.up, swirl - w.Feet); way.y = 0;
+            way = way.normalized * (Random.value < 0.5f ? 1 : -1);
+            const float lasts = 3.6f, pace = 0.6f;
+            if (!broad) broad = Make("잉어", 4);
+            if (!broad.gameObject.activeSelf)
+            {
+                var at = swirl - way * (lasts * pace / 2) + Vector3.down * (0.1f * broad.Length);
+                broad.transform.SetPositionAndRotation(at, Quaternion.LookRotation(way));
+                broad.Veil(0);
+                broad.gameObject.SetActive(true);
+                breaking.Add((broad, lasts, at, way * pace));
+            }
+            for (int k = 0; k < 9; k++) Later(k * 0.4f, swirl + way * ((k * 0.4f - lasts / 2) * pace + 0.3f), 1.1f, 0.7f);
+            Later(lasts, swirl + way * (lasts * pace / 2), 2.8f, 1);
+            turns = (w.Now + lasts, swirl + way * (lasts * pace / 2));
+            Wildlife.Say(WildSound.FishRise, swirl, 0.5f);
             return;
         }
         if (!still && Out("붕어", Waters.Lake, 1.2f) && Spawn.Now(Save.Clock()) != Spawn.Phase.Spawning && Before(4, 20, 0.9f, 1.7f) is Vector3 feeding) // spawning, they do not feed

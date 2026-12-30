@@ -1,4 +1,4 @@
-"""Blender: the open box beside the bench by the fire (Workbench, Stuff) and what is kept in it, each a model of its own with the box's origin, so that it is laid in at zero and shown or not.
+"""Blender: the open box beside the bench by the fire (StuffBox.cs) and what is kept in it, each a model of its own with the box's origin, so that it is laid in at zero and shown or not.
 Tools/blender.sh --factory-startup -b -P Tools/make_stuffbox.py -- Assets/Art/Camp Assets/Art/Boat [look <folder> [grey|wire]]
 After photographs of old nailed boxes (Museo Egizio S 15697) and fish crates on a quay: boards butted and nailed, none quite level with the next, the grain along each, edges worn round, darker round the hand holes.
 No pictures of its own: `pole` is the grey wood, blackened the charcoal, leather that of the oar. x 36 cm, y 24 cm (the front towards -y), z up, origin under the middle of the floor."""
@@ -8,6 +8,7 @@ import kit
 from kit import *
 args = sys.argv[sys.argv.index('--') + 1:]
 kit.out, boat = map(os.path.abspath, args[:2]); clean()
+tex, kit.out = kit.out, kit.out + '/Resources'   # the game puts the box down while it runs (StuffBox.cs)
 W, D, H, T = .36, .24, .16, .012
 rng = np.random.default_rng(11)
 
@@ -27,7 +28,7 @@ def board(long, high, thick, seed, hole=None, cuts=1):
         n = f.normal; ax = max(range(3), key=lambda k: abs(n[k]))
         for l in f.loops:
             x, y, z = l.vert.co
-            l[uv].uv = {0: (u0 + z / .36, v0 + y / .36 * .3), 1: (u0 + z / .36 + (.5 if n.y > 0 else 0), v0 + x / .36), 2: (u0 + .3 + y / .36, v0 + x / .36)}[ax]
+            l[uv].uv = {0: (u0 + z / .18, v0 + y / .18 * .3), 1: (u0 + z / .18 + (.5 if n.y > 0 else 0), v0 + x / .18), 2: (u0 + .3 + y / .18, v0 + x / .18)}[ax]
     for v in b.verts:   # it has dried: bowed, a little twisted, its edges eaten unevenly
         x, y, z = v.co; k = 2 * x / long; q = 2 * z / high
         v.co.y += .0016 * (k * k - .4) * math.sin(seed * 2.1) + .0012 * k * q * math.cos(seed * 3.7) + .0009 * q * q * math.sin(seed)
@@ -75,25 +76,24 @@ wrap += [(at[0] + .013, at[1] + .017, at[2] + .006), (at[0] + .022, at[1] + .027
 export('stuff_cord', [join('hank', [thread(loops(at, many, .038, .020, .0021, 5, .013)[::step], .0021, 3), thread(wrap[::step], .0019, 3)]) for many, step in ((5, 1), (3, 2))])
 
 def bark(at, turn):
-    """A piece of bark as it comes off a pine, hollow side up, and the resin scraped into it."""
-    n, m = 9, 7; V, F, U = [], [], []
+    """A thick piece of pine bark, its ridged outside up, and the resin that ran out over it."""
+    n, m = 9, 8; V, F, U = [], [], []
     for side in (0, 1):
         for j in range(m + 1):
             for i in range(n + 1):
-                u, v = i / n * 2 - 1, j / m * 2 - 1; edge = 1 - .22 * perlin.noise((u * 1.7, v * 1.5, 5)) - .16 * perlin.noise((u * 6, v * 6, 2)) - .05 * perlin.noise((u * 17, v * 17, 7)); a, b = (u * math.sqrt(1 - v * v / 2.6), v * math.sqrt(1 - u * u / 2.6)); x, y_ = a * .037 * edge, b * .027 * edge
-                z = 13 * y_ * y_ + .8 * x * x + .0050 * side + (.0022 * perlin.noise((x * 60, y_ * 150, 9)) if not side else .0011 * perlin.noise((x * 45, y_ * 190, 3)) + .0005 * perlin.noise((x * 200, y_ * 300, 3))); V.append((x, y_, z))
+                u, v = i / n * 2 - 1, j / m * 2 - 1; edge = 1 - .16 * perlin.noise((u * 1.3, v * 1.1, 5)); x, y_ = u * math.sqrt(1 - v * v / 3.4) * .037 * edge, v * math.sqrt(1 - u * u / 5) * .025 * edge
+                V.append((x, y_, (.0105 + (.0022 if j % 2 else -.0022) * (1 if 0 < j < m else 0) + .0030 * perlin.noise((x * 45, y_ * 70, 3)) if side else 0) - 6 * y_ * y_))
         base = side * (n + 1) * (m + 1)
         for j in range(m):
             for i in range(n):
                 q = [base + j * (n + 1) + i, base + j * (n + 1) + i + 1, base + (j + 1) * (n + 1) + i + 1, base + (j + 1) * (n + 1) + i]; F.append(q if side else q[::-1]); U += [(.12 + V[c][1] * 4.2, .55 + V[c][0] * 4.2) for c in F[-1]]
     s = (n + 1) * (m + 1); rim = [i for i in range(n + 1)] + [j * (n + 1) + n for j in range(1, m + 1)] + [m * (n + 1) + i for i in range(n - 1, -1, -1)] + [j * (n + 1) for j in range(m - 1, 0, -1)]
-    for a, b in zip(rim, rim[1:] + rim[:1]): F.append((a, b, b + s, a + s)); U += [(.12 + V[c][1] * 4.2 + (.02 if c >= s else 0), .55 + V[c][0] * 4.2) for c in F[-1]]
-    piece = mesh('bark', V, F, U, ['log', 'suede'], [int(m * n <= i < 2 * m * n) for i in range(len(F))])
-    r = np.random.default_rng(4); lumps = []
-    # Tears that ran together and dried: clear ones on top of dull, crusted ones, crumbs beside them.
-    for group, mat, spots in ((0, 'resin_dry', [(-.013, .001, .0075, .0082), (-.004, -.005, .0075, .0088), (.008, .003, .0075, .0085), (.017, -.003, .007, .0060), (-.021, .003, .0075, .0048), (.001, .009, .0095, .0062)]),
-                              (1, 'resin', [(-.009, -.002, .0125, .0062), (.004, -.001, .0135, .0070), (.0125, .001, .0110, .0050), (.0045, -.0085, .0085, .0046), (.0045, -.0125, .0085, .0036)]),
-                              (2, 'resin', [(.0245, .004, .0065, .0030)]), (3, 'resin_dry', [(-.0205, -.0085, .0085, .0034)]), (4, 'resin', [(-.0145, .0105, .0095, .0032)])):
+    for a, b in zip(rim, rim[1:] + rim[:1]): F.append((a, b, b + s, a + s)); U += [(.12 + V[c][1] * 4.2 + (.05 if c >= s else 0), .55 + V[c][0] * 4.2) for c in F[-1]]
+    piece = mesh('bark', V, F, U, ['rind', 'suede'], [int(i < m * n) for i in range(len(F))], sharp=50)
+    lumps = []
+    # One run along the bark that ends in a drop, a tear beside it, and a crust where it came out.
+    for group, mat, spots in ((0, 'resin', [(-.021, .006, .0118, .0036), (-.015, .0045, .0122, .0040), (-.009, .0055, .0122, .0034), (-.003, .003, .0122, .0046), (.004, .0015, .0122, .0058), (.012, -.003, .0118, .0078), (.019, .002, .0115, .0062), (.010, .008, .0112, .0050), (.024, -.006, .0100, .0044), (.003, -.006, .0118, .0036)]),
+                              (1, 'resin', [(-.009, -.0125, .0105, .0040), (-.004, -.0150, .0092, .0032)]), (2, 'resin_dry', [(-.0265, .007, .0105, .0044), (-.022, .0115, .0098, .0034)])):
         balls = bpy.data.metaballs.new(f'resin{group}x'); balls.resolution = .0034; balls.threshold = .35; o = bpy.data.objects.new(f'resin{group}x', balls); scene.collection.objects.link(o)
         for x, y_, z, s_ in spots: e = balls.elements.new(); e.co = (x, y_, z); e.radius = s_ * 1.75
         bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o); lump = bpy.data.objects.new('lump', me); scene.collection.objects.link(lump); me.materials.clear(); me.materials.append(material(mat))
@@ -167,8 +167,8 @@ if 'look' in args:
     folder = args[args.index('look') + 1]; os.makedirs(folder, exist_ok=True); mode = args[args.index('look') + 2] if len(args) > args.index('look') + 2 else ''
     for e in ('d.jpg', 'n.jpg', 'm.png'):
         import shutil; os.makedirs(folder + '/tex', exist_ok=True); shutil.copy(f'{boat}/oar_{e}', folder + '/tex')
-        for name in ('pole', 'cord', 'split', 'log'): shutil.copy(f'{kit.out}/{name}_{e}', folder + '/tex')
-    dress({'pole': ('pole', (.82, .82, .83), 1), 'split': ('split', (.72, .72, .73), 1), 'charcoal': ('pole', (.075, .075, .08), 1), 'suede': ('', (.15, .082, .045), .12), 'resin_dry': ('', (.42, .27, .13), .2), 'iron': ('', (.045, .032, .026), .35), 'resin': ('', (.23, .085, .014), .72), 'bottle': ('', (.012, .017, .008), .9)}, folder + '/tex')
+        for name in ('pole', 'cord', 'split', 'log'): shutil.copy(f'{tex}/{name}_{e}', folder + '/tex')
+    dress({'rind': ('log', (2.1, 1.95, 1.8), 1), 'pole': ('pole', (.82, .82, .83), 1), 'split': ('split', (.72, .72, .73), 1), 'charcoal': ('pole', (.075, .075, .08), 1), 'suede': ('', (.15, .082, .045), .12), 'resin_dry': ('', (.42, .27, .13), .2), 'iron': ('', (.045, .032, .026), .35), 'resin': ('', (.34, .092, .008), .92), 'bottle': ('', (.040, .050, .009), .92)}, folder + '/tex')
     if mode:
         for m in bpy.data.materials if mode in ('grey', 'wire') else ():
             if m.use_nodes and m.name != 'floor': b = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None); [m.node_tree.links.remove(l) for s in ('Base Color', 'Normal', 'Roughness', 'Metallic') for l in list(b.inputs[s].links)]; b.inputs['Base Color'].default_value = (.4, .4, .4, 1); b.inputs['Roughness'].default_value = .8

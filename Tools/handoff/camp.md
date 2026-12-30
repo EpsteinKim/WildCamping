@@ -38,8 +38,21 @@
 - 걸이의 입질: 닻을 내리고 지렁이를 달면 톡톡, 쑥, 채기, 걸림까지 된다. 닻 없이 맨 바늘로는 60초 동안 다가오기만 했다(둘 중 무엇 탓인지는 가르지 않음).
 
 ## 작업대 곁의 재료 상자 (2026-12-30)
-- `Tools/make_stuffbox.py`: stuffbox, stuff_cord, stuff_resin, stuff_coal, stuff_oil, stuff_leather (Assets/Art/Camp). 기준점이 모두 상자 바닥 한가운데라 상자의 자식으로 0에 놓고 켜고 끈다. 앞은 +z. 재질 이름은 `CampBuilder.Dress`에 있고 `CampBuilder.Model(이름, false)`로 부른다. 새 그림은 없다. Unity에서는 아직 보지 않았다. 삼각형: 상자 1000, 노끈 580, 송진 370, 숯 330, 기름병 260, 가죽 450, 모두 2990(처음에는 2만 2천).
+- `Tools/make_stuffbox.py`: stuffbox, stuff_cord, stuff_resin, stuff_coal, stuff_oil, stuff_leather (Assets/Art/Camp/Resources). 기준점이 모두 상자 바닥 한가운데라 상자의 자식으로 0에 놓고 켜고 끈다. 앞은 +z. 게임이 도는 동안 `StuffBox`가 작업대 곁에 놓고(세계를 새로 짓지 않아도 된다), 재질 일곱은 걸상 나무의 사본이다. `Stuff.Changed`가 불릴 때만 켜고 끈다. 색은 빛의 값으로 적고 `.gamma`로 넘긴다: SetColor는 화면 색으로 알아듣는다(송진이 고기처럼 붉었다). 그림자는 가까운 상자만.
 - 앞에 선 사람에게는 앞 널이 바닥 10 cm를 가린다. 그래서 물건은 뒤쪽에 있고 가죽은 서 있다.
+
+## 물고기 탁본 (2026-12-30)
+- 규칙은 `FishPrint`(종류마다 가장 큰 것, 놓아준 것도, 25 cm부터, 더 큰 것이 옛것을 대신), 줄은 `PrintLine`(Camper가 붙이고 첫 탁본 때 세운다, 세계를 새로 짓지 않아도 된다). 작업대가 부를 것: 찍을 것이 있는지 `FishPrint.Next(잡은 것들, 3)`, 만들 때 `PrintLine.Make(3)`.
+- 그림: `Tools/make_fishprint.py`가 물고기 모델과 노멀맵에서 먹이 닿은 곳을 셈한다(비늘 사이, 지느러미 살, 배 쪽은 마른 먹, 못 찍힌 자리, 비워 두었다 그린 눈). `fishprints.png` 한 장에 열두 종, 먹은 알파에. 자리의 폭과 차례는 `PrintLine.Kinds`, `Wider`와 같아야 한다.
+- 모델: `Tools/make_fishline.py`. 줄의 반 길이, 높이, 처짐은 `PrintLine`의 상수와 같아야 한다.
+- 천은 천막 재질의 사본에 런타임 그림 한 장(2560x1453 RGB565). `_Thickness` 0.25는 Wet.hlsl이 저녁 하늘빛을 더 걷게 하는 표시다.
+- 보기: `WalkCheck.FishPrints`. 심사 한 번(그림 Logs/walk/12): 낮 밝기, 글씨, 자리는 합격. 저녁에 빛남, 판화 같은 고른 먹, 뻣뻣한 천은 불합격이라 고쳤고, 고친 먹과 천은 Logs/walk/14에서 낮, 18.9시, 불 켠 밤에 보았다: 빛나지 않는다. 뒷면의 먹이 앞면만큼 짙은 것은 그대로다.
+
+## 불 뒤의 벽과 낮은 선반 (2026-12-30)
+- 모델: `Tools/make_firewood.py -- <fetch.py 폴더> Assets/Art/Camp wall shelf [look <폴더> reflector 또는 shelf]` -> Resources/reflector.fbx, shelf.fbx. 새 그림은 없고, 새 재질은 그을린 껍질 하나(통나무 재질의 사본).
+- 벽: `ReflectorWall`, 작업대에서 만든다(`Gear.Thing.Wall`). 통나무 자리에서 불 건너편 1.25 m에 선다. 가장 가까운 자리는 접는 걸상이라, 그것을 기준으로 잡으면 벽이 호수 쪽에 서서 불을 가린다. 온기는 `FireSim.Warms`의 walled 하나: 45초 걸리던 것이 23초, 끝은 0.5에서 0.65.
+- 선반: `Shelf`, 장비를 세 단계 손보면 천막 쪽에 선다. 아래 칸에 꽂지 않은 받침(`Rests.Carried`), 앉는 통나무를 내놓지 않은 동안 위 칸에 털 방석, 옆에 등불 걸이가 기댄다. 다른 만든 것을 놓으려면 `Shelf.PutUp`의 Add 한 줄과 Update의 조건 한 줄.
+- 보기: `WalkCheck.OwnCamp`(상자, 벽, 선반, 탁본의 낮, 저녁, 밤 열한 장). 마지막으로 본 것은 Logs/walk/14. 그 뒤에 고치고 보지 않은 것: 밤에 새 널빤지처럼 밝던 벽의 껍질을 어둡게, 천막 버팀줄이 선반을 지나던 것을 60 cm쯤 옮김.
 
 ## 새 세계를 지으면 처음으로 게임에 들어가는 것
 - 등불 2700 K(Lantern.Kelvin). 야영지 등불의 빛 둘과 물 위의 빛은 장면에 저장된 값이라 WorldBuilder.Build 뒤에야 바뀐다. 그때까지는 낮춘 칸델라에 옛 색(2000 K)이라 조금 어둡다.

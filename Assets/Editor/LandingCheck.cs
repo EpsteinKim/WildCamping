@@ -1306,8 +1306,6 @@ public static class LandingCheck
             if (foam.particleCount == 0) throw new System.Exception("LANDING nothing thrown");
         }
         void Small() { cam.transform.position = at - flat * 3.3f + Vector3.up * 1.2f; cam.transform.LookAt(at + Vector3.up * 0.12f); } // stood in the water, clear of the hands
-        Small(); Throw(at, 1.5f, 9, Rings.Heft(0.3f, 2)); Fall(0.1f); Shot("small-fish", 24, 24);
-        (cam.transform.localPosition, cam.transform.localRotation) = home;
         // As Angler.Plop: a wooden lure, a little left of the rod, the whole picture as the player sees it.
         var way = Quaternion.Euler(0, -8, 0) * flat;
         void Lure(string name, float off)
@@ -1317,6 +1315,8 @@ public static class LandingCheck
             var seen = cam.WorldToViewportPoint(far); Debug.Log($"LANDING {name} at {seen.x * rt.width:0}, {(1 - seen.y) * rt.height:0}");
         }
         Lure("lure-15m", 15); Lure("lure-25m", 25);
+        Small(); Throw(at, 1.5f, 9, Rings.Heft(0.3f, 2)); Fall(0.1f); Shot("small-fish", 24, 24);
+        (cam.transform.localPosition, cam.transform.localRotation) = home;
         double rain = Noon(w => w.Rain > 0.3f);
         foreach (var (name, hour) in new[] { ("dusk", noon + 7), ("night", noon + 9.5), ("rain", rain) }) { Object.FindAnyObjectByType<Day>().Show(hour); Adapt(); Lure("lure-25m-" + name, 25); }
         (cam.transform.localPosition, cam.transform.localRotation) = home;

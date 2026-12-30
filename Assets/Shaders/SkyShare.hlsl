@@ -19,6 +19,8 @@ float Taken(float part) { return pow(SkyShare(), part); }
 float3 OpenNight(float part) { return Taken(part) * lerp(float3(0.86, 1, 1.09), 1, SkyShare()); }
 // For crowns and trunks. What sunlit gravel throws back into the shade at noon (Day.cs, groundTint and Raise) does not reach into a wood: needles and trunks stood there half a stop too bright.
 float Crowded() { return pow(SkyShare(), 0.9) * lerp(1, 0.6, _LightNet); }
+// What bare paths and loose stones keep of the light in the blue hour: a third less, most a quarter of an hour after sunset, when they glowed beside the grass; by day and by night, when they show the way, nothing is taken.
+float BlueHour() { float x = (SkyShare() - 0.24) / 0.76; return lerp(1, 0.67, saturate(4.4 * x * (1 - x))); }
 // 1 by day, 0 from dusk on.
 float ByDay() { return saturate(SkyShare() * 2.5 - 1.5); }
 // What reaches a spruce's stem. The floor sees the gaps overhead; an upright face sees only other stems and the undersides of crowns, up to where the crown narrows (14 m), and got the whole open sky: under cloud stems stood paler than the floor, like posts of cement (photographs: 0.2 to 0.7 of the floor). Brown from the needles below, a third more on the side towards the sun, clouds or not.

@@ -312,13 +312,19 @@ public partial class Angler : MonoBehaviour
     /// Just before the picture, after the hands have had the rod: the line leaves the drawn tip ring, and the bead sits on it. Set where the sim
     /// had the tip, the line hung from it 4 to 20 cm straight down to a bright point (the bead, on the beam's tip) while the rod was taken up from
     /// its rest (walk/486 s6-rising, TackleCheck.RodLaidStrike).
+    Vector3 ringDrawn; // where the tip ring was when the line was drawn (Show)
     void AtRing(ScriptableRenderContext context, List<Camera> cameras)
     {
         if (!Made || !line || !line.enabled || line.positionCount < 2 || Flying) return;
-        var ring = Made.guides[^1].position;
-        line.SetPosition(0, ring);
-        if (inner && inner.enabled && inner.positionCount > 0) inner.SetPosition(inner.positionCount - 1, ring);
+        // The rod moved by so much since the line was drawn: the line on the rod goes with it whole, the line outside over its first 2 m, less
+        // and less. Only its first point moved, a 20 cm gap became a spike of line down from the tip and back (walk/07 s6-rising).
+        var ring = Made.guides[^1].position; var moved = ring - ringDrawn;
+        if (moved.sqrMagnitude < 1e-8f) return;
+        int n = line.positionCount; var start = line.GetPosition(0);
+        for (int i = 0; i < n; i++) { var p = line.GetPosition(i); line.SetPosition(i, p + moved * Mathf.Clamp01(1 - Vector3.Distance(p, start) / 2)); }
+        if (inner && inner.enabled) for (int i = 0; i < inner.positionCount; i++) inner.SetPosition(i, inner.GetPosition(i) + moved);
         if (bead && bead.gameObject.activeSelf) bead.position = ring;
+        ringDrawn = ring;
     }
 
     void Stow(bool inHand)
@@ -1589,8 +1595,11 @@ public partial class Angler : MonoBehaviour
             line.SetPosition(i, p);
         }
         line.SetPosition(n, Sim.LineBroken || Sim.Lure && Bare ? Sim.Line[^1] : Sim.Lure && Sim.Fish is not (FishState.Hooked or FishState.Landed) ? Sim.FloatPosition : lipAt);
+        ringDrawn = line.GetPosition(0); // the tip the sim had, where the line begins
         Drown(n);
-        if (splashed || Sim.Lure) Afloat(n);
+        // Not on the taut line of a laid rod: its straight chord passes the still level in a few points, and laid on the waves read under them
+        // they made a corner of 12 to 70 degrees that came and went every 0.3 s (TackleCheck.RodLaidBell).
+        if ((splashed || Sim.Lure) && layBlend < 0.5f) Afloat(n);
         // On a drawn fish the float rod's hook and its bait sit where the line ends, in the corner of the mouth, not on the nose where the sim has it.
         var hookAt = onFish ? lipAt : Sim.HookPosition;
         if (rigHook)

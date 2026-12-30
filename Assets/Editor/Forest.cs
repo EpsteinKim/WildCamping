@@ -86,7 +86,8 @@ public static class Forest
                 else if (gap > 1.9f) { float old = 0.78f + 0.32f * R(); (t.prototypeIndex, t.rotation) = (0, open - front + R() - 0.5f); t.heightScale *= old; t.widthScale *= old * (0.88f + 0.3f * R()); } // as high as one another they stood like a fence
                 else { t.prototypeIndex = 1; float thick = R(); t.widthScale *= 0.76f + 0.72f * thick * thick; }
                 // In the open on nearly all sides a spruce keeps its boughs all round, hanging to the grass, and hides its trunk: the young model, grown up. Turned to one side, a lone one stood there with a bare trunk.
-                if (t.prototypeIndex == 0 && gap > 4) (t.prototypeIndex, t.heightScale, t.widthScale) = (2, t.heightScale * 1.6f, t.widthScale * 1.75f);
+                // So does every other one at an edge: seen from the meadow the row was all bare trunks.
+                if (t.prototypeIndex == 0 && (gap > 4 || R() < 0.5f)) (t.prototypeIndex, t.heightScale, t.widthScale) = (2, t.heightScale * 1.6f, t.widthScale * 1.75f);
                 count[t.prototypeIndex]++;
                 t.lightmapColor.a = ways.Count < 2 ? GroundCover.Lone : shaped;
                 trees[i] = t;
@@ -129,6 +130,41 @@ public static class Forest
         System.IO.File.WriteAllLines("Logs/stumps.txt", log);
         Debug.Log($"FOREST {log.Count} stumps and fallen trunks");
         data.SetTreeInstances(trees.ToArray(), true);
+    }
+
+    /// The wood's edge round the camp. Kept off by a circle its firs stood in a row, all grown up. Now it runs in and out by some twenty metres, stands in clumps with gaps,
+    /// and before it come young ones and low broad ones. Trees are only felled, moved or made smaller, never added, and with dice of its own: the rest of the wood stays as it was.
+    static void Fray(List<TreeInstance> trees, TerrainData data, Vector3 camp)
+    {
+        const float reach = 100;
+        var middle = new Vector2(camp.x, camp.z);
+        var dice = new System.Random(5);
+        float R() => (float)dice.NextDouble();
+        int all = 0, felled = 0, young = 0;
+        for (int i = trees.Count - 1; i >= 0; i--)
+        {
+            var t = trees[i];
+            var p = (new Vector2(t.position.x, t.position.z) - Vector2.one / 2) * Landscape.Size - middle;
+            float away = p.magnitude;
+            if (t.prototypeIndex > 2 || away > reach) continue;
+            all++;
+            float edge = 46 + 26 * Mathf.Clamp01(Mathf.PerlinNoise(p.x / 15 + 200, p.y / 15 + 200) * 1.8f - 0.4f);
+            bool gap = Mathf.PerlinNoise(p.x / 8 + 300, p.y / 8 + 300) < 0.34f;
+            if (away > edge && !gap) p += new Vector2(R() - 0.5f, R() - 0.5f) * 5;
+            else if (R() < 0.45f) { trees.RemoveAt(i); felled++; continue; }
+            else
+            {
+                if (p.y > -10) p *= Mathf.Lerp(Mathf.Min(1, 36 / away), 1, R()); // out into the meadow, but not before the brook
+                float tall = (1 + 4.5f * R() * R()) / 9.5f; // the model stands 9.5 m high
+                (t.prototypeIndex, t.heightScale, t.widthScale) = (2, tall, tall * (1.1f + 0.9f * R()));
+                young++;
+            }
+            var at = (p + middle) / Landscape.Size + Vector2.one / 2;
+            if (data.GetInterpolatedHeight(at.x, at.y) + Landscape.Bottom < 2.6f) at = new Vector2(t.position.x, t.position.z);
+            t.position = new Vector3(at.x, 0, at.y);
+            trees[i] = t;
+        }
+        Debug.Log($"FOREST FRAYED: of {all} firs within {reach} m of the camp {felled} felled, {young} young");
     }
 
     public static void Plant(Terrain ground, Vector3 camp)
@@ -177,6 +213,7 @@ public static class Forest
                     heightScale = high, widthScale = wide, color = Color.white, lightmapColor = Color.white,
                 });
             }
+        Fray(trees, data, camp);
         data.SetTreeInstances(trees.ToArray(), true);
         ground.drawTreesAndFoliage = false;
         var forest = new GameObject("Forest").AddComponent<Trees>();

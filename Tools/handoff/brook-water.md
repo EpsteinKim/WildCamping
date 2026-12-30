@@ -162,3 +162,10 @@ StreamWater.hlsl multiplied the metres from the spring (up to 467) by a share th
 - 16 to 6 m left (run n161): the wall's top lay level with the grass there, flat pale faces with a paper edge. It goes down by 0.45 m at most, without a jump, and WetWall.hlsl lets turf creep over it up to some 0.6 m over the ground (`turf`; only 8 m and more over the pool, not on the ledge). Five clumps of ferns on the seam.
 - The dark blades there (runs n160, n161) were the skin, not the wall: it lay 0.3 m under the hill and the wall's lowered top 0.45. It now lies a metre under. NOT SEEN IN THE GAME: reckoned from the saved meshes with Logs/fall/blade.py, which drew the blades just as the game did and then none.
 - Still odd: the rock's rim is hard where the hill lies higher than the rock (the turf in the shader reaches only what stands out of the ground), a dark striped flank at the left where the ground breaks off, two pale strips in the grass seen from beside the water.
+
+## 24. Pale sand under the fish of the noon (2026-12-30)
+- `StreamBuilder.Sand`: a tongue of sand and fine gravel, some 2.5 by 4.5 m with a ragged edge, on the bed of the bend pool, 79 m below the fall. It goes into the bed's vertex colours: red up to 1 (stones end at 0.62) and alpha up to 1. `WetBed.hlsl` reads both together as sand; the grain is the bed's own picture at a quarter of its size.
+- `StreamBuilder.Lie` is Noon.Lie written down (1013.94, -49.29), since BrookMarks finds it only in play. If the bend, its stones or the stands change, log Noon.Lie in WalkCheck.Midday and write it anew, or the sand lies beside the fish. Found again at the same place on the rebuilt bed.
+- Seen from the stand the shadow lies nearer than the body (sun in the south, stand in the north) and the body stands against the bed farther out. Sand under the lie alone held only the shadow; the middle is therefore 0.45 m south of the lie.
+- The water's colour was left: over sand it is yellow green, within what the few photographs show (golden brown over sand, green over pale stone).
+- Pictures: Logs/fall/report-1230l.jpg, -strip (upper six before, lower six after), -near, -18h.

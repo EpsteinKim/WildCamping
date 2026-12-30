@@ -459,7 +459,7 @@ To know:
 - Outside play mode a particle system that has come to its end takes no particles from Emit: `Wake()` in `LandingCheck.Foam`. That is probably why the drops before the eye were never in the pictures of `LandingCheck.Drops`, which still lacks it.
 
 ## The torn end of the dried fish in the hand (2026-12-30)
-- `TornFish.Tear` (Nibbling calls it at each bite) cuts the skin at the bite and fills it: a dark line under the edge, a plug of flesh reaching 7 mm back into the skin, 128 needles in 32 tufts. 600 triangles, one renderer, in the hand only. Material `camp_dryflesh`: the cooked white steak's picture tinted, the dried trout's normal map; no new picture.
-- The flesh is a child "flesh" of `dried_fish.prefab` (RackBuilder.Dried): a world built before this has none, and Nibbling.Take fails there. Build the world anew.
-- A fin the cut goes through is dropped whole: cut bits of it hung in the air. The plug narrows backwards: at 0.94 of the outline it came through the skin towards the tail.
-- Seen so far only as the same sums in numpy, drawn with Cycles. LandingCheck.Bites (day after 1, 2 and 3 bites, night beside the lantern) is written but has not yet given a picture: both runs ended in faults of the check itself, mended since.
+- `TornFish.Tear` (Nibbling calls it at each bite) cuts the skin through its triangles along a wavy line and fills it: a dark line under the edge, a plug of flesh reaching 7 mm back into the skin, 96 flat shreds, bent once, blunt, one to seven together. 600 triangles, one renderer, in the hand only. Material `camp_dryflesh` (both sides): the cooked white steak's picture tinted, the dried trout's normal map; no new picture.
+- The flesh is a child "flesh" of `dried_fish.prefab` (RackBuilder.Dried). A world built before this has none: there the skin is drawn in to a ragged end as before (Nibbling.Tear).
+- A fin the cut goes through is dropped whole: cut bits of it hung in the air. The plug narrows backwards: at 0.94 of the outline it came through the skin towards the tail. Needles looked like thorns, shreds 1 mm wide like wood shavings; 0.4 to 0.9 mm is right.
+- Seen in LandingCheck.Bites, day after 1, 2 and 3 bites and night beside the lantern (Logs/landing/15). The hand there keeps the rod's grip, not the pinch: that is the check, not the game's hand.

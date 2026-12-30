@@ -1284,10 +1284,9 @@ public static class LandingCheck
     {
         cam.targetTexture = rt;
         for (int i = 0; i < 3; i++) { BodyCheck.Render(cam, 8); typeof(Bounce).GetField("fresh", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, true); player.GetComponent<Bounce>().Refresh(); hands.Draw(0.001f); }
-        Debug.Log($"LANDING keeps {Of<float>(Of<Fish>(angler, "fish"), "bears"):0.000} of the light");
+        if (Of<Fish>(angler, "fish") is { } caught) Debug.Log($"LANDING keeps {Of<float>(caught, "bears"):0.000} of the light");
     }
 
-    /// The water a fish sheds, four pictures: drops before the eye at noon, spray 3.5 m off, and drops by the fire at 21:30, 0.1 s apart.
     /// The dried fish in the hand after one, two and three bites: by day, and by night beside the lantern.
     public static void Bites()
     {
@@ -1297,7 +1296,7 @@ public static class LandingCheck
         var meal = player.TryGetComponent<Nibbling>(out var there) ? there : player.AddComponent<Nibbling>(); meal.Begin(camper);
         angler.Rod.gameObject.SetActive(false);
         void Play(float seconds) { for (float t = 0; t < seconds; t += 1 / 60f) { camper.Held[0] = camper.Held[1] = null; meal.Tick(1 / 60f, default); hands.Draw(1 / 60f); } }
-        meal.Take();
+        meal.Take(); Play(1); Adapt();
         var cuts = Of<float[]>(meal, "Cuts");
         void Close(string name, int bites, bool eye)
         {
@@ -1315,9 +1314,11 @@ public static class LandingCheck
         var lantern = player.GetComponent<Lantern>();
         typeof(Lantern).GetMethod("Drop", Own).Invoke(lantern, new object[] { new Pose(at, Quaternion.identity) }); typeof(Lantern).GetMethod("Light", Own).Invoke(lantern, new object[] { true });
         Play(0.5f); Adapt(); Close("night-1", 1, true);
+        Set(meal, "raw", null); typeof(Nibbling).GetMethod("Tear", Own).Invoke(meal, null);
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
+    /// The water a fish sheds, four pictures: drops before the eye at noon, spray 3.5 m off, and drops by the fire at 21:30, 0.1 s apart.
     /// White water as a fish of 0.3 kg falls back, and a lure that falls in 15 and 25 m off: at noon, dusk, 21:30 and in the rain.
     public static void Foam()
     {

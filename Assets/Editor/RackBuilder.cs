@@ -110,6 +110,7 @@ public static class RackBuilder
         flesh.transform.SetParent(go.transform, false);
         var raw = CampBuilder.Skin("dryflesh", "steak_white_cooked", new Color(0.84f, 0.71f, 0.55f), 0.2f);
         raw.SetTexture("_NormalMap", Pictures(of)[2]);
+        raw.SetFloat("_DoubleSidedEnable", 1); raw.SetFloat("_DoubleSidedNormalMode", 1); // the shreds are flat
         UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(raw);
         flesh.GetComponent<MeshRenderer>().sharedMaterial = raw;
         flesh.SetActive(false);

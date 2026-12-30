@@ -69,6 +69,8 @@ public partial class Angler
     public bool Far => laid && Flat(transform.position - layButt).magnitude > 5;
     /// On its rest and within reach, and a fish has the bait: the left button is the strike, whatever the hands hold (Flask).
     public bool Rung => laid && !Far && Sim.Fish == FishState.Taking;
+    /// It lies in a rest of one's own with the bell on its side twig.
+    public bool Belled => laid && own && Gear.Level(Gear.Thing.Bell) > 0;
     /// Set by what the hands held as it is put away for that: the strike follows as soon as they are free.
     public bool Answers { get; set; }
     /// How far it is on its way down to the rest, 0 to 1.
@@ -85,7 +87,7 @@ public partial class Angler
         if (!pouch) pouch = GetComponent<Pouch>();
         if (!rests) rests = GetComponent<Rests>();
         if (!splashed) offered = 0;
-        if (rests) rests.Free = false;
+        if (rests) (rests.Free, rests.Rings) = (false, 0);
         if (splashed && Way == Tackle.Float && Rower.Under && !Rower.Under.Cradle && rests && rests.Carried > 0) Hint.Once("rest aboard", "배에는 받침을 꽂을 데가 없습니다. 뭍에 내려 던지거나, 모닥불 곁에서 뱃전 걸이를 만드세요");
         if (!laid && layBlend == 0 && own) rests.Used = own = null;
         if (!laid && CanLay)
@@ -107,6 +109,8 @@ public partial class Angler
             int rings = Sim.Fish == FishState.Taking ? 2 : Sim.Fish == FishState.Nibbling ? 1 : 0;
             if (rings > rang && (Far || Elsewhere || from > 1.5f)) Hint.Say(Crafts.Bells(Quarters[Mathf.RoundToInt(Vector3.SignedAngle(Flat(transform.forward), Flat(layButt - transform.position), Vector3.up) / 90) & 3], TryGetComponent<Camper>(out var camper) ? camper.Down : null, Sim.Fish == FishState.Taking, !Far));
             rang = rings == 0 ? 0 : Mathf.Max(rang, rings);
+            if (rests) rests.Rings = Belled ? rings : 0;
+            if (rings > 0 && Belled && Far) Gear.Used(Gear.Thing.Bell);
             // Taken up by the strike (left button), F or winding in, on a pad the same; coming back near it sprang it into the hand by itself, so not that.
             if (pressed || Reel || cradled != (bool)Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
             if (cradled != (bool)Rower.Under) { layBlend = 0; lastTip = tip = PoseRod(swing); NewRig(); } // taken along into the boat, its line wound in: with the hands on the oars it would stand still, a fish at the bait with it

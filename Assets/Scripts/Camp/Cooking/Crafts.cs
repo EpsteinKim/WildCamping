@@ -39,6 +39,7 @@ public static class Crafts
         (Gear.Thing.Grip, _ => true, "손잡이에 끈을 감으면 낚싯대를 빨리 다룹니다"),
         (Gear.Thing.Loops, _ => true, "주머니에 고리를 달면 미끼를 빨리 꿥니다"),
         (Gear.Thing.Rack, s => s.told("drying"), "가로대를 묶으면 생선을 여섯 마리 말립니다"),
+        (Gear.Thing.Bell, s => s.told("laid float"), "받침에 방울을 달면 더 멀리서도 들립니다"),
         (Gear.Thing.Hull, _ => true, "배 바닥에 송진을 먹이면 배가 훨씬 빨리 나갑니다"),
         (Gear.Thing.Cradle, _ => true, "뱃전에 걸이를 묶으면 배에서도 낚싯대를 걸쳐 둡니다"),
         (Gear.Thing.Bowlamp, _ => true, "뱃머리에 장대를 세우면 등불을 높이 걸 수 있습니다"),
@@ -79,19 +80,22 @@ public static class Crafts
             if (Gear.Next(thing) is { } step && Gear.Level(thing) == 0 && !s.told(Ready(thing)))
                 foreach (var food in step.needs) // the first that leads to this one and not to another it is good for
                     if (Gear.With(food, s.have, s.all) is { } made && made.thing == thing)
-                        return (Ready(thing), words + $". 모닥불 곁에서 Tab으로 {Called(food)} 골라 F를 누르세요");
+                        return (Ready(thing), words + ". " + How(food));
         // The next step of what is made already, once its stuff is there too. The second and third rest say nothing new.
         if (!quiet) foreach (var (thing, _, _) in things)
             if (thing != Gear.Thing.Rest && Gear.Level(thing) > 0 && Gear.Next(thing) is { } more && !s.told(Ready(thing) + Gear.Level(thing)))
                 foreach (var food in more.needs)
                     if (Gear.With(food, s.have, s.all) is { } made && made.thing == thing)
-                        return (Ready(thing) + Gear.Level(thing), more.does + $"도 할 수 있습니다. 모닥불 곁에서 Tab으로 {Called(food)} 골라 F를 누르세요");
+                        return (Ready(thing) + Gear.Level(thing), more.does + "도 할 수 있습니다. " + How(food));
         // All that was told once and never made: once a day from the second on.
         if (!quiet && s.day > 0 && Gear.Can(s.have, s.all) is { Count: > 0 } can)
             return (Today(s.day), $"모닥불 곁에서 지금 {Gear.Name(can[0].thing)} 손보기를 할 수 있습니다. 작업대를 보고 E를 누르세요");
         foreach (var (thing, when, words) in things)
             if (Gear.Next(thing) is { } step && Gear.Level(thing) == 0 && step.Learnt(s.all) && !s.told(Key(thing)) && !s.told(Ready(thing)) && when(s))
                 return (Key(thing), words + ". 필요한 것은 N을 눌러 수첩에서 보세요");
+        // What the rest is bound with is made at the bench too.
+        if (!s.told("cord") && s.all.Count > 1 && s.have(Food.Hair) > 1 && s.have(Food.Cord) == 0 && Stuff.Times(Food.Cord) == 0)
+            return ("cord", "사슴 털로 노끈을 꼬면 쓸 데가 많습니다. 불가의 작업대를 보고 E를 누르세요");
         if (!s.told("soup") && s.have(Food.Mushroom) + s.have(Food.Garlic) > 0)
             return ("soup", "버섯과 산마늘은 국거리입니다. 냄비에 물을 떠 불에 걸고, Tab으로 골라 E로 넣으세요");
         if (s.shore && s.floats && !s.told("chum") && !s.told("chum how") && s.have(Food.Worm) + s.have(Food.Caddis) + s.have(Food.Hopper) + s.have(Food.Scrap) >= 3)
@@ -99,6 +103,7 @@ public static class Crafts
         return default;
     }
 
+    static string How(Food food) => Stuff.Is(food) ? "불가의 작업대를 보고 E를 누르세요" : $"모닥불 곁에서 Tab으로 {Called(food)} 골라 F를 누르세요";
     static string Called(Food food) => food switch { Food.Scrap => "생선 조각을", Food.Feather => "새 깃털을", Food.Hair => "사슴 털을", _ => "마른 잔가지를" };
 
     /// Why something cannot be taken up yet, and which key helps.

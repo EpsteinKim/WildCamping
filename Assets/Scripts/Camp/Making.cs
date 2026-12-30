@@ -1,11 +1,12 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 /// Some ten seconds of work by the camp fire on a piece of gear (Gear; Pouch begins it): held up in the left hand and rubbed with what is in the right, a stroke at a time.
 /// The hands are those of tying a fly. Tab puts it down and the stuff back in the pouch.
 public class Making : Chore
 {
-    const float Stroke = 1.1f, Long = 9 * Stroke, Seen = 2; // then it is held up a moment as it is now
+    const float Stroke = 1.1f, Seen = 2; // then it is held up a moment as it is now
     static readonly Quaternion Upright = Quaternion.LookRotation(HandHold.Ahead(-1), Vector3.up), Inside = Quaternion.Inverse(Upright);
 
     Angler angler;
@@ -14,6 +15,8 @@ public class Making : Chore
     Grip grip;
     HandHold onThing, onStuff;
     Gear.Step step;
+    int many = 9; // strokes: fewer for what the hands have made before
+    float Long => many * Stroke;
     float t = -1, wide, high; // the thing's half sizes
     bool hung, done;
     int strokes;
@@ -54,16 +57,19 @@ public class Making : Chore
         thing.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
         var look = new GameObject("Look").transform;
         look.SetParent(thing, false);
-        hung = what.thing == Gear.Thing.Lantern;
-        bool twig = what.thing is Gear.Thing.Rest or Gear.Thing.Crook or Gear.Thing.Cradle or Gear.Thing.Bowlamp or Gear.Thing.Trap;
+        many = what.gives is { } made ? Mathf.Max(4, 8 - 2 * Stuff.Times(made)) : Gear.Level(what.thing) > 0 ? 6 : 9;
+        bool vessel = what.gives == Food.Oil, burnt = what.gives == Food.Coal;
+        hung = what.gives == null && what.thing == Gear.Thing.Lantern;
+        bool twig = what.thing is Gear.Thing.Rest or Gear.Thing.Crook or Gear.Thing.Cradle or Gear.Thing.Bowlamp or Gear.Thing.Bell or Gear.Thing.Trap;
         if (twig) Twig(look);
         if (hung) lantern.Aside(true);
-        var size = twig ? new Bounds(new Vector3(0, -Held, 0), new Vector3(0.022f, 0.022f, 0.022f)) : Copy(what.thing switch
+        var size = twig ? new Bounds(new Vector3(0, -Held, 0), new Vector3(0.022f, 0.022f, 0.022f)) : burnt ? Coal(look) : what.gives == Food.Cord ? Cord(look) : Copy(vessel ? GetComponent<Flask>().cup : what.thing switch
         {
             Gear.Thing.Lantern => lantern.lantern, Gear.Thing.Float => angler.FloatLook, Gear.Thing.Oar => pouch.strap, Gear.Thing.Cloth or Gear.Thing.Seat or Gear.Thing.Loops or Gear.Thing.Hull => pouch.folded, Gear.Thing.Rack => pouch.strap, _ => angler.SpoolLook,
         }, look);
+        if (what.gives != null) copies.Clear(); // it does not become another look of itself
         // The spool is turned to show its front and the line wound on it; the float is seen as it will be.
-        bool spool = what.thing is Gear.Thing.Line or Gear.Thing.Reel or Gear.Thing.Grip;
+        bool spool = what.gives == null && what.thing is Gear.Thing.Line or Gear.Thing.Reel or Gear.Thing.Grip;
         var turn = Quaternion.Euler(0, spool ? 125 : 0, 0);
         if (spool)
         {
@@ -79,13 +85,14 @@ public class Making : Chore
         grip = new Grip(thing, eye, 0.7f);
         onThing = HandHold.Pinch(thing, Vector3.zero, Vector3.forward, Inside * HandHold.ThumbSide(-1));
         fingers = new GameObject("Stuff in the fingers").transform;
-        if (hung) Rag();
+        var rubs = step.needs.Where(f => !Stuff.Is(f)).DefaultIfEmpty(Food.Scrap).Last(); // oil and coal have no shape of their own
+        if (hung || burnt) Rag();
         else if (twig) { strip.SetParent(fingers, false); strip.localRotation = Inside * Quaternion.Euler(0, 125, 0); } // its flat side to the eye, its far end to the stem
         else
         {
-            var stuff = Instantiate(pouch.shapes[(int)step.needs[^1]], fingers).transform;
+            var stuff = Instantiate(pouch.shapes[(int)rubs], fingers).transform;
             // Its flat side to the eye: edge-on a feather was a needle. A feather is held at its lower third, 9 mm off its middle: it sews with the point of its quill and greases with its tip.
-            bool plume = step.needs[^1] == Food.Feather, sews = plume && what.thing == Gear.Thing.Cloth;
+            bool plume = rubs == Food.Feather, sews = plume && what.thing == Gear.Thing.Cloth;
             stuff.SetLocalPositionAndRotation(Inside * new Vector3(sews ? 0.009f : plume ? -0.009f : -0.018f, 0, 0), Inside * Quaternion.LookRotation(sews ? Vector3.right : Vector3.left, new Vector3(0, 0.4f, -1)));
             stuff.localScale *= 0.8f;
         }
@@ -124,7 +131,32 @@ public class Making : Chore
         if (!ashen) { ashen = new Material(pouch.cloth.GetComponentInChildren<Renderer>(true).sharedMaterial); ashen.SetColor("_BaseColor", new Color(0.33f, 0.31f, 0.3f)); }
         look.gameObject.AddComponent<MeshRenderer>().sharedMaterial = ashen;
     }
-    Material ashen;
+    Material ashen, black, twine;
+
+    /// A hank of cord, its turns not quite one on the other.
+    Bounds Cord(Transform look)
+    {
+        var at = new Vector3[161];
+        for (int i = 0; i < at.Length; i++)
+        {
+            float a = i * Mathf.PI / 13, k = i / 160f, r = 0.027f + 0.0035f * Mathf.Sin(a * 0.37f + 1);
+            at[i] = new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r * 1.15f, 0.006f * Mathf.Sin(a * 0.61f));
+            if (k > 0.96f) at[i] += new Vector3(0, -0.4f, 0) * (k - 0.96f); // the loose end
+        }
+        if (!twine) twine = angler.Stained(new Color(0.52f, 0.42f, 0.3f), 0.08f);
+        Angler.Small("Cord", Tube.Along(at, k => 0.0017f + 0.0003f * Mathf.Sin(k * 900), 6), twine, look);
+        return new Bounds(Vector3.zero, new Vector3(0.061f, 0.07f, 0.016f));
+    }
+
+    /// A piece of burnt branch, cracked across.
+    Bounds Coal(Transform look)
+    {
+        var at = new Vector3[25];
+        for (int i = 0; i < at.Length; i++) { float k = i / 24f; at[i] = new Vector3(Mathf.Lerp(-0.036f, 0.036f, k), 0.0025f * Mathf.Sin(k * 5), 0.002f * Mathf.Sin(k * 9)); }
+        if (!black) black = angler.Stained(new Color(0.03f, 0.029f, 0.028f), 0.12f);
+        Angler.Small("Charcoal", Tube.Along(at, k => (0.0125f - 0.003f * k) * (Mathf.RoundToInt(k * 24) % 6 == 3 ? 0.93f : 1) * (k is < 0.02f or > 0.98f ? 0.85f : 1), 5), black, look);
+        return new Bounds(Vector3.zero, new Vector3(0.072f, 0.026f, 0.026f));
+    }
 
     // --- the rod rest: a forked twig peeled from its tips down
     const float Tips = 0.09f, Low = -0.15f, Held = 0.26f, Tall = 0.056f; // m from its crotch: where the peeling begins and ends, and how far below it the left hand has it; m from the fingers to where the strip still hangs on
@@ -209,7 +241,7 @@ public class Making : Chore
         if (press.pouch) { End(); return; }
         // Turned a little after each stroke, so that it is rubbed all round.
         grip.Hold(dt, hung ? new Vector3(-0.06f, 0.15f, 0.48f) : strip ? new Vector3(-0.05f, -0.19f, 0.48f) : new Vector3(-0.05f, -0.035f, 0.36f), hung ? grip.Plumb() * Upright : Upright);
-        if (t >= Long && !done) { done = true; string gain = Gear.Gain(step.thing); Gear.Made(step.thing); if (Save.Open) Diary.Saw("made " + step.thing, Save.Clock()); foreach (var (from, to) in copies) (to.GetComponent<MeshFilter>().sharedMesh, to.sharedMaterials) = (from.GetComponent<MeshFilter>().sharedMesh, from.sharedMaterials); Hint.Say($"{step.done}. {gain}"); Ended?.Invoke(); if (bark) bark.SetActive(false); }
+        if (t >= Long && !done) { done = true; if (step.gives is { } gives) { Stuff.Made(gives, step.many); Hint.Say(step.done); Ended?.Invoke(); } else { string gain = Gear.Gain(step.thing); Gear.Made(step.thing); if (Save.Open) Diary.Saw("made " + step.thing, Save.Clock()); foreach (var (from, to) in copies) (to.GetComponent<MeshFilter>().sharedMesh, to.sharedMaterials) = (from.GetComponent<MeshFilter>().sharedMesh, from.sharedMaterials); Hint.Say($"{step.done}. {gain}"); Ended?.Invoke(); } if (bark) bark.SetActive(false); }
         int n = (int)(Mathf.Min(t, Long - 0.01f) / Stroke);
         if (!done && n != strokes) { strokes = n; Stroked?.Invoke(hung); }
         float f = Mathf.Min(t, Long - 0.01f) / Stroke - n, down = Ease(0.1f, 0.6f, f), off = Mathf.Sin(Mathf.PI * Ease(0.6f, 1, f)); // down along it, then back up clear of it
@@ -222,7 +254,7 @@ public class Making : Chore
         if (strip)
         {
             // Drawn down and a little away, a strip at a time, each beginning where the last one tore off.
-            float at = Mathf.Lerp(Tips, Low, (n + down) / 9), much = f < 0.6f ? Mathf.Lerp(0.35f, 1, down) : 1;
+            float at = Mathf.Lerp(Tips, Low, (n + down) / many), much = f < 0.6f ? Mathf.Lerp(0.35f, 1, down) : 1;
             if (!done) Peel(at);
             strip.localScale = new Vector3(1, much, 1);
             fingers.SetPositionAndRotation(middle + view * new Vector3(0.016f + 0.03f * off, at + Held - Tall * much - 0.02f * off, -0.012f - 0.02f * off), thing.rotation);

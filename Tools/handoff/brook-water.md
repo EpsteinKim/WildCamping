@@ -154,3 +154,11 @@ StreamWater.hlsl multiplied the metres from the spring (up to 467) by a share th
 - WadeCheck, brook laid anew: only `high` at 40.5 and 41.0 m (-4) differ, the two lines that came and went before (sections 20, 21).
 - Second look (run n158): tone 0.3 instead of 0.42 to 0.64, so that it is no longer paler than the scanned wall by far, and dark streaks (blue up to 0.2: `stain` in Boulder.hlsl), hardly seen from the bend. The third stone leans in and lies lower, the fourth stands further out over it: from the side of the fall the outline comes down from the wall in steps, no menhir, and the dark hole is shut.
 - Still odd: the lowest stone is still the palest at noon, the stones are smoother than the scanned wall, from the side one sees that they are laid one on another.
+
+## 23. The black plates over the fall's rock (2026-12-30)
+- They were the back rim of `scanned rock` (fall_wall.fbx): `make_fall_wall.py` ran it back over the brow, for the hill rock.npy was taken from. Over the small hill it stood up to 4 m clear, a lid seen from below and behind. Logs/fall/plates.py draws both sides of the two meshes in different colours and shows such things at once.
+- `Under` in StreamBuilder.Scans: behind the brow the skin goes 0.3 m under the hill, before it a fifth of what stood out is left; not within 4 to 6 m of the water. Same triangles. Its collider is the same mesh and went down with it.
+- With the lid gone the wall's own edge blocks were a row of teeth: `blunt` in Profile leaves 0.3 of their height, what hangs below unchanged. The rule of section 22 for what stands less than 0.6 m out also holds right of 6 m now.
+- Tried and taken back: the same rule between 16 and 6 m left. It put black blades a metre high where the grass begins (run n160).
+- NOT SEEN: the left brow as it is now, blunt blocks without that rule. Its parts were seen apart (n159, n160).
+- Still odd from the top of the fall, left: flat pale rock with a paper edge in the grass, 16 to 6 m left. It is the wall's top lying level with the ground; the next step would be a smooth way under instead of the jump at 0.6 m.

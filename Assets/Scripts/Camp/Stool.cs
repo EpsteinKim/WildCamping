@@ -7,14 +7,16 @@ using UnityEngine;
 public class Stool : Chore
 {
     public const float Tall = 0.34f, Wide = 0.105f; // as the round on the block (Chopper)
-    const float Lifts = 1.1f, Lowers = 0.75f, Long = 1.6f, High = 1.02f, Lean = 24; // s; times the size of a rod rest; the stick's crotch over the ground; degrees
+    const float Grabs = 0.7f, Tips = 1.15f, Lifts = 0.9f, Lowers = 1.1f, Rises = 0.85f, Long = 1.6f, High = 1.02f, Lean = 24; // s; times the size of a rod rest; the stick's crotch over the ground; degrees
 
     [Serializable] struct State { public bool there; public Vector3 at; public float yaw; }
 
     enum Act { None, Lift, Carry, Lower }
     Act act;
-    float t, yaw;
-    Transform seat, pad, crook, view;
+    float t, yaw, gaze, bent;
+    Vector3 low; // from the standing eye to the stooping one
+    Walker walker;
+    Transform seat, log, pad, crook, view;
     CampSpot spot;
     HandHold[] onLog;
     Grip grip;
@@ -51,6 +53,7 @@ public class Stool : Chore
     {
         base.Begin(owner);
         (chopper, rests, angler, lantern, pouch) = (GetComponent<Chopper>(), GetComponent<Rests>(), GetComponent<Angler>(), GetComponent<Lantern>(), GetComponent<Pouch>());
+        walker = GetComponent<Walker>();
         Gear.Changed += Dress;
     }
     void OnDestroy() => Gear.Changed -= Dress;
@@ -70,6 +73,7 @@ public class Stool : Chore
 
     void Clear()
     {
+        if (act is Act.Lift or Act.Lower) Rise();
         if (seat) { Pot.Discard(seat.gameObject); Pot.Discard(crook.gameObject); Pot.Discard(view.gameObject); }
         (seat, act) = (null, Act.None);
     }
@@ -77,35 +81,50 @@ public class Stool : Chore
     void Build()
     {
         seat = new GameObject("Seat of one's own").transform;
-        var log = Instantiate(chopper.round, seat).transform;
+        log = Instantiate(chopper.round, seat).transform;
         log.SetLocalPositionAndRotation(Vector3.up * Tall / 2, Quaternion.Euler(90, 0, 0));
         solid = log.GetComponentsInChildren<Collider>();
         view = new GameObject("View from the seat").transform;
         spot = seat.gameObject.AddComponent<CampSpot>();
         (spot.kind, spot.facing) = (CampSpot.Kind.Seat, view);
-        // The pouch's cloth filled and folded flat: as wide as the wood and a little over its edge.
         pad = new GameObject("Hair pad").transform;
         pad.SetParent(seat, false);
-        var cloth = Instantiate(pouch.folded, pad);
-        cloth.gameObject.SetActive(true);
-        cloth.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-        var box = new Bounds();
-        bool any = false;
-        foreach (var f in cloth.GetComponentsInChildren<MeshFilter>())
-            foreach (var corner in new[] { f.sharedMesh.bounds.min, f.sharedMesh.bounds.max })
-            {
-                var p = pad.InverseTransformPoint(f.transform.TransformPoint(corner));
-                if (any) box.Encapsulate(p); else (box, any) = (new Bounds(p, Vector3.zero), true);
-            }
-        var size = Vector3.one * (2.1f * Wide / Mathf.Max(0.01f, box.size.x, box.size.z)); // drawn higher, its folds were waves
-        pad.localScale = size;
-        pad.localPosition = Vector3.up * (Tall - 0.004f) - Vector3.Scale(size, box.center - Vector3.up * box.extents.y);
+        pad.localPosition = Vector3.up * Tall;
+        pad.gameObject.AddComponent<MeshFilter>().sharedMesh = Stuffed();
+        pad.gameObject.AddComponent<MeshRenderer>().sharedMaterial = pouch.cloth.GetComponentInChildren<Renderer>(true).sharedMaterial;
         crook = Instantiate(rests.fork).transform;
         crook.name = "Forked stick for the lantern";
         crook.localScale = Vector3.Scale(crook.localScale, new Vector3(1.1f, Long, 1.1f)); // longer, not as thick as a post
         HandHold Side(Vector3 out_) => new(seat, out_ * (Wide - 0.06f) + Vector3.up * (Tall / 2 + 0.08f), Vector3.up, out_, 0.06f) { Closed = 0.66f };
         onLog = new[] { Side(Vector3.left), Side(Vector3.right) };
         Dress();
+    }
+
+    Mesh stuffed;
+    /// A square of the pouch's linen sewn round the hair, a hand and a half wide: full in the middle, thin along the seam, its corners hanging over the round wood.
+    Mesh Stuffed()
+    {
+        if (stuffed) return stuffed;
+        const int n = 17;
+        const float half = 0.115f;
+        var (at, uv, sides) = (new Vector3[2 * n * n], new Vector2[2 * n * n], new System.Collections.Generic.List<int>());
+        for (int i = 0; i < n * n; i++)
+        {
+            Vector2 p = new Vector2(i % n, i / n) * 2 / (n - 1) - Vector2.one, q = p * p;
+            float full = Mathf.Sqrt((1 - q.x * q.x) * (1 - q.y * q.y)), x = p.x * half * (0.94f + 0.06f * q.y), z = p.y * half * (0.94f + 0.06f * q.x);
+            float hangs = 0.55f * Mathf.Max(0, new Vector2(x, z).magnitude - Wide + 0.01f), drawn = 0.002f * full * (1 - full) * (Mathf.Sin(19 * p.x + 2) + Mathf.Sin(23 * p.y));
+            at[i] = new Vector3(x, 0.006f + 0.026f * full + drawn - hangs, z);
+            at[i + n * n] = new Vector3(x, 0.006f - 0.007f * full - hangs, z);
+            uv[i] = uv[i + n * n] = p * 0.28f;
+            if (i % n == n - 1 || i / n == n - 1) continue;
+            foreach (int k in new[] { 0, n, 1, 1, n, n + 1 }) sides.Add(i + k);
+            foreach (int k in new[] { 0, 1, n, 1, n + 1, n }) sides.Add(i + k + n * n);
+        }
+        stuffed = new Mesh { name = "Hair pad", vertices = at, uv = uv };
+        stuffed.SetTriangles(sides, 0);
+        stuffed.RecalculateNormals();
+        stuffed.RecalculateTangents();
+        return stuffed;
     }
 
     void Dress()
@@ -147,25 +166,62 @@ public class Stool : Chore
         yaw = transform.eulerAngles.y;
         (from, to) = (new(seat.position, seat.rotation), new(at + Vector3.down * 0.012f, Quaternion.Euler(0, yaw, 0)));
         (act, t) = (Act.Lower, 0);
+        Stoop(at);
     }
 
     void Take()
     {
+        var facing = Quaternion.Euler(0, transform.eulerAngles.y, 0);
         if (seat)
         {
             if (lantern) lantern.Unhook();
+            // Its root turns to who takes it, so that the hands come to left and right; what is seen of it stays as it stood.
+            Quaternion wood = log.rotation, cloth = pad.rotation;
+            seat.rotation = facing;
+            (log.rotation, pad.rotation) = (wood, cloth);
+            from = new(seat.position, facing);
         }
         else
         {
-            var at = chopper.Give();
+            // As it lay on the pile, the end farther off to come up.
+            var lay = chopper.Give();
+            var up = lay.rotation * Vector3.back;
+            if (Vector3.Dot(up, transform.forward) < 0) up = -up;
             Build();
-            seat.SetPositionAndRotation(at, Quaternion.Euler(0, transform.eulerAngles.y, 0));
+            from = new(lay.position - up * Tall / 2, Quaternion.FromToRotation(Vector3.up, up) * facing);
+            seat.SetPositionAndRotation(from.position, from.rotation);
+            log.SetPositionAndRotation(lay.position, lay.rotation);
         }
+        to = new(from.position, facing);
         foreach (var c in solid) c.enabled = false;
-        (act, t, grip) = (Act.Lift, 0, new Grip(seat, eye, Lifts));
+        (act, t, grip) = (Act.Lift, 0, null);
+        Stoop(from.position);
         Dress();
         Took?.Invoke();
         if (Hint.First("seat taken")) Hint.Say("물가로 가져가 앉을 데를 보고 E로 세우세요. 받침에 걸친 낚싯대 곁이 좋습니다");
+    }
+
+    /// Down to wood that stands or is to stand at `foot`: the eyes over it, so near that the arms hang down to it bent. Stretched out from higher up, both were seen to the shoulder, where the sleeves end.
+    void Stoop(Vector3 foot)
+    {
+        var over = transform.InverseTransformPoint(foot + Vector3.up * (Tall / 2 + 0.08f + 0.56f));
+        low = Vector3.ClampMagnitude(new Vector3(over.x, 0, Mathf.Max(0, over.z - 0.36f)), 1.4f) + Vector3.up * (Mathf.Clamp(over.y, 0.65f, Camper.Standing) - Camper.Standing);
+        (gaze, bent) = ((54 - walker.Pitch) * Settings.HeadMovement, 0);
+        walker.Seated = true; // the feet stay
+    }
+
+    /// `how` far down, 0 to 1.
+    void Bend(float how)
+    {
+        eye.localPosition = Vector3.up * Camper.Standing + low * how;
+        walker.Pitch += gaze * (how - bent);
+        bent = how;
+    }
+
+    void Rise()
+    {
+        Bend(0);
+        walker.Seated = false;
     }
 
     public override void Tick(float dt, Press press)
@@ -178,22 +234,29 @@ public class Stool : Chore
             if (Aside(press.spot) != "" && !(pouch && pouch.Open) && Controls.Pressed(UnityEngine.InputSystem.Key.F)) Take();
             return;
         }
-        float down = act == Act.Lift ? 1 - Ease(0.1f, Lifts, t) : act == Act.Lower ? Ease(0, Lowers, t) * (1 - Ease(Lowers + 0.1f, Lowers + 0.7f, t)) : 0;
-        eye.localPosition = Vector3.up * Camper.Standing + new Vector3(0, -0.8f, 0.35f) * down;
         if (act != Act.Lower)
         {
-            foreach (var h in onLog) h.Closed = 0.66f * Mathf.Clamp01(t / 0.3f);
-            grip.Hold(dt, new Vector3(0, -0.4f - Tall / 2, 0.5f), Quaternion.identity, 0.7f);
+            // Down, the hands to its sides, it is tipped on end, then up with it.
+            foreach (var h in onLog) h.Closed = 0.66f * Mathf.InverseLerp(0.15f, Grabs, t);
             (camper.Held[0], camper.Held[1]) = (onLog[0], onLog[1]);
-            if (act == Act.Lift && t > Lifts) act = Act.Carry;
+            if (act == Act.Lift)
+            {
+                Bend(Ease(0, Grabs, t) * (1 - Ease(Tips, Tips + Lifts, t)));
+                float up = Ease(Grabs - 0.1f, Tips, t);
+                if (t < Tips) seat.SetPositionAndRotation(from.position + Vector3.up * (0.12f * up), Quaternion.Slerp(from.rotation, to.rotation, up));
+                if (t < Tips) return;
+                if (t > Tips + Lifts) { Rise(); act = Act.Carry; }
+            }
+            (grip ??= new Grip(seat, eye, Lifts)).Hold(dt, new Vector3(0, -0.4f - Tall / 2, 0.5f), Quaternion.identity, 0.7f);
             return;
         }
+        Bend(Ease(0, Lowers, t) * (1 - Ease(Lowers + 0.15f, Lowers + Rises, t)));
         float k = Ease(0, Lowers, t);
         seat.SetPositionAndRotation(Vector3.Lerp(from.position, to.position, k), Quaternion.Slerp(from.rotation, to.rotation, k));
         if (t < Lowers + 0.1f) (camper.Held[0], camper.Held[1]) = (onLog[0], onLog[1]);
         else if (t - dt < Lowers + 0.1f) SetDown?.Invoke();
-        if (t < Lowers + 0.7f) return;
-        eye.localPosition = Vector3.up * Camper.Standing;
+        if (t < Lowers + Rises) return;
+        Rise();
         Set(to.position, yaw);
         if (Hint.First("seat set")) Hint.Say("앉을 자리가 생겼다. 통나무를 보고 E로 앉습니다. 앉은 채 낚싯대를 걸치고 방울을 기다릴 수 있습니다");
     }

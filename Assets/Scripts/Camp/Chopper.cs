@@ -78,11 +78,11 @@ public class Chopper : Chore
     /// A round to sit on can be spared (Stool): nothing is being split.
     public bool Spare => act == Act.None && Next(rounds, true);
     /// Takes one off the pile; where it lay.
-    public Vector3 Give()
+    public Pose Give()
     {
         var round = Next(rounds, true);
         round.gameObject.SetActive(false);
-        return round.position;
+        return new(round.position, round.rotation);
     }
 
     public override string Offer(CampSpot spot)

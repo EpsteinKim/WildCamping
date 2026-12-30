@@ -565,7 +565,7 @@ public partial class Guide : MonoBehaviour
         foreach (var n in Glow.Noted) if (n.called > 0) Glow.At(n.at, n.radius, new Color(1, 0.72f, 0.25f, 0.8f * n.called), Lasts, n.tall);
         // Come down, the fly is seen in the ring it was thrown at, a moment before that goes.
         if (Throwing && Floats && fresh < 1) Target(Flat(angler.Loop.Fly - Ring).magnitude < Spread ? 1 : 0, -1.3f); // its edge only: the fill lay over the fly and paled it
-        if (Busy) return;
+        if (Busy || stool && stool.Busy) return; // both arms round the log: nothing here can be used
         // What the task is about, from farther off: its mark fades as one comes near, and the thing itself takes over.
         // Thrown from elsewhere, neither shows: "now!" stood over a ring no throw from there reaches, and a place to walk to first.
         if (Throwing || Learning && !midcast) Target(met);
@@ -582,7 +582,7 @@ public partial class Guide : MonoBehaviour
             for (int i = 0; i < useful.Count && useful[i].far < 2.2f; i++) if (Ahead(useful[i]) is var a && a > most) (most, best) = (a, i);
             if (best >= 0) Light(useful[best], Glow.Bright, false);
         }
-        if (Level < 2) return;
+        if (Level < 2 || camper.Seated && angler.Laid) return; // one who waits by the bell looks at the water: only what is looked at lights up
         int n6 = 0;
         foreach (var u in useful)
         {

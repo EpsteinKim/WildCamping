@@ -120,4 +120,7 @@ Weakest first: (1) nothing looks ahead; (2) what was seen is lost with the hint;
 - 등불은 Stool.Hook에 걸리고, 걸리면 roofed 쿠키를 써서 빛이 위로도 간다. 자리를 들면 등불은 땅에 내려진다.
 - 앉은 채 물고기가 걸리면 저절로 일어선다(Camper.Settle). 뜰채질은 서서만 된다.
 - 여섯 마리를 다 만난 뒤: Wishes.Further. 하루는 더 큰 놈("1.2 kg 넘는 잉어 낚기"), 하루는 그 종에 안 써 본 낚시법. 무게는 글 속에만 있다(Wish.Over).
-- 그림: WalkCheck.Seat, Logs/walk/485. 그 뒤에 고치고 그림으로 못 본 것: 걸이 막대의 굵기, 방석의 주름, 걸린 등불 빛의 자리, 수첩 글.
+- 들고 내려놓을 때는 Stool.Stoop이 눈을 나무 위 56 cm, 36 cm 앞까지 데려간다. 멀리서 팔을 뻗으면 어깨에서 끝나는 소매가 보인다. 그동안 발은 멈춘다(Walker.Seated).
+- 방석은 Stool.Stuffed가 만든 메시(578 꼭짓점, 삼각형 1024), 재질은 주머니 천. 접은 천(pouch.folded)은 세워진 모양이라 깔개로 못 쓴다.
+- 통나무를 든 동안, 그리고 대를 걸치고 앉아 있는 동안 둘레의 테두리는 꺼진다(Guide.Outline).
+- 그림: WalkCheck.Seat, Logs/walk/485(처음), 487(고친 뒤). s4-pad, s6-rising은 검사에 넣었으나 아직 찍지 않음.

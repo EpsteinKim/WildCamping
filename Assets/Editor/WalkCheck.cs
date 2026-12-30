@@ -1949,21 +1949,33 @@ public static partial class WalkCheck
 
         // From the pile. F itself is not pressed here.
         var pile = chopper.rounds.position;
-        Stand(pile + (bank - pile).normalized * 1.5f, pile); Look(pile + Vector3.up * 0.1f); Play(6); Says("looked at"); Set(guide, "crafted", 999f); Play(3); Says("before the pile"); Shot("s0-pile");
-        Run(stool, "Take"); Play(1.4f); Look(player.transform.position + (bank - pile).normalized * 5 + Vector3.up * 0.9f); Play(0.5f); Says("in the arms"); Shot("s1-carried");
+        Stand(pile + (bank - pile).normalized * 1.5f, pile); Look(pile + Vector3.up * 0.1f); Play(6); Says("before the pile");
+        Run(stool, "Take"); Play(0.75f); Shot("s0-taken"); Play(0.35f); Shot("s0-tipped"); Play(1.2f);
+        // On foot with it: the body itself moves, as in Walker, against what stands in the way.
+        var feet = player.GetComponent<CharacterController>();
+        void Steps(Vector3 to, float metres)
+        {
+            Look(new Vector3(to.x, player.transform.position.y + 0.9f, to.z));
+            for (float gone = 0; gone < metres; gone += 2.2f * Dt) { feet.Move((Vector3.ProjectOnPlane(to - player.transform.position, Vector3.up).normalized * 2.2f + Vector3.down * 2) * Dt); Play(Dt * 0.5f); }
+        }
+        var set = player.transform.position; Steps(bank, 1.6f); Shot("s1-carried"); Steps(bank, 1.6f);
+        Debug.Log($"WALK with the log in the arms {Vector3.Distance(set, player.transform.position):0.0} m of 3.2 on foot, feet held {walker.Seated}"); Says("in the arms");
         Stand(bank, bank + out_ * 2); Play(0.5f); Look(bank + out_ * 0.95f); Play(0.5f);
-        stool.Use(null); Play(0.4f); Shot("s2-lowered"); Play(1.6f); Says("set down");
-        Debug.Log($"WALK the seat {stool.There}, {Vector3.Distance(stool.At, bank):0.0} m off, {stool.At.y - ground.SampleHeight(stool.At) - ground.transform.position.y:0.00} m over the ground");
+        stool.Use(null); Play(0.7f); Play(0.42f); Shot("s2-lowered"); Play(0.45f); Play(1); Says("set down");
+        Debug.Log($"WALK the seat {stool.There}, {Vector3.Distance(stool.At, bank):0.0} m off, {stool.At.y - ground.SampleHeight(stool.At) - ground.transform.position.y:0.00} m over the ground, eye {cam.transform.localPosition.y:0.00}, feet held {walker.Seated}");
 
         // Both things for it, in the hands and in their place.
-        foreach (var thing in new[] { Gear.Thing.Seat, Gear.Thing.Crook }) { Stand(camper.fire.transform.position + Vector3.right * 1.6f, camper.fire.transform.position); making.Begin(Gear.Next(thing).Value); Play(4); Shot("s3-" + thing); Play(9); Debug.Log($"WALK made {thing} {Gear.Level(thing)}: {line}"); }
+        foreach (var thing in new[] { Gear.Thing.Seat, Gear.Thing.Crook }) { Stand(camper.fire.transform.position + Vector3.right * 1.6f, camper.fire.transform.position); making.Begin(Gear.Next(thing).Value); Play(13); Debug.Log($"WALK made {thing} {Gear.Level(thing)}: {line}"); }
 
         // The lantern, taken up and hung on the stick.
         Stand(stool.At - out_ * 0.9f, stool.At + out_ * 3); 
         lantern.Use(lantern.lantern.GetComponent<CampSpot>()); Play(1.5f); Says("lantern in hand");
         lantern.Use(null); Play(1);
         Debug.Log($"WALK lantern hangs {Of2(lantern, "Hung")}, {lantern.lantern.position.y - ground.SampleHeight(lantern.lantern.position) - ground.transform.position.y:0.00} m over the ground");
-        Stand(stool.At - out_ * 2.2f + Vector3.Cross(Vector3.up, out_) * 1.2f, stool.At + Vector3.up * 0.4f + out_ * 0.5f); angler.enabled = true; hands.Draw(Dt); angler.Tick(Dt); hands.Draw(Dt); Shot("s4-place");
+        var aside = stool.At - out_ * 2.2f + Vector3.Cross(Vector3.up, out_) * 1.2f;
+        Walk(aside, 0.1f); Look(stool.At + Vector3.up * 0.4f + out_ * 0.5f); Play(0.5f); Shot("s4-walked");
+        // Set somewhere else at once, as a journey opened anew sets one: the first frame drawn after it.
+        Stand(aside + Vector3.Cross(Vector3.up, out_) * 6, stool.At); Play(1); Stand(aside, stool.At + Vector3.up * 0.4f + out_ * 0.5f); Play(Dt * 0.5f); Shot("s4-first-frame"); Stand(stool.At - out_ * 0.55f, stool.At + Vector3.up * 0.3f); Play(0.5f); Shot("s4-pad");
 
         // Down on it, then cast and lay the rod from there.
         Stand(stool.At - out_ * 0.7f, stool.At); Play(0.4f, true); Play(2.2f); Debug.Log($"WALK sits {stool.Sat}, padded {Warmth.Padded}");
@@ -1976,8 +1988,8 @@ public static partial class WalkCheck
         Until(() => angler.Sim.Fish is FishState.None or FishState.Taking, 60);
         angler.Sim.SendFish(angler.Sim.FloatPosition + Vector3.left, 0.9f, 10);
         Debug.Log($"WALK it draws: {Until(() => angler.Sim.Fish == FishState.Taking, 40)}, sits {stool.Sat}");
-        Play(0.2f); Says("bell"); angler.Hold = true; Play(0.1f); angler.Hold = false; Until(() => angler.Sim.Fish == FishState.Hooked, 3); Play(1.8f);
-        Debug.Log($"WALK after one press: {angler.Sim.Fish}, seated {camper.Seated}"); Says("struck"); Shot("s6-struck");
+        Play(0.2f); Says("bell"); angler.Hold = true; Play(0.1f); angler.Hold = false; Until(() => angler.Sim.Fish == FishState.Hooked, 3); Play(0.5f); Shot("s6-rising"); Play(1.3f);
+        Debug.Log($"WALK after one press: {angler.Sim.Fish}, seated {camper.Seated}"); Says("struck");
         var book = player.GetComponent<Notebook>();
         NotebookCheck.Picture(player.GetComponent<LastPage>(), root => Run(book, "Draw", root, Notebook.SeatAt), $"{folder}/s7-page.jpg");
         Save.Close();

@@ -306,26 +306,8 @@ public partial class Angler : MonoBehaviour
     }
 
     // Disabled while the hands hold something else: the rod goes out of sight.
-    void OnEnable() { Stow(true); RenderPipelineManager.beginContextRendering += AtRing; }
-    void OnDisable() { Stow(false); RenderPipelineManager.beginContextRendering -= AtRing; }
-
-    /// Just before the picture, after the hands have had the rod: the line leaves the drawn tip ring, and the bead sits on it. Set where the sim
-    /// had the tip, the line hung from it 4 to 20 cm straight down to a bright point (the bead, on the beam's tip) while the rod was taken up from
-    /// its rest (walk/486 s6-rising, TackleCheck.RodLaidStrike).
-    Vector3 ringDrawn; // where the tip ring was when the line was drawn (Show)
-    void AtRing(ScriptableRenderContext context, List<Camera> cameras)
-    {
-        if (!Made || !line || !line.enabled || line.positionCount < 2 || Flying) return;
-        // The rod moved by so much since the line was drawn: the line on the rod goes with it whole, the line outside over its first 2 m, less
-        // and less. Only its first point moved, a 20 cm gap became a spike of line down from the tip and back (walk/07 s6-rising).
-        var ring = Made.guides[^1].position; var moved = ring - ringDrawn;
-        if (moved.sqrMagnitude < 1e-8f) return;
-        int n = line.positionCount; var start = line.GetPosition(0);
-        for (int i = 0; i < n; i++) { var p = line.GetPosition(i); line.SetPosition(i, p + moved * Mathf.Clamp01(1 - Vector3.Distance(p, start) / 2)); }
-        if (inner && inner.enabled) for (int i = 0; i < inner.positionCount; i++) inner.SetPosition(i, inner.GetPosition(i) + moved);
-        if (bead && bead.gameObject.activeSelf) bead.position = ring;
-        ringDrawn = ring;
-    }
+    void OnEnable() => Stow(true);
+    void OnDisable() => Stow(false);
 
     void Stow(bool inHand)
     {
@@ -561,6 +543,9 @@ public partial class Angler : MonoBehaviour
         if (Kneeling) pressed = released = false;
         if (Answers &= Rung) pressed |= !Elsewhere;
         Laying(dt, pressed);
+        // The eye stooped or risen before the rod is posed, bent and the sim given its tip: after them (as it was), taking the rod up from its rest
+        // moved the eye and with it the drawn rod 30 to 50 cm from the tip the sim and the line had, every frame (walk/488 rising-before-after).
+        Stooping(dt);
         if (Sim.Fish == FishState.Landed && !Kneeling)
         {
             bool near = lift > 0.7f && Bank(out bank);
@@ -864,7 +849,6 @@ public partial class Angler : MonoBehaviour
         stood = transform.position;
         if (Kneeling) LetGo(dt);
         Swap(dt);
-        Stooping(dt);
         ChooseRig(); // the float rod's own: float or lead (TackleTick is for the other rods)
         if (Way != Tackle.Float) TackleTick(dt, pressed);
         // Nothing can ever come there, and the word at the splash is long gone: said again to one who waits, and to one who presses to throw again.
@@ -1595,7 +1579,6 @@ public partial class Angler : MonoBehaviour
             line.SetPosition(i, p);
         }
         line.SetPosition(n, Sim.LineBroken || Sim.Lure && Bare ? Sim.Line[^1] : Sim.Lure && Sim.Fish is not (FishState.Hooked or FishState.Landed) ? Sim.FloatPosition : lipAt);
-        ringDrawn = line.GetPosition(0); // the tip the sim had, where the line begins
         Drown(n);
         // Not on the taut line of a laid rod: its straight chord passes the still level in a few points, and laid on the waves read under them
         // they made a corner of 12 to 70 degrees that came and went every 0.3 s (TackleCheck.RodLaidBell).
@@ -2132,7 +2115,7 @@ public partial class Angler : MonoBehaviour
         int rings = Made.guides.Length + 2, most = (rings - 1) * Between + 1;
         if (threadPath.Length != rings) (threadPath, ringPath, widthKeys, innerWidths) = (new Vector3[rings], new Vector3[most], new Keyframe[0], new AnimationCurve());
         Made.Thread(threadPath);
-        threadPath[rings - 1] = line.GetPosition(0); // the tip ring is where the line outside begins: nothing between them
+        threadPath[rings - 1] = Made.guides[^1].position; // the drawn tip ring, where the line outside begins: taken from the line, it was the frame before's and 4 to 16 cm off while the rod was taken up
         if (!fly && bailShown > 0.5f)
         {
             // The bail open, the line comes off the spool's lip in loose coils, round and round as it runs out, and straight to the first ring.

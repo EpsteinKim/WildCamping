@@ -23,7 +23,8 @@ public static class TraderBuilder
         var hull = Object.Instantiate(own.Find("boat").gameObject, boat.transform);
         hull.name = "boat";
         hull.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-        Skin();
+        Skin("trader", "trader_n.jpg");
+        Skin("trader_man", "trader_man_n.png");
         var cargo = BoatBuilder.Model(Art + "trader_cargo.fbx", boat.transform, n => World + n switch { "tarp" => "camp_tarp.mat", "blanket" => "camp_blanket.mat", _ => "trader.mat" });
         BoatBuilder.Lods(cargo, 0.35f, 0.1f, 0.012f);
         foreach (var r in cargo.GetComponentsInChildren<MeshRenderer>().Where(r => !r.name.EndsWith("LOD0"))) r.shadowCastingMode = ShadowCastingMode.Off; // farther off the hull's shadow is all one sees
@@ -31,12 +32,25 @@ public static class TraderBuilder
         var flag = cargo.GetComponentsInChildren<MeshRenderer>().First(r => r.name == "trader_flag");
         flag.transform.SetParent(boat.transform, true);
         flag.shadowCastingMode = ShadowCastingMode.Off;
+        // The trader on the stern thwart (Tools/make_trader_person.py): three levels on three bones, which Trader moves; no clips.
+        var man = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Art + "trader_man.fbx"), boat.transform);
+        man.name = "trader_man";
+        if (man.TryGetComponent<LODGroup>(out var auto)) Object.DestroyImmediate(auto);
+        if (man.TryGetComponent<Animator>(out var still)) Object.DestroyImmediate(still);
+        var levels = man.GetComponentsInChildren<SkinnedMeshRenderer>().OrderBy(r => r.name).ToArray();
+        foreach (var r in levels) (r.sharedMaterials, r.shadowCastingMode) = (new[] { AssetDatabase.LoadAssetAtPath<Material>(World + "trader_man.mat") }, r == levels[2] ? ShadowCastingMode.Off : ShadowCastingMode.On);
+        var group = man.AddComponent<LODGroup>();
+        group.SetLODs(levels.Zip(new[] { 0.28f, 0.08f, 0.008f }, (r, until) => new LOD(until, new Renderer[] { r })).ToArray());
+        group.fadeMode = LODFadeMode.CrossFade;
+        group.RecalculateBounds();
         boat.AddComponent<CampSpot>().kind = CampSpot.Kind.Trade;
 
         if (!player.TryGetComponent(out Trader trader)) trader = player.AddComponent<Trader>();
+        Transform Bone(string name) => man.GetComponentsInChildren<Transform>().First(t => t.name == name);
+        (trader.chest, trader.head) = (Bone("chest"), Bone("head"));
         (trader.boat, trader.flag, trader.bell) = (boat.transform, flag.transform, SoundBuilder.Takes("Boat/bell"));
         var bounce = Object.FindAnyObjectByType<Bounce>();
-        bounce.props = bounce.props.Where(r => r).Concat(boat.GetComponentsInChildren<MeshRenderer>().Where(r => r == flag || r.name.Contains("_LOD"))).ToArray();
+        bounce.props = bounce.props.Where(r => r).Concat(boat.GetComponentsInChildren<Renderer>().Where(r => r == flag || r.name.Contains("_LOD"))).ToArray();
         EditorUtility.SetDirty(bounce);
         Debug.Log($"TRADER ADDED at {middle}, {(new Vector2(fire.x, fire.z) - edge).magnitude:0.0} m from the fire, {(new Vector2(own.position.x, own.position.z) - middle).magnitude:0.0} m from the boat");
     }
@@ -67,7 +81,7 @@ public static class TraderBuilder
         return best;
     }
 
-    static Material Skin()
+    static void Skin(string name, string normals)
     {
         T Picture<T>(string file, System.Action<TextureImporter> set) where T : Texture
         {
@@ -76,16 +90,15 @@ public static class TraderBuilder
             importer.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<T>(Art + file);
         }
-        var m = AssetDatabase.LoadAssetAtPath<Material>(World + "trader.mat");
-        if (!m) AssetDatabase.CreateAsset(m = new Material(Shader.Find("HDRP/Lit")), World + "trader.mat");
+        var m = AssetDatabase.LoadAssetAtPath<Material>(World + name + ".mat");
+        if (!m) AssetDatabase.CreateAsset(m = new Material(Shader.Find("HDRP/Lit")), World + name + ".mat");
         else m.shader = Shader.Find("HDRP/Lit");
         m.SetColor("_BaseColor", Color.white);
-        m.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "trader_d.jpg"));
-        m.SetTexture("_NormalMap", Picture<Texture2D>("trader_n.jpg", i => i.textureType = TextureImporterType.NormalMap));
-        m.SetTexture("_MaskMap", Picture<Texture2D>("trader_m.png", i => i.sRGBTexture = false));
+        m.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + name + "_d.jpg"));
+        m.SetTexture("_NormalMap", Picture<Texture2D>(normals, i => i.textureType = TextureImporterType.NormalMap));
+        m.SetTexture("_MaskMap", Picture<Texture2D>(name + "_m.png", i => i.sRGBTexture = false));
         HDMaterial.ValidateMaterial(m);
         m.shader = Shader.Find("WildCamping/Wet"); // made after RainBuilder has given it to all others
         EditorUtility.SetDirty(m);
-        return m;
     }
 }

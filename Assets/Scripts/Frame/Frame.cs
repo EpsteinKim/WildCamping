@@ -315,7 +315,8 @@ public class Frame : MonoBehaviour
     }
 
     /// The sheet is put away and the world goes on.
-    public static void Lift() { if (self && self.clear) self.Resume(); }
+    public static void Lift() { if (Laid) self.Resume(); }
+    public static bool Laid => self && self.clear;
 
     bool clear; // what lies there is another feature's, to be read with the world in sight
 

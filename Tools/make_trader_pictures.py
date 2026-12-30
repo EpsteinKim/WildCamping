@@ -22,7 +22,7 @@ for a, (x, y) in {'wooden_crate_02': (0, 0), 'wicker_basket_02': (1, 0), 'jug_01
 sheet = Image.open(P + 'page_7_d.jpg').convert('RGB').resize((640, 1024), Image.LANCZOS); ink = ImageDraw.Draw(sheet)
 def write(x, y, text, size, tone=(38, 34, 32)):
     ink.text((x, y), text, font=ImageFont.truetype(P + 'NanumPen.ttf', size), fill=tone, stroke_width=1, stroke_fill=tone)
-write(52, 40, '적고 가져가시오', 104); write(60, 170, '기슭을 한 바퀴 돌고 옵니다', 56, (70, 60, 54))
+write(52, 40, '적고 가져가시오', 104); write(60, 170, '흥정 없이 적은 값대로', 56, (70, 60, 54))
 for i, (what, marks) in enumerate((('물고기', 13), ('말린 생선', 4), ('깎은 루어', 2), ('깃털, 털', 6))):
     y = 300 + i * 118; write(60, y, what, 66)
     for k in range(marks):  # strokes in fives, the fifth across the four

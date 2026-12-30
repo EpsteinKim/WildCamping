@@ -122,7 +122,11 @@ trousers = garment('trousers', ('thigh', 'shin', 'pelvis', 'spine'), .014, .05, 
 import bmesh
 coat = garment('coat', ('chest', 'spine', 'clav', 'arm', 'fore', 'pelvis'), .024, .05, lambda c: (c[:, 2] > 1.0) & (abs(c[:, 0]) < .1))
 b = bmesh.new(); b.from_mesh(body.data); b.verts.ensure_lookup_table(); bmesh.ops.delete(b, geom=[b.verts[i] for i, n in enumerate(part) if n[:4] in ('hand', 'fing', 'foot')], context='VERTS'); b.to_mesh(body.data); b.free() # what is made anew
-b = bmesh.new(); b.from_mesh(trousers.data); bmesh.ops.delete(b, geom=[v for v in b.verts if v.co.z < REST + TOP - .03 and v.co.y < 1.3], context='VERTS'); b.to_mesh(trousers.data); b.free() # into the boots
+b = bmesh.new(); b.from_mesh(trousers.data); bmesh.ops.delete(b, geom=[v for v in b.verts if v.co.z < REST + TOP - .10 and v.co.y < 1.3], context='VERTS')
+for v in b.verts: # drawn in and tucked into the boots, bagging a little over their edge
+    if v.co.z < REST + TOP + .05 and v.co.y < 1.3:
+        q = rig.pose.bones['shin' + 'RL'[v.co.x > 0]]; A, K = q.tail.copy(), q.head.copy(); ax = (K - A).normalized(); mid = A + ax * (v.co - A).dot(ax); t = min(1, max(0, (REST + TOP + .05 - v.co.z) / .06)); v.co = mid + (v.co - mid) * (1 - .32 * t * t * (3 - 2 * t))
+b.to_mesh(trousers.data); b.free()
 # The tally on the left knee: a thin board and the sheet on it, under the hand.
 at = Vector((.135, 1.115, .497)); slope = Matrix.Rotation(-.12, 4, 'Z') @ Matrix.Rotation(.20, 4, 'X')
 def slab(name, size, lift, width): bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.object; o.name = name; o.data.transform(Matrix.Translation(at) @ slope @ Matrix.Translation((0, 0, lift)) @ Matrix.Diagonal((*size, 1))); m = o.modifiers.new('b', 'BEVEL'); m.width = width; m.segments = 2; apply(o, 'BEVEL'); return o

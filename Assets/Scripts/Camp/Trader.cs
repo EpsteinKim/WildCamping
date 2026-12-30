@@ -3,7 +3,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-/// The trader's boat on the camp's shore (Visits says when) and the list on it. He leaves boat and tally board to whoever comes and is off along the shore himself.
+/// The trader's boat on the camp's shore (Visits says when) and the list on it. The trader sits in the stern, breathes, looks up at whoever comes near and nods at a bargain; no more.
 /// The sums and the stock are Trade's; this shows the boat, rings its bell, and gives and takes the things.
 public class Trader : Chore
 {
@@ -16,6 +16,10 @@ public class Trader : Chore
 
     Pouch pouch;
     Angler angler;
+    /// The trader's bones, at rest looking down at the tally.
+    public Transform chest, head;
+    Quaternion chestRest, headRest;
+    float yaw, lift, nod = 9;
     Pose lies;
     Quaternion hangs;
     bool begun;
@@ -30,6 +34,7 @@ public class Trader : Chore
         if (!boat) return;
         lies = new Pose(boat.position, boat.rotation);
         if (flag) hangs = flag.localRotation;
+        if (head) (chestRest, headRest) = (chest.localRotation, head.localRotation);
         boat.gameObject.SetActive(false);
     }
 
@@ -76,6 +81,29 @@ public class Trader : Chore
             Voices.Play(bell, lies.position + Vector3.up, 0.8f, 14);
             if (--again > 0) rings = 0.75f;
         }
+    }
+
+    /// Of itself, for time stands still while the list lies open and that is when the trader nods.
+    void LateUpdate()
+    {
+        if (!head || !boat.gameObject.activeSelf || Time.timeScale == 0 && !Frame.Laid) return;
+        Look(Time.unscaledTime, Mathf.Min(Time.unscaledDeltaTime, 0.1f));
+    }
+
+    void Look(float t, float dt)
+    {
+        Vector3 to = boat.InverseTransformDirection(eye.position - head.position);
+        float side = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+        bool looks = to.sqrMagnitude < 7 * 7 && Mathf.Abs(side) < 115;
+        // Else at the tally, and now and then a little aside.
+        float wantYaw = looks ? Mathf.Clamp(side, -62, 62) : 26 * (Mathf.PerlinNoise(t * 0.07f, 1) - 0.5f), wantLift = looks ? 17 + Mathf.Clamp(Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg, -10, 22) * 0.6f : 5 * (Mathf.PerlinNoise(t * 0.09f, 5) - 0.5f);
+        float share = 1 - Mathf.Exp(-dt * 2.4f);
+        (yaw, lift) = (Mathf.Lerp(yaw, wantYaw, share), Mathf.Lerp(lift, wantLift, share));
+        nod += dt;
+        float bow = nod < 1.1f ? 13 * Mathf.Sin(Mathf.PI * Mathf.Pow(nod / 1.1f, 0.7f)) : 0; // down quickly, up slowly
+        float breath = Mathf.Sin(t * 1.45f + 0.8f * Mathf.PerlinNoise(t * 0.2f, 9));
+        chest.rotation = boat.rotation * Quaternion.Euler(-0.9f * breath, 0.12f * yaw, 0) * Quaternion.Inverse(boat.rotation) * chest.parent.rotation * chestRest;
+        head.rotation = boat.rotation * Quaternion.Euler(0, 0.88f * yaw, 0) * Quaternion.Euler(bow - lift + 0.5f * breath, 0, 0) * Quaternion.Inverse(boat.rotation) * head.parent.rotation * headRest;
     }
 
     void Say(string text, double clock)
@@ -126,6 +154,7 @@ public class Trader : Chore
     {
         string gain = good.Does, name = good.Name; // before the step is made
         if (Bars(good) != null || !Trade.Take(good)) return null;
+        nod = 0;
         switch (good.ware)
         {
             case Ware.Yarn: pouch.Put(Food.Hair); pouch.Put(Food.Hair); return "털실을 주머니에 넣었다. 사슴 털처럼 쓴다";
@@ -152,10 +181,10 @@ public class Trader : Chore
             foreach (var g in Gives())
             {
                 int room = Trade.Room(g.sort), more = Trade.More(g.sort, g.kg, g.kind), worth = Trade.Worth(g.sort, g.kg) + more;
-                lines.Add(new() { name = g.name, off = room <= 0, value = () => room <= 0 ? "오늘은 더 받지 않음" : $"+{worth}푼{(more > 0 ? " (부탁한 것)" : "")}     {g.many}개 가운데 {Mathf.Min(g.many, room)}개까지", choose = () =>
+                lines.Add(new() { name = g.name, off = room <= 0, value = () => room <= 0 ? "오늘은 더 받지 않음" : $"+{worth}푼{(more > 0 ? " (부탁한 것)" : "")}, {g.many}개 가운데 {Mathf.Min(g.many, room)}개까지", choose = () =>
                 {
                     int got = Trade.Bring(g.sort, g.kg, g.kind);
-                    if (got > 0) g.gone();
+                    if (got > 0) { g.gone(); nod = 0; }
                     Open(true, $"{g.name}{(Closed(g.name) ? "을" : "를")} 넘기고 {got}푼을 적었다", page.At);
                 } });
             }
@@ -164,7 +193,7 @@ public class Trader : Chore
             {
                 var one = good;
                 string bars = Bars(one);
-                lines.Add(new() { name = one.Name, off = bars != null, value = () => $"{one.price}푼     {(one.ware == Ware.Flies ? NewFly?.name : one.Does)}{(bars == null ? "" : $"     {bars}")}", choose = () => Open(false, Take(one), page.At) });
+                lines.Add(new() { name = one.Name, off = bars != null, value = () => $"{one.price}푼{(bars == null ? "" : $" ({bars})")}, {(one.ware == Ware.Flies ? NewFly?.name : one.Does)}", choose = () => Open(false, Take(one), page.At) });
             }
         bool none = lines.Count == 0;
         lines.Add(new() { name = giving ? "물건 보기" : "가져온 것 넘기기", gap = true, choose = Turn });
@@ -173,6 +202,6 @@ public class Trader : Chore
             : giving ? "가져온 것을 넘기면 푼이 오릅니다. 그 푼으로 배의 물건을 가져갑니다" : "푼으로 가져갑니다. 모자라면 물고기를 넘겨 푼을 올리세요";
         if (giving && Trade.Asks is { } asks) how = $"오늘은 {asks}{(Closed(asks) ? "을" : "를")} 찾습니다. 그것은 값을 두 배로 적습니다";
         else if (!giving && Trade.Next is { } next) how += $"\n다음에 올 때는 {next}{(Closed(next) ? "을" : "를")} 찾는다고, 값을 두 배로 쳐 준다고 적혀 있습니다";
-        return page = new Page(root, $"장부   {Trade.Tally}푼", lines, Frame.Lift, "trade", (news ?? how) + "\n" + Controls.Words("W S  고르기     Enter  넘기거나 가져가기     Esc  덮기"), null, at);
+        return page = new Page(root, $"장부   {Trade.Tally}푼", lines, Frame.Lift, "trade", (news ?? how) + "\n" + Controls.Words("W S 고르기, Enter 넘기거나 가져가기, Esc 덮기"), null, at);
     }
 }

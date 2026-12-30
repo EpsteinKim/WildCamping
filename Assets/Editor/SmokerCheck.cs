@@ -45,6 +45,26 @@ public static class SmokerCheck
         foreach (var r in built.GetComponentsInChildren<Renderer>()) Debug.Log($"SMOKER part {r.name}: {string.Join(", ", System.Array.ConvertAll(r.sharedMaterials, m => m ? m.name : "none"))}");
         Debug.Log($"SMOKER stands at {built.position}, the fire at {camper.fire.transform.position}, the pole at {Drying.Of(player, false).rack.position}");
 
+        // Before any picture: how far it stands from what it must not crowd; a wrong place is replaced by the next free one, not photographed.
+        var fireAt = camper.fire.transform.position;
+        var near15 = System.Array.FindAll(Object.FindObjectsByType<CampSpot>(FindObjectsSortMode.None), c => (c.transform.position - fireAt).sqrMagnitude < 225);
+        float To(CampSpot.Kind kind, Vector3 p) { float d = float.MaxValue; foreach (var c in near15) if (c.kind == kind) d = Mathf.Min(d, Vector2.Distance(new Vector2(c.transform.position.x, c.transform.position.z), new Vector2(p.x, p.z))); return d; }
+        var poleRack = Drying.Of(player, false).rack;
+        float ToPole(Vector3 p) { var d = poleRack.InverseTransformPoint(p); d.x = Mathf.Max(0, Mathf.Abs(d.x) - 0.87f); d.y = 0; return d.magnitude; }
+        bool Fine(Vector3 p, string tag)
+        {
+            float tent = To(CampSpot.Kind.Bed, p), bench = To(CampSpot.Kind.Bench, p), block = To(CampSpot.Kind.Block, p), pole = ToPole(p);
+            Debug.Log($"SMOKER place {tag} {p}: tent {tent:0.0} m, bench {bench:0.0} m, block {block:0.0} m, pole {pole:0.0} m, fire {Vector3.Distance(p, fireAt):0.0} m");
+            return tent >= 4 && bench >= 1.5f && block >= 1.5f && pole >= 1.5f;
+        }
+        if (!Fine(built.position, "chosen"))
+        {
+            var box = built.GetComponent<BoxCollider>(); if (box) box.enabled = false;
+            Physics.SyncTransforms();
+            foreach (var p in Drying.Places(camper, poleRack)) if (Fine(p, "next")) { Drying.Face(built, p, fireAt); break; }
+            if (box) box.enabled = true;
+            Physics.SyncTransforms();
+        }
         float Y(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
         var middle = built.position + Vector3.up * 0.8f;
         var flap = Vector3.ProjectOnPlane(camper.fire.transform.position - built.position, Vector3.up).normalized;
@@ -94,11 +114,27 @@ public static class SmokerCheck
         });
         foreach (var (tag, hours) in new[] { ("5-close-gold", 2.2), ("6-close-brown", 4.2), ("7-close-forgotten", 4.0 + 16) })
             Step(tag, () => { clock = noon + hours; Hang(noon, noon); day.Show(noon); Stand(built.position + flap * 0.9f, smoker.rack.position + Vector3.down * 0.15f, 0.55f); Shot(tag); });
+        // The smoke at three strengths, at noon from 4 m and at dusk from 22 m: the thinnest one known at 22 m is the one to keep.
+        if (fume)
+        {
+            var main0 = fume.main; var size0 = main0.startSize; var colour0 = main0.startColor.color; var rate0 = fume.emission.rateOverTime.constant;
+            foreach (float k in new[] { 1f, 1.6f, 2.5f })
+                Step($"smoke {k}", () =>
+                {
+                    var main = fume.main; main.startSize = new ParticleSystem.MinMaxCurve(size0.constantMin * k, size0.constantMax * k);
+                    var c = colour0; c.a = Mathf.Min(1, colour0.a * k); main.startColor = c; // alpha stops at 1: what is left of k goes into the count
+                    var rate = fume.emission; rate.rateOverTime = rate0 * Mathf.Max(1, colour0.a * k);
+                    clock = noon + 1; day.Show(clock); Hang(noon, noon);
+                    Stand(built.position + flap * 4, middle + Vector3.up * 0.5f); Shot($"14-smoke-{k:0.0}-noon-4m");
+                    Debug.Log($"SMOKER smoke {k}: {fume.particleCount} particles");
+                    clock = 24 + 20.6; day.Show(clock); Hang(clock - 1.5, clock - 1.5);
+                    Stand(built.position + flap * 22, middle + Vector3.up * 0.6f); Shot($"15-smoke-{k:0.0}-dusk-22m");
+                });
+            var back = fume.main; (back.startSize, back.startColor) = (size0, colour0); var r0 = fume.emission; r0.rateOverTime = rate0;
+        }
         Step("dusk", () =>
         {
             clock = 24 + 20.6; day.Show(clock); Hang(clock - 1.5, clock - 1.5);
-            var shore = built.position + flap * 22;
-            Stand(shore, middle + Vector3.up * 0.6f); Shot("8-dusk-from-22m");
             Stand(built.position + flap * 2.6f + Vector3.Cross(flap, Vector3.up) * 0.5f, middle + Vector3.down * 0.2f); Shot("8b-dusk-walking-up");
         });
         Step("night", () =>

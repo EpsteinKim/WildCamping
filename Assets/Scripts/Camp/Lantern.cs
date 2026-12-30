@@ -181,7 +181,7 @@ public class Lantern : Chore
     /// The share of the beam that goes each way: little down, so that the ground is as bright three metres off as at the foot, all of it out to the sides, and none up into the hand and the face.
     /// In the hand none goes back either, where the arm is close to it and the body stands.
     /// The campfire shares it: `level` is the slope downwards (sine) from which the share falls, as its power `fall` (3: the ground evenly lit, less: brighter towards the foot); its light goes up too, and falls the same way from the slope `up`.
-    internal static Cubemap Spread(float level = 0.2466f, float fall = 3, float up = 0, bool carried = false, float down = 1)
+    internal static Cubemap Spread(float level = 0.2466f, float fall = 3, float up = 0, bool carried = false, float embers = 0)
     {
         const int n = 64;
         var made = new Cubemap(n, TextureFormat.RGBAHalf, false) { name = "Light spread", wrapMode = TextureWrapMode.Clamp };
@@ -193,9 +193,9 @@ public class Lantern : Chore
                 {
                     float u = (i + 0.5f) * 2 / n - 1, v = (j + 0.5f) * 2 / n - 1;
                     float rise = (f == 2 ? 1 : f == 3 ? -1 : -v) / Mathf.Sqrt(1 + u * u + v * v);
-                    float share = Share(rise, level, fall, up) * Mathf.Lerp(1, down, Ease(0.15f, 0.7f, -rise));
+                    float share = Share(rise, level, fall, up), low = embers * Ease(0.15f, 0.7f, -rise); // how red it is that goes down
                     if (carried) share *= 1 - Ease(0, 0.5f, (f == 5 ? 1 : f == 4 ? -1 : f == 0 ? u : f == 1 ? -u : f == 2 ? -v : v) / Mathf.Sqrt(1 + u * u + v * v));
-                    side[j * n + i] = new Color(share, share, share);
+                    side[j * n + i] = new Color(share, share * (1 - 0.35f * low), share * (1 - 0.75f * low));
                 }
             made.SetPixels(side, (CubemapFace)f);
         }

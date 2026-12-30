@@ -426,11 +426,11 @@ public class Campfire : MonoBehaviour
         glow.intensity = candela * Dazzle(dt);
         bool grilling = clock < grillUntil;
         // Little of it goes down by night (Lantern.Share), or logs, ash and ring burn white. Under the evening's sky, for which the eye is set some thirteen times darker, that tenth was lost and they lay blue grey beside high flames:
-        // there forty times as much goes down, and out level the same. Not while something roasts: food and hands are set for the little.
+        // there ten times as much goes down, redder, and out level the same. Not while something roasts: food and hands are set for the little.
         float evening = grilling ? 0 : Mathf.InverseLerp(8, 3.5f, Day.Raise);
         spill = Application.isPlaying ? Mathf.MoveTowards(spill, evening, dt / 2) : evening;
         int step = Mathf.RoundToInt(12 * spill);
-        glow.cookie = spreads[step] ? spreads[step] : spreads[step] = Lantern.Spread(0.19f * Mathf.Pow(4, step / 12f), 1.6f, 0.45f, down: Mathf.Pow(4, step / 12f));
+        glow.cookie = spreads[step] ? spreads[step] : spreads[step] = Lantern.Spread(0.19f * Mathf.Pow(4, step / 12f), 1.6f, 0.45f, embers: step / 12f);
         // Embers and flame; while grilling the coals give the light. Real ones have 1500 to 2000 K, but an eye by the fire takes about half of that for white: at 2200 K all stones were one orange.
         glow.colorTemperature = Mathf.MoveTowards(glow.colorTemperature, grilling ? 1850 : Mathf.Lerp(2200, 2900, flames), 1500 * dt);
         Lit = candela;
@@ -438,7 +438,7 @@ public class Campfire : MonoBehaviour
         var pot = Shader.GetGlobalVector(HungPotId);
         // In the flames, but under the bottom of a pot hung over them (its mouth would be lit from within), never lower than just over the coals;
         // back up smoothly when the pot is taken away.
-        float wanted = grilling ? Top + 0.3f + 0.04f * flicker : Top + 0.35f + 0.1f * flicker;
+        float wanted = grilling ? Top + 0.3f + 0.04f * flicker : Top + 0.35f + 0.1f * flicker - 0.35f * spill; // lower in the evening: on photographs only what looks into the flames is orange then, the tops of the stones and the outer ash stay blue
         if (pot.w > 0) wanted = Mathf.Min(wanted, transform.InverseTransformPoint(pot).y - 0.06f - 0.13f); // further than its shadows begin (0.12, CampBuilder): 8 cm under the pot it shone through the bottom, a bright spot on the wall inside
         lightHeight = Mathf.MoveTowards(lightHeight < 0 ? wanted : lightHeight, Mathf.Max(wanted, 0.12f), dt * 0.6f);
         glow.transform.localPosition = shift + new Vector3(breeze.x * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.1f, 20) - 0.5f), lightHeight, breeze.z * 0.06f + 0.07f * (Mathf.PerlinNoise(clock * 3.7f, 30) - 0.5f));

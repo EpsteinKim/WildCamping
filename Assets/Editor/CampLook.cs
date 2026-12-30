@@ -145,10 +145,10 @@ public static class CampLook
                 if (held) lamp.lantern.SetPositionAndRotation(cam.transform.TransformPoint(new Vector3(-0.2f, -0.24f, 0.52f)), Quaternion.Euler(0, cam.transform.eulerAngles.y + 20, 0));
                 if (w[0].Contains("aboard")) typeof(Lantern).GetMethod("Board", hidden).Invoke(lamp, new object[] { Object.FindAnyObjectByType<Boat>() });
                 typeof(Lantern).GetMethod("Light", hidden).Invoke(lamp, new object[] { true });
-                lamp.beam.cookie = (Texture)typeof(Lantern).GetMethod("Spread", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { 0.2466f, 3f, lamp.Roofed ? Lantern.Up : 0f, held, 1f }); // as Begin does
+                lamp.beam.cookie = (Texture)typeof(Lantern).GetMethod("Spread", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { 0.2466f, 3f, lamp.Roofed ? Lantern.Up : 0f, held, 0f }); // as Begin does
             }
             if (w[0].Contains("pot")) { var pot = Object.FindAnyObjectByType<Pot>(); pot.Hang(); for (int i = 0; i < 90; i++) { pot.Tick(1 / 30f); fire.Tick(1 / 30f); } }
-            if (w[0].Contains("glare")) { Shader.SetGlobalVector("_Hearth", Vector4.zero); fire.glow.cookie = (Texture)typeof(Lantern).GetMethod("Spread", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { 0.19f, 1.6f, 0.45f, false, 1f }); } // as it was: neither ByTheFire (Lamp.hlsl) nor the evening's share (Campfire)
+            if (w[0].Contains("glare")) { Shader.SetGlobalVector("_Hearth", Vector4.zero); fire.glow.cookie = (Texture)typeof(Lantern).GetMethod("Spread", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { 0.19f, 1.6f, 0.45f, false, 0f }); } // as it was: neither ByTheFire (Lamp.hlsl) nor the evening's share (Campfire)
             if (w[0].StartsWith("burn")) Debug.Log($"TOP of the wood {fire.Top:0.000} m, {burnt:0} s"); // a pot hangs over it (Pot)
             // How far the logs reach out: the stones of the ring begin at 0.42 to 0.47.
             if (w[0].Contains("rake")) Debug.Log("WOOD reaches " + string.Join(", ", fire.GetComponentsInChildren<MeshFilter>().Where(f => f.name.StartsWith("split_") && f.name.EndsWith("LOD0")).Select(f => f.sharedMesh.vertices.Max(v => Vector3.ProjectOnPlane(f.transform.TransformPoint(v) - fire.transform.position, Vector3.up).magnitude).ToString("0.00"))));

@@ -13,7 +13,7 @@ public static class Diary
 
     public static List<Sighting> Seen { get; private set; } = new();
     const int Kept = 400;
-    static readonly string[] Worth = { "omen ", "crucian ", "ground ", "old ", "hatch", "spate", "pressure", "glimpse ", "cast", "lost ", "away ", "idea ", "wish " };
+    static readonly string[] Worth = { "omen ", "crucian ", "ground ", "old ", "hatch", "spate", "pressure", "glimpse ", "cast", "lost ", "away ", "idea ", "wish ", "rumour ", "tried " };
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() => Seen = new();

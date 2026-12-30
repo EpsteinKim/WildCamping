@@ -1830,13 +1830,21 @@ public static partial class WalkCheck
             }
         bay.y = 0;
         Debug.Log($"WALK stands {(stand - mark).magnitude:0} m from the mark");
-        Stand(stand, bay); Look(bay); Play(2);
+        Stand(stand, bay); Look(bay); Play(2); Shot("h0-still");
         bool seen = Until(() => Diary.Seen.Exists(s => s.what == "glimpse 잉어"), 240);
         Debug.Log($"WALK the back showed itself: {seen}, where known: {Quarry.Where("잉어", out float x, out float z)} {x:0} {z:0}");
         if (!seen) Notebook.Glimpsed("잉어", bay);
-        Until(() => line.Contains("넓은 등"), 20); Says("sign"); Shot("h1-sign");
+        var back = new Vector3(x, 0, z);
+        Debug.Log($"WALK the back is {(back - player.transform.position).magnitude:0} m off, {Vector3.SignedAngle(player.transform.forward, Vector3.ProjectOnPlane(back - player.transform.position, Vector3.up), Vector3.up):0} degrees aside");
+        for (int i = 0; i < 5; i++) { Play(i == 0 ? 0.3f : 0.6f); Shot($"h1-back{i}"); }
+        Until(() => line.Contains("방금 본 놈"), 25); Play(1); Says("sign"); Shot("h1-sign");
         Play(12); Says("worms"); Shot("h2-worms");
+        Diary.Saw("tried 잉어|bare", 10); Diary.Saw("tried 잉어|feed", 11);
         NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(player.GetComponent<Notebook>(), new object[] { root, 0 }), folder + "/h3-page.png");
+        Diary.Seen.RemoveAll(s => s.what.StartsWith("tried "));
+        var sheet = player.GetComponents<IslandNote>().First(n => Island.On(n.sheet.transform.position));
+        NotebookCheck.Picture(player.GetComponent<LastPage>(), root => IslandNote.Draw(player.GetComponent<LastPage>(), root, sheet.sheet.sharedMaterial.GetTexture("_BaseColorMap"), Quarry.Read(new() { new Catch { kind = "쏘가리" } }, 1)), folder + "/h3-note.png");
+        Diary.Seen.RemoveAll(s => s.what.StartsWith("rumour "));
         pouch.Put(Food.Worm); pouch.Put(Food.Worm);
         At(15.8); Says("feed"); Shot("h4-feed");
         Chum.Throw(bay, Save.Clock()); Play(1); Says("fed");

@@ -388,6 +388,21 @@ public partial class Guide : MonoBehaviour
         };
     }
 
+    readonly Dictionary<string, int> amiss = new();
+    (string kind, int day) after;
+    int looks;
+    /// Every two seconds that a line lies out for the fish one is after, at its place and hour: what is amiss with it (Quarry.Missing). After two minutes the notebook knows it.
+    void Vain(double clock)
+    {
+        if (after != (hunted, (int)(clock / 24))) { after = (hunted, (int)(clock / 24)); amiss.Clear(); looks = 0; }
+        if (!angler.LineOut || !angler.InWater && angler.Way != Tackle.Fly || angler.Sim.Fish == FishState.Hooked || ++looks % 8 != 0) return;
+        var at = angler.Sim.FloatPosition;
+        if (angler.Reach() != Quarry.Place(hunted) && !(Quarry.Where(hunted, out float x, out float z) && Flat(at - new Vector3(x, 0, z)).magnitude < 30)) return;
+        if (Quarry.Missing(hunted, angler.Under, angler.Way == Tackle.Float && angler.Bait == Angler.None, Chum.Cloud(at, clock) > 0.05f) is not { } what) return;
+        amiss[what] = amiss.GetValueOrDefault(what) + 1;
+        if (amiss.Values.Sum() is var many && many >= 60 && many % 15 == 0 && Save.Open) Quarry.Tried(hunted, amiss.OrderByDescending(a => a.Value).First().Key, clock);
+    }
+
     /// The goal and the list of places, a few times a second.
     public void Think()
     {
@@ -397,7 +412,9 @@ public partial class Guide : MonoBehaviour
         (wish, wishAt, rig, back, wormless) = (null, null, null, false, false);
         var today = Wishes.Of((int)(clock / 24), Angler.Catches);
         if (Wishes.Next(today, clock) is { } w) (wish, wishAt, rig, back, wormless) = (w.Corner(clock), w.Hunt ? Goes(w.kind) : w.place, w.Rig, w.back != null && w.kind != null && w.part == Diary.PartOf(clock), w.back?.StartsWith(Pouch.Name(Food.Worm)) == true && pouch && !pouch.Has(Food.Worm) && !Baited);
-        hunted = today.Find(t => !t.done && t.wish.Hunt).wish.kind;
+        var hunt = today.Find(t => !t.done && t.wish.Hunt).wish;
+        hunted = hunt.kind;
+        if (hunted != null && hunt.part == Diary.PartOf(clock)) Vain(clock);
         ready = hunted == null || Rower.Under ? null : Quarry.Ready(today, clock, (pouch ? pouch.Count(Food.Worm) : 0) + (Baited ? 1 : 0), Chum.Count > 0);
         var now = Look();
         var next = Goals.Next(now);

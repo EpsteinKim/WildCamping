@@ -115,7 +115,12 @@ public class Notebook : MonoBehaviour
     public static void Glimpsed(string kind, Vector3 at)
     {
         if (Save.Open) Diary.Saw("glimpse " + kind, Save.Clock(), at.x, at.z);
-        if (!Hint.Told("sign " + kind) && Quarry.Told(kind, Angler.Catches) is { } words) Hint.Lore("sign " + kind, words);
+        // What it was is said while it can still be seen, what to do about it when there is time to read.
+        if (Hint.Told("sign " + kind) || Quarry.Told(kind, Angler.Catches) is not { } words) return;
+        if (!Hint.Told("notebook")) return; // nothing is said of it before the first fish
+        Hint.Say(words);
+        Glow.Note(Quarry.Name(kind), at, 0.9f, 6, 0, 0.8f);
+        Hint.Once("sign " + kind, "방금 본 놈을 언제 무엇으로 노릴지 N을 눌러 수첩에서 보세요");
     }
 
     /// For the day's note: whether a line was cast, and a big fish lost. The angler tells every turn of the fishing.
@@ -180,7 +185,7 @@ public class Notebook : MonoBehaviour
         var wishes = Wishes.Of((int)(now / 24), Angler.Catches).Select(w => w.wish.Words + (w.done ? ". 했다." : ".")).ToList();
         // The first of each, then more of them while the page holds it.
         var signs = ahead; ahead = new();
-        List<string> away = new(), old = new(), lost = Returns.Open(Angler.Catches, now).Select(a => a.Line).Concat(Quarry.Open(Angler.Catches, now).Take(2).Select(q => q.Line)).ToList(), trails = OldTrout.Trails(Angler.Catches).ToList();
+        List<string> away = new(), old = new(), lost = Returns.Open(Angler.Catches, now).Select(a => a.Line).Concat(Quarry.Open(Angler.Catches, now).Take(2).SelectMany(q => q.Lines(now))).ToList(), trails = OldTrout.Trails(Angler.Catches).ToList();
         void Add(List<string> to, IEnumerable<string> some)
         {
             foreach (var line in some)

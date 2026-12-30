@@ -2,6 +2,8 @@
 public partial class Angler
 {
     /// The float lies where nothing will bite: the guide says to throw farther for as long as it does.
+    /// What the fish know of the place where the line lies.
+    public Spot Under => Here(waterAt - GroundAt(Sim.FloatPosition));
     public bool TooShallow => Way == Tackle.Float && splashed && !deep;
 
     void Parted()

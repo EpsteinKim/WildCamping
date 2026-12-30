@@ -343,22 +343,22 @@ public class DiaryTests
             Assert.That(Wishes.Choose(met, day * 24 + 5), Is.True);
             var today = Wishes.Of(day, met);
             var hunt = today.Single(w => w.wish.Hunt).wish;
-            Assert.That((hunt.Words, hunt.Corner(day * 24 + 18), hunt.Rig), Is.EqualTo(("저녁에 잠긴 나무에서 지렁이 찌로 그 넓은 등의 놈 노리기", "잠긴 나무에서 그 넓은 등의 놈 노리기", "지렁이 찌로")));
+            Assert.That((hunt.Words, hunt.Corner(day * 24 + 18), hunt.Rig), Is.EqualTo(("저녁에 잠긴 나무에서 지렁이 찌로 넓은 등 노리기", "잠긴 나무에서 넓은 등 노리기", "지렁이 찌로")));
             Assert.That(Quarry.Ready(today, day * 24 + 9, 0, false), Is.Null, "too early");
-            Assert.That(Quarry.Ready(today, day * 24 + 14, 1, false)?.words, Is.EqualTo("저녁의 넓은 등의 놈에게 쓸 지렁이  1 / 2"));
+            Assert.That(Quarry.Ready(today, day * 24 + 14, 1, false)?.words, Is.EqualTo("저녁에 넓은 등을 노릴 지렁이  1 / 2"));
             Assert.That(Quarry.Ready(today, day * 24 + 14, 2, false), Is.Null);
             Assert.That(Quarry.Ready(today, day * 24 + 16, 2, false)?.feed, Is.True);
             Assert.That(Quarry.Ready(today, day * 24 + 16, 1, true), Is.Null, "fed, and one for the hook");
             Assert.That(Quarry.Ready(today, day * 24 + 19, 0, false), Is.Null, "its hour has begun: the line first");
         }
-        Assert.That(Quarry.Open(met, 6 * 24).Single().Line, Does.StartWith("4일째 저녁, 죽은 나무 사이에서 넓은 등이").And.Not.Contain("잉어"));
-        Assert.That(Quarry.Named("잉어", met), Is.EqualTo(". 넓은 등의 놈이 이것이었다"));
+        Assert.That(Quarry.Open(met, 6 * 24).Single().Lines(6 * 24).Single(), Does.StartWith("4일째 저녁, 죽은 나무 사이에서 넓은 등이").And.Not.Contain("잉어"));
+        Assert.That(Quarry.Named("잉어", met), Is.EqualTo(". 넓은 등이 이것이었다"));
         Assert.That(Quarry.Named("붕어", met), Is.Empty);
         met.Add(new Catch { kind = "잉어", kg = 2, hours = 6 * 24 + 18, reach = Beats.Shore, by = "bait:6" });
         Assert.That(Wishes.Of(6, met).Single(w => w.wish.Hunt).done, Is.True, "wherever it was met");
         Diary.Saw("glimpse 쏘가리", 6 * 24 + 18.2);
         Assert.That(Wishes.Choose(met, 6 * 24 + 18.3), Is.True, "and the next one, the same evening");
-        Assert.That(Wishes.Next(Wishes.Of(6, met), 6 * 24 + 18.4)?.Words, Is.EqualTo("저녁에 호숫가에서 루어로 그 잔고기 흩던 놈 노리기"));
+        Assert.That(Wishes.Next(Wishes.Of(6, met), 6 * 24 + 18.4)?.Words, Is.EqualTo("저녁에 호숫가에서 루어로 잔고기 쫓던 놈 노리기"));
         Diary.Seen.RemoveAll(s => s.what == "glimpse 쏘가리");
         Assert.That(Quarry.Open(met, 6 * 24 + 19), Is.Empty);
         // Each of them can be had where and when one is sent for it, the protected one too, and nobody is sent for one that has not been seen for ten days.
@@ -369,10 +369,58 @@ public class DiaryTests
             Diary.Saw("glimpse " + kind, 10 * 24 + hour);
             var one = Quarry.Open(met, 10 * 24 + hour + 1).Single();
             Assert.That(Wishes.Able(one.Wish, 11 * 24 + 4), kind);
-            Assert.That(one.Line + one.Wish.Words + Quarry.Told(kind, met), Does.Not.Contain(kind));
+            Assert.That(string.Join("", one.Lines(11 * 24)) + one.Wish.Words + Quarry.Told(kind, met), Does.Not.Contain(kind));
             Assert.That(Quarry.Told(kind, met).Length, Is.LessThan(62));
             Assert.That(Quarry.Open(met, 21 * 24), Is.Empty);
         }
+    }
+
+    /// After an evening in vain one line more, of what was amiss by the fish's own rules; three at most, the last one all there is to do.
+    [Test]
+    public void TheGuessGrows()
+    {
+        Spot At(float depth, Offer offer = Offer.Worm, double clock = 3 * 24 + 18, Waters waters = Waters.Lake | Waters.Bay) => new() { waters = waters, depth = depth, hour = (float)(clock % 24), clock = clock, offer = offer };
+        Assert.That(Quarry.Missing("잉어", At(2, Offer.Plain), true, true), Is.EqualTo("bare"));
+        Assert.That(Quarry.Missing("잉어", At(2, Offer.Lure), false, true), Is.EqualTo("bait"));
+        Assert.That(Quarry.Missing("잉어", At(0.7f), false, true), Is.EqualTo("shallow"));
+        Assert.That(Quarry.Missing("잉어", At(2), false, false), Is.EqualTo("feed"));
+        Assert.That(Quarry.Missing("잉어", At(2), false, true), Is.Empty);
+        Assert.That(Quarry.Missing("잉어", At(2, clock: 3 * 24 + 9), false, true), Is.Null, "not its hour: nothing to learn");
+        Assert.That(Quarry.Missing("쏘가리", At(2, Offer.Lure), false, false), Is.EqualTo("rocks"));
+        Assert.That(Quarry.Missing("쏘가리", At(2, Offer.Lure, waters: Waters.Lake | Waters.Rocks), false, false), Is.Empty);
+        double full = Enumerable.Range(3, 40).Select(d => d * 24 + 22.0).First(t => Moon.Lit(t) > 0.9f), dark = Enumerable.Range(3, 40).Select(d => d * 24 + 22.0).First(t => Moon.Lit(t) < 0.1f);
+        Assert.That(Quarry.Missing(Species.Catfish, At(2, clock: full), false, true), Is.EqualTo("moon"));
+        Assert.That(Quarry.Missing(Species.Catfish, At(2, clock: dark), false, true), Is.Empty);
+
+        Diary.Saw("glimpse 잉어", 2 * 24 + 18);
+        List<string> Lines(double clock) => Quarry.Open(None, clock).Single().Lines(clock);
+        Quarry.Tried("잉어", "bare", 3 * 24 + 18); Quarry.Tried("잉어", "feed", 3 * 24 + 19);
+        Assert.That(Lines(3 * 24 + 19.5).Count, Is.EqualTo(1), "the evening is not over");
+        Assert.That(Lines(3 * 24 + 21.5)[1], Is.EqualTo("4일째 저녁, 미리 뿌려 둔 것이 없었다. 한 시간쯤 앞서 지렁이를 뿌려 볼 것."), "one a day, the latest");
+        Quarry.Tried("잉어", "feed", 4 * 24 + 18);
+        Assert.That(Lines(5 * 24).Count, Is.EqualTo(2), "the same thing once");
+        Quarry.Tried("잉어", "", 5 * 24 + 18);
+        Assert.That(Lines(6 * 24).Count, Is.EqualTo(4));
+        Assert.That(Lines(6 * 24)[3], Does.StartWith("네 시쯤 지렁이 한 줌"));
+        Quarry.Tried("잉어", "shallow", 6 * 24 + 18);
+        Assert.That(Lines(7 * 24).Count, Is.EqualTo(4), "three beside the first guess, never more");
+    }
+
+    /// The sheet on the island tells of the first one not yet seen, of the same until it is met, then of another; and it opens the hunt.
+    [Test]
+    public void TheIslandsSheetTellsOfOne()
+    {
+        Diary.Saw("glimpse 쏘가리", 24 + 18);
+        var met = new List<Catch> { C("산천어", 0.2f, 1, 9), C("쏘가리", 0.5f, 1, 19) };
+        Assert.That(Quarry.Read(met, 2 * 24 + 5).Single(), Does.StartWith("7월 14일. 저녁. 잠긴 나무"));
+        Assert.That(Quarry.Read(met, 2 * 24 + 9).Count, Is.EqualTo(1), "the same again");
+        Assert.That(Wishes.Choose(met, 2 * 24 + 9), Is.True);
+        Assert.That(Wishes.Of(2, met).Single(w => w.wish.Hunt).wish.Words, Is.EqualTo("저녁에 잠긴 나무에서 지렁이 찌로 넓은 등 노리기"));
+        Assert.That(Quarry.Open(met, 2 * 24 + 9).Single().Lines(2 * 24 + 9)[0], Does.StartWith("섬 쪽지에 적혀 있던 넓은 등. "));
+        met.Add(C("잉어", 2, 2, 18));
+        Assert.That(Quarry.Read(met, 3 * 24 + 9).Last(), Does.StartWith("5월 20일"));
+        foreach (var kind in new[] { "열목어", Species.Catfish, "빙어", Species.Silver }) { met.Add(C(kind, 1, 4, 9)); Assert.That(Quarry.Read(met, 5 * 24).Count, Is.EqualTo(2)); }
+        Assert.That(string.Join("", Quarry.Read(met, 5 * 24)), Does.Not.Contain("곤들매기").And.Not.Contain("메기"));
     }
 
     /// Lines no version wrote, or of a place or a kind that is gone, are passed over; the good one among them stays.

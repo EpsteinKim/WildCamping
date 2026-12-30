@@ -253,7 +253,7 @@ public static class LandingCheck
         var life = Object.FindAnyObjectByType<Wildlife>();
         var rings = life.Get<Rings>();
         var spray = life.transform.Find("Spray");
-        if (!spray.Find("Foam") || spray.GetComponent<ParticleSystem>().main.maxParticles < 240 || spray.Find("Foam").GetComponent<ParticleSystem>().main.gravityModifierMultiplier > 0.3f)
+        if (!spray.Find("Sheets"))
         {
             Object.DestroyImmediate(spray.gameObject);
             WildlifeBuilder.Spray(life.transform);
@@ -1288,6 +1288,41 @@ public static class LandingCheck
     }
 
     /// The water a fish sheds, four pictures: drops before the eye at noon, spray 3.5 m off, and drops by the fire at 21:30, 0.1 s apart.
+    /// White water as a fish of 0.3 kg and one of 2.5 kg falls back, small pictures every 0.1 s for 1.5 s; the same at dusk and by night; drops before the eye.
+    public static void Foam()
+    {
+        double noon = Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0);
+        Open(noon);
+        var rings = NewSpray(); var spray = Of<ParticleSystem>(rings, "spray"); var foam = Of<ParticleSystem>(rings, "foam"); var sheets = Of<ParticleSystem>(rings, "sheets");
+        var home = (cam.transform.localPosition, cam.transform.localRotation);
+        var flat = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized; var at = cam.transform.position + flat * 6; at.y = Wildlife.Still(at);
+        void Look() { cam.transform.position = at - flat * 3.3f + Vector3.up * 1.2f; cam.transform.LookAt(at + Vector3.up * 0.12f); }
+        void Fall(int frames) { for (int i = 0; i < frames; i++) { rings.Tick(1 / 60f); spray.Simulate(1 / 60f, true, false, false); } }
+        void Wake() { spray.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); spray.Simulate(0, true, true, false); spray.Play(true); } // outside play mode one that has come to its end takes no more particles
+        void Throw(float kg, float fall) { Random.InitState(7); Wake(); float heft = Rings.Heft(kg, fall); rings.Drop(at, 1.5f, 1); rings.Spray(at, 9, heft); Debug.Log($"LANDING {kg} kg, heft {heft:0.00}: {spray.particleCount} drops, {foam.particleCount} lace, {sheets.particleCount} sheets"); }
+        void Need() { if (spray.particleCount == 0) throw new System.Exception("LANDING nothing thrown"); }
+        Look();
+        Throw(2.5f, 2.5f); Need(); Fall(8); Shot("noon-spray", 24, 24);
+        var whole = rt; rt = new RenderTexture(800, 450, 24);
+        foreach (var (kg, fall) in new[] { (0.3f, 2f), (2.5f, 2.5f) })
+        {
+            Shot("warm", 24, 24); Throw(kg, fall);
+            for (int i = 0; i <= 15; i++) { Shot($"strip-{kg * 10:00}-{i:00}", 6, 24); Fall(6); }
+        }
+        rt = whole;
+        Wake(); (cam.transform.localPosition, cam.transform.localRotation) = home;
+        var t = cam.transform;
+        for (int i = 0; i < 6; i++) rings.Drip(t.position + t.forward * 0.55f + t.right * (-0.24f + 0.07f * i) + t.up * (0.05f + 0.02f * (i % 3)));
+        for (int i = 0; i < 5; i++) spray.Simulate(1 / 60f, true, false, false);
+        Debug.Log($"LANDING drops before the eye: {spray.particleCount}"); Shot("noon-drops", 24, 40);
+        foreach (var (name, hour) in new[] { ("dusk", 19.0), ("night", 23.0) })
+        {
+            Object.FindAnyObjectByType<Day>().Show(noon - 12 + hour); Look(); Adapt();
+            Throw(2.5f, 2.5f); Fall(14); Shot(name + "-spray", 24, 24);
+        }
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
+    }
+
     public static void Drops()
     {
         Open(Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0));

@@ -186,7 +186,7 @@ public static class WildlifeBuilder
         return m;
     }
 
-    /// Drops stretched along their flight, ended where they fall back through the surface, and a child "Foam": the white burst where a fish breaks the water.
+    /// Drops stretched along their flight, ended where they fall back through the surface, and white water where a fish breaks the surface: a child "Foam", lace that lies flat on it, and "Sheets", torn water thrown up for a moment. Both share one material.
     internal static void Spray(Transform parent)
     {
         var go = new GameObject("Spray");
@@ -212,26 +212,30 @@ public static class WildlifeBuilder
         look.sharedMaterial.SetFloat("_Foam", 0);
         look.shadowCastingMode = ShadowCastingMode.Off;
 
-        var fgo = new GameObject("Foam");
-        fgo.transform.SetParent(go.transform, false);
-        var f = fgo.AddComponent<ParticleSystem>();
-        var fm = f.main;
-        fm.playOnAwake = false; fm.loop = false; fm.simulationSpace = ParticleSystemSimulationSpace.World; fm.maxParticles = 48; fm.gravityModifier = 0.25f;
-        fm.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.6f);
-        fm.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.6f);
-        fm.startSize = new ParticleSystem.MinMaxCurve(0.07f, 0.16f);
-        fm.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);
-        var fe = f.emission; fe.enabled = true; fe.rateOverTime = 0;
-        var fs = f.shape; fs.shapeType = ParticleSystemShapeType.Cone; fs.angle = 25; fs.radius = 0.05f;
-        var grow = f.sizeOverLifetime; grow.enabled = true; grow.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.EaseInOut(0, 0.5f, 1, 1.5f));
-        var fade = f.colorOverLifetime; fade.enabled = true;
-        var g = new Gradient();
-        g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0.9f, 0), new GradientAlphaKey(0.6f, 0.4f), new GradientAlphaKey(0, 1) });
-        fade.color = g;
-        var flook = fgo.GetComponent<ParticleSystemRenderer>();
-        flook.sharedMaterial = CampBuilder.Asset("foam", "WildCamping/Spray");
-        flook.sharedMaterial.SetFloat("_Foam", 1);
-        flook.shadowCastingMode = ShadowCastingMode.Off;
+        // Colours, places and sizes come from Rings: the particle's colour tells the shader what it is, alpha its age.
+        foreach (var (name, most) in new[] { ("Foam", 36), ("Sheets", 24) })
+        {
+            bool flat = name == "Foam";
+            var fgo = new GameObject(name);
+            fgo.transform.SetParent(go.transform, false);
+            var f = fgo.AddComponent<ParticleSystem>();
+            var fm = f.main;
+            fm.playOnAwake = false; fm.loop = false; fm.simulationSpace = ParticleSystemSimulationSpace.World; fm.maxParticles = most; fm.gravityModifier = flat ? 0 : 1;
+            fm.startRotation = flat ? new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2) : 0;
+            var fe = f.emission; fe.enabled = true; fe.rateOverTime = 0;
+            var fs = f.shape; fs.enabled = false;
+            var grow = f.sizeOverLifetime; grow.enabled = true; grow.size = new ParticleSystem.MinMaxCurve(1, flat ? new AnimationCurve(new Keyframe(0, 0.25f, 0, 3.5f), new Keyframe(0.2f, 0.9f, 0.6f, 0.6f), new Keyframe(1, 1.2f)) : AnimationCurve.Linear(0, 0.6f, 1, 1.3f));
+            var fade = f.colorOverLifetime; fade.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(0, 1) });
+            fade.color = g;
+            var flook = fgo.GetComponent<ParticleSystemRenderer>();
+            flook.renderMode = flat ? ParticleSystemRenderMode.HorizontalBillboard : ParticleSystemRenderMode.Stretch;
+            flook.velocityScale = 0.06f; flook.lengthScale = 1;
+            flook.sharedMaterial = CampBuilder.Asset("foam", "WildCamping/Spray");
+            flook.sharedMaterial.SetFloat("_Foam", 1);
+            flook.shadowCastingMode = ShadowCastingMode.Off;
+        }
     }
 
     /// Up to 60 spots on the upper side of branches, or on the top of a rock or trunk.

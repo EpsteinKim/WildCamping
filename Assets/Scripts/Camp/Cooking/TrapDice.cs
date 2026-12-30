@@ -6,7 +6,7 @@ public static class TrapDice
 {
     public const float Soaked = 5; // hours in the water before anything is in it
 
-    [Serializable] public struct State { public int where; public Vector3 at; public float yaw; public double laid; public bool lured; public int seed; } // where: 0 by the fire, 1 carried, 2 in the water
+    [Serializable] public struct State { public int where; public Vector3 at; public float yaw; public double laid; public bool lured; public int seed; public Vector3 bank; } // where: 0 by the fire, 1 carried, 2 in the water
 
     /// How many minnows are in it when lifted: none before five hours; usually two to five after a night, fewer without a scrap of fish, now and then none.
     /// The same trap laid at the same hour always gives the same number.

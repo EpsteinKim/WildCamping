@@ -16,6 +16,9 @@ public class Trap : Chore
     float t;
     Transform look;
     Transform[] minnows;
+    Transform peg, stones;
+    LineRenderer cord;
+    MaterialPropertyBlock wet;
     HandHold[] onIt;
     Grip grip;
     Pouch pouch;
@@ -76,11 +79,34 @@ public class Trap : Chore
                 m.SetParent(look, false);
                 if (small.shape) { m.GetComponent<MeshFilter>().sharedMesh = small.shape; m.GetComponent<MeshRenderer>().sharedMaterial = small.skin; }
                 m.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                m.localPosition = new Vector3(0.035f * Mathf.Sin(i * 2.3f), 0.05f + 0.012f * i, 0.24f + 0.06f * i);
+                m.localPosition = new Vector3(0.03f * Mathf.Sin(i * 2.3f), 0.025f + 0.01f * i, 0.26f + 0.035f * i); // gathered on the bottom just past the funnel's throat, where one sees them through it
                 m.localRotation = Quaternion.Euler(0, 180 + 25 * Mathf.Sin(i * 1.7f), 90);
                 m.localScale = Vector3.one * 0.45f;
                 m.gameObject.SetActive(false);
             }
+        }
+        if (!cord)
+        {
+            // Two stones inside hold it on the bed; a cord from the tail to a peg on the bank, which one takes hold of to lift it, and finds it by.
+            stones = new GameObject("Stones in the trap").transform;
+            stones.SetParent(look, false);
+            var stone = Array.Find(camper.fire.GetComponentsInChildren<MeshFilter>(true), f => f.name.ToLower().Contains("stone"));
+            for (int i = 0; i < 2 && stone; i++)
+            {
+                var st = Instantiate(stone.gameObject, stones).transform;
+                foreach (var c in st.GetComponentsInChildren<Collider>()) Destroy(c);
+                st.localPosition = new Vector3(0.02f * (i * 2 - 1), 0.03f, 0.32f + 0.12f * i);
+                st.localRotation = Quaternion.Euler(10, 70 * i, 0);
+                st.localScale = Vector3.one * 0.32f / Mathf.Max(0.05f, stone.sharedMesh ? stone.sharedMesh.bounds.size.magnitude : 1);
+            }
+            cord = new GameObject("Cord to the bank").AddComponent<LineRenderer>();
+            (cord.positionCount, cord.widthMultiplier, cord.numCapVertices, cord.shadowCastingMode) = (2, 0.005f, 0, UnityEngine.Rendering.ShadowCastingMode.Off);
+            cord.sharedMaterial = look.GetComponentInChildren<Renderer>().sharedMaterial;
+            var fork = GetComponent<Rests>() ? GetComponent<Rests>().fork : null;
+            peg = fork ? Instantiate(fork).transform : new GameObject("Peg").transform;
+            peg.name = "Peg of the trap's cord";
+            peg.localScale *= 0.55f;
+            foreach (var c in peg.GetComponentsInChildren<Collider>()) c.enabled = false;
         }
         look.gameObject.SetActive(true);
         if (s.where == 0)
@@ -90,6 +116,26 @@ public class Trap : Chore
             look.SetPositionAndRotation(Ground(f), Quaternion.Euler(0, 200, 0));
         }
         else if (s.where == 2) look.SetPositionAndRotation(s.at, Quaternion.Euler(0, s.yaw, 0));
+        bool laid = s.where == 2;
+        cord.gameObject.SetActive(laid); peg.gameObject.SetActive(laid);
+        if (laid)
+        {
+            peg.SetPositionAndRotation(s.bank, Quaternion.identity);
+            cord.SetPosition(0, look.TransformPoint(0, 0.04f, 0.7f));
+            cord.SetPosition(1, s.bank + Vector3.up * 0.12f);
+        }
+        Wet(laid ? 0.55f : 1);
+    }
+
+    // Wet willow is darker; dry by the fire it is the stick's own colour.
+    void Wet(float shade)
+    {
+        wet ??= new MaterialPropertyBlock();
+        foreach (var r in look.GetComponentsInChildren<Renderer>())
+        {
+            if (r is LineRenderer || r.transform.IsChildOf(stones) || Array.Exists(minnows, m => m && r.transform == m)) continue;
+            r.GetPropertyBlock(wet); wet.SetColor("_BaseColor", new Color(shade, shade * 0.96f, shade * 0.92f, 1)); r.SetPropertyBlock(wet);
+        }
     }
 
     Vector3 Ground(Vector3 p) => new(p.x, camper.ground.SampleHeight(p) + camper.ground.transform.position.y, p.z);
@@ -113,13 +159,15 @@ public class Trap : Chore
         if ((new Vector2(p.x, p.z) - new Vector2(1013.94f, -49.29f)).sqrMagnitude < 3 * 3) return false; // the noon fish's sand (StreamBuilder.Lie)
         float level = Brook.Level(p + Vector3.up * 0.5f);
         if (float.IsNaN(level)) return false;
-        at = new Vector3(p.x, Mathf.Min(level - 0.1f, p.y), p.z);
+        float bed = Ground(p).y;
+        if (level - bed is < 0.3f or > 1.0f) return false; // laid on the bed in some half a metre of water, not where it would stand dry or out of reach
+        at = new Vector3(p.x, bed, p.z);
         yaw = Mathf.Atan2(-along.x, -along.y) * Mathf.Rad2Deg; // its mouth downstream: the small fish come up into it from below
         return true;
     }
 
     /// For the checks: laid there at that hour, and lifted now.
-    public void Place(Vector3 at, float yaw, double laid, bool lured, int seed) { s = new TrapDice.State { where = 2, at = at, yaw = yaw, laid = laid, lured = lured, seed = seed }; Show(); }
+    public void Place(Vector3 at, float yaw, double laid, bool lured, int seed, Vector3 bank) { s = new TrapDice.State { where = 2, at = at, yaw = yaw, laid = laid, lured = lured, seed = seed, bank = bank }; Show(); }
     public void LiftNow() => (act, t, grip) = (Act.Lift, 0, null);
 
     // --- the hands
@@ -143,7 +191,7 @@ public class Trap : Chore
         if (s.where == 1 && Water(out var at, out var yaw))
         {
             s.lured = pouch && pouch.Count(Food.Scrap) > 0 && pouch.Take(Food.Scrap);
-            (s.at, s.yaw, s.laid, act, t) = (at, yaw, Save.Clock(), Act.Lay, 0);
+            (s.at, s.yaw, s.laid, s.bank, act, t) = (at, yaw, Save.Clock(), Ground(transform.position + transform.forward * 0.6f), Act.Lay, 0);
             return;
         }
         if (s.where == 2 && Ready && Free && Looked(2.5f)) (act, t) = (Act.Lift, 0);
@@ -173,8 +221,19 @@ public class Trap : Chore
         // Lifted: up out of the water, streaming, held before the eyes a moment so one sees in.
         int n = TrapDice.Caught(s.seed, s.laid, Save.Clock(), s.lured);
         if (minnows != null) for (int i = 0; i < minnows.Length; i++) if (minnows[i]) minnows[i].gameObject.SetActive(i < n);
-        (grip ??= new Grip(look, eye, Hold)).Hold(dt, new Vector3(0, -0.35f, 0.55f), Quaternion.Euler(-15, 90, 0), 0.6f);
-        if (t < Hold + 1.2f) return;
+        Wet(0.55f);
+        if (cord) cord.gameObject.SetActive(false);
+        if (t < 0.7f)
+        {
+            // Drawn in by the cord, tail first, up out of the water streaming.
+            float k = Mathf.SmoothStep(0, 1, t / 0.7f);
+            look.position = Vector3.Lerp(s.at, s.bank + Vector3.up * 0.35f, k);
+            return;
+        }
+        if (peg) peg.gameObject.SetActive(false);
+        // Held up before the eyes, its mouth to them: one looks in.
+        (grip ??= new Grip(look, eye, 0.5f)).Hold(dt, new Vector3(0.02f, -0.1f, 0.36f), Quaternion.Euler(12, 0, 0), 0.4f); // tail tipped down a little: the eye looks through the throat onto the fish on the bottom
+        if (t < Hold + 1.6f) return;
         for (int i = 0; i < n; i++) camper.GiveFish(0.02f + 0.01f * ((s.seed + i) % 3), Minnow);
         if (minnows != null) foreach (var m in minnows) if (m) m.gameObject.SetActive(false);
         Hint.Say(n == 0 ? "통발이 비었다. 다음에는 생선 조각을 넣어 보자" : n == 1 ? "통발에 피라미 한 마리가 들었다. 모닥불에서 구울 수 있다" : $"통발에 피라미 {n}마리가 들었다. 모닥불에서 굽거나 냄비에 넣을 수 있다");

@@ -76,7 +76,7 @@ public class Day : MonoBehaviour
     Transform eye;
     Angler angler;
     Color moonColour;
-    float thick, clearView, hazeTop, glare, skyPeriod, brightness, darkest;
+    float thick, clearView, hazeTop, glare, skyPeriod, brightness, darkest, toLight;
 
     /// Runs time forward to the next time it is `hour`, easing in and out over `seconds`.
     public static void SkipTo(float hour, float seconds = 8)
@@ -207,7 +207,10 @@ public class Day : MonoBehaviour
         // Leaning over dark water to let a fish go, the eye must not open up for it: hands and sleeves in the sun would burn white. Standing again, it goes on at its own pace.
         // Nor does the eye close for a low sun before it: the pale yellow round it sank to brown, and the land to black.
         // Under a low sun nothing burns, and held it would leave them in the dark.
-        exposure.adaptationSpeedLightToDark.Override(angler && angler.Kneeling ? Mathf.Lerp(1, 0.001f, Ease(3, 12, height)) : 1);
+        // Over a page by night it stands still both ways: it closed for the paper, and the camp round it went black.
+        bool page = IsNight && Journal.Reading;
+        exposure.adaptationSpeedLightToDark.Override(page ? 0.001f : angler && angler.Kneeling ? Mathf.Lerp(1, 0.001f, Ease(3, 12, height)) : 1);
+        exposure.adaptationSpeedDarkToLight.Override(page ? 0.001f : toLight);
         // With no moon, or one that stands behind the mountains, as under closed cloud: the way, the water's edge and the float must still be found.
         float moonless = 1 - Ease(2, 15, Altitude(toMoon)) * Ease(0, 0.3f, lit);
         // Keeps the ground readable under stars alone. A low sun lights whole mountainsides, and their glow fills the shade opposite; without it shade is black.
@@ -342,6 +345,7 @@ public class Day : MonoBehaviour
         skyPeriod = sky.updatePeriod.value;
         brightness = exposure.compensation.value;
         darkest = exposure.limitMin.value;
+        toLight = exposure.adaptationSpeedDarkToLight.value;
         profile.TryGet(out veil);
         moonColour = moon.color;
         thick = clouds.densityMultiplier.value;

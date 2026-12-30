@@ -178,7 +178,7 @@ public partial class Angler
         layTurn = Quaternion.LookRotation(layFork - layButt, Vector3.up);
         (laid, wander) = (true, 0);
         if (!Sim.Ledger) Hint.Once("laid float", "받침에 낚싯대를 걸쳐 두었다. 두 손이 비었습니다. 방울이 톡톡 울리면 낚싯대로 돌아오고, 찌가 쑥 잠기며 세게 울리면 왼쪽 버튼으로 챕니다");
-        else Hint.Once("laid", "낚싯대를 걸쳐 두어 두 손이 비었다. 곁에서 기다리다가, 대 끝의 방울이 세게 울리면 왼쪽 버튼으로 챕니다");
+        else Hint.Once("laid", "낚싯대를 걸쳐 두어 두 손이 비었다. 곁에서 기다리다가, 낚싯대 끝의 방울이 세게 울리면 왼쪽 버튼으로 챕니다");
         Did?.Invoke(TackleSound.Change, tip);
     }
     /// How much sooner a ledgered bait is found: by night the bottom feeders go round the bed, by day less comes along it.

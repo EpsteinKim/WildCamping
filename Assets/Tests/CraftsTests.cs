@@ -29,6 +29,20 @@ public class CraftsTests
         Assert.That(Next(s), Is.Null);
     }
 
+    /// Who strikes well never missed three bites, and never heard of the rest: the second evening tells of it. And noon has the bed.
+    [Test]
+    public void TheSecondDayTellsOfTheBellAndOfNoon()
+    {
+        told.Add("gear"); told.Add("craft Rest");
+        var s = Now();
+        (s.evening, s.fork) = (true, true);
+        Assert.That(Crafts.Next(s).words, Does.Contain("방울").And.Contain("F").And.Length.LessThan(62));
+        told.Add(Next(s));
+        Assert.That(Next(s), Is.Null);
+        s.nap = true;
+        Assert.That(Crafts.Next(s).words, Does.Contain("침낭").And.Length.LessThan(62));
+    }
+
     /// A seat for the water once one has waited beside a rod; the next step of a thing made, as soon as its stuff is there, once.
     [Test]
     public void TheSeatAndTheNextStepAreTold()

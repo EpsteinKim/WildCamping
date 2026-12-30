@@ -353,6 +353,34 @@ public static partial class WalkCheck
         Gear.Restore(null); Close();
     }
 
+    /// A good fish lost at the drowned wood in the evening, the line about it, the page of the notebook, and the next day by morning and by evening. Tools/unity.sh WalkCheck.Returning "WALKED"
+    public static void Returning()
+    {
+        Ready(18, 2);
+        const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        int day = 2; Save.Clock = () => day * 24 + Day.Hour;
+        foreach (var k in new[] { "fed", "woke", "notebook", "look round", "run", "map", "morning bait", "bait out", "hook bare", "at 개울", "night", "rain", "to water", "brook rods", "way to 개울", "cast", "bed", "lamp in hand", "boat here", "cook here", "wood here", "light here", "tying stuff", "bell", "drying", "gear", "soup", "chum how", "hooked" }) Hint.Done(k);
+        Diary.Restore(null); Keep("rod", "slept", "bait"); Shore(); Play(6);
+        // The turns of the fight as the angler hears of them, of a carp hooked at the drowned wood.
+        Angler.Catches.Add(new Catch { kind = "잉어", kg = 1.6f, hours = 24 + 15, where = "잠긴 나무", reach = Beats.Wood, by = "bait:6" });
+        void On(FishingEvent e) => typeof(Notebook).GetMethod("Fished").Invoke(null, new object[] { e, 3.4f, 14f, "잉어", Beats.Wood, "float", Pouch.Name(Food.Worm) });
+        // Only a journey under way is written down; open for these two calls, nothing is saved.
+        var open = typeof(Save).GetProperty("Open"); open.SetValue(null, true); On(FishingEvent.Hooked); On(FishingEvent.LineBroke); open.SetValue(null, false);
+        Debug.Log($"WALK written: {string.Join(" / ", Diary.Seen.Select(s => s.what))}");
+        guide.Begin(); Hint.Over();
+        bool said = Until(() => Hint.Told("got away") && line != "", 15); Play(0.8f); Shot("lost"); Debug.Log($"WALK got away: said {said}: {line}"); Hint.Done("got away");
+        var book = player.GetComponent<Notebook>();
+        void Page(string file) => NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", Any).Invoke(book, new object[] { root, 0 }), $"{folder}/{file}.jpg");
+        Page("evening");
+        day = 3; Object.FindAnyObjectByType<Day>().Show(6.5f); Hint.Over(); Play(3); guide.Think();
+        Debug.Log("WALK wishes " + string.Join(" / ", Wishes.Of(day, Angler.Catches).Select(w => w.wish.Words)));
+        Call(guide, "Risen"); Play(2.5f); Shot("morning"); Debug.Log($"WALK morning: {line}"); Page("morning-page");
+        Object.FindAnyObjectByType<Day>().Show(18); Hint.Over(); Play(8);
+        if (guide.Where(Beats.Wood) is { } wood) Look(wood + Vector3.up);
+        Play(1.5f); Shot("dusk"); Debug.Log($"WALK dusk, the wood at {guide.Where(Beats.Wood)}");
+        Close();
+    }
+
     /// Turns the bow to a place and rows there, until something is so.
     static bool Row(Vector3 to, Func<bool> so, float longest)
     {

@@ -7,7 +7,7 @@ public class Engraving : Handwork
     const float Left = -0.1f; // m along the rod from the fish to the left hand, whose thumb ends 3 cm behind the tail
     const float Cuts = 0.7f, Pull = 0.02f, Slow = 2.5f, Rolls = -30; // share of the work with the knife; m a pull, and how much longer it takes than the way to the next line; degrees the rod is rolled towards the lap, where the thumb can lie on the mark
     const int Sides = Angler.LineSides;
-    static readonly Vector3 Before = new(-0.06f, 0.02f, 0.33f), Point = new(0, 0.005f, 0.132f), Fingers = new(0, 0, 0.045f); // the mark from the eye, so far to the left that the fingers end where the words below begin; on the knife (make_carved.py)
+    static readonly Vector3 Before = new(-0.06f, 0, 0.33f), Point = new(0, 0.005f, 0.132f), Fingers = new(0, 0, 0.045f); // the mark from the eye, so far to the left that the fingers end where the words below begin; on the knife (make_carved.py)
     static readonly Quaternion Across = Quaternion.LookRotation(new Vector3(0.77f, 0.64f, 0), new Vector3(0, 0.35f, -0.94f)); // in the view's own axes: the rod up to the right, or the left wrist cannot come from beneath; the mark to the eye
 
     class Line { public Mesh mesh; public Vector3[] at; public bool back; public float from, to; public int pulls, faces; }
@@ -134,7 +134,7 @@ public class Engraving : Handwork
     public override bool After(float dt, float t)
     {
         const float seen = 1.9f, end = 2.4f;
-        grip.Hold(dt, Before + new Vector3(0.03f, 0.035f, -0.05f) * Ease(0, 0.6f, t) + new Vector3(-0.1f, -0.5f, 0) * Ease(seen, end, t), Rolled(1 - Ease(0, 0.6f, t) + 0.25f * Mathf.Sin(t * 2.2f)));
+        grip.Hold(dt, Before + new Vector3(0.03f, 0.055f, -0.05f) * Ease(0, 0.6f, t) + new Vector3(-0.1f, -0.5f, 0) * Ease(seen, end, t), Rolled(1 - Ease(0, 0.6f, t) + 0.25f * Mathf.Sin(t * 2.2f)));
         camper.Held[0] = onRod;
         return t < end;
     }

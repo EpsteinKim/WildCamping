@@ -10,7 +10,7 @@ public static partial class WalkCheck
     {
         const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         void Part(string what, System.Action run) { try { run(); } catch (System.Exception e) { Debug.Log($"WALK {what} failed: {e.InnerException ?? e}"); } }
-        (W, H) = (1120, 630);
+        (W, H) = (1200, 675);
         Begin(17.5f); Known(); Keep("rod", "slept", "bait", "ate");
         var pouch = player.GetComponent<Pouch>(); Call(pouch, "Awake"); var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake");
         Gear.Restore(null); Stuff.Restore(null);
@@ -83,15 +83,16 @@ public static partial class WalkCheck
             all = forage.Around.Where(f => f.food == Food.Resin).OrderBy(f => (f.at - fire).sqrMagnitude).ToArray();
             Debug.Log($"WALK resin on {((System.Collections.ICollection)Of(forage, "weeping"))?.Count} trunks in all, {all.Length} within reach, from the fire: {string.Join(", ", all.Select(f => $"{(f.at - fire).magnitude:0} m"))}");
             for (int i = 0; i < all.Length && i < 3; i++) Seen(all[i], $"resin-seen-{i}");
-            Picked(all[0], "resin-day", new[] { 0.4f, 0.7f, 0.9f, 1, 1.08f, 1.2f, 1.4f, 1.6f, 5.3f });
+            Picked(all[0], "resin-day", new[] { 0.9f, 1.4f });
+            Stand(fire + (all[0].at - fire).normalized * 2, all[0].at); Look(all[0].at); Play(1); Shot("resin-from-the-fire");
         });
-        Part("fish", () => Run("fish", Gear.Steps.First(s => s.thing == Gear.Thing.Sign), new[] { 0.5f, 2.6f, 2.8f, 3, 3.2f, 3.4f, 6.5f, 7.2f, 7.9f, 8.2f, 11 }));
+        Part("fish", () => Run("fish", Gear.Steps.First(s => s.thing == Gear.Thing.Sign), new[] { 3f, 7.9f, 11 }));
         Part("resin by night", () =>
         {
             Object.FindAnyObjectByType<Day>().Show(22.5f); typeof(Lamplight).GetField("checkedAt", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, -9f);
             var find = all[1]; Seen(find, "resin-night-seen");
             Stand(find.at + find.bark.outward * 2.2f, find.at); Lamp();
-            Picked(find, "resin-night", new[] { 0.9f, 1.08f, 1.4f });
+            Picked(find, "resin-night", new[] { 1.08f });
         });
         Gear.Restore(null); Stuff.Restore(null); Close();
     }

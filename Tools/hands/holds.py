@@ -13,6 +13,10 @@ class Seat(Grip):
     def stem(p):  # the reel's leg, thicker where it leaves the foot, and the gearbox; the flesh between two fingers gives a little more there
         c=np.interp(-p[:,1],(.013,.022,.036,.05,.062,.074),(.1552,.1543,.152,.147,.1425,.14)); g=np.clip(1-(-p[:,1]-.0145)/.006,0,1); q=np.hypot(np.maximum(np.abs(p[:,0])-.0012,0)/(.0036+.0022*g),(p[:,2]-c)/(.0082+.0025*g))
         leg=np.where((p[:,1]<-.012)&(p[:,1]>-.075),(q-1)*np.minimum(.0036+.0022*g+np.abs(p[:,2]-c)*.55,.0082),.02); return .0013+np.minimum(leg,box(p,(0,-.085,.138),(.014,.019,.025)))
+class Pen(Pinch):
+    """Long behind the fingers: it lies on the web of the thumb and goes into no part of the hand."""
+    HAND=R.v[np.flatnonzero(R.W[:,H]>.3)[::3]]
+    def body(s,x): T,W=s.place(x); d=np.sort(s.d(Pen.HAND@T.T+W)); return Pinch.body(s,x)+900*np.clip(-d[0]-.001,0,1)+4*np.clip(-d-.001,0,1).sum()+40*max(0,d[0]-.001)
 # The fist closed on the reel seat, the stem between middle and ring finger; the start has it there, a blind search leaves it behind the ring finger.
 spin=Seat(.155,slope=1.0,roll=(-14,-5),want=dict(middle=1.8),firm=True,along=.15,top=-.9,close=165,wrap=95)
 SPIN=dict(at=[1.0,*LIES[1:3],0,-9,LIES[5]],index=[-.35,50,80,42],middle=[-.45,50,92,50],ring=[.45,77,78,34],little=[.4,78,68,34],thumb=[.6,-.3,0,0,0,0])
@@ -27,8 +31,11 @@ JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None,FLY),butt=(bar(.0128,slope=.8,roll
  stick=(bar(.0085,slope=1.0,roll=(8,25),wrap=95,firm=True,along=1.1,top=-.25,close=150),None,dict(FLY,at=[1.0,LIES[1]-.004,LIES[2],0,10,LIES[5]],index=[-.1,60,90,50],middle=[0,68,95,50],ring=[0,74,95,48],little=[.05,78,85,44])),
  # Whittling (Whittling.cs): the wood in the left hand, its thumb along it towards the cut, and the knife's handle, the thumb along the blade's back.
  wood=(bar(.0102,slope=1.0,roll=(8,25),wrap=95,firm=True,along=1.1,top=-.25,close=150),None,dict(FLY,at=[1.0,LIES[1]-.002,LIES[2],0,10,LIES[5]],index=[-.1,58,86,46],middle=[0,66,90,46],ring=[0,72,88,44],little=[.05,76,78,40])),
+ cork=(bar(.0125,slope=1.0,roll=(8,25),wrap=95,firm=True,along=1.1,top=-.25,close=150),None,dict(FLY,at=[1.0,LIES[1]-.004,LIES[2],0,10,LIES[5]],index=[-.1,58,86,46],middle=[0,66,90,46],ring=[0,72,88,44],little=[.05,76,78,40])), # the rod held for the knife (Engraving.cs)
  knife=(bar(.0116,slope=1.0,roll=(8,25),wrap=95,firm=True,along=1.1,top=-.25,close=150),None,dict(FLY,at=[1.0,LIES[1]-.001,LIES[2],0,10,LIES[5]],index=[-.1,56,83,44],middle=[0,64,87,43],ring=[0,70,83,41],little=[.05,74,73,37])),
  pinch=(Pinch(.0012,.006,(.22,-.914,-.342),(.074,.365,-.928),.6,('index',),(-90,)),(-.0278,-.075,.085)),
+ # The knife as a pencil, for lines cut into cork (Engraving.cs): the front of its handle between thumb, forefinger and middle finger, the rest of it over the web of the thumb. Origin: 6 mm behind the handle's front.
+ pencil=(Pen(.0105,.007,(.12,-.76,.64),(-.55,-.6,-.6),.6,('index','middle'),(-50,-140),idle=((48,64),(60,74),(66,72))),(-.04,-.058,.115),dict(KNOB,index=[0,36,42,20],middle=[0,46,54,26],thumb=[.3,-.5,0,15,15])),
  # A reel's handle as people wind (with the side of the forefinger behind it, only a thumb was seen on it): the pad of the thumb against those of the first two fingers, the others curled below; the knob turns between them.
  # The hook in a fish's mouth: as `pinch`, but the fingers less folded back under the hand, ring finger and little finger in the palm.
  take=(Pinch(.0012,.006,(-.15,-.72,.68),(-.12,-.66,-.74),.6,('index',),(-90,),idle=((50,66),(64,76),(70,74))),(-.026,-.066,.104)),
@@ -38,6 +45,7 @@ JOBS=dict(spin=(spin,None,SPIN),fly=(fly,None,FLY),butt=(bar(.0128,slope=.8,roll
  flyknob=(Pinch(.0043,.008,(-.2,-.55,.81),(-.12,-.83,-.54),.6,('index',),(-90,),idle=FIST,like=dict(index=(52,64,24))),(-.024,-.066,.085),dict(KNOB,index=[0,50,64,26],middle=[0,64,82,44],ring=[0,72,86,45],little=[0,76,84,44])))
 # The winding hand sits 7 mm out along the knob of make_rods.py (Hands.cs), so the finger ends lie over its inner end: its true outline there, not a long bar.
 k=JOBS['crank'][0]; k.span=(-.006,.0208); k.radius=lambda z:np.interp(z-.007,(-.013,-.0112,-.0065,-.002,.002,.007,.011,.0138),(.004,.0078,.0099,.0105,.0103,.0092,.0077,.0054))
+JOBS['pencil'][0].span=(-.1,.007)
 CLOSED=dict(at=[.45,.055,0,0,90,0],index=[0,88,111,68],middle=[0,88,111,68],ring=[0,88,111,66],little=[0,88,110,62],thumb=[.5,-1.1,20,50,30,0])
 FISTS=(4,10,18,30,45,60)  # mm: a whole hand round a bar of each radius, the back of the hand at +y; the game goes between them
 # 18: an oar, the hatchet, a stick: the thumb closes round it under the fingers and none of them stands off its neighbour (along below -1).

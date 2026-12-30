@@ -244,7 +244,7 @@ public class Melting : Handwork
     }
 
     /// A lump with flats, no two alike.
-    static Mesh Lump(float size, int seed)
+    internal static Mesh Lump(float size, int seed)
     {
         var path = new Vector3[7];
         for (int i = 0; i < 7; i++) { float k = i / 6f; path[i] = new Vector3(0.18f * size * Mathf.Sin(k * 6 + seed), 0.15f * size * Mathf.Sin(k * 9 + seed * 2), (k * 2 - 1) * size); }

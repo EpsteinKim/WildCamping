@@ -175,6 +175,7 @@ public static partial class WalkCheck
         frames++; filming = false;
     }
 
+    static double shown; // the hour of the last picture
     static void Shot(string name, bool all = false)
     {
         if (film >= 0 && !filming) { Said(name); return; }
@@ -186,6 +187,9 @@ public static partial class WalkCheck
         guide.Outline(all); guide.Aim();
         guide.glow.enabled = Glow.Tick(1);
         if (Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure)) exposure.adaptationMode.Override(AdaptationMode.Fixed); // no time passes here in which the eye could open
+        // Clouds remember earlier pictures, and in the gaps between trees on a ridge only a sixteenth of that goes with each: after a leap in the hours the evening's sky burnt there by night as white squares. The game never leaps with open eyes.
+        if (System.Math.Abs(Day.Clock - shown) > 0.1) HDCamera.GetOrCreate(cam).Reset();
+        shown = Day.Clock;
         MirrorBuilder.Take(cam);
         System.Action each = hours > 0 ? () => { life.Tick(0.001f); ReadingCheck.RainFrame(); } : null;
         if (player.TryGetComponent<Bounce>(out var back)) for (int i = 0; i < 3; i++) { BodyCheck.Render(cam, 3, each); back.Refresh(); } // the light thrown back on the hands goes by the sky and the eye of a picture before: without it they were black before the fire

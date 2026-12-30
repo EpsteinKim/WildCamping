@@ -102,19 +102,38 @@ public class NoonTests
                     all++;
                     calls = 0;
                     (UnityEngine.Vector3 stand, UnityEngine.Vector3 lands)? last = null;
-                    foreach (var so in Lead.From(rig, stand, fish, face, fly ? 8 : 5, fly ? 9.9f : 14, 9.3f, Flow, p => Flow(p) != default, (_, _) => true)) last = so;
+                    foreach (var so in Lead.From(rig, 1, stand, fish, face, fly ? 8 : 5, fly ? 9.9f : 14, 9.3f, Flow, p => Flow(p) != default ? 1 : 0, _ => 0, (_, _) => true)) last = so;
                     most = System.Math.Max(most, calls);
                     if (last is not { } post) { none++; continue; }
                     var mark = post.lands; stand = post.stand;
-                    Assert.That(Lead.Passes(rig, mark, stand, fish, face, Flow, out float nearest), $"{i} {aside} {bank}");
+                    Assert.That(Lead.Passes(rig, 1, mark, stand, fish, face, Flow, out float nearest), $"{i} {aside} {bank}");
                     Assert.That(nearest, Is.LessThan(fly ? 0.9f : rig == Lead.Rig.Lure ? 3 : 4), $"{i} {aside} {bank}");
                     if (fly) mark = stand + (mark - stand).normalized * 9.3f; // it goes as far as a first cast goes, not as far as the ring is
-                    for (int k = 0; k < 8; k++) { astray++; if (Lead.Passes(rig, mark + new UnityEngine.Vector3(UnityEngine.Mathf.Cos(k * UnityEngine.Mathf.PI / 4), 0, UnityEngine.Mathf.Sin(k * UnityEngine.Mathf.PI / 4)) * 0.5f, stand, fish, face, Flow, out _)) past++; }
+                    for (int k = 0; k < 8; k++) { astray++; if (Lead.Passes(rig, 1, mark + new UnityEngine.Vector3(UnityEngine.Mathf.Cos(k * UnityEngine.Mathf.PI / 4), 0, UnityEngine.Mathf.Sin(k * UnityEngine.Mathf.PI / 4)) * 0.5f, stand, fish, face, Flow, out _)) past++; }
                 }
         System.Console.WriteLine($"{rig}: {all} places, {none} without a mark, {past} of {astray} astray by half a metre pass; {most} calls at most");
         Assert.That(most, Is.LessThan(12000), "looks at the current so often: some 1 ms here, several in the game, given out over frames (Guide.Reckon)");
         Assert.That(none, Is.LessThan(all / 5), $"{none} of {all} without a mark");
         Assert.That(past, Is.GreaterThan(astray * 0.8f), $"{past} of {astray}");
+    }
+
+    /// Over a straight, even current: from a slope one is sent to flat ground beside it, but not where nobody can stand; and a ring clear of stones comes before one that touches them.
+    [Test]
+    public void OneStandsOnFlatGroundWhereThatPassesAsWell()
+    {
+        UnityEngine.Vector3 fish = default, face = UnityEngine.Vector3.forward, stand = new(3, 0, -7.5f);
+        ((UnityEngine.Vector3 stand, UnityEngine.Vector3 lands)? last, float level) Best(System.Func<UnityEngine.Vector3, float> open, bool held)
+        {
+            var beside = UnityEngine.Vector3.Cross(UnityEngine.Vector3.up, stand.normalized);
+            float Steep(UnityEngine.Vector3 p) => UnityEngine.Vector3.Dot(p - stand, beside) > 0.5f ? 0.05f : 0.29f;
+            (UnityEngine.Vector3, UnityEngine.Vector3)? last = null;
+            foreach (var so in Lead.From(Lead.Rig.Fly, 1, stand, fish, face, 8, 9.9f, 9.3f, _ => new(0, 0, -0.5f), open, Steep, (at, _) => !held || Steep(at) > 0.1f)) last = so;
+            return (last, last is { } l ? Steep(l.Item1) : 9);
+        }
+        Assert.That(Best(_ => 1, false).level, Is.LessThan(0.1f));
+        Assert.That(Best(_ => 1, true).level, Is.GreaterThan(0.1f).And.LessThan(1));
+        var there = Best(_ => 1, false).last.Value.lands;
+        Assert.That(Best(p => (p - there).magnitude < 0.3f ? 0.1f : 1, false).last.Value.lands, Is.Not.EqualTo(there));
     }
 
     /// Brook.Drift as it is, but for Stream.Flow, which only wakes in Unity: whether it is wet there, then the current, each by the nearest node.

@@ -20,8 +20,13 @@ public static class Noon
     /// The fish of the day: there now; the player has had it before the eyes; it has bolted and is not back yet.
     public static bool Here, Spotted, Fled;
 
+    /// How shy the fish of the day is, as Holding frightens it; until it is there, the shyest there is.
+    public static float Timid = 1;
+    /// The guide shows where to throw to it, and one stands there: its own mark makes way.
+    public static bool Marked;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Forget() { Lie = null; Here = Spotted = Fled = false; }
+    static void Forget() { Lie = null; Here = Spotted = Fled = Marked = false; Timid = 1; }
 
     /// Sun on clear water. Under cloud or rain nothing is to be seen from the bank.
     public static bool Open(double clock) => clock % 24 is >= From and < Until && Weather.At(clock) is { Rain: < 0.1f, Cloud: < 0.5f } && Spate.At(clock) < 0.25f;

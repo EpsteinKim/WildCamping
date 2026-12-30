@@ -2057,8 +2057,10 @@ public static partial class WalkCheck
         Walk(stand, 0.3f); Says("walked to the stand"); Debug.Log($"WALK there: {Fish()}");
         Look(lands + away * 1.5f); float came = clock;
         Until(() => Noon.Spotted, 12); Debug.Log($"WALK made out after {clock - came:0.0} s: {Fish()}");
-        Stand(stand + away * 4, lands); Play(0.5f); Shot("d0-stand"); Stand(stand, lands); Look(lands + away * 1.5f); Play(1);
-        for (int i = 0; i < 10; i++) { Play(0.3f); Shot($"d1-marks{i}"); }
+        // Time.time stands still here and no mark of Glow.Note goes by itself: those of the steps before are taken away.
+        void Unmark() => ((System.Collections.IList)typeof(Glow).GetField("noted", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null)).Clear();
+        Stand(stand + away * 4, lands); Unmark(); Play(0.5f); Shot("d0-stand"); Stand(stand, lands); Look(lands + away * 1.5f); Play(1);
+        for (int i = 0; i < 10; i++) { Unmark(); Play(0.3f); Shot($"d1-marks{i}"); }
         Settings.Now.guide = 0;
         for (int i = 0; i < 10; i++) { Play(0.3f); Shot($"d2-bare{i}"); Debug.Log($"WALK bare{i}: {Fish()}"); }
         Settings.Now.guide = 2; Play(8); Says("watched");

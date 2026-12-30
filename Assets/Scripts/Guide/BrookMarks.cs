@@ -24,6 +24,9 @@ public partial class Guide
     /// The brook's first fish is still to be caught, by one who is at a pool with a place to stand.
     bool Learning => post != null && (noon > 1 ? noon == 3 || !there : goal.where == Goals.Stream || goal.key == "bait" && Baited);
 
+    /// Half the ring one throws at: before the fish of the noon no larger than the error it was reckoned for.
+    float Round => noon > 1 ? Lead.Error : Spread;
+
     /// What one looks at to throw there: the fly comes down a little to the left of the look.
     Vector3 Eyed => Learning && angler.Way == Tackle.Fly ? Ring + Vector3.Cross(Vector3.up, Ring - post.Value.stand).normalized * Angler.FlyAside : Ring;
 
@@ -68,6 +71,7 @@ public partial class Guide
     readonly IEnumerator<(Vector3 stand, Vector3 lands)?>[] reckoning = new IEnumerator<(Vector3, Vector3)?>[3];
     readonly bool[] reckoned = new bool[3];
     readonly System.Diagnostics.Stopwatch spent = new();
+    float timid; // the fish they were reckoned for
     /// Where to stand and where to throw to the fish of the noon with the rod in the hand (Lead): the current keeps its way at high and at low water, so it is looked for once for each rod. Null until that is done.
     (Vector3 stand, Vector3 lands)? Leads => reckoned[(int)angler.Way] ? leads[(int)angler.Way] ?? sunny : null;
 
@@ -75,6 +79,7 @@ public partial class Guide
     void Reckon()
     {
         int way = (int)angler.Way;
+        if (timid != Noon.Timid) { timid = Noon.Timid; System.Array.Clear(reckoned, 0, 3); System.Array.Clear(reckoning, 0, 3); }
         if (noon == 0 || reckoned[way] || Noon.Lie is not { } lie || sunny is not { } sun || Flat(sun.stand - transform.position).sqrMagnitude > 30 * 30) return;
         spent.Restart();
         var work = reckoning[way] ??= Reckoned(way, lie, sun);
@@ -89,12 +94,13 @@ public partial class Guide
     {
         float top = Brook.Level(lie);
         Vector3 Top(Vector3 p) => new(p.x, top, p.z);
-        bool Open(Vector3 p) => Brook.Level(Top(p)) is var level && Mathf.Abs(level - top) < 0.15f && level - Height(p) > 0.4f && !Physics.CheckSphere(Top(p) + Vector3.up * 0.1f, 0.45f);
+        // A stone at the ring's edge is borne, but a ring without one is better.
+        float Open(Vector3 p) => !(Brook.Level(Top(p)) is var level && Mathf.Abs(level - top) < 0.15f && level - Height(p) > 0.4f) || Physics.CheckSphere(Top(p) + Vector3.up * 0.1f, 0.45f) ? 0 : Physics.CheckSphere(Top(p) + Vector3.up * 0.1f, Lead.Error) ? 0.1f : 1;
         var pool = Brook.Down[0];
         foreach (var n in Brook.Down) if ((n.at - Flat(lie)).sqrMagnitude < (pool.at - Flat(lie)).sqrMagnitude) pool = n;
         bool Stands(Vector3 stand, Vector3 lands) { var ring = pool; ring.at = Flat(lands); return Worth(Flat(stand), ring, 1) > 0; }
         bool fly = way == (int)Tackle.Fly;
-        return Lead.From((Lead.Rig)way, sun.stand, Top(lie), Noon.Face, fly ? Near_ : 5, fly ? Far_ : 14, fly ? First : Flat(sun.lands - sun.stand).magnitude, p => Brook.Drift(Top(p)), Open, Stands).GetEnumerator();
+        return Lead.From((Lead.Rig)way, timid, sun.stand, Top(lie), Noon.Face, fly ? Near_ : 5, fly ? Far_ : 14, fly ? First : Flat(sun.lands - sun.stand).magnitude, p => Brook.Drift(Top(p)), Open, p => Slope(Flat(p)), Stands).GetEnumerator();
     }
 
     /// Where the fish of the noon lies: below the ring, so that what comes down there drifts past its nose, and as far to the side as that allows, for the line lies between the ring and the stand (Wary.Line, Wary.InLane).
@@ -223,6 +229,14 @@ public partial class Guide
         return least;
     }
 
+    /// The most the ground rises or falls within half a metre of it.
+    float Slope(Vector2 at)
+    {
+        float here = On(at).y, most = 0;
+        for (int i = 0; i < 4; i++) most = Mathf.Max(most, Mathf.Abs(On(at + new Vector2(i % 2 == 0 ? 0.5f : 0, i % 2 == 0 ? 0 : 0.5f) * (i < 2 ? 1 : -1)).y - here));
+        return most;
+    }
+
     /// How good it is to stand there and throw to that pool; 0: not at all.
     float Worth(Vector2 stand, in Brook.Node pool, float deep)
     {
@@ -236,8 +250,7 @@ public partial class Guide
         float top = Brook.Top(pool);
         float water = Brook.Level(feet + Vector3.up * (top - feet.y)), over = feet.y - top;
         if (!float.IsNaN(water) && water - feet.y > 0.12f || over > 0.9f || over < -0.35f) return 0; // no deeper than the ankles, no high bank, and no step of the brook between
-        float slope = 0;
-        for (int i = 0; i < 4; i++) slope = Mathf.Max(slope, Mathf.Abs(On(stand + (Vector2)(Quaternion.Euler(0, 0, i * 90) * Vector2.right) * 0.5f).y - feet.y));
+        float slope = Slope(stand);
         if (slope > 0.3f) return 0;
         // Nothing but water, and no boulder out of it, for two metres before the ring and one behind it, and the pool seen over the ground between.
         for (float m = far - 2; m < far + 1.1f; m += 0.5f) { var p = stand + way * m; if (!(Mathf.Abs(Brook.Level(new Vector3(p.x, top, p.y)) - top) < 0.15f) || /* NaN too; and no step of a cascade in the ring */ Physics.CheckSphere(new Vector3(p.x, top + 0.1f, p.y), 0.45f)) return 0; }

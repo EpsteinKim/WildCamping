@@ -135,6 +135,7 @@ public class Holding : Creature
         if (Noon.Pick(day, spot, out float kg, out float strength) is not { } who) return;
         var g = Put(who, Waters.Stream, home, level, Noon.Face);
         (g.key, g.hours, g.noon) = (key, -day, true);
+        Noon.Timid = Mathf.Max(0.2f, who.shy);
         var f = Join(g, kg, strength);
         Noon.Here = true;
         if (!watched) return;
@@ -144,7 +145,7 @@ public class Holding : Creature
         for (float up = 5; up > 1; up -= 0.5f) if (home + g.face * up is var from && level - Floor(g, from) > 0.35f) { f.at = new Vector3(from.x, Floor(g, from) + 0.12f, from.z); break; }
     }
     int middayOf = -1;
-    float stood;
+    float stood, marked; // seconds: before the noon's fish; with the place to throw at shown
 
     /// It has been before the eyes long enough to be made out: the shadow, or the fish.
     void Eyed(Group g, One f, float dt)
@@ -152,7 +153,10 @@ public class Holding : Creature
         if (!w.eye || !f.Seen || f.doing == Doing.Bolt) return;
         // Whoever stands and has looked in vain for some seconds is shown it.
         stood = g.noon && w.pace < 0.3f && Flat(f.at, w.Feet) < 12 ? stood + dt : g.noon ? 0 : stood;
-        if (g.noon && stood is > 3 and < 10) Glow.Note("물고기", f.at, 0.35f, 0.3f, 0, Mathf.Min(1, 10 - stood));
+        if (g.noon) marked = Noon.Marked ? marked + dt : 0;
+        if (g.noon && stood is > 3 and < 10) Glow.Note("물고기", f.at, 0.35f, 0.3f, 0, Noon.Marked ? 0 : Mathf.Min(1, 10 - stood));
+        // Two marks lay on each other and hid the fish (walk/495): from the place to throw from a pale ring without a name says once more where it is, then the shadow alone.
+        if (g.noon && marked is > 0 and < 2) Glow.Note(null, f.at, 0.35f, 0.1f, 0, 0.5f * Mathf.Min(1, 2 * (2 - marked)));
         var to = f.at - w.eye.transform.position;
         if (to.sqrMagnitude > 14 * 14 || Vector3.Angle(to, w.eye.transform.forward) > 14) return;
         f.eyed += dt;

@@ -133,8 +133,9 @@ public static class CampLook
                 lamp.beam.colorTemperature = lamp.flame.colorTemperature = Lantern.Kelvin; // the saved world may hold an older one
                 if (w[0].Contains("set")) lamp.lantern.SetPositionAndRotation(new Vector3(to.x, ground.SampleHeight(to) + ground.transform.position.y, to.z), Quaternion.identity); // put down where one looks
                 if (held) lamp.lantern.SetPositionAndRotation(cam.transform.TransformPoint(new Vector3(-0.2f, -0.24f, 0.52f)), Quaternion.Euler(0, cam.transform.eulerAngles.y + 20, 0));
+                if (w[0].Contains("aboard")) typeof(Lantern).GetMethod("Board", hidden).Invoke(lamp, new object[] { Object.FindAnyObjectByType<Boat>() });
                 typeof(Lantern).GetMethod("Light", hidden).Invoke(lamp, new object[] { true });
-                lamp.beam.cookie = (Texture)typeof(Lantern).GetMethod("Spread", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { 0.2466f, 3f, 0f, held }); // as Begin does
+                lamp.beam.cookie = (Texture)typeof(Lantern).GetMethod("Spread", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { 0.2466f, 3f, lamp.Roofed ? Lantern.Up : 0f, held }); // as Begin does
             }
             if (w[0].Contains("pot")) { var pot = Object.FindAnyObjectByType<Pot>(); pot.Hang(); for (int i = 0; i < 90; i++) { pot.Tick(1 / 30f); fire.Tick(1 / 30f); } }
             if (w[0].StartsWith("burn")) Debug.Log($"TOP of the wood {fire.Top:0.000} m, {burnt:0} s"); // a pot hangs over it (Pot)

@@ -181,7 +181,7 @@ public static class NightCheck
     public static void Storm() => Storm(false);
     /// `HeldByNight`: hand, sleeve, cork and fish against boat and shore on open water, in rain and by the moon; then the share of the sky's light they get at other hours and by fire and lantern.
     public static void HeldByNight() => Storm(true);
-    /// A trout in both hands on the shore at ten by the moon, there with the lantern on the ground, at noon, and the rod in the boat by its lantern. Tools/unity.sh NightCheck.FishByMoon "NIGHT SEEN"
+    /// A trout in both hands on the shore at ten by the moon, there with the lantern on the ground, the rod in the boat and on the seat by its lantern (there without a moon too), and what a lantern lights in the camp. Tools/unity.sh NightCheck.FishByMoon "NIGHT SEEN"
     public static void FishByMoon()
     {
         Open("moonfish", 22, m => m is > 0.45f and < 0.8f, fires: false);
@@ -194,12 +194,26 @@ public static class NightCheck
         typeof(HandsCheck).GetMethod("Land", Own).Invoke(null, new object[] { "무지개송어", 0.6f });
         for (int i = 0; i < 240; i++) { angler.Tick(Dt); hands.Draw(Dt); }
         At(22);
+        void Told() { foreach (var r in (System.Collections.Generic.List<Renderer>)typeof(Bounce).GetField("held", Own).GetValue(bounce)) if (r && r.enabled && r.gameObject.activeInHierarchy && r.name is "skin" or "sleeve" or "jacket") Debug.Log($"HELD   {r.name} {lantern.Lux(r.bounds.center):0.00} lux, {(r.bounds.center - lantern.beam.transform.position).ToString("0.00")} from the beam, layers {r.renderingLayerMask}"); }
         Take("moon");
-        Put(On(player.transform.position + new Vector3(-0.6f, 0, -0.9f)), 0); Take("lantern");
-        Call(lantern, "Light", false);
-        At(12); Take("noon");
-        At(22); Call(angler, "NewRig"); InBoat(); cam.transform.localRotation = Quaternion.Euler(14, 0, 0); Call(lantern, "Board", boat); Call(lantern, "Light", true); Take("boat");
+        Put(On(player.transform.position + new Vector3(-0.6f, 0, -0.9f)), 0); Take("lantern"); Told();
+        Call(angler, "NewRig"); InBoat(); cam.transform.localRotation = Quaternion.Euler(14, 0, 0); Call(lantern, "Board", boat); Take("boat"); Told();
+        Call(lantern, "Drop", new Pose(shore, Quaternion.identity));
+        AtSeat(); Hang(); Take("seat"); Told();
+        double dark = When(22, m => m < 0.05f, false); Save.Clock = () => dark; day.Show(dark); Take("seat-moonless");
+        cam.transform.localPosition = Vector3.up * Camper.Standing;
+        var hearth = Object.FindAnyObjectByType<Campfire>().transform.position; var way = Vector3.ProjectOnPlane(home - hearth, Vector3.up).normalized;
+        Stand(On(hearth + way * 6), Quaternion.LookRotation(-way).eulerAngles.y, 0); Put(On(hearth + way * 2.5f), 0); Take("camp");
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
+    /// Sitting on one's own seat at the water, the lantern on its stick (Stool.Set, reckoned here: Open takes the stool away).
+    static void AtSeat() { AtShore(); cam.transform.localPosition = Vector3.up * 1.115f; Stand(player.transform.position, -90, 14); }
+    static void Hang()
+    {
+        var top = (float)typeof(Lantern).GetField("top", Own).GetValue(lantern);
+        Put(player.transform.TransformPoint(-0.79f, 1.03f - top, 0.53f), 0);
+        lantern.beam.cookie = (Texture)typeof(Lantern).GetField("roofed", Own).GetValue(lantern);
     }
 
     static void Storm(bool held)

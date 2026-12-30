@@ -23,6 +23,8 @@ public class Lantern : Chore
     const float Over = 0.6f, OverIndoors = 0.3f;
     /// Under a roof the light goes up as well, and from lower: from where it lights the open ground it stood close before the tent's cloth, a white blot with a straight edge over it. From the flame itself it grazed the blanket, which looked like foil.
     public const float Up = 0.55f;
+    /// In the open less of it, or arms that stand over it burn: with none above 22 degrees they were blue and black over orange pebbles.
+    const float Open = 0.25f;
     public bool Roofed => !carried && !boat && Rain.Cover(lantern.position + Vector3.up * 0.3f) > 0;
     /// On the thwart behind the rower, in the boat's own space: it lights hands, hull and water and does not stand before the float.
     public static readonly Vector3 Aboard = new(0, 0.21f, -1.5f);
@@ -73,7 +75,7 @@ public class Lantern : Chore
         if (!this) { Gear.Changed -= Rubbed; return; } // of a world left behind, as in Angler.ShowGear
         if (glass) glass.SetColor("_BaseColor", Color.Lerp(new Color(0.03f, 0.018f, 0.008f, 0.42f), new Color(0.03f, 0.03f, 0.03f, 0.06f), 0.5f * Gear.Level(Gear.Thing.Lantern)));
         if (standing) { Pot.Discard(standing); Pot.Discard(inHand); Pot.Discard(roofed); }
-        (standing, inHand, roofed) = (Spread(Slope), Spread(Slope, carried: true), Spread(Slope, up: Up));
+        (standing, inHand, roofed) = (Spread(Slope, up: Open), Spread(Slope, carried: true), Spread(Slope, up: Up));
         Light(flame.enabled);
     }
     static float Slope => 0.2466f / Mathf.Pow(Gear.Light, 1 / 3f);
@@ -210,7 +212,7 @@ public class Lantern : Chore
     {
         if (carried || !flame.enabled) return 0;
         Vector3 low = at - flame.transform.position, high = at - beam.transform.position;
-        return flame.intensity / Mathf.Max(0.02f, low.sqrMagnitude) + beam.intensity * Share(high.normalized.y, Slope, up: beam.cookie == roofed ? Up : 0) / Mathf.Max(0.02f, high.sqrMagnitude);
+        return flame.intensity / Mathf.Max(0.02f, low.sqrMagnitude) + beam.intensity * Share(high.normalized.y, Slope, up: beam.cookie == roofed ? Up : Open) / Mathf.Max(0.02f, high.sqrMagnitude);
     }
 
     void Board(Boat to)

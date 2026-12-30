@@ -125,8 +125,8 @@ public class Bounce : MonoBehaviour
         heat = Mathf.Lerp(heat, gives, !Application.isPlaying || heat < 0.4f * gives ? 1 : 0.2f);
         var glow = Mathf.CorrelatedColorTemperatureToRGB(kelvin) * heat;
         // Once the dusk is gone nothing on the open water keeps the raise (Wet.hlsl takes it from boat and shingle): with it hand, sleeve and cork were cut out white before them.
-        // Not beside a fire or a lantern, which are measured against it. In eighths, for the flames flicker.
-        float deep = Mathf.InverseLerp(-0.14f, -0.19f, Day.ToSun(Day.Clock).y) * (lamp == Color.black ? 1 - Mathf.Round((hearth ? Mathf.InverseLerp(5, 18, heat) : Mathf.InverseLerp(1, 4, heat)) * 8) / 8 : 0); // the sun 8 to 11 degrees down
+        // Not beside a fire or with the lantern in the hand, which are measured against it; one that stands lights the arms itself. In eighths, for the flames flicker.
+        float deep = Mathf.InverseLerp(-0.14f, -0.19f, Day.ToSun(Day.Clock).y) * (lamp == Color.black ? hearth ? 1 - Mathf.Round(Mathf.InverseLerp(5, 18, heat) * 8) / 8 : 1 : 0); // the sun 8 to 11 degrees down
         float share = Mathf.Lerp(Mathf.Lerp(open, Mathf.Min(open, 2.2f / Day.Raise), deep), under, wood);
         float day = toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Shine).g : 0;
         float evening = Mathf.InverseLerp(-0.26f, -0.16f, Day.ToSun(Day.Clock).y);
@@ -248,7 +248,7 @@ public class Bounce : MonoBehaviour
         }
         if (!lantern) return lux;
         float lamp = 0;
-        foreach (var r in held) if (Seen(r)) lamp = Mathf.Max(lamp, lantern.Lux(r.bounds.center));
+        foreach (var r in held) if (r.name == "skin" && Seen(r)) lamp = Mathf.Max(lamp, lantern.Lux(r.bounds.center)); // at the hands: in the boat it stands close behind the jacket, and by the jacket's light the hands were turned down to brown
         if (lamp <= lux) return lux;
         (back, kelvin, hearth) = (Beside(lantern.flame.transform.position), lantern.beam.colorTemperature, false);
         return lamp;

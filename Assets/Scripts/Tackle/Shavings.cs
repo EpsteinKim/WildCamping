@@ -47,14 +47,14 @@ public class Shavings : Chore
     }
 
     const int Rows = 34;
-    const float Longest = 0.075f;
+    const float Longest = 0.06f;
     readonly Mesh[] ribbons = new Mesh[Most];
     static readonly Vector3[] at = new Vector3[Rows * 4];
 
-    /// The ribbon as long as it is now: thick at the edge, where it is still wood, up over the bevel, then in a roll that is tightest at the end that came off first.
+    /// The ribbon as long as it is now: thick at the edge, where it is still wood, up over the bevel, then in a roll before the blade's middle, so that its back is seen in one line, that is tightest at the end that came off first.
     void Roll(int i, float length)
     {
-        float y = 0, z = 0, turn = 13 * Mathf.Deg2Rad, step = length / (Rows - 1), side = i % 4 == 0 ? 1 : -1, open = 0.0080f + 0.0003f * (i * 5 % 7);
+        float y = 0, z = 0, turn = 13 * Mathf.Deg2Rad, step = length / (Rows - 1), side = i % 4 == 0 ? 1 : -1, open = 0.0062f + 0.0003f * (i * 5 % 7);
         for (int k = 0; k < Rows; k++)
         {
             float u = k * step, left = length - u;
@@ -65,7 +65,7 @@ public class Shavings : Chore
             (at[k * 4], at[k * 4 + 1], at[k * 4 + 2], at[k * 4 + 3]) = (p - across, p + across, p + across + up, p - across + up);
             y += Mathf.Sin(turn) * step;
             z += Mathf.Cos(turn) * step;
-            turn += step * Mathf.Clamp01((u - 0.010f) / 0.006f) / Mathf.Max(0.0025f, open - 0.05f * u);
+            turn += step * Mathf.Clamp01((u - 0.003f) / 0.004f) / Mathf.Max(0.0025f, open - 0.05f * u);
         }
         ribbons[i].SetVertices(at);
         ribbons[i].RecalculateNormals();
@@ -135,9 +135,12 @@ public class Shavings : Chore
             if (k == 2) to += home - home.normalized * (0.24f + 0.03f * (laid * 5 % 6)) + Vector3.Cross(home.normalized, Vector3.up) * (0.16f * Mathf.Sin(a));
             var up = Vector3.up;
             if (k > 0 && Physics.Raycast(to + Vector3.up * 0.7f, Vector3.down, out var on, 2, ~0, QueryTriggerInteraction.Ignore)) (to, up) = (on.point + on.normal * 0.001f, on.normal);
-            var turn = k == 0 ? bits[i].rotation : Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, laid * 137, laid % 3 == 0 ? 80 : laid * 13 % 50 - 25);
+            var turn = k == 0 ? bits[i].rotation : Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0, laid * 137 + 70, laid % 3 == 0 ? 80 : laid * 13 % 50 - 25);
+            var ahead = Vector3.ProjectOnPlane(turn * Vector3.forward, up).normalized * 0.03f;
+            if (!Physics.Raycast(to + ahead + Vector3.up * 0.05f, Vector3.down, 0.06f, ~0, QueryTriggerInteraction.Ignore)) to -= ahead; // it would stand out into the air over a board's edge
             to -= litter.transform.position;
-            for (int v = 0; v < rolled.Count; v++) lain[laid * Rows * 4 + v] = to + turn * rolled[v] * Unrolls;
+            int whole = Rows - 1 - 8 * k; // the two others broke off shorter: one shape three times over was seen
+            for (int v = 0; v < rolled.Count; v++) lain[laid * Rows * 4 + v] = to + turn * rolled[Mathf.Min(v / 4, whole) * 4 + v % 4] * Unrolls;
         }
         heap.SetVertices(lain);
         heap.RecalculateNormals();

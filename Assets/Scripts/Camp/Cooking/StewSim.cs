@@ -31,6 +31,8 @@ public class StewSim
     public bool Plain => pieces.Count == 0 && !Has(Food.Mushroom) && !Has(Food.Fish) && !Has(Food.Garlic) && !Has(Food.Berries);
     public bool Hot => water > 0.02f && temperature > 45;
     /// Nothing solid in it that would not go through the neck of a flask.
+    /// Hot, enough of it, and nothing raw in it: it can go into the thermos.
+    public bool Pours => temperature > 70 && water > 0.35f && (Tea || Edible);
     public bool Tea => !Has(Food.Fish) && !Has(Food.Mushroom);
     /// Something in it has been cooking for a while.
     /// What the pot is doing, plainly, for the one at it: never a guess when to eat it.

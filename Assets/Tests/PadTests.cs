@@ -65,6 +65,7 @@ public class PadTests
         Assert.That(Crafts.First(null), Does.Not.Match("[A-Z]"), "no key where none helps");
         Assert.That(Crafts.Bells("왼쪽", "Tab으로"), Does.StartWith("Tab으로 내려놓고 왼쪽의 낚싯대로"));
         Assert.That(Crafts.Bells("뒤", null), Does.StartWith("뒤에서 방울이"));
+        Assert.That(Crafts.Bells("앞", null, false, true), Does.Not.Contain("돌아가"), "one sits beside it");
         Assert.That(Crafts.Bells("뒤", null, true, true), Is.EqualTo("뒤의 낚싯대로! 방울이 세게 울린다. 지금 왼쪽 버튼으로 챕니다"));
         Assert.That(PadMap.Words(Crafts.First("Tab으로"), PadFamily.Xbox), Is.EqualTo("먼저 손에 든 것을 Y로 내려놓으세요"));
         Assert.That(PadMap.Words(Crafts.Bells("앞", "Tab으로"), PadFamily.PlayStation), Is.EqualTo("△로 내려놓고 앞의 낚싯대로! 방울이 세게 울리면 R2로 챕니다"));

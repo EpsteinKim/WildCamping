@@ -17,9 +17,11 @@ public class Flask : Chore
     public const int Cups = 3;
     /// Cups in the one that is carried.
     public int Left => own.mine ? own.cups : 0;
+    /// It is soup, not tea.
+    public bool Soup => own.soup;
     Angler angler;
 
-    [Serializable] struct State { public bool mine; public int cups; public Color colour; public string taste; public double since; }
+    [Serializable] struct State { public bool mine, soup; public int cups; public Color colour; public string taste; public double since; }
 
     enum Act { None, Fill, Pour, Drink, Sip, Away }
 
@@ -58,7 +60,7 @@ public class Flask : Chore
     /// 1 just filled to 0 as cold as the air, about sixteen hours later.
     float Heat => Mathf.Clamp01(1.1f - (float)(Save.Clock() - own.since) / 16);
 
-    bool CanFill(CampSpot spot) => own.mine && Is(spot, CampSpot.Kind.Pot) && camper.kettle.pot.Sim.Tea && camper.kettle.pot.Sim.temperature > 70 && camper.kettle.pot.Sim.water > 0.35f && own.cups < Cups;
+    bool CanFill(CampSpot spot) => own.mine && Is(spot, CampSpot.Kind.Pot) && camper.kettle.pot.Sim.Pours && own.cups < Cups;
 
     public override string Offer(CampSpot spot)
     {
@@ -129,6 +131,8 @@ public class Flask : Chore
         {
             if (left > 0) { act = Act.Drink; return; }
             Warmth.Add(0.1f + 0.4f * Heat);
+            if (own.soup) Warmth.Feed(0.4f);
+            if (Nibbling.Waits(angler, this)) Diary.Saw(own.soup ? "supper soup" : "supper tea", Save.Clock());
             string taste = Heat > 0.25f ? own.taste : "미지근하게 식었다. 그래도 목은 축인다";
             Hint.Say(taste);
             Drank?.Invoke(taste);
@@ -152,7 +156,7 @@ public class Flask : Chore
     }
 
     /// Why nothing can be drawn from the pot one stands before, by the same measure as CanFill.
-    static string Unfit(StewSim sim) => sim.water <= 0.35f ? "담을 물이 모자랍니다. 냄비를 들고 호숫가에서 물을 뜨세요" : !sim.Tea ? "생선이나 버섯 국물은 담지 않습니다. 맹물이나 산마늘, 빌베리를 끓이세요" : "아직 미지근합니다. 물이 뜨거워지면 T로 담으세요";
+    static string Unfit(StewSim sim) => sim.water <= 0.35f ? "담을 물이 모자랍니다. 냄비를 들고 호숫가에서 물을 뜨세요" : !sim.Tea && !sim.Edible ? "아직 국이 익지 않았습니다. 알맞게 익으면 T로 담으세요" : "아직 미지근합니다. 물이 뜨거워지면 T로 담으세요";
 
     Grip Raise(Transform what, Vector3 from)
     {
@@ -194,6 +198,7 @@ public class Flask : Chore
             done = true;
             string taste = sim.Plain ? "뜨거운 물 한 모금이 목을 타고 내려간다" : sim.Taste();
             var colour = sim.Colour;
+            own.soup = !sim.Tea;
             while (own.cups < Cups && sim.Draw(0.15f)) own.cups++;
             (own.colour, own.taste, own.since) = (colour, taste, Save.Clock());
             Filled?.Invoke();
@@ -201,7 +206,7 @@ public class Flask : Chore
         if (t < 2.7f) return;
         flask.gameObject.SetActive(false);
         act = Act.None;
-        Hint.Say($"보온병에 {(own.cups == 1 ? "한" : own.cups == 2 ? "두" : "세")} 잔을 담았습니다");
+        Hint.Say($"보온병에 {(own.soup ? "국 " : "")}{(own.cups == 1 ? "한" : own.cups == 2 ? "두" : "세")} 잔을 담았습니다" + (own.soup ? ". 밤 물가에서 기다리며 T로 마십니다" : ""));
     }
 
     void Level(float sips)

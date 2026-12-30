@@ -24,6 +24,19 @@ public class StewTests
         return pot;
     }
 
+    /// Into the thermos goes tea, or a soup that is done; not one with raw fish in it.
+    [Test]
+    public void SoupGoesIntoTheThermosOnceItIsDone()
+    {
+        var pot = new StewSim();
+        pot.Fill();
+        pot.Add(Food.Fish, "붕어");
+        for (int i = 0; i < 2000 && pot.temperature < 80; i++) pot.Tick(1, 200);
+        Assert.That((pot.Edible, pot.Pours), Is.EqualTo((false, false)));
+        for (int i = 0; i < 300 && !pot.Edible; i++) pot.Tick(1, 200);
+        Assert.That((pot.Tea, pot.Pours), Is.EqualTo((false, true)));
+    }
+
     [Test]
     public void AHalfRoastedFishGoesOnInThePot()
     {

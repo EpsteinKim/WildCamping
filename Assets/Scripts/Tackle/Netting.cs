@@ -66,7 +66,7 @@ public partial class Angler
         Sim.NetOnly = netDown;
         // It waits behind the shoulder until the hand has been there for it: it came round into view by itself, and the hand closed on it only over the water.
         fetching = netDown && netBlend > 0 ? fetching + dt : 0;
-        if (!netDown || netBlend == 0 || Poled || fetching > 0.8f) netBlend = Mathf.MoveTowards(netBlend, netDown ? 1 : 0, dt / Gear.Dips);
+        if (!netDown || netBlend == 0 || Poled || fetching > 0.8f) netBlend = Mathf.MoveTowards(netBlend, netDown ? 1 : 0, dt / 0.7f);
         // To another side of a stone it is drawn through the water in some 0.3 s. Only the turn aside is eased: turning and walking it does not trail behind.
         if (hoop is { } h)
         {
@@ -85,7 +85,7 @@ public partial class Angler
             if (life && netUp > 0.15f && netUp < Taken && Random.value < dt * 14) life.Get<Rings>().Drip(netBag.TransformPoint(Random.insideUnitCircle.x * 0.15f, -0.43f * netBag.localScale.y, Random.insideUnitCircle.y * 0.15f));
         }
         if (netted && (Keeping || Kneeling)) netUp = Mathf.Max(netUp, Taken); // the fish is already on its way elsewhere
-        if (netted && netUp >= 1) { netted = false; Did?.Invoke(TackleSound.NetLaid, Grip); Gear.Used(Gear.Thing.Net); } // laid aside: the pole down on the stones
+        if (netted && netUp >= 1) { netted = false; Did?.Invoke(TackleSound.NetLaid, Grip); } // laid aside: the pole down on the stones
         Leads = netBlend >= 1 && !netted && Sim.Fish == FishState.Hooked && Sim.Stamina <= 0.2f && Flat(Sim.FishPosition - lastHoop).magnitude < (Leads ? 2.6f : 2);
         netLead = Mathf.MoveTowards(netLead, Leads || netted ? 1 : 0, dt / 0.6f);
         float under = Topped;
@@ -99,7 +99,7 @@ public partial class Angler
         if (netCord && Mathf.Abs(wet - netWet) > 0.01f)
         {
             netWet = wet;
-            Mesh(Color.Lerp(NetCordDry, NetCordWet, wet));
+            netCord.SetColor("_BaseColor", Color.Lerp(NetCordDry, NetCordWet, wet));
             netCord.SetFloat("_Smoothness", Mathf.Lerp(0.15f, 0.7f, wet));
             netRim.SetFloat("_Smoothness", Mathf.Lerp(0.55f, 0.88f, wet));
         }

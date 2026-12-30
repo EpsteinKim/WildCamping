@@ -70,18 +70,7 @@ public class Boat : MonoBehaviour
     void Bind()
     {
         if (!this) { Gear.Changed -= Bind; return; } // of a world left behind
-        foreach (var w in wraps) Strap(w);
-    }
-
-    /// The strap on an oar, darker once it has been greased a second time.
-    static void Strap(GameObject wrap)
-    {
-        int level = Gear.Level(Gear.Thing.Oar);
-        wrap.SetActive(level > 0);
-        if (level < 2) return;
-        var dark = new MaterialPropertyBlock();
-        dark.SetColor("_BaseColor", new Color(0.5f, 0.42f, 0.36f));
-        foreach (var r in wrap.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(dark);
+        foreach (var w in wraps) w.SetActive(Gear.Level(Gear.Thing.Oar) > 0);
     }
 
     void Start()

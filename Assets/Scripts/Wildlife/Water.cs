@@ -201,6 +201,42 @@ public class Rings : Creature
         if (Random.value < 0.3f * size) Lace(at, Random.Range(0.06f, 0.14f) * Mathf.Max(size, 1), Random.Range(0.8f, 1.6f), way * (speed * 0.1f)); // left lying behind as a trail
     }
 
+    WaterDecal vee;
+    const float Vee = 5; // metres a side of the picture below, the fish at the middle of its front edge
+    /// The V that a big fish just under the surface pushes up: a hump over its back, and on either side a few waves slanting away that die out behind it.
+    /// `size` 1 is the full picture, `high` the first crest in metres, 0 takes it away.
+    public void Wake(Vector3 head, Vector3 way, float size, float high)
+    {
+        if (high <= 0) { if (vee) vee.gameObject.SetActive(false); return; }
+        if (!vee)
+        {
+            const int n = 256;
+            var picture = new Texture2D(n, n, TextureFormat.RHalf, false, true) { wrapMode = TextureWrapMode.Clamp };
+            var h = new Color[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float aside = Mathf.Abs((x + 0.5f) / n - 0.5f) * Vee, behind = (1 - (y + 0.5f) / n) * Vee - 0.4f;
+                    float inside = 0.12f + 0.42f * Mathf.Max(0, behind) - aside; // from the arm inwards; 23 degrees to a side
+                    float arm = Mathf.Cos(inside * 2 * Mathf.PI / 0.42f) * Mathf.Exp(-Mathf.Pow((inside - 0.15f) / 0.42f, 2)) * Mathf.Exp(-Mathf.Max(0, behind) / 4);
+                    float hump = Mathf.Exp(-(aside * aside + (behind - 0.15f) * (behind - 0.15f)) / 0.05f);
+                    float edge = Mathf.Clamp01((Vee / 2 - aside) / 0.4f) * Mathf.Clamp01((Vee - 0.4f - behind) / 1.2f) * Mathf.Clamp01((behind + 0.35f) / 0.25f);
+                    h[y * n + x].r = Mathf.Max(arm * Mathf.Clamp01((behind + 0.2f) / 0.4f), hump) * edge;
+                }
+            picture.SetPixels(h); picture.Apply(false, true);
+            vee = new GameObject("Wake of a fish").AddComponent<WaterDecal>();
+            vee.transform.SetParent(w.transform, false);
+            vee.material = new Material(w.ring);
+            vee.material.SetTexture("_Deformation_Texture", picture);
+            vee.resolution = new Vector2Int(n, n);
+        }
+        vee.regionSize = Vector2.one * (Vee * size);
+        vee.amplitude = high;
+        var middle = head - way * ((Vee / 2 - 0.4f) * size);
+        vee.transform.SetPositionAndRotation(new Vector3(middle.x, Wildlife.Still(head), middle.z), Quaternion.LookRotation(way));
+        if (!vee.gameObject.activeSelf) vee.gameObject.SetActive(true);
+    }
+
     void Shape(One o)
     {
         // Ripples on water about this long travel at some 0.7 m/s and die out as they widen.

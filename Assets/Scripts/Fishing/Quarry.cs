@@ -122,6 +122,10 @@ public static class Quarry
     public static IEnumerable<Wishes.Wish> Leads(List<Catch> all, int day) =>
         signs.Select((_, i) => signs[(i + Math.Max(0, day - 1)) % signs.Length]).Where(s => !Met(s.kind, all) && !Diary.Seen.Exists(g => Kinds(g) == s.kind)).Select(s => new Wishes.Wish(s.place, null, null, s.part, "물을 지켜보며 한 마리"));
 
+    /// It is known of, not yet caught, and this is its hour.
+    public static bool Hunted(string kind, List<Catch> all, double clock) => Of(kind).part == Diary.PartOf(clock) && Open(all, clock).Exists(o => o.Kind == kind);
+
+    public static bool Nightly(string kind) => Of(kind).part == "밤";
     public static string Name(string kind) => Of(kind).name;
     public static string Place(string kind) => Of(kind).place;
 

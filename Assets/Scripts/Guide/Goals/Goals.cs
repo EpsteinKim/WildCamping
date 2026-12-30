@@ -31,6 +31,9 @@ public static class Goals
         public string ground; // where the fish gather today
         public string wish, wishAt, rig; // the first of the day's wishes (Wishes) still open, and where; null when there is none; what to go back with
         public string ready, readyKeys, readyAt; // what to have ready for the fish one is after (Quarry), before its hour; null when nothing
+        public bool ledger, waits, rings; // the lead is on instead of the float; the rod lies on its rest; there a fish draws at it, and one stands near
+        public bool lead, onWorm, there; // of the fish that is gone back for: it wants the lead and the float is on; it wants a worm; one stands by its water
+        public int tea; // cups in the thermos
         public bool back, wormless; // that wish is to go back for a fish that got away, and it is the hour for it now; it was on a worm and there is none
     }
 
@@ -65,8 +68,22 @@ public static class Goals
         2 when s.took => "물었다! 지금 왼쪽 버튼을 눌러 채기", // said beforehand too, one button had two meanings in one line (the reader of 2026-12-28)
         2 when s.brook => "오른쪽 버튼으로 감으면서 왼쪽 버튼을 톡톡 눌러 루어 튕기기", // the quick fish of running water strike at a darting thing; wound without it, not one took it (WalkCheck.LureWhy)
         2 => "오른쪽 버튼을 누르고 감아 루어를 헤엄치게 하기",
+        _ when s.waits => s.rings ? "왼쪽 버튼  지금 채기" : Waits(s),
+        _ when s.ledger => "F  낚싯대를 걸쳐 두고 방울 듣기   대 끝이 쑥 끌려가면 왼쪽 버튼으로 채기", // there is no float to be watched
         _ => "찌가 톡톡 흔들리면 기다리고, 쑥 잠기면 왼쪽 버튼으로 채기(낚싯대를 휙 당기기)",
     };
+
+    /// With the rod on its rest both hands are free: what is good to do beside it, and what ends the wait.
+    static string Waits(Now s) => (s.lamp == 1 ? "E  곁에 등불 내려놓기" : s.tea > 0 ? "T  보온병의 차 마시기" : "N  수첩 펴기") + "   방울이 세게 울리면 왼쪽 버튼으로 채기";
+
+    /// Setting out for the bank by night one takes the lantern along: from there it is a walk back in the dark.
+    static bool Lampless(Now s) => s.back && s.night && s.lamp == 0 && s.camp && !s.afloat && !s.aboard && !s.wormless;
+
+    /// Towards the fish that is gone back for, one step at a time: the notebook has the plan, but which key comes now it does not say.
+    static string Towards(Now s) => s.afloat ? Fish(s) : s.wormless ? "먼저 돌이나 나무토막을 들춰 지렁이 찾기" : Lampless(s) ? "먼저 등불을 보고 E로 들기"
+        : s.there && s.onWorm && s.floats && s.lamp != 1 ? "Q  찌낚싯대로 바꾸기"
+        : s.night && s.lamp == 1 && !s.aboard ? "물가로 가서, 바닥을 보고 E로 내려놓기" : !s.there || s.way != 0 ? $"{s.rig}   N  수첩 보기   M  지도 보기"
+        : s.lead ? "휠  찌 대신 봉돌(납 추) 달기" : s.onWorm && !s.baited ? "Tab  주머니에서 지렁이 고르기" : s.onWorm ? Throw(s) : $"{s.rig}   N  수첩 보기   M  지도 보기";
 
     static readonly (string key, string where, Func<Now, bool> fits, Func<Now, bool> done, Func<Now, string> words, Func<Now, string> keys)[] all =
     {
@@ -82,12 +99,12 @@ public static class Goals
         ("log", Pile, s => s.bag && !s.ate && !s.lit, s => s.log || s.lit, _ => "장작더미에서 장작 가져오기", s => s.hearth ? "장작더미를 보고 E" : "장작더미 앞까지 걸어가 E"),
         ("fire", Fire, s => s.bag && !s.ate, s => s.lit, _ => "모닥불에 불 피우기", s => (s.hearth ? "모닥불을 보고" : "모닥불 앞까지 걸어가") + (s.laid ? " E  불 붙이기" : " E로 장작을 넣고, 다시 E로 불 붙이기")),
         ("cook", Fire, s => s.bag, s => s.ate, s => s.roasting ? "꼬치를 돌려 굽고, 익으면 먹기" : "모닥불에서 물고기 굽기", s => s.roasting ? "왼쪽 버튼  돌리기   휠  들기, 낮추기   익으면 E  먹기" : "타는 모닥불을 보고 E"),
-        ("dark", Bank, s => s.night && !Stays(s), s => s.dark > 0, s => s.lamp == 2 ? "등불 곁에서 밤낚시 하기" : s.lamp == 1 && s.aboard ? "배에 등불을 놓고 밤낚시 하기" : "물가에 등불을 내려놓고 밤낚시 하기", s => s.lamp switch { 0 when s.afloat => Fish(s), /* the line in the water first: the lantern cannot be seen from there */ 0 => "등불을 보고 E로 들기", 1 => s.aboard ? "E  배에 등불 놓기" : "물가로 가서, 바닥을 보고 E로 내려놓기", _ => s.afloat ? Fish(s) : Throw(s) }),
-        ("sleep", Bed, s => s.night && !Stays(s), s => s.slept, _ => "더 낚거나, 침낭에서 자기", s => s.lamp switch { 2 when !s.aboard => "등불을 들고 야영지로 가서, 침낭을 보고 E", 1 => "야영지에 등불을 내려놓고, 침낭을 보고 E", _ => "침낭을 보고 E" }),
+        ("dark", Bank, s => s.night && !s.back && !Stays(s), /* a fish to be gone for now leads through the same steps, and further */ s => s.dark > 0, s => s.lamp == 2 ? "등불 곁에서 밤낚시 하기" : s.lamp == 1 && s.aboard ? "배에 등불을 놓고 밤낚시 하기" : "물가에 등불을 내려놓고 밤낚시 하기", s => s.lamp switch { 0 when s.afloat => Fish(s), /* the line in the water first: the lantern cannot be seen from there */ 0 => "등불을 보고 E로 들기", 1 => s.aboard ? "E  배에 등불 놓기" : "물가로 가서, 바닥을 보고 E로 내려놓기", _ => s.afloat ? Fish(s) : Throw(s) }),
+        ("sleep", Bed, s => s.night && !s.back && !Stays(s), s => s.slept, _ => "더 낚거나, 침낭에서 자기", s => s.lamp switch { 2 when !s.aboard => "등불을 들고 야영지로 가서, 침낭을 보고 E", 1 => "야영지에 등불을 내려놓고, 침낭을 보고 E", _ => "침낭을 보고 E" }),
         // Found, threaded, thrown here, and a fish on it or a good while without one, or a lure or a fly thrown instead (Guide): with the worm in the pouch it was ticked off, and one was sent to the brook before it had been on the hook.
         ("bait", Bait, _ => true, s => s.bait, s => s.baited ? s.afloat ? "미끼를 단 찌 지켜보기" : "미끼를 단 찌를 물에 던지기" : s.worm ? "주머니의 미끼를 바늘에 꿰기" : "돌이나 나무토막을 들춰 미끼 찾기", s => s.baited ? s.afloat ? Fish(s) : Throw(s) : s.worm ? s.way != 0 ? "찌낚싯대를 들고   Tab  주머니에서 미끼 고르기" : s.afloat ? "오른쪽 버튼  찌 감아 들이기   Tab  주머니에서 미끼 고르기" : "Tab  주머니에서 미끼 고르기" : "호숫가 길의 썩은 나무토막이나 개울의 납작한 돌을 보고 E"),
         // Its hour is short, so it goes before what can be done at any time.
-        ("back", "", s => s.back, _ => false, s => s.wish, s => s.afloat ? Fish(s) : s.wormless ? "먼저 돌이나 나무토막을 들춰 지렁이 찾기" : $"{s.rig}   N  수첩 보기   M  지도 보기"),
+        ("back", "", s => s.back, _ => false, s => s.wish, Towards),
         ("ready", "", s => s.ready != null && !s.afloat, _ => false, s => s.ready, s => s.readyKeys),
         ("rod", Rest, s => s.stream == 0, s => s.rod, _ => "받침에서 개울에 가져갈 새 낚싯대 들기", _ => "루어(가짜 물고기)나 플라이(깃털 파리) 낚싯대를 보고 E"),
         ("stream", Stream, _ => true, s => s.stream > 0, _ => "개울에서 물고기 낚기", s => s.afloat ? ToBrook(s) && !s.took && !s.soft && !s.stuck ? "여기는 호수다. 먼저 오른쪽 버튼을 누르고 줄을 끝까지 감은 뒤, 개울로 걸어가기" : Fish(s) : s.brook ? (s.post || s.marked || s.casts || s.way == 1 && s.match != null ? "" : "웅덩이의 하류 쪽 끝에 서서, 상류 쪽으로 ") + Throw(s) + (s.way == 2 && s.floats && !s.post ? "   Q  찌낚싯대로 바꾸기" : "") : s.riffle ? "물을 거슬러 깊은 웅덩이까지 올라가기" : "돌탑이 선 길을 따라 걷기   Shift  달리기"),
@@ -102,7 +119,7 @@ public static class Goals
         foreach (var (key, where, fits, done, words, keys) in all)
         {
             if (!fits(s) || done(s)) continue;
-            string there = key is "wish" or "back" ? s.wishAt : key == "ready" ? s.readyAt : key == "dark" && s.lamp == 0 ? Lamp : key == "bait" && s.baited ? s.brook ? "" : Bank : key == "bait" && s.worm ? "" : key == "boat out" && s.over || s.aboard && where == Bank ? "" : where;
+            string there = key == "back" && Lampless(s) ? Lamp : key is "wish" or "back" ? s.wishAt : key == "ready" ? s.readyAt : key == "dark" && s.lamp == 0 ? Lamp : key == "bait" && s.baited ? s.brook ? "" : Bank : key == "bait" && s.worm ? "" : key == "boat out" && s.over || s.aboard && where == Bank ? "" : where;
             // What is to be done ashore begins with the way back.
             bool ashore = s.aboard && there != "" && there != Ground && key is not ("boat out" or "wish" or "back");
             return new Goal { key = key, where = there, words = words(s), keys = ashore ? Back(s) : keys(s) };

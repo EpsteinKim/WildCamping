@@ -112,14 +112,14 @@ public class Notebook : MonoBehaviour
     }
 
     /// A sign of a kind on the water, as seen by somebody who may not know yet what made it.
-    public static void Glimpsed(string kind, Vector3 at)
+    public static void Glimpsed(string kind, Vector3 at, float wide = 0.9f)
     {
         if (Save.Open) Diary.Saw("glimpse " + kind, Save.Clock(), at.x, at.z);
         // What it was is said while it can still be seen, what to do about it when there is time to read.
-        if (Hint.Told("sign " + kind) || Quarry.Told(kind, Angler.Catches) is not { } words) return;
-        if (!Hint.Told("notebook")) return; // nothing is said of it before the first fish
+        if (Quarry.Told(kind, Angler.Catches) is not { } words || !Hint.Told("notebook")) return; // nothing is said of it before the first fish
+        Glow.Note(Quarry.Name(kind), at, wide, 6, 0, 0.8f);
+        if (Hint.Told("sign " + kind)) return;
         Hint.Say(words);
-        Glow.Note(Quarry.Name(kind), at, 0.9f, 6, 0, 0.8f);
         Hint.Once("sign " + kind, "방금 본 놈을 언제 무엇으로 노릴지 N을 눌러 수첩에서 보세요");
     }
 

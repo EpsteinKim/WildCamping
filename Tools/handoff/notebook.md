@@ -97,3 +97,12 @@ Weakest first: (1) nothing looks ahead; (2) what was seen is lost with the hint;
 - 섬의 쪽지: 한 번에 한 놈(Quarry.Read), 낚으면 다음 줄. "rumour "로 Diary.Seen에 남아 기척처럼 사냥을 연다. 글은 실행 중에 LastPage.Print로 옛 그림 밑에 덧쓴다(IslandNote.Add).
 - 기척은 보이는 동안 바로 말하고 고리로 짚는다(Notebook.Glimpsed). 할 일은 그 뒤에.
 - 본 것(Logs/walk/482): 14 m 앞의 넓은 등은 첫 1초만 작게 보이고 물살은 거의 안 보임, 고리와 글은 0.3초에 맞게 섬. 그 뒤 더 느리게, 끝에 물보라, 바위 곁은 피하게 고쳤고 아직 못 봄: `Tools/unity.sh WalkCheck.Hunt "WALKED"`.
+
+## 노릴 놈, 셋째 조각: 넓은 등의 물살, 메기를 기다리는 밤 (12-30)
+- 물살: `Rings.Wake`는 V자 그림 한 장(WaterDecal, 실행 중에 한 번 만듦). `Signs.Pass`가 물고기와 함께 옮긴다. 4.6초 지나가고 소용돌이로 가라앉는다. 비스듬히 이쪽으로 온다(옆으로만 가면 V가 한 줄로 눌린다). 앞 7~13 m, 옆 22도 안.
+- 제 시각의 노릴 놈은 처음 뒤에도 다시 나타난다(`Quarry.Hunted`, 0.3).
+- 메기는 톡톡 없이 3~4.5초만 물고 있다. 불은 물가에서 21 m, 뛰어도 3.4초: 메기의 밤은 낚싯대 곁이어야 한다. 톡톡 치는 물고기는 불가에서도 된다.
+- 구석 글(`Goals.Towards`, `Waits`): 등불 들기, 내려놓기, 봉돌, 지렁이, 던지기, F로 걸치기, T 차 또는 N 수첩, 채기. "back"이 "dark"와 "sleep"보다 먼저.
+- 잔을 든 채 방울이 세게 울리면 왼쪽 버튼 하나로 잔을 놓고 챈다(`Angler.Rung`, `Answers`, Flask).
+- 못 본 것: `Tools/unity.sh WalkCheck.Vigil "WALKED"` (아직 안 돌림). 481의 h7-laid에는 받침만 있고 낚싯대가 안 보인다: 얕은 데 짧게 던져 억지로 걸친 탓인지 확인할 것.
+- WalkCheck.Hunt는 그림 30장쯤에서 메모리 12 GB에 걸린다.

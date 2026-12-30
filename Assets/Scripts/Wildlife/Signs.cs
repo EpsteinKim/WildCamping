@@ -9,7 +9,12 @@ public class Signs : Creature
     readonly List<int> stones = new();
     Angler angler;
     Fish jumper, broad;
-    (float at, Vector3 where) turns; // where the broad back goes down
+    /// The broad back: how long it goes by, how fast, and for how long its wake runs on when it has gone down.
+    const float Lasts = 4.6f, Pace = 1, Fades = 2.6f;
+    float passed = 99;
+    Vector3 head, course;
+    /// It is before the walker now.
+    public bool Passing => passed < Lasts + Fades;
     float wait = 4, leap = 12, flown = -1;
     Vector3 from, push;
 
@@ -46,11 +51,24 @@ public class Signs : Creature
             rings.Drop(s.where, s.reach, s.force);
             if (s.force < 0.3f) Wildlife.Say(WildSound.FishDimple, s.where, 0.5f);
         }
-        if (turns.at > 0 && w.Now >= turns.at) { rings.Spray(turns.where, 6); Wildlife.Say(WildSound.Splash, turns.where, 0.4f); turns.at = 0; }
+        if (Passing) Pass(dt, rings);
         if ((wait -= dt) < 0) { wait = Random.Range(7f, 18f); Lake(); }
         Fall(dt);
         Spawning(dt);
         Breaking(dt);
+    }
+
+    /// Its wake grows from the first stroke, goes along with it, and spreads and dies where it turned down.
+    void Pass(float dt, Rings rings)
+    {
+        bool under = passed >= Lasts;
+        passed += dt;
+        float swum = Mathf.Min(passed, Lasts), gone = Mathf.Clamp01((passed - Lasts) / Fades), far = Flat(head, w.Feet);
+        var at = head + course * (swum * Pace);
+        if (!under && passed >= Lasts) { rings.Drop(at, 3.5f, 1.4f); rings.Spray(at, 6); Wildlife.Say(WildSound.Splash, at, 0.4f); }
+        // As the rings do: in a wind it stands higher, and from afar steeper, or the water's own ripples swallow it.
+        float high = 0.052f * Mathf.Lerp(1, 1.4f, Mathf.InverseLerp(8, 18, far)) * (1 + 0.8f * Mathf.Clamp01((Wind.Force - 3) / 6));
+        rings.Wake(at, course, Mathf.Lerp(0.7f, 1.7f, swum / 1.8f) * (1 + 0.25f * gone), Passing ? high * Mathf.Min(1, passed * 3) * (1 - gone) : 0);
     }
 
     // Spawning crucians thrashing in the reeds now and then show a back and its fin through the splash for half a second. (A tail was tried:
@@ -93,7 +111,7 @@ public class Signs : Creature
     }
 
     /// For the notebook: the walker saw it, though it tells nobody what it was.
-    void Noted(string kind, Vector3 p) { if (Flat(p, w.Feet) < 30 && w.InView(p, 1)) Notebook.Glimpsed(kind, p); }
+    void Noted(string kind, Vector3 p, float wide = 0.9f) { if (Flat(p, w.Feet) < 30 && w.InView(p, 1)) Notebook.Glimpsed(kind, p, wide); }
 
     void Later(float after, Vector3 where, float reach, float force) => soon.Add((w.Now + after, where, reach, force));
 
@@ -133,7 +151,7 @@ public class Signs : Creature
         if (w.Feet.y > 12) return;
         // They too lie still when nothing feeds, but one never seen nor met shows itself all the same: whoever is sent to look for it (Quarry) must not stand there for minutes.
         bool still = Random.value * 9 > Appetite.PerMinute(Appetite.At(Wildlife.Kind(w.Feet), 2.5f, Save.Clock()));
-        bool Shows(string kind) => !still || New(kind);
+        bool Shows(string kind) => !still || New(kind) || Random.value < 0.3f && Quarry.Hunted(kind, Angler.Catches, Save.Clock()); // nor there again later, in its hour, before water that gives no sign of it
         var here = new Vector2(w.Feet.x, w.Feet.z);
         if (!still && Rower.Under && Landscape.ShoreDistance(here.x, here.y) < -60)
         {
@@ -165,27 +183,24 @@ public class Signs : Creature
                 return;
             }
         }
-        if ((here - Sites.Bay).magnitude < 90 && Shows("잉어") && Out("잉어", Waters.Bay, 2) && Before(7, 17, 1, 4, 22) is Vector3 swirl) // where the eyes are: 44 degrees aside and 19 m off nobody saw it (WalkCheck.Hunt)
+        if ((here - Sites.Bay).magnitude < 90 && Shows("잉어") && Out("잉어", Waters.Bay, 2) && Before(7, 13, 1, 4, 22) is Vector3 swirl) // where the eyes are: 44 degrees aside and 19 m off nobody saw it, and 17 m off at noon its wake was one thin line (WalkCheck.Hunt)
         {
             w.Woods.Near(swirl, 3, stones);
             if (stones.Exists(i => w.Woods.IsRock(i))) return; // before a rock of its own colour nobody finds it
             // A broad back goes by just awash, pushing the water before it, and turns down in a swirl and a splash.
-            Noted("잉어", swirl);
             var way = Vector3.Cross(Vector3.up, swirl - w.Feet); way.y = 0;
-            way = way.normalized * (Random.value < 0.5f ? 1 : -1);
-            const float lasts = 3.6f, pace = 0.6f;
+            float side = Random.value < 0.5f ? 1 : -1;
+            way = Quaternion.Euler(0, 35 * side, 0) * way.normalized * side; // slanting in towards the eye: seen straight from the side its V lies flat as one line
+            if (Passing) return;
+            Noted("잉어", swirl, 2.2f);
             if (!broad) broad = Make("잉어", 4);
-            if (!broad.gameObject.activeSelf)
-            {
-                var at = swirl - way * (lasts * pace / 2) + Vector3.down * (0.1f * broad.Length);
-                broad.transform.SetPositionAndRotation(at, Quaternion.LookRotation(way));
-                broad.Veil(0);
-                broad.gameObject.SetActive(true);
-                breaking.Add((broad, lasts, at, way * pace));
-            }
-            for (int k = 0; k < 9; k++) Later(k * 0.4f, swirl + way * ((k * 0.4f - lasts / 2) * pace + 0.3f), 1.1f, 0.7f);
-            Later(lasts, swirl + way * (lasts * pace / 2), 2.8f, 1);
-            turns = (w.Now + lasts, swirl + way * (lasts * pace / 2));
+            (passed, head, course) = (0, swirl - way * (Lasts * Pace / 2), way);
+            var at = head + Vector3.down * (0.1f * broad.Length - 0.03f); // borne up by its own bow wave
+            broad.transform.SetPositionAndRotation(at, Quaternion.LookRotation(way));
+            broad.Veil(0);
+            broad.gameObject.SetActive(true);
+            breaking.Add((broad, Lasts, at, way * Pace));
+            for (int k = 1; k < 5; k++) Later(k * 0.9f, head + way * (k * 0.9f * Pace), 1.6f, 0.5f);
             Wildlife.Say(WildSound.FishRise, swirl, 0.5f);
             return;
         }

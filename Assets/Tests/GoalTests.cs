@@ -295,6 +295,31 @@ public class GoalTests
         Assert.That(At(false).key + Goals.Next(s).keys, Does.StartWith("at 개울").And.Not.Contain("Q  "), "with the float in the hand nobody is sent back to the lure");
     }
 
+    /// The second night: one key after the other from the camp to the cup beside the rod.
+    [Test]
+    public void TheNightForTheCatfishIsToldKeyByKey()
+    {
+        var s = new Goals.Now { cast = true, fish = 3, ate = true, bait = true, worm = true, night = true, camp = true, away = true, back = true, wish = "본 자리에서 꿀럭이던 놈 노리기", wishAt = "본 자리", rig = "지렁이 봉돌로", lead = true, onWorm = true };
+        string Step() { var g = Goals.Next(s); Assert.That(g.key, Is.EqualTo("back")); return g.where + ": " + g.keys; }
+        Assert.That(Step(), Is.EqualTo("등불: 먼저 등불을 보고 E로 들기"));
+        s.lamp = 1;
+        Assert.That(Step(), Does.StartWith("본 자리: 물가로 가서"));
+        (s.lamp, s.away, s.there) = (2, false, true);
+        Assert.That(Step(), Does.Contain("휠  찌 대신 봉돌"));
+        (s.lead, s.ledger) = (false, true);
+        Assert.That(Step(), Does.Contain("Tab  주머니에서 지렁이"));
+        s.baited = true;
+        Assert.That(Step(), Does.Contain("놓아 던지기"));
+        s.afloat = true;
+        Assert.That(Step(), Does.Contain("F  낚싯대를 걸쳐").And.Not.Contain("찌"));
+        (s.waits, s.tea) = (true, 2);
+        Assert.That(Step(), Does.Contain("T  보온병").And.Contain("방울이 세게"));
+        s.tea = 0;
+        Assert.That(Step(), Does.Contain("N  수첩"));
+        s.rings = true;
+        Assert.That(Step(), Is.EqualTo("본 자리: 왼쪽 버튼  지금 채기"));
+    }
+
     [Test]
     public void InTheBoatOneIsToldEachStepUntilTheLineIsOutAndThenTheWayBack()
     {

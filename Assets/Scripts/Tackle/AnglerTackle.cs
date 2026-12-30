@@ -57,7 +57,11 @@ public partial class Angler
     /// The rod is on the rest and the hands are free.
     public bool Laid => layBlend > 0.5f;
     /// It lies too many steps off for the hand to reach it: the buttons are not the rod's until one is back beside it.
-    bool Far => laid && Flat(transform.position - layButt).magnitude > 5;
+    public bool Far => laid && Flat(transform.position - layButt).magnitude > 5;
+    /// On its rest and within reach, and a fish has the bait: the left button is the strike, whatever the hands hold (Flask).
+    public bool Rung => laid && !Far && Sim.Fish == FishState.Taking;
+    /// Set by what the hands held as it is put away for that: the strike follows as soon as they are free.
+    public bool Answers { get; set; }
     /// How far it is on its way down to the rest, 0 to 1.
     public float Lowered => layBlend;
     /// 0 to 1: the hand on its way down to the rod on the rest, to take it up; 0 at all other times.
@@ -90,7 +94,7 @@ public partial class Angler
             if (from < 1.5f && !Elsewhere) Hint.Offer("왼쪽 버튼  들어 채기        F  그냥 들기");
             // Read as well as heard, and from which side, already while it only mouths the bait, for the take itself lasts a second or two: once a bite, over whatever the hands are at (Camper offers its own words after this).
             bool rings = Sim.Fish is FishState.Nibbling or FishState.Taking;
-            if (rings && !rang && (Far || Elsewhere || from > 1.5f)) Hint.Say(Crafts.Bells(Quarters[Mathf.RoundToInt(Vector3.SignedAngle(Flat(transform.forward), Flat(layButt - transform.position), Vector3.up) / 90) & 3], TryGetComponent<Camper>(out var camper) ? camper.Down : null));
+            if (rings && !rang && (Far || Elsewhere || from > 1.5f)) Hint.Say(Crafts.Bells(Quarters[Mathf.RoundToInt(Vector3.SignedAngle(Flat(transform.forward), Flat(layButt - transform.position), Vector3.up) / 90) & 3], TryGetComponent<Camper>(out var camper) ? camper.Down : null, Sim.Fish == FishState.Taking, !Far));
             rang = rings;
             bool back = wander > 1.6f && from < 0.8f && !Elsewhere;
             if (pressed || Reel || back || Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
@@ -164,7 +168,7 @@ public partial class Angler
         layTurn = Quaternion.LookRotation(layFork - layButt, Vector3.up);
         (laid, wander) = (true, 0);
         if (!Sim.Ledger) Hint.Once("laid float", "받침에 낚싯대를 걸쳐 두었다. 두 손이 비었습니다. 방울이 톡톡 울리면 낚싯대로 돌아오고, 찌가 쑥 잠기며 세게 울리면 왼쪽 버튼으로 챕니다");
-        else Hint.Once("laid", "한 걸음 앞에 낚싯대를 걸쳐 두었다. 멀리 가지 말고, 대 끝의 방울이 세게 울리면 왼쪽 버튼으로 챕니다");
+        else Hint.Once("laid", "낚싯대를 걸쳐 두어 두 손이 비었다. 곁에서 기다리다가, 대 끝의 방울이 세게 울리면 왼쪽 버튼으로 챕니다");
         Did?.Invoke(TackleSound.Change, tip);
     }
     /// How much sooner a ledgered bait is found: by night the bottom feeders go round the bed, by day less comes along it.

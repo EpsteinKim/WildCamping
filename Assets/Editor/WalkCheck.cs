@@ -1830,15 +1830,15 @@ public static partial class WalkCheck
             }
         bay.y = 0;
         Debug.Log($"WALK stands {(stand - mark).magnitude:0} m from the mark");
-        Stand(stand, bay); Look(bay); Play(2); Shot("h0-still");
+        Stand(stand, bay); Look(bay); Play(2); 
         bool seen = Until(() => Diary.Seen.Exists(s => s.what == "glimpse 잉어"), 240);
         Debug.Log($"WALK the back showed itself: {seen}, where known: {Quarry.Where("잉어", out float x, out float z)} {x:0} {z:0}");
         if (!seen) Notebook.Glimpsed("잉어", bay);
         var back = new Vector3(x, 0, z);
         Debug.Log($"WALK the back is {(back - player.transform.position).magnitude:0} m off, {Vector3.SignedAngle(player.transform.forward, Vector3.ProjectOnPlane(back - player.transform.position, Vector3.up), Vector3.up):0} degrees aside");
-        for (int i = 0; i < 5; i++) { Play(i == 0 ? 0.3f : 0.6f); Shot($"h1-back{i}"); }
-        Until(() => line.Contains("방금 본 놈"), 25); Play(1); Says("sign"); Shot("h1-sign");
-        Play(12); Says("worms"); Shot("h2-worms");
+        for (int i = 0; i < 4; i++) { Play(i == 0 ? 0.3f : 1); Shot($"h1-back{i}"); }
+        Until(() => line.Contains("방금 본 놈"), 25); Play(1); Says("sign");
+        Play(12); Says("worms");
         Diary.Saw("tried 잉어|bare", 10); Diary.Saw("tried 잉어|feed", 11);
         NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(player.GetComponent<Notebook>(), new object[] { root, 0 }), folder + "/h3-page.png");
         Diary.Seen.RemoveAll(s => s.what.StartsWith("tried "));
@@ -1846,16 +1846,60 @@ public static partial class WalkCheck
         NotebookCheck.Picture(player.GetComponent<LastPage>(), root => IslandNote.Draw(player.GetComponent<LastPage>(), root, sheet.sheet.sharedMaterial.GetTexture("_BaseColorMap"), Quarry.Read(new() { new Catch { kind = "쏘가리" } }, 1)), folder + "/h3-note.png");
         Diary.Seen.RemoveAll(s => s.what.StartsWith("rumour "));
         pouch.Put(Food.Worm); pouch.Put(Food.Worm);
-        At(15.8); Says("feed"); Shot("h4-feed");
+        At(15.8); Says("feed");
         Chum.Throw(bay, Save.Clock()); Play(1); Says("fed");
         At(17.3); Says("its hour"); Shot("h5-hour");
+        // Truly sent there in its hour, all marks off: the next time it passes, without a word.
+        var signs = player.GetComponent<Walker>() ? Object.FindAnyObjectByType<Wildlife>().Get<Signs>() : null;
+        Settings.Now.guide = 0;
+        Debug.Log($"WALK it passes again in its hour: {Until(() => signs.Passing, 300)} at {hours:0.0} h");
+        for (int i = 0; i < 8; i++) { Play(i == 0 ? 0.3f : 0.7f); Shot($"h5-bare{i}"); }
+        Settings.Now.guide = 2;
         Debug.Log($"WALK landed: {Returns.Met("잉어", Beats.Wood, 2, Angler.Catches, Save.Clock())}");
         // The other kind of place: the very stones it showed itself by, from the bank before the camp.
         Angler.Catches.Add(new Catch { kind = "잉어", kg = 2, reach = Beats.Wood, hours = Save.Clock(), by = "bait:6" });
         Shore(); At(17.8);
-        if (!Until(() => Diary.Seen.Exists(s => s.what == "glimpse 쏘가리"), 120)) { Debug.Log("WALK no small fish burst apart here"); Notebook.Glimpsed("쏘가리", player.transform.position + player.transform.forward * 14); }
-        Play(6); Says("second sign"); Shot("h6-stones");
-        At(21.5); Until(() => Diary.Seen.Exists(s => s.what == "glimpse 메기"), 120); Play(2); Says("night"); Shot("h7-night");
+        float Off(Vector3 p) => Vector3.ProjectOnPlane(p - player.transform.position, Vector3.up).magnitude;
+        Debug.Log($"WALK from the bank: fire {Off(camper.fire.transform.position):0} m, seats {string.Join(", ", Object.FindObjectsByType<CampSpot>().Where(c => c.kind == CampSpot.Kind.Seat).Select(c => $"{Off(c.transform.position):0}").Take(8))}");
+        { var hearth = camper.fire.transform.position; float r = 1; Vector3 edge = hearth; for (; r < 40 && High(edge) > 0; r++) for (int i = 0; i < 32 && High(edge) > 0; i++) edge = hearth + Quaternion.Euler(0, i * 11.25f, 0) * Vector3.forward * r; Debug.Log($"WALK the nearest water to the fire {r:0} m, {edge.x:0} {edge.z:0}"); }
+        Save.Close();
+        Close();
+    }
+
+    /// The second night: the wait for the catfish, from the lantern to the cup beside the rod and the strike out of it. Tools/unity.sh WalkCheck.Vigil "WALKED"
+    public static void Vigil()
+    {
+        Evening(21.4f, 2);
+        Save.Folder = folder + "/save"; Save.Restart();
+        var day = Object.FindAnyObjectByType<Day>();
+        void At(double hour) { day.Show(24 + hour); hours = (float)hour; Play(3); }
+        Angler.Catches.Add(new Catch { kind = "무지개송어", kg = 0.6f, where = "동쪽 물가", reach = Beats.Shore, hours = 18, by = "worm" });
+        Keep("cast", "bait", "rod", "slept", "boat", "ate");
+        foreach (var key in new[] { "cast", "float", "hooked", "release", "notebook", "walk", "fed", "woke" }) Hint.First(key);
+        void Says(string when) { var g = (Goals.Goal)Of(guide, "goal"); Debug.Log($"WALK {when}: {g.words} | {g.keys} | {g.where} {guide.Where(g.where)} | {line}"); }
+        Shore();
+        // The night for the catfish: what the corner says at each step, and the cup beside the rod.
+        object Set(object on, string field, object to) { on.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(on, to); return on; }
+        void Run(object on, string what, params object[] with) => on.GetType().GetMethod(what, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(on, with);
+        Diary.Saw("glimpse 메기", 22, (player.transform.position + player.transform.forward * 14).x, (player.transform.position + player.transform.forward * 14).z);
+        At(21.6); Says("night, no lantern");
+        Lamp(); Play(1); Says("night, lantern stands");
+        typeof(Angler).GetProperty("Ledger").SetValue(angler, true); Run(angler, "NewRig"); Play(1); Says("night, lead on");
+        angler.PutOn(Food.Worm); Play(1); Says("night, worm on");
+        angler.Hold = true; Play(1.7f); angler.Hold = false; Until(() => angler.InWater, 6); Play(3); Says("night, thrown");
+        Run(angler, "Lay"); Play(3); Says("night, laid");
+        var flask = player.GetComponent<Flask>();
+        var own = flask.GetType().GetField("own", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(flask);
+        foreach (var (name, to) in new (string, object)[] { ("mine", true), ("cups", 3), ("colour", new Color(0.5f, 0.3f, 0.1f, 0.8f)), ("taste", "뜨거운 물 한 모금이 목을 타고 내려간다"), ("since", Save.Clock()) }) own.GetType().GetField(name).SetValue(own, to);
+        Set(flask, "own", own); Play(1); Says("night, tea at hand"); Shot("h7-laid");
+        Run(flask, "Open", new object[] { null }); Play(4.5f); Says("night, cup in hand"); Shot("h7-cup");
+        // A catfish draws at it: one press puts the cup away and strikes.
+        var cat = Species.Of(Species.Catfish);
+        Until(() => angler.Sim.Fish == FishState.None, 30);
+        Debug.Log($"WALK catfish sent: {angler.Sim.SendFish(angler.Sim.FloatPosition + Vector3.left, 1.2f, 13, cat.nature)}, rod laid {angler.Laid}");
+        Debug.Log($"WALK it draws: {Until(() => angler.Sim.Fish == FishState.Taking, 40)}"); Play(0.4f); Says("night, bell"); Shot("h7-bell");
+        Play(0.1f, false, true); float pressed = clock; Until(() => angler.Sim.Fish == FishState.Hooked, 4);
+        Debug.Log($"WALK {clock - pressed:0.0} s after one press: {angler.Sim.Fish}, rod laid {angler.Laid}, cup {flask.Busy}"); Play(0.5f); Shot("h7-struck");
         Save.Close();
         Close();
     }

@@ -169,7 +169,6 @@ public class Campfire : MonoBehaviour
 
     void Show(FireSim.Log log, Transform held)
     {
-        if (held) Bounce.Off(held); // from here on Paint gives it its block
         var body = held ? held : Instantiate(logShapes[placed % logShapes.Length]).transform;
         body.SetParent(transform, true);
         // In the fire only looks count: the fire has its own collider.
@@ -386,7 +385,7 @@ public class Campfire : MonoBehaviour
                 float t = Mathf.SmoothStep(0, 1, 1 - w.air / 0.55f);
                 w.body.localPosition = Vector3.Lerp(w.from, at, t) + Vector3.up * (0.9f * t * (1 - t));
                 w.body.localRotation = Quaternion.Slerp(w.turned, turn, t);
-                if (w.air == 0) { LogLanded?.Invoke(); if (flames + coals > 0.1f) sparks.Emit(14); }
+                if (w.air == 0) { Bounce.Off(w.body); LogLanded?.Invoke(); if (flames + coals > 0.1f) sparks.Emit(14); }
             }
             else
             {
@@ -397,7 +396,7 @@ public class Campfire : MonoBehaviour
             float left = Left(w) * Mathf.Clamp01((1 - w.log.Burnt) * 20);
             w.body.localScale = new Vector3(left, left, Mathf.Lerp(1, 0.7f, w.log.Burnt));
             Top = Mathf.Max(Top, High(w));
-            Paint(w.looks, Mathf.Max(w.log.Caught * 0.4f, w.log.Burnt * 0.6f + w.log.Caught * 0.4f), Sim.Lit ? w.log.Caught * Mathf.Clamp01(0.25f + flames * 0.5f + coals * 0.5f) : 0, w.seed);
+            if (w.air <= 0) Paint(w.looks, Mathf.Max(w.log.Caught * 0.4f, w.log.Burnt * 0.6f + w.log.Caught * 0.4f), Sim.Lit ? w.log.Caught * Mathf.Clamp01(0.25f + flames * 0.5f + coals * 0.5f) : 0, w.seed); // until it has landed the hands guide it, and it keeps their light (Bounce): given back at once it turned blue between them
         }
         Paint(bed, 1, Mathf.Clamp01(coals * 1.1f + flames * 0.2f), 0, 1);
         Paint(kindling, 1 - Sim.Kindling, Sim.Lit ? Sim.Kindling : 0, 2, -1);

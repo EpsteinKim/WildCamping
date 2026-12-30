@@ -19,7 +19,7 @@ public class Bounce : MonoBehaviour
 
     const float Pace = 0.25f; // seconds between updates; the sun moves slowly
 
-    static readonly List<Renderer> held = new();
+    static readonly List<Renderer> held = new(), served = new();
     static readonly HashSet<Renderer> cloth = new(), gear = new(), dusky = new();
     static readonly Dictionary<Renderer, Fish> fishes = new();
     static bool fresh;
@@ -47,7 +47,7 @@ public class Bounce : MonoBehaviour
     Transform caught;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Forget() { held.Clear(); cloth.Clear(); gear.Clear(); dusky.Clear(); fishes.Clear(); lamp = default; opened = AtHearth = 0; Arm.Open = 1; }
+    static void Forget() { held.Clear(); served.Clear(); cloth.Clear(); gear.Clear(); dusky.Clear(); fishes.Clear(); lamp = default; opened = AtHearth = 0; Arm.Open = 1; }
 
     /// For everything made while playing that is held before the eye. `dusk`: only by a fire at dusk, as `hearthside` goes; else it stays under the scene's own light.
     public static void On(Component thing, bool dusk = false)
@@ -63,6 +63,9 @@ public class Bounce : MonoBehaviour
         }
         fresh = true;
     }
+
+    /// For food made while playing that lies by the fire: at dusk it has the light of the boards there, else the scene's own.
+    public static void By(Component thing) { served.AddRange(thing.GetComponentsInChildren<Renderer>(true)); fresh = true; }
 
     /// What is let go but stays in the world has the scene's light again, and its property block is free for its new owner.
     public static void Off(Component thing)
@@ -86,7 +89,9 @@ public class Bounce : MonoBehaviour
     IEnumerable<Renderer> All()
     {
         held.RemoveAll(r => !r);
+        served.RemoveAll(r => !r);
         foreach (var r in held) yield return r;
+        foreach (var r in served) yield return r;
         foreach (var r in props) if (r) yield return r;
     }
 
@@ -192,11 +197,14 @@ public class Bounce : MonoBehaviour
             if (dusky.Contains(r)) own = RenderSettings.ambientProbe * (1 - hearthside) + own * hearthside;
             Give(r, r.name == "skin" ? Facing(own * (1 / Arm.Open), 0.42f * lets) : own, arm ? keeps : 0, lets, arm || fish ? 0 : hearthside);
         }
-        foreach (var r in props) if (r)
+        // The boards by the fire too: they lay lilac in the raised sky, amid moss and shavings that the flames made gold. And the food on the stone.
+        foreach (var r in props) if (r) Give(r, Hearthlit(light, ByFire(r)));
+        served.RemoveAll(r => !r);
+        foreach (var r in served) Give(r, Hearthlit(RenderSettings.ambientProbe, ByFire(r)));
+        float ByFire(Renderer r)
         {
-            // The boards by the fire too: they lay lilac in the raised sky, amid moss and shavings that the flames made gold.
             float lux = fire && fire.glow.enabled ? fire.glow.intensity / Mathf.Max(0.1f, r.bounds.SqrDistance(fire.glow.transform.position)) : 0, green = lux > 0 ? lux * Mathf.CorrelatedColorTemperatureToRGB(fire.glow.colorTemperature).g : 0;
-            Give(r, Hearthlit(light, green / Mathf.Max(day + green, 1e-6f) * Mathf.InverseLerp(1, 8, lux) * evening));
+            return green / Mathf.Max(day + green, 1e-6f) * Mathf.InverseLerp(1, 8, lux) * evening;
         }
     }
 
@@ -310,7 +318,7 @@ public class Bounce : MonoBehaviour
     }
 
     /// Beside a fire at dusk: the sky dimmer to an eye that sees flames, and warm. In plain `White` skin was ashen, and fresh wood, dimmed to 0.42, looked olive before the flames.
-    static SphericalHarmonicsL2 Hearthlit(SphericalHarmonicsL2 sky, float share) => Tinted(sky, new(1.22f, 0.98f, 0.72f), 0.8f * share) * Mathf.Lerp(1, 0.6f, share);
+    static SphericalHarmonicsL2 Hearthlit(SphericalHarmonicsL2 sky, float share) => Tinted(sky, new(1.25f, 0.94f, 0.73f), 0.8f * share) * Mathf.Lerp(1, 0.6f, share);
 
     static readonly Vector3 UnderCrowns = new(1.12f, 1, 0.68f);
     /// As bright, `share` of its hue traded for `white`.

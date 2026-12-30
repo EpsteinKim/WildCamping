@@ -20,7 +20,7 @@ public class Bounce : MonoBehaviour
     const float Pace = 0.25f; // seconds between updates; the sun moves slowly
 
     static readonly List<Renderer> held = new();
-    static readonly HashSet<Renderer> cloth = new(), gear = new();
+    static readonly HashSet<Renderer> cloth = new(), gear = new(), dusky = new();
     static readonly Dictionary<Renderer, Fish> fishes = new();
     static bool fresh;
 
@@ -47,19 +47,31 @@ public class Bounce : MonoBehaviour
     Transform caught;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Forget() { held.Clear(); cloth.Clear(); gear.Clear(); fishes.Clear(); lamp = default; opened = AtHearth = 0; Arm.Open = 1; }
+    static void Forget() { held.Clear(); cloth.Clear(); gear.Clear(); dusky.Clear(); fishes.Clear(); lamp = default; opened = AtHearth = 0; Arm.Open = 1; }
 
-    /// For everything made while playing that is held before the eye.
-    public static void On(Component thing)
+    /// For everything made while playing that is held before the eye. `dusk`: only by a fire at dusk, as `hearthside` goes; else it stays under the scene's own light.
+    public static void On(Component thing, bool dusk = false)
     {
+        dusky.RemoveWhere(r => !r);
         foreach (var r in thing.GetComponentsInChildren<Renderer>(true)) if (r is MeshRenderer or SkinnedMeshRenderer)
         {
             held.Add(r);
+            if (dusk) dusky.Add(r);
             if (r.name is "sleeve" or "Shoulder" or "Yoke" or "jacket") cloth.Add(r);
             if (r.GetComponentInParent<RodModel>(true)) gear.Add(r);
             if (r.GetComponentInParent<Fish>(true) is { } fish) fishes[r] = fish;
         }
         fresh = true;
+    }
+
+    /// What is let go but stays in the world has the scene's light again, and its property block is free for its new owner.
+    public static void Off(Component thing)
+    {
+        foreach (var r in thing.GetComponentsInChildren<Renderer>(true)) if (held.Remove(r))
+        {
+            r.SetPropertyBlock(null);
+            r.lightProbeUsage = LightProbeUsage.BlendProbes;
+        }
     }
 
     void OnDisable() { foreach (var r in All()) r.lightProbeUsage = LightProbeUsage.BlendProbes; fresh = true; }
@@ -177,6 +189,7 @@ public class Bounce : MonoBehaviour
             }
             if (arm || (r.bounds.center - middle).sqrMagnitude < 1.5f) own = Tinted(own, White, 0.8f * hearthside * here) * Mathf.Lerp(1, 0.42f, hearthside * here) + firelit * here; // not the fish and flies far off
             own = (own + near + warm * (arm ? Mathf.Lerp(1, 0.8f, beside) * (r.name == "skin" ? half : 1) : here)) * (1 / keeps); // on hands beside the fire as much again as the flames gave made one flat orange of them
+            if (dusky.Contains(r)) own = RenderSettings.ambientProbe * (1 - hearthside) + own * hearthside;
             Give(r, r.name == "skin" ? Facing(own * (1 / Arm.Open), 0.42f * lets) : own, arm ? keeps : 0, lets);
         }
         foreach (var r in props) if (r) Give(r, light);

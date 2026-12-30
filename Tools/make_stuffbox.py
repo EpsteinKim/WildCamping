@@ -17,7 +17,7 @@ SIDE = 512
 SHEET = {'oar': (0, 0, 256, 256, f'{boat}/oar', (1, 1, 1), 0), 'charcoal': (256, 0, 256, 256, f'{tex}/pole', (.075, .075, .08), 0), 'rind': (0, 256, 192, 192, f'{tex}/log', (2.1, 1.95, 1.8), 0), 'cord': (192, 256, 64, 256, f'{tex}/cord', (1, 1, 1), 0),
          'suede': (384, 320, 64, 64, None, (.20, .135, .07), .12), 'resin': (384, 256, 64, 64, None, (.34, .092, .008), .92), 'resin_dry': (448, 256, 64, 64, None, (.42, .27, .13), .2), 'bottle': (256, 256, 128, 128, None, (.04, .05, .009), .92),
          'iron': (448, 320, 64, 64, None, (.045, .032, .026), .35), 'split': (256, 384, 64, 128, f'{tex}/split', (.72, .72, .73), 0)}
-IN = 4; seen = {'cord': ((0, 0), (1, 2))}   # texels left at a place's rim; which part of its picture each slot shows
+IN = 4; seen = {'cord': ((0, 0), (1, 2)), 'charcoal': ((0, 0), (1, 1))}   # texels left at a place's rim; which part of its picture each slot shows
 def lay(lods):
     """All slots but the boards' go onto the sheet."""
     for o in lods:
@@ -44,7 +44,10 @@ def paint():
         small = lambda a: a.reshape(h, k, w, k, -1).mean((1, 3))
         if pic: c, a = small(sample(linear(picture(pic + '_d.jpg')[..., :3]), u, v)), small(sample(picture(pic + '_m.png'), u, v)); m[y:y + h, x:x + w, 1], m[y:y + h, x:x + w, 3] = a[..., 1], a[..., 3]
         else: c = np.ones((h, w, 3)) * (1 + .10 * noise(r, (h, w), 5, 5) + .04 * noise(r, (h, w), 1, 1))[..., None]; m[y:y + h, x:x + w, 3] = smooth
-        d[y:y + h, x:x + w] = c * tint
+        c = c * tint
+        if n == 'charcoal':   # black and a little glossy where it broke; on the old skin a dull bloom of ash, in patches, thin on the cracks
+            skin = np.arange(w)[None, :] >= w / 2; bloom = (.08 + .92 * ease(-.4, 2.2, .7 * noise(r, (h, w), 14, 20) + .7 * noise(r, (h, w), 5, 1.2) + .3 * noise(r, (h, w), 1, .6))) * ease(.05, .5, c.mean(-1) / c.mean() * .6) * skin; c = mix(c, (.105, .102, .097), bloom * .35); m[y:y + h, x:x + w, 3] = np.where(skin, .10, .38) * np.ones((h, w))
+        d[y:y + h, x:x + w] = c
     save('stuff_d.jpg', srgb(d), kit.out); save('stuff_m.png', m, kit.out)
 
 def board(long, high, thick, seed, hole=None, cuts=1):
@@ -140,25 +143,22 @@ def bark(at, turn):
     o = join('resin', [piece] + lumps); low_ = min(v.co.z for v in o.data.vertices); return move(o, Matrix.Translation(at) @ Matrix.Rotation(turn, 4, 'Z') @ Matrix.Translation((0, 0, -low_)))
 distances('stuff_resin', bark((.096, .008, FLOOR), .35), (300, 150))
 
-def char(long, r, seed, half):
-    """A length of burnt stick: the grain runs along it, cracks go round it, its ends broke square; half: split down the middle."""
-    n, m = 26, 20; V, F, U = [], [], []; rng_ = np.random.default_rng(seed); cracks = np.sort(rng_.uniform(-.42, .42, 5)) * long
-    for i in range(n + 1):
-        x = (i / n - .5) * long
-        for k in range(m):
-            a = k / m * TAU; q = r * (1 + .13 * perlin.noise((math.cos(a) * 1.2, math.sin(a) * 1.2, x * 30 + seed)) + .09 * perlin.noise((math.cos(a) * 5, math.sin(a) * 5, x * 12 + seed * 2)))
-            q -= .0016 * sum(math.exp(-((x - c - .002 * math.sin(a * 2 + c * 900)) / .0009) ** 2) * (.4 + .6 * math.sin(a + c * 500) ** 2) for c in cracks)
-            y_, z = q * math.cos(a), q * math.sin(a)
-            if half: z = max(z, -.12 * r + .0012 * perlin.noise((y_ * 300, x * 40, seed)))
-            V.append((x + (.0016 * perlin.noise((y_ * 160, z * 160, seed + i)) if i in (0, n) else 0), y_, z))
-    for i in range(n):
-        for k in range(m): j = (k + 1) % m; F.append((i * m + k, (i + 1) * m + k, (i + 1) * m + j, i * m + j)); U += [(k / m * .16 + seed * .21, i / n * long / .5), (k / m * .16 + seed * .21, (i + 1) / n * long / .5), ((k + 1) / m * .16 + seed * .21, (i + 1) / n * long / .5), ((k + 1) / m * .16 + seed * .21, i / n * long / .5)]
-    for i, turn in ((0, 1), (n, -1)): f = [i * m + k for k in range(m)][::turn]; F.append(tuple(f)); U += [(.3 + V[c][1] * 2, .4 + V[c][2] * 2) for c in f]
-    o = mesh('char', V, F, U, ['charcoal'], sharp=32); b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.triangulate(b, faces=[f for f in b.faces if len(f.verts) > 4]); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(o.data); b.free(); return o
+def char(long, r, seed, first, wide):
+    """A piece of a burnt stick: a slice of its round from angle `first`, `wide` across, burst along the grain in flat faces, its ends snapped off aslant. The old round skin is bloomed with ash (right half of its place on the sheet), the breaks are black (left half)."""
+    g = np.random.default_rng(seed); arc = np.linspace(first, first + wide, 4); ring = [(r * g.uniform(.90, 1.08) * math.cos(a), r * g.uniform(.90, 1.08) * math.sin(a)) for a in arc]
+    if wide < 5: a = first + wide / 2 + g.uniform(-.3, .3); ring.append((-r * g.uniform(.02, .22) * math.cos(a), -r * g.uniform(.02, .22) * math.sin(a)))
+    m = len(ring); at = [-.5, g.uniform(-.2, -.05), g.uniform(.12, .28), .5]; V, F, U = [], [], []
+    for i, x in enumerate(at):
+        lean = g.uniform(-.5, .5, 2) if i in (0, 3) else (0, 0); slim = g.uniform(.86, 1.0) if i in (1, 2) else g.uniform(.72, .95)
+        for y_, z in ring: V.append((x * long + lean[0] * y_ + lean[1] * z, y_ * slim + g.uniform(-.05, .05) * r, z * slim + g.uniform(-.05, .05) * r))
+    for i in range(3):
+        for k in range(m): j = (k + 1) % m; old = k < 3; v = .54 if old else .04; F.append((i * m + k, (i + 1) * m + k, (i + 1) * m + j, i * m + j)); U += [(v + b * .42 / 3 + (k % 3) * .14, .04 + (at[a] + .5) * .9) for a, b in ((i, 0), (i + 1, 0), (i + 1, 1), (i, 1))]
+    for i, turn in ((0, 1), (3, -1)): f = [i * m + k for k in range(m)][::turn]; F.append(tuple(f)); U += [(.25 + V[c][1] * 12, .5 + V[c][2] * 14) for c in f]
+    o = mesh('char', V, F, U, ['charcoal'], sharp=20); b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.recalc_face_normals(b, faces=b.faces); bmesh.ops.triangulate(b, faces=b.faces); b.to_mesh(o.data); b.free(); return o
 lie = []
-for long, r_, seed, half, spot, turn, roll_ in ((.052, .0135, 1, False, (.036, .070), .5, .3), (.047, .0155, 2, True, (.074, .058), 2.0, 2.6), (.040, .0115, 3, False, (.034, .030), 2.75, 1.0)):
-    o = move(char(long, r_, seed, half), Matrix.Rotation(turn, 4, 'Z') @ Matrix.Rotation(roll_, 4, 'X')); z = min(v.co.z for v in o.data.vertices); lie.append(move(o, Matrix.Translation((*spot, FLOOR - z))))
-distances('stuff_coal', join('stuff_coal', lie), (260, 130))
+for long, r_, seed, first, wide, spot, turn, roll_ in ((.050, .0175, 1, 0, 2.5, (.038, .072), .5, .2), (.043, .0190, 2, .4, 1.9, (.076, .060), 2.0, .5), (.036, .0160, 3, .1, 2.8, (.036, .030), 2.75, -.2), (.024, .0140, 4, .8, 1.5, (.062, .032), 1.1, .3), (.017, .0110, 5, .2, 2.2, (.056, .049), .1, .6), (.013, .0090, 6, .5, 1.8, (.088, .036), 2.3, .1)):
+    o = move(char(long, r_, seed, first, wide), Matrix.Rotation(turn, 4, 'Z') @ Matrix.Rotation(roll_, 4, 'X')); z = min(v.co.z for v in o.data.vertices); lie.append(move(o, Matrix.Translation((*spot, FLOOR - z))))
+distances('stuff_coal', join('stuff_coal', lie), (236, 106))
 
 def lathe(line, mat, sides=10):
     V = [(r * math.cos(k / sides * TAU), r * math.sin(k / sides * TAU), z) for r, z in line for k in range(sides)]; F, U = [], []

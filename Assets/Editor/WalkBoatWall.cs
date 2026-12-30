@@ -97,6 +97,7 @@ public static partial class WalkCheck
     static void Whittled(bool hands)
     {
         Ready(19, 2);
+        if (hands) (W, H) = (1920, 1080);
         const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Instance;
         var pouch = player.GetComponent<Pouch>(); Call(pouch, "Awake");
         var whittling = player.GetComponent<Whittling>(); Call(whittling, "Awake"); whittling.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake");
@@ -119,11 +120,12 @@ public static partial class WalkCheck
         Play(0.2f, true);
         Debug.Log($"WALK whittling {whittling.Busy}, left in the pouch {pouch.Count(Food.Twigs) + pouch.Count(Food.Feather)}");
         Debug.Log($"WALK sun {Day.ToSun(Day.Clock).y:0.000}, raise {Day.Raise:0.00}, twilight {Day.Twilight:0.00}");
-        void At(float seconds, string name) { Play(seconds); Debug.Log($"WALK {name}: {whittling.Offer(null)}"); Shot(mark + name); }
+        void At(float seconds, string name) { Play(seconds); Debug.Log($"WALK {name}: {whittling.Offer(null)}"); if (!hands || name is "1-shape" or "3-carve" || name == "6-hooks" && mark == "" || name is "4-pebble" or "7-seen" && mark != "") Shot(mark + name); }
         void Turn() { wheel = 1; Play(Dt * 1.5f); }
         At(2, "1-shape"); Turn();
         At(0.5f, "2-stout"); Play(Dt * 1.5f, true);
-        At(3.4f, "3-carve"); for (int i = 0; i < (hands ? mark == "" ? 0 : 8 : 4); i++) { Play(hands ? 0.1f : 0.2f); Shot($"{mark}3-stroke{i:00}"); }
+        At(3.4f, "3-carve");
+        for (int i = 0; i < (hands ? mark == "" ? 5 : 9 : 4); i++) { Play(hands ? 0.1f : 0.2f); Shot($"{mark}3-stroke{i:00}"); }
         Until(() => whittling.Now.Choosing, 9); Turn(); Play(Dt * 1.5f, true);
         At(1.05f, "4-pebble"); Until(() => whittling.Now.Choosing, 9); Turn(); Play(Dt * 1.5f, true);
         At(1.9f, "5-soot"); Until(() => whittling.Now.Step == Carving.Step.Dress, 9);
@@ -133,7 +135,11 @@ public static partial class WalkCheck
         At(1.2f, "7-seen"); Play(2);
         if (hands)
         {
-            if (mark != "") { Close(); return; }
+            if (mark != "")
+            {
+                Look(cam.transform.position + new Vector3(-0.45f, -1.6f, 0)); Play(0.1f); Shot("noon-floor");
+                Close(); return;
+            }
             mark = "noon-";
             Object.FindAnyObjectByType<Day>().Show(12); UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset();
             angler.Spares = 2; pouch.Put(Food.Twigs); pouch.Put(Food.Feather); camper.fire.Sim.Add(); Play(1);

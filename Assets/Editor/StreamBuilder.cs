@@ -2120,8 +2120,6 @@ public static class StreamBuilder
                     out_ = Mathf.Lerp(out_, out_ * 0.3f - 0.6f, behind);
                     // Below it too: the skin lies on this same face, but no triangle on another, and this one came through it in thorns and flat panes. rock.npy knows it without this step back.
                     if (c is >= 6 and <= 14) p -= Brook.Face * (0.6f * (1 - behind) * Ease(0.1f, 0.4f, at.y - low) * Ease(20, 18, Mathf.Abs(right)));
-                    // Where the left end sinks into the ground one looks along its top from the bend: this brow stood out beside the skin there, a black line.
-                    if (Land.Small) p -= Brook.Face * (1.8f * Ease(-21, -24, right));
                     var point = new Vector3(p.x, at.y, p.y) + new Vector3(Brook.Face.x * turned.x, turned.y * 0.2f, Brook.Face.y * turned.x) * out_;
                     point += new Vector3(Brook.Right.x, 0, Brook.Right.y) * ((Noise(at.y / 2.3f, right / 2.7f + 30) - 0.5f) * 0.22f * rough);
                     // The ledge and its rim are broken rock too, though never too rough to walk.

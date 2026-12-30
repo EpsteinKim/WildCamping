@@ -426,13 +426,14 @@ public class Campfire : MonoBehaviour
         glow.intensity = candela * Dazzle(dt);
         bool grilling = clock < grillUntil;
         // Little of it goes down by night (Lantern.Share), or logs, ash and ring burn white. Under the evening's sky, for which the eye is set some thirteen times darker, that tenth was lost and they lay blue grey beside high flames:
-        // there forty times as much goes down, and out level the same. Not while something roasts: food and hands are set for the little.
-        float evening = grilling ? 0 : Mathf.InverseLerp(8, 3.5f, Day.Raise);
+        // there forty times as much goes down, and out level the same. While something roasts too, or the hearth goes blue grey as one begins to cook; the raw fish over it keeps its spots and one small wet gleam.
+        float evening = Mathf.InverseLerp(8, 3.5f, Day.Raise);
         spill = Application.isPlaying ? Mathf.MoveTowards(spill, evening, dt / 2) : evening;
         int step = Mathf.RoundToInt(12 * spill);
         glow.cookie = spreads[step] ? spreads[step] : spreads[step] = Lantern.Spread(0.19f * Mathf.Pow(4, step / 12f), 1.6f, 0.45f, down: Mathf.Pow(4, step / 12f));
-        // Embers and flame; while grilling the coals give the light. Real ones have 1500 to 2000 K, but an eye by the fire takes about half of that for white: at 2200 K all stones were one orange.
-        glow.colorTemperature = Mathf.MoveTowards(glow.colorTemperature, grilling ? 1850 : Mathf.Lerp(2200, 2900, flames), 1500 * dt);
+        // Embers and flame; while grilling by night the coals give the light. Real ones have 1500 to 2000 K, but an eye by the fire takes about half of that for white: at 2200 K all stones were one orange.
+        float flaming = Mathf.Lerp(2200, 2900, flames);
+        glow.colorTemperature = Mathf.MoveTowards(glow.colorTemperature, Mathf.Lerp(grilling ? 1850 : flaming, flaming, spill), 1500 * dt);
         Lit = candela;
         // Under a hung pot the flames' light stays under its bottom, or it would light the water inside from within (Pot sets _HungPot).
         var pot = Shader.GetGlobalVector(HungPotId);

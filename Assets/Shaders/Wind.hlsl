@@ -194,7 +194,7 @@ void Spruce(FragInputs input, float3 positionRWS, float3 up, inout SurfaceData s
     else
     {
         float2 at = GetAbsolutePositionWS(positionRWS - up).xz, own = abs(frac(float2(dot(at, float2(0.37, 0.61)), dot(at, float2(0.53, -0.29)))) * 2 - 1);
-        surfaceData.baseColor *= lerp(float3(0.84, 0.62, 0.50), float3(0.82, 0.74, 0.60), own.x) * lerp(0.75, 1.15, own.y);
+        surfaceData.baseColor *= lerp(float3(0.84, 0.62, 0.50), float3(0.82, 0.74, 0.60), own.x) * lerp(0.75, 1.15, own.y) * lerp(1, 1.35, Young()); // the thin bark of a young stem is paler
         // The bark's own picture, blurred and drawn out, makes the edges of the crusts.
         float blots = Luminance(SAMPLE_TEXTURE2D_LOD(_BaseColorMap, sampler_BaseColorMap, input.texCoord0.xy * float2(1, 1.3) + own, 4).rgb) / 0.057 - 1;
         float weather = dot(normalize(up.xz + 0.0001), float2(-0.7, 0.7));

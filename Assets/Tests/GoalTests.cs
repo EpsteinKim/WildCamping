@@ -350,5 +350,11 @@ public class GoalTests
         Assert.That((Goals.Next(s).key, Goals.Next(s).words, Goals.Next(s).where), Is.EqualTo(("wish", "섬 둘레에서 한 마리", "섬 둘레")));
         s.aboard = false; s.wish = null;
         Assert.That(Next(s), Is.EqualTo("kinds"));
+        s.wish = "저녁에 잠긴 나무에서 놓친 잉어 다시"; s.wishAt = "잠긴 나무"; s.boat = false;
+        Assert.That(Next(s), Is.EqualTo("boat"));
+        s.back = s.wormless = true; // its hour has come
+        Assert.That((Goals.Next(s).key, Goals.Next(s).where, Goals.Next(s).keys), Is.EqualTo(("back", "잠긴 나무", "먼저 돌이나 나무토막을 들춰 지렁이 찾기")));
+        s.bait = false;
+        Assert.That(Next(s), Is.EqualTo("bait"), "first how a bait is put on");
     }
 }

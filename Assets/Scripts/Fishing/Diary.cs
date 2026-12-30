@@ -13,7 +13,7 @@ public static class Diary
 
     public static List<Sighting> Seen { get; private set; } = new();
     const int Kept = 400;
-    static readonly string[] Worth = { "omen ", "crucian ", "ground ", "old ", "hatch", "spate", "pressure", "glimpse ", "cast", "lost ", "idea ", "wish " };
+    static readonly string[] Worth = { "omen ", "crucian ", "ground ", "old ", "hatch", "spate", "pressure", "glimpse ", "cast", "lost ", "away ", "idea ", "wish " };
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() => Seen = new();
@@ -108,7 +108,7 @@ public static class Diary
             told.Add(big);
         }
         var away = seen.Where(s => Old(s, out _, out bool on) && on).Select(s => Sight(s, all)).FirstOrDefault(t => t != null)
-            ?? (seen.Exists(s => s.what == "lost near") ? "큰 놈을 발밑까지 끌어왔다가 놓쳤다." : seen.Exists(s => s.what == "lost broke") ? "큰 놈이 줄을 끊고 갔다." : seen.Exists(s => s.what == "lost threw") ? "큰 놈이 걸렸다가 바늘을 털고 갔다." : null);
+            ?? Returns.Gone(day) ?? (seen.Exists(s => s.what == "lost near") ? "큰 놈을 발밑까지 끌어왔다가 놓쳤다." : seen.Exists(s => s.what == "lost broke") ? "큰 놈이 줄을 끊고 갔다." : seen.Exists(s => s.what == "lost threw") ? "큰 놈이 걸렸다가 바늘을 털고 갔다." : null);
         if (away != null) text.Add(away);
         if (text.Count == 0 && met.GroupBy(c => c.where).OrderByDescending(g => g.Count()).FirstOrDefault() is { } run && run.Count() >= 5)
         {
@@ -127,7 +127,8 @@ public static class Diary
         if (text.Count == 0 && met.Count == 0) text.AddRange(seen.Where(s => s.what.StartsWith("omen ")).Select(s => Sight(s, all)).Where(t => t != null).Take(1)); // the evening sky, when the day had nothing else
         foreach (var learnt in Openings.On(day, all)) text.Add(learnt + ".");
         // What one had set out to do and did; of the rest nothing is said.
-        var done = Wishes.Of(day, all).Where(w => w.done).Select(w => w.wish.Words).ToList();
+        var done = Wishes.Of(day, all).Where(w => w.done && w.wish.back == null).Select(w => w.wish.Words).ToList();
+        text.AddRange(Returns.Again(day, all));
         if (done.Count > 0) text.Add($"해 보려던 대로 {string.Join(", ", done)}.");
         return text.Count == 0 ? null : $"{day + 1}일째. {string.Join(" ", text)}";
     }

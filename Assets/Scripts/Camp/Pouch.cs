@@ -118,6 +118,7 @@ public class Pouch : Chore
     }
 
     public void Put(Food food) { if (!Full) things.Add(food); }
+    public bool Take(Food food) => things.Remove(food);
 
     /// Takes one of these out. False when there is none.
     public bool Spend(Food food)

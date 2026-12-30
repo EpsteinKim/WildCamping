@@ -20,6 +20,8 @@ public class HandHold
     bool across, leaf;
     /// A fist on something small and light: each finger curled for itself, the index finger a little off the rest.
     public bool Easy;
+    /// The shoulder stays behind the lower edge of the view, whatever the elbow would like: bent low over water one saw into the sleeve's open end.
+    public bool Tucked;
     /// Nothing is in the hand: what it takes up next it goes over to from here.
     public bool Empty;
     HandPose pose, grip, mixed;

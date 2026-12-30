@@ -39,6 +39,7 @@ public static class Gear
         // Both belong to the seat one carries to the water (Stool).
         new(Thing.Seat, "통나무 자리에 깔 털 방석 만들기", "털 방석을 만들었다. 물가의 통나무에 깔고 앉으면 밤에도 몸이 천천히 식는다", "밤 물가에서 낚아 보면 통나무가 차고 딱딱할 것이다", all => all.Exists(c => Openings.Night(c.hours)), Food.Hair, Food.Hair, Food.Hair),
         new(Thing.Seat, "털 방석에 깃털 더 채우기", "방석이 두툼해졌다. 밤 물가에서 몸이 더 천천히 식는다", "밤 물가에서 몇 번 더 낚아 보면 안다", all => all.Count(c => Openings.Night(c.hours)) >= 3, Food.Hair, Food.Hair, Food.Feather, Food.Feather),
+        new(Thing.Trap, "잔가지와 털로 통발 엮기", "버들 통발을 엮었다. 모닥불 곁에 두었으니 F로 들고 개울 굽이나 마지막 웅덩이에 저녁에 담그고 아침에 걷으세요", "이틀을 지내거나 개울에서 한 마리 낚아 보면 통발 생각이 날 것이다", all => all.Exists(c => c.hours >= 48 || c.where is "개울 여울" or "개울 굽이" or "개울 어귀"), Food.Twigs, Food.Twigs, Food.Twigs, Food.Hair),
         new(Thing.Crook, "통나무 자리 곁에 세울 등불 걸이 만들기", "등불 걸이를 만들었다. 물가 자리 곁에 서 있으니, 등불을 들고 다가가 E로 거세요", "밤 물가에서 낚아 보면 낚싯대 끝이 어두울 것이다", all => all.Exists(c => Openings.Night(c.hours)), Food.Twigs, Food.Twigs, Food.Hair),
         new(Thing.Grip, "찌낚싯대 손잡이에 끈 감기", "손잡이에 끈을 감았다. 낚싯대가 손에서 미끄러지지 않는다", "두어 마리 낚아 보면 젖은 손잡이가 미끄러울 것이다", all => all.Count >= 2, Food.Scrap, Food.Hair, Food.Hair),
         new(Thing.Grip, "손잡이 뒤쪽까지 끈 감기", "릴 뒤쪽까지 감았다. 낚싯대가 손에 붙는다", "며칠 더 낚아 보면 손잡이 뒤쪽도 아쉬울 것이다", all => all.Count >= 8 || all.Exists(c => c.hours >= 72), Food.Scrap, Food.Feather, Food.Hair, Food.Hair),
@@ -176,6 +177,7 @@ public static class Gear
             Thing.Float => "찌 굵기는 절반 남짓, 길이는 4분의 1 더 길게",
             Thing.Oar => Sooner(Trip(oar, hull), Trip(oar + 1, hull)),
             Thing.Hull => Sooner(Trip(oar, hull), Trip(oar, hull + 1)),
+            Thing.Trap => "저녁에 담그면 아침에 피라미 두서너 마리",
             Thing.Cradle => "노를 저을 때 낚싯대를 뱃전에 걸어 둔다",
             Thing.Bowlamp => "뱃머리에 등불을 걸어 밤에도 앞이 보인다",
             Thing.Cloth => "담는 것 12개에서 16개",
@@ -208,6 +210,7 @@ public static class Gear
             Thing.Loops => "미끼 꿰기 " + Quicker(3.1f / Loose, 3.1f),
             Thing.Rack => "생선 여섯 마리를 말림, 처음보다 셋 더",
             Thing.Oar or Thing.Hull => $"섬까지 {Trip(oar, hull).island}초, 처음보다 {Trip(0, 0).island - Trip(oar, hull).island}초 빠름",
+            Thing.Trap => "불가에서 F로 들고, 개울에 저녁에 담갔다 아침에 걷음",
             Thing.Cradle => "노를 젓는 동안 낚싯대가 뱃전에 걸려 있음",
             Thing.Bowlamp => "뱃머리 장대에 등불을 걸 수 있음",
             _ => "",

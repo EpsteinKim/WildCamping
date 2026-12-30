@@ -19,6 +19,14 @@ public class TradeTests
         Stuff.Restore(null);
     }
 
+    [Test] public void FoamPartsRoundTheWholeHull()
+    {
+        UnityEngine.Vector3 at = new(5, 0, 5), ahead = new(0, 0.1f, 2);
+        Assert.That(HullSim.Beside(new(5, 1, 6.2f), at, ahead), Is.EqualTo(0).Within(1e-4f), "over the bow");
+        Assert.That(HullSim.Beside(new(6, 0, 4), at, ahead), Is.EqualTo(1).Within(1e-4f), "beside it");
+        Assert.That(HullSim.Beside(new(5, 0, 8.4f), at, ahead), Is.EqualTo(2).Within(1e-4f), "before it");
+    }
+
     static Trade.Good Of(Ware ware) => Trade.Goods.First(g => g.ware == ware);
 
     [Test] public void HeComesEverySecondOrThirdDayFirstOnTheSecond()

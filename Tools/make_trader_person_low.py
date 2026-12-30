@@ -11,7 +11,7 @@ def only(*obs):
     bpy.context.view_layer.objects.active = obs[0]
 def coords(o): a = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get('co', a); return a.reshape(-1, 3)
 rig = O['rig']; neck, crown = rig.pose.bones['neck'].head.copy(), rig.pose.bones['head'].tail.copy(); jaw = rig.pose.bones['head'].head.copy()
-names = {'poncho': 4350, 'scarf': 700, 'hat': 2200, 'handL': 1500, 'handR': 1500, 'boots': 1500, 'soles': 260, 'trousers': 1200, 'coat': 800, 'face': 1400, 'eyes': 220, 'tally': 150, 'sheet': 40}
+names = {'poncho': 4350, 'scarf': 700, 'hat': 2200, 'handL': 1500, 'handR': 1500, 'boots': 1500, 'soles': 260, 'trousers': 1200, 'coat': 800, 'face': 1800, 'eyes': 220, 'tally': 150, 'sheet': 40}
 O[next(o.name for o in O if 'hat' in o.name and o.type == 'MESH')].name = 'hat'
 body = next(o for o in O if o.name == 'GEO-body_male_realistic'); body.name = 'face'
 b = bmesh.new(); b.from_mesh(body.data); bmesh.ops.delete(b, geom=[v for v in b.verts if v.co.z < neck.z - .05], context='VERTS'); b.to_mesh(body.data); b.free()
@@ -46,7 +46,7 @@ uv = np.zeros((len(high['poncho'].data.vertices), 2)); m = high['poncho'].data; 
 hem = uv[:, 1]; band = lambda a, b: ramp(hem, a - .003, a + .003) * (1 - ramp(hem, b - .003, b + .003))
 material(high['poncho'], None, .93, (420, .16), .0016, painted(high['poncho'], mix((.118, .084, .058), (.30, .275, .235), np.clip(band(.045, .075) + band(.090, .100), 0, 1) * .85)))
 m = high['poncho'].data.materials[0].node_tree; bump = next(n for n in m.nodes if n.type == 'BUMP'); old = bump.inputs['Height'].links[0].from_socket; at = m.nodes.new('ShaderNodeUVMap'); at.uv_map = high['poncho'].data.uv_layers[0].name # the weave: coarse twill, 7 mm, no finer than the picture can hold
-tw = m.nodes.new('ShaderNodeTexWave'); tw.inputs['Scale'].default_value = 1 / .007 / 3.18; tw.inputs['Distortion'].default_value = 1.2; tw.bands_direction = 'DIAGONAL'; add = m.nodes.new('ShaderNodeMath'); m.links.new(at.outputs[0], tw.inputs['Vector']); half = m.nodes.new('ShaderNodeMath'); half.operation = 'MULTIPLY'; half.inputs[1].default_value = .4; m.links.new(tw.outputs[1], half.inputs[0]); m.links.new(half.outputs[0], add.inputs[0]); m.links.new(old, add.inputs[1]); m.links.new(add.outputs[0], bump.inputs['Height'])
+tw = m.nodes.new('ShaderNodeTexWave'); tw.inputs['Scale'].default_value = 1 / .0062 / 3.18; tw.inputs['Distortion'].default_value = 2.6; tw.inputs['Detail Scale'].default_value = .35; tw.bands_direction = 'DIAGONAL'; add = m.nodes.new('ShaderNodeMath'); m.links.new(at.outputs[0], tw.inputs['Vector']); half = m.nodes.new('ShaderNodeMath'); half.operation = 'MULTIPLY'; half.inputs[1].default_value = .34; m.links.new(tw.outputs[1], half.inputs[0]); worn = m.nodes.new('ShaderNodeTexNoise'); worn.inputs['Scale'].default_value = 16; m.links.new(at.outputs[0], worn.inputs['Vector']); thin = m.nodes.new('ShaderNodeMath'); thin.operation = 'MULTIPLY'; m.links.new(half.outputs[0], thin.inputs[0]); m.links.new(worn.outputs[0], thin.inputs[1]); m.links.new(thin.outputs[0], add.inputs[0]); m.links.new(old, add.inputs[1]); m.links.new(add.outputs[0], bump.inputs['Height'])
 material(high['scarf'], (.125, .118, .082), .95, (300, .22), .0018)
 material(high['trousers'], (.075, .070, .064), .9, (500, .12), .0008); material(high['coat'], (.20, .175, .14), .92, (500, .12), .0008)
 material(high['boots'], (.066, .040, .025), .55, (90, .12), .0008); material(high['soles'], (.028, .024, .021), .85, (80, .15), .0008)
@@ -60,14 +60,30 @@ tree = BVHTree.FromPolygons([v.co[:] for v in me.vertices], [q.vertices[:] for q
 for h in np.arange(nu - .066, nu - .036, .0005): hit = tree.ray_cast(jaw + A3 * float(h) + F3 * .3, -F3)[3]; probe.append((-(.3 - hit) if hit else -9, float(h)))
 lips = min(probe)[1]; gap = [h for q, h in probe if q < np.median([q for q, _ in probe]) - .006]; wide = max(gap) - min(gap) if gap else 0; print('LOW nose', round(float(nu), 3), 'lips', round(lips, 3), 'open by', round(wide, 4)); lips = max(gap) if gap else lips
 front = ramp(f, nf - .075, nf - .045); rise = front * ramp(u, lips - .05, lips - wide - .001) * (u < lips - wide * .4); c = c + axis * (rise * wide)[:, None]; u = (c - np.array(jaw)) @ axis # the body's mouth stands open: the chin is lifted till it shuts
-side = ramp(f, nf - .125, nf - .095); ragged = np.array([noise.noise(Vector((v[0] * 55, v[1] * 55, 3))) * .007 + noise.noise(Vector((v[0] * 190, v[1] * 190, 7))) * .004 for v in c.tolist()]); low_ = nu - .012 + ragged - .010 * ramp(abs(c[:, 0] - jaw.x), .010, .040) * ramp(f, nf - .07, nf - .03) + .035 * (1 - ramp(f, nf - .10, nf - .06)); beard = side * (1 - ramp(u, low_ - .016, low_ + .002)); mouth = np.exp(-((u - lips) / .0045) ** 2) * (abs(c[:, 0] - jaw.x) < .024) * front; beard *= 1 - .55 * mouth
-only(high['eyes']); k = high['eyes'].modifiers.new('s', 'SUBSURF'); k.levels = 1; bpy.ops.object.modifier_apply(modifier='s'); e = coords(high['eyes']); look = np.zeros(len(e))
-for half in (e[:, 0] < jaw.x, e[:, 0] >= jaw.x): ball = (e[half].max(0) + e[half].min(0)) / 2; d = e[half] - ball; look[half] = np.degrees(np.arccos(np.clip(d @ fore / np.linalg.norm(d, axis=1), -1, 1)))
-material(high['eyes'], None, .2, (30, .01), 0, painted(high['eyes'], mix(mix((.012, .010, .010), (.085, .055, .032), ramp(look, 9, 12)), (.40, .36, .32), ramp(look, 25, 29)))) # pupil, iris, white
-hair = np.maximum(ramp(-f, -.015, .02) * ramp(u, -.005, .02), ramp(u, .12, .14)); tuft = np.array([.55 + .5 * noise.noise(Vector((v[0] * 260, v[1] * 260, v[2] * 90))) + .3 * noise.noise(Vector(v) * 60) for v in c.tolist()]) # tufts that hang
-nrm = np.array([v.normal for v in me.vertices]); c = c + nrm * (.0045 * beard * tuft)[:, None]; me.vertices.foreach_set('co', c.astype(np.float32).ravel()); me.update()
+wide_ = abs(c[:, 0] - jaw.x); side = ramp(f, nf - .125, nf - .095); ragged = np.array([noise.noise(Vector((v[0] * 55, v[1] * 55, 3))) * .008 + noise.noise(Vector((v[0] * 190, v[1] * 190, 7))) * .005 for v in c.tolist()])
+corner = nu - .030; cheek = corner + .062 * np.clip((nf - .034 - f) / .075, 0, 1) ** 1.25; line = np.where(wide_ < .036, np.minimum(nu - .011, nu - .011 + (corner - nu + .011) * ramp(wide_, .012, .036)), cheek) + ragged # from the sideburn aslant down the cheek to the corner of the mouth, and up under the nose
+edge = 1 - np.clip((u - line + .015) / .017, 0, 1); hairs = np.array([.5 + .5 * noise.noise(Vector((v[0] * 330, v[1] * 330, v[2] * 110))) for v in c.tolist()]); beard = side * np.clip(edge * 1.9 - hairs * 1.1 * (1 - edge), 0, 1) # a finger's width where it thins out
+mouth = np.exp(-((u - lips) / .0045) ** 2) * (wide_ < .024) * front; beard *= 1 - .92 * np.exp(-((u - lips + .001) / .0085) ** 2) * (1 - ramp(wide_, .022, .031)) * front
+only(high['eyes']); k = high['eyes'].modifiers.new('s', 'SUBSURF'); k.levels = 1; bpy.ops.object.modifier_apply(modifier='s'); e = coords(high['eyes']); look = np.zeros(len(e)); balls = []; low_look = fore * np.cos(.10) - axis * np.sin(.10)
+for half in (e[:, 0] < jaw.x, e[:, 0] >= jaw.x): ball = (e[half].max(0) + e[half].min(0)) / 2; d = e[half] - ball; look[half] = np.degrees(np.arccos(np.clip(d @ low_look / np.linalg.norm(d, axis=1), -1, 1))); balls.append((ball, np.linalg.norm(d, axis=1).max()))
+brow = np.zeros(len(c))
+for ball, size in balls: # the lids turn on the ball, the upper one down and the lower a little up; over them the brow
+    d = c - ball; far = np.linalg.norm(d, axis=1); up, out = d @ axis, d @ fore; tilt = np.degrees(np.arctan2(up, out)); near_ = (1 - ramp(far, size * 1.1, size * 1.45)) * (out > 0)
+    by = np.radians(-17 * near_ * ramp(tilt, 2, 16) * (1 - ramp(tilt, 45, 75)) + 9 * near_ * ramp(-tilt, 4, 16) * (1 - ramp(-tilt, 40, 65))); new = np.outer(up * np.cos(by) + out * np.sin(by), axis) + np.outer(out * np.cos(by) - up * np.sin(by), fore); flat = np.outer(up, axis) + np.outer(out, fore); c = c + new - flat
+    away = np.sign(ball[0] - jaw.x) * d[:, 0]; arch = size * 1.22 + .0035 * (1 - ((away - .006) / .020) ** 2); brow = np.maximum(brow, np.exp(-((up - arch) / (.0042 - .0016 * ramp(away, .004, .024))) ** 2) * ramp(away, -.020, -.012) * (1 - ramp(away, .020, .028)) * (out > 0))
+print('LOW eyes', [(np.round(b_, 3).tolist(), round(float(s_), 4)) for b_, s_ in balls], 'brow', round(float(brow.max()), 2)); brow *= np.clip(.55 + .7 * hairs, 0, 1)
+material(high['eyes'], None, .2, (30, .01), 0, painted(high['eyes'], mix(mix((.012, .010, .010), (.085, .055, .032), ramp(look, 9, 12)), (.25, .215, .185), ramp(look, 29, 33)))) # pupil, iris, white
+hair = np.maximum(np.maximum(ramp(-f, -.015, .02) * ramp(u, -.005, .02), ramp(u, .12, .14)), ramp(nf - f + ragged, .082, .096) * ramp(u, nu + .012, nu + .030) * ramp(wide_, .045, .055)); # the temples too, down to the beard
+tuft = np.array([.55 + .5 * noise.noise(Vector((v[0] * 260, v[1] * 260, v[2] * 90))) + .3 * noise.noise(Vector(v) * 60) for v in c.tolist()]) # tufts that hang
+nrm = np.array([v.normal for v in me.vertices]); c = c + nrm * (.0045 * beard * tuft + .0016 * brow)[:, None]; me.vertices.foreach_set('co', c.astype(np.float32).ravel()); me.update()
 flush = np.exp(-((u - nu) / .018) ** 2) * front * .5; skin = mix(mix((.40, .235, .155), (.42, .17, .115), flush), (.30, .115, .09), mouth * .7)
-material(high['face'], None, .6, (260, .10), .0004, painted(high['face'], mix(mix(skin, (.072, .052, .038), beard * np.clip(.65 + .5 * tuft, 0, 1)), (.060, .046, .036), hair)))
+material(high['face'], None, .6, (260, .10), .0004, painted(high['face'], mix(mix(skin, (.072, .052, .038), beard * np.clip(.65 + .5 * tuft, 0, 1)), (.060, .046, .036), np.maximum(hair, brow * .95))))
+# single tufts that stand from the chin and the jaw: thin three-sided spikes, so the outline is not a cut edge
+spot = np.where((beard > .8) & (u < lips - .024) & (f > nf - .085) & (nrm @ axis < .35))[0]; rnd = np.random.default_rng(4); spot = rnd.choice(spot, min(64, len(spot)), replace=False); vs, fs = [], []; dense = int(np.where((beard > .95) & (u < lips - .02) & (f > nf - .07) & (f < nf - .035) & (nrm @ axis < .2))[0][0])
+for q in spot:
+    n_ = nrm[q]; down = -axis - n_ * (-axis @ n_); down /= max(np.linalg.norm(down), 1e-6); a_ = np.cross(n_, down); go = down * .8 + n_ * rnd.uniform(.12, .4) + a_ * rnd.uniform(-.35, .35); go /= np.linalg.norm(go); w_ = rnd.uniform(.0011, .0019); p0 = c[q] - go * .003; k = len(vs)
+    vs += [p0 + a_ * w_, p0 - a_ * w_, p0 + np.cross(go, a_) * w_ * .8, p0 + go * rnd.uniform(.008, .015)]; fs += [(k, k + 1, k + 3), (k + 1, k + 2, k + 3), (k + 2, k, k + 3)]
+k = bpy.data.meshes.new('tufts'); k.from_pydata([tuple(map(float, v)) for v in vs], [], fs); k.update(); high['tufts'] = bpy.data.objects.new('tufts', k); scene.collection.objects.link(high['tufts']); names['tufts'] = 9999; material(high['tufts'], (.060, .044, .033), .8)
 
 # --- the near level, a part at a time, then one unwrapping for all
 low = []
@@ -79,6 +95,7 @@ for n, tris in names.items():
     for layer in list(o.data.uv_layers): o.data.uv_layers.remove(layer)
     for a in list(o.data.color_attributes): o.data.color_attributes.remove(a)
     o.vertex_groups.clear(); z = coords(o); chest = ramp(z[:, 2], .42, .72) if n in ('poncho', 'coat', 'scarf') else np.zeros(len(z)); head = np.maximum(ramp(z[:, 2], neck.z + .02, neck.z + .09), ramp(jaw.y - z[:, 1], .035, .06)) if n == 'face' else np.full(len(z), float(n in ('hat', 'eyes')))
+    if n == 'tufts': head = np.ones(len(z))
     if n == 'face': chest = 1 - head
     for name, w in (('root', 1 - chest - head), ('chest', chest), ('head', head)):
         g = o.vertex_groups.new(name=name)
@@ -124,8 +141,13 @@ for o in high.values(): o.hide_render = True
 only(man); bpy.ops.object.bake(type='AO', use_selected_to_active=False)
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.separate(type='MATERIAL'); bpy.ops.object.mode_set(mode='OBJECT'); parts = list(bpy.context.selected_objects); scene.cycles.samples = 6
 for o in parts: o.hide_render = True
+fuzz, skin_ = (next(o for o in parts if any(x and x.name == 'part_' + n and any(p.material_index == i for p in o.data.polygons[:1]) for i, x in enumerate(o.data.materials))) for n in ('tufts', 'face')) # too thin for texels of their own: they wear a spot of the full beard
+z = coords(skin_); near_ = int(np.linalg.norm(z - c[dense], axis=1).argmin()); f_ = next(p for p in skin_.data.polygons if near_ in p.vertices[:]); spot = np.mean([skin_.data.uv_layers[0].data[i].uv[:] for i in f_.loop_indices], axis=0)
+for i, l in enumerate(fuzz.data.uv_layers[0].data): l.uv = spot + np.array(((0, 1.5), (-1.3, -.8), (1.3, -.8))[i % 3]) / N
 for o in parts:
-    n = next(m.name for m in o.data.materials if m and any(p.material_index == i for i, x in enumerate(o.data.materials) if x == m for p in o.data.polygons[:1]))[5:]; h = high[n]; h.hide_render = o.hide_render = False
+    n = next(m.name for m in o.data.materials if m and any(p.material_index == i for i, x in enumerate(o.data.materials) if x == m for p in o.data.polygons[:1]))[5:]
+    if n == 'tufts': continue
+    h = high[n]; h.hide_render = o.hide_render = False
     for p, kind in (('d', 'DIFFUSE'), ('n', 'NORMAL'), ('r', 'ROUGHNESS')):
         aim(p); only(h, o); bpy.context.view_layer.objects.active = o
         bpy.ops.object.bake(type=kind, pass_filter={'COLOR'} if kind == 'DIFFUSE' else set(), use_selected_to_active=True, cage_extrusion=.012 if n in ('poncho', 'coat', 'trousers', 'scarf') else .005, max_ray_distance=.03, normal_space='TANGENT', margin=4)
@@ -182,7 +204,7 @@ if len(args) > 2:
         power, tone, turn, sky = day[light]; sun.data.energy = power; sun.data.color = tone; sun.rotation_euler = turn; bg.inputs[0].default_value = (.62, .72, .85, 1); bg.inputs[1].default_value = sky
         cam.data.lens = 60; cam.location = mid + Vector(way).normalized() * far; cam.rotation_euler = (mid - cam.location).to_track_quat('-Z', 'Y').to_euler(); scene.render.filepath = f'{work}/grey_{name}.png'; bpy.ops.render.render(write_still=True)
     head = bones.pose.bones['head']; rest_ = head.matrix.copy()
-    for name, nod, yaw, way in (('nod', 11, 0, (.2, -1, .5)), ('nodside', 11, 0, (1, -.2, .1)), ('turn', -3, 52, (.8, -1, .4)), ('turnback', -3, -52, (.8, -1, .4))): # the farthest that Trader.Look bends the neck
+    for name, nod, yaw, way in (('nod', 11, 0, (.2, -1, .5)), ('nodside', 11, 0, (1, -.2, .1)), ('turn', -3, 52, (.8, -1, .4)), ('turnback', -3, -52, (.8, -1, .4)), ('face', 0, 0, (.12, -1, .02))): # the farthest that Trader.Look bends the neck
         at = rest_.translation; head.matrix = Matrix.Translation(at) @ Matrix.Rotation(np.radians(yaw), 4, 'Z') @ Matrix.Rotation(np.radians(nod), 4, 'X') @ Matrix.Translation(-at) @ rest_; bpy.context.view_layer.update()
         mid = Vector((0, 1.38, .88)); cam.data.lens = 60; cam.location = mid + Vector(way).normalized() * 1.3; cam.rotation_euler = (mid - cam.location).to_track_quat('-Z', 'Y').to_euler(); scene.render.filepath = f'{work}/pose_{name}.png'; bpy.ops.render.render(write_still=True)
 print('MAN DONE')

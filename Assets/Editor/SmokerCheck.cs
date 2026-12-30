@@ -1,0 +1,107 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+/// The smoker by the drying pole from the player's eye: at noon front, side, close and standing; the fish from silver to gold to brown and dark; at dusk from the shore with its smoke;
+/// by night beside the fire. Each step in its own try. "SMOKER SEEN" -> Logs/smoker/<n>.
+public static class SmokerCheck
+{
+    const int Wide = 1600, High = 900;
+
+    public static void Look()
+    {
+        int n = 1; string folder;
+        while (Directory.Exists(folder = $"Logs/smoker/{n:00}")) n++;
+        Directory.CreateDirectory(folder);
+        EditorSceneManager.OpenScene("Assets/Scenes/Lake.unity");
+        Settings.Now.guide = 0;
+        Settings.Apply();
+        bool Step(string what, System.Action act) { try { act(); return true; } catch (System.Exception e) { Debug.LogError($"SMOKER STEP FAILED {what}: {e}"); return false; } }
+        var player = GameObject.Find("Player");
+        var ground = GameObject.Find("Ground").GetComponent<Terrain>();
+        Step("trees", () => Object.FindAnyObjectByType<Trees>().Spawn());
+        var day = Object.FindAnyObjectByType<Day>();
+        var cam = Camera.main; var eye = cam.transform;
+        var camper = player.GetComponent<Camper>();
+        var walker = player.GetComponent<Walker>();
+        typeof(Walker).GetField("eye", BindingFlags.NonPublic | BindingFlags.Instance)?.SetValue(walker, eye);
+        double clock = 24 + 12;
+        Save.Clock = () => clock;
+        var levels = Gear.Kept(); levels[(int)Gear.Thing.Smoker] = 1; Gear.Restore(levels);
+        foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Drying or Trap or Stool or Rests or Nibbling)) Object.DestroyImmediate(other); // as HandsCheck: the boat's Rower and the like cannot begin outside play
+        Step("camper", camper.Begin);
+        var smoker = Drying.Of(player, true);
+        if (!smoker) { Debug.LogError("SMOKER none was set up"); Debug.Log("SMOKER SEEN " + Path.GetFullPath(folder)); return; }
+        var built = GameObject.Find("Smoker").transform;
+        var lit = typeof(Drying).GetField("lit", BindingFlags.NonPublic | BindingFlags.Instance);
+        var fume = (ParticleSystem)typeof(Drying).GetField("fume", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(smoker);
+        var air = typeof(Drying).GetMethod("Air", BindingFlags.NonPublic | BindingFlags.Instance);
+        foreach (var r in built.GetComponentsInChildren<Renderer>()) Debug.Log($"SMOKER part {r.name}: {string.Join(", ", System.Array.ConvertAll(r.sharedMaterials, m => m ? m.name : "none"))}");
+        Debug.Log($"SMOKER stands at {built.position}, the fire at {camper.fire.transform.position}, the pole at {Drying.Of(player, false).rack.position}");
+
+        float Y(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
+        var middle = built.position + Vector3.up * 0.8f;
+        var flap = Vector3.ProjectOnPlane(camper.fire.transform.position - built.position, Vector3.up).normalized;
+        void Stand(Vector3 feet, Vector3 at, float low = 0)
+        {
+            feet.y = Y(feet);
+            player.transform.position = feet;
+            eye.localPosition = new Vector3(eye.localPosition.x, 1.65f - low, eye.localPosition.z);
+            var d = at - eye.position;
+            player.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0);
+            walker.Pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
+            eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0);
+            Physics.SyncTransforms();
+        }
+        var rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var image = new Texture2D(Wide, High, TextureFormat.RGB24, false);
+        void Shot(string name)
+        {
+            air.Invoke(smoker, null);
+            if (fume) fume.Simulate(6, true, true);
+            cam.targetTexture = rt; BodyCheck.Render(cam, 24); RenderTexture.active = rt;
+            image.ReadPixels(new Rect(0, 0, Wide, High), 0, 0);
+            File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(90));
+            RenderTexture.active = null; cam.targetTexture = null;
+            Debug.Log($"SMOKER SHOT {name}: {smoker.Offer(built.GetComponent<CampSpot>())}");
+        }
+        // Three small fish hung at noon, the fire laid at once.
+        void Hang(double from, double fire)
+        {
+            smoker.Restore(new List<Drying.Hung>
+            {
+                new() { kg = 0.12f, kind = "피라미", from = from, slot = 0, smoked = true },
+                new() { kg = 0.18f, kind = "빙어", from = from, slot = 1, smoked = true },
+                new() { kg = 0.15f, kind = "피라미", from = from, slot = 2, smoked = true },
+            });
+            lit.SetValue(smoker, fire);
+            smoker.Restore(new List<Drying.Hung>(smoker.Hanging)); // again, now that the fire is known: the shapes and done hours follow it
+        }
+        double noon = 24 + 12;
+        Step("silver", () =>
+        {
+            clock = noon; day.Show(clock); Hang(noon, noon);
+            Stand(built.position + flap * 3.2f, middle); Shot("1-noon-front");
+            Stand(built.position + Quaternion.Euler(0, 90, 0) * flap * 3.2f, middle); Shot("2-noon-side");
+            Stand(built.position + flap * 2.6f + Vector3.Cross(flap, Vector3.up) * 0.6f, middle + Vector3.down * 0.3f); Shot("3-noon-eye");
+            Stand(built.position + flap * 0.9f, smoker.rack.position + Vector3.down * 0.15f, 0.55f); Shot("4-noon-close-silver");
+        });
+        foreach (var (tag, hours) in new[] { ("5-close-gold", 2.2), ("6-close-brown", 4.2), ("7-close-forgotten", 4.0 + 16) })
+            Step(tag, () => { clock = noon + hours; Hang(noon, noon); day.Show(noon); Stand(built.position + flap * 0.9f, smoker.rack.position + Vector3.down * 0.15f, 0.55f); Shot(tag); });
+        Step("dusk", () =>
+        {
+            clock = 24 + 20.6; day.Show(clock); Hang(clock - 1.5, clock - 1.5);
+            var shore = built.position + flap * 22;
+            Stand(shore, middle + Vector3.up * 0.6f); Shot("8-dusk-from-22m");
+        });
+        Step("night", () =>
+        {
+            clock = 24 + 22.5; day.Show(clock); Hang(clock - 3, clock - 3);
+            Stand(built.position + flap * 2.4f, middle); Shot("9-night-by-the-fire");
+        });
+        Debug.Log("SMOKER SEEN " + Path.GetFullPath(folder));
+    }
+}

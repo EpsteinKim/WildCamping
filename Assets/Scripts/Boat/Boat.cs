@@ -256,8 +256,7 @@ public class Boat : MonoBehaviour
             if (way.sqrMagnitude < 0.05f) way = Vector3.ProjectOnPlane(at - c.bounds.center, Vector3.up);
             if (way.sqrMagnitude < 1e-4f) way = turn * Vector3.right;
             way.Normalize();
-            float hit = Mathf.Min(1.5f, -Vector3.Dot(Sim.Velocity, way)); // harder than that it never knocks, however fast it came
-            Sim.Shove(way * Mathf.Min(deep, 0.05f), 0.25f);
+            float hit = Mathf.Min(1.5f, Sim.Strike(way, deep)); // harder than that it never rocks the boat, however fast it came
             at = Sim.At;
             if (hit < 0.12f || struck > 0) continue;
             struck = 0.5f;
@@ -312,16 +311,17 @@ public class Boat : MonoBehaviour
             if (o.Command == 0 || Stowed > 0) continue;
             float hard = 0.4f + 0.6f * Mathf.Abs(o.Command);
             var at = new Vector3(blades[i].x, water.transform.position.y, blades[i].z);
-            if (beat == HullSim.Beat.Catch) { Drop(at, 1, 0.8f * hard); Spray(at, hard > 0.7f ? 2 : 1); Dipped?.Invoke(at, hard); }
+            if (beat == HullSim.Beat.Catch) { Drop(at, 1, 0.8f * hard); Spray(at, Sim.Speed > 1.5f ? 4 : hard > 0.7f ? 2 : 1, 0.7f); Dipped?.Invoke(at, hard); }
             if (beat == HullSim.Beat.Drive) Worked?.Invoke(oars[i].position, hard);
             if (beat == HullSim.Beat.Return && wet[i] > 0) Worked?.Invoke(oars[i].position, 0.45f * hard);
-            if (beat == HullSim.Beat.Lift) { Drop(at, 1.5f, 1.1f * hard); Lifted?.Invoke(at, hard); wet[i] = 1; }
+            if (beat == HullSim.Beat.Lift) { Drop(at, 1.5f, 1.1f * hard); Spray(at, Sim.Speed > 1.5f ? 5 : 1, 0.75f); if (life && Sim.Speed > 1.5f) life.Get<Rings>()?.Lace(at + Vector3.up * 0.05f, Random.Range(0.55f, 0.75f) * hard, 3, Vector3.zero, true); Lifted?.Invoke(at, hard); wet[i] = 1; }
         }
     }
 
     void Drop(Vector3 at, float reach, float force) { if (life) life.Get<Rings>()?.Drop(at, reach, force); }
-    void Spray(Vector3 at, int drops) { if (life) life.Get<Rings>()?.Spray(at, drops); }
+    void Spray(Vector3 at, int drops, float heft) { if (life) life.Get<Rings>()?.Spray(at, drops, heft); } // from 4 on it leaves white water: the puddles of the strokes, a trail astern
 
+    float torn; int side = 1;
     void Stir(float dt)
     {
         float soak = Mathf.Max(0, soaked - dt / 180);
@@ -349,8 +349,21 @@ public class Boat : MonoBehaviour
         if (Mathf.Ceil(soak * 40) != Mathf.Ceil(soaked * 40)) { wood.SetFloat(Darkens, soak); wood.SetFloat(Shines, soak); }
         soaked = soak;
 
+        // White water where the stem cuts and where the stern lets the water go: the faster the more, none at a walking pace. Outside the widest rib, or the hull runs over it and it lies on the floor.
+        float fast = Sim.Aground > 0 ? 0 : Mathf.Clamp01((Sim.Speed - 1.8f) / 2.5f);
+        if (life && fast > 0 && (torn += dt * Mathf.Lerp(3, 8, fast)) > 1 && life.Get<Rings>() is { } white)
+        {
+            torn = 0; side = -side;
+            Vector3 On(float x, float z) { var p = Sim.At + Quaternion.Euler(0, Sim.Yaw, 0) * new Vector3(x, 0, z); p.y = water.transform.position.y + 0.05f; return p; } // over the crests of its own wake, which swallowed it
+            var out_ = Quaternion.Euler(0, Sim.Yaw, 0) * new Vector3(side, 0, 0.5f).normalized;
+            white.Cut(On(side * 0.75f, 1.15f), out_, 2.2f * fast, 1.6f);
+            float big = 0.5f + 0.5f * fast;
+            white.Lace(On(side * 0.8f, 1.1f), Random.Range(0.3f, 0.55f) * big, Random.Range(1.8f, 2.8f), out_ * (Sim.Speed * 0.24f), true); // thrown aside: left behind, it draws the arms of the V
+            white.Lace(On(side * Random.Range(0.05f, 0.45f), -2.1f), Random.Range(0.4f, 0.8f) * big, Random.Range(3f, 4.5f), Sim.Velocity * 0.08f, true);
+        }
+
         // Bow wave and wake stand still in the boat's own space, so one picture that comes and goes with the speed is enough.
-        float way = Mathf.Abs(Sim.Speed), want = Sim.Aground > 0 ? 0 : 0.11f * Mathf.Clamp01((way - 0.25f) / 1.3f);
+        float way = Mathf.Abs(Sim.Speed), want = Sim.Aground > 0 ? 0 : 0.18f * Mathf.Clamp01((way - 0.4f) / 3.5f);
         bow = Mathf.Lerp(bow, want, 1 - Mathf.Exp(-1.2f * dt));
         bool seen = bow > 0.0015f;
         if (wake.gameObject.activeSelf != seen) wake.gameObject.SetActive(seen);

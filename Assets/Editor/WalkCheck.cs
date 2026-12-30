@@ -80,8 +80,8 @@ public static partial class WalkCheck
             camper.Tick(Dt, use, turn, wheel, false); wheel = 0;
             if (life) life.transform.Find("Spray").GetComponent<ParticleSystem>().Simulate(Dt, true, false); // the splash of a take: without it the words spoke of water that never moved
             if (camper.Cooking != null) camper.steam.Simulate(Dt, true, false); // what the words of the roast speak of
+            if (angler.enabled != inHand) Call(angler, (inHand = angler.enabled) ? "OnEnable" : "OnDisable"); // Unity does not outside play mode, where it comes at once: a rod shown a step too late fell out of the boat's cradle
             if (angler.enabled) angler.Tick(Dt);
-            if (angler.enabled != inHand) Call(angler, (inHand = angler.enabled) ? "OnEnable" : "OnDisable"); // Unity does not outside play mode
             hands.Draw(Dt);
             guide.Step(Dt);
             if (Words && Words.enabled) Words.Tick(Dt);
@@ -824,14 +824,14 @@ public static partial class WalkCheck
         Gear.Restore(null); Close();
     }
 
-    /// What Upgrades left unseen: six fish on the two poles, the pad once and twice stuffed, the wooden knob, by day and in the evening, and the words at the first use. Tools/unity.sh WalkCheck.Upgraded "WALKED"
+    /// The bench by the fire and its sheet; then what Upgrades left unseen: six fish on the two poles, the pad once and twice stuffed, the wooden knob, by day and in the evening, and the words at the first use. Tools/unity.sh WalkCheck.Upgraded "WALKED"
     public static void Upgraded()
     {
         const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         void Part(string what, System.Action run) { try { run(); } catch (System.Exception e) { Debug.Log($"WALK {what} failed: {e.InnerException ?? e}"); } }
         Begin(12); Known(); Keep("rod", "slept", "bait");
         var (pouch, stool, dry) = (player.GetComponent<Pouch>(), player.GetComponent<Stool>(), player.GetComponent<Drying>());
-        Call(pouch, "Awake"); var making = player.GetComponent<Making>(); Call(making, "Awake"); // the pouch brings it making.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake"); dry.Begin(camper); stool.Begin(camper);
+        Call(pouch, "Awake"); var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake"); dry.Begin(camper); stool.Begin(camper);
         typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
         void Seen(string name, Vector3 at, Vector3 from) { var (stood, turned) = (cam.transform.position, cam.transform.rotation); cam.transform.position = from; cam.transform.LookAt(at); Shot(name); (cam.transform.position, cam.transform.rotation) = (stood, turned); }
         foreach (float firm in new[] { 1, 1.07f })
@@ -841,6 +841,31 @@ public static partial class WalkCheck
             Debug.Log($"WALK the island with the hands at {firm}: {t:0.0} s");
         }
         Gear.Restore(null);
+        var fire = camper.fire.transform.position;
+        Part("bench", () =>
+        {
+            var bench = player.AddComponent<Workbench>(); bench.Begin(camper);
+            typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+            var at = GameObject.Find("Bench").transform; Debug.Log($"WALK bench {Vector3.Distance(at.position, fire):0.00} m from the fire, {at.position - fire}");
+            var (paper, book) = (player.GetComponent<LastPage>(), player.GetComponent<Notebook>());
+            var from = at.position + (at.position - fire).normalized * 1.1f + Vector3.Cross(Vector3.up, at.forward) * 0.5f;
+            Stand(from, at.position); Look(at.position + Vector3.up * 0.35f); Play(1); Shot("bench-noon"); Debug.Log($"WALK at the bench: {line}");
+            Seen("bench-close", at.position + Vector3.up * 0.33f, at.position + (from - at.position).normalized * 0.55f + Vector3.up * 0.8f);
+            bench.Use(at.GetComponent<CampSpot>());
+            void Page(string name) => NotebookCheck.Picture(paper, root => WorkbenchPage.Draw(paper, root, bench.Board, pouch.Count), $"{folder}/{name}.jpg");
+            Page("sheet-first"); Debug.Log($"WALK the first time: {bench.Board.Picked.key}, {bench.Says}");
+            for (float t = 0; t < 1; t += 0.1f) typeof(Workbench).GetMethod("Hold", any).Invoke(bench, new object[] { 0.1f });
+            var print = new Texture2D(2, 2); print.LoadImage(File.ReadAllBytes($"{folder}/sheet-first.jpg")); Graphics.Blit(print, book.Spread); Play(1.5f); Shot("sheet-held");
+            bench.Read(0, false, true, false); bench.Shut(); Debug.Log($"WALK E at the bench: busy {making.Busy}, twigs {pouch.Count(Food.Twigs)}"); Play(13); Debug.Log($"WALK then the rest is {Gear.Level(Gear.Thing.Rest)}: {line}");
+            for (int i = 0; i < 3; i++) Angler.Catches.Add(new Catch { kind = "붕어", kg = 1.2f, hours = 22 + 24 * i, where = "호수 한가운데", by = "float" });
+            NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", any).Invoke(player.GetComponent<Notebook>(), new object[] { root, Notebook.GearAt }), $"{folder}/page-open.jpg");
+            Gear.Made(Gear.Thing.Reel); pouch.Put(Food.Scrap); pouch.Put(Food.Feather); pouch.Put(Food.Hair);
+            bench.Use(at.GetComponent<CampSpot>());
+            for (int g = 0; g < 5; g++) { Page("sheet-" + bench.Board.group); for (int k = 1; k < bench.Board.rows.Count; k++) { bench.Read(-1, false, false, false); Page($"row-{bench.Board.Picked.key}"); } bench.Read(-1, false, false, false); if (g < 1) { bench.Read(-2, false, false, false); Page("sheet-lacks"); Debug.Log($"WALK lacks: {bench.Board.Picked.key}, {bench.Says}"); } bench.Read(0, true, false, false); }
+            foreach (Recipes.Group g in System.Enum.GetValues(typeof(Recipes.Group))) foreach (var r in Recipes.Of(g, new() { have = pouch.Count, all = Angler.Catches })) if (!WorkbenchPage.Drawn(r.key)) Debug.Log("WALK no drawing of " + r.key);
+            bench.Read(0, false, false, true); bench.Shut();
+        });
+        Angler.Catches.Clear(); Gear.Restore(null);
         for (int i = 0; i < 4; i++) Gear.Made(i < 3 ? Gear.Thing.Reel : Gear.Thing.Rack);
         for (int i = 0; i < 3; i++) Gear.Made(i < 2 ? Gear.Thing.Grip : Gear.Thing.Seat);
         var kinds = new[] { ("무지개송어", 1.4f), ("붕어", 0.5f), ("산천어", 0.2f), ("무지개송어", 0.4f), ("붕어", 0.3f), ("산천어", 0.3f) };
@@ -852,6 +877,7 @@ public static partial class WalkCheck
         {
             string when = turn == 0 ? "noon" : "evening";
             if (turn == 1) { Object.FindAnyObjectByType<Day>().Show(19.2f); Play(1); }
+            if (turn == 1) Part("bench by evening", () => { var at = GameObject.Find("Bench").transform; Stand(at.position + (at.position - fire).normalized * 1.3f, fire); Look(at.position + Vector3.up * 0.35f); Play(1); Shot("bench-evening"); });
             Part("rack", () => { Stand(rack.TransformPoint(0.2f, 0, 1.7f), rack.position); Look(rack.TransformPoint(0, 1, 0)); Play(0.6f); Shot("rack-" + when); });
             if (turn == 0) Part("rack side", () => Seen("rack-side", rack.TransformPoint(0.2f, 0.95f, 0), rack.TransformPoint(1.3f, 1.1f, 0.7f)));
             Part("seat", () =>

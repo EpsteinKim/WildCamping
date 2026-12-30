@@ -176,7 +176,7 @@ public class Drying : Chore
         if (fish && Free >= 0) return bodies.Count == 0 ? "E  물고기 걸어 훈제하기" : "E  한 마리 더 걸기" + (unlit ? "   다 걸면 E로 불씨를 깝니다" : "");
         if (bodies.Count > 0 && unlit) return "E  불씨와 생오리나무 깔고 천 여미기";
         if (bodies.Count > 0) { var h = bodies[0].hung; double f = Smoke.From(h.from, lit); return Smoke.Words(Smoke.At(f, now), Smoke.Past(f, now), true); }
-        return camper.FishInBag > 0 ? "큰 물고기는 훈제대에 들지 않습니다. 작은 물고기를 챙겨 오면 저녁나절에 훈제할 수 있습니다" : "작은 물고기를 챙겨 오면 여기에 걸어 저녁나절에 훈제할 수 있습니다";
+        return camper.FishInBag > 0 ? "큰 물고기는 훈연대에 들지 않습니다. 작은 물고기를 챙겨 오면 저녁나절에 훈제할 수 있습니다" : "작은 물고기를 챙겨 오면 여기에 걸어 저녁나절에 훈제할 수 있습니다";
     }
 
     /// Embers from the fire and green alder over them, the cloth drawn to: from now it smokes.
@@ -323,7 +323,7 @@ public class Drying : Chore
             // Half dry it gets other pictures: that waits until nobody looks.
             if (b.shown <= 0.5f && dry is > 0.5f and < 1 && away < 12 * 12 && Vector3.Dot(eye.forward, (rack.position + Vector3.up - eye.position).normalized) > 0.5f) dry = Mathf.Min(dry, 0.5f);
             if (!shaped && (Mathf.Abs(dry - b.shown) > 0.08f || b.shown < 1 && dry >= 1)) { Shape(b, dry); shaped = true; }
-            if ((smoke ? clock >= b.done : dry >= 1) && !b.told && away < 6 * 6 && !Busy) { b.told = true; if (smoke) Hint.Say("훈제 생선이 다 됐다. 훈제대를 보고 E로 걷으세요"); else { Hint.Done("dried"); Hint.Say("말린 생선이 다 됐다. 장대를 보고 E로 걷으세요"); } }
+            if ((smoke ? clock >= b.done : dry >= 1) && !b.told && away < 6 * 6 && !Busy) { b.told = true; if (smoke) Hint.Say("훈제 생선이 다 됐다. 훈연대를 보고 E로 걷으세요"); else { Hint.Done("dried"); Hint.Say("말린 생선이 다 됐다. 장대를 보고 E로 걷으세요"); } }
         }
     }
 

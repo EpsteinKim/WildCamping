@@ -36,6 +36,16 @@ public class Notebook : MonoBehaviour
     /// The open book, filled in: the days, the map, the fish.
     public Renderer Open(int at = 0)
     {
+        _ = Bare;
+        StopAllCoroutines();
+        StartCoroutine(GetComponent<LastPage>().Print(spread, at == MapAt && TryGetComponent<SketchMap>(out var sketch) ? root => sketch.Fill(root, GetComponent<LastPage>()) : root => Draw(root, at)));
+        return book;
+    }
+
+    public RenderTexture Spread => spread;
+    /// The book itself, for another to write into (Workbench).
+    public Renderer Bare { get
+    {
         if (!book)
         {
             spread = LastPage.Blank(LastPage.Wide * 2);
@@ -45,10 +55,8 @@ public class Notebook : MonoBehaviour
             Bounce.On(Part("Cover", Bent(Page + Edge, Tall + Edge * 2, 0.004f), cover, book.transform));
             book.gameObject.SetActive(false);
         }
-        StopAllCoroutines();
-        StartCoroutine(GetComponent<LastPage>().Print(spread, at == MapAt && TryGetComponent<SketchMap>(out var sketch) ? root => sketch.Fill(root, GetComponent<LastPage>()) : root => Draw(root, at)));
         return book;
-    }
+    } }
 
     /// Where a point of the open spread is, x and y from 0 to 1 from the lower left.
     public Vector3 On(Vector2 at) => book.transform.TransformPoint((0.5f - at.x) * 2 * Page, 0.012f * Mathf.Sin(Mathf.PI * Mathf.Pow(Mathf.Abs(at.x * 2 - 1), 0.45f)), (0.5f - at.y) * Tall);
@@ -181,6 +189,7 @@ public class Notebook : MonoBehaviour
 
         var ahead = Ahead(Angler.Catches, now, Hint.Told);
         if (Visits.Ahead(now, OfTomorrow(now)) is { } visit) ahead.Insert(0, visit); // first: fish should be ready for it
+        if (!Visits.Here(now) && Trade.Next is { } wish) ahead.Insert(System.Math.Min(1, ahead.Count), $"상인이 다음에 올 때 {wish}이면 값을 더 쳐 준다.");
         if (ahead.Count < 3 && Idea(Angler.Catches, now, Hint.Told, Pools.Where(w => TryGetComponent<SketchMap>(out var map) && map.Chart.Visited(w))) is { } idea) ahead.Add(idea);
         // What one would like to do today stands above all; done, it says so.
         var wishes = Wishes.Of((int)(now / 24), Angler.Catches).Select(w => w.wish.Words + (w.done ? ". 했다." : ".")).ToList();
@@ -222,7 +231,7 @@ public class Notebook : MonoBehaviour
         foreach (var line in LastPage.Lines(Widow(text), 56, Broad)) { paper.Write(sheets[i / 4], Side, y, Broad, line, 56); y += 60; }
     }
 
-    static readonly Gear.Thing[] InOrder = { Gear.Thing.Reel, Gear.Thing.Grip, Gear.Thing.Line, Gear.Thing.Float, Gear.Thing.Rest, Gear.Thing.Loops, Gear.Thing.Cloth, Gear.Thing.Lantern, Gear.Thing.Seat, Gear.Thing.Crook, Gear.Thing.Rack, Gear.Thing.Oar };
+    static readonly Gear.Thing[] InOrder = { Gear.Thing.Reel, Gear.Thing.Grip, Gear.Thing.Line, Gear.Thing.Float, Gear.Thing.Rest, Gear.Thing.Loops, Gear.Thing.Cloth, Gear.Thing.Lantern, Gear.Thing.Seat, Gear.Thing.Crook, Gear.Thing.Rack, Gear.Thing.Oar, Gear.Thing.Hull, Gear.Thing.Cradle, Gear.Thing.Bowlamp };
 
     /// All the gear at a look, eight to a page: how far each has come, what the next step brings in figures, what it takes and what of that is in the pouch.
     void DrawGear(UnityEngine.UIElements.VisualElement[] sheets)
@@ -231,7 +240,7 @@ public class Notebook : MonoBehaviour
         var pouch = GetComponent<Pouch>();
         int Have(Food f) => pouch ? pouch.Count(f) : 0;
         paper.Write(sheets[0], Side, 50, Broad, "장비", 76);
-        paper.Write(sheets[1], Side, 70, Broad, Controls.Words("모닥불 곁에서 Tab으로 재료를 골라 F로 만든다."), 42);
+        paper.Write(sheets[1], Side, 70, Broad, Controls.Words("불가의 작업대를 보고 E로 만든다."), 42);
         var all = InOrder.Concat(((Gear.Thing[])System.Enum.GetValues(typeof(Gear.Thing))).Except(InOrder)).Where(t => Gear.Most(t) > 0).ToArray(); // shortcut: sixteen fit; more need a second spread
         for (int i = 0; i < all.Length; i++)
         {

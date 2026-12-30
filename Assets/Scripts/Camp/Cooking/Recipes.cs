@@ -8,7 +8,7 @@ public static class Recipes
     public enum Group { Tackle, Bait, Camp, Boat, Food, Stuff }
     public static readonly string[] Groups = { "낚시 도구", "미끼와 루어", "야영지", "배", "음식", "재료" };
     /// How it is begun: a step of the gear, a fly, a lure; or it is done elsewhere in the camp, at `where`.
-    public enum Way { Gear, Fly, Lure, Elsewhere, Stuff }
+    public enum Way { Gear, Fly, Lure, Marks, Elsewhere, Stuff }
 
     public class Recipe
     {
@@ -23,7 +23,7 @@ public static class Recipes
         public bool Finished => most > 0 && level == most;
     }
 
-    public struct Now { public Func<Food, int> have; public List<Catch> all; public bool whittles; public int lures, flies; public bool ash; } // whittles: there is a spare lure to take the hooks from
+    public struct Now { public Func<Food, int> have; public List<Catch> all; public bool whittles; public int lures, flies; public bool ash, fire; public Carving.Cut? line; } // whittles: there is a spare lure to take the hooks from; line: the whittled lure on the rod
 
     /// What can be made now first, then what lacks stuff, then what is not learnt yet, last what is as good as it gets.
     public static List<Recipe> Of(Group group, Now now) =>
@@ -53,12 +53,19 @@ public static class Recipes
         yield return new() { group = Group.Bait, way = Way.Fly, key = "Fly", name = "플라이", gain = $"물 위의 벌레를 닮은 파리 한 마리. 지금 {now.flies}마리", needs = fly, can = Has(fly) };
         var lure = new[] { Food.Twigs, now.have(Food.Feather) > 0 || now.have(Food.Hair) == 0 ? Food.Feather : Food.Hair };
         yield return new() { group = Group.Bait, way = Way.Lure, key = "Lure", name = "나무 루어", gain = $"빛깔과 모양을 골라 깎는 루어. 지금 {now.lures}개", needs = lure, can = Has(lure) && now.whittles, hint = now.whittles ? "" : "바늘을 쓸 여벌 루어가 둘 있어야 한다. 낚싯대 받침에서 루어를 새로 달면 채워진다" };
+        if (now.lures > 0)
+        {
+            bool scratched = now.line is { } on && Carving.Scratched(on);
+            var marks = new[] { scratched ? Food.Resin : Food.Coal };
+            yield return new() { group = Group.Bait, way = Way.Marks, key = "Marks", name = "루어 무늬", needs = marks, can = Has(marks) && now.line != null, hint = now.line != null ? "" : "무늬를 넣을 깎은 루어를 먼저 낚싯대에 달아야 한다. 물가에서 휠로 바꿔 단다",
+                gain = (scratched ? "검은 칠을 긁어 무늬를 내고 송진을 바른다" : "낚싯대에 단 깎은 루어에 숯으로 무늬를 그린다") + ". 보기 좋을 뿐 입질은 그대로다" };
+        }
         foreach (var s in Gear.Stuffs)
         {
             var food = s.gives.Value;
-            bool coal = food == Food.Coal;
-            yield return new() { group = Group.Stuff, way = Way.Stuff, key = food.ToString(), name = Stuff.Name(food), step = s, needs = s.needs, learnt = s.Learnt(now.all), can = s.Learnt(now.all) && (coal ? now.ash : Has(s.needs)),
-                gain = $"{Uses(food)}에 든다. 지금 {now.have(food)}개, 한 번에 {s.many}개", hint = s.wonder != "" ? s.wonder : coal && !now.ash ? "모닥불이 다 타고 꺼지면 재 속에 숯이 남는다" : "" };
+            bool coal = food == Food.Coal, melts = food is Food.Oil or Food.Resin; // that is done at the edge of the fire (Melting)
+            yield return new() { group = Group.Stuff, way = Way.Stuff, key = food.ToString(), name = Stuff.Name(food), step = s, needs = s.needs, learnt = s.Learnt(now.all), can = s.Learnt(now.all) && (coal ? now.ash : Has(s.needs) && (now.fire || !melts)),
+                gain = $"{Uses(food)}에 든다. 지금 {now.have(food)}개, 한 번에 {s.many}개", hint = s.wonder != "" ? s.wonder : coal && !now.ash ? "모닥불이 다 타고 꺼지면 재 속에 숯이 남는다" : melts && !now.fire ? "불가에서 녹인다. 모닥불을 먼저 피울 것" : "" };
         }
         yield return new() { group = Group.Food, way = Way.Elsewhere, key = "Roast", name = "물고기 구이", gain = "언 몸이 바로 녹는다", hint = "타는 모닥불을 보고 E로 챙긴 물고기 굽기", where = "모닥불" };
         yield return new() { group = Group.Food, way = Way.Elsewhere, key = "Soup", name = "따뜻한 국", gain = "보온병에 담아 밤 물가에서 마신다", hint = "냄비에 물을 떠 불에 걸고, Tab으로 버섯을 골라 E로 넣기", where = "냄비" };

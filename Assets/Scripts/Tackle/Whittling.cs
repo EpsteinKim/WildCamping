@@ -3,7 +3,7 @@ using static Carving;
 
 /// Whittling a wooden lure by the camp fire (Pouch begins it with twigs and a feather or deer hair in it): the stick in the left hand, its end worked with the knife in the right, then the pebble,
 /// the paint, the cut that takes it off the stick, hooks and tail. The wheel changes what is asked, E lets the hands do it (Carving.Work), Tab puts the wood back in the pouch.
-/// Then it is on the line, or in the box when the line is out.
+/// Then it is on the line, or in the box when the line is out. The one on the line may later be given marks, with charcoal or with resin.
 public class Whittling : Chore
 {
     const float Stroke = 1.1f, Begun = 0.4f, Nose = 0.0385f, Tail = -0.037f; // seconds; how much is cut when the form is asked, so that one sees it; ends of the worked wood, m
@@ -14,6 +14,7 @@ public class Whittling : Chore
     static readonly Quaternion Away = Quaternion.LookRotation(new Vector3(0.3f, 0.72f, 0.62f), Vector3.up);
     static readonly Vector3 Blade = new Vector3(-0.85f, 0.45f, 0.1f).normalized;
     const float First = 0.7f, Reach = 0.092f, Bark = 0.0101f; // seconds of each of the two strokes that show the form; the hand's middle behind the cut; m
+    const float Point = 0.014f; // how far the stub stands out of the fingertips, m
     const int Shows = 2, Cuts = 6; // strokes while the form is asked, and to its end
 
     Angler angler;
@@ -31,10 +32,13 @@ public class Whittling : Chore
     Grip grip;
     HandHold onStick, onLure, onKnife, onStuff;
     Work work;
-    Food tail;
+    Food[] uses;
+    bool marking;
+    Transform stub; // of charcoal, or a pointed splinter
+    static Material splinter;
     int strokes, peeled;
     float roll, hold, rock; // hold: where along the wood the left hand is; rock: how far the push has moved the wood, 0 to 1
-    Cut painted;
+    (Cut, int) painted;
     Vector3 lay; // the left wrist on the wood before it is moved along it
     /// For sound: a stroke, of the knife or of the fingers with the paint; and it is made (true) or put down.
     public event System.Action<bool> Stroked;
@@ -44,7 +48,7 @@ public class Whittling : Chore
     public override string Down => work is { Made: false } ? "Tab으로" : null;
     public override bool Fine => work != null;
     /// Out of the pouch until it is made; a save writes them back into it.
-    public Food[] Holds => work is { Made: false } ? new[] { Food.Twigs, tail } : new Food[0];
+    public Food[] Holds => work is { Made: false } ? uses : new Food[0];
     public Work Now => work;
 
     void Awake()
@@ -56,10 +60,13 @@ public class Whittling : Chore
     public override string Offer(CampSpot spot) => work?.Says ?? "";
     public override void Use(CampSpot spot) => work?.Next();
 
-    public void Begin(Food with)
+    public void Begin(Food with) => Begin(new Work(with == Food.Hair ? Cut.Hair : 0), Food.Twigs, with);
+    public void Mark(Food with) => Begin(Work.On(All[angler.Carved]), with);
+
+    void Begin(Work what, params Food[] of)
     {
         if (!pouch) Awake();
-        (work, tail, strokes, peeled, roll, painted) = (new Work(with == Food.Hair ? Cut.Hair : 0), with, -1, -1, 0, 0);
+        (work, uses, marking, strokes, peeled, roll, painted) = (what, of, what.Step == Step.Mark, -1, -1, 0, default);
         Hint.Past(); // of what was made before
         wood = new GameObject("Stick in the fist").transform;
         wood.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
@@ -69,8 +76,8 @@ public class Whittling : Chore
         for (int i = 0; i < 2; i++)
         {
             (bodies[i], fits[i]) = (angler.CarvedPart(i == 0 ? "slim" : "stout", turned, skin), angler.CarvedPart(i == 0 ? "slim_fit" : "stout_fit", turned, skin));
-            blanks[i] = new Blank(bodies[i], i == 1);
-            tails[i] = with == Food.Feather ? angler.Tail(i == 1, turned, skin) : angler.HairTail(i == 1, turned);
+            blanks[i] = marking ? null : new Blank(bodies[i], i == 1);
+            tails[i] = !what.Cut.Has(Cut.Hair) ? angler.Tail(i == 1, turned, skin) : angler.HairTail(i == 1, turned);
         }
         var bare = angler.CarvedPart("stick", turned, skin);
         stick = bare.gameObject;
@@ -86,6 +93,14 @@ public class Whittling : Chore
         fingers = new GameObject("Stuff in the fingers").transform;
         onStuff = HandHold.Pinch(fingers, Vector3.zero, Inside * HandHold.Ahead(1), Inside * HandHold.ThumbSide(1));
         pebble = angler.CarvedPart("pebble", fingers, skin);
+        if (marking)
+        {
+            bool scratch = Scratched(what.Cut);
+            if (scratch && !splinter) splinter = angler.Stained(new Color(0.42f, 0.3f, 0.18f), 0.25f);
+            var line = new Vector3[9];
+            for (int i = 0; i < line.Length; i++) line[i] = new Vector3(0.0006f * Mathf.Sin(i * 1.9f), 0, 0.05f * i / 8 - Point);
+            stub = Angler.Small("Stub", Tube.Along(line, k => (scratch ? 0.0018f : 0.0034f) * Mathf.Min(1, 0.3f + 4 * k), 7), scratch ? splinter : angler.Coal, fingers).transform;
+        }
         knife = new GameObject("Knife").transform;
         angler.CarvedPart("knife", knife, skin);
         onKnife = HandHold.Pinch(knife, new Vector3(0, 0, -0.008f), Vector3.forward, Vector3.up, Grips.Knife);
@@ -118,8 +133,8 @@ public class Whittling : Chore
         if (work.Step != was) strokes = -1;
         if (work.Made && !made)
         {
-            angler.Keep(work.Cut);
-            Hint.Say(Name(work.Cut) + "를 깎았다. " + (angler.Carved == All.Count - 1 ? "루어 낚싯대에 달았다. 물가에서 휠로 바꿔 답니다" : "물가에서 휠로 바꿔 답니다"));
+            if (marking) angler.Mark(work.Cut); else angler.Keep(work.Cut);
+            Hint.Say(marking ? "루어에 무늬를 넣었습니다" : Name(work.Cut) + "를 깎았다. " + (angler.Carved == All.Count - 1 ? "루어 낚싯대에 달았다. 물가에서 휠로 바꿔 답니다" : "물가에서 휠로 바꿔 답니다"));
         }
         if (work.Step == Step.Done) { End(true); return; }
         var step = work.Step;
@@ -133,9 +148,9 @@ public class Whittling : Chore
         // Resin over the pebble as it is pressed in, the paint a third further at each stroke: the picture is laid anew only then.
         if (step >= Step.Load)
         {
-            float done = step < Step.Paint ? 0 : step == Step.Paint ? Mathf.Min(1, (strokes + 1) / 3f) : 1;
-            var now = (work.Cut & (Cut.Weighted | Cut.Dark)) | (Cut)(32 * (1 + Mathf.RoundToInt(done * 3)));
-            if (now != painted && (step != Step.Load || work.T > 1.2f)) { painted = now; angler.Paint(skin, work.Cut, 0, done); }
+            float done = step < Step.Paint || step == Step.Mark ? 0 : step is Step.Paint or Step.Draw ? Mathf.Min(1, (strokes + 1) / 3f) : 1;
+            var now = (work.Cut, 1 + Mathf.RoundToInt(done * 3));
+            if (now != painted && (step != Step.Load || work.T > 1.2f)) { painted = now; angler.Paint(skin, work.Cut, marking ? Of(angler.Carved, Angler.Catches).Count : 0, done); }
         }
 
         if (step == Step.Weight) for (int i = 0; i < 2; i++) { blanks[i]?.Scrape(1 - Mathf.Exp(-4 * dt)); blanks[i]?.Show(); }
@@ -159,7 +174,7 @@ public class Whittling : Chore
 
         // Turned on between two strokes, never by the same, so that it is cut all round; the belly to the eye for the pebble; at the end turned to be looked at.
         int faces = m + (f > 0.64f ? 1 : 0);
-        float want = cutting ? 47 * faces + 16 * Mathf.Sin(faces * 2.4f) : step is Step.Weight or Step.Load ? -115 : step == Step.Paint ? 40 * Mathf.Sin(n * 2.4f) : step == Step.Seen ? 25 * Mathf.Sin(work.T * 2) : 0;
+        float want = cutting ? 47 * faces + 16 * Mathf.Sin(faces * 2.4f) : step is Step.Weight or Step.Load ? -115 : step is Step.Paint or Step.Draw ? 40 * Mathf.Sin(n * 2.4f) : step is Step.Seen or Step.Mark ? 25 * Mathf.Sin(work.T * 2) : 0;
         float still = Mathf.DeltaAngle(roll, want);
         roll += still * (1 - Mathf.Exp(-9 * dt));
         turned.localRotation = Quaternion.Euler(0, 0, roll);
@@ -174,7 +189,7 @@ public class Whittling : Chore
         rock = Mathf.Lerp(rock, stroking && f > 0.08f && f < 0.6f ? 0.5f + Random01(m, 5) / 2 : 0, 1 - Mathf.Exp(-14 * dt));
         float up = Ease(0.5f, 1.1f, dressed);
         var there = new Vector3(0.005f, -0.02f, 0.49f) + Away * Vector3.forward * (0.0025f * rock - 0.5f * (hold + Reach));
-        grip.Hold(dt, Vector3.Lerp(there, new Vector3(0.015f, -0.045f, step == Step.Seen ? 0.3f : 0.36f), up), Quaternion.Slerp(Away * Quaternion.Euler(1.5f * rock, 0, 0), Upright, up));
+        grip.Hold(dt, Vector3.Lerp(there, new Vector3(0.015f, -0.045f, step is Step.Seen or Step.Mark ? 0.3f : 0.36f), up), Quaternion.Slerp(Away * Quaternion.Euler(1.5f * rock, 0, 0), Upright, up));
 
         onLure.Regrip = default;
         onStick.Regrip = (onLure, Ease(0.5f, 0.95f, dressed)); // only when the knife has gone: the thumb lay over its edge
@@ -226,8 +241,10 @@ public class Whittling : Chore
             Vector3 By(float z) => wood.position + along * z + (off * 0.5f + eye.right).normalized * 0.011f;
             float s = work.T, rub = Mathf.Sin(s * 2 * Mathf.PI / Stroke * 2);
             fingers.SetPositionAndRotation(step == Step.Load ? Vector3.Lerp(pocket, By(0.004f), Ease(0, 1, s) * (1 - Ease(1.7f, 2.2f, s)))
+                : step == Step.Draw ? By(Mathf.Lerp(-0.025f, 0.022f, Mathf.Clamp01(work.Share + 0.05f * rub))) + (off * 0.5f + eye.right).normalized * (Point - 0.005f)
                 : step == Step.Paint ? By(Mathf.Lerp(-0.025f, 0.03f, Mathf.Clamp01(work.Share + 0.12f * rub)))
                 : s < 1.5f ? Vector3.Lerp(pocket, By(-0.03f), Ease(0.75f, 1.2f, s)) : Vector3.Lerp(By(-0.03f), By(-0.045f), Ease(1.5f, 2.1f, s)), eye.rotation * Upright);
+            if (stub) stub.rotation = Quaternion.LookRotation((off * 0.5f + eye.right).normalized);
             pebble.gameObject.SetActive(step == Step.Load && s < 1.2f);
             camper.Held[1] = onStuff;
         }
@@ -250,6 +267,6 @@ public class Whittling : Chore
         Pot.Discard(bark);
         if (skin.GetTexture("_BaseColorMap") is var own && own != angler.carvedSkin.GetTexture("_BaseColorMap")) Pot.Discard(own);
         Pot.Discard(skin);
-        if (!made) { pouch.Put(Food.Twigs); pouch.Put(tail); }
+        if (!made) foreach (var f in uses) pouch.Put(f);
     }
 }

@@ -33,7 +33,21 @@ public class Workbench : Chore
         base.Begin(owner);
         (pouch, angler, notebook, guide, journal) = (GetComponent<Pouch>(), GetComponent<Angler>(), GetComponent<Notebook>(), GetComponent<Guide>(), GetComponent<Journal>());
         if (!bench && pouch && TryGetComponent<Chopper>(out var chopper) && chopper.round && Free() is { } at) Build(chopper.round, at);
+        Gear.Changed -= Whittled; Gear.Changed += Whittled;
+        Whittled();
     }
+
+    /// The spoon of the camp, once it is a new one: the same form in pale oiled wood.
+    void Whittled()
+    {
+        if (!this) { Gear.Changed -= Whittled; return; } // of a world left behind
+        if (Gear.Level(Gear.Thing.Spoon) == 0 || newSpoon || !TryGetComponent<Kettle>(out var kettle) || !kettle.spoon) return;
+        var old = kettle.spoon.GetComponentInChildren<Renderer>(true);
+        newSpoon = new Material(old.sharedMaterial) { name = "New wood" };
+        newSpoon.SetColor("_BaseColor", new Color(1.75f, 1.6f, 1.4f));
+        old.sharedMaterial = newSpoon;
+    }
+    Material newSpoon;
 
     /// Round the fire where nothing stands, and there as far as can be from the block with the hatchet and the rest of the camp: two rounds of wood side by side were taken one for the other.
     Vector3? Free()
@@ -80,7 +94,7 @@ public class Workbench : Chore
     public override string Offer(CampSpot spot) => Is(spot, CampSpot.Kind.Bench) ? "E  작업대에서 만들기" : "";
     public override void Tick(float dt, Press press) { if (camper.fire.Sim.Lit) Stuff.Ash = true; }
 
-    Recipes.Now Now => new() { have = pouch.Count, all = Angler.Catches, whittles = angler.carvedModels && Carving.Enough(angler.Spares), lures = Carving.All.FindAll(c => !c.Has(Carving.Cut.Lost)).Count, flies = pouch.Flies, ash = Stuff.Ash && !camper.fire.Sim.Lit };
+    Recipes.Now Now => new() { have = pouch.Count, fire = camper.fire.Sim.Lit, all = Angler.Catches, whittles = angler.carvedModels && Carving.Enough(angler.Spares), lures = Carving.All.FindAll(c => !c.Has(Carving.Cut.Lost)).Count, flies = pouch.Flies, line = angler.Carved >= 0 ? Carving.All[angler.Carved] : null, ash = Stuff.Ash && !camper.fire.Sim.Lit };
 
     public override void Use(CampSpot spot)
     {

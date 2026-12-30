@@ -10,7 +10,7 @@ public partial class Angler
     public Texture2D carvedPaint; // red: how pale the ash makes it, green: how dark the soot, blue: from which fish on it is scratched, alpha: resin over the pebble
     Transform carved, carvedSlim, carvedStout, slimVanes, stoutVanes;
     Material carvedLook;
-    (int one, int fish) looksLike = (-1, -1);
+    (int one, int fish, Carving.Cut cut) looksLike = (-1, -1, 0);
     static Color32[] wood, layers;
 
     /// One of its parts by name, in the hand, with this skin.
@@ -51,6 +51,14 @@ public partial class Angler
         return tuft;
     }
 
+    /// The one on the line with marks on it now.
+    public void Mark(Carving.Cut cut)
+    {
+        if (Carved < 0) return;
+        Carving.All[Carved] = cut;
+        LookCarved();
+    }
+
     /// The form and the picture of the carved lure that is on the line.
     void LookCarved()
     {
@@ -62,10 +70,10 @@ public partial class Angler
         carvedStout.gameObject.SetActive(Stout);
         slimVanes.gameObject.SetActive(!Stout && !cut.Has(Carving.Cut.Hair));
         stoutVanes.gameObject.SetActive(Stout && !cut.Has(Carving.Cut.Hair));
-        var now = (Carved, Carving.Of(Carved, Catches).Count);
+        var now = (Carved, Carving.Of(Carved, Catches).Count, cut);
         if (now == looksLike) return;
         looksLike = now;
-        Paint(carvedLook, cut, now.Count);
+        Paint(carvedLook, cut, now.Item2);
     }
 
     /// `done`: how much of it is painted, from the tail on.

@@ -1092,6 +1092,18 @@ public static partial class WalkCheck
             Stand(fire + (at.position - fire).normalized * 2, fire); Lamp(); Play(1); Held("lamp", 22.5, 2, true);
             var lantern = player.GetComponent<Lantern>(); lantern.Use(lantern.lantern.GetComponentInChildren<CampSpot>()); Play(2); Debug.Log($"WALK lamp in the hand: {lantern.Busy}"); Held("hand", 22.5, 2, true);
         });
+        // From the rower's seat by night, the lantern on its pole at the bow without the brass dish and with it.
+        for (int dish = 0; dish < 2; dish++) Part("dish " + dish, () =>
+        {
+            Gear.Made(Gear.Thing.Bowlamp);
+            var boat = player.GetComponent<Rower>().boat; Call(boat, "Bind"); var b = boat.transform; day.Show(22.5f);
+            typeof(Lamplight).GetField("checkedAt", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, -9f);
+            boat.Crewed = true; var lamp = player.GetComponent<Lantern>(); typeof(Lantern).GetMethod("Board", any).Invoke(lamp, new object[] { boat }); typeof(Lantern).GetMethod("Light", any).Invoke(lamp, new object[] { true });
+            Play(1); var (stood, turned) = (cam.transform.position, cam.transform.rotation);
+            cam.transform.position = b.TransformPoint(0.05f, 1.15f, -0.6f); cam.transform.LookAt(b.TransformPoint(-0.1f, 0.45f, 1.8f)); Shot("bow-" + dish);
+            (cam.transform.position, cam.transform.rotation) = (stood, turned);
+            Debug.Log($"WALK dish {dish}: level {Gear.Level(Gear.Thing.Bowlamp)}, beam {lamp.beam.intensity:0.0} cd, cookie {lamp.beam.cookie}, ahead of the boat {Vector3.Dot(lamp.beam.transform.forward, b.forward):0.00}");
+        });
         Gear.Restore(null); Stuff.Restore(null); Close();
     }
 

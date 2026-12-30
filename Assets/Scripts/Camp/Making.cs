@@ -20,6 +20,8 @@ public class Making : Chore
     float t = -1, wide, high; // the thing's half sizes
     bool hung, done;
     int strokes;
+    Handwork work; // its own things and motions, for what is melted or twisted
+    bool over; // its last look is done
     float glass; // how far below the handle the middle of the lantern's glass is, m
     Mesh rag;
     readonly List<(Renderer from, Renderer to)> copies = new();
@@ -29,7 +31,7 @@ public class Making : Chore
 
     public override bool Busy => t >= 0;
     public override string Down => "Tab으로";
-    public override bool Fine => t >= 0;
+    public override bool Fine => t >= 0 && work is not Melting; // that one kneels by itself
     /// Out of the pouch until it is done; a save writes them back into it.
     public Food[] Holds => Busy && !done ? step.needs : new Food[0];
     void Awake()
@@ -51,7 +53,9 @@ public class Making : Chore
     public void Begin(Gear.Step what)
     {
         if (!pouch) Awake();
-        (step, t, done, strokes) = (what, 0, false, -1);
+        while (work != null && t < 0 && work.Leaves(1)) { } // still getting up from the last
+        (step, t, done, strokes, over) = (what, 0, false, -1, false);
+        work = what.gives is Food.Oil or Food.Resin && Melting.Can(this, camper) ? new Melting(this, camper, what.gives == Food.Resin) : what.gives == Food.Cord ? new Twisting(this, camper) : null;
         var lantern = GetComponent<Lantern>();
         thing = new GameObject("Gear in the hand").transform;
         thing.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);
@@ -97,6 +101,7 @@ public class Making : Chore
             stuff.localScale *= 0.8f;
         }
         onStuff = HandHold.Pinch(fingers, Vector3.zero, Inside * HandHold.Ahead(1), Inside * HandHold.ThumbSide(1));
+        if (work != null) { thing.gameObject.SetActive(false); fingers.gameObject.SetActive(false); }
     }
 
     /// A corner of the pouch's own cloth dark with ash, pinched in the middle: its folds hang from the fingertips towards the glass.
@@ -254,12 +259,31 @@ public class Making : Chore
 
     public override void Tick(float dt, Press press)
     {
-        if (t < 0) return;
-        t += dt;
+        if (t < 0) { if (work != null && !work.Leaves(dt)) work = null; return; }
         if (press.pouch) { End(); return; }
+        if (work != null && t == 0 && !work.Comes(dt)) return;
+        t += dt;
+        if (work != null && !over)
+        {
+            if (t >= Long && !done) Finish();
+            if (!done)
+            {
+                int now = (int)(t / Stroke);
+                if (now != strokes) { strokes = now; Stroked?.Invoke(false); }
+                work.Show(dt, t, Long);
+                return;
+            }
+            if (work.After(dt, t - Long)) return;
+            over = true;
+            work.Clear();
+            if (work is Melting) { End(); return; }
+            thing.gameObject.SetActive(true);
+            thing.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f); // the hank comes up in the left hand
+            grip.Again();
+        }
         // Turned a little after each stroke, so that it is rubbed all round.
         grip.Hold(dt, hung ? new Vector3(-0.06f, 0.15f, 0.48f) : strip ? new Vector3(-0.05f, -0.19f, 0.48f) : new Vector3(-0.05f, -0.035f, 0.36f), hung ? grip.Plumb() * Upright : Upright);
-        if (t >= Long && !done) { done = true; if (step.gives is { } gives) { Stuff.Made(gives, step.many); Hint.Say(step.done); Ended?.Invoke(); } else { string gain = Gear.Gain(step.thing); Gear.Made(step.thing); if (Save.Open) Diary.Saw("made " + step.thing, Save.Clock()); foreach (var (from, to) in copies) (to.GetComponent<MeshFilter>().sharedMesh, to.sharedMaterials) = (from.GetComponent<MeshFilter>().sharedMesh, from.sharedMaterials); Hint.Say($"{step.done}. {gain}"); Ended?.Invoke(); } if (bark) bark.SetActive(false); }
+        if (t >= Long && !done) Finish();
         int n = (int)(Mathf.Min(t, Long - 0.01f) / Stroke);
         if (!done && n != strokes) { strokes = n; Stroked?.Invoke(hung); }
         float f = Mathf.Min(t, Long - 0.01f) / Stroke - n, down = Ease(0.1f, 0.6f, f), off = Mathf.Sin(Mathf.PI * Ease(0.6f, 1, f)); // down along it, then back up clear of it
@@ -283,9 +307,26 @@ public class Making : Chore
         if (t > Long + Seen) End();
     }
 
+    void Finish()
+    {
+        done = true;
+        if (step.gives is { } gives) { Stuff.Made(gives, step.many); Hint.Say(step.done); }
+        else
+        {
+            string gain = Gear.Gain(step.thing);
+            Gear.Made(step.thing);
+            if (Save.Open) Diary.Saw("made " + step.thing, Save.Clock());
+            foreach (var (from, to) in copies) (to.GetComponent<MeshFilter>().sharedMesh, to.sharedMaterials) = (from.GetComponent<MeshFilter>().sharedMesh, from.sharedMaterials);
+            Hint.Say($"{step.done}. {gain}");
+        }
+        Ended?.Invoke();
+        if (bark) bark.SetActive(false);
+    }
+
     void End()
     {
         t = -1;
+        work?.Clear();
         if (hung) GetComponent<Lantern>().Aside(false);
         Pot.Discard(thing.gameObject);
         Pot.Discard(fingers.gameObject);

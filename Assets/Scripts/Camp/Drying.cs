@@ -123,6 +123,9 @@ public class Drying : Chore
         Save.Part(smoke ? "smoked kinds" : "dried kinds", () => eaten, list => eaten = list ?? new());
     }
 
+    /// For the bench and the checks: the smoker's fire laid at that hour, and the fish shaped and coloured by it.
+    public void LayFire(double at) { lit = at; Restore(new List<Hung>(Hanging)); }
+
     public void Restore(List<Hung> list)
     {
         End();

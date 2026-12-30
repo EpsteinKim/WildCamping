@@ -160,7 +160,7 @@ public partial class Guide : MonoBehaviour
     {
         if (Goals.Named(words) is { } name) Hear(name);
         if (words.Contains("큰 돌 바로 아래") || words.Contains("바위 바로 아래")) slackAge = 0;
-        if (words.Contains("N  수첩에 드는 것")) notebook.Mention();
+        if (words.Contains("드는 것은 N")) notebook.Mention();
     }
 
     float crafted = 99;

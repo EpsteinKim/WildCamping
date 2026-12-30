@@ -23,7 +23,7 @@ public class Rain : MonoBehaviour
     const float Cell = 0.3f;
     public const float Soil = 0, Stone = 1, Sheet = 2, Water = 3;
 
-    static readonly int MapId = Shader.PropertyToID("_RainMap"), RainId = Shader.PropertyToID("_Rain"), WetId = Shader.PropertyToID("_Wetness"), MoveId = Shader.PropertyToID("_RainMove"), FallId = Shader.PropertyToID("_RainFall"),
+    static readonly int MapId = Shader.PropertyToID("_RainMap"), BoatId = Shader.PropertyToID("_RainBoat"), RainId = Shader.PropertyToID("_Rain"), WetId = Shader.PropertyToID("_Wetness"), MoveId = Shader.PropertyToID("_RainMove"), FallId = Shader.PropertyToID("_RainFall"),
         EyeId = Shader.PropertyToID("_RainEye"), SpellId = Shader.PropertyToID("_Spell"), HeightsId = Shader.PropertyToID("_GroundHeights"), PlaceId = Shader.PropertyToID("_GroundPlace"), PaintId = Shader.PropertyToID("_GroundPaint"), EavesId = Shader.PropertyToID("_Eaves"), ColourId = Shader.PropertyToID("_BaseColor");
 
     Texture2D map;
@@ -36,6 +36,7 @@ public class Rain : MonoBehaviour
     Vector3 moved;
     float time, look, shelter, pooled = -1;
     int next, left;
+    static Boat boat;
     MaterialPropertyBlock[] kinds;
 
     /// Hours by which weather reaches a place after it reached the camp: it travels a kilometre in an hour of the day.
@@ -49,13 +50,15 @@ public class Rain : MonoBehaviour
     public static float Cover(Vector3 at) => Hits(at, 12, out var hit) && hit.point.y > at.y + 0.2f && hit.collider is not TerrainCollider ? 1 : 0;
 
     /// What a drop falling onto a place meets first. The player does not count.
+    /// Nor does the boat: it moves away from what the map holds, and its collider is a lid over its rails, on which splashes hung in the air.
     static bool Hits(Vector3 at, float above, out RaycastHit hit)
     {
         var from = at + Vector3.up * above;
         for (int i = 0; i < 3 && Physics.Raycast(from, Vector3.down, out hit, above + 60, ~0, QueryTriggerInteraction.Ignore); i++)
         {
-            if (hit.collider is not CharacterController) return true;
-            from = hit.point + Vector3.down * 1.9f;
+            bool player = hit.collider is CharacterController;
+            if (!player && !(boat && hit.collider == boat.hull)) return true;
+            from = hit.point + Vector3.down * (player ? 1.9f : 0.01f);
         }
         hit = default;
         return false;
@@ -72,6 +75,7 @@ public class Rain : MonoBehaviour
 
     void Awake()
     {
+        boat = FindAnyObjectByType<Boat>();
         eye = Camera.main.transform;
         map = new Texture2D(Side, Side, TextureFormat.RGBAFloat, false, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Point, name = "Rain map" };
         cells = new Vector4[Side * Side];
@@ -177,6 +181,7 @@ public class Rain : MonoBehaviour
     /// Fills in the places that came within reach, a few hundred in a frame.
     void Chart(Vector3 p)
     {
+        if (boat) Shader.SetGlobalMatrix(BoatId, boat.transform.localToWorldMatrix); // the splashes in it
         int x0 = Mathf.FloorToInt(p.x / Cell) - Side / 2, z0 = Mathf.FloorToInt(p.z / Cell) - Side / 2;
         int made = 0;
         for (int n = 0; n < cells.Length && made < PerFrame; n++)

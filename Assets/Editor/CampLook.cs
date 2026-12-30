@@ -101,6 +101,7 @@ public static class CampLook
             cam.fieldOfView = N(2);
             double hour = w[1][0] != 'r' ? N(1) : Enumerable.Range(3, 200).Select(d => d * 24 + double.Parse(w[1][1..], CultureInfo.InvariantCulture)).First(h => Weather.At(h).Rain > 0.6f && Weather.At(h).Puddles > 0.7f); // r12: noon of the first day it pours then
             day.Show((float)hour);
+            if (w[0].Contains("heel")) thing.transform.Rotate(0, 0, 8); // the boat, as it lies when one leans out
             TreeCheck.TellRain(cam); // the clock alone says whether it rains
             if (w[0].Contains("undrenched")) { Shader.SetGlobalVector("_Rain", Vector4.zero); Shader.SetGlobalFloat("_Wetness", 0); } // by the light of the rain, but dry: what the wet alone does
             // One exposure for all pictures so named: where a dark thing fills the view, the eye opens for it and hides how much darker it became.

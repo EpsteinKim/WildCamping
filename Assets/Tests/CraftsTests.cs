@@ -50,4 +50,48 @@ public class CraftsTests
         (s.bag, s.small) = (2, true);
         Assert.That(Next(s), Is.EqualTo("drying"));
     }
+
+    /// Mushrooms lead to the pot, three baits by the water to a handful thrown: each once, not without what it takes.
+    [Test]
+    public void SoupAndChumAreToldOnce()
+    {
+        for (int i = 0; i < 3; i++) all.Add(new Catch { kind = "쏘가리", kg = 0.3f, hours = 12 });
+        told.Add("gear");
+        var s = Now();
+        bag.Add(Food.Mushroom);
+        Assert.That(Crafts.Next(s).words, Does.Contain("냄비에 물을 떠"), "the words the guide marks the pot by");
+        told.Add(Next(s));
+        Assert.That(Next(s), Is.Null);
+        bag.AddRange(new[] { Food.Worm, Food.Worm });
+        Assert.That(Next(s), Is.Null, "two are kept for the hook");
+        bag.Add(Food.Hopper);
+        s.shore = false;
+        Assert.That(Next(s), Is.Null);
+        s.shore = true;
+        Assert.That(Next(s), Is.EqualTo("chum how"));
+        told.Add("chum how");
+        Assert.That(Next(s), Is.Null);
+    }
+
+    /// Two short sentences at most, in one voice.
+    [Test]
+    public void EveryLineIsShortAndPolite()
+    {
+        for (int i = 0; i < 10; i++) all.Add(new Catch { kind = i % 2 == 0 ? "붕어" : "빙어", kg = 2, hours = 23, where = "호수 한가운데" });
+        told.Add("laid float");
+        for (int stuffed = 0; stuffed < 2; stuffed++)
+        {
+            if (stuffed == 1) { told.RemoveWhere(k => k.StartsWith("craft") || k == "gear"); foreach (Food f in System.Enum.GetValues(typeof(Food))) for (int i = 0; i < 3; i++) bag.Add(f); }
+            var s = Now();
+            (s.full, s.bag, s.small) = (true, 2, true);
+            int n = 0;
+            for (; Crafts.Next(s) is { key: { } key, words: var words } && n < 30; n++)
+            {
+                told.Add(key);
+                Assert.That(words.Length, Is.LessThan(62), words);
+                foreach (var part in words.Split(". ")) Assert.That(part, Does.EndWith("니다").Or.EndWith("세요"), words);
+            }
+            Assert.That(n, Is.GreaterThan(4).And.LessThan(30));
+        }
+    }
 }

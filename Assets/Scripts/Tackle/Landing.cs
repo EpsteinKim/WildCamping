@@ -66,10 +66,10 @@ public partial class Angler
                 turn = Quaternion.AngleAxis(roll * (1 - Mathf.SmoothStep(0, 1, c * 1.6f)), way) * Swung(way, lie);
             }
             float taking = Mathf.Sin(Mathf.PI * Mathf.Min(1, Mathf.InverseLerp(Taken, 1, lift) * 1.8f)); // the hands give under its weight before they lift it
-            // By the tail alone its head hangs, until the other hand is under it: so it also leaves the net, the head last.
-            if (TailFirst) turn = Quaternion.AngleAxis(38 * Mathf.Sin(Mathf.PI * Mathf.Pow(c, 0.6f)), Vector3.Cross(turn * Vector3.forward, Vector3.down)) * turn;
+            // By the tail alone its head hangs, until the other hand is under it: so it also leaves the net, the head last. Not from the ground, where it lies on that hand: it sank away from the eye before it came up.
+            if (TailFirst) turn = Quaternion.AngleAxis((ashore ? 0 : 38) * Mathf.Sin(Mathf.PI * Mathf.Pow(c, 0.6f)), Vector3.Cross(turn * Vector3.forward, Vector3.down)) * turn;
             body.rotation = turn;
-            fish.Carry(Vector3.Lerp(heldFrom, at + lie * off, c) - turn * off + Vector3.down * ((0.006f + 0.016f * Load) * taking * taking), turn, dt, fromNet ? 7 * Mathf.Max(0, 1 - 2 * c) : 0);
+            fish.Carry(Vector3.Lerp(heldFrom, at + lie * off, c) - turn * off + Vector3.down * ((ashore ? 0 : 0.006f + 0.016f * Load) * taking * taking), turn, dt, fromNet ? 7 * Mathf.Max(0, 1 - 2 * c) : 0);
         }
         else if (netted)
         {
@@ -80,7 +80,7 @@ public partial class Angler
         else if (ashore)
         {
             var (_, lie) = Armful();
-            var feet = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0, 0, 0.5f) + lie * Vector3.forward * (fish.Length * 0.48f);
+            var feet = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0, 0, 0.42f) + lie * Vector3.forward * (fish.Length * 0.48f);
             Vector3 Lies(Vector3 p) => new(p.x, Mathf.Max(waterAt - 0.03f, GroundAt(p) - BellySize.y), p.z);
             var at = Lies(Vector3.Lerp(Sim.FishPosition, feet, Mathf.SmoothStep(0, 1, lift / Taken)));
             fish.Carry(at, lie, dt);

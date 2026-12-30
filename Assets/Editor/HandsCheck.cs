@@ -100,8 +100,10 @@ public static partial class HandsCheck
         if (Of<int>(angler, "flown") > 0) Set(angler, "flown", Time.frameCount);
         for (float t = 0; t < seconds - 1e-4f; t += Dt)
         {
+            var walker = player.GetComponent<Walker>(); float was = walker.Pitch;
             if (angler.isActiveAndEnabled) angler.Tick(Dt);
-            if (angler.Kneeling) { cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); Call(camper, "Bend", Dt); } // Walker and Camper do this in play
+            cam.transform.localRotation *= Quaternion.Euler(walker.Pitch - was, 0, 0); // what the Angler adds to the look: Walker does this in play
+            if (angler.Kneeling) { cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); Call(camper, "Bend", Dt); } // Walker and Camper do this in play
             hands.Draw(Dt);
             if (lane) lane.Tick(Dt);
         }
@@ -602,9 +604,9 @@ public static partial class HandsCheck
     }
 
     /// A carp on the line so far out, not running.
-    static void Hooked(float kg, float far, float right = 0, float strength = 26)
+    static void Hooked(float kg, float far, float right = 0, float strength = 26, string kind = "잉어")
     {
-        Call(angler, "Be", Species.Of("잉어"), kg);
+        Call(angler, "Be", Species.Of(kind), kg);
         foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
         var at = player.transform.position + new Vector3(-far, 0, right);
         at.y = Of<float>(angler, "waterAt") - 0.5f;

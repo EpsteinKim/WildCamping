@@ -105,7 +105,7 @@ public static class CampLook
             TreeCheck.TellRain(cam); // the clock alone says whether it rains
             if (w[0].Contains("undrenched")) { Shader.SetGlobalVector("_Rain", Vector4.zero); Shader.SetGlobalFloat("_Wetness", 0); } // by the light of the rain, but dry: what the wet alone does
             // One exposure for all pictures so named: where a dark thing fills the view, the eye opens for it and hides how much darker it became.
-            exposure.mode.Override(w[0].Contains("even") ? ExposureMode.Fixed : ExposureMode.AutomaticHistogram);
+            exposure.mode.Override(w[0].Contains("even") && !w[0].Contains("evening") ? ExposureMode.Fixed : ExposureMode.AutomaticHistogram);
             exposure.fixedExposure.Override(11);
             Debug.Log($"LIGHT {w[0]}: raise {Day.Raise:0.00}, wet {Shader.GetGlobalFloat("_Wetness"):0.00}");
             // As the game smooths its edges, over time: "game" in the name. The rest of the pictures do without, see above.

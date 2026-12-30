@@ -56,7 +56,7 @@ Shader "WildCamping/Rain"
                 if (abs(z - 1.1) < 0.13) return 0.214;
                 if (z > 1.2) return -1;
                 float keel = -0.14 + 0.05 * Sq(max(0, -z / 1.9)), lean = pow(x / beam, 1.18);
-                return max(-0.053, keel + (sheer - keel) * pow(1 - sqrt(saturate(1 - lean * lean)), 0.92) + 0.02);
+                return max(max(-0.063, lerp(-0.11, -0.056, _Rain.y)), keel + (sheer - keel) * pow(1 - sqrt(saturate(1 - lean * lean)), 0.92) + 0.02);
             }
 
             // A thin line from `head` back along `tail`.

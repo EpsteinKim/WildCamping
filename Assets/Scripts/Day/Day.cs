@@ -189,6 +189,8 @@ public class Day : MonoBehaviour
         // Photographs under closed cloud have a sky brighter than anything it lights, white paper too. Ours was drawn dimmer than the light it gave: the boat shone on a grey lake. So less light, and the eye open by as much: the land stays as it was and the sky turns pale.
         float closed = weather.Cloud * Ease(0, 12, height);
         exposure.limitMax.value = Mathf.Lerp(15 - 1.5f * clear - 2.8f * Ease(-5, 2, height) * Ease(30, 14, height), 11 - 0.5f * closed - 0.6f * weather.Wet, weather.Cloud * (1 - dark));
+        // On an evening of rain a pale lake before a boat closed the eye until her wet boards, as well lit as at noon, were nearly black: it stays as open as at noon, and at the last half a stop less.
+        exposure.limitMax.value -= weather.Wet * weather.Cloud * (1 - dark) * (0.7f * Ease(40, 21, height) + 0.4f * Ease(21, 5, height));
         // Towards evening too: with sky and lake before it the eye closed a stop and more further than over grass, and the shore was nearly black.
         // But the eye does not make good all that goes: under closed cloud 18:30 looked like 13:00. Half a stop darker, and bluer (colorFilter).
         float gloom = Ease(0.75f, 1, weather.Cloud) * Ease(14, 2, height) * (1 - dark);

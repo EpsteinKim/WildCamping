@@ -57,8 +57,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float aslant = Pow4(1 - saturate(dot(surfaceData.normalWS, V)));
         if (drinks)
         {
-            // Old grey wood and rope soak it up: dark all over, upright boards too, matt but for a sheen aslant, and the wood shows its red again. (The dark end of the picture makes half of these two thirds.) By Soak and Film the boards hardly darkened, under a grey veil of mirrored sky.
-            surfaceData.baseColor *= lerp(1, _Thickness > 5.5 ? 0.73 : boards ? float3(0.3, 0.25, 0.205) : float3(0.36, 0.3, 0.25), wet);
+            // Old grey wood and rope soak it up: dark all over, upright boards too, hemp yellow-brown, matt but for a sheen aslant, and the wood shows its red again. (The dark end of the picture makes half of these two thirds.) By Soak and Film the boards hardly darkened, under a grey veil of mirrored sky.
+            surfaceData.baseColor *= lerp(1, _Thickness > 5.5 ? float3(0.23, 0.165, 0.095) : boards ? float3(0.3, 0.25, 0.205) : float3(0.36, 0.3, 0.25), wet);
             surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, min(surfaceData.perceptualSmoothness, 0.45), wet);
             surfaceData.specularOcclusion *= lerp(1, lerp(0.1, 0.5, aslant), wet);
             UNITY_BRANCH if (_Thickness < 5.5)
@@ -93,21 +93,24 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         }
         else Soak(wet, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
         // Rain gathers in the bottom of the boat, level however it rolls: at the most a finger's breadth over the floor boards, which lie 6.5 cm under its waterline.
+        // Thin as it is one sees the brown boards through it; as clear water does, it mirrors a fiftieth from above and the sky only low over it (rowing boats after rain on photographs). With more it was a sheet of tin. The rim, drawn up the wood, and the drops' rings catch the sky.
         UNITY_BRANCH if (boards && _Rain.y > 0)
         {
-            float deep = lerp(-0.12, -0.05, _Rain.y) - (posInput.positionWS.y - GetObjectToWorldMatrix()._m13), pool = saturate(deep / 0.004) * step(0, surfaceData.normalWS.y);
-            surfaceData.baseColor *= lerp(1, float3(0.5, 0.45, 0.38), pool); // brown with the dirt of the boards
-            surfaceData.specularOcclusion = lerp(surfaceData.specularOcclusion, lerp(0.5, 1, aslant), pool); // the boat's own sides stand round it: with the whole sky in it, it was milk, and cut off in teeth where it mirrors the thwart
+            float3 at = TransformWorldToObject(posInput.positionWS);
+            float deep = lerp(-0.11, -0.056, _Rain.y) - (posInput.positionWS.y - GetObjectToWorldMatrix()._m13) + 0.004 * (Grain(at * float3(5, 5, 2)) - 0.5);
+            float pool = smoothstep(0, 0.002, deep) * step(0, surfaceData.normalWS.y);
+            surfaceData.baseColor *= lerp(1, float3(0.8, 0.7, 0.55) * exp(-max(deep, 0) * float3(14, 22, 38)), pool);
             float2 rings = 0;
             UNITY_BRANCH if (pool > 0 && _Rain.x > 0.01)
             {
-                float2 p = TransformWorldToObject(posInput.positionWS).xz; // they go with the boat
-                float wide = length(posInput.positionWS) * 0.001;
-                rings = RingLayer(p, 0.23, 1, wide) + RingLayer(p.yx + 0.391, 0.16, 2, wide);
+                float wide = length(posInput.positionWS) * 0.001; // they go with the boat
+                rings = RingLayer(at.xz, 0.23, 1, wide) + RingLayer(at.zx + 0.391, 0.16, 2, wide);
             }
             surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, float3(0, 1, 0) + TransformObjectToWorldDir(float3(rings.x, 0, rings.y), false), pool * 0.96));
             surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.94, pool);
-            surfaceData.specularColor = lerp(surfaceData.specularColor, Sheen(0.6 * ByDay(), surfaceData.normalWS, -posInput.positionWS, 0, _SunWay.xz), pool);
+            float rim = pool * smoothstep(0.004, 0.002, deep);
+            surfaceData.specularColor = lerp(surfaceData.specularColor, 0.02 + 0.035 * ByDay() * max(rim, saturate(length(rings) * 1.5)), pool);
+            surfaceData.specularOcclusion = lerp(surfaceData.specularOcclusion, lerp(0.45, 1, max(aslant, rim)), pool);
         }
         if (!drinks) surfaceData.specularOcclusion *= Film(wet, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     }
@@ -158,6 +161,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     if (abs(_Thickness - 0.25) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(1); // stones at the edge of a scree (PlacesBuilder.Fringe): by the plain sky they were snow on the evening's meadow
     if (abs(_Thickness - 0.38) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(input.texCoord0.y > 0.36 ? 0.7 : 1); // the trail signs, as white as the tent after sunset: the post like all old wood, the boards (the picture's upper rows) a little paler, for one must read them
     if (abs(_Thickness - 0.35) < 0.01) builtinData.bakeDiffuseLighting *= OpenNight(0.5); // the tent: mint white by all the raised sky. A little less than the rest, for one must find it
+#endif
+    // The bleached dead firs stood chalk white in the lake by night, brighter than the sky: by all its raised light under cloud, by the moon itself on clear nights. A quarter of the moon leaves them just under the moonlit rock; taken only from afar, they lit up as one came near.
+#ifdef _TWIGS
+    if (abs(_Thickness - 1) < 0.01) { builtinData.bakeDiffuseLighting *= Taken(1 + 0.5 * night); surfaceData.baseColor *= pow(0.25, night); }
+#else
+    if (abs(_Thickness - 0.42) < 0.01) builtinData.bakeDiffuseLighting *= Taken(1 + 0.5 * night); // the trunks that came down (PlacesBuilder.Bay), brown enough for all of the moon
 #endif
     if (_Thickness < 0.1) builtinData.bakeDiffuseLighting *= _Thickness < -0.5 ? SkyShare() : pow(SkyShare(), lerp(1, abs(_Thickness) < 0.02 ? 0 : 0.5, night)); // the cairns keep all of it: seen against the moon they were blacker than the path they mark
     UNITY_BRANCH if (abs(_Thickness) < 0.02 && night < 1) builtinData.bakeDiffuseLighting *= lerp(1, Crowded(), Among(GetAbsolutePositionWS(posInput.positionWS).xz, 1).y * (1 - night)); // under firs no more of the sky than the trunks get

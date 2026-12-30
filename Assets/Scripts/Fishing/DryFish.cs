@@ -5,6 +5,8 @@ public static class DryFish
 {
     /// Hours without rain until it can be eaten: about this time tomorrow, later when it rains.
     public const float Hours = 22;
+    /// Rubbed with salt first, which draws the water out.
+    public const float Salted = 11;
     /// Kilograms: what is thicker does not dry through in a day.
     public const float Most = 1.5f;
     const double Step = 0.25;
@@ -12,18 +14,18 @@ public static class DryFish
     static bool Dries(double hours) => Weather.At(hours).Rain <= 0.12f;
 
     /// 0 just hung up at `from`, 1 done. Rain only holds it up: nothing is lost by it.
-    public static float At(double from, double now)
+    public static float At(double from, double now, float hours = Hours)
     {
         double dry = 0;
-        for (double h = from; h < now && dry < Hours; h += Step) if (Dries(h)) dry += System.Math.Min(Step, now - h);
-        return Mathf.Clamp01((float)(dry / Hours));
+        for (double h = from; h < now && dry < hours; h += Step) if (Dries(h)) dry += System.Math.Min(Step, now - h);
+        return Mathf.Clamp01((float)(dry / hours));
     }
 
     /// The hour at which it is done.
-    public static double Done(double from)
+    public static double Done(double from, float hours = Hours)
     {
         double dry = 0, h = from;
-        for (; dry < Hours; h += Step) if (Dries(h)) dry += Step;
+        for (; dry < hours; h += Step) if (Dries(h)) dry += Step;
         return h;
     }
 

@@ -102,7 +102,7 @@ public class NoonTests
                     all++;
                     calls = 0;
                     (UnityEngine.Vector3 stand, UnityEngine.Vector3 lands)? last = null;
-                    foreach (var so in Lead.From(rig, 1, stand, fish, face, fly ? 8 : 5, fly ? 9.9f : 14, Lead.Cast, Flow, p => Flow(p) != default ? 1 : 0, _ => 0, (_, _) => true)) last = so;
+                    foreach (var so in Lead.From(rig, 1, stand, fish, face, fly ? 8 : 5, fly ? Lead.Cast + 0.5f : 14, Lead.Cast, Flow, p => Flow(p) != default ? 1 : 0, _ => 0, (_, _) => true)) last = so;
                     most = System.Math.Max(most, calls);
                     if (last is not { } post) { none++; continue; }
                     var mark = post.lands; stand = post.stand;
@@ -127,7 +127,7 @@ public class NoonTests
             var beside = UnityEngine.Vector3.Cross(UnityEngine.Vector3.up, stand.normalized);
             float Steep(UnityEngine.Vector3 p) => UnityEngine.Vector3.Dot(p - stand, beside) > 0.5f ? 0.05f : 0.29f;
             (UnityEngine.Vector3, UnityEngine.Vector3)? last = null;
-            foreach (var so in Lead.From(Lead.Rig.Fly, 1, stand, fish, face, 8, 9.9f, Lead.Cast, _ => new(0, 0, -0.5f), open, Steep, (at, _) => !held || Steep(at) > 0.1f)) last = so;
+            foreach (var so in Lead.From(Lead.Rig.Fly, 1, stand, fish, face, 8, Lead.Cast + 0.5f, Lead.Cast, _ => new(0, 0, -0.5f), open, Steep, (at, _) => !held || Steep(at) > 0.1f)) last = so;
             return (last, last is { } l ? Steep(l.Item1) : 9);
         }
         Assert.That(Best(_ => 1, false).level, Is.LessThan(0.1f));

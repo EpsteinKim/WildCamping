@@ -26,6 +26,7 @@ CC BY 항목은 한 줄에 `"제목" by 만든 사람, 링크, licensed under CC
 - "Slicing salmon steaks" by Jakub Kapusnak, https://www.rawpixel.com/image/448360/slicing-salmon-steaks, CC0 1.0 (public domain). Its cut face set square, the light evened out, the gut cavity filled, stretched onto our own trout and crucian sections (grey for the white fish) for the steaks on the hot stone (Assets/Art/Camp/steak_*_d.png, Tools/make_steak_faces.py).
 성냥과 성냥갑(matchbox, match, matches_*)과 성냥 불꽃(matchflame_d): Tools/make_matches.py로 직접 만들었다.
 
+상인의 배에 실린 짐(Places/trader_*): Poly Haven wooden_crate_02(James Ray Cock, Jurita Burger), wicker_basket_02(Kuutti Siitonen), jug_01(Kuutti Siitonen), CC0. 저울, 장부판, 종, 담요, 방수포는 Tools/make_trader.py로 직접 만들었다.
 절벽: Poly Haven rock_face_01, rock_face_02, mountainside, CC0. Tools/make_cliff.py로 조립했다. 그 옆과 뒤는 Tools/make_cliff_back.py가 이어 붙인다. 손가락 폭 틈은 Tools/make_cliff_plate.py가 막는다. 벽을 오르는 몸의 바지와 재킷(Tools/make_trousers.py), 암벽화(Tools/make_shoe.py)는 직접 만들었다. 폭포 둘레의 큰 바위(fall_wall.fbx)는 rock_face_01, rock_face_02와 Cover의 돌로 Tools/make_fall_wall.py가 짠다. 폭포 바위의 요철(fall_relief.png)은 북벽의 같은 스캔에서 Tools/make_fall_relief.py로 떴다. 피톤과 카라비너는 같은 스크립트가 만든다. 북벽의 벽 열네 장(Climb/Wall)도 같은 스캔으로 Tools/make_wall.py가 만든다. 북벽에서 손 닿는 바위의 살결(Climb/hold_d, hold_n, hold_m)은 ambientCG Rock043L, CC0. Tools/make_hold.py로 밝기를 고르고 높이와 거칠기를 한 장에 담았다.
 
 물가(떠밀려 온 나무와 나뭇결, 조약돌): Tools/make_shore.py로 직접 만들었다. 조약돌의 겉은 바닥 재질의 rock(rock_boulder_dry)이다.
@@ -105,7 +106,7 @@ Tools/make_audio.py로 자르고, 거르고, 크기를 맞추고, 이어지게 �
 - Fishing/cast, nibble, reel, drag, strain, snap, slack, line_air, stroke, tug, strip, pickup, flydown, flyreel, flyrun, throb, knock, snag, shake, free, bait, hum
 - Rise/sip, pop, dimple, swirl, bolt, patter, dip, Ambience/trunk_2~4, Rain/drop
 - Camp/pop, ignite, log, pick, turn, bite, sit, out, page(종이), dance, lay, peel, lantern
-- Rise/wallow, slurp, strike, Fishing/wriggle, armkick, unhook, snagwood, suck, Ambience/wing, deer, moth, swallow, Frame/shutter, advance, focus, strap, Climb/clip, rip, rope, bump, Water/pebbles, slap, Steps/log, Boat/plunge, rope_out, anchor_bottom, rope_in, Fishing/shoot, mend, cut, wake, bell, jangle, thump, slither, linetick, restcreak, pawl, netin, netpour, netpole, Camp/thread, Stream/clack, Ambience/drum, chip, alarm, grasshoppers, Rain/plink (plunge from the CC0 splashes below)
+- Rise/wallow, slurp, strike, Fishing/wriggle, armkick, unhook, snagwood, suck, Ambience/wing, deer, moth, swallow, Frame/shutter, advance, focus, strap, Climb/clip, rip, rope, bump, Water/pebbles, slap, Steps/log, Boat/plunge, rope_out, anchor_bottom, rope_in, bell, Fishing/shoot, mend, cut, wake, bell, jangle, thump, slither, linetick, restcreak, pawl, netin, netpour, netpole, Camp/thread, Stream/clack, Ambience/drum, chip, alarm, grasshoppers, Rain/plink (plunge from the CC0 splashes below)
 
 ### 쓰지 않은 것
 - Scott Buckley와 Kevin MacLeod의 곡: 둘 다 YouTube Content ID에 등록되어 있어 방송하는 사람이 저작권 신고를 받을 수 있다(https://incompetech.com/music/royalty-free/youtube-contentid.html).

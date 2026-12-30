@@ -1,0 +1,131 @@
+using System;
+using System.Globalization;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+/// The bench's sheet: on the left what can be made of one kind, on the right the one picked out, with its drawing, what it brings, and what it takes of what one has.
+public static class WorkbenchPage
+{
+    const float Side = 100, Broad = 860;
+    static readonly Color Ink = new(0.1f, 0.1f, 0.14f);
+
+    public static void Draw(LastPage paper, VisualElement root, Recipes.Board board, Func<Food, int> have)
+    {
+        var (left, right) = (paper.Sheet(root, 0, false), paper.Sheet(root, LastPage.Wide, true));
+        paper.Write(left, Side, 50, Broad, "작업대", 76);
+        float x = Side;
+        for (int g = 0; g < Recipes.Groups.Length; g++)
+        {
+            string name = Recipes.Groups[g];
+            bool here = g == (int)board.group;
+            float wide = name.Sum(c => c == ' ' ? 0.3f : 0.72f) * 42;
+            var tab = LastPage.Box(left, x, 168, wide + 20, 60);
+            if (!here) tab.style.opacity = 0.65f;
+            paper.Write(tab, 0, 0, wide + 60, name, 42);
+            if (here) LastPage.Box(left, x, 222, wide, 5).style.backgroundColor = Ink;
+            x += wide + 42;
+        }
+        for (int i = 0; i < board.rows.Count; i++)
+        {
+            var (r, y) = (board.rows[i], 280 + i * 108f);
+            var row = LastPage.Box(left, 0, y, LastPage.Wide, 90);
+            if (!r.learnt || r.Finished) row.style.opacity = r.learnt ? 0.8f : 0.6f;
+            if (i == board.at) LastPage.Box(left, Side - 34, y + 14, 9, 52).style.backgroundColor = Ink;
+            paper.Write(row, Side, 0, 480, r.name, 54);
+            Steps(row, 610, 22, r);
+            if (r.can) paper.Write(row, 790, 8, 200, "지금", 44);
+        }
+        if (board.Picked is not { } it) return;
+        LastPage.Box(right, 292, 60, 440, 400).generateVisualContent += c => Sketch(c.painter2D, it.key, 440, 400, it.learnt ? 1 : 0.6f);
+        paper.Write(right, Side, 490, 560, it.name, 66);
+        Steps(right, 700, 520, it);
+        float down = 600;
+        void Say(string words, int size = 46) { if (words != "") down += paper.Write(right, Side, down, Broad, Controls.Words(words), size) + 8; }
+        if (!it.learnt) { Say("아직 모른다. " + it.hint + "."); return; }
+        if (it.gain != "") Say((it.most > 0 && !it.Finished ? "만들면: " : "") + it.gain + ".");
+        if (it.Finished) return;
+        down += 24;
+        foreach (var need in it.needs.GroupBy(f => f))
+        {
+            int own = Mathf.Min(have(need.Key), need.Count());
+            Say($"{Pouch.Name(need.Key)} {own}/{need.Count()}" + (own < need.Count() ? "   " + Lies(need.Key) : ""));
+        }
+        if (!it.can && it.hint != "" && it.lacks == null) Say(it.hint + ".");
+        if (Workbench.Does(it) is { } does) paper.Write(right, Side, Mathf.Min(down + 24, 1150), Broad, Controls.Words($"E  {(it.can ? "지금 " : "")}{does}"), 56);
+    }
+
+    static string Lies(Food f) => f switch { Food.Scrap => "챙긴 물고기에서", Food.Feather => "물가에서", Food.Hair => "숲의 낮은 가지에서", _ => "숲 바닥에서" };
+
+    static void Steps(VisualElement on, float x, float y, Recipes.Recipe r)
+    {
+        for (int k = 0; k < r.most; k++)
+        {
+            var mark = LastPage.Box(on, x + k * 40, y, 26, 26);
+            (mark.style.borderLeftWidth, mark.style.borderRightWidth, mark.style.borderTopWidth, mark.style.borderBottomWidth) = (3, 3, 3, 3);
+            (mark.style.borderLeftColor, mark.style.borderRightColor, mark.style.borderTopColor, mark.style.borderBottomColor) = (Ink, Ink, Ink, Ink);
+            if (k < r.level) mark.style.backgroundColor = Ink;
+        }
+    }
+
+    public static bool Drawn(string key) => drawings.ContainsKey(key);
+
+    /// Pen drawings on a field of 100 by 100, x to the right and y down. Strokes parted by ; each a letter and numbers:
+    /// s a soft line through points, l a straight one, o a round (x y, half its width and height), h so many short lines (first number) between the edge x y x y and the edge x y x y.
+    static readonly Dictionary<string, string> drawings = new()
+    {
+        ["Line"] = "o 50 26 26 8;o 50 74 26 8;l 24 26 24 32 32 36 32 66 24 70 24 74;l 76 26 76 32 68 36 68 66 76 70 76 74;h 9 32 38 32 65 68 38 68 65;o 50 26 7 2.5;s 68 58 80 64 84 78 94 84 98 78",
+        ["Reel"] = "o 50 44 24 24;o 50 44 18 18;o 50 44 5 5;l 50 20 50 10;s 28 9 50 5 72 9;l 50 44 74 74;l 47 47 70 77;o 75 79 8 5;s 26 44 14 40 8 26 4 8;h 6 38 34 34 50 62 34 66 50",
+        ["Grip"] = "l 4 82 58 44;l 10 92 64 54;s 4 82 2 90 10 92;h 14 14 75 50 50 20 85 56 60;l 58 44 98 12;l 64 54 98 14;o 58 72 11 11;o 58 72 4 4;l 58 61 58 55;l 58 72 72 84;o 74 86 4 3",
+        ["Float"] = "l 50 4 50 26;s 50 26 60 36 61 50 56 66 50 76 44 66 39 50 40 36 50 26;l 50 76 50 90;s 39 48 50 52 61 48;s 40 40 50 44 60 40;s 50 90 44 95 50 99;s 4 62 14 59 24 62 34 59;s 66 59 76 62 86 59 96 62",
+        ["Rest"] = "l 50 98 50 48;l 54 98 54 48;s 50 48 40 36 34 16;s 54 48 64 36 70 16;s 52 44 46 34 40 14;s 52 44 58 34 64 14;l 2 46 98 24;l 2 50 98 26;s 30 98 42 94 60 95 76 98;h 3 50 60 50 86 54 62 54 88",
+        ["Loops"] = "s 6 30 50 26 94 30;s 6 46 50 42 94 46;l 6 30 6 46;l 94 30 94 46;s 18 45 14 62 24 64 26 44;s 44 43 40 60 50 62 52 42;s 70 44 66 61 76 63 78 45;s 22 60 22 82 14 88 10 78;s 47 58 47 80 39 86 35 76;s 73 59 73 81 65 87 61 77",
+        ["Cloth"] = "s 10 26 34 18 62 24 88 18;s 88 18 92 44 86 66 92 84;s 92 84 62 80 36 88 12 82;s 12 82 8 60 14 44 10 26;l 66 23 68 80;h 10 64 24 66 80 70 24 72 80;s 26 46 34 40 40 48;s 34 62 42 58 48 66",
+        ["Lantern"] = "s 32 30 28 6 72 6 68 30;l 38 24 62 24 66 32 34 32 38 24;s 36 32 28 50 36 70;s 64 32 72 50 64 70;l 30 70 70 70 74 90 26 90 30 70;s 50 66 42 56 50 42 58 56 50 66;l 30 32 26 72;l 70 32 74 72;s 84 30 92 26;s 86 48 96 48;s 16 30 8 26;s 14 48 4 48",
+        ["Seat"] = "o 50 44 32 10;s 20 40 26 26 50 30 74 25 80 40;l 18 46 18 86;l 82 46 82 86;s 18 86 34 96 66 96 82 86;h 7 26 54 74 54 24 86 76 86;s 34 34 40 30;s 56 33 62 29;s 46 37 50 33",
+        ["Crook"] = "l 26 98 40 26;l 30 98 43 27;s 40 26 34 14 26 8;s 43 27 54 14 66 10;s 60 14 60 24 54 30;s 72 30 60 20 50 30;l 52 34 72 34 74 40 50 40 52 34;s 52 40 48 52 53 62;s 72 40 76 52 71 62;l 50 62 74 62 76 72 48 72 50 62;s 62 58 58 52 62 45 66 52 62 58;s 6 98 26 95 48 98",
+        ["Rack"] = "l 14 96 18 8;l 86 96 82 8;l 6 18 94 16;l 8 56 92 54;s 34 17 27 28 30 42 34 48 38 42 41 28 34 17;s 62 17 55 28 58 42 62 48 66 42 69 28 62 17;s 34 56 28 66 30 78 34 84 38 78 40 66 34 56;s 62 55 56 65 58 77 62 83 66 77 68 65 62 55;l 30 52 34 47 38 52;l 58 52 62 47 66 52",
+        ["Oar"] = "l 6 10 60 62;l 10 6 64 58;s 60 62 66 78 86 94 94 94 94 84 78 66 64 58;l 64 62 90 90;h 7 10 14 28 32 14 10 32 28;s 4 88 14 85 24 88 34 85;s 14 96 24 93 34 96 44 93",
+        ["Fly"] = "l 24 52 74 52;s 74 52 92 54 90 74 74 74 66 70;l 66 70 70 64;h 12 30 49 60 49 30 55 60 55;s 36 49 40 22 60 12 58 34 46 49;s 42 49 54 26 72 22 66 38 52 49;h 7 28 46 38 40 22 66 36 70;s 62 52 78 40 90 40;s 62 50 78 34 88 32;o 21 52 3 3",
+        ["Lure"] = "s 14 48 30 34 54 34 80 46;s 14 48 30 60 54 60 80 46;o 26 46 3 3;s 36 36 32 47 36 58;l 14 50 6 66 12 68 20 54;s 80 46 88 38 98 34;s 80 46 90 48 99 46;s 80 46 88 54 96 58;s 48 60 48 72 40 78 34 70;s 48 72 56 78 60 70;h 5 46 40 66 42 46 54 66 52",
+        ["Roast"] = "l 2 40 98 24;s 24 36 36 18 60 16 78 27 60 42 38 44 24 36;l 24 36 12 28 13 46 24 36;o 70 27 2 2;h 4 38 27 60 24 40 36 62 32;s 34 94 26 76 40 62 42 72 50 52 60 70 66 64 72 80 64 94;s 44 94 42 82 50 74 56 84 54 94;l 18 96 82 90;l 18 88 82 97",
+        ["Soup"] = "s 14 46 18 84 34 92 66 92 82 84 86 46;o 50 46 36 9;s 14 44 20 8 80 8 86 44;s 38 42 34 32 42 26 38 16;s 52 40 48 30 56 24 52 14;s 64 42 60 32 68 26;s 30 46 36 40 44 46;l 37 46 37 50;o 60 47 5 2",
+        ["Dried"] = "l 4 14 96 12;s 50 13 44 20 48 26;s 50 26 32 40 34 66 50 84 66 66 68 40 50 26;l 40 20 50 28 60 20;h 6 40 40 40 66 60 44 60 70;o 50 76 2 2;s 50 32 48 50 50 70",
+    };
+
+    static void Sketch(Painter2D pen, string key, float wide, float high, float strong)
+    {
+        if (!drawings.TryGetValue(key, out var all)) return;
+        (pen.strokeColor, pen.lineWidth, pen.lineCap, pen.lineJoin) = (new Color(Ink.r, Ink.g, Ink.b, strong), 5, LineCap.Round, LineJoin.Round);
+        Vector2 P(float x, float y) => new(x / 100 * wide + 1.6f * Mathf.Sin(y * 0.35f), y / 100 * high + 1.6f * Mathf.Sin(x * 0.31f)); // no ruler
+        foreach (var stroke in all.Split(';'))
+        {
+            var n = stroke[2..].Split(' ').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+            pen.BeginPath();
+            if (stroke[0] == 'h')
+                for (int i = 0; i < n[0]; i++)
+                {
+                    float u = i / (n[0] - 1);
+                    pen.MoveTo(P(Mathf.Lerp(n[1], n[3], u), Mathf.Lerp(n[2], n[4], u)));
+                    pen.LineTo(P(Mathf.Lerp(n[5], n[7], u), Mathf.Lerp(n[6], n[8], u)));
+                }
+            else if (stroke[0] == 'o')
+                for (int i = 0; i <= 28; i++) { float a = i * Mathf.PI / 14; var p = P(n[0] + n[2] * Mathf.Cos(a), n[1] + n[3] * Mathf.Sin(a)); if (i == 0) pen.MoveTo(p); else pen.LineTo(p); }
+            else
+            {
+                Vector2 At(int i) { i = Mathf.Clamp(i, 0, n.Length / 2 - 1); return new(n[2 * i], n[2 * i + 1]); }
+                pen.MoveTo(P(n[0], n[1]));
+                for (int i = 0; i < n.Length / 2 - 1; i++)
+                    for (int k = stroke[0] == 'l' ? 6 : 1; k <= 6; k++) // through each point, softly (Catmull and Rom)
+                    {
+                        float t = k / 6f;
+                        Vector2 a = At(i - 1), b = At(i), c = At(i + 1), d = At(i + 2);
+                        var p = t == 1 ? c : 0.5f * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+                        pen.LineTo(P(p.x, p.y));
+                    }
+            }
+            pen.Stroke();
+        }
+    }
+}

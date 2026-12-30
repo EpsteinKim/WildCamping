@@ -200,6 +200,7 @@ public class Flask : Chore
             string taste = sim.Plain ? "뜨거운 물 한 모금이 목을 타고 내려간다" : sim.Taste();
             var colour = sim.Colour;
             own.soup = !sim.Tea;
+            if (sim.Plain && Trade.Spend(Ware.Tea)) (taste, colour) = ("구수한 찻물이 속을 데운다. 마른 풀 냄새가 난다", new Color(0.3f, 0.13f, 0.03f, 0.75f)); // the trader's leaves
             while (own.cups < Cups && sim.Draw(0.15f)) own.cups++;
             (own.colour, own.taste, own.since) = (colour, taste, Save.Clock());
             Filled?.Invoke();
@@ -207,7 +208,7 @@ public class Flask : Chore
         if (t < 2.7f) return;
         flask.gameObject.SetActive(false);
         act = Act.None;
-        Hint.Say($"보온병에 {(own.soup ? "국 " : "")}{(own.cups == 1 ? "한" : own.cups == 2 ? "두" : "세")} 잔을 담았습니다" + (own.soup ? ". 밤 물가에서 기다리며 T로 마십니다" : ""));
+        Hint.Say($"보온병에 {(own.soup ? "국 " : own.colour.a == 0.75f ? "찻잎을 우려 " : "")}{(own.cups == 1 ? "한" : own.cups == 2 ? "두" : "세")} 잔을 담았습니다" + (own.soup ? ". 밤 물가에서 기다리며 T로 마십니다" : ""));
     }
 
     void Level(float sips)

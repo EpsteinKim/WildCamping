@@ -36,7 +36,7 @@ public class Pouch : Chore
     Nibbling nibbling;
     Angler angler;
     /// The flies tied at camp lie on the cloth too, after the rest; they stay in the pouch when one is tied on.
-    int Flies => angler ? angler.Tied.Count : 0;
+    public int Flies => angler ? angler.Tied.Count : 0;
     int All => things.Count + Flies;
     bool OnFly => chosen >= things.Count;
     Dressing FlyAt(int i) => new(angler.Tied[i].x, angler.Tied[i].y);
@@ -54,6 +54,7 @@ public class Pouch : Chore
     public override bool Busy => open || closing > 0 || handing.Busy;
     public override string Down => open ? "Tab으로" : null;
     public bool Full => things.Count >= Gear.Room;
+    public int Free => Gear.Room - things.Count;
     public bool Has(Food food) => things.Contains(food);
     public int Count(Food food) => things.FindAll(f => f == food).Count;
     public static string Name(Food food) => Names[(int)food];
@@ -438,6 +439,15 @@ public class Pouch : Chore
         Lay();
         Fold();
         making.Begin(step);
+    }
+
+    /// The same begun at the bench, the pouch shut.
+    public void Craft(Recipes.Recipe r)
+    {
+        foreach (var f in r.needs) Spend(f);
+        if (r.way == Recipes.Way.Gear) making.Begin(r.step);
+        else if (r.way == Recipes.Way.Fly) tying.Begin();
+        else whittling.Begin(r.needs[^1]);
     }
 
     void Fold()

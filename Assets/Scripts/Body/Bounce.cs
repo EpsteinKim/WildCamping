@@ -38,6 +38,9 @@ public class Bounce : MonoBehaviour
     float reds, redden; // 0 to 1: hands held up between the eye and the hearth, by its light alone; and as last given
     Terrain ground;
     Campfire fire;
+    Day hours;
+    HDAdditionalLightData moonMore;
+    float mooned = 1; // the moon's part of `burnt`
     Lantern lantern;
     Angler angler;
     Transform caught;
@@ -78,6 +81,7 @@ public class Bounce : MonoBehaviour
     {
         block ??= new MaterialPropertyBlock();
         if (!ground) (ground, fire, angler, lantern) = (GetComponent<Camper>().ground, GetComponent<Camper>().fire, GetComponent<Angler>(), GetComponent<Lantern>());
+        if (!hours && (hours = FindAnyObjectByType<Day>())) moonMore = hours.moon.GetComponent<HDAdditionalLightData>();
         // In sixteenths, so that walking through a wood gives few new blocks.
         float wood = Mathf.Round(Woods.On(ground).Density(transform.position) * 16) / 16;
         // Under the crowns the lit slopes behind the player are hidden by trunks, and only flecks of the floor shine back.
@@ -112,6 +116,11 @@ public class Bounce : MonoBehaviour
         FireBeside = beside;
         float bears = Bears(day, glow.g, beside);
         Held = bears;
+        // The moon shines as fully on boards and shingle, but skin and cork throw back twice as much of it, and by an eye open for the night they were chalk: of what goes past `pale` an eighth of the stops is taken (at a sixth the hand was 0.6 stops over the boards, and grey). The dark end of the film makes twice as much of it: with 0.7 of them the hand was a black glove.
+        const float pale = 0.28f;
+        float moonlight = hours && hours.moon.isActiveAndEnabled ? hours.moon.intensity * moonMore.lightDimmer * 0.35f / Mathf.PI * opened : 0;
+        mooned = Mathf.Lerp(1, Mathf.Pow(Mathf.Max(1, moonlight / pale), -1 / 8f), deep * (1 - wood));
+        bears *= mooned;
         // Only the fish in the hands bears less: one in the brook has to be found. Within a second, or it would flash as it comes to hand and as it goes.
         var fishNow = angler.Sim != null ? angler.Caught : null; // the camp's checks never wake the angler
         if (caught != fishNow) (caught, taken) = (fishNow, 0);
@@ -150,7 +159,7 @@ public class Bounce : MonoBehaviour
                 here = fish.transform == caught ? taken : 0;
                 own = Paler(light, 1) * Mathf.Lerp(plain, share, here) + near;
                 fish.Firelit = (beside + reds) * here;
-                fish.Bears = keeps = Mathf.Lerp(1, bears, here); // it paints itself
+                fish.Bears = keeps = Mathf.Lerp(1, bears / mooned, here); // it paints itself; dark as it is, it may have all of the moon
             }
             own = (own + warm * (arm ? Mathf.Lerp(1, 0.8f, beside) * (r.name == "skin" ? half : 1) : here)) * (1 / keeps); // on hands beside the fire as much again as the flames gave made one flat orange of them
             Give(r, r.name == "skin" ? Facing(own * (1 / Arm.Open), 0.42f * lets) : own, arm ? keeps : 0, lets);
@@ -173,7 +182,7 @@ public class Bounce : MonoBehaviour
         if (fire && fire.glow.enabled)
         {
             var at = fire.glow.transform.position;
-            float near = 100;
+            float near = Mathf.Infinity; // not 100: past ten metres the fire no longer grew dimmer, and out on the lake the hand was orange
             foreach (var r in held) if (Seen(r)) near = Mathf.Min(near, (r.bounds.ClosestPoint(at) - at).sqrMagnitude);
             (lux, back, kelvin, hearth) = (fire.glow.intensity / Mathf.Max(0.1f, near), Beside(at), fire.glow.colorTemperature, fire.glow.shadows != LightShadows.None);
         }
@@ -227,17 +236,18 @@ public class Bounce : MonoBehaviour
         if (bears > 0)
         {
             r.GetSharedMaterials(looks);
+            float gleams = Mathf.InverseLerp(0.15f, 1, bears / mooned), red = 1 - 0.2f * (1 - mooned), blue = 1 + 0.1f * (1 - mooned); // the moon keeps its gleam, by which the form is read, and takes some of the red
             for (int i = 0; i < looks.Count; i++)
             {
                 if (!looks[i] || !looks[i].HasProperty(Smoothest)) continue;
                 var own = looks[i].GetColor(BaseColour);
-                block.SetColor(BaseColour, new Color(own.r * bears, own.g * bears, own.b * bears, own.a)); // the rods are drawn as glass is: with less alpha they were seen through
-                block.SetFloat(Smoothest, looks[i].GetFloat(Smoothest) * Mathf.InverseLerp(0.15f, 1, bears)); // the gleam goes by no colour
+                block.SetColor(BaseColour, new Color(own.r * bears * red, own.g * bears, own.b * bears * blue, own.a)); // the rods are drawn as glass is: with less alpha they were seen through
+                block.SetFloat(Smoothest, looks[i].GetFloat(Smoothest) * gleams); // the gleam goes by no colour
                 if (r.name == "skin")
                 {
                     // Beside the fire skin is cream and not orange on a photograph (more blue than this, and its dark side was mauve), and shows its nails and creases by their gleam.
-                    block.SetColor(BaseColour, new Color(own.r * bears, own.g * bears * (1 + 0.08f * beside + 0.12f * reds), own.b * bears * (1 + 0.15f * beside + 0.25f * reds), own.a));
-                    block.SetFloat(Smoothest, looks[i].GetFloat(Smoothest) * Mathf.Max(Mathf.InverseLerp(0.15f, 1, bears), 0.5f * beside));
+                    block.SetColor(BaseColour, new Color(own.r * bears * red, own.g * bears * (1 + 0.08f * beside + 0.12f * reds), own.b * bears * blue * (1 + 0.15f * beside + 0.25f * reds), own.a));
+                    block.SetFloat(Smoothest, looks[i].GetFloat(Smoothest) * Mathf.Max(gleams, 0.5f * beside));
                     block.SetFloat(Lets, lets);
                     block.SetFloat(Coat, reds); // under a coat HDRP reckons next to no mirror for the skin itself: the colour is turned down before the hearth, its mirror was not, and burnt every edge cream. Lit from the front the coat is lacquer
                 }

@@ -10,6 +10,8 @@ public enum Lured { Ignores, Follows, Darts, Flees }
 public static class Wary
 {
     public const float Uneasy = 0.4f;
+    /// Metres from which one notices a bait that lies or drifts.
+    public const float Notices = 4.5f;
 
     public static Habit HabitOf(Species s, Waters waters) =>
         (waters & Waters.Stream) != 0 ? Habit.Current : s.nature.wedges > 0.7f ? Habit.Still : s.nature.lifts ? Habit.Nose : Habit.Cruise;

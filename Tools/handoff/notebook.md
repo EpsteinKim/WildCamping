@@ -160,3 +160,9 @@ On a clear day from 11 to 15:30 (`Noon.Open`: no rain, cloud under 0.5, brook cl
 `WalkCheck.Midday` makes d2-bare0..9, 0.3 s apart, marks off, and frightens by wading and by shadow too. Strips cut to the pool: Logs/walk/491 (before), 493 (now).
 - The body is a dark speck some 30 pixels long, its shadow a softer one below; gliding 40 cm in three seconds. The flank flashed too seldom (noon's appetite slowed it) and at a pebble's brightness only put the dark fish out for a moment. Now every 2 to 4 s for the noon fish, and in the sun `_FishSun.z` 2.6 instead of 1.8 for every brook fish. The shadow's size is unchanged.
 - Wading is told as wading. The shadow as a reason came once (491) and twice as wading (492, 493): at 15:18 it is 2 m long, and to throw it on the fish one had to creep to 2.4 m, standing in the water. At noon it is under a metre: hardly ever the reason there.
+
+## The ring that brings it to the fish (2026-12-30)
+`Fishing/Lead.cs` looks for "던질 곳" back up the current from Noon.Lie, by Wary's own lane, reach and frights, for fly, float and lure apart; `Guide.Leads` keeps one for each rod. The lie itself, the window and the bites are as they were.
+- Seen in Logs/walk/494, with the leader taken as 2.7 m: 3 of 6 fly casts through the window (2 takes), in the other 3 the line came down over the fish. The leader is 9 pieces, 2.25 m, and a first cast goes some 9.3 m whatever the ring: now that is reckoned with, and for the fly the place to stand moves back by up to 1.5 m.
+- That second step is only proved by NoonTests.WhatIsThrownAtTheMarkDriftsPastTheFish (the brook's own current without its stones, a straight line, half a metre astray): 94 of 100 pass. Not seen in Unity: the new stand on the real bank, and how many of six pass.
+- WalkCheck.Midday throws six times at the mark without striking and counts.

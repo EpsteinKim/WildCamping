@@ -33,7 +33,7 @@ public partial class Guide
         post = null;
         float near = 25;
         foreach (var p in posts) if (Suits(p.quick) && Flat(p.stand - transform.position).magnitude is var far && far < near && Mathf.Abs(p.stand.y - transform.position.y) < 6) (near, post) = (far, (p.stand, p.lands));
-        if (noon > 0 && Sunny is { } sun && Flat(sun.stand - transform.position).magnitude is var off && off < 25) (near, post) = (off, sun);
+        if (noon > 0 && Sunny is { } sun && (Leads ?? sun) is var to && Flat(to.stand - transform.position).magnitude is var off && off < 25) (near, post) = (off, to);
         there = post != null && near < (there ? 2.5f : 1.5f);
     }
 
@@ -57,6 +57,28 @@ public partial class Guide
                 (Noon.Lie, Noon.Face) = (lie, -new Vector3(k.along.x, 0, k.along.y));
             }
             return sunny;
+        }
+    }
+
+    readonly (Vector3 stand, Vector3 lands)?[] leads = new (Vector3, Vector3)?[3];
+    readonly bool[] reckoned = new bool[3];
+    /// Where to stand and where to throw to the fish of the noon with the rod in the hand (Lead): looked for once for each rod, for the current keeps its way at high and at low water.
+    (Vector3 stand, Vector3 lands)? Leads
+    {
+        get
+        {
+            int way = (int)angler.Way;
+            if (reckoned[way] || Noon.Lie is not { } lie || sunny is not { } sun) return leads[way];
+            reckoned[way] = true;
+            float top = Brook.Level(lie);
+            Vector3 Top(Vector3 p) => new(p.x, top, p.z);
+            bool Open(Vector3 p) => Brook.Level(Top(p)) is var level && Mathf.Abs(level - top) < 0.15f && level - Height(p) > 0.4f && !Physics.CheckSphere(Top(p) + Vector3.up * 0.1f, 0.45f);
+            var pool = Brook.Down[0];
+            foreach (var n in Brook.Down) if ((n.at - Flat(lie)).sqrMagnitude < (pool.at - Flat(lie)).sqrMagnitude) pool = n;
+            bool Stands(Vector3 stand, Vector3 lands) { var ring = pool; ring.at = Flat(lands); return Worth(Flat(stand), ring, 1) > 0; }
+            bool fly = angler.Way == Tackle.Fly;
+            if (Lead.From((Lead.Rig)way, sun.stand, Top(lie), Noon.Face, fly ? Near_ : 5, fly ? Far_ : 14, fly ? First : Flat(sun.lands - sun.stand).magnitude, p => Brook.Drift(Top(p)), Open, Stands) is { } at) leads[way] = (On(Flat(at.stand)), new Vector3(at.lands.x, Brook.Level(Top(at.lands)), at.lands.z));
+            return leads[way];
         }
     }
 

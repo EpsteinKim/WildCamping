@@ -47,7 +47,7 @@ public class Holding : Creature
     const float Cell = 8, Reach = 26, Forget = 45, Block = 3;
     const float Midday = 0.24f;      // the chance of a cell by day; at other hours it follows the appetite
     const float Unwilling = 0.3f;    // how much of their readiness is left while they rest
-    const float Notices = 4.5f, Stops = 0.35f;
+    const float Notices = Wary.Notices, Stops = 0.35f;
 
     public readonly List<Group> groups = new();
     readonly Dictionary<string, Stack<Fish>> spare = new();

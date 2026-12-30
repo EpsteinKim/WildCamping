@@ -1559,6 +1559,14 @@ public partial class Angler : MonoBehaviour
         {
             var p = Sim.Line[i];
             p += toMouth * Mathf.Clamp01(1 - Vector3.Distance(p, from) / 1.5f);
+            // Laid in its rest the line is wound tight, the tip bowed a little: one shallow curve from the tip to the float, not the sim's slack
+            // chain with corners (walk/484 h8-laid). Only how it is drawn; the bites and their signs are the sim's.
+            if (layBlend > 0 && Sim.Fish is FishState.None or FishState.Approaching or FishState.Nibbling && n > 1)
+            {
+                float u = i / (float)(n - 1), span = Vector3.Distance(Sim.Line[0], Sim.Line[n - 1]);
+                var taut = Vector3.Lerp(Sim.Line[0], Sim.Line[n - 1], u) + Vector3.down * (0.015f * span * 4 * u * (1 - u));
+                p = Vector3.Lerp(p, taut, Mathf.SmoothStep(0, 1, layBlend));
+            }
             // Swung in on it, the line holds the fish's weight and runs straight from the tip to the mouth: the sim's, to where the fish was in
             // the water, hung in a slack curl beside a tip bent hard (lifttip-eye from 0.6 s).
             if (hanging > 0 && Sim.Fish == FishState.Landed && n > 0) p = Vector3.Lerp(p, Vector3.Lerp(Sim.Line[0], lipAt, i / (float)n), Mathf.SmoothStep(0, 1, hanging) * Mathf.Clamp01(landedPull / 2));
@@ -2123,7 +2131,7 @@ public partial class Angler : MonoBehaviour
             for (int j = 0; j < Between; j++) { float t = j / (float)Between; ringPath[n++] = Vector3.Lerp(a, b, t) + Vector3.down * (sag * 4 * t * (1 - t)); }
         }
         ringPath[n++] = threadPath[rings - 1];
-        LayInner(n, pixel, fly ? 3 : 1.25f, fly ? 0.0015f : 0.00025f); // the fly line at two pixels along the blank: at one and a half it fell into dashes
+        LayInner(n, pixel, fly ? 3 : 2, fly ? 0.0015f : 0.00025f); // two pixels for the mono along the blank too: at 1.25 it was a broken white dashed line on the laid rod (walk/484) // the fly line at two pixels along the blank: at one and a half it fell into dashes
     }
 
     /// The line inside the rod drawn through its `n` points, `px` pixels wide at the least (as the line outside, Widen), never under `least` metres.

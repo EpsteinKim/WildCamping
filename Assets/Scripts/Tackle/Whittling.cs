@@ -139,7 +139,7 @@ public class Whittling : Chore
         roll = Mathf.Lerp(roll, want, 1 - Mathf.Exp(-7 * dt));
         turned.localRotation = Quaternion.Euler(0, 0, roll);
         float up = Ease(0.15f, 0.8f, dressed);
-        grip.Hold(dt, Vector3.Lerp(new Vector3(0.01f, -0.055f, 0.4f), new Vector3(0.015f, -0.045f, step == Step.Seen ? 0.3f : 0.36f), up), Quaternion.Slerp(Away, Upright, up));
+        grip.Hold(dt, Vector3.Lerp(new Vector3(0.01f, -0.065f, 0.46f), new Vector3(0.015f, -0.045f, step == Step.Seen ? 0.3f : 0.36f), up), Quaternion.Slerp(Away, Upright, up));
 
         onLure.Regrip = default;
         onStick.Regrip = (onLure, Ease(0.15f, 0.6f, dressed));

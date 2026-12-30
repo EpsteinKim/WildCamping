@@ -19,8 +19,8 @@ grain = .6 * n_(N, N, 1.1, 38) + .4 * n_(N, N, .7, 12)   # along the picture's w
 rings_ = np.sin(np.linspace(0, 44, N)[:, None] + 1.6 * n_(N, N, 40, 90)); col = col * (1 + .10 * grain + .07 * rings_)[..., None]; rise += .012 * grain
 W = int(N * BODY); body = slice(N // 2, N), slice(0, W); H = N // 2
 t = np.broadcast_to((np.arange(W) + .5) / W, (H, W)); a = np.broadcast_to(((np.arange(H) + .5) / H)[:, None], (H, W)); up = -np.cos(TAU * a)   # -1 the belly's seam, 1 the back
-rough = n_(H, W, 2, 5); patch = n_(H, W, 14, 22); g = grain[body]
-pale = np.clip(.86 + .10 * patch - .34 * np.clip(g - .7, 0, 2) - .10 * np.clip(rough, 0, 3), 0, 1); dark = np.clip(.99 + .015 * patch - .34 * np.clip(g - 1.1, 0, 2) - .03 * np.clip(rough, 0, 3), 0, 1)
+rough = n_(H, W, 2, 5); patch = n_(H, W, 14, 22); g = .35 * grain[body] + .8 * n_(H, W, .55, 16); brushed = n_(H, W, 1.0, 45)   # thin paint: gone from the raised threads of the wood, thicker and thinner by the stroke, never in clouds
+pale = np.clip(.88 + .03 * patch + .05 * brushed - .55 * np.clip(g - .85, 0, 2) - .10 * np.clip(rough, 0, 3), 0, 1); dark = np.clip(.98 + .015 * brushed - .50 * np.clip(g - 1.15, 0, 2) - .03 * np.clip(rough, 0, 3), 0, 1)
 dark *= 1 - .30 * ease(-.55, -.95, up + .08 * rough)   # rubbed on from the back: the belly keeps some of the wood
 eye = .5 - np.arccos(np.clip(.28, -1, 1)) / TAU; far = np.minimum(np.hypot((t - .105) * 70, (a - (.5 - .20)) * 30), np.hypot((t - .105) * 70, (a - (.5 + .20)) * 30))   # mm, about
 dot, ring_ = ease(1.35, 1.1, far), ease(2.3, 2.05, far)
@@ -45,9 +45,9 @@ q = part(0, .25, .5, .5); h, w = 128, 256; hold = ease(.0, .35, np.linspace(0, 1
 fill(q, (.50, .33, .175), 0, .46 + .10 * hold + .02 * n_(h, w, 3, 9), .10 * grain[q] - .22 * hold * np.clip(.7 + .3 * n_(h, w, 9, 16), 0, 1) - .05 * np.clip(n_(h, w, 1, 7), 1, 3), .008 * grain[q])   # curly birch, dark where the hand has it
 q = part(.5, .25, 1, .5); lent = np.clip(n_(h, w, 1.6, 1.2) - 1.7, 0, 1); fill(q, (.150, .105, .070), 0, .22, .20 * n_(h, w, 3, 14) + .12 * n_(h, w, 1, 2) + 1.3 * lent, .05 * n_(h, w, 3, 9) + .10 * lent)   # alder bark with its pores
 q = part(0, .125, .5, .25); h = 64; y = np.linspace(0, 1, h)[:, None]; bevel = ease(.42, .38, y); hone = n_(h, w, 9, .5)
-fill(q, (.50, .49, .47), 1, np.clip(.62 + .12 * bevel + .05 * hone - .07 * np.clip(n_(h, w, 8, 10), 0, 3), 0, .85), .05 * hone - .28 * (1 - bevel) * np.clip(.6 + .4 * n_(h, w, 9, 14), 0, 1.4), .004 * hone)   # carbon steel, grey above, bright at the edge
+fill(q, (.50, .49, .47), 1, np.clip(.60 + .12 * bevel + .012 * hone - .03 * np.clip(n_(h, w, 8, 10), 0, 3), 0, .85), .015 * hone - .20 * (1 - bevel) * np.clip(.8 + .2 * n_(h, w, 9, 14), 0, 1.4), 0)   # carbon steel, grey above, bright at the edge
 q = part(.5, .125, .625, .25); w = 64; yy, xx = np.mgrid[0:h, 0:w]; d = np.hypot(xx - 30, yy - 33); fill(q, WOOD * 1.12, 0, .22, .10 * np.sin(d * 1.5) + .05 * n_(h, w, 1, 1), .02 * n_(h, w, 1.5, 1.5))   # end grain
-q = part(.625, .125, .75, .25); fill(q, (.60, .60, .585), 1, np.clip(.60 + .09 * n_(h, w, 6, 6), .3, .8), .06 * n_(h, w, 7, 7) - .25 * np.clip(n_(h, w, 3, 3) - 1.3, 0, 1), .012 * n_(h, w, 7, 7))   # tin of an old can
+q = part(.625, .125, .75, .25); fill(q, (.60, .60, .585), 1, np.clip(.48 + .09 * n_(h, w, 6, 6), .25, .7), .06 * n_(h, w, 7, 7) - .25 * np.clip(n_(h, w, 3, 3) - 1.3, 0, 1), .012 * n_(h, w, 7, 7))   # tin of an old can
 q = part(.75, .125, .875, .25); fill(q, (.235, .165, .095), 1, .58, .08 * n_(h, w, 5, 5))   # bronzed hooks
 q = part(.875, .125, 1, .25); fill(q, (.20, .195, .185), 0, .42, .12 * n_(h, w, 4, 4) + .1 * n_(h, w, 1, 1))   # a pebble
 q = part(0, 0, 1, .125); w = N; x = np.linspace(0, 1, w)[None]; y = np.abs(np.linspace(-1, 1, h))[:, None]; bars = ease(-.25, .25, np.sin(x * 46 - y * 2.2) + .25 * n_(h, w, 2, 2))
@@ -76,13 +76,13 @@ class Form:
             for k in range(c): j = (k + 1) % c; s.f.append([b + i * c + k, b + i * c + j, b + (i + 1) * c + j, b + (i + 1) * c + k]); s.uv.append([lay(i, k), lay(i, k + 1), lay(i + 1, k + 1), lay(i + 1, k)])
         if ends:
             for i in (0, len(rings) - 1): s.f.append([b + i * c + k for k in range(c)]); s.uv.append([ends(p) for p in rings[i]])
-    def wire(s, points, r, box=(.76, .135, .11, .11), sides=5):
+    def wire(s, points, r, box=(.76, .135, .11, .11), sides=7):
         P = [np.array(p, float) for p in points]; side = None; out = []; n = len(P)
         for i, p in enumerate(P):
             d = P[min(i + 1, n - 1)] - P[max(i - 1, 0)]; d /= np.linalg.norm(d); side = np.cross(d, (0, 1, 0) if abs(d[1]) < .9 else (1, 0, 0)) if side is None else side - d * side.dot(d); side /= np.linalg.norm(side); u = np.cross(side, d); R = r(i / (n - 1)) if callable(r) else r
             out.append([p + (side * math.cos(q) + u * math.sin(q)) * R for q in np.arange(sides) * TAU / sides])
         s.loft(out, lambda i, k: (box[0] + box[2] * i / n, box[1] + box[3] * k / sides), lambda p: (box[0] + box[2] * .5 + p[0], box[1] + box[3] * .5 + p[1]))
-    def ring(s, at, r, wire, turn=0, turns=1.0, steps=12):
+    def ring(s, at, r, wire, turn=0, turns=1.0, steps=16):
         """In the plane of y and z; turned about z."""
         c, q = math.cos(turn), math.sin(turn); k = int(steps * turns); s.wire([(at[0] - math.sin(w) * r * q + .0005 * w / TAU * (turns > 1), at[1] + math.sin(w) * r * c, at[2] + math.cos(w) * r) for w in np.linspace(0, TAU * turns, k + 1)], wire)
     def treble(s, at, size, lean):
@@ -90,7 +90,7 @@ class Form:
         c, q = math.cos(math.radians(lean)), math.sin(math.radians(lean)); tip = lambda x, y, z: (at[0] + x, at[1] + y * c + z * q, at[2] + z * c - y * q); w = size * .040; g = size * .40
         s.wire([tip(0, 0, 0), tip(0, 0, -size * .55), tip(0, 0, -size * .72)], w * 1.35)
         for k in range(3):
-            b = math.radians(90 + 120 * k); o = lambda y, z: tip(math.cos(b) * y, math.sin(b) * y, z); m = [(0, -.5 * size)] + [(g / 2 * (1 - math.cos(e)), -size * .80 - g / 2 * 1.1 * math.sin(e)) for e in np.linspace(.15, math.pi, 8)] + [(g * .98, -size * .66), (g * .93, -size * .52)]
+            b = math.radians(90 + 120 * k); o = lambda y, z: tip(math.cos(b) * y, math.sin(b) * y, z); m = [(0, -.5 * size)] + [(g / 2 * (1 - math.cos(e)), -size * .80 - g / 2 * 1.1 * math.sin(e)) for e in np.linspace(.15, math.pi, 11)] + [(g * .98, -size * .66), (g * .93, -size * .52)]
             s.wire([o(*p) for p in m], lambda f: w * (1 if f < .86 else max(.08, (1 - f) / .14))); s.wire([o(g * .95, -size * .60), o(g * .80, -size * .66)], lambda f: w * (.6 - .5 * f), sides=4)
     def done(s, name, sharp=60): 
         o = mesh(name, s.v, s.f, [c for f in s.uv for c in f], ['carved'], sharp=sharp); b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-7); bmesh.ops.triangulate(b, faces=b.faces); bmesh.ops.dissolve_degenerate(b, dist=3e-5, edges=b.edges); bmesh.ops.triangulate(b, faces=b.faces); bmesh.ops.recalc_face_normals(b, faces=b.faces); whole(b); b.to_mesh(o.data); b.free(); return o

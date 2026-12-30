@@ -60,3 +60,8 @@ Weakest first: (1) nothing looks ahead; (2) what was seen is lost with the hint;
 8. Model: `Tools/make_carved.py`: slim and stout body, knife, blank with bark; one material, 512 px; paint and tooth marks are laid into the picture when they change.
 9. Seen in three Unity runs: whittling by the fire, in the hand and under the tip, swimming in clear water.
 10. Left out: names given by the player, berries as a third colour, finding a lost lure again.
+
+## 깎은 루어, 끝난 자리 (12-30)
+- 모형 Tools/make_carved.py (carved.fbx, carved_d/n/m/p.png), 게임 쪽 CarvedLure.cs(칠과 이빨 자국을 한 장으로), Whittling.cs(손과 칼), TackleBuilder.Carved(재질, 필드). 새 씬 빌드가 있어야 게임에 나온다: 없으면 깎기는 아예 권해지지 않는다(Pouch.CanWhittle).
+- 보는 법: Tools/unity.sh WalkCheck.Whittled "WALKED". 본 것은 Logs/walk/479, 그 뒤 고친 것(칼 방향, 손 거리 0.46 m, 깃털 꼬리의 털 부채 없앰, 칠과 칼날 그림)은 유니티에서 아직 못 보았다.
+- 심판(사진과 그림만 본 다른 에이전트): 모형 5, 손에 든 것 6, 깎는 장면 3. 남은 것: 깎이는 밥(대팻밥 같은 말린 조각)이 없음, 주먹이 큰 덩어리로 보임(손 담당과), 깃털을 감은 실이 없음.

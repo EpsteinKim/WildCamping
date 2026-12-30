@@ -9,7 +9,7 @@ using UnityEngine.UIElements;
 public static class WorkbenchPage
 {
     const float Side = 100, Broad = 860;
-    static readonly Color Ink = new(0.1f, 0.1f, 0.14f);
+    static readonly Color Ink = new(0.04f, 0.04f, 0.08f);
 
     public static void Draw(LastPage paper, VisualElement root, Recipes.Board board, Func<Food, int> have)
     {
@@ -25,7 +25,7 @@ public static class WorkbenchPage
             if (!here) tab.style.opacity = 0.75f;
             paper.Write(tab, 0, 0, wide + 60, name, 42);
             if (here) LastPage.Box(left, x, 222, wide, 5).style.backgroundColor = Ink;
-            x += wide + 42;
+            x += wide + 34;
         }
         for (int i = 0; i < board.rows.Count; i++)
         {
@@ -37,6 +37,8 @@ public static class WorkbenchPage
             Steps(row, 610, 22, r);
             if (r.can) paper.Write(row, 790, 8, 200, "지금", 44);
         }
+        if (board.note != null) paper.Write(left, Side + 110, 1210, Broad - 110, board.note, 42); // clear of the thumb
+        paper.Write(left, Side + 110, 1300, Broad - 110, Controls.Words("휠  고르기,     왼쪽 버튼  다음 갈래,     Tab  덮기"), 36);
         if (board.Picked is not { } it) return;
         LastPage.Box(right, 292, 60, 440, 400).generateVisualContent += c => Sketch(c.painter2D, it.key, 440, 400, it.learnt ? 1 : 0.7f);
         paper.Write(right, Side, 490, 560, it.name, 66);
@@ -52,11 +54,12 @@ public static class WorkbenchPage
             int own = Mathf.Min(have(need.Key), need.Count());
             Say($"{Pouch.Name(need.Key)} {own}/{need.Count()}" + (own < need.Count() ? "   " + Lies(need.Key) : ""));
         }
+        if (it.way == Recipes.Way.Stuff && it.needs.Length == 0 && it.can) Say("모닥불 속의 식은 재에서 골라낸다.");
         if (!it.can && it.hint != "" && it.lacks == null) Say(it.hint + ".");
         if (Workbench.Does(it) is { } does) paper.Write(right, Side, Mathf.Min(down + 24, 1150), Broad, Controls.Words($"E  {(it.can ? "지금 " : "")}{does}"), 56);
     }
 
-    static string Lies(Food f) => f switch { Food.Scrap => "챙긴 물고기에서", Food.Feather => "물가에서", Food.Hair => "숲의 낮은 가지에서", _ => "숲 바닥에서" };
+    static string Lies(Food f) => f switch { Food.Scrap => "챙긴 물고기에서", Food.Feather => "물가에서", Food.Hair => "숲의 낮은 가지에서", >= Food.Cord => "여기서 만든다", _ => "숲 바닥에서" };
 
     static void Steps(VisualElement on, float x, float y, Recipes.Recipe r)
     {
@@ -90,6 +93,10 @@ public static class WorkbenchPage
         ["Hull"] = "s 4 44 24 60 50 65 76 60 96 40;s 4 44 14 72 34 84 62 84 84 70 96 40;s 9 58 30 72 60 74 90 56;s 4 44 26 38 52 38 76 36 96 40;l 30 41 32 61;l 60 40 62 64;l 66 96 78 76;l 71 98 83 78;l 60 92 76 100;s 26 12 34 20 32 28 24 30 18 24 20 16 26 12;s 24 30 24 36 27 40",
         ["Cradle"] = "s 2 70 30 76 66 76 98 68;s 2 80 30 86 66 86 98 78;l 48 84 46 40;l 53 84 51 40;s 46 40 38 32 34 18;s 51 40 60 32 64 18;s 48 36 44 28 41 17;s 50 36 54 28 57 17;l 4 40 98 18;l 4 44 98 20;h 3 44 74 55 72 44 80 55 78;h 2 45 52 53 50 45 56 53 54",
         ["Bowlamp"] = "s 2 72 30 80 62 78 96 58;s 8 86 34 94 62 92 82 82 96 58;l 74 72 66 6;l 78 70 70 6;l 68 10 40 14;l 40 14 40 24;s 32 34 34 24 46 24 48 34;l 30 34 50 34 52 38 28 38 30 34;s 30 38 26 48 30 58;s 50 38 54 48 50 58;l 28 58 52 58 54 66 26 66 28 58;s 40 56 36 50 40 43 44 50 40 56;s 20 44 12 42;s 20 52 12 54;h 3 70 62 78 60 71 68 79 66",
+        ["Bell"] = "s 8 14 30 18 52 16 70 20;s 8 20 30 24 52 22 70 25;s 60 22 62 30 60 36;s 60 36 50 40 46 54 42 66 36 74;s 60 36 70 40 74 54 78 66 86 74;o 61 75 25 6;o 61 84 4 4;l 61 72 61 81;s 47 58 60 62 75 58;h 4 16 11 28 13 16 25 28 27;s 96 50 100 60 96 70;s 24 50 20 60 24 70",
+        ["Cord"] = "s 12 60 30 34 58 30 82 44 80 66 56 78 30 74 18 58;s 20 62 36 42 58 38 74 48 72 62 54 70 36 66 28 56;s 28 62 42 50 58 46 66 54 54 62 40 60;s 80 62 90 74 86 86 98 92;l 36 28 44 80;l 42 26 50 80;h 12 24 44 70 34 27 52 74 42",
+        ["Oil"] = "l 40 14 60 14;l 40 14 42 28;l 60 14 58 28;s 42 28 26 42 24 64 28 90 50 94 72 90 76 64 74 42 58 28;s 26 60 38 56 50 60 62 56 75 60;l 43 8 57 8;l 43 8 42 14;l 57 8 58 14;h 5 34 68 62 68 32 84 60 84;s 90 40 84 52 90 58 96 52 90 40",
+        ["Coal"] = "s 8 70 14 50 34 44 52 52 54 70 38 80 16 80 8 70;s 44 48 54 28 74 24 90 36 90 56 72 66 54 60;h 7 16 56 44 54 14 72 40 74;h 7 58 34 84 36 60 54 82 56;s 60 78 74 74 88 80 84 90 66 90 60 78;h 4 66 78 82 79 66 86 80 88",
         ["Fly"] = "l 24 52 74 52;s 74 52 92 54 90 74 74 74 66 70;l 66 70 70 64;h 12 30 49 60 49 30 55 60 55;s 36 49 40 22 60 12 58 34 46 49;s 42 49 54 26 72 22 66 38 52 49;h 7 28 46 38 40 22 66 36 70;s 62 52 78 40 90 40;s 62 50 78 34 88 32;o 21 52 3 3",
         ["Lure"] = "s 14 48 30 34 54 34 80 46;s 14 48 30 60 54 60 80 46;o 26 46 3 3;s 36 36 32 47 36 58;l 14 50 6 66 12 68 20 54;s 80 46 88 38 98 34;s 80 46 90 48 99 46;s 80 46 88 54 96 58;s 48 60 48 72 40 78 34 70;s 48 72 56 78 60 70;h 5 46 40 66 42 46 54 66 52",
         ["Roast"] = "l 2 40 98 24;s 24 36 36 18 60 16 78 27 60 42 38 44 24 36;l 24 36 12 28 13 46 24 36;o 70 27 2 2;h 4 38 27 60 24 40 36 62 32;s 34 94 26 76 40 62 42 72 50 52 60 70 66 64 72 80 64 94;s 44 94 42 82 50 74 56 84 54 94;l 18 96 82 90;l 18 88 82 97",

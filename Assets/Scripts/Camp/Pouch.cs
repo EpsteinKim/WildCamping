@@ -55,9 +55,9 @@ public class Pouch : Chore
     public override string Down => open ? "Tab으로" : null;
     public bool Full => things.Count >= Gear.Room;
     public int Free => Gear.Room - things.Count;
-    public bool Has(Food food) => things.Contains(food);
-    public int Count(Food food) => things.FindAll(f => f == food).Count;
-    public static string Name(Food food) => Names[(int)food];
+    public bool Has(Food food) => Count(food) > 0;
+    public int Count(Food food) => Stuff.Is(food) ? Stuff.Have(food) : things.FindAll(f => f == food).Count;
+    public static string Name(Food food) => food switch { Food.Cord => "노끈", Food.Oil => "생선 기름", Food.Coal => "숯", _ => Names[(int)food] };
 
     public override void Begin(Camper owner)
     {
@@ -123,6 +123,7 @@ public class Pouch : Chore
     void Start()
     {
         Save.Part("gear", Gear.Kept, Gear.Restore);
+        Save.Part("stuff", () => Stuff.Kept(making ? making.Holds : new Food[0]), Stuff.Restore);
         Chum.Register();
         Save.Part("pouch", () => things.Concat(tying ? tying.Holds : new Food[0]).Concat(making ? making.Holds : new Food[0]).Concat(whittling ? whittling.Holds : new Food[0]).Concat(baiting ? baiting.Holds : new Food[0]).Select(f => (int)f).ToList(), list =>
         {
@@ -131,12 +132,13 @@ public class Pouch : Chore
         });
     }
 
-    public void Put(Food food) { if (!Full) things.Add(food); }
+    public void Put(Food food) { if (Stuff.Is(food)) Stuff.Put(food); else if (!Full) things.Add(food); }
     public bool Take(Food food) => things.Remove(food);
 
     /// Takes one of these out. False when there is none.
     public bool Spend(Food food)
     {
+        if (Stuff.Is(food)) return Stuff.Spend(food);
         int i = things.LastIndexOf(food);
         if (i < 0) return false;
         things.RemoveAt(i);
@@ -449,8 +451,7 @@ public class Pouch : Chore
 
     void Make(Gear.Step step)
     {
-        foreach (var f in step.needs) things.Remove(f);
-        Lay();
+        foreach (var f in step.needs) Spend(f);
         Fold();
         making.Begin(step);
     }
@@ -459,7 +460,7 @@ public class Pouch : Chore
     public void Craft(Recipes.Recipe r)
     {
         foreach (var f in r.needs) Spend(f);
-        if (r.way == Recipes.Way.Gear) making.Begin(r.step);
+        if (r.way is Recipes.Way.Gear or Recipes.Way.Stuff) making.Begin(r.step);
         else if (r.way == Recipes.Way.Fly) tying.Begin();
         else whittling.Begin(r.needs[^1]);
     }

@@ -145,9 +145,9 @@ public static class Diary
         var things = seen.Where(s => s.what.StartsWith("made ")).Select(s => s.what[5..]).ToList();
         var made = things.Select(t => t switch
         {
-            "Line" => "낚싯줄", "Reel" => "릴", "Lantern" => "등불", "Float" => "찌", "Oar" => "노", "Cloth" => "주머니", "Rest" => "낚싯대 받침", "Seat" => "털 방석", "Crook" => "등불 걸이", "Grip" => "낚싯대 손잡이", "Trap" => "통발", "Loops" => "주머니 고리", "Rack" => "생선 장대", _ => null,
+            "Line" => "낚싯줄", "Reel" => "릴", "Lantern" => "등불", "Float" => "찌", "Oar" => "노", "Cloth" => "주머니", "Rest" => "낚싯대 받침", "Seat" => "털 방석", "Crook" => "등불 걸이", "Grip" => "낚싯대 손잡이", "Trap" => "통발", "Loops" => "주머니 고리", "Rack" => "생선 장대", "Hull" => "배 바닥", "Cradle" => "뱃전 걸이", "Bowlamp" => "뱃머리 등불 장대", "Bell" => "방울 걸이", _ => null,
         }).Where(n => n != null).ToList();
-        return made.Count == 0 ? null : $"불가에서 {string.Join(", ", made)}{(Closed(made[^1]) ? "을" : "를")} {(things.TrueForAll(t => t is "Rest" or "Seat" or "Crook") ? "만들었다" : "손보았다")}.";
+        return made.Count == 0 ? null : $"불가에서 {string.Join(", ", made)}{(Closed(made[^1]) ? "을" : "를")} {(things.TrueForAll(t => t is "Rest" or "Seat" or "Crook" or "Cradle" or "Bowlamp" or "Bell") ? "만들었다" : "손보았다")}.";
     }
 
     /// What was eaten and drunk while the rod lay waiting.

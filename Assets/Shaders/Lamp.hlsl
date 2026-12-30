@@ -1,5 +1,6 @@
 #ifndef WILDCAMPING_LAMP
 #define WILDCAMPING_LAMP
+#include "Assets/Shaders/Hearth.hlsl"
 float4 _Lantern, _LanternFlame; // set by Lantern.cs: where its beam is, and its candela, 0 while it is out; its flame, w 1, less while it burns low
 
 // Pale wood that stands within reach of the lantern: its beam goes out level at full strength from 0.6 m over the flame, to reach the ground far off, and what stands in it half a metre away gets twenty to a hundred times
@@ -23,7 +24,7 @@ float ByTheFire(float3 at, float4 hearth, float pale)
     if (hearth.w <= 0) return 1;
     float3 to = at - hearth.xyz;
     float far2 = max(dot(to, to), 0.05), rise = to.y / sqrt(far2);
-    float lux = hearth.w / far2 * min(1, pow((rise < 0 ? 0.19 : 0.45) / max(abs(rise), 0.01), 1.6)); // Lantern.Share
+    float lux = hearth.w / far2 * HearthShare(rise);
     return 1 / (1 + max(0, pale * lux * INV_PI * GetCurrentExposureMultiplier() - 0.15) / 0.3);
 }
 

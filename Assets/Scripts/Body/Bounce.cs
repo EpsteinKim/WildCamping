@@ -143,7 +143,7 @@ public class Bounce : MonoBehaviour
         float ByFire(Vector3 at)
         {
             if (!fire || !fire.glow.enabled) return 0;
-            float lux = fire.glow.intensity / Mathf.Max(0.1f, (at - fire.glow.transform.position).sqrMagnitude), green = lux * Mathf.CorrelatedColorTemperatureToRGB(fire.glow.colorTemperature).g;
+            float lux = fire.Lux(at), green = lux * Mathf.CorrelatedColorTemperatureToRGB(fire.glow.colorTemperature).g;
             return green / Mathf.Max(day + green, 1e-6f) * Mathf.InverseLerp(1, 8, lux) * evening;
         }
         reds = hearth ? glow.g / Mathf.Max(day + glow.g, 1e-6f) : 0;
@@ -242,9 +242,9 @@ public class Bounce : MonoBehaviour
         if (fire && fire.glow.enabled)
         {
             var at = fire.glow.transform.position;
-            float near = Mathf.Infinity; // not 100: past ten metres the fire no longer grew dimmer, and out on the lake the hand was orange
-            foreach (var r in held) if (Seen(r)) near = Mathf.Min(near, (r.bounds.ClosestPoint(at) - at).sqrMagnitude);
-            (lux, back, kelvin, hearth) = (fire.glow.intensity / Mathf.Max(0.1f, near), Beside(at), fire.glow.colorTemperature, fire.glow.shadows != LightShadows.None);
+            var (near, arm) = (Mathf.Infinity, at); // not 100: past ten metres the fire no longer grew dimmer, and out on the lake the hand was orange
+            foreach (var r in held) if (Seen(r) && r.bounds.ClosestPoint(at) is var p && (p - at).sqrMagnitude < near) (near, arm) = ((p - at).sqrMagnitude, p);
+            (lux, back, kelvin, hearth) = (near < Mathf.Infinity ? fire.Lux(arm) : 0, Beside(at), fire.glow.colorTemperature, fire.glow.shadows != LightShadows.None);
         }
         if (!lantern) return lux;
         float lamp = 0;

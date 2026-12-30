@@ -1941,7 +1941,7 @@ public partial class Angler : MonoBehaviour
     float Lamped(Vector3 at)
     {
         float lux = Lamplight.Lit is { } lamp ? lamp.Lux(at) : 0;
-        if (TryGetComponent<Camper>(out var camper) && camper.fire && camper.fire.glow.enabled) lux += camper.fire.glow.intensity / Mathf.Max(0.1f, (camper.fire.glow.transform.position - at).sqrMagnitude);
+        if (TryGetComponent<Camper>(out var camper) && camper.fire) lux += camper.fire.Lux(at);
         return Mathf.Clamp01(lux / 2) * Mathf.InverseLerp(2.2f, 4.5f, Day.Raise);
     }
     /// 0 to 1: a beaten fish near the angler lies on its side at the top, net or no net, as on any film of one. Only drawn there, as Topped.

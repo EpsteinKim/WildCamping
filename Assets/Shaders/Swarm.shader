@@ -24,6 +24,7 @@ Shader "WildCamping/Swarm"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/EntityLighting.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/AmbientProbe.hlsl"
+            #include "Assets/Shaders/Hearth.hlsl"
 
             #define EACH 400 // as Midges.Each
             float4 _Swarm[3];     // xyz: the foot of a column, w: how much of it is there
@@ -100,13 +101,13 @@ Shader "WildCamping/Swarm"
                 light += EvaluateAmbientProbe(float3(view.x, 0.1, view.z)) * unraised * pow(1 - sunlit, 3) * step(0.6, Dice(n, 12)) * lerp(lerp(4.5, 2.5, _SwarmAir.y), 7, saturate((length(GetCameraRelativePositionWS(p)) - 4) / 12)) * pow(saturate(sin(t * (2.5 + 4 * Dice(n, 13)) + n)), 6);
                 bool close_ = ByLamp(c);
                 float3 flames = (Lamp(p, _SwarmLamp.xyz, _SwarmCandela.x, _SwarmCandela.y, close_ ? 0.8 : 0.05) * (close_ ? Dice(n, 14) > 0.88 ? 0.12 : 0.012 : 1) + // round it most are hardly seen, a few flash up
-                     Lamp(p, _Hearth.xyz, _Hearth.w, 0)) * glint * pale;
+                     Lamp(p, _Hearth.xyz, _Hearth.w * HearthLeft(normalize(p - _Hearth.xyz).y), 0)) * glint * pale;
                 light += flames;
                 // By the moon they shimmer a little paler than the mist and the hills behind them, a wing flashing here and there: without it they were black dots. It gives way where a flame reaches them: beside the lantern it took their gold away.
                 float3 moonlit = _MoonLight.rgb * 0.35;
                 light += moonlit * (0.8 + 1.7 * pow(saturate(sin(t * (2.5 + 4 * Dice(n, 13)) + n * 2.4)), 6)) * moonlit.g / (moonlit.g + 4 * flames.g + 1e-6);
                 // Caddis are found by their pale brown wings, near and far alike; the throws of light that show a midge made fireflies of them.
-                if (_SwarmAir.z > 0.5) light = float3(1, 0.88, 0.7) * ((EvaluateAmbientProbe(float3(0, 1, 0)) * 3 * (0.8 + 0.2 * sin(t * 23 + n))) + (Lamp(p, _SwarmLamp.xyz, _SwarmCandela.x, _SwarmCandela.y) + Lamp(p, _Hearth.xyz, _Hearth.w, 0)) * 0.6);
+                if (_SwarmAir.z > 0.5) light = float3(1, 0.88, 0.7) * ((EvaluateAmbientProbe(float3(0, 1, 0)) * 3 * (0.8 + 0.2 * sin(t * 23 + n))) + (Lamp(p, _SwarmLamp.xyz, _SwarmCandela.x, _SwarmCandela.y) + Lamp(p, _Hearth.xyz, _Hearth.w * HearthLeft(normalize(p - _Hearth.xyz).y), 0)) * 0.6);
                 return light;
             }
 

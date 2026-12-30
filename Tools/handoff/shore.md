@@ -370,3 +370,8 @@ Look: Eyes 738.5 (closed evening, still dry; rain in the evening is 930.5, day 3
 - `_CloudDusk` (Day.cs, sun from 4 degrees up to 16 down, not under closed cloud), used in VolumetricCloudsTrace.compute (written by make_water_shader.py): the sun's share is held to 0.9 of the sky's brightness and pale pink, the body goes seven tenths to grey. Only in what is seen: in the sky that lights the ground it turned the evening's grass blue.
 - The round shape is HDRP's own cloud noise (few clouds, `shapeFactor` 0.95, seen from far off), not mended.
 - At 19:15 the same cloud was ink blue, from before; `_CloudDusk` now runs on until night. That last step was compiled only, NOT seen: look at 19:15 and 19:40, and at a clear dawn.
+
+## 2026-12-30, rain towards evening: the eye closed before the pale lake
+- `exposure.limitMax` in Day.cs falls with Wet * Cloud: 9.95 to 9.31 at 17:00, 10.17 to 9.22 at 18:30; noon, 19:15, 20:00 and clear 12:00 and 17:00 have the old numbers. Boat's boards (of 255) 17 to 24 and 11 to 19, no clipped pixel before or after, 18:30 still blue and dim.
+- `NightCheck.Storm` draws it: boat and shore, then a clear 17:00. The pitch black boat was CampLook's fixed 11 EV, see camp.md.
+- In the clear 17:00 picture rain still falls in streaks and clouds stand, though Rain and Cloud are 0: probably left over from the hours before in the check, not followed up.

@@ -25,6 +25,9 @@ public static class StreamBuilder
 
     static float R(float a, float b) => a + (b - a) * (float)rng.NextDouble();
     static float Y(Vector2 p) => ground.SampleHeight(new Vector3(p.x, 0, p.y)) + ground.transform.position.y;
+    /// Where the root of a tree lies: `sunk` below the ground at its middle, on a slope as deep as the side towards the valley needs. By its middle alone an alder on the hill hung a quarter of a metre in the air there. Its foot is 0.6 m wide and 0.15 deep (alder_a to c; the firs go deeper).
+    static Vector3 Rooted(Vector2 p, float size, float sunk) =>
+        new(p.x, Mathf.Min(Y(p) - sunk, Enumerable.Range(0, 8).Min(i => Y(p + (Vector2)(Quaternion.Euler(0, 0, 45 * i) * Vector2.right) * (0.6f * size))) + 0.15f * size - 0.05f), p.y);
     static float Ease(float from, float to, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, to, x));
     static float Noise(float x, float y) => Mathf.PerlinNoise(x + 213.7f, y + 91.3f);
 
@@ -245,7 +248,7 @@ public static class StreamBuilder
             grown.Add((p, crown, bush));
             var tree = (GameObject)PrefabUtility.InstantiatePrefab(kinds[kind], root);
             tree.name = "Alder";
-            tree.transform.SetPositionAndRotation(new Vector3(p.x, Y(p) - 0.05f, p.y), Quaternion.Euler(0, turn, 0));
+            tree.transform.SetPositionAndRotation(Rooted(p, size, 0.05f), Quaternion.Euler(0, turn, 0));
             tree.transform.localScale = Vector3.one * size;
             var stem = tree.GetComponent<CapsuleCollider>();
             if (size < 0.6f) Object.DestroyImmediate(stem); // one pushes through
@@ -335,7 +338,7 @@ public static class StreamBuilder
             if (fir) spruces++;
             var tree = (GameObject)PrefabUtility.InstantiatePrefab(model, root);
             tree.name = fir ? "Young fir" : "Bank alder"; // not "Alder": in the shade of those fish lie (Holding)
-            tree.transform.SetPositionAndRotation(new Vector3(p.x, Y(p) - 0.1f, p.y), Quaternion.Euler(0, Any(0, 360), 0));
+            tree.transform.SetPositionAndRotation(Rooted(p, size, 0.1f), Quaternion.Euler(0, Any(0, 360), 0));
             tree.transform.localScale = Vector3.one * size;
             foreach (var r in tree.GetComponentsInChildren<MeshRenderer>()) if (r.shadowCastingMode == ShadowCastingMode.ShadowsOnly) cast += r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3;
             var levels = tree.GetComponent<LODGroup>();
@@ -1464,7 +1467,7 @@ public static class StreamBuilder
                         var away = (stem - Beside(stem).at).normalized;
                         while ((stem - p).magnitude <= reach + 0.2f) stem += away * 0.1f;
                         if (feet.Any(f => (f - stem).magnitude < 0.8f) || trees.Any(t => t && t != tree && new Vector2(t.position.x - stem.x, t.position.z - stem.y).magnitude < 0.5f)) Object.DestroyImmediate(tree.gameObject);
-                        else tree.position = new Vector3(stem.x, Y(stem) - 0.1f, stem.y);
+                        else tree.position = Rooted(stem, tree.localScale.y, 0.1f);
                     }
             }
             put.Add((kind, Matrix4x4.TRS(lies, turn, new Vector3(drawn, drawn * flat, drawn)), level, p, 0.28f, 0));
@@ -2416,7 +2419,7 @@ public static class StreamBuilder
                 if (Shuts(p, Reaches(models[i < 9 ? i % 5 : i % 3 * 2], size).crown)) continue;
                 var tree = (GameObject)PrefabUtility.InstantiatePrefab(models[i < 9 ? i % 5 : i % 3 * 2], root);
                 tree.name = "Hill tree"; // not "Alder": in the shade of those fish lie (Holding)
-                tree.transform.SetPositionAndRotation(new Vector3(p.x, Y(p) - 0.1f, p.y), Quaternion.Euler(0, R(0, 360), 0));
+                tree.transform.SetPositionAndRotation(Rooted(p, size, 0.1f), Quaternion.Euler(0, R(0, 360), 0));
                 tree.transform.localScale = Vector3.one * size;
                 if (tree.TryGetComponent(out CapsuleCollider stem)) (stem.height, stem.center) = (4, Vector3.up * 2);
             }

@@ -58,21 +58,22 @@ def thrown(bag):
         for i, x in enumerate(gx): hit = below.ray_cast(Vector((x, y, 1)), Vector((0, 0, -1)))[0]; H[j, i] = max(hit.z if hit else .004, .034 if abs(x) < .35 and y > -1.03 else .004)
     k = np.exp(-(np.arange(-9, 10) / 2.6) ** 2 / 2); k /= k.sum(); wide = np.max([np.roll(H, (a, b), (0, 1)) for a in (-2, -1, 0, 1, 2) for b in (-2, -1, 0, 1, 2)], 0)   # stiff as it is it bridges every hollow
     for ax in (0, 1): wide = np.apply_along_axis(lambda q: np.convolve(np.pad(q, 9, mode='edge'), k, 'valid'), ax, wide)
+    flat = np.clip((-.02 - gy) / .16, 0, 1)[:, None]; wide = wide - flat * np.maximum(0, wide - .045) * .6   # and weighs the filling down; as high as the bag puffs up it looked like somebody lying there
     def ground(x, y): a, b = np.clip((x - gx[0]) / step, 0, len(gx) - 1.001), np.clip((y - gy[0]) / step, 0, len(gy) - 1.001); i, j = int(a), int(b); a, b = a - i, b - j; return (wide[j, i] * (1 - a) + wide[j, i + 1] * a) * (1 - b) + (wide[j + 1, i] * (1 - a) + wide[j + 1, i + 1] * a) * b
     P, F, U = np.zeros((ny + 1, nx + 1, 3)), [], []; pn = lambda *q: perlin.noise(Vector(q))
     for j in range(ny + 1):
         for i in range(nx + 1):
-            u, v = i / nx - .5, j / ny - .5; x, y = u * 1.10 * (1 - .10 * v) + .045 * pn(v * 3, 1.3, 2) + .02 * pn(v * 9, 4.3, 2), v * 1.16 + .09 * pn(u * 2.6, 7.1, 4) + .02 * pn(u * 8, 2.1, 4); a = .13; x, y = x * math.cos(a) - y * math.sin(a) - .03, x * math.sin(a) + y * math.cos(a) - .50
+            u, v = i / nx - .5, j / ny - .5; x, y = u * 1.10 * (1 - .10 * v) + .045 * pn(v * 3, 1.3, 2) + .02 * pn(v * 9, 4.3, 2), v * 1.16 + .09 * pn(u * 2.6, 7.1, 4) + .02 * pn(u * 8, 2.1, 4); round_ = max(0, abs(u) - .42) * max(0, abs(v) - .42) / .0064; x, y = x * (1 - .06 * round_), y * (1 - .06 * round_); a = .13; x, y = x * math.cos(a) - y * math.sin(a) - .03, x * math.sin(a) + y * math.cos(a) - .50
             fold = 0
-            for turn, much, seed, tight in ((.62, .064, 3, 3.0), (1.25, .046, 11, 3.8), (.15, .034, 23, 4.6), (.9, .030, 31, 5.2)):
+            for turn, much, seed, tight in ((.62, .058, 3, 2.8), (1.25, .044, 11, 3.4)):
                 t = turn + .5 * pn(x * 1.3, y * 1.3, seed); q, l = math.sin(turn) * x + math.cos(turn) * y + .08 * (t - turn), math.cos(turn) * x - math.sin(turn) * y; n = pn(q * tight, l * .8, seed + .5); some = min(1, max(0, .75 + 1.7 * pn(x * 1.7, y * 1.7, seed + 40))); fold = max(fold, much * some * math.exp(-(n / .085) ** 2)) + .25 * min(fold, much * some * math.exp(-(n / .085) ** 2))
-            fold += .012 * pn(x * 5, y * 5, 9) + .004 * pn(x * 13, y * 13, 9); hem = min(.5 - abs(u), .5 - abs(v)) * 1.1; fold *= .45 + .55 * float(ease(0, .10, hem))
+            fold += .012 * pn(x * 5, y * 5, 9) + .004 * pn(x * 13, y * 13, 9); hem = min(.5 - abs(u), .5 - abs(v)) * 1.1; fold *= .12 + .88 * float(ease(0, .13, hem))
             fold += .018 * float(ease(.355, .385, v + .012 * pn(u * 4, 3, 3))) * float(ease(.505, .47, v)) # turned over once at the top
-            P[j, i] = x, y, max(ground(x, y) + .009 + fold, .014)
+            P[j, i] = x, y, max(ground(x, y) + .009 + fold, .013)
             if i < nx and j < ny: F.append((j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i)); U += [((WOOL[0] + WOOL[2] * p / nx) / LAYOUT, (WOOL[1] + WOOL[3] * r / ny) / LAYOUT) for p, r in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
     w = mesh('wool', P.reshape(-1, 3), F, U, ['bag'], sharp=180); print('WOOL', P.min((0, 1)).round(3), P.max((0, 1)).round(3), flush=True)
-    # The rim is as thick as the cloth: a cord of its own wool round it.
-    loop = np.concatenate([P[::2, 0], P[-1, ::2], P[::-2, -1], P[0, ::-2]]); loop = np.array([p for i, p in enumerate(loop) if i == 0 or np.linalg.norm(p - loop[i - 1]) > .004]); rim = tube(loop, .0055, 6, 'bag', caps=False); [setattr(q, 'uv', ((WOOL[0] + .3 + .02 * (q.uv[0] % 1)) / LAYOUT, (WOOL[1] + .4 + .02 * (q.uv[1] % 1)) / LAYOUT)) for q in rim.data.uv_layers[0].data]
+    # The rim is hemmed, the cloth folded over in itself: 2 cm thick and round.
+    loop = np.concatenate([P[::2, 0], P[-1, ::2], P[::-2, -1], P[0, ::-2]]); loop = np.array([p for i, p in enumerate(loop) if i == 0 or np.linalg.norm(p - loop[i - 1]) > .004]); rim = tube(loop, .0105, 6, 'bag', caps=False, flat=(1.4, .8)); [setattr(q, 'uv', ((WOOL[0] + .3 + .02 * (q.uv[0] % 1)) / LAYOUT, (WOOL[1] + .4 + .02 * (q.uv[1] % 1)) / LAYOUT)) for q in rim.data.uv_layers[0].data]
     return w, rim
 
 if 'bag' in args:
@@ -130,6 +131,9 @@ if 'bag' in args:
     wool, woolrim = thrown(bag); band = join('band', [band, woolrim])
     # What lies under it nobody sees: its triangles are the blanket's now.
     over_all = BVHTree.FromPolygons([v.co.copy() for v in wool.data.vertices], [tuple(q.vertices) for q in wool.data.polygons]); hid = lambda q: all(over_all.ray_cast(Vector((q.x + a, q.y + b, -1)), Vector((0, 0, 1)))[0] is not None for a in (-.05, .05) for b in (-.05, .05))
+    for v in bag.data.vertices:
+        up = over_all.ray_cast(Vector((v.co.x, v.co.y, -1)), Vector((0, 0, 1)))[0]
+        if up is not None: v.co.z = min(v.co.z, up.z - .008)   # pressed down by it, nowhere through it
     for o_ in (bag, band):
         b = bmesh.new(); b.from_mesh(o_.data); uv = b.loops.layers.uv.active; own = lambda f: o_ is band and WOOL[0] <= f.loops[0][uv].uv.x * LAYOUT <= WOOL[0] + WOOL[2] and WOOL[1] <= f.loops[0][uv].uv.y * LAYOUT <= WOOL[1] + WOOL[3]
         bmesh.ops.delete(b, geom=[f for f in b.faces if not own(f) and hid(f.calc_center_median())], context='FACES'); b.to_mesh(o_.data); b.free()

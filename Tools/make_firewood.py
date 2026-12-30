@@ -16,11 +16,11 @@ def source(asset, kind): d = f'{src}/{asset}/{kind}'; return picture(d + ('.jpg'
 def bark():
     d, n, a, r = (source('pine_bark', k)[..., :3] for k in ('Diffuse', 'nor_gl', 'AO', 'Rough')); c = linear(d); rng = np.random.default_rng(3); shape = c.shape[:2]
     # The scan was taken of an old red pine: less orange, greyer where rain runs, a little green low in the cracks.
-    g = c.mean(-1, keepdims=True); c = g + (c - g) * .8; c = mix(c, g * np.array((.96, .92, .84)) * 1.15, np.clip(.35 + .3 * noise(rng, shape, 60, 25), 0, .8)); h = source('pine_bark', 'Displacement')[..., 0]
+    g = c.mean(-1, keepdims=True); c = g + (c - g) * .5; c = mix(c, g * np.array((.96, .92, .84)) * 1.15, np.clip(.35 + .3 * noise(rng, shape, 60, 25), 0, .8)); h = source('pine_bark', 'Displacement')[..., 0]
     low = ease(.5, .25, (h - h.min()) / np.ptp(h)); c = mix(c, np.array((.055, .06, .03)), low * np.clip(.25 + .3 * noise(rng, shape, 50, 50), 0, .5)); c *= .55 + .45 * a
     # Low sun washed it out to cream: the furrows keep dirt and are nearly black, the plates are a warm grey brown, as dark as pine is.
-    q = h[..., None] if h.ndim == 2 else h; lo, hi = np.percentile(q, (4, 70)); c *= .28 + .72 * ease(lo, hi, q)
-    save('log_d.jpg', srgb(c * .56)); save('log_n.jpg', n); save('log_m.png', mask(a[..., 0], np.clip((1 - r[..., 0]) * .55, .03, .3), (h - h.min()) / np.ptp(h)))   # blue: height, which Heat.hlsl may char by
+    q = h[..., None] if h.ndim == 2 else h; lo, hi = np.percentile(q, (4, 70)); c *= .18 + .82 * ease(lo, hi, q)
+    save('log_d.jpg', srgb(c * .46)); save('log_n.jpg', n); save('log_m.png', mask(a[..., 0], np.clip((1 - r[..., 0]) * .55, .03, .3), (h - h.min()) / np.ptp(h)))   # blue: height, which Heat.hlsl may char by
 
 def sawn():
     """Four ends of 1024: growth rings, heart, checks from drying, the marks of the saw, and the bark's own ring at the rim."""
@@ -44,11 +44,12 @@ def sawn():
         # Drying opens it along the rays, widest near the bark. One or two run to the heart.
         deep = np.zeros((N, N)); m = rng.integers(16, 26)
         for j in range(m):
-            big = j < (1 if k % 2 else 2); turn = rng.uniform(-math.pi, math.pi); reach = .02 if big else rng.uniform(.3, .92); stop = .95 if big or rng.random() < .6 else rng.uniform(reach + .02, .96); width = (rng.uniform(1.6, 2.8) if big else rng.uniform(.25, .95)) / 105
+            big = j < (1 if k % 2 else 2); turn = rng.uniform(-math.pi, math.pi); reach = .02 if big else rng.uniform(.3, .92); stop = .95 if big or rng.random() < .6 else rng.uniform(reach + .02, .96); width = (rng.uniform(2.6, 4.6) if big else rng.uniform(.4, 1.6)) / 105
             jag = np.interp(r, np.linspace(0, 1.2, 60), blur(rng.standard_normal(60), 1.2) * .035) * .6; off = np.abs((a - turn - jag + math.pi) % TAU - math.pi) * ray; w = width * ease(reach - .02, min(1, reach + .5), r) * ease(stop + .012, stop - .05, r) if not big else width * (.25 + .75 * r) * ease(.99, .95, r)
             deep = np.maximum(deep, np.clip(1.25 - off / np.maximum(w, 1e-4), 0, 1) * (w > 6e-4))
+        # A stack that has lain a summer: grey, one end fresher than the other.
         # Weather: sun and rain turn the straw colour grey and fill the grain with dirt, most near the rim.
-        grey, dirt = ((.85, .55), (.5, .3), (.12, .1), (.4, .3))[k]; g = c.mean(-1, keepdims=True); aged = g * np.array((1.13, .97, .75)) * .9
+        grey, dirt = ((.9, .6), (.8, .5), (.12, .1), (.7, .5))[k]; g = c.mean(-1, keepdims=True); aged = g * np.array((1.13, .97, .75)) * .9
         c = mix(c, aged, np.clip(grey + .1 * n(45, 45) + .06 * n(6, 6), 0, 1)); c = mix(c, c * .45, np.clip(dirt * (.35 + .5 * ease(.4, .95, r)) + .18 * dirt * n(22, 22) + .1 * dirt * n(4, 4), 0, .85))
         if k == 3: blue = ease(.55, .72, r) * np.clip(.5 + .5 * np.interp(a, np.linspace(-math.pi, math.pi, 40), np.r_[(b := blur(rng.standard_normal(39), 2)) / b.std(), b[0] / b.std()]), 0, 1); c = mix(c, c * np.array((.5, .56, .62)), blue * .75)
         if k == 2:  # resin wells out of the young wood just under the bark
@@ -88,7 +89,7 @@ def torn():
     level = 1.5 * along(n(260, 26), 1) + .75 * along(n(90, 7), 1) + .22 * fibre; step = np.floor(level * 1.15); inside = level * 1.15 - step; lip = np.exp(-inside / .06) ; h = .55 * (step + ease(0, .12, inside)) + .16 * fibre + .09 * hair + .12 * late + 1.1 * broad
     c = mix(np.broadcast_to(np.array((.50, .345, .20)), (N, N, 3)), np.array((.30, .165, .075)), late * .62); c = c * (1 + .10 * fibre + .055 * hair + .05 * broad)[..., None]; c = mix(c, c * np.array((.62, .52, .42)), lip * .32)
     tone = np.clip(.5 + .32 * along(n(320, 45), 1), 0, 1); c = mix(c, c * np.array((.93, .78, .62)), tone * .5)   # heartwood in one piece, sapwood in the next
-    g = c.mean(-1, keepdims=True); c = mix(c, g * np.array((1.15, .97, .74)), np.clip(.45 + .14 * along(n(120, 30), 1), 0, .9)); c = mix(c, c * .5, np.clip(.16 * n(40, 22) + .1 * n(9, 5) + .04, 0, .5)); gap = ease(1.9, 2.7, along(n(120, 1.1), 1)); c = mix(c, np.array((.05, .03, .018)), gap * .8); h -= 1.2 * gap
+    g = c.mean(-1, keepdims=True); c = mix(c, g * np.array((1.15, .97, .74)), np.clip(.7 + .2 * along(n(120, 30), 1), 0, .95)); c = mix(c, c * np.array((.62, .64, .68)), np.clip(.45 + .5 * along(n(160, 60), 1), 0, 1) * .7); c = mix(c, c * .5, np.clip(.16 * n(40, 22) + .1 * n(9, 5) + .04, 0, .5)); gap = ease(1.5, 2.4, along(n(120, 1.1), 1)); c = mix(c, np.array((.05, .03, .018)), gap * .8); h -= 1.2 * gap
     for kx, ky, kr in knot:
         dx, dy = (x - kx + .5) % 1 - .5, (y - ky + .5) % 1 - .5; e = np.hypot(dx, dy * .62) / kr * (1 + .06 * n(14, 14)); w = ease(1.05, .92, e); rr = .5 + .5 * np.sin(e * 24); kc = mix(np.broadcast_to(np.array((.24, .115, .045)), (N, N, 3)), np.array((.12, .05, .02)), rr); c = mix(c, kc, w); c = mix(c, np.array((.03, .018, .01)), np.exp(-((e - 1) / .07) ** 2) * .85); h = h * (1 - w) + w * (1.6 - e * 1.2 + .12 * rr)
     save('split_d.jpg', srgb(c)); save('split_n.jpg', bumps(h * .8, (mm, mm))); save('split_m.png', mask(np.clip(1 - .35 * lip - .6 * gap, 0, 1), np.clip(.17 + .04 * fibre - .08 * lip + .1 * late, .04, .5), np.clip((h - np.percentile(h, 1)) / (np.percentile(h, 99) - np.percentile(h, 1)), 0, 1)))
@@ -198,7 +199,7 @@ def worn(name, s, wood, moss):
     # The picture of the wood is half a metre long: two places of it, changed for each other along cracks, or its knots come round three times.
     pu, pv = a / TAU * 3, t * s.long / .5 + .3; other = ease(-.08, .08, m(230, 60) + .15 * m(3, 40)); wooden = lambda k: mix(take(P, k, pu, pv), take(P, k, pu + 1.37, pv * .93 + .47), other)
     gone = ease(-.05, .05, wood(a, t) + .22 * m(60, 45) + .05 * m(14, 11) - .5 * (h - .5))   # it breaks off plate by plate, along the cracks between them
-    c = linear(take(B, 'd', u, v)); c = mix(c, c.mean(-1, keepdims=True) * np.array((1.1, 1.0, .88)), .15); w = linear(wooden('d')); w = mix(w, w.mean(-1, keepdims=True) * np.array((1.14, 1.0, .85)), .45) * .52; w = mix(w, w * .62, np.clip(.2 + .25 * m(70, 120), 0, .6))
+    c = linear(take(B, 'd', u, v)); c = mix(c, c.mean(-1, keepdims=True) * np.array((1.1, 1.0, .88)), .15); w = linear(wooden('d')); w = mix(w, w.mean(-1, keepdims=True) * np.array((1.14, 1.0, .85)), .45) * .5; w = mix(w, w * .62, np.clip(.2 + .25 * m(70, 120), 0, .6))
     c = mix(c, w, gone); lip = np.clip((blur(gone, 5, 5) - gone) * 2.2, 0, 1); c = mix(c, c * .4, np.clip((gone - blur(gone, 7, 7)) * 2.4, 0, 1)); c = mix(c, np.array((.13, .07, .04)), lip * .6)
     # Moss: the shoots of the forest's picture (make_litter.py: tone, height) at .7 of their size. Where little grows only the tallest stand, first in the cracks of the bark, and round them the bark is green with a film: no edge anywhere.
     M = picture(f'{kit.out}/../Ground/moss.png'); shoots = sample(M, a * s.R / .84, t * s.long / .84); tone, tall = shoots[..., 0] * 2, shoots[..., 1]
@@ -239,7 +240,7 @@ if 'models' in args:
     parts += branch([(-.64, .002, high_ - .001), (-.47, 0, high_), (0, .003, high_ + .002), (.47, 0, high_), (.61, -.004, high_ + .002)], .0155, .0118, 47, 14, 5)
     distances('rodrest', join('rodrest', parts), (3000, 800, 180))
     # Three pieces for the pile and the fire, lying along y with the heart to the left of the origin as before.
-    for k, (span, R, L, kind) in enumerate(((1.5, .112, .40, (0, 1)), (2.05, .088, .42, (1, 3)), (1.12, .124, .38, (3, 0)))): distances(f'split_{k}', cleft(f'split_{k}', 5 + k, span, Stem(20 + k, R, L, .05, .04, k % 2), 90, 46, 26, kind, 0, (-R * .55, 0, 0)), (4200, 1000, 160))
+    for k, (span, R, L, kind) in enumerate(((1.5, .112, .38, (0, 1)), (2.05, .078, .43, (1, 3)), (1.12, .128, .33, (3, 0)))): distances(f'split_{k}', cleft(f'split_{k}', 5 + k, span, Stem(20 + k, R, L, .05, .04, k % 2), 90, 46, 26, kind, 0, (-R * .55, 0, 0)), (4200, 1000, 160))
     distances('round', whole('round', Stem(31, .107, .34, .03, .035, 1), 150, 110, (0, 1)), (6000, 1300, 200))
     distances('half', cleft('half', 9, math.pi, Stem(31, .107, .34, .03, .035, 1), 90, 80, 44, (0, 1)), (4500, 1000, 160))
     print('WOOD MODELS', flush=True)

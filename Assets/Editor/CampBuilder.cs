@@ -782,8 +782,9 @@ public static class CampBuilder
         return name switch
         {
             "log" => Skin(name, name, white, 1, heat: "_CHARRED"),
-            // Split and sawn pine from photographs is three times as bright as its bark: evening and firelight made lamps of it. Twice is what the eye allows beside grey stones.
-            "split" or "rings" => Skin(name, name, new Color(0.84f, 0.835f, 0.83f), 1, heat: "_CHARRED"),
+            // Split and sawn pine from photographs is three times as bright as its bark: evening and firelight made lamps of it. Half of that is what the eye allows: the evening's exposure draws an albedo of 0.06 at 0.28 (measured; the mirror on rough wood is a tenth of it).
+            "split" or "rings" => Skin(name, name, new Color(0.72f, 0.72f, 0.73f), 1, heat: "_CHARRED"),
+            "block" or "stool" => Skin(name, name, new Color(0.82f, 0.82f, 0.83f), 1),
             "coal" => Skin(name, name, white, 1, heat: "_CHARRED"),
             "branch" => Skin(name, "branch", white, 1, heat: "_CHARRED"),
             "stick" => Skin(name, name, white, 1),
@@ -823,7 +824,7 @@ public static class CampBuilder
     static Material Blanket() { var m = Skin("blanket", "blanket", Color.white, 1, cloth: true, weave: new Vector2(60, 45)); m.EnableKeyword("_SWAY"); m.SetFloat("_TransmissionMask", 0.3f); return m; } // 5 mm of fulled wool: hardly any light comes through
 
     /// The crane over the fire is blackened: its points' red says what the smoke left of the colour (Tools/make_firewood.py). Read once RainBuilder has given it the Wet shader.
-    static Material Pole() { var m = Skin("pole", "pole", Color.white, 1); m.EnableKeyword("_SOOT"); m.DisableKeyword("_TWIGS"); m.SetFloat("_Thickness", 5); return m; } // old bare wood, for Wet.hlsl
+    static Material Pole() { var m = Skin("pole", "pole", new Color(0.82f, 0.82f, 0.83f), 1); m.EnableKeyword("_SOOT"); m.DisableKeyword("_TWIGS"); m.SetFloat("_Thickness", 5); return m; } // old bare wood, for Wet.hlsl
 
     internal static Material Matt(Material m, float most) { m.SetFloat("_SmoothnessRemapMax", most); return m; }
 

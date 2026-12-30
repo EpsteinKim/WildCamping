@@ -207,3 +207,11 @@ Beyond some 100 m a fir is three crossed cards (LOD3), beyond 330 m the same car
 4. **저녁 빛에 방향과 온기가 없다:** 심사에서 숲과 들 모두 3점. Day.cs는 shore의 것이니 말하고 할 것.
 5. **낮의 데이지:** 가는 줄기 끝의 흰 원반으로 보인다(MeadowBuilder.cs).
 6. **다섯 번째 심사:** 가지와 수관, 숲 바닥, 먼 들은 넷째 심사 뒤에 고쳤고 아직 심사받지 않았다. 먼 들의 마른 무리와 푸른 무리는 아무 데나 놓인다: 둔덕은 마르고 골은 푸르게 하는 것은 하지 않았다.
+
+## 2026-12-30, the small map
+- Violet needles at 20:00: gone (red to green 0.68, blue to green 1.2 in the crowns by the camp). Nothing changed.
+- Turf towards the full moon: it was the gloss. `groundMatt` in Ground.hlsl was 0 by night; for turf it now holds at all hours. In one picture, old half and new half: 0.040 and 0.026 in the mean, shingle 0.27.
+- The wood behind the camp stood in a row because `Forest.Plant` keeps firs 45 m off in a circle. `Forest.Fray` breaks that edge within 100 m (35 of 241 firs felled, 49 made young); in `Forest.Shape` every other fir at any edge is now the young model grown up, with boughs to the ground. Blind judge: 4 before, 5 after, 5.5 from nearby.
+- Open, worst first: no bushes at the edge (there is no model but bilberry and alder); grown young firs are darker and denser than the tall ones beside them, like cut-out cones; meadow and brown floor meet in a hard line.
+- Brown patches without a tree by the brook, as at (1003, -37): no fir within 14 m. The needles must come from the `Put(Litter, ...)` lines in StreamBuilder.cs (369 or 392), which is not ours. A wider Regrow in FloorBuilder did not help and was taken back.
+- Moss cushions: large ones with a sharp rim, a small yellow one on bare earth (1084, 98). Not mended.

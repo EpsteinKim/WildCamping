@@ -61,6 +61,7 @@ public static class ShoreBuilder
         feet = Object.FindAnyObjectByType<GroundCover>().trodden.SelectMany(c => Enumerable.Range(0, 49).Select(i => new Vector2Int(i % 7 - 3, i / 7 - 3)).Where(o => o.sqrMagnitude <= 9).Select(o => c + o)).ToHashSet();
         if (GameObject.Find("Shore") is { } old) Object.DestroyImmediate(old);
         Physics.SyncTransforms();
+        CampBuilder.Trodden();
         var root = new GameObject("Shore").transform;
         cobbles = Enumerable.Range(0, 4).Select(i => AssetDatabase.LoadAssetAtPath<GameObject>($"{Art}cobble_{i}.fbx").GetComponentsInChildren<MeshFilter>().OrderBy(f => f.name)
             .Select(f => (f.sharedMesh, f.transform.rotation, f.transform.lossyScale)).ToArray()).ToArray();

@@ -119,6 +119,10 @@ public static class TreeCheck
         shallows.Sow();
         var grow = typeof(GroundCover).GetMethod("LateUpdate", hidden);
         var cut = Maps();
+        // Without the fall's place the ground takes the hill over the brook for a mountain's wall and draws it as bare rock (Ground.hlsl, `hill`).
+        var stream = Object.FindAnyObjectByType<Stream>();
+        void Fall(string name, object with) => typeof(Stream).GetMethod(name, hidden).Invoke(stream, with == null ? null : new[] { with });
+        if (stream) { Fall("Start", null); Shader.SetGlobalVector("_Brook", new Vector4(0.85f, 100, 85, 0)); Fall("Draw", 50f); } // once for all pictures: what is drawn so stays until the editor's frame ends, and 26 times over the spray was a white ball
         bool failed = false;
         Application.logMessageReceived += (_, _, type) => failed |= type == LogType.Exception; // a picture that cannot be drawn fills the memory at each try
         if (lines.Contains("puddles")) RainBuilder.Settle(ground); // a line of its own: the puddles laid anew
@@ -168,6 +172,7 @@ public static class TreeCheck
                     var plain = card.GetComponent<Renderer>().material = new Material(Shader.Find("HDRP/Lit"));
                     plain.SetColor("_BaseColor", new Color(tone, tone, tone).gamma); plain.SetFloat("_Smoothness", 0);
                 }
+            if (stream) Fall("Light", true);
             MirrorBuilder.Keep(cam); // or at both edges of the picture the water mirrors bare sky instead of the mountains
             for (int i = 0; i < 26; i++)
             {

@@ -5,7 +5,7 @@ using UnityEngine;
 public partial class Guide
 {
     const string Post = "설 자리";
-    const float Near_ = 8, Far_ = 9.9f, First = 9.3f; // metres: a first fly cast, thrown when the line lies straight, goes that far (WalkCheck.FlyRing); the lure goes as far as one presses
+    const float Near_ = 8, Far_ = 9.9f, First = Lead.Cast; // metres: a first fly cast, thrown when the line lies straight, goes that far (WalkCheck.FlyRing); the lure goes as far as one presses
     /// Metres a second: from below the lip of a pool the quick water takes the fly line, and the fly with it, out of the ring within a second; over slower water it drifts for seven and more (WalkCheck.FlyDrift). Lure and float do not mind.
     const float Quick = 1;
     /// Rings, in metres from the fall, where the line draws the fly after a second for all that.

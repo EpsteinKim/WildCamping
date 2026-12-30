@@ -507,6 +507,7 @@ public partial class Guide : MonoBehaviour
         (tickAge, calledAge) = (tickAge + dt, calledAge + dt);
         Hint.Pass(dt);
         if (thrown && angler.LineOut) soaked += dt;
+        Reckon();
         if ((wait -= dt) < 0) { wait = 0.25f; Think(); }
         foreach (var led in ways.Values) led.now = Vector3.Lerp(led.now, led.to, 1 - Mathf.Exp(-3 * dt));
         Read(dt);

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using E = System.Linq.Expressions.Expression;
 
 public class NoonTests
 {
@@ -79,10 +80,10 @@ public class NoonTests
     public void WhatIsThrownAtTheMarkDriftsPastTheFish([Values] Lead.Rig rig)
     {
         var brook = System.Type.GetType("Brook, Assembly-CSharp");
-        var closest = brook.GetMethod("Closest", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static); // what Brook.Drift is made of: that asks Stream too, which only wakes in Unity
-        var pace = brook.GetMethod("Pace");
         var nodes = (System.Array)brook.GetField("Down").GetValue(null);
         T Of<T>(int i, string f) => (T)nodes.GetValue(i).GetType().GetField(f).GetValue(nodes.GetValue(i));
+        var drift = Drift(brook, nodes);
+        int calls = 0, most = 0;
         int all = 0, none = 0, astray = 0, past = 0;
         foreach (float high in new[] { 0.85f, 1.25f, 1.8f }) // low water, after rain, in spate (Stream.Flow)
         for (int i = 156; i <= 168; i += 3) // the last pool, 78 to 84 m below the fall
@@ -96,25 +97,42 @@ public class NoonTests
                     int j = i + 14; // some 7 m below it, a step from the water
                     UnityEngine.Vector2 low = Of<UnityEngine.Vector2>(j, "along");
                     var stand = On(Of<UnityEngine.Vector2>(j, "at") + new UnityEngine.Vector2(-low.y, low.x) * (bank * (Of<float>(j, "half") + 0.4f)));
-                    UnityEngine.Vector3 Flow(UnityEngine.Vector3 p)
-                    {
-                        var by = new object[] { nodes, new UnityEngine.Vector2(p.x, p.z), null, null };
-                        closest.Invoke(null, by);
-                        var type = by[2].GetType();
-                        if ((float)by[3] > (float)type.GetField("half").GetValue(by[2])) return default; // the bank
-                        return On((UnityEngine.Vector2)type.GetField("along").GetValue(by[2])) is var way ? new UnityEngine.Vector3(way.x, 0, way.z) * ((float)pace.Invoke(null, new[] { nodes, by[2], by[3], by[1] }) * high) : default;
-                    }
+                    UnityEngine.Vector3 Flow(UnityEngine.Vector3 p) { calls++; return drift(p) * high; }
                     bool fly = rig == Lead.Rig.Fly;
                     all++;
-                    if (Lead.From(rig, stand, fish, face, fly ? 8 : 5, fly ? 9.9f : 14, 9.3f, Flow, p => Flow(p) != default, (_, _) => true) is not { } post) { none++; continue; }
+                    calls = 0;
+                    (UnityEngine.Vector3 stand, UnityEngine.Vector3 lands)? last = null;
+                    foreach (var so in Lead.From(rig, stand, fish, face, fly ? 8 : 5, fly ? 9.9f : 14, 9.3f, Flow, p => Flow(p) != default, (_, _) => true)) last = so;
+                    most = System.Math.Max(most, calls);
+                    if (last is not { } post) { none++; continue; }
                     var mark = post.lands; stand = post.stand;
                     Assert.That(Lead.Passes(rig, mark, stand, fish, face, Flow, out float nearest), $"{i} {aside} {bank}");
                     Assert.That(nearest, Is.LessThan(fly ? 0.9f : rig == Lead.Rig.Lure ? 3 : 4), $"{i} {aside} {bank}");
                     if (fly) mark = stand + (mark - stand).normalized * 9.3f; // it goes as far as a first cast goes, not as far as the ring is
                     for (int k = 0; k < 8; k++) { astray++; if (Lead.Passes(rig, mark + new UnityEngine.Vector3(UnityEngine.Mathf.Cos(k * UnityEngine.Mathf.PI / 4), 0, UnityEngine.Mathf.Sin(k * UnityEngine.Mathf.PI / 4)) * 0.5f, stand, fish, face, Flow, out _)) past++; }
                 }
-        System.Console.WriteLine($"{rig}: {all} places, {none} without a mark, {past} of {astray} astray by half a metre pass");
+        System.Console.WriteLine($"{rig}: {all} places, {none} without a mark, {past} of {astray} astray by half a metre pass; {most} calls at most");
+        Assert.That(most, Is.LessThan(12000), "looks at the current so often: some 1 ms here, several in the game, given out over frames (Guide.Reckon)");
         Assert.That(none, Is.LessThan(all / 5), $"{none} of {all} without a mark");
         Assert.That(past, Is.GreaterThan(astray * 0.8f), $"{past} of {astray}");
+    }
+
+    /// Brook.Drift as it is, but for Stream.Flow, which only wakes in Unity: whether it is wet there, then the current, each by the nearest node.
+    static System.Func<UnityEngine.Vector3, UnityEngine.Vector3> Drift(System.Type brook, System.Array nodes)
+    {
+        var closest = brook.GetMethod("Closest", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        var node = nodes.GetType().GetElementType();
+        var p = E.Parameter(typeof(UnityEngine.Vector3));
+        var k = E.Variable(node); var off = E.Variable(typeof(float)); var at = E.Variable(typeof(UnityEngine.Vector2)); var pace = E.Variable(typeof(float));
+        var run = E.Constant(nodes);
+        E F(E e, string f) => E.Field(e, f);
+        var near = E.Call(closest, run, at, k, off);
+        var body = E.Block(new[] { k, off, at, pace },
+            E.Assign(at, E.New(typeof(UnityEngine.Vector2).GetConstructor(new[] { typeof(float), typeof(float) }), F(p, "x"), F(p, "z"))),
+            near, near,
+            E.Assign(pace, E.Condition(E.GreaterThan(off, F(k, "half")), E.Constant(0f), E.Call(brook.GetMethod("Pace"), run, k, off, at))),
+            E.New(typeof(UnityEngine.Vector3).GetConstructor(new[] { typeof(float), typeof(float), typeof(float) }),
+                E.Multiply(F(F(k, "along"), "x"), pace), E.Constant(0f), E.Multiply(F(F(k, "along"), "y"), pace)));
+        return E.Lambda<System.Func<UnityEngine.Vector3, UnityEngine.Vector3>>(body, p).Compile();
     }
 }

@@ -33,7 +33,11 @@ public partial class Guide
         post = null;
         float near = 25;
         foreach (var p in posts) if (Suits(p.quick) && Flat(p.stand - transform.position).magnitude is var far && far < near && Mathf.Abs(p.stand.y - transform.position.y) < 6) (near, post) = (far, (p.stand, p.lands));
-        if (noon > 0 && Sunny is { } sun && (Leads ?? sun) is var to && Flat(to.stand - transform.position).magnitude is var off && off < 25) (near, post) = (off, to);
+        if (noon > 0 && Sunny is { } sun && Flat(sun.stand - transform.position).magnitude is var off && off < 25)
+        {
+            post = Leads; // no ring before it is known where
+            if (post is { } to) near = Flat(to.stand - transform.position).magnitude;
+        }
         there = post != null && near < (there ? 2.5f : 1.5f);
     }
 
@@ -61,25 +65,36 @@ public partial class Guide
     }
 
     readonly (Vector3 stand, Vector3 lands)?[] leads = new (Vector3, Vector3)?[3];
+    readonly IEnumerator<(Vector3 stand, Vector3 lands)?>[] reckoning = new IEnumerator<(Vector3, Vector3)?>[3];
     readonly bool[] reckoned = new bool[3];
-    /// Where to stand and where to throw to the fish of the noon with the rod in the hand (Lead): looked for once for each rod, for the current keeps its way at high and at low water.
-    (Vector3 stand, Vector3 lands)? Leads
+    readonly System.Diagnostics.Stopwatch spent = new();
+    /// Where to stand and where to throw to the fish of the noon with the rod in the hand (Lead): the current keeps its way at high and at low water, so it is looked for once for each rod. Null until that is done.
+    (Vector3 stand, Vector3 lands)? Leads => reckoned[(int)angler.Way] ? leads[(int)angler.Way] ?? sunny : null;
+
+    /// Half a millisecond of that a frame, from 30 m off on: done within a second or two, before one is there.
+    void Reckon()
     {
-        get
-        {
-            int way = (int)angler.Way;
-            if (reckoned[way] || Noon.Lie is not { } lie || sunny is not { } sun) return leads[way];
-            reckoned[way] = true;
-            float top = Brook.Level(lie);
-            Vector3 Top(Vector3 p) => new(p.x, top, p.z);
-            bool Open(Vector3 p) => Brook.Level(Top(p)) is var level && Mathf.Abs(level - top) < 0.15f && level - Height(p) > 0.4f && !Physics.CheckSphere(Top(p) + Vector3.up * 0.1f, 0.45f);
-            var pool = Brook.Down[0];
-            foreach (var n in Brook.Down) if ((n.at - Flat(lie)).sqrMagnitude < (pool.at - Flat(lie)).sqrMagnitude) pool = n;
-            bool Stands(Vector3 stand, Vector3 lands) { var ring = pool; ring.at = Flat(lands); return Worth(Flat(stand), ring, 1) > 0; }
-            bool fly = angler.Way == Tackle.Fly;
-            if (Lead.From((Lead.Rig)way, sun.stand, Top(lie), Noon.Face, fly ? Near_ : 5, fly ? Far_ : 14, fly ? First : Flat(sun.lands - sun.stand).magnitude, p => Brook.Drift(Top(p)), Open, Stands) is { } at) leads[way] = (On(Flat(at.stand)), new Vector3(at.lands.x, Brook.Level(Top(at.lands)), at.lands.z));
-            return leads[way];
-        }
+        int way = (int)angler.Way;
+        if (noon == 0 || reckoned[way] || Noon.Lie is not { } lie || sunny is not { } sun || Flat(sun.stand - transform.position).sqrMagnitude > 30 * 30) return;
+        spent.Restart();
+        var work = reckoning[way] ??= Reckoned(way, lie, sun);
+        while (work.MoveNext()) { leads[way] = work.Current; if (spent.Elapsed.TotalMilliseconds > 0.5) return; }
+        reckoned[way] = true;
+        reckoning[way] = null;
+        if (leads[way] is { } at) leads[way] = (On(Flat(at.stand)), new Vector3(at.lands.x, Brook.Level(new Vector3(at.lands.x, lie.y, at.lands.z)), at.lands.z));
+        wait = 0; // the marks at once
+    }
+
+    IEnumerator<(Vector3 stand, Vector3 lands)?> Reckoned(int way, Vector3 lie, (Vector3 stand, Vector3 lands) sun)
+    {
+        float top = Brook.Level(lie);
+        Vector3 Top(Vector3 p) => new(p.x, top, p.z);
+        bool Open(Vector3 p) => Brook.Level(Top(p)) is var level && Mathf.Abs(level - top) < 0.15f && level - Height(p) > 0.4f && !Physics.CheckSphere(Top(p) + Vector3.up * 0.1f, 0.45f);
+        var pool = Brook.Down[0];
+        foreach (var n in Brook.Down) if ((n.at - Flat(lie)).sqrMagnitude < (pool.at - Flat(lie)).sqrMagnitude) pool = n;
+        bool Stands(Vector3 stand, Vector3 lands) { var ring = pool; ring.at = Flat(lands); return Worth(Flat(stand), ring, 1) > 0; }
+        bool fly = way == (int)Tackle.Fly;
+        return Lead.From((Lead.Rig)way, sun.stand, Top(lie), Noon.Face, fly ? Near_ : 5, fly ? Far_ : 14, fly ? First : Flat(sun.lands - sun.stand).magnitude, p => Brook.Drift(Top(p)), Open, Stands).GetEnumerator();
     }
 
     /// Where the fish of the noon lies: below the ring, so that what comes down there drifts past its nose, and as far to the side as that allows, for the line lies between the ring and the stand (Wary.Line, Wary.InLane).

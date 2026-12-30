@@ -29,7 +29,18 @@ public class Making : Chore
     public override bool Fine => t >= 0;
     /// Out of the pouch until it is done; a save writes them back into it.
     public Food[] Holds => Busy && !done ? step.needs : new Food[0];
-    void Awake() => (angler, pouch) = (GetComponent<Angler>(), GetComponent<Pouch>());
+    void Awake()
+    {
+        (angler, pouch) = (GetComponent<Angler>(), GetComponent<Pouch>());
+        Gear.Proved -= Hint.Say; Gear.Proved += Hint.Say;
+        if (!angler) return;
+        angler.Threw -= Thrown; angler.Threw += Thrown;
+    }
+    void OnDestroy() => Gear.Proved -= Hint.Say;
+    void Thrown(float power)
+    {
+        if (angler.Way != Tackle.Fly && !(power > 0.95f && Gear.Used(Gear.Thing.Line)) && angler.Way == Tackle.Float) Gear.Used(Gear.Thing.Float);
+    }
 
     public override string Offer(CampSpot spot) => t < 0 ? "" : done ? "" : step.does + "   Tab  그만두기";
     public override void Use(CampSpot spot) { }
@@ -49,10 +60,10 @@ public class Making : Chore
         if (hung) lantern.Aside(true);
         var size = twig ? new Bounds(new Vector3(0, -Held, 0), new Vector3(0.022f, 0.022f, 0.022f)) : Copy(what.thing switch
         {
-            Gear.Thing.Lantern => lantern.lantern, Gear.Thing.Float => angler.FloatLook, Gear.Thing.Oar => pouch.strap, Gear.Thing.Cloth or Gear.Thing.Seat => pouch.folded, _ => angler.SpoolLook,
+            Gear.Thing.Lantern => lantern.lantern, Gear.Thing.Float => angler.FloatLook, Gear.Thing.Oar => pouch.strap, Gear.Thing.Cloth or Gear.Thing.Seat or Gear.Thing.Loops or Gear.Thing.Net => pouch.folded, Gear.Thing.Rack => pouch.strap, _ => angler.SpoolLook,
         }, look);
         // The spool is turned to show its front and the line wound on it; the float is seen as it will be.
-        bool spool = what.thing is Gear.Thing.Line or Gear.Thing.Reel;
+        bool spool = what.thing is Gear.Thing.Line or Gear.Thing.Reel or Gear.Thing.Grip;
         var turn = Quaternion.Euler(0, spool ? 125 : 0, 0);
         if (spool)
         {
@@ -198,7 +209,7 @@ public class Making : Chore
         if (press.pouch) { End(); return; }
         // Turned a little after each stroke, so that it is rubbed all round.
         grip.Hold(dt, hung ? new Vector3(-0.06f, 0.15f, 0.48f) : strip ? new Vector3(-0.05f, -0.19f, 0.48f) : new Vector3(-0.05f, -0.035f, 0.36f), hung ? grip.Plumb() * Upright : Upright);
-        if (t >= Long && !done) { done = true; Gear.Made(step.thing); if (Save.Open) Diary.Saw("made " + step.thing, Save.Clock()); foreach (var (from, to) in copies) (to.GetComponent<MeshFilter>().sharedMesh, to.sharedMaterials) = (from.GetComponent<MeshFilter>().sharedMesh, from.sharedMaterials); Hint.Say(step.done); Ended?.Invoke(); if (bark) bark.SetActive(false); }
+        if (t >= Long && !done) { done = true; string gain = Gear.Gain(step.thing); Gear.Made(step.thing); if (Save.Open) Diary.Saw("made " + step.thing, Save.Clock()); foreach (var (from, to) in copies) (to.GetComponent<MeshFilter>().sharedMesh, to.sharedMaterials) = (from.GetComponent<MeshFilter>().sharedMesh, from.sharedMaterials); Hint.Say($"{step.done}. {gain}"); Ended?.Invoke(); if (bark) bark.SetActive(false); }
         int n = (int)(Mathf.Min(t, Long - 0.01f) / Stroke);
         if (!done && n != strokes) { strokes = n; Stroked?.Invoke(hung); }
         float f = Mathf.Min(t, Long - 0.01f) / Stroke - n, down = Ease(0.1f, 0.6f, f), off = Mathf.Sin(Mathf.PI * Ease(0.6f, 1, f)); // down along it, then back up clear of it
@@ -207,7 +218,7 @@ public class Making : Chore
         float side = 0.35f * Mathf.Sin(n * 2.4f), reach = Mathf.Max(0.004f, wide);
         float along = Mathf.Lerp(1, -1, f < 0.6f ? down : 1 - Ease(0.6f, 1, f)) * Mathf.Max(0.008f, hung ? 0.02f : Mathf.Min(high * 0.6f, 0.035f));
         // Over the front of the glass, clear of the side tubes; or along the near side of the spool, clear of the waves of a cloth.
-        fingers.SetPositionAndRotation(middle + view * (hung ? new Vector3(0.04f + 0.02f * side, along + 0.025f, -0.06f - 0.02f * off) : new Vector3(reach + 0.008f + 0.02f * off, along, (step.thing is Gear.Thing.Cloth or Gear.Thing.Seat ? -0.75f : -0.3f) * reach + side * 0.01f)), thing.rotation);
+        fingers.SetPositionAndRotation(middle + view * (hung ? new Vector3(0.04f + 0.02f * side, along + 0.025f, -0.06f - 0.02f * off) : new Vector3(reach + 0.008f + 0.02f * off, along, (step.thing is Gear.Thing.Cloth or Gear.Thing.Seat or Gear.Thing.Loops or Gear.Thing.Net ? -0.75f : -0.3f) * reach + side * 0.01f)), thing.rotation);
         if (strip)
         {
             // Drawn down and a little away, a strip at a time, each beginning where the last one tore off.

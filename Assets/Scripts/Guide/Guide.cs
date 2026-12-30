@@ -161,7 +161,7 @@ public partial class Guide : MonoBehaviour
     {
         if (Goals.Named(words) is { } name) Hear(name);
         if (words.Contains("큰 돌 바로 아래") || words.Contains("바위 바로 아래")) slackAge = 0;
-        if (words.Contains("필요한 것은 N")) notebook.Mention();
+        if (words.Contains("필요한 것은 N") || words.Contains("장비 쪽")) notebook.Mention();
     }
 
     /// The first good fish that got away: that it can be gone back for, and where that stands.
@@ -179,8 +179,10 @@ public partial class Guide : MonoBehaviour
     {
         if ((crafted += 0.25f) < 180 || !Hint.Rested || Busy || !pouch || pouch.Open || !camper.HandsFree || Rower.Under || !Hint.Clear || walker.Gazing) return;
         bool evening = kept.slept && Day.Hour is > 17 and < 23 && !Hint.Told("laid float") && !Hint.Told("laid");
+        int today = (int)(Save.Clock() / 24);
         var (key, words) = Crafts.Next(new()
         {
+            day = today,
             all = Angler.Catches, have = have ??= pouch.Count, told = toldOf ??= Hint.Told, late = angler.Late, floats = angler.Way == Tackle.Float,
             fork = (angler.Late > 2 || evening) && Where(Goals.Fork) != null, rests = rests ? rests.Carried : 0, ate = kept.ate, shore = !away,
             rack = Where(Goals.Rack) != null, bag = camper.FishInBag, small = camper.FishInBag > 1 && camper.RawFish(DryFish.Most) != null, full = pouch.Full,
@@ -192,6 +194,7 @@ public partial class Guide : MonoBehaviour
         if (key == null) return;
         crafted = 0;
         Hint.Once(key, words);
+        if (key.StartsWith("ready ") && Hint.Told(key)) Hint.First(Crafts.Today(today));
     }
     Func<Food, int> have;
     Func<string, bool> toldOf;

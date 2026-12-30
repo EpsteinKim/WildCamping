@@ -327,7 +327,7 @@ public partial class Angler
 
     void Fit(float dt)
     {
-        if (fitting >= 0 && ((fitting += dt) > FitDone || thrown || Kneeling || load > 0 || Sim.Fish != FishState.None || Flying && cast.Casting)) fitting = -1;
+        if (fitting >= 0 && ((fitting += dt * Gear.Loose) > FitDone || thrown || Kneeling || load > 0 || Sim.Fish != FishState.None || Flying && cast.Casting)) fitting = -1;
         var at = FitAt;
         fitted = Mathf.MoveTowards(fitted, Fitting ? 1 : 0, dt / (Fitting ? 0.22f : thrown || load > 0 ? 0.08f : 0.4f));
         line.widthMultiplier = 1 - 0.6f * fitted; // it was made wide enough for afar
@@ -1060,6 +1060,7 @@ public partial class Angler
     void ShowGear()
     {
         if (!this) { Gear.Changed -= ShowGear; return; } // of a world left behind
+        ShowMended();
         lineSkin.SetColor("_BaseColor", Color.Lerp(lineBare ??= lineSkin.GetColor("_BaseColor"), new Color(0.72f, 0.56f, 0.26f), 0.35f * Gear.Level(Gear.Thing.Line)));
         int oiled = Gear.Level(Gear.Thing.Reel), greased = Gear.Level(Gear.Thing.Line);
         for (int i = 0; i < 2; i++) if (greased > 0 && !spooledLine[i] && models[i].spool.TryGetComponent<MeshFilter>(out var drawn)) { spooledLine[i] = Apart(drawn); polished[spooledLine[i]] = spooledLine[i]; }
@@ -1283,7 +1284,8 @@ public partial class Angler
     {
         if (!Changing) return;
         float before = change;
-        change = Mathf.Min(1, change + dt / (!trading ? 1.1f : Place ? 1.7f : 1.5f));
+        change = Mathf.Min(1, change + dt / (!trading ? 1.1f / Gear.Loose : (Place ? 1.7f : 1.5f) / Gear.Handy));
+        if (change >= 1) Gear.Used(trading ? Gear.Thing.Grip : Gear.Thing.Loops);
         if (before < 0.5f && change >= 0.5f) { TakeUp(next); if (trading) { swapped?.Invoke(); lastEye = eye.localToWorldMatrix; PoseRod(swing); Beam().Reset(rod.position, rod.rotation); lastTip = tip = BuildRod(); NewRig(); } }
         else if (change > 0.5f) NewRig(); // or what hangs at the tip would be flung about as the rod comes up
     }

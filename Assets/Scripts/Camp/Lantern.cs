@@ -46,7 +46,7 @@ public class Lantern : Chore
     bool poled;
     Transform ashore; // what it belongs to while it is not in the boat
     Boat boat;
-    Cubemap standing, inHand, roofed;
+    Cubemap standing, inHand, roofed, dished;
     Grip grip;
     HandHold onHandle;
     float reach; // the hand on its way to the handle, 0 to 1; only then it is lifted
@@ -77,8 +77,8 @@ public class Lantern : Chore
     {
         if (!this) { Gear.Changed -= Rubbed; return; } // of a world left behind, as in Angler.ShowGear
         if (glass) glass.SetColor("_BaseColor", Color.Lerp(new Color(0.03f, 0.018f, 0.008f, 0.42f), new Color(0.03f, 0.03f, 0.03f, 0.06f), 0.5f * Gear.Level(Gear.Thing.Lantern)));
-        if (standing) { Pot.Discard(standing); Pot.Discard(inHand); Pot.Discard(roofed); }
-        (standing, inHand, roofed) = (Spread(Slope, up: Open), Spread(Slope, carried: true), Spread(Slope, up: Up));
+        if (standing) { Pot.Discard(standing); Pot.Discard(inHand); Pot.Discard(roofed); Pot.Discard(dished); }
+        (standing, inHand, roofed, dished) = (Spread(Slope, up: Open), Spread(Slope, back: 0), Spread(Slope, up: Up), Spread(Slope, up: Up, back: 0.12f)); // the brass dish on the pole keeps it from the rower, all but what the bow and the water give back
         Light(flame.enabled);
     }
     static float Slope => 0.2466f / Mathf.Pow(Gear.Light, 1 / 3f);
@@ -140,8 +140,8 @@ public class Lantern : Chore
         bool under = Roofed, hung = Hung || (poled = Pole != null); // hung up it lights the rod to its tip: from the ground none of it goes up
         Bounce.Lamp = on && carried ? Mathf.CorrelatedColorTemperatureToRGB(beam.colorTemperature) * 0.17f : Color.black; // by eye: at 0.31 the hand lost its shape
         beam.intensity = poled ? OnPole * Gear.Light * Gear.Shade : boat ? InBoat : (under ? Indoors : Beam) * (Low ? Turned : 1); // there the hands are close before it
-        beam.cookie = carried ? inHand : under || hung ? roofed : standing;
-        beam.transform.SetPositionAndRotation(flame.transform.position + Vector3.up * (carried || poled ? 0 : under ? OverIndoors : Over), Level);
+        beam.cookie = carried ? inHand : poled && Gear.Shade > 1 ? dished : under || hung ? roofed : standing;
+        beam.transform.SetPositionAndRotation(flame.transform.position + Vector3.up * (carried || poled ? 0 : under ? OverIndoors : Over), poled ? Quaternion.Euler(0, boat.transform.eulerAngles.y, 0) : Level);
         Tell();
     }
 
@@ -186,7 +186,7 @@ public class Lantern : Chore
     /// The share of the beam that goes each way: little down, so that the ground is as bright three metres off as at the foot, all of it out to the sides, and none up into the hand and the face.
     /// In the hand none goes back either, where the arm is close to it and the body stands.
     /// The campfire shares it: `level` is the slope downwards (sine) from which the share falls, as its power `fall` (3: the ground evenly lit, less: brighter towards the foot); its light goes up too, and falls the same way from the slope `up`.
-    internal static Cubemap Spread(float level = 0.2466f, float fall = 3, float up = 0, bool carried = false, float down = 1)
+    internal static Cubemap Spread(float level = 0.2466f, float fall = 3, float up = 0, float back = 1, float down = 1)
     {
         const int n = 64;
         var made = new Cubemap(n, TextureFormat.RGBAHalf, false) { name = "Light spread", wrapMode = TextureWrapMode.Clamp };
@@ -199,7 +199,7 @@ public class Lantern : Chore
                     float u = (i + 0.5f) * 2 / n - 1, v = (j + 0.5f) * 2 / n - 1;
                     float rise = (f == 2 ? 1 : f == 3 ? -1 : -v) / Mathf.Sqrt(1 + u * u + v * v);
                     float share = Share(rise, level, fall, up) * Mathf.Lerp(1, down, Ease(0.15f, 0.7f, -rise));
-                    if (carried) share *= 1 - Ease(0, 0.5f, (f == 5 ? 1 : f == 4 ? -1 : f == 0 ? u : f == 1 ? -u : f == 2 ? -v : v) / Mathf.Sqrt(1 + u * u + v * v));
+                    if (back < 1) share *= Mathf.Lerp(1, back, Ease(0, 0.5f, (f == 5 ? 1 : f == 4 ? -1 : f == 0 ? u : f == 1 ? -u : f == 2 ? -v : v) / Mathf.Sqrt(1 + u * u + v * v)));
                     side[j * n + i] = new Color(share, share, share);
                 }
             made.SetPixels(side, (CubemapFace)f);
@@ -215,7 +215,7 @@ public class Lantern : Chore
     {
         if (carried || !flame.enabled) return 0;
         Vector3 low = at - flame.transform.position, high = at - beam.transform.position;
-        return flame.intensity / Mathf.Max(0.02f, low.sqrMagnitude) + beam.intensity * Share(high.normalized.y, Slope, up: beam.cookie == roofed ? Up : Open) / Mathf.Max(0.02f, high.sqrMagnitude);
+        return flame.intensity / Mathf.Max(0.02f, low.sqrMagnitude) + beam.intensity * Share(high.normalized.y, Slope, up: beam.cookie == roofed || beam.cookie == dished ? Up : Open) / Mathf.Max(0.02f, high.sqrMagnitude);
     }
 
     void Board(Boat to)

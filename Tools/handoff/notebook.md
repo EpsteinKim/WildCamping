@@ -209,3 +209,14 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - New last steps: Reel 4 (brass, oil), Lantern 3 (wick, glass), Cloth 2 (sheet, thread: 20 things), Hull 2 (tar, nails: Rough 0.5), Bowlamp 2 (brass, nails: Gear.Shade 1.5, a dish on the pole in Boat.Dress). Seconds in Gear.Trips measured by WalkCheck.Parts, which photographs all of it (Logs/walk/504, 505; near 12 GB: split it before adding to it).
 - The bench's sheet writes as large as fits (WorkbenchPage.Draw), keys as caps (Keys, from Controls.Signs).
 - Still to do: oil and resin melted in a small pot at the fire's edge, by the notes on real footage from arms; the paper's front by the fire stays dim.
+
+## 밤 종이 (12-30)
+- `Journal.Lit`를 종이를 든 동안 매 프레임 부른다. 가까운 불의 칸델라/거리 제곱으로 럭스를 내고 `lux/(lux+15)`만큼 달빛 회색(0.3)에서 따뜻한 빛(1, 0.62, 0.32)으로 간다. 값이 0.02 넘게 바뀔 때만 종이에 쓴다.
+- WalkCheck.NightPaper(506)에서 잰 종이/글씨: 해 진 뒤 19.2시 85/8, 달빛 51/5, 등불 54/6(그 뒤 다섯 배로 올림, 다시 찍지 않음), 불가 2.3 m 112/19, 5.9 m 87/14.
+- 남은 것: 불가에서 종이를 들면 손과 야영지가 까맣다. 짐작: 종이의 빛은 노출을 따르지 않아(ExposureWeight 0) 눈이 닫힐수록 종이만 남고, 눈은 한도까지 닫힌다. 고칠 길: 종이 빛을 노출을 따르게(1) 하고 세기를 니트로.
+- 훈연대: 재료 잔가지 3, 노끈, 숯. 쪽지 줄 "훈제 생선", 그림 둘, 일기 "smoked "와 "supper smoked ".
+
+## 손질 사다리 (12-30)
+- Assets/Tests/LadderTests.cs: 하루 네 마리, 11푼, 잔가지 4 털 2 깃털 2 조각 3을 줍는 여행자(줍는 양은 어림, 세계에서 센 것이 아님). 첫 엿새에 빈 저녁이 없고, 하나를 처음부터 모으는 데 사흘을 넘지 않는지 단정한다. 반만 줍는 여행자의 표도 찍는다.
+- 고친 값: 털 둘에서 노끈 셋(둘이었음), 가죽 한 번에 둘(하나였음), 방석은 털 둘과 깃털 하나(털 셋이었음). 모자라던 것은 털이다.
+- 뱃머리 놋쇠 갓: 등불 빛 모양(cookie)을 뒤로 0.12만 가게(`Lantern.dished`), 새 조명 없음. 아직 그림으로 보지 않음.

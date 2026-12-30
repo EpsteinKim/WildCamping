@@ -12,8 +12,8 @@ public partial class Angler
     public bool Grasped { private get; set; }
     /// Out of the net or the water the right hand takes it first, by the root of the tail, and the left comes under it after. On the line that hand has the rod: the left goes first.
     public bool TailFirst => tailFirst && Sim.Fish == FishState.Landed;
-    /// The left hand goes to the fish: to one on the line while it still comes up.
-    public bool LeftToFish => Sim.Fish == FishState.Landed && (InHand || !TailFirst && lift >= Taken * 0.45f);
+    /// The left hand goes to the fish: to one on the line while it still comes up, to one drawn ashore at once; it stayed at the knob, open round nothing, until the right hand had the tail.
+    public bool LeftToFish => Sim.Fish == FishState.Landed && (InHand || ashore || !TailFirst && lift >= Taken * 0.45f);
     /// How far the fish on the line still has to come to where it is taken: the hand sets off to that place, not after the fish.
     public Vector3 StillToCome { get; private set; }
     /// 0: the right hand reaches down over the rim of the net, 1: the fish is up in both hands. The fist that took it from above turns it upright on the way.
@@ -23,6 +23,7 @@ public partial class Angler
 
     bool ashore, fromNet, tailFirst, toKeep; // drawn to the feet; pressed before it was in the hands
     float reaching;
+    Vector3 toFeet; // what a fish drawn ashore still has to come
     Vector3 heldFrom; Quaternion lainFrom; // the point it is held by, and how it lay, when the hand closed
 
     /// Landed: from here on it is on its way to the hands.
@@ -80,9 +81,10 @@ public partial class Angler
         {
             var (_, lie) = Armful();
             var feet = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0, 0, 0.5f) + lie * Vector3.forward * (fish.Length * 0.48f);
-            var at = Vector3.Lerp(Sim.FishPosition, feet, Mathf.SmoothStep(0, 1, lift / Taken));
-            at.y = Mathf.Max(waterAt - 0.03f, GroundAt(at) - BellySize.y);
+            Vector3 Lies(Vector3 p) => new(p.x, Mathf.Max(waterAt - 0.03f, GroundAt(p) - BellySize.y), p.z);
+            var at = Lies(Vector3.Lerp(Sim.FishPosition, feet, Mathf.SmoothStep(0, 1, lift / Taken)));
             fish.Carry(at, lie, dt);
+            toFeet = Lies(feet) - at;
         }
         else
         {
@@ -101,7 +103,7 @@ public partial class Angler
         }
         (Cradle, Stem) = (body.TransformPoint(0, 0, Belly), fish.Stem);
         // Where its belly will be once it hangs plumb before the hand; the last of the way the hand goes to the fish itself, which swings.
-        StillToCome = InHand || netted || ashore ? Vector3.zero : (eye.TransformPoint(Hung) + Vector3.up * (Belly * fish.Length) - Cradle) * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.8f, 1, lift / Taken)));
+        StillToCome = InHand || netted ? Vector3.zero : ashore ? toFeet : (eye.TransformPoint(Hung) + Vector3.up * (Belly * fish.Length) - Cradle) * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.8f, 1, lift / Taken)));
         Bowed = Mathf.MoveTowards(Bowed, TailFirst && lift >= Taken * 0.7f ? Mathf.Clamp(eye.position.y - 0.72f - Stem.position.y, 0, 0.9f) : 0, dt * 2.2f);
         ToMouth(dt, n, netted || InHand ? 1 : Mathf.SmoothStep(0, 1, lift / Taken));
     }

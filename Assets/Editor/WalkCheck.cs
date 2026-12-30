@@ -2050,16 +2050,33 @@ public static partial class WalkCheck
         {
             Look(to); angler.Hold = true; Until(() => angler.Loop.Ripe, 4); Play(0.3f); angler.Hold = false; Play(0.1f); Until(() => !angler.Loop.Casting, 8);
         }
+        Vector3 Ring() => (Vector3)Of2(guide, "Ring");
         void Again() { foreach (var g in holding.groups) g.back = 0; Memory.All.Clear(); Stand(stand + away * 6, lands); Play(4); foreach (var g in holding.groups) foreach (var f in g.fish) (f.alarm, f.turned) = (0, 0); }
-        // Thrown as told, up to six times.
-        for (int i = 0; i < 6 && Its() is { fish: { Count: > 0 } } && !Noon.Fled; i++)
+        // Thrown as told, six times, and not struck at: how many drift through the window of the fish (Lead, Wary.InLane).
+        int through = 0;
+        for (int i = 0; i < 6; i++)
         {
-            Throw(guide.Mark("던질 곳") ?? lands); var f = Its()?.fish[0];
-            if (f != null) Debug.Log($"WALK cast {i}: the fly {Vector3.ProjectOnPlane(angler.Loop.Fly - f.at, Vector3.up).magnitude:0.0} m from it, in its lane {Wary.InLane(angler.Loop.Fly - Its().home, Its().face)}: {Fish()}");
+            if (Its() is not { fish: { Count: > 0 } } its || its.fish[0].doing != Holding.Doing.Idle) { Again(); Stand(stand, lands); Play(2); its = Its(); }
+            if (its == null || its.fish.Count == 0) { Debug.Log("WALK WRONG: no fish to throw to"); break; }
+            var ring = Ring(); (its.fish[0].alarm, its.fish[0].turned) = (0, 0);
+            Throw(guide.Mark("던질 곳") ?? ring);
+            var fell = angler.Loop.Fly; float nearest = 99, dragged = 0; bool passed = false, taken = false;
+            Until(() =>
+            {
+                if (angler.Pursuit != null) return taken = passed = true;
+                if (angler.Worked is not { } at) return false;
+                nearest = Mathf.Min(nearest, Flat2(at - lie)); dragged = Mathf.Max(dragged, angler.Dragging);
+                passed |= Wary.InLane(at - lie, its.face) && angler.Dragging <= 0.35f && its.fish[0].alarm <= Wary.Uneasy;
+                return false;
+            }, 9);
+            if (passed) through++;
+            Debug.Log($"WALK cast {i}: ring {Flat2(ring - lie):0.0} m from the fish and {Flat2(ring - stand):0.0} from the stand, fell {Flat2(fell - ring):0.0} m from the ring; came within {nearest:0.0} m, passed {passed}, fish came {taken}, drag {dragged:0.00}; {Fish()}");
             if (i == 0) Shot("d3-cast");
-            if (Until(() => angler.Pursuit is { State: ChaseState.Taken }, 14)) { Play(0.3f); Press(); Play(1); Debug.Log($"WALK struck: {angler.Sim.Fish}"); if (angler.Sim.Fish == FishState.Hooked) { Land(); Play(3); break; } }
-            Says("after the drift");
+            if (taken) { Until(() => angler.Pursuit == null, 12); Play(1); }
         }
+        Debug.Log($"WALK {through} of 6 through the window");
+        foreach (var way in new[] { Tackle.Lure, Tackle.Float }) { angler.TakeUp(way, true); Play(2); Debug.Log($"WALK {way}: ring {(Of2(guide, "Leads") is ValueTuple<Vector3, Vector3> at ? $"{Flat2(at.Item2 - lie):0.0} m from the fish, {Flat2(at.Item2 - at.Item1):0.0} from the stand" : "none")}"); }
+        angler.TakeUp(Tackle.Fly, true); Play(2);
         Debug.Log($"WALK landed: {string.Join(", ", Angler.Catches.Select(c => $"{c.kind} {c.kg:0.000}"))}; told: {Noon.Told(n, Angler.Catches)}");
         NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(player.GetComponent<Notebook>(), new object[] { root, 0 }), folder + "/d5-page.jpg");
         // Frightened: another day's fish, each way once.

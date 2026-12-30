@@ -114,7 +114,7 @@ public static class SmokerCheck
             Stand(fire + (fire - built.position).normalized * 1.2f, middle); Shot("10-from-the-fire");
             var pole = Drying.Of(player, false).rack.position;
             Stand(pole + (pole - built.position).normalized * 2.5f, middle); Shot("11-from-the-pole");
-            var bed = System.Array.Find(Object.FindObjectsByType<CampSpot>(FindObjectsSortMode.None), c => c.kind == CampSpot.Kind.Bed);
+            CampSpot bed = null; foreach (var c in Object.FindObjectsByType<CampSpot>(FindObjectsSortMode.None)) if (c.kind == CampSpot.Kind.Bed && (!bed || (c.transform.position - fire).sqrMagnitude < (bed.transform.position - fire).sqrMagnitude)) bed = c;
             if (bed) { Stand(bed.transform.position + (bed.transform.position - fire).normalized * 2.5f + Vector3.up * 0, (fire + built.position) / 2 + Vector3.up * 0.6f); Shot("12-from-the-tent-way"); }
             Debug.Log($"SMOKER from the tent {(bed ? Vector3.Distance(bed.transform.position, built.position) : -1):0.0} m, the fire {Vector3.Distance(fire, built.position):0.0} m");
         });

@@ -483,8 +483,8 @@ public class Drying : Chore
         // Beside the drying pole, where nothing stands, as far from the tent as that allows, so that nobody takes it for a second tent; the opening to the fire.
         // (Placed at the pole's end it stood against the tent in the camp of 2026-12-30.)
         var fire = camper.fire.transform.position;
-        var spots = FindObjectsByType<CampSpot>(FindObjectsSortMode.None);
-        var bed = Array.Find(spots, c => c.kind == CampSpot.Kind.Bed);
+        var spots = Array.FindAll(FindObjectsByType<CampSpot>(FindObjectsSortMode.None), c => (c.transform.position - fire).sqrMagnitude < 15 * 15); // the camp's own: the boat has a bed too, 400 m off
+        var beds = Array.FindAll(spots, c => c.kind == CampSpot.Kind.Bed); // the bag and the tarp over it
         // Nor in the way from the fire to the tent, the bench or the block.
         var ways = Array.FindAll(spots, c => c.kind is CampSpot.Kind.Bed or CampSpot.Kind.Bench or CampSpot.Kind.Block);
         bool InTheWay(Vector3 p) => Array.Exists(ways, w =>
@@ -501,7 +501,8 @@ public class Drying : Chore
             var p = On(pole.rack.position + pole.rack.right * side + pole.rack.forward * ahead);
             if (Physics.CheckBox(p + Vector3.up * 0.9f, new Vector3(0.65f, 0.6f, 0.65f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore)) continue; // the tent, the woodpile, the block
             if (InTheWay(p)) continue;
-            float score = (bed ? Vector3.Distance(p, bed.transform.position) : 0) - 0.5f * Mathf.Abs(Vector3.Distance(p, fire) - 4);
+            float near = float.MaxValue; foreach (var t in beds) near = Mathf.Min(near, Vector3.Distance(p, t.transform.position));
+            float score = (beds.Length > 0 ? near : 0) - 0.5f * Mathf.Abs(Vector3.Distance(p, fire) - 4);
             if (score > best) (best, at) = (score, p);
         }
         root.position = at;
@@ -578,7 +579,7 @@ public class Drying : Chore
             steady.SetFloat("_Steady", 1);
             (look.sharedMaterial, look.shadowCastingMode, look.receiveShadows) = (steady, ShadowCastingMode.Off, false);
             var main = fume.main;
-            (main.maxParticles, main.startSize, main.startLifetime, main.startColor) = (28, new ParticleSystem.MinMaxCurve(0.35f, 0.7f), new ParticleSystem.MinMaxCurve(5, 7), new ParticleSystem.MinMaxGradient(new Color(0.6f, 0.64f, 0.7f, 0.8f))); // blue-grey; red under 0.7 so the shader does not take it for steam
+            (main.maxParticles, main.startSize, main.startLifetime, main.startColor) = (28, new ParticleSystem.MinMaxCurve(1.1f, 1.6f), new ParticleSystem.MinMaxCurve(5, 7), new ParticleSystem.MinMaxGradient(new Color(0.6f, 0.64f, 0.7f, 0.8f))); // blue-grey; red under 0.7 so the shader does not take it for steam
             var rate = fume.emission;
             (rate.rateOverTime, rate.enabled) = (4.5f, false);
             var mouth = fume.shape;

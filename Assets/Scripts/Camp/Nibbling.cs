@@ -21,7 +21,7 @@ public class Nibbling : Chore
     Transform fingers, fish;
     HandHold hold;
     Grip grip;
-    Mesh whole, left;
+    Mesh whole, left, raw;
     Pouch pouch;
     Angler angler;
 
@@ -48,6 +48,12 @@ public class Nibbling : Chore
             var look = fish.GetComponentInChildren<MeshFilter>();
             whole = look.sharedMesh;
             look.sharedMesh = left = Instantiate(whole);
+            var flesh = fish.Find("flesh");
+            if (flesh)
+            {
+                flesh.gameObject.SetActive(true);
+                flesh.GetComponent<MeshFilter>().sharedMesh = raw = new Mesh();
+            }
             Bounce.On(fish);
             hold = HandHold.Pinch(fingers, Vector3.zero, HandHold.Ahead(1), HandHold.ThumbSide(1));
         }
@@ -58,9 +64,10 @@ public class Nibbling : Chore
         (act, t, was) = (Act.Hold, 0, true);
     }
 
-    /// What is bitten off is drawn in to a ragged end.
     void Tear()
     {
+        if (raw) { TornFish.Tear(whole, left, raw, Cuts[bitten]); return; }
+        // A world built before 2026-12-30 has no flesh: the skin is drawn in to a ragged end. Goes when all worlds are newer.
         var at = whole.vertices;
         float cut = Cuts[bitten];
         for (int i = 0; i < at.Length; i++)
@@ -123,5 +130,5 @@ public class Nibbling : Chore
     /// Eaten or drunk beside a rod that waits, or on one's own seat: that is what the notebook tells of the night.
     public static bool Waits(Angler angler, Component who) => angler && angler.Laid || who.TryGetComponent<Stool>(out var stool) && stool.Sat;
 
-    void OnDestroy() { if (left) Destroy(left); }
+    void OnDestroy() { if (left) { Destroy(left); if (raw) Destroy(raw); } }
 }

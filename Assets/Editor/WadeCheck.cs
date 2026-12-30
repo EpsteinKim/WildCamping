@@ -32,6 +32,7 @@ public static class WadeCheck
         Bites(ground);
         Lines();
         Wade();
+        Behind();
     }
 
     /// Every place by itself, to lay beside the list from before a change (Logs/wade-spots.txt): where fish hold (as Holding.Begin has it), where a float and a fly get a bite and how strong the seam is, and where a hook near the bottom or just under the surface touches a stone.
@@ -96,6 +97,62 @@ public static class WadeCheck
             body.Move(new Vector3(way.x, -0.08f, way.y));
             var now = body.transform.position;
             if (Brook.Level(now) is var water && !float.IsNaN(water) && now.y < water - 0.9f && now.y < p.y) return null;
+        }
+        return null;
+    }
+
+    /// The way behind the falling water, right and out from the wall (WAY in Tools/make_fall_wall.py), the same on both sides: in to the middle and out again, as one walks who may step a metre aside.
+    /// The wall's rock once lay across it, and no list of places in the brook could show that.
+    static readonly Vector2[] Path = { new(17, 11), new(14, 5.8f), new(11, 3.6f), new(8, 0.6f), new(4, -1), new(0, -1.2f) };
+
+    static void Behind()
+    {
+        var closed = new List<string>();
+        foreach (int side in new[] { 1, -1 })
+            foreach (bool back in new[] { false, true })
+            {
+                string at = Walked(side, back, out int least);
+                Debug.Log($"WADE behind the fall, {(side > 0 ? "right" : "left")}, {(back ? "out" : "in")}: {(at == null ? "open" : "CLOSED at " + at)}, narrowest {least * Cell:0.00} m to choose from");
+                if (at != null) closed.Add(at);
+            }
+        // A check that cannot fail is none: with a block across the way it must say so.
+        var block = new GameObject("block").AddComponent<BoxCollider>();
+        var mid = Brook.Place(11, 3.6f);
+        (block.transform.position, block.size) = (new Vector3(mid.x, Brook.Ledge(11) + 1, mid.y), new Vector3(3, 3, 3));
+        Physics.SyncTransforms();
+        bool sees = Walked(1, false, out _) != null;
+        Object.DestroyImmediate(block.gameObject);
+        Physics.SyncTransforms();
+        if (closed.Count > 0 || !sees) Debug.LogError($"WADE FAILED: the way behind the fall is closed at {string.Join(", ", closed)}{(sees ? "" : "; the check did not see a block put there")}");
+        else Debug.Log("WADE BEHIND OPEN on both sides, in and out");
+    }
+
+    /// Null when one gets through, or else how far right of the fall it ends.
+    static string Walked(int side, bool back, out int least)
+    {
+        const int aside = 4;
+        var line = new List<(Vector2 at, Vector2 across)>();
+        for (int i = 1; i < Path.Length; i++)
+        {
+            Vector2 a = Path[i - 1] * new Vector2(side, 1), b = Path[i] * new Vector2(side, 1), way = (b - a).normalized;
+            for (float d = 0; d < (b - a).magnitude; d += 0.5f) line.Add((a + way * d, new Vector2(way.y, -way.x)));
+        }
+        if (back) line.Reverse();
+        Vector2 On(int i, int c) { var l = line[i].at + line[i].across * (c * Cell); return Brook.Place(l.x, l.y); }
+        least = 2 * aside + 1;
+        var now = new Dictionary<int, Vector3>();
+        for (int c = -aside; c <= aside; c++) // where one can stand at the beginning; under the overhang, so not from above it
+            if (On(0, c) is var p && Physics.Raycast(new Vector3(p.x, Brook.Ledge(line[0].at.x) + 1.6f, p.y), Vector3.down, out var hit, 3, ~(1 << 4), QueryTriggerInteraction.Ignore)
+                && !Physics.CheckCapsule(hit.point + Vector3.up * 0.85f, hit.point + Vector3.up * 1.3f, 0.45f, ~(1 << 4), QueryTriggerInteraction.Ignore)) now[c] = hit.point + Vector3.up * 0.1f;
+        for (int i = 0; i < line.Count; i++)
+        {
+            var next = new Dictionary<int, Vector3>();
+            foreach (var (from, p) in now)
+                for (int c = Mathf.Max(-aside, from - 2); c <= Mathf.Min(aside, from + 2); c++)
+                    if (!next.ContainsKey(c) && Go(p, On(i, c)) is { } there && there.y > Brook.Ledge(line[i].at.x) - 0.8f) next[c] = there; // not down into the pool
+            least = Mathf.Min(least, next.Count);
+            if (next.Count == 0) return $"{line[i].at.x:0.0}";
+            now = next;
         }
         return null;
     }

@@ -147,7 +147,7 @@ def straight(tree, x, z):
 line = np.array([np.nanmedian([straight(full, x, z) for z in (6, 9, 12, 15)] + [40]) if np.isfinite(straight(full, x, 9)) else np.nan for x in coarse]); ok = np.isfinite(line); line = np.interp(coarse, coarse[ok], line[ok])
 k = np.exp(-.5 * (np.arange(-15, 16) / 5) ** 2); line = np.convolve(np.pad(line, 15, 'edge'), k / k.sum(), 'valid'); run = np.concatenate([[0], np.cumsum(np.hypot(np.diff(coarse), np.diff(line)))])
 along = np.arange(0, run[-1], STEP); xs = np.interp(along, run, coarse); rows = 380
-midline = np.interp(xs, coarse, line); tx, ty = np.gradient(xs), np.gradient(midline); tl = np.hypot(tx, ty); inx, iny = -ty / tl, tx / tl # into the hill, square to the wall: heights are measured along it
+midline = np.interp(xs, coarse, line); tx, ty = np.gradient(xs), np.gradient(midline); tl = np.hypot(tx, ty); inx, iny = (np.convolve(np.pad(q / tl, 90, 'edge'), np.exp(-.5 * (np.arange(-90, 91) / 30) ** 2), 'valid') for q in (-ty, tx)); tl = np.hypot(inx, iny); inx, iny = inx / tl, iny / tl # into the hill, square to the wall: heights are measured along it. Smooth, or the columns cross each other and fold into a comb
 def cast(tree, i, z):
     hit = tree.ray_cast(Vector((xs[i] - 9 * inx[i], midline[i] - 9 * iny[i], z)), Vector((inx[i], iny[i], 0)), 60)[3]; return hit - 9 if hit is not None else np.nan
 def inward(y): return (y - midline[:, None]) * iny[:, None]
@@ -196,27 +196,44 @@ def relief(own, wide, amp):
         y=((h[k,l]*(1-s)+h[k+1,l]*s)*(1-r)+(h[k,l+1]*(1-s)+h[k+1,l+1]*s)*r)*size[own]/g; out=np.where(which[own]==(t==1),y,out)
     return np.clip(out,-.6,.6)*amp
 
-form = np.minimum(form, 5); H = np.minimum(np.minimum(blur(form, 2), blur(form, 14) + .9), plain - .5) # no pit deep enough to look like a hole, and room before the wall behind
+form = np.minimum(form, 5); H = np.minimum(np.minimum(blur(form, 2), blur(form, 30) + .7), plain - .5) # no pit deep enough to look like a hole, and room before the wall behind
 H = np.maximum(H, clear + .4)
 A = cells(4.4, 1.35, 8, .13); m = A.max() + 1; H = facets(H, A, .85, .26, .42, 3)
 # Equal blocks everywhere were a heap of stones: a third of the great ones stay whole, some part into a few, some are shattered.
 kind = dice.random(m)[A]; B, D = cells(2.5, 1.2, 8, .1), cells(1.35, .9, 8, .1)
 some, many = facets(H, B, .9, .2, .16, 3), facets(H, D, .85, .24, .12, 2); H = np.where(kind < .34, facets(H, B, .25, .1, .03, 1), np.where(kind < .72, some, many)) + relief(A, .5, .22)
-H = np.minimum(H, plain - .06) # the wall behind never comes through
+H = np.minimum(H, blur(H, 22) + .8) # nor any block sunk so far that it is a hole
+end = smooth(29, 33, np.abs(at)); H = H + end * (np.minimum(blur(H, 14), blur(plain, 14) - .3) - H) # rays graze the wall where it turns away: row by row they gave a comb of slivers
+H = H + (1 - end) * np.minimum(0, plain - .06 - H) # the wall behind never comes through
 # Back to the ground on top; clear of the falling water; and under the overhang no nearer to whoever walks behind the fall than the wall that was there.
 k = smooth((head - 3.3)[:, None], head[:, None], Z); H = H + k * (np.maximum(H, inward((.9 - rim)[:, None])) - H)
-H = H + 4 * smooth(33, 37.5, np.abs(at)) # its ends run into the wall behind
+H = H + 2 * smooth(33, 37.5, np.abs(at)) # its ends run into the wall behind
 H = np.maximum(H, clear); under = (Z < roof[:, None]) & (np.abs(at) < 19); H = np.where(under, np.clip(H, plain - .04, plain - .02), H)
-# How deep a place lies in a joint, for the colour: over a hand and over a stride.
-deep = np.clip(.64 - 2.4 * (H - blur(H, 2)) - .3 * (H - blur(H, 12)) + dice.normal(0, .08, m)[A] + np.where(kind < .72, dice.normal(0, .09, B.max() + 1)[B], dice.normal(0, .1, D.max() + 1)[D]), 0, 1) # and no two blocks quite of one tone
-P3 = np.stack([at + inx[:, None] * H, midline[:, None] + iny[:, None] * H, Z], -1); low1, low2 = P3[:, :1].copy(), P3[:, :1].copy(); low1[..., 1] += 1.2; low1[..., 2] += .1; low2[..., 1] += 4; low2[..., 2] += .5; up1 = P3[:, -1:].copy(); up1[..., 1] += 2.5; up1[..., 2] -= .4
+# What no triangle holds goes into a picture laid on the skin, 4 cm a point: its normals (red right, green up, blue out from the wall) and in alpha the tone, dark in the joints and no two blocks alike.
+# The edges wander by a hand's breadth and are chipped, and a crack runs along most joints: between two flat triangles the edge was drawn with a ruler.
+WIDE, HIGH = 2048, 1024; n0, n1 = X.shape
+I, J = np.meshgrid((np.arange(WIDE) + .5) / WIDE * (n0 - 1), (np.arange(HIGH) + .5) / HIGH * (n1 - 1), indexing='ij')
+def noise(s): q = blur(dice.normal(size=I.shape), s); return q / q.std()
+I2, J2 = np.clip(I + .45 * noise(2.5) + .8 * noise(9), 0, n0 - 1.001), np.clip(J + .45 * noise(2.5) + .8 * noise(9), 0, n1 - 1.001)
+def fine(a, i, j): k, l = i.astype(int), j.astype(int); s, t = i - k, j - l; return (a[k, l] * (1 - s) + a[k + 1, l] * s) * (1 - t) + (a[k, l + 1] * (1 - s) + a[k + 1, l + 1] * s) * t
+def pick(a): return a[np.rint(I2).astype(int), np.rint(J2).astype(int)]
+small = np.where(kind < .34, 0, np.where(kind < .72, 1 + B, 1 + B.max() + 1 + D)); block_ = pick(A * (small.max() + 1) + small)
+joint = np.zeros(I.shape); joint[1:] = np.maximum(joint[1:], block_[1:] != block_[:-1]); joint[:, 1:] = np.maximum(joint[:, 1:], block_[:, 1:] != block_[:, :-1]); joint = np.clip(blur(joint, 1) * 2.2, 0, 1) * smooth(-.6, .5, noise(14))
+h = fine(H, I2, J2); h = np.maximum(h, blur(h, 3) - .012 - .03 * np.clip(noise(5), 0, 2)) + .07 * joint + .003 * noise(1.3)
+tone = np.clip(.64 - 2.4 * (h - blur(h, 4.6)) - .3 * (h - blur(h, 28)) - .3 * joint + pick(dice.normal(0, .08, m)[A] + np.where(kind < .72, dice.normal(0, .09, B.max() + 1)[B], dice.normal(0, .1, D.max() + 1)[D])), 0, 1)
+flat = lambda a: np.interp(I[:, 0], np.arange(n0), a)[:, None]
+px, py, pz = flat(xs) + flat(inx) * h, flat(midline) + flat(iny) * h, fine(Z, np.clip(I, 0, n0 - 1.001), np.clip(J, 0, n1 - 1.001))
+du, dv = (np.stack([np.gradient(q, axis=ax) for q in (px, py, pz)], -1) for ax in (0, 1)); nn = np.cross(du, dv); nn /= np.linalg.norm(nn, axis=-1, keepdims=True); assert np.median(nn[..., 1]) < 0
+back = np.stack([flat(inx), flat(iny), flat(inx) * 0], -1); lost = (nn * back).sum(-1) > 0; nn = np.where(lost[..., None], -back, nn); print('LOST NORMALS', lost.mean().round(3)) # where the wall runs along the ray
+picture = bpy.data.images.new('fall_wall_n', WIDE, HIGH, alpha=True); picture.colorspace_settings.name = 'Non-Color'; picture.alpha_mode = 'CHANNEL_PACKED'
+picture.pixels.foreach_set(np.stack([nn[..., 0] * .5 + .5, nn[..., 2] * .5 + .5, -nn[..., 1] * .5 + .5, tone], -1).transpose(1, 0, 2).astype(np.float32).ravel()); picture.file_format = 'PNG'; picture.filepath_raw = os.path.abspath(out)[:-4] + '_n.png'; picture.save(); print('PICTURE', picture.filepath_raw)
+P3 = np.stack([at + inx[:, None] * H, midline[:, None] + iny[:, None] * H, Z], -1); fold = (np.diff(P3[..., 0], axis=0) * iny[1:, None] - np.diff(P3[..., 1], axis=0) * inx[1:, None]) < 0; print('FOLDED', [(round(float(xs[i]), 1), int(fold[i].sum())) for i in np.flatnonzero(fold.sum(1) > 20)][:40]); low1, low2 = P3[:, :1].copy(), P3[:, :1].copy(); low1[..., 1] += 1.2; low1[..., 2] += .1; low2[..., 1] += 4; low2[..., 2] += .5; up1 = P3[:, -1:].copy(); up1[..., 1] += 2.5; up1[..., 2] -= .4
 P3 = np.concatenate([low2, low1, P3, up1], 1); a, b = P3.shape[:2]; idx = np.arange(a * b).reshape(a, b)
 quads = np.stack([idx[:-1, :-1], idx[1:, :-1], idx[1:, 1:], idx[:-1, 1:]], -1).reshape(-1, 4); m = bpy.data.meshes.new('skin'); m.from_pydata(P3.reshape(-1, 3).tolist(), [], quads.tolist()); m.update()
 bm = bmesh.new(); bm.from_mesh(m); bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(m); bm.free()
 for o in pieces: bpy.data.objects.remove(o)
 skin = bpy.data.objects.new('skin', m); SCENE.collection.objects.link(skin); pieces = [skin]; print('SKIN', len(m.polygons), 'faces out', m.polygons[len(m.polygons) // 2].normal[:])
-def shade(c): # the joint colour at a point of the skin
-    i = np.interp(c[:, 0], xs, np.arange(len(xs))); t = np.clip((c[:, 2] - np.interp(c[:, 0], xs, foot)) / (np.interp(c[:, 0], xs, head) - np.interp(c[:, 0], xs, foot)), 0, 1) * (rows - 1); return deep[np.rint(i).astype(int), np.rint(t).astype(int)]
+v = np.zeros((len(m.loops), 2), np.float32); e = np.empty(len(m.loops), int); m.loops.foreach_get('vertex_index', e); v[:, 0] = (e // b) / (a - 1); v[:, 1] = np.clip((e % b - 2) / (rows - 1), 0, 1); m.uv_layers.new(name='UVMap').data.foreach_set('uv', v.ravel())
 
 # Blocks: kind of rock, right, out, height of its top, size, turn. Along the rim of the ledge their tops lie level with it; three stand where the water comes down and part it.
 rng = np.random.default_rng(4); blocks = []
@@ -239,6 +256,7 @@ for kind, x, o, top, size, yaw in ((12, -1.5, 4.9, .75, 1.15, 20), (2, 1.1, 5.4,
 # On the shoulders, and where the ends of the wall meet the ground, clear of the way.
 for kind, x, o, top, size, yaw in ((1, -20.5, 14.5, 2.6, 1.5, 30), (12, 21, 15.5, 2.2, 1.6, 200), (6, 21.5, 13.2, 3.0, 1.2, 60), (4, -24.5, 19.5, 2.6, 1.3, 80), (6, 25.5, 21, 2.0, 1.4, 10)): block(kind, x, o, top, size, yaw, 1.2)
 
+leaning = len(blocks)
 # Along the foot of the wall, behind the way, blocks lean half out of it, none further than one can pass.
 for side in (-1, 1):
     x = 9.5
@@ -266,6 +284,7 @@ for o, first, many in own:
         for i in np.flatnonzero(~seen):
             to = Vector(mids[i]) - e; far = to.length; hit = tree.ray_cast(e, to / far, far + .1)
             if hit[2] is not None and (hit[2] == first + i or hit[3] > far - .12): seen[i] = True
+    if any(o == b for b in blocks[leaning:]) and seen.mean() < .66: blocks.remove(o); bpy.data.objects.remove(o); print('SUNK', many); continue # only its tips came through the skin, like shards stuck on the wall
     t = F[first:first + many] - F[first:first + many].min()
     for _ in range(5): v = np.zeros(t.max() + 1, bool); v[t[seen].ravel()] = True; seen |= v[t].any(1)
     bm = bmesh.new(); bm.from_mesh(o.data); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.flatnonzero(~seen)], context='FACES'); crumbs(bm); bm.to_mesh(o.data); bm.free(); print('SEEN', o.name, many, int(seen.sum()))
@@ -288,17 +307,13 @@ def marks(o):
     for old in list(me.color_attributes): me.color_attributes.remove(old)
     me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', c.ravel())
 rock, heap = join(pieces, 'rock'), join(blocks, 'heap'); done = []
+while heap.data.uv_layers: heap.data.uv_layers.remove(heap.data.uv_layers[0])
+heap.data.uv_layers.new(name='UVMap').data.foreach_set('uv', np.full(len(heap.data.loops) * 2, -1, np.float32)) # the picture is not theirs
 for level, (a, b) in enumerate(((43000, 14000), (21500, 7000), (10500, 3000))):
     r, h = less(rock, 'a', a), less(heap, 'b', b); print('FOLDS', level, unfold(h.data)); marks(h); marks(r)
-    g = np.empty(len(r.data.vertices) * 4, np.float32); r.data.color_attributes['Col'].data.foreach_get('color', g); g[2::4] = 1; r.data.color_attributes['Col'].data.foreach_set('color', g)
-    o = join([r, h], f'fall_wall_LOD{level}')
-    e = o.modifiers.new('e', 'EDGE_SPLIT'); e.split_angle = math.radians(20); bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='e') # a joint is an edge, not a fold: with one normal on both sides the rock looked melted
-    # The tone is taken a little inside each face, after the split: so it breaks off at the joint too. Taken at the corners themselves it ran over both blocks like a smear of soot.
-    n = len(o.data.vertices); f = np.empty(len(o.data.polygons) * 3, int); o.data.polygons.foreach_get('vertices', f); f = f.reshape(-1, 3); c = points(o.data); mid = c[f].mean(1); s, k = np.zeros((n, 3)), np.zeros(n)
-    for q in range(3): np.add.at(s, f[:, q], mid); np.add.at(k, f[:, q], 1)
-    s = c + (s / np.maximum(k, 1)[:, None] - c) * .5; g = np.empty(n * 4, np.float32); col = o.data.color_attributes['Col'].data; col.foreach_get('color', g); g = g.reshape(-1, 4); own_ = g[:, 2] > .5; g[own_, 1] = shade(s[own_]); g[:, 2] = 0; col.foreach_set('color', g.ravel()); print('VERTICES', level, n)
+    e = h.modifiers.new('e', 'EDGE_SPLIT'); e.split_angle = math.radians(45); bpy.context.view_layer.objects.active = h; bpy.ops.object.modifier_apply(modifier='e')
+    o = join([r, h], f'fall_wall_LOD{level}'); print('VERTICES', level, len(o.data.vertices))
     for p in o.data.polygons: p.use_smooth = True
-    if not o.data.uv_layers: o.data.uv_layers.new(name='UVMap')
     done.append(o)
 for o in (rock, heap): bpy.data.objects.remove(o)
 print('FALL WALL', [len(o.data.polygons) for o in done])
@@ -311,8 +326,14 @@ if pictures:
     def mesh(name, v, f): m = bpy.data.meshes.new(name); m.from_pydata(v, [], f); o = bpy.data.objects.new(name, m); SCENE.collection.objects.link(o); return o
     def dye(o, c, glow=0):
         m = bpy.data.materials.new('m'); m.use_nodes = True; b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); b.inputs['Base Color'].default_value = (*c, 1); b.inputs['Emission Strength'].default_value = glow; o.data.materials.append(m)
+    def skinned(o): # with its picture, as the shader lays it on
+        t = o.data.materials[0].node_tree; N = lambda kind, **k: (lambda n: [setattr(n, a, v) for a, v in k.items()] and n or n)(t.nodes.new(kind)); L = t.links.new; b = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED')
+        uv, img, geo, flag, mix = N('ShaderNodeUVMap'), N('ShaderNodeTexImage', image=picture), N('ShaderNodeNewGeometry'), N('ShaderNodeSeparateXYZ'), N('ShaderNodeMix', data_type='VECTOR'); L(uv.outputs[0], img.inputs[0]); L(uv.outputs[0], flag.inputs[0])
+        c, y, j = N('ShaderNodeSeparateColor'), N('ShaderNodeCombineXYZ'), N('ShaderNodeVectorMath', operation='MULTIPLY_ADD'); L(img.outputs[0], c.inputs[0]); L(c.outputs[0], y.inputs[0]); L(c.outputs[2], y.inputs[1]); L(c.outputs[1], y.inputs[2])
+        L(y.outputs[0], j.inputs[0]); j.inputs[1].default_value = (2, -2, 2); j.inputs[2].default_value = (-1, 1, -1); g = N('ShaderNodeMath', operation='GREATER_THAN'); g.inputs[1].default_value = -.5; L(flag.outputs[0], g.inputs[0])
+        v = [i for i in mix.inputs if i.type == 'VECTOR' and i.name in 'AB']; L(g.outputs[0], mix.inputs[0]); L(geo.outputs['Normal'], v[0]); L(j.outputs[0], v[1]); L(next(q for q in mix.outputs if q.type == 'VECTOR'), b.inputs['Normal'])
     zs = np.linspace(0, 34, 20); water = mesh('water', [(s, -(1.85 + .9 * math.sqrt((34 - z) / 4.6)), z) for z in zs for s in (-1.7, 1.7)], [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(19)])
-    dye(mesh('back', wall.tolist(), wallfaces), (.3, .3, .3)); dye(mesh('pool', [(-60, -60, 0), (60, -60, 0), (60, 20, 0), (-60, 20, 0)], [(0, 1, 2, 3)]), (.1, .13, .13)); dye(done[0], (.35, .35, .35)); dye(water, (1, 1, 1), .5)
+    dye(mesh('back', wall.tolist(), wallfaces), (.3, .3, .3)); dye(mesh('pool', [(-60, -60, 0), (60, -60, 0), (60, 20, 0), (-60, 20, 0)], [(0, 1, 2, 3)]), (.1, .13, .13)); dye(done[0], (.35, .35, .35)); skinned(done[0]); dye(water, (1, 1, 1), .5)
     s = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); s.data.energy = 2.6; s.data.angle = .02; s.rotation_euler = [math.radians(a) for a in (48, 0, 35)]; SCENE.collection.objects.link(s)
     w = bpy.data.worlds.new('w'); SCENE.world = w; w.use_nodes = True; b = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND'); b.inputs[0].default_value = (.6, .75, 1, 1); b.inputs[1].default_value = .55
     SCENE.render.engine = 'CYCLES'; SCENE.cycles.samples = 12; SCENE.cycles.use_denoising = True; SCENE.cycles.max_bounces = 2; SCENE.render.resolution_x, SCENE.render.resolution_y = 960, 540; SCENE.view_settings.view_transform = 'Standard'; SCENE.render.image_settings.file_format = 'JPEG'

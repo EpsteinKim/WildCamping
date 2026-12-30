@@ -7,11 +7,22 @@
 
 TEXTURE2D(_Speck);
 
-float4 _FallFoot, _FallSun, _FallShade; // see Fall.shader
+float4 _FallFoot, _FallRight, _FallFace, _FallSun, _FallShade; // see Fall.shader
 
-// The mountain's rock where the fall keeps it wet. Vertex colour as in Rock.hlsl, and blue: how wet, alpha: how much moss grows.
+// The mountain's rock where the fall keeps it wet. Vertex colour as in Rock.hlsl, and blue: how wet, alpha: how much moss grows. A trace of red: the skin of Tools/make_fall_wall.py, whose picture (_NormalMapOS) holds its chipped edges and cracks, and in alpha the tone.
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
 {
+#if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
+    UNITY_BRANCH if (input.color.r > 0.002) // not isFrontFace: HDRP leaves that false where a material shows one side only
+    {
+        float4 own = SAMPLE_TEXTURE2D(_NormalMapOS, s_linear_clamp_sampler, input.texCoord0.xy);
+        // On a floor or a roof the picture, laid on from the front, is drawn out into stripes. Its red is the right of one who looks at the fall, which is Brook.Right the other way round.
+        float upright = smoothstep(0.92, 0.65, abs(input.tangentToWorld[2].y));
+        input.tangentToWorld[2] = normalize(lerp(input.tangentToWorld[2], mul(own.xyz * 2 - 1, float3x3(-_FallRight.xyz, float3(0, 1, 0), _FallFace.xyz)), upright));
+        input.color.g = lerp(input.color.g, own.a, upright);
+    }
+    input.color.r = 0;
+#endif
     DrySurface(input, V, posInput, surfaceData, builtinData);
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
     float3 p = GetAbsolutePositionWS(posInput.positionWS);
@@ -29,6 +40,14 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float streak = lerp(Cloud(float2((p.x + p.z * 0.8) / 23, p.y / 190)).r, Cloud(p.xz / 9).r, smoothstep(0.4, 0.75, n.y)), patch = Cloud(p.xz / 31 + p.y / 27).g * 0.55 + Cloud(float2(p.x + p.z * 0.8, p.y) / 5.3).r * 0.45;
     float4 g = float4(0, 0, 0, 1);
     UNITY_BRANCH if (fine > 0) g = lerp(g, Speck(_Speck, 0.9, p, ddx(posInput.positionWS), ddy(posInput.positionWS), n), fine);
+    // Grain on the flat faces for one who stands before them: the mountain's own pictures are four metres wide and leave them bare.
+    float near_ = saturate((24 - away) / 10);
+    UNITY_BRANCH if (near_ > 0)
+    {
+        float4 s = Grain(_CliffN, _CliffM, 1.3, p, ddx(posInput.positionWS), ddy(posInput.positionWS), n);
+        surfaceData.normalWS = normalize(surfaceData.normalWS - 0.7 * near_ * (s.xyz - surfaceData.normalWS * dot(surfaceData.normalWS, s.xyz)));
+        surfaceData.baseColor *= 1 + (s.w - 0.5) * 0.6 * near_;
+    }
     // Cushions lie on what looks up and in the corners; sheer rock stays bare.
     float seat = max(smoothstep(0.12, 0.6, n.y * 0.5 + surfaceData.normalWS.y * 0.5 + (g.w - 1) * 0.15), smoothstep(0.4, 0.15, input.color.g) * 0.7);
     // It is no carpet: worn off edges and in patches as wide as a stride, thick and yellow here, thin and brown there.

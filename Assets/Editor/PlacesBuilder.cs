@@ -207,7 +207,7 @@ public static class PlacesBuilder
         // Trunks that came down: in the shallows, and one washed ashore.
         foreach (var (x, z, yaw, roll, up) in Land.Small ? new[] { (1005f, 134f, 25f, 0f, 0.08f), (1016f, 158f, -50f, 0f, 0.05f), (1027f, 178f, 80f, 0f, 0.05f), (1014f, 143f, 70f, 0f, 0.1f) } : new[] { (1004f, 378f, 25f, 4f, 0.35f), (966f, 381f, -50f, -6f, 0.3f), (1019f, 352f, 80f, 8f, 0.3f), (1001f, 388.5f, 70f, 0f, 0.3f) })
         {
-            var snag = Model("snag", (n, _) => Skin("snag", "snag_d.jpg", "snag_n.jpg", 0.25f));
+            var snag = Model("snag", (n, _) => { var m = Skin("snag", "snag_d.jpg", "snag_n.jpg", 0.25f); m.SetFloat("_Thickness", 0.42f); return m; }); // Wet.hlsl knows it by this
             snag.transform.SetPositionAndRotation(new Vector3(x, Mathf.Max(-0.25f, Y(x, z)) + up, z), Quaternion.Euler(0, yaw, roll));
             snag.transform.localScale = Vector3.one * R(1.1f, 1.6f);
             if (Land.Small)

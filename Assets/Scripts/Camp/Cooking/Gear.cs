@@ -264,7 +264,7 @@ public static class Gear
     /// What a step takes, what one has of it, and where the rest lies.
     public static string Takes(Food[] needs, Func<Food, int> have) => string.Join(", ", needs.GroupBy(f => f).Select(g =>
         (Stuff.Name(g.Key) ?? g.Key switch { Food.Scrap => "생선 조각", Food.Feather => "깃털", Food.Hair => "사슴 털", _ => "잔가지" }) + $" {Math.Min(have(g.Key), g.Count())}/{g.Count()}" + (have(g.Key) >= g.Count() ? "" :
-        g.Key switch { Food.Scrap => "(챙긴 물고기)", Food.Feather => "(물가)", Food.Hair => "(낮은 가지)", >= Food.Tar => "(상인)", >= Food.Cord => "(작업대)", _ => "(숲)" })));
+        g.Key switch { Food.Scrap => "(챙긴 물고기)", Food.Feather => "(물가)", Food.Hair => "(낮은 가지)", Food.Resin => "(길가 가문비 줄기)", >= Food.Tar => "(상인)", >= Food.Cord => "(작업대)", _ => "(숲)" })));
 
     static bool Closed(string word) => (word[^1] - '가') % 28 != 0;
     /// Where it lies, to one who asks for it.
@@ -274,7 +274,7 @@ public static class Gear
         Food.Hair => "사슴 털은 숲의 낮은 가지에 걸려 있습니다", >= Food.Tar => $"{Stuff.Name(food)}{(Closed(Stuff.Name(food)) ? "은" : "는")} 상인에게 있습니다. 이틀이나 사흘에 한 번 아침에 배로 옵니다", _ => "잔가지는 숲 바닥의 마른 나무 밑에 있습니다",
     };
 
-    static string Where(Food food) => food switch { Food.Scrap => "챙긴 물고기에서 생선 조각", Food.Feather => "물가에서 새 깃털", Food.Hair => "숲의 낮은 가지에서 사슴 털", >= Food.Tar => "상인에게서 " + Stuff.Name(food), >= Food.Cord => "작업대에서 " + Stuff.Name(food), _ => "숲에서 마른 잔가지" };
+    static string Where(Food food) => food switch { Food.Scrap => "챙긴 물고기에서 생선 조각", Food.Feather => "물가에서 새 깃털", Food.Hair => "숲의 낮은 가지에서 사슴 털", Food.Resin => "야영지 곁 길가의 부러진 가문비 줄기에서 송진", >= Food.Tar => "상인에게서 " + Stuff.Name(food), >= Food.Cord => "작업대에서 " + Stuff.Name(food), _ => "숲에서 마른 잔가지" };
 
     /// The notebook's line: what it is, and that it can be made now or what is missing and where that lies.
     public static string Says(string does, Food[] needs, Func<Food, int> have) => Missing(needs, have) is { Count: > 0 } lacks

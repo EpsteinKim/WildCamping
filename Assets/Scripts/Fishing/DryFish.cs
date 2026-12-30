@@ -89,6 +89,6 @@ public static class DryFish
         m.SetFloat("_MetallicRemapMax", fresh.GetFloat("_MetallicRemapMax") * Mathf.Lerp(1, 0.75f, dry)); // the scales of a dried roach are still silver
         m.SetFloat("_IridescenceMask", fresh.GetFloat("_IridescenceMask") * (1 - dry));
         m.SetFloat("_Sheen", 0);
-        m.SetFloat("_Glints", 0);
+        m.SetFloat("_Glints", -1); // none, and FishSkin.hlsl knows by it what hangs by the fire
     }
 }

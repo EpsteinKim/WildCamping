@@ -289,8 +289,8 @@ if 'models' in args or 'crane' in args[:args.index('look') if 'look' in args els
     limb = branch([(.012, .0, -.030), (.002, .0005, -.0135), (-.014, .002, .0015), (-.029, .001, .019), (-.040, -.002, .043)], .0095, .0068, 22, 12, 0, tile=.3, end=None)
     from mathutils.kdtree import KDTree
     tree = KDTree(len(shaved)); [tree.insert(q, i) for i, q in enumerate(shaved)]; tree.balance()
-    def hook(p, n):   # its end hangs a hand above the fire's light: at .05 it still burned white. Soot is a dark brown grey, no black; the notches and the crotch, where the pot's bail rubs, are paler
-        dark = .25 + .20 * float(ease(.08, .60, p.z)) ** 1.3 + .35 * float(ease(.022, .010, p.length)); return dark + (.45 * float(ease(-.02, .2, p.z)) if n.x > -.3 and tree.find(p)[2] < .0015 else 0)
+    def hook(p, n):   # its end hangs a hand above the fire's light: at .05 it still burned white. Soot is a dark brown grey, no black; the crotch, where the pot's bail rubs, is paler. The notches look down into the smoke and take the fire's light full on: pale, they were white rings on a black post
+        dark = .25 + .20 * float(ease(.08, .60, p.z)) ** 1.3 + .35 * float(ease(.022, .010, p.length)); return dark * (.55 if n.x > -.3 and tree.find(p)[2] < .0015 else 1)
     sooted('hanger', join('hanger', [stick] + limb), (2600, 900, 160), hook)
     print('CRANE DONE', flush=True)
 if 'models' in args or 'chips' in args[:args.index('look') if 'look' in args else None]:

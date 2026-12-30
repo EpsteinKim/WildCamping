@@ -41,6 +41,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #ifdef _SOOT
     // What smoke has blackened is dull (the crane over the fire, Tools/make_firewood.py). Not under _TWIGS: a mesh without a second UV hands it the first, and it took the poles for branches.
     surfaceData.perceptualSmoothness *= input.color.r;
+    surfaceData.baseColor *= lerp(1, ByTheFire(GetAbsolutePositionWS(posInput.positionWS), _Hearth), smoothstep(0.2, 0.7, input.color.r)); // the bare poles; the sooty ones are dark enough
     surfaceData.metallic = saturate(1 - 2 * input.color.r); // no metal: this alone takes away the 4 % that anything else mirrors, by which a black hook a hand above the flames shone white
 #endif
     if (abs(_Thickness - 0.55) < 0.01) surfaceData.baseColor = ByTheLamp(surfaceData.baseColor, GetAbsolutePositionWS(posInput.positionWS)); // the forked sticks others left on the shore (PlacesBuilder)

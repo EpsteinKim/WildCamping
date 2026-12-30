@@ -64,6 +64,7 @@ public static partial class WalkCheck
         GuideBuilder.Survey(player.GetComponent<SketchMap>());
         player.GetComponent<SketchMap>().Begin();
         Call(guide, "Start");
+        Call(Object.FindAnyObjectByType<Stream>(), "Start"); // which way the fall looks: its rock's shader asks
         Angler.Catches.Clear();
         clock = 0;
     }

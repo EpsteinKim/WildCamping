@@ -120,6 +120,9 @@ public static class Bench
                 yield break;
             }
 
+            // -smoker: the smoker built, three fish hung and its fire laid, as SmokerCheck does it; nothing saved where the player's journey is.
+            // After 6 s of settling, from 4 m before its opening and from 22 m with the firs behind it. -hour sets the hour as for the other views.
+            if (Has("-smoker")) { yield return Smoker(rt, report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
             if (Has("-dispatch")) { yield return Dispatch(report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
             if (Has("-who")) { yield return Who(report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
 
@@ -583,6 +586,60 @@ public static class Bench
             var sums = new float[w * (rt.height / side)];
             for (int i = 0; i < pixels.Length; i++) { int at = i / rt.width / side * w + i % rt.width / side; if (at < sums.Length) sums[at] += pixels[i].g / (float)(side * side); }
             return sums;
+        }
+
+        IEnumerator Smoker(RenderTexture rt, StringWriter report)
+        {
+            global::Save.Folder = folder;
+            var camper = GetComponentInParent<Camper>();
+            var levels = Gear.Kept(); levels[(int)Gear.Thing.Smoker] = 1; Gear.Restore(levels);
+            yield return null;
+            var smoker = Drying.Of(camper.gameObject, true);
+            if (!smoker) { report.WriteLine("no smoker"); yield break; }
+            double now = global::Save.Clock(), from = now - 1.5;
+            smoker.Restore(new System.Collections.Generic.List<Drying.Hung>
+            {
+                new() { kg = 0.12f, kind = "피라미", from = from, slot = 0, smoked = true },
+                new() { kg = 0.18f, kind = "빙어", from = from, slot = 1, smoked = true },
+                new() { kg = 0.15f, kind = "피라미", from = from, slot = 2, smoked = true },
+            });
+            smoker.LayFire(from);
+            var built = smoker.rack.root;
+            var fire = camper.fire.transform.position;
+            var flap = Vector3.ProjectOnPlane(fire - built.position, Vector3.up).normalized;
+            var ground = camper.ground;
+            float Y(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
+            // 22 m off where most firs stand behind it (SmokerCheck.Smoke chose the same way).
+            var data = ground.terrainData; Vector3 far = built.position + flap * 22; int most = -1;
+            for (int k = 0; k < 24; k++)
+            {
+                var away = Quaternion.Euler(0, k * 15, 0) * Vector3.forward;
+                var stand = built.position - away * 22;
+                if (Y(stand) < built.position.y - 1.5f) continue;
+                int count = 0;
+                foreach (var t in data.treeInstances)
+                {
+                    var at = Vector3.Scale(t.position, data.size) + ground.transform.position - built.position; at.y = 0;
+                    if (at.magnitude is > 15 and < 150 && Vector3.Angle(at, away) < 3) count++;
+                }
+                if (count > most) (most, far) = (count, stand);
+            }
+            void Look(Vector3 feet, Vector3 at) { feet.y = Y(feet) + 1.65f; transform.SetPositionAndRotation(feet, Quaternion.LookRotation(at - feet)); }
+            var fume = built.GetComponentInChildren<ParticleSystem>(true);
+            void Count(string when)
+            {
+                if (!fume) { report.WriteLine($"{when}: no smoke"); return; }
+                var dots = new ParticleSystem.Particle[64]; int alive = fume.GetParticles(dots); float sum = 0, top = 0;
+                for (int i = 0; i < alive; i++) { float a = dots[i].GetCurrentColor(fume).a / 255f; sum += a; top = Mathf.Max(top, a); }
+                report.WriteLine($"{when}: hour {Day.Hour:0.0}, {alive} smoke particles, alpha mean {(alive > 0 ? sum / alive : 0):0.00} largest {top:0.00}, visible {fume.GetComponent<ParticleSystemRenderer>().isVisible}");
+            }
+            Look(built.position + flap * 4, built.position + Vector3.up * 1.6f);
+            yield return new WaitForSeconds(6);
+            Count("4 m"); Save(rt, "smoker-4m");
+            Look(far, built.position + Vector3.up * 1.4f);
+            for (int f = 0; f < 30; f++) yield return null;
+            Count($"22 m, {most} firs behind"); Save(rt, "smoker-22m");
+            report.WriteLine($"smoker at {built.position}, fire {Vector3.Distance(built.position, fire):0.0} m, seen from {far}");
         }
 
         void Save(RenderTexture rt, string name)

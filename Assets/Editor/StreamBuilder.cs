@@ -366,7 +366,7 @@ public static class StreamBuilder
                     for (int l = 0; l < layers; l++) paint[z, x, l] = l == layer ? amount : paint[z, x, l] * keep;
                 }
                 // Green banks, ferns and litter in the shade of the hollow, gravel at the water.
-                if (off < 9) { Put(Grass, 0.8f * Ease(9, 3, off) * Ease(0.25f, 0.5f, patch)); Put(Litter, 0.85f * Ease(8, 5, off) * Ease(2.6f, 3.6f, off) * Ease(0.55f, 0.45f, patch)); }
+                if (off < 9) { Put(Grass, 0.8f * Ease(9, 3, off) * Ease(0.25f, 0.5f, patch)); Put(Litter, 0.85f * Wooded(Beside(p).s) * Ease(8, 5, off) * Ease(2.6f, 3.6f, off) * Ease(0.55f, 0.45f, patch)); }
                 // The hollow before the fall: moss and grass with litter blown together in heaps, running out unevenly.
                 float hollow = Ease(1.15f, 0.65f, new Vector2(local.x / 27, (local.y - 13) / 22).magnitude + (Noise(p.x / 8 + 40, p.y / 8) - 0.5f) * 0.9f), heap = Noise(p.x / 3.7f, p.y / 3.7f + 60) * 0.6f + patch * 0.4f;
                 if (hollow > 0)
@@ -452,6 +452,14 @@ public static class StreamBuilder
         waterSkin.SetTexture("_FallWater", Picture("Assets/Art/Stream/fall.png"));
         foreach (var map in new[] { "_GroundNoise", "_GroundShape", "_GroundCrag" }) wallSkin.SetTexture(map, ground.materialTemplate.GetTexture(map));
         wallSkin.SetTexture("_Speck", AssetDatabase.LoadAssetAtPath<Texture2D>(Cover + "boulder_grain.jpg")); // imported by Forest.Boulder
+        const string skin = "Assets/Art/Climb/fall_wall_n.png";
+        var laid = (TextureImporter)AssetImporter.GetAtPath(skin);
+        if (laid.sRGBTexture)
+        {
+            (laid.sRGBTexture, laid.alphaIsTransparency, laid.wrapMode, laid.anisoLevel, laid.textureCompression) = (false, false, TextureWrapMode.Clamp, 4, TextureImporterCompression.CompressedHQ);
+            laid.SaveAndReimport();
+        }
+        wallSkin.SetTexture("_NormalMapOS", AssetDatabase.LoadAssetAtPath<Texture2D>(skin));
         foreach (var layer in new[] { "Rock", "Cliff" })
             foreach (var map in new[] { "D", "N", "M" }) wallSkin.SetTexture($"_{layer}{map}", Picture($"Assets/Art/Ground/{layer.ToLower()}_{map.ToLower()}.jpg"));
     }
@@ -2143,6 +2151,9 @@ public static class StreamBuilder
         var part = AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponentsInChildren<MeshFilter>().First(f => f.name.EndsWith("_LOD" + level));
         var turn = part.transform.localToWorldMatrix;
         var marks = part.sharedMesh.colors;
+        var laid = part.sharedMesh.uv; // where its own picture lies on the skin; the loose blocks have -1
+        int own = laid.Length;
+        Debug.Assert(own == part.sharedMesh.vertexCount, "fall_wall.fbx has no uv");
         var s = new Shape();
         foreach (var v in part.sharedMesh.vertices)
         {
@@ -2150,7 +2161,7 @@ public static class StreamBuilder
             l.y -= Sunk(l.x);
             var p = Brook.Place(l.x, l.z);
             s.points.Add(new Vector3(p.x, Brook.Floor + l.y, p.y));
-            s.uvs.Add(new Vector2(l.x, l.y) / 5);
+            s.uvs.Add(laid[s.uvs.Count].x > -0.5f ? laid[s.uvs.Count] : new Vector2(l.x, l.y) / 5);
             s.colours.Add(default);
         }
         // Without the block that stood right under the fall: a box with a flat lid. A round one lies there now (Boulders).
@@ -2185,7 +2196,7 @@ public static class StreamBuilder
         }
         var mesh = s.Save("fall_scans_" + level);
         var normals = mesh.normals;
-        mesh.colors = s.points.Select((p, i) => Damp(p, normals[i], edges[i])).ToArray();
+        mesh.colors = s.points.Select((p, i) => { var c = Damp(p, normals[i], edges[i]); if (i < own && laid[i].x > -0.5f) c.r = 0.005f; return c; }).ToArray(); // a trace of red: WetWall.hlsl lays the picture on it. From 0.01 on Rock.hlsl takes it for the practice cliff
         mesh.Optimize();
         var box = mesh.bounds;
         Debug.Log($"STREAM scanned rock at the fall, level {level}: {t.Length / 3} triangles, {box.size}, middle {Brook.Local(new Vector2(box.center.x, box.center.z))}");

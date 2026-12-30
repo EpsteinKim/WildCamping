@@ -115,7 +115,7 @@ public static partial class WalkCheck
     public static void FiresideHands()
     {
         Ready(19, 0);
-        (W, H) = (1920, 1080);
+        (W, H) = (1600, 900);
         var (pouch, whittling, _) = Workbench();
         Carving.All.Clear(); Keep("rod", "slept");
         angler.TakeUp(Tackle.Lure, true); angler.Spares = 2;
@@ -127,19 +127,29 @@ public static partial class WalkCheck
         Stand(stool.transform.position + (stool.transform.position - fire).normalized * 0.3f, fire); Kindle();
         typeof(Camper).GetMethod("SitDown", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(camper, new object[] { stool }); Play(3);
         void Turn() { wheel = 1; Play(Dt * 1.5f); }
+        string mark = "dusk-";
+    again:
         camper.Tick(Dt, false, false, 0, false, true); Play(1);
         for (int i = 0; i < 6 && !pouch.Offer(null).Contains("루어 깎기"); i++) Turn();
         Play(0.2f, true); Debug.Log($"WALK whittling {whittling.Busy} on the seat {camper.Seated}, pouch: {pouch.Offer(null)}");
         Play(2); Turn(); Play(0.5f); Play(Dt * 1.5f, true);
-        Play(3.7f);
-        Shot("seat-carve"); Play(0.1f); Shot("seat-curl0"); Play(0.1f); Shot("seat-curl1");
+        Play(3.5f);
+        Shot(mark + "carve");
+        for (int i = 0; i < 5; i++) { Play(0.1f); Shot($"{mark}stroke{i}"); }
         Until(() => whittling.Now.Choosing, 9); Turn(); Play(Dt * 1.5f, true);
         Play(1); Until(() => whittling.Now.Choosing, 9); Turn(); Play(Dt * 1.5f, true);
-        Until(() => !whittling.Busy, 20); Play(2);
+        Until(() => whittling.Now.Made, 20); Play(1.2f); Shot(mark + "lure"); Until(() => !whittling.Busy, 20); Play(2);
         var lying = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include).Where(r => r.transform.parent && r.transform.parent.name is "Curl of wood" or "Flake of bark" || r.name is "Curl of wood" or "Flake of bark").ToArray();
         foreach (var r in lying) Debug.Log($"WALK lying {r.transform.parent?.name} on {r.gameObject.activeInHierarchy}, {r.bounds.center - player.transform.position} from the feet");
-        float pitch = walker.Pitch; walker.Pitch = 68; Play(0.1f); Shot("feet");
+        float pitch = walker.Pitch; walker.Pitch = 68; Play(0.1f); Shot(mark + "feet");
         walker.Pitch = pitch;
+        if (mark == "dusk-")
+        {
+            mark = "noon-"; day.Show(12); UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset();
+            angler.Spares = 2; pouch.Put(Food.Twigs); pouch.Put(Food.Feather); camper.fire.Sim.Add(); Play(1);
+            goto again;
+        }
+        camper.fire.Sim.Add();
         day.Show(20.4f); Play(6); Shot("warm-dusk"); Debug.Log($"WALK cold {Warmth.ColdAt(cam.transform.position.y):0.00}, sun {Day.ToSun(Day.Clock).y:0.000}, at hearth {Bounce.AtHearth:0.00}, beside {Bounce.FireBeside:0.00}");
         day.Show(21.5f); Play(0.4f); Shot("warm-night"); Debug.Log($"WALK at hearth {Bounce.AtHearth:0.00}, beside {Bounce.FireBeside:0.00}");
         day.Show(19); camper.Tick(Dt, false, false, 0, true); Play(3);

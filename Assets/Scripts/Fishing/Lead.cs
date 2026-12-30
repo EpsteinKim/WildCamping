@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// Where to throw to a fish that has been seen, so that the current, or the line wound in, brings it before that fish: looked for back up the current from the fish, by the same reach and the same
@@ -24,6 +25,7 @@ public static class Lead
         {
             if (rig == Rig.Fly && !passes && Wary.Line(ToLine(fish, stand, p), Shy) > Wary.Uneasy) return false;
             nearest = Mathf.Min(nearest, Flat(p - fish));
+            if (passes && Vector3.Dot(p - fish, face) < 0 || Vector3.Dot(p - fish, face) < -Wary.Notices) break; // by, and it comes no nearer
             if (gone >= Settles) passes |= rig == Rig.Fly ? Wary.InLane(p - fish, face) : rig == Rig.Lure ? Wary.ToLure(Habit.Current, 1, Flat(p - fish)) == Lured.Follows : Flat(p - fish) < Wary.Notices - 0.5f; // the hook hangs lower than the float
             var way = rig == Rig.Lure ? Level(stand - p) : Level(flow(p));
             float pace = rig == Rig.Lure ? 0.7f : way.magnitude;
@@ -34,40 +36,42 @@ public static class Lead
         return passes;
     }
 
-    /// The place to throw at from `stand`, `least` to `most` metres off and best at `best`; null where nothing passes. `open`: water deep and free enough to throw at.
-    public static Vector3? Above(Rig rig, Vector3 stand, Vector3 fish, Vector3 face, float least, float most, float best, Func<Vector3, Vector3> flow, Func<Vector3, bool> open)
-    {
-        Vector3? found = null;
-        float worth = 0;
-        var across = Vector3.Cross(Vector3.up, face).normalized;
-        for (float aside = -0.6f; aside < 0.7f; aside += 0.2f)
-        {
-            var p = fish + across * aside;
-            for (float up = Step; up < 5; up += Step)
-            {
-                var back = Level(flow(p));
-                if (back.sqrMagnitude < 1e-4f) break;
-                p -= back.normalized * Step;
-                float far = Flat(p - stand);
-                if (up < 0.9f || far < least || far > most || !Passes(rig, p, stand, fish, face, flow, out float nearest)) continue;
-                float now = 1 - 0.4f * nearest - 0.3f * Mathf.Abs(far - best);
-                for (int i = 0; i < 4; i++) if (Passes(rig, p + (i < 2 ? face : across) * (i % 2 == 0 ? Error : -Error), stand, fish, face, flow, out _)) now++;
-                if (now > worth && open(p)) (worth, found) = (now, p);
-            }
-        }
-        return found;
-    }
-
-    /// The same, and the place to stand: a first fly cast goes `best` metres and no less, so one stands up to a metre and a half farther back, until the ring is that far off. From nearer the line itself came down over the fish (walk/494).
-    /// `stands`: whether one can stand there and throw to that ring.
-    public static (Vector3 stand, Vector3 lands)? From(Rig rig, Vector3 stand, Vector3 fish, Vector3 face, float least, float most, float best, Func<Vector3, Vector3> flow, Func<Vector3, bool> open, Func<Vector3, Vector3, bool> stands)
+    /// Where to stand and where to throw, `least` to `most` metres off and best at `best`. A first fly cast goes `best` metres and no less, so there one stands up to a metre and a half farther back than `stand`, until the
+    /// ring is that far off: from nearer the line itself came down over the fish (walk/494). Reckoned a ring at a time, for all at once takes some 10 ms: the last one given is the answer, null where nothing passes.
+    /// `open`: water deep and free enough to throw at. `stands`: whether one can stand there and throw to that ring.
+    public static IEnumerable<(Vector3 stand, Vector3 lands)?> From(Rig rig, Vector3 stand, Vector3 fish, Vector3 face, float least, float most, float best, Func<Vector3, Vector3> flow, Func<Vector3, bool> open, Func<Vector3, Vector3, bool> stands)
     {
         (Vector3, Vector3)? found = null;
         float off = 99;
-        var away = Level(stand - fish).normalized;
+        Vector3 away = Level(stand - fish).normalized, across = Vector3.Cross(Vector3.up, face).normalized;
         for (float back = 0; back < (rig == Rig.Fly ? 1.6f : 0.1f); back += Step)
-            if (stand + away * back is var at && Above(rig, at, fish, face, least, most, best, flow, open) is { } lands && Mathf.Abs(Flat(lands - at) - best) is var now && now < off && (back == 0 || stands(at, lands))) (off, found) = (now, (at, lands));
-        return found;
+        {
+            var at = stand + away * back;
+            var lands = fish;
+            float worth = 0;
+            for (float aside = -0.6f; aside < 0.7f; aside += 0.2f)
+            {
+                var p = fish + across * aside;
+                for (float up = Step; up < 5; up += Step)
+                {
+                    var upstream = Level(flow(p));
+                    if (upstream.sqrMagnitude < 1e-4f) break;
+                    p -= upstream.normalized * Step;
+                    float far = Flat(p - at);
+                    if (up < 0.9f || far < least || far > most) continue;
+                    if (Passes(rig, p, at, fish, face, flow, out float nearest))
+                    {
+                        float now = 1 - 0.4f * nearest - 0.3f * Mathf.Abs(far - best);
+                        for (int i = 0; i < 4 && now + 4 - i > worth; i++) if (Passes(rig, p + (i < 2 ? face : across) * (i % 2 == 0 ? Error : -Error), at, fish, face, flow, out _)) now++;
+                        if (now > worth && open(p)) (worth, lands) = (now, p);
+                    }
+                    yield return found;
+                }
+            }
+            float astray = Mathf.Abs(Flat(lands - at) - best);
+            if (worth > 0 && astray < off && (back == 0 || stands(at, lands))) (off, found) = (astray, (at, lands));
+        }
+        yield return found;
     }
 
     static float ToLine(Vector3 fish, Vector3 stand, Vector3 fly)

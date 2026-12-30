@@ -37,3 +37,7 @@
 - `Assets/Editor/TraderBuilder.cs`: 물가에서 불에 가장 가까운 자리(저장된 세계에서 불까지 20 m, 내 배까지 5.7 m). 배는 내 배의 선체를 그대로 복제. BoatBuilder, LiesBuilder, BoulderBuilder 뒤, GuideBuilder 앞에서 부른다.
 - 짐: `Tools/make_trader_pictures.py`(그림 한 장에 모음), `Tools/make_trader.py`(Blender). 상자 둘, 방수포, 바구니, 주전자, 담요, 손저울, 장부판, 고물의 종과 천.
 - 사람은 없다.
+
+## 사람 (회색 단계, 아직 게임에 없음)
+- `Tools/make_trader_person.py`: 몸은 Blender Studio Human Base Meshes(CC0, 손과 같은 원본), 모자는 Poly Haven fishermans_hat(PierreB3D, CC0), 바지/저고리/판초는 그 몸 위에 떨어뜨린 천, 장화는 발의 볼록한 껍질. 배의 뒤 상자에 앉아 발은 가운데 가로판에.
+- 남은 차례: 손가락 굽히기, 소매와 바지의 잔주름, 판초 두께와 무게(실물은 더 뻣뻣하고 곧게 떨어짐), 목깃; 그다음 재질과 얼굴(모자 그늘), 삼각형 줄이기와 LOD, 숨쉬기와 고개(머리, 목, 가슴 뼈 셋이면 됨), 배에 앉히기.

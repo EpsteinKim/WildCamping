@@ -18,6 +18,8 @@ public class Warmth : MonoBehaviour
     public static float Wet;
     /// One sits on a pad of deer hair (Stool): what warms lasts as long as after a bath.
     public static bool Padded;
+    /// One sits with the trader's blanket round the knees (Trader).
+    public static bool Wrapped;
 
     /// 0 to 1, what is left of a meal in the belly: while there is any, what warms lasts twice as long.
     public static float Fed { get; private set; }
@@ -44,7 +46,7 @@ public class Warmth : MonoBehaviour
     /// A burning fire near by (FireSim.Warms).
     public static void Glow(float seconds) => Level = FireSim.Warms(Level, seconds);
 
-    void Awake() => (Level, Deep, Wet, Padded, Fed) = (0, 0, 0, false, 0);
+    void Awake() => (Level, Deep, Wet, Padded, Wrapped, Fed) = (0, 0, 0, false, false, 0);
 
     void Start()
     {
@@ -66,7 +68,7 @@ public class Warmth : MonoBehaviour
     {
         float dt = Time.deltaTime;
         if (dt <= 0) return;
-        Level = Mathf.Max(0, Level - dt / Lasts * (Deep > 0 || Padded ? 0.33f : 1) * (Fed > 0 ? 0.5f : 1));
+        Level = Mathf.Max(0, Level - dt / Lasts * (Padded ? Gear.Cools : Deep > 0 ? 0.33f : 1) * (Wrapped ? 0.6f : 1) * (Fed > 0 ? 0.5f : 1));
         Fed = Mathf.Max(0, Fed - dt / FedLasts);
         Deep = Mathf.Max(0, Deep - dt / DeepLasts);
         Wet = Mathf.Max(0, Wet - dt / Dries);

@@ -216,7 +216,7 @@ public class Frame : MonoBehaviour
     void Quieten(float dt)
     {
         float target = silent ? 1 : 0;
-        soft.weight = Mathf.MoveTowards(soft.weight, phase == Phase.Pause ? 1 : 0, dt / 0.35f);
+        soft.weight = Mathf.MoveTowards(soft.weight, phase == Phase.Pause && !clear ? 1 : 0, dt / 0.35f);
         if (hush == target) return;
         hush = Mathf.MoveTowards(hush, target, dt / 0.35f);
         AudioListener.volume = Settings.Now.master * (1 - hush);
@@ -296,8 +296,32 @@ public class Frame : MonoBehaviour
         PauseWords();
     }
 
+    /// Another feature's sheet over the world, which stands still but is not blurred: `make` fills it, and is called again by whoever wants it drawn anew. False when nothing can be opened now.
+    public static bool Lay(Func<VisualElement, Page> make)
+    {
+        if (!self || self.phase is not (Phase.Play or Phase.Pause)) return false;
+        if (self.phase == Phase.Play)
+        {
+            self.phase = Phase.Pause;
+            self.clear = true;
+            Time.timeScale = 0;
+            Cursor.lockState = CursorLockMode.None;
+            self.Show();
+            self.fades++;
+            self.black.style.opacity = 0;
+        }
+        self.page = make(self.words);
+        return true;
+    }
+
+    /// The sheet is put away and the world goes on.
+    public static void Lift() { if (self && self.clear) self.Resume(); }
+
+    bool clear; // what lies there is another feature's, to be read with the world in sight
+
     void Resume()
     {
+        clear = false;
         phase = Phase.Play;
         silent = false;
         Time.timeScale = 1;
@@ -437,7 +461,7 @@ public class Frame : MonoBehaviour
             Key("걷기 / 달리기", "W A S D / Shift"),
             Key("뛰기", "Space"),
             Key("보고 있는 것 쓰기 (앉기, 불, 요리, 바위, 배)", "E"),
-            Key("노 젓기 / 돌기 / 노 거두기, 닻", "W S / A D / E"),
+            Key("노 젓기 / 힘껏 / 돌기 / 노 거두기, 닻", "W S / Shift / A D / E"),
             Key("던지기 (눌렀다 놓기) / 채기 (물면 낚싯대를 휙 당기기)", "왼쪽 버튼", true),
             Key("줄 감기 (세게 달아날 때는 놓기)", "오른쪽 버튼"),
             Key("낚싯대 바꿔 들기", "Q"),

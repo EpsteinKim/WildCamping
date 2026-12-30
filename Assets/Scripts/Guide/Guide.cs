@@ -161,7 +161,7 @@ public partial class Guide : MonoBehaviour
     {
         if (Goals.Named(words) is { } name) Hear(name);
         if (words.Contains("큰 돌 바로 아래") || words.Contains("바위 바로 아래")) slackAge = 0;
-        if (words.Contains("필요한 것은 N")) notebook.Mention();
+        if (words.Contains("필요한 것은 N") || words.Contains("장비 쪽")) notebook.Mention();
     }
 
     /// The first good fish that got away: that it can be gone back for, and where that stands.
@@ -179,8 +179,10 @@ public partial class Guide : MonoBehaviour
     {
         if ((crafted += 0.25f) < 180 || !Hint.Rested || Busy || !pouch || pouch.Open || !camper.HandsFree || Rower.Under || !Hint.Clear || walker.Gazing) return;
         bool evening = kept.slept && Day.Hour is > 17 and < 23 && !Hint.Told("laid float") && !Hint.Told("laid");
+        int today = (int)(Save.Clock() / 24);
         var (key, words) = Crafts.Next(new()
         {
+            day = today,
             all = Angler.Catches, have = have ??= pouch.Count, told = toldOf ??= Hint.Told, late = angler.Late, floats = angler.Way == Tackle.Float,
             fork = (angler.Late > 2 || evening) && Where(Goals.Fork) != null, rests = rests ? rests.Carried : 0, ate = kept.ate, shore = !away,
             rack = Where(Goals.Rack) != null, bag = camper.FishInBag, small = camper.FishInBag > 1 && camper.RawFish(DryFish.Most) != null, full = pouch.Full,
@@ -192,6 +194,7 @@ public partial class Guide : MonoBehaviour
         if (key == null) return;
         crafted = 0;
         Hint.Once(key, words);
+        if (key.StartsWith("ready ") && Hint.Told(key)) Hint.First(Crafts.Today(today));
     }
     Func<Food, int> have;
     Func<string, bool> toldOf;
@@ -390,7 +393,8 @@ public partial class Guide : MonoBehaviour
             rod = kept.rod |= angler.Way != Tackle.Float, boat = kept.boat |= Rower.Under && cast, aboard = Rower.Under, rowing = Rower.Under && Rower.Under.Stowed < 1, moored = Rower.Under && Rower.Under.Sim.Anchor != null, over = Rower.Under && Over(Rower.Under.Sim.At), lamp = lantern && lantern.Busy ? 1 : Lamplight.Set ? 2 : 0, night = Day.Hour is > 19.5f or < 4.5f, brook = far < 25 || post != null, riffle = far >= 25 && post == null && atBrook, nearing = far is > 130 and < 200, hearth = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 6 * 6, camp = Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 40 * 40, slung = rods && rods.Slung > 0, floats = rods && rods.Slung == 0,
             fish = all.Count, kinds = kinds.Count, stream = stream, dark = dark,
             ground = Brief(Grounds.Name(Grounds.Now)), wish = wish, wishAt = wishAt, rig = rig, back = back, wormless = wormless, noon = noon,
-            ledger = angler.Way == Tackle.Float && angler.Ledger, waits = angler.Laid, beside = angler.Laid && !angler.Far, rings = angler.Rung, tea = flask ? flask.Left : 0, soup = flask && flask.Soup, dried = pouch && Warmth.Fed < 0.3f && pouch.Has(Food.Dried) && Warmth.ColdAt(eye.position.y) > 0.1f, seat = (stool || TryGetComponent(out stool)) && (stool.Sat || stool.Near(5)) ? stool.Sat ? 2 : 1 : 0,
+            ledger = angler.Way == Tackle.Float && angler.Ledger, waits = angler.Laid && angler.Thrown, beside = angler.Laid && angler.Thrown && !angler.Far, // in the boat's cradle it may lie with nothing out
+             rings = angler.Rung, tea = flask ? flask.Left : 0, soup = flask && flask.Soup, dried = pouch && Warmth.Fed < 0.3f && pouch.Has(Food.Dried) && Warmth.ColdAt(eye.position.y) > 0.1f, seat = (stool || TryGetComponent(out stool)) && (stool.Sat || stool.Near(5)) ? stool.Sat ? 2 : 1 : 0,
             lead = rig?.Contains("봉돌") == true && !angler.Ledger, onWorm = rig?.StartsWith(Pouch.Name(Food.Worm)) == true, there = !away && Where(wishAt) is { } water && Flat(water - transform.position).magnitude < 35,
             ready = ready?.words, readyKeys = ready?.keys, readyAt = ready is { feed: true } ? Goes(hunted) : Goals.Bait,
         };
@@ -465,8 +469,8 @@ public partial class Guide : MonoBehaviour
         if (Level == 0) return;
         // On the bank the mark moves out to where to throw. On the first evening the sun and its glitter stood straight before whoever came from the tent, and there one looked for the float; fish are 34 degrees to the left.
         if (Learning && !there) New(Post, post.Value.stand, true, false);
-        if (Throwing || Learning) New(Lands, Eyed, true, false);
-        else Add(goal.where, goal.where == Goals.Ground ? now.ground : null, true);
+        if (Throwing || Learning && noon < 2) New(Lands, Eyed, true, false); // at noon not before one stands, as its ring (Outline)
+        else if (!Learning) Add(goal.where, goal.where == Goals.Ground ? now.ground : null, true);
         if (kept.marked) New("표시", On(new Vector2(kept.x, kept.z)), false, true);
         // Sent to the brook with the line still out, one who had never been there saw no way to it: the marks rest while a line is in the water.
         sent = now.afloat && (angler.Brookward || now.shallow && now.way == 1 && !now.brook);
@@ -508,7 +512,7 @@ public partial class Guide : MonoBehaviour
         Hint.Pass(dt);
         if (thrown && angler.LineOut) soaked += dt;
         Reckon();
-        if ((wait -= dt) < 0) { wait = 0.25f; Think(); }
+        if ((wait -= dt) < 0) { wait = 0.25f; Think(); Noon.Marked = noon == 3 && there; }
         foreach (var led in ways.Values) led.now = Vector3.Lerp(led.now, led.to, 1 - Mathf.Exp(-3 * dt));
         Read(dt);
         Casts(dt);
@@ -553,13 +557,13 @@ public partial class Guide : MonoBehaviour
     {
         met = Mathf.MoveTowards(met, 0, Time.deltaTime * 0.8f);
         if (Level == 0 || angler.Lands is not { } at) { aim = null; return; }
-        if (Throwing && Flat(at - Ring).magnitude < (!Learning ? 1.5f : angler.Way == Tackle.Fly ? Spread / 2 : Spread)) Target(met = 1);
+        if (Throwing && Flat(at - Ring).magnitude < (!Learning ? 1.5f : angler.Way == Tackle.Fly ? Mathf.Min(Round, Spread / 2) : Round)) Target(met = 1);
         bool dry = WaterLevel.Still(at) - Height(at) < 0.05f;
         aim = Glow.At(at + Vector3.up * 0.1f, 0.5f + 0.03f * Flat(at - eye.position).magnitude, dry ? new Color(1, 0.3f, 0.16f) : new Color(0.4f, 0.8f, 1), 1.2f, dry ? -2 : -1, aim);
     }
 
     /// The ring one throws at, filled; it lights up while the throw would come down in it.
-    void Target(float bright, float form = -1.25f) => target = Glow.At(Ring + Vector3.up * 0.1f, Learning ? Spread : 2, Color.Lerp(Glow.Warm, new Color(1, 0.9f, 0.6f, 1), bright), Lasts, form, target);
+    void Target(float bright, float form = -1.25f) => target = Glow.At(Ring + Vector3.up * 0.1f, Learning ? Round : 2, Color.Lerp(Glow.Warm, new Color(1, 0.9f, 0.6f, 1), bright), Lasts, form, target);
 
     /// What can be used, near by; everything useful while looking round.
     public void Outline(bool all)
@@ -575,11 +579,12 @@ public partial class Guide : MonoBehaviour
         if (Bitten) return;
         foreach (var n in Glow.Noted) if (n.called > 0) Glow.At(n.at, n.radius, new Color(1, 0.72f, 0.25f, 0.8f * n.called * others), Lasts, n.tall);
         // Come down, the fly is seen in the ring it was thrown at, a moment before that goes.
-        if (Throwing && Floats && fresh < 1) Target(Flat(angler.Loop.Fly - Ring).magnitude < Spread ? 1 : 0, -1.3f); // its edge only: the fill lay over the fly and paled it
+        if (Throwing && Floats && fresh < 1) Target(Flat(angler.Loop.Fly - Ring).magnitude < Round ? 1 : 0, -1.3f); // its edge only: the fill lay over the fly and paled it
         if (Busy || stool && stool.Busy) return; // both arms round the log: nothing here can be used
         // What the task is about, from farther off: its mark fades as one comes near, and the thing itself takes over.
         // Thrown from elsewhere, neither shows: "now!" stood over a ring no throw from there reaches, and a place to walk to first.
-        if (Throwing || Learning && !midcast) Target(met);
+        // At noon one thing at a time: first where to stand.
+        if (Throwing || Learning && !midcast && noon < 2) Target(met);
         if (Learning && !there && !midcast) standing = Glow.At(post.Value.stand + Vector3.up * 0.1f, 0.6f, Glow.Bright, Lasts, -1.4f, standing);
         if (Wanted is { } thing) Glow.Hum(thing, Glow.Warm, Lasts);
         // The wood it hides under too: at dusk it was one dark lump more.
@@ -666,7 +671,7 @@ public partial class Guide : MonoBehaviour
     static string Name(CampSpot t) => t.kind switch
     {
         CampSpot.Kind.Fire => "모닥불", CampSpot.Kind.Wood => Loose(t) ? "장작" : "장작더미", CampSpot.Kind.Seat => "앉을 자리", CampSpot.Kind.Lantern => "등불", CampSpot.Kind.Pot => "냄비", CampSpot.Kind.Bed => "침낭",
-        CampSpot.Kind.Block => "도끼", CampSpot.Kind.Flask => "보온병", CampSpot.Kind.Cup => "잔", CampSpot.Kind.Boat => "배", CampSpot.Kind.Bath => "온천", CampSpot.Kind.Rod => "낚싯대", CampSpot.Kind.Lure => "루어", CampSpot.Kind.Rest => "받침", CampSpot.Kind.Dry => "생선 말리는 장대", _ => "",
+        CampSpot.Kind.Block => "도끼", CampSpot.Kind.Flask => "보온병", CampSpot.Kind.Cup => "잔", CampSpot.Kind.Boat => "배", CampSpot.Kind.Trade => "상인의 배", CampSpot.Kind.Bath => "온천", CampSpot.Kind.Rod => "낚싯대", CampSpot.Kind.Lure => "루어", CampSpot.Kind.Rest => "받침", CampSpot.Kind.Dry => "생선 말리는 장대", _ => "",
     };
 
     static string Name(Food f) => f switch { Food.Caddis => "돌 밑 물벌레", Food.Worm => "나무 밑 지렁이", _ => Pouch.Name(f) };
@@ -914,6 +919,8 @@ public partial class Guide : MonoBehaviour
         if (s.name is Lands or Post && midcast) return; // the disc is enough while one aims: with a long line the name lay on the blue ring
         // The rod in the hand would lie under the words: both stand left of it, the mark as near as it can.
         var under = p + new Vector2(0, s.name == Post ? text * 1.9f : -text * 1.25f); // below its ring: above it the words stood between two rings
+        // Before the fish of the noon, on the side away from it.
+        if (s.name == Lands && noon == 3 && Noon.Lie is { } lie && OnScreen(lie, wide, high) is { } fish) under = p + new Vector2(p.x < fish.x ? -span / 2 : span / 2, p.y > fish.y ? text * 1.25f : -text * 1.25f);
         float rod = RodAt(under, span / 2, text * 1.5f, wide, high, s.aside);
         if (s.aside = rod < float.PositiveInfinity) (p.x, under.x) = (s.name is Lands or Post ? p.x : Mathf.Min(p.x, rod - text), Mathf.Min(under.x, rod - text * 0.9f - span / 2));
         if (!first) Ink.Back(p, 0, text * 0.7f, 0.5f * shade);

@@ -64,6 +64,7 @@ public static class WorldBuilder
         TarnBuilder.Add(player, ground);
         StoneBuilder.Add(player, ground);
         BoulderBuilder.Add(player, ground);
+        TraderBuilder.Add(player, ground);
         TackleBuilder.Add(player, ground);
         ShoreBuilder.Add(player, ground);
         RainBuilder.Settle(ground);

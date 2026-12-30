@@ -14,11 +14,13 @@ public class Drying : Chore
     /// Three pictures for each: skin, fins, relief.
     public Texture2D[] dried;
 
-    [Serializable] public struct Hung { public float kg; public string kind; public double from; public int slot; public bool back; }
+    [Serializable] public struct Hung { public float kg; public string kind; public double from; public int slot; public bool back, salted; public float Hours => salted ? DryFish.Salted : DryFish.Hours; }
 
     /// The pole's middle over the ground and half its thickness (make_fishrack.py), and how far apart the fish hang.
     public const float Bar = 1.36f, Thick = 0.015f, Apart = 0.36f;
-    public const int Slots = 3;
+    /// The second pole, tied lower between the stakes (Gear.Thing.Rack), for as many again.
+    public const float Low = 0.84f; // under the longest fish on the first
+    static int Slots => Gear.Hangs;
     const int Round = 18, Loops = 5;
     /// Turns after which the cord goes round the tail, and round the pole; how far under the pole's middle the tail is tied.
     const float Tail = 0.5f, Pole = 3, Below = Thick + 0.008f;
@@ -68,7 +70,37 @@ public class Drying : Chore
         (angler, pouch, feet) = (GetComponent<Angler>(), GetComponent<Pouch>(), GetComponent<CharacterController>());
         Physics.IgnoreCollision(feet, rack.GetComponent<BoxCollider>()); // the room under the pole is there for the eye alone
     }
-    public override void Begin(Camper owner) { base.Begin(owner); Find(); }
+    public override void Begin(Camper owner) { base.Begin(owner); Find(); Gear.Changed += Build; Build(); }
+    void OnDestroy() => Gear.Changed -= Build;
+
+    GameObject second;
+    void Build()
+    {
+        if (!this) { Gear.Changed -= Build; return; } // of a world left behind
+        bool there = Gear.Level(Gear.Thing.Rack) > 0;
+        if (there && !second)
+        {
+            second = new GameObject("Second pole");
+            second.transform.SetParent(rack, false);
+            var bark = rack.GetComponentInChildren<MeshRenderer>().sharedMaterial;
+            var way = new Vector3[17];
+            for (int i = 0; i < way.Length; i++) { float x = Mathf.Lerp(-0.76f, 0.74f, i / 16f); way[i] = new Vector3(x, Low + 0.005f * Mathf.Sin(4 * x + 1), 0.004f * Mathf.Sin(6 * x)); }
+            var pole = Tube.Along(way, u => Mathf.Lerp(0.0155f, 0.0125f, u) + 0.0008f * Mathf.Sin(40 * u), 10);
+            var uv = new Vector2[pole.vertexCount];
+            for (int i = 0; i < uv.Length; i++) uv[i] = new Vector2(i % 10 / 10f, i / 10 * 0.3f);
+            (pole.uv, pole.name) = (uv, "Second pole");
+            pole.RecalculateTangents();
+            Angler.Part("Pole", pole, bark, second.transform);
+            // Lashed to both stakes crosswise.
+            foreach (float x in new[] { -0.61f, 0.6f })
+            {
+                var lash = new Vector3[85];
+                for (int i = 0; i < lash.Length; i++) { float a = i * Mathf.PI / 7, u = i / 84f - 0.5f; lash[i] = new Vector3(x + 0.03f * u + 0.021f * Mathf.Cos(a), Low + 0.021f * Mathf.Cos(a) * (i < 42 ? 1 : -1), 0.031f * Mathf.Sin(a)); }
+                Angler.Part("Lashing", Tube.Along(lash, _ => 0.0022f, 5), cord, second.transform);
+            }
+        }
+        if (second) second.SetActive(there);
+    }
 
     void Start()
     {
@@ -81,7 +113,8 @@ public class Drying : Chore
         End();
         foreach (var b in bodies) Drop(b);
         bodies.Clear();
-        if (list != null) foreach (var h in list) if (h.slot is >= 0 and < Slots && h.kg > 0 && !bodies.Exists(b => b.hung.slot == h.slot)) bodies.Add(Make(h));
+        if (list != null) foreach (var h in list) if (h.slot is >= 0 and < 6 && // the gear may be read after them
+                h.kg > 0 && !bodies.Exists(b => b.hung.slot == h.slot)) bodies.Add(Make(h));
     }
 
     /// Of which kind the next one to be eaten is, "" when nobody knows.
@@ -95,7 +128,7 @@ public class Drying : Chore
         return Flavour.Dried(kind);
     }
 
-    int Free { get { for (int s = 0; s < Slots; s++) { int i = s == 0 ? 1 : s == 1 ? 0 : 2; if (!bodies.Exists(b => b.hung.slot == i)) return i; } return -1; } } // the middle first
+    int Free { get { for (int s = 0; s < Slots; s++) { int i = s / 3 * 3 + (s % 3 == 0 ? 1 : s % 3 == 1 ? 0 : 2); if (!bodies.Exists(b => b.hung.slot == i)) return i; } return -1; } } // the middle first
     Body Ready { get { foreach (var b in bodies) if (Save.Clock() >= b.done) return b; return null; } }
 
     public override string Offer(CampSpot spot)
@@ -179,10 +212,11 @@ public class Drying : Chore
         if (t < Tied) return;
         camper.RawFish(DryFish.Most, true);
         doing.hung.from = Save.Clock();
-        doing.done = DryFish.Done(doing.hung.from);
+        bool salt = doing.hung.salted = Trade.Spend(Ware.Salt);
+        doing.done = DryFish.Done(doing.hung.from, doing.hung.Hours);
         doing = null;
         t = -1;
-        Hint.Say("바람과 연기에 말린다. 내일 이맘때면 다 마른다. 비가 오면 더 걸린다");
+        Hint.Say(salt ? "소금을 문질러 걸었다. 반나절이면 다 마른다. 비가 오면 더 걸린다" : "바람과 연기에 말린다. 내일 이맘때면 다 마른다. 비가 오면 더 걸린다");
     }
 
     void Take(Vector3 knot)
@@ -229,7 +263,7 @@ public class Drying : Chore
         {
             float push = Mathf.PerlinNoise(now * 0.7f, b.seed) - 0.35f, turn = Mathf.PerlinNoise(now * 0.4f, b.seed + 7) - 0.5f;
             b.all.rotation = rack.rotation * Quaternion.Euler((b.hung.back ? -1 : 1) * -9 * blows * Mathf.Max(0, push), 14 * blows * turn, 5 * blows * turn) * b.lies; // away from the pole it lies against, never into it
-            if (Math.Abs(clock - b.looked) > 0.2) (b.looked, b.dry) = (clock, DryFish.At(b.hung.from, clock));
+            if (Math.Abs(clock - b.looked) > 0.2) (b.looked, b.dry) = (clock, DryFish.At(b.hung.from, clock, b.hung.Hours));
             float dry = clock >= b.done ? 1 : b.dry;
             // Half dry it gets other pictures: that waits until nobody looks.
             if (b.shown <= 0.5f && dry is > 0.5f and < 1 && away < 12 * 12 && Vector3.Dot(eye.forward, (rack.position + Vector3.up - eye.position).normalized) > 0.5f) dry = Mathf.Min(dry, 0.5f);
@@ -244,17 +278,17 @@ public class Drying : Chore
     {
         var who = Species.Of(h.kind) ?? Species.All[0];
         int model = Array.IndexOf(Species.Models, who.model);
-        var b = new Body { hung = h, of = angler.fishes[model], tint = who.tint, dried = dried[(model * 3)..(model * 3 + 3)], seed = Mathf.Repeat(h.kg * 977.7f, 50) + h.slot * 9, done = DryFish.Done(h.from) };
+        var b = new Body { hung = h, of = angler.fishes[model], tint = who.tint, dried = dried[(model * 3)..(model * 3 + 3)], seed = Mathf.Repeat(h.kg * 977.7f, 50) + h.slot * 9, done = DryFish.Done(h.from, h.Hours) };
         float size = b.of.lengthAtKg * Mathf.Pow(h.kg, 1 / 3f), side = h.back ? -1 : 1;
         int thin = DryFish.Stem(b.of.round);
         b.stem = new Vector2(b.of.round[thin * 10 + 5], Deep(b.of, thin) / 2) * size;
-        b.at = new Vector3((h.slot - 1) * Apart, Bar, side * (Thick + b.stem.x));
+        b.at = new Vector3((h.slot % 3 - 1) * Apart, h.slot < 3 ? Bar : Low, side * (Thick + b.stem.x));
         b.all = new GameObject("Drying fish").transform;
         b.all.SetParent(rack, false);
         b.all.localPosition = b.at;
         // Head down, a flank to whoever hung it, each a little otherwise.
         float turned = 18 * (Mathf.Repeat(b.seed * 3.7f, 1) - 0.5f);
-        b.lies = Quaternion.Euler(0, turned, 6 * (Mathf.Repeat(b.seed * 1.9f, 1) - 0.5f)) * Quaternion.LookRotation(Vector3.down, h.slot == 1 ? Vector3.left : Vector3.right);
+        b.lies = Quaternion.Euler(0, turned, 6 * (Mathf.Repeat(b.seed * 1.9f, 1) - 0.5f)) * Quaternion.LookRotation(Vector3.down, h.slot % 3 == 1 ? Vector3.left : Vector3.right);
         b.all.localRotation = b.lies;
         var body = new GameObject("Body").transform;
         body.SetParent(b.all, false);
@@ -290,7 +324,7 @@ public class Drying : Chore
         (b.line.useWorldSpace, b.line.widthMultiplier, b.line.sharedMaterial, b.line.shadowCastingMode, b.line.numCapVertices) = (false, 0.003f, cord, ShadowCastingMode.Off, 2);
         b.line.generateLightingData = true; // without normals it was black by the fire
         b.line.positionCount = Loops * Round;
-        Shape(b, DryFish.At(h.from, Save.Clock()));
+        Shape(b, DryFish.At(h.from, Save.Clock(), h.Hours));
         return b;
     }
 

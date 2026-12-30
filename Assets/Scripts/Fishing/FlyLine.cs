@@ -7,7 +7,8 @@ public class FlyLine
 {
     public const float Piece = 0.25f, Least = 3.2f, Most = 15.5f, Furthest = 13; // metres: pieces, the shortest line, the longest, and the longest that is thrown
     const float Step = 1 / 240f, Gravity = 9.81f, Aloft = 0.75f, TopSpeed = 45;
-    public const int LeaderPieces = 9;
+    // A trout leader is 9 ft (2.74 m) as bought, the one most used; 9 pieces were 2.25 m.
+    public const int LeaderPieces = 11;
     public const int Room = 72;
     const float LineMass = 0.0011f * Piece, FlyMass = 0.00012f, Rub = 0.02f, Ready = 0.003f;
 
@@ -120,7 +121,9 @@ public class FlyLine
             tip = rodTip(Swing, Mathf.Clamp01((float)(ahead / dt))) - origin;
             if (since > 0.17f && pending > 0) (Shoot, pending) = (pending, 0);
             Advance(Step, pull);
-            if (Casting && !Back && since > 0.6f && (Wet || since > 4)) (Casting, lastFished) = (false, Length);
+            // Down once the fly lies on the water before the caster. Ticked on the water behind by a late back cast, the forward stroke still
+            // draws it out; ended there, the cast lay behind a wading angler (7 of 32 casts outside Unity).
+            if (Casting && !Back && since > 0.6f && (Wet && (heading == Vector3.zero || Vector3.Dot(at[0] - tip, heading) > 0) || since > 4)) (Casting, lastFished) = (false, Length);
         }
         ahead -= dt;
         tip = rodTip(Swing, 1) - origin;
@@ -172,7 +175,7 @@ public class FlyLine
     /// be stretched and the next pass of Hold would take that back from the fly. Tried at `metres`, then smaller; too taut for 0.3 m: refused.
     bool Plan(Vector3 way, float metres, out int first, out int end)
     {
-        (first, end) = (LeaderPieces, LeaderPieces);
+        (first, end) = (LeaderPieces + 2, LeaderPieces + 2); // half a metre of fly line past the leader stays: laid over from the leader's end, the now straight leader drew the fly 0.37 m (TackleTests.AMendDoesNotSnatchTheFly, 30 degrees)
         way.y = 0;
         MendRefused = 2;
         if (Casting || way.sqrMagnitude < 1e-4f || Count < 6) return false;
@@ -266,20 +269,16 @@ public class FlyLine
         heading = at[0] - tip;
         heading.y = 0;
         heading = heading.sqrMagnitude > 0.5f ? -heading.normalized : Vector3.zero;
-        // A caster aims with the rod: the fly goes where he looks. The rod's plane is turned to it (Angler.PoseRod), and the line is thrown
-        // from where it lies to where it is to come down, ahead along the aim or straight behind: the line goes opposite to where it lay,
-        // so a back cast that lay a little out, as the leaned rod lays it, threw the fly 10 degrees off the other way (Logs/tackle-edit/51-rodmeasures).
+        // A caster aims with the rod: the fly goes where he looks. The rod's plane is turned to it (Angler.PoseRod), and the stroke drives the
+        // line along that plane, ahead or straight behind, wherever it lay: the tip draws it after itself (Advance keeps the running leg in the
+        // plane). Thrown instead from where the fly lay to where it was to come down, a line lying off the aim went back mirrored, came forward
+        // mirrored again, and the fly fell 0.4 to 2 m to either side of the mark depending on how the line had lain (walk/496).
         // Turning each piece of the running leg to the aim instead drew the loop's front out of the rod's plane, across leg and tip.
-        if (heading != Vector3.zero && Aim.sqrMagnitude > 0.5f)
+        // Also with the fly hanging by the tip (a back cast fallen in on the rod): left without a heading, nothing drove it and a wet fly by the
+        // feet ended the cast there.
+        if (Aim.sqrMagnitude > 0.5f)
         {
-            var to = tip + (back ? -Aim : Aim) * Length - at[0];
-            to.y = 0;
-            if (to.sqrMagnitude > 1) heading = to.normalized;
-            // Let go too early, the line has not gone back yet and the fly is still out in front: the stroke then drives what it can forward
-            // and the rest falls in a heap ahead. Taken as "from where the fly lies" the way pointed back, the line hand drove it on behind, and
-            // the fly came down 7 m behind the angler (Logs/tackle-edit/01-rods-flylandings, hurried).
-            var stroke = new Vector3(Aim.x, 0, Aim.z).normalized * (back ? -1 : 1);
-            if (Vector3.Dot(heading, stroke) < 0.3f) heading = stroke;
+            heading = new Vector3(Aim.x, 0, Aim.z).normalized * (back ? -1 : 1);
             // And what still flies back from the short back stroke stalls in the air: the rod coming forward takes the life out of it, and it
             // falls in a heap ahead. Flown on, the fly came down 2 to 7 m behind the angler (01-rods-flytimings).
             stall = back ? 0 : 1 - Loaded;
@@ -301,7 +300,10 @@ public class FlyLine
             float wet = float.IsNaN(surface) ? 0 : Mathf.Clamp01((surface - at[i].y) / 0.02f + 0.5f);
             v.y -= Gravity * (Aloft * (1 - wet) - 0.9f * wet) * h; // a little lighter in the air than it is, which forgives a late stroke
             // Air holds a line across its length far more than along it; that keeps the loop up while it unrolls.
-            float s = Vector3.Dot(v, along), thick = i < LeaderPieces ? Mathf.Lerp(2.2f, 1, i / (float)LeaderPieces) : 0.8f;
+            // Air slows a piece by its breadth over its weight. The leader's nylon runs from half the line's breadth at the butt to 0.15 of it at the tippet,
+            // and weighs (light) 0.8 to 0.12 of it: per weight it is held no more than the line. Held 1.25 to 2.75 times as hard, it lost the loop and
+            // came down 1.75 m of 2.25 out past the line's end in a cast laid at the tug, and the line beside the fish (notebook, walk/495).
+            float u = i / (float)LeaderPieces, s = Vector3.Dot(v, along), thick = 0.8f * (i < LeaderPieces ? Mathf.Lerp(0.15f, 0.5f, u) / Mathf.Lerp(0.12f, 0.8f, u) : 1);
             var across = v - along * s;
             if (i == 0) v /= 1 + 0.5f * v.magnitude * h;
             else v = along * (s / (1 + 0.012f * Mathf.Abs(s) * h)) + across / (1 + thick * across.magnitude * h);
@@ -313,6 +315,9 @@ public class FlyLine
                 // at the feet (07-rods-flytimings). This stands for that pull.
                 bool land = float.IsNaN(Water[i]), down = land && at[i].y < Ground[i] + 0.02f, near = land && at[i].y < Ground[i] + 0.3f;
                 float fast = Vector3.Dot(v, heading), aim = down ? 6 : Mathf.Lerp(9, 17, Loaded);
+                // What the stroke drives goes along the stroke: the tip draws the running leg after it, and what swung across in it, from a
+                // line lying off the aim or the leaned back cast, is taken out. Left in, it swung on through the turn and threw the fly a metre aside.
+                if ((down || fast > 3) && Aim.sqrMagnitude > 0.5f) { var side = v - heading * fast; side.y = 0; v -= side * (1 - 1 / (1 + 6 * h)); }
                 if ((down || fast > 3) && fast < aim) v += heading * ((aim - fast) * 5 * h * (Aim.sqrMagnitude > 0.5f ? Mathf.Lerp(0.2f, 1, Mathf.InverseLerp(0, 0.5f, Loaded)) : 1)); // a slack line the hand cannot drive (only for an aimed cast, where Loaded knows which side the line lies)
                 // Drawn over the grass, it goes the way it is pulled, up to the tip, and leaves the ground: drawn level it skimmed the grass at
                 // 12 m/s under the tip into the shallows at the feet (09-rods-flytimings).

@@ -54,6 +54,7 @@ public class Pouch : Chore
     public override bool Busy => open || closing > 0 || handing.Busy;
     public override string Down => open ? "Tab으로" : null;
     public bool Full => things.Count >= Gear.Room;
+    public int Free => Gear.Room - things.Count;
     public bool Has(Food food) => things.Contains(food);
     public int Count(Food food) => things.FindAll(f => f == food).Count;
     public static string Name(Food food) => Names[(int)food];
@@ -67,6 +68,37 @@ public class Pouch : Chore
         cloth.gameObject.SetActive(false);
         wide.gameObject.SetActive(false);
         Lie();
+    }
+
+    readonly List<GameObject> loops = new();
+    GameObject band;
+    /// A strip of leather along the far side with loops on it, a hook in each: three, then five.
+    void Loops()
+    {
+        int many = Gear.Level(Gear.Thing.Loops) * 2 + 1;
+        if (many == 1) { if (band) band.SetActive(false); return; }
+        if (!band)
+        {
+            band = new GameObject("Loops on the cloth");
+            Material leather = angler.Stained(new Color(0.3f, 0.19f, 0.11f), 0.35f), steel = angler.Stained(new Color(0.55f, 0.55f, 0.57f), 0.75f);
+            steel.SetFloat("_Metallic", 1);
+            Angler.Small("Strip", Tube.Along(new[] { new Vector3(-0.066f, 0, 0), new Vector3(-0.03f, 0.001f, 0.003f), new Vector3(0.03f, 0.001f, 0.003f), new Vector3(0.066f, 0, 0) }, _ => 0.008f, 10, 0.16f), leather, band.transform);
+            foreach (float x in new[] { 0, -0.026f, 0.026f, -0.052f, 0.052f })
+            {
+                var loop = new GameObject("Loop");
+                loop.transform.SetParent(band.transform, false);
+                loop.transform.localPosition = new Vector3(x, 0.001f, 0.002f);
+                var arc = new Vector3[11];
+                for (int i = 0; i < arc.Length; i++) { float a = i * Mathf.PI / 10; arc[i] = new Vector3(0.0065f * Mathf.Cos(a), 0.007f * Mathf.Sin(a), 0); }
+                Angler.Small("Leather", Tube.Along(arc, _ => 0.0016f, 6), leather, loop.transform);
+                Angler.Small("Hook", Tube.Hook(0.02f), steel, loop.transform).transform.SetLocalPositionAndRotation(new Vector3(0, 0.003f, 0.01f), Quaternion.Euler(0, 0, 80));
+                loops.Add(loop);
+            }
+        }
+        band.transform.SetParent(cloth, false);
+        band.transform.localPosition = new Vector3(0, 0.004f, 0.066f);
+        band.SetActive(true);
+        for (int i = 0; i < loops.Count; i++) loops[i].SetActive(i < many);
     }
 
     bool sewn; // cloth and wide have changed places
@@ -194,6 +226,8 @@ public class Pouch : Chore
                 open = true;
                 Opened?.Invoke(true);
                 if (sewn != Gear.Level(Gear.Thing.Cloth) > 0) { sewn = !sewn; (cloth, wide) = (wide, cloth); Lie(); }
+                Loops();
+                Gear.Used(Gear.Thing.Cloth);
                 cloth.gameObject.SetActive(true);
                 cloth.position = eye.position + Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(-0.35f, -0.75f, 0.25f);
                 held = new Grip(cloth, eye, 0.6f);

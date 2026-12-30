@@ -21,6 +21,7 @@ public static class Crafts
         public bool evening;  // of a later day, and no rod was ever laid down: the seat, the pad and the night's meal all begin with that
         public bool nap;      // noon, by the bed
         public bool stool;    // by the block with a round to spare, a rod has been laid down before, and there is no seat of one's own yet
+        public int day;       // of the journey, the first 0
         public bool whittle;  // the lure rod is carried, no lure carved yet, and all it takes is there
     }
 
@@ -35,11 +36,19 @@ public static class Crafts
         (Gear.Thing.Rest, s => s.told("laid float"), "받침을 깎으면 다른 물가에서도 낚싯대를 걸칩니다"),
         (Gear.Thing.Seat, s => s.told("seat set"), "통나무 자리에 깔 털 방석을 만들 수 있습니다"),
         (Gear.Thing.Crook, s => s.told("seat set"), "자리 곁에 등불을 높이 걸면 낚싯대 끝이 보입니다"),
+        (Gear.Thing.Grip, _ => true, "손잡이에 끈을 감으면 낚싯대를 빨리 다룹니다"),
+        (Gear.Thing.Loops, _ => true, "주머니에 고리를 달면 미끼를 빨리 꿥니다"),
+        (Gear.Thing.Rack, s => s.told("drying"), "가로대를 묶으면 생선을 여섯 마리 말립니다"),
+        (Gear.Thing.Hull, _ => true, "배 바닥에 송진을 먹이면 배가 훨씬 빨리 나갑니다"),
+        (Gear.Thing.Cradle, _ => true, "뱃전에 걸이를 묶으면 배에서도 낚싯대를 걸쳐 둡니다"),
+        (Gear.Thing.Bowlamp, _ => true, "뱃머리에 장대를 세우면 등불을 높이 걸 수 있습니다"),
     };
 
     /// Under which it is kept that a thing has been spoken of. The line has the key it always had.
     public static string Key(Gear.Thing thing) => thing == Gear.Thing.Line ? "gear" : "craft " + thing;
     public static string Ready(Gear.Thing thing) => "ready " + thing;
+    /// Under which it is kept that something to be made now has been spoken of that day: once is enough, the notebook shows all of it.
+    public static string Today(int day) => "ready day " + day;
 
     /// What is worth a line now, or a null key.
     public static (string key, string words) Next(Now s)
@@ -64,18 +73,22 @@ public static class Crafts
         // Not before the first meal, or a few fish let go: until then the corner leads from one thing to the next.
         if (!s.ate && s.all.Count < 3) return default;
         if (s.whittle && !s.told("whittle")) return ("whittle", "잔가지로 루어를 깎을 수 있습니다. 모닥불 곁에서 Tab으로 마른 잔가지를 골라 E를 누르세요");
+        bool quiet = s.told(Today(s.day));
         // All it takes is in the pouch: which key.
-        foreach (var (thing, _, words) in things)
+        if (!quiet) foreach (var (thing, _, words) in things)
             if (Gear.Next(thing) is { } step && Gear.Level(thing) == 0 && !s.told(Ready(thing)))
                 foreach (var food in step.needs) // the first that leads to this one and not to another it is good for
                     if (Gear.With(food, s.have, s.all) is { } made && made.thing == thing)
                         return (Ready(thing), words + $". 모닥불 곁에서 Tab으로 {Called(food)} 골라 F를 누르세요");
         // The next step of what is made already, once its stuff is there too. The second and third rest say nothing new.
-        foreach (var (thing, _, _) in things)
+        if (!quiet) foreach (var (thing, _, _) in things)
             if (thing != Gear.Thing.Rest && Gear.Level(thing) > 0 && Gear.Next(thing) is { } more && !s.told(Ready(thing) + Gear.Level(thing)))
                 foreach (var food in more.needs)
                     if (Gear.With(food, s.have, s.all) is { } made && made.thing == thing)
                         return (Ready(thing) + Gear.Level(thing), more.does + $"도 할 수 있습니다. 모닥불 곁에서 Tab으로 {Called(food)} 골라 F를 누르세요");
+        // All that was told once and never made: once a day from the second on.
+        if (!quiet && s.day > 0 && Gear.Can(s.have, s.all) is { Count: > 0 } can)
+            return (Today(s.day), $"모닥불 곁에서 지금 {Gear.Name(can[0].thing)} 손보기를 할 수 있습니다. N을 누르면 장비 쪽이 열립니다");
         foreach (var (thing, when, words) in things)
             if (Gear.Next(thing) is { } step && Gear.Level(thing) == 0 && step.Learnt(s.all) && !s.told(Key(thing)) && !s.told(Ready(thing)) && when(s))
                 return (Key(thing), words + ". 필요한 것은 N을 눌러 수첩에서 보세요");

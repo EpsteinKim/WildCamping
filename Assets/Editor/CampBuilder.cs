@@ -801,10 +801,11 @@ public static class CampBuilder
             // The box by the bench and what lies in it (Tools/make_stuffbox.py).
             "iron" => Skin(name, null, new Color(0.045f, 0.032f, 0.026f), 0.35f), // rust all through: no bare metal is left
             "charcoal" => Skin(name, "pole", new Color(0.075f, 0.075f, 0.08f), 1), // the grain of the wood is still in it
-            "resin" => Skin(name, null, new Color(0.23f, 0.085f, 0.014f), 0.72f),
+            "rind" => Skin(name, "log", new Color(2.1f, 1.95f, 1.8f), 1), // a chip of dry bark, off the wet trunk
+            "resin" => Skin(name, null, new Color(0.34f, 0.092f, 0.008f), 0.92f),
             "resin_dry" => Skin(name, null, new Color(0.42f, 0.27f, 0.13f), 0.2f),
             "suede" => Skin(name, null, new Color(0.15f, 0.082f, 0.045f), 0.12f), // the flesh side of the hide, the inside of the bark
-            "bottle" => Skin(name, null, new Color(0.012f, 0.017f, 0.008f), 0.9f), // full of oil: nothing shows through
+            "bottle" => Skin(name, null, new Color(0.04f, 0.05f, 0.009f), 0.92f), // full of oil: nothing shows through
             "oar" => AssetDatabase.LoadAssetAtPath<Material>(BoatBuilder.Skins()("oar")),
             "enamel" => Skin(name, null, new Color(0.76f, 0.73f, 0.64f), 0.72f), // the inside and the rim of the cup
             "porcini" => Skin(name, name, white, 0.35f),

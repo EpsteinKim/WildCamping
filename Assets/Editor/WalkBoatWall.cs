@@ -1151,4 +1151,30 @@ public static partial class WalkCheck
         Settings.Now.guide = 2;
         Debug.Log($"WALKED {Path.GetFullPath(folder)}");
     }
+
+    /// Five prints on their line: at noon from the log, near, from behind and from the shore, late in the day near and from the log. Tools/unity.sh WalkCheck.FishPrints "WALKED"
+    public static void FishPrints()
+    {
+        Ready(12.5f, 0); (W, H) = (1600, 900);
+        foreach (var (kind, kg, day, away) in new[] { ("잉어", 6.2f, 5, false), ("쏘가리", 2.1f, 4, true), (Species.Taimen, 7.4f, 8, true), ("무지개송어", 2.2f, 4, false), ("붕어", 0.9f, 6, true), ("피라미", 0.05f, 1, true) })
+            Angler.Catches.Add(new Catch { kind = kind, kg = kg, hours = day * 24 + 7, where = "호수", released = away });
+        FishPrint.Read(null);
+        var prints = player.AddComponent<PrintLine>(); Call(prints, "Start");
+        int made = 0; while (prints.Make()) made++;
+        var line = (Transform)Of(prints, "line"); var page = player.GetComponent<LastPage>();
+        NotebookCheck.Picture(page, root => typeof(PrintLine).GetMethod("Paint", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(prints, new object[] { page, root }), $"{folder}/sheet.jpg", (RenderTexture)Of(prints, "picture"));
+        var (at, face, fire) = (line.position, line.forward, camper.fire.transform.position); var mid = at + Vector3.up * 1.25f;
+        Debug.Log($"WALK prints: {made} made, the line at {at - fire} from the fire, facing {face}; near it " + string.Join(", ", Physics.OverlapBox(mid, new Vector3(1.6f, 0.9f, 0.5f), line.rotation).Select(c => c.name)));
+        foreach (float hour in new[] { 12.5f, 18.9f })
+        {
+            if (hour > 13) Object.FindAnyObjectByType<Day>().Show(hour);
+            string when = hour > 13 ? "late" : "noon";
+            Stand(GameObject.Find("camp_seat").transform.position, mid); Play(0.5f); Shot("log-" + when);
+            Stand(at + face * 1.5f + line.right * 0.35f, mid); Play(0.3f); Shot("near-" + when);
+            if (hour > 13) continue;
+            Stand(at - face * 1.8f - line.right * 0.8f, mid); Play(0.3f); Shot("back");
+            Stand(fire + new Vector3(-9, 0, 0), fire + Vector3.up); Play(0.3f); Shot("shore");
+        }
+        FishPrint.Read(null); Close();
+    }
 }

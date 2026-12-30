@@ -175,7 +175,8 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     if (_Thickness > 0.55 && _Thickness < 0.65)
     {
         float4x4 grows = GetObjectToWorldMatrix(); float tall = length(grows._m01_m11_m21); float3 from = input.positionRWS - grows._m03_m13_m23;
-        float tip = lerp(1, lerp(0.75, 1.3, smoothstep(0.25, 0.9, length(from.xz) / max(2.1 * tall - 0.2 * from.y, 0.2 * tall))), smoothstep(0.62, 0.5, tall));
+        float out_ = saturate(length(from.xz) / max(2.1 * tall - 0.2 * from.y, 0.2 * tall)), up = saturate(from.y / (9.5 * tall));
+        float tip = lerp(1, lerp(0.8, 1.2, smoothstep(0.1, 0.95, 0.6 * out_ + 0.4 * up)), smoothstep(0.62, 0.5, tall)); // slowly, or a pale top seemed to float over a dark tree
         surfaceData.baseColor *= tip; builtinData.bakeDiffuseLighting *= tip;
     }
     // No sky shines through a card as it does through boughs. When that is all the light there is, small firs 50 m off, already cards, stood black before the great ones.

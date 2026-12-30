@@ -55,7 +55,7 @@ public partial class Guide : MonoBehaviour
     (string words, string keys, bool feed)? ready;
     bool back, wormless; // see Goals.Now
     bool sent; // the words send one to the brook, line out or not
-    float tickAge = 99, calledAge = 99, calm, look, wait, search, listed, seen, played;
+    float tickAge = 99, calledAge = 99, calm, others = 1, look, wait, search, listed, seen, played;
     Vector2 pen;
     bool mapped;
     Vector3 drawnAt;
@@ -497,6 +497,8 @@ public partial class Guide : MonoBehaviour
     bool Floats => angler.Way == Tackle.Fly && !flying && angler.Loop is { } line && line.Wet && line.Out > FlyLine.Least + 0.8f;
     /// Something is going on that wants the eyes: a line in the water, a fish, food over the fire.
     // Not with the float in thin water: told to throw farther, one looked for the place to throw at, and its mark was gone.
+    /// A fish is at the bait or on the hook: until it is landed or lost only the marks of the strike and the fight (LineSign) show. Not for a rod left far behind, where the way back to it is what is asked for.
+    bool Bitten => angler && angler.isActiveAndEnabled && !angler.Far && (angler.Fighting || !angler.Laid && angler.Sim is { Fish: FishState.Nibbling });
     bool Busy => angler && angler.isActiveAndEnabled && (angler.Engaged || Floats || angler.Sim is { LineLength: > 3 } && !angler.Laid) && !(Throwing && angler.TooShallow) || camper.Cooking != null || camper.AtWork;
 
     /// What a frame thinks, without keys or outlines: the checks call it themselves.
@@ -525,6 +527,7 @@ public partial class Guide : MonoBehaviour
         if ((listed -= dt) < 0) { listed = 10; things = FindObjectsByType<CampSpot>(FindObjectsInactive.Include); }
         bool all = Level > 0 && !Quiet && !journal.Map && Controls.Held(Key.V);
         calm = Mathf.MoveTowards(calm, Busy && !all ? 0 : 1, dt * 1.5f);
+        others = Mathf.MoveTowards(others, Bitten && !all ? 0 : 1, dt * (Bitten ? 5 : 1.5f)); // gone before the strike is over
         look = Mathf.MoveTowards(look, all ? 1 : 0, dt * 5);
         Glow.Through = look * Behind;
         if (Level > 0 && !Quiet && !journal.Map)
@@ -568,7 +571,8 @@ public partial class Guide : MonoBehaviour
             foreach (var n in Glow.Noted) if ((n.at - eye.position).sqrMagnitude < Far * Far) Glow.At(n.at, n.radius, Glow.Water, Lasts, n.tall);
             return;
         }
-        foreach (var n in Glow.Noted) if (n.called > 0) Glow.At(n.at, n.radius, new Color(1, 0.72f, 0.25f, 0.8f * n.called), Lasts, n.tall);
+        if (Bitten) return;
+        foreach (var n in Glow.Noted) if (n.called > 0) Glow.At(n.at, n.radius, new Color(1, 0.72f, 0.25f, 0.8f * n.called * others), Lasts, n.tall);
         // Come down, the fly is seen in the ring it was thrown at, a moment before that goes.
         if (Throwing && Floats && fresh < 1) Target(Flat(angler.Loop.Fly - Ring).magnitude < Spread ? 1 : 0, -1.3f); // its edge only: the fill lay over the fly and paled it
         if (Busy || stool && stool.Busy) return; // both arms round the log: nothing here can be used
@@ -769,7 +773,7 @@ public partial class Guide : MonoBehaviour
     }
 
     /// For the pictures of the editor checks: as if it had been there for a while.
-    public void Settle(bool all) { held = 1; calm = Busy && !all ? 0 : 1; look = all ? 1 : 0; Glow.Through = look * Behind; }
+    public void Settle(bool all) { held = 1; calm = Busy && !all ? 0 : 1; others = Bitten && !all ? 0 : 1; look = all ? 1 : 0; Glow.Through = look * Behind; }
 
     bool OnRock => climber && climber.Climbing;
     float held;
@@ -881,7 +885,7 @@ public partial class Guide : MonoBehaviour
         var p = new Vector2(wide / 2 + v.x / Mathf.Max(ahead, 0.01f) * scale, high / 2 - v.y / Mathf.Max(ahead, 0.01f) * scale);
         bool seen = ahead > 0.5f && p.x > rim && p.x < wide - rim && p.y > rim && p.y < high * 0.72f;
         // The camp and the boat are seen as soon as one is near them. A thing that is wanted has its outline then, but not behind one's back: two steps from the fire nothing said where the lantern stood.
-        float alpha = (s.goal ? !seen && InCamp(s.name) && Vector3.Angle(eye.forward, mark - eye.position) > 35 ? 1 : s.name == Post ? Mathf.InverseLerp(1, 2, far) : Mathf.InverseLerp(3, 5, far) : first ? Mathf.InverseLerp(Near, Near + 4, far) : Mathf.InverseLerp(25, 40, far)) * (sent && s.name == Goals.Stream ? 1 : calm), shade = alpha;
+        float alpha = (s.goal ? !seen && InCamp(s.name) && Vector3.Angle(eye.forward, mark - eye.position) > 35 ? 1 : s.name == Post ? Mathf.InverseLerp(1, 2, far) : Mathf.InverseLerp(3, 5, far) : first ? Mathf.InverseLerp(Near, Near + 4, far) : Mathf.InverseLerp(25, 40, far)) * (sent && s.name == Goals.Stream ? others : Mathf.Min(calm, others)), shade = alpha;
         // The others are faint until one looks at them; the shade behind them is not, or on grass at noon they could not be read.
         if (!first) alpha *= Mathf.Lerp(0.5f, 1, Mathf.Max(look, Mathf.InverseLerp(14, 10, Vector3.Angle(Vector3.back, v))));
         if (alpha <= 0 || !first && look > 0 && placed.Count >= 3) return; // room for two things that lie nearer
@@ -948,7 +952,7 @@ public partial class Guide : MonoBehaviour
         told.Clear();
         if (look > 0 && Wanted is { } first) One(Name(first), first.transform.position, look); // before what only happens to be nearer
         var noted = Glow.Noted;
-        foreach (var n in noted) if (n.name != null && Mathf.Max(look, n.called) is > 0 and var seen && (n.called > 0 || Foremost(noted, n.name, Rank(n.at))) && (n.at - eye.position).sqrMagnitude < Far * Far) One(n.name, n.at + Vector3.up * (n.tall > 0 ? n.tall + n.radius : 0), seen, n.called > 0);
+        foreach (var n in noted) if (n.name != null && Mathf.Max(look, n.called * others) is > 0 and var seen && (n.called * others > 0 || Foremost(noted, n.name, Rank(n.at))) && (n.at - eye.position).sqrMagnitude < Far * Far) One(n.name, n.at + Vector3.up * (n.tall > 0 ? n.tall + n.radius : 0), seen, n.called * others > 0);
         if (look <= 0) return;
         // From farther off the camp is one name: twelve lay over one another before the tent, and what was looked for among them. What the task is about has its mark.
         if ((camper.fire.transform.position - eye.position).sqrMagnitude is > Wide * Wide and < Far * Far) One("야영지", camper.fire.transform.position + Vector3.up, look);

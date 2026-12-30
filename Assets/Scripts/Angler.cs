@@ -421,6 +421,7 @@ public partial class Angler : MonoBehaviour
                 over = 1e9f;
                 mayRelease = Hint.First("release"); // told with the first fish, while it hangs there
                 Say(kind == Old ? $"{Old}, {Weight(kg)}. 옆구리에 오래된 흉터가 있다" : $"{kind} {Weight(kg)}" + (Who.spared ? ". 지켜야 하는 물고기다" : "") + again);
+                if (ashore) Hint.Later(1.4f); // till then it comes up from the feet right behind the words (WalkCheck.Landed)
                 break;
             case FishingEvent.Spooked: Say(scared ?? Missed(true)); wait = Random.Range(8f, 20f); break;
             case FishingEvent.SpatHook: Say(Missed(false)); PutOn(None); wait = Random.Range(6f, 16f); break;
@@ -1241,8 +1242,12 @@ public partial class Angler : MonoBehaviour
             var plane = Vector3.Cross(rod.right, Vector3.up); plane.y = 0;
             if (plane.sqrMagnitude > 0.01f) rod.RotateAround(rod.position, Vector3.up, Vector3.SignedAngle(plane, cast.Aim, Vector3.up) * Mathf.SmoothStep(0, 1, aimed));
         }
-        // The eye goes down to the fish at the feet, the rod stays up as it was: with the view it pointed into the stones.
-        if (ashore && Sim != null && Sim.Fish == FishState.Landed) rod.RotateAround(eye.position, eye.right, eyeLifted);
+        // The eye goes down to the fish at the feet, the rod stays up: with the view it pointed into the stones. Its butt comes down and in with the body, or the arm stood out stiff to it.
+        if (ashore && Sim != null && Sim.Fish == FishState.Landed)
+        {
+            rod.RotateAround(eye.position, eye.right, 0.75f * eyeLifted);
+            rod.position += Quaternion.Euler(0, eye.eulerAngles.y, 0) * new Vector3(0, -0.08f, -0.1f) * Mathf.SmoothStep(0, 1, eyeLifted / -40);
+        }
         // A fish held in both arms and let go kneeling: the rod under the arm as well, for the whole of it. Left out (InArms), it stayed where
         // the fight had it, with no hand on it, before the body with its butt behind the shoulder (lure-release-large, 0.5 kg).
         // Stood up again, the right hand takes the rod back from under the arm in 1.3 s (retake): at once it leapt out in one frame, in 0.7 s the lure hanging from the tip was flung out level for half a second.
@@ -2020,7 +2025,7 @@ public partial class Angler : MonoBehaviour
         }
         else if (Sim.Fish == FishState.Landed && lift < 1 && (stoops || lift > 0.2f)) // and down to the fish that is taken out of the net or the water
         {
-            var to = eye.InverseTransformPoint(Stem.position);
+            var to = eye.InverseTransformPoint(Stem.position + (stoops ? 0.5f * toFeet : Vector3.zero)); // ahead of one that is drawn in: so the look gets there in time without haste
             want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg + Lens.fieldOfView * 0.5f * (stoops ? 0.3f : 0.6f) + (walker ? ownLook - walker.Pitch - eyeLifted : 0), (stoops ? -60 : netted ? -32 : -22) * Settings.HeadMovement, 0); // counted from where they looked as it came: what the mouse adds since is theirs
         }
         else if (laid && layBlend < 0.55f) // and to the hand that lays the rod down
@@ -2029,7 +2034,7 @@ public partial class Angler : MonoBehaviour
             want = Mathf.Clamp(eyeLifted + Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg + Lens.fieldOfView * 0.5f * 0.5f, -35 * Settings.HeadMovement, 0);
         }
         // It gathers way and comes to rest, as a head does, and lags a little behind what flies: at 45 degrees a second from one frame to the next the whole picture jerked with every throw.
-        float next = Mathf.SmoothDamp(eyeLifted, want, ref eyeTurns, 0.28f, stoops ? 75 : Mathf.Abs(want) > Mathf.Abs(eyeLifted) ? netDown || netted ? 28 : 33 : 16, dt);
+        float next = Mathf.SmoothDamp(eyeLifted, want, ref eyeTurns, 0.28f, stoops ? 50 : Mathf.Abs(want) > Mathf.Abs(eyeLifted) ? netDown || netted ? 28 : 33 : 16, dt);
         if (walker)
         {
             float was = walker.Pitch;

@@ -40,6 +40,9 @@ public class Hint : MonoBehaviour
     /// Something happened: shown for a few seconds.
     public static void Say(string text) { Shown?.Invoke(text); Self.note = text; Self.noteAge = 0; Self.enabled = true; }
 
+    /// The news just given comes up only after so many seconds, and nothing else stands there till then: something passes behind the line that is to be seen.
+    public static void Later(float seconds) { if (self) self.noteAge = -seconds; }
+
     /// Explains something now, for as long as it takes to read: a few seconds and a little more for every word. One from the queue that it covers before it could be read is kept for the next time.
     public static void Explain(string text) { if (Self.waited != null && Self.Reading && Self.lessonAge < Early) told.Remove(Self.waited); Shown?.Invoke(text); Self.lesson = text; Self.waited = null; Self.lessonAge = 0; Self.lessonLife = Mathf.Clamp(2.5f + text.Length / 14f, Stays, 9); Self.enabled = true; }
 
@@ -138,7 +141,7 @@ public class Hint : MonoBehaviour
         while (waiting.TryPeek(out var old) && free - old.since > Waits) { waiting.Dequeue(); told.Remove(old.key); }
         // Read already, it is not repeated when the offer or the explanation goes.
         if ((Offers || Reading) && noteAge > Brief && noteAge < Stays) noteAge = Stays;
-        Ease(ref news, News && noteAge < Stays - 0.5f);
+        Ease(ref news, News && noteAge >= 0 && noteAge < Stays - 0.5f);
         Ease(ref key, Key && !News); // also one that stood there already: by the fire "E" hid what the work had come to
         Ease(ref taught, Lesson && lessonAge < lessonLife - 0.5f);
         void Ease(ref float shown, bool on) => shown = Mathf.MoveTowards(shown, on && Mathf.Max(news, key, taught) is var most && (most == 0 || most == shown) ? 1 : 0, dt * 5);

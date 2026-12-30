@@ -309,7 +309,7 @@ public class DiaryTests
         met.Add(new Catch { kind = "잉어", kg = 4.6f, hours = 4 * 24 + 18, where = "잠긴 나무", reach = Beats.Wood, by = "bait:6" });
         Assert.That(Returns.Open(met, 4 * 24 + 19), Is.Empty);
         Assert.That(Wishes.Of(4, met)[0].done, Is.True);
-        Assert.That(Diary.Days(met, 4 * 24 + 23, 1)[0], Does.Contain("놓쳤던 잉어를 다시 만나 낚았다."));
+        Assert.That(Diary.Days(met, 4 * 24 + 23, 1)[0], Does.EndWith("잠긴 나무에서 놓쳤던 잉어를 다시 만나 낚았다.").And.Not.Contain("잉어 한 마리"), "the same fish once");
 
         // One never met keeps its name to itself, waits for the water it came with, and is let be after ten days.
         double night = Enumerable.Range(5, 60).Select(d => d * 24 + 22.0).First(t => Spate.At(t) > 0.35f);

@@ -435,3 +435,12 @@ To know:
 - `LandingCheck.LightsA` (masu and carp under cloud and at 19:00) and `LightsB` (four kinds side by side at noon, masu twice 0.1 s apart and carp by the fire), four 1440p pictures each. `Fish.Carry` turns a fish only bit by bit: set its rotation first when placing one for a picture.
 - Eyes: under cloud and at 19:00 the ball mirrors the sky. By the fire the masu's pupil has no point of light at all, the carp's a small one.
 - The code would also change char, trout and crucian by a hair (char 24 triangles more), so their old files stay.
+
+## 12-30, third round: drops, the catfish's flank, the masu's eye by the fire
+- White balls by the fire: drops off the fish (Rings.Drip) as the SAVED scene of this checkout has them, small spheres of an opaque white material (wild_drop). WildlifeBuilder.Spray has long made them streaks with Spray.shader; a built world has no balls. In a picture tool call `NewSpray()` and simulate the spray each step, or they hang still.
+- Spray.shader: within 1.5 m of the eye a drop is clear, with a slightly darker rim and one bright point; beyond 3 m it is as it was, so that splashes are no fainter. The fire's point has an upper bound: unbounded, each drop was a candle flame. That bound, the softer rim and the change with distance came after the last Unity run: not seen.
+- Catfish: flank (.33,.31,.23), finer and softer marbling; in the noon sun it now shows over the whole side.
+- The masu's eye has no point of light by the fire because its own body stands between: the fire of `Hearth` reached 0 of 193 points of the eye, and the nearest place on it leaned 18 degrees off; on the carp 167 of 167, and 3 degrees. A rounder cornea in the normal map changed nothing and was taken out. Nothing was added: a point there would be false.
+- The dry fish of masu and lenok were made before their last bake in the second round; made anew.
+- `LandingCheck.Drops` took the place of `LightsA` and `LightsB`.
+- Fourth round: the last Spray.shader went through Unity without error or warning, and spray 3.5 m off is there (70 drops, 15 of foam). The drops before the eye were in none of three pictures (nor in 05/fire-drops.jpg with the shader before it), so their bounded point and paler rim are still NOT seen. Each time they were thrown right after `spray.Clear()` and carried on by `Step`; where they showed (05/fire-masu, 06/noon-masu) older drops were still in the air. Cause not found: `Drops` now logs how many are in the picture before each shot.

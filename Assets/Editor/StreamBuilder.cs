@@ -2080,7 +2080,8 @@ public static class StreamBuilder
         // Where the bed runs out over the hollow it lies on this rock.
         // Beside it the edge is broken into blocks.
         float edge = Ease(3.5f, 5.5f, Mathf.Abs(right)) * 1.5f * Mathf.Repeat(Mathf.Sin(Mathf.Floor(right / 2.1f + 0.4f * Noise(right, 3)) * 12.9898f) * 43758.5453f, 1) * (1 - end);
-        for (int i = 1; i < 6; i++) { float w = Mathf.Lerp(brink - 2, over - 0.35f, i / 5f); line.Add((new(w, Ground(w) + (i > 2 ? edge : 0)), 0.12f)); }
+        float blunt = Land.Small ? 0.3f : 1; // as high as they were cut they stood as a row of teeth on the small hill's brow. What hangs below keeps its measure: rock.npy has it
+        for (int i = 1; i < 6; i++) { float w = Mathf.Lerp(brink - 2, over - 0.35f, i / 5f); line.Add((new(w, Ground(w) + (i > 2 ? edge * blunt : 0)), 0.12f)); }
         float lip = Ground(over - 0.3f) + edge, high = lip - ledge;
         if (high < 1.5f) { line.Add((new(wall + 1.5f, f - 1), 0.3f)); return Under(); }
         float Hash(float n) => Mathf.Repeat(Mathf.Sin(n * 127.1f) * 43758.5453f, 1);
@@ -2095,7 +2096,7 @@ public static class StreamBuilder
         float back = Hollow(0);
         // Where the hollow ends the beds of rock break off one by one.
         void Add(float w, float share, float rough) => line.Add((new(wall + w * (share < 0.15f ? back : Hollow(share)), ledge + high * share), rough));
-        line.Add((new(over, lip - 0.45f), 0.06f));
+        line.Add((new(over, lip - edge * (1 - blunt) - 0.45f), 0.06f));
         line.Add((new(over - 0.1f * a, lip - Mathf.Min(2.2f, high * 0.2f)), 0.5f));
         Add(1.2f, 0.82f, 1); Add(0.8f, 0.6f, 1); Add(0.1f, 0.44f, 1); Add(-1.1f, 0.3f, 0.9f); Add(-2.6f, 0.17f, 1); Add(-3.2f, 0.07f, 0.4f);
         line.Add((new(wall - 3.1f * back, ledge + 0.12f + worn), 0.15f));
@@ -2152,8 +2153,8 @@ public static class StreamBuilder
                     // The ledge and its rim are broken rock too, though never too rough to walk.
                     if (c >= 14) point.y += ((Noise(right / 0.8f + 5, at.x / 0.8f) - 0.5f) * 0.2f + (Noise(right / 2.3f, at.x / 1.1f + 60) - 0.5f) * 0.24f) * Ease(0, 0.6f, line[^1].at.x - at.x);
                     point.y -= Sunk(right);
-                    // Beside the hollow its top came up through the grass at so flat a slant that its edge was a saw, with scraps before it: what stands less than two feet out stays under.
-                    if (Land.Small && c < 6 && right < -16 && point.y - Y(new Vector2(point.x, point.z)) is > -0.5f and < 0.6f and var stands) point.y -= stands + 0.5f;
+                    // Beside the hollow its top came up through the grass at so flat a slant that its edge was a saw, with scraps before it: what stands less than two feet out stays under. Not between 16 and 6 m left: there it left blades standing.
+                    if (Land.Small && c < 6 && (right < -16 || right > 6) && point.y - Y(new Vector2(point.x, point.z)) is > -0.5f and < 0.6f and var stands) point.y -= stands + 0.5f;
                     s.points.Add(point);
                     s.uvs.Add(new Vector2(right, way) / 5);
                     s.colours.Add(default);
@@ -2229,9 +2230,27 @@ public static class StreamBuilder
         int own = laid.Length;
         Debug.Assert(own == part.sharedMesh.vertexCount, "fall_wall.fbx has no uv");
         var s = new Shape();
+        // Its rim runs back over the brow as thin lids. They were made for another hill and stood up to 4 m over this one, black from behind: behind the brow they go under the grass, before it no higher than the ground does.
+        var tops = new Dictionary<int, List<(Vector2 at, float rough)>>();
+        float Under(Vector3 l)
+        {
+            int column = Mathf.RoundToInt(l.x * 4);
+            if (!tops.TryGetValue(column, out var line)) tops[column] = line = Profile(column / 4f).Take(7).ToList();
+            float brow = line[6].at.x, high = Y(Brook.Place(l.x, l.z)); // the hill itself
+            if (l.z > line[1].at.x)
+            {
+                int c = 1;
+                while (c < 5 && line[c + 1].at.x < l.z) c++;
+                high = Mathf.Lerp(line[c].at.y, line[c + 1].at.y, Mathf.InverseLerp(line[c].at.x, line[c + 1].at.x, l.z));
+            }
+            float more = Brook.Floor + l.y - high;
+            // Not where the water goes over.
+            return more <= 0 ? l.y : l.y - Ease(4, 6, Mathf.Abs(l.x)) * Mathf.Lerp(more * 0.8f, more + 0.3f, Ease(brow, brow - 1.5f, l.z));
+        }
         foreach (var v in part.sharedMesh.vertices)
         {
             var l = turn.MultiplyPoint3x4(v);
+            l.y = Under(l);
             l.y -= Sunk(l.x);
             var p = Brook.Place(l.x, l.z);
             s.points.Add(new Vector3(p.x, Brook.Floor + l.y, p.y));

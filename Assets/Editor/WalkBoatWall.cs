@@ -353,32 +353,68 @@ public static partial class WalkCheck
         Gear.Restore(null); Close();
     }
 
-    /// A good fish lost at the drowned wood in the evening, the line about it, the page of the notebook, and the next day by morning and by evening. Tools/unity.sh WalkCheck.Returning "WALKED"
+    /// A carp hooked at the drowned wood in the evening and wound in till the line parts, the line about it, the notebook next morning, the goal at its hour, another landed there; then the fullest page. Tools/unity.sh WalkCheck.Returning "WALKED"
     public static void Returning()
     {
         Ready(18, 2);
         const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
         int day = 2; Save.Clock = () => day * 24 + Day.Hour;
+        Save.Folder = Path.GetFullPath(folder) + "/save"; var open = typeof(Save).GetProperty("Open"); open.SetValue(null, true); // only a journey under way is written down
         foreach (var k in new[] { "fed", "woke", "notebook", "look round", "run", "map", "morning bait", "bait out", "hook bare", "at 개울", "night", "rain", "to water", "brook rods", "way to 개울", "cast", "bed", "lamp in hand", "boat here", "cook here", "wood here", "light here", "tying stuff", "bell", "drying", "gear", "soup", "chum how", "hooked" }) Hint.Done(k);
-        Diary.Restore(null); Keep("rod", "slept", "bait"); Shore(); Play(6);
-        // The turns of the fight as the angler hears of them, of a carp hooked at the drowned wood.
+        Diary.Restore(null); Keep("rod", "slept", "bait");
         Angler.Catches.Add(new Catch { kind = "잉어", kg = 1.6f, hours = 24 + 15, where = "잠긴 나무", reach = Beats.Wood, by = "bait:6" });
-        void On(FishingEvent e) => typeof(Notebook).GetMethod("Fished").Invoke(null, new object[] { e, 3.4f, 14f, "잉어", Beats.Wood, "float", Pouch.Name(Food.Worm) });
-        // Only a journey under way is written down; open for these two calls, nothing is saved.
-        var open = typeof(Save).GetProperty("Open"); open.SetValue(null, true); On(FishingEvent.Hooked); On(FishingEvent.LineBroke); open.SetValue(null, false);
-        Debug.Log($"WALK written: {string.Join(" / ", Diary.Seen.Select(s => s.what))}");
-        guide.Begin(); Hint.Over();
-        bool said = Until(() => Hint.Told("got away") && line != "", 15); Play(0.8f); Shot("lost"); Debug.Log($"WALK got away: said {said}: {line}"); Hint.Done("got away");
+        // Knee-deep where one can cast into the drowned wood.
+        var fishable = typeof(Guide).GetMethod("Fishable", Any);
+        float Bed(Vector3 p) => ground.SampleHeight(p) + ground.transform.position.y;
+        var bay = new Vector3(Sites.Bay.x, 0, Sites.Bay.y);
+        var (stand, over) = (from r in Enumerable.Range(4, 34) from a in Enumerable.Range(0, 36) let p = bay + Quaternion.Euler(0, a * 10, 0) * Vector3.forward * (r * 2) where Bed(p) is < -0.2f and > -0.4f
+            from t in Enumerable.Range(0, 16) let w = Quaternion.Euler(0, t * 22.5f, 0) * Vector3.forward where (p + w * 27 - bay).magnitude < 80 && (bool)fishable.Invoke(guide, new object[] { p, w }) select (p, w)).First();
+        Debug.Log($"WALK stands at {stand}, {(stand - bay).magnitude:0} m from the middle of the bay");
+        angler.only = "잉어"; // the wood has other fish too, and one of them came first
+        bool Hook(float kg)
+        {
+            for (int go = 0; go < 4; go++)
+            {
+                angler.PutOn(Food.Worm); Cast(); Play(3);
+                angler.Meet(Species.Of("잉어"), kg, 8 + 5 * kg, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+                if (Until(() => angler.Sim.Fish == FishState.Taking, 60)) { Play(0.35f); Press(); Play(1); if (angler.Sim.Fish == FishState.Hooked) return true; }
+                Debug.Log($"WALK not hooked: {angler.Sim.Fish}, reach {angler.Reach()}, '{line}'"); angler.Reel = true; Until(() => !angler.LineOut, 40); angler.Reel = false; Play(3);
+            }
+            return false;
+        }
+        Stand(stand, stand + over * 30); Play(3);
+        Debug.Log($"WALK hooked {Hook(3)} at {angler.Reach()}, bait {angler.Bait}");
+        angler.Reel = true; Until(() => angler.Sim.LineBroken || angler.Sim.Fish != FishState.Hooked, 90); angler.Reel = false; Play(0.5f);
+        Debug.Log($"WALK parted {angler.Sim.LineBroken}; says '{line}'; written: {string.Join(" / ", Diary.Seen.Select(s => s.what))}");
+        bool said = Until(() => Hint.Told("got away") && line.Contains("다시 노릴"), 60); Play(0.8f); Shot("lost"); Debug.Log($"WALK got away: said {said}: {line}"); Hint.Done("got away");
         var book = player.GetComponent<Notebook>();
         void Page(string file) => NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", Any).Invoke(book, new object[] { root, 0 }), $"{folder}/{file}.jpg");
-        Page("evening");
-        day = 3; Object.FindAnyObjectByType<Day>().Show(6.5f); Hint.Over(); Play(3); guide.Think();
-        Debug.Log("WALK wishes " + string.Join(" / ", Wishes.Of(day, Angler.Catches).Select(w => w.wish.Words)));
-        Call(guide, "Risen"); Play(2.5f); Shot("morning"); Debug.Log($"WALK morning: {line}"); Page("morning-page");
-        Object.FindAnyObjectByType<Day>().Show(18); Hint.Over(); Play(8);
+        day = 3; Object.FindAnyObjectByType<Day>().Show(6.5f); Hint.Over(); Play(3); guide.Think(); Page("morning-page");
+        Object.FindAnyObjectByType<Day>().Show(18); Hint.Over(); Shore(); Play(8);
         if (guide.Where(Beats.Wood) is { } wood) Look(wood + Vector3.up);
-        Play(1.5f); Shot("dusk"); Debug.Log($"WALK dusk, the wood at {guide.Where(Beats.Wood)}");
-        Close();
+        Play(1.5f); Shot("dusk"); angler.PutOn(Food.Worm); Play(1); Shot("dusk-worm");
+        Stand(stand, stand + over * 30); Play(3);
+        Debug.Log($"WALK hooked again {Hook(3.6f)}");
+        // Let go when it pulls; after a minute it is tired, for the fight is not what is looked at here.
+        float fought = clock; Until(() => { angler.Reel = angler.Sim.Tension < 7; if (clock - fought > 60) typeof(FishingSim).GetProperty("Stamina").SetValue(angler.Sim, 0.05f); return angler.Sim.Fish != FishState.Hooked; }, 200); angler.Reel = false;
+        said = Until(() => line.Contains("놓친 놈"), 15); Play(0.5f); Shot("met"); Debug.Log($"WALK met: {angler.Sim.Fish}, said {said}: {line}; still open {Returns.Open(Angler.Catches, Save.Clock()).Count}; {string.Join(" / ", Wishes.Of(day, Angler.Catches).Select(w => w.wish.Words + " " + w.done))}");
+        Play(6); Debug.Log($"WALK day: {Diary.Days(Angler.Catches, Save.Clock(), 1)[0]}");
+        // The fullest right page: two that got away, three wishes, the evening with the most signs, both old fish with all their clues.
+        OldTrout.All.Clear(); OldTrout.All.AddRange(Object.FindObjectsByType<OldTrout>(FindObjectsInactive.Include)); OldTrout.Seen.Clear();
+        foreach (var o in OldTrout.All) { OldTrout.Seen.Add(o.kind); o.GetType().GetField("clues", Any).SetValue(o, 7); }
+        int most = -1, worst = 0;
+        void Fill(int d)
+        {
+            Diary.Restore(null);
+            foreach (var o in OldTrout.All) for (int k = 5; k > 1; k--) Diary.Saw("old " + o.kind, (d - k) * 24 + 18.5);
+            Returns.Lost("잉어", Beats.Wood, "float", "지렁이", 5, Returns.How.Broke, Angler.Catches, (d - 1) * 24 + 18.5); Returns.Lost("쏘가리", Beats.Shore, "float", "생선 조각", 2, Returns.How.Rocks, Angler.Catches, (d - 1) * 24 + 19);
+            Wishes.Choose(Angler.Catches, d * 24 + 6); foreach (var sign in new[] { "omen rain", "omen mist", "omen spawn" }) Diary.Saw(sign, d * 24 + 20);
+        }
+        for (int d = 10; d < 60; d++) { Fill(d); int n = Wishes.Of(d, Angler.Catches).Count * 10 + Diary.Ahead(Angler.Catches, d * 24 + 21, Hint.Told).Sum(l => l.Length); if (n > most) (most, worst) = (n, d); }
+        Fill(worst); Save.Clock = () => worst * 24 + 21;
+        Debug.Log($"WALK fullest day {worst}: {Wishes.Of(worst, Angler.Catches).Count} wishes, {Returns.Open(Angler.Catches, worst * 24 + 21).Count} away, {OldTrout.Trails(Angler.Catches).Count()} of old ones, signs {string.Join(" / ", Diary.Ahead(Angler.Catches, worst * 24 + 21, Hint.Told))}");
+        Page("full-page");
+        open.SetValue(null, false); Close();
     }
 
     /// Turns the bow to a place and rows there, until something is so.

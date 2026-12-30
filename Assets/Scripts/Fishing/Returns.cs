@@ -19,13 +19,16 @@ public static class Returns
         public readonly How how;
         public readonly bool known; // met before, or seen when it went
         public readonly double hours;
-        internal Away(Diary.Sighting s)
+        Away(string[] p, float kg, int how, double hours) => (kind, reach, way, bait, this.kg, this.how, known, this.hours) = (p[0], p[1], p[2], p[3], kg, (How)how, p[6] == "1", hours);
+
+        /// Null for a line that cannot be read, or of a kind or a place there is none of now: the notebook opens without it.
+        internal static Away? Read(Diary.Sighting s)
         {
+            if (s.what?.StartsWith(Mark, StringComparison.Ordinal) != true) return null;
             var p = s.what[Mark.Length..].Split('|');
-            (kind, reach, way, bait, hours) = (p[0], p[1], p[2], p[3], s.hours);
-            kg = float.Parse(p[4], CultureInfo.InvariantCulture);
-            how = (How)int.Parse(p[5], CultureInfo.InvariantCulture);
-            known = p[6] == "1";
+            return p.Length >= 7 && Species.Of(p[0]) != null && Array.Exists(Beats.All, b => b.name == p[1]) && s.hours is >= 0 and < 1e9
+                && float.TryParse(p[4], NumberStyles.Float, CultureInfo.InvariantCulture, out float kg) && kg is > 0 and < 1000
+                && int.TryParse(p[5], NumberStyles.None, CultureInfo.InvariantCulture, out int how) ? new Away(p, kg, how, s.hours) : null;
         }
 
         public string Name => known ? kind : "이름 모를 놈";
@@ -54,7 +57,7 @@ public static class Returns
         Diary.Saw(string.Join("|", Mark + kind, reach, way, bait, kg.ToString("0.00", CultureInfo.InvariantCulture), (int)how, met || how is How.Near or How.Rocks ? 1 : 0), clock);
     }
 
-    static IEnumerable<Away> All => Diary.Seen.Where(s => s.what.StartsWith(Mark, StringComparison.Ordinal)).Select(s => new Away(s));
+    static IEnumerable<Away> All => Diary.Seen.Select(Away.Read).OfType<Away>();
     static bool Ends(Away a, Catch c) => c.kind == a.kind && Beats.Of(c) == a.reach && c.hours > a.hours && c.hours < a.hours + Days * 24;
 
     /// Those still to go back for, the heaviest first, one of a kind at a place.

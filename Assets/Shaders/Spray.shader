@@ -64,7 +64,7 @@ Shader "WildCamping/Spray"
                     q += low * (1.6 + age);
                     float lace = (1 - abs(Noise(q) * 2 - 1)) * 0.45 + (1 - abs(Noise(q * 2.7) * 2 - 1)) * 0.3 + (grain = Noise(q * 8)) * 0.25;
                     float rim = saturate((1.25 - r2 - 1.5 * low) * lerp(2.5, 1.6, lies)) * saturate((1 - r2) * 5);
-                    float off = smoothstep(10, 22, length(i.world)); // far off threads finer than a pixel vanish: there a sheet is closed and white
+                    float off = smoothstep(6, 14, length(i.world)); // far off threads finer than a pixel vanish: there a sheet is closed and white
                     float gone = lerp(0.48 + 0.36 * age - 0.3 * off, 0.47 + 0.4 * pow(age, 0.75) + 0.25 * (1 - rim), lies);
                     a = smoothstep(gone, gone + lerp(0.42, 0.36, lies), lace) * rim * lerp(0.95 - 0.65 * smoothstep(0.4, 1, rim) * (1 - off), 0.75, lies); // a sheet is white only where it tears
                     veil = lerp(0.26 * i.colour.a, 0.1 * i.colour.a * i.colour.a, lies) * rim; // the clear water of a sheet, or the small bubbles under the lace
@@ -75,6 +75,7 @@ Shader "WildCamping/Spray"
 
                 float3 v = -GetWorldSpaceNormalizeViewDir(i.world), up = float3(0, 1, 0);
                 float3 sky = EvaluateAmbientProbe(up) * 0.75 + EvaluateAmbientProbe(-up) * 0.25;
+                sky = lerp(sky, Luminance(sky), 0.5); // the probe of the dusk is violet, white water mirrors the pale sky too
                 float ahead = saturate(dot(v, _SunWay.xyz) * 0.5 + 0.5);
                 float dim = clamp(2.2 / max(_IndirectDiffuseLightingMultiplier, 0.01), 0.24, 1); // Day.cs raises the sky's light by night (Swarm.shader)
                 // Foam is grey-white and scatters the sun all ways, less of it when the sun is low. The probe comes without Day's raise, which the lake and its own foam get:

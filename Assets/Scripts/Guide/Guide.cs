@@ -465,8 +465,8 @@ public partial class Guide : MonoBehaviour
         if (Level == 0) return;
         // On the bank the mark moves out to where to throw. On the first evening the sun and its glitter stood straight before whoever came from the tent, and there one looked for the float; fish are 34 degrees to the left.
         if (Learning && !there) New(Post, post.Value.stand, true, false);
-        if (Throwing || Learning) New(Lands, Eyed, true, false);
-        else Add(goal.where, goal.where == Goals.Ground ? now.ground : null, true);
+        if (Throwing || Learning && noon < 2) New(Lands, Eyed, true, false); // at noon not before one stands, as its ring (Outline)
+        else if (!Learning) Add(goal.where, goal.where == Goals.Ground ? now.ground : null, true);
         if (kept.marked) New("표시", On(new Vector2(kept.x, kept.z)), false, true);
         // Sent to the brook with the line still out, one who had never been there saw no way to it: the marks rest while a line is in the water.
         sent = now.afloat && (angler.Brookward || now.shallow && now.way == 1 && !now.brook);

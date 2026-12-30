@@ -245,7 +245,7 @@ public partial class Angler
             Quaternion.Slerp(rod.rotation, level * Quaternion.Euler(-82, 0, 0), a));
     }
 
-    /// The body goes down with a rod that is set on its rest, and comes up again. Not while something else has the eyes.
+    /// The body goes down with a rod that is set on its rest or to a fish drawn ashore, and comes up again. Not while something else has the eyes.
     void Stooping(float dt)
     {
         var to = Vector3.zero;
@@ -257,6 +257,9 @@ public partial class Angler
             var hand = place.position + place.forward * Slip;
             to = Vector3.ClampMagnitude(transform.InverseTransformPoint(hand + Flat(transform.position - hand).normalized * 0.4f + Vector3.up * 0.55f) - Vector3.up * Camper.Standing, 0.95f) * Settled;
         }
+        // To a fish at the feet the head goes down with the shoulders (Bowed): left up there, it saw both sleeves end in the water like stumps.
+        else if (ashore && Sim.Fish == FishState.Landed && lift < 1)
+            to = new Vector3(0, -0.75f, 0.1f) * (Settings.HeadMovement * Mathf.SmoothStep(0, 1, lift <= Taken ? Mathf.InverseLerp(0.1f, Taken, lift) : Mathf.InverseLerp(1, Taken, lift)));
         bool leant = Leaning(Mathf.Min(dt, 0.033f));
         if (to == Vector3.zero && bent == Vector3.zero && !leant) return;
         bent = to == Vector3.zero ? Vector3.MoveTowards(bent, to, dt * 1.3f) : Vector3.MoveTowards(bent, to, dt * 2.5f);

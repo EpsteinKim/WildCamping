@@ -1409,6 +1409,37 @@ public static partial class HandsCheck
         }
         Sheet("ashore");
     });
+    /// `Stoops`: wound in until it is landed, the hand still on the knob: a carp drawn to the feet, the same while the player turns the mouse, with the head's movement turned off, and one in the net. Every 0.1 s.
+    static void Stoops() => Run(() =>
+    {
+        var walker = player.GetComponent<Walker>(); var tired = typeof(FishingSim).GetProperty("Stamina"); var faced = player.transform.rotation;
+        foreach (string what in new[] { "carp", "mouse", "still", "net" })
+        {
+            FilmSize(); Columns = 7; Settings.Now.headMovement = what == "still" ? 0 : 1;
+            UnityEngine.Random.InitState(2); Call(angler, "NewRig"); angler.Reel = false; Step(3); player.transform.rotation = faced; walker.Pitch = what == "net" ? 24 : 8; cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); Step(Dt);
+            if (what == "net")
+                for (int i = 0; i < 80 && typeof(Angler).GetMethod("NetHoop", Own).Invoke(angler, null) == null; i++) { var p = player.transform.position + Vector3.left * 0.1f; p.y = Ground(p); player.transform.position = p; Step(Dt); }
+            Thrown(Tackle.Float);
+            if (what == "net") { Hooked(2.4f, 3.6f); Step(0.5f); Set(angler, "netDown", true); Step(1); } else Hooked(3.6f, 9, 0, 12);
+            for (int i = 0; i < 60 * 40 && angler.Sim.Fish == FishState.Hooked; i++) { tired.SetValue(angler.Sim, 0.05f); angler.Reel = angler.Sim.Tension < 7 || angler.Sim.LineLength < 3; Step(Dt); }
+            Debug.Log($"STOOP {what}: {angler.Sim.Fish}, ashore {Of<bool>(angler, "ashore")}, job {Of<object>(hands, "job")} crossed {Of<float>(hands, "crossed"):0.00}, reel {angler.Reel}");
+            angler.Reel = false; float own = walker.Pitch + Of<float>(angler, "eyeLifted"), last = walker.Pitch, fast = 0; Seen(65);
+            for (int f = 0; f < 34; f++)
+            {
+                for (int i = 0; i < 6; i++)
+                {
+                    if (what == "mouse" && f is >= 6 and < 16) { player.transform.Rotate(0, 30 * Dt, 0); walker.Pitch -= 12 * Dt; cam.transform.localRotation *= Quaternion.Euler(-12 * Dt, 0, 0); own -= 12 * Dt; last -= 12 * Dt; }
+                    Step(Dt); fast = Mathf.Max(fast, Mathf.Abs(walker.Pitch - last) / Dt); last = walker.Pitch;
+                }
+                var at = cam.WorldToViewportPoint(angler.Stem.position); var left = cam.WorldToViewportPoint(Wrist(0));
+                Debug.Log($"STOOP {what} {(f + 1) * 0.1f:0.0} s: pitch {walker.Pitch:0} eye {cam.transform.localPosition.y:0.00} bowed {angler.Bowed:0.00} lifted {Of<float>(angler, "eyeLifted"):0} job {Of<object>(hands, "job")} crossed {Of<float>(hands, "crossed"):0.00} parted {Of<float>(hands, "parted"):0.00} fish {at.x:0.00} {at.y:0.00} left {left.x:0.00} {left.y:0.00} {left.z:0.00}");
+                Seen(65);
+            }
+            Debug.Log($"STOOP {what}: the look is left {walker.Pitch + Of<float>(angler, "eyeLifted") - own:0.00} degrees off, still {Of<float>(angler, "eyeLifted"):0.0}, at most {fast:0} degrees/s");
+            Sheet($"stoop-{what}");
+        }
+        Settings.Now.headMovement = 1;
+    });
     /// `Tips`: 1.2 kg as it tips over into both arms, the eye turned to the hand, every 0.05 s from 1.1 s on.
     static void Tips() => Run(() =>
     {

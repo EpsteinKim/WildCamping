@@ -271,7 +271,7 @@ public static class Gear
     public static string Lies(Food food) => food switch
     {
         Food.Scrap => "생선 조각은 낚은 물고기를 챙기면 나옵니다", Food.Feather => "깃털은 물가를 따라 걷다 보면 떨어져 있습니다",
-        Food.Hair => "사슴 털은 숲의 낮은 가지에 걸려 있습니다", >= Food.Tar => $"{Stuff.Name(food)}{(Closed(Stuff.Name(food)) ? "은" : "는")} 상인에게 있습니다. 이틀이나 사흘에 한 번 아침에 배로 옵니다", _ => "잔가지는 숲 바닥의 마른 나무 밑에 있습니다",
+        Food.Hair => "사슴 털은 숲의 낮은 가지에 걸려 있습니다", Food.Resin => "송진은 야영지 곁 길가의 부러진 가문비 줄기에 흘러 있습니다", >= Food.Tar => $"{Stuff.Name(food)}{(Closed(Stuff.Name(food)) ? "은" : "는")} 상인에게 있습니다. 이틀이나 사흘에 한 번 아침에 배로 옵니다", _ => "잔가지는 숲 바닥의 마른 나무 밑에 있습니다",
     };
 
     static string Where(Food food) => food switch { Food.Scrap => "챙긴 물고기에서 생선 조각", Food.Feather => "물가에서 새 깃털", Food.Hair => "숲의 낮은 가지에서 사슴 털", Food.Resin => "야영지 곁 길가의 부러진 가문비 줄기에서 송진", >= Food.Tar => "상인에게서 " + Stuff.Name(food), >= Food.Cord => "작업대에서 " + Stuff.Name(food), _ => "숲에서 마른 잔가지" };

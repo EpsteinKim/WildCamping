@@ -37,3 +37,7 @@
 - 자리(물건 Camp, 불 기준): 깨어난 자리 `62 Camp 1.5 1.62 2.8 -2.2 0.55 -1.6`, 배 `12 Camp 1.5 1.62 2.8 -2.575 0.925 -0.245`, 노 젓는 자리 `62 Boat 0 1.0 0.35 0 0.1 -1.3 own`, 누운 자리 `62 Camp 3.69 0.38 2.93 0.99 0.91 1.49`, 통나무 자리의 잔 `50 Camp -0.45 1.15 -2.0 0.2 0.0 -0.75`, 천막 앞 `50 Camp 1.35 1.6 1.3 3.2 0.1 2.65`.
 - 집기: `Tools/unity.sh CampLifeCheck.Piece "LIFE DONE"`. 세계를 지은 뒤 Lake.unity를 CampLife.unity로 옮겨 담아야 새 물건이 있다(커밋하지 않음).
 - 침낭과 잔: `Tools/blender.sh --factory-startup -b -P Tools/make_gear.py -- <fetch.py 폴더> Assets/Art/Camp bag cup look <폴더>`, 2분.
+
+## 2026-12-30, 비 저녁의 새까만 배 그림
+- 게임이 아니라 이름 탓이다. `CampLook.Shoot`은 이름에 `even`이 든 그림을 11 EV로 고정하는데(배 전후 비교용) `evening`에도 `even`이 들어 있다. 기록: `bow-rain-evening-game`은 Fixed, 10.67 EV(11에서 보정 0.33을 뺀 값), 같은 시각 게임의 눈은 배에서 8.96 EV.
+- 저녁 그림의 이름에 `evening`을 쓰지 말고 `dusk`나 시각을 쓴다. 코드는 고치지 않았다.

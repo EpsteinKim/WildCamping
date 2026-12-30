@@ -177,6 +177,46 @@ public static class NightCheck
         Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
     }
 
+    /// Steady rain towards evening from the boat over the lake and from the shore, then a clear 17:00; 1920 x 1080, by the eye's own exposure. More than some twelve pictures of rain a run fill the memory.
+    public static void Storm()
+    {
+        EditorUtility.UnloadUnusedAssetsImmediate();
+        Open("storm", 12, _ => true, true, false);
+        var day = Object.FindAnyObjectByType<Day>();
+        Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure);
+        var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { hideFlags = HideFlags.HideAndDontSave };
+        var picture = new Texture2D(1920, 1080, TextureFormat.RGB24, false) { hideFlags = HideFlags.HideAndDontSave };
+        double Find(float hour, bool rain) => Enumerable.Range(2, 400).Select(d => d * 24 + (double)hour).FirstOrDefault(c => Weather.At(c, Rain.Late(cam.transform.position)) is var s && (rain ? s.Rain > 0.6f && s.Puddles > 0.6f : s.Cloud <= 0 && s.High <= 0 && s.Wet <= 0));
+        void Sky(float hour, bool rain = true)
+        {
+            double clock = Find(hour, rain);
+            Save.Clock = () => clock;
+            day.Show(clock);
+            TreeCheck.TellRain(cam);
+        }
+        void Peek(string name)
+        {
+            (cam.targetTexture, cam.fieldOfView, cam.nearClipPlane) = (rt, Settings.Now.fieldOfView, 0.05f);
+            MirrorBuilder.Take(cam);
+            MirrorBuilder.Fresh();
+            HandsCheck.Settle(cam, player);
+            RenderTexture.active = rt;
+            picture.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+            RenderTexture.active = null;
+            File.WriteAllBytes($"{folder}/storm-{name}.png", picture.EncodeToPNG());
+            Debug.Log($"STORM {name}: {Day.Clock:0.0}, rain {Weather.Now.Rain:0.00} cloud {Weather.Now.Cloud:0.00} wet {Weather.Now.Wet:0.00}, eye {Seen():0.00} EV of at most {exposure.limitMax.value:0.000}, {exposure.compensation.value:0.000}, raise {Day.Raise:0.000}");
+            cam.targetTexture = null;
+        }
+        foreach (var (hour, rain) in new[] { (17f, true), (18.5f, true), (17, false) }) if (Find(hour, rain) == 0) throw new System.Exception($"no {(rain ? "rain" : "clear sky")} at {hour}");
+        InBoat(); Cast(10, -50);
+        cam.transform.localRotation = Quaternion.Euler(14, 0, 0);
+        foreach (float hour in new[] { 17, 18.5f }) { Sky(hour); Peek($"{hour}-boat"); }
+        Call(angler, "NewRig"); AtShore(); Cast(15);
+        foreach (float hour in new[] { 17, 18.5f }) { Sky(hour); Peek($"{hour}-shore"); }
+        Sky(17, false); Peek("17-clear");
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
     static void At(Day day, string name, float hour, System.Func<float, bool> moon, bool cloud)
     {
         moment = name;

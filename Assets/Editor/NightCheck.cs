@@ -181,6 +181,27 @@ public static class NightCheck
     public static void Storm() => Storm(false);
     /// `HeldByNight`: hand, sleeve, cork and fish against boat and shore on open water, in rain and by the moon; then the share of the sky's light they get at other hours and by fire and lantern.
     public static void HeldByNight() => Storm(true);
+    /// A trout in both hands on the shore at ten by the moon, there with the lantern on the ground, at noon, and the rod in the boat by its lantern. Tools/unity.sh NightCheck.FishByMoon "NIGHT SEEN"
+    public static void FishByMoon()
+    {
+        Open("moonfish", 22, m => m is > 0.45f and < 0.8f, fires: false);
+        var day = Object.FindAnyObjectByType<Day>();
+        var bounce = player.GetComponent<Bounce>();
+        void At(float hour) { double clock = When(hour, m => m is > 0.45f and < 0.8f, false); Save.Clock = () => clock; day.Show(clock); }
+        void Take(string name) { typeof(Bounce).GetField("fresh", Own).SetValue(null, true); bounce.Refresh(); HandsCheck.Settle(cam, player); bounce.Refresh(); moment = "moonfish"; Shot(name); Debug.Log($"HELD {name}: " + string.Join(", ", new[] { "shared", "burnt", "mooned", "opened", "heat" }.Select(f => $"{f} {typeof(Bounce).GetField(f, Own).GetValue(bounce):0.000}")) + $", raise {Day.Raise:0.0}, moon {day.moon.intensity * day.moon.GetComponent<HDAdditionalLightData>().lightDimmer:0.00} lux {-day.moon.transform.forward}"); }
+        AtShore();
+        foreach (var f in new[] { "player", "ground", "cam", "angler", "hands", "camper" }) typeof(HandsCheck).GetField(f, Own).SetValue(null, typeof(NightCheck).GetField(f, Own).GetValue(null));
+        typeof(HandsCheck).GetMethod("Land", Own).Invoke(null, new object[] { "무지개송어", 0.6f });
+        for (int i = 0; i < 240; i++) { angler.Tick(Dt); hands.Draw(Dt); }
+        At(22);
+        Take("moon");
+        Put(On(player.transform.position + new Vector3(-0.6f, 0, -0.9f)), 0); Take("lantern");
+        Call(lantern, "Light", false);
+        At(12); Take("noon");
+        At(22); Call(angler, "NewRig"); InBoat(); cam.transform.localRotation = Quaternion.Euler(14, 0, 0); Call(lantern, "Board", boat); Call(lantern, "Light", true); Take("boat");
+        Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+    }
+
     static void Storm(bool held)
     {
         EditorUtility.UnloadUnusedAssetsImmediate();

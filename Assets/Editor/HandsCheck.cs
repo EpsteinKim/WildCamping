@@ -100,8 +100,10 @@ public static partial class HandsCheck
         if (Of<int>(angler, "flown") > 0) Set(angler, "flown", Time.frameCount);
         for (float t = 0; t < seconds - 1e-4f; t += Dt)
         {
+            var walker = player.GetComponent<Walker>(); float was = walker.Pitch;
             if (angler.isActiveAndEnabled) angler.Tick(Dt);
-            if (angler.Kneeling) { cam.transform.localRotation = Quaternion.Euler(player.GetComponent<Walker>().Pitch, 0, 0); Call(camper, "Bend", Dt); } // Walker and Camper do this in play
+            cam.transform.localRotation *= Quaternion.Euler(walker.Pitch - was, 0, 0); // what the Angler adds to the look: Walker does this in play
+            if (angler.Kneeling) { cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); Call(camper, "Bend", Dt); } // Walker and Camper do this in play
             hands.Draw(Dt);
             if (lane) lane.Tick(Dt);
         }

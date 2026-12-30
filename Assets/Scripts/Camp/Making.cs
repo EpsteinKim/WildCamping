@@ -74,7 +74,7 @@ public class Making : Chore
         if (what.gives != null) copies.Clear(); // it does not become another look of itself
         // The spool is turned to show its front and the line wound on it; the float is seen as it will be.
         bool spool = what.gives == null && what.thing is Gear.Thing.Line or Gear.Thing.Reel or Gear.Thing.Grip;
-        bool spoon = what.gives == null && what.thing == Gear.Thing.Spoon; // by the end of its handle, the hollow to the eye
+        bool spoon = what.gives == null && what.thing == Gear.Thing.Spoon; // by the middle of its handle, the hollow to the eye: held by its end the bowl and the other hand were out of the view
         var turn = spoon ? Quaternion.Euler(-55, 0, 0) * Quaternion.Euler(0, 90, 0) : Quaternion.Euler(0, spool ? 125 : 0, 0);
         if (spool || spoon)
         {
@@ -82,11 +82,12 @@ public class Making : Chore
             size = new Bounds(turn * size.center, 2 * new Vector3(Mathf.Abs(x.x) * e.x + Mathf.Abs(y.x) * e.y + Mathf.Abs(z.x) * e.z, Mathf.Abs(x.y) * e.x + Mathf.Abs(y.y) * e.y + Mathf.Abs(z.y) * e.z, Mathf.Abs(x.z) * e.x + Mathf.Abs(y.z) * e.y + Mathf.Abs(z.z) * e.z));
         }
         if (what.thing == Gear.Thing.Float) { look.localScale = Angler.Quill; size = new Bounds(Vector3.Scale(size.center, Angler.Quill), Vector3.Scale(size.size, Angler.Quill)); }
-        (wide, high) = (size.extents.x, size.extents.y);
+        const float Along = 0.12f;
+        (wide, high) = (size.extents.x - (spoon ? Along / 2 : 0), size.extents.y);
         // By its near edge between the fingertips, or hanging from them by its handle.
         glass = size.max.y - glass;
         look.localRotation = Inside * turn;
-        look.localPosition = Inside * (hung ? new Vector3(0, -size.max.y, 0) : -size.center + new Vector3(size.extents.x, 0, 0));
+        look.localPosition = Inside * (hung ? new Vector3(0, -size.max.y, 0) : -size.center + new Vector3(size.extents.x - (spoon ? Along : 0), 0, 0));
         grip = new Grip(thing, eye, 0.7f);
         onThing = HandHold.Pinch(thing, Vector3.zero, Vector3.forward, Inside * HandHold.ThumbSide(-1));
         fingers = new GameObject("Stuff in the fingers").transform;

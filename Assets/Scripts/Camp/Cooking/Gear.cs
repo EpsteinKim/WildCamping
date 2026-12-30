@@ -65,8 +65,8 @@ public static class Gear
         // On every rest of one's own (Rests.Belled).
         new(Thing.Bell, "받침에 달 방울 걸이 만들기", "받침마다 방울을 달았다. 걸쳐 둔 낚싯대가 더 멀리서도 들린다", "받침을 쓰며 세 마리쯤 낚아 보면 방울이 멀게 느껴질 것이다", all => all.Count >= 3, Food.Twigs, Food.Cord),
         // Cut into the cork with the point of the knife, then charcoal rubbed into the lines (Mended.Fish). Only to be looked at.
-        new(Thing.Sign, "찌낚싯대 손잡이에 물고기 새기기", "코르크에 물고기를 새기고 숯가루를 문질러 넣었다. 이제 누가 보아도 내 낚싯대다", "다섯 마리쯤 낚고 나면 낚싯대에 제 표시를 하나 남기고 싶을 것이다", all => all.Count >= 5, Food.Coal),
-        new(Thing.Spoon, "나무 숟가락 새로 깎아 기름 먹이기", "밝은 새 숟가락을 깎아 기름을 먹였다. 이제 국은 이것으로 젓고 떠먹는다", "세 마리쯤 낚아 국을 끓여 보면 낡은 숟가락이 눈에 들어올 것이다", all => all.Count >= 3, Food.Twigs, Food.Twigs, Food.Oil),
+        new(Thing.Sign, "찌낚싯대 손잡이에 물고기 새기기", "코르크에 물고기를 새기고 숯가루를 문질러 넣었다", "다섯 마리쯤 낚고 나면 낚싯대에 제 표시를 하나 남기고 싶을 것이다", all => all.Count >= 5, Food.Coal),
+        new(Thing.Spoon, "나무 숟가락 새로 깎아 기름 먹이기", "밝은 새 숟가락을 깎아 기름을 먹였다", "세 마리쯤 낚아 국을 끓여 보면 낡은 숟가락이 눈에 들어올 것이다", all => all.Count >= 3, Food.Twigs, Food.Twigs, Food.Oil),
     };
     /// What is made for the box: two or three at a time, so that one goes on to the thing itself at once.
     public static readonly Step[] Stuffs =
@@ -221,7 +221,7 @@ public static class Gear
             Thing.Rack => "말리는 생선 3마리에서 6마리",
             Thing.Smoker => $"생선 익히기 말리면 하루, 훈제는 {Smoke.Hours:0}시간",
             Thing.Bell => $"방울이 또렷이 들리는 거리 {Rings(0):0} m에서 {Rings(1):0} m",
-            Thing.Spoon => "맛은 그대로다. 손에 익은 내 숟가락이 생긴다",
+            Thing.Spoon => "맛은 그대로다. 국을 젓고 떠먹을 때 쓴다",
             Thing.Sign => "보기 좋을 뿐이다. 낚싯대를 들 때마다 보인다",
             _ => "",
         };

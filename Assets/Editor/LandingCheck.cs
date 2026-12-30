@@ -1287,43 +1287,35 @@ public static class LandingCheck
         Debug.Log($"LANDING keeps {Of<float>(Of<Fish>(angler, "fish"), "bears"):0.000} of the light");
     }
 
-    /// Other light than clear noon, at 1440p, four pictures a run. A: masu and carp under cloud and at 19:00. B: four kinds side by side at noon, and by the fire the masu twice, 0.1 s apart, and the carp.
-    public static void LightsA() => Lights(false);
-    public static void LightsB() => Lights(true);
-    static void Lights(bool second)
+    /// At 1440p, at most four pictures a run. DropsFire: masu by the fire as its first drops fall, 0.1 s apart, one drop close by, and the carp. DropsDay: catfish and masu in the hand at noon, and the carp at 19:00.
+    public static void DropsFire() => Drops(true);
+    public static void DropsDay() => Drops(false);
+    static void Drops(bool night)
     {
-        double clear = Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0), evening = clear + 7;
-        Open(clear); rt = new RenderTexture(2560, 1440, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        void At(double hour) { Object.FindAnyObjectByType<Day>().Show(hour); Step(0.5f); }
+        double clear = Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0);
+        Open(night ? 45.5 : clear); rt = new RenderTexture(2560, 1440, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        EditorUtility.UnloadUnusedAssetsImmediate(); // the fire takes some 12 GB
+        var rings = NewSpray(); var spray = Of<ParticleSystem>(rings, "spray");
+        void Fall(int frames) { for (int i = 0; i < frames; i++) { Step(1 / 60f); spray.Simulate(1 / 60f, true, false, false); } } // outside play mode the drops hang still
+        void Dripping(string kind, float kg) { spray.Clear(); Land(kind, kg, 0); spray.Clear(); Fall(150); Debug.Log($"LANDING {kind}: {spray.particleCount} drops in the air"); }
         void Whole(string name, int frames = 24)
         {
             var fish = Of<Fish>(angler, "fish"); var half = fish.transform.TransformPoint(0, 0, -0.5f); var was = cam.transform.rotation; cam.transform.LookAt(half);
             Shot(name, frames, Mathf.Clamp(2 * Mathf.Rad2Deg * Mathf.Atan(fish.Length * 0.70f * 9 / 16 / Vector3.Distance(half, cam.transform.position)), 14, 60)); cam.transform.rotation = was;
         }
-        if (!second)
+        // A few drops at known places before the eye, so that some are in the picture whatever chance does.
+        void Few() { var t = cam.transform; for (int i = 0; i < 6; i++) rings.Drip(t.position + t.forward * 0.55f + t.right * (-0.24f + 0.07f * i) + t.up * (0.05f + 0.02f * (i % 3))); Fall(5); }
+        if (night)
         {
-            At(Noon(w => w.Cloud > 0.8f && w.Wet == 0));
-            Land("산천어", 0.35f, 3); Whole("cloud-masu"); Land("잉어", 3.5f, 3); Whole("cloud-carp");
-            At(evening); Land("산천어", 0.35f, 3); Whole("19-masu"); Land("잉어", 3.5f, 3); Whole("19-carp");
+            var fire = player.GetComponent<Camper>().fire; if (!fire.cook) fire.cook = CampBuilder.CookLight(fire.transform);
+            Hearth(fire); Dripping("산천어", 0.35f); Few(); Adapt(); Whole("fire-masu-0"); Fall(6); Whole("fire-masu-1", 8);
+            spray.Clear(); Few(); Shot("fire-drops", 8, 24);
+            Dripping("잉어", 3.5f); Adapt(); Whole("fire-carp");
         }
         else
         {
-            Land("산천어", 0.35f, 1); Of<Fish>(angler, "fish").gameObject.SetActive(false); angler.Rod.gameObject.SetActive(false);
-            var arms = Of<Arm[]>(hands, "arms"); foreach (var arm in arms) arm.gameObject.SetActive(false);
-            var row = new[] { ("catfish", 2.5f, -1, 1), ("taimen", 4f, 1, 1), ("lenok", 1f, -1, -1), ("minnow", 0.06f, 1, -1) }.Select(q =>
-            {
-                var fish = Object.Instantiate(Of<Fish[]>(angler, "shoal")[System.Array.IndexOf(Species.Models, q.Item1)]); fish.gameObject.SetActive(true); fish.Weigh(q.Item2);
-                float far = fish.Length * 1.08f; var t = cam.transform; fish.transform.rotation = Quaternion.LookRotation(-t.right, t.up); // Carry turns it only bit by bit
-                fish.Carry(t.position + t.forward * far + t.right * (q.Item3 * 0.51f * far - fish.Length / 2) + t.up * (q.Item4 * 0.27f * far), Quaternion.LookRotation(-t.right, t.up), 0.1f);
-                return fish.gameObject;
-            }).ToArray();
-            Shot("noon-four");
-            foreach (var fish in row) Object.DestroyImmediate(fish);
-            angler.Rod.gameObject.SetActive(true); foreach (var arm in arms) arm.gameObject.SetActive(true);
-            EditorUtility.UnloadUnusedAssetsImmediate(); // the fire takes some 12 GB
-            var fire = player.GetComponent<Camper>().fire; if (!fire.cook) fire.cook = CampBuilder.CookLight(fire.transform);
-            At(45.5); Hearth(fire); Land("산천어", 0.35f, 3); Adapt(); Whole("fire-masu-0"); for (int i = 0; i < 6; i++) { Step(1 / 60f); fire.Tick(1 / 60f); } Whole("fire-masu-1", 6);
-            Land("잉어", 3.5f, 3); Adapt(); Whole("fire-carp");
+            Dripping("메기", 2.5f); Whole("noon-catfish"); Dripping("산천어", 0.35f); Few(); Whole("noon-masu");
+            Object.FindAnyObjectByType<Day>().Show(clear + 7); Dripping("잉어", 3.5f); Whole("19-carp");
         }
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }

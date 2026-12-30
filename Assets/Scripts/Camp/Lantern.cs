@@ -304,6 +304,7 @@ public class Lantern : Chore
         if (!carried)
         {
             if (boat && Pole != null != poled) Board(boat);
+            if (poled && flame.enabled) Gear.Used(Gear.Thing.Bowlamp);
             Hang();
             Leave();
             return;

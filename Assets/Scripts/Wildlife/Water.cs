@@ -173,11 +173,11 @@ public class Rings : Creature
     }
 
     /// Foam that lies on the water at `at` and goes with the current.
-    void Lace(Vector3 at, float wide, float life, Vector3 way)
+    public void Lace(Vector3 at, float wide, float life, Vector3 way, bool churned = false)
     {
         if (!foam) return;
         if (Brook.Level(at) is var level && !float.IsNaN(level)) at.y = level;
-        foam.Emit(new ParticleSystem.EmitParams { position = at + Vector3.up * 0.01f, velocity = way + Brook.Drift(at), startSize = wide, startLifetime = life, startColor = Kind(true) }, 1);
+        foam.Emit(new ParticleSystem.EmitParams { position = at + Vector3.up * 0.01f, velocity = way + Brook.Drift(at), startSize = wide, startLifetime = life, startColor = churned ? Kind(true) * new Color(0.75f, 1, 1, 1) : Kind(true) }, 1);
     }
     /// What Spray.shader reads from the colour of white water: red says whether it lies flat, the rest makes each one different.
     static Color Kind(bool flat) => new(flat ? 1 : 0, Random.value, Random.value, 1);

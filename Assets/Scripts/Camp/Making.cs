@@ -60,7 +60,7 @@ public class Making : Chore
         many = what.gives is { } made ? Mathf.Max(4, 8 - 2 * Stuff.Times(made)) : Gear.Level(what.thing) > 0 ? 6 : 9;
         bool vessel = what.gives == Food.Oil, burnt = what.gives == Food.Coal;
         hung = what.gives == null && what.thing == Gear.Thing.Lantern;
-        bool twig = what.thing is Gear.Thing.Rest or Gear.Thing.Crook or Gear.Thing.Cradle or Gear.Thing.Bowlamp or Gear.Thing.Bell;
+        bool twig = what.thing is Gear.Thing.Rest or Gear.Thing.Crook or Gear.Thing.Cradle or Gear.Thing.Bowlamp or Gear.Thing.Bell or Gear.Thing.Trap;
         if (twig) Twig(look);
         if (hung) lantern.Aside(true);
         var size = twig ? new Bounds(new Vector3(0, -Held, 0), new Vector3(0.022f, 0.022f, 0.022f)) : burnt ? Coal(look) : what.gives == Food.Cord ? Cord(look) : Copy(vessel ? GetComponent<Flask>().cup : what.thing switch

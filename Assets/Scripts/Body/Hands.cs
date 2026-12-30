@@ -17,6 +17,7 @@ public class Hands : MonoBehaviour
     Angler angler;
     Climber climber;
     Camper camper;
+    Camera view;
     Transform eye, rod;
     Job job;
     Tackle gripped;
@@ -59,7 +60,7 @@ public class Hands : MonoBehaviour
         angler = GetComponent<Angler>();
         climber = GetComponent<Climber>();
         camper = GetComponent<Camper>();
-        eye = GetComponentInChildren<Camera>().transform;
+        eye = (view = GetComponentInChildren<Camera>()).transform;
     }
 
     public void Draw(float dt)
@@ -102,7 +103,7 @@ public class Hands : MonoBehaviour
                     }
                     // Round a stick or a cup held for minutes a finger eases now and then and closes again; thumb and forefinger, which may pinch, stay.
                     if (held.Closed >= 1) for (int f = 2; f < 5; f++) { float eases = Stir(f, out _, 5.3f * i); holding.Bend[f, 0] -= 6 * eases; holding.Bend[f, 1] -= 5 * eases; }
-                    Reach(holding, side, along: held.Elbow, placed: held.Elbow != null);
+                    Reach(holding, side, along: held.Elbow, placed: held.Elbow != null, tucked: held.Tucked);
                     freed[i].Set(holding);
                     (freed[i].Wrist, freed[i].Rotation, since[i]) = (Quaternion.Inverse(ahead) * (holding.Wrist - eye.position), Quaternion.Inverse(ahead) * holding.Rotation, 0);
                 }
@@ -112,7 +113,7 @@ public class Hands : MonoBehaviour
                     holding.Set(freed[i]);
                     (holding.Wrist, holding.Rotation) = (eye.position + ahead * Vector3.Lerp(freed[i].Wrist, hip, Mathf.SmoothStep(0, 1, since[i])), ahead * freed[i].Rotation);
                     for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) holding.Bend[f, j] = Mathf.Lerp(freed[i].Bend[f, j], HandShape.Loose(f, j, 0.6f), since[i] * 3);
-                    Reach(holding, side);
+                    Reach(holding, side, tucked: last[i] is { Tucked: true });
                 }
                 else continue;
                 arms[i].Pose(holding);
@@ -987,7 +988,7 @@ public class Hands : MonoBehaviour
 
     /// Shoulder and elbow. The elbow goes first to where the wrist is easy, `along` from it or straight back from the hand, and the shoulder comes along as far as a
     /// body gives. The shoulders stay with the body when the head looks down, and lean after a hand that goes too far. `bow`: how far the body bends down with it.
-    void Reach(HandPose pose, int side, bool rising = true, float bow = 0, Vector3? along = null, bool wrist = false, bool placed = false)
+    void Reach(HandPose pose, int side, bool rising = true, float bow = 0, Vector3? along = null, bool wrist = false, bool placed = false, bool tucked = false)
     {
         var ahead = Quaternion.Euler(0, eye.eulerAngles.y, 0);
         var low = rising ? Vector3.down * ((1 - raised) * 0.45f) : Vector3.zero; // a rod that comes out brings its hand along
@@ -1077,6 +1078,15 @@ public class Hands : MonoBehaviour
         pose.Shoulder = body + ahead * drawnOut[i];
         var reach = pose.Wrist - pose.Shoulder;
         if (reach.magnitude > Arms) pose.Shoulder = pose.Wrist - reach.normalized * Arms;
+        if (tucked)
+        {
+            const float round = 0.075f; // the sleeve's end and a little
+            var p = eye.InverseTransformPoint(pose.Shoulder);
+            float ty = Mathf.Tan(view.fieldOfView * Mathf.Deg2Rad / 2), tx = ty * Mathf.Max(1.78f, view.aspect);
+            p.z = Mathf.Min(p.z, Mathf.Max((-p.y - round * Mathf.Sqrt(1 + ty * ty)) / ty, (Mathf.Abs(p.x) - round * Mathf.Sqrt(1 + tx * tx)) / tx));
+            pose.Shoulder = eye.TransformPoint(p);
+            pose.Wrist = pose.Shoulder + Vector3.ClampMagnitude(pose.Wrist - pose.Shoulder, Arms);
+        }
         pose.Elbow = HandShape.Middle(pose.Shoulder, pose.Wrist, HandShape.UpperArm, HandShape.Forearm, hint);
         // No elbow goes round faster than a person's: held off the lake bed it changed sides in one frame, 12 cm (Logs/hands/374).
         var line = (pose.Wrist - pose.Shoulder).normalized;

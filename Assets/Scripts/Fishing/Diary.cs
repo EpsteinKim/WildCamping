@@ -13,7 +13,7 @@ public static class Diary
 
     public static List<Sighting> Seen { get; private set; } = new();
     const int Kept = 400;
-    static readonly string[] Worth = { "omen ", "crucian ", "ground ", "old ", "hatch", "spate", "pressure", "glimpse ", "cast", "lost ", "away ", "idea ", "wish ", "rumour ", "tried ", "supper ", "made ", "sight ", "shy " };
+    static readonly string[] Worth = { "omen ", "crucian ", "ground ", "old ", "hatch", "spate", "pressure", "glimpse ", "cast", "lost ", "away ", "idea ", "wish ", "rumour ", "tried ", "supper ", "made ", "sight ", "shy ", "trap " };
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() => Seen = new();
@@ -131,6 +131,7 @@ public static class Diary
         foreach (var learnt in Openings.On(day, all)) text.Add(learnt + ".");
         if (Noon.Told(day, all) is { } noon) text.Add(noon);
         if (Made(seen) is { } made) text.Add(made);
+        if (Trapped(seen) is { } trapped) text.Add(trapped);
         if (Supper(seen) is { } supper) text.Add(supper);
         // What one had set out to do and did; of the rest nothing is said.
         var done = Wishes.Of(day, all).Where(w => w.done && w.wish.back != Noon.Plan && (w.wish.back == null || w.wish.kind == null)).Select(w => w.wish.Words).ToList();
@@ -148,6 +149,15 @@ public static class Diary
             "Line" => "낚싯줄", "Reel" => "릴", "Lantern" => "등불", "Float" => "찌", "Oar" => "노", "Cloth" => "주머니", "Rest" => "낚싯대 받침", "Seat" => "털 방석", "Crook" => "등불 걸이", "Grip" => "낚싯대 손잡이", "Trap" => "통발", "Loops" => "주머니 고리", "Rack" => "생선 장대", "Hull" => "배 바닥", "Cradle" => "뱃전 걸이", "Bowlamp" => "뱃머리 등불 장대", "Bell" => "방울 걸이", _ => null,
         }).Where(n => n != null).ToList();
         return made.Count == 0 ? null : $"불가에서 {string.Join(", ", made)}{(Closed(made[^1]) ? "을" : "를")} {(things.TrueForAll(t => t is "Rest" or "Seat" or "Crook" or "Cradle" or "Bowlamp" or "Bell") ? "만들었다" : "손보았다")}.";
+    }
+
+    /// The willow trap lifted out of the brook ("trap " and how many were in it).
+    static string Trapped(List<Sighting> seen)
+    {
+        var lifted = seen.Where(s => s.what.StartsWith("trap ")).ToList();
+        if (lifted.Count == 0) return null;
+        int many = lifted.Sum(s => int.TryParse(s.what[5..], out int n) ? n : 0);
+        return $"{PartOf(lifted[^1].hours)}에 통발을 걷었더니 " + (many == 0 ? "비어 있었다." : $"피라미 {(many == 1 ? "한" : many == 2 ? "두" : many == 3 ? "세" : many == 4 ? "네" : many == 5 ? "다섯" : many.ToString())} 마리가 들어 있었다.");
     }
 
     /// What was eaten and drunk while the rod lay waiting.

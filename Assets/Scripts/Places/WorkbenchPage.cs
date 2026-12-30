@@ -22,7 +22,7 @@ public static class WorkbenchPage
             bool here = g == (int)board.group;
             float wide = name.Sum(c => c == ' ' ? 0.3f : 0.72f) * 42;
             var tab = LastPage.Box(left, x, 168, wide + 20, 60);
-            if (!here) tab.style.opacity = 0.75f;
+            if (!here) tab.style.opacity = 0.85f;
             paper.Write(tab, 0, 0, wide + 60, name, 42);
             if (here) LastPage.Box(left, x, 222, wide, 5).style.backgroundColor = Ink;
             x += wide + 34;
@@ -31,20 +31,20 @@ public static class WorkbenchPage
         {
             var (r, y) = (board.rows[i], 280 + i * 108f);
             var row = LastPage.Box(left, 0, y, LastPage.Wide, 90);
-            if (!r.learnt || r.Finished) row.style.opacity = r.learnt ? 0.85f : 0.7f;
+            if (!r.learnt || r.Finished) row.style.opacity = r.learnt ? 0.9f : 0.8f;
             if (i == board.at) LastPage.Box(left, Side - 34, y + 14, 9, 52).style.backgroundColor = Ink;
             paper.Write(row, Side, 0, 480, r.name, 54);
             Steps(row, 610, 22, r);
             if (r.can) paper.Write(row, 790, 8, 200, "지금", 44);
         }
         if (board.note != null) paper.Write(left, Side + 110, 1210, Broad - 110, board.note, 42); // clear of the thumb
-        paper.Write(left, Side + 110, 1300, Broad - 110, Controls.Words("휠  고르기,     왼쪽 버튼  다음 갈래,     Tab  덮기"), 36);
+        paper.Write(left, Side + 110, 1300, Broad - 50, Controls.Words("휠  고르기,     왼쪽 버튼  다음 갈래,     Tab  덮기"), 36);
         if (board.Picked is not { } it) return;
-        LastPage.Box(right, 292, 60, 440, 400).generateVisualContent += c => Sketch(c.painter2D, it.key, 440, 400, it.learnt ? 1 : 0.7f);
+        LastPage.Box(right, 292, 60, 440, 400).generateVisualContent += c => Sketch(c.painter2D, it.key, 440, 400, it.learnt ? 1 : 0.8f);
         paper.Write(right, Side, 490, 560, it.name, 66);
         Steps(right, 700, 520, it);
         float down = 600;
-        void Say(string words, int size = 46) { if (words != "") down += paper.Write(right, Side, down, Broad, Controls.Words(words), size) + 8; }
+        void Say(string words, int size = 52) { if (words != "") down += paper.Write(right, Side, down, Broad, Controls.Words(words), size) + 8; }
         if (!it.learnt) { Say("아직 모른다. " + it.hint + "."); return; }
         if (it.gain != "") Say((it.most > 0 && !it.Finished ? "만들면: " : "") + it.gain + ".");
         if (it.Finished) return;
@@ -66,7 +66,7 @@ public static class WorkbenchPage
         for (int k = 0; k < r.most; k++)
         {
             var mark = LastPage.Box(on, x + k * 40, y, 26, 26);
-            (mark.style.borderLeftWidth, mark.style.borderRightWidth, mark.style.borderTopWidth, mark.style.borderBottomWidth) = (3, 3, 3, 3);
+            (mark.style.borderLeftWidth, mark.style.borderRightWidth, mark.style.borderTopWidth, mark.style.borderBottomWidth) = (4, 4, 4, 4);
             (mark.style.borderLeftColor, mark.style.borderRightColor, mark.style.borderTopColor, mark.style.borderBottomColor) = (Ink, Ink, Ink, Ink);
             if (k < r.level) mark.style.backgroundColor = Ink;
         }
@@ -88,6 +88,7 @@ public static class WorkbenchPage
         ["Lantern"] = "s 32 30 28 6 72 6 68 30;l 38 24 62 24 66 32 34 32 38 24;s 36 32 28 50 36 70;s 64 32 72 50 64 70;l 30 70 70 70 74 90 26 90 30 70;s 50 66 42 56 50 42 58 56 50 66;l 30 32 26 72;l 70 32 74 72;s 84 30 92 26;s 86 48 96 48;s 16 30 8 26;s 14 48 4 48",
         ["Seat"] = "o 50 44 32 10;s 20 40 26 26 50 30 74 25 80 40;l 18 46 18 86;l 82 46 82 86;s 18 86 34 96 66 96 82 86;h 7 26 54 74 54 24 86 76 86;s 34 34 40 30;s 56 33 62 29;s 46 37 50 33",
         ["Crook"] = "l 26 98 40 26;l 30 98 43 27;s 40 26 34 14 26 8;s 43 27 54 14 66 10;s 60 14 60 24 54 30;s 72 30 60 20 50 30;l 52 34 72 34 74 40 50 40 52 34;s 52 40 48 52 53 62;s 72 40 76 52 71 62;l 50 62 74 62 76 72 48 72 50 62;s 62 58 58 52 62 45 66 52 62 58;s 6 98 26 95 48 98",
+        ["Trap"] = "s 88 34 66 24 38 28 16 44 8 50;s 88 76 66 84 38 78 16 58 8 50;s 88 34 80 44 80 66 88 76;s 88 34 97 44 97 66 88 76;s 90 40 74 48 62 53;s 90 70 74 60 62 57;s 86 45 60 38 34 42 10 50;s 82 55 58 52 34 51 10 51;s 86 66 60 68 34 62 10 52;s 70 26 63 40 63 66 70 82;s 50 26 43 40 43 64 50 81;s 32 32 27 44 27 60 32 74;s 18 43 15 50 18 58;s 8 50 4 60 8 74 2 90;s 18 92 34 88 50 93 68 88 84 92",
         ["Rack"] = "l 14 96 18 8;l 86 96 82 8;l 6 18 94 16;l 8 56 92 54;s 34 17 27 28 30 42 34 48 38 42 41 28 34 17;s 62 17 55 28 58 42 62 48 66 42 69 28 62 17;s 34 56 28 66 30 78 34 84 38 78 40 66 34 56;s 62 55 56 65 58 77 62 83 66 77 68 65 62 55;l 30 52 34 47 38 52;l 58 52 62 47 66 52",
         ["Oar"] = "l 6 10 60 62;l 10 6 64 58;s 60 62 66 78 86 94 94 94 94 84 78 66 64 58;l 64 62 90 90;h 7 10 14 28 32 14 10 32 28;s 4 88 14 85 24 88 34 85;s 14 96 24 93 34 96 44 93",
         ["Hull"] = "s 4 44 24 60 50 65 76 60 96 40;s 4 44 14 72 34 84 62 84 84 70 96 40;s 9 58 30 72 60 74 90 56;s 4 44 26 38 52 38 76 36 96 40;l 30 41 32 61;l 60 40 62 64;l 66 96 78 76;l 71 98 83 78;l 60 92 76 100;s 26 12 34 20 32 28 24 30 18 24 20 16 26 12;s 24 30 24 36 27 40",
@@ -107,7 +108,7 @@ public static class WorkbenchPage
     static void Sketch(Painter2D pen, string key, float wide, float high, float strong)
     {
         if (!drawings.TryGetValue(key, out var all)) return;
-        (pen.strokeColor, pen.lineWidth, pen.lineCap, pen.lineJoin) = (new Color(Ink.r, Ink.g, Ink.b, strong), 5, LineCap.Round, LineJoin.Round);
+        (pen.strokeColor, pen.lineWidth, pen.lineCap, pen.lineJoin) = (new Color(Ink.r, Ink.g, Ink.b, strong), 7, LineCap.Round, LineJoin.Round);
         Vector2 P(float x, float y) => new(x / 100 * wide + 1.6f * Mathf.Sin(y * 0.35f), y / 100 * high + 1.6f * Mathf.Sin(x * 0.31f)); // no ruler
         foreach (var stroke in all.Split(';'))
         {

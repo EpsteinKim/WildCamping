@@ -8,6 +8,8 @@ public class Rests : Chore
 {
     /// The peeled stick, the bark round it before it is peeled, and a strip of that in the fingers (Tools/make_rodfork.py). The stick's origin is its crotch.
     public GameObject fork, bark, strip;
+    /// Weathered wood, for the stake of the trap's cord (Trap).
+    public Material grey;
 
     const float Sinks = 0.35f, Reach = 1.8f, Seen = 8; // s to push it in; m from the feet to where the rod's butt would lie; m within which one is told to go there
     /// The rod's butt lies so far behind the crotch, and the crotch at most so high above the ground: the stick is 78 cm long.

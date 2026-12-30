@@ -44,7 +44,7 @@ public static class Recipes
         foreach (Gear.Thing t in Enum.GetValues(typeof(Gear.Thing)))
         {
             if (Gear.Most(t) == 0) continue;
-            var r = new Recipe { group = Gear.In(t), way = Way.Gear, key = t.ToString(), name = Gear.Name(t), level = Gear.Level(t), most = Gear.Most(t) };
+            var r = new Recipe { group = Gear.In(t), way = Way.Gear, key = t.ToString(), name = Gear.Name(t).Replace("배: ", ""), level = Gear.Level(t), most = Gear.Most(t) };
             if (Gear.Next(t) is { } step) (r.step, r.gain, r.needs, r.learnt, r.hint, r.can) = (step, Gear.Gain(t), step.needs, step.Learnt(now.all), step.wonder, step.Learnt(now.all) && Has(step.needs));
             else r.gain = Gear.Now(t);
             yield return r;

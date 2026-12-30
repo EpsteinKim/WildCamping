@@ -74,6 +74,8 @@ public static class Returns
 
     /// For the note of a day: the best that went, and those met again.
     internal static string Gone(int day) => All.Where(a => (int)(a.hours / 24) == day).OrderByDescending(a => a.kg).Select(a => $"{Wishes.At(a.reach)} {a.Went}").FirstOrDefault();
-    internal static IEnumerable<string> Again(int day, List<Catch> all) =>
-        All.Where(a => all.Where(c => Ends(a, c)).Select(c => (int)(c.hours / 24)).DefaultIfEmpty(-1).Min() == day).Select(a => $"{Wishes.At(a.reach)} {(a.known ? $"놓쳤던 {a.kind}를 다시 만나 낚았다." : $"{a.kind}를 낚았다. 놓쳤던 놈도 이것이었나 보다.")}").Distinct();
+    /// Each with the catch it is about; `told`: that one has been named already, so it is not named again.
+    internal static List<(Catch met, string text)> Again(int day, List<Catch> all, List<Catch> told) =>
+        All.SelectMany(a => all.Where(c => Ends(a, c)).OrderBy(c => c.hours).Take(1).Where(c => (int)(c.hours / 24) == day).Select(c => (c, a))).GroupBy(p => p.c).Select(g => g.First())
+            .Select(p => (p.c, (told.Contains(p.c) ? "" : $"{Wishes.At(p.a.reach)} ") + (p.a.known ? told.Contains(p.c) ? $"놓쳤던 {p.a.kind}를 이렇게 다시 만났다." : $"놓쳤던 {p.a.kind}를 다시 만나 낚았다." : (told.Contains(p.c) ? "" : $"{p.a.kind}를 낚았다. ") + "놓쳤던 놈도 이것이었나 보다."))).ToList();
 }

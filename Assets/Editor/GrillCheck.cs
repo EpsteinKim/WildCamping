@@ -446,8 +446,9 @@ public static class GrillCheck
                 Turn(); Play(2); Watch(); S("4-turned", 0);
                 Until(() => camper.Cooking.Is == Doneness.Right, 200); Watch(); S("5-done", 0);
                 // Off the fire and eaten, as the game says: away from the fire, E.
-                Look(hearth + (player.transform.position - hearth) * 3 + Vector3.up * 0.2f); Play(0.6f); S("6-off-the-fire", 1);
+                Look(hearth + (player.transform.position - hearth) * 3 + Vector3.up * 0.2f); Play(0.6f);
                 if (story >= 1) { cam.targetTexture = rt; BodyCheck.Render(cam, 3); cam.targetTexture = null; UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); Play(0.3f); } // the camera's exposure known before the first bite, as in the game (unknown, the eaten fish was not turned down: 0.77 for 0.62)
+                S("6-off-the-fire", 1);
                 var mealAt = typeof(Camper).GetField("meal", Own);
                 void UntilMeal(float m) { for (float k = 0; k < 15 && camper.Cooking != null && (float)mealAt.GetValue(camper) < m; k += 0.1f) Play(0.1f); }
                 Play(0.1f, true); Play(2.4f); S("7-eating", 1); // the first bites

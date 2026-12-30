@@ -729,7 +729,7 @@ public class HotStone : Chore
         {
             var fish = s.bodies[0].GetComponent<Renderer>();
             var steaks = p.whole ? null : SteaksOf(p);
-            Camper.Paint(block, fish, p.Sim, p.whole ? s.look.shape.bounds : steaks[p.slot % 2 * 3].bounds, p.whole ? s.look.spine : steaks == whiteSteaks ? WhiteCut : Cut, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null, p.held && act == Act.Eat ? (1 - Bounce.Held) * Bounce.AtHearth : 0, s.eatenFar, s.side); // in the hand before the eye it keeps what the hand keeps of the fire
+            Camper.Paint(block, fish, p.Sim, p.whole ? s.look.shape.bounds : steaks[p.slot % 2 * 3].bounds, p.whole ? s.look.spine : steaks == whiteSteaks ? WhiteCut : Cut, s.eaten, s.bones ? s.bones.GetComponent<Renderer>() : null, p.held && act == Act.Eat ? (1 - Bounce.Held) * Mathf.Max(Bounce.AtHearth, Day.IsNight ? 1 : Day.Twilight) : 0, s.eatenFar, s.side); // in the hand before the eye it keeps what the hand keeps of the fire
             if (p.whole) Sag(s, fish, p.held, p);
             return;
         }

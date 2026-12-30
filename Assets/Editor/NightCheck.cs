@@ -178,10 +178,13 @@ public static class NightCheck
     }
 
     /// Steady rain towards evening from the boat over the lake and from the shore, then a clear 17:00; 1920 x 1080, by the eye's own exposure. More than some twelve pictures of rain a run fill the memory.
-    public static void Storm()
+    public static void Storm() => Storm(false);
+    /// `HeldByNight`: hand, sleeve, cork and fish against boat and shore on open water, in rain and by the moon; then the share of the sky's light they get at other hours and by fire and lantern.
+    public static void HeldByNight() => Storm(true);
+    static void Storm(bool held)
     {
         EditorUtility.UnloadUnusedAssetsImmediate();
-        Open("storm", 12, _ => true, true, false);
+        Open("storm", 12, _ => true, true, held);
         var day = Object.FindAnyObjectByType<Day>();
         Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure exposure);
         var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { hideFlags = HideFlags.HideAndDontSave };
@@ -206,6 +209,31 @@ public static class NightCheck
             File.WriteAllBytes($"{folder}/storm-{name}.png", picture.EncodeToPNG());
             Debug.Log($"STORM {name}: {Day.Clock:0.0}, rain {Weather.Now.Rain:0.00} cloud {Weather.Now.Cloud:0.00} wet {Weather.Now.Wet:0.00}, eye {Seen():0.00} EV of at most {exposure.limitMax.value:0.000}, {exposure.compensation.value:0.000}, raise {Day.Raise:0.000}");
             cam.targetTexture = null;
+        }
+        if (held)
+        {
+            var bounce = player.GetComponent<Bounce>();
+            void Told(string what) { bounce.Refresh(); Debug.Log($"HELD {what}: share {typeof(Bounce).GetField("shared", Own).GetValue(bounce):0.000}, fire {typeof(Bounce).GetField("heat", Own).GetValue(bounce):0.00} lux, raise {Day.Raise:0.0}, twilight {Day.Twilight:0.00}"); }
+            void Both(string name) { Peek(name); Told(name); }
+            var glow = Object.FindAnyObjectByType<Campfire>().glow; glow.enabled = false; // some part of the arms keeps its old bounds here, and took 3 lux from the camp out on the lake
+            InBoat(); Cast(10, -50); cam.transform.localRotation = Quaternion.Euler(14, 0, 0);
+            Sky(20); Both("20-rain-boat");
+            Sky(21, false); Both("21-clear-boat");
+            Call(angler, "NewRig"); AtShore(); Cast(15);
+            Sky(23, false); Both("23-clear-shore");
+            foreach (var f in new[] { "player", "ground", "cam", "angler", "hands", "camper" }) typeof(HandsCheck).GetField(f, Own).SetValue(null, typeof(NightCheck).GetField(f, Own).GetValue(null));
+            typeof(HandsCheck).GetMethod("Land", Own).Invoke(null, new object[] { "무지개송어", 0.6f });
+            for (int i = 0; i < 240; i++) { angler.Tick(Dt); hands.Draw(Dt); }
+            Sky(21, false); Both("21-clear-fish");
+            Call(angler, "NewRig");
+            AtShore(); foreach (float hour in new[] { 12, 18.5f, 19.5f, 19.8f, 20, 4 }) { Sky(hour, false); Told($"shore {hour}"); }
+            Sky(21, false);
+            Put(On(player.transform.position + new Vector3(0.35f, 0, -0.75f)), 0); Told("lantern beside"); Call(lantern, "Light", false); glow.enabled = true;
+            var hearth = Object.FindAnyObjectByType<Campfire>().transform.position; var way = Vector3.ProjectOnPlane(home - hearth, Vector3.up).normalized;
+            foreach (float far in new[] { 1.5f, 4, 8, 16 }) { Stand(On(hearth + way * far), Quaternion.LookRotation(-way).eulerAngles.y, 6); Told($"fire {far} m"); }
+            Stand(On(new Vector3(1110, 0, 130)), 45, 4); Told("wood");
+            Debug.Log("NIGHT SEEN " + Path.GetFullPath(folder));
+            return;
         }
         foreach (var (hour, rain) in new[] { (17f, true), (18.5f, true), (17, false) }) if (Find(hour, rain) == 0) throw new System.Exception($"no {(rain ? "rain" : "clear sky")} at {hour}");
         InBoat(); Cast(10, -50);

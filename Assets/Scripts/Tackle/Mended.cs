@@ -11,7 +11,10 @@ public partial class Angler
     bool carvedHandle;
     GameObject signs;
     Transform cork;
-    Material signLines;
+    Renderer cutLines; // of the piece in the hands
+    static Material coal, fresh;
+    /// Charcoal, and what is black with it.
+    internal Material Coal => coal ? coal : coal = Stained(new Color(0.03f, 0.029f, 0.028f), 0.12f);
 
     /// Any plain stuff in one colour, for small things made in code.
     internal Material Stained(Color colour, float smooth)
@@ -41,11 +44,15 @@ public partial class Angler
             signs = new GameObject("Cut into the cork");
             signs.transform.SetParent(rod.transform, false);
             // A small one before the cord, always seen; a large one behind it, seen while the reel is wound (make_rods.py, the corks).
-            Fish(0.305f, 0.85f, z => Mathf.Lerp(0.0109f, 0.0092f, Mathf.InverseLerp(0.29f, 0.318f, z)), signs.transform);
-            Fish(-0.045f, 1.6f, z => Mathf.Lerp(0.0125f, 0.0123f, Mathf.InverseLerp(-0.12f, -0.02f, z)), signs.transform);
+            var lines = new List<CombineInstance>();
+            Fish(0.305f, 0.85f, z => Mathf.Lerp(0.0109f, 0.0092f, Mathf.InverseLerp(0.29f, 0.318f, z)), lines);
+            Fish(-0.045f, 1.6f, z => Mathf.Lerp(0.0125f, 0.0123f, Mathf.InverseLerp(-0.12f, -0.02f, z)), lines);
+            var group = signs.AddComponent<LODGroup>();
+            group.SetLODs(new[] { new LOD(0.08f, new[] { Lines(lines, Coal, signs.transform) }) }); // gone from some four metres on
+            group.RecalculateBounds();
         }
         if (signs) signs.SetActive(signed);
-        if (signLines) signLines.SetColor("_BaseColor", signed ? Charred : Fresh);
+        if (signed && cutLines) cutLines.sharedMaterial = Coal;
         if (Gear.Level(Gear.Thing.Reel) > 2 && !carvedHandle) Handle(rod);
         if (Gear.Level(Gear.Thing.Reel) > 3 && !brassRing)
         {
@@ -56,7 +63,6 @@ public partial class Angler
         if (brassRing) brassRing.SetActive(Gear.Level(Gear.Thing.Reel) > 3);
     }
 
-    static readonly Color Charred = new(0.045f, 0.04f, 0.036f), Fresh = new(0.46f, 0.31f, 0.18f); // the lines with charcoal in them, and only cut
     // A fish in strokes of the knife, mm: along the rod with the nose to its tip, and round it. The belly is a little flatter.
     static readonly Vector2[][] Strokes =
     {
@@ -71,23 +77,29 @@ public partial class Angler
     };
 
     /// Lines cut into a round grip, on its upper side; `thick` its radius along it, m.
-    void Fish(float at, float size, Func<float, float> thick, Transform rod)
+    void Fish(float at, float size, Func<float, float> thick, List<CombineInstance> into)
     {
-        if (!signLines) signLines = Stained(Fresh, 0.1f);
         foreach (var stroke in Strokes)
         {
             var path = new List<Vector3>();
             for (int i = 0; i < stroke.Length - 1; i++)
-                for (int k = 0; k < 4 || i == stroke.Length - 2 && k == 4; k++)
+                for (int k = 0; k < 3 || i == stroke.Length - 2 && k == 3; k++)
                 {
                     Vector2 a = stroke[Mathf.Max(0, i - 1)], b = stroke[i], c = stroke[i + 1], d = stroke[Mathf.Min(stroke.Length - 1, i + 2)];
-                    float u = k / 4f;
+                    float u = k / 3f;
                     var p = 0.0005f * size * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * (u * u) + (3 * b - a - 3 * c + d) * (u * u * u)); // Catmull-Rom
                     float r = thick(at + p.x), round = p.y / r;
                     path.Add(new Vector3(-Mathf.Sin(round) * r, Mathf.Cos(round) * r, at + p.x));
                 }
-            Small("Stroke", Tube.Along(path, k => 0.00028f * Mathf.Sqrt(size) * (0.55f + 0.45f * Mathf.Sin(Mathf.PI * k)), 4), signLines, rod);
+            into.Add(new CombineInstance { mesh = Tube.Along(path, k => 0.0003f * Mathf.Sqrt(size) * (0.55f + 0.45f * Mathf.Sin(Mathf.PI * k)), 3) });
         }
+    }
+    static Renderer Lines(List<CombineInstance> strokes, Material skin, Transform on)
+    {
+        var mesh = new Mesh { name = "Cut lines" };
+        mesh.CombineMeshes(strokes.ToArray(), true, false);
+        foreach (var s in strokes) Pot.Discard(s.mesh);
+        return Small("Cut lines", mesh, skin, on).GetComponent<Renderer>();
     }
 
     /// The end of a grip for the hands at the fire (Making): its lines pale as cut, dark once the charcoal is in them.
@@ -109,7 +121,10 @@ public partial class Angler
             mesh.RecalculateTangents();
             var skin = Array.Find(models[0].GetComponentsInChildren<Renderer>(true), r => r.sharedMaterial && r.sharedMaterial.name.StartsWith("cork"));
             Small("Cork", mesh, skin ? skin.sharedMaterial : Stained(new Color(0.62f, 0.47f, 0.31f), 0.15f), along);
-            Fish(0.012f, 1.6f, _ => 0.01255f, along);
+            var lines = new List<CombineInstance>();
+            Fish(0.012f, 1.6f, _ => 0.01255f, lines);
+            if (!fresh) fresh = Stained(new Color(0.46f, 0.31f, 0.18f), 0.1f);
+            cutLines = Lines(lines, fresh, along);
             return cork;
         }
     }

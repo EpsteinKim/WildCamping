@@ -137,7 +137,7 @@ public class Making : Chore
         if (!ashen) { ashen = new Material(pouch.cloth.GetComponentInChildren<Renderer>(true).sharedMaterial); ashen.SetColor("_BaseColor", new Color(0.33f, 0.31f, 0.3f)); }
         look.gameObject.AddComponent<MeshRenderer>().sharedMaterial = ashen;
     }
-    Material ashen, black, twine, twineDark;
+    Material ashen, twine, twineDark;
 
     /// A hank of hair cord: two strands laid round each other, one a shade darker, as thick as they were twisted (Twisting); seven loose turns, none quite like the next, an end hanging, hairs standing off. Pinched where the turns run between thumb and finger.
     Bounds Cord(Transform look)
@@ -181,8 +181,7 @@ public class Making : Chore
     {
         var at = new Vector3[25];
         for (int i = 0; i < at.Length; i++) { float k = i / 24f; at[i] = new Vector3(Mathf.Lerp(-0.036f, 0.036f, k), 0.0025f * Mathf.Sin(k * 5), 0.002f * Mathf.Sin(k * 9)); }
-        if (!black) black = angler.Stained(new Color(0.03f, 0.029f, 0.028f), 0.12f);
-        Angler.Small("Charcoal", Tube.Along(at, k => (0.0125f - 0.003f * k) * (Mathf.RoundToInt(k * 24) % 6 == 3 ? 0.93f : 1) * (k is < 0.02f or > 0.98f ? 0.85f : 1), 5), black, look);
+        Angler.Small("Charcoal", Tube.Along(at, k => (0.0125f - 0.003f * k) * (Mathf.RoundToInt(k * 24) % 6 == 3 ? 0.93f : 1) * (k is < 0.02f or > 0.98f ? 0.85f : 1), 5), angler.Coal, look);
         return new Bounds(Vector3.zero, new Vector3(0.072f, 0.026f, 0.026f));
     }
 

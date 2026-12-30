@@ -35,7 +35,7 @@ public class Whittling : Chore
     Food[] uses;
     bool marking;
     Transform stub; // of charcoal, or a pointed splinter
-    static Material coal, splinter;
+    static Material splinter;
     int strokes, peeled;
     float roll, hold, rock; // hold: where along the wood the left hand is; rock: how far the push has moved the wood, 0 to 1
     (Cut, int) painted;
@@ -97,10 +97,9 @@ public class Whittling : Chore
         {
             bool scratch = Scratched(what.Cut);
             if (scratch && !splinter) splinter = angler.Stained(new Color(0.42f, 0.3f, 0.18f), 0.25f);
-            if (!scratch && !coal) coal = angler.Stained(new Color(0.03f, 0.029f, 0.028f), 0.12f);
             var line = new Vector3[9];
             for (int i = 0; i < line.Length; i++) line[i] = new Vector3(0.0006f * Mathf.Sin(i * 1.9f), 0, 0.05f * i / 8 - Point);
-            stub = Angler.Small("Stub", Tube.Along(line, k => (scratch ? 0.0018f : 0.0034f) * Mathf.Min(1, 0.3f + 4 * k), 7), scratch ? splinter : coal, fingers).transform;
+            stub = Angler.Small("Stub", Tube.Along(line, k => (scratch ? 0.0018f : 0.0034f) * Mathf.Min(1, 0.3f + 4 * k), 7), scratch ? splinter : angler.Coal, fingers).transform;
         }
         knife = new GameObject("Knife").transform;
         angler.CarvedPart("knife", knife, skin);

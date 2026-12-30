@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 public partial class Angler
 {
     const float Longer = 0.018f; // m by which the new arm of the crank is longer
-    GameObject cordFore, cordRear;
+    GameObject cordFore, cordRear, brassRing;
     bool carvedHandle;
 
     /// Any plain stuff in one colour, for small things made in code.
@@ -33,6 +33,13 @@ public partial class Angler
         }
         if (cordFore) { cordFore.SetActive(wound > 0); cordRear.SetActive(wound > 1); }
         if (Gear.Level(Gear.Thing.Reel) > 2 && !carvedHandle) Handle(rod);
+        if (Gear.Level(Gear.Thing.Reel) > 3 && !brassRing)
+        {
+            var brass = Stained(new Color(0.72f, 0.5f, 0.2f), 0.7f);
+            brass.SetFloat("_Metallic", 1);
+            brassRing = Small("Brass ring", Tube.Along(new[] { Vector3.left * 0.0176f, Vector3.left * 0.0212f }, _ => 0.0078f, 24), brass, rod.crank); // over the hub (make_rods.py)
+        }
+        if (brassRing) brassRing.SetActive(Gear.Level(Gear.Thing.Reel) > 3);
     }
 
     /// A close winding of cord round the rod from one place to another. `from` and `to` in metres along it, with the radius under the cord at both.

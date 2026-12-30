@@ -46,7 +46,7 @@ public class HullTests
     [Test]
     public void TheNotebooksSecondsAreRowed()
     {
-        for (int hull = 0; hull < 2; hull++)
+        for (int hull = 0; hull < 3; hull++)
             for (int oar = 0; oar < 3; oar++)
             {
                 var s = Afloat();
@@ -58,7 +58,7 @@ public class HullTests
                 Assert.That(told.island, Is.EqualTo(t).Within(0.6f), $"oars {oar}, hull {hull}");
                 Assert.That(told.deep, Is.EqualTo(deep).Within(0.6f), $"oars {oar}, hull {hull}");
                 if (oar > 0) Assert.That(Gear.Trip(oar - 1, hull).island - told.island, Is.GreaterThan(3));
-                if (hull > 0) Assert.That(Gear.Trip(oar, 0).island - told.island, Is.GreaterThan(3));
+                if (hull > 0) Assert.That(Gear.Trip(oar, hull - 1).island - told.island, Is.GreaterThan(3));
             }
     }
 
@@ -70,7 +70,7 @@ public class HullTests
         for (float off = 0; off < 0.2f; off += 0.03f) // where in its step it meets the stone
         {
             var s = Afloat();
-            (s.Firm, s.Rough) = (Gear.Firm(2), Gear.Rough(1));
+            (s.Firm, s.Rough) = (Gear.Firm(2), Gear.Rough(2));
             s.Row(1, 1);
             var way = Quaternion.Euler(0, slant, 0) * Vector3.back; // out of the stone
             var face = new Vector3(0, 0, 122 + off);

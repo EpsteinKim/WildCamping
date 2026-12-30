@@ -119,7 +119,7 @@ public static class WorkbenchPage
         }
     }
 
-    static string Lies(Food f) => f switch { Food.Scrap => "챙긴 물고기에서", Food.Feather => "물가에서", Food.Hair => "숲의 낮은 가지에서", >= Food.Cord => "작업대에서", _ => "숲 바닥에서" };
+    static string Lies(Food f) => f switch { Food.Scrap => "챙긴 물고기에서", Food.Feather => "물가에서", Food.Hair => "숲의 낮은 가지에서", >= Food.Tar => "상인에게서", >= Food.Cord => "작업대에서", _ => "숲 바닥에서" };
 
     static void Steps(VisualElement on, float x, float y, Recipes.Recipe r)
     {

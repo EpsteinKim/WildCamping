@@ -139,7 +139,7 @@ public class Lantern : Chore
         beam.enabled = on;
         bool under = Roofed, hung = Hung || (poled = Pole != null); // hung up it lights the rod to its tip: from the ground none of it goes up
         Bounce.Lamp = on && carried ? Mathf.CorrelatedColorTemperatureToRGB(beam.colorTemperature) * 0.17f : Color.black; // by eye: at 0.31 the hand lost its shape
-        beam.intensity = poled ? OnPole * Gear.Light : boat ? InBoat : (under ? Indoors : Beam) * (Low ? Turned : 1); // there the hands are close before it
+        beam.intensity = poled ? OnPole * Gear.Light * Gear.Shade : boat ? InBoat : (under ? Indoors : Beam) * (Low ? Turned : 1); // there the hands are close before it
         beam.cookie = carried ? inHand : under || hung ? roofed : standing;
         beam.transform.SetPositionAndRotation(flame.transform.position + Vector3.up * (carried || poled ? 0 : under ? OverIndoors : Over), Level);
         Tell();

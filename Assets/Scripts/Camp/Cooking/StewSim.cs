@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-public enum Food { Mushroom, Berries, Garlic, Twigs, Fish, Caddis, Worm, Hopper, Scrap, Feather, Hair, Dried, Cord = 20, Oil, Coal, Resin, Leather } // Caddis to Scrap are bait, Feather and Hair for tying flies; saves hold the numbers; from Cord on it lies in the box at the bench (Stuff)
+public enum Food { Mushroom, Berries, Garlic, Twigs, Fish, Caddis, Worm, Hopper, Scrap, Feather, Hair, Dried, Cord = 20, Oil, Coal, Resin, Leather, Tar, Brass, Nails, Thread, Sheet, Wick, Glass } // Caddis to Scrap are bait, Feather and Hair for tying flies; saves hold the numbers; from Cord on it lies in the box at the bench (Stuff)
 
 /// A pot of water and what was put into it. Its public fields are its save.
 [Serializable]

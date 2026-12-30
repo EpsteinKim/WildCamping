@@ -166,12 +166,13 @@ public class Journal : MonoBehaviour
     /// Paper in the hand never falls fully dark, so it can be read at dusk. By day the sun does nearly all of it: with a strong glow on top the page went white at noon and its ink pale.
     public static void Lit(Renderer sheet, MaterialPropertyBlock block)
     {
-        block.SetColor(Glow, Color.white * (Day.IsNight ? 0.3f : Glows));
+        block.SetColor(Glow, Day.IsNight ? Fireside : Color.white * Glows);
         block.SetColor(Paper, Color.white * (Day.IsNight ? 1 : Shade));
         block.SetFloat(Gloss, 0); // no sky mirrored over the ink
         sheet.SetPropertyBlock(block);
     }
     const float Glows = 0.1f, Shade = 0.7f; // by day: the ink a third of the paper at noon (WalkCheck.Papers)
+    static readonly Color Fireside = new(0.5f, 0.31f, 0.16f); // brighter, the eye closes and hands and camp go black (WalkCheck.Parts)
     static readonly int Gloss = Shader.PropertyToID("_Smoothness");
     static readonly int Paper = Shader.PropertyToID("_BaseColor");
 

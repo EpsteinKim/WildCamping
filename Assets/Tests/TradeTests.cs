@@ -6,6 +6,19 @@ public class TradeTests
 {
     [SetUp, TearDown] public void Clean() { Trade.Restore(null); Gear.Restore(null); }
 
+    /// The parts are offered as long as a step to come takes them, lie in the box at the bench once taken, and are no longer offered when nothing needs them.
+    [Test] public void ThePartsGoIntoTheBoxAndAreOfferedOnlyWhileOfUse()
+    {
+        Stuff.Restore(null);
+        foreach (Ware w in System.Enum.GetValues(typeof(Ware))) if (Stuff.Of(w) is { } f) Assert.That((Stuff.Bought(f), Gear.Wants(f), Stuff.Name(f)), Is.EqualTo((true, true, Stuff.Name(f))).And.Not.EqualTo((true, true, (string)null)));
+        Assert.That(DayWith(Ware.Tar), Is.Not.Null);
+        Assert.That((Trade.Take(Of(Ware.Tar)), Stuff.Have(Food.Tar), Trade.Have(Ware.Tar)), Is.EqualTo((true, 1, 0)));
+        Assert.That(DayWith(Ware.Tar, 301), Is.Null, "one is all the hull takes");
+        for (int i = 0; i < 5; i++) foreach (Gear.Thing t in System.Enum.GetValues(typeof(Gear.Thing))) Gear.Made(t);
+        Assert.That(DayWith(Ware.Brass, 601), Is.Null);
+        Stuff.Restore(null);
+    }
+
     static Trade.Good Of(Ware ware) => Trade.Goods.First(g => g.ware == ware);
 
     [Test] public void HeComesEverySecondOrThirdDayFirstOnTheSecond()

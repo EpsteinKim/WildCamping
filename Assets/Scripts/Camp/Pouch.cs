@@ -6,7 +6,7 @@ using UnityEngine;
 /// What was found, carried in a linen cloth. Tab opens it in the hand and everything lies there to be seen; the wheel picks one out.
 public class Pouch : Chore
 {
-    public const int Most = 16; // with the strip sewn on (Gear.Room)
+    public const int Most = 20; // with both strips sewn on (Gear.Room)
 
     public Transform cloth, wide; // as it was, and with the strip
     /// What is held up while the strap is greased and the strip sewn on (Making).

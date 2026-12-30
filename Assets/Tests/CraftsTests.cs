@@ -99,7 +99,7 @@ public class CraftsTests
         var s = Now();
         Assert.That(Next(s), Is.Null, "told today already");
         s.day = 1;
-        Assert.That(Crafts.Next(s).words, Does.Contain("줄").And.Contain("장비 쪽").And.Length.LessThan(62));
+        Assert.That(Crafts.Next(s).words, Does.Contain("줄").And.Contain("작업대").And.Length.LessThan(62));
         told.Add(Next(s));
         Assert.That(Next(s), Is.Null);
         s.day = 2;

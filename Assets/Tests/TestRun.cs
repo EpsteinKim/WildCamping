@@ -27,7 +27,7 @@ public static class TestRun
 
     /// What leans on how long the fire burns: Tools/unity.sh TestRun.Fire "TESTS PASSED".
     public static void Fire() => Run("^(StoneTests|StewTests|CookingTests|SaveTests)\\.");
-    public static void Cook() => Run("^(CookingTests|SpeciesTests)\\.");
+    public static void Cook() => Run("^(CookingTests|SpeciesTests|TrapTests)\\.");
 
     static void Run(string only)
     {

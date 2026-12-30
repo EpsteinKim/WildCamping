@@ -216,7 +216,7 @@ public static class WildlifeBuilder
         look.shadowCastingMode = ShadowCastingMode.Off;
 
         // Colours, places and sizes come from Rings: the particle's colour tells the shader what it is, alpha its age.
-        foreach (var (name, most) in new[] { ("Foam", 36), ("Sheets", 24) })
+        foreach (var (name, most) in new[] { ("Foam", 96), ("Sheets", 24) })
         {
             bool flat = name == "Foam";
             var fgo = new GameObject(name);

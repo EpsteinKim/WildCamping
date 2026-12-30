@@ -2127,11 +2127,13 @@ public partial class Angler : MonoBehaviour
         {
             var (a, b) = (threadPath[s], threadPath[s + 1]);
             // From ring to ring only, and not the fly line: drawn sagging, it hung beside the blank in a zigzag (Logs/tackle-edit/03-rods-brookfly).
-            float sag = s >= 2 && !fly ? slack * Mathf.Min(0.015f, 0.03f * Vector3.Distance(a, b)) : 0;
+            // Not on the rod laid in its rest, wound tight: there the sag went down into the blank, which lay over the rings, and the line came out
+            // of it between them as a dashed white line (walk/484 h8-laid).
+            float sag = s >= 2 && !fly ? slack * (1 - Mathf.SmoothStep(0, 1, layBlend)) * Mathf.Min(0.015f, 0.03f * Vector3.Distance(a, b)) : 0;
             for (int j = 0; j < Between; j++) { float t = j / (float)Between; ringPath[n++] = Vector3.Lerp(a, b, t) + Vector3.down * (sag * 4 * t * (1 - t)); }
         }
         ringPath[n++] = threadPath[rings - 1];
-        LayInner(n, pixel, fly ? 3 : 2, fly ? 0.0015f : 0.00025f); // two pixels for the mono along the blank too: at 1.25 it was a broken white dashed line on the laid rod (walk/484) // the fly line at two pixels along the blank: at one and a half it fell into dashes
+        LayInner(n, pixel, fly ? 3 : 1.25f, fly ? 0.0015f : 0.00025f); // the fly line at two pixels along the blank: at one and a half it fell into dashes // the fly line at two pixels along the blank: at one and a half it fell into dashes
     }
 
     /// The line inside the rod drawn through its `n` points, `px` pixels wide at the least (as the line outside, Widen), never under `least` metres.

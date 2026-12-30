@@ -42,10 +42,18 @@ public partial class Angler
             rest.SetPositionAndRotation(layFork + Vector3.down * 0.008f, Quaternion.LookRotation(Flat(layTurn * Vector3.forward).normalized, Vector3.up));
             rest.localScale = new Vector3(1, layFork.y - GroundAt(layFork) + 0.1f, 1); // pushed in a hand's breadth
         }
-        // No glowing bead: set on the bent tip along the straight rod and grown up to four times, it stood out from the tip after the strike as a
-        // thick white bar (Logs/walk/484/h8-struck). Instead the float rod's last 55 cm are pale and matt, as night and bottom rods are made: it takes
-        // the lantern's light and the moon's, a modest pale tip by day, no light of its own (PaleTip).
-        bead.gameObject.SetActive(false);
+        // By night only, as a chemical light clipped to the tip: lying along the bent tip's last piece, not the straight rod's, and no larger than
+        // twice its size, so far off it is still a point. By day the tip is shown by its pale paint alone (PaleTip).
+        bool dark = Mathf.InverseLerp(4.3f, 6.5f, Day.Hour) * Mathf.InverseLerp(20.8f, 18.8f, Day.Hour) < 0.3f;
+        bead.gameObject.SetActive(on && dark);
+        if (on && dark)
+        {
+            var q = Beam().Points; var way = q[RodBeam.Nodes - 1] - q[RodBeam.Nodes - 2];
+            bead.SetPositionAndRotation(q[RodBeam.Nodes - 1], way.sqrMagnitude > 1e-8f ? Quaternion.LookRotation(way, rod.up) : rod.rotation);
+            bead.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(eye.position, tip) / 0.7f, 1, 2);
+        }
+        // The float rod's last 55 cm pale and matt, as night and bottom rods are made: it takes the lantern's light and the moon's, a modest
+        // pale tip by day, no light of its own.
         PaleTip(Way == Tackle.Float && rod.gameObject.activeSelf && Made);
     }
 
@@ -65,8 +73,7 @@ public partial class Angler
         }
         paleTip.enabled = on;
         if (!on) return;
-        // Over the blank's own nodes in the world, from 55 cm below the tip to the tip: through Local (the grip's frame) it lay 1.3 m long and
-        // off the blank, a white bar from the tip (Logs/walk/04).
+        // Over the blank's own nodes in the world, from 55 cm below the tip to the tip.
         var beam = Beam(); var q = beam.Points; float end = beam.Arc[^1]; int from = RodBeam.Nodes - 1, k = 0;
         while (from > 1 && beam.Arc[from - 1] > end - 0.55f) from--;
         var cut = Vector3.Lerp(q[from - 1], q[from], Mathf.InverseLerp(beam.Arc[from - 1], beam.Arc[from], end - 0.55f));
@@ -129,8 +136,8 @@ public partial class Angler
             int rings = Sim.Fish == FishState.Taking ? 2 : Sim.Fish == FishState.Nibbling ? 1 : 0;
             if (rings > rang && (Far || Elsewhere || from > 1.5f)) Hint.Say(Crafts.Bells(Quarters[Mathf.RoundToInt(Vector3.SignedAngle(Flat(transform.forward), Flat(layButt - transform.position), Vector3.up) / 90) & 3], TryGetComponent<Camper>(out var camper) ? camper.Down : null, Sim.Fish == FishState.Taking, !Far));
             rang = rings == 0 ? 0 : Mathf.Max(rang, rings);
-            // Taken up only by the strike (left button) or F, on a pad the same: coming back to it, or winding, sprang it into the hand by itself.
-            if (pressed || Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
+            // Taken up by the strike (left button), F or winding in, on a pad the same; coming back near it sprang it into the hand by itself, so not that.
+            if (pressed || Reel || Rower.Under || from < 1.5f && !Elsewhere && Controls.Pressed(Key.F) || Way != Tackle.Float || Sim.LineBroken || !rod.gameObject.activeSelf) laid = false;
             if (Rower.Under) { layBlend = 0; lastTip = tip = PoseRod(swing); NewRig(); } // taken along into the boat, its line wound in: with the hands on the oars it would stand still, a fish at the bait with it
         }
         layBlend = Mathf.MoveTowards(layBlend, laid ? 1 : 0, dt / (laid ? 1.4f : Laid ? 0.3f : 0.6f)); // up: 0.15 s for the hand to reach it, 0.3 s to lift it

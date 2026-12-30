@@ -9,12 +9,15 @@ public class Trader : Chore
 {
     /// The boat with all that lies in it; stands in its place from the start, off until he comes.
     public Transform boat;
+    /// The strip of cloth on its pole.
+    public Transform flag;
     /// The bell at its stem.
     public AudioClip[] bell = new AudioClip[0];
 
     Pouch pouch;
     Angler angler;
     Pose lies;
+    Quaternion hangs;
     bool begun;
     float rings = -1, called;
     int again;
@@ -26,6 +29,7 @@ public class Trader : Chore
         (pouch, angler) = (GetComponent<Pouch>(), GetComponent<Angler>());
         if (!boat) return;
         lies = new Pose(boat.position, boat.rotation);
+        if (flag) hangs = flag.localRotation;
         boat.gameObject.SetActive(false);
     }
 
@@ -48,6 +52,8 @@ public class Trader : Chore
         {
             float t = Time.time;
             boat.SetPositionAndRotation(lies.position + Vector3.up * (0.012f * Mathf.Sin(t * 0.9f)), lies.rotation * Quaternion.Euler(0.5f * Mathf.Sin(t * 0.7f), 0.4f * Mathf.Sin(t * 0.23f), 0.9f * Mathf.Sin(t * 1.1f + 1)));
+            // A light air that comes and goes: never the same swing twice.
+            if (flag) flag.localRotation = Quaternion.Euler(0, 70 * (Mathf.PerlinNoise(t * 0.45f, 3) - 0.5f) + 14 * (Mathf.PerlinNoise(t * 2.1f, 7) - 0.5f), 0) * hangs;
         }
         if (here)
         {

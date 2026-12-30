@@ -64,7 +64,7 @@ def slab(name, size, swatch, bevel=.004):
 
 FLOOR = -.055; S = .8
 crate = prop('wooden_crate_02', (0, 0), 3600)
-rear = put(copy(crate), (.0, .86, FLOOR), math.radians(90 + 1.5), S)
+rear = put(copy(crate), (.0, .62, FLOOR), math.radians(90 + 1.5), .52) # a small one: the trader's feet stand behind it
 front = put(crate, (0, -.46, FLOOR), math.radians(90 - 2), S)
 lid = coords(front.data)[:, 2].max()
 basket = put(prop('wicker_basket_02', (1, 0), 3800), (.2, -1.1, .195), .5, 1.0)
@@ -118,17 +118,17 @@ fx, fy = 26, 16; r2 = fx + 1
 flag = make('flag', [(.3, 1.735 + i / fx * .62, 1.86 - j / fy * .3) for j in range(fy + 1) for i in range(r2)], [(j * r2 + i, j * r2 + i + 1, (j + 1) * r2 + i + 1, (j + 1) * r2 + i) for j in range(fy) for i in range(fx)],
     [[(.02 + (v // r2) / fy * .09, .1 + (v % r2) / fx * .3) for v in (j * r2 + i, j * r2 + i + 1, (j + 1) * r2 + i + 1, (j + 1) * r2 + i)] for j in range(fy) for i in range(fx)], 'blanket')
 g = flag.vertex_groups.new(name='pin'); g.add([j * r2 for j in range(fy + 1)], 1, 'REPLACE'); k = flag.modifiers.new('c', 'CLOTH'); k.settings.vertex_group_mass = 'pin'; k.settings.quality = 8; k.settings.bending_stiffness = 1; k.settings.air_damping = 4; k.point_cache.frame_end = 110
-breeze = link(bpy.data.objects.new('breeze', None)); only(breeze); breeze.location = (-1.6, .6, 1.4); breeze.rotation_euler = Vector((.75, 1, .1)).to_track_quat('Z', 'Y').to_euler(); bpy.ops.object.forcefield_toggle(); breeze.field.type = 'WIND'; breeze.field.strength = 190; breeze.field.noise = 1.5; breeze.field.seed = 4
+breeze = link(bpy.data.objects.new('breeze', None)); only(breeze); breeze.location = (-1.6, .6, 1.4); breeze.rotation_euler = Vector((.75, 1, .1)).to_track_quat('Z', 'Y').to_euler(); bpy.ops.object.forcefield_toggle(); breeze.field.type = 'WIND'; breeze.field.strength = 650; breeze.field.noise = 1.5; breeze.field.seed = 4
 
 # The tarpaulin falls over the rear crate.
 bpy.ops.import_scene.fbx(filepath=f'{art}/Boat/boat.fbx'); hull = next(o for o in scene.objects if o.name == 'boat_LOD1'); hull.data.transform(hull.matrix_world); hull.parent = None; hull.matrix_world = Matrix()
 for o in [o for o in scene.objects if o.name.startswith('boat_') and o is not hull]: bpy.data.objects.remove(o)
-c = coords(rear.data); lo, hi = c.min(0), c.max(0); nx, ny = 44, 56; wx, wy = .84, 1.2
-vs = [((i / nx - .5) * wx, .86 + (j / ny - .5) * wy, float(hi[2]) + .03) for j in range(ny + 1) for i in range(nx + 1)]; r = nx + 1
+c = coords(rear.data); lo, hi = c.min(0), c.max(0); nx, ny = 40, 48; wx, wy = .62, .82
+vs = [((i / nx - .5) * wx, .64 + (j / ny - .5) * wy, float(hi[2]) + .012) for j in range(ny + 1) for i in range(nx + 1)]; r = nx + 1
 cloth = make('tarp', vs, [(j * r + i, j * r + i + 1, (j + 1) * r + i + 1, (j + 1) * r + i) for j in range(ny) for i in range(nx)], [[(.06 + (v % r) / nx * .4, .1 + (v // r) / ny * .52) for v in (j * r + i, j * r + i + 1, (j + 1) * r + i + 1, (j + 1) * r + i)] for j in range(ny) for i in range(nx)], 'tarp')
-cloth.data.transform(Matrix.Translation((0, .86, 0)) @ Matrix.Rotation(.07, 4, 'Z') @ Matrix.Translation((0, -.86, 0)))
+cloth.data.transform(Matrix.Translation((0, .62, 0)) @ Matrix.Rotation(.07, 4, 'Z') @ Matrix.Translation((0, -.62, 0)))
 box = slab('box', (float(hi[0] - lo[0]), float(hi[1] - lo[1]), float(hi[2] - lo[2])), BOARD, .012); box.data.transform(Matrix.Translation(Vector((lo + hi) / 2)))
-for o in (box, hull): only(o); o.modifiers.new('c', 'COLLISION'); o.collision.thickness_outer = .006; o.collision.cloth_friction = 12
+for o in (box, hull): only(o); o.modifiers.new('c', 'COLLISION'); o.collision.thickness_outer = .006; o.collision.cloth_friction = 70
 k = cloth.modifiers.new('c', 'CLOTH'); k.settings.effector_weights.wind = 0; s = k.settings; s.quality = 10; s.mass = .45; s.tension_stiffness = s.compression_stiffness = 25; s.bending_stiffness = 2.2; s.air_damping = 2; k.collision_settings.distance_min = .005; k.collision_settings.collision_quality = 4; k.collision_settings.use_self_collision = True; k.collision_settings.self_distance_min = .004
 k.point_cache.frame_end = 110
 for f in range(1, 111): scene.frame_set(f)
@@ -139,10 +139,11 @@ bpy.data.objects.remove(box)
 def reduced(o, name, tris):
     c = copy(o); c.name = c.data.name = name; reduce(c, tris); only(c); bpy.ops.mesh.customdata_custom_splitnormals_clear()
     bpy.ops.object.shade_smooth_by_angle(angle=.7); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.delete_loose(); bpy.ops.object.mode_set(mode='OBJECT'); return c
-cargo = join('trader_cargo_LOD0', [front, rear, basket, jug, blanket, pan, beam, weight, sign, cloth, pole, arm, bell, clapper, flag] + cords)
+cargo = join('trader_cargo_LOD0', [front, rear, basket, jug, blanket, pan, beam, weight, sign, cloth, pole, arm, bell, clapper] + cords)
 levels = [cargo, reduced(cargo, 'trader_cargo_LOD1', 6500), reduced(cargo, 'trader_cargo_LOD2', 1300)]
+flag.data.transform(Matrix.Translation((-.3, -1.72, 0))); flag.location = (.3, 1.72, 0); flag.name = flag.data.name = 'trader_flag' # by itself, its middle in the pole: the game swings it
 bpy.ops.object.select_all(action='DESELECT')
-for o in levels: o.select_set(True)
+for o in levels + [flag]: o.select_set(True)
 print('TRADER', [(o.name, sum(len(p.vertices) - 2 for p in o.data.polygons), [m.name for m in o.data.materials]) for o in levels])
 bpy.ops.export_scene.fbx(filepath=f'{art}/Places/trader_cargo.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False)
 

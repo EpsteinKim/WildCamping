@@ -984,6 +984,7 @@ public static class PlacesBuilder
             rest.transform.SetPositionAndRotation(On(stick, 0.6f), Quaternion.LookRotation(new Vector3(to.x, 0, to.y)));
             rest.transform.localScale = new Vector3(1.6f, 0.75f, 1.6f); // its shaft is a metre long
             rest.GetComponent<Renderer>().sharedMaterials = rest.GetComponent<Renderer>().sharedMaterials.Select(m => m.name.Contains("cut") ? Plain("hazel_cut", new Color(0.72f, 0.62f, 0.44f), 0.25f) : Plain("hazel", new Color(0.3f, 0.23f, 0.15f), 0.3f)).ToArray();
+            foreach (var m in rest.GetComponent<Renderer>().sharedMaterials) m.SetFloat("_Thickness", 0.55f); // Wet.hlsl knows them by this: the lantern beside them burnt them white
         }
         cairns.RemoveAll(c => ways.Values.Any(way => way.Exists(p => (p - c).sqrMagnitude < 1.1f * 1.1f))); // on a way that was laid later
         // Their foot is a metre and more across: where a way passes closer than that they move aside, or one walks over the stones.

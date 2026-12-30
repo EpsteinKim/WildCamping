@@ -68,7 +68,7 @@ public static class DryFish
         {
             Vector3 v = at[i], n = normals[i], a = Vector3.Cross(n, Mathf.Abs(n.y) < 0.9f ? Vector3.up : Vector3.right).normalized, b = Vector3.Cross(n, a);
             to[i] = Shrunk(v, round, dry);
-            turned[i] = Vector3.Cross(Shrunk(v + a * d, round, dry) - to[i], Shrunk(v + b * d, round, dry) - to[i]).normalized;
+            turned[i] = (1e4f * Vector3.Cross(Shrunk(v + a * d, round, dry) - to[i], Shrunk(v + b * d, round, dry) - to[i])).normalized; // so short a one Unity normalizes to nothing: every normal of the dried fish was 0
             if (Eye(uv[i])) to[i].x -= Mathf.Sign(v.x) * 0.0028f * dry; // sunk in
         }
         (mesh.vertices, mesh.normals) = (to, turned);

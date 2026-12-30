@@ -753,7 +753,7 @@ public static class CampBuilder
         foreach (var r in looks)
         {
             int level = looks.Length == 1 ? 0 : r.name[^1] - '0'; // a lone mesh is named after its file
-            r.sharedMaterials = r.sharedMaterials.Select(m => Dress(name is "garlic_bunch" or "garlic_loose" && m.name.StartsWith("garlic") ? "cut" : name == "bilberries" ? "wildberry" : name == "bundle" && m.name.StartsWith("branch") ? "kindling" : m.name)).ToArray();
+            r.sharedMaterials = r.sharedMaterials.Select(m => Dress(name is "garlic_bunch" or "garlic_loose" && m.name.StartsWith("garlic") ? "cut" : name == "bilberries" ? "wildberry" : name == "bundle" && m.name.StartsWith("branch") ? "kindling" : name == "rodfork" && m.name.StartsWith("split") ? "peeled" : m.name)).ToArray();
             if (name is "ash" or "chips") r.shadowCastingMode = ShadowCastingMode.Off; // it lies on the ground
             lods[level] = new LOD(level == looks.Length - 1 ? until[2] : until[level], new Renderer[] { r });
             if (level == looks.Length - 1) hull = r.GetComponent<MeshFilter>().sharedMesh;
@@ -784,6 +784,7 @@ public static class CampBuilder
             "log" => Skin(name, name, white, 1, heat: "_CHARRED"),
             // Split and sawn pine from photographs is three times as bright as its bark: evening and firelight made lamps of it. Half of that is what the eye allows: the evening's exposure draws an albedo of 0.06 at 0.28 (measured; the mirror on rough wood is a tenth of it).
             "split" or "rings" => Skin(name, name, new Color(0.72f, 0.72f, 0.73f), 1, heat: "_CHARRED"),
+            "peeled" => Peeled(),
             "block" or "stool" => Skin(name, name, new Color(0.82f, 0.82f, 0.83f), 1),
             "coal" => Skin(name, name, white, 1, heat: "_CHARRED"),
             "branch" => Skin(name, "branch", white, 1, heat: "_CHARRED"),
@@ -825,6 +826,9 @@ public static class CampBuilder
 
     /// The crane over the fire is blackened: its points' red says what the smoke left of the colour (Tools/make_firewood.py). Read once RainBuilder has given it the Wet shader.
     static Material Pole() { var m = Skin("pole", "pole", new Color(0.82f, 0.82f, 0.83f), 1); m.EnableKeyword("_SOOT"); m.DisableKeyword("_TWIGS"); m.SetFloat("_Thickness", 5); return m; } // old bare wood, for Wet.hlsl
+
+    /// The split wood of one's own rod rest, which stands beside the lantern: Heat.hlsl knows it by its thickness (Lamp.hlsl).
+    static Material Peeled() { var m = Skin("peeled", "split", new Color(0.72f, 0.72f, 0.73f), 1, heat: "_CHARRED"); m.SetFloat("_Thickness", 0.55f); return m; }
 
     internal static Material Matt(Material m, float most) { m.SetFloat("_SmoothnessRemapMax", most); return m; }
 

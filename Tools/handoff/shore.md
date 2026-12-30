@@ -396,3 +396,20 @@ Look: Eyes 738.5 (closed evening, still dry; rain in the evening is 930.5, day 3
 - Midges had no light of the moon at all: only the sky's, less than the mist behind them. Now 0.35 of it with a flashing wing here and there; by night the least speck is 0.65 of the old radius and soft-edged. Same number, less overdraw.
 - Seen: night, 17:30 and beside the lantern (Logs/ev/night-shore.jpg). There the moon had turned the gold midges blue-white; it gives way to a flame since, by reckoning, NOT rendered nor compiled by Unity.
 - Not seen: moonless and clouded nights, dusk between 6 and 12 degrees, mayflies, the brook's stones and the wall of the fall by night. The soft patch on the largest cobble is broad and a little chalky seen close: 0.65 would be smaller and brighter.
+
+## Forks beside the lantern (2026-12-30)
+- Two different forks burnt white. The one in night-shore.jpg is a "Forked stick" others left (PlacesBuilder, `hazel`, shader Wet); the one in notebook's h8-laid is the player's own (Rests.Plant, camp_rodfork, `camp_split`, shader Heat).
+- Cause: the lantern's beam stands 0.6 m over the flame and goes out level at its full 62 candela, to light the ground far off. What stands at that height half a metre away gets far more than the ground (measured at the player's fork: 27 lux, ground under it 11.5; the stick's top reaches higher). Neither exposure nor, for the hazel, the colour.
+- Mended in Lamp.hlsl `ByTheLamp`: what would be drawn above 0.15 is held under 0.3, hue kept. Only for what carries `_Thickness` 0.55: hazel (PlacesBuilder) and `peeled` (CampBuilder, the player's fork). Both need the world built anew. Not for 7 and 9 candela (boat, under a roof).
+- Not for firewood: with it the woodpile 0.75 m from the lantern went from warm and pale to dull brown, and it had not burnt white before (Logs/walk/08/pile-old.jpg, pile-new.jpg).
+- Seen in a freshly built world: Logs/walk/10/forks-old.jpg, forks-new.jpg, pile.jpg, fire.jpg.
+- Midges by the lantern are gold (Logs/walk/07/lamp-1000000.jpg). After 21:00 none fly without a lantern unless rain is near (Midges.Tick). Clear, moon 5 %, 20:42 on day 20 (clock 500.7): all three swarms fly (`shown` 1, 27 to 30 m off) and are seen at once against the sky (Logs/walk/10/swarm-0.jpg). A share of the sky's own light changed nothing to be seen (swarm-20.jpg), so none was added.
+
+## The white shore by night (2026-12-30)
+- A fault of the check, not of the game. WalkCheck never called `Stream.Start`, so `_FallRight` and `_FallFace` were zero. WetWall.hlsl turns the picture of the fall's new skin by them: the normal came out as (0, y, 0), and where y was 0 too Rock.hlsl's `normalize` of nothing gave NaN. 12 pixels of the lake's mirror (in the read-back they say 98304) were enough: HDRP blurs the mirror, and all that stands in its box by the water takes light from it.
+- Found by halving the scene's 17154 renderers (Logs/glints-1230b.patch), then by marking each step of the shader (Logs/nans-1230-run1.patch: the first NaN is `lie` in Rock.hlsl, from `n`). The mesh is sound: no zero normals or tangents among its 7127 points.
+- Proved (Logs/walk/12, Logs/nans-1230-run2.patch), pixels that are no number: directions set as in the game 0 with the old line and 0 with the new; not set 12 with the old, 0 with the new.
+- Mended: `upright` in WetWall.hlsl is 0 while `_FallFace` is, and WalkCheck starts the Stream. The guard of fb15bd04d at the end of the shader is gone, it only hid this. Pictures of the fall's rock WalkCheck took before this are wrongly lit.
+- A white shore means a NaN in the mirror: look there first.
+- Found on the way, not mended (fish-art's): `DryFish.Shape` returns only zero normals. Its step is 0.002, the cross product some 4e-6, and Unity's `normalized` gives zero below 1e-5. All 3490 points of dried_fish.asset have it; Drying.cs calls the same while a fish dries.
+- Not named: the black and white striped post behind the table in Logs/walk/12/4-fire.jpg. Rays through it meet no renderer smaller than 6 m but the flame's box.

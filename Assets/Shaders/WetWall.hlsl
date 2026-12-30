@@ -17,7 +17,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     {
         float4 own = SAMPLE_TEXTURE2D(_NormalMapOS, s_linear_clamp_sampler, input.texCoord0.xy);
         // On a floor or a roof the picture, laid on from the front, is drawn out into stripes. Its red is the right of one who looks at the fall, which is Brook.Right the other way round.
-        float upright = smoothstep(0.92, 0.65, abs(input.tangentToWorld[2].y));
+        float upright = smoothstep(0.92, 0.65, abs(input.tangentToWorld[2].y)) * any(_FallFace.xyz); // before Stream.cs has said which way the wall looks, as in a check that never starts it, the normal came out as nothing: one such pixel in the lake's mirror is no number, is blurred over all of it, and the whole shore burnt out white
         input.tangentToWorld[2] = normalize(lerp(input.tangentToWorld[2], mul(own.xyz * 2 - 1, float3x3(-_FallRight.xyz, float3(0, 1, 0), _FallFace.xyz)), upright));
         input.color.g = lerp(input.color.g, own.a, upright);
     }

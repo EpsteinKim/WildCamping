@@ -1,6 +1,7 @@
 #include "Assets/Shaders/Fire.hlsl"
 #include "Assets/Shaders/SkyShare.hlsl"
 #include "Assets/Shaders/Rain.hlsl"
+#include "Assets/Shaders/Lamp.hlsl"
 // Bend: how far the free end (the head; the hand has the tail) droops, in the mesh's own units (HotStone bends the mesh by it while held).
 float4 _Bend;
 // Curl: how far the tail lifts and turns aside as the skin below shrinks; Head: how far the head rises; _Bend.w: how much thinner the body drew
@@ -220,6 +221,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         heat = black * _Burn.y * breath * saturate(0.6 - facing * 0.5) * (end ? 0.08 + 0.9 * split.x : 0.1 + split.x * 0.8) * smoothstep(0.44, 1.0, Grain(q * 2.3 + 0.4) * 0.8 + fine * 0.35 - facing * 0.4);
     }
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was * OpenNight(1); // LitSurface has already lit the raw wood with the sky: charred logs were brick red by day. In the raised light of the dusk fresh split faces glowed, four times as bright as the gravel
+    if (abs(_Thickness - 0.55) < 0.01) surfaceData.baseColor = ByTheLamp(surfaceData.baseColor, GetAbsolutePositionWS(posInput.positionWS));
     // Deep red at the edge of the heat, yellow in the middle of it, and no blue at all: night takes colour away, and red with a little blue turned pink.
     float hot = 1 - exp(-1.6 * heat * heat);
     builtinData.emissiveColor += float3(1, 0.03 + 0.42 * hot * hot, 0) * hot * min(Shown(9000 * hot), 3.6) * 2.2 / GetCurrentExposureMultiplier();

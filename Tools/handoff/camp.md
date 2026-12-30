@@ -36,6 +36,10 @@
 - 밤에 하얗게 타는 바위는 연습 바위(Practice cliff)로 보인다. 원인은 아직 모른다. 아닌 것: 시각을 건너뛴 탓(19시에서 22시까지 0.1시간씩 걸어도 같음), 뱃머리 등불, 달, 해(하나씩 꺼도 같음). 남은 후보: Rock.shader의 간접광, 물거울의 반사, 이 작업 폴더의 묵은 장면(10:49에 지음). 하나씩 끄는 확인은 만들어 두었으나 메모리 한도에 걸려 못 봤다: `~/Library/Caches/WildCampingWork/camp-art/Rock.hlsl.probe`와 `WalkBoatWall.cs.probe`(p1에서 p14). 한 실행에 세계를 두 번 열지 말고 그것만 찍는다.
 - 걸이의 입질: 닻을 내리고 지렁이를 달면 톡톡, 쑥, 채기, 걸림까지 된다. 닻 없이 맨 바늘로는 60초 동안 다가오기만 했다(둘 중 무엇 탓인지는 가르지 않음).
 
+## 작업대 곁의 재료 상자 (2026-12-30)
+- `Tools/make_stuffbox.py`: stuffbox, stuff_cord, stuff_resin, stuff_coal, stuff_oil, stuff_leather (Assets/Art/Camp). 기준점이 모두 상자 바닥 한가운데라 상자의 자식으로 0에 놓고 켜고 끈다. 앞은 +z. 재질 이름은 `CampBuilder.Dress`에 있고 `CampBuilder.Model(이름, false)`로 부른다. 새 그림은 없다. Unity에서는 아직 보지 않았다.
+- 앞에 선 사람에게는 앞 널이 바닥 10 cm를 가린다. 그래서 물건은 뒤쪽에 있고 가죽은 서 있다.
+
 ## 새 세계를 지으면 처음으로 게임에 들어가는 것
 - 등불 2700 K(Lantern.Kelvin). 야영지 등불의 빛 둘과 물 위의 빛은 장면에 저장된 값이라 WorldBuilder.Build 뒤에야 바뀐다. 그때까지는 낮춘 칸델라에 옛 색(2000 K)이라 조금 어둡다.
 - 바닥 장작 세 조각을 집기(CampSpot은 장면에 있다), 천막 안으로 들인 침낭, 법랑 테두리의 잔, 비스듬히 젖힌 덮개.

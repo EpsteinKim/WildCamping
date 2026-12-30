@@ -876,6 +876,81 @@ public static partial class WalkCheck
         Gear.Restore(null); Stuff.Restore(null); Close();
     }
 
+    /// Resin, leather and the trader's parts: the bench's rows, the sheet held at noon, cord, resin and leather in the making, the seconds to the island with each hull, the reel's ring, the tarred boat by day and its brass shade by night. Tools/unity.sh WalkCheck.Parts "WALKED"
+    public static void Parts()
+    {
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        void Part(string what, System.Action run) { try { run(); } catch (System.Exception e) { Debug.Log($"WALK {what} failed: {e.InnerException ?? e}"); } }
+        Begin(12); Known(); Keep("rod", "slept", "bait", "ate");
+        for (int hull = 0; hull < 3; hull++) for (int oar = 0; oar < 3; oar++)
+        {
+            var s = new HullSim { Crew = true, Firm = Gear.Firm(oar), Rough = Gear.Rough(hull) }; s.Put(Vector3.zero, 0); s.Row(1, 1); float t = 0, deep = 0;
+            for (; s.At.z < 387 && t < 200; t += 1 / 60f) { s.Pace(1, 0, false, 1 / 60f); s.Tick(1 / 60f); if (s.At.z < 82) deep = t; }
+            Debug.Log($"WALK hull {hull} oars {oar}: island {t:0.0}, deep {deep:0.0}; told {Gear.Trip(oar, hull)}");
+        }
+        var pouch = player.GetComponent<Pouch>(); Call(pouch, "Awake"); var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake");
+        Gear.Restore(null); Stuff.Restore(null);
+        var bench = player.AddComponent<global::Workbench>(); bench.Begin(camper);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        Transform at = GameObject.Find("Bench").transform; var spot = at.GetComponent<CampSpot>(); var fire = camper.fire.transform.position;
+        var (paper, book) = (player.GetComponent<LastPage>(), player.GetComponent<Notebook>());
+        void Page(string name) => NotebookCheck.Picture(paper, root => WorkbenchPage.Draw(paper, root, bench.Board, pouch.Count), $"{folder}/{name}.jpg");
+        void Pick(string key) { for (int g = 0; g < 6; g++) { for (int k = 0; k < bench.Board.rows.Count; k++) { if (bench.Board.Picked.key == key) return; bench.Read(-1, false, false, false); } bench.Read(0, true, false, false); } Debug.Log("WALK no row " + key); }
+        void Beside() { Stand(at.position + (at.position - fire).normalized * 1.1f, fire); Look(at.position + Vector3.up * 0.33f); Play(0.6f); }
+        Beside();
+        Part("sheet", () =>
+        {
+            bench.Use(spot); Page("sheet");
+            for (float t = 0; t < 1; t += 0.1f) typeof(global::Workbench).GetMethod("Hold", any).Invoke(bench, new object[] { 0.1f });
+            var print = new Texture2D(2, 2); print.LoadImage(File.ReadAllBytes($"{folder}/sheet.jpg")); Graphics.Blit(print, book.Spread); Object.DestroyImmediate(print);
+            Play(0.6f); Shot("held-noon"); bench.Shut();
+        });
+        for (int i = 0; i < 16; i++) Angler.Catches.Add(new Catch { kind = "붕어", kg = 1.6f, hours = 22 + 6 * i, where = "호수 한가운데", by = "float" });
+        for (int i = 0; i < 2; i++) foreach (var f in new[] { Food.Hair, Food.Scrap, Food.Twigs, Food.Hair }) pouch.Put(f);
+        Stuff.Put(Food.Oil);
+        foreach (var key in new[] { "Cord", "Resin", "Leather" }) Part(key, () =>
+        {
+            Beside(); bench.Use(spot); Pick(key); Page("row-" + key); bench.Read(0, false, true, false); bench.Shut();
+            Play(1.2f); Shot("making-" + key); Play(1.1f); Shot("making2-" + key); for (int i = 0; i < 12 && (bool)making.Busy && !typeof(Making).GetField("done", any).GetValue(making).Equals(true); i++) Play(1); Play(0.8f); Shot("made-" + key); Debug.Log($"WALK made {key}: {line}"); Play(2.5f);
+        });
+        for (int i = 0; i < 3; i++) Gear.Made(Gear.Thing.Reel);
+        foreach (var t in new[] { Gear.Thing.Oar, Gear.Thing.Hull, Gear.Thing.Cloth, Gear.Thing.Lantern, Gear.Thing.Lantern, Gear.Thing.Bowlamp }) Gear.Made(t);
+        foreach (var f in new[] { Food.Brass, Food.Tar, Food.Wick }) Stuff.Put(f);
+        Part("rows", () => { bench.Use(spot); foreach (var key in new[] { "Reel", "Hull", "Oar", "Cloth", "Lantern", "Bowlamp" }) { Pick(key); Page("row-" + key); } bench.Shut(); });
+        foreach (Gear.Thing t in System.Enum.GetValues(typeof(Gear.Thing))) while (Gear.Next(t) != null) Gear.Made(t);
+        Part("page", () => NotebookCheck.Picture(paper, root => typeof(Notebook).GetMethod("Draw", any).Invoke(book, new object[] { root, Notebook.GearAt }), $"{folder}/page-full.jpg"));
+        void From(string name, Vector3 from, Vector3 to)
+        {
+            var (stood, turned) = (cam.transform.position, cam.transform.rotation); var rod = (Transform)Of(angler, "rod"); var lies = new Pose(rod.position, rod.rotation);
+            cam.transform.position = from; cam.transform.LookAt(to); rod.SetPositionAndRotation(lies.position, lies.rotation); Shot(name);
+            (cam.transform.position, cam.transform.rotation) = (stood, turned); rod.SetPositionAndRotation(lies.position, lies.rotation);
+        }
+        Part("reel", () => { Call(angler, "ShowGear"); Shore(); Play(1); var crank = angler.GetComponentInChildren<RodModel>().crank; From("reel", crank.position - player.transform.right * 0.28f + Vector3.up * 0.05f - player.transform.forward * 0.08f, crank.position); });
+        Part("boat", () =>
+        {
+            var boat = player.GetComponent<Rower>().boat; Call(boat, "Bind"); Transform b = boat.transform;
+            From("boat", b.TransformPoint(2.6f, 1.5f, -1.6f), b.TransformPoint(0, 0.1f, 0.2f)); From("shade", b.TransformPoint(0.1f, 1.25f, 2.9f), b.TransformPoint(-0.52f, 0.95f, 1.6f));
+            Object.FindAnyObjectByType<Day>().Show(22); typeof(Lamplight).GetField("checkedAt", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, -9f);
+            boat.Crewed = true; var lamp = player.GetComponent<Lantern>(); typeof(Lantern).GetMethod("Board", any).Invoke(lamp, new object[] { boat }); typeof(Lantern).GetMethod("Light", any).Invoke(lamp, new object[] { true });
+            Play(1.5f); From("shade-close", b.TransformPoint(0.2f, 1.1f, 2.2f), b.TransformPoint(-0.52f, 0.92f, 1.66f)); From("shade-night", b.TransformPoint(0.05f, 1.15f, -0.6f), b.TransformPoint(-0.35f, 0.75f, 1.8f)); From("boat-night", b.TransformPoint(2.3f, 1.1f, 2.6f), b.TransformPoint(0, 0.35f, 1.1f));
+        });
+        Part("paper by the fire", () =>
+        {
+            foreach (var log in camper.fire.Sim.Logs) (log.Burnt, log.Caught) = (0.5f, 1);
+            camper.fire.Sim.Light(); Beside(); Play(5); bench.Use(spot);
+            for (float t = 0; t < 1; t += 0.1f) typeof(global::Workbench).GetMethod("Hold", any).Invoke(bench, new object[] { 0.1f });
+            var print = new Texture2D(2, 2); print.LoadImage(File.ReadAllBytes($"{folder}/sheet.jpg")); Graphics.Blit(print, book.Spread); Object.DestroyImmediate(print); Play(0.5f);
+            foreach (float glow in new[] { 0.5f, 1, 2, 4 })
+            {
+                var block = new MaterialPropertyBlock();
+                block.SetColor("_EmissiveColor", new Color(1, 0.62f, 0.32f) * glow); block.SetColor("_BaseColor", Color.white); block.SetFloat("_Smoothness", 0);
+                book.Bare.SetPropertyBlock(block); Play(0.4f); Shot("fire-" + glow);
+            }
+            bench.Shut();
+        });
+        Gear.Restore(null); Stuff.Restore(null); Close();
+    }
+
     /// The paper in the hands with several strengths of its own glow and of its white, at noon, in the evening, at night by the lantern and by the fire; the trap's row, the boat's and the full page of gear. Tools/unity.sh WalkCheck.Papers "WALKED"
     public static void Papers()
     {

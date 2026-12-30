@@ -137,7 +137,7 @@ public class Workbench : Chore
     }
 
     /// What E does with what is picked out, null for nothing.
-    public static string Does(Recipes.Recipe r) => r == null || r.Finished || !r.learnt ? null : r.can ? "만들기" : r.lacks is { } food && Stuff.Is(food) ? "재료부터 만들기" : r.way == Recipes.Way.Elsewhere || r.lacks != null ? "어디인지 보기" : null;
+    public static string Does(Recipes.Recipe r) => r == null || r.Finished || !r.learnt ? null : r.can ? "만들기" : r.lacks is { } food && Stuff.Is(food) && !Stuff.Bought(food) ? "재료부터 만들기" : r.way == Recipes.Way.Elsewhere || r.lacks != null ? "어디인지 보기" : null;
 
     /// One frame of the keys.
     public void Read(int wheel, bool next, bool use, bool tab)
@@ -149,7 +149,7 @@ public class Workbench : Chore
             Rustle();
             Print();
         }
-        if (use && !next && board.Picked is { can: false, lacks: { } food } && Does(board.Picked) != null && Stuff.Is(food)) // what it is made of is made here too: leafed on to that
+        if (use && !next && board.Picked is { can: false, lacks: { } food } && Does(board.Picked) != null && Stuff.Is(food) && !Stuff.Bought(food)) // what it is made of is made here too: leafed on to that
         {
             board.Show(food, Now);
             Rustle();
@@ -170,7 +170,7 @@ public class Workbench : Chore
         begun = null;
         if (r.can) pouch.Craft(r);
         else if (r.way == Recipes.Way.Elsewhere) { guide.Hear(r.where); Hint.Say(r.hint); }
-        else if (r.lacks is { } food) { guide.Hear(Pouch.Name(food)); Hint.Say(Gear.Lies(food)); }
+        else if (r.lacks is { } food) { if (!Stuff.Bought(food)) guide.Hear(Pouch.Name(food)); Hint.Say(Gear.Lies(food)); }
     }
 
     /// For the picture checks: closed at once.

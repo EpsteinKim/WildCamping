@@ -6,7 +6,7 @@ using UnityEngine;
 /// What was found, carried in a linen cloth. Tab opens it in the hand and everything lies there to be seen; the wheel picks one out.
 public class Pouch : Chore
 {
-    public const int Most = 16; // with the strip sewn on (Gear.Room)
+    public const int Most = 20; // with both strips sewn on (Gear.Room)
 
     public Transform cloth, wide; // as it was, and with the strip
     /// What is held up while the strap is greased and the strip sewn on (Making).
@@ -57,7 +57,7 @@ public class Pouch : Chore
     public int Free => Gear.Room - things.Count;
     public bool Has(Food food) => Count(food) > 0;
     public int Count(Food food) => Stuff.Is(food) ? Stuff.Have(food) : things.FindAll(f => f == food).Count;
-    public static string Name(Food food) => food switch { Food.Cord => "노끈", Food.Oil => "생선 기름", Food.Coal => "숯", _ => Names[(int)food] };
+    public static string Name(Food food) => Stuff.Name(food) ?? Names[(int)food];
 
     public override void Begin(Camper owner)
     {
@@ -133,7 +133,6 @@ public class Pouch : Chore
     }
 
     public void Put(Food food) { if (Stuff.Is(food)) Stuff.Put(food); else if (!Full) things.Add(food); }
-    public bool Take(Food food) => things.Remove(food);
 
     /// Takes one of these out. False when there is none.
     public bool Spend(Food food)

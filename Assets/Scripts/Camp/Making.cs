@@ -58,12 +58,12 @@ public class Making : Chore
         var look = new GameObject("Look").transform;
         look.SetParent(thing, false);
         many = what.gives is { } made ? Mathf.Max(4, 8 - 2 * Stuff.Times(made)) : Gear.Level(what.thing) > 0 ? 6 : 9;
-        bool vessel = what.gives == Food.Oil, burnt = what.gives == Food.Coal;
+        bool vessel = what.gives is Food.Oil or Food.Resin, burnt = what.gives == Food.Coal;
         hung = what.gives == null && what.thing == Gear.Thing.Lantern;
         bool twig = what.thing is Gear.Thing.Rest or Gear.Thing.Crook or Gear.Thing.Cradle or Gear.Thing.Bowlamp or Gear.Thing.Bell or Gear.Thing.Trap or Gear.Thing.Smoker;
         if (twig) Twig(look);
         if (hung) lantern.Aside(true);
-        var size = twig ? new Bounds(new Vector3(0, -Held, 0), new Vector3(0.022f, 0.022f, 0.022f)) : burnt ? Coal(look) : what.gives == Food.Cord ? Cord(look) : Copy(vessel ? GetComponent<Flask>().cup : what.thing switch
+        var size = twig ? new Bounds(new Vector3(0, -Held, 0), new Vector3(0.022f, 0.022f, 0.022f)) : what.gives == Food.Leather ? Copy(pouch.strap, look) : burnt ? Coal(look) : what.gives == Food.Cord ? Cord(look) : Copy(vessel ? GetComponent<Flask>().cup : what.thing switch
         {
             Gear.Thing.Lantern => lantern.lantern, Gear.Thing.Float => angler.FloatLook, Gear.Thing.Oar => pouch.strap, Gear.Thing.Cloth or Gear.Thing.Seat or Gear.Thing.Loops or Gear.Thing.Hull => pouch.folded, Gear.Thing.Rack => pouch.strap, _ => angler.SpoolLook,
         }, look);
@@ -85,8 +85,8 @@ public class Making : Chore
         grip = new Grip(thing, eye, 0.7f);
         onThing = HandHold.Pinch(thing, Vector3.zero, Vector3.forward, Inside * HandHold.ThumbSide(-1));
         fingers = new GameObject("Stuff in the fingers").transform;
-        var rubs = step.needs.Where(f => !Stuff.Is(f)).DefaultIfEmpty(Food.Scrap).Last(); // oil and coal have no shape of their own
-        if (hung || burnt) Rag();
+        var rubs = step.needs.Where(f => !Stuff.Is(f)).DefaultIfEmpty(Food.Cord).Last();
+        if (hung || burnt || what.gives == Food.Leather || Stuff.Is(rubs)) Rag(); // what comes out of the box has no shape of its own: it is on the cloth
         else if (twig) { strip.SetParent(fingers, false); strip.localRotation = Inside * Quaternion.Euler(0, 125, 0); } // its flat side to the eye, its far end to the stem
         else
         {
@@ -131,21 +131,39 @@ public class Making : Chore
         if (!ashen) { ashen = new Material(pouch.cloth.GetComponentInChildren<Renderer>(true).sharedMaterial); ashen.SetColor("_BaseColor", new Color(0.33f, 0.31f, 0.3f)); }
         look.gameObject.AddComponent<MeshRenderer>().sharedMaterial = ashen;
     }
-    Material ashen, black, twine;
+    Material ashen, black, twine, twineDark;
 
-    /// A hank of cord, its turns not quite one on the other.
+    /// A hank of hair cord: two strands laid round each other, one a shade darker, so that the twist is seen; five loose turns, an end hanging, hairs standing off. Pinched where the turns run between thumb and finger.
     Bounds Cord(Transform look)
     {
-        var at = new Vector3[161];
-        for (int i = 0; i < at.Length; i++)
+        const int turns = 5, steps = 1100;
+        const float round = 0.027f, thin = 0.00062f, lay = 0.0052f; // m: of the hank, of a strand, and in which the strands go once round each other
+        Vector3 On(float k)
         {
-            float a = i * Mathf.PI / 13, k = i / 160f, r = 0.027f + 0.0035f * Mathf.Sin(a * 0.37f + 1);
-            at[i] = new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r * 1.15f, 0.006f * Mathf.Sin(a * 0.61f));
-            if (k > 0.96f) at[i] += new Vector3(0, -0.4f, 0) * (k - 0.96f); // the loose end
+            float a = k * turns * 2 * Mathf.PI, r = round + 0.0022f * Mathf.Sin(a * 0.37f + 1);
+            var p = new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r * 1.15f, 0.0022f * Mathf.Sin(a * 0.61f));
+            return k > 0.96f ? p + new Vector3(0, -0.4f, 0) * (k - 0.96f) : p;
         }
-        if (!twine) twine = angler.Stained(new Color(0.52f, 0.42f, 0.3f), 0.08f);
-        Angler.Small("Cord", Tube.Along(at, k => 0.0017f + 0.0003f * Mathf.Sin(k * 900), 6), twine, look);
-        return new Bounds(Vector3.zero, new Vector3(0.061f, 0.07f, 0.016f));
+        if (!twine) (twine, twineDark) = (angler.Stained(new Color(0.56f, 0.45f, 0.32f), 0.05f), angler.Stained(new Color(0.36f, 0.27f, 0.18f), 0.05f));
+        var at = new Vector3[steps + 1];
+        for (int ply = 0; ply < 2; ply++)
+        {
+            for (int i = 0; i <= steps; i++)
+            {
+                float k = i / (float)steps, a = k * turns * 2 * Mathf.PI * round / lay * 2 * Mathf.PI + ply * Mathf.PI;
+                var way = (On(k + 0.0005f) - On(k - 0.0005f)).normalized;
+                var side = Vector3.Cross(way, Vector3.forward).normalized;
+                at[i] = On(k) + (side * Mathf.Cos(a) + Vector3.Cross(way, side) * Mathf.Sin(a)) * thin * 0.9f;
+            }
+            Angler.Small("Cord", Tube.Along(at, _ => thin, 5), ply == 0 ? twine : twineDark, look);
+        }
+        for (int i = 0; i < 24; i++) // loose hairs
+        {
+            float k = (i * 0.618f + 0.1f) % 0.95f, a = i * 2.4f;
+            Vector3 from = On(k), way = (On(k + 0.002f) - from).normalized, off = Quaternion.AngleAxis(a * Mathf.Rad2Deg, way) * Vector3.Cross(way, Vector3.forward).normalized;
+            Angler.Small("Hair", Tube.Along(new[] { from, from + way * 0.003f + off * 0.0015f, from + way * 0.0055f + off * 0.0042f }, _ => 0.00012f, 3), i % 3 == 0 ? twineDark : twine, look);
+        }
+        return new Bounds(Vector3.zero, new Vector3(round * 2 - 0.002f, 0.066f, 0.006f));
     }
 
     /// A piece of burnt branch, cracked across.

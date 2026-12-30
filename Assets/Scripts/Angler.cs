@@ -141,7 +141,8 @@ public partial class Angler : MonoBehaviour
     public const float Winding = 0.95f;
     /// The float rod with nothing on or coming, the handle held: wound in to cast again, four turns a second as an angler does (user, 2026-12-29:
     /// it took too long, 26 s from 25 m; now some 10). The first moment stays slow, to draw the bait a little, and so does the last metre.
-    public static float Home(float held, float line) => Mathf.Min(Mathf.Lerp(Winding, Gear.Home, (held - 0.6f) / 0.8f), Mathf.Max(Winding, (line - 1) * 1.2f));
+    public static float Home(float held, float line) => Gear.Winds(held, line);
+    bool proved;
     float homing, reelPace = Winding; // seconds wound in so, and the speed now
 
     const float FullLoad = 1.6f; // seconds to a full throw (FishingSim.Pace): at 1.1 the curve climbed 6 m a tenth from 0.8 s on
@@ -819,6 +820,8 @@ public partial class Angler : MonoBehaviour
         if (thrown && !splashed && Mathf.Max(GroundAt(Sim.FloatPosition), Sim.Floor) > Sim.FloatPosition.y - 0.1f) cameDown = true; // Floor: a brook's bed lies over the ground
         bool winds = (thrown || over != 0) && Reel && (CameDown || Sim.Fish != FishState.None);
         homing = winds && Way == Tackle.Float && Sim.Fish == FishState.None && !Sim.Stuck ? homing + dt : 0;
+        if (homing == 0) proved = false; // one of the two is spoken of each time it is wound in
+        else if (!proved && homing > 3 && Sim.LineLength < 2) proved = Gear.Used(Gear.Thing.Reel) || Gear.Used(Gear.Thing.Grip);
         reelPace = homing > 0 ? Home(homing, Sim.LineLength) : Winding;
         float reel = !thrown && over == 0 ? 4 : winds ? reelPace : 0;
         Sim.Bottom = waterAt - GroundAt(Sim.FishPosition);

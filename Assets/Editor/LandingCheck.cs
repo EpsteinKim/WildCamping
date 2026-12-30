@@ -1284,7 +1284,38 @@ public static class LandingCheck
     {
         cam.targetTexture = rt;
         for (int i = 0; i < 3; i++) { BodyCheck.Render(cam, 8); typeof(Bounce).GetField("fresh", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, true); player.GetComponent<Bounce>().Refresh(); hands.Draw(0.001f); }
-        Debug.Log($"LANDING keeps {Of<float>(Of<Fish>(angler, "fish"), "bears"):0.000} of the light");
+        if (Of<Fish>(angler, "fish") is { } caught) Debug.Log($"LANDING keeps {Of<float>(caught, "bears"):0.000} of the light");
+    }
+
+    /// The dried fish in the hand after one, two and three bites: by day, and by night beside the lantern.
+    public static void Bites()
+    {
+        double noon = Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0);
+        Open(noon); EditorUtility.UnloadUnusedAssetsImmediate();
+        var camper = player.GetComponent<Camper>();
+        var meal = player.TryGetComponent<Nibbling>(out var there) ? there : player.AddComponent<Nibbling>(); meal.Begin(camper);
+        angler.Rod.gameObject.SetActive(false);
+        void Play(float seconds) { for (float t = 0; t < seconds; t += 1 / 60f) { camper.Held[0] = camper.Held[1] = null; meal.Tick(1 / 60f, default); hands.Draw(1 / 60f); } }
+        meal.Take(); Play(1); Adapt();
+        var cuts = Of<float[]>(meal, "Cuts");
+        void Close(string name, int bites, bool eye)
+        {
+            Set(meal, "bitten", bites); typeof(Nibbling).GetMethod("Tear", Own).Invoke(meal, null); Play(1.2f);
+            var fish = Of<Transform>(meal, "fish"); var raw = Of<Mesh>(meal, "raw"); Debug.Log($"LANDING {name}: flesh {raw.triangles.Length / 3} triangles, {raw.bounds}, skin {Of<Mesh>(meal, "left").triangles.Length / 3} of {Of<Mesh>(meal, "whole").triangles.Length / 3}");
+            if (eye) Shot(name + "-eye", 24, 60);
+            var home = (cam.transform.localPosition, cam.transform.localRotation); var end = fish.TransformPoint(0, 0.006f, cuts[bites]);
+            cam.transform.position = end + ((cam.transform.position - end).normalized + fish.forward * 0.8f).normalized * 0.32f; cam.transform.LookAt(end); // as when it is turned to look at the bite
+            Shot(name + "-close", 24, 14);
+            (cam.transform.localPosition, cam.transform.localRotation) = home;
+        }
+        Close("day-1", 1, true); Close("day-2", 2, false); Close("day-3", 3, false);
+        Object.FindAnyObjectByType<Day>().Show(noon + 9.5);
+        var at = player.transform.position + Quaternion.Euler(0, player.transform.eulerAngles.y, 0) * new Vector3(-0.45f, 0, 0.8f); at.y = Ground(at);
+        var lantern = player.GetComponent<Lantern>();
+        typeof(Lantern).GetMethod("Drop", Own).Invoke(lantern, new object[] { new Pose(at, Quaternion.identity) }); typeof(Lantern).GetMethod("Light", Own).Invoke(lantern, new object[] { true });
+        Play(0.5f); Adapt(); Close("night-1", 1, true);
+        Set(meal, "raw", null); typeof(Nibbling).GetMethod("Tear", Own).Invoke(meal, null);
+        Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }
 
     /// The water a fish sheds, four pictures: drops before the eye at noon, spray 3.5 m off, and drops by the fire at 21:30, 0.1 s apart.

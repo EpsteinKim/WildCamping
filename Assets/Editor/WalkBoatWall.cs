@@ -161,6 +161,37 @@ public static partial class WalkCheck
         day.Show(21.5f); Play(0.5f); if (late) Shot("roast-night");
         Close();
     }
+    /// What else the hands do at the fire at seven in the evening: a log laid on, the roast begun (before, with it, and after), a fish laid on the slab, the pot stirred. Tools/unity.sh WalkCheck.EveningCook "WALKED"
+    public static void EveningCook()
+    {
+        Ready(19, 0);
+        (W, H) = (1600, 900);
+        Workbench(); Keep("rod", "slept");
+        var fire = camper.fire.transform.position;
+        Kindle();
+        Debug.Log($"WALK logs {camper.fire.Sim.Logs.Count} of {FireSim.Most}"); // full, no log can be laid on, and nothing after it begins
+        var stone = player.GetComponent<HotStone>(); var kettle = player.GetComponent<Kettle>();
+        void Go(float seconds, bool use = false, bool turn = false) { for (float t = 0; t < seconds; t += Dt) { Play(Dt * 0.5f, use, turn); stone.Step(Dt); kettle.pot.Tick(Dt); use = false; } }
+        var pile = camper.woodpile.position;
+        Stand(pile + (fire - pile).normalized * 1.1f, pile + Vector3.up * 0.2f); Go(0.5f); Go(Dt * 0.5f, true); Go(2.5f);
+        Debug.Log($"WALK log in hand {Of(camper, "log")}");
+        Stand(fire + new Vector3(-0.9f, 0, -0.9f), fire + Vector3.up * 0.2f); Go(1); Shot("log-0");
+        Go(Dt * 0.5f, true); Go(0.15f); Shot("log-1"); Go(0.6f); Shot("log-2"); Go(2);
+        camper.GiveFish(0.4f); Go(0.3f); Shot("roast-before");
+        Go(Dt * 0.5f, true); Go(3); Shot("roast");
+        Debug.Log($"WALK roasting {camper.Cooking != null}");
+        typeof(Camper).GetMethod("PutUp", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(camper, null); Go(3); Shot("roast-after");
+        var slab = stone.slab;
+        Stand(slab.position + Vector3.ProjectOnPlane(slab.position - fire, Vector3.up).normalized * 0.7f, slab.position); Go(0.3f); Go(Dt * 0.5f, true); Go(5);
+        Look(stone.laid.position); Go(0.2f); Go(Dt * 0.5f, true);
+        Go(0.6f); Shot("slab-0"); Go(0.6f); Shot("slab-1");
+        Debug.Log($"WALK on the slab {stone.On.pieces.Count}, laid {stone.Laid}, offer {stone.Offer(null)}");
+        Go(4);
+        kettle.pot.Sim.Fill(); kettle.pot.Sim.temperature = 95; kettle.pot.Hang();
+        Stand(fire + new Vector3(-0.62f, 0, -0.66f), kettle.pot.transform.position + Vector3.up * 0.1f); Go(0.5f);
+        Go(0.7f, false, true); Shot("pot-0"); Go(0.5f, false, true); Shot("pot-1");
+        Close();
+    }
     static void Whittled(bool hands)
     {
         Ready(19, 2);

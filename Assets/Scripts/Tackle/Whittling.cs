@@ -89,7 +89,8 @@ public class Whittling : Chore
         knife = new GameObject("Knife").transform;
         angler.CarvedPart("knife", knife, skin);
         onKnife = HandHold.Pinch(knife, new Vector3(0, 0, -0.008f), Vector3.forward, Vector3.up, Grips.Knife);
-        (onKnife.Pose(1).Bend[0, 1], onKnife.Pose(1).Bend[0, 2]) = (4, 12); // on the back of the blade; bent as round a bar, the tip lay beside it
+        var right = onKnife.Pose(1);
+        (right.Thumb, right.Bend[0, 1], right.Bend[0, 2]) = (new Vector3(0.469f, -0.255f, 0.846f), 4, 12); // stretched out along the back of the blade, its pad on it; with the bends alone it hung 6 mm over it and 7 to the side
         foreach (var thing in new[] { wood, fingers, knife }) Bounce.On(thing);
     }
 

@@ -105,6 +105,15 @@ public static class RackBuilder
         var go = new GameObject("dried_fish", typeof(MeshFilter), typeof(MeshRenderer));
         go.GetComponent<MeshFilter>().sharedMesh = mesh;
         go.GetComponent<MeshRenderer>().sharedMaterials = skins;
+        // What a bite lays bare, in the hand only (Nibbling, TornFish): the cut of the cooked white steak, dried to amber, with the folds of the skin as its fibres.
+        var flesh = new GameObject("flesh", typeof(MeshFilter), typeof(MeshRenderer));
+        flesh.transform.SetParent(go.transform, false);
+        var raw = CampBuilder.Skin("dryflesh", "steak_white_cooked", new Color(0.69f, 0.58f, 0.44f), 0.2f);
+        raw.SetTexture("_NormalMap", Pictures(of)[2]);
+        raw.SetFloat("_DoubleSidedEnable", 1); raw.SetFloat("_DoubleSidedNormalMode", 1); // the shreds are flat
+        UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(raw);
+        flesh.GetComponent<MeshRenderer>().sharedMaterial = raw;
+        flesh.SetActive(false);
         var prefab = PrefabUtility.SaveAsPrefabAsset(go, World + "dried_fish.prefab");
         Object.DestroyImmediate(go);
         return prefab;

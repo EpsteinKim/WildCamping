@@ -1,4 +1,5 @@
-// Water thrown by a fish: drops stretched along their flight (_Foam = 0), or the white burst where it breaks the surface (_Foam = 1).
+// Water thrown by a fish: drops stretched along their flight (_Foam = 0), or white water (_Foam = 1): the lacy patch that lies on the surface (red of the particle 1) and the torn sheets thrown up (red 0).
+// Foam's particle colour carries no colour: green and blue make each one different, alpha runs from 1 to 0 with its age and the lace is eaten away by it.
 // Lit by the sky and the sun the way Smoke is (_SunLight, _SunWay from Campfire); a drop is clear, with a dark rim and one bright point, and flashes when the sun is behind it.
 Shader "WildCamping/Spray"
 {
@@ -35,6 +36,7 @@ Shader "WildCamping/Spray"
             {
                 Mid o;
                 o.world = TransformObjectToWorld(i.p);
+                if (_Foam > 0 && i.colour.r > 0.5) o.world *= 1 - 0.1 / max(length(o.world), 0.5); // 10 cm nearer along the line of sight: the same place in the picture, but the waves do not cut the flat patch
                 o.at = TransformWorldToHClip(o.world);
                 o.colour = i.colour; o.uv = i.uv;
                 return o;
@@ -52,32 +54,43 @@ Shader "WildCamping/Spray"
             {
                 float2 c = i.uv * 2 - 1;
                 float r2 = dot(c, c);
-                float a;
+                float a, veil = 0, grain = 1;
                 if (_Foam > 0)
                 {
-                    // A ragged white blot, torn at its rim and thin in places; each particle its own by where it is.
-                    float2 q = i.uv * 5 + frac(GetAbsolutePositionWS(i.world).xz * 3.1) * 17;
-                    float n = Noise(q) * 0.65 + Noise(q * 2.3) * 0.35;
-                    a = saturate((n - 0.75 + (1 - r2) * 0.9) * 3) * saturate(1 - r2);
+                    // Threads of bubbles with holes between them, open from the start; soon strings only, which drift apart, then crumbs.
+                    float age = 1 - i.colour.a, lies = step(0.5, i.colour.r);
+                    float2 q = c * 3 + i.colour.gb * 61;
+                    float low = Noise(q * 0.6 + 7);
+                    q += low * (1.6 + age);
+                    float lace = (1 - abs(Noise(q) * 2 - 1)) * 0.45 + (1 - abs(Noise(q * 2.7) * 2 - 1)) * 0.3 + (grain = Noise(q * 8)) * 0.25;
+                    float rim = saturate((1.25 - r2 - 1.5 * low) * lerp(2.5, 1.6, lies)) * saturate((1 - r2) * 5);
+                    float off = smoothstep(10, 22, length(i.world)); // far off threads finer than a pixel vanish: there a sheet is closed and white
+                    float gone = lerp(0.48 + 0.36 * age - 0.3 * off, 0.47 + 0.4 * pow(age, 0.75) + 0.25 * (1 - rim), lies);
+                    a = smoothstep(gone, gone + lerp(0.42, 0.36, lies), lace) * rim * lerp(0.95 - 0.65 * smoothstep(0.4, 1, rim) * (1 - off), 0.75, lies); // a sheet is white only where it tears
+                    veil = lerp(0.26 * i.colour.a, 0.1 * i.colour.a * i.colour.a, lies) * rim; // the clear water of a sheet, or the small bubbles under the lace
                 }
                 else a = saturate(1 - r2) * saturate(1.6 - r2 * 1.6); // a streak, firm in the middle
-                a *= i.colour.a;
-                if (a < 0.003) discard;
+                if (_Foam <= 0) a *= i.colour.a;
+                if (max(a, veil) < 0.003) discard;
 
                 float3 v = -GetWorldSpaceNormalizeViewDir(i.world), up = float3(0, 1, 0);
                 float3 sky = EvaluateAmbientProbe(up) * 0.75 + EvaluateAmbientProbe(-up) * 0.25;
                 float ahead = saturate(dot(v, _SunWay.xyz) * 0.5 + 0.5);
-                // Foam scatters the sun all ways; a clear drop lets most through and flashes when it lies between eye and sun.
-                float3 sun = _SunLight.rgb * _SprayLit * (_Foam > 0 ? 0.8 + 0.4 * ahead : 0.12 + 1.4 * pow(ahead, 8));
-                float3 body = _Foam > 0 ? float3(1, 1, 1) : float3(0.75, 0.82, 0.85);
+                float dim = clamp(2.2 / max(_IndirectDiffuseLightingMultiplier, 0.01), 0.24, 1); // Day.cs raises the sky's light by night (Swarm.shader)
+                // Foam is grey-white and scatters the sun all ways, less of it when the sun is low. The probe comes without Day's raise, which the lake and its own foam get:
+                // left out, foam was darker than the water at dusk and by night; with all of it as bright as the foam on the shore, so by night it gets the root of SkyShare.
+                if (_Foam > 0) return float4((0.45 + 0.25 * grain) * (sky * _IndirectDiffuseLightingMultiplier * sqrt(dim) + _SunLight.rgb * _SprayLit * (0.25 + 0.5 * saturate(_SunWay.y) + 0.3 * pow(ahead, 4))) * GetCurrentExposureMultiplier() * (a + 0.4 * veil * (1 - a)), max(a, veil));
+                // A clear drop lets most of the sun through and flashes when it lies between eye and sun.
+                float3 sun = _SunLight.rgb * _SprayLit * (0.12 + 1.4 * pow(ahead, 8));
+                float3 body = float3(0.75, 0.82, 0.85);
                 float4 far = float4(body * i.colour.rgb * (sky + sun) * GetCurrentExposureMultiplier() * a, a);
-                float close = _Foam > 0 ? 0 : 1 - smoothstep(1.5, 3, length(i.world));
+                float close = 1 - smoothstep(1.5, 3, length(i.world));
                 if (close <= 0) return far;
                 // Before the eye a drop is clear: what lies behind shows through, the rim is a little darker, and there is one bright point, drawn out along the streak as it falls.
                 float2 off = c - float2(0.2, 0.3);
                 float3 to = i.world - GetCameraRelativePositionWS(_Hearth.xyz);
                 float edge = saturate(4 - r2 * 4) * i.colour.a, spot = exp(-dot(off, off) * 30) * edge, thin = lerp(0.12, 0.35, smoothstep(0.3, 0.95, r2)) * edge;
-                sky *= clamp(2.2 / max(_IndirectDiffuseLightingMultiplier, 0.01), 0.24, 1); // Day.cs raises the sky's light by night (Swarm.shader)
+                sky *= dim;
                 float3 fire = _HearthTint.rgb * _Hearth.w / (dot(to, to) + 0.5) * 0.02 * GetCurrentExposureMultiplier();
                 fire /= 1 + fire.r / 0.5; // the eye is wide open there: unbounded, every drop was a candle flame
                 float3 lit = (sky * (0.5 * thin + 2.5 * spot) + _SunLight.rgb * _SprayLit * (0.8 * spot + 1.4 * pow(ahead, 8) * edge)) * GetCurrentExposureMultiplier() + fire * spot;

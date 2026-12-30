@@ -19,7 +19,7 @@ public class Rings : Creature
     public static float Calm = 2 / 3f;
     static readonly int RunningId = Shader.PropertyToID("_RiseRings"), RunningForceId = Shader.PropertyToID("_RiseForce"),
         LitId = Shader.PropertyToID("_SprayLit"), LakeId = Shader.PropertyToID("_LakeRings"), LakeForceId = Shader.PropertyToID("_LakeForce"), LakeManyId = Shader.PropertyToID("_LakeMany");
-    ParticleSystem spray, foam;
+    ParticleSystem spray, foam, sheets;
     float wait = 2;
     int next;
     /// For the play test: feeding fish seen so far.
@@ -38,6 +38,7 @@ public class Rings : Creature
         }
         spray = w.transform.Find("Spray").GetComponent<ParticleSystem>();
         foam = spray.transform.Find("Foam") is { } f ? f.GetComponent<ParticleSystem>() : null;
+        sheets = spray.transform.Find("Sheets") is { } s ? s.GetComponent<ParticleSystem>() : null;
         for (int i = 0; i < running.Length; i++) running[i].z = -1;
         Send();
         Shader.SetGlobalFloat(LakeManyId, 0);
@@ -123,7 +124,7 @@ public class Rings : Creature
     }
     float judged;
 
-    /// Drops thrown up from `at`, more and higher with `heft` (see Heft). From 4 drops on it is something breaking the surface: white foam, and above heft 0.8 a crown of water round it.
+    /// Drops thrown up from `at`, more and higher with `heft` (see Heft). From 4 drops on it is something breaking the surface: torn sheets thrown up for a moment and lace left on the water, and above heft 0.8 a crown of drops round it.
     public void Spray(Vector3 at, int drops, float heft = 1)
     {
         spray.transform.position = at;
@@ -137,18 +138,30 @@ public class Rings : Creature
             e.velocity = round * Quaternion.Euler(Random.Range(0, 42f), 0, 0) * Vector3.up * (Random.Range(0.7f, 2.3f) * lift);
             spray.Emit(e, 1);
         }
-        if (drops < 4 || heft < 0.5f || !foam) return; // a drip, a wading step or a sip: two blots of foam were all one saw of a trout's take
-        var white = new ParticleSystem.EmitParams();
-        for (int i = 0; i < 1 + drops / 4; i++)
+        if (drops < 4 || heft < 0.5f) return; // a drip, a wading step or a sip: two blots of foam were all one saw of a trout's take
+        // Along one line, as the body lay: one large patch, and smaller ones strewn off it.
+        var along = Quaternion.Euler(0, Random.Range(0, 360f), 0);
+        for (int i = 0, n = 3 + Mathf.RoundToInt(drops * 0.18f * heft); i < n; i++)
         {
-            white.startSize = Random.Range(0.07f, 0.16f) * heft;
-            white.position = at + Random.insideUnitSphere * 0.04f * heft + Vector3.up * white.startSize * 0.4f; // a face-on blot cut by the surface shows a straight edge
-            white.velocity = Vector3.up * (Random.Range(0.15f, 0.6f) * lift);
-            white.startLifetime = Random.Range(0.35f, 0.6f) * Mathf.Min(1, heft); // what little a sip throws up is gone at once
-            foam.Emit(white, 1);
+            float small = i == 0 ? 0 : Random.value;
+            var off = along * new Vector3(Random.Range(-0.18f, 0.18f), 0, i == 0 ? 0 : Random.Range(-0.45f, 0.45f)) * lift;
+            Lace(at + off * 0.6f, Mathf.Lerp(0.5f, 0.14f, Mathf.Sqrt(small)) * lift, Random.Range(1.7f, 2.3f) * Mathf.Lerp(1, 0.6f, small) * Mathf.Min(1, lift), off * 0.35f);
         }
+        float tall = Mathf.Clamp(Flat(at, w.Feet) / 12, 1, 2), more = Mathf.Sqrt(tall); // far off the lace is seen from its edge: the sheets, larger and longer there, show where a cast fell in
+        if (sheets)
+            for (int i = 0, n = 2 + Mathf.RoundToInt(drops * 0.25f * heft); i < n; i++)
+            {
+                var side = Quaternion.Euler(0, Random.Range(0, 360f), 0) * Vector3.forward;
+                float big = Random.value;
+                sheets.Emit(new ParticleSystem.EmitParams
+                {
+                    position = at + along * Vector3.forward * (Random.Range(-0.2f, 0.2f) * lift) + side * (0.04f * lift),
+                    velocity = side * (Random.Range(0.2f, 0.8f) * lift) + Vector3.up * (Mathf.Lerp(0.9f, 1.9f, big) * lift * more),
+                    startSize = Mathf.Lerp(0.09f, 0.2f, big) * lift * more, startLifetime = Mathf.Lerp(0.16f, 0.32f, big) * lift * tall, startColor = Kind(false)
+                }, 1);
+            }
         if (heft < 0.8f) return;
-        // The crown: a ring of water thrown up and out where the body went in, white at its foot.
+        // The crown: a ring of drops thrown up and out where the body went in.
         int ring = Mathf.RoundToInt(14 * heft);
         for (int i = 0; i < ring; i++)
         {
@@ -156,13 +169,18 @@ public class Rings : Creature
             e.position = at + out_ * 0.08f * heft;
             e.velocity = out_ * Random.Range(0.6f, 1.1f) * lift + Vector3.up * Random.Range(1.3f, 2.1f) * lift;
             spray.Emit(e, 1);
-            if (i % 2 != 0) continue;
-            white.startSize = Random.Range(0.04f, 0.07f) * heft;
-            white.position = at + out_ * 0.09f * heft + Vector3.up * white.startSize * 0.4f;
-            white.velocity = out_ * 0.18f * lift + Vector3.up * Random.Range(0.5f, 0.8f) * lift;
-            foam.Emit(white, 1);
         }
     }
+
+    /// Foam that lies on the water at `at` and goes with the current.
+    void Lace(Vector3 at, float wide, float life, Vector3 way)
+    {
+        if (!foam) return;
+        if (Brook.Level(at) is var level && !float.IsNaN(level)) at.y = level;
+        foam.Emit(new ParticleSystem.EmitParams { position = at + Vector3.up * 0.01f, velocity = way + Brook.Drift(at), startSize = wide, startLifetime = life, startColor = Kind(true) }, 1);
+    }
+    /// What Spray.shader reads from the colour of white water: red says whether it lies flat, the rest makes each one different.
+    static Color Kind(bool flat) => new(flat ? 1 : 0, Random.value, Random.value, 1);
 
     /// A single drop that falls from a wet thing, which moved `way`.
     public void Drip(Vector3 from, Vector3 way = default, float heft = 1) => spray.Emit(new ParticleSystem.EmitParams { position = from, velocity = way + Vector3.down * 0.1f, startSize = Random.Range(0.003f, 0.009f) * heft }, 1);
@@ -180,12 +198,7 @@ public class Rings : Creature
             e.velocity = way * (speed * Random.Range(0.2f, 0.6f)) + Random.insideUnitSphere * 0.3f + Vector3.up * (Random.Range(0.4f, 1f) * lift);
             spray.Emit(e, 1);
         }
-        if (!foam || Random.value > 0.3f * size) return;
-        // Left lying behind as a trail, longer than the foam of a splash.
-        var white = new ParticleSystem.EmitParams { startSize = Random.Range(0.025f, 0.045f) * Mathf.Max(size, 1), startLifetime = Random.Range(0.8f, 1.4f) };
-        white.position = at + Vector3.up * white.startSize * 0.4f;
-        white.velocity = way * speed * 0.1f + Vector3.up * 0.12f;
-        foam.Emit(white, 1);
+        if (Random.value < 0.3f * size) Lace(at, Random.Range(0.06f, 0.14f) * Mathf.Max(size, 1), Random.Range(0.8f, 1.6f), way * (speed * 0.1f)); // left lying behind as a trail
     }
 
     void Shape(One o)

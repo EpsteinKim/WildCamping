@@ -329,26 +329,44 @@ public static partial class WalkCheck
         Gear.Restore(null); Close();
     }
 
-    /// Getting in and rowing off: ten seconds from standing still, seen from the thwart every half second. Tools/unity.sh WalkCheck.Cruise "WALKED"
+    /// Getting in and rowing off: ten seconds from standing still, seen from the thwart every second; then at the bare boat's cruise and at the best one's, ahead, down the side and astern. Tools/unity.sh WalkCheck.Cruise "WALKED"
     public static void Cruise()
     {
         Ready(10, 2);
+        // The rings, the white water and the wake all go through Wildlife: without it none of them was in these pictures (2026-12-30).
+        Save.Clock = () => Day.Clock; Wildlife.Hour = () => Day.Hour; life = Object.FindAnyObjectByType<Wildlife>(); hours = 34;
+        Object.DestroyImmediate(life.transform.Find("Spray").gameObject); WildlifeBuilder.Spray(life.transform); life.Begin(); // as a new world has it: in an older one the lace stands upright and sinks
         rower = player.GetComponent<Rower>();
         var boat = rower.boat; var at = boat.transform.position;
+        Call(boat, "Bind"); typeof(Boat).GetField("life", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(boat, life);
+        boat.wake.material = BoatBuilder.Wake(); boat.wake.regionSize = new Vector2(10, 20); // as a new world has it
         Walk(at, 2.4f); Look(at + Vector3.up * 0.2f); Until(() => line.Contains("타기"), 10); Play(0.1f, true); Until(() => rower.Aboard, 16); Play(2);
-        (W, H) = (960, 540);
+        (W, H) = (1280, 720);
         var out_ = boat.transform.forward; float high = -9, low = 9;
-        Look(boat.transform.position + out_ * 30 + Vector3.down * 5);
-        drive = 1;
-        for (int i = 0; i <= 20; i++)
+        void Ahead() => Look(boat.transform.position + boat.transform.forward * 30 + Vector3.down * 5);
+        void Round(string name)
         {
-            Shot($"cruise-{i * 5:000}"); Debug.Log($"WALK {i * 0.5f:0.0} s: {boat.Sim.Speed:0.00} m/s, {(boat.Sim.At - at).magnitude:0.0} m, {boat.Sim.Now}");
-            for (int k = 0; k < 5; k++) { Play(0.1f); float nose = Mathf.Asin(boat.transform.forward.y) * Mathf.Rad2Deg; high = Mathf.Max(high, nose); low = Mathf.Min(low, nose); }
+            Ahead(); Play(0.1f); Shot(name + "-ahead");
+            Look(boat.transform.position + boat.transform.right * 5 + boat.transform.forward * 1.5f); Until(() => boat.Sim.Now == HullSim.Beat.Return, 3); Shot(name + "-side");
+            Look(boat.transform.position - boat.transform.forward * 14); Play(0.1f); Shot(name + "-astern");
+            var (stood, turned) = (cam.transform.position, cam.transform.rotation); int guided = Settings.Now.guide; Settings.Now.guide = 0;
+            cam.transform.position = boat.transform.TransformPoint(-5, 5, -15); cam.transform.LookAt(boat.transform.TransformPoint(0, 0, -3)); Shot(name + "-behind");
+            (cam.transform.position, cam.transform.rotation) = (stood, turned); Settings.Now.guide = guided;
+            Debug.Log($"WALK {name}: {boat.Sim.Speed:0.00} m/s, {(boat.Sim.At - at).magnitude:0.0} m off, wake {boat.wake.amplitude:0.000} m, foam {life.transform.Find("Spray/Foam").GetComponent<ParticleSystem>().particleCount}, drops {life.transform.Find("Spray").GetComponent<ParticleSystem>().particleCount}");
         }
-        Play(12); Shot("full-ahead"); Look(boat.transform.position - out_ * 20); Play(0.1f); Shot("full-astern"); Look(boat.Grips[1].position); Play(0.1f); Shot("full-hands");
-        Debug.Log($"WALK pitch {low:0.0} to {high:0.0}; at {boat.Sim.Speed:0.00} m/s, {(boat.Sim.At - at).magnitude:0.0} m off");
+        Ahead();
+        drive = 1;
+        for (int i = 0; i <= 10; i++)
+        {
+            Shot($"cruise-{i:00}"); Debug.Log($"WALK {i} s: {boat.Sim.Speed:0.00} m/s, {(boat.Sim.At - at).magnitude:0.0} m, {boat.Sim.Now}");
+            for (int k = 0; k < 10; k++) { Play(0.1f); float nose = Mathf.Asin(boat.transform.forward.y) * Mathf.Rad2Deg; high = Mathf.Max(high, nose); low = Mathf.Min(low, nose); }
+        }
+        Play(12); Round("bare");
+        foreach (var t in new[] { Gear.Thing.Oar, Gear.Thing.Oar, Gear.Thing.Hull }) Gear.Made(t);
+        Play(12); Round("best");
+        Debug.Log($"WALK pitch {low:0.0} to {high:0.0}");
         drive = -1; Play(3); drive = 0; Debug.Log($"WALK after 3 s of S {boat.Sim.Speed:0.00} m/s");
-        (W, H) = (2560, 1440); Close();
+        (W, H) = (2560, 1440); Gear.Restore(null); Close();
     }
 
     /// What is made for the boat (Boat.Dress): bare and with all of it from the shore, from the thwart with the rod in its cradle, rowing with it there, and by the lantern at the bow. Tools/unity.sh WalkCheck.BoatKit "WALKED"

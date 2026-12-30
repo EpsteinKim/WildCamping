@@ -20,46 +20,106 @@ public static class WorkbenchPage
         {
             string name = Recipes.Groups[g];
             bool here = g == (int)board.group;
-            float wide = name.Sum(c => c == ' ' ? 0.3f : 0.72f) * 42;
-            var tab = LastPage.Box(left, x, 168, wide + 20, 60);
+            float wide = name.Sum(c => c == ' ' ? 0.3f : 0.72f) * 50;
+            var tab = LastPage.Box(left, x, 168, wide + 20, 68);
             if (!here) tab.style.opacity = 0.85f;
-            paper.Write(tab, 0, 0, wide + 60, name, 42);
-            if (here) LastPage.Box(left, x, 222, wide, 5).style.backgroundColor = Ink;
-            x += wide + 34;
+            paper.Write(tab, 0, 0, wide + 60, name, 50);
+            if (here) LastPage.Box(left, x, 236, wide, 6).style.backgroundColor = Ink;
+            x += wide + 22;
         }
         for (int i = 0; i < board.rows.Count; i++)
         {
             var (r, y) = (board.rows[i], 280 + i * 108f);
             var row = LastPage.Box(left, 0, y, LastPage.Wide, 90);
             if (!r.learnt || r.Finished) row.style.opacity = r.learnt ? 0.9f : 0.8f;
-            if (i == board.at) LastPage.Box(left, Side - 34, y + 14, 9, 52).style.backgroundColor = Ink;
-            paper.Write(row, Side, 0, 480, r.name, 54);
-            Steps(row, 610, 22, r);
-            if (r.can) paper.Write(row, 790, 8, 200, "지금", 44);
+            if (i == board.at) LastPage.Box(left, Side - 34, y + 12, 11, 62).style.backgroundColor = Ink;
+            paper.Write(row, Side, 0, 560, r.name, 68);
+            Steps(row, 650, 30, r);
+            if (r.can) paper.Write(row, 820, 10, 200, "지금", 54);
         }
-        if (board.note != null) paper.Write(left, Side + 110, 1210, Broad - 110, board.note, 42); // clear of the thumb
-        paper.Write(left, Side + 110, 1300, Broad - 50, Controls.Words("휠  고르기,     왼쪽 버튼  다음 갈래,     Tab  덮기"), 36);
+        if (board.note != null) paper.Write(left, Side + 110, 1210, Broad - 90, board.note, 48); // clear of the thumb
+        Keys(paper, left, Side + 110, 1300, "휠  고르기     왼쪽 버튼  갈래     Tab  덮기", 48);
         if (board.Picked is not { } it) return;
-        LastPage.Box(right, 292, 60, 440, 400).generateVisualContent += c => Sketch(c.painter2D, it.key, 440, 400, it.learnt ? 1 : 0.8f);
-        paper.Write(right, Side, 490, 560, it.name, 66);
-        Steps(right, 700, 520, it);
-        float down = 600;
-        void Say(string words, int size = 52) { if (words != "") down += paper.Write(right, Side, down, Broad, Controls.Words(words), size) + 8; }
-        if (!it.learnt) { Say("아직 모른다. " + it.hint + "."); return; }
-        if (it.gain != "") Say((it.most > 0 && !it.Finished ? "만들면: " : "") + it.gain + ".");
-        if (it.Finished) return;
-        down += 24;
-        foreach (var need in it.needs.GroupBy(f => f))
+        LastPage.Box(right, 330, 40, 374, 340).generateVisualContent += c => Sketch(c.painter2D, it.key, 374, 340, it.learnt ? 1 : 0.8f);
+        paper.Write(right, Side, 390, 640, it.name, 88);
+        Steps(right, 750, 440, it);
+        // As large as the paper allows: twice what it was, but for the few things that take four sorts.
+        var said = new List<string>();
+        void Say(string words) { if (words != "") said.Add(Controls.Words(words)); }
+        string does = null;
+        Tell();
+        int size = 84;
+        while (size > 52 && said.Sum(s => LastPage.Height(s, size, Broad) + 8) > (does != null ? 660 : 800)) size -= 4;
+        float down = 520;
+        foreach (var words in said) down += paper.Write(right, Side, down, Broad, words, size) + 8;
+        if (does != null) Keys(paper, right, Side, Mathf.Min(down + 20, 1230), $"E  {(it.can ? "지금 " : "")}{does}", 84);
+
+        void Tell()
         {
-            int own = Mathf.Min(have(need.Key), need.Count());
-            Say($"{Pouch.Name(need.Key)} {own}/{need.Count()}" + (own < need.Count() ? "   " + Lies(need.Key) : ""));
+            if (!it.learnt) { Say("아직 모른다. " + it.hint + "."); return; }
+            if (it.gain != "") Say((it.most > 0 && !it.Finished ? "만들면: " : "") + it.gain + ".");
+            if (it.Finished) return;
+            foreach (var need in it.needs.GroupBy(f => f))
+            {
+                int own = Mathf.Min(have(need.Key), need.Count());
+                Say($"{Pouch.Name(need.Key)} {own}/{need.Count()}" + (own < need.Count() ? "   " + Lies(need.Key) : ""));
+            }
+            if (it.way == Recipes.Way.Stuff && it.needs.Length == 0 && it.can) Say("모닥불 속의 식은 재에서 골라낸다.");
+            if (!it.can && it.hint != "" && it.lacks == null) Say(it.hint + ".");
+            does = Workbench.Does(it);
         }
-        if (it.way == Recipes.Way.Stuff && it.needs.Length == 0 && it.can) Say("모닥불 속의 식은 재에서 골라낸다.");
-        if (!it.can && it.hint != "" && it.lacks == null) Say(it.hint + ".");
-        if (Workbench.Does(it) is { } does) paper.Write(right, Side, Mathf.Min(down + 24, 1150), Broad, Controls.Words($"E  {(it.can ? "지금 " : "")}{does}"), 56);
     }
 
-    static string Lies(Food f) => f switch { Food.Scrap => "챙긴 물고기에서", Food.Feather => "물가에서", Food.Hair => "숲의 낮은 가지에서", >= Food.Cord => "여기서 만든다", _ => "숲 바닥에서" };
+    /// One line with the keys drawn as they are on the screen (Ink.Line): a letter in its cap, the mouse with its button dark.
+    static void Keys(LastPage paper, VisualElement on, float x, float y, string text, int size)
+    {
+        string signs = Controls.Signs(text);
+        VisualElement Framed(float wide, float high, float round)
+        {
+            var box = LastPage.Box(on, x, y + size * 0.6f - high / 2, wide, high);
+            (box.style.borderLeftWidth, box.style.borderRightWidth, box.style.borderTopWidth, box.style.borderBottomWidth) = (4, 4, 4, 4);
+            (box.style.borderLeftColor, box.style.borderRightColor, box.style.borderTopColor, box.style.borderBottomColor) = (Ink, Ink, Ink, Ink);
+            (box.style.borderTopLeftRadius, box.style.borderTopRightRadius, box.style.borderBottomLeftRadius, box.style.borderBottomRightRadius) = (round, round, round, round);
+            return box;
+        }
+        for (int i = 0; i < signs.Length;)
+        {
+            if (signs[i] == PadMap.Cap)
+            {
+                int end = signs.IndexOf(PadMap.Uncap, i);
+                string name = signs[(i + 1)..end];
+                float wide = Mathf.Max(size * 1.1f, LastPage.Long(name, size) + size * 0.5f);
+                Framed(wide, size * 1.15f, size * 0.22f);
+                paper.Write(on, x + (wide - LastPage.Long(name, size)) / 2, y, 600, name, size);
+                (x, i) = (x + wide + size * 0.12f, end + 1);
+            }
+            else if (signs[i] == PadMap.Mouse)
+            {
+                float wide = size * 0.8f, high = size * 1.15f;
+                var body = Framed(wide, high, wide * 0.45f);
+                char part = signs[i + 1];
+                void Dark(float at, float broad, float tall) => LastPage.Box(body, at, 4, broad, tall).style.backgroundColor = Ink;
+                if (part is 'L' or 'B') Dark(4, wide / 2 - 10, high * 0.38f);
+                if (part is 'R' or 'B') Dark(wide / 2 - 2, wide / 2 - 10, high * 0.38f);
+                if (part == 'W') Dark(wide / 2 - 9, 10, high * 0.32f);
+                (x, i) = (x + wide + size * 0.12f, i + 2);
+                // The picture says which button: its name after it would only make the line long.
+                int word = signs.IndexOf("  ", i);
+                if (word > 0) i = word;
+            }
+            else
+            {
+                int to = signs.IndexOfAny(new[] { PadMap.Cap, PadMap.Mouse }, i);
+                string piece = signs[i..(to < 0 ? signs.Length : to)], words = piece.Trim();
+                x += (piece.Length - piece.TrimStart().Length) * size * 0.16f;
+                if (words != "") { paper.Write(on, x, y, 900, words, size); x += LastPage.Long(words, size); }
+                x += (piece.Length - piece.TrimEnd().Length) * size * 0.16f;
+                i += piece.Length;
+            }
+        }
+    }
+
+    static string Lies(Food f) => f switch { Food.Scrap => "챙긴 물고기에서", Food.Feather => "물가에서", Food.Hair => "숲의 낮은 가지에서", >= Food.Cord => "작업대에서", _ => "숲 바닥에서" };
 
     static void Steps(VisualElement on, float x, float y, Recipes.Recipe r)
     {
@@ -89,6 +149,8 @@ public static class WorkbenchPage
         ["Seat"] = "o 50 44 32 10;s 20 40 26 26 50 30 74 25 80 40;l 18 46 18 86;l 82 46 82 86;s 18 86 34 96 66 96 82 86;h 7 26 54 74 54 24 86 76 86;s 34 34 40 30;s 56 33 62 29;s 46 37 50 33",
         ["Crook"] = "l 26 98 40 26;l 30 98 43 27;s 40 26 34 14 26 8;s 43 27 54 14 66 10;s 60 14 60 24 54 30;s 72 30 60 20 50 30;l 52 34 72 34 74 40 50 40 52 34;s 52 40 48 52 53 62;s 72 40 76 52 71 62;l 50 62 74 62 76 72 48 72 50 62;s 62 58 58 52 62 45 66 52 62 58;s 6 98 26 95 48 98",
         ["Trap"] = "s 88 34 66 24 38 28 16 44 8 50;s 88 76 66 84 38 78 16 58 8 50;s 88 34 80 44 80 66 88 76;s 88 34 97 44 97 66 88 76;s 90 40 74 48 62 53;s 90 70 74 60 62 57;s 86 45 60 38 34 42 10 50;s 82 55 58 52 34 51 10 51;s 86 66 60 68 34 62 10 52;s 70 26 63 40 63 66 70 82;s 50 26 43 40 43 64 50 81;s 32 32 27 44 27 60 32 74;s 18 43 15 50 18 58;s 8 50 4 60 8 74 2 90;s 18 92 34 88 50 93 68 88 84 92",
+        ["Resin"] = "s 60 6 56 30 62 50 54 74 58 96;s 92 6 90 34 94 60 88 96;h 5 64 18 72 82 74 20 80 84;s 58 34 46 38 42 48 50 54 60 50;s 48 54 44 62 46 72 40 76 38 70 42 62 46 54;s 40 80 34 88 38 94 44 90 40 80;s 52 40 50 46 53 49;s 66 28 72 34 68 40;l 14 66 30 60;l 14 66 12 72;s 6 92 20 88 34 98",
+        ["Leather"] = "s 12 40 22 20 46 14 70 22 84 40 72 60 46 68 22 60 12 40;s 84 40 96 22 94 42 97 60 84 40;s 22 24 30 40 22 57;h 6 34 26 74 30 34 52 74 50;h 6 34 38 72 40 40 60 70 58;l 40 14 40 4;l 62 18 62 7;l 40 68 40 80;l 62 63 62 76;l 6 6 96 4;l 6 80 96 76",
         ["Rack"] = "l 14 96 18 8;l 86 96 82 8;l 6 18 94 16;l 8 56 92 54;s 34 17 27 28 30 42 34 48 38 42 41 28 34 17;s 62 17 55 28 58 42 62 48 66 42 69 28 62 17;s 34 56 28 66 30 78 34 84 38 78 40 66 34 56;s 62 55 56 65 58 77 62 83 66 77 68 65 62 55;l 30 52 34 47 38 52;l 58 52 62 47 66 52",
         ["Oar"] = "l 6 10 60 62;l 10 6 64 58;s 60 62 66 78 86 94 94 94 94 84 78 66 64 58;l 64 62 90 90;h 7 10 14 28 32 14 10 32 28;s 4 88 14 85 24 88 34 85;s 14 96 24 93 34 96 44 93",
         ["Hull"] = "s 4 44 24 60 50 65 76 60 96 40;s 4 44 14 72 34 84 62 84 84 70 96 40;s 9 58 30 72 60 74 90 56;s 4 44 26 38 52 38 76 36 96 40;l 30 41 32 61;l 60 40 62 64;l 66 96 78 76;l 71 98 83 78;l 60 92 76 100;s 26 12 34 20 32 28 24 30 18 24 20 16 26 12;s 24 30 24 36 27 40",

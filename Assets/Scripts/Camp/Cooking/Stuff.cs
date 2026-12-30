@@ -12,6 +12,7 @@ public static class Stuff
     static void Forget() => box = new();
 
     public static bool Is(Food food) => food >= Food.Cord;
+    public static string Name(Food food) => food switch { Food.Cord => "노끈", Food.Oil => "생선 기름", Food.Coal => "숯", Food.Resin => "송진", Food.Leather => "생선 가죽", _ => null };
     static int At(List<int> of, Food food) => (int)(food - Food.Cord) is var i && i < of.Count ? of[i] : 0;
     static void Add(List<int> of, Food food, int many) { int i = food - Food.Cord; while (of.Count <= i) of.Add(0); of[i] += many; }
 

@@ -57,7 +57,7 @@ public class Pouch : Chore
     public int Free => Gear.Room - things.Count;
     public bool Has(Food food) => Count(food) > 0;
     public int Count(Food food) => Stuff.Is(food) ? Stuff.Have(food) : things.FindAll(f => f == food).Count;
-    public static string Name(Food food) => food switch { Food.Cord => "노끈", Food.Oil => "생선 기름", Food.Coal => "숯", _ => Names[(int)food] };
+    public static string Name(Food food) => Stuff.Name(food) ?? Names[(int)food];
 
     public override void Begin(Camper owner)
     {

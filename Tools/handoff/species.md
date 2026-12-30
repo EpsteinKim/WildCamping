@@ -414,3 +414,14 @@ To know:
 - Carp's barbels were there, thin, skin coloured and flat on the cheek: now longer, thicker, orange, without silver. Belly, hind and lower tail fin towards orange.
 - Mandarin: the cover parts from the body no higher than `TOP` (make_gills.py) and flares 1.2 instead of 1.7 (Fish.cs); up on the shoulder the gap was a black cut. `FLAP` moved to fish_slits.py.
 - White sheets in the shore tree come back whenever Assets/World is restored to what git holds: build the world after a restore.
+
+## 12-30: eyes, the cherry salmon, pools of gloss (against new photographs, all twelve kinds in the hand by day)
+- The oddest thing of each before: carp its barbels, crucian, mandarin, trout, lenok, char and smelt the eye (pale even iris, small pupil, painted light point, thick black fold), masu no gill cover, clouds for parr marks and an eye a third too large, taimen grit on the back, catfish too green, minnow a white crescent under the eye and blotches on the head, eel dry.
+- `IRIS`: pupil .50 to .62, iris dusky, bright ring thin; the painted light point is gone (the sun makes its own); the fold round the ball is half as wide. The masu's eye .0220 to .0168.
+- `parr`: nine upright ovals and small round marks for the masu, its tail olive grey instead of dark red; `covered` gives it a head with plates.
+- Hem of the gill cover: no metal there (it mirrored the sky as a pale green thread), pale rim .16 instead of .26. On the carp a short pale piece is left at the very bottom.
+- Gloss: `_Waves` .4 and `_WaveSize` 1.6 for small scales (pools), .3 and .5 for carp and crucian; finer and higher it was grit. Chosen from four values side by side, at clear noon only.
+- A new bake may only put the points in another order: for the masu places and picture places were the same to 1e-4. Then new pictures fit the old fbx; _still and _bones belong to the fbx they were made from.
+- LandingCheck.Gloss writes _still and _bones too: no roast run after a bake.
+- The masu's tail root was mended once more after the last Unity run: seen in Blender only.
+- Oddest now: catfish too green and even; minnow's and masu's eye in a flat pale disc; back fins of lenok and masu like fur, dark red.

@@ -427,3 +427,8 @@ Why: of the three methods, the lure had the one choice without a consequence: th
 - Float wound home with nothing on: 3.0 / 6.2 / 9.5 s from 5 / 15 / 25 m (RodRound).
 - Probes: RodEyeBends, RodPoseAB (PoseB: the film's low pose, read worse), RodRound, RodLines, RodSideCount, RodLiftTip, RodPumpCount/Strip.
 - Open: the rod stands high and its tip turns over like a question mark (the film holds it out at 45 degrees; kept as decided); at 640 px strips line and fly line still break into dots (not at full size).
+
+## The leader turns over (2026-12-30)
+- FlyLine.LeaderPieces 9 to 11 (2.75 m). Air held the leader's pieces 1.25 to 2.75 times as hard as the line for their weight; by breadth over weight (nylon 0.5 to 0.15 of the line's breadth, 0.8 to 0.12 of its weight) it is held no more than the line. AnglerTackle.LineAt counts the leader by LeaderPieces, not 9.
+- Outside Unity (a copy of TackleTests' tip, 27 casts released 0 to 0.4 s after the tug, 27 released 0.3 to 0.86 s into the back stroke): past the line's end at touchdown 1.75 of 2.25 m (78 %) before, 2.35 of 2.75 m (86 %) after; hurried 68 % and 72 %. One stroke, fair: 75 to 90 % before, 93 to 97 % after; hurried one stroke 27 to 85 %.
+- In Unity (TackleCheck.RodFlyTurn, Logs/tackle-edit/01-rods-flyturn): first cast down 2.23 s after the release, 9.4 m from the feet, line 8.7 m, leader past the line's end 1.96 m as the fly touches and 2.69 m 1.4 s later.

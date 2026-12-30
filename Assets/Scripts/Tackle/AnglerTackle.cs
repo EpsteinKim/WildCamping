@@ -790,7 +790,7 @@ public partial class Angler
     /// How fast the fly is pulled across the water by its line, m/s.
     public float Dragging => drag;
     /// The fly line where it lies on the water, without the leader, which is too fine to frighten; false for a piece in the air.
-    public bool LineAt(int i, out Vector3 at) { at = default; int k = i + 9; if (Way != Tackle.Fly || !lies || k >= cast.Count) return false; at = cast.Points[k]; return at.y < cast.Water[k] + 0.05f; }
+    public bool LineAt(int i, out Vector3 at) { at = default; int k = i + FlyLine.LeaderPieces; if (Way != Tackle.Fly || !lies || k >= cast.Count) return false; at = cast.Points[k]; return at.y < cast.Water[k] + 0.05f; }
     public Chase Pursuit => chase;
     /// For the guide: the fly line with the fly rod in the hand; the float or the lure has come down on water; a line of any rod is out.
     public FlyLine Loop => Way == Tackle.Fly ? cast : null;

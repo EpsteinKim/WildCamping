@@ -7,7 +7,8 @@ public class FlyLine
 {
     public const float Piece = 0.25f, Least = 3.2f, Most = 15.5f, Furthest = 13; // metres: pieces, the shortest line, the longest, and the longest that is thrown
     const float Step = 1 / 240f, Gravity = 9.81f, Aloft = 0.75f, TopSpeed = 45;
-    public const int LeaderPieces = 9;
+    // A trout leader is 9 ft (2.74 m) as bought, the one most used; 9 pieces were 2.25 m.
+    public const int LeaderPieces = 11;
     public const int Room = 72;
     const float LineMass = 0.0011f * Piece, FlyMass = 0.00012f, Rub = 0.02f, Ready = 0.003f;
 
@@ -301,7 +302,10 @@ public class FlyLine
             float wet = float.IsNaN(surface) ? 0 : Mathf.Clamp01((surface - at[i].y) / 0.02f + 0.5f);
             v.y -= Gravity * (Aloft * (1 - wet) - 0.9f * wet) * h; // a little lighter in the air than it is, which forgives a late stroke
             // Air holds a line across its length far more than along it; that keeps the loop up while it unrolls.
-            float s = Vector3.Dot(v, along), thick = i < LeaderPieces ? Mathf.Lerp(2.2f, 1, i / (float)LeaderPieces) : 0.8f;
+            // Air slows a piece by its breadth over its weight. The leader's nylon runs from half the line's breadth at the butt to 0.15 of it at the tippet,
+            // and weighs (light) 0.8 to 0.12 of it: per weight it is held no more than the line. Held 1.25 to 2.75 times as hard, it lost the loop and
+            // came down 1.75 m of 2.25 out past the line's end in a cast laid at the tug, and the line beside the fish (notebook, walk/495).
+            float u = i / (float)LeaderPieces, s = Vector3.Dot(v, along), thick = 0.8f * (i < LeaderPieces ? Mathf.Lerp(0.15f, 0.5f, u) / Mathf.Lerp(0.12f, 0.8f, u) : 1);
             var across = v - along * s;
             if (i == 0) v /= 1 + 0.5f * v.magnitude * h;
             else v = along * (s / (1 + 0.012f * Mathf.Abs(s) * h)) + across / (1 + thick * across.magnitude * h);

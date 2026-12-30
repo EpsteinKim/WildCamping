@@ -407,7 +407,7 @@ public partial class Angler : MonoBehaviour
                 break;
             case FishingEvent.Hooked:
                 if (Way == Tackle.Float && Lamplight.Edge(Sim.FloatPosition) > 0.5f) Hint.Once("lie-Lamp", "등불 빛의 가장자리에서 물었다. 빛에 모인 작은 것을 큰 물고기가 노립니다");
-                (taken, takenAt, hookedAt) = (Where(), Reach(), Sim.FishPosition); Hint.Over(); Teach(Hint.Told("hooked") ? "hooked 2" : "hooked", "물고기가 걸렸다! 오른쪽 버튼을 누르고 감으세요. 달아나 줄이 풀려 나가면 손을 떼세요", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "물고기가 걸렸다!"); break;
+                (taken, takenAt, hookedAt) = (Where(), Reach(), Sim.FishPosition); Hint.Past(); /* the bell's "strike now" as well: it stood on under the fight */ Teach(Hint.Told("hooked") ? "hooked 2" : "hooked", "물고기가 걸렸다! 오른쪽 버튼을 누르고 감으세요. 달아나 줄이 풀려 나가면 손을 떼세요", Who.nature.hugs ? "묵직하다. 바닥으로 파고든다" : "물고기가 걸렸다!"); break;
             case FishingEvent.Landed:
                 Brought();
                 CaughtKg = kg;
@@ -1559,6 +1559,14 @@ public partial class Angler : MonoBehaviour
         {
             var p = Sim.Line[i];
             p += toMouth * Mathf.Clamp01(1 - Vector3.Distance(p, from) / 1.5f);
+            // Laid in its rest the line is wound tight, the tip bowed a little: one shallow curve from the tip to the float, not the sim's slack
+            // chain with corners (walk/484 h8-laid). Only how it is drawn; the bites and their signs are the sim's.
+            if (layBlend > 0 && Sim.Fish is FishState.None or FishState.Approaching or FishState.Nibbling && n > 1)
+            {
+                float u = i / (float)(n - 1), span = Vector3.Distance(Sim.Line[0], Sim.Line[n - 1]);
+                var taut = Vector3.Lerp(Sim.Line[0], Sim.Line[n - 1], u) + Vector3.down * (0.015f * span * 4 * u * (1 - u));
+                p = Vector3.Lerp(p, taut, Mathf.SmoothStep(0, 1, layBlend));
+            }
             // Swung in on it, the line holds the fish's weight and runs straight from the tip to the mouth: the sim's, to where the fish was in
             // the water, hung in a slack curl beside a tip bent hard (lifttip-eye from 0.6 s).
             if (hanging > 0 && Sim.Fish == FishState.Landed && n > 0) p = Vector3.Lerp(p, Vector3.Lerp(Sim.Line[0], lipAt, i / (float)n), Mathf.SmoothStep(0, 1, hanging) * Mathf.Clamp01(landedPull / 2));
@@ -2119,7 +2127,9 @@ public partial class Angler : MonoBehaviour
         {
             var (a, b) = (threadPath[s], threadPath[s + 1]);
             // From ring to ring only, and not the fly line: drawn sagging, it hung beside the blank in a zigzag (Logs/tackle-edit/03-rods-brookfly).
-            float sag = s >= 2 && !fly ? slack * Mathf.Min(0.015f, 0.03f * Vector3.Distance(a, b)) : 0;
+            // Not on the rod laid in its rest, wound tight: there the sag went down into the blank, which lay over the rings, and the line came out
+            // of it between them as a dashed white line (walk/484 h8-laid).
+            float sag = s >= 2 && !fly ? slack * (1 - Mathf.SmoothStep(0, 1, layBlend)) * Mathf.Min(0.015f, 0.03f * Vector3.Distance(a, b)) : 0;
             for (int j = 0; j < Between; j++) { float t = j / (float)Between; ringPath[n++] = Vector3.Lerp(a, b, t) + Vector3.down * (sag * 4 * t * (1 - t)); }
         }
         ringPath[n++] = threadPath[rings - 1];

@@ -345,6 +345,60 @@ public static partial class WalkCheck
         Gear.Restore(null); Stuff.Restore(null); FishPrint.Read(null); Angler.Catches.Clear(); Close();
     }
 
+    /// Going down to a print and getting up from it, and up from the cup: whether a sleeve's end is ever in view, and how far a hand is off what it holds. Tools/unity.sh WalkCheck.Sleeves "WALKED"
+    public static void Sleeves()
+    {
+        Ready(12, 0);
+        (W, H) = (1280, 720);
+        var (pouch, _, _) = Workbench();
+        Ink.Paint = Shader.Find("Hidden/WildCamping/Ink") ?? Ink.Paint;
+        Gear.Restore(null); Stuff.Restore(null); FishPrint.Read(null); Angler.Catches.Clear();
+        if (!player.GetComponent<PrintLine>()) player.AddComponent<PrintLine>(); Call(player.GetComponent<PrintLine>(), "Start");
+        var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var fire = camper.fire.transform.position;
+        Kindle();
+        var arms = (Arm[])Of(hands, "arms"); var wanted = new HandPose();
+        void Watch(string name, float[] going, float[] leaving)
+        {
+            int n = 0, m = 0, seen = 0; float t = 0, up = 0, worst = 0, begun = -1; string where = "", when = "";
+            while (t < 20 && ((bool)making.Busy || walker.Seated))
+            {
+                Play(Dt * 0.5f); t += Dt;
+                var work = Of(making, "work"); if (work == null) break; // its things are gone
+                bool busy = making.Busy;
+                if (begun < 0 && (work is not Printing || (bool)Of(work, "found"))) begun = t;
+                if (!busy) up += Dt;
+                string at = busy ? $"{(begun < 0 ? 0 : t - begun):0.00}" : $"up {up:0.00}";
+                for (int h = 0; h < 2; h++)
+                {
+                    if (!arms[h].gameObject.activeInHierarchy) continue;
+                    var ball = ((Transform)Of(arms[h], "ball")).position; var v = cam.WorldToViewportPoint(ball); float r = 0.059f / Mathf.Max(0.05f, v.z) / (2 * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2));
+                    if (v.z > 0 && v.y > -r && v.y < 1 + r && v.x > -r * H / W && v.x < 1 + r * H / W) { seen++; if (when.Length < 200) when += $" {(h == 0 ? "left" : "right")} {at}"; }
+                    if (busy && camper.Held[h] is { Closed: >= 1 } hold && ((float[])Of(hands, "passing"))[h] <= Dt)
+                    {
+                        hold.Place(h * 2 - 1, wanted);
+                        float gap = Vector3.Distance(wanted.Wrist, ((Transform)Of(arms[h], "hand")).position);
+                        if (gap > worst) (worst, where) = (gap, $"{(h == 0 ? "left" : "right")} at {at}");
+                    }
+                }
+                if (busy && begun >= 0 && n < going.Length && t - begun >= going[n]) Shot($"{name}-{n++}-{at}");
+                if (!busy && m < leaving.Length && up >= leaving[m]) Shot($"{name}-up{m++}-{up:0.00}");
+            }
+            Debug.Log($"WALK sleeve {name}: took {t:0.0} s, a sleeve's end in view in {seen} frames:{when}; a hand at most {worst * 100:0.0} cm off, {where}");
+        }
+        var fish = new Catch { kind = "무지개송어", kg = 2.5f, hours = 30 };
+        camper.GiveFish(fish.kg, fish.kind); Angler.Catches.Add(fish); Stuff.Put(Food.Coal);
+        Stand(fire + new Vector3(2.4f, 0, 0.6f), fire); Play(0.5f);
+        pouch.Craft(new Recipes.Recipe { way = Recipes.Way.Print, needs = new[] { Food.Coal } });
+        Watch("print", new[] { 0.15f, 0.3f, 0.45f, 0.6f }, new[] { 0.15f, 0.35f });
+        Play(1);
+        Stand(fire + new Vector3(1.6f, 0, 0.6f), fire); Play(0.5f);
+        making.Begin(Gear.Stuffs.First(g => g.gives == Food.Oil));
+        Watch("oil", new float[0], new[] { 0.1f, 0.3f });
+        Gear.Restore(null); Stuff.Restore(null); FishPrint.Read(null); Angler.Catches.Clear(); Close();
+    }
+
     /// Why the cloth of a print was black in places while it moved: dark points on it at five heights, lying still and moving as fast as in the game, as it is or with a plain white picture (motion, shadows, depth test, normals and light through it made no difference: run 513); and what every step of the preparation costs. Tools/unity.sh WalkCheck.Cloth "WALKED"
     public static void Cloth()
     {

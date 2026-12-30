@@ -122,17 +122,17 @@ public class Hands : MonoBehaviour
                 }
                 else if (since[i] < 1)
                 {
-                    // Let go, a hand goes limp (one that lay palm up under something slips out to the side, and the forearm turns it thumb up on the way): the wrist sinks, the fingers fall one after the other, and the left is a little behind the right.
+                    // Let go, a hand goes limp (one that lay palm up under something slips out to the side and down, and the forearm turns it thumb up on the way): the wrist sinks, the fingers fall one after the other, and the left is a little behind the right.
                     since[i] = Mathf.Min(1, since[i] + dt / (side < 0 ? 0.46f : 0.38f));
-                    float away = Mathf.SmoothStep(0, 1, since[i]);
+                    float palmUp = Mathf.Clamp01(-(freed[i].Rotation * Vector3.up).y), away = Mathf.Lerp(Mathf.SmoothStep(0, 1, since[i]), 1 - (1 - since[i]) * (1 - since[i]), palmUp); // from under a thing at once, before it comes down on the fingers
                     holding.Set(freed[i]);
-                    float palmUp = Mathf.Clamp01(-(freed[i].Rotation * Vector3.up).y), turns = Mathf.Min(1, since[i] * 2), slips = palmUp * Mathf.Sin(Mathf.PI * away);
+                    float turns = Mathf.Min(1, since[i] * 2), slips = palmUp * Mathf.Sin(Mathf.PI * away);
                     holding.Thumb = Vector3.Slerp(freed[i].Thumb, idleThumb, turns);
                     var rolled = freed[i].Rotation * Quaternion.Euler(0, 0, side * (Mathf.Asin(palmUp) * Mathf.Rad2Deg * (1 - (1 - turns) * (1 - turns)) - 10 * away * (1 - palmUp)));
-                    (holding.Wrist, holding.Rotation) = (eye.position + ahead * (Vector3.Lerp(freed[i].Wrist, hip, away) + new Vector3(side * 0.05f, 0, 0) * slips), ahead * rolled * Quaternion.Euler((side < 0 ? 26 : 18) * away * (rolled * Vector3.up).y, 0, 0)); // down, whichever way the palm looks
+                    (holding.Wrist, holding.Rotation) = (eye.position + ahead * (Vector3.Lerp(freed[i].Wrist, hip, away) + new Vector3(side * 0.05f, -0.05f, 0) * slips), ahead * rolled * Quaternion.Euler((side < 0 ? 26 : 18) * away * (rolled * Vector3.up).y, 0, 0)); // down, whichever way the palm looks
                     if (camper.ground) holding.Wrist.y = Mathf.Max(holding.Wrist.y, Mathf.Min(eye.position.y + freed[i].Wrist.y, camper.ground.SampleHeight(holding.Wrist) + camper.ground.transform.position.y + 0.08f)); // the bank rises towards the hip
                     for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) holding.Bend[f, j] = Mathf.Lerp(freed[i].Bend[f, j], HandShape.Loose(f, j, side < 0 ? 0.15f : 0.35f) + 5 * Mathf.Sin(f * 2.3f + i), since[i] * 3.5f - 0.12f * (side < 0 ? f : 4 - f));
-                    Reach(holding, side, tucked: last[i] is { Tucked: true });
+                    Reach(holding, side, rising: false, tucked: last[i] is { Tucked: true }); // from where it was: risen from below like a hand that comes, it leapt down 45 cm in the frame it let go
                 }
                 else continue;
                 arms[i].Pose(holding);

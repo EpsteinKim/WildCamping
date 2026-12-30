@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -470,6 +471,50 @@ public class Drying : Chore
 
     // --- the smoker
 
+    /// Where the smoker may stand round the drying pole, the best first: where nothing stands; not in the way from the fire to the tent, the bench or the block;
+    /// 4 m and more from the tent, 1.5 m and more from the bench, the block and the pole; then as far from the tent as can be, and some 4 m from the fire.
+    /// (At the pole's end it stood against the tent in the camp of 2026-12-30; the first bed found was the boat's, 400 m off.)
+    public static IEnumerable<Vector3> Places(Camper camper, Transform poleRack)
+    {
+        var fire = camper.fire.transform.position;
+        var spots = Array.FindAll(FindObjectsByType<CampSpot>(FindObjectsSortMode.None), c => (c.transform.position - fire).sqrMagnitude < 15 * 15);
+        var beds = Array.FindAll(spots, c => c.kind == CampSpot.Kind.Bed);
+        var things = Array.FindAll(spots, c => c.kind is CampSpot.Kind.Bench or CampSpot.Kind.Block);
+        var ways = Array.FindAll(spots, c => c.kind is CampSpot.Kind.Bed or CampSpot.Kind.Bench or CampSpot.Kind.Block);
+        Vector3 On(Vector3 p) { p.y = camper.ground.SampleHeight(p) + camper.ground.transform.position.y; return p; }
+        static float Flat(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
+        bool InTheWay(Vector3 p) => Array.Exists(ways, w =>
+        {
+            Vector2 a = new(fire.x, fire.z), b = new(w.transform.position.x, w.transform.position.z), q = new(p.x, p.z);
+            float t = Mathf.Clamp01(Vector2.Dot(q - a, b - a) / Mathf.Max(1e-4f, (b - a).sqrMagnitude));
+            return (a + (b - a) * t - q).sqrMagnitude < 1.3f * 1.3f;
+        });
+        float FromPole(Vector3 p) { var d = poleRack.InverseTransformPoint(p); d.x = Mathf.Max(0, Mathf.Abs(d.x) - 0.87f); d.y = 0; return d.magnitude; } // to the pole itself, 1.74 m long
+        var found = new List<(float score, Vector3 at)>();
+        foreach (float r in new[] { 2.2f, 2.8f, 3.4f })
+            for (int k = 0; k < 16; k++)
+            {
+                var p = On(poleRack.position + Quaternion.Euler(0, k * 22.5f, 0) * poleRack.right * r);
+                if (Physics.CheckBox(p + Vector3.up * 0.9f, new Vector3(0.65f, 0.6f, 0.65f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore) || InTheWay(p) || FromPole(p) < 1.5f) continue;
+                float tent = float.MaxValue; foreach (var b in beds) tent = Mathf.Min(tent, Flat(p, b.transform.position));
+                if (tent < 4 || Array.Exists(things, t => Flat(p, t.transform.position) < 1.5f)) continue;
+                found.Add(((beds.Length > 0 ? Mathf.Min(tent, 9) : 0) - 0.5f * Mathf.Abs(Flat(p, fire) - 4), p));
+            }
+        found.Sort((a, b) => b.score.CompareTo(a.score));
+        foreach (var f in found) yield return f.at;
+    }
+
+    /// Stands the smoker there with its opening to the fire.
+    public static void Face(Transform root, Vector3 at, Vector3 fire)
+    {
+        root.position = at;
+        Transform front = null; foreach (var c in root.GetComponentsInChildren<Transform>(true)) if (c.name == "front") front = c;
+        if (!front) return;
+        var was = Vector3.ProjectOnPlane(front.position - root.position, Vector3.up);
+        var want = Vector3.ProjectOnPlane(fire - at, Vector3.up);
+        if (was.sqrMagnitude > 1e-4f && want.sqrMagnitude > 1e-4f) root.rotation = Quaternion.FromToRotation(was.normalized, want.normalized) * root.rotation;
+    }
+
     /// Sets up the smoker beside the drying pole, its flap to the fire, as a second Drying in smoke mode: the same tying, saving and shapes. Null in a world without the pole or the model.
     public static Drying Smoker(Camper camper)
     {
@@ -480,38 +525,9 @@ public class Drying : Chore
         var root = Instantiate(shape).transform;
         root.name = "Smoker";
         Transform Mark(string n) { foreach (var c in root.GetComponentsInChildren<Transform>(true)) if (c.name == n) return c; return null; }
-        // Beside the drying pole, where nothing stands, as far from the tent as that allows, so that nobody takes it for a second tent; the opening to the fire.
-        // (Placed at the pole's end it stood against the tent in the camp of 2026-12-30.)
         var fire = camper.fire.transform.position;
-        var spots = Array.FindAll(FindObjectsByType<CampSpot>(FindObjectsSortMode.None), c => (c.transform.position - fire).sqrMagnitude < 15 * 15); // the camp's own: the boat has a bed too, 400 m off
-        var beds = Array.FindAll(spots, c => c.kind == CampSpot.Kind.Bed); // the bag and the tarp over it
-        // Nor in the way from the fire to the tent, the bench or the block.
-        var ways = Array.FindAll(spots, c => c.kind is CampSpot.Kind.Bed or CampSpot.Kind.Bench or CampSpot.Kind.Block);
-        bool InTheWay(Vector3 p) => Array.Exists(ways, w =>
-        {
-            Vector2 a = new(fire.x, fire.z), b = new(w.transform.position.x, w.transform.position.z), q = new(p.x, p.z);
-            float t = Mathf.Clamp01(Vector2.Dot(q - a, b - a) / Mathf.Max(1e-4f, (b - a).sqrMagnitude));
-            return (a + (b - a) * t - q).sqrMagnitude < 1.3f * 1.3f;
-        });
-        Vector3 On(Vector3 p) { p.y = camper.ground.SampleHeight(p) + camper.ground.transform.position.y; return p; }
-        var at = On(pole.rack.position + pole.rack.right * 2.1f);
-        float best = float.MinValue;
-        foreach (var (side, ahead) in new[] { (2.1f, 0f), (-2.1f, 0f), (1.6f, -1.4f), (-1.6f, -1.4f), (0f, -1.8f), (2.4f, 1.2f), (-2.4f, 1.2f) })
-        {
-            var p = On(pole.rack.position + pole.rack.right * side + pole.rack.forward * ahead);
-            if (Physics.CheckBox(p + Vector3.up * 0.9f, new Vector3(0.65f, 0.6f, 0.65f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore)) continue; // the tent, the woodpile, the block
-            if (InTheWay(p)) continue;
-            float near = float.MaxValue; foreach (var t in beds) near = Mathf.Min(near, Vector3.Distance(p, t.transform.position));
-            float score = (beds.Length > 0 ? near : 0) - 0.5f * Mathf.Abs(Vector3.Distance(p, fire) - 4);
-            if (score > best) (best, at) = (score, p);
-        }
-        root.position = at;
-        if (Mark("front") is { } front)
-        {
-            var was = Vector3.ProjectOnPlane(front.position - root.position, Vector3.up);
-            var want = Vector3.ProjectOnPlane(fire - at, Vector3.up);
-            if (was.sqrMagnitude > 1e-4f && want.sqrMagnitude > 1e-4f) root.rotation = Quaternion.FromToRotation(was.normalized, want.normalized) * root.rotation;
-        }
+        var at = Places(camper, pole.rack).DefaultIfEmpty(pole.rack.position + pole.rack.right * 2.1f).First();
+        Face(root, at, fire);
         // The camp's own materials, by the names the model gives its slots (Tools/make_smoker.py): one instance of each in the whole camp.
         var own = new Dictionary<string, Material> { ["pole"] = pole.rack.GetComponentInChildren<MeshRenderer>().sharedMaterial, ["cord"] = pole.cord };
         foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
@@ -579,7 +595,7 @@ public class Drying : Chore
             steady.SetFloat("_Steady", 1);
             (look.sharedMaterial, look.shadowCastingMode, look.receiveShadows) = (steady, ShadowCastingMode.Off, false);
             var main = fume.main;
-            (main.maxParticles, main.startSize, main.startLifetime, main.startColor) = (28, new ParticleSystem.MinMaxCurve(1.1f, 1.6f), new ParticleSystem.MinMaxCurve(5, 7), new ParticleSystem.MinMaxGradient(new Color(0.6f, 0.64f, 0.7f, 0.8f))); // blue-grey; red under 0.7 so the shader does not take it for steam
+            (main.maxParticles, main.startSize, main.startLifetime, main.startColor) = (28, new ParticleSystem.MinMaxCurve(2.75f, 4f), new ParticleSystem.MinMaxCurve(5, 7), new ParticleSystem.MinMaxGradient(new Color(0.6f, 0.64f, 0.7f, 1))); // the strongest of the three tried (SmokerCheck 04), the two thinner were not seen at all; blue-grey; red under 0.7 so the shader does not take it for steam
             var rate = fume.emission;
             (rate.rateOverTime, rate.enabled) = (4.5f, false);
             var mouth = fume.shape;

@@ -1918,8 +1918,8 @@ public static class StreamBuilder
             // Kind, right of the fall, out from the wall, the middle's height over the pool, width, how much taller than its scan, turn.
             foreach (var (kind, right, out_, up, wide, tall, turned) in new[]
             {
-                (3, -26.2f, 15.9f, 2.1f, 7.2f, 1.2f, new Vector3(6, 75, -4)), (12, -25.5f, 14.6f, 5.4f, 5.8f, 1.5f, new Vector3(-12, 115, 10)), (3, -23.7f, 13, 9.2f, 6.4f, 1.35f, new Vector3(8, 200, -12)),
-                (12, -22.9f, 10.8f, 12.4f, 5.4f, 1.4f, new Vector3(14, 70, -14)), (7, -21.8f, 8.4f, 15.2f, 5.6f, 1.3f, new Vector3(-8, 60, 16)), (10, -21.4f, 5.2f, 16.6f, 5, 0.9f, new Vector3(0, 30, 10)),
+                (3, -26.2f, 15.9f, 2.1f, 7.2f, 1.2f, new Vector3(6, 75, -4)), (12, -25.5f, 14.6f, 5.4f, 5.8f, 1.5f, new Vector3(-12, 115, 10)), (3, -22.9f, 12.4f, 8.4f, 6.8f, 1.2f, new Vector3(8, 200, -32)),
+                (12, -24.1f, 11.4f, 11.4f, 6.4f, 1.3f, new Vector3(8, 85, -6)), (7, -21.8f, 8.4f, 15.2f, 5.6f, 1.3f, new Vector3(-8, 60, 16)), (10, -21.4f, 5.2f, 16.6f, 5, 0.9f, new Vector3(0, 30, 10)),
             })
             {
                 var (mesh, laid) = shapes[kind][1];
@@ -2016,6 +2016,8 @@ public static class StreamBuilder
                         bool shelf = shelves.Contains(spot);
                         if (shelf) (tone, ashore) = (tone * 0.6f, 0);
                         if (foot.Contains(spot)) (tone, ashore) = (tone * 0.75f, 0);
+                        bool wall = buttress.Contains(spot);
+                        if (wall) tone = 0.3f; // as dark as the scanned wall beside it: like the brook's stones it was the brightest thing at the bend
                         for (int v = 0; v < points.Length; v++)
                         {
                             var p = m.MultiplyPoint3x4(points[v]);
@@ -2025,6 +2027,7 @@ public static class StreamBuilder
                             // Spray and the last high water wet it to an uneven edge, half of `soaked` up; out on the bank it is dry, below the height of the water too: there one had a brown film and no rain wet it. The water looks white only against stones that are nearly black there.
                             float above = p.y < water && FromWater(new Vector2(p.x, p.z)) > 0.15f ? 0.4f : p.y - water, edge = (Noise((p.x + p.y) / 0.45f + 11, (p.z - p.y) / 0.45f) - 0.5f) * 0.3f;
                             float wet = Damp(above > 0 ? Mathf.Min(0, edge * Ease(0, 0.1f, above) - above) : -above, soaked * Mathf.Lerp(1, 0.15f, ashore));
+                            if (wall) wet = Mathf.Max(wet, 0.2f * Ease(0.5f, 0.68f, Noise((p.x - p.z) / 0.9f, p.y / 7))); // dark streaks from above
                             s.colours.Add(new Color(tone, shelf ? 0.02f : 0, wet, above > 0 ? Ease(0.5f, 0.2f, wet) * Mathf.Clamp01(normal.y * (shelf ? 2 : 1) + (shelf ? 0.6f : 0.35f)) : 0));
                         }
                         s.uvs.AddRange(mesh.uv);

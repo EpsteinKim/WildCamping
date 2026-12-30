@@ -152,4 +152,5 @@ StreamWater.hlsl multiplied the metres from the spring (up to 467) by a share th
 - The saw and the scrap: the wall's top came up through the grass at a flat slant. In Wall() what stands less than 0.6 m over the ground there, left of 16 m, goes 0.5 m under it.
 - Placing them: Logs/fall/lay.py draws the stones over a picture of the game from its own camera (field of view 65); it agreed with the game each time and saved runs.
 - WadeCheck, brook laid anew: only `high` at 40.5 and 41.0 m (-4) differ, the two lines that came and went before (sections 20, 21).
-- Still odd: a dark hole of a hand's breadth between the two upper stones, stone 12 smooth for its size, the stones paler than the scanned wall at noon.
+- Second look (run n158): tone 0.3 instead of 0.42 to 0.64, so that it is no longer paler than the scanned wall by far, and dark streaks (blue up to 0.2: `stain` in Boulder.hlsl), hardly seen from the bend. The third stone leans in and lies lower, the fourth stands further out over it: from the side of the fall the outline comes down from the wall in steps, no menhir, and the dark hole is shut.
+- Still odd: the lowest stone is still the palest at noon, the stones are smoother than the scanned wall, from the side one sees that they are laid one on another.

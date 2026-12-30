@@ -82,7 +82,7 @@ public class Rower : Chore
     /// How far the body leans after the hand that has the anchor, in the boat's space.
     [System.NonSerialized] public Vector3 Leaning;
 
-    void TakeOars() { oarsIn = rowed = false; resting = let = 0; Go(Act.Row); Hint.Once("row", "W  앞으로   A D  돌기   S  멈추기, 뒤로"); }
+    void TakeOars() { oarsIn = rowed = false; resting = let = 0; Go(Act.Row); Hint.Once("row", "W  앞으로   Shift  힘껏   A D  돌기   S  멈추기, 뒤로"); }
 
     void Go(Act next) => (act, t) = (next, 0);
 
@@ -221,6 +221,7 @@ public class Rower : Chore
         if (drive > 0) Gear.Used(Gear.Thing.Oar);
         if (drive == 0) boat.Sim.Row(0.8f * turn, -0.8f * turn);
         else boat.Sim.Row(Mathf.Clamp(drive + turn, -1, 1), Mathf.Clamp(drive - turn, -1, 1));
+        boat.Sim.Pace(drive, turn, Controls.Running, dt);
         rowed |= drive != 0;
         let = drive == 0 && turn == 0 ? let + dt : 0;
         resting = drive == 0 && turn == 0 && Mathf.Abs(boat.Sim.Speed) < 0.6f ? resting + dt : 0;
@@ -255,13 +256,13 @@ public class Rower : Chore
         sim.Lean = aside * 1.1f + gust * Mathf.Min(2.4f, 0.35f * Wind.Force);
         if (angler && angler.Kneeling) return; // leans over the side by itself
 
-        // The back goes with the oars.
+        // The back goes with the oars, no faster for the quicker stroke: it is the head that would feel it.
         float reach = (sim.Oars[0].Sweep * Mathf.Sign(sim.Oars[0].Command) + sim.Oars[1].Sweep * Mathf.Sign(sim.Oars[1].Command)) * 0.5f * (1 - boat.Stowed);
         float back = -reach * Mathf.Sign(sim.Oars[0].Command + sim.Oars[1].Command);
-        var seat = Seat + new Vector3(0, -0.02f * Mathf.Abs(back), 0.15f * back) * Settings.HeadMovement + Leaning;
+        var seat = Seat + new Vector3(0, -0.015f * Mathf.Abs(back), 0.11f * back) * Settings.HeadMovement + Leaning;
         Put(boat.transform.TransformPoint(seat), Seat.y - Sole);
         Tip(1);
-        eye.localRotation *= Quaternion.Euler(2.2f * back * Settings.HeadMovement, 0, 0);
+        eye.localRotation *= Quaternion.Euler(1.5f * back * Settings.HeadMovement, 0, 0);
     }
 
     /// The view leans with the hull, as much as the settings allow.

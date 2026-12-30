@@ -228,4 +228,6 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 손잡이 새김(`Gear.Thing.Sign`, 숯 1): 낙인이 아니라 칼로 새기고 숯가루를 문지른 것. 선은 `Mended.Strokes`의 관 모양 획. 앞의 작은 것은 늘 보이고 뒤의 큰 것은 감을 때 보인다. 끈 감는 자리(0.236~0.284, 0.012~0.074 m)를 비켜 있다.
 - 숟가락(`Gear.Thing.Spoon`): 새 모형을 만들지 않았다. 국에 쓰던 스캔 숟가락의 재질만 밝은 새 나무로 바꾼다(`Workbench.Whittled`).
 - 기름과 송진은 모닥불이 탈 때만(`Recipes.Now.fire`).
-- 사진: `WalkCheck.Marked`(한 번도 돌리지 않았다).
+- 물고기 두 마리는 메시 하나(1,284 삼각형, 숯 재질, 그림자 없음, LODGroup으로 몇 m 밖에서 사라짐).
+- 사진: `WalkCheck.Marked`(열네 장, 12-30에 한 번, Logs/walk/509). 그 뒤에 고치고 아직 보지 못한 것: 앞 물고기를 크고 굵게(점 몇 개로 보였음), 뒤 물고기를 3 cm 앞으로(화면 아래에 잘렸음), 숟가락을 자루 중간에서 쥠(오른손과 천이 화면 밖이었음).
+- 밤 종이: `MaterialPropertyBlock.SetColor`는 값을 sRGB로 알고 선형으로 바꾼다(0.275가 0.058). 빛의 세기는 `SetVector`로 넘긴다.

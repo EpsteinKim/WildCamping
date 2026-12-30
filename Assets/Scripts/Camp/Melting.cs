@@ -4,8 +4,9 @@ using UnityEngine;
 /// clear at last, it is taken off with a fold of cloth and tilted to the eye.
 public class Melting : Handwork
 {
-    const float Out = 0.31f, Rim = 0.0585f, Feet = 0.98f, High = 0.4f, Back = 0.3f; // m: the cup from the fire's middle; its rim; the feet from there; the eyes over the cup and behind it
-    const float Rakes = 0.12f, Piece = 0.8f; // from 0.16 on, coals of the bed (36 cm across) stand up through the bottom of the cup
+    const float Out = 0.33f, Rim = 0.0585f, Feet = 0.98f, High = 0.4f, Back = 0.3f; // m: the cup from the fire's middle; its rim; the feet from there; the eyes over the cup and behind it
+    // The coals of the hearth's own heap reach to 0.32 m on some sides, and with the raked bed at 0.16 its too: nearer to them they stand up through the bottom of the cup. So red ones come to it, on both sides.
+    const float Rakes = 0.12f, Piece = 0.8f, Red = 0.155f, Small = 0.6f;
     static readonly int BrothId = Shader.PropertyToID("_Broth"), BoilId = Shader.PropertyToID("_Boil");
     static readonly float[] turns = { 0, 25, -25, 50, -50, 75, -75, 100, -100 };
 
@@ -14,6 +15,7 @@ public class Melting : Handwork
     readonly CharacterController body;
     readonly Transform self, cup, stick, twig, carry, cloth;
     readonly Transform[] bits = new Transform[3];
+    readonly Renderer[] embers;
     readonly Renderer liquid;
     readonly HandHold onStick, onTwig, onBit, onCloth;
     readonly MaterialPropertyBlock block = new();
@@ -44,7 +46,7 @@ public class Melting : Handwork
         }
         foreach (float turn in turns) if (Free(Quaternion.Euler(0, turn, 0) * side)) { best = Quaternion.Euler(0, turn, 0) * side; break; }
         inward = -best;
-        (to, at) = (fire + best * Feet, fire + best * Out + Vector3.up * 0.018f); // on the ash of the hearth (Campfire.Clear)
+        (to, at) = (fire + best * Feet, fire + best * Out + Vector3.up * 0.021f); // on the ash of the hearth (Campfire.Clear)
         to.y = Ground(to);
         walks = Mathf.Clamp(Vector3.ProjectOnPlane(to - from, Vector3.up).magnitude / 1.3f, 0.4f, 2.4f);
         stands = Vector3.up * Camper.Standing;
@@ -57,6 +59,14 @@ public class Melting : Handwork
         cup.SetPositionAndRotation(at, Quaternion.LookRotation(inward));
         foreach (var r in cup.GetComponentsInChildren<Renderer>(true)) if (r.name == flask.tea.name && r.sharedMaterial == flask.tea.sharedMaterial) liquid = r;
         Bounce.By(cup);
+        for (int which = -1; which < 2; which += 2)
+        {
+            var red = Object.Instantiate(camper.fire.rakedShape, root).transform;
+            red.name = "Embers beside the cup";
+            red.localScale = Vector3.one * Small;
+            red.SetPositionAndRotation(By(which * Red * 0.8f, 0.004f, Red * 0.6f), Quaternion.Euler(0, 100 * which, 0));
+        }
+        embers = System.Array.FindAll(root.GetComponentsInChildren<Renderer>(), r => r.sharedMaterial == camper.fire.rakedShape.GetComponentInChildren<Renderer>().sharedMaterial);
         var bark = Skin(new Color(0.27f, 0.2f, 0.14f), 0.1f);
         stick = Part("Stick at the cup", Rod(0.2f, 0.0042f, 3), bark);
         twig = Part("Stirring twig", Rod(0.19f, 0.0036f, 8), bark);
@@ -99,7 +109,13 @@ public class Melting : Handwork
         eye.localPosition = Vector3.Lerp(stands, self.InverseTransformPoint(By(0, High, -Back)), how);
     }
 
-    void Coals(float dt) => camper.fire.Rake(camper.fire.transform.position - inward * Rakes, 0, dt);
+    void Coals(float dt)
+    {
+        camper.fire.Rake(camper.fire.transform.position - inward * Rakes, 0, dt);
+        camper.fire.Ember(embers);
+        var middle = By(0, 0.03f, 0);
+        camper.fire.Show(middle, embers[^1].transform.position, false, 1900); // from the side of the red ones
+    }
 
     public override void Show(float dt, float t, float length)
     {
@@ -137,6 +153,7 @@ public class Melting : Handwork
         Sticks(Ease(0, 0.6f, t), Ease(drops - 0.05f, drops + 0.5f, t), tip);
         camper.Held[0] = onStick;
         if (!feeding) camper.Held[1] = onTwig;
+        camper.Wisp(By(0, Rim, 0), Ease(0.25f, 0.8f, k));
         Pour(melted, resin ? Mathf.Lerp(0.15f, 0.75f, k) : 0.35f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(k * 1.1f)), k);
     }
 
@@ -189,6 +206,7 @@ public class Melting : Handwork
             cup.SetPositionAndRotation(Vector3.Lerp(near, Home(1), away), level * Quaternion.Euler(-26 * raised * (1 - away), 0, 0));
             foreach (var bit in bits) bit.gameObject.SetActive(false);
         }
+        camper.Wisp(cup.TransformPoint(0, Rim, 0), 1 - away);
         var grip = cup.TransformPoint(0, 0.03f, 0);
         // Level in from the right, round the cup.
         var way = Vector3.Lerp(Vector3.Lerp(Home(1), grip + Right * 0.09f - inward * 0.03f, Ease(0.42f, 0.85f, t)), grip, Ease(0.8f, take, t));
@@ -210,6 +228,7 @@ public class Melting : Handwork
     public override void Clear()
     {
         camper.fire.Rake(null, 0, 0);
+        camper.Wisp(at, 0);
         base.Clear();
     }
 

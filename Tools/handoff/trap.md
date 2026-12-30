@@ -43,7 +43,8 @@
    - The skin was the check's fault, not the game's: TrapCheck never called `Bounce.Refresh`, which the game does 4 times a second, and left the exposure to itself. With both, as in WalkCheck.Shot, the hands keep 0.27 to 0.29 of the light at 6:30 and are skin coloured. Any check with its own Shot needs the same.
    - NOT seen: the half second in which the sleeve darkens (outside play mode it is there at once).
 
-14. Letting go with the palms up (2026-12-30, after the eighth run; NOT seen yet).
-   - The hand kept the palm-up turn it carried with, only the wrist bent by 26 degrees, and the thumb stayed bent back as it lay round the trap's edge. Now `HandHold.Rolled` turns both hands 45 degrees in the last 0.24 s before the trap is down, and `Hands` turns any hand let go palm up on to thumb up in 0.2 s, 5 cm out and 4 cm down on the way. The whole turn is in the pose, so Arm shares it over the twist bones.
+14. Letting go with the palms up (2026-12-30, seen in the ninth run: thumbs up, palms facing, wrists whole).
+   - The hand kept the palm-up turn it carried with, only the wrist bent by 26 degrees, and the thumb stayed bent back as it lay round the trap's edge. Now `HandHold.Rolled` turns both hands 45 degrees in the last 0.24 s before the trap is down, and `Hands` turns any hand let go palm up on to thumb up in 0.2 s, 5 cm out on the way. The whole turn is in the pose, so Arm shares it over the twist bones.
    - The right hand's thumb lay across the palm: `HandHold` mirrored its direction for the side and `HandShape.Finger` did so again. Only the trap uses that hold with the right hand.
    - To look: `Tools/unity.sh TrapCheck.Short "TRAP SEEN"`, 1.36, 1.48 and 1.58 s.
+   - In that run the left hand was cut off at the wrist again at 1.58 s, this time by the bank: `Reach` kept the elbow over the ground only while something was held. It does now while a hand lets go too, and the wrist stays 8 cm over the ground. NOT seen since.

@@ -345,7 +345,7 @@ public class Hands : MonoBehaviour
             for (int f = 0; f < 5; f++)
             {
                 float shut = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.7f + 0.05f * f, 0.8f + 0.05f * f, f == 0 ? crossed - 0.2f : crossed)); // the forefinger first, the thumb last
-                for (int j = 0; j < 3; j++) now.Bend[f, j] = Mathf.Lerp(Mathf.Lerp(from.Bend[f, j], HandShape.Loose(f, j, toLine ? Mathf.Lerp(0.25f, Mathf.Lerp(0.8f, 0.3f, Mathf.InverseLerp(0.55f, 0.75f, crossed)), heavy) : 0.25f), crossed * 4), made.Bend[f, j], shut);
+                for (int j = 0; j < 3; j++) now.Bend[f, j] = Mathf.Lerp(Mathf.Lerp(from.Bend[f, j], HandShape.Loose(f, j, 0.25f), crossed * 4), made.Bend[f, j], shut);
             }
         else Open(now, open);
         if (past) for (int f = 1; f < 5; f++) now.Splay[f] = Mathf.Lerp(now.Splay[f], apart[f], open);

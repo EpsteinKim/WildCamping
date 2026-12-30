@@ -312,6 +312,10 @@ public static class GrillCheck
                 Object.FindAnyObjectByType<Day>().Show(24 + hour); // the colour of the night as the fire now has it
                 cam.targetTexture = rt;
                 BodyCheck.Render(cam, frames);
+                // The eye settles while those are drawn, and the hands' light is only reckoned again after: with that of the moment before, they came out white (2026-12-30; the game reckons it all the while).
+                bounce.Refresh(); UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); bounce.Refresh();
+                Play(0.01f);
+                BodyCheck.Render(cam, 6);
                 RenderTexture.active = rt;
                 image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
                 File.WriteAllBytes($"{folder}/{(int)hour:00}{(int)(hour % 1 * 60):00}-{name}.jpg", image.EncodeToJPG(90));

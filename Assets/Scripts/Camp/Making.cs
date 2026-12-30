@@ -69,7 +69,7 @@ public class Making : Chore
         if (hung) lantern.Aside(true);
         var size = twig ? new Bounds(new Vector3(0, -Held, 0), new Vector3(0.022f, 0.022f, 0.022f)) : what.gives == Food.Leather ? Copy(pouch.strap, look) : burnt ? Coal(look) : what.gives == Food.Cord ? Cord(look) : Copy(vessel ? GetComponent<Flask>().cup : what.thing switch
         {
-            Gear.Thing.Lantern => lantern.lantern, Gear.Thing.Float => angler.FloatLook, Gear.Thing.Oar => pouch.strap, Gear.Thing.Cloth or Gear.Thing.Seat or Gear.Thing.Loops or Gear.Thing.Hull => pouch.folded, Gear.Thing.Rack => pouch.strap, _ => angler.SpoolLook,
+            Gear.Thing.Lantern => lantern.lantern, Gear.Thing.Float => angler.FloatLook, Gear.Thing.Oar => pouch.strap, Gear.Thing.Cloth or Gear.Thing.Seat or Gear.Thing.Loops or Gear.Thing.Hull => pouch.folded, Gear.Thing.Rack => pouch.strap, Gear.Thing.Sign => angler.CorkLook, _ => angler.SpoolLook,
         }, look);
         if (what.gives != null) copies.Clear(); // it does not become another look of itself
         // The spool is turned to show its front and the line wound on it; the float is seen as it will be.

@@ -3,12 +3,15 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-/// What is made for the tackle at the fire (Gear), as it is seen on it: the float rod's grip wound with cord, the long wooden handle on its reel.
+/// What is made for the tackle at the fire (Gear), as it is seen on it: the float rod's grip wound with cord, the long wooden handle on its reel, the fish cut into its cork.
 public partial class Angler
 {
     const float Longer = 0.018f; // m by which the new arm of the crank is longer
     GameObject cordFore, cordRear, brassRing;
     bool carvedHandle;
+    GameObject signs;
+    Transform cork;
+    Material signLines;
 
     /// Any plain stuff in one colour, for small things made in code.
     internal Material Stained(Color colour, float smooth)
@@ -32,6 +35,17 @@ public partial class Angler
             cordRear = Wound("Cord on the rear grip", 0.012f, 0.074f, 0.0125f, 0.0128f, cord, rod.transform);
         }
         if (cordFore) { cordFore.SetActive(wound > 0); cordRear.SetActive(wound > 1); }
+        bool signed = Gear.Level(Gear.Thing.Sign) > 0;
+        if (signed && !signs)
+        {
+            signs = new GameObject("Cut into the cork");
+            signs.transform.SetParent(rod.transform, false);
+            // A small one before the cord, always seen; a large one behind it, seen while the reel is wound (make_rods.py, the corks).
+            Fish(0.305f, 0.85f, z => Mathf.Lerp(0.0109f, 0.0092f, Mathf.InverseLerp(0.29f, 0.318f, z)), signs.transform);
+            Fish(-0.045f, 1.6f, z => Mathf.Lerp(0.0125f, 0.0123f, Mathf.InverseLerp(-0.12f, -0.02f, z)), signs.transform);
+        }
+        if (signs) signs.SetActive(signed);
+        if (signLines) signLines.SetColor("_BaseColor", signed ? Charred : Fresh);
         if (Gear.Level(Gear.Thing.Reel) > 2 && !carvedHandle) Handle(rod);
         if (Gear.Level(Gear.Thing.Reel) > 3 && !brassRing)
         {
@@ -40,6 +54,64 @@ public partial class Angler
             brassRing = Small("Brass ring", Tube.Along(new[] { Vector3.left * 0.0176f, Vector3.left * 0.0212f }, _ => 0.0078f, 24), brass, rod.crank); // over the hub (make_rods.py)
         }
         if (brassRing) brassRing.SetActive(Gear.Level(Gear.Thing.Reel) > 3);
+    }
+
+    static readonly Color Charred = new(0.045f, 0.04f, 0.036f), Fresh = new(0.46f, 0.31f, 0.18f); // the lines with charcoal in them, and only cut
+    // A fish in strokes of the knife, mm: along the rod with the nose to its tip, and round it. The belly is a little flatter.
+    static readonly Vector2[][] Strokes =
+    {
+        new Vector2[] { new(15, 0), new(13, 1.7f), new(9, 3.3f), new(3, 4.3f), new(-3, 3.2f), new(-8, 1.4f), new(-10.5f, 1), new(-15.5f, 4.6f) },
+        new Vector2[] { new(15, 0), new(12.5f, -1.5f), new(8, -3), new(2, -3.6f), new(-4, -2.6f), new(-8, -1.3f), new(-10.5f, -0.9f), new(-15, -4.4f) },
+        new Vector2[] { new(-15.5f, 4.6f), new(-13.6f, 1.6f), new(-13.2f, 0), new(-13.6f, -1.5f), new(-15, -4.4f) },
+        new Vector2[] { new(9.2f, 3), new(7.7f, 1.4f), new(7.6f, -0.8f), new(8.6f, -2.6f) },
+        new Vector2[] { new(4.4f, 4.4f), new(2, 6.6f), new(-1.6f, 6.1f), new(-2.6f, 3.6f) },
+        new Vector2[] { new(5, -1.2f), new(3, -2.1f), new(1.4f, -1.9f) },
+        new Vector2[] { new(12, 1), new(11.6f, 1.4f), new(11.2f, 1), new(11.6f, 0.6f), new(12, 1) },
+        new Vector2[] { new(5.5f, 0.7f), new(1, 0.9f), new(-4, 0.4f), new(-8.5f, 0.1f) },
+    };
+
+    /// Lines cut into a round grip, on its upper side; `thick` its radius along it, m.
+    void Fish(float at, float size, Func<float, float> thick, Transform rod)
+    {
+        if (!signLines) signLines = Stained(Fresh, 0.1f);
+        foreach (var stroke in Strokes)
+        {
+            var path = new List<Vector3>();
+            for (int i = 0; i < stroke.Length - 1; i++)
+                for (int k = 0; k < 4 || i == stroke.Length - 2 && k == 4; k++)
+                {
+                    Vector2 a = stroke[Mathf.Max(0, i - 1)], b = stroke[i], c = stroke[i + 1], d = stroke[Mathf.Min(stroke.Length - 1, i + 2)];
+                    float u = k / 4f;
+                    var p = 0.0005f * size * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * (u * u) + (3 * b - a - 3 * c + d) * (u * u * u)); // Catmull-Rom
+                    float r = thick(at + p.x), round = p.y / r;
+                    path.Add(new Vector3(-Mathf.Sin(round) * r, Mathf.Cos(round) * r, at + p.x));
+                }
+            Small("Stroke", Tube.Along(path, k => 0.00028f * Mathf.Sqrt(size) * (0.55f + 0.45f * Mathf.Sin(Mathf.PI * k)), 4), signLines, rod);
+        }
+    }
+
+    /// The end of a grip for the hands at the fire (Making): its lines pale as cut, dark once the charcoal is in them.
+    public Transform CorkLook
+    {
+        get
+        {
+            if (cork) return cork;
+            cork = new GameObject("Cork for the hands").transform;
+            cork.SetParent(transform, false);
+            cork.gameObject.SetActive(false);
+            var along = new GameObject("Along").transform;
+            along.SetParent(cork, false);
+            along.localRotation = Quaternion.LookRotation(Vector3.right, new Vector3(0, 0.4f, -1)); // its upper side to the eye
+            var line = new Vector3[17];
+            for (int i = 0; i < line.Length; i++) line[i] = Vector3.forward * Mathf.Lerp(-0.052f, 0.052f, i / 16f);
+            var mesh = Tube.Along(line, k => k is <= 0 or >= 1 ? 0.0115f : 0.0125f, 32);
+            mesh.uv = Array.ConvertAll(mesh.vertices, v => new Vector2(Mathf.Atan2(v.x, v.y) / (2 * Mathf.PI), v.z / 0.546f)); // as make_rods.py lays it, the seam on the side away from the fish
+            mesh.RecalculateTangents();
+            var skin = Array.Find(models[0].GetComponentsInChildren<Renderer>(true), r => r.sharedMaterial && r.sharedMaterial.name.StartsWith("cork"));
+            Small("Cork", mesh, skin ? skin.sharedMaterial : Stained(new Color(0.62f, 0.47f, 0.31f), 0.15f), along);
+            Fish(0.012f, 1.6f, _ => 0.01255f, along);
+            return cork;
+        }
     }
 
     /// A close winding of cord round the rod from one place to another. `from` and `to` in metres along it, with the radius under the cord at both.

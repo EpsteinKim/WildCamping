@@ -48,7 +48,7 @@ public class CraftsTests
     public void TheSeatAndTheNextStepAreTold()
     {
         for (int i = 0; i < 5; i++) all.Add(new Catch { kind = "붕어" + i, kg = 0.3f, hours = 12 });
-        foreach (var k in new[] { "gear", "craft Grip", "craft Loops" }) told.Add(k);
+        foreach (var k in new[] { "gear", "craft Grip", "craft Loops", "craft Sign" }) told.Add(k);
         var s = Now();
         s.stool = true;
         Assert.That(Crafts.Next(s).words, Does.Contain("통나무를 보고 F"));

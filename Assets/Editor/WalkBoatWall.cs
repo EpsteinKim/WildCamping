@@ -291,6 +291,18 @@ public static partial class WalkCheck
         One("noon-pale", Carving.Cut.Slim, Food.Coal, 0, true);
         One("noon-spots", Carving.Cut.Stout, Food.Coal, 1, false);
         One("noon-net", Carving.Cut.Slim | Carving.Cut.Dark, Food.Resin, 2, true);
+        // The fish in the cork: while it is made, and on the rod, carried and reeled, before and after the cord.
+        var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper);
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+        Gear.Restore(null); making.Begin(Gear.Next(Gear.Thing.Sign).Value); Play(3); Shot("sign-0-cut"); Until(() => Gear.Level(Gear.Thing.Sign) > 0, 15); Play(0.6f); Shot("sign-1-done"); Play(4);
+        angler.TakeUp(Tackle.Float, true);
+        foreach (string when in new[] { "bare", "cord" })
+        {
+            if (when == "cord") { Gear.Made(Gear.Thing.Grip); Gear.Made(Gear.Thing.Grip); Call(angler, "ShowGear"); }
+            Shore(); Play(6); Shot("sign-held-" + when);
+            Cast(); Play(2); angler.Reel = true; Play(1.6f); Shot("sign-reel-" + when); Until(() => angler.Sim.LineLength < 1.2f, 40); angler.Reel = false; Play(1);
+        }
+        angler.TakeUp(Tackle.Lure, true);
         Shore(); Play(6);
         float wide = cam.fieldOfView;
         foreach (int i in new[] { 2, 4 })
@@ -298,7 +310,7 @@ public static partial class WalkCheck
             typeof(Angler).GetMethod("Wear", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(angler, new object[] { i }); Play(1); Shot($"tip-{i}");
             Look(angler.Sim.FloatPosition); Play(0.1f); Look(angler.Sim.FloatPosition); cam.fieldOfView = 7; Shot($"tip-{i}-near"); cam.fieldOfView = wide;
         }
-        Close();
+        Gear.Restore(null); Stuff.Restore(null); Carving.All.Clear(); Close();
     }
 
     /// Caddis over the brook at half past nine, from its first two places, and once with a lantern lit. Tools/unity.sh WalkCheck.CaddisNight "WALKED"

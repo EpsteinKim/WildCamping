@@ -23,7 +23,7 @@ public static class Recipes
         public bool Finished => most > 0 && level == most;
     }
 
-    public struct Now { public Func<Food, int> have; public List<Catch> all; public bool whittles; public int lures, flies; public bool ash; public Carving.Cut? line; } // whittles: there is a spare lure to take the hooks from; line: the whittled lure on the rod
+    public struct Now { public Func<Food, int> have; public List<Catch> all; public bool whittles; public int lures, flies; public bool ash, fire; public Carving.Cut? line; } // whittles: there is a spare lure to take the hooks from; line: the whittled lure on the rod
 
     /// What can be made now first, then what lacks stuff, then what is not learnt yet, last what is as good as it gets.
     public static List<Recipe> Of(Group group, Now now) =>
@@ -63,9 +63,9 @@ public static class Recipes
         foreach (var s in Gear.Stuffs)
         {
             var food = s.gives.Value;
-            bool coal = food == Food.Coal;
-            yield return new() { group = Group.Stuff, way = Way.Stuff, key = food.ToString(), name = Stuff.Name(food), step = s, needs = s.needs, learnt = s.Learnt(now.all), can = s.Learnt(now.all) && (coal ? now.ash : Has(s.needs)),
-                gain = $"{Uses(food)}에 든다. 지금 {now.have(food)}개, 한 번에 {s.many}개", hint = s.wonder != "" ? s.wonder : coal && !now.ash ? "모닥불이 다 타고 꺼지면 재 속에 숯이 남는다" : "" };
+            bool coal = food == Food.Coal, melts = food is Food.Oil or Food.Resin; // that is done at the edge of the fire (Melting)
+            yield return new() { group = Group.Stuff, way = Way.Stuff, key = food.ToString(), name = Stuff.Name(food), step = s, needs = s.needs, learnt = s.Learnt(now.all), can = s.Learnt(now.all) && (coal ? now.ash : Has(s.needs) && (now.fire || !melts)),
+                gain = $"{Uses(food)}에 든다. 지금 {now.have(food)}개, 한 번에 {s.many}개", hint = s.wonder != "" ? s.wonder : coal && !now.ash ? "모닥불이 다 타고 꺼지면 재 속에 숯이 남는다" : melts && !now.fire ? "불가에서 녹인다. 모닥불을 먼저 피울 것" : "" };
         }
         yield return new() { group = Group.Food, way = Way.Elsewhere, key = "Roast", name = "물고기 구이", gain = "언 몸이 바로 녹는다", hint = "타는 모닥불을 보고 E로 챙긴 물고기 굽기", where = "모닥불" };
         yield return new() { group = Group.Food, way = Way.Elsewhere, key = "Soup", name = "따뜻한 국", gain = "보온병에 담아 밤 물가에서 마신다", hint = "냄비에 물을 떠 불에 걸고, Tab으로 버섯을 골라 E로 넣기", where = "냄비" };

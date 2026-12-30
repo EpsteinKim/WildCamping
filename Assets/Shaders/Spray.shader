@@ -23,6 +23,7 @@ Shader "WildCamping/Spray"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/EntityLighting.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/AmbientProbe.hlsl"
+            #include "Assets/Shaders/Hearth.hlsl"
 
             float _Foam;
             float4 _SunLight;
@@ -93,7 +94,7 @@ Shader "WildCamping/Spray"
                 float3 to = i.world - GetCameraRelativePositionWS(_Hearth.xyz);
                 float edge = saturate(4 - r2 * 4) * i.colour.a, spot = exp(-dot(off, off) * 30) * edge, thin = lerp(0.12, 0.35, smoothstep(0.3, 0.95, r2)) * edge;
                 sky *= dim;
-                float3 fire = _HearthTint.rgb * _Hearth.w / (dot(to, to) + 0.5) * 0.02 * GetCurrentExposureMultiplier();
+                float3 fire = _HearthTint.rgb * _Hearth.w * HearthLeft(normalize(to).y) / (dot(to, to) + 0.5) * 0.02 * GetCurrentExposureMultiplier();
                 fire /= 1 + fire.r / 0.5; // the eye is wide open there: unbounded, every drop was a candle flame
                 float3 lit = (sky * (0.5 * thin + 2.5 * spot) + _SunLight.rgb * _SprayLit * (0.8 * spot + 1.4 * pow(ahead, 8) * edge)) * GetCurrentExposureMultiplier() + fire * spot;
                 return lerp(far, float4(lit, thin), close);

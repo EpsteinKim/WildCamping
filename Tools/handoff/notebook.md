@@ -155,3 +155,8 @@ On a clear day from 11 to 15:30 (`Noon.Open`: no rain, cloud under 0.5, brook cl
 
 ## Marks while a fish has the bait (2026-12-30)
 `Guide.Bitten`: from a nibble in the hand, or the take on any rod within 5 m, until landed or lost, `others` fades rings, names, places and outlines within 0.2 to 0.4 s and back in 0.7 s; LineSign (strike, fight), the corner and the hint line stay, and V held still shows all. Seen in Logs/walk/488 s8-rings and s6-rising (stills: the fade itself was not seen).
+
+## Is the noon fish seen without marks (2026-12-30)
+`WalkCheck.Midday` makes d2-bare0..9, 0.3 s apart, marks off, and frightens by wading and by shadow too. Strips cut to the pool: Logs/walk/491 (before), 493 (now).
+- The body is a dark speck some 30 pixels long, its shadow a softer one below; gliding 40 cm in three seconds. The flank flashed too seldom (noon's appetite slowed it) and at a pebble's brightness only put the dark fish out for a moment. Now every 2 to 4 s for the noon fish, and in the sun `_FishSun.z` 2.6 instead of 1.8 for every brook fish. The shadow's size is unchanged.
+- Wading is told as wading. The shadow as a reason came once (491) and twice as wading (492, 493): at 15:18 it is 2 m long, and to throw it on the fish one had to creep to 2.4 m, standing in the water. At noon it is under a metre: hardly ever the reason there.

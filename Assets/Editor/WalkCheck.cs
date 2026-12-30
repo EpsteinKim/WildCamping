@@ -2044,7 +2044,7 @@ public static partial class WalkCheck
         Look(lands + away * 1.5f); float came = clock;
         Until(() => Noon.Spotted, 12); Debug.Log($"WALK made out after {clock - came:0.0} s: {Fish()}");
         Shot("d1-stands"); Settings.Now.guide = 0;
-        for (int i = 0; i < 6; i++) { Play(0.7f); Shot($"d2-bare{i}"); Debug.Log($"WALK bare{i}: {Fish()}"); }
+        for (int i = 0; i < 10; i++) { Play(0.3f); Shot($"d2-bare{i}"); Debug.Log($"WALK bare{i}: {Fish()}"); }
         Settings.Now.guide = 2; Play(8); Says("watched");
         void Throw(Vector3 to)
         {
@@ -2071,6 +2071,11 @@ public static partial class WalkCheck
         Fright("steps", () => { Stand(stand + away * 2, lie); Go(stand - away * 4, 2.4f); });
         Shot("d4-fled");
         Fright("line", () => { Stand(stand, lands); Play(1); Throw(lie - Noon.Face * -2.5f); });
+        Fright("wade", () => { Stand(stand, lie); Go(lie, 1.4f); Debug.Log($"WALK waded to {Flat2(lie - player.transform.position):0.0} m from it, {Brook.Level(player.transform.position) - player.transform.position.y:0.00} deep"); });
+        // The shadow is under a metre long at noon and longest at the end of the hours; crept, so that the steps are not what it hears.
+        At(15.3); var sunny = Vector3.ProjectOnPlane(life.Sunward, Vector3.up).normalized;
+        Fright("shadow", () => { Stand(lie + sunny * 6, lie); Go(lie, 0.4f); Debug.Log($"WALK crept to {Flat2(lie - player.transform.position):0.0} m from it, sun {life.Sunward}, over it {angler.Shaded(lie)}, {Brook.Level(player.transform.position) - player.transform.position.y:0.00} deep"); });
+        At(12.5);
         Fright("splash", () => { Stand(stand, lands); angler.TakeUp(Tackle.Float, true); Play(2); for (int i = 0; i < 3 && !Noon.Fled; i++) { Look(lie); angler.Hold = true; Until(() => angler.Lands is { } at && Vector3.ProjectOnPlane(at - lie, Vector3.up).magnitude < 0.8f, 3); angler.Hold = false; Until(() => angler.InWater, 5); Play(1); } });
         Close();
     }

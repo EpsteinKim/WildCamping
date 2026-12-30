@@ -389,3 +389,10 @@ Look: Eyes 738.5 (closed evening, still dry; rain in the evening is 930.5, day 3
 - Seen from the camp's bank (Logs/ev/squares.jpg): 17.8 then 21.6 h gives the squares and their mirror in the lake; 240 frames more of the same night, or `HDCamera.Reset()` after the leap, and they are gone.
 - `WalkCheck.Shot` now resets when the hour is more than 0.1 h from the last picture's. The game runs 100 s to the hour and Sleeper resets behind shut lids; that a dusk lived through leaves nothing is reckoned, not rendered.
 - A new check that leaps in the hours has to do the same (map.md 19).
+
+## 2026-12-30, by night: stones like lamps, midges like black discs
+- The flash on the wet stones at the camp's bank is the moon's mirror: with `affectSpecular` of the moon off it is gone, with every flame off it stays (Logs/walk/05). They are ShoreBuilder's cobbles, WetBed.hlsl, not Boulder. `Drench` (Spray.hlsl: WetBed, Boulder, WetWall, SpringRock) made a film of 0.84; by night it is 0.55 now, by `_MoonLight.w`.
+- `_MoonLight` is new, set by Day.cs: rgb the moon's light on matt things over pi, w 0 until the sun is 6 degrees down, 1 from 12 degrees.
+- Midges had no light of the moon at all: only the sky's, less than the mist behind them. Now 0.35 of it with a flashing wing here and there; by night the least speck is 0.65 of the old radius and soft-edged. Same number, less overdraw.
+- Seen: night, 17:30 and beside the lantern (Logs/ev/night-shore.jpg). There the moon had turned the gold midges blue-white; it gives way to a flame since, by reckoning, NOT rendered nor compiled by Unity.
+- Not seen: moonless and clouded nights, dusk between 6 and 12 degrees, mayflies, the brook's stones and the wall of the fall by night. The soft patch on the largest cobble is broad and a little chalky seen close: 0.65 would be smaller and brighter.

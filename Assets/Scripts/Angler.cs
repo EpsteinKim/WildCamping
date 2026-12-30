@@ -770,7 +770,11 @@ public partial class Angler : MonoBehaviour
         else if (Sim.Fish == FishState.Landed)
         {
             var way = hanging > 0 && (lipAt - tip).sqrMagnitude > 1e-4f ? Vector3.Slerp(toward.normalized, (lipAt - tip).normalized, hanging) : toward;
-            float holds = Mathf.Min(Sim.Drag, Mathf.Lerp(newtons, kg * 9.81f * (1 + 0.5f * Mathf.Pow(Mathf.PerlinNoise(clock * 2.6f, 4.7f), 3) * 2.5f), hanging)) * (1 - Slackened)
+            // Landed and not hanging on the line (drawn to the feet through the water, in the net): the angler gives line within 0.6 s and the
+            // rod no longer holds the fish's whole pull against the drag straight down, its last fifth hooked over beside a straight blank (met.jpg,
+            // a 3.6 kg carp). Swung in on the line it does hold it (hanging).
+            float gives = LandGives ? Mathf.Lerp(1 - 0.85f * Mathf.SmoothStep(0, 1, air / 0.6f), 1, Mathf.SmoothStep(0, 1, hanging)) : 1;
+            float holds = gives * Mathf.Min(Sim.Drag, Mathf.Lerp(newtons, kg * 9.81f * (1 + 0.5f * Mathf.Pow(Mathf.PerlinNoise(clock * 2.6f, 4.7f), 3) * 2.5f), hanging)) * (1 - Slackened)
                 * Mathf.Lerp(1, way.sqrMagnitude > 1e-8f ? Mathf.Clamp01(-way.normalized.y) : 1, hanging);
             // Swung up level with the tip in a fifth of a second, the load went at once and the tip sprang back over (RodLiftTip, 0.2 to 0.3 s):
             // the hand follows with the rod, and the blank is unloaded over a quarter second.
@@ -1387,7 +1391,8 @@ public partial class Angler : MonoBehaviour
     public static float NetHandOut = 0.34f, NetHandLow = -0.24f; // the rod hand leading a fish over the net (0.44, -0.34 took the rod out of the view and gained nothing, 19-net and 20-net)
     public static float LureOver = -0.4f, FlyOver = -0.3f; // to the left with the fish to the right, metres (fly at 30 cm: seen 120 deg against 160, RodOverSweep)
     public static float RightOut = 0.08f, RightTurn = 0; // the float and spinning rods upright on the right: hand further out (m), butt further round (deg); 8 cm out: seen 102 to 113 deg against 115 to 128 (rods-round); turned 8 more lost 0.4 to 1 N of a static pull
-    public static bool PoseB; // probes only: the hand low and forward, the blank across to the left, as in TSUUmWgg2oA
+    public static bool PoseB;
+    public static bool LandGives = true; // probes: false for the landing before 2026-12-30 // probes only: the hand low and forward, the blank across to the left, as in TSUUmWgg2oA
     public static bool FloatAheadRight = true; // probes only: false for the side rule before 2026-12-29
     public static float YawTest = float.NaN; // probes only: where the rod is turned in the fight, degrees
     public static float FloatAway = 55, FloatLeft = 44; // the float rod's butt off the way to the fish, degrees, and how far left it may go

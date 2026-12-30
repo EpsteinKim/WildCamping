@@ -34,7 +34,8 @@ public class RodBeam
         /// The float rod bent through: first swing 2.0 Hz at 3.7 m, action 1.6, tip 0.01, 0.6 of the fall spread evenly from the grip (team-lead,
         /// reckoned with these formulas). With action 6 it kept the butt's stiffness nearly to the end, a stick with a curled tip from the eye:
         /// under 5 N it turned 12/26/40/69 degrees at a quarter, half, three quarters and the end, now 13/33/61/79; droops some 15 cm held level.
-        public static Taper Float(float length) => new(length, 0.33f, 2.0f * Mathf.Pow(3.7f / length, 1.5f), 1.6f, 0.01f, 0.03f * length, 0.55f, 0.6f); // damped more than the bare blank: carbon with a rig and line in the air (a throw left the tip hanging 0.3 s at 0.45)
+        public static float FloatSoft = 0.01f, FloatThrough = 0.6f; // probes: the float rod's tip against its butt, and the even share of the fall
+        public static Taper Float(float length) => new(length, 0.33f, 2.0f * Mathf.Pow(3.7f / length, 1.5f), 1.6f, FloatSoft, 0.03f * length, 0.55f, FloatThrough); // damped more than the bare blank: carbon with a rig and line in the air (a throw left the tip hanging 0.3 s at 0.45)
         /// The spinning rod softer above its middle (first swing 4.5 Hz, action 2, was 5.5 and 3): a trout of a kilo drew only its last third over,
         /// 6/9/31 degrees, a broomstick from the eye; light trout spinning rods bend their upper half 60 degrees and more under such a fish.
         /// And through as well: 3.3 Hz, action 1.6, tip 0.006 (team-lead): under 5 N 12/30/58/80 against 7/19/43/72, droop 5 cm.

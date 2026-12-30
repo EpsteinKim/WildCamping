@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 
 /// What the trader's boat has aboard. Saves hold the numbers: new ones only at the end.
-public enum Ware { Yarn, Tea, Salt, Flies, Rumour, Cloth, Floats, Leather, Blanket, Mantle, Handle, Tar, Brass, Nails, Cord, Sheet, Wick, Glass } // Tar and what follows are parts: kept until something is made of them (Trade.Have, Spend)
+public enum Ware { Yarn, Tea, Salt, Flies, Rumour, Cloth, Floats, Leather, Blanket, Mantle, Handle, Tar, Brass, Nails, Cord, Sheet, Wick, Glass, Keel, Cradle, Bowlamp } // Tar to Glass are parts: kept until something is made of them (Trade.Have, Spend)
 /// What the traveller can hand over. Saves hold the numbers.
-public enum Barter { Fish, Dried, Lure, Fly, Feather, Hair }
+public enum Barter { Fish, Dried, Lure, Fly, Feather, Hair, Smoked }
 
 /// Barter with a tally: what one brings is written down in 푼, what one takes is written off, never below nothing. No good changes when, where or how readily fish bite, how they strike or fight, or what the line bears.
 public static class Trade
@@ -15,7 +15,10 @@ public static class Trade
     public readonly struct Good
     {
         public readonly Ware ware;
-        public readonly string name, does; // in the list; what it is good for, short enough to stand beside the price
+        readonly string name, does;
+        /// In the list, and what it is good for. Of a step of the gear both are the gear's own words for the step that comes next, so that they cannot differ from what one gets.
+        public string Name => step is { } thing ? Gear.Name(thing) : name;
+        public string Does => step is { } thing ? Gear.Gain(thing) : does;
         public readonly int price, most, lot; // most: of these in one visit; lot: how many uses of it are kept for later (Have), 0 for what is given at once
         public readonly Gear.Thing? step;
         public readonly Comes comes;
@@ -36,38 +39,52 @@ public static class Trade
         new(Ware.Brass, "놋쇠 붙이", 12, 1, "릴과 낚싯대를 손볼 때 쓴다", 1),
         new(Ware.Tar, "타르 한 통", 12, 1, "배 바닥을 손볼 때 쓴다", 1),
         new(Ware.Flies, "플라이", 8, 1, "상자에 아직 없는 것 하나", comes: Comes.Now),
-        new(Ware.Yarn, "털실", 10, 1, "사슴 털 두 줌을 대신한다", comes: Comes.Now),
-        new(Ware.Cloth, "덧댈 천", 24, 1, "", step: Gear.Thing.Cloth, comes: Comes.Now),
-        new(Ware.Floats, "깃대 찌", 26, 1, "", step: Gear.Thing.Float, comes: Comes.Now),
-        new(Ware.Leather, "노에 감을 가죽", 28, 1, "", step: Gear.Thing.Oar, comes: Comes.Now),
-        new(Ware.Handle, "릴 손잡이", 33, 1, "", step: Gear.Thing.Reel, comes: Comes.Now),
+        new(Ware.Yarn, "털실", 12, 1, "사슴 털 두 줌을 대신한다", comes: Comes.Now),
+        new(Ware.Cloth, null, 24, 1, null, step: Gear.Thing.Cloth, comes: Comes.Now),
+        new(Ware.Floats, null, 26, 1, null, step: Gear.Thing.Float, comes: Comes.Now),
+        new(Ware.Leather, null, 28, 1, null, step: Gear.Thing.Oar, comes: Comes.Now),
+        new(Ware.Handle, null, 33, 1, null, step: Gear.Thing.Reel, comes: Comes.Now),
+        new(Ware.Keel, null, 33, 1, null, step: Gear.Thing.Hull, comes: Comes.Now),
+        new(Ware.Cradle, null, 24, 1, null, step: Gear.Thing.Cradle, comes: Comes.Now),
+        new(Ware.Bowlamp, null, 26, 1, null, step: Gear.Thing.Bowlamp, comes: Comes.Now),
         new(Ware.Rumour, "소문 쪽지", 10, 1, "못 만난 물고기 하나의 때와 자리", comes: Comes.Seldom),
         new(Ware.Blanket, "털 담요", 26, 1, "앉아 있으면 몸이 천천히 식는다", 1, comes: Comes.Seldom),
-        new(Ware.Mantle, "맑은 등불 유리", 30, 1, "", step: Gear.Thing.Lantern, comes: Comes.Seldom),
+        new(Ware.Mantle, null, 30, 1, null, step: Gear.Thing.Lantern, comes: Comes.Seldom),
     };
 
     /// How many of a sort are taken in one visit, by Barter.
-    static readonly int[] most = { 6, 3, 2, 3, 2, 2 };
+    static readonly int[] most = { 6, 3, 2, 3, 2, 2, 3 };
     /// What one of a sort is worth; `kg` only for fresh fish.
     public static int Worth(Barter sort, float kg = 0) => sort switch
     {
         Barter.Fish => Math.Min(8, 1 + (int)Math.Round(Math.Max(0, kg) * 4)),
-        Barter.Dried => 4, Barter.Lure => 5, Barter.Fly => 3, _ => 1,
+        Barter.Dried => 4, Barter.Lure => 5, Barter.Fly => 3, Barter.Smoked => 6, _ => 1,
     };
 
-    [Serializable] public class Book { public int tally, day = -1; public List<int> sold = new(), taken = new(), have = new(), stock = new(); public int asks = -1, left, next = -1; public bool told, warned; }
+    /// What the trader would like to find next time and pays double for; nothing is lost by leaving it. `many` 0: nothing. `kind` "": any fish.
+    [Serializable] public class Wish
+    {
+        public Barter sort; public string kind = ""; public float kg; public int many;
+        public Wish Copy() => (Wish)MemberwiseClone();
+        internal bool Fits(Barter s, float weight, string of) => many > 0 && s == sort && weight >= kg && (string.IsNullOrEmpty(kind) || of == kind);
+        /// "말린 생선 둘", "300 g 넘는 산천어 하나".
+        public string Words => many <= 0 ? null : (sort == Barter.Fish ? $"{kg * 1000:0} g 넘는 {kind}" : Name(sort)) + (many > 1 ? " 둘" : " 하나");
+    }
+    public static string Name(Barter sort) => sort switch { Barter.Dried => "말린 생선", Barter.Lure => "깎은 루어", Barter.Fly => "손수 맨 플라이", Barter.Feather => "새 깃털", Barter.Hair => "사슴 털", Barter.Smoked => "훈제 생선", _ => "물고기" };
+
+    [Serializable] public class Book { public int tally, day = -1; public List<int> sold = new(), taken = new(), have = new(), stock = new(); public Wish asks = new(), next = new(); public bool told, warned; }
     static Book book = new();
 
     [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() => Restore(null);
 
-    public static Book Kept() => new() { tally = book.tally, day = book.day, told = book.told, warned = book.warned, asks = book.asks, left = book.left, next = book.next, stock = new(book.stock), sold = new(book.sold), taken = new(book.taken), have = new(book.have) };
+    public static Book Kept() => new() { tally = book.tally, day = book.day, told = book.told, warned = book.warned, asks = book.asks.Copy(), next = book.next.Copy(), stock = new(book.stock), sold = new(book.sold), taken = new(book.taken), have = new(book.have) };
     /// Also a save from before the trader (null) or from before the last goods (shorter lists).
     public static void Restore(Book kept)
     {
         static List<int> Fit(List<int> of, int many) => Enumerable.Range(0, many).Select(i => of != null && i < of.Count ? Math.Max(0, of[i]) : 0).ToList();
         kept ??= new();
-        book = new() { tally = Math.Max(0, kept.tally), day = kept.day, told = kept.told, warned = kept.warned, asks = Asked(kept.asks), left = Asked(kept.asks) < 0 ? 0 : kept.left, next = Asked(kept.next), stock = kept.stock ?? new(), sold = Fit(kept.sold, Goods.Length), taken = Fit(kept.taken, most.Length), have = Fit(kept.have, Goods.Length) };
+        book = new() { tally = Math.Max(0, kept.tally), day = kept.day, told = kept.told, warned = kept.warned, asks = kept.asks?.Copy() ?? new(), next = kept.next?.Copy() ?? new(), stock = kept.stock ?? new(), sold = Fit(kept.sold, Goods.Length), taken = Fit(kept.taken, most.Length), have = Fit(kept.have, Goods.Length) };
     }
 
     public static int Tally => book.tally;
@@ -75,10 +92,8 @@ public static class Trade
     /// Uses up one. False when there is none.
     public static bool Spend(Ware ware) { if (Have(ware) == 0) return false; book.have[(int)ware]--; return true; }
 
-    static int Asked(int wish) => wish >= 0 && wish < Wishes.Length ? wish : -1;
-
-    /// A visit begins: new goods, room for more, and what was asked for last time counts now. The same day again changes nothing. `can`: whether a good is of use to the traveller at all, for what this cannot know.
-    public static void Moor(int day, Func<Good, bool> can = null)
+    /// A visit begins: new goods, room for more, and what was asked for last time counts now. The same day again changes nothing. `can`: whether a good is of use to the traveller at all, for what this cannot know; `caught` and `ties`: what fish the traveller has had, and whether flies are tied.
+    public static void Moor(int day, Func<Good, bool> can = null, List<Catch> caught = null, bool ties = false)
     {
         if (book.day == day) return;
         (book.day, book.told, book.warned, book.sold, book.taken) = (day, false, false, new(new int[Goods.Length]), new(new int[most.Length]));
@@ -87,32 +102,29 @@ public static class Trade
         book.stock = Some(Comes.Now, 3);
         if ((day / 5 * 2 + (day % 5 > 2 ? 1 : 0)) % 3 == 2) // the third visit, the sixth
             book.stock.AddRange(Some(Comes.Seldom, 1));
-        book.asks = book.next;
-        book.left = book.asks < 0 ? 0 : Wishes[book.asks].many;
-        book.next = (Math.Max(0, book.next) + 1 + dice.Next(Wishes.Length - 1)) % Wishes.Length; // never the same twice
+        (book.asks, book.next) = (book.next, new Wish { sort = Barter.Dried, many = 2 });
+        // A fish only of a kind that was caught in the last days, and lighter than that one: such a one can be had again by then.
+        var may = new List<Wish> { book.next };
+        if (ties) may.Add(new Wish { sort = Barter.Fly, many = 2 });
+        foreach (var k in (caught ?? new()).Where(c => c.hours > (day - 4) * 24 && c.kg >= 0.13f).GroupBy(c => c.kind))
+            may.Add(new Wish { sort = Barter.Fish, kind = k.Key, kg = MathF.Floor(k.Max(c => c.kg) * 8) / 10, many = 1 });
+        may.RemoveAll(w => may.Count > 1 && w.Words == book.asks.Words);
+        book.next = may[dice.Next(may.Count)];
     }
 
-    /// What the trader would like to find next time, and pays more for: so many of them, so much more for each. Nothing is lost by leaving it.
-    static readonly (Barter sort, float kg, int many, int more, string words)[] Wishes =
-    {
-        (Barter.Dried, 0, 2, 3, "말린 생선 둘"),
-        (Barter.Fish, 0.4f, 2, 3, "400 g이 넘는 갓 잡은 물고기 둘"),
-        (Barter.Fly, 0, 2, 2, "손수 맨 플라이 둘"),
-    };
     /// What is asked for on this visit while some of it is wanting, and for the next one; null for nothing.
-    public static string Asks => book.left > 0 ? Wishes[book.asks].words : null;
-    public static string Next => book.next >= 0 ? Wishes[book.next].words : null;
-    /// What one of a sort brings above its worth because it was asked for.
-    public static int More(Barter sort, float kg = 0) => book.left > 0 && Wishes[book.asks] is var w && w.sort == sort && kg >= w.kg ? w.more : 0;
+    public static string Asks => book.asks.Words;
+    public static string Next => book.next.Words;
+    /// What one of a sort brings above its worth because it was asked for: as much again.
+    public static int More(Barter sort, float kg = 0, string kind = "") => book.asks.Fits(sort, kg, kind) ? Worth(sort, kg) : 0;
 
     /// True once in a visit: for the word that it has come, and the one that it goes.
     public static bool Tell(bool going) { bool was = going ? book.warned : book.told; if (going) book.warned = true; book.told = true; return !was; }
 
     /// Parts nothing is made of yet: not offered. Whoever adds a recipe for one takes it out of here.
     static readonly HashSet<Ware> Unused = new() { Ware.Tar, Ware.Brass, Ware.Nails, Ware.Cord, Ware.Sheet, Ware.Wick, Ware.Glass };
-    /// Whether the traveller could use it: the step it is must be the one that comes next, and one blanket is enough.
-    static bool Fits(in Good good) => !Unused.Contains(good.ware) && (good.ware != Ware.Blanket || Have(Ware.Blanket) == 0) && (good.step is not { } thing || Gear.Next(thing) != null)
-        && (good.ware != Ware.Handle || Gear.Level(Gear.Thing.Reel) == 2) && (good.ware != Ware.Leather || Gear.Level(Gear.Thing.Oar) == 0);
+    /// Whether the traveller could use it: there is a step left to make, and one blanket is enough.
+    static bool Fits(in Good good) => !Unused.Contains(good.ware) && (good.ware != Ware.Blanket || Have(Ware.Blanket) == 0) && (good.step is not { } thing || Gear.Next(thing) != null);
     /// Whether it is aboard on this visit.
     public static bool Aboard(in Good good) => Fits(good) && book.sold[(int)good.ware] < good.most && (good.comes == Comes.Always || book.stock.Contains((int)good.ware));
 
@@ -130,12 +142,12 @@ public static class Trade
     /// How many more of a sort he takes today.
     public static int Room(Barter sort) => most[(int)sort] - book.taken[(int)sort];
     /// Written down; what it was worth, 0 when he has enough of them.
-    public static int Bring(Barter sort, float kg = 0)
+    public static int Bring(Barter sort, float kg = 0, string kind = "")
     {
         if (Room(sort) <= 0) return 0;
         book.taken[(int)sort]++;
-        int more = More(sort, kg), worth = Worth(sort, kg) + more;
-        if (more > 0) book.left--;
+        int more = More(sort, kg, kind), worth = Worth(sort, kg) + more;
+        if (more > 0) book.asks.many--;
         book.tally += worth;
         return worth;
     }

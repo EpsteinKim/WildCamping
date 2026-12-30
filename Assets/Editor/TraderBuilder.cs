@@ -27,12 +27,16 @@ public static class TraderBuilder
         var cargo = BoatBuilder.Model(Art + "trader_cargo.fbx", boat.transform, n => World + n switch { "tarp" => "camp_tarp.mat", "blanket" => "camp_blanket.mat", _ => "trader.mat" });
         BoatBuilder.Lods(cargo, 0.35f, 0.1f, 0.012f);
         foreach (var r in cargo.GetComponentsInChildren<MeshRenderer>().Where(r => !r.name.EndsWith("LOD0"))) r.shadowCastingMode = ShadowCastingMode.Off; // farther off the hull's shadow is all one sees
+        // By itself, not in the cargo's levels: it swings about the pole.
+        var flag = cargo.GetComponentsInChildren<MeshRenderer>().First(r => r.name == "trader_flag");
+        flag.transform.SetParent(boat.transform, true);
+        flag.shadowCastingMode = ShadowCastingMode.Off;
         boat.AddComponent<CampSpot>().kind = CampSpot.Kind.Trade;
 
         if (!player.TryGetComponent(out Trader trader)) trader = player.AddComponent<Trader>();
-        (trader.boat, trader.bell) = (boat.transform, SoundBuilder.Takes("Boat/bell"));
+        (trader.boat, trader.flag, trader.bell) = (boat.transform, flag.transform, SoundBuilder.Takes("Boat/bell"));
         var bounce = Object.FindAnyObjectByType<Bounce>();
-        bounce.props = bounce.props.Where(r => r).Concat(boat.GetComponentsInChildren<MeshRenderer>().Where(r => r.name.Contains("_LOD"))).ToArray();
+        bounce.props = bounce.props.Where(r => r).Concat(boat.GetComponentsInChildren<MeshRenderer>().Where(r => r == flag || r.name.Contains("_LOD"))).ToArray();
         EditorUtility.SetDirty(bounce);
         Debug.Log($"TRADER ADDED at {middle}, {(new Vector2(fire.x, fire.z) - edge).magnitude:0.0} m from the fire, {(new Vector2(own.position.x, own.position.z) - middle).magnitude:0.0} m from the boat");
     }

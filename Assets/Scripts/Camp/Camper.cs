@@ -49,6 +49,13 @@ public class Camper : MonoBehaviour
     public (float kg, string kind) TakeFish() { rested = null; return bag.Dequeue(); }
     /// The same, with how far it was roasted if it was put down half done (null if raw), for the stone to go on from there.
     public (float kg, string kind) TakeFish(out CookingSim was) { was = rested; return TakeFish(); }
+    /// This one out of the bag, the rest kept in their order; not the one half roasted.
+    public void TakeFish((float kg, string kind) fish)
+    {
+        var all = bag.ToList(); int i = all.FindIndex(rested != null ? 1 : 0, f => f == fish);
+        if (i < 0) return;
+        all.RemoveAt(i); bag.Clear(); foreach (var f in all) bag.Enqueue(f);
+    }
     public (float kg, string kind) NextFish => bag.Peek();
     /// Whether any fish in the bag is light enough, for the stone: a perch behind a pike may go on it.
     public bool Holds(float most) => bag.Any(f => f.kg <= most);

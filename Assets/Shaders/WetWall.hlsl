@@ -13,12 +13,13 @@ float4 _FallFoot, _FallRight, _FallFace, _FallSun, _FallShade; // see Fall.shade
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
 {
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
+    float3 bare_ = SafeNormalize(input.tangentToWorld[2]);
     UNITY_BRANCH if (input.color.r > 0.002) // not isFrontFace: HDRP leaves that false where a material shows one side only
     {
         float4 own = SAMPLE_TEXTURE2D(_NormalMapOS, s_linear_clamp_sampler, input.texCoord0.xy);
         // On a floor or a roof the picture, laid on from the front, is drawn out into stripes. Its red is the right of one who looks at the fall, which is Brook.Right the other way round.
         float upright = smoothstep(0.92, 0.65, abs(input.tangentToWorld[2].y));
-        input.tangentToWorld[2] = normalize(lerp(input.tangentToWorld[2], mul(own.xyz * 2 - 1, float3x3(-_FallRight.xyz, float3(0, 1, 0), _FallFace.xyz)), upright));
+        input.tangentToWorld[2] = SafeNormalize(lerp(bare_, mul(own.xyz * 2 - 1, float3x3(-_FallRight.xyz, float3(0, 1, 0), _FallFace.xyz)), upright));
         input.color.g = lerp(input.color.g, own.a, upright);
     }
     input.color.r = 0;
@@ -94,5 +95,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // What hangs over sees only dark water and the ledge below it.
     builtinData.bakeDiffuseLighting *= lerp(0.45, 1, smoothstep(-0.7, 0.05, surfaceData.normalWS.y)) * lerp(1, 0.6, Wet(p)) * lerp(lerp(float3(0.86, 1, 1.09), 1, SkyShare()) / moonlight, SkyShare() / moonlit, far);
     builtinData.bakeDiffuseLighting = builtinData.bakeDiffuseLighting * 1.6 + surfaceData.baseColor * _FallSun.rgb * (0.13 + 0.13 * _FallShade.y + 0.12 * far);
+    // One pixel of this rock that is no number, in the lake's mirror (Mirror.cs), is blurred over all of it: the whole shore burnt out white by night. By its bits: the Metal compiler may leave out isnan.
+    if (AnyIsNaN(surfaceData.normalWS) || AnyIsInf(surfaceData.normalWS)) surfaceData.normalWS = bare_;
+    if (AnyIsNaN(surfaceData.baseColor) || AnyIsInf(surfaceData.baseColor)) surfaceData.baseColor = 0.05;
+    if (AnyIsNaN(builtinData.bakeDiffuseLighting) || AnyIsInf(builtinData.bakeDiffuseLighting)) builtinData.bakeDiffuseLighting = 0;
 #endif
 }

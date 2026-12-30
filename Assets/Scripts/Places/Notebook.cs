@@ -23,6 +23,11 @@ public class Notebook : MonoBehaviour
 
     const float Tall = 0.262f, Page = Tall * LastPage.Wide / LastPage.High, Edge = 0.006f;
 
+    float asked = -1;
+    /// Words on screen sent one to the page of what can be made: opened within the next minute it opens there.
+    public void Mention() => asked = Time.time + 60;
+    public int From { get { bool there = Time.time < asked; asked = -1; return there ? GearAt : 0; } }
+
     Renderer book;
     RenderTexture spread;
 

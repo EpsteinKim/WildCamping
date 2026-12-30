@@ -35,6 +35,9 @@ public static class Crafts
         (Gear.Thing.Rest, s => s.told("laid float"), "받침을 깎으면 다른 물가에서도 낚싯대를 걸칩니다"),
         (Gear.Thing.Seat, s => s.told("seat set"), "통나무 자리에 깔 털 방석을 만들 수 있습니다"),
         (Gear.Thing.Crook, s => s.told("seat set"), "자리 곁에 등불을 높이 걸면 낚싯대 끝이 보입니다"),
+        (Gear.Thing.Hull, _ => true, "배 바닥에 송진을 먹이면 배가 훨씬 빨리 나갑니다"),
+        (Gear.Thing.Cradle, _ => true, "뱃전에 걸이를 묶으면 배에서도 낚싯대를 걸쳐 둡니다"),
+        (Gear.Thing.Bowlamp, _ => true, "뱃머리에 장대를 세우면 등불을 높이 걸 수 있습니다"),
     };
 
     /// Under which it is kept that a thing has been spoken of. The line has the key it always had.

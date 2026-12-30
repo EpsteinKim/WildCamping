@@ -409,6 +409,66 @@ public static partial class WalkCheck
         (W, H) = (2560, 1440); Gear.Restore(null); Close();
     }
 
+    /// What is left to see of the boat's things: the tarred hull in the sun, the line while rowing hard, a bite and a strike out of the cradle, and a journey saved with all of it and read into a new world. Tools/unity.sh WalkCheck.BoatEnds "WALKED"
+    public static void BoatEnds()
+    {
+        Gear.Restore(null); Ready(10, 2);
+        rower = player.GetComponent<Rower>();
+        var (boat, lamp) = (rower.boat, player.GetComponent<Lantern>()); var rod = (Transform)Of(angler, "rod");
+        (W, H) = (1280, 720);
+        void Aside(string name, Vector3 from, Vector3 to)
+        {
+            var (stood, turned, lies) = (cam.transform.position, cam.transform.rotation, new Pose(rod.position, rod.rotation));
+            int guided = Settings.Now.guide; Settings.Now.guide = 0;
+            cam.transform.position = boat.transform.TransformPoint(from); cam.transform.LookAt(boat.transform.TransformPoint(to)); rod.SetPositionAndRotation(lies.position, lies.rotation); Shot(name);
+            (cam.transform.position, cam.transform.rotation) = (stood, turned); rod.SetPositionAndRotation(lies.position, lies.rotation); Settings.Now.guide = guided;
+        }
+        void With(object on, string what, object value) => on.GetType().GetMethod(what, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(on, new[] { value });
+        void Board()
+        {
+            var at = boat.transform.position;
+            Walk(at, 2.4f); Look(at + Vector3.up * 0.2f); Until(() => line.Contains("타기"), 10); Play(0.1f, true); Until(() => rower.Aboard, 16);
+        }
+        void Ahead() => Look(boat.transform.position + boat.transform.forward * 30 + Vector3.down * 5);
+        foreach (var t in new[] { Gear.Thing.Oar, Gear.Thing.Oar, Gear.Thing.Hull, Gear.Thing.Cradle, Gear.Thing.Bowlamp }) Gear.Made(t);
+        Call(boat, "Bind"); Aside("shore", new(2.6f, 1.5f, -1.6f), new(0, 0.1f, 0.2f));
+        Board(); Play(2); Ahead(); drive = 1;
+        for (int i = 0; i < 4; i++)
+        {
+            Play(4); Shot($"row-{i}");
+            Vector3 low = Vector3.one * 99, high = -low;
+            for (int k = 0; k < 45; k++) { Play(Dt * 0.5f); var p = boat.transform.InverseTransformPoint(angler.Sim.FloatPosition); (low, high) = (Vector3.Min(low, p), Vector3.Max(high, p)); }
+            Debug.Log($"WALK rowing {boat.Sim.Speed:0.0} m/s: laid {angler.Laid}, line {angler.Sim.LineLength:0.00} m, pull {angler.Sim.Tension:0.0} N, broken {angler.Sim.LineBroken}, the float in the boat's space from {low} to {high}, tip {boat.transform.InverseTransformPoint(angler.Sim.Line[0])}");
+        }
+        drive = -1; Play(3); drive = 0; Play(3);
+        rower.Use(null); Play(3); Aside("sun", new(2.3f, 1.1f, 2.6f), new(0, 0.35f, 1.1f));
+        // Without the anchor the boat drags the float faster than a fish follows it.
+        Call(player.GetComponent<Anchoring>(), "Awake"); Ahead(); bool held = Until(() => line.Contains("닻 내리기"), 15); Play(0.1f, true); Play(6);
+        angler.PutOn(Food.Worm); Ahead(); Cast(); Play(3); Call(angler, "Lay"); Play(3); Ahead(); Shot("lies");
+        Debug.Log($"WALK anchored {held} {boat.Sim.Anchor != null}, {boat.Sim.Velocity.magnitude:0.00} m/s, laid {angler.Laid}");
+        angler.Meet(Species.Of("무지개송어"), 1, 22, angler.Sim.HookPosition + new Vector3(2, -0.5f, 2));
+        if (Until(() => angler.Sim.Fish is FishState.Nibbling or FishState.Taking, 60))
+        {
+            Play(0.3f); Shot("knocks"); Debug.Log($"WALK knocks: {angler.Sim.Fish}, \"{line}\"");
+            Until(() => angler.Sim.Fish == FishState.Taking, 30); Play(0.35f); Shot("takes"); Debug.Log($"WALK takes: {angler.Sim.Fish}, \"{line}\"");
+            Press(); for (int i = 0; i < 5; i++) { Shot($"struck-{i}"); Play(0.2f); }
+            Play(1); Shot("fight"); Debug.Log($"WALK struck: {angler.Sim.Fish}, laid {angler.Laid}, line {angler.Sim.LineLength:0.0} m, \"{line}\"");
+            if (angler.Sim.Fish == FishState.Hooked) { angler.Sim.Break(); Play(4); Call(angler, "NewRig"); Play(1); }
+        }
+        // The journey: written with the rod in the cradle and the lantern on the pole, read in a world just opened.
+        void Parts() { foreach (var part in new Component[] { boat, lamp, player.GetComponent<Pouch>() }) Call(part, "Start"); }
+        string kept = Path.GetFullPath(folder) + "/save";
+        Save.Folder = kept; Directory.CreateDirectory(kept); Parts();
+        With(lamp, "Board", boat); With(lamp, "Light", true); Ahead(); drive = 1; Play(5); drive = 0; Play(1);
+        var lay = boat.transform.position; Save.Restart(); bool wrote = Save.Write();
+        Debug.Log($"WALK written {wrote}: laid {angler.Laid}, {string.Join(" ", Gear.Kept())}, lantern {boat.transform.InverseTransformPoint(lamp.lantern.position)}");
+        Gear.Restore(null); Ready(10, 2); rower = player.GetComponent<Rower>(); (boat, lamp, rod) = (rower.boat, player.GetComponent<Lantern>(), (Transform)Of(angler, "rod")); (W, H) = (1280, 720);
+        Call(player.GetComponent<Pouch>(), "Awake"); Save.Folder = kept; Parts(); bool read = Save.Continue(); Save.Close(); Play(3); Ahead(); Play(0.2f); Shot("read");
+        Debug.Log($"WALK read {read}: {(boat.transform.position - lay).magnitude:0.00} m off, aboard {rower.Aboard}, laid {angler.Laid}, {string.Join(" ", Gear.Kept())}, cradle {(bool)boat.Cradle}, lantern {boat.transform.InverseTransformPoint(lamp.lantern.position)}, corner and line: \"{line}\"");
+        drive = 1; Play(5); Shot("read-row"); drive = 0; Debug.Log($"WALK rowing again: laid {angler.Laid}, {boat.Sim.Speed:0.0} m/s");
+        (W, H) = (2560, 1440); Gear.Restore(null); Close();
+    }
+
     /// The float rod in a rest: in the stick that others left, in one's own from the eye and from the side, saved and taken up again, a take as a strip every 0.1 s, and what becomes of a bite with the angler 5, 15 and 30 m off, who runs back. Tools/unity.sh WalkCheck.Rest "WALKED"
     public static void Rest()
     {

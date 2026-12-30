@@ -225,11 +225,11 @@ public static class Gear
             Thing.Grip => "빈 찌 거두기 " + Quicker(Empty(reel, grip), Empty(reel, 0)),
             Thing.Loops => "미끼 꿰기 " + Quicker(3.1f / Loose, 3.1f),
             Thing.Rack => "생선 여섯 마리를 말림, 처음보다 셋 더",
-            Thing.Bell => $"방울이 {Rings(1):0} m까지 또렷이 들림, 처음보다 {Rings(1) - Rings(0):0} m 멀리",
             Thing.Oar or Thing.Hull => $"섬까지 {Trip(oar, hull).island}초, 처음보다 {Trip(0, 0).island - Trip(oar, hull).island}초 빠름",
             Thing.Trap => "불가에서 F로 들고, 개울에 저녁에 담갔다 아침에 걷음",
-            Thing.Cradle => "배에서 찌를 던지고 F로 걸쳐 둠",
-            Thing.Bowlamp => "등불을 들고 타면 뱃머리에 높이 걸림",
+            Thing.Cradle => "노를 젓는 동안 낚싯대가 뱃전에 걸려 있음",
+            Thing.Bowlamp => "뱃머리 장대에 등불을 걸 수 있음",
+            Thing.Bell => $"방울이 {Rings(1):0} m까지 또렷이 들림, 처음보다 {Rings(1) - Rings(0):0} m 멀리",
             _ => "",
         };
     }

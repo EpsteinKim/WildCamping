@@ -101,6 +101,8 @@ public class Trees : MonoBehaviour
         return go;
     }
 
+    const float Core = 0.35f; // of its width
+
     /// Where one of the terrain's trees or stones is. Trees stand nearly upright; stones and fallen wood lean with the slope and are sunk into it.
     public static Pose Stand(TerrainData data, Vector3 origin, TreeInstance t)
     {
@@ -162,6 +164,9 @@ public class Trees : MonoBehaviour
                 Place(t, out var at, out var turn, out var scale);
                 var made = Instantiate(looks[t.prototypeIndex], at, turn, patch.near.transform);
                 made.transform.localScale = scale;
+                // A small fir in the open lay wholly in its own shadow, whichever of its models cast it, and stood there black: only what is near its stem casts one, and the sun reaches the outer boughs.
+                if (t.prototypeIndex == 2 && t.heightScale < 0.6f)
+                    foreach (Transform part in made.transform) if (part.name.EndsWith("_shadow")) part.localScale = Vector3.Scale(part.localScale, new Vector3(Core, 1, Core));
                 if (t.lightmapColor.a == Block && made.TryGetComponent<LODGroup>(out var seen))
                 {
                     var levels = seen.GetLODs();

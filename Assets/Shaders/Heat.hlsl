@@ -690,7 +690,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // On the stick by the fire raw silver is grey with a warm sheen, not a mirror of the flames and the cook's light: as a mirror (metallic 0.2,
     // wet 0.86) it was porcelain, the whitest thing in the picture at dusk.
     float rawStick = whole * (1 - onStone) * (1 - saturate(flank.y * 2));
-    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, min(surfaceData.perceptualSmoothness, 0.66), rawStick);
+    surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, max(surfaceData.perceptualSmoothness, 0.8), rawStick); // raw: a silver gloss, by firelight too where all colours are orange
     surfaceData.metallic *= 1 - 0.6 * onStone; // lying flat under the noon sky it mirrored it whole, a can of foil
     surfaceData.perceptualSmoothness *= 1 - 0.3 * onStone * whole;
 
@@ -713,6 +713,11 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     builtinData.bakeDiffuseLighting *= min(surfaceData.baseColor / max(skin, 0.02), 3); // at most three times: over the black pupil the cooked eye's sky light came out forty times, a lamp by night
     // A little cool light of the night sky on its upper side, so that by the fire raw silver stays cooler than golden brown.
     builtinData.bakeDiffuseLighting += whole * surfaceData.baseColor * float3(0.45, 0.58, 1.0) * 0.1 * saturate(surfaceData.normalWS.y * 0.6 + 0.4) / GetCurrentExposureMultiplier();
+    // By firelight every colour is orange; the four stages part by their surface too: raw a silver gloss (above), turning pale and matt (through),
+    // done a greasy sheen over the amber, near burnt matt black with embers glowing only along the fin edges and the tail.
+    float sheen = whole * (1 - onStone * 0) * smoothstep(0.6, 0.9, flank.y) * (1 - nearBurnt) * (1 - black);
+    surfaceData.perceptualSmoothness = max(surfaceData.perceptualSmoothness, 0.58 * sheen);
+    builtinData.emissiveColor += float3(1, 0.28, 0.04) * crispRim * nearBurnt * smoothstep(0.62, 0.85, Grain(p * _Low.w * 30 + float3(0, _FireTime * 0.4, 0))) * 2.5 / GetCurrentExposureMultiplier();
     // A crust about to burn is dry and porous: it mirrors the flames less than any smooth skin (F0 0.04 at least in the metallic way). By night
     // two thirds of what one saw of it was that mirror, however dull (GrillCheck.ProbeNight), so its mirror is given as a colour of its own.
     if (nearBurnt > 0.001)

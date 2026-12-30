@@ -121,6 +121,13 @@ yy, xx = np.mgrid[0:N, 0:N]
 eyes = ((xx / N - 0.968) ** 2 + (yy / N - 0.040) ** 2 < 0.035 ** 2) | ((xx / N - 0.968) ** 2 + (yy / N - 0.110) ** 2 < 0.035 ** 2)
 flat = np.clip(cooked / np.maximum(wide, 1e-3), 0.55, 1.6) * mean[None, None, :]
 cooked = np.where(eyes[..., None], cooked, flat)
+# Small dark specks (a few texels, the scan's char crumbs and grill dust) read as an even speckle over a done fish on the stone: each texel held
+# to no darker than 0.8 of the skin round it within a few texels, so only the grain and the larger shading stay.
+near = blur(cooked, got, 3)
+lumC, lumN = cooked.mean(axis=2), near.mean(axis=2)
+lift = np.where(eyes, 1.0, np.maximum(1.0, lumN * 0.8 / np.maximum(lumC, 1e-3)))
+cooked = cooked * lift[..., None]
+print('SPECKS', int((lift > 1.02).sum()), 'texels lifted')
 print('FLAT', mean.round(3), 'the even colour')
 for name, img_ in (('before', before), ('after', cooked)):
     o_ = bpy.data.images.new(name, N, N, alpha=True)

@@ -45,8 +45,8 @@ public class GearTests
         bag.Add(Food.Scrap);
         Assert.That(Gear.With(Food.Scrap, Have, all), Is.Null, "five kinds for the second");
         for (int i = 0; i < 9; i++) foreach (Gear.Thing t in System.Enum.GetValues(typeof(Gear.Thing))) Gear.Made(t);
-        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 3, 2, 1, 2, 1, 3, 2, 1, 1, 2, 2, 1, 1, 1, 1, 0, 1 }));
-        Assert.That(Gear.Room, Is.EqualTo(16));
+        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 4, 3, 1, 2, 2, 3, 2, 1, 1, 2, 2, 1, 2, 1, 2, 0, 1 }));
+        Assert.That(Gear.Room, Is.EqualTo(20));
         Gear.Restore(new List<int> { 9, 1 });
         Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }), "a save from before the later things");
     }
@@ -74,8 +74,8 @@ public class GearTests
     public void EachStepIsFeltAndSaysByHowMuch()
     {
         float last = Gear.Empty(0, 0);
-        for (int i = 1; i <= 3; i++) { float now = Gear.Empty(i, 0); Assert.That(last - now, Is.GreaterThan(0.5f), "reel " + i); last = now; }
-        for (int i = 1; i <= 2; i++) { float now = Gear.Empty(3, i); Assert.That(last - now, Is.GreaterThan(0.4f), "grip " + i); last = now; }
+        for (int i = 1; i <= 4; i++) { float now = Gear.Empty(i, 0); Assert.That(last - now, Is.GreaterThan(0.5f), "reel " + i); last = now; }
+        for (int i = 1; i <= 2; i++) { float now = Gear.Empty(4, i); Assert.That(last - now, Is.GreaterThan(0.4f), "grip " + i); last = now; }
         var told = new List<string>();
         void Hear(string words) => told.Add(words);
         Gear.Proved += Hear;
@@ -94,7 +94,7 @@ public class GearTests
         finally { Gear.Proved -= Hear; }
         foreach (Gear.Thing thing in System.Enum.GetValues(typeof(Gear.Thing)))
             for (; Gear.Next(thing) != null; Gear.Made(thing)) Assert.That((Gear.Gain(thing) != "", Gear.Name(thing) != thing.ToString()), Is.EqualTo((true, true)), thing.ToString());
-        Assert.That(Gear.Now(Gear.Thing.Reel), Does.Match("^빈 찌 거두기 5.5초, 처음보다 [23].*초 빠름$"));
+        Assert.That(Gear.Now(Gear.Thing.Reel), Does.Match("^빈 찌 거두기 5초, 처음보다 [234].*초 빠름$"));
         foreach (Gear.Thing thing in System.Enum.GetValues(typeof(Gear.Thing))) if (Gear.Most(thing) > 0) Assert.That(Gear.Now(thing), Is.Not.Empty, thing.ToString());
     }
 

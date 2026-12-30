@@ -320,7 +320,7 @@ public class Trap : Chore
         if (act != Act.None) return;
         if (s.where == 1 && Water(out var at, out var yaw))
         {
-            s.lured = pouch && pouch.Count(Food.Scrap) > 0 && pouch.Take(Food.Scrap);
+            s.lured = pouch && pouch.Spend(Food.Scrap);
             way = Flat(at - transform.position).normalized;
             edge = Shore(at);
             (s.at, s.laid, s.bank, act, t, sprayed, damp) = (at, Save.Clock(), edge - way * 0.35f, Act.Lay, 0, false, true);

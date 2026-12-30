@@ -1109,7 +1109,7 @@ public partial class Angler
         if (!this) { Gear.Changed -= ShowGear; return; } // of a world left behind
         ShowMended();
         lineSkin.SetColor("_BaseColor", Color.Lerp(lineBare ??= lineSkin.GetColor("_BaseColor"), new Color(0.72f, 0.56f, 0.26f), 0.35f * Gear.Level(Gear.Thing.Line)));
-        int oiled = Gear.Level(Gear.Thing.Reel), greased = Gear.Level(Gear.Thing.Line);
+        int oiled = Mathf.Min(3, Gear.Level(Gear.Thing.Reel)), greased = Gear.Level(Gear.Thing.Line);
         for (int i = 0; i < 2; i++) if (greased > 0 && !spooledLine[i] && models[i].spool.TryGetComponent<MeshFilter>(out var drawn)) { spooledLine[i] = Apart(drawn); polished[spooledLine[i]] = spooledLine[i]; }
         foreach (var r in models.SelectMany(m => m.GetComponentsInChildren<Renderer>(true)))
             r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m =>

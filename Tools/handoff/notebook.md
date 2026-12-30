@@ -203,3 +203,9 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - `WalkCheck.Papers` photographs the held sheet with several glows and whites at noon, in the evening, by the lantern and by the fire (Logs/walk/503). Chosen (Journal.Lit): day glow 0.1, white 0.7, no gloss: paper 189, ink 57 of 255 at noon. Night glow 0.3: by the lantern paper 47, ink 7; by the fire 44 and 7. The lights stand behind the sheet, so its face stays dark: still to mend.
 - Pen strokes 7, letters' outline 1.1, mip bias -0.6 of LastPage.Blank.
 - Trap: drawing, row under Bait, goal "trap" (Goals.Now.trap 1 to lay, 2 in the arms, 3 to lift; until the first "trap n" is in the diary), sentence in Diary.Trapped.
+
+## Resin, leather, the trader's parts (2026-12-30)
+- Food.Resin (two twigs), Food.Leather (skin and oil, after a fish of 1 kg) are Stuffs; Tar to Glass are Foods too (Stuff.Bought), lie in the same box and come from Trade.Take by Stuff.Of(ware). Trade.Unused is gone: a part is offered while a step still to come takes more of it than lies in the box (Gear.Wants).
+- New last steps: Reel 4 (brass, oil), Lantern 3 (wick, glass), Cloth 2 (sheet, thread: 20 things), Hull 2 (tar, nails: Rough 0.5), Bowlamp 2 (brass, nails: Gear.Shade 1.5, a dish on the pole in Boat.Dress). Seconds in Gear.Trips measured by WalkCheck.Parts, which photographs all of it (Logs/walk/504, 505; near 12 GB: split it before adding to it).
+- The bench's sheet writes as large as fits (WorkbenchPage.Draw), keys as caps (Keys, from Controls.Signs).
+- Still to do: oil and resin melted in a small pot at the fire's edge, by the notes on real footage from arms; the paper's front by the fire stays dim.

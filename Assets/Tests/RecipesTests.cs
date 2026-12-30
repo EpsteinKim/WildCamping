@@ -66,6 +66,13 @@ public class RecipesTests
         Stuff.Restore(Stuff.Kept(new[] { Food.Cord, Food.Twigs }));
         Assert.That(Stuff.Have(Food.Cord), Is.EqualTo(2));
         Stuff.Restore(null);
+        board.Show(Food.Leather, now);
+        Assert.That((board.Picked.learnt, board.Picked.hint), Is.EqualTo((false, "1 kg이 넘는 물고기를 낚으면 가죽을 뜰 만한 껍질이 나온다")));
+        all.Add(new Catch { kind = "잉어", kg = 1.4f, hours = 13 });
+        bag.AddRange(new[] { Food.Scrap, Food.Scrap }); Stuff.Put(Food.Oil);
+        board.Show(Food.Leather, now);
+        Assert.That((board.Picked.can, board.Picked.name), Is.EqualTo((true, "생선 가죽")));
+        Stuff.Restore(null);
         foreach (var s in Gear.Stuffs) Assert.That(Gear.Steps.Count(g => g.needs.Contains(s.gives.Value)), Is.GreaterThanOrEqualTo(2), s.does);
     }
 }

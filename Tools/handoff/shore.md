@@ -383,3 +383,9 @@ Look: Eyes 738.5 (closed evening, still dry; rain in the evening is 930.5, day 3
 - The moon, clear 21:00: with 0.08 of it beyond 60 m the trunks were 69 from the boat (75 to 146 m) before 55, all but gone; at 12 m, with nearly all of it, 193 beside moonlit rock of 126. Now a quarter of it at any distance, reckoned between the two: 100 to 115 from the boat, 115 to 130 at 12 m. NOT rendered. A lantern beside them gets a quarter back too.
 - The fallen firs (lies_wood_*, copies of `deadwood`) go with it, not looked at. The `snag` trunks have a mark of their own (_Thickness 0.42, PlacesBuilder.Bay): the world must be built anew for it. Seen at 21:00 from 9 m with the mark set by hand: 23 to 65, pebbles beside them 69; not in rain, and no picture without the mark.
 - The hand by night on open water keeps the whole raised sky: `share` in Bounce.cs takes it back in the wood and at dusk only. Not on purpose as far as code and history tell; hands' file, not changed.
+
+## 2026-12-30, white squares on the ridge by night: the check, not the game
+- HDRP's low-resolution clouds remember earlier pictures. Old light is thrown out only where five of nine samples about it are sky (VolumetricClouds.compute, WITH_REJECTION); in the gaps between trees on a ridge it fades by about a sixteenth a sample, one frame in four. WalkCheck leapt from evening to night and took its picture after 19 frames.
+- Seen from the camp's bank (Logs/ev/squares.jpg): 17.8 then 21.6 h gives the squares and their mirror in the lake; 240 frames more of the same night, or `HDCamera.Reset()` after the leap, and they are gone.
+- `WalkCheck.Shot` now resets when the hour is more than 0.1 h from the last picture's. The game runs 100 s to the hour and Sleeper resets behind shut lids; that a dusk lived through leaves nothing is reckoned, not rendered.
+- A new check that leaps in the hours has to do the same (map.md 19).

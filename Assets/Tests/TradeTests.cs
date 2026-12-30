@@ -46,6 +46,20 @@ public class TradeTests
         Assert.That(System.Enum.GetValues(typeof(Barter)).Length, Is.EqualTo(Trade.Kept().taken.Count));
     }
 
+    /// What can be had comes first, then the part a step one has learnt of is short of, then the rest.
+    [Test] public void TheListBeginsWithWhatCanBeHad()
+    {
+        Stuff.Restore(null);
+        var none = new List<Catch>();
+        var many = Enumerable.Range(0, 20).Select(i => new Catch { kind = "산천어", kg = 1.2f, hours = 80 + i, where = "호수 한가운데" }).ToList();
+        for (int i = 0; i < 4; i++) foreach (Gear.Thing t in System.Enum.GetValues(typeof(Gear.Thing))) if (Gear.Next(t) is { } s && !s.needs.Any(Stuff.Bought)) Gear.Made(t);
+        Assert.That((Trade.Rank(Of(Ware.Tea), true, none), Trade.Rank(Of(Ware.Tea), false, many)), Is.EqualTo((0, 2)));
+        Assert.That((Trade.Rank(Of(Ware.Tar), false, none), Trade.Rank(Of(Ware.Tar), false, many)), Is.EqualTo((2, 1)), "wanted once one knows what for");
+        Stuff.Put(Food.Tar, 1);
+        Assert.That(Trade.Rank(Of(Ware.Tar), false, many), Is.EqualTo(2), "one lies in the box");
+        Stuff.Restore(null);
+    }
+
     /// What a good gives, sold back as it is or made into the dearest thing it can go into with stuff that costs nothing but a walk, brings no more than it cost.
     [Test] public void NothingIsGainedByGoingRoundInACircle()
     {

@@ -59,7 +59,7 @@ Shader "WildCamping/Smoke"
                 float overPot = _HungPot.w > 0 ? smoothstep(_HungPot.w + 0.15, _HungPot.w + 0.05, length(pot.xz)) * smoothstep(0.03, 0.08, pot.y) : 0;
                 float3 q = p * 0.55 - float3(0, _FireTime * 0.22, 0);
                 float puff = Grain(q) * 0.6 + Grain(q * 2.7) * 0.4;
-                float young = _Steady > 0 ? 0 : saturate((1 - _Small) * 1.5); // a copy of the fire's smoke elsewhere read the fire's _Small and drew solid round discs while it was 0
+                float young = _Steady > 0 ? 0.3 * _Steady : saturate((1 - _Small) * 1.5); // a copy of the fire's smoke elsewhere read the fire's _Small and drew solid round discs while it was 0; with none at all (SmokerCheck 04) the puffs were too thin to be seen: a little of it fills them
                 float a = round * round * saturate((puff - 0.42 + round * 0.25) * 3 + young);
                 // Steam is one torn veil, not balls: the noise, stretched upward into wisps, eats the edge of each disc, and it is gone half a metre up.
                 // (The noise is looked up at its own scale, never at one that changes from place to place: that drew fine combs and a straight edge.)

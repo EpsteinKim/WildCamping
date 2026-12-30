@@ -595,7 +595,7 @@ public class Drying : Chore
             steady.SetFloat("_Steady", 1);
             (look.sharedMaterial, look.shadowCastingMode, look.receiveShadows) = (steady, ShadowCastingMode.Off, false);
             var main = fume.main;
-            (main.maxParticles, main.startSize, main.startLifetime, main.startColor) = (28, new ParticleSystem.MinMaxCurve(1.1f, 1.6f), new ParticleSystem.MinMaxCurve(5, 7), new ParticleSystem.MinMaxGradient(new Color(0.6f, 0.64f, 0.7f, 0.8f))); // blue-grey; red under 0.7 so the shader does not take it for steam
+            (main.maxParticles, main.startSize, main.startLifetime, main.startColor) = (28, new ParticleSystem.MinMaxCurve(2.75f, 4f), new ParticleSystem.MinMaxCurve(5, 7), new ParticleSystem.MinMaxGradient(new Color(0.6f, 0.64f, 0.7f, 1))) // the strongest of the three tried (SmokerCheck 04): the two thinner were not seen at all; // blue-grey; red under 0.7 so the shader does not take it for steam
             var rate = fume.emission;
             (rate.rateOverTime, rate.enabled) = (4.5f, false);
             var mouth = fume.shape;

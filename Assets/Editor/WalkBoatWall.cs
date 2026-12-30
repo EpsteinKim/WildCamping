@@ -91,7 +91,10 @@ public static partial class WalkCheck
     }
 
     /// A lure whittled by the fire from the pouch on, each step at its middle; then at the rod tip, and drawn past two metres off at noon, bitten by six fish. Tools/unity.sh WalkCheck.Whittled "WALKED"
-    public static void Whittled()
+    public static void Whittled() => Whittled(false);
+    /// Only the hands: the same steps at seven in the evening and at noon, there a stroke every tenth of a second (more pictures than some 25 are too much memory). Tools/unity.sh WalkCheck.WhittledHands "WALKED"
+    public static void WhittledHands() => Whittled(true);
+    static void Whittled(bool hands)
     {
         Ready(19, 2);
         const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Instance;
@@ -108,20 +111,34 @@ public static partial class WalkCheck
         foreach (var log in camper.fire.Sim.Logs) (log.Burnt, log.Caught) = (0.3f, 1);
         camper.fire.Sim.Light(); Play(3);
         Debug.Log($"WALK can whittle {pouch.CanWhittle}, by the fire {tying.Here}, flame {camper.fire.Sim.Flame:0.00}");
+        string mark = "";
+    again:
         camper.Tick(Dt, false, false, 0, false, true); Play(1);
         Debug.Log($"WALK pouch: {pouch.Offer(null)}");
+        for (int i = 0; i < 4 && !pouch.Offer(null).Contains("루어 깎기"); i++) Turn();
         Play(0.2f, true);
         Debug.Log($"WALK whittling {whittling.Busy}, left in the pouch {pouch.Count(Food.Twigs) + pouch.Count(Food.Feather)}");
-        void At(float seconds, string name) { Play(seconds); Debug.Log($"WALK {name}: {whittling.Offer(null)}"); Shot(name); }
+        Debug.Log($"WALK sun {Day.ToSun(Day.Clock).y:0.000}, raise {Day.Raise:0.00}, twilight {Day.Twilight:0.00}");
+        void At(float seconds, string name) { Play(seconds); Debug.Log($"WALK {name}: {whittling.Offer(null)}"); Shot(mark + name); }
         void Turn() { wheel = 1; Play(Dt * 1.5f); }
         At(2, "1-shape"); Turn();
         At(0.5f, "2-stout"); Play(Dt * 1.5f, true);
-        At(3.4f, "3-carve"); for (int i = 0; i < 4; i++) { Play(0.2f); Shot($"3-stroke{i}"); }
+        At(3.4f, "3-carve"); for (int i = 0; i < (hands ? mark == "" ? 0 : 8 : 4); i++) { Play(hands ? 0.1f : 0.2f); Shot($"{mark}3-stroke{i:00}"); }
         Until(() => whittling.Now.Choosing, 9); Turn(); Play(Dt * 1.5f, true);
         At(1.05f, "4-pebble"); Until(() => whittling.Now.Choosing, 9); Turn(); Play(Dt * 1.5f, true);
         At(1.9f, "5-soot"); Until(() => whittling.Now.Step == Carving.Step.Dress, 9);
-        At(1.3f, "6-hooks"); Until(() => whittling.Now.Made, 9);
+        bool off = hands && mark == "";
+        if (off) { At(0.35f, "5-off0"); At(0.25f, "5-off1"); }
+        At(off ? 0.7f : 1.3f, "6-hooks"); Until(() => whittling.Now.Made, 9);
         At(1.2f, "7-seen"); Play(2);
+        if (hands)
+        {
+            if (mark != "") { Close(); return; }
+            mark = "noon-";
+            Object.FindAnyObjectByType<Day>().Show(12); UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset();
+            angler.Spares = 2; pouch.Put(Food.Twigs); pouch.Put(Food.Feather); camper.fire.Sim.Add(); Play(1);
+            goto again;
+        }
         Debug.Log($"WALK made {string.Join(",", Carving.Kept())}, on the line {angler.Carved}, floats {angler.Wooden}, spares {angler.Spares}");
         // The slim pale one for the water, with six fish's marks.
         angler.Keep(Carving.Cut.Slim);

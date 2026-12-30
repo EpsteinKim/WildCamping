@@ -378,3 +378,9 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - The brown blade at the shore in Logs/input/play-07 of another worktree is an object, not a reflection; `shore` has it.
 - In the boat against the sun the flank of trout and minnow is dark: light, not the pose.
 - Letting go is offered only where the water over the stones one sees is deep enough. Along both banks of the brook, 2300 places within 0.4 m of the edge: all of them before, now 90 % for a masu of 0.15 kg, 81 % at 0.8 kg, 76 % at 2 kg.
+
+## Whittling (Whittling.cs, 2026-12-30)
+- From films with the carver's own eye (YouTube Ve-jVpUIE-E, v5Uaf7hfUTQ, d7xorFkowhw, 99kSC1kUI8c): the wood stands up and away, the holding thumb along its near side just behind the cut, fingers round the far side; the knife comes across from the right, its back and the thumb on it towards the eye. `Grips.Wood` and `Grips.Knife` are solved for that (holds.py `wood`, `knife`; `GRIPS=wood,knife STEPS=5000 Tools/make_hands.sh grips code`, 80 s; `code` writes all other grips too, rounded elsewhere: take only the two lines).
+- A stroke (`m` counts them all): slow start, slips out at 0.6 (where Shavings lets the curl go), back, wood turned by some 47 degrees while the fingers are loose, the left hand goes after the cut in the same moment. Length, start and slant differ by stroke. `Skin` is the wood's reach in the blade's direction (Shape in make_carved.py without its facets), so the edge lies on it within a millimetre by reckoning; not measured.
+- `Bounce.Fireside`: skin by the hearth with the sun down to 9 degrees under takes the raised dusk sky at 0.6 and warmer; it was plaster. Nothing by day, nothing in deep night. Everything done by the fire at dusk has it, only whittling was looked at.
+- Pictures: `WalkCheck.WhittledHands`, 24 at 2560x1440 are all that fit under 12 GB.

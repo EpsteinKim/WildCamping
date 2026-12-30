@@ -1,0 +1,32 @@
+// What Mirror.cs does with a face of the water's mirror before HDRP blurs it: one pixel that is no number would be spread over all of it, and everything beside the water burnt out white.
+// First the bad ones are counted and written down, then blotted out. In two passes, as Metal cannot read and write this format (R11G11B10) at once.
+#pragma only_renderers d3d11 vulkan metal
+#pragma kernel Find
+#pragma kernel Blot
+
+#define MOST 16384 // Mirror.Most; shortcut: more bad pixels on one face stay, raise it if the warning ever says so
+TextureCube<float4> _Seen;
+SamplerState sampler_point_clamp;
+RWTexture2DArray<float4> _Mirror;
+RWStructuredBuffer<uint> _Bad; // how many, then where: x, y and face in 11, 11 and 3 bits
+uint _Face, _Size;
+
+[numthreads(8, 8, 1)]
+void Find(uint2 at : SV_DispatchThreadID)
+{
+    float2 p = (at + 0.5) / _Size * 2 - 1;
+    float3 way = _Face == 0 ? float3(1, -p.y, -p.x) : _Face == 1 ? float3(-1, -p.y, p.x) : _Face == 2 ? float3(p.x, 1, p.y) : _Face == 3 ? float3(p.x, -1, -p.y) : _Face == 4 ? float3(p.x, -p.y, 1) : float3(-p.x, -p.y, -1);
+    // By the bits: the compiler may take isnan for never true.
+    if (!any((asuint(_Seen.SampleLevel(sampler_point_clamp, way, 0).rgb) & 0x7F800000u) == 0x7F800000u)) return;
+    uint n;
+    InterlockedAdd(_Bad[0], 1, n);
+    if (n < MOST) _Bad[n + 1] = at.x | at.y << 11 | _Face << 22;
+}
+
+[numthreads(64, 1, 1)]
+void Blot(uint n : SV_DispatchThreadID)
+{
+    if (n >= min(_Bad[0], MOST)) return;
+    uint at = _Bad[n + 1];
+    _Mirror[uint3(at & 2047, at >> 11 & 2047, at >> 22)] = 0;
+}

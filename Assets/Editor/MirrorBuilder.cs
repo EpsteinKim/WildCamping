@@ -39,6 +39,8 @@ public static class MirrorBuilder
         foreach (var (water, reach) in new[] { (angler.water, 12000f), (angler.pond, 80f) }) if (water) Reflect(water, reach, ground);
     }
 
+    static ComputeShader Cleaner => AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Shaders/MirrorClean.compute");
+
     internal static void Reflect(WaterSurface water, float reach, Terrain ground)
     {
         // At one's feet HDRP's 0.95 smeared the sun over 2.5 degrees, a white blotch; now it breaks into small sharp glints. From 100 m on it is as rough as before, for waves too small to be drawn there.
@@ -70,7 +72,7 @@ public static class MirrorBuilder
         Set(FrameSettingsField.LODBiasMode, true);
         (probe.frameSettings.lodBiasMode, probe.frameSettings.lodBias) = (LODBiasMode.ScaleQualitySettings, 0.5f);
         var mirror = go.AddComponent<Mirror>();
-        (mirror.water, mirror.ground) = (water, ground);
+        (mirror.water, mirror.ground, mirror.clean) = (water, ground, Cleaner);
         probe.enabled = false; // Mirror switches it on, or the first frames would draw it unasked
     }
 
@@ -97,6 +99,8 @@ public static class MirrorBuilder
             probe.enabled = true;
             probe.PrepareCulling();
             ReflectionProbe.UpdateCachedState(); // or culling still knows the box as it was saved
+            if (!mirror.clean) mirror.clean = Cleaner; // a world built before it
+            mirror.Watch(true);
             var left = typeof(HDProbe).GetMethod("HasRemainingRenderSteps", own);
             for (int i = 0, rounds = 0; i < 20; i++)
             {
@@ -110,6 +114,8 @@ public static class MirrorBuilder
                 typeof(HDProbe).GetField("m_LastStepFrameCount", own).SetValue(probe, -1);
                 cam.Render();
             }
+            AsyncGPUReadback.WaitAllRequests(); // its warning of bad pixels
+            mirror.Watch(false);
         }
     }
 

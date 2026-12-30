@@ -1395,6 +1395,94 @@ public static partial class HandsCheck
             Sheet($"lifts-lure-{what}"); // each at once: an error in a later lift cost all of run 616
         }
     });
+    /// `Ashore`: a carp too heavy for the line, from the landing until both hands have it, every 0.1 s.
+    static void Ashore() => Run(() =>
+    {
+        FilmSize(); Columns = 8;
+        UnityEngine.Random.InitState(2); Call(angler, "NewRig"); Step(1); Thrown(Tackle.Float); Step(1);
+        Land("잉어", 3.6f);
+        for (int f = 0; f < 32; f++)
+        {
+            Step(0.1f);
+            Debug.Log($"ASHORE {(f + 1) * 0.1f:0.0} s: {angler.Sim.Fish} job {Of<object>(hands, "job")} parted {Of<float>(hands, "parted"):0.00} crossed {Of<float>(hands, "crossed"):0.00} wrist {Of<Vector3[]>(hands, "wrists")[0]:F2} right {Of<Vector3[]>(hands, "wrists")[1]:F2} bowed {angler.Bowed:0.00} in hand {angler.InHand} carried {angler.Carried:0.00}");
+            Seen(65);
+        }
+        Sheet("ashore");
+    });
+    /// `Stoops`: wound in until it is landed, the hand still on the knob: a carp drawn to the feet, the same while the player turns the mouse, with the head's movement turned off, and one in the net. Every 0.1 s.
+    static void Stoops() => Run(() =>
+    {
+        var walker = player.GetComponent<Walker>(); var tired = typeof(FishingSim).GetProperty("Stamina"); var faced = player.transform.rotation;
+        foreach (string what in new[] { "carp", "mouse", "still", "net" })
+        {
+            FilmSize(); Columns = 7; Settings.Now.headMovement = what == "still" ? 0 : 1;
+            UnityEngine.Random.InitState(2); Call(angler, "NewRig"); angler.Reel = false; Step(3); player.transform.rotation = faced; walker.Pitch = what == "net" ? 24 : 8; cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); Step(Dt);
+            if (what == "net")
+                for (int i = 0; i < 80 && typeof(Angler).GetMethod("NetHoop", Own).Invoke(angler, null) == null; i++) { var p = player.transform.position + Vector3.left * 0.1f; p.y = Ground(p); player.transform.position = p; Step(Dt); }
+            Thrown(Tackle.Float);
+            if (what == "net") { Hooked(2.4f, 3.6f); Step(0.5f); Set(angler, "netDown", true); Step(1); } else Hooked(3.6f, 9, 0, 12);
+            for (int i = 0; i < 60 * 40 && angler.Sim.Fish == FishState.Hooked; i++) { tired.SetValue(angler.Sim, 0.05f); angler.Reel = angler.Sim.Tension < 7 || angler.Sim.LineLength < 3; Step(Dt); }
+            Debug.Log($"STOOP {what}: {angler.Sim.Fish}, ashore {Of<bool>(angler, "ashore")}, job {Of<object>(hands, "job")} crossed {Of<float>(hands, "crossed"):0.00}, reel {angler.Reel}");
+            angler.Reel = false; float own = walker.Pitch + Of<float>(angler, "eyeLifted"), last = walker.Pitch, fast = 0; Seen(65);
+            for (int f = 0; f < 34; f++)
+            {
+                for (int i = 0; i < 6; i++)
+                {
+                    if (what == "mouse" && f is >= 6 and < 16) { player.transform.Rotate(0, 30 * Dt, 0); walker.Pitch -= 12 * Dt; cam.transform.localRotation *= Quaternion.Euler(-12 * Dt, 0, 0); own -= 12 * Dt; last -= 12 * Dt; }
+                    Step(Dt); fast = Mathf.Max(fast, Mathf.Abs(walker.Pitch - last) / Dt); last = walker.Pitch;
+                }
+                var at = cam.WorldToViewportPoint(angler.Stem.position); var left = cam.WorldToViewportPoint(Wrist(0));
+                Debug.Log($"STOOP {what} {(f + 1) * 0.1f:0.0} s: pitch {walker.Pitch:0} eye {cam.transform.localPosition.y:0.00} bowed {angler.Bowed:0.00} lifted {Of<float>(angler, "eyeLifted"):0} job {Of<object>(hands, "job")} crossed {Of<float>(hands, "crossed"):0.00} parted {Of<float>(hands, "parted"):0.00} fish {at.x:0.00} {at.y:0.00} left {left.x:0.00} {left.y:0.00} {left.z:0.00}");
+                Seen(65);
+            }
+            Debug.Log($"STOOP {what}: the look is left {walker.Pitch + Of<float>(angler, "eyeLifted") - own:0.00} degrees off, still {Of<float>(angler, "eyeLifted"):0.0}, at most {fast:0} degrees/s");
+            Sheet($"stoop-{what}");
+        }
+        Settings.Now.headMovement = 1;
+    });
+    /// `Tips`: 1.2 kg as it tips over into both arms, the eye turned to the hand, every 0.05 s from 1.1 s on.
+    static void Tips() => Run(() =>
+    {
+        FilmSize(); Columns = 7;
+        UnityEngine.Random.InitState(2); Call(angler, "NewRig"); Step(1); Thrown(Tackle.Lure);
+        Call(angler, "Be", Species.Of("무지개송어"), 1.2f); foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
+        var at = player.transform.position + new Vector3(-6, 0, 0.5f); at.y = Of<float>(angler, "waterAt") - 0.5f; angler.Sim.Hook(at, 1.2f, 12);
+        var tired = typeof(FishingSim).GetProperty("Stamina");
+        for (int i = 0; i < 60 * 40 && angler.Sim.Fish == FishState.Hooked; i++) { tired.SetValue(angler.Sim, 0.05f); angler.Reel = angler.Sim.Tension < 7; Step(Dt); }
+        angler.Reel = false; Step(1.05f);
+        for (int f = 0; f < 21; f++) { Step(0.05f); Near(angler.Cradle, null, 24); }
+        Sheet("tips");
+    });
+    /// `Crossing`: the float and the spinning rod led from one side to the other and back with a fish on, winding: how near the winding hand comes to the eye.
+    static void Crossing() => Run(() =>
+    {
+        var faced = player.transform.rotation; var knuckle = Of<Arm[]>(hands, "arms")[0].GetComponentsInChildren<Transform>(true).First(t => t.name == "middle_1");
+        foreach (var way in new[] { Tackle.Float, Tackle.Lure })
+        {
+            FilmSize(); Columns = 14;
+            float worst = 9, fast = 0, pull = 0; string all = "";
+            for (int phase = 0; phase < 5; phase++) // where the crank stands as the rod goes over
+            {
+                player.transform.rotation = faced; angler.Reel = false; UnityEngine.Random.InitState(1); Call(angler, "NewRig"); Step(1); Thrown(way); Hooked(1.2f, 9, 0); Step(1.5f);
+                float held = 0; angler.Reel = true;
+                foreach (float to in new[] { 16f, 2 })
+                {
+                    float near = 9, lean = 0; Vector3 where = default; int n = to == 2 ? 140 : 150 + 6 * phase;
+                    for (int i = 0; i < n; i++)
+                    {
+                        held = Mathf.MoveTowards(held, to, 15 * Dt); var line = angler.Sim.HookPosition - cam.transform.position; line.y = 0; var ahead = cam.transform.forward; ahead.y = 0;
+                        player.transform.Rotate(0, Mathf.Clamp(Vector3.SignedAngle(ahead, line, Vector3.up) - held, -25 * Dt, 25 * Dt), 0);
+                        var was = Of<Vector3[]>(hands, "wrists")[1]; Step(Dt); if (to == 2) (fast, pull) = (Mathf.Max(fast, (Of<Vector3[]>(hands, "wrists")[1] - was).magnitude / Dt), pull + angler.Sim.Tension / n / 5);
+                        var at = cam.transform.InverseTransformPoint(knuckle.position); if (at.magnitude < near) (near, where, lean) = (at.magnitude, at, Of<float>(angler, "leanSide"));
+                        if (to == 2 && phase == 3 && i % 10 == 9 && i / 10 < 14) Seen(65);
+                    }
+                    worst = Mathf.Min(worst, near); all += $" {near * 100:0}{(to == 2 ? $" at {where:F2} lean {lean:F1};" : "/")}";
+                }
+            }
+            Debug.Log($"CROSS {way}: worst {worst * 100:0} cm, rod hand {fast * 100:0} cm/s, pull {pull:0.00} N; over/back{all}");
+            Sheet($"crossing-{way}".ToLower());
+        }
+    });
     static void AnglesFloat() => Angles(Tackle.Float);
     static void AnglesLure() => Angles(Tackle.Lure);
     static void AnglesFly() => Angles(Tackle.Fly);

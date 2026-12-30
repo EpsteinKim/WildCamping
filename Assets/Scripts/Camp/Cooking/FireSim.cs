@@ -16,7 +16,8 @@ public class FireSim
     const float LogSeconds = 420, Step = 1 / 30f; // a log burns 7 minutes (72 by the game's clock at 260 s already): two skewers one after the other now finish over flame
 
     /// How warm one is after so many seconds with the hands held to it. It warms halfway only, and takes nothing away: food, tea and the bath do the rest.
-    public static float Warms(float level, float seconds) => Mathf.Max(level, Mathf.Min(0.5f, level + seconds / 90));
+    /// A wall behind the fire (ReflectorWall) throws back what went the other way: twice as quick, and a third further.
+    public static float Warms(float level, float seconds, bool walled = false) => Mathf.Max(level, Mathf.Min(walled ? 0.65f : 0.5f, level + seconds / (walled ? 45 : 90)));
 
     public readonly List<Log> Logs = new();
     public bool Lit { get; private set; }

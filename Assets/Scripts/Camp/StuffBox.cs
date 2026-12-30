@@ -33,7 +33,8 @@ public class StuffBox : MonoBehaviour
 
     void Show() { for (int i = 0; i < lies.Length; i++) lies[i].SetActive(Stuff.Have(Things[i].food) > 0); }
 
-    static GameObject Lay(string model, Transform parent, Dictionary<string, Material> looks, params float[] until)
+    /// A model of the game's own Resources in the camp's materials; its LODs are shown down to these heights on the screen, none with a shadow.
+    public static GameObject Lay(string model, Transform parent, Dictionary<string, Material> looks, params float[] until)
     {
         var thing = Instantiate(Resources.Load<GameObject>(model), parent, false);
         var parts = thing.GetComponentsInChildren<MeshRenderer>().OrderBy(r => r.name).ToArray();
@@ -87,7 +88,7 @@ public class StuffBox : MonoBehaviour
             var m = new Material(stool) { name = "stuff " + name };
             looks.TryGetValue(picture ?? "", out var from);
             foreach (var map in new[] { "_BaseColorMap", "_NormalMap", "_MaskMap" }) m.SetTexture(map, from ? from.GetTexture(map) : null);
-            m.SetColor("_BaseColor", tint);
+            m.SetColor("_BaseColor", tint.gamma); // told as light, as Tools/make_stuffbox.py has them; SetColor takes them for a screen's colours: the resin was as red as meat
             if (!from) foreach (var (key, value) in new[] { ("_MetallicRemapMin", 0), ("_MetallicRemapMax", 0), ("_SmoothnessRemapMin", smooth), ("_SmoothnessRemapMax", smooth), ("_Thickness", 0.3f) }) m.SetFloat(key, value); // 0.3: Wet.hlsl leaves it dry
             looks[name] = m;
         }

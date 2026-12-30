@@ -1121,4 +1121,38 @@ public static partial class WalkCheck
         }
         FishPrint.Read(null); Close();
     }
+
+    /// What the camp gains by the traveller's own work: the box by the bench, the wall behind the fire, the shelf, the prints; by day, at dusk and by the fire at night. Tools/unity.sh WalkCheck.OwnCamp "WALKED"
+    public static void OwnCamp()
+    {
+        Ready(12.5f, 0); (W, H) = (1600, 900);
+        foreach (var (kind, kg) in new[] { ("잉어", 6.2f), ("쏘가리", 2.1f), (Species.Taimen, 7.4f) }) Angler.Catches.Add(new Catch { kind = kind, kg = kg, hours = 103, where = "호수" });
+        FishPrint.Read(null); Gear.Restore(null); Stuff.Restore(null);
+        var prints = player.GetComponent<PrintLine>(); Call(prints, "Start"); while (prints.Make()) { }
+        var page = player.GetComponent<LastPage>(); NotebookCheck.Picture(page, root => typeof(PrintLine).GetMethod("Paint", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(prints, new object[] { page, root }), $"{folder}/sheet.jpg", (RenderTexture)Of(prints, "picture"));
+        foreach (var f in new[] { Food.Cord, Food.Resin, Food.Coal, Food.Oil, Food.Leather }) Stuff.Put(f, 2);
+        foreach (var t in new[] { Gear.Thing.Rest, Gear.Thing.Rest, Gear.Thing.Seat, Gear.Thing.Crook, Gear.Thing.Wall }) Gear.Made(t);
+        var stand = player.GetComponent<Shelf>(); Call(stand, "Update"); Physics.SyncTransforms();
+        var fire = camper.fire.transform.position; Transform Thing(string n) => GameObject.Find(n).transform;
+        Transform box = Thing("Box of stuffs"), bench = Thing("Bench"), wall = Thing("Wall behind the fire"), shelf = Thing("Shelf"), line = Thing("Fish prints"); var seat = Thing("camp_seat").position;
+        foreach (var t in new[] { box, bench, wall, shelf, line })
+            Debug.Log($"WALK {t.name} at {t.position - fire} from the fire, facing {t.forward}; by it " + string.Join(", ", Physics.OverlapSphere(t.position + Vector3.up * 0.4f, 0.8f).Select(c => c.name)));
+        void Close_(Vector3 from, Vector3 at, string name) { cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from)); Shot(name); cam.transform.localPosition = Vector3.up * Camper.Standing; }
+        void Box(string when)
+        {
+            Stand(box.position + box.forward * 1.1f, box.position); Play(0.3f); Shot("box-" + when);
+            Close_(box.position + box.forward * 0.38f + Vector3.up * 0.42f, box.position + Vector3.up * 0.06f, "box-near-" + when);
+        }
+        void Sat(string when) { Stand(seat - Vector3.forward * 0.3f, wall.position + Vector3.up * 0.3f); Play(0.3f); Shot("seat-" + when); }
+        Box("noon"); Sat("noon");
+        Stand(shelf.position + shelf.forward * 1.3f + shelf.right * 0.3f, shelf.position + Vector3.up * 0.3f); Play(0.3f); Shot("shelf-noon");
+        Stand(fire + new Vector3(2.6f, 0, -2.6f), fire + new Vector3(0, 0.4f, 1)); Play(0.3f); Shot("camp-noon");
+        Stand(fire + new Vector3(-2.2f, 0, -0.5f), wall.position + Vector3.up * 0.35f); Play(0.3f); Shot("wall-noon");
+        Object.FindAnyObjectByType<Day>().Show(18.9f); Kindle();
+        Stand(line.position + line.forward * 1.5f + line.right * 0.35f, line.position + Vector3.up * 1.25f); Play(0.3f); Shot("prints-late");
+        Object.FindAnyObjectByType<Day>().Show(21.7f); foreach (var f in new[] { Food.Resin, Food.Leather }) while (Stuff.Spend(f)) { }
+        Box("night"); Sat("night");
+        Stand(fire + new Vector3(-9, 0, 0), fire + Vector3.up * 0.5f); Play(0.3f); Shot("shore-night");
+        FishPrint.Read(null); Gear.Restore(null); Stuff.Restore(null); Close();
+    }
 }

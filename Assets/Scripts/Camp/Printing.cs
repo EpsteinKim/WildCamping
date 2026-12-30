@@ -22,7 +22,8 @@ public class Printing : Handwork
     readonly Vector3[] at = new Vector3[(Nx + 1) * (Ny + 1)];
     readonly float[] bump = new float[(Nx + 1) * (Ny + 1)];
     readonly float length, wide, apart; // of the sheet, m; half the way between the hands
-    readonly Vector3 inward, side, stands, kneels;
+    readonly Vector3 inward, side, stands, kneels, from, to; // `from`, `to`: the feet
+    readonly float walks;
     readonly Rect fish, place; // of the fish on the sheet, 0 to 1; of its picture on the prints
     float gone, down, lean, raised = -1;
     int dabbed = -1;
@@ -36,33 +37,43 @@ public class Printing : Handwork
         wide = length * PrintLine.Wide;
         apart = Mathf.Min(0.24f, length / 2 - 0.02f);
         float Ground(Vector3 p) => camper.ground.SampleHeight(p) + camper.ground.transform.position.y;
-        // The ground before one where least stands or lies, the nearest to where one looks: pegs, guy lines and stones came up through the cloth.
+        // The ground near by where least stands or lies, the nearest to where one stands and looks: pegs, guy lines and stones came up through the cloth.
         Vector3 ahead = Vector3.ProjectOnPlane(self.forward, Vector3.up).normalized, best = -ahead;
         var room = new Vector3(length / 2 + 0.1f, 0.12f, wide / 2 + 0.1f);
-        var (things, one) = (new List<Vector3>(), new List<Vector3>());
-        var round = new Bounds(self.position + Vector3.up * 0.2f, new Vector3(2.6f, 1, 2.6f));
+        var (things, one) = (new Dictionary<(int, int), (Vector3 at, float bad)>(), new List<Vector3>()); // the worst in every 10 cm
+        var round = new Bounds(self.position + Vector3.up * 0.2f, new Vector3(5.4f, 1, 5.4f));
+        void Thing(Vector3 p, float bad)
+        {
+            var cell = (Mathf.FloorToInt(p.x * 10), Mathf.FloorToInt(p.z * 10));
+            if (!things.TryGetValue(cell, out var had) || had.bad < bad) things[cell] = (p, bad);
+        }
         foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
         {
             if (!r.enabled || !r.bounds.Intersects(round) || r.transform.IsChildOf(self) || !r.TryGetComponent<MeshFilter>(out var form) || form.sharedMesh is not { } mesh) continue;
-            if (!mesh.isReadable || mesh.vertexCount > 60000) { if (r.bounds.size.magnitude < 4) things.Add(r.bounds.center); continue; }
+            if (!mesh.isReadable || mesh.vertexCount > 60000) { if (r.bounds.size.magnitude < 4) Thing(r.bounds.center, 40); continue; }
             mesh.GetVertices(one);
             var there = r.localToWorldMatrix;
-            foreach (var v in one) if (there.MultiplyPoint3x4(v) is var p && round.Contains(p) && p.y > Ground(p) + 0.02f) things.Add(p);
+            foreach (var v in one) if (there.MultiplyPoint3x4(v) is var p && round.Contains(p) && p.y - Ground(p) is > 0.02f and var over_) Thing(p, over_ > 0.06f ? 40 : 1); // a peg is worse than a pebble
         }
         float least = float.MaxValue;
-        for (int i = 0; i < 24; i++)
+        from = to = self.position;
+        for (int i = 0; i < 72; i++) // where one stands, a step off, two steps off
         {
-            var way = Quaternion.Euler(0, (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * 15, 0) * ahead;
-            var spot = self.position + way * Before;
+            var way = Quaternion.Euler(0, (i % 2 == 0 ? 1 : -1) * ((i % 24 + 1) / 2) * 15, 0) * ahead;
+            var feet = from + way * (i / 24 * 0.7f);
+            feet.y = Ground(feet);
+            var spot = feet + way * Before;
             spot.y = Ground(spot);
             var across = Vector3.Cross(Vector3.up, way);
-            float bad = i * 0.3f + ((spot - camper.fire.transform.position).magnitude < 0.6f + length / 2 ? 9e5f : 0);
+            float bad = i * 0.5f + ((spot - camper.fire.transform.position).magnitude < 0.6f + length / 2 ? 9e5f : 0);
             foreach (var hit in Physics.OverlapBox(spot + Vector3.up * 0.16f, room, Quaternion.LookRotation(way), ~0, QueryTriggerInteraction.Ignore)) if (hit is not TerrainCollider && hit.transform != self) bad += 9e4f;
-            foreach (var p in things) if (p.y < spot.y + 0.6f && Mathf.Abs(Vector3.Dot(p - spot, way)) < room.z && Mathf.Abs(Vector3.Dot(p - spot, across)) < room.x) bad++;
-            if (bad < least) (least, best) = (bad, way);
+            if (i >= 24) foreach (var hit in Physics.SphereCastAll(from + Vector3.up * 0.45f, 0.2f, way, i / 24 * 0.7f, ~0, QueryTriggerInteraction.Ignore)) if (hit.collider is not TerrainCollider && hit.transform != self) bad += 9e4f;
+            foreach (var (p, how) in things.Values) if (p.y < spot.y + 0.6f && Mathf.Abs(Vector3.Dot(p - spot, way)) < room.z && Mathf.Abs(Vector3.Dot(p - spot, across)) < room.x) bad += how;
+            if (bad < least) (least, best, to) = (bad, way, feet);
         }
         (inward, side) = (best, Vector3.Cross(Vector3.up, best));
-        var middle = self.position + best * Before;
+        walks = Vector3.Distance(from, to) / 1.6f;
+        var middle = to + best * Before;
         Vector3 On(float x, float z) { var p = middle + side * x + best * z; p.y = Ground(p); return p; }
         var normal = Vector3.Cross(On(0, wide / 2) - On(0, -wide / 2), On(length / 2, 0) - On(-length / 2, 0)).normalized;
         frame = new GameObject("Cloth on the ground").transform;
@@ -72,7 +83,7 @@ public class Printing : Handwork
         for (int i = 0; i < 35; i++) over = Mathf.Max(over, frame.InverseTransformPoint(On((i % 7 / 6f - 0.5f) * length, (i / 7 / 4f - 0.5f) * wide)).y);
         frame.position += normal * (over + 0.012f);
         stands = Vector3.up * Camper.Standing;
-        kneels = self.position + best * (Before - Back) + Vector3.up * (frame.position.y - self.position.y + High + 0.25f * (length - 0.62f));
+        kneels = to + best * (Before - Back) + Vector3.up * (frame.position.y - to.y + High + 0.25f * (length - 0.62f));
         walker.Seated = true;
         body.enabled = false;
 
@@ -211,7 +222,8 @@ public class Printing : Handwork
                 // Over the fish wherever it is just now above it.
                 float row = Mathf.Clamp((p.x / wide + 0.5f) * Ny, 0, Ny - 1e-3f);
                 int under = (int)row * (Nx + 1) + i;
-                at[n] = new Vector3(x * length, Mathf.Max(p.y - sag, Mathf.Lerp(bump[under], bump[under + Nx + 1], row - (int)row)), p.x);
+                // The higher of the two rows: between them the back and the snout came through as it moved.
+                at[n] = new Vector3(x * length, Mathf.Max(p.y - sag, up == 0 ? bump[n] : Mathf.Max(bump[under], bump[under + Nx + 1])), p.x);
             }
         }
         sheet.SetVertices(at);
@@ -271,9 +283,10 @@ public class Printing : Handwork
     public override bool Comes(float dt)
     {
         gone += dt;
-        Kneel(Ease(0, 0.7f, gone), 0, dt);
-        Hands(1);
-        return gone > 0.7f;
+        self.position = walks > 0 ? Vector3.Lerp(from, to, Mathf.SmoothStep(0, 1, gone / walks)) : to;
+        Kneel(Ease(walks, walks + 0.7f, gone), 0, dt);
+        Hands(Ease(walks, walks + 0.3f, gone));
+        return gone > walks + 0.7f;
     }
 
     /// `dt` 0: getting up, the eyes are free.
@@ -310,7 +323,7 @@ public class Printing : Handwork
         rag.position = Vector3.Lerp(Home(1), to + Vector3.up * (0.03f + off), Ease(Laid - 0.25f, From + 0.1f, t));
         if (f >= 0 && k > 0.5f && dabbed < i) { dabbed = i; Dab(now, 0.17f, 0.92f); if (i == Dabs - 1) Dab(new Vector2(0.5f, 0.5f), 9, 0.35f); }
         // The left hand flat before the snout, or on it where the fish fills the cloth: as high as the cloth lies there.
-        float x = Mathf.Max(-apart, (fish.x - 0.5f) * this.length - 0.05f), z = -0.22f * wide;
+        float snout = (fish.x - 0.5f) * this.length, x = Mathf.Max(-0.3f, snout - 0.07f), z = x > snout ? 0.01f - wide / 2 : -0.22f * wide; // clear of the dabs
         Vector3 palm = Top(x, z), tips = Top(x + 0.02f, z + 0.1f);
         flat.SetPositionAndRotation(Vector3.Lerp(left.position, palm, Ease(Laid, Laid + 0.25f, t)), Quaternion.LookRotation(tips - palm, -frame.up));
         (camper.Held[0], camper.Held[1]) = (onCloth, onRag);

@@ -187,7 +187,7 @@ public class Pouch : Chore
         if (Boxes(spot))
         {
             Stuff.Put(food, things.RemoveAll(f => f == food));
-            Hint.Say(Name(food) + "을 상자에 넣어 두었습니다. 작업대에서 그대로 쓸 수 있습니다");
+            Hint.Say(Name(food) + "을 상자에 넣어 두었습니다. 만들 때 상자에서 꺼내 씁니다");
             Lay();
             return;
         }

@@ -101,7 +101,10 @@ public class Workbench : Chore
         bench.SetPositionAndRotation(at, Quaternion.LookRotation(way));
         float top = Tall - 0.02f;
         if (pouch.folded) top = Lay(Instantiate(pouch.folded.gameObject, bench).transform, new Vector3(-0.02f, top, -0.018f), Quaternion.Euler(90, 20, 0));
-        if (angler.carvedModels) Lay(angler.CarvedPart("knife", bench, angler.carvedSkin), new Vector3(0.015f, top, -0.04f), Quaternion.Euler(0, 65, 90));
+        // Plain Lit took the evening's raised sky whole, and the knife shone white on the dark bench: the shader of the trap and the poles takes it back.
+        var blade = angler.carvedSkin ? new Material(angler.carvedSkin) : null;
+        if (blade && Shader.Find("WildCamping/Wet") is { } wet) { blade.shader = wet; blade.SetFloat("_Thickness", 5); }
+        if (angler.carvedModels) Lay(angler.CarvedPart("knife", bench, blade), new Vector3(0.015f, top, -0.04f), Quaternion.Euler(0, 65, 90));
         bench.gameObject.AddComponent<CampSpot>().kind = CampSpot.Kind.Bench;
     }
 

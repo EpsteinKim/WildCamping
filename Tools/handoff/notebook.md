@@ -229,5 +229,7 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 숟가락(`Gear.Thing.Spoon`): 새 모형을 만들지 않았다. 국에 쓰던 스캔 숟가락의 재질만 밝은 새 나무로 바꾼다(`Workbench.Whittled`).
 - 기름과 송진은 모닥불이 탈 때만(`Recipes.Now.fire`).
 - 물고기 두 마리는 메시 하나(1,284 삼각형, 숯 재질, 그림자 없음, LODGroup으로 몇 m 밖에서 사라짐).
-- 사진: `WalkCheck.Marked`(열네 장, 12-30에 한 번, Logs/walk/509). 그 뒤에 고치고 아직 보지 못한 것: 앞 물고기를 크고 굵게(점 몇 개로 보였음), 뒤 물고기를 3 cm 앞으로(화면 아래에 잘렸음), 숟가락을 자루 중간에서 쥠(오른손과 천이 화면 밖이었음).
+- 나무 물고기(`Gear.Thing.Woodfish`, 잔가지 2, 기름 1, 일곱 마리부터): `Tools/make_woodfish.py`가 산천어 스캔에서 만든다(1,720 / 699 삼각형, 재질 하나, 1024 그림 셋, 가까운 LOD만 그림자). `Workbench.Woodfish`가 Resources에서 불러 숟가락의 재질에 제 그림을 끼운다. 장면을 다시 만들 필요가 없다. 작업대 바로 앞에 서면 등만 보인다: 옆구리는 불가의 자리에서 보인다.
+- 문지르는 천은 `Making.spot`(물건의 가운데에서 m)으로 간다: 숟가락, 손잡이 새김, 나무 물고기.
+- 사진: `WalkCheck.Marked`(열 장, 12-30, Logs/walk/510). 그 뒤에 고치고 아직 게임에서 보지 못한 것: 앞 손잡이의 작은 물고기를 굵은 윤곽만으로(여전히 점으로 보였음), 작업대의 칼을 Wet 셰이더로(밤에 희게 빛났음), 나무 물고기의 결을 가늘게 하고 칼자국 가장자리를 낮춤.
 - 밤 종이: `MaterialPropertyBlock.SetColor`는 값을 sRGB로 알고 선형으로 바꾼다(0.275가 0.058). 빛의 세기는 `SetVector`로 넘긴다.

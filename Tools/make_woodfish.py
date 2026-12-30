@@ -45,7 +45,7 @@ for k in range(420):   # long flat strokes with the grain: what stands over the 
     if np.linalg.norm(way) < .8: continue   # an edge of a fin
     way /= np.linalg.norm(way); side = np.cross(way, (0, 1, 0))
     if np.linalg.norm(side) < .3: continue
-    side /= np.linalg.norm(side); on = near & (n @ way > .55) & ((d[:, 1] / long_) ** 2 + (d @ side / wide) ** 2 < 1); take = np.minimum(np.maximum(0, d[on] @ way + deep), .0007 - off[on]); off[on] += take; V[on] -= take[:, None] * way
+    side /= np.linalg.norm(side); q = (d[:, 1] / long_) ** 2 + (d @ side / wide) ** 2; on = near & (n @ way > .55) & (q < 1); take = np.minimum(np.maximum(0, d[on] @ way + deep), .0006 - off[on]) * ease(1, .7, q[on]); off[on] += take; V[on] -= take[:, None] * way
 def groove(far, width, deep, where): V[:] = V - n * (deep * np.clip(1 - far / width, 0, 1) * where)[:, None]
 n = normals(); y, z = V[:, 1], V[:, 2]; flank = ease(.35, .6, np.abs(n[:, 0]))
 a = np.arctan2(z - .0012, y - .0165); groove(np.abs(np.hypot(y - .0165, z - .0012) - .0162), .0011, .0013, ease(1.25, 1.0, np.abs(a)) * flank)   # the gill
@@ -86,8 +86,8 @@ if not grey:
     scene.cycles.samples = 1; P = also('POSITION'); W = also('NORMAL') * 2 - 1; X, Y, Z = P[..., 0], P[..., 1], P[..., 2]
     rng = np.random.default_rng(21); G = lambda *r: noise(rng, (512, 512), *r); warp, streak, fine = G(60, 60), G(3, 60), G(1.2, 26)
     # solid wood: rings about a pith under the belly, drawn along the fish; where the flank leaves a ring it closes in an oval
-    A = np.arctan2(X + .012, Z + .034); far = np.hypot(X + .012, Z + .034) + .0011 * sample(warp, A * .5, Y / .22) + .00025 * sample(streak, Y / .16, A * 1.2); ring = np.mod(far / .0027, 1); late = ease(.35, .93, ring) * ease(1, .95, ring)
-    thread = sample(fine, Y / .07, (X * .6 + Z) / .03) ; shade = 1 - .30 * late + .055 * thread + .05 * sample(streak, Y / .13, (Z - X) / .05)
+    A = np.arctan2(X + .012, Z + .034); far = np.hypot(X + .012, Z + .034) + .0011 * sample(warp, A * .5, Y / .22) + .00025 * sample(streak, Y / .16, A * 1.2); ring = np.mod(far / .0016 + .5 * np.sin(far * 700), 1); late = ease(.35, .93, ring) * ease(1, .95, ring)
+    thread = sample(fine, Y / .07, (X * .6 + Z) / .03) ; shade = 1 - .19 * late + .055 * thread + .05 * sample(streak, Y / .13, (Z - X) / .05)
     ends = ease(.45, .9, np.abs(W[..., 1])); wood = np.array((.43, .255, .112)) * shade[..., None]; wood = mix(wood, wood * (.62, .55, .45), ends * .75)   # the oil goes deep where the threads are cut across
     ao = made['AO'][..., 0]; wood = mix(wood, wood * (.45, .38, .32), ease(.75, .35, ao) * .8)   # and stays in the cuts
     # the slice: rings from its own middle, and the bark of our branch (branch_d.jpg)
@@ -96,7 +96,7 @@ if not grey:
     skin = ease(R - .0022, R - .0013, r + .0003 * sample(warp, an / TAU * 3, Z / .02)); rim = np.maximum(skin, ease(.7, .3, np.abs(W[..., 2]))) * (r > R * .7); wood = np.where(foot[..., None], mix(cut, bark, rim), wood)
     wood = np.where((r < .0045)[..., None] & (Z < -.018)[..., None] & ~(foot & (np.abs(W[..., 2]) > .7))[..., None], np.array((.33, .21, .11)) * (1 + .08 * sample(fine, Z / .03, an / 3))[..., None], wood)
     rough = noise(rng, (N, N), 3, 3); smooth = np.clip(.50 + .05 * rough + .05 * thread - .10 * late - .12 * ends, .15, .6); smooth = np.where(foot, .2 + .03 * rough, smooth)
-    relief = bumps(np.where(foot, 0, .006 * thread - .006 * late), (.3, .3)); wood = np.where((np.abs(P).sum(-1) < 1e-9)[..., None], np.array((.38, .24, .125)), wood)
+    relief = bumps(np.where(foot, 0, .004 * thread - .002 * late), (.3, .3)); wood = np.where((np.abs(P).sum(-1) < 1e-9)[..., None], np.array((.38, .24, .125)), wood)
     save('woodfish_d.jpg', srgb(wood)); save('woodfish_n.jpg', over(made['NORMAL'], relief)); save('woodfish_m.png', mask(np.clip(ao, 0, 1), smooth))
     # as Unity gets it: the foot at z = 0, the middle of the slice at the origin
     move(low, Matrix.Translation((-PEG[0], -PEG[1], -deck))); far_ = thinned(low, 'far', COUNT[1]); export('woodfish', [low, far_]); print('TEXELS', N, 'albedo', wood.mean((0, 1)).round(3), flush=True)

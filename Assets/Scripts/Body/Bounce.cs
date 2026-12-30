@@ -93,7 +93,7 @@ public class Bounce : MonoBehaviour
         else light = Tinted(light, UnderCrowns, 0.8f * wood * Mathf.InverseLerp(2.2f, 1.2f, Day.Raise));
         // At dusk the crowns hide most of the sky that is still bright, and the hand shone chalk white before dark trunks; by night the raise alone is taken back.
         // On the open shore a little too: there the hand came out as bright as the brightest water.
-        float share = Mathf.Lerp(Mathf.Lerp(1, 0.7f, Day.Twilight), Day.SkyInWood * Mathf.Lerp(1, 0.2f, Day.Twilight), wood);
+        float open = Mathf.Lerp(1, 0.7f, Day.Twilight), under = Day.SkyInWood * Mathf.Lerp(1, 0.2f, Day.Twilight), plain = Mathf.Lerp(open, under, wood);
         Ask();
         held.RemoveAll(r => !r);
         // Slowly by the fire, or the hands would flicker against it.
@@ -101,6 +101,10 @@ public class Bounce : MonoBehaviour
         float gives = Firelight(out var from, out float kelvin);
         heat = Mathf.Lerp(heat, gives, !Application.isPlaying || heat < 0.4f * gives ? 1 : 0.2f);
         var glow = Mathf.CorrelatedColorTemperatureToRGB(kelvin) * heat;
+        // Once the dusk is gone nothing on the open water keeps the raise (Wet.hlsl takes it from boat and shingle): with it hand, sleeve and cork were cut out white before them.
+        // Not beside a fire or a lantern, which are measured against it. In eighths, for the flames flicker.
+        float deep = Mathf.InverseLerp(-0.14f, -0.19f, Day.ToSun(Day.Clock).y) * (lamp == Color.black ? 1 - Mathf.Round((hearth ? Mathf.InverseLerp(5, 18, heat) : Mathf.InverseLerp(0.3f, 1, heat)) * 8) / 8 : 0); // the sun 8 to 11 degrees down
+        float share = Mathf.Lerp(Mathf.Lerp(open, Mathf.Min(open, 2.2f / Day.Raise), deep), under, wood);
         float day = toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Shine).g : 0;
         reds = hearth ? glow.g / Mathf.Max(day + glow.g, 1e-6f) : 0;
         beside = reds * (1 - Before(fire ? fire.glow.transform.position : default));
@@ -144,6 +148,7 @@ public class Bounce : MonoBehaviour
             if (fishes.TryGetValue(r, out var fish))
             {
                 here = fish.transform == caught ? taken : 0;
+                own = Paler(light, 1) * Mathf.Lerp(plain, share, here) + near;
                 fish.Firelit = (beside + reds) * here;
                 fish.Bears = keeps = Mathf.Lerp(1, bears, here); // it paints itself
             }

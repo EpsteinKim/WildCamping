@@ -930,6 +930,74 @@ public static partial class TackleCheck
         }
         Debug.Log("RODS round" + log);
     });
+    /// 2026-12-30: the line from the tip to the water before and after (Angler.MonoPixels, MonoDay), and the fly rod in a fight: rows before,
+    /// after; columns float 1 kg, float 3 kg, fly 0.3 kg, fly 1 kg, a fish 9 m ahead, 2.5 s after the strike. Then the fly rod at 1 kg at full size.
+    public static void RodLines() => Run("rods-lines", 12, () =>
+    {
+        var shore = Shore();
+        const int w = 640, h = 360;
+        var sheet = new Texture2D(w * 4, h * 2, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var log = new System.Text.StringBuilder();
+        var now = (Angler.MonoPixels, Angler.MonoDay);
+        void Fight(Tackle way, float kg)
+        {
+            UnityEngine.Random.InitState(1);
+            var at = shore + new Vector3(1.5f, 0, 0);
+            Stand(at, at + new Vector3(-12, -0.1f, 0));
+            angler.TakeUp(way, true);
+            for (int i = 0; i < 150; i++) Step();
+            if (way != Tackle.Fly)
+            {
+                angler.Hold = true;
+                for (float t = 0; t < 0.6f; t += 1 / 60f) Step();
+                angler.Hold = false;
+                for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+                for (int i = 0; i < 60; i++) Step();
+            }
+            typeof(Angler).GetMethod("Be", Inside).Invoke(angler, new object[] { Species.Of("잉어"), kg });
+            foreach (var f in new[] { "thrown", "splashed", "deep" }) typeof(Angler).GetField(f, Inside).SetValue(angler, true);
+            var fishAt = player.transform.position + new Vector3(-9, 0, 0.3f); fishAt.y = Of<float>(angler, "waterAt") - 0.5f;
+            angler.Sim.Hook(fishAt, kg, 10 + 13 * kg);
+            typeof(FishingSim).GetField("running", Inside).SetValue(angler.Sim, false); typeof(FishingSim).GetField("timer", Inside).SetValue(angler.Sim, 99f);
+            for (int i = 0; i < 120; i++) Step();
+            angler.Reel = true;
+            for (int i = 0; i < 30; i++) Step();
+        }
+        for (int row = 0; row < 2; row++)
+            for (int col = 0; col < 4; col++)
+            {
+                (Angler.MonoPixels, Angler.MonoDay) = row == 0 ? (1.25f, 0.25f) : now;
+                typeof(Angler).GetField("lineLit", Inside).SetValue(angler, -1f);
+                var way = col < 2 ? Tackle.Float : Tackle.Fly;
+                float kg = col == 1 ? 3 : col == 2 ? 0.3f : 1;
+                Fight(way, kg);
+                cam.targetTexture = small; cam.fieldOfView = 60;
+                BodyCheck.Render(cam, 8);
+                RenderTexture.active = small;
+                sheet.ReadPixels(new Rect(0, 0, w, h), col * w, (1 - row) * h);
+                cam.targetTexture = null;
+                var q = Of<RodBeam>(angler, "beam").Points; int n = RodBeam.Nodes, mid = (n + 1) / 2;
+                Vector2 S(Vector3 v) { var c = cam.WorldToViewportPoint(v); return new Vector2(c.x * 16, c.y * 9); }
+                log.Append($"\n  {(row == 0 ? "before" : "after")} {way} {kg} kg: {angler.Sim.Tension:0.0} N, seen {Vector2.Angle(S(q[mid]) - S(q[1]), S(q[n - 1]) - S(q[mid])):0} deg, tip at {cam.WorldToViewportPoint(q[n - 1]).x:0.00},{cam.WorldToViewportPoint(q[n - 1]).y:0.00}");
+                angler.Reel = false;
+            }
+        (Angler.MonoPixels, Angler.MonoDay) = now;
+        RenderTexture.active = null;
+        System.IO.File.WriteAllBytes($"{folder}/lines.jpg", sheet.EncodeToJPG(90));
+        // The fly rod at 1 kg and the float rod at 3 kg at full size: the fly line's edge, the mono line from the tip.
+        foreach (var (way, kg, name) in new[] { (Tackle.Fly, 1f, "fly-full"), (Tackle.Float, 3f, "float3-full") })
+        {
+            Fight(way, kg);
+            var big = new RenderTexture(2560, 1440, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); cam.targetTexture = big; cam.fieldOfView = 65;
+            for (int i = 0; i < 8; i++) { Step(); BodyCheck.Render(cam, 1); }
+            BodyCheck.Render(cam, 8); RenderTexture.active = big; var full = new Texture2D(2560, 1440, TextureFormat.RGB24, false); full.ReadPixels(new Rect(0, 0, 2560, 1440), 0, 0);
+            System.IO.File.WriteAllBytes($"{folder}/{name}.jpg", full.EncodeToJPG(92)); RenderTexture.active = null; cam.targetTexture = rt; Object.DestroyImmediate(big);
+            angler.Reel = false;
+        }
+        cam.fieldOfView = 65;
+        Debug.Log("RODS lines" + log);
+    });
     static void NearCount(Tackle way, float kg) => Run("rods-nearcount", 12, () =>
     {
         var shore = Shore();

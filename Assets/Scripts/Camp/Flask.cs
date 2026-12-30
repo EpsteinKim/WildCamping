@@ -36,7 +36,7 @@ public class Flask : Chore
     HandHold onFlask, onCup;
 
     public override bool Busy => act != Act.None;
-    public override string Down => act == Act.Drink ? "T로" : null;
+    public override string Down => act == Act.Drink && !(angler && angler.Rung) ? "T로" : null; // the strike itself puts the cup away
 
     public override void Begin(Camper owner)
     {

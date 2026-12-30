@@ -1125,7 +1125,7 @@ public partial class Angler
     {
         Carving.All.Add(cut);
         Spares--; // its hooks
-        if (Way == Tackle.Lure && !Idle) return;
+        if (Way == Tackle.Lure && (thrown || over > 0 || Sim is { Fish: not FishState.None })) return; // not Idle: at the fire the rod is out of the hands
         Bare = false;
         Wear(Carving.All.Count - 1);
     }
@@ -1879,9 +1879,12 @@ public partial class Angler
     void Hair(float wide, float tall)
     {
         if (hairs == null) return;
-        if (Carved >= 0 && !Carving.All[Carved].Has(Carving.Cut.Hair)) (wide, tall) = (Mathf.Max(0.6f, wide), Mathf.Max(0.5f, tall)); // under the feathers only their down, until it is far off
+        bool feather = Carved >= 0 && carved && !Carving.All[Carved].Has(Carving.Cut.Hair);
+        // The feathers grow as many pixels as the hair does: under them the black and white fan of hair was all one saw.
+        if (feather) (carvedSlim.gameObject.activeSelf ? slimVanes : stoutVanes).localScale = new Vector3(Mathf.Max(1, HairWide * wide / 0.0106f), Mathf.Max(1, HairWide * wide / 0.0106f), Mathf.Max(1, HairLong * tall / 0.034f));
         for (int i = 0; i < hairs.Length; i++)
         {
+            if (i == 2 && hairs[i].gameObject.activeSelf == feather) hairs[i].gameObject.SetActive(!feather);
             hairs[i].localScale = new Vector3(HairWide * wide, HairLong / 2 * tall, HairWide * wide); // the mesh is 2 long and 1 wide
             hairs[i].localPosition = new Vector3(0, 0, (i == 0 ? -0.032f : i == 2 && Stout ? -0.030f : -0.038f) - HairLong / 2 * tall);
         }

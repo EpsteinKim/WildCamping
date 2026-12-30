@@ -90,6 +90,53 @@ public static partial class WalkCheck
         Close();
     }
 
+    /// A lure whittled by the fire from the pouch on, each step at its middle; then at the rod tip, and drawn past two metres off at noon, bitten by six fish. Tools/unity.sh WalkCheck.Whittled "WALKED"
+    public static void Whittled()
+    {
+        Ready(19, 2);
+        const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Instance;
+        var pouch = player.GetComponent<Pouch>(); Call(pouch, "Awake");
+        var whittling = player.GetComponent<Whittling>(); Call(whittling, "Awake"); whittling.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake");
+        var tying = player.GetComponent<Tying>(); Call(tying, "Awake"); tying.Begin(camper);
+        typeof(Camper).GetField("chores", Any).SetValue(camper, player.GetComponents<Chore>());
+        Carving.All.Clear(); Keep("rod", "slept");
+        angler.TakeUp(Tackle.Lure, true);
+        pouch.Put(Food.Twigs); pouch.Put(Food.Feather);
+        var fire = camper.fire.transform.position;
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+        if (camper.fire.Sim.Logs.Count == 0) for (int i = 0; i < 3; i++) camper.fire.Sim.Add();
+        foreach (var log in camper.fire.Sim.Logs) (log.Burnt, log.Caught) = (0.3f, 1);
+        camper.fire.Sim.Light(); Play(3);
+        Debug.Log($"WALK can whittle {pouch.CanWhittle}, by the fire {tying.Here}, flame {camper.fire.Sim.Flame:0.00}");
+        camper.Tick(Dt, false, false, 0, false, true); Play(1);
+        Debug.Log($"WALK pouch: {pouch.Offer(null)}");
+        Play(0.2f, true);
+        Debug.Log($"WALK whittling {whittling.Busy}, left in the pouch {pouch.Count(Food.Twigs) + pouch.Count(Food.Feather)}");
+        void At(float seconds, string name) { Play(seconds); Debug.Log($"WALK {name}: {whittling.Offer(null)}"); Shot(name); }
+        void Turn() { wheel = 1; Play(Dt * 1.5f); }
+        At(2, "1-shape"); Turn();
+        At(0.5f, "2-stout"); Play(Dt * 1.5f, true);
+        At(3.4f, "3-carve"); for (int i = 0; i < 4; i++) { Play(0.2f); Shot($"3-stroke{i}"); }
+        Until(() => whittling.Now.Choosing, 9); Turn(); Play(Dt * 1.5f, true);
+        At(1.05f, "4-pebble"); Until(() => whittling.Now.Choosing, 9); Turn(); Play(Dt * 1.5f, true);
+        At(1.9f, "5-soot"); Until(() => whittling.Now.Step == Carving.Step.Dress, 9);
+        At(1.3f, "6-hooks"); Until(() => whittling.Now.Made, 9);
+        At(1.2f, "7-seen"); Play(2);
+        Debug.Log($"WALK made {string.Join(",", Carving.Kept())}, on the line {angler.Carved}, floats {angler.Wooden}, spares {angler.Spares}");
+        // The slim pale one for the water, with six fish's marks.
+        angler.Keep(Carving.Cut.Slim);
+        for (int i = 0; i < 6; i++) Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.4f, hours = 24 + i, by = Carving.By(1) });
+        Call(angler, "LookCarved");
+        Object.FindAnyObjectByType<Day>().Show(12); UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset();
+        Shore(); Play(6); Shot("8-tip"); float wide = cam.fieldOfView; Look(angler.Sim.FloatPosition); Play(0.1f); Look(angler.Sim.FloatPosition); cam.fieldOfView = 7; Shot("8-near"); cam.fieldOfView = wide;
+        Cast(); angler.Reel = true; Until(() => Vector3.Distance(cam.transform.position, angler.Sim.FloatPosition) < 4.2f || angler.Sim.LineLength < 1.6f, 60);
+        var sim = angler.Sim;
+        Look(sim.FloatPosition); Play(0.25f); Shot("9-swims"); Debug.Log($"WALK swims {-(sim.FloatPosition.y):0.00} m down, {Vector3.Distance(cam.transform.position, sim.FloatPosition):0.0} m from the eye");
+        for (int i = 0; i < 4; i++) { Look(sim.FloatPosition); cam.fieldOfView = 6; Shot($"9-near{i}"); cam.fieldOfView = wide; Play(0.06f); }
+        angler.Reel = false;
+        Close();
+    }
+
     /// Caddis over the brook at half past nine, from its first two places, and once with a lantern lit. Tools/unity.sh WalkCheck.CaddisNight "WALKED"
     public static void CaddisNight()
     {

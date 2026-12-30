@@ -9,6 +9,9 @@ public class Whittling : Chore
     const float Stroke = 1.1f, Begun = 0.4f, Nose = 0.0385f, Tail = -0.037f; // seconds; how much is cut when the form is asked, so that one sees it; ends of the worked wood, m
     const int Rings = 23; // of the stick's bark that lie over the lure (Tools/make_carved.py)
     static readonly Quaternion Upright = Quaternion.LookRotation(HandHold.Ahead(-1), Vector3.up), Inside = Quaternion.Inverse(Upright);
+    // In the eye's axes: the stick points away and a little to the right, the blade lies across it from the right and is pushed away along its upper side. Across the view, the fist with the knife hid the wood.
+    static readonly Quaternion Away = Quaternion.LookRotation(new Vector3(0.62f, 0.3f, 0.72f), Vector3.up);
+    static readonly Vector3 Blade = new Vector3(-0.75f, 0.6f, 0.3f).normalized;
 
     Angler angler;
     Pouch pouch;
@@ -63,8 +66,8 @@ public class Whittling : Chore
         sides = bark.triangles;
         shoulder = angler.CarvedPart("shoulder", turned, skin);
         grip = new Grip(wood, eye, 0.7f);
-        // The fist from above, its forearm towards the lap; without the stick the lure is between the fingertips.
-        onStick = new HandHold(wood, new Vector3(0, 0, -0.095f), Vector3.forward, Inside * new Vector3(-0.1f, 0.75f, -0.65f), 0.0105f) { Turns = 40 };
+        // The fist from the left and above, thumb towards the worked end; without the stick the lure is between the fingertips.
+        onStick = new HandHold(wood, new Vector3(0, 0, -0.095f), Vector3.forward, Quaternion.Inverse(Away) * new Vector3(-0.6f, 0.75f, -0.3f), 0.0105f) { Turns = 40 };
         onLure = HandHold.Pinch(wood, new Vector3(0, 0, -0.008f), Vector3.forward, Inside * HandHold.ThumbSide(-1));
         fingers = new GameObject("Stuff in the fingers").transform;
         onStuff = HandHold.Pinch(fingers, Vector3.zero, Inside * HandHold.Ahead(1), Inside * HandHold.ThumbSide(1));
@@ -135,7 +138,8 @@ public class Whittling : Chore
         float want = step == Step.Carve ? 50 * Mathf.Sin(n * 2.4f) : step is Step.Weight or Step.Load ? -115 : step == Step.Paint ? 40 * Mathf.Sin(n * 2.4f) : step == Step.Seen ? 25 * Mathf.Sin(work.T * 2) : 0;
         roll = Mathf.Lerp(roll, want, 1 - Mathf.Exp(-7 * dt));
         turned.localRotation = Quaternion.Euler(0, 0, roll);
-        grip.Hold(dt, new Vector3(0.015f, -0.045f, step == Step.Seen ? 0.3f : 0.36f), Upright);
+        float up = Ease(0.15f, 0.8f, dressed);
+        grip.Hold(dt, Vector3.Lerp(new Vector3(0.01f, -0.055f, 0.4f), new Vector3(0.015f, -0.045f, step == Step.Seen ? 0.3f : 0.36f), up), Quaternion.Slerp(Away, Upright, up));
 
         onLure.Regrip = default;
         onStick.Regrip = (onLure, Ease(0.15f, 0.6f, dressed));
@@ -144,8 +148,8 @@ public class Whittling : Chore
         // The knife pushed along the wood to its end, its edge laid a little into it, then back clear of it.
         knife.gameObject.SetActive(cutting || step == Step.Dress && dressed < 0.75f);
         fingers.gameObject.SetActive(!knife.gameObject.activeSelf && working);
-        Vector3 along = wood.forward, blade = eye.TransformDirection(new Vector3(-0.5f, 0.52f, 0.69f).normalized), off = Vector3.Cross(blade, along).normalized;
-        if (Vector3.Dot(off, eye.forward) > 0) off = -off;
+        Vector3 along = wood.forward, blade = eye.TransformDirection(Blade), off = Vector3.Cross(blade, along).normalized;
+        if (Vector3.Dot(off, eye.up) < 0) off = -off;
         if (knife.gameObject.activeSelf)
         {
             float f = work.T / Stroke - n, push = step == Step.Carve ? f < 0.6f ? Ease(0.08f, 0.6f, f) : 1 - Ease(0.62f, 1, f) : 0, clear = step == Step.Carve ? 0.004f + 0.02f * Mathf.Sin(Mathf.PI * Ease(0.6f, 1, f)) * (f > 0.6f ? 1 : 0) : 0.03f;
@@ -159,11 +163,11 @@ public class Whittling : Chore
         else if (working)
         {
             var pocket = eye.TransformPoint(0.15f, -0.3f, 0.33f);
-            Vector3 By(float z) => wood.position + along * z + (off + eye.right * 0.3f).normalized * 0.011f;
+            Vector3 By(float z) => wood.position + along * z + (off * 0.5f + eye.right).normalized * 0.011f;
             float s = work.T, rub = Mathf.Sin(s * 2 * Mathf.PI / Stroke * 2);
             fingers.SetPositionAndRotation(step == Step.Load ? Vector3.Lerp(pocket, By(0.004f), Ease(0, 1, s) * (1 - Ease(1.7f, 2.2f, s)))
                 : step == Step.Paint ? By(Mathf.Lerp(-0.025f, 0.03f, Mathf.Clamp01(work.Share + 0.12f * rub)))
-                : s < 1.5f ? Vector3.Lerp(pocket, By(-0.03f), Ease(0.75f, 1.2f, s)) : Vector3.Lerp(By(-0.03f), By(-0.045f), Ease(1.5f, 2.1f, s)), wood.rotation);
+                : s < 1.5f ? Vector3.Lerp(pocket, By(-0.03f), Ease(0.75f, 1.2f, s)) : Vector3.Lerp(By(-0.03f), By(-0.045f), Ease(1.5f, 2.1f, s)), eye.rotation * Upright);
             pebble.gameObject.SetActive(step == Step.Load && s < 1.2f);
             camper.Held[1] = onStuff;
         }

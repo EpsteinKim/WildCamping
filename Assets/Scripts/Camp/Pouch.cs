@@ -46,8 +46,8 @@ public class Pouch : Chore
 
     /// All that a lure of one's own takes (Whittling): the wood, a tail, and an old lure for its hooks.
     public bool CanWhittle => whittling && angler.carvedModels && Has(Food.Twigs) && (Has(Food.Feather) || Has(Food.Hair)) && angler.Spares > 0;
-    /// Over a fire that burns well the twigs are for the knife; one that is out or dying gets them.
-    bool Whittles => CanWhittle && tying && tying.Here && !(camper.fire.Sim.Flame < 0.3f);
+    /// Near the fire the twigs are for the knife, but one that is out or dying gets them when it is looked at.
+    bool Whittles(CampSpot spot) => CanWhittle && tying && tying.Here && !(Is(spot, CampSpot.Kind.Fire) && camper.fire.Sim.Flame < 0.3f);
 
     public override bool Busy => open || closing > 0 || handing.Busy;
     public bool Full => things.Count >= Gear.Room;
@@ -97,7 +97,7 @@ public class Pouch : Chore
 
     bool CanBoil(CampSpot spot) => Is(spot, CampSpot.Kind.Pot) && things[chosen] < Food.Twigs;
     bool CanFry(CampSpot spot) => camper.stone && !Is(spot, CampSpot.Kind.Pot) && camper.stone.Takes(things[chosen]);
-    bool CanBurn(CampSpot spot) => Is(spot, CampSpot.Kind.Fire) && things[chosen] == Food.Twigs && !Whittles;
+    bool CanBurn(CampSpot spot) => Is(spot, CampSpot.Kind.Fire) && things[chosen] == Food.Twigs && !Whittles(spot);
 
     public override string Offer(CampSpot spot) => open && !handing.Busy && Makes is { } s ? Offers(spot).Replace("   Tab  접기", $"   F  {s.does}   Tab  접기") : Offers(spot);
 
@@ -111,7 +111,7 @@ public class Pouch : Chore
         if (CanBoil(spot)) return camper.kettle.pot.Sim.water < 0.1f ? "냄비에 물이 없습니다. 냄비를 들고 호숫가에서 E로 뜨세요" : $"{name}   E  냄비에 넣기";
         if (CanFry(spot)) return $"{name}   E  돌판에 올리기";
         if (CanBurn(spot)) return $"{name}   E  장작 밑에 넣기";
-        if (things[chosen] == Food.Twigs && Whittles) return name + "   E  루어 깎기" + (All > 1 ? "   휠  고르기" : "") + "   Tab  접기";
+        if (things[chosen] == Food.Twigs && Whittles(spot)) return name + "   E  루어 깎기" + (All > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         if (Tyes(things[chosen])) return name + (CanTie ? "   E  플라이 매기" : "   모닥불 곁에서 깃털과 사슴 털로 플라이를 맵니다") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         if (Baiting.Is(things[chosen])) return name + (baiting.Ready ? "   E  바늘에 꿰기" : baiting.Why is { } why ? "   " + why : "") + (ChumAt() != null ? "   F  한 줌 던지기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         return name + (things[chosen] is Food.Berries or Food.Dried ? "   E  먹기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
@@ -137,7 +137,7 @@ public class Pouch : Chore
             tying.Begin();
             return;
         }
-        if (food == Food.Twigs && Whittles)
+        if (food == Food.Twigs && Whittles(spot))
         {
             var tail = Has(Food.Feather) ? Food.Feather : Food.Hair;
             things.Remove(Food.Twigs);

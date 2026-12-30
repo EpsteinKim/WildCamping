@@ -8,7 +8,7 @@ public partial class Angler
     public GameObject carvedModels;
     public Material carvedSkin;
     public Texture2D carvedPaint; // red: how pale the ash makes it, green: how dark the soot, blue: from which fish on it is scratched, alpha: resin over the pebble
-    Transform carved, carvedSlim, carvedStout;
+    Transform carved, carvedSlim, carvedStout, slimVanes, stoutVanes;
     Material carvedLook;
     (int one, int fish) looksLike = (-1, -1);
     static Color32[] wood, layers;
@@ -29,16 +29,16 @@ public partial class Angler
         carved.SetParent(lure, false);
         carvedLook = new Material(carvedSkin);
         (carvedSlim, carvedStout) = (CarvedPart("slim_far", carved, carvedLook), CarvedPart("stout_far", carved, carvedLook));
-        Tail(false, carvedSlim, carvedLook);
-        Tail(true, carvedStout, carvedLook);
+        (slimVanes, stoutVanes) = (Tail(false, carved, carvedLook), Tail(true, carved, carvedLook));
     }
 
     /// The feathers over the tail hook; the hair is a tuft like that of the bought lures (Hair).
     public Transform Tail(bool stout, Transform parent, Material skin)
     {
-        var vanes = CarvedPart("vanes", parent, skin);
+        var vanes = new GameObject("Feathers").transform; // about its root, so that it can grow
+        vanes.SetParent(parent, false);
+        CarvedPart("vanes", vanes, skin);
         vanes.localPosition = new Vector3(0, 0.0004f, stout ? -0.030f : -0.038f);
-        vanes.name = "vanes";
         return vanes;
     }
 
@@ -60,7 +60,8 @@ public partial class Angler
         var cut = Carving.All[Carved];
         carvedSlim.gameObject.SetActive(!Stout);
         carvedStout.gameObject.SetActive(Stout);
-        foreach (var body in new[] { carvedSlim, carvedStout }) body.Find("vanes").gameObject.SetActive(!cut.Has(Carving.Cut.Hair));
+        slimVanes.gameObject.SetActive(!Stout && !cut.Has(Carving.Cut.Hair));
+        stoutVanes.gameObject.SetActive(Stout && !cut.Has(Carving.Cut.Hair));
         var now = (Carved, Carving.Of(Carved, Catches).Count);
         if (now == looksLike) return;
         looksLike = now;

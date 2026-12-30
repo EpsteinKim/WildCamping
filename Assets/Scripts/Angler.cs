@@ -1183,8 +1183,8 @@ public partial class Angler : MonoBehaviour
         if (PoseB) at += new Vector3(0, -0.06f, 0.12f) * up; // probes only: the film's pose, low and forward
         // Upright on the right with the fish ahead, the hand a little further out to the right: the eye then looks at the bend's plane from
         // beside it rather than along it (TSUUmWgg2oA: the blank lies well off the line of sight, out at the right).
-        // Less of it at a narrow field of view, where the hand would go out of the right edge (arms: x 0.96 to 1.06 at 50 degrees).
-        if (Way != Tackle.Fly) at += new Vector3(RightOut * Mathf.InverseLerp(48, 60, Lens.fieldOfView), 0, 0) * Mathf.SmoothStep(0, 1, Mathf.Clamp01(leanSide)) * up;
+        // Less on a screen squarer than 16:9 at the narrowest view: there the hand would touch the right edge as it changes sides (at 16:9 and 50 degrees its edge is at 0.93 of the width).
+        if (Way != Tackle.Fly) at += new Vector3(RightOut * Mathf.InverseLerp(0.6f, 0.82f, Mathf.Tan(Settings.Now.fieldOfView * 0.5f * Mathf.Deg2Rad) * (Application.isPlaying ? Lens.aspect : 16 / 9f)), 0, 0) * Mathf.SmoothStep(0, 1, Mathf.Clamp01(leanSide)) * up;
         at += new Vector3((Way == Tackle.Fly ? 0.06f : -0.04f) * side, (Way == Tackle.Fly ? 0.08f : Way == Tackle.Lure ? -0.03f : 0) * up - 0.05f * low, Way == Tackle.Fly ? 0.1f * up : Way == Tackle.Lure ? -0.03f * up : -0.1f * up); // drawn in to the body, or the arms stand out stiff before the eyes; the fly reel at the very butt would sink out of view
         // Working a lure the rod is held near level, the tip under the eye and off across the body some 25 degrees (reference-rods.md,
         // TSUUmWgg2oA): the line then leaves it in a slant the eye follows to the lure, where held up in front it hung like a wire straight down

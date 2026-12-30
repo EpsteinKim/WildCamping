@@ -77,6 +77,7 @@ public class Nibbling : Chore
         bool click = press.hold && !was;
         was = press.hold;
         if (act == Act.None) return;
+        Hint.Hold(); // nothing new is explained to one who eats
         float before = t;
         t += dt;
         if (act == Act.Away)

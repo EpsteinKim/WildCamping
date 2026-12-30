@@ -541,6 +541,7 @@ public class Camper : MonoBehaviour
             // towards the tail, the belly), turned over, two off the other; the spine comes out, head and tail stay on the stick; a look at what
             // is left, the bones go into the fire, the stick is laid down.
             meal += dt;
+            Hint.Hold();
             if ((transform.position - mealFrom).sqrMagnitude > 0.16f) meal = Mathf.Max(meal, MealSeconds);
             float t = meal - 0.6f, firstEnd = 3 * BiteSeconds, secondFrom = firstEnd + TurnSeconds;
             float low = Mathf.SmoothStep(0, 1, meal / 0.6f);

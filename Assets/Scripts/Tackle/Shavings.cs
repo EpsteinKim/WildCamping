@@ -84,7 +84,7 @@ public class Shavings : Chore
     void Drop()
     {
         if (grows < 0) return;
-        Let(grows, bits[grows].forward * 0.25f + Vector3.up * 0.2f); // back towards the feet
+        Let(grows, Vector3.up * 0.2f - Vector3.ProjectOnPlane(bits[grows].forward, Vector3.up).normalized * 1.1f); // away from the body, as the knife goes: straight down they lay in one heap under the edge of the stool, out of sight
         grows = -1;
     }
 
@@ -99,9 +99,9 @@ public class Shavings : Chore
     void Let(int i, Vector3 way)
     {
         falls[i] = true;
-        speed[i] = way + new Vector3(Mathf.Sin(i * 5.1f), 0, Mathf.Cos(i * 3.7f)) * 0.12f;
+        speed[i] = way + new Vector3(Mathf.Sin(i * 5.1f), 0, Mathf.Cos(i * 3.7f)) * (i % 2 == 0 ? 0.9f : 0.5f);
         var from = bits[i].position;
-        bool hit = Physics.Raycast(from, Vector3.down, out var ground, 3, ~0, QueryTriggerInteraction.Ignore);
+        bool hit = Physics.Raycast(from + new Vector3(speed[i].x, 0, speed[i].z) / Drag, Vector3.down, out var ground, 3, ~0, QueryTriggerInteraction.Ignore);
         floor[i] = hit ? ground.point.y + 0.001f : from.y - 1.2f;
         lies[i] = Quaternion.FromToRotation(Vector3.up, hit ? ground.normal : Vector3.up) * Quaternion.Euler(0, i * 137, i % 2 == 0 ? i * 13 % 50 - 25 : i % 4 == 1 ? 180 : 0);
     }
@@ -119,6 +119,7 @@ public class Shavings : Chore
             part.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             bits[i].gameObject.SetActive(false);
             if (i % 2 == 0) part.GetComponent<MeshFilter>().sharedMesh = ribbons[i] = Ribbon();
+            Bounce.On(bits[i]); // the same light as the wood it comes off: under the bare sky of dusk it was grey beside it
         }
     }
 

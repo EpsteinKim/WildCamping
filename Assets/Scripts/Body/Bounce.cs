@@ -152,8 +152,15 @@ public class Bounce : MonoBehaviour
         float hearthside = (reds + beside) * Mathf.InverseLerp(1, 8, heat) * Mathf.InverseLerp(-0.26f, -0.16f, Day.ToSun(Day.Clock).y);
         hearthsided = hearthside;
         // Turned from the flames it stays as cool as the ash and stones there, and darker; redder light wraps round towards them. One warm light from all round was wax.
-        var skinned = Tinted(dusk, White, 0.5f * hearthside) * Mathf.Lerp(1, 0.29f, hearthside);
-        if (hearthside > 0) skinned.AddDirectionalLight((fire.glow.transform.position - Hands()).normalized, new Color(1.55f, 0.75f, 0.38f) * (dusk[1, 0] * 1.4f * hearthside), 1);
+        var skinned = Tinted(dusk, White, 0.8f * hearthside) * Mathf.Lerp(1, 0.29f, hearthside);
+        // Kept apart from the rest: `Facing` takes the red off the side turned away for what comes through the hand, and where it is thick that never came: a blue bruise along the inner wrist.
+        SphericalHarmonicsL2 firelit = default;
+        if (hearthside > 0)
+        {
+            var red = new Color(1.55f, 0.75f, 0.38f) * (dusk[1, 0] * 0.95f * hearthside); // at 1.4 the side turned away was salmon too
+            firelit.AddAmbientLight(red * 0.05f);
+            firelit.AddDirectionalLight((fire.glow.transform.position - Hands()).normalized, red, 1);
+        }
         foreach (var r in held)
         {
             var own = (cloth.Contains(r) ? sleeve : r.name == "skin" ? skinned : dusk) + near;
@@ -169,7 +176,7 @@ public class Bounce : MonoBehaviour
                 fish.Bears = keeps = Mathf.Lerp(1, bears / mooned, here); // it paints itself; dark as it is, it may have all of the moon
             }
             own = (own + warm * (arm ? Mathf.Lerp(1, 0.8f, beside) * (r.name == "skin" ? half : 1) : here)) * (1 / keeps); // on hands beside the fire as much again as the flames gave made one flat orange of them
-            Give(r, r.name == "skin" ? Facing(own * (1 / Arm.Open), 0.42f * lets) : own, arm ? keeps : 0, lets);
+            Give(r, r.name == "skin" ? Facing(own * (1 / Arm.Open), 0.42f * lets) + Facing(firelit * (1 / (keeps * Arm.Open)), 0.15f * lets) : own, arm ? keeps : 0, lets);
         }
         foreach (var r in props) if (r) Give(r, light);
     }

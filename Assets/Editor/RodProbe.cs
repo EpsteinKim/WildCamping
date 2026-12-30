@@ -298,6 +298,55 @@ public static partial class TackleCheck
         Debug.Log($"RODS flyaim: aside/out{all}");
     });
 
+    /// Four throws at 13.5 m after three false casts each (back till the tug, 0.3 s more; 1.1 s forward), the look turned 0, -12, 0, 12.
+    /// Logged for every stroke: when it was let go, a frame later the line's heading, the tip and the fly from the feet, and whether a
+    /// branch behind spoiled it (Brush); for each throw where the fly came down. The first throw's delivery every 0.1 s from the lake (fly-far).
+    public static void RodFlyFar() => Run("rods-flyfar", 12, () =>
+    {
+        var shore = Shore();
+        var stand = shore + new Vector3(1.5f, 0, 0);
+        Stand(stand, shore + new Vector3(-12, 0.6f, 0));
+        angler.TakeUp(Tackle.Fly, true);
+        for (int i = 0; i < 150; i++) Step();
+        var line = Of<FlyLine>(angler, "cast");
+        var feet = angler.transform.position;
+        float[] turns = { 0, -12, 0, 12 };
+        string all = "";
+        for (int c = 0; c < 4; c++)
+        {
+            var way = Quaternion.Euler(0, turns[c], 0) * Vector3.left;
+            var at = feet + way * 13.5f; at.y = Of<float>(angler, "waterAt");
+            Stand(stand, at);
+            var right = Vector3.Cross(Vector3.up, way);
+            string Where(Vector3 p) { var o = p - feet; return $"({Vector3.Dot(o, right):+0.0;-0.0} aside, {Vector3.Dot(o, way):+0.0;-0.0} out, {o.y:0.0} up)"; }
+            bool spoiled = false;
+            void Watch() { Step(); if (Of<float>(angler, "brushed") > 0.98f) spoiled = true; }
+            for (int k = 0; k <= 3; k++)
+            {
+                float held = 0, ripe = -1;
+                angler.Hold = true; spoiled = false;
+                for (; held < 4 && !(ripe >= 0 && held > ripe + 0.3f); held += 1 / 60f) { if (line.Ripe && ripe < 0) ripe = held; Watch(); }
+                bool backSpoiled = spoiled; spoiled = false;
+                angler.Hold = false;
+                Watch();
+                var heading = Of<Vector3>(line, "heading");
+                Debug.Log($"RODS flyfar {c}.{k}: let go after {held:0.00} s (tug {ripe:0.00}), line {line.Length:0.0} m, straight {line.Straight:0.00}, loaded {line.Loaded:0.00}, heading {Vector3.SignedAngle(way, heading, Vector3.up):0} deg off the look ({heading.magnitude:0.0} long), tip {Where(Of<Vector3>(angler, "tip"))}, fly {Where(line.Fly)}, wet {line.Wet}, branch on the back cast {backSpoiled}");
+                if (k < 3) { for (float t = 0; t < 1.1f; t += 1 / 60f) Watch(); Debug.Log($"RODS flyfar {c}.{k}: forward {(spoiled ? "SPOILED by a branch" : "clear")}, fly {Where(line.Fly)}, casting {line.Casting}"); }
+            }
+            float gone = 0;
+            void Fly() { gone += 1 / 60f; Watch(); }
+            if (c == 0) Pair("fly-far", 0.1f, Fly, feet + way * 7 + right * 7 + Vector3.up * 1.2f, feet + way * 6 + Vector3.up * 2.5f);
+            for (; line.Casting && gone < 6; ) Fly();
+            for (int i = 0; i < 60; i++) Step();
+            var off = line.Fly - feet; off.y = 0;
+            float aside = Vector3.Dot(off, right), out_ = Vector3.Dot(off, way);
+            all += $" {aside:+0.00;-0.00}/{out_:0.0}";
+            Debug.Log($"RODS flyfar {c}: down {gone:0.00} s after, line {line.Length:0.0} m, {aside:+0.00;-0.00} m aside of the look, {out_:0.0} m out, delivery {(spoiled ? "SPOILED by a branch" : "clear")}");
+            for (int i = 0; i < 120; i++) Step();
+        }
+        Debug.Log($"RODS flyfar: aside/out{all}");
+    });
+
     /// The strike on the float rod, every 0.1 s: the float out and settled, the tap at the third cell, a 1 kg trout on at the fifth.
     public static void RodStrike() => Run("rods-strike", 12, () =>
     {

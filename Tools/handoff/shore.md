@@ -351,3 +351,9 @@ Look: Eyes 738.5 (closed evening, still dry; rain in the evening is 930.5, day 3
 - Rain: the camp's boulder was seen, the brook's boulders were not.
 - The second run asked for five pictures at 1440p, two of them in the rain, and was stopped at 12 GB before the fifth; the four before it are saved. At 1440p no more than three.
 - Logs/ev/temp.py (this worktree) puts the game's own swarms and a place by the brook into TreeCheck.Eyes; put TreeCheck.cs back afterwards.
+
+## The low sun: exposure right, colour too little (2026-12-30)
+- Measured as light on the picture (Logs/ev/lum.py, median of a patch), sunlit, photographs (refs-evening, refs-evening2) against ours at 17:30: grass 0.09 to 0.29, ours 0.11; path and track 0.10 to 0.30, ours 0.08 to 0.14; rock and scree 0.39 to 0.45, ours 0.20 to 0.27; bark 0.07 to 0.17, ours 0.13 since camp-art darkened it; sky 0.5 to 0.9 (one of deep blue 0.10), ours 0.54 to 0.84. So the exposure stays: lowered, grass and paths would fall out of the photographs' range.
+- What was missing is colour, (max - min) / max: grass 0.59 to 0.89, ours 0.58; rock 0.37 to 0.42, ours 0.28; track 0.45 to 0.47, ours 0.50. The curve that takes the green out of the evening's shade (`fading` in Day.cs) reached up into sunlit grass. `gold` (42 to 20 degrees up to -1 to 3, clear sky; the same in the morning) now ends it at 0.08 to 0.32 instead of 0.12 to 0.45 and gives what is brighter up to a fifth more. Now grass 0.71, rock 0.34, bark 0.47, track 0.61 (above the photographs). With 0.05 to 0.25 and a quarter more, straw and track were orange (0.81, 0.69).
+- Not mended: towards the sun photographs show shingle nearly black (0.01, sky 0.6 to 0.9), ours is 0.16 to 0.27. That is the choice noted beside the exposure (the land shall not sink to black), not the curve.
+- SkyShare.hlsl with the new BlueHour compiles in Unity; its look at 19:15 was not drawn yet.

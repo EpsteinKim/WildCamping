@@ -49,7 +49,7 @@ public class Day : MonoBehaviour
     ColorAdjustments colours;
     Campfire fire;
     TextureCurve fading; // how much of its colour a thing keeps (half: all of it), by its brightness
-    float colourLeft = 1;
+    float colourLeft = 1, golden;
     float clear; // 1 under a high sun in an open sky
     float seeing; // 0 in the dark, 1 within two or three metres of a good fire
 
@@ -217,10 +217,14 @@ public class Day : MonoBehaviour
         // Only what is dark loses its colour: taken from the whole picture, it made a fire white with a pink rim from some metres off and in its first seconds.
         // The shade of an evening too: grass in it was emerald. And the blue hour: grey stones were cobalt, red to blue 0.18; photographs taken after sunset have 0.6 to 1, the eye takes the blue back.
         float left = 1 - 0.3f * dark * (1 - seeing) - 0.15f * grey - 0.4f * evening * (1 - dark) - 0.35f * Ease(-1, -6, height) * Ease(-16, -9, height) * (1 - weather.Cloud);
-        if (Mathf.Abs(left - colourLeft) > 0.005f)
+        // From the middle of the afternoon to sunset only the shade loses it, and what the sun lights gains some. Photographs of a low sun show grass, stone and bark no darker than ours but a third to a half more colourful: sunlit grass had lost its green with the shade, stones were cream.
+        float gold = Ease(42, 20, height) * Ease(-1, 3, height) * (1 - weather.Cloud);
+        if (Mathf.Abs(left - colourLeft) > 0.005f || Mathf.Abs(gold - golden) > 0.02f)
         {
-            colourLeft = left; // each change draws the curve anew
-            for (int i = 0; i < 2; i++) fading.MoveKey(i, new Keyframe(i * 0.12f, left / 2, 0, 0));
+            (colourLeft, golden) = (left, gold); // each change draws the curve anew
+            fading.MoveKey(0, new Keyframe(0, left / 2, 0, 0));
+            fading.MoveKey(1, new Keyframe(Mathf.Lerp(0.12f, 0.08f, gold), left / 2, 0, 0));
+            fading.MoveKey(2, new Keyframe(Mathf.Lerp(0.45f, 0.32f, gold), 0.5f + 0.1f * gold, 0, 0));
         }
         colours.saturation.value = -10 * weather.Cloud * (1 - dark); // under cloud no glare washes the green out: in photographs it is deeper than in the sun
 
@@ -322,7 +326,7 @@ public class Day : MonoBehaviour
         if (!profile.TryGet(out deep)) deep = profile.Add<ShadowsMidtonesHighlights>();
         deep.shadows.overrideState = true;
         if (!profile.TryGet(out ColorCurves curves)) curves = profile.Add<ColorCurves>();
-        curves.lumVsSat.Override(fading = new TextureCurve(new[] { new Keyframe(0, 0.5f, 0, 0), new Keyframe(0.12f, 0.5f, 0, 0), new Keyframe(0.45f, 0.5f, 0, 0) }, 0.5f, false, new Vector2(0, 1)));
+        curves.lumVsSat.Override(fading = new TextureCurve(new[] { new Keyframe(0, 0.5f, 0, 0), new Keyframe(0.12f, 0.5f, 0, 0), new Keyframe(0.45f, 0.5f, 0, 0), new Keyframe(1, 0.5f, 0, 0) }, 0.5f, false, new Vector2(0, 1)));
         deep.shadowsStart.Override(0);
         deep.shadowsEnd.Override(0.05f);
         clearView = fog.meanFreePath.value;

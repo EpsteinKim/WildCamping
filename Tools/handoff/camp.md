@@ -33,11 +33,12 @@
 - 돌: `HullSim.Strike`. 6 m/s로 받아도 그 자리에 서고 0.3 m/s보다 빨리 튕기지 않으며, 30 fps에서 가장 깊이 0.18 m 들어갔다 나온다(HullTests, 바로와 45도).
 - 뱃물결: 안 보이던 까닭은 셋이었다. 검사에 Wildlife가 없어 데칼 자리가 배를 따르지 않았고(고리, 물결, 물방울이 모두 빠짐), 물결 그림이 옛 1.15 m/s의 잔물결이었고, 흰 물은 없었다. 지금은 `BoatBuilder.Wake`가 2.4 m/s의 V를 10 x 20 m에 그리고(`boat_wake.asset`, 새 세계를 지어야 들어간다), 노깃과 뱃머리와 고물의 흰 물은 물고기 물보라의 거품(`Rings.Lace`, churned)이다. 거품 알갱이 상한 36에서 96, 실제 70 안팎, 재질과 텍스처는 그대로.
 - 그림: `WalkCheck.Cruise`(10초 띠, 맨 배와 다 한 배의 앞, 옆, 뒤, 밖), `WalkCheck.BoatKit`(낮과 밤). 헌 장면에는 거품이 서고 가라앉는 옛 Spray가 있어 Cruise는 새로 만들어 쓴다. `WalkCheck.BoatEnds`는 힘껏 저을 때의 줄, 걸이에서의 입질과 채기, 저장과 다시 열기.
-- 밤에 하얗게 타는 바위는 연습 바위(Practice cliff)로 보인다. 원인은 아직 모른다. 아닌 것: 시각을 건너뛴 탓(19시에서 22시까지 0.1시간씩 걸어도 같음), 뱃머리 등불, 달, 해(하나씩 꺼도 같음). 남은 후보: Rock.shader의 간접광, 물거울의 반사, 이 작업 폴더의 묵은 장면(10:49에 지음). 하나씩 끄는 확인은 만들어 두었으나 메모리 한도에 걸려 못 봤다: `~/Library/Caches/WildCampingWork/camp-art/Rock.hlsl.probe`와 `WalkBoatWall.cs.probe`(p1에서 p14). 한 실행에 세계를 두 번 열지 말고 그것만 찍는다.
+- 밤에 하얗게 보이던 바위는 연습 바위가 아니라 폭포의 벽이다. 새로 지은 앱(a2864178f, 22:00)에서는 어둡고 맞다. 묵은 장면(10:49)이나 편집기의 노출 탓으로 보고 접었다.
+- 걸이에 두고 저장한 낚싯대는 다시 열면 걸이에 있다(Berth.rod, Angler.LieInBoat). 컴파일만 했고 게임에서는 보지 않았다.
 - 걸이의 입질: 닻을 내리고 지렁이를 달면 톡톡, 쑥, 채기, 걸림까지 된다. 닻 없이 맨 바늘로는 60초 동안 다가오기만 했다(둘 중 무엇 탓인지는 가르지 않음).
 
 ## 작업대 곁의 재료 상자 (2026-12-30)
-- `Tools/make_stuffbox.py`: stuffbox, stuff_cord, stuff_resin, stuff_coal, stuff_oil, stuff_leather (Assets/Art/Camp). 기준점이 모두 상자 바닥 한가운데라 상자의 자식으로 0에 놓고 켜고 끈다. 앞은 +z. 재질 이름은 `CampBuilder.Dress`에 있고 `CampBuilder.Model(이름, false)`로 부른다. 새 그림은 없다. Unity에서는 아직 보지 않았다.
+- `Tools/make_stuffbox.py`: stuffbox, stuff_cord, stuff_resin, stuff_coal, stuff_oil, stuff_leather (Assets/Art/Camp). 기준점이 모두 상자 바닥 한가운데라 상자의 자식으로 0에 놓고 켜고 끈다. 앞은 +z. 재질 이름은 `CampBuilder.Dress`에 있고 `CampBuilder.Model(이름, false)`로 부른다. 새 그림은 없다. Unity에서는 아직 보지 않았다. 삼각형: 상자 1000, 노끈 580, 송진 370, 숯 330, 기름병 260, 가죽 450, 모두 2990(처음에는 2만 2천).
 - 앞에 선 사람에게는 앞 널이 바닥 10 cm를 가린다. 그래서 물건은 뒤쪽에 있고 가죽은 서 있다.
 
 ## 새 세계를 지으면 처음으로 게임에 들어가는 것

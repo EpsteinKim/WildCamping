@@ -230,7 +230,7 @@ public class Notebook : MonoBehaviour
         foreach (var line in LastPage.Lines(Widow(text), 56, Broad)) { paper.Write(sheets[i / 4], Side, y, Broad, line, 56); y += 60; }
     }
 
-    static readonly Gear.Thing[] InOrder = { Gear.Thing.Reel, Gear.Thing.Grip, Gear.Thing.Line, Gear.Thing.Float, Gear.Thing.Rest, Gear.Thing.Loops, Gear.Thing.Cloth, Gear.Thing.Lantern, Gear.Thing.Seat, Gear.Thing.Crook, Gear.Thing.Rack, Gear.Thing.Oar };
+    static readonly Gear.Thing[] InOrder = { Gear.Thing.Reel, Gear.Thing.Grip, Gear.Thing.Line, Gear.Thing.Float, Gear.Thing.Rest, Gear.Thing.Loops, Gear.Thing.Cloth, Gear.Thing.Lantern, Gear.Thing.Seat, Gear.Thing.Crook, Gear.Thing.Rack, Gear.Thing.Oar, Gear.Thing.Hull, Gear.Thing.Cradle, Gear.Thing.Bowlamp };
 
     /// All the gear at a look, eight to a page: how far each has come, what the next step brings in figures, what it takes and what of that is in the pouch.
     void DrawGear(UnityEngine.UIElements.VisualElement[] sheets)
@@ -239,7 +239,7 @@ public class Notebook : MonoBehaviour
         var pouch = GetComponent<Pouch>();
         int Have(Food f) => pouch ? pouch.Count(f) : 0;
         paper.Write(sheets[0], Side, 50, Broad, "장비", 76);
-        paper.Write(sheets[1], Side, 70, Broad, Controls.Words("모닥불 곁에서 Tab으로 재료를 골라 F로 만든다."), 42);
+        paper.Write(sheets[1], Side, 70, Broad, Controls.Words("불가의 작업대를 보고 E로 만든다."), 42);
         var all = InOrder.Concat(((Gear.Thing[])System.Enum.GetValues(typeof(Gear.Thing))).Except(InOrder)).Where(t => Gear.Most(t) > 0).ToArray(); // shortcut: sixteen fit; more need a second spread
         for (int i = 0; i < all.Length; i++)
         {

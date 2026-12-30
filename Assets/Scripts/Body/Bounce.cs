@@ -170,6 +170,7 @@ public class Bounce : MonoBehaviour
             var at = fire.glow.transform.position;
             float near = 100;
             foreach (var r in held) if (Seen(r)) near = Mathf.Min(near, (r.bounds.ClosestPoint(at) - at).sqrMagnitude);
+            if (near >= 100 && Camera.main) near = (Camera.main.transform.position - at).sqrMagnitude * 0.8f; // no hand seen this moment (turning away with the stick): the fire is still as near; at 100 m² it was taken for none, the hands and what they held kept all of it and shone white by night
             (lux, back, kelvin, hearth) = (fire.glow.intensity / Mathf.Max(0.1f, near), Beside(at), fire.glow.colorTemperature, fire.glow.shadows != LightShadows.None);
         }
         if (!lantern) return lux;

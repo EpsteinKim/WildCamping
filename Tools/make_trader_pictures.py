@@ -5,11 +5,19 @@ import sys, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 src, art = sys.argv[1:3]; N = 1024; P = art + '/Places/'
 def pic(path, size=(N, N)): return np.asarray(Image.open(path).convert('RGB').resize(size, Image.LANCZOS)).astype(float) / 255
+def plain(a, x0, x1, y0=738, y1=868, up=138, soft=8):
+    """The crate's carved letters planed off: the same boards from a hand higher laid over them, soft at the edge."""
+    r = lambda v, lo, hi: np.clip(np.minimum(v - lo, hi - v) / soft, 0, 1); w = (r(np.arange(y0, y1), y0, y1 - 1)[:, None] * r(np.arange(x0, x1), x0, x1 - 1)[None])[..., None]
+    a[y0:y1, x0:x1] = a[y0:y1, x0:x1] * (1 - w) + a[y0 - up:y1 - up, x0:x1] * w
 d, n, m = np.zeros((2 * N, 2 * N, 3)), np.zeros((2 * N, 2 * N, 3)), np.zeros((2 * N, 2 * N, 4))
 n[:] = (.5, .5, 1); m[..., 1] = 1
 for a, (x, y) in {'wooden_crate_02': (0, 0), 'wicker_basket_02': (1, 0), 'jug_01': (0, 1)}.items():
     at = np.s_[(1 - y) * N:(2 - y) * N, x * N:(x + 1) * N]; t = f'{src}/{a}/textures/{a}_'
-    arm = pic(t + 'arm_1k.jpg'); d[at] = pic(t + 'diff_1k.jpg'); n[at] = pic(t + 'nor_gl_1k.jpg'); m[at] = np.stack([arm[..., 2], arm[..., 0], arm[..., 0] * 0, 1 - arm[..., 1]], 2)
+    arm = pic(t + 'arm_1k.jpg'); dif, nor = pic(t + 'diff_1k.jpg'), pic(t + 'nor_gl_1k.jpg')
+    if a == 'wooden_crate_02':
+        for p in (dif, nor, arm): plain(p, 14, 152); plain(p, 244, 380)
+    if a == 'jug_01': dif = np.clip(dif.mean((0, 1)) * .9 + (dif.min(2, keepdims=True) * 0), 0, 1) * np.array([.62, .56, .46]) * (.93 + .1 * np.random.default_rng(1).random((N, N, 1))) # stoneware, no flowers
+    d[at] = dif; n[at] = nor; m[at] = np.stack([arm[..., 2], arm[..., 0], arm[..., 0] * 0, 1 - arm[..., 1]], 2)
 # The last quarter, above right: paper on the left 640 x 1024, then board, brass, iron.
 sheet = Image.open(P + 'page_7_d.jpg').convert('RGB').resize((640, 1024), Image.LANCZOS); ink = ImageDraw.Draw(sheet)
 def write(x, y, text, size, tone=(38, 34, 32)):

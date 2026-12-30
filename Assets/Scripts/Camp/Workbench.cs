@@ -101,7 +101,6 @@ public class Workbench : Chore
         sheet.gameObject.SetActive(true);
         var size = sheet.GetComponent<MeshFilter>().sharedMesh.bounds;
         for (int i = 0; i < 2; i++) camper.Reading[i] = HandHold.Leaf(sheet.transform, i * 2 - 1, size.extents.x, size.max.z);
-        Journal.Lit(sheet, new MaterialPropertyBlock());
         Rustle();
         Print();
         Hold(0);
@@ -127,17 +126,19 @@ public class Workbench : Chore
         Read(Controls.Step, Controls.LeftPressed, Controls.Pressed(Key.E), Controls.Pressed(Key.Tab));
     }
 
+    MaterialPropertyBlock block;
     void LateUpdate() { if (Open) Hold(Time.deltaTime); }
 
     void Hold(float dt)
     {
+        Journal.Lit(sheet, block ??= new(), camper.fire);
         lift = Mathf.Min(1, lift + dt / 0.55f);
         float k = Mathf.SmoothStep(0, 1, lift);
         sheet.transform.SetLocalPositionAndRotation(Vector3.Lerp(Before + new Vector3(0.03f, -0.26f, -0.02f), Before, k), Quaternion.Slerp(Quaternion.Euler(50, 0, 6), Quaternion.Euler(4, 0, -1.5f), k) * Upright);
     }
 
     /// What E does with what is picked out, null for nothing.
-    public static string Does(Recipes.Recipe r) => r == null || r.Finished || !r.learnt ? null : r.can ? "만들기" : r.lacks is { } food && Stuff.Is(food) ? "재료부터 만들기" : r.way == Recipes.Way.Elsewhere || r.lacks != null ? "어디인지 보기" : null;
+    public static string Does(Recipes.Recipe r) => r == null || r.Finished || !r.learnt ? null : r.can ? "만들기" : r.lacks is { } food && Stuff.Is(food) && !Stuff.Bought(food) ? "재료부터 만들기" : r.way == Recipes.Way.Elsewhere || r.lacks != null ? "어디인지 보기" : null;
 
     /// One frame of the keys.
     public void Read(int wheel, bool next, bool use, bool tab)
@@ -149,7 +150,7 @@ public class Workbench : Chore
             Rustle();
             Print();
         }
-        if (use && !next && board.Picked is { can: false, lacks: { } food } && Does(board.Picked) != null && Stuff.Is(food)) // what it is made of is made here too: leafed on to that
+        if (use && !next && board.Picked is { can: false, lacks: { } food } && Does(board.Picked) != null && Stuff.Is(food) && !Stuff.Bought(food)) // what it is made of is made here too: leafed on to that
         {
             board.Show(food, Now);
             Rustle();
@@ -170,7 +171,7 @@ public class Workbench : Chore
         begun = null;
         if (r.can) pouch.Craft(r);
         else if (r.way == Recipes.Way.Elsewhere) { guide.Hear(r.where); Hint.Say(r.hint); }
-        else if (r.lacks is { } food) { guide.Hear(Pouch.Name(food)); Hint.Say(Gear.Lies(food)); }
+        else if (r.lacks is { } food) { if (!Stuff.Bought(food)) guide.Hear(Pouch.Name(food)); Hint.Say(Gear.Lies(food)); }
     }
 
     /// For the picture checks: closed at once.

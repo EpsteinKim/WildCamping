@@ -117,11 +117,12 @@ public class LastPage : MonoBehaviour
     /// How high Write will make it.
     public static float Height(string text, int size, float wide) => Lines(text, size, wide).Count * size * 1.2f + size * 0.3f;
 
+    /// A Korean letter of this hand is about 0.72 of its size wide, a space a third.
+    public static float Long(string s, int size) => s.Sum(c => c == ' ' ? 0.3f : c < 128 ? 0.42f : 0.72f) * size;
+
     /// The text broken into lines at spaces only, as a hand writes Korean: never inside a word.
     public static System.Collections.Generic.List<string> Lines(string text, int size, float wide)
     {
-        // A Korean letter of this hand is about 0.72 of its size wide, a space a third.
-        static float Long(string s, int size) => s.Sum(c => c == ' ' ? 0.3f : c < 128 ? 0.42f : 0.72f) * size;
         var lines = new System.Collections.Generic.List<string>();
         string line = "";
         foreach (var word in text.Split(' '))

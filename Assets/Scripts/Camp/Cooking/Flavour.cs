@@ -37,6 +37,16 @@ public static class Flavour
 
     public static void Ate(string kind) { if (For(kind).line != null) Tasted.Add(kind); }
 
+    /// How it eats out of the smoker: warm in the mouth, and of the alder.
+    public static string Smoked(string kind)
+    {
+        var of = For(kind);
+        string who = string.IsNullOrEmpty(kind) ? "물고기" : kind;
+        return of.oily >= 0.6f ? $"훈제 {who}는 기름이 배어 촉촉하고, 오리나무 연기 맛이 짙다"
+            : of.muddy > 0.5f ? $"훈제 {who}는 흙내가 가시고 연기 맛만 남았다. 살이 단단하다"
+            : $"훈제 {who}는 껍질이 금빛으로 바삭하고 살이 결대로 떨어진다. 연기 냄새가 오래 남는다";
+    }
+
     /// How it eats when it has hung in wind and smoke for a day: like the fish it was, only more so.
     public static string Dried(string kind)
     {

@@ -114,7 +114,7 @@ public class Trap : Chore
             cordLeft = new HandHold(onCord[0], Vector3.zero, Vector3.back, Vector3.left, 0.004f); // thumb up the cord, towards the body
             cordRight = new HandHold(onCord[1], Vector3.zero, Vector3.back, Vector3.right, 0.004f);
             palm = new GameObject("Right hand on the minnows").transform;
-            gather = new HandHold(palm, Vector3.zero, Vector3.left, Vector3.up, 0.016f);
+            gather = HandHold.Gather(palm);
             foreach (var h in new[] { onIt[0], onIt[1], underTail, underMouth, rim, cordLeft, cordRight, gather }) h.Tucked = true;
             fell = new Vector3[5];
             minnows = new Transform[5];
@@ -320,7 +320,7 @@ public class Trap : Chore
         if (act != Act.None) return;
         if (s.where == 1 && Water(out var at, out var yaw))
         {
-            s.lured = pouch && pouch.Count(Food.Scrap) > 0 && pouch.Take(Food.Scrap);
+            s.lured = pouch && pouch.Spend(Food.Scrap);
             way = Flat(at - transform.position).normalized;
             edge = Shore(at);
             (s.at, s.laid, s.bank, act, t, sprayed, damp) = (at, Save.Clock(), edge - way * 0.35f, Act.Lay, 0, false, true);
@@ -353,7 +353,7 @@ public class Trap : Chore
     }
 
     /// The left hand's and the right one's place under it as it lies in the arms.
-    void Arms() => (camper.Held[0], camper.Held[1]) = tailLeft ? (underTail, underMouth) : (onIt[0], onIt[1]);
+    void Arms() { onIt[1].Closed = 1; (camper.Held[0], camper.Held[1]) = tailLeft ? (underTail, underMouth) : (onIt[0], onIt[1]); }
 
     void Lay(float dt)
     {
@@ -428,7 +428,7 @@ public class Trap : Chore
         else if (up < Raise + Seen + Tips) Gaze(spot + Vector3.down * 0.6f, dt);
         (grip ??= new Grip(look, eye, Raise)).Hold(dt, Vector3.Lerp(new Vector3(-0.35f, -0.46f, 0.5f), new Vector3(-0.36f, -0.42f, 0.5f), tipped), Quaternion.Euler(0, 0, -47 * tipped) * Quaternion.Euler(0, 90, 0), 1);
         // Both hands keep the cord, low before the body, till the trap has come round to them; then the left goes to the rim and the right under the body.
-        // As it tips the right hand has loosed the tail and draws back: its sleeve lay over the very stones on which the fish fall.
+        // As it tips the right hand opens under the tail and draws back: its sleeve lay over the very stones on which the fish fall.
         bool byCord = up < 0.6f;
         Cord(1 - Ease(0.6f, 0.85f, up));
         if (byCord)
@@ -438,7 +438,8 @@ public class Trap : Chore
             float reach = Flat(tailFrom - tailTo).magnitude / strokes;
             for (int i = 0; i < 2; i++) onCord[i].SetPositionAndRotation(Near + line.normalized * (i == last ? 0 : Mathf.Min(Mathf.Lerp(reach, 0.12f, Ease(0, 0.4f, up)), line.magnitude - 0.06f)), Quaternion.LookRotation(line));
         }
-        (camper.Held[0], camper.Held[1]) = byCord ? (cordLeft, cordRight) : (rim, tip < Tips * 0.6f ? tail : null);
+        tail.Closed = 1 - Mathf.InverseLerp(-0.1f, 0.45f, tip);
+        (camper.Held[0], camper.Held[1]) = byCord ? (cordLeft, cordRight) : (rim, tip < 0.45f ? tail : null);
         for (int i = 0; i < minnows.Length; i++)
         {
             var m = minnows[i];
@@ -455,7 +456,7 @@ public class Trap : Chore
             if (m.parent == look) { fell[i] = look.TransformPoint(0, 0.1f, Long + 0.04f); m.SetParent(null, true); }
             out_ -= inside;
             // Straight down, then in a few leaps towards the player, away from the right arm, each to a place of its own; there it lies on its side and quivers.
-            var lies = fell[i] + ahead * new Vector3(0.085f * (i % 3 - 1) - 0.13f, 0, 0.07f * (i % 2) - 0.07f * (i / 3) - 0.07f);
+            var lies = fell[i] + ahead * new Vector3(0.055f * (i % 3 - 1) - 0.13f, 0, 0.045f * (i % 2) - 0.045f * (i / 3) - 0.07f); // one hand covers them
             var foot = fell[i];
             (lies.y, foot.y) = (Bottom(lies) + 0.02f, Bottom(foot) + 0.02f);
             float drop = Mathf.Sqrt(2 * Mathf.Max(0.02f, fell[i].y - foot.y) / 9.8f), k = Mathf.Min(1, out_ / drop), after = Mathf.Max(0, out_ - drop), leap = Mathf.Min(1, after / 0.7f), still = 1 - leap;
@@ -463,7 +464,7 @@ public class Trap : Chore
             float quiver = Mathf.Sin(after * 26) * (0.6f * still + (Mathf.Sin(after * 5 + i * 2) > 0.6f ? 0.25f : 0));
             at.y += 0.05f * still * Mathf.Abs(Mathf.Sin(leap * Mathf.PI * 3)) + 0.012f * Mathf.Abs(quiver);
             Mark(m);
-            m.SetPositionAndRotation(at, Quaternion.Euler(12 * quiver, ahead.eulerAngles.y + 90 + 35 * Mathf.Sin(i * 2.1f) + 150 * still * still * (i % 2 * 2 - 1) + 16 * quiver, 90));
+            m.SetPositionAndRotation(at, Quaternion.Euler(12 * quiver, ahead.eulerAngles.y + 130 + 25 * Mathf.Sin(i * 2.1f) + 150 * still * still * (i % 2 * 2 - 1) + 16 * quiver, 90));
         }
     }
 
@@ -482,17 +483,18 @@ public class Trap : Chore
         }
         if (p < seconds)
         {
-            Eyes(kneel + Vector3.down * (0.3f * Ease(0, 0.5f, p) * (1 - Ease(0.75f, Gathers, p))), 1);
+            Eyes(kneel + Vector3.down * (0.36f * Ease(0, 0.5f, p) * (1 - Ease(0.8f, Gathers, p))), 1);
             if (p < 0.7f) Gaze(heap + way * 0.1f, dt);
-            palm.SetPositionAndRotation(Vector3.Lerp(heap + Vector3.up * 0.015f, eye.position + ahead * new Vector3(0.34f, -0.62f, -0.02f), Ease(0.75f, Gathers, p)), ahead);
-            (gather.Closed, gather.Empty) = (Mathf.InverseLerp(0, 0.65f, p), true);
+            float lifts = Ease(0.8f, Gathers, p);
+            palm.SetPositionAndRotation(Vector3.Lerp(heap + Vector3.up * 0.025f, eye.position + ahead * new Vector3(0.3f, -0.6f, -0.01f), lifts), ahead * Quaternion.Euler(40 + 20 * lifts, -40 + 25 * lifts, 0));
+            (gather.Closed, gather.Empty) = (p < 0.5f ? 1.5f * p : Mathf.Lerp(0.75f, 1, (p - 0.5f) / 0.25f), true);
             for (int i = 0; i < n; i++)
             {
                 var m = minnows[i];
-                float k = Ease(0.5f, 0.75f, p);
+                float k = Ease(0.52f, 0.78f, p);
                 if (p < 0.5f) Mark(m);
-                var inHand = palm.TransformPoint(0.025f * (i % 2 * 2 - 1), 0.012f * (i / 2) - 0.012f, 0.012f * (i % 3 - 1));
-                m.SetPositionAndRotation(Vector3.Lerp(fell[i], inHand, k), Quaternion.Slerp(m.rotation, palm.rotation * Quaternion.Euler(0, 90 + 14 * (i % 3 - 1), 90), k));
+                var inHand = palm.TransformPoint(0.021f * (i % 3) + 0.01f * (i / 3), -0.017f * (i / 3), 0.008f * (i % 3 - 1)); // side by side under the fingers, along them
+                m.SetPositionAndRotation(Vector3.Lerp(fell[i], inHand, k), Quaternion.Slerp(m.rotation, palm.rotation * Quaternion.Euler(0, 180 + 5 * (i % 3 - 1), 90), k));
             }
             (camper.Held[0], camper.Held[1]) = (rim, gather);
             Cord(0);
@@ -505,6 +507,7 @@ public class Trap : Chore
         rim.Empty = true;
         (s.where, s.lured, act, t, grip, tailLeft, gathering) = (1, false, Act.Rise, 0, null, false, false);
         Show();
+        Carry(dt); // no frame without a hold: the hands leapt to the next
     }
 
     /// Up again, the trap in both arms.
@@ -523,6 +526,7 @@ public class Trap : Chore
     void Carry(float dt)
     {
         Arms();
+        if (act == Act.Rise && t < 0.55f) camper.Held[0] = rim; // till the right hand has it again
         (grip ??= new Grip(look, eye, 0.6f)).Hold(dt, new Vector3(tailLeft ? 0.3f : -0.3f, -0.52f, 0.42f), Quaternion.Euler(0, tailLeft ? -90 : 90, 0), 0.7f);
     }
 }

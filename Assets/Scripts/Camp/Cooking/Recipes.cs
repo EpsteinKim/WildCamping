@@ -1,0 +1,78 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+/// The one table of all that hands can make, as the bench by the fire shows it (Workbench, WorkbenchPage). What is made better a step at a time comes from Gear.Steps: a line there stands here by itself, in the group Gear.In gives it.
+public static class Recipes
+{
+    public enum Group { Tackle, Bait, Camp, Boat, Food }
+    public static readonly string[] Groups = { "낚시 도구", "미끼와 루어", "야영지", "배", "음식" };
+    /// How it is begun: a step of the gear, a fly, a lure; or it is done elsewhere in the camp, at `where`.
+    public enum Way { Gear, Fly, Lure, Elsewhere }
+
+    public class Recipe
+    {
+        public Group group;
+        public Way way;
+        public string key, name, gain = "", hint = "", where; // key: of the drawing; hint: how it is learnt, or why it cannot be made though the stuff is there; where: a name of the guide's (Goals)
+        public Food[] needs = Array.Empty<Food>();
+        public int level, most;
+        public bool learnt = true, can;
+        public Food? lacks; // the first stuff there is too little of
+        public Gear.Step step;
+        public bool Finished => most > 0 && level == most;
+    }
+
+    public struct Now { public Func<Food, int> have; public List<Catch> all; public bool whittles; public int lures, flies; } // whittles: there is a spare lure to take the hooks from
+
+    /// What can be made now first, then what lacks stuff, then what is not learnt yet, last what is as good as it gets.
+    public static List<Recipe> Of(Group group, Now now) =>
+        All(now).Where(r => r.group == group).OrderBy(r => r.can ? 0 : r.Finished ? 3 : r.learnt ? 1 : 2).ToList();
+
+    static IEnumerable<Recipe> All(Now now)
+    {
+        foreach (var r in Lines(now))
+        {
+            if (Gear.Missing(r.needs, now.have) is { Count: > 0 } lacks) r.lacks = lacks[0].food;
+            yield return r;
+        }
+    }
+
+    static IEnumerable<Recipe> Lines(Now now)
+    {
+        bool Has(Food[] needs) => Gear.Missing(needs, now.have).Count == 0;
+        foreach (Gear.Thing t in Enum.GetValues(typeof(Gear.Thing)))
+        {
+            if (Gear.Most(t) == 0) continue;
+            var r = new Recipe { group = Gear.In(t), way = Way.Gear, key = t.ToString(), name = Gear.Name(t), level = Gear.Level(t), most = Gear.Most(t) };
+            if (Gear.Next(t) is { } step) (r.step, r.gain, r.needs, r.learnt, r.hint, r.can) = (step, Gear.Gain(t), step.needs, step.Learnt(now.all), step.wonder, step.Learnt(now.all) && Has(step.needs));
+            else r.gain = Gear.Now(t);
+            yield return r;
+        }
+        var fly = new[] { Food.Feather, Food.Hair };
+        yield return new() { group = Group.Bait, way = Way.Fly, key = "Fly", name = "플라이", gain = $"물 위의 벌레를 닮은 파리 한 마리. 지금 {now.flies}마리", needs = fly, can = Has(fly) };
+        var lure = new[] { Food.Twigs, now.have(Food.Feather) > 0 || now.have(Food.Hair) == 0 ? Food.Feather : Food.Hair };
+        yield return new() { group = Group.Bait, way = Way.Lure, key = "Lure", name = "나무 루어", gain = $"빛깔과 모양을 골라 깎는 루어. 지금 {now.lures}개", needs = lure, can = Has(lure) && now.whittles, hint = now.whittles ? "" : "바늘을 쓸 여벌 루어가 둘 있어야 한다. 낚싯대 받침에서 루어를 새로 달면 채워진다" };
+        yield return new() { group = Group.Food, way = Way.Elsewhere, key = "Roast", name = "물고기 구이", gain = "언 몸이 바로 녹는다", hint = "타는 모닥불을 보고 E로 챙긴 물고기 굽기", where = "모닥불" };
+        yield return new() { group = Group.Food, way = Way.Elsewhere, key = "Soup", name = "따뜻한 국", gain = "보온병에 담아 밤 물가에서 마신다", hint = "냄비에 물을 떠 불에 걸고, Tab으로 버섯을 골라 E로 넣기", where = "냄비" };
+        yield return new() { group = Group.Food, way = Way.Elsewhere, key = "Dried", name = "말린 생선", gain = "밤 물가에서 먹으면 몸이 천천히 식는다", hint = "장대를 보고 E로 작은 물고기를 걸고, 하루 뒤에 걷기", where = "말리는 장대" };
+    }
+
+    /// Which page of the bench is open and what on it is picked out.
+    public class Board
+    {
+        public Group group;
+        public int at;
+        public List<Recipe> rows = new();
+        public Recipe Picked => rows.Count > 0 ? rows[at] : null;
+
+        /// Opened at the first group with something to be made now.
+        public Board(Now now)
+        {
+            foreach (Group g in Enum.GetValues(typeof(Group))) if (Of(g, now).Exists(r => r.can)) { group = g; break; }
+            rows = Of(group, now);
+        }
+        public void Step(int by) { if (rows.Count > 0) at = ((at + by) % rows.Count + rows.Count) % rows.Count; }
+        public void Turn(Now now) { group = (Group)(((int)group + 1) % Groups.Length); (at, rows) = (0, Of(group, now)); }
+    }
+}

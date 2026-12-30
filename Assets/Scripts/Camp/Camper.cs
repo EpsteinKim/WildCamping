@@ -168,6 +168,7 @@ public class Camper : MonoBehaviour
         pouch = GetComponent<Pouch>();
         flask = GetComponent<Flask>();
         if (!TryGetComponent(out stool)) stool = gameObject.AddComponent<Stool>(); // in no world built before 2026-12-30
+        if (!GetComponent<Workbench>()) gameObject.AddComponent<Workbench>(); // nor this
         anchor = GetComponent<Anchoring>();
         chores = GetComponents<Chore>();
         foreach (var c in chores) c.Begin(this);

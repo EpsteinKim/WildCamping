@@ -36,6 +36,16 @@ public class Notebook : MonoBehaviour
     /// The open book, filled in: the days, the map, the fish.
     public Renderer Open(int at = 0)
     {
+        _ = Bare;
+        StopAllCoroutines();
+        StartCoroutine(GetComponent<LastPage>().Print(spread, at == MapAt && TryGetComponent<SketchMap>(out var sketch) ? root => sketch.Fill(root, GetComponent<LastPage>()) : root => Draw(root, at)));
+        return book;
+    }
+
+    public RenderTexture Spread => spread;
+    /// The book itself, for another to write into (Workbench).
+    public Renderer Bare { get
+    {
         if (!book)
         {
             spread = LastPage.Blank(LastPage.Wide * 2);
@@ -45,10 +55,8 @@ public class Notebook : MonoBehaviour
             Bounce.On(Part("Cover", Bent(Page + Edge, Tall + Edge * 2, 0.004f), cover, book.transform));
             book.gameObject.SetActive(false);
         }
-        StopAllCoroutines();
-        StartCoroutine(GetComponent<LastPage>().Print(spread, at == MapAt && TryGetComponent<SketchMap>(out var sketch) ? root => sketch.Fill(root, GetComponent<LastPage>()) : root => Draw(root, at)));
         return book;
-    }
+    } }
 
     /// Where a point of the open spread is, x and y from 0 to 1 from the lower left.
     public Vector3 On(Vector2 at) => book.transform.TransformPoint((0.5f - at.x) * 2 * Page, 0.012f * Mathf.Sin(Mathf.PI * Mathf.Pow(Mathf.Abs(at.x * 2 - 1), 0.45f)), (0.5f - at.y) * Tall);

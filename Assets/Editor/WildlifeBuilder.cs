@@ -224,7 +224,7 @@ public static class WildlifeBuilder
             fm.startRotation = flat ? new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2) : 0;
             var fe = f.emission; fe.enabled = true; fe.rateOverTime = 0;
             var fs = f.shape; fs.enabled = false;
-            var grow = f.sizeOverLifetime; grow.enabled = true; grow.size = new ParticleSystem.MinMaxCurve(1, flat ? new AnimationCurve(new Keyframe(0, 0.25f, 0, 3.5f), new Keyframe(0.2f, 0.9f, 0.6f, 0.6f), new Keyframe(1, 1.2f)) : AnimationCurve.Linear(0, 0.6f, 1, 1.3f));
+            var grow = f.sizeOverLifetime; grow.enabled = true; grow.size = new ParticleSystem.MinMaxCurve(1, flat ? new AnimationCurve(new Keyframe(0, 0.6f, 0, 2), new Keyframe(0.2f, 0.9f, 0.7f, 0.7f), new Keyframe(1, 1.2f)) : AnimationCurve.Linear(0, 0.6f, 1, 1.3f));
             var fade = f.colorOverLifetime; fade.enabled = true;
             var g = new Gradient();
             g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(0, 1) });

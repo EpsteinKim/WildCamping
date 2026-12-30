@@ -145,8 +145,9 @@ public class Rings : Creature
         {
             float small = i == 0 ? 0 : Random.value;
             var off = along * new Vector3(Random.Range(-0.18f, 0.18f), 0, i == 0 ? 0 : Random.Range(-0.45f, 0.45f)) * lift;
-            Lace(at + off, Mathf.Lerp(0.56f, 0.14f, Mathf.Sqrt(small)) * lift, Random.Range(2.4f, 3.4f) * Mathf.Lerp(1, 0.6f, small) * Mathf.Min(1, lift), off * 0.25f);
+            Lace(at + off * 0.6f, Mathf.Lerp(0.5f, 0.14f, Mathf.Sqrt(small)) * lift, Random.Range(1.7f, 2.3f) * Mathf.Lerp(1, 0.6f, small) * Mathf.Min(1, lift), off * 0.35f);
         }
+        float tall = Mathf.Clamp(Flat(at, w.Feet) / 12, 1, 2), more = Mathf.Sqrt(tall); // far off the lace is seen from its edge: the sheets, larger and longer there, show where a cast fell in
         if (sheets)
             for (int i = 0, n = 2 + Mathf.RoundToInt(drops * 0.25f * heft); i < n; i++)
             {
@@ -155,8 +156,8 @@ public class Rings : Creature
                 sheets.Emit(new ParticleSystem.EmitParams
                 {
                     position = at + along * Vector3.forward * (Random.Range(-0.2f, 0.2f) * lift) + side * (0.04f * lift),
-                    velocity = side * (Random.Range(0.2f, 0.8f) * lift) + Vector3.up * (Mathf.Lerp(0.9f, 1.9f, big) * lift),
-                    startSize = Mathf.Lerp(0.09f, 0.2f, big) * lift, startLifetime = Mathf.Lerp(0.16f, 0.32f, big) * lift, startColor = Kind(false)
+                    velocity = side * (Random.Range(0.2f, 0.8f) * lift) + Vector3.up * (Mathf.Lerp(0.9f, 1.9f, big) * lift * more),
+                    startSize = Mathf.Lerp(0.09f, 0.2f, big) * lift * more, startLifetime = Mathf.Lerp(0.16f, 0.32f, big) * lift * tall, startColor = Kind(false)
                 }, 1);
             }
         if (heft < 0.8f) return;

@@ -57,16 +57,17 @@ Shader "WildCamping/Spray"
                 float a, veil = 0, grain = 1;
                 if (_Foam > 0)
                 {
-                    // Threads of foam with holes between them: young nearly closed, then strings, then crumbs.
+                    // Threads of bubbles with holes between them, open from the start; soon strings only, which drift apart, then crumbs.
                     float age = 1 - i.colour.a, lies = step(0.5, i.colour.r);
                     float2 q = c * 3 + i.colour.gb * 61;
                     float low = Noise(q * 0.6 + 7);
-                    q += low * 1.6;
-                    float lace = (1 - abs(Noise(q) * 2 - 1)) * 0.5 + (1 - abs(Noise(q * 2.7) * 2 - 1)) * 0.3 + (grain = Noise(q * 8)) * 0.2;
-                    float rim = saturate((1.25 - r2 - 1.5 * low) * 2.5) * saturate((1 - r2) * 5);
-                    float gone = lerp(0.48 + 0.36 * age, 0.34 + 0.46 * age + 0.35 * (1 - rim), lies);
-                    a = smoothstep(gone, gone + 0.42, lace) * rim * 0.9;
-                    veil = lerp(0.28, 0.16, lies) * rim * i.colour.a; // the clear water of a sheet between its threads, or the small bubbles under the lace
+                    q += low * (1.6 + age);
+                    float lace = (1 - abs(Noise(q) * 2 - 1)) * 0.45 + (1 - abs(Noise(q * 2.7) * 2 - 1)) * 0.3 + (grain = Noise(q * 8)) * 0.25;
+                    float rim = saturate((1.25 - r2 - 1.5 * low) * lerp(2.5, 1.6, lies)) * saturate((1 - r2) * 5);
+                    float off = smoothstep(10, 22, length(i.world)); // far off threads finer than a pixel vanish: there a sheet is closed and white
+                    float gone = lerp(0.48 + 0.36 * age - 0.3 * off, 0.47 + 0.4 * pow(age, 0.75) + 0.25 * (1 - rim), lies);
+                    a = smoothstep(gone, gone + lerp(0.42, 0.36, lies), lace) * rim * lerp(0.95 - 0.65 * smoothstep(0.4, 1, rim) * (1 - off), 0.75, lies); // a sheet is white only where it tears
+                    veil = lerp(0.26 * i.colour.a, 0.1 * i.colour.a * i.colour.a, lies) * rim; // the clear water of a sheet, or the small bubbles under the lace
                 }
                 else a = saturate(1 - r2) * saturate(1.6 - r2 * 1.6); // a streak, firm in the middle
                 if (_Foam <= 0) a *= i.colour.a;

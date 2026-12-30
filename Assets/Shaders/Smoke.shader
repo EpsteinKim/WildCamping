@@ -59,7 +59,7 @@ Shader "WildCamping/Smoke"
                 float overPot = _HungPot.w > 0 ? smoothstep(_HungPot.w + 0.15, _HungPot.w + 0.05, length(pot.xz)) * smoothstep(0.03, 0.08, pot.y) : 0;
                 float3 q = p * 0.55 - float3(0, _FireTime * 0.22, 0);
                 float puff = Grain(q) * 0.6 + Grain(q * 2.7) * 0.4;
-                float young = _Steady > 0 ? 0.3 * _Steady : saturate((1 - _Small) * 1.5); // a copy of the fire's smoke elsewhere read the fire's _Small and drew solid round discs while it was 0; with none at all (SmokerCheck 04) the puffs were too thin to be seen: a little of it fills them
+                float young = _Steady > 0 ? 0 : saturate((1 - _Small) * 1.5); // a copy of the fire's smoke elsewhere read the fire's _Small and drew solid round discs while it was 0
                 float a = round * round * saturate((puff - 0.42 + round * 0.25) * 3 + young);
                 // Steam is one torn veil, not balls: the noise, stretched upward into wisps, eats the edge of each disc, and it is gone half a metre up.
                 // (The noise is looked up at its own scale, never at one that changes from place to place: that drew fine combs and a straight edge.)
@@ -83,15 +83,24 @@ Shader "WildCamping/Smoke"
                     a = saturate((thread - 0.56) * 3) * soft * soft;
                     steamy = 1;
                 }
+                // The smoker's own (Drying.Smoker): the camp fire's puffs, 2 m across, came whole or not at all on particles a fraction of that, and the
+                // particle's curve did the rest (SmokerCheck 04: nothing seen at 22 m). Noise at the particle's own scale, soft, every particle a share.
+                UNITY_BRANCH if (_Steady > 0)
+                {
+                    float3 w = (p - float3(0, _FireTime * 0.25, 0)) * float3(3, 1.2, 3);
+                    float n = Grain(w) * 0.65 + Grain(w * 2.2 + 1.3) * 0.35;
+                    a = round * round * smoothstep(0.3, 0.7, n);
+                    steamy = 0;
+                }
                 a *= i.colour.a;
                 // Nor the smoke off the hot stone at the fire's edge: by night it is all that shows a piece burning underneath, and it rises straight
                 // at the kneeling cook from a hand over the stone, so it may not wait for the stone's depth to fall behind before it shows.
-                a *= saturate(behind * (_Wisp > 0 ? 5 : lerp(2.5, 15, max(young, bySlab)))) * saturate(i.at.w * 3 - 0.3); // a fish's threads melt into it where they pass before it: they do not veil it // steam stands between the cook's eye (half a metre off) and the pot: it fades only within a hand of the eye
+                a *= saturate(behind * (_Wisp > 0 ? 5 : _Steady > 0 ? 6 : lerp(2.5, 15, max(young, bySlab)))) * saturate(i.at.w * 3 - 0.3); // a fish's threads melt into it where they pass before it: they do not veil it // steam stands between the cook's eye (half a metre off) and the pot: it fades only within a hand of the eye
                 // Down among the logs the soft edge leaves smoke only in the gaps between them, where it shows as pale panels: it rises clear of the wood first.
                 float3 low = p - _Hearth.xyz;
                 // Nor the smoke of a fish held in the fire: low among the logs, but it is how one sees the side below burn.
                 float byFish = _Held.w > 0 ? smoothstep(_Held.w * 2.5, _Held.w * 1.2, length(p - _Held.xyz)) : 0;
-                a *= lerp(lerp(1, smoothstep(0.3, 0.55, low.y), saturate(1.5 - length(low.xz) * 2)), 1, max(young, max(overPot, max(byFish, bySlab))));
+                a *= _Steady > 0 ? 1 : lerp(lerp(1, smoothstep(0.3, 0.55, low.y), saturate(1.5 - length(low.xz) * 2)), 1, max(young, max(overPot, max(byFish, bySlab)))); // the gap among the logs is the hearth's, not the smoker's
                 if (a < 0.002) discard;
 
                 float3 v = -GetWorldSpaceNormalizeViewDir(i.world), up = float3(0, 1, 0);

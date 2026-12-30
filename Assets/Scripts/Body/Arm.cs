@@ -200,6 +200,9 @@ public class Arm : MonoBehaviour
     public void Wet(float amount) => skinWetAt = Mathf.Max(skinWetAt, Time.time - SkinDries * (1 - amount));
 
     bool dived;
+    float deep; // 0 in the air to 1 under water, over half a second
+    /// How dark the wet cloth is under water, by what it is out of it. The water's own light lies over it there: as dark as out of it, it came to 0.7 of the bed (0.45 as dark, to the very bed), and the hands seemed cut off at the wrist.
+    public static float Sunk = 1.6f;
 
     /// `under`: in the water itself nothing wet shines. Skin and sleeve looked like wax there.
     void Dry(bool under)
@@ -208,14 +211,15 @@ public class Arm : MonoBehaviour
         if (Mathf.Abs(wet - skinShown) > 0.01f || under != dived)
         {
             skinShown = wet;
-            skinLook.SetFloat(albedo, wet * 0.5f); // in full it was orange wax in the sun
+            skinLook.SetFloat(albedo, wet * (under ? 0.9f : 0.5f)); // in full it was orange wax in the sun
             skinLook.SetFloat(smooth, under ? 0 : wet * 0.4f); // above that every edge towards the sun flashed white
             skinLook.SetFloat(normal, wet * wet); // the drops go before the film
         }
-        if (Mathf.Abs(cuff - cuffShown) > 0.01f || under != dived)
+        float sinks = Mathf.MoveTowards(deep, under ? 1 : 0, Application.isPlaying ? Time.deltaTime / 0.5f : 1);
+        if (Mathf.Abs(cuff - cuffShown) > 0.01f || under != dived || sinks != deep)
         {
-            cuffShown = cuff;
-            coatLook.SetFloat(albedo, cuff);
+            (cuffShown, deep) = (cuff, sinks);
+            coatLook.SetFloat(albedo, cuff * Mathf.Lerp(1, Sunk, deep));
             coatLook.SetFloat(smooth, under ? 0 : cuff);
             coatLook.SetColor(mirror, new Color(0.005f, 0.005f, 0.005f) * (under ? 0 : cuff)); // dry cloth has none
         }

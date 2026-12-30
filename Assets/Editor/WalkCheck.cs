@@ -1008,7 +1008,7 @@ public static partial class WalkCheck
         Gear.Restore(null); Stuff.Restore(null); Close();
     }
 
-    /// The sheet of the bench in the hands as the game lights it: at dusk, by the moon, by a lamp, by the fire (and at other strengths) and 5 m from it. Tools/unity.sh WalkCheck.NightPaper "WALKED"
+    /// The sheet of the bench in the hands as the game lights it, and the same view before it is taken up: by the moon, by the fire, 6 m from it, by a lamp on the ground and one in the hand. Tools/unity.sh WalkCheck.NightPaper "WALKED"
     public static void NightPaper()
     {
         const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
@@ -1025,30 +1025,73 @@ public static partial class WalkCheck
         var bench = player.AddComponent<global::Workbench>(); bench.Begin(camper);
         Transform at = GameObject.Find("Bench").transform; var spot = at.GetComponent<CampSpot>();
         var (paper, book, day) = (player.GetComponent<LastPage>(), player.GetComponent<Notebook>(), Object.FindAnyObjectByType<Day>());
-        void Held(string when, float off, params float[] glows)
+        void Page(string name) => NotebookCheck.Picture(paper, root => WorkbenchPage.Draw(paper, root, bench.Board, pouch.Count), $"{folder}/{name}.jpg");
+        { Stand(at.position + (at.position - fire).normalized * 1.1f, fire); bench.Use(spot); Page("sheet"); bench.Shut(); }
+        // The middle one of 255 in a part of the picture (shares of it, from its top left corner).
+        float Seen(string name, float x0, float y0, float x1, float y1)
         {
-            Stand(fire + (at.position - fire).normalized * off, fire); Look(fire + Vector3.up * 0.3f); Play(1); bench.Use(spot);
-            NotebookCheck.Picture(paper, root => WorkbenchPage.Draw(paper, root, bench.Board, pouch.Count), $"{folder}/sheet.jpg");
+            var image = new Texture2D(2, 2); image.LoadImage(File.ReadAllBytes($"{folder}/{name}.jpg"));
+            var of = image.GetPixels((int)(x0 * image.width), (int)((1 - y1) * image.height), (int)((x1 - x0) * image.width), (int)((y1 - y0) * image.height)).Select(c => c.grayscale * 255).OrderBy(v => v).ToList();
+            Object.DestroyImmediate(image);
+            return of[of.Count / 2] * 0.5f + of.Average() * 0.5f;
+        }
+        string Told(string name) => $"page {Seen(name, 0.55f, 0.75f, 0.75f, 0.9f):0}, ground left {Seen(name, 0.02f, 0.3f, 0.15f, 0.9f):0.0}, right {Seen(name, 0.85f, 0.3f, 0.98f, 0.9f):0.0}, hands {Seen(name, 0.17f, 0.82f, 0.2f, 0.95f):0.0} and {Seen(name, 0.795f, 0.85f, 0.82f, 0.95f):0.0}";
+        // Outside play mode HDRP lets the eye follow at once, whatever its speed (HDRenderPipeline.PostProcess, animateMaterials), so what Day's speed of 0.001 does in the game is set here by hand: the exposure of the picture before.
+        Object.FindAnyObjectByType<Wind>().GetComponent<Volume>().profile.TryGet(out Exposure eye); var free = eye.mode.value;
+        float Ev()
+        {
+            const BindingFlags own = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+            var of = typeof(HDCamera).GetProperty("currentExposureTextures", own).GetValue(HDCamera.GetOrCreate(cam));
+            var now = (UnityEngine.Rendering.RTHandle)of.GetType().GetField("current", own).GetValue(of);
+            var pixel = new Texture2D(1, 1, TextureFormat.RGFloat, false); var was = RenderTexture.active; RenderTexture.active = now.rt; pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); RenderTexture.active = was;
+            float ev = pixel.GetPixel(0, 0).g; Object.DestroyImmediate(pixel); return ev;
+        }
+        void Held(string when, double hour, float off, bool unlit = false)
+        {
+            if (off > 0) Stand(fire + (at.position - fire).normalized * off, fire);
+            Look(fire + Vector3.up * 0.3f); Play(1);
+            eye.mode.value = free; day.Show(hour);
+            Shot(when + "-before"); float ev = Ev(); Debug.Log($"WALK {when} before: {Told(when + "-before")}, eye at {ev:0.00} between {eye.limitMin.value:0.00} and {eye.limitMax.value:0.00}");
+            bench.Use(spot);
             var print = new Texture2D(2, 2); print.LoadImage(File.ReadAllBytes($"{folder}/sheet.jpg")); Graphics.Blit(print, book.Spread); Object.DestroyImmediate(print);
             var hold = typeof(global::Workbench).GetMethod("Hold", any);
-            for (float t = 0; t < 2; t += 0.1f) { hold.Invoke(bench, new object[] { 0.1f }); Play(0.1f); }
-            var block = new MaterialPropertyBlock(); book.Bare.GetPropertyBlock(block);
-            Debug.Log($"WALK {when}: fire {camper.fire.Lit:0} cd at {(book.Bare.transform.position - fire).magnitude:0.0} m, glow {block.GetColor("_EmissiveColor")}, night {Day.IsNight}");
-            Shot("held-" + when);
-            foreach (float k in glows)
+            for (float t = 0; t < 1; t += 0.1f) hold.Invoke(bench, new object[] { 0.1f });
+            day.Show(hour); Debug.Log($"WALK {when}: Day holds the eye at speeds {eye.adaptationSpeedLightToDark.value} and {eye.adaptationSpeedDarkToLight.value}");
+            (eye.mode.value, eye.fixedExposure.value, eye.compensation.value) = (ExposureMode.Fixed, ev, 0);
+            (eye.mode.overrideState, eye.fixedExposure.overrideState, eye.compensation.overrideState) = (true, true, true);
+            hold.Invoke(bench, new object[] { 0.1f }); Play(0.2f); Shot(when + "-page");
+            Debug.Log($"WALK {when} page, fire {camper.fire.Lit:0} cd at {(book.Bare.transform.position - fire).magnitude:0.0} m: {Told(when + "-page")}");
+            if (unlit)
             {
-                block.SetColor("_EmissiveColor", new Color(1, 0.62f, 0.32f) * k); book.Bare.SetPropertyBlock(block); Play(1); Shot(System.FormattableString.Invariant($"held-{when}-{k}"));
+                var block = new MaterialPropertyBlock(); book.Bare.GetPropertyBlock(block);
+                block.SetColor("_EmissiveColor", Color.black); book.Bare.SetPropertyBlock(block); Shot(when + "-unlit"); Debug.Log($"WALK {when} unlit: {Told(when + "-unlit")}");
             }
-            bench.Shut();
+            bench.Shut(); eye.mode.value = free;
         }
-        Part("dusk", () => { day.Show(19.2f); Held("dusk", 2); });
-        Part("moon", () => { day.Show(22.5f); Held("moon", 2); });
-        Part("lamp", () => { Stand(fire + (at.position - fire).normalized * 2, fire); Lamp(); Play(1); Held("lamp", 2); });
+        void Out() { var s = camper.fire.Sim.Keep(); (s.lit, s.flame, s.coals) = (false, 0, 0); camper.fire.Sim.Restore(s); Play(2); Debug.Log($"WALK the fire is out: {camper.fire.Lit:0.0} cd"); }
+        Part("dusk", () => { day.Show(19.2f); Held("dusk", 19.2, 2); });
+        Part("moon", () => { day.Show(22.5f); Held("moon", 22.5, 2); });
         Part("fire", () =>
         {
-            typeof(Lantern).GetMethod("Light", any).Invoke(player.GetComponent<Lantern>(), new object[] { false });
             foreach (var log in camper.fire.Sim.Logs) (log.Burnt, log.Caught) = (0.5f, 1);
-            camper.fire.Sim.Light(); Play(6); Held("fire", 2, 0.75f); Held("far", 6);
+            camper.fire.Sim.Light(); Play(6); Held("fire", 22.5, 2, true); Held("far", 22.5, 6); Out();
+        });
+        Part("lamp", () =>
+        {
+            Stand(fire + (at.position - fire).normalized * 2, fire); Lamp(); Play(1); Held("lamp", 22.5, 2, true);
+            var lantern = player.GetComponent<Lantern>(); lantern.Use(lantern.lantern.GetComponentInChildren<CampSpot>()); Play(2); Debug.Log($"WALK lamp in the hand: {lantern.Busy}"); Held("hand", 22.5, 2, true);
+        });
+        // From the rower's seat by night, the lantern on its pole at the bow without the brass dish and with it.
+        for (int dish = 0; dish < 2; dish++) Part("dish " + dish, () =>
+        {
+            Gear.Made(Gear.Thing.Bowlamp);
+            var boat = player.GetComponent<Rower>().boat; Call(boat, "Bind"); var b = boat.transform; day.Show(22.5f);
+            typeof(Lamplight).GetField("checkedAt", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, -9f);
+            boat.Crewed = true; var lamp = player.GetComponent<Lantern>(); typeof(Lantern).GetMethod("Board", any).Invoke(lamp, new object[] { boat }); typeof(Lantern).GetMethod("Light", any).Invoke(lamp, new object[] { true });
+            Play(1); var (stood, turned) = (cam.transform.position, cam.transform.rotation);
+            cam.transform.position = b.TransformPoint(0.05f, 1.15f, -0.6f); cam.transform.LookAt(b.TransformPoint(-0.1f, 0.45f, 1.8f)); Shot("bow-" + dish);
+            (cam.transform.position, cam.transform.rotation) = (stood, turned);
+            Debug.Log($"WALK dish {dish}: level {Gear.Level(Gear.Thing.Bowlamp)}, beam {lamp.beam.intensity:0.0} cd, cookie {lamp.beam.cookie}, ahead of the boat {Vector3.Dot(lamp.beam.transform.forward, b.forward):0.00}");
         });
         Gear.Restore(null); Stuff.Restore(null); Close();
     }

@@ -10,6 +10,9 @@ public static class TrapCheck
 {
     const int Wide = 1600, High = 900;
     const float Dt = 1 / 60f;
+    /// Only the hands let go under water, the sleeve with several shares of the wet's dark, and one picture of the morning.
+    static bool Brief;
+    public static void Short() { Brief = true; Look(); }
 
     public static void Look()
     {
@@ -93,7 +96,13 @@ public static class TrapCheck
         {
             Eye(name);
             if (Object.FindAnyObjectByType<Guide>() is { glow: { } glow }) glow.enabled = Glow.Tick(1);
-            cam.targetTexture = rt; BodyCheck.Render(cam, 24); RenderTexture.active = rt;
+            // As the game has them, and WalkCheck: the eye opened for this picture, and the hands in the light Bounce gives them by it. Without it the skin was chalk (run 6).
+            if (Object.FindAnyObjectByType<Wind>().GetComponent<UnityEngine.Rendering.Volume>().profile.TryGet(out UnityEngine.Rendering.HighDefinition.Exposure exposure)) exposure.adaptationMode.Override(UnityEngine.Rendering.HighDefinition.AdaptationMode.Fixed);
+            cam.targetTexture = rt;
+            var bounce = player.GetComponent<Bounce>();
+            for (int i = 0; i < 3; i++) { BodyCheck.Render(cam, 3); typeof(Bounce).GetField("fresh", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, true); bounce.Refresh(); }
+            BodyCheck.Render(cam, 10); RenderTexture.active = rt;
+            Debug.Log($"TRAP LIGHT {name}: arms keep {typeof(Bounce).GetField("burnt", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(bounce):0.00}, opened {typeof(Bounce).GetField("opened", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null)}");
             image.ReadPixels(new Rect(0, 0, Wide, High), 0, 0);
             File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(90));
             RenderTexture.active = null; cam.targetTexture = null;
@@ -116,12 +125,12 @@ public static class TrapCheck
             trap.Use(null);
             if (trap.State.where == 1 && !trap.Busy) Debug.LogError($"TRAP refused at {aim}: {trap.Why}");
             float now = 0;
-            foreach (float at in new[] { 1.3f, 1.48f, 1.58f, 1.7f, 3.4f }) { Play(at - now); now = at; if (at > 3) LookAt(aim3 = Vector3.Lerp(trap.State.at, trap.State.bank, 0.6f)); Shot($"1-lay-1900-{at:0.00}s"); }
+            foreach (float at in Brief ? new[] { 1.48f, 1.7f, 3.4f } : new[] { 1.3f, 1.48f, 1.58f, 1.7f, 3.4f }) { Play(at - now); now = at; if (Brief && at > 3) break; if (Brief && at < 1.5f) { float was = Arm.Sunk; foreach (float sunk in new[] { 1.3f }) { Arm.Sunk = sunk; foreach (var arm in Object.FindObjectsByType<Arm>(FindObjectsSortMode.None)) typeof(Arm).GetField("cuffShown", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(arm, -1f); hands.Draw(0); Shot($"1-lay-sunk-{sunk:0.0}"); } Arm.Sunk = was; foreach (var arm in Object.FindObjectsByType<Arm>(FindObjectsSortMode.None)) typeof(Arm).GetField("cuffShown", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(arm, -1f); hands.Draw(0); } if (at > 3) LookAt(aim3 = Vector3.Lerp(trap.State.at, trap.State.bank, 0.6f)); Shot($"1-lay-1900-{at:0.00}s"); }
         });
         if (!trap.Set) Step("laid by hand", () => trap.Place(new Vector3(aim.x, Brook.Bed(aim, out float by) ? by : Bed(aim), aim.y), Mathf.Atan2(-k.along.x, -k.along.y) * Mathf.Rad2Deg, clock, true, 4711, stand + new Vector3(over.x, 0, over.y) * 0.6f));
         var laid = trap.State;
         Debug.Log($"TRAP laid in {k.level - laid.at.y:0.00} m of water at {laid.at}, peg {laid.bank}, mouth to {laid.yaw:0}");
-        Step("stake", () => { var high = eye.localPosition; eye.localPosition = high - Vector3.up * 0.7f; LookAt(laid.bank + Vector3.up * 0.12f); Shot("2-stake"); eye.localPosition = high; });
+        if (!Brief) Step("stake", () => { var high = eye.localPosition; eye.localPosition = high - Vector3.up * 0.7f; LookAt(laid.bank + Vector3.up * 0.12f); Shot("2-stake"); eye.localPosition = high; });
         Settings.Now.guide = 1; // the minnows' outline
         // 06:30: three fish in it. Lifted by the cord, from the stand.
         int seed = 1; while (TrapDice.Caught(seed, laid.laid, 24 + 30.5, true) != 3) seed++;
@@ -135,6 +144,7 @@ public static class TrapCheck
         Debug.Log($"TRAP {drawn} strokes");
         float[] at = { up + 0.8f, up + 1.35f, up + 1.5f, up + 1.65f, up + 4.2f, up + 4.95f, up + 5.12f, up + 5.35f, up + 5.65f, up + 6.0f, up + 6.2f, up + 6.55f };
         float now = 0;
+        if (Brief) at = new[] { up + 1.35f };
         for (int i = 0; i < at.Length; i++)
         {
             int frame = i;
@@ -150,7 +160,7 @@ public static class TrapCheck
             });
             now = Mathf.Max(now, at[i]);
         }
-        Step("end", () => { Play(2.2f); Shot("4-in-the-arms"); });
+        if (!Brief) Step("end", () => { Play(2.2f); Shot("4-in-the-arms"); });
         Debug.Log($"TRAP lifted {TrapDice.Caught(seed, laid.laid, 24 + 30.5, true)} fish, in the arms again: {trap.State.where == 1}, bag {camper.FishInBag}");
         Debug.Log($"TRAP sleeve ends in view in {ends} of {frames} frames; nearest {worst * 100:0.0} cm past the edge at {when}; a hand at most {short_ * 100:0.0} cm off its hold at {shortAt}");
         Debug.Log("TRAP SEEN " + Path.GetFullPath(folder));

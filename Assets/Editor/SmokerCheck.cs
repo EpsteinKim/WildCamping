@@ -11,6 +11,10 @@ public static class SmokerCheck
 {
     const int Wide = 1600, High = 900;
 
+    static bool smokeOnly;
+    /// The smoke alone, five pictures: noon from 4 m and from 22 m against the firs, 19:00 from 22 m against the firs and walking up, noon close. "SMOKER SEEN".
+    public static void Smoke() { smokeOnly = true; try { Look(); } finally { smokeOnly = false; } }
+
     public static void Look()
     {
         int n = 1; string folder;
@@ -35,6 +39,7 @@ public static class SmokerCheck
         var angler = player.GetComponent<Angler>();
         if (angler && (angler.fishes == null || angler.fishes.Length == 0)) Step("fishes", () => angler.fishes = BodyBuilder.Fishes());
         Step("camper", camper.Begin);
+        Shader.SetGlobalTexture("_Grain", camper.fire.grain); // Campfire.Awake does this in play: without it the smoker's smoke had no noise and drew nothing (SmokerCheck 05)
         var smoker = Drying.Of(player, true);
         if (!smoker) { Debug.LogError("SMOKER none was set up"); Debug.Log("SMOKER SEEN " + Path.GetFullPath(folder)); return; }
         var built = smoker.rack.root;
@@ -104,6 +109,65 @@ public static class SmokerCheck
             smoker.Restore(new List<Drying.Hung>(smoker.Hanging)); // again, now that the fire is known: the shapes and done hours follow it
         }
         double noon = 24 + 12;
+        if (smokeOnly)
+        {
+            var look = fume ? fume.GetComponent<ParticleSystemRenderer>() : null;
+            var dots = new ParticleSystem.Particle[64];
+            void Fume(string when)
+            {
+                if (!fume) { Debug.LogError("SMOKER no smoke"); return; }
+                int alive = fume.GetParticles(dots);
+                float sum = 0, most = 0;
+                for (int i = 0; i < alive; i++) { float a = dots[i].GetCurrentColor(fume).a / 255f; sum += a; most = Mathf.Max(most, a); }
+                Debug.Log($"SMOKER smoke {when}: {alive} alive, alpha mean {(alive > 0 ? sum / alive : 0):0.00} largest {most:0.00}, renderer on {look.enabled} visible {look.isVisible}, bounds {look.bounds.center} size {look.bounds.size}, queue {look.sharedMaterial.renderQueue}, active {fume.gameObject.activeInHierarchy}, emitting {fume.emission.enabled}");
+            }
+            // 22 m off, where the firs stand behind it: of 24 ways round, the one with most terrain trees within 3 degrees beyond it, 15 to 150 m off, on dry ground.
+            Vector3 Far()
+            {
+                var data = ground.terrainData; var size = data.size; var origin = ground.transform.position;
+                var top = built.position + Vector3.up * 1.6f; Vector3 best = built.position + flap * 22; int most = -1;
+                for (int k = 0; k < 24; k++)
+                {
+                    var away = Quaternion.Euler(0, k * 15, 0) * Vector3.forward;
+                    var from = built.position - away * 22;
+                    if (Y(from) < built.position.y - 1.5f) continue; // the lake
+                    int count = 0;
+                    foreach (var t in data.treeInstances)
+                    {
+                        var at = Vector3.Scale(t.position, size) + origin - top; at.y = 0;
+                        float d = at.magnitude;
+                        if (d > 15 && d < 150 && Vector3.Angle(at, away) < 3) count++;
+                    }
+                    if (count > most) (most, best) = (count, from);
+                }
+                Debug.Log($"SMOKER from {best}: {most} firs behind it");
+                return best;
+            }
+            void Crop(string name)
+            {
+                cam.targetTexture = rt; var sp = cam.WorldToScreenPoint(built.position + Vector3.up * 1.6f); cam.targetTexture = null; // in the picture's own pixels
+                int x = Mathf.Clamp((int)sp.x - 200, 0, Wide - 400), y = Mathf.Clamp((int)sp.y - 150, 0, High - 300);
+                var crop = new Texture2D(400, 300, TextureFormat.RGB24, false);
+                crop.SetPixels(image.GetPixels(x, y, 400, 300)); crop.Apply();
+                File.WriteAllBytes($"{folder}/{name}-crop.jpg", crop.EncodeToJPG(92));
+            }
+            var far = Far();
+            Step("noon", () =>
+            {
+                clock = noon + 1; day.Show(clock); Hang(noon, noon);
+                Stand(built.position + flap * 4, middle + Vector3.up * 0.5f); Shot("1-noon-4m"); Fume("noon");
+                Stand(far, built.position + Vector3.up * 1.2f); Shot("2-noon-22m"); Crop("2-noon-22m");
+                Stand(built.position + flap * 0.9f, smoker.rack.position + Vector3.down * 0.15f, 0.55f); Shot("5-noon-close");
+            });
+            Step("19:00", () =>
+            {
+                clock = 24 + 19; day.Show(clock); Hang(clock - 1.5, clock - 1.5);
+                Stand(far, built.position + Vector3.up * 1.2f); Shot("3-1900-22m"); Crop("3-1900-22m"); Fume("19:00");
+                Stand(built.position + flap * 2.6f + Vector3.Cross(flap, Vector3.up) * 0.5f, middle + Vector3.down * 0.2f); Shot("4-1900-walking-up");
+            });
+            Debug.Log("SMOKER SEEN " + Path.GetFullPath(folder));
+            return;
+        }
         Step("silver", () =>
         {
             clock = noon; day.Show(clock); Hang(noon, noon);

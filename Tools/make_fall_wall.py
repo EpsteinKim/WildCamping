@@ -206,9 +206,7 @@ H = np.minimum(H, blur(H, 22) + .8) # nor any block sunk so far that it is a hol
 end = smooth(29, 33, np.abs(at)); H = H + end * (np.minimum(blur(H, 14), blur(plain, 14) - .3) - H) # rays graze the wall where it turns away: row by row they gave a comb of slivers
 H = H + (1 - end) * np.minimum(0, plain - .06 - H) # the wall behind never comes through
 # Back to the ground on top; clear of the falling water; and under the overhang no nearer to whoever walks behind the fall than the wall that was there.
-# But not on the left (x > 0), which the land sinks into the ground (StreamBuilder.Sunk): there one sees this top from the bend, and the wall's brow stood out of a groove beside it, a black line. The skin goes round it.
-bend = smooth(22.5, 25.5, at); k = smooth((head - 3.3)[:, None], head[:, None], Z) * (1 - bend); H = H + k * (np.maximum(H, inward((.9 - rim)[:, None])) - H)
-H = H + bend * (np.minimum(np.minimum(blur(H, 6), inward(np.full((len(xs), 1), -17.6))) + np.clip(blur(H, 1.5) - blur(H, 8), -.1, .1), plain - .25) - H)
+k = smooth((head - 3.3)[:, None], head[:, None], Z); H = H + k * (np.maximum(H, inward((.9 - rim)[:, None])) - H)
 H = H + 2 * smooth(33, 37.5, np.abs(at)) # its ends run into the wall behind
 H = np.maximum(H, clear); under = (Z < roof[:, None]) & (np.abs(at) < 19); H = np.where(under, np.clip(H, plain - .04, plain - .02), H)
 # What no triangle holds goes into a picture laid on the skin, 4 cm a point: its normals (red right, green up, blue out from the wall) and in alpha the tone, dark in the joints and no two blocks alike.
@@ -229,7 +227,7 @@ du, dv = (np.stack([np.gradient(q, axis=ax) for q in (px, py, pz)], -1) for ax i
 back = np.stack([flat(inx), flat(iny), flat(inx) * 0], -1); lost = (nn * back).sum(-1) > 0; nn = np.where(lost[..., None], -back, nn); print('LOST NORMALS', lost.mean().round(3)) # where the wall runs along the ray
 picture = bpy.data.images.new('fall_wall_n', WIDE, HIGH, alpha=True); picture.colorspace_settings.name = 'Non-Color'; picture.alpha_mode = 'CHANNEL_PACKED'
 picture.pixels.foreach_set(np.stack([nn[..., 0] * .5 + .5, nn[..., 2] * .5 + .5, -nn[..., 1] * .5 + .5, tone], -1).transpose(1, 0, 2).astype(np.float32).ravel()); picture.file_format = 'PNG'; picture.filepath_raw = os.path.abspath(out)[:-4] + '_n.png'; picture.save(); print('PICTURE', picture.filepath_raw)
-P3 = np.stack([at + inx[:, None] * H, midline[:, None] + iny[:, None] * H, Z], -1); fold = (np.diff(P3[..., 0], axis=0) * iny[1:, None] - np.diff(P3[..., 1], axis=0) * inx[1:, None]) < 0; print('FOLDED', [(round(float(xs[i]), 1), int(fold[i].sum())) for i in np.flatnonzero(fold.sum(1) > 20)][:40]); low1, low2 = P3[:, :1].copy(), P3[:, :1].copy(); low1[..., 1] += 1.2; low1[..., 2] += .1; low2[..., 1] += 4; low2[..., 2] += .5; up1 = P3[:, -1:].copy(); up1[..., 1] += 2.5 + 2 * bend[:, :1]; up1[..., 2] -= .4 + 1.2 * bend[:, :1]
+P3 = np.stack([at + inx[:, None] * H, midline[:, None] + iny[:, None] * H, Z], -1); fold = (np.diff(P3[..., 0], axis=0) * iny[1:, None] - np.diff(P3[..., 1], axis=0) * inx[1:, None]) < 0; print('FOLDED', [(round(float(xs[i]), 1), int(fold[i].sum())) for i in np.flatnonzero(fold.sum(1) > 20)][:40]); low1, low2 = P3[:, :1].copy(), P3[:, :1].copy(); low1[..., 1] += 1.2; low1[..., 2] += .1; low2[..., 1] += 4; low2[..., 2] += .5; up1 = P3[:, -1:].copy(); up1[..., 1] += 2.5; up1[..., 2] -= .4
 P3 = np.concatenate([low2, low1, P3, up1], 1); a, b = P3.shape[:2]; idx = np.arange(a * b).reshape(a, b)
 quads = np.stack([idx[:-1, :-1], idx[1:, :-1], idx[1:, 1:], idx[:-1, 1:]], -1).reshape(-1, 4); m = bpy.data.meshes.new('skin'); m.from_pydata(P3.reshape(-1, 3).tolist(), [], quads.tolist()); m.update()
 bm = bmesh.new(); bm.from_mesh(m); bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(m); bm.free()

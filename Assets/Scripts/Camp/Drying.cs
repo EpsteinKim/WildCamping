@@ -30,6 +30,7 @@ public class Drying : Chore
     ParticleSystem fume;
     Light smokerGlow;
     float leaned = -9;
+    static readonly AnimationCurve Leaning = new(new Keyframe(0, 0), new Keyframe(0.35f, 0.5f), new Keyframe(1, 1));
     GameObject built; // the smoker itself, shown once it is made
     const int Round = 18, Loops = 5;
     /// Turns after which the cord goes round the tail, and round the pole; how far under the pole's middle the tail is tied.
@@ -337,7 +338,8 @@ public class Drying : Chore
                     leaned = Time.time;
                     var w = Shader.GetGlobalVector("_Wind"); // xy where it blows, z how hard (Wind.cs)
                     var drift = fume.velocityOverLifetime;
-                    (drift.x, drift.z) = (new ParticleSystem.MinMaxCurve(w.x * 0.25f * Mathf.Min(w.z, 3)), new ParticleSystem.MinMaxCurve(w.y * 0.25f * Mathf.Min(w.z, 3)));
+                    float blow = 0.12f * Mathf.Min(w.z, 3); // straight up out of the top, leaning only higher (it left at 45 degrees in the build)
+                    (drift.x, drift.z) = (new ParticleSystem.MinMaxCurve(w.x * blow, Leaning), new ParticleSystem.MinMaxCurve(w.y * blow, Leaning));
                 }
             }
             if (smokerGlow && smokerGlow.enabled != on) smokerGlow.enabled = on;
@@ -600,21 +602,24 @@ public class Drying : Chore
             // 0.25 m at the cloth's edge growing to 1.2 m over five seconds, 0.4 m/s up, alpha 0.45 at a tenth of its life falling evenly to nothing, 25 to 30 alive,
             // born on the ring of the top edge. On paper (2026-12-30): seven of them overlap a ray half a metre over the top, each 0.375 x 1/3 (round squared) x 0.5 (noise) = 0.06, together 0.36 to 0.44.
             var main = fume.main;
-            (main.maxParticles, main.startSize, main.startLifetime, main.startSpeed, main.startColor) = (30, 1, new ParticleSystem.MinMaxCurve(4.6f, 5.4f), 0, new ParticleSystem.MinMaxGradient(new Color(0.75f, 0.8f, 0.86f, 1)));
+            (main.maxParticles, main.startSize, main.startLifetime, main.startSpeed, main.startColor) = (48, 1, new ParticleSystem.MinMaxCurve(4.6f, 5.4f), 0, new ParticleSystem.MinMaxGradient(new Color(0.75f, 0.8f, 0.86f, 1)));
             var rate = fume.emission;
-            (rate.rateOverTime, rate.enabled) = (5.6f, false);
+            (rate.rateOverTime, rate.enabled) = (9.5f, false);
             var mouth = fume.shape;
-            (mouth.shapeType, mouth.radius, mouth.radiusThickness, mouth.rotation) = (ParticleSystemShapeType.Circle, 0.17f, 0, new Vector3(90, 0, 0));
+            (mouth.shapeType, mouth.radius, mouth.radiusThickness, mouth.rotation) = (ParticleSystemShapeType.Circle, 0.11f, 0, new Vector3(90, 0, 0)); // within the poles' crossing, where the cloth leaves its top open
             var grow = fume.sizeOverLifetime;
-            (grow.enabled, grow.size) = (true, new ParticleSystem.MinMaxCurve(1.2f, new AnimationCurve(new Keyframe(0, 0.25f / 1.2f), new Keyframe(1, 1))));
+            (grow.enabled, grow.size) = (true, new ParticleSystem.MinMaxCurve(2.2f, new AnimationCurve(new Keyframe(0, 0.6f / 2.2f), new Keyframe(1, 1)))); // large and overlapping: a veil, not puffs
             var push = fume.forceOverLifetime;
             push.enabled = false;
             var up = fume.velocityOverLifetime;
-            (up.enabled, up.space, up.y) = (true, ParticleSystemSimulationSpace.World, new ParticleSystem.MinMaxCurve(0.4f));
+            (up.enabled, up.space, up.y) = (true, ParticleSystemSimulationSpace.World, new ParticleSystem.MinMaxCurve(0.4f, AnimationCurve.Constant(0, 1, 1)));
+            (up.x, up.z) = (new ParticleSystem.MinMaxCurve(0, Leaning), new ParticleSystem.MinMaxCurve(0, Leaning)); // all three axes curves: Unity wants one mode for them
             var fade = fume.colorOverLifetime;
             var g = new Gradient();
-            g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(0.45f, 0.1f), new GradientAlphaKey(0, 1) });
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(0.3f, 0.05f), new GradientAlphaKey(0, 1) }); // thickest at the opening, each lighter than before: more of them overlap
             (fade.enabled, fade.color) = (true, g);
+            var curl = fume.noise;
+            curl.strength = 0.08f; // the fire's curl tore it into separate puffs
         }
         root.gameObject.SetActive(Gear.Level(Gear.Thing.Smoker) > 0);
         return smoker;

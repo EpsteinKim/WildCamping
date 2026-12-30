@@ -41,8 +41,20 @@ public class Trader : Chore
 
     void Start() => Save.Part("trade", Trade.Kept, kept => { Trade.Restore(kept); begun = false; });
 
-    public override string Offer(CampSpot spot) => Is(spot, CampSpot.Kind.Trade) ? "E  상인의 배에서 물건 바꾸기" : "";
-    public override void Use(CampSpot spot) { if (Is(spot, CampSpot.Kind.Trade)) turning = 0.45f; }
+    public override string Offer(CampSpot spot) => Meant(spot) ? "E  상인의 배에서 물건 바꾸기" : "";
+    public override void Use(CampSpot spot) { if (Meant(spot)) turning = 0.45f; }
+
+    /// The boat within arm's reach, or from the water's edge a look at any part of it: whoever stands before the trader looks at the face, four metres off, and not down at the bow.
+    bool Meant(CampSpot spot)
+    {
+        if (spot || !boat || !boat.gameObject.activeSelf || Rower.Under || angler && angler.Thrown) return Is(spot, CampSpot.Kind.Trade);
+        for (float z = -1.5f; z <= 2; z += 0.5f)
+        {
+            var to = boat.TransformPoint(0, z < 0 ? 0.8f : 0.3f, z) - eye.position;
+            if (to.sqrMagnitude < 5 * 5 && Vector3.Angle(eye.forward, to) < 9) return (lies.position - eye.position).sqrMagnitude < 4.2f * 4.2f;
+        }
+        return false;
+    }
 
     public override void Tick(float dt, Press press)
     {

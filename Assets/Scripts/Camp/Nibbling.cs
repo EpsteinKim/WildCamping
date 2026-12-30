@@ -24,6 +24,7 @@ public class Nibbling : Chore
     Mesh whole, left, raw;
     Pouch pouch;
     Angler angler;
+    Food food = Food.Dried; // or smoked: the same tearing, another taste and more warmth
 
     public override bool Busy => act != Act.None;
     public override string Down => act is Act.Hold or Act.Bite && !(angler && angler.Rung) ? "Tab으로" : null; // the strike itself puts it away
@@ -38,12 +39,14 @@ public class Nibbling : Chore
 
     public override void Use(CampSpot spot) { }
 
-    public void Take()
+    public void Take(Food what = Food.Dried)
     {
+        if (fingers && what != food) { Destroy(fingers.gameObject); (fingers, raw) = (null, null); bitten = 0; }
+        food = what;
         if (!fingers)
         {
             fingers = new GameObject("Dried fish in the hand").transform;
-            fish = Instantiate(pouch.shapes[(int)Food.Dried], fingers).transform;
+            fish = Instantiate(pouch.shapes[(int)food], fingers).transform;
             fish.SetLocalPositionAndRotation(Out * Tail, Quaternion.LookRotation(Out, new Vector3(0, 1, -0.35f))); // a flank up to the eye, the tail flat between thumb and finger
             var look = fish.GetComponentInChildren<MeshFilter>();
             whole = look.sharedMesh;
@@ -106,7 +109,7 @@ public class Nibbling : Chore
         {
             bitten++;
             Tear();
-            Warmth.Add(0.07f);
+            Warmth.Add(food == Food.Smoked ? 0.1f : 0.07f);
             Warmth.Feed(1f / Bites);
             Bit?.Invoke();
         }
@@ -114,10 +117,11 @@ public class Nibbling : Chore
         (act, t) = (Act.Hold, 0);
         if (bitten < Bites) return;
         bitten = 0;
-        pouch.Spend(Food.Dried);
-        var drying = GetComponent<Drying>();
-        if (Waits(angler, this)) Diary.Saw("supper dried " + drying.Kind, Save.Clock());
-        Hint.Say(drying.Eat() + (Hint.First("supper") ? ". 속이 든든하니 몸이 천천히 식는다" : "")); // in one: beside the rod its key words stand all the time, and an explanation of its own never got its turn
+        pouch.Spend(food);
+        bool smoked = food == Food.Smoked;
+        var drying = Drying.Of(gameObject, smoked);
+        if (Waits(angler, this) && drying) Diary.Saw((smoked ? "supper smoked " : "supper dried ") + drying.Kind, Save.Clock());
+        Hint.Say((drying ? drying.Eat() : "") + (smoked ? ". 연기 맛이 입에 남고 속이 따뜻해진다" : Hint.First("supper") ? ". 속이 든든하니 몸이 천천히 식는다" : "")); // in one: beside the rod its key words stand all the time, and an explanation of its own never got its turn
         Leave();
     }
 

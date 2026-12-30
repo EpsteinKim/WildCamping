@@ -190,3 +190,16 @@ Gear.Thing in this order: ..., Crook, Trap (fish's, no step here yet, so not on 
 - Seen in Logs/walk/500: the bench by noon and in the evening, every sheet but the finished one, E through to the rest made, the gear page with all fifteen open (the boat's four together; sixteen fit), six fish on two poles, both pads, the knob, the words of the first use (reel, evening).
 - In the pictures the marks lie over the sheet: only there, the check draws them itself; in the game Guide draws nothing while the hands are full (`Quiet`). The sheet is very bright in the noon sun, with the same glow as the journal; read it once in the game.
 - After those pictures only the soup's handle and the head line of the gear page changed. Nobody has played it with keys or pad yet.
+
+## Stuff for the bench, step two (2026-12-30)
+Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stuff`, Save part "stuff"), never in the pouch: `Pouch.Count/Spend/Put` pass them on, and they have no entry in `Pouch.shapes`. `Gear.Stuffs` makes them, two at a time, quicker the second and third time; a further step of a thing is quicker too (`Making.many`). Charcoal needs a fire that burnt since the last search and is out (`Stuff.Ash`).
+- Needs changed: Line 2, Reel 2, Oar 2, Hull take oil; both grips, Rack, Oar 2, Bowlamp cord; both lantern steps charcoal. Resin = 23, Leather = 24 are kept free for step three.
+- `Gear.Thing.Bell`: a bell on every rest of one's own (Rests.Hang), heard to 26 m as loud as to 16 (FishingSounds). Only heard: no bite changes. `Smoker` stands in the enum for fish, without a step.
+- Paper in the hand: `Journal.Lit` for journal, notebook and bench (it was white at noon); all writing has a thicker pen (LastPage.Write). While the bench's sheet is open `Hint.Page` holds every line back; the keys stand on the sheet.
+- The bench stands as far from the chopping block as the ring of the fire allows (4.2 m). WalkCheck.Benched, Logs/walk/501 and 502.
+- Not seen: the last look of the charcoal, the smaller key line. The box itself is not there to be seen yet (camp-art). Oil is rubbed out of the fish over a cup, not melted at the fire. Never heard: the bell at 26 m.
+
+## Paper in the hand, trap on the page (2026-12-30)
+- `WalkCheck.Papers` photographs the held sheet with several glows and whites at noon, in the evening, by the lantern and by the fire (Logs/walk/503). Chosen (Journal.Lit): day glow 0.1, white 0.7, no gloss: paper 189, ink 57 of 255 at noon. Night glow 0.3: by the lantern paper 47, ink 7; by the fire 44 and 7. The lights stand behind the sheet, so its face stays dark: still to mend.
+- Pen strokes 7, letters' outline 1.1, mip bias -0.6 of LastPage.Blank.
+- Trap: drawing, row under Bait, goal "trap" (Goals.Now.trap 1 to lay, 2 in the arms, 3 to lift; until the first "trap n" is in the diary), sentence in Diary.Trapped.

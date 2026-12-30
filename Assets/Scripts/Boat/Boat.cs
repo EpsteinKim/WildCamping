@@ -101,7 +101,7 @@ public class Boat : MonoBehaviour
                     return tar;
                 });
         }
-        foreach (var (own, bare) in planks) own.SetColor("_BaseColor", tarred ? bare * new Color(0.52f, 0.4f, 0.29f) : bare); // pine tar and oil: a dark honey brown, the grain through it
+        foreach (var (own, bare) in planks) own.SetColor("_BaseColor", tarred ? bare * new Color(0.26f, 0.235f, 0.215f) : bare); // pine tar: brown, nearly black in the grain; redder and lighter it was a varnished toy in the sun
         for (int i = 0; i < 2; i++)
         {
             oars[i].localScale = new Vector3(1, 1, Reach);

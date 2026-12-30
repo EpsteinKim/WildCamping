@@ -30,7 +30,8 @@ public class TradeTests
     {
         int hair = System.Math.Max(Trade.Worth(Barter.Hair), System.Math.Max(Trade.Worth(Barter.Fly), Trade.Worth(Barter.Lure))); // a tail of hair, a hook, a twig: a lure
         Assert.That(2 * hair, Is.LessThanOrEqualTo(Of(Ware.Yarn).price));
-        Assert.That(Trade.Worth(Barter.Fly), Is.LessThan(Of(Ware.Flies).price));
+        Assert.That(2 * 2 * Trade.Worth(Barter.Fly), Is.LessThanOrEqualTo(Of(Ware.Yarn).price), "two flies when they are asked for");
+        Assert.That(2 * Trade.Worth(Barter.Fly), Is.LessThan(Of(Ware.Flies).price));
         int most = Enumerable.Range(0, 60).Max(i => Trade.Worth(Barter.Dried) - Trade.Worth(Barter.Fish, i / 40f)); // salt only hurries what the wind does
         Assert.That(3 * most, Is.LessThanOrEqualTo(Of(Ware.Salt).price));
         Assert.That(Trade.Goods.All(g => g.price > 0));
@@ -54,25 +55,71 @@ public class TradeTests
         Assert.That((Trade.Spend(Ware.Tea), Trade.Spend(Ware.Salt)), Is.EqualTo((true, false)));
     }
 
-    [Test] public void AStepOfTheGearIsGivenAndNotOfferedWhenThereIsNoneLeft()
+    /// Three days' fish in the tally on a day with this aboard; null when it never comes.
+    static int? DayWith(Ware ware, int from = 1)
     {
-        for (int day = 1; day < 40; day++)
+        for (int day = from; day < from + 200; day++)
         {
+            if (!Visits.Comes(day)) continue;
             Trade.Moor(day);
             for (int i = 0; i < 6; i++) Trade.Bring(Barter.Fish, 9);
-            var handle = Of(Ware.Handle);
-            int was = Gear.Level(Gear.Thing.Reel);
-            bool left = Gear.Next(Gear.Thing.Reel) != null;
-            Assert.That(Trade.Aboard(handle), Is.EqualTo(left));
-            Assert.That(Trade.Take(handle), Is.EqualTo(left));
-            Assert.That(Gear.Level(Gear.Thing.Reel), Is.EqualTo(was + (left ? 1 : 0)));
+            if (Trade.Aboard(Of(ware))) return day;
         }
+        return null;
+    }
+
+    [Test] public void AStepOfTheGearIsCalledWhatItIsAndSoldUntilNoneIsLeft()
+    {
+        foreach (var good in Trade.Goods) Assert.That((good.Name, good.Does), Has.No.Null.And.No.EqualTo(""), good.ware.ToString());
+        for (int step = 0, from = 1; step < 3; step++, from += 300)
+        {
+            Assert.That(DayWith(Ware.Handle, from), Is.Not.Null);
+            var good = Of(Ware.Handle);
+            Assert.That((good.Name, good.Does), Is.EqualTo((Gear.Name(Gear.Thing.Reel), Gear.Gain(Gear.Thing.Reel))));
+            Assert.That((Trade.Take(good), Gear.Level(Gear.Thing.Reel)), Is.EqualTo((true, step + 1)));
+        }
+        Assert.That(DayWith(Ware.Handle, 1001), Is.Null, "done");
+        Assert.That(DayWith(Ware.Keel, 1301), Is.Not.Null);
+        Assert.That((Trade.Take(Of(Ware.Keel)), Gear.Level(Gear.Thing.Hull)), Is.EqualTo((true, 1)));
+        Assert.That(DayWith(Ware.Blanket, 1601), Is.Not.Null);
         Assert.That(Trade.Take(Of(Ware.Blanket)), Is.True);
-        Trade.Moor(99);
-        Assert.That(Trade.Aboard(Of(Ware.Blanket)), Is.False, "one is enough");
-        Assert.That((Trade.Take(Of(Ware.Tar)), Gear.Level(Gear.Thing.Hull)), Is.EqualTo((true, 1)));
-        Trade.Moor(101);
-        Assert.That(Trade.Aboard(Of(Ware.Tar)), Is.False, "the hull is done");
+        Assert.That(DayWith(Ware.Blanket, 1901), Is.Null, "one is enough");
+    }
+
+    [Test] public void TheGoodsChangeAndSomethingRareComesNowAndThen()
+    {
+        var seen = new List<string>();
+        int rare = 0;
+        foreach (int day in Enumerable.Range(0, 60).Where(Visits.Comes))
+        {
+            Trade.Moor(day);
+            var now = Trade.Goods.Where(g => Trade.Aboard(g)).ToList();
+            Assert.That(now.Count(g => g.comes == Trade.Comes.Now), Is.EqualTo(3));
+            rare += now.Count(g => g.comes == Trade.Comes.Seldom);
+            seen.Add(string.Join(",", now.Select(g => g.ware)));
+        }
+        Assert.That((seen.Count, rare), Is.EqualTo((24, 8)));
+        Assert.That(seen.Distinct().Count(), Is.GreaterThan(5));
+    }
+
+    [Test] public void WhatWasAskedForPaysDoubleOnceAndCanBeHad()
+    {
+        var asked = new HashSet<string>();
+        for (int day = 1; day < 80; day++)
+        {
+            string told = Trade.Next;
+            Trade.Restore(Trade.Kept());
+            Trade.Moor(day, null, new() { new() { kind = "산천어", kg = 0.4f, hours = (day - 1) * 24 }, new() { kind = "강꼬치고기", kg = 4, hours = (day - 6) * 24 } }, day > 40);
+            Assert.That(Trade.Asks, Is.EqualTo(told));
+            asked.Add(Trade.Next);
+            if (told == null || day % 2 == 0) continue; // left alone
+            var (sort, kind, many) = told.Contains("산천어") ? (Barter.Fish, "산천어", 1) : told.Contains("플라이") ? (Barter.Fly, "", 2) : (Barter.Dried, "", 2);
+            if (sort == Barter.Fish) Assert.That((Trade.More(sort, 0.2f, kind), Trade.More(sort, 0.4f, "붕어")), Is.EqualTo((0, 0)), "too small, another kind");
+            int plain = Trade.Worth(sort, 0.4f), was = Trade.Tally;
+            for (int i = 0; i < many; i++) Assert.That(Trade.Bring(sort, 0.4f, kind), Is.EqualTo(2 * plain));
+            Assert.That((Trade.Asks, Trade.More(sort, 0.4f, kind), Trade.Tally), Is.EqualTo(((string)null, 0, was + 2 * plain * many)));
+        }
+        Assert.That(asked, Is.EquivalentTo(new[] { "말린 생선 둘", "손수 맨 플라이 둘", "300 g 넘는 산천어 하나" }), "none of a kind not met in the last days");
     }
 
     [Test] public void TallyAndStockSurviveTheSaveAndOldSaves()

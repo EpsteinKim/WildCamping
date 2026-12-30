@@ -160,10 +160,20 @@ public class Journal : MonoBehaviour
                 var size = shown.GetComponent<MeshFilter>().sharedMesh.bounds;
                 camper.Reading[i] = HandHold.Leaf(sheet, i * 2 - 1, size.extents.x, size.max.z);
             }
-        // Paper in the hand never falls fully dark, so it can be read at dusk.
-        block.SetColor(Glow, Color.white * (Day.IsNight ? 0.2f : 0.85f));
-        shown.SetPropertyBlock(block);
+        Lit(shown, block);
     }
+
+    /// Paper in the hand never falls fully dark, so it can be read at dusk. By day the sun does nearly all of it: with a strong glow on top the page went white at noon and its ink pale.
+    public static void Lit(Renderer sheet, MaterialPropertyBlock block)
+    {
+        block.SetColor(Glow, Color.white * (Day.IsNight ? 0.3f : Glows));
+        block.SetColor(Paper, Color.white * (Day.IsNight ? 1 : Shade));
+        block.SetFloat(Gloss, 0); // no sky mirrored over the ink
+        sheet.SetPropertyBlock(block);
+    }
+    const float Glows = 0.1f, Shade = 0.7f; // by day: the ink a third of the paper at noon (WalkCheck.Papers)
+    static readonly int Gloss = Shader.PropertyToID("_Smoothness");
+    static readonly int Paper = Shader.PropertyToID("_BaseColor");
 
     static readonly Quaternion Upright = Quaternion.Euler(-90, 0, 0) * Quaternion.Euler(0, 180, 0);
 

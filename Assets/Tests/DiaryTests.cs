@@ -365,6 +365,12 @@ public class DiaryTests
         Assert.That(Diary.Days(new(), 47, 3), Is.EqualTo(new[] { "2일째. 불가에서 털 방석을 만들었다. 밤 물가에서 방울을 기다리며 말린 붕어를 뜯어 먹었다." }));
         Diary.Saw("supper soup", 46.5);
         Assert.That(Diary.Days(new(), 47, 3)[0], Does.EndWith("말린 붕어를 뜯고 뜨거운 국을 마셨다."));
+        Diary.Restore(null);
+        Diary.Saw("trap 3", 24 + 9);
+        Assert.That(Diary.Days(new(), 47, 3)[0], Is.EqualTo("2일째. 아침에 통발을 걷었더니 피라미 세 마리가 들어 있었다."));
+        Diary.Restore(null);
+        Diary.Saw("trap 0", 24 + 9);
+        Assert.That(Diary.Days(new(), 47, 3)[0], Does.EndWith("걷었더니 비어 있었다."));
     }
 
     /// A broad back seen in the evening: from the next morning it is the thing to go after, with worms to dig and bait to throw before its hour, day after day until the first carp gives it a name.

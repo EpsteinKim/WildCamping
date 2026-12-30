@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
@@ -8,7 +9,6 @@ using UnityEngine.Rendering;
 public class Workbench : Chore
 {
     const float Tall = 0.34f, Away = 1.75f; // of the round (Chopper); m from the fire
-    static readonly int Glow = Shader.PropertyToID("_EmissiveColor");
     static readonly Vector3 Before = new(0, -0.012f, 0.27f); // as the journal is held (Journal)
     static readonly Quaternion Upright = Quaternion.Euler(-90, 0, 0) * Quaternion.Euler(0, 180, 0);
 
@@ -35,17 +35,21 @@ public class Workbench : Chore
         if (!bench && pouch && TryGetComponent<Chopper>(out var chopper) && chopper.round && Free() is { } at) Build(chopper.round, at);
     }
 
-    /// Beside the seats, where nothing else stands.
+    /// Round the fire where nothing stands, and there as far as can be from the block with the hatchet and the rest of the camp: two rounds of wood side by side were taken one for the other.
     Vector3? Free()
     {
         var fire = camper.fire.transform.position;
-        for (int i = 0; i < 24; i++)
+        var others = FindObjectsByType<CampSpot>(FindObjectsSortMode.None).Where(s => s.kind is CampSpot.Kind.Block or CampSpot.Kind.Bed or CampSpot.Kind.Pot or CampSpot.Kind.Dry or CampSpot.Kind.Lantern or CampSpot.Kind.Flask).ToArray();
+        (Vector3 at, float room)? best = null;
+        for (int i = 0; i < 48; i++)
         {
-            var p = fire + Quaternion.Euler(0, 62 + (i % 2 == 0 ? i / 2 : -(i + 1) / 2) * 7.5f, 0) * Vector3.right * Away;
+            var p = fire + Quaternion.Euler(0, i * 7.5f, 0) * Vector3.right * Away;
             p.y = camper.ground.SampleHeight(p) + camper.ground.transform.position.y;
-            if (!Physics.CheckSphere(p + Vector3.up * 0.42f, 0.3f, ~0, QueryTriggerInteraction.Ignore)) return p;
+            if (Physics.CheckSphere(p + Vector3.up * 0.42f, 0.3f, ~0, QueryTriggerInteraction.Ignore)) continue;
+            float room = others.Length == 0 ? 0 : others.Min(o => Vector3.ProjectOnPlane(o.transform.position - p, Vector3.up).magnitude * (o.kind == CampSpot.Kind.Block ? 0.6f : 1));
+            if (best is not { } b || room > b.room) best = (p, room);
         }
-        return null;
+        return best?.at;
     }
 
     void Build(GameObject round, Vector3 at)
@@ -74,20 +78,22 @@ public class Workbench : Chore
     }
 
     public override string Offer(CampSpot spot) => Is(spot, CampSpot.Kind.Bench) ? "E  작업대에서 만들기" : "";
-    public override void Tick(float dt, Press press) { }
+    public override void Tick(float dt, Press press) { if (camper.fire.Sim.Lit) Stuff.Ash = true; }
 
-    Recipes.Now Now => new() { have = pouch.Count, all = Angler.Catches, whittles = angler.carvedModels && Carving.Enough(angler.Spares), lures = Carving.All.FindAll(c => !c.Has(Carving.Cut.Lost)).Count, flies = pouch.Flies };
+    Recipes.Now Now => new() { have = pouch.Count, all = Angler.Catches, whittles = angler.carvedModels && Carving.Enough(angler.Spares), lures = Carving.All.FindAll(c => !c.Has(Carving.Cut.Lost)).Count, flies = pouch.Flies, ash = Stuff.Ash && !camper.fire.Sim.Lit };
 
     public override void Use(CampSpot spot)
     {
         if (!Is(spot, CampSpot.Kind.Bench) || Open || !notebook) return;
         // Whoever opens it the first time can make something at once: a rest for the rod.
+        string note = null;
         if (Hint.First("bench") && Gear.Level(Gear.Thing.Rest) == 0 && pouch.Count(Food.Twigs) < 2)
         {
             for (int i = pouch.Count(Food.Twigs); i < 2; i++) pouch.Put(Food.Twigs);
-            Hint.Say("작업대 곁에 마른 잔가지가 놓여 있었다");
+            note = "작업대 곁에 마른 잔가지 둘이 놓여 있었다.";
         }
-        board = new(Now);
+        board = new(Now) { note = note };
+        Hint.Page = true;
         (lift, shut, begun, opened) = (0, false, null, Time.frameCount);
         walker.HandsFull = true;
         sheet = notebook.Bare;
@@ -95,9 +101,7 @@ public class Workbench : Chore
         sheet.gameObject.SetActive(true);
         var size = sheet.GetComponent<MeshFilter>().sharedMesh.bounds;
         for (int i = 0; i < 2; i++) camper.Reading[i] = HandHold.Leaf(sheet.transform, i * 2 - 1, size.extents.x, size.max.z);
-        var block = new MaterialPropertyBlock();
-        block.SetColor(Glow, Color.white * (Day.IsNight ? 0.2f : 0.85f));
-        sheet.SetPropertyBlock(block);
+        Journal.Lit(sheet, new MaterialPropertyBlock());
         Rustle();
         Print();
         Hold(0);
@@ -120,7 +124,6 @@ public class Workbench : Chore
         if (!Open || Time.timeScale == 0 || Time.frameCount == opened) return;
         if (shut) { Away_(); return; } // a frame after the key, or the same press opened the pouch or the bench again
         if (Cursor.lockState != CursorLockMode.Locked) return;
-        Hint.Offer(Says);
         Read(Controls.Step, Controls.LeftPressed, Controls.Pressed(Key.E), Controls.Pressed(Key.Tab));
     }
 
@@ -133,10 +136,8 @@ public class Workbench : Chore
         sheet.transform.SetLocalPositionAndRotation(Vector3.Lerp(Before + new Vector3(0.03f, -0.26f, -0.02f), Before, k), Quaternion.Slerp(Quaternion.Euler(50, 0, 6), Quaternion.Euler(4, 0, -1.5f), k) * Upright);
     }
 
-    public string Says => (Does(board.Picked) is { } does ? $"E  {does}   " : "") + "휠  고르기   왼쪽 버튼  다음 갈래   Tab  덮기";
-
     /// What E does with what is picked out, null for nothing.
-    public static string Does(Recipes.Recipe r) => r == null || r.Finished || !r.learnt ? null : r.can ? "만들기" : r.way == Recipes.Way.Elsewhere || r.lacks != null ? "어디인지 보기" : null;
+    public static string Does(Recipes.Recipe r) => r == null || r.Finished || !r.learnt ? null : r.can ? "만들기" : r.lacks is { } food && Stuff.Is(food) ? "재료부터 만들기" : r.way == Recipes.Way.Elsewhere || r.lacks != null ? "어디인지 보기" : null;
 
     /// One frame of the keys.
     public void Read(int wheel, bool next, bool use, bool tab)
@@ -148,11 +149,18 @@ public class Workbench : Chore
             Rustle();
             Print();
         }
-        if (use && Does(board.Picked) != null) (begun, shut) = (board.Picked, true);
+        if (use && !next && board.Picked is { can: false, lacks: { } food } && Does(board.Picked) != null && Stuff.Is(food)) // what it is made of is made here too: leafed on to that
+        {
+            board.Show(food, Now);
+            Rustle();
+            Print();
+        }
+        else if (use && Does(board.Picked) != null) (begun, shut) = (board.Picked, true);
     }
 
     void Away_()
     {
+        Hint.Page = false;
         sheet.gameObject.SetActive(false);
         walker.HandsFull = false;
         camper.Reading[0] = camper.Reading[1] = null;

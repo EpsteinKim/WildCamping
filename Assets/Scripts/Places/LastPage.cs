@@ -52,7 +52,7 @@ public class LastPage : MonoBehaviour
         foreach (var p in pictures) Destroy(p.look);
     }
 
-    public static RenderTexture Blank(int wide) => new(wide, High, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { useMipMap = true, autoGenerateMips = true, anisoLevel = 8 };
+    public static RenderTexture Blank(int wide) => new(wide, High, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { useMipMap = true, autoGenerateMips = true, anisoLevel = 8, mipMapBias = -0.6f };
 
     /// Draws once into `onto`, which is one or more sheets wide.
     public IEnumerator Print(RenderTexture onto, Action<VisualElement> draw)
@@ -142,7 +142,8 @@ public class LastPage : MonoBehaviour
         Box(parent, x, y, wide, high).Add(label);
         label.style.unityFontDefinition = FontDefinition.FromFont(hand);
         label.style.fontSize = size;
-        label.style.color = new Color(0.1f, 0.1f, 0.14f);
+        label.style.color = label.style.unityTextOutlineColor = new Color(0.04f, 0.04f, 0.08f);
+        label.style.unityTextOutlineWidth = 1.1f; // the pen of the font is a hair's breadth at arm's length
         label.style.whiteSpace = WhiteSpace.NoWrap;
         label.style.width = wide;
         label.style.marginLeft = label.style.marginTop = label.style.paddingLeft = label.style.paddingTop = 0;

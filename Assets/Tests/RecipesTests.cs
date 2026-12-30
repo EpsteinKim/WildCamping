@@ -44,4 +44,28 @@ public class RecipesTests
         var last = Recipes.Of(Recipes.Group.Tackle, Now())[^1];
         Assert.That((last.key, last.Finished, last.gain), Is.EqualTo(("Line", true, Gear.Now(Gear.Thing.Line))));
     }
+
+    /// A thing that lacks cord leads to the cord; two are twisted at a time, the second time the hands know it, and what is in them comes back with a save.
+    [Test]
+    public void StuffIsMadeForTheThings()
+    {
+        Stuff.Restore(null);
+        for (int i = 0; i < 3; i++) all.Add(new Catch { kind = "붕어", kg = 0.3f, hours = 12 });
+        bag.AddRange(new[] { Food.Twigs, Food.Twigs, Food.Hair, Food.Hair });
+        Recipes.Now now = new() { have = f => Stuff.Is(f) ? Stuff.Have(f) : bag.Count(b => b == f), all = all, ash = false };
+        var bell = Recipes.Of(Recipes.Group.Tackle, now).Find(r => r.key == "Bell");
+        Assert.That((bell.can, bell.lacks), Is.EqualTo((false, (Food?)Food.Cord)));
+        var board = new Recipes.Board(now);
+        board.Show(Food.Cord, now);
+        Assert.That((board.Picked.key, board.Picked.can), Is.EqualTo(("Cord", true)));
+        Assert.That(board.rows.Find(r => r.key == "Coal").can, Is.False, "no ashes yet");
+        Stuff.Made(Food.Cord, board.Picked.step.many);
+        Assert.That((Stuff.Have(Food.Cord), Stuff.Times(Food.Cord), Stuff.Spend(Food.Oil)), Is.EqualTo((2, 1, false)));
+        Assert.That(Recipes.Of(Recipes.Group.Tackle, now).Find(r => r.key == "Bell").can, Is.True);
+        Stuff.Spend(Food.Cord);
+        Stuff.Restore(Stuff.Kept(new[] { Food.Cord, Food.Twigs }));
+        Assert.That(Stuff.Have(Food.Cord), Is.EqualTo(2));
+        Stuff.Restore(null);
+        foreach (var s in Gear.Stuffs) Assert.That(Gear.Steps.Count(g => g.needs.Contains(s.gives.Value)), Is.GreaterThanOrEqualTo(2), s.does);
+    }
 }

@@ -57,7 +57,7 @@ public class CraftsTests
         Gear.Made(Gear.Thing.Line);
         bag.Add(Food.Scrap);
         Assert.That(Next(s), Is.Null);
-        bag.Add(Food.Scrap);
+        bag.Add(Food.Oil);
         Assert.That(Crafts.Next(s).words, Does.StartWith("줄에 기름 한 번 더 먹이기도 할 수 있습니다").And.Length.LessThan(62));
         told.Add(Next(s));
         Assert.That(Next(s), Is.Null);

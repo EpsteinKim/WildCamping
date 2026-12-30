@@ -11,7 +11,7 @@ def only(*obs):
     bpy.context.view_layer.objects.active = obs[0]
 def coords(o): a = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get('co', a); return a.reshape(-1, 3)
 rig = O['rig']; neck, crown = rig.pose.bones['neck'].head.copy(), rig.pose.bones['head'].tail.copy(); jaw = rig.pose.bones['head'].head.copy()
-names = {'poncho': 5200, 'hat': 2300, 'handL': 1500, 'handR': 1500, 'boots': 1500, 'soles': 260, 'trousers': 1200, 'coat': 800, 'face': 1250, 'eyes': 60, 'tally': 44, 'sheet': 12}
+names = {'poncho': 4350, 'scarf': 700, 'hat': 2200, 'handL': 1500, 'handR': 1500, 'boots': 1500, 'soles': 260, 'trousers': 1200, 'coat': 800, 'face': 1400, 'eyes': 220, 'tally': 150, 'sheet': 40}
 O[next(o.name for o in O if 'hat' in o.name and o.type == 'MESH')].name = 'hat'
 body = next(o for o in O if o.name == 'GEO-body_male_realistic'); body.name = 'face'
 b = bmesh.new(); b.from_mesh(body.data); bmesh.ops.delete(b, geom=[v for v in b.verts if v.co.z < neck.z - .05], context='VERTS'); b.to_mesh(body.data); b.free()
@@ -36,23 +36,38 @@ def picture(path, tint=(1, 1, 1)):
     def f(N_, L, at): i = N_.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(path); m = N_.new('ShaderNodeVectorMath'); m.operation = 'MULTIPLY'; L.new(i.outputs[0], m.inputs[0]); m.inputs[1].default_value = tint; return m.outputs[0]
     return f
 def painted(o, tones):
-    a = o.data.color_attributes.new('tone', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.concatenate([tones, np.ones((len(tones), 1))], 1).astype(np.float32).ravel())
+    if tones is not None: a = o.data.color_attributes.new('tone', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.concatenate([tones, np.ones((len(tones), 1))], 1).astype(np.float32).ravel())
     def f(N_, L, at): n = N_.new('ShaderNodeVertexColor'); n.layer_name = 'tone'; return n.outputs[0]
     return f
 ramp = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 def mix(a, b, t): return np.asarray(a) * (1 - t[:, None]) + np.asarray(b) * t[:, None]
 # wool of an undyed brown sheep, two bands of grey near the hem and round the collar
 uv = np.zeros((len(high['poncho'].data.vertices), 2)); m = high['poncho'].data; loops = np.empty(len(m.loops), np.int32); m.loops.foreach_get('vertex_index', loops); q = np.empty(len(m.loops) * 2, np.float32); m.uv_layers[0].data.foreach_get('uv', q); uv[loops] = q.reshape(-1, 2)
-hem = np.minimum(np.minimum(uv[:, 0], 1 - uv[:, 0]) * 1.34, np.minimum(uv[:, 1], 1 - uv[:, 1]) * 1.04); band = lambda a, b: ramp(hem, a - .003, a + .003) * (1 - ramp(hem, b - .003, b + .003))
+hem = uv[:, 1]; band = lambda a, b: ramp(hem, a - .003, a + .003) * (1 - ramp(hem, b - .003, b + .003))
 material(high['poncho'], None, .93, (420, .16), .0016, painted(high['poncho'], mix((.118, .084, .058), (.30, .275, .235), np.clip(band(.045, .075) + band(.090, .100), 0, 1) * .85)))
+m = high['poncho'].data.materials[0].node_tree; bump = next(n for n in m.nodes if n.type == 'BUMP'); old = bump.inputs['Height'].links[0].from_socket; at = m.nodes.new('ShaderNodeUVMap'); at.uv_map = high['poncho'].data.uv_layers[0].name # the weave: coarse twill, 7 mm, no finer than the picture can hold
+tw = m.nodes.new('ShaderNodeTexWave'); tw.inputs['Scale'].default_value = 1 / .007 / 3.18; tw.inputs['Distortion'].default_value = 1.2; tw.bands_direction = 'DIAGONAL'; add = m.nodes.new('ShaderNodeMath'); m.links.new(at.outputs[0], tw.inputs['Vector']); half = m.nodes.new('ShaderNodeMath'); half.operation = 'MULTIPLY'; half.inputs[1].default_value = .4; m.links.new(tw.outputs[1], half.inputs[0]); m.links.new(half.outputs[0], add.inputs[0]); m.links.new(old, add.inputs[1]); m.links.new(add.outputs[0], bump.inputs['Height'])
+material(high['scarf'], (.125, .118, .082), .95, (300, .22), .0018)
 material(high['trousers'], (.075, .070, .064), .9, (500, .12), .0008); material(high['coat'], (.20, .175, .14), .92, (500, .12), .0008)
 material(high['boots'], (.066, .040, .025), .55, (90, .12), .0008); material(high['soles'], (.028, .024, .021), .85, (80, .15), .0008)
 material(high['hat'], None, .9, (400, .06), 0, picture(work + '/hat/textures/fishermans_hat_diff_1k.jpg', (.62, .52, .42)))
-material(high['tally'], (.17, .105, .06), .75, (45, .2), .0004); material(high['sheet'], (.55, .48, .37), .85, (30, .05)); material(high['eyes'], (.05, .035, .025), .25)
+material(high['tally'], (.17, .105, .06), .75, (45, .2), .0004); material(high['sheet'], None, .85, (30, .05), 0, painted(high['sheet'], None))
 for s in 'LR': material(high['hand' + s], None, .55, (200, .04), .0002, picture(art + '/Hands/skin_d.jpg', (.9, .86, .84)))
 c = coords(high['face']); axis = np.array((crown - jaw).normalized()); fore = np.array((0, -1, 0)) - axis * -axis[1]; fore /= np.linalg.norm(fore); r = c - np.array(jaw); u, f = r @ axis, r @ fore # up from the jaw's joint, and forward
-hair = np.maximum(ramp(-f, -.015, .02) * ramp(u, -.005, .02), ramp(u, .12, .14)); beard = ramp(f, .02, .05) * (1 - ramp(u, .035, .06)) * ramp(u, -.07, -.045)
-material(high['face'], None, .6, (260, .10), .0004, painted(high['face'], mix(mix((.36, .215, .145), (.10, .078, .062), beard * .72), (.050, .040, .033), hair)))
+me = high['face'].data; k = np.where((abs(c[:, 0] - jaw.x) < .012) & (u > .02))[0]; k = k[f[k].argmax()]; nu, nf = u[k], f[k] # the tip of the nose
+from mathutils.bvhtree import BVHTree; from mathutils import noise
+tree = BVHTree.FromPolygons([v.co[:] for v in me.vertices], [q.vertices[:] for q in me.polygons]); A3, F3 = Vector(axis), Vector(fore); probe = []
+for h in np.arange(nu - .066, nu - .036, .0005): hit = tree.ray_cast(jaw + A3 * float(h) + F3 * .3, -F3)[3]; probe.append((-(.3 - hit) if hit else -9, float(h)))
+lips = min(probe)[1]; gap = [h for q, h in probe if q < np.median([q for q, _ in probe]) - .006]; wide = max(gap) - min(gap) if gap else 0; print('LOW nose', round(float(nu), 3), 'lips', round(lips, 3), 'open by', round(wide, 4)); lips = max(gap) if gap else lips
+front = ramp(f, nf - .075, nf - .045); rise = front * ramp(u, lips - .05, lips - wide - .001) * (u < lips - wide * .4); c = c + axis * (rise * wide)[:, None]; u = (c - np.array(jaw)) @ axis # the body's mouth stands open: the chin is lifted till it shuts
+side = ramp(f, nf - .125, nf - .095); low_ = nu - .010 + .035 * (1 - ramp(f, nf - .10, nf - .06)); beard = side * (1 - ramp(u, low_ - .010, low_)); mouth = np.exp(-((u - lips) / .0045) ** 2) * (abs(c[:, 0] - jaw.x) < .024) * front; beard *= 1 - .55 * mouth
+only(high['eyes']); k = high['eyes'].modifiers.new('s', 'SUBSURF'); k.levels = 1; bpy.ops.object.modifier_apply(modifier='s'); e = coords(high['eyes']); look = np.zeros(len(e))
+for half in (e[:, 0] < jaw.x, e[:, 0] >= jaw.x): ball = (e[half].max(0) + e[half].min(0)) / 2; d = e[half] - ball; look[half] = np.degrees(np.arccos(np.clip(d @ fore / np.linalg.norm(d, axis=1), -1, 1)))
+material(high['eyes'], None, .2, (30, .01), 0, painted(high['eyes'], mix(mix((.012, .010, .010), (.085, .055, .032), ramp(look, 9, 12)), (.40, .36, .32), ramp(look, 25, 29)))) # pupil, iris, white
+hair = np.maximum(ramp(-f, -.015, .02) * ramp(u, -.005, .02), ramp(u, .12, .14)); tuft = np.array([.55 + .5 * noise.noise(Vector((v[0] * 260, v[1] * 260, v[2] * 90))) + .3 * noise.noise(Vector(v) * 60) for v in c.tolist()]) # tufts that hang
+nrm = np.array([v.normal for v in me.vertices]); c = c + nrm * (.0045 * beard * tuft)[:, None]; me.vertices.foreach_set('co', c.astype(np.float32).ravel()); me.update()
+flush = np.exp(-((u - nu) / .018) ** 2) * front * .5; skin = mix(mix((.40, .235, .155), (.42, .17, .115), flush), (.30, .115, .09), mouth * .7)
+material(high['face'], None, .6, (260, .10), .0004, painted(high['face'], mix(mix(skin, (.072, .052, .038), beard * np.clip(.65 + .5 * tuft, 0, 1)), (.060, .046, .036), hair)))
 
 # --- the near level, a part at a time, then one unwrapping for all
 low = []
@@ -63,7 +78,7 @@ for n, tris in names.items():
     if many > tris: d = o.modifiers.new('d', 'DECIMATE'); d.ratio = tris / many; bpy.ops.object.modifier_apply(modifier='d')
     for layer in list(o.data.uv_layers): o.data.uv_layers.remove(layer)
     for a in list(o.data.color_attributes): o.data.color_attributes.remove(a)
-    o.vertex_groups.clear(); z = coords(o); chest = ramp(z[:, 2], .42, .72) if n in ('poncho', 'coat') else np.zeros(len(z)); head = ramp(z[:, 2], neck.z - .02, neck.z + .05) if n == 'face' else np.full(len(z), float(n in ('hat', 'eyes')))
+    o.vertex_groups.clear(); z = coords(o); chest = ramp(z[:, 2], .42, .72) if n in ('poncho', 'coat', 'scarf') else np.zeros(len(z)); head = ramp(z[:, 2], neck.z + .02, neck.z + .09) if n == 'face' else np.full(len(z), float(n in ('hat', 'eyes')))
     if n == 'face': chest = 1 - head
     for name, w in (('root', 1 - chest - head), ('chest', chest), ('head', head)):
         g = o.vertex_groups.new(name=name)
@@ -91,7 +106,7 @@ def unwrap(faces, angle):
     only(man); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_mode(type='FACE'); bpy.ops.mesh.select_all(action='DESELECT'); bpy.ops.object.mode_set(mode='OBJECT')
     for p in man.data.polygons: p.select = faces is None or p.index in faces
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.smart_project(angle_limit=angle, island_margin=.0025, area_weight=.3)
-    bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True, shape_method='CONCAVE', margin=.0016); bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True, shape_method='CONCAVE', margin=.0013); bpy.ops.object.mode_set(mode='OBJECT')
 unwrap(None, 1.15)
 for turn in range(5): # those are cut out and laid down by themselves
     late, n = twice(man); print('LOW texels claimed twice', n, 'by', len(late))
@@ -113,7 +128,7 @@ for o in parts:
     n = next(m.name for m in o.data.materials if m and any(p.material_index == i for i, x in enumerate(o.data.materials) if x == m for p in o.data.polygons[:1]))[5:]; h = high[n]; h.hide_render = o.hide_render = False
     for p, kind in (('d', 'DIFFUSE'), ('n', 'NORMAL'), ('r', 'ROUGHNESS')):
         aim(p); only(h, o); bpy.context.view_layer.objects.active = o
-        bpy.ops.object.bake(type=kind, pass_filter={'COLOR'} if kind == 'DIFFUSE' else set(), use_selected_to_active=True, cage_extrusion=.012 if n in ('poncho', 'coat', 'trousers') else .005, max_ray_distance=.03, normal_space='TANGENT', margin=4)
+        bpy.ops.object.bake(type=kind, pass_filter={'COLOR'} if kind == 'DIFFUSE' else set(), use_selected_to_active=True, cage_extrusion=.012 if n in ('poncho', 'coat', 'trousers', 'scarf') else .005, max_ray_distance=.03, normal_space='TANGENT', margin=4)
     h.hide_render = o.hide_render = True; print('BAKE', n)
 only(*parts); bpy.ops.object.join(); man = bpy.context.view_layer.objects.active; man.name = man.data.name = 'trader_man_LOD0'
 A = lambda p: np.array(pics[p].pixels[:], np.float32).reshape(N, N, 4)
@@ -134,7 +149,7 @@ for o in levels[1:]:
     bpy.ops.object.shade_smooth_by_angle(angle=1.2)
 for o in levels: only(o); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.delete_loose(); bpy.ops.object.mode_set(mode='OBJECT')
 bones = bpy.data.objects.new('trader_bones', bpy.data.armatures.new('trader_bones')); scene.collection.objects.link(bones); only(bones); bpy.ops.object.mode_set(mode='EDIT'); e = bones.data.edit_bones
-for name, a, b_, up in (('root', (0, 1.5, .2), (0, 1.5, .36), None), ('chest', (0, 1.5, .40), (0, 1.47, .70), 'root'), ('head', tuple(neck), tuple(crown), 'chest')): x = e.new(name); x.head, x.tail = a, b_; x.parent = e[up] if up else None
+for name, a, b_, up in (('root', (0, 1.5, .2), (0, 1.5, .36), None), ('chest', (0, 1.5, .40), (0, 1.47, .70), 'root'), ('head', tuple(neck.lerp(jaw, .7)), tuple(crown), 'chest')): x = e.new(name); x.head, x.tail = a, b_; x.parent = e[up] if up else None
 bpy.ops.object.mode_set(mode='OBJECT')
 for o in levels: o.parent = bones; k = o.modifiers.new('a', 'ARMATURE'); k.object = bones
 only(bones, *levels); bpy.ops.export_scene.fbx(filepath=f'{art}/Places/trader_man.fbx', use_selection=True, object_types={'MESH', 'ARMATURE'}, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False, bake_anim=False)
@@ -160,7 +175,7 @@ if len(args) > 2:
         if o.name not in scene.collection.objects: scene.collection.objects.link(o)
     scene.camera = cam; scene.cycles.samples = 48; scene.render.resolution_x, scene.render.resolution_y = 640, 800; mid = Vector((0, 1.3, .55))
     day = ((3.6, (1, .95, .88), (.75, .1, -.6), .55), (.0, (1, 1, 1), (0, 0, 0), 1.1), (2.6, (1, .62, .35), (1.25, 0, -1.1), .25))
-    for name, way, far, light in (('front', (.15, -1, .3), 3, 0), ('side', (1, -.05, .2), 3, 0), ('near', (-.35, -1, .55), 1.7, 1), ('player', (-.55, -1, .42), 3, 2), ('shore', (.45, -1, .17), 9, 0)):
+    for name, way, far, light in (('front', (.15, -1, .3), 3, 0), ('side', (1, -.05, .2), 3, 0), ('near', (-.35, -1, .55), 1.7, 1), ('back', (-.35, 1, .3), 3, 2), ('shore', (.45, -1, .17), 9, 0)):
         power, tone, turn, sky = day[light]; sun.data.energy = power; sun.data.color = tone; sun.rotation_euler = turn; bg.inputs[0].default_value = (.62, .72, .85, 1); bg.inputs[1].default_value = sky
         cam.data.lens = 60; cam.location = mid + Vector(way).normalized() * far; cam.rotation_euler = (mid - cam.location).to_track_quat('-Z', 'Y').to_euler(); scene.render.filepath = f'{work}/grey_{name}.png'; bpy.ops.render.render(write_still=True)
 print('MAN DONE')

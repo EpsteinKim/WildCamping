@@ -42,7 +42,7 @@ def aim(n, way, roll=0):
     p = rig.pose.bones[n]; bpy.context.view_layer.update(); now = (p.tail - p.head).normalized(); way = Vector(way).normalized()
     q = Matrix.Rotation(roll, 4, way) @ now.rotation_difference(way).to_matrix().to_4x4(); at = p.head.copy(); p.matrix = Matrix.Translation(at) @ q @ Matrix.Translation(-at) @ p.matrix; bpy.context.view_layer.update()
 p = rig.pose.bones['pelvis']; p.matrix = Matrix.Translation((0, HIP - .01, SEAT + .125 - .92)) @ p.matrix
-aim('pelvis', (0, .12, 1)); aim('spine', (0, -.12, 1)); aim('chest', (.02, -.36, 1)); aim('neck', (.01, -.6, 1)); aim('head', (.02, -.36, 1)); b = rig.pose.bones['neck']; b.scale = (1, .62, 1)
+aim('pelvis', (0, .12, 1)); aim('spine', (0, -.12, 1)); aim('chest', (.02, -.36, 1)); aim('neck', (.01, -.62, 1)); aim('head', (.02, .04, 1)); b = rig.pose.bones['neck']; b.scale = (1, .85, 1)
 for c in b.children: c.bone.inherit_scale = 'NONE'
 bpy.context.view_layer.update()
 def reach(s, k, thigh, foot, elbow, wrist, hand):
@@ -120,7 +120,7 @@ def garment(name, bones, by, grow, hold):
     o = shell(name, bones, by); subdivide(o); c = coords(o); g = o.vertex_groups.new(name='pin'); g.add([int(i) for i in np.nonzero(hold(c))[0]], 1, 'REPLACE'); cloth(o, 45, .35, 18, 1.2, grow, 'pin'); print(name, c.min(0), coords(o).min(0)); return o
 trousers = garment('trousers', ('thigh', 'shin', 'pelvis', 'spine'), .014, .05, lambda c: c[:, 2] > SEAT + .24)
 import bmesh
-coat = garment('coat', ('chest', 'spine', 'clav', 'arm', 'fore', 'pelvis'), .024, .05, lambda c: (c[:, 2] > 1.0) & (abs(c[:, 0]) < .1))
+coat = garment('coat', ('chest', 'spine', 'clav', 'arm', 'fore', 'pelvis'), .024, .05, lambda c: (c[:, 2] > .80) & (abs(c[:, 0]) < .1) | np.any([np.linalg.norm(c - np.array(rig.pose.bones['hand' + x].head), axis=1) < .055 for x in 'LR'], 0)) # held at the neck and the cuffs, or the sleeves creep up the arm
 b = bmesh.new(); b.from_mesh(body.data); b.verts.ensure_lookup_table(); bmesh.ops.delete(b, geom=[b.verts[i] for i, n in enumerate(part) if n[:4] in ('hand', 'fing', 'foot')], context='VERTS'); b.to_mesh(body.data); b.free() # what is made anew
 b = bmesh.new(); b.from_mesh(trousers.data); bmesh.ops.delete(b, geom=[v for v in b.verts if v.co.z < REST + TOP - .10 and v.co.y < 1.3], context='VERTS')
 for v in b.verts: # drawn in and tucked into the boots, bagging a little over their edge
@@ -130,53 +130,60 @@ b.to_mesh(trousers.data); b.free()
 # The tally on the left knee: a thin board and the sheet on it, under the hand.
 at = Vector((.135, 1.115, .497)); slope = Matrix.Rotation(-.12, 4, 'Z') @ Matrix.Rotation(.20, 4, 'X')
 def slab(name, size, lift, width): bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.object; o.name = name; o.data.transform(Matrix.Translation(at) @ slope @ Matrix.Translation((0, 0, lift)) @ Matrix.Diagonal((*size, 1))); m = o.modifiers.new('b', 'BEVEL'); m.width = width; m.segments = 2; apply(o, 'BEVEL'); return o
-tally = slab('tally', (.19, .27, .009), 0, .002); sheet = slab('sheet', (.172, .245, .0012), .005, .0003)
+tally = slab('tally', (.19, .27, .009), 0, .002); bpy.ops.mesh.primitive_grid_add(size=1, x_subdivisions=172, y_subdivisions=245); sheet = bpy.context.object; sheet.name = 'sheet'; c = coords(sheet) * (.172, .245, 1); rows = (c[:, 1] + .1225) / .0165; word = np.sin(c[:, 0] * 170 + np.floor(rows) * 2.3) + .7 * np.sin(c[:, 0] * 71 + np.floor(rows) * 5.1) # faint lines of writing, an empty foot
+ink = (abs(rows % 1 - .5) < .17) & (word > -.35) & (abs(c[:, 0]) < .068) & (rows > 4) & (rows < 13.6); a = sheet.data.color_attributes.new('tone', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.where(ink[:, None], (.17, .14, .11, 1), (.52, .45, .34, 1)).astype(np.float32).ravel()); sheet.data.transform(Matrix.Translation(at) @ slope @ Matrix.Translation((0, 0, .0056)) @ Matrix.Diagonal((.172, .245, 1, 1)))
 knees = [hull(np.concatenate([coords(hands[0]), coords(tally)])), hull(coords(hands[1]))] # smooth, or the wool hangs itself up on fingers and board
 for o in (trousers, boots, coat, *knees): solid(o, .004)
 bpy.ops.import_scene.fbx(filepath=f'{ART}/Boat/boat.fbx'); boat = {o.name: o for o in scene.objects if o.name.startswith('boat_')}
 for o in boat.values(): o.hide_render = o.name != 'boat_LOD0'
 bpy.context.view_layer.update(); w = boat['boat_LOD1'].matrix_world.copy(); boat['boat_LOD1'].parent = None; boat['boat_LOD1'].data.transform(w); boat['boat_LOD1'].matrix_world = Matrix(); solid(boat['boat_LOD1'], .004)
 
-# --- the poncho: a ruana, a heavy blanket of wool open down the front, clasped under the chin, with a collar sewn round the neck, let fall. Thick and stiff in the bend, so that it lies in few broad folds and falls straight.
+# --- the cape: heavy wool cut as part of a circle, so that it hangs from the shoulders with few folds; open down the front, held at the throat by a toggle. Its uv are metres: along, and in from the hem.
 neck = rig.pose.bones['neck'].head.copy(); print('NECK', neck)
-wide, long, nx, ny = 1.34, 1.04, 61, 48; vs, fs, uv = [], [], []
-at = np.array((neck.x, neck.y + .02)); z0 = neck.z + .062
+nx, ny, SHUT, FULL = 90, 28, 3, .80; at = (neck.x, neck.y - .025); z0 = neck.z + .046; vs, uv = [], []
 for j in range(ny + 1):
-    for i in range(nx + 1): vs.append((at[0] + (i / nx - .5) * wide, at[1] + (j / ny - .5) * long + .065, z0))
-row = nx + 1; ring = lambda v: ((v[0] - at[0]) / .092) ** 2 + ((v[1] - at[1] + .045) / .115) ** 2
-fs = [(j * row + i, j * row + i + 1, (j + 1) * row + i + 1, (j + 1) * row + i) for j in range(ny) for i in range(nx)]; mid = lambda f: sum(vs[k][0] for k in f) / 4 - at[0]
-fs = [f for f in fs if all(ring(vs[k]) > 1 for k in f) and not (abs(mid(f)) < .005 and vs[f[0]][1] < at[1] - .16 - .07)] # nx is odd: the strip in the middle is the opening, whole above the clasp
-me = bpy.data.meshes.new('poncho'); me.from_pydata(vs, [], fs); me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array([((k % row) / nx, (k // row) / ny) for f in fs for k in f], np.float32).ravel()); poncho = link(bpy.data.objects.new('poncho', me))
-only(poncho); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.delete_loose(); bpy.ops.object.mode_set(mode='OBJECT')
-g = poncho.vertex_groups.new(name='pin'); g.add([v.index for v in poncho.data.vertices if ring(v.co) < 1.75], .9, 'REPLACE') # the neck keeps its place
-k = poncho.modifiers.new('cloth', 'CLOTH'); q = k.settings; q.vertex_group_mass = 'pin'; q.quality = 12; q.mass = 1.1; q.tension_stiffness = q.compression_stiffness = 60; q.shear_stiffness = 30; q.bending_stiffness = 55; q.bending_damping = 3; q.air_damping = 1.5
-c = k.collision_settings; c.distance_min = .009; c.collision_quality = 5; c.use_self_collision = True; c.self_distance_min = .009; k.point_cache.frame_end = 170
+    for i in range(nx + 1):
+        a = (i / nx - .5) * (2 * math.pi - .05); front = (1 + math.cos(math.pi - a)) / 2 # a = 0 behind, the opening at both ends
+        long = .66 - .22 * front ** 1.5; d = j / ny * long; vs.append((at[0] + math.sin(a) * (.104 + d * FULL), at[1] + math.cos(a) * (.120 + d * FULL), z0 - .030 * front - d * math.sqrt(1 - FULL * FULL)))
+        uv.append((a * .4, min(long - d, (min(i, nx - i) / nx * 2 * math.pi * (.12 + d * FULL)) if j > SHUT else 9)))
+row = nx + 1; same = lambda k: k - nx if k % row == nx and k // row <= SHUT else k # shut above the toggle
+fs = [(j * row + i, (j + 1) * row + i, (j + 1) * row + i + 1, j * row + i + 1) for j in range(ny) for i in range(nx)]
+me = bpy.data.meshes.new('poncho'); me.from_pydata(vs, [], [tuple(same(k) for k in f) for f in fs]); me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array([uv[k] for f in fs for k in f], np.float32).ravel()); poncho = link(bpy.data.objects.new('poncho', me))
+g = poncho.vertex_groups.new(name='pin'); g.add(list(range(row)), .9, 'REPLACE'); g.add(list(range(row, 2 * row)), .5, 'REPLACE') # the neck keeps its place
+throat = [SHUT * row, SHUT * row + 1, SHUT * row + nx - 1]
+k = poncho.modifiers.new('cloth', 'CLOTH'); q = k.settings; q.vertex_group_mass = 'pin'; q.quality = 12; q.mass = .9; q.tension_stiffness = q.compression_stiffness = 50; q.shear_stiffness = 20; q.bending_stiffness = 26; q.bending_damping = 5; q.air_damping = 1.5
+c = k.collision_settings; c.distance_min = .008; c.collision_quality = 5; c.use_self_collision = True; c.self_distance_min = .006; k.point_cache.frame_end = 170
 for f in range(1, 171): scene.frame_set(f)
-apply(poncho, 'CLOTH'); scene.frame_set(1); print('PONCHO', coords(poncho).min(0), coords(poncho).max(0))
-# The collar: a band standing up from the edge of the slit, leaning to the neck, its lip turned out.
-b = bmesh.new(); b.from_mesh(poncho.data); b.edges.ensure_lookup_table(); lay = b.loops.layers.uv.active
-edge = [e for e in b.edges if e.is_boundary and all((v.co.xy - neck.xy).length < .19 and v.co.z > neck.z - .10 for v in e.verts)]
-mid = sum((v.co for e in edge for v in e.verts), Vector()) / (2 * len(edge)); head = rig.pose.bones['neck']; axis = (head.tail - head.head).normalized() * .45 + Vector((0, 0, .8))
-for h, inward in ((.016, .10), (.018, .06), (.014, -.02), (-.012, -.13)):
-    new = bmesh.ops.extrude_edge_only(b, edges=edge)['geom']; edge = [e for e in new if isinstance(e, bmesh.types.BMEdge) and all(v in new for v in e.verts) and e.is_boundary]
-    for v in {v for e in edge for v in e.verts}: o_ = v.co - mid; o_ -= axis * o_.dot(axis); v.co += axis.normalized() * h - o_ * inward
-    mid += axis.normalized() * h
-for f in b.faces: # what has no place of its own in the cloth takes that of the border
-    if all(l[lay].uv.length < 1e-6 for l in f.loops):
-        for l in f.loops: l[lay].uv = (.02, .3 + l.vert.co.x)
-b.to_mesh(poncho.data); b.free()
+apply(poncho, 'CLOTH'); scene.frame_set(1); c = coords(poncho); print('PONCHO', c.min(0), c.max(0)); throat = Vector(c[throat].mean(0))
+only(poncho); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.delete_loose(); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
 so = poncho.modifiers.new('so', 'SOLIDIFY'); so.thickness = .008; so.offset = 1; subdivide(poncho, 2); apply(poncho, 'SOLIDIFY')
+bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10); toggle = bpy.context.object; toggle.data.transform(Matrix.Translation(throat + Vector((0, -.017, .004))) @ Matrix.Diagonal((.024, .0065, .0065, 1))); only(tally); toggle.select_set(True); bpy.ops.object.join()
 
+# --- the scarf: two turns of soft wool close round the neck, over the edge of the cape
+from mathutils.bvhtree import BVHTree
+nape = rig.pose.bones['neck']; axis = (nape.tail - nape.head).normalized(); axis = (axis + Vector((0, 0, 1.2))).normalized(); right = Vector((1, 0, 0)); right = (right - axis * right.dot(axis)).normalized(); fwd = axis.cross(right); tree = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get()); TURN, AROUND, LOOPS = 72, 14, 2.2
+def girth(a, h): # from the middle of the neck out to the skin
+    o = nape.head.lerp(nape.tail, .5) + axis * h; hit = tree.ray_cast(o, right * math.cos(a) + fwd * math.sin(a), .13)[3]; return min(hit or .075, .088)
+vs, fs = [], []; n = int(TURN * LOOPS)
+for i in range(n + 1):
+    a = i / TURN * 2 * math.pi + 2.2; t = i / n; h = -.016 + .030 * t + .006 * math.sin(2 * a + 1); wide = (.024 + .004 * math.sin(3.1 * a)) * min(1, .35 + 6 * min(t, 1 - t)); thick = .011 + .003 * math.sin(2.3 * a + 1)
+    d = np.mean([girth(a + e, h) for e in (-.3, -.15, 0, .15, .3)]) + .012 + .020 * (1 - t); o = nape.head.lerp(nape.tail, .5) + axis * h; out_ = right * math.cos(a) + fwd * math.sin(a)
+    for k in range(AROUND * 2): f = k / AROUND * math.pi; rib = 1 + .16 * math.sin(5 * f + 1.3 * a); vs.append(tuple(o + out_ * (d + thick * rib * math.cos(f)) + axis * (wide * math.sin(f))))
+m = AROUND * 2; fs = [(i * m + k, i * m + (k + 1) % m, (i + 1) * m + (k + 1) % m, (i + 1) * m + k) for i in range(n) for k in range(m)] + [tuple(range(m)), tuple(n * m + k for k in reversed(range(m)))]
+me = bpy.data.meshes.new('scarf'); me.from_pydata(vs, [], fs); scarf = link(bpy.data.objects.new('scarf', me)); only(scarf); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT'); subdivide(scarf)
+
+b = bmesh.new(); b.from_mesh(body.data); bmesh.ops.delete(b, geom=[v for v in b.verts if v.co.z < neck.z - .03], context='VERTS'); b.to_mesh(body.data); b.free() # under the clothes, where it would show through
+subdivide(body, 2) # fine enough to paint a beard on
 # --- the hat, on the crown of the head
 hat = take(hat_file, lambda n: True); only(hat[0])
 for o in hat[1:]: o.select_set(True)
 if len(hat) > 1: bpy.ops.object.join()
 hat = hat[0]; hat.data.transform(hat.matrix_world); hat.matrix_world = Matrix(); c = coords(hat); lo, hi = c.min(0), c.max(0); print('HAT', lo, hi)
-h = rig.pose.bones['head']; q = (h.tail - h.head).normalized(); tilt = Vector((0, 0, 1)).rotation_difference(q).to_matrix().to_4x4() @ Matrix.Rotation(-.1, 4, 'X')
-hat.data.transform(Matrix.Translation(h.tail + Vector((0, -.004, .010))) @ tilt @ Matrix.Scale(1.24, 4) @ Matrix.Translation(-Vector(((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, hi[2]))))
+h = rig.pose.bones['head']; q = (h.tail - h.head).normalized(); tilt = Vector((0, 0, 1)).rotation_difference(q).to_matrix().to_4x4() @ Matrix.Rotation(-.07, 4, 'X')
+hat.data.transform(Matrix.Translation(h.tail + Vector((0, 0, .016))) @ tilt @ Matrix.Scale(1.24, 4) @ Matrix.Translation(-Vector(((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, hi[2]))))
 
-for o, t, r in ((body, .42, .55), (trousers, .14, .9), (boots, .10, .5), (soles, .05, .8), (tally, .2, .7), (sheet, .6, .8), *((h, .42, .5) for h in hands), (coat, .24, .9), (poncho, .26, .95), (hat, .24, .9), *((e, .5, .2) for e in eyes), *((b, .12, .8) for b in crate)): grey(o, t, r)
-print('TRIS', {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in (body, trousers, boots, coat, poncho, hat, *hands)})
+for o, t, r in ((body, .42, .55), (trousers, .14, .9), (boots, .10, .5), (soles, .05, .8), (tally, .2, .7), (sheet, .6, .8), *((h, .42, .5) for h in hands), (coat, .24, .9), (poncho, .26, .95), (scarf, .16, .95), (hat, .24, .9), *((e, .5, .2) for e in eyes), *((b, .12, .8) for b in crate)): grey(o, t, r)
+print('TRIS', {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in (body, trousers, boots, coat, poncho, scarf, hat, *hands)})
 bpy.ops.wm.save_as_mainfile(filepath=out + '/person.blend', compress=True)
 w = bpy.data.worlds.new('w'); scene.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.6, .66, .75, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .6
 sun = link(bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))); sun.data.energy = 3.4; sun.data.angle = .02; sun.rotation_euler = (.75, .1, -.6)
@@ -184,6 +191,6 @@ cam = link(bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))); scene.came
 grey(boat['boat_LOD0'], .3)
 for b in crate + knees: b.hide_render = True
 mid = Vector((0, 1.3, .55))
-for name, way, far, lens in (('front', (.15, -1, .3), 3, 60), ('side', (1, -.05, .2), 3, 60), ('near', (-.35, -1, .55), 1.7, 60), ('player', (-.55, -1, .42), 3, 60), ('shore', (.45, -1, .17), 9, 60)): # player: three metres off; shore: as one walks up
+for name, way, far, lens in (('front', (.15, -1, .3), 3, 60), ('side', (1, -.05, .2), 3, 60), ('near', (-.35, -1, .55), 1.7, 60), ('back', (-.35, 1, .3), 3, 60), ('shore', (.45, -1, .17), 9, 60)): # player: three metres off; shore: as one walks up
     cam.data.lens = lens; cam.location = mid + Vector(way).normalized() * far; cam.rotation_euler = (mid - cam.location).to_track_quat('-Z', 'Y').to_euler(); scene.render.filepath = f'{out}/grey_{name}.png'; bpy.ops.render.render(write_still=True)
 print('PERSON DONE')

@@ -16,7 +16,7 @@ public class Trader : Chore
 
     Pouch pouch;
     Angler angler;
-    /// The trader's bones, at rest looking down at the tally.
+    /// The trader's bones, at rest looking a little down.
     public Transform chest, head;
     Quaternion chestRest, headRest;
     float yaw, lift, nod = 9;
@@ -96,7 +96,7 @@ public class Trader : Chore
         float side = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
         bool looks = to.sqrMagnitude < 7 * 7 && Mathf.Abs(side) < 115;
         // Else at the tally, and now and then a little aside.
-        float wantYaw = looks ? Mathf.Clamp(side, -62, 62) : 26 * (Mathf.PerlinNoise(t * 0.07f, 1) - 0.5f), wantLift = looks ? 17 + Mathf.Clamp(Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg, -10, 22) * 0.6f : 5 * (Mathf.PerlinNoise(t * 0.09f, 5) - 0.5f);
+        float wantYaw = looks ? Mathf.Clamp(side, -62, 62) : 26 * (Mathf.PerlinNoise(t * 0.07f, 1) - 0.5f), wantLift = looks ? 3 + Mathf.Clamp(Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg, -10, 22) * 0.6f : 5 * (Mathf.PerlinNoise(t * 0.09f, 5) - 0.5f);
         float share = 1 - Mathf.Exp(-dt * 2.4f);
         (yaw, lift) = (Mathf.Lerp(yaw, wantYaw, share), Mathf.Lerp(lift, wantLift, share));
         nod += dt;

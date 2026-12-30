@@ -61,8 +61,8 @@
 /* the trader's list */
 .sheet.trade { width: 1560px; }
 .trade .column { width: 1010px; left: 96px; }
-.trade .heading { font-size: 54px; margin-bottom: 46px; }
-.trade .line { height: auto; min-height: 50px; font-size: 30px; }
+.trade .heading { font-size: 54px; margin-bottom: 26px; }
+.trade .line { height: auto; min-height: 43px; font-size: 30px; }
 .trade .value { width: 740px; font-size: 26px; white-space: normal; }
 .trade .gap { margin-top: 20px; }
 .trade .name { width: 270px; }

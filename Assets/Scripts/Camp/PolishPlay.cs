@@ -1,4 +1,5 @@
 using System.Collections;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
@@ -17,7 +18,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -149,6 +150,52 @@ public static partial class CampLifePlay
             for (int i = 0; i < 3; i++) { yield return Wait(2); yield return Hold(0.1f); }
             yield return Wait(3);
             Expect(On<Camper>().HandsFree && Warmth.Level > 0.3f, $"soup eaten, warmth {Warmth.Level:0.00}");
+        }
+
+        /// By night from the burning fire to the dark, the roast in the hand, then eaten; and the same with the lantern in the hand: do hand, sleeve and fish burn white, and for how long?
+        IEnumerator FireTurn()
+        {
+            var fire = FindAnyObjectByType<Campfire>();
+            var hearth = fire.transform.position;
+            FindAnyObjectByType<Day>().Show(24 + 21.5);
+            fire.Light();
+            for (int i = 0; i < 3; i++) fire.Feed(Instantiate(fire.logShapes[i % fire.logShapes.Length], hearth + Vector3.up * 0.55f, Quaternion.identity).transform);
+            fire.Sim.Tick(40);
+            var opened = typeof(Bounce).GetField("opened", BindingFlags.NonPublic | BindingFlags.Static);
+            IEnumerator Turned(string name, int shots)
+            {
+                float from = Time.time;
+                for (int i = 0; i < shots; i++)
+                {
+                    while (Time.time - from < i * 0.1f) yield return null;
+                    yield return new WaitForEndOfFrame();
+                    var image = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+                    image.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+                    // Of the lower half, where the hands are: how much is white in green too, which skin and olive cloth never are.
+                    var all = image.GetPixels32(); int white = 0, pale = 0;
+                    for (int k = 0; k < all.Length / 2; k++) { if (all[k].g > 235) white++; if (all[k].g > 200) pale++; }
+                    Log($"{name} {Time.time - from:0.00} s: held {Bounce.Held:0.00}, at hearth {Bounce.AtHearth:0.00}, beside {Bounce.FireBeside:0.00}, opened {(float)opened.GetValue(null):0.000}, of the lower half {white * 200f / all.Length:0.00} % white, {pale * 200f / all.Length:0.00} % pale");
+                    File.WriteAllBytes(Path.Combine(folder, $"{name}-{i:00}.jpg"), image.EncodeToJPG(90));
+                    Destroy(image);
+                }
+            }
+            yield return Go(hearth + new Vector3(0.9f, 0, 0.9f), hearth + Vector3.up * 0.4f);
+            On<Camper>().GiveFish(0.6f);
+            yield return Wait(0.3f); yield return Press(Key.E); yield return Wait(2);
+            Expect(On<Camper>().Cooking != null, "fish on the stick");
+            for (int i = 0; i < 40 && On<Camper>().Cooking.Is != Doneness.Right; i++) On<Camper>().Cooking.Tick(5, 70, 70);
+            Look(hearth + Vector3.up * 0.2f); yield return Wait(5); // the eye used to the fire
+            yield return Turned("fire", 1);
+            Look(hearth + new Vector3(30, 0, 30)); yield return Turned("turned", 25);
+            yield return Press(Key.E); yield return Turned("eating", 15); yield return Wait(2); yield return Turned("later", 1);
+            yield return Press(Key.E); yield return Wait(3);
+            Expect(On<Camper>().HandsFree, "eaten");
+            var lantern = On<Lantern>(); var lamp = lantern.lantern.position;
+            yield return Go(lamp + new Vector3(0.8f, 0, 0.9f), lamp + Vector3.up * 0.15f);
+            yield return Press(Key.E); yield return Wait(1);
+            Expect(lantern.Busy && lantern.flame.enabled, "lantern in hand and lit");
+            yield return Go(hearth + new Vector3(0.9f, 0, 0.9f), hearth + Vector3.up * 0.2f); yield return Wait(5);
+            Look(hearth + new Vector3(30, 0, 30)); yield return Turned("lantern", 20);
         }
 
         IEnumerator Pick()

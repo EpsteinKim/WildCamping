@@ -32,10 +32,13 @@ public static class SmokerCheck
         Save.Clock = () => clock;
         var levels = Gear.Kept(); levels[(int)Gear.Thing.Smoker] = 1; Gear.Restore(levels);
         foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Drying or Trap or Stool or Rests or Nibbling)) Object.DestroyImmediate(other); // as HandsCheck: the boat's Rower and the like cannot begin outside play
+        var angler = player.GetComponent<Angler>();
+        if (angler && (angler.fishes == null || angler.fishes.Length == 0)) Step("fishes", () => angler.fishes = BodyBuilder.Fishes());
         Step("camper", camper.Begin);
         var smoker = Drying.Of(player, true);
         if (!smoker) { Debug.LogError("SMOKER none was set up"); Debug.Log("SMOKER SEEN " + Path.GetFullPath(folder)); return; }
-        var built = GameObject.Find("Smoker").transform;
+        var built = smoker.rack.root;
+        Debug.Log($"SMOKER shown: {built.gameObject.activeInHierarchy}");
         var lit = typeof(Drying).GetField("lit", BindingFlags.NonPublic | BindingFlags.Instance);
         var fume = (ParticleSystem)typeof(Drying).GetField("fume", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(smoker);
         var air = typeof(Drying).GetMethod("Air", BindingFlags.NonPublic | BindingFlags.Instance);

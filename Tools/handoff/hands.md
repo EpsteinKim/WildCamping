@@ -390,5 +390,6 @@ The drawn blank stays straight inside the cork and bends from there (Angler.Buil
 - The log carried to the fire is not in `held` (Camper.TakeLog makes it without Bounce.On): violet grey under a cream hand. Mind Campfire.Paint, which gives it a block of its own once it is laid on.
 - `WalkCheck.EveningCook` (log laid on, roast, slab, pot at 19 h) has NOT run through: the fire was full, so the log stayed in the hands and nothing after it began. Changed since, not run.
 - Shavings: the curl drops off the blade down and a little outward and opens to 1.35 of its size. Landed, `Strew` writes it and two more into one mesh of 24 (6336 triangles, one draw), one of the two nearer, where the seat's front edge is. Six flakes are still objects.
+- Right thumb: its pad lies on the back of the blade, by measure of the skin in Blender (0.4 mm in, 0.1 mm off the middle; from c1da0ec36 on it hung 6 mm over it and 7 to the side). NOT yet seen in Unity.
 - The knife has flat sides and one narrow bevel (0.2 of its height): with the ridge at 0.42 it was a dagger.
 - Pictures: `WalkCheck.WhittledHands`, 1920x1080. 34 pictures in one run were stopped at 12 GB, 25 pass.

@@ -49,12 +49,12 @@ public static class Retrieve
 
     // ---- what the angler has learnt: the style each kind was hooked on, for the notebook
 
-    public static readonly System.Collections.Generic.List<string> Learnt = new(); // "kind|style", one per fish hooked on a worked lure
+    public static readonly System.Collections.Generic.List<string> Learnt = new(); // "kind|style|lure", one per fish hooked on a worked lure; the lure 0 the spoon, 1 the minnow, 2 one carved by the fire
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() => Learnt.Clear();
 
-    public static void Took(string kind, Style style, bool wooden = false) { if (style != Style.None) Learnt.Add(kind + "|" + (int)style + "|" + (wooden ? 1 : 0)); }
+    public static void Took(string kind, Style style, bool wooden = false, bool carved = false) { if (style != Style.None) Learnt.Add(kind + "|" + (int)style + "|" + (carved ? 2 : wooden ? 1 : 0)); }
 
     /// The notebook's line for a kind: the lure and the way of working it that it was hooked on most often, or null when none.
     public static string Note(string kind) => Note(kind, out _);
@@ -62,17 +62,17 @@ public static class Retrieve
     public static string Note(string kind, out int most)
     {
         most = 0;
-        var times = new int[Names.Length, 2];
+        var times = new int[Names.Length, 3];
         foreach (var l in Learnt)
         {
             var p = l.Split('|');
             if (p.Length < 2 || p[0] != kind || !int.TryParse(p[1], out int st) || st <= 0 || st >= Names.Length) continue;
-            times[st, p.Length > 2 && p[2] == "1" ? 1 : 0]++; // saves from before the lure was kept read as the spoon
+            times[st, p.Length > 2 && p[2] is "1" or "2" ? p[2][0] - '0' : 0]++; // saves from before the lure was kept read as the spoon
         }
         (int st, int w, int n) best = (0, 0, 0);
-        for (int i = 1; i < Names.Length; i++) for (int w = 0; w < 2; w++) if (times[i, w] > best.n) best = (i, w, times[i, w]);
+        for (int i = 1; i < Names.Length; i++) for (int w = 0; w < 3; w++) if (times[i, w] > best.n) best = (i, w, times[i, w]);
         if (best.n == 0) return null;
         most = best.n;
-        return $"{(best.w == 1 ? "나무 루어로" : "스푼으로")} {Names[best.st]}에 물었다" + (best.n > 1 ? $" ({best.n}번)." : ".");
+        return $"{(best.w == 2 ? "손수 깎은 루어로" : best.w == 1 ? "나무 루어로" : "스푼으로")} {Names[best.st]}에 물었다" + (best.n > 1 ? $" ({best.n}번)." : ".");
     }
 }

@@ -23,6 +23,7 @@ public static class TackleBuilder
         player.GetComponent<Angler>().cordSkin = Cord();
         (player.GetComponent<Angler>().lureSkin, player.GetComponent<Angler>().lipSkin) = (Lure(false), Lure(true));
         player.GetComponent<Angler>().flySkin = Fly();
+        Carved(player.GetComponent<Angler>());
         var pouch = player.GetComponent<Pouch>();
         pouch.shapes = pouch.shapes.Take(4).Concat(new[] { null, Caddis(), Bait("worm", true), Bait("hopper", false), Scrap(), Feather(), Hair(), RackBuilder.Dried(player.GetComponent<Angler>()) }).ToArray();
         var forage = player.GetComponent<Forage>();
@@ -126,13 +127,26 @@ public static class TackleBuilder
         return m;
     }
 
-    static Texture2D Picture(string name, TextureImporterType type, bool srgb)
+    static Texture2D Picture(string name, TextureImporterType type, bool srgb, bool readable = false)
     {
         string path = $"Assets/Art/Tackle/{name}.png";
         var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        if (readable) importer.isReadable = true;
         (importer.textureType, importer.sRGBTexture, importer.maxTextureSize, importer.wrapMode, importer.anisoLevel) = (type, srgb, 2048, TextureWrapMode.Clamp, 4);
         if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
+    /// The lure whittled by the fire, the stick, the knife (Tools/make_carved.py). Readable: its paint and tooth marks are laid together in the game.
+    public static void Carved(Angler angler)
+    {
+        var m = Skin("carved", Color.white, 1);
+        m.SetTexture("_BaseColorMap", Picture("carved_d", TextureImporterType.Default, true, true));
+        m.SetTexture("_NormalMap", Picture("carved_n", TextureImporterType.NormalMap, false));
+        m.SetTexture("_MaskMap", Picture("carved_m", TextureImporterType.Default, false));
+        HDMaterial.ValidateMaterial(m);
+        EditorUtility.SetDirty(m);
+        (angler.carvedModels, angler.carvedSkin, angler.carvedPaint) = (Read("carved"), m, Picture("carved_p", TextureImporterType.Default, false, true));
     }
 
     /// The one skin of both lures from the pictures of Tools/make_tackle.py, or with `clear` the minnow's plastic lip, whose edge is in the picture's alpha.

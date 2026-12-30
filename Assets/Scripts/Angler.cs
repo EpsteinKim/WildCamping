@@ -412,10 +412,11 @@ public partial class Angler : MonoBehaviour
                 Brought();
                 CaughtKg = kg;
                 air = 0;
-                string by = Way == Tackle.Fly ? (Nymph ? "nymph" : Pattern < 3 ? "fly:" + Pattern : System.FormattableString.Invariant($"tied:{Dressed.shade:0.##}:{Dressed.size:0.##}")) : Way == Tackle.Lure ? "lure" : Sim.Ledger ? (Bait != None ? "ledger:" + (int)Bait : "ledger") : Bait != None ? "bait:" + (int)Bait : "float"; // before the bait is taken off
+                string by = Way == Tackle.Fly ? (Nymph ? "nymph" : Pattern < 3 ? "fly:" + Pattern : System.FormattableString.Invariant($"tied:{Dressed.shade:0.##}:{Dressed.size:0.##}")) : Way == Tackle.Lure ? Carved >= 0 ? Carving.By(Carved) : "lure" : Sim.Ledger ? (Bait != None ? "ledger:" + (int)Bait : "ledger") : Bait != None ? "bait:" + (int)Bait : "float"; // before the bait is taken off
                 PutOn(None);
                 string again = Returns.Met(kind, takenAt, kg, Catches, Save.Clock());
                 Catches.Add(new Catch { kind = kind, kg = kg, hours = Save.Clock(), where = taken ?? Where(), reach = takenAt, released = Who.spared, by = by });
+                LookCarved(); // it leaves the marks of its teeth
                 if (kind == Species.Eel) Hint.Once("eel slips", "뱀장어는 미끈거려 손에서 자꾸 빠져나가려 한다");
                 Pressure.Add(hookedAt, Save.Clock(), true); // where it was hooked, not where it was brought in; half now, the other half if it is kept
                 over = 1e9f;

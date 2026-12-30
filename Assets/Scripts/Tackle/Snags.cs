@@ -31,8 +31,11 @@ public partial class Angler
     void LoseLure()
     {
         Bare = true;
+        bool own = Carved >= 0;
+        Carving.Lose(Carved);
+        Carved = -1;
         lure.gameObject.SetActive(false);
-        Say("줄이 끊어졌다. 루어를 잃었다. " + (Spares > 0 ? $"휠을 굴려 주머니의 새 루어를 다세요. 여벌이 {Spares}개 있습니다" : "주머니도 비었다. 새 루어는 야영지의 낚싯대 받침에 있다"));
+        Say((own ? "줄이 끊어졌다. 손수 깎은 루어를 잃었다. " : "줄이 끊어졌다. 루어를 잃었다. ") + (Spares > 0 ? $"휠을 굴려 주머니의 새 루어를 다세요. 여벌이 {Spares}개 있습니다" : "주머니도 비었다. 새 루어는 야영지의 낚싯대 받침에 있다"));
     }
 
     /// The spare is on the line: one like the one that was lost.
@@ -117,7 +120,7 @@ public partial class Angler
         Sim.Drag = !Reel ? 8 : singing < Patience ? Warning + 4 : Parts * 1.5f;
         bendSpeed += (at - tip).normalized * ((Mathf.PerlinNoise(clock * 7, 11) - 0.5f) * pull * 0.8f * dt * 60 * 0.15f);
         strain = pull > 5 ? strain + dt : Mathf.Max(0, strain - dt);
-        if (pull > Warning && !warned) { warned = true; Say(hold == Grab.Weed ? "물풀이 버틴다. 오른쪽 버튼을 놓지 말고 꾸준히 당기세요" : "줄이 운다! 오른쪽 버튼에서 손을 떼고, 왼쪽 버튼으로 톡톡 터세요"); }
+        if (pull > Warning && !warned) { warned = true; Say(hold == Grab.Weed ? "물풀이 버틴다. 오른쪽 버튼을 놓지 말고 꾸준히 당기세요" : (Carved >= 0 ? "손수 깎은 루어다! " : "줄이 운다! ") + "오른쪽 버튼에서 손을 떼고, 왼쪽 버튼으로 톡톡 터세요"); }
         if (hold == Grab.Weed && strain > 1) { Free("물풀이 뜯겨 나왔다"); return; }
         // From another side, or from right above, the hook slips out as it went in.
         if (global::Snag.Slips(Flat(tip - at), caughtWay, tip.y - at.y, pull, hold == Grab.Wood)) Free("다른 쪽에서 당기니 빠져나왔다");

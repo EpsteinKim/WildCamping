@@ -17,6 +17,7 @@ public static class Crafts
         public int bag;       // fish kept
         public bool small;    // one of them dries in a day
         public bool full;     // the pouch
+        public bool whittle;  // the lure rod is carried, no lure carved yet, and all it takes is there
     }
 
     static readonly (Gear.Thing thing, Func<Now, bool> when, string words)[] things =
@@ -48,6 +49,7 @@ public static class Crafts
             return ("drying", "작은 물고기는 말리면 불 없이도 먹습니다. 모닥불 옆 장대를 보고 E로 거세요");
         // Not before the first meal, or a few fish let go: until then the corner leads from one thing to the next.
         if (!s.ate && s.all.Count < 3) return default;
+        if (s.whittle && !s.told("whittle")) return ("whittle", "잔가지로 루어를 깎을 수 있습니다. 모닥불 곁에서 Tab으로 마른 잔가지를 골라 E를 누르세요");
         // All it takes is in the pouch: which key.
         foreach (var (thing, _, words) in things)
             if (Gear.Next(thing) is { } step && Gear.Level(thing) == 0 && !s.told(Ready(thing)))

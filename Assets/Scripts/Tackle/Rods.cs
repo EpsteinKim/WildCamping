@@ -26,14 +26,14 @@ public class Rods : Chore
         if (!TryGetComponent(out knotting)) knotting = gameObject.AddComponent<Knotting>();
     }
 
-    void Start() => Save.Part("rods", () => new List<int> { (int)angler.Way, spare, (angler.Bare ? 2 : 0) + (angler.Wooden ? 1 : 0), angler.Spares }, list =>
+    void Start() => Save.Part("rods", () => new List<int> { (int)angler.Way, spare, (angler.Bare ? 2 : 0) + (angler.Plain ? 1 : 0), angler.Spares }, list =>
     {
         bool good = list is { Count: >= 2 } && Enum.IsDefined(typeof(Tackle), list[0]) && list[0] != list[1];
         angler.TakeUp(good ? (Tackle)list[0] : Tackle.Float, true, good && list.Count > 2 && (list[2] & 1) != 0, good && list.Count > 2 && (list[2] & 2) != 0);
         angler.Spares = good && list.Count > 3 ? Mathf.Clamp(list[3], 0, Angler.Pocket) : Angler.Pocket;
         spare = good && Enum.IsDefined(typeof(Tackle), list[1]) ? list[1] : -1;
         Lay((int)angler.Way);
-        Hang(angler.Wooden);
+        Hang(angler.Plain);
     });
 
     /// `hand` is the rod in the hand, or about to be.
@@ -63,7 +63,7 @@ public class Rods : Chore
 
     public override void Tick(float dt, Press press)
     {
-        if (bare != angler.Bare && angler.Idle) Hang(angler.Wooden);
+        if (bare != angler.Bare && angler.Idle) Hang(angler.Plain);
         asked = press.push != 0 && angler.Bare && angler.Way == Tackle.Lure && camper.HandsFree ? 4 : asked - dt;
         if (asked > 0 && angler.Idle)
         {

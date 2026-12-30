@@ -14,7 +14,7 @@ public class Drying : Chore
     /// Three pictures for each: skin, fins, relief.
     public Texture2D[] dried;
 
-    [Serializable] public struct Hung { public float kg; public string kind; public double from; public int slot; public bool back; }
+    [Serializable] public struct Hung { public float kg; public string kind; public double from; public int slot; public bool back, salted; public float Hours => salted ? DryFish.Salted : DryFish.Hours; }
 
     /// The pole's middle over the ground and half its thickness (make_fishrack.py), and how far apart the fish hang.
     public const float Bar = 1.36f, Thick = 0.015f, Apart = 0.36f;
@@ -212,10 +212,11 @@ public class Drying : Chore
         if (t < Tied) return;
         camper.RawFish(DryFish.Most, true);
         doing.hung.from = Save.Clock();
-        doing.done = DryFish.Done(doing.hung.from);
+        bool salt = doing.hung.salted = Trade.Spend(Ware.Salt);
+        doing.done = DryFish.Done(doing.hung.from, doing.hung.Hours);
         doing = null;
         t = -1;
-        Hint.Say("바람과 연기에 말린다. 내일 이맘때면 다 마른다. 비가 오면 더 걸린다");
+        Hint.Say(salt ? "소금을 문질러 걸었다. 반나절이면 다 마른다. 비가 오면 더 걸린다" : "바람과 연기에 말린다. 내일 이맘때면 다 마른다. 비가 오면 더 걸린다");
     }
 
     void Take(Vector3 knot)
@@ -262,7 +263,7 @@ public class Drying : Chore
         {
             float push = Mathf.PerlinNoise(now * 0.7f, b.seed) - 0.35f, turn = Mathf.PerlinNoise(now * 0.4f, b.seed + 7) - 0.5f;
             b.all.rotation = rack.rotation * Quaternion.Euler((b.hung.back ? -1 : 1) * -9 * blows * Mathf.Max(0, push), 14 * blows * turn, 5 * blows * turn) * b.lies; // away from the pole it lies against, never into it
-            if (Math.Abs(clock - b.looked) > 0.2) (b.looked, b.dry) = (clock, DryFish.At(b.hung.from, clock));
+            if (Math.Abs(clock - b.looked) > 0.2) (b.looked, b.dry) = (clock, DryFish.At(b.hung.from, clock, b.hung.Hours));
             float dry = clock >= b.done ? 1 : b.dry;
             // Half dry it gets other pictures: that waits until nobody looks.
             if (b.shown <= 0.5f && dry is > 0.5f and < 1 && away < 12 * 12 && Vector3.Dot(eye.forward, (rack.position + Vector3.up - eye.position).normalized) > 0.5f) dry = Mathf.Min(dry, 0.5f);
@@ -277,7 +278,7 @@ public class Drying : Chore
     {
         var who = Species.Of(h.kind) ?? Species.All[0];
         int model = Array.IndexOf(Species.Models, who.model);
-        var b = new Body { hung = h, of = angler.fishes[model], tint = who.tint, dried = dried[(model * 3)..(model * 3 + 3)], seed = Mathf.Repeat(h.kg * 977.7f, 50) + h.slot * 9, done = DryFish.Done(h.from) };
+        var b = new Body { hung = h, of = angler.fishes[model], tint = who.tint, dried = dried[(model * 3)..(model * 3 + 3)], seed = Mathf.Repeat(h.kg * 977.7f, 50) + h.slot * 9, done = DryFish.Done(h.from, h.Hours) };
         float size = b.of.lengthAtKg * Mathf.Pow(h.kg, 1 / 3f), side = h.back ? -1 : 1;
         int thin = DryFish.Stem(b.of.round);
         b.stem = new Vector2(b.of.round[thin * 10 + 5], Deep(b.of, thin) / 2) * size;
@@ -323,7 +324,7 @@ public class Drying : Chore
         (b.line.useWorldSpace, b.line.widthMultiplier, b.line.sharedMaterial, b.line.shadowCastingMode, b.line.numCapVertices) = (false, 0.003f, cord, ShadowCastingMode.Off, 2);
         b.line.generateLightingData = true; // without normals it was black by the fire
         b.line.positionCount = Loops * Round;
-        Shape(b, DryFish.At(h.from, Save.Clock()));
+        Shape(b, DryFish.At(h.from, Save.Clock(), h.Hours));
         return b;
     }
 

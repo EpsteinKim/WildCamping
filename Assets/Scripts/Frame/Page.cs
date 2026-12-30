@@ -32,7 +32,7 @@ public class Page
     float repeat;
     ButtonControl held; // pressed while this page was open; a key still down from walking does not count
 
-    public Page(VisualElement root, string heading, List<Line> lines, Action back, string style = "", string note = null, string body = null)
+    public Page(VisualElement root, string heading, List<Line> lines, Action back, string style = "", string note = null, string body = null, int first = 0)
     {
         (this.root, this.lines, this.back) = (root, lines, back);
         root.Clear();
@@ -64,7 +64,7 @@ public class Page
             if (line.level != null) line.shown?.AddToClassList("beside");
         }
         if (Mouse.current != null) pointer = Mouse.current.position.ReadValue();
-        Pick(lines.FindIndex(l => !l.off));
+        Pick(lines.FindIndex(Mathf.Clamp(first, 0, lines.Count - 1), l => !l.off) is >= 0 and var from ? from : lines.FindIndex(l => !l.off));
         Refresh();
     }
 
@@ -83,6 +83,9 @@ public class Page
         parent.Add(e);
         return e;
     }
+
+    /// The line chosen now, for a page drawn anew in its place (`first`).
+    public int At => at;
 
     void Pick(int index)
     {

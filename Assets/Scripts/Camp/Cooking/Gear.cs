@@ -33,7 +33,7 @@ public static class Gear
         new(Thing.Oar, "노를 길게 잇고 노받이 자리에 가죽 감기", "노가 길어졌다. 노받이에 닿는 자리에도 가죽을 감아, 한 번 저을 때마다 배가 더 멀리 나간다", "배에서 두 마리쯤 낚고 나면 노가 짧게 느껴질 것이다", all => all.Count(Afloat) >= 2, Food.Twigs, Food.Twigs, Food.Hair, Food.Scrap),
         new(Thing.Cloth, "주머니에 천 한 폭 잇기", "털실로 천을 이어 붙였다. 주머니에 네 개를 더 담는다", "열 마리쯤 낚고 나면 주머니가 좁을 것이다", all => all.Count >= 10, Food.Hair, Food.Hair, Food.Feather),
         // Three alike: as many as are made can stand at three waters (Rests).
-        new(Thing.Rest, "다른 물가에서도 찌낚싯대를 걸쳐 둘 받침 만들기", "낚싯대 받침을 만들었다. 물가에서 줄을 던져 놓고 F를 누르면 받침을 꽂고 낚싯대를 걸쳐 둡니다", "한 마리 낚아 보면 다른 물가에서도 찌낚싯대를 걸쳐 두고 싶을 것이다", all => all.Count >= 1, Food.Twigs, Food.Twigs),
+        new(Thing.Rest, "다른 물가에서도 찌낚싯대를 걸쳐 둘 받침 만들기", "낚싯대 받침을 만들었다. 물가에서 줄을 던져 놓고 F를 누르면 받침을 꽂고 낚싯대를 걸쳐 둡니다", "한 마리 낚아 보면 다른 물가에서도 찌낚싯대를 걸쳐 두고 싶을 것이다", _ => true, Food.Twigs, Food.Twigs), // from the first hour: whoever comes to the bench can make one thing
         new(Thing.Rest, "두 번째 낚싯대 받침 만들기", "받침이 하나 더 생겼다. 다른 물가에도 꽂아 둘 수 있다", "", all => all.Count >= 1, Food.Twigs, Food.Twigs),
         new(Thing.Rest, "세 번째 낚싯대 받침 만들기", "받침이 셋이 되었다. 이만하면 넉넉하다", "", all => all.Count >= 1, Food.Twigs, Food.Twigs),
         // Both belong to the seat one carries to the water (Stool).
@@ -149,8 +149,13 @@ public static class Gear
     public static string Name(Thing thing) => thing switch
     {
         Thing.Line => "줄", Thing.Reel => "릴", Thing.Lantern => "등불", Thing.Float => "찌", Thing.Oar => "배: 노", Thing.Cloth => "주머니 천", Thing.Rest => "낚싯대 받침", Thing.Seat => "털 방석", Thing.Crook => "등불 걸이",
-        Thing.Trap => "통발", Thing.Grip => "낚싯대 손잡이", Thing.Loops => "주머니 고리", Thing.Rack => "생선 장대",
-        Thing.Hull => "배: 바닥", Thing.Cradle => "배: 낚싯대 걸이", Thing.Bowlamp => "배: 뱃머리 등불", _ => thing.ToString(),
+        Thing.Trap => "통발", Thing.Grip => "낚싯대 손잡이", Thing.Loops => "주머니 고리", Thing.Rack => "생선 장대", Thing.Hull => "배: 바닥", Thing.Cradle => "배: 낚싯대 걸이", Thing.Bowlamp => "배: 뱃머리 등불", _ => thing.ToString(),
+    };
+    /// Where it stands on the bench's sheet.
+    public static Recipes.Group In(Thing thing) => thing switch
+    {
+        Thing.Line or Thing.Reel or Thing.Float or Thing.Rest or Thing.Grip or Thing.Loops => Recipes.Group.Tackle,
+        Thing.Trap => Recipes.Group.Bait, Thing.Oar or Thing.Hull or Thing.Cradle or Thing.Bowlamp => Recipes.Group.Boat, _ => Recipes.Group.Camp,
     };
     public static int Most(Thing thing) => Steps.Count(s => s.thing == thing);
 
@@ -171,8 +176,8 @@ public static class Gear
             Thing.Float => "찌 굵기는 절반 남짓, 길이는 4분의 1 더 길게",
             Thing.Oar => Sooner(Trip(oar, hull), Trip(oar + 1, hull)),
             Thing.Hull => Sooner(Trip(oar, hull), Trip(oar, hull + 1)),
-            Thing.Cradle => "노를 저을 때 낚싯대를 뱃전에 걸어 둔다",
-            Thing.Bowlamp => "뱃머리에 등불을 걸어 밤에도 앞이 보인다",
+            Thing.Cradle => "배에서도 낚싯대를 걸쳐 두고 두 손을 비움",
+            Thing.Bowlamp => "배의 등불을 높이 걸어 앞 물을 비춤",
             Thing.Cloth => "담는 것 12개에서 16개",
             Thing.Rest => $"들고 다니는 받침 {n}개에서 {n + 1}개",
             Thing.Seat => n == 0 ? "앉아서 몸이 식기까지 10분에서 30분" : "앉아서 몸이 식기까지 30분에서 45분",
@@ -203,8 +208,8 @@ public static class Gear
             Thing.Loops => "미끼 꿰기 " + Quicker(3.1f / Loose, 3.1f),
             Thing.Rack => "생선 여섯 마리를 말림, 처음보다 셋 더",
             Thing.Oar or Thing.Hull => $"섬까지 {Trip(oar, hull).island}초, 처음보다 {Trip(0, 0).island - Trip(oar, hull).island}초 빠름",
-            Thing.Cradle => "노를 젓는 동안 낚싯대가 뱃전에 걸려 있음",
-            Thing.Bowlamp => "뱃머리 장대에 등불을 걸 수 있음",
+            Thing.Cradle => "배에서 찌를 던지고 F로 걸쳐 둠",
+            Thing.Bowlamp => "등불을 들고 타면 뱃머리에 높이 걸림",
             _ => "",
         };
     }
@@ -213,6 +218,13 @@ public static class Gear
     public static string Takes(Food[] needs, Func<Food, int> have) => string.Join(", ", needs.GroupBy(f => f).Select(g =>
         (g.Key switch { Food.Scrap => "생선 조각", Food.Feather => "깃털", Food.Hair => "사슴 털", _ => "잔가지" }) + $" {Math.Min(have(g.Key), g.Count())}/{g.Count()}" + (have(g.Key) >= g.Count() ? "" :
         g.Key switch { Food.Scrap => "(챙긴 물고기)", Food.Feather => "(물가)", Food.Hair => "(낮은 가지)", _ => "(숲)" })));
+
+    /// Where it lies, to one who asks for it.
+    public static string Lies(Food food) => food switch
+    {
+        Food.Scrap => "생선 조각은 낚은 물고기를 챙기면 나옵니다", Food.Feather => "깃털은 물가를 따라 걷다 보면 떨어져 있습니다",
+        Food.Hair => "사슴 털은 숲의 낮은 가지에 걸려 있습니다", _ => "잔가지는 숲 바닥의 마른 나무 밑에 있습니다",
+    };
 
     static string Where(Food food) => food switch { Food.Scrap => "챙긴 물고기에서 생선 조각", Food.Feather => "물가에서 새 깃털", Food.Hair => "숲의 낮은 가지에서 사슴 털", _ => "숲에서 마른 잔가지" };
 

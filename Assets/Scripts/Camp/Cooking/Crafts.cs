@@ -88,7 +88,7 @@ public static class Crafts
                         return (Ready(thing) + Gear.Level(thing), more.does + $"도 할 수 있습니다. 모닥불 곁에서 Tab으로 {Called(food)} 골라 F를 누르세요");
         // All that was told once and never made: once a day from the second on.
         if (!quiet && s.day > 0 && Gear.Can(s.have, s.all) is { Count: > 0 } can)
-            return (Today(s.day), $"모닥불 곁에서 지금 {Gear.Name(can[0].thing)} 손보기를 할 수 있습니다. N을 누르면 장비 쪽이 열립니다");
+            return (Today(s.day), $"모닥불 곁에서 지금 {Gear.Name(can[0].thing)} 손보기를 할 수 있습니다. 작업대를 보고 E를 누르세요");
         foreach (var (thing, when, words) in things)
             if (Gear.Next(thing) is { } step && Gear.Level(thing) == 0 && step.Learnt(s.all) && !s.told(Key(thing)) && !s.told(Ready(thing)) && when(s))
                 return (Key(thing), words + ". 필요한 것은 N을 눌러 수첩에서 보세요");

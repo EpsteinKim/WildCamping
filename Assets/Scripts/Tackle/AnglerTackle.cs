@@ -438,7 +438,9 @@ public partial class Angler
     Vector3 lastLure, lastStood;
     Quaternion lureTurn = Quaternion.identity;
     float change = 1, strip, pullOf, patience, drag, parting, moving, wobble;
-    bool lies, tugged;
+    bool lies, tugged, fronted;
+    /// The fly line lies out straight ahead in the air (the lighter tug in front).
+    public bool Ahead { get; private set; }
     float thin; // seconds the fly has lain in water of the brook too thin for any fish since it was thrown; 9 once it was said, or it has met better water
     CharacterController self;
 
@@ -1466,6 +1468,11 @@ public partial class Angler
         bool ripe = cast.Ripe;
         if (ripe && !tugged) { bendSpeed += (cast.Points[cast.Count - 1] - tip).normalized * 5; Did?.Invoke(TackleSound.Strip, tip); }
         tugged = cast.Back && (tugged || ripe);
+        // Thrown forward in the air, the line lies out straight ahead: felt as a lighter tug, the moment to go back again if it is not to come
+        // down. Waited on with twelve metres out, it lay on the water and the back cast had to lift it all (TackleCheck.RodFlyFar).
+        Ahead = !cast.Back && cast.Casting && cast.Since > 0.4f && cast.Straight > 0.85f && !cast.Wet && Vector3.Dot(cast.Fly - tip, cast.Aim) > 0;
+        if (Ahead && !fronted) { bendSpeed += (cast.Points[cast.Count - 1] - tip).normalized * 3; Did?.Invoke(TackleSound.Strip, tip); }
+        fronted = cast.Casting && !cast.Back && (fronted || Ahead);
         return cast.Swing;
     }
 

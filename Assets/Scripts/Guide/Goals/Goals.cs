@@ -17,6 +17,7 @@ public static class Goals
         public bool post; // at the brook, a few steps from the ring on the ground one throws from
         public bool worm, baited, empty; // bait in the pouch; bait on the hook of the float in the hand; none on it, and one has learned what it is for
         public bool rain; // it falls now
+        public bool bench; // the bench by the fire has not been looked at yet
         public bool dry; // the rig has come down on land
         public bool lost; // the lure rod's line ends in nothing
         public int spares; // lures in the pocket
@@ -45,7 +46,7 @@ public static class Goals
     /// How many kinds the notebook has a page for.
     public const int Kinds = 14;
     /// Names the guide finds a place for.
-    public const string Bank = "물가", Fire = "모닥불", Pile = "장작더미", Block = "도끼", Bed = "침낭", Rest = "낚싯대 받침", Stream = "개울", Boat = "배", Bait = "미끼", Ground = "오늘의 자리", Reeds = "갈대", Lamp = "등불", Fork = "꽂힌 받침", Rack = "말리는 장대", Pot = "냄비", Sunny = "볕 드는 웅덩이";
+    public const string Bank = "물가", Fire = "모닥불", Pile = "장작더미", Block = "도끼", Bed = "침낭", Rest = "낚싯대 받침", Stream = "개울", Boat = "배", Bait = "미끼", Ground = "오늘의 자리", Reeds = "갈대", Lamp = "등불", Fork = "꽂힌 받침", Rack = "말리는 장대", Pot = "냄비", Sunny = "볕 드는 웅덩이", Bench = "작업대", Twigs = "잔가지", Feather = "깃털", Hair = "사슴 털";
 
     /// Whoever walks to the brook comes there at nightfall and stays for its first fish: the lantern stands at the camp, 180 m back.
     static bool Stays(Now s) => (s.brook || s.riffle) && s.rod && s.stream == 0;
@@ -117,6 +118,7 @@ public static class Goals
         ("cook", Fire, s => s.bag, s => s.ate, s => s.roasting ? "꼬치를 돌려 굽고, 익으면 먹기" : "모닥불에서 물고기 굽기", s => s.roasting ? "왼쪽 버튼  돌리기   휠  들기, 낮추기   익으면 E  먹기" : "타는 모닥불을 보고 E"),
         // The rod on its rest and one beside it: that is what one does now, whatever else is still new.
         ("wait", "", s => s.waits && s.beside && !s.back, _ => false, _ => "방울 소리 기다리기", Fish),
+        ("bench", Bench, s => s.bench && s.ate && s.camp && !s.night && !s.afloat && !s.aboard && !s.back, s => !s.bench, _ => "불가의 작업대 보기", _ => "작업대를 보고 E"),
         ("dark", Bank, s => s.night && !s.back && !Stays(s), /* a fish to be gone for now leads through the same steps, and further */ s => s.dark > 0, s => s.lamp == 2 ? "등불 곁에서 밤낚시 하기" : s.lamp == 1 && s.aboard ? "배에 등불을 놓고 밤낚시 하기" : "물가에 등불을 내려놓고 밤낚시 하기", s => s.lamp switch { 0 when s.afloat => Fish(s), /* the line in the water first: the lantern cannot be seen from there */ 0 => "등불을 보고 E로 들기", 1 => s.aboard ? "E  배에 등불 놓기" : "물가로 가서, 바닥을 보고 E로 내려놓기", _ => s.afloat ? Fish(s) : Throw(s) }),
         ("sleep", Bed, s => s.night && !s.back && !Stays(s), s => s.slept, _ => "더 낚거나, 침낭에서 자기", s => s.afloat ? Fish(s) : s.lamp switch { 2 when !s.aboard => "등불을 들고 야영지로 가서, 침낭을 보고 E", 1 => "야영지에 등불을 내려놓고, 침낭을 보고 E", _ => "침낭을 보고 E" }),
         ("late", Bank, Late, _ => false, _ => "밤낚시를 하거나, 침낭에서 자기", s => s.afloat ? Fish(s) : s.lamp switch { 1 => "물가로 가서, 바닥을 보고 E로 내려놓기", 2 => Throw(s), _ => "등불을 보고 E로 들기   자려면 침낭을 보고 E" }),
@@ -195,7 +197,7 @@ public static class Goals
 
     static readonly (string word, string place)[] named =
     {
-        ("꽂힌 받침", Fork), ("모닥불 옆 장대", Rack), ("냄비에 물을 떠", Pot), ("썩은 나무토막", Bait), ("도끼", Block), // before the wood that is split with it
+        ("꽂힌 받침", Fork), ("작업대", Bench), ("모닥불 옆 장대", Rack), ("냄비에 물을 떠", Pot), ("썩은 나무토막", Bait), ("도끼", Block), // before the wood that is split with it
         ("모여 먹는다", Ground), ("자리를 옮기거나", Ground), ("그쪽으로 옮겨", Ground), ("갈대", Reeds), ("쓰러진 전나무 끝", "쓰러진 전나무 끝"), // the ground's own name may hold another place
         ("개울 어귀", Stream), ("개울", Stream), ("폭포", "폭포"), ("거울 못", "거울 못"), ("연못", "거울 못"), ("산정 호수", "산정 호수"), ("섬", "섬"), ("북쪽 만", "잠긴 나무"), ("잠긴 나무", "잠긴 나무"), ("바람 고개", "바람 고개"), ("연습 절벽", "연습 절벽"), ("북벽", "북벽"),
         ("온천", "산속 온천"), ("대피소", "대피소"), ("낚싯대 받침", Rest), ("야영지 받침", Rest), ("야영지", "야영지"), ("모닥불", Fire), ("장작", Pile), ("침낭", Bed), ("배를", Boat), ("배에", Boat),

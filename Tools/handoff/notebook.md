@@ -182,5 +182,11 @@ Gear.Thing in this order: ..., Crook, Trap (fish's, no step here yet, so not on 
 - Looks are made in code: Tackle/Mended.cs (cord on the float rod, long crank and wooden knob), Pouch.Loops, Drying.Build (second pole), Stool pad.
 - `WalkCheck.Upgrades`: Logs/walk/498, before and after. 25 m of empty line: 10.9 s, with all of Reel and Grip 7.0 s (line farther out than the 25 m of the figures). In it the things made pile up in the hand: it begins the next while the last is still being put away, which the game does not allow.
 - Changed after that run, not seen since: the knob darker and slimmer, one first-use line per haul (the reel's was overwritten by the grip's), the low pole at 0.84 m. NOT seen at all: the second pole, the thicker pad.
-- A thing nothing more is made for says what it does now (`Gear.Now`). The oar's "섬까지 74초에서 70초" is reckoned from camp-art's 74 s and 6 % more speed, not measured; `WalkCheck.Upgraded` logs it from HullSim.
-- `WalkCheck.Upgraded` (six fish, pads, knob, first-use words, noon and evening) has not run through yet: its one run stopped in its own setup before the first picture (mended since).
+- A thing nothing more is made for says what it does now (`Gear.Now`). The island, 387 m, by HullSim: 74.5 s, with the strap 71.0.
+
+## The bench by the fire, step one of crafting (2026-12-30)
+`Recipes` (Camp/Cooking) is the one table: Gear.Steps stand in it by themselves in the group `Gear.In` gives, then fly, lure and what is cooked elsewhere. `Workbench` is the round of wood by the fire (put up at run time, CampSpot.Kind.Bench) and the sheet in the hands; `WorkbenchPage` draws it, with pen drawings as strings: a new thing needs a line there. E makes it by the old ways (Pouch.Craft), or for what lacks stuff shuts the sheet and lets the guide point (Guide.Nearest).
+- The corner leads there once after the first meal ("bench"); two twigs lie there the first time, and the first rod rest is learnt from the start, so that one thing can be made at once.
+- Seen in Logs/walk/500: the bench by noon and in the evening, every sheet but the finished one, E through to the rest made, the gear page with all fifteen open (the boat's four together; sixteen fit), six fish on two poles, both pads, the knob, the words of the first use (reel, evening).
+- In the pictures the marks lie over the sheet: only there, the check draws them itself; in the game Guide draws nothing while the hands are full (`Quiet`). The sheet is very bright in the noon sun, with the same glow as the journal; read it once in the game.
+- After those pictures only the soup's handle and the head line of the gear page changed. Nobody has played it with keys or pad yet.

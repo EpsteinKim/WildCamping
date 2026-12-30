@@ -399,3 +399,9 @@ What did not:
 - A knife's work is read by flat facets and the taper to a blunt cut tail, not by grain; thin paint must stay in the grain and go where hooks and teeth reach. make_carved.py lays wear in one channel as an order (which fish leaves which scratch), so one picture serves every age.
 - Knife work before the eye: across the view the fist with the knife hides the wood. The stick points away and a little up, the blade crosses it from the lower right, the fist lies below: wood, cut and edge are all seen (Whittling.Away, Blade).
 - Closed fists seen from behind are large plain shapes; keep them low and let the thing between them take the middle.
+
+## Things of one's own in the camp (2026-12-30)
+- Fish prints: the ink is reckoned from the fish's own mesh and normal map (what stands out takes ink), with dry places, missed patches and an eye left blank and drawn after. Even black ink read as a woodcut; cloth without folds at its pegs read as board.
+- Pale cloth at dusk: base colour about 0.6 on screen, no more, and the shader's raised evening sky taken back, or it outshines the tent.
+- Log wall: whole logs with bark, thick and thin ends by turns, ends uneven by 10 cm, slight tilt of each. Thinning the wood alone and adding the cord after it keeps the cord round at 6,400 triangles.
+- A tint found in Blender is light; `Material.SetColor` takes a screen's colour. Hand over `.gamma`, or amber turns red and charcoal black.

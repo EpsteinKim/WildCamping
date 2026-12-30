@@ -1,5 +1,5 @@
 """Blender: the camp's wood: bark, sawn ends and split faces, then the firewood, the rounds, the chopping block and the log to sit on.
-Tools/blender.sh --factory-startup -b -P Tools/make_firewood.py -- <Poly Haven folder of Tools/camp/fetch.py> Assets/Art/Camp [pictures] [models] [crane] [look <folder>]
+Tools/blender.sh --factory-startup -b -P Tools/make_firewood.py -- <Poly Haven folder of Tools/camp/fetch.py> Assets/Art/Camp [pictures] [models] [crane] [wall] [shelf] [look <folder>]
 Bark is Poly Haven's pine_bark (CC0) at half its size, as on a young tree; sawn ends and split faces are drawn here. `rings` holds four ends: grey, seasoned, fresh, stained."""
 import sys, os, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'camp'))
@@ -311,12 +311,59 @@ if 'models' in args or 'chips' in args[:args.index('look') if 'look' in args els
         lods.append(mesh(f'chips_LOD{level}', np.array(V), F, U, ['split', 'log'], I, 30))
     export('chips', lods); print('CHIPS DONE', flush=True)
 
+if 'wall' in args[:args.index('look') if 'look' in args else None]:
+    # The wall of logs behind the fire that throws its warmth back to the seat, after the drawing in the US Army's survival manual and photographs of piled poles: seven thin logs
+    # with their bark on, thick and thin ends by turns, between two pairs of stakes tied together over the top one. It leans away from the fire. Along x, the fire at -y; its own file is in Resources (ReflectorWall.cs).
+    rng = np.random.default_rng(61); parts = []; z, HALF, LEAN = -.02, .47, .13; low = lambda y: y * LEAN; sizes = (.064, .057, .059, .050, .053, .046, .049)
+    for k, r in enumerate(sizes):
+        s = Stem(70 + k, r, rng.uniform(1.17, 1.36), .16, .05, 2); o = whole('log', s, 26, 40, (int(rng.integers(0, 4)), int(rng.integers(0, 2)))); z += r * .93
+        turn = Matrix.Translation((rng.uniform(-.045, .045), low(z) + rng.uniform(-.004, .004), z)) @ Matrix.Rotation(rng.normal(0, .007), 4, 'Y') @ Matrix.Rotation(math.pi / 2 * (1 if k % 2 else -1), 4, 'Z') @ Matrix.Rotation(rng.uniform(0, TAU), 4, 'Y')
+        parts.append(move(o, turn)); z += r * .93
+    TOP = z; cords = []
+    for e in (-1, 1):
+        for side, tall in ((-1, .10), (1, .15)):   # before and behind; the front one is cut shorter
+            x = e * HALF + side * .012 * e; out_ = lambda h, r: low(h) + side * (r + .017)
+            parts += branch([(x + .010, out_(-.2, .058), -.2), (x, out_(.05, .062), .05), (x - .006, out_(.3, .054), .3), (x + .004, out_(TOP * .8, .046), TOP * .8), (x + .012 * e, out_(TOP, .043) - side * .004, TOP + tall + .02 * e)], .0205, .0165, 80 + e + 3 * side, 11, 3)
+        # Three turns of cord round the pair over the top log, and its two ends.
+        c = Vector((e * HALF, low(TOP), TOP + .012)); wide = .085
+        loop = [c + Vector((math.cos(a) * .024 + .002 * math.sin(3 * a), math.sin(a) * wide, .0055 * a / TAU * 1.6 + .002 * math.sin(2 * a + e))) for a in np.linspace(0, TAU * 3, 31)]
+        cords.append(tube(loop, .0032, 3, 'cord', None, .05, 1, seed=e)); knot = c + Vector((.024, -wide * .55, .018))
+        cords.append(tube(curve([knot, knot + Vector((.012, -.010, .004)), knot + Vector((.016, -.012, -.03)), knot + Vector((.011, -.014, -.07))], 3), .003, 3, 'cord', None, .05, 1, seed=3 + e))
+    tex, kit.out = kit.out, kit.out + '/Resources'; far = join('far', [copy(p) for p in parts]); near = thinned(join('wood', parts), 'near', 2980)   # no cord from afar
+    print('WALL top', round(TOP, 3)); export('reflector', [join('reflector', [near] + cords)] + [thinned(far, 'reflector', n) for n in (1300, 230)]); kit.out = tex
+    print('WALL DONE', flush=True)
+
+if 'shelf' in args[:args.index('look') if 'look' in args else None]:
+    # The low shelf by the tent for what is made and not in use (Shelf.cs): four stakes driven in, two crosspieces tied to them at each height, thin poles across those. Its front at -y.
+    rng = np.random.default_rng(23); W, D, TIERS = .33, .15, (.17, .50); parts, cords = [], []
+    for k, (x, y) in enumerate(((-W, -D), (W, -D), (-W, D), (W, D))):
+        j = lambda: rng.normal(0, .005); parts += branch([(x + j() * 2, y + j() * 2, -.16), (x + j(), y + j(), .17), (x, y, .50), (x + j() * 2, y + j() * 2, .585 + rng.uniform(-.02, .035))], .0185, .0150, 110 + k, 9, 2)
+    for t, h in enumerate(TIERS):
+        for e in (-1, 1):   # inside the stakes, so that the load presses on the cord
+            x = e * (W - .031); parts += branch([(x, -D - .055 - rng.uniform(0, .02), h), (x, 0, h + .002), (x, D + .05 + rng.uniform(0, .02), h)], .0145, .0125, 130 + 2 * t + e, 9, 1)
+            for y in (-D, D):   # over the crosspiece and round the stake, crossing: twice each way
+                c = Vector((e * (W - .0155), y, h)); path = [c + Vector((e * .0345 * math.sin(a), .0195 * math.cos(a) * (1 if a % (2 * TAU) < TAU else -1), .018 * math.cos(a) + .0035 * (a / TAU - 1.5))) for a in np.linspace(0, TAU * 4, 25)]
+                cords.append(tube(path, .0027, 3, 'cord', None, .05, 1, seed=t + e))
+        for k, y in enumerate(np.linspace(-D + .034, D - .034, 7)):
+            r = rng.uniform(.0125, .0165); end = lambda: W + rng.uniform(.02, .075); a, b = -end(), end(); up = h + .0135 + r
+            parts += branch([(a, y + rng.normal(0, .004), up), (0, y + rng.normal(0, .004), up - .003), (b, y + rng.normal(0, .004), up)] if k % 2 else [(b, y + rng.normal(0, .004), up), (0, y, up - .003), (a, y + rng.normal(0, .004), up)], r, r * .82, 150 + 10 * t + k, 9, 2)
+    tex, kit.out = kit.out, kit.out + '/Resources'; far = join('far', [copy(q) for q in parts]); near = thinned(join('wood', parts), 'near', 1320)
+    export('shelf', [join('shelf', [near] + cords)] + [thinned(far, 'shelf', n) for n in (1100, 460)]); kit.out = tex; print('SHELF DONE', flush=True)
+
 if 'look' in args:
     clean(); [bpy.data.meshes.remove(m) for m in list(bpy.data.meshes)]; folder = args[args.index('look') + 1]; names = [a for a in args[args.index('look') + 2:]] or ['split_0', 'split_1', 'split_2', 'round', 'half', 'seat', 'block', 'crane']; sky(power=4.2)
     for n in names:
-        was = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=f'{kit.out}/{n}.fbx'); new = [o for o in bpy.data.objects if o not in was]
+        was = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=f'{kit.out}/{n}.fbx' if n not in ('reflector', 'shelf') else f'{kit.out}/Resources/{n}.fbx'); new = [o for o in bpy.data.objects if o not in was]
         for o in new: o.hide_render = not o.name.endswith('LOD0')
-        o = next(o for o in new if o.name.endswith('LOD0')); o.parent = None; was_ = o.matrix_world.copy(); lie = {'split_0': (-.75, -.35, .06, 0), 'split_1': (-.72, -.62, .06, .3), 'split_2': (-.45, -.5, .06, -.2), 'round': (.05, -.55, .1, .5), 'half': (.4, -.65, .02, -.9), 'seat': (0, .45, .14, 1.5), 'block': (.85, -.25, 0, 0), 'crane': (-1.3, 1.1, 0, 0), 'rodrest': (0, 0, 0, 0)}[n]
+        o = next(o for o in new if o.name.endswith('LOD0')); o.parent = None; was_ = o.matrix_world.copy(); lie = {'split_0': (-.75, -.35, .06, 0), 'split_1': (-.72, -.62, .06, .3), 'split_2': (-.45, -.5, .06, -.2), 'round': (.05, -.55, .1, .5), 'half': (.4, -.65, .02, -.9), 'seat': (0, .45, .14, 1.5), 'block': (.85, -.25, 0, 0), 'crane': (-1.3, 1.1, 0, 0), 'rodrest': (0, 0, 0, 0), 'reflector': (0, 0, 0, 0), 'shelf': (0, 0, 0, 0)}[n]
         o.matrix_world = Matrix.Translation(lie[:3]) @ Matrix.Rotation(lie[3], 4, 'Z') @ (Matrix.Rotation(-math.pi / 2 if n.startswith(('split', 'half')) else 0, 4, 'Y')) @ was_
+    if names == ['reflector']:
+        dress()
+        for n, eye, at in (('eye', (.3, -2.9, 1.1), (0, 0, .35)), ('near', (-.5, -.95, .75), (-.35, 0, .5)), ('side', (2.2, -.5, .8), (0, 0, .35)), ('back', (-.9, 1.9, 1.5), (0, 0, .35))): shoot(f'{folder}/wall{n}.jpg', eye, at, 40, (1200, 700))
+        sys.exit()
+    if names == ['shelf']:
+        dress()
+        for n, eye, at in (('eye', (.3, -1.5, 1.5), (0, 0, .3)), ('near', (-.55, -.55, .8), (-.25, 0, .45)), ('side', (1.4, -.3, .7), (0, 0, .3)), ('front', (0, -1.7, .45), (0, 0, .3))): shoot(f'{folder}/shelf{n}.jpg', eye, at, 36, (1200, 700))
+        sys.exit()
     dress(); shoot(folder + '/wood.jpg', (.1, -2.3, 1.5), (.05, -.1, .15), 44); shoot(folder + '/wood-near.jpg', (-.15, -1.25, .6), (-.3, -.4, .05), 40); shoot(folder + '/wood-block.jpg', (.6, -1.1, .95), (.82, -.25, .3), 40)
 print('WOOD DONE')

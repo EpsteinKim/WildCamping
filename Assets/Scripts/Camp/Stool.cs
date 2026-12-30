@@ -7,7 +7,8 @@ using UnityEngine;
 public class Stool : Chore
 {
     public const float Tall = 0.34f, Wide = 0.105f; // as the round on the block (Chopper)
-    const float Grabs = 0.7f, Tips = 1.15f, Lifts = 0.9f, Lowers = 1.1f, Rises = 0.85f, Long = 1.6f, High = 1.02f, Lean = 24; // s; times the size of a rod rest; the stick's crotch over the ground; degrees
+    public const float Long = 1.6f; // times the size of a rod rest
+    const float Grabs = 0.7f, Tips = 1.15f, Lifts = 0.9f, Lowers = 1.1f, Rises = 0.85f, High = 1.02f, Lean = 24; // s; times the size of a rod rest; the stick's crotch over the ground; degrees
 
     [Serializable] struct State { public bool there; public Vector3 at; public float yaw; }
 
@@ -102,7 +103,7 @@ public class Stool : Chore
 
     Mesh stuffed;
     /// A square of the pouch's linen sewn round the hair, a hand and a half wide: plump to its rounded edge, a little sunk where one sits.
-    Mesh Stuffed()
+    public Mesh Stuffed()
     {
         if (stuffed) return stuffed;
         const int n = 21;

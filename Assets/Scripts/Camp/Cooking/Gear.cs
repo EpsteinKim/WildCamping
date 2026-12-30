@@ -5,7 +5,7 @@ using System.Linq;
 /// The traveller's own gear made better by hand at the fire, a step at a time, from what fishing and the land give. A step once made stays; none makes a fish weaker, bite sooner or easier to strike.
 public static class Gear
 {
-    public enum Thing { Line, Reel, Lantern, Float, Oar, Cloth, Rest, Seat, Crook, Trap, Grip, Loops, Rack, Hull, Cradle, Bowlamp, Smoker, Bell, Sign, Spoon, Woodfish } // saves keep the levels by index: new ones only at the end; one without a step does not show yet
+    public enum Thing { Line, Reel, Lantern, Float, Oar, Cloth, Rest, Seat, Crook, Trap, Grip, Loops, Rack, Hull, Cradle, Bowlamp, Smoker, Bell, Wall, Sign, Spoon, Woodfish } // saves keep the levels by index: new ones only at the end; one without a step does not show yet
 
     public readonly struct Step
     {
@@ -62,6 +62,8 @@ public static class Gear
         new(Thing.Cradle, "뱃전에 묶을 낚싯대 걸이 만들기", "낚싯대 걸이를 만들어 뱃머리 오른쪽에 묶었다. 배에서 찌를 던져 놓고 F를 누르면 낚싯대를 걸쳐 둡니다", "배에서 낚아 보면 낚싯대를 내려놓을 데가 아쉬울 것이다", all => all.Exists(Afloat), Food.Twigs, Food.Twigs),
         new(Thing.Bowlamp, "뱃머리에 세울 등불 장대 만들기", "등불 장대를 만들어 뱃머리에 세웠다. 등불을 들고 배에 타면 장대에 걸립니다", "배에서 낚아 보고 밤 물가에도 서 보면 뱃머리가 어두울 것이다", all => all.Exists(Afloat) && all.Exists(c => Openings.Night(c.hours)), Food.Twigs, Food.Twigs, Food.Cord),
         new(Thing.Bowlamp, "등불 장대에 놋쇠 갓 달기", "장대의 등불 뒤에 놋쇠 갓을 달았다. 뱃머리 앞이 더 멀리까지 밝다", "사흘쯤 지내 보면 상인에게서 구할 것이 보일 것이다", all => all.Exists(Afloat) && all.Exists(c => c.hours >= 72), Food.Brass, Food.Nails),
+        // Stands behind the fire (ReflectorWall).
+        new(Thing.Wall, "불 뒤에 통나무 벽 세우기", "모닥불 뒤에 통나무 벽을 세웠다. 불가에 앉으면 몸이 두 배로 빨리 녹는다", "이틀을 지내거나 밤에 두어 마리 낚아 보면 등 뒤로 새는 불기운이 아까울 것이다", all => all.Exists(c => c.hours >= 48) || all.Count(c => Openings.Night(c.hours)) >= 2, Food.Twigs, Food.Twigs, Food.Twigs, Food.Cord),
         // On every rest of one's own (Rests.Belled).
         new(Thing.Bell, "받침에 달 방울 걸이 만들기", "받침마다 방울을 달았다. 걸쳐 둔 낚싯대가 더 멀리서도 들린다", "받침을 쓰며 세 마리쯤 낚아 보면 방울이 멀게 느껴질 것이다", all => all.Count >= 3, Food.Twigs, Food.Cord),
         // Cut into the cork with the point of the knife, then charcoal rubbed into the lines (Mended.Fish). Only to be looked at.
@@ -184,7 +186,7 @@ public static class Gear
     public static string Name(Thing thing) => thing switch
     {
         Thing.Line => "줄", Thing.Reel => "릴", Thing.Lantern => "등불", Thing.Float => "찌", Thing.Oar => "배: 노", Thing.Cloth => "주머니 천", Thing.Rest => "낚싯대 받침", Thing.Seat => "털 방석", Thing.Crook => "등불 걸이",
-        Thing.Trap => "통발", Thing.Grip => "낚싯대 손잡이", Thing.Loops => "주머니 고리", Thing.Rack => "생선 장대", Thing.Hull => "배: 바닥", Thing.Cradle => "배: 낚싯대 걸이", Thing.Bowlamp => "배: 뱃머리 등불", Thing.Smoker => "훈연대", Thing.Bell => "방울 걸이", Thing.Sign => "손잡이 새김", Thing.Spoon => "나무 숟가락", Thing.Woodfish => "나무 물고기", _ => thing.ToString(),
+        Thing.Trap => "통발", Thing.Grip => "낚싯대 손잡이", Thing.Loops => "주머니 고리", Thing.Rack => "생선 장대", Thing.Hull => "배: 바닥", Thing.Cradle => "배: 낚싯대 걸이", Thing.Bowlamp => "배: 뱃머리 등불", Thing.Smoker => "훈연대", Thing.Bell => "방울 걸이", Thing.Wall => "불 뒤 통나무 벽", Thing.Sign => "손잡이 새김", Thing.Spoon => "나무 숟가락", Thing.Woodfish => "나무 물고기", _ => thing.ToString(),
     };
     /// Where it stands on the bench's sheet.
     public static Recipes.Group In(Thing thing) => thing switch
@@ -222,6 +224,7 @@ public static class Gear
             Thing.Loops => $"미끼 꿰기 {From(3.1f / Quick(n), 3.1f / Quick(n + 1))}, 루어도 더 빨리 간다",
             Thing.Rack => "말리는 생선 3마리에서 6마리",
             Thing.Smoker => $"생선 익히기 말리면 하루, 훈제는 {Smoke.Hours:0}시간",
+            Thing.Wall => "불가에서 몸 녹이기 45초에서 23초, 온기는 3할 더 오래",
             Thing.Bell => $"방울이 또렷이 들리는 거리 {Rings(0):0} m에서 {Rings(1):0} m",
             Thing.Woodfish => "보기 좋을 뿐이다. 작업대 위에 세워 둔다",
             Thing.Spoon => "맛은 그대로다. 국을 젓고 떠먹을 때 쓴다",
@@ -249,6 +252,7 @@ public static class Gear
             Thing.Loops => "미끼 꿰기 " + Quicker(3.1f / Loose, 3.1f),
             Thing.Rack => "생선 여섯 마리를 말림, 처음보다 셋 더",
             Thing.Smoker => $"작은 물고기 셋이 {Smoke.Hours:0}시간이면 익음",
+            Thing.Wall => "불가에서 23초면 몸이 녹음, 처음의 절반",
             Thing.Bell => $"방울이 {Rings(1):0} m까지 또렷이 들림, 처음보다 {Rings(1) - Rings(0):0} m 멀리",
             Thing.Woodfish => "손수 깎은 산천어가 작업대 위에 서 있음",
             Thing.Spoon => "손수 깎은 숟가락으로 국을 먹음",
@@ -264,17 +268,17 @@ public static class Gear
     /// What a step takes, what one has of it, and where the rest lies.
     public static string Takes(Food[] needs, Func<Food, int> have) => string.Join(", ", needs.GroupBy(f => f).Select(g =>
         (Stuff.Name(g.Key) ?? g.Key switch { Food.Scrap => "생선 조각", Food.Feather => "깃털", Food.Hair => "사슴 털", _ => "잔가지" }) + $" {Math.Min(have(g.Key), g.Count())}/{g.Count()}" + (have(g.Key) >= g.Count() ? "" :
-        g.Key switch { Food.Scrap => "(챙긴 물고기)", Food.Feather => "(물가)", Food.Hair => "(낮은 가지)", >= Food.Tar => "(상인)", >= Food.Cord => "(작업대)", _ => "(숲)" })));
+        g.Key switch { Food.Scrap => "(챙긴 물고기)", Food.Feather => "(물가)", Food.Hair => "(낮은 가지)", Food.Resin => "(길가 가문비 줄기)", >= Food.Tar => "(상인)", >= Food.Cord => "(작업대)", _ => "(숲)" })));
 
     static bool Closed(string word) => (word[^1] - '가') % 28 != 0;
     /// Where it lies, to one who asks for it.
     public static string Lies(Food food) => food switch
     {
         Food.Scrap => "생선 조각은 낚은 물고기를 챙기면 나옵니다", Food.Feather => "깃털은 물가를 따라 걷다 보면 떨어져 있습니다",
-        Food.Hair => "사슴 털은 숲의 낮은 가지에 걸려 있습니다", >= Food.Tar => $"{Stuff.Name(food)}{(Closed(Stuff.Name(food)) ? "은" : "는")} 상인에게 있습니다. 이틀이나 사흘에 한 번 아침에 배로 옵니다", _ => "잔가지는 숲 바닥의 마른 나무 밑에 있습니다",
+        Food.Hair => "사슴 털은 숲의 낮은 가지에 걸려 있습니다", Food.Resin => "송진은 야영지 곁 길가의 부러진 가문비 줄기에 흘러 있습니다", >= Food.Tar => $"{Stuff.Name(food)}{(Closed(Stuff.Name(food)) ? "은" : "는")} 상인에게 있습니다. 이틀이나 사흘에 한 번 아침에 배로 옵니다", _ => "잔가지는 숲 바닥의 마른 나무 밑에 있습니다",
     };
 
-    static string Where(Food food) => food switch { Food.Scrap => "챙긴 물고기에서 생선 조각", Food.Feather => "물가에서 새 깃털", Food.Hair => "숲의 낮은 가지에서 사슴 털", >= Food.Tar => "상인에게서 " + Stuff.Name(food), >= Food.Cord => "작업대에서 " + Stuff.Name(food), _ => "숲에서 마른 잔가지" };
+    static string Where(Food food) => food switch { Food.Scrap => "챙긴 물고기에서 생선 조각", Food.Feather => "물가에서 새 깃털", Food.Hair => "숲의 낮은 가지에서 사슴 털", Food.Resin => "야영지 곁 길가의 부러진 가문비 줄기에서 송진", >= Food.Tar => "상인에게서 " + Stuff.Name(food), >= Food.Cord => "작업대에서 " + Stuff.Name(food), _ => "숲에서 마른 잔가지" };
 
     /// The notebook's line: what it is, and that it can be made now or what is missing and where that lies.
     public static string Says(string does, Food[] needs, Func<Food, int> have) => Missing(needs, have) is { Count: > 0 } lacks

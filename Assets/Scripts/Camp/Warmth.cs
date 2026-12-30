@@ -44,7 +44,7 @@ public class Warmth : MonoBehaviour
     public static void Add(float amount) => Level = Mathf.Clamp01(Level + amount);
 
     /// A burning fire near by (FireSim.Warms).
-    public static void Glow(float seconds) => Level = FireSim.Warms(Level, seconds);
+    public static void Glow(float seconds) => Level = FireSim.Warms(Level, seconds, Gear.Level(Gear.Thing.Wall) > 0);
 
     void Awake() => (Level, Deep, Wet, Padded, Wrapped, Fed) = (0, 0, 0, false, false, 0);
 

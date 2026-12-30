@@ -39,6 +39,7 @@ public static class Crafts
         (Gear.Thing.Grip, _ => true, "손잡이에 끈을 감으면 낚싯대를 빨리 다룹니다"),
         (Gear.Thing.Loops, _ => true, "주머니에 고리를 달면 미끼를 빨리 꿥니다"),
         (Gear.Thing.Rack, s => s.told("drying"), "가로대를 묶으면 생선을 여섯 마리 말립니다"),
+        (Gear.Thing.Wall, _ => true, "불 뒤에 통나무 벽을 세우면 몸이 더 빨리 녹습니다"),
         (Gear.Thing.Bell, s => s.told("laid float"), "받침에 방울을 달면 더 멀리서도 들립니다"),
         (Gear.Thing.Spoon, s => s.told("soup"), "국을 떠먹을 숟가락을 새로 깎을 수 있습니다"),
         (Gear.Thing.Woodfish, _ => true, "작업대에 세울 나무 물고기를 깎을 수 있습니다"),
@@ -103,6 +104,8 @@ public static class Crafts
             return ("soup", "버섯과 산마늘은 국거리입니다. 냄비에 물을 떠 불에 걸고, Tab으로 골라 E로 넣으세요");
         if (s.shore && s.floats && !s.told("chum") && !s.told("chum how") && s.have(Food.Worm) + s.have(Food.Caddis) + s.have(Food.Hopper) + s.have(Food.Scrap) >= 3)
             return ("chum how", "미끼를 뿌리면 물고기가 모입니다. 물을 보며 Tab으로 미끼를 골라 F를 누르세요");
+        if (!s.told("print") && s.have(Food.Coal) > 0 && FishPrint.Hung.Count == 0 && FishPrint.Next(s.all) != null)
+            return ("print", "큰 물고기는 숯으로 천에 찍어 걸어 둘 수 있습니다. 불가의 작업대를 보고 E를 누르세요");
         return default;
     }
 

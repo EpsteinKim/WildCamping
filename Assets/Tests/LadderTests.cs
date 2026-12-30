@@ -37,7 +37,7 @@ public class LadderTests
             var fish = Fish(day);
             for (int i = 0; i < fish.Length; i++) all.Add(new Catch { kind = fish[i].kind, kg = fish[i].kg, where = fish[i].where, hours = day * 24 + (day == 0 ? 18.5f + i * 2.5f : 9 + i * 4.2f) }); // the last one by night
             foreach (var (food, many) in new[] { (Food.Twigs, twigs), (Food.Hair, hair), (Food.Feather, feathers), (Food.Scrap, scraps) })
-                for (int i = 0; i < (day == 0 ? (many + 1) / 2 : many) && pouch.Values.Sum() < Gear.Room; i++) if (pouch[food] < (food == Food.Scrap ? 3 : 6)) pouch[food]++; // no strip is cut beyond three, and nobody fills the pouch with twigs
+                for (int i = 0; i < (day == 0 ? (many + 1) / 2 : many) && pouch.Values.Sum() < Gear.Room; i++) if (pouch[food] < (food is Food.Scrap or Food.Feather ? 3 : 6)) pouch[food]++; // no strip is cut beyond three, no fourth feather picked up (five and five twigs left no room for the hair), and nobody fills the pouch with twigs
             Stuff.Ash = day > 0;
             int before = steps.Count;
             for (bool busy = true; busy;)

@@ -13,7 +13,7 @@ public static class Diary
 
     public static List<Sighting> Seen { get; private set; } = new();
     const int Kept = 400;
-    static readonly string[] Worth = { "omen ", "crucian ", "ground ", "old ", "hatch", "spate", "pressure", "glimpse ", "cast", "lost ", "away ", "idea ", "wish ", "rumour ", "tried ", "supper ", "made ", "sight ", "shy ", "trap ", "smoked " };
+    static readonly string[] Worth = { "omen ", "crucian ", "ground ", "old ", "hatch", "spate", "pressure", "glimpse ", "cast", "lost ", "away ", "idea ", "wish ", "rumour ", "tried ", "supper ", "made ", "sight ", "shy ", "trap ", "smoked ", "print " };
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() => Seen = new();
@@ -134,6 +134,7 @@ public static class Diary
         if (Trapped(seen) is { } trapped) text.Add(trapped);
         if (Off(seen) is { } off) text.Add(off);
         if (Supper(seen) is { } supper) text.Add(supper);
+        if (seen.Find(s => s.what.StartsWith("print ")).what is { } print) text.Add($"{print[6..]}{(Closed(print) ? "을" : "를")} 천에 찍어 천막 곁에 걸었다.");
         // What one had set out to do and did; of the rest nothing is said.
         var done = Wishes.Of(day, all).Where(w => w.done && w.wish.back != Noon.Plan && (w.wish.back == null || w.wish.kind == null)).Select(w => w.wish.Words).ToList();
         text.AddRange(again.Select(a => a.text));

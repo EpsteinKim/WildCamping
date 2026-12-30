@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// A making that has its own things and motions of both hands (Melting, Twisting). Making keeps the time, the stuff and the words; this only shows it.
+/// A making that has its own things and motions of both hands (Melting, Twisting, Engraving; for Forage: ResinPicking). Making keeps the time, the stuff and the words; this only shows it.
 public abstract class Handwork
 {
     protected readonly Camper camper;
@@ -10,7 +10,7 @@ public abstract class Handwork
     protected readonly Transform root;
     static readonly Dictionary<Color, Material> skins = new();
 
-    protected Handwork(Making making, Camper camper)
+    protected Handwork(Component making, Camper camper)
     {
         (this.camper, eye, angler) = (camper, making.GetComponentInChildren<Camera>().transform, making.GetComponent<Angler>());
         root = new GameObject("Handwork").transform;
@@ -43,7 +43,7 @@ public abstract class Handwork
     }
 
     /// The mesh made for a part goes with it.
-    class Shed : MonoBehaviour
+    protected class Shed : MonoBehaviour
     {
         public Mesh mesh;
         void OnDestroy() { if (Application.isPlaying) Destroy(mesh); else DestroyImmediate(mesh); }

@@ -109,10 +109,10 @@ public static class NotebookCheck
     }
 
     /// A spread drawn as the game draws it, and written to a file.
-    internal static void Picture(LastPage paper, System.Action<UnityEngine.UIElements.VisualElement> fill, string file)
+    internal static void Picture(LastPage paper, System.Action<UnityEngine.UIElements.VisualElement> fill, string file, RenderTexture onto = null)
     {
         var runtime = System.Type.GetType("UnityEngine.UIElements.UIElementsRuntimeUtility, UnityEngine.UIElementsModule");
-        var spread = LastPage.Blank(LastPage.Wide * 2);
+        var spread = onto ? onto : LastPage.Blank(LastPage.Wide * 2);
         var print = paper.Print(spread, fill);
         // Outside play mode nothing updates the panel: do it between the steps of the printing.
         for (int step = 0; step < 6 && Step(print); step++)

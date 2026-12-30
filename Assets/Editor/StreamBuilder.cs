@@ -1406,7 +1406,7 @@ public static class StreamBuilder
         var feet = Object.FindAnyObjectByType<GroundCover>().trodden.Select(c => ((Vector2)c + Vector2.one / 2) / 2).ToArray();
         var bits = new System.Random(9);
         var bedded = new Dictionary<Matrix4x4, Plane>(); // stones half sunk in the gravel, and its surface there
-        var trees = root.Cast<Transform>().Where(c => c.name is "Bank alder" or "Young fir").ToArray();
+        var trees = root.Cast<Transform>().Where(c => c.name is "Bank alder" or "Young fir").OrderByDescending(t => t.localScale.y).ToArray(); // the larger first: of two that a boulder moves to one place the smaller goes
         var leaning = new List<(Vector2 at, Vector2 down, float reach, float level)>(); // large ones whose foot shows on the side the bank falls to
         // `above`: how far its top stands out of the water. It lies on the bed all the same, and is made large enough for that. `more`: further still, without the current knowing: the fish lie where they lay.
         void Stone(Vector2 p, float size, float level, float sunk = 0.5f, float above = 0, float most = 1.5f, float more = 0)
@@ -1463,7 +1463,7 @@ public static class StreamBuilder
                         if ((stem - p).magnitude > reach + 0.2f) continue;
                         var away = (stem - Beside(stem).at).normalized;
                         while ((stem - p).magnitude <= reach + 0.2f) stem += away * 0.1f;
-                        if (feet.Any(f => (f - stem).magnitude < 0.8f)) Object.DestroyImmediate(tree.gameObject);
+                        if (feet.Any(f => (f - stem).magnitude < 0.8f) || trees.Any(t => t && t != tree && new Vector2(t.position.x - stem.x, t.position.z - stem.y).magnitude < 0.5f)) Object.DestroyImmediate(tree.gameObject);
                         else tree.position = new Vector3(stem.x, Y(stem) - 0.1f, stem.y);
                     }
             }

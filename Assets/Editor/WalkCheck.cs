@@ -775,6 +775,55 @@ public static partial class WalkCheck
         Close();
     }
 
+    /// What is made better, before and after, and its page. Tools/unity.sh WalkCheck.Upgrades "WALKED"
+    public static void Upgrades()
+    {
+        Begin(10); Known(); Keep("rod", "slept", "bait");
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        var pouch = player.GetComponent<Pouch>(); Call(pouch, "Awake");
+        var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake");
+        void Part(string what, System.Action run) { try { run(); } catch (System.Exception e) { Debug.Log($"WALK {what} failed: {e.InnerException ?? e}"); } }
+        var dry = player.GetComponent<Drying>(); dry.Begin(camper);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var book = player.GetComponent<Notebook>();
+        void Page(string name) => NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", any).Invoke(book, new object[] { root, Notebook.GearAt }), $"{folder}/{name}.jpg");
+        void Close_(string name, Vector3 at, Vector3 from)
+        {
+            var (stood, turned) = (cam.transform.position, cam.transform.rotation);
+            var made = angler.GetComponentInChildren<RodModel>().transform; var lies = new Pose(made.position, made.rotation);
+            cam.transform.position = from; cam.transform.LookAt(at); made.SetPositionAndRotation(lies.position, lies.rotation); Shot(name);
+            (cam.transform.position, cam.transform.rotation) = (stood, turned); made.SetPositionAndRotation(lies.position, lies.rotation);
+        }
+        var fire = camper.fire.transform.position;
+        Gear.Restore(null);
+        for (int i = 0; i < 3; i++) Angler.Catches.Add(new Catch { kind = "붕어", kg = 0.6f, hours = 12 + i, where = "호숫가", by = "float" });
+        pouch.Put(Food.Scrap); pouch.Put(Food.Feather); pouch.Put(Food.Hair); pouch.Put(Food.Hair);
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f);
+        Debug.Log($"WALK notebook opens at {book.From}, gear at {Notebook.GearAt}");
+        Part("page", () => Page("page-early"));
+        for (int turn = 0; turn < 2; turn++)
+        {
+            string when = turn == 0 ? "before" : "after";
+            Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(1);
+            Part("rack", () => Close_("rack-" + when, dry.rack.position + Vector3.up * 0.95f, dry.rack.position + (cam.transform.position - dry.rack.position).normalized * 1.9f + Vector3.up * 0.2f));
+            Part("cloth", () => { pouch.Tick(0.02f, new Chore.Press { pouch = true }); Play(1.5f); Look(pouch.cloth.position); Play(0.6f); Shot("cloth-" + when); pouch.Tick(0.02f, new Chore.Press { pouch = true }); Play(1); });
+            Part("rod", () =>
+            {
+            Shore(); Play(1); Shot("hand-" + when);
+            Cast(); Play(2); angler.Reel = true; float t0 = clock; Play(1.6f); Shot("wind-" + when);
+            var made = angler.GetComponentInChildren<RodModel>();
+            Close_("reel-" + when, made.transform.TransformPoint(new Vector3(-0.02f, -0.06f, 0.14f)), made.transform.TransformPoint(new Vector3(-0.42f, 0.06f, 0.02f)));
+            Debug.Log($"WALK home {Until(() => angler.Sim.LineLength < 1.2f, 40)} in {clock - t0:0.0} s, level {Gear.Level(Gear.Thing.Reel)}: {line}"); angler.Reel = false; Play(1);
+            });
+            if (turn == 1) break;
+            Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+            foreach (Gear.Thing t in System.Enum.GetValues(typeof(Gear.Thing)))
+                while (Gear.Next(t) is { } step) { int level = Gear.Level(t); Part("making " + t, () => { making.Begin(step); Play(2.6f); if (t is Gear.Thing.Rack or Gear.Thing.Grip && Gear.Level(t) == 0) Shot("making-" + t); Play(8.4f); Debug.Log($"WALK made {t} {Gear.Level(t)}, busy {making.Busy}: {line}"); if (t == Gear.Thing.Reel && Gear.Level(t) == 3) { Shot("making-done"); Page("page-mid"); } }); if (Gear.Level(t) == level) break; }
+        }
+        Page("page-full");
+        Gear.Restore(null); Close();
+    }
+
     /// The spool as it is held up when it is made, and the camp by the lantern at night: before, after step one, after step two; and how far the throws go. Tools/unity.sh WalkCheck.StepsHeld "WALKED", WalkCheck.StepsLit.
     public static void StepsHeld() => StepsSeen(9);
     public static void StepsLit() => StepsSeen(22);

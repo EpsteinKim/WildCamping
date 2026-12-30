@@ -45,10 +45,10 @@ public class GearTests
         bag.Add(Food.Scrap);
         Assert.That(Gear.With(Food.Scrap, Have, all), Is.Null, "five kinds for the second");
         for (int i = 0; i < 9; i++) foreach (Gear.Thing t in System.Enum.GetValues(typeof(Gear.Thing))) Gear.Made(t);
-        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 2, 2, 1, 2, 1, 3, 1, 1, 1, 1, 1 }));
+        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 3, 2, 1, 2, 1, 3, 2, 1, 0, 2, 2, 1, 1, 1, 1 }));
         Assert.That(Gear.Room, Is.EqualTo(16));
         Gear.Restore(new List<int> { 9, 1 });
-        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }), "a save from before the later things");
+        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }), "a save from before the later things");
     }
 
     /// After a night's fish: three hairs make the pad, two twigs and a hair the stick for the lantern, though the glass and the rests would take the same twigs.
@@ -65,6 +65,49 @@ public class GearTests
         Assert.That(Gear.With(Food.Twigs, Have, all)?.thing, Is.EqualTo(Gear.Thing.Crook));
         bag.RemoveAll(f => f == Food.Hair);
         Assert.That(Gear.With(Food.Twigs, Have, all)?.thing, Is.EqualTo(Gear.Thing.Lantern));
+    }
+
+    /// What the notebook promises is what the reel then does, each step quicker than the last; and it is told once, at the first use.
+    [Test]
+    public void EachStepIsFeltAndSaysByHowMuch()
+    {
+        float last = Gear.Empty(0, 0);
+        for (int i = 1; i <= 3; i++) { float now = Gear.Empty(i, 0); Assert.That(last - now, Is.GreaterThan(0.5f), "reel " + i); last = now; }
+        for (int i = 1; i <= 2; i++) { float now = Gear.Empty(3, i); Assert.That(last - now, Is.GreaterThan(0.4f), "grip " + i); last = now; }
+        var told = new List<string>();
+        void Hear(string words) => told.Add(words);
+        Gear.Proved += Hear;
+        try
+        {
+            string gain = Gear.Gain(Gear.Thing.Reel);
+            Gear.Made(Gear.Thing.Reel);
+            float line = Gear.Usual, t = 0;
+            for (; line > 1.2f; t += 0.01f) line -= Gear.Winds(t, line) * 0.01f;
+            Assert.That(gain, Is.EqualTo("빈 찌 거두기 10초에서 9초"));
+            Assert.That(t, Is.EqualTo(9).Within(0.25f), "as the reel then does");
+            Assert.That(Gear.Used(Gear.Thing.Grip), Is.False);
+            Assert.That((Gear.Used(Gear.Thing.Reel), Gear.Used(Gear.Thing.Reel)), Is.EqualTo((true, false)));
+            Assert.That(told, Is.EqualTo(new[] { "손본 보람이 있다. " + gain }));
+        }
+        finally { Gear.Proved -= Hear; }
+        foreach (Gear.Thing thing in System.Enum.GetValues(typeof(Gear.Thing)))
+            for (; Gear.Next(thing) != null; Gear.Made(thing)) Assert.That((Gear.Gain(thing) != "", Gear.Name(thing) != thing.ToString()), Is.EqualTo((true, true)), thing.ToString());
+    }
+
+    /// Two or three plain fish a day by day: something new to be made opens on each of the first five days.
+    [Test]
+    public void EachOfTheFirstFiveDaysOpensSomething()
+    {
+        var all = new List<Catch>();
+        var known = new HashSet<string>();
+        for (int day = 0; day < 5; day++)
+        {
+            foreach (int hour in new[] { 9, 18 }) all.Add(new() { kind = "붕어", kg = 0.3f, hours = day * 24 + hour });
+            int before = known.Count;
+            foreach (Gear.Thing t in System.Enum.GetValues(typeof(Gear.Thing)))
+                while (Gear.Next(t) is { } s && s.Learnt(all)) { known.Add(s.does); Gear.Made(t); }
+            Assert.That(known.Count, Is.GreaterThan(before), $"day {day + 1}");
+        }
     }
 
     /// Every carved lure is one of the standing four to a fish: the same depth step for step as the bought one it goes by, and the same liking for every kind at every hour.

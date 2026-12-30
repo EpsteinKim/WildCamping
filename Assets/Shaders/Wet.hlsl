@@ -41,7 +41,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #ifdef _SOOT
     // What smoke has blackened is dull (the crane over the fire, Tools/make_firewood.py). Not under _TWIGS: a mesh without a second UV hands it the first, and it took the poles for branches.
     surfaceData.perceptualSmoothness *= input.color.r;
-    surfaceData.metallic = saturate(1 - 2 * input.color.r); // no metal: this alone takes away the 4 % that anything else mirrors, by which a black hook a hand above the flames shone white
+    float held = ByTheFire(GetAbsolutePositionWS(posInput.positionWS), _Hearth);
+    surfaceData.baseColor *= held; // the sooty hanger too: right over the flames its notches burned white however black they were painted
+    surfaceData.metallic = saturate(1 - 2 * input.color.r * lerp(held, 1, smoothstep(0.2, 0.7, input.color.r))); // no metal: this alone takes away the 4 % that anything else mirrors, by which a black hook a hand above the flames shone white
 #endif
     if (abs(_Thickness - 0.55) < 0.01) surfaceData.baseColor = ByTheLamp(surfaceData.baseColor, GetAbsolutePositionWS(posInput.positionWS)); // the forked sticks others left on the shore (PlacesBuilder)
     // The pale stone on top of a cairn is for the night. By day it is grey quartz, and greyer where the sun is away: white, it shone like a bulb in every shade.
@@ -74,7 +76,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
                 surfaceData.baseColor *= lerp(1, 0.8, film);
                 surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.88, film);
                 surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR;
-                surfaceData.specularColor = lerp(0.04, 0.025, film);
+                surfaceData.specularColor = lerp(0.04, 0.025, film) * (1 - surfaceData.metallic); // soot, marked as metal above, mirrors nothing when damp either: with the 4 % back the pot's hanger had white rings over the fire
                 surfaceData.specularOcclusion = lerp(surfaceData.specularOcclusion, 0.9, film);
                 // A few drops along the lower edge of the thwarts, 16.6 cm over the waterline: not between their boards nor on the transom. Many of one size were a row of rivets.
                 float3 aboard = TransformWorldToObject(posInput.positionWS); // the boat's own height: it rolls

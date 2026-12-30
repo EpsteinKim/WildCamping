@@ -94,22 +94,83 @@ public static partial class WalkCheck
     public static void Whittled() => Whittled(false);
     /// Only the hands: the same steps at seven in the evening and at noon, there a stroke every tenth of a second (more pictures than some 25 are too much memory). Tools/unity.sh WalkCheck.WhittledHands "WALKED"
     public static void WhittledHands() => Whittled(true);
-    static void Whittled(bool hands)
+    /// The pouch, the knife and the fly awake in the editor.
+    static (Pouch, Whittling, Tying) Workbench()
     {
-        Ready(19, 2);
         const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Instance;
         var pouch = player.GetComponent<Pouch>(); Call(pouch, "Awake");
         var whittling = player.GetComponent<Whittling>(); Call(whittling, "Awake"); whittling.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake");
         var tying = player.GetComponent<Tying>(); Call(tying, "Awake"); tying.Begin(camper);
         typeof(Camper).GetField("chores", Any).SetValue(camper, player.GetComponents<Chore>());
+        return (pouch, whittling, tying);
+    }
+    static void Kindle()
+    {
+        if (camper.fire.Sim.Logs.Count == 0) for (int i = 0; i < 3; i++) camper.fire.Sim.Add();
+        foreach (var log in camper.fire.Sim.Logs) (log.Burnt, log.Caught) = (0.3f, 1);
+        camper.fire.Sim.Light(); Play(3);
+    }
+
+    /// Hands by the fire: whittling on the stool at seven, what lies by the feet after it, held out to the glow (it is not cold enough for that before eight), and with the roast, at dusk and by night. Tools/unity.sh WalkCheck.FiresideHands "WALKED"
+    public static void FiresideHands()
+    {
+        Ready(19, 0);
+        (W, H) = (1600, 900);
+        var (pouch, whittling, _) = Workbench();
+        Carving.All.Clear(); Keep("rod", "slept");
+        angler.TakeUp(Tackle.Lure, true); angler.Spares = 2;
+        pouch.Put(Food.Twigs); pouch.Put(Food.Feather);
+        var fire = camper.fire.transform.position;
+        var day = Object.FindAnyObjectByType<Day>();
+        Wildlife.Hour = () => Day.Hour;
+        var stool = Object.FindObjectsByType<CampSpot>().Where(s => s.kind == CampSpot.Kind.Seat).OrderBy(s => (s.transform.position - fire).sqrMagnitude).First();
+        Stand(stool.transform.position + (stool.transform.position - fire).normalized * 0.3f, fire); Kindle();
+        typeof(Camper).GetMethod("SitDown", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(camper, new object[] { stool }); Play(3);
+        void Turn() { wheel = 1; Play(Dt * 1.5f); }
+        string mark = "dusk-";
+    again:
+        camper.Tick(Dt, false, false, 0, false, true); Play(1);
+        for (int i = 0; i < 6 && !pouch.Offer(null).Contains("루어 깎기"); i++) Turn();
+        Play(0.2f, true); Debug.Log($"WALK whittling {whittling.Busy} on the seat {camper.Seated}, pouch: {pouch.Offer(null)}");
+        Play(2); Turn(); Play(0.5f); Play(Dt * 1.5f, true);
+        Play(3.5f);
+        Shot(mark + "carve");
+        for (int i = 0; i < 5; i++) { Play(0.1f); Shot($"{mark}stroke{i}"); }
+        Until(() => whittling.Now.Choosing, 9); Turn(); Play(Dt * 1.5f, true);
+        Play(1); Until(() => whittling.Now.Choosing, 9); Turn(); Play(Dt * 1.5f, true);
+        Until(() => whittling.Now.Made, 20); Play(1.2f); Shot(mark + "lure"); Until(() => !whittling.Busy, 20); Play(2);
+        var lying = Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include).Where(r => r.transform.parent && r.transform.parent.name is "Curl of wood" or "Flake of bark" || r.name is "Curl of wood" or "Flake of bark").ToArray();
+        foreach (var r in lying) Debug.Log($"WALK lying {r.transform.parent?.name} on {r.gameObject.activeInHierarchy}, {r.bounds.center - player.transform.position} from the feet");
+        float pitch = walker.Pitch; walker.Pitch = 68; Play(0.1f); Shot(mark + "feet");
+        walker.Pitch = pitch;
+        if (mark == "dusk-")
+        {
+            mark = "noon-"; day.Show(12); UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset();
+            angler.Spares = 2; pouch.Put(Food.Twigs); pouch.Put(Food.Feather); camper.fire.Sim.Add(); Play(1);
+            goto again;
+        }
+        camper.fire.Sim.Add();
+        day.Show(20.4f); Play(6); Shot("warm-dusk"); Debug.Log($"WALK cold {Warmth.ColdAt(cam.transform.position.y):0.00}, sun {Day.ToSun(Day.Clock).y:0.000}, at hearth {Bounce.AtHearth:0.00}, beside {Bounce.FireBeside:0.00}");
+        day.Show(21.5f); Play(0.4f); Shot("warm-night"); Debug.Log($"WALK at hearth {Bounce.AtHearth:0.00}, beside {Bounce.FireBeside:0.00}");
+        day.Show(19); camper.Tick(Dt, false, false, 0, true); Play(3);
+        Stand(fire + new Vector3(-0.9f, 0, -0.9f), fire + Vector3.up * 0.2f);
+        camper.GiveFish(0.4f); Play(0.2f); Play(Dt * 0.5f, true); Play(3);
+        Debug.Log($"WALK seated {camper.Seated}, roasting {camper.Cooking != null}");
+        Shot("roast-dusk");
+        day.Show(21.5f); Play(0.5f); Shot("roast-night");
+        Close();
+    }
+    static void Whittled(bool hands)
+    {
+        Ready(19, 2);
+        if (hands) (W, H) = (1920, 1080);
+        var (pouch, whittling, tying) = Workbench();
         Carving.All.Clear(); Keep("rod", "slept");
         angler.TakeUp(Tackle.Lure, true);
         pouch.Put(Food.Twigs); pouch.Put(Food.Feather);
         var fire = camper.fire.transform.position;
         Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
-        if (camper.fire.Sim.Logs.Count == 0) for (int i = 0; i < 3; i++) camper.fire.Sim.Add();
-        foreach (var log in camper.fire.Sim.Logs) (log.Burnt, log.Caught) = (0.3f, 1);
-        camper.fire.Sim.Light(); Play(3);
+        Kindle();
         Debug.Log($"WALK can whittle {pouch.CanWhittle}, by the fire {tying.Here}, flame {camper.fire.Sim.Flame:0.00}");
         string mark = "";
     again:
@@ -119,11 +180,12 @@ public static partial class WalkCheck
         Play(0.2f, true);
         Debug.Log($"WALK whittling {whittling.Busy}, left in the pouch {pouch.Count(Food.Twigs) + pouch.Count(Food.Feather)}");
         Debug.Log($"WALK sun {Day.ToSun(Day.Clock).y:0.000}, raise {Day.Raise:0.00}, twilight {Day.Twilight:0.00}");
-        void At(float seconds, string name) { Play(seconds); Debug.Log($"WALK {name}: {whittling.Offer(null)}"); Shot(mark + name); }
+        void At(float seconds, string name) { Play(seconds); Debug.Log($"WALK {name}: {whittling.Offer(null)}"); if (!hands || name is "1-shape" or "3-carve" || name == "6-hooks" && mark == "" || name is "4-pebble" or "7-seen" && mark != "") Shot(mark + name); }
         void Turn() { wheel = 1; Play(Dt * 1.5f); }
         At(2, "1-shape"); Turn();
         At(0.5f, "2-stout"); Play(Dt * 1.5f, true);
-        At(3.4f, "3-carve"); for (int i = 0; i < (hands ? mark == "" ? 0 : 8 : 4); i++) { Play(hands ? 0.1f : 0.2f); Shot($"{mark}3-stroke{i:00}"); }
+        At(3.4f, "3-carve");
+        for (int i = 0; i < (hands ? mark == "" ? 5 : 9 : 4); i++) { Play(hands ? 0.1f : 0.2f); Shot($"{mark}3-stroke{i:00}"); }
         Until(() => whittling.Now.Choosing, 9); Turn(); Play(Dt * 1.5f, true);
         At(1.05f, "4-pebble"); Until(() => whittling.Now.Choosing, 9); Turn(); Play(Dt * 1.5f, true);
         At(1.9f, "5-soot"); Until(() => whittling.Now.Step == Carving.Step.Dress, 9);
@@ -133,7 +195,11 @@ public static partial class WalkCheck
         At(1.2f, "7-seen"); Play(2);
         if (hands)
         {
-            if (mark != "") { Close(); return; }
+            if (mark != "")
+            {
+                Look(cam.transform.position + new Vector3(-0.45f, -1.6f, 0)); Play(0.1f); Shot("noon-floor");
+                Close(); return;
+            }
             mark = "noon-";
             Object.FindAnyObjectByType<Day>().Show(12); UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset();
             angler.Spares = 2; pouch.Put(Food.Twigs); pouch.Put(Food.Feather); camper.fire.Sim.Add(); Play(1);

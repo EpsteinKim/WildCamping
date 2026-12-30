@@ -15,4 +15,15 @@ float3 ByTheLamp(float3 colour, float3 at)
     float drawn = colour.r * lux * INV_PI * GetCurrentExposureMultiplier();
     return colour / (1 + max(0, drawn - 0.15) / 0.3);
 }
+
+// The same by the campfire, for what stands or hangs round it (`hearth`: Campfire's _Hearth): all of its light goes out level (Campfire.Begin), and by night the drying rack three metres off was as white as its fish.
+// The share is the place's, not the colour's: grey wood under 0.3, what is darker keeps as much darker.
+float ByTheFire(float3 at, float4 hearth)
+{
+    if (hearth.w <= 0) return 1;
+    float3 to = at - hearth.xyz;
+    float far2 = max(dot(to, to), 0.05), rise = to.y / sqrt(far2);
+    float lux = hearth.w / far2 * min(1, pow((rise < 0 ? 0.19 : 0.45) / max(abs(rise), 0.01), 1.6)); // Lantern.Share
+    return 1 / (1 + max(0, 0.2 * lux * INV_PI * GetCurrentExposureMultiplier() - 0.15) / 0.3);
+}
 #endif

@@ -81,7 +81,8 @@ public static class DryFish
     {
         bool late = dry > 0.5f;
         bool fin = fresh.GetFloat("_MaterialID") == 5;
-        m.SetColor("_BaseColor", fresh.GetColor("_BaseColor") * tint * Color.Lerp(Color.white, fin ? new Color(1.1f, 0.95f, 0.6f) : new Color(0.72f, 0.65f, 0.54f), late ? 0 : dry * 2));
+        m.SetColor("_BaseColor", fresh.GetColor("_BaseColor") * tint * Color.Lerp(Color.white, fin ? new Color(1.1f, 0.95f, 0.6f) : new Color(1, 0.85f, 0.6f), late ? 0 : dry * 2)
+            * (late && !fin ? new Color(1.4f, 1.3f, 1.1f) : Color.white)); // the pictures hold a tenth of the light, dried trout and stockfish a fifth: in the shade of the rack they hung there black
         m.SetTexture("_BaseColorMap", late ? dried[fin ? 1 : 0] : fresh.GetTexture("_BaseColorMap"));
         if (!fin) m.SetTexture("_NormalMap", late ? dried[2] : fresh.GetTexture("_NormalMap"));
         m.SetFloat("_SmoothnessRemapMax", fresh.GetFloat("_SmoothnessRemapMax") * Mathf.Lerp(0.7f, 0.5f, dry));
@@ -89,6 +90,6 @@ public static class DryFish
         m.SetFloat("_MetallicRemapMax", fresh.GetFloat("_MetallicRemapMax") * Mathf.Lerp(1, 0.75f, dry)); // the scales of a dried roach are still silver
         m.SetFloat("_IridescenceMask", fresh.GetFloat("_IridescenceMask") * (1 - dry));
         m.SetFloat("_Sheen", 0);
-        m.SetFloat("_Glints", 0);
+        m.SetFloat("_Glints", -1); // none, and FishSkin.hlsl knows by it what hangs by the fire
     }
 }

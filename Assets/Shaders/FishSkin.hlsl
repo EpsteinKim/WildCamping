@@ -1,3 +1,5 @@
+#include "Assets/Shaders/Lamp.hlsl"
+float4 _Hearth; // the fire's light (Campfire): xyz where, w candela
 float _Sheen, _Glints, _Shut, _Ripple, _Waves, _WaveSize, _Veil;
 float _Overcast; // how closed the clouds are by day, set by Day.cs
 
@@ -25,6 +27,21 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 {
     LitSurface(input, V, posInput, surfaceData, builtinData);
 #if SHADERPASS == SHADERPASS_GBUFFER || SHADERPASS == SHADERPASS_FORWARD
+    if (_Glints < 0) // it hangs on the drying rack (DryFish.Skin)
+    {
+        float held = ByTheFire(GetAbsolutePositionWS(posInput.positionWS), _Hearth);
+#ifndef _MATERIAL_FEATURE_TRANSMISSION
+        if (held < 1) // what it mirrors of the fire as well: that alone kept it silver
+        {
+            surfaceData.specularColor = lerp(0.04, surfaceData.baseColor, surfaceData.metallic) * held;
+            surfaceData.baseColor *= 1 - surfaceData.metallic;
+            surfaceData.metallic = 0;
+            surfaceData.coatMask *= held;
+            surfaceData.materialFeatures = (surfaceData.materialFeatures & ~MATERIALFEATUREFLAGS_LIT_IRIDESCENCE) | MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR;
+        }
+#endif
+        surfaceData.baseColor *= held;
+    }
     // The film of water lies on the scales and has waves of its own: they break the edge of the sky, and what looks straight up glints. Without them the sky lay on the back as a painted band.
     float2 uv = input.texCoord0.xy;
     float3 broad = FilmHeight(uv * 210 / _WaveSize), fine = FilmHeight(uv.yx * 520 / _WaveSize + 7);

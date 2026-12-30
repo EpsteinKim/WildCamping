@@ -13,7 +13,7 @@ N, NOSE = 512, .035; BODY = .78   # the picture; the body's skin lies in its upp
 
 # ---------------------------------------------------------------- the picture: rows run up. Lower half: handle | bark over blade | ends, tin, bronze, pebble over feather | hoof of nothing
 rng = np.random.default_rng(5); n_ = lambda h, w, a, b: noise(rng, (h, w), a, b)
-WOOD = np.array((.56, .40, .235))
+WOOD = np.array((.50, .355, .205))
 col = np.ones((N, N, 3)) * WOOD; paint = np.zeros((N, N, 4)); metal = np.zeros((N, N)); smooth = np.full((N, N), .3); rise = np.zeros((N, N))
 grain = .6 * n_(N, N, 1.1, 38) + .4 * n_(N, N, .7, 12)   # along the picture's width, as all wood here lies
 rings_ = np.sin(np.linspace(0, 44, N)[:, None] + 1.6 * n_(N, N, 40, 90)); col = col * (1 + .10 * grain + .07 * rings_)[..., None]; rise += .012 * grain
@@ -45,7 +45,8 @@ q = part(0, .25, .5, .5); h, w = 128, 256; hold = ease(.0, .35, np.linspace(0, 1
 fill(q, (.50, .33, .175), 0, .46 + .10 * hold + .02 * n_(h, w, 3, 9), .10 * grain[q] - .22 * hold * np.clip(.7 + .3 * n_(h, w, 9, 16), 0, 1) - .05 * np.clip(n_(h, w, 1, 7), 1, 3), .008 * grain[q])   # curly birch, dark where the hand has it
 q = part(.5, .25, 1, .5); lent = np.clip(n_(h, w, 1.6, 1.2) - 1.7, 0, 1); fill(q, (.150, .105, .070), 0, .22, .20 * n_(h, w, 3, 14) + .12 * n_(h, w, 1, 2) + 1.3 * lent, .05 * n_(h, w, 3, 9) + .10 * lent)   # alder bark with its pores
 q = part(0, .125, .5, .25); h = 64; y = np.linspace(0, 1, h)[:, None]; bevel = ease(.42, .38, y); hone = n_(h, w, 9, .5)
-fill(q, (.50, .49, .47), 1, np.clip(.60 + .12 * bevel + .012 * hone - .03 * np.clip(n_(h, w, 8, 10), 0, 3), 0, .85), .015 * hone - .20 * (1 - bevel) * np.clip(.8 + .2 * n_(h, w, 9, 14), 0, 1.4), 0)   # carbon steel, grey above, bright at the edge
+rs = np.random.default_rng(31); fine = noise(rs, (h, w), 14, .5); coarse = noise(rs, (h, w), 10, 1.1); stain = np.clip(noise(rs, (h, w), 5, 9) - .5, 0, 1.2) * (1 - bevel); spine = ease(.86, .90, y)
+fill(q, (.36, .325, .28), 1 - (spine > .5) * np.ones((h, w)), np.clip(.36 + .16 * bevel + .018 * fine + .02 * np.clip(coarse, -1, 2) * (1 - bevel) - .12 * stain - .14 * spine, .12, .8), .70 * bevel + .02 * fine - .30 * stain - .50 * spine, .006 * fine * (1 - spine))   # carbon steel: the flat dull from the stone, scratched across and stained by sap, warm enough that a blue sky leaves it grey; the ground bevel brighter; the back never polished, under its dark skin
 q = part(.5, .125, .625, .25); w = 64; yy, xx = np.mgrid[0:h, 0:w]; d = np.hypot(xx - 30, yy - 33); fill(q, WOOD * 1.12, 0, .22, .10 * np.sin(d * 1.5) + .05 * n_(h, w, 1, 1), .02 * n_(h, w, 1.5, 1.5))   # end grain
 q = part(.625, .125, .75, .25); fill(q, (.60, .60, .585), 1, np.clip(.48 + .09 * n_(h, w, 6, 6), .25, .7), .06 * n_(h, w, 7, 7) - .25 * np.clip(n_(h, w, 3, 3) - 1.3, 0, 1), .012 * n_(h, w, 7, 7))   # tin of an old can
 q = part(.75, .125, .875, .25); fill(q, (.235, .165, .095), 1, .58, .08 * n_(h, w, 5, 5))   # bronzed hooks
@@ -147,7 +148,7 @@ rings = []
 for u in np.linspace(0, 1, 16):   # the back straight, the edge sweeping up to the point; two flat bevels
     z = .050 + .082 * u; top = .0082 - .0045 * ease(.72, 1, u); low = -.0100 + (top + .0100) * max(0, (u - .52) / .48) ** 2.3; low = min(low, top - .0012); tall = top - low; th = .00125 * (1 - .5 * ease(.5, 1, u)); mid = low + tall * .42
     rings.append([(-th, top, z), (th, top, z), (th, mid, z), (.00012, low, z), (-.00012, low, z), (-th, mid, z)])
-RU = [1, .97, .42, .02, 0, .42]; f.loft(rings, lambda i, k: (.004 + .49 * i / 15, .129 + .117 * RU[k % 6]), lambda p: (.25 + p[0] * 5, .2 + p[1])); made.append(f.done('knife', 28))
+RU = [.93, .93, .42, .02, 0, .42]; f.loft(rings, lambda i, k: (.004 + .49 * i / 15, .129 + .117 * RU[k % 6]), lambda p: (.25 + p[0] * 5, .2 + p[1])); made.append(f.done('knife', 28))
 # A pebble as large as a pea half, and two narrow barred feathers for the tail, their butts at 0, lying back along -z.
 f = Form(); f.loft([[(math.cos(a) * .0030 * math.sin(e) * 1.0, math.sin(a) * .0022 * math.sin(e), .0038 * math.cos(e)) for a in np.arange(10) * TAU / 10] for e in np.linspace(.12, math.pi - .12, 8)], lambda i, k: (.885 + .1 * i / 8, .135 + .1 * k / 10), place(.88, .13, .11, .11, 80)); made.append(f.done('pebble'))
 f = Form()

@@ -105,6 +105,7 @@ public class Camper : MonoBehaviour
     Pouch pouch;
     Flask flask;
     Stool stool;
+    Trap trap;
     Anchoring anchor;
     readonly RaycastHit[] hits = new RaycastHit[8];
     Transform eye, log, stick, fish, bones, stickEnd;
@@ -168,6 +169,7 @@ public class Camper : MonoBehaviour
         pouch = GetComponent<Pouch>();
         flask = GetComponent<Flask>();
         if (!TryGetComponent(out stool)) stool = gameObject.AddComponent<Stool>(); // in no world built before 2026-12-30
+        if (!TryGetComponent(out trap)) trap = gameObject.AddComponent<Trap>(); // as the stool: no world needs building for it
         anchor = GetComponent<Anchoring>();
         chores = GetComponents<Chore>();
         foreach (var c in chores) c.Begin(this);
@@ -243,6 +245,7 @@ public class Camper : MonoBehaviour
         if (!chore) offer = Offer(spot);
         if (flask && HandsFree) offer += flask.Aside(spot);
         if (stool) offer += stool.Aside(spot);
+        if (trap) offer += trap.Aside(spot);
         if (offer != "") Hint.Offer(offer);
         if (use && meal < 0 && sit is 0 or 1) { if (chore) chore.Use(spot); else Use(spot); }
         else if (use && meal > 0.3f && meal < MealSeconds) meal = MealSeconds; // pressed again: it is eaten, at once, nothing lost; the meal never holds one up

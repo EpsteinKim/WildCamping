@@ -10,9 +10,14 @@ public partial class Angler
         else Say("줄이 끊어졌다");
     }
 
+    int late, lateOf;
+    /// Bites struck at too late since the last fish.
+    public int Late => lateOf == Catches.Count ? late : 0;
+
     string Missed(bool early)
     {
         if (early && Reel) return "감아 들이니 따라오던 물고기가 돌아섰다"; // the bait left the water, nobody struck
+        if (!early) (late, lateOf) = (Late + 1, Catches.Count);
         bool away = !early && Laid;
         string why = early ? "너무 일렀다. 물고기가 달아났다" : Bait == None ? "늦었다. 물었다가 뱉고 갔다" : "늦었다. 미끼만 물고 갔다", key = early ? "early" : away ? "late laid" : "late";
         if (!Hint.First(key) && !Hint.First(key + " 2")) return why;

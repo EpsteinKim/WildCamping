@@ -338,7 +338,7 @@ public static class BoatBuilder
         m.SetVector("_UVDetailsMappingMask", second ? new Vector4(0, 1, 0, 0) : new Vector4(1, 0, 0, 0));
         HDMaterial.ValidateMaterial(m);
         m.shader = Shader.Find("WildCamping/Wet"); // the boat is made after RainBuilder has given it to all others: it lay dry in the rain
-        if (grain) m.SetFloat("_Thickness", second ? 4 : 5); // its boards and its oars, for Wet.hlsl
+        m.SetFloat("_Thickness", second ? 4 : 5); // its boards and its oars, for Wet.hlsl. Its iron with the boards: left out, every wet rivet wore a film that mirrored the sky, a white dot even under water
         return World + name + ".mat";
     }
 

@@ -5,6 +5,23 @@
 float4 _SunLight, _SunWay; // set by Campfire.cs
 float4 _HungPot, _Hearth, _HearthTint; // a pot hung over the fire: xyz 6 cm over its bottom, w 0 for none (Pot); the fire's light: xyz where, w candela (Campfire)
 
+// What the water in the bottom of the boat sees from `at` along `way`, in the boat's own metres: 1 the sky, 0 its own side or the underside of a thwart. The side leans outwards, so where the ray passes the height of the rail tells it all.
+// Lines of Tools/make_boat.py (beam, sheer, thwarts), as in Rain.shader.
+float PastTheRail(float3 at, float3 way)
+{
+    way.y = max(way.y, 0.05);
+    float3 p = at;
+    for (int i = 0; i < 2; i++)
+    {
+        float z = clamp(p.z, -1.9, 1.95), rail = 0.34 + 0.17 * Sq(max(0, z / 1.95)) + 0.07 * Sq(max(0, -z / 1.9));
+        p = at + way * ((rail - at.y) / way.y);
+    }
+    float beam = 0.68 * (p.z > -0.1 ? 1 - pow(abs(p.z + 0.1) / 2.05, 2.4) : 1 - 0.27 * Sq((-0.1 - p.z) / 1.8)) - 0.038;
+    float open = smoothstep(0.012, -0.012, max(abs(p.x) - beam, -1.88 - p.z));
+    float low = at.z + way.z * (0.166 - at.y) / way.y, high = at.z + way.z * (0.186 - at.y) / way.y;
+    return open * smoothstep(-0.006, 0.006, min(abs(low + 1.5) - 0.2, min(abs(low + 0.15) - 0.133, abs(high - 1.1) - 0.133)));
+}
+
 void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData RAY_TRACING_OPTIONAL_PARAMETERS)
 {
     LitSurface(input, V, posInput, surfaceData, builtinData);
@@ -65,6 +82,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     if (abs(_Thickness - 0.25) < 0.01) surfaceData.baseColor *= lerp(0.6, 1, _LightNet); // as much as the scree they lie on (Ground.hlsl)
     bool boards = abs(_Thickness - 4) < 0.1, drinks = _Thickness > 3.5 && _Thickness < 6.5; // the boat's; with them its oars and the camp's poles (5) and all rope (6) (BoatBuilder.Skins, CampBuilder.Pole)
     bool bedding = _Thickness > 6.5; // 7: the bed, dry under its tent (CampBuilder.Skin)
+    float pooled = 0;
     UNITY_BRANCH if (_Wetness > 0 && !bedding)
     {
         float wet = Wet(GetAbsolutePositionWS(posInput.positionWS));
@@ -109,24 +127,28 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         }
         else Soak(wet, surfaceData.normalWS.y, 1, surfaceData.baseColor, surfaceData.perceptualSmoothness);
         // Rain gathers in the bottom of the boat, level however it rolls: at the most a finger's breadth over the floor boards, which lie 6.5 cm under its waterline.
-        // Thin as it is one sees the brown boards through it; as clear water does, it mirrors a fiftieth from above and the sky only low over it (rowing boats after rain on photographs). With more it was a sheet of tin. The rim, drawn up the wood, and the drops' rings catch the sky.
+        // Thin as it is one sees the brown boards through it; as clear water does, it mirrors a fiftieth from above and the sky only low over it (rowing boats after rain on photographs). With more it was a sheet of tin. What tells it for water is what stands in its mirror: dark where it sees the boat's side and thwarts, the sky between them.
         UNITY_BRANCH if (boards && _Rain.y > 0)
         {
             float3 at = TransformWorldToObject(posInput.positionWS);
             float deep = lerp(-0.11, -0.056, _Rain.y) - (posInput.positionWS.y - GetObjectToWorldMatrix()._m13) + 0.004 * (Grain(at * float3(5, 5, 2)) - 0.5);
             float pool = smoothstep(0, 0.002, deep) * step(0, surfaceData.normalWS.y);
+            pooled = pool;
+            surfaceData.baseColor *= lerp(1, 0.7, smoothstep(-0.025, 0, deep) * _Rain.y); // the wood drinks a finger's breadth above it
+            float3 toEye = TransformWorldToObjectDir(V, false), top = at + toEye * (max(deep, 0) / max(V.y, 0.15)); // where the eye meets the water, not the wood under it
             surfaceData.baseColor *= lerp(1, float3(0.8, 0.7, 0.55) * exp(-max(deep, 0) * float3(14, 22, 38)), pool);
             float2 rings = 0;
             UNITY_BRANCH if (pool > 0 && _Rain.x > 0.01)
             {
                 float wide = length(posInput.positionWS) * 0.001; // they go with the boat
-                rings = RingLayer(at.xz, 0.23, 1, wide) + RingLayer(at.zx + 0.391, 0.16, 2, wide);
+                rings = RingLayer(top.xz, 0.23, 1, wide) + RingLayer(top.zx + 0.391, 0.16, 2, wide);
             }
+            float2 sway = float2(Grain(float3(top.xz * 1.3, _TimeParameters.x * 0.12)), Grain(float3(top.zx * 1.3 + 0.4, _TimeParameters.x * 0.12))) - 0.5; // it never lies quite still in a boat
+            rings += sway * 0.05;
             surfaceData.normalWS = normalize(lerp(surfaceData.normalWS, float3(0, 1, 0) + TransformObjectToWorldDir(float3(rings.x, 0, rings.y), false), pool * 0.96));
             surfaceData.perceptualSmoothness = lerp(surfaceData.perceptualSmoothness, 0.94, pool);
-            float rim = pool * smoothstep(0.004, 0.002, deep);
-            surfaceData.specularColor = lerp(surfaceData.specularColor, 0.02 + 0.035 * ByDay() * max(rim, saturate(length(rings) * 1.5)), pool);
-            surfaceData.specularOcclusion = lerp(surfaceData.specularOcclusion, lerp(0.45, 1, max(aslant, rim)), pool);
+            surfaceData.specularColor = lerp(surfaceData.specularColor, 0.02 + 0.03 * ByDay() * saturate(length(rings) * 1.5 - 0.05), pool);
+            surfaceData.specularOcclusion = lerp(surfaceData.specularOcclusion, lerp(0.05, 0.42, PastTheRail(top, TransformWorldToObjectDir(reflect(-V, surfaceData.normalWS), false))), pool);
         }
         if (!drinks) surfaceData.specularOcclusion *= Film(wet, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness);
     }
@@ -145,7 +167,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         {
             float2 rise = max(0, float2(at.z / 1.95, -at.z / 1.9));
             shaded = lerp(1, 0.45, smoothstep(0.03, 0.36, 0.32 + 0.17 * rise.x * rise.x + 0.07 * rise.y * rise.y - at.y));
-            surfaceData.specularOcclusion *= shaded;
+            surfaceData.specularOcclusion *= lerp(shaded, 1, pooled);
         }
     }
     // What the flames that lick round a hung pot throw on its bottom and its outer sides: their one light burns under its middle, where the sides are turned away from it, and they stayed black.

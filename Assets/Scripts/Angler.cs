@@ -306,8 +306,20 @@ public partial class Angler : MonoBehaviour
     }
 
     // Disabled while the hands hold something else: the rod goes out of sight.
-    void OnEnable() => Stow(true);
-    void OnDisable() => Stow(false);
+    void OnEnable() { Stow(true); RenderPipelineManager.beginContextRendering += AtRing; }
+    void OnDisable() { Stow(false); RenderPipelineManager.beginContextRendering -= AtRing; }
+
+    /// Just before the picture, after the hands have had the rod: the line leaves the drawn tip ring, and the bead sits on it. Set where the sim
+    /// had the tip, the line hung from it 4 to 20 cm straight down to a bright point (the bead, on the beam's tip) while the rod was taken up from
+    /// its rest (walk/486 s6-rising, TackleCheck.RodLaidStrike).
+    void AtRing(ScriptableRenderContext context, List<Camera> cameras)
+    {
+        if (!Made || !line || !line.enabled || line.positionCount < 2 || Flying) return;
+        var ring = Made.guides[^1].position;
+        line.SetPosition(0, ring);
+        if (inner && inner.enabled && inner.positionCount > 0) inner.SetPosition(inner.positionCount - 1, ring);
+        if (bead && bead.gameObject.activeSelf) bead.position = ring;
+    }
 
     void Stow(bool inHand)
     {

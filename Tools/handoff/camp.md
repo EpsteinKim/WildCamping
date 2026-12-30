@@ -38,7 +38,7 @@
 - 걸이의 입질: 닻을 내리고 지렁이를 달면 톡톡, 쑥, 채기, 걸림까지 된다. 닻 없이 맨 바늘로는 60초 동안 다가오기만 했다(둘 중 무엇 탓인지는 가르지 않음).
 
 ## 작업대 곁의 재료 상자 (2026-12-30)
-- `Tools/make_stuffbox.py`: stuffbox, stuff_cord, stuff_resin, stuff_coal, stuff_oil, stuff_leather (Assets/Art/Camp). 기준점이 모두 상자 바닥 한가운데라 상자의 자식으로 0에 놓고 켜고 끈다. 앞은 +z. 재질 이름은 `CampBuilder.Dress`에 있고 `CampBuilder.Model(이름, false)`로 부른다. 새 그림은 없다. Unity에서는 아직 보지 않았다. 삼각형: 상자 1000, 노끈 580, 송진 370, 숯 330, 기름병 260, 가죽 450, 모두 2990(처음에는 2만 2천).
+- `Tools/make_stuffbox.py`: stuffbox, stuff_cord, stuff_resin, stuff_coal, stuff_oil, stuff_leather (Assets/Art/Camp). 기준점이 모두 상자 바닥 한가운데라 상자의 자식으로 0에 놓고 켜고 끈다. 앞은 +z. 재질 이름은 `CampBuilder.Dress`에 있고 `CampBuilder.Model(이름, false)`로 부른다. 새 그림은 없다. Unity에서는 아직 보지 않았다. 삼각형: 상자 1000, 노끈 580, 송진 370(두꺼운 껍질 위로 흘러 굳은 호박색), 숯 330, 기름병 260, 가죽 450, 모두 2990(처음에는 2만 2천).
 - 앞에 선 사람에게는 앞 널이 바닥 10 cm를 가린다. 그래서 물건은 뒤쪽에 있고 가죽은 서 있다.
 
 ## 새 세계를 지으면 처음으로 게임에 들어가는 것

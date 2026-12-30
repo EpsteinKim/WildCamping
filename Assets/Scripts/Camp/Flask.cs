@@ -15,6 +15,9 @@ public class Flask : Chore
     public event Action<string> Drank;
 
     public const int Cups = 3;
+    /// Cups in the one that is carried.
+    public int Left => own.mine ? own.cups : 0;
+    Angler angler;
 
     [Serializable] struct State { public bool mine; public int cups; public Color colour; public string taste; public double since; }
 
@@ -39,6 +42,7 @@ public class Flask : Chore
     {
         base.Begin(owner);
         block = new MaterialPropertyBlock();
+        angler = GetComponent<Angler>();
         onFlask = new HandHold(flask, new Vector3(0, 0.13f, 0), Vector3.up, Vector3.right, 0.05f);
         onCup = new HandHold(cup, new Vector3(0, -0.012f, 0), new Vector3(0, 0.98f, -0.17f), new Vector3(-0.87f, 0, 0.5f), 0.037f, 0.03f); // the forefinger just under the rim, the little one under the bottom; from the side where the elbow is, so that the thumb lies across the near face and the knuckles look at the fire
         foreach (var t in new[] { flask, cup, stream, tea.transform }) t.gameObject.SetActive(false);
@@ -58,7 +62,7 @@ public class Flask : Chore
 
     public override string Offer(CampSpot spot)
     {
-        if (act == Act.Drink) return "왼쪽 버튼  마시기   T  넣기";
+        if (act == Act.Drink) return angler && angler.Rung ? "왼쪽 버튼  잔을 놓고 채기" : "왼쪽 버튼  마시기   T  넣기";
         if (act != Act.None) return "";
         return Is(spot, CampSpot.Kind.Flask) ? "E  보온병 챙기기" : "";
     }
@@ -115,7 +119,9 @@ public class Flask : Chore
         if (act is Act.Drink or Act.Sip)
         {
             steam.transform.position = tea.transform.position;
-            if (press.flask) { Leave(); return; }
+            bool strikes = click && angler && angler.Rung; // the bell rings hard: nobody drinks up first
+            if (strikes) angler.Answers = true;
+            if (press.flask || strikes) { Leave(); return; }
         }
         if (act == Act.Drink && click) Go(Act.Sip);
         if (act == Act.Sip && !done && t > 0.85f) { done = true; Sipped?.Invoke(); Level(--left); }

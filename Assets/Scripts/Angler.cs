@@ -541,6 +541,7 @@ public partial class Angler : MonoBehaviour
         if (laid && !letGo) Reel = false; // nor does a button held since then take it up
         if (Fetching) Reel = false; // the hand has left the handle for the net; held on, the button winds again once the hoop is in the water
         if (Kneeling) pressed = released = false;
+        if (Answers &= Rung) pressed |= !Elsewhere;
         Laying(dt, pressed);
         if (Sim.Fish == FishState.Landed && !Kneeling)
         {

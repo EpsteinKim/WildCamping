@@ -17,6 +17,7 @@ public static class Crafts
         public int bag;       // fish kept
         public bool small;    // one of them dries in a day
         public bool full;     // the pouch
+        public bool vigil;    // this night one is to sit at the water for a fish, and one is still in the camp with an empty thermos
         public bool whittle;  // the lure rod is carried, no lure carved yet, and all it takes is there
     }
 
@@ -45,6 +46,8 @@ public static class Crafts
             if (s.rests > 0) return ("bell", Why + "찌를 던지고 F를 누르면 받침에 걸칩니다");
             if (s.all.Count > 0) return ("bell", Why + "마른 잔가지 두 개로 모닥불 곁에서 받침을 깎으세요");
         }
+        if (s.vigil && !s.told("vigil"))
+            return ("vigil", "밤 물가는 쌀쌀합니다. 냄비에 물을 끓여 T로 보온병에 담아 가면 기다리며 마십니다");
         if (s.rack && s.ate && s.bag > 1 && s.small && !s.told("drying"))
             return ("drying", "작은 물고기는 말리면 불 없이도 먹습니다. 모닥불 옆 장대를 보고 E로 거세요");
         // Not before the first meal, or a few fish let go: until then the corner leads from one thing to the next.
@@ -72,6 +75,9 @@ public static class Crafts
     public static string First(string down) => down == null ? "먼저 하던 일을 마치세요" : $"먼저 손에 든 것을 {down} 내려놓으세요";
 
     /// The bell of the rod on its rest: first what frees the hands, for the take lasts a second or two.
-    public static string Bells(string side, string down) => down == null ? side + "에서 방울이 톡톡 울린다. 낚싯대로 돌아가, 세게 울리면 왼쪽 버튼으로 챕니다"
+    /// `now`: it has the bait already, and will let go of it in a few seconds; the catfish gives no warning before. `near`: the rod is within reach.
+    public static string Bells(string side, string down, bool now = false, bool near = false) =>
+        now ? $"{(down == null ? "" : down + " 내려놓고 ")}{side}의 낚싯대로! 방울이 세게 울린다. {(near ? "지금 왼쪽 버튼으로" : "뛰어가 왼쪽 버튼으로")} 챕니다"
+        : down == null ? side + "에서 방울이 톡톡 울린다. 낚싯대로 돌아가, 세게 울리면 왼쪽 버튼으로 챕니다"
         : $"{down} 내려놓고 {side}의 낚싯대로! 방울이 세게 울리면 왼쪽 버튼으로 챕니다";
 }

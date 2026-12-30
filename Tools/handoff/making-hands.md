@@ -19,7 +19,11 @@ Seen: runs of pale yellow, dull and cracked, from a wound downwards, 1 to 3 cm w
 - Picking: the left holds an open bag close UNDER the place all the time, for dry bits fall; the right picks with thumb and two fingers at breast to eye height and drops it in, 1.5 to 2 s each, a short way of 10 to 20 cm.
 - Knife: whole fist round the handle, thumb towards the blade, elbow low, the point set under the lump from the side. He only shows where: the stroke itself was NOT seen.
 Proposed: left cupped or with the bowl under it; the right (`Grips.Knife`) sets the edge above, 3 strokes DOWN of 6 to 8 cm, 0.6 s each with a stop as it catches, bits jumping off into the left; then one that sticks to the blade is wiped on the rim. About 5 s.
-Melting it: sDmp1-Cr95s, 60 to 80 s (resin-h): a small tin at the EDGE of the coals, never in the flames; lumps, and in the next scenes brown, glossy and foaming at the rim. The left steadies the tin with a stick or tongs, the right stirs with a twig held like a pencil, slowly. How long it took is cut out.
+Melting it: sDmp1-Cr95s, 60 to 80 s (resin-h), 64.6 to 74.3 s every 0.5 s (resin-k). Kneeling, a small tin at the EDGE of the coals, flames a hand's breadth off; lumps, and in the next scene all brown, glossy, foaming.
+- One hand steadies the tin from the far side with a stick at its rim, the other has a finger-thick twig between thumb and fingers, 5 to 8 cm from the tin. No steady circles: the twig is in the middle (64.6), at the rim (65.1 to 66.6), in the middle again (67.2), so about one stroke in 2 to 2.5 s.
+- Pouring (67.7 to 74.3 s): when it is all liquid and foaming, no lumps left. Pliers grip the rim, the tin is tipped a little, 5 cm above a second tin standing on the ground; the twig stays in it and holds the bark back at the lip. It comes in thick single drops, not a stream; over 6 s and not done when the film cuts.
+- He seems to have the pliers in the RIGHT hand and the twig in the left (seen from the side, not certain). For the game, proposed: tin left, twig right, as with the spoon.
+- Not seen: the time from lumps to liquid (cut out), and fish oil: no film of it, only of beef or pig fat (3).
 
 ## 3. Melting fat - R1yN6qNPeCE, 62 to 80 s (fat-a, stirring); xhAUpeYu4m4, 12 to 18 s (fat-d, by a fire)
 Seen: pieces dropped in one by one from above; the pot stands BESIDE the flames on coals. White and pink lumps, then a cloudy soup, at last clear yellow with fine bubbles and brown bits afloat. Between them lie hours in truth; the films cut.

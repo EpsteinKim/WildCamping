@@ -2012,6 +2012,70 @@ public static partial class WalkCheck
         Save.Close();
         Close();
     }
+    /// A clear noon at the brook (Noon): the way there at a walk, how soon the fish is found from the stand, a cast as told, and what each way of frightening it is answered with. Tools/unity.sh WalkCheck.Midday "WALKED"
+    public static void Midday()
+    {
+        Evening(12, 2);
+        (W, H) = (1920, 1080);
+        Save.Folder = folder + "/save"; Save.Restart();
+        Keep("cast", "bait", "rod", "slept", "boat", "ate");
+        foreach (var key in new[] { "cast", "float", "hooked", "release", "notebook", "walk", "fed", "woke", "wary", "map", "run", "look round" }) Hint.First(key);
+        int n = Enumerable.Range(2, 40).First(Noon.Fine);
+        Angler.Catches.Add(new Catch { kind = "무지개송어", kg = 0.6f, where = "동쪽 물가", reach = Beats.Shore, hours = 18, by = "bait:6" });
+        Angler.Catches.Add(new Catch { kind = "산천어", kg = 0.1f, where = "개울", reach = Beats.Bend, hours = 33, by = "fly:0" });
+        void At(double hour) { Object.FindAnyObjectByType<Day>().Show(hours = n * 24 + hour); Play(1.5f); }
+        void Says(string when) { var g = (Goals.Goal)Of(guide, "goal"); Debug.Log($"WALK {when}: {g.words} | {g.keys} | {line}"); }
+        typeof(Angler).GetField("life", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(angler, life);
+        TakeRod(1);
+        var holding = life.Get<Holding>();
+        At(7); Says("morning"); Debug.Log($"WALK day {n + 1}: {string.Join(" / ", Wishes.Of(n, Angler.Catches).Select(w => w.wish.Words))}");
+        At(12.2); Says("noon at the camp"); var all = guide.Posts; Play(1); Says("noon, all looked for");
+        if (guide.Where(Goals.Sunny) is not { } stand || Noon.Lie is not { } lie) { Debug.Log("WALK WRONG: no pool"); Close(); return; }
+        var lands = all.OrderBy(p => (p.stand - stand).sqrMagnitude).First().lands;
+        var node = Brook.Down.OrderBy(k => (k.at - new Vector2(lie.x, lie.z)).sqrMagnitude).First();
+        float lit = (float)typeof(Holding).GetMethod("Sunlit", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(holding, new object[] { lie, life.Sunward });
+        Debug.Log($"WALK pool {node.s:0} m below the fall, {node.deep:0.00} deep, {node.speed:0.00} m/s; {Flat2(stand - camper.fire.transform.position):0} m from the fire; fish {Flat2(lie - stand):0.0} m from the stand, ring {Flat2(lands - stand):0.0}; sunlit {lit:0.00}; sun {life.Sunward}");
+        Holding.Group Its() => holding.groups.Find(g => g.noon);
+        string Fish() => Its() is { } g && g.fish.Count > 0 ? $"{g.who.name} {g.fish[0].kg:0.00} kg, {g.fish[0].body.Length * 100:0} cm, {g.fish[0].doing}, alarm {g.fish[0].alarm:0.00}, seen {g.fish[0].sight.seen:0.00}, lit {g.fish[0].lit:0.00}, eyed {g.fish[0].eyed:0.0} s, {Vector3.Distance(g.fish[0].at, cam.transform.position):0.0} m off, on the screen {cam.WorldToViewportPoint(g.fish[0].at)}" : "none";
+        var camp = Vector3.ProjectOnPlane(camper.fire.transform.position - stand, Vector3.up).normalized;
+        var away = Vector3.ProjectOnPlane(stand - lands, Vector3.up).normalized;
+        Stand(stand + (camp + away).normalized * 32, stand); Play(1); Debug.Log($"WALK from 32 m: {Fish()}");
+        Walk(stand, 0.3f); Says("walked to the stand"); Debug.Log($"WALK there: {Fish()}");
+        Look(lands + away * 1.5f); float came = clock;
+        Until(() => Noon.Spotted, 12); Debug.Log($"WALK made out after {clock - came:0.0} s: {Fish()}");
+        Shot("d1-stands"); Settings.Now.guide = 0;
+        for (int i = 0; i < 6; i++) { Play(0.7f); Shot($"d2-bare{i}"); Debug.Log($"WALK bare{i}: {Fish()}"); }
+        Settings.Now.guide = 2; Play(8); Says("watched");
+        void Throw(Vector3 to)
+        {
+            Look(to); angler.Hold = true; Until(() => angler.Loop.Ripe, 4); Play(0.3f); angler.Hold = false; Play(0.1f); Until(() => !angler.Loop.Casting, 8);
+        }
+        void Again() { foreach (var g in holding.groups) g.back = 0; Memory.All.Clear(); Stand(stand + away * 6, lands); Play(4); foreach (var g in holding.groups) foreach (var f in g.fish) (f.alarm, f.turned) = (0, 0); }
+        // Thrown as told, up to six times.
+        for (int i = 0; i < 6 && Its() is { fish: { Count: > 0 } } && !Noon.Fled; i++)
+        {
+            Throw(guide.Mark("던질 곳") ?? lands); var f = Its()?.fish[0];
+            if (f != null) Debug.Log($"WALK cast {i}: the fly {Vector3.ProjectOnPlane(angler.Loop.Fly - f.at, Vector3.up).magnitude:0.0} m from it, in its lane {Wary.InLane(angler.Loop.Fly - Its().home, Its().face)}: {Fish()}");
+            if (i == 0) Shot("d3-cast");
+            if (Until(() => angler.Pursuit is { State: ChaseState.Taken }, 14)) { Play(0.3f); Press(); Play(1); Debug.Log($"WALK struck: {angler.Sim.Fish}"); if (angler.Sim.Fish == FishState.Hooked) { Land(); Play(3); break; } }
+            Says("after the drift");
+        }
+        Debug.Log($"WALK landed: {string.Join(", ", Angler.Catches.Select(c => $"{c.kind} {c.kg:0.000}"))}; told: {Noon.Told(n, Angler.Catches)}");
+        NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(player.GetComponent<Notebook>(), new object[] { root, 0 }), folder + "/d5-page.jpg");
+        // Frightened: another day's fish, each way once.
+        do n++; while (!Noon.Fine(n));
+        Stand(stand + away * 45, stand); At(7); At(12); Stand(stand + away * 14, stand); Play(1); Debug.Log($"WALK another day at once: {Fish()}"); Until(() => Its() is { } c && c.fish.Count > 0 && c.fish[0].doing == Holding.Doing.Idle, 40); Debug.Log($"WALK another day: {Fish()}"); Says("another day");
+        void Fright(string what, Action does) { Again(); Debug.Log($"WALK {what}: {Fish()}"); does(); Until(() => Noon.Fled, 3); Says(what + (Noon.Fled ? " bolted" : " stayed")); Debug.Log($"WALK {what} written: {Diary.Seen.FindLast(s => s.what.StartsWith("shy ")).what}"); }
+        void Go(Vector3 to, float pace) { for (int i = 0; i < 60 * 12 && !Noon.Fled; i++) { var way = Vector3.ProjectOnPlane(to - player.transform.position, Vector3.up); if (way.magnitude < 0.3f) return; Stand(player.transform.position + way.normalized * pace * Dt, to); Play(Dt * 0.5f); } }
+        Fright("run", () => { Stand(stand + away * 8, lie); Go(lie, 6.2f); });
+        Fright("steps", () => { Stand(stand + away * 2, lie); Go(stand - away * 4, 2.4f); });
+        Shot("d4-fled");
+        Fright("line", () => { Stand(stand, lands); Play(1); Throw(lie - Noon.Face * -2.5f); });
+        Fright("splash", () => { Stand(stand, lands); angler.TakeUp(Tackle.Float, true); Play(2); for (int i = 0; i < 3 && !Noon.Fled; i++) { Look(lie); angler.Hold = true; Until(() => angler.Lands is { } at && Vector3.ProjectOnPlane(at - lie, Vector3.up).magnitude < 0.8f, 3); angler.Hold = false; Until(() => angler.InWater, 5); Play(1); } });
+        Close();
+    }
+    static float Flat2(Vector3 v) => new Vector2(v.x, v.z).magnitude;
+
     static void Set(object on, string field, object to) => on.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(on, to);
     static object Of2(object on, string property) => on.GetType().GetProperty(property, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(on);
 

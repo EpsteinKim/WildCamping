@@ -279,9 +279,10 @@ public class DiaryTests
             if (System.Environment.GetEnvironmentVariable("SAY") != null) System.Console.WriteLine($"{day + 1}: {string.Join(" / ", today.Select(w => w.wish.Words))}");
             var first = today[day % today.Count].wish;
             string by = first.way switch { "fly" => "fly:0", "ledger" => "ledger:6", null => "bait:6", var way => way };
+            if (first.back == Noon.Plan) Noon.Saw("산천어", 0.25f, 0.2f, day * 24 + 11.9);
             all.Add(new Catch { kind = first.kind ?? "산천어", kg = 0.2f, hours = day * 24 + (first.part switch { "새벽" => 6, "아침" => 9, "저녁" => 19, "밤" => 22, _ => 12 }), where = "개울", reach = first.place, by = by });
             Assert.That(Wishes.Of(day, all)[day % today.Count].done, first.Words);
-            Assert.That(Diary.Days(all, day * 24 + 23, 1)[0], Does.Contain("해 보려던 대로 ").And.Contain(first.Words));
+            Assert.That(Diary.Days(all, day * 24 + 23, 1)[0], first.back == Noon.Plan ? Does.Contain("25cm 산천어였다") : Does.Contain("해 보려던 대로 ").And.Contain(first.Words));
         }
         Assert.That(words.Count, Is.GreaterThan(15), "not the same every day");
     }

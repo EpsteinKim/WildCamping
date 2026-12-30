@@ -143,3 +143,12 @@ Weakest first: (1) nothing looks ahead; (2) what was seen is lost with the hint;
 - Goals.Take: 수첩이 말한 낚시(님프로, 루어로, 찌로)에 드는 대가 손에 없으면 어느 대를 어디서 드는지 말한다.
 - Crafts: 둘째 저녁에 방울(입질을 놓친 적이 없으면 받침, 자리, 방석, 밤참을 끝내 몰랐다), 한낮에 침낭 낮잠.
 - 한 마리에 새 채비 이야기는 하나만(Openings).
+
+## Noon at the brook (2026-12-30)
+On a clear day from 11 to 15:30 (`Noon.Open`: no rain, cloud under 0.5, brook clear) one fish stands in the pool 79 m below the fall, 109 m from the fire, to be seen first and thrown to afterwards.
+- `Fishing/Noon.cs`: the rules, the diary's words ("sight kind|cm|kg", "shy why"), the day's fish (`Pick`, off the table as every other, the first of 200 g or more: a smaller one is not made out from 8 m). `Fishing/Fright.cs`: what frightened a fish most, the words for it.
+- `Guide.Sunny` (BrookMarks.cs) chooses the pool among the stands and lays the fish 0.6 m and more beside the line of a cast into the ring, 1.2 to 2.4 m below it (`LieBelow`); `Sighting` is how far one has come (`Goals.Now.noon` 1 to 4).
+- `Holding.Sunny` puts it there; whoever already stands at the pool sees it come up after 20 s. Landed or broken off, it is gone for that day; frightened it is back after 70 to 160 s as all of them. Nothing about bites, the strike or strength was changed. `Eyed`: four seconds within 14 degrees of the look count as seen. Its shadow is 1.5 times its size and it feeds twice as often, for the eye alone. Standing still for 3 s brings a ring with "물고기" for 7 s.
+- The plan: `Wishes.Pick`, at the first clear noon until it has come true once, then every third day. `Wishes.Next` now names the nearest hour still to come first.
+- `WalkCheck.Midday` walks it all. Seen in it (Logs/walk/489): made out, thrown to, taken on the fourth cast, landed, written down; run, steps and splash answered with their reason. Not seen: wading, shadow and line over it (only the rule is tested), the ring with "물고기" and the four seconds, which came after the last run.
+- Still weak: in a still picture the fish is a dark speck of 30 pixels at 1080p; it is its sliding and darting that gives it away, and no film of that was looked at.

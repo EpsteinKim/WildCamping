@@ -24,6 +24,8 @@ public class Holding : Creature
         public Vector3 take;       // where it goes for it, from its lie
         public bool dashing;
         public Doing doing;
+        public readonly Fright fright = new();
+        public float eyed;         // seconds it has been before the player's eyes
         public bool Seen => body && body.gameObject.activeSelf;
     }
 
@@ -36,6 +38,7 @@ public class Holding : Creature
         public float level, back;
         public bool rests; // by day, between its meals: deeper, in the shade, slow, and hard to tempt
         public int hours;
+        public bool noon;  // the one to be seen and thrown to (Noon)
         public Vector2Int key;
         public readonly List<One> fish = new();
     }
@@ -92,7 +95,7 @@ public class Holding : Creature
             var home = new Vector3(node.at.x, node.level, node.at.y);
             float top = Brook.Level(home); // as it is drawn: in the cascades a pool stands higher or lower than the slope
             home.y = top - node.deep * 0.35f;
-            if (!Free(key) || !Comes(home)) return;
+            if (!Free(key) || !Comes(home) || Noon.Lie is { } lie && Flat(lie, home) < 5 && Noon.Open(Save.Clock())) return;
             var dice = Dice(key);
             if (dice.NextDouble() < 0.7f) Choose(key, dice, Waters.Stream, home, top, Mathf.Max(node.deep, 0.5f), -new Vector3(node.along.x, 0, node.along.y));
         }
@@ -104,6 +107,59 @@ public class Holding : Creature
         if (fished.Contains((key, Hours))) return false;
         foreach (var g in groups) if (g.key == key) return false;
         return true;
+    }
+
+    /// On a clear noon one stands where the guide has found the pool and a place to throw from; the same one all day, until it has been landed or has broken off.
+    void Sunny()
+    {
+        double clock = Save.Clock();
+        Noon.Here = false;
+        foreach (var it in groups) if (it.noon) { Noon.Here = true; Noon.Fled = it.fish.TrueForAll(o => o.doing is Doing.Bolt or Doing.Away); return; }
+        Noon.Fled = false;
+        if (Noon.Lie is not { } home || !Noon.Open(clock)) return;
+        int day = (int)(clock / 24);
+        var key = new Vector2Int(int.MaxValue, -1);
+        if (day != middayOf) (middayOf, Noon.Spotted) = (day, false);
+        if (fished.Contains((key, -day)) || Noon.Done(day, Angler.Catches) || Vector3.Distance(home, w.Feet) is < 5 or > Reach) return;
+        bool watched = !Comes(home); // one stands there already: it comes up out of the deeper water before long
+        // Another in the same pool goes first, unseen.
+        for (int i = groups.Count - 1; i >= 0; i--)
+            if (Flat(groups[i].home, home) < 5)
+            {
+                if (hooked != null && of == groups[i] || groups[i].fish.Exists(o => o.Seen && w.InView(o.at, 0.5f))) return;
+                foreach (var o in groups[i].fish) Drop(o, groups[i]);
+                groups.RemoveAt(i);
+            }
+        float level = Brook.Level(home), depth = level - w.GroundAt(home);
+        var spot = new Spot { waters = Waters.Stream, depth = depth, hour = (float)(clock % 24) };
+        if (Noon.Pick(day, spot, out float kg, out float strength) is not { } who) return;
+        var g = Put(who, Waters.Stream, home, level, Noon.Face);
+        (g.key, g.hours, g.noon) = (key, -day, true);
+        var f = Join(g, kg, strength);
+        Noon.Here = true;
+        if (!watched) return;
+        f.doing = Doing.Away;
+        f.body.gameObject.SetActive(false);
+        g.back = w.Now + 20;
+        for (float up = 5; up > 1; up -= 0.5f) if (home + g.face * up is var from && level - Floor(g, from) > 0.35f) { f.at = new Vector3(from.x, Floor(g, from) + 0.12f, from.z); break; }
+    }
+    int middayOf = -1;
+    float stood;
+
+    /// It has been before the eyes long enough to be made out: the shadow, or the fish.
+    void Eyed(Group g, One f, float dt)
+    {
+        if (!w.eye || !f.Seen || f.doing == Doing.Bolt) return;
+        // Whoever stands and has looked in vain for some seconds is shown it.
+        stood = g.noon && w.pace < 0.3f && Flat(f.at, w.Feet) < 12 ? stood + dt : g.noon ? 0 : stood;
+        if (g.noon && stood is > 3 and < 10) Glow.Note("물고기", f.at, 0.35f, 0.3f, 0, Mathf.Min(1, 10 - stood));
+        var to = f.at - w.eye.transform.position;
+        if (to.sqrMagnitude > 14 * 14 || Vector3.Angle(to, w.eye.transform.forward) > 14) return;
+        f.eyed += dt;
+        if (!g.noon || f.eyed < 4 || Noon.Spotted) return;
+        Noon.Spotted = true;
+        Noon.Saw(g.who.name, g.who.lengthAtKg * Mathf.Pow(f.kg, 1 / 3f), f.kg, Save.Clock());
+        Hint.Once("noon shadow", "바닥에 미끄러지는 그림자가 물고기입니다. 잠시 지켜보고, 그보다 위쪽에 던지세요");
     }
 
     /// Near enough to be seen, and not under the eye that would see it appear.
@@ -290,12 +346,13 @@ public class Holding : Creature
     public override void Tick(float dt)
     {
         Bait(dt);
+        Sunny();
         Search();
         for (int i = groups.Count - 1; i >= 0; i--)
         {
             var g = groups[i];
             float away = Flat(g.home, w.Feet);
-            bool over = g.hours != Hours && away > 14 && !g.fish.Exists(f => f.Seen && w.InView(f.at, 0.5f));
+            bool over = (g.noon ? !Noon.Open(Save.Clock()) || g.hours != -(int)(Save.Clock() / 24) : g.hours != Hours) && away > 14 && !g.fish.Exists(f => f.Seen && w.InView(f.at, 0.5f));
             if (hooked != null && of == g) { }
             else if (away > Forget || over || g.fish.Count == 0)
             {
@@ -347,7 +404,7 @@ public class Holding : Creature
                         var t = f.body.transform;
                         if (w.Now > f.shadeNext) (f.shadeNext, f.lit) = (w.Now + 4, strong > 0 ? Sunlit(f.at, sun) : 0);
                         lies[n] = t.position - t.forward * (f.body.Length / 2);
-                        lies[n].w = f.body.Length / 2 * 1.3f; // a little larger than life, as under the fly
+                        lies[n].w = f.body.Length / 2 * (g.noon ? 1.5f : 1.3f); // a little larger than life, as under the fly
                         ways[n] = t.forward;
                         ways[n].w = 1.3f * strong * f.lit;
                         sides[n] = t.right * Mathf.Sign(f.leans);
@@ -408,6 +465,7 @@ public class Holding : Creature
             // Back when all has been quiet for a while, out of the dark it went to.
             if (w.Now < g.back || Flat(g.home, w.Feet) < 12 && w.pace > 0.5f) return;
             (f.doing, f.alarm, f.time) = (Doing.Idle, 0, 0);
+            f.fright.Clear();
             f.goal = Station(g, f, false);
             f.body.Weigh(f.kg);
             f.body.transform.SetPositionAndRotation(f.at, Quaternion.LookRotation(Level(g.home - f.at).sqrMagnitude > 0.01f ? Level(g.home - f.at) : f.way));
@@ -416,12 +474,15 @@ public class Holding : Creature
             return;
         }
         f.time -= dt;
+        Eyed(g, f, dt);
         if (f.doing == Doing.Bolt) { Bolt(g, f, dt); return; }
 
         // Fish that remember being troubled here notice a walker sooner; a rippled surface or brown water hides him.
         float shy = Mathf.Max(0.2f, g.who.shy), rate = Wary.Steps(Vector3.Distance(f.at, w.Feet), w.pace * (Rower.Under ? 1.4f : 1), shy) * Wary.BigShy(f.big, HighSun) * (1 + 1.2f * Remembers(g));
+        float steps = rate, shade = 0;
         // Against a low sun a shadow reaches as far as the bank is high, but out there it is too soft to be a man.
-        if (Flat(f.at, w.Feet) < 14 && angler.Shaded(f.at)) rate += Wary.Shade(w.pace, shy);
+        if (Flat(f.at, w.Feet) < 14 && angler.Shaded(f.at)) shade = Wary.Shade(w.pace, shy);
+        rate += shade;
         rate *= Moonlit.Wary(Moon.Lit(Save.Clock()), Day.IsNight); // a bright moon shows a walker on the bank; a dark night hides him
         float hides = Wary.Unseen(Surface(g), Coloured(g));
         rate *= hides;
@@ -430,7 +491,13 @@ public class Holding : Creature
         // A hooked fish thrashing close by frightens the rest, unless they are of its own shoal: those come after it to see.
         if (angler.Sim?.Fish == FishState.Hooked && Flat(f.at, angler.Sim.FishPosition) < 4 && Follows(g) == null) rate += 1.5f;
         // What a line or a lure has brought to 1 must not calm down before it is acted on.
-        if (f.alarm < 1) f.alarm = Mathf.Clamp01(f.alarm + (rate > 0 ? rate : -0.12f) * dt);
+        if (f.alarm < 1)
+        {
+            f.alarm = Mathf.Clamp01(f.alarm + (rate > 0 ? rate : -0.12f) * dt);
+            if (f.alarm == 0) f.fright.Clear();
+            f.fright.Add(Fright.Feet(w.pace, w.Depth(w.Feet) > 0.12f || Brook.Level(w.Feet) - w.Feet.y > 0.12f), steps * dt);
+            f.fright.Add(Fear.Shadow, shade * dt);
+        }
         if (f.alarm >= 1) { Scatter(g, w.Feet); return; }
         if (f.alarm > Wary.Uneasy && f.doing != Doing.Idle) Refuse(f);
 
@@ -520,7 +587,7 @@ public class Holding : Creature
                     if (f.taking > 0) { f.taking -= dt; p = Wet(g, lie, lie + f.take); }
                     else if ((f.feed -= dt * Eager(g) * (Hatching ? 1.6f : 1)) <= 0 && f.alarm < Wary.Uneasy)
                     {
-                        (f.feed, f.taking, f.roll) = (Random.Range(3f, 8f), 0.45f, 1);
+                        (f.feed, f.taking, f.roll) = (g.noon ? Random.Range(2f, 4f) : Random.Range(3f, 8f), 0.45f, 1); // for the eye alone
                         f.take = across * (Random.Range(0.35f, 0.7f) * (Random.value < 0.5f ? -1 : 1)) + Vector3.up * Random.Range(0.05f, 0.2f) + g.face * Random.Range(0.1f, 0.35f);
                         // With the sun off the water trout feed at the top, and under the glitter of quick water nothing else of them is to be seen: the ring shows where.
                         bool dusk = w.Sunward.y < 0.25f;
@@ -701,6 +768,11 @@ public class Holding : Creature
             f.speed = 3.4f;
         }
         if (!any) return;
+        // Told to whoever was watching it, or had come to see it.
+        var one = g.fish[0];
+        var why = one.fright.Worst;
+        foreach (var f in g.fish) f.fright.Clear();
+        if (why != Fear.None && Flat(one.at, w.Feet) < 16 && (g.noon || one.eyed > 1.5f)) { Hint.Say(Fright.Words(why)); if (g.noon) Noon.Scared(why, Save.Clock()); }
         float before = Remembers(g);
         Memory.Add(g.home, Save.Clock(), 0.45f);
         if (before > 0.3f) Hint.Lore("fish remember", "이곳 물고기들은 아까 일을 기억한다. 오늘은 쉽게 다가오지 않는다");
@@ -734,7 +806,9 @@ public class Holding : Creature
             foreach (var f in g.fish)
             {
                 if (f.doing is Doing.Away or Doing.Bolt or Doing.OnHook) continue;
-                f.alarm = Mathf.Clamp01(f.alarm + Wary.Splash(Flat(f.at, where), fall, Mathf.Max(0.2f, g.who.shy)) * (1 + 0.5f * Remembers(g)));
+                float splash = Wary.Splash(Flat(f.at, where), fall, Mathf.Max(0.2f, g.who.shy)) * (1 + 0.5f * Remembers(g));
+                f.alarm = Mathf.Clamp01(f.alarm + splash);
+                f.fright.Add(Fear.Splash, splash);
                 most = Mathf.Max(most, f.alarm);
             }
             if (most >= 1) Scatter(g, where);
@@ -780,7 +854,10 @@ public class Holding : Creature
         for (int i = groups.Count - 1; i >= 0; i--)
             foreach (var f in groups[i].fish)
                 for (int k = 0; f.doing == Doing.Idle && angler.LineAt(k, out var p); k += 2)
-                    f.alarm = Mathf.Max(f.alarm, Wary.Line(Flat(p, Stands(groups[i], f)), Mathf.Max(0.2f, groups[i].who.shy)));
+                {
+                    float line = Wary.Line(Flat(p, Stands(groups[i], f)), Mathf.Max(0.2f, groups[i].who.shy));
+                    if (line > f.alarm) { f.fright.Add(Fear.Line, line - f.alarm); f.alarm = line; }
+                }
         var shown = angler.Worked;
         drawn = shown != null ? drawn + dt : 0;
         if (hooked != null || shown is not { } at || drawn < 0.6f) return; // just come down, it still moves
@@ -846,7 +923,7 @@ public class Holding : Creature
                 angler.Yield();
                 Return(f, was.At);
                 // Pricked, or the rod struck over its head: gone. Otherwise it drops back to its place and lets the next ones pass.
-                if (was.Struck || was.Since > 0) Scatter(of, w.Feet);
+                if (was.Struck || was.Since > 0) { f.fright.Clear(); Scatter(of, w.Feet); }
                 else (f.turned, f.goal) = (w.Now + Random.Range(12f, 30f), of.home);
                 return;
             }
@@ -863,6 +940,7 @@ public class Holding : Creature
             case FishState.Leaving:
             case FishState.None:
                 Return(f, sim.FishPosition);
+                f.fright.Clear(); // struck too soon: the angler says so
                 Scatter(of, w.Feet);
                 break;
             default:

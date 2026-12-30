@@ -36,6 +36,7 @@ public static class Goals
         public int tea; // cups in the thermos
         public bool soup, dried; // soup in it; a dried fish in the pouch, in the cold and not eaten yet
         public int seat; // of one's own at the water: 1 a few steps off, 2 one sits on it
+        public int noon; // the fish to be seen at noon: 1 the way there, 2 at the pool and not found yet, 3 found, 4 frightened off
         public bool back, wormless; // that wish is to go back for a fish that got away, and it is the hour for it now; it was on a worm and there is none
     }
 
@@ -44,7 +45,7 @@ public static class Goals
     /// How many kinds the notebook has a page for.
     public const int Kinds = 14;
     /// Names the guide finds a place for.
-    public const string Bank = "물가", Fire = "모닥불", Pile = "장작더미", Block = "도끼", Bed = "침낭", Rest = "낚싯대 받침", Stream = "개울", Boat = "배", Bait = "미끼", Ground = "오늘의 자리", Reeds = "갈대", Lamp = "등불", Fork = "꽂힌 받침", Rack = "말리는 장대", Pot = "냄비";
+    public const string Bank = "물가", Fire = "모닥불", Pile = "장작더미", Block = "도끼", Bed = "침낭", Rest = "낚싯대 받침", Stream = "개울", Boat = "배", Bait = "미끼", Ground = "오늘의 자리", Reeds = "갈대", Lamp = "등불", Fork = "꽂힌 받침", Rack = "말리는 장대", Pot = "냄비", Sunny = "볕 드는 웅덩이";
 
     /// Whoever walks to the brook comes there at nightfall and stays for its first fish: the lantern stands at the camp, 180 m back.
     static bool Stays(Now s) => (s.brook || s.riffle) && s.rod && s.stream == 0;
@@ -123,6 +124,8 @@ public static class Goals
         ("bait", Bait, _ => true, s => s.bait, s => s.baited ? s.afloat ? "미끼를 단 찌 지켜보기" : "미끼를 단 찌를 물에 던지기" : s.worm ? "주머니의 미끼를 바늘에 꿰기" : "돌이나 나무토막을 들춰 미끼 찾기", s => s.baited ? s.afloat ? Fish(s) : Throw(s) : s.worm ? s.way != 0 ? "찌낚싯대를 들고   Tab  주머니에서 미끼 고르기" : s.afloat ? "오른쪽 버튼  찌 감아 들이기   Tab  주머니에서 미끼 고르기" : "Tab  주머니에서 미끼 고르기" : "호숫가 길의 썩은 나무토막이나 개울의 납작한 돌을 보고 E"),
         // Its hour is short, so it goes before what can be done at any time.
         ("back", "", s => s.back, _ => false, s => s.wish, Towards),
+        ("noon", Sunny, s => s.noon > 0 && !s.aboard, _ => false, s => s.noon switch { 1 => "한낮 개울에서 물고기를 눈으로 찾기", 2 => "바닥에서 미끄러지는 그림자 찾기", 3 => "그림자 위쪽에 던져 흘려보내기", _ => "달아난 물고기 기다리기" },
+            s => s.noon == 4 ? "가만히 서 있으면 몇 분 안에 제자리로 돌아온다" : s.afloat ? Fish(s) : s.noon switch { 1 => "뛰지 말고 다가가기   M  지도 보기", 2 => s.post ? "땅의 '설 자리'로 천천히 걸어가 멈춰 서기" : "가만히 서서 물속 바닥을 보기", _ => Throw(s) }),
         ("ready", "", s => s.ready != null && !s.afloat, _ => false, s => s.ready, s => s.readyKeys),
         ("rod", Rest, s => s.stream == 0, s => s.rod, _ => "받침에서 개울에 가져갈 새 낚싯대 들기", _ => "루어(가짜 물고기)나 플라이(깃털 파리) 낚싯대를 보고 E"),
         ("stream", Stream, _ => true, s => s.stream > 0, _ => "개울에서 물고기 낚기", s => s.afloat ? ToBrook(s) && !s.took && !s.soft && !s.stuck ? "여기는 호수다. 먼저 오른쪽 버튼을 누르고 줄을 끝까지 감은 뒤, 개울로 걸어가기" : Fish(s) : s.brook ? (s.post || s.marked || s.casts || s.way == 1 && s.match != null ? "" : "웅덩이의 하류 쪽 끝에 서서, 상류 쪽으로 ") + Throw(s) + (s.way == 2 && s.floats && !s.post ? "   Q  찌낚싯대로 바꾸기" : "") : s.riffle ? "물을 거슬러 깊은 웅덩이까지 올라가기" : "돌탑이 선 길을 따라 걷기   Shift  달리기"),
@@ -159,6 +162,7 @@ public static class Goals
                 : s.boat ? s.rowing ? default : ("boat back", $"돌아갈 때는 W로 노를 잡아 {(s.night ? "" : "빨간 담요가 걸린 ")}물가로 저어 가고, 배가 느려지면 E로 내립니다")
                 : !alone || !s.over || s.moored ? default
                 : s.rowing ? ("boat stop", "여기쯤이면 물고기가 있다. W에서 손을 떼고, 배가 느려지면 E로 노를 거두세요") : ("boat moor", "앞을 보고 E를 누르면 닻을 내린다. 닻이 없으면 배가 바람에 떠내려갑니다");
+        if (s.noon > 0) return default; // the pool has its own words
         if (alone && goal == "cast" && s.away && !s.dry) return ("to water", "호수 물가까지 걸어가 물을 보고 서면 낚싯대를 던질 수 있습니다");
         if (alone && s.hearth && goal == "boat") return ("boat here", "물가에 배가 있다. 배를 보고 E를 누르면 밀고 타서, 섬까지 저어 갈 수 있습니다");
         // Forty casts each at nine: the float had a bite at every one, the fly at eleven, the lure at none (WalkCheck.RodCount). Here it was said that the float is the wrong rod.

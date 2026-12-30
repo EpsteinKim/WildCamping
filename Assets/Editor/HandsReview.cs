@@ -1365,8 +1365,8 @@ public static partial class HandsCheck
     /// `LiftsLure`: a trout swung in on the line to the left hand, every 0.1 s; how much of it that hand covers before it closes, and when it does.
     static void LiftsLure() => Run(() =>
     {
-        FilmSize();
-        foreach (float kg in new[] { 1.2f, 0.3f })
+        FilmSize(); Columns = 8;
+        foreach (float kg in new[] { 1.2f, 1.2f, 0.3f }) // twice: in run 615 the second lift of a run was off the first already before the hand left the knob
         {
             UnityEngine.Random.InitState(2); Call(angler, "NewRig"); Step(1); Thrown(Tackle.Lure);
             Call(angler, "Be", Species.Of("무지개송어"), kg); foreach (string yes in new[] { "thrown", "splashed", "deep" }) Set(angler, yes, true);
@@ -1385,8 +1385,11 @@ public static partial class HandsCheck
                 var body = Of<Fish>(angler, "fish"); int over = 0;
                 for (int i = 0; i <= 10; i++) { var q = cam.WorldToViewportPoint(body.transform.TransformPoint(0, 0, -i / 10f)); if (cells.Contains(((int)(q.x * 96), (int)(q.y * 54)))) over++; }
                 cover += $" {over}{(angler.InHand ? "h" : "")}";
-                if (f < 15) Seen(65);
+                if (f is < 3 or > 10) continue;
+                Seen(65); Near(cam.transform.TransformPoint(new Vector3(-0.12f, -0.16f, 0.6f)), null, 28);
             }
+            var mid = Of<Fish>(angler, "fish").transform.TransformPoint(0, 0, -0.5f);
+            foreach (var from in new Vector3[] { new(0.1f, 0.05f, 0.5f), new(0.5f, 0.05f, 0), new(-0.05f, 0.05f, -0.5f), new(-0.4f, -0.2f, -0.2f) }) Near(mid, from, 30);
             Debug.Log($"LIFT {kg} kg: in hand at {closed:0.00} s; of 11 points of the fish behind the left hand, every 0.1 s:{cover}");
         }
         Sheet("lifts-lure");

@@ -591,6 +591,29 @@ public static class PlacesBuilder
         return m;
     }
 
+    /// A rod rest that others left: the grown, crooked stick of one's own rests (Tools/make_rodfork.py), weathered. One mesh without coarser ones; Rests finds it by its name.
+    internal static void Fork(Transform root, Vector3 crotch, Quaternion turn)
+    {
+        var all = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Camp/rodfork.fbx"));
+        var rest = all.GetComponentsInChildren<MeshRenderer>().First(r => r.name.EndsWith("1"));
+        rest.transform.SetParent(root, true);
+        Object.DestroyImmediate(all);
+        rest.name = "Forked stick";
+        rest.transform.SetPositionAndRotation(crotch, turn);
+        rest.transform.localScale = new Vector3(1.25f, 1, 1.25f);
+        rest.sharedMaterials = rest.sharedMaterials.Select(_ => Twig()).ToArray();
+    }
+
+    /// Old grey wood: these rests and the stake of the trap's cord.
+    internal static Material Twig()
+    {
+        var m = Skin("grey_twig", "Camp/pole_d.jpg", "Camp/pole_n.jpg", 0.15f);
+        m.shader = Shader.Find("WildCamping/Wet");
+        m.SetColor("_BaseColor", new Color(0.5f, 0.49f, 0.48f)); // at its own the thin sticks shone like bones by dusk and dawn
+        m.SetFloat("_Thickness", 0.55f); // Wet.hlsl knows them by this: the lantern beside them burnt them white
+        return m;
+    }
+
     static Material Plain(string name, Color colour, float smoothness)
     {
         string path = World + name + ".mat";
@@ -979,12 +1002,7 @@ public static class PlacesBuilder
                 log.Write($"| bait {Log} ");
             }
             Vector2 to = (water - at).normalized, stick = at + to * 0.5f + new Vector2(to.y, -to.x) * 0.45f;
-            var rest = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Tackle/tackle.fbx").transform.Find("rest").gameObject, root);
-            rest.name = "Forked stick";
-            rest.transform.SetPositionAndRotation(On(stick, 0.6f), Quaternion.LookRotation(new Vector3(to.x, 0, to.y)));
-            rest.transform.localScale = new Vector3(1.6f, 0.75f, 1.6f); // its shaft is a metre long
-            rest.GetComponent<Renderer>().sharedMaterials = rest.GetComponent<Renderer>().sharedMaterials.Select(m => m.name.Contains("cut") ? Plain("hazel_cut", new Color(0.72f, 0.62f, 0.44f), 0.25f) : Plain("hazel", new Color(0.3f, 0.23f, 0.15f), 0.3f)).ToArray();
-            foreach (var m in rest.GetComponent<Renderer>().sharedMaterials) m.SetFloat("_Thickness", 0.55f); // Wet.hlsl knows them by this: the lantern beside them burnt them white
+            Fork(root, On(stick, 0.6f), Quaternion.LookRotation(new Vector3(to.x, 0, to.y)) * Quaternion.Euler(4, 25, -5));
         }
         cairns.RemoveAll(c => ways.Values.Any(way => way.Exists(p => (p - c).sqrMagnitude < 1.1f * 1.1f))); // on a way that was laid later
         // Their foot is a metre and more across: where a way passes closer than that they move aside, or one walks over the stones.

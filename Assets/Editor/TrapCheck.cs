@@ -30,6 +30,12 @@ public static class TrapCheck
         typeof(Walker).GetField("eye", BindingFlags.NonPublic | BindingFlags.Instance)?.SetValue(walker, eye);
         bool Step(string what, System.Action act) { try { act(); return true; } catch (System.Exception e) { Debug.LogError($"TRAP STEP FAILED {what}: {e}"); return false; } }
         Step("hands", hands.Setup);
+        foreach (var old in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)) if (old.name == "Forked stick")
+        {
+            var t = old.transform; // of an older world: as PlacesBuilder sets them now
+            PlacesBuilder.Fork(t.parent, t.position, Quaternion.Euler(0, t.eulerAngles.y, 0) * Quaternion.Euler(4, 25, -5));
+            Object.DestroyImmediate(old.gameObject);
+        }
         if (!player.GetComponent<Rests>()) CampLifeBuilder.Forks(player); // a world built before the rests has none, and the trap no stake
         Step("wildlife", () => Object.FindAnyObjectByType<Wildlife>().Begin());
         foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Trap or Stool or Rests or Anchoring)) Object.DestroyImmediate(other); // as HandsCheck: the boat's Rower and the like cannot begin outside play
@@ -57,7 +63,7 @@ public static class TrapCheck
         void Eye(string what) { if (eye.position.y < Bed(new Vector2(eye.position.x, eye.position.z)) + 0.3f || eye.position.y < k.level + 0.2f) throw new System.Exception($"TRAP the eye is in the ground or the water {what}: {eye.position}"); }
         void LookAt(Vector3 p) { var d = p - eye.position; player.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0); walker.Pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg; eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); }
         // The open end of a sleeve must not be seen: whether the ball at the shoulder comes into the picture, every frame.
-        int ends = 0, frames = 0; float short_ = 0; string shortAt = ""; var wanted = new HandPose(); float worst = 1; string when = "";
+        int ends = 0, frames = 0; bool offered = false; float short_ = 0; string shortAt = ""; var wanted = new HandPose(); float worst = 1; string when = "";
         void Sleeves(string what)
         {
             frames++;
@@ -68,7 +74,7 @@ public static class TrapCheck
                 var p = eye.InverseTransformPoint(((Transform)typeof(Arm).GetField("ball", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(arm)).position);
                 float outside = Mathf.Max((Mathf.Abs(p.x) - tx * p.z) / Mathf.Sqrt(1 + tx * tx), (Mathf.Abs(p.y) - ty * p.z) / Mathf.Sqrt(1 + ty * ty)) - 0.059f; // metres past the picture's edge
                 int h = arm.side < 0 ? 0 : 1;
-                if (camper.Held[h] is { Closed: >= 1 } hold)
+                if (offered && camper.Held[h] is { Closed: >= 1 } hold && ((float[])typeof(Hands).GetField("passing", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(hands))[h] <= Dt) // not on its way from one to the next
                 {
                     hold.Place(arm.side, wanted);
                     float gap = Vector3.Distance(wanted.Wrist, ((Transform)typeof(Arm).GetField("hand", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(arm)).position);
@@ -105,6 +111,7 @@ public static class TrapCheck
             LookAt(new Vector3(aim.x, Brook.Bed(aim, out float ay) ? ay : Bed(aim), aim.y));
             Eye("before laying");
             Play(0.1f);
+            offered = true;
             Debug.Log($"TRAP offered: {trap.Offer(null)}");
             trap.Use(null);
             if (trap.State.where == 1 && !trap.Busy) Debug.LogError($"TRAP refused at {aim}: {trap.Why}");

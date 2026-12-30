@@ -310,5 +310,6 @@ public static class CampLifeBuilder
         if (!bark.isReadable) { bark.isReadable = true; bark.SaveAndReimport(); } // Making takes it off a strip at a time
         var rests = player.AddComponent<Rests>();
         (rests.fork, rests.bark, rests.strip) = (CampBuilder.Model("rodfork", false), CampBuilder.Model("rodfork_bark", false), CampBuilder.Model("barkstrip", false));
+        rests.grey = PlacesBuilder.Twig();
     }
 }

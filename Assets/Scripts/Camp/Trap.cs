@@ -154,8 +154,7 @@ public class Trap : Chore
             peg.name = "Peg of the trap's cord";
             peg.localScale *= 0.55f;
             foreach (var c in peg.GetComponentsInChildren<Collider>()) c.enabled = false;
-            // Old driftwood, not fresh from the knife.
-            if (dryWood) { var grey = new Material(dryWood) { name = "grey stake" }; grey.SetColor("_BaseColor", new Color(0.5f, 0.5f, 0.48f)); foreach (var r in peg.GetComponentsInChildren<Renderer>()) r.sharedMaterials = Array.ConvertAll(r.sharedMaterials, _ => grey); }
+            if (fork && GetComponent<Rests>().grey) foreach (var r in peg.GetComponentsInChildren<Renderer>()) r.sharedMaterials = Array.ConvertAll(r.sharedMaterials, _ => GetComponent<Rests>().grey); // old wood, not fresh from the knife
         }
         look.gameObject.SetActive(true);
         if (s.where == 0)
@@ -317,7 +316,7 @@ public class Trap : Chore
             (s.at, s.yaw, s.laid, s.bank, act, t, sprayed, damp) = (at, yaw, Save.Clock(), edge - way * 0.35f, Act.Lay, 0, false, true);
             s.bank.y = Bottom(s.bank);
             tailLeft = Leftward(Quaternion.Euler(0, yaw, 0) * Vector3.forward, way);
-            var over = at + Quaternion.Euler(0, yaw, 0) * new Vector3(0, 0, 0.3f) - way * 0.6f;
+            var over = at + Quaternion.Euler(0, yaw, 0) * new Vector3(0, 0, 0.3f) - way * 0.42f;
             over.y = Mathf.Max(Bottom(over) + 0.95f, at.y + Deep(at) + 0.45f);
             (crouch, from) = (over, new Pose(look.position, look.rotation));
             walker.Seated = true;
@@ -350,17 +349,22 @@ public class Trap : Chore
         var turn = Quaternion.Euler(0, s.yaw, 0);
         var middle = turn * new Vector3(0, 0, 0.3f);
         if (t < Sunk) Gaze(s.at + middle + way * 0.55f, dt); // past it: looking straight down one saw where the sleeves end
-        var held = eye.position + Quaternion.LookRotation(way) * new Vector3(0, -0.6f, 0.5f) - middle;
-        var deep = s.at; deep.y = Mathf.Max(s.at.y, crouch.y - 0.78f);
-        var at = Vector3.Lerp(Vector3.Lerp(Vector3.Lerp(from.position, held, Ease(0, In, t)), deep, Ease(In - 0.1f, Lowered, t)), s.at, Mathf.Pow(Mathf.InverseLerp(Lowered, Sunk, t), 1.5f));
-        look.SetPositionAndRotation(at, Quaternion.Slerp(from.rotation, turn, Ease(0, In, t)));
+        var held = eye.position + Quaternion.LookRotation(way) * new Vector3(0, -0.55f, 0.42f) - middle; // no farther than the arms are long, or the shoulders come into the view after them
+        var deep = s.at; deep.y = Mathf.Max(s.at.y, crouch.y - 0.62f);
+        // It turns about its middle, drawn to the body while it points away from it: its far end was out of the hand's reach.
+        float k = Ease(0, In, t);
+        var turned = Quaternion.Slerp(from.rotation, turn, k);
+        Vector3 half = new(0, 0, 0.3f), near = way * (0.14f * Mathf.Abs(Vector3.Dot(turned * Vector3.forward, way)) * 4 * k * (1 - k));
+        var inAir = Vector3.Lerp(from.position + from.rotation * half, held + middle, k) - turned * half - near;
+        var at = Vector3.Lerp(Vector3.Lerp(inAir, deep, Ease(In - 0.1f, Lowered, t)), s.at, Mathf.Pow(Mathf.InverseLerp(Lowered, Sunk, t), 1.5f));
+        look.SetPositionAndRotation(at, turned);
         if (!sprayed && at.y < s.at.y + Deep(s.at)) { sprayed = true; Wet(true); Splash(at + middle, 3); }
         if (t < Lowered)
         {
-            // Turned end for end on its way, it changes hands: each has the end that is on its side now, and lets go of one out of its reach.
+            // Turned end for end on its way, it changes hands: each has the end that is on its side now.
             tailLeft = Leftward(look.forward, way);
             Arms();
-            for (int i = 0; i < 2; i++) if (Vector3.Distance(Hands.Shoulder(eye, i * 2 - 1), camper.Held[i].Middle) > 0.66f) (camper.Held[i].Empty, camper.Held[i]) = (true, null);
+            camper.Held[0].Empty = camper.Held[1].Empty = true;
         }
         if (t > In) { cord.gameObject.SetActive(true); peg.gameObject.SetActive(true); Stake(); Cord(0); }
         if (t < Back) return;

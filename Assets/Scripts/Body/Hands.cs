@@ -113,7 +113,7 @@ public class Hands : MonoBehaviour
                     holding.Set(freed[i]);
                     (holding.Wrist, holding.Rotation) = (eye.position + ahead * Vector3.Lerp(freed[i].Wrist, hip, Mathf.SmoothStep(0, 1, since[i])), ahead * freed[i].Rotation);
                     for (int f = 0; f < 5; f++) for (int j = 0; j < 3; j++) holding.Bend[f, j] = Mathf.Lerp(freed[i].Bend[f, j], HandShape.Loose(f, j, 0.6f), since[i] * 3);
-                    Reach(holding, side);
+                    Reach(holding, side, tucked: last[i] is { Tucked: true });
                 }
                 else continue;
                 arms[i].Pose(holding);

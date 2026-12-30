@@ -84,7 +84,7 @@ public class Journal : MonoBehaviour
         else if (Controls.Pressed(Key.N))
         {
             if (sheet) { next.Clear(); Turn(); }
-            else if (Free()) { for (int i = 0; i < Notebook.Spreads; i++) next.Enqueue(Book + i); Turn(); }
+            else if (Free()) { for (int i = 0, from = notebook ? notebook.From : 0; i < Notebook.Spreads; i++) next.Enqueue(Book + (from + i) % Notebook.Spreads); Turn(); }
         }
         else if (Controls.Pressed(Key.M))
         {

@@ -45,6 +45,46 @@ public partial class Guide
         return best;
     }
 
+    const string Slack_ = "돌이 물살을 막은 곳";
+    List<Vector3> slacks; // the still water below each big stone, on its surface
+    float slackAge = 99;  // since words spoke of it: "behind a stone" was said, and two readers did not know which side that is (2026-12-28)
+
+    /// The still water below a big stone, a throw away and before the eyes: ringed and named for a while when words speak of it, and whenever one looks round (V).
+    void Slack()
+    {
+        slackAge += 0.25f;
+        if (Level == 0 || !atBrook) return;
+        slacks ??= Slacks();
+        Vector3? best = null;
+        foreach (var s in slacks) if ((s - eye.position).sqrMagnitude is > 5 * 5 and < 18 * 18 && (best is not { } b || Rank(s) < Rank(b))) best = s;
+        if (best is { } at) Glow.Note(Slack_, at + Vector3.up * 0.1f, 0.7f, 0.6f, -1, Mathf.Clamp01(12 - slackAge));
+    }
+
+    List<Vector3> Slacks()
+    {
+        var all = new List<Vector3>();
+        if (FindAnyObjectByType<Stream>() is not { rocks: { } rocks }) return all;
+        foreach (var r in rocks)
+        {
+            if (r.y < 0.45f) continue;
+            var at = new Vector2(r.x, r.z);
+            var k = Brook.Down[0];
+            foreach (var n in Brook.Down) if ((n.at - at).sqrMagnitude < (k.at - at).sqrMagnitude) k = n;
+            if ((k.at - at).magnitude > k.half) continue;
+            // The first open water below it, where it still holds back the current (Brook.Pace): a smaller stone often lies in between.
+            for (float after = 1.4f; after < 3; after += 0.4f)
+            {
+                var below = at + k.along * (r.y * after);
+                var p = new Vector3(below.x, k.level, below.y);
+                float top = Brook.Level(p);
+                if (!(top + Brook.Dip(p) - Height(p) > 0.35f) || Physics.CheckSphere(new Vector3(p.x, top, p.z), 0.4f)) continue; // NaN: no
+                if (Physics.CheckSphere(new Vector3(r.x, top + 0.2f, r.z), r.y * 0.6f)) all.Add(new Vector3(p.x, top, p.z)); // the stone stands out of the water
+                break;
+            }
+        }
+        return all;
+    }
+
     /// Looks through the next pool down the brook; false when there is none left.
     bool NextPost()
     {

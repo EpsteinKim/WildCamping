@@ -1678,7 +1678,6 @@ public partial class Angler : MonoBehaviour
     static void Showed()
     {
         foreach (var o in Openings.All) if (Openings.Open(o.key, Catches)) Hint.Once("open " + o.key, o.told);
-        if (Gear.Steps[0].Learnt(Catches)) Hint.Once("gear", "이제 줄과 릴을 손볼 줄 안다. N  수첩에 무엇이 드는지 적혀 있습니다");
     }
 
     void Kneel()

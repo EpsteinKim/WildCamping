@@ -105,6 +105,7 @@ public class Bounce : MonoBehaviour
         reds = hearth ? glow.g / Mathf.Max(day + glow.g, 1e-6f) : 0;
         beside = reds * (1 - Before(fire ? fire.glow.transform.position : default));
         AtHearth = reds -= beside;
+        FireBeside = beside;
         float bears = Bears(day, glow.g, beside);
         Held = bears;
         // Only the fish in the hands bears less: one in the brook has to be found. Within a second, or it would flash as it comes to hand and as it goes.
@@ -154,6 +155,8 @@ public class Bounce : MonoBehaviour
 
     /// What a thing held before the eye keeps of the light of sun and fire, as the gear in the hands does (Bears): Camper's roast fish takes it while it is eaten.
     public static float Held { get; private set; } = 1;
+    /// The fire's share of the light when it lies behind or beside (AtHearth is then 0): what a thing held turned from it still takes of the fire.
+    public static float FireBeside { get; private set; }
 
     static bool Arms(Renderer r) => r.name is "skin" or "sleeve" or "Shoulder" or "Yoke" or "jacket";
 

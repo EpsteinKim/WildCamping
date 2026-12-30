@@ -318,6 +318,8 @@ public static class GrillCheck
                 CampLifeCheck.Flank($"{(int)hour:00}-{name}", image, cam);
                 foreach (var shownFish in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
                     if (shownFish.name == "Fish on the stick" && shownFish.enabled) { var b = new MaterialPropertyBlock(); shownFish.GetPropertyBlock(b); Debug.Log($"GRILL BLOCK {name}: left {b.GetVector("_Left")}, right {b.GetVector("_Right")}, eaten {b.GetVector("_Eaten")}, shader {shownFish.sharedMaterial.shader.name}, keywords {string.Join(" ", shownFish.sharedMaterial.shaderKeywords)}"); }
+                { var bo = player.GetComponent<Bounce>(); var hl = typeof(Bounce).GetField("held", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(bo) as System.Collections.Generic.List<Renderer>; Debug.Log($"GRILL HELD {name}: {(hl == null ? "none" : string.Join(", ", hl.ConvertAll(r => r ? $"{r.name}:{r.enabled && r.gameObject.activeInHierarchy}" : "null")))}"); }
+                Debug.Log($"GRILL BOUNCE {name}: held {Bounce.Held:0.00}, at hearth {Bounce.AtHearth:0.00}, beside {Bounce.FireBeside:0.00}, opened {typeof(Bounce).GetField("opened", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null)}");
                 if (fire.cook) Debug.Log($"GRILL CONE {name}: on {fire.cook.enabled}, {fire.cook.intensity:0.0} cd, {fire.cook.type}, {fire.cook.transform.position - eye.position} from the eye");
                 RenderTexture.active = null;
                 cam.targetTexture = null;
@@ -445,8 +447,9 @@ public static class GrillCheck
                 Turn(); Play(2); Watch(); S("4-turned", 0);
                 Until(() => camper.Cooking.Is == Doneness.Right, 200); Watch(); S("5-done", 0);
                 // Off the fire and eaten, as the game says: away from the fire, E.
-                Look(hearth + (player.transform.position - hearth) * 3 + Vector3.up * 0.2f); Play(0.6f); S("6-off-the-fire", 1);
+                Look(hearth + (player.transform.position - hearth) * 3 + Vector3.up * 0.2f); Play(0.6f);
                 if (story >= 1) { cam.targetTexture = rt; BodyCheck.Render(cam, 3); cam.targetTexture = null; UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); Play(0.3f); } // the camera's exposure known before the first bite, as in the game (unknown, the eaten fish was not turned down: 0.77 for 0.62)
+                S("6-off-the-fire", 1);
                 var mealAt = typeof(Camper).GetField("meal", Own);
                 void UntilMeal(float m) { for (float k = 0; k < 15 && camper.Cooking != null && (float)mealAt.GetValue(camper) < m; k += 0.1f) Play(0.1f); }
                 Play(0.1f, true); Play(2.4f); S("7-eating", 1); // the first bites

@@ -126,9 +126,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float rain = Wet(p) * (1 - under);
     float trees = stream ? 0 : input.color.b;
     float dryer = stream ? 1 - max(0.6 * stain, Drenched(wet, 1 - height)) : 1; // stone is wet once: what the brook has darkened the rain does not darken again, or beside it a boulder on the bank seemed dry
-    surfaceData.baseColor = max(0, lerp(dot(surfaceData.baseColor, 0.333).xxx, surfaceData.baseColor, 1 + 0.5 * rain)) * lerp(1, Porous(surfaceData.baseColor) * Lichened(trees) * (stream ? 0.6 : 0.7), rain * dryer); // those of the brook stay no paler than the wet gravel round them, as on a dry day (0.18 against 0.09)
+    surfaceData.baseColor = max(0, lerp(dot(surfaceData.baseColor, 0.333).xxx, surfaceData.baseColor, 1 + 0.5 * rain)) * lerp(1, Porous(surfaceData.baseColor) * Lichened(trees) * (stream ? 0.3 : 0.35), rain * dryer); // those of the brook stay no paler than the wet gravel round them, as on a dry day (0.18 against 0.09)
     Soak(rain, stream ? max(surfaceData.normalWS.y, 0.4) : surfaceData.normalWS.y, dryer, surfaceData.baseColor, surfaceData.perceptualSmoothness); // rain runs down their sides too
-    surfaceData.specularOcclusion *= Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness) * lerp(1, Boughs(trees), rain);
+    surfaceData.specularOcclusion *= Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness) * lerp(1, Boughs(trees) * (stream ? 1 : 0.55), rain); // half of what a wet top showed was the sky, all over it: milk
     surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = Sheen(rain * ByDay() * 0.8, surfaceData.normalWS, -posInput.positionWS, trees, _SunWay.xz);
     Drench(wet * (1 - under), 1 - height, surfaceData);
     // Beside the brook the water is a thin film in a coarse grain: as smooth as a pool, every lump had its own light, and the boulders were of rubber.

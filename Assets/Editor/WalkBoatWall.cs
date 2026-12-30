@@ -166,7 +166,7 @@ public static partial class WalkCheck
     {
         Ready(19, 0);
         (W, H) = (1600, 900);
-        Workbench(); Keep("rod", "slept");
+        var (pouch, _, _) = Workbench(); Keep("rod", "slept");
         var fire = camper.fire.transform.position;
         Kindle();
         Debug.Log($"WALK logs {camper.fire.Sim.Logs.Count} of {FireSim.Most}"); // full, no log can be laid on, and nothing after it begins
@@ -191,6 +191,15 @@ public static partial class WalkCheck
         kettle.pot.Sim.Fill(); kettle.pot.Sim.temperature = 95; kettle.pot.Hang(); Go(2);
         Stand(fire + new Vector3(-0.62f, 0, -0.66f), kettle.pot.transform.position + Vector3.up * 0.1f); Go(0.5f); Aim(kettle.pot.transform.position + Vector3.up * 0.1f); Debug.Log($"WALK pot hung {kettle.pot.Hung}, {kettle.pot.transform.position - fire} from the fire");
         Go(1.2f, false, true); Shot("pot-0"); Go(0.5f, false, true); Shot("pot-1");
+        // Last a stroke of the knife from the seat, as in FiresideHands.
+        Carving.All.Clear(); angler.TakeUp(Tackle.Lure, true); pouch.Put(Food.Twigs); pouch.Put(Food.Feather);
+        var stool = Object.FindObjectsByType<CampSpot>().Where(s => s.kind == CampSpot.Kind.Seat).OrderBy(s => (s.transform.position - fire).sqrMagnitude).First();
+        Stand(stool.transform.position + (stool.transform.position - fire).normalized * 0.3f, fire); Go(2);
+        typeof(Camper).GetMethod("SitDown", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(camper, new object[] { stool }); Play(3);
+        camper.Tick(Dt, false, false, 0, false, true); Play(1);
+        for (int i = 0; i < 6 && !pouch.Offer(null).Contains("루어 깎기"); i++) { wheel = 1; Play(Dt * 1.5f); }
+        Play(0.2f, true); Debug.Log($"WALK whittling {player.GetComponent<Whittling>().Busy} on the seat {camper.Seated}");
+        Play(2); wheel = 1; Play(Dt * 1.5f); Play(0.5f); Play(Dt * 1.5f, true); Play(3.5f); Shot("carve"); Play(0.5f); Shot("carve-stroke");
         Close();
     }
     static void Whittled(bool hands)

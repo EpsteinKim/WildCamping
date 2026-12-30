@@ -22,7 +22,8 @@ public class Bounce : MonoBehaviour
     static readonly List<Renderer> held = new(), served = new();
     static readonly HashSet<Renderer> cloth = new(), gear = new(), dusky = new();
     static readonly Dictionary<Renderer, Fish> fishes = new();
-    static bool fresh;
+    static bool fresh, serve = true; // serve: for props and food
+    float boarded; SphericalHarmonicsL2 camped; // as last given to them
 
     /// What comes back from the ground and the things that a lantern in the hand lights. Its own light goes neither up nor back, and the hand over it was grey as stone.
     public static Color Lamp { get => lamp; set { fresh |= value != lamp; lamp = value; } }
@@ -47,7 +48,7 @@ public class Bounce : MonoBehaviour
     Transform caught;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Forget() { held.Clear(); served.Clear(); cloth.Clear(); gear.Clear(); dusky.Clear(); fishes.Clear(); lamp = default; opened = AtHearth = 0; Arm.Open = 1; }
+    static void Forget() { held.Clear(); served.Clear(); cloth.Clear(); gear.Clear(); dusky.Clear(); fishes.Clear(); lamp = default; serve = true; opened = AtHearth = 0; Arm.Open = 1; }
 
     /// For everything made while playing that is held before the eye. `dusk`: only by a fire at dusk, as `hearthside` goes; else it stays under the scene's own light.
     public static void On(Component thing, bool dusk = false)
@@ -65,7 +66,7 @@ public class Bounce : MonoBehaviour
     }
 
     /// For food made while playing that lies by the fire: at dusk it has the light of the boards there, else the scene's own.
-    public static void By(Component thing) { served.AddRange(thing.GetComponentsInChildren<Renderer>(true)); fresh = true; }
+    public static void By(Component thing) { served.AddRange(thing.GetComponentsInChildren<Renderer>(true)); fresh = serve = true; }
 
     /// What is let go but stays in the world has the scene's light again, and its property block is free for its new owner.
     public static void Off(Component thing)
@@ -77,7 +78,7 @@ public class Bounce : MonoBehaviour
         }
     }
 
-    void OnDisable() { foreach (var r in All()) r.lightProbeUsage = LightProbeUsage.BlendProbes; fresh = true; }
+    void OnDisable() { foreach (var r in All()) r.lightProbeUsage = LightProbeUsage.BlendProbes; fresh = serve = true; }
 
     void LateUpdate()
     {
@@ -128,6 +129,23 @@ public class Bounce : MonoBehaviour
         float deep = Mathf.InverseLerp(-0.14f, -0.19f, Day.ToSun(Day.Clock).y) * (lamp == Color.black ? 1 - Mathf.Round((hearth ? Mathf.InverseLerp(5, 18, heat) : Mathf.InverseLerp(0.3f, 1, heat)) * 8) / 8 : 0); // the sun 8 to 11 degrees down
         float share = Mathf.Lerp(Mathf.Lerp(open, Mathf.Min(open, 2.2f / Day.Raise), deep), under, wood);
         float day = toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Shine).g : 0;
+        float evening = Mathf.InverseLerp(-0.26f, -0.16f, Day.ToSun(Day.Clock).y);
+        // The boards by the fire too: they lay lilac in the raised sky, amid moss and shavings that the flames made gold. And the food on the stone.
+        // For themselves, only when their own light has moved: not for each flicker on the hands.
+        float hearthlit = ByFire(fire ? fire.glow.transform.position + Vector3.right * 2 : default);
+        if (serve || Mathf.Abs(hearthlit - boarded) > 0.05f || !Alike(light, camped))
+        {
+            (serve, boarded, camped) = (false, hearthlit, light);
+            foreach (var r in props) if (r) Give(r, Hearthlit(light, ByFire(r.bounds.ClosestPoint(fire ? fire.glow.transform.position : default))));
+            served.RemoveAll(r => !r);
+            foreach (var r in served) Give(r, Hearthlit(RenderSettings.ambientProbe, ByFire(r.bounds.ClosestPoint(fire ? fire.glow.transform.position : default))));
+        }
+        float ByFire(Vector3 at)
+        {
+            if (!fire || !fire.glow.enabled) return 0;
+            float lux = fire.glow.intensity / Mathf.Max(0.1f, (at - fire.glow.transform.position).sqrMagnitude), green = lux * Mathf.CorrelatedColorTemperatureToRGB(fire.glow.colorTemperature).g;
+            return green / Mathf.Max(day + green, 1e-6f) * Mathf.InverseLerp(1, 8, lux) * evening;
+        }
         reds = hearth ? glow.g / Mathf.Max(day + glow.g, 1e-6f) : 0;
         beside = reds * (1 - Before(fire ? fire.glow.transform.position : default));
         AtHearth = reds -= beside;
@@ -146,7 +164,7 @@ public class Bounce : MonoBehaviour
         taken = Mathf.MoveTowards(taken, (angler.Holding || angler.Kneeling || angler.Keeping) && angler.Opened < 0.5f ? 1 : 0, Application.isPlaying ? 0.25f : 1);
         fresh |= taken != was;
         // Every block given makes the engine sort every tree again, so only for a difference one could see.
-        if (!fresh && Mathf.Abs(share - shared) < 0.01f && Mathf.Abs(bears / burnt - 1) < 0.08f && Mathf.Abs(heat - warmed) <= 0.1f * Mathf.Max(heat, warmed) && Mathf.Abs(reds - redden) < 0.08f && Alike(light, given)) return;
+        if (!fresh && Mathf.Abs(share - shared) < 0.01f && Mathf.Abs(bears / burnt - 1) < 0.08f && Mathf.Abs(heat - warmed) <= 0.1f * Mathf.Max(heat, warmed, 0.3f) && Mathf.Abs(reds - redden) < 0.08f && Alike(light, given)) return;
         fresh = false;
         (given, shared, burnt, warmed, redden) = (light, share, bears, heat, reds);
         // The olive of the sleeve turned bottle green in the light that is right for skin.
@@ -166,7 +184,7 @@ public class Bounce : MonoBehaviour
         // What of the fire falls on the backs from above is more by as much, and what comes back from the player half.
         float kept = Mathf.Max(bears, 0.15f * reds), lets = reds * bears / kept, half = 1 - 0.7f * (1 - bears / kept);
         // By a fire at dusk the raised sky, even without its violet, made plaster of the hands: beside the flames one sees that sky dimmer, and what it lights warm. Not by day, nor in deep night, when little of the sky is left.
-        float evening = Mathf.InverseLerp(-0.26f, -0.16f, Day.ToSun(Day.Clock).y), hearthside = (reds + beside) * Mathf.InverseLerp(1, 8, heat) * evening;
+        float hearthside = (reds + beside) * Mathf.InverseLerp(1, 8, heat) * evening;
         hearthsided = hearthside;
         // One lamp for all that is held: the sky dimmer and with less of its hue, and from the fire's side a warm light. On the skin alone it was an orange hand round a grey stick.
         lets *= 1 - 0.7f * hearthside; // what comes through made one wax of the hand's two sides, and where it is thick (`Facing`) a blue bruise
@@ -196,15 +214,6 @@ public class Bounce : MonoBehaviour
             own = (own + near + warm * (arm ? Mathf.Lerp(1, 0.8f, beside) * (r.name == "skin" ? half : 1) : here)) * (1 / keeps); // on hands beside the fire as much again as the flames gave made one flat orange of them
             if (dusky.Contains(r)) own = RenderSettings.ambientProbe * (1 - hearthside) + own * hearthside;
             Give(r, r.name == "skin" ? Facing(own * (1 / Arm.Open), 0.42f * lets) : own, arm ? keeps : 0, lets, arm || fish ? 0 : hearthside);
-        }
-        // The boards by the fire too: they lay lilac in the raised sky, amid moss and shavings that the flames made gold. And the food on the stone.
-        foreach (var r in props) if (r) Give(r, Hearthlit(light, ByFire(r)));
-        served.RemoveAll(r => !r);
-        foreach (var r in served) Give(r, Hearthlit(RenderSettings.ambientProbe, ByFire(r)));
-        float ByFire(Renderer r)
-        {
-            float lux = fire && fire.glow.enabled ? fire.glow.intensity / Mathf.Max(0.1f, r.bounds.SqrDistance(fire.glow.transform.position)) : 0, green = lux > 0 ? lux * Mathf.CorrelatedColorTemperatureToRGB(fire.glow.colorTemperature).g : 0;
-            return green / Mathf.Max(day + green, 1e-6f) * Mathf.InverseLerp(1, 8, lux) * evening;
         }
     }
 

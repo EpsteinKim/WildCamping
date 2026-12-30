@@ -133,6 +133,7 @@ public partial class Angler
         across = thrown ? Mathf.Clamp(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg - 22, -14, 14) : 0;
         (own, laid, cradled, wander) = (null, true, true, 0);
         InCradle();
+        Gear.Used(Gear.Thing.Cradle);
         Did?.Invoke(TackleSound.Change, tip);
     }
 

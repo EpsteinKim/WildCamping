@@ -13,13 +13,13 @@ public class HullTests
         a.Row(1, 1); b.Row(1, 1);
         Run(a, 20, 30); Run(b, 20, 120);
         Assert.That(a.At.z, Is.EqualTo(b.At.z).Within(0.05f));
-        Assert.That(a.Speed, Is.InRange(3, 4.5f), "a quick pace");
+        Assert.That(a.Speed, Is.InRange(2.5f, 4), "a quick pace");
         a.Row(0, 0);
         Run(a, 15, 30);
         Assert.That(a.Speed, Is.InRange(0.05f, 0.8f), "it glides and loses way");
     }
 
-    /// What the player waits for (2026-12-30): the nearest deep water within half a minute, the island within 75 s, and a boat that stops where one wants it.
+    /// What the player waits for (2026-12-30): the nearest deep water within half a minute, the island within 100 s with the bare boat, and a boat that stops where one wants it.
     [Test]
     public void NoWayOnTheLakeIsLong()
     {
@@ -38,8 +38,59 @@ public class HullTests
             return t;
         }
         Assert.That(Way(82, false), Is.LessThan(30));
-        Assert.That(Way(387, false), Is.LessThan(75));
+        Assert.That(Way(387, false), Is.LessThan(100));
         Assert.That(Way(387, true), Is.LessThan(Way(387, false) - 4));
+    }
+
+    /// The seconds the notebook tells are those one then rows, and every step is felt whichever comes first.
+    [Test]
+    public void TheNotebooksSecondsAreRowed()
+    {
+        for (int hull = 0; hull < 2; hull++)
+            for (int oar = 0; oar < 3; oar++)
+            {
+                var s = Afloat();
+                (s.Firm, s.Rough) = (Gear.Firm(oar), Gear.Rough(hull));
+                s.Row(1, 1);
+                float deep = 0, t = 0;
+                for (; s.At.z < 387 && t < 200; t += 1 / 60f) { s.Pace(1, 0, false, 1 / 60f); s.Tick(1 / 60f); if (s.At.z < 82) deep = t; }
+                var told = Gear.Trip(oar, hull);
+                Assert.That(told.island, Is.EqualTo(t).Within(0.6f), $"oars {oar}, hull {hull}");
+                Assert.That(told.deep, Is.EqualTo(deep).Within(0.6f), $"oars {oar}, hull {hull}");
+                if (oar > 0) Assert.That(Gear.Trip(oar - 1, hull).island - told.island, Is.GreaterThan(3));
+                if (hull > 0) Assert.That(Gear.Trip(oar, 0).island - told.island, Is.GreaterThan(3));
+            }
+    }
+
+    /// Onto a stone as fast as the best boat goes, square and aslant, the oars still pulling: it stops at it, is not thrown back and does not go in.
+    [Test]
+    public void AStoneStopsItAndDoesNotThrowIt([Values(30, 60, 120)] int rate, [Values(0, 45)] int slant)
+    {
+        float deepest = 0, back = 0, fastest = 0, jump = 0;
+        for (float off = 0; off < 0.2f; off += 0.03f) // where in its step it meets the stone
+        {
+            var s = Afloat();
+            (s.Firm, s.Rough) = (Gear.Firm(2), Gear.Rough(1));
+            s.Row(1, 1);
+            var way = Quaternion.Euler(0, slant, 0) * Vector3.back; // out of the stone
+            var face = new Vector3(0, 0, 122 + off);
+            for (int i = 0; i < 45 * rate; i++)
+            {
+                s.Pace(1, 0, true, 1f / rate);
+                s.Tick(1f / rate);
+                fastest = Mathf.Max(fastest, s.Speed);
+                float deep = -Vector3.Dot(s.At + s.Turn * new Vector3(0, 0, 2) - face, way);
+                if (deep <= 0) continue;
+                var was = s.At;
+                s.Strike(way, deep);
+                deepest = Mathf.Max(deepest, deep); back = Mathf.Max(back, Vector3.Dot(s.Velocity, way)); jump = Mathf.Max(jump, (s.At - was).magnitude);
+            }
+        }
+        TestContext.WriteLine($"{rate} fps, {slant} deg: {fastest:0.0} m/s, {deepest:0.00} m in, back at {back:0.00} m/s, moved {jump:0.00} m at once");
+        Assert.That(fastest, Is.GreaterThan(5.5f));
+        Assert.That(deepest, Is.InRange(0.001f, 0.35f));
+        Assert.That(back, Is.LessThan(0.4f));
+        Assert.That(jump, Is.LessThan(0.06f));
     }
 
     [Test]

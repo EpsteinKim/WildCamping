@@ -80,8 +80,8 @@ public static partial class WalkCheck
             camper.Tick(Dt, use, turn, wheel, false); wheel = 0;
             if (life) life.transform.Find("Spray").GetComponent<ParticleSystem>().Simulate(Dt, true, false); // the splash of a take: without it the words spoke of water that never moved
             if (camper.Cooking != null) camper.steam.Simulate(Dt, true, false); // what the words of the roast speak of
+            if (angler.enabled != inHand) Call(angler, (inHand = angler.enabled) ? "OnEnable" : "OnDisable"); // Unity does not outside play mode, where it comes at once: a rod shown a step too late fell out of the boat's cradle
             if (angler.enabled) angler.Tick(Dt);
-            if (angler.enabled != inHand) Call(angler, (inHand = angler.enabled) ? "OnEnable" : "OnDisable"); // Unity does not outside play mode
             hands.Draw(Dt);
             guide.Step(Dt);
             if (Words && Words.enabled) Words.Tick(Dt);
@@ -855,12 +855,13 @@ public static partial class WalkCheck
             void Page(string name) => NotebookCheck.Picture(paper, root => WorkbenchPage.Draw(paper, root, bench.Board, pouch.Count), $"{folder}/{name}.jpg");
             Page("sheet-first"); Debug.Log($"WALK the first time: {bench.Board.Picked.key}, {bench.Says}");
             for (float t = 0; t < 1; t += 0.1f) typeof(Workbench).GetMethod("Hold", any).Invoke(bench, new object[] { 0.1f });
-            var print = new Texture2D(2, 2); print.LoadImage(File.ReadAllBytes($"{folder}/sheet-first.jpg")); Graphics.Blit(print, book.Spread); Play(0.3f); Shot("sheet-held");
+            var print = new Texture2D(2, 2); print.LoadImage(File.ReadAllBytes($"{folder}/sheet-first.jpg")); Graphics.Blit(print, book.Spread); Play(1.5f); Shot("sheet-held");
             bench.Read(0, false, true, false); bench.Shut(); Debug.Log($"WALK E at the bench: busy {making.Busy}, twigs {pouch.Count(Food.Twigs)}"); Play(13); Debug.Log($"WALK then the rest is {Gear.Level(Gear.Thing.Rest)}: {line}");
-            for (int i = 0; i < 3; i++) Angler.Catches.Add(new Catch { kind = "붕어", kg = 0.6f, hours = 12 + i, where = "호숫가", by = "float" });
+            for (int i = 0; i < 3; i++) Angler.Catches.Add(new Catch { kind = "붕어", kg = 1.2f, hours = 22 + 24 * i, where = "호수 한가운데", by = "float" });
+            NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", any).Invoke(player.GetComponent<Notebook>(), new object[] { root, Notebook.GearAt }), $"{folder}/page-open.jpg");
             Gear.Made(Gear.Thing.Reel); pouch.Put(Food.Scrap); pouch.Put(Food.Feather); pouch.Put(Food.Hair);
             bench.Use(at.GetComponent<CampSpot>());
-            for (int g = 0; g < 5; g++) { Page("sheet-" + bench.Board.group); if (g < 1) { bench.Read(-2, false, false, false); Page("sheet-lacks"); Debug.Log($"WALK lacks: {bench.Board.Picked.key}, {bench.Says}"); } bench.Read(0, true, false, false); }
+            for (int g = 0; g < 5; g++) { Page("sheet-" + bench.Board.group); for (int k = 1; k < bench.Board.rows.Count; k++) { bench.Read(-1, false, false, false); Page($"row-{bench.Board.Picked.key}"); } bench.Read(-1, false, false, false); if (g < 1) { bench.Read(-2, false, false, false); Page("sheet-lacks"); Debug.Log($"WALK lacks: {bench.Board.Picked.key}, {bench.Says}"); } bench.Read(0, true, false, false); }
             foreach (Recipes.Group g in System.Enum.GetValues(typeof(Recipes.Group))) foreach (var r in Recipes.Of(g, new() { have = pouch.Count, all = Angler.Catches })) if (!WorkbenchPage.Drawn(r.key)) Debug.Log("WALK no drawing of " + r.key);
             bench.Read(0, false, false, true); bench.Shut();
         });

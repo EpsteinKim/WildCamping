@@ -449,12 +449,20 @@ public class Drying : Chore
         var root = Instantiate(shape).transform;
         root.name = "Smoker";
         Transform Mark(string n) { foreach (var c in root.GetComponentsInChildren<Transform>(true)) if (c.name == n) return c; return null; }
-        // Beside the drying pole at the end away from the tent, so that nobody takes it for a second tent; the opening to the fire.
+        // Beside the drying pole, where nothing stands, as far from the tent as that allows, so that nobody takes it for a second tent; the opening to the fire.
+        // (Placed at the pole's end it stood against the tent in the camp of 2026-12-30.)
         var fire = camper.fire.transform.position;
         var bed = Array.Find(FindObjectsByType<CampSpot>(FindObjectsSortMode.None), c => c.kind == CampSpot.Kind.Bed);
-        float away = bed && Vector3.Dot(bed.transform.position - pole.rack.position, pole.rack.right) > 0 ? -1 : 1;
-        var at = pole.rack.position + pole.rack.right * 2.1f * away;
-        at.y = camper.ground.SampleHeight(at) + camper.ground.transform.position.y;
+        Vector3 On(Vector3 p) { p.y = camper.ground.SampleHeight(p) + camper.ground.transform.position.y; return p; }
+        var at = On(pole.rack.position + pole.rack.right * 2.1f);
+        float best = float.MinValue;
+        foreach (var (side, ahead) in new[] { (2.1f, 0f), (-2.1f, 0f), (1.6f, -1.4f), (-1.6f, -1.4f), (0f, -1.8f), (2.4f, 1.2f), (-2.4f, 1.2f) })
+        {
+            var p = On(pole.rack.position + pole.rack.right * side + pole.rack.forward * ahead);
+            if (Physics.CheckBox(p + Vector3.up * 0.9f, new Vector3(0.65f, 0.6f, 0.65f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore)) continue; // the tent, the woodpile, the block
+            float score = (bed ? Vector3.Distance(p, bed.transform.position) : 0) - 0.5f * Mathf.Abs(Vector3.Distance(p, fire) - 4);
+            if (score > best) (best, at) = (score, p);
+        }
         root.position = at;
         if (Mark("front") is { } front)
         {
@@ -471,7 +479,7 @@ public class Drying : Chore
         if (own.TryGetValue("tarp", out var tarp))
         {
             Material Stained(float k, string n) { var m = new Material(tarp) { name = n }; m.SetColor("_BaseColor", tarp.GetColor("_BaseColor") * new Color(k, k * 0.97f, k * 0.92f, 1)); return m; }
-            (own["tarp"], own["soot"]) = (Stained(0.72f, "smoker cloth"), Stained(0.22f, "smoker cloth, sooty"));
+            (own["tarp"], own["soot"]) = (Stained(0.72f, "smoker cloth"), Stained(0.45f, "smoker cloth, sooty"));
         }
         foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
         {
@@ -527,6 +535,7 @@ public class Drying : Chore
             var rate = smoker.fume.emission;
             rate.rateOverTime = 4;
             rate.enabled = false;
+            smoker.fume.gameObject.SetActive(false); // shortcut: the fire's smoke copied here drew round white dots (SmokerCheck 02); off until it is made its own
             var main = smoker.fume.main;
             (main.startSize, main.startLifetime, main.startSpeed) = (new ParticleSystem.MinMaxCurve(0.45f, 0.9f), new ParticleSystem.MinMaxCurve(5, 8), new ParticleSystem.MinMaxCurve(0.25f, 0.45f)); // thin and slow out of the top, seen from the shore
         }

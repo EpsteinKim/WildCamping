@@ -121,7 +121,7 @@ for fr in range(1, 61): scene.frame_set(fr)
 only(cloth); bpy.ops.object.modifier_apply(modifier='cloth')
 # Smoke-stained at the top edge, where the smoke goes out: the same cloth, darkened in the game (Drying.Smoker).
 for p in cloth.data.polygons:
-    if min(cloth.data.vertices[k].co.z for k in p.vertices) > 0.93: p.material_index = 1
+    if min(cloth.data.vertices[k].co.z for k in p.vertices) > 1.04: p.material_index = 1
 parts.append(cloth)
 
 whole = join('smoker', parts)

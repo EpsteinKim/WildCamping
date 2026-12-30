@@ -39,7 +39,7 @@ public class Day : MonoBehaviour
 
     static readonly Vector3 Pole = new(0, Mathf.Sin(Latitude * Mathf.Deg2Rad), Mathf.Cos(Latitude * Mathf.Deg2Rad)); // north is +z
 
-    static readonly int NetId = Shader.PropertyToID("_LightNet"), MoonId = Shader.PropertyToID("_MoonLight"), OvercastId = Shader.PropertyToID("_Overcast"), GlowId = Shader.PropertyToID("_CloudGlow"), DuskId = Shader.PropertyToID("_CloudDusk"), HighId = Shader.PropertyToID("_HighSun");
+    static readonly int NetId = Shader.PropertyToID("_LightNet"), MoonId = Shader.PropertyToID("_MoonLight"), OvercastId = Shader.PropertyToID("_Overcast"), GlowId = Shader.PropertyToID("_CloudGlow"), DuskId = Shader.PropertyToID("_CloudDusk"), DuskTakenId = Shader.PropertyToID("_DuskTaken"), HighId = Shader.PropertyToID("_HighSun");
 
     Wind wind;
     PhysicallyBasedSky sky;
@@ -214,6 +214,8 @@ public class Day : MonoBehaviour
         bounce.indirectDiffuseLightingMultiplier.value = Raise = 1.1f + 0.4f * Ease(8, 28, height) * (1 - weather.Cloud) - 0.4f * clear + (8 + 7 * Mathf.Max(weather.Cloud, moonless)) * dark + 3 * twilight + 1.1f * Ease(28, 8, height) * (1 - dark) + 1.5f * glow;
         bounce.indirectDiffuseLightingMultiplier.value = Raise *= 1 - 0.35f * closed;
         SkyInWood = Mathf.Pow(Mathf.Clamp(2.2f / Raise, 0.24f, 1), 0.9f) * Mathf.Lerp(1, 0.6f, open);
+        // Round sunset the light of HDRP's sky is violet (0.79 : 1 : 2.02 from above, 1.14 : 1 : 1.38 from the west), and all grey wood and stone was lilac; on photographs of that hour it is grey. Taken from what lies bare under the sky (OpenNight), not from the sky itself.
+        Shader.SetGlobalVector(DuskTakenId, new Vector4(0.1f, 0, 0.28f) * (Ease(4, -0.5f, height) * Ease(-5, -1.5f, height) * (1 - weather.Cloud)));
         // Eyes lose colour in the dark, but not beside a fire or a burning lantern: the loss fades with the warm light that reaches the eye.
         float warm = Warmth();
         seeing = Application.isPlaying ? Mathf.MoveTowards(seeing, warm, Time.deltaTime / 1.5f) : warm;

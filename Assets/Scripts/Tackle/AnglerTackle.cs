@@ -149,6 +149,9 @@ public partial class Angler
         if (!laid) { if (Changing || Kneeling) return true; Cradled(); }
         return Laid;
     }
+    public bool LiesInBoat => cradled && laid;
+    /// As the save had it: there already, not laid down before one's eyes.
+    public void LieInBoat() { ToCradle(); if (cradled) layBlend = 1; }
     /// The oars are in, and nothing is out: it is taken up again.
     public void FromCradle() { if (cradled && !thrown) laid = false; }
 

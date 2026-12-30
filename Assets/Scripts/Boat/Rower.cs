@@ -212,6 +212,8 @@ public class Rower : Chore
         (oarsIn, offered) = (true, 6);
         Go(Act.Idle);
         Sit(0);
+        if (boat.RodLies && angler && angler.Sim != null) angler.LieInBoat();
+        boat.RodLies = false;
     }
 
     // ---- sitting in it

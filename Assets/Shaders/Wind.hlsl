@@ -171,6 +171,15 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
     if (ON_THE_FLOOR) surfaceData.baseColor *= 1 + 1.2 * against; // after the sky's light: this is the sun's alone
     // So is this. A low sun is gold on needles and olive through them; the green of their picture made it lime.
     else if (_Thickness > 0.55) surfaceData.baseColor = lerp(surfaceData.baseColor, Luminance(surfaceData.baseColor) * float3(1.05, 0.8, 0.24), 0.4 * ByDay() * lerp(0.5, 1, smoothstep(0.35, 0.12, _LightWay.y)));
+    // A young spruce is dark within and paler towards its tips: this year's shoots. Known by its size: the others stand more than half as high as their models.
+    if (_Thickness > 0.55 && _Thickness < 0.65)
+    {
+        float4x4 grows = GetObjectToWorldMatrix(); float tall = length(grows._m01_m11_m21); float3 from = input.positionRWS - grows._m03_m13_m23;
+        float tip = lerp(1, lerp(0.75, 1.3, smoothstep(0.25, 0.9, length(from.xz) / max(2.1 * tall - 0.2 * from.y, 0.2 * tall))), smoothstep(0.62, 0.5, tall));
+        surfaceData.baseColor *= tip; builtinData.bakeDiffuseLighting *= tip;
+    }
+    // No sky shines through a card as it does through boughs. When that is all the light there is, small firs 50 m off, already cards, stood black before the great ones.
+    if (abs(_Thickness - 0.61) < 0.001) builtinData.bakeDiffuseLighting *= lerp(1, 1.7, DUSK * smoothstep(200, 100, length(input.positionRWS)));
     GreyAtNight(surfaceData, builtinData);
 }
 #define GetSurfaceAndBuiltinData GetLeafAndBuiltinData

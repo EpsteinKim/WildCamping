@@ -152,7 +152,23 @@ public static class FloorBuilder
         // But not round a fir alone in the meadow: it stood in the middle of a brown disc twice as wide as its boughs.
         float[,] all = Under(data, old), less = Under(data, old.Zip(data.treeInstances, (a, b) => b.lightmapColor.a == GroundCover.Lone ? b : a).ToArray());
         Share(data, (j, i, litter, soil) => all[j, i] > less[j, i] ? Mathf.Min(litter, less[j, i] * soil) : litter);
+        Melt(data);
         Forest.Stumps(data, Object.FindAnyObjectByType<GroundCover>().trodden);
+    }
+
+    /// Meadow and needles met in one hard line. Now the needles reach out between and before the outer firs in tongues, three to eight metres, and the grass comes in as far, in both ways never a whole share: tufts, moss and bilberry stand there. Doing it twice changes nothing.
+    static void Melt(TerrainData data)
+    {
+        int res = data.alphamapResolution;
+        float cell = data.size.x / res;
+        float[,] far = Under(data, data.treeInstances.Where(t => t.lightmapColor.a != GroundCover.Lone).ToArray(), 1.5f), full = Under(data, data.treeInstances, 0.8f), within = Under(data, data.treeInstances, 1.1f, true);
+        Share(data, (j, i, litter, soil) =>
+        {
+            if (soil < 0.05f || far[j, i] <= 0) return litter;
+            float tongue = Mathf.PerlinNoise(i * cell / 6.5f + 60, j * cell / 6.5f + 60) * 0.7f + Mathf.PerlinNoise(i * cell / 2.7f + 20, j * cell / 2.7f + 20) * 0.3f;
+            float most = Mathf.Lerp(0.62f, 1, Mathf.Clamp01(full[j, i] * 1.6f + within[j, i] * 3 + (tongue - 0.45f) * 1.5f)); // under the boughs all needles
+            return Mathf.Clamp(litter / soil, 0.75f * far[j, i] * Mathf.InverseLerp(0.42f, 0.6f, tongue), most) * soil;
+        });
     }
 
     /// Turf less than some ten metres wide among the firs becomes needles too: scraps of it lay on the brown floor like cut matting.

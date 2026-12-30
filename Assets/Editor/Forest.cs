@@ -87,7 +87,7 @@ public static class Forest
                 else { t.prototypeIndex = 1; float thick = R(); t.widthScale *= 0.76f + 0.72f * thick * thick; }
                 // In the open on nearly all sides a spruce keeps its boughs all round, hanging to the grass, and hides its trunk: the young model, grown up. Turned to one side, a lone one stood there with a bare trunk.
                 // So does every other one at an edge: seen from the meadow the row was all bare trunks.
-                if (t.prototypeIndex == 0 && (gap > 4 || R() < 0.5f)) (t.prototypeIndex, t.heightScale, t.widthScale) = (2, t.heightScale * 1.6f, t.widthScale * 1.75f);
+                if (t.prototypeIndex == 0 && (gap > 4 || R() < 0.5f)) (t.prototypeIndex, t.heightScale, t.widthScale) = (2, t.heightScale * 1.6f, t.widthScale * 1.55f);
                 count[t.prototypeIndex]++;
                 t.lightmapColor.a = ways.Count < 2 ? GroundCover.Lone : shaped;
                 trees[i] = t;
@@ -130,41 +130,86 @@ public static class Forest
         System.IO.File.WriteAllLines("Logs/stumps.txt", log);
         Debug.Log($"FOREST {log.Count} stumps and fallen trunks");
         data.SetTreeInstances(trees.ToArray(), true);
+        Bushes(data, ways);
     }
 
-    /// The wood's edge round the camp. Kept off by a circle its firs stood in a row, all grown up. Now it runs in and out by some twenty metres, stands in clumps with gaps,
-    /// and before it come young ones and low broad ones. Trees are only felled, moved or made smaller, never added, and with dice of its own: the rest of the wood stays as it was.
+    const int Alders = 18; // as shrubs at the edge round the camp
+
+    /// The wood's edge round the camp. Kept off by a circle its firs stood in a row, all grown up. Now it runs in and out by some twenty metres, stands in clumps, and before it come young ones and low broad ones.
+    /// What must make room goes into the wood right behind and closes it: the slope beyond shone through between the trunks. For those and for the alders (Bushes) as many are felled out of sight, 110 to 190 m off: there are never more trees than before. Dice of its own: the rest of the wood stays as it was.
     static void Fray(List<TreeInstance> trees, TerrainData data, Vector3 camp)
     {
         const float reach = 100;
         var middle = new Vector2(camp.x, camp.z);
         var dice = new System.Random(5);
         float R() => (float)dice.NextDouble();
-        int all = 0, felled = 0, young = 0;
-        for (int i = trees.Count - 1; i >= 0; i--)
+        Vector2 From(TreeInstance t) => (new Vector2(t.position.x, t.position.z) - Vector2.one / 2) * Landscape.Size - middle;
+        int all = 0, back = 0, young = 0;
+        for (int i = 0; i < trees.Count; i++)
         {
             var t = trees[i];
-            var p = (new Vector2(t.position.x, t.position.z) - Vector2.one / 2) * Landscape.Size - middle;
+            var p = From(t);
             float away = p.magnitude;
             if (t.prototypeIndex > 2 || away > reach) continue;
             all++;
             float edge = 46 + 26 * Mathf.Clamp01(Mathf.PerlinNoise(p.x / 15 + 200, p.y / 15 + 200) * 1.8f - 0.4f);
-            bool gap = Mathf.PerlinNoise(p.x / 8 + 300, p.y / 8 + 300) < 0.34f;
+            bool gap = away < edge + 14 && Mathf.PerlinNoise(p.x / 8 + 300, p.y / 8 + 300) < 0.34f;
             if (away > edge && !gap) p += new Vector2(R() - 0.5f, R() - 0.5f) * 5;
-            else if (R() < 0.45f) { trees.RemoveAt(i); felled++; continue; }
+            else if (R() < 0.5f)
+            {
+                p *= (edge + 8 + 24 * R()) / away;
+                t.heightScale *= 1.15f;
+                back++;
+            }
             else
             {
                 if (p.y > -10) p *= Mathf.Lerp(Mathf.Min(1, 36 / away), 1, R()); // out into the meadow, but not before the brook
                 float tall = (1 + 4.5f * R() * R()) / 9.5f; // the model stands 9.5 m high
-                (t.prototypeIndex, t.heightScale, t.widthScale) = (2, tall, tall * (1.1f + 0.9f * R()));
+                (t.prototypeIndex, t.heightScale, t.widthScale) = (2, tall, tall * (1.1f + 0.7f * R()));
                 young++;
             }
             var at = (p + middle) / Landscape.Size + Vector2.one / 2;
-            if (data.GetInterpolatedHeight(at.x, at.y) + Landscape.Bottom < 2.6f) at = new Vector2(t.position.x, t.position.z);
+            if (data.GetInterpolatedHeight(at.x, at.y) + Landscape.Bottom < 2.6f || data.GetSteepness(at.x, at.y) > 34) at = new Vector2(t.position.x, t.position.z);
             t.position = new Vector3(at.x, 0, at.y);
             trees[i] = t;
         }
-        Debug.Log($"FOREST FRAYED: of {all} firs within {reach} m of the camp {felled} felled, {young} young");
+        var hidden = Enumerable.Range(0, trees.Count).Where(i => trees[i].prototypeIndex < 2 && From(trees[i]).magnitude is > 110 and < 190).OrderBy(_ => dice.Next()).Take(35 + Alders).OrderByDescending(i => i).ToArray(); // 35: as many as were felled at the edge at first
+        foreach (int i in hidden) trees.RemoveAt(i);
+        Debug.Log($"FOREST FRAYED: of {all} firs within {reach} m of the camp {back} moved into the wood, {young} young; {hidden.Length} felled behind");
+    }
+
+    /// Low alders in clumps of two to four where the wood by the camp ends: beside its outer firs, on the side of the light, clear of the ways.
+    static void Bushes(TerrainData data, HashSet<Vector2Int> ways)
+    {
+        var camp = new Vector2(1036, 52); // Land.Camp
+        var firs = data.treeInstances.Where(t => t.prototypeIndex < 3 && t.heightScale > 0.5f).Select(t => new Vector2(t.position.x - 0.5f, t.position.z - 0.5f) * Landscape.Size).Where(p => (p - camp).magnitude < 120).ToArray();
+        var kinds = "abc".Select(c => Tree("alder_" + c)).ToArray();
+        var root = new GameObject("Alders at the wood's edge").transform;
+        var dice = new System.Random(23);
+        float R() => (float)dice.NextDouble();
+        var stand = new List<Vector2>();
+        for (int tries = 0; stand.Count < Alders && tries < 3000; tries++)
+        {
+            float turn = R() * 2 * Mathf.PI;
+            var heart = camp + new Vector2(Mathf.Cos(turn), Mathf.Sin(turn)) * (38 + 36 * R());
+            float next = firs.Min(f => (f - heart).magnitude);
+            // Two metres nearer the camp it is open, two further the trees begin.
+            if (next is < 2 or > 5 || heart.y < 20 || firs.Count(f => (f - heart).magnitude < 9) > 4 || stand.Exists(s => (s - heart).magnitude < 11)) continue;
+            for (int n = 2 + dice.Next(3); n > 0 && stand.Count < Alders; n--)
+            {
+                var p = heart + new Vector2(R() - 0.5f, R() - 0.5f) * 4;
+                float u = p.x / Landscape.Size + 0.5f, v = p.y / Landscape.Size + 0.5f, y = data.GetInterpolatedHeight(u, v) + Landscape.Bottom;
+                var foot = Vector2Int.FloorToInt(p * 2);
+                if (y < 2.6f || data.GetSteepness(u, v) > 25 || Enumerable.Range(0, 121).Any(i => ways.Contains(foot + new Vector2Int(i % 11 - 5, i / 11 - 5)))) continue;
+                var bush = (GameObject)PrefabUtility.InstantiatePrefab(kinds[dice.Next(3)], root);
+                bush.name = "Alder shrub";
+                bush.transform.SetPositionAndRotation(new Vector3(p.x, y - 0.05f, p.y), Quaternion.Euler(0, R() * 360, 0));
+                bush.transform.localScale = Vector3.one * (0.26f + 0.24f * R());
+                Object.DestroyImmediate(bush.GetComponent<CapsuleCollider>()); // one pushes through
+                stand.Add(p);
+            }
+        }
+        Debug.Log($"FOREST {stand.Count} alder shrubs: " + string.Join(" ", stand.Select(p => $"({p.x:0},{p.y:0})")));
     }
 
     public static void Plant(Terrain ground, Vector3 camp)
@@ -409,6 +454,7 @@ public static class Forest
         }
         HDMaterial.ValidateMaterial(m);
         m.shader = Shader.Find(shader);
+        if (name.EndsWith("_card")) m.SetFloat("_Thickness", 0.61f); // how a pixel knows a card (Wind.hlsl); the alders set their own
         if (name.EndsWith("_card") || name.EndsWith("_far")) m.EnableKeyword("_CARD");
         if (name.EndsWith("_far")) m.EnableKeyword("_STILL");
         EditorUtility.SetDirty(m);

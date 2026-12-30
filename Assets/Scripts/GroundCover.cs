@@ -328,7 +328,7 @@ public class GroundCover : MonoBehaviour
                     else if (moss < -0.03f && what < 0.95f * dark && paint[b, a, 1] > paint[b, a, 0]) Lay(Floor + 1 + (int)(which * 2.999f), u, v, turn, Vector3.one * (1 + 1.2f * big));
                     else if (what > 1 - heap - 0.2f * light) Lay(Floor + 6, u, v, turn, Vector3.one * (0.35f + 0.9f * big));
                     // Bilberry and thin grass cover a third of the floor in patches that grow lower and thinner to their ends, most where the boughs end and light comes in.
-                    float thick = clear && paint[b, a, 1] > paint[b, a, 0] ? Mathf.Clamp01((0.7f * Mathf.PerlinNoise(wx / 5.3f + 90, wz / 5.3f) + 0.3f * Mathf.PerlinNoise(wx / 1.9f, wz / 1.9f + 90) + 1.1f * dark * (1 - dark) - 0.64f) * 9) : 0;
+                    float thick = clear && paint[b, a, 1] > paint[b, a, 0] ? Mathf.Clamp01((0.7f * Mathf.PerlinNoise(wx / 5.3f + 90, wz / 5.3f) + 0.3f * Mathf.PerlinNoise(wx / 1.9f, wz / 1.9f + 90) + 1.1f * dark * (1 - dark) + 0.2f * edge - 0.64f) * 9) : 0;
                     if (thick > 0.25f) // never one alone: a single sprig on bare needles read as some seedling
                         for (int n = 0; n < 2 + 7 * thick; n++)
                         {

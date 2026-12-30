@@ -196,15 +196,16 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
     for m, want, (sides, rows) in zip(lods, (1020, 340, 55, 65) if young else (720, 340, 55, 65), ((28, 9), (14, 5), (8, 2), (6, 1))): fewer(m, points, body, want, around); spread(m, points, faces, at, high_, sides, rows, np.random.default_rng(seed + 60))
     if not young: stubs(lods, at, bare - .3 if bare > 2 else 2.6, np.random.default_rng(seed + 40))
     h = bare; turn = U(0, 6); count = 0; boughs = []
-    while h < high - .55:
+    top_ = high - .55 - .45 * young; jump = .14 - .10 * young  # a young one stands in open tiers, one a year, under a bare leader: of even boughs all the way up it was a cut-out cone
+    while h < top_:
         t = (h - bare) / (high - bare); each = 5 if t > .15 else 4
         for k in range(each):
             a = turn + (k + U(-.22, .22)) / each * math.tau
             l = broad * ((1 - t) ** .74 * (.62 + .38 * min(1, (t + .06) / .16)) + .05) * U(.72, 1.14)
             if rng.random() < .06 + thin_ * (1 - t): l *= .45  # broken by snow, or shaded out
-            if not any(abs(h - z) < .30 and abs((a - w + math.pi) % math.tau - math.pi) < .6 for z, w, _, _ in real): boughs.append((h + U(-.14, .14), a, l, t, None))  # where the model has no branch of its own
-        turn += 2.4; h += (.42 - .16 * t) * (1 - .25 * young) * U(.85, 1.15)
-    boughs += [(z, w, max(l * 1.15, .35), (z - bare) / (high - bare), curve) for z, w, l, curve in real]; boughs.sort(key=lambda x: x[0]); print('FIR', model, 'branches', len(boughs), 'of the model', len(real), 'dead', len(dry))
+            if not any(abs(h - z) < .30 and abs((a - w + math.pi) % math.tau - math.pi) < .6 for z, w, _, _ in real): boughs.append((h + U(-jump, jump), a, l, t, None))  # where the model has no branch of its own
+        turn += 2.4; h += (.42 - .16 * t) * (1 + .45 * young) * U(.85, 1.15)
+    boughs += [(z, w, max(l * 1.15, .35), (z - bare) / (high - bare), curve) for z, w, l, curve in real if not young or z < top_]; boughs = [(z, w, l * (1 + .28 * young * math.cos(w - seed)), t, c) for z, w, l, t, c in boughs]; boughs.sort(key=lambda x: x[0]); print('FIR', model, 'branches', len(boughs), 'of the model', len(real), 'dead', len(dry))
     def ratio(tile): long, wide = s.size(tile); return wide / long
     gone = []
     for i, (h, a, l, t, curve) in enumerate(boughs):
@@ -268,8 +269,11 @@ def spruce(seed, high, thicker, bare, broad, model, stem=None, young=0., thin_=0
         rod(lods[0], [on(0), on(.5), on(1)], [.014, .007, .0015], 3); bare_twigs(on, V(-way[1], way[0], 0), l, nth)
     top = at(high - .75)
     for level, m in enumerate(lods):
-        for k in range(2 if level < 2 else 1):
+        for k in range(1 if young else 2 if level < 2 else 1):
             sd = V(math.cos(k * 1.57 + .4), math.sin(k * 1.57 + .4), 0); m.card(s, 'top', lambda q: top + UP * 1.15 * q, sd, .50, 1, .0, lambda p: V(p[0] - top[0], p[1] - top[1], .3), .8)
+    if young:  # upright: with its tip off the middle the three crossed cards of the far level, 20 m off for a small one, showed three leaders
+        for m in lods:
+            for i, v in enumerate(m.v): c = at(min(max(v[2], 0), high)); m.v[i] = V(v[0] - c[0], v[1] - c[1], v[2])
     return lods, ('spruce_bark', 'spruce_leaf')
 
 def hang(m, s, tile, a, b, mid, deep, fold, crown, start, parts):

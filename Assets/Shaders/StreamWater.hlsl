@@ -366,7 +366,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // In the rain drops break up the last bubbles on quiet water: what drifted there looked like shadows of trees that wandered.
     if (!pool) white = saturate((white - lerp(0.16, 0.42, _Brook.w * smoothstep(1.3, 0.5, speed))) * 1.19); // what hardly breaks makes no foam: on a glide its peaks were white scraps without a cause
 #endif
-    float foam = 0, thick = 0, drops = 0, boil = 0;
+    float foam = 0, thick = 0, drops = 0, boil = 0, heads = 0.5;
     float3 lumps = normal;
     UNITY_BRANCH if (white > 0.02)
     {
@@ -412,6 +412,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
                 foam = lerp(foam, lerp(0.35, 1, strand) * smoothstep(0, 0.015, skin), drops);
                 thick = lerp(thick, strand, drops);
             }
+            heads = lerp(rafts.z, bubbles.w, 0.45 * near);
             // Where it lands and runs out it boils: clots and strings with clear dark water between them, not marble and not cloth. Read again a little further on where it is high, each is sharp at its upstream edge and torn at the lower one.
             boil = smoothstep(0.3, 0.65, broken) * (1 - drops) * saturate((15 - away) / 6) * (1 - 0.6 * saturate(_Brook.w * 1.4)); // in the brown water of a spate they were white spots on a dark cloth
             UNITY_BRANCH if (boil > 0)
@@ -420,8 +421,8 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
                 float clot = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 3.1 - runs * 1.1).z;
                 clot = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 3.1 - runs * 1.1 + float2(0, 0.3 * (clot - 0.5))).z;
                 float beads = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * 8.3 - runs * 2.1 + 0.3 * clot).z, froth = SAMPLE_TEXTURE2D(_StreamNoise, sampler_StreamNoise, at * float2(23, 7) - runs * 2.6).z; // drawn out along the run: round, they were a carpet of white dots
-                clot = smoothstep(0.36, 0.8, clot + (beads - 0.5) * 0.8 + (froth - 0.5) * 0.7 + (rafts.z - 0.5) * 0.7 + (broken - 0.6) * 0.9); // the more it breaks the fewer holes, but never none: dark rents run through the whitest water (photographs)
-                foam = lerp(foam, max(0.35 * foam, clot * lerp(clot, 1, 0.4) * smoothstep(0.2, 0.55, broken) * smoothstep(0.004, 0.03, skin) * lerp(0.6, 1, froth)), boil); thick = lerp(thick, clot * lerp(clot, 1, 0.4) * saturate(0.25 + 0.6 * beads + 0.5 * (froth - 0.3)), boil); // milky first and white only in its heart, with grainy edges: with sharp ones, all of one white, the clots were scraps of paper
+                clot = smoothstep(0.3, 1.05, clot + (beads - 0.5) * 0.6 + (froth - 0.5) * 0.3 + (rafts.z - 0.5) * 0.7 + (broken - 0.6) * 1.3); // the more it breaks the fewer holes, but never none: dark rents run through the whitest water (photographs)
+                foam = lerp(foam, max(0.35 * foam, clot * lerp(clot, 1, 0.4) * smoothstep(0.25, 0.8, broken) * smoothstep(0.004, 0.03, skin) * lerp(0.8, 1, froth)), boil); thick = lerp(thick, clot * lerp(clot, 1, 0.4) * saturate(0.25 + 0.6 * beads + 0.5 * (froth - 0.3)), boil); // milky first and white only in its heart, with grainy edges: with sharp ones, all of one white, the clots were scraps of paper
             }
         }
         else
@@ -438,12 +439,13 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float air = 0.16 * broken; // bubbles under the surface
 #else
     float air = 0.16 * saturate(pool ? broken : broken * 1.5 - 0.4) * (1 - 0.7 * saturate(_Brook.w)); // silt hides them; where it hardly breaks they lay on the bed as a grey veil
-    air *= 1 - 0.7 * boil; // and between clots the water is dark
+    // Where it lands it drives air under: a milky cloud in the water, densest at the drop, that wells up in heads and clears downstream. The froth on top is only its crown: by that alone the white was flakes lying on glass.
+    if (!pool) air = max(air, 0.52 * smoothstep(0.25, 0.95, broken + 0.5 * (big.z - 0.5) + 0.4 * (small.z - 0.5)) * lerp(0.35, 1, smoothstep(0.32, 0.62, heads)) * smoothstep(0.01, 0.12, skin) * (1 - 0.7 * saturate(_Brook.w)));
 #endif
 #ifdef WARM
     const float3 bubbly = float3(0.35, 0.55, 0.55);
 #else
-    float3 bubbly = lerp(float3(0.42, 0.5, 0.45), float3(0.36, 0.3, 0.2), saturate(_Brook.w * 1.4)); // the silt of a spate dyes them
+    float3 bubbly = lerp(pool ? float3(0.42, 0.5, 0.45) : float3(0.38, 0.405, 0.365), float3(0.36, 0.3, 0.2), saturate(_Brook.w * 1.4)); // the silt of a spate dyes them
 #endif
 
 #ifdef WARM
@@ -528,8 +530,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float3 back = reflect(-V, normalize(normal + 2.5 * (normal - n))), to = _FallFoot.xyz + _FallFace.xyz * _FallFace.w - p;
         float ahead = dot(back, _FallFace.xyz), t = dot(to, _FallFace.xyz) / min(ahead, -0.01);
         float3 hit = back * t - to;
-        float seen = step(0, t) * step(ahead, -0.01) * smoothstep(2.4, 1.2, abs(dot(hit, _FallRight.xyz))) * smoothstep(_FallFoot.w, _FallFoot.w * 0.9, hit.y);
-        builtinData.emissiveColor += (_FallSun.rgb * _FallShade.y * 0.5 + EvaluateAmbientProbe(float3(0, 1, 0)) * 0.6 / SkyShare()) * seen * fresnel * (1 - foam);
+        // Drawn out towards the eye and torn across by the chop, it is lost before the pool ends: whole to there, it was a white board, cut off in a straight line where the brook begins.
+        float rags = lerp(1, smoothstep(0.3, 0.75, big.z * 0.6 + small.z * 0.4), saturate(input.texCoord0.y / 4)) * smoothstep(11.5, 3, input.texCoord0.y) * smoothstep(0.55, 0.95, input.color.b);
+        float seen = rags * step(0, t) * step(ahead, -0.01) * smoothstep(2.6, 0.4, abs(dot(hit, _FallRight.xyz)) + 1.2 * (big.z - 0.5)) * smoothstep(_FallFoot.w, _FallFoot.w * 0.9, hit.y);
+        builtinData.emissiveColor += (_FallSun.rgb * _FallShade.y * 0.6 + EvaluateAmbientProbe(float3(0, 1, 0)) * 0.6 / SkyShare()) * seen * fresnel * (1 - foam);
     }
 #endif
     builtinData.opacity = edge * lerp(1, smoothstep(0.12, 0.45, broken), upper * smoothstep(80, 300, away)); // from afar only what is white of it is seen, not the wet rock beside it

@@ -43,6 +43,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // Under a film of water the pale grains of the stone go dark with the rest.
     surfaceData.baseColor = lerp(surfaceData.baseColor, surfaceData.baseColor * 0.3 + float3(0.05, 0.046, 0.042), wet * 0.65);
     Drench(wet, streak, surfaceData);
+    surfaceData.perceptualSmoothness = min(surfaceData.perceptualSmoothness, 0.66); // its relief breaks the sun up: smoother, the wet rock in the low sun was beaten tin; at 0.5 the sun's sheen lay over all of it and it looked dry
     // From the camp it is one with the mountain: as bright, and with the shape of its great pieces, not a smooth dark sign cut out of it.
     float moonlit = lerp(1, lerp(0.3, 1, SkyShare()), far); // by night as Ground.hlsl does with the mountain, or the wall stood pale in the dark
     // The small land's fall stands in its own dark hill, not in the pale mountain: brought up to that, it was a white fan.

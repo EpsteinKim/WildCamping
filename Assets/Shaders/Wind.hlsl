@@ -179,8 +179,6 @@ void GetLeafAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
         float tip = lerp(1, lerp(0.8, 1.2, smoothstep(0.1, 0.95, 0.6 * out_ + 0.4 * up)), smoothstep(0.62, 0.5, tall)); // slowly, or a pale top seemed to float over a dark tree
         surfaceData.baseColor *= tip; builtinData.bakeDiffuseLighting *= tip;
     }
-    // No sky shines through a card as it does through boughs. When that is all the light there is, small firs 50 m off, already cards, stood black before the great ones.
-    if (abs(_Thickness - 0.61) < 0.001) builtinData.bakeDiffuseLighting *= lerp(1, 1.7, DUSK * smoothstep(200, 100, length(input.positionRWS)));
     GreyAtNight(surfaceData, builtinData);
 }
 #define GetSurfaceAndBuiltinData GetLeafAndBuiltinData
@@ -203,6 +201,14 @@ void Spruce(FragInputs input, float3 positionRWS, float3 up, inout SurfaceData s
     }
     surfaceData.specularOcclusion *= 0.25; // it mirrors dark trees, not the sky: that shine was a grey film, as bright as the bark under it
     builtinData.bakeDiffuseLighting *= surfaceData.baseColor / was;
+}
+
+// No sky shines through a card of a fir as it does through boughs, and in the evening that is all the light there is: the wood stepped from dark to pale where cards become models. Most at sunset; nothing by day, under cloud and by night (then _LightWay is the moon's).
+// Cards have no transmission, so they come through GetBarkAndBuiltinData: in the leaves' function this did nothing.
+float CardGlow()
+{
+    float y = _LightWay.y;
+    return 1 + 0.45 * smoothstep(0.25, 0, y) * lerp(1, 0.35, smoothstep(-0.02, -0.1, y)) * smoothstep(-0.32, -0.2, y) * (y > -0.02 ? saturate(4 * SkyShare() - 1) : 1) * (1 - _Overcast);
 }
 
 void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
@@ -252,6 +258,7 @@ void GetBarkAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posI
         if (_Thickness > 0.8 && !rind) { surfaceData.baseColor = lerp(surfaceData.baseColor, Luminance(surfaceData.baseColor) * float3(1.25, 0.77, 0.47), stump ? 0 : 0.8 * saturate(8 * bare.r / bare.g - 7)) + (float3(0.0040, 0.0033, 0.0022) * ByDay() + float3(0.0075, 0.006, 0.005) * sunny) * (cushion || stump ? 0 : 1 - _Wetness); builtinData.bakeDiffuseLighting *= lerp(float3(1.75, 1.55, 1.35), FloorGlow(), _LightNet); } // lit as the needles round them (Ground.hlsl), or they were red blots
         if (_Thickness > 0.8 && rind) surfaceData.baseColor *= lerp(1, float3(3.2, 2.05, 3.6), saturate(5 * bare.g / bare.r - 6)); // the moss on a fallen bough is the moss of the cushions: deep green, its thick end was a flat strap
         builtinData.bakeDiffuseLighting *= surfaceData.baseColor / bare;
+        if (_Thickness > 0.55 && _Thickness < 0.65) builtinData.bakeDiffuseLighting *= CardGlow();
         GreyAtNight(surfaceData, builtinData);
         // A root is the bark of the trunk over it: what the floor's brown tint (FloorBuilder), its light (LeafLight.hlsl) and its rain take from it is given back, except to what lies in the litter, fallen boughs and the ends of the roots.
         float4x4 lies = GetObjectToWorldMatrix();

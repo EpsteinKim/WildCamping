@@ -39,6 +39,7 @@ public static class SmokerCheck
         var angler = player.GetComponent<Angler>();
         if (angler && (angler.fishes == null || angler.fishes.Length == 0)) Step("fishes", () => angler.fishes = BodyBuilder.Fishes());
         Step("camper", camper.Begin);
+        Shader.SetGlobalTexture("_Grain", camper.fire.grain); // Campfire.Awake does this in play: without it the smoker's smoke had no noise and drew nothing (SmokerCheck 05)
         var smoker = Drying.Of(player, true);
         if (!smoker) { Debug.LogError("SMOKER none was set up"); Debug.Log("SMOKER SEEN " + Path.GetFullPath(folder)); return; }
         var built = smoker.rack.root;

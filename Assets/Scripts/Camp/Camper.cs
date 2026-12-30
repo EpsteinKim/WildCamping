@@ -183,6 +183,9 @@ public class Camper : MonoBehaviour
         anchor = GetComponent<Anchoring>();
         chores = GetComponents<Chore>();
         foreach (var c in chores) c.Begin(this);
+        if (!GetComponent<ReflectorWall>()) gameObject.AddComponent<ReflectorWall>().Begin(this); // nor this
+        if (!GetComponent<Shelf>()) gameObject.AddComponent<Shelf>().Begin(this); // nor this
+        if (!GetComponent<StuffBox>()) gameObject.AddComponent<StuffBox>().Begin(this); // nor this; beside the bench, which stands by now
     }
 
     Chore Busy { get { foreach (var c in chores) if (c.Busy) return c; return null; } }
@@ -263,7 +266,7 @@ public class Camper : MonoBehaviour
 
         bool near = seat && sit == 1 && (fire.transform.position - eye.position).sqrMagnitude < 9;
         warming.Tick(dt, near && Chilly && HandsFree && !(angler && angler.Thrown), eye, fire, Held);
-        if (near && fire.Sim.Lit) Warmth.Glow(warming.Out ? dt : dt / 2);
+        if (near && fire.Sim.Lit) { Warmth.Glow(warming.Out ? dt : dt / 2); Gear.Used(Gear.Thing.Wall); }
         if (fetches && !seat)
         {
             fetches = false;

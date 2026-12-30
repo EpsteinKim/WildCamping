@@ -13,3 +13,9 @@
    - 말뚝(rodfork)의 기준점은 갈래다: 땅에 두면 통째로 묻힌다. 굽이의 서는 곳에 보이는 갈래 막대는 PlacesBuilder의 낚싯대 받침이지 말뚝이 아니다.
    - Water는 눈길을 바닥까지 따라간다(Bottom). 광선은 물낯에서 멎어 본 곳보다 앞을 쟀다. 발에서 3.2 m 안.
    - 가방에는 한도가 없다(Camper.GiveFish는 줄에 넣기만 한다).
+
+9. Third run (2026-12-30) and what followed it.
+   - Seen: under water the trap is dark, no longer white (`Sheen` takes the gloss of `wetWood` down over the first 12 cm; no new texture). Minnows are 9 cm and raw silver (`Camper.Paint` with a fresh `CookingSim`; without it the skin is drawn roasted). The right hand takes them up and they go with it.
+   - Seen and wrong: the ball in the sleeve's end was inside the picture in 184 of 900 frames (TrapCheck counts it, also behind other things). Two causes: `Hands.Reach` lets the shoulder come 30 cm after the elbow, and a trap turned end for end in Lay kept its hands and crossed the arms. The cord's dry part lay under the pebbles. Minnows are hard to find on pebbles.
+   - Changed after it, compiled, NOT seen: `HandHold.Tucked` (only the trap's holds) keeps the shoulder out of the view; Lay changes hands as the trap turns and drops a hold out of reach; strokes of 0.3 m; cord 8 cm over the dry ground; `Glow` round the minnows while they lie there (off with the guide setting).
+   - The tan forked stick in the pictures is NOT the trap's stake but the rod rest of PlacesBuilder ("Forked stick"). Lake.unity here is older than `Rests`, so the check had an empty stake; it now adds `CampLifeBuilder.Forks`. The stake itself (`grey stake`) has not been seen yet.

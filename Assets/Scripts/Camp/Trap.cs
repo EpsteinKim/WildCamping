@@ -26,12 +26,17 @@ public class Trap : Chore
     Rings rings;
     // Seconds. Laying: a step in and down to it, lowered as deep as the arms go, let go to sink the rest, back to the bank.
     // Lifting (a film of one drawn in: its cord slack on the bank, then taut from the hand into the water, the trap at the surface only at the edge): down, one stroke of either hand after the other, up out of the water, a look at it, tipped, then up again.
-    const float In = 0.9f, Lowered = 1.4f, Sunk = 1.85f, Back = 2.6f, Kneels = 0.8f, Stroke = 0.6f, Raise = 0.9f, Seen = 0.5f, Tips = 0.7f, Slides = 0.45f, Lies = 1.4f, Rises = 0.8f;
+    const float In = 0.9f, Lowered = 1.4f, Sunk = 1.85f, Back = 2.6f, Kneels = 0.8f, Stroke = 0.6f, Raise = 0.9f, Seen = 0.5f, Tips = 0.7f, Slides = 0.45f, Lies = 1.4f, Rises = 0.8f, Gathers = 1.25f;
     const float Long = 0.7f, Axis = 0.118f; // of the trap (make_trap.py): to its tie, and its middle over the ground
     Vector3 way, edge, crouch, kneel, tailFrom, tailTo;
+    const float Steepest = 58; // degrees down: past that, with the arms stretched out, one sees where the sleeves end
     int strokes;
     bool tailLeft, damp;
-    float small = 0.45f;
+    float small = 0.45f, sheen = -1;
+    Transform palm;
+    HandHold gather;
+    Vector3 heap;
+    bool gathering;
     float Hauled => Kneels + strokes * Stroke;
     /// Why the last look at the water would not do, for the checks.
     public string Why { get; private set; }
@@ -108,6 +113,9 @@ public class Trap : Chore
             onCord = new[] { new GameObject("Left hand on the trap's cord").transform, new GameObject("Right hand on the trap's cord").transform };
             cordLeft = new HandHold(onCord[0], Vector3.zero, Vector3.back, Vector3.left, 0.004f); // thumb up the cord, towards the body
             cordRight = new HandHold(onCord[1], Vector3.zero, Vector3.back, Vector3.right, 0.004f);
+            palm = new GameObject("Right hand on the minnows").transform;
+            gather = new HandHold(palm, Vector3.zero, Vector3.left, Vector3.up, 0.016f);
+            foreach (var h in new[] { onIt[0], onIt[1], underTail, underMouth, rim, cordLeft, cordRight, gather }) h.Tucked = true;
             fell = new Vector3[5];
             minnows = new Transform[5];
             var fish = camper.roasts is { Length: > 0 } ? Camper.RoastFor(camper.roasts, Minnow) : default;
@@ -118,6 +126,7 @@ public class Trap : Chore
                 m.SetParent(look, false);
                 if (fish.shape) { m.GetComponent<MeshFilter>().sharedMesh = fish.shape; m.GetComponent<MeshRenderer>().sharedMaterial = fish.skin; }
                 m.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                if (fish.shape) Camper.Paint(new MaterialPropertyBlock(), m.GetComponent<MeshRenderer>(), new CookingSim(0.03f), fish.shape.bounds, fish.spine, default, null); // raw and wet: without it they were roasted
                 Home(m, i);
                 m.localScale = Vector3.one * small;
                 m.gameObject.SetActive(false);
@@ -145,6 +154,8 @@ public class Trap : Chore
             peg.name = "Peg of the trap's cord";
             peg.localScale *= 0.55f;
             foreach (var c in peg.GetComponentsInChildren<Collider>()) c.enabled = false;
+            // Old driftwood, not fresh from the knife.
+            if (dryWood) { var grey = new Material(dryWood) { name = "grey stake" }; grey.SetColor("_BaseColor", new Color(0.5f, 0.5f, 0.48f)); foreach (var r in peg.GetComponentsInChildren<Renderer>()) r.sharedMaterials = Array.ConvertAll(r.sharedMaterials, _ => grey); }
         }
         look.gameObject.SetActive(true);
         if (s.where == 0)
@@ -162,6 +173,7 @@ public class Trap : Chore
             Cord(0);
         }
         Wet(laid || damp && s.where == 1);
+        Sheen();
     }
 
     /// The stick's origin is its crotch: a hand's height over the ground.
@@ -178,7 +190,7 @@ public class Trap : Chore
             Vector3 Along(Vector3 a, float k)
             {
                 var at = Vector3.Lerp(a, to, k) + aside * (0.07f * Mathf.Sin(k * 9) * Mathf.Sin(Mathf.PI * k));
-                float low = Bottom(at) + (Deep(at) > 0 ? 0.02f : 0.045f); // on top of the pebbles, not among them
+                float low = Bottom(at) + (Deep(at) > 0 ? 0.02f : 0.08f); // on top of the pebbles, not among them
                 at.y = k > 0.93f ? Mathf.Lerp(low, to.y, (k - 0.93f) / 0.07f) : Mathf.Lerp(Mathf.Max(a.y, low), low, Ease(0, 0.2f, k));
                 return at;
             }
@@ -188,7 +200,7 @@ public class Trap : Chore
         }
     }
     /// Where the drawing hand ends: low before the body, a little to the right.
-    Vector3 Near => crouch + Quaternion.LookRotation(way) * new Vector3(0.07f, -0.62f, 0.22f);
+    Vector3 Near => eye.position + Quaternion.LookRotation(way) * new Vector3(0.07f, -0.62f, 0.22f);
 
     /// The bed or the ground, whichever lies higher.
     float Bottom(Vector3 p) => Brook.Bed(new Vector2(p.x, p.z), out float y) ? Mathf.Max(y, Ground(p).y) : Ground(p).y;
@@ -216,6 +228,17 @@ public class Trap : Chore
         if (!want) return;
         foreach (var r in look.GetComponentsInChildren<Renderer>(true))
             if (r.sharedMaterial != want && (r.sharedMaterial == dryWood || r.sharedMaterial == wetWood)) r.sharedMaterial = want;
+    }
+
+    /// Wet willow shines in the air only: under water there is no sky for it to mirror, and with its gloss the trap lay there white as frost.
+    void Sheen()
+    {
+        if (!wetWood) return;
+        var middle = look.TransformPoint(0, Axis, Long / 2);
+        float level = Brook.Level(middle), dry = float.IsNaN(level) ? 1 : 1 - Mathf.InverseLerp(0, 0.12f, level - middle.y);
+        if (Mathf.Abs(dry - sheen) < 0.02f) return;
+        sheen = dry;
+        wetWood.SetFloat("_SmoothnessRemapMin", 0.45f * dry); wetWood.SetFloat("_SmoothnessRemapMax", 0.75f * dry);
     }
 
     Vector3 Ground(Vector3 p) => new(p.x, camper.ground.SampleHeight(p) + camper.ground.transform.position.y, p.z);
@@ -255,7 +278,7 @@ public class Trap : Chore
     public void TakeUp() { (s.where, grip, damp, tailLeft) = (1, null, false, false); Show(); }
     void Lift()
     {
-        (act, t, grip, sprayed) = (Act.Lift, 0, null, false);
+        (act, t, grip, sprayed, gathering) = (Act.Lift, 0, null, false, false);
         caught = TrapDice.Caught(s.seed, s.laid, Save.Clock(), s.lured);
         way = Flat(s.at - transform.position).normalized;
         edge = Shore(s.at);
@@ -263,7 +286,7 @@ public class Trap : Chore
         kneel = Low(edge - way * 0.85f); // back from the water, so that the fish fall on dry stones
         tailFrom = s.at + Quaternion.Euler(0, s.yaw, 0) * new Vector3(0, 0, Long);
         tailTo = edge + way * 0.22f;
-        strokes = Mathf.Max(2, Mathf.RoundToInt(Flat(tailFrom - tailTo).magnitude / 0.38f));
+        strokes = Mathf.Max(2, Mathf.RoundToInt(Flat(tailFrom - tailTo).magnitude / 0.3f));
         walker.Seated = true; // the feet stay
     }
     Vector3 Low(Vector3 over) { over.y = Bottom(over) + 0.95f; return over; }
@@ -312,6 +335,8 @@ public class Trap : Chore
             if (s.where == 1) Carry(dt);
             return;
         }
+        if (walker.Pitch > Steepest) walker.Pitch = Mathf.MoveTowards(walker.Pitch, Steepest, 120 * dt);
+        Sheen();
         if (act == Act.Lay) Lay(dt); else if (act == Act.Lift) Haul(dt); else { Carry(dt); Up(); }
     }
 
@@ -330,7 +355,13 @@ public class Trap : Chore
         var at = Vector3.Lerp(Vector3.Lerp(Vector3.Lerp(from.position, held, Ease(0, In, t)), deep, Ease(In - 0.1f, Lowered, t)), s.at, Mathf.Pow(Mathf.InverseLerp(Lowered, Sunk, t), 1.5f));
         look.SetPositionAndRotation(at, Quaternion.Slerp(from.rotation, turn, Ease(0, In, t)));
         if (!sprayed && at.y < s.at.y + Deep(s.at)) { sprayed = true; Wet(true); Splash(at + middle, 3); }
-        if (t < Lowered) Arms();
+        if (t < Lowered)
+        {
+            // Turned end for end on its way, it changes hands: each has the end that is on its side now, and lets go of one out of its reach.
+            tailLeft = Leftward(look.forward, way);
+            Arms();
+            for (int i = 0; i < 2; i++) if (Vector3.Distance(Hands.Shoulder(eye, i * 2 - 1), camper.Held[i].Middle) > 0.66f) (camper.Held[i].Empty, camper.Held[i]) = (true, null);
+        }
         if (t > In) { cord.gameObject.SetActive(true); peg.gameObject.SetActive(true); Stake(); Cord(0); }
         if (t < Back) return;
         walker.Seated = false;
@@ -375,27 +406,32 @@ public class Trap : Chore
         }
         // Taken up at the edge, streaming, and across the body, mouth to the left; then the tail goes down over the stones and what is in it slides out of the loosed end.
         if (!sprayed) { sprayed = true; Splash(Tie, 5); }
+        int most = Mathf.Min(caught, minnows.Length);
+        float tip = up - Raise - Seen, tipped = Ease(0, Tips, tip), picks = tip - (Tips * 0.7f + most * Slides + (most == 0 ? 0.9f : Lies));
+        if (picks >= 0) { Gather(ahead, most, picks, dt); return; }
         Eyes(Vector3.Lerp(crouch, kneel, Ease(0, Raise, up)), 1);
-        float tip = up - Raise - Seen, tipped = Ease(0, Tips, tip);
-        var spot = Low(kneel + way * 0.5f) + ahead * new Vector3(0.08f, 0, 0);
+        var spot = Low(kneel + way * 0.5f) + ahead * new Vector3(0.05f, 0, 0);
         if (up < Raise) Gaze(look.TransformPoint(0, Axis, 0.35f), dt); // with the trap as it comes up
         else if (up < Raise + Seen + Tips) Gaze(spot + Vector3.down * 0.6f, dt);
-        (grip ??= new Grip(look, eye, Raise)).Hold(dt, Vector3.Lerp(new Vector3(-0.33f, -0.46f, 0.5f), new Vector3(-0.29f, -0.38f, 0.5f), tipped), Quaternion.Euler(0, 0, -47 * tipped) * Quaternion.Euler(0, 90, 0), 1);
-        Cord(0);
-        // Both hands draw it up by the cord under its tail; then the left goes to the rim and the right under the body, which have come round to them.
+        (grip ??= new Grip(look, eye, Raise)).Hold(dt, Vector3.Lerp(new Vector3(-0.35f, -0.46f, 0.5f), new Vector3(-0.36f, -0.42f, 0.5f), tipped), Quaternion.Euler(0, 0, -47 * tipped) * Quaternion.Euler(0, 90, 0), 1);
+        // Both hands keep the cord, low before the body, till the trap has come round to them; then the left goes to the rim and the right under the body.
         // As it tips the right hand has loosed the tail and draws back: its sleeve lay over the very stones on which the fish fall.
-        bool byCord = up < 0.5f;
+        bool byCord = up < 0.6f;
+        Cord(1 - Ease(0.6f, 0.85f, up));
         if (byCord)
-            for (int i = 0; i < 2; i++)
-                onCord[i].position = Vector3.Lerp(onCord[i].position, Tie + (Near - Tie).normalized * (0.05f + 0.1f * i), Ease(0, 0.3f, up));
+        {
+            var line = Tie - Near;
+            int last = 1 - (strokes - 1) % 2; // the hand that drew last is the near one
+            float reach = Flat(tailFrom - tailTo).magnitude / strokes;
+            for (int i = 0; i < 2; i++) onCord[i].SetPositionAndRotation(Near + line.normalized * (i == last ? 0 : Mathf.Min(Mathf.Lerp(reach, 0.12f, Ease(0, 0.4f, up)), line.magnitude - 0.06f)), Quaternion.LookRotation(line));
+        }
         (camper.Held[0], camper.Held[1]) = byCord ? (cordLeft, cordRight) : (rim, tip < Tips * 0.6f ? tail : null);
-        int n = Mathf.Min(caught, minnows.Length);
         for (int i = 0; i < minnows.Length; i++)
         {
             var m = minnows[i];
             float out_ = tip - Tips * 0.7f - i * Slides;
-            m.gameObject.SetActive(i < n);
-            if (i >= n || out_ < 0) continue;
+            m.gameObject.SetActive(i < most);
+            if (i >= most || out_ < 0) continue;
             const float inside = 0.3f;
             if (out_ < inside)
             {
@@ -405,33 +441,63 @@ public class Trap : Chore
             }
             if (m.parent == look) { fell[i] = look.TransformPoint(0, 0.1f, Long + 0.04f); m.SetParent(null, true); }
             out_ -= inside;
-            // Each to a place of its own, on its side across the view, where it flaps a little.
-            var lies = fell[i] + ahead * new Vector3(0.09f * (i % 3 - 1) + 0.03f, 0, 0.075f * (i % 2) - 0.03f * (i / 3));
-            lies.y = Bottom(lies) + 0.02f;
-            float drop = Mathf.Sqrt(2 * Mathf.Max(0.02f, fell[i].y - lies.y) / 9.8f), k = Mathf.Min(1, out_ / drop), after = Mathf.Max(0, out_ - drop), flap = Mathf.Sin(after * 22) * Mathf.Exp(-after * 2.2f);
-            var at = Vector3.Lerp(fell[i], lies, k);
-            at.y = Mathf.Lerp(fell[i].y, lies.y, k * k) + 0.02f * Mathf.Abs(flap);
-            m.SetPositionAndRotation(at, Quaternion.Euler(0, ahead.eulerAngles.y + 90 + 35 * Mathf.Sin(i * 2.1f) + 14 * flap, 90));
+            // Straight down, then in a few leaps towards the player, away from the right arm, each to a place of its own; there it lies on its side and quivers.
+            var lies = fell[i] + ahead * new Vector3(0.085f * (i % 3 - 1) - 0.13f, 0, 0.07f * (i % 2) - 0.07f * (i / 3) - 0.07f);
+            var foot = fell[i];
+            (lies.y, foot.y) = (Bottom(lies) + 0.02f, Bottom(foot) + 0.02f);
+            float drop = Mathf.Sqrt(2 * Mathf.Max(0.02f, fell[i].y - foot.y) / 9.8f), k = Mathf.Min(1, out_ / drop), after = Mathf.Max(0, out_ - drop), leap = Mathf.Min(1, after / 0.7f), still = 1 - leap;
+            var at = Vector3.Lerp(Vector3.Lerp(fell[i], foot, k * k), lies, leap * (2 - leap));
+            float quiver = Mathf.Sin(after * 26) * (0.6f * still + (Mathf.Sin(after * 5 + i * 2) > 0.6f ? 0.25f : 0));
+            at.y += 0.05f * still * Mathf.Abs(Mathf.Sin(leap * Mathf.PI * 3)) + 0.012f * Mathf.Abs(quiver);
+            Mark(m);
+            m.SetPositionAndRotation(at, Quaternion.Euler(12 * quiver, ahead.eulerAngles.y + 90 + 35 * Mathf.Sin(i * 2.1f) + 150 * still * still * (i % 2 * 2 - 1) + 16 * quiver, 90));
         }
-        if (tip < Tips * 0.7f + n * Slides + (n == 0 ? 0.9f : Lies)) return;
-        // Up again, the trap in both arms; the fish go into the bag as it comes before them.
+    }
+
+    /// Silver on wet stones: nobody found them within two seconds.
+    static void Mark(Transform minnow) => Glow.Show(minnow.GetComponent<MeshRenderer>(), Glow.Warm, 0.2f);
+
+    /// The tail left on the stones and the rim in the left hand, the right one takes the fish up in one reach and brings them to the bag at the hip.
+    void Gather(Quaternion ahead, int n, float p, float dt)
+    {
+        float seconds = n > 0 ? Gathers : 0;
+        if (!gathering)
+        {
+            gathering = true;
+            heap = Vector3.zero;
+            for (int i = 0; i < n; i++) heap += (fell[i] = minnows[i].position) / n;
+        }
+        if (p < seconds)
+        {
+            Eyes(kneel + Vector3.down * (0.3f * Ease(0, 0.5f, p) * (1 - Ease(0.75f, Gathers, p))), 1);
+            if (p < 0.7f) Gaze(heap + way * 0.1f, dt);
+            palm.SetPositionAndRotation(Vector3.Lerp(heap + Vector3.up * 0.015f, eye.position + ahead * new Vector3(0.34f, -0.62f, -0.02f), Ease(0.75f, Gathers, p)), ahead);
+            (gather.Closed, gather.Empty) = (Mathf.InverseLerp(0, 0.65f, p), true);
+            for (int i = 0; i < n; i++)
+            {
+                var m = minnows[i];
+                float k = Ease(0.5f, 0.75f, p);
+                if (p < 0.5f) Mark(m);
+                var inHand = palm.TransformPoint(0.025f * (i % 2 * 2 - 1), 0.012f * (i / 2) - 0.012f, 0.012f * (i % 3 - 1));
+                m.SetPositionAndRotation(Vector3.Lerp(fell[i], inHand, k), Quaternion.Slerp(m.rotation, palm.rotation * Quaternion.Euler(0, 90 + 14 * (i % 3 - 1), 90), k));
+            }
+            (camper.Held[0], camper.Held[1]) = (rim, gather);
+            Cord(0);
+            return;
+        }
+        foreach (var m in minnows) { m.SetParent(look, false); m.localScale = Vector3.one * small; m.gameObject.SetActive(false); }
+        for (int i = 0; i < caught; i++) camper.GiveFish(0.02f + 0.01f * ((s.seed + i) % 3), Minnow);
+        Hint.Say(caught == 0 ? "통발이 비었다. 다음에는 생선 조각을 넣어 보자" : caught == 1 ? "통발에 피라미 한 마리가 들었다. 모닥불에서 구울 수 있다" : $"통발에 피라미 {caught}마리가 들었다. 모닥불에서 굽거나 냄비에 넣을 수 있다");
+        if (Save.Open) Diary.Saw("trap " + caught, Save.Clock());
         rim.Empty = true;
-        (s.where, s.lured, act, t, grip, tailLeft) = (1, false, Act.Rise, 0, null, false);
+        (s.where, s.lured, act, t, grip, tailLeft, gathering) = (1, false, Act.Rise, 0, null, false, false);
         Show();
     }
 
+    /// Up again, the trap in both arms.
     void Up()
     {
         Eyes(kneel, 1 - Ease(0, Rises, t));
-        if (caught >= 0 && t > Rises * 0.5f)
-        {
-            int n = caught;
-            caught = -1;
-            foreach (var m in minnows) { m.SetParent(look, false); m.localScale = Vector3.one * small; m.gameObject.SetActive(false); }
-            for (int i = 0; i < n; i++) camper.GiveFish(0.02f + 0.01f * ((s.seed + i) % 3), Minnow);
-            Hint.Say(n == 0 ? "통발이 비었다. 다음에는 생선 조각을 넣어 보자" : n == 1 ? "통발에 피라미 한 마리가 들었다. 모닥불에서 구울 수 있다" : $"통발에 피라미 {n}마리가 들었다. 모닥불에서 굽거나 냄비에 넣을 수 있다");
-            if (Save.Open) Diary.Saw("trap " + n, Save.Clock());
-        }
         if (t < Rises) return;
         walker.Seated = false;
         act = Act.None;

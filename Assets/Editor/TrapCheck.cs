@@ -30,6 +30,7 @@ public static class TrapCheck
         typeof(Walker).GetField("eye", BindingFlags.NonPublic | BindingFlags.Instance)?.SetValue(walker, eye);
         bool Step(string what, System.Action act) { try { act(); return true; } catch (System.Exception e) { Debug.LogError($"TRAP STEP FAILED {what}: {e}"); return false; } }
         Step("hands", hands.Setup);
+        if (!player.GetComponent<Rests>()) CampLifeBuilder.Forks(player); // a world built before the rests has none, and the trap no stake
         Step("wildlife", () => Object.FindAnyObjectByType<Wildlife>().Begin());
         foreach (var other in player.GetComponents<Chore>()) if (other is not (Pouch or Trap or Stool or Rests or Anchoring)) Object.DestroyImmediate(other); // as HandsCheck: the boat's Rower and the like cannot begin outside play
         Step("camper", camper.Begin);
@@ -55,12 +56,37 @@ public static class TrapCheck
         Debug.Log($"TRAP stand {standFlat}, water {k.level:0.00}, half {k.half:0.00}; depth 1.5 m before it {Deep(1.5f):0.00}, 1.9 m {Deep(1.9f):0.00}, 2.5 m {Deep(2.5f):0.00}, 3 m {Deep(3):0.00}");
         void Eye(string what) { if (eye.position.y < Bed(new Vector2(eye.position.x, eye.position.z)) + 0.3f || eye.position.y < k.level + 0.2f) throw new System.Exception($"TRAP the eye is in the ground or the water {what}: {eye.position}"); }
         void LookAt(Vector3 p) { var d = p - eye.position; player.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0); walker.Pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg; eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); }
-        void Play(float seconds) { for (float t = 0; t < seconds - 1e-4f; t += Dt) { camper.Held[0] = camper.Held[1] = null; trap.Tick(Dt, default); eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); hands.Draw(Dt); } }
+        // The open end of a sleeve must not be seen: whether the ball at the shoulder comes into the picture, every frame.
+        int ends = 0, frames = 0; float short_ = 0; string shortAt = ""; var wanted = new HandPose(); float worst = 1; string when = "";
+        void Sleeves(string what)
+        {
+            frames++;
+            float ty = Mathf.Tan(Settings.Now.fieldOfView * Mathf.Deg2Rad / 2), tx = ty * Wide / High;
+            foreach (var arm in (Arm[])typeof(Hands).GetField("arms", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(hands))
+            {
+                if (!arm.gameObject.activeInHierarchy) continue;
+                var p = eye.InverseTransformPoint(((Transform)typeof(Arm).GetField("ball", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(arm)).position);
+                float outside = Mathf.Max((Mathf.Abs(p.x) - tx * p.z) / Mathf.Sqrt(1 + tx * tx), (Mathf.Abs(p.y) - ty * p.z) / Mathf.Sqrt(1 + ty * ty)) - 0.059f; // metres past the picture's edge
+                int h = arm.side < 0 ? 0 : 1;
+                if (camper.Held[h] is { Closed: >= 1 } hold)
+                {
+                    hold.Place(arm.side, wanted);
+                    float gap = Vector3.Distance(wanted.Wrist, ((Transform)typeof(Arm).GetField("hand", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(arm)).position);
+                    if (gap > 0.02f && frames % 8 == 0) Debug.Log($"TRAP hand off its hold {what}: {arm.side}, {gap * 100:0.0} cm");
+                    if (gap > short_) (short_, shortAt) = (gap, what);
+                }
+                if (outside < worst) (worst, when) = (outside, what);
+                if (outside < 0) { ends++; if (ends % 6 == 1) Debug.Log($"TRAP sleeve end in view {what}: {arm.side}, {outside * 100:0.0} cm, pitch {walker.Pitch:0}, at {p}"); }
+            }
+        }
+        float ran = 0;
+        void Play(float seconds) { for (float t = 0; t < seconds - 1e-4f; t += Dt) { camper.Held[0] = camper.Held[1] = null; trap.Tick(Dt, default); eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); hands.Draw(Dt); if (trap.Busy) Sleeves($"playing {ran += Dt:0.00}"); } }
         var rt = new RenderTexture(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var image = new Texture2D(Wide, High, TextureFormat.RGB24, false);
         void Shot(string name)
         {
             Eye(name);
+            if (Object.FindAnyObjectByType<Guide>() is { glow: { } glow }) glow.enabled = Glow.Tick(1);
             cam.targetTexture = rt; BodyCheck.Render(cam, 24); RenderTexture.active = rt;
             image.ReadPixels(new Rect(0, 0, Wide, High), 0, 0);
             File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(90));
@@ -88,6 +114,8 @@ public static class TrapCheck
         if (!trap.Set) Step("laid by hand", () => trap.Place(new Vector3(aim.x, Brook.Bed(aim, out float by) ? by : Bed(aim), aim.y), Mathf.Atan2(-k.along.x, -k.along.y) * Mathf.Rad2Deg, clock, true, 4711, stand + new Vector3(over.x, 0, over.y) * 0.6f));
         var laid = trap.State;
         Debug.Log($"TRAP laid in {k.level - laid.at.y:0.00} m of water at {laid.at}, peg {laid.bank}, mouth to {laid.yaw:0}");
+        Step("stake", () => { var high = eye.localPosition; eye.localPosition = high - Vector3.up * 0.7f; LookAt(laid.bank + Vector3.up * 0.12f); Shot("2-stake"); eye.localPosition = high; });
+        Settings.Now.guide = 1; // the minnows' outline
         // 06:30: three fish in it. Lifted by the cord, from the stand.
         int seed = 1; while (TrapDice.Caught(seed, laid.laid, 24 + 30.5, true) != 3) seed++;
         trap.Place(laid.at, laid.yaw, laid.laid, true, seed, laid.bank);
@@ -98,7 +126,7 @@ public static class TrapCheck
         if (trap.Busy) Debug.Log("TRAP lifted by E");
         int drawn = (int)typeof(Trap).GetField("strokes", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(trap); float up = 0.8f + 0.6f * drawn;
         Debug.Log($"TRAP {drawn} strokes");
-        float[] at = { 0.95f, up - 0.95f, up - 0.1f, up + 0.45f, up + 1.35f, up + 2.35f, up + 3.2f, up + 4.0f };
+        float[] at = { 1.6f, up + 0.3f, up + 0.6f, up + 0.85f, up + 1.35f, up + 2.35f, up + 2.8f, up + 4.0f, up + 5.2f, up + 5.55f, up + 6.2f };
         float now = 0;
         for (int i = 0; i < at.Length; i++)
         {
@@ -109,7 +137,7 @@ public static class TrapCheck
                 {
                     camper.Held[0] = camper.Held[1] = null; trap.Tick(Dt, default);
                     eye.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); // Walker does it in play
-                    hands.Draw(Dt);
+                    hands.Draw(Dt); Sleeves($"lifting {now:0.00}");
                 }
                 Shot($"3-lift-0630-{frame + 1}-{at[frame]:0.00}s");
             });
@@ -117,6 +145,7 @@ public static class TrapCheck
         }
         Step("end", () => { Play(2.2f); Shot("4-in-the-arms"); });
         Debug.Log($"TRAP lifted {TrapDice.Caught(seed, laid.laid, 24 + 30.5, true)} fish, in the arms again: {trap.State.where == 1}, bag {camper.FishInBag}");
+        Debug.Log($"TRAP sleeve ends in view in {ends} of {frames} frames; nearest {worst * 100:0.0} cm past the edge at {when}; a hand at most {short_ * 100:0.0} cm off its hold at {shortAt}");
         Debug.Log("TRAP SEEN " + Path.GetFullPath(folder));
     }
 }

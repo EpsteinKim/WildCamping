@@ -19,6 +19,8 @@ public class Whittling : Chore
     Angler angler;
     Pouch pouch;
     Shavings shavings;
+    readonly Blank[] blanks = new Blank[2]; // the two forms while they are cut
+    float bitten; // how far along the wood this stroke has cut
     Transform wood, turned, fingers, knife, shoulder, pebble; // turned: what is rolled in the fist, all of the wood
     readonly Transform[] bodies = new Transform[2], fits = new Transform[2], tails = new Transform[2];
     GameObject stick;
@@ -67,6 +69,7 @@ public class Whittling : Chore
         for (int i = 0; i < 2; i++)
         {
             (bodies[i], fits[i]) = (angler.CarvedPart(i == 0 ? "slim" : "stout", turned, skin), angler.CarvedPart(i == 0 ? "slim_fit" : "stout_fit", turned, skin));
+            blanks[i] = new Blank(bodies[i], i == 1);
             tails[i] = with == Food.Feather ? angler.Tail(i == 1, turned, skin) : angler.HairTail(i == 1, turned);
         }
         var bare = angler.CarvedPart("stick", turned, skin);
@@ -86,6 +89,7 @@ public class Whittling : Chore
         knife = new GameObject("Knife").transform;
         angler.CarvedPart("knife", knife, skin);
         onKnife = HandHold.Pinch(knife, new Vector3(0, 0, -0.008f), Vector3.forward, Vector3.up, Grips.Knife);
+        (onKnife.Pose(1).Bend[0, 1], onKnife.Pose(1).Bend[0, 2]) = (4, 12); // on the back of the blade; bent as round a bar, the tip lay beside it
         foreach (var thing in new[] { wood, fingers, knife }) Bounce.On(thing);
     }
 
@@ -132,6 +136,9 @@ public class Whittling : Chore
             var now = (work.Cut & (Cut.Weighted | Cut.Dark)) | (Cut)(32 * (1 + Mathf.RoundToInt(done * 3)));
             if (now != painted && (step != Step.Load || work.T > 1.2f)) { painted = now; angler.Paint(skin, work.Cut, 0, done); }
         }
+
+        if (step == Step.Weight) for (int i = 0; i < 2; i++) { blanks[i]?.Scrape(1 - Mathf.Exp(-4 * dt)); blanks[i]?.Show(); }
+        if (step > Step.Weight || step == Step.Weight && work.T > 1.2f) Smooth();
 
         float dressed = step == Step.Dress ? work.T : step >= Step.Seen ? 9 : 0;
         for (int i = 0; i < 2; i++)
@@ -180,14 +187,36 @@ public class Whittling : Chore
             // It bites slowly, gathers way and slips out at the end; then back over the wood to where the next one begins. The blade draws a little as it goes, each time at another slant.
             float push = stroking ? Mathf.Pow(Mathf.InverseLerp(0.08f, 0.6f, f), 1.9f) : 0, back = Ease(0.66f, 1, f), draw = push * (1 - back);
             float at = Mathf.Lerp(Bites(m) + (0.024f + 0.012f * Random01(m, 1)) * push + 0.007f * Ease(0.58f, 0.68f, f), Bites(m + 1), back), leave = 0;
-            float clear = stroking ? (f < 0.6f ? (m == Shows ? 0.012f : 0.003f) * (1 - Ease(0, 0.08f, f)) - 0.0002f : 0.003f * back + 0.013f * Mathf.Sin(Mathf.PI * Mathf.InverseLerp(0.6f, 1, f))) : 0.012f;
+            float clear = stroking ? (f < 0.6f ? (m == Shows ? 0.012f : 0.003f) * (1 - Ease(0, 0.08f, f)) : 0.003f * back + 0.013f * Mathf.Sin(Mathf.PI * Mathf.InverseLerp(0.6f, 1, f))) : 0.012f;
             if (step == Step.Dress) (at, leave) = (Tail - 0.004f, Mathf.Max(1 - Ease(0, 0.2f, dressed), Ease(0.38f, 0.62f, dressed)));
             if (step == Step.Dress) clear = 0.05f * leave;
             blade = Quaternion.AngleAxis(Mathf.Lerp(Slant(m), Slant(m + 1), back) + 7 * draw, off) * blade;
             var turn = Quaternion.LookRotation(blade, -(along * 0.93f - off * 0.37f));
-            var edge = wood.position + along * at + off * (Skin(at, cut, form, turned.InverseTransformDirection(off)) + clear) + (eye.right * 0.12f - eye.up * 0.25f) * leave;
-            if (stroking) shavings.Cut(edge, along, off, f);
-            knife.SetPositionAndRotation(edge - turn * new Vector3(0, -0.01f, 0.09f - 0.018f * draw), turn);
+            // The edge goes down through the bark into the wood, a millimetre or two under what stands before it, and comes up again where the shaving breaks off. Behind it the wood is flat.
+            var way = turned.InverseTransformDirection(off);
+            float deep = Bark;
+            if (stroking)
+            {
+                float more = 0.0006f * (1 - m / (Shows + Cuts - 1f)) + 0.0016f * Mathf.Pow(Mathf.InverseLerp(0.8f, 1, push), 2);
+                var block = blanks[form];
+                deep = Mathf.Lerp(Bark, block.Reach(at, way) + more, Mathf.InverseLerp(Bites(m), Bites(m) + 0.006f, at));
+                if (f < 0.08f) bitten = Bites(m);
+                else if (f < 0.6f && at > bitten)
+                {
+                    // Both forms, for the other may still be asked for. And a rough one on the far side, all along, as if there had been more strokes than these few: a later one goes over it.
+                    foreach (var b in blanks)
+                    {
+                        b.Lay(way, bitten - 0.0013f, at, b == block ? deep - block.Reach(at, way) : more);
+                        if (bitten <= Bites(m)) b.Lay(Quaternion.Euler(0, 0, 188) * way, Bites(m), 1, 0.0013f);
+                    }
+                    block.Show();
+                    bitten = at;
+                }
+                if (f > 0.62f) blanks[1 - form].Show();
+            }
+            var edge = wood.position + along * at + off * (deep + clear) + (eye.right * 0.12f - eye.up * 0.25f) * leave;
+            if (stroking) shavings.Cut(edge, turn * Vector3.up, turn * Vector3.right * Mathf.Sign(Vector3.Dot(turn * Vector3.right, off)), f);
+            knife.SetPositionAndRotation(edge - turn * new Vector3(0, -0.01f, 0.097f - 0.012f * draw), turn);
             camper.Held[1] = onKnife;
         }
         else if (working)
@@ -209,19 +238,11 @@ public class Whittling : Chore
     static float Bites(int m) => CutTo(m) - 0.002f - 0.002f * Random01(m, 2);
     static float Slant(int m) => 14 * Random01(m, 3) - 9;
 
-    /// How far the wood reaches at `z` towards `way`, m: bark, the cone where it ends, or the lure (the measures of Shape in Tools/make_carved.py, without its facets).
-    static float Skin(float z, float cut, int form, Vector3 way)
-    {
-        if (z < cut) return Bark;
-        var (length, high, wide, tail) = form == 1 ? (0.062f, 0.0088f, 0.0076f, 0.40f) : (0.070f, 0.0056f, 0.0046f, 0.44f);
-        float t = Mathf.Clamp01((Nose - z) / length);
-        float full = t < 0.33f ? 0.36f + 0.64f * Mathf.Pow(Mathf.Sin(Mathf.PI / 2 * t / 0.33f), 0.72f) : tail + (1 - tail) * Mathf.Pow(0.5f + 0.5f * Mathf.Cos(Mathf.PI * (t - 0.33f) / 0.67f), 0.9f);
-        float body = full * new Vector2(way.x * wide, way.y * high).magnitude - way.y * (0.0004f + 0.0010f * full * high / 0.006f);
-        return Mathf.Max(body, Mathf.Lerp(Bark, 0, (z - cut) / 0.0165f));
-    }
+    void Smooth() { for (int i = 0; i < 2; i++) { blanks[i]?.Finish(); blanks[i] = null; } }
 
     void End(bool made)
     {
+        Smooth();
         work = null;
         Ended?.Invoke(made);
         foreach (var thing in new[] { wood.gameObject, fingers.gameObject, knife.gameObject }) Pot.Discard(thing);

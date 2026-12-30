@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// What the knife takes off (Whittling): with each stroke a curl of pale wood that grows on the edge and a dark flake of bark. They drop between the hands and lie by the fire
+/// What the knife takes off (Whittling): with each stroke a thin ribbon of pale wood that climbs over the blade from the edge and rolls up, and a dark flake of bark. They drop between the hands and lie by the fire
 /// until the next lure is whittled or one has walked off. A dozen at most, made once; a chore only so that the camp's clock moves it, it never has the hands.
 public class Shavings : Chore
 {
@@ -18,8 +18,8 @@ public class Shavings : Chore
     public override string Offer(CampSpot spot) => "";
     public override void Use(CampSpot spot) { }
 
-    /// Once a frame while the wood is cut: the edge, the way it goes, what is up from the wood, and how far through the stroke it is, 0 to 1.
-    public void Cut(Vector3 edge, Vector3 along, Vector3 up, float stroke)
+    /// Once a frame while the wood is cut: the edge, the way up the blade to its back, the way off its upper side, and how far through the stroke it is, 0 to 1.
+    public void Cut(Vector3 edge, Vector3 back, Vector3 off, float stroke)
     {
         if (!bits[0]) Make();
         cut = true;
@@ -31,13 +31,37 @@ public class Shavings : Chore
         {
             grows = next;
             next = (next + 2) % Most;
-            Show(grows + 1, edge, along, up);
-            Let(grows + 1, along * 0.1f + up * 0.35f);
-            Show(grows, edge, along, up);
+            Show(grows + 1, edge, back, off);
+            Let(grows + 1, back * 0.1f + off * 0.35f);
+            Show(grows, edge, back, off);
         }
-        // The curl rolls up before the blade as it goes.
-        bits[grows].SetPositionAndRotation(edge, Quaternion.LookRotation(along, up));
-        bits[grows].localScale = Size(grows) * Mathf.Lerp(0.15f, 1, (stroke - 0.12f) / (Off - 0.12f));
+        bits[grows].SetPositionAndRotation(edge, Quaternion.LookRotation(back, off));
+        Roll(grows, Mathf.Lerp(0.004f, Longest, Mathf.Pow((stroke - 0.12f) / (Off - 0.12f), 1.2f)));
+    }
+
+    const int Rows = 34;
+    const float Longest = 0.075f;
+    readonly Mesh[] ribbons = new Mesh[Most];
+    static readonly Vector3[] at = new Vector3[Rows * 4];
+
+    /// The ribbon as long as it is now: thick at the edge, where it is still wood, up over the bevel, then in a roll that is tightest at the end that came off first.
+    void Roll(int i, float length)
+    {
+        float y = 0, z = 0, turn = 13 * Mathf.Deg2Rad, step = length / (Rows - 1), side = i % 4 == 0 ? 1 : -1, open = 0.0080f + 0.0003f * (i * 5 % 7);
+        for (int k = 0; k < Rows; k++)
+        {
+            float u = k * step, left = length - u;
+            float half = 0.0027f * Mathf.Lerp(0.3f, 1, Mathf.SmoothStep(0, 1, left / 0.012f)) * (1 + 0.10f * Mathf.Sin(u * 700 + i)), thick = Mathf.Lerp(0.0009f, 0.00028f, u / 0.005f), x = side * (0.16f * u + 0.0004f * Mathf.Sin(u * 260 + i));
+            var up = new Vector3(0, Mathf.Cos(turn), -Mathf.Sin(turn)) * thick;
+            var p = new Vector3(x, y, z);
+            var across = new Vector3(half, 0, 0);
+            (at[k * 4], at[k * 4 + 1], at[k * 4 + 2], at[k * 4 + 3]) = (p - across, p + across, p + across + up, p - across + up);
+            y += Mathf.Sin(turn) * step;
+            z += Mathf.Cos(turn) * step;
+            turn += step * Mathf.Clamp01((u - 0.010f) / 0.006f) / Mathf.Max(0.0025f, open - 0.05f * u);
+        }
+        ribbons[i].SetVertices(at);
+        ribbons[i].RecalculateNormals();
     }
 
     public override void Tick(float dt, Press press)
@@ -60,7 +84,7 @@ public class Shavings : Chore
     void Drop()
     {
         if (grows < 0) return;
-        Let(grows, bits[grows].forward * 0.25f + Vector3.up * 0.2f);
+        Let(grows, Vector3.up * 0.2f - Vector3.ProjectOnPlane(bits[grows].forward, Vector3.up).normalized * 1.1f); // away from the body, as the knife goes: straight down they lay in one heap under the edge of the stool, out of sight
         grows = -1;
     }
 
@@ -75,15 +99,15 @@ public class Shavings : Chore
     void Let(int i, Vector3 way)
     {
         falls[i] = true;
-        speed[i] = way + new Vector3(Mathf.Sin(i * 5.1f), 0, Mathf.Cos(i * 3.7f)) * 0.12f;
+        speed[i] = way + new Vector3(Mathf.Sin(i * 5.1f), 0, Mathf.Cos(i * 3.7f)) * (i % 2 == 0 ? 0.9f : 0.5f);
         var from = bits[i].position;
-        bool hit = Physics.Raycast(from, Vector3.down, out var ground, 3, ~0, QueryTriggerInteraction.Ignore);
+        bool hit = Physics.Raycast(from + new Vector3(speed[i].x, 0, speed[i].z) / Drag, Vector3.down, out var ground, 3, ~0, QueryTriggerInteraction.Ignore);
         floor[i] = hit ? ground.point.y + 0.001f : from.y - 1.2f;
-        lies[i] = Quaternion.FromToRotation(Vector3.up, hit ? ground.normal : Vector3.up) * Quaternion.Euler(0, i * 137, i % 2 == 0 ? i % 4 * 45 : i % 4 == 1 ? 180 : 0);
+        lies[i] = Quaternion.FromToRotation(Vector3.up, hit ? ground.normal : Vector3.up) * Quaternion.Euler(0, i * 137, i % 2 == 0 ? i * 13 % 50 - 25 : i % 4 == 1 ? 180 : 0);
     }
 
-    /// No two alike; every other curl rolls the other way.
-    static Vector3 Size(int i) => new Vector3(i % 4 == 0 ? 1 : -1, 1, 1) * (0.8f + 0.09f * (i * 5 % 7));
+    /// No two flakes alike; the ribbons differ by themselves.
+    static Vector3 Size(int i) => i % 2 == 0 ? Vector3.one : Vector3.one * (0.8f + 0.09f * (i * 5 % 7));
 
     void Make()
     {
@@ -94,8 +118,29 @@ public class Shavings : Chore
             var part = angler.CarvedPart(i % 2 == 0 ? "curl" : "flake", bits[i], angler.carvedSkin);
             part.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             bits[i].gameObject.SetActive(false);
+            if (i % 2 == 0) part.GetComponent<MeshFilter>().sharedMesh = ribbons[i] = Ribbon();
+            Bounce.On(bits[i]); // the same light as the wood it comes off: under the bare sky of dusk it was grey beside it
         }
     }
 
-    void OnDestroy() { foreach (var bit in bits) if (bit) Pot.Discard(bit.gameObject); }
+    /// Its under side, which slid over the steel, its upper side and the two rims, in the ribbon's place of the lure's picture (make_carved.py).
+    static Mesh Ribbon()
+    {
+        var uv = new Vector2[Rows * 4];
+        var faces = new int[(Rows - 1) * 24];
+        for (int k = 0; k < Rows; k++) for (int c = 0; c < 4; c++) uv[k * 4 + c] = new Vector2(0.885f + 0.075f * (c == 0 ? 0.02f : c == 1 ? 0.47f : c == 2 ? 0.53f : 0.97f), 0.51f + 0.48f * k / (Rows - 1));
+        for (int k = 0, f = 0; k < Rows - 1; k++) for (int c = 0; c < 4; c++)
+        {
+            int a = k * 4 + c, b = k * 4 + (c + 1) % 4;
+            foreach (int v in new[] { a, b, a + 4, b, b + 4, a + 4 }) faces[f++] = v;
+        }
+        var tangents = new Vector4[Rows * 4];
+        System.Array.Fill(tangents, new Vector4(1, 0, 0, 1));
+        var mesh = new Mesh { name = "Ribbon of wood" };
+        mesh.MarkDynamic();
+        (mesh.vertices, mesh.uv, mesh.triangles, mesh.tangents, mesh.bounds) = (new Vector3[Rows * 4], uv, faces, tangents, new Bounds(Vector3.zero, Vector3.one * 0.09f));
+        return mesh;
+    }
+
+    void OnDestroy() { foreach (var ribbon in ribbons) if (ribbon) Pot.Discard(ribbon); foreach (var bit in bits) if (bit) Pot.Discard(bit.gameObject); }
 }

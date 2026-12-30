@@ -37,3 +37,8 @@
    - For every chore: `Hands` goes from an `Empty` hold to the next in a low arc with loose fingers, 0.3 to 0.55 s by how far it is; a hand let go of all goes limp finger by finger, left and right differently.
    - `HandHold.Gather(on)` with `Grips.Gathering` and `Gaping`: palm down over small slim things. Reckoned by Tools/hands/gather.py. Fit for fish, twigs and pebbles; only the trap uses it so far.
    - Changed after the run, NOT seen: a hand let go with its palm up sinks instead of rising at the wrist.
+
+13. Hands cut off at the wrist under water, and white skin (seventh and eighth run, 2026-12-30).
+   - The sleeve was there all the time. Wet cloth under water, with the water's own light over it, came out as bright as the bed (0.057 to 0.061 against 0.084; skin 0.33), so one saw hands without arms. Making the wet LESS dark brings it to the very colour of the bed (0.45 as dark: 0.082 to 0.089); it must be darker: `Arm.Sunk = 1.6`, coming on in half a second in play. "0 frames of the sleeve's end" counts only the end at the elbow: look at the picture.
+   - The skin was the check's fault, not the game's: TrapCheck never called `Bounce.Refresh`, which the game does 4 times a second, and left the exposure to itself. With both, as in WalkCheck.Shot, the hands keep 0.27 to 0.29 of the light at 6:30 and are skin coloured. Any check with its own Shot needs the same.
+   - NOT seen: the half second in which the sleeve darkens (outside play mode it is there at once).

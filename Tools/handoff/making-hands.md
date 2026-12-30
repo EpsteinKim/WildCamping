@@ -39,3 +39,11 @@ Proposed: iron lying in the coals, its tip dull red; taken up (0.6 s), carried o
 ## For the hands
 - New: a fist from above with the thumb on the end (4). The rest is there: `Pinch`, `Grips.Knife`, `Kettle.onSpoon`, `HandHold.Gather` for taking up fibres, lumps and chips.
 - Set `Empty` on a hold whose hand goes on to another thing, and leave no frame without a hold between them (trap.md 12).
+
+## Built (2026-12-30)
+`Making` keeps time, stuff and words; a `Handwork` shows things and hands (`Comes`, `Show`, `After`, `Leaves`, `Clear`). Look: `UNITY_LIMIT=300 Tools/unity.sh WalkCheck.Handworks "WALKED"` (cord, fat, resin, then the trap; with the trap first the next scene hung at its first picture, cause not found).
+- `Melting` (2 and 3): walks to the fire, kneels, cup of the flask at the edge of the coals, stick in the left, three pieces, twig in the right; then the cup is taken with a cloth and tilted. Without a burning fire, or without the flask's cup, the old rubbing is shown. Seen: hands 0.0 cm off their holds, arms and words good.
+  - The bed of raked coals is 36 cm across: raked to 0.28 m its lumps stood up inside the cup (0.31 m). Reckoned for 36 directions, at 0.12 none is under it. NOT seen since.
+  - Shortcuts: the cup already stands there when one arrives; nothing is poured into another vessel; no step bob on the way.
+- `Twisting` (1): 1.6 s a wrap. In the first run the hands were under the lower edge (24 degrees down, and the view narrows to 0.64 while making). Raised to 8 degrees; NOT seen: neither fingers nor strands have been judged yet.
+- Not begun: scraping with a knife, burning a mark.

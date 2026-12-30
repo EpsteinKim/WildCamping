@@ -50,11 +50,11 @@ public static class Crafts
             if (s.all.Count > 0) return ("bell", Why + "마른 잔가지 두 개로 모닥불 곁에서 받침을 깎으세요");
         }
         if (s.vigil && !s.told("vigil"))
-            return ("vigil", "밤 물가는 쌀쌀합니다. 냄비에 물을 끓여 T로 보온병에 담아 가면 기다리며 마십니다");
+            return ("vigil", "밤 물가는 쌀쌀합니다. 국이나 차를 끓여 T로 보온병에 담아 가면 기다리며 마십니다");
         if (s.stool && !s.told("stool"))
             return ("stool", "물가에 앉아서 방울을 기다릴 수 있습니다. 도끼 곁의 통나무를 보고 F로 드세요");
         if (s.rack && s.ate && s.bag > 1 && s.small && !s.told("drying"))
-            return ("drying", "작은 물고기는 말리면 불 없이도 먹습니다. 모닥불 옆 장대를 보고 E로 거세요");
+            return ("drying", "작은 물고기를 말리면 밤 물가에서 먹기 좋습니다. 모닥불 옆 장대를 보고 E로 거세요");
         // Not before the first meal, or a few fish let go: until then the corner leads from one thing to the next.
         if (!s.ate && s.all.Count < 3) return default;
         if (s.whittle && !s.told("whittle")) return ("whittle", "잔가지로 루어를 깎을 수 있습니다. 모닥불 곁에서 Tab으로 마른 잔가지를 골라 E를 누르세요");
@@ -89,6 +89,6 @@ public static class Crafts
     /// `now`: it has the bait already, and will let go of it in a few seconds; the catfish gives no warning before. `near`: the rod is within reach.
     public static string Bells(string side, string down, bool now = false, bool near = false) =>
         now ? $"{(down == null ? "" : down + " 내려놓고 ")}{side}의 낚싯대로! 방울이 세게 울린다. {(near ? "지금 왼쪽 버튼으로" : "뛰어가 왼쪽 버튼으로")} 챕니다"
-        : down == null ? side + "에서 방울이 톡톡 울린다. 낚싯대로 돌아가, 세게 울리면 왼쪽 버튼으로 챕니다"
+        : down == null ? side + "에서 방울이 톡톡 울린다. " + (near ? "" : "낚싯대로 돌아가, ") + "세게 울리면 왼쪽 버튼으로 챕니다"
         : $"{down} 내려놓고 {side}의 낚싯대로! 방울이 세게 울리면 왼쪽 버튼으로 챕니다";
 }

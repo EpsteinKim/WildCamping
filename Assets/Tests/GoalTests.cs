@@ -316,6 +316,10 @@ public class GoalTests
         Assert.That(Step(), Does.Contain("T  보온병").And.Contain("방울이 세게"));
         s.seat = 1;
         Assert.That(Step(), Does.Contain("통나무를 보고 E  앉기"));
+        (s.seat, s.dried) = (2, true);
+        Assert.That(Step(), Does.Contain("Tab  말린 생선"));
+        (s.dried, s.soup) = (false, true);
+        Assert.That(Step(), Does.Contain("T  보온병의 국"));
         (s.seat, s.tea) = (2, 0);
         Assert.That(Step(), Does.Contain("N  수첩"));
         s.rings = true;

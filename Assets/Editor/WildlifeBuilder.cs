@@ -47,7 +47,7 @@ public static class WildlifeBuilder
         Rig Little(string name) { var skin = Skin(name, name + "_d.jpg", false, 0.55f, Color.white); skin.SetFloat("_Metallic", 0.2f); return Model(name, skin, eye, 2, 0.012f, 0.0022f); }
         (w.minnow, w.smelt) = (Little("minnow"), Little("smelt"));
         w.damselfly = Model("damselfly", Skin("damselfly", "damselfly_d.png", true, 0.65f, Color.white), eye, 0, 0.03f, 0.0025f);
-        w.moth = Model("moth", Skin("moth", "moth_d.jpg", false, 0.1f, Color.white, thin: true), eye, 0, 0.002f);
+        w.moth = Model("moth", Skin("moth", "moth_d.jpg", false, 0.1f, MothTint, thin: true), eye, 0, 0.002f);
         w.midge = Midge();
         w.blot = CampBuilder.Asset("blot", "WildCamping/Blot");
         w.ring = Ring();
@@ -71,6 +71,9 @@ public static class WildlifeBuilder
         if (m.shader != shader) EditorUtility.CopySerialized(new Material(shader) { name = m.name }, m); // it was a lit one, with textures and keywords of its own
         return m;
     }
+
+    /// A hand from the flame a white one burnt out to a yellow scrap.
+    internal static readonly Color MothTint = new(0.3f, 0.29f, 0.28f);
 
     static Material Skin(string name, string colour, bool feathers, float smooth, Color tint, string normal = null, bool thin = false)
     {

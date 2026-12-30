@@ -30,6 +30,8 @@ public class ChoreSounds : MonoBehaviour
         var pouch = player.GetComponent<Pouch>();
         pouch.Opened += open => Near(cloths, 0.3f, open ? 1.4f : 1.2f);
         pouch.Ate += _ => Near(sips, 0.25f, 1.3f);
+        if (!player.TryGetComponent<Nibbling>(out var nibbling)) nibbling = player.gameObject.AddComponent<Nibbling>(); // as Pouch has it, whichever comes first
+        nibbling.Bit += () => Near(snaps, 0.12f, 0.8f);
 
         var k = player.GetComponent<Kettle>();
         kettle = k.pot;

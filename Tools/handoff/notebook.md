@@ -124,3 +124,14 @@ Weakest first: (1) nothing looks ahead; (2) what was seen is lost with the hint;
 - 방석은 Stool.Stuffed가 만든 메시(578 꼭짓점, 삼각형 1024), 재질은 주머니 천. 접은 천(pouch.folded)은 세워진 모양이라 깔개로 못 쓴다.
 - 통나무를 든 동안, 그리고 대를 걸치고 앉아 있는 동안 둘레의 테두리는 꺼진다(Guide.Outline).
 - 그림: WalkCheck.Seat, Logs/walk/485(처음), 487(고친 뒤). s4-pad, s6-rising은 검사에 넣었으나 아직 찍지 않음.
+
+## 밤참 (2026-12-30)
+- 셋(말린 생선, 국, 사진) 가운데 밤참을 끝까지 지었다. 사진은 이미 종류별 쪽에 붙는다(Notebook.Print, Photos.Best). 말린 생선과 국은 물가에서 쓸 데가 없었다: 말린 생선은 몸을 데우지도 않았고, 보온병은 생선국을 받지 않았다.
+- `Camp/Nibbling.cs`(새 파일, Pouch.Awake가 붙인다): 주머니에서 E로 고르면 꼬리를 쥐고, 왼쪽 버튼 한 번에 한 입, 세 입이면 끝. Tab은 넣기이고 다음에 먹던 데서 잇는다. 방울이 세게 울릴 때 누르면 바로 채기(보온병 잔과 같다).
+- `Warmth.Fed`(저장 "warmthFed"): 먹은 뒤 15분 동안 몸이 절반 빠르기로 식는다. 말린 생선 하나 1, 국 한 잔 0.4. 찬 몸은 손과 입김에만 보인다. 입질, 챔, 힘은 그대로.
+- `StewSim.Pours`: 뜨겁고, 물이 있고, 익었으면 보온병에 담긴다. `Flask.Soup`.
+- 말하는 때: 장대에서 거둘 때, 국을 담을 때, 저녁 불가(Crafts vigil, 이제 물가 자리가 있어도), 앉아 기다릴 때(Goals.Waits), 수첩의 자리 쪽(말린 생선, 보온병). 일기는 `supper `와 `made `를 하루 글로 쓴다(Diary.Supper, Diary.Made).
+- 등불 앞 노란 조각은 둘이었다: 나방(Moths, 폭 40 mm에 흰빛)과 날벌레(반지름 3 mm짜리 원판). 나방은 14~25 mm, 두 마리, 어두운 빛(WildlifeBuilder.MothTint, 세계를 다시 지어야 든다). 날벌레는 등불 둘레로 옮기고 줄였다. 마지막 줄임(Swarm.shader의 ByLamp)까지 찍어 확인함(Logs/walk/480).
+- Swarm.shader에서 `real`을 변수 이름으로 쓰지 말 것: HDRP에서 float로 바뀌어, 그 뒤에 float를 선언하면 셰이더가 통째로 깨진다.
+- 남은 것: 말린 생선의 뜯긴 끝. 그림이 아니라 모양 문제다. 뜯긴 자리를 덮는 면이 없고, 껍질의 끝점들만 들쭉날쭉 모인다(Nibbling.Tear). 짧은 결이 선 살 단면을 따로 만들어야 한다.
+- 검사 사진에서 "날벌레 떼" 표시가 떼 없는 자리에 남는 것은 검사에서만 그렇다: 편집기에서는 Time.time이 가지 않아 Glow.Note가 0.5초 뒤에 지워지지 않는다.

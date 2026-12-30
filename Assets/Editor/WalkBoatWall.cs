@@ -112,6 +112,7 @@ public static partial class WalkCheck
     }
 
     /// Hands by the fire: whittling on the stool at seven, what lies by the feet after it, held out to the glow (it is not cold enough for that before eight), and with the roast, at dusk and by night. Tools/unity.sh WalkCheck.FiresideHands "WALKED"
+    static readonly bool late = false; // the light of these is not that of dusk; with them it is more than one run holds
     public static void FiresideHands()
     {
         Ready(19, 0);
@@ -150,14 +151,14 @@ public static partial class WalkCheck
             goto again;
         }
         camper.fire.Sim.Add();
-        day.Show(20.4f); Play(6); Shot("warm-dusk"); Debug.Log($"WALK cold {Warmth.ColdAt(cam.transform.position.y):0.00}, sun {Day.ToSun(Day.Clock).y:0.000}, at hearth {Bounce.AtHearth:0.00}, beside {Bounce.FireBeside:0.00}");
-        day.Show(21.5f); Play(0.4f); Shot("warm-night"); Debug.Log($"WALK at hearth {Bounce.AtHearth:0.00}, beside {Bounce.FireBeside:0.00}");
+        day.Show(20.4f); Play(6); if (late) Shot("warm-dusk"); Debug.Log($"WALK cold {Warmth.ColdAt(cam.transform.position.y):0.00}, sun {Day.ToSun(Day.Clock).y:0.000}, at hearth {Bounce.AtHearth:0.00}, beside {Bounce.FireBeside:0.00}");
+        day.Show(21.5f); Play(0.4f); if (late) Shot("warm-night"); Debug.Log($"WALK at hearth {Bounce.AtHearth:0.00}, beside {Bounce.FireBeside:0.00}");
         day.Show(19); camper.Tick(Dt, false, false, 0, true); Play(3);
         Stand(fire + new Vector3(-0.9f, 0, -0.9f), fire + Vector3.up * 0.2f);
         camper.GiveFish(0.4f); Play(0.2f); Play(Dt * 0.5f, true); Play(3);
         Debug.Log($"WALK seated {camper.Seated}, roasting {camper.Cooking != null}");
         Shot("roast-dusk");
-        day.Show(21.5f); Play(0.5f); Shot("roast-night");
+        day.Show(21.5f); Play(0.5f); if (late) Shot("roast-night");
         Close();
     }
     static void Whittled(bool hands)

@@ -19,6 +19,11 @@ public class Warmth : MonoBehaviour
     /// One sits on a pad of deer hair (Stool): what warms lasts as long as after a bath.
     public static bool Padded;
 
+    /// 0 to 1, what is left of a meal in the belly: while there is any, what warms lasts twice as long.
+    public static float Fed { get; private set; }
+    public static void Feed(float amount) => Fed = Mathf.Clamp01(Fed + amount);
+
+    const float FedLasts = 900; // s, most of a night
     const float DeepLasts = 900, Dries = 100;
 
     static float cold;
@@ -39,13 +44,14 @@ public class Warmth : MonoBehaviour
     /// A burning fire near by (FireSim.Warms).
     public static void Glow(float seconds) => Level = FireSim.Warms(Level, seconds);
 
-    void Awake() => (Level, Deep, Wet, Padded) = (0, 0, 0, false);
+    void Awake() => (Level, Deep, Wet, Padded, Fed) = (0, 0, 0, false, 0);
 
     void Start()
     {
         eye = GetComponentInChildren<Camera>().transform;
         climber = GetComponent<Climber>();
         Save.Part("warmth", () => Level, v => Level = Mathf.Clamp01(v));
+        Save.Part("warmthFed", () => Fed, v => Fed = Mathf.Clamp01(v));
         Save.Part("warmthDeep", () => Deep, v => Deep = Mathf.Clamp01(v));
     }
 
@@ -60,7 +66,8 @@ public class Warmth : MonoBehaviour
     {
         float dt = Time.deltaTime;
         if (dt <= 0) return;
-        Level = Mathf.Max(0, Level - dt / Lasts * (Deep > 0 || Padded ? 0.33f : 1));
+        Level = Mathf.Max(0, Level - dt / Lasts * (Deep > 0 || Padded ? 0.33f : 1) * (Fed > 0 ? 0.5f : 1));
+        Fed = Mathf.Max(0, Fed - dt / FedLasts);
         Deep = Mathf.Max(0, Deep - dt / DeepLasts);
         Wet = Mathf.Max(0, Wet - dt / Dries);
         cold = ColdAt(eye.position.y);

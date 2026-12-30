@@ -26,7 +26,7 @@ public class Midges : Creature
     readonly Vector4[] places = new Vector4[Clouds], looks = new Vector4[Clouds], leans = new Vector4[Clouds];
     Vector4 land; // for each, 1: a hill or wood behind it, and no sun on it
     Material specks;
-    static readonly int Swarm = Shader.PropertyToID("_Swarm"), Look = Shader.PropertyToID("_SwarmLook"), Lean = Shader.PropertyToID("_SwarmLean"), Air = Shader.PropertyToID("_SwarmAir"), Land = Shader.PropertyToID("_SwarmLand"), LampAt = Shader.PropertyToID("_SwarmLamp"), Candela = Shader.PropertyToID("_SwarmCandela");
+    static readonly int Swarm = Shader.PropertyToID("_Swarm"), Look = Shader.PropertyToID("_SwarmLook"), Lean = Shader.PropertyToID("_SwarmLean"), Air = Shader.PropertyToID("_SwarmAir"), Land = Shader.PropertyToID("_SwarmLand"), LampAt = Shader.PropertyToID("_SwarmLamp"), Candela = Shader.PropertyToID("_SwarmCandela"), ByLamp = Shader.PropertyToID("_SwarmByLamp");
     bool atLamp, caddis; // caddis: few and brown, fluttering low over the brook when the evening's swarms are gone
     float asked;
     bool wanted;
@@ -58,19 +58,19 @@ public class Midges : Creature
         for (int c = 0; c < Clouds; c++)
         {
             bool byLamp = lamp != null && c == 0;
-            float away = Flat(middle[c], w.Feet), much = byLamp ? 0.6f : hour;
+            float away = Flat(middle[c], w.Feet), much = byLamp ? 0.22f : hour;
             // Without the sun on them they are seen only before the sky, as one finds them in life: one that has a hill behind it is let go, and another dances where none is.
             // The first keeps near enough to be found without searching.
             stays[c] -= dt;
             bool lost = leaving || away > (c == 0 && !hatch ? 26 : reach[c]) || middle[c].y - w.eye.transform.position.y > 0.6f * away || // over the head of who has come near: one dances low before them instead
-                drowned[c] && !byLamp && stays[c] < 0 || c == 0 && (byLamp != atLamp || byLamp && Flat(middle[c], lamp.Value) > 4);
+                drowned[c] && !byLamp && stays[c] < 0 || c == 0 && (byLamp != atLamp || byLamp && (middle[c] - Round(lamp.Value)).sqrMagnitude > 0.3f);
             if (hatch && c > 0 && shown[c] > 0.5f) Over.Add(middle[c]); // not the first: too shallow under it
             if (lost && !leaving && shown[c] <= 0 && much > 0 && (look[c] -= dt) < 0) 
             {
                 look[c] = 0.5f; // twice a second: away from water in a hatch none is found
-                if ((byLamp ? lamp + Lamplight.Toward * 2 : Find(c)) is { } place)
+                if ((byLamp ? Round(lamp.Value) : Find(c)) is { } place)
                 {
-                    middle[c] = byLamp ? new Vector3(place.x, Wildlife.Still(place) + Low + 0.1f, place.z) : place;
+                    middle[c] = place;
                     if (c == 0) atLamp = byLamp;
                     brook[c] &= !byLamp;
                     (sunny[c], stays[c]) = (0, 10);
@@ -81,7 +81,7 @@ public class Midges : Creature
             // A hill or a wood between them and the sun puts them out: looked for once a second.
             if (shown[c] > 0 && (sunny[c] -= dt) < 0) { sunny[c] = 1; bool hill = !byLamp && !brook[c] && Hill(middle[c]); drowned[c] = dim && hill; lit[c] = Physics.Raycast(middle[c] + Vector3.up, w.Sunward, 1500) ? 0 : 1;
                 land[c] = (brook[c] || hill) && (dim || lit[c] == 0) ? 1 : 0; } // over the brook the far mountains stand behind them, which no ray meets
-            float tall = c == 0 && atLamp ? 1.5f : Tall[c] * grand[c], wide = Wide[c] * grand[c] * (Mayfly ? 1.5f : 1); if (caddis) (tall, wide) = (0.5f, 1.2f); // each keeps about a metre from the next (Swarm.shader): close together they rose and fell like the drops of a fountain
+            float tall = c == 0 && atLamp ? 0.9f : Tall[c] * grand[c], wide = c == 0 && atLamp ? 0.42f : Wide[c] * grand[c] * (Mayfly ? 1.5f : 1); if (caddis) (tall, wide) = (0.5f, 1.2f); // each keeps about a metre from the next (Swarm.shader): close together they rose and fell like the drops of a fountain
             looks[c] = new Vector4(tall, wide, c * 2.4f, Mathf.MoveTowards(looks[c].w, lit[c], dt));
             var foot = middle[c] + Vector3.down * (caddis ? Low + 0.6f : Low);
             places[c] = new Vector4(foot.x, foot.y, foot.z, shown[c] * (caddis ? 0.035f : Mayfly ? 0.42f : 1)); // of caddis fourteen
@@ -94,11 +94,11 @@ public class Midges : Creature
             var body = new Bounds(heart, new Vector3(2.6f, tall + 1.2f, 2.6f));
             if (any) box.Encapsulate(body); else box = body;
             any = true;
-            if (shown[c] < 0.3f) continue;
+            if (shown[c] < (c == 0 && atLamp ? 0.1f : 0.3f)) continue;
             // Named for the guide (V), and outlined with its name for a while once the hint has spoken of it, and again whenever a new one is first seen.
             float round = (caddis ? 0.6f : wide) + 0.1f + 0.3f * bend * wind.magnitude;
-            Glow.Note(drowned[c] ? null : caddis ? "날도래" : "날벌레 떼", heart, round, 0.5f, Mathf.Max(0, tall * 0.48f - round), Mathf.Clamp01(Mathf.Min(w.Now - called[c], called[c] + 10 - w.Now)));
-            InSight |= shown[c] > 0.6f && away < 24 && !drowned[c] && w.InView(heart, 0.5f);
+            Glow.Note(drowned[c] || c == 0 && atLamp && away < 5 ? null : caddis ? "날도래" : "날벌레 떼", heart, round, 0.5f, Mathf.Max(0, tall * 0.48f - round), Mathf.Clamp01(Mathf.Min(w.Now - called[c], called[c] + 10 - w.Now)));
+            InSight |= !(c == 0 && atLamp) && shown[c] > 0.6f && away < 24 && !drowned[c] && w.InView(heart, 0.5f);
             if (caddis)
             {
                 if (told[c] || shown[c] < 0.6f || !Hint.Told("notebook") || Hint.Told("caddis") || !w.InView(heart, 0.5f)) continue;
@@ -113,12 +113,19 @@ public class Midges : Creature
                 continue;
             }
             // Not before the first fish is kept: the journey begins in a hatch, and the float is learned first. The notebook writes the hatch down (Met).
-            if (told[c] && Hint.Told("hatch") || shown[c] < 0.6f || away > 34 || drowned[c] || c == 0 && !atLamp || !hatch && c > 0 || // not of the one over the shallows: nothing bites there
+            if (told[c] && Hint.Told("hatch") || shown[c] < (c == 0 && atLamp ? 0.2f : 0.6f) || away > 34 || drowned[c] || c == 0 && !atLamp || !hatch && c > 0 || // not of the one over the shallows: nothing bites there
                  !Hint.Told("notebook") || !w.InView(heart, 0.5f)) continue;
-            (told[c], called[c]) = (true, w.Now);
+            (told[c], called[c]) = (true, c == 0 && atLamp ? -99 : w.Now); // round the lamp nobody needs to be shown them
             Hint.Once("hatch", atLamp && c == 0 ? "불빛에 날벌레가 모이면 물고기도 모인다. 그 둘레의 어두운 물로 던져 보세요" : "날벌레가 떼로 춤추면 물고기가 그 밑으로 떠오른다. 먼 물 위의 떼 아래로 던져 보세요");
         }
         if (any) Draw(box);
+    }
+
+    /// The middle of the loose cloud round a lantern, not over the water before the rod.
+    Vector3 Round(Vector3 lamp)
+    {
+        var at = lamp + Lamplight.Toward * 0.15f;
+        return new Vector3(at.x, Mathf.Max(lamp.y - 0.25f, w.GroundAt(at) + 0.1f) + Low, at.z);
     }
 
     static bool Mayfly => Hatches.Now(Save.Clock(), Weather.Now.Rain) == Insect.Mayfly;
@@ -226,6 +233,7 @@ public class Midges : Creature
         specks.SetVectorArray(Lean, leans);
         specks.SetVector(Land, land);
         specks.SetVector(Air, new Vector4(w.Now, Mayfly ? 1 : 0, caddis ? 1 : 0));
+        specks.SetFloat(ByLamp, atLamp ? 1 : 0);
         var lantern = Lamplight.Lit;
         specks.SetVector(LampAt, lantern ? lantern.flame.transform.position : Vector3.zero);
         specks.SetVector(Candela, lantern ? new Vector4(lantern.flame.intensity, lantern.beam ? lantern.beam.intensity : 0) : Vector4.zero);
@@ -310,7 +318,7 @@ public class Moths : Creature
         if (lit && Wildlife.During(20.3f, 5) > 0.3f && Flat(lit.transform.position, w.Feet) < 25)
         {
             lamp = lit;
-            if (moths.Count < 4 && (wait -= dt) < 0) { wait = Random.Range(2f, 9f); Add(lit.transform.position + Random.onUnitSphere * 3 + Vector3.up * 2.5f); }
+            if (moths.Count < 2 && (wait -= dt) < 0) { wait = Random.Range(2f, 9f); Add(lit.transform.position + Random.onUnitSphere * 3 + Vector3.up * 2.5f); }
         }
         else lit = null;
         for (int i = moths.Count - 1; i >= 0; i--)
@@ -320,7 +328,7 @@ public class Moths : Creature
             m.leave = lit ? 0 : m.leave + dt;
             // Circles that keep missing the flame, with sudden drops.
             var home = lamp.transform.position;
-            float ring = 0.2f + 0.45f * Mathf.PerlinNoise(m.seed, t * 0.35f), turn = t * (3.2f + m.seed % 1.3f) * (i % 2 == 0 ? 1 : -1) + m.seed;
+            float ring = 0.12f + 0.3f * Mathf.PerlinNoise(m.seed, t * 0.35f), turn = t * (3.2f + m.seed % 1.3f) * (i % 2 == 0 ? 1 : -1) + m.seed;
             var goal = home + new Vector3(Mathf.Cos(turn) * ring, 0.06f + 0.4f * Wave(m.seed + 3, t * 0.8f), Mathf.Sin(turn) * ring) + Vector3.up * m.leave * 1.5f;
             var push = (goal - m.at) * 26 - m.going * 5 + new Vector3(Wave(m.seed + 5, t * 5), Wave(m.seed + 6, t * 5), Wave(m.seed + 7, t * 5)) * 14;
             m.going = Vector3.ClampMagnitude(m.going + push * dt, 2.6f);
@@ -340,7 +348,7 @@ public class Moths : Creature
 
     public void Add(Vector3 p)
     {
-        var b = w.Make(w.moth, Random.Range(0.8f, 1.2f));
+        var b = w.Make(w.moth, Random.Range(0.4f, 0.7f)) /* 14 to 25 mm across the wings; at 40 they were scraps of paper in the lamplight */;
         moths.Add(new One { body = b, at = p, seed = Random.value * 100, left = b["wingL"], right = b["wingR"] });
     }
 }

@@ -101,20 +101,22 @@ public class Stool : Chore
     }
 
     Mesh stuffed;
-    /// A square of the pouch's linen sewn round the hair, a hand and a half wide: full in the middle, thin along the seam, its corners hanging over the round wood.
+    /// A square of the pouch's linen sewn round the hair, a hand and a half wide: plump to its rounded edge, a little sunk where one sits.
     Mesh Stuffed()
     {
         if (stuffed) return stuffed;
-        const int n = 17;
-        const float half = 0.115f;
+        const int n = 21;
+        const float half = 0.118f, seam = 0.02f;
         var (at, uv, sides) = (new Vector3[2 * n * n], new Vector2[2 * n * n], new System.Collections.Generic.List<int>());
         for (int i = 0; i < n * n; i++)
         {
-            Vector2 p = new Vector2(i % n, i / n) * 2 / (n - 1) - Vector2.one, q = p * p;
-            float full = Mathf.Sqrt((1 - q.x * q.x) * (1 - q.y * q.y)), x = p.x * half * (0.94f + 0.06f * q.y), z = p.y * half * (0.94f + 0.06f * q.x);
-            float hangs = 0.55f * Mathf.Max(0, new Vector2(x, z).magnitude - Wide + 0.01f), drawn = 0.002f * full * (1 - full) * (Mathf.Sin(19 * p.x + 2) + Mathf.Sin(23 * p.y));
-            at[i] = new Vector3(x, 0.006f + 0.026f * full + drawn - hangs, z);
-            at[i + n * n] = new Vector3(x, 0.006f - 0.007f * full - hangs, z);
+            // Closer together towards the edge, where it curves.
+            float Set(int k) => Mathf.Sin((k * 2f / (n - 1) - 1) * Mathf.PI / 2);
+            Vector2 p = new(Set(i % n), Set(i / n)), q = p * p;
+            float full = Mathf.Pow(Mathf.Max(0, (1 - q.x * q.x) * (1 - q.y * q.y)), 0.4f), x = p.x * half * Mathf.Sqrt(1 - 0.36f * q.y), z = p.y * half * Mathf.Sqrt(1 - 0.36f * q.x);
+            float drawn = 0.003f * full * (1 - full) * (Mathf.Sin(19 * p.x + 2) + Mathf.Sin(23 * p.y)), sunk = 0.011f * Mathf.Exp(-3.5f * (q.x + q.y));
+            at[i] = new Vector3(x, seam + 0.028f * full + drawn - sunk, z);
+            at[i + n * n] = new Vector3(x, seam - 0.022f * full, z);
             uv[i] = uv[i + n * n] = p * 0.28f;
             if (i % n == n - 1 || i / n == n - 1) continue;
             foreach (int k in new[] { 0, n, 1, 1, n, n + 1 }) sides.Add(i + k);
@@ -134,7 +136,7 @@ public class Stool : Chore
         bool soft = Gear.Level(Gear.Thing.Seat) > 0;
         pad.gameObject.SetActive(soft);
         crook.gameObject.SetActive(act == Act.None && Gear.Level(Gear.Thing.Crook) > 0);
-        spot.top = Vector3.up * (Tall + (soft ? 0.025f : 0));
+        spot.top = Vector3.up * (Tall + (soft ? 0.035f : 0));
     }
 
     /// Stood on end, a finger deep in the gravel; the stick to the left of who looks out over the water, leaning out ahead of him.

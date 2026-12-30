@@ -33,6 +33,7 @@ public class Pouch : Chore
     Tying tying;
     Whittling whittling;
     Making making;
+    Nibbling nibbling;
     Angler angler;
     /// The flies tied at camp lie on the cloth too, after the rest; they stay in the pouch when one is tied on.
     int Flies => angler ? angler.Tied.Count : 0;
@@ -71,7 +72,7 @@ public class Pouch : Chore
     bool sewn; // cloth and wide have changed places
     void Lie() => onCloth = new HandHold(cloth, new Vector3(-0.095f, -0.034f, -0.01f), new Vector3(0.82f, 0, 0.57f), true); // under the left edge, so that one sees who holds it
 
-    void Awake() { if (!TryGetComponent(out making)) making = gameObject.AddComponent<Making>(); if (!TryGetComponent(out whittling)) whittling = gameObject.AddComponent<Whittling>(); }
+    void Awake() { if (!TryGetComponent(out making)) making = gameObject.AddComponent<Making>(); if (!TryGetComponent(out whittling)) whittling = gameObject.AddComponent<Whittling>(); if (!TryGetComponent(out nibbling)) nibbling = gameObject.AddComponent<Nibbling>(); }
 
     void Start()
     {
@@ -175,7 +176,7 @@ public class Pouch : Chore
         }
         else if (CanBurn(spot)) Hand(food, camper.fire.transform.position + Vector3.up * 0.1f, camper.fire.Sim.Lay);
         else if (food == Food.Berries) Hand(food, null, () => { Hint.Say("새콤하고 떫다. 손끝이 보랏빛으로 물들었다"); Ate?.Invoke(food); });
-        else if (food == Food.Dried) Hand(food, null, () => { Hint.Say(GetComponent<Drying>().Eat()); Ate?.Invoke(food); });
+        else if (food == Food.Dried) { Fold(); nibbling.Take(); }
     }
 
     readonly Handing handing = new();

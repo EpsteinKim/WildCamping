@@ -31,14 +31,17 @@ Shader "WildCamping/Swarm"
             float4 _SwarmLean[3]; // xy: how far the whole of it has wandered over the ground, zw: and its top leans with the wind
             float4 _SwarmLand;    // for each of the three, 1 with land behind it and no sun on it
             float4 _SwarmAir;     // x: seconds, y: 1 for mayflies, larger, paler and slower, z: 1 for caddis, a few brown ones fluttering about low over the brook
+            float _SwarmByLamp;   // 1: the first of them is the loose cloud close round a lantern
             float _SwarmMark;     // for the checks: one more than the number of the insect drawn red, 0 none
             float4 _SwarmLamp, _SwarmCandela; // xyz: a lit lantern; how strong its flame is, and the wide light round it (Lantern.Spread)
             float4 _SunLight, _SunWay, _Hearth;  // Campfire
             float4 _MoonLight; // Day; w: 1 by night
 
-            struct Mid { float4 at : SV_POSITION; float4 colour : COLOR; float4 spot : TEXCOORD0; }; // spot: place in it in pixels, half its streak, radius
+            struct Mid { float4 at : SV_POSITION; float4 colour : COLOR; float4 spot : TEXCOORD0; float soft : TEXCOORD1; }; // spot: place in it in pixels, half its streak, radius
 
             float Dice(uint n, uint side) { return GenerateHashedRandomFloat(uint2(n, side)); }
+
+            bool ByLamp(uint c) { return c == 0 && _SwarmByLamp > 0.5; }
 
             float3 Fly(uint n, uint c, float t)
             {
@@ -72,10 +75,10 @@ Shader "WildCamping/Swarm"
                 return _Swarm[c].xyz + p;
             }
 
-            float3 Lamp(float3 p, float3 at, float flame, float wide)
+            float3 Lamp(float3 p, float3 at, float flame, float wide, float near2 = 0.05)
             {
                 float3 off = p - at;
-                float far2 = dot(off, off) + 0.05, up = off.y / sqrt(far2);
+                float far2 = dot(off, off) + near2, up = off.y / sqrt(far2);
                 wide *= up < 0 ? min(1, 0.015 / max(-up * up * up, 0.0001)) : 1 - smoothstep(0, 0.37, up);
                 return float3(1, 0.4, 0.1) * (flame + wide) / far2 * INV_PI;
             }
@@ -95,7 +98,9 @@ Shader "WildCamping/Swarm"
                 light += _SunLight.rgb * sunlit * glint * (0.15 * pale + 0.5 * pow(forth, 40));
                 // The sun gone, or behind the wood, a wing here and there still throws the glow of the sky behind it to the eye as it turns: by that one finds them. Less near by, where they looked like snow.
                 light += EvaluateAmbientProbe(float3(view.x, 0.1, view.z)) * unraised * pow(1 - sunlit, 3) * step(0.6, Dice(n, 12)) * lerp(lerp(4.5, 2.5, _SwarmAir.y), 7, saturate((length(GetCameraRelativePositionWS(p)) - 4) / 12)) * pow(saturate(sin(t * (2.5 + 4 * Dice(n, 13)) + n)), 6);
-                float3 flames = (Lamp(p, _SwarmLamp.xyz, _SwarmCandela.x, _SwarmCandela.y) + Lamp(p, _Hearth.xyz, _Hearth.w, 0)) * glint * pale;
+                bool close_ = ByLamp(c);
+                float3 flames = (Lamp(p, _SwarmLamp.xyz, _SwarmCandela.x, _SwarmCandela.y, close_ ? 0.8 : 0.05) * (close_ ? Dice(n, 14) > 0.88 ? 0.12 : 0.012 : 1) + // round it most are hardly seen, a few flash up
+                     Lamp(p, _Hearth.xyz, _Hearth.w, 0)) * glint * pale;
                 light += flames;
                 // By the moon they shimmer a little paler than the mist and the hills behind them, a wing flashing here and there: without it they were black dots. It gives way where a flame reaches them: beside the lantern it took their gold away.
                 float3 moonlit = _MoonLight.rgb * 0.35;
@@ -116,20 +121,23 @@ Shader "WildCamping/Swarm"
                 if (share <= 0) return o; // nothing of it is drawn
                 float may = _SwarmAir.y, t = _SwarmAir.x * lerp(1, 0.55, may);
                 float3 p = Fly(n, c, t);
-                float4 now = TransformWorldToHClip(GetCameraRelativePositionWS(p)), was = TransformWorldToHClip(GetCameraRelativePositionWS(Fly(n, c, t - lerp(0.012, 0.003, may))));
+                float4 now = TransformWorldToHClip(GetCameraRelativePositionWS(p)), was = TransformWorldToHClip(GetCameraRelativePositionWS(Fly(n, c, t - (ByLamp(c) ? 0.02 : lerp(0.012, 0.003, may)))));
                 if (min(now.w, was.w) < 0.2) return o;
 
                 // In pixels of the scene's own size: as large as in life, but never less than one or two, and never more than a few. What had to be made larger is thinner for it.
                 float2 half_ = _ScreenSize.xy * 0.5, a = now.xy / now.w * half_, b = was.xy / was.w * half_, way = a - b;
-                float streak = min(length(way), 5);
+                float streak = min(length(way), ByLamp(c) ? 9 : 5);
                 way = streak > 0.01 ? normalize(way) : float2(0, 1);
-                float moth = _SwarmAir.z, real = lerp(lerp(0.003, 0.008, may), 0.010, moth) * abs(UNITY_MATRIX_P[1][1]) / now.w * half_.y, r = clamp(real, lerp(max(0.95, _ScreenSize.y / 1300) * lerp(1, 0.65, _MoonLight.w), 1.3, moth), lerp(lerp(2, 2.6, may), 3.4, moth)); // pale before a dark wood a midge 5 m off was a grey pixel nobody found
-                float2 at = Corners[id % 6] * float2(streak * 0.5 + r + 0.6, r + 0.6);
+                float moth = _SwarmAir.z, life = lerp(lerp(0.003, 0.008, may), 0.010, moth) * abs(UNITY_MATRIX_P[1][1]) / now.w * half_.y, r = clamp(life, lerp(max(0.95, _ScreenSize.y / 1300) * lerp(1, 0.65, _MoonLight.w), 1.3, moth), lerp(lerp(2, 2.6, may), 3.4, moth)); // pale before a dark wood a midge 5 m off was a grey pixel nobody found
+                if (ByLamp(c)) r = clamp(life * 0.3, 0.6, 1.1); // a midge is 2 mm long: at 3 mm to either side they were scraps of paper round the lamp
+                o.soft = ByLamp(c) ? 1 : _MoonLight.w;
+                float rim = r * (1 + 1.1 * o.soft) + 0.6; // by night a speck fades out over twice its radius: cut off at one it was a square
+                float2 at = Corners[id % 6] * float2(streak * 0.5 + rim, rim);
                 now.xy = ((a + b) * 0.5 + way * at.x + float2(-way.y, way.x) * at.y) / half_ * now.w;
                 o.at = now;
                 o.spot = float4(at, streak * 0.5, r);
 
-                o.colour = float4(Lit(p, c, n, t) * GetCurrentExposureMultiplier(), 0.92 * saturate(share) * pow(saturate(real / r), 0.45)); // seen from the camp: at 0.9 one 30 m off was a smear nobody found
+                o.colour = float4(Lit(p, c, n, t) * GetCurrentExposureMultiplier(), 0.92 * saturate(share) * pow(saturate(life / r), 0.45) * smoothstep(0.3, 1.2, now.w) * (r + 0.6) / (r + 0.6 + 0.25 * streak * (ByLamp(c) ? 1 : 0))); // close before the eye they are out of focus; seen from the camp: at 0.9 one 30 m off was a smear nobody found
                 if (n + 1 == (uint)_SwarmMark) o.colour = float4(1, 0, 0, 1);
                 return o;
             }
@@ -137,7 +145,7 @@ Shader "WildCamping/Swarm"
             float4 Frag(Mid i) : SV_Target
             {
                 float off = length(float2(max(abs(i.spot.x) - i.spot.z, 0), i.spot.y));
-                float a = lerp(saturate(i.spot.w - off + 0.5), exp(-1.2 * off * off / (i.spot.w * i.spot.w)), _MoonLight.w) * i.colour.a; // by night soft specks, no discs
+                float a = lerp(saturate(i.spot.w - off + 0.5), exp(-1.2 * off * off / (i.spot.w * i.spot.w)), i.soft) * i.colour.a; // by night soft specks, no discs
                 if (a < 0.02) discard;
                 return float4(i.colour.rgb * a, a);
             }

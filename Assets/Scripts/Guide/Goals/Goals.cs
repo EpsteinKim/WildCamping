@@ -34,6 +34,7 @@ public static class Goals
         public bool ledger, waits, rings; // the lead is on instead of the float; the rod lies on its rest; there a fish draws at it, and one stands near
         public bool lead, onWorm, there; // of the fish that is gone back for: it wants the lead and the float is on; it wants a worm; one stands by its water
         public int tea; // cups in the thermos
+        public bool soup, dried; // soup in it; a dried fish in the pouch, in the cold and not eaten yet
         public int seat; // of one's own at the water: 1 a few steps off, 2 one sits on it
         public bool back, wormless; // that wish is to go back for a fish that got away, and it is the hour for it now; it was on a worm and there is none
     }
@@ -75,7 +76,7 @@ public static class Goals
     };
 
     /// With the rod on its rest both hands are free: what is good to do beside it, and what ends the wait.
-    static string Waits(Now s) => (s.lamp == 1 ? "E  곁에 등불 내려놓기" : s.seat == 1 ? "통나무를 보고 E  앉기" : s.tea > 0 ? "T  보온병의 차 마시기" : "N  수첩 펴기") + "   방울이 세게 울리면 왼쪽 버튼으로 채기";
+    static string Waits(Now s) => (s.lamp == 1 ? "E  곁에 등불 내려놓기" : s.seat == 1 ? "통나무를 보고 E  앉기" : s.dried ? "Tab  말린 생선 꺼내 먹기" : s.tea > 0 ? $"T  보온병의 {(s.soup ? "국" : "차")} 마시기" : "N  수첩 펴기") + "   방울이 세게 울리면 왼쪽 버튼으로 채기";
 
     /// Setting out for the bank by night one takes the lantern along: from there it is a walk back in the dark.
     static bool Lampless(Now s) => s.back && s.night && s.lamp == 0 && s.camp && !s.afloat && !s.aboard && !s.wormless;

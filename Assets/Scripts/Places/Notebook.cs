@@ -241,6 +241,10 @@ public class Notebook : MonoBehaviour
         Entry(paper, sheets, 1, "물가 자리", TryGetComponent<Stool>(out var stool) && stool.There ? "통나무를 세워 두었다. 앉아서 방울을 기다린다. 통나무를 보고 F를 누르면 들고 옮긴다." : "도끼 곁의 통나무를 보고 F로 하나 들어, 물가에 세우면 앉아서 방울을 기다릴 수 있다.");
         Entry(paper, sheets, 2, "털 방석", Gear.Level(Gear.Thing.Seat) > 0 ? "만들어서 통나무 자리에 깔아 두었다. 앉으면 몸이 천천히 식는다." : Gear.Line(Gear.Thing.Seat, Have, Angler.Catches));
         Entry(paper, sheets, 3, "등불 걸이", Gear.Level(Gear.Thing.Crook) > 0 ? "만들어서 통나무 자리 곁에 세워 두었다. 등불을 높이 걸면 낚싯대 끝이 보인다." : Gear.Line(Gear.Thing.Crook, Have, Angler.Catches));
+        // What one takes along to it.
+        int fish = Have(Food.Dried), cups = TryGetComponent<Flask>(out var flask) ? flask.Left : 0;
+        Entry(paper, sheets, 5, "말린 생선", fish > 0 ? $"{Many(fish)} 있다. 밤 물가에서 Tab으로 꺼내 뜯어 먹으면 몸이 천천히 식는다." : "작은 물고기를 불가 장대에 하루 걸어 둘 것. 밤 물가에서 먹으면 몸이 천천히 식는다.");
+        Entry(paper, sheets, 6, "보온병", cups > 0 ? $"{(flask.Soup ? "국" : "차")} {(cups == 1 ? "한" : cups == 2 ? "두" : "세")} 잔이 들어 있다. 물가에서 기다리며 T로 마신다." : "국이나 차를 끓여 T로 담아 갈 것. 국을 마시면 속이 오래 든든하다.");
         // The one on the line, or else the last that was made; before the first, what it takes.
         var angler = GetComponent<Angler>();
         int one = angler && angler.Carved >= 0 ? angler.Carved : Carving.All.Count - 1;

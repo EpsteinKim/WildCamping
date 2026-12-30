@@ -84,6 +84,9 @@ public class Drying : Chore
         if (list != null) foreach (var h in list) if (h.slot is >= 0 and < Slots && h.kg > 0 && !bodies.Exists(b => b.hung.slot == h.slot)) bodies.Add(Make(h));
     }
 
+    /// Of which kind the next one to be eaten is, "" when nobody knows.
+    public string Kind => eaten.Count > 0 ? eaten[0] : "";
+
     /// The word on the one that is eaten now.
     public string Eat()
     {
@@ -199,7 +202,7 @@ public class Drying : Chore
         Drop(doing);
         doing = null;
         t = -1;
-        Hint.Say("말린 생선을 주머니에 넣었다. 불이 없어도 어디서든 먹을 수 있다");
+        Hint.Say("말린 생선을 주머니에 넣었다. 밤 물가에서 기다리며 뜯어 먹으면 몸이 천천히 식는다");
     }
 
     void End()

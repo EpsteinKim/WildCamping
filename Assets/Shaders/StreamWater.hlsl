@@ -378,8 +378,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #endif
 #ifdef WARM
         const float2 grains = 1;
-        const float stays = 1;
+        const float stays = 1, soft = 0.4;
 #else
+        const float soft = 0.75;
         float2 grains = pool ? 1 : float2(1, 1.8);
         float stays = pool ? 1 : 0.45; // below a step it churns on the spot while the water runs through it
 #endif
@@ -392,7 +393,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         float stands = smoothstep(0.15, 0.5, broken); // what a stone breaks is white in its place and only its grain runs: with the rafts whole chutes went white and clear twice a second
         if (!pool) { from = lerp(0.95, 0.36, saturate(white)); foamy = 0.5 + (rafts.z - 0.5) * 0.9 * (1 - 0.5 * lone) * lerp(1, 0.35, stands) + ((small.z - 0.5) * 0.9 + (bubbles.w - 0.5) * 0.9 * (1 + 0.6 * lone)) * near; }
 #endif
-        foam = smoothstep(from, from + (pool ? 0.4 : 0.42), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool
+        foam = smoothstep(from, from + (pool ? soft : 0.42), foamy) * saturate(white * 4); // round the foot of the fall it fades out into the pool
         thick = smoothstep(from + 0.04, from + (pool ? 0.42 : 0.6), foamy); // lumps and hollows in it, not a white cloth
 #ifndef WARM
         if (!pool)
@@ -427,9 +428,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
         }
         else
         {
+            heads = lerp(rafts.z, bubbles.w, 0.3 * calm);
             // Where it lands the pool boils white all through: lace alone let the green show at the very foot of the fall.
             float core = smoothstep(3.6, 1.6, input.texCoord0.y + 3 * (0.5 - rafts.z));
-            foam = max(foam, 0.9 * core); thick = max(thick, core * lerp(0.3, 1, smoothstep(0.3, 0.65, lerp(rafts.z, bubbles.w, 0.6)))); // heads and hollows: of one white it was a mound of ice
+            foam = max(foam * lerp(0.6, 1, heads), 0.85 * core * lerp(0.45, 1, smoothstep(0.3, 0.65, heads))); thick = max(thick, core * lerp(0.3, 1, smoothstep(0.3, 0.65, lerp(rafts.z, bubbles.w, 0.6)))); // heads and hollows: of one white it was a mound of ice
         }
 #endif
         float2 heap = (rafts.xy - 0.5) * 1.5 + (bubbles.yx - 0.5) * (pool ? 1.3 : 2) * calm;
@@ -440,12 +442,12 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
 #else
     float air = 0.16 * saturate(pool ? broken : broken * 1.5 - 0.4) * (1 - 0.7 * saturate(_Brook.w)); // silt hides them; where it hardly breaks they lay on the bed as a grey veil
     // Where it lands it drives air under: a milky cloud in the water, densest at the drop, that wells up in heads and clears downstream. The froth on top is only its crown: by that alone the white was flakes lying on glass.
-    if (!pool) air = max(air, 0.52 * smoothstep(0.25, 0.95, broken + 0.5 * (big.z - 0.5) + 0.4 * (small.z - 0.5)) * lerp(0.35, 1, smoothstep(0.32, 0.62, heads)) * smoothstep(0.01, 0.12, skin) * (1 - 0.7 * saturate(_Brook.w)));
+    air = max(air, 0.52 * smoothstep(0.25, 0.95, broken + 0.5 * (big.z - 0.5) + 0.4 * (small.z - 0.5)) * lerp(0.35, 1, smoothstep(0.32, 0.62, heads)) * smoothstep(0.01, 0.12, skin) * (1 - 0.7 * saturate(_Brook.w)));
 #endif
 #ifdef WARM
     const float3 bubbly = float3(0.35, 0.55, 0.55);
 #else
-    float3 bubbly = lerp(pool ? float3(0.42, 0.5, 0.45) : float3(0.38, 0.405, 0.365), float3(0.36, 0.3, 0.2), saturate(_Brook.w * 1.4)); // the silt of a spate dyes them
+    float3 bubbly = lerp(pool ? float3(0.39, 0.43, 0.39) : float3(0.38, 0.405, 0.365), float3(0.36, 0.3, 0.2), saturate(_Brook.w * 1.4)); // the silt of a spate dyes them
 #endif
 
 #ifdef WARM
@@ -486,6 +488,7 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float matt = max(foam, 0.9 * drops);
 #ifndef WARM
     matt = max(matt, 0.6 * choppy);
+    if (pool) matt = max(matt, saturate(1.5 * air)); // full of air it is no mirror: between the froth lay flecks of blue sky
 #endif
     surfaceData.specularOcclusion = 1 - matt * 0.8;
 #ifndef WARM

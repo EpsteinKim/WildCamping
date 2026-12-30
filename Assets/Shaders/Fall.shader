@@ -42,9 +42,9 @@ Shader "WildCamping/Fall"
             float4 _FallSun, _FallWay, _FallShade;  // light of sun or moon on white (w: 1 the sun, 0 the moon); the way to it; how much of it reaches lip, middle and foot
             float4 _FallWind;                       // xz: metres the air has moved at the foot
 
-            struct Mid { float4 at : SV_POSITION; float3 p : TEXCOORD0; float4 uv : TEXCOORD1; float4 more : TEXCOORD2; float3 light : COLOR; float3 sky : COLOR1; };
+            struct Mid { float4 at : SV_POSITION; float3 p : TEXCOORD0; float4 uv : TEXCOORD1; float4 more : TEXCOORD2; float3 light : COLOR; float3 sky : COLOR1; float3 near : TEXCOORD3; };
 
-            Mid None() { Mid o; o.at = float4(0, 0, -10, 1); o.p = 0; o.uv = 0; o.more = 0; o.light = o.sky = 0; return o; }
+            Mid None() { Mid o; o.at = float4(0, 0, -10, 1); o.p = 0; o.uv = 0; o.more = 0; o.light = o.sky = o.near = 0; return o; }
 
             static const float Pull = 4.6; // half of what speeds it up, air held off; less for thin veils (more.w, see StreamBuilder.Sheets)
 
@@ -69,7 +69,7 @@ Shader "WildCamping/Fall"
             {
                 float3 positionOS = 0; float4 uv = 0, more = 0;
             #endif
-                Mid o;
+                Mid o; o.near = 0;
                 float3 eye = _WorldSpaceCameraPos;
                 float flow = _Brook.x, time = _Brook.y;
                 if (_Kind < 0.5)
@@ -80,7 +80,7 @@ Shader "WildCamping/Fall"
                         + _FallRight.xyz * uv.z * saturate(t - 0.6) * (sin(left * 13 + seed * 19 + uv.z * 2) * 0.16 + sin(left * 7.3 + seed * 5) * 0.14); // its sides bulge and draw in with every clump: they hung like a ruled line
                     more.z = 1.5 * exp2(clamp(floor(log2(distance(eye, _FallFoot.xyz + float3(0, 4, 0)) / 14)), 0, 5)); // metres across the picture: from afar only the great clumps are seen
                     o.at = TransformWorldToHClip(GetCameraRelativePositionWS(p));
-                    o.p = p; o.uv = uv; o.more = more;
+                    o.p = p; o.near = p - eye; o.uv = uv; o.more = more;
                     o.light = Light(p.y - _FallFoot.y, normalize(p - eye), o.sky);
                     return o;
                 }
@@ -132,7 +132,7 @@ Shader "WildCamping/Fall"
                     o.p = p; o.uv = float4(c, 2, (ledge ? 0.16 : burst ? 0.7 : high ? 0.13 : 0.24) * smoothstep(0, 0.12, t) * pow(1 - t, 1.6) * (0.45 + 0.55 * flow) * saturate(far / size - 0.5) * (ledge ? 1 - smoothstep(60, 160, far) : 1)); // from afar a bluish bar across the white thread
                     o.more = float4(a.y * 7, size, burst ? 0.5 : 1.4, 0);
                     // Droplets send most of the light on the way it goes: against the sun the mist glows.
-                    o.light = Light(p.y - _FallFoot.y, view, o.sky) * (0.8 + 3 * pow(saturate(dot(view, _FallWay.xyz)), 5));
+                    o.light = Light(p.y - _FallFoot.y, view, o.sky) * (0.9 + 2.9 * pow(saturate(dot(view, _FallWay.xyz)), 3));
                     if (burst && !ledge) o.sky *= 1 + 1.4 * (1 - t); // still water more than air, and as white as what falls
                     return o;
                 }
@@ -194,8 +194,8 @@ Shader "WildCamping/Fall"
                     a = smoothstep(0, lerp(0.1, 0.85, torn), over);
                     float drops = saturate(0.2 + 0.7 * torn) * thick * smoothstep(0, 0.35, rim);
                     a = max(a, smoothstep(1 - drops, 1.2 - drops, c.w) * 0.75 * torn);
-                    // The veil of what is too fine to see singly. Where a sheet turns its edge to the eye it would stand there as a pane of glass.
-                    float facing = abs(dot(normalize(cross(ddx(i.p), ddy(i.p))), v)), body = saturate(t - 1) * smoothstep(0.15, 0.6, rim); // so full of air that its middle is white from edge to edge, brighter and duller by clumps, not lines with the rock between them
+                    // `near`, from the eye: a kilometre from the world's middle the steps of a float are coarse for a tilt taken from pixel to pixel. The veil of what is too fine to see singly. Where a sheet turns its edge to the eye it would stand there as a pane of glass.
+                    float facing = abs(dot(normalize(cross(ddx(i.near), ddy(i.near))), v)), body = saturate(t - 1) * smoothstep(0.15, 0.6, rim); // so full of air that its middle is white from edge to edge, brighter and duller by clumps, not lines with the rock between them
                     a = 1 - (1 - a) * (1 - lerp(0.3 + 0.15 * afar, 0.6, body) * torn * saturate(cover * 1.3) * edge * smoothstep(0.1, 0.7, facing) * lerp(0.5 + c.z, 0.35 + 1.1 * clump, body));
                     // Where it strikes the slab it is broken for a moment: white, and torn at its sides. Without that it bent there like a pipe.
                     float under = _FallFoot.w - i.uv.w - (i.p.y - _FallFoot.y), burst = smoothstep(-1.4, 0.1, under + 1.2 * (c.z - 0.5)) * smoothstep(3.2, 0.4, under);
@@ -245,10 +245,12 @@ Shader "WildCamping/Fall"
                     if (ball <= 0) discard;
                     float3 cloud = i.p / 5.5 - float3(_FallWind.x, 0.35, _FallWind.y) * _Brook.y * 0.11;
                     float puff = Grain(cloud) * 0.6 + Grain(cloud * 3.7 + 0.3) * 0.4;
-                    a = ball * ball * (0.5 + 0.8 * puff * puff) * i.uv.w; // one veil, not puffs of smoke; // never quite gone between the swirls, or it has holes with edges
+                    a = ball * ball * (0.65 + 0.5 * puff * puff) * i.uv.w; // one veil, not puffs of smoke; // never quite gone between the swirls, or it has holes with edges
                     float behind = LinearEyeDepth(LoadCameraDepth(i.at.xy), _ZBufferParams) - i.at.w;
                     // The pool is not in that depth: without the second part the mist would end on it in a line.
                     a *= saturate(behind / (i.more.y * 0.6)) * smoothstep(0, i.more.z, i.p.y - _FallFoot.y) * saturate((i.at.w - 0.3) / 2);
+                    // Drops send every colour on alike and pass the light among them: white where the sun strikes, only a little warm, and in their own shade the cool light of the sky. As orange and as dark as the rock it was brown dust.
+                    light = lerp(i.light, Luminance(i.light), 0.6 * _FallSun.w) * lerp(1, lerp(0.7, 1.6, puff), _FallSun.w) + i.sky * lerp(1, float3(1.45, 1.55, 1.65), _FallSun.w);
                     // The bow stands in the mist around the point opposite the sun: pale, a breath of colour with the rock seen through it, and lost at the pool and where the mist thins out above.
                     float off = acos(clamp(dot(v, -_FallWay.xyz), -1, 1)) * 57.2958;
                     UNITY_BRANCH if (off > 38 && off < 45 && _FallSun.g > 1)

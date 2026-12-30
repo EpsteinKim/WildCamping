@@ -78,12 +78,17 @@ public partial class Guide
                 var p = new Vector3(below.x, k.level, below.y);
                 float top = Brook.Level(p);
                 if (!(top + Brook.Dip(p) - Height(p) > 0.35f) || Physics.CheckSphere(new Vector3(p.x, top, p.z), 0.4f)) continue; // NaN: no
-                if (Physics.CheckSphere(new Vector3(r.x, top + 0.2f, r.z), r.y * 0.6f)) all.Add(new Vector3(p.x, top, p.z)); // the stone stands out of the water
+                p.y = top;
+                if (Physics.CheckSphere(new Vector3(r.x, top + 0.2f, r.z), r.y * 0.6f) && Holds(p, new Vector3(-k.along.y, 0, k.along.x) * (r.y * 2))) all.Add(p); // the stone stands out of the water
                 break;
             }
         }
         return all;
     }
+
+    /// The water there runs at most half as fast as the quicker of the two sides, and that by enough to be seen.
+    public static bool Holds(Vector3 p, Vector3 side) => Holds(BrookRises.Speed(p), BrookRises.Speed(p + side), BrookRises.Speed(p - side));
+    public static bool Holds(float here, float left, float right) => Mathf.Max(float.IsNaN(left) ? 0 : left, float.IsNaN(right) ? 0 : right) is var beside && here < beside * 0.5f && beside - here > 0.15f;
 
     /// Looks through the next pool down the brook; false when there is none left.
     bool NextPost()

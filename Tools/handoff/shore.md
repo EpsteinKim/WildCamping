@@ -324,3 +324,12 @@ Look: Eyes 738.5 (closed evening, still dry; rain in the evening is 930.5, day 3
 - Four different hours, or two of them with rain, pass 12 GB in one Eyes run and give no picture: two hours a run.
 - Left: by the full moon the far shore to the left is still a teal band; grass and paths at 19:15 are still teal; the foam by the full moon was not seen again.
 - A whitish patch with a hard edge over a fish at the water's edge (LandingCheck.SwimsOff*, 271 and 272) looks like the foam lane at the full strength of its material: that check never runs `FoamLane.OnEnable` and `Tick`, HandsReview does for this very reason. In the game the lane parts within 1.8 to 3.2 m of who kneels. Read from the code, not photographed.
+
+## The small land: pebbles, insects, 19:15, full moon, hearth in the rain (2026-12-30)
+- The camp's gravel ended as if cut because later builders paint turf and needles over `CampBuilder.Clear`. `CampBuilder.Trodden`, called first in ShoreBuilder.Add, now has the last word: 0.4 pebble in 0.54 needles, thinning out between 4 and 8 m (plus or minus 2 by noise), then `Strewn` again, so the log says STREWN twice. In low sun that ground reads as dark moss, not as brown earth.
+- Pebbles above the waves' reach are dulled in Ground.hlsl (0.58, 0.54, 0.48 from 1.6 m up). Strewn cobbles: tone 0.11 to 0.24, sunk by 0.42 to 0.64 of their height.
+- Swarm.shader: `forth` was the angle to the sun folded in half, so its glow reached far round. It is the cosine itself now, to the 40th, with 0.15 of `pale`: dark specks before a bright lake. At dusk without sun nothing has changed.
+- 19:15: `left` loses its colour from +1 degree on instead of -1, and a `colorFilter` (1.09, 0.99, 0.95) is there between +0.5 and -6.2 degrees. Measured red to green on grass, path and stone: 0.54 to 0.62 with no filter (teal), 1.14 to 1.28 with (1.2, 0.97, 0.88) (pink). The value in the code lies between the two and has NOT been rendered.
+- Full moon, far shore: the wave-wet pebbles, each smaller than a pixel, mirrored moon and sky. `glassy` in Ground.hlsl takes their smoothness and film away from 15 to 60 m by night.
+- Hearth in the rain (Boulder.hlsl): sheen 0.8 like the brook's stones, darker when porous, a softer and higher earth foot.
+- Four hours in one Eyes run, rain last, fitted into 12 GB on the small land.

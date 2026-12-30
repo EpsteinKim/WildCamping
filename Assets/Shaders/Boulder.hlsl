@@ -110,9 +110,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     surfaceData.baseColor = colour;
     surfaceData.perceptualSmoothness = 0.1 + 0.15 * height + max(0, _Smoothness - 0.25); // more only for the cooking slab while it is wet (HotStone.cs)
     // Earth is splashed up its foot and the light of the sky hardly reaches there.
-    float low = 1 - smoothstep(0, 0.26, foot + (small.g - 0.5) * 0.3);
+    float soaking = stream ? 0 : Wet(p), low = 1 - smoothstep(0, lerp(0.26, 0.5, soaking), foot + (small.g - 0.5) * lerp(0.3, 0.5, soaking)); // wet stone is as dark as the earth on it: in the rain its foot was a brown band, cut as with a knife
     if (stream) low *= saturate(input.color.r * 4) * (hearth ? 0.25 : 1); // soot of a fire covers it; stones laid round one are no higher than this earth, and all of it made them part of the ground
-    surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.1, 0.08, 0.055) * lerp(1, 0.65, among) * (0.6 + 0.8 * height), low * 0.7 * (1 - under));
+    surfaceData.baseColor = lerp(surfaceData.baseColor, float3(0.1, 0.08, 0.055) * lerp(1, 0.65, among) * (0.6 + 0.8 * height), low * lerp(0.7, 0.45, soaking) * (1 - under));
     surfaceData.ambientOcclusion = lerp(0.45, 1, smoothstep(-0.02, hearth ? 0.07 : 0.3, foot)) * lerp(1, 0.6 + 0.8 * height, 0.5 * rough); // those of the hearth are no higher than a boulder's foot: all in its shade, they were a blue-black hole in the evening's gravel
 
     // Moss sits in cushions on the shaded side and in the damp near the ground, never where waves scour.
@@ -126,10 +126,10 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     float rain = Wet(p) * (1 - under);
     float trees = stream ? 0 : input.color.b;
     float dryer = stream ? 1 - max(0.6 * stain, Drenched(wet, 1 - height)) : 1; // stone is wet once: what the brook has darkened the rain does not darken again, or beside it a boulder on the bank seemed dry
-    surfaceData.baseColor = max(0, lerp(dot(surfaceData.baseColor, 0.333).xxx, surfaceData.baseColor, 1 + 0.5 * rain)) * lerp(1, Porous(surfaceData.baseColor) * Lichened(trees) * (stream ? 0.6 : 1), rain * dryer); // those of the brook stay no paler than the wet gravel round them, as on a dry day (0.18 against 0.09)
+    surfaceData.baseColor = max(0, lerp(dot(surfaceData.baseColor, 0.333).xxx, surfaceData.baseColor, 1 + 0.5 * rain)) * lerp(1, Porous(surfaceData.baseColor) * Lichened(trees) * (stream ? 0.6 : 0.7), rain * dryer); // those of the brook stay no paler than the wet gravel round them, as on a dry day (0.18 against 0.09)
     Soak(rain, stream ? max(surfaceData.normalWS.y, 0.4) : surfaceData.normalWS.y, dryer, surfaceData.baseColor, surfaceData.perceptualSmoothness); // rain runs down their sides too
     surfaceData.specularOcclusion *= Film(rain, surfaceData.normalWS, -posInput.positionWS, surfaceData.perceptualSmoothness) * lerp(1, Boughs(trees), rain);
-    surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = Sheen(rain * ByDay() * (stream ? 0.8 : 0.4), surfaceData.normalWS, -posInput.positionWS, trees, _SunWay.xz);
+    surfaceData.materialFeatures |= MATERIALFEATUREFLAGS_LIT_SPECULAR_COLOR; surfaceData.specularColor = Sheen(rain * ByDay() * 0.8, surfaceData.normalWS, -posInput.positionWS, trees, _SunWay.xz);
     Drench(wet * (1 - under), 1 - height, surfaceData);
     // Beside the brook the water is a thin film in a coarse grain: as smooth as a pool, every lump had its own light, and the boulders were of rubber.
     if (stream)

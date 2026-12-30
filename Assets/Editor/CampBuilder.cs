@@ -138,6 +138,26 @@ public static class CampBuilder
         data.SetAlphamaps(x0, z0, paint);
     }
 
+    /// Last of all paint (ShoreBuilder): others lay turf and moss over half the pebbles above, and what was left ended there as if cut, a white island. A trodden camp is brown earth with pebbles pressed into it, thinning out over some metres.
+    internal static void Trodden()
+    {
+        var data = land.terrainData;
+        int res = data.alphamapResolution;
+        float cell = data.size.x / res;
+        var middle = hearth + new Vector3(1.6f, 0, 1.2f) - land.transform.position;
+        int wide = Mathf.CeilToInt(20 / cell), x0 = (int)(middle.x / cell) - wide / 2, z0 = (int)(middle.z / cell) - wide / 2;
+        var paint = data.GetAlphamaps(x0, z0, wide, wide);
+        for (int z = 0; z < wide; z++)
+            for (int x = 0; x < wide; x++)
+            {
+                var at = new Vector2((x0 + x + 0.5f) * cell - middle.x, (z0 + z + 0.5f) * cell - middle.z);
+                float bare = Mathf.Clamp01((8 - at.magnitude + (Mathf.PerlinNoise(x * 0.7f + 3, z * 0.7f + 5) - 0.5f) * 4) / 4);
+                for (int k = 0; k < data.alphamapLayers; k++) paint[z, x, k] = Mathf.Lerp(paint[z, x, k], k == 3 ? 0.4f : k == 1 ? 0.54f : k == 0 ? 0.06f : 0, bare);
+            }
+        data.SetAlphamaps(x0, z0, paint);
+        Strewn();
+    }
+
     // --- fire
 
     static Campfire Fire()
@@ -379,7 +399,7 @@ public static class CampBuilder
             shape.uv = points.Select(p => new Vector2(x + (p.x - whole.center.x) / whole.extents.x * r, 1024 - y + (p.z - whole.center.z) / whole.extents.z * r) / 1024).ToArray();
             shape.RecalculateTangents();
             float scaled = size / Mathf.Max(whole.size.x, whole.size.z), flat = scaled * R(0.65f, 0.85f); // water has worn them flat
-            laid.Add(new CombineInstance { mesh = shape, transform = Matrix4x4.TRS(at - Vector3.up * (whole.min.y + whole.size.y * R(0.3f, 0.48f)) * flat, Quaternion.Euler(R(-9, 9), R(0, 360), R(-9, 9)), new Vector3(scaled, flat, scaled)) * own });
+            laid.Add(new CombineInstance { mesh = shape, transform = Matrix4x4.TRS(at - Vector3.up * (whole.min.y + whole.size.y * R(0.42f, 0.64f)) * flat, Quaternion.Euler(R(-9, 9), R(0, 360), R(-9, 9)), new Vector3(scaled, flat, scaled)) * own });
             spots.Add((at, size));
             return true;
         }
@@ -406,12 +426,12 @@ public static class CampBuilder
             var at = middle + new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn)) * far;
             if (Mathf.PerlinNoise(at.x * 0.9f + 7, at.z * 0.9f + 3) < R(0.36f, 0.76f)) continue; // in drifts, bare between
             int x = (int)((at.x - origin.x) / data.size.x * data.alphamapWidth), z = (int)((at.z - origin.z) / data.size.z * data.alphamapHeight);
-            if (data.GetAlphamaps(x, z, 1, 1)[0, 0, 3] < 0.6f) continue;
+            if (data.GetAlphamaps(x, z, 1, 1)[0, 0, 3] < 0.25f) continue;
             Lay(at, Mathf.Lerp(0.05f, 0.23f, roll * roll * roll));
         }
         var heap = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
         heap.CombineMeshes(laid.ToArray(), true, true);
-        heap.colors = laid.SelectMany((c, i) => { float tone = R(0.27f, 0.44f) * Mathf.Lerp(0.6f, 1, Mathf.InverseLerp(0.05f, 0.12f, spots[i].size)); /* what is small lies deeper between the others: after sunset it was the palest */ return Enumerable.Repeat(new Color(tone, 0, 0, 0), c.mesh.vertexCount); }).ToArray(); // red, for WetBed.hlsl: as dark as Ground.hlsl makes the picture
+        heap.colors = laid.SelectMany((c, i) => { float tone = R(0.11f, 0.24f) * Mathf.Lerp(0.6f, 1, Mathf.InverseLerp(0.05f, 0.12f, spots[i].size)); /* what is small lies deeper between the others: after sunset it was the palest */ return Enumerable.Repeat(new Color(tone, 0, 0, 0), c.mesh.vertexCount); }).ToArray(); // red, for WetBed.hlsl: as dark as Ground.hlsl makes the picture
         var group = new GameObject("camp_strewn", typeof(LODGroup)).GetComponent<LODGroup>();
         group.transform.SetParent(camp);
         var mesh = Kept(heap, "strewn");

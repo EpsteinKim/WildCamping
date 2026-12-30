@@ -49,7 +49,7 @@ void Soak(float wet, float up, float soft, inout float3 colour, inout float smoo
 // Wet stone, by the same numbers wherever it lies (Ground, Path, WetBed, Boulder). The palest are the most porous and darken most: rained on they lay there like chalk.
 float Porous(float3 colour) { return lerp(1, 0.68, saturate(dot(colour, 0.333) * 4 - 0.5)); }
 // What its film mirrors straight on. Day.cs raises the sky's light on matt things twofold but not in mirrors: with water's own 0.04 the sheen drowned and wet pebbles looked dry. Far off it is all slant, and there more of it was frost.
-// Boulders take 0.4 of it: their broad tops went milky. By day only (callers give wet * ByDay()): the fire's light is not raised, and by it stones were tinfoil.
+// Boulders take 0.8 of it. By day only (callers give wet * ByDay()): the fire's light is not raised, and by it stones were tinfoil.
 // `trees`: among them it mirrors dark boughs, not the sky: slabs in the wood shone white.
 // A closed sky is brightest high up, a little to the sun's side, and on photographs of wet pebbles just that lies on each: a bright patch where it is turned there, the rest its own dark colour.
 // By the height of the normal alone every top had one even grey to its rim and lay there like a plate.

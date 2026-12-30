@@ -50,7 +50,7 @@ public class Trader : Chore
         }
         if (here)
         {
-            Trade.Moor((int)(clock / 24));
+            Trade.Moor((int)(clock / 24), Useful);
             if (Hint.Clear && !(angler && angler.Engaged))
             {
                 if (Trade.Tell(false)) Say(Visits.Going(clock) ? "종소리. 상인의 배가 곧 떠난다" : "호수에서 종소리가 난다. 상인의 배가 야영지 물가에 닿았다. 물고기를 가져가면 물건과 바꿀 수 있다", clock);
@@ -101,12 +101,13 @@ public class Trader : Chore
     /// A sheet he sold before stays the one to go by until that fish is met.
     static bool Rumours => Quarry.Leads(Angler.Catches, 0).Any() && !Diary.Seen.Exists(s => s.what.StartsWith("rumour ") && !Angler.Catches.Exists(c => c.kind == s.what["rumour ".Length..]));
 
-    bool Offered(in Trade.Good good) => Trade.Aboard(good) && (good.ware != Ware.Flies || NewFly != null) && (good.ware != Ware.Rumour || Rumours);
+    bool Useful(Trade.Good good) => (good.ware != Ware.Flies || NewFly != null) && (good.ware != Ware.Rumour || Rumours);
     /// Why it cannot be taken now, or null.
     string Bars(in Trade.Good good) => good.price > Trade.Tally ? $"{good.price - Trade.Tally}푼 모자람" : good.ware == Ware.Yarn && pouch.Free < 2 ? "주머니에 두 자리가 있어야 함" : null;
 
     string Take(in Trade.Good good)
     {
+        string gain = Gain(good); // before the step is made
         if (Bars(good) != null || !Trade.Take(good)) return null;
         switch (good.ware)
         {
@@ -116,9 +117,12 @@ public class Trader : Chore
             case Ware.Blanket: return "털 담요를 챙겼다. 앉으면 무릎에 덮는다";
             case Ware.Flies when NewFly is { } fly: angler.Tied.Add(new Vector2(fly.dress.shade, fly.dress.size)); return $"{fly.name}를 상자에 넣었다. {fly.does.Split(". ")[0]}";
             case Ware.Rumour: return Quarry.Read(Angler.Catches, Save.Clock()).LastOrDefault() + " 수첩(N)에 옮겨 적었다";
-            default: return good.name + (good.step != null ? $"{(Closed(good.name) ? "을" : "를")} {(good.ware == Ware.Tar ? "배 바닥에 먹였다" : "바로 달았다")}. {good.does}" : "");
+            default: return good.name + (good.step != null ? $"{(Closed(good.name) ? "을" : "를")} 바로 달았다. {gain}" : $"{(Closed(good.name) ? "을" : "를")} 챙겼다. {good.does}");
         }
     }
+
+    /// What it is good for; of a step of the gear, in figures.
+    static string Gain(in Trade.Good good) => good.step is { } thing ? Gear.Gain(thing) : good.does;
 
     static bool Closed(string word) => (word[^1] - '가') % 28 != 0;
 
@@ -133,8 +137,8 @@ public class Trader : Chore
         if (giving)
             foreach (var g in Gives())
             {
-                int room = Trade.Room(g.sort), worth = Trade.Worth(g.sort, g.kg);
-                lines.Add(new() { name = g.name, off = room <= 0, value = () => room <= 0 ? "오늘은 더 받지 않음" : $"+{worth}푼     {g.many}개 가운데 {Mathf.Min(g.many, room)}개까지", choose = () =>
+                int room = Trade.Room(g.sort), more = Trade.More(g.sort, g.kg), worth = Trade.Worth(g.sort, g.kg) + more;
+                lines.Add(new() { name = g.name, off = room <= 0, value = () => room <= 0 ? "오늘은 더 받지 않음" : $"+{worth}푼{(more > 0 ? " (부탁한 것)" : "")}     {g.many}개 가운데 {Mathf.Min(g.many, room)}개까지", choose = () =>
                 {
                     int got = Trade.Bring(g.sort, g.kg);
                     if (got > 0) g.gone();
@@ -142,17 +146,19 @@ public class Trader : Chore
                 } });
             }
         else
-            foreach (var good in Trade.Goods.Where(g => Offered(g)))
+            foreach (var good in Trade.Goods.Where(g => Trade.Aboard(g) && Useful(g)))
             {
                 var one = good;
                 string bars = Bars(one);
-                lines.Add(new() { name = one.name, off = bars != null, value = () => $"{one.price}푼     {bars ?? (one.ware == Ware.Flies ? NewFly?.name : one.does)}", choose = () => Open(false, Take(one), page.At) });
+                lines.Add(new() { name = one.name, off = bars != null, value = () => $"{one.price}푼     {bars ?? (one.ware == Ware.Flies ? NewFly?.name : Gain(one))}", choose = () => Open(false, Take(one), page.At) });
             }
         bool none = lines.Count == 0;
         lines.Add(new() { name = giving ? "물건 보기" : "가져온 것 넘기기", gap = true, choose = Turn });
         lines.Add(new() { name = "장부 덮기", choose = Frame.Lift });
         string how = none ? giving ? "지금은 넘길 것이 없습니다. 물고기를 낚아 챙겨 오면 푼으로 적어 줍니다" : "오늘은 더 바꿀 물건이 없습니다"
             : giving ? "가져온 것을 넘기면 푼이 오릅니다. 그 푼으로 배의 물건을 가져갑니다" : "푼으로 가져갑니다. 모자라면 물고기를 넘겨 푼을 올리세요";
+        if (giving && Trade.Asks is { } asks) how = $"오늘은 {asks}{(Closed(asks) ? "을" : "를")} 부탁받았습니다. 그만큼 값을 더 쳐 줍니다";
+        else if (!giving && Trade.Next is { } next) how += $"\n다음에 올 때는 {next}이면 값을 더 쳐 준다고 적혀 있습니다";
         return page = new Page(root, $"장부   {Trade.Tally}푼", lines, Frame.Lift, "trade", (news ?? how) + "\n" + Controls.Words("W S  고르기     Enter  넘기거나 가져가기     Esc  덮기"), null, at);
     }
 }

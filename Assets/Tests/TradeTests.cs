@@ -30,7 +30,9 @@ public class TradeTests
     {
         int hair = System.Math.Max(Trade.Worth(Barter.Hair), System.Math.Max(Trade.Worth(Barter.Fly), Trade.Worth(Barter.Lure))); // a tail of hair, a hook, a twig: a lure
         Assert.That(2 * hair, Is.LessThanOrEqualTo(Of(Ware.Yarn).price));
-        Assert.That(Trade.Worth(Barter.Fly), Is.LessThan(Of(Ware.Flies).price));
+        const int asked = 2; // more for each of two flies, when they are asked for (Trade.Wishes)
+        Assert.That(2 * (Trade.Worth(Barter.Fly) + asked), Is.LessThanOrEqualTo(Of(Ware.Yarn).price));
+        Assert.That(Trade.Worth(Barter.Fly) + asked, Is.LessThan(Of(Ware.Flies).price));
         int most = Enumerable.Range(0, 60).Max(i => Trade.Worth(Barter.Dried) - Trade.Worth(Barter.Fish, i / 40f)); // salt only hurries what the wind does
         Assert.That(3 * most, Is.LessThanOrEqualTo(Of(Ware.Salt).price));
         Assert.That(Trade.Goods.All(g => g.price > 0));
@@ -54,25 +56,68 @@ public class TradeTests
         Assert.That((Trade.Spend(Ware.Tea), Trade.Spend(Ware.Salt)), Is.EqualTo((true, false)));
     }
 
-    [Test] public void AStepOfTheGearIsGivenAndNotOfferedWhenThereIsNoneLeft()
+    /// Three days' fish in the tally on a day with this aboard; null when it never comes.
+    static int? DayWith(Ware ware, int from = 1)
     {
-        for (int day = 1; day < 40; day++)
+        for (int day = from; day < from + 200; day++)
         {
+            if (!Visits.Comes(day)) continue;
             Trade.Moor(day);
             for (int i = 0; i < 6; i++) Trade.Bring(Barter.Fish, 9);
-            var handle = Of(Ware.Handle);
-            int was = Gear.Level(Gear.Thing.Reel);
-            bool left = Gear.Next(Gear.Thing.Reel) != null;
-            Assert.That(Trade.Aboard(handle), Is.EqualTo(left));
-            Assert.That(Trade.Take(handle), Is.EqualTo(left));
-            Assert.That(Gear.Level(Gear.Thing.Reel), Is.EqualTo(was + (left ? 1 : 0)));
+            if (Trade.Aboard(Of(ware))) return day;
         }
+        return null;
+    }
+
+    [Test] public void AStepOfTheGearIsSoldOnlyWhenItIsTheNextOne()
+    {
+        Assert.That(DayWith(Ware.Handle), Is.Null, "the reel is not oiled yet");
+        Gear.Made(Gear.Thing.Reel); Gear.Made(Gear.Thing.Reel);
+        Assert.That(DayWith(Ware.Handle, 201), Is.Not.Null);
+        Assert.That((Trade.Take(Of(Ware.Handle)), Gear.Level(Gear.Thing.Reel)), Is.EqualTo((true, 3)));
+        Assert.That(DayWith(Ware.Handle, 501), Is.Null, "done");
+        Assert.That(DayWith(Ware.Leather, 801), Is.Not.Null);
+        Assert.That((Trade.Take(Of(Ware.Leather)), Gear.Level(Gear.Thing.Oar)), Is.EqualTo((true, 1)));
+        Assert.That(DayWith(Ware.Leather, 1101), Is.Null, "the next is the long oar");
+        Assert.That(DayWith(Ware.Blanket, 1401), Is.Not.Null);
         Assert.That(Trade.Take(Of(Ware.Blanket)), Is.True);
-        Trade.Moor(99);
-        Assert.That(Trade.Aboard(Of(Ware.Blanket)), Is.False, "one is enough");
-        Assert.That((Trade.Take(Of(Ware.Tar)), Gear.Level(Gear.Thing.Hull)), Is.EqualTo((true, 1)));
-        Trade.Moor(101);
-        Assert.That(Trade.Aboard(Of(Ware.Tar)), Is.False, "the hull is done");
+        Assert.That(DayWith(Ware.Blanket, 1701), Is.Null, "one is enough");
+    }
+
+    [Test] public void TheGoodsChangeAndSomethingRareComesNowAndThen()
+    {
+        var seen = new List<string>();
+        int rare = 0;
+        foreach (int day in Enumerable.Range(0, 60).Where(Visits.Comes))
+        {
+            Trade.Moor(day);
+            var now = Trade.Goods.Where(g => Trade.Aboard(g)).ToList();
+            Assert.That(now.Count(g => g.comes == Trade.Comes.Now), Is.EqualTo(3));
+            rare += now.Count(g => g.comes == Trade.Comes.Seldom);
+            seen.Add(string.Join(",", now.Select(g => g.ware)));
+        }
+        Assert.That((seen.Count, rare), Is.EqualTo((24, 8)));
+        Assert.That(seen.Distinct().Count(), Is.GreaterThan(5));
+    }
+
+    [Test] public void WhatWasAskedForPaysMoreOnceAndLeavingItCostsNothing()
+    {
+        var sorts = new[] { Barter.Dried, Barter.Fish, Barter.Fly };
+        Trade.Moor(1);
+        Assert.That((Trade.Asks, Trade.Next), Is.EqualTo(((string)null, Trade.Next)).And.Not.EqualTo(((string)null, (string)null)));
+        for (int day = 3; day < 40; day++)
+        {
+            string told = Trade.Next;
+            Trade.Restore(Trade.Kept());
+            Trade.Moor(day);
+            Assert.That(Trade.Asks, Is.EqualTo(told));
+            Assert.That(Trade.Next, Is.Not.EqualTo(told));
+            var sort = sorts.Single(s => Trade.More(s, 1) > 0);
+            int plain = Trade.Worth(sort, 1), more = Trade.More(sort, 1), was = Trade.Tally;
+            if (day % 2 == 0) continue; // left alone
+            Assert.That((Trade.Bring(sort, 1), Trade.Bring(sort, 1), Trade.Asks, Trade.More(sort, 1)), Is.EqualTo((plain + more, plain + more, (string)null, 0)));
+            Assert.That(Trade.Tally, Is.EqualTo(was + 2 * (plain + more)));
+        }
     }
 
     [Test] public void TallyAndStockSurviveTheSaveAndOldSaves()

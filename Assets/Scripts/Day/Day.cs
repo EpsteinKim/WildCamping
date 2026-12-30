@@ -39,7 +39,7 @@ public class Day : MonoBehaviour
 
     static readonly Vector3 Pole = new(0, Mathf.Sin(Latitude * Mathf.Deg2Rad), Mathf.Cos(Latitude * Mathf.Deg2Rad)); // north is +z
 
-    static readonly int NetId = Shader.PropertyToID("_LightNet"), OvercastId = Shader.PropertyToID("_Overcast"), GlowId = Shader.PropertyToID("_CloudGlow"), DuskId = Shader.PropertyToID("_CloudDusk"), HighId = Shader.PropertyToID("_HighSun");
+    static readonly int NetId = Shader.PropertyToID("_LightNet"), MoonId = Shader.PropertyToID("_MoonLight"), OvercastId = Shader.PropertyToID("_Overcast"), GlowId = Shader.PropertyToID("_CloudGlow"), DuskId = Shader.PropertyToID("_CloudDusk"), HighId = Shader.PropertyToID("_HighSun");
 
     Wind wind;
     PhysicallyBasedSky sky;
@@ -173,6 +173,8 @@ public class Day : MonoBehaviour
         clear = weather.Shine * Ease(20, 35, height);
         Shader.SetGlobalFloat(NetId, open);
         Campfire.TellSun(sun);
+        var shine = moon.color.linear * (moon.intensity * moonMore.lightDimmer * Ease(-0.02f, 0.05f, toMoon.y) / Mathf.PI);
+        Shader.SetGlobalVector(MoonId, new Vector4(shine.r, shine.g, shine.b, Ease(-6, -12, height)));
         moon.shadows = moonLeads ? LightShadows.Soft : LightShadows.None;
         sky.spaceRotation.value = Turn(clock).eulerAngles;
         sky.updatePeriod.value = Skipping ? 0 : skyPeriod;

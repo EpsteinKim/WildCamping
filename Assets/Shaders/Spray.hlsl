@@ -3,11 +3,12 @@
 
 // Rock and gravel that never dry: nearly black, with a skin of water on them.
 float Drenched(float wet, float low) { return saturate(wet * 1.6 - 0.35 + (low - 0.5) * 0.7 * (1 - abs(wet * 2 - 1))); }
+float4 _MoonLight; // set by Day.cs; w: 1 by night, 0 until the sun is 6 degrees down
 void Drench(float wet, float low, inout SurfaceData s)
 {
     wet = Drenched(wet, low);
     s.baseColor *= lerp(1, 0.42, wet);
-    s.perceptualSmoothness = lerp(s.perceptualSmoothness, 0.84, wet);
+    s.perceptualSmoothness = lerp(s.perceptualSmoothness, lerp(0.84, 0.55, _MoonLight.w), wet); // the eye is so wide open by night that the moon in a smooth film stood on the stone like a lamp: rougher, it is a soft glint
 }
 
 // Returns how much of it is grown over. With `cushion` (0 to 1, a pattern of small lumps) it thins out into single ones towards its edge.

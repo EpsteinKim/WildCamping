@@ -34,6 +34,7 @@ Shader "WildCamping/Swarm"
             float _SwarmMark;     // for the checks: one more than the number of the insect drawn red, 0 none
             float4 _SwarmLamp, _SwarmCandela; // xyz: a lit lantern; how strong its flame is, and the wide light round it (Lantern.Spread)
             float4 _SunLight, _SunWay, _Hearth;  // Campfire
+            float4 _MoonLight; // Day; w: 1 by night
 
             struct Mid { float4 at : SV_POSITION; float4 colour : COLOR; float4 spot : TEXCOORD0; }; // spot: place in it in pixels, half its streak, radius
 
@@ -94,7 +95,11 @@ Shader "WildCamping/Swarm"
                 light += _SunLight.rgb * sunlit * glint * (0.15 * pale + 0.5 * pow(forth, 40));
                 // The sun gone, or behind the wood, a wing here and there still throws the glow of the sky behind it to the eye as it turns: by that one finds them. Less near by, where they looked like snow.
                 light += EvaluateAmbientProbe(float3(view.x, 0.1, view.z)) * unraised * pow(1 - sunlit, 3) * step(0.6, Dice(n, 12)) * lerp(lerp(4.5, 2.5, _SwarmAir.y), 7, saturate((length(GetCameraRelativePositionWS(p)) - 4) / 12)) * pow(saturate(sin(t * (2.5 + 4 * Dice(n, 13)) + n)), 6);
-                light += (Lamp(p, _SwarmLamp.xyz, _SwarmCandela.x, _SwarmCandela.y) + Lamp(p, _Hearth.xyz, _Hearth.w, 0)) * glint * pale;
+                float3 flames = (Lamp(p, _SwarmLamp.xyz, _SwarmCandela.x, _SwarmCandela.y) + Lamp(p, _Hearth.xyz, _Hearth.w, 0)) * glint * pale;
+                light += flames;
+                // By the moon they shimmer a little paler than the mist and the hills behind them, a wing flashing here and there: without it they were black dots. It gives way where a flame reaches them: beside the lantern it took their gold away.
+                float3 moonlit = _MoonLight.rgb * 0.35;
+                light += moonlit * (0.8 + 1.7 * pow(saturate(sin(t * (2.5 + 4 * Dice(n, 13)) + n * 2.4)), 6)) * moonlit.g / (moonlit.g + 4 * flames.g + 1e-6);
                 // Caddis are found by their pale brown wings, near and far alike; the throws of light that show a midge made fireflies of them.
                 if (_SwarmAir.z > 0.5) light = float3(1, 0.88, 0.7) * ((EvaluateAmbientProbe(float3(0, 1, 0)) * 3 * (0.8 + 0.2 * sin(t * 23 + n))) + (Lamp(p, _SwarmLamp.xyz, _SwarmCandela.x, _SwarmCandela.y) + Lamp(p, _Hearth.xyz, _Hearth.w, 0)) * 0.6);
                 return light;
@@ -118,7 +123,7 @@ Shader "WildCamping/Swarm"
                 float2 half_ = _ScreenSize.xy * 0.5, a = now.xy / now.w * half_, b = was.xy / was.w * half_, way = a - b;
                 float streak = min(length(way), 5);
                 way = streak > 0.01 ? normalize(way) : float2(0, 1);
-                float moth = _SwarmAir.z, real = lerp(lerp(0.003, 0.008, may), 0.010, moth) * abs(UNITY_MATRIX_P[1][1]) / now.w * half_.y, r = clamp(real, lerp(max(0.95, _ScreenSize.y / 1300), 1.3, moth), lerp(lerp(2, 2.6, may), 3.4, moth)); // pale before a dark wood a midge 5 m off was a grey pixel nobody found
+                float moth = _SwarmAir.z, real = lerp(lerp(0.003, 0.008, may), 0.010, moth) * abs(UNITY_MATRIX_P[1][1]) / now.w * half_.y, r = clamp(real, lerp(max(0.95, _ScreenSize.y / 1300) * lerp(1, 0.65, _MoonLight.w), 1.3, moth), lerp(lerp(2, 2.6, may), 3.4, moth)); // pale before a dark wood a midge 5 m off was a grey pixel nobody found
                 float2 at = Corners[id % 6] * float2(streak * 0.5 + r + 0.6, r + 0.6);
                 now.xy = ((a + b) * 0.5 + way * at.x + float2(-way.y, way.x) * at.y) / half_ * now.w;
                 o.at = now;
@@ -132,7 +137,7 @@ Shader "WildCamping/Swarm"
             float4 Frag(Mid i) : SV_Target
             {
                 float off = length(float2(max(abs(i.spot.x) - i.spot.z, 0), i.spot.y));
-                float a = saturate(i.spot.w - off + 0.5) * i.colour.a;
+                float a = lerp(saturate(i.spot.w - off + 0.5), exp(-1.2 * off * off / (i.spot.w * i.spot.w)), _MoonLight.w) * i.colour.a; // by night soft specks, no discs
                 if (a < 0.02) discard;
                 return float4(i.colour.rgb * a, a);
             }

@@ -121,8 +121,8 @@ public static class Trade
     /// True once in a visit: for the word that it has come, and the one that it goes.
     public static bool Tell(bool going) { bool was = going ? book.warned : book.told; if (going) book.warned = true; book.told = true; return !was; }
 
-    /// Whether the traveller could use it: a step left to make, a part one of the steps to come asks for; one blanket is enough.
-    static bool Fits(in Good good) => (Stuff.Of(good.ware) is not { } part || Gear.Wants(part)) && (good.ware != Ware.Blanket || Have(Ware.Blanket) == 0) && (good.step is not { } thing || Gear.Next(thing) != null);
+    /// Whether the traveller could use it: a step left to make that takes none of the trader's parts, a part one of the steps to come asks for; one blanket is enough.
+    static bool Fits(in Good good) => (Stuff.Of(good.ware) is not { } part || Gear.Wants(part)) && (good.ware != Ware.Blanket || Have(Ware.Blanket) == 0) && (good.step is not { } thing || Gear.Next(thing) is { } next && !next.needs.Any(Stuff.Bought));
     /// Whether it is aboard on this visit.
     public static bool Aboard(in Good good) => Fits(good) && book.sold[(int)good.ware] < good.most && (good.comes == Comes.Always || book.stock.Contains((int)good.ware));
 

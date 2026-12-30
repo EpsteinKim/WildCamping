@@ -63,6 +63,7 @@ public static class Recipes
         yield return new() { group = Group.Food, way = Way.Elsewhere, key = "Roast", name = "물고기 구이", gain = "언 몸이 바로 녹는다", hint = "타는 모닥불을 보고 E로 챙긴 물고기 굽기", where = "모닥불" };
         yield return new() { group = Group.Food, way = Way.Elsewhere, key = "Soup", name = "따뜻한 국", gain = "보온병에 담아 밤 물가에서 마신다", hint = "냄비에 물을 떠 불에 걸고, Tab으로 버섯을 골라 E로 넣기", where = "냄비" };
         yield return new() { group = Group.Food, way = Way.Elsewhere, key = "Dried", name = "말린 생선", gain = "밤 물가에서 먹으면 몸이 천천히 식는다", hint = "장대를 보고 E로 작은 물고기를 걸고, 하루 뒤에 걷기", where = "말리는 장대" };
+        yield return new() { group = Group.Food, way = Way.Elsewhere, key = "Smoked", name = "훈제 생선", gain = "말린 생선보다 몸이 더 따뜻해지고, 상인도 더 쳐준다", hint = "훈연대를 보고 E로 작은 물고기를 걸고, E를 길게 눌러 불을 깔기", where = "훈연대" };
     }
 
     /// What a stuff goes into, of the things that still have a step to come.

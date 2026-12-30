@@ -13,7 +13,7 @@ N, NOSE = 512, .035; BODY = .78   # the picture; the body's skin lies in its upp
 
 # ---------------------------------------------------------------- the picture: rows run up. Lower half: handle | bark over blade | ends, tin, bronze, pebble over feather | hoof of nothing
 rng = np.random.default_rng(5); n_ = lambda h, w, a, b: noise(rng, (h, w), a, b)
-WOOD = np.array((.50, .355, .205))
+WOOD = np.array((.58, .43, .265))
 col = np.ones((N, N, 3)) * WOOD; paint = np.zeros((N, N, 4)); metal = np.zeros((N, N)); smooth = np.full((N, N), .3); rise = np.zeros((N, N))
 grain = .6 * n_(N, N, 1.1, 38) + .4 * n_(N, N, .7, 12)   # along the picture's width, as all wood here lies
 rings_ = np.sin(np.linspace(0, 44, N)[:, None] + 1.6 * n_(N, N, 40, 90)); col = col * (1 + .10 * grain + .07 * rings_)[..., None]; rise += .012 * grain
@@ -46,7 +46,7 @@ fill(q, (.50, .33, .175), 0, .46 + .10 * hold + .02 * n_(h, w, 3, 9), .10 * grai
 q = part(.5, .25, 1, .5); lent = np.clip(n_(h, w, 1.6, 1.2) - 1.7, 0, 1); fill(q, (.150, .105, .070), 0, .22, .20 * n_(h, w, 3, 14) + .12 * n_(h, w, 1, 2) + 1.3 * lent, .05 * n_(h, w, 3, 9) + .10 * lent)   # alder bark with its pores
 q = part(0, .125, .5, .25); h = 64; y = np.linspace(0, 1, h)[:, None]; bevel = ease(.2, .17, y); hone = n_(h, w, 9, .5)
 rs = np.random.default_rng(31); fine = noise(rs, (h, w), 14, .5); coarse = noise(rs, (h, w), 10, 1.1); stain = np.clip(noise(rs, (h, w), 5, 9) - .5, 0, 1.2) * (1 - bevel); spine = ease(.86, .90, y)
-fill(q, (.36, .325, .28), 1 - (spine > .5) * np.ones((h, w)), np.clip(.36 + .16 * bevel + .018 * fine + .02 * np.clip(coarse, -1, 2) * (1 - bevel) - .12 * stain - .14 * spine, .12, .8), .70 * bevel + .02 * fine - .30 * stain - .50 * spine, .006 * fine * (1 - spine))   # carbon steel: the flat dull from the stone, scratched across and stained by sap, warm enough that a blue sky leaves it grey; the ground bevel brighter; the back never polished, under its dark skin
+fill(q, (.36, .325, .28), 1 - (spine > .5) * np.ones((h, w)), np.clip(.36 + .16 * bevel + .018 * fine + .02 * np.clip(coarse, -1, 2) * (1 - bevel) - .12 * stain - .14 * spine, .12, .8), .70 * bevel + .02 * fine - .12 * stain - .50 * spine, .006 * fine * (1 - spine))   # carbon steel: the flat dull from the stone, scratched across and stained by sap, warm enough that a blue sky leaves it grey; the ground bevel brighter; the back never polished, under its dark skin
 q = part(.5, .125, .625, .25); w = 64; yy, xx = np.mgrid[0:h, 0:w]; d = np.hypot(xx - 30, yy - 33); fill(q, WOOD * 1.12, 0, .22, .10 * np.sin(d * 1.5) + .05 * n_(h, w, 1, 1), .02 * n_(h, w, 1.5, 1.5))   # end grain
 q = part(.625, .125, .75, .25); fill(q, (.60, .60, .585), 1, np.clip(.48 + .09 * n_(h, w, 6, 6), .25, .7), .06 * n_(h, w, 7, 7) - .25 * np.clip(n_(h, w, 3, 3) - 1.3, 0, 1), .012 * n_(h, w, 7, 7))   # tin of an old can
 q = part(.75, .125, .875, .25); fill(q, (.235, .165, .095), 1, .58, .08 * n_(h, w, 5, 5))   # bronzed hooks
@@ -55,7 +55,7 @@ q = part(0, 0, 1, .125); w = N; x = np.linspace(0, 1, w)[None]; y = np.abs(np.li
 fill(q, (.115, .085, .058), 0, .3, 1.7 * bars * ease(1, .75, y) + .18 * np.sin((x * 200 + y * 26) * TAU / 2) + .1 * n_(h, w, 1, 3)); col[q] = mix(col[q], (.42, .37, .28), np.broadcast_to(ease(.10, .05, y), (h, w)))   # a barred feather with its quill
 q = part(.965, .5, 1, 1); h, w = q[0].stop - q[0].start, q[1].stop - q[1].start; fill(q, (.20, .040, .030), 0, .34, .25 * np.sin(np.linspace(0, 60 * TAU, h))[:, None] + .1 * n_(h, w, 1, 1), .02 * np.sin(np.linspace(0, 60 * TAU, h))[:, None] * np.ones((h, w)))   # waxed thread
 q = part(.885, .5, .96, 1); h, w = q[0].stop - q[0].start, q[1].stop - q[1].start; x = np.linspace(0, 1, w)[None]; y = np.linspace(0, 1, h)[:, None]; inside = ease(.47, .53, x); rim = np.minimum(np.abs(x - .5), np.minimum(x, 1 - x)) * 4   # a shaving from its outer end up: outer face, inner face; its torn rims browner
-fill(q, WOOD * 1.06, 0, .3, .13 * n_(h, w, 30, .8) - .16 * inside - .34 * ease(.45, .05, rim), .010 * n_(h, w, 30, .8)); shade = np.ones((N, N)); shade[q] = (1 - .45 * inside) * (1 - .45 * y)   # what is rolled up lies in its own shadow: in the mask, not in the colour
+fill(q, WOOD * 1.06, 0, .3, .13 * n_(h, w, 30, .8) - .16 * inside - .34 * ease(.45, .05, rim), .010 * n_(h, w, 30, .8)); shade = np.ones((N, N)); shade[q] = (1 - .30 * inside) * (1 - .25 * y)   # what is rolled up lies in its own shadow: in the mask, not in the colour
 save('carved_d.png', srgb(col)); save('carved_n.png', bumps(rise, (.18, .18))); save('carved_m.png', np.stack([metal, shade, np.zeros_like(metal), np.clip(smooth, 0, 1)], -1)); save('carved_p.png', paint)
 
 # ---------------------------------------------------------------- the forms

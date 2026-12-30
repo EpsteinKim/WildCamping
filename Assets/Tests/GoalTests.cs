@@ -314,7 +314,9 @@ public class GoalTests
         Assert.That(Step(), Does.Contain("F  낚싯대를 걸쳐").And.Not.Contain("찌"));
         (s.waits, s.tea) = (true, 2);
         Assert.That(Step(), Does.Contain("T  보온병").And.Contain("방울이 세게"));
-        s.tea = 0;
+        s.seat = 1;
+        Assert.That(Step(), Does.Contain("통나무를 보고 E  앉기"));
+        (s.seat, s.tea) = (2, 0);
         Assert.That(Step(), Does.Contain("N  수첩"));
         s.rings = true;
         Assert.That(Step(), Is.EqualTo("본 자리: 왼쪽 버튼  지금 채기"));

@@ -35,6 +35,10 @@ public class Lantern : Chore
     [Serializable] struct State { public Vector3 at; public Quaternion turn; public bool lit, aboard, low; }
 
     bool carried, was;
+    Stool stool;
+    /// On the stick beside one's own seat.
+    bool Hung => !carried && !boat && stool && stool.Holds(lantern.position, top);
+    Pose? Hook => (stool || TryGetComponent(out stool)) ? stool.Hook(top) : null;
     Transform ashore; // what it belongs to while it is not in the boat
     Boat boat;
     Cubemap standing, inHand, roofed;
@@ -128,12 +132,23 @@ public class Lantern : Chore
         flame.intensity = (carried ? Carried : Standing) * (Low ? Turned : 1);
         flame.range = carried ? 1.5f : 7;
         beam.enabled = on;
-        bool under = Roofed;
+        bool under = Roofed, hung = Hung; // hung up it lights the rod to its tip: from the ground none of it goes up
         Bounce.Lamp = on && carried ? Mathf.CorrelatedColorTemperatureToRGB(beam.colorTemperature) * 0.17f : Color.black; // by eye: at 0.31 the hand lost its shape
         beam.intensity = boat ? InBoat : (under ? Indoors : Beam) * (Low ? Turned : 1); // there the hands are close before it
-        beam.cookie = carried ? inHand : under ? roofed : standing;
+        beam.cookie = carried ? inHand : under || hung ? roofed : standing;
         beam.transform.SetPositionAndRotation(flame.transform.position + Vector3.up * (carried ? 0 : under ? OverIndoors : Over), Level);
         Tell();
+    }
+
+    /// The stick stands there now, or is about to be taken away.
+    public void Settle() { if (!carried && (stool || TryGetComponent(out stool))) Light(flame.enabled); }
+    public void Unhook()
+    {
+        if (!Hung) return;
+        var at = lantern.position;
+        at.y = camper.ground.SampleHeight(at) + camper.ground.transform.position.y;
+        Drop(new Pose(at, lantern.rotation));
+        SetDown?.Invoke();
     }
 
     (bool lit, bool low)? aside;
@@ -242,7 +257,8 @@ public class Lantern : Chore
     {
         if (!carried) return Is(spot, CampSpot.Kind.Lantern) ? "E  등불 들기" : "";
         // Said for the first moments only; after that it would be in the way of the night.
-        return held > 5 && !Into(spot) ? "" : (Into(spot) ? "E  배에 등불 놓기" : "E  등불 내려놓기") + "   왼쪽 버튼  " + (flame.enabled ? "끄기" : "켜기");
+        bool hook = !Into(spot) && Hook != null;
+        return held > 5 && !Into(spot) && !hook ? "" : (Into(spot) ? "E  배에 등불 놓기" : hook ? "E  갈래 막대에 등불 걸기" : "E  등불 내려놓기") + "   왼쪽 버튼  " + (flame.enabled ? "끄기" : "켜기");
     }
 
     /// The boat one sits in or looks at.
@@ -253,6 +269,7 @@ public class Lantern : Chore
         if (carried)
         {
             if (Into(spot) is { } into) { Board(into); SetDown?.Invoke(); return; }
+            if (Hook is { } hook) { Drop(hook); SetDown?.Invoke(); return; }
             if (!Floor(out var at, out _)) { Hint.Say("여기에는 등불을 내려놓을 자리가 없습니다"); return; }
             Drop(new Pose(at, Quaternion.Euler(0, transform.eulerAngles.y, 0)));
             SetDown?.Invoke();

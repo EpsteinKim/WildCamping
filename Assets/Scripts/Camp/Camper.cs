@@ -81,6 +81,8 @@ public class Camper : MonoBehaviour
     public readonly HandHold[] Reading = new HandHold[2];
     public CookingSim Cooking { get; private set; }
     public bool Seated => seat;
+    /// What one sits on.
+    public CampSpot On => seat;
     public bool HasLog => log;
     public bool HandsFree => !log && Cooking == null && !Busy;
 
@@ -102,6 +104,7 @@ public class Camper : MonoBehaviour
     Chore[] chores = Array.Empty<Chore>();
     Pouch pouch;
     Flask flask;
+    Stool stool;
     Anchoring anchor;
     readonly RaycastHit[] hits = new RaycastHit[8];
     Transform eye, log, stick, fish, bones, stickEnd;
@@ -164,6 +167,7 @@ public class Camper : MonoBehaviour
         stone = GetComponent<HotStone>();
         pouch = GetComponent<Pouch>();
         flask = GetComponent<Flask>();
+        if (!TryGetComponent(out stool)) stool = gameObject.AddComponent<Stool>(); // in no world built before 2026-12-30
         anchor = GetComponent<Anchoring>();
         chores = GetComponents<Chore>();
         foreach (var c in chores) c.Begin(this);
@@ -238,6 +242,7 @@ public class Camper : MonoBehaviour
             foreach (var c in chores) if ((!fights || c is Anchoring) && (offer = c.Offer(spot)) != "") { chore = c; break; } // the anchor leaves the rod in the hand
         if (!chore) offer = Offer(spot);
         if (flask && HandsFree) offer += flask.Aside(spot);
+        if (stool) offer += stool.Aside(spot);
         if (offer != "") Hint.Offer(offer);
         if (use && meal < 0 && sit is 0 or 1) { if (chore) chore.Use(spot); else Use(spot); }
         else if (use && meal > 0.3f && meal < MealSeconds) meal = MealSeconds; // pressed again: it is eaten, at once, nothing lost; the meal never holds one up
@@ -835,7 +840,7 @@ public class Camper : MonoBehaviour
             leaned = transform.TransformVector(knee);
             return;
         }
-        if (leave && sit == 1) sitting = false;
+        if ((leave || angler && angler.Sim?.Fish == FishState.Hooked) && sit == 1) sitting = false; // nobody plays a fish sitting down
         if (!sitting && sit == 1) Sat?.Invoke(false);
         float before = Mathf.SmoothStep(0, 1, sit);
         sit = Mathf.MoveTowards(sit, sitting ? 1 : 0, dt / SitSeconds);

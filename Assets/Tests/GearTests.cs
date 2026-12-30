@@ -45,10 +45,26 @@ public class GearTests
         bag.Add(Food.Scrap);
         Assert.That(Gear.With(Food.Scrap, Have, all), Is.Null, "five kinds for the second");
         for (int i = 0; i < 9; i++) foreach (Gear.Thing t in System.Enum.GetValues(typeof(Gear.Thing))) Gear.Made(t);
-        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 2, 2, 1, 1, 1, 3 }));
+        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 2, 2, 1, 1, 1, 3, 1, 1 }));
         Assert.That(Gear.Room, Is.EqualTo(16));
         Gear.Restore(new List<int> { 9, 1 });
-        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 1, 0, 0, 0, 0, 0 }), "a save from before the later things");
+        Assert.That(Gear.Kept(), Is.EqualTo(new[] { 2, 1, 0, 0, 0, 0, 0, 0, 0 }), "a save from before the later things");
+    }
+
+    /// After a night's fish: three hairs make the pad, two twigs and a hair the stick for the lantern, though the glass and the rests would take the same twigs.
+    [Test]
+    public void TheSeatIsNotKeptWaitingByWhatIsSimpler()
+    {
+        Gear.Restore(null);
+        var bag = new List<Food> { Food.Hair, Food.Hair, Food.Hair, Food.Twigs, Food.Twigs };
+        int Have(Food f) => bag.FindAll(x => x == f).Count;
+        var all = new List<Catch> { new() { kind = "붕어", kg = 0.3f, hours = 12 } };
+        Assert.That(Gear.With(Food.Hair, Have, all), Is.Null);
+        all.Add(new() { kind = "붕어", kg = 0.3f, hours = 22 });
+        Assert.That(Gear.With(Food.Hair, Have, all)?.thing, Is.EqualTo(Gear.Thing.Seat));
+        Assert.That(Gear.With(Food.Twigs, Have, all)?.thing, Is.EqualTo(Gear.Thing.Crook));
+        bag.RemoveAll(f => f == Food.Hair);
+        Assert.That(Gear.With(Food.Twigs, Have, all)?.thing, Is.EqualTo(Gear.Thing.Lantern));
     }
 
     /// Every carved lure is one of the standing four to a fish: the same depth step for step as the bought one it goes by, and the same liking for every kind at every hour.

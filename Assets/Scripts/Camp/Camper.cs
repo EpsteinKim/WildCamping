@@ -94,6 +94,8 @@ public class Camper : MonoBehaviour
     readonly Queue<(float kg, string kind)> bag = new();
     CookingSim rested; // the next fish of the bag, when it was put down half roasted: it goes on from there
     FishBend bend = new();
+    MaterialPropertyBlock stickBlock; float stickShown = -1;
+    static readonly int StickColour = Shader.PropertyToID("_BaseColor");
     static readonly int DimId = Shader.PropertyToID("_Dim"), EatenFarId = Shader.PropertyToID("_EatenFar");
     bool wisps; // the fish on the stick's form as it cooks
     OnStick roast;
@@ -450,6 +452,7 @@ public class Camper : MonoBehaviour
         roasting = caught.kind;
         roast = RoastFor(roasts, caught.kind);
         stick = Instantiate(stickShape).transform;
+        stickShown = -1;
         // The stick rolls in the fingers, so the hand has a place of its own.
         stickEnd = new GameObject("Stick end").transform;
         onStick = HandHold.Pinch(stickEnd, Vector3.zero, Vector3.forward, Vector3.up, Grips.Stick);
@@ -615,7 +618,22 @@ public class Camper : MonoBehaviour
         var middle = aim;
 
         if (meal >= 0 && eatSide == 0 && bitten > 0) eatSide = Vector3.Dot(fish.right, eye.position - fish.GetComponent<Renderer>().bounds.center) < 0 ? -1 : 1;
-        Paint(block, fish.GetComponent<MeshRenderer>(), Cooking, box, roast.spine, eaten, bones.GetComponent<MeshRenderer>(), (1 - Bounce.Held) * Mathf.Max(Bounce.AtHearth, Bounce.FireBeside) * Mathf.Max(brought, meal >= 0 ? 1 : 0), eatenFar, eatSide); // only the fire's share: by day the sun's turned down made it nearly black beside the done one
+        float dim = (1 - Bounce.Held) * Mathf.Max(Bounce.AtHearth, Bounce.FireBeside) * Mathf.Max(brought, meal >= 0 ? 1 : 0);
+        Paint(block, fish.GetComponent<MeshRenderer>(), Cooking, box, roast.spine, eaten, bones.GetComponent<MeshRenderer>(), dim, eatenFar, eatSide);
+        // The peeled stick keeps what the fish and the hand keep of the fire (in the bite it blazed white beside them), and over the fire it has
+        // browned and gone greasy: darker the more the fish has cooked.
+        float wood = (1 - dim) * Mathf.Lerp(1, 0.62f, Mathf.Clamp01((Cooking.Left.Cooked + Cooking.Right.Cooked) * 0.6f));
+        if (Mathf.Abs(wood - stickShown) > 0.02f)
+        {
+            stickShown = wood;
+            stickBlock ??= new MaterialPropertyBlock();
+            foreach (var r in stick.GetComponentsInChildren<Renderer>())
+            {
+                r.GetPropertyBlock(stickBlock);
+                stickBlock.SetColor(StickColour, new Color(wood, wood * 0.9f, wood * 0.75f, 1));
+                r.SetPropertyBlock(stickBlock);
+            }
+        } // only the fire's share: by day the sun's turned down made it nearly black beside the done one
         // As it cooks the skin below shrinks: the tail, which points at the fire, lifts and curls to the cook's side, near burnt further (FishBend).
         {
             var fishR = fish.GetComponent<MeshRenderer>();

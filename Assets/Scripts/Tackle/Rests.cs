@@ -53,6 +53,15 @@ public class Rests : Chore
         return best;
     }
 
+    /// The nearest that others left, within so many metres.
+    public Vector3? Left(Vector3 from, float within)
+    {
+        Vector3? best = null;
+        within *= within;
+        foreach (var o in Others) if (o && (o.position - from).sqrMagnitude is var far && far < within) (within, best) = (far, o.position);
+        return best;
+    }
+
     public Transform Plant(Vector3 crotch, float yaw)
     {
         var p = Instantiate(fork).transform;

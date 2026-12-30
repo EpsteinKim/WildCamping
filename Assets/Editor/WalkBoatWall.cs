@@ -288,6 +288,53 @@ public static partial class WalkCheck
         Close();
     }
 
+    /// What one can make, told at its moment: three bites missed, a fish too many, what a step takes in the pouch, mushrooms; and at the brook the slack below a big stone. Each with its mark. Tools/unity.sh WalkCheck.Crafting "WALKED"
+    public static void Crafting()
+    {
+        Ready(10, 2);
+        var (pouch, dry) = (player.GetComponent<Pouch>(), player.GetComponent<Drying>());
+        Call(pouch, "Awake"); var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper); pouch.Begin(camper); Call(player.GetComponent<Baiting>(), "Awake"); dry.Begin(camper);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        void Put(object on, string name, object to) => on.GetType().GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).SetValue(on, to);
+        var fire = camper.fire.transform.position;
+        // Nothing else has anything to say.
+        foreach (var k in new[] { "fed", "woke", "notebook", "look round", "run", "map", "morning bait", "bait out", "hook bare", "at 개울", "night", "rain", "to water", "brook rods", "way to 개울", "cast", "bed", "lamp in hand", "boat here", "cook here", "wood here", "light here", "tying stuff" }) Hint.Done(k);
+        void Told(string key, string shot, Vector3? look = null)
+        {
+            guide.Begin(); Hint.Over(); Play(7); Put(guide, "crafted", 200f);
+            bool said = Until(() => Hint.Told(key) && line != "", 12); Play(0.8f);
+            if (look is { } at) { Look(at); Play(1); }
+            Shot(shot); Debug.Log($"WALK {key}: said {said}: {line}"); Hint.Done(key); // cut short it would come again
+        }
+        Angler.Catches.Add(new Catch { kind = "쏘가리", kg = 0.3f, hours = 12, where = "호숫가", by = "float" });
+        Shore(); Put(angler, "late", 3); Put(angler, "lateOf", Angler.Catches.Count);
+        Told("bell", "bell", guide.Where(Goals.Fork));
+        Debug.Log($"WALK fork {(guide.Where(Goals.Fork) is { } f ? (f - player.transform.position).magnitude : -1):0.0} m off");
+        {
+            Put(guide.GetType().GetField("kept", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(guide), "ate", true);
+            var by = fire + (player.transform.position - fire).normalized * 8;
+            Stand(by, fire); camper.GiveFish(0.3f, "무지개송어"); camper.GiveFish(0.3f, "붕어"); Told("drying", "drying", dry.rack.position + Vector3.up);
+            camper.TakeFish(); camper.TakeFish(); pouch.Put(Food.Scrap); Told("ready Line", "ready", fire);
+            pouch.Spend(Food.Scrap); pouch.Put(Food.Mushroom); Told("soup", "soup", guide.Where(Goals.Pot));
+        }
+        // The slack below a stone, from a place to stand near one.
+        var slacks = (System.Collections.Generic.List<Vector3>)typeof(Guide).GetMethod("Slacks", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(guide, null);
+        var posts = guide.Posts;
+        Debug.Log($"WALK {slacks.Count} slacks below stones; {posts.Count(p => slacks.Any(s => (s - p.stand).magnitude < 16))} of {posts.Count} places to stand have one within 16 m");
+        if (slacks.Count > 0 && posts.Count > 0)
+        {
+            var (stand, lands) = posts.OrderBy(p => slacks.Min(s => (s - p.stand).magnitude)).First();
+            Stand(stand, lands); Play(2);
+            Put(guide, "slackAge", 0f); Play(1.5f); Shot("slack");
+            var near = slacks.OrderBy(s => (s - stand).sqrMagnitude).First(); Look(near); Put(guide, "slackAge", 0f); Play(1.5f); Shot("slack-at");
+            Debug.Log($"WALK slack {(near - stand).magnitude:0.0} m from the stand, {(near - lands).magnitude:0.0} m from the ring, runs {BrookRises.Speed(near):0.00} m/s");
+            // The same two by night, without a lantern.
+            Object.FindAnyObjectByType<Day>().Show(22); Play(3); Put(guide, "slackAge", 0f); Play(1.5f); Shot("slack-night");
+            Shore(); Look(guide.Where(Goals.Fork).Value); guide.Hear(Goals.Fork); Play(2); Shot("bell-night");
+        }
+        Gear.Restore(null); Close();
+    }
+
     /// Turns the bow to a place and rows there, until something is so.
     static bool Row(Vector3 to, Func<bool> so, float longest)
     {

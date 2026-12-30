@@ -39,7 +39,7 @@ public class Day : MonoBehaviour
 
     static readonly Vector3 Pole = new(0, Mathf.Sin(Latitude * Mathf.Deg2Rad), Mathf.Cos(Latitude * Mathf.Deg2Rad)); // north is +z
 
-    static readonly int NetId = Shader.PropertyToID("_LightNet"), OvercastId = Shader.PropertyToID("_Overcast"), GlowId = Shader.PropertyToID("_CloudGlow"), HighId = Shader.PropertyToID("_HighSun");
+    static readonly int NetId = Shader.PropertyToID("_LightNet"), OvercastId = Shader.PropertyToID("_Overcast"), GlowId = Shader.PropertyToID("_CloudGlow"), DuskId = Shader.PropertyToID("_CloudDusk"), HighId = Shader.PropertyToID("_HighSun");
 
     Wind wind;
     PhysicallyBasedSky sky;
@@ -278,6 +278,7 @@ public class Day : MonoBehaviour
         clouds.scatteringTint.value = Color.Lerp(Color.black, new Color(0.42f, 0.2f, 0), weather.Cloud * late);
         Shader.SetGlobalFloat(OvercastId, shut);
         Shader.SetGlobalFloat(GlowId, 0.0065f * weather.Cloud * dark);
+        Shader.SetGlobalFloat(DuskId, Ease(4, -1, height) * Ease(-16, -9, height) * (1 - weather.Cloud)); // until the moon lights them: a quarter of an hour after sunset they were ink blue
         sky.colorSaturation.Override(1 - 0.8f * shut);
         // HDRP lets the sun shine into the air under closed cloud: a white glow hung in the rain where the sun would stand. Now only a wide faint brightening is left.
         // The sky's tables are made anew at each change, so it changes in steps.

@@ -1288,11 +1288,11 @@ public static class LandingCheck
     }
 
     /// The water a fish sheds, four pictures: drops before the eye at noon, spray 3.5 m off, and drops by the fire at 21:30, 0.1 s apart.
-    /// White water as a fish of 2.5 kg falls back at noon, dusk and 21:30, and a lure that falls in 25 m off.
+    /// White water as a fish of 0.3 kg falls back, and a lure that falls in 15 and 25 m off: at noon, dusk, 21:30 and in the rain.
     public static void Foam()
     {
         double noon = Noon(w => w.Sun > 0.9f && w.Cloud < 0.1f && w.Wet == 0);
-        Open(noon);
+        Open(noon); EditorUtility.UnloadUnusedAssetsImmediate();
         var rings = NewSpray(); var spray = Of<ParticleSystem>(rings, "spray"); var foam = Of<ParticleSystem>(rings, "foam"); var sheets = Of<ParticleSystem>(rings, "sheets");
         var home = (cam.transform.localPosition, cam.transform.localRotation);
         var flat = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized; var at = cam.transform.position + flat * 6; at.y = Wildlife.Still(at);
@@ -1305,18 +1305,20 @@ public static class LandingCheck
             Debug.Log($"LANDING heft {heft:0.00}: {spray.particleCount} drops, {foam.particleCount} lace, {sheets.particleCount} sheets, sky raised {Day.Raise:0.0}");
             if (foam.particleCount == 0) throw new System.Exception("LANDING nothing thrown");
         }
-        // As Angler.Plop: a wooden lure.
-        var far = cam.transform.position + flat * 25; far.y = Wildlife.Still(far);
-        Throw(far, 1.2f, 5, 0.45f * 2.2f);
-        Fall(0.2f); Shot("lure-25m", 24, 60);
-        foreach (var (name, hour, times) in new[] { ("noon", 12.0, new[] { 0.1f, 0.5f, 1.2f }), ("dusk", 19.0, new[] { 0.1f, 0.6f }), ("night", 21.5, new[] { 0.1f, 0.6f }) })
+        void Small() { cam.transform.position = at - flat * 3.3f + Vector3.up * 1.2f; cam.transform.LookAt(at + Vector3.up * 0.12f); } // stood in the water, clear of the hands
+        Small(); Throw(at, 1.5f, 9, Rings.Heft(0.3f, 2)); Fall(0.1f); Shot("small-fish", 24, 24);
+        (cam.transform.localPosition, cam.transform.localRotation) = home;
+        // As Angler.Plop: a wooden lure, a little left of the rod, the whole picture as the player sees it.
+        var way = Quaternion.Euler(0, -8, 0) * flat;
+        void Lure(string name, float off)
         {
-            if (hour != 12) Object.FindAnyObjectByType<Day>().Show(noon - 12 + hour);
-            cam.transform.position = at - flat * 3.3f + Vector3.up * 1.2f; cam.transform.LookAt(at + Vector3.up * 0.12f); // stood in the water, clear of the hands
-            Adapt();
-            Throw(at, 1.5f, 9, Rings.Heft(2.5f, 2.5f)); float gone = 0;
-            foreach (float t in times) { Fall(t - gone); gone = t; Shot($"{name}-{t * 10:00}", 24, 24); }
+            var far = cam.transform.position + way * off; far.y = Wildlife.Still(far);
+            Throw(far, 1.2f, 5, 0.45f * Mathf.Clamp(off / 10, 1, 2.2f)); Fall(0.2f); Shot(name, 24, 60);
+            var seen = cam.WorldToViewportPoint(far); Debug.Log($"LANDING {name} at {seen.x * rt.width:0}, {(1 - seen.y) * rt.height:0}");
         }
+        Lure("lure-15m", 15); Lure("lure-25m", 25);
+        double rain = Noon(w => w.Rain > 0.3f);
+        foreach (var (name, hour) in new[] { ("dusk", noon + 7), ("night", noon + 9.5), ("rain", rain) }) { Object.FindAnyObjectByType<Day>().Show(hour); Adapt(); Lure("lure-25m-" + name, 25); }
         (cam.transform.localPosition, cam.transform.localRotation) = home;
         Debug.Log("LANDING SEEN " + Path.GetFullPath(folder));
     }

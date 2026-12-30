@@ -18,7 +18,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "trade" => Barter(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -72,6 +72,102 @@ public static partial class CampLifePlay
             Look(player.transform.position * 2 - lies);
             day.Show(40); yield return Wait(1);
             Expect(!trader.boat.gameObject.activeSelf, "the boat is gone at four");
+        }
+
+        /// A fish printed at the bench with the keys: broken off half way, then once there and once where a peg of the tent stood in the way. What the search costs, how far one walks and what lies under the cloth.
+        IEnumerator FishPrints()
+        {
+            var (bench, making, walker, camper) = (On<Workbench>(), On<Making>(), On<Walker>(), On<Camper>());
+            FindAnyObjectByType<Day>().Show(12);
+            var hearth = FindAnyObjectByType<Campfire>().transform.position;
+            var round = FindObjectsByType<CampSpot>(FindObjectsSortMode.None).First(s => s.kind == CampSpot.Kind.Bench).transform.position;
+            // Beside it where one can stand, away from the fire first.
+            var out_ = Vector3.ProjectOnPlane(round - hearth, Vector3.up).normalized;
+            var stand = new[] { 0, 45, -45, 90, -90, 135, -135 }.Select(a => On(round + Quaternion.Euler(0, a, 0) * out_ * 1.1f)).FirstOrDefault(p => !Physics.CheckSphere(p + Vector3.up * 0.9f, 0.3f, ~0, QueryTriggerInteraction.Ignore));
+            Expect(stand != Vector3.zero, "there is room to stand at the bench");
+            if (stand == Vector3.zero) yield break;
+
+            /// The page opened, the row found with the left button and the wheel, E; at `spot` when the page closes.
+            IEnumerator Choose(Vector3 spot)
+            {
+                yield return Go(stand, round + Vector3.up * 0.3f);
+                yield return Press(Key.E); yield return Wait(0.6f);
+                Expect(bench.Open, "E opens the page at the bench");
+                if (!bench.Open) yield break;
+                for (int i = 0; i < 6 && bench.Board.group != Recipes.Group.Camp; i++) yield return Hold(0.08f);
+                for (int i = 0; i < 40 && bench.Board.Picked?.key != "Print"; i++) { yield return Wheel(-1); yield return Wait(0.15f); } // under 0.2 s of quiet it is one swipe
+                Expect(bench.Board.Picked is { key: "Print", can: true }, $"the row chosen: {bench.Board.Picked?.name}, can {bench.Board.Picked?.can}");
+                if (spot != stand) yield return Go(spot, hearth);
+                yield return Wait(0.5f);
+            }
+            float Kneeling() => Of<float>(making, "t"); // over 0: the work itself has begun
+
+            IEnumerator Print(string name, Vector3 spot, bool broken)
+            {
+                int coal = Stuff.Have(Food.Coal), hung = FishPrint.Hung.Count;
+                yield return Choose(spot);
+                if (!bench.Open) yield break;
+                down.Add(Key.E); Send();
+                for (float w = 0; bench.Open && w < 1; w += Time.unscaledDeltaTime) yield return null;
+                down.Remove(Key.E); Send();
+                Expect(!bench.Open && making.Busy, $"{name}: the page closes and the hands begin");
+                if (!making.Busy) yield break;
+                // A frame in which a picture was written tells nothing of the game: left out, and none is taken in the first tenths.
+                Vector3 from = player.transform.position;
+                float begun = Time.time, next = 0.5f, longest = 0, at = 0, sum = 0, walked = 0; int frames = 0, shots = 0; bool shot = false, knelt = false;
+                while ((making.Busy || walker.Seated) && Time.time - begun < 15)
+                {
+                    yield return null;
+                    float t = Time.time - begun, ms = Time.unscaledDeltaTime * 1000;
+                    if (!knelt && !shot) { sum += ms; frames++; if (ms > longest) (longest, at) = (ms, t); }
+                    shot = false;
+                    if (!knelt && Kneeling() > 0)
+                    {
+                        knelt = true;
+                        walked = Vector3.ProjectOnPlane(player.transform.position - from, Vector3.up).magnitude;
+                        Log($"{name}: {walked:0.00} m walked, kneeling after {t:0.0} s; longest frame {longest:0.0} ms at {at:0.00} s, mean {sum / frames:0.0} ms over {frames}");
+                        Under(name);
+                    }
+                    if (broken && Kneeling() > 1.6f)
+                    {
+                        Expect(Stuff.Have(Food.Coal) == coal - 1, $"{name}: the coal is in use, {coal} to {Stuff.Have(Food.Coal)}");
+                        yield return Press(Key.Tab);
+                        broken = false;
+                        Expect(!making.Busy && Stuff.Have(Food.Coal) == coal && FishPrint.Hung.Count == hung, $"{name}: Tab half way gives it back, coal {Stuff.Have(Food.Coal)}, hung {FishPrint.Hung.Count}");
+                        next = float.MaxValue; hung--; coal++; // nothing is to come of it
+                    }
+                    else if (t >= next && shots < 14) { next += 0.5f; yield return Shot($"print-{name}{shots++:00}"); shot = true; }
+                }
+                Expect(knelt && !making.Busy && !walker.Seated && On<CharacterController>().enabled, $"{name}: standing again after {Time.time - begun:0.0} s");
+                Expect(FishPrint.Hung.Count == hung + 1 && Stuff.Have(Food.Coal) == coal - 1, $"{name}: coal now {Stuff.Have(Food.Coal)}, hung {FishPrint.Hung.Count} ({string.Join(", ", FishPrint.Hung.Select(c => c.kind))})");
+                yield return Wait(0.5f);
+            }
+
+            // What stands higher than 2 cm over the ground within the cloth's edges. A model the built game cannot read is named by its box only: "perhaps".
+            void Under(string name)
+            {
+                var cloth = GameObject.Find("Cloth on the ground");
+                if (!cloth) { Expect(false, $"{name}: there is no cloth"); return; }
+                var (frame, box) = (cloth.transform, cloth.transform.Find("Cloth").GetComponent<MeshFilter>().sharedMesh.bounds);
+                float half = box.extents.x, deep = cloth.transform.Find("Canvas under it") is { } canvas ? canvas.GetComponent<MeshFilter>().sharedMesh.bounds.extents.z - 0.07f : 0.2f;
+                bool In(Vector3 p) { var q = frame.InverseTransformPoint(p); return Mathf.Abs(q.x) < half && Mathf.Abs(q.z) < deep && p.y - Ground(p) > 0.02f && q.y < 0.5f; }
+                var (sure, perhaps) = (new System.Collections.Generic.SortedSet<string>(), new System.Collections.Generic.SortedSet<string>());
+                foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+                {
+                    if (!r.enabled || r.transform.IsChildOf(player.transform) || r.transform.IsChildOf(frame.parent) || (r.bounds.center - frame.position).magnitude > r.bounds.extents.magnitude + 1 || !r.TryGetComponent<MeshFilter>(out var form) || !form.sharedMesh) continue;
+                    if (form.sharedMesh.isReadable) { var m = r.localToWorldMatrix; if (form.sharedMesh.vertices.Any(v => In(m.MultiplyPoint3x4(v)))) sure.Add(r.name); }
+                    else for (int i = 0; i < 121; i++) if (In(new Vector3(Mathf.Lerp(r.bounds.min.x, r.bounds.max.x, i % 11 / 10f), r.bounds.center.y, Mathf.Lerp(r.bounds.min.z, r.bounds.max.z, i / 11 / 10f)))) { perhaps.Add(r.name); break; }
+                }
+                Log($"{name}: within the cloth's edges: {(sure.Count == 0 ? "nothing" : string.Join(", ", sure))}; perhaps: {(perhaps.Count == 0 ? "nothing" : string.Join(", ", perhaps))}");
+            }
+
+            // Large ones, the second of another kind and longer; from the second on a sheet of cloth goes with it.
+            void Keep(string kind, float kg) { camper.GiveFish(kg, kind); Angler.Catches.Add(new Catch { kind = kind, kg = kg, hours = 12 }); }
+            Keep("산천어", 1.2f); Stuff.Put(Food.Coal, 2); Stuff.Put(Food.Sheet);
+            yield return Print("broken", stand, true);
+            yield return Print("bench", stand, false);
+            Keep("무지개송어", 2.5f);
+            yield return Print("peg", On(hearth + new Vector3(2.4f, 0, 0.6f)), false);
         }
 
         IEnumerator Steam()

@@ -68,7 +68,7 @@ public class PrintLine : MonoBehaviour
         line = Instantiate(shape).transform;
         line.name = "Fish prints";
         // The camp's own materials by the names of the model's slots; the sheets are the tent's canvas with a picture of their own.
-        var camp = FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).SelectMany(r => r.sharedMaterials).Where(m => m && m.name.StartsWith("camp_")).GroupBy(m => m.name.Split(' ')[0][5..]).ToDictionary(g => g.Key, g => g.First());
+        var camp = StuffBox.Camp();
         picture = new(512 * FishPrint.Most, LastPage.High, 0, RenderTextureFormat.RGB565, RenderTextureReadWrite.sRGB) { name = "Fish prints", useMipMap = true, autoGenerateMips = true, anisoLevel = 8 };
         Material cloth = null;
         if (camp.TryGetValue("tarp", out var tarp))

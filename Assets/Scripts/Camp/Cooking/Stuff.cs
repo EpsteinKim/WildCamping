@@ -7,9 +7,11 @@ public static class Stuff
 {
     [Serializable] public class Box { public List<int> have = new(), made = new(); public bool ash; }
     static Box box = new();
+    /// There is more or less of something: the box by the bench shows it (StuffBox).
+    public static event Action Changed;
 
     [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void Forget() => box = new();
+    static void Forget() => (box, Changed) = (new(), null);
 
     public static bool Is(Food food) => food >= Food.Cord;
     public static string Name(Food food) => food switch { Food.Cord => "노끈", Food.Oil => "생선 기름", Food.Coal => "숯", Food.Resin => "송진", Food.Leather => "생선 가죽",
@@ -22,8 +24,8 @@ public static class Stuff
     static void Add(List<int> of, Food food, int many) { int i = food - Food.Cord; while (of.Count <= i) of.Add(0); of[i] += many; }
 
     public static int Have(Food food) => At(box.have, food);
-    public static void Put(Food food, int many = 1) => Add(box.have, food, many);
-    public static bool Spend(Food food) { if (Have(food) == 0) return false; Add(box.have, food, -1); return true; }
+    public static void Put(Food food, int many = 1) { Add(box.have, food, many); Changed?.Invoke(); }
+    public static bool Spend(Food food) { if (Have(food) == 0) return false; Put(food, -1); return true; }
     /// How often it has been made: the hands know it better each time.
     public static int Times(Food food) => At(box.made, food);
     public static void Made(Food food, int many) { Put(food, many); Add(box.made, food, 1); if (food == Food.Coal) Ash = false; }
@@ -43,5 +45,6 @@ public static class Stuff
     {
         static List<int> Sound(List<int> of) => (of ?? new()).Take(20).Select(n => Math.Clamp(n, 0, 99)).ToList();
         box = new() { have = Sound(kept?.have), made = Sound(kept?.made), ash = kept != null && kept.ash };
+        Changed?.Invoke();
     }
 }

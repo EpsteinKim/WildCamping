@@ -1,4 +1,4 @@
-"""Blender: the open box beside the bench by the fire (Workbench, Stuff) and what is kept in it, each a model of its own with the box's origin, so that it is laid in at zero and shown or not.
+"""Blender: the open box beside the bench by the fire (StuffBox.cs) and what is kept in it, each a model of its own with the box's origin, so that it is laid in at zero and shown or not.
 Tools/blender.sh --factory-startup -b -P Tools/make_stuffbox.py -- Assets/Art/Camp Assets/Art/Boat [look <folder> [grey|wire]]
 After photographs of old nailed boxes (Museo Egizio S 15697) and fish crates on a quay: boards butted and nailed, none quite level with the next, the grain along each, edges worn round, darker round the hand holes.
 No pictures of its own: `pole` is the grey wood, blackened the charcoal, leather that of the oar. x 36 cm, y 24 cm (the front towards -y), z up, origin under the middle of the floor."""
@@ -8,6 +8,7 @@ import kit
 from kit import *
 args = sys.argv[sys.argv.index('--') + 1:]
 kit.out, boat = map(os.path.abspath, args[:2]); clean()
+tex, kit.out = kit.out, kit.out + '/Resources'   # the game puts the box down while it runs (StuffBox.cs)
 W, D, H, T = .36, .24, .16, .012
 rng = np.random.default_rng(11)
 
@@ -166,7 +167,7 @@ if 'look' in args:
     folder = args[args.index('look') + 1]; os.makedirs(folder, exist_ok=True); mode = args[args.index('look') + 2] if len(args) > args.index('look') + 2 else ''
     for e in ('d.jpg', 'n.jpg', 'm.png'):
         import shutil; os.makedirs(folder + '/tex', exist_ok=True); shutil.copy(f'{boat}/oar_{e}', folder + '/tex')
-        for name in ('pole', 'cord', 'split', 'log'): shutil.copy(f'{kit.out}/{name}_{e}', folder + '/tex')
+        for name in ('pole', 'cord', 'split', 'log'): shutil.copy(f'{tex}/{name}_{e}', folder + '/tex')
     dress({'rind': ('log', (2.1, 1.95, 1.8), 1), 'pole': ('pole', (.82, .82, .83), 1), 'split': ('split', (.72, .72, .73), 1), 'charcoal': ('pole', (.075, .075, .08), 1), 'suede': ('', (.15, .082, .045), .12), 'resin_dry': ('', (.42, .27, .13), .2), 'iron': ('', (.045, .032, .026), .35), 'resin': ('', (.34, .092, .008), .92), 'bottle': ('', (.040, .050, .009), .92)}, folder + '/tex')
     if mode:
         for m in bpy.data.materials if mode in ('grey', 'wire') else ():

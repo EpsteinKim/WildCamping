@@ -183,6 +183,7 @@ public class Camper : MonoBehaviour
         anchor = GetComponent<Anchoring>();
         chores = GetComponents<Chore>();
         foreach (var c in chores) c.Begin(this);
+        if (!GetComponent<StuffBox>()) gameObject.AddComponent<StuffBox>().Begin(this); // nor this; beside the bench, which stands by now
     }
 
     Chore Busy { get { foreach (var c in chores) if (c.Busy) return c; return null; } }

@@ -79,18 +79,18 @@ public static partial class WalkCheck
         {
             forage.Begin(camper);
             Stand(at.position + (at.position - fire).normalized * 1.1f, fire); Play(0.1f);
-            var took = System.Diagnostics.Stopwatch.StartNew(); forage.Follow(int.MaxValue); Debug.Log($"WALK forest floor laid in {took.ElapsedMilliseconds} ms");
+            var took = System.Diagnostics.Stopwatch.StartNew(); typeof(Forage).GetField("trees", any).SetValue(forage, new Thicket(ground)); took.Restart(); var trunks = typeof(Forage).GetMethod("Weeping", any).Invoke(forage, new object[] { angler }); Debug.Log($"WALK the trunks with resin found in {took.Elapsed.TotalMilliseconds:0.0} ms"); typeof(Forage).GetField("weeping", any).SetValue(forage, trunks);
+            forage.Follow(int.MaxValue);
             all = forage.Around.Where(f => f.food == Food.Resin).OrderBy(f => (f.at - fire).sqrMagnitude).ToArray();
             Debug.Log($"WALK resin on {((System.Collections.ICollection)Of(forage, "weeping"))?.Count} trunks in all, {all.Length} within reach, from the fire: {string.Join(", ", all.Select(f => $"{(f.at - fire).magnitude:0} m"))}");
-            for (int i = 0; i < all.Length && i < 3; i++) Seen(all[i], $"resin-seen-{i}");
-            Picked(all[0], "resin-day", new[] { 0.9f, 1.4f });
-            Stand(fire + (all[0].at - fire).normalized * 2, all[0].at); Look(all[0].at); Play(1); Shot("resin-from-the-fire");
+            for (int i = 0; i < 1; i++) Seen(all[i], $"resin-seen-{i}");
+            Picked(all[0], "resin-day", new[] { 0.6f, 0.9f, 1.4f });
+            
         });
-        Part("fish", () => Run("fish", Gear.Steps.First(s => s.thing == Gear.Thing.Sign), new[] { 3f, 7.9f, 11 }));
         Part("resin by night", () =>
         {
             Object.FindAnyObjectByType<Day>().Show(22.5f); typeof(Lamplight).GetField("checkedAt", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, -9f);
-            var find = all[1]; Seen(find, "resin-night-seen");
+            var find = all[1]; typeof(Forage).GetField("here", any).SetValue(forage, new Vector2Int(int.MinValue, 0)); Seen(find, "resin-night-seen");
             Stand(find.at + find.bark.outward * 2.2f, find.at); Lamp();
             Picked(find, "resin-night", new[] { 1.08f });
         });

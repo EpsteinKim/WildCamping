@@ -187,7 +187,7 @@ public class Forage : Chore
         }
         Bait(key, finds, paint, wide, root.transform);
         Dressing(key, finds, paint, wide, root.transform);
-        Resin(key, finds, root.transform);
+        // Resin(key, finds, root.transform); // until seen as it is now (Tools/handoff/making-hands.md 6)
         return (root, finds);
     }
 
@@ -278,7 +278,7 @@ public class Forage : Chore
         }
     }
 
-    /// Dry resin on a spruce: first on trunks broken off beside the path near the camp, then on the nearest trees along the paths, each on the side that looks at the path.
+    /// Dry resin on a spruce: first on a trunk broken off beside the path near the camp, then on the nearest trees along the paths, each on the side that looks at the path.
     void Resin(Vector2Int key, List<Find> finds, Transform root)
     {
         if (!TryGetComponent<Angler>(out var angler)) return;
@@ -294,7 +294,7 @@ public class Forage : Chore
     /// A trunk with resin: its model and how that stands, where the resin looks and how high it lies.
     class Weeper { public GameObject look; public Pose stand; public Vector3 scale, way; public float high; public int seed; }
     List<Weeper> weeping;
-    const int Weep = 4;
+    const int Weep = 3;
 
     static Transform Run(Angler angler, Weeper w, Transform root, out ResinPicking.Place place, out Transform[] lumps) =>
         ResinPicking.Run(w.look, w.stand, w.scale, w.way, w.high, w.seed, angler, root, out place, out lumps) is var run && run ? run : null;
@@ -320,13 +320,12 @@ public class Forage : Chore
                 int steps = Mathf.CeilToInt((to - from).magnitude / 2);
                 for (int k = 0; k < steps; k++) { var p = Vector2.Lerp(from, to, (float)k / steps); path.Add(new Vector3(p.x, 0, p.y)); }
             }
-        path = path.Where(p => Flat(p, fire) is > 15 and < 220).OrderBy(p => Flat(p, fire)).ToList();
-        // The wood begins some 45 m from the fire: nearer than that stand two trunks broken off long ago.
-        foreach (var (near, far) in new[] { (15, 25), (25, 45) })
-            foreach (float dry in new[] { 1.8f, 0.6f }) // m over the water: on the meadow, and on the shingle only if there is no place there
-                if (path.Where(p => Flat(p, fire) >= near && Flat(p, fire) < far && !all.Exists(o => Flat(o.stand.position, p) < 20)).Select(p => Broken(angler, p, path, dry)).FirstOrDefault(w => w != null) is { } snag) { all.Add(snag); break; }
+        path = path.OrderBy(p => Flat(p, fire)).ToList();
+        // The wood begins some 45 m from the fire: nearer than that stands one trunk broken off long ago.
+        foreach (float dry in new[] { 1.8f, 0.6f }) // m over the water: on the meadow, and on the shingle only if there is no place there
+            if (path.Where(p => Flat(p, fire) is > 15 and < 28).Select(p => Broken(angler, p, path, dry)).FirstOrDefault(w => w != null) is { } snag) { all.Add(snag); break; }
         var tried = new HashSet<int>();
-        foreach (var p in path)
+        foreach (var p in path.Where(p => Flat(p, fire) is > 28 and < 65))
         {
             if (all.Count >= Weep) break;
             if (all.Exists(o => Flat(o.stand.position, p) < 18)) continue;
@@ -353,12 +352,12 @@ public class Forage : Chore
             var way = Quaternion.Euler(0, turn, 0) * Vector3.forward;
             var at = p - way * 3;
             at.y = Height(at);
-            if (at.y < WaterLevel.Still(at) + dry || path.Exists(o => Flat(o, at) < 2.2f) || Physics.CheckCapsule(at + Vector3.up * 1.2f, at + Vector3.up * 2, 0.9f, ~0, QueryTriggerInteraction.Ignore)) continue;
+            if (Flat(at, camper.fire.transform.position) is < 15 or > 25 || at.y < WaterLevel.Still(at) + dry || path.Exists(o => Flat(o, at) < 2.2f) || Physics.CheckCapsule(at + Vector3.up * 1.2f, at + Vector3.up * 2, 0.9f, ~0, QueryTriggerInteraction.Ignore)) continue;
             trees.Near(at, 2.5f, near);
             if (near.Count > 0 || Enumerable.Range(0, 8).Any(i => Mathf.Abs(Height(at + Quaternion.Euler(0, 45 * i, 0) * Vector3.forward * 0.72f) - at.y) > 0.12f)) continue;
             for (int round = 0; round < 360; round += 30)
             {
-                var w = new Weeper { look = woods.looks[0], stand = new Pose(at, Quaternion.AngleAxis(4, way) * Quaternion.Euler(0, round, 0)), scale = Vector3.one, way = way, high = at.y + 1.27f, seed = round + turn };
+                var w = new Weeper { look = woods.looks[0], stand = new Pose(at, Quaternion.AngleAxis(7, way) * Quaternion.Euler(0, round, 0)), scale = Vector3.one, way = way, high = at.y + 1.27f, seed = round + turn };
                 if (!Holds(angler, w)) continue;
                 ResinPicking.Snag(w.look, w.stand, w.seed, angler);
                 return w;
@@ -538,6 +537,7 @@ public class Forage : Chore
 
     void Resin(float dt)
     {
+        if (!put) { Hint.Hold(); Hint.Past(); } // no other words over the hands: those about the bare hook stood there all the time
         if (!loose) { loose = resin.Comes(dt); return; }
         t += dt;
         if (t < ResinPicking.Long)

@@ -75,7 +75,7 @@ public class ResinPicking : Handwork
         int bark = System.Array.FindIndex(near.sharedMaterials, m => m.name.EndsWith("_bark"));
         var (kept, faces, all) = (new List<int>(), new List<int>(), whole.GetTriangles(bark));
         var now = new Dictionary<int, int>();
-        bool Off(Vector3 p) => p.x * p.x + p.z * p.z > (p.y > 1.6f ? 0.03f : 0.36f); // no boughs at the break: brought down to it, one lay in the air like a plank
+        bool Off(Vector3 p) => p.x * p.x + p.z * p.z > (p.y > 0.36f ? 0.04f : 0.36f); // no boughs: the trunk stays within 18 cm, and what was left of them hung beside it
         bool Over(Vector3 p) => p.y > Break(Mathf.Atan2(p.x, p.z));
         for (int i = 0; i < all.Length; i += 3)
         {
@@ -156,39 +156,74 @@ public class ResinPicking : Handwork
             if (hit && round == 0) round = 1 - far;
             return hit && Mathf.Abs(1 - far - round) < 0.035f;
         }
-        if (!On(high, 0, out place.at, out place.outward) || round < 0.08f || !On(high + 0.05f, 30 * 0.2f / Mathf.Max(0.12f, round), out place.brace, out place.braceOut)) return null;
-        const float tall = 0.25f;
-        var points = new Vector3[Rows * Across];
-        var spots = new Vector3[3];
-        for (int r = 0; r < Rows; r++)
+        if (!On(high, 0, out place.at, out place.outward) || round < 0.08f || !On(high + 0.05f, 30 * 0.2f / Mathf.Max(0.16f, round), out place.brace, out place.braceOut)) return null;
+        // As on photographs of spruces: orange brown where it is thick, a whitish crust only along the edge, thin tongues beside it that end in a drop, and the bark dark round it.
+        var (points, uvs, sides, spots) = (new List<Vector3>(), new List<Vector2>(), new List<int>(), new Vector3[3]);
+        bool Tongue(float top, float tall, float half, float beside, int rows, int across, bool drop)
         {
-            float k = r / (Rows - 1f), wide = (0.006f + 0.015f * Mathf.Sin(Mathf.PI * Mathf.Pow(k, 0.7f))) * (0.75f + 0.25f * Mathf.Sin(r * 2.3f + seed) + 0.15f * Mathf.Sin(r * 4.1f)), aside = 0.009f * Mathf.Sin(k * 5 + seed);
-            for (int c = 0; c < Across; c++)
+            int first = points.Count;
+            for (int r = 0; r < rows; r++)
             {
-                float x = c * 2 / (Across - 1f) - 1;
-                if (!On(high + tall * (0.5f - k), (aside + x * wide) / round * Mathf.Rad2Deg, out var at, out var outward)) return null;
-                // Cracked across, thick in the middle, its edges in the bark.
-                points[r * Across + c] = at + outward * (Mathf.Abs(x) > 0.99f ? -0.0015f : 0.0045f * (1 - x * x) * (0.75f + 0.25f * Mathf.Sin(k * 47 + c + seed)));
-                if (c == Across / 2 && (r is 4 or 7 or 10)) spots[(r - 4) / 3] = at + outward * 0.005f;
+                float k = r / (rows - 1f), wide = drop ? half * (0.75f + 0.25f * Mathf.Sin(r * 2.1f + seed) + 0.7f * Mathf.Exp(-60 * (k - 0.93f) * (k - 0.93f) * 4)) * Mathf.Min(1, (1 - k) * 14 + 0.15f)
+                    : 0.004f + half * Mathf.Sin(Mathf.PI * Mathf.Pow(k, 0.7f)) * (0.75f + 0.25f * Mathf.Sin(r * 2.3f + seed) + 0.15f * Mathf.Sin(r * 4.1f));
+                float aside = beside + (drop ? 0.004f : 0.009f) * Mathf.Sin(k * 5 + seed);
+                for (int c = 0; c < across; c++)
+                {
+                    float x = c * 2 / (across - 1f) - 1;
+                    if (!On(high + top - tall * k, (aside + x * wide * (1 + 0.2f * Mathf.Sin(r * 3.7f + 2 * x + seed))) / round * Mathf.Rad2Deg, out var at, out var outward)) { points.RemoveRange(first, points.Count - first); uvs.RemoveRange(first, uvs.Count - first); return false; }
+                    // Knobbly, thick in the middle, its edges in the bark.
+                    points.Add(at + outward * (Mathf.Abs(x) > 0.99f ? -0.0015f : (drop ? 0.35f + 0.4f * k : 0.6f + 0.3f * Mathf.Sin(r * 1.9f + c * 2.6f + seed)) * 0.0075f * (1 - x * x)));
+                    uvs.Add(new Vector2(c / (across - 1f), (top - tall * k) / 0.25f));
+                    if (!drop && c == across / 2 && (r is 4 or 7 or 10)) spots[(r - 4) / 3] = at + outward * 0.007f;
+                }
             }
+            for (int r = 0; r < rows - 1; r++) for (int c = 0; c < across - 1; c++)
+            {
+                int p = first + r * across + c, q = p + across;
+                sides.AddRange(new[] { p, p + 1, q, p + 1, q + 1, q });
+            }
+            return true;
         }
-        var sides = new List<int>();
-        for (int r = 0; r < Rows - 1; r++) for (int c = 0; c < Across - 1; c++)
-        {
-            int p = r * Across + c, q = p + Across;
-            sides.AddRange(new[] { p, p + 1, q, p + 1, q + 1, q });
-        }
+        if (!Tongue(0.125f, 0.25f, 0.015f, 0, Rows, Across, false)) return null;
+        // A tongue that would hang over a branch is left out.
+        Tongue(-0.09f, 0.13f, 0.0045f, 0.004f, 10, 4, true);
+        Tongue(0.02f, 0.17f, 0.004f, -0.02f, 11, 4, true);
+        Tongue(0.08f, 0.11f, 0.005f, 0.023f, 9, 4, true);
         var run = new GameObject("Resin on the bark").transform;
         run.SetParent(root, false);
         run.position = place.at;
-        var mesh = new Mesh { name = "Resin", vertices = System.Array.ConvertAll(points, p => p - run.position) };
-        mesh.SetTriangles(sides, 0);
-        mesh.RecalculateNormals();
-        if (Vector3.Dot(mesh.normals[Across * Rows / 2 + Across / 2], place.outward) < 0) { sides.Reverse(); mesh.SetTriangles(sides, 0); mesh.RecalculateNormals(); }
-        mesh.RecalculateBounds();
-        if (!dull) (dull, clear) = (angler.Stained(new Color(0.58f, 0.38f, 0.16f), 0.3f), angler.Stained(new Color(0.5f, 0.26f, 0.07f), 0.5f)); // near the resin in the box (make_stuffbox.py): paler, it stood on the bark like a white blade
+        Mesh Shaped(string name, List<Vector3> at, List<Vector2> uv, List<int> faces, int middle, Vector3 outward)
+        {
+            var mesh = new Mesh { name = name, vertices = at.ConvertAll(p => p - run.position).ToArray(), uv = uv.ToArray() };
+            mesh.SetTriangles(faces, 0);
+            mesh.RecalculateNormals();
+            if (Vector3.Dot(mesh.normals[middle], outward) < 0) { faces.Reverse(); mesh.SetTriangles(faces, 0); mesh.RecalculateNormals(); }
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+        if (!dull)
+        {
+            (dull, clear) = (angler.Stained(Color.white, 0.45f), angler.Stained(new Color(0.4f, 0.22f, 0.08f), 0.55f));
+            dull.SetTexture("_BaseColorMap", Amber());
+            if (Object.FindAnyObjectByType<HotStone>(FindObjectsInactive.Include) is { stain: { } fat }) { (wet = new Material(fat)).SetColor("_BaseColor", new Color(0.045f, 0.026f, 0.012f, 0.75f)); wet.SetFloat("_Smoothness", 0.35f); }
+        }
         Transform Lay(string name, Mesh m, Material skin) { var part = Angler.Part(name, m, skin, run); part.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; part.gameObject.AddComponent<Shed>().mesh = m; return part.transform; }
-        Lay("Run", mesh, dull);
+        Lay("Run", Shaped("Resin", points, uvs, sides, Across * (Rows / 2) + Across / 2, place.outward), dull);
+        // The bark it soaked into: a soft dark patch a little larger than all of it.
+        if (wet)
+        {
+            const int down = 9, wideways = 7;
+            var (on, uv, patch) = (new List<Vector3>(), new List<Vector2>(), new List<int>());
+            for (int r = 0; r < down; r++) for (int c = 0; c < wideways; c++)
+            {
+                float u = c / (wideways - 1f), v = r / (down - 1f);
+                if (!On(high + 0.19f - 0.5f * v, (u - 0.5f) * 0.13f / round * Mathf.Rad2Deg, out var at, out var outward)) at = stand.position + up * ((high + 0.19f - 0.5f * v - stand.position.y) / up.y) + outward * round; // over the foot of a bough
+                on.Add(at + outward * 0.001f); uv.Add(new Vector2(u, v));
+                if (r > 0 && c > 0) { int q = on.Count - 1, p = q - wideways; patch.AddRange(new[] { p - 1, p, q - 1, p, q, q - 1 }); }
+            }
+            Lay("Stained bark", Shaped("Stain", on, uv, patch, on.Count / 2, place.outward), wet);
+        }
         lumps = new Transform[3];
         for (int i = 0; i < 3; i++)
         {
@@ -200,7 +235,23 @@ public class ResinPicking : Handwork
         group.RecalculateBounds();
         return run;
     }
-    static Material dull, clear;
+    static Material dull, clear, wet;
+
+    /// Across it: crust, amber, brown in the middle, amber, crust; blotched along it, so that no edge is a line.
+    static Texture2D Amber()
+    {
+        const int wide = 32, tall = 128;
+        var made = new Texture2D(wide, tall, TextureFormat.RGBA32, true) { name = "Resin", wrapModeU = TextureWrapMode.Clamp, wrapModeV = TextureWrapMode.Mirror };
+        for (int y = 0; y < tall; y++)
+            for (int x = 0; x < wide; x++)
+            {
+                float edge = Mathf.Abs((x + 0.5f) * 2 / wide - 1) + 0.5f * (Mathf.PerlinNoise(x * 0.23f, y * 0.13f) - 0.5f), spot = Mathf.PerlinNoise(x * 0.4f + 40, y * 0.3f);
+                var amber = Color.Lerp(new Color(0.2f, 0.1f, 0.045f), new Color(0.48f, 0.29f, 0.13f), Mathf.InverseLerp(0.1f, 0.75f, edge + 0.6f * (spot - 0.5f)));
+                made.SetPixel(x, y, Color.Lerp(amber, new Color(0.74f, 0.67f, 0.56f), Mathf.InverseLerp(0.5f, 0.8f, edge) * (0.5f + 0.5f * spot)));
+            }
+        made.Apply(true, true);
+        return made;
+    }
 
     // --- the hands
 
@@ -248,10 +299,10 @@ public class ResinPicking : Handwork
         return gone > walks;
     }
 
-    /// The palm comes to the bark from before it, the fingers up and a little inwards.
+    /// The palm comes to the bark from before it, the fingers up and inwards, a little round the trunk.
     void Lean(float there)
     {
-        var fingers = Vector3.ProjectOnPlane(facing * new Vector3(0.25f, 1, 0), place.braceOut);
+        var fingers = Vector3.ProjectOnPlane(facing * new Vector3(0.45f, 1, 0), place.braceOut);
         palm.SetPositionAndRotation(Vector3.Lerp(Home(-1), place.brace + place.braceOut * (0.05f * (1 - Ease(0.75f, 1, there))), Ease(0, 0.85f, there)), Quaternion.LookRotation(fingers, -place.braceOut));
     }
 

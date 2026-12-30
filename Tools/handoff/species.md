@@ -425,3 +425,13 @@ To know:
 - LandingCheck.Gloss writes _still and _bones too: no roast run after a bake.
 - The masu's tail root was mended once more after the last Unity run: seen in Blender only.
 - Oddest now: catfish too green and even; minnow's and masu's eye in a flat pale disc; back fins of lenok and masu like fur, dark red.
+
+## 12-30, second round: catfish, taimen, back fins, eyes in other light
+- Catfish: dark olive brown, marbled (`cloud` and a coarser `ripple`), pale belly with a torn edge. In the game's sun it comes out nearer black than in Blender: the marbling shows only low on the flank. Lighter flank next, not darker.
+- Taimen: photographs outside spawning show grey olive back and silver grey flank, red only on tail, hind and belly fins. The violet pink is gone; a faint breath is left before the tail.
+- Pale disc round the eye (`SCANNED`): the skin there is now the blurred skin from both sides times the scan's own light and dark, not one median colour.
+- Back fins of masu and lenok (and the masu's hind fin): drawn rays with clear dusky skin between, no fringe. The scan's colour is covered at .92.
+- Masu's tail root: the scaly stump no longer ends in a dark line; by the fire its round edge can still be made out.
+- `LandingCheck.LightsA` (masu and carp under cloud and at 19:00) and `LightsB` (four kinds side by side at noon, masu twice 0.1 s apart and carp by the fire), four 1440p pictures each. `Fish.Carry` turns a fish only bit by bit: set its rotation first when placing one for a picture.
+- Eyes: under cloud and at 19:00 the ball mirrors the sky. By the fire the masu's pupil has no point of light at all, the carp's a small one.
+- The code would also change char, trout and crucian by a hair (char 24 triangles more), so their old files stay.

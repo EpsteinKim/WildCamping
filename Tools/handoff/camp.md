@@ -33,20 +33,20 @@
 - 돌: `HullSim.Strike`. 6 m/s로 받아도 그 자리에 서고 0.3 m/s보다 빨리 튕기지 않으며, 30 fps에서 가장 깊이 0.18 m 들어갔다 나온다(HullTests, 바로와 45도).
 - 뱃물결: 안 보이던 까닭은 셋이었다. 검사에 Wildlife가 없어 데칼 자리가 배를 따르지 않았고(고리, 물결, 물방울이 모두 빠짐), 물결 그림이 옛 1.15 m/s의 잔물결이었고, 흰 물은 없었다. 지금은 `BoatBuilder.Wake`가 2.4 m/s의 V를 10 x 20 m에 그리고(`boat_wake.asset`, 새 세계를 지어야 들어간다), 노깃과 뱃머리와 고물의 흰 물은 물고기 물보라의 거품(`Rings.Lace`, churned)이다. 거품 알갱이 상한 36에서 96, 실제 70 안팎, 재질과 텍스처는 그대로.
 - 그림: `WalkCheck.Cruise`(10초 띠, 맨 배와 다 한 배의 앞, 옆, 뒤, 밖), `WalkCheck.BoatKit`(낮과 밤). 헌 장면에는 거품이 서고 가라앉는 옛 Spray가 있어 Cruise는 새로 만들어 쓴다. `WalkCheck.BoatEnds`는 힘껏 저을 때의 줄, 걸이에서의 입질과 채기, 저장과 다시 열기.
-- 밤에 하얗게 보이던 바위는 연습 바위가 아니라 폭포의 벽이다. 새로 지은 앱(a2864178f, 22:00)에서는 어둡고 맞다. 묵은 장면(10:49)이나 편집기의 노출 탓으로 보고 접었다.
+- 밤에 하얗게 보이던 바위는 연습 바위가 아니라 폭포의 벽이다. 새로 지은 앱(a2864178f, 22:00)에서는 어둡고 맞다. 까닭은 검사였다: `Stream.Update`가 0.12초마다 넣는 폭포의 햇빛(`_FallSun`)을 WalkCheck는 처음 한 번, 정오의 것만 넣었다. 지금은 `Shot`이 찍을 때마다 `Stream.Light`를 부르고, 21.7시의 shore-night에서 어둡다.
 - 걸이에 두고 저장한 낚싯대는 다시 열면 걸이에 있다(Berth.rod, Angler.LieInBoat). 컴파일만 했고 게임에서는 보지 않았다.
 - 걸이의 입질: 닻을 내리고 지렁이를 달면 톡톡, 쑥, 채기, 걸림까지 된다. 닻 없이 맨 바늘로는 60초 동안 다가오기만 했다(둘 중 무엇 탓인지는 가르지 않음).
 
 ## 작업대 곁의 재료 상자 (2026-12-30)
-- `Tools/make_stuffbox.py`: stuffbox, stuff_cord, stuff_resin, stuff_coal, stuff_oil, stuff_leather (Assets/Art/Camp/Resources). 기준점이 모두 상자 바닥 한가운데라 상자의 자식으로 0에 놓고 켜고 끈다. 앞은 +z. 게임이 도는 동안 `StuffBox`가 작업대 곁에 놓고(세계를 새로 짓지 않아도 된다), 재질 일곱은 걸상 나무의 사본이다. `Stuff.Changed`가 불릴 때만 켜고 끈다. 색은 빛의 값으로 적고 `.gamma`로 넘긴다: SetColor는 화면 색으로 알아듣는다(송진이 고기처럼 붉었다). 그림자는 가까운 상자만.
+- `Tools/make_stuffbox.py`: stuffbox, stuff_cord, stuff_resin, stuff_coal, stuff_oil, stuff_leather (Assets/Art/Camp/Resources). 기준점이 모두 상자 바닥 한가운데라 상자의 자식으로 0에 놓고 켜고 끈다. 앞은 +z. 게임이 도는 동안 `StuffBox`가 작업대 곁에 놓고(세계를 새로 짓지 않아도 된다), 재질은 둘이다: 널은 야영지의 pole 그대로, 못과 든 것 모두는 그림 한 장(stuff_d, stuff_m, 512, 같은 스크립트가 만든다)을 쓰는 걸상 재질의 사본 하나. `Stuff.Changed`가 불릴 때만 켜고 끈다. 색은 스크립트의 SHEET에 빛의 값으로 적는다. 그림자는 가까운 상자만.
 - 앞에 선 사람에게는 앞 널이 바닥 10 cm를 가린다. 그래서 물건은 뒤쪽에 있고 가죽은 서 있다.
 
 ## 물고기 탁본 (2026-12-30)
 - 규칙은 `FishPrint`(종류마다 가장 큰 것, 놓아준 것도, 25 cm부터, 더 큰 것이 옛것을 대신), 줄은 `PrintLine`(Camper가 붙이고 첫 탁본 때 세운다, 세계를 새로 짓지 않아도 된다). 작업대가 부를 것: 찍을 것이 있는지 `FishPrint.Next(잡은 것들, 3)`, 만들 때 `PrintLine.Make(3)`.
 - 그림: `Tools/make_fishprint.py`가 물고기 모델과 노멀맵에서 먹이 닿은 곳을 셈한다(비늘 사이, 지느러미 살, 배 쪽은 마른 먹, 못 찍힌 자리, 비워 두었다 그린 눈). `fishprints.png` 한 장에 열두 종, 먹은 알파에. 자리의 폭과 차례는 `PrintLine.Kinds`, `Wider`와 같아야 한다.
 - 모델: `Tools/make_fishline.py`. 줄의 반 길이, 높이, 처짐은 `PrintLine`의 상수와 같아야 한다.
-- 천은 천막 재질의 사본에 런타임 그림 한 장(2560x1453 RGB565). `_Thickness` 0.25는 Wet.hlsl이 저녁 하늘빛을 더 걷게 하는 표시다.
-- 보기: `WalkCheck.FishPrints`. 심사 한 번(그림 Logs/walk/12): 낮 밝기, 글씨, 자리는 합격. 저녁에 빛남, 판화 같은 고른 먹, 뻣뻣한 천은 불합격이라 고쳤고, 고친 먹과 천은 Logs/walk/14에서 낮, 18.9시, 불 켠 밤에 보았다: 빛나지 않는다. 뒷면의 먹이 앞면만큼 짙은 것은 그대로다.
+- 천은 천막 재질의 사본에 그림 한 장(2560x1456). 걸 때 한 번 그려 비동기로 읽고, 여덟 프레임에 나눠 베끼고, 다른 스레드에서 DXT1로 줄인다(`Packed`, 79 ms, 2.49 MB). 주 스레드에는 올리는 1.4 ms만 남는다. Texture2D.Compress는 주 스레드를 27 ms 잡아서 버렸다. 나눠 베끼기는 유니티에서 아직 못 돌렸다(한 번에 7.7 ms였다). `_Thickness` 0.25는 Wet.hlsl이 저녁 하늘빛을 더 걷게 하는 표시다.
+- 보기: `WalkCheck.FishPrints`. 심사 한 번(그림 Logs/walk/12): 낮 밝기, 글씨, 자리는 합격. 저녁에 빛남, 판화 같은 고른 먹, 뻣뻣한 천은 불합격이라 고쳤고, 고친 먹과 천은 Logs/walk/14에서 낮, 18.9시, 불 켠 밤에 보았다: 빛나지 않는다. 뒷면의 먹은 Wet.hlsl이 앞면의 6할로 옅게 한다(아직 그림으로 못 봄).
 
 ## 불 뒤의 벽과 낮은 선반 (2026-12-30)
 - 모델: `Tools/make_firewood.py -- <fetch.py 폴더> Assets/Art/Camp wall shelf [look <폴더> reflector 또는 shelf]` -> Resources/reflector.fbx, shelf.fbx. 새 그림은 없고, 새 재질은 그을린 껍질 하나(통나무 재질의 사본).

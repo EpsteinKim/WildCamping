@@ -78,28 +78,17 @@ public class StuffBox : MonoBehaviour
     public static Dictionary<string, Material> Camp() => FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).SelectMany(r => r.sharedMaterials).Where(m => m && (m.name.StartsWith("camp_") || m.name.StartsWith("boat_")))
         .GroupBy(m => m.name.Split(' ')[0]).ToDictionary(g => g.Key.StartsWith("camp_") ? g.Key[5..] : g.Key, g => g.First());
 
-    /// Those of the box: the camp's own, and copies of the stool's wood with another picture and colour, or none.
+    /// Those of the box: the camp's boards, and one of its own for nails and all that lies in it (Tools/make_stuffbox.py, stuff_d and stuff_m): the stool's with another picture.
     static Dictionary<string, Material> Looks()
     {
         var looks = Camp();
         if (!looks.TryGetValue("stool", out var stool)) return looks;
-        void Copy(string name, string picture, Color tint, float smooth = 0)
-        {
-            var m = new Material(stool) { name = "stuff " + name };
-            looks.TryGetValue(picture ?? "", out var from);
-            foreach (var map in new[] { "_BaseColorMap", "_NormalMap", "_MaskMap" }) m.SetTexture(map, from ? from.GetTexture(map) : null);
-            m.SetColor("_BaseColor", tint.gamma); // told as light, as Tools/make_stuffbox.py has them; SetColor takes them for a screen's colours: the resin was as red as meat
-            if (!from) foreach (var (key, value) in new[] { ("_MetallicRemapMin", 0), ("_MetallicRemapMax", 0), ("_SmoothnessRemapMin", smooth), ("_SmoothnessRemapMax", smooth), ("_Thickness", 0.3f) }) m.SetFloat(key, value); // 0.3: Wet.hlsl leaves it dry
-            looks[name] = m;
-        }
-        Copy("charcoal", "pole", new(0.075f, 0.075f, 0.08f)); // the grain of the wood is still in it
-        Copy("rind", "log", new(2.1f, 1.95f, 1.8f)); // a chip of dry bark, off the wet trunk
-        Copy("iron", null, new(0.045f, 0.032f, 0.026f), 0.35f);
-        Copy("resin", null, new(0.34f, 0.092f, 0.008f), 0.92f);
-        Copy("resin_dry", null, new(0.42f, 0.27f, 0.13f), 0.2f);
-        Copy("suede", null, new(0.15f, 0.082f, 0.045f), 0.12f); // the flesh side of the hide, the inside of the bark
-        Copy("bottle", null, new(0.04f, 0.05f, 0.009f), 0.92f); // full of oil: nothing shows through
-        if (looks.TryGetValue("boat_oar", out var oar)) looks["oar"] = oar; // its leather
+        var own = looks["stuff"] = new Material(stool) { name = "stuff" };
+        own.SetTexture("_BaseColorMap", Resources.Load<Texture2D>("stuff_d"));
+        own.SetTexture("_MaskMap", Resources.Load<Texture2D>("stuff_m"));
+        own.SetTexture("_NormalMap", null);
+        own.SetColor("_BaseColor", Color.white);
+        own.SetFloat("_Thickness", 0.3f); // Wet.hlsl leaves it dry
         return looks;
     }
 }

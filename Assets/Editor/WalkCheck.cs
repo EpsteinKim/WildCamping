@@ -191,6 +191,7 @@ public static partial class WalkCheck
         // Clouds remember earlier pictures, and in the gaps between trees on a ridge only a sixteenth of that goes with each: after a leap in the hours the evening's sky burnt there by night as white squares. The game never leaps with open eyes.
         if (System.Math.Abs(Day.Clock - shown) > 0.1) HDCamera.GetOrCreate(cam).Reset();
         shown = Day.Clock;
+        if (Object.FindAnyObjectByType<Stream>() is { } stream) typeof(Stream).GetMethod("Light", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(stream, new object[] { true }); // as its Update does: the fall's wall kept the noon's sun it woke with and burnt white by night
         MirrorBuilder.Take(cam);
         System.Action each = hours > 0 ? () => { life.Tick(0.001f); ReadingCheck.RainFrame(); } : null;
         if (player.TryGetComponent<Bounce>(out var back)) for (int i = 0; i < 3; i++) { BodyCheck.Render(cam, 3, each); back.Refresh(); } // the light thrown back on the hands goes by the sky and the eye of a picture before: without it they were black before the fire

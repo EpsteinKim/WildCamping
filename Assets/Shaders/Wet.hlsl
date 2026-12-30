@@ -79,6 +79,9 @@ void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs p
     // The pale stone on top of a cairn is for the night. By day it is grey quartz, and greyer where the sun is away: white, it shone like a bulb in every shade.
     float night = smoothstep(0.45, 0.28, SkyShare());
     if (abs(_Thickness) < 0.02) surfaceData.baseColor *= lerp(1, lerp(0.36, 0.6, _LightNet), smoothstep(0.2, 0.5, surfaceData.baseColor.g) * (1 - night));
+#ifdef _DOUBLESIDED_ON
+    if (abs(_Thickness - 0.25) < 0.01 && !input.isFrontFace) surfaceData.baseColor = lerp(float3(0.342, 0.285, 0.187), surfaceData.baseColor, 0.6); // the back of a fish print (PrintLine.Cotton as light): the ink comes through thin cotton paler
+#endif
     if (abs(_Thickness - 0.25) < 0.01) surfaceData.baseColor *= lerp(0.6, 1, _LightNet); // as much as the scree they lie on (Ground.hlsl)
     bool boards = abs(_Thickness - 4) < 0.1, drinks = _Thickness > 3.5 && _Thickness < 6.5; // the boat's; with them its oars and the camp's poles (5) and all rope (6) (BoatBuilder.Skins, CampBuilder.Pole)
     bool bedding = _Thickness > 6.5; // 7: the bed, dry under its tent (CampBuilder.Skin)

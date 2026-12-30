@@ -33,7 +33,7 @@ public class Printing : Handwork
     float gone, down, lean, raised = -1;
     int dabbed = -1;
 
-    public static bool Can(Making making, Camper camper) => Ink.Paint && !camper.Seated && camper.ground && StuffBox.Camp().ContainsKey("tarp");
+    public static bool Can(Making making, Camper camper) => Ink.Paint && !camper.Seated && camper.ground && PrintLine.Canvas();
 
     public Printing(Making making, Camper camper, Catch c) : base(making, camper)
     {
@@ -51,6 +51,7 @@ public class Printing : Handwork
     IEnumerator<int> Ready()
     {
         var c = kept;
+        var loads = Application.isPlaying ? Resources.LoadAsync<Texture2D>("fishprints") : null; // while the place is looked for
         float Ground(Vector3 p) => camper.ground.SampleHeight(p) + camper.ground.transform.position.y;
         // The ground near by where least stands or lies, the nearest to where one stands and looks: pegs, guy lines and stones came up through the cloth.
         Vector3 ahead = Vector3.ProjectOnPlane(self.forward, Vector3.up).normalized, best = -ahead;
@@ -114,16 +115,21 @@ public class Printing : Handwork
 
         // A spare piece of canvas under it, its edges on the ground.
         var under = Grid(12, 8, (u, v) => { var p = new Vector3((u - 0.5f) * (length + 0.14f), -0.003f, (v - 0.5f) * (wide + 0.14f)); if (u is 0 or 1 || v is 0 or 1) p.y = Mathf.Min(p.y, frame.InverseTransformPoint(On(p.x, p.z)).y + 0.008f); return p; });
-        if (StuffBox.Camp().TryGetValue("tarp", out var tarp)) Lies("Canvas under it", under, tarp);
+        Lies("Canvas under it", under, PrintLine.Canvas());
 
         if (camper.Bag.Any(f => f.kind == c.kind && Mathf.Abs(f.kg - c.kg) < 1e-3f)) for (var laid = Fish(c); laid.MoveNext();) yield return 0;
         yield return 0;
-        shown = new RenderTexture(1024, 360, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { useMipMap = true, autoGenerateMips = true, anisoLevel = 8 };
-        brush = new Material(Ink.Paint) { mainTexture = Resources.Load<Texture2D>("fishprints") };
+        while (loads is { isDone: false }) yield return 0;
+        var ink = loads != null ? (Texture2D)loads.asset : Resources.Load<Texture2D>("fishprints");
+        // Its smaller sizes made by hand: of themselves they came only with the first dab, and till then the cloth was black wherever it was seen small or aslant.
+        shown = new RenderTexture(1024, 360, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { useMipMap = true, autoGenerateMips = false, anisoLevel = 8 };
+        brush = new Material(Ink.Paint) { mainTexture = ink };
         var was = RenderTexture.active;
         RenderTexture.active = shown;
         GL.Clear(false, true, Color.white);
         RenderTexture.active = was;
+        shown.GenerateMips();
+        yield return 0;
         skin = PrintLine.Sailcloth();
         skin.SetTexture("_BaseColorMap", shown);
         if (bump.Max() == 0) Dab(new Vector2(0.5f, 0.5f), 9, 0.2f); // as it was measured
@@ -287,6 +293,7 @@ public class Printing : Handwork
         GL.End();
         GL.PopMatrix();
         RenderTexture.active = was;
+        shown.GenerateMips();
     }
 
     static Vector2 Spot(int i) => new((i + 0.5f) / Dabs, i % 2 == 0 ? 0.6f : 0.42f);

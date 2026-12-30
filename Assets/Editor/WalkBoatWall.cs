@@ -345,6 +345,80 @@ public static partial class WalkCheck
         Gear.Restore(null); Stuff.Restore(null); FishPrint.Read(null); Angler.Catches.Clear(); Close();
     }
 
+    /// Why the cloth of a print was black in places while it moved: dark points on it at five heights, lying still and moving as fast as in the game, as it is or with a plain white picture (motion, shadows, depth test, normals and light through it made no difference: run 513); and what every step of the preparation costs. Tools/unity.sh WalkCheck.Cloth "WALKED"
+    public static void Cloth()
+    {
+        Ready(12, 0);
+        (W, H) = (1600, 900);
+        var (pouch, _, _) = Workbench();
+        Ink.Paint = Shader.Find("Hidden/WildCamping/Ink") ?? Ink.Paint;
+        Gear.Restore(null); Stuff.Restore(null); FishPrint.Read(null); Angler.Catches.Clear();
+        var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper);
+        var fire = camper.fire.transform.position;
+        Stand(fire + new Vector3(2.4f, 0, 0.6f), fire); Play(0.5f);
+        camper.GiveFish(1.2f, "산천어");
+        if (!player.GetComponent<PrintLine>()) player.AddComponent<PrintLine>(); Call(player.GetComponent<PrintLine>(), "Start");
+        Stuff.Put(Food.Coal);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        double Took() { double ms = watch.Elapsed.TotalMilliseconds; watch.Restart(); return ms; }
+        making.Print(new Catch { kind = "산천어", kg = 1.2f, hours = 30 }, new[] { Food.Coal }); Debug.Log($"WALK cost begun {Took():0.0} ms"); Call(making, "End"); Took();
+        Printing.Can(making, camper); Debug.Log($"WALK cost can {Took():0.0} ms");
+        var work = new Printing(making, camper, new Catch { kind = "산천어", kg = 1.2f, hours = 30 }); Debug.Log($"WALK cost made {Took():0.0} ms");
+        var ready = (System.Collections.IEnumerator)Of(work, "ready");
+        Took();
+        for (int i = 0; ready.MoveNext(); i++) { double ms = Took(); if (ms > 1) Debug.Log($"WALK cost step {i}: {ms:0.0} ms"); Took(); }
+        Debug.Log($"WALK cost last {Took():0.0} ms");
+        for (int i = 0; i < 90 && !work.Comes(1 / 30f); i++) { cam.transform.localRotation = Quaternion.Euler(walker.Pitch, 0, 0); Pass(); }
+        foreach (var r in player.GetComponentsInChildren<Renderer>()) r.forceRenderingOff = true; // no hands before it
+        var lay = typeof(Printing).GetMethod("Lay", BindingFlags.NonPublic | BindingFlags.Instance);
+        void Lay(float up) => lay.Invoke(work, new object[] { up });
+        var cloth = GameObject.Find("Cloth on the ground").transform.Find("Cloth").GetComponent<MeshRenderer>();
+        var own = cloth.sharedMaterial;
+        var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var image = new Texture2D(W, H, TextureFormat.RGB24, false);
+        Color32[] Take(string name, float up, float speed)
+        {
+            cam.targetTexture = rt;
+            int left = 8;
+            BodyCheck.Render(cam, 8, () => { left--; Lay(Mathf.Max(0, up + speed * left)); });
+            RenderTexture.active = rt;
+            image.ReadPixels(new Rect(0, 0, W, H), 0, 0);
+            RenderTexture.active = null; cam.targetTexture = null;
+            if (name != null) File.WriteAllBytes($"{folder}/{name}.jpg", image.EncodeToJPG(90));
+            return image.GetPixels32();
+        }
+        Material With(System.Action<Material> how) { var m = new Material(own); how(m); return m; }
+        var white = With(m => m.SetTexture("_BaseColorMap", Texture2D.whiteTexture));
+        // As it was: its smaller sizes left to come of themselves.
+        var before = new RenderTexture(1024, 360, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { useMipMap = true, autoGenerateMips = true, anisoLevel = 8 };
+        RenderTexture.active = before; GL.Clear(false, true, Color.white); RenderTexture.active = null;
+        var old = With(m => m.SetTexture("_BaseColorMap", before));
+        foreach (float up in new[] { 0.02f, 0.05f, 0.15f, 0.4f, 1, 1.001f })
+        {
+            if (up > 1) cam.transform.position += Vector3.up * 0.55f; // still standing
+            cloth.sharedMaterial = white;
+            var clean = Take(null, up, 0);
+            void Try(string name, System.Action set, System.Action back)
+            {
+                cloth.sharedMaterial = own; set?.Invoke();
+                string told = "";
+                foreach (float speed in new[] { 0, 0.025f })
+                {
+                    var seen = Take(name != "white picture" ? $"{up:0.000}-{name}-{(speed > 0 ? "moving" : "still")}" : null, up, speed);
+                    int dark = 0; for (int i = 0; i < seen.Length; i++) if (clean[i].r > 150 && seen[i].r < 90) dark++;
+                    told += $"{(speed > 0 ? " moving" : " still")} {dark}";
+                }
+                cloth.sharedMaterial = own; back?.Invoke();
+                Debug.Log($"WALK cloth {up:0.000} {name}: dark points{told}");
+            }
+            Try("as it is", null, null);
+            Try("as it was", () => cloth.sharedMaterial = old, null);
+            Try("white picture", () => cloth.sharedMaterial = white, null);
+        }
+        Object.DestroyImmediate(image); rt.Release(); before.Release();
+        Close();
+    }
+
     /// Caddis over the brook at half past nine, from its first two places, and once with a lantern lit. Tools/unity.sh WalkCheck.CaddisNight "WALKED"
     public static void CaddisNight()
     {

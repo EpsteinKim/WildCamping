@@ -29,6 +29,8 @@ public class PrintLine : MonoBehaviour
     void Start()
     {
         camper = GetComponent<Camper>();
+        Looks = null; // as the world loads: some 25 ms to look through all of it, which held the game still at every print
+        if (Canvas() && !Looks.ContainsKey("linen") && TryGetComponent<Pouch>(out var pouch) && pouch.cloth) Looks["linen"] = pouch.cloth.GetComponentInChildren<Renderer>(true).sharedMaterial;
         Save.Part("prints", () => FishPrint.Hung.ToList(), list => { FishPrint.Read(list); Show(); }, copy: true);
         Show();
     }
@@ -66,11 +68,20 @@ public class PrintLine : MonoBehaviour
         if (hung.Count > 0 && !drawing && isActiveAndEnabled && Application.isPlaying) StartCoroutine(Drawing());
     }
 
+    static System.Collections.Generic.Dictionary<string, Material> Looks;
+    /// The tent's canvas, null where none stands.
+    internal static Material Canvas()
+    {
+        if (Looks == null || !Looks.TryGetValue("tarp", out var tarp) || !tarp) (Looks = StuffBox.Camp()).TryGetValue("tarp", out tarp);
+        return tarp;
+    }
+
     /// The cloth they are printed on, a material of one's own; null where no tent stands.
     internal static Material Sailcloth()
     {
-        var camp = StuffBox.Camp();
-        if (!camp.TryGetValue("tarp", out var tarp)) return null;
+        var tarp = Canvas();
+        if (!tarp) return null;
+        var camp = Looks;
         var cloth = new Material(tarp) { name = "fish prints" };
         cloth.SetTexture("_BaseColorMap", null);
         cloth.SetColor("_BaseColor", Cotton); // until it is drawn

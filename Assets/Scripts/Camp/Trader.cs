@@ -87,7 +87,8 @@ public class Trader : Chore
     /// Of itself, for time stands still while the list lies open and that is when the trader nods.
     void LateUpdate()
     {
-        if (!head || !boat.gameObject.activeSelf || Time.timeScale == 0 && !Frame.Laid) return;
+        if (!eye || !head || !boat.gameObject.activeSelf || // no eye before Begin
+             Time.timeScale == 0 && !Frame.Laid) return;
         Look(Time.unscaledTime, Mathf.Min(Time.unscaledDeltaTime, 0.1f));
     }
 
@@ -101,7 +102,7 @@ public class Trader : Chore
         float share = 1 - Mathf.Exp(-dt * 2.4f);
         (yaw, lift) = (Mathf.Lerp(yaw, wantYaw, share), Mathf.Lerp(lift, wantLift, share));
         nod += dt;
-        float bow = nod < 1.1f ? 8 * Mathf.Sin(Mathf.PI * Mathf.Pow(nod / 1.1f, 0.7f)) : 0; // down quickly, up slowly
+        float bow = nod < 1.1f ? 12 * Mathf.Sin(Mathf.PI * Mathf.Pow(nod / 1.1f, 0.7f)) : 0; // down quickly, up slowly
         float breath = Mathf.Sin(t * 1.45f + 0.8f * Mathf.PerlinNoise(t * 0.2f, 9));
         chest.rotation = boat.rotation * Quaternion.Euler(-0.9f * breath, 0.12f * yaw, 0) * Quaternion.Inverse(boat.rotation) * chest.parent.rotation * chestRest;
         head.rotation = boat.rotation * Quaternion.Euler(0, 0.88f * yaw, 0) * Quaternion.Euler(bow - lift + 0.5f * breath, 0, 0) * Quaternion.Inverse(boat.rotation) * head.parent.rotation * headRest;

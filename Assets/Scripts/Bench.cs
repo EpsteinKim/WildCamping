@@ -145,6 +145,7 @@ public static class Bench
             // -smoker: the smoker built, three fish hung and its fire laid, as SmokerCheck does it; nothing saved where the player's journey is.
             // After 6 s of settling, from 4 m before its opening and from 22 m with the firs behind it. -hour sets the hour as for the other views.
             if (Has("-smoker")) { yield return Smoker(rt, report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
+            if (Has("-own")) { yield return Own(rt, report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
             if (Has("-trader")) { yield return Trading(rt, report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
             if (Has("-dispatch")) { yield return Dispatch(report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
             if (Has("-who")) { yield return Who(report); File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString()); Application.Quit(); yield break; }
@@ -665,6 +666,50 @@ public static class Bench
             report.WriteLine($"smoker at {built.position}, fire {Vector3.Distance(built.position, fire):0.0} m, seen from {far}");
         }
 
+        /// -own: what the camp gains by one's own work, at noon and by the fire at 22: the box, the wall, the shelf, the prints hung as the bench hangs them, the wooden fish on the bench; and the island's note in the hand at both hours.
+        IEnumerator Own(RenderTexture rt, StringWriter report)
+        {
+            global::Save.Folder = folder;
+            global::Save.Restart();
+            var (day, camper, prints, note) = (FindAnyObjectByType<Day>(), GetComponentInParent<Camper>(), GetComponentInParent<PrintLine>(), GetComponentInParent<IslandNote>());
+            foreach (var (kind, kg) in new[] { ("잉어", 6.2f), ("쏘가리", 2.1f), (Species.Taimen, 7.4f) }) Angler.Catches.Add(new Catch { kind = kind, kg = kg, hours = 12, where = "호수" });
+            for (int i = 0; i < Recipes.Prints; i++) report.WriteLine($"print {i}: {prints.Make(Recipes.Prints)}");
+            foreach (var f in new[] { Food.Cord, Food.Resin, Food.Coal, Food.Oil, Food.Leather }) Stuff.Put(f, 2);
+            foreach (var t in new[] { Gear.Thing.Rest, Gear.Thing.Rest, Gear.Thing.Seat, Gear.Thing.Crook, Gear.Thing.Wall, Gear.Thing.Woodfish }) Gear.Made(t);
+            yield return new WaitForSeconds(1);
+            Transform Thing(string n) { var found = GameObject.Find(n); if (!found) report.WriteLine("missing: " + n); return found ? found.transform : camper.fire.transform; }
+            Transform box = Thing("Box of stuffs"), bench = Thing("Bench"), wall = Thing("Wall behind the fire"), shelf = Thing("Shelf"), line = Thing("Fish prints");
+            float Y(Vector3 p) => camper.ground.SampleHeight(p) + camper.ground.transform.position.y;
+            IEnumerator View(Vector3 feet, Vector3 at, string name) { feet.y = Y(feet) + 1.65f; transform.SetPositionAndRotation(feet, Quaternion.LookRotation(at - feet)); yield return new WaitForSeconds(1.5f); Save(rt, name); }
+            foreach (float hour in new[] { 12.5f, 22 })
+            {
+                string when = hour > 20 ? "-night" : "-noon";
+                day.Show(hour);
+                if (hour > 20)
+                {
+                    while (camper.fire.Sim.Logs.Count < 3) camper.fire.Sim.Add();
+                    foreach (var log in camper.fire.Sim.Logs) (log.Burnt, log.Caught) = (0.3f, 1);
+                    camper.fire.Sim.Light();
+                }
+                yield return new WaitForSeconds(2);
+                var fire = camper.fire.transform.position;
+                yield return View(box.position + box.forward * 1.1f, box.position, "own-box" + when);
+                yield return View(bench.position + (bench.position - fire).normalized * 0.9f, bench.position + Vector3.up * 0.3f, "own-bench" + when);
+                yield return View(fire + (fire - wall.position).normalized * 2.6f, wall.position + Vector3.up * 0.3f, "own-wall" + when);
+                yield return View(shelf.position + shelf.forward * 1.3f, shelf.position + Vector3.up * 0.3f, "own-shelf" + when);
+                yield return View(line.position + line.forward * 1.6f, line.position + Vector3.up * 1.25f, "own-prints" + when);
+                var tin = note.sheet.transform.position;
+                transform.SetPositionAndRotation(tin + new Vector3(0.7f, 1.3f, 0), Quaternion.LookRotation(new Vector3(-0.7f, -1.3f, 0)));
+                yield return new WaitForSeconds(2);
+                note.Use(null);
+                yield return new WaitForSeconds(3);
+                Save(rt, "own-note" + when);
+                report.WriteLine($"note{when}: up {note.Busy}, hour {Day.Clock % 24:0.0}");
+                note.Use(null);
+                yield return new WaitForSeconds(2);
+            }
+        }
+
         /// -trader: the second day at the trader's berth. The shore an hour before and with the boat there; the trader from 3 m, the eye going round and then a nod, a quarter of a second apart;
         /// a fish handed over and a thing taken by the lines of the list, as Enter does it, with bag and tally before and after, written, forgotten and read back; and the shore as the boat has gone.
         /// The boat has no motion of coming or going: it is there or not, and changes only while nobody looks. All of it is saved in the folder of the bench.
@@ -698,7 +743,7 @@ public static class Bench
             for (int i = 0; i < 4; i++) { Save(rt, $"trader-turn{i}"); yield return new WaitForSeconds(0.25f); }
             yield return new WaitForSeconds(2);
 
-            for (int i = 0; i < 2; i++) camper.GiveFish(1.2f, "산천어");
+            for (int i = 0; i < 3; i++) camper.GiveFish(1.2f, "산천어");
             string Held() => $"{camper.FishInBag} fish, tally {Trade.Tally}, tea {Trade.Have(Ware.Tea)}";
             const System.Reflection.BindingFlags own = (System.Reflection.BindingFlags)36;
             void Enter(bool giving, string what)
@@ -710,7 +755,7 @@ public static class Bench
                 line.choose(); Frame.Lift();
                 report.WriteLine("  after:  " + Held());
             }
-            Enter(true, "산천어");
+            Enter(true, "산천어"); Enter(true, "산천어"); // tea costs more than one fish
             for (int i = 0; i < 4; i++) { Save(rt, $"trader-nod{i}"); yield return new WaitForSeconds(0.25f); }
             Enter(false, Trade.Goods.First(g => g.ware == Ware.Tea).Name);
             string held = Held(); bool wrote = global::Save.Write();

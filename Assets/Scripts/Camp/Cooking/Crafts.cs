@@ -112,7 +112,7 @@ public static class Crafts
     static string How(Food food) => Stuff.Is(food) ? "불가의 작업대를 보고 E를 누르세요" : $"모닥불 곁에서 Tab으로 {Called(food)} 골라 F를 누르세요";
     static string Called(Food food) => food switch { Food.Scrap => "생선 조각을", Food.Feather => "새 깃털을", Food.Hair => "사슴 털을", _ => "마른 잔가지를" };
 
-    /// The pouch is full: what there is most of that can be got rid of, and how. Feather and hair go only into things made, so they are named last.
+    /// The pouch is full: what there is most of that can be got rid of, and how. Feather and hair go into the box at the bench, a walk away, so they are named last.
     public static string Full(IReadOnlyList<Food> bag)
     {
         const string Is = "주머니가 가득 찼습니다. ";
@@ -120,7 +120,7 @@ public static class Crafts
         var most = Food.Feather;
         int many = 0;
         foreach (var f in bag) if (f is not (Food.Feather or Food.Hair) && Many(f) is var n && n > many) (most, many) = (f, n);
-        if (many == 0) return Is + "깃털과 사슴 털은 불가의 작업대에서 씁니다";
+        if (many == 0) return Is + "깃털과 사슴 털은 작업대를 보고 상자에 넣을 수 있습니다";
         return Is + most switch
         {
             Food.Twigs => "잔가지는 모닥불에 넣어 덜 수 있습니다", Food.Mushroom or Food.Garlic => "국거리는 냄비에 넣어 덜 수 있습니다",

@@ -71,4 +71,4 @@ Proposed: iron lying in the coals, its tip dull red; taken up (0.6 s), carried o
 - Ours: 0.65 s laid by both hands from its far corners, eight dabs of the rag from the head to the tail in 2.4 s, taken up by the same corners; kneeling as in Melting (0.7 s down, 0.6 s up). Tab breaks off and gives the stuff back.
 - The fish lies under it only if it is in the bag; one let go is there faintly from the first and is worked over on the bare cloth.
 - The print is drawn into a 1024 x 360 picture with Ink.shader, one patch a dab; the hung sheets have their own picture (PrintLine.Paint).
-- Not seen in the game yet.
+- Run 511 (12 pictures, strip gyotaku/kept1.jpg and rest1.jpg in the notebook cache): hands and dabbing good. Mended after it, not seen: fish and fins stood through the cloth (its height is now taken from the triangles), a peg and a stone came up through it (the emptiest ground is chosen), the rag was two black shards (now a tied ball), the lifted print was seen on its edge.

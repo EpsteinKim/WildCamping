@@ -256,4 +256,20 @@ public class GearTests
         Assert.That(FireSim.Warms(0, 99, true), Is.EqualTo(0.65f).Within(1e-4f));
         Assert.That(FireSim.Warms(0.8f, 9, true), Is.EqualTo(0.8f), "it takes nothing away");
     }
+
+    /// Feathers and hair laid into the box are counted, spent and kept with the rest; the pouch's other finds are not taken.
+    [Test]
+    public void TheBoxTakesFeathersAndHair()
+    {
+        Stuff.Restore(null);
+        Stuff.Put(Food.Feather, 3); Stuff.Put(Food.Hair, 2); Stuff.Put(Food.Cord);
+        var kept = Stuff.Kept(new Food[0]);
+        Stuff.Restore(null);
+        Assert.That(Stuff.Have(Food.Feather), Is.Zero);
+        Stuff.Restore(kept);
+        Assert.That(Stuff.Spend(Food.Hair), Is.True);
+        Assert.That((Stuff.Have(Food.Feather), Stuff.Have(Food.Hair), Stuff.Have(Food.Cord), Stuff.Have(Food.Twigs)), Is.EqualTo((3, 1, 1, 0)));
+        Assert.That(Stuff.Takes(Food.Twigs), Is.False);
+        Stuff.Restore(null);
+    }
 }

@@ -108,7 +108,7 @@ public class Making : Chore
         onThing = HandHold.Pinch(thing, Vector3.zero, Vector3.forward, Inside * HandHold.ThumbSide(-1));
         fingers = new GameObject("Stuff in the fingers").transform;
         var rubs = step.needs.Where(f => !Stuff.Is(f)).DefaultIfEmpty(Food.Cord).Last();
-        if (hung || burnt || rubbed || what.gives == Food.Leather || Stuff.Is(rubs)) Rag(fingers, Inside * Quaternion.FromToRotation(Vector3.down, new Vector3(-0.75f, -0.6f, 0.3f))); // what comes out of the box has no shape of its own: it is on the cloth
+        if (hung || burnt || rubbed || what.gives == Food.Leather || Stuff.Is(rubs)) Rag(); // what comes out of the box has no shape of its own: it is on the cloth
         else if (twig) { strip.SetParent(fingers, false); strip.localRotation = Inside * Quaternion.Euler(0, 125, 0); } // its flat side to the eye, its far end to the stem
         else
         {
@@ -123,7 +123,7 @@ public class Making : Chore
     }
 
     /// A corner of the pouch's own cloth dark with ash, pinched in the middle: its folds hang from the fingertips towards the glass.
-    internal void Rag(Transform on, Quaternion lies)
+    void Rag()
     {
         const int n = 26;
         const float half = 0.05f;
@@ -148,8 +148,8 @@ public class Making : Chore
             rag.RecalculateTangents();
         }
         var look = new GameObject("Rag").transform;
-        look.SetParent(on, false);
-        look.localRotation = lies;
+        look.SetParent(fingers, false);
+        look.localRotation = Inside * Quaternion.FromToRotation(Vector3.down, new Vector3(-0.75f, -0.6f, 0.3f));
         look.gameObject.AddComponent<MeshFilter>().sharedMesh = rag;
         if (!ashen) { ashen = new Material(pouch.cloth.GetComponentInChildren<Renderer>(true).sharedMaterial); ashen.SetColor("_BaseColor", new Color(0.33f, 0.31f, 0.3f)); }
         look.gameObject.AddComponent<MeshRenderer>().sharedMaterial = ashen;

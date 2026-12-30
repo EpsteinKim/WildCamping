@@ -127,6 +127,13 @@ public static class Trade
     /// Whether it is aboard on this visit.
     public static bool Aboard(in Good good) => Fits(good) && book.sold[(int)good.ware] < good.most && (good.comes == Comes.Always || book.stock.Contains((int)good.ware));
 
+    /// Kilograms of a fish as one mostly has them: what it brings is said beside the prices.
+    public const float Usual = 0.3f;
+    /// A part that something one could make now, by what one has caught, is still short of.
+    public static bool Wanted(in Good good, List<Catch> caught) => Stuff.Of(good.ware) is { } part && Enum.GetValues(typeof(Gear.Thing)).Cast<Gear.Thing>().Any(t => Gear.Next(t) is { } s && s.Learnt(caught) && Gear.Missing(s.needs, Stuff.Have).Any(m => m.food == part));
+    /// Its place in the list, smallest first: what can be had now, then what the bench is short of, then the rest. In each the order of the table.
+    public static int Rank(in Good good, bool now, List<Catch> caught) => now ? 0 : Wanted(good, caught) ? 1 : 2;
+
     /// Written off and handed over; what is given at once is the caller's to give, but for a step of the gear.
     public static bool Take(in Good good)
     {

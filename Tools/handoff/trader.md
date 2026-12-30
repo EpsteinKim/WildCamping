@@ -34,6 +34,8 @@
 
 하루 보통 낚시(다섯 마리쯤, 0.3 kg)는 11푼 안팎: 작은 것이나 부품 하나. 다 만든 단계는 이틀 반에서 사흘.
 
+목록의 차례(`Trade.Rank`): 지금 가질 수 있는 것, 작업대에서 모자란 부품, 나머지(이름과 값만). 첫 방문은 장부를 한 번 펼 때까지 구석의 할 일에 있다(Goals의 trader, `Hint.Told("trader")`).
+
 ## 장면
 - `Assets/Editor/TraderBuilder.cs`: 물가에서 불에 가장 가까운 자리(저장된 세계에서 불까지 20 m, 내 배까지 5.7 m). 배는 내 배의 선체를 그대로 복제. BoatBuilder, LiesBuilder, BoulderBuilder 뒤, GuideBuilder 앞에서 부른다.
 - 짐: `Tools/make_trader_pictures.py`(그림 한 장에 모음), `Tools/make_trader.py`(Blender). 상자 둘, 방수포, 바구니, 주전자, 담요, 손저울, 장부판, 고물의 종과 천.

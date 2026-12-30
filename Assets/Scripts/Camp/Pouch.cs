@@ -18,7 +18,7 @@ public class Pouch : Chore
     public event Action<bool> Opened;
     public event Action<Food> Ate;
 
-    static readonly string[] Names = { "그물버섯", "빌베리 한 줌", "산마늘 잎", "마른 잔가지", "생선살", "날도래 애벌레", "지렁이", "메뚜기", "생선 조각", "새 깃털", "사슴 털", "말린 생선" };
+    static readonly string[] Names = { "그물버섯", "빌베리 한 줌", "산마늘 잎", "마른 잔가지", "생선살", "날도래 애벌레", "지렁이", "메뚜기", "생선 조각", "새 깃털", "사슴 털", "말린 생선", "훈제 생선" };
 
     readonly List<Food> things = new();
     readonly List<Transform> lying = new();
@@ -104,7 +104,21 @@ public class Pouch : Chore
     bool sewn; // cloth and wide have changed places
     void Lie() => onCloth = new HandHold(cloth, new Vector3(-0.095f, -0.034f, -0.01f), new Vector3(0.82f, 0, 0.57f), true); // under the left edge, so that one sees who holds it
 
-    void Awake() { if (!TryGetComponent(out making)) making = gameObject.AddComponent<Making>(); if (!TryGetComponent(out whittling)) whittling = gameObject.AddComponent<Whittling>(); if (!TryGetComponent(out nibbling)) nibbling = gameObject.AddComponent<Nibbling>(); }
+    /// The smoked fish in the pouch is the dried one's shape, gold-brown: a world built before the smoker has none of its own, and the pouch drops what it has no shape for.
+    void Smoked()
+    {
+        int dried = (int)Food.Dried, smoked = (int)Food.Smoked;
+        if (shapes == null || shapes.Length <= dried || !shapes[dried] || shapes.Length > smoked && shapes[smoked]) return;
+        Array.Resize(ref shapes, Math.Max(shapes.Length, smoked + 1));
+        var hidden = new GameObject("Pattern of the smoked fish"); hidden.SetActive(false); // what is copied from it is not hidden
+        var copy = Instantiate(shapes[dried], hidden.transform);
+        copy.name = "smoked fish";
+        foreach (var r in copy.GetComponentsInChildren<Renderer>(true))
+            r.sharedMaterials = Array.ConvertAll(r.sharedMaterials, m => { if (!m) return m; var c = new Material(m); if (c.HasProperty("_BaseColor")) c.SetColor("_BaseColor", c.GetColor("_BaseColor") * Smoke.Tint(1, 0.1f) * 1.25f); return c; });
+        shapes[smoked] = copy;
+    }
+
+    void Awake() { Smoked(); if (!TryGetComponent(out making)) making = gameObject.AddComponent<Making>(); if (!TryGetComponent(out whittling)) whittling = gameObject.AddComponent<Whittling>(); if (!TryGetComponent(out nibbling)) nibbling = gameObject.AddComponent<Nibbling>(); }
 
     void Start()
     {
@@ -153,7 +167,7 @@ public class Pouch : Chore
         if (things[chosen] == Food.Twigs && WoodAndTail && tying && tying.Here) return name + "   루어를 깎으려면 여벌 루어가 둘 있어야 합니다. 낚싯대 받침에서 루어를 새로 달면 채워집니다   Tab  접기";
         if (Tyes(things[chosen])) return name + (CanTie ? "   E  플라이 매기" : "   모닥불 곁에서 깃털과 사슴 털로 플라이를 맵니다") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
         if (Baiting.Is(things[chosen])) return name + (baiting.Ready ? "   E  바늘에 꿰기" : baiting.Why is { } why ? "   " + why : "") + (ChumAt() != null ? "   F  한 줌 던지기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
-        return name + (things[chosen] is Food.Berries or Food.Dried ? "   E  먹기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
+        return name + (things[chosen] is Food.Berries or Food.Dried or Food.Smoked ? "   E  먹기" : "") + (things.Count > 1 ? "   휠  고르기" : "") + "   Tab  접기";
     }
 
     public override void Use(CampSpot spot)
@@ -211,7 +225,7 @@ public class Pouch : Chore
         }
         else if (CanBurn(spot)) Hand(food, camper.fire.transform.position + Vector3.up * 0.1f, camper.fire.Sim.Lay);
         else if (food == Food.Berries) Hand(food, null, () => { Hint.Say("새콤하고 떫다. 손끝이 보랏빛으로 물들었다"); Ate?.Invoke(food); });
-        else if (food == Food.Dried) { Fold(); nibbling.Take(); }
+        else if (food is Food.Dried or Food.Smoked) { Fold(); nibbling.Take(food); }
     }
 
     readonly Handing handing = new();

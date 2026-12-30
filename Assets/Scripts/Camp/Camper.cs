@@ -178,6 +178,7 @@ public class Camper : MonoBehaviour
         if (!TryGetComponent(out stool)) stool = gameObject.AddComponent<Stool>(); // in no world built before 2026-12-30
         if (!TryGetComponent(out trap)) trap = gameObject.AddComponent<Trap>(); // as the stool: no world needs building for it
         if (!GetComponent<Workbench>()) gameObject.AddComponent<Workbench>(); // nor this
+        Drying.Smoker(this); // as the trap
         anchor = GetComponent<Anchoring>();
         chores = GetComponents<Chore>();
         foreach (var c in chores) c.Begin(this);

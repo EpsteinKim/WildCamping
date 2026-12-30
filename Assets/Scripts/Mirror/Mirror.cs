@@ -10,7 +10,6 @@ public class Mirror : MonoBehaviour
 {
     public WaterSurface water;
     public Terrain ground;
-    public ComputeShader clean; // MirrorClean.compute
 
     // The sky shifts slowly; walking moves the near shore sooner.
     const float Period = 5, Step = 5, Soonest = 2;
@@ -89,51 +88,7 @@ public class Mirror : MonoBehaviour
         probe.RequestRenderNextUpdate();
     }
 
-    void OnEnable() => Watch(true);
-    void OnDisable() { Watch(false); if (drawing == this) drawing = null; }
-
-    const int Most = 16384;
-    ComputeBuffer bad;
-    int told; // faces already spoken of
-
-    /// The checks, which play nothing, call it round their pictures (MirrorBuilder.Take).
-    public void Watch(bool on)
-    {
-        RenderPipelineManager.endCameraRendering -= Clean;
-        if (on) RenderPipelineManager.endCameraRendering += Clean;
-        else { bad?.Release(); bad = null; }
-    }
-
-    /// A face is drawn, and not yet blurred: HDRP does that with the next camera. One pixel that is no number, of any material, would spoil all that stands by the water.
-    /// It is blotted out, and named: the material that made it has to be mended.
-    void Clean(ScriptableRenderContext context, Camera by)
-    {
-        if (by.cameraType != CameraType.Reflection || !clean || (by.transform.position - transform.position).sqrMagnitude > 1e-4f) return;
-        if (!probe) probe = GetComponent<HDAdditionalReflectionData>();
-        var picture = probe.realtimeTexture;
-        if (!picture) return;
-        var way = by.transform.forward;
-        int face = Mathf.Abs(way.x) > 0.7f ? way.x > 0 ? 0 : 1 : Mathf.Abs(way.y) > 0.7f ? way.y > 0 ? 2 : 3 : way.z > 0 ? 4 : 5;
-        bad ??= new ComputeBuffer(Most + 1, 4);
-        var cmd = CommandBufferPool.Get("Mirror clean");
-        cmd.SetBufferData(bad, None, 0, 0, 1);
-        cmd.SetComputeIntParam(clean, "_Face", face);
-        cmd.SetComputeIntParam(clean, "_Size", picture.width);
-        for (int pass = 0; pass < 2; pass++) cmd.SetComputeBufferParam(clean, pass, "_Bad", bad);
-        cmd.SetComputeTextureParam(clean, 0, "_Seen", picture);
-        cmd.DispatchCompute(clean, 0, picture.width / 8, picture.width / 8, 1);
-        cmd.SetComputeTextureParam(clean, 1, "_Mirror", picture, 0);
-        cmd.DispatchCompute(clean, 1, Most / 64, 1, 1);
-        if ((told & 1 << face) == 0) cmd.RequestAsyncReadback(bad, 8, 0, read =>
-        {
-            if (read.hasError || (told & 1 << face) != 0 || read.GetData<uint>() is var n && n[0] == 0) return;
-            told |= 1 << face;
-            Debug.LogWarning($"MIRROR {name}: {n[0]} pixels of {(CubemapFace)face} are no number, one at {n[1] & 2047},{n[1] >> 11 & 2047}, seen from {transform.position} at {Save.Clock():0.0} h. They are blotted out; the material there is to be mended.");
-        });
-        context.ExecuteCommandBuffer(cmd);
-        CommandBufferPool.Release(cmd);
-    }
-    static readonly uint[] None = { 0 };
+    void OnDisable() { if (drawing == this) drawing = null; }
 
     public const float Above = 0.7f;
 

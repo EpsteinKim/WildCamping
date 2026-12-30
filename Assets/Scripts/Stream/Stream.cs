@@ -102,7 +102,7 @@ public class Stream : MonoBehaviour
         void Fly(int kind, int count) =>
             Graphics.RenderPrimitives(new RenderParams(kinds[kind]) { worldBounds = bounds, shadowCastingMode = ShadowCastingMode.Off }, MeshTopology.Triangles, 6, count);
         if (away < Close) { Fly(1, 1500); Fly(3, 1200); }
-        if (away < Mid) Fly(2, away < Close ? 48 : 16);
+        if (away < Mid) Fly(2, away < Close ? 30 : 16);
     }
 
     /// The light on white water: the sun, or the moon once it leads, and whether the rock keeps it off. One ray at a time.

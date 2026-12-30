@@ -1,6 +1,7 @@
-"""Blender: the rock at the fall, nine pieces of two scanned faces (rock_face_01 and _02, Poly Haven, CC0) as large as houses, sunk into each other, and the fallen blocks at their foot.
+"""Blender: the rock at the fall, nine pieces of two scanned faces (rock_face_01 and _02, Poly Haven, CC0) as large as houses give the form; one skin laid over them is broken along joints into blocks (see "One skin"); and the fallen blocks at their foot.
 Tools/blender.sh --factory-startup -b -P Tools/make_fall_wall.py -- <cliff.fbx as make_cliff.py wrote it> <rock.npy> Assets/Art/Climb/fall_wall.fbx [folder for grey pictures]
 rock.npy: the points of StreamBuilder's own wall as built (200 columns, 110 rows: right of the fall, out from the wall, over the pool). It stays behind all this and closes the gaps.
+How to get both again: Tools/handoff/brook-water.md, section 18.
 Here x is the right of one who looks at the fall, y goes into the wall, z up from the pool; in Unity the model looks along Brook.Face. Vertex colour green: 0 in corners, 1 on edges.
 As in photographs of falls: a dark hollow behind the water, a great shoulder on either side that overhangs its foot, broad ledges on top of them, the upper wall set back, blocks as big as a man below."""
 import bpy, bmesh, math, os, sys
@@ -117,6 +118,106 @@ pieces = [
     P('left top', 'bedded', -30, 1.2, 13, 4.2, yaw=52, roll=8),
 ]
 
+
+# One skin over the nine great pieces and what gapes between them. They give the form; enlarged three to four times their own cracks were as wide as an arm and their edges as round as pillows. So the form is broken
+# along joints into blocks with flat faces, four metres and then one to two and a half, and each great block shows its own piece of the same scans at 1.5 to 2 times their size, some mirrored, so that the seams fall on joints. All have one bedding.
+# A sheet of heights over the front: it has no holes, and its rims run back into the hill.
+def blur(a, s):
+    r = int(s * 3) + 1; k = np.exp(-.5 * (np.arange(-r, r + 1) / s) ** 2); k /= k.sum()
+    for ax in (0, 1): a = np.apply_along_axis(lambda v: np.convolve(np.pad(v, r, 'edge'), k, 'valid'), ax, a)
+    return a
+# The scans' own relief.
+tiles = []
+for name, m in scans.items():
+    if name not in ('broad', 'bedded'): continue
+    c = points(m); t = np.empty(len(m.polygons) * 3, int); m.polygons.foreach_get('vertices', t); tree = BVHTree.FromPolygons(c.tolist(), t.reshape(-1, 3).tolist()); lo, hi = np.percentile(c, 6, 0), np.percentile(c, 94, 0)
+    g = .05; ax, az = np.arange(lo[0], hi[0], g), np.arange(lo[2], hi[2], g); q = np.full((len(ax), len(az)), np.nan)
+    for i, x in enumerate(ax):
+        for j, z in enumerate(az):
+            hit = tree.ray_cast(Vector((x, -60, z)), Vector((0, 1, 0)), 120)[0]
+            if hit: q[i, j] = hit.y
+    q = np.where(np.isnan(q), np.nanmedian(q), q); tiles.append((q, g)); print('RELIEF', name, q.shape, tiles[-1][0].std().round(3))
+# The columns stand evenly along the wall, not along x: where it turns away at the right everything was drawn out into strands.
+STEP = .1; coarse = np.arange(-38, 38.01, .5)
+allv, allf, n = [wall], [np.array(wallfaces)], len(wall)
+for o in pieces: c = points(o.data); t = np.empty(len(o.data.polygons) * 3, int); o.data.polygons.foreach_get('vertices', t); allv.append(c); allf.append(t.reshape(-1, 3) + n); n += len(c)
+full = BVHTree.FromPolygons(np.concatenate(allv).tolist(), np.concatenate(allf).tolist()); bare = BVHTree.FromPolygons(wall.tolist(), np.array(wallfaces).tolist())
+def straight(tree, x, z):
+    hit = tree.ray_cast(Vector((x, -60, z)), Vector((0, 1, 0)), 120)[0]; return hit.y if hit else np.nan
+line = np.array([np.nanmedian([straight(full, x, z) for z in (6, 9, 12, 15)] + [40]) if np.isfinite(straight(full, x, 9)) else np.nan for x in coarse]); ok = np.isfinite(line); line = np.interp(coarse, coarse[ok], line[ok])
+k = np.exp(-.5 * (np.arange(-15, 16) / 5) ** 2); line = np.convolve(np.pad(line, 15, 'edge'), k / k.sum(), 'valid'); run = np.concatenate([[0], np.cumsum(np.hypot(np.diff(coarse), np.diff(line)))])
+along = np.arange(0, run[-1], STEP); xs = np.interp(along, run, coarse); rows = 380
+midline = np.interp(xs, coarse, line); tx, ty = np.gradient(xs), np.gradient(midline); tl = np.hypot(tx, ty); inx, iny = -ty / tl, tx / tl # into the hill, square to the wall: heights are measured along it
+def cast(tree, i, z):
+    hit = tree.ray_cast(Vector((xs[i] - 9 * inx[i], midline[i] - 9 * iny[i], z)), Vector((inx[i], iny[i], 0)), 60)[3]; return hit - 9 if hit is not None else np.nan
+def inward(y): return (y - midline[:, None]) * iny[:, None]
+floor = ledge(xs) - .5; foot = floor + (np.minimum(floor, -2.6) - floor) * smooth(19, 24, np.abs(xs)); roof = ledge(xs) + 2.45
+head = np.interp(xs, across, tops) - .25; rim = np.interp(xs, across, brow)
+Z = foot[:, None] + (head - foot)[:, None] * np.linspace(0, 1, rows)[None]; at = np.repeat(xs[:, None], rows, 1); X = np.repeat(along[:, None], rows, 1); X -= np.interp(0, xs, along)
+form, plain = np.empty_like(X), np.empty_like(X)
+for i in range(len(xs)):
+    for j in range(rows): form[i, j], plain[i, j] = cast(full, i, Z[i, j]), cast(bare, i, Z[i, j])
+for a in (form, plain): # what no ray met takes the last value in its column
+    for i in range(len(xs)):
+        ok = np.isfinite(a[i]); a[i] = np.interp(Z[i], Z[i][ok], a[i][ok]) if ok.any() else np.nan
+    ok = np.isfinite(a[:, 0]); a[~ok] = a[np.flatnonzero(ok)[np.abs(np.flatnonzero(~ok)[:, None] - np.flatnonzero(ok)[None]).argmin(1)]] if (~ok).any() else a[~ok]
+print('FORM', X.shape, np.nanmin(form).round(1), np.nanmax(form).round(1), 'wall long', along[-1].round(1))
+clear = inward(-1.5 - .3 * np.abs(at) - 1.6 * np.maximum(np.abs(at) - 3, 0)) # nothing before this: the water falls there
+dice=np.random.default_rng(12)
+def cells(size, tall, dip, warp):
+    a=np.radians(dip); wx=blur(dice.normal(size=X.shape),12); wz=blur(dice.normal(size=X.shape),12); wx*=warp*size/wx.std(); wz*=warp*size/wz.std()
+    u=((X+wx)*np.cos(a)+(Z+wz)*np.sin(a))/size; w=(-(X+wx)*np.sin(a)+(Z+wz)*np.cos(a))/(size*tall)
+    iw=np.floor(w).astype(int); best=np.full(X.shape,1e9); own=np.zeros(X.shape,int); T=dice.uniform(.1,.9,(256,256,2)); lean=dice.uniform(0,1,256)
+    for dw in (-1,0,1):
+        cw=iw+dw; us=u+lean[cw%256]; iu=np.floor(us).astype(int)       # courses, each shifted: joints do not run through
+        for du in (-1,0,1):
+            cu=iu+du; s=T[cu%256,cw%256]; dx,dz=cu+s[...,0]-us,cw+s[...,1]-w
+            e=np.maximum(abs(dx),abs(dz))+.25*np.hypot(dx,dz); n=e<best; best=np.where(n,e,best); own=np.where(n,(cu%256)*256+cw%256,own)
+    _,own=np.unique(own,return_inverse=True); return own.reshape(X.shape)
+def facets(H, own, keep, tilt, push, planes):
+    """Every block is cut by a few planes: the foremost point lies where they meet, so edges are sharp outwards and joints sharp inwards."""
+    b=own.ravel(); m=own.max()+1; c=np.bincount(b,minlength=m); mean=lambda v: np.bincount(b,v.ravel(),m)/c
+    dx,dz,dy=X-mean(X)[own],Z-mean(Z)[own],H-mean(H)[own]; xx,zz,xz,xy,zy=mean(dx*dx)+.02,mean(dz*dz)+.02,mean(dx*dz),mean(dx*dy),mean(dz*dy); det=xx*zz-xz*xz
+    gx=np.clip((xy*zz-zy*xz)/det,-1.6,1.6); gz=np.clip((zy*xx-xy*xz)/det,-2,2); top=np.full(X.shape,-1e9)
+    for p in range(planes):
+        ax=gx+dice.normal(0,tilt,m); az=gz+dice.normal(0,tilt,m); off=dice.uniform(0,.12,m)*np.sqrt(xx+zz)*(p>0)
+        top=np.maximum(top,ax[own]*dx+az[own]*dz-off[own])          # y grows into the hill
+    new=mean(H)[own]+dice.normal(0,push,m)[own]+top-mean(top)[own]; k=keep*dice.uniform(.7,1,m)[own]
+    return H+(new-H)*k
+def relief(own, wide, amp):
+    """Each block shows its own piece of a scan at 1.5 to 2 times its size, so that seams fall on joints."""
+    m=own.max()+1; out=np.zeros(X.shape); b=own.ravel(); c=np.bincount(b,minlength=m); mx,mz=np.bincount(b,X.ravel(),m)/c,np.bincount(b,Z.ravel(),m)/c
+    which=dice.random(m)<.6; size=dice.uniform(1.5,2,m)*g; flip=np.where(dice.random(m)<.5,-1,1)
+    for t in (0,1):
+        h=tiles[t][0]-blur(tiles[t][0],wide/g/1.75); n0,n1=h.shape; ci,cj=dice.uniform(.3,.7,m)*n0,dice.uniform(.3,.7,m)*n1
+        i=(X-mx[own])*flip[own]/size[own]+ci[own]; j=(Z-mz[own])/size[own]+cj[own]
+        tri=lambda v,n: np.abs((v-1)%(2*(n-3))-(n-3))+1                  # mirrored at the rim: no gap
+        i,j=tri(i,n0),tri(j,n1); k,l=i.astype(int),j.astype(int); s,r=i-k,j-l
+        y=((h[k,l]*(1-s)+h[k+1,l]*s)*(1-r)+(h[k,l+1]*(1-s)+h[k+1,l+1]*s)*r)*size[own]/g; out=np.where(which[own]==(t==1),y,out)
+    return np.clip(out,-.6,.6)*amp
+
+form = np.minimum(form, 5); H = np.minimum(np.minimum(blur(form, 2), blur(form, 14) + .9), plain - .5) # no pit deep enough to look like a hole, and room before the wall behind
+H = np.maximum(H, clear + .4)
+A = cells(4.4, 1.35, 8, .13); m = A.max() + 1; H = facets(H, A, .85, .26, .42, 3)
+# Equal blocks everywhere were a heap of stones: a third of the great ones stay whole, some part into a few, some are shattered.
+kind = dice.random(m)[A]; B, D = cells(2.5, 1.2, 8, .1), cells(1.35, .9, 8, .1)
+some, many = facets(H, B, .9, .2, .16, 3), facets(H, D, .85, .24, .12, 2); H = np.where(kind < .34, facets(H, B, .25, .1, .03, 1), np.where(kind < .72, some, many)) + relief(A, .5, .22)
+H = np.minimum(H, plain - .06) # the wall behind never comes through
+# Back to the ground on top; clear of the falling water; and under the overhang no nearer to whoever walks behind the fall than the wall that was there.
+k = smooth((head - 3.3)[:, None], head[:, None], Z); H = H + k * (np.maximum(H, inward((.9 - rim)[:, None])) - H)
+H = H + 4 * smooth(33, 37.5, np.abs(at)) # its ends run into the wall behind
+H = np.maximum(H, clear); under = (Z < roof[:, None]) & (np.abs(at) < 19); H = np.where(under, np.clip(H, plain - .04, plain - .02), H)
+# How deep a place lies in a joint, for the colour: over a hand and over a stride.
+deep = np.clip(.64 - 2.4 * (H - blur(H, 2)) - .3 * (H - blur(H, 12)) + dice.normal(0, .08, m)[A] + np.where(kind < .72, dice.normal(0, .09, B.max() + 1)[B], dice.normal(0, .1, D.max() + 1)[D]), 0, 1) # and no two blocks quite of one tone
+P3 = np.stack([at + inx[:, None] * H, midline[:, None] + iny[:, None] * H, Z], -1); low1, low2 = P3[:, :1].copy(), P3[:, :1].copy(); low1[..., 1] += 1.2; low1[..., 2] += .1; low2[..., 1] += 4; low2[..., 2] += .5; up1 = P3[:, -1:].copy(); up1[..., 1] += 2.5; up1[..., 2] -= .4
+P3 = np.concatenate([low2, low1, P3, up1], 1); a, b = P3.shape[:2]; idx = np.arange(a * b).reshape(a, b)
+quads = np.stack([idx[:-1, :-1], idx[1:, :-1], idx[1:, 1:], idx[:-1, 1:]], -1).reshape(-1, 4); m = bpy.data.meshes.new('skin'); m.from_pydata(P3.reshape(-1, 3).tolist(), [], quads.tolist()); m.update()
+bm = bmesh.new(); bm.from_mesh(m); bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(m); bm.free()
+for o in pieces: bpy.data.objects.remove(o)
+skin = bpy.data.objects.new('skin', m); SCENE.collection.objects.link(skin); pieces = [skin]; print('SKIN', len(m.polygons), 'faces out', m.polygons[len(m.polygons) // 2].normal[:])
+def shade(c): # the joint colour at a point of the skin
+    i = np.interp(c[:, 0], xs, np.arange(len(xs))); t = np.clip((c[:, 2] - np.interp(c[:, 0], xs, foot)) / (np.interp(c[:, 0], xs, head) - np.interp(c[:, 0], xs, foot)), 0, 1) * (rows - 1); return deep[np.rint(i).astype(int), np.rint(t).astype(int)]
+
 # Blocks: kind of rock, right, out, height of its top, size, turn. Along the rim of the ledge their tops lie level with it; three stand where the water comes down and part it.
 rng = np.random.default_rng(4); blocks = []
 def block(kind, x, o, top, size, yaw, flat=1.0, lean=6):
@@ -158,6 +259,7 @@ for o in pieces + blocks:
 V = np.concatenate(V); F = np.concatenate(F); tree = BVHTree.FromPolygons(V.tolist(), F.tolist())
 eyes = [(x, -o, z) for x, o, z in [(-22, 18, 2.5), (-9, 26, 2.2), (0, 32, 2), (6, 30, 2.5), (14, 24, 2.5), (22, 18, 3), (-14, 7, 2.6), (14, 7, 2.6), (-8, 1, 4.1), (8, 1, 4.1), (-3, -1, 4.2), (3, -1, 4.2), (-9, -1.6, 3.9), (9, -1.6, 3.9), (0, 60, 30), (-40, 50, 25), (40, 50, 25), (0, 90, 8)]]
 for o, first, many in own:
+    if o == skin: continue
     mids = V[F[first:first + many]].mean(1); seen = np.zeros(many, bool)
     for e in eyes:
         e = Vector(e)
@@ -187,7 +289,14 @@ def marks(o):
     me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', c.ravel())
 rock, heap = join(pieces, 'rock'), join(blocks, 'heap'); done = []
 for level, (a, b) in enumerate(((43000, 14000), (21500, 7000), (10500, 3000))):
-    o = join([less(rock, 'a', a), less(heap, 'b', b)], f'fall_wall_LOD{level}'); print('FOLDS', level, unfold(o.data)); marks(o)
+    r, h = less(rock, 'a', a), less(heap, 'b', b); print('FOLDS', level, unfold(h.data)); marks(h); marks(r)
+    g = np.empty(len(r.data.vertices) * 4, np.float32); r.data.color_attributes['Col'].data.foreach_get('color', g); g[2::4] = 1; r.data.color_attributes['Col'].data.foreach_set('color', g)
+    o = join([r, h], f'fall_wall_LOD{level}')
+    e = o.modifiers.new('e', 'EDGE_SPLIT'); e.split_angle = math.radians(20); bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='e') # a joint is an edge, not a fold: with one normal on both sides the rock looked melted
+    # The tone is taken a little inside each face, after the split: so it breaks off at the joint too. Taken at the corners themselves it ran over both blocks like a smear of soot.
+    n = len(o.data.vertices); f = np.empty(len(o.data.polygons) * 3, int); o.data.polygons.foreach_get('vertices', f); f = f.reshape(-1, 3); c = points(o.data); mid = c[f].mean(1); s, k = np.zeros((n, 3)), np.zeros(n)
+    for q in range(3): np.add.at(s, f[:, q], mid); np.add.at(k, f[:, q], 1)
+    s = c + (s / np.maximum(k, 1)[:, None] - c) * .5; g = np.empty(n * 4, np.float32); col = o.data.color_attributes['Col'].data; col.foreach_get('color', g); g = g.reshape(-1, 4); own_ = g[:, 2] > .5; g[own_, 1] = shade(s[own_]); g[:, 2] = 0; col.foreach_set('color', g.ravel()); print('VERTICES', level, n)
     for p in o.data.polygons: p.use_smooth = True
     if not o.data.uv_layers: o.data.uv_layers.new(name='UVMap')
     done.append(o)
@@ -208,5 +317,5 @@ if pictures:
     w = bpy.data.worlds.new('w'); SCENE.world = w; w.use_nodes = True; b = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND'); b.inputs[0].default_value = (.6, .75, 1, 1); b.inputs[1].default_value = .55
     SCENE.render.engine = 'CYCLES'; SCENE.cycles.samples = 12; SCENE.cycles.use_denoising = True; SCENE.cycles.max_bounces = 2; SCENE.render.resolution_x, SCENE.render.resolution_y = 960, 540; SCENE.view_settings.view_transform = 'Standard'; SCENE.render.image_settings.file_format = 'JPEG'
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); SCENE.collection.objects.link(cam); cam.data.sensor_fit = 'VERTICAL'; SCENE.camera = cam
-    for name, eye, to, fov in (('pool', (-6, -30, 2.5), (0, 0, 11), 75), ('stand', (9, -26, 2.2), (-1, 0, 9), 75), ('ledge', (-12, -11, 3.4), (-3, -2, 3.5), 75), ('behind', (-9, -.8, 3.9), (4, .5, 5.2), 75), ('far', (-25, -75, 9), (0, 0, 14), 35), ('up', (7, .3, 4.0), (-3, -1, 8), 75)):
+    for name, eye, to, fov in (('game', (-3.03, -29, .8), (-1.885, -19.67, 4.22), 62), ('pool', (-6, -30, 2.5), (0, 0, 11), 75), ('stand', (9, -26, 2.2), (-1, 0, 9), 75), ('ledge', (-12, -11, 3.4), (-3, -2, 3.5), 75), ('behind', (-9, -.8, 3.9), (4, .5, 5.2), 75), ('far', (-25, -75, 9), (0, 0, 14), 35), ('up', (7, .3, 4.0), (-3, -1, 8), 75)):
         cam.location = eye; cam.rotation_euler = (Vector(to) - Vector(eye)).to_track_quat('-Z', 'Y').to_euler(); cam.data.angle = math.radians(fov); SCENE.render.filepath = f'{pictures[0]}/g_{name}.jpg'; bpy.ops.render.render(write_still=True)

@@ -518,7 +518,8 @@ public partial class Angler
             hairLook = Paint(whiteSkin, HairColour, 0.25f);
             hairLook.SetFloat("_EmissiveExposureWeight", 0);
             var hairBack = Paint(whiteSkin, new Color(0.02f, 0.025f, 0.02f), 0.25f);
-            hairs = new[] { spoon, minnowLure }.Select(l =>
+            MakeCarved();
+            hairs = new[] { spoon, minnowLure, carved }.Where(l => l).Select(l =>
             {
                 var hair = Shape(PrimitiveType.Cylinder, hairLook, l, Vector3.zero, Vector3.one, -90); // its tips to the tail
                 hair.GetComponent<MeshFilter>().sharedMesh = hairTuft ??= Tuft(24, 0.45f, 0.07f);
@@ -641,7 +642,8 @@ public partial class Angler
         loose.gameObject.SetActive(inHand && Way == Tackle.Fly);
         lure.gameObject.SetActive(inHand && Way == Tackle.Lure && !Bare);
         spoon.gameObject.SetActive(!Minnowy);
-        minnowLure.gameObject.SetActive(Minnowy);
+        minnowLure.gameObject.SetActive(Minnowy && !(Carved >= 0 && carved));
+        LookCarved();
         if (Way != Tackle.Float) { bobber.gameObject.SetActive(false); sinker.gameObject.SetActive(false); if (rest) { rest.gameObject.SetActive(false); bead.gameObject.SetActive(false); } }
         if (onHook) onHook.gameObject.SetActive(inHand && Way == Tackle.Float);
         if (rest && !inHand) { rest.gameObject.SetActive(false); bead.gameObject.SetActive(false); }
@@ -689,7 +691,7 @@ public partial class Angler
     /// The lure on the line, or the one that was, to be held in the hand.
     public Transform LureCopy(Transform parent)
     {
-        var copy = Instantiate(Minnowy ? minnowLure : spoon, parent, false);
+        var copy = Instantiate(Carved >= 0 && carved ? carved : Minnowy ? minnowLure : spoon, parent, false);
         copy.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
         copy.gameObject.SetActive(true);
         return copy;
@@ -1877,10 +1879,11 @@ public partial class Angler
     void Hair(float wide, float tall)
     {
         if (hairs == null) return;
+        if (Carved >= 0 && !Carving.All[Carved].Has(Carving.Cut.Hair)) (wide, tall) = (Mathf.Max(0.6f, wide), Mathf.Max(0.5f, tall)); // under the feathers only their down, until it is far off
         for (int i = 0; i < hairs.Length; i++)
         {
             hairs[i].localScale = new Vector3(HairWide * wide, HairLong / 2 * tall, HairWide * wide); // the mesh is 2 long and 1 wide
-            hairs[i].localPosition = new Vector3(0, 0, (i == 0 ? -0.032f : -0.038f) - HairLong / 2 * tall);
+            hairs[i].localPosition = new Vector3(0, 0, (i == 0 ? -0.032f : i == 2 && Stout ? -0.030f : -0.038f) - HairLong / 2 * tall);
         }
     }
     Material wingLook; // the dry fly's pale wing, which gives back the sky's light by day (Glow)

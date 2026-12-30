@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using UnityEngine;
 
 /// The lures the angler has whittled by the fire (Whittling makes them). None has a rule of its own: a light one swims and is taken as the wooden minnow, one with a pebble in it as the spoon,
 /// and its colour stands for the plain or the other colour of those (Retrieve.LureLiking). Slim or stout is only seen, heard and felt.
@@ -11,7 +12,7 @@ public static class Carving
     /// In the order they were made. One that was lost stays, so that the others keep their numbers and the notebook knows it.
     public static readonly List<Cut> All = new();
 
-    [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Forget() => All.Clear();
 
     public static List<int> Kept() => All.Select(c => (int)c).ToList();
@@ -41,6 +42,23 @@ public static class Carving
         var got = Of(i, all);
         string kinds = string.Join(", ", got.GroupBy(c => c.kind).OrderByDescending(g => g.Count()).Take(3).Select(g => $"{g.Key} {g.Count()}마리"));
         return Name(All[i]) + (All[i].Has(Cut.Lost) ? ", 물에 잃었다. " : ". ") + (got.Count == 0 ? "아직 문 물고기가 없다." : FormattableString.Invariant($"{kinds}. 가장 큰 놈은 {got.Max(c => c.kg):0.0} kg."));
+    }
+
+    /// The picture of one: bare wood under ash or soot, resin over the pebble, and the scratches of so many fish through it all. `layers` as Tools/make_carved.py lays them, rows of `wide`; painted up to `done` from the tail.
+    public static Color32[] Painted(Color32[] wood, Color32[] layers, int wide, Cut cut, int fish, float done = 1, bool resin = true)
+    {
+        var made = new Color32[wood.Length];
+        Color32 paint = cut.Has(Cut.Dark) ? new(56, 52, 49, 255) : new(212, 208, 199, 255), gum = new(111, 78, 41, 255);
+        int bare = 255 - Math.Min(fish, 15) * 16 + 8; // a layer's blue at and over this is scratched
+        float from = 0.78f * wide * (1 - done);
+        for (int i = 0; i < made.Length; i++)
+        {
+            var l = layers[i];
+            float much = i % wide < from || fish > 0 && l.b >= bare ? 0 : (cut.Has(Cut.Dark) ? l.g : l.r) / 255f;
+            var c = Color32.Lerp(wood[i], paint, much);
+            made[i] = resin && cut.Has(Cut.Weighted) ? Color32.Lerp(c, gum, l.a / 255f) : c;
+        }
+        return made;
     }
 
     // ---- the work: a choice, then the hands do it, then the next

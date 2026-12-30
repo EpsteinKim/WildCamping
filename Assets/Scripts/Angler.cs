@@ -416,6 +416,7 @@ public partial class Angler : MonoBehaviour
                 PutOn(None);
                 string again = Returns.Met(kind, takenAt, kg, Catches, Save.Clock());
                 Catches.Add(new Catch { kind = kind, kg = kg, hours = Save.Clock(), where = taken ?? Where(), reach = takenAt, released = Who.spared, by = by });
+                LookCarved(); // it leaves the marks of its teeth
                 if (kind == Species.Eel) Hint.Once("eel slips", "뱀장어는 미끈거려 손에서 자꾸 빠져나가려 한다");
                 Pressure.Add(hookedAt, Save.Clock(), true); // where it was hooked, not where it was brought in; half now, the other half if it is kept
                 over = 1e9f;

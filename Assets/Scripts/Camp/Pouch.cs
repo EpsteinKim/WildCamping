@@ -45,7 +45,7 @@ public class Pouch : Chore
     bool CanTie => tying && tying.Here && Has(Food.Feather) && Has(Food.Hair);
 
     /// All that a lure of one's own takes (Whittling): the wood, a tail, and an old lure for its hooks.
-    public bool CanWhittle => whittling && Has(Food.Twigs) && (Has(Food.Feather) || Has(Food.Hair)) && angler.Spares > 0;
+    public bool CanWhittle => whittling && angler.carvedModels && Has(Food.Twigs) && (Has(Food.Feather) || Has(Food.Hair)) && angler.Spares > 0;
     /// Over a fire that burns well the twigs are for the knife; one that is out or dying gets them.
     bool Whittles => CanWhittle && tying && tying.Here && !(camper.fire.Sim.Flame < 0.3f);
 

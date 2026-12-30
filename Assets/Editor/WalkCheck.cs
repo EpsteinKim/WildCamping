@@ -1027,7 +1027,6 @@ public static partial class WalkCheck
         var (paper, book, day) = (player.GetComponent<LastPage>(), player.GetComponent<Notebook>(), Object.FindAnyObjectByType<Day>());
         void Page(string name) => NotebookCheck.Picture(paper, root => WorkbenchPage.Draw(paper, root, bench.Board, pouch.Count), $"{folder}/{name}.jpg");
         { Stand(at.position + (at.position - fire).normalized * 1.1f, fire); bench.Use(spot); Page("sheet"); bench.Shut(); }
-        System.Reflection.FieldInfo White = typeof(Journal).GetField("White", BindingFlags.NonPublic | BindingFlags.Static), Moon = typeof(Journal).GetField("Moon", BindingFlags.NonPublic | BindingFlags.Static);
         // The middle one of 255 in a part of the picture (shares of it, from its top left corner).
         float Seen(string name, float x0, float y0, float x1, float y1)
         {
@@ -1047,7 +1046,7 @@ public static partial class WalkCheck
             var pixel = new Texture2D(1, 1, TextureFormat.RGFloat, false); var was = RenderTexture.active; RenderTexture.active = now.rt; pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); RenderTexture.active = was;
             float ev = pixel.GetPixel(0, 0).g; Object.DestroyImmediate(pixel); return ev;
         }
-        void Held(string when, double hour, float off, bool unlit = false, System.Reflection.FieldInfo by = null, float want = 0)
+        void Held(string when, double hour, float off, bool unlit = false)
         {
             if (off > 0) Stand(fire + (at.position - fire).normalized * off, fire);
             Look(fire + Vector3.up * 0.3f); Play(1);
@@ -1060,18 +1059,8 @@ public static partial class WalkCheck
             day.Show(hour); Debug.Log($"WALK {when}: Day holds the eye at speeds {eye.adaptationSpeedLightToDark.value} and {eye.adaptationSpeedDarkToLight.value}");
             (eye.mode.value, eye.fixedExposure.value, eye.compensation.value) = (ExposureMode.Fixed, ev, 0);
             (eye.mode.overrideState, eye.fixedExposure.overrideState, eye.compensation.overrideState) = (true, true, true);
-            for (int k = 0; k < 4; k++)
-            {
-                typeof(Journal).GetField("lit", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, null);
-                hold.Invoke(bench, new object[] { 0.1f });
-                Play(0.2f); Shot(when + "-page");
-                float page = Seen(when + "-page", 0.55f, 0.75f, 0.75f, 0.9f);
-                Debug.Log($"WALK {when} page, White {White.GetValue(null)}, Moon {Moon.GetValue(null)}, fire {camper.fire.Lit:0} cd at {(book.Bare.transform.position - fire).magnitude:0.0} m: {Told(when + "-page")}");
-                if (by == null || Mathf.Abs(page / want - 1) < 0.12f) break;
-                float more = Mathf.Pow(want / Mathf.Max(page, 1), 2);
-                if (by == White) White.SetValue(null, Mathf.Min(0.8f, (float)White.GetValue(null) * more)); else Moon.SetValue(null, (Color)Moon.GetValue(null) * more);
-                if (by == White && more > 1 && (float)White.GetValue(null) >= 0.8f && k > 0) break;
-            }
+            hold.Invoke(bench, new object[] { 0.1f }); Play(0.2f); Shot(when + "-page");
+            Debug.Log($"WALK {when} page, fire {camper.fire.Lit:0} cd at {(book.Bare.transform.position - fire).magnitude:0.0} m: {Told(when + "-page")}");
             if (unlit)
             {
                 var block = new MaterialPropertyBlock(); book.Bare.GetPropertyBlock(block);
@@ -1081,11 +1070,11 @@ public static partial class WalkCheck
         }
         void Out() { var s = camper.fire.Sim.Keep(); (s.lit, s.flame, s.coals) = (false, 0, 0); camper.fire.Sim.Restore(s); Play(2); Debug.Log($"WALK the fire is out: {camper.fire.Lit:0.0} cd"); }
         Part("dusk", () => { day.Show(19.2f); Held("dusk", 19.2, 2); });
-        Part("moon", () => { day.Show(22.5f); Held("moon", 22.5, 2, false, Moon, 51); });
+        Part("moon", () => { day.Show(22.5f); Held("moon", 22.5, 2); });
         Part("fire", () =>
         {
             foreach (var log in camper.fire.Sim.Logs) (log.Burnt, log.Caught) = (0.5f, 1);
-            camper.fire.Sim.Light(); Play(6); Held("fire", 22.5, 2, true, White, 90); Held("far", 22.5, 6); Out();
+            camper.fire.Sim.Light(); Play(6); Held("fire", 22.5, 2, true); Held("far", 22.5, 6); Out();
         });
         Part("lamp", () =>
         {

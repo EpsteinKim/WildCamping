@@ -165,18 +165,19 @@ public class Journal : MonoBehaviour
     }
 
     /// Paper in the hand never falls fully dark, so it can be read at dusk. By day the sun does nearly all of it: with a strong glow on top the page went white at noon and its ink pale.
-    /// By night it is as bright as white paper is in the light of the fire or lamp near by, in nits, and goes with the eye's exposure as all else does; the eye stands still meanwhile (Day), or it closed for the page and the camp was gone.
+    /// By night it takes the light of the fire or lamp near by, as a share of what the eye takes for white. The eye stands still meanwhile (Day): left to itself it closed for the page, on and on, and the camp was gone.
+    /// (Not in nits: the eye is set sixteen times apart looking into the fire and away from it, and the page was black or burnt by where one looked on opening it.)
     /// Called every frame it is held; the sheet is only touched when that light has changed.
     public static void Lit(Renderer sheet, MaterialPropertyBlock block, Campfire fire)
     {
         bool night = Day.IsNight;
         read = Time.frameCount;
         var glow = night ? Shine(fire, sheet.transform.position) : Color.white * Glows;
-        if (sheet == lit && night == dark && Mathf.Abs(glow.r - shone.r) < 0.03f * shone.r) return;
+        if (sheet == lit && night == dark && Mathf.Abs(glow.r - shone.r) < 0.01f) return;
         (lit, dark, shone) = (sheet, night, glow);
         block.SetColor(Glow, glow);
-        block.SetFloat(Weight, night ? 1 : 0);
-        block.SetColor(Paper, Color.white * (night ? 1 : Shade));
+        block.SetFloat(Weight, 0);
+        block.SetColor(Paper, Color.white * (night ? Dim : Shade));
         block.SetFloat(Gloss, 0); // no sky mirrored over the ink
         sheet.SetPropertyBlock(block);
     }
@@ -190,13 +191,11 @@ public class Journal : MonoBehaviour
     static Color Shine(Campfire fire, Vector3 at)
     {
         float lux = fire ? fire.Lit / Mathf.Max(1, (fire.transform.position - at).sqrMagnitude) : 0;
-        if (Lamplight.Lit is { } lamp) lux = Mathf.Max(lux, lamp.Busy ? InHand : lamp.Lux(at));
-        return Moon + Warm * (lux * White / Mathf.PI);
+        if (Lamplight.Lit is { } lamp) lux = Mathf.Max(lux, lamp.Busy ? InHand : lamp.Lux(at) * 5);
+        return Color.Lerp(Moon, Warm, lux / (lux + 15)); // nearly all beside the fire, two thirds of it 6 m off
     }
-    const float Glows = 0.1f, Shade = 0.7f, InHand = 15; // by day: the ink a third of the paper at noon (WalkCheck.Papers); a lamp in the hand is half a step from the page
-    static float White = 0.8f;
-    static Color Moon = Color.white * 0.03f;
-    static readonly Color Warm = new(1.47f, 0.91f, 0.47f); // of the flame, its luminance 1
+    const float Glows = 0.1f, Shade = 0.7f, Dim = 0.05f, InHand = 40; // by day: the ink a third of the paper at noon (WalkCheck.Papers); by night white paper took so much of the sky's light that it burnt under the moon
+    static readonly Color Moon = Color.white * 0.09f, Warm = new(0.275f, 0.17f, 0.088f); // about 55 and 90 of 255 (WalkCheck.NightPaper 508)
     static readonly int Weight = Shader.PropertyToID("_EmissiveExposureWeight");
     static readonly int Gloss = Shader.PropertyToID("_Smoothness");
     static readonly int Paper = Shader.PropertyToID("_BaseColor");

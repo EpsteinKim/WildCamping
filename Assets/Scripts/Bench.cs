@@ -75,6 +75,43 @@ public static class Bench
                 yield break;
             }
 
+            if (Has("-page"))
+            {
+                // By the lit fire: the view without a page, the bench's page 0.5, 3 and 8 s after it is taken up, and the view 3 s after it is put away; then the same with the notebook. Only a running game holds the eye still over a page.
+                global::Save.Folder = folder;
+                const System.Reflection.BindingFlags own = (System.Reflection.BindingFlags)36;
+                var (camper, bench, journal) = (GetComponentInParent<Camper>(), GetComponentInParent<Workbench>(), GetComponentInParent<Journal>());
+                var table = FindObjectsByType<CampSpot>(FindObjectsSortMode.None).First(c => c.kind == CampSpot.Kind.Bench);
+                var fire = camper.fire.transform.position;
+                var aside = Vector3.ProjectOnPlane(table.transform.position - fire, Vector3.up).normalized * 2;
+                camper.transform.position = new Vector3(fire.x + aside.x, ground.SampleHeight(fire + aside) + Landscape.Bottom + camper.transform.position.y - ground.SampleHeight(camper.transform.position) - Landscape.Bottom, fire.z + aside.z);
+                transform.LookAt(fire + Vector3.up * 0.3f);
+                while (camper.fire.Sim.Logs.Count < 3) camper.fire.Sim.Add();
+                foreach (var log in camper.fire.Sim.Logs) (log.Burnt, log.Caught) = (0.3f, 1);
+                camper.fire.Sim.Light();
+                yield return new WaitForSeconds(8); // the flames grow for six
+                IEnumerator Pages(string what, System.Action open, System.Action close)
+                {
+                    yield return new WaitForSeconds(2);
+                    Save(rt, what + "-0-before");
+                    open();
+                    float since = Time.time;
+                    foreach (float s in new[] { 0.5f, 3, 8 }) { while (Time.time - since < s) yield return null; Save(rt, System.FormattableString.Invariant($"{what}-{s}s")); }
+                    report.WriteLine($"{what}: reading {Journal.Reading}, night {Day.IsNight}, hour {Day.Clock % 24:0.0}, fire {camper.fire.Lit:0} cd, {(transform.position - fire).magnitude:0.0} m off");
+                    close();
+                    yield return new WaitForSeconds(3);
+                    Save(rt, what + "-9-after");
+                    report.WriteLine($"{what} put away: reading {Journal.Reading}");
+                }
+                yield return Pages("bench", () => bench.Use(table), bench.Shut);
+                var next = (System.Collections.Generic.Queue<int>)typeof(Journal).GetField("next", own).GetValue(journal);
+                void Turn() => typeof(Journal).GetMethod("Turn", own).Invoke(journal, null);
+                yield return Pages("notebook", () => { next.Enqueue(8); Turn(); }, () => { next.Clear(); Turn(); });
+                File.WriteAllText(Path.Combine(folder, "bench.txt"), report.ToString());
+                Application.Quit();
+                yield break;
+            }
+
             if (Has("-fish"))
             {
                 yield return Fish(rt, report);

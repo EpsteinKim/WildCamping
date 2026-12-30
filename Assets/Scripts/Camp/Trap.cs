@@ -274,7 +274,17 @@ public class Trap : Chore
     public void Place(Vector3 at, float yaw, double laid, bool lured, int seed, Vector3 bank) { s = new TrapDice.State { where = 2, at = at, yaw = yaw, laid = laid, lured = lured, seed = seed, bank = bank }; Show(); }
     public void LiftNow() => Lift();
     /// F by the fire: into the arms.
-    public void TakeUp() { (s.where, grip, damp, tailLeft) = (1, null, false, false); Show(); }
+    public void TakeUp()
+    {
+        (s.where, grip, damp) = (1, null, false);
+        // Its tail to the side that will lie upstream from this bank: so it is laid as it is carried.
+        if (Brook.Down is { } nodes && Brook.Bend < nodes.Length)
+        {
+            var k = nodes[Brook.Bend];
+            tailLeft = Leftward(new Vector3(-k.along.x, 0, -k.along.y), new Vector3(k.at.x, 0, k.at.y) - transform.position);
+        }
+        Show();
+    }
     void Lift()
     {
         (act, t, grip, sprayed, gathering) = (Act.Lift, 0, null, false, false);
@@ -313,9 +323,12 @@ public class Trap : Chore
             s.lured = pouch && pouch.Count(Food.Scrap) > 0 && pouch.Take(Food.Scrap);
             way = Flat(at - transform.position).normalized;
             edge = Shore(at);
-            (s.at, s.yaw, s.laid, s.bank, act, t, sprayed, damp) = (at, yaw, Save.Clock(), edge - way * 0.35f, Act.Lay, 0, false, true);
+            (s.at, s.laid, s.bank, act, t, sprayed, damp) = (at, Save.Clock(), edge - way * 0.35f, Act.Lay, 0, false, true);
             s.bank.y = Bottom(s.bank);
-            tailLeft = Leftward(Quaternion.Euler(0, yaw, 0) * Vector3.forward, way);
+            // Across the view as it lies in the arms, and as far along the stream as the hands can turn it without letting go. Turned end for end, the wrists would have to turn too.
+            float across = Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg + (tailLeft ? -90 : 90), off = Mathf.DeltaAngle(across, yaw);
+            yaw = across + Mathf.Clamp(Mathf.Abs(off) > 90 ? Mathf.DeltaAngle(across, yaw + 180) : off, -20, 20);
+            s.yaw = yaw;
             var over = at + Quaternion.Euler(0, yaw, 0) * new Vector3(0, 0, 0.3f) - way * 0.42f;
             over.y = Mathf.Max(Bottom(over) + 0.95f, at.y + Deep(at) + 0.45f);
             (crouch, from) = (over, new Pose(look.position, look.rotation));
@@ -348,24 +361,20 @@ public class Trap : Chore
         Eyes(crouch, Ease(0, In, t) * (1 - Ease(Sunk, Back, t)));
         var turn = Quaternion.Euler(0, s.yaw, 0);
         var middle = turn * new Vector3(0, 0, 0.3f);
-        if (t < Sunk) Gaze(s.at + middle + way * 0.55f, dt); // past it: looking straight down one saw where the sleeves end
+        var past = s.at + middle + way * 0.55f; // looking straight down one saw where the sleeves end
+        past.y = Mathf.Max(past.y, crouch.y - 1.1f);
+        if (t < Sunk) Gaze(past, dt);
         var held = eye.position + Quaternion.LookRotation(way) * new Vector3(0, -0.55f, 0.42f) - middle; // no farther than the arms are long, or the shoulders come into the view after them
         var deep = s.at; deep.y = Mathf.Max(s.at.y, crouch.y - 0.62f);
-        // It turns about its middle, drawn to the body while it points away from it: its far end was out of the hand's reach.
+        // It turns about its middle.
         float k = Ease(0, In, t);
         var turned = Quaternion.Slerp(from.rotation, turn, k);
-        Vector3 half = new(0, 0, 0.3f), near = way * (0.14f * Mathf.Abs(Vector3.Dot(turned * Vector3.forward, way)) * 4 * k * (1 - k));
-        var inAir = Vector3.Lerp(from.position + from.rotation * half, held + middle, k) - turned * half - near;
+        var half = new Vector3(0, 0, 0.3f);
+        var inAir = Vector3.Lerp(from.position + from.rotation * half, held + middle, k) - turned * half;
         var at = Vector3.Lerp(Vector3.Lerp(inAir, deep, Ease(In - 0.1f, Lowered, t)), s.at, Mathf.Pow(Mathf.InverseLerp(Lowered, Sunk, t), 1.5f));
         look.SetPositionAndRotation(at, turned);
         if (!sprayed && at.y < s.at.y + Deep(s.at)) { sprayed = true; Wet(true); Splash(at + middle, 3); }
-        if (t < Lowered)
-        {
-            // Turned end for end on its way, it changes hands: each has the end that is on its side now.
-            tailLeft = Leftward(look.forward, way);
-            Arms();
-            camper.Held[0].Empty = camper.Held[1].Empty = true;
-        }
+        if (t < Lowered) Arms();
         if (t > In) { cord.gameObject.SetActive(true); peg.gameObject.SetActive(true); Stake(); Cord(0); }
         if (t < Back) return;
         walker.Seated = false;

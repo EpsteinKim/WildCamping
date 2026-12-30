@@ -10,12 +10,15 @@ float Young() { return smoothstep(0.62, 0.5, length(GetObjectToWorldMatrix()._m0
 #ifdef MODIFY_BAKED_DIFFUSE_LIGHTING
 // A crown hides the sky from itself. In the sun its shadows show that; under closed cloud and in the evening nothing did, and boughs stood brighter than their trunk, one flat lime (photographs under cloud: a third as bright as the trunk, near black inside).
 // Darker towards the trunk and on the undersides. In merged far cells the root is the cell's: there a mean of it.
-// shortcut: the crown is taken to narrow above 14 m, whatever the tree; store its height when small firs come out too dark within
+// shortcut: the crown is taken to narrow above 14 m, whatever the tree; store its height when a tree of another height needs it
 float Veiled() { return max(max(_Overcast, 0.45 * ByDay()), 0.7 * (1 - _LightNet) * saturate(2 * SkyShare())); } // by night half as much, or the wood is one black wall; in the sun too, or the crowns were one glowing lime to the trunk
 float3 InTheCrown(float3 at, float3 normal)
 {
     float3 arm = at - GetObjectToWorldMatrix()._m03_m13_m23;
-    float off = length(arm.xz), open = off > 9 ? 0.7 : lerp(0.25, 1, saturate(off / 2.5 + max(0, arm.y - 14) / 10)) * lerp(0.4, 1, saturate(0.4 + normal.y));
+    float off = length(arm.xz);
+    // The metres below are a grown tree's: under cloud a whole small fir, a pace wide, counted as within and stood there as a black cut-out.
+    if (_Thickness > 0.55) off *= lerp(1, 1 / length(GetObjectToWorldMatrix()._m01_m11_m21), Young() * _Overcast);
+    float open = off > 9 ? 0.7 : lerp(0.25, 1, saturate(off / 2.5 + max(0, arm.y - 14) / 10)) * lerp(0.4, 1, saturate(0.4 + normal.y));
     float far = smoothstep(35, 90, length(at)); // a picture on two crossed cards: by its own distance from the trunk a lone fir had a dark post in its middle and two pale sides
     open = lerp(open, 0.6, far);
     // The ends of the boughs see the open sky and stay olive: as dark as within, a fir on the shore was a black cut-out in the rain (photographs under cloud: its middle 5 stops under the sky, the ends 3 to 4).

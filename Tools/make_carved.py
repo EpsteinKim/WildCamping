@@ -52,6 +52,7 @@ q = part(.75, .125, .875, .25); fill(q, (.235, .165, .095), 1, .58, .08 * n_(h, 
 q = part(.875, .125, 1, .25); fill(q, (.20, .195, .185), 0, .42, .12 * n_(h, w, 4, 4) + .1 * n_(h, w, 1, 1))   # a pebble
 q = part(0, 0, 1, .125); w = N; x = np.linspace(0, 1, w)[None]; y = np.abs(np.linspace(-1, 1, h))[:, None]; bars = ease(-.25, .25, np.sin(x * 46 - y * 2.2) + .25 * n_(h, w, 2, 2))
 fill(q, (.115, .085, .058), 0, .3, 1.7 * bars * ease(1, .75, y) + .18 * np.sin((x * 200 + y * 26) * TAU / 2) + .1 * n_(h, w, 1, 3)); col[q] = mix(col[q], (.42, .37, .28), np.broadcast_to(ease(.10, .05, y), (h, w)))   # a barred feather with its quill
+q = part(.965, .5, 1, 1); h, w = q[0].stop - q[0].start, q[1].stop - q[1].start; fill(q, (.20, .040, .030), 0, .34, .25 * np.sin(np.linspace(0, 60 * TAU, h))[:, None] + .1 * n_(h, w, 1, 1), .02 * np.sin(np.linspace(0, 60 * TAU, h))[:, None] * np.ones((h, w)))   # waxed thread
 save('carved_d.png', srgb(col)); save('carved_n.png', bumps(rise, (.18, .18))); save('carved_m.png', np.stack([metal, np.ones_like(metal), np.zeros_like(metal), np.clip(smooth, 0, 1)], -1)); save('carved_p.png', paint)
 
 # ---------------------------------------------------------------- the forms
@@ -99,12 +100,12 @@ END = place(.505, .13, .115, .115, 48)
 
 class Shape:
     """high, wide: half the height and width where it is thickest, tail: how much of it the cut-off tail has, m; seed of the knife."""
-    def __init__(s, long_, high, wide, tail, seed):
-        s.long, s.high, s.wide, s.tail = long_, high, wide, tail; r = np.random.default_rng(seed); M = 8; s.at = (np.arange(M) + .5 + r.uniform(-.26, .26, M)) / M * TAU; s.cuts = []
+    def __init__(s, long_, high, wide, tail, seed, M=8, uneven=.034, stroke=(.14, .27), corner=110):
+        s.long, s.high, s.wide, s.tail, s.corner = long_, high, wide, tail, corner; r = np.random.default_rng(seed); s.at = (np.arange(M) + .5 + r.uniform(-.26, .26, M)) / M * TAU; s.cuts = []
         for k in range(M):   # each facet was made in three to five strokes; between them its plane breaks
             c = [0, .06 + r.uniform(0, .03)]
-            while c[-1] < .86: c.append(c[-1] + r.uniform(.14, .27))
-            s.cuts.append((np.array(c[:-1] + [1.]) if c[-1] > .97 else np.array(c + [1.]), r.normal(0, .034, 12)))
+            while c[-1] < .86: c.append(c[-1] + r.uniform(*stroke))
+            s.cuts.append((np.array(c[:-1] + [1.]) if c[-1] > .97 else np.array(c + [1.]), r.normal(0, uneven, 16)))
     def full(s, t): return np.where(t < .33, .36 + .64 * np.sin(np.pi / 2 * np.clip(t / .33, 0, 1)) ** .72, s.tail + (1 - s.tail) * (.5 + .5 * np.cos(np.pi * np.clip((t - .33) / .67, 0, 1))) ** .9)
     def r(s, t, a):
         """How far the wood reaches at t (0 nose to 1 tail) towards the angle a (0 to the right, a quarter turn up)."""
@@ -112,8 +113,8 @@ class Shape:
         for k, b in enumerate(s.at):
             c = math.cos(a - b)
             if c <= .05: continue
-            cuts, off = s.cuts[k]; reach = [math.hypot(s.wide * math.cos(b), s.high * math.sin(b)) * float(s.full(q)) * (1 + off[i]) for i, q in enumerate(cuts)]; total += (c / np.interp(t, cuts, reach)) ** 110
-        return total ** (-1 / 110) * (1 - .30 * max(0, 1 - t / .012) - .16 * max(0, 1 - (1 - t) / .010))
+            cuts, off = s.cuts[k]; reach = [math.hypot(s.wide * math.cos(b), s.high * math.sin(b)) * float(s.full(q)) * (1 + off[i]) for i, q in enumerate(cuts)]; total += (c / np.interp(t, cuts, reach)) ** s.corner
+        return total ** (-1 / s.corner) * (1 - .30 * max(0, 1 - t / .012) - .16 * max(0, 1 - (1 - t) / .010))
     def ring(s, t, cols): return [(math.cos(a) * s.r(t, a), math.sin(a) * s.r(t, a) - .0004 - .0010 * float(s.full(np.array(t))) * (s.high / .006), NOSE - t * s.long) for a in -math.pi / 2 + np.arange(cols) * TAU / cols]
     def body(s, name, rows, cols):
         ts = np.concatenate([[0, .006, .013, .03], np.linspace(.055, .955, rows), [.98, .991, 1]]); f = Form(); rings = [s.ring(t, cols) for t in ts]
@@ -128,7 +129,7 @@ class Shape:
         for u in np.linspace(0, 1, 9):
             w = wide * (.62 + .38 * math.sin(math.pi / 2 * min(1, u * 1.6))) * math.sqrt(max(.03, 1 - max(0, (u - .55) / .45) ** 2.4)); mid = lambda x: np.array((x, y0 - math.sin(.72) * u * long_ + .0006 * (x / wide) ** 2, z0 + math.cos(.72) * u * long_)); xs = np.linspace(-w, w, 7); rings.append([mid(x) + (0, .00026, .0002) for x in xs] + [mid(x) - (0, .00026, .0002) for x in xs[::-1]])
         f.loft(rings, lambda i, k: (.63 + .115 * (.5 + rings[i][k % 14][0] * 40 + .02 * (k % 14 > 6)), .13 + .112 * i / 8), place(.63, .13, .112, .112, 42)); return f.done(name, 40)
-slim, stout = Shape(.070, .0056, .0046, .44, 3), Shape(.062, .0088, .0076, .40, 8); made = []
+slim, stout = Shape(.070, .0056, .0046, .44, 3), Shape(.062, .0088, .0076, .40, 8, 11, .014, (.09, .15), 55); made = []   # the stout one was gone over with short strokes, or its outline had kinks
 for name, s, hook in (('slim', slim, .0125), ('stout', stout, .0145)):
     b, f = s.body(name, 52, 56), s.fit(name + '_fit', hook); low = join(name + '_low', [s.body('b', 11, 14), copy(f)]); far = thinned(low, name + '_far', 1500); q = bmesh.new(); q.from_mesh(far.data); bmesh.ops.dissolve_degenerate(q, dist=2e-5, edges=q.edges); bmesh.ops.triangulate(q, faces=q.faces); q.to_mesh(far.data); q.free(); bpy.data.objects.remove(low); made += [b, f, far]
 
@@ -151,10 +152,18 @@ f = Form()
 for side in (-1, 1):
     pts = []
     for i, u in enumerate(np.linspace(0, 1, 15)):
-        w = .0029 * (math.sin(math.pi * min(1, u * 1.02 + .06)) ** .6) * (1 - .30 * ((i * 7 + side) % 5 == 0)) + .0005; bow = side * (.0010 + .0042 * u ** 1.6); pts.append((u, w, bow))
+        w = .0029 * (math.sin(math.pi * min(1, u * 1.02 + .06)) ** .6) * (1 - .30 * ((i * 7 + side) % 5 == 0)) + .0005; w = min(w, .0009 + .0020 * float(ease(.12, .30, u))); bow = side * (.0010 + .0042 * u ** 1.6); pts.append((u, w, bow))
     f.loft([[(bow + .00010, w, -.034 * u - .0012 * (1 if i % 2 else 0)), (bow + .00022 * (1 - u), 0, -.034 * u), (bow + .00010, -w, -.034 * u - .0012 * (1 if i % 2 else 0)), (bow - .00010, -w, -.034 * u), (bow - .00022 * (1 - u) - .00005, 0, -.034 * u), (bow - .00010, w, -.034 * u)] for i, (u, w, bow) in enumerate(pts)],
         lambda i, k: (.01 + .98 * i / 14, (.12, .0625, .007, .005, .0625, .118, .12)[k]), lambda p: (.02 + p[0] * 9, .0625 + p[1] * 9))
+ts = np.linspace(0, 1, 13); f.loft([[(math.cos(a) * (.00135 + .00022 * (i % 2)) * (.72 if i in (0, 12) else 1), math.sin(a) * (.00125 + .00022 * (i % 2)) * (.72 if i in (0, 12) else 1), .0006 - .0056 * u) for a in np.arange(10) * TAU / 10] for i, u in enumerate(ts)], lambda i, k: (.970 + .026 * i / 12, .52 + .46 * k / 10), lambda p: (.982 + p[0] * 8, .75 + p[1] * 8))   # bound on with thread
 made.append(f.done('vanes', 50))
+# What the knife takes off (Shavings): a curl of wood that starts at 0 and rolls up over itself, its axis along x; a flake of bark, its outside up.
+f = Form(); rings = []
+for u in np.linspace(0, 1, 25):
+    q = u * 1.7 * TAU; r = .0044 - .0024 * u; w = .0027 * (.45 + .55 * math.sin(math.pi * min(1, .12 + u * .9)) ** .6); x = .0030 * u
+    rings.append([(x - w, .0044 - r * math.cos(q), r * math.sin(q)), (x + w, .0044 - r * math.cos(q), r * math.sin(q)), (x + w, .0044 - (r - .00022) * math.cos(q), (r - .00022) * math.sin(q)), (x - w, .0044 - (r - .00022) * math.cos(q), (r - .00022) * math.sin(q))])
+f.loft(rings, lambda i, k: (.16 + .30 * i / 24, .60 + (0, .055, .058, .113, .116)[k]), END); made.append(f.done('curl'))
+f = Form(); f.loft([[(x * w, .0008 - 42 * (x * w) ** 2 + y, z) for x, y in ((-1, 0), (-.4, .0005), (.4, .0004), (1, 0), (.9, -.0005), (-.9, -.0005))] for z, w in ((-.0058, .0012), (-.0045, .0030), (-.001, .0036), (.003, .0031), (.0055, .0020), (.0064, .0008))], lambda i, k: (.55 + .07 * i / 5, .30 + (0, .012, .026, .038, .041, .078, .081)[k]), place(.56, .30, .1, .1, 30)); made.append(f.done('flake', 50))
 for o in made: print('CARVED', o.name, tris(o), [round(x * 1000, 1) for x in o.dimensions], flush=True)
 only(*made); bpy.ops.export_scene.fbx(filepath=f'{kit.out}/carved.fbx', use_selection=True, object_types={'MESH'}, bake_space_transform=True, apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='OFF', add_leaf_bones=False)
 
@@ -180,9 +189,9 @@ if 'look' in args:
     for i, (kind, dy) in enumerate((('slim', 0), ('stout', .036))):
         for j, look in enumerate(('grey', 'pale', 'dark', 'bitten' if i == 0 else 'worn')): put([kind, kind + '_fit'] + (['vanes'] if 0 else []), look, ((j - 1.5) * .10, dy, .012), side)
     put(['knife'], 'raw', (-.10, -.05, .004), side, side); put(['stick'], 'raw', (.13, -.055, .010), side); put(['slim_far'], 'pale', (.02, -.04, .012), side); put(['stout_far'], 'dark', (.02, -.075, .012), side)
-    v = copy(by['vanes']); v.hide_render = False; v.data.materials.clear(); v.data.materials.append(looks['raw']); v.data.transform(Matrix.Translation((-.03, -.085, .006)) @ Matrix.Rotation(side, 4, 'Z') @ Matrix.Rotation(side, 4, 'Y'))
+    put(['curl'], 'raw', (.045, -.085, .002), .5); put(['flake'], 'raw', (.065, -.085, .002), .9); v = copy(by['vanes']); v.hide_render = False; v.data.materials.clear(); v.data.materials.append(looks['raw']); v.data.transform(Matrix.Translation((-.03, -.085, .006)) @ Matrix.Rotation(side, 4, 'Z') @ Matrix.Rotation(side, 4, 'Y'))
     sky((.75, .15, .5), 3.0, ground=(.30, .29, .27)); scene.render.engine = 'CYCLES'; scene.cycles.samples = 40; scene.cycles.device = 'CPU'; scene.render.resolution_x, scene.render.resolution_y = 1920, 1080; scene.view_settings.view_transform = 'Standard'
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); scene.collection.objects.link(cam); scene.camera = cam; cam.data.clip_start = .005
-    for name, eye_, to, lens in (('all', (0, -.30, .34), (0, -.018, 0), 38), ('near', (-.02, -.10, .13), (0, .016, .01), 38), ('low', (-.19, -.10, .045), (-.10, .02, .012), 50)):
+    for name, eye_, to, lens in (('all', (0, -.30, .34), (0, -.018, 0), 38), ('near', (-.02, -.10, .13), (0, .016, .01), 38), ('low', (-.19, -.10, .045), (-.10, .02, .012), 50), ('bits', (-.025, -.135, .07), (-.022, -.083, .002), 45)):
         cam.location = eye_; cam.rotation_euler = (Vector(to) - Vector(eye_)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens; scene.render.filepath = f'{folder}/{name}.png'; bpy.ops.render.render(write_still=True)
 print('CARVED DONE')

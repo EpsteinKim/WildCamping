@@ -1880,8 +1880,13 @@ public partial class Angler
     {
         if (hairs == null) return;
         bool feather = Carved >= 0 && carved && !Carving.All[Carved].Has(Carving.Cut.Hair);
-        // The feathers grow as many pixels as the hair does: under them the black and white fan of hair was all one saw.
-        if (feather) (carvedSlim.gameObject.activeSelf ? slimVanes : stoutVanes).localScale = new Vector3(Mathf.Max(1, HairWide * wide / 0.0106f), Mathf.Max(1, HairWide * wide / 0.0106f), Mathf.Max(1, HairLong * tall / 0.034f));
+        if (Carved >= 0 && carved)
+        {
+            // At four metres the twelve by twenty-four pixels were a fan larger than the lure: what one whittled is known by its body.
+            var tail = Carving.Tail(Stout, HairWide * wide, HairLong * tall);
+            (wide, tall) = (tail.wide / HairWide, tail.tall / HairLong);
+            if (feather) (Stout ? stoutVanes : slimVanes).localScale = new Vector3(Mathf.Max(1, tail.wide / 0.0106f), Mathf.Max(1, tail.wide / 0.0106f), Mathf.Max(1, tail.tall / 0.034f));
+        }
         for (int i = 0; i < hairs.Length; i++)
         {
             if (i == 2 && hairs[i].gameObject.activeSelf == feather) hairs[i].gameObject.SetActive(!feather);

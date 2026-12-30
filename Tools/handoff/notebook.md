@@ -64,4 +64,4 @@ Weakest first: (1) nothing looks ahead; (2) what was seen is lost with the hint;
 ## 깎은 루어, 끝난 자리 (12-30)
 - 모형 Tools/make_carved.py (carved.fbx, carved_d/n/m/p.png), 게임 쪽 CarvedLure.cs(칠과 이빨 자국을 한 장으로), Whittling.cs(손과 칼), TackleBuilder.Carved(재질, 필드). 새 씬 빌드가 있어야 게임에 나온다: 없으면 깎기는 아예 권해지지 않는다(Pouch.CanWhittle).
 - 보는 법: Tools/unity.sh WalkCheck.Whittled "WALKED". 본 것은 Logs/walk/479, 그 뒤 고친 것(칼 방향, 손 거리 0.46 m, 깃털 꼬리의 털 부채 없앰, 칠과 칼날 그림)은 유니티에서 아직 못 보았다.
-- 심판(사진과 그림만 본 다른 에이전트): 모형 5, 손에 든 것 6, 깎는 장면 3. 남은 것: 깎이는 밥(대팻밥 같은 말린 조각)이 없음, 주먹이 큰 덩어리로 보임(손 담당과), 깃털을 감은 실이 없음.
+- 심판(사진과 그림만 본 다른 에이전트): 모형 5, 손에 든 것 6, 깎는 장면 3. 주먹은 arms가 고친다. 나무 밥(Shavings.cs, 12개), 깃털 감은 실, 둥근 몸, 물속 꼬리 크기(Carving.Tail)는 넣었고 유니티에서는 아직 못 보았다.

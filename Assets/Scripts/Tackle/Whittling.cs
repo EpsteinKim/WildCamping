@@ -15,6 +15,7 @@ public class Whittling : Chore
 
     Angler angler;
     Pouch pouch;
+    Shavings shavings;
     Transform wood, turned, fingers, knife, shoulder, pebble; // turned: what is rolled in the fist, all of the wood
     readonly Transform[] bodies = new Transform[2], fits = new Transform[2], tails = new Transform[2];
     GameObject stick;
@@ -39,7 +40,11 @@ public class Whittling : Chore
     public Food[] Holds => work is { Made: false } ? new[] { Food.Twigs, tail } : new Food[0];
     public Work Now => work;
 
-    void Awake() => (angler, pouch) = (GetComponent<Angler>(), GetComponent<Pouch>());
+    void Awake()
+    {
+        (angler, pouch) = (GetComponent<Angler>(), GetComponent<Pouch>());
+        if (!TryGetComponent(out shavings)) shavings = gameObject.AddComponent<Shavings>();
+    }
 
     public override string Offer(CampSpot spot) => work?.Says ?? "";
     public override void Use(CampSpot spot) => work?.Next();
@@ -157,6 +162,7 @@ public class Whittling : Chore
             if (step == Step.Dress) clear = 0.004f + 0.05f * leave;
             var turn = Quaternion.LookRotation(blade, -(along * 0.93f - off * 0.37f));
             var edge = wood.position + along * at + off * (0.006f + clear) - eye.up * (0.25f * leave);
+            if (step == Step.Carve) shavings.Cut(edge, along, off, f);
             knife.SetPositionAndRotation(edge - turn * new Vector3(0, -0.0096f, 0.082f), turn);
             camper.Held[1] = onKnife;
         }

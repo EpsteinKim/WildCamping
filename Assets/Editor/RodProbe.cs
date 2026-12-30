@@ -1227,6 +1227,92 @@ public static partial class TackleCheck
         typeof(Angler).GetField("beam", Inside).SetValue(angler, null);
         Debug.Log("RODS float blank" + log);
     });
+    /// 2026-12-30: the float rod laid over to its side for a near fish (Angler.NearLay), old (0) and new: 1 and 3.6 kg in front, 2.5 kg to the
+    /// right, each at 6, 4 and 3 m, 1.5 s on a tight line. Eye and side sheets, 960x540 a cell.
+    public static void RodNearLay() => Run("rods-nearlay", 12, () =>
+    {
+        var shore = Shore();
+        const int w = 960, h = 540;
+        var eyeSheet = new Texture2D(w * 6, h * 2, TextureFormat.RGB24, false);
+        var sideSheet = new Texture2D(w * 6, h * 2, TextureFormat.RGB24, false);
+        var small = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var side = new GameObject("Side camera").AddComponent<Camera>();
+        side.gameObject.AddComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>();
+        (side.nearClipPlane, side.fieldOfView) = (0.05f, 55);
+        var log = new System.Text.StringBuilder();
+        float was = Angler.NearLay;
+        for (int row = 0; row < 2; row++)
+            for (int col = 0; col < 6; col++)
+            {
+                Angler.NearLay = row == 0 ? 0 : was;
+                float kg = col < 2 ? 1 : col < 4 ? 3.6f : 2.5f, far = col % 2 == 0 ? 4.5f : 3.2f, right = col < 4 ? 0.2f : far * 0.5f;
+                UnityEngine.Random.InitState(1);
+                var at = shore + new Vector3(1.5f, 0, 0);
+                Stand(at, at + new Vector3(-12, -0.1f, 0));
+                angler.TakeUp(Tackle.Float, true);
+                for (int i = 0; i < 150; i++) Step();
+                angler.Hold = true;
+                for (float t = 0; t < 0.6f; t += 1 / 60f) Step();
+                angler.Hold = false;
+                for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+                for (int i = 0; i < 60; i++) Step();
+                Hooked("잉어", kg, player.transform.position + new Vector3(-far, -1.2f, right));
+                typeof(FishingSim).GetField("running", Inside).SetValue(angler.Sim, false); typeof(FishingSim).GetField("timer", Inside).SetValue(angler.Sim, 99f);
+                for (int i = 0; i < 90; i++) { angler.Reel = angler.Sim.Tension < 3; Step(); }
+                angler.Reel = false;
+                var (sa, sl) = SideOf(0.6f);
+                side.transform.SetPositionAndRotation(sa, Quaternion.LookRotation(sl - sa));
+                foreach (var (c, sheet) in new[] { (cam, eyeSheet), (side, sideSheet) })
+                {
+                    c.targetTexture = small; if (c == cam) c.fieldOfView = 65;
+                    BodyCheck.Render(c, c == cam ? 8 : 2);
+                    RenderTexture.active = small;
+                    sheet.ReadPixels(new Rect(0, 0, w, h), col * w, (1 - row) * h);
+                    c.targetTexture = null;
+                }
+                var q = Of<RodBeam>(angler, "beam").Points; int n = RodBeam.Nodes, mid = (n + 1) / 2;
+                Vector2 S(Vector3 v) { var c = cam.WorldToViewportPoint(v); return new Vector2(c.x * 16, c.y * 9); }
+                var lineTo = angler.Sim.Line.Length > 1 ? angler.Sim.Line[1] - q[n - 1] : Vector3.down;
+                var fl = cam.WorldToViewportPoint(angler.Sim.FloatPosition); var fi = cam.WorldToViewportPoint(angler.Sim.FishPosition);
+                var hand = Of<Arm[]>(hands, "arms")[1].GetComponentsInChildren<Transform>(true).First(t => t.name == "hand");
+                log.Append($"\n  lay {Angler.NearLay}: {kg} kg {(col < 4 ? "ahead" : "right")} set {far} m: {angler.Sim.Fish} {Flat(angler.Sim.FishPosition - player.transform.position):0.0} m, {angler.Sim.Tension:0.0} N, leaned {Of<float>(angler, "nearLean"):0.00}, seen {Vector2.Angle(S(q[mid]) - S(q[1]), S(q[n - 1]) - S(q[mid])):0} deg, rod and line {Vector3.Angle(q[1] - q[n - 1], lineTo):0}, float at {fl.x:0.00},{fl.y:0.00}, fish at {fi.x:0.00},{fi.y:0.00}, right hand {cam.transform.InverseTransformPoint(hand.position)}");
+            }
+        // Fights with the fish brought in close: 20 a weight, laid over or not, wound while the pull is under 7 N.
+        foreach (float kg in new[] { 1f, 3f })
+            foreach (bool lays in new[] { false, true })
+            {
+                Angler.NearLay = lays ? was : 0;
+                float timeAll = 0, pullAll = 0, slackAll = 0; int frames = 0, thrown = 0, broke = 0, landed = 0;
+                for (int seed = 1; seed <= 20; seed++)
+                {
+                    UnityEngine.Random.InitState(seed);
+                    var at = shore + new Vector3(1.5f, 0, 0);
+                    Stand(at, at + new Vector3(-12, -0.1f, 0));
+                    angler.TakeUp(Tackle.Float, true);
+                    for (int i = 0; i < 150; i++) Step();
+                    angler.Hold = true; for (float t = 0; t < 0.6f; t += 1 / 60f) Step(); angler.Hold = false;
+                    for (int i = 0; i < 600 && !Of<bool>(angler, "splashed"); i++) Step();
+                    for (int i = 0; i < 60; i++) Step();
+                    bool threw = false, snapped = false;
+                    void On(FishingEvent e) { if (e == FishingEvent.ThrewHook) threw = true; if (e == FishingEvent.LineBroke) snapped = true; }
+                    angler.Sim.Happened += On;
+                    Hooked("무지개송어", kg, angler.Sim.FloatPosition + Vector3.down * 0.6f);
+                    float t2 = 0;
+                    for (; t2 < 90 && angler.Sim.Fish == FishState.Hooked; t2 += 1 / 60f) { angler.Reel = angler.Sim.Tension < 7; Step(); pullAll += angler.Sim.Tension; frames++; if (angler.Sim.Tension < 0.3f) slackAll += 1 / 60f; }
+                    angler.Sim.Happened -= On; angler.Reel = false;
+                    timeAll += t2; if (threw) thrown++; if (snapped) broke++; if (angler.Sim.Fish == FishState.Landed) landed++;
+                    for (int i = 0; i < 60; i++) Step();
+                }
+                log.Append($"\n  {(lays ? "laid" : "upright")} {kg} kg: {timeAll / 20:0.0} s a fight, pull {pullAll / Mathf.Max(1, frames):0.00} N, slack {slackAll / 20:0.00} s, {thrown} thrown, {broke} broken, {landed} landed");
+            }
+        Angler.NearLay = was;
+        RenderTexture.active = null;
+        System.IO.File.WriteAllBytes($"{folder}/nearlay-eye.jpg", eyeSheet.EncodeToJPG(85));
+        System.IO.File.WriteAllBytes($"{folder}/nearlay-side.jpg", sideSheet.EncodeToJPG(85));
+        Object.DestroyImmediate(side.gameObject);
+        cam.targetTexture = rt; cam.fieldOfView = 65;
+        Debug.Log("RODS near lay" + log);
+    });
     static void NearCount(Tackle way, float kg) => Run("rods-nearcount", 12, () =>
     {
         var shore = Shore();

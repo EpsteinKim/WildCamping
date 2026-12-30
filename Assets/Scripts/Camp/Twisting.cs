@@ -3,7 +3,8 @@ using UnityEngine;
 /// Cord twisted of two strands before the breast (Tools/handoff/making-hands.md 1): the right hand rolls the upper strand away, turns and catches the lower one, lays the first over it towards the body; the left goes on a centimetre and pinches there.
 public class Twisting : Handwork
 {
-    const float Wrap = 1.6f, Grows = 0.011f, Apart = 0.03f, Thin = 0.0009f; // s a wrap; m of cord a wrap; between the fingertips; a strand's radius
+    public const float Thin = 0.0009f, Laid = 0.0062f; // a strand's radius; m in which two go once round each other: the finished hank too (Making.Cord)
+    const float Wrap = 1.6f, Grows = 0.011f, Apart = 0.03f; // s a wrap; m of cord a wrap; between the fingertips
     const float Rolls = 0.44f, Catches = 0.63f, Over = 0.82f; // shares of a wrap
     const int Steps = 22, Sides = 5;
 
@@ -59,7 +60,7 @@ public class Twisting : Handwork
             var path = new Vector3[along + 1];
             for (int i = 0; i <= along; i++)
             {
-                float m = i / (float)along * 0.13f, a = m / 0.0062f * 2 * Mathf.PI + ply * Mathf.PI;
+                float m = i / (float)along * 0.13f, a = m / Laid * 2 * Mathf.PI + ply * Mathf.PI;
                 path[i] = Done(m) + new Vector3(0, Mathf.Cos(a), Mathf.Sin(a)) * (Thin * 0.95f);
             }
             both[ply] = new CombineInstance { mesh = Tube.Along(path, _ => Thin, Sides), transform = Matrix4x4.identity };
@@ -88,7 +89,7 @@ public class Twisting : Handwork
         for (int k = 0; k < 2; k++) { var part = cord.GetSubMesh(k); part.indexCount = Mathf.Min(rings * Sides * 6, cordSides[k]); cord.SetSubMesh(k, part, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds); }
     }
 
-    static readonly Vector3 Before = new(-0.01f, -0.045f, 0.31f); // from the eye: 24 degrees down it was under the edge of the picture, which is narrower while one makes something
+    static readonly Vector3 Before = new(-0.01f, -0.015f, 0.31f); // from the eye, clear of the words below: 24 degrees down it was under the edge of the picture, which is narrower while one makes something
 
     public override void Show(float dt, float t, float length)
     {
@@ -137,7 +138,8 @@ public class Twisting : Handwork
         for (int i = 0; i <= Steps; i++)
         {
             if (i <= taut) { s.path[i] = Vector3.Lerp(start, s.held, i / (float)taut); continue; }
-            float m = (i - taut) / (float)(Steps - taut), d = m * free, bend = Mathf.Lerp(0.006f, 0.02f, outward), ahead = bend * (1 - Mathf.Exp(-d / bend));
+            float m = (i - taut) / (float)(Steps - taut), d = m * m * free, bend = Mathf.Lerp(0.017f, 0.02f, outward), ahead = bend * (1 - Mathf.Exp(-d / bend));
+            m *= m; // closest together where it goes over the finger: as a curve, not a kink
             s.path[i] = s.held + way * ahead + Vector3.down * (d - ahead) + new Vector3(0.006f * Mathf.Sin(m * 5 + 1), 0, s.swing * m * m + 0.004f * Mathf.Sin(m * 7));
         }
         for (int i = 0; i <= Steps; i++)

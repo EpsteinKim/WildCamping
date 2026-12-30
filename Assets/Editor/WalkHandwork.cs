@@ -23,7 +23,7 @@ public static partial class WalkCheck
         Play(4);
         var arms = (Arm[])Of(hands, "arms");
         // How far a hand is from the hold it should have, every frame.
-        void Run(string name, Food gives, float[] when)
+        void Run(string name, Food gives, float[] when, System.Action after = null)
         {
             Stand(at.position + (at.position - fire).normalized * 1.1f, fire); Look(at.position + Vector3.up * 0.33f); Play(0.6f);
             making.Begin(Gear.Stuffs.First(s => s.gives == gives));
@@ -43,12 +43,36 @@ public static partial class WalkCheck
                 if (n < when.Length && into >= when[n]) Shot($"{name}-{n++:00}-{into:0.00}s");
             }
             Debug.Log($"WALK {name} took {t:0.0} s; a hand at most {worst * 100:0.0} cm off its hold, {where}; words: {line}");
+            after?.Invoke();
             Play(1.2f);
             Debug.Log($"WALK {name} after: seated {walker.Seated}, eye {cam.transform.localPosition}, body {player.GetComponent<CharacterController>().enabled}");
         }
-        Part("cord", () => Run("cord", Food.Cord, new[] { 1.7f, 2.1f, 2.4f, 2.75f, 3.05f, 7.2f, 9.8f }));
+        // A hand that has let go, a tenth and a quarter of a second after.
+        void LetGo(string name)
+        {
+            float t = 0;
+            while ((camper.Held[0] != null || camper.Held[1] != null) && t < 4) { Play(Dt * 0.5f); t += Dt; }
+            Debug.Log($"WALK {name} let go after {t:0.00} s");
+            Play(0.1f - Dt * 0.5f); Shot($"{name}-let-go-0.10s"); Play(0.15f - Dt * 0.5f); Shot($"{name}-let-go-0.25s");
+        }
+        Part("cord", () => Run("cord", Food.Cord, new[] { 9.8f }, () => LetGo("hank")));
         Part("oil", () => Run("oil", Food.Oil, new[] { 2.3f, 7.4f }));
-        Part("resin", () => Run("resin", Food.Resin, new[] { 7.6f }));
+        Part("wood", () =>
+        {
+            typeof(Camper).GetMethod("TakeLog", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(camper, new[] { typeof(Camper).GetMethod("Pile", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(camper, null) });
+            Play(3);
+            Stand(fire + (at.position - fire).normalized * 1.5f, fire); Look(fire + Vector3.up * 0.2f); Play(1);
+            Debug.Log($"WALK wood in hand {camper.HasLog}, offered: {line}");
+            Play(Dt * 0.5f, true); LetGo("wood");
+        });
+        Part("kettle", () =>
+        {
+            var pot = camper.kettle.pot.transform.position;
+            Stand(pot + Vector3.ProjectOnPlane(pot - fire, Vector3.up).normalized * 1.1f, pot); Look(pot + Vector3.up * 0.08f); Play(1);
+            Debug.Log($"WALK pot offered: {line}"); Play(Dt * 0.5f, true); Play(1.5f);
+            Debug.Log($"WALK pot carried: {camper.Held[1] != null}, offered: {line}"); Play(Dt * 0.5f, true); LetGo("kettle");
+        });
         Gear.Restore(null); Stuff.Restore(null); Close();
+        Part("trap", TrapCheck.Short); // last: before it the other scene hung at its first picture
     }
 }

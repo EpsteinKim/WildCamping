@@ -139,15 +139,19 @@ public class Making : Chore
     }
     Material ashen, black, twine, twineDark;
 
-    /// A hank of hair cord: two strands laid round each other, one a shade darker, so that the twist is seen; five loose turns, an end hanging, hairs standing off. Pinched where the turns run between thumb and finger.
+    /// A hank of hair cord: two strands laid round each other, one a shade darker, as thick as they were twisted (Twisting); seven loose turns, none quite like the next, an end hanging, hairs standing off. Pinched where the turns run between thumb and finger.
     Bounds Cord(Transform look)
     {
-        const int turns = 5, steps = 1100;
-        const float round = 0.027f, thin = 0.00062f, lay = 0.0052f; // m: of the hank, of a strand, and in which the strands go once round each other
+        const int turns = 7, steps = 1250;
+        const float round = 0.021f, thin = Twisting.Thin, lay = Twisting.Laid; // m: of the hank, of a strand, and in which the strands go once round each other
         Vector3 On(float k)
         {
-            float a = k * turns * 2 * Mathf.PI, r = round + 0.0022f * Mathf.Sin(a * 0.37f + 1);
-            var p = new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r * 1.15f, 0.0022f * Mathf.Sin(a * 0.61f));
+            // Turns of unlike size that all meet between thumb and finger and lie apart on the far side, each going over into the next near the fingers.
+            float n = k * turns, i = Mathf.Floor(n), a = Mathf.PI + (n - i) * 2 * Mathf.PI, over = Mathf.SmoothStep(0, 1, (n - i - 0.8f) / 0.2f);
+            Vector4 Turn(float t) => new(round + 0.0036f * Mathf.Sin(t * 2.4f + 0.6f), 0.0026f * Mathf.Sin(t * 1.9f), Mathf.Cos(t * 2.51f) * 0.0019f, Mathf.Sin(t * 2.51f) * 0.0024f); // radius, how far it hangs to one side, and its place among the others
+            var turn = Vector4.Lerp(Turn(i), Turn(i + 1), over);
+            float away = 0.5f + 0.5f * Mathf.Cos(a);
+            var p = new Vector3(-round + turn.x + Mathf.Cos(a) * turn.x + turn.z, Mathf.Sin(a) * turn.x * 1.08f + turn.y * away, turn.w * (1 + away));
             return k > 0.96f ? p + new Vector3(0, -0.4f, 0) * (k - 0.96f) : p;
         }
         if (!twine) (twine, twineDark) = (angler.Stained(new Color(0.56f, 0.45f, 0.32f), 0.05f), angler.Stained(new Color(0.36f, 0.27f, 0.18f), 0.05f));
@@ -169,7 +173,7 @@ public class Making : Chore
             Vector3 from = On(k), way = (On(k + 0.002f) - from).normalized, off = Quaternion.AngleAxis(a * Mathf.Rad2Deg, way) * Vector3.Cross(way, Vector3.forward).normalized;
             Angler.Small("Hair", Tube.Along(new[] { from, from + way * 0.003f + off * 0.0015f, from + way * 0.0055f + off * 0.0042f }, _ => 0.00012f, 3), i % 3 == 0 ? twineDark : twine, look);
         }
-        return new Bounds(Vector3.zero, new Vector3(round * 2 - 0.002f, 0.066f, 0.006f));
+        return new Bounds(Vector3.zero, new Vector3(round * 2, 0.056f, 0.008f));
     }
 
     /// A piece of burnt branch, cracked across.

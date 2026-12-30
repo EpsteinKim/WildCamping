@@ -21,7 +21,7 @@ public class Boat : MonoBehaviour
 
     [Serializable] public struct Berth
     {
-        public Vector3 at; public float yaw; public bool crewed;
+        public Vector3 at; public float yaw; public bool crewed, rod;
         public readonly bool Sound => float.IsFinite(at.x + at.y + at.z + yaw) && Mathf.Max(Mathf.Abs(at.x), Mathf.Abs(at.z)) < Landscape.Size / 2;
     }
 
@@ -34,6 +34,8 @@ public class Boat : MonoBehaviour
     [NonSerialized] public float Stowed = 1;
     /// Somebody sits in it.
     [NonSerialized] public bool Crewed;
+    /// The save had the rod in the cradle: laid back there by the one who takes the seat (Rower).
+    [NonSerialized] public bool RodLies;
 
     /// Hands pull it free, whatever it is wedged between.
     [NonSerialized] public bool ThroughStones;
@@ -213,16 +215,16 @@ public class Boat : MonoBehaviour
         Gear.Changed += Bind;
         Bind();
         life = FindAnyObjectByType<Wildlife>();
-        Save.Part("boat", () => new Berth { at = Sim.At, yaw = Sim.Yaw, crewed = Crewed } is { Sound: true } here ? here : Home, b =>
+        Save.Part("boat", () => new Berth { at = Sim.At, yaw = Sim.Yaw, crewed = Crewed, rod = Crewed && player.TryGetComponent<Angler>(out var angler) && angler.LiesInBoat } is { Sound: true } here ? here : Home, b =>
         {
             if (!b.Sound) b = Home; // a file anyone can edit
-            Crewed = b.crewed;
+            (Crewed, RodLies) = (b.crewed, b.crewed && b.rod);
             Lay(new Pose(b.at, Quaternion.Euler(0, b.yaw, 0)));
         }, b =>
         {
             if (!b.Sound) return b;
             var (at, yaw) = (Land.At(b.at, out bool same), b.yaw);
-            return same || Sim.Ground(at) < -0.8f ? new Berth { at = at, yaw = yaw, crewed = b.crewed } : Home; // it would lie on dry land
+            return same || Sim.Ground(at) < -0.8f ? new Berth { at = at, yaw = yaw, crewed = b.crewed, rod = b.rod } : Home; // it would lie on dry land
         });
     }
 

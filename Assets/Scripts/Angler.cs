@@ -670,7 +670,7 @@ public partial class Angler : MonoBehaviour
         // over on the left, none while it stands upright on the right.
         sideRight = FloatAheadRight ? Mathf.SmoothStep(0, 1, Mathf.Clamp01(-leanSide)) : Mathf.MoveTowards(sideRight, Mathf.Clamp01(fishAz / 30), dt / (settles ? settling : 0.8f));
         sideOn = Mathf.MoveTowards(sideOn, Way == Tackle.Float ? Mathf.Clamp01(Mathf.Abs(fishAz) / 30) : 0, dt / (settles ? settling : 0.8f));
-        acrossTo = Mathf.MoveTowards(acrossTo, !float.IsNaN(YawTest) ? YawTest : Mathf.Lerp(Mathf.Clamp(fishAz + leanSide * (Way == Tackle.Float ? FloatAway : 55) * Mathf.Lerp(Way == Tackle.Float ? FloatAcross : FightAcross, 1, Mathf.Abs(fishAz) / 30) * Mathf.Lerp(0.65f, 1, Mathf.Clamp01(Sim.Tension / 5)), Way == Tackle.Float ? -FloatLeft : -55, Way == Tackle.Float ? 34 : 40), 0, 0), 90 * dt);
+        acrossTo = Mathf.MoveTowards(acrossTo, !float.IsNaN(YawTest) ? YawTest : Mathf.Lerp(Mathf.Clamp(fishAz + leanSide * (Way == Tackle.Float ? FloatAway : 55) * Mathf.Lerp(Way == Tackle.Float ? FloatAcross : FightAcross, 1, Mathf.Abs(fishAz) / 30) * Mathf.Lerp(0.65f, 1, Mathf.Clamp01(Sim.Tension / 5)), Way == Tackle.Float ? -FloatLeft : -55, Way == Tackle.Float ? 34 : 40), 0, 0) + (Way == Tackle.Fly ? 0 : RightTurn * Mathf.Clamp01(leanSide)), 90 * dt);
         // A fish close in under the rod: the angler lowers it to the side, so that butt and line never close to less than some 60 degrees, as
         // one does to save the rod. Held high over a fish at the feet, the fly rod folded into a hairpin (bend2-fly-eye).
         float opens = 180;
@@ -1181,6 +1181,9 @@ public partial class Angler : MonoBehaviour
         // the eye to the left of the rod and reads as a straight stick (lure: seen 178 deg on the screen, RodEyeBends).
         else at += new Vector3(Way == Tackle.Lure ? LureOver : FlyOver, 0, 0) * sideRight * up;
         if (PoseB) at += new Vector3(0, -0.06f, 0.12f) * up; // probes only: the film's pose, low and forward
+        // Upright on the right with the fish ahead, the hand a little further out to the right: the eye then looks at the bend's plane from
+        // beside it rather than along it (TSUUmWgg2oA: the blank lies well off the line of sight, out at the right).
+        if (Way != Tackle.Fly) at += new Vector3(RightOut, 0, 0) * Mathf.SmoothStep(0, 1, Mathf.Clamp01(leanSide)) * up;
         at += new Vector3((Way == Tackle.Fly ? 0.06f : -0.04f) * side, (Way == Tackle.Fly ? 0.08f : Way == Tackle.Lure ? -0.03f : 0) * up - 0.05f * low, Way == Tackle.Fly ? 0.1f * up : Way == Tackle.Lure ? -0.03f * up : -0.1f * up); // drawn in to the body, or the arms stand out stiff before the eyes; the fly reel at the very butt would sink out of view
         // Working a lure the rod is held near level, the tip under the eye and off across the body some 25 degrees (reference-rods.md,
         // TSUUmWgg2oA): the line then leaves it in a slant the eye follows to the lure, where held up in front it hung like a wire straight down
@@ -1380,6 +1383,7 @@ public partial class Angler : MonoBehaviour
     public static float FlyRunLower = 12; // a running fish: the fly rod held up, the drag working (was 30, flat and short to the eye: hands, fly-fight-eye-after)
     public static float NetHandOut = 0.34f, NetHandLow = -0.24f; // the rod hand leading a fish over the net (0.44, -0.34 took the rod out of the view and gained nothing, 19-net and 20-net)
     public static float LureOver = -0.4f, FlyOver = -0.3f; // to the left with the fish to the right, metres (fly at 30 cm: seen 120 deg against 160, RodOverSweep)
+    public static float RightOut = 0.08f, RightTurn = 0; // the float and spinning rods upright on the right: hand further out (m), butt further round (deg); 8 cm out: seen 102 to 113 deg against 115 to 128 (rods-round); turned 8 more lost 0.4 to 1 N of a static pull
     public static bool PoseB; // probes only: the hand low and forward, the blank across to the left, as in TSUUmWgg2oA
     public static bool FloatAheadRight = true; // probes only: false for the side rule before 2026-12-29
     public static float YawTest = float.NaN; // probes only: where the rod is turned in the fight, degrees

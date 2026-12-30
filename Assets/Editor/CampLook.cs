@@ -38,7 +38,6 @@ public static class CampLook
             Object.DestroyImmediate(rest.transform.Find("Frame").gameObject);
             ((GameObject)PrefabUtility.InstantiatePrefab(CampBuilder.Model("rodrest", false), rest.transform)).name = "Frame";
         }
-        foreach (var name in new[] { "blanket", "pole" }) AssetDatabase.LoadAssetAtPath<Material>($"Assets/World/camp_{name}.mat").shader = Shader.Find("WildCamping/Wet"); // as RainBuilder.Soakable gives it when the world is built; after the rest, whose making gives the poles a dry one
         var day = Object.FindAnyObjectByType<Day>();
         var fire = Object.FindAnyObjectByType<Campfire>();
         var cam = Camera.main;
@@ -50,6 +49,7 @@ public static class CampLook
                 r.sharedMaterials = AssetDatabase.LoadAllAssetsAtPath(file).OfType<GameObject>().First(g => g.TryGetComponent<MeshFilter>(out var f) && f.sharedMesh == r.GetComponent<MeshFilter>().sharedMesh).GetComponent<MeshRenderer>().sharedMaterials.Select(m => file.EndsWith("/hut.fbx") ? PlacesBuilder.Household(m.name.Split('.')[0]) : PlacesBuilder.Stones(m.name.Split('.')[0], m)).ToArray();
         if (GameObject.Find("Rod rest") is { } stood) CampBuilder.Footed(stood.transform, "rest_stones");
         fire.logShapes = new[] { CampBuilder.Model("split_0"), CampBuilder.Model("split_1"), CampBuilder.Model("split_2") };
+        RainBuilder.Soakable(); // as when the world is built: what was made anew above has the dry shader
         fire.Begin();
         float burnt = -1;
         // Grass is drawn by code in play mode only: without this the camp stood on a bare green carpet.
@@ -147,6 +147,7 @@ public static class CampLook
                 lamp.beam.cookie = (Texture)typeof(Lantern).GetMethod("Spread", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { 0.2466f, 3f, lamp.Roofed ? Lantern.Up : 0f, held }); // as Begin does
             }
             if (w[0].Contains("pot")) { var pot = Object.FindAnyObjectByType<Pot>(); pot.Hang(); for (int i = 0; i < 90; i++) { pot.Tick(1 / 30f); fire.Tick(1 / 30f); } }
+            if (w[0].Contains("glare")) Shader.SetGlobalVector("_Hearth", Vector4.zero); // without ByTheFire (Lamp.hlsl), and so are all pictures after it
             if (w[0].StartsWith("burn")) Debug.Log($"TOP of the wood {fire.Top:0.000} m, {burnt:0} s"); // a pot hangs over it (Pot)
             // How far the logs reach out: the stones of the ring begin at 0.42 to 0.47.
             if (w[0].Contains("rake")) Debug.Log("WOOD reaches " + string.Join(", ", fire.GetComponentsInChildren<MeshFilter>().Where(f => f.name.StartsWith("split_") && f.name.EndsWith("LOD0")).Select(f => f.sharedMesh.vertices.Max(v => Vector3.ProjectOnPlane(f.transform.TransformPoint(v) - fire.transform.position, Vector3.up).magnitude).ToString("0.00"))));

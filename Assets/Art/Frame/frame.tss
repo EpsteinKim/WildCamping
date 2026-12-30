@@ -57,3 +57,12 @@
 .mark { position: absolute; left: 50%; top: 50%; width: 64px; height: 44px; translate: -50% -50%; border-width: 2px; border-radius: 4px; border-color: rgba(255, 250, 240, 0.6); transition-property: scale, border-color; transition-duration: 0.14s; }
 .mark.focusing { scale: 0.72 0.72; border-color: rgb(255, 250, 240); }
 .shutter { background-color: rgb(4, 4, 3); }
+
+/* the trader's list */
+.sheet.trade { width: 1560px; }
+.trade .column { width: 1010px; left: 110px; }
+.trade .heading { font-size: 54px; margin-bottom: 46px; }
+.trade .line { height: 56px; font-size: 32px; }
+.trade .gap { margin-top: 20px; }
+.trade .name { width: 300px; }
+.trade .off { color: rgb(120, 108, 92); }

@@ -180,6 +180,7 @@ public class Notebook : MonoBehaviour
         Write(left, y, "물가에서 알게 된 것", known);
 
         var ahead = Ahead(Angler.Catches, now, Hint.Told);
+        if (Visits.Ahead(now, OfTomorrow(now)) is { } visit) ahead.Insert(0, visit); // first: fish should be ready for it
         if (ahead.Count < 3 && Idea(Angler.Catches, now, Hint.Told, Pools.Where(w => TryGetComponent<SketchMap>(out var map) && map.Chart.Visited(w))) is { } idea) ahead.Add(idea);
         // What one would like to do today stands above all; done, it says so.
         var wishes = Wishes.Of((int)(now / 24), Angler.Catches).Select(w => w.wish.Words + (w.done ? ". 했다." : ".")).ToList();

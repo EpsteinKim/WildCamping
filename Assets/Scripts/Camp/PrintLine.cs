@@ -32,6 +32,7 @@ public class PrintLine : MonoBehaviour
         Looks = null; // as the world loads: some 25 ms to look through all of it, which held the game still at every print
         if (Canvas() && !Looks.ContainsKey("linen") && TryGetComponent<Pouch>(out var pouch) && pouch.cloth) Looks["linen"] = pouch.cloth.GetComponentInChildren<Renderer>(true).sharedMaterial;
         Save.Part("prints", () => FishPrint.Hung.ToList(), list => { FishPrint.Read(list); Show(); }, copy: true);
+        Save.Part("day cloths", () => DayCloth.All.ToList(), list => { DayCloth.Read(list); Show(); }, copy: true);
         Show();
     }
     void OnDestroy() => Pot.Discard(picture);
@@ -46,20 +47,32 @@ public class PrintLine : MonoBehaviour
         return true;
     }
 
+    /// The bench has printed the next fish on the day of its water (DayCloth).
+    public void Strip(Catch c)
+    {
+        Hint.Say(DayCloth.Print(c));
+        if (DayCloth.Open == null && Save.Open) Diary.Saw("cloth " + DayCloth.All[^1].reach, Save.Clock());
+        Show();
+    }
+
+    const float Day = 1.25f; // m: the sheet of a water's day
+    /// The days of waters that hang behind the prints, the last begun ones; the older lie folded.
+    static System.Collections.Generic.List<DayCloth.Cloth> Days => DayCloth.All.TakeLast(Mathf.Min(2, FishPrint.Most - FishPrint.Hung.Count)).ToList();
+
     static float Tall(Catch c) => Mathf.Max(Shortest, FishPrint.Long(c) / Share);
 
     void Show()
     {
-        var hung = FishPrint.Hung;
+        var hung = FishPrint.Hung.Select(Tall).Concat(Days.Select(_ => Day)).ToList(); // how tall each sheet is
         if (hung.Count > 0 && !line) PutUp();
         if (!line) return;
         line.gameObject.SetActive(hung.Count > 0);
-        float all = hung.Sum(c => Tall(c) * Wide), gap = Mathf.Min(0.1f, (2 * Half - 0.14f - all) / Mathf.Max(1, hung.Count - 1)), x = -(all + gap * (hung.Count - 1)) / 2;
+        float all = hung.Sum(tall => tall * Wide), gap = Mathf.Min(0.1f, (2 * Half - 0.14f - all) / Mathf.Max(1, hung.Count - 1)), x = -(all + gap * (hung.Count - 1)) / 2;
         for (int i = 0; i < sheets.Length; i++)
         {
             sheets[i].gameObject.SetActive(i < hung.Count);
             if (i >= hung.Count) continue;
-            float tall = Tall(hung[i]), at = x + tall * Wide / 2;
+            float tall = hung[i], at = x + tall * Wide / 2;
             sheets[i].localPosition = new(at, High - Sag * (1 - at * at / (Half * Half)), 0);
             sheets[i].localScale = Vector3.one * tall;
             x += tall * Wide + gap;
@@ -211,6 +224,28 @@ public class PrintLine : MonoBehaviour
         root.style.height = Rows;
         root.style.backgroundColor = Cotton;
         for (int i = 0; i < FishPrint.Hung.Count; i++) Draw(page, LastPage.Box(root, i * 512, 0, 512, LastPage.High), FishPrint.Hung[i], ink);
+        var days = Days;
+        for (int i = 0; i < days.Count; i++) DrawDay(page, LastPage.Box(root, (FishPrint.Hung.Count + i) * 512, 0, 512, LastPage.High), days[i], ink);
+    }
+
+    /// The name of the water, and under it dawn, evening and night, each fish lying as it was printed, at its true size as far as the cloth is wide; an empty place has only its hour.
+    static void DrawDay(LastPage page, VisualElement sheet, DayCloth.Cloth cloth, Texture2D ink)
+    {
+        void Middle(string text, float y, int size) { float wide = LastPage.Long(text, size); page.Write(sheet, 256 - wide / 2, y, wide + 60, text, size); }
+        Middle(cloth.reach, 40, 96);
+        for (int i = 0; i < DayCloth.Parts.Length; i++)
+        {
+            float y = 180 + i * 415;
+            var rule = LastPage.Box(sheet, 60, y, 392, 4);
+            rule.style.backgroundColor = new Color(0.1f, 0.09f, 0.08f, 0.55f);
+            Middle(DayCloth.Parts[i], y + 14, 70);
+            if (DayCloth.In(cloth, DayCloth.Parts[i]) is not { } c) continue;
+            int k = System.Array.IndexOf(Kinds, Species.Of(c.kind).model);
+            float wide = Mathf.Min(470, FishPrint.Long(c) * Wider[Mathf.Max(0, k)] * LastPage.High / Day), high = wide / 3;
+            if (k >= 0 && ink) LastPage.Box(sheet, 256 - wide / 2, y + 92 + (160 - high) / 2, wide, high).Add(new Image { image = ink, uv = Place(k), tintColor = Color.white, scaleMode = ScaleMode.StretchToFill, style = { width = wide, height = high } });
+            Middle($"{c.kind} {FishPrint.Long(c) * 100:0} cm", y + 262, 64);
+            Middle($"{(int)(c.hours / 24) + 1}일째", y + 328, 58);
+        }
     }
 
     static void Draw(LastPage page, VisualElement sheet, Catch c, Texture2D ink)
@@ -237,8 +272,9 @@ public class PrintLine : MonoBehaviour
     void Update()
     {
         if (!line || !line.gameObject.activeSelf || (line.position - transform.position).sqrMagnitude > 20 * 20) return;
-        for (int i = 0; i < FishPrint.Hung.Count; i++)
+        for (int i = 0; i < sheets.Length; i++)
         {
+            if (!sheets[i].gameObject.activeSelf) break;
             float blow = Wind.Force * (0.5f + Wind.Gust(sheets[i].position)), t = Time.time * 1.7f + i * 1.9f;
             sheets[i].localRotation = Quaternion.Euler(Mathf.Clamp(blow * 1.5f, 0, 9) * (0.6f + 0.4f * Mathf.Sin(t)), (i * 37 % 11 - 5) * 1.2f + Mathf.Sin(t * 0.6f) * 1.5f, 0);
         }

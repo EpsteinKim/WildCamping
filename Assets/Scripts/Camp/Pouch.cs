@@ -477,6 +477,13 @@ public class Pouch : Chore
             if (!making.Print(fish, r.needs)) GetComponent<PrintLine>().Make(Recipes.Prints);
             return;
         }
+        if (r.way == Recipes.Way.Cloth)
+        {
+            if (DayCloth.Next(Angler.Catches) is not { } fish) return;
+            foreach (var f in r.needs) Spend(f);
+            if (!making.Print(fish, r.needs, true)) GetComponent<PrintLine>().Strip(fish);
+            return;
+        }
         foreach (var f in r.needs) Spend(f);
         if (r.way is Recipes.Way.Gear or Recipes.Way.Stuff) making.Begin(r.step);
         else if (r.way == Recipes.Way.Fly) tying.Begin();

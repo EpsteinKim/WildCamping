@@ -233,3 +233,8 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 문지르는 천은 `Making.spot`(물건의 가운데에서 m)으로 간다: 숟가락, 손잡이 새김, 나무 물고기.
 - 사진: `WalkCheck.Marked`(열 장, 12-30, Logs/walk/510). 그 뒤에 고치고 아직 게임에서 보지 못한 것: 앞 손잡이의 작은 물고기를 굵은 윤곽만으로(여전히 점으로 보였음), 작업대의 칼을 Wet 셰이더로(밤에 희게 빛났음), 나무 물고기의 결을 가늘게 하고 칼자국 가장자리를 낮춤.
 - 밤 종이: `MaterialPropertyBlock.SetColor`는 값을 sRGB로 알고 선형으로 바꾼다(0.275가 0.058). 빛의 세기는 `SetVector`로 넘긴다.
+
+## 물의 하루 (2026-12-31)
+- `Fishing/DayCloth.cs`: 한 물(`Beats`)의 새벽, 저녁, 밤에 낚은 물고기를 한 천에 모아 찍는다. 셋째 날(48시간)부터 작업대 야영지 쪽의 "물의 하루". 첫 칸은 가장 최근에 낚은 것(어느 물인지가 그것으로 정해진다), 나머지는 시작한 뒤 그 물에서 빈 때에 낚은 것만. 열린 천은 하나뿐, 여덟 물에 하나씩.
+- 빈 칸은 아침마다 그날 해 볼 것에 든다(`DayCloth.Plan`, `Wishes.Pick`), 수첩 첫 장에도 적힌다. 찍는 동작은 `Printing` 그대로, 천은 `PrintLine`의 남는 두 장(탁본 셋 뒤)에 걸린다. 그림은 늘지 않았다.
+- 저장 이름 "day cloths". 시험 `DayClothTests`, 사진 `WalkCheck.DayOfWater`. 숟가락은 야영지 쪽이 열 줄을 넘어 음식 쪽으로 옮겼다.

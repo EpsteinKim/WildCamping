@@ -13,7 +13,7 @@ public class Notebook : MonoBehaviour
     static readonly float[] Long = { 560, 800, 600, 740, 520, 800, 480, 660, 600, 740, 640, 820, 800, 860 }; // of the drawings; small fish are drawn small
     /// How many stand on each page. The two that are the only ones of their kind have a page each.
     static readonly int[] Share = { 2, 2, 2, 2, 2, 2, 1, 1 };
-    public const int Spreads = 10, MapAt = 1, PlacesAt = 2, GearAt = 3, SeatAt = 4, FliesAt = 5; // the days, the map, the places, what can be made on two, the box of flies, the fish
+    public const int Spreads = 11, MapAt = 1, PlacesAt = 2, GearAt = 3, SeatAt = 4, FliesAt = 5, FloatAt = 6; // the days, the map, the places, what can be made on two, the box of flies, the float, the fish
 
     /// In the order of Kinds.
     public Texture2D[] drawings, outlines;
@@ -325,8 +325,11 @@ public class Notebook : MonoBehaviour
             y += small ? 210 : 350;
             if (known && !small) { paper.Write(page, Side, y, Broad, fly.name, 68); y += 86; }
             string words = known && FlyBook.Story(fly.key, Angler.Catches) is { } story ? fly.does.Split(". ")[0] + ". " + story : known ? Gear.Says(fly.does, needs, f => pouch ? pouch.Count(f) : 0) : fly.flies + ".";
-            foreach (var line in LastPage.Lines(Widow(words), 56, Broad)) { paper.Write(page, Side, y, Broad, line, 56); y += 60; }
+            // One with two records to tell is written smaller, or it runs into the next.
+            int size = LastPage.Lines(Widow(words), 56, Broad).Count > 3 ? 44 : 56;
+            foreach (var line in LastPage.Lines(Widow(words), size, Broad)) { paper.Write(page, Side, y, Broad, line, size); y += size + 4; }
         }
+        if (FlyBook.All.Count > 0) paper.Write(sheets[1], Side, LastPage.High - 80, Broad, FlyBook.Honest, 44);
     }
 
     void Draw(UnityEngine.UIElements.VisualElement root, int at)
@@ -338,7 +341,8 @@ public class Notebook : MonoBehaviour
         if (at == GearAt) { DrawGear(sheets); return; }
         if (at == SeatAt) { DrawSeat(sheets); return; }
         if (at == FliesAt) { DrawFlies(sheets); return; }
-        at -= FliesAt + 1;
+        if (at == FloatAt) { FloatPage.Draw(paper, sheets, Angler.Catches, f => TryGetComponent<Pouch>(out var pouch) ? pouch.Count(f) : 0); return; }
+        at -= FloatAt + 1;
         for (int side = 0; side < 2; side++)
         {
             int many = Share[at * 2 + side], first = Share.Take(at * 2 + side).Sum();

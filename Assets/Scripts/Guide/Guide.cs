@@ -190,6 +190,7 @@ public partial class Guide : MonoBehaviour
             evening = evening, nap = kept.slept && Day.Hour is > 11.1f and < 15.5f && Weather.Now.Rain < 0.1f && Thing(CampSpot.Kind.Bed) is { } bed && Flat(bed.transform.position - transform.position).sqrMagnitude < 15 * 15,
             vigil = kept.slept && flask && flask.Left == 0 && (hunted is { } kind && Quarry.Nightly(kind) || stool && stool.There) && Day.Hour is > 17.5f and < 21 && Flat(camper.fire.transform.position - transform.position).sqrMagnitude < 12 * 12,
             stool = Hint.Told("laid") || Hint.Told("laid float") ? camper.TryGetComponent<Stool>(out var own) && !own.There && TryGetComponent<Chopper>(out var chopper) && chopper.Spare && Thing(CampSpot.Kind.Block) is { } by && Flat(by.transform.position - transform.position).sqrMagnitude < 12 * 12 : false,
+            band = FloatBook.Fresh(Angler.Catches, Save.Clock()),
             whittle = Carving.All.Count == 0 && pouch.CanWhittle && (angler.Way == Tackle.Lure || rods && rods.Slung == (int)Tackle.Lure),
         });
         if (key == null) return;

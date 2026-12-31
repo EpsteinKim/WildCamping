@@ -300,6 +300,15 @@ public partial class Angler : MonoBehaviour
         leaderSkin.SetColor("_BaseColor", new Color(0.7f, 0.72f, 0.7f, 0.3f));
         leaderSkin.SetFloat("_Smoothness", 0.92f);
         (leaderLine.sharedMaterial, leaderLine.shadowCastingMode, leaderLine.motionVectorGenerationMode, leaderLine.numCornerVertices, leaderLine.enabled) = (leaderSkin, ShadowCastingMode.Off, MotionVectorGenerationMode.ForceNoMotion, 1, false);
+        // The float's slack line where it lies in the water, from where it comes down to the float's foot and on to the hook: wet nylon a few
+        // centimetres under, hardly seen. Drawn on in the line's own glow it lay on the water from 7.5 m to the float at 12 as a white thread,
+        // and seen from the eye the line in the air and that one made a sharp V under the float (float-lean-line-v, 19:54).
+        sunkLine = new GameObject("Sunk").AddComponent<LineRenderer>();
+        var sunkSkin = new Material(lineSkin);
+        sunkSkin.SetColor("_EmissiveColor", Color.black);
+        sunkSkin.SetColor("_BaseColor", new Color(0.32f, 0.36f, 0.36f, 0.35f));
+        sunkSkin.SetFloat("_Smoothness", 0.6f);
+        (sunkLine.sharedMaterial, sunkLine.shadowCastingMode, sunkLine.motionVectorGenerationMode, sunkLine.numCornerVertices, sunkLine.enabled) = (sunkSkin, ShadowCastingMode.Off, MotionVectorGenerationMode.ForceNoMotion, 1, false);
         MakeTackle();
         lastTip = tip = PoseRod(0);
         NewRig();
@@ -308,7 +317,7 @@ public partial class Angler : MonoBehaviour
 
     // Disabled while the hands hold something else: the rod goes out of sight.
     void OnEnable() => Stow(true);
-    void OnDisable() => Stow(false);
+    void OnDisable() { if (gameObject.scene.isLoaded) Stow(false); } // not while the game is quit: the rods may be gone before
 
     void Stow(bool inHand)
     {
@@ -866,6 +875,34 @@ public partial class Angler : MonoBehaviour
         Widen();
     }
 
+    /// The float's slack line from where it comes down on the water: sunk a little in a shallow bow to the float's foot, and the hook's thread
+    /// below, drawn dim (sunkLine) instead of on the water in the line's glow. Only while it is slack: not on a laid rod, nor with a fish on.
+    void Sink()
+    {
+        bool slack = Way == Tackle.Float && !Sim.Ledger && splashed && layBlend < 0.5f && !Sim.LineBroken && bobber.gameObject.activeSelf
+            && Sim.Fish is FishState.None or FishState.Approaching or FishState.Nibbling or FishState.Taking && line.positionCount > 4;
+        int count = line.positionCount, into = -1;
+        if (slack) for (int i = 1; i < count - 2; i++) if (line.GetPosition(i).y < waterAt + 0.03f) { into = i; break; }
+        if (sunkLine.enabled != into > 0) sunkLine.enabled = into > 0;
+        if (into <= 0) return;
+        // The float's foot, where the line is tied: its stem goes 7.5 cm under the waterline, scaled with it (Show).
+        var foot = bobber.position - bobber.up * (0.075f * bobber.localScale.y);
+        var from = line.GetPosition(into);
+        int last = count - 2; // the float; the hook after it
+        sunkLine.positionCount = count - into;
+        for (int i = into; i <= last; i++)
+        {
+            float u = (i - into) / (float)Mathf.Max(1, last - into);
+            var p = Vector3.Lerp(line.GetPosition(i), Vector3.Lerp(from, foot, u), u * u); // drawn to the foot over the last stretch
+            p.y = Mathf.Min(p.y, waterAt) - 0.025f * Mathf.Sin(Mathf.PI * u) * (1 - u * u) - Mathf.Max(0, waterAt - foot.y) * u * u * u;
+            sunkLine.SetPosition(i - into, i == last ? foot : p);
+        }
+        sunkLine.SetPosition(count - 1 - into, line.GetPosition(count - 1));
+        line.positionCount = into + 1;
+        line.SetPosition(into, new Vector3(from.x, waterAt, from.z));
+        sunkLine.widthMultiplier = Mathf.Max(0.00025f, Vector3.Distance(eye.position, from) * Pixel(Lens) * MonoPixels);
+    }
+
     /// The line's width at each place from that place's distance to the eye, keyed by the share of the line's length up to it: from the tip
     /// to a fish in the hand the line passes by the eye, and widths for its two ends only made a 15 px band of it there (crucian, minnow).
     /// Mono a pixel and a quarter and no less than 0.25 mm; the fly line two pixels and the leader one and a half, as ShowFly had them.
@@ -882,6 +919,7 @@ public partial class Angler : MonoBehaviour
             line.positionCount = from + 1;
             leaderLine.widthMultiplier = Mathf.Max(0.0003f, Vector3.Distance(eye.position, line.GetPosition(from)) * Pixel(Lens) * 0.6f); // seen on dark water in short pieces, as real nylon
         }
+        Sink();
         line.numCapVertices = leads ? 3 : 0; // cut off square where it ended, it looked like no line
         if (!line || !line.gameObject.activeInHierarchy || line.positionCount < 2) return;
         int n = line.positionCount;
@@ -916,7 +954,7 @@ public partial class Angler : MonoBehaviour
         line.widthMultiplier = fly ? line.widthMultiplier : 1;
     }
     public static float MonoPixels = 1.6f, MonoDay = 0.12f; // the mono line at least so many pixels wide; its own light by day (was 1.25 and 0.25: hardly seen from tip to water in any cell, rods-round)
-    LineRenderer leaderLine;
+    LineRenderer leaderLine, sunkLine;
     Vector3[] linePoints = new Vector3[64];
     readonly Keyframe[] lineKeys = new Keyframe[32];
     Keyframe[] lineCurveKeys = new Keyframe[0];
@@ -1542,7 +1580,15 @@ public partial class Angler : MonoBehaviour
         // a beginner looks for where it fell (Logs/tackle-edit/05-rods-flight). Drawn as deep as it is, its top stays out, as a real one bobs up.
         landing = Mathf.Max(0, landing - dt);
         if (floating && (f.y < waterAt || Sim.Raised > 0) && (landing <= 0 || Sim.Fish != FishState.None)) f.y = waterAt + (f.y - waterAt) * far;
-        bobber.SetPositionAndRotation(f, Quaternion.Slerp(bobber.rotation, Quaternion.FromToRotation(Vector3.up, floating ? Vector3.up - along * (0.25f + 1.1f * Sim.Raised) : -along), 12 * dt));
+        // A crucian lifts the shot: the float rises, tips and lies flat on the water, as a lift bite does (Lincolnshire Life, Angling Times). It
+        // lies across the view, to a side the place picks: leaned along the line, toward the angler, it stood near upright from the eye at 14 m
+        // and the hint's "옆으로 누우면" was not seen. Only how it is drawn; Sim.Raised is the sim's.
+        float lies = floating ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.3f, 1, Sim.Raised)) : 0;
+        if (Sim.Raised <= 0) lieWay = Quaternion.AngleAxis((Mathf.Repeat(f.x * 3.7f + f.z * 5.3f, 1) - 0.5f) * 40, Vector3.up) * Vector3.Cross(Vector3.up, Vector3.ProjectOnPlane(f - eye.position, Vector3.up).normalized) * (Mathf.Repeat(f.x * 7.31f + f.z * 3.17f, 1) > 0.5f ? 1 : -1);
+        var upright = floating ? Vector3.up - along * (0.25f + 1.1f * Sim.Raised * (1 - lies)) : -along;
+        var lying = Vector3.up * Mathf.Cos(85 * Mathf.Deg2Rad) + lieWay * Mathf.Sin(85 * Mathf.Deg2Rad);
+        if (lies > 0) f.y = Mathf.Lerp(f.y, waterAt, lies); // flat, it rides at the top
+        bobber.SetPositionAndRotation(f, Quaternion.Slerp(bobber.rotation, Quaternion.FromToRotation(Vector3.up, Vector3.Slerp(upright.normalized, lying, lies)), 12 * dt));
 
         int n = Sim.Line.Length;
         line.positionCount = n + 1;
@@ -2193,6 +2239,7 @@ public partial class Angler : MonoBehaviour
     /// Metres a second of line the fish takes off the reel, the drag giving.
     public float Giving => Sim != null && Sim.Fish == FishState.Hooked ? running : 0;
     float landing; // seconds the float is still coming up from its landing
+    Vector3 lieWay = Vector3.right; // the way a lifted float lies over, across the view
     float ownLook; // the pitch without what Follow adds, as the fish was landed
     float eyeLifted, eyeTurns; // degrees the eye is lifted after the flying float, and how fast
 

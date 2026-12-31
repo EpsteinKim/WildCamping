@@ -28,6 +28,7 @@ public class Bounce : MonoBehaviour
     /// What comes back from the ground and the things that a lantern in the hand lights. Its own light goes neither up nor back, and the hand over it was grey as stone.
     public static Color Lamp { get => lamp; set { fresh |= value != lamp; lamp = value; } }
     static Color lamp;
+    int close; // how many of the held things are within reach
 
     MaterialPropertyBlock block;
     float wait;
@@ -126,8 +127,12 @@ public class Bounce : MonoBehaviour
         var glow = Mathf.CorrelatedColorTemperatureToRGB(kelvin) * heat;
         // Once the dusk is gone nothing on the open water keeps the raise (Wet.hlsl takes it from boat and shingle): with it hand, sleeve and cork were cut out white before them.
         // Not beside a fire or with the lantern in the hand, which are measured against it; one that stands lights the arms itself. In eighths, for the flames flicker.
-        float deep = Mathf.InverseLerp(-0.14f, -0.19f, Day.ToSun(Day.Clock).y) * (lamp == Color.black ? hearth ? 1 - Mathf.Round(Mathf.InverseLerp(5, 18, heat) * 8) / 8 : 1 : 0); // the sun 8 to 11 degrees down
-        float share = Mathf.Lerp(Mathf.Lerp(open, Mathf.Min(open, 2.2f / Day.Raise), deep), under, wood);
+        float away = lamp == Color.black ? hearth ? 1 - Mathf.Round(Mathf.InverseLerp(5, 18, heat) * 8) / 8 : 1 : 0, sunk = Day.ToSun(Day.Clock).y;
+        float deep = Mathf.InverseLerp(-0.14f, -0.19f, sunk) * away; // the sun 8 to 11 degrees down
+        // The sky's share is taken from sunset on, as OpenNight takes it from the stones: in the dusk the hands had three times theirs and shone chalk white over a dark ground.
+        float dim = Mathf.InverseLerp(0.01f, -0.035f, sunk) * away;
+        float share = Mathf.Lerp(Mathf.Lerp(open, Mathf.Min(open, Mathf.Max(0.24f, 2.2f / Day.Raise) * Mathf.Lerp(1, 0.5f, Mathf.InverseLerp(-0.27f, -0.16f, sunk))), dim), under, wood); // skin is twice as pale as stone, and the twilight's own sky still strong
+        float afar = Mathf.Lerp(Mathf.Lerp(open, Mathf.Min(open, 2.2f / Day.Raise), deep), under, wood); // what lies out on the water keeps more of it: float and fly must be found there
         float day = toSun.y > 0 && sun.isActiveAndEnabled ? Through(toSun, sun.intensity * Weather.Now.Shine).g : 0;
         float evening = Mathf.InverseLerp(-0.26f, -0.16f, Day.ToSun(Day.Clock).y);
         // The boards by the fire too: they lay lilac in the raised sky, amid moss and shavings that the flames made gold. And the food on the stone.
@@ -163,12 +168,18 @@ public class Bounce : MonoBehaviour
         float was = taken;
         taken = Mathf.MoveTowards(taken, (angler.Holding || angler.Kneeling || angler.Keeping) && angler.Opened < 0.5f ? 1 : 0, Application.isPlaying ? 0.25f : 1);
         fresh |= taken != was;
+        var middle = Hands();
+        bool Within(Renderer r) => (r.bounds.center - middle).sqrMagnitude < 1.5f;
+        int nearby = 0;
+        foreach (var r in held) if (Within(r)) nearby++;
+        fresh |= nearby != close; // the float comes in to the hand
+        close = nearby;
         // Every block given makes the engine sort every tree again, so only for a difference one could see.
         if (!fresh && Mathf.Abs(share - shared) < 0.01f && Mathf.Abs(bears / burnt - 1) < 0.08f && Mathf.Abs(heat - warmed) <= 0.1f * Mathf.Max(heat, warmed, 0.3f) && Mathf.Abs(reds - redden) < 0.08f && Alike(light, given)) return;
         fresh = false;
         (given, shared, burnt, warmed, redden) = (light, share, bears, heat, reds);
         // The olive of the sleeve turned bottle green in the light that is right for skin.
-        SphericalHarmonicsL2 dusk = Paler(light, 1) * share, sleeve = Paler(light, 0.35f) * share, near = default, warm = default;
+        SphericalHarmonicsL2 dusk = Paler(light, 1 - 0.4f * dim * Day.Twilight) * share, sleeve = Paler(light, 0.35f) * share, near = default, warm = default;
         var bright = lamp / Day.Raise; // Day raises all light from round about by night, for the sky's sake: a lamp needs none of it, and burnt the hand to a yellow flat
         near.AddAmbientLight(bright * 0.5f);
         near.AddDirectionalLight(Vector3.down, bright, 0.5f);
@@ -197,7 +208,6 @@ public class Bounce : MonoBehaviour
         // One lamp for all that is held: the sky dimmer and with less of its hue, and from the fire's side a warm light. On the skin alone it was an orange hand round a grey stick.
         lets *= 1 - 0.7f * hearthside; // what comes through made one wax of the hand's two sides, and where it is thick (`Facing`) a blue bruise
         SphericalHarmonicsL2 firelit = default;
-        var middle = Hands();
         if (hearthside > 0)
         {
             var red = new Color(1.4f, 0.82f, 0.5f) * (dusk[1, 0] * 0.7f * hearthside);
@@ -218,9 +228,10 @@ public class Bounce : MonoBehaviour
                 fish.Firelit = (beside + reds) * here;
                 fish.Bears = keeps = Mathf.Lerp(1, bears / mooned, here); // it paints itself; dark as it is, it may have all of the moon
             }
+            else if (!arm && !Within(r)) own = Paler(light, 1) * afar;
             own += moonback * (here * (r.name == "skin" ? 0.5f : 1));
             if (r.name == "skin") { keeps *= wan; own *= wan; }
-            if (arm || (r.bounds.center - middle).sqrMagnitude < 1.5f) own = Hearthlit(own, hearthside * here) + firelit * here; // not the fish and flies far off
+            if (arm || Within(r)) own = Hearthlit(own, hearthside * here) + firelit * here; // not the fish and flies far off
             own = (own + near + warm * (arm ? Mathf.Lerp(1, 0.8f, beside) * (r.name == "skin" ? half : 1) : here)) * (1 / keeps); // on hands beside the fire as much again as the flames gave made one flat orange of them
             if (dusky.Contains(r)) own = RenderSettings.ambientProbe * (1 - hearthside) + own * hearthside;
             Give(r, r.name == "skin" ? Facing(own * (1 / Arm.Open), 0.42f * lets) : own, arm ? keeps : 0, lets, arm || fish ? 0 : hearthside);

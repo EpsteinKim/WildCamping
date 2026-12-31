@@ -1,6 +1,6 @@
 """Blender: the trader, seated on the stern thwart of the boat (boat's own space, the bow towards -y), from a CC0 body: Blender Studio's Human Base Meshes. The clothes are cloth that fell on it.
 Tools/blender.sh --factory-startup -b -P Tools/make_trader_person.py -- <human_base_meshes_bundle.blend> <fishermans_hat.blend> <out folder>   grey pictures only, so far"""
-import bpy, sys, os, math, numpy as np
+import bpy, bmesh, sys, os, math, numpy as np
 from mathutils import Matrix, Vector
 body_file, hat_file, out = (os.path.abspath(p) for p in sys.argv[sys.argv.index('--') + 1:][:3])
 HERE = os.path.dirname(os.path.abspath(__file__)); ART = os.path.join(HERE, '../Assets/Art')
@@ -51,13 +51,13 @@ def reach(s, k, thigh, foot, elbow, wrist, hand):
         bpy.context.view_layer.update(); A = rig.pose.bones[a].head.copy(); la, lb = rig.pose.bones[a].length, rig.pose.bones[b].length; to = Vector(to); d = to - A; L = min(d.length, (la + lb) * .995); d.normalize()
         c = (la * la + L * L - lb * lb) / (2 * la * L); pole = Vector(pole); pole = (pole - d * pole.dot(d)).normalized(); K = A + d * la * c + pole * la * math.sqrt(max(0, 1 - c * c)); aim(a, K - A); aim(b, A + d * L - K); return K
     knee = two(f'thigh{s}', f'shin{s}', foot, thigh); aim(f'foot{s}', (k * .25, -1, -.42)); el = two(f'arm{s}', f'fore{s}', wrist, elbow); aim(f'hand{s}', hand); aim(f'fing{s}', Vector(hand).normalized() + Vector((0, .1, -.9))); print('POSE', s, [round(x, 2) for x in knee], [round(x, 2) for x in el])
-reach('L', 1, (.30, -1, 1), (.16, 1.07, REST + .105), (1, .5, -.35), (.150, 1.225, .545), (-.35, -1, -.12))
+reach('L', 1, (.30, -1, 1), (.16, 1.07, REST + .105), (1, .5, -.35), (.281, 1.185, .498), (-.80, -.62, -.24))
 reach('R', -1, (-.25, -1, 1), (-.13, 1.02, REST + .105), (-1, .5, -.35), (-.165, 1.165, .555), (.05, -1, -.30))
 for o in (body, *eyes): apply(o, 'ARMATURE'); o.parent = None
 print('BODY', coords(body).min(0), coords(body).max(0))
 
 # --- the traveller's own hands (Assets/Art/Hands), the fingers together and a little bent, in the place of the body's
-def hand(s, k, curl, thumb, up):
+def hand(s, k, curl, thumb, up, over=0):
     old = set(scene.objects); bpy.ops.import_scene.fbx(filepath=f'{ART}/Hands/arm_{s}.fbx'); new = [o for o in scene.objects if o not in old]
     a = next(o for o in new if o.type == 'ARMATURE'); skin = next(o for o in new if o.name.startswith('skin'))
     only(a); bpy.ops.object.mode_set(mode='POSE'); W = a.matrix_world.copy()
@@ -68,12 +68,14 @@ def hand(s, k, curl, thumb, up):
         turn(f + '_1', (0, 0, 1), m * close)
         for i, c in enumerate(curl): turn(f'{f}_{i + 1}', (1, 0, 0), c + more * (i < 2))
     turn('thumb_1', (0, 0, 1), m * thumb)
+    if over: turn('thumb_1', (0, 1, 0), m * over); turn('thumb_2', (0, 1, 0), m * over * -.35)
     bpy.ops.object.mode_set(mode='OBJECT'); bpy.context.view_layer.update()
     e = skin.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = bpy.data.meshes.new_from_object(e); me.transform(skin.matrix_world); o = link(bpy.data.objects.new('hand' + s, me))
     for n in new: bpy.data.objects.remove(n)
+    if over: b = bmesh.new(); b.from_mesh(me); bmesh.ops.delete(b, geom=[v for v in b.verts if v.co.y > .030], context='VERTS'); b.to_mesh(me); b.free() # bent at the wrist, the rest of the forearm would stand out of the sleeve
     b = rig.pose.bones['hand' + s]; way = (b.tail - b.head).normalized(); up = Vector(up); up = (up - way * up.dot(way)).normalized(); side = (-way).cross(up)
     o.data.transform(Matrix.Translation(b.head) @ Matrix((side, -way, up)).transposed().to_4x4()); return o
-hands = [hand('L', 1, (6, 8, 6), 10, (.25, -.1, 1)), hand('R', -1, (20, 16, 10), 8, (-.2, -.25, 1))]
+hands = [hand('L', 1, (0, 8, 6), -10, (-.012, .205, -.969), over=-60), hand('R', -1, (20, 16, 10), 8, (-.2, -.25, 1))]
 
 # --- what he wears: the body's own skin, larger, sewn to fall as cloth; the boots smoothed over
 weight = {g.index: g.name for g in body.vertex_groups}
@@ -119,7 +121,6 @@ for o in (boots, soles): o.data.transform(Matrix.Translation((0, 0, .012)))
 def garment(name, bones, by, grow, hold):
     o = shell(name, bones, by); subdivide(o); c = coords(o); g = o.vertex_groups.new(name='pin'); g.add([int(i) for i in np.nonzero(hold(c))[0]], 1, 'REPLACE'); cloth(o, 45, .35, 18, 1.2, grow, 'pin'); print(name, c.min(0), coords(o).min(0)); return o
 trousers = garment('trousers', ('thigh', 'shin', 'pelvis', 'spine'), .014, .05, lambda c: c[:, 2] > SEAT + .24)
-import bmesh
 coat = garment('coat', ('chest', 'spine', 'clav', 'arm', 'fore', 'pelvis'), .024, .05, lambda c: (c[:, 2] > .80) & (abs(c[:, 0]) < .1) | np.any([np.linalg.norm(c - np.array(rig.pose.bones['hand' + x].head), axis=1) < .055 for x in 'LR'], 0)) # held at the neck and the cuffs, or the sleeves creep up the arm
 b = bmesh.new(); b.from_mesh(body.data); b.verts.ensure_lookup_table(); bmesh.ops.delete(b, geom=[b.verts[i] for i, n in enumerate(part) if n[:4] in ('hand', 'fing', 'foot')], context='VERTS'); b.to_mesh(body.data); b.free() # what is made anew
 b = bmesh.new(); b.from_mesh(trousers.data); bmesh.ops.delete(b, geom=[v for v in b.verts if v.co.z < REST + TOP - .10 and v.co.y < 1.3], context='VERTS')
@@ -128,7 +129,7 @@ for v in b.verts: # drawn in and tucked into the boots, bagging a little over th
         q = rig.pose.bones['shin' + 'RL'[v.co.x > 0]]; A, K = q.tail.copy(), q.head.copy(); ax = (K - A).normalized(); mid = A + ax * (v.co - A).dot(ax); t = min(1, max(0, (REST + TOP + .05 - v.co.z) / .06)); v.co = mid + (v.co - mid) * (1 - .32 * t * t * (3 - 2 * t))
 b.to_mesh(trousers.data); b.free()
 # The tally on the left knee: a thin board and the sheet on it, under the hand.
-at = Vector((.135, 1.115, .497)); slope = Matrix.Rotation(-.12, 4, 'Z') @ Matrix.Rotation(.20, 4, 'X')
+at = Vector((.135, 1.115, .520)); slope = Matrix.Rotation(-.12, 4, 'Z') @ Matrix.Rotation(.20, 4, 'X')
 def slab(name, size, lift, width): bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.object; o.name = name; o.data.transform(Matrix.Translation(at) @ slope @ Matrix.Translation((0, 0, lift)) @ Matrix.Diagonal((*size, 1))); m = o.modifiers.new('b', 'BEVEL'); m.width = width; m.segments = 2; apply(o, 'BEVEL'); return o
 tally = slab('tally', (.19, .27, .009), 0, .002); bpy.ops.mesh.primitive_grid_add(size=1, x_subdivisions=172, y_subdivisions=245); sheet = bpy.context.object; sheet.name = 'sheet'; c = coords(sheet) * (.172, .245, 1); rows = (c[:, 1] + .1225) / .0165; word = np.sin(c[:, 0] * 170 + np.floor(rows) * 2.3) + .7 * np.sin(c[:, 0] * 71 + np.floor(rows) * 5.1) # faint lines of writing, an empty foot
 ink = (abs(rows % 1 - .5) < .17) & (word > -.35) & (abs(c[:, 0]) < .068) & (rows > 4) & (rows < 13.6); a = sheet.data.color_attributes.new('tone', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.where(ink[:, None], (.17, .14, .11, 1), (.52, .45, .34, 1)).astype(np.float32).ravel()); sheet.data.transform(Matrix.Translation(at) @ slope @ Matrix.Translation((0, 0, .0056)) @ Matrix.Diagonal((.172, .245, 1, 1)))
@@ -151,7 +152,7 @@ fs = [(j * row + i, (j + 1) * row + i, (j + 1) * row + i + 1, j * row + i + 1) f
 me = bpy.data.meshes.new('poncho'); me.from_pydata(vs, [], [tuple(same(k) for k in f) for f in fs]); me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array([uv[k] for f in fs for k in f], np.float32).ravel()); poncho = link(bpy.data.objects.new('poncho', me))
 g = poncho.vertex_groups.new(name='pin'); g.add(list(range(row)), .9, 'REPLACE'); g.add(list(range(row, 2 * row)), .5, 'REPLACE') # the neck keeps its place
 throat = [SHUT * row, SHUT * row + 1, SHUT * row + nx - 1]
-k = poncho.modifiers.new('cloth', 'CLOTH'); q = k.settings; q.vertex_group_mass = 'pin'; q.quality = 12; q.mass = .9; q.tension_stiffness = q.compression_stiffness = 50; q.shear_stiffness = 20; q.bending_stiffness = 26; q.bending_damping = 5; q.air_damping = 1.5
+k = poncho.modifiers.new('cloth', 'CLOTH'); q = k.settings; q.vertex_group_mass = 'pin'; q.quality = 12; q.mass = 1.3; q.tension_stiffness = q.compression_stiffness = 50; q.shear_stiffness = 20; q.bending_stiffness = 7; q.bending_damping = 3; q.air_damping = 1.5
 c = k.collision_settings; c.distance_min = .008; c.collision_quality = 5; c.use_self_collision = True; c.self_distance_min = .006; k.point_cache.frame_end = 170
 for f in range(1, 171): scene.frame_set(f)
 apply(poncho, 'CLOTH'); scene.frame_set(1); c = coords(poncho); print('PONCHO', c.min(0), c.max(0)); throat = Vector(c[throat].mean(0))

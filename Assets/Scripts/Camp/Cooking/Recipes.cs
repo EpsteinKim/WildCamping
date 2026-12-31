@@ -8,7 +8,7 @@ public static class Recipes
     public enum Group { Tackle, Bait, Camp, Boat, Food, Stuff }
     public static readonly string[] Groups = { "낚시 도구", "미끼와 루어", "야영지", "배", "음식", "재료" };
     /// How it is begun: a step of the gear, a fly, a lure; or it is done elsewhere in the camp, at `where`.
-    public enum Way { Gear, Fly, Lure, Marks, Elsewhere, Stuff, Print, Cloth }
+    public enum Way { Gear, Fly, Lure, Marks, Elsewhere, Stuff, Print, Cloth, Band }
 
     public class Recipe
     {
@@ -23,7 +23,7 @@ public static class Recipes
         public bool Finished => most > 0 && level == most;
     }
 
-    public struct Now { public Func<Food, int> have; public List<Catch> all; public bool whittles; public int lures, flies; public bool ash, fire; public Carving.Cut? line; public string eaten; } // whittles: there is a spare lure to take the hooks from; line: the whittled lure on the rod
+    public struct Now { public Func<Food, int> have; public List<Catch> all; public bool whittles; public int lures, flies; public bool ash, fire; public Carving.Cut? line; public string eaten; public FloatBook.Band band; } // whittles: there is a spare lure to take the hooks from; line: the whittled lure on the rod
 
     /// What can be made now first, then what lacks stuff, then what is not learnt yet, last what is as good as it gets.
     public static List<Recipe> Of(Group group, Now now) =>
@@ -74,6 +74,13 @@ public static class Recipes
         yield return new() { group = Group.Camp, way = Way.Cloth, key = "DayCloth", name = "물의 하루", level = open?.fish.Count ?? 0, most = DayCloth.Parts.Length, needs = ink, learnt = DayCloth.Known(now.all), can = strip != null && Has(ink),
             gain = strip is { } f ? $"{Beats.Of(f)}의 {DayCloth.Part(f.hours)} 칸에 {f.kind} {FishPrint.Long(f) * 100:0} cm를 찍는다. 한 물의 새벽, 저녁, 밤이 한 천에 모인다" : "한 물에서 새벽, 저녁, 밤에 낚은 물고기를 한 천에 모아 찍는다",
             hint = !DayCloth.Known(now.all) ? "사흘쯤 지내 보면 한 물의 하루를 천에 담고 싶을 것이다" : strip != null ? "" : open != null ? $"{open.reach}에서 {DayCloth.Words(DayCloth.Empty(open))}에 낚아 오면 빈 칸을 찍을 수 있다" : "새 물에서 새벽이나 저녁, 밤에 한 마리 낚으면 시작할 수 있다" };
+        // One's own quill float: a band for the day's fish, five to a float.
+        bool own = Gear.Level(Gear.Thing.Float) > 0;
+        var paint = now.band == null || !own ? Array.Empty<Food>() : new[] { FloatBook.Brown(now.band) ? Food.Resin : Food.Coal };
+        if (paint.Length > 0 && FloatBook.Full) paint = paint.Prepend(Food.Feather).ToArray(); // the quill of the new one
+        yield return new() { group = Group.Tackle, way = Way.Band, key = "Band", name = "찌의 띠", level = FloatBook.Full && now.band != null ? 0 : FloatBook.Now.Count, most = FloatBook.Most, needs = paint, learnt = own, can = paint.Length > 0 && Has(paint),
+            gain = now.band is { } b ? $"{(FloatBook.Full ? "다섯 줄이 찼으니 새 깃대 찌에 첫 띠를 두른다. " : "")}{b.kind}의 띠를 {(FloatBook.Brown(b) ? "송진" : "숯")}으로 두른다. 찌는 그대로 물에 선다" : "찌로 낚은 날마다 깃대 찌에 띠를 하나 두른다",
+            hint = !own ? "깃대로 찌를 먼저 만들면 찌로 낚은 날마다 띠를 하나 두를 수 있다" : now.band != null ? "" : "찌로 한 마리 낚은 날 저녁에 띠를 하나 두를 수 있다" };
         foreach (var s in Gear.Stuffs)
         {
             var food = s.gives.Value;

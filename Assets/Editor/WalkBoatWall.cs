@@ -106,6 +106,36 @@ public static partial class WalkCheck
         FlyBook.Restore(null); Angler.Catches.Clear(); Diary.Restore(null); Gear.Restore(null); Stuff.Restore(null); Close();
     }
 
+    /// The pale colours of the mayfly side by side before the fire, as large and as far off as in the vice, and the page of the flies at its fullest. Tools/unity.sh WalkCheck.FlyTintsFire "WALKED"
+    public static void FlyTintsFire()
+    {
+        Ready(19.6f, 2);
+        (W, H) = (1920, 1080);
+        Workbench(); Gear.Restore(null); FlyBook.Restore(null); Angler.Catches.Clear();
+        var fire = camper.fire.transform.position;
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f); Kindle(); Play(4);
+        var board = new GameObject("Flies").transform;
+        board.SetPositionAndRotation(cam.transform.position + cam.transform.forward * 0.36f, cam.transform.rotation);
+        var fly = System.Array.Find(FlyBox.All, f => f.key == Openings.Mayfly);
+        var seen = new System.Collections.Generic.HashSet<Color>();
+        for (int d = 0; d < 60; d++)
+        {
+            var n = new FlyBook.Note { key = fly.key, kind = "산천어", hours = d * 24 + 1 };
+            if (!seen.Add(FlyBook.Paint(n))) continue;
+            var one = angler.FlyCopy(fly.dress, board, FlyBook.Paint(n));
+            one.localScale *= 3.2f; one.localPosition = new Vector3(-0.2f + 0.075f * seen.Count, -0.02f, 0); one.localRotation = Quaternion.Euler(0, 90, 0);
+            Debug.Log($"WALK {seen.Count} {FlyBook.Name(n)}");
+        }
+        Play(0.1f); Shot("fire");
+        Object.DestroyImmediate(board.gameObject);
+        // Every insect known, each with a latest fly and a better older one.
+        void Fish(string kind, double at, string by) => Angler.Catches.Add(new Catch { kind = kind, kg = 0.9f, hours = at, reach = Beats.Run, where = "개울", by = by });
+        for (int d = 5; d < 40; d++) foreach (var h in new[] { 6.0, 18.5, 22 }) Fish("산천어", d * 24 + h, "fly:0");
+        foreach (var f in FlyBox.All) for (int k = 0; k < 2; k++) { FlyBook.All.Add(new() { key = f.key, kind = "무지개송어", hours = (20 + k) * 24 + 18 }); if (k == 0) for (int i = 0; i < 4; i++) Fish(i % 2 == 0 ? "무지개송어" : "은곤들매기", 21 * 24 + 5 + i, "tied:0:0.7:" + (FlyBook.All.Count - 1)); else Fish("무지개송어", 22 * 24 + 5, "tied:0:0.7:" + (FlyBook.All.Count - 1)); }
+        NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(player.GetComponent<Notebook>(), new object[] { root, Notebook.FliesAt }), $"{folder}/flies-full.jpg");
+        FlyBook.Restore(null); Angler.Catches.Clear(); Close();
+    }
+
     /// Every colour a day can give a fly, in the vice by day (FlyBook.Paint): one insect a row. Tools/unity.sh WalkCheck.FlyTints "WALKED"
     public static void FlyTints()
     {
@@ -325,6 +355,61 @@ public static partial class WalkCheck
         for (int i = 0; i < 4; i++) { Look(sim.FloatPosition); cam.fieldOfView = 6; Shot($"9-near{i}"); cam.fieldOfView = wide; Play(0.06f); }
         angler.Reel = false;
         Close();
+    }
+
+    /// The float's own story (FloatBook): a band rubbed on by the fire, the page with nothing, a little and everything. Tools/unity.sh WalkCheck.Banded "WALKED"
+    public static void Banded()
+    {
+        Ready(12, 2);
+        (W, H) = (1920, 1080);
+        var (pouch, _, _) = Workbench();
+        Keep("rod", "slept"); Gear.Restore(null); Stuff.Restore(null); FloatBook.Restore(null); Angler.Catches.Clear();
+        var making = player.GetComponent<Making>(); Call(making, "Awake"); making.Begin(camper);
+        typeof(Camper).GetField("chores", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(camper, player.GetComponents<Chore>());
+        var paper = player.GetComponent<LastPage>();
+        void Page(string name) => NotebookCheck.Picture(paper, root => typeof(Notebook).GetMethod("Draw", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(player.GetComponent<Notebook>(), new object[] { root, Notebook.FloatAt }), $"{folder}/{name}.jpg");
+        void Fish(string kind, int day, string by = "bait:6") => Angler.Catches.Add(new Catch { kind = kind, kg = 0.4f, hours = day * 24 + 9, reach = Beats.Shore, where = "동쪽 물가", by = by });
+        void Band(string kind, int day) => FloatBook.All.Add(new() { kind = kind, hours = day * 24 + 9, made = day * 24 + 20 });
+        Page("page-none");
+        Fish("피라미", 0); Fish("붕어", 1); Page("page-no-quill");
+        Gear.Made(Gear.Thing.Float); Band("피라미", 0); Call(angler, "ShowGear");
+        var fire = camper.fire.transform.position;
+        Stand(fire + new Vector3(1.6f, 0, 0), fire); Play(0.5f); Look(fire + Vector3.up * 0.3f);
+        making.Paint(new() { kind = "붕어", hours = 33 }, new[] { Food.Resin }); Play(3); Shot("hands"); Until(() => FloatBook.All.Count > 1, 15); Play(0.6f); Shot("hands-done"); Play(4);
+        Page("page-two");
+        foreach (var k in new[] { "무지개송어", "잉어", "빙어", Species.Catfish, "쏘가리", "산천어", "열목어", "곤들매기" }) Fish(k, 5);
+        foreach (var (k, d) in new[] { ("잉어", 5), ("붕어", 7), ("무지개송어", 8) }) Band(k, d);
+        Page("page-five");
+        for (int d = 0; d < 9; d++) Band(new[] { "빙어", "쏘가리", Species.Catfish, "붕어", "산천어" }[d % 5], 10 + d);
+        Page("page-laid");
+        FloatBook.Restore(null); Gear.Restore(null); Stuff.Restore(null); Angler.Catches.Clear(); Close();
+    }
+
+    /// The float on the water 14 m off without and with five bands, at rest and raised by a crucian, by day and at dusk; apart from the hands, or one run takes 12 GB. Tools/unity.sh WalkCheck.BandedWater "WALKED"
+    public static void BandedWater()
+    {
+        Ready(12, 2);
+        Keep("rod", "slept"); Gear.Restore(null); Gear.Made(Gear.Thing.Float); Call(angler, "ShowGear");
+        var five = new[] { "피라미", "붕어", "잉어", "붕어", "무지개송어" }.Select((k, i) => new FloatBook.Band { kind = k, hours = i * 24 + 9, made = i * 24 + 20 }).ToList();
+        const BindingFlags inside = BindingFlags.NonPublic | BindingFlags.Instance;
+        foreach (var (name, hour) in new[] { ("day", 12f), ("dusk", 19.9f) })
+        {
+            Object.FindAnyObjectByType<Day>().Show(hour); UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(cam).Reset();
+            angler.TakeUp(Tackle.Float, true); Shore(); Play(1);
+            angler.Hold = true; Play(1.35f); angler.Hold = false; Play(6);
+            var sim = angler.Sim;
+            void Both(string state)
+            {
+                Look(sim.FloatPosition); Play(0.05f);
+                foreach (bool on in new[] { false, true }) { FloatBook.Restore(on ? five : null); angler.ShowBands(); Shot($"{name}-{state}-{(on ? "with" : "bare")}"); }
+                Debug.Log($"WALK {name} {state}: {Vector3.Distance(cam.transform.position, sim.FloatPosition):0.0} m, raised {sim.Raised:0.00}, at {cam.WorldToViewportPoint(sim.FloatPosition)}");
+            }
+            Both("rest");
+            Must(sim.SendFish(sim.HookPosition + new Vector3(0.3f, -0.3f, 0.3f), 0.4f, 4.4f, Species.Of("붕어").nature), "a crucian is there"); typeof(Angler).GetMethod("Be", inside).Invoke(angler, new object[] { Species.Of("붕어"), 0.4f });
+            Until(() => sim.Fish == FishState.Taking, 40); Play(1.6f); Both("lifted");
+            sim.Break(); Play(1);
+        }
+        FloatBook.Restore(null); Gear.Restore(null); Angler.Catches.Clear(); Close();
     }
 
     /// The rings as they are seen while walking, 1280 x 720: six on each rod with the sun behind, then with the sun ahead, where they are in their own shade. Tools/unity.sh WalkCheck.RingsSeen "WALKED"

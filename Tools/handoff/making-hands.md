@@ -89,3 +89,4 @@ The place for the cloth is looked for over many frames (`Printing.Ready`, 2 ms i
 - `Grips.Twirl` (holds.py `twirl`): thumb, forefinger and middle finger all on it, solved with `press` 700; with the usual 110 the thumb stood 3 to 5 mm off and it showed. Lying square across the fingers, as in the film, bends the left wrist by 45 degrees or shows only the back of the hand. Wrists reckoned: left 22 (9 to 37 as it rolls), right 23 with the thread (`Grips.Line`), 31 on the ring.
 - With `Grips.Take` for the thread the back of the right hand filled the middle of the picture and hid it (run 19).
 - Look: `UNITY_LIMIT=300 Tools/unity.sh WalkCheck.Handworks "WALKED"`.
+- At dusk without fire (20:48, ring-dusk-run19.jpg), with de556547f: hands, sleeve, blank and thread in one light, no longer chalk; the thread is still seen. `Winding` puts its things on `Bounce`.

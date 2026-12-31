@@ -170,19 +170,19 @@ public class Journal : MonoBehaviour
     /// Called every frame it is held; the sheet is only touched when that light has changed.
     public static void Lit(Renderer sheet, MaterialPropertyBlock block, Campfire fire)
     {
-        bool night = Day.IsNight;
+        float night = Mathf.InverseLerp(0.02f, -0.07f, Day.ToSun(Day.Clock).y); // half an hour from the light of day to that of night: in one step the page was seen to switch as the sun went
         read = Time.frameCount;
-        var glow = night ? Shine(fire, sheet.transform.position) * Night : Color.white * Glows;
-        if (sheet == lit && night == dark && Mathf.Abs(glow.r - shone.r) < 0.01f) return;
+        var glow = Color.Lerp(Color.white * Glows, night > 0 ? Shine(fire, sheet.transform.position) * Night : default, night);
+        if (sheet == lit && Mathf.Abs(night - dark) < 0.01f && Mathf.Abs(glow.r - shone.r) < 0.01f) return;
         (lit, dark, shone) = (sheet, night, glow);
         block.SetVector(Glow, glow); // as it is: SetColor takes it for a colour of the screen, and 0.27 became 0.06
         block.SetFloat(Weight, 0);
-        block.SetColor(Paper, Color.white * (night ? Dim : Shade));
+        block.SetColor(Paper, Color.white * Mathf.Lerp(Shade, Dim, night));
         block.SetFloat(Gloss, 0); // no sky mirrored over the ink
         sheet.SetPropertyBlock(block);
     }
     static Renderer lit;
-    static bool dark;
+    static float dark;
     static Color shone;
     static int read = -9;
     /// A page is in the hands.
@@ -192,11 +192,14 @@ public class Journal : MonoBehaviour
     {
         float lux = fire ? fire.Lit / Mathf.Max(1, (fire.transform.position - at).sqrMagnitude) : 0;
         if (Lamplight.Lit is { } lamp) lux = Mathf.Max(lux, lamp.Busy ? InHand : lamp.Lux(at) * 5);
-        return Color.Lerp(Moon, Warm, lux / (lux + 15)); // nearly all beside the fire, two thirds of it 6 m off
+        float k = lux / (lux + 15); // nearly all beside the fire, two thirds of it 6 m off
+        // By the sky alone the paper is the palest thing about, as paper is, and more so while the dusk lasts; by a flame it needs less.
+        var sky = Color.Lerp(Moon * Mathf.Lerp(1, 1.35f, Mathf.InverseLerp(-0.27f, -0.16f, Day.ToSun(Day.Clock).y)), Beside, k);
+        return Color.Lerp(sky, Warm, k);
     }
     const float Glows = 0.01f, Shade = 0.7f, Dim = 0.05f, InHand = 40; // by day: the ink a third of the paper at noon (WalkCheck.Papers); by night white paper took so much of the sky's light that it burnt under the moon
-    // Shares of white before the film curve (ACES): about 60 and 100 of 255 on the paper. Reckoned to fit the pictures of WalkCheck.NightPaper (508) and of a build.
-    static readonly Color Moon = Color.white * 0.17f, Warm = new(0.5f, 0.31f, 0.16f);
+    // Shares of white before the film curve (ACES): about 120 and 100 of 255 on the paper. Reckoned to fit the pictures of WalkCheck.NightPaper (508) and of a build.
+    static readonly Color Moon = new(0.34f, 0.355f, 0.38f), Beside = Color.white * 0.17f, Warm = new(0.5f, 0.31f, 0.16f);
     /// Times that light, for finding the right one in a build (Bench, -paper).
     public static float Night = 1;
     static readonly int Weight = Shader.PropertyToID("_EmissiveExposureWeight");

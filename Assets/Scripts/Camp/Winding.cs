@@ -81,6 +81,7 @@ public class Winding : Handwork
         dab = Part("Resin", Tube.Along(new[] { Vector3.zero, Vector3.up * 0.0008f, Vector3.up * 0.0018f, Vector3.up * 0.0025f }, k => 0.0026f * Mathf.Sqrt(1 - k * k * 0.97f), 8), Skin(new Color(0.5f, 0.24f, 0.05f), 0.85f));
         dab.SetParent(rub, false);
         left.localPosition = new Vector3(0, 0, Left - size.center.z);
+        Bounce.On(frame); // in the light of the hands
         grip = new Grip(frame, eye, 0.7f);
         onBlank = HandHold.Pinch(left, Vector3.zero, Vector3.forward, Back * new Vector3(0.35f, -0.88f, -0.33f), Grips.Twirl); // wrist bent 22 degrees, 9 to 37 as it rolls
         onThread = HandHold.Pinch(right, Vector3.zero, -pull, Back * new Vector3(0.57f, -0.38f, -0.73f), Grips.Line); // 23; the thread runs through between thumb and forefinger. With Grips.Take the back of the hand hid the fingers and the thread in them

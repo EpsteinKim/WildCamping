@@ -132,6 +132,7 @@ public static class Diary
         if (FlyBook.On(day, all) is { } fly) text.Add(fly);
         if (Noon.Told(day, all) is { } noon) text.Add(noon);
         if (Made(seen) is { } made) text.Add(made);
+        text.AddRange(Favours.On(day));
         if (Trapped(seen) is { } trapped) text.Add(trapped);
         if (Off(seen) is { } off) text.Add(off);
         if (Supper(seen) is { } supper) text.Add(supper);

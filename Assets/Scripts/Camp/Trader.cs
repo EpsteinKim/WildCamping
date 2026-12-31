@@ -39,7 +39,11 @@ public class Trader : Chore
         boat.gameObject.SetActive(false);
     }
 
-    void Start() => Save.Part("trade", Trade.Kept, kept => { Trade.Restore(kept); begun = false; });
+    void Start()
+    {
+        Save.Part("trade", Trade.Kept, kept => { Trade.Restore(kept); begun = false; });
+        Save.Part("favours", Favours.Kept, kept => { Favours.Restore(kept); if (angler) angler.ShowBands(); });
+    }
 
     public override string Offer(CampSpot spot) => Meant(spot) ? "E  상인의 배에서 물건 바꾸기" : "";
     public override void Use(CampSpot spot) { if (Meant(spot)) turning = 0.45f; }
@@ -78,7 +82,7 @@ public class Trader : Chore
             Trade.Moor((int)(clock / 24), Useful, Angler.Catches, angler && angler.Tied.Count > 0);
             if (Hint.Clear && !(angler && angler.Engaged))
             {
-                if (Trade.Tell(false)) Say(Visits.Going(clock) ? "종소리. 상인의 배가 곧 떠난다" : "호수에서 종소리가 난다. 상인의 배가 야영지 물가에 닿았다. 물고기를 가져가면 물건과 바꿀 수 있다", clock);
+                if (Trade.Tell(false)) Say(Visits.Going(clock) ? "종소리. 상인의 배가 곧 떠난다" : Favours.Ready(Has(gameObject), Angler.Catches) ? "호수에서 종소리가 난다. 상인의 배가 닿았다. 부탁받은 일을 마칠 수 있다" : "호수에서 종소리가 난다. 상인의 배가 야영지 물가에 닿았다. 물고기를 가져가면 물건과 바꿀 수 있다", clock);
                 else if (Visits.Going(clock) && Trade.Tell(true)) Say("물가에서 종소리가 난다. 상인의 배가 한 시간 뒤면 떠난다", clock);
             }
         }
@@ -185,6 +189,74 @@ public class Trader : Chore
         }
     }
 
+    // --- what the trader asks for (Favours)
+
+    /// What of the traveller's could be what was asked for.
+    public static Favours.Held Has(GameObject player)
+    {
+        var held = new Favours.Held();
+        if (player.TryGetComponent<Camper>(out var camper)) held.fish = camper.Bag.ToList();
+        if (player.TryGetComponent<Pouch>(out var pouch))
+        {
+            // Never more than lie in the pouch.
+            if (Drying.Of(player, true) is { } smoker) held.smoked = smoker.Kinds.Take(pouch.Count(Food.Smoked)).ToList();
+            if (Drying.Of(player, false) is { } rack) held.dried = rack.Kinds.Take(pouch.Count(Food.Dried)).ToList();
+        }
+        held.prints = FishPrint.Hung.Concat(DayCloth.All.SelectMany(c => c.fish)).Select(c => c.kind).Distinct().ToList();
+        return held;
+    }
+
+    static bool Smoker => Gear.Level(Gear.Thing.Smoker) > 0;
+
+    /// The row for it in the list, null when there is nothing to speak of.
+    Page.Line Row()
+    {
+        double clock = Save.Clock();
+        if (Favours.Due(clock, Smoker)) return new() { name = "부탁 듣기", gap = true, value = () => "상인이 찾는 것이 있음", choose = () => { Favours.Ask(clock, Smoker, Angler.Catches); nod = 0; Speak(Favours.Open.asks + "\n급할 것 없다고 합니다. 수첩(N)에 적어 두었습니다"); } };
+        if (Favours.Open is not { } f) return null;
+        bool ready = Favours.Ready(Has(gameObject), Angler.Catches);
+        string want = f.want;
+        return new() { name = !ready ? "부탁 다시 듣기" : f.sort == Favours.Sort.Print ? "부탁한 것 보여 주기" : f.sort == Favours.Sort.Tale ? "부탁한 이야기 들려주기" : "부탁한 것 건네기", gap = true, value = () => want, choose = () => { if (ready) Fulfil(); else Speak(f.asks); } };
+    }
+
+    /// Hands over what was asked for and has the thanks said; a print stays on its line.
+    public void Fulfil()
+    {
+        var (f, held) = (Favours.Open, Has(gameObject));
+        if (f == null || !Favours.Ready(held, Angler.Catches)) return;
+        if (f.sort == Favours.Sort.Fresh) foreach (var fish in Favours.Fish(f, held, Angler.Catches)) camper.TakeFish(fish);
+        if (f.sort is Favours.Sort.Smoked or Favours.Sort.Dried)
+            for (int i = 0; i < f.many; i++) { pouch.Spend(f.sort == Favours.Sort.Smoked ? Food.Smoked : Food.Dried); Drying.Of(gameObject, f.sort == Favours.Sort.Smoked).Give(f.kind); }
+        Favours.Thank(Save.Clock(), Angler.Catches);
+        angler.ShowBands();
+        nod = 0;
+        Speak(f.thanks + "\n" + f.gift switch
+        {
+            Favours.Gift.Story => "들은 이야기는 수첩(N)의 물가 쪽에 적었습니다",
+            Favours.Gift.Ochre => "찌의 배를 황토빛으로 칠했습니다. 물에 잠기는 자리라 보는 법은 그대로입니다",
+            Favours.Gift.Seeds => "들깨를 챙겼습니다. 다음 국 세 그릇에 뿌립니다",
+            _ => "실을 챙겼습니다. 작업대에서 낚싯대에 실 고리를 감을 때 씁니다",
+        });
+    }
+
+    void Speak(string words) => Frame.Lay(root => Talk(root, words));
+
+    /// The trader's own words, and what one can say to them.
+    public Page Talk(VisualElement root, string words)
+    {
+        (padded, redraw) = (Controls.PadLast, () => Speak(words));
+        var lines = new List<Page.Line>();
+        double clock = Save.Clock();
+        if (Favours.Other(clock, Smoker) && !Favours.Ready(Has(gameObject), Angler.Catches))
+        {
+            lines.Add(new() { name = "더 찾아보기", choose = () => Open(false) });
+            lines.Add(new() { name = "다른 부탁 듣기", choose = () => { Favours.Ask(clock, Smoker, Angler.Catches); nod = 0; Speak("괜찮습니다. 그럼 이번에는 다른 것을 부탁드리지요. " + Favours.Open.asks); } });
+        }
+        else lines.Add(new() { name = "물건 보기", choose = () => Open(false) });
+        lines.Add(new() { name = "장부 덮기", choose = Frame.Lift });
+        return new Page(root, "상인의 말", lines, Frame.Lift, "trade", Controls.Words(words.Replace(". ", ".\n") + "\nW S 고르기, Enter 정하기, Esc 덮기"));
+    }
+
     System.Action redraw;
     bool padded;
 
@@ -225,12 +297,17 @@ public class Trader : Chore
             }
         }
         bool none = lines.Count == 0;
+        // What was asked for comes first when it is there: the same fish stands among those to be sold.
+        bool found = Favours.Ready(Has(gameObject), Angler.Catches);
+        if (Row() is { } favour) { if (found && lines.Count > 0) (lines[0].gap, favour.gap) = (true, false); lines.Insert(found ? 0 : lines.Count, favour); }
         lines.Add(new() { name = giving ? "물건 보기" : "가져온 것 넘기기", gap = true, choose = Turn });
         lines.Add(new() { name = "장부 덮기", choose = Frame.Lift });
         string how = none ? giving ? "지금은 넘길 것이 없습니다. 물고기를 낚아 챙겨 오면 푼으로 적어 줍니다" : "오늘은 더 바꿀 물건이 없습니다"
             : giving ? "가져온 것을 넘기면 푼이 오릅니다. 그 푼으로 배의 물건을 가져갑니다" : $"푼으로 가져갑니다. {Trade.Usual * 1000:0} g쯤 되는 물고기 한 마리가 {Trade.Worth(Barter.Fish, Trade.Usual)}푼이고, 클수록 더 받습니다";
         if (giving && Trade.Asks is { } asks) how = $"오늘은 {asks}{(Closed(asks) ? "을" : "를")} 찾습니다. 그것은 값을 두 배로 적습니다";
         else if (!giving && Trade.Next is { } next) how += $"\n다음에 올 때는 {next}{(Closed(next) ? "을" : "를")} 찾는다고, 값을 두 배로 쳐 준다고 적혀 있습니다";
+        if (found && news == null) how = "부탁받은 것을 이제 마칠 수 있습니다. 맨 위의 줄을 고르세요";
+        else if (Favours.Due(Save.Clock(), Smoker)) how += "\n상인이 부탁할 것이 하나 있다고 합니다. 아래의 '부탁 듣기'를 고르세요";
         return page = new Page(root, $"장부   {Trade.Tally}푼", lines, Frame.Lift, "trade", Controls.Words((news ?? how) + "\nW S 고르기, Enter 넘기거나 가져가기, Esc 덮기"), null, at);
     }
 }

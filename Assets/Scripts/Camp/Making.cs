@@ -69,7 +69,7 @@ public class Making : Chore
         if (!pouch) Awake();
         while (work != null && t < 0 && work.Leaves(1)) { } // still getting up from the last
         (step, t, done, strokes, over) = (what, 0, false, -1, false);
-        work = printed is { } fishy ? new Printing(this, camper, fishy) : what.gives is Food.Oil or Food.Resin && Melting.Can(this, camper) ? new Melting(this, camper, what.gives == Food.Resin) : what.gives == Food.Cord ? new Twisting(this, camper) : what.gives == null && what.thing == Gear.Thing.Sign && Engraving.Can(this) ? new Engraving(this, camper) : null;
+        work = printed is { } fishy ? new Printing(this, camper, fishy, onDay) : what.gives is Food.Oil or Food.Resin && Melting.Can(this, camper) ? new Melting(this, camper, what.gives == Food.Resin) : what.gives == Food.Cord ? new Twisting(this, camper) : what.gives == null && what.thing == Gear.Thing.Sign && Engraving.Can(this) ? new Engraving(this, camper) : null;
         var lantern = GetComponent<Lantern>();
         thing = new GameObject("Gear in the hand").transform;
         thing.position = eye.TransformPoint(-0.2f, -0.5f, 0.3f);

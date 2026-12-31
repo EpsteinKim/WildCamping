@@ -107,7 +107,7 @@ public static class Goals
     static readonly (string key, string where, Func<Now, bool> fits, Func<Now, bool> done, Func<Now, string> words, Func<Now, string> keys)[] all =
     {
         ("fight", "", s => s.fight, _ => false, _ => "물고기 끌어오기", _ => "오른쪽 버튼을 누르고 감기   달아나 줄이 풀리면 손 떼기"),
-        ("held", "", s => s.held, _ => false, _ => "잡은 물고기를 챙기거나 놓아주기", _ => "챙긴 물고기는 모닥불에서 구워 먹습니다"),
+        ("held", "", s => s.held, _ => false, _ => "잡은 물고기를 챙기거나 놓아주기", s => s.slept ? "챙긴 물고기는 구워 먹거나, 상인의 배가 오면 물건과 바꿉니다" : "챙긴 물고기는 모닥불에서 구워 먹습니다"),
         ("spare", "", s => s.lost && s.spares > 0, _ => false, _ => "새 루어 달기", s => $"휠  주머니에서 꺼내 달기   여벌 {s.spares}개"),
         ("lure", Rest, s => s.lost, _ => false, _ => "새 루어 달기", _ => "낚싯대 받침에 걸린 루어를 보고 E"),
         ("boat out", "섬", s => s.aboard && !s.fight, s => s.boat, s => s.over ? "배를 세우고 낚시하기" : "섬 쪽으로 노 저어 나가기", s =>
@@ -121,8 +121,8 @@ public static class Goals
         // The rod on its rest and one beside it: that is what one does now, whatever else is still new.
         ("wait", "", s => s.waits && s.beside && !s.back, _ => false, _ => "방울 소리 기다리기", Fish),
         // Gone by three, so before what waits.
-        ("trader", Trader, s => s.trader && !s.afloat && !s.back && !Stays(s), s => !s.trader, _ => "상인의 배에 가 보기", _ => "야영지 물가의 상인을 보고 E   오후 세 시에 떠난다"),
-        ("bench", Bench, s => s.bench && s.ate && s.camp && !s.night && !s.afloat && !s.aboard && !s.back, s => !s.bench, _ => "불가의 작업대 보기", _ => "작업대를 보고 E"),
+        ("trader", Trader, s => s.trader && !s.afloat && !s.back && !Stays(s), s => !s.trader, _ => "상인의 배에 가 보기", _ => "야영지 물가의 상인을 보고 E  물고기를 물건과 바꾸기   오후 세 시에 떠난다"),
+        ("bench", Bench, s => s.bench && s.ate && s.camp && !s.night && !s.afloat && !s.aboard && !s.back, s => !s.bench, _ => "불가의 작업대에서 첫 물건 만들기", _ => "작업대를 보고 E   잔가지 둘이면 낚싯대 받침을 만든다"),
         ("trap", Trap, s => s.trap > 0 && !s.afloat && !s.aboard && !s.back && (s.trap == 2 || !s.night), _ => false, s => s.trap switch { 1 => "저녁에 개울에 통발 담그기", 2 => "느린 물에 통발 담그기", _ => "밤새 담근 통발 걷기" },
             s => s.trap switch { 1 => "모닥불 곁의 통발을 보고 F  들기", 2 => "개울 굽이의 물속을 보고 E  담그기", _ => "개울에 잠긴 통발을 보고 E  걷기" }),
         ("dark", Bank, s => s.night && !s.back && !Stays(s), /* a fish to be gone for now leads through the same steps, and further */ s => s.dark > 0, s => s.lamp == 2 ? "등불 곁에서 밤낚시 하기" : s.lamp == 1 && s.aboard ? "배에 등불을 놓고 밤낚시 하기" : "물가에 등불을 내려놓고 밤낚시 하기", s => s.lamp switch { 0 when s.afloat => Fish(s), /* the line in the water first: the lantern cannot be seen from there */ 0 => "등불을 보고 E로 들기", 1 => s.aboard ? "E  배에 등불 놓기" : "물가로 가서, 바닥을 보고 E로 내려놓기", _ => s.afloat ? Fish(s) : Throw(s) }),

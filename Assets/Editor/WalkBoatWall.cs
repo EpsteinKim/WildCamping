@@ -949,6 +949,7 @@ public static partial class WalkCheck
         foreach (var k in new[] { "fed", "woke", "notebook", "look round", "run", "map", "morning bait", "bait out", "hook bare", "at 개울", "night", "rain", "to water", "brook rods", "way to 개울", "cast", "bed", "lamp in hand", "boat here", "cook here", "wood here", "light here", "tying stuff" }) Hint.Done(k);
         void Told(string key, string shot, Vector3? look = null)
         {
+            ((System.Collections.Generic.List<string>)typeof(Hint).GetField("told", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null)).RemoveAll(k => k.StartsWith("new day") || k.StartsWith("ready day")); // all in one part of a day (Crafts.Marks)
             guide.Begin(); Hint.Over(); Play(7); Put(guide, "crafted", 200f);
             bool said = Until(() => Hint.Told(key) && line != "", 12); Play(0.8f);
             if (look is { } at) { Look(at); Play(1); }
@@ -960,6 +961,7 @@ public static partial class WalkCheck
         Debug.Log($"WALK fork {(guide.Where(Goals.Fork) is { } f ? (f - player.transform.position).magnitude : -1):0.0} m off");
         {
             Put(guide.GetType().GetField("kept", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(guide), "ate", true);
+            Put(guide.GetType().GetField("kept", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(guide), "slept", true); Hint.Done("nap"); Hint.Done("vigil"); // the first evening says nothing of it
             var by = fire + (player.transform.position - fire).normalized * 8;
             Stand(by, fire); camper.GiveFish(0.3f, "무지개송어"); camper.GiveFish(0.3f, "붕어"); Told("drying", "drying", dry.rack.position + Vector3.up);
             camper.TakeFish(); camper.TakeFish(); Told("gear", "gear", fire);
@@ -968,7 +970,7 @@ public static partial class WalkCheck
             Debug.Log($"WALK notebook opens at {from}, the page of gear is {Notebook.GearAt}, asked again {book.From}");
             NotebookCheck.Picture(player.GetComponent<LastPage>(), root => typeof(Notebook).GetMethod("Draw", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(book, new object[] { root, from }), $"{folder}/notebook.jpg");
             pouch.Put(Food.Scrap); Told("ready Line", "ready", fire); pouch.Spend(Food.Scrap);
-            Angler.Catches.Add(new Catch { kind = "쏘가리", kg = 0.7f, hours = 12.5, where = "호숫가", by = "float" }); Told("craft Reel", "reel", fire);
+            Angler.Catches.Add(new Catch { kind = "쏘가리", kg = 0.7f, hours = 12.5, where = "호숫가", by = "float" }); Told("craft Grip", "grip", fire);
             pouch.Put(Food.Mushroom); Told("soup", "soup", guide.Where(Goals.Pot)); pouch.Spend(Food.Mushroom);
             Shore(); for (int i = 0; i < 3; i++) pouch.Put(Food.Worm); Told("chum how", "chum"); while (pouch.Spend(Food.Worm)) { }
         }

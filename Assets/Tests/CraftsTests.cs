@@ -107,6 +107,39 @@ public class CraftsTests
         Assert.That(Next(s), Is.EqualTo(Crafts.Today(2)));
     }
 
+    /// Three days of one who makes nothing: silence on the first evening, then one thing named in each part of a day, what is only to be looked at not among them. One who makes what was named hears of the next at once.
+    [Test]
+    public void OneThingToMakeIsNamedInEachPartOfADay()
+    {
+        var named = new List<string>();
+        for (int i = 2; i < 12; i++) // from the first evening to the fourth day's
+        {
+            var s = Now();
+            (s.day, s.part, s.first) = (i / 3, i % 3, i == 2);
+            for (int k = 0; k < 2; k++) all.Add(new Catch { kind = "붕어" + i, kg = 0.5f, hours = s.day * 24 + 7 + 7 * s.part, where = i > 4 ? "호수 한가운데" : "호숫가" });
+            int was = named.Count;
+            while (Crafts.Next(s).key is { } key) { named.Add(key); told.Add(key); foreach (var mark in Crafts.Marks(key, s.day, s.part)) told.Add(mark); }
+            Assert.That(named.Count - was, Is.EqualTo(s.first ? 0 : 1), string.Join(", ", named));
+        }
+        Assert.That(named[0], Is.EqualTo("gear"));
+        Assert.That(named, Has.None.EqualTo("craft Sign").And.None.EqualTo("craft Woodfish").And.Member("craft Lantern"));
+        foreach (Gear.Thing t in System.Enum.GetValues(typeof(Gear.Thing))) if (told.Contains(Crafts.Key(t))) Gear.Made(t);
+        var next = Now();
+        (next.day, next.part) = (3, 2);
+        Assert.That(Next(next), Does.StartWith("craft "));
+    }
+
+    /// The stuff for the seat's pad says nothing to one who has no seat.
+    [Test]
+    public void NothingIsReadyForWhatIsNotThereYet()
+    {
+        all.Add(new Catch { kind = "붕어", kg = 0.3f, hours = 21 });
+        bag.AddRange(new[] { Food.Feather, Food.Hair, Food.Hair });
+        Assert.That(Next(Now()), Is.Not.EqualTo("ready Seat"));
+        told.Add("seat set");
+        Assert.That(Next(Now()), Is.EqualTo("ready Seat"));
+    }
+
     /// Mushrooms lead to the pot, three baits by the water to a handful thrown: each once, not without what it takes.
     [Test]
     public void SoupAndChumAreToldOnce()

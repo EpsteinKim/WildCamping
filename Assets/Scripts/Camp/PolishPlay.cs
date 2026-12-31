@@ -208,11 +208,14 @@ public static partial class CampLifePlay
             var (day, angler) = (FindAnyObjectByType<Day>(), On<Angler>());
             var from = player.transform.position;
             var (stand, water) = (Vector3.zero, Vector3.zero);
-            for (int i = 0; i < 6000 && stand == Vector3.zero; i++)
+            // The nearest beach with nothing between it and the water where the float is to fall.
+            for (int i = 0; i < 12000 && stand == Vector3.zero; i++)
             {
                 var way = Quaternion.Euler(0, i % 40 * 9, 0) * Vector3.forward;
-                var p = from + way * (5 + i / 40);
-                if (Ground(p) is > 0.1f and < 0.35f && Ground(p + way * 8) < -0.8f && Ground(p + way * 16) < -1.2f) (stand, water) = (On(p), new Vector3(p.x, 0, p.z) + way * 14);
+                var p = from + way * (5 + i / 40 * 0.5f);
+                if (Ground(p) is < 0.1f or > 0.35f || Ground(p + way * 8) > -0.8f || Ground(p + way * 16) > -1.2f) continue;
+                bool Clear(float yaw) => !Physics.SphereCast(On(p) + Vector3.up * 1.6f, 0.4f, Quaternion.Euler(0, yaw, 0) * way * 18 + Vector3.down * 1.5f, out _, 18, ~0, QueryTriggerInteraction.Ignore);
+                if (Clear(0) && Clear(-12) && Clear(12)) (stand, water) = (On(p), new Vector3(p.x, 0, p.z) + way * 14);
             }
             Expect(stand != Vector3.zero, "there is a beach before deep water");
             if (stand == Vector3.zero) yield break;
@@ -226,7 +229,7 @@ public static partial class CampLifePlay
                 Expect(angler.Sim.Fish != FishState.Landed && Mathf.Abs(bobber.position.y) < 0.4f && Vector3.Distance(bobber.position, stand) > 7, $"{hour}: the float lies {Vector3.Distance(bobber.position, stand):0.0} m off");
                 yield return Shot($"afloat-{hour}");
                 Look(bobber.position); yield return Big($"afloat-{hour}-big", 1);
-                for (float t = 0; bobber.position.y < 0.6f && t < 25; t += Time.deltaTime) { angler.Reel = true; yield return null; } // wound in
+                for (float t = 0; angler.Sim.LineLength > 1.2f && t < 40; t += Time.deltaTime) { angler.Reel = true; yield return null; } // wound in
                 angler.Reel = false; yield return Wait(2);
             }
         }

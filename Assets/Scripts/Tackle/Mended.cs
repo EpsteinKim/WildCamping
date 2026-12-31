@@ -54,6 +54,7 @@ public partial class Angler
         if (signs) signs.SetActive(signed);
         if (signed && cutLines) cutLines.sharedMaterial = Coal;
         ShowRings();
+        ShowBands();
         if (Gear.Level(Gear.Thing.Reel) > 2 && !carvedHandle) Handle(rod);
         if (Gear.Level(Gear.Thing.Reel) > 3 && !brassRing)
         {
@@ -62,6 +63,48 @@ public partial class Angler
             brassRing = Small("Brass ring", Tube.Along(new[] { Vector3.left * 0.0176f, Vector3.left * 0.0212f }, _ => 0.0078f, 24), brass, rod.crank); // over the hub (make_rods.py)
         }
         if (brassRing) brassRing.SetActive(Gear.Level(Gear.Thing.Reel) > 3);
+    }
+
+    public const string BandsName = "Bands on the float";
+    Transform bands;
+    Material resinBand;
+    /// The middle of the n-th band on the bought float's shape, m from its waterline: on the white belly, below the waterline, so that nothing of what is read off the tip changes.
+    public static float BandAt(int n) => -0.011f - 0.006f * n;
+    /// The bands on the quill float (FloatBook), the first next to the waist: one mesh, a part for each of the two colours.
+    public void ShowBands()
+    {
+        if (!bobber || !tackle) return;
+        if (!bands) { bands = Small(BandsName, new Mesh(), Coal, bobber).transform; if (!resinBand) resinBand = Stained(new Color(0.4f, 0.18f, 0.05f), 0.55f); }
+        bool own = Gear.Level(Gear.Thing.Float) > 0;
+        var filter = bands.GetComponent<MeshFilter>();
+        Pot.Discard(filter.sharedMesh);
+        var on = own ? FloatBook.Now : new();
+        var (each, skins) = (new List<CombineInstance>(), new List<Material>());
+        foreach (bool brown in new[] { false, true })
+        {
+            var some = new List<CombineInstance>();
+            for (int i = 0; i < on.Count; i++)
+            {
+                if (FloatBook.Brown(on[i]) != brown) continue;
+                float at = BandAt(i);
+                float Belly(float y) => 0.025f * Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Pow((y + 0.05f) / 0.087f, 0.62f)), 0.7f) + 0.0016f; // make_tackle.py, the float
+                var path = new[] { Vector3.up * (at - 0.0009f), Vector3.up * (at - 0.0008f), Vector3.up * (at + 0.0008f), Vector3.up * (at + 0.0009f) };
+                some.Add(new CombineInstance { mesh = Tube.Along(path, k => Belly(at + (k - 0.5f) * 0.0018f) + (k is > 0.1f and < 0.9f ? 0.00025f : -0.0003f), 28), transform = Matrix4x4.identity });
+            }
+            if (some.Count == 0) continue;
+            var part = new Mesh();
+            part.CombineMeshes(some.ToArray(), true);
+            foreach (var c in some) Pot.Discard(c.mesh);
+            each.Add(new CombineInstance { mesh = part, transform = Matrix4x4.identity });
+            skins.Add(brown ? resinBand : Coal);
+        }
+        var mesh = new Mesh { name = BandsName };
+        if (each.Count > 0) mesh.CombineMeshes(each.ToArray(), false);
+        foreach (var c in each) Pot.Discard(c.mesh);
+        filter.sharedMesh = mesh;
+        var r = bands.GetComponent<MeshRenderer>();
+        r.sharedMaterials = skins.ToArray();
+        r.enabled = on.Count > 0;
     }
 
     const float RingsApart = 0.027f; // from middle to middle: nearly as much bare blank as thread, or at arm's length they run together

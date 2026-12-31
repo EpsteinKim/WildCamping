@@ -61,6 +61,9 @@ public class Making : Chore
         many = 3;
         return true;
     }
+    /// A band on the quill float for this fish.
+    public void Paint(FloatBook.Band band, Food[] needs) { banded = band; Begin(Gear.Banding(needs)); }
+    FloatBook.Band banded;
     Catch? printed;
     bool onDay;
 
@@ -89,7 +92,7 @@ public class Making : Chore
         // The spool is turned to show its front and the line wound on it; the float is seen as it will be.
         bool spool = what.gives == null && what.thing is Gear.Thing.Line or Gear.Thing.Reel or Gear.Thing.Grip;
         bool spoon = what.gives == null && what.thing == Gear.Thing.Spoon, fish = what.gives == null && what.thing == Gear.Thing.Woodfish; // the spoon by the middle of its handle, the hollow to the eye: held by its end the bowl and the other hand were out of the view; the fish by its tail
-        rubbed = spoon || fish || what.gives == null && what.thing is Gear.Thing.Sign or Gear.Thing.Rings;
+        rubbed = spoon || fish || what.gives == null && what.thing is Gear.Thing.Sign or Gear.Thing.Rings || banded != null;
         var turn = fish ? Quaternion.Euler(-12, 0, 0) * Quaternion.Euler(0, 90, 0) : spoon ? Quaternion.Euler(-55, 0, 0) * Quaternion.Euler(0, 90, 0) : Quaternion.Euler(0, spool ? 125 : 0, 0);
         if (spool || spoon || fish)
         {
@@ -102,6 +105,11 @@ public class Making : Chore
         // Where the rag goes: over the bowl of the spoon, over the lines in the cork, over the flank of the fish; from the middle, m.
         spot = new Vector3(spoon ? wide - 0.035f : 0.012f, fish ? 0.006f : 0, -(fish ? 0.012f : size.extents.z));
         // By its near edge between the fingertips, or hanging from them by its handle.
+        if (banded != null)
+        {
+            if (FloatBook.Full) foreach (var (from, to) in copies) if (from.name == Angler.BandsName) to.enabled = false; // a new float, still bare
+            spot = new Vector3(-0.004f, Angler.BandAt(FloatBook.All.Count % FloatBook.Most) * Angler.Quill.y - size.center.y, -size.extents.z);
+        }
         glass = size.max.y - glass;
         look.localRotation = Inside * turn;
         look.localPosition = Inside * (hung ? new Vector3(0, -size.max.y, 0) : -size.center + new Vector3(size.extents.x - along, 0, 0));
@@ -304,7 +312,7 @@ public class Making : Chore
             grip.Again();
         }
         // Turned a little after each stroke, so that it is rubbed all round.
-        grip.Hold(dt, hung ? new Vector3(-0.06f, 0.15f, 0.48f) : strip ? new Vector3(-0.05f, -0.19f, 0.48f) : new Vector3(-0.05f, -0.035f, 0.36f), hung ? grip.Plumb() * Upright : Upright);
+        grip.Hold(dt, hung ? new Vector3(-0.06f, 0.15f, 0.48f) : strip ? new Vector3(-0.05f, -0.19f, 0.48f) : banded != null ? new Vector3(-0.05f, 0.035f, 0.36f) : new Vector3(-0.05f, -0.035f, 0.36f), hung ? grip.Plumb() * Upright : Upright);
         if (t >= Long && !done) Finish();
         int n = (int)(Mathf.Min(t, Long - 0.01f) / Stroke);
         if (!done && n != strokes) { strokes = n; Stroked?.Invoke(hung); }
@@ -340,6 +348,13 @@ public class Making : Chore
             if (FishPrint.Hung.Count == 0 && Save.Open) Diary.Saw("print " + fish.kind, Save.Clock());
             GetComponent<PrintLine>().Make(Recipes.Prints);
         }
+        else if (banded != null)
+        {
+            FloatBook.Paint(banded, Save.Clock());
+            angler.ShowBands();
+            foreach (var (from, to) in copies) if (from.name == Angler.BandsName) (to.enabled, to.GetComponent<MeshFilter>().sharedMesh, to.sharedMaterials) = (true, from.GetComponent<MeshFilter>().sharedMesh, from.sharedMaterials);
+            Hint.Say("띠를 둘렀다. " + FloatBook.Line(banded).TrimEnd('.'));
+        }
         else if (step.gives is { } gives) { Stuff.Made(gives, step.many); Hint.Say(step.done); }
         else
         {
@@ -358,6 +373,7 @@ public class Making : Chore
     {
         t = -1;
         printed = null;
+        banded = null;
         work?.Clear();
         if (hung) GetComponent<Lantern>().Aside(false);
         Pot.Discard(thing.gameObject);

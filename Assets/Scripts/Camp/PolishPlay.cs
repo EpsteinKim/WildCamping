@@ -18,7 +18,7 @@ public static partial class CampLifePlay
 
         IEnumerator Polish() => stage switch
         {
-            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "flybook" => TiedAfter(), "flybook2" => TiedAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
+            "steam" => Steam(), "trade" => Barter(), "print" => FishPrints(), "day" => DayOfWater(), "day2" => DayAgain(), "day3" => DayBefore(), "old" => OldFish(), "rings" => Rings(), "rings2" => RingsAgain(), "flybook" => TiedAfter(), "flybook2" => TiedAgain(), "floatbook" => Bands(), "floatbook2" => BandsAgain(), "log" => SeatLog(), "weather" => Blown(), "weather2" => AfterRain(), "weather3" => OldCamp(), "stones" => Stones(), "lie" => Lie(), "eat" => Eat(), "fireturn" => FireTurn(), "pick" => Pick(), "fire" => Burn(), "fire2" => Burnt(), "minutes" => Minutes(), "move" => Move(), "catfish" => Catfish(), "map" => Map(), "map2" => OldSave(), "stone" => Stone(), "stone2" => StoneAgain(), "stoneeat" => StoneMeals(), "spring" => SpringLook(), "springwalk" => SpringWalk(), "springbath" => SpringBath(), "springsaved" => SpringSaved(), "springgpu" => SpringCost(), "shallows" => InTheShallows(), "holding" => InSight(), _ when stage.StartsWith("fish-") => Species_(stage[5..]), _ => throw new System.ArgumentException(stage),
         };
 
         /// A picture of what the camera sees at 1440p, without words on it.
@@ -202,6 +202,48 @@ public static partial class CampLifePlay
         }
 
         /// A fly after the day's fish (FlyBook), on two evenings, tied at the bench with the keys: the second of the same insect takes the first one's place on the wheel, and the notebook keeps both.
+        /// Bands on the quill float (FloatBook): a crucian's in resin and the next day a carp's in charcoal, each at the bench with the keys, one a day, then the notebook's page of the float.
+        IEnumerator Bands()
+        {
+            var (bench, making) = (On<Workbench>(), On<Making>());
+            var (stand, round) = AtBench();
+            if (stand == Vector3.zero) yield break;
+            Gear.Made(Gear.Thing.Float);
+            Stuff.Put(Food.Resin); Stuff.Put(Food.Coal);
+            int n = 0;
+            foreach (var (kind, kg) in new[] { ("붕어", 0.4f), ("잉어", 3f) })
+            {
+                double day = (2 + n) * 24;
+                FindAnyObjectByType<Day>().Show(day + 19.6f); yield return Wait(1);
+                Angler.Catches.Add(new Catch { kind = kind, kg = kg, hours = day + 17, where = "동쪽 물가", reach = Beats.Shore, by = "bait:" + (int)Food.Worm });
+                yield return Row(stand, round, "Band", Recipes.Group.Tackle);
+                if (!bench.Open) yield break;
+                Log($"row: {bench.Board.Picked?.gain}");
+                yield return Wait(0.5f); yield return Shot($"floatbook-{n}-page");
+                yield return Press(Key.E); yield return Wait(3);
+                Expect(!bench.Open && making.Busy, "the page closes and the hands begin");
+                yield return Shot($"floatbook-{n}-hands");
+                for (float t = 0; making.Busy && FloatBook.All.Count == n && t < 20; t += Time.deltaTime) yield return null;
+                yield return Wait(0.5f); yield return Shot($"floatbook-{n}-done");
+                for (float t = 0; making.Busy && t < 20; t += Time.deltaTime) yield return null;
+                n++;
+                Expect(FloatBook.All.Count == n && FloatBook.All[^1].kind == kind && FloatBook.Fresh(Angler.Catches, Save.Clock()) == null, $"{n} bands, no more today: {FloatBook.Line(FloatBook.All[^1])}");
+            }
+            Expect(Stuff.Have(Food.Resin) == 0 && Stuff.Have(Food.Coal) == 0, "resin and charcoal are used");
+            yield return Press(Key.N); yield return Wait(2);
+            for (int i = 0; i < Notebook.FloatAt; i++) { yield return Press(Key.E); yield return Wait(1); }
+            yield return Shot("floatbook-notebook"); yield return Press(Key.N); yield return Wait(1);
+            Save.Write();
+        }
+
+        IEnumerator BandsAgain()
+        {
+            Expect(string.Join("|", FloatBook.Now.Select(b => b.kind)) == "붕어|잉어" && FloatBook.Told(Angler.Catches).Count == 2, "as they were left: " + string.Join("|", FloatBook.All.Select(b => b.kind)));
+            var bands = FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(r => r.name == Angler.BandsName);
+            Expect(bands && bands.enabled && bands.sharedMaterials.Length == 2, "and are on the float");
+            yield return Shot("floatbook2-hand");
+        }
+
         IEnumerator TiedAfter()
         {
             var (bench, tying, angler, pouch) = (On<Workbench>(), On<Tying>(), On<Angler>(), On<Pouch>());

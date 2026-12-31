@@ -267,3 +267,10 @@ Cord, oil and charcoal (`Food.Cord = 20` and on) lie in a box at the bench (`Stu
 - 손에 든 파리의 색은 해가 지면 `FlyCopy`가 불빛 쪽으로 조금 물들이고, 옅은 색일수록 덜 빛난다. 날개는 빛을 거의 통과시키지 않는다(불 앞에서 하얗게 탔다).
 - 파리 상자 오른쪽 아래의 한 줄(`FlyBook.Honest`): 빛깔로는 물지 않는다고 말해 둔다. 두 마리분을 적는 칸은 글씨가 44로 준다.
 - 그림: `WalkCheck.FlyOfDay`, `WalkCheck.FlyTints`(빛깔 전부), `WalkCheck.FlyTintsFire`(불가의 하루살이 넷과 가득 찬 쪽). 빌드 단계 `flybook flybook2`.
+
+## 찌가 한 말과 찌의 띠 (2026-12-31)
+- `Fishing/FloatBook.cs`: 찌로 낚은 물고기마다 찌가 어떻게 움직였는지를 `Species.nature`의 값에서 바로 읽는다(`Of`, `Words`). 값을 고치면 글과 그림이 따라 바뀐다. 2026-12-31에 `FishingSim`만 떼어 어종마다 열두 번씩 돌려 재고 맞췄다. 움직임이 같은 물고기는 한 칸에 모인다. 봉돌로 낚은 것과 미끼를 적기 전의 옛 기록(`by`가 null)은 뺀다.
+- 띠: 하루 안에 찌로 낚은 가장 큰 놈의 것 하나, 하루에 한 줄. 솟은 찌는 송진, 잠긴 찌는 숯. 다섯이 차면 깃털 하나를 더 들여 새 찌에서 다시 시작한다. 저장 "float book".
+- 보이는 곳: 찌의 흰 배, 물에 닿는 선 아래(`Mended.ShowBands`, `BandAt`). 끝과 주황은 그대로다. 만드는 손은 `Making.Paint`, 작업대 줄은 `Recipes.Way.Band`, 저녁 한 줄은 `Crafts.Next`(파리 다음), 수첩은 `Places/FloatPage.cs`(`Notebook.FloatAt`).
+- 그림: `WalkCheck.Banded`(손, 수첩 다섯 쪽), `WalkCheck.BandedWater`(14 m 앞의 찌를 띠 없이와 있이). 빌드 단계 `floatbook floatbook2`.
+- 남은 것: 줄이 늘어져 있으면 붕어 입질에 찌가 15도쯤만 기운다. 안내 글들은 "누우면"이라고 한다(`Angler.cs`의 `bobber` 회전).

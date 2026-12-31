@@ -116,10 +116,16 @@ public static class Quarry
 
     static bool Met(string kind, List<Catch> all) => all.Exists(c => c.kind == kind);
 
-    /// Those one could go after now, the one longest known first: it stays the same from day to day.
-    public static List<One> Open(List<Catch> all, double clock) =>
-        Diary.Seen.Where(s => Kinds(s) != null && s.hours <= clock && clock < s.hours + Days * 24).GroupBy(Kinds)
-            .Where(g => Of(g.Key).kind != null && !Met(g.Key, all)).OrderBy(g => g.First().hours).Select(g => new One(g.Last())).ToList();
+    /// Those one could go after now, the one longest known first: it stays the same from day to day. When all were seen too long ago, every other day one of them comes to mind again, each in its turn:
+    /// neither open nor new to look for (Leads), they were never spoken of again, and with them the days had nothing to go out for.
+    public static List<One> Open(List<Catch> all, double clock)
+    {
+        var known = Diary.Seen.Where(s => Kinds(s) != null && s.hours <= clock).GroupBy(Kinds).Where(g => Of(g.Key).kind != null && !Met(g.Key, all)).OrderBy(g => g.First().hours).ToList();
+        var fresh = known.Where(g => clock < g.Last().hours + Days * 24).ToList();
+        int day = (int)(clock / 24);
+        if (fresh.Count == 0 && known.Count > 0 && day % 2 == 0) fresh.Add(known[day / 2 % known.Count]);
+        return fresh.Select(g => new One(g.Last())).ToList();
+    }
 
     /// Where to look for the next one while none is known, another first each day.
     public static IEnumerable<Wishes.Wish> Leads(List<Catch> all, int day) =>

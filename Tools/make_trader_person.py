@@ -152,7 +152,7 @@ fs = [(j * row + i, (j + 1) * row + i, (j + 1) * row + i + 1, j * row + i + 1) f
 me = bpy.data.meshes.new('poncho'); me.from_pydata(vs, [], [tuple(same(k) for k in f) for f in fs]); me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array([uv[k] for f in fs for k in f], np.float32).ravel()); poncho = link(bpy.data.objects.new('poncho', me))
 g = poncho.vertex_groups.new(name='pin'); g.add(list(range(row)), .9, 'REPLACE'); g.add(list(range(row, 2 * row)), .5, 'REPLACE') # the neck keeps its place
 throat = [SHUT * row, SHUT * row + 1, SHUT * row + nx - 1]
-k = poncho.modifiers.new('cloth', 'CLOTH'); q = k.settings; q.vertex_group_mass = 'pin'; q.quality = 12; q.mass = .9; q.tension_stiffness = q.compression_stiffness = 50; q.shear_stiffness = 20; q.bending_stiffness = 26; q.bending_damping = 5; q.air_damping = 1.5
+k = poncho.modifiers.new('cloth', 'CLOTH'); q = k.settings; q.vertex_group_mass = 'pin'; q.quality = 12; q.mass = 1.3; q.tension_stiffness = q.compression_stiffness = 50; q.shear_stiffness = 20; q.bending_stiffness = 7; q.bending_damping = 3; q.air_damping = 1.5
 c = k.collision_settings; c.distance_min = .008; c.collision_quality = 5; c.use_self_collision = True; c.self_distance_min = .006; k.point_cache.frame_end = 170
 for f in range(1, 171): scene.frame_set(f)
 apply(poncho, 'CLOTH'); scene.frame_set(1); c = coords(poncho); print('PONCHO', c.min(0), c.max(0)); throat = Vector(c[throat].mean(0))
